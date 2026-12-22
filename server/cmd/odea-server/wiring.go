@@ -265,6 +265,7 @@ type workerParts struct {
 
 func newWorker(cfg config, clk ports.Clock, logger *slog.Logger, pool *pgxpool.Pool, repos repositories, svcs services, st stores) workerParts {
 	workerCfg := newWorkerConfig(cfg)
+	workerCfg.AutoAnswerNotBefore = clk.Now().UTC().Add(domain.AutoAnswerDelay)
 	workerSvc := workerapp.NewService(repos.txMgr, workerapp.Stores{
 		Locks:              repos.worker,
 		ThreadOutputs:      repos.worker,
@@ -291,6 +292,7 @@ func newWorker(cfg config, clk ports.Clock, logger *slog.Logger, pool *pgxpool.P
 		StuckSessions:      repos.worker,
 		ProjectMarks:       repos.worker,
 		ThreadZDR:          repos.worker,
+		AutoAnswers:        repos.worker,
 	}, st.eventBus, st.ephemeral, clk, logger, workerCfg)
 	workerSvc.SetWarmHibernateOrchestrator(svcs.orchestration)
 	workerSvc.SetExpiredHandoffRescuer(svcs.orchestration)
@@ -377,6 +379,10 @@ func newHTTPDependencies(
 	st stores,
 	build buildInfo,
 ) httpapi.Dependencies {
+	var autoAnswerNotBefore time.Time
+	if worker.svc != nil {
+		autoAnswerNotBefore = worker.svc.AutoAnswerNotBefore()
+	}
 	memory := memoryapp.NewService(svcs.messaging, memoryapp.NewDecisions(svcs.messaging, repos.decisions))
 	return httpapi.Dependencies{
 		Version:          build.version,
@@ -412,5 +418,7 @@ func newHTTPDependencies(
 		PublicURL:        cfg.PublicURL,
 		StaticDir:        cfg.StaticDir,
 		BinariesDir:      cfg.BinariesDir,
+
+		AutoAnswerNotBefore: autoAnswerNotBefore,
 	}
 }

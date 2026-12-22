@@ -86,6 +86,19 @@ func (r *UIRepo) AnswerUIQuestionTx(ctx context.Context, params uiports.AnswerUI
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
+	replyMsgID, resolved, err := answerQuestionInTx(ctx, tx, params, "", nil)
+	if err != nil || resolved {
+		return 0, resolved, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return 0, false, fmt.Errorf("commit answer ui question tx: %w", err)
+	}
+	return replyMsgID, false, nil
+}
+
+// answerQuestionInTx is the one write of an answer to a card, by the person or
+// sent automatically. It reports true when the card no longer waits.
+func answerQuestionInTx(ctx context.Context, tx pgx.Tx, params uiports.AnswerUIQuestionTxParams, event domain.MessageEvent, eventData []byte) (int64, bool, error) {
 	updTag, err := tx.Exec(ctx, `
 		UPDATE messages
 		SET answer_options = $1, answer_text = $2, answered_at = $3, answered_by = $4
@@ -111,10 +124,10 @@ func (r *UIRepo) AnswerUIQuestionTx(ctx context.Context, params uiports.AnswerUI
 
 	var replyMsgID int64
 	if err := tx.QueryRow(ctx, `
-		INSERT INTO messages (thread_id, owner_user_id, team_id, kind, author_agent, content, reply_to, created_at)
-		VALUES ($1, $2, $3, 'message', $4, $5, $6, $7)
+		INSERT INTO messages (thread_id, owner_user_id, team_id, kind, author_agent, content, reply_to, created_at, event, event_data)
+		VALUES ($1, $2, $3, 'message', $4, $5, $6, $7, NULLIF($8, ''), $9)
 		RETURNING id
-	`, params.ThreadID, params.ThreadOwnerUserID, params.ThreadTeamID, params.HumanAgentID, params.MessageContent, params.RequestID, params.Now).Scan(&replyMsgID); err != nil {
+	`, params.ThreadID, params.ThreadOwnerUserID, params.ThreadTeamID, params.HumanAgentID, params.MessageContent, params.RequestID, params.Now, string(event), eventData).Scan(&replyMsgID); err != nil {
 		return 0, false, fmt.Errorf("insert answer reply message: %w", err)
 	}
 
@@ -124,9 +137,6 @@ func (r *UIRepo) AnswerUIQuestionTx(ctx context.Context, params uiports.AnswerUI
 		return 0, false, fmt.Errorf("update thread %d last activity: %w", params.ThreadID, err)
 	}
 
-	if err := tx.Commit(ctx); err != nil {
-		return 0, false, fmt.Errorf("commit answer ui question tx: %w", err)
-	}
 	return replyMsgID, false, nil
 }
 

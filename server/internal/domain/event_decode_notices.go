@@ -122,6 +122,15 @@ func decodeQuestionReminderEvent(raw json.RawMessage) (QuestionReminderEvent, er
 	return QuestionReminderEvent{RemindAt: r.RemindAt, RequestID: reqID}, nil
 }
 
+func decodeAnswerEvent[T ThreadEvent](raw json.RawMessage, ev *T) (ThreadEvent, error) {
+	if !isEmptyJSON(raw) {
+		if err := json.Unmarshal(raw, ev); err != nil {
+			return nil, err
+		}
+	}
+	return *ev, (*ev).Required()
+}
+
 func parseWakeWhat(raw string, hasReason bool) WakeWhat {
 	switch strings.ToLower(strings.TrimSpace(raw)) {
 	case "set", "pose":

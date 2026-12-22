@@ -145,3 +145,65 @@ type AutoAnswer struct {
 	SentAt          *string          `json:"sent_at"`
 	Status          AutoAnswerStatus `json:"status"`
 }
+
+// AutoAnswerFigures counts, for one threshold, what the human chose on the
+// cards at or above it that they answered themselves.
+type AutoAnswerFigures struct {
+	Option1     int                 `json:"option_1"`
+	OtherOption int                 `json:"other_option"`
+	TextOnly    int                 `json:"text_only"`
+	Threshold   AutoAnswerThreshold `json:"threshold"`
+}
+
+// AutoAnswerSettingsResponse is the global threshold with its figures.
+type AutoAnswerSettingsResponse struct {
+	Figures []AutoAnswerFigures `json:"figures"`
+	Setting AutoAnswerSetting   `json:"setting"`
+}
+
+// AutoAnswerSettingsRequest changes the global threshold.
+type AutoAnswerSettingsRequest struct {
+	Threshold AutoAnswerThreshold `json:"threshold"`
+}
+
+// AutoAnswerHoldResponse confirms that the human took a card.
+type AutoAnswerHoldResponse struct {
+	RequestID int64            `json:"request_id"`
+	Status    AutoAnswerStatus `json:"status"`
+}
+
+// AutoAnswerCitingDecision is a decision that cites a card.
+type AutoAnswerCitingDecision struct {
+	ID       int64  `json:"id"`
+	Text     string `json:"text"`
+	ThreadID int64  `json:"thread_id"`
+}
+
+// AutoAnswerCorrectionFacts is what is known before correcting an automatic
+// answer.
+type AutoAnswerCorrectionFacts struct {
+	// AgentMessages counts the messages of the card's session since the answer.
+	AgentMessages int                        `json:"agent_messages"`
+	Decisions     []AutoAnswerCitingDecision `json:"decisions"`
+	// LaunchedSessions counts the launches asked by that session since.
+	LaunchedSessions int `json:"launched_sessions"`
+	// NobodyWillRead: the session ended and no successor is running.
+	NobodyWillRead bool             `json:"nobody_will_read"`
+	Received       bool             `json:"received"`
+	RequestID      int64            `json:"request_id"`
+	Status         AutoAnswerStatus `json:"status"`
+}
+
+// AutoAnswerCorrectionRequest is the right answer: options, text, or both.
+type AutoAnswerCorrectionRequest struct {
+	Body    string `json:"body"`
+	Options []int  `json:"options"`
+}
+
+// AutoAnswerCorrectionResponse confirms a correction.
+type AutoAnswerCorrectionResponse struct {
+	MessageID int64            `json:"message_id"`
+	RequestID int64            `json:"request_id"`
+	Status    AutoAnswerStatus `json:"status"`
+	ThreadID  int64            `json:"thread_id"`
+}
