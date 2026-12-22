@@ -35,7 +35,7 @@ export function concerns(scope, ids) {
 }
 
 /** @param {HeldSession} row */
-const inAlert = (row) => contextAlerts([row]).length > 0;
+const inAlert = (row) => contextAlerts([{ ...row, session_id: row.session_id ?? undefined }]).length > 0;
 
 /**
  * The sessions "For You" shows: those any of its cards names, and among the measured ones
