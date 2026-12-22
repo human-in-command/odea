@@ -10,13 +10,13 @@ import (
 	"os/exec"
 )
 
-// RunHelper executes a headersHelper command via `bash -c` with a short
+// RunHelper executes a headersHelper command through the platform shell (`bash -c`, or `cmd /S /C` on Windows) with a short
 // timeout and bounded stdout. The returned error never includes stdout or
 // stderr because they may contain secrets.
 func RunHelper(folder, helper string) (map[string]string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), HelperTimeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "bash", "-c", helper)
+	cmd := helperCommand(ctx, helper)
 	cmd.Dir = folder
 	cmd.Stderr = io.Discard
 	var output bound
