@@ -30,7 +30,7 @@ export {
 export {
   ACK_MS, CAPTION_MAX, MOSAIC_MAX, addLabel, attachmentKey, attachmentKind,
   classifyDeckAttachment, depositRefusal, documentImages, fileDepositPath, fileOf, files,
-  imageRank, isFilesLine, keptRenders, linesToReread, progression, readBlock,
+  imageRank, isFilesLine, isHandoffStageLine, keptRenders, linesToReread, progression, readBlock,
   readOffset, readingGroups, readingLine, readingMarkers, readingMeta, readingTitle,
   refusalBeforeDeposit, textKey
 } from './decks-attachments-pure.js';
