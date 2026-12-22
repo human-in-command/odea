@@ -15,7 +15,7 @@ import { files } from './decks-attachments-pure.js';
 
 /**
  * The fields of a document this module reads.
- * @typedef {{ kind?: string, archived_at?: string | null } & Record<string, unknown>} ReadOnlyDoc
+ * @typedef {{ kind?: string, archived_at?: string | null }} ReadOnlyDoc
  */
 
 /**

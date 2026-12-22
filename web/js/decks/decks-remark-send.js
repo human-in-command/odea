@@ -22,7 +22,7 @@ const OUTSIDE_TEXT = 'svg, style, script, button, .trv-rpr, .trv-withdrawal';
 
 /**
  * the sending of a remark of the deck screen, and the text model of a block body.
- * @param {{ state: SendState, tid: string, docId: string, block: (id: string) => any, read: () => void, words: () => any }} deps
+ * @param {{ state: SendState, tid: string, docId: string, block: (id: number) => any, read: () => void, words: () => any }} deps
  */
 export function createRemarkSend({ state, tid, docId, block, read, words }) {
   /**
@@ -46,7 +46,7 @@ export function createRemarkSend({ state, tid, docId, block, read, words }) {
       parent = b;
       nodeList.push(tn);
     }
-    return { ...segmentsText(segs), noeuds: nodeList };
+    return { ...segmentsText(segs), nodes: nodeList };
   }
 
   /**
@@ -65,7 +65,7 @@ export function createRemarkSend({ state, tid, docId, block, read, words }) {
    * the "Send my feedback to the thread" button sends the single summary.
    */
   /**
-   * @param {string | null} [blockId] the block the remark is on, or null for the document
+   * @param {number | null} [blockId] the block the remark is on, or null for the document
    * @param {any} [anchor] the passage the remark targets, if any
    * @param {string} [text]
    * @param {{ silent?: boolean, auto_resume?: boolean } | null} [opts]
