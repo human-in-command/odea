@@ -38,8 +38,8 @@ func TestCursorConnected(t *testing.T) {
 	if len(c.Tools) != 1 || c.Tools[0] != "cursor-agent" {
 		t.Errorf("outils %v", c.Tools)
 	}
-	if c.Conf["abonnement"] != "Enterprise" {
-		t.Errorf("abonnement %v", c.Conf["abonnement"])
+	if c.Conf.Abonnement != "Enterprise" {
+		t.Errorf("abonnement %v", c.Conf.Abonnement)
 	}
 }
 

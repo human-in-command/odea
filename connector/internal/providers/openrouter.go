@@ -143,13 +143,13 @@ func (o *OpenRouter) MachineAccounts() ([]contract.LocalAccount, error) {
 	return []contract.LocalAccount{{
 		Provider: "openrouter", Label: "OpenRouter (OpenCode)", Type: "subscription", BillingTier: "free",
 		Tools: []string{"opencode", "pi", "dsh"},
-		Conf:  map[string]any{"cle": "openrouter:key:" + hex.EncodeToString(sum[:8])},
+		Conf:  contract.AccountConf{Cle: "openrouter:key:" + hex.EncodeToString(sum[:8])},
 	}}, nil
 }
 
 // Identifier: `openrouter:key:<digest>` — neither the key nor its start.
 func (*OpenRouter) Identifier(c contract.LocalAccount) string {
-	s, _ := c.Conf["cle"].(string)
+	s := c.Conf.Cle
 	return s
 }
 

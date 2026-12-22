@@ -254,7 +254,7 @@ func resolveBillingTier(acc contract.LocalAccount, plan string) string {
 	if isFreePlan(plan) {
 		return "free"
 	}
-	if confPlan, _ := acc.Conf["plan"].(string); isFreePlan(confPlan) {
+	if isFreePlan(acc.Conf.Plan) {
 		return "free"
 	}
 	return ""

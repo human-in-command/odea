@@ -12,7 +12,7 @@ import (
 // ReadQuotasCondition reports why quota reading is skipped when no optional
 // quota_url is configured.
 func (o *OpenCodeZen) ReadQuotasCondition(c contract.LocalAccount) string {
-	if confString(c, "quota_url", o.quotaURL()) == "" {
+	if valueOr(c.Conf.QuotaURL, o.quotaURL()) == "" {
 		return "OpenCode Zen Free does not expose a quota endpoint (optional quota_url not configured)"
 	}
 	return ""
@@ -39,7 +39,7 @@ func (a *Anthropic) ReadQuotasCondition(c contract.LocalAccount) string {
 	if r := claudeReconnection(c); r != "" {
 		return r
 	}
-	if !machine.IsRegularFile(machine.Expand(confString(c, "identifiants", claude.Credentials))) {
+	if !machine.IsRegularFile(machine.Expand(valueOr(c.Conf.Identifiants, claude.Credentials))) {
 		return "Claude credentials not found (~/.claude/.credentials.json)"
 	}
 	return ""
@@ -57,7 +57,7 @@ func (a *Anthropic) ReadQuotasConditionCode(c contract.LocalAccount) apiv3.Quota
 }
 
 func (z *Zai) ReadQuotasCondition(c contract.LocalAccount) string {
-	path := confString(c, "identifiants_zcode", z.zcodeCredentials)
+	path := valueOr(c.Conf.IdentifiantsZcode, z.zcodeCredentials)
 	if _, err := os.Stat(machine.Expand(path)); path == "" || err != nil {
 		return "ZCode vault not found (" + path + ")"
 	}

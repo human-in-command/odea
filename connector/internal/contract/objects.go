@@ -153,6 +153,31 @@ type LocalAccountStatus struct {
 	AvailableSlots *int
 }
 
+// AccountConf: what a provider keeps about one of its accounts, the closed
+// list of its fields. Each one holds a path, a variable name, a URL or a
+// fingerprint of a key, never the secret value; a field the provider does not
+// set is the empty string. It does not leave the machine.
+type AccountConf struct {
+	// Cle: the account's identity key (a fingerprint, never the key itself).
+	Cle string
+	// Key: the account's API key, as the provider names it on this machine.
+	Key string
+	// Identifiants: path of the credentials file of the account.
+	Identifiants string
+	// IdentifiantsZcode: path of the vault of the Z Code account.
+	IdentifiantsZcode string
+	// Config: path of the tool configuration that holds the account.
+	Config string
+	// URL: usage endpoint of the account, when it differs from the default.
+	URL string
+	// QuotaURL: optional quota endpoint of the account.
+	QuotaURL string
+	// Plan: the plan the account reports (for example "free").
+	Plan string
+	// Abonnement: the subscription the account reports.
+	Abonnement string
+}
+
 // LocalAccount: an account of a provider. `Conf` only carries paths or
 // variable names, never a secret value, and does not leave the machine.
 type LocalAccount struct {
@@ -161,7 +186,7 @@ type LocalAccount struct {
 	Type        string
 	BillingTier string
 	Tools       []string
-	Conf        map[string]any
+	Conf        AccountConf
 	// Models: optional per-account model catalog reported directly by the
 	// provider (for example, a local OpenAI-compatible server's /status).
 	Models []CatalogModel

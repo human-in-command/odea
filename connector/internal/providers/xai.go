@@ -387,14 +387,14 @@ func (x *XAI) MachineAccounts() ([]contract.LocalAccount, error) {
 		Label:    label,
 		Type:     "subscription",
 		Tools:    tools,
-		Conf:     map[string]any{"cle": ident},
+		Conf:     contract.AccountConf{Cle: ident},
 	}}, nil
 }
 
 // Identifier returns the stable, secret-free identifier (`xai:account:…`,
 // `xai:user:…`, or `xai:key:<digest>`).
 func (*XAI) Identifier(c contract.LocalAccount) string {
-	s, _ := c.Conf["cle"].(string)
+	s := c.Conf.Cle
 	return s
 }
 

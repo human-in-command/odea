@@ -169,7 +169,7 @@ func (m *Mistral) MachineAccounts() ([]contract.LocalAccount, error) {
 		Label:    label,
 		Type:     "subscription",
 		Tools:    []string{"vibe"},
-		Conf:     map[string]any{"cle": "mistral:key:" + hex.EncodeToString(sum[:8])},
+		Conf:     contract.AccountConf{Cle: "mistral:key:" + hex.EncodeToString(sum[:8])},
 	}}, nil
 }
 
@@ -191,13 +191,13 @@ func (m *Mistral) unreadableKeyAccount() []contract.LocalAccount {
 		Label:    "Mistral (Vibe): no key in cle_fichier, <VIBE_HOME>/.env or $" + m.envVarName(),
 		Type:     "subscription",
 		Tools:    []string{"vibe"},
-		Conf:     map[string]any{},
+		Conf:     contract.AccountConf{},
 	}}
 }
 
 // Identifier: `mistral:key:<digest>` — never the key nor its prefix.
 func (*Mistral) Identifier(c contract.LocalAccount) string {
-	s, _ := c.Conf["cle"].(string)
+	s := c.Conf.Cle
 	return s
 }
 

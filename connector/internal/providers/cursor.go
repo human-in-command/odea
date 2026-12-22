@@ -108,13 +108,13 @@ func (f *Cursor) MachineAccounts() ([]contract.LocalAccount, error) {
 	return []contract.LocalAccount{{
 		Provider: "cursor", Label: contract.Truncate(c.Label(), 100), Type: "subscription",
 		Tools: []string{cursor.AgentTool},
-		Conf:  map[string]any{"cle": c.Key(), "identifiants": cursorAuthPath(), "abonnement": c.Subscription},
+		Conf:  contract.AccountConf{Cle: c.Key(), Identifiants: cursorAuthPath(), Abonnement: c.Subscription},
 	}}, nil
 }
 
 // Identifier: `cursor:<team or perso-<userId>>:<subscription>`, never the
 // address; "" if the identity is not read (no account).
 func (*Cursor) Identifier(c contract.LocalAccount) string {
-	s, _ := c.Conf["cle"].(string)
+	s := c.Conf.Cle
 	return s
 }
