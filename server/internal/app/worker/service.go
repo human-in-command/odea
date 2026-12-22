@@ -13,6 +13,7 @@ import (
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	workerports "odea/server/internal/ports/worker"
+	"odea/shared/apiv3"
 )
 
 const (
@@ -64,6 +65,7 @@ type Config struct {
 	HandoffGentleEndMaxWait time.Duration
 	ActivityRetentionDays   int
 	AuthRetentionDays       int
+	LoadRetentionDays       int
 	PurgeMaxRows            int
 	StuckSessionThreshold   time.Duration
 	// Location is the instance time zone of recurring wake-ups (nil: UTC).
@@ -91,6 +93,7 @@ func DefaultConfig() Config {
 		HandoffGentleEndMaxWait: 5 * time.Minute,
 		ActivityRetentionDays:   7,
 		AuthRetentionDays:       90,
+		LoadRetentionDays:       int(apiv3.MachineLoadRetention / (24 * time.Hour)),
 		PurgeMaxRows:            10000,
 		StuckSessionThreshold:   DefaultStuckSessionThreshold,
 	}
@@ -148,6 +151,9 @@ func (c Config) withDefaults() Config {
 	}
 	if c.AuthRetentionDays <= 0 {
 		c.AuthRetentionDays = d.AuthRetentionDays
+	}
+	if c.LoadRetentionDays <= 0 {
+		c.LoadRetentionDays = d.LoadRetentionDays
 	}
 	if c.PurgeMaxRows <= 0 {
 		c.PurgeMaxRows = d.PurgeMaxRows

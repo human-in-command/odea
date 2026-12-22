@@ -29,6 +29,7 @@ import (
 	workerapp "odea/server/internal/app/worker"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	machinesports "odea/server/internal/ports/machines"
 )
 
 // buildInfo is the version and commit the server reports.
@@ -355,6 +356,7 @@ func buildDatabaseHandler(ctx, runCtx context.Context, cfg config, clk ports.Clo
 		func(checkCtx context.Context) error { return pool.Ping(checkCtx) },
 		pool != nil,
 		postgres.NewCommandUsageRepo(pool),
+		postgres.NewMachineLoadRepo(pool),
 		repos, svcs, worker, st, build,
 	))
 	return handler, worker.svc, nil
@@ -368,6 +370,7 @@ func newHTTPDependencies(
 	readyCheck func(context.Context) error,
 	dbReady bool,
 	cmdUsage ports.CommandUsageRepository,
+	machineLoad machinesports.MachineLoadRepository,
 	repos repositories,
 	svcs services,
 	worker workerParts,
@@ -399,6 +402,7 @@ func newHTTPDependencies(
 		MemorySearch:     memoryapp.NewSearch(memory, svcs.messaging, repos.memorySearch),
 		Conduct:          repos.conduct,
 		CommandUsage:     cmdUsage,
+		MachineLoad:      machineLoad,
 		PublicAgentNames: repos.messaging,
 		TeamContexts:     repos.ui,
 		EventBus:         st.eventBus,

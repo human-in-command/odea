@@ -82,6 +82,13 @@ func (h *Handler) handleMachinesParity(w http.ResponseWriter, r *http.Request) {
 		}
 		machinesOut, allToolAccounts = h.assembleMachinesOverview(r.Context(), actor, contextMode, now, snap, marksByAccount)
 		unread = snap.Unread
+		loads, loadFailed := h.machinesLoad(r.Context(), now, snap)
+		for i := range machinesOut {
+			machinesOut[i].Load = loads[machinesOut[i].ID]
+		}
+		if loadFailed {
+			unread = append(unread, apiv3.UnreadPartMachineLoad)
+		}
 	}
 
 	httpx.WriteJSON(w, http.StatusOK, machinesOverviewResponseJSON{

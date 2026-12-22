@@ -24,6 +24,7 @@ import (
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	authports "odea/server/internal/ports/auth"
+	machinesports "odea/server/internal/ports/machines"
 	uiports "odea/server/internal/ports/ui"
 )
 
@@ -61,6 +62,7 @@ type Dependencies struct {
 	MemorySearch     *memoryapp.Search
 	Conduct          ports.ConductRepository
 	CommandUsage     ports.CommandUsageRepository
+	MachineLoad      machinesports.MachineLoadRepository
 	PublicAgentNames ports.PublicAgentNameResolver
 	TeamContexts     ports.TeamContextRepository
 	EventBus         ports.EventBus
