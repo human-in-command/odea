@@ -340,7 +340,8 @@ type uiSessionUsage struct {
 // one is measured; nil otherwise.
 func buildUISessionUsage(sr sessionports.UISessionListRow) *uiSessionUsage {
 	if sr.TokensInput == nil && sr.TokensOutput == nil && sr.TokensCacheRead == nil &&
-		sr.TokensCacheWrite == nil && sr.TokensRequests == nil {
+		sr.TokensCacheWrite == nil && sr.TokensCacheWrite5m == nil && sr.TokensCacheWrite1h == nil &&
+		sr.TokensRequests == nil {
 		return nil
 	}
 	var tokens int64
@@ -349,17 +350,20 @@ func buildUISessionUsage(sr sessionports.UISessionListRow) *uiSessionUsage {
 			tokens += *v
 		}
 	}
-	hasTokenUsage := sr.TokensInput != nil || sr.TokensOutput != nil || sr.TokensCacheRead != nil || sr.TokensCacheWrite != nil
+	hasTokenUsage := sr.TokensInput != nil || sr.TokensOutput != nil || sr.TokensCacheRead != nil ||
+		sr.TokensCacheWrite != nil || sr.TokensCacheWrite5m != nil || sr.TokensCacheWrite1h != nil
 	costUSD := domain.ComputeSessionCostUSD(domain.SessionCostInput{
-		Tool:        resolvedUsageTool(sr.AgentType, sr.Adapter),
-		Provider:    domain.ResolveUsageSessionProvider(sr.AccountProvider, sr.AgentType, sr.Adapter),
-		Model:       httpx.DerefStrPtr(sr.Model),
-		BillingTier: apiv3.BillingTier(sr.BillingTier),
-		HasUsage:    hasTokenUsage,
-		Input:       httpx.DerefInt64Ptr(sr.TokensInput),
-		Output:      httpx.DerefInt64Ptr(sr.TokensOutput),
-		CacheRead:   httpx.DerefInt64Ptr(sr.TokensCacheRead),
-		CacheWrite:  httpx.DerefInt64Ptr(sr.TokensCacheWrite),
+		Tool:         resolvedUsageTool(sr.AgentType, sr.Adapter),
+		Provider:     domain.ResolveUsageSessionProvider(sr.AccountProvider, sr.AgentType, sr.Adapter),
+		Model:        httpx.DerefStrPtr(sr.Model),
+		BillingTier:  apiv3.BillingTier(sr.BillingTier),
+		HasUsage:     hasTokenUsage,
+		Input:        httpx.DerefInt64Ptr(sr.TokensInput),
+		Output:       httpx.DerefInt64Ptr(sr.TokensOutput),
+		CacheRead:    httpx.DerefInt64Ptr(sr.TokensCacheRead),
+		CacheWrite:   httpx.DerefInt64Ptr(sr.TokensCacheWrite),
+		CacheWrite5m: sr.TokensCacheWrite5m,
+		CacheWrite1h: sr.TokensCacheWrite1h,
 	})
 	return &uiSessionUsage{
 		Input:             sr.TokensInput,

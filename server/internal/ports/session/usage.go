@@ -228,6 +228,7 @@ type UsageWindowBundle struct {
 	Sessions     []UsageSessionRow
 	Samples      map[int64][]domain.UsageMinuteSample
 	CacheMinutes map[int64][]domain.UsageCacheMinute
+	CostMinutes  map[int64][]domain.UsageCostMinute
 }
 
 // OwnerUsageAccountsAndSummary holds an owner's tool accounts (with last

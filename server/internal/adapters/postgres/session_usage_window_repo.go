@@ -28,6 +28,7 @@ func (r *SessionRepo) LoadUsageWindowBundle(
 	bundle := sessionports.UsageWindowBundle{
 		Samples:      make(map[int64][]domain.UsageMinuteSample),
 		CacheMinutes: make(map[int64][]domain.UsageCacheMinute),
+		CostMinutes:  make(map[int64][]domain.UsageCostMinute),
 	}
 	q := QuerierFromContext(ctx, r.pool)
 	cacheSince := since
@@ -59,6 +60,7 @@ func scanUsageWindowBundleRow(rows pgx.Rows, bundle *sessionports.UsageWindowBun
 		sid, inTok, outTok, crTok, cwTok, reqTotal, machID                                  int64
 		cwReported, reqReported                                                             bool
 		toolAccID, spawnActionID, spawnThreadID, repoID, bar                                *int64
+		cw5m, cw1h, promptPerCall                                                           *int64
 		model, reasoning, ctxNature, sampleReasoning                                        *string
 		startedAt, endedAt, cacheMinute                                                     *time.Time
 		ctxUsed, ctxMax                                                                     *int
@@ -71,7 +73,7 @@ func scanUsageWindowBundleRow(rows pgx.Rows, bundle *sessionports.UsageWindowBun
 		&inTok, &outTok, &crTok, &cwTok, &cwReported, &reqTotal, &reqReported,
 		&spawnActionID, &spawnType, &spawnReqHandle, &spawnThreadID, &spawnParams,
 		&repoID, &repoRemote, &repoRoot, &cwd, &machID, &agentRepo,
-		&bar, &sampleReasoning, &cacheMinute,
+		&bar, &sampleReasoning, &cacheMinute, &cw5m, &cw1h, &promptPerCall,
 	); err != nil {
 		return fmt.Errorf("scan usage window bundle row: %w", err)
 	}
@@ -109,6 +111,18 @@ func scanUsageWindowBundleRow(rows pgx.Rows, bundle *sessionports.UsageWindowBun
 		bundle.CacheMinutes[sid] = append(bundle.CacheMinutes[sid], domain.UsageCacheMinute{
 			Minute: *cacheMinute, Input: inTok, CacheRead: crTok, CacheWrite: cwTok,
 		})
+	case "cost":
+		if cacheMinute == nil || bar == nil {
+			return nil
+		}
+		bundle.CostMinutes[sid] = append(bundle.CostMinutes[sid], domain.UsageCostMinute{
+			Minute: *cacheMinute, Bar: *bar,
+			Input: inTok, Output: outTok, CacheRead: crTok,
+			CacheWrite: cwTok, CacheWriteReported: cwReported,
+			CacheWrite5m: cw5m, CacheWrite1h: cw1h,
+			Requests: reqTotal, RequestsReported: reqReported,
+			PromptTokensPerCall: promptPerCall,
+		})
 	}
 	return nil
 }
@@ -132,6 +146,12 @@ func sortUsageWindowBundle(bundle *sessionports.UsageWindowBundle) {
 		})
 		bundle.CacheMinutes[sid] = list
 	}
+	for sid, list := range bundle.CostMinutes {
+		sort.Slice(list, func(i, j int) bool {
+			return list[i].Minute.Before(list[j].Minute)
+		})
+		bundle.CostMinutes[sid] = list
+	}
 }
 
 func usageWindowBundleQuery() string {
@@ -151,7 +171,7 @@ func usageWindowBundleQuery() string {
 		            ELSE NULL
 		       END,
 		       acts.repository_id, acts.repo_remote, acts.repo_root, acts.cwd, acts.machine_id, acts.agent_repo,
-		       NULL::bigint, NULL::text, NULL::timestamptz
+		       NULL::bigint, NULL::text, NULL::timestamptz, NULL::bigint, NULL::bigint, NULL::bigint
 		FROM active_sessions acts
 		LEFT JOIN actions sa ON sa.id = acts.spawn_action_id
 		UNION ALL
@@ -169,7 +189,7 @@ func usageWindowBundleQuery() string {
 		       NULL::bigint, '', '', '', 0::bigint, '',
 		       LEAST(GREATEST(FLOOR(EXTRACT(EPOCH FROM am.minute - $2) / $5)::bigint, 0), $6),
 		       COALESCE(am.reasoning, ''),
-		       NULL::timestamptz
+		       NULL::timestamptz, NULL::bigint, NULL::bigint, NULL::bigint
 		FROM am_range am
 		JOIN active_sessions acts ON acts.id = am.session_id
 		WHERE am.minute >= $2
@@ -189,11 +209,31 @@ func usageWindowBundleQuery() string {
 		       FALSE, 0::bigint, FALSE,
 		       NULL::bigint, '', '', NULL::bigint, NULL::jsonb,
 		       NULL::bigint, '', '', '', 0::bigint, '',
-		       NULL::bigint, NULL::text, am.minute
+		       NULL::bigint, NULL::text, am.minute, NULL::bigint, NULL::bigint, NULL::bigint
 		FROM am_range am
 		JOIN active_sessions acts ON acts.id = am.session_id
 		WHERE $7::bool
 		  AND (am.input_tokens + am.cache_read_tokens + COALESCE(am.cache_write_tokens, 0)) > 0
+		UNION ALL
+		SELECT 'cost'::text,
+		       am.session_id, '', '', '', '', '', '', '',
+		       NULL::bigint, '', '', '',
+		       NULL::text, NULL::text, NULL::timestamptz, NULL::timestamptz,
+		       NULL::int, NULL::int, NULL::text,
+		       am.input_tokens::bigint, am.output_tokens::bigint,
+		       am.cache_read_tokens::bigint, COALESCE(am.cache_write_tokens, 0)::bigint,
+		       (am.cache_write_tokens IS NOT NULL),
+		       COALESCE(am.requests, 0)::bigint, (am.requests IS NOT NULL),
+		       NULL::bigint, '', '', NULL::bigint, NULL::jsonb,
+		       NULL::bigint, '', '', '', 0::bigint, '',
+		       LEAST(GREATEST(FLOOR(EXTRACT(EPOCH FROM am.minute - $2) / $5)::bigint, 0), $6),
+		       NULL::text, am.minute,
+		       am.cache_write_5m_tokens, am.cache_write_1h_tokens, am.prompt_tokens_per_call
+		FROM am_range am
+		JOIN active_sessions acts ON acts.id = am.session_id
+		WHERE am.minute >= $2
+		  AND ((am.input_tokens + am.output_tokens + am.cache_read_tokens + COALESCE(am.cache_write_tokens, 0)) > 0
+		       OR COALESCE(am.requests, 0) > 0)
 	`
 }
 
@@ -226,7 +266,8 @@ func usageWindowBundleCTEs() string {
 		am_range AS MATERIALIZED (
 			SELECT am.session_id, am.minute, am.reasoning,
 			       am.input_tokens, am.output_tokens, am.cache_read_tokens,
-			       am.cache_write_tokens, am.requests
+			       am.cache_write_tokens, am.cache_write_5m_tokens, am.cache_write_1h_tokens,
+			       am.prompt_tokens_per_call, am.requests
 			FROM activity_minutes am
 			JOIN owner_sessions os ON os.id = am.session_id
 			WHERE am.minute >= $4 AND am.minute < $3

@@ -29,6 +29,7 @@ type UIUsageSnapshot struct {
 	ThreadSubjects map[int64]string
 	Samples        map[int64][]domain.UsageMinuteSample
 	CacheMinutes   map[int64][]domain.UsageCacheMinute
+	CostMinutes    map[int64][]domain.UsageCostMinute
 	MessageCounts  map[int64]sessionports.SessionMessageCounts
 	QuotaHistory   []domain.QuotaHistorySample
 	MeasuredSince  *time.Time
@@ -78,6 +79,7 @@ func (s *Service) GetUIUsageViewData(
 		ThreadSubjects: make(map[int64]string),
 		Samples:        make(map[int64][]domain.UsageMinuteSample),
 		CacheMinutes:   make(map[int64][]domain.UsageCacheMinute),
+		CostMinutes:    make(map[int64][]domain.UsageCostMinute),
 		MessageCounts:  make(map[int64]sessionports.SessionMessageCounts),
 	}
 
@@ -92,6 +94,9 @@ func (s *Service) GetUIUsageViewData(
 		}
 		if bundle.CacheMinutes != nil {
 			snap.CacheMinutes = bundle.CacheMinutes
+		}
+		if bundle.CostMinutes != nil {
+			snap.CostMinutes = bundle.CostMinutes
 		}
 		snap.SessionIDs = make([]int64, 0, len(bundle.Sessions))
 		for _, r := range bundle.Sessions {

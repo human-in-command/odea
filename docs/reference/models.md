@@ -82,6 +82,7 @@ Beside the level grids, Odea ships a declarative catalog of providers, tools, mo
 
 - `agent_slug` is an optional server-internal tool property (lowercase `[a-z0-9-]`, non-empty when present; when absent, the tool key is used) read by `DerivedAgentName` when creating a new agent. Overriding `agent_slug` only changes future derived agent names and never renames existing agents.
 - Every shipped catalog file is embedded in the server binary and validated at startup (`ShippedModelCatalog()`).
+- Server-computed API-equivalent USD costs (`estimated_cost_usd`) and quota-share weights are **estimates** calculated from the catalog's reference rates, cache-write TTL splits (`5m` / `1h` / tool default), and per-minute request-weighted prompt sizes (`prompt_tokens_per_call`), never invoiced provider billing.
 
 ### HTTP catalog endpoints (`GET /api/v3/ui/catalog` and `GET /api/v3/connector/catalog`)
 

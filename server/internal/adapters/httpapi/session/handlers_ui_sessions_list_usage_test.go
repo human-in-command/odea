@@ -120,4 +120,17 @@ func TestBuildUISessionUsageEstimatedCostUSD(t *testing.T) {
 	if reqOnlyUsage == nil || reqOnlyUsage.EstimatedCostUSD != nil {
 		t.Fatalf("requests-only usage must keep estimated_cost_usd nil, got %+v", reqOnlyUsage)
 	}
+
+	// Split 5m (1.25x) vs 1h (2.0x) cache writes from session_metrics differentiate cost.
+	cw5m := int64(400_000)
+	cw1h := int64(600_000)
+	splitRow := sessionports.UISessionListRow{
+		ID: 23, AgentType: "claude-code", AccountProvider: "anthropic",
+		BillingTier: domain.BillingTierPaid, Model: &opus,
+		TokensCacheWrite: &cw, TokensCacheWrite5m: &cw5m, TokensCacheWrite1h: &cw1h,
+	}
+	// 0.4M * $4 * 1.25 + 0.6M * $4 * 2.0 = 2.0 + 4.8 = 6.8
+	if got := buildUISessionUsage(splitRow).EstimatedCostUSD; got == nil || math.Abs(*got-6.8) > 1e-9 {
+		t.Fatalf("split 5m/1h claude-opus-5-5 cost = %v, want 6.8", got)
+	}
 }

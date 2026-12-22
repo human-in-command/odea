@@ -251,6 +251,7 @@ func computeUsageQuotaShares(
 			Output:        r.OutTok,
 			CacheRead:     r.CRTok,
 			CacheWrite:    r.CWTok,
+			Minutes:       snap.CostMinutes[r.ID],
 		})
 	}
 	return domain.AttributeSessionQuotaShares(deltas, inputs)
@@ -438,6 +439,7 @@ func buildUsageSessionItem(
 		Output:      r.OutTok,
 		CacheRead:   r.CRTok,
 		CacheWrite:  cw,
+		Minutes:     snap.CostMinutes[r.ID],
 	})
 
 	return uiUsageSessionItem{
