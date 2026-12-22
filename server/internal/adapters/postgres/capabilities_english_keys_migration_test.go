@@ -11,17 +11,17 @@ import (
 	"odea/server/internal/domain"
 )
 
-// TestCapabilitiesEnglishKeysMigration000077 upgrades a database holding French
+// TestCapabilitiesEnglishKeysMigration000078 upgrades a database holding French
 // keys in the four `capabilities` columns, at every depth: after the migration
 // they read under their English names, data keys (machine names, capability
 // names) and values are left as they were, an English value wins over a French
 // one, and a second run changes nothing.
-func TestCapabilitiesEnglishKeysMigration000077(t *testing.T) {
+func TestCapabilitiesEnglishKeysMigration000078(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000077_")); err != nil {
-		t.Fatalf("migrate pre-000077: %v", err)
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000078_")); err != nil {
+		t.Fatalf("migrate pre-000078: %v", err)
 	}
 
 	var userID, machineID, agentID, accountID, installationID, sessionID int64
@@ -86,7 +86,7 @@ func TestCapabilitiesEnglishKeysMigration000077(t *testing.T) {
 	}
 
 	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
-		t.Fatalf("migrate 000077: %v", err)
+		t.Fatalf("migrate 000078: %v", err)
 	}
 
 	jsonIs := func(table string, id int64, want string) {
@@ -146,12 +146,12 @@ func TestCapabilitiesEnglishKeysMigration000077(t *testing.T) {
 	}
 
 	// A second run of the very same file is a no-op.
-	body, err := fs.ReadFile(migrations.FS, "000077_capabilities_english_keys.sql")
+	body, err := fs.ReadFile(migrations.FS, "000078_capabilities_english_keys.sql")
 	if err != nil {
-		t.Fatalf("read 000077: %v", err)
+		t.Fatalf("read 000078: %v", err)
 	}
 	if _, err := pool.Exec(ctx, string(body)); err != nil {
-		t.Fatalf("re-run 000077: %v", err)
+		t.Fatalf("re-run 000078: %v", err)
 	}
 	checkAll()
 }
