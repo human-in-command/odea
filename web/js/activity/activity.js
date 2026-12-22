@@ -334,7 +334,7 @@ export function threadBackgroundJobState(threadId) {
 }
 
 /** True if at least one non-human participant is directly performing active LLM work, or transitively via its agent network or spawned sessions. */
-export function threadHasWorking(participants, threadId = null, serverHint = false) {
+export function threadHasWorking(participants, /** @type {number | null} */ threadId = null, serverHint = false) {
   if (threadId != null) {
     if (hasAuthoritativeServerWorking) {
       if (serverWorkingMap.has(threadId)) return true;
@@ -354,7 +354,7 @@ export function threadHasWorking(participants, threadId = null, serverHint = fal
 }
 
 /** True if at least one non-human participant (directly or transitively) is running a background job. */
-export function threadHasBackgroundJob(participants, threadId = null, serverHint = false) {
+export function threadHasBackgroundJob(participants, /** @type {number | null} */ threadId = null, serverHint = false) {
   if (threadId != null) {
     if (hasAuthoritativeServerWorking) {
       return serverBgJobMap.has(threadId);

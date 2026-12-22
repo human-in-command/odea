@@ -337,7 +337,7 @@ function mountPage() {
   const alert = zone('ss-off');
   const body = zone('ss-body');
   const dock = zone('');
-  const page = h('div', { class: 'ss-page' }, head, silentOnes.panneau, bar.el, sort, alert, body, dock);
+  const page = h('div', { class: 'ss-page' }, head, silentOnes.panel, bar.el, sort, alert, body, dock);
   zones = { bar, head, sort, alert, body, dock, page };
   return zones;
 }

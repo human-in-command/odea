@@ -91,11 +91,11 @@ test('server refusals are stated plainly; an unknown code leaves the general box
 
 test('another input redraws the card; age does not', () => {
   const base = { questions: [], threads: [], permissions: [demande()] };
-  const a = PT.forYouParts(base).haut;
-  assert.equal(PT.forYouParts({ ...base, permissions: [demande()] }).haut, a);
-  assert.notEqual(PT.forYouParts({ ...base, permissions: [demande({ input_sha256: 'b'.repeat(64) })] }).haut, a);
+  const a = PT.forYouParts(base).top;
+  assert.equal(PT.forYouParts({ ...base, permissions: [demande()] }).top, a);
+  assert.notEqual(PT.forYouParts({ ...base, permissions: [demande({ input_sha256: 'b'.repeat(64) })] }).top, a);
   // The alert card keeps its signature (id, description).
   const alerte = { id: 2, description: 'ls' };
-  assert.notEqual(PT.forYouParts({ ...base, permissions: [alerte] }).haut,
-    PT.forYouParts({ ...base, permissions: [{ ...alerte, description: 'rm' }] }).haut);
+  assert.notEqual(PT.forYouParts({ ...base, permissions: [alerte] }).top,
+    PT.forYouParts({ ...base, permissions: [{ ...alerte, description: 'rm' }] }).top);
 });

@@ -67,7 +67,7 @@ function openList(ctx, lines) {
     h('div', { class: 'ss-list-h' },
       h('label', { class: 'ss-all' }, box, h('span', { text: tp('ss.select_all') }),
         h('span', { class: 'ss-all-n', text: e.cochables ? tp('ss.n_of_m', { n: e.cochees, m: e.cochables }) : tp('ss.nothing_to_select') })),
-      h('span', { class: 'pt-fill' }), ctx.getSilentOnes().bouton),
+      h('span', { class: 'pt-fill' }), ctx.getSilentOnes().button),
     header(false),
     // filed by machine (foldable) from two machines on.
     regroup(lines) ? groupByMachine(lines).map((g) => machineGroup(ctx, g)) : openBlock(ctx, lines));

@@ -23,7 +23,12 @@ import {
 } from './for-you-shared.js';
 import { departureLine, holdButton } from './auto-answers.js';
 
-/** The badge of an author: their initials, in the color of their session. */
+/** @typedef {import('./for-you-sections-pure.js').Question} Question */
+
+/**
+ * The badge of an author: their initials, in the color of their session.
+ * @param {Question} q
+ */
 function authorPill(q) {
   return h('span', { class: 'pt-av', 'aria-hidden': 'true', text: initials(doQuestionAuthor(q)),
     style: sessionStyle(q.author_session_code, q.author_repo) });
@@ -33,6 +38,7 @@ function authorPill(q) {
  * Draws the pile: counts, progress, the top card (on phones, two ghost cards behind), its
  * actions, then the following ones summarized and the questions put later. Empty pile: the
  * end tick.
+ * @param {HTMLElement} zone
  */
 export function drawStack(zone) {
   // The top card stays in place while its question has not changed (node, typed text, fold,
@@ -41,12 +47,13 @@ export function drawStack(zone) {
   const before = beforeAbove && !beforeAbove.classList.contains('sortie') && !beforeAbove.style.transform
     ? { rid: Number(beforeAbove.dataset.rid), sig: beforeAbove.dataset.sig } : null;
   const beforeActions = $('.pt-actions', zone);
+  /** @type {{questions: Question[], all_questions?: Question[]}} */
   const data = ptState.data || { questions: [] };
   const aliveOnes = data.questions.filter((q) => !ptState.done.has(q.request_id));
   const allAlive = (data.all_questions || data.questions).filter((q) => !ptState.done.has(q.request_id));
   const laterIds = keepAlive(readLater(), allAlive.map((q) => q.request_id));
   if (ptState.data && !ptState.err) writeLater(laterIds);
-  const { aTrancher: toDecide, tard: laterList } = stackOrder(aliveOnes, laterIds);
+  const { toDecide, later: laterList } = stackOrder(aliveOnes, laterIds);
   ptState.order = toDecide.map((q) => q.request_id);
   ptState.current = currentItem(ptState.order, ptState.current);
   const here = toDecide.find((q) => q.request_id === ptState.current) || null;
@@ -57,7 +64,7 @@ export function drawStack(zone) {
   clear(zone);
 
   if (toDecide.length || laterList.length || facts) {
-    const pill = (text, n, on) => h('span', { class: 'pt-pill-line' + (on ? ' on' : '') }, text, h('b', { text: String(n) }));
+    const pill = (/** @type {string} */ text, /** @type {number} */ n, /** @type {boolean} */ on = false) => h('span', { class: 'pt-pill-line' + (on ? ' on' : '') }, text, h('b', { text: String(n) }));
     // On phones, "Later N" is a button that puts these questions back into the pile (the
     // desktop pill row is hidden there); on desktop, the pill stays a count, the button does
     // not show.
@@ -71,7 +78,7 @@ export function drawStack(zone) {
       pill(t('pt.decided'), facts)));
     const p = progressValue(facts, toDecide.length, laterList.length, here ? ptState.order.indexOf(here.request_id) : -1);
     zone.appendChild(p.segments
-      ? h('div', { class: 'pt-prog', 'aria-hidden': 'true' }, p.segments.map((c) => h('i', { class: c || null })))
+      ? h('div', { class: 'pt-prog', 'aria-hidden': 'true' }, p.segments.map((/** @type {string} */ c) => h('i', { class: c || null })))
       : h('div', { class: 'pt-prog continuous', 'aria-hidden': 'true' },
         h('i', { class: 'fait', style: `flex-grow:${p.part}` }), h('i', { style: `flex-grow:${1 - p.part}` })));
   }
@@ -113,8 +120,8 @@ export function drawStack(zone) {
     }
     const kicker = $('.pt-kicker', then);
     if (kicker) kicker.hidden = q ? q.hidden : true;
-    if (!ptState.annexesInHero) for (const a of ptState.annexesThen) then.appendChild(a);
-    then.hidden = ptState.annexesInHero || !q || (q.hidden && !ptState.annexesThen.length);
+    if (!ptState.alertsInHero) for (const a of ptState.alertPills) then.appendChild(a);
+    then.hidden = ptState.alertsInHero || !q || (q.hidden && !ptState.alertPills.length);
   }
   // Measured once placed, on phones only: a card whose options overflow takes their height;
   // the body folds if it exceeds, unless unfolded.
@@ -135,6 +142,9 @@ export function drawStack(zone) {
 
 /**
  * The end tick: everything is decided; what remains "later" is listed below.
+ * @param {number} facts
+ * @param {number} laterN
+ * @param {HTMLElement} zone
  */
 function stackBottom(facts, laterN, zone) {
   let title, text;
@@ -156,7 +166,10 @@ function stackBottom(facts, laterN, zone) {
       text: tp('pt.resume_later', { quoi: laterSentence(laterN) }) }) : null);
 }
 
-/** "the question", "the 6 questions": what the action takes back. */
+/**
+ * "the question", "the 6 questions": what the action takes back.
+ * @param {number} n
+ */
 function laterSentence(n) {
   return tn('pt.later_q_phrase', n);
 }
@@ -164,12 +177,137 @@ function laterSentence(n) {
 /**
  * Everything "later" comes back into the pile, at its place (the pile order does not
  * change); empty pile, the first set aside goes on top.
+ * @param {HTMLElement} zone
  */
 function resumeLater(zone) {
   const ids = readLater();
   writeLater([]);
   if (ptState.current == null || !ptState.order.includes(ptState.current)) ptState.current = ids[0] ?? null;
   drawStack(zone);
+}
+
+/**
+ * The boxes, field and send button of the form of a decision card.
+ * @typedef {object} CardForm
+ * @property {HTMLElement} form
+ * @property {HTMLButtonElement} button
+ * @property {HTMLTextAreaElement} field
+ */
+
+/**
+ * The boxes of a card form, in the order of the options.
+ * @param {HTMLElement} form
+ * @returns {HTMLInputElement[]}
+ */
+const slots = (form) => $$('.pt-opt input', form);
+
+/** @param {HTMLElement} form */
+const checkedList = (form) => slots(form).map((b, i) => (b.checked ? i : -1)).filter((i) => i >= 0);
+
+/**
+ * The body of a decision (whole on desktop, foldable on phones) and its "Read all" button;
+ * nothing without a body.
+ * @param {number} rid
+ * @param {string} body
+ */
+function cardBody(rid, body) {
+  const expanded = ptState.expanded.has(rid);
+  if (!body) return { bodyEl: null, read: null };
+  const bodyEl = h('div', { class: 'pt-cbody pt-qtext' + (expanded ? ' deplie' : '') }, renderText(body));
+  const read = h('button', { class: 'pt-read', type: 'button', text: expanded ? tp('pt.fold') : tp('pt.read_all'),
+    hidden: !expanded });
+  read.addEventListener('click', () => {
+    const opened = !ptState.expanded.has(rid);
+    if (opened) ptState.expanded.add(rid); else ptState.expanded.delete(rid);
+    bodyEl.classList.toggle('deplie', opened);
+    read.textContent = opened ? tp('pt.fold') : tp('pt.read_all');
+  });
+  return { bodyEl, read };
+}
+
+/**
+ * The options as large buttons in three columns; null without options.
+ * @param {Question} q
+ * @param {string[]} options
+ * @param {(i: number) => void} touchOption
+ */
+function optionButtons(q, options, touchOption) {
+  if (!options.length) return null;
+  return h('div', { class: 'pt-copts' }, options.map((o, i) => {
+    const d = splitOption(o);
+    const reco = q.recommended === i;
+    return h('button', { class: 'pt-copt' + (reco ? ' reco' : ''), type: 'button', dataset: { i: String(i) },
+      onclick: () => touchOption(i) },
+    h('span', { class: 'pt-k', text: String.fromCharCode(65 + i) }),
+    h('span', { class: 'pt-copt-t' }, h('span', { class: 'pt-copt-l' }, refNodes(d.title, true)),
+      d.detail ? h('span', { class: 'pt-copt-d' }, refNodes(d.detail, true)) : null),
+    reco ? h('span', { class: 'pt-advice', text: t('pt.recommended_badge') }) : null);
+  }));
+}
+
+/**
+ * The visual state from the boxes: the chosen option in cyan and the label "Send B" (the
+ * state comes from `selectionState`, tested apart).
+ * @param {Question} q
+ * @param {CardForm} cardForm
+ * @param {HTMLElement | null} opts
+ * @param {boolean} multi
+ */
+function updateSelection(q, { form, button }, opts, multi) {
+  slots(form).forEach((b, i) => {
+    const bt = opts && $(`.pt-copt[data-i="${i}"]`, opts);
+    if (!bt) return;
+    const st = optionButtonState({ checked: b.checked, multi, index: i, recommended: q.recommended === i });
+    bt.classList.toggle('chosen', st.chosen);
+    bt.classList.toggle('checked', st.checked);
+    // A single choice says yes with its key: the letter becomes a filled check.
+    // "Several choices" keeps every letter, its ticks sit on the side.
+    const key = $('.pt-k', bt);
+    if (key) key.textContent = st.keyText;
+    bt.setAttribute('aria-pressed', st.ariaPressed);
+    bt.title = tp(st.titleKey);
+  });
+  const state = selectionState({ checked: checkedList(form), multi });
+  if (button) {
+    const chosen = !multi && state.o.length ? String.fromCharCode(65 + state.o[0]) : null;
+    clear(button);
+    button.appendChild(h('span', { text: chosen ? t('pt.send_letter', { l: chosen }) : t('pt.send') }));
+    if (chosen) button.appendChild(h('span', { class: 'pt-env-hint', text: 'Enter · Esc' }));
+    button.classList.toggle('with-choice', !!chosen);
+  }
+}
+
+/**
+ * Enter (without Shift) sends from the field. On phones, Enter makes a new line; the button
+ * sends.
+ * @param {CardForm} cardForm
+ */
+function armEnter({ field, button }) {
+  field.addEventListener('keydown', (ev) => {
+    // A held Enter (the one that chose the option) neither sends nor adds lines.
+    if (enterSends(ev.key, ev.shiftKey, PHONE.matches)) {
+      ev.preventDefault();
+      if (enterSends(ev.key, ev.shiftKey, PHONE.matches, ev.repeat)) button.click();
+    }
+  });
+}
+
+/**
+ * The top of a card: the stamps a swipe shows, who asks, since when and in which thread.
+ * @param {Question} q
+ */
+function cardTop(q) {
+  return [h('div', { class: 'pt-stamp tard', 'aria-hidden': 'true', text: tp('pt.later') }),
+    h('div', { class: 'pt-stamp suiv', 'aria-hidden': 'true', text: tp('pt.next_card') }),
+    h('div', { class: 'pt-stamp ok', 'aria-hidden': 'true', text: tp('pt.stamp_sent') }),
+    h('div', { class: 'pt-cwho', title: q.author_handle ? sessionAddress(questionAuthor(q)) : '' },
+      authorPill(q),
+      h('b', { class: 'pt-cname', text: doQuestionAuthor(q) }),
+      h('button', { class: 'pt-cfil', type: 'button', title: threadBut(q.thread_id),
+        text: `· ${q.thread_subject || `fil #${q.thread_id}`}`, onclick: () => navigate(`/threads/${q.thread_id}`) }),
+      q.late ? h('span', { class: 'tag pt-late', text: tp('pt.late_tag') }) : null,
+      forYouCorner(q, h('span', { class: 'pt-cage', dataset: { rid: String(q.request_id) }, text: shortAge(q) }))),
+    authorSmall(questionCardAuthor(q))];
 }
 
 /**
@@ -181,103 +319,55 @@ function resumeLater(zone) {
  * (tapping checks) and "close the question". The fold, the "several choices" mode and the
  * selection survive a redrawn card, the selection through the draft
  * (`odea.pt.<request_id>`), like the text.
+ * @param {Question} q
+ * @param {HTMLElement} zone
+ * @returns {HTMLElement}
  */
 function decisionCard(q, zone) {
   const rid = q.request_id;
-  const { titre: title, corps: body } = questionTitle(q.content);
+  const { title, body } = questionTitle(q.content);
   const stat = h('div', { class: 'pt-qstat', role: 'alert' });
-  const expanded = ptState.expanded.has(rid);
-  const bodyEl = body ? h('div', { class: 'pt-cbody pt-qtext' + (expanded ? ' deplie' : '') }, renderText(body)) : null;
-  const read = bodyEl ? h('button', { class: 'pt-read', type: 'button', text: expanded ? tp('pt.fold') : tp('pt.read_all'),
-    hidden: !expanded }) : null;
-  if (read) {
-    read.addEventListener('click', () => {
-      const opened = !ptState.expanded.has(rid);
-      if (opened) ptState.expanded.add(rid); else ptState.expanded.delete(rid);
-      bodyEl.classList.toggle('deplie', opened);
-      read.textContent = opened ? tp('pt.fold') : tp('pt.read_all');
-    });
-  }
+  const { bodyEl, read } = cardBody(rid, body);
+  /** @type {string[]} */
   const options = q.options || [];
   const form = ptState.callbacks.ptQuestion(q, options.length ? { rows: '2' } : { placeholder: tp('pt.your_opinion'), rows: '4' });
-  const slots = () => $$('.pt-opt input', form);
-  const checkedList = () => slots().map((b, i) => (b.checked ? i : -1)).filter((i) => i >= 0);
-  const button = $('.pt-reply .btn.primary', form);
-  const field = $('.pt-text', form);
-  const opts = options.length ? h('div', { class: 'pt-copts' }, options.map((o, i) => {
-    const d = splitOption(o);
-    const reco = q.recommended === i;
-    return h('button', { class: 'pt-copt' + (reco ? ' reco' : ''), type: 'button', dataset: { i: String(i) },
-      onclick: () => touchOption(i) },
-    h('span', { class: 'pt-k', text: String.fromCharCode(65 + i) }),
-    h('span', { class: 'pt-copt-t' }, h('span', { class: 'pt-copt-l' }, refNodes(d.titre, true)),
-      d.detail ? h('span', { class: 'pt-copt-d' }, refNodes(d.detail, true)) : null),
-    reco ? h('span', { class: 'pt-advice', text: t('pt.recommended_badge') }) : null);
-  })) : null;
-  /**
-   * The visual state from the boxes: the chosen option in cyan and the label "Send B" (the
-   * state comes from `etatSelection`, tested apart).
-   */
-  function updateSelection() {
-    const multi = card.classList.contains('multi');
-    slots().forEach((b, i) => {
-      const bt = opts && $(`.pt-copt[data-i="${i}"]`, opts);
-      if (!bt) return;
-      const st = optionButtonState({ checked: b.checked, multi, index: i, recommended: q.recommended === i });
-      bt.classList.toggle('chosen', st.chosen);
-      bt.classList.toggle('checked', st.checked);
-      // A single choice says yes with its key: the letter becomes a filled check.
-      // "Several choices" keeps every letter, its ticks sit on the side.
-      const key = $('.pt-k', bt);
-      if (key) key.textContent = st.keyText;
-      bt.setAttribute('aria-pressed', st.ariaPressed);
-      bt.title = tp(st.titleKey);
-    });
-    const state = selectionState({ coches: checkedList(), multi });
-    if (button) {
-      const chosen = !multi && state.o.length ? String.fromCharCode(65 + state.o[0]) : null;
-      clear(button);
-      button.appendChild(h('span', { text: chosen ? t('pt.send_letter', { l: chosen }) : t('pt.send') }));
-      if (chosen) button.appendChild(h('span', { class: 'pt-env-hint', text: 'Enter · Esc' }));
-      button.classList.toggle('with-choice', !!chosen);
-    }
-  }
+  const cardForm = { form, button: $('.pt-reply .btn.primary', form), field: $('.pt-text', form) };
+  const opts = optionButtons(q, options, touchOption);
+  const redraw = () => updateSelection(q, cardForm, opts, card.classList.contains('multi'));
   /**
    * Sets the state in the boxes (the draft follows through the change event), redraws, and
    * when one has just chosen, gives the field focus.
+   * @param {{o: number[]}} state
+   * @param {boolean} [mainTaken]
    */
   function putDown(state, mainTaken) {
-    slots().forEach((b, i) => {
+    slots(form).forEach((b, i) => {
       const on = state.o.includes(i);
       if (b.checked !== on) { b.checked = on; b.dispatchEvent(new Event('change')); }
     });
-    updateSelection();
-    if (mainTaken && field) field.focus();
+    redraw();
+    if (mainTaken && cardForm.field) cardForm.field.focus();
   }
-  function touchOption(i) {
+  function touchOption(/** @type {number} */ i) {
     const multi = card.classList.contains('multi');
-    const state = selectionState({ coches: checkedList(), touchee: i, multi });
+    const state = selectionState({ checked: checkedList(form), touched: i, multi });
     // On phones the field does not take the focus: the on-screen keyboard would cover the
     // options.
     putDown(state, !multi && !PHONE.matches && state.o.length > 0);
   }
-  function cancelSelection() {
-    if (!checkedList().length) return;
-    putDown(selectionState({ coches: checkedList(), annuler: true }));
-  }
   /** Leaving "several choices" unchecks everything: a hidden check never leaves. */
-  function putMulti(yes) {
+  function putMulti(/** @type {boolean} */ yes) {
     card.classList.toggle('multi', yes);
     if (yes) ptState.multi.add(rid);
     else {
       ptState.multi.delete(rid);
-      for (const b of slots()) if (b.checked) { b.checked = false; b.dispatchEvent(new Event('change')); }
+      for (const b of slots(form)) if (b.checked) { b.checked = false; b.dispatchEvent(new Event('change')); }
     }
     if (multiB) {
       multiB.textContent = yes ? t('pt.single') : t('pt.multi');
       multiB.setAttribute('aria-pressed', String(yes));
     }
-    updateSelection();
+    redraw();
   }
   const multiB = options.length > 1 ? h('button', { class: 'pt-multi-b', type: 'button',
     text: t('pt.multi'), 'aria-pressed': 'false',
@@ -285,43 +375,25 @@ function decisionCard(q, zone) {
     onclick: () => putMulti(!card.classList.contains('multi')) }) : null;
   if (multiB) $('.pt-qhead .pt-fill', form).before(multiB);
 
-  // Enter (without Shift) sends from the field; Escape cancels the choice, wherever it is
-  // typed on the card: the selection is never lost by accident, it shows (cyan) and is
-  // undone with one key.
-  // On phones, Enter makes a new line; the button sends.
-  field.addEventListener('keydown', (ev) => {
-    // A held Enter (the one that chose the option) neither sends nor adds lines.
-    if (enterSends(ev.key, ev.shiftKey, PHONE.matches)) {
-      ev.preventDefault();
-      if (enterSends(ev.key, ev.shiftKey, PHONE.matches, ev.repeat)) button.click();
-    }
-  });
+  // Escape cancels the choice, wherever it is typed on the card: the selection is never lost
+  // by accident, it shows (cyan) and is undone with one key.
+  armEnter(cardForm);
 
   const card = h('article', { class: 'pt-card above', dataset: { rid: String(rid) },
     'aria-label': title ? refPlainText(title) : tp('pt.decision_aria') },
-  h('div', { class: 'pt-stamp tard', 'aria-hidden': 'true', text: tp('pt.later') }),
-  h('div', { class: 'pt-stamp suiv', 'aria-hidden': 'true', text: tp('pt.next_card') }),
-  h('div', { class: 'pt-stamp ok', 'aria-hidden': 'true', text: tp('pt.stamp_sent') }),
-  h('div', { class: 'pt-cwho', title: q.author_handle ? sessionAddress(questionAuthor(q)) : '' },
-    authorPill(q),
-    h('b', { class: 'pt-cname', text: doQuestionAuthor(q) }),
-    h('button', { class: 'pt-cfil', type: 'button', title: threadBut(q.thread_id),
-      text: `· ${q.thread_subject || `fil #${q.thread_id}`}`, onclick: () => navigate(`/threads/${q.thread_id}`) }),
-    q.late ? h('span', { class: 'tag pt-late', text: tp('pt.late_tag') }) : null,
-    forYouCorner(q, h('span', { class: 'pt-cage', dataset: { rid: String(rid) }, text: shortAge(q) }))),
-  authorSmall(questionCardAuthor(q)),
+  ...cardTop(q),
   title ? h('h2', { class: 'pt-ctitle' }, refNodes(title)) : null,
   bodyEl, read, opts, h('div', { class: 'pt-free' }, form), stat);
-  card.addEventListener('keydown', (ev) => {
-    if (ev.key !== 'Escape' || !checkedList().length) return;
+  card.addEventListener('keydown', (/** @type {KeyboardEvent} */ ev) => {
+    if (ev.key !== 'Escape' || !checkedList(form).length) return;
     ev.preventDefault();
     ev.stopPropagation();
-    cancelSelection();
+    putDown(selectionState({ checked: checkedList(form), cancel: true }));
   });
   // A draft may hold several ticks (from the thread): shown as such, never sent under the
   // label of a single choice.
-  if (ptState.multi.has(rid) || checkedList().length > 1) putMulti(true);
-  else updateSelection();
+  if (ptState.multi.has(rid) || checkedList(form).length > 1) putMulti(true);
+  else redraw();
   armSwipe(card, zone);
   return card;
 }
@@ -329,6 +401,9 @@ function decisionCard(q, zone) {
 /**
  * A waiting decision as a pill (the following one or "later"): the thread and its number of
  * options. A click puts it on top and takes it out of "later".
+ * @param {Question} q
+ * @param {HTMLElement} zone
+ * @param {boolean} isLater
  */
 function questionPill(q, zone, isLater) {
   const n = (q.options || []).length;
@@ -339,7 +414,7 @@ function questionPill(q, zone, isLater) {
     const above = $('.pt-card.above', zone);
     if (above) above.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   };
-  const { titre: title } = questionTitle(q.content);
+  const { title } = questionTitle(q.content);
   const cleanTitle = title ? refPlainText(title) : '';
   return h('button', { class: 'pt-pill' + (isLater ? ' tard' : ''), type: 'button', onclick: put,
     title: (isLater ? tp('pt.put_back_pile') : tp('pt.put_on_top'))
@@ -348,9 +423,14 @@ function questionPill(q, zone, isLater) {
   h('span', { class: 'pt-pill-m', text: n ? tn('pt.n_options', n) : tp('pt.your_opinion_lc') }));
 }
 
-/** The three actions under the card: later, open the thread, next. */
+/**
+ * The three actions under the card: later, open the thread, next.
+ * @param {Question} q
+ * @param {HTMLElement} zone
+ */
 function stackActions(q, zone) {
-  const action = (cls, label, icon, f, off) => h('button', { class: `pt-g ${cls}`, type: 'button',
+  const action = (/** @type {string} */ cls, /** @type {string} */ label,
+    /** @type {Parameters<typeof doIcon>[0]} */ icon, /** @type {() => void} */ f, /** @type {boolean} */ off = false) => h('button', { class: `pt-g ${cls}`, type: 'button',
     disabled: off || null, onclick: f }, h('span', { class: 'pt-circle' }, doIcon(icon)), h('span', { text: label }));
   const row = h('div', { class: 'pt-actions' },
     action('tard', t('pt.later'), 'tard', () => push('tard', zone)),
@@ -367,6 +447,8 @@ const REMIND_DELAYS = ['1h', '1d', '1w'];
 /**
  * "Remind me": a separate button next to "Later". It offers three delays; the choice is stored
  * on the server (for every device), and the card leaves the pile only once the server confirms.
+ * @param {Question} q
+ * @param {HTMLElement} zone
  */
 function remindAction(q, zone) {
   const wrap = h('div', { class: 'pt-remind' });
@@ -400,6 +482,8 @@ function remindAction(q, zone) {
 
 /**
  * "Later" or "Next" on the top card: it leaves (to the left, upward), the next one comes up.
+ * @param {'tard' | 'suivante'} direction
+ * @param {HTMLElement} zone
  */
 function push(direction, zone) {
   const rid = ptState.current;
@@ -416,6 +500,9 @@ function push(direction, zone) {
 /**
  * The card leaves in one direction, then `apres` redraws (right away without motion, or if
  * the card is gone).
+ * @param {HTMLElement | null} card
+ * @param {'gauche' | 'haut'} direction
+ * @param {() => void} after
  */
 function exitCard(card, direction, after) {
   if (!card || !card.isConnected || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -430,6 +517,7 @@ function exitCard(card, direction, after) {
 /**
  * An answer sent from here (option tapped, form, closing): the pile advances if the card was
  * on top. Also from the thread screen, where the hidden pile follows.
+ * @param {number} rid
  */
 export function afterStack(rid) {
   const zone = $('#view-pourtoi .pt-stack');
@@ -446,13 +534,17 @@ export function afterStack(rid) {
  * With a finger, on phones: swipe left = later, up = next. As soon as the finger has moved
  * beyond the tap threshold, the following click is swallowed: an option never leaves from a
  * swipe.
+ * @param {HTMLElement} card
+ * @param {HTMLElement} zone
  */
 function armSwipe(card, zone) {
-  let id = null, x0 = 0, y0 = 0, dx = 0, dy = 0, traveled = 0, swiped = false, swallow = false;
+  /** @type {number | null} */
+  let id = null;
+  let x0 = 0, y0 = 0, dx = 0, dy = 0, traveled = 0, swiped = false, swallow = false;
   card.addEventListener('pointerdown', (ev) => {
     swallow = false;
     if (ev.pointerType === 'mouse' || !PHONE.matches || id !== null) return;
-    if (ev.target.closest('textarea, input, select, .pt-free')) return;
+    if (/** @type {Element} */ (ev.target).closest('textarea, input, select, .pt-free')) return;
     id = ev.pointerId; x0 = ev.clientX; y0 = ev.clientY; dx = 0; dy = 0; traveled = 0; swiped = false;
   });
   card.addEventListener('pointermove', (ev) => {
@@ -461,7 +553,7 @@ function armSwipe(card, zone) {
     traveled = Math.max(traveled, Math.hypot(dx, dy));
     if (!swiped && traveled >= CLICK_THRESHOLD) {
       swiped = true;
-      try { card.setPointerCapture(id); } catch (e) { /* the finger is already gone */ }
+      try { card.setPointerCapture(ev.pointerId); } catch (e) { /* the finger is already gone */ }
       card.classList.add('swipe');
     }
     if (!swiped) return;
@@ -470,7 +562,7 @@ function armSwipe(card, zone) {
     card.dataset.vers = toward === 'tard' || toward === 'suivante' ? toward
       : dx < -CLICK_THRESHOLD * 4 && -dx > -dy ? 'presque-tard' : dy < -CLICK_THRESHOLD * 4 ? 'presque-suivante' : '';
   });
-  const end = (ev) => {
+  const end = (/** @type {PointerEvent} */ ev) => {
     if (ev.pointerId !== id) return;
     id = null;
     if (!swiped) return;

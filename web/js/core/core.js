@@ -183,14 +183,17 @@ function localRefusal() {
  */
 
 /**
- * The routes whose answer `api()` types from `api.generated.d.ts` today: the calls of the core
- * and of the app shell. A folder adds the keys of its own routes here when it types its calls
+ * The routes whose answer `api()` types from `api.generated.d.ts` today: the calls of the core,
+ * of the app shell and of "For You". A folder adds the keys of its own routes here when it types its calls
  * (until then the answer stays `any`, so no other folder sees its errors move).
  * @typedef {'GET /api/v3/ui/version' | 'GET /api/v3/admin/enrollments' | 'GET /api/v3/machines'
  *   | 'GET /api/v3/ui/catalog' | 'GET /api/v3/ui/overview' | 'GET /api/v3/ui/sessions'
  *   | 'GET /api/v3/ui/launch' | 'GET /api/v3/ui/settings/auto-handoff'
  *   | 'POST /api/v3/ui/sessions/terminate' | 'POST /api/v3/ui/sessions/handoffs'
- *   | 'PUT /api/v3/ui/settings/auto-handoff'} TypedRoute
+ *   | 'PUT /api/v3/ui/settings/auto-handoff' | 'GET /api/v3/ui/for-you'
+ *   | 'GET /api/v3/ui/silent-sessions' | 'POST /api/v3/ui/answer'
+ *   | 'POST /api/v3/ui/machines/choices' | 'POST /api/v3/ui/message'
+ *   | 'POST /api/v3/ui/reconnects' | 'POST /api/v3/ui/remind'} TypedRoute
  */
 
 /**

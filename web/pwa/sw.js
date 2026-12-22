@@ -157,6 +157,7 @@ const MODULES = [
   'for-you/for-you-sections-pure.js',
   'for-you/for-you-shared.js',
   'for-you/for-you-stack.js',
+  'for-you/for-you-threads.js',
   'for-you/for-you.js',
   'i18n/i18n-admin-pure.js',
   'i18n/i18n-auto-answers-pure.js',

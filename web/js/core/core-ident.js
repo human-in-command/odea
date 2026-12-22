@@ -104,7 +104,7 @@ export function clearTints(t) { tints.poser(t); lightTints.poser(t); }
 /**
  * The colors of a thread session (its code and repository, `author.repo`), as style
  * declarations: `--sess` (dark) and `--sess-light`.
- * @param {string} code
+ * @param {string | null | undefined} code
  * @param {string | null | undefined} repo
  * @returns {string}
  */

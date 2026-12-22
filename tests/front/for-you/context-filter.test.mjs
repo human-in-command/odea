@@ -225,10 +225,10 @@ test('forYouParts tracks spaces and all_spaces changes across scoped For You car
     unapproved_repositories: [{ machine: 'm', key: 'k', path: '/p', name: 'r', tools: ['claude'], spaces: ['work'], all_spaces: false }],
   };
   const p0 = forYouParts(base, new Set());
-  assert.notEqual(forYouParts({ ...base, decks: [{ ...base.decks[0], spaces: ['personal'] }] }, new Set()).haut, p0.haut);
-  assert.notEqual(forYouParts({ ...base, project_alerts: [{ ...base.project_alerts[0], all_spaces: true }] }, new Set()).haut, p0.haut);
-  assert.notEqual(forYouParts({ ...base, unapproved_repositories: [{ ...base.unapproved_repositories[0], spaces: ['clients'] }] }, new Set()).haut, p0.haut);
-  assert.notEqual(forYouParts({ ...base, threads: [{ ...base.threads[0], spaces: ['personal'] }] }, new Set()).fils, p0.fils);
+  assert.notEqual(forYouParts({ ...base, decks: [{ ...base.decks[0], spaces: ['personal'] }] }, new Set()).top, p0.top);
+  assert.notEqual(forYouParts({ ...base, project_alerts: [{ ...base.project_alerts[0], all_spaces: true }] }, new Set()).top, p0.top);
+  assert.notEqual(forYouParts({ ...base, unapproved_repositories: [{ ...base.unapproved_repositories[0], spaces: ['clients'] }] }, new Set()).top, p0.top);
+  assert.notEqual(forYouParts({ ...base, threads: [{ ...base.threads[0], spaces: ['personal'] }] }, new Set()).threads, p0.threads);
 });
 
 test('nextFilterFromStorage syncs across tabs on STORAGE_KEY or clear, ignores other keys', () => {

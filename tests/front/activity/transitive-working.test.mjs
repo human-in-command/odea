@@ -190,8 +190,8 @@ test('forYouParts and threadSignature change when has_working_agent flips withou
 
   const p1 = forYouParts({ questions: [], threads: [idleThread] });
   const p2 = forYouParts({ questions: [], threads: [busyThread] });
-  assert.equal(p1.haut, p2.haut);
-  assert.notEqual(p1.fils, p2.fils);
+  assert.equal(p1.top, p2.top);
+  assert.notEqual(p1.threads, p2.threads);
 });
 
 test('parseServerBackgroundJobThreads separates background jobs from active LLM working threads', () => {
@@ -255,6 +255,6 @@ test('forYouParts and threadSignature change when has_background_job flips witho
   assert.notEqual(threadSignature(idleThread, false), threadSignature(bgThread, false));
   const p1 = forYouParts({ questions: [], threads: [idleThread] });
   const p2 = forYouParts({ questions: [], threads: [bgThread] });
-  assert.equal(p1.haut, p2.haut);
-  assert.notEqual(p1.fils, p2.fils);
+  assert.equal(p1.top, p2.top);
+  assert.notEqual(p1.threads, p2.threads);
 });

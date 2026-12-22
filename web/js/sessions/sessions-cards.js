@@ -76,7 +76,7 @@ function columns(ctx, rank) {
     travail: () => column(ctx, 'travail', tp('ss.col_work'), [String(rank.travail.length), total ? `${total} tokens / h` : null]
       .filter(Boolean).join(' · '), tp('ss.stat_working_tip'), rank.travail, () => workBody(ctx, rank.travail)),
     veille: () => column(ctx, 'veille', tp('ss.col_idle'), String(rank.veille.length), tp('ss.col_idle_sub'),
-      rank.veille, () => eveBody(ctx, rank.veille), h('div', { class: 'ss-col-actions' }, ctx.getSilentOnes().bouton)),
+      rank.veille, () => eveBody(ctx, rank.veille), h('div', { class: 'ss-col-actions' }, ctx.getSilentOnes().button)),
     nettoyer: () => column(ctx, 'nettoyer', tp('ss.col_end'), String(rank.nettoyer.length), tp('ss.col_end_sub'),
       rank.nettoyer.map((x) => x.s), () => cleanBody(ctx, rank.nettoyer), batchEnd(ctx, rank.nettoyer.map((x) => x.s))),
   };
