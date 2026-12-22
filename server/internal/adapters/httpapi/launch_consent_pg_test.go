@@ -53,6 +53,22 @@ func TestLaunchConsentIsGivenByTheOwnerAlone(t *testing.T) {
 			t.Errorf("consent by %s: status=%d body=%s", name, resp.StatusCode, raw)
 		}
 	}
+	// Signed in, but not the owner of that machine.
+	var otherUser, theirs int64
+	if err := h.pool.QueryRow(ctx, `INSERT INTO users (login, email, display_name) VALUES ('other-owner', 'other@example.test', 'Other') RETURNING id`).Scan(&otherUser); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.pool.QueryRow(ctx, `INSERT INTO machines (owner_user_id, name, kind) VALUES ($1, 'theirs', 'machine') RETURNING id`, otherUser).Scan(&theirs); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.pool.Exec(ctx, `
+		INSERT INTO installations (machine_id, tool, capabilities, measured_at)
+		VALUES ($1, 'claude-code', '{"launch_consent":{"kind":"unprompted_actions","state":"required"}}', now())
+	`, theirs); err != nil {
+		t.Fatal(err)
+	}
+	resp, raw := rtJSON(t, h.srv, http.MethodPost, fmt.Sprintf("/api/v3/ui/machines/%d/consent", theirs), give, h.opHeaders)
+	assertHTTPCode(t, resp, raw, http.StatusNotFound, apiv3.CodeNotFound)
 	if n := consentActions(); n != 0 {
 		t.Fatalf("refused consents left %d actions", n)
 	}
@@ -86,7 +102,7 @@ func TestLaunchConsentIsGivenByTheOwnerAlone(t *testing.T) {
 	}
 
 	// The connector of the machine takes it, and says why it could not record it.
-	resp, raw := rtJSON(t, h.srv, http.MethodGet, "/api/v3/connector/actions", nil, h.machHeaders)
+	resp, raw = rtJSON(t, h.srv, http.MethodGet, "/api/v3/connector/actions", nil, h.machHeaders)
 	assertHTTPCode(t, resp, raw, http.StatusOK, "")
 	resp, raw = rtJSON(t, h.srv, http.MethodPost, fmt.Sprintf("/api/v3/connector/actions/%d/result", first.ActionID),
 		map[string]any{"state": "failed", "detail": "settings file is invalid"}, h.machHeaders)
