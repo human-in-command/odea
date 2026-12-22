@@ -56,6 +56,7 @@
     "../../web/js/decks/decks-readonly-pure.js",
     "../../web/js/decks/decks-remarks-pure.js",
     "../../web/js/decks/decks-review-pure.js",
+    "../../web/js/decks/decks-round-pure.js",
     "../../web/js/documents/all-documents-basics-pure.js",
     "../../web/js/documents/all-documents-groups-pure.js",
     "../../web/js/documents/all-documents-pure.js",

@@ -23017,6 +23017,8 @@ components:
         - origin_thread_id
         - origin_thread_subject
         - owner
+        - pending_remark_ids
+        - pending_remarks
         - pinned
         - pinned_at
         - pinned_by
@@ -23112,6 +23114,14 @@ components:
           type: string
         owner:
           $ref: '#/components/schemas/Apiv3ActorIdentity'
+        pending_remark_ids:
+          type:
+            - array
+            - 'null'
+          items:
+            type: integer
+        pending_remarks:
+          type: integer
         pinned:
           type: boolean
         pinned_at:

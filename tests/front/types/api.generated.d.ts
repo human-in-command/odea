@@ -768,6 +768,8 @@ export interface Apiv3DeckDetailResponse {
   human_state: Apiv3DocumentHumanState;
   feedback?: Apiv3DeckFeedbackLookup;
   refs?: Apiv3TextRefsResponse;
+  pending_remark_ids: number[] | null;
+  pending_remarks: number;
 }
 
 /** Go: odea/shared/apiv3.DeckFeedbackLookup */

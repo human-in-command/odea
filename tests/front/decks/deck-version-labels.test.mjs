@@ -393,7 +393,6 @@ test('diff is hidden by default and the toggle starts off until clicked', async 
       signalDoc: () => {},
       drawActions: () => {},
       drawReviewBar: () => {},
-      reading: () => false,
       grid: () => false,
       visible: () => ({ cartes: state.blocs, sections: [] }),
       drawBack: () => {},

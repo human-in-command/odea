@@ -13,41 +13,9 @@ import { ic, shortName } from './decks-screen-shared.js';
 
 /** the left column of the deck screen: the list of blocks and sections, the contents, the status marks, and the swipe on a row. */
 export function createDeckLeft({
-  reading, visible, hostName, left, docId, words, state, brs, choose, grid, choice, pill, showBlock, canFile, file, doSignal,
+  visible, hostName, left, docId, words, state, brs, choose, grid, choice, pill, showBlock, canFile, file, doSignal,
 }) {
   function drawLeft() {
-    if (reading()) {
-      const cards = visible().cartes;
-      // a single block, the contents follow the titles of its text (drawTitles, after
-      // the page)
-      if (cards.length < 2) return;
-      hostName.classList.remove('read-alone');
-      left.hidden = false;
-      // a title saying what this menu lists, names without numbers, the block being read lit
-      // up (followReading); the blocks of a section under its title, foldable
-      const som = h('nav', { class: 'trv-som', 'aria-labelledby': `trv-som-t${docId}` },
-        h('div', { class: 'trv-som-k', id: `trv-som-t${docId}`, text: tp('te.in_ce', { ce: words().ce }) }));
-      const item = (x) => {
-        const n = (x.remarks || []).length;
-        const l = h('button', { class: `trv-som-b${x.id === state.lu ? ' on' : ''}${x.archived ? ' archive' : ''}`, type: 'button',
-          'aria-current': x.id === state.lu ? 'location' : null, title: `#${x.id} · ${shortName(x, true)}`, dataset: { f: `m${x.id}`, bloc: x.id } },
-        h('span', { class: 'n', text: shortName(x, true) }),
-        brs.a(x.id) ? draftMark() : null,
-        n ? h('span', { class: 't', 'aria-label': remarksLabel(n), text: String(n) }) : null);
-        l.addEventListener('click', () => choose(x.id, true));
-        wireSwipe(l, x);
-        return l;
-      };
-      for (const s of visible().sections) {
-        som.appendChild(s.entete ? tocGroup(s, s.blocs.map(item), s.entete.id === state.lu, 'location')
-          : h('div', { class: 'trv-som-gl' }, s.blocs.map(item)));
-      }
-      const scroll = left.scrollTop;
-      // the action (File) is in the top bar, no longer in this column
-      clear(left).append(som);
-      left.scrollTop = scroll;
-      return;
-    }
     hostName.classList.remove('read-alone');
     // in grid, the summary goes at the head of thumbnails and the grid serves as contents
     if (grid()) { clear(left); return; }
@@ -112,7 +80,7 @@ export function createDeckLeft({
     const bTitle = h('button', { class: `trv-som-b trv-som-st${isActive ? ' on' : ''}${s.entete.archived ? ' archive' : ''}`, type: 'button',
       'aria-current': isActive ? current : null, title: s.titre, dataset: { f: `m${id}`, bloc: id } },
     h('span', { class: 'n', text: s.titre }), n ? h('span', { class: 't', 'aria-label': tn('docs.blocks', n), text: String(n) }) : null);
-    bTitle.addEventListener('click', () => (reading() ? choose(id, true) : showBlock(id)));
+    bTitle.addEventListener('click', () => showBlock(id));
     wireSwipe(bTitle, s.entete);
     const g = h('div', { class: `trv-som-g${folded ? ' replie' : ''}` },
       h('div', { class: 'trv-som-gt' }, items.length ? fold : h('span', { class: 'trv-som-fold', 'aria-hidden': 'true' }), bTitle), list);
