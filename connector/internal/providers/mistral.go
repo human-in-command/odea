@@ -109,57 +109,35 @@ func (m *Mistral) envVarName() string {
 	return mistralDefaultEnvVar
 }
 
-// validMistralKey: non-empty, bounded, and free of whitespace.
-func validMistralKey(raw string) string {
-	k := strings.TrimSpace(raw)
-	if k == "" || len(k) > mistralMaxKeyLen || strings.ContainsAny(k, " \t\r\n") {
-		return ""
-	}
-	return k
-}
-
-// key: the API key read from configured file, Vibe's `.env`, or process
-// environment ("": none found). Never stored on the struct.
-func (m *Mistral) key() string {
-	if m.conf != nil && !m.conf.Disabled && m.conf.KeyFile != "" {
-		p := machine.Expand(m.conf.KeyFile)
-		if b, err := os.ReadFile(p); err == nil {
-			if k := validMistralKey(string(b)); k != "" {
-				return k
-			}
-		}
+// credential: the API key read from configured file, Vibe's `.env`, or process
+// environment. Never stored on the struct.
+func (m *Mistral) credential() CredentialResult {
+	var sources []CredentialSource
+	enabled := m.conf != nil && !m.conf.Disabled
+	if enabled && m.conf.KeyFile != "" {
+		sources = append(sources, fileSource("key_file", machine.Expand(m.conf.KeyFile)))
 	}
 	envVar := m.envVarName()
 	envPath := ""
-	if m.conf != nil && !m.conf.Disabled && m.conf.EnvFile != "" {
+	if enabled && m.conf.EnvFile != "" {
 		envPath = machine.Expand(m.conf.EnvFile)
 	} else if vh := m.vibeHome(); vh != "" {
 		envPath = filepath.Join(vh, ".env")
 	}
-	if envPath != "" {
-		if b, err := os.ReadFile(envPath); err == nil {
-			if k := validMistralKey(DotEnvValue(string(b), envVar)); k != "" {
-				return k
-			}
-		}
-	}
-	if m.getenv != nil {
-		if k := validMistralKey(m.getenv(envVar)); k != "" {
-			return k
-		}
-	}
-	return ""
+	sources = append(sources,
+		parsedFileSource("env_file", envPath, func(b []byte) string { return DotEnvValue(string(b), envVar) }),
+		envSource("env_var", envVar, m.getenv))
+	return FindCredential(keyFormat(mistralMaxKeyLen), sources...)
 }
 
 // MachineAccounts: declares one account only when a readable Mistral
 // credential exists on the machine. The key itself never leaves this method.
 func (m *Mistral) MachineAccounts() ([]contract.LocalAccount, error) {
-	k := m.key()
+	k := m.credential().Value.Reveal()
 	if k == "" {
 		return m.unreadableKeyAccount(), nil
 	}
 	sum := sha256.Sum256([]byte(k))
-	k = ""
 	label := "Mistral (Vibe)"
 	if m.conf != nil && !m.conf.Disabled && m.conf.Label != "" {
 		label = contract.Truncate(m.conf.Label, 100)
@@ -203,7 +181,7 @@ func (*Mistral) Identifier(c contract.LocalAccount) string {
 
 // ReadQuotasCondition: contract.ReadsQuotas — ready when a key is present.
 func (m *Mistral) ReadQuotasCondition(contract.LocalAccount) string {
-	if m.key() == "" {
+	if m.credential().Value.Reveal() == "" {
 		return "Mistral key not found (cle_fichier, env_file, VIBE_HOME/.env, or MISTRAL_API_KEY)"
 	}
 	return ""
@@ -225,7 +203,7 @@ func (m *Mistral) ReadQuotas(contract.LocalAccount) (*contract.Quotas, error) {
 		return m.quota, m.err
 	}
 	m.cached = time.Now()
-	k := m.key()
+	k := m.credential().Value.Reveal()
 	if k == "" {
 		m.quota, m.err = nil, &contract.Failure{Reason: "Mistral key not found", Code: apiv3.QuotaReadAuthFailed}
 		return m.quota, m.err

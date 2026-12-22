@@ -182,43 +182,14 @@ func (k *Kilo) keyFile() string {
 	if k.home == "" {
 		return ""
 	}
-	for _, name := range []string{"opencode.json", "opencode.jsonc"} {
-		b, err := os.ReadFile(filepath.Join(k.home, ".config", "opencode", name))
-		if err != nil {
-			continue
-		}
-		if p := KiloKeyFile(string(b)); p != "" {
-			return machine.Expand(p)
-		}
-	}
-	return ""
+	return openCodeKeyFile(k.home, KiloKeyFile)
 }
 
-// readToken reads an optional Kilo API/OAuth token in memory without ever
-// logging or storing it in Conf.
-func (k *Kilo) readToken() string {
-	if k.conf != nil && !k.conf.Disabled && k.conf.EnvVar != "" {
-		if key := cleanSecret(os.Getenv(strings.TrimSpace(k.conf.EnvVar)), kiloMaxKeyLen); key != "" {
-			return key
-		}
-	}
-	if p := k.keyFile(); p != "" {
-		if b, err := os.ReadFile(p); err == nil {
-			if key := cleanSecret(string(b), kiloMaxKeyLen); key != "" {
-				return key
-			}
-		}
-	}
-	for _, p := range k.authPaths() {
-		b, err := os.ReadFile(p)
-		if err != nil {
-			continue
-		}
-		if key := ParseKiloAuth(b); key != "" {
-			return key
-		}
-	}
-	return ""
+// credential reads the optional Kilo API/OAuth token in memory, without
+// ever logging or storing it in Conf.
+func (k *Kilo) credential() CredentialResult {
+	return FindCredential(keyFormat(kiloMaxKeyLen),
+		openCodeSources(k.conf, k.keyFile(), k.authPaths(), ParseKiloAuth)...)
 }
 
 // configMentionsKilo reports whether ~/.config/opencode/opencode.json[c]
@@ -304,7 +275,7 @@ func (k *Kilo) MachineAccounts() ([]contract.LocalAccount, error) {
 	if k.disabled() {
 		return nil, nil
 	}
-	token := k.readToken()
+	token := k.credential().Value.Reveal()
 	configured := k.conf != nil && !k.conf.Disabled
 	detected := configured || token != "" || k.authMentionsKilo() || k.configMentionsKilo() || k.cliHasFreeModels()
 	if !detected {
@@ -390,9 +361,8 @@ func (k *Kilo) ReadQuotas(c contract.LocalAccount) (*contract.Quotas, error) {
 	}
 	k.mu.Unlock()
 
-	token := k.readToken()
-	status, body, headers, err := k.fetch(endpoint, token)
-	token = ""
+	token := k.credential().Value
+	status, body, headers, err := k.fetch(endpoint, token.Reveal())
 	if err != nil {
 		return nil, &contract.Failure{Reason: "Kilo Gateway quota unreachable", Code: apiv3.QuotaReadReadFailed}
 	}

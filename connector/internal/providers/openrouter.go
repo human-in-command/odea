@@ -19,8 +19,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
@@ -77,16 +75,7 @@ func (o *OpenRouter) keyFile() string {
 	if o.conf != nil && !o.conf.Disabled && o.conf.KeyFile != "" {
 		return machine.Expand(o.conf.KeyFile)
 	}
-	for _, name := range []string{"opencode.json", "opencode.jsonc"} {
-		b, err := os.ReadFile(filepath.Join(o.home, ".config", "opencode", name))
-		if err != nil {
-			continue
-		}
-		if p := OpenCodeKeyFile(string(b)); p != "" {
-			return machine.Expand(p)
-		}
-	}
-	return ""
+	return openCodeKeyFile(o.home, OpenCodeKeyFile)
 }
 
 // OpenCodeKeyFile (pure): the file OpenCode's configuration names for the
@@ -116,26 +105,14 @@ func OpenCodeKeyFile(config string) string {
 	return strings.TrimSpace(m[1])
 }
 
-// key: the key read from its file ("": none).
-func (o *OpenRouter) key() string {
-	p := o.keyFile()
-	if p == "" {
-		return ""
-	}
-	b, err := os.ReadFile(p)
-	if err != nil {
-		return ""
-	}
-	k := strings.TrimSpace(string(b))
-	if k == "" || len(k) > openRouterMaxKeyLen || strings.ContainsAny(k, " \t\r\n") {
-		return ""
-	}
-	return k
+// credential: the key read from its file.
+func (o *OpenRouter) credential() CredentialResult {
+	return FindCredential(keyFormat(openRouterMaxKeyLen), fileSource("key_file", o.keyFile()))
 }
 
 // MachineAccounts: one account when OpenCode can read a key.
 func (o *OpenRouter) MachineAccounts() ([]contract.LocalAccount, error) {
-	k := o.key()
+	k := o.credential().Value.Reveal()
 	if k == "" {
 		return nil, nil
 	}
@@ -154,7 +131,7 @@ func (*OpenRouter) Identifier(c contract.LocalAccount) string {
 }
 
 func (o *OpenRouter) ReadQuotasCondition(contract.LocalAccount) string {
-	if o.key() == "" {
+	if o.credential().Value.Reveal() == "" {
 		return "OpenRouter key not found (key_file, or {file:…} in OpenCode config)"
 	}
 	return ""
@@ -175,7 +152,7 @@ func (o *OpenRouter) ReadQuotas(contract.LocalAccount) (*contract.Quotas, error)
 		return o.quota, o.err
 	}
 	o.cached = time.Now()
-	k := o.key()
+	k := o.credential().Value.Reveal()
 	if k == "" {
 		o.quota, o.err = nil, ErrNoOpenRouter
 		return o.quota, o.err
