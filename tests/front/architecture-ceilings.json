@@ -9,7 +9,6 @@
   },
   "import_cycle_edges": {},
   "max_function_lines": {
-    "attachments/attachments-composer.js": 131,
     "composer/presets-ui.js": 138,
     "composer/sketch.js": 541,
     "core/filter-bar.js": 169,

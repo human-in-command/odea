@@ -157,7 +157,7 @@ describe('sketch theme-independent colors and enriched options', () => {
     await withFakeDom(async () => {
       const { sketchZone } = await import('../../../web/js/composer/sketch.js');
       const zone = sketchZone({
-        pieces: { items: [], remplacerOuAjouter: () => {} },
+        pieces: { items: [], replaceOrAdd: () => {} },
         focusTexte: () => {},
       });
       const swatches = findAll(zone.enveloppe, (el) => el.dataset && el.dataset.tone);

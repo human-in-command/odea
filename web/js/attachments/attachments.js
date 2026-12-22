@@ -23,6 +23,14 @@ import { fileCard } from './attachments-cards.js';
 import { readPreference, displayGroup, attachmentsZone, filesAttach,
   forbidOpeningFile, wireRepo } from './attachments-composer.js';
 
+/** @typedef {import('./attachments-types-pure.js').Attachment} Attachment */
+/** @typedef {import('./attachments-carrier-pure.js').ThreadMessage} ThreadMessage */
+/**
+ * A message of a thread and the attachment it carries, as the thread renders them.
+ * @typedef {ThreadMessage & { id: number, thread_id: number }} CardMessage
+ * @typedef {CardMessage & { attachment: NonNullable<CardMessage['attachment']> }} LineMessage
+ */
+
 export {
   icon, pinIcon, download, videoReader, audioReader, TEXT_MAX, wireMarkdown,
   textReader, zoneVideo, enlargeImage, imageFrame, readPreview, thumbnail, readPdf,
@@ -34,6 +42,8 @@ export {
  * The attachment of a carrier message: the image as a preview (a click enlarges it), the
  * pdf, the archive and the generic file as cards, the video as a thumbnail with a play
  * button; "Download" for all. null without an attachment.
+ * @param {CardMessage} m
+ * @returns {HTMLElement | null}
  */
 export function attachmentEl(m) {
   const p = m.attachment;
@@ -43,13 +53,13 @@ export function attachmentEl(m) {
       icon('archive', '14'), h('span', { text: archivedLabel(p) }));
   }
   const kind = rendered(p);
-  if (!kind) return null;
+  if (!p || !kind) return null;
   const status = h('div', { class: 'attachment-stat', role: 'status' });
   const dl = h('button', { class: 'chip', type: 'button', text: tp('de.download'),
     title: tp('pieces.save_file', { nom: p.name }) });
-  dl.addEventListener('click', (ev) => { ev.stopPropagation(); download(m.thread_id, p, status); });
+  dl.addEventListener('click', (/** @type {Event} */ ev) => { ev.stopPropagation(); download(m.thread_id, p, status); });
   const readingInfo = detectAttachmentReader(p);
-  const openViewer = (ev) => {
+  const openViewer = (/** @type {Event | undefined} */ ev) => {
     if (ev) ev.stopPropagation();
     openReaderAttachment(m.thread_id, { ...p, auteur: m.author, created_at: m.created_at },
       { telecharger: () => download(m.thread_id, p, status) });
@@ -68,7 +78,7 @@ export function attachmentEl(m) {
   if (kind !== 'image' && readingInfo) {
     return h('div', { class: 'piece attachment-reader-host' },
       inlineReaderCard(m.thread_id, { ...p, auteur: m.author, created_at: m.created_at }, {
-        telecharger: (st) => download(m.thread_id, p, st || status),
+        telecharger: (/** @type {Element | undefined} */ st) => download(m.thread_id, p, st || status),
       }),
       status);
   }
@@ -94,8 +104,10 @@ export function attachmentEl(m) {
 
 // -- one line in the thread ----------------------------------------------------------------
 
+/** @type {Record<string, string>} */
 const LINE_ICON = { image: 'image', pdf: 'pdf', archive: 'archive', fichier: 'fichier',
   video: 'video', audio: 'audio', texte: 'texte' };
+/** @type {Record<string, string>} */
 const OPEN = {
   get image() { return tp('pieces.open_image'); },
   get pdf() { return tp('pieces.read_pdf'); },
@@ -111,26 +123,31 @@ const OPEN = {
  * by page (without a preview: downloaded), an archive unfolds its list into `hote` (a second
  * click folds it), a video unfolds its player there, audio likewise, another file is
  * downloaded.
+ * @param {LineMessage} m
+ * @param {Element} status
+ * @param {HTMLElement} hostName
+ * @param {Element} button
  */
 function openAttachment(m, status, hostName, button) {
   const tid = m.thread_id;
   const p = m.attachment;
-  const dl = (st) => download(tid, p, st || status);
+  const dl = (/** @type {Element | undefined} */ st) => download(tid, p, st || status);
   const kind = lineKind(p);
   const readingInfo = detectAttachmentReader(p);
   if (kind === 'image') {
-    enlargeImage(tid, p, { telecharger: (x) => download(tid, x, status) });
+    enlargeImage(tid, p, { telecharger: (/** @type {Attachment} */ x) => download(tid, x, status) });
   } else if (kind === 'video' || kind === 'audio' || readingInfo || kind === 'archive' || kind === 'texte') {
     // A player, video, audio, archive or text card unfolds right in place under the line; a
     // second click folds it (and `⤢ Agrandir` opens the full-screen modal if wanted).
     const opened = !hostName.hidden && hostName.dataset.piece === String(p.id);
-    for (const b of hostName.parentElement.querySelectorAll('[aria-expanded]')) b.setAttribute('aria-expanded', 'false');
+    const line = hostName.parentElement;
+    for (const b of line ? line.querySelectorAll('[aria-expanded]') : []) b.setAttribute('aria-expanded', 'false');
     cutLesMedia(hostName);
     clear(hostName).hidden = opened;
     if (!opened) {
       hostName.dataset.piece = String(p.id);
       if (kind === 'video') {
-        hostName.appendChild(videoReader(tid, p, { jouer: true }));
+        hostName.appendChild(videoReader(tid, p, { play: true }));
       } else if (kind === 'audio') {
         hostName.appendChild(audioReader(tid, p));
       } else if (readingInfo) {
@@ -138,7 +155,7 @@ function openAttachment(m, status, hostName, button) {
           telecharger: dl,
         }));
       } else if (kind === 'archive') {
-        hostName.appendChild(fileCard(tid, p, { fiche: () => attachmentEl({ ...m, display: 'large' }) }));
+        hostName.appendChild(fileCard(tid, p, { sheet: () => attachmentEl({ ...m, display: 'large' }) }));
       } else {
         hostName.appendChild(h('p', { class: 'faint pfc-text-waiting', role: 'status',
           text: tp('pieces.text_loading') }));
@@ -158,6 +175,8 @@ function openAttachment(m, status, hostName, button) {
  * put in place of the kind icon when it arrives; the icon stays without a thumbnail (tool
  * missing, older server), and the click on the button carrying it unfolds the player
  * (`openAttachment`).
+ * @param {number} tid
+ * @param {Pick<Attachment, 'id'>} p
  */
 function thumbnailMini(tid, p) {
   const ic = icon('video', '15');
@@ -171,6 +190,10 @@ function thumbnailMini(tid, p) {
  * The unfolding of a line of several videos: a grid of clickable thumbnails, each opening
  * its player in place; "Close" stops and folds. The thumbnails are the same server ones as
  * in the line (size `s`, the cache goes through).
+ * @param {number} tid
+ * @param {LineMessage[]} ms
+ * @param {HTMLElement} hostName
+ * @param {Element} button
  */
 function videosGrid(tid, ms, hostName, button) {
   const grid = h('div', { class: 'pl-grid', role: 'group', 'aria-label': tp('pieces.msg_videos') });
@@ -179,18 +202,18 @@ function videosGrid(tid, ms, hostName, button) {
     const card = h('button', { class: 'pl-gv', type: 'button',
       title: `${OPEN.video} — ${p.name}` },
       thumbnailMini(tid, p), h('span', { class: 'pl-gv-name', text: p.name }));
-    card.addEventListener('click', (ev) => {
+    card.addEventListener('click', (/** @type {Event} */ ev) => {
       ev.stopPropagation();
       cutLesMedia(hostName);
       const close = h('button', { class: 'btn small', type: 'button', text: tp('pieces.close_player'),
         title: tp('pieces.stop_close') });
-      close.addEventListener('click', (ev2) => {
+      close.addEventListener('click', (/** @type {Event} */ ev2) => {
         ev2.stopPropagation();
         cutLesMedia(hostName);
         clear(hostName).hidden = true;
         button.setAttribute('aria-expanded', 'false');
       });
-      clear(hostName).append(videoReader(tid, p, { jouer: true }), close);
+      clear(hostName).append(videoReader(tid, p, { play: true }), close);
       hostName.hidden = false;
     });
     grid.appendChild(card);
@@ -203,6 +226,7 @@ function videosGrid(tid, ms, hostName, button) {
  * `regrouper`), on one short line: the kind icon, "1 image: capture.png", its size and
  * "Download"; grouped ("3 images: a.png, b.png, c.png"), each name opens alone. An archived
  * attachment keeps its former line.
+ * @param {LineMessage[]} ms
  */
 export function lineEl(ms) {
   const m0 = ms[0];
@@ -217,6 +241,7 @@ export function lineEl(ms) {
   if (images.length) recordImages(tid, images);
   const status = h('div', { class: 'attachment-stat', role: 'status' });
   const hostName = h('div', { class: 'pl-host', hidden: true });
+  /** @param {HTMLElement} b @param {LineMessage} m */
   const wire = (b, m) => {
     const g = lineKind(m.attachment);
     if (g === 'archive' || g === 'video' || g === 'audio' || g === 'texte') {
@@ -231,7 +256,7 @@ export function lineEl(ms) {
     const p = attachments[0];
     const dl = h('button', { class: 'pl-dl', type: 'button', title: tp('pieces.download_file', { nom: p.name }), 'aria-label': tp('pieces.download_file', { nom: p.name }) },
       icon('telecharger', '14'));
-    dl.addEventListener('click', (ev) => { ev.stopPropagation(); download(tid, p, status); });
+    dl.addEventListener('click', (/** @type {Event} */ ev) => { ev.stopPropagation(); download(tid, p, status); });
     // A lone video shows its server thumbnail in reduced format in the line: the button
     // click unfolds the player, as before; without a thumbnail, the kind icon stays.
     const alone = kind === 'video';
@@ -253,7 +278,7 @@ export function lineEl(ms) {
       const bHead = h('button', { class: 'pl-b pl-head-b', type: 'button',
         title: tp('pieces.msg_videos_tip'), 'aria-expanded': 'false' },
         icon(LINE_ICON[kind], '15'), head);
-      bHead.addEventListener('click', (ev) => {
+      bHead.addEventListener('click', (/** @type {Event} */ ev) => {
         ev.stopPropagation();
         const opened = !hostName.hidden && hostName.dataset.piece === 'grille';
         cutLesMedia(hostName);

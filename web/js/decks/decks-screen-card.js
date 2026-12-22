@@ -57,7 +57,7 @@ export function createDeckCard({
           // One click opens one thing: the image full screen, over the images of this document
           // only (with the remarks and the choices of the block beside it, `videoWorkshop`).
           const wrap = h('div', { class: 'trv-img' },
-            imageFrame(tid, attachment, { taille: state.mode === 'bureau' ? 'l' : 'm', visio: () => {
+            imageFrame(tid, attachment, { size: state.mode === 'bureau' ? 'l' : 'm', viewer: () => {
               const images = documentImages(state.blocs);
               return { liste: images, index: imageRank(images, b.id), repondre: false, assemblage: videoWorkshop(b) };
             } }),
@@ -107,8 +107,8 @@ export function createDeckCard({
         }
         if (!p.deleted && rendered(attachment)) {
           return h('div', { class: 'trv-file' }, fileCard(tid, attachment, {
-            fiche: () => h('div', { class: 'trv-img' }, sheet(), h('span', { class: 'trv-num', text: `#${b.id}` })),
-            num: b.id, legende: b.caption,
+            sheet: () => h('div', { class: 'trv-img' }, sheet(), h('span', { class: 'trv-num', text: `#${b.id}` })),
+            num: b.id, caption: b.caption,
           }));
         }
         return h('div', { class: 'trv-img' }, sheet(), h('span', { class: 'trv-num', text: `#${b.id}` }));

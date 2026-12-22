@@ -121,7 +121,7 @@ export function createDeckBlockModal({
     if (b.type === 'attachment' && b.attachment && classifyDeckAttachment(b.attachment) === 'image') {
       const p = b.attachment;
       mediaEl = h('div', { class: 'trv-bmodal-img' },
-        imageFrame(tid, fileOf(p), { taille: 'l' }));
+        imageFrame(tid, fileOf(p), { size: 'l' }));
     } else {
       mediaEl = h('div', { class: 'trv-bmodal-body' }, blockBody(b));
     }

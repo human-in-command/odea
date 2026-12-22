@@ -533,11 +533,11 @@ export function sketchZone({ pieces: attachments, focusTexte: textFocus }) {
       close();
       return false;
     }
-    const targetName = (editionTarget && /^croquis-/i.test(editionTarget.nom))
-      ? editionTarget.nom
+    const targetName = (editionTarget && /^croquis-/i.test(editionTarget.name))
+      ? editionTarget.name
       : sketchName(new Date());
     const file = await fileExporter(targetName);
-    attachments.remplacerOuAjouter(editionTarget, file, targetName, true);
+    attachments.replaceOrAdd(editionTarget, file, targetName, true);
     reset();
     close();
     if (textFocus) textFocus();
@@ -547,19 +547,19 @@ export function sketchZone({ pieces: attachments, focusTexte: textFocus }) {
   joinBtn.addEventListener('click', () => { joinAtMessage(); });
 
   async function editAttachmentInWaiting(entry) {
-    if (!entry || !entry.fichier) return;
+    if (!entry || !entry.file) return;
     try {
-      const buf = await entry.fichier.arrayBuffer();
+      const buf = await entry.file.arrayBuffer();
       const scene = extractPngChunk(new Uint8Array(buf));
       editionTarget = entry;
       undoStack = [];
       redoStack = [];
       if (scene) {
         objectList = cloneObjects(scene.objets);
-        imgBackground = backgroundsByFile.get(entry.fichier) || null;
+        imgBackground = backgroundsByFile.get(entry.file) || null;
         chooseTool('crayon');
       } else {
-        imgBackground = await loadImageBlob(entry.fichier);
+        imgBackground = await loadImageBlob(entry.file);
         objectList = [];
         chooseTone('corail');
         chooseTool('boite');

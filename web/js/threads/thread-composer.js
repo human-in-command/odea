@@ -203,8 +203,8 @@ export function compose(t, { getTrackingThread, goAtBottom }) {
   updateWarning();
   let sketch = null;
   const attachments = attachmentsZone(status, null, {
-    surEditerImage: (entry) => { if (sketch) sketch.editerPieceEnAttente(entry); },
-    enAttente: composerWaiting.of(t.id),
+    onEditImage: (entry) => { if (sketch) sketch.editerPieceEnAttente(entry); },
+    pending: composerWaiting.of(t.id),
   });
   sketch = sketchZone({ pieces: attachments, focusTexte: () => ta.focus() });
   const secret = zoneSecret(t.id);
@@ -398,10 +398,10 @@ export function compose(t, { getTrackingThread, goAtBottom }) {
       try { await sketch.joindreAuMessage(); } finally { send.disabled = false; }
     }
     const c = ta.value.trim();
-    if (!c && !attachments.nombre()) { ta.focus(); return; }
-    if (attachments.nombre()) {
+    if (!c && !attachments.count()) { ta.focus(); return; }
+    if (attachments.count()) {
       send.disabled = true;
-      const ok = await attachments.envoyer(t.id);
+      const ok = await attachments.send(t.id);
       send.disabled = false;
       if (!ok) return;
     }
@@ -441,24 +441,24 @@ export function compose(t, { getTrackingThread, goAtBottom }) {
     if (thumbMq.matches) {
       clear(topRac);
       clear(tray).append(h('div', { class: 'cmp-pl-l' }, forWhom),
-        h('div', { class: 'cmp-pl-g' }, attachments.bouton, sketch.bouton, secret.bouton),
+        h('div', { class: 'cmp-pl-g' }, attachments.button, sketch.bouton, secret.bouton),
         h('div', { class: 'cmp-pl-r' }, h('span', { class: 'cmp-kicker', text: tr('threads.shortcuts') }), row));
       clear(bar);
-      clear(box).append(more, emojis.wrap, ta, send, attachments.liste);
+      clear(box).append(more, emojis.wrap, ta, send, attachments.list);
       ta.placeholder = tr('threads.compose_ph_short');
     } else {
       toggleTray(false);
       clear(tray);
       clear(topRac).append(row);
-      clear(bar).append(forWhom, emojis.wrap, attachments.bouton, sketch.bouton, secret.bouton, manageRac, h('span', { class: 'pt-fill' }), kbd, send);
-      clear(box).append(ta, attachments.liste, bar);
+      clear(bar).append(forWhom, emojis.wrap, attachments.button, sketch.bouton, secret.bouton, manageRac, h('span', { class: 'pt-fill' }), kbd, send);
+      clear(box).append(ta, attachments.list, bar);
       ta.placeholder = tr('threads.compose_ph');
     }
     adjust();
   };
   zone.__disposer();
-  attachments.brancher(ta, zone);
-  zone.__deposer = (files) => attachments.ajouter(files, false);
+  attachments.wire(ta, zone);
+  zone.__deposer = (files) => attachments.append(files, false);
   zone.__majReponse = updateAnswer;
   zone.__ciblerAuteur = (author) => {
     const targets = activeTargets();
@@ -489,10 +489,10 @@ const threadVeil = h('div', { class: 'start-veil', hidden: true, 'aria-hidden': 
   h('div', { class: 'start-veil-c' }, ic('ajout'), h('b', { class: 'dep-voile-t' }),
     h('span', { text: tp('fil.any_file', { taille: readableSize(SIZE_MAX) }) })));
 wireRepo({
-  voile: threadVeil,
-  accepte: () => openThreadInput(),
-  dire: (z) => {
+  veil: threadVeil,
+  accept: () => openThreadInput(),
+  describe: (z) => {
     $('.dep-voile-t', threadVeil).textContent = tp('fil.drop_to_attach', { n: z.dataset.fil });
   },
-  deposer: (z, files) => z.__deposer(files),
+  deposit: (z, files) => z.__deposer(files),
 });

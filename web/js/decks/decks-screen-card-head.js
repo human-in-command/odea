@@ -157,16 +157,16 @@ export function createDeckCardHead({
         // the image of a section opens in the deck's sequence (it counts there, at its
         // place); the bar: the remark only, a section is not decided
         return h('div', { class: 'trv-section-img' },
-          imageFrame(tid, p, { taille: 'm', visio: () => {
+          imageFrame(tid, p, { size: 'm', viewer: () => {
             const images = documentImages(state.blocs);
             return { liste: images, index: imageRank(images, b.id), repondre: false, assemblage: videoWorkshop(b) };
           } }), caption);
       }
       return h('div', { class: 'trv-section-file' },
         fileCard(tid, p,
-          { fiche: () => h('div', { class: 'trv-img' },
+          { sheet: () => h('div', { class: 'trv-img' },
             h('div', { class: 'trv-sheet-card faint', text: p.name || tp('pieces.kind_file') }),
-            h('span', { class: 'trv-num', text: `#${b.id}` })), num: b.id, legende: b.caption }));
+            h('span', { class: 'trv-num', text: `#${b.id}` })), num: b.id, caption: b.caption }));
     });
   }
 
