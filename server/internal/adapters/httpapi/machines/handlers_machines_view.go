@@ -99,6 +99,9 @@ func (h *Handler) buildMachineOverviewJSON(
 		GlobalMCPPolicy:     &mcpPolicy,
 		Unread:              detail.Unread,
 	}
+	if mine {
+		out.Scopes = declaredScopes(machDecl)
+	}
 	if !mine {
 		owner := mr.OwnerLogin
 		out.Owner = &owner
@@ -107,6 +110,16 @@ func (h *Handler) buildMachineOverviewJSON(
 		out.LaunchesElsewhere = &launches
 	}
 	return out
+}
+
+// declaredScopes: the ownerless scopes of the machine's last declaration; nil
+// when its connector does not declare them.
+func declaredScopes(machDecl map[string]json.RawMessage) *apiv3.MachineScopes {
+	var scopes *apiv3.MachineScopes
+	if err := json.Unmarshal(machDecl["scopes"], &scopes); err != nil {
+		return nil
+	}
+	return scopes
 }
 
 func buildMachineInstallationsAndRepos(

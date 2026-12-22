@@ -26,7 +26,7 @@ import { bulkApprovePayload, focusAfterGroupBulk, PENDING_GROUPS_VISIBLE, pendin
 import { folderName, ignoredRepos, nonNativeProvider, projectSessions, toolSessions, trustOf } from './machines-board-pure.js';
 import { toolPath } from './tool-sheet-pure.js';
 import { mcpAllowlist, mcpLine } from './machines-mcp.js';
-import { accountsLines, action, choiceWords, connectorFacts, contextBadge, groupInv, lineSystem, unreadLine,
+import { accountsLines, action, choiceWords, connectorFacts, contextBadge, groupInv, lineSystem, scopeFacts, unreadLine,
   machineFlow, machineTools, rootBlocks, sectionIgnores, tagConnector } from './machines-inventory.js';
 
 const CHOICES = '/api/v3/ui/machines/choices';
@@ -511,6 +511,7 @@ export function createMachineCells(ctx) {
     return h('div', { class: 'ml-advanced-detail' },
       p ? h('div', { class: 'mb-facts' }, tagConnector(p), lineSystem(p.system)) : null,
       p ? connectorFacts(p) : null,
+      p ? scopeFacts(p) : null,
       unreadAt('accounts', c.unread) ? unreadLine('accounts', 'ml-empty')
         : accounts.length ? groupInv(tp('machines.accounts'), accountsLines(p, accounts)) : null,
       p ? machineLentSummaryLine(p.machine, m.availabilities && m.availabilities.items) : null,

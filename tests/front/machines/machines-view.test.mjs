@@ -388,3 +388,24 @@ test('a machine with an unread part is never filed as quiet', () => {
   assert.deepEqual(S.machinesSheet([{ ...host, unread: ['open_sessions'] }], [], []).quiet, []);
   assert.deepEqual(S.machinesSheet([host], [], [], ['tool_accounts']).quiet, []);
 });
+
+// -- the scopes no living session owns
+
+test('scopesView: nothing from an older connector, a notice when there is nothing to count', () => {
+  assert.equal(V.scopesView(undefined), null);
+  assert.deepEqual(V.scopesView({ state: 'not_applicable', items: [] }), { notice: 'machines.scopes_not_applicable', items: [] });
+  assert.equal(V.scopesView({ state: 'unreadable' }).notice, 'machines.scopes_unreadable');
+  assert.deepEqual(V.scopesView({ state: 'ok', items: [] }), { notice: null, items: [] });
+});
+
+test('scopesView: one line per scope, shared told apart, with the command to inspect it', () => {
+  const view = V.scopesView({ state: 'ok', items: [
+    { name: 'odea-a-1', kind: 'leftover', processes: 2, main_process: 'node', memory_bytes: 0 },
+    { name: 'odea-b-2', kind: 'shared', processes: 1, main_process: 'svc', started_at: '2026-01-02T03:04:05Z' },
+  ] });
+  assert.deepEqual(view.items.map((s) => s.kindKey), ['machines.scope_leftover', 'machines.scope_shared']);
+  assert.equal(view.items[0].command, 'systemctl --user status odea-a-1.scope');
+  assert.equal(view.items[0].memory, 0);
+  assert.equal(view.items[0].startedAt, null);
+  assert.equal(view.items[1].memory, null);
+});

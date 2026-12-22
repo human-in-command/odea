@@ -147,6 +147,7 @@ func TestOpenAPIEnumParity(t *testing.T) {
 			valuesOf(apiv3.AllEnrollmentKinds()),
 			valuesOf(domain.AllMachineKinds()),
 			valuesOf(domain.AllChoiceKinds()),
+			valuesOf(apiv3.AllScopeKinds()),
 		}},
 		{property: "level", minEnums: 6, closedUniverse: true, lists: []map[string]bool{
 			valuesOf(domain.AllCapabilityLevels()),
@@ -181,6 +182,7 @@ func TestOpenAPIEnumParity(t *testing.T) {
 			valuesOf(domain.AllTeamRequestStates()), valuesOf(domain.AllAnnouncementStates()),
 			valuesOf(domain.AllToolAccountModes()), valuesOf(domain.AllPulseStates()),
 			valuesOf(apiv3.AllWelcomeRequestStates()),
+			valuesOf(apiv3.AllScopesStates()),
 			valuesOf(domain.AllHumanReadStates()),
 			valuesOf(domain.AllAvailabilityActivityStates()),
 			valuesOf(domain.AllOrgAccountStates()),

@@ -8,11 +8,12 @@
  */
 
 import { ago, api, clear, errorBox, h, svgIcon, tag, toolName, when } from '../core/core.js';
-import { noticeText, tp } from '../i18n/i18n-pure.js';
+import { noticeText, tn, tp } from '../i18n/i18n-pure.js';
+import { formatSize } from '../core/formats-pure.js';
 import { contextLabels, projectSpaceLabel } from '../core/context-filter-pure.js';
 import { currentSpaces } from '../core/context-filter.js';
 import { repoSlot, rootOption, toolsInOrder } from './machines-pure.js';
-import { isMine, machineHealth, UNREAD_LABELS } from './machines-view-pure.js';
+import { isMine, machineHealth, scopesView, UNREAD_LABELS } from './machines-view-pure.js';
 import { mcpOf } from './machines-mcp-pure.js';
 
 // The tables below carry keys, translated at use (`tp`): the interface language can change
@@ -130,6 +131,22 @@ export function connectorFacts(p) {
     c && c.declared_at ? tp('machines.connector_declared', { ago: ago(c.declared_at) }) : null,
   ].filter(Boolean);
   return facts.length ? h('div', { class: 'mc-facts', text: facts.join(' · ') }) : null;
+}
+
+/** The scopes no living session owns, each with the command to inspect it. */
+export function scopeFacts(p) {
+  const view = scopesView(p.scopes);
+  if (!view) return null;
+  if (view.notice) return h('div', { class: 'mc-facts', text: tp(view.notice) });
+  return h('div', { class: 'mc-facts' },
+    h('div', { text: tn('machines.scopes_count', view.items.length) }),
+    view.items.map((s) => h('div', { class: 'mc-scope' },
+      h('div', { text: [s.name, tp(s.kindKey),
+        s.startedAt ? tp('machines.scope_since', { ago: ago(s.startedAt) }) : null,
+        s.memory === null ? null : formatSize(s.memory),
+        tn('machines.scope_processes', s.processes),
+        tp('machines.scope_main', { name: s.mainProcess })].filter(Boolean).join(' · ') }),
+      h('code', { text: s.command }))));
 }
 
 /**

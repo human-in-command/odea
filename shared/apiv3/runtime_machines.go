@@ -276,6 +276,9 @@ type MachineOverview struct {
 	Owner               *string                    `json:"owner,omitempty"`
 	LaunchesElsewhere   *bool                      `json:"launches_elsewhere,omitempty"`
 	Unread              []UnreadPart               `json:"unread,omitempty"`
+	// Scopes: the systemd scopes no living session owns, on the caller's own
+	// machines only.
+	Scopes *MachineScopes `json:"scopes,omitempty"`
 }
 
 // MachinesOverviewResponse is returned by GET /api/v3/machines.
