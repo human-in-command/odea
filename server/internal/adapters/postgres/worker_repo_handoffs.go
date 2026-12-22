@@ -270,32 +270,17 @@ func suspendAutoHandoffsAfterAbandon(ctx context.Context, q Querier, sessionID i
 	if err != nil {
 		return err
 	}
-	rows, err := q.Query(ctx, `
-		SELECT t.id
-		FROM threads t
-		JOIN thread_participants tp ON tp.thread_id = t.id
-		WHERE tp.session_id = $1
-		  AND t.state = 'open'
-	`, sessionID)
+	threadIDs, err := openThreadIDsOfSession(ctx, q, sessionID)
 	if err != nil {
-		return fmt.Errorf("list open threads of session %d for the auto handoff breaker: %w", sessionID, err)
-	}
-	// Drain the cursor before writing: one connection cannot pipeline a
-	// reader and a writer.
-	var threadIDs []int64
-	for rows.Next() {
-		var threadID int64
-		if err := rows.Scan(&threadID); err != nil {
-			rows.Close()
-			return fmt.Errorf("scan open thread of session %d: %w", sessionID, err)
-		}
-		threadIDs = append(threadIDs, threadID)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
 		return err
 	}
-	for _, threadID := range threadIDs {
+	// Post the suspension alert only in the origin thread, if it participates
+	// and is open.
+	originThreadID, err := abandonedAutoHandoffOriginThreadID(ctx, q, sessionID)
+	if err != nil {
+		return err
+	}
+	for _, threadID := range domain.HandoffAlertThreads(threadIDs, originThreadID) {
 		// The launch_failed event covers the outcome of the failed launches;
 		// the event vocabulary is closed by a schema check.
 		if _, _, err := insertSystemMessage(ctx, q, threadID, content, launchEvent, data, &agentID, &sessionID, now); err != nil {
@@ -340,6 +325,56 @@ func suspendAutoHandoffsAfterAbandon(ctx context.Context, q Querier, sessionID i
 		return fmt.Errorf("record auto handoff breaker incident for session %d: %w", sessionID, err)
 	}
 	return nil
+}
+
+// openThreadIDsOfSession lists the open threads the session participates in.
+func openThreadIDsOfSession(ctx context.Context, q Querier, sessionID int64) ([]int64, error) {
+	rows, err := q.Query(ctx, `
+		SELECT t.id
+		FROM threads t
+		JOIN thread_participants tp ON tp.thread_id = t.id
+		WHERE tp.session_id = $1
+		  AND t.state = 'open'
+	`, sessionID)
+	if err != nil {
+		return nil, fmt.Errorf("list open threads of session %d for the auto handoff breaker: %w", sessionID, err)
+	}
+	// Drain the cursor before writing: one connection cannot pipeline a
+	// reader and a writer.
+	var threadIDs []int64
+	for rows.Next() {
+		var threadID int64
+		if err := rows.Scan(&threadID); err != nil {
+			rows.Close()
+			return nil, fmt.Errorf("scan open thread of session %d: %w", sessionID, err)
+		}
+		threadIDs = append(threadIDs, threadID)
+	}
+	rows.Close()
+	return threadIDs, rows.Err()
+}
+
+// abandonedAutoHandoffOriginThreadID returns the origin thread of the most
+// recent abandoned automatic handoff: its action carries the thread the
+// handoff was decided in, 0 when nothing says.
+func abandonedAutoHandoffOriginThreadID(ctx context.Context, q Querier, sessionID int64) (int64, error) {
+	var originThreadID int64
+	err := q.QueryRow(ctx, `
+		SELECT COALESCE(a.origin_thread_id, 0)
+		FROM handoffs ha
+		JOIN actions a ON a.id = ha.action_id
+		WHERE ha.session_id = $1
+		  AND ha.state = 'abandoned'
+		  AND ha.trigger_kind = 'auto'
+		ORDER BY ha.id DESC LIMIT 1
+	`, sessionID).Scan(&originThreadID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, fmt.Errorf("load origin thread of session %d for the auto handoff breaker: %w", sessionID, err)
+	}
+	return originThreadID, nil
 }
 
 func (r *WorkerRepo) ListPendingHandoffEnds(ctx context.Context) ([]workerports.PendingHandoffEnd, error) {
