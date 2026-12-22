@@ -5,7 +5,7 @@ This page lists every name that Odea accepts today and that the next major versi
 ## How to read this page
 
 - **Name to use**: the name Odea documents and answers with. Use it in new scripts and documents.
-- **Since**: the first version that accepted the current name. Every row dates from **0.1.0**, the first public release, because the Git history starts there.
+- **Since**: the first released version that accepted the current name. The first public release is **0.1.0**; a row dated later was added after it.
 - **Where**: the command, option, value or address the name belongs to.
 - A name with no English form (for example `secret`, `decisions` or the `--secret-ok` option) is the only name Odea has for it. It is not scheduled to change and is not listed.
 - Positional argument labels (such as `<fil>` or `<m>`) appear in help only and are not typed, so they are not listed.
@@ -84,7 +84,7 @@ This page lists every name that Odea accepts today and that the next major versi
 | `postes` | `machines` | 0.1.0 | command |
 | `lancer` | `spawn` | 0.1.0 | command |
 | `terminer` | `terminate` | 0.1.0 | command |
-| `livrer` | `deliver` | 0.1.0 | command |
+| `livrer` | `deliver` | 0.4.0 | command |
 | `relais` | `handoff` | 0.1.0 | command |
 | `aide` | `help` | 0.1.0 | command |
 | `projets` | `projects` | 0.1.0 | command |
@@ -100,7 +100,7 @@ This page lists every name that Odea accepts today and that the next major versi
 | `ecrire` | `--repond` | `--reply-to` | 0.1.0 |
 | `ecrire` | `--resume` | `--summary` | 0.1.0 |
 | `ecrire` | `--fichier` | `--file` | 0.1.0 |
-| `ecrire` | `--fichier-texte` | `--text-file` | 0.1.0 |
+| `ecrire` | `--fichier-texte` | `--text-file` | 0.3.0 |
 | `supprimer` | `--raison` | `--reason` | 0.1.0 |
 | `reagir` | `--retirer` | `--remove` | 0.1.0 |
 | `secret` | `--fichier` | `--file` | 0.1.0 |
@@ -127,7 +127,7 @@ This page lists every name that Odea accepts today and that the next major versi
 | `ouvrir` | `--fichier` | `--file` | 0.1.0 |
 | `ouvrir` | `--lecture` | `--readonly` | 0.1.0 |
 | `inviter` | `--sans-historique` | `--no-history` | 0.1.0 |
-| `inviter` | `--parce-que` | `--because` | 0.1.0 |
+| `inviter` | `--parce-que` | `--because` | 0.3.0 |
 | `refuser-entree` | `--motif` | `--reason` | 0.1.0 |
 | `fermer` | `--confirmer` | `--confirm` | 0.1.0 |
 | `passerelle` | `--creer` | `--create` | 0.1.0 |
@@ -153,9 +153,9 @@ This page lists every name that Odea accepts today and that the next major versi
 | `doc` | `--legende` | `--caption` | 0.1.0 |
 | `doc` | `--titre` | `--title` | 0.1.0 |
 | `doc` | `--choix` | `--choices` | 0.1.0 |
-| `doc` | `--chacun` | `--each` | 0.1.0 |
-| `doc` | `--a-cote` | `--beside` | 0.1.0 |
-| `doc` | `--dessous` | `--below` | 0.1.0 |
+| `doc` | `--chacun` | `--each` | 0.3.0 |
+| `doc` | `--a-cote` | `--beside` | 0.3.0 |
+| `doc` | `--dessous` | `--below` | 0.3.0 |
 | `doc` | `--pour` | `--for` | 0.1.0 |
 | `doc` | `--pret` | `--ready` | 0.1.0 |
 | `doc` | `--forcer` | `--force` | 0.1.0 |
@@ -195,7 +195,7 @@ This page lists every name that Odea accepts today and that the next major versi
 | `bloc` | `--piece` | `--attachment` | 0.1.0 |
 | `bloc` | `--legende` | `--caption` | 0.1.0 |
 | `bloc` | `--choix` | `--choices` | 0.1.0 |
-| `bloc` | `--a-cote` | `--beside` | 0.1.0 |
+| `bloc` | `--a-cote` | `--beside` | 0.3.0 |
 | `bloc` | `--archiver` | `--archive` | 0.1.0 |
 | `bloc` | `--motif` | `--reason` | 0.1.0 |
 | `bloc` | `--citation` | `--quote` | 0.1.0 |
@@ -214,28 +214,28 @@ This page lists every name that Odea accepts today and that the next major versi
 | `lancer` | `--poste` | `--machine` | 0.1.0 |
 | `lancer` | `--outil` | `--tool` | 0.1.0 |
 | `lancer` | `--niveau` | `--level` | 0.1.0 |
-| `lancer` | `--approuve-par` | `--approved-by` | 0.1.0 |
-| `lancer` | `--parce-que` | `--because` | 0.1.0 |
+| `lancer` | `--approuve-par` | `--approved-by` | 0.3.0 |
+| `lancer` | `--parce-que` | `--because` | 0.3.0 |
 | `lancer` | `--depot` | `--repo --project` | 0.1.0 |
 | `lancer` | `--dossier` | `--folder` | 0.1.0 |
 | `lancer` | `--modele` | `--model` | 0.1.0 |
 | `lancer` | `--confirmer` | `--confirm` | 0.1.0 |
-| `lancer` | `--confirmer-epuise` | `--confirm-exhausted` | 0.1.0 |
-| `lancer` | `--confirmer-en-cours` | `--confirm-running` | 0.1.0 |
+| `lancer` | `--confirmer-epuise` | `--confirm-exhausted` | 0.5.0 |
+| `lancer` | `--confirmer-en-cours` | `--confirm-running` | 0.5.0 |
 | `lancer` | `--fichier` | `--file` | 0.1.0 |
 | `lancer` | `--lecture` | `--readonly` | 0.1.0 |
-| `lancer` | `--schema-sortie` | `--output-schema` | 0.1.0 |
-| `livrer` | `--bloque` | `--blocked` | 0.1.0 |
-| `livrer` | `--fil` | `--thread` | 0.1.0 |
-| `livrer` | `--resume` | `--summary` | 0.1.0 |
-| `livrer` | `--fichier` | `--file` | 0.1.0 |
+| `lancer` | `--schema-sortie` | `--output-schema` | 0.4.0 |
+| `livrer` | `--bloque` | `--blocked` | 0.4.0 |
+| `livrer` | `--fil` | `--thread` | 0.4.0 |
+| `livrer` | `--resume` | `--summary` | 0.4.0 |
+| `livrer` | `--fichier` | `--file` | 0.4.0 |
 | `relais` | `--motif` | `--reason` | 0.1.0 |
 | `relais` | `--outil` | `--tool` | 0.1.0 |
 | `relais` | `--modele` | `--model` | 0.1.0 |
 | `relais` | `--niveau` | `--level` | 0.1.0 |
-| `relais` | `--approuve-par` | `--approved-by` | 0.1.0 |
+| `relais` | `--approuve-par` | `--approved-by` | 0.3.0 |
 | `relais` | `--confirmer` | `--confirm` | 0.1.0 |
-| `relais` | `--confirmer-epuise` | `--confirm-exhausted` | 0.1.0 |
+| `relais` | `--confirmer-epuise` | `--confirm-exhausted` | 0.5.0 |
 | `projets` | `--nom` | `--name` | 0.1.0 |
 | `projets` | `--titre` | `--title` | 0.1.0 |
 | `projets` | `--usage` | `--purpose` | 0.1.0 |
@@ -304,6 +304,33 @@ This page lists every name that Odea accepts today and that the next major versi
 | `lancer` `--isolation` | `aucune` | `none` | 0.1.0 |
 | `projets` `--statut` | `actif` | `active` | 0.1.0 |
 | `projets` `--statut` | `archive` | `archived` | 0.1.0 |
+
+## Gestures read by the code
+
+Some gestures are not in the grammar (`connector/grammaire.json`): the code reads them as the first word after a command, in `connector/internal/operations`. They are listed here so that no name is left out.
+
+| Command | Current gesture | Name to use | Since |
+|---|---|---|---|
+| `projects` | `voir` | `show` | 0.1.0 |
+| `projects` | `decrire` | `describe` | 0.1.0 |
+| `projects` | `corriger` | `edit` | 0.1.0 |
+| `projects` | `essayer` | `check` | 0.1.0 |
+| `projects` | `verifier` | `verify` | 0.1.0 |
+| `projects` | `contester` | `dispute` | 0.1.0 |
+| `projects` | `meme` | `same` | 0.1.0 |
+| `projects` | `defusionner` | `unmerge` | 0.1.0 |
+| `projects` | `separer` | `unmerge` | 0.1.0 |
+| `doc` | `nouveau` | `new` | 0.1.0 |
+| `doc` | `ajouter` | `add` | 0.1.0 |
+| `doc` | `modifier` | `edit` | 0.1.0 |
+| `doc` | `repondre` | `reply` | 0.1.0 |
+| `doc` | `pret` | `ready` | 0.1.0 |
+| `doc` | `rattacher` | `attach` | 0.3.0 |
+| `doc` | `detacher` | `detach` | 0.3.0 |
+| `doc` | `archiver` | `archive` | 0.1.0 |
+| `doc` | `restaurer` | `restore` | 0.1.0 |
+| `doc` | `epingler` | `pin` | 0.1.0 |
+| `doc` | `desepingler` | `unpin` | 0.1.0 |
 
 ## Synonyms and former names
 
