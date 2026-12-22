@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"odea/connector/internal/api"
+	"odea/shared/apiv3"
 )
 
 // Outcomes of a command. A refusal is Odea doing its work (a guardrail, a
@@ -33,6 +34,8 @@ const (
 	// BatchSize is the number of totals in one request (the server's limit).
 	BatchSize = 500
 	maxKeys   = 2000
+	// maxSlug is the longest error slug the server stores.
+	maxSlug = 64
 )
 
 // durationBounds are the upper bounds of the duration classes, in
@@ -82,10 +85,23 @@ func (c *Collector) Record(session int64, command, outcome, slug string, d time.
 	}
 	if outcome == OK {
 		slug = ""
-	} else if !slugRE.MatchString(slug) {
-		slug = "other"
+	} else {
+		slug = errorSlug(slug)
 	}
 	c.add(Key{session, command, outcome, slug, durationClass(d)}, 1)
+}
+
+// errorSlug keeps a plain slug, or a usage slug whose reason is of the closed
+// list; anything else is "other".
+func errorSlug(slug string) string {
+	reason, name, named, claimed := apiv3.SplitUsageSlug(slug)
+	switch {
+	case !claimed && slugRE.MatchString(slug):
+		return slug
+	case claimed && reason.Valid() && len(slug) <= maxSlug && (!named || slugRE.MatchString(name)):
+		return slug
+	}
+	return "other"
 }
 
 func (c *Collector) add(k Key, n int64) {

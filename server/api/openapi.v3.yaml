@@ -34836,6 +34836,7 @@ components:
         - p95_ms
         - refused
         - top_errors
+        - usage_reasons
         - uses
       properties:
         command:
@@ -34862,6 +34863,38 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/DomainCommandError'
+        usage_reasons:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/DomainCommandUsageReason'
+        uses:
+          type: integer
+    DomainCommandUsageReason:
+      type: object
+      required:
+        - name
+        - reason
+        - uses
+      properties:
+        name:
+          type: string
+        reason:
+          type: string
+          enum:
+            - argument_extra
+            - argument_missing
+            - not_a_choice
+            - not_an_integer
+            - not_positive
+            - option_repeated
+            - option_required
+            - option_unexpected_value
+            - option_without_value
+            - text_missing
+            - unknown_command
+            - unknown_option
         uses:
           type: integer
     DomainCommandUsageReport:

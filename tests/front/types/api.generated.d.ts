@@ -3731,6 +3731,9 @@ export interface Apiv3UsagePaidQuotaWindow {
   cache_duration_s: number | null;
 }
 
+/** Go: odea/shared/apiv3.UsageReason */
+export type Apiv3UsageReason = 'argument_extra' | 'argument_missing' | 'not_a_choice' | 'not_an_integer' | 'not_positive' | 'option_repeated' | 'option_required' | 'option_unexpected_value' | 'option_without_value' | 'text_missing' | 'unknown_command' | 'unknown_option';
+
 /** Go: odea/shared/apiv3.UsageResponse */
 export interface Apiv3UsageResponse {
   now: string;
@@ -5088,8 +5091,16 @@ export interface DomainCommandStats {
   errors: number;
   failure_rate: number | null;
   top_errors: DomainCommandError[] | null;
+  usage_reasons: DomainCommandUsageReason[] | null;
   p50_ms: number | null;
   p95_ms: number | null;
+}
+
+/** Go: odea/server/internal/domain.CommandUsageReason */
+export interface DomainCommandUsageReason {
+  reason: Apiv3UsageReason;
+  name: string;
+  uses: number;
 }
 
 /** Go: odea/server/internal/domain.CommandUsageReport */

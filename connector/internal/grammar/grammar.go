@@ -14,6 +14,7 @@ import (
 	"sync"
 
 	"odea/connector"
+	"odea/shared/apiv3"
 )
 
 var embeddedGrammar = poste.Grammaire
@@ -397,6 +398,11 @@ func (o *Opt) valueOrName() string {
 type UsageError struct {
 	Reason  string
 	Command string // "": general help
+	// Code and Name are what the usage totals keep of the refusal. Name is the
+	// option or argument as the grammar declares it, never a typed word. Code
+	// "": no reason of the closed list fits (a length, a count).
+	Code apiv3.UsageReason
+	Name string
 }
 
 func (e *UsageError) Error() string { return e.Reason }
