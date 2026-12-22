@@ -40,7 +40,9 @@ func TestIsSilentSystemEventReadsBothShapes(t *testing.T) {
 		{"legacy archive", "document", []byte(`{"archive_doc":"archived"}`), true},
 		{"typed archive", "document", mustEncode(t, DocumentEvent{Actor: EventActor{Name: "a"}, Title: "t", ArchiveAction: DocumentArchiveAction("archived")}), true},
 		{"typed pin", "document", mustEncode(t, DocumentEvent{Actor: EventActor{Name: "a"}, Title: "t", PinAction: DocumentPinAction("pinned")}), true},
-		{"typed ready", "document", mustEncode(t, DocumentEvent{Actor: EventActor{Name: "a"}, Title: "t", Action: DocumentActionReady}), false},
+		{"typed ready without files", "document", mustEncode(t, DocumentEvent{Actor: EventActor{Name: "a"}, Title: "t", Action: DocumentActionReady}), true},
+		{"typed ready with files", "document", mustEncode(t, DocumentEvent{Actor: EventActor{Name: "a"}, Title: "t", Action: DocumentActionReady, Files: 2}), true},
+		{"typed attach without files", "document", mustEncode(t, DocumentEvent{Actor: EventActor{Name: "a"}, Title: "t", Action: DocumentActionAttach}), false},
 	}
 	for _, tc := range cases {
 		if got := IsSilentSystemEvent(tc.event, tc.data); got != tc.want {
