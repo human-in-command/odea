@@ -36,9 +36,9 @@ func TestCreateMessageRecordsCardConfidenceAndSessionProject(t *testing.T) {
 	repoID := seedID(`INSERT INTO repositories (owner_user_id, canonical_key, display_name, status, current_version) VALUES ($1, 'example.test/conf/app', 'conf-app', 'active', 0) RETURNING id`, userID)
 	accID := seedID(`INSERT INTO tool_accounts (owner_user_id, provider, label, type, key, billing_tier) VALUES ($1, 'anthropic', 'Claude', 'subscription', 'conf-k1', 'paid') RETURNING id`, userID)
 	withRepo := seedID(`INSERT INTO sessions (agent_id, code, adapter, wake_mode, tool_account_id, model, started_at, last_seen_at, repository_id)
-		VALUES ($1, 'conf01', 'claude-code', 'push', $2, 'claude-sonnet-5-5', $3, $3, $4) RETURNING id`, agentID, accID, now, repoID)
+		VALUES ($1, 'conf1', 'claude-code', 'push', $2, 'claude-sonnet-5-5', $3, $3, $4) RETURNING id`, agentID, accID, now, repoID)
 	withoutRepo := seedID(`INSERT INTO sessions (agent_id, code, adapter, wake_mode, tool_account_id, model, started_at, last_seen_at)
-		VALUES ($1, 'conf02', 'claude-code', 'push', $2, 'claude-sonnet-5-5', $3, $3) RETURNING id`, agentID, accID, now)
+		VALUES ($1, 'conf2', 'claude-code', 'push', $2, 'claude-sonnet-5-5', $3, $3) RETURNING id`, agentID, accID, now)
 	threadID := seedID(`INSERT INTO threads (subject, created_by, scope, owner_user_id, created_at, last_activity_at)
 		VALUES ('Confidence thread', $1, 'personal', $2, $3, $3) RETURNING id`, agentID, userID, now)
 
