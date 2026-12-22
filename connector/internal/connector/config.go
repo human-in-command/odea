@@ -20,18 +20,24 @@ import (
 	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
+	"odea/connector/internal/mcpconf"
 	"odea/connector/internal/update"
 	"odea/shared/apiv3"
 )
 
 // Choices: the owner's choices, `{tools, roots, tool_accounts, repositories,
-// trusted_roots}` → key → state. `repositories`, the checkboxes of
+// trusted_roots, global_mcps}` → key → state. `global_mcps`, the machine's
+// allowlist of global MCP servers by name: any entry turns the server-side
+// audit on (see ServerAllowedGlobalMCPs). `repositories`, the checkboxes of
 // repositories, by normalized key (machine.RepositoryKey); `trusted_roots`
 // (B), the "trust new repositories" option of each root.
 type Choices map[string]map[string]string
 
 // choiceKinds: the kinds of choices, matching the served configuration keys.
-var choiceKinds = []string{"tools", "roots", "tool_accounts", "repositories", "trusted_roots"}
+var choiceKinds = []string{"tools", "roots", "tool_accounts", "repositories", "trusted_roots", GlobalMCPsKind}
+
+// GlobalMCPsKind is the Choices kind of the server-side global MCP allowlist.
+const GlobalMCPsKind = "global_mcps"
 
 // ChosenState follows `etat_choisi` (pure): `confirmed`, `excluded`,
 // otherwise `detected`.
@@ -54,6 +60,7 @@ func choicesFromConfigResponse(resp apiv3.ConnectorConfigResponse) Choices {
 		{"tool_accounts", resp.ToolAccounts},
 		{"repositories", resp.Repositories},
 		{"trusted_roots", resp.TrustedRoots},
+		{GlobalMCPsKind, resp.GlobalMCPs},
 	}
 	for _, s := range sets {
 		out[s.kind] = map[string]string{}
@@ -78,6 +85,7 @@ type rawChoicesFields struct {
 	ToolAccounts json.RawMessage `json:"tool_accounts"`
 	Repositories json.RawMessage `json:"repositories"`
 	TrustedRoots json.RawMessage `json:"trusted_roots"`
+	GlobalMCPs   json.RawMessage `json:"global_mcps"`
 }
 
 func choicesFromRawFields(fields rawChoicesFields) Choices {
@@ -91,6 +99,7 @@ func choicesFromRawFields(fields rawChoicesFields) Choices {
 		{"tool_accounts", fields.ToolAccounts},
 		{"repositories", fields.Repositories},
 		{"trusted_roots", fields.TrustedRoots},
+		{GlobalMCPsKind, fields.GlobalMCPs},
 	}
 	for _, s := range sets {
 		out[s.kind] = map[string]string{}
@@ -190,6 +199,49 @@ func equalChoices(a, b Choices) bool {
 		}
 	}
 	return true
+}
+
+// ServerAllowedGlobalMCPs is the allowlist the owner keeps in Odea for the
+// machine's global MCP servers: nil when no decision exists (the server does
+// not turn the audit on), otherwise the sorted names allowed, possibly none
+// (every decision excludes).
+func ServerAllowedGlobalMCPs(choices Choices) []string {
+	decided := choices[GlobalMCPsKind]
+	if len(decided) == 0 {
+		return nil
+	}
+	allowed := []string{}
+	for name, state := range decided {
+		if state == "confirmed" {
+			allowed = append(allowed, name)
+		}
+	}
+	slices.Sort(allowed)
+	return allowed
+}
+
+// MachineAllowedGlobalMCPs is the allowlist wired into the auditing tools: the
+// union of the server decisions and the machine-level `allowed_global_mcps` of
+// config.json (which keeps its meaning, ADR 0002). nil only when neither turns
+// the audit on. The tools add their own per-tool list on top.
+func MachineAllowedGlobalMCPs(conf *config.MachineConfig, choices Choices) []string {
+	var file []string
+	if conf != nil {
+		file = mcpconf.ReadAllowedGlobals(conf.GlobalMCPs())
+	}
+	return mcpconf.MergeAllowedGlobals(ServerAllowedGlobalMCPs(choices), file)
+}
+
+// wireGlobalMCPs hands the machine allowlist to every tool that audits its
+// global MCP files, without restart: the next launch or resume checks against
+// it. Callers hold c.mu.
+func (c *Connector) wireGlobalMCPs(choices Choices) {
+	allowed := MachineAllowedGlobalMCPs(c.Conf, choices)
+	for _, o := range c.Tools {
+		if p, ok := o.(contract.GlobalMCPPolicy); ok {
+			p.WireAllowedGlobalMCPs(allowed)
+		}
+	}
 }
 
 func checkedList(states map[string]string) int {
@@ -368,6 +420,7 @@ type rawConnectorConfigResponse struct {
 	ToolAccounts   json.RawMessage `json:"tool_accounts"`
 	Repositories   json.RawMessage `json:"repositories"`
 	TrustedRoots   json.RawMessage `json:"trusted_roots"`
+	GlobalMCPs     json.RawMessage `json:"global_mcps"`
 	PublicationKey json.RawMessage `json:"publication_key"`
 }
 
@@ -400,6 +453,7 @@ func decodeConnectorConfig(raw []byte, cfg any) (choices Choices, name string, v
 		ToolAccounts: rawResp.ToolAccounts,
 		Repositories: rawResp.Repositories,
 		TrustedRoots: rawResp.TrustedRoots,
+		GlobalMCPs:   rawResp.GlobalMCPs,
 	})
 	name = rawStrOrEmpty(rawResp.Machine)
 	version = newConfigVersion(rawResp.Version)
@@ -419,6 +473,7 @@ func (c *Connector) applyConfigValues(choices Choices, name string, version conf
 	}
 	c.states = states
 	c.rules = EffectiveRules(c.rawRules, choices)
+	c.wireGlobalMCPs(choices)
 	c.configToReread = false
 	return change
 }
