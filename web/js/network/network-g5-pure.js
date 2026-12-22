@@ -118,3 +118,9 @@ export {
   vaultPoint,
   withSomeoneElse
 } from './network-g5-vault-pure.js';
+
+// The island topology, its tiers and its temporal stability (#1458): pure modules of their own,
+// exported under one namespace each so the scene reads them from this single name.
+export * as islandStreams from './network-streams-pure.js';
+export * as islandTiers from './network-tiers-pure.js';
+export * as islandStability from './network-stability-pure.js';
