@@ -390,3 +390,6 @@
 @media (pointer: coarse) {
   .pt-reco-code, .cpt-sel, #view-abonnements .sp-model { font-size: 16px; }
 }
+/* The city: the name of a resting lead reads over the columns; a hover still steps it back. */
+.ov-grid .glabel.carte.lead.repos { opacity: 1; background: var(--panel); }
+.ov-grid .glabel.carte.far { opacity: .12; }

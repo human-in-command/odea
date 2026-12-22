@@ -10,7 +10,7 @@
 import { adjustForces } from './network-force-fields.js';
 import { agentViz, threadViz, vizHuman } from './network-viz.js';
 import { graph } from './network-graph.js';
-import { linkColor, linkMaterial, linkWidth, updateGlows, usesVaultArc } from './network-links.js';
+import { linkColor, linkMaterial, linkWidth, updateGlows, libraryDraws } from './network-links.js';
 import { releaseIslets, setIslets } from './network-islets.js';
 import { rendered, selectRendered } from './network-renders.js';
 import { resumeScene } from './network-bundle.js';
@@ -34,7 +34,7 @@ export function applyRendered(name) {
   // textures on screen during a hot switch on `/reseau`! New wrappers force immediate
   // reconstruction of nodes and links at the current frame.
   graph.G.nodeThreeObject((n) => threeOf(n))
-    .linkVisibility((l) => !usesVaultArc(l))
+    .linkVisibility((l) => libraryDraws(l))
     .linkMaterial((l) => linkMaterial(l))
     .linkCurvature(0)
     .linkColor((l) => linkColor(l))

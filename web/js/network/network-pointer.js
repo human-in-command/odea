@@ -7,6 +7,7 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
+import { cityPick } from './network-city-pick.js';
 import { dimStreets } from './network-city-streets.js';
 import { $, navigate } from '../core/core.js';
 import { getSceneCtx, graph } from './network-graph.js';
@@ -25,6 +26,21 @@ export function onNodeHover(node) {
   getSceneCtx().hlRow(node); // shared hover: the matching panel line lights up
   if (node) showTipNode(node);
   else if (!graph.hoverLink) hideTip();
+}
+
+/**
+ * The hover of the city, on screen: a column before anything, then a ring, a name, a line;
+ * null coordinates when the pointer leaves.
+ *
+ * @param {number|null} cx @param {number|null} cy
+ */
+export function cityHover(cx, cy) {
+  const g = /** @type {any} */ (graph);
+  if (!g.G || !g.V || !g.host) return;
+  const hit = cx === null || cy === null ? null : cityPick(cx, cy, false);
+  const node = hit?.node || null, link = hit?.link || null;
+  if (node !== g.hoverNode) onNodeHover(node);
+  if (link !== g.hoverLink) onLinkHover(link);
 }
 
 export function onLinkHover(link) {
@@ -120,6 +136,11 @@ export function activateNode(n, double, ev) {
  */
 export function screenTarget(cx, cy, finger) {
   if (!graph.G || !graph.V || !graph.host) return null;
+  if (rendered().city) {
+    const hit = cityPick(cx, cy, finger);
+    // a line stands for its thread: a click opens its sheet, a double click the thread
+    return hit?.node || (hit?.link && graph.nodes.get(hit.link.target.id)) || null;
+  }
   const rect = graph.host.getBoundingClientRect();
   if (!rect.width || !rect.height) return null;
   const cam = graph.G.camera();

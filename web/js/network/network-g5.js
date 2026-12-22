@@ -8,6 +8,7 @@
  */
 
 import { DA } from './network-style.js';
+import { THREAD_LIFT } from './network-city-threads-pure.js';
 import { cityBases, cityStreets } from './network-city-streets-pure.js';
 import { drawStreets } from './network-city-streets.js';
 import { G5_CAMERA, GLIDE_STEP_MS, pctOf, repoG5 } from './network-g5-facts.js';
@@ -29,6 +30,17 @@ import { updateIslands } from './network-islands.js';
  * away, an already placed one slides there (force `g5`, the simulation is restarted if a
  * target moved).
  */
+/**
+ * In the city the threads lie on the ground.
+ *
+ * @template {{fils: Map<string, {y: number}>}} T
+ * @param {boolean} city @param {T} layout
+ */
+function onTheGround(city, layout) {
+  if (city) for (const p of layout.fils.values()) p.y = THREAD_LIFT;
+  return layout;
+}
+
 export function setG5() {
   const G = graph.G;
   if (!G || !rendered().g5) return;
@@ -102,7 +114,7 @@ export function setG5() {
   const memory = inReplay ? null : graph.g5Memory;
   // the clock drives the glides; a replayed slice is always drawn afresh
   const now = Date.now(), glideMs = REDUCED ? 0 : GLIDE.ms;
-  const lay = (from, at, tighten = false) => layoutG5(entry, /** @type {any} */ ({ elevation: G5_CAMERA.elevation, memoire: from, now: at, glideMs, tighten, city, ...(city ? { hauteurMax: CITY_HEIGHT } : {}) }));
+  const lay = (from, at, tighten = false) => onTheGround(city, layoutG5(entry, /** @type {any} */ ({ elevation: G5_CAMERA.elevation, memoire: from, now: at, glideMs, tighten, city, ...(city ? { hauteurMax: CITY_HEIGHT } : {}) })));
   const d = lay(memory, inReplay ? undefined : now, !!graph.layersChanged);
   if (!inReplay) graph.g5Memory = d.memoire;
   scheduleGlide(d.gliding);

@@ -109,6 +109,11 @@ export function usesVaultArc(l) {
   return Boolean(l && rendered().g5 && vault() > 0);
 }
 
+/** Whether the 3D library draws the line `l` itself: the city lays its own on the ground. */
+export function libraryDraws(/** @type {any} */ l) {
+  return !rendered().city && !usesVaultArc(l);
+}
+
 /** The color of an agent line: the heat of its thread, or at rest that of the thread itself. */
 function restedColor(l, state) {
   return state === 'actif' ? colorTemp(linkTemp(l)) : colorsThread(state).aretes;
@@ -140,7 +145,7 @@ export function updateGlows() {
   const scene = graph.G && graph.G.scene();
   if (!scene) return;
   if (!graph.auras) graph.auras = new Map();
-  const inG5 = rendered().g5 && (vault() > 0 || !!da.aura);
+  const inG5 = rendered().g5 && !rendered().city && (vault() > 0 || !!da.aura);
   if (!inG5) {
     if (graph.auras.size) { for (const o of graph.auras.values()) discardGlow(o); graph.auras.clear(); }
     return;

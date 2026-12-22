@@ -12,13 +12,13 @@ import { DA } from './network-style.js';
 import { G5 } from './network-g5-pure.js';
 import { G5_CAMERA } from './network-g5-facts.js';
 import { LINK_OP, forgetPalette, paletteScene } from './network-palette.js';
-import { activateNode, onLinkClick, onLinkHover, onNodeHover, screenTarget } from './network-pointer.js';
+import { activateNode, cityHover, onLinkClick, onLinkHover, onNodeHover, screenTarget } from './network-pointer.js';
 import { adjustGleam, applyRendered, setScene, threeOf } from './network-render-switch.js';
 import { backgroundTexture } from './network-textures.js';
 import { buildGeometries } from './network-geometries.js';
 import { buildToolbar } from './network-toolbar.js';
 import { createSwipe, nextHostResize } from './network-pure.js';
-import { discardGlow, linkColor, linkMaterial, linkWidth, usesVaultArc } from './network-links.js';
+import { discardGlow, linkColor, linkMaterial, linkWidth, libraryDraws } from './network-links.js';
 import { disposeEditorialPbr, forgetMetalConfig } from './network-metal.js';
 import { finishG5 } from './network-g5.js';
 import { frameView } from './network-frame.js';
@@ -76,12 +76,13 @@ function bindSceneCallbacks(G) {
     .linkOpacity(LINK_OP.vif)
     // performance: curved vaults are drawn statically by `updateGlows` (zero 60 FPS rebuild in
     // three-forcegraph).
-    .linkVisibility((l) => !usesVaultArc(l))
+    .linkVisibility(libraryDraws)
     .linkCurvature(0)
     // no more library particles (they only go from source to target, one ball of about 1 s
     // per message); electrons are drawn by the scene, both ways (`networkActivity`).
-    .onNodeHover(onNodeHover)
-    .onLinkHover(onLinkHover)
+    // the city picks on screen by its own order (`cityHover`)
+    .onNodeHover((n) => { if (!rendered().city) onNodeHover(n); })
+    .onLinkHover((l) => { if (!rendered().city) onLinkHover(l); })
     .onLinkClick(onLinkClick)
     // frame as soon as the simulation really stops (rather than at a fixed deadline, taken
     // before the cooldown ends): the opening framing then covered positions still moving,
@@ -201,7 +202,7 @@ function installThemeFollow() {
     graph.ilesSig = null;
     if (graph.G) {
       graph.G.backgroundColor(paletteScene().fond)
-        .linkVisibility((l) => !usesVaultArc(l))
+        .linkVisibility(libraryDraws)
         .linkCurvature(0);
     }
     applyRendered(renderedName());
@@ -247,12 +248,17 @@ function installTipFollow() {
   const wrap = $('#graph-wrap');
   const tip = $('#gtip');
   wrap.addEventListener('pointermove', (ev) => {
+    if (rendered().city && ev.pointerType === 'mouse' && !ev.buttons) cityHover(ev.clientX, ev.clientY);
     if (tip.hidden) return;
     placeTip(ev.clientX, ev.clientY);
   });
   // With a finger, the pointer "leaves" at each lift: the tooltip shown by the tap would
   // stay invisible. Only the mouse removes it.
-  wrap.addEventListener('pointerleave', (ev) => { if (ev.pointerType === 'mouse') hideTip(); });
+  wrap.addEventListener('pointerleave', (ev) => {
+    if (ev.pointerType !== 'mouse') return;
+    if (rendered().city) cityHover(null, null);
+    hideTip();
+  });
 }
 
 /**
