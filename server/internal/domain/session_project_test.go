@@ -149,3 +149,98 @@ func TestDeriveThreadContext(t *testing.T) {
 		}
 	}
 }
+
+// sqlSessionRepoParity is a Go mirror of uiSessionRepoSQLExpr (keep in sync with
+// server/internal/adapters/postgres/ui_sql_fragments.go).
+func sqlSessionRepoParity(agentName, agentType, agentRepo, repoRoot, cwd string) string {
+	if agentName != agentType && agentRepo != "" {
+		return agentRepo
+	}
+	if b := SessionRepoName(repoRoot, ""); b != "" {
+		return b
+	}
+	if b := SessionRepoName(cwd, ""); b != "" {
+		return b
+	}
+	if agentRepo != "" {
+		return agentRepo
+	}
+	return "aucun"
+}
+
+func TestSQLSessionRepoParityWithProjectIndexResolve(t *testing.T) {
+	repos := []ProjectIndexRepo{
+		{ID: 1, CanonicalKey: "github.com/u/perso", DisplayName: "perso", Spaces: []string{"personal"}},
+		{ID: 2, CanonicalKey: "github.com/u/def", DisplayName: "def", Spaces: []string{SpaceKeyDefault}},
+	}
+	presences := []ProjectIndexPresence{
+		{RepositoryID: 1, MachineID: 10, Path: "/home/u/perso"},
+		{RepositoryID: 2, MachineID: 10, Path: "/home/u/def"},
+	}
+	idx := NewProjectIndex(repos, nil, nil, presences)
+
+	cases := []struct {
+		name          string
+		agentName     string
+		agentType     string
+		in            SessionProjectInput
+		changesIsland bool
+	}{
+		{
+			name:      "personal repository checkout",
+			agentName: "claude",
+			agentType: "claude",
+			in:        SessionProjectInput{MachineID: 10, RepoRoot: "/home/u/perso", CWD: "/home/u/perso", AgentRepo: "perso"},
+		},
+		{
+			name:      "worktree with main repo root",
+			agentName: "claude",
+			agentType: "claude",
+			in:        SessionProjectInput{MachineID: 10, RepoRoot: "/home/u/perso", CWD: "/home/u/wt/feat-1459", AgentRepo: "perso"},
+		},
+		{
+			name:          "worktree with worktree repo root and agent repo",
+			agentName:     "claude",
+			agentType:     "claude",
+			in:            SessionProjectInput{MachineID: 10, Remote: "git@github.com:u/perso.git", RepoRoot: "/home/u/wt/feat-1459", CWD: "/home/u/wt/feat-1459", AgentRepo: "perso"},
+			changesIsland: true,
+		},
+		{
+			name:      "repository registered in default space",
+			agentName: "claude",
+			agentType: "claude",
+			in:        SessionProjectInput{MachineID: 10, RepoRoot: "/home/u/def", CWD: "/home/u/def", AgentRepo: "def"},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			sqlRepo := sqlSessionRepoParity(tc.agentName, tc.agentType, tc.in.AgentRepo, tc.in.RepoRoot, tc.in.CWD)
+			resolved, ok := idx.Resolve(tc.in)
+			if !ok {
+				t.Fatalf("ProjectIndex.Resolve returned false for %+v", tc.in)
+			}
+			got := ProjectIslandKey(resolved)
+			if got == "" {
+				got = sqlRepo
+			}
+			if !tc.changesIsland && got != sqlRepo {
+				t.Errorf("got=%q != sqlRepo=%q", got, sqlRepo)
+			}
+		})
+	}
+}
+
+func TestProjectIslandKey(t *testing.T) {
+	if got := ProjectIslandKey(ProjectIndexRepo{CanonicalKey: "github.com/org/my-repo", DisplayName: "org/my-repo"}); got != "my-repo" {
+		t.Errorf("ProjectIslandKey(org/my-repo) = %q, want my-repo", got)
+	}
+	if got := ProjectIslandKey(ProjectIndexRepo{CanonicalKey: "gitlab.example/group/sub/app_core", DisplayName: "group/sub/app_core"}); got != "app-core" {
+		t.Errorf("ProjectIslandKey(app_core) = %q, want app-core", got)
+	}
+	if got := ProjectIslandKey(ProjectIndexRepo{CanonicalKey: "github.com/org/my.repo", DisplayName: "org/my.repo"}); got != "my.repo" {
+		t.Errorf("ProjectIslandKey(org/my.repo) = %q, want my.repo", got)
+	}
+	if got := ProjectIslandKey(ProjectIndexRepo{CanonicalKey: "github.com/Org/My_Repo", DisplayName: "Org/My_Repo"}); got != "my-repo" {
+		t.Errorf("ProjectIslandKey(Org/My_Repo) = %q, want my-repo", got)
+	}
+}

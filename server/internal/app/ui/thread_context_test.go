@@ -145,3 +145,58 @@ func TestUIThreadContextBestEffortOnErrorsAndSpaceExists(t *testing.T) {
 		t.Fatalf("UserSpaceExists error = %v, want %v", err, boom)
 	}
 }
+
+func TestLoadOverviewSessionSpacesFoldedChainUnion(t *testing.T) {
+	repo := &stubUIThreadContextRepo{
+		index: domain.NewProjectIndex(
+			[]domain.ProjectIndexRepo{
+				{ID: 1, CanonicalKey: "github.com/u/perso", DisplayName: "perso", Spaces: []string{"personal"}},
+				{ID: 2, CanonicalKey: "github.com/u/def", DisplayName: "def", Spaces: []string{domain.SpaceKeyDefault}},
+			},
+			nil, nil,
+			[]domain.ProjectIndexPresence{
+				{RepositoryID: 1, MachineID: 10, Path: "/home/u/perso"},
+				{RepositoryID: 2, MachineID: 10, Path: "/home/u/def"},
+			},
+		),
+		overviewRows: []uiports.OverviewSessionExtraRow{
+			{SessionID: 100, MachineOwner: 7, Input: domain.SessionProjectInput{MachineID: 10, CWD: "/home/u/def"}},
+			{SessionID: 101, MachineOwner: 7, Input: domain.SessionProjectInput{MachineID: 10, CWD: "/home/u/perso"}},
+		},
+	}
+	svc := NewService(Stores{ThreadContext: repo, ProjectIndex: repo}, ports.NewFakeClock(time.Unix(0, 0)), "test")
+	spaces := svc.LoadOverviewSessionSpaces(context.Background(), 7, []int64{100, 101})
+	combined := domain.ThreadSpaceSet([]domain.SpaceSet{spaces[100], spaces[101]})
+	if !domain.SpaceSetVisible(combined, "personal") {
+		t.Fatalf("folded chain union %+v should be visible under personal", combined)
+	}
+}
+
+func TestLoadOverviewSessionProjects(t *testing.T) {
+	repo := &stubUIThreadContextRepo{
+		index: domain.NewProjectIndex(
+			[]domain.ProjectIndexRepo{
+				{ID: 1, CanonicalKey: "github.com/u/perso", DisplayName: "perso", Spaces: []string{"personal"}},
+			},
+			nil, nil,
+			[]domain.ProjectIndexPresence{
+				{RepositoryID: 1, MachineID: 10, Path: "/home/u/perso"},
+			},
+		),
+		overviewRows: []uiports.OverviewSessionExtraRow{
+			{SessionID: 100, MachineOwner: 7, Input: domain.SessionProjectInput{MachineID: 10, Remote: "git@github.com:u/perso.git", CWD: "/home/u/wt/feat-1459"}},
+			{SessionID: 101, MachineOwner: 7, Input: domain.SessionProjectInput{MachineID: 10, CWD: "/home/u/unknown"}},
+		},
+	}
+	svc := NewService(Stores{ThreadContext: repo, ProjectIndex: repo}, ports.NewFakeClock(time.Unix(0, 0)), "test")
+	projects := svc.LoadOverviewSessionProjects(context.Background(), 7, []int64{100, 101})
+	if got := projects[100]; got.DisplayName != "perso" {
+		t.Fatalf("worktree session 100 = %+v, want DisplayName perso", got)
+	}
+	if gotKey := domain.ProjectIslandKey(projects[100]); gotKey != "perso" {
+		t.Fatalf("worktree session 100 island key = %q, want perso", gotKey)
+	}
+	if _, ok := projects[101]; ok {
+		t.Fatalf("unmatched session 101 should not be in projects map, got %+v", projects[101])
+	}
+}

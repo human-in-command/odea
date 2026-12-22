@@ -105,6 +105,22 @@ func cleanPresencePath(p string) string {
 	return strings.ToLower(strings.TrimRight(strings.ReplaceAll(strings.TrimSpace(p), "\\", "/"), "/"))
 }
 
+// ProjectIslandKey returns the short repository key used for Network islands, positions,
+// and colors: the last segment of CanonicalKey normalized via NormalizeRepositorySlug.
+func ProjectIslandKey(p ProjectIndexRepo) string {
+	k := strings.TrimSpace(p.CanonicalKey)
+	if k == "" {
+		return ""
+	}
+	if idx := strings.LastIndex(k, "/"); idx >= 0 {
+		k = k[idx+1:]
+	}
+	if k == "" {
+		return ""
+	}
+	return NormalizeRepositorySlug(k)
+}
+
 // Resolve gives the active project of a session; false when none of the user's projects
 // matches (a repository without a project sheet, a session linked to a foreign repository).
 func (x *ProjectIndex) Resolve(in SessionProjectInput) (ProjectIndexRepo, bool) {
