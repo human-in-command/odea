@@ -80,6 +80,7 @@ type sessionArrivalResolution struct {
 	effectiveOwnerID int64
 	effectiveMachine string
 	now              time.Time
+	sessionID        int64
 }
 
 // loadSessionArrivalResolution loads the arrival metadata and derives the
@@ -113,6 +114,7 @@ func loadSessionArrivalResolution(ctx context.Context, q Querier, ownerUserID, s
 		effectiveOwnerID: effectiveOwnerID,
 		effectiveMachine: effectiveMachine,
 		now:              now,
+		sessionID:        sessionID,
 	}, true, nil
 }
 
@@ -189,6 +191,13 @@ func ensureArrivalPresence(ctx context.Context, q Querier, repoID int64, resolut
 	agentHandle = domain.TruncateRunes(agentHandle, 120)
 	if agentHandle == "" {
 		agentHandle = "session"
+	}
+	// The repository was tied to this session by its remote key, an alias or an
+	// existing folder, never by name: a declared folder elsewhere is a move unless
+	// another live session still works there, in which case nothing is rewritten.
+	hold, err := arrivalHoldsDeclaredFolder(ctx, q, repoID, resolution, presencePath)
+	if err != nil || hold {
+		return err
 	}
 	return ensurePresenceFromSession(
 		ctx, q, repoID, resolution.meta.machineID,
@@ -479,4 +488,47 @@ func findRepositoryByPresencePath(
 		return 0, "", false, err
 	}
 	return bestID, bestKey, bestFound, nil
+}
+
+// arrivalHoldsDeclaredFolder reports whether the repository's declared folder on the
+// session's machine must stay as is: it differs from the arrival path and another live
+// session of the repository still works in it (a clone, not a move).
+func arrivalHoldsDeclaredFolder(ctx context.Context, q Querier, repoID int64, resolution sessionArrivalResolution, arrivalPath string) (bool, error) {
+	var declared string
+	err := q.QueryRow(ctx, `
+		SELECT path FROM repository_presences
+		WHERE repository_id = $1 AND machine_id = $2 AND archived_at IS NULL
+	`, repoID, resolution.meta.machineID).Scan(&declared)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return false, nil
+		}
+		return false, fmt.Errorf("load declared folder of repository %d: %w", repoID, err)
+	}
+	rows, err := q.Query(ctx, `
+		SELECT COALESCE(NULLIF(s.repo_root, ''), s.cwd, '')
+		FROM sessions s
+		JOIN agents a ON a.id = s.agent_id
+		WHERE s.repository_id = $1
+		  AND a.machine_id = $2
+		  AND s.id <> $3
+		  AND s.ended_at IS NULL
+		  AND s.last_seen_at > $4
+	`, repoID, resolution.meta.machineID, resolution.sessionID, resolution.now.Add(-domain.RepositoryMoveLiveWindow))
+	if err != nil {
+		return false, fmt.Errorf("list live folders of repository %d: %w", repoID, err)
+	}
+	defer rows.Close()
+	var folders []string
+	for rows.Next() {
+		var f string
+		if err := rows.Scan(&f); err != nil {
+			return false, fmt.Errorf("scan live folder: %w", err)
+		}
+		folders = append(folders, f)
+	}
+	if err := rows.Err(); err != nil {
+		return false, err
+	}
+	return domain.DecideRepositoryMove(declared, arrivalPath, folders) == domain.RepositoryMoveAmbiguous, nil
 }
