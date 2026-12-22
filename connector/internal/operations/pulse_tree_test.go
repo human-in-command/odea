@@ -16,7 +16,7 @@ func TestPulseTreeFormattingAndFlags(t *testing.T) {
 			"trees", []any{
 				pyjson.O(
 					"owner_user_id", int64(1),
-					"person", "Louis",
+					"person", "Hugo",
 					"roots", []any{
 						pyjson.O(
 							"session_id", int64(10),
@@ -24,7 +24,7 @@ func TestPulseTreeFormattingAndFlags(t *testing.T) {
 							"handle", "chef@sentinel",
 							"role", "Chef de chantier",
 							"state", "listening",
-							"launcher", "louis@odea",
+							"launcher", "hugo@odea",
 							"launcher_human", true,
 							"launch_thread", pyjson.O(
 								"thread_id", int64(5060),
@@ -75,8 +75,8 @@ func TestPulseTreeFormattingAndFlags(t *testing.T) {
 			t.Fatalf("expected project and all query params, got path=%q", gotPath)
 		}
 		want := strings.Join([]string{
-			"Louis",
-			`  chef@sentinel#phmzy "Chef de chantier" · listening · launched by louis@odea · thread 5060 "Chantier Odea" — goal: Pilotage des lots`,
+			"Hugo",
+			`  chef@sentinel#phmzy "Chef de chantier" · listening · launched by hugo@odea · thread 5060 "Chantier Odea" — goal: Pilotage des lots`,
 			`    dev@sentinel#stby1 "Reviewer" · standby (wakes on a human message, or one that asks it something) · thread 5318 "Dev #1276"`,
 			"Alice",
 			"  Alice · Codex · busy",

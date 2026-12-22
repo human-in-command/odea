@@ -170,7 +170,7 @@ func TestLegacyAudienceDisplayAndIsOriginFallbacks(t *testing.T) {
 				"id":              15,
 				"title":           "Plan",
 				"audience":        "human",
-				"audience_human":  "Louis",
+				"audience_human":  "Hugo",
 				"audience_reason": "human_in_thread",
 				"display":         "large",
 			})
@@ -214,7 +214,7 @@ func TestLegacyAudienceDisplayAndIsOriginFallbacks(t *testing.T) {
 		t.Fatalf("deposit failed: %s", resDep.Get("output"))
 	}
 	depOut := s(resDep.Get("output"))
-	for _, want := range []string{"· large", "for Louis (they are in the thread; for an agent note: --note)"} {
+	for _, want := range []string{"· large", "for Hugo (they are in the thread; for an agent note: --note)"} {
 		if !strings.Contains(depOut, want) {
 			t.Errorf("expected %q in deposit output:\n%s", want, depOut)
 		}
