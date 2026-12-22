@@ -28,9 +28,7 @@ type ToolAccountDeclaration struct {
 
 // MergeToolAccountDeclaration merges a connector's declaration for one machine
 // into the account's existing capabilities JSON. It updates the declaring
-// machine entry, preserves other machines, read back-off and unrelated keys,
-// and migrates legacy French keys (postes, provider_libelle, presentes,
-// absentes) so readers always see the merged state.
+// machine entry and preserves other machines, read back-off and unrelated keys.
 func MergeToolAccountDeclaration(existing []byte, decl ToolAccountDeclaration, now time.Time) []byte {
 	root := make(map[string]any)
 	if len(existing) > 0 {
@@ -42,7 +40,6 @@ func MergeToolAccountDeclaration(existing []byte, decl ToolAccountDeclaration, n
 
 	if pl := strings.TrimSpace(decl.ProviderLabel); pl != "" {
 		root["provider_label"] = pl
-		delete(root, "provider_libelle")
 	}
 	if plan := strings.TrimSpace(decl.Plan); plan != "" {
 		root["plan"] = plan
@@ -54,11 +51,9 @@ func MergeToolAccountDeclaration(existing []byte, decl ToolAccountDeclaration, n
 	}
 	if decl.Present != nil {
 		root["present"] = cloneStringAnyMap(decl.Present)
-		delete(root, "presentes")
 	}
 	if decl.Missing != nil {
 		root["missing"] = cloneStringAnyMap(decl.Missing)
-		delete(root, "absentes")
 		if len(decl.Missing) == 0 && len(decl.MissingCodes) == 0 {
 			delete(root, "missing_codes")
 		}
@@ -78,31 +73,19 @@ func MergeToolAccountDeclaration(existing []byte, decl ToolAccountDeclaration, n
 	}
 
 	machines := make(map[string]any)
-	if legacy, ok := root["postes"].(map[string]any); ok {
-		for k, v := range legacy {
-			machines[k] = v
-		}
-	}
 	if cur, ok := root["machines"].(map[string]any); ok {
 		for k, v := range cur {
 			machines[k] = v
 		}
 	}
-	delete(root, "postes")
 
 	machineName := strings.TrimSpace(decl.Machine)
 	if machineName != "" {
 		var prevError string
 		var prevErrorCode apiv3.QuotaReadCode
-		if prev, ok := machines[machineName].(map[string]any); ok {
-			if e, ok := prev["error"].(string); ok && strings.TrimSpace(e) != "" {
-				prevError = strings.TrimSpace(e)
-			} else if e, ok := prev["erreur"].(string); ok && strings.TrimSpace(e) != "" {
-				prevError = strings.TrimSpace(e)
-			}
-			if ec, ok := prev["error_code"].(string); ok {
-				prevErrorCode = apiv3.NormalizeQuotaReadCode(ec)
-			}
+		if m, ok := ReadAccountMachine(ReadCapabilities(existing).Machines[machineName]); ok {
+			prevError = machineErrorText(m)
+			prevErrorCode = apiv3.NormalizeQuotaReadCode(m.ErrorCode)
 		}
 
 		tools := make([]string, 0, len(decl.Tools))

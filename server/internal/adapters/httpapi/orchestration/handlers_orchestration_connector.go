@@ -216,7 +216,7 @@ func (h *Handler) handleConnectorSessionsMetrics(w http.ResponseWriter, r *http.
 	}
 	batchSize := 0
 	defer func() {
-		timer.LogBatchIfSlow(h.deps.Logger, "PUT /api/v3/connector/sessions/metrics", actor.MachineID, batchSize)
+		timer.Describe("machine_id", actor.MachineID, "batch_size", batchSize)
 	}()
 	var body connectorSessionsMetricsRequest
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
@@ -345,7 +345,7 @@ func (h *Handler) handleConnectorActivity(w http.ResponseWriter, r *http.Request
 	}
 	batchSize := 0
 	defer func() {
-		timer.LogBatchIfSlow(h.deps.Logger, "PUT /api/v3/connector/activity", actor.MachineID, batchSize)
+		timer.Describe("machine_id", actor.MachineID, "batch_size", batchSize)
 	}()
 	var body connectorActivityRequest
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {

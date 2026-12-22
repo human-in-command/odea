@@ -199,19 +199,15 @@ func TestMergeToolAccountDeclarationDeferredKeepsErrorAndNonDeferredClearsIt(t *
 	}
 }
 
-func TestMergeToolAccountDeclarationMigratesLegacyFrenchKeys(t *testing.T) {
+func TestMergeToolAccountDeclarationKeepsOtherKeysAndMachines(t *testing.T) {
 	now := time.Date(2026, 12, 13, 11, 0, 0, 0, time.UTC)
-	legacy := []byte(`{
-		"provider_libelle": "Old Label",
-		"presentes": {"odea/account.quota.read": {"via": "oauth"}},
-		"absentes": {"agora/other": "old"},
-		"recul": {"n": 1, "jusqua": "2026-12-13T11:10:00Z"},
-		"postes": {
-			"legacy-host": {"cle": "xai:acc1", "outils": ["grok-build"], "etat": "confirme", "vu_le": "2026-12-12T08:00:00Z"}
-		}
+	existing := []byte(`{
+		"provider_label": "Old Label",
+		"backoff": {"n": 1, "until": "2026-12-13T11:10:00Z"},
+		"machines": {"other-host": {"key": "xai:acc1", "state": "confirmed"}}
 	}`)
 
-	got := MergeToolAccountDeclaration(legacy, ToolAccountDeclaration{
+	got := MergeToolAccountDeclaration(existing, ToolAccountDeclaration{
 		Machine:       "host-new",
 		Key:           "xai:acc1",
 		ProviderLabel: "xAI",
@@ -221,32 +217,17 @@ func TestMergeToolAccountDeclarationMigratesLegacyFrenchKeys(t *testing.T) {
 		Missing:       map[string]any{"odea/account.quota.read": "not supported"},
 	}, now)
 
-	var doc map[string]any
-	if err := json.Unmarshal(got, &doc); err != nil {
-		t.Fatalf("unmarshal: %v", err)
+	caps := ReadCapabilities(got)
+	if caps.ProviderLabel != "xAI" || caps.Backoff == nil || caps.Backoff.N != 1 {
+		t.Fatalf("merged capabilities = %s", got)
 	}
-	for _, stale := range []string{"postes", "provider_libelle", "presentes", "absentes"} {
-		if _, exists := doc[stale]; exists {
-			t.Fatalf("legacy key %q should have been migrated and removed: %v", stale, doc)
-		}
+	if _, ok := caps.Machines["other-host"]; !ok {
+		t.Fatalf("other-host lost: %s", got)
 	}
-	if doc["provider_label"] != "xAI" {
-		t.Fatalf("provider_label = %v, want xAI", doc["provider_label"])
+	if m, ok := ReadAccountMachine(caps.Machines["host-new"]); !ok || m.State != "confirmed" {
+		t.Fatalf("host-new = %s, want confirmed", caps.Machines["host-new"])
 	}
-	if _, ok := doc["recul"].(map[string]any); !ok {
-		t.Fatalf("legacy recul backoff should be preserved: %v", doc)
-	}
-	machines := doc["machines"].(map[string]any)
-	if _, ok := machines["legacy-host"]; !ok {
-		t.Fatalf("legacy-host lost during postes -> machines migration: %v", machines)
-	}
-	if machines["host-new"].(map[string]any)["state"] != "confirmed" {
-		t.Fatalf("host-new state = %v, want confirmed", machines["host-new"])
-	}
-	if len(doc["present"].(map[string]any)) != 0 {
-		t.Fatalf("present should have been replaced with empty map: %v", doc["present"])
-	}
-	if doc["missing"].(map[string]any)["odea/account.quota.read"] != "not supported" {
-		t.Fatalf("missing = %v, want quota read reason", doc["missing"])
+	if len(caps.Present) != 0 || caps.Missing["odea/account.quota.read"] != "not supported" {
+		t.Fatalf("declaration not replaced: %s", got)
 	}
 }

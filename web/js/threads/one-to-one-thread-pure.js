@@ -19,11 +19,11 @@ export { initials };
  * @property {string|number} [id]
  * @property {string} [kind]
  * @property {string} [scope]
- * @property {string} [team_visibility]
- * @property {string|number} [refers_to]
- * @property {string[]} [visible_to]
- * @property {boolean} [sous]
- * @property {{name?: string}|null} [team]
+ * @property {string|null} [team_visibility]
+ * @property {string|number|null} [refers_to]
+ * @property {string[]|null} [visible_to]
+ * @property {boolean} [nested]
+ * @property {{name?: string|null}|null} [team]
  *
  * @typedef {object} ThreadGuest
  * @property {string} [state]
@@ -31,9 +31,9 @@ export { initials };
  * @property {string} [history]
  *
  * @typedef {object} GuestsHeader
- * @property {string} texte
+ * @property {string} text
  * @property {string} title
- * @property {number} entres
+ * @property {number} entered
  */
 
 /**
@@ -47,7 +47,7 @@ export function isHidden(t) {
 
 /**
  * The list, each 1-1 thread placed right after the thread of its announcement (`refers_to`)
- * and marked `sous`; a 1-1 whose announcement is not in the list stays in place. Copies: the
+ * and marked `nested`; a 1-1 whose announcement is not in the list stays in place. Copies: the
  * received objects do not move.
  * @param {ThreadSummary[]} items
  * @returns {ThreadSummary[]}
@@ -58,8 +58,9 @@ export function fileUnderAnnouncement(items) {
   const children = new Map();
   for (const t of items) {
     if (isHidden(t) && t.refers_to != null && t.refers_to !== t.id && ids.has(t.refers_to)) {
-      if (!children.has(t.refers_to)) children.set(t.refers_to, []);
-      children.get(t.refers_to).push({ ...t, sous: true });
+      const kids = children.get(t.refers_to) || [];
+      kids.push({ ...t, nested: true });
+      children.set(t.refers_to, kids);
     }
   }
   const filedOnes = new Set([...children.values()].flat().map((t) => t.id));
@@ -67,7 +68,7 @@ export function fileUnderAnnouncement(items) {
   for (const t of items) {
     if (filedOnes.has(t.id)) continue;
     out.push(t);
-    out.push(...(children.get(t.id) || []));
+    out.push(...((t.id != null && children.get(t.id)) || []));
   }
   return out;
 }
@@ -79,7 +80,7 @@ export function fileUnderAnnouncement(items) {
  */
 export function visibilityLine(t) {
   if (!isHidden(t)) return null;
-  const who = t.visible_to || [];
+  const who = t?.visible_to || [];
   return tp('f1a1.visible_to', { qui: who.length ? who.join(', ') : tp('f1a1.nobody') });
 }
 
@@ -89,7 +90,7 @@ export function visibilityLine(t) {
  * @returns {string}
  */
 export function openLabel(t) {
-  const name = t.team && t.team.name;
+  const name = t?.team && t.team.name;
   return name ? tp('f1a1.open_to_named', { nom: name }) : tp('f1a1.open_to_team');
 }
 
@@ -160,9 +161,9 @@ export function guestsLabel(guests) {
   if (entered.length) shares.push(tn('ppl.guests', entered.length));
   if (pending.length) shares.push(tn('ppl.codes', pending.length));
   const visible = [...entered, ...pending];
-  const titleText = visible.map((i) => `${i.name} — ${tp(i.state === 'active' ? 'ppl.guest_in' : 'presence.code_unused')}, `
-    + tp(i.history === 'all' || i.history === 'tout' ? 'ppl.guest_all' : 'ppl.guest_since')).join('\n');
-  return { texte: shares.join(' · '), title: titleText, entres: entered.length };
+  const titleText = visible.map((i) => `${i?.name} — ${tp(i?.state === 'active' ? 'ppl.guest_in' : 'presence.code_unused')}, `
+    + tp(i?.history === 'all' || i?.history === 'tout' ? 'ppl.guest_all' : 'ppl.guest_since')).join('\n');
+  return { text: shares.join(' · '), title: titleText, entered: entered.length };
 }
 
 /**
@@ -179,11 +180,14 @@ export function whoLabel(n) {
  * Separates real business decisions (`kind === 'decision'`) from the thread life-cycle
  * events (`close`, `reopen`, `rename`, `mandate`) that belong to the log in
  * "Détails & historique".
- * @param {Array<ThreadSummary|null>|null|undefined} items
- * @returns {{decisions: ThreadSummary[], historique: ThreadSummary[]}}
+ * @template {{kind?: string}} D
+ * @param {Array<D|null>|null|undefined} items
+ * @returns {{decisions: D[], historique: D[]}}
  */
 export function splitThreadDecisions(items) {
+  /** @type {D[]} */
   const decisions = [];
+  /** @type {D[]} */
   const historyList = [];
   for (const d of items || []) {
     if (!d) continue;

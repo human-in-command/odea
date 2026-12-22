@@ -34,6 +34,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/connector/internal/contract"
 	"odea/connector/internal/tools/turnspine"
 )
 
@@ -283,7 +284,7 @@ func (r Result) Err() error {
 // RateLimited: the turn failed on a refusal of the provider for quota, credit
 // or rate (HTTP 429 / 402, or the words of one).
 func (r Result) RateLimited() bool {
-	return r.ErrStatus == 429 || r.ErrStatus == 402 || (r.ErrMessage != "" && OutOfCreditSign(r.ErrMessage))
+	return contract.HasFailureSign(Tool, contract.MarkRefusal, r.ErrMessage, strconv.Itoa(r.ErrStatus))
 }
 
 const (
@@ -299,20 +300,7 @@ func (r Result) TransientUnavailable() bool {
 	if r.RateLimited() {
 		return false
 	}
-	if r.ErrStatus == http.StatusBadGateway || r.ErrStatus == http.StatusServiceUnavailable {
-		return true
-	}
-	s := strings.ToLower(r.ErrMessage)
-	for _, m := range []string{
-		"http 503", "status 503", "status: 503", "code 503", "error 503",
-		"http 502", "status 502", "status: 502", "code 502", "error 502",
-		"service unavailable", "bad gateway", "model is loading", "loading model",
-	} {
-		if strings.Contains(s, m) {
-			return true
-		}
-	}
-	return false
+	return contract.HasFailureSign(Tool, contract.MarkUnavailable, r.ErrMessage, strconv.Itoa(r.ErrStatus))
 }
 
 // RetryDelay returns the backoff duration before retrying a failed turn.
@@ -368,42 +356,13 @@ func parseRetryAfterValue(value string, now time.Time) time.Duration {
 // transiently busy or rate-limited upstream model rather than an exhausted
 // account quota/credit.
 func isBusyModel(s string) bool {
-	for _, m := range []string{
-		"upstream",
-		"temporarily rate-limited",
-		"temporarily rate limited",
-		"temporarily unavailable",
-		"model is busy",
-		"model busy", "concurrent requests",
-		"overloaded",
-		"try again shortly",
-		"retry shortly",
-	} {
-		if strings.Contains(s, m) {
-			return true
-		}
-	}
-	return false
+	return contract.HasFailureSign(Tool, contract.MarkBusy, s)
 }
 
 // OutOfCreditSign (pure): does an error carry a sign of an exhausted quota,
 // credit, or rate limit?
 func OutOfCreditSign(s string) bool {
-	s = strings.ToLower(s)
-	for _, m := range []string{
-		"rate-limited", "rate limit", "ratelimit",
-		"quota exceeded", "insufficient_quota", "insufficient quota",
-		"exceeded your current quota", "exceeded your quota",
-		"insufficient credits", "insufficient credit", "out of credit", "credit balance",
-		"key limit exceeded", "spending limit", "usage limit", "monthly limit",
-		"too many requests", "http 429", "status 429", "status: 429", "code 429", "error 429",
-		"free-models-per-day",
-	} {
-		if strings.Contains(s, m) {
-			return true
-		}
-	}
-	return false
+	return contract.HasFailureSign(Tool, contract.MarkRefusal, s)
 }
 
 // summary: a short line, for a log or an action detail.

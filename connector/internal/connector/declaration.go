@@ -304,8 +304,6 @@ func (c *Connector) buildDeclarationInstallation(name string, excluded bool, sub
 		Tool:         name,
 		Version:      ver,
 		State:        textOrNonePtr(currentState),
-		Present:      p,
-		Missing:      a,
 		Repositories: depL,
 		Permission:   cmp.Or(oc.Permission, "bypassPermissions"),
 		Models:       modelList,
@@ -313,6 +311,8 @@ func (c *Connector) buildDeclarationInstallation(name string, excluded bool, sub
 		Gaps:         gapList,
 		Provider:     providers[name],
 		Accounts:     accountsList,
+
+		OrderedCapabilities: OrderedCapabilities{Present: p, Missing: a},
 	}
 	entry.MCP = mcp
 	applyTestedRange(&entry, compatibilityView(c.tool(name), i))

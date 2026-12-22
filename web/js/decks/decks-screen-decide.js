@@ -109,7 +109,7 @@ export function createDeckDecide({
       let reread = false;
       if (c) {
         // the refusal brings no remarks: keep the known ones and reread right away
-        state.blocs = replaceBlock(state.blocs, mergeConflict(block(id), c.bloc));
+        state.blocs = replaceBlock(state.blocs, mergeConflict(block(id), c.block));
         state.notes.set(id, c.message);
         reread = true;
       } else {
@@ -144,7 +144,7 @@ export function createDeckDecide({
     if (advance) return state.courant !== id ? { f: `c${state.courant}` } : decisionButton(id, clicked);
     const x = focusAfterDecision(before, id, ids(), clicked);
     if (!x) return null;
-    return x.quoi === 'carte' ? { f: `c${x.bloc}` } : decisionButton(x.bloc, clicked);
+    return x.what === 'carte' ? { f: `c${x.block}` } : decisionButton(x.block, clicked);
   }
 
   return { doSignal, choose, go, turnCard, doLater, decide };

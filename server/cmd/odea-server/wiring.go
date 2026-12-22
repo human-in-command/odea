@@ -174,6 +174,7 @@ type repositories struct {
 	incident      *postgres.IncidentRepo
 	conduct       *postgres.ConductRepo
 	decisions     *postgres.MemoryDecisionsRepo
+	memorySearch  *postgres.MemorySearchRepo
 }
 
 func newRepositories(pool *pgxpool.Pool) repositories {
@@ -192,6 +193,7 @@ func newRepositories(pool *pgxpool.Pool) repositories {
 		incident:      postgres.NewIncidentRepo(pool),
 		conduct:       postgres.NewConductRepo(pool),
 		decisions:     postgres.NewMemoryDecisionsRepo(pool),
+		memorySearch:  postgres.NewMemorySearchRepo(pool),
 	}
 }
 
@@ -390,6 +392,7 @@ func newHTTPDependencies(
 	st stores,
 	build buildInfo,
 ) httpapi.Dependencies {
+	memory := memoryapp.NewService(svcs.messaging, memoryapp.NewDecisions(svcs.messaging, repos.decisions))
 	return httpapi.Dependencies{
 		Version:           build.version,
 		Commit:            build.commit,
@@ -411,7 +414,8 @@ func newHTTPDependencies(
 		Projects:          svcs.projects,
 		UI:                svcs.ui,
 		Incidents:         worker.incidents,
-		Memory:            memoryapp.NewService(svcs.messaging, memoryapp.NewDecisions(svcs.messaging, repos.decisions)),
+		Memory:            memory,
+		MemorySearch:      memoryapp.NewSearch(memory, svcs.messaging, repos.memorySearch),
 		Conduct:           repos.conduct,
 		CommandUsage:      cmdUsage,
 		PublicAgentNames:  repos.messaging,

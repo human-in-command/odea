@@ -38,6 +38,40 @@ func (s *Service) SetDeckQuestion(ctx context.Context, actor domain.Actor, threa
 	return s.GetDeck(ctx, actor, threadID, resolved, false)
 }
 
+// DeckTurns says whose move each deck waits for, for many decks at once: one read of their
+// blocks and open remarks, then the rule (domain.DeckTurnOf). filed tells which decks the
+// reader has filed as they stand: a deck re-delivered after filing is not filed. Decks that
+// cannot wait for anyone are not read.
+func (s *Service) DeckTurns(ctx context.Context, decks []domain.Deck, filed map[int64]bool) (map[int64]domain.DeckTurn, error) {
+	out := make(map[int64]domain.DeckTurn, len(decks))
+	var reads []domain.Deck
+	for _, dk := range decks {
+		if filed[dk.ID] || !domain.DeckTurnNeedsBlocks(domain.DeckState(dk.State), dk.Round, dk.Audience, dk.ArchivedAt != nil) {
+			out[dk.ID] = domain.DeckTurnNone
+			continue
+		}
+		reads = append(reads, dk)
+	}
+	if len(reads) == 0 {
+		return out, nil
+	}
+	ids := make([]int64, 0, len(reads))
+	for _, dk := range reads {
+		ids = append(ids, dk.ID)
+	}
+	facts, err := s.stores.Decks.ListDeckTurnFacts(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	for _, dk := range reads {
+		f := facts[dk.ID]
+		dk.Blocks = f.Blocks
+		dk.GlobalRemarks = f.GlobalRemarks
+		out[dk.ID] = domain.DeckTurnOf(domain.DeckTurnInputOf(dk, false))
+	}
+	return out, nil
+}
+
 // DeckTurn says whose move a deck waits for, for the actor reading it. blocksLoaded
 // tells that deck carries its blocks and remarks; otherwise they are read only when the
 // turn can be other than none.

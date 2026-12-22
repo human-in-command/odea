@@ -47,12 +47,12 @@ export function repoGroups(nodes) {
     const repo = n.sess && n.sess.repo;
     if (outsideRepo(n)) continue;   // the liaison has its team ring
     if (!repo || !Number.isFinite(n.x) || !Number.isFinite(n.y) || !Number.isFinite(n.z)) continue;
-    if (!by.has(repo)) by.set(repo, { repo, noeuds: [], cx: 0, cy: 0, cz: 0 });
+    if (!by.has(repo)) by.set(repo, { repo, nodes: [], cx: 0, cy: 0, cz: 0 });
     const g = by.get(repo);
-    g.noeuds.push(n); g.cx += n.x; g.cy += n.y; g.cz += n.z;
+    g.nodes.push(n); g.cx += n.x; g.cy += n.y; g.cz += n.z;
   }
   for (const g of by.values()) {
-    g.cx /= g.noeuds.length; g.cy /= g.noeuds.length; g.cz /= g.noeuds.length;
+    g.cx /= g.nodes.length; g.cy /= g.nodes.length; g.cz /= g.nodes.length;
   }
   return by;
 }
@@ -67,7 +67,7 @@ export function repoGroups(nodes) {
  */
 export function repoEnvelope(g) {
   let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
-  for (const n of g.noeuds) {
+  for (const n of g.nodes) {
     const r = nodeRadius(n);
     x0 = Math.min(x0, n.x - r); x1 = Math.max(x1, n.x + r);
     y0 = Math.min(y0, n.y - r); y1 = Math.max(y1, n.y + r);
@@ -75,7 +75,7 @@ export function repoEnvelope(g) {
   }
   const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, cz = (z0 + z1) / 2;
   let r = 0;
-  for (const n of g.noeuds) r = Math.max(r, Math.hypot(n.x - cx, n.y - cy, n.z - cz) + nodeRadius(n));
+  for (const n of g.nodes) r = Math.max(r, Math.hypot(n.x - cx, n.y - cy, n.z - cz) + nodeRadius(n));
   return { cx, cy, cz, r: r + MARGIN_REPO };
 }
 
@@ -119,7 +119,7 @@ function orgEnvelope(nodes) {
 
 /** Bounding sphere of a team: like that of a repository, threads included. */
 function teamEnvelope(g) {
-  const d = g.noeuds.map(n => Math.hypot(n.x - g.cx, n.y - g.cy, n.z - g.cz) + radiusOf(n)).sort((a, b) => a - b);
+  const d = g.nodes.map(n => Math.hypot(n.x - g.cx, n.y - g.cy, n.z - g.cz) + radiusOf(n)).sort((a, b) => a - b);
   const q3 = d[Math.min(d.length - 1, Math.floor(d.length * 0.75))];
   return { cx: g.cx, cy: g.cy, cz: g.cz, r: Math.min(d[d.length - 1], q3 * 1.5) + MARGIN_TEAM };
 }
@@ -137,12 +137,12 @@ function teamEnvelope(g) {
 const COHESION = { rayon: 55, force: 0.06 };
 const ISOLATED = { rayon: 45, force: 0.15 };
 export function repoReminder(g, alpha) {
-  const linked = g.noeuds.filter((n) => n.__deg);
-  for (const n of g.noeuds) n.__ancree = !n.__deg && linked.length > 0;
+  const linked = g.nodes.filter((n) => n.__deg);
+  for (const n of g.nodes) n.__ancree = !n.__deg && linked.length > 0;
   if (!linked.length) return;
   let cx = 0, cy = 0, cz = 0;
   for (const n of linked) { cx += n.x / linked.length; cy += n.y / linked.length; cz += n.z / linked.length; }
-  for (const n of g.noeuds) {
+  for (const n of g.nodes) {
     const { rayon: radius, force } = n.__deg ? COHESION : ISOLATED;
     const dx = cx - n.x, dy = cy - n.y, dz = cz - n.z;
     const d = Math.hypot(dx, dy, dz);
@@ -170,11 +170,11 @@ export function envelopes() {
   if (!rendered().g5 && showRepos) for (const [repo, g] of repoGroups(graph.nodes.values())) {
     // on a long period, the name only from 3 nodes.
     out.push({ cle: `d:${repo}`, e: repoEnvelope(g), col: colors.get(repo) || repoSlot(null),
-               nom: repoName(repo), equipe: false, nomVu: visibleRepoName(g.noeuds.length, graph.longue) });
+               nom: repoName(repo), equipe: false, nomVu: visibleRepoName(g.nodes.length, graph.longue) });
   }
   if (layers && nodeVisibleUnderLayers({ type: 'team' }, layers)) {
     for (const [id, g] of teamGroups(graph.nodes.values())) {
-      out.push({ cle: `e:${id}`, e: teamEnvelope(g), col: COLOR_TEAM(), nom: g.libelle, equipe: true });
+      out.push({ cle: `e:${id}`, e: teamEnvelope(g), col: COLOR_TEAM(), nom: g.label, equipe: true });
     }
   }
   if (layers && nodeVisibleUnderLayers({ type: 'organization' }, layers)) {

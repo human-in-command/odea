@@ -10,73 +10,48 @@ import (
 	"odea/shared/apiv3"
 )
 
-// The `caps map[string]any` inputs below decode arbitrary connector JSONB
-// (per-machine keys and values the server never defines); they are the strict
-// minimum of untyped maps kept for that decoding. Their outputs are typed.
-func ExtractAccountMachinesJSON(caps map[string]any) []UiQuotaMachineItem {
-	out := make([]UiQuotaMachineItem, 0)
-	hosts := firstAnyMap(caps, "postes", "machines")
-	if len(hosts) == 0 {
-		return out
-	}
-	names := make([]string, 0, len(hosts))
-	for k := range hosts {
+// ExtractAccountMachinesJSON lists the machines that declared an account.
+func ExtractAccountMachinesJSON(caps apiv3.Capabilities) []UiQuotaMachineItem {
+	out := make([]UiQuotaMachineItem, 0, len(caps.Machines))
+	names := make([]string, 0, len(caps.Machines))
+	for k := range caps.Machines {
 		names = append(names, k)
 	}
 	sort.Strings(names)
-	for _, m := range names {
-		if p, ok := hosts[m].(map[string]any); ok {
-			out = append(out, AccountMachineToJSON(m, p, caps))
+	for _, name := range names {
+		if machine, ok := domain.ReadAccountMachine(caps.Machines[name]); ok {
+			out = append(out, AccountMachineToJSON(name, machine, caps))
 		}
 	}
 	return out
 }
 
-func AccountMachineToJSON(name string, p, caps map[string]any) UiQuotaMachineItem {
-	tools := firstNonNil(p, "tools", "outils")
-	if tools == nil {
-		tools = []any{}
+// AccountMachineToJSON writes one declared machine of an account.
+func AccountMachineToJSON(name string, machine apiv3.AccountMachine, caps apiv3.Capabilities) UiQuotaMachineItem {
+	tools := machine.Tools
+	if len(tools) == 0 || string(tools) == "null" {
+		tools = json.RawMessage("[]")
 	}
 	var errCodeVal *apiv3.QuotaReadCode
-	if ec := domain.ExtractMachineErrorCode(p, caps); ec != "" {
+	if ec := domain.ExtractMachineErrorCode(machine, caps); ec != "" {
 		v := ec
 		errCodeVal = &v
 	}
 	return UiQuotaMachineItem{
 		Machine:   name,
-		Tools:     RawJSONOrNull(tools),
-		SeenAt:    RawJSONOrNull(firstNonNil(p, "seen_at", "vu_le")),
-		Error:     RawJSONOrNull(firstNonNil(p, "error", "erreur")),
+		Tools:     tools,
+		SeenAt:    rawOrNull(machine.SeenAt),
+		Error:     rawOrNull(machine.Error),
 		ErrorCode: errCodeVal,
-		State:     domain.ToolAccountState(normalizeAccountMachineState(firstMapString(p, "state", "etat"))),
+		State:     domain.ToolAccountState(normalizeAccountMachineState(machine.State)),
 	}
 }
 
-func firstAnyMap(m map[string]any, keys ...string) map[string]any {
-	for _, k := range keys {
-		if sub, ok := m[k].(map[string]any); ok {
-			return sub
-		}
+func rawOrNull(raw json.RawMessage) json.RawMessage {
+	if len(raw) == 0 {
+		return json.RawMessage("null")
 	}
-	return nil
-}
-
-func firstNonNil(m map[string]any, keys ...string) any {
-	for _, k := range keys {
-		if v := m[k]; v != nil {
-			return v
-		}
-	}
-	return nil
-}
-
-func firstMapString(m map[string]any, keys ...string) string {
-	for _, k := range keys {
-		if s, ok := m[k].(string); ok && s != "" {
-			return s
-		}
-	}
-	return ""
+	return raw
 }
 
 func normalizeAccountMachineState(raw string) string {
@@ -90,20 +65,6 @@ func normalizeAccountMachineState(raw string) string {
 	}
 }
 
-// DecodeDeclarationObject decodes a raw declaration object into the document the
-// domain quota readers (EvaluateQuotaReadable, ExtractMachineErrorCode) take:
-// connector JSONB whose keys and values the server never defines. It is the one
-// place that bridge is made, and it feeds no response. A nil or non-object input
-// yields a nil map, exactly as decoding it directly would.
-func DecodeDeclarationObject(m map[string]json.RawMessage) (out map[string]any) {
-	b, err := json.Marshal(m)
-	if err != nil {
-		return nil
-	}
-	_ = json.Unmarshal(b, &out)
-	return out
-}
-
 // AnyToRawMap round-trips a decoded value into a raw-message object map for
 // the raw quota readers. A marshal error or a non-object value yields nil.
 func AnyToRawMap(v any) map[string]json.RawMessage {
@@ -114,8 +75,8 @@ func AnyToRawMap(v any) map[string]json.RawMessage {
 	return out
 }
 
-func BuildQuotaReadableJSON(caps map[string]json.RawMessage, latestMeasured *time.Time, now time.Time) UiQuotaReadable {
-	qr := domain.EvaluateQuotaReadable(DecodeDeclarationObject(caps), latestMeasured, now)
+func BuildQuotaReadableJSON(caps apiv3.Capabilities, latestMeasured *time.Time, now time.Time) UiQuotaReadable {
+	qr := domain.EvaluateQuotaReadable(caps, latestMeasured, now)
 	out := UiQuotaReadable{State: domain.CapabilityAnswerState(qr.State)}
 	if qr.Code != "" {
 		v := qr.Code

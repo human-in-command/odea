@@ -99,9 +99,9 @@ func write(b *strings.Builder, v any, indent, level int) {
 		}
 		nl(level)
 		b.WriteByte('}')
-	case map[string]any:
+	case map[string]any: // free JSON by nature: a Python dict holds any value
 		write(b, sorted(x), indent, level)
-	case []map[string]any:
+	case []map[string]any: // free JSON by nature, see the case above
 		l := make([]any, len(x))
 		for i, m := range x {
 			l[i] = m

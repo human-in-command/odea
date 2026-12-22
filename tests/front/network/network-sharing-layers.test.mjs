@@ -203,6 +203,6 @@ test('teamGroups includes teammate nodes inside their team ring', () => {
   const groups = S.teamGroups(nodes);
   assert.equal(groups.size, 1);
   const g = groups.get(5);
-  assert.equal(g.noeuds.length, 3);
+  assert.equal(g.nodes.length, 3);
   assert.equal(g.cx, 10);
 });

@@ -265,7 +265,7 @@ func (rt *Router) registerRoutes() {
 	rt.registerObjectActionRoutes()
 	rt.messagingHandler.RegisterThreadEntryMandateRoutes(rt.mux)
 	incidentshttp.Register(rt.mux, rt.deps.Incidents, rt.deps.Clock, rt.deps.Logger)
-	memoryhttp.Register(rt.mux, rt.deps.Memory)
+	memoryhttp.Register(rt.mux, rt.deps.Memory, rt.deps.MemorySearch, rt.reads(), rt.deps.Logger)
 	rt.registerCommandUsageRoutes()
 	rt.registerStaticRoutes()
 }

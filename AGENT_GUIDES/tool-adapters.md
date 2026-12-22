@@ -6,5 +6,5 @@ How Odea works with Claude Code, Codex, OpenCode and the others. Steps to add on
 - **A tool declares what it can do** by implementing an optional interface of `connector/internal/contract/tools.go`. Each comes with a condition method that says why the capability is missing for now.
 - **Say why a capability is absent** with its kind, from `shared/apiv3/capability_kind.go`: `unsupported` (the adapter does not do it), `not_applicable` (it makes no sense in this mode), `unavailable` (a local condition is not met).
 - **A tool launched for one turn at a time** builds on `connector/internal/tools/turnspine/`, which already handles the queue, the process tree and survival after a restart. Do not write that logic again.
-- **Read the tool's structured output, not its sentences.** When a tool only gives text, the reading stays inside its own package.
+- **Read the tool's structured output, not its sentences.** When a tool only gives text, the reading stays inside its own package. The words and codes that mark a failure are not in that package: they are in the table of `connector/internal/contract/failure_signs.go`, each with a sample in `testdata/failure_samples.json`.
 - **Give its models a level** so that Odea can choose the tool: [models](../docs/reference/models.md).

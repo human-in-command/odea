@@ -6,43 +6,23 @@ import (
 	"odea/shared/apiv3"
 )
 
-// PresentCapability describes a supported capability in an ordered declaration.
-type PresentCapability struct {
-	Via         string   `json:"via"`
-	Reliability string   `json:"reliability"`
-	Precision   string   `json:"precision,omitempty"`
-	Modes       []string `json:"modes,omitempty"`
-}
-
-// MachineDeclarationPayload groups machine capabilities for installation declarations.
-type MachineDeclarationPayload struct {
-	Present      *OrderedMap[PresentCapability] `json:"present"`
-	Missing      *OrderedMap[string]            `json:"missing"`
-	MissingKinds *OrderedMap[string]            `json:"missing_kinds,omitempty"`
-}
-
-// CatalogModelEntry is the described form of a model entry when label/default/window is set.
-type CatalogModelEntry struct {
-	ID      string `json:"id"`
-	Label   string `json:"label,omitempty"`
-	Default bool   `json:"default,omitempty"`
-	Window  int    `json:"window,omitempty"`
-}
-
-// DeclarationRepo describes a discovered repository on an installation declaration.
-type DeclarationRepo struct {
-	Name      string `json:"name"`
-	Path      string `json:"path"`
-	Source    string `json:"source"`
-	ToApprove bool   `json:"to_approve"`
-}
-
-// DeclarationGap describes an adapter gap on an installation declaration.
-type DeclarationGap struct {
-	Instruction string `json:"instruction"`
-	Reading     string `json:"reading"`
-	When        string `json:"when"`
-}
+// The pieces of a declaration the server reads are the shared types.
+type (
+	// PresentCapability describes a supported capability in an ordered declaration.
+	PresentCapability = apiv3.PresentCapability
+	// OrderedCapabilities is a declaration block in the order of the vocabulary.
+	OrderedCapabilities = apiv3.CapabilityBlock[*OrderedMap[PresentCapability], *OrderedMap[string]]
+	// MachineDeclarationPayload groups machine capabilities for installation declarations.
+	MachineDeclarationPayload = OrderedCapabilities
+	// CatalogModelEntry is the described form of a model entry when label/default/window is set.
+	CatalogModelEntry = apiv3.DeclaredModel
+	// DeclarationRepo describes a discovered repository on an installation declaration.
+	DeclarationRepo = apiv3.DeclaredRepository
+	// DeclarationGap describes an adapter gap on an installation declaration.
+	DeclarationGap = apiv3.DeclaredGap
+	// DeclarationConnectorInfo identifies the connector binary version and fingerprint.
+	DeclarationConnectorInfo = apiv3.DeclaredConnector
+)
 
 // InstallationAccountPayload is an account entry under an installation declaration.
 type InstallationAccountPayload struct {
@@ -61,32 +41,24 @@ type InstallationAccountPayload struct {
 
 // DeclarationInstallation is a tool entry in PUT /api/v3/connector/installations.
 type DeclarationInstallation struct {
-	Tool         string                         `json:"tool"`
-	Version      *string                        `json:"version"`
-	State        *string                        `json:"state"`
-	Present      *OrderedMap[PresentCapability] `json:"present"`
-	Missing      *OrderedMap[string]            `json:"missing"`
-	MissingKinds *OrderedMap[string]            `json:"missing_kinds,omitempty"`
-	Repositories []DeclarationRepo              `json:"repositories"`
-	Permission   string                         `json:"permission"`
-	Models       []any                          `json:"models"`
-	Stale        []StaleDeclarationEntry        `json:"stale"`
-	Gaps         []DeclarationGap               `json:"gaps"`
-	Subscription string                         `json:"subscription,omitempty"`
-	Provider     string                         `json:"provider,omitempty"`
-	Accounts     []InstallationAccountPayload   `json:"accounts,omitempty"`
-	MCP          *apiv3.InstallationMCP         `json:"mcp,omitempty"`
+	Tool    string  `json:"tool"`
+	Version *string `json:"version"`
+	State   *string `json:"state"`
+	OrderedCapabilities
+	Repositories []DeclarationRepo            `json:"repositories"`
+	Permission   string                       `json:"permission"`
+	Models       []any                        `json:"models"`
+	Stale        []StaleDeclarationEntry      `json:"stale"`
+	Gaps         []DeclarationGap             `json:"gaps"`
+	Subscription string                       `json:"subscription,omitempty"`
+	Provider     string                       `json:"provider,omitempty"`
+	Accounts     []InstallationAccountPayload `json:"accounts,omitempty"`
+	MCP          *apiv3.InstallationMCP       `json:"mcp,omitempty"`
 	// The tool's declared tested range and the status of the installed version
 	// against it. They are all absent when the tool declares no range.
 	TestedMinVersion *string            `json:"tested_min_version,omitempty"`
 	TestedMaxVersion *string            `json:"tested_max_version,omitempty"`
 	CompatStatus     apiv3.CompatStatus `json:"compat_status,omitempty"`
-}
-
-// DeclarationConnectorInfo identifies the connector binary version and fingerprint.
-type DeclarationConnectorInfo struct {
-	Version     string `json:"version"`
-	Fingerprint string `json:"fingerprint"`
 }
 
 // DeclarationBodyPayload is the typed body sent to PUT /api/v3/connector/installations.

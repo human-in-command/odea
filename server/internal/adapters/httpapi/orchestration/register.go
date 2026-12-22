@@ -147,5 +147,6 @@ func (h *Handler) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v3/ui/model-selection", h.handleGetUIModelSelection)
 	mux.HandleFunc("GET /api/v3/ui/model-selection/panel", h.handleGetUILevelsPanel)
 	mux.HandleFunc("PUT /api/v3/ui/model-selection/levels", h.handlePutUIModelSelectionLevels)
+	mux.HandleFunc("POST /api/v3/ui/model-selection/hidden-newer-models", h.handlePostUIHiddenNewerModel)
 	mux.HandleFunc("GET /api/v3/ui/tool-accounts", h.handleListUIToolAccounts)
 }

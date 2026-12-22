@@ -10,9 +10,9 @@ package turnspine
 import (
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
+	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
 )
 
@@ -97,12 +97,10 @@ func QuotaWindow(rateLimited bool, errMessage string, now time.Time) (window str
 	if !rateLimited {
 		return "", time.Time{}, false
 	}
-	s := strings.ToLower(errMessage)
 	switch {
-	case strings.Contains(s, "per-day") || strings.Contains(s, "per day") || strings.Contains(s, "daily"):
+	case contract.HasSharedFailureSign(contract.MarkWindowDay, errMessage):
 		return "jour", NextUTCMidnight(now), true
-	case strings.Contains(s, "month") || strings.Contains(s, "budget") || strings.Contains(s, "credit") ||
-		strings.Contains(s, "billing") || strings.Contains(s, "balance") || strings.Contains(s, "insufficient"):
+	case contract.HasSharedFailureSign(contract.MarkWindowCycle, errMessage):
 		return "cycle", NextUTCMidnight(now), true
 	default:
 		// Transient upstream 429 (shared free pool): mark saturated briefly.
