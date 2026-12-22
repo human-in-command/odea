@@ -1,7 +1,7 @@
 /* Odea v2 — static/css/readers.css: universal viewer, 100% front (PDF.js,
    Word .docx, SheetJS spreadsheet, PowerPoint .pptx, OpenDocument, EPUB,
    ZIP, SVG, JSON, Diff, highlighted code). 100% Halo theme tokens
-   (tests/front/theme.test.mjs: no hardcoded colour). */
+   (tests/front/shell/theme.test.mjs: no hardcoded colour). */
 
 html.lct-open, html.lct-open body { overflow: hidden; }
 

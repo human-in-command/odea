@@ -848,7 +848,7 @@ cas('thread-shell.css lifts max-width on wide Markdown blocks while keeping 76ch
   );
 });
 
-// The contrast table, for the report: node tests/front/theme.test.mjs --rapport
+// The contrast table, for the report: node tests/front/shell/theme.test.mjs --rapport
 if (process.argv.includes('--rapport')) {
   for (const [nom, j] of TOUTES_PALETTES) {
     const f = fondsHalo(j);
