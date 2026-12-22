@@ -280,7 +280,10 @@ func (s *Service) prepareHandoffLaunch(
 	if err != nil {
 		return preparedHandoff{}, err
 	}
-	inheritedModel, inheritedReasoning, inheritedLevel, depth, prevSpawnParams := s.inheritedSetup(ctx, sess)
+	inheritedModel, inheritedReasoning, inheritedLevel, depth, prevSpawnParams, err := s.inheritedSetup(ctx, sess)
+	if err != nil {
+		return preparedHandoff{}, err
+	}
 	levelChoices, levelLegacy, err := s.levelConfigOf(ctx, sess.OwnerUserID)
 	if err != nil {
 		return preparedHandoff{}, err

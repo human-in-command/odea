@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log/slog"
 	"strings"
 	"time"
 
@@ -14,19 +13,24 @@ import (
 	orchestrationports "odea/server/internal/ports/orchestration"
 )
 
-// Warm hibernation: the wake-up of a hibernated handoff, and the rules that
-// decide which messages wake a sleeping session.
+// Warm hibernation: the setup a sleeping session keeps and the launch of its
+// wake-up. Which handoffs wake is in handoff_wake.go.
 
 // inheritedSetup returns what a session runs on: its model, effort and level,
-// with the depth of its launch chain and the parameters of its last launch.
-func (s *Service) inheritedSetup(ctx context.Context, sess domain.SessionDetail) (model, reasoning, level string, depth int, prevSpawnParams map[string]any) {
+// with the depth of its launch chain and the parameters of its last launch. A
+// value never stored is empty; a failed read is an error.
+func (s *Service) inheritedSetup(ctx context.Context, sess domain.SessionDetail) (model, reasoning, level string, depth int, prevSpawnParams map[string]any, err error) {
 	var launchParams []byte
 	depth = 1
-	if m, rsn, _, mErr := s.stores.HandoffInventory.GetSessionHandoffMetadata(ctx, sess.ID); mErr == nil {
-		model = m
-		reasoning = rsn
+	model, reasoning, _, err = s.stores.HandoffInventory.GetSessionHandoffMetadata(ctx, sess.ID)
+	if err != nil && !errors.Is(err, domain.ErrNotFound) {
+		return "", "", "", 0, nil, domain.ReadFailed(err)
 	}
-	if prevSpawn, err := s.stores.HandoffInventory.GetSessionLastSpawnAction(ctx, sess.ID); err == nil && prevSpawn != nil {
+	prevSpawn, err := s.stores.HandoffInventory.GetSessionLastSpawnAction(ctx, sess.ID)
+	if err != nil && !errors.Is(err, domain.ErrNotFound) {
+		return "", "", "", 0, nil, domain.ReadFailed(err)
+	}
+	if prevSpawn != nil {
 		if prevSpawn.Depth > 0 {
 			depth = prevSpawn.Depth
 		}
@@ -47,16 +51,19 @@ func (s *Service) inheritedSetup(ctx context.Context, sess domain.SessionDetail)
 	}
 	// The level of the launch holds while the session runs the model of that launch.
 	level = domain.LaunchLevelKept(domain.InferSessionTool(sess.Adapter, sess.AgentType), model, reasoning, launchParams)
-	return model, reasoning, level, depth, prevSpawnParams
+	return model, reasoning, level, depth, prevSpawnParams, nil
 }
 
 // keptSetupHandoff is the setup a warm hibernation keeps for its wake-up: the
 // tool, model, effort and level the session runs on (deducing the level from
 // the running model when the launch had none). It arbitrates nothing and refuses
 // nothing: a sleep costs nothing, and the wake-up arbitrates at that level.
-func (s *Service) keptSetupHandoff(ctx context.Context, sess domain.SessionDetail) preparedHandoff {
+func (s *Service) keptSetupHandoff(ctx context.Context, sess domain.SessionDetail) (preparedHandoff, error) {
 	tool := domain.InferSessionTool(sess.Adapter, sess.AgentType)
-	model, reasoning, level, depth, prevSpawnParams := s.inheritedSetup(ctx, sess)
+	model, reasoning, level, depth, prevSpawnParams, err := s.inheritedSetup(ctx, sess)
+	if err != nil {
+		return preparedHandoff{}, err
+	}
 	if level == "" {
 		// A sleep launches nothing: without the settings, the level is left to
 		// the wake-up, which reads them again.
@@ -77,102 +84,7 @@ func (s *Service) keptSetupHandoff(ctx context.Context, sess domain.SessionDetai
 		CurrentModel:  model,
 		CurrentEffort: reasoning,
 		Depth:         depth,
-	}
-}
-
-// WakeHibernatedHandoffsForThread atomically wakes all hibernated handoffs
-// linked to an open, non-archived thread and spawns their fresh successors
-// after re-verifying ZDR, repository approval, and tool suspension policies.
-// When excludeSessionID is non-nil, handoffs owned by that session are skipped
-// so a session posting while shutting down cannot wake its own hibernated handoff.
-func (s *Service) WakeHibernatedHandoffsForThread(ctx context.Context, threadID int64, excludeSessionID *int64) (int, error) {
-	if threadID <= 0 {
-		return 0, nil
-	}
-	ids, err := s.stores.WarmHibernate.ListHibernatedHandoffIDsForThread(ctx, threadID, excludeSessionID)
-	if err != nil {
-		return 0, err
-	}
-	return s.wakeHibernatedHandoffIDs(ctx, threadID, ids)
-}
-
-// WakeHibernatedHandoffsForMessage wakes the hibernated handoffs of a thread
-// after a message. A human message wakes all of them. An agent message wakes
-// only the sessions it addresses or answers (domain.MessageWakesHibernatedSession).
-func (s *Service) WakeHibernatedHandoffsForMessage(
-	ctx context.Context,
-	threadID int64,
-	excludeSessionID *int64,
-	msg domain.Message,
-	replyParentSession *int64,
-	humanAuthor bool,
-) (int, []domain.SleepingSession, error) {
-	if threadID <= 0 {
-		return 0, nil, nil
-	}
-	ids, err := s.stores.WarmHibernate.ListHibernatedHandoffIDsForThread(ctx, threadID, excludeSessionID)
-	if err != nil {
-		return 0, nil, err
-	}
-	if humanAuthor {
-		woken, wakeErr := s.wakeHibernatedHandoffIDs(ctx, threadID, ids)
-		return woken, nil, wakeErr
-	}
-	var addressed []int64
-	var asleep []domain.SleepingSession
-	for _, id := range ids {
-		h, hErr := s.stores.HandoffCore.GetHandoffByID(ctx, id)
-		if hErr != nil {
-			return 0, nil, hErr
-		}
-		sess, sErr := s.sessions.GetSessionByID(ctx, h.SessionID)
-		if sErr != nil {
-			return 0, nil, sErr
-		}
-		who := domain.SleepingSession{
-			SessionID:   h.SessionID,
-			AgentID:     h.AgentID,
-			AgentName:   sess.AgentName,
-			MachineName: sess.MachineName,
-			Code:        sess.Code,
-		}
-		if domain.MessageWakesHibernatedSession(false, msg, who, replyParentSession) {
-			addressed = append(addressed, id)
-		} else {
-			asleep = append(asleep, who)
-		}
-	}
-	woken, wakeErr := s.wakeHibernatedHandoffIDs(ctx, threadID, addressed)
-	return woken, asleep, wakeErr
-}
-
-// wakeHibernatedHandoffIDs wakes each handoff in turn. A refused wake keeps its
-// handoff hibernated and is logged; the first refusal is returned.
-func (s *Service) wakeHibernatedHandoffIDs(ctx context.Context, threadID int64, ids []int64) (int, error) {
-	woken := 0
-	var firstErr error
-	for _, id := range ids {
-		ok, wakeErr := s.wakeHibernatedHandoff(ctx, id, threadID)
-		if wakeErr != nil {
-			logger := s.logger
-			if logger == nil {
-				logger = slog.Default()
-			}
-			logger.Warn("warm hibernation wake refused or failed",
-				slog.Int64("handoff_id", id),
-				slog.Int64("thread_id", threadID),
-				slog.String("error", wakeErr.Error()),
-			)
-			if firstErr == nil {
-				firstErr = wakeErr
-			}
-			continue
-		}
-		if ok {
-			woken++
-		}
-	}
-	return woken, firstErr
+	}, nil
 }
 
 func (s *Service) wakeHibernatedHandoff(ctx context.Context, handoffID, wakeThreadID int64) (bool, error) {
@@ -256,7 +168,10 @@ func (s *Service) wakeLevelForHandoff(ctx context.Context, sess domain.SessionDe
 	if model != "" {
 		rank = domain.ContinuationRank(tool, model, reasoning, levelChoices, levelLegacy)
 	} else {
-		inheritedModel, inheritedReasoning, inheritedLevel, _, _ := s.inheritedSetup(ctx, sess)
+		inheritedModel, inheritedReasoning, inheritedLevel, _, _, err := s.inheritedSetup(ctx, sess)
+		if err != nil {
+			return "", err
+		}
 		if reasoning == "" {
 			reasoning = inheritedReasoning
 		}
@@ -301,13 +216,13 @@ func (s *Service) wakeSetup(
 	}
 	if sess.OwnerUserID > 0 {
 		if !prep.Arbitrated {
-			return preparedHandoff{}, fmt.Errorf("no model available for session %d at level %s", sess.ID, wakeLevel)
+			return preparedHandoff{}, fmt.Errorf("no model available for session %d at level %s: %w", sess.ID, wakeLevel, domain.ErrConflict)
 		}
 		if prep.ArbitratedSaturated {
 			if prep.ArbitratedSaturatedReason != "" {
-				return preparedHandoff{}, fmt.Errorf("nothing available for session %d at level %s: %s", sess.ID, wakeLevel, prep.ArbitratedSaturatedReason)
+				return preparedHandoff{}, fmt.Errorf("nothing available for session %d at level %s: %s: %w", sess.ID, wakeLevel, prep.ArbitratedSaturatedReason, domain.ErrConflict)
 			}
-			return preparedHandoff{}, fmt.Errorf("all subscriptions for session %d at level %s are out of credit", sess.ID, wakeLevel)
+			return preparedHandoff{}, fmt.Errorf("all subscriptions for session %d at level %s are out of credit: %w", sess.ID, wakeLevel, domain.ErrConflict)
 		}
 	}
 	if storedFallback {

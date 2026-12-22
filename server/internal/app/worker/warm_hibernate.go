@@ -125,3 +125,12 @@ func (s *Service) evaluateAndTriggerWarmHibernate(ctx context.Context, row worke
 	}
 	return true
 }
+
+// RunDeferredRetriesTick retries what a failed read or write left undone. It takes
+// no tick lock: the list is this server's own, and a wake-up is claimed once.
+func (s *Service) RunDeferredRetriesTick(ctx context.Context) (int, error) {
+	if s.warmHibernate == nil {
+		return 0, nil
+	}
+	return s.warmHibernate.RetryDeferred(ctx)
+}

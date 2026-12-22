@@ -39,6 +39,8 @@ func (f *fakeWarmHibernateOrchestrator) GetDeliverySessionStates(_ context.Conte
 	return nil, nil
 }
 
+func (f *fakeWarmHibernateOrchestrator) RetryDeferred(context.Context) (int, error) { return 0, nil }
+
 func (f *fakeWarmHibernateOrchestrator) EndSleepingSession(_ context.Context, sessionID int64, reason string, _ time.Time) (bool, error) {
 	f.ended = append(f.ended, sessionID)
 	f.reasons = append(f.reasons, reason)

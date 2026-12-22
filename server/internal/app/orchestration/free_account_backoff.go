@@ -31,12 +31,15 @@ func (s *Service) updateFreeAccountBackoffAfterAction(
 		reason := extractActionFailureReason(in, payload)
 		s.recordFreeAccountFailureBackoff(ctx, actor.UserID, actor.MachineID, act, reason, nil, now)
 	case domain.ActionStateDone:
+		s.noteFreeAccountSuccess(pauseSuccess{ownerUserID: actor.UserID, machineID: actor.MachineID, act: &act})
 		// A launch that holds the single trial of its account is over only at its
 		// first successful turn (ReportTurnSuccess), not when the process started.
 		s.clearFreeAccountBackoffOnSuccess(ctx, actor.UserID, actor.MachineID, act, false, now)
 	}
 }
 
+// recordFreeAccountFailureBackoff pauses the free account of a failed launch or
+// turn. A failed read or write is queued for a retry.
 func (s *Service) recordFreeAccountFailureBackoff(
 	ctx context.Context,
 	ownerUserID, machineID int64,
@@ -51,15 +54,28 @@ func (s *Service) recordFreeAccountFailureBackoff(
 	if minUntil == nil && !domain.IsFreeFailureTriggeringBackoff(reason) {
 		return
 	}
-	acc, ok := s.resolveActionFreeAccount(ctx, ownerUserID, machineID, act)
+	pause := pendingPause{
+		ownerUserID: ownerUserID, machineID: machineID, act: act,
+		reason: reason, minUntil: minUntil,
+	}
+	acc, ok, err := s.resolveActionFreeAccount(ctx, ownerUserID, machineID, act)
+	if err != nil {
+		s.deferPause(actionPauseKey(act.ID), pause, now, err)
+		return
+	}
 	if !ok {
 		return
 	}
-	if err := s.recordFreeAccountBackoffInTx(ctx, acc, reason, minUntil, now); err != nil && s.logger != nil {
-		s.logger.Warn("free account backoff update failed", "account_id", acc.ID, "provider", acc.Provider, "error", err)
+	pause.accountID = acc.ID
+	if err := s.recordFreeAccountBackoffInTx(ctx, acc, reason, minUntil, now); err != nil {
+		s.deferPause(accountPauseKey(acc.ID), pause, now, err)
+		return
 	}
+	s.deferred.remove(accountPauseKey(acc.ID))
 }
 
+// clearFreeAccountBackoffOnSuccess lifts the pause of the account a launch or
+// turn succeeded on. A failure is only logged: the pause ends by itself.
 func (s *Service) clearFreeAccountBackoffOnSuccess(
 	ctx context.Context,
 	ownerUserID, machineID int64,
@@ -70,7 +86,11 @@ func (s *Service) clearFreeAccountBackoffOnSuccess(
 	if ownerUserID <= 0 {
 		return
 	}
-	acc, ok := s.resolveActionFreeAccount(ctx, ownerUserID, machineID, act)
+	acc, ok, err := s.resolveActionFreeAccount(ctx, ownerUserID, machineID, act)
+	if err != nil {
+		s.deferredLogger().Warn("free account pause not lifted", "action_id", act.ID, "error", err)
+		return
+	}
 	if !ok || domain.ReadAccountBackoff(acc.Capabilities) == nil {
 		return
 	}
@@ -85,8 +105,8 @@ func (s *Service) clearFreeAccountBackoffOnSuccess(
 		Type:         acc.Type,
 		Capabilities: cleared,
 		Key:          acc.Key,
-	}); err != nil && s.logger != nil {
-		s.logger.Warn("free account backoff clear failed", "account_id", acc.ID, "provider", acc.Provider, "error", err)
+	}); err != nil {
+		s.deferredLogger().Warn("free account pause not lifted", "account_id", acc.ID, "provider", acc.Provider, "error", err)
 	}
 }
 
@@ -116,14 +136,16 @@ func (s *Service) recordFreeAccountBackoffInTx(
 	return err
 }
 
+// resolveActionFreeAccount finds the free account an action ran on; false when
+// there is none, an error when it could not be read.
 func (s *Service) resolveActionFreeAccount(
 	ctx context.Context,
 	ownerUserID, machineID int64,
 	act domain.Action,
-) (domain.ToolAccount, bool) {
+) (domain.ToolAccount, bool, error) {
 	accounts, err := s.stores.ToolAccounts.ListToolAccountsByOwner(ctx, ownerUserID)
 	if err != nil || len(accounts) == 0 {
-		return domain.ToolAccount{}, false
+		return domain.ToolAccount{}, false, err
 	}
 	byID := make(map[int64]domain.ToolAccount, len(accounts))
 	for _, a := range accounts {
@@ -131,13 +153,18 @@ func (s *Service) resolveActionFreeAccount(
 	}
 	if act.TargetToolAccountID != nil && *act.TargetToolAccountID > 0 {
 		if acc, ok := byID[*act.TargetToolAccountID]; ok {
-			return acc, domain.EffectiveAccountBillingTier(acc) == domain.BillingTierFree
+			return acc, domain.EffectiveAccountBillingTier(acc) == domain.BillingTierFree, nil
 		}
 	}
-	if acc, matched := s.findInstallationAccount(ctx, machineID, act.TargetInstallationID, byID); matched {
-		return acc, domain.EffectiveAccountBillingTier(acc) == domain.BillingTierFree
+	acc, matched, err := s.findInstallationAccount(ctx, machineID, act.TargetInstallationID, byID)
+	if err != nil {
+		return domain.ToolAccount{}, false, err
 	}
-	return findFreeAccountFromActionParams(act.Parameters, accounts)
+	if matched {
+		return acc, domain.EffectiveAccountBillingTier(acc) == domain.BillingTierFree, nil
+	}
+	acc, ok := findFreeAccountFromActionParams(act.Parameters, accounts)
+	return acc, ok, nil
 }
 
 func (s *Service) findInstallationAccount(
@@ -145,21 +172,21 @@ func (s *Service) findInstallationAccount(
 	machineID int64,
 	instID *int64,
 	byID map[int64]domain.ToolAccount,
-) (domain.ToolAccount, bool) {
+) (domain.ToolAccount, bool, error) {
 	if instID == nil || *instID <= 0 || machineID <= 0 {
-		return domain.ToolAccount{}, false
+		return domain.ToolAccount{}, false, nil
 	}
 	insts, err := s.stores.Installations.ListInstallationsByMachine(ctx, machineID)
 	if err != nil {
-		return domain.ToolAccount{}, false
+		return domain.ToolAccount{}, false, err
 	}
 	for _, inst := range insts {
 		if inst.ID == *instID && inst.ToolAccountID != nil {
 			acc, ok := byID[*inst.ToolAccountID]
-			return acc, ok
+			return acc, ok, nil
 		}
 	}
-	return domain.ToolAccount{}, false
+	return domain.ToolAccount{}, false, nil
 }
 
 func findFreeAccountFromActionParams(raw []byte, accounts []domain.ToolAccount) (domain.ToolAccount, bool) {
@@ -302,8 +329,12 @@ func (s *Service) claimLaunchTrialInTx(txCtx context.Context, input launchCreati
 // single trial, at the first successful turn of the session launched on it. A turn
 // clears unconditionally, so it needs no instant.
 func (s *Service) clearFreeAccountBackoffAfterTurn(ctx context.Context, sess domain.SessionDetail) {
+	s.noteFreeAccountSuccess(pauseSuccess{ownerUserID: sess.OwnerUserID, machineID: sess.MachineID, sess: &sess})
 	act, err := s.stores.SpawnActions.FindSpawnActionForSession(ctx, sess.ID, sess.MachineID, sess.SessionKey)
 	if err != nil {
+		if !errors.Is(err, domain.ErrNotFound) {
+			s.warnRead("launch of the session", sess.ID, err)
+		}
 		return
 	}
 	s.clearFreeAccountBackoffOnSuccess(ctx, sess.OwnerUserID, sess.MachineID, act, true, time.Time{})
