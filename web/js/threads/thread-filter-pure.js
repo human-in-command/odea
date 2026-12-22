@@ -10,10 +10,11 @@
  */
 
 /**
+ * @template [P=Record<string, unknown>]
  * @typedef {object} FilterThread
- * @property {string} [subject]
- * @property {string} [goal]
- * @property {Array<Record<string, unknown>>} [participants]
+ * @property {string|null} [subject]
+ * @property {string|null} [goal]
+ * @property {P[]|null} [participants]
  */
 
 /**
@@ -31,9 +32,9 @@ export function normalizeQuery(text) {
 /**
  * The fields of a thread a search reads, as one normalized text. `nameOf` gives the strings
  * of one participant (its name, its address): the list owns how a participant is named.
- * @template {FilterThread} T
- * @param {T} thread
- * @param {(p: Record<string, unknown>) => string[]} nameOf
+ * @template P
+ * @param {FilterThread<P>} thread
+ * @param {(p: P) => string[]} nameOf
  * @returns {string}
  */
 function threadFields(thread, nameOf) {
@@ -45,10 +46,11 @@ function threadFields(thread, nameOf) {
 /**
  * The threads a typed text keeps, in the order received. An empty text (or one with only
  * spaces) keeps every thread: the list is then unchanged.
- * @template {FilterThread} T
+ * @template P
+ * @template {FilterThread<P>} T
  * @param {T[]} threads
  * @param {unknown} text
- * @param {(p: Record<string, unknown>) => string[]} nameOf
+ * @param {(p: P) => string[]} nameOf
  * @returns {T[]}
  */
 export function filterThreads(threads, text, nameOf) {

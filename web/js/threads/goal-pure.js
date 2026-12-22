@@ -10,9 +10,9 @@
 /**
  * A thread detail as served (GET /api/v3/threads/{id}): the goal card fields.
  * @typedef {object} ThreadGoal
- * @property {string} [goal]
+ * @property {string|null} [goal]
  * @property {boolean} [goal_stale]
- * @property {string} [goal_date]
+ * @property {string|null} [goal_date]
  * @property {number} [goal_messages_since]
  * @property {number} [goal_reminders]
  * @property {string} [state]
@@ -29,7 +29,7 @@
 export function goalStaleLine(t, tp) {
   if (!t || !t.goal || !t.goal_stale) return null;
   const date = typeof t.goal_date === 'string' && t.goal_date.trim() ? t.goal_date.trim() : '';
-  const count = Number.isInteger(t.goal_messages_since) && t.goal_messages_since >= 0
+  const count = Number.isInteger(t.goal_messages_since) && Number(t.goal_messages_since) >= 0
     ? t.goal_messages_since
     : null;
   if (date && count !== null) {

@@ -9943,6 +9943,24 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/model-selection/hidden-newer-models:
+    post:
+      operationId: post_ui_model_selection_hidden_newer_models
+      summary: Keep the current model of a level over a newer one (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+        - MachineToken: []
+      responses:
+        '204':
+          description: The offer is hidden
+        '4XX':
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/model-selection/levels:
     put:
       operationId: put_ui_model_selection_levels
@@ -38990,6 +39008,7 @@ components:
         - launches
         - levels
         - models
+        - newer_models
         - next_launch
         - sessions
       properties:
@@ -39035,6 +39054,13 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/OrchestrationLevelsPanelModelJSON'
+        newer_models:
+          description: Declared models newer than the one a level uses, not turned down.
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/OrchestrationLevelsPanelNewerModelJSON'
         next_launch:
           description: The subscription the next launch goes to when it names no tool, no model and no level and is tied to no project (or to a project of project_marks, when given); null when nothing can be started.
           anyOf:
@@ -39170,6 +39196,53 @@ components:
         up_to_rank:
           description: The inclusive highest level served by an up_to range; 0 when there is none.
           type: integer
+    OrchestrationLevelsPanelNewerModelJSON:
+      type: object
+      required:
+        - choice_id
+        - context_window
+        - machines
+        - machines_total
+        - model
+        - price_input_per_m
+        - price_output_per_m
+        - provider
+        - rank
+        - tool
+        - used
+      properties:
+        choice_id:
+          description: The model_id to send to PUT /ui/model-selection/levels to use it.
+          type: string
+        context_window:
+          type:
+            - integer
+            - 'null'
+        machines:
+          description: Machines declaring the newer model, out of those declaring it or the used one.
+          type: integer
+        machines_total:
+          type: integer
+        model:
+          description: The newer model, and the one the level uses.
+          type: string
+        price_input_per_m:
+          description: All three are null unless the catalog gives a price and a context window for this model.
+          type:
+            - number
+            - 'null'
+        price_output_per_m:
+          type:
+            - number
+            - 'null'
+        provider:
+          type: string
+        rank:
+          type: integer
+        tool:
+          type: string
+        used:
+          type: string
     OrchestrationLevelsPanelNextLaunchJSON:
       type: object
       required:
@@ -42488,6 +42561,7 @@ components:
         - thread_subject
         - title
         - to_review
+        - turn
         - version_max
       properties:
         access_mode:
@@ -42622,6 +42696,12 @@ components:
           type: string
         to_review:
           type: integer
+        turn:
+          type: string
+          enum:
+            - agent
+            - human
+            - none
         version_max:
           type: integer
     UiDeckInboxPageJSON:

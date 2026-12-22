@@ -42,7 +42,7 @@ export function createMessageStream({
       const beforeValue = win ? win.scrollHeight : 0;
       mark.after(...take(SLICE));
       if (win) {
-        win.scrollTop = win.__colle ? win.scrollHeight
+        win.scrollTop = win.__stuck ? win.scrollHeight
           : topAfterAppend(top, beforeValue, win.scrollHeight);
       }
       renderMermaid();

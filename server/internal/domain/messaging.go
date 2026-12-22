@@ -326,6 +326,9 @@ type Message struct {
 	Display              string
 	Options              []byte
 	Recommended          *int
+	Confidences          []int
+	Stakes               apiv3.CardStakes
+	ProjectFromSession   bool
 	Carrier              bool
 	CreatedAt            time.Time
 	DeletedAt            *time.Time

@@ -457,7 +457,7 @@ func (l *LocalOpenAI) MachineAccounts() ([]contract.LocalAccount, error) {
 			Type:        "local",
 			BillingTier: "local",
 			Tools:       append([]string(nil), ep.Tools...),
-			Conf:        map[string]any{"key": key},
+			Conf:        contract.AccountConf{IdentityKey: key},
 		}
 		st, err := l.PollEndpoint(ep)
 		if err != nil {
@@ -485,7 +485,7 @@ func (l *LocalOpenAI) MachineAccounts() ([]contract.LocalAccount, error) {
 
 // Identifier returns the stable, secret-free, IP-free key of the local account.
 func (*LocalOpenAI) Identifier(c contract.LocalAccount) string {
-	s, _ := c.Conf["key"].(string)
+	s := c.Conf.IdentityKey
 	return s
 }
 

@@ -53,6 +53,10 @@ func (a uiContentAdapter) ListDeckInboxRows(ctx context.Context, userID int64, t
 	return out, nil
 }
 
+func (a uiContentAdapter) DeckTurns(ctx context.Context, decks []domain.Deck, filed map[int64]bool) (map[int64]domain.DeckTurn, error) {
+	return a.svc.DeckTurns(ctx, decks, filed)
+}
+
 func (a uiContentAdapter) LoadDeckToReviewCounts(ctx context.Context, deckIDs []int64) (map[int64]int, error) {
 	return contenthttp.LoadDeckToReviewCounts(ctx, a.svc, deckIDs)
 }

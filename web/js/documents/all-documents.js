@@ -14,7 +14,7 @@
 import { tn, tp } from '../i18n/i18n-pure.js';
 import {
   UNDO_MS, GROUPS, PERIODS, VIEWS, lineHelp, cancellation, actionTargets, documentDims,
-  viewPath, viewCount, nextCursor, moveItem, viewState, filterBy, fileAllLabel, activeFilter, batchActions, swiped,
+  viewPath, viewCount, nextCursor, moveItem, viewState, groupOf, memoryOf, rememberedView, filterBy, fileAllLabel, activeFilter, batchActions, swiped,
   groupUp, checkedLabel, doneItemLabel, emptyLabel, line, lineMeta,
   range as filed, archiveQuestion, shortcut, fileable, regroupCopiedVersions, actionRequests,
   unfiltered, pruneDocumentFilters, lineSignature, nextAfter, batchPath,
@@ -49,16 +49,14 @@ function fill(node, ...children) {
   node.replaceChildren(...children.filter((c) => c != null && c !== false));
 }
 
-// Chip and grouping are found again from one visit to the next (this browser only); what
-// narrows the list is not: a forgotten filtered list would hide what is waiting.
+// Chip and grouping the reader chose are found again from one visit to the next (this browser
+// only); what narrows the list is not: a forgotten filtered list would hide what is waiting.
+// The grouping is stored only when the reader chose one: the default one is not a choice.
 function readMemory() {
-  try {
-    const { vue, groupe } = JSON.parse(localStorage.getItem(MEMORY_KEY) || 'null') || {};
-    return { vue, groupe };
-  } catch (e) { return {}; }
+  try { return rememberedView(localStorage.getItem(MEMORY_KEY)); } catch (e) { return {}; }
 }
 function writeMemory(e) {
-  try { localStorage.setItem(MEMORY_KEY, JSON.stringify({ vue: e.vue, groupe: e.groupe })); } catch (err) { /* no memory */ }
+  try { localStorage.setItem(MEMORY_KEY, JSON.stringify(memoryOf(e))); } catch (err) { /* no memory */ }
 }
 
 /**
@@ -147,9 +145,9 @@ export function mount(root, { lire: read, envoyer: send, surComptes: onAccounts,
   function drawSort(n) {
     sortEl.hidden = !n;
     if (!n) return;
-    redraw(sortEl, JSON.stringify([n, e.groupe, tp('dt.flt_group')]), () => [
+    redraw(sortEl, JSON.stringify([n, groupOf(e), tp('dt.flt_group')]), () => [
       el('span', { class: 'docs-sort-n', text: tn('docs.n_documents', n) }),
-      choiceChips(GROUPS.map((g) => [g.cle, t('docs.groupe_' + g.cle)]), e.groupe,
+      choiceChips(GROUPS.map((g) => [g.cle, t('docs.groupe_' + g.cle)]), groupOf(e),
         (groupe) => choose({ ...e, groupe }), tp('dt.flt_group'))]);
   }
 
@@ -217,7 +215,7 @@ function tradUnderDoc(under) {
       extraBadges: l.attachedBadge ? [l.attachedBadge] : [],
       excerpt: l.excerpt,
       previewIds: l.previewIds || [],
-      metaParts: lineMeta(l, e.groupe),
+      metaParts: lineMeta(l, groupOf(e)),
       whatsNew: l.nouveautes,
       progress: l.progress,
       leading: el('label', { class: 'docs-r-cc' }, slotEl),
@@ -243,7 +241,7 @@ function tradUnderDoc(under) {
       return;
     }
     const views = new Set();
-    const groups = groupUp(xs, e.groupe, moment).map((g) => {
+    const groups = groupUp(xs, groupOf(e), moment).map((g) => {
       const fileableValue = g.items.filter(fileable);
       const checkedAll = g.items.every((i) => checkedList.has(i.id));
       const gSlot = el('input', { type: 'checkbox', class: 'docs-g-case', 'aria-label': tp('dt.check_all_aria', { titre: g.titre }) });
@@ -264,7 +262,7 @@ function tradUnderDoc(under) {
       const renderItem = (item, underCopy = false) => {
         const l = line(item, moment);
         const progSig = l.progress ? `${l.progress.decided}/${l.progress.total}` : '';
-        const sig = `${lineSignature(l, e.groupe, checkedList.has(item.id), cursor === item.id)}|${l.versionMax || ''}|${l.round || ''}|${l.draft ? 1 : 0}|${progSig}|${underCopy ? 1 : 0}|${(l.previewIds || []).join(',')}|${l.excerpt || ''}`;
+        const sig = `${lineSignature(l, groupOf(e), checkedList.has(item.id), cursor === item.id)}|${l.versionMax || ''}|${l.round || ''}|${l.draft ? 1 : 0}|${progSig}|${underCopy ? 1 : 0}|${(l.previewIds || []).join(',')}|${l.excerpt || ''}`;
         const already = lines.get(item.id);
         let node;
         if (already && already.sig === sig) node = already.node;
@@ -457,7 +455,7 @@ function tradUnderDoc(under) {
       return it && action('ranger', [it]);
     }
     if ((b = of('[data-tout]'))) {
-      const g = groupUp(visible(), e.groupe, clock()).find((x) => x.cle === b.getAttribute('data-tout'));
+      const g = groupUp(visible(), groupOf(e), clock()).find((x) => x.cle === b.getAttribute('data-tout'));
       return g && action('ranger', g.items);
     }
     if ((b = of('[data-geste]'))) {
@@ -477,7 +475,7 @@ function tradUnderDoc(under) {
     if (of('.docs-toast-undo') && banner && banner.annuler) return banner.annuler();
     if (t.classList && t.classList.contains('docs-g-case')) {
       const sec = of('.docs-g');
-      const g = sec && groupUp(visible(), e.groupe, clock()).find((x) => x.cle === sec.getAttribute('data-groupe'));
+      const g = sec && groupUp(visible(), groupOf(e), clock()).find((x) => x.cle === sec.getAttribute('data-groupe'));
       if (!g) return;
       const all = g.items.every((i) => checkedList.has(i.id));
       for (const i of g.items) (all ? checkedList.delete(i.id) : checkedList.add(i.id));

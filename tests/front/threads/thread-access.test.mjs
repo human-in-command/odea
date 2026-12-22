@@ -54,13 +54,13 @@ cas('accessTooltip: editable ignores any reason; missing field returns null', ()
 
 cas('accessAction: free offers invitation without confirmation', () => {
   assert.deepEqual(P.accessAction(libre),
-    { cible: 'invitation', libelle: 'Rendre privé (accès restreint)', confirmation: null });
+    { target: 'invitation', label: 'Rendre privé (accès restreint)', confirmation: null });
 });
 
 cas('accessAction: invitation offers free with explicit confirmation', () => {
   const a = P.accessAction(invit);
-  assert.equal(a.cible, 'free');
-  assert.equal(a.libelle, 'Ouvrir à mes agents');
+  assert.equal(a.target, 'free');
+  assert.equal(a.label, 'Ouvrir à mes agents');
   assert.equal(a.confirmation, 'Tout agent de ton compte pourra rejoindre ce fil sans invitation.');
 });
 

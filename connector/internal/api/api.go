@@ -53,7 +53,7 @@ func unreachable(err error) *Unreachable { return &Unreachable{Reason: err.Error
 // `why`, `what_to_do`; never the headers).
 type Refusal struct {
 	Code      int
-	Body      map[string]any
+	Body      map[string]any // free JSON by nature: an error body can carry any shape; the typed view is Envelope
 	ErrorName string
 	// Envelope: typed decode into apiv3.ErrorResponse when the error body
 	// matches the canonical shape; nil when the body is not JSON or a field has
@@ -65,9 +65,9 @@ type Refusal struct {
 }
 
 // NewRefusal follows `RefusAgora.__init__`.
-func NewRefusal(code int, body map[string]any) *Refusal {
+func NewRefusal(code int, body map[string]any) *Refusal { // free JSON by nature, see Refusal.Body
 	if body == nil {
-		body = map[string]any{}
+		body = map[string]any{} // free JSON by nature, see Refusal.Body
 	}
 	return &Refusal{
 		Code:      code,
@@ -139,7 +139,7 @@ func formatFloatErrorName(x float64) string {
 // WhatToDo.
 func DecodeRefusal(code int, raw []byte) *Refusal {
 	text := strings.ToValidUTF8(string(raw), "\uFFFD")
-	var body map[string]any
+	var body map[string]any // free JSON by nature, see Refusal.Body
 	if json.Unmarshal([]byte(text), &body) != nil {
 		body = nil
 	}

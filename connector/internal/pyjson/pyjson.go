@@ -17,11 +17,11 @@ package pyjson
 // Object: a JSON object whose keys keep their order (Python dict).
 type Object struct {
 	keys   []string
-	values map[string]any
+	values map[string]any // free JSON by nature: a JSON object holds any value, typed by the caller
 }
 
 // New: an empty object.
-func New() *Object { return &Object{values: map[string]any{}} }
+func New() *Object { return &Object{values: map[string]any{}} } // free JSON by nature, see values
 
 // O builds an object from key, value pairs, in order.
 func O(pairs ...any) *Object {

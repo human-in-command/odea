@@ -109,6 +109,7 @@ func (b *arbitrationBoard) panelModels(installations []domain.Installation) []Le
 			resolved = resolved[1:]
 		}
 	}
+	addChosen(offered, add)
 	accProvByID := make(map[int64]string, len(b.toolAccounts))
 	for _, acc := range b.toolAccounts {
 		accProvByID[acc.ID] = strings.ToLower(strings.TrimSpace(acc.Provider))
@@ -145,4 +146,14 @@ func (b *arbitrationBoard) panelModels(installations []domain.Installation) []Le
 		}
 	}
 	return out
+}
+
+// addChosen lists a chosen model the grid holds no line for yet, started like those of
+// its {version} line.
+func addChosen(offered []domain.AvailableModel, add func(m domain.AvailableModel, resolvedID, levelID string)) {
+	for _, m := range offered {
+		if m.Effort != "" {
+			add(m, m.ID, m.LevelID())
+		}
+	}
 }
