@@ -330,7 +330,7 @@ func wakeupEndsByUntil(untilStr string, firstFire time.Time, intervalSec *int, a
 		return time.Time{}, 0, InvalidInput(
 			apiv3.CodeInvalidField,
 			fmt.Sprintf("Invalid 'until' value %q.", untilStr),
-			"Provide an RFC3339 timestamp, date ('YYYY-MM-DD'), time ('HH:MM'), or positive duration for 'until'.",
+			"Provide an RFC3339 timestamp, date ('YYYY-MM-DD' or 'DD/MM', with or without 'HH:MM'), time ('HH:MM'), or positive duration for 'until'.",
 			apiv3.FieldProblem{Name: "until", Problem: "must be a valid timestamp, date, or positive duration"},
 		)
 	}
