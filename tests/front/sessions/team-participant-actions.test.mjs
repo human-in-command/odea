@@ -47,6 +47,15 @@ test('canRemoveParticipant denies human participants and archived threads', () =
   assert.equal(canRemoveParticipant(archived, teamThreadCreator.participants[1], { login: 'creator' }, null), false);
 });
 
+test('threadSessionItems offers no "end" when the session is unknown (a failed read, #2086)', () => {
+  const end = () => {};
+  const unknown = threadSessionItems(null, { code: 'piven', terminer: end });
+  assert.equal(unknown.some((i) => i !== '-' && i.action === end), false);
+  const known = threadSessionItems({ id: 7, code: 'piven', handle: 'piven', ended_at: null, end: { mode: 'odea_only' } },
+    { code: 'piven', terminer: end });
+  assert.equal(known.some((i) => i !== '-' && i.action === end), true);
+});
+
 test('threadSessionItems omits remove action when retirer is null', () => {
   const items = threadSessionItems(null, { code: 'piven', retirer: null });
   assert.equal(items.length, 0);

@@ -178,7 +178,7 @@ export async function participantActions(t, p) {
       relayer: s ? () => setStrip(t.id, handoffStrip(s, { fermer: closeStrip, apres: after })) : null,
       passation: s && (s.handoff || s.relais) ? () => setStrip(t.id, handoffNoteStrip(s, { fermer: closeStrip })) : null,
       retirer: withdraw,
-      // `s` is null when the read failed: the cast keeps the item as it was, with no change of behaviour.
+      // `s` is null when the read failed: threadSessionItems then offers no "end" (#2086).
       terminer: () => putDown(terminateStrip([/** @type {import('../sessions/session-actions-core.js').ActionSession} */ (s)], { fermer: closeStrip, apres: after,
         complement: tp('ppl.end_complement', { geste: tp('gs.remove_from_thread') }) })),
     }),
