@@ -1,4 +1,4 @@
-package httpapi
+package orchestration_test
 
 import (
 	"bytes"

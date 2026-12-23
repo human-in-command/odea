@@ -1,4 +1,4 @@
-package httpapi
+package orchestration_test
 
 import (
 	"bytes"
@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/httpapi"
 	"odea/server/internal/adapters/postgres"
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
@@ -142,7 +143,7 @@ func TestBlindspotParityGapsIntegration(t *testing.T) {
 
 	logBuf := &testhttp.SyncedLogBuffer{}
 	logger := slog.New(slog.NewJSONHandler(logBuf, &slog.HandlerOptions{Level: slog.LevelInfo}))
-	router := NewRouter(Dependencies{
+	router := httpapi.NewRouter(httpapi.Dependencies{
 		Version:       "test-f2",
 		Clock:         clk,
 		Logger:        logger,

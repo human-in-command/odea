@@ -1,9 +1,10 @@
-package httpapi
+package orchestration_test
 
 import (
+	"testing"
+
 	uihttp "odea/server/internal/adapters/httpapi/ui"
 	"odea/server/internal/domain"
-	"testing"
 )
 
 func TestLotH1EnumFixes(t *testing.T) {

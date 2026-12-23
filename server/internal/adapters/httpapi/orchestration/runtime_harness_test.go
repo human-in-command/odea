@@ -1,4 +1,4 @@
-package httpapi_test
+package orchestration_test
 
 import (
 	"fmt"
