@@ -37,6 +37,8 @@ type Enrollments interface {
 	CreateEnrollment(ctx context.Context, e domain.Enrollment) (domain.Enrollment, error)
 	GetEnrollmentByUserCode(ctx context.Context, userCode string) (domain.Enrollment, error)
 	GetEnrollmentByDeviceCodeHash(ctx context.Context, deviceCodeHash string) (domain.Enrollment, error)
+	// MarkEnrollmentDelivered claims the delivery: domain.ErrNotFound when the
+	// enrollment is no longer approved.
 	MarkEnrollmentDelivered(ctx context.Context, id int64, now time.Time) error
 	TouchEnrollmentPoll(ctx context.Context, id int64, now time.Time) error
 }

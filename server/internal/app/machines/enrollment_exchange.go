@@ -151,7 +151,8 @@ func (s *EnrollmentService) bringEnrolledMachineBack(ctx context.Context, machin
 	return s.stores.Lifecycle.BringMachineBack(ctx, machineID, now)
 }
 
-// deliverToken stores the token hash and marks the enrollment delivered.
+// deliverToken stores the token hash and claims the delivery of the enrollment.
+// A lost claim is a refusal, so the transaction takes the token back.
 func (s *EnrollmentService) deliverToken(ctx context.Context, enrollmentID, machineID int64, tokenHash string, now time.Time) error {
 	if _, err := s.stores.Tokens.CreateMachineToken(ctx, domain.MachineToken{
 		MachineID:    machineID,
@@ -162,5 +163,9 @@ func (s *EnrollmentService) deliverToken(ctx context.Context, enrollmentID, mach
 	}); err != nil {
 		return err
 	}
-	return s.stores.Enrollments.MarkEnrollmentDelivered(ctx, enrollmentID, now)
+	err := s.stores.Enrollments.MarkEnrollmentDelivered(ctx, enrollmentID, now)
+	if errors.Is(err, domain.ErrNotFound) {
+		return domain.EnrollmentDeliveredRefusal()
+	}
+	return err
 }
