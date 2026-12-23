@@ -27,7 +27,8 @@ func TestRepoColorSlotFromKey(t *testing.T) {
 	if got := RepoColorSlotFromKey("odea"); got < 0 || got >= RepoColorPaletteSize {
 		t.Fatalf("derived slot of odea = %d, out of palette", got)
 	}
-	if RepoColorSlotFromKey("odea") != RepoColorSlotFromKey("odea") {
+	first, second := RepoColorSlotFromKey("odea"), RepoColorSlotFromKey("odea")
+	if first != second {
 		t.Fatal("derived slot of a key is not stable")
 	}
 	distinct := 0
