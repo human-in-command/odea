@@ -12,6 +12,9 @@
 
 import { hasFilters, pruneFilters } from '../core/filter-bar-pure.js';
 import { API_VIEWS, DEFAULT_VIEW, VIEW_KEYS, isAgentNote, isDraftDocument, isReading, viewState } from './all-documents-basics-pure.js';
+
+/** @typedef {import('./all-documents-basics-pure.js').DocItem} DocItem */
+/** @typedef {import('./all-documents-basics-pure.js').ViewInput} ViewInput */
 import { documentDims } from './all-documents-groups-pure.js';
 
 export { whatsNewLabel } from './documents-pure.js';
@@ -34,13 +37,19 @@ export const DOC_FILTERS = [
 // -- the state of the view
 // --------------------------------------------------------------------
 
-/** Is anything narrowing the chip? (grouping does not) */
+/**
+ * Is anything narrowing the chip? (grouping does not)
+ * @param {ViewInput | null | undefined} e
+ */
 export function activeFilter(e) {
   const x = viewState(e);
   return !!(x.periode || x.query.trim() || hasFilters(x.filters));
 }
 
-/** Nothing narrows any more; chip and grouping kept. */
+/**
+ * Nothing narrows any more; chip and grouping kept.
+ * @param {ViewInput | null | undefined} e
+ */
 export function unfiltered(e) {
   return { ...viewState(e), periode: '', query: '', filters: {} };
 }
@@ -49,12 +58,20 @@ export function unfiltered(e) {
  * Drops the choices no document carries any more (another chip, or the Work / Personal
  * filter).
  */
+/**
+ * @param {ViewInput | null | undefined} e
+ * @param {DocItem[]} items
+ */
 export function pruneDocumentFilters(e, items) {
   const x = viewState(e);
   return { ...x, filters: pruneFilters(items, documentDims(items), x.filters) };
 }
 
-/** GET /api/v3/ui/documents of a chip, page by page (`after`). */
+/**
+ * GET /api/v3/ui/documents of a chip, page by page (`after`).
+ * @param {string} view
+ * @param {{ limit?: number, after?: string | number | null } | null | undefined} page
+ */
 export function viewPath(view, page) {
   const q = new URLSearchParams();
   q.set('view', API_VIEWS[VIEW_KEYS.has(view) ? view : DEFAULT_VIEW]);
@@ -69,9 +86,13 @@ export function viewPath(view, page) {
  * `comptes.nouveaux` of the server).
  */
 export const BADGE_PATH = '/api/v3/ui/documents?view=for_me&limit=1';
+/**
+ * @param {{ counts?: unknown } | null | undefined} page
+ */
 export function badge(page) {
-  const n = page && page.counts && page.counts.new;
-  return Number.isInteger(n) && n > 0 ? n : 0;
+  const counts = page && page.counts;
+  const n = counts && typeof counts === 'object' && 'new' in counts ? counts.new : undefined;
+  return typeof n === 'number' && Number.isInteger(n) && n > 0 ? n : 0;
 }
 
 // -- a line

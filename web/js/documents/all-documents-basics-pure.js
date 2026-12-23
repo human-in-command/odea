@@ -7,6 +7,19 @@
  */
 
 import { whatsNewLabel } from './documents-pure.js';
+
+/**
+ * A document of the all-threads list as these rules read it: the list item's fields that
+ * decide its preview, excerpt, state and audience.
+ * @typedef {{ preview_attachment_ids?: unknown, preview_attachment_id?: unknown,
+ *   excerpt?: unknown, deck_state?: string | null, doc_state?: string | null,
+ *   state?: string | null, round?: number | string | null, audience?: string | null }} DocItem
+ */
+/**
+ * The view state as the URL and the memory give it; any key the rules do not know falls back.
+ * @typedef {{ vue?: unknown, periode?: unknown, query?: unknown,
+ *   filters?: Record<string, string[]> | null, groupe?: unknown }} ViewInput
+ */
 /** The five chips, exclusive, in order (`vue=`). */
 export const VIEWS = [
   { cle: 'pour_moi', libelle: 'Pour moi' },
@@ -18,6 +31,7 @@ export const VIEWS = [
 export const DEFAULT_VIEW = 'pour_moi';
 // The chip keys are local to the screen (labels, memory of the last chip); the API has its
 // own names for the views and their counts.
+/** @type {Record<string, string>} */
 export const API_VIEWS = { pour_moi: 'for_me', a_trancher: 'to_decide', notes: 'notes', ranges: 'filed', archives: 'archived' };
 /** The periods; empty: any date. */
 export const PERIODS = [
@@ -41,6 +55,7 @@ const GROUP_KEYS = new Set(GROUPS.map((g) => g.cle));
  * Extracts normalized preview image attachment IDs from a document list item.
  * Supports `preview_attachment_ids` (array) or `preview_attachment_id` (single ID).
  */
+/** @param {DocItem | null | undefined} item */
 export function docPreviewAttachmentIds(item) {
   if (!item) return [];
   if (Array.isArray(item.preview_attachment_ids) && item.preview_attachment_ids.length) {
@@ -53,21 +68,26 @@ export function docPreviewAttachmentIds(item) {
 /**
  * Extracts a clean plain-text excerpt from a document list item if available.
  */
+/** @param {DocItem | null | undefined} item */
 export function docExcerpt(item) {
   const raw = item && typeof item.excerpt === 'string' ? item.excerpt : '';
   return raw.replace(/\s+/g, ' ').trim();
 }
+/** @param {DocItem | null | undefined} item */
 export function isDraftDocument(item) {
   if (!item || !(item.deck_state === 'draft' || item.doc_state === 'draft' || item.state === 'draft')) return false;
   // a deck back in draft for a later round was delivered before: it stays listed (#130)
   return !(Number(item.round) > 1);
 }
+/** @param {DocItem | null | undefined} item */
 export function isAgentNote(item) {
   return !!(item && item.audience === 'agents');
 }
 /** The "modified" sign: the label of news is not empty. */
+/** @param {Parameters<typeof whatsNewLabel>[0]} n */
 export function modified(n) { return whatsNewLabel(n) !== ''; }
 /** `decide` or, failing that, `read`. */
+/** @param {string | null | undefined} natureKind */
 export function isReading(natureKind) { return natureKind !== 'decide'; }
 /**
  * The chip, what narrows it (period, search, filters of the bar) and the grouping the reader
@@ -75,15 +95,16 @@ export function isReading(natureKind) { return natureKind !== 'decide'; }
  * explicit choice only, '' when there is none: the default grouping is computed by
  * `groupOf`, at each view, so that it is never saved as if it had been chosen.
  */
+/** @param {ViewInput | null | undefined} e */
 export function viewState(e) {
   const x = e || {};
-  const viewKey = VIEW_KEYS.has(x.vue) ? x.vue : DEFAULT_VIEW;
+  const viewKey = typeof x.vue === 'string' && VIEW_KEYS.has(x.vue) ? x.vue : DEFAULT_VIEW;
   return {
     vue: viewKey,
-    periode: PERIOD_KEYS.has(x.periode) ? x.periode : '',
+    periode: typeof x.periode === 'string' && PERIOD_KEYS.has(x.periode) ? x.periode : '',
     query: typeof x.query === 'string' ? x.query : '',
     filters: x.filters && typeof x.filters === 'object' ? x.filters : {},
-    groupe: GROUP_KEYS.has(x.groupe) ? x.groupe : '',
+    groupe: typeof x.groupe === 'string' && GROUP_KEYS.has(x.groupe) ? x.groupe : '',
   };
 }
 
