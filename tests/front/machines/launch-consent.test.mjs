@@ -26,7 +26,12 @@ test('a request on its way hides the button, a failed one says why and offers it
   const failed = launchConsentView({ ...card, request: { action_id: 1, state: 'failed', reason: 'settings are read-only' } });
   assert.equal(failed.canGive, true);
   assert.equal(failed.failed, true);
-  assert.match(failed.status, /settings are read-only/);
+  assert.equal(failed.status, 'workstation could not record your consent: settings are read-only');
+  const unexplained = launchConsentView({ ...card, request: { action_id: 1, state: 'failed' } });
+  assert.equal(unexplained.status, 'workstation could not record your consent');
+  setAppLanguage('fr');
+  assert.equal(launchConsentView({ ...card, request: { action_id: 1, state: 'failed', reason: 'x' } }).status,
+    'workstation n’a pas pu enregistrer ton consentement : x');
 });
 
 test('nobody but the owner, and nothing undescribed, gets a button', () => {

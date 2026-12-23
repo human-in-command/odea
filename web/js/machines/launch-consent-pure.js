@@ -29,8 +29,9 @@ export function launchConsentView({ kind, request, machine, tool, mine }) {
     return { sentence, status: tp('consent.pending', { machine }), failed: false, canGive: false };
   }
   if (request && request.state === 'failed') {
-    const reason = request.reason ? ` : ${request.reason}` : '';
-    return { sentence, status: tp('consent.failed', { machine }) + reason, failed: true, canGive: true };
+    const status = request.reason ? tp('consent.failed_reason', { machine, raison: request.reason })
+      : tp('consent.failed', { machine });
+    return { sentence, status, failed: true, canGive: true };
   }
   return { sentence, status: '', failed: false, canGive: true };
 }
