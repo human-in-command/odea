@@ -19,7 +19,7 @@
 /**
  * A page of the thread route: `items` oldest to newest, `has_more` when more remain.
  * @typedef {object} AnchorPage
- * @property {AnchorMessage[]} [items]
+ * @property {AnchorMessage[] | null} [items] the contract sends null for an empty page
  * @property {boolean} [has_more]
  */
 

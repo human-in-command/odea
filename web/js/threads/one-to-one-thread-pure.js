@@ -100,7 +100,7 @@ export function openLabel(t) {
 /**
  * Pages read from newest to oldest (each from oldest to newest), put back into a single
  * chronological thread.
- * @param {Array<{items?: Array<object>}|null>} pages
+ * @param {Array<{items?: Array<object> | null}|null>} pages
  * @returns {object[]}
  */
 export function chronological(pages) {

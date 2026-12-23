@@ -59,6 +59,8 @@ import { canReact } from './reactions-pure.js';
 
 const HIDDEN_Q = 'odea.questionsRetireesMasquees';
 
+/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3MessageHiddenResponse} Apiv3MessageHiddenResponse */
+
 /** @returns {number[]} */
 function hiddenQuestions() {
   try { return JSON.parse(localStorage.getItem(HIDDEN_Q) || '[]') || []; }
@@ -368,6 +370,10 @@ function deleteControl(A, m) {
     btnOk.disabled = true;
     try {
       const q = cause.value.trim() ? `?reason=${encodeURIComponent(cause.value.trim())}` : '';
+      // The DELETE route is the hide route (HandleDeleteOrHideMessage): it answers a partial
+      // hidden-response, which deleteControl shows on its own, while hide() merges it into the
+      // message. The generated type describes the partial answer, not the message stored here:
+      // left untyped until that route's answer is settled.
       const out = await api('DELETE', `/api/v3/threads/${m.thread_id}/messages/${m.id}${q}`);
       const msgsById = A.deps.getMsgsById();
       msgsById.set(out.id, out);
@@ -422,6 +428,7 @@ function sayRefusal(m, e) {
  */
 async function hide(A, m, yes) {
   try {
+    /** @type {Apiv3MessageHiddenResponse} */
     const out = await api('POST', hidePath(m.thread_id, m.id, yes));
     if (yes) A.hereHidden.add(m.id); else A.hereHidden.delete(m.id);
     replaceMessage(A, { ...m, ...out, thread_id: m.thread_id });
