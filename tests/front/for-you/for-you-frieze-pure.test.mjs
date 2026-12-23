@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   NO_HISTORY, mergePage, settledBy, answerWords, friezeRows, emphasis, visibleWindow, anchorAt,
-  scrollFor, hoverDelay, arrowTarget, dayMark, pointerTravel, headlineCount, rowHeights, nearEdge, shownThreads, splitQuestion, REST_MS, CROSSING_MS,
+  scrollFor, hoverDelay, arrowTarget, dayMark, pointerTravel, headlineCount, rowHeights, nearEdge, shownThreads, splitQuestion, distance, REST_MS, CROSSING_MS,
 } from '../../../web/js/for-you/for-you-frieze-pure.js';
 
 const item = (id, more = {}) => ({ request_id: id, thread_id: 1, thread_subject: 'S', content: `**Question ${id}?**`,
@@ -30,15 +30,16 @@ test('who settled a question', () => {
   assert.equal(answerWords(item(1, { answer_options: [1], answer_text: 'later' })), 'No · later');
 });
 
-test('settled above, waiting, then later; an answered question waits for the read to move', () => {
+test('the newest at the top: waiting, later, then settled; an answered question waits for the read to move', () => {
   const history = { items: [item(5, { waiting: true }), item(4, { waiting: true }), item(3, { waiting: true }), item(2), item(1)], next: null, previous: null };
   const rows = friezeRows(history, { waiting: [item(5), item(3)], later: [3], done: new Set(), system: [] }, head);
-  assert.deepEqual(rows.map((r) => r.key), ['h-past', 'q1', 'q2', 'h-waiting', 'q5', 'h-later', 'q3', 'q4']);
+  assert.deepEqual(rows.map((r) => r.key), ['h-waiting', 'q5', 'h-later', 'q3', 'q4', 'h-past', 'q2', 'q1']);
   const sent = friezeRows(history, { waiting: [item(5)], later: [], done: new Set([5]), system: [] }, head);
   assert.ok(!sent.some((r) => r.key === 'q5'), 'no optimistic move to the settled group');
 });
 
 test('emphasis falls with the distance', () => {
+  assert.deepEqual([distance(3, 3), distance(1, 3), distance(30, 3), distance(3, -1)], [0, 2, 6, 0]);
   assert.deepEqual([0, 1, 3, 9].map((i) => emphasis(i, 0)), [0, 1, 2, 3]);
 });
 
@@ -109,8 +110,8 @@ test('rows have one height, the open one aside, and a heading is never the ancho
 
 test('the next page is asked while the edge is near, at the very end too', () => {
   const list = { scrollTop: 0, scrollHeight: 5000, clientHeight: 800 };
-  assert.equal(nearEdge('older', list, 600), true);
-  assert.equal(nearEdge('newer', list, 600), false);
+  assert.equal(nearEdge('newer', list, 600), true);
+  assert.equal(nearEdge('older', list, 600), false);
 });
 
 test('six threads are kept, or three: the pinned first, then the latest one takes part in', () => {

@@ -153,10 +153,12 @@ function deckRow(entry, kind) {
  * @property {Row[]} system
  */
 
+/** @param {Row} a @param {Row} b */
+const newerFirst = (a, b) => (Date.parse(b.at) || 0) - (Date.parse(a.at) || 0);
+
 /**
- * The whole list, top to bottom: what is settled (the oldest first, so the most recent sits
- * next to what waits), what waits, what was put later. A question changes group only when a
- * read says so.
+ * The whole list, the newest at the top: what waits (in the order of the pile), what was put
+ * later, what is settled. A question changes group only when a read says so.
  * @param {History} history
  * @param {Live} live
  * @param {(group: 'past' | 'waiting' | 'later') => string} heading
@@ -165,8 +167,7 @@ function deckRow(entry, kind) {
 export function friezeRows(history, live, heading) {
   const liveIds = new Set(live.waiting.map((q) => q.request_id));
   const putLater = new Set(live.later);
-  const past = history.items.filter((i) => !i.waiting && !liveIds.has(i.request_id))
-    .reverse().map(pastRow);
+  const past = history.items.filter((i) => !i.waiting && !liveIds.has(i.request_id)).map(pastRow);
   const rowOf = (/** @type {Question | DeckEntry} */ q) => {
     const kind = putLater.has(q.request_id) ? 'later' : 'waiting';
     return 'deck' in q ? deckRow(q, kind) : questionRow(q, kind);
@@ -176,11 +177,11 @@ export function friezeRows(history, live, heading) {
   const reminded = history.items.filter((i) => i.waiting && !liveIds.has(i.request_id) && !live.done.has(i.request_id))
     .map((i) => questionRow(i, 'later'));
   const groups = /** @type {const} */ ([
-    ['past', past],
     // a permission or a lost machine stops an agent: it comes before the questions
     ['waiting', [...live.system.filter((r) => r.urgent).sort((a, b) => Number(EXPIRES.has(b.key)) - Number(EXPIRES.has(a.key))), ...present.filter((r) => r.kind === 'waiting'),
       ...live.system.filter((r) => !r.urgent)]],
-    ['later', [...present.filter((r) => r.kind === 'later'), ...reminded]],
+    ['later', [...present.filter((r) => r.kind === 'later'), ...reminded].sort(newerFirst)],
+    ['past', past],
   ]);
   return groups.flatMap(([group, rows]) => (rows.length
     ? [/** @type {Row} */ ({ key: `h-${group}`, kind: 'head', rid: null, title: heading(group), author: '', subject: '', at: '' }), ...rows]
@@ -223,6 +224,18 @@ export function emphasis(index, selected) {
   if (d === 0) return 0;
   if (d <= 1) return 1;
   return d <= 4 ? 2 : 3;
+}
+
+/** Past this distance from the selected row, the others are all as short. */
+const FARTHEST = 6;
+
+/**
+ * How many rows away from the selected one, up to where the fading ends; 0 with none selected.
+ * @param {number} index
+ * @param {number} selected
+ */
+export function distance(index, selected) {
+  return selected < 0 ? 0 : Math.min(FARTHEST, Math.abs(index - selected));
 }
 
 /**
@@ -290,7 +303,7 @@ export function anchorAt(keys, heights, scrollTop, offset = 0) {
  * @param {number} edge
  */
 export function nearEdge(side, { scrollTop, scrollHeight, clientHeight }, edge) {
-  return (side === 'older' ? scrollTop : scrollHeight - scrollTop - clientHeight) < edge;
+  return (side === 'newer' ? scrollTop : scrollHeight - scrollTop - clientHeight) < edge;
 }
 
 /**

@@ -21,10 +21,10 @@
 .pt-frise .pt-main > .aa .aa-btn { background: none; border-color: transparent; }
 
 /* -- the list ---------------------------------------------------------------- */
-.pt-fr-list { position: sticky; top: 0; height: calc(100dvh - 150px); min-height: 420px; overflow-y: auto;
+.pt-fr-list { position: sticky; top: 0; height: calc(100dvh - 124px); min-height: 446px; margin-top: -26px; overflow-y: auto;
   overflow-anchor: none; scrollbar-width: thin; scrollbar-color: transparent transparent; outline: none;
-  -webkit-mask-image: linear-gradient(transparent, var(--text) 28px, var(--text) calc(100% - 48px), transparent);
-  mask-image: linear-gradient(transparent, var(--text) 28px, var(--text) calc(100% - 48px), transparent); }
+  -webkit-mask-image: linear-gradient(transparent, var(--text) 56px, var(--text) calc(100% - 140px), transparent);
+  mask-image: linear-gradient(transparent, var(--text) 56px, var(--text) calc(100% - 140px), transparent); }
 .pt-fr-list:hover, .pt-fr-list:focus-visible { scrollbar-color: var(--line) transparent; }
 .pt-fr-list:focus-visible { box-shadow: inset 2px 0 0 var(--accent); }
 
@@ -42,7 +42,8 @@
   font: 650 10px var(--mono); outline: 6px solid var(--bg); }
 .pt-fr-row.past.by-auto .pt-fr-face, .pt-fr-row.system .pt-fr-face { border-style: dashed; border-color: var(--muted); }
 .pt-fr-row.past.by-you .pt-fr-face { border-color: var(--or-2); }
-.pt-fr-text { min-width: 0; }
+/* the chosen row is the longest; the others shorten with their distance */
+.pt-fr-text { min-width: 0; max-width: calc(100% - var(--away, 0) * 9%); }
 .pt-fr-q { display: block; font-family: var(--serif); line-height: 1.28; color: var(--text); overflow-wrap: anywhere; }
 .pt-fr-meta { display: block; margin-top: 3px; font-size: 12px; line-height: 1.4; color: var(--faint);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -54,6 +55,14 @@
 .pt-fr-row.step-2 .pt-fr-q { font-size: 17px; color: var(--muted); }
 .pt-fr-row.step-3 .pt-fr-q { font-size: 15px; color: var(--faint); }
 .pt-fr-row:hover .pt-fr-q { color: var(--text-strong); }
+
+/* what still waits for an answer stands out however far: full ink, the colour of waiting,
+   and it shortens far less than what is settled */
+.pt-fr-row:not(.past) .pt-fr-text { max-width: calc(100% - var(--away, 0) * 3%); }
+.pt-fr-row:not(.past) .pt-fr-q { color: var(--text-strong); }
+.pt-fr-row:not(.past) .pt-fr-face { border: 2px solid var(--warn); background: color-mix(in srgb, var(--warn) 20%, var(--bg)); }
+.pt-fr-row:not(.past)::after { content: ''; position: absolute; left: 101px; top: 0; bottom: 0; width: 3px; background: var(--warn); }
+.pt-fr-row:not(.past) .pt-fr-face { z-index: 1; }
 
 .pt-fr-q { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pt-fr-row.step-0 { height: 132px; }
@@ -175,13 +184,18 @@
 .pt-fr-state b { color: var(--text); }
 .pt-fr-state.by-you b { color: var(--or-2); }
 
-.pt-fr-choices { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.pt-fr-choices li { display: flex; align-items: center; gap: 14px; padding: 13px 18px; border: 1px solid var(--line);
-  border-radius: 12px; color: var(--faint); }
-.pt-fr-choices li.chosen { color: var(--text-strong); border-color: var(--muted); }
-.pt-fr-choices li.chosen.by-you { border-color: var(--or-2); }
-.pt-fr-picked { margin-left: auto; font: italic 14px var(--serif); color: var(--muted); }
-.pt-fr-words { margin: 0; padding-left: 16px; border-left: 2px solid var(--line); color: var(--text); }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-fr-past .pt-copt { cursor: default; color: var(--faint); }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-fr-past .pt-copt.chosen { color: var(--text-strong); border-color: var(--muted);
+  background: color-mix(in srgb, var(--text) 10%, transparent); }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-fr-past .pt-copt.chosen.by-you { border-color: var(--or-2);
+  background: color-mix(in srgb, var(--or-2) 16%, transparent); }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-fr-past .pt-copt.chosen.by-you .pt-k { color: var(--or-2); }
+.pt-fr-picked { margin-left: auto; flex: none; font: italic 14px var(--serif); color: var(--muted); }
+/* the words written stand where the field was, in the colour of a chosen option */
+.pt-fr-reply { display: grid; gap: 10px; padding-top: 16px; border-top: 1px solid var(--line); }
+.pt-fr-words { margin: 0; padding: 15px 20px; border: 1px solid var(--muted); border-radius: 14px; font: 500 18px var(--serif);
+  color: var(--text-strong); background: color-mix(in srgb, var(--text) 10%, transparent); }
+.pt-fr-words.by-you { border-color: var(--or-2); background: color-mix(in srgb, var(--or-2) 16%, transparent); }
 .pt-fr-corrected { margin: 0; color: var(--text); }
 .pt-fr-open { align-self: flex-start; }
 
