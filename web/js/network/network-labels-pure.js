@@ -19,6 +19,27 @@ export function armedWakeup(t) {
 /** The radius of a node on screen, in px, from which the city counts as seen from close. */
 export const CITY_CLOSE_PX = 14;
 
+/** The head radius under which a column that was near stops being so: no flicker at the edge. */
+const CITY_FAR_PX = CITY_CLOSE_PX - 1.5;
+const HEAD_FADE_MS = 200;
+
+/**
+ * Whether a column is seen from close, given whether it was.
+ * @param {boolean} was @param {number} radius of its head on screen
+ */
+export function headNear(was, radius) {
+  return radius >= (was ? CITY_FAR_PX : CITY_CLOSE_PX);
+}
+
+/**
+ * How present the ornaments of a head are, from 0 to 1, `dt` ms later.
+ * @param {number} level @param {number} target @param {number} dt
+ */
+export function headLevel(level, target, dt) {
+  const step = dt / HEAD_FADE_MS;
+  return target > level ? Math.min(target, level + step) : Math.max(target, level - step);
+}
+
 /**
  * Whether a session or a thread is named in the city. From afar: the sessions that work or
  * lead, so that projects and teams read. From close: every session, and the active threads.
