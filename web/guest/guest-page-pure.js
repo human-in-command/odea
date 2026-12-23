@@ -77,8 +77,11 @@ export function guestPageView(rights = {}) {
     }
   }
 
+  // Rights not read yet (before /gateway/me answers): nothing to say about the link.
+  const pending = !followAllowed && !rights.permissions;
   let notice = '';
-  if (!read && !write && !deposit && !ask) notice = 'guest.notice_unknown';
+  if (pending) notice = '';
+  else if (!read && !write && !deposit && !ask) notice = 'guest.notice_unknown';
   else if (!read && (write || deposit)) notice = 'guest.notice_write_only';
   else if (read && !write && !deposit) notice = ask ? 'guest.notice_read_ask' : 'guest.notice_read_only';
 
@@ -100,6 +103,7 @@ export function guestPageView(rights = {}) {
     depositEnabled: deposit && !closed,
     askEnabled: ask && !closed,
     closed,
+    pending,
     notice,
     helpKeys,
     calls,

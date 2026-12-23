@@ -252,28 +252,33 @@ const denied = (e) => e.status === 403 && !!e.corps && e.corps.error === 'gatewa
 const reasonOf = (e) => (e.corps && e.corps.why) || tp('guest.no_answer');
 
 /**
- * A refusal of the rights: /gateway/me is read once and the page redraws once. Returns true
- * when the calls the page may make have changed.
+ * A refusal of the rights: /gateway/me is read once and the page redraws once. Answers 'changed'
+ * when the calls the page may make changed, 'same' when they did not, and 'failed' when /me
+ * could not be read (a failure is not an unchanged access: the caller pauses and retries).
+ * @returns {Promise<'changed' | 'same' | 'failed'>}
  */
 async function reconcile() {
-  if (redrawing) return false;
+  if (redrawing) return 'same';
   redrawing = true;
   try {
     const before = view.calls.join('|');
     absorbMe(await call('GET', '/me'));
-    return view.calls.join('|') !== before;
+    return view.calls.join('|') !== before ? 'changed' : 'same';
   } catch (e) {
     if (e.status === 401) closed();
-    return false;
+    return 'failed';
   } finally { redrawing = false; }
 }
 
+/** Pause before a retry of a call that failed for a reason other than the link. */
+const pause = () => new Promise((r) => setTimeout(r, 5000));
+
 /**
  * After a refusal of the rights that changed them: the thread is read or the loop started, as
- * the new rights allow. Unchanged rights draw nothing more.
+ * the new rights allow. Unchanged rights, or rights not read, draw nothing more.
  */
 async function redraw() {
-  if (!(await reconcile())) return;
+  if ((await reconcile()) !== 'changed') return;
   try {
     if (view.read) await load();
   } catch (e) {
@@ -302,12 +307,14 @@ async function loop() {
     } catch (e) {
       if (e.status === 401) { closed(); break; }
       if (denied(e)) {
-        // One re-read, one redraw: the loop goes on only if the page may still wait.
-        if (!(await reconcile())) { $('guest-status').textContent = reasonOf(e); break; }
-        continue;
+        // One re-read, one redraw: the loop stops when the same access still refuses the wait.
+        const r = await reconcile();
+        if (!token) break;
+        if (r === 'same') { $('guest-status').textContent = reasonOf(e); break; }
+        if (r === 'changed') continue;
       }
       $('guest-status').textContent = tp('guest.lost');
-      await new Promise((r) => setTimeout(r, 5000));
+      await pause();
     }
   }
   inWaiting = false;
@@ -315,8 +322,21 @@ async function loop() {
 
 async function startUp() {
   show('guest-thread');
+  // The rights come first. While /gateway/me cannot be read, the page says the connection is
+  // lost and tries again: the link is not in question.
+  while (token) {
+    try {
+      absorbMe(await call('GET', '/me'));
+      break;
+    } catch (e) {
+      if (e.status === 401) { closed(); return; }
+      $('guest-status').textContent = tp('guest.lost');
+      await pause();
+    }
+  }
+  if (!token) return;
   try {
-    absorbMe(await call('GET', '/me'));
+    $('guest-status').textContent = '';
     if (view.read) await load();
     window.scrollTo(0, document.body.scrollHeight);
   } catch (e) {
