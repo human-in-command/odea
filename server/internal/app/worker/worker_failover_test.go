@@ -372,7 +372,7 @@ func TestCreditFailoverRule(t *testing.T) {
 		{"pending terminate", func(sc scenario) { sess(sc).HasPendingTerminate = true }, "", 0},
 		{"re-enabled after old abandons", func(sc scenario) { sess(sc).LastAbandonedAt = &longAgo }, "gemini", 0},
 		{"recent abandon", func(sc scenario) { sess(sc).LastAbandonedAt = &recent }, "", 2},
-		{"another switch just now", func(sc scenario) { sess(sc).LastGlobalAutoAt = &justNow }, "", 0},
+		{"another switch just now", func(sc scenario) { sess(sc).LastOwnerAutoAt = &justNow }, "", 0},
 		{"target above the limit", func(sc scenario) { setUtil(sc, 1, 71) }, "", 2},
 		{"target measure too old", func(sc scenario) { sc.repo.quotas[1][1].MeasuredAt = old }, "", 2},
 		{"only a weaker model is free", func(sc scenario) { setUtil(sc, 1, 100) }, "", 2},

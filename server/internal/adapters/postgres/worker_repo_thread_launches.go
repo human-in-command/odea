@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 // CountLaterThreadLaunches counts the spawn/launch actions of one owner in a
@@ -27,7 +28,7 @@ func (r *WorkerRepo) CountLaterThreadLaunches(
 		WHERE a.type = $6
 		  AND a.origin_thread_id = $2
 		  AND t.owner_user_id = $1
-		  AND btrim(a.parameters->>'role') = btrim($3)
+		  AND btrim(a.parameters->>'`+apiv3.ParamRole+`') = btrim($3)
 		  AND a.requested_at > $4
 		  AND a.id <> $5
 		  AND a.state NOT IN ('failed', 'cancelled')

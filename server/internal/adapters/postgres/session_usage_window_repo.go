@@ -10,6 +10,7 @@ import (
 
 	"odea/server/internal/domain"
 	sessionports "odea/server/internal/ports/session"
+	"odea/shared/apiv3"
 )
 
 var _ sessionports.SessionUsageBatchRepository = (*SessionRepo)(nil)
@@ -167,7 +168,7 @@ func usageWindowBundleQuery() string {
 		       COALESCE(sa.requester_handle, ''),
 		       sa.origin_thread_id,
 		       CASE WHEN sa.parameters IS NOT NULL
-		            THEN jsonb_strip_nulls(jsonb_build_object('level', sa.parameters->'level', 'rank', sa.parameters->'rank'))
+		            THEN jsonb_strip_nulls(jsonb_build_object('level', sa.parameters->'` + apiv3.ParamLevel + `', 'rank', sa.parameters->'` + apiv3.ParamRank + `'))
 		            ELSE NULL
 		       END,
 		       acts.repository_id, acts.repo_remote, acts.repo_root, acts.cwd, acts.machine_id, acts.agent_repo,

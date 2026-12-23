@@ -300,12 +300,12 @@ func agoraOnlyTerminatePayloads(detail string, sessionID int64, comment string, 
 	if !endReason.IsWritten() {
 		return nil, nil, fmt.Errorf("agora_seul terminate payload: invalid end_reason %q", endReason)
 	}
-	agoraParams := agoraTerminateParams{
+	agoraParams := apiv3.TerminateParameters{
 		Comment:   strings.TrimSpace(comment),
 		EndReason: string(endReason),
-		Mode:      domain.TerminateModeAgoraOnly,
-		Reason:    detail,
-		SessionID: sessionID,
+		Mode:      string(domain.TerminateModeAgoraOnly),
+		Reason:    &detail,
+		SessionID: &sessionID,
 	}
 	agoraParamsJSON, err := json.Marshal(agoraParams)
 	if err != nil {

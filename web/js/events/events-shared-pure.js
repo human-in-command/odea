@@ -28,7 +28,7 @@ import { providerName } from '../core/tools.js';
  * `libelle`, `document`, `bloc`, `demande` and `titre` are set only by the kinds that carry them.
  * @typedef {{famille: string, ton: string | null, qui: string | null, texte: string,
  *   libelle?: string | null, document?: number | null, bloc?: number | string | null,
- *   demande?: ThreadLine | null, titre?: string | null, annonce?: boolean, quiRetire?: string | null,
+ *   demande?: ThreadLine | null, titre?: string | null, quiRetire?: string | null,
  *   raison?: string | null, mergedData?: EventPayload}} EventRendering
  */
 

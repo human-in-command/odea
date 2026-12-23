@@ -6,7 +6,6 @@ func (h *Handler) registerActionRoutes(mux *http.ServeMux) {
 	// Messaging & For You
 	h.registerMessagingRoutes(mux)
 	mux.HandleFunc("POST /api/v3/ui/question/{request_id}/close", h.handleUICloseQuestion)
-	mux.HandleFunc("POST /api/v3/ui/requests/{request_id}/{action}", h.handleUIRequestAction)
 	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/pin", h.handleUIPinThread)
 	mux.HandleFunc("PUT /api/v3/ui/threads/{thread_id}/pin", h.handleUISetThreadPin)
 	mux.HandleFunc("DELETE /api/v3/ui/threads/{thread_id}/pin", h.handleUIUnpinThread)
@@ -50,7 +49,6 @@ func (h *Handler) registerActionRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v3/ui/tool-accounts/{account_id}/manual-only", h.handleUISetToolAccountManualOnly)
 	mux.HandleFunc("POST /api/v3/ui/tool-accounts/{account_id}/suspended", h.handleUISetToolAccountSuspended)
 	mux.HandleFunc("POST /api/v3/ui/tool-accounts/{account_id}/marks", h.HandleUISetToolAccountMarks)
-	mux.HandleFunc("POST /api/v3/ui/tool-accounts/{account_id}/weight", h.handleUISetToolAccountWeight)
 	mux.HandleFunc("POST /api/v3/ui/tool-accounts/{account_id}/auto-pick", h.handleUISetToolAccountAutoPick)
 	mux.HandleFunc("POST /api/v3/ui/tool-accounts/{account_id}/preferred-tool", h.handleUISetToolAccountPreferredTool)
 	mux.HandleFunc("POST /api/v3/ui/tool-accounts/{account_id}/billing-tier", h.handleUISetToolAccountBillingTier)

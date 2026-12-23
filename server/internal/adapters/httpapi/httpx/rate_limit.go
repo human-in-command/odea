@@ -53,7 +53,7 @@ func (l *IPRateLimiter) check(ctx context.Context, prefix string, r *http.Reques
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
-	st, found := l.loadState(ctx, key)
+	st, found, storeOK := l.loadState(ctx, key)
 	if !found || now.Sub(st.UpdatedAt) >= window {
 		st = ports.RateLimitState{
 			Failures:  1,
@@ -66,23 +66,29 @@ func (l *IPRateLimiter) check(ctx context.Context, prefix string, r *http.Reques
 		}
 		st.Failures++
 	}
-	l.saveState(ctx, key, st, window, now)
+	l.saveState(ctx, key, st, window, now, storeOK)
 	return nil
 }
 
-func (l *IPRateLimiter) loadState(ctx context.Context, key string) (ports.RateLimitState, bool) {
+// loadState returns the counter of key. storeOK is false when the ephemeral
+// store could not answer: the counter then comes from memory and is not
+// written back to the store.
+func (l *IPRateLimiter) loadState(ctx context.Context, key string) (st ports.RateLimitState, found, storeOK bool) {
 	if l.ephemeral != nil {
-		if existing, err := l.ephemeral.GetRateLimit(ctx, key); err == nil && existing != nil {
-			return *existing, true
+		existing, err := l.ephemeral.GetRateLimit(ctx, key)
+		if err == nil {
+			if existing != nil {
+				return *existing, true, true
+			}
+			return ports.RateLimitState{}, false, true
 		}
-		return ports.RateLimitState{}, false
 	}
 	existing, ok := l.memLimits[key]
-	return existing, ok
+	return existing, ok, false
 }
 
-func (l *IPRateLimiter) saveState(ctx context.Context, key string, st ports.RateLimitState, window time.Duration, now time.Time) {
-	if l.ephemeral != nil {
+func (l *IPRateLimiter) saveState(ctx context.Context, key string, st ports.RateLimitState, window time.Duration, now time.Time, storeOK bool) {
+	if l.ephemeral != nil && storeOK {
 		_ = l.ephemeral.SetRateLimit(ctx, key, st, window)
 		return
 	}

@@ -1,22 +1,23 @@
 // The guest page of a gateway: read a thread, write in it, deposit a document, nothing else.
 // The code arrives in the link fragment (#agp-…), never sent to the server before the
-// "Entrer" click, so a link preview does not consume it. The guest token returned by
+// "Enter" click, so a link preview does not consume it. The guest token returned by
 // activation is kept in this browser (localStorage); long polling keeps the thread up to
 // date.
 
 import { effectiveLanguage, readLanguage, setAppLanguage, tp } from '/static/js/i18n/i18n-pure.js';
+import { forgetToken, storeToken, takeToken } from './guest-token-pure.js';
 
 const API = '/api/v3/gateway';
 const HEADER = 'X-Odea-Gateway';
-const KEY = 'odea-passerelle-jeton';
 const $ = (id) => document.getElementById(id);
 
 let token = read();
 let latest = 0;
 let inWaiting = false;
 
-function read() { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } }
-function keep(j) { try { if (j) localStorage.setItem(KEY, j); else localStorage.removeItem(KEY); } catch (e) { /* nothing */ } }
+// A token kept by the page before its rename is moved to the current key here (#1721).
+function read() { try { return takeToken(localStorage); } catch (e) { return ''; } }
+function keep(j) { try { if (j) storeToken(localStorage, j); else forgetToken(localStorage); } catch (e) { /* nothing */ } }
 
 class Refusal extends Error {
   constructor(status, body) { super((body && body.why) || `Erreur ${status}`); this.status = status; this.corps = body; }
@@ -97,45 +98,45 @@ function systemText(m) {
 const whenAt = (iso) => { try { return fmt.format(new Date(iso)); } catch (e) { return iso || ''; } };
 
 function show(section) {
-  for (const id of ['pg-entree', 'pg-ferme', 'pg-fil']) $(id).hidden = id !== section;
-  $('pg-compose').hidden = section !== 'pg-fil';
+  for (const id of ['guest-entry', 'guest-closed', 'guest-thread']) $(id).hidden = id !== section;
+  $('guest-compose').hidden = section !== 'guest-thread';
 }
 
 function closed() {
   token = ''; keep('');
   // An old access has ended, but there is a new code in the link: one can enter.
-  show(linkCode() ? 'pg-entree' : 'pg-ferme');
-  $('pg-depot').hidden = true;
+  show(linkCode() ? 'guest-entry' : 'guest-closed');
+  $('guest-deposit').hidden = true;
 }
 
 function setHeader(f) {
-  delete $('pg-sujet').dataset.i18n;
-  $('pg-sujet').textContent = f.subject || tp('guest.thread', { n: f.thread });
-  $('pg-qui').textContent = tp('guest.you', { nom: f.name, quand: whenAt(f.expires_on) })
+  delete $('guest-subject').dataset.i18n;
+  $('guest-subject').textContent = f.subject || tp('guest.thread', { n: f.thread });
+  $('guest-who').textContent = tp('guest.you', { nom: f.name, quand: whenAt(f.expires_on) })
     + (f.closed ? tp('guest.read_only') : '');
-  $('pg-aide-agent').textContent = f.help || '';
+  $('guest-help-agent').textContent = f.help || '';
   document.title = tp('guest.window_title', { sujet: f.subject || tp('guest.thread', { n: f.thread }) });
-  $('pg-texte').disabled = $('pg-envoyer').disabled = $('pg-ouvrir-depot').disabled = !!f.closed;
+  $('guest-text').disabled = $('guest-send').disabled = $('guest-open-deposit').disabled = !!f.closed;
 }
 
 function messageEl(m) {
-  const cls = ['pg-msg', m.type === 'system' ? 'system' : '', m.mine ? 'mine' : ''].join(' ').trim();
+  const cls = ['guest-message', m.type === 'system' ? 'system' : '', m.mine ? 'mine' : ''].join(' ').trim();
   return el('li', { class: cls, id: `m${m.id}` },
-    el('div', { class: 'pg-msg-head' },
+    el('div', { class: 'guest-message-head' },
       el('b', { text: m.author }),
-      m.kind === 'guest' ? el('span', { class: 'pg-tag', text: tp('msg.guest') }) : null,
+      m.kind === 'guest' ? el('span', { class: 'guest-tag', text: tp('msg.guest') }) : null,
       el('span', { text: whenAt(m.at) })),
-    el('div', { class: 'pg-msg-body' }, m.content == null ? tp('guest.erased') : online(systemText(m) || m.content)),
-    m.document ? el('button', { class: 'pg-link', type: 'button', text: tp('guest.doc_ref', { titre: m.document.title || m.document.id }),
+    el('div', { class: 'guest-message-body' }, m.content == null ? tp('guest.erased') : online(systemText(m) || m.content)),
+    m.document ? el('button', { class: 'guest-link', type: 'button', text: tp('guest.doc_ref', { titre: m.document.title || m.document.id }),
       onclick: () => openDoc(m.document.id) }) : null,
-    m.attachment ? el('div', { class: 'pg-sous', text: tp('guest.attachment', { nom: m.attachment.name }) }) : null);
+    m.attachment ? el('div', { class: 'guest-muted', text: tp('guest.attachment', { nom: m.attachment.name }) }) : null);
 }
 
 function setThread(f) {
   setHeader(f);
-  const list = $('pg-messages');
-  if (f.older && !document.getElementById('pg-anciens')) {
-    list.prepend(el('li', { id: 'pg-anciens', class: 'pg-sous', text: tp('guest.older') }));
+  const list = $('guest-messages');
+  if (f.older && !document.getElementById('guest-older')) {
+    list.prepend(el('li', { id: 'guest-older', class: 'guest-muted', text: tp('guest.older') }));
   }
   const inBottom = window.innerHeight + window.scrollY >= document.body.scrollHeight - 80;
   for (const m of f.messages || []) {
@@ -146,11 +147,11 @@ function setThread(f) {
   // Lines the guest does not read still move forward.
   latest = Math.max(latest, f.last || 0);
   const docList = f.documents || [];
-  delete $('pg-docs-titre').dataset.i18n;
-  $('pg-docs-titre').textContent = tp('guest.documents_n', { n: f.documents_total ?? docList.length });
-  $('pg-docs-liste').replaceChildren(...docList.map((d) => el('li', null,
-    el('button', { class: 'pg-link', type: 'button', text: d.title, onclick: () => openDoc(d.id) }),
-    el('span', { class: 'pg-sous', text: ` — ${d.author || ''}, ${whenAt(d.at)}` }))));
+  delete $('guest-docs-title').dataset.i18n;
+  $('guest-docs-title').textContent = tp('guest.documents_n', { n: f.documents_total ?? docList.length });
+  $('guest-docs-list').replaceChildren(...docList.map((d) => el('li', null,
+    el('button', { class: 'guest-link', type: 'button', text: d.title, onclick: () => openDoc(d.id) }),
+    el('span', { class: 'guest-muted', text: ` — ${d.author || ''}, ${whenAt(d.at)}` }))));
   if (inBottom && (f.messages || []).length) window.scrollTo(0, document.body.scrollHeight);
   return f.more_remaining;
 }
@@ -158,11 +159,11 @@ function setThread(f) {
 async function openDoc(id) {
   try {
     const d = await call('GET', `/documents/${id}`);
-    $('pg-docs').open = true;
-    $('pg-doc-titre').textContent = d.title;
-    $('pg-doc-contenu').textContent = d.content;
-    $('pg-doc').hidden = false;
-    $('pg-doc').scrollIntoView({ block: 'start' });
+    $('guest-docs').open = true;
+    $('guest-doc-title').textContent = d.title;
+    $('guest-doc-content').textContent = d.content;
+    $('guest-doc').hidden = false;
+    $('guest-doc').scrollIntoView({ block: 'start' });
   } catch (e) { if (e.status === 401) closed(); }
 }
 
@@ -178,10 +179,10 @@ async function loop() {
     try {
       const f = await call('GET', `/wait?after=${latest}`);
       if (setThread(f)) await load();
-      $('pg-etat').textContent = '';
+      $('guest-status').textContent = '';
     } catch (e) {
       if (e.status === 401) { closed(); break; }
-      $('pg-etat').textContent = tp('guest.lost');
+      $('guest-status').textContent = tp('guest.lost');
       await new Promise((r) => setTimeout(r, 5000));
     }
   }
@@ -189,13 +190,13 @@ async function loop() {
 }
 
 async function startUp() {
-  show('pg-fil');
+  show('guest-thread');
   try {
     await load();
     window.scrollTo(0, document.body.scrollHeight);
   } catch (e) {
     if (e.status === 401) { closed(); return; }
-    $('pg-etat').textContent = (e.corps && e.corps.why) || tp('guest.no_answer');
+    $('guest-status').textContent = (e.corps && e.corps.why) || tp('guest.no_answer');
   }
   loop();
 }
@@ -205,9 +206,9 @@ function linkCode() {
   return c.startsWith('agp-') ? c : '';
 }
 
-$('pg-entrer').addEventListener('click', async () => {
+$('guest-enter').addEventListener('click', async () => {
   const code = linkCode();
-  const b = $('pg-entrer');
+  const b = $('guest-enter');
   b.disabled = true;
   try {
     const r = await call('POST', '/activate', { code });
@@ -217,60 +218,60 @@ $('pg-entrer').addEventListener('click', async () => {
     await startUp();
   } catch (e) {
     if (e.status === 401) { history.replaceState(null, '', location.pathname); closed(); }
-    else $('pg-entree-err').textContent = (e.corps && e.corps.why) || tp('guest.no_answer');
+    else $('guest-entry-error').textContent = (e.corps && e.corps.why) || tp('guest.no_answer');
   } finally { b.disabled = false; }
 });
 
-$('pg-compose').addEventListener('submit', async (ev) => {
+$('guest-compose').addEventListener('submit', async (ev) => {
   ev.preventDefault();
-  const text = $('pg-texte').value.trim();
+  const text = $('guest-text').value.trim();
   if (!text) return;
-  $('pg-envoyer').disabled = true;
+  $('guest-send').disabled = true;
   try {
     await call('POST', '/messages', { content: text });
-    $('pg-texte').value = '';
-    $('pg-compose-err').textContent = '';
+    $('guest-text').value = '';
+    $('guest-compose-error').textContent = '';
     setThread(await call('GET', `/thread?after=${latest}`));
     window.scrollTo(0, document.body.scrollHeight);
   } catch (e) {
     if (e.status === 401) closed();
-    else $('pg-compose-err').textContent = (e.corps && e.corps.why) || tp('guest.send_failed');
-  } finally { $('pg-envoyer').disabled = false; }
+    else $('guest-compose-error').textContent = (e.corps && e.corps.why) || tp('guest.send_failed');
+  } finally { $('guest-send').disabled = false; }
 });
 
-$('pg-texte').addEventListener('keydown', (ev) => {
-  if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); $('pg-compose').requestSubmit(); }
+$('guest-text').addEventListener('keydown', (ev) => {
+  if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); $('guest-compose').requestSubmit(); }
 });
 
-$('pg-ouvrir-depot').addEventListener('click', () => {
-  $('pg-depot').hidden = false;
-  $('pg-depot-titre').focus();
-  $('pg-depot').scrollIntoView({ block: 'start' });
+$('guest-open-deposit').addEventListener('click', () => {
+  $('guest-deposit').hidden = false;
+  $('guest-deposit-title').focus();
+  $('guest-deposit').scrollIntoView({ block: 'start' });
 });
-$('pg-depot-annuler').addEventListener('click', () => { $('pg-depot').hidden = true; });
-$('pg-doc-fermer').addEventListener('click', () => { $('pg-doc').hidden = true; });
-$('pg-depot-fichier').addEventListener('change', async (ev) => {
+$('guest-deposit-cancel').addEventListener('click', () => { $('guest-deposit').hidden = true; });
+$('guest-doc-close').addEventListener('click', () => { $('guest-doc').hidden = true; });
+$('guest-deposit-file').addEventListener('change', async (ev) => {
   const f = ev.target.files && ev.target.files[0];
   if (!f) return;
-  $('pg-depot-contenu').value = await f.text();
-  if (!$('pg-depot-titre').value) $('pg-depot-titre').value = f.name.replace(/\.[^.]+$/, '');
+  $('guest-deposit-content').value = await f.text();
+  if (!$('guest-deposit-title').value) $('guest-deposit-title').value = f.name.replace(/\.[^.]+$/, '');
 });
-$('pg-depot').addEventListener('submit', async (ev) => {
+$('guest-deposit').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   try {
-    await call('POST', '/documents', { title: $('pg-depot-titre').value, content: $('pg-depot-contenu').value });
-    $('pg-depot').reset();
-    $('pg-depot').hidden = true;
-    $('pg-depot-err').textContent = '';
+    await call('POST', '/documents', { title: $('guest-deposit-title').value, content: $('guest-deposit-content').value });
+    $('guest-deposit').reset();
+    $('guest-deposit').hidden = true;
+    $('guest-deposit-error').textContent = '';
     setThread(await call('GET', `/thread?after=${latest}`));
   } catch (e) {
     if (e.status === 401) closed();
-    else $('pg-depot-err').textContent = (e.corps && e.corps.why) || tp('guest.deposit_failed');
+    else $('guest-deposit-error').textContent = (e.corps && e.corps.why) || tp('guest.deposit_failed');
   }
 });
 
 chooseLanguage().then(() => {
   if (token) startUp();
-  else if (linkCode()) show('pg-entree');
+  else if (linkCode()) show('guest-entry');
   else closed();
 });

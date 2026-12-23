@@ -32,23 +32,20 @@ func assertNear(t *testing.T, label string, got, want, tol float64) {
 	}
 }
 
-func TestLaunchesGoToTheHighestPaceForItsWeight(t *testing.T) {
+func TestLaunchesGoToTheHighestPace(t *testing.T) {
 	unread := QuotaAccount{}
 	for name, tc := range map[string]struct {
 		accounts map[string]QuotaAccount
-		weights  map[string]LaunchWeight
 		want     string
 	}{
-		"the highest pace without resets":    {map[string]QuotaAccount{"anthropic": filled(58), "google": filled(30)}, nil, "google"},
-		"twice as often":                     {map[string]QuotaAccount{"anthropic": filled(58), "google": filled(30)}, map[string]LaunchWeight{"anthropic": WeightMore}, "anthropic"},
-		"half as often":                      {map[string]QuotaAccount{"anthropic": filled(58), "google": filled(30)}, map[string]LaunchWeight{"google": WeightLess}, "anthropic"},
-		"a month without reset uses share":   {map[string]QuotaAccount{"anthropic": filled(40), "google": {Quotas: map[string]float64{"month": 50}}}, nil, "anthropic"},
-		"nearly full, whatever the weight":   {map[string]QuotaAccount{"anthropic": filled(90), "google": filled(89)}, map[string]LaunchWeight{"anthropic": WeightMore, "google": WeightLess}, "google"},
-		"nearly full rather than full":       {map[string]QuotaAccount{"anthropic": filled(99), "google": filled(100)}, map[string]LaunchWeight{"google": WeightMore}, "anthropic"},
-		"never read: after those read":       {map[string]QuotaAccount{"anthropic": unread, "google": filled(80)}, nil, "google"},
-		"never read rather than nearly full": {map[string]QuotaAccount{"anthropic": unread, "google": filled(95)}, nil, "anthropic"},
-		"never read, alone":                  {map[string]QuotaAccount{"anthropic": unread}, nil, "anthropic"},
-		"equal pace: the order of the lines": {map[string]QuotaAccount{"anthropic": filled(40), "google": filled(40)}, nil, "anthropic"},
+		"the highest pace without resets":    {map[string]QuotaAccount{"anthropic": filled(58), "google": filled(30)}, "google"},
+		"a month without reset uses share":   {map[string]QuotaAccount{"anthropic": filled(40), "google": {Quotas: map[string]float64{"month": 50}}}, "anthropic"},
+		"nearly full, whatever the pace":     {map[string]QuotaAccount{"anthropic": filled(90), "google": filled(89)}, "google"},
+		"nearly full rather than full":       {map[string]QuotaAccount{"anthropic": filled(99), "google": filled(100)}, "anthropic"},
+		"never read: after those read":       {map[string]QuotaAccount{"anthropic": unread, "google": filled(80)}, "google"},
+		"never read rather than nearly full": {map[string]QuotaAccount{"anthropic": unread, "google": filled(95)}, "anthropic"},
+		"never read, alone":                  {map[string]QuotaAccount{"anthropic": unread}, "anthropic"},
+		"equal pace: the order of the lines": {map[string]QuotaAccount{"anthropic": filled(40), "google": filled(40)}, "anthropic"},
 	} {
 		var models []AvailableModel
 		for _, m := range shareModels {
@@ -57,7 +54,6 @@ func TestLaunchesGoToTheHighestPaceForItsWeight(t *testing.T) {
 			}
 		}
 		arb := NewDefaultArbiter()
-		arb.Weights = tc.weights
 		if c := arb.Choose(models, tc.accounts, StandardRank, nil); c == nil || c.Model.Account != tc.want {
 			t.Errorf("%s: picked %+v, want %s", name, c, tc.want)
 		}
@@ -184,18 +180,6 @@ func TestPaceExamplesFromSpec(t *testing.T) {
 		}
 	})
 
-	t.Run("weight more multiplies pace", func(t *testing.T) {
-		now := time.Date(2026, 12, 11, 12, 0, 0, 0, time.UTC)
-		reset := now.Add(84 * time.Hour)        // mid-week: time_left = 0.5
-		claude := paced(now, "week", 70, reset) // pace = 0.3 / 0.5 = 0.6
-		google := paced(now, "week", 50, reset) // pace = 0.5 / 0.5 = 1.0
-
-		arb := NewDefaultArbiter()
-		arb.Weights = map[string]LaunchWeight{"anthropic": WeightMore} // 0.6 * 2 = 1.2 > 1.0
-		if c := arb.Choose(shareModels[:2], map[string]QuotaAccount{"anthropic": claude, "google": google}, StandardRank, nil); c == nil || c.Model.Account != "anthropic" {
-			t.Fatalf("weight more: picked %+v, want anthropic", c)
-		}
-	})
 }
 
 func TestPaceEdgeCases(t *testing.T) {
@@ -283,19 +267,6 @@ func TestSupervisedSubscriptionsNeedAKnownProject(t *testing.T) {
 	}
 	if c := unknown.ChooseCreditSwitchTarget(shareModels[:2], quotas, windows, nil, StandardRank, UnavailableCauseExhausted, time.Now()); c == nil || c.Model.Account != "anthropic" {
 		t.Errorf("no project: switched to %+v, want anthropic", c)
-	}
-}
-
-func TestParseLaunchWeight(t *testing.T) {
-	for _, w := range []LaunchWeight{WeightLess, WeightNormal, WeightMore} {
-		if got, refusal := ParseLaunchWeight(string(w)); refusal != nil || got != w {
-			t.Errorf("%q = %q (%v)", w, got, refusal)
-		}
-	}
-	for _, raw := range []string{"", "2", "MORE"} {
-		if _, refusal := ParseLaunchWeight(raw); refusal == nil {
-			t.Errorf("%q must be refused", raw)
-		}
 	}
 }
 

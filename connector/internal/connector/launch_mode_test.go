@@ -15,12 +15,14 @@ import (
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
 	"odea/connector/internal/pyjson"
+	"odea/shared/apiv3"
 )
 
 func TestPositiveInt(t *testing.T) {
 	for v, want := range map[any]int64{nil: 0, int64(7): 7, 0: 0, -3: 0, true: 0, "x": 0} {
-		raw, _ := json.Marshal(v)
-		if got := positiveInt(raw); got != want {
+		raw, _ := json.Marshal(map[string]any{"thread_id": v})
+		p, _ := apiv3.DecodeActionParameters[apiv3.SpawnParameters](raw)
+		if got := positiveInt(p.ThreadID); got != want {
 			t.Errorf("%v : %d", v, got)
 		}
 	}
@@ -39,11 +41,11 @@ func TestIgnoredMode(t *testing.T) {
 		{3, "unreadable"},
 	} {
 		raw, _ := json.Marshal(c.mode)
-		if got := ignoredMode(ActionParameters{Mode: raw}); got != c.want {
+		if got := ignoredMode(raw); got != c.want {
 			t.Errorf("%v : %q, attendu %q", c.mode, got, c.want)
 		}
 	}
-	if got := ignoredMode(ActionParameters{}); got != "" {
+	if got := ignoredMode(nil); got != "" {
 		t.Errorf("absent : %q", got)
 	}
 }

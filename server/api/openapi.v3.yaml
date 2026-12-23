@@ -3616,6 +3616,7 @@ paths:
     post:
       operationId: post_requests_message_id_release
       summary: Create or trigger requests/<message_id>/release
+      deprecated: true
       tags:
         - agents
       security:
@@ -3680,6 +3681,7 @@ paths:
     post:
       operationId: post_requests_message_id_take
       summary: Create or trigger requests/<message_id>/take
+      deprecated: true
       tags:
         - agents
       security:
@@ -11930,97 +11932,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-  /api/v3/ui/requests/{request_id}/release:
-    post:
-      operationId: post_ui_requests_request_id_release
-      summary: Create or trigger requests/<request_id>/release (UI)
-      tags:
-        - interface
-      security:
-        - InterfaceCookie: []
-        - MachineToken: []
-      parameters:
-        - name: request_id
-          in: path
-          required: true
-          schema:
-            type: integer
-            title: Request Id
-      responses:
-        '200':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Apiv3ReleaseAnnouncementResponse'
-        4XX:
-          description: Domain or validation refusal
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-  /api/v3/ui/requests/{request_id}/take:
-    post:
-      operationId: post_ui_requests_request_id_take
-      summary: Create or trigger requests/<request_id>/take (UI)
-      tags:
-        - interface
-      security:
-        - InterfaceCookie: []
-        - MachineToken: []
-      parameters:
-        - name: request_id
-          in: path
-          required: true
-          schema:
-            type: integer
-            title: Request Id
-      responses:
-        '200':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Apiv3TakeAnnouncementResponse'
-        4XX:
-          description: Domain or validation refusal
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-  /api/v3/ui/requests/{request_id}/{action}:
-    post:
-      operationId: post_ui_requests_request_id_action
-      summary: "Act on request (UI)"
-      tags:
-        - interface
-      security:
-        - InterfaceCookie: []
-        - MachineToken: []
-      parameters:
-        - name: request_id
-          in: path
-          required: true
-          schema:
-            type: integer
-        - name: action
-          in: path
-          required: true
-          schema:
-            type: string
-      responses:
-        '200':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/UiRequestActionJSON'
-        4XX:
-          description: Domain or validation refusal
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/selfdoc:
     get:
       operationId: get_ui_selfdoc
@@ -16902,42 +16813,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-  /api/v3/ui/tool-accounts/{account_id}/weight:
-    post:
-      operationId: post_ui_tool_accounts_account_id_weight
-      summary: Set how often a subscription is picked against the others (UI)
-      description: Launches go to the least full subscription, each filling being divided by the weight its owner gave it (half, 1 or 2). The weight holds for the account's provider. Only the owner sets it.
-      tags:
-        - interface
-      security:
-        - InterfaceCookie: []
-        - MachineToken: []
-      parameters:
-        - name: account_id
-          in: path
-          required: true
-          schema:
-            type: integer
-            title: Account Id
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/LaunchWeightIn'
-      responses:
-        '200':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/UiToolAccountWeightResponse'
-        4XX:
-          description: Domain or validation refusal
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/tool-accounts/{account_id}/billing-tier:
     post:
       operationId: post_ui_tool_accounts_account_id_billing_tier
@@ -19281,20 +19156,6 @@ components:
       additionalProperties: false
       type: object
       title: AccountMarksIn
-    LaunchWeightIn:
-      properties:
-        weight:
-          type: string
-          enum:
-            - less
-            - normal
-            - more
-          title: Weight
-      additionalProperties: false
-      type: object
-      required:
-        - weight
-      title: LaunchWeightIn
     ClientZDRIn:
       properties:
         client_zdr:
@@ -40201,7 +40062,6 @@ components:
         - state
         - trend_24h
         - used
-        - weight
       properties:
         billing_tier:
           type: string
@@ -40267,13 +40127,6 @@ components:
           type:
             - number
             - 'null'
-        weight:
-          description: How often the owner wants it picked against the others.
-          type: string
-          enum:
-            - less
-            - more
-            - normal
     OrchestrationLevelsPanelCandidateJSON:
       type: object
       required:
@@ -44833,7 +44686,7 @@ components:
         request_id:
           type: integer
     UiForYouFactorChangeJSON:
-      description: 'ForYouFactorChangeJSON is an unseen change of sign-in method: a passkey added or removed.'
+      description: 'ForYouFactorChangeJSON is an unseen change of sign-in method: a passkey added or removed, or the personal code changed. The screen writes the sentence.'
       type: object
       required:
         - action
@@ -44844,10 +44697,13 @@ components:
         - kind
         - label
         - origin
-        - text
       properties:
         action:
           type: string
+          enum:
+            - added
+            - changed
+            - removed
         at:
           type: string
         browser:
@@ -44873,8 +44729,6 @@ components:
           type:
             - string
             - 'null'
-        text:
-          type: string
     UiForYouGatewayProposalJSON:
       description: forYouGatewayProposalJSON is a guest gateway proposal waiting for an operator's decision.
       type: object
@@ -49081,30 +48935,6 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/UiReconnectItem'
-    UiRequestActionJSON:
-      description: RequestActionJSON is the response of POST /api/v3/ui/requests/{request_id}/{action}.
-      type: object
-      required:
-        - announcement
-        - ok
-        - request_id
-        - taken
-        - thread_id
-      properties:
-        announcement:
-          anyOf:
-            - $ref: '#/components/schemas/Apiv3Announcement'
-            - type: 'null'
-        ok:
-          type: boolean
-        request_id:
-          type: integer
-        take_id:
-          type: integer
-        taken:
-          type: boolean
-        thread_id:
-          type: integer
     UiSessionResponse:
       description: Fields follow the sorted JSON names, the order the former map encoder used.
       type: object
@@ -49886,24 +49716,6 @@ components:
           enum:
             - no
             - yes
-    UiToolAccountWeightResponse:
-      description: ToolAccountWeightResponse is the updated launch weight of an account's provider.
-      type: object
-      required:
-        - account_id
-        - provider
-        - weight
-      properties:
-        account_id:
-          type: integer
-        provider:
-          type: string
-        weight:
-          type: string
-          enum:
-            - less
-            - more
-            - normal
     UiUISelfDoc:
       type: object
       required:

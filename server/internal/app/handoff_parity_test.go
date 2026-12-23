@@ -740,7 +740,7 @@ func TestHandoffLevelEffortAndStatedFallbackPostgres(t *testing.T) {
 				if tc.wantEffort != "" && params["reasoning"] != tc.wantEffort {
 					t.Fatalf("effort = %v, want %s", params["reasoning"], tc.wantEffort)
 				}
-				f := shared.LevelFallbackOf(params)
+				f := shared.StoredLevelFallback(shared.ReadStoredObject(raw))
 				if tc.wantObtained == "" {
 					if f != nil {
 						t.Fatalf("unexpected fallback %+v", f)

@@ -11,6 +11,7 @@ import { tn, tp } from '../i18n/i18n-pure.js';
 import { proposalsLabel, openOnesOf } from './decks-pure.js';
 import { ic, shortName } from './decks-screen-shared.js';
 import { choiceHolder } from './decks-screen-work.js';
+import { diagramRanks } from './decks-table-pure.js';
 
 /** @typedef {import('./decks-screen-work.js').DeckState} DeckState */
 /** @typedef {import('./decks-screen-work.js').ScreenBlock} ScreenBlock */
@@ -149,12 +150,14 @@ export function createDeckLeft({
     // "In this document", the cards under their section title, each group foldable
     const som = h('nav', { class: 'trv-som', 'aria-labelledby': `trv-som-t${docId}` },
       h('div', { class: 'trv-som-k', id: `trv-som-t${docId}`, text: tp('te.in_ce', { ce: words().ce }) }));
+    // The diagrams are numbered as in the table: "Diagram 1", "Diagram 2"…
+    const ranks = diagramRanks(state.blocks);
     const item = (/** @type {ScreenBlock} */ x) => {
       const l = h('button', { class: `trv-som-b${x.id === state.current && state.sectionHeader === null ? ' on' : ''}${x.archived ? ' archive' : ''}`,
-        type: 'button', 'aria-current': x.id === state.current && state.sectionHeader === null ? 'true' : null, title: shortName(x),
+        type: 'button', 'aria-current': x.id === state.current && state.sectionHeader === null ? 'true' : null, title: shortName(x, false, ranks.get(x.id)),
         dataset: { f: `m${x.id}`, bloc: x.id } },
       isSection(x) ? ic('section') : pill(x.archived ? 'archive' : ((blockSign(x, blockChoices(choiceHolder(x))) || {}).key || x.status || 'none')),
-      h('span', { class: 'n', text: `#${x.id} · ${shortName(x)}` }),
+      h('span', { class: 'n', text: `#${x.id} · ${shortName(x, false, ranks.get(x.id))}` }),
       brs.has(x.id) ? draftMark() : null,
       openOnesOf(x).length && !x.archived ? h('span', { class: 'trv-som-p', title: proposalsLabel(openOnesOf(x).length),
         'aria-label': proposalsLabel(openOnesOf(x).length) }) : null);

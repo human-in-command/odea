@@ -23,6 +23,7 @@ func computeBaseline(root string) (baseline, error) {
 		FrenchIdentifiers:  make(map[string]int),
 		HTTPAPISQLCalls:    make(map[string]int),
 		AppPortsAssertions: make(map[string]int),
+		AppSilentReads:     make(map[string]int),
 		CoreUntypedMaps:    make(map[string]int),
 		ForbiddenImports:   make(map[string]map[string]int),
 	}
@@ -49,6 +50,9 @@ func computeBaseline(root string) (baseline, error) {
 			base.LegacyParityFiles = append(base.LegacyParityFiles, relative)
 		}
 		if strings.HasPrefix(relative, "server/internal/app/") {
+			if count, _ := checkSilentReads(relative, src, 0, false); count > 0 {
+				base.AppSilentReads[relative] = count
+			}
 			if current := len(countPortsTypeAssertions(file)); current > 0 {
 				base.AppPortsAssertions[relative] = current
 			}

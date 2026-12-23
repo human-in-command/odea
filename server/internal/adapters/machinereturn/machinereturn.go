@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 // Tx is the part of a transaction used here.
@@ -79,7 +80,7 @@ func ClosePending(ctx context.Context, tx Tx, machineID int64, now time.Time) er
 			      EXISTS (SELECT 1 FROM installations i WHERE i.id = a.target_installation_id AND i.machine_id = $1)
 			      OR EXISTS (SELECT 1 FROM sessions s JOIN agents ag ON ag.id = s.agent_id
 			                 WHERE s.id = a.target_session_id AND ag.machine_id = $1)
-			      OR a.parameters->>'machine_id' = ($1::bigint)::text
+			      OR a.parameters->>'` + apiv3.ParamMachineID + `' = ($1::bigint)::text
 			  )`, append(args, domain.ConnectorActionTypes())},
 		{"tool reconnections", `
 			UPDATE reconnect_streams

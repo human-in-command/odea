@@ -161,14 +161,6 @@
   font-size: 13px; overflow-wrap: anywhere; user-select: all; }
 @media (max-width: 780px) { .pt-pinv-grid { grid-template-columns: 1fr; } }
 
-/* the announcement to the whole team — its state and the action. */
-.msg-announcement { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px;
-  margin-top: 6px; padding: 6px 8px; border-left: 2px solid var(--accent);
-  background: var(--panel-2); border-radius: 4px; font-size: 13px; }
-.msg-announcement.taken { border-left-color: var(--line); }
-.msg-announcement-stat { flex-basis: 100%; }
-.msg-announcement-stat:empty { display: none; }
-
 /* "For You" — one alert line per session beyond the context threshold (the
    sessions' context lives in Sessions). */
 .pt-alerts { display: grid; gap: 6px; margin: 4px 0 14px; }

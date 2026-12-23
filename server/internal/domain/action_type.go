@@ -15,11 +15,5 @@ func AllActionTypes() []string {
 // ConnectorActionTypes are the types a machine connector claims and executes;
 // the others wait for a human or for the running session.
 func ConnectorActionTypes() []string {
-	return []string{
-		ActionTypeSessionSpawn,
-		ActionTypeSessionTerminate,
-		ActionTypeSessionEffortSet,
-		ActionTypeHostFSBrowse,
-		apiv3.ActionLaunchConsentGive,
-	}
+	return apiv3.MachineActionTypes()
 }

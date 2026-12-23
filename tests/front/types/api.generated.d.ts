@@ -5422,6 +5422,9 @@ export type DomainAttachmentPreviewState = 'ready' | 'unavailable';
 /** Go: odea/server/internal/domain.AuditActorKind */
 export type DomainAuditActorKind = 'agent' | 'service' | 'system' | 'user';
 
+/** Go: odea/server/internal/domain.AuthFactorAction */
+export type DomainAuthFactorAction = 'added' | 'changed' | 'removed';
+
 /** Go: odea/server/internal/domain.AuthFactorKind */
 export type DomainAuthFactorKind = 'code' | 'passkey';
 
@@ -6031,9 +6034,6 @@ export interface DomainLaunchFailedEvent {
 
 /** Go: odea/server/internal/domain.LaunchFailureState */
 export type DomainLaunchFailureState = 'failed' | 'rejected';
-
-/** Go: odea/server/internal/domain.LaunchWeight */
-export type DomainLaunchWeight = 'less' | 'more' | 'normal';
 
 /** Go: odea/server/internal/domain.LeftEvent */
 export interface DomainLeftEvent {
@@ -7319,7 +7319,6 @@ export interface OrchestrationLevelsPanelAccountJSON {
   order: number | null;
   state: DomainToolAccountMode;
   billing_tier: Apiv3BillingTier;
-  weight: DomainLaunchWeight;
   filling: number | null;
   pace: number | null;
   trend_24h: number | null;
@@ -8679,7 +8678,7 @@ export interface UiForYouExcerpt {
 
 /** Go: odea/server/internal/adapters/httpapi/ui.ForYouFactorChangeJSON */
 export interface UiForYouFactorChangeJSON {
-  action: string;
+  action: DomainAuthFactorAction;
   at: string;
   browser: string | null;
   id: number;
@@ -8687,7 +8686,6 @@ export interface UiForYouFactorChangeJSON {
   kind: DomainAuthFactorKind;
   label: string | null;
   origin: string | null;
-  text: string;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.forYouGatewayProposalJSON */
@@ -10095,16 +10093,6 @@ export interface UiReconnectsResponse {
   items: UiReconnectItem[] | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi/ui.RequestActionJSON */
-export interface UiRequestActionJSON {
-  ok: boolean;
-  request_id: number;
-  thread_id: number;
-  taken: boolean;
-  announcement: Apiv3Announcement | null;
-  take_id?: number;
-}
-
 /** Go: odea/server/internal/adapters/httpapi/ui.SessionResponse */
 export interface UiSessionResponse {
   authenticated: boolean;
@@ -10403,13 +10391,6 @@ export interface UiToolAccountMarksResponse {
   account_id: number;
   supervised: boolean;
   zdr: DomainZDRMark;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/ui.ToolAccountWeightResponse */
-export interface UiToolAccountWeightResponse {
-  account_id: number;
-  provider: string;
-  weight: DomainLaunchWeight;
 }
 
 /** Go: odea/server/internal/app/ui.UISelfDoc */
@@ -10832,9 +10813,6 @@ export interface Routes {
   'POST /api/v3/ui/reconnects/{stream_id}/cancel': UiReconnectCancelJSON;
   'POST /api/v3/ui/reconnects/{stream_id}/code': UiReconnectPasteJSON;
   'POST /api/v3/ui/remind': UiQuestionRemindJSON;
-  'POST /api/v3/ui/requests/{message_id}/release': Apiv3ReleaseAnnouncementResponse;
-  'POST /api/v3/ui/requests/{message_id}/take': Apiv3TakeAnnouncementResponse;
-  'POST /api/v3/ui/requests/{request_id}/{action}': UiRequestActionJSON;
   'POST /api/v3/ui/services': ServiceItemJSON;
   'POST /api/v3/ui/services/{service_id}/publish': ServiceItemJSON;
   'POST /api/v3/ui/sessions/handoffs': UiHandoffBatchResponse;
@@ -10925,7 +10903,6 @@ export interface Routes {
   'POST /api/v3/ui/tool-accounts/{account_id}/marks': UiToolAccountMarksResponse;
   'POST /api/v3/ui/tool-accounts/{account_id}/preferred-tool': UiSetPreferredToolResponse;
   'POST /api/v3/ui/tool-accounts/{account_id}/suspended': UiSetSuspendedResponse;
-  'POST /api/v3/ui/tool-accounts/{account_id}/weight': UiToolAccountWeightResponse;
   'PUT /api/v3/connector/activity': Apiv3ConnectorActivityResponse;
   'PUT /api/v3/connector/choices': OrchestrationConnectorChoicesResponseJSON;
   'PUT /api/v3/connector/installations': Apiv3ConnectorInstallationsResponse;

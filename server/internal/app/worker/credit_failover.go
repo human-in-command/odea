@@ -179,8 +179,13 @@ func (s *Service) handleCreditBlockedSession(
 		out.threadEvents = append(out.threadEvents, events...)
 		return out
 	}
-	if !idle || switched ||
-		(c.sess.LastGlobalAutoAt != nil && now.Before(c.sess.LastGlobalAutoAt.Add(time.Minute))) {
+	if !idle || switched {
+		return out // next tick
+	}
+	if domain.AutoHandoffPaceWaits(c.sess.LastOwnerAutoAt, now) {
+		s.logger.Info("automatic credit switch waits for the owner's pace",
+			slog.Int64("session_id", c.sess.SessionID), slog.Int64("owner_user_id", ownerID),
+			slog.Duration("pace_interval", domain.AutoHandoffPaceInterval))
 		return out // next tick
 	}
 	act, err := s.executeCreditSwitch(ctx, ownerID, c, *chosen, now, inputs, arbiterCtx)
@@ -345,7 +350,7 @@ func creditSwitchLevel(c creditBlockedSession) string {
 // executeCreditSwitch creates the emergency handoff and successor spawn action.
 func (s *Service) executeCreditSwitch(ctx context.Context, ownerID int64, c creditBlockedSession, chosen creditSwitchTarget, now time.Time, inputs *creditFailoverInputs, arbiterCtx creditFailoverArbiterContext) (domain.Action, error) {
 	targetInst, target := chosen.installation, chosen.model
-	paramsMap, note := s.buildCreditSwitchParams(ctx, c, targetInst, target, now)
+	spawn, note := s.buildCreditSwitchParams(ctx, c, targetInst, target, now)
 	var act domain.Action
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		var handoffID int64
@@ -353,7 +358,7 @@ func (s *Service) executeCreditSwitch(ctx context.Context, ownerID int64, c cred
 			handoffID = *c.sess.ActiveHandoffID
 		} else {
 			dueAt := now.Add(15 * time.Minute)
-			params, _ := json.Marshal(paramsMap)
+			params, _ := json.Marshal(spawn)
 			created, txErr := s.stores.CreditRescue.CreateAutoHandoff(txCtx, domain.Handoff{
 				SessionID:       c.sess.SessionID,
 				AgentID:         c.sess.AgentID,
@@ -374,14 +379,14 @@ func (s *Service) executeCreditSwitch(ctx context.Context, ownerID int64, c cred
 			}
 			handoffID = created.ID
 		}
-		paramsMap["handoff_id"] = handoffID
+		spawn.HandoffID = &handoffID
 		resolvedAcc := orchestrationapp.ResolveFailoverTargetAccount(*targetInst, target, chosen.accounts, inputs.quotas, arbiterCtx.activeByAccount, now)
 		if resolvedAcc.Suspended != nil || resolvedAcc.OutOfCatalog != nil {
 			return domain.ErrConflict
 		}
 		targetAccountID := resolvedAcc.AccountID
-		orchestrationapp.PopulateActionAccountParams(paramsMap, targetAccountID, resolvedAcc.Provider, inputs.accounts)
-		params, _ := json.Marshal(paramsMap)
+		orchestrationapp.PopulateActionAccountParams(&spawn, targetAccountID, resolvedAcc.Provider, inputs.accounts)
+		params, _ := json.Marshal(spawn)
 		var txErr error
 		act, txErr = s.stores.Actions.CreateWorkerAction(txCtx, domain.Action{
 			Type:                 domain.ActionTypeSessionSpawn,

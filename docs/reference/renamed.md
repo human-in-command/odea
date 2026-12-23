@@ -16,7 +16,7 @@ This page lists every name that Odea accepts today and that the next major versi
 2. A doubled name (an English synonym or a former name) is accepted next to the canonical one. Both are removed in 2.0 and the canonical name stays.
 3. A value (such as `--acces libre`) is renamed like a name: the French value is accepted until 2.0.
 4. A rename removes nothing before 2.0. Until then the binary answers the old name like the new one.
-5. Names deprecated by [#1789](https://github.com/human-in-command/odea/issues/1789) are not on this page yet; they are added when that issue lands.
+5. Names deprecated by [#1789](https://github.com/human-in-command/odea/issues/1789) have no replacement; they are listed in [Removed without a replacement](#removed-without-a-replacement).
 
 ## Commands
 
@@ -389,6 +389,18 @@ The system subcommands of the `odea` binary (installation, service, hooks, watch
 | `/passerelle/doc.md` | `/gateway/doc.md` | 0.1.0 | address of the raw guest documentation |
 
 `lu` and `remis` have no English field yet. The English names above are a proposal, and no row becomes a rename until the new field is served beside the old one.
+
+## Removed without a replacement
+
+These belong to functions whose screens are already gone ([#1789](https://github.com/human-in-command/odea/issues/1789)). They answer as before until 2.0.
+
+| Name | Function | Where |
+|---|---|---|
+| `odea take` | team announcements | command |
+| `odea release` | team announcements | command |
+| `--team` of `odea request` | team announcements | option |
+| `POST /api/v3/requests/{message_id}/take` | team announcements | HTTP API |
+| `POST /api/v3/requests/{message_id}/release` | team announcements | HTTP API |
 
 ## Keeping this page right
 

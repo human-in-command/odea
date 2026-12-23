@@ -49,7 +49,7 @@ type CreditSession struct {
 	HasPendingTerminate   bool
 	AbandonedAutoCount    int
 	LastAbandonedAt       *time.Time
-	LastGlobalAutoAt      *time.Time
+	LastOwnerAutoAt       *time.Time
 	HasHumanThread        bool
 	LaunchedByAgora       bool
 	LaunchOriginThreadID  *int64

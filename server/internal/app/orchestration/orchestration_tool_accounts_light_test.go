@@ -69,7 +69,6 @@ func TestListUIToolAccountsSkipsModelSelectionQueriesAndMatchesAccounts(t *testi
 					BillingTier:   domain.BillingTierPaid,
 					PreferredTool: "claude-code",
 					Key:           "anthropic:primary",
-					Weight:        domain.WeightNormal,
 					CreatedAt:     now.Add(-24 * time.Hour),
 				},
 			},

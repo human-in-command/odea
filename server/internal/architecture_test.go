@@ -77,6 +77,7 @@ type baseline struct {
 	PortsOversizedInterfacesCount int                       `json:"-"`
 	CoreUntypedMaps               map[string]int            `json:"core_untyped_maps"`
 	CoreUntypedMapsTotal          int                       `json:"-"`
+	AppSilentReads                map[string]int            `json:"app_silent_reads"`
 }
 
 // finalize computes the totals from the per-file entries: a total is never
@@ -109,7 +110,7 @@ func (b baseline) zeroEntries() []string {
 		"httpapi_untyped_maps": b.HTTPAPIUntypedMaps, "connector_pyjson_uses": b.ConnectorPyjsonUses,
 		"connector_untyped_maps": b.ConnectorUntypedMaps, "server_regexp_calls": b.ServerRegexpCalls,
 		"app_ports_assertions": b.AppPortsAssertions, "ports_oversized_interfaces": b.PortsOversizedInterfaces,
-		"core_untyped_maps": b.CoreUntypedMaps,
+		"core_untyped_maps": b.CoreUntypedMaps, "app_silent_reads": b.AppSilentReads,
 	} {
 		for file, value := range entries {
 			if value == 0 {
@@ -570,6 +571,11 @@ func checkArchitecture(root string, base baseline) []string {
 					"AGENT_GUIDES/axioms.md#the-code",
 				))
 			}
+		}
+		if strings.HasPrefix(relative, "server/internal/app/") {
+			allowed, known := base.AppSilentReads[relative]
+			_, silentFailures := checkSilentReads(relative, src, allowed, known)
+			failures = append(failures, silentFailures...)
 		}
 		frenchCount := countFrenchIdentifiers(file)
 		frenchTotal += frenchCount

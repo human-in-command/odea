@@ -346,7 +346,7 @@ func TestContractParityP0Batch2(t *testing.T) {
 			t.Fatalf("insert announcement: %v", err)
 		}
 
-		takeResp, takeOut := doReq(http.MethodPost, fmt.Sprintf("/api/v3/ui/requests/%d/take", reqMsgID), map[string]any{}, opCookie, nil)
+		takeResp, takeOut := doReq(http.MethodPost, fmt.Sprintf("/api/v3/requests/%d/take", reqMsgID), map[string]any{}, opCookie, nil)
 		if takeResp.StatusCode != http.StatusOK {
 			t.Fatalf("POST take status=%d body=%v", takeResp.StatusCode, takeOut)
 		}
@@ -386,7 +386,7 @@ func TestContractParityP0Batch2(t *testing.T) {
 		}
 
 		// Release announcement and verify returned announcement object.
-		relResp, relOut := doReq(http.MethodPost, fmt.Sprintf("/api/v3/ui/requests/%d/release", reqMsgID), map[string]any{}, opCookie, nil)
+		relResp, relOut := doReq(http.MethodPost, fmt.Sprintf("/api/v3/requests/%d/release", reqMsgID), map[string]any{}, opCookie, nil)
 		if relResp.StatusCode != http.StatusOK {
 			t.Fatalf("POST release status=%d body=%v", relResp.StatusCode, relOut)
 		}

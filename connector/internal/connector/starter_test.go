@@ -1,7 +1,6 @@
 package connector
 
 import (
-	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -10,6 +9,7 @@ import (
 	"testing"
 
 	"odea/connector/internal/machine"
+	"odea/shared/apiv3"
 )
 
 // fakeStore: a starter store under a temporary home, whose "git init" only makes the
@@ -220,10 +220,8 @@ func TestAllowedLaunchFolderFallsBackUnderRepoRoot(t *testing.T) {
 	repoRoot := t.TempDir()
 	c := &Connector{states: map[string]string{}, repos: map[string]repos{}}
 	c.repos["zcode"] = repos{paths: map[string]string{"x": repoRoot}}
-	under := ActionParameters{
-		Folder:     json.RawMessage(`"` + filepath.Join(repoRoot, "gone") + `"`),
-		Repository: json.RawMessage(`"x"`),
-	}
+	gone, repo, elsewhere := filepath.Join(repoRoot, "gone"), "x", "/elsewhere/gone"
+	under := apiv3.SpawnParameters{Folder: &gone, Repository: &repo}
 	path, fellBack, res, err := c.allowedLaunchFolder("zcode", under)
 	if err != nil {
 		t.Fatal(err)
@@ -234,10 +232,7 @@ func TestAllowedLaunchFolderFallsBackUnderRepoRoot(t *testing.T) {
 	if path != repoRoot || !fellBack {
 		t.Fatalf("under-root: path = %q, fellBack = %v, want %q and true", path, fellBack, repoRoot)
 	}
-	outside := ActionParameters{
-		Folder:     json.RawMessage(`"/elsewhere/gone"`),
-		Repository: json.RawMessage(`"x"`),
-	}
+	outside := apiv3.SpawnParameters{Folder: &elsewhere, Repository: &repo}
 	path, fellBack, res, err = c.allowedLaunchFolder("zcode", outside)
 	if err != nil {
 		t.Fatal(err)

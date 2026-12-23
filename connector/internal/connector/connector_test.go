@@ -9,6 +9,7 @@ import (
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
 	"odea/connector/internal/pyjson"
+	"odea/shared/apiv3"
 )
 
 func s(v string) *string { return &v }
@@ -138,12 +139,13 @@ func TestRequestedReasoning(t *testing.T) {
 	cases := map[any]string{"max": "max", " high ": "high", "x-high_2": "x-high_2", nil: "", "": "",
 		"a b": "", "--model": "", 3: "", strings.Repeat("a", 41): ""}
 	for v, expected := range cases {
-		raw, _ := json.Marshal(v)
-		if got := requestedReasoning(ActionParameters{Reasoning: raw}); got != expected {
+		raw, _ := json.Marshal(map[string]any{"reasoning": v})
+		p, _ := apiv3.DecodeActionParameters[apiv3.SpawnParameters](raw)
+		if got := requestedReasoning(p.Reasoning); got != expected {
 			t.Errorf("%v : %q, attendu %q", v, got, expected)
 		}
 	}
-	if requestedReasoning(ActionParameters{}) != "" {
+	if requestedReasoning("") != "" {
 		t.Error("absent : le défaut")
 	}
 }
@@ -154,12 +156,13 @@ func TestRequestedIsolation(t *testing.T) {
 	cases := map[any]string{"worktree": "worktree", " worktree ": "worktree", "aucune": "", "": "", nil: "",
 		"autre": "", 3: ""}
 	for v, expected := range cases {
-		raw, _ := json.Marshal(v)
-		if got := requestedIsolation(ActionParameters{Isolation: raw}); got != expected {
+		raw, _ := json.Marshal(map[string]any{"isolation": v})
+		p, _ := apiv3.DecodeActionParameters[apiv3.SpawnParameters](raw)
+		if got := requestedIsolation(p.Isolation); got != expected {
 			t.Errorf("%v : %q, attendu %q", v, got, expected)
 		}
 	}
-	if requestedIsolation(ActionParameters{}) != "" {
+	if requestedIsolation("") != "" {
 		t.Error("absent : sur le dépôt")
 	}
 }

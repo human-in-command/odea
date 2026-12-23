@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"odea/shared/apiv3"
 )
 
 // Orchestration domain: tool accounts, installations, quota windows, actions,
@@ -22,10 +24,10 @@ const (
 
 // Canonical connector action type identifiers matching the connector capability vocabulary.
 const (
-	ActionTypeSessionSpawn      = "odea/host.session.spawn"
-	ActionTypeSessionTerminate  = "odea/session.terminate"
-	ActionTypeSessionEffortSet  = "odea/session.effort.set"
-	ActionTypeHostFSBrowse      = "odea/host.fs.browse"
+	ActionTypeSessionSpawn      = apiv3.ActionSessionSpawn
+	ActionTypeSessionTerminate  = apiv3.ActionSessionTerminate
+	ActionTypeSessionEffortSet  = apiv3.ActionSessionEffortSet
+	ActionTypeHostFSBrowse      = apiv3.ActionHostFSBrowse
 	ActionTypeSessionCompact    = "odea/session.compact"
 	ActionTypeSessionPermission = "odea/session.permission"
 )
@@ -74,8 +76,6 @@ type ToolAccount struct {
 	// ZDR and Supervised are the owner's marks on the account (data_marks.go).
 	ZDR        ZDRMark
 	Supervised bool
-	// Weight holds for the whole provider; "" is WeightNormal.
-	Weight LaunchWeight
 	// BillingTier is the connector-detected cost family (local, free, paid); "" defaults to paid.
 	BillingTier BillingTier
 	// BillingTierOverride is the optional operator override (free, paid); "" means Auto.
@@ -214,7 +214,11 @@ type AutoHandoffGuard struct {
 	HasPendingTerminate bool
 	AbandonedCount      int
 	LastAbandonedAt     *time.Time
-	LastGlobalAutoAt    *time.Time
+	// OwnerUserID is the owner of the session's machine: the pace of automatic
+	// handoffs is counted per owner.
+	OwnerUserID int64
+	// LastOwnerAutoAt is the request time of the owner's latest automatic handoff.
+	LastOwnerAutoAt *time.Time
 }
 
 // QuotaAccount is the pure view of a provider subscription consumed by the arbiter.
@@ -303,8 +307,6 @@ type Arbiter struct {
 	// the project requires ClientZDR (ForProject).
 	ZDROnly    bool
 	ZDRAllowed map[string]bool
-	// Weights is how often the owner wants each provider picked (LaunchWeights).
-	Weights map[string]LaunchWeight
 	// PreferredTools is the tool its owner set on each subscription (PreferredToolsOf).
 	PreferredTools map[string]string
 	// LastLaunch is the date of the last launch on each provider, read from the
@@ -347,7 +349,6 @@ func NewDefaultArbiter() Arbiter {
 		Suspended:        map[string]bool{},
 		Unknown:          map[string]bool{},
 		ZDRAllowed:       map[string]bool{},
-		Weights:          map[string]LaunchWeight{},
 		PreferredTools:   map[string]string{},
 		LastLaunch:       map[string]time.Time{},
 		AccountTiers:     map[string]BillingTier{},

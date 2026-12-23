@@ -176,7 +176,7 @@ func appendForYouSimpleSectionRow(rows pgx.Rows, out *uiports.UIForYouSimpleSect
 		})
 	case "factor":
 		out.FactorChanges = append(out.FactorChanges, uiports.UIForYouFactorChangeRow{
-			ID: id, At: derefTime(ts), Action: s4, Kind: domain.AuthFactorKind(s5),
+			ID: id, At: derefTime(ts), Action: domain.AuthFactorAction(s4), Kind: domain.AuthFactorKind(s5),
 			Label: s6, IP: s1, Origin: s2, Browser: s3,
 		})
 	}

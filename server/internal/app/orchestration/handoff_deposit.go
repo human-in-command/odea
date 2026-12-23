@@ -446,14 +446,14 @@ func (s *Service) buildHandoffDepositParams(ctx context.Context, actor domain.Ac
 	applyHandoffOptionalParams(&params, prep, handoffParams.ApprovedBy)
 	var originThreadID *int64
 	if tid := handoffParams.ThreadID; tid > 0 {
-		params.ThreadID = tid
+		params.ThreadID = &tid
 		originThreadID = &tid
 	}
 	targetInstID, targetAccountID, resolvedProv, ownerAccounts, err := s.handoffSpawnActionTarget(ctx, sess, prep)
 	if err != nil {
 		return handoffDepositLaunchParams{}, err
 	}
-	params.setAccount(actionAccountOf(targetAccountID, resolvedProv, ownerAccounts))
+	PopulateActionAccountParams(&params, targetAccountID, resolvedProv, ownerAccounts)
 	paramsJSON, _ := json.Marshal(params)
 	var reqAgentID, reqSessionID *int64
 	if actor.AgentID > 0 {

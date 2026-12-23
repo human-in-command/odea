@@ -143,13 +143,13 @@ func reasonOf(e contract.State) string {
 	return "non"
 }
 
-func (c *Connector) repoPath(name string, repo json.RawMessage) string {
+func (c *Connector) repoPath(name, repo string) string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if rawIsNull(repo) {
+	if repo == "" {
 		return ""
 	}
-	return c.repos[name].paths[rawStr(repo)]
+	return c.repos[name].paths[repo]
 }
 
 // declaredRepoPaths: the paths of the tool's declared repositories, so
@@ -215,20 +215,11 @@ type decodedAction struct {
 	idNum  int64
 	hasID  bool
 	typ    string
-	params ActionParameters
+	params json.RawMessage
 }
 
-func (d decodedAction) fields() (idStr string, idNum int64, hasID bool, typ string, params ActionParameters) {
+func (d decodedAction) fields() (idStr string, idNum int64, hasID bool, typ string, params json.RawMessage) {
 	return d.idStr, d.idNum, d.hasID, d.typ, d.params
-}
-
-func decodeActionParameters(raw json.RawMessage) ActionParameters {
-	if rawIsNull(raw) {
-		return ActionParameters{}
-	}
-	var params ActionParameters
-	_ = json.Unmarshal(raw, &params)
-	return params
 }
 
 // Run follows `executer`: an Odea action → its result.
@@ -238,21 +229,24 @@ func (c *Connector) Run(a apiv3.Action) (*ActionResult, error) {
 		idNum:  a.ID,
 		hasID:  a.ID > 0,
 		typ:    a.Type,
-		params: decodeActionParameters(a.Parameters),
+		params: a.Parameters,
 	})
 }
 
 func (c *Connector) runDecodedAction(d decodedAction) (*ActionResult, error) {
-	idStr, idNum, hasID, typ, p := d.fields()
-	name, _ := rawString(p.Tool)
+	idStr, idNum, hasID, typ, raw := d.fields()
+	// Every action names its tool; the rest is read once the type is known.
+	_, values := apiv3.DecodeActionParameters[apiv3.ConsentParameters](raw)
+	name, _ := rawString(values["tool"])
 	o := c.tool(name)
 	if o == nil || !contract.Contains(c.ServedTools(), name) {
 		if c.ToolState(name) == "excluded" {
 			return rejectedByOwner(name), nil
 		}
-		return result("rejected", "tool "+rawStr(p.Tool)+" not served by this machine"), nil
+		return result("rejected", "tool "+rawStr(values["tool"])+" not served by this machine"), nil
 	}
 	if typ == CapBrowse {
+		p, _ := apiv3.DecodeActionParameters[apiv3.BrowseParameters](raw)
 		return c.runBrowseAction(o, name, p)
 	}
 	// Not a capability: the owner's answer to what the installation declares,
@@ -270,21 +264,24 @@ func (c *Connector) runDecodedAction(d decodedAction) (*ActionResult, error) {
 	oc := c.toolConf(name)
 	switch typ {
 	case CapLaunch:
-		return c.runLaunchAction(idStr, idNum, hasID, name, e, oc, o, p)
+		p, values := apiv3.DecodeActionParameters[apiv3.SpawnParameters](raw)
+		return c.runLaunchAction(idStr, idNum, hasID, name, e, oc, o, p, values)
 	case CapEffort:
+		p, _ := apiv3.DecodeActionParameters[apiv3.EffortParameters](raw)
 		return runEffortAction(name, o, p)
 	default:
-		return c.runTerminateAction(idStr, name, e, oc, o, p)
+		p, values := apiv3.DecodeActionParameters[apiv3.TerminateParameters](raw)
+		return c.runTerminateAction(idStr, name, e, oc, o, p, values)
 	}
 }
 
-func (c *Connector) runBrowseAction(o contract.Tool, name string, p ActionParameters) (*ActionResult, error) {
+func (c *Connector) runBrowseAction(o contract.Tool, name string, p apiv3.BrowseParameters) (*ActionResult, error) {
 	r := c.Rules()
 	e := contract.CapabilitiesOf(c.Machine, contract.LevelMachine, contract.ScopeMachine, r)[CapBrowse]
 	if _, ok := e.(contract.Yes); !ok {
 		return result("unsupported", reasonOf(e)), nil
 	}
-	if rawTruthy(p.Reread) && c.Reread(true) {
+	if p.Reread && c.Reread(true) {
 		if err := c.Declare(); err != nil {
 			return nil, err
 		}
@@ -304,7 +301,10 @@ func (c *Connector) runBrowseAction(o contract.Tool, name string, p ActionParame
 			return machine.BrowserApproved(path, declared, base)
 		}
 	}
-	path, _ := rawString(p.Path)
+	var path string
+	if p.Path != nil {
+		path = *p.Path
+	}
 	tree, err := c.Machine.(contract.Browses).Browse(path, r, judge)
 	if err != nil {
 		if res, ok := errorStatus(err); ok && res.Status == "rejected" {
@@ -351,13 +351,13 @@ func (c *Connector) validateLaunchModel(idStr, name, provider, model string, o c
 	return nil
 }
 
-func (c *Connector) runLaunchAction(idStr string, idNum int64, hasID bool, name string, e contract.State, oc *config.ToolConfig, o contract.Tool, p ActionParameters) (*ActionResult, error) {
+func (c *Connector) runLaunchAction(idStr string, idNum int64, hasID bool, name string, e contract.State, oc *config.ToolConfig, o contract.Tool, p apiv3.SpawnParameters, values map[string]json.RawMessage) (*ActionResult, error) {
 	path, fellBack, refusal, err := c.launchFolder(name, e, p)
 	if refusal != nil || err != nil {
 		return refusal, err
 	}
 	if path == "" {
-		return result("rejected", "repository "+rawStr(p.Repository)+" not allowed on this machine"), nil
+		return result("rejected", "repository "+rawStr(values["repository"])+" not allowed on this machine"), nil
 	}
 	env, args, rc, bin, errRes := launchOptionsFromConf(oc)
 	if errRes != nil {
@@ -367,26 +367,26 @@ func (c *Connector) runLaunchAction(idStr string, idNum int64, hasID bool, name 
 	// read it as an omission), checked again against the catalogue of
 	// the moment: Odea validated it at the request, the catalogue may
 	// have changed since (like the roots: at both ends).
-	provider := strings.TrimSpace(rawStrOrEmpty(p.Provider))
-	accountKey := strings.TrimSpace(rawStrOrEmpty(p.AccountKey))
-	accountType := strings.TrimSpace(rawStrOrEmpty(p.AccountType))
-	model := strings.TrimSpace(rawStrOrEmpty(p.Model))
+	provider := strings.TrimSpace(p.Provider)
+	accountKey := strings.TrimSpace(p.AccountKey)
+	accountType := strings.TrimSpace(p.AccountType)
+	model := strings.TrimSpace(textOf(p.Model))
 	if errRes := c.validateLaunchModel(idStr, name, provider, model, o); errRes != nil {
 		return errRes, nil
 	}
 	// no more spawn mode; that of an old server is ignored (the session
 	// starts as a full agent), and said in the log.
-	if m := ignoredMode(p); m != "" {
+	if m := ignoredMode(values["mode"]); m != "" {
 		c.Journal(fmt.Sprintf("action %s: mode %s ignored (launch modes have been removed: "+
 			"session starts as full agent)", idStr, m))
 	}
 	requested := contract.Launch{
-		Folder: path, Name: rawStrOrEmpty(p.Name), Instruction: launchInstruction(rawStrOrEmpty(p.Instruction), fellBack), Role: rawStrOrEmpty(p.Role),
-		Repository: strings.TrimSpace(rawStrOrEmpty(p.Repository)),
+		Folder: path, Name: textOf(p.Name), Instruction: launchInstruction(textOf(p.Instruction), fellBack), Role: textOf(p.Role),
+		Repository: strings.TrimSpace(textOf(p.Repository)),
 		Permission: c.LaunchPermission(name), RemoteControl: rc,
 		Env: env, Args: args, Binary: bin, Model: model,
-		Reasoning:       requestedReasoning(p),
-		Isolation:       requestedIsolation(p),
+		Reasoning:       requestedReasoning(p.Reasoning),
+		Isolation:       requestedIsolation(p.Isolation),
 		Thread:          positiveInt(p.ThreadID),
 		BriefMsg:        positiveInt(p.BriefMessageID),
 		Provider:        provider,
@@ -448,17 +448,17 @@ type wakeFailureDetails struct {
 	Repository string `json:"repository"`
 }
 
-func runEffortAction(name string, o contract.Tool, p ActionParameters) (*ActionResult, error) {
+func runEffortAction(name string, o contract.Tool, p apiv3.EffortParameters) (*ActionResult, error) {
 	// change on the fly the reasoning level of a living session — the
 	// tool key designates the target, like the terminate outside spawn.
 	// The capability being "oui" (checked above), the tool implements
 	// the operation; its *Refusal/*Fail (conversation not held, turn in
 	// flight, level refused by the engine) come up as refuse/echoue.
-	key, _ := rawString(p.SessionKey)
+	key := p.SessionKey
 	if key == "" {
 		return result("rejected", "missing session_key: action does not specify target session"), nil
 	}
-	level := requestedReasoning(p)
+	level := requestedReasoning(p.Reasoning)
 	if level == "" {
 		return result("rejected", "reasoning effort missing or malformed (one word: low, high, max…)"), nil
 	}
@@ -475,10 +475,10 @@ func runEffortAction(name string, o contract.Tool, p ActionParameters) (*ActionR
 	return result("done", "effort "+level+" set on "+key+" (effective on next turn)"), nil
 }
 
-func (c *Connector) runTerminateAction(idStr, name string, e contract.State, oc *config.ToolConfig, o contract.Tool, p ActionParameters) (*ActionResult, error) {
-	if rawStr(p.Mode) == ModeOutsideLaunch {
+func (c *Connector) runTerminateAction(idStr, name string, e contract.State, oc *config.ToolConfig, o contract.Tool, p apiv3.TerminateParameters, values map[string]json.RawMessage) (*ActionResult, error) {
+	if p.Mode == ModeOutsideLaunch {
 		yes, _ := e.(contract.Yes)
-		return c.terminateOutsideLaunch(idStr, p, name, o, yes)
+		return c.terminateOutsideLaunch(idStr, p, name, o, yes, rawStr(values["via"]))
 	}
 	detail, err := c.terminateAfterFlush(name, o.(contract.Terminates), p, oc)
 	if err != nil {
@@ -488,11 +488,11 @@ func (c *Connector) runTerminateAction(idStr, name string, e contract.State, oc 
 		return nil, err
 	}
 	if c.AfterTerminate != nil {
-		if key, ok := rawString(p.SessionKey); ok && key != "" {
+		if key := textOf(p.SessionKey); key != "" {
 			c.AfterTerminate(name, key, "fin rendue par l'action "+idStr)
 		}
 	}
 	res := result("done", detail)
-	res.Data = terminateResultData{Job: rawAny(p.Job)}
+	res.Data = terminateResultData{Job: rawAny(values["job"])}
 	return res, nil
 }

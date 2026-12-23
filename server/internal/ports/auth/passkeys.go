@@ -16,12 +16,12 @@ type PasskeyLoginFactor struct {
 }
 
 // AuthFactorAlertParams holds the fields recorded in ui_factor_alerts when a
-// user adds or removes an authentication factor.
+// user adds, removes or changes an authentication factor.
 type AuthFactorAlertParams struct {
 	UserID  int64
 	At      time.Time
-	Action  string
-	Kind    string
+	Action  domain.AuthFactorAction
+	Kind    domain.AuthFactorKind
 	Label   *string
 	IP      string
 	Origin  string

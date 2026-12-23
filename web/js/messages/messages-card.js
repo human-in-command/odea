@@ -1,13 +1,13 @@
 /*
  * Odea v2 — messages-card.js:
- * Message bubble rendering (`messageEl`), headers, announcements, read-only question options,
+ * Message bubble rendering (`messageEl`), headers, read-only question options,
  * reply excerpts, linked-document pills, delivery receipts, flippable summary cards, inline
  * file grids, standalone carrier capsules, and command evidence blocks.
  *
  * Native ES module, no build tool; wired by messages.js.
  */
 
-import { api, clear, doSessionName, errorBox, h, HUMAN_TYPE, identText, sessionAddress,
+import { doSessionName, h, HUMAN_TYPE, identText, sessionAddress,
   sessionStyle, tag, when } from '../core/core.js';
 import { formatAgentAddress } from '../participants/agent-address-pure.js';
 import { working } from '../activity/activity.js';
@@ -29,7 +29,6 @@ import { chevronDownIcon, chevronUpIcon, focusExpandIcon, openFocusSheet } from 
 import { questionOptionTexts, matchReplyOptions, isPureChoiceReply, pillDoc, evidenceEl, messageFilesEl, carrierCapsuleEl, requestOptionsEl, stakesEl } from './messages-card-parts.js';
 
 /** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3AgentIdentity} Apiv3AgentIdentity */
-/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3Announcement} Apiv3Announcement */
 /** @typedef {import('../events/events-shared-pure.js').ThreadLine} ThreadLine */
 
 /**
@@ -93,30 +92,11 @@ function titleExternal(e) {
 }
 
 /**
- * The `announcement` block of a request targeting the whole team, else null.
- * @param {CardMessage} m
- */
-export function announcementOf(m) {
-  return (m && m.request && m.request.announcement) || null;
-}
-
-/**
  * Is the request withdrawn by its author? The server's `removed_at` field.
  * @param {CardMessage} m
  */
 export function withdrawnOf(m) {
   return !!(m && m.removed_at);
-}
-
-/**
- * The text of the state of an announcement: "to take", or "taken by <name>".
- * @param {Apiv3Announcement | null | undefined} a
- */
-export function stateAnnouncement(a) {
-  if (!a || a.state !== 'taken') return tp('msg.to_take');
-  const who = /** @type {{ display_name?: string, session_id?: number | null, name?: string }} */ (a.taken_by || {});
-  const name = who.display_name || (who.session_id != null ? doSessionName(who) : who.name);
-  return tp('msg.taken_by', { nom: name || '?' });
 }
 
 /**
@@ -155,9 +135,7 @@ function msgHead(m, deleteBtn) {
         text: tp('msg.for_x', { nom: forName(m.for) }) }) : null,
       m.external && !human ? tag(tp('msg.external'), 'op externe', titleExternal(m.external)) : null,
       a && a.agent_type === 'guest' ? h('span', { class: 'msg-guest', text: tp('msg.guest'), title: tp('msg.guest_tip') }) : null,
-      m.kind === 'request' ? (announcementOf(m)
-        ? tag(tp(withdrawnOf(m) ? 'msg.announcement_withdrawn' : 'msg.announcement'), 'qtag annonce')
-        : tag(tp(withdrawnOf(m) ? 'msg.question_withdrawn' : 'msg.question'), 'qtag')) : null),
+      m.kind === 'request' ? tag(tp(withdrawnOf(m) ? 'msg.question_withdrawn' : 'msg.question'), 'qtag') : null),
     h('span', { class: 'msg-time', title: `#${m.id}`, text: when(m.created_at) }),
     deleteBtn || null);
 }
@@ -174,46 +152,6 @@ function replyLine(m, byId) {
   return h('div', { class: 'msg-reply', title: `#${m.reply_to}` }, tp('msg.reply_to'),
     h('strong', { text: authorName(t.author) }), tp('msg.colon'),
     h('span', { class: 'msg-reply-x', text: ex.length > 140 ? ex.slice(0, 139) + '…' : ex }));
-}
-
-/**
- * The announcement of a request to the whole team, with its take and release buttons.
- * @param {CardContext} ctx
- * @param {CardMessage} m
- */
-function announcementEl(ctx, m) {
-  const a = announcementOf(m);
-  if (!a) return null;
-  const team = (a.team && a.team.name) || tp('msg.the_team');
-  const status = h('div', { class: 'msg-announcement-stat' });
-  const action = (/** @type {string} */ filePath, /** @type {string} */ label) => {
-    const b = h('button', { class: 'btn small', type: 'button', text: label });
-    b.addEventListener('click', async () => {
-      b.disabled = true;
-      clear(status);
-      try {
-        // The action's announcement is nullable in the contract, while the message request declares
-        // it optional: left untyped until the two types agree.
-        const out = await api('POST', `/api/v3/ui/requests/${m.id}/${filePath}`);
-        const fresh = { ...m, request: m.request && { ...m.request, announcement: out.announcement } };
-        const msgsById = ctx.getMsgsById();
-        msgsById.set(m.id, fresh);
-        const old = document.querySelector(`.msg[data-mid="${m.id}"]`);
-        if (old) old.replaceWith(ctx.messageEl(fresh, msgsById));
-      } catch (e) {
-        b.disabled = false;
-        if (e.status !== 401) status.appendChild(errorBox(e));
-      }
-    });
-    return b;
-  };
-  const taken = a.state === 'taken';
-  return h('div', { class: 'msg-announcement' + (taken ? ' taken' : '') },
-    h('span', { class: 'msg-annonce-x' },
-      tp('msg.announcement_to_team', { equipe: team }),
-      h('strong', { text: stateAnnouncement(a) })),
-    !taken ? action('take', tp('msg.i_take')) : a.mine ? action('release', tp('msg.i_release')) : null,
-    status);
 }
 
 /**
@@ -548,7 +486,6 @@ function messageEl(ctx, m, byId, group, withdrawal) {
     useLargeLegacy ? attachmentEl(m) : null,
     cardBodyEl(ctx, m, carriedFiles, bodyText, flipEligible),
     useFilesBelow ? messageFilesEl(m, carriedFiles) : null,
-    announcementEl(ctx, m),
     requestOptionsEl(m, byId, ctx.refNodes),
     stakesEl(m),
     reactionsRow(m),
