@@ -2,7 +2,6 @@ package orchestration
 
 import (
 	"context"
-	"strings"
 	"time"
 
 	"odea/server/internal/app/shared"
@@ -27,15 +26,6 @@ func (s *Service) resolveHandoffOriginalContext(ctx context.Context, sess domain
 	loaded := shared.HandoffSources{Origin: s.stores.HandoffContext, Logger: s.logger}.
 		Load(ctx, shared.HandoffPredecessor{SessionID: sess.ID, AgentID: sess.AgentID, Role: sess.Role}, time.Time{})
 	return loaded.OriginalRole, loaded.OriginalBrief
-}
-
-func addOriginalHandoffContext(params map[string]any, role, brief string) {
-	if strings.TrimSpace(role) != "" {
-		params["original_role"] = strings.TrimSpace(role)
-	}
-	if strings.TrimSpace(brief) != "" {
-		params["original_brief"] = strings.TrimSpace(brief)
-	}
 }
 
 func buildSuccessorInstruction(

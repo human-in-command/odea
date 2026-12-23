@@ -93,37 +93,40 @@ func HandoffEventData(h Handoff, requester string, before, after HandoffSetup, c
 	return out
 }
 
+// handoffLine is what a stored line's data says of a handoff.
+type handoffLine struct {
+	Cause   InviteCause     `json:"cause"`
+	Handoff json.RawMessage `json:"handoff"`
+}
+
+// readHandoffLine reads a line's data field by field: a field of another type
+// is left empty.
+func readHandoffLine(data []byte) handoffLine {
+	var l handoffLine
+	_ = json.Unmarshal(data, &l)
+	return l
+}
+
 // IsHandoffLine reports whether the data of a system line is a handoff's.
-func IsHandoffLine(data map[string]any) bool {
-	return data["cause"] == string(InviteCauseHandoff)
+func IsHandoffLine(data []byte) bool {
+	return readHandoffLine(data).Cause == InviteCauseHandoff
 }
 
 // HandoffLineID is the handoff a line is about, 0 when the line does not say.
-func HandoffLineID(data map[string]any) int64 {
-	nested, _ := data["handoff"].(map[string]any)
-	switch v := nested["handoff_id"].(type) {
-	case float64:
-		return int64(v)
-	case int64:
-		return v
-	case int:
-		return int64(v)
-	case json.Number:
-		if n, err := v.Int64(); err == nil {
-			return n
-		}
+func HandoffLineID(data []byte) int64 {
+	var nested struct {
+		HandoffID float64 `json:"handoff_id"`
 	}
-	return 0
+	_ = json.Unmarshal(readHandoffLine(data).Handoff, &nested)
+	return int64(nested.HandoffID)
 }
 
 // SharedHandoffLine is the handoff line anyone in the thread reads: which session
 // handed off, its lifecycle stage and which session took over. It is an invited
 // event whose actor is Odea without a name, so nothing else of the line leaves.
-func SharedHandoffLine(data map[string]any) (content string, shared InvitedEvent) {
+func SharedHandoffLine(data []byte) (content string, shared InvitedEvent) {
 	var detail HandoffDetail
-	if raw, err := json.Marshal(data["handoff"]); err == nil {
-		_ = json.Unmarshal(raw, &detail)
-	}
+	_ = json.Unmarshal(readHandoffLine(data).Handoff, &detail)
 	kept := HandoffDetail{
 		Hibernated:           detail.Hibernated,
 		Predecessor:          detail.Predecessor,

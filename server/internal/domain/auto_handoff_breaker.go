@@ -26,6 +26,15 @@ func AutoHandoffBreakerTripped(abandonedAutoHandoffs int) bool {
 	return abandonedAutoHandoffs >= AutoHandoffMaxAbandons
 }
 
+// autoHandoffBreakerDetails is the record of an incident that suspends the
+// automatic handoffs of a session.
+type autoHandoffBreakerDetails struct {
+	AbandonedAuto int    `json:"abandoned_auto"`
+	Reason        string `json:"reason"`
+	SessionCode   string `json:"session_code"`
+	SessionID     int64  `json:"session_id"`
+}
+
 // BuildAutoHandoffBreakerIncident constructs the persisted incident emitted
 // when the automatic-succession circuit breaker suspends a session.
 func BuildAutoHandoffBreakerIncident(
@@ -36,11 +45,11 @@ func BuildAutoHandoffBreakerIncident(
 	now time.Time,
 ) ConnectorIncident {
 	msg := TruncateIncidentMessage(HandoffLineAutoSuspended(label, abandonedAutoHandoffs))
-	details, _ := json.Marshal(map[string]any{
-		"reason":         AutoHandoffBreakerIncidentReason,
-		"session_id":     sessionID,
-		"session_code":   strings.TrimSpace(sessionCode),
-		"abandoned_auto": abandonedAutoHandoffs,
+	details, _ := json.Marshal(autoHandoffBreakerDetails{
+		AbandonedAuto: abandonedAutoHandoffs,
+		Reason:        AutoHandoffBreakerIncidentReason,
+		SessionCode:   strings.TrimSpace(sessionCode),
+		SessionID:     sessionID,
 	})
 	ts := now.UTC()
 	return ConnectorIncident{
@@ -75,13 +84,15 @@ func LaunchActionDeclaredSession(actionResult []byte) string {
 	if len(trimmed) == 0 || trimmed[0] != '{' {
 		return ""
 	}
-	var res map[string]any
+	var res struct {
+		SessionID any `json:"session_id"`
+	}
 	dec := json.NewDecoder(bytes.NewReader(trimmed))
 	dec.UseNumber()
 	if err := dec.Decode(&res); err != nil {
 		return ""
 	}
-	switch v := res["session_id"].(type) {
+	switch v := res.SessionID.(type) {
 	case string:
 		return strings.TrimSpace(v)
 	case json.Number:
