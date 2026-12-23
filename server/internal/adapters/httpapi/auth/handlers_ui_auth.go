@@ -99,13 +99,7 @@ func (h *handler) handleUISetup(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	var body struct {
-		Login            string `json:"login"`
-		Email            string `json:"email"`
-		DisplayName      string `json:"display_name"`
-		OrganizationName string `json:"organization_name"`
-		PersonalCode     string `json:"personal_code"`
-	}
+	var body setupBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -153,10 +147,7 @@ func (h *handler) handleUILogin(w http.ResponseWriter, r *http.Request) {
 		))
 		return
 	}
-	var body struct {
-		Login string `json:"login"`
-		Code  string `json:"code"`
-	}
+	var body loginBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return

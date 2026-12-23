@@ -16,7 +16,13 @@ import (
 // custom x-* extensions intact. The request bodies of the areas switched to
 // generation are rewritten from the types their handlers decode.
 func RewriteOpenAPI(pkg *Package, prefix string, raw []byte) ([]byte, error) {
-	return rewriteOpenAPI(pkg, prefix, raw, repositoryRequests)
+	// The repository scope lists routes of the repository: another tree, such as
+	// a test fixture, has none of them.
+	var scope requestScope
+	if pkg.Types != nil && pkg.Types.Path() == repositoryHandlers {
+		scope = repositoryRequests
+	}
+	return rewriteOpenAPI(pkg, prefix, raw, scope)
 }
 
 func rewriteOpenAPI(pkg *Package, prefix string, raw []byte, scope requestScope) ([]byte, error) {
