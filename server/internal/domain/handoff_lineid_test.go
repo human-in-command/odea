@@ -21,7 +21,11 @@ func TestHandoffLineID(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if got := HandoffLineID(c.data); got != c.want {
+			raw, err := json.Marshal(c.data)
+			if err != nil {
+				t.Fatalf("marshal: %v", err)
+			}
+			if got := HandoffLineID(raw); got != c.want {
 				t.Errorf("HandoffLineID(%v) = %d, want %d", c.data, got, c.want)
 			}
 		})
@@ -42,11 +46,7 @@ func TestHandoffLineIDFromJSON(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			var m map[string]any
-			if err := json.Unmarshal([]byte(c.json), &m); err != nil {
-				t.Fatalf("unmarshal: %v", err)
-			}
-			if got := HandoffLineID(m); got != c.want {
+			if got := HandoffLineID([]byte(c.json)); got != c.want {
 				t.Errorf("HandoffLineID from %q = %d, want %d", c.json, got, c.want)
 			}
 		})

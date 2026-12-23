@@ -253,8 +253,12 @@ func (s *Service) loadReportableAction(ctx context.Context, actor domain.Actor, 
 	return existing, nil
 }
 
-func buildActionResultPayload(in ActionResultInput) (map[string]any, []byte, error) {
-	payload := make(map[string]any, len(in.Result)+2)
+// actionResultPayload is free by nature: each action type and connector version
+// reports its own keys, to which the server adds the detail and the error.
+type actionResultPayload = map[string]any
+
+func buildActionResultPayload(in ActionResultInput) (actionResultPayload, []byte, error) {
+	payload := make(actionResultPayload, len(in.Result)+2)
 	for k, v := range in.Result {
 		payload[k] = v
 	}
@@ -276,7 +280,7 @@ type postedActionFailure struct {
 	msgID    int64
 }
 
-func (s *Service) completeActionResultTx(ctx context.Context, existing domain.Action, state string, rawResult []byte, in ActionResultInput, payload map[string]any, now time.Time) (domain.Action, []postedActionFailure, error) {
+func (s *Service) completeActionResultTx(ctx context.Context, existing domain.Action, state string, rawResult []byte, in ActionResultInput, payload actionResultPayload, now time.Time) (domain.Action, []postedActionFailure, error) {
 	var updated domain.Action
 	var postedFailures []postedActionFailure
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
@@ -291,7 +295,7 @@ func (s *Service) completeActionResultTx(ctx context.Context, existing domain.Ac
 	return updated, postedFailures, nil
 }
 
-func (s *Service) completeActionResultInTx(txCtx context.Context, existing domain.Action, state string, rawResult []byte, in ActionResultInput, payload map[string]any, now time.Time) (domain.Action, []postedActionFailure, error) {
+func (s *Service) completeActionResultInTx(txCtx context.Context, existing domain.Action, state string, rawResult []byte, in ActionResultInput, payload actionResultPayload, now time.Time) (domain.Action, []postedActionFailure, error) {
 	termEndReason, err := s.validatedTerminateEndReason(existing, state)
 	if err != nil {
 		return domain.Action{}, nil, err
@@ -335,7 +339,7 @@ func (s *Service) applyConfirmedSessionEffortInTx(txCtx context.Context, updated
 	return s.stores.SessionMetadata.UpdateSessionReasoning(txCtx, *updated.TargetSessionID, p.Reasoning, now)
 }
 
-func (s *Service) postSpawnFailureMessagesInTx(txCtx context.Context, updated domain.Action, in ActionResultInput, payload map[string]any, now time.Time) ([]postedActionFailure, error) {
+func (s *Service) postSpawnFailureMessagesInTx(txCtx context.Context, updated domain.Action, in ActionResultInput, payload actionResultPayload, now time.Time) ([]postedActionFailure, error) {
 	// Echo spawn failures/rejections into the target and origin threads on
 	// the first transition into a terminal failure state so callers and
 	// humans see the failure live in context.
@@ -395,7 +399,7 @@ func (s *Service) publishPostedActionFailures(ctx context.Context, updated domai
 // attachSpawnedSessionByKeyAfterResult handles the race where the spawned
 // session declared itself before actions/{id}/result arrived: auto-join it
 // immediately by session_key.
-func (s *Service) attachSpawnedSessionByKeyAfterResult(ctx context.Context, actor domain.Actor, updated domain.Action, payload map[string]any) domain.Action {
+func (s *Service) attachSpawnedSessionByKeyAfterResult(ctx context.Context, actor domain.Actor, updated domain.Action, payload actionResultPayload) domain.Action {
 	if !isSpawnActionType(updated.Type) || updated.State != domain.ActionStateDone || updated.TargetSessionID != nil {
 		return updated
 	}

@@ -73,9 +73,7 @@ func (r *UIRepo) CreateOrganizationTx(ctx context.Context, p uiports.CreateOrgan
 			return fmt.Errorf("insert default team: %w", err)
 		}
 		uid := p.ActorUserID
-		if err := r.insertInvitationAuditLog(txCtx, p.Now, &uid, "organization.create", "organization", &out.OrgID, map[string]any{
-			"name": p.Name,
-		}); err != nil {
+		if err := r.insertInvitationAuditLog(txCtx, p.Now, &uid, "organization.create", "organization", &out.OrgID, nameDetails{Name: p.Name}); err != nil {
 			return fmt.Errorf("audit organization.create: %w", err)
 		}
 		return nil
@@ -102,10 +100,7 @@ func (r *UIRepo) RenameOrganizationTx(ctx context.Context, p uiports.RenameOrgan
 		}
 		uid := p.ActorUserID
 		oid := p.OrgID
-		if err := r.insertInvitationAuditLog(txCtx, p.Now, &uid, "organization.rename", "organization", &oid, map[string]any{
-			"before": p.OldName,
-			"after":  p.NewName,
-		}); err != nil {
+		if err := r.insertInvitationAuditLog(txCtx, p.Now, &uid, "organization.rename", "organization", &oid, renameDetails{After: p.NewName, Before: p.OldName}); err != nil {
 			return fmt.Errorf("audit organization.rename: %w", err)
 		}
 		return nil
@@ -136,13 +131,9 @@ func (r *UIRepo) CreateInvitationTx(ctx context.Context, p uiports.CreateInvitat
 			return fmt.Errorf("insert invitation: %w", err)
 		}
 		uid := p.ActorUserID
-		if err := r.insertInvitationAuditLog(txCtx, p.Now, &uid, "invitation.create", "invitation", &invID, map[string]any{
-			"organization_id": p.OrgID,
-			"role":            p.Role,
-			"team_id":         p.TeamID,
-			"label":           nullableStringPtrValue(p.Label),
-			"email":           nullableStringPtrValue(p.Email),
-			"expires_at":      p.ExpiresAt.Format(time.RFC3339Nano),
+		if err := r.insertInvitationAuditLog(txCtx, p.Now, &uid, "invitation.create", "invitation", &invID, invitationCreateDetails{
+			Email: p.Email, ExpiresAt: p.ExpiresAt.Format(time.RFC3339Nano), Label: p.Label,
+			OrganizationID: p.OrgID, Role: p.Role, TeamID: p.TeamID,
 		}); err != nil {
 			return fmt.Errorf("audit invitation.create: %w", err)
 		}
@@ -182,9 +173,7 @@ func (r *UIRepo) RevokeInvitationTx(
 		}
 		uid := actorUserID
 		id := invID
-		if err := r.insertInvitationAuditLog(txCtx, now, &uid, "invitation.revoke", "invitation", &id, map[string]any{
-			"organization_id": orgID,
-		}); err != nil {
+		if err := r.insertInvitationAuditLog(txCtx, now, &uid, "invitation.revoke", "invitation", &id, organizationDetails{OrganizationID: orgID}); err != nil {
 			return fmt.Errorf("audit invitation.revoke: %w", err)
 		}
 		return nil
@@ -218,10 +207,7 @@ func (r *UIRepo) CreateTeamTx(ctx context.Context, p uiports.CreateTeamTxParams)
 			return fmt.Errorf("add team creator: %w", err)
 		}
 		uid := p.ActorUserID
-		if err := r.insertInvitationAuditLog(txCtx, p.Now, &uid, "team.create", "team", &teamID, map[string]any{
-			"organization_id": p.OrgID,
-			"name":            p.Name,
-		}); err != nil {
+		if err := r.insertInvitationAuditLog(txCtx, p.Now, &uid, "team.create", "team", &teamID, teamDetails{Name: p.Name, OrganizationID: p.OrgID}); err != nil {
 			return fmt.Errorf("audit team.create: %w", err)
 		}
 		return nil
@@ -287,20 +273,10 @@ func (r *UIRepo) DeleteTeamTx(ctx context.Context, teamID, orgID, actorUserID in
 		}
 		uid := actorUserID
 		id := teamID
-		if err := r.insertInvitationAuditLog(txCtx, now, &uid, "team.delete", "team", &id, map[string]any{
-			"organization_id": orgID,
-			"name":            teamName,
-		}); err != nil {
+		if err := r.insertInvitationAuditLog(txCtx, now, &uid, "team.delete", "team", &id, teamDetails{Name: teamName, OrganizationID: orgID}); err != nil {
 			return fmt.Errorf("audit team.delete: %w", err)
 		}
 		return nil
 	})
 	return out, err
-}
-
-func nullableStringPtrValue(s *string) any {
-	if s == nil {
-		return nil
-	}
-	return *s
 }

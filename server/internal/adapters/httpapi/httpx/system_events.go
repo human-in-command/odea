@@ -8,8 +8,11 @@ import (
 	"odea/server/internal/domain"
 )
 
-// EventData is the wire payload of a system event: the typed JSON of its event.
-type EventData map[string]any
+// EventData is the data of a system event between its decoding and its serving:
+// the masks and the session names walk it whole, and an event this server does
+// not know keeps the shape it was stored with, so no struct holds it. What is
+// served is typed by event name (ServedEventData).
+type EventData = domain.LineFields
 
 // NormalizeSystemEvent prepares the (event, event_data) pair of a system message
 // returned by the v3 messages endpoint: the typed event, as the screens read it.
@@ -25,7 +28,7 @@ func NormalizeSystemEvent(event string, rawEventData any, content string, caused
 	}
 
 	var rawBytes json.RawMessage
-	stored, _ := rawEventData.(map[string]any)
+	stored, _ := rawEventData.(EventData)
 	if len(stored) > 0 {
 		if b, err := json.Marshal(stored); err == nil {
 			rawBytes = b

@@ -80,8 +80,12 @@ func TestHandoffKeepsTheLevelOfTheLaunch(t *testing.T) {
 	if first.Level != "expert" || rankOf(first) != domain.ExpertRank {
 		t.Fatalf("first relay: level %q, model %q (rank %d), want expert", first.Level, first.Model, rankOf(first))
 	}
-	next := map[string]any{"tool": first.Tool, "model": first.Model}
-	applyHandoffOptionalParams(next, first, 0)
+	launch := successorLaunchParams{Tool: first.Tool, Model: &first.Model}
+	applyHandoffOptionalParams(&launch, first, 0)
+	var next map[string]any
+	if raw, err := json.Marshal(launch); err != nil || json.Unmarshal(raw, &next) != nil {
+		t.Fatalf("launch parameters: %v", err)
+	}
 	repo.model, repo.reasoning, repo.spawn = first.Model, first.Reasoning, launchedAs(t, next)
 	second := prepare(RequestHandoffInput{})
 	if second.Level != "expert" || rankOf(second) != domain.ExpertRank {

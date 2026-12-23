@@ -5,11 +5,11 @@ import (
 	"time"
 )
 
-// ChoiceOfMap reads who chose a launch's tool and model from parameters already
-// decoded: Odea only when the field says so, the requester otherwise (older
-// parameters carry no field).
-func ChoiceOfMap(params map[string]any) string {
-	if c, _ := params["choice"].(string); c == ChoiceOdea {
+// ChoiceOf reads who chose a launch's tool and model from the recorded choice:
+// Odea only when it says so, the requester otherwise (older parameters carry
+// none).
+func ChoiceOf(recorded string) string {
+	if recorded == ChoiceOdea {
 		return ChoiceOdea
 	}
 	return ChoiceRequester

@@ -119,7 +119,7 @@ func (h *Handler) nameSystemSessions(ctx context.Context, threadID int64, sessio
 		if items[i].Kind != domain.MessageKindSystem {
 			continue
 		}
-		var data map[string]any
+		var data domain.LineFields
 		if json.Unmarshal(items[i].EventData, &data) != nil {
 			continue
 		}

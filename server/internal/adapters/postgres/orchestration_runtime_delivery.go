@@ -472,11 +472,7 @@ func (r *OrchestrationRepo) CompleteOpenCompactionsForSession(
 	now time.Time,
 ) ([]int64, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	resJSON, _ := json.Marshal(map[string]any{
-		"observed":       "metrics",
-		"context_before": contextBefore,
-		"context_after":  contextAfter,
-	})
+	resJSON, _ := json.Marshal(compactionResult{ContextAfter: contextAfter, ContextBefore: contextBefore, Observed: "metrics"})
 	rows, err := q.Query(ctx, `
 		UPDATE actions
 		SET state = 'done',
