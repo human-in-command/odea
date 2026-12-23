@@ -307,6 +307,20 @@ cas('network-style.js: dynamic art direction (g, i, j only) and discarded tracks
   }
 });
 
+const INDEX = readFileSync(STATIC + 'index.html', 'utf8');
+
+cas('the page shows its loading notice before any module runs', () => {
+  const boot = /<div class="boot" id="boot"[^>]*>[\s\S]*?<\/div>/.exec(INDEX);
+  assert.ok(boot, '#boot in index.html');
+  assert.ok(!boot[0].includes('hidden'), 'visible from the first paint');
+  assert.ok(boot[0].includes('Chargement…') && boot[0].includes('Loading…'));
+});
+
+cas('reduced motion keeps the wait before the retry link of the start', () => {
+  assert.match(CSS, /\.boot-retry \{[^}]*animation: boot-retry-wait 0s 15s backwards !important;/);
+  assert.match(CSS, /\.boot-failure \.boot-retry \{ animation: none !important; \}/);
+});
+
 cas('pre-render boot script reads the same keys and sets the same attributes', () => {
   const src = readFileSync(STATIC + 'js/theme-boot.js', 'utf8');
   assert.ok(src.includes(`'${P.KEY}'`), 'clé de stockage thème');
@@ -317,7 +331,7 @@ cas('pre-render boot script reads the same keys and sets the same attributes', (
   assert.ok(src.includes('dataset.style3d'), 'attribut data-style3d');
   assert.ok(src.includes('prefers-color-scheme: light'), 'préférence système');
   assert.ok(!/\bexport\b|\bimport\b/.test(src), 'script classique (exécuté avant le premier rendu)');
-  const html = readFileSync(STATIC + 'index.html', 'utf8');
+  const html = INDEX;
   const iCss = html.indexOf('/static/odea.css'); const iAvant = html.indexOf('/static/js/theme-boot.js');
   const iBody = html.indexOf('<body');
   assert.ok(iAvant > iCss && iAvant < iBody, 'dans <head>, après la feuille');
