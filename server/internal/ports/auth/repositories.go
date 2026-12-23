@@ -34,6 +34,13 @@ type Sessions interface {
 	RecordUILogin(ctx context.Context, userID *int64, ok bool, ip, origin, browser, method string) error
 }
 
+// CodeChange closes what a new personal code leaves behind.
+type CodeChange interface {
+	// KeepOnlyUISession deletes every browser session of userID except the one
+	// with tokenHash, and clears its short-code mark.
+	KeepOnlyUISession(ctx context.Context, userID int64, tokenHash string) error
+}
+
 // EmailAuth provides case-insensitive user lookup by email address.
 type EmailAuth interface {
 	GetUserByEmail(ctx context.Context, email string) (domain.User, error)

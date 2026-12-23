@@ -8538,6 +8538,33 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/account/code:
+    post:
+      operationId: post_ui_account_code
+      summary: Change your own personal code (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountCodeBody'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthUiCodeChangeResponseJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/actions/{action_id}/close:
     post:
       operationId: post_ui_actions_action_id_close
@@ -21622,6 +21649,20 @@ components:
       required:
         - code
       title: CodeBody
+    AccountCodeBody:
+      type: object
+      title: AccountCodeBody
+      additionalProperties: false
+      required:
+        - current_code
+        - new_code
+      properties:
+        current_code:
+          type: string
+          title: Current Code
+        new_code:
+          type: string
+          title: New Code
     AttachDeckBody:
       type: object
       title: AttachDeckBody
@@ -34965,6 +35006,13 @@ components:
           type: boolean
         ui_telemetry_24h:
           type: integer
+    AuthUiCodeChangeResponseJSON:
+      type: object
+      required:
+        - changed
+      properties:
+        changed:
+          type: boolean
     AuthUiLoginResponseJSON:
       type: object
       required:

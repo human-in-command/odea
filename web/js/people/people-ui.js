@@ -7,7 +7,7 @@
  */
 
 import { $, api, call, clear, errorBox, h, tag, when } from '../core/core.js';
-import { CODE_MAX, codeMatches } from '../admin/logins-pure.js';
+import { codeMatches } from '../admin/logins-pure.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { t } from '../i18n/i18n.js';
 
@@ -191,14 +191,12 @@ export function openInvitation(code, connected, done, cancel) {
     autocomplete: 'new-password',
     autocapitalize: 'none',
     spellcheck: 'false',
-    maxlength: String(CODE_MAX),
   });
   const p2 = field('inv-p2', tp('arrive.p2'), {
     type: 'password',
     autocomplete: 'new-password',
     autocapitalize: 'none',
     spellcheck: 'false',
-    maxlength: String(CODE_MAX),
   });
   const created = h('div', { class: 'pp-creation' }, address, name.el, p1.el, p2.el);
   let withAccount = !!connected;
@@ -236,7 +234,7 @@ export function openInvitation(code, connected, done, cancel) {
     let body;
     if (withAccount) body = { code: c.input.value, as_current_user: true };
     else {
-      if (!codeMatches(p1.input.value)) { error(tp('arrive.p_short')); p1.input.focus(); return; }
+      if (!codeMatches(p1.input.value)) { error(tp('arrive.p_length')); p1.input.focus(); return; }
       if (p1.input.value !== p2.input.value) { error(tp('arrive.p_differ')); p2.input.focus(); return; }
       body = { code: c.input.value, display_name: name.input.value.trim() || null, personal_code: p1.input.value };
     }

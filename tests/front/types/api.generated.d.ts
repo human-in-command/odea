@@ -4852,6 +4852,11 @@ export interface AuthTechnicalTelemetryJSON {
   db_ok: boolean;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/auth.uiCodeChangeResponseJSON */
+export interface AuthUiCodeChangeResponseJSON {
+  changed: boolean;
+}
+
 /** Go: odea/server/internal/adapters/httpapi/auth.uiLoginResponseJSON */
 export interface AuthUiLoginResponseJSON {
   user: AuthUiUserJSON;
@@ -10747,6 +10752,7 @@ export interface Routes {
   'POST /api/v3/threads/{thread_id}/secrets/{secret_id}/claim': ContentClaimSecretResponse;
   'POST /api/v3/threads/{thread_id}/sessions': Apiv3LaunchResult;
   'POST /api/v3/threads/{thread_id}/wakeups': Apiv3CreateWakeupResponse;
+  'POST /api/v3/ui/account/code': AuthUiCodeChangeResponseJSON;
   'POST /api/v3/ui/actions/{action_id}/close': UiCloseActionResponse | UiCloseActionSeenResponse;
   'POST /api/v3/ui/answer': UiQuestionAnswerJSON;
   'POST /api/v3/ui/auth-factors/alerts/{alert_id}/seen': AuthPasskeyAlertSeenJSON;
