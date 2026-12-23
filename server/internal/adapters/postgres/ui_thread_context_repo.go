@@ -12,8 +12,10 @@ import (
 
 var _ uiports.UIThreadContextRepository = (*UIRepo)(nil)
 
-func (r *UIRepo) ListThreadSessionProjectRows(ctx context.Context, threadIDs []int64) ([]uiports.ThreadSessionProjectRow, error) {
-	rows, err := r.q(ctx).Query(ctx, `
+// ThreadSessionProjectRowsSQL returns, for the given threads, each session that takes
+// part, wrote a message or created the thread, with its project fields. Its read of
+// messages is served by ix_messages_thread_authors alone (000085).
+const ThreadSessionProjectRowsSQL = `
 		WITH src AS (
 		    SELECT tp.thread_id AS tid, tp.session_id AS sid, (s.ended_at IS NULL) AS is_current
 		    FROM thread_participants tp
@@ -33,11 +35,14 @@ func (r *UIRepo) ListThreadSessionProjectRows(ctx context.Context, threadIDs []i
 		    FROM src
 		    GROUP BY tid, sid
 		)
-		SELECT dedup.tid, dedup.is_current, spa.agent_type = 'human', `+sessionProjectColumnsSQL+`
+		SELECT dedup.tid, dedup.is_current, spa.agent_type = 'human', ` + sessionProjectColumnsSQL + `
 		FROM dedup
 		JOIN sessions s ON s.id = dedup.sid
-		`+sessionProjectJoinsSQL+`
-	`, threadIDs)
+		` + sessionProjectJoinsSQL + `
+	`
+
+func (r *UIRepo) ListThreadSessionProjectRows(ctx context.Context, threadIDs []int64) ([]uiports.ThreadSessionProjectRow, error) {
+	rows, err := r.q(ctx).Query(ctx, ThreadSessionProjectRowsSQL, threadIDs)
 	if err != nil {
 		return nil, fmt.Errorf("list thread session project rows: %w", err)
 	}
