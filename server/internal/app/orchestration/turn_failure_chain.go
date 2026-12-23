@@ -145,9 +145,15 @@ func (s *Service) refusedSubscription(
 		}
 	}
 	if failedAccID != nil {
-		// Text only: the parameters name the subscription when this read fails.
-		accounts, err := s.stores.ToolAccounts.ListToolAccountsByOwner(txCtx, reqActor.UserID)
-		if err != nil {
+		// Text only: the parameters name the subscription when this read fails. It
+		// runs in its own savepoint, since a failed statement would otherwise abort
+		// the transaction that launches the retry.
+		var accounts []domain.ToolAccount
+		if err := s.tx.WithinTx(txCtx, func(readCtx context.Context) error {
+			var readErr error
+			accounts, readErr = s.stores.ToolAccounts.ListToolAccountsByOwner(readCtx, reqActor.UserID)
+			return readErr
+		}); err != nil {
 			s.warnRead("tool accounts", deref(failedAct.TargetSessionID), err)
 		}
 		for i := range accounts {
