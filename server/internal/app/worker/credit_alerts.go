@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	orchestrationapp "odea/server/internal/app/orchestration"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	workerports "odea/server/internal/ports/worker"
@@ -236,114 +235,35 @@ func (s *Service) claimCreditResetWakeSlot(ctx context.Context, ownerID, machine
 	return true
 }
 
-func installationHasHealthyProvider(inst domain.Installation, accounts []domain.ToolAccount, failingProviders map[string]time.Time) bool {
-	if len(failingProviders) == 0 {
-		return true
-	}
-	accByID := make(map[int64]string, len(accounts))
-	for _, acc := range accounts {
-		accByID[acc.ID] = strings.ToLower(strings.TrimSpace(acc.Provider))
-	}
-	checked := false
-	for _, ia := range inst.Accounts {
-		prov := accByID[ia.ToolAccountID]
-		if prov == "" {
-			continue
-		}
-		checked = true
-		if _, failing := failingProviders[prov]; !failing {
-			return true
-		}
-	}
-	if inst.ToolAccountID != nil {
-		if prov := accByID[*inst.ToolAccountID]; prov != "" {
-			checked = true
-			if _, failing := failingProviders[prov]; !failing {
-				return true
-			}
-		}
-	}
-	if checked {
-		return false
-	}
-	_, failing := failingProviders[domain.InstallationProvider(inst, accounts)]
-	return !failing
-}
-
-func pickFailoverTarget(
-	arbiter domain.Arbiter,
-	catalog []domain.AvailableModel,
-	quotaAccounts map[string]domain.QuotaAccount,
-	quotasByProv map[string][]domain.QuotaWindow,
-	lastSwitchByProv map[string]time.Time,
-	installations []domain.Installation,
-	accounts []domain.ToolAccount,
-	machineID int64,
-	excludedProvider, currentTool string,
-	rank int,
-	cause domain.UnavailableCause,
-	failingProviders map[string]time.Time,
-	now time.Time,
-) (*domain.Installation, domain.AvailableModel) {
-	instByTool := make(map[string]*domain.Installation)
-	for i := range installations {
-		inst := installations[i]
-		if inst.MachineID != machineID {
-			continue
-		}
-		if orchestrationapp.IsSyntheticInstallation(inst) || orchestrationapp.IsInstallationNotSpawnable(inst, nil) {
-			continue
-		}
-		if !installationHasHealthyProvider(inst, accounts, failingProviders) {
-			continue
-		}
-		instByTool[inst.Tool] = &installations[i]
-	}
-
-	exclProv := strings.ToLower(strings.TrimSpace(excludedProvider))
-	var available []domain.AvailableModel
-	for _, m := range catalog {
-		modelProv := strings.ToLower(strings.TrimSpace(m.Account))
-		if modelProv == exclProv {
-			continue
-		}
-		if strings.EqualFold(m.Tool, currentTool) && (!installationRunsParallel(instByTool[m.Tool]) || modelProv == "") {
-			continue
-		}
-		if _, failing := failingProviders[modelProv]; failing {
-			continue
-		}
-		if instByTool[m.Tool] == nil {
-			continue
-		}
-		available = append(available, m)
-	}
-
-	choice := arbiter.ChooseCreditSwitchTarget(available, quotaAccounts, quotasByProv, lastSwitchByProv, rank, cause, now)
-	if choice == nil {
-		return nil, domain.AvailableModel{}
-	}
-	return instByTool[choice.Model.Tool], choice.Model
-}
-
 // creditFailoverInputs holds the inputs loaded for one owner's credit
 // failover evaluation. A nil result with a nil error means there is nothing
 // to evaluate for this owner.
 type creditFailoverInputs struct {
-	accounts         []domain.ToolAccount
-	quotas           []domain.QuotaWindow
-	suspensions      map[string]time.Time
-	failingProviders map[string]time.Time
-	sessions         []workerports.CreditSession
-	heldMessages     map[int64]workerports.HeldMessages
-	autoSwitch       bool
-	installations    []domain.Installation
-	choices          []domain.LevelModelChoice
-	overrides        []domain.UserLevelOverride
-	presences        map[int64]ports.SessionPresence
-	accountByID      map[int64]domain.ToolAccount
-	quotasByProv     map[string][]domain.QuotaWindow
-	manualOnly       map[string]bool
+	accounts      []domain.ToolAccount
+	quotas        []domain.QuotaWindow
+	board         domain.CreditBoard
+	sessions      []workerports.CreditSession
+	heldMessages  map[int64]workerports.HeldMessages
+	autoSwitch    bool
+	installations []domain.Installation
+	choices       []domain.LevelModelChoice
+	overrides     []domain.UserLevelOverride
+	presences     map[int64]ports.SessionPresence
+}
+
+// sessionCredit names the tool a session runs and the account, or the provider,
+// its credit is judged on.
+func (in *creditFailoverInputs) sessionCredit(sess workerports.CreditSession) (string, domain.SessionCreditAccount) {
+	tool := domain.InferSessionTool(sess.Adapter, sess.AgentType)
+	facts := domain.CreditSession{
+		ToolAccountID:  sess.ToolAccountID,
+		InstallationID: sess.InstallationID,
+		MachineID:      sess.MachineID,
+		Tool:           tool,
+		Model:          sess.Model,
+	}
+	provider := domain.SessionCreditProvider(facts, in.installations, in.accounts)
+	return tool, domain.ResolveSessionCreditAccount(facts, provider, in.installations, in.accounts)
 }
 
 // loadCreditFailoverInputs loads accounts, quotas, sessions and related
@@ -358,20 +278,19 @@ func (s *Service) loadCreditFailoverInputs(ctx context.Context, ownerID int64, n
 		return nil, err
 	}
 	quotas = append(quotas, domain.BackoffQuotaWindows(accounts, now)...)
-	suspensions := domain.SwitchingSuspensions(accounts)
 	launchOutcomes, err := s.stores.CreditRead.ListRecentProviderLaunchOutcomes(ctx, ownerID, now.Add(-domain.LaunchFailureWindow))
 	if err != nil {
 		return nil, err
 	}
-	failingProviders := domain.ProviderRepeatedLaunchFailures(launchOutcomes, now)
-	if len(quotas) == 0 && len(suspensions) == 0 && len(failingProviders) == 0 {
+	board := domain.NewCreditBoard(accounts, quotas, launchOutcomes, now)
+	if board.Quiet() {
 		return nil, nil
 	}
 	sessions, err := s.stores.CreditRead.ListOpenCreditSessions(ctx, ownerID, now.Add(-domain.ChainAliveMaxAge))
 	if err != nil || len(sessions) == 0 {
 		return nil, err
 	}
-	heldMessages, err := s.loadCreditHeldMessages(ctx, ownerID, suspensions, now)
+	heldMessages, err := s.loadCreditHeldMessages(ctx, ownerID, board, now)
 	if err != nil {
 		return nil, err
 	}
@@ -391,37 +310,30 @@ func (s *Service) loadCreditFailoverInputs(ctx context.Context, ownerID int64, n
 	if err != nil {
 		return nil, err
 	}
-	accountByID, manualOnly, quotasByProv := creditAccountIndexes(accounts, quotas)
 	return &creditFailoverInputs{
-		accounts:         accounts,
-		quotas:           quotas,
-		suspensions:      suspensions,
-		failingProviders: failingProviders,
-		sessions:         sessions,
-		heldMessages:     heldMessages,
-		autoSwitch:       autoSwitch,
-		installations:    installations,
-		choices:          choices,
-		overrides:        overrides,
-		presences:        s.creditSessionPresences(ctx, sessions),
-		accountByID:      accountByID,
-		quotasByProv:     quotasByProv,
-		manualOnly:       manualOnly,
+		accounts:      accounts,
+		quotas:        quotas,
+		board:         board,
+		sessions:      sessions,
+		heldMessages:  heldMessages,
+		autoSwitch:    autoSwitch,
+		installations: installations,
+		choices:       choices,
+		overrides:     overrides,
+		presences:     s.creditSessionPresences(ctx, sessions),
 	}, nil
 }
 
 // loadCreditHeldMessages loads held messages since the earliest suspension.
-func (s *Service) loadCreditHeldMessages(ctx context.Context, ownerID int64, suspensions map[string]time.Time, now time.Time) (map[int64]workerports.HeldMessages, error) {
-	if len(suspensions) == 0 {
+func (s *Service) loadCreditHeldMessages(ctx context.Context, ownerID int64, board domain.CreditBoard, now time.Time) (map[int64]workerports.HeldMessages, error) {
+	since := board.EarliestSuspension()
+	if since == nil {
 		return nil, nil
 	}
-	since := now
-	for _, at := range suspensions {
-		if at.Before(since) {
-			since = at
-		}
+	if since.After(now) {
+		since = &now
 	}
-	return s.stores.CreditRead.ListHeldMessages(ctx, ownerID, since)
+	return s.stores.CreditRead.ListHeldMessages(ctx, ownerID, *since)
 }
 
 // creditSessionPresences fetches ephemeral presence for all open sessions.
@@ -440,28 +352,6 @@ func (s *Service) creditSessionPresences(ctx context.Context, sessions []workerp
 	return presences
 }
 
-// creditAccountIndexes maps accounts by ID, manual-only providers, and quotas
-// by provider.
-func creditAccountIndexes(accounts []domain.ToolAccount, quotas []domain.QuotaWindow) (map[int64]domain.ToolAccount, map[string]bool, map[string][]domain.QuotaWindow) {
-	accountByID := make(map[int64]domain.ToolAccount, len(accounts))
-	manualOnly := make(map[string]bool)
-	for _, acc := range accounts {
-		accountByID[acc.ID] = acc
-		if acc.ManualOnly {
-			manualOnly[acc.Provider] = true
-		}
-	}
-	quotasByProv := make(map[string][]domain.QuotaWindow)
-	for _, qw := range quotas {
-		acc, ok := accountByID[qw.ToolAccountID]
-		if !ok {
-			continue
-		}
-		quotasByProv[acc.Provider] = append(quotasByProv[acc.Provider], qw)
-	}
-	return accountByID, manualOnly, quotasByProv
-}
-
 // wakeCreditResetMachines wakes machines whose credit-paused sessions had an
 // exhausted window pass resets_at + CreditResetWakeDelay and are unblocked.
 func (s *Service) wakeCreditResetMachines(ctx context.Context, ownerID int64, inputs *creditFailoverInputs, now time.Time) (int, []pendingMachineEvent) {
@@ -472,20 +362,13 @@ func (s *Service) wakeCreditResetMachines(ctx context.Context, ownerID int64, in
 		if wokenMachines[sess.MachineID] {
 			continue
 		}
-		tool := domain.InferSessionTool(sess.Adapter, sess.AgentType)
-		prov := orchestrationapp.ResolveSessionCreditProvider(
-			orchestrationapp.CreditSessionProviderInput{
-				ToolAccountID: sess.ToolAccountID,
-				Model:         sess.Model,
-				MachineID:     sess.MachineID,
-			},
-			tool, inputs.installations, inputs.accounts, inputs.accountByID,
-		)
+		tool, account := inputs.sessionCredit(sess)
+		prov := account.Provider
 		if prov == "" {
 			continue
 		}
 		scopes := domain.ScopesForModel(tool, sess.Model, prov)
-		windows := inputs.quotasByProv[prov]
+		windows := inputs.board.StateOf(account).Windows
 		if domain.CreditExhausted(windows, scopes, now) != nil {
 			continue
 		}
@@ -561,11 +444,4 @@ func (s *Service) buildCreditSwitchParams(ctx context.Context, c creditBlockedSe
 		paramsMap["thread_id"] = *c.sess.LaunchOriginThreadID
 	}
 	return paramsMap, note
-}
-
-// installationRunsParallel reports whether the installation runs several accounts
-// at once (see domain.ParallelAccountsOfInstallation). No installation is one
-// account at a time.
-func installationRunsParallel(inst *domain.Installation) bool {
-	return inst != nil && domain.ParallelAccountsOfInstallation(*inst) == domain.ParallelAccountsYes
 }

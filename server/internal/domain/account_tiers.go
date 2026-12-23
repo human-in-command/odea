@@ -485,16 +485,20 @@ func LocalUnavailableOf(installations []Installation, accounts []ToolAccount, ac
 func QuotaPausedProviders(accounts []ToolAccount, now time.Time) map[string]bool {
 	out := make(map[string]bool)
 	for _, acc := range accounts {
-		if EffectiveAccountBillingTier(acc) != BillingTierFree {
-			continue
-		}
-		if hasActiveQuotaBackoff(acc.Capabilities, now) || TrialHeld(acc.Capabilities, now) {
+		if accountQuotaPaused(acc, now) {
 			if prov := strings.ToLower(strings.TrimSpace(acc.Provider)); prov != "" {
 				out[prov] = true
 			}
 		}
 	}
 	return out
+}
+
+// accountQuotaPaused reports whether a free-tier account is paused after a quota
+// refusal, or held by the launch that tries it.
+func accountQuotaPaused(acc ToolAccount, now time.Time) bool {
+	return EffectiveAccountBillingTier(acc) == BillingTierFree &&
+		(hasActiveQuotaBackoff(acc.Capabilities, now) || TrialHeld(acc.Capabilities, now))
 }
 
 func hasActiveQuotaBackoff(capabilities []byte, now time.Time) bool {
