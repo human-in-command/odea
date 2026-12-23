@@ -179,8 +179,13 @@ func (s *Service) handleCreditBlockedSession(
 		out.threadEvents = append(out.threadEvents, events...)
 		return out
 	}
-	if !idle || switched ||
-		(c.sess.LastGlobalAutoAt != nil && now.Before(c.sess.LastGlobalAutoAt.Add(time.Minute))) {
+	if !idle || switched {
+		return out // next tick
+	}
+	if domain.AutoHandoffPaceWaits(c.sess.LastOwnerAutoAt, now) {
+		s.logger.Info("automatic credit switch waits for the owner's pace",
+			slog.Int64("session_id", c.sess.SessionID), slog.Int64("owner_user_id", ownerID),
+			slog.Duration("pace_interval", domain.AutoHandoffPaceInterval))
 		return out // next tick
 	}
 	act, err := s.executeCreditSwitch(ctx, ownerID, c, *chosen, now, inputs, arbiterCtx)

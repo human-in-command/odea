@@ -94,7 +94,9 @@ type Service struct {
 
 	autoMu           sync.Mutex
 	autoRefusalUntil map[int64]time.Time
-	autoGlobalLast   time.Time
+	// autoOwnerLast is the request time of each owner's latest automatic handoff,
+	// the in-process fallback of the per-owner pace (see auto_handoff_pace in the domain).
+	autoOwnerLast map[int64]time.Time
 
 	reconnectCodeMu sync.Mutex
 	reconnectCodes  map[string]string

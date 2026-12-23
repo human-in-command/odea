@@ -214,7 +214,11 @@ type AutoHandoffGuard struct {
 	HasPendingTerminate bool
 	AbandonedCount      int
 	LastAbandonedAt     *time.Time
-	LastGlobalAutoAt    *time.Time
+	// OwnerUserID is the owner of the session's machine: the pace of automatic
+	// handoffs is counted per owner.
+	OwnerUserID int64
+	// LastOwnerAutoAt is the request time of the owner's latest automatic handoff.
+	LastOwnerAutoAt *time.Time
 }
 
 // QuotaAccount is the pure view of a provider subscription consumed by the arbiter.

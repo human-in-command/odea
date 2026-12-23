@@ -603,8 +603,8 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 			if r.LastAbandonedAt == nil {
 				t.Fatal("expected LastAbandonedAt to be populated")
 			}
-			if r.LastGlobalAutoAt == nil {
-				t.Fatal("expected LastGlobalAutoAt to be populated")
+			if r.LastOwnerAutoAt == nil {
+				t.Fatal("expected LastOwnerAutoAt to be populated")
 			}
 		}
 		if !found {
