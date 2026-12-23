@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"odea/server/internal/domain"
 	"odea/server/internal/testmessaging"
 	"strings"
 	"testing"
@@ -332,8 +333,8 @@ func TestEphemeralTaskWorkerLifecycleIntegration(t *testing.T) {
 	var termCount int
 	if err := pool.QueryRow(ctx, `
 		SELECT count(*) FROM actions
-		WHERE target_session_id = $1 AND type IN ('terminate', 'odea/host.session.terminate')
-	`, workerOut.SessionID).Scan(&termCount); err != nil {
+		WHERE target_session_id = $1 AND type = $2
+	`, workerOut.SessionID, domain.ActionTypeSessionTerminate).Scan(&termCount); err != nil {
 		t.Fatalf("count terminate actions after 409: %v", err)
 	}
 	if termCount != 0 {
