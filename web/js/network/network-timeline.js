@@ -87,7 +87,7 @@ export function createTimeline(ctx) {
 
   // one step per image at most, and none when the slice stays
   let asked = 0, waiting = false;
-  const toPoint = (ev) => {
+  const toPoint = (/** @type {PointerEvent} */ ev) => {
     asked = ev.clientX;
     if (waiting) return;
     waiting = true;
@@ -97,7 +97,7 @@ export function createTimeline(ctx) {
       if (!w) return;
       const r = timeline.rail.getBoundingClientRect();
       const cut = cutBound(cutOfPoint((asked - r.left) / (r.width || 1), w.buckets), w.buckets);
-      if (cut !== replayRun) setReplay(cut, ctx);
+      if (cut !== replayCut()) setReplay(cut, ctx);
     });
   };
   timeline.rail.addEventListener('pointerdown', (ev) => {
