@@ -11,12 +11,6 @@
  */
 
 /**
- * What the server tells of a wake-up occurrence's delivery (the message's `wakeup` field).
- * @typedef {object} DeliveryInfo
- * @property {number|null} [livre_a] sessions it was delivered to
- */
-
-/**
  * A wake-up line as the thread lists it (active or finished), the fields the sheet shows.
  * @typedef {object} WakeupLine
  * @property {number} [number]
