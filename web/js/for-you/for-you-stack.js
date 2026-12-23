@@ -4,8 +4,8 @@
  * and keyboard shortcuts, ghost cards, "Next up" / "Later" pills, swipe gestures on phones,
  * and stack advancement after an answer or close.
  *
- * Imports `for-you-shared.js` and `for-you-deck.js` (the card of a deck of the pile); never
- * imports `for-you.js`.
+ * Imports `for-you-shared.js`, `for-you-deck.js` (the card of a deck of the pile) and
+ * `for-you-fit.js` (the height of the top card); never imports `for-you.js`.
  */
 
 import { $, $$, api, sessionAddress, clear, h, navigate, sessionStyle } from '../core/core.js';
@@ -14,7 +14,7 @@ import { tn, tp } from '../i18n/i18n-pure.js';
 import {
   cardAction, questionSignature, questionAuthor as questionCardAuthor, enterSends,
   afterWithdrawal, classifyGesture, currentItem, splitOption, keepAlive, selectionState,
-  initials, bodyMode, stackOrder, later, progressValue, bringBackLate, CLICK_THRESHOLD,
+  initials, stackOrder, later, progressValue, bringBackLate, CLICK_THRESHOLD,
   following, questionTitle, optionButtonState,
 } from './for-you-pure.js';
 import { t } from '../i18n/i18n.js';
@@ -24,6 +24,7 @@ import {
 } from './for-you-shared.js';
 import { departureLine, holdButton } from './auto-answers.js';
 import { deckCard } from './for-you-deck.js';
+import { fitLater, watchFit } from './for-you-fit.js';
 import { deckEntries, deckSignature } from './for-you-deck-pure.js';
 
 /** @typedef {import('./for-you-sections-pure.js').Question} Question */
@@ -131,21 +132,10 @@ export function drawStack(zone) {
     if (!ptState.alertsInHero) for (const a of ptState.alertPills) then.appendChild(a);
     then.hidden = ptState.alertsInHero || !q || (q.hidden && !ptState.alertPills.length);
   }
-  // Measured once placed, on phones only: a card whose options overflow takes their height;
-  // the body folds if it exceeds, unless unfolded.
-  requestAnimationFrame(() => {
-    const above = $('.pt-card.above', zone);
-    if (!above) return;
-    const tel = PHONE.matches;
-    if (tel && above.scrollHeight > above.clientHeight + 2) above.classList.add('tall');
-    const c = $('.pt-cbody', above);
-    if (!c) return;
-    const expanded = ptState.expanded.has(Number(above.dataset.rid));
-    const mode = bodyMode(tel, expanded, !expanded && c.scrollHeight > c.clientHeight + 2);
-    c.classList.toggle('entier', mode === 'entier');
-    const read = $('.pt-read', above);
-    if (read) read.hidden = mode === 'entier';
-  });
+  // Measured once placed, and again whenever the card's content changes: the options and a
+  // refusal are drawn after the card (a deck's choices arrive with its answer).
+  watchFit(scene, zone);
+  fitLater(zone);
 }
 
 /**
