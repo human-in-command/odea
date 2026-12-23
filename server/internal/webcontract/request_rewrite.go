@@ -14,8 +14,8 @@ import (
 // requestScope says which request bodies of the document are written from the
 // Go types. The other ones are left as they are.
 type requestScope struct {
-	// areas holds the handler packages whose bodies are generated.
-	areas map[string]bool
+	// generate writes the bodies; without it the document keeps its own.
+	generate bool
 	// undocumented lists the routes, "METHOD /path", that decode a body the
 	// document does not describe. The list only gets shorter.
 	undocumented map[string]bool
@@ -34,12 +34,10 @@ type requestScope struct {
 func applyRequests(pathsNode *yaml.Node, routes []Route, b *requestBuilder, scope requestScope) error {
 	ops, _, _, _ := indexExistingPaths(pathsNode)
 	listed := map[string]bool{}
-	inScope := false // another package than the one the lists are about
+	if !scope.generate {
+		return nil
+	}
 	for _, r := range routes {
-		if !scope.areas[r.area] {
-			continue
-		}
-		inScope = true
 		method, path, _ := strings.Cut(r.Pattern, " ")
 		op := ops[opKey(method, path)]
 		if op == nil || method == "GET" {
@@ -67,9 +65,7 @@ func applyRequests(pathsNode *yaml.Node, routes []Route, b *requestBuilder, scop
 			b.applyRoute(label, path, op, r.body)
 		}
 	}
-	if inScope {
-		b.staleEntries(scope, listed)
-	}
+	b.staleEntries(scope, listed)
 	if len(b.errs) == 0 {
 		return nil
 	}

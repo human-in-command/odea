@@ -5,7 +5,7 @@ const repositoryHandlers = "odea/server/internal/adapters/httpapi"
 
 // repositoryRequests is the scope applied to the repository's own document.
 var repositoryRequests = requestScope{
-	areas: map[string]bool{"content": true, "messaging": true, "session": true, "orchestration": true, "machines": true, "projects": true, "auth": true, "incidents": true, "httpapi": true, "ui": true},
+	generate: true,
 	// Read by the handler, absent from the document. Only gets shorter.
 	undocumented: map[string]bool{
 		"POST /api/v3/ui/pending-invites/{invite_id}/decide":                                  true,

@@ -184,14 +184,14 @@ func rewriteRequests(t *testing.T, src, spec string, scope requestScope) ([]byte
 }
 
 func apiScope(undocumented ...string) requestScope {
-	scope := requestScope{areas: map[string]bool{"api": true}, undocumented: map[string]bool{}}
+	scope := requestScope{generate: true, undocumented: map[string]bool{}}
 	for _, pattern := range undocumented {
 		scope.undocumented[pattern] = true
 	}
 	return scope
 }
 
-// canonical is the document as the rewrite prints it with no area switched on.
+// canonical is the document as the rewrite prints it with no body generated.
 func canonical(t *testing.T, src, spec string) []byte {
 	t.Helper()
 	out, err := rewriteRequests(t, src, spec, requestScope{})

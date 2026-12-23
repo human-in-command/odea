@@ -13,8 +13,8 @@ import (
 // RewriteOpenAPI updates the 2xx response schemas and missing Go routes of an
 // OpenAPI 3.1 document from pkg's Go routes and response types, leaving
 // summaries, descriptions, parameters, non-2xx responses, untypable routes, and
-// custom x-* extensions intact. The request bodies of the areas switched to
-// generation are rewritten from the types their handlers decode.
+// custom x-* extensions intact. In the repository, the request bodies are
+// rewritten from the types their handlers decode.
 func RewriteOpenAPI(pkg *Package, prefix string, raw []byte) ([]byte, error) {
 	// The repository scope lists routes of the repository: another tree, such as
 	// a test fixture, has none of them.
