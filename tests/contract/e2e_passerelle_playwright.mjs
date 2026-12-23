@@ -1,4 +1,4 @@
-// Playwright E2E verification for the guest gateway page (/passerelle).
+// Playwright E2E verification for the guest gateway page (/guest).
 // Activates a one-time #agp-... gateway code, reads existing messages,
 // posts a guest reply, deposits a guest Markdown document, and prints
 // the acquired guest token as JSON on stdout.
@@ -48,21 +48,21 @@ try {
     }
   });
 
-  const targetURL = `${baseURL.replace(/\/$/, '')}/passerelle#${gatewayCode}`;
+  const targetURL = `${baseURL.replace(/\/$/, '')}/guest#${gatewayCode}`;
   await page.goto(targetURL, { waitUntil: 'domcontentloaded', timeout: 20000 });
 
   // Wait for the activation card and click Enter.
-  await page.waitForSelector('#pg-entree:not([hidden])', { timeout: 15000 });
-  await page.click('#pg-entrer');
+  await page.waitForSelector('#guest-entry:not([hidden])', { timeout: 15000 });
+  await page.click('#guest-enter');
 
   // Wait for the thread view and compose form to appear.
-  await page.waitForSelector('#pg-fil:not([hidden])', { timeout: 15000 });
-  await page.waitForSelector('#pg-compose:not([hidden])', { timeout: 15000 });
+  await page.waitForSelector('#guest-thread:not([hidden])', { timeout: 15000 });
+  await page.waitForSelector('#guest-compose:not([hidden])', { timeout: 15000 });
 
   // Verify the seed message posted before gateway creation is visible.
   await page.waitForFunction(
     (expected) => {
-      const list = document.querySelector('#pg-messages');
+      const list = document.querySelector('#guest-messages');
       return list && list.textContent && list.textContent.includes(expected);
     },
     expectedSeedText,
@@ -70,13 +70,13 @@ try {
   );
 
   // Send a guest reply via the compose form.
-  await page.fill('#pg-texte', guestReplyText);
-  await page.click('#pg-envoyer');
+  await page.fill('#guest-text', guestReplyText);
+  await page.click('#guest-send');
 
   // Verify the guest reply appears in the message list.
   await page.waitForFunction(
     (expected) => {
-      const list = document.querySelector('#pg-messages');
+      const list = document.querySelector('#guest-messages');
       return list && list.textContent && list.textContent.includes(expected);
     },
     guestReplyText,
@@ -84,17 +84,17 @@ try {
   );
 
   // Deposit a guest Markdown document via the deposit form.
-  await page.click('#pg-ouvrir-depot');
-  await page.waitForSelector('#pg-depot:not([hidden])', { timeout: 10000 });
-  await page.fill('#pg-depot-titre', guestDocTitle);
-  await page.fill('#pg-depot-contenu', guestDocBody);
-  await page.click('#pg-depot button[type="submit"]');
+  await page.click('#guest-open-deposit');
+  await page.waitForSelector('#guest-deposit:not([hidden])', { timeout: 10000 });
+  await page.fill('#guest-deposit-title', guestDocTitle);
+  await page.fill('#guest-deposit-content', guestDocBody);
+  await page.click('#guest-deposit button[type="submit"]');
 
   // Wait for the deposit form to hide and the document title to appear in the list.
-  await page.waitForSelector('#pg-depot', { state: 'hidden', timeout: 15000 });
+  await page.waitForSelector('#guest-deposit', { state: 'hidden', timeout: 15000 });
   await page.waitForFunction(
     (title) => {
-      const list = document.querySelector('#pg-docs-liste');
+      const list = document.querySelector('#guest-docs-list');
       return list && list.textContent && list.textContent.includes(title);
     },
     guestDocTitle,

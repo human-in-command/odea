@@ -30,7 +30,7 @@ function cas(nom, f) {
 // -- reading the tokens --------------------------------------------------------
 
 // Every non-vendor stylesheet under web/ (odea.css, css/*.css, and any new
-// directory such as passerelle/) is held to the same token and color rules.
+// directory such as guest/) is held to the same token and color rules.
 function collectStylesheets(dir, relBase = '') {
   const out = [];
   for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
@@ -132,7 +132,7 @@ function findHardcodedColors(cssText) {
 }
 
 cas('stylesheet scan accepts token-only colors and refuses hardcoded colors', () => {
-  assert.ok(ALL_CSS_FILES.includes('passerelle/passerelle.css'), 'non-css/ stylesheets are included');
+  assert.ok(ALL_CSS_FILES.includes('guest/guest.css'), 'non-css/ stylesheets are included');
   assert.deepEqual(
     findHardcodedColors(':root { --accent: #123456; } .btn { color: var(--accent); }'),
     { hexOrFn: [], named: [] },
