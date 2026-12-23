@@ -1,0 +1,160 @@
+package orchestration
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"odea/server/internal/adapters/httpapi/httpx"
+	orchestrationapp "odea/server/internal/app/orchestration"
+	"odea/server/internal/domain"
+	orchestrationports "odea/server/internal/ports/orchestration"
+	"odea/shared/apiv3"
+)
+
+// declarationWire is the first payload of the connector's own wire fixture: a
+// PUT /api/v3/connector/installations body, as the connector sends it.
+const declarationWire = "../../../../../connector/internal/connector/testdata/declaration-wire.json"
+
+func readDeclarationWire(t *testing.T) []byte {
+	t.Helper()
+	data, err := os.ReadFile(declarationWire)
+	if err != nil {
+		t.Fatalf("read the connector's wire fixture: %v", err)
+	}
+	first, _, _ := bytes.Cut(data, []byte("\n"))
+	return first
+}
+
+// wireInstallationRepo keeps what the route stores, one entry per installation.
+type wireInstallationRepo struct {
+	orchestrationports.InstallationRepository
+	saved []domain.Installation
+}
+
+func (r *wireInstallationRepo) UpsertInstallation(_ context.Context, inst domain.Installation) (domain.Installation, error) {
+	r.saved = append(r.saved, inst)
+	inst.ID = int64(len(r.saved))
+	return inst, nil
+}
+
+type wireAccountsRepo struct {
+	orchestrationports.InstallationAccountsRepository
+}
+
+func (wireAccountsRepo) SyncInstallationAccounts(context.Context, int64, []domain.InstallationAccount) error {
+	return nil
+}
+
+// putConnectorInstallations sends body through the route of the handler, as a
+// machine connector, and returns what the repository stored for it.
+func putConnectorInstallations(t *testing.T, body []byte) map[string]apiv3.Capabilities {
+	t.Helper()
+	repo := &wireInstallationRepo{}
+	svc := orchestrationapp.NewService(stubTxManager{}, orchestrationapp.Stores{
+		Installations:   repo,
+		InstallAccounts: wireAccountsRepo{},
+	}, nil, nil, nil, nil, stubClock{now: time.Date(2026, 12, 23, 9, 0, 0, 0, time.UTC)})
+	h := NewHandler(Deps{
+		Clock:         stubClock{now: time.Date(2026, 12, 23, 9, 0, 0, 0, time.UTC)},
+		Logger:        slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Orchestration: svc,
+	})
+	mux := http.NewServeMux()
+	h.registerRoutes(mux)
+
+	actor := domain.Actor{Kind: domain.ActorMachine, MachineID: 7, MachineName: "poste"}
+	req := httptest.NewRequest(http.MethodPut, "/api/v3/connector/installations", bytes.NewReader(body))
+	req = req.WithContext(context.WithValue(req.Context(), httpx.ActorContextKey{}, actor))
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("PUT installations = %d, want 200: %s", rec.Code, rec.Body.String())
+	}
+
+	out := make(map[string]apiv3.Capabilities, len(repo.saved))
+	for _, inst := range repo.saved {
+		out[inst.Tool] = domain.ReadCapabilities(inst.Capabilities)
+	}
+	return out
+}
+
+// The connector's own payload goes through the route: its launch consent is
+// stored on its installation, and an installation that declares none has none.
+func TestConnectorWireLaunchConsentReachesTheInstallation(t *testing.T) {
+	t.Parallel()
+	caps := putConnectorInstallations(t, readDeclarationWire(t))
+
+	want := &apiv3.LaunchConsent{Kind: apiv3.LaunchConsentUnpromptedActions, State: apiv3.LaunchConsentRequired}
+	got := caps["t"].LaunchConsent
+	if got == nil || *got != *want {
+		t.Fatalf("installation t: launch_consent = %+v, want %+v", got, want)
+	}
+	if caps["bare"].LaunchConsent != nil {
+		t.Fatalf("installation bare declares no consent, stored %+v", caps["bare"].LaunchConsent)
+	}
+}
+
+func TestLaunchConsentIgnoresValuesOutsideTheClosedLists(t *testing.T) {
+	t.Parallel()
+	body := []byte(`{"installations":[
+		{"tool":"t","version":"1.0","permission":"bypassPermissions","launch_consent":{"kind":"unprompted_actions","state":"maybe"}},
+		{"tool":"u","version":"1.0","launch_consent":{"kind":"prompted_everything","state":"required"}},
+		{"tool":"v","version":"1.0","launch_consent":{"kind":"unprompted_actions","state":"given"}}
+	]}`)
+	caps := putConnectorInstallations(t, body)
+
+	if got := caps["t"].LaunchConsent; got != nil {
+		t.Fatalf("unknown state stored as %+v", got)
+	}
+	if got := caps["u"].LaunchConsent; got != nil {
+		t.Fatalf("unknown kind stored as %+v", got)
+	}
+	if got := caps["v"].LaunchConsent; got == nil || got.State != apiv3.LaunchConsentGiven {
+		t.Fatalf("a known consent next to unknown ones = %+v, want given", got)
+	}
+	if got := caps["t"].Permission; got != "bypassPermissions" {
+		t.Fatalf("the declaration of t lost its other fields: permission = %q", got)
+	}
+}
+
+// A declaration replaces the installation's capabilities: a consent that is no
+// longer declared is no longer stored.
+func TestLaunchConsentIsGoneWhenNoLongerDeclared(t *testing.T) {
+	t.Parallel()
+	caps := putConnectorInstallations(t, []byte(`{"installations":[
+		{"tool":"t","version":"1.0","launch_consent":{"kind":"unprompted_actions","state":"required"}}]}`))
+	if caps["t"].LaunchConsent == nil {
+		t.Fatal("the first declaration must store the consent")
+	}
+
+	caps = putConnectorInstallations(t, []byte(`{"installations":[{"tool":"t","version":"1.0"}]}`))
+	if got := caps["t"].LaunchConsent; got != nil {
+		t.Fatalf("a declaration without consent still stores %+v", got)
+	}
+}
+
+// The connector's wire is decoded strictly: a field the server does not read
+// fails the build, so a field added on one side only is seen at once. The
+// route itself keeps ignoring such fields (a newer connector still declares).
+func TestConnectorWireHoldsOnlyFieldsTheServerReads(t *testing.T) {
+	t.Parallel()
+	wire := readDeclarationWire(t)
+	dec := json.NewDecoder(bytes.NewReader(wire))
+	dec.DisallowUnknownFields()
+	var body connectorInstallationsBody
+	if err := dec.Decode(&body); err != nil {
+		t.Fatalf("the connector declares a field the server does not read: %v", err)
+	}
+	if !strings.Contains(string(wire), `"launch_consent"`) {
+		t.Fatal("the fixture must keep a launch consent, the field this test guards")
+	}
+}
