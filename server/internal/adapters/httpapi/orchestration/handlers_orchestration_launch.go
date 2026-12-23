@@ -1,6 +1,7 @@
 package orchestration
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -383,21 +384,46 @@ func (h *Handler) handleDeliverTask(w http.ResponseWriter, r *http.Request) {
 
 type terminateSessionResponseJSON = apiv3.TerminateSessionResponse
 
+// handleTerminateSession is the public terminate route: its body carries `reason`, the
+// closing comment, and no other field.
 func (h *Handler) handleTerminateSession(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Reason string `json:"reason"`
+	}
+	h.serveTerminate(w, r, &body, func() string { return body.Reason })
+}
+
+// handleUITerminateSession is the screens' terminate route: its body carries `comment`, the
+// closing comment the human types, and no other field.
+func (h *Handler) handleUITerminateSession(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Comment string `json:"comment"`
+	}
+	h.serveTerminate(w, r, &body, func() string { return body.Comment })
+}
+
+// endSession ends the session: the orchestration service, unless a test replaces it.
+func (h *Handler) endSession(ctx context.Context, actor domain.Actor, sessionID int64, reason string) (domain.Action, error) {
+	if h.terminate != nil {
+		return h.terminate(ctx, actor, sessionID, reason)
+	}
+	return h.deps.Orchestration.TerminateSession(ctx, actor, sessionID, reason)
+}
+
+// serveTerminate decodes the route's body into body and ends the session with the reason that
+// reason returns from it.
+func (h *Handler) serveTerminate(w http.ResponseWriter, r *http.Request, body any, reason func() string) {
 	actor, _ := httpx.ActorFromContext(r.Context())
 	sessionID, err := h.ResolveSessionPathID(r.Context(), actor, r.PathValue("session_id"))
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Reason string `json:"reason"`
-	}
-	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+	if err := httpx.DecodeJSON(w, r, body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	act, err := h.deps.Orchestration.TerminateSession(r.Context(), actor, sessionID, body.Reason)
+	act, err := h.endSession(r.Context(), actor, sessionID, reason())
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return

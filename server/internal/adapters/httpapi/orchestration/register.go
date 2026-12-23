@@ -42,6 +42,8 @@ type Deps struct {
 // Handler serves the orchestration, connector runtime, launch, and handoff HTTP endpoints.
 type Handler struct {
 	deps Deps
+	// terminate replaces the orchestration service's TerminateSession in tests; nil in production.
+	terminate func(ctx context.Context, actor domain.Actor, sessionID int64, reason string) (domain.Action, error)
 }
 
 // NewHandler constructs a Handler for testing or direct mounting.
@@ -127,7 +129,7 @@ func (h *Handler) registerRoutes(mux *http.ServeMux) {
 	// Session termination, effort, handoff-note, repository end-check, delivery, and action termination.
 	mux.HandleFunc("POST /api/v3/sessions/me/deliver", h.handleDeliverTask)
 	mux.HandleFunc("POST /api/v3/sessions/{session_id}/terminate", h.handleTerminateSession)
-	mux.HandleFunc("POST /api/v3/ui/sessions/{session_id}/terminate", h.handleTerminateSession)
+	mux.HandleFunc("POST /api/v3/ui/sessions/{session_id}/terminate", h.handleUITerminateSession)
 	mux.HandleFunc("POST /api/v3/sessions/{session_id}/effort", h.handleSetSessionEffort)
 	mux.HandleFunc("POST /api/v3/sessions/{session_id}/handoff-note", h.handleDepositHandoffNote)
 	mux.HandleFunc("POST /api/v3/sessions/{session_id}/repository-end-check", h.handleRepositoryEndCheck)
