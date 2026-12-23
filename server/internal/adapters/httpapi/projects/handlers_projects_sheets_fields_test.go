@@ -154,7 +154,7 @@ func TestSheetWriteBodyTagsMatchAcceptedFields(t *testing.T) {
 	for i := 0; i < typ.NumField(); i++ {
 		field := typ.Field(i)
 		tag := field.Tag.Get("json")
-		if tag == "-" {
+		if tag == "-" || field.Name == "_" {
 			continue
 		}
 		name := strings.Split(tag, ",")[0]

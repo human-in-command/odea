@@ -12,19 +12,22 @@ import (
 )
 
 type sheetWriteBody struct {
-	BaseVersion      *int                    `json:"base_version"`
-	Title            string                  `json:"title"`
-	Mission          string                  `json:"mission"`
-	Purpose          string                  `json:"purpose"`
+	_                struct{}                `api:"name=SheetWriteIn"`
+	BaseVersion      *int                    `json:"base_version" api:"min=0.0"`
+	Title            string                  `json:"title" api:"max=160,default="`
+	Mission          string                  `json:"mission" api:"max=400,default="`
+	Purpose          string                  `json:"purpose" api:"max=8000,default="`
 	WhatToAsk        []string                `json:"what_to_ask"`
-	Responsibilities string                  `json:"responsibilities"`
+	Responsibilities string                  `json:"responsibilities" api:"max=8000,default="`
 	OutOfScope       []string                `json:"out_of_scope"`
-	Status           string                  `json:"status"`
+	Status           string                  `json:"status" api:"max=20,default=active"`
 	References       []domain.ReferenceEntry `json:"references"`
-	ProjectKey       *string                 `json:"project_key"`
-	Reason           string                  `json:"reason"`
-	Remote           string                  `json:"remote"`
-	DisplayName      string                  `json:"display_name"`
+	ProjectKey       *string                 `json:"project_key" api:"null,max=40"`
+	Reason           string                  `json:"reason" api:"max=300,default="`
+	// Git remote URL; changes the project's canonical key.
+	Remote string `json:"remote"`
+	// New name of the project; refused when another project has it.
+	DisplayName string `json:"display_name" api:"max=200,default="`
 }
 
 func (b sheetWriteBody) toInput() projectsapp.SheetWriteInput {
@@ -156,9 +159,7 @@ func (h *handler) handleDisputeSheet(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
-	var body struct {
-		Reason string `json:"reason"`
-	}
+	var body disputeSheetBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.logger, err)
 		return
@@ -176,10 +177,7 @@ func (h *handler) handleDeclareSame(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	actor, _ := httpx.ActorFromContext(r.Context())
-	var body struct {
-		FirstRepositoryID  int64 `json:"first_repository_id"`
-		SecondRepositoryID int64 `json:"second_repository_id"`
-	}
+	var body declareSameBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.logger, err)
 		return
@@ -297,9 +295,7 @@ func (h *handler) handleRestoreVersion(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
-	var body struct {
-		Reason string `json:"reason"`
-	}
+	var body restoreVersionBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.logger, err)
 		return
@@ -322,10 +318,7 @@ func (h *handler) handleResolveAlert(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
-	var body struct {
-		Action string `json:"action"`
-		Reason string `json:"reason"`
-	}
+	var body resolveAlertBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.logger, err)
 		return
@@ -430,9 +423,7 @@ func (h *handler) handleUISetThreadSheetVisibility(w http.ResponseWriter, r *htt
 		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
-	var body struct {
-		Action string `json:"action"`
-	}
+	var body threadSheetVisibilityBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.logger, err)
 		return

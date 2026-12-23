@@ -193,10 +193,11 @@ func (s RepoProposalState) Valid() bool {
 
 // ReferenceEntry is an internal cross-reference from one sheet to another project.
 type ReferenceEntry struct {
-	Topic              string `json:"topic"`
-	TargetRepositoryID *int64 `json:"target_repository_id"`
-	TargetDisplayName  string `json:"target_display_name"`
-	Note               string `json:"note"`
+	_                  struct{} `api:"name=ReferenceIn"`
+	Topic              string   `json:"topic" api:"max=300,default="`
+	TargetRepositoryID *int64   `json:"target_repository_id"`
+	TargetDisplayName  string   `json:"target_display_name" api:"max=200,default="`
+	Note               string   `json:"note" api:"max=300,default="`
 }
 
 // PreflightIssue describes one violation detected by the anti-leak pre-flight check.

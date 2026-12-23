@@ -18,9 +18,7 @@ func (h *handler) handleSetClientZDR(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
-	var body struct {
-		ClientZDR *bool `json:"client_zdr"`
-	}
+	var body clientZDRBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.logger, err)
 		return
@@ -47,9 +45,7 @@ func (h *handler) handleSetNoSupervised(w http.ResponseWriter, r *http.Request) 
 		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
-	var body struct {
-		NoSupervised *bool `json:"no_supervised"`
-	}
+	var body noSupervisedBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.logger, err)
 		return

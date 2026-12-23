@@ -45,13 +45,7 @@ func (h *handler) handleCreateService(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	actor, _ := httpx.ActorFromContext(r.Context())
-	var body struct {
-		RepositoryID   int64  `json:"repository_id"`
-		PublicName     string `json:"public_name"`
-		Description    string `json:"description"`
-		AudienceKind   string `json:"audience_kind"`
-		AudienceTarget string `json:"audience_target"`
-	}
+	var body serviceCreateBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.logger, err)
 		return
@@ -81,9 +75,7 @@ func (h *handler) handleWithdrawService(w http.ResponseWriter, r *http.Request) 
 		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
-	var body struct {
-		Action string `json:"action"`
-	}
+	var body servicePublishBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.logger, err)
 		return
@@ -126,14 +118,7 @@ func (h *handler) handleWriteServiceExposure(w http.ResponseWriter, r *http.Requ
 		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
-	var body struct {
-		Public       bool     `json:"public"`
-		AuthRequired bool     `json:"auth_required"`
-		BindScope    string   `json:"bind_scope"`
-		Endpoints    []string `json:"endpoints"`
-		Notes        string   `json:"notes"`
-		MeasuredAt   string   `json:"measured_at"`
-	}
+	var body serviceExposureBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.logger, err)
 		return

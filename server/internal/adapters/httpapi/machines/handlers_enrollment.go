@@ -31,11 +31,7 @@ func (h *Handler) handleEnroll(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Machine string `json:"machine"`
-		Account string `json:"account"`
-		Kind    string `json:"kind"`
-	}
+	var body enrollBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -84,10 +80,7 @@ func (h *Handler) handleGetEnrollment(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) handleApproveEnrollment(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpx.ActorFromContext(r.Context())
 	userCode := r.PathValue("user_code")
-	var body struct {
-		Machine string `json:"machine"`
-		Replace bool   `json:"replace"`
-	}
+	var body approveEnrollmentBody
 	if r.Body != nil && r.ContentLength != 0 {
 		if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 			httpx.WriteError(w, r, h.deps.Logger, err)
@@ -108,9 +101,7 @@ func (h *Handler) handleApproveEnrollment(w http.ResponseWriter, r *http.Request
 func (h *Handler) handleDenyEnrollment(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpx.ActorFromContext(r.Context())
 	userCode := r.PathValue("user_code")
-	var body struct {
-		Reason string `json:"reason"`
-	}
+	var body denyEnrollmentBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -137,9 +128,7 @@ func (h *Handler) handleEnrollToken(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		DeviceCode string `json:"device_code"`
-	}
+	var body enrollTokenBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return

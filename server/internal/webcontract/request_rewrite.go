@@ -24,6 +24,9 @@ type requestScope struct {
 	unread map[string]string
 	// mapped routes decode into a map: the type named says what it holds.
 	mapped map[string]string
+	// restated routes decode into a map and re-encode it into the type named,
+	// which refuses what it does not hold: a test of the handler package checks it.
+	restated map[string]string
 }
 
 // applyRequests writes the requestBody of every route in scope from the type
@@ -49,10 +52,13 @@ func applyRequests(pathsNode *yaml.Node, routes []Route, b *requestBuilder, scop
 		}
 		unread, isUnread := scope.unread[r.Pattern]
 		mapped, isMapped := scope.mapped[r.Pattern]
-		listed[r.Pattern] = isUnread || isMapped || scope.undocumented[r.Pattern]
+		restated, isRestated := scope.restated[r.Pattern]
+		listed[r.Pattern] = isUnread || isMapped || isRestated || scope.undocumented[r.Pattern]
 		switch {
 		case isMapped:
 			b.mappedBody(label, path, mapped, r, op)
+		case isRestated:
+			b.restatedBody(label, path, restated, r, op)
 		case isUnread:
 			b.unreadBody(label, path, unread, r, op)
 		case scope.undocumented[r.Pattern]:
@@ -73,7 +79,7 @@ func applyRequests(pathsNode *yaml.Node, routes []Route, b *requestBuilder, scop
 
 // staleEntries refuses a listed pattern that no route in scope has.
 func (b *requestBuilder) staleEntries(scope requestScope, listed map[string]bool) {
-	patterns := slices.Concat(slices.Collect(maps.Keys(scope.undocumented)), slices.Collect(maps.Keys(scope.unread)), slices.Collect(maps.Keys(scope.mapped)))
+	patterns := slices.Concat(slices.Collect(maps.Keys(scope.undocumented)), slices.Collect(maps.Keys(scope.unread)), slices.Collect(maps.Keys(scope.mapped)), slices.Collect(maps.Keys(scope.restated)))
 	for _, pattern := range patterns {
 		if !listed[pattern] {
 			b.errs = append(b.errs, pattern+": listed, but no route in scope has this pattern")
@@ -129,14 +135,13 @@ func (b *requestBuilder) unreadBody(label, path, name string, r Route, op *yaml.
 // mappedBody writes the declared shape of a body the handler decodes into a map,
 // once the keys it reads are the fields of that shape.
 func (b *requestBuilder) mappedBody(label, path, name string, r Route, op *yaml.Node) {
-	existing, documented := jsonRequestSchema(op)
 	obj := b.lookupType(name)
-	if !documented || len(r.body.types) != 1 || obj == nil || !isMap(r.body.types[0]) {
+	if obj == nil {
 		b.errs = append(b.errs, label+": remove it from the list of mapped bodies")
 		return
 	}
-	keys, opaque, err := mapKeysRead(b.pkg, r.handler)
 	st, isStruct := obj.Type().Underlying().(*types.Struct)
+	keys, opaque, err := mapKeysRead(b.pkg, r.handler)
 	if err != nil || len(opaque) > 0 || !isStruct {
 		b.errs = append(b.errs, fmt.Sprintf("%s: the keys read from the body cannot be listed %v %v", label, opaque, err))
 		return
@@ -148,6 +153,17 @@ func (b *requestBuilder) mappedBody(label, path, name string, r Route, op *yaml.
 	slices.Sort(declared)
 	if !slices.Equal(keys, declared) {
 		b.errs = append(b.errs, fmt.Sprintf("%s: the handler reads %v, %s declares %v", label, keys, name, declared))
+		return
+	}
+	b.restatedBody(label, path, name, r, op)
+}
+
+// restatedBody writes the declared type of a body the handler decodes into a map.
+func (b *requestBuilder) restatedBody(label, path, name string, r Route, op *yaml.Node) {
+	existing, documented := jsonRequestSchema(op)
+	obj := b.lookupType(name)
+	if !documented || len(r.body.types) != 1 || obj == nil || !isMap(r.body.types[0]) {
+		b.errs = append(b.errs, label+": remove it from the list of mapped bodies")
 		return
 	}
 	required, schema := b.body(label, path, obj.Type())

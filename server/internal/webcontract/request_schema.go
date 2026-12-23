@@ -226,7 +226,7 @@ func (b *requestBuilder) property(v *types.Var, name string, tag requestTag) *ya
 	if tag.has("writeonly") {
 		appendPair(node, "writeOnly", boolNode(true))
 	}
-	if desc := b.comments.fieldDoc(v); desc != "" {
+	if desc := b.comments.fieldDoc(b.sourceField(v)); desc != "" {
 		prependDescription(node, desc)
 	}
 	return node
@@ -274,4 +274,33 @@ func blockStyle(node *yaml.Node) {
 	for _, child := range node.Content {
 		blockStyle(child)
 	}
+}
+
+// sourceField is v as its own package declares it in source: a field of an
+// imported package comes from export data, which carries no comment.
+func (b *requestBuilder) sourceField(v *types.Var) *types.Var {
+	if v.Pkg() == nil || v.Pkg() == b.pkg.Types {
+		return v
+	}
+	source, err := b.pkg.packageFor(v.Pkg())
+	if err != nil {
+		return v
+	}
+	for _, name := range v.Pkg().Scope().Names() {
+		exported, ok := v.Pkg().Scope().Lookup(name).Type().Underlying().(*types.Struct)
+		if !ok {
+			continue
+		}
+		for i := range exported.NumFields() {
+			if exported.Field(i) != v {
+				continue
+			}
+			if obj := source.Types.Scope().Lookup(name); obj != nil {
+				if st, ok := obj.Type().Underlying().(*types.Struct); ok && i < st.NumFields() {
+					return st.Field(i)
+				}
+			}
+		}
+	}
+	return v
 }

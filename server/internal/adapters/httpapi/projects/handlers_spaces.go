@@ -46,9 +46,7 @@ func (h *handler) handleCreateSpace(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	actor, _ := httpx.ActorFromContext(r.Context())
-	var body struct {
-		Label string `json:"label"`
-	}
+	var body spaceLabelBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.logger, err)
 		return
@@ -67,9 +65,7 @@ func (h *handler) handleRenameSpace(w http.ResponseWriter, r *http.Request) {
 	}
 	actor, _ := httpx.ActorFromContext(r.Context())
 	key := r.PathValue("key")
-	var body struct {
-		Label string `json:"label"`
-	}
+	var body spaceLabelBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.logger, err)
 		return

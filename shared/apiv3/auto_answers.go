@@ -209,6 +209,7 @@ type AutoAnswerProjectSettingsResponse struct {
 // AutoAnswerProjectSettingsRequest changes a project's threshold; a nil
 // threshold makes the project follow the global one again.
 type AutoAnswerProjectSettingsRequest struct {
+	_         struct{}             `api:"name=Apiv3AutoAnswerProjectSettingsRequest"`
 	Threshold *AutoAnswerThreshold `json:"threshold"`
 }
 

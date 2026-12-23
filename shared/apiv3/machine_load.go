@@ -51,29 +51,31 @@ func (s MachineLoadState) Valid() bool {
 // MachineLoadGPU is the load of one GPU during one minute. Name is required;
 // a value that cannot be read is absent.
 type MachineLoadGPU struct {
-	Index            int      `json:"index"`
-	Name             string   `json:"name"`
-	Percent          *float64 `json:"percent,omitempty"`
-	MemoryUsedBytes  *int64   `json:"memory_used_bytes,omitempty"`
-	MemoryTotalBytes *int64   `json:"memory_total_bytes,omitempty"`
+	Index            int      `json:"index" api:"required,min=0"`
+	Name             string   `json:"name" api:"required,min=1,max=64"`
+	Percent          *float64 `json:"percent,omitempty" api:"nonnull,min=0,max=100"`
+	MemoryUsedBytes  *int64   `json:"memory_used_bytes,omitempty" api:"nonnull,min=0"`
+	MemoryTotalBytes *int64   `json:"memory_total_bytes,omitempty" api:"nonnull,min=1"`
 }
 
 // MachineLoadMinute is the load of one machine during one UTC minute. Minute is
 // the minute's start in RFC 3339, UTC. Every value is absent when it could not
 // be read; a minute with no value at all is not sent.
 type MachineLoadMinute struct {
-	Minute           string           `json:"minute"`
-	CPUPercent       *float64         `json:"cpu_percent,omitempty"`
-	CPUPercentMax    *float64         `json:"cpu_percent_max,omitempty"`
-	CPUCount         *int             `json:"cpu_count,omitempty"`
-	MemoryUsedBytes  *int64           `json:"memory_used_bytes,omitempty"`
-	MemoryTotalBytes *int64           `json:"memory_total_bytes,omitempty"`
-	GPUs             []MachineLoadGPU `json:"gpus,omitempty"`
+	// Start of a UTC minute, RFC 3339; at most two minutes ahead of the server clock.
+	Minute           string           `json:"minute" api:"required,format=date-time"`
+	CPUPercent       *float64         `json:"cpu_percent,omitempty" api:"nonnull,min=0,max=100"`
+	CPUPercentMax    *float64         `json:"cpu_percent_max,omitempty" api:"nonnull,min=0,max=100"`
+	CPUCount         *int             `json:"cpu_count,omitempty" api:"nonnull,min=1"`
+	MemoryUsedBytes  *int64           `json:"memory_used_bytes,omitempty" api:"nonnull,min=0"`
+	MemoryTotalBytes *int64           `json:"memory_total_bytes,omitempty" api:"nonnull,min=1"`
+	GPUs             []MachineLoadGPU `json:"gpus,omitempty" api:"max=32"`
 }
 
 // MachineLoadBatchRequest is the body of PUT /api/v3/connector/machine-load.
 type MachineLoadBatchRequest struct {
-	Minutes []MachineLoadMinute `json:"minutes"`
+	_       struct{}            `api:"inline"`
+	Minutes []MachineLoadMinute `json:"minutes" api:"required,min=1,max=60"`
 }
 
 // MachineLoadBatchResponse is returned by PUT /api/v3/connector/machine-load.

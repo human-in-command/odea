@@ -126,6 +126,10 @@ func (b *requestBuilder) namedValue(field string, named *types.Named) (*yaml.Nod
 	}
 	switch u := named.Underlying().(type) {
 	case *types.Struct:
+		// A body written in place holds what it nests in place too.
+		if b.inline {
+			return b.object(u, b.marker(u)), false, true
+		}
 		return b.component(named, u), false, true
 	case *types.Basic:
 		if u.Info()&types.IsString == 0 {

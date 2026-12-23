@@ -21643,6 +21643,21 @@ components:
           enum:
             - human
           description: Pass "human" to atomically promote an agents-only document to audience="human" during attach.
+    Apiv3AutoAnswerProjectSettingsRequest:
+      properties:
+        threshold:
+          anyOf:
+            - type: string
+              enum:
+                - from_80
+                - from_90
+                - from_95
+                - never
+            - type: 'null'
+          title: Threshold
+      additionalProperties: false
+      type: object
+      title: Apiv3AutoAnswerProjectSettingsRequest
     AlertJSON:
       description: AlertJSON is the wire DTO for a repository review alert.
       type: object
