@@ -175,6 +175,22 @@ cas('odea.css: no clip-path on cards in the Forge palette', () => {
   assert.ok(!/clip-path\s*:/.test(CSS.slice(iDa)), 'pas de clip-path dans les habillages de palettes');
 });
 
+cas('phone: the tab bar and its padding come back 400 ms after a blur, even under reduced motion (#2141)', () => {
+  // The delay is set with !important so the reduced-motion reset (`transition: none !important`
+  // on every element) cannot cancel it; focus shows at once, with the same weight.
+  const requis = [
+    /#app \{ padding-bottom: calc\(76px \+ env\(safe-area-inset-bottom\)\); transition: padding-bottom 0s linear 400ms !important; \}/,
+    /\.top \.nav \{ transition: visibility 0s linear 400ms !important; \}/,
+    /#app:has\(main :is\(input, textarea, select\):focus\) \{ padding-bottom: 0; transition: none !important; \}/,
+    /#app:has\(main :is\(input, textarea, select\):focus\) \.top \.nav \{ visibility: hidden; pointer-events: none; transition: none !important; \}/,
+  ];
+  for (const re of requis) assert.match(CSS, re, `missing or weakened: ${re}`);
+});
+
+cas('phone: opening a thread is not delayed by the tab bar transition (#2141)', () => {
+  assert.match(CSS, /#app:has\(#view-threads\.on \.threads-layout\.detail\) \{ padding-bottom: 0; transition: none !important; \}/);
+});
+
 cas('Mermaid: variables read from tokens, valid across all palettes', () => {
   for (const [nom, j] of TOUTES_PALETTES) {
     const clair = nom === 'clair' || nom.endsWith('-clair');
