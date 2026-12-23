@@ -117,8 +117,9 @@ export function buildToolbar(applyRendered) {
       h('span', { text: tp('net.lg_liveliness') })),
     h('div', { class: 'lg-l' },
       h('span', { text: tp('net.lg_dashed') })),
+    // the threads of the city lie on the ground (`network-city-threads.js`): own text there
     rendered().g5 ? h('div', { class: 'lg-l' },
-      h('span', { text: tp('net.lg_g5') })) : null,
+      h('span', { text: tp(rendered().city ? 'net.lg_g5_city' : 'net.lg_g5') })) : null,
     h('div', { class: 'lg-l' },
       h('span', { text: tp('net.lg_heat_cold') }),
       h('span', { class: 'lg-chaleur', 'aria-hidden': 'true' }),
