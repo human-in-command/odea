@@ -32,21 +32,55 @@ import { rendered } from './network-renders.js';
 import { setColumn } from './network-g5.js';
 import { updateEnvelopes } from './network-envelopes.js';
 
+/** @typedef {import('./network-style-3d.js').Lib3d} Lib3d */
+/** @typedef {import('./network-tags.js').PendingTag} PendingTag */
+/** @typedef {import('./network-birth.js').VizEntry} VizEntry */
+/**
+ * A viz entry with the `extras` the renderings hang on it (network-viz.js): the loop
+ * rescales them at each frame (`extrasScale`).
+ * @typedef {VizEntry & Record<string, any> & { extras?: Array<{ obj: any, k?: number }> }} LoopViz
+ */
+/**
+ * The scene graph as the loop reads it: `SceneGraph` (network-facts.js) with the frame-loop
+ * fields, written outside this file except `boucle` (`waves`: network-waves.js, `linkMats`:
+ * network-links.js), and the viz maps read at their writer's shape. Same object as `graph`,
+ * no copy; the double cast follows `sceneGraph()` (network-facts.js).
+ * @typedef {Omit<import('./network-facts.js').SceneGraph, 'aviz' | 'hviz' | 'tviz'> & {
+ *   boucle: ReturnType<typeof import('./network-scene-state-pure.js').createSceneLoop> | null,
+ *   waves?: { begin: () => void, end: (t: number) => void },
+ *   linkMats?: Map<string, any> | null,
+ *   aviz: Map<string, LoopViz>,
+ *   hviz: Map<string, LoopViz>,
+ *   tviz: Map<string, LoopViz>,
+ * }} LoopGraph
+ */
+
+/** The scene graph typed for the loop (`LoopGraph`). @type {LoopGraph} */
+const sg = /** @type {LoopGraph} */ (/** @type {unknown} */ (graph));
+
+/**
+ * A scene line with the marks of its fade and its dashes: `SceneLink` (network-facts.js)
+ * leaves them out; their writers (network-update-nodes.js for the fade, network-update.js
+ * for the dash distances) are outside this lot. All the marks are optional, so a
+ * `SceneLink` is one of these.
+ * @typedef {import('./network-facts.js').SceneLink & { __fondu?: number, __ne?: number, membre?: boolean }} SceneLine
+ */
+
 /**
  * The agents: minimum size on screen, bands, paint, column, labels projected.
  * @param {number} t
  * @param {number} dt
- * @param {any} cam
- * @param {any} camDir
- * @param {any} pv
+ * @param {Lib3d} cam the three.js camera (a library object)
+ * @param {Lib3d} camDir the direction it looks at (a three.js vector)
+ * @param {Lib3d} pv a scratch three.js vector
  * @param {string | null} hover
- * @param {any[]} pending
+ * @param {PendingTag[]} pending
  * @param {number} hPx
  * @param {number} wL
  * @param {number} tanH
  */
 function stepAgents(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH) {
-  for (const v of graph.aviz.values()) {
+  for (const v of sg.aviz.values()) {
     pv.set(v.n.x, v.n.y, v.n.z);
     const dN = Math.max(1, pv.distanceTo(cam.position));
     const pxByUnite = hPx / (dN * tanH);
@@ -74,7 +108,8 @@ function stepAgents(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH) {
       labelSet(v.n.id, pv, cam, camDir, headPx * LABEL_K, hPx, wL, viewTag(v.n.id, hover), dN, pending);
       continue;
     }
-    if (R.anime && !REDUCED) R.anime(v, 'agent', t, dt);
+    const anime = R.anime;
+    if (anime && !REDUCED) anime(v, 'agent', t, dt);
     melt(v, t);
     dressHead(v, headPx, dt);
     if (R.g5) setWaves(v, t);
@@ -88,11 +123,11 @@ function stepAgents(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH) {
  * The humans: same minimum scale, ring included; their label is permanent.
  * @param {number} t
  * @param {number} dt
- * @param {any} cam
- * @param {any} camDir
- * @param {any} pv
+ * @param {Lib3d} cam the three.js camera (a library object)
+ * @param {Lib3d} camDir the direction it looks at (a three.js vector)
+ * @param {Lib3d} pv a scratch three.js vector
  * @param {string | null} hover
- * @param {any[]} pending
+ * @param {PendingTag[]} pending
  * @param {number} hPx
  * @param {number} wL
  * @param {number} tanH
@@ -100,7 +135,7 @@ function stepAgents(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH) {
 function stepHumans(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH) {
   // Humans: same minimum scale, ring included; their label "name · human" is permanent
   // (not only on hover): they are few, and it is the answer to "I do not see myself".
-  for (const v of graph.hviz.values()) {
+  for (const v of sg.hviz.values()) {
     pv.set(v.n.x, v.n.y, v.n.z);
     const dN = Math.max(1, pv.distanceTo(cam.position));
     const pxByUnite = hPx / (dN * tanH);
@@ -112,13 +147,17 @@ function stepHumans(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH) {
     rendered().peindreHumain(v, t);
     // an online teammate wears a soft gold halo (gold = humans)
     if (v.n.teammate && v.halo) {
-      const ho = presenceHaloOpacity(v.n.presence, t);
+      // the presence lives on the human record of the node, written by network-update-nodes.js
+      // (outside this lot); `SceneNode` (network-facts.js) does not list it.
+      const presence = /** @type {{ presence?: Parameters<typeof presenceHaloOpacity>[0] }} */ (v.n).presence;
+      const ho = presenceHaloOpacity(presence, t);
       if (ho > 0 && !v.dim) {
         v.halo.visible = true;
         if (v.halo.material) { v.halo.material.opacity = ho; v.halo.material.color.set(colorsHuman(v.n).de); }
       }
     }
-    if (rendered().anime && !REDUCED) rendered().anime(v, 'humain', t, dt);
+    const anime = rendered().anime;
+    if (anime && !REDUCED) anime(v, 'humain', t, dt);
     melt(v, t);
     // a human's label is never erased: highest priority, like the hovered node; on
     // overlap, the other label gives way.
@@ -130,11 +169,11 @@ function stepHumans(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH) {
  * The threads: same scale logic, discreet rotation, dashes of a closed thread.
  * @param {number} t
  * @param {number} dt
- * @param {any} cam
- * @param {any} camDir
- * @param {any} pv
+ * @param {Lib3d} cam the three.js camera (a library object)
+ * @param {Lib3d} camDir the direction it looks at (a three.js vector)
+ * @param {Lib3d} pv a scratch three.js vector
  * @param {string | null} hover
- * @param {any[]} pending
+ * @param {PendingTag[]} pending
  * @param {number} hPx
  * @param {number} wL
  * @param {number} tanH
@@ -143,7 +182,7 @@ function stepThreads(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH) {
   // Threads: same scale logic, discreet rotation on themselves (cut in reduced motion);
   // the dashes of a closed thread replay at the diamond scale (distance traveled lives in
   // object space, world scale does not enter).
-  for (const v of graph.tviz.values()) {
+  for (const v of sg.tviz.values()) {
     pv.set(v.n.x, v.n.y, v.n.z);
     const dN = Math.max(1, pv.distanceTo(cam.position));
     const pxByUnite = hPx / (dN * tanH);
@@ -151,7 +190,8 @@ function stepThreads(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH) {
     v.faces.scale.setScalar(v.base * kS);
     v.edges.scale.setScalar(v.base * kS);
     extrasScale(v, v.base * kS);
-    if (rendered().anime && !REDUCED) rendered().anime(v, 'fil', t, dt);
+    const anime = rendered().anime;
+    if (anime && !REDUCED) anime(v, 'fil', t, dt);
     melt(v, t);
     if (v.clos && v.edges.material.dashSize !== undefined) {
       const s = v.base * kS;
@@ -172,15 +212,15 @@ function stepThreads(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH) {
 function stepLinks(t) {
   // Advanced mode: hot lines beat gently (materials shared by tier: all lines of one heat
   // beat together).
-  if (rendered().anime && !REDUCED && graph.linkMats) {
+  if (rendered().anime && !REDUCED && sg.linkMats) {
     const k = 0.75 + 0.45 * (0.5 + 0.5 * Math.sin(t / 650));
-    for (const m of graph.linkMats.values()) {
+    for (const m of sg.linkMats.values()) {
       if (m.userData.chaud) m.opacity = Math.min(1, m.userData.base * k);
     }
   }
 
   // A new line fades in (eight tiers, cached materials).
-  for (const l of graph.links.values()) {
+  for (const l of /** @type {Iterable<SceneLine>} */ (sg.links.values())) {
     if (l.__fondu === undefined) continue;
     if (l.__ne === undefined) l.__ne = t;
     const f = Math.min(1, Math.round(((t - l.__ne) / FADE_MS) * 8) / 8);
@@ -191,7 +231,7 @@ function stepLinks(t) {
 
   // Dashed lines: their Line geometry lives in world coordinates, the library does not
   // recompute the dash distance there.
-  for (const l of graph.links.values()) {
+  for (const l of /** @type {Iterable<SceneLine>} */ (sg.links.values())) {
     if (l.membre && l.__lineObj && l.__lineObj.computeLineDistances) {
       l.__lineObj.computeLineDistances();
     }
@@ -201,8 +241,10 @@ function stepLinks(t) {
 /**
  * Lets the objects of a hidden node rest: the library goes through their matrices at every
  * image, shown or not. They are redone only when `key` changes; `null`: back to usual.
+ * @param {any} grp the three.js group of a node (a library object, built by network-viz.js)
+ * @param {string|null} key
  */
-function rest(/** @type {any} */ grp, /** @type {string|null} */ key) {
+function rest(grp, key) {
   if (!grp) return;
   if (key === null) {
     if (grp.__rest !== undefined) { delete grp.updateMatrixWorld; delete grp.__rest; }
@@ -228,39 +270,40 @@ export function startSceneLoop() {
   // rotation of threads, the dash scale of closed threads and the distances of dashed lines
   // (Line rendering does not recompute them). Self-suspended loop outside the `/reseau` view
   // or hidden tab (0 Hz at rest), restarted by `resumeScene()`.
-  graph.boucle = createSceneLoop({
+  sg.boucle = createSceneLoop({
     planifier: requestAnimationFrame,
-    annuler: typeof cancelAnimationFrame === 'function' ? cancelAnimationFrame : null,
+    annuler: typeof cancelAnimationFrame === 'function' ? cancelAnimationFrame : undefined,
     horlogeMs: () => performance.now(),
-    doitTourner: () => current === 'reseau' && !document.hidden && !!graph.G,
+    doitTourner: () => current === 'reseau' && !document.hidden && !!sg.G,
     pas(t, dt) {
-    const cam = graph.G.camera();
+    const cam = sg.G.camera();
     // the mist clears when the camera steps back: zooming out to see everything no longer
     // veils the scene.
-    const fog = graph.G.scene().fog;
-    if (fog && fog.base) fog.density = fogDensity(fog.base, cam.position.distanceTo(graph.G.controls().target));
+    const fog = sg.G.scene().fog;
+    if (fog && fog.base) fog.density = fogDensity(fog.base, cam.position.distanceTo(sg.G.controls().target));
     const tanH = Math.tan((cam.fov * Math.PI / 180) / 2);
-    const host = graph.host;
+    const host = sg.host;
     const hPx = (host ? host.clientHeight : 800) / 2;
     const wL = host ? host.clientWidth : 1200;
-    const camDir = cam.getWorldDirection(new graph.V.THREE.Vector3());
-    const pv = new graph.V.THREE.Vector3();
-    const hover = graph.hoverNode ? graph.hoverNode.id : null;
+    const camDir = cam.getWorldDirection(new sg.V.THREE.Vector3());
+    const pv = new sg.V.THREE.Vector3();
+    const hover = sg.hoverNode ? sg.hoverNode.id : null;
     // labels are first all projected (one pass), then reframed and untangled together: a
     // single label does not know whether it overlaps another before all are placed.
+    /** @type {PendingTag[]} */
     const pending = [];
     applySieve(t);
 
-    if (!graph.waves) graph.waves = createWaves(graph.V.THREE, graph.G.scene());
-    graph.waves.begin();
+    const waves = sg.waves || (sg.waves = createWaves(sg.V.THREE, sg.G.scene()));
+    waves.begin();
     stepAgents(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH);
 
     drawColumnLots();
-    graph.waves.end(t);
+    waves.end(t);
 
     stepHumans(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH);
 
-    for (const v of graph.tviz.values()) rest(v.grp, rendered().forest ? 'hidden' : null);
+    for (const v of sg.tviz.values()) rest(v.grp, rendered().forest ? 'hidden' : null);
     stepThreads(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH);
 
     // once all visible labels are projected, reframe them within the visible frame and erase
@@ -277,5 +320,5 @@ export function startSceneLoop() {
     drawCityThreads(cam, hPx, tanH);
     },
   });
-  graph.boucle.reveiller();
+  sg.boucle.reveiller();
 }

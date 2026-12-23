@@ -11,11 +11,7 @@
   "network/network-islands.js": 50,
   "network/network-link-style-pure.js": 16,
   "network/network-links.js": 23,
-  "network/network-loop.js": 24,
   "network/network-one-to-one.js": 9,
-  "network/network-update-engine.js": 26,
-  "network/network-update-read.js": 34,
-  "network/network-update.js": 21,
   "network/network-viz.js": 20,
   "network/network-waves-pure.js": 2,
   "network/network-waves.js": 24
