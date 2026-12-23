@@ -131,20 +131,8 @@ func declaredShapesOf(pkg *Package, methodName string) func(fn *types.Func) (str
 		loaded[p.Types.Path()] = true
 		for _, file := range p.Files {
 			for _, decl := range file.Decls {
-				fd, ok := decl.(*ast.FuncDecl)
-				if !ok || fd.Recv == nil || fd.Name.Name != methodName || fd.Body == nil || len(fd.Body.List) != 1 {
-					continue
-				}
-				ret, ok := fd.Body.List[0].(*ast.ReturnStmt)
-				if !ok || len(ret.Results) != 1 {
-					continue
-				}
-				tv := p.Info.Types[ret.Results[0]]
-				fn, isFunc := p.Info.Defs[fd.Name].(*types.Func)
-				if isFunc && tv.Value != nil && tv.Value.Kind() == constant.String {
-					if key, ok := shapeKey(fn); ok {
-						shapes[key] = constant.StringVal(tv.Value)
-					}
+				if key, shape, ok := constantShape(p, decl, methodName); ok {
+					shapes[key] = shape
 				}
 			}
 		}
@@ -167,6 +155,27 @@ func declaredShapesOf(pkg *Package, methodName string) func(fn *types.Func) (str
 		s, found := shapes[key]
 		return s, found
 	}
+}
+
+// constantShape reads a method of this name whose whole body returns a
+// constant string.
+func constantShape(p *Package, decl ast.Decl, methodName string) (declaredShapeKey, string, bool) {
+	none := declaredShapeKey{}
+	fd, ok := decl.(*ast.FuncDecl)
+	if !ok || fd.Recv == nil || fd.Name.Name != methodName || fd.Body == nil || len(fd.Body.List) != 1 {
+		return none, "", false
+	}
+	ret, ok := fd.Body.List[0].(*ast.ReturnStmt)
+	if !ok || len(ret.Results) != 1 {
+		return none, "", false
+	}
+	tv := p.Info.Types[ret.Results[0]]
+	fn, isFunc := p.Info.Defs[fd.Name].(*types.Func)
+	if !isFunc || tv.Value == nil || tv.Value.Kind() != constant.String {
+		return none, "", false
+	}
+	key, ok := shapeKey(fn)
+	return key, constant.StringVal(tv.Value), ok
 }
 
 // hasNullComment reports whether cg holds a `// null:` annotation.

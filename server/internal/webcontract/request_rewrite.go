@@ -40,31 +40,12 @@ func applyRequests(pathsNode *yaml.Node, routes []Route, b *requestBuilder, scop
 			b.errs = append(b.errs, label+": "+strings.Join(r.body.errs, "; "))
 			continue
 		}
-		existing, documented := jsonRequestSchema(op)
-		undescribed := r.body.form && !hasMedia(op, "multipart/form-data") ||
-			r.body.text && !hasMedia(op, "text/plain") ||
-			r.body.raw && !hasMedia(op, "application/octet-stream")
 		if scope.undocumented[r.Pattern] {
 			listed[r.Pattern] = true
-			if documented || len(r.body.types) == 0 && !r.body.form && !r.body.text && !r.body.raw {
-				b.errs = append(b.errs, label+": remove it from the list of undocumented bodies")
-			}
+			b.checkUndocumented(label, op, r.body)
 			continue
 		}
-		switch {
-		case undescribed:
-			b.errs = append(b.errs, label+": the handler reads a form, a text or a raw body the document does not describe")
-		case len(r.body.types) == 0 && !documented:
-		case len(r.body.types) == 0:
-			b.errs = append(b.errs, label+": the document describes a body the handler does not decode")
-		case !documented:
-			b.errs = append(b.errs, label+": the handler decodes a body the document does not describe")
-		case len(r.body.types) > 1:
-			b.errs = append(b.errs, label+": the handler decodes the body into several types")
-		default:
-			required, schema := b.body(label, path, r.body.types[0])
-			writeRequestBody(op, required, orderLike(schema, existing))
-		}
+		b.applyRoute(label, path, op, r.body)
 	}
 	for pattern := range scope.undocumented {
 		if !listed[pattern] {
@@ -76,6 +57,36 @@ func applyRequests(pathsNode *yaml.Node, routes []Route, b *requestBuilder, scop
 	}
 	sort.Strings(b.errs)
 	return fmt.Errorf("request bodies the generator cannot write:\n  %s", strings.Join(b.errs, "\n  "))
+}
+
+// checkUndocumented refuses a listed route that is documented or reads nothing.
+func (b *requestBuilder) checkUndocumented(label string, op *yaml.Node, body bodyRead) {
+	_, documented := jsonRequestSchema(op)
+	if documented || len(body.types) == 0 && !body.form && !body.text && !body.raw {
+		b.errs = append(b.errs, label+": remove it from the list of undocumented bodies")
+	}
+}
+
+// applyRoute writes the request body of one operation, or says why it cannot.
+func (b *requestBuilder) applyRoute(label, path string, op *yaml.Node, body bodyRead) {
+	existing, documented := jsonRequestSchema(op)
+	undescribed := body.form && !hasMedia(op, "multipart/form-data") ||
+		body.text && !hasMedia(op, "text/plain") ||
+		body.raw && !hasMedia(op, "application/octet-stream")
+	switch {
+	case undescribed:
+		b.errs = append(b.errs, label+": the handler reads a form, a text or a raw body the document does not describe")
+	case len(body.types) == 0 && !documented:
+	case len(body.types) == 0:
+		b.errs = append(b.errs, label+": the document describes a body the handler does not decode")
+	case !documented:
+		b.errs = append(b.errs, label+": the handler decodes a body the document does not describe")
+	case len(body.types) > 1:
+		b.errs = append(b.errs, label+": the handler decodes the body into several types")
+	default:
+		required, schema := b.body(label, path, body.types[0])
+		writeRequestBody(op, required, orderLike(schema, existing))
+	}
 }
 
 func jsonRequestSchema(op *yaml.Node) (*yaml.Node, bool) {
