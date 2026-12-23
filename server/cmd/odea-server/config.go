@@ -37,6 +37,7 @@ type config struct {
 	S3UseSSL              bool
 	SecretKeyHex          string
 	SecretKeyID           string
+	SecretFormerKeys      string
 	PasskeyRPID           string
 	PublicURL             string
 	StaticDir             string
@@ -124,11 +125,7 @@ func parseConfig(args []string, getenv func(string) string) (config, error) {
 	}
 	defaultS3Region := getenv("ODEA_S3_REGION")
 	defaultS3UseSSL := parseBoolEnv(getenv("ODEA_S3_USE_SSL"))
-	defaultSecretKeyHex := getenv("ODEA_SECRET_KEY")
-	defaultSecretKeyID := getenv("ODEA_SECRET_KEY_ID")
-	if defaultSecretKeyID == "" {
-		defaultSecretKeyID = "v1"
-	}
+	secretKeys := readSecretKeySettings(getenv)
 	defaultPasskeyRPID := getenv("ODEA_PASSKEY_RP_ID")
 	defaultPublicURL := getenv("ODEA_PUBLIC_URL")
 	defaultStaticDir := getenv("ODEA_STATIC_DIR")
@@ -202,8 +199,9 @@ func parseConfig(args []string, getenv func(string) string) (config, error) {
 		S3Bucket:              strings.TrimSpace(defaultS3Bucket),
 		S3Region:              strings.TrimSpace(defaultS3Region),
 		S3UseSSL:              defaultS3UseSSL,
-		SecretKeyHex:          strings.TrimSpace(defaultSecretKeyHex),
-		SecretKeyID:           strings.TrimSpace(defaultSecretKeyID),
+		SecretKeyHex:          secretKeys.active,
+		SecretKeyID:           secretKeys.activeID,
+		SecretFormerKeys:      secretKeys.former,
 		PasskeyRPID:           strings.TrimSpace(*passkeyRPIDFlag),
 		PublicURL:             strings.TrimRight(strings.TrimSpace(*publicURLFlag), "/"),
 		StaticDir:             strings.TrimSpace(*staticDirFlag),
@@ -216,6 +214,23 @@ func parseConfig(args []string, getenv func(string) string) (config, error) {
 		StuckSessionThreshold: *stuckThresholdFlag,
 		Location:              location,
 	}, nil
+}
+
+// secretKeySettings are the content key settings, read from the environment only.
+type secretKeySettings struct {
+	active, activeID, former string
+}
+
+func readSecretKeySettings(getenv func(string) string) secretKeySettings {
+	id := getenv("ODEA_SECRET_KEY_ID")
+	if id == "" {
+		id = "v1"
+	}
+	return secretKeySettings{
+		active:   strings.TrimSpace(getenv("ODEA_SECRET_KEY")),
+		activeID: strings.TrimSpace(id),
+		former:   strings.TrimSpace(getenv("ODEA_SECRET_FORMER_KEYS")),
+	}
 }
 
 // loadLocation resolves the instance time zone. An unknown name stops the

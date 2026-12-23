@@ -141,22 +141,35 @@ func openObjectStore(ctx context.Context, cfg config, logger *slog.Logger, clean
 	return s3Store, nil
 }
 
-// loadSecretKeys parses the configured secret key, or generates an ephemeral
-// one when none is set.
+// loadSecretKeys builds the content key ring: the active key, or one that lasts
+// until restart when none is set, plus the former keys kept for decryption.
 func loadSecretKeys(cfg config, logger *slog.Logger) (domain.SecretKeyRing, error) {
-	if cfg.SecretKeyHex != "" {
-		secretKeys, err := domain.NewSecretKeyRingFromHex(cfg.SecretKeyID, cfg.SecretKeyHex)
+	ring, err := loadActiveSecretKey(cfg, logger)
+	if err != nil {
+		return domain.SecretKeyRing{}, err
+	}
+	if err := ring.AddFormerKeys(cfg.SecretFormerKeys); err != nil {
+		return domain.SecretKeyRing{}, fmt.Errorf("parse ODEA_SECRET_FORMER_KEYS: %w", err)
+	}
+	return ring, nil
+}
+
+func loadActiveSecretKey(cfg config, logger *slog.Logger) (domain.SecretKeyRing, error) {
+	state := domain.ContentKeyStateOf(cfg.SecretKeyHex)
+	if state == domain.ContentKeyLasting {
+		ring, err := domain.NewSecretKeyRingFromHex(cfg.SecretKeyID, cfg.SecretKeyHex)
 		if err != nil {
 			return domain.SecretKeyRing{}, fmt.Errorf("parse ODEA_SECRET_KEY: %w", err)
 		}
-		return secretKeys, nil
+		return ring, nil
 	}
-	logger.Warn("ODEA_SECRET_KEY not set; using ephemeral in-memory AEAD key")
-	secretKeys, err := domain.NewEphemeralSecretKeyRing(cfg.SecretKeyID)
+	logger.Warn("ODEA_SECRET_KEY not set; this key is lost at restart, with pending one-time secrets, issued attachment download links and the display of pending gateway codes",
+		slog.String("content_key", string(state)))
+	ring, err := domain.NewEphemeralSecretKeyRing(cfg.SecretKeyID)
 	if err != nil {
 		return domain.SecretKeyRing{}, fmt.Errorf("generate ephemeral secret key: %w", err)
 	}
-	return secretKeys, nil
+	return ring, nil
 }
 
 // repositories groups the PostgreSQL repositories the services share.
