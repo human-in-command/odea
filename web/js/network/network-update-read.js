@@ -9,7 +9,7 @@
  */
 
 import { activeLayers } from './network-links.js';
-import { armedWakeup, longPeriod, permanentTags, replaySlice, sizeScale } from './network-pure.js';
+import { longPeriod, replaySlice, sizeScale } from './network-pure.js';
 import { collectB2SharingModel, nodeVisibleUnderLayers } from '../threads/share-pure.js';
 import { getWindowHours, keepPlaces, sceneWindow, threadLiveliness } from './network-view-state.js';
 import { replayCut, setCityTexts, temperature } from './network-timeline.js';
@@ -167,18 +167,12 @@ export function scaleAndTags(R, telling) {
   for (const t of threadList) { t.__temp = temperature(t, w); t.__viv = threadLiveliness(t, w); }
   graph.nmax = sizeScale({ sessions, threads: threadList });
   graph.longue = longPeriod(w);
-  // on a long period, permanent labels for humans, what lives and the 25 largest; others on
-  // hover.
-  graph.permanentes = rendered().epure ? new Set([
+  // every session, human and drawn thread (open) carries its name, not only those speaking
+  // now.
+  graph.permanentes = new Set([
     ...sessions.map((x) => sessKey(x)),
     ...telling.map((x) => humKey(x)),
-    // every drawn thread (open) carries its name, not only those speaking now.
     ...threadList.map((t) => 't:' + t.id),
-  ]) : graph.longue ? permanentTags([
-    ...sessions.map((s) => ({ id: sessKey(s), vivant: s.state !== 'ended', poids: s.messages || 0 })),
-    ...threadList.map((t) => ({ id: 't:' + t.id, vivant: (t.recent || 0) > 0 || !!armedWakeup(t),
-      poids: t.messages || 0 })),
-    ...telling.map((x) => ({ id: humKey(x), humain: true })),
-  ]) : null;
+  ]);
   updateCaption(sessions, ov);
 }

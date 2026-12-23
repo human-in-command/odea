@@ -98,7 +98,7 @@ export function restartEngine(R, B, C) {
     graph.sig = fingerprint;
     // outside opening, period change and Islands, an arrival or departure only moves what
     // must move (`setArrival`).
-    const discreet = !d.periode && graph.framed && !!graph.idsConnus && !rendered().ilots && !rendered().g5;
+    const discreet = !d.periode && graph.framed && !!graph.idsConnus && !rendered().g5;
     if (discreet) setArrival(nodes, links);
     graph.lkeysConnus = new Set(lkeys);
     followNew(nodes);
