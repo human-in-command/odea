@@ -11,9 +11,19 @@
  */
 export const GLIDE = { ms: 2000 };
 
+/**
+ * @typedef {import('./network-g5-measures-pure.js').Island} Island
+ * @typedef {import('./network-g5-measures-pure.js').Places} Places
+ * @typedef {import('./network-g5-measures-pure.js').Glide} Glide
+ */
+
+/** @param {{m: Array<{id: string}>}} island */
 export function membership(island) { return island.m.map((n) => n.id).sort().join(' '); }
 
-/** The places of a layout: what a glide leaves from, and where it goes. */
+/**
+ * The places of a layout: what a glide leaves from, and where it goes.
+ * @param {Island[]} O
+ */
 export function placesOf(O) {
   return {
     islands: new Map(O.map((i) => [i.repo, { x: i.x, z: i.z, R: i.R, fade: i.fade ?? 1 }])),
@@ -24,31 +34,39 @@ export function placesOf(O) {
 /**
  * The glide from `from` to `to`, or null if nothing moves (unless `always`). What is new is
  * simply there.
+ * @param {Places} from @param {Places & {circle: number}} to @param {number} now @param {boolean} always
  */
 export function planGlide(from, to, now, always) {
-  const moves = (a, b) => a && Object.keys(b).some((k) => Math.abs(a[k] - b[k]) > 0.01);
+  // the keys walked are those of the target, all numbers (`ids` is only on what was remembered)
+  const moves = (/** @type {object|undefined} */ a, /** @type {object} */ b) => a && Object.keys(b)
+    .some((k) => Math.abs(/** @type {Record<string, number>} */ (a)[k] - /** @type {Record<string, number>} */ (b)[k]) > 0.01);
   const any = [...to.islands].some(([repo, b]) => moves(from.islands.get(repo), b))
     || [...to.sessions].some(([id, b]) => moves(from.sessions.get(id), b))
     || Math.abs((from.circle ?? to.circle) - to.circle) > 0.01;
   return any || always ? { start: now, from, to } : null;
 }
 
-/** Moves islands and sessions to their point of the glide; returns its progress, 0 to 1. */
+/**
+ * Moves islands and sessions to their point of the glide; returns its progress, 0 to 1.
+ * @param {Island[]} O @param {Glide} glide @param {number} now @param {number} ms
+ */
 export function applyGlide(O, glide, now, ms) {
   const t = ms > 0 ? Math.min(1, Math.max(0, (now - glide.start) / ms)) : 1;
   const k = t * t * (3 - 2 * t);
   // at the end, the target itself: a sum could miss it by the last bit
-  const mix = (a, b) => (k >= 1 ? b : a + (b - a) * k);
+  const mix = (/** @type {number} */ a, /** @type {number} */ b) => (k >= 1 ? b : a + (b - a) * k);
   for (const island of O) {
     const a = glide.from.islands.get(island.repo), b = glide.to.islands.get(island.repo);
     for (const n of island.m) {
-      const q = glide.to.sessions.get(n.id), p = glide.from.sessions.get(n.id) || q;
+      // `p` is only read when `q` exists, and then it falls back on it
+      const q = glide.to.sessions.get(n.id), p = /** @type {{lx: number, lz: number}} */ (glide.from.sessions.get(n.id) || q);
       if (q) { n.lx = mix(p.lx, q.lx); n.lz = mix(p.lz, q.lz); }
     }
     if (!b) continue;
     const c = a || b;
     island.x = mix(c.x, b.x); island.z = mix(c.z, b.z); island.R = mix(c.R, b.R);
-    if (island.ghost) island.fade = mix(c.fade, b.fade);
+    // a ghost and its target both carry a fade: `g5Glided` sets it
+    if (island.ghost) island.fade = mix(/** @type {number} */ (c.fade), /** @type {number} */ (b.fade));
   }
   return k;
 }
@@ -57,10 +75,14 @@ export function applyGlide(O, glide, now, ms) {
  * Makes room for a bitten island: the other islands (the lightest elements) move apart, just
  * enough, so that the larger circle covers none of them; they keep clear of each other too.
  * Mutates `x` and `z` of `others`; returns the ones that moved.
+ * @typedef {Record<string, any>} Circle `x`, `z`, `R`. Left open: `network-g5-sharing-pure.js` hands
+ * over untyped records.
+ * @param {Circle} bite @param {Circle[]} others @param {number} [gap] @param {number} [passes]
  */
 export function makeRoomForBite(bite, others, gap = 24, passes = 10) {
   const moved = new Set();
-  const push = (o, fx, fz, d, need) => {
+  const push = (/** @type {Circle} */ o, /** @type {number} */ fx, /** @type {number} */ fz,
+    /** @type {number} */ d, /** @type {number} */ need) => {
     const ux = d > 1e-6 ? fx / d : 1, uz = d > 1e-6 ? fz / d : 0;
     o.x += ux * (need - d); o.z += uz * (need - d);
     moved.add(o);
