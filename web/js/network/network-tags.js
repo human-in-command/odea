@@ -8,11 +8,13 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
+import { rendered } from './network-renders.js';
+import { cityNamed, citySlot } from './network-labels-pure.js';
 import { $, appendAll, clear, doSessionName, h, sessionState } from '../core/core.js';
 import { DAY_CURVE, accountOf, armedWakeup, labelRankG5, lastActivity, machineOf } from './network-pure.js';
 import { GAUGE_THRESHOLD, measureAge } from '../participants/participants.js';
 import { activitySession } from '../activity/activity.js';
-import { backgroundJob } from './network-session-state.js';
+import { sessionWorks, backgroundJob } from './network-session-state.js';
 import { contextText, measureState } from '../sessions/sessions-pure.js';
 import { currentZone } from './network-zone.js';
 import { detailSig, readCurves, readCurvesDay, tokensCurve } from './network-curves.js';
@@ -45,11 +47,25 @@ export function viewTag(id, hover) {
     || !!(graph.nbrs && graph.nbrs.has(id));
 }
 
+/**
+ * In the city only some are named until seen from close (`cityNamed`); elsewhere all are.
+ *
+ * @param {string} key @param {Element} el the label @param {number} radius of the node on screen
+ */
+function namedInView(key, el, radius) {
+  if (!rendered().city) return true;
+  const g = /** @type {any} */ (graph), n = g.nodes.get(key);
+  if (!n) return true;
+  return cityNamed({ radius, thread: !!n.fil, working: !!n.sess && sessionWorks(n.sess), leads: n.__rank > 0,
+    active: el.classList.contains('fil-actif'),
+    picked: (g.hoverNode && g.hoverNode.id === key) || !!(g.nbrs && g.nbrs.has(key)) });
+}
+
 export function labelSet(key, pv, cam, camDir, pxRadius, hPx, wL, seen, dCam, pending, hum) {
   const el = graph.labels.get(key);
   if (!el) return;
   const front = pv.clone().sub(cam.position).dot(camDir) > 0;
-  if (!front || !seen || !passes(key)) { el.classList.add('off'); return; }
+  if (!front || !seen || !passes(key) || (!hum && !namedInView(key, el, pxRadius))) { el.classList.add('off'); return; }
   pv.project(cam);
   const x = ((pv.x + 1) / 2) * wL;
   const y = ((1 - pv.y) / 2) * (hPx * 2) - pxRadius - 6;
@@ -125,6 +141,27 @@ export function resolveTags(pending, wL, hTotal, hover) {
 }
 
 /**
+ * Where a name goes in the city: a free place; failing that a lead, whose name matters most,
+ * may cover the head of a column, on its own island if it can.
+ *
+ * @typedef {{g: number, d: number, h2: number, b: number, tete?: string}} Box
+ * @param {any} p the label @param {Box[]} cands @param {(q: Box) => boolean} free
+ * @param {(q: Box) => boolean} within @param {Box[]} placed @param {any} islands
+ */
+function placeInCity(p, cands, free, within, placed, islands) {
+  const clear = (/** @type {Box} */ q) => within(q) && !placed.some((o) => !o.tete
+    && !(q.d < o.g || q.g > o.d || q.b < o.h2 || q.h2 > o.b));
+  const rules = [(/** @type {number} */ i) => free(cands[i])];
+  if (p.leads) {
+    rules.push((/** @type {number} */ i) => clear(cands[i]) && !withSomeoneElse(cands[i], islands.ellipses, p.repo),
+      (/** @type {number} */ i) => clear(cands[i]));
+  }
+  const i = citySlot(cands.length, p.el.__slot, rules);
+  p.el.__slot = i;
+  return i < 0 ? null : cands[i];
+}
+
+/**
  * the labels of the G5 layout, by priority: the human and the hovered node (never hidden),
  * working sessions (always shown), active threads, other threads, sessions at rest. Each
  * tries a few places around its node (above, right, left, below…) and takes the first free
@@ -136,7 +173,8 @@ export function resolveTagsG5(pending, wL, hTotal, hover, islands) {
   const margin = 4;
   const zone = currentZone(wL, hTotal);
   const capW = Math.max(40, wL - margin * 2 - 14);
-  const rank = (p) => labelRankG5({ guard: p.garde, working: p.travaille, active: p.actif,
+  const city = !!rendered().city;
+  const rank = (p) => labelRankG5({ guard: p.garde, leads: p.leads, working: p.travaille, active: p.actif,
     armed: p.armed, thread: p.fil });
   for (const p of pending) {
     if (p.el.classList.contains('carte')) p.el.classList.toggle('hovered', p.key === hover);
@@ -150,12 +188,15 @@ export function resolveTagsG5(pending, wL, hTotal, hover, islands) {
     p.el.__w = p.w; p.el.__h = p.h;   // for framing
     const n = graph.nodes.get(p.key);
     p.sess = !!(n && n.sess); p.fil = !!(n && n.fil);
+    p.leads = city && p.sess && n.__rank > 0;
     p.repo = p.sess ? repoG5(n) : null;
     p.garde = p.hum || p.key === hover;
     p.travaille = p.sess && !p.el.classList.contains('repos');
     p.actif = p.fil && p.el.classList.contains('fil-actif');
   }
-  const order = pending.slice().sort((a, b) => rank(a) - rank(b) || a.dCam - b.dCam);
+  // in the city, at equal rank, a name already on screen is served before one that would appear
+  const shown = (/** @type {any} */ p) => (city && p.el.__on ? 1 : 0);
+  const order = pending.slice().sort((a, b) => rank(a) - rank(b) || shown(b) - shown(a) || a.dCam - b.dCam);
   const placed = islands.obstacles.slice();
   // the heads of working sessions: nothing is written on them
   for (const p of pending) if (p.sess && p.travaille) placed.push({ g: p.nx - p.r, d: p.nx + p.r, h2: p.ny - p.r, b: p.ny + p.r, tete: p.key });
@@ -181,14 +222,18 @@ export function resolveTagsG5(pending, wL, hTotal, hover, islands) {
       bx = { g: bx.g + dx, d: bx.d + dx, h2: bx.h2 + dy, b: bx.b + dy };
     } else {
       const cands = positioned(p, p.w);
-      bx = cands.find((q) => free(q, true)) || null;
-      if (!bx && p.travaille) bx = cands.find((q) => free(q, false)) || cands[0];
-      if (!bx && p.sess && p.el.dataset.pct) {
+      bx = city ? placeInCity(p, cands, (/** @type {Box} */ q) => free(q, true), within, placed, islands)
+        : cands.find((q) => free(q, true)) || null;
+      // in the city no two names ever lie on each other
+      if (!bx && p.travaille && !city) bx = cands.find((q) => free(q, false)) || cands[0];
+      // a percentage without its name says nothing: the city shows none
+      if (!bx && !city && p.sess && p.el.dataset.pct) {
         bx = positioned(p, p.wSeul).slice(0, 4).find((q) => free(q, false)) || null;
         alone = !!bx;
       }
     }
     if (p.el.classList.contains('alone') !== alone) p.el.classList.toggle('alone', alone);
+    p.el.__on = !!bx;
     if (!bx) { p.el.style.opacity = '0'; continue; }
     p.el.style.opacity = '';
     placed.push(bx);
