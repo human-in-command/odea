@@ -240,11 +240,11 @@ export { localStorage, pageDrafts };
 
 /**
  * The short name of a block in the contents: its caption, else the start of its text;
- * `read`: of a document to read, its title if it has one.
+ * `read`: of a document to read, its title if it has one; `rank`: the diagram's number in the deck.
  */
 /** @param {DeckBlock} b */
-export function shortName(b, read = false) {
-  const s = isSection(b) ? headerTitle(b) : isUntitledDiagram(b) ? tp('te.diagram') : b.type === 'attachment' ? (b.caption || (b.attachment && b.attachment.name) || 'fichier')
+export function shortName(b, read = false, rank = 0) {
+  const s = isSection(b) ? headerTitle(b) : isUntitledDiagram(b) ? (rank ? tp('te.diagram_n', { n: rank }) : tp('te.diagram')) : b.type === 'attachment' ? (b.caption || (b.attachment && b.attachment.name) || 'fichier')
     : (read && readingTitle(b)) || cardTitle(b) || String(b.content || '').replace(/[#*_`>[\]]/g, '').replace(/\s+/g, ' ').trim();
   return s.length > 70 ? s.slice(0, 69) + '…' : s;
 }
