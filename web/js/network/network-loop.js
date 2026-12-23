@@ -18,6 +18,7 @@ import { createSceneLoop, fogDensity } from './network-pure.js';
 import { createWaves } from './network-waves.js';
 import { current } from '../shell/state.js';
 import { drawCityThreads } from './network-city-threads.js';
+import { dressHead } from './network-city-heads.js';
 import { drawElectrons } from './network-electrons.js';
 import { extrasScale, setWaves } from './network-viz.js';
 import { followIslands } from './network-follow.js';
@@ -61,6 +62,7 @@ function stepAgents(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH) {
     setColumn(v);   // the shaft follows the head
     if (R.anime && !REDUCED) R.anime(v, 'agent', t, dt);
     melt(v, t);
+    dressHead(v, headPx, dt);
     if (R.g5) setWaves(v, t);
     // names always visible (role and repository, readable); on a long period, the main
     // ones only.
