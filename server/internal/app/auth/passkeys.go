@@ -136,7 +136,7 @@ func (s *Service) RegisterPasskey(ctx context.Context, p RegisterPasskeyParams) 
 		return 0, domain.Conflict("passkey_already_registered", "This passkey is already registered.", "No action needed.")
 	}
 	label := p.Label
-	s.recordPasskeyAlert(ctx, p.UserID, now, "added", &label, p.IP, p.UserAgent)
+	s.recordPasskeyAlert(ctx, p.UserID, now, domain.AuthFactorActionAdded, &label, p.IP, p.UserAgent)
 	return factorID, nil
 }
 
@@ -176,7 +176,7 @@ func (s *Service) WithdrawPasskey(ctx context.Context, p WithdrawPasskeyParams) 
 		}
 		return fmt.Errorf("withdraw passkey %d: %w", p.FactorID, err)
 	}
-	s.recordPasskeyAlert(ctx, p.UserID, s.clock.Now().UTC(), "removed", label, p.IP, p.UserAgent)
+	s.recordPasskeyAlert(ctx, p.UserID, s.clock.Now().UTC(), domain.AuthFactorActionRemoved, label, p.IP, p.UserAgent)
 	return nil
 }
 
@@ -204,16 +204,32 @@ func (s *Service) passkeyFailureRefusal(ctx context.Context, userID *int64, logi
 	return fallback
 }
 
-func (s *Service) recordPasskeyAlert(ctx context.Context, userID int64, at time.Time, action string, label *string, rawIP, rawUA string) {
+func (s *Service) recordPasskeyAlert(ctx context.Context, userID int64, at time.Time, action domain.AuthFactorAction, label *string, rawIP, rawUA string) {
+	alert := authFactorAlert(userID, at, action, domain.AuthFactorKindPasskey, rawIP, rawUA)
+	alert.Label = label
 	// Best-effort audit alert; passkey mutation has already succeeded.
-	_ = s.stores.PasskeySecurity.InsertAuthFactorAlert(ctx, authports.AuthFactorAlertParams{
+	_ = s.stores.PasskeySecurity.InsertAuthFactorAlert(ctx, alert)
+}
+
+// authFactorAlert builds an alert the table accepts whatever the browser sent.
+func authFactorAlert(userID int64, at time.Time, action domain.AuthFactorAction, kind domain.AuthFactorKind, rawIP, rawUA string) authports.AuthFactorAlertParams {
+	ip := storableText(rawIP, 64)
+	if ip == "" {
+		ip = "unknown"
+	}
+	return authports.AuthFactorAlertParams{
 		UserID:  userID,
 		At:      at,
 		Action:  action,
-		Kind:    "passkey",
-		Label:   label,
-		IP:      domain.TruncateRunes(rawIP, 64),
+		Kind:    kind,
+		IP:      ip,
 		Origin:  ClassifyOrigin(rawIP),
-		Browser: domain.TruncateRunes(rawUA, 200),
-	})
+		Browser: storableText(rawUA, 200),
+	}
+}
+
+// storableText drops what PostgreSQL refuses in a text value, then bounds it.
+func storableText(s string, maxRunes int) string {
+	clean := strings.ReplaceAll(strings.ToValidUTF8(s, ""), "\x00", "")
+	return domain.TruncateRunes(clean, maxRunes)
 }

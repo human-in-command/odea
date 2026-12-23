@@ -358,7 +358,7 @@ func (s *Service) maybeTriggerAutoHandoff(ctx context.Context, actor domain.Acto
 			cooldownKey := fmt.Sprintf("auto_handoff_cooldown:%d", it.SessionID)
 			_ = s.ephemeral.SetKV(ctx, cooldownKey, []byte(now.Format(time.RFC3339)), time.Hour)
 		}
-		s.recordAutoHandoffGlobalTrigger(ctx, now)
+		s.recordAutoHandoffOwnerTrigger(ctx, guard.OwnerUserID, now)
 		s.publishUIEvent(ctx, actor.UserID, domain.LiveHandoffRequested{HandoffID: handoff.ID, SessionID: it.SessionID})
 		return true
 	}
@@ -377,19 +377,26 @@ func (s *Service) autoHandoffBlocked(ctx context.Context, it ConnectorSessionMet
 		}
 	}
 	onRefusalCooldown := s.isAutoHandoffRefusalOnCooldown(ctx, it.SessionID, now)
-	globalRateLimited := (guard.LastGlobalAutoAt != nil && now.Before(guard.LastGlobalAutoAt.Add(time.Minute))) ||
-		s.isAutoHandoffGlobalRateLimited(ctx, now)
-	return guard.SessionEnded || !guard.LaunchedByAgora ||
+	blocked := guard.SessionEnded || !guard.LaunchedByAgora ||
 		domain.AutoHandoffBreakerTripped(guard.AbandonedCount) ||
 		guard.HasActiveHandoff || guard.AlreadyRelayed || guard.HasPendingTerminate ||
-		recentAbandon || onCooldown || onRefusalCooldown || globalRateLimited
+		recentAbandon || onCooldown || onRefusalCooldown
+	if blocked {
+		return true
+	}
+	if domain.AutoHandoffPaceWaits(guard.LastOwnerAutoAt, now) || s.isAutoHandoffOwnerRateLimited(ctx, guard.OwnerUserID, now) {
+		s.deferredLogger().Info("automatic handoff waits for the owner's pace",
+			slog.Int64("session_id", it.SessionID), slog.Int64("owner_user_id", guard.OwnerUserID),
+			slog.Duration("pace_interval", domain.AutoHandoffPaceInterval))
+		return true
+	}
+	return false
 }
 
-const (
-	autoHandoffRefusalCooldown = 15 * time.Minute
-	autoHandoffGlobalInterval  = time.Minute
-	autoHandoffGlobalKVKey     = "auto_handoff_global_last"
-)
+const autoHandoffRefusalCooldown = 15 * time.Minute
+
+// autoHandoffOwnerKVPrefix keys the ephemeral pace record of one owner.
+const autoHandoffOwnerKVPrefix = "auto_handoff_owner_last:"
 
 func (s *Service) logAutoHandoffFailure(sess domain.SessionDetail, ctxUsed, threshold int, contextMax *int, err error) {
 	if err == nil {
@@ -454,28 +461,33 @@ func (s *Service) recordAutoHandoffRefusal(ctx context.Context, sessionID int64,
 	s.autoRefusalUntil[sessionID] = now.Add(autoHandoffRefusalCooldown)
 }
 
-func (s *Service) isAutoHandoffGlobalRateLimited(ctx context.Context, now time.Time) bool {
+// isAutoHandoffOwnerRateLimited reports whether the owner's pace holds at now,
+// according to the ephemeral store, then the in-process record.
+func (s *Service) isAutoHandoffOwnerRateLimited(ctx context.Context, ownerID int64, now time.Time) bool {
+	key := fmt.Sprintf("%s%d", autoHandoffOwnerKVPrefix, ownerID)
 	if s.ephemeral != nil {
-		if v, ok, err := s.ephemeral.GetKV(ctx, autoHandoffGlobalKVKey); err == nil && ok && len(v) > 0 {
-			if ts, pErr := time.Parse(time.RFC3339Nano, string(v)); pErr == nil {
-				if now.Before(ts.Add(autoHandoffGlobalInterval)) {
-					return true
-				}
-			} else {
+		if v, ok, err := s.ephemeral.GetKV(ctx, key); err == nil && ok && len(v) > 0 {
+			ts, pErr := time.Parse(time.RFC3339Nano, string(v))
+			if pErr != nil || domain.AutoHandoffPaceWaits(&ts, now) {
 				return true
 			}
 		}
 	}
 	s.autoMu.Lock()
 	defer s.autoMu.Unlock()
-	return !s.autoGlobalLast.IsZero() && now.Before(s.autoGlobalLast.Add(autoHandoffGlobalInterval))
+	last, ok := s.autoOwnerLast[ownerID]
+	return ok && domain.AutoHandoffPaceWaits(&last, now)
 }
 
-func (s *Service) recordAutoHandoffGlobalTrigger(ctx context.Context, now time.Time) {
+func (s *Service) recordAutoHandoffOwnerTrigger(ctx context.Context, ownerID int64, now time.Time) {
 	if s.ephemeral != nil {
-		_ = s.ephemeral.SetKV(ctx, autoHandoffGlobalKVKey, []byte(now.Format(time.RFC3339Nano)), autoHandoffGlobalInterval)
+		key := fmt.Sprintf("%s%d", autoHandoffOwnerKVPrefix, ownerID)
+		_ = s.ephemeral.SetKV(ctx, key, []byte(now.Format(time.RFC3339Nano)), domain.AutoHandoffPaceInterval)
 	}
 	s.autoMu.Lock()
 	defer s.autoMu.Unlock()
-	s.autoGlobalLast = now
+	if s.autoOwnerLast == nil {
+		s.autoOwnerLast = make(map[int64]time.Time)
+	}
+	s.autoOwnerLast[ownerID] = now
 }

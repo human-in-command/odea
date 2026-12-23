@@ -50,6 +50,34 @@ import { carrierSummary } from '../attachments/attachments-pure.js';
  */
 /** @typedef {{name: string, address: string, repo: string | null}} CardAuthor */
 
+const FACTOR_LINE_KEYS = /** @type {Record<string, string>} */ ({
+  'passkey added': 'pt.passkey_added',
+  'passkey removed': 'pt.passkey_removed',
+  'code changed': 'pt.code_changed',
+});
+
+/**
+ * A change of sign-in method in the active language, with the passkey's name.
+ * @param {{kind: string, action: string, label: string | null}} change
+ * @returns {string}
+ */
+export function factorLine(change) {
+  const line = tp(FACTOR_LINE_KEYS[`${change.kind} ${change.action}`] || 'pt.factor_changed');
+  return change.label ? `${line} (${change.label})` : line;
+}
+
+/**
+ * The i18n key of what to do when the change was not the reader's: a changed code cannot be
+ * taken back by them, and the administrator is not told to tell themselves.
+ * @param {string} kind
+ * @param {boolean} knownAdmin
+ * @returns {string}
+ */
+export function factorReminderKey(kind, knownAdmin) {
+  if (kind !== 'code') return 'pt.factor_reminder';
+  return knownAdmin ? 'pt.code_reminder_admin' : 'pt.code_reminder';
+}
+
 /** The enrollment reminder in the active language. */
 export function enrollmentReminder() { return tp('enrol.reminder'); }
 

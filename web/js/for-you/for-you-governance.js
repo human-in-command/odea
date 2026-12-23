@@ -15,8 +15,10 @@ import { tn, tp } from '../i18n/i18n-pure.js';
 import {
   requestAuthor, ageMinute, enrollmentReminder, enrollmentText, initials,
   forYouBadgeCount, pendingInviteView, gatewayProposalView, unapprovedRepositoryView,
+  factorLine, factorReminderKey,
 } from './for-you-pure.js';
 import { t } from '../i18n/i18n.js';
+import { getCurrentUser, isPlatformAdmin } from '../shell/state.js';
 import { formatDiffValue, formatPreflightField, formatProjectAlertSummary } from '../projects/repositories-pure.js';
 import {
   ptState, ptRemaining, updateForYouBadge, forYouSpaceBadge, forYouCorner,
@@ -114,12 +116,22 @@ export function ptProjectAlerts(list) {
 // -- access --------------------------------------------------------------------------------
 
 /**
- * A passkey added or removed: time, where from, browser.
+ * What this reader should do when the change was not theirs. The platform flag is only
+ * known once the session user is read (it defaults to true before).
+ * @param {NonNullable<Payload['factor_changes']>[number]} a
+ * @returns {string}
+ */
+export function factorReminder(a) {
+  return tp(factorReminderKey(a.kind, getCurrentUser() !== null && isPlatformAdmin()));
+}
+
+/**
+ * A change of sign-in method: what, when, where from.
  * @param {NonNullable<Payload['factor_changes']>[number]} a
  * @returns {string}
  */
 export function factorText(a) {
-  return [a.text, a.at ? ago(a.at) : '', a.origin === 'public' ? tp('pt.enrol_from_ip', { ip: a.ip }) : tp('pt.from_lan')]
+  return [factorLine(a), a.at ? ago(a.at) : '', a.origin === 'public' ? tp('pt.enrol_from_ip', { ip: a.ip }) : tp('pt.from_lan')]
     .filter(Boolean).join(' · ');
 }
 
@@ -147,7 +159,7 @@ export function ptFactors(list) {
     };
     box.appendChild(h('div', { class: 'card pt-compact', dataset: { fid: String(a.id) } },
       h('p', { class: 'pt-compact-line', text: factorText(a) }),
-      h('div', { class: 'pt-qmeta', text: tp('pt.factor_reminder') }),
+      h('div', { class: 'pt-qmeta', text: factorReminder(a) }),
       h('div', { class: 'pt-compact-actions' }, seen,
         h('a', { class: 'link', href: '/logins', text: tp('pt.my_factors') })),
       stat));
