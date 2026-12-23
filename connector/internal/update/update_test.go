@@ -44,7 +44,7 @@ func TestSignature(t *testing.T) {
 	if VerifySignature(nil, KeyID(pub), "0.2.0", "linux-amd64", sha, sig) == nil {
 		t.Fatal("sans clé embarquée : acceptée")
 	}
-	// The signed bytes, identical to those of tools/odea-publier.
+	// The signed bytes, identical to those of tools/odea-publish.
 	if string(SignedMessage("1.0.0", "linux-amd64", "ab")) != "agora-poste\n1.0.0\nlinux-amd64\nab\n" {
 		t.Fatal("octets signés")
 	}

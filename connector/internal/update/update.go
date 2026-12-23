@@ -4,7 +4,7 @@
 // (`odea` → `odea.precedent`, `odea.nouveau` → `odea`) and the rollback
 // if the new version does not start.
 //
-// The signed bytes, identical to those of `tools/odea-publier`:
+// The signed bytes, identical to those of `tools/odea-publish`:
 //
 //	"agora-poste\n<version>\n<cible>\n<sha256>\n"
 package update

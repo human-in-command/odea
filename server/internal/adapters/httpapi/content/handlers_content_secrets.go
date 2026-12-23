@@ -23,26 +23,16 @@ func (h *Handler) handleEntrustSecret(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Secret              string  `json:"secret"`
-		Value               string  `json:"value"`
-		Note                string  `json:"note"`
-		Label               string  `json:"label"`
-		ForHuman            bool    `json:"for_human"`
-		RecipientSessionIDs []int64 `json:"recipient_session_ids"`
-		TTLSeconds          int     `json:"ttl_seconds"`
-		TTLS                int     `json:"ttl_s"`
-		TTLMinutes          int     `json:"ttl_minutes"`
-	}
+	var body entrustSecretBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	secretVal := body.Secret
+	secretVal := string(body.Secret)
 	if body.ForHuman && body.Value != "" {
-		secretVal = body.Value
+		secretVal = string(body.Value)
 	} else if secretVal == "" && body.Value != "" {
-		secretVal = body.Value
+		secretVal = string(body.Value)
 	}
 	ttlSeconds := body.TTLSeconds
 	if body.TTLS != 0 {

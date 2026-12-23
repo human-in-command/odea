@@ -138,12 +138,12 @@ jobs:
           # go hygiene: internal/repo_layout_test.go (run by go test ./internal) reads docs/, AGENT_GUIDES/ and .github/*.md.
           CONNECTOR=$(match '^(connector/|shared/|server/|web/|go\.work(\.sum)?$|\.github/workflows/ci\.yml$)')
           SERVER=$(match '^(server/|shared/|connector/internal/connector/testdata/|connector/grammar/|tests/front/fixtures/|web/js/i18n/i18n-machines-pure\.js$|go\.work(\.sum)?$|^[^/]+$|\.github/workflows/ci\.yml$)')
-          DOCKER=$(match '^(Dockerfile$|deploy/docker-entrypoint-go\.sh$|deploy/docker-compose\.prod\.yml$|server/|connector/|shared/|go\.work(\.sum)?$|tools/odea-publier$|docker-compose\.yml$|tests/contract/upgrade_from_stable\.py$|\.github/workflows/ci\.yml$)')
+          DOCKER=$(match '^(Dockerfile$|deploy/docker-entrypoint-go\.sh$|deploy/docker-compose\.prod\.yml$|server/|connector/|shared/|go\.work(\.sum)?$|tools/odea-publish$|docker-compose\.yml$|tests/contract/upgrade_from_stable\.py$|\.github/workflows/ci\.yml$)')
           GO_HYGIENE=$(match '^(server/|connector/|shared/|go\.work(\.sum)?$|\.golangci\.yml$|server/internal/architecture_|tests/front/types/api\.generated\.d\.ts$|docs/|AGENT_GUIDES/|\.github/[^/]+\.md$|\.github/workflows/ci\.yml$)')
           COMPOSE=$(match '^(docker-compose\.yml$|deploy/docker-compose\.prod\.yml$|server/deploy/docker-compose\.(solo|cluster)\.yml$|Dockerfile$|deploy/docker-entrypoint-go\.sh$|\.github/workflows/ci\.yml$)')
           # A pull request builds the image only when it changes how the image is built or checked, or
           # adds a migration (the job also upgrades from the last stable release).
-          DOCKER_PR=$(match '^(Dockerfile$|deploy/docker-entrypoint-go\.sh$|deploy/docker-compose\.prod\.yml$|server/db/migrations/|tools/odea-publier$|docker-compose\.yml$|tests/contract/upgrade_from_stable\.py$|\.github/workflows/ci\.yml$)')
+          DOCKER_PR=$(match '^(Dockerfile$|deploy/docker-entrypoint-go\.sh$|deploy/docker-compose\.prod\.yml$|server/db/migrations/|tools/odea-publish$|docker-compose\.yml$|tests/contract/upgrade_from_stable\.py$|\.github/workflows/ci\.yml$)')
 
           # A reused run already tested these areas: only docker-build keeps its path filter, to refresh main's cache.
           if [ "$MODE" = "reuse" ]; then
@@ -177,7 +177,7 @@ jobs:
           python-version: "3.12"
 
       - name: Run PR title & release notes unit tests
-        run: python3 -m unittest tools/pr_title_test.py tools/no_bypass_test.py tools/release_notes_test.py tools/odea_publier_test.py tools/screens_typecheck_test.py tools/tool_name_guard_test.py tools/ci_reuse_test.py tools/prepush_checks_test.py
+        run: python3 -m unittest tools/pr_title_test.py tools/no_bypass_test.py tools/release_notes_test.py tools/odea_publish_test.py tools/screens_typecheck_test.py tools/tool_name_guard_test.py tools/ci_reuse_test.py tools/prepush_checks_test.py
 
       - name: Check tool/provider/model name guard
         run: python3 tools/tool_name_guard.py check

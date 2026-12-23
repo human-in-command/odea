@@ -143,7 +143,7 @@ func (h *Handler) handlePatchSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var raw map[string]json.RawMessage
-	if err := httpx.DecodeJSON(w, r, &raw, httpx.DefaultMaxJSONBytes); err != nil {
+	if err := httpx.DecodeJSONKeys(w, r, &raw, httpx.DefaultMaxJSONBytes, "role", "presence", "presence_note"); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
