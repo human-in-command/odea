@@ -213,7 +213,7 @@ export const TEXTS = {
     'repos.aa_tip': 'Le seuil de ce projet remplace le seuil global dans les deux sens. « Même que le global » le suit.',
     'repos.aa_same': 'Même que le global ({threshold})',
     'repos.aa_loading': 'Lecture du seuil…',
-    'repos.aa_fig_intro': 'Vos propres réponses aux cartes de ce projet, à chaque niveau de seuil.',
+    'repos.aa_fig_intro': 'Tes propres réponses aux cartes de ce projet, à chaque niveau de seuil.',
     'repos.mandate_internal_tag': 'interne uniquement',
     'repos.mandate_active': 'mandat actif',
     'repos.mandate_inactive': 'aucun mandat',
