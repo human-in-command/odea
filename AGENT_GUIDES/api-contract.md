@@ -19,10 +19,9 @@ The server decides, the screen displays: their contract comes from the Go respon
   `cd server && go run ./cmd/odea-webcontract -openapi api/openapi.v3.yaml` and fails when
   `server/api/openapi.v3.yaml` differs from what the Go types produce.
 - The request bodies of the areas listed in `server/internal/webcontract/request_scope.go` are
-  generated too, from the struct each handler decodes: change the struct and its `api` tag
-  (`apiui` where the screen routes differ, words in `request_tags.go`), not the document. A field
-  the document and the server differ on is marked `unread` or `hidden` and listed in
-  `server/internal/webcontract/testdata/request_gaps.txt`, which only gets shorter.
+  generated from the struct each handler decodes and its `api` tag (`apiui` for the screen routes,
+  words in `request_tags.go`). The fields on which the document and the server differ are recorded in
+  `server/internal/webcontract/testdata/request_gaps.txt`, which a test compares.
 
 ## Generated Screen Types
 
