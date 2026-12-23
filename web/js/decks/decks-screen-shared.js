@@ -7,6 +7,7 @@ import { authorName } from '../messages/messages.js';
 import { localStorage, pageDrafts } from './decks-page-drafts.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { isSection, isLiveSection, isUntitledDiagram, headerTitle, readingTitle, cardTitle } from './decks-pure.js';
+import { diagramName } from './decks-table-pure.js';
 
 /**
  * @typedef {import('./decks-blocks-pure.js').DeckBlock} DeckBlock
@@ -244,7 +245,7 @@ export { localStorage, pageDrafts };
  */
 /** @param {DeckBlock} b */
 export function shortName(b, read = false, rank = 0) {
-  const s = isSection(b) ? headerTitle(b) : isUntitledDiagram(b) ? (rank ? tp('te.diagram_n', { n: rank }) : tp('te.diagram')) : b.type === 'attachment' ? (b.caption || (b.attachment && b.attachment.name) || 'fichier')
+  const s = isSection(b) ? headerTitle(b) : isUntitledDiagram(b) ? diagramName(rank) : b.type === 'attachment' ? (b.caption || (b.attachment && b.attachment.name) || 'fichier')
     : (read && readingTitle(b)) || cardTitle(b) || String(b.content || '').replace(/[#*_`>[\]]/g, '').replace(/\s+/g, ' ').trim();
   return s.length > 70 ? s.slice(0, 69) + '…' : s;
 }

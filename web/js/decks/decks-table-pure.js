@@ -115,6 +115,15 @@ export function diagramRanks(blocks) {
 }
 
 /**
+ * The name of an untitled diagram: its rank in the deck ("Diagramme 2"), else the plain word.
+ * @param {number} [rank]
+ * @returns {string}
+ */
+export function diagramName(rank) {
+  return rank ? tp('te.diagram_n', { n: rank }) : tp('te.diagram');
+}
+
+/**
  * What a row says of its panel: its title and its first line. An untitled diagram says its
  * caption when it has one, else its rank in the deck ({@link diagramRanks}).
  * @param {DeckBlock} b
@@ -130,7 +139,7 @@ export function rowText(b, rank) {
   if (isUntitledDiagram(b)) {
     const caption = String(/** @type {{ caption?: unknown }} */ (b).caption || '').trim();
     if (caption) return { title: caption, line: '' };
-    return { title: rank ? tp('te.diagram_n', { n: rank }) : tp('te.diagram'), line: '' };
+    return { title: diagramName(rank), line: '' };
   }
   const title = cardTitle(b);
   if (title) return { title, line: plain(l[1] || '') };
