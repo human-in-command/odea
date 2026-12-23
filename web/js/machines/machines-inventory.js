@@ -38,6 +38,9 @@ import './machines-inventory-types.js';
  * @property {import('./launch-consent-pure.js').Consent | null} [consent]
  * @property {import('./launch-consent-pure.js').ConsentRequest | null} [consentRequest]
  * @property {import('./machines-mcp-pure.js').MCPFacts | null} [mcp]
+ * @property {string | null} [compat]  the server's `compat_status` of the installed version (#1723)
+ * @property {string | null} [testedMin]
+ * @property {string | null} [testedMax]
  */
 /**
  * An account of the subscriptions, as far as the inventory reads it.
@@ -252,7 +255,8 @@ export function machineTools(p) {
     if (!i.tool) continue;
     out.set(i.tool, { outil: i.tool, version: i.version, etat: i.state, deprecie: !!i.deprecated,
       account: i.tool_account_id ?? null, credentialMissing: !!i.credential_missing, mcp: mcpOf(i),
-      consent: i.launch_consent, consentRequest: i.consent_request });
+      consent: i.launch_consent, consentRequest: i.consent_request,
+      compat: i.compat_status || null, testedMin: i.tested_min_version || null, testedMax: i.tested_max_version || null });
   }
   for (const o of (p.inventory && p.inventory.tools) || []) {
     if (!o.tool) continue;

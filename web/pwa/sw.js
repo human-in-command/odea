@@ -216,6 +216,7 @@ const MODULES = [
   'machines/machines-session-marks-pure.js',
   'machines/machines-sheet-pure.js',
   'machines/machines-spawn-context-pure.js',
+  'machines/machines-tool-version-pure.js',
   'machines/machines-tools-pure.js',
   'machines/machines-view-pure.js',
   'machines/machines-withdraw-pure.js',

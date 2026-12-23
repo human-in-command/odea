@@ -42,6 +42,9 @@
  * @property {import('./launch-consent-pure.js').Consent | null} [launch_consent]
  * @property {import('./launch-consent-pure.js').ConsentRequest | null} [consent_request]
  * @property {import('./machines-mcp-pure.js').RawMCP | null} [mcp]
+ * @property {string | null} [compat_status]
+ * @property {string | null} [tested_min_version]
+ * @property {string | null} [tested_max_version]
  */
 /**
  * What a machine can do, for one capability.
