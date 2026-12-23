@@ -904,3 +904,12 @@ func TestArbitrationBoardZDRFilteringCases(t *testing.T) {
 func (*lot1aOrchRepo) GetActionByID(context.Context, int64) (domain.Action, error) {
 	return domain.Action{}, domain.ErrNotFound
 }
+
+func (r *lot1aOrchRepo) GetHandoffByID(_ context.Context, id int64) (domain.Handoff, error) {
+	for _, h := range r.handoffs {
+		if h.ID == id {
+			return h, nil
+		}
+	}
+	return domain.Handoff{}, domain.ErrNotFound
+}

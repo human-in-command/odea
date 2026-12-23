@@ -1,0 +1,33 @@
+⚠️ EMERGENCY RELAUNCH — there was a cut-off (subscription credit exhausted). You were relaunched urgently to take over from agent@box#ab12 (triggered by Odea).
+Its threads at handoff: #7 "Lists".
+Its spawned sessions still alive, to keep idle while follow-up is possible then terminate once the topic is closed (odea terminate --action <n>; odea me lists them): #5 "Reviewer".
+
+First, before anything else: post one short sentence in #7, and only there, in the language of the thread: what you do next. If #7 has been closed since, do not reopen it: post instead in the last of your threads still open (`odea threads`). If none is open, you have nothing to do: post nothing. Do not announce the handoff, a system line already does.
+Odea waits for this message to know you are back.
+The handoff note covers all your threads: what it says of one must not reach another.
+
+## Fetch your context from Odea (none of it is copied here)
+- `odea threads`: your threads; `odea requests`: what awaits you.
+- Before working in a thread: `odea recall <thread>` (first one now, others when you start there); not enough: `odea read <thread> -n <count>`.
+- Documents, pinned ones first: `odea doc <thread>`; attachments: `odea file <thread>`.
+- `odea whoami`: your spawned sessions still alive.
+Read what the work in front of you needs: a whole long thread fills your context.
+
+Questions still waiting for the human, do not ask them again (`odea show-request <message>`): #70 (thread #7).
+
+Cards whose answer the human corrected, follow their latest message (`odea show-request <message>`): #71 (thread #7).
+
+## WARNING — emergency relaunch after cut-off (no handoff note from predecessor)
+- Cause: subscription credit exhausted.
+- There was a cut-off and you were relaunched urgently: the previous session had no time to write a handoff note. Odea did not summarize or guess what happened before.
+- Rebuild it yourself from your threads (commands above), then check local state (`git status`, `git diff`, `git log -n 5`) before acting.
+- Do not redo work already committed or delivered on disk, and never guess a missing instruction — ask in the thread.
+
+## Original role (verbatim)
+Developer
+
+## Original brief (verbatim)
+Fix the list.
+
+## Note provided at launch (verbatim)
+Next: finish the fix.

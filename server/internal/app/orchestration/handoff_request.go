@@ -288,6 +288,9 @@ type requestHandoffCreation struct {
 	reqSessionID *int64
 	delayMin     int
 	ownerID      int64
+	// loaded is what the successor's brief is built from, for a note given
+	// with the request.
+	loaded shared.HandoffContext
 }
 
 // createRequestedHandoff creates the handoff and, when a note is supplied,
@@ -297,6 +300,10 @@ func (s *Service) createRequestedHandoff(ctx context.Context, actor domain.Actor
 	var launchAction *domain.Action
 	var notifiedNote bool
 	var stageLines []domain.HandoffTransferredThread
+	// Before the transaction: a failed secondary read would abort it.
+	if strings.TrimSpace(c.in.HandoffNote) != "" {
+		c.loaded = s.loadHandoffContext(ctx, c.sess, c.now)
+	}
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		h, txErr := s.stores.HandoffCore.CreateHandoff(txCtx, domain.Handoff{
 			SessionID:          c.sess.ID,
@@ -368,8 +375,8 @@ func (s *Service) launchRequestedHandoffNote(txCtx context.Context, actor domain
 	if handoffName == "" {
 		handoffName = c.prep.Tool
 	}
-	instruction := s.buildSuccessorInstruction(txCtx, c.sess, c.handle, note, c.prep.Choice, c.prep.FallbackCredit, c.now, false)
-	originalRole, originalBrief := s.resolveHandoffOriginalContext(txCtx, c.sess)
+	instruction := buildSuccessorInstruction(c.loaded, c.sess, c.handle, note, c.prep.Choice, c.prep.FallbackCredit, false)
+	originalRole, originalBrief := c.loaded.OriginalRole, c.loaded.OriginalBrief
 	actParamsMap := map[string]any{
 		"machine_id":             c.sess.MachineID,
 		"machine":                c.sess.MachineName,
