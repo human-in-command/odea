@@ -10,6 +10,7 @@
 import { AGENT_THREAD, FORCES_PLAIN, HUMAN_THREAD, LINKS, agentThread, humanThread, plainLink, plainLoad } from './network-forces.js';
 import { ARRIVAL, arrivalBrake, separateRepos, separationOn, treeLink, treeStrength } from './network-pure.js';
 import { FORCE_REPO, FORCE_TEAM, OFF_CENTER_REPO, repoEnvelope, repoGroups, repoReminder } from './network-envelopes.js';
+import { pushApart } from './network-gap-pure.js';
 import { graph } from './network-graph.js';
 import { radiusOf } from './network-sizes.js';
 import { rendered } from './network-renders.js';
@@ -98,24 +99,12 @@ function organizeForce() {
 
 /** The force `ecart` (Plain only): two nodes keep a gap. */
 function gapForce() {
-  // ("Plain" rendering): two nodes do not overlap: a gap of 20 more than their radii, on
-  // both sides (34 before). No effect in other renderings.
+  // ("Plain" and City renderings): two nodes do not overlap: a gap of 40 beyond their radii
+  // (`network-gap-pure.pushApart`, which skips the pairs both placed by the layout). No
+  // effect in other renderings.
   const gap = /** @type {D3Force} */ (() => {
     if (!rendered().epure) return;
-    const ns = gap.nodes || [];
-    for (let i = 0; i < ns.length; i++) {
-      const a = ns[i]; if (!Number.isFinite(a.x)) continue;
-      for (let j = i + 1; j < ns.length; j++) {
-        const b = ns[j]; if (!Number.isFinite(b.x)) continue;
-        let dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
-        const d = Math.hypot(dx, dy, dz) || 0.01;
-        const mini = radiusOf(a) + radiusOf(b) + 40;
-        if (d >= mini) continue;
-        const k = ((mini - d) / d) * 0.25;
-        dx *= k; dy *= k; dz *= k;
-        a.vx -= dx; a.vy -= dy; a.vz -= dz; b.vx += dx; b.vy += dy; b.vz += dz;
-      }
-    }
+    pushApart(gap.nodes || [], radiusOf);
   });
   gap.initialize = (nodes) => { gap.nodes = nodes; };
   return gap;

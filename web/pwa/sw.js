@@ -286,6 +286,7 @@ const MODULES = [
   'network/network-g5-vault-pure.js',
   'network/network-g5-window-pure.js',
   'network/network-g5.js',
+  'network/network-gap-pure.js',
   'network/network-geometries.js',
   'network/network-graph.js',
   'network/network-heat-pure.js',
