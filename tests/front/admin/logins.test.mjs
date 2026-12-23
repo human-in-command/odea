@@ -22,10 +22,10 @@ function cas(nom, f) {
 // -- the code rule (the same as domain/connexion.code_conforme) ------------------------------
 
 cas('code: at least 8 characters, free text, trimmed', () => {
-  for (const ok of ['12345678', 'abcdefgh', 'Mot de passe !', 'été 2026', 'x'.repeat(128)]) {
+  for (const ok of ['12345678', 'abcdefgh', 'Mot de passe !', 'été 2026', 'abc\tdefgh', 'x'.repeat(160), '🔑'.repeat(160)]) {
     assert.equal(P.codeMatches(ok), true, ok);
   }
-  for (const ko of ['', '1234567', '  1234567  ', 'x'.repeat(129), 'abcdefg\n', 'abc\tdefgh', null, undefined]) {
+  for (const ko of ['', '1234567', '  1234567  ', 'x'.repeat(161), 'abcdefg\n', null, undefined]) {
     assert.equal(P.codeMatches(ko), false, JSON.stringify(ko));
   }
 });
@@ -34,6 +34,23 @@ cas('code: composed accents counted once (NFC)', () => {
   assert.equal(P.codeMatches('e\u0301te\u0301 2026'), true);   // "été 2026": 8 characters
   // 9 code points typed, 7 characters once composed: refused
   assert.equal(P.codeMatches('e\u0301te\u0301 202'), false);
+});
+
+cas('code change: the form says what is missing, and only a complete one can be sent', () => {
+  const cases = [
+    ['', '', '', 'no_current'],
+    ['old code 1', '', '', 'no_new'],
+    ['old code 1', 'short', '', 'length'],
+    ['old code 1', 'x'.repeat(161), '', 'length'],
+    ['old code 1', '  old code 1  ', '', 'same'],
+    ['été 2026', 'e\u0301te\u0301 2026', '', 'same'],
+    ['old code 1', 'new code 2', '', 'no_confirm'],
+    ['old code 1', 'new code 2', 'new code 3', 'differ'],
+    ['old code 1', 'new code 2', 'new code 2', 'ready'],
+  ];
+  for (const [current, next, confirm, want] of cases) {
+    assert.equal(P.codeChangeState(current, next, confirm), want, JSON.stringify([current, next, confirm]));
+  }
 });
 
 // -- the summarized browser -------------------------------------------------------------------

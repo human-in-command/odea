@@ -41,7 +41,7 @@ func (s *Service) Login(ctx context.Context, in LoginInput) (LoginResult, error)
 		return LoginResult{}, domain.Forbidden(
 			apiv3.CodeCodeTooShort,
 			"Code too short for an external sign-in: set a personal code of at least 8 characters.",
-			"Sign in from the local network or reset your personal code on the server.",
+			"Sign in from the local network, then change your personal code under My sign-in methods.",
 		)
 	}
 	now := s.clock.Now().UTC()
@@ -386,7 +386,7 @@ func (s *Service) VerifyUserCode(ctx context.Context, userID int64, login, code,
 		return domain.Forbidden(
 			apiv3.CodeCodeTooShort,
 			"Code too short for an external verification: set a personal code of at least 8 characters.",
-			"Perform this action from the local network or reset your personal code on the server.",
+			"From the local network, change your personal code under My sign-in methods.",
 		)
 	}
 

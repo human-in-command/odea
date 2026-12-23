@@ -93,6 +93,7 @@ type Stores struct {
 	Users           authports.Users
 	Provisioning    authports.UserProvisioning
 	Sessions        authports.Sessions
+	CodeChange      authports.CodeChange
 	EmailAuth       authports.EmailAuth
 	Passkeys        authports.Passkeys
 	PasskeySecurity authports.PasskeySecurity
