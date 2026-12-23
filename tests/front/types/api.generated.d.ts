@@ -10093,16 +10093,6 @@ export interface UiReconnectsResponse {
   items: UiReconnectItem[] | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi/ui.RequestActionJSON */
-export interface UiRequestActionJSON {
-  ok: boolean;
-  request_id: number;
-  thread_id: number;
-  taken: boolean;
-  announcement: Apiv3Announcement | null;
-  take_id?: number;
-}
-
 /** Go: odea/server/internal/adapters/httpapi/ui.SessionResponse */
 export interface UiSessionResponse {
   authenticated: boolean;
@@ -10823,9 +10813,6 @@ export interface Routes {
   'POST /api/v3/ui/reconnects/{stream_id}/cancel': UiReconnectCancelJSON;
   'POST /api/v3/ui/reconnects/{stream_id}/code': UiReconnectPasteJSON;
   'POST /api/v3/ui/remind': UiQuestionRemindJSON;
-  'POST /api/v3/ui/requests/{message_id}/release': Apiv3ReleaseAnnouncementResponse;
-  'POST /api/v3/ui/requests/{message_id}/take': Apiv3TakeAnnouncementResponse;
-  'POST /api/v3/ui/requests/{request_id}/{action}': UiRequestActionJSON;
   'POST /api/v3/ui/services': ServiceItemJSON;
   'POST /api/v3/ui/services/{service_id}/publish': ServiceItemJSON;
   'POST /api/v3/ui/sessions/handoffs': UiHandoffBatchResponse;

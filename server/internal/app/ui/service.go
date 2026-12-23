@@ -48,7 +48,6 @@ type Stores struct {
 	AvailabilitiesWrite   uiports.UIAvailabilitiesWriteRepository
 	MachineLaunchScope    uiports.UIMachineLaunchScopeRepository
 	Questions             uiports.UIQuestionsRepository
-	Announcements         uiports.UIAnnouncementsRepository
 	QuestionReminders     uiports.QuestionReminderRepository
 	AutoAnswers           uiports.AutoAnswerRepository
 	AutoAnswerSettings    uiports.AutoAnswerSettingsRepository

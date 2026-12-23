@@ -84,7 +84,7 @@
             "--equipe"
           ],
           "type": "flag",
-          "help": "announcement to the whole team of a team thread, without --to (a liaison opening)"
+          "help": "announcement to the whole team of a team thread, without --to (a liaison opening) (deprecated, removed in 2.0)"
         },
         {
           "name": "file",
@@ -405,7 +405,7 @@
       "name": "take",
       "former": "prendre",
       "family": "Requests",
-      "summary": "volunteer for a team announcement (the take is exclusive)",
+      "summary": "volunteer for a team announcement (the take is exclusive) (deprecated, removed in 2.0)",
       "args": [
         {
           "name": "message",
@@ -421,7 +421,7 @@
       "name": "release",
       "former": "rendre",
       "family": "Requests",
-      "summary": "release an announcement I took: it is to take again",
+      "summary": "release an announcement I took: it is to take again (deprecated, removed in 2.0)",
       "args": [
         {
           "name": "message",

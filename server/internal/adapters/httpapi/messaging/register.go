@@ -123,8 +123,6 @@ func (h *Handler) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v3/requests/{message_id}/withdraw", h.handleWithdrawRequest)
 	mux.HandleFunc("POST /api/v3/requests/{message_id}/take", h.handleTakeAnnouncement)
 	mux.HandleFunc("POST /api/v3/requests/{message_id}/release", h.handleReleaseAnnouncement)
-	mux.HandleFunc("POST /api/v3/ui/requests/{message_id}/take", h.handleTakeAnnouncement)
-	mux.HandleFunc("POST /api/v3/ui/requests/{message_id}/release", h.handleReleaseAnnouncement)
 	mux.HandleFunc("POST /api/v3/breadcrumbs", h.handleSendBreadcrumb)
 }
 

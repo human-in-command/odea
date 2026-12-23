@@ -394,7 +394,6 @@ func (rt *Router) uiDeps() uihttp.Deps {
 	}
 	if rt.messagingHandler != nil {
 		d.ComputeThreadsWorkingState = rt.messagingHandler.ComputeThreadsWorkingState
-		d.BuildAnnouncementMap = rt.messagingHandler.BuildAnnouncementMap
 	}
 	if rt.deps.Sessions != nil {
 		d.GetOwnerAccountUsageSummary = func(ctx context.Context, ownerUserID int64, now time.Time) httpx.OwnerAccountUsageSummary {
