@@ -45,7 +45,14 @@ func (g *Operations) search(a A, _ *string) (Output, error) {
 		if res.Author != "" {
 			l += " · " + res.Author
 		}
-		l += " · " + res.Excerpt + " → " + res.Open
+		l += " · " + res.Excerpt
+		// An automatic answer says so in the line, even when a long question
+		// cuts the excerpt before the wording; the excerpt already showing it
+		// is not repeated.
+		if res.Automatic && !strings.Contains(res.Excerpt, automaticMark) {
+			l += " · " + automaticMark
+		}
+		l += " → " + res.Open
 		lines = append(lines, l)
 	}
 	// An open thread the session has not joined: the number of matches and
@@ -62,6 +69,11 @@ func (g *Operations) search(a A, _ *string) (Output, error) {
 	}
 	return Output{Text: attached(lines), Raw: raw}, nil
 }
+
+// automaticMark is the wording of an automatic answer, as the server writes it
+// (domain.AutomaticAnswerText). The connector cannot import the server's
+// domain, so the wording is kept here, and the test pins it.
+const automaticMark = "Automatic answer (sent by Odea, not typed by the human)"
 
 // matchCount writes a number of results, singular for one.
 func matchCount(n int) string {
