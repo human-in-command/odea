@@ -167,6 +167,7 @@ const MODULES = [
   'for-you/for-you-deck-pure.js',
   'for-you/for-you-deck.js',
   'for-you/for-you-fit.js',
+  'for-you/for-you-frieze-card.js',
   'for-you/for-you-frieze-pure.js',
   'for-you/for-you-frieze.js',
   'for-you/for-you-governance.js',

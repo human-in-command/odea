@@ -11,8 +11,8 @@ import { h, navigate } from '../core/core.js';
 import { refNodes, renderText } from '../messages/messages.js';
 import { tp, currentAppLanguage } from '../i18n/i18n-pure.js';
 import { formatDateTime, formatHourMinute } from '../core/formats-pure.js';
-import { questionTitle, splitOption } from './for-you-pure.js';
-import { answerWords, chosenOptions, isToday, settledBy } from './for-you-frieze-pure.js';
+import { splitOption } from './for-you-pure.js';
+import { answerWords, chosenOptions, isToday, settledBy, splitQuestion } from './for-you-frieze-pure.js';
 import { t } from '../i18n/i18n.js';
 
 /** @typedef {import('./for-you-frieze-pure.js').HistoryItem} HistoryItem */
@@ -54,7 +54,7 @@ function choices(item) {
  * @param {HistoryItem} item
  */
 export function pastCard(item) {
-  const { title, body } = questionTitle(item.content);
+  const { title, body } = splitQuestion(item.content);
   const words = item.answer_text || (item.options ? '' : answerWords(item));
   const correction = item.auto && item.auto.correction;
   return h('article', { class: 'pt-card pt-fr-past', 'aria-label': tp('frise.past_aria') },
@@ -63,7 +63,7 @@ export function pastCard(item) {
       h('button', { class: 'pt-cfil', type: 'button', text: `· ${item.thread_subject || `#${item.thread_id}`}`,
         onclick: () => navigate(`/threads/${item.thread_id}`) })),
     settledLine(item),
-    title ? h('h2', { class: 'pt-ctitle' }, refNodes(title)) : null,
+    title ? h('h2', { class: 'pt-ctitle' + (title.length > 140 ? ' pt-fr-long' : '') }, refNodes(title)) : null,
     body ? h('div', { class: 'pt-cbody pt-qtext deplie' }, renderText(body)) : null,
     choices(item),
     words ? h('blockquote', { class: 'pt-fr-words' }, renderText(words)) : null,

@@ -15,15 +15,16 @@
 import { $, api, clear, errorBox, h, sessionStyle } from '../core/core.js';
 import { rememberRefs } from '../messages/messages.js';
 import { currentAppLanguage, tp } from '../i18n/i18n-pure.js';
-import { optionConfidenceText } from '../messages/card-signals-pure.js';
 import { ptState, readLater, writeLater, ptReadDraft } from './for-you-shared.js';
 import { bringBackLate, initials } from './for-you-pure.js';
 import { deckEntries, plainDecks } from './for-you-deck-pure.js';
 import { drawStack } from './for-you-stack.js';
-import { pastCard, whenText } from './for-you-past-card.js';
+import { pastCard } from './for-you-past-card.js';
+import { dressCard } from './for-you-frieze-card.js';
+import { t } from '../i18n/i18n.js';
 import { formatDayMonth, formatHourMinute } from '../core/formats-pure.js';
 import {
-  FRIEZE_QUERY, NO_HISTORY, mergePage, friezeRows, emphasis, visibleWindow, anchorAt, scrollFor,
+  FRIEZE_QUERY, NO_HISTORY, mergePage, friezeRows, emphasis, visibleWindow, anchorAt, rowHeights, topOf, nearEdge, scrollFor,
   hoverDelay, arrowTarget, dayMark, pointerTravel, headlineCount,
 } from './for-you-frieze-pure.js';
 
@@ -33,21 +34,21 @@ import {
 export const WIDE = window.matchMedia(FRIEZE_QUERY);
 const PAGE = 100;
 const EDGE_PX = 600;
-const HEAD_PX = 40;
-const ROW_PX = 64;
+/** What stops somebody until the human acts: at the head of "waiting". */
+const URGENT = new Set(['pending_agent_invites', 'gateway_proposals', 'unapproved_repositories', 'permissions', 'disconnections']);
 
 const view = {
   history: NO_HISTORY,
   rows: /** @type {Row[]} */ ([]),
   selected: /** @type {string | null} */ (null),
   pinned: false,
-  measured: /** @type {Map<string, number>} */ (new Map()),
   list: /** @type {HTMLElement | null} */ (null),
   reading: false,
   again: false,
   epoch: 0,
   timer: /** @type {ReturnType<typeof setTimeout> | undefined} */ (undefined),
   over: false, // the pointer is on the list
+  scroll: 0, // where the list is: a detached node answers 0
   pointer: { x: 0, y: 0 },
   placed: false,
   drawn: '',     // the rows as last painted
@@ -55,7 +56,7 @@ const view = {
   failed: /** @type {Parameters<typeof errorBox>[0] | null} */ (null), // the last read of the history
 };
 
-const heights = () => view.rows.map((r) => view.measured.get(r.key) || (r.kind === 'head' ? HEAD_PX : ROW_PX));
+const heights = () => rowHeights(view.rows, view.selected);
 const keys = () => view.rows.map((r) => r.key);
 const selectedIndex = () => view.rows.findIndex((r) => r.key === view.selected);
 
@@ -69,6 +70,7 @@ async function read(side) {
   const cursor = side === 'older' ? view.history.next : side === 'newer' ? view.history.previous : null;
   if (side !== 'first' && !cursor) return;
   view.reading = true;
+  let more = false;
   const epoch = view.epoch;
   const at = side === 'older' ? `&after=${cursor}` : side === 'newer' ? `&before=${cursor}` : '';
   try {
@@ -79,6 +81,7 @@ async function read(side) {
     view.failed = null;
     showFailure();
     update();
+    more = side !== 'first' && (side === 'older' ? view.history.next : view.history.previous) !== cursor;
   } catch (e) {
     if (epoch !== view.epoch || e.status === 401) return;
     // what is already read stays, said to be incomplete; the next refresh asks again
@@ -88,6 +91,7 @@ async function read(side) {
   } finally {
     view.reading = false;
     if (view.again) { view.again = false; read('first'); }
+    else if (more && side !== 'first' && view.list && nearEdge(side, view.list, EDGE_PX)) read(side);
   }
 }
 
@@ -104,13 +108,16 @@ function showFailure() {
 }
 
 /**
- * The one count of the headline: the decisions, plus what else the tab badge counts.
+ * The title of a wide screen: the whole count the tab shows, whatever waits.
+ * @param {string} usual the title of the other screens
  * @param {number} decisions
  */
-export function headline(decisions) {
+export function wholeTitle(usual, decisions) {
   const data = ptState.data;
-  if (!WIDE.matches || !data || !decisions) return decisions;
-  return headlineCount(decisions, data.badge, data.questions.length + deckEntries(data).length);
+  if (!WIDE.matches || !data) return usual;
+  const n = headlineCount(decisions, data.badge, data.questions.length + deckEntries(data).length);
+  if (!n) return usual;
+  return n === 1 ? t('pt.one_decision') : t('pt.n_decisions', { n });
 }
 
 /** The filter changed, or the session ended: nothing read before stays. */
@@ -124,8 +131,8 @@ export function forgetFrieze() {
   view.drawn = '';
   view.waitingSig = '';
   view.over = false;
+  view.scroll = 0;
   view.failed = null;
-  view.measured.clear();
   view.list = null;
 }
 
@@ -154,7 +161,7 @@ function systemRows() {
   /** @type {Row[]} */
   const out = sections.filter(([k]) => (data[k] || []).length)
     .map(([k, title, target]) => ({ ...row(`sys-${k}`, tp(title), String(data[k].length), target),
-      urgent: k === 'permissions' || k === 'disconnections' }));
+      urgent: URGENT.has(k) }));
   for (const d of plainDecks(data)) out.push(row(`doc-${d.id}`, d.title, d.thread_subject, `[data-doc="${d.id}"]`));
   return out;
 }
@@ -181,7 +188,7 @@ function rowMeta(row) {
   if (row.kind === 'past') {
     const who = row.by === 'you' ? tp('frise.you') : row.by === 'auto' ? tp('frise.auto') : null;
     return [who && h('b', { class: `pt-fr-by by-${row.by}`, text: who }),
-      who ? ' · ' : null, row.answer || tp(`frise.by_${row.by}`), ` · ${row.author}`];
+      who ? ' · ' : null, row.answer || tp(row.by === 'you' || row.by === 'other' ? 'frise.answered' : `frise.by_${row.by}`), ` · ${row.author}`];
   }
   return `${row.author} · ${row.subject}`
     + (row.kind === 'later' ? ` · ${tp('frise.later_mark')}` : '')
@@ -224,19 +231,51 @@ function paint() {
   list.appendChild(h('div', { class: 'pt-fr-space', style: `height:${win.above}px` }));
   for (let i = win.start; i < win.end; i++) list.appendChild(rowNode(view.rows[i], i));
   list.appendChild(h('div', { class: 'pt-fr-space', style: `height:${win.below}px` }));
-  for (const node of /** @type {HTMLElement[]} */ ([...list.querySelectorAll('[data-key]')])) {
-    if (node.offsetHeight) view.measured.set(String(node.dataset.key), node.offsetHeight);
-  }
   if (view.selected) list.setAttribute('aria-activedescendant', `pt-fr-${view.selected}`);
 }
 
-/** New rows, the list staying where it was under the pointer. */
+/**
+ * Changes the list while the row of `key` stays where it is on screen.
+ * @param {string | null} key
+ * @param {() => void} change
+ */
+function keeping(key, change) {
+  const list = view.list;
+  const at = view.rows.findIndex((r) => r.key === key);
+  const offset = list && at >= 0 ? topOf(heights(), at) - list.scrollTop : null;
+  change();
+  paint();
+  const now = view.rows.findIndex((r) => r.key === key);
+  if (list && offset != null && now >= 0) {
+    list.scrollTop = Math.max(0, topOf(heights(), now) - offset);
+    paint();
+  }
+}
+
+/** What is read: under the pointer on the list, else the open row, else the top. */
+function anchorNow() {
+  const list = view.list;
+  if (!list || !view.placed) return null;
+  const hs = heights();
+  const open = topOf(hs, Math.max(0, selectedIndex())) - list.scrollTop;
+  const y = view.over ? view.pointer.y : open >= 0 && open < list.clientHeight ? open : 0;
+  return anchorAt(keys(), hs, list.scrollTop, y);
+}
+
+/** With nothing chosen, or its row gone: the card of the pile, else a request of the system. */
+function ensureSelected() {
+  if (view.rows.some((r) => r.key === view.selected)) return;
+  const first = view.rows.find((r) => r.rid != null && r.rid === ptState.current)
+    || (view.rows.some((r) => r.kind === 'waiting') ? null : view.rows.find((r) => r.kind === 'system' && sectionOf(r)));
+  if (first) view.selected = first.key;
+}
+
+/** New rows, the list staying where it was. */
 function update() {
   const list = view.list;
-  const read = list && view.placed && !view.over ? heights().slice(0, Math.max(0, selectedIndex())).reduce((a, b) => a + b, 0) - list.scrollTop : null;
-  const y = read != null && list && read >= 0 && read < list.clientHeight ? read : view.pointer.y;
-  const anchor = list && view.placed ? anchorAt(keys(), heights(), list.scrollTop, y) : null;
+  const anchor = anchorNow();
   view.rows = buildRows();
+  ensureSelected();
   // an unchanged list is left alone: a click in progress keeps its row
   const drawn = JSON.stringify([view.rows, view.selected]);
   if (list && drawn !== view.drawn) {
@@ -261,7 +300,7 @@ function placeFirst() {
   view.placed = true;
   view.selected = view.rows[at].key;
   paint();
-  list.scrollTop = Math.max(0, heights().slice(0, at).reduce((a, b) => a + b, 0) - list.clientHeight / 3);
+  list.scrollTop = Math.max(0, topOf(heights(), at) - list.clientHeight / 3);
 }
 
 // -- the card ---------------------------------------------------------------------------
@@ -274,79 +313,11 @@ function drafting() {
   return fields.some((f) => (f.type === 'checkbox' ? f.checked : !!f.value.trim()) || f === document.activeElement);
 }
 
-/**
- * The agent's confidence beside each option of the card.
- * @param {HTMLElement} card
- */
-function showConfidences(card) {
-  const q = ptState.data && ptState.data.questions.find((x) => x.request_id === Number(card.dataset.rid));
-  if (!q || $('.pt-fr-conf', card)) return;
-  const buttons = /** @type {HTMLElement[]} */ ([...card.querySelectorAll('.pt-copt')]);
-  buttons.forEach((button, i) => {
-    const text = optionConfidenceText(q.confidences, i, currentAppLanguage());
-    if (!text) return;
-    const bar = h('i', { style: `--sure:${Number(q.confidences && q.confidences[i]) || 0}%` });
-    button.appendChild(h('span', { class: 'pt-fr-conf', title: tp('card.confidence_tip') }, text, bar));
-  });
-}
-
-/** Nothing to send: the pill is off. @param {HTMLElement} card */
-function syncSend(card) {
-  const send = /** @type {HTMLButtonElement | null} */ ($('.pt-reply .btn.primary', card));
-  const field = /** @type {HTMLTextAreaElement | null} */ ($('.pt-text', card));
-  const travelling = ptState.inFlight.has(Number(card.dataset.rid));
-  if (send) send.disabled = travelling || (!$('.pt-opt input:checked', card) && !(field && field.value.trim()));
-}
-
-/**
- * On the frieze the card asks less at once: "Send" waits for something to send, and the note
- * of a closing shows at the first click on "close the question", which closes at the second.
- * @param {HTMLElement} card
- */
-function armCard(card) {
-  syncSend(card);
-  if (card.dataset.armed) return;
-  card.dataset.armed = '1';
-  for (const type of ['input', 'change']) card.addEventListener(type, () => syncSend(card));
-  card.addEventListener('click', (/** @type {MouseEvent} */ ev) => {
-    const close = /** @type {Element} */ (ev.target).closest('.pt-close');
-    if (!close || card.classList.contains('pt-fr-closing') || !card.closest('.pt-frise')) return;
-    ev.stopPropagation();
-    card.classList.add('pt-fr-closing');
-    const note = $('.pt-close-note', card);
-    if (note) note.focus();
-  }, true);
-}
-
-/** Says on the card since when it waits, and who waits. */
-function cardState() {
-  const zone = $('#view-pourtoi .pt-stack');
-  const card = zone && $('.pt-card.above', zone);
-  if (!card) return;
-  const row = view.rows.find((r) => r.rid === Number(card.dataset.rid));
-  const old = $('.pt-fr-state', card);
-  if (old) old.remove();
-  showConfidences(card);
-  armCard(card);
-  if (!row) return;
-  const line = h('p', { class: 'pt-fr-state' },
-    h('b', { text: tp(row.kind === 'later' ? 'frise.set_later' : 'frise.waiting') }),
-    ` · ${tp('frise.since', { date: whenText(row.at) })} · ${tp('frise.expects_you', { name: row.author })}`);
-  const who = $('.pt-qaddr', card) || $('.pt-cwho', card);
-  if (who) who.after(line);
-}
-
 /** The card column shows the selected row: the card of the pile, or a settled question. */
 function showSelected() {
   const main = $('#view-pourtoi .pt-main');
   const zone = main && $('.pt-stack', main);
   if (!main || !zone) return;
-  // with no question to show, the first request of the system is open
-  if (!view.rows.some((r) => r.key === view.selected)) {
-    const first = view.rows.find((r) => r.rid != null && r.rid === ptState.current)
-      || (view.rows.some((r) => r.kind === 'waiting') ? null : view.rows.find((r) => r.kind === 'system' && sectionOf(r)));
-    if (first) view.selected = first.key;
-  }
   const row = view.rows[selectedIndex()];
   const section = row && row.kind === 'system' ? sectionOf(row) : null;
   for (const old of main.querySelectorAll('.pt-fr-shown')) if (old !== section) old.classList.remove('pt-fr-shown');
@@ -359,7 +330,7 @@ function showSelected() {
   const same = shown && read && shown.dataset.key === row.key && shown.dataset.sig === JSON.stringify(item);
   if (shown && !same) shown.remove();
   zone.hidden = read || !!section;
-  if (!read) { if (!section) cardState(); showPin(); showUrgent(); return; }
+  if (!read) { if (!section) dressCard(view.rows); showPin(); showUrgent(); return; }
   if (same) { showPin(); showUrgent(); return; }
   const card = pastCard(item);
   card.dataset.key = row.key;
@@ -379,7 +350,7 @@ function showUrgent() {
   if (!host || (chosen && chosen.urgent)) return;
   const lines = view.rows.filter((r) => r.urgent).map((row) => {
     const n = Number(row.author);
-    const kind = row.key === 'sys-permissions' ? 'permission' : 'disconnection';
+    const kind = row.key === 'sys-permissions' ? 'permission' : row.key === 'sys-disconnections' ? 'disconnection' : 'approval';
     return h('button', { class: 'pt-fr-urgent', type: 'button', onclick: () => select(row, 'click'),
       text: tp(`frise.waits_${kind}_${n === 1 ? 'one' : 'many'}`, { n }) });
   });
@@ -415,8 +386,8 @@ function select(row, from) {
   const section = row.kind === 'system' ? sectionOf(row) : null;
   // the blocks kept above the card are only reached, not opened
   if (row.kind === 'system' && !section) { if (from !== 'hover') goToSystem(row); return; }
-  view.selected = row.key;
   if (from !== 'hover') view.pinned = true;
+  keeping(row.key, () => { view.selected = row.key; });
   const zone = $('#view-pourtoi .pt-stack');
   if (row.rid != null && row.kind !== 'past' && zone) {
     const later = row.kind === 'later';
@@ -425,8 +396,7 @@ function select(row, from) {
     if (!ptState.peek) ptState.current = row.rid;
     drawStack(zone);
   }
-  if (row.kind === 'later' && from === 'click') view.rows = buildRows();
-  paint();
+  if (row.kind === 'later' && from === 'click') keeping(row.key, () => { view.rows = buildRows(); });
   showSelected();
 }
 
@@ -437,7 +407,7 @@ function select(row, from) {
  */
 function sectionOf(row) {
   const target = row.target ? $(`#view-pourtoi ${row.target}`) : null;
-  return target && target.closest('.pt-steps > *, .pt-sides > *, .pt-main > .pt-assemblages');
+  return target && target.closest('.pt-steps > *, .pt-sides > *, .pt-main > .pt-assemblages, .pt-main > .pt-pinv-list');
 }
 
 /** @param {Row} row */
@@ -460,9 +430,8 @@ export function followPile() {
   if (chosen && !aside && chosen.rid !== rid) view.pinned = false;
   // a settled question or a system request being read stays until another row is chosen
   const held = aside && (chosen.kind === 'past' || chosen.urgent || view.pinned);
-  if (row && !held) view.selected = row.key;
-  view.rows = buildRows();
-  paint();
+  const next = row && !held ? row.key : view.selected;
+  keeping(next, () => { view.selected = next; view.rows = buildRows(); });
   showSelected();
 }
 
@@ -505,7 +474,7 @@ function reveal(index) {
   const list = view.list;
   if (!list) return;
   const hs = heights();
-  const top = hs.slice(0, index).reduce((a, b) => a + b, 0);
+  const top = topOf(hs, index);
   if (top < list.scrollTop) list.scrollTop = top;
   else if (top + hs[index] > list.scrollTop + list.clientHeight) list.scrollTop = top + hs[index] - list.clientHeight;
   paint();
@@ -513,14 +482,18 @@ function reveal(index) {
 
 function onScroll() {
   const list = /** @type {HTMLElement} */ (view.list);
+  if (!list.isConnected) return;
+  view.scroll = list.scrollTop;
   paint();
-  if (list.scrollTop < EDGE_PX) read('older');
-  if (list.scrollHeight - list.scrollTop - list.clientHeight < EDGE_PX) read('newer');
+  if (nearEdge('older', list, EDGE_PX)) read('older');
+  if (nearEdge('newer', list, EDGE_PX)) read('newer');
 }
 
 function buildList() {
   const list = h('div', { class: 'pt-fr-list', role: 'listbox', tabindex: '0', 'aria-label': tp('frise.list_aria') });
   list.addEventListener('scroll', onScroll, { passive: true });
+  // at an end nothing scrolls any more: the wheel still asks, after a failed read for instance
+  list.addEventListener('wheel', onScroll, { passive: true });
   list.addEventListener('pointermove', onMove);
   list.addEventListener('pointerleave', () => { view.over = false; clearTimeout(view.timer); });
   list.addEventListener('keydown', onKey);
@@ -543,7 +516,7 @@ export function mountFrieze(layout, arriving = false) {
   // on arrival the list is placed again, so that what stops an agent is in view
   if (arriving && view.rows.some((r) => r.urgent)) { view.placed = false; view.pinned = false; }
   const list = view.list || (view.list = buildList());
-  const scroll = list.scrollTop;
+  const scroll = view.scroll;
   layout.classList.add('pt-frise');
   layout.prepend(list);
   list.scrollTop = scroll;

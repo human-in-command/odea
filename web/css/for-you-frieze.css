@@ -22,15 +22,17 @@
 
 /* -- the list ---------------------------------------------------------------- */
 .pt-fr-list { position: sticky; top: 0; height: calc(100dvh - 150px); min-height: 420px; overflow-y: auto;
-  overflow-anchor: none; scrollbar-width: thin; outline: none;
+  overflow-anchor: none; scrollbar-width: thin; scrollbar-color: transparent transparent; outline: none;
   -webkit-mask-image: linear-gradient(transparent, var(--text) 28px, var(--text) calc(100% - 48px), transparent);
   mask-image: linear-gradient(transparent, var(--text) 28px, var(--text) calc(100% - 48px), transparent); }
+.pt-fr-list:hover, .pt-fr-list:focus-visible { scrollbar-color: var(--line) transparent; }
 .pt-fr-list:focus-visible { box-shadow: inset 2px 0 0 var(--accent); }
 
-.pt-fr-head { padding: 16px 0 6px 134px; font: italic 400 16px var(--serif); color: var(--muted); }
+.pt-fr-head { box-sizing: border-box; height: 44px; padding: 16px 0 0 134px; font: italic 400 16px var(--serif); color: var(--muted); }
 
-.pt-fr-row { position: relative; display: grid; grid-template-columns: 66px 56px minmax(0, 1fr); align-items: center;
-  column-gap: 8px; min-height: 64px; padding: 8px 12px 8px 0; cursor: pointer; }
+/* every row has the same height, the open one aside: what rowHeights() says */
+.pt-fr-row { position: relative; box-sizing: border-box; display: grid; grid-template-columns: 66px 56px minmax(0, 1fr);
+  align-items: center; column-gap: 8px; height: 64px; padding-right: 12px; overflow: hidden; cursor: pointer; }
 /* the axis, on which the faces sit */
 .pt-fr-row::before { content: ''; position: absolute; left: 102px; top: 0; bottom: 0; width: 1px; background: var(--line); }
 .pt-fr-time { font: 11px var(--mono); color: var(--faint); text-align: right; }
@@ -42,7 +44,8 @@
 .pt-fr-row.past.by-you .pt-fr-face { border-color: var(--or-2); }
 .pt-fr-text { min-width: 0; }
 .pt-fr-q { display: block; font-family: var(--serif); line-height: 1.28; color: var(--text); overflow-wrap: anywhere; }
-.pt-fr-meta { display: block; margin-top: 3px; font-size: 12px; line-height: 1.4; color: var(--faint); overflow-wrap: anywhere; }
+.pt-fr-meta { display: block; margin-top: 3px; font-size: 12px; line-height: 1.4; color: var(--faint);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pt-fr-by.by-you { color: var(--or-2); }
 .pt-fr-by.by-auto { color: var(--muted); }
 
@@ -52,8 +55,10 @@
 .pt-fr-row.step-3 .pt-fr-q { font-size: 15px; color: var(--faint); }
 .pt-fr-row:hover .pt-fr-q { color: var(--text-strong); }
 
-.pt-fr-row.step-0 { min-height: 132px; }
-.pt-fr-row.step-0 .pt-fr-q { font-size: 30px; line-height: 1.15; letter-spacing: -.012em; color: var(--text-strong); text-wrap: balance; }
+.pt-fr-q { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pt-fr-row.step-0 { height: 132px; }
+.pt-fr-row.step-0 .pt-fr-q { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal;
+  font-size: 26px; line-height: 1.18; letter-spacing: -.012em; color: var(--text-strong); }
 .pt-fr-row.step-0 .pt-fr-meta { margin-top: 9px; font-size: 13px; color: var(--muted); }
 .pt-fr-row.step-0 .pt-fr-time { color: var(--text); }
 .pt-fr-row.step-0 .pt-fr-face { width: 52px; height: 52px; font-size: 13px; border-color: var(--text-strong); }
@@ -111,10 +116,24 @@
 
 /* -- the requests of the system: one at a time, where the card is -------------- */
 .pt-frise .pt-steps > :not(.pt-fr-shown), .pt-frise .pt-sides > :not(.pt-fr-shown),
-.pt-frise .pt-main > .pt-assemblages:not(.pt-fr-shown) { display: none; }
+.pt-frise .pt-main > .pt-assemblages:not(.pt-fr-shown), .pt-frise .pt-main > .pt-pinv-list:not(.pt-fr-shown) { display: none; }
+.pt-frise .pt-ctitle.pt-fr-long { font-size: clamp(22px, 1.5vw, 27px); line-height: 1.25; }
 
-/* -- the threads, without a box ------------------------------------------------ */
-:root #app .pt-layout.pt-frise .pt-threads { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 28px; }
+/* -- the threads, without a box: name, last message on two lines, who and when -- */
+.pt-frise .pt-thread .pt-goal, .pt-frise .pt-thread .pt-corner { display: none; }
+.pt-frise .pt-thread .pt-fsubj { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pt-frise .pt-thread .pt-x { display: flex; flex-direction: column; }
+.pt-frise .pt-thread .pt-xt { order: 1; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.pt-frise .pt-thread .pt-xh { order: 2; margin-top: 6px; }
+.pt-frise .pt-thread .pt-x > :not(.pt-xt):not(.pt-xh) { order: 3; }
+.pt-fr-allthreads { margin-top: 18px; }
+/* the buttons come with the pointer or the keyboard; a touch screen always shows them */
+@media (hover: hover) {
+  .pt-frise .pt-thread .pt-fact { opacity: 0; }
+  .pt-frise .pt-thread:hover .pt-fact, .pt-frise .pt-thread:focus-within .pt-fact { opacity: 1; }
+}
+
+:root #app .pt-layout.pt-frise .pt-threads { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; align-items: start; }
 :root #app .pt-layout.pt-frise .card.pt-thread { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; transform: none; }
 :root #app .pt-layout.pt-frise .pt-thread .pt-fsub { border: 0; }
 :root #app .pt-layout.pt-frise .pt-thread::before, :root #app .pt-layout.pt-frise .pt-thread::after { display: none; }
@@ -145,5 +164,5 @@
 .pt-fr-flash { outline: 2px solid var(--accent); outline-offset: 3px; }
 
 @media (prefers-reduced-motion: no-preference) {
-  .pt-fr-row .pt-fr-face, .pt-fr-row .pt-fr-q { transition: width .2s, height .2s, font-size .2s, color .2s; }
+  .pt-fr-row .pt-fr-face, .pt-fr-row .pt-fr-q { transition: color .2s; }
 }

@@ -19,6 +19,11 @@ func TestRequestGapsOfTheRepository(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The rewrite handles bodies only in that package: moved or renamed, the
+	// document check would pass without looking at any.
+	if pkg.Types.Path() != repositoryHandlers {
+		t.Fatalf("repositoryHandlers = %q, the handlers are in %q", repositoryHandlers, pkg.Types.Path())
+	}
 	routes, err := Routes(pkg, "/api/v3")
 	if err != nil {
 		t.Fatal(err)

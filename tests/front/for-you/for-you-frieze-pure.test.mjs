@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   NO_HISTORY, mergePage, settledBy, answerWords, friezeRows, emphasis, visibleWindow, anchorAt,
-  scrollFor, hoverDelay, arrowTarget, dayMark, pointerTravel, headlineCount, REST_MS, CROSSING_MS,
+  scrollFor, hoverDelay, arrowTarget, dayMark, pointerTravel, headlineCount, rowHeights, nearEdge, shownThreads, splitQuestion, REST_MS, CROSSING_MS,
 } from '../../../web/js/for-you/for-you-frieze-pure.js';
 
 const item = (id, more = {}) => ({ request_id: id, thread_id: 1, thread_subject: 'S', content: `**Question ${id}?**`,
@@ -95,4 +95,38 @@ test('the arrows step over headings', () => {
   const rows = /** @type {any[]} */ ([{ kind: 'head' }, { kind: 'past' }, { kind: 'head' }, { kind: 'waiting' }]);
   assert.equal(arrowTarget(rows, 1, 1), 3);
   assert.equal(arrowTarget(rows, 1, -1), 1);
+});
+
+test('rows have one height, the open one aside, and a heading is never the anchor', () => {
+  const rows = [{ key: 'h-past', kind: 'head' }, { key: 'q1', kind: 'past' }, { key: 'q2', kind: 'past' }];
+  const heights = rowHeights(rows, 'q2');
+  assert.deepEqual(heights, [44, 64, 132]);
+  const anchor = anchorAt(rows.map((r) => r.key), heights, 0, 0);
+  assert.deepEqual(anchor, { key: 'q1', delta: 44 });
+  // a page arrives under the heading: what was read stays where it was
+  assert.equal(scrollFor(anchor, ['h-past', 'q8', 'q9', 'q1', 'q2'], [44, 64, 64, 64, 132]), 128);
+});
+
+test('the next page is asked while the edge is near, at the very end too', () => {
+  const list = { scrollTop: 0, scrollHeight: 5000, clientHeight: 800 };
+  assert.equal(nearEdge('older', list, 600), true);
+  assert.equal(nearEdge('newer', list, 600), false);
+});
+
+test('six threads are kept, or three: the pinned first, then the latest one takes part in', () => {
+  const thread = (/** @type {number} */ day, mine = true, pinned = false) =>
+    ({ last_activity_at: `2026-01-0${day}T00:00:00Z`, mine, pinned });
+  const keep = (/** @type {ReturnType<typeof thread>[]} */ list) => shownThreads(list, (t) => t.pinned, (t) => t.mine);
+  const some = [thread(2), thread(5, false), thread(3), thread(1, false, true), thread(4)];
+  assert.deepEqual(keep(some).map((t) => t.last_activity_at.slice(9, 10)), ['1', '4', '3']);
+  assert.equal(keep(Array.from({ length: 132 }, () => thread(2))).length, 6);
+  assert.equal(keep([thread(2), thread(3, false)]).length, 1);
+});
+
+test('a question without a title is headed by its first sentence, never said twice', () => {
+  const long = `Should the relay start on its own ${'when the pool is low '.repeat(10)}today? It costs one seat.`;
+  const { title, body } = splitQuestion(long);
+  assert.equal(title?.endsWith('today?'), true);
+  assert.equal(body, 'It costs one seat.');
+  assert.deepEqual(splitQuestion('- one\n- two'), { title: null, body: '- one\n- two' });
 });

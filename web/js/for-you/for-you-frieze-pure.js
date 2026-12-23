@@ -7,7 +7,7 @@
  * Pure logic: neither DOM nor network.
  */
 
-import { questionTitle } from './for-you-pure.js';
+import { questionTitle, readableExcerpt } from './for-you-pure.js';
 
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiForYouHistoryItemJSON} HistoryItem */
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiForYouHistoryPayloadJSON} HistoryPage */
@@ -27,6 +27,10 @@ export const CROSSING_MS = 450;
  * ones; null when that side holds nothing more.
  * @typedef {{ items: HistoryItem[], next: string | null, previous: string | null }} History
  */
+
+const HEAD_PX = 44;
+const ROW_PX = 64;
+const OPEN_PX = 132;
 
 /** @type {History} */
 export const NO_HISTORY = { items: [], next: null, previous: null };
@@ -106,10 +110,8 @@ export function chosenOptions(item) {
 
 /** @param {string | null | undefined} content */
 export function rowTitle(content) {
-  const { title, body } = questionTitle(content);
-  if (title) return title;
-  const first = body.split('\n')[0].replace(/[*_`#>]/g, '').trim();
-  return first.length > 140 ? `${first.slice(0, 139)}…` : first;
+  const { title, body } = splitQuestion(content || '');
+  return title || body.split('\n')[0].replace(/[*_`#>]/g, '').trim();
 }
 
 /**
@@ -242,8 +244,26 @@ export function visibleWindow(heights, scrollTop, viewport, overscan = 300) {
 }
 
 /**
- * Where the list was: the first row at or under `offset` pixels from the top of the view, so
- * that rows arriving above do not move what is under the pointer.
+ * The height of every row. They are fixed, the same for all but the open one, so a scroll
+ * position is exact before anything is drawn.
+ * @param {{ key: string, kind: string }[]} rows
+ * @param {string | null} selected
+ */
+export function rowHeights(rows, selected) {
+  return rows.map((r) => (r.kind === 'head' ? HEAD_PX : r.key === selected ? OPEN_PX : ROW_PX));
+}
+
+/** @param {number[]} heights @param {number} index where that row starts */
+export function topOf(heights, index) {
+  let top = 0;
+  for (let i = 0; i < index; i++) top += heights[i];
+  return top;
+}
+
+/**
+ * Where the list was: the first question at or under `offset` pixels from the top of the view,
+ * so that rows arriving above do not move what is read. Never a heading: the first one stays
+ * first whatever arrives under it.
  * @param {string[]} keys
  * @param {number[]} heights
  * @param {number} scrollTop
@@ -253,10 +273,52 @@ export function visibleWindow(heights, scrollTop, viewport, overscan = 300) {
 export function anchorAt(keys, heights, scrollTop, offset = 0) {
   let top = 0;
   for (let i = 0; i < keys.length; i++) {
-    if (top + heights[i] > scrollTop + offset) return { key: keys[i], delta: top - scrollTop };
+    if (!keys[i].startsWith('h-') && top + heights[i] > scrollTop + offset) return { key: keys[i], delta: top - scrollTop };
     top += heights[i];
   }
   return null;
+}
+
+/**
+ * Whether the next page on a side is to be read.
+ * @param {'older' | 'newer'} side
+ * @param {{ scrollTop: number, scrollHeight: number, clientHeight: number }} list
+ * @param {number} edge
+ */
+export function nearEdge(side, { scrollTop, scrollHeight, clientHeight }, edge) {
+  return (side === 'older' ? scrollTop : scrollHeight - scrollTop - clientHeight) < edge;
+}
+
+/**
+ * The threads kept under the card: the pinned ones first, then the latest the user takes part
+ * in; six, or three, or the few there are.
+ * @template {{ last_activity_at?: string | null }} T
+ * @param {T[]} threads
+ * @param {(t: T) => boolean} pinned
+ * @param {(t: T) => boolean} takesPart
+ */
+export function shownThreads(threads, pinned, takesPart) {
+  const latest = (/** @type {T} */ t) => Date.parse(t.last_activity_at || '') || 0;
+  const kept = threads.filter((t) => pinned(t) || takesPart(t))
+    .sort((a, b) => Number(pinned(b)) - Number(pinned(a)) || latest(b) - latest(a));
+  return kept.slice(0, kept.length >= 6 ? 6 : 3);
+}
+
+/**
+ * The title and the rest of a question: its own title, else its first sentence, never said
+ * twice. A question opening on a list or a block keeps its whole body.
+ * @param {string} content
+ * @returns {{ title: string | null, body: string }}
+ */
+export function splitQuestion(content) {
+  const named = questionTitle(content);
+  if (named.title) return named;
+  const { body } = named;
+  if (/^(```|\||[-*+]\s|\d+[.)]\s|>)/.test(body)) return { title: null, body };
+  const line = body.split('\n')[0];
+  const sentence = /^.*?[.?!…](?=\s|$)/.exec(line);
+  const first = sentence ? sentence[0] : line;
+  return { title: readableExcerpt(first) || null, body: body.slice(first.length).trim() };
 }
 
 /**

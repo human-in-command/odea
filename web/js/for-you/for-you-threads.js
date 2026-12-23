@@ -13,7 +13,7 @@ import { bindMenu } from '../core/menu.js';
 import { PROGRESS_CHECK, placePresets } from '../composer/shortcuts-pure.js';
 import { threadDraft, sectionHeader, unreadThread, keepThread, waitingLine, newPill, pin,
   foldedSection } from '../threads/thread-cards.js';
-import { classifyThreads } from '../threads/thread-sections-pure.js';
+import { classifyThreads, brandOf } from '../threads/thread-sections-pure.js';
 import { openNewThread } from '../participants/participants.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { compareKeys, threadSignature, readableExcerpt, forYouThreadWorking,
@@ -24,6 +24,7 @@ import { forYouPill } from '../wakeups/wakeups-display.js';
 import { t } from '../i18n/i18n.js';
 import { ptState, forYouCorner, excerptAge, excerptAuthor } from './for-you-shared.js';
 import { ptPost } from './for-you-post.js';
+import { FRIEZE_QUERY, shownThreads } from './for-you-frieze-pure.js';
 import { correctionBox } from './auto-answers.js';
 import { automaticExcerpt } from './auto-answers-pure.js';
 
@@ -388,10 +389,20 @@ export function ptThreadsReplies(bottom, data) {
     bottom.appendChild(h('div', { class: 'empty', text: tp('pt.no_thread') }));
     return;
   }
+  const sections = classifyThreads(data.threads, { nowMs: now(), takesPart: (/** @type {ForYouThread} */ f) => forYouThreadTakesPart(f),
+    isUnread: (/** @type {ForYouThread} */ f) => unreadThread(f.thread_id, f) });
+  // beside the frieze: a few threads, and a way to the others
+  if (window.matchMedia(FRIEZE_QUERY).matches) {
+    const few = shownThreads(/** @type {ForYouThread[]} */ (data.threads), (/** @type {ForYouThread} */ f) => brandOf(f) === 'epingle',
+      (/** @type {ForYouThread} */ f) => forYouThreadTakesPart(f));
+    bottom.appendChild(h('div', { class: 'pt-threads' }, few.map((f) => cards.get(f.thread_id))));
+    bottom.appendChild(h('button', { class: 'link pt-fr-allthreads', type: 'button', text: tp('frise.all_threads'),
+      onclick: () => navigate('/threads') }));
+    return;
+  }
   // the same arrangement as the thread column (drawSections): a thread the user does not
   // take part in, followed or between agents, goes under "Between agents"
-  for (const s of classifyThreads(data.threads, { nowMs: now(), takesPart: (/** @type {ForYouThread} */ f) => forYouThreadTakesPart(f),
-    isUnread: (/** @type {ForYouThread} */ f) => unreadThread(f.thread_id, f) })) {
+  for (const s of sections) {
     bottom.appendChild(sectionHeader(s, 'pourtoi', () => ptState.callbacks.redrawThreads(true)));
     if (foldedSection(s, 'pourtoi')) continue;
     const grid = h('div', { class: 'pt-threads' });
