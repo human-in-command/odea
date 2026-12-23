@@ -30,7 +30,7 @@ import { getHumanHandle, keepThread } from './thread-prefs.js';
  * @property {ThreadDetail} t
  * @property {HTMLTextAreaElement} ta
  * @property {HTMLElement} status
- * @property {HTMLElement & {maj: () => void}} warning
+ * @property {import('../composer/composer.js').LengthWarning} warning
  * @property {() => void} adjust
  * @property {HTMLSelectElement} target the "To" selector
  * @property {() => SendThread|null} getTrackingThread
@@ -61,7 +61,7 @@ function localHumanAuthor(t) {
 function emptyComposer(ctx) {
   ctx.ta.value = '';
   keepThread(ctx.t.id, '');
-  ctx.warning.maj();
+  ctx.warning.refresh();
   ctx.adjust();
 }
 
@@ -144,7 +144,7 @@ function markFailed(out) {
     const remainder = ctx.ta.value.trim();
     ctx.ta.value = remainder ? `${content}\n\n${remainder}` : content;
     keepThread(ctx.t.id, ctx.ta.value);
-    ctx.warning.maj();
+    ctx.warning.refresh();
     ctx.adjust();
     el.remove();
     ctx.ta.focus();
@@ -198,7 +198,6 @@ export async function postFromComposer(ctx, content, { btn, keepDraft, replyTo =
   }
 
   const forTarget = shortcutFor(target.value);
-  if (!keepDraft) emptyComposer(ctx);
   ctx.toggleTray(false);
   clear(status);
 
@@ -216,6 +215,9 @@ export async function postFromComposer(ctx, content, { btn, keepDraft, replyTo =
   const el = messageEl(/** @type {Message} */ (/** @type {unknown} */ (mLocal)), msgsById);
   f.box.appendChild(el);
   renderMermaid();
+  // The draft leaves the writing area only once the local message is on screen: a failure
+  // while clearing the composer must never lose both the text and the message (#2108).
+  if (!keepDraft) emptyComposer(ctx);
   // A passage reply while reading higher up keeps the reading position
   // (#711): no jump to the bottom, and the height stays frozen for the
   // poll delivering the confirmed message (same window as an inline
