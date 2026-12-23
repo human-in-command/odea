@@ -8,6 +8,38 @@
  */
 
 import { markThen } from './network-city-places-pure.js';
+import { columnHead } from './network-g5-measures-pure.js';
+
+/** Without a step for that long, and that many images, the bar rests. */
+const REST_MS = 250, REST_IMAGES = 10;
+
+/**
+ * Whether the bar rests: a while and several images without a step, so that a loaded machine
+ * never takes a slow image for a rest.
+ *
+ * @param {number} images @param {number} ms since the last step
+ */
+export function barRests(images, ms) {
+  return images >= REST_IMAGES && ms >= REST_MS;
+}
+
+/**
+ * While the bar moves: the sessions take the height of the slice shown, on the places they
+ * already have.
+ *
+ * @param {Iterable<any>} visuals the objects of the sessions
+ * @param {(sess: any) => number} valueOf the height of a session, 0 to 100
+ * @param {any} measures those of the layout, with the height of the rendering
+ */
+export function stepHeights(visuals, valueOf, measures) {
+  for (const v of visuals) {
+    const n = v.n;
+    if (!n.sess || !n.__g5 || !Number.isFinite(n.fy)) continue;
+    const y = columnHead(valueOf(n.sess), measures).y;
+    n.__g5.y = n.y = n.fy = y;
+    v.grp.position.y = y;
+  }
+}
 
 /**
  * Whether a step of the time bar can keep the scene as built: it shows the read the scene was

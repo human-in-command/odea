@@ -11,11 +11,12 @@ import { DA } from './network-style.js';
 import { THREAD_LIFT } from './network-city-threads-pure.js';
 import { cityBases, cityStreets } from './network-city-streets-pure.js';
 import { drawStreets } from './network-city-streets.js';
+import { stepHeights } from './network-step-pure.js';
 import { FOREST_HEIGHT } from './network-forest-pure.js';
 import { stemEnd } from './network-forest.js';
 import { G5_CAMERA, GLIDE_STEP_MS, pctOf, repoG5 } from './network-g5-facts.js';
 import { CITY_HEIGHT, CITY_WIDTHS, cityWorkShare } from './network-city-places-pure.js';
-import { GLIDE, columnHead, layoutG5 } from './network-g5-pure.js';
+import { G5, GLIDE, columnHead, layoutG5 } from './network-g5-pure.js';
 import { REDUCED } from './network-palette.js';
 import { replayCut } from './network-timeline.js';
 import { activeLayers } from './network-links.js';
@@ -28,11 +29,6 @@ import { sessionWorks } from './network-session-state.js';
 import { updateIslands } from './network-islands.js';
 
 /**
- * Computes the G5 layout of the graph nodes and pins each: a new node is placed there right
- * away, an already placed one slides there (force `g5`, the simulation is restarted if a
- * target moved).
- */
-/**
  * In the city the threads lie on the ground.
  *
  * @template {{fils: Map<string, {y: number}>}} T
@@ -43,6 +39,18 @@ function onTheGround(city, layout) {
   return layout;
 }
 
+/** While the time bar moves: the heights of the slice shown, nothing laid out again. */
+export function liftSessions() {
+  const forest = !!rendered().forest;
+  stepHeights(graph.aviz.values(), (s) => (forest ? stemEnd(s) * 100 : s.__then?.pct || 0),
+    { ...G5, hauteurMax: forest ? FOREST_HEIGHT : CITY_HEIGHT });
+}
+
+/**
+ * Computes the G5 layout of the graph nodes and pins each: a new node is placed there right
+ * away, an already placed one slides there (force `g5`, the simulation is restarted if a
+ * target moved).
+ */
 export function setG5() {
   const G = graph.G;
   if (!G || !rendered().g5) return;

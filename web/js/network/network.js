@@ -80,8 +80,8 @@ const timelineCtx = {
   onReplayChange: (w) => {
     const ov = filteredOverview();
     if (ov && current === 'reseau') {
-      if (!stepReplay(ov)) updateGraph(ov);
-      if (w) renderOvSessions(w, panelsCtx);
+      const list = () => { if (w) renderOvSessions(w, panelsCtx); };
+      if (!stepReplay(ov, list)) { updateGraph(ov); list(); }
     }
   },
 };

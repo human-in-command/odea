@@ -21,11 +21,12 @@ import { pinHuman } from './network-render-switch.js';
 import { rendered } from './network-renders.js';
 import { resumeElectrons } from './network-electrons.js';
 import { sessionTag } from './network-tags.js';
-import { setG5 } from './network-g5.js';
+import { liftSessions, setG5 } from './network-g5.js';
+import { markThen } from './network-city-places-pure.js';
 import { setIslets } from './network-islets.js';
-import { canStep, stepValues } from './network-step-pure.js';
+import { barRests, canStep, stepValues } from './network-step-pure.js';
 import { replaySlice } from './network-pure.js';
-import { temperature, temperatureSerie } from './network-timeline.js';
+import { replayPlaying, temperature, temperatureSerie } from './network-timeline.js';
 import { threadLiveliness } from './network-view-state.js';
 import { noteContext, readOverview, collectTeammates, scaleAndTags } from './network-update-read.js';
 import { syncLabels } from './network-update-labels.js';
@@ -110,14 +111,43 @@ export function updateGraph(rawOv) {
   /** @type {any} */ (graph).stepFrom = replayCut() === null ? null : rawOv;
 }
 
+/** Whether the scene as built can take a step of the time bar (`canStep`). */
+function steppable(/** @type {any} */ rawOv) {
+  const g = /** @type {any} */ (graph);
+  return !!g.G && !g.differe && canStep({ built: g.stepFrom, ov: rawOv, cut: replayCut(),
+    city: !!rendered().city, dragging: !!g.dragging });
+}
+
 /**
- * A step of the time bar in the City and the Forest: heights and lights change on the scene as
- * built. False when the scene must be rebuilt instead (`canStep`).
+ * A step of the time bar in the City and the Forest, on the scene as built: the heights at
+ * once, the rest when the bar rests, then `after`. During the animated replay, all at once.
+ * False when the scene must be rebuilt instead.
  */
-export function stepReplay(/** @type {any} */ rawOv) {
+export function stepReplay(/** @type {any} */ rawOv, /** @type {() => void} */ after = () => {}) {
+  if (!steppable(rawOv)) return false;
+  const g = /** @type {any} */ (graph);
+  const slice = /** @type {any} */ (replaySlice(rawOv.window, replayCut(), Date.now()));
+  if (!slice) return false;
+  const turn = g.stepTurn = (g.stepTurn || 0) + 1;
+  const settle = () => { if (settleReplay(rawOv)) after(); };
+  if (replayPlaying()) { settle(); return true; }   // its steps follow each other too closely
+  markThen(g.sessionsEtiquetees || [], slice.finMs, Date.now());
+  liftSessions();
+  const from = performance.now();
+  let images = 0;
+  const wait = () => {
+    if (g.stepTurn !== turn || replayCut() === null) return;
+    if (barRests(++images, performance.now() - from)) settle();
+    else requestAnimationFrame(wait);
+  };
+  requestAnimationFrame(wait);
+  return true;
+}
+
+/** The bar rests: labels, threads, projects and looks take the slice shown. */
+function settleReplay(/** @type {any} */ rawOv) {
+  if (!steppable(rawOv)) return false;
   const g = /** @type {any} */ (graph), cut = replayCut();
-  if (!g.G || g.differe || !canStep({ built: g.stepFrom, ov: rawOv, cut, city: !!rendered().city,
-    dragging: !!g.dragging })) return false;
   const w = /** @type {any} */ (rawOv.window), slice = /** @type {any} */ (replaySlice(w, cut, Date.now()));
   if (!slice) return false;
   const { nodes, links } = g.G.graphData(), sessions = g.sessionsEtiquetees || [];

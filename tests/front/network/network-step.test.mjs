@@ -2,7 +2,8 @@
 // be kept as built, and what a step changes in it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { canStep, stepValues } from '../../../web/js/network/network-step-pure.js';
+import { G5 } from '../../../web/js/network/network-g5-measures-pure.js';
+import { barRests, canStep, stepHeights, stepValues } from '../../../web/js/network/network-step-pure.js';
 
 const ov = {}, ready = { built: ov, ov, cut: 3, city: true, dragging: false };
 
@@ -27,4 +28,24 @@ test('a step updates the work of the sessions, the heat of threads and of their 
   assert.deepEqual(links.map((l) => l.__temp), [4, 7]);
   stepValues({ sessions, threads, links }, now - 3 * half, now, heat);
   assert.notDeepEqual(sessions[0].__then, busy, 'the height follows the instant shown');
+});
+
+test('the bar rests after a while and several images without a step', () => {
+  assert.equal(barRests(10, 250), true);
+  assert.equal(barRests(9, 2000), false, 'a few slow images are not a rest');
+  assert.equal(barRests(60, 200), false);
+});
+
+test('while the bar moves a session takes its height and keeps its place', () => {
+  const measures = { ...G5, hauteurMax: 100 };
+  const session = { n: { sess: { then: 50 }, __g5: { x: 1, y: 0, z: 2 }, x: 1, y: 0, z: 2, fy: 0 },
+    grp: { position: { y: 0 } } };
+  const other = { n: { sess: null, fy: 0, y: 7 }, grp: { position: { y: 7 } } };
+  stepHeights([session, other], (s) => s.then, measures);
+  const low = session.n.y;
+  assert.deepEqual([session.n.fy, session.n.__g5.y, session.grp.position.y], [low, low, low]);
+  assert.deepEqual([session.n.x, session.n.z], [1, 2]);
+  assert.equal(other.n.y, 7);
+  stepHeights([session], () => 100, measures);
+  assert.ok(session.n.y > low);
 });

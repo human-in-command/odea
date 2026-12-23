@@ -97,18 +97,38 @@ export function framePoints(/** @type {any} */ g, /** @type {any} */ cam, /** @t
   return forestPoints(g.g5?.iles || [], rightOf(cam), height);
 }
 
-/** A line of text that always faces the camera, its right end at its place. */
-function textOf(/** @type {any} */ V, /** @type {string} */ text, /** @type {string} */ token, /** @type {boolean} */ strong) {
+/** The texts already written, by what they show: a step of the bar changes one of them. */
+const written = new Map();
+
+/** Frees the texts of the hour scale, once the forest is left. */
+export function forgetTexts() {
+  for (const map of written.values()) map.dispose();
+  written.clear();
+}
+
+/** The texture of a text. */
+function write(/** @type {any} */ V, /** @type {string} */ text, /** @type {string} */ color, /** @type {boolean} */ strong) {
   const canvas = document.createElement('canvas');
   canvas.width = 192; canvas.height = 48;
   const ink = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
   ink.font = `${strong ? '700 38px' : '500 32px'} ${getComputedStyle(document.body).fontFamily}`;
   ink.textAlign = 'right';
   ink.textBaseline = 'middle';
-  ink.fillStyle = getComputedStyle(document.documentElement).getPropertyValue(token).trim();
+  ink.fillStyle = color;
   ink.fillText(text, 184, 24);
-  const sprite = new V.THREE.Sprite(new V.THREE.SpriteMaterial({ map: new V.THREE.CanvasTexture(canvas),
-    transparent: true, depthWrite: false }));
+  return new V.THREE.CanvasTexture(canvas);
+}
+
+/** A line of text that always faces the camera, its right end at its place. */
+function textOf(/** @type {any} */ V, /** @type {string} */ text, /** @type {string} */ token, /** @type {boolean} */ strong) {
+  const color = getComputedStyle(document.documentElement).getPropertyValue(token).trim();
+  const key = `${text}|${color}|${strong}`;
+  let map = written.get(key);
+  if (!map) {
+    if (written.size > 200) forgetTexts();
+    written.set(key, map = write(V, text, color, strong));
+  }
+  const sprite = new V.THREE.Sprite(new V.THREE.SpriteMaterial({ map, transparent: true, depthWrite: false }));
   sprite.center.set(1, 0.5);
   sprite.scale.set(192, 48, 1);
   sprite.raycast = () => {};
@@ -152,7 +172,6 @@ export function free(/** @type {any} */ scene, /** @type {any} */ object) {
   scene.remove(object);
   for (const part of object.children?.length ? object.children : [object]) {
     part.geometry?.dispose();
-    if (part.isSprite) part.material.map.dispose();   // the glow of the others is shared
     releaseLater(part.material);
   }
 }

@@ -11,7 +11,7 @@
 import { lotsOf, lotsSignature } from './network-city-batches-pure.js';
 import { forestCopies } from './network-forest.js';
 import { G5 } from './network-g5-measures-pure.js';
-import { drawForestMarks, free, turnScale } from './network-forest-marks.js';
+import { drawForestMarks, forgetTexts, free, turnScale } from './network-forest-marks.js';
 import { graph } from './network-graph.js';
 import { rendered } from './network-renders.js';
 
@@ -78,6 +78,7 @@ export function drawColumnLots() {
   const g = /** @type {any} */ (graph), V = g.V, scene = g.G && g.G.scene();
   if (!scene) return;
   if (!rendered().city) {
+    forgetTexts();
     for (const lot of g.columnLots?.values() || []) discard(scene, lot);
     g.columnLots = null;
     return;
@@ -87,6 +88,7 @@ export function drawColumnLots() {
   /** @type {any[]} */ const edges = [];
   let map = null;
   const forest = !!rendered().forest;
+  if (!forest) forgetTexts();
   /** @type {any[]} */ const columns = [];
   for (const v of g.aviz.values()) {
     if (!v.colonne) continue;
