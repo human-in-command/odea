@@ -98,7 +98,12 @@ export function buildToolbar(applyRendered) {
   updateCaption();
 }
 
-/** The legend box, opened by the "?" button. `columnCaption` and `threadsLine` change with the rendering. */
+/**
+ * The legend box, opened by the "?" button. `columnCaption` and `threadsLine` change with the
+ * rendering.
+ * @param {HTMLElement} columnCaption the column line text
+ * @param {HTMLElement} threadsLine the thread line
+ */
 function buildLegend(columnCaption, threadsLine) {
   // The legend: sober, short lines, opened by the "Legend" button. Two encodings say
   // everything: color = repository (the dots of present repositories, followed at each
