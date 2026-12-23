@@ -58,7 +58,7 @@ export { loadLogins } from './admin-logins.js';
  * @property {boolean} [replace]
  * @property {string|null} [machine_active]
  *
- * @typedef {{texte: string, jusqua: number}} Announcement
+ * @typedef {{text: string, jusqua: number}} Announcement
  */
 
 // -- enrollments --------------------------------------------------------------------------
@@ -103,8 +103,12 @@ export function enrollCard(e, reload) {
     lockButtons(true);
     clear(msg);
     try {
-      const r = await api('POST', `/api/v3/admin/enrollments/${encodeURIComponent(e.user_code)}/approve`,
-        { machine: name.value.trim(), replace: !!replace });
+      // The path holds the enrollment code, so api() has no route key for it: the answer type is named here.
+      // `replace` is read from the answer as the console always did; the contract has no such field
+      // (a discrepancy noted in thread #6448, not corrected here).
+      const r = await /** @type {Promise<Reply<'POST /api/v3/admin/enrollments/{user_code}/approve'> & {replace?: boolean}>} */ (
+        api('POST', `/api/v3/admin/enrollments/${encodeURIComponent(e.user_code)}/approve`,
+          { machine: name.value.trim(), replace: !!replace }));
       replaceBox.hidden = true;
       msg.appendChild(h('div', { class: 'ok-line',
         text: tp('admin.approved_msg', { machine: r.machine, note: r.replace ? tp('admin.approved_replace_note') : '' }) }));
@@ -131,8 +135,10 @@ export function enrollCard(e, reload) {
     lockButtons(true);
     clear(msg);
     try {
-      await api('POST', `/api/v3/admin/enrollments/${encodeURIComponent(e.user_code)}/deny`,
-        { reason: reason.value.trim() });
+      // The path holds the enrollment code, so api() has no route key for it: the answer type is named here.
+      await /** @type {Promise<Reply<'POST /api/v3/admin/enrollments/{user_code}/deny'>>} */ (
+        api('POST', `/api/v3/admin/enrollments/${encodeURIComponent(e.user_code)}/deny`,
+          { reason: reason.value.trim() }));
       denyBox.hidden = true;
       msg.appendChild(h('div', { class: 'ok-line', text: tp('admin.denied') }));
       setTimeout(reload, 1500);
@@ -185,10 +191,15 @@ let announcement = null;
 export function freshAnnouncement() {
   if (!announcement) return null;
   if (Date.now() > announcement.jusqua) { announcement = null; return null; }
-  return announcement.texte;
+  return announcement.text;
 }
 
 /** @typedef {import('../../../tests/front/types/api.generated.js').MachinesMachineRecordJSON} MachineRecord */
+// The casts of the calls below name the generated answer of their route (the Reply of the route's key) where
+// the path holds an id or a built query, which api() has no route key for. Where the console reads a field the
+// contract does not send (approve's replace, merge's source and target), the cast adds that field and the
+// call's comment says so: a discrepancy noted in thread #6448, not corrected here.
+/** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
 
 /**
  * @param {import('../core/core-pure.js').ReadOptions} [opts]
@@ -211,10 +222,14 @@ async function pageMachines(retired, opts) {
   /** @type {string | null} */
   let cursor = null;
   for (let i = 0; i < 10; i++) {
-    /** @type {{ items?: AdminMachine[], has_more?: boolean, next_cursor?: string | null, unread?: string[] }} */
-    const page = await api('GET', `/api/v3/admin/machines?kind=machine&retired=${retired ? 'true' : 'false'}&limit=200`
-      + (cursor ? `&after=${encodeURIComponent(cursor)}` : ''), undefined, opts);
-    items.push(...(page.items || []));
+    // The page after the cursor, if any: one template, so the read's path is a literal of its route.
+    const after = cursor ? `&after=${encodeURIComponent(cursor)}` : '';
+    // The query is built here, so api() has no route key for it: the answer type is named here.
+    const page = await /** @type {Promise<Reply<'GET /api/v3/admin/machines'>>} */ (
+      api('GET', `/api/v3/admin/machines?kind=machine&retired=${retired ? 'true' : 'false'}&limit=200${after}`, undefined, opts));
+    // The rows are read as the console's machine view (AdminMachine), as they always were: the contract's
+    // nullable fields (identities, merged_into, retired_at) are a discrepancy noted in thread #6448.
+    items.push(...(/** @type {AdminMachine[]} */ (page.items || [])));
     unread = unreadParts(unread, page.unread);
     if (!page.has_more || !page.next_cursor) break;
     cursor = page.next_cursor;
@@ -278,10 +293,14 @@ function mergeControl(m, activeMachines, reload) {
     confirmBtn.disabled = true;
     clear(msg);
     try {
-      const r = await api('POST', `/api/v3/admin/machines/${m.id}/merge`,
-        { into_id: target.id, reason: reason.value.trim() });
+      // The path holds the machine id, so api() has no route key for it: the answer type is named here.
+      // `source` and `target` are read from the answer as the console always did; the contract sends
+      // `machine` and `merged_into` instead (a discrepancy noted in thread #6448, not corrected here).
+      const r = await /** @type {Promise<Reply<'POST /api/v3/admin/machines/{id}/merge'> & {source?: string, target?: string}>} */ (
+        api('POST', `/api/v3/admin/machines/${m.id}/merge`,
+          { into_id: target.id, reason: reason.value.trim() }));
       announcement = {
-        texte: mergeSummary(r.source || m.name, r.target || target.name, r),
+        text: mergeSummary(r.source || m.name, r.target || target.name, r),
         jusqua: Date.now() + 12000,
       };
       await reload();
@@ -388,8 +407,8 @@ export function machineAdmin(served, activeMachines, reload, unread = []) {
     confirmBtn.disabled = true;
     clear(msg);
     try {
-      const r = await api('POST', `/api/v3/admin/machines/${m.id}/revoke`,
-        { reason: reason.value.trim() });
+      const r = await /** @type {Promise<Reply<'POST /api/v3/admin/machines/{id}/revoke'>>} */ (api('POST', `/api/v3/admin/machines/${m.id}/revoke`,
+        { reason: reason.value.trim() }));
       box.hidden = true;
       msg.appendChild(h('div', { class: 'ok-line',
         text: tp('admin.revoked_msg', { quand: when(r.revoked_at), fin: tn('machines.retire_sessions', r.sessions_ended) }) }));
@@ -444,9 +463,9 @@ export function machineAdmin(served, activeMachines, reload, unread = []) {
     withdrawBtn.disabled = true;
     clear(withdrawalMsg);
     try {
-      const r = await api('POST', `/api/v3/admin/machines/${m.id}/withdraw`,
-        { reason: v.texte });
-      announcement = { texte: withdrawalSummary(r.machine || m.name, r.sessions_ended), jusqua: Date.now() + 12000 };
+      const r = await /** @type {Promise<Reply<'POST /api/v3/admin/machines/{id}/withdraw'>>} */ (api('POST', `/api/v3/admin/machines/${m.id}/withdraw`,
+        { reason: v.texte }));
+      announcement = { text: withdrawalSummary(r.machine || m.name, r.sessions_ended), jusqua: Date.now() + 12000 };
       await reload();
     } catch (err) {
       updateCounter();

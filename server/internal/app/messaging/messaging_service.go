@@ -154,6 +154,8 @@ type CreateThreadInput struct {
 	HumanQuote   string
 	DocIDs       []int64
 	DocReadOnly  bool
+	// WithoutMe opens the thread for its participants without its creator entering it.
+	WithoutMe bool
 }
 
 // ListThreadsInput holds filter and pagination parameters for listing threads.

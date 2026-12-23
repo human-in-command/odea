@@ -276,7 +276,8 @@ function installTapGestures(host) {
   // pointer, its label, else the closest within a margin), and two taps on the same target
   // within 500 ms (the system default delay) make a double. Capture phase: camera controls
   // deprive us of no event.
-  const tape = { bas: null, derniere: null, actifs: new Set() };
+  // The target is that of the press: the scene may move before the release.
+  const tape = { bas: null, target: null, derniere: null, actifs: new Set() };
   // Pressed pointers, forgotten on lift wherever it happens (a mouse released outside the
   // frame leaves no phantom second finger).
   const forget = (ev) => tape.actifs.delete(ev.pointerId);
@@ -285,12 +286,13 @@ function installTapGestures(host) {
   host.addEventListener('pointerdown', (ev) => {
     tape.actifs.add(ev.pointerId);
     tape.bas = pressTap(tape.actifs.size, ev);
+    tape.target = tape.bas && screenTarget(ev.clientX, ev.clientY, ev.pointerType !== 'mouse');
   }, true);
   const release = (ev) => {
     const isTap = releaseIsTap(tape.bas, ev);
     tape.bas = null;
     if (!isTap) return;   // a drag, not a tap
-    onTape(screenTarget(ev.clientX, ev.clientY, ev.pointerType !== 'mouse'), ev);
+    onTape(tape.target, ev);
   };
   host.addEventListener('pointerup', release, true);
   host.addEventListener('pointercancel', release, true);

@@ -44,13 +44,18 @@ func (r *UIRepo) ListSessionProjectRows(ctx context.Context, sessionIDs []int64)
 	return out, nil
 }
 
-func (r *UIRepo) LoadProjectIndex(ctx context.Context, userID int64) *domain.ProjectIndex {
+// LoadProjectIndex loads the user's project index. A failed read returns its error with an
+// empty index, never a partial one.
+func (r *UIRepo) LoadProjectIndex(ctx context.Context, userID int64) (*domain.ProjectIndex, error) {
 	if userID <= 0 {
-		return domain.NewProjectIndex(nil, nil, nil, nil)
+		return domain.NewProjectIndex(nil, nil, nil, nil), nil
 	}
-	indexes, _ := loadProjectIndexesByOwners(ctx, r.q(ctx), []int64{userID})
+	indexes, _, err := loadProjectIndexesByOwnersChecked(ctx, r.q(ctx), []int64{userID})
+	if err != nil {
+		return domain.NewProjectIndex(nil, nil, nil, nil), fmt.Errorf("load project index: %w", err)
+	}
 	if idx := indexes[userID]; idx != nil {
-		return idx
+		return idx, nil
 	}
-	return domain.NewProjectIndex(nil, nil, nil, nil)
+	return domain.NewProjectIndex(nil, nil, nil, nil), nil
 }

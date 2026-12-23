@@ -6,6 +6,7 @@ import (
 
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
+	uiports "odea/server/internal/ports/ui"
 	"odea/shared/apiv3"
 )
 
@@ -37,35 +38,26 @@ func (s *Service) LoadThreadContexts(ctx context.Context, userID int64, threadID
 	if s == nil || s.stores.ThreadContext == nil || userID <= 0 || len(threadIDs) == 0 {
 		return make(map[int64]ThreadContext)
 	}
-	return s.LoadThreadContextsWith(ctx, userID, threadIDs, s.LoadProjectIndex(ctx, userID))
+	idx, err := s.LoadProjectIndex(ctx, userID)
+	return s.LoadThreadContextsWith(ctx, userID, threadIDs, idx, err)
 }
 
-// LoadThreadContextsWith is LoadThreadContexts with a preloaded project index.
-func (s *Service) LoadThreadContextsWith(ctx context.Context, userID int64, threadIDs []int64, idx *domain.ProjectIndex) map[int64]ThreadContext {
+// LoadThreadContextsWith is LoadThreadContexts with a preloaded project index and the error of
+// its read. An unreadable index names project_index and marks every thread's spaces unreadable.
+func (s *Service) LoadThreadContextsWith(ctx context.Context, userID int64, threadIDs []int64, idx *domain.ProjectIndex, idxErr error) map[int64]ThreadContext {
 	out := make(map[int64]ThreadContext, len(threadIDs))
 	if s == nil || s.stores.ThreadContext == nil || userID <= 0 || len(threadIDs) == 0 {
 		return out
 	}
 
-	currentProjects := make(map[int64][]domain.ProjectIndexRepo)
-	historyProjects := make(map[int64][]domain.ProjectIndexRepo)
-	hasCurrent := make(map[int64]bool)
 	unread := shared.NewUnreadParts(nil)
+	indexRead := unread.Read(ctx, apiv3.UnreadPartProjectIndex, idxErr)
 	rows, err := s.stores.ThreadContext.ListThreadSessionProjectRows(ctx, threadIDs)
-	if unread.Read(ctx, apiv3.UnreadPartThreadProjects, err) {
-		for _, row := range rows {
-			if row.IsCurrent && !row.IsHuman {
-				hasCurrent[row.ThreadID] = true
-			}
-			p, ok := resolveSessionProjectForUser(row.Input, row.MachineOwner, userID, idx)
-			if !ok {
-				continue
-			}
-			if row.IsCurrent {
-				currentProjects[row.ThreadID] = append(currentProjects[row.ThreadID], p)
-			}
-			historyProjects[row.ThreadID] = append(historyProjects[row.ThreadID], p)
-		}
+	rowsRead := indexRead && unread.Read(ctx, apiv3.UnreadPartThreadProjects, err)
+	var currentProjects, historyProjects map[int64][]domain.ProjectIndexRepo
+	var hasCurrent map[int64]bool
+	if rowsRead {
+		currentProjects, historyProjects, hasCurrent = threadProjectsOf(rows, userID, idx)
 	}
 
 	awaits := make(map[int64]bool)
@@ -86,6 +78,10 @@ func (s *Service) LoadThreadContextsWith(ctx context.Context, userID int64, thre
 
 	for _, tid := range threadIDs {
 		spaces, names := domain.DeriveThreadContext(currentProjects[tid], historyProjects[tid], hasCurrent[tid])
+		if !indexRead || !rowsRead {
+			// no rows read: unclassified would show the thread under any filter
+			spaces, names = domain.SpaceSet{Unreadable: true}, nil
+		}
 		out[tid] = ThreadContext{
 			Spaces:   spaces,
 			Projects: names,
@@ -95,6 +91,28 @@ func (s *Service) LoadThreadContextsWith(ctx context.Context, userID int64, thre
 		}
 	}
 	return out
+}
+
+// threadProjectsOf resolves the projects of each thread's session rows for userID: the
+// current ones, the whole history, and the threads that have a current agent session.
+func threadProjectsOf(rows []uiports.ThreadSessionProjectRow, userID int64, idx *domain.ProjectIndex) (current, history map[int64][]domain.ProjectIndexRepo, hasCurrent map[int64]bool) {
+	current = make(map[int64][]domain.ProjectIndexRepo)
+	history = make(map[int64][]domain.ProjectIndexRepo)
+	hasCurrent = make(map[int64]bool)
+	for _, row := range rows {
+		if row.IsCurrent && !row.IsHuman {
+			hasCurrent[row.ThreadID] = true
+		}
+		p, ok := resolveSessionProjectForUser(row.Input, row.MachineOwner, userID, idx)
+		if !ok {
+			continue
+		}
+		if row.IsCurrent {
+			current[row.ThreadID] = append(current[row.ThreadID], p)
+		}
+		history[row.ThreadID] = append(history[row.ThreadID], p)
+	}
+	return current, history, hasCurrent
 }
 
 // UserSpaceExists reports whether key is an existing space owned by userID.
@@ -125,10 +143,18 @@ func (s *Service) LoadOverviewRequestedLevels(ctx context.Context, sessionIDs []
 	return out
 }
 
-// LoadOverviewSessionSpaces resolves each session's own project space set.
+// LoadOverviewSessionSpaces resolves each session's own project space set. A failed read
+// marks every requested session unreadable, so a space filter never shows it by default.
 func (s *Service) LoadOverviewSessionSpaces(ctx context.Context, userID int64, sessionIDs []int64) map[int64]domain.SpaceSet {
-	projects := s.LoadOverviewSessionProjects(ctx, userID, sessionIDs)
+	projects, err := s.loadOverviewSessionProjects(ctx, userID, sessionIDs)
 	spacesBySession := make(map[int64]domain.SpaceSet, len(projects))
+	if err != nil {
+		slog.WarnContext(ctx, "session spaces could not be read", "error", err)
+		for _, id := range sessionIDs {
+			spacesBySession[id] = domain.SpaceSet{Unreadable: true}
+		}
+		return spacesBySession
+	}
 	for id, p := range projects {
 		spacesBySession[id] = domain.SpaceSet{
 			Keys:      domain.UnionSpaceKeys([][]string{p.Spaces}),
@@ -139,22 +165,33 @@ func (s *Service) LoadOverviewSessionSpaces(ctx context.Context, userID int64, s
 }
 
 // LoadOverviewSessionProjects resolves each session's own project (spaces and display name)
-// in one pass.
+// in one pass. A failed read is logged and leaves the map empty.
 func (s *Service) LoadOverviewSessionProjects(ctx context.Context, userID int64, sessionIDs []int64) map[int64]domain.ProjectIndexRepo {
-	projectsBySession := make(map[int64]domain.ProjectIndexRepo, len(sessionIDs))
-	if s == nil || s.stores.ThreadContext == nil || userID <= 0 || len(sessionIDs) == 0 {
-		return projectsBySession
-	}
-	idx := s.LoadProjectIndex(ctx, userID)
-	rows, err := s.stores.ThreadContext.ListOverviewSessionExtras(ctx, sessionIDs)
+	projectsBySession, err := s.loadOverviewSessionProjects(ctx, userID, sessionIDs)
 	if err != nil {
 		slog.WarnContext(ctx, "session projects could not be read", "error", err)
-		return projectsBySession
+		return make(map[int64]domain.ProjectIndexRepo)
+	}
+	return projectsBySession
+}
+
+func (s *Service) loadOverviewSessionProjects(ctx context.Context, userID int64, sessionIDs []int64) (map[int64]domain.ProjectIndexRepo, error) {
+	projectsBySession := make(map[int64]domain.ProjectIndexRepo, len(sessionIDs))
+	if s == nil || s.stores.ThreadContext == nil || userID <= 0 || len(sessionIDs) == 0 {
+		return projectsBySession, nil
+	}
+	idx, err := s.LoadProjectIndex(ctx, userID)
+	if err != nil {
+		return projectsBySession, err
+	}
+	rows, err := s.stores.ThreadContext.ListOverviewSessionExtras(ctx, sessionIDs)
+	if err != nil {
+		return projectsBySession, err
 	}
 	for _, row := range rows {
 		if p, ok := resolveSessionProjectForUser(row.Input, row.MachineOwner, userID, idx); ok {
 			projectsBySession[row.SessionID] = p
 		}
 	}
-	return projectsBySession
+	return projectsBySession, nil
 }

@@ -13,12 +13,12 @@ import (
 	"testing"
 
 	contenthttp "odea/server/internal/adapters/httpapi/content"
-	contentapp "odea/server/internal/app/content"
-
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/adapters/postgres"
+	contentapp "odea/server/internal/app/content"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/testhttp"
 	"odea/server/internal/testpg"
 )
 
@@ -75,9 +75,9 @@ func TestDecksBlocksAndRearmGatewayContractsPostgres(t *testing.T) {
 	clk := ports.RealClock{}
 	txMgr := postgres.NewTxManager(pool)
 	contentRepo := postgres.NewContentRepo(pool)
-	bus := &recordingEventBus{}
-	objects := newMemObjectStore()
-	contentSvc := newTestContentService(txMgr, contentRepo, objects, clk, keyRing)
+	bus := &testhttp.RecordingEventBus{}
+	objects := testhttp.NewMemObjectStore()
+	contentSvc := testhttp.NewTestContentService(txMgr, contentRepo, objects, clk, keyRing)
 
 	var userID, machineID, agentID, sessionID, threadID int64
 	if err := pool.QueryRow(ctx, `
@@ -428,7 +428,7 @@ func TestDecksBlocksAndRearmGatewayContractsPostgres(t *testing.T) {
 	}
 
 	// Simulate server restart: construct a fresh ContentService with empty pendingCodes cache.
-	restartedSvc := newTestContentService(txMgr, contentRepo, objects, clk, keyRing)
+	restartedSvc := testhttp.NewTestContentService(txMgr, contentRepo, objects, clk, keyRing)
 	reloadedGW, err := contentRepo.GetGatewayByID(ctx, gwCreated.Gateway.ID)
 	if err != nil {
 		t.Fatalf("GetGatewayByID after restart: %v", err)

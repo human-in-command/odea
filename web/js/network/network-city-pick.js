@@ -1,7 +1,7 @@
 /*
  * Odea v2 — the user's interface, network-city-pick.js:
  * what lies under the pointer in the city, computed on screen from the same places the drawing
- * reads: column, ring, name, line, in that order.
+ * reads: name, column, ring, line, in that order.
  *
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */

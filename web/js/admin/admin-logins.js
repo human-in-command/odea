@@ -14,7 +14,7 @@ import { missedTick } from '../core/core-pure.js';
 
 /** @typedef {import('../core/core-pure.js').ReadOptions} ReadOptions */
 /** @typedef {{status?: number}} RequestError the failure of a call: its HTTP status, if any */
-/** @typedef {{items: import('./passkeys-pure.js').PasskeyFactor[]|null, passkeys_available: boolean, domain: string}} AuthFactorsReply */
+/** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
 import { tn, tp } from '../i18n/i18n-pure.js';
 
 // -- connection log -----------------------------------------------------------------------
@@ -59,11 +59,11 @@ export async function loadLogins(opts) {
     box.appendChild(h('div', { class: `decision cx-line${x.ko ? ' ko' : ''}` },
       h('div', { class: 'row' },
         h('span', { class: 'mono cx-time', text: when(l.at) }),
-        tag(x.statut, x.ko ? 'warn' : 'frais'),
+        tag(x.status, x.ko ? 'warn' : 'frais'),
         h('span', { class: 'cx-who', text: x.qui }),
         tag(x.origine, l.origin === 'public' ? 'equipe' : 'hors'),
         l.method === 'passkey' ? tag('passkey', 'hors') : null,
-        x.nouvelle ? tag(tp('admin.new_address'), 'tour') : null),
+        x.newAddress ? tag(tp('admin.new_address'), 'tour') : null),
       h('div', { class: 'meta' },
         h('span', { text: x.ip }),
         h('span', { text: x.navigateur, title: l.browser || '' }))));
@@ -77,7 +77,7 @@ export async function loadLogins(opts) {
 async function loadMeans(zone, notice) {
   let d;
   try {
-    d = /** @type {AuthFactorsReply} */ (await api('GET', '/api/v3/ui/auth-factors'));
+    d = await api('GET', '/api/v3/ui/auth-factors');
   } catch (e) {
     if (e.status !== 401) clear(zone).appendChild(errorBox(e));
     return;
@@ -86,7 +86,9 @@ async function loadMeans(zone, notice) {
   const reload = () => loadMeans(zone);
   /** @param {RequestError} e */
   const say = (e) => { if (e.status !== 401) clear(msg).appendChild(errorBox(e)); };
-  const factors = d.items || [];
+  // The no-database fallback item {kind: 'code'} has no created_at, which factorLine reads as it always
+  // did (a discrepancy noted in thread #6448, not corrected here): the list is typed as the factor view.
+  const factors = /** @type {import('./passkeys-pure.js').PasskeyFactor[]} */ (d.items || []);
   const passkeys = factors.filter((f) => f.kind === 'passkey').length;
   const changed = () => loadMeans(zone, tp('admin.code_changed'));
   const lines = factors.map((f) => (f.kind === 'code' ? codeLine(f, changed) : averageLine(f, reload, say)));
@@ -122,7 +124,12 @@ function averageLine(f, reload, say) {
     const ok = h('button', { class: 'btn small primary', type: 'button', text: tp('admin.rename'),
       onclick: async () => {
         ok.disabled = true;
-        try { await api('PATCH', `/api/v3/ui/passkeys/${f.id}`, { label: name.value }); reload(); }
+        try {
+          // The path holds the passkey id, so api() has no route key for it: the answer type is named here.
+          await /** @type {Promise<Reply<'PATCH /api/v3/ui/passkeys/{factor_id}'>>} */ (
+            api('PATCH', `/api/v3/ui/passkeys/${f.id}`, { label: name.value }));
+          reload();
+        }
         catch (e) { ok.disabled = false; say(e); }
       } });
     open(h('div', { class: 'pp-form' }, h('div', { class: 'field pp-field' }, name), ok,
@@ -135,7 +142,12 @@ function averageLine(f, reload, say) {
       onclick: async () => {
         if (!code.value) { code.focus(); return; }
         ok.disabled = true;
-        try { await api('POST', `/api/v3/ui/passkeys/${f.id}/withdraw`, { code: code.value }); reload(); }
+        try {
+          // The path holds the passkey id, so api() has no route key for it: the answer type is named here.
+          await /** @type {Promise<Reply<'POST /api/v3/ui/passkeys/{factor_id}/withdraw'>>} */ (
+            api('POST', `/api/v3/ui/passkeys/${f.id}/withdraw`, { code: code.value }));
+          reload();
+        }
         catch (e) { ok.disabled = false; code.value = ''; say(e); }
       } });
     open(h('div', { class: 'pp-form' },
@@ -144,7 +156,7 @@ function averageLine(f, reload, say) {
     code.focus();
   };
   return h('div', { class: 'pp-line' },
-    h('div', { class: 'pp-who' }, h('b', { text: x.titre }), h('span', { class: 'faint', text: x.detail })),
+    h('div', { class: 'pp-who' }, h('b', { text: x.title }), h('span', { class: 'faint', text: x.detail })),
     h('button', { class: 'btn small', type: 'button', text: tp('admin.rename'), onclick: rename }),
     h('button', { class: 'btn small danger', type: 'button', text: tp('admin.retire_dots'), onclick: withdraw }),
     strip);
@@ -208,7 +220,7 @@ function codeLine(f, changed) {
     current.input.focus();
   };
   return h('div', { class: 'pp-line' },
-    h('div', { class: 'pp-who' }, h('b', { text: x.titre }), h('span', { class: 'faint', text: x.detail })),
+    h('div', { class: 'pp-who' }, h('b', { text: x.title }), h('span', { class: 'faint', text: x.detail })),
     h('button', { class: 'btn small', type: 'button', text: tp('admin.change_code'), onclick: open }),
     strip);
 }
@@ -229,9 +241,12 @@ function addForm(reload, say) {
       code.value = '';
       state.textContent = tp('admin.follow_browser');
       const PKC = window.PublicKeyCredential;
+      // The server's options carry the WebAuthn JSON shape (the contract types residentKey as a string and
+      // excludeCredentials as nullable): the two helpers each take that shape, named at their call.
       const publicKey = /** @type {PublicKeyCredentialCreationOptions} */ (
         typeof PKC.parseCreationOptionsFromJSON === 'function'
-          ? PKC.parseCreationOptionsFromJSON(o.options) : creationOptions(o.options)
+          ? PKC.parseCreationOptionsFromJSON(/** @type {PublicKeyCredentialCreationOptionsJSON} */ (o.options))
+          : creationOptions(/** @type {import('./passkeys-pure.js').PasskeyOptionsJson} */ (o.options))
       );
       const cred = /** @type {PublicKeyCredential & { toJSON?: () => unknown }} */ (
         await navigator.credentials.create({ publicKey })

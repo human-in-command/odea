@@ -176,6 +176,9 @@ func (s *Service) prepareHandoffQuadruplet(
 	}
 	if reqTool != "" && len(declaredInstallations) > 0 {
 		if matchInstalledTool(reqTool, reqTool, availableInstallations) == nil {
+			if missingSubscriptionInstallation(reqTool, reqTool, declaredInstallations, choices) != nil {
+				return quadrupletResolution{Refusal: domain.MissingSubscriptionRefusal(reqTool, sess.MachineName)}, nil
+			}
 			why := fmt.Sprintf("Tool %q is not served by machine %q (no available tools).", reqTool, sess.MachineName)
 			whatToDo := fmt.Sprintf("Verify tool installations and exclusions on machine %q.", sess.MachineName)
 			if len(availableTools) > 0 {

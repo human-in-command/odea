@@ -101,11 +101,11 @@ type pulseTestUIRepo struct {
 	rows  []httpx.SessionProjectRow
 }
 
-func (r *pulseTestUIRepo) LoadProjectIndex(context.Context, int64) *domain.ProjectIndex {
+func (r *pulseTestUIRepo) LoadProjectIndex(context.Context, int64) (*domain.ProjectIndex, error) {
 	if r.index == nil {
-		return domain.NewProjectIndex(nil, nil, nil, nil)
+		return domain.NewProjectIndex(nil, nil, nil, nil), nil
 	}
-	return r.index
+	return r.index, nil
 }
 func (r *pulseTestUIRepo) ListSessionProjectRows(context.Context, []int64) ([]httpx.SessionProjectRow, error) {
 	return r.rows, nil

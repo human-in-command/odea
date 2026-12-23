@@ -2,13 +2,17 @@
 // directory of projects — which project a declared repository belongs to (its
 // presence meets it), the machines of a project and what to approve on each,
 // the declared repositories no project claims, and the addresses of the
-// Projects screen (repositories-pure.js — neither DOM nor network).
+// Projects screen (repositories-pure.js and repositories-machines-pure.js — neither DOM
+// nor network).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
-const R = await import(STATIC + 'js/projects/repositories-pure.js');
+const R = {
+  ...await import(STATIC + 'js/projects/repositories-pure.js'),
+  ...await import(STATIC + 'js/projects/repositories-machines-pure.js'),
+};
 
 const HOST = (machine, keys) => ({
   machine, connector: { alive: true },

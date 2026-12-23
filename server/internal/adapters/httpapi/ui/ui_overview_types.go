@@ -75,6 +75,8 @@ type overviewThresholds struct {
 // working seconds of the whole chain per half hour, oldest first, ending with the half
 // hour of now; always present, zeros when idle.
 type OverviewSession struct {
+	// unreadable keeps the Unreadable flag of the spaces for the space filter; not on the wire.
+	unreadable        bool
 	SessionID         int64                    `json:"session_id"`
 	Code              string                   `json:"code"`
 	Role              *string                  `json:"role"`
@@ -170,6 +172,8 @@ type overviewSessionThread struct {
 
 // overviewThread is one line of `window.threads`.
 type overviewThread struct {
+	// unreadable keeps the Unreadable flag of the spaces for the space filter; not on the wire.
+	unreadable        bool
 	ID                int64                      `json:"id"`
 	Subject           string                     `json:"subject"`
 	State             domain.ThreadState         `json:"state"`

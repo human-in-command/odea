@@ -116,6 +116,7 @@ export function filterEmojis(query) {
   const translateCategory = (cat, items) => ({
     id: cat.id,
     titre: CATEGORY_KEYS[cat.id] ? tp(CATEGORY_KEYS[cat.id]) : cat.titre,
+    // The array literal would infer string[]; a category item is an [emoji, label, keys] tuple.
     items: items.map(([e, lib, keys]) => /** @type {[string, string, string]} */ ([e, emojiLabel(e, lib), keys])),
   });
   if (!raw) return CATEGORIES_EMOJIS.map((c) => translateCategory(c, c.items));
@@ -136,6 +137,7 @@ export function filterEmojis(query) {
     out.unshift({
       id: 'direct',
       titre: tp('rx.cat_direct'),
+      // The array literal would infer string[]; a category item is an [emoji, label, keys] tuple.
       items: [/** @type {[string, string, string]} */ ([raw, emojiLabel(raw, raw), ''])],
     });
   }

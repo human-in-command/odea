@@ -12,9 +12,14 @@ import (
 
 // RewriteOpenAPI updates the 2xx response schemas and missing Go routes of an
 // OpenAPI 3.1 document from pkg's Go routes and response types, leaving
-// summaries, descriptions, parameters, request bodies, non-2xx responses,
-// untypable routes, and custom x-* extensions intact.
+// summaries, descriptions, parameters, non-2xx responses, untypable routes, and
+// custom x-* extensions intact. The request bodies of the areas switched to
+// generation are rewritten from the types their handlers decode.
 func RewriteOpenAPI(pkg *Package, prefix string, raw []byte) ([]byte, error) {
+	return rewriteOpenAPI(pkg, prefix, raw, repositoryRequests)
+}
+
+func rewriteOpenAPI(pkg *Package, prefix string, raw []byte, scope requestScope) ([]byte, error) {
 	var doc yaml.Node
 	if err := yaml.Unmarshal(raw, &doc); err != nil {
 		return nil, fmt.Errorf("parse OpenAPI: %w", err)
@@ -38,7 +43,11 @@ func RewriteOpenAPI(pkg *Package, prefix string, raw []byte) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := updateComponentSchemas(root, pathsNode, overwrittenOps, builder); err != nil {
+	requests := newRequestBuilder(pkg)
+	if err := applyRequests(pathsNode, routes, requests, scope); err != nil {
+		return nil, err
+	}
+	if err := updateComponentSchemas(root, pathsNode, overwrittenOps, builder, requests.schemas); err != nil {
 		return nil, err
 	}
 

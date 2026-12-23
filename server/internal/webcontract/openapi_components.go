@@ -9,9 +9,10 @@ import (
 )
 
 // updateComponentSchemas keeps all schemas still reachable from paths (outside
-// overwritten 2xx responses), syncs QuotaReadCode if present, and appends all
-// generated response component schemas sorted by name.
-func updateComponentSchemas(root, pathsNode *yaml.Node, overwrittenOps map[string]bool, builder *openAPISchemaBuilder) error {
+// overwritten 2xx responses), syncs QuotaReadCode if present, writes the
+// generated request schemas where they stood, and appends the new ones and then
+// all generated response component schemas, each sorted by name.
+func updateComponentSchemas(root, pathsNode *yaml.Node, overwrittenOps map[string]bool, builder *openAPISchemaBuilder, requests map[string]*yaml.Node) error {
 	comps := ensureMappingKey(root, "components")
 	schemasNode := ensureMappingKey(comps, "schemas")
 
@@ -23,7 +24,22 @@ func updateComponentSchemas(root, pathsNode *yaml.Node, overwrittenOps map[strin
 		existingOrder = append(existingOrder, name)
 	}
 
-	needed := reachableSchemaRefs(pathsNode, overwrittenOps, existing)
+	for name, schema := range requests {
+		if _, ok := existing[name]; !ok {
+			existing[name] = schema
+			existingOrder = append(existingOrder, name)
+		}
+	}
+	sort.Strings(existingOrder[len(schemasNode.Content)/2:])
+
+	reachable := map[string]*yaml.Node{}
+	for name, schema := range existing {
+		reachable[name] = schema
+	}
+	for name, schema := range requests {
+		reachable[name] = schema
+	}
+	needed := reachableSchemaRefs(pathsNode, overwrittenOps, reachable)
 	var content []*yaml.Node
 	for _, name := range existingOrder {
 		if !needed[name] {
@@ -33,6 +49,9 @@ func updateComponentSchemas(root, pathsNode *yaml.Node, overwrittenOps map[strin
 			return fmt.Errorf("generated schema name %q collides with kept request/error schema", name)
 		}
 		val := existing[name]
+		if schema, ok := requests[name]; ok {
+			val = orderLike(schema, val)
+		}
 		if name == "QuotaReadCode" && len(builder.quotaReadEnum) > 0 {
 			enumItems := make([]*yaml.Node, len(builder.quotaReadEnum))
 			for i, v := range builder.quotaReadEnum {

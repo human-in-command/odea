@@ -29,6 +29,8 @@ export function setCityTexts(/** @type {boolean} */ city) { cityTexts = city; }
 
 /** The replayed slice (null: live), read by the scene and panels. */
 export function replayCut() { return replayRun; }
+/** Whether the animated replay is running. */
+export function replayPlaying() { return reading !== null; }
 
 export function resetReplay() { replayRun = null; }
 
@@ -83,11 +85,20 @@ export function createTimeline(ctx) {
   timeline.el = h('div', { class: 'ov-timeline', id: 'ov-frise', role: 'group', 'aria-label': tp('net.timeline_aria') },
     timeline.note, timeline.bouton, timeline.debut, timeline.rail, timeline.fin);
 
-  const toPoint = (ev) => {
-    const w = ctx.filteredWindow();
-    if (!w) return;
-    const r = timeline.rail.getBoundingClientRect();
-    setReplay(cutBound(cutOfPoint((ev.clientX - r.left) / (r.width || 1), w.buckets), w.buckets), ctx);
+  // one step per image at most, and none when the slice stays
+  let asked = 0, waiting = false;
+  const toPoint = (/** @type {PointerEvent} */ ev) => {
+    asked = ev.clientX;
+    if (waiting) return;
+    waiting = true;
+    requestAnimationFrame(() => {
+      waiting = false;
+      const w = ctx.filteredWindow();
+      if (!w) return;
+      const r = timeline.rail.getBoundingClientRect();
+      const cut = cutBound(cutOfPoint((asked - r.left) / (r.width || 1), w.buckets), w.buckets);
+      if (cut !== replayCut()) setReplay(cut, ctx);
+    });
   };
   timeline.rail.addEventListener('pointerdown', (ev) => {
     stopReading(ctx);

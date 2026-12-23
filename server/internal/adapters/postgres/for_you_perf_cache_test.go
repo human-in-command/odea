@@ -2,6 +2,7 @@ package postgres_test
 
 import (
 	"context"
+	"errors"
 	"reflect"
 	"testing"
 	"time"
@@ -63,10 +64,13 @@ func TestUIRepoLoadProjectIndexSharesReqcacheWithPublicNames(t *testing.T) {
 	run := func(c context.Context) (runResult, int64) {
 		c, counter := dbtrace.WithCounter(c)
 		names1 := msgRepo.ResolvePublicAgentNames(c, []int64{agentA, agentB}, nil)
-		idxA1 := uiRepo.LoadProjectIndex(c, userA)
-		idxA2 := uiRepo.LoadProjectIndex(c, userA)
-		_ = uiRepo.LoadProjectIndex(c, userB)
-		idxB := uiRepo.LoadProjectIndex(c, userB)
+		idxA1, errA1 := uiRepo.LoadProjectIndex(c, userA)
+		idxA2, errA2 := uiRepo.LoadProjectIndex(c, userA)
+		_, errB0 := uiRepo.LoadProjectIndex(c, userB)
+		idxB, errB := uiRepo.LoadProjectIndex(c, userB)
+		if err := errors.Join(errA1, errA2, errB0, errB); err != nil {
+			t.Fatalf("load project index: %v", err)
+		}
 		names2 := msgRepo.ResolvePublicAgentNames(c, []int64{agentA}, nil)
 		pA1, okA1 := idxA1.Resolve(domain.SessionProjectInput{AgentRepo: "alpha", MachineID: machA})
 		pA2, _ := idxA2.Resolve(domain.SessionProjectInput{AgentRepo: "alpha", MachineID: machA})

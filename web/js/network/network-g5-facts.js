@@ -35,13 +35,19 @@ export const G5_CAMERA = { fov: 18, elevation: G5.elevation, polaireMin: 0.25, p
  */
 export const PLATE_MIN_PX = 20;
 
-/** The context used of a session, in %, or null (also for a hibernated session). */
+/**
+ * The context used of a session, in %, or null (also for a hibernated session).
+ * @param {Parameters<typeof liveContextMetrics>[0]} s
+ */
 export function pctOf(s) {
   const m = liveContextMetrics(s);
   return m && m.percent != null && Number.isFinite(Number(m.percent)) ? Number(m.percent) : null;
 }
 
-/** The repository of a session node, as G5 files it (`SANS_DEPOT` without repository). */
+/**
+ * The repository of a session node, as G5 files it (`SANS_DEPOT` without repository).
+ * @param {{sess?: {repo?: string|null}|null}|null|undefined} n
+ */
 export function repoG5(n) {
   const r = n && n.sess && n.sess.repo;
   return r && r !== 'aucun' ? r : NO_REPOSITORY;   // "aucun": declared without repository

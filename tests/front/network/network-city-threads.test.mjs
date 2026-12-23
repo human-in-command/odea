@@ -37,12 +37,13 @@ test('a message lights a piece of its line behind its head, whichever way it goe
   assert.deepEqual(messageSpan(0.05, 0.04), [0, 0.05]);
 });
 
-test('a column is picked before a ring, a ring before a name, a name before a line', () => {
-  const hits = [{ kind: PICK.line, miss: 0 }, { kind: PICK.name, miss: 3 },
-    { kind: PICK.ring, miss: 5 }, { kind: PICK.column, miss: 6, depth: 2 },
-    { kind: PICK.column, miss: 6, depth: 1 }];
-  assert.equal(firstHit(hits), hits[4]);
-  assert.equal(firstHit(hits.slice(0, 3)), hits[2]);
+test('a name is picked before a column, a column before a ring, a ring before a line', () => {
+  const hits = [{ kind: PICK.line, miss: 0 }, { kind: PICK.ring, miss: 3 },
+    { kind: PICK.column, miss: 5, depth: 2 }, { kind: PICK.column, miss: 5, depth: 1 },
+    { kind: PICK.name, miss: 9 }];
+  assert.equal(firstHit(hits), hits[4], 'what is read under the pointer is what opens');
+  assert.equal(firstHit(hits.slice(0, 4)), hits[3]);
+  assert.equal(firstHit(hits.slice(0, 2)), hits[1]);
   assert.equal(firstHit([]), null);
   assert.equal(distanceToSegment(5, 3, 0, 0, 10, 0), 3);
   assert.equal(distanceToSegment(-4, 3, 0, 0, 10, 0), 5);

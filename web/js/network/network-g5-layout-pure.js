@@ -32,16 +32,32 @@ import { placeProjects, seatProject } from './network-places-pure.js';
  */
 /**
  * The sessions of a repository on their places, as the chosen view seats them.
- * @param {typeof G5 & {city?: boolean}} r @param {any[]} members
- * @returns {{m: any[], R: number}}
+ * @typedef {import('./network-g5-measures-pure.js').Measures} Measures
+ * @typedef {import('./network-g5-measures-pure.js').Settings} Settings
+ * @typedef {import('./network-g5-measures-pure.js').Session} Session
+ * @typedef {import('./network-g5-measures-pure.js').SeatedSession} SeatedSession
+ * @typedef {import('./network-g5-measures-pure.js').Thread} Thread
+ * @typedef {import('./network-g5-measures-pure.js').PlacedThread} PlacedThread
+ * @typedef {import('./network-g5-measures-pure.js').Island} Island
+ * @typedef {import('./network-g5-measures-pure.js').Glide} Glide
+ * @typedef {ReturnType<typeof g5Model>} Model
+ * @typedef {ReturnType<typeof g5Perimeter>} Perimeter
+ * @typedef {Map<string, {x: number, y: number, z: number, r?: number}>} ThreadPlaces
+ * @param {Settings} r @param {Session[]} members
+ * @returns {{m: SeatedSession[], R: number}}
  */
 function seatIn(r, members) {
-  return r.city ? seatCity(members, r) : seatProject(members, r);
+  // the seating writes `lx`, `lz` on every member; `x`, `z` follow from `g5SessionPositions`
+  return /** @type {{m: SeatedSession[], R: number}} */ (r.city ? seatCity(members, r) : seatProject(members, r));
 }
 
-/** Where everything goes: each repository seats its sessions, then the repositories take their places. */
+/**
+ * Where everything goes: each repository seats its sessions, then the repositories take their places.
+ * @param {Model} m
+ */
 function g5Targets(m) {
   const { r, byRepository, lentShares } = m;
+  /** @type {Island[]} */
   const O = [];
   for (const [repo, members] of byRepository) {
     const { m: seated, R } = seatIn(r, members);
@@ -52,19 +68,24 @@ function g5Targets(m) {
   return O;
 }
 
-const sameRecords = (a, b) => a.size === b.size && [...b].every(([k, v]) => {
-  const w = a.get(k);
-  return !!w && Object.keys(v).every((key) => w[key] === v[key]);
-});
+const sameRecords = (/** @type {Map<string, object>} */ a, /** @type {Map<string, object>} */ b) =>
+  a.size === b.size && [...b].every(([k, v]) => {
+    const w = a.get(k);
+    // any record: its keys are compared one by one
+    return !!w && Object.keys(v).every((key) => /** @type {Record<string, unknown>} */ (w)[key]
+      === /** @type {Record<string, unknown>} */ (v)[key]);
+  });
 
 /**
  * The targets, reached by a glide from where the previous run left things; an emptied island
  * fades where it was. The memoire never decides a place, only where a movement starts from.
+ * @param {Model} m @param {Island[]} O @param {(islands: Island[]) => number} circleOf
  */
 function g5Glided(m, O, circleOf) {
   const { r, mem, lentShares, now } = m;
   if (!mem || now === null) return { O, glide: null, glided: 1, tightens: false };
   const here = new Set(O.map((island) => island.repo));
+  /** @type {Island[]} */
   const ghosts = [...mem.iles].filter(([repo]) => !here.has(repo)).map(([repo, was]) => ({
     repo, m: [], x: was.x, z: was.z, R: was.R, travail: 0, ghost: true, fade: was.fade ?? 1,
   }));
@@ -87,12 +108,17 @@ function g5Glided(m, O, circleOf) {
  * The thread floor: each thread's radius from its message count, its place at the barycenter
  * of its sessions — perched on the bridge ring when it is shared — and the floor it lands on.
  * Threads that fall on the same point line up side by side; nothing else pushes them apart.
+ * @param {Model} m @param {Perimeter['b2']} b2 @param {Perimeter['satByName']} satByName
+ * @param {Perimeter['quarterById']} quarterById
  */
 function g5ThreadPlacement(m, b2, satByName, quarterById) {
-  const { r, threads } = m;
+  const { r } = m;
+  // this pass gives each thread `r`, `x`, `z`; its sessions were placed by the islands
+  const threads = /** @type {PlacedThread[]} */ (m.threads);
   const nmax = Math.max(1, ...threads.map((f) => f.msgs));
   for (const f of threads) f.r = 3.2 + 7 * Math.sqrt(f.msgs / nmax);
   const floors = floorHeights(r);
+  /** @type {Map<string, {ux: number, uz: number, fs: PlacedThread[]}>} */
   const spots = new Map();
   for (const f of threads) {
     // the direction in which threads of one spot line up
@@ -111,7 +137,7 @@ function g5ThreadPlacement(m, b2, satByName, quarterById) {
     }
     const key = `${f.x.toFixed(3)}|${f.z.toFixed(3)}`;
     if (!spots.has(key)) spots.set(key, { ux, uz, fs: [] });
-    spots.get(key).fs.push(f);
+    /** @type {{fs: PlacedThread[]}} */ (spots.get(key)).fs.push(f);   // set just above
   }
   for (const { ux, uz, fs } of spots.values()) lineUp(fs, ux, uz, r);
   const posFrom = new Map(threads.map((f) => [f.id, {
@@ -123,7 +149,11 @@ function g5ThreadPlacement(m, b2, satByName, quarterById) {
   return { posFrom, floors };
 }
 
-/** Where a shared thread perches: between my circle and the satellite circles of those it is shared with. */
+/**
+ * Where a shared thread perches: between my circle and the satellite circles of those it is shared with.
+ * @param {PlacedThread} f @param {NonNullable<Perimeter['b2']>} b2
+ * @param {Perimeter['satByName']} satByName @param {Perimeter['quarterById']} quarterById
+ */
 function g5BridgeAngle(f, b2, satByName, quarterById) {
   const sats = [...new Set(f.extPs.map((p) => satByName.get(normKey(p.ownerName))).filter(Boolean))];
   if (!sats.length && f.teamId != null) sats.push(...b2.satellites.filter((sat) => sat.teamId === f.teamId));
@@ -133,7 +163,10 @@ function g5BridgeAngle(f, b2, satByName, quarterById) {
   return f.teamId != null && quarterById.has(f.teamId) ? quarterById.get(f.teamId).aMid : 0;
 }
 
-/** Spreads the threads of one spot along `(ux, uz)`, `ecartFils` of air between two, around the spot. */
+/**
+ * Spreads the threads of one spot along `(ux, uz)`, `ecartFils` of air between two, around the spot.
+ * @param {PlacedThread[]} fs @param {number} ux @param {number} uz @param {Measures} r
+ */
 function lineUp(fs, ux, uz, r) {
   if (fs.length < 2) return;
   let at = 0;
@@ -148,9 +181,13 @@ function lineUp(fs, ux, uz, r) {
  * otherwise, in the direction of their threads. The human center is independent of the
  * thread floor (it only writes `posH`, which the floor never reads), so it runs here with
  * the guests, after the threads.
+ * @param {Model} m @param {Perimeter['b2']} b2 @param {Perimeter['satByName']} satByName
+ * @param {Perimeter['satById']} satById @param {number} myCircleR @param {ThreadPlaces} posFrom
+ * @param {Map<string, Island>} islandByRepo
  */
 function g5Guests(m, b2, satByName, satById, myCircleR, posFrom, islandByRepo) {
-  const { r, threads } = m;
+  const { r } = m;
+  const threads = /** @type {PlacedThread[]} */ (m.threads);   // placed by the thread floor
   const entry = m.entry;
   // the human, at the center of the crown, under the thread floor (several: side by side)
   const hums = entry.humains || [];
@@ -178,6 +215,7 @@ function g5Guests(m, b2, satByName, satById, myCircleR, posFrom, islandByRepo) {
     const guestMinSep = Math.max(0.26, 2 * Math.asin(Math.min(0.5, 64 / guestR)));
     const threadById = new Map(threads.map((f) => [f.id, f]));
     const guestSlots = guests.map((g) => {
+      /** @type {Array<number|null>} */
       const angs = [];
       for (const tid of g.fils || []) {
         const f = threadById.get(tid);
@@ -211,6 +249,7 @@ function g5Guests(m, b2, satByName, satById, myCircleR, posFrom, islandByRepo) {
     const guestMinSep = Math.max(0.26, 2 * Math.asin(Math.min(0.5, 64 / guestR)));
     const threadById = new Map(threads.map((f) => [f.id, f]));
     const guestSlots = [...guests].sort((a, b) => cmp(a.id, b.id)).map((g) => {
+      /** @type {Array<number|null>} */
       const angs = [];
       for (const tid of g.fils || []) {
         const f = threadById.get(tid);
@@ -233,20 +272,25 @@ function g5Guests(m, b2, satByName, satById, myCircleR, posFrom, islandByRepo) {
 /**
  * The memoire the next run glides from: where each island and session stood, the glide in
  * flight and the circle drawn.
+ * @param {Model} m @param {Island[]} O @param {Glide|null} glide @param {number} myCircleR
+ * @param {Perimeter['displayIslands']} displayIslands
  */
 function g5Memory(m, O, glide, myCircleR, displayIslands) {
   return {
     iles: new Map(O.map((island) => [island.repo, { x: island.x, z: island.z, R: island.R,
       ids: membership(island), fade: island.fade ?? 1 }])),
     glide, circle: myCircleR, shown: new Map(displayIslands.map((d) => [d.island.repo, { x: d.x, z: d.z }])),
-    sessions: new Map(m.sessions.map((n) => [n.id, { repo: n.repo, lx: n.lx, lz: n.lz }])),
+    // seated by `g5Targets`
+    sessions: new Map(/** @type {SeatedSession[]} */ (m.sessions).map((n) => [n.id, { repo: n.repo, lx: n.lx, lz: n.lz }])),
   };
 }
 
+/** @param {import('./network-g5-measures-pure.js').Entry} entry @param {Partial<Settings>} [settings] */
 export function layoutG5(entry, settings = G5) {
   const m = g5Model(entry, settings);
-  const { r, sessions, threads, lentShares } = m;
-  const circleOf = (islands) => g5CircleOf(islands, lentShares, r);
+  const { r, threads, lentShares } = m;
+  const sessions = /** @type {SeatedSession[]} */ (m.sessions);   // seated and placed below, in place
+  const circleOf = (/** @type {Island[]} */ islands) => g5CircleOf(islands, lentShares, r);
   const { O, glide, glided, tightens } = g5Glided(m, g5Targets(m), circleOf);
   const posS = g5SessionPositions(O, r);
   const islandByRepo = new Map(O.map((island) => [island.repo, island]));
@@ -268,7 +312,7 @@ export function layoutG5(entry, settings = G5) {
   return {
     sessions: posS, fils: posFrom, humains: posH, regle: rule, etage: r.etage, etages: floors, memoire: memory,
     iles: displayIslands.map(({ island, x, z }) => ({ repo: island.repo, x, z, R: island.R, n: island.m.length, travail: island.travail,
-      membres: island.m.map((n) => n.id), ...(island.ghost ? { fade: island.fade } : {}) })),
+      membres: island.m.map((/** @type {SeatedSession} */ n) => n.id), ...(island.ghost ? { fade: island.fade } : {}) })),
     gliding: !!glide, tightens,
     ...(b2 ? { b2 } : {}),
   };
