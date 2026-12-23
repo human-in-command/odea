@@ -104,8 +104,8 @@ function createLaunchSelection(ctx) {
   const draftNeedsApproval = () => {
     const o = ctx.offerOf(draft);
     if (!o) return false;
-    return draft.folder ? folderApproval(draft.folder.path, detailOf(o), draft.folder)
-      : !!(detailOf(o).find((x) => x.name === draft.repo) || {}).to_approve;
+    // A repository of the launch offer carries no approval flag: only a folder browsed on the machine can need one.
+    return draft.folder ? folderApproval(draft.folder.path, detailOf(o), draft.folder) : false;
   };
 
   /** @param {string} name */

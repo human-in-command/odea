@@ -325,7 +325,8 @@ export function threadSessionItems(s, ctx = {}) {
     items.push(item(tp('gs.remove_from_thread'), ctx.retirer,
       agent ? tp('gs.remove_agent_short') : tp('gs.remove_continue_tip'), null));
   }
-  if (!agent && !terminated && ctx.terminer) {
+  // "end" needs the session itself: without it (a failed or empty read), there is nothing to end (#2086).
+  if (!agent && s && !terminated && ctx.terminer) {
     const e = endEffect(s);
     if (e.actif) {
       if (items.length) items.push('-');

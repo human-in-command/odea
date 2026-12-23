@@ -51,13 +51,13 @@ function buildFolderBrowserDom() {
 /**
  * @param {ReturnType<typeof buildFolderBrowserDom>} dom
  * @param {FolderView} view
- * @param {{ roots?: string[] }} offer
  * @param {(path: string) => void} onOpen
  */
-function renderFolderEntries(dom, view, offer, onOpen) {
+function renderFolderEntries(dom, view, onOpen) {
   dom.pathNav.textContent = view.path || tp('cp.roots_list', { racines: (view.roots || []).join(', ') });
   dom.pathNav.title = dom.pathNav.textContent;
-  dom.topNav.disabled = !view.path || (!view.parent && (offer.roots || []).length < 2);
+  // The roots of the machine come with the browse answer (`view.roots`), never with the offer.
+  dom.topNav.disabled = !view.path || !view.parent;
   dom.chooseNav.disabled = !view.path;
   clear(dom.listNav);
   if (!view.entries.length) {
@@ -98,8 +98,6 @@ export function createFolderBrowser(ctx) {
   async function navigateFolder(filePath, reread) {
     const o = ctx.offerOf(draft);
     if (!o) return;
-    const roots = o.roots || [];
-    if (!filePath && roots.length === 1) filePath = roots[0];
     dom.statusNav.textContent = '';
     clear(dom.listNav).appendChild(h('div', { class: 'lc-nav-empty', text: tp('cp.reading_machine') }));
     dom.chooseNav.disabled = true;
@@ -114,7 +112,7 @@ export function createFolderBrowser(ctx) {
       return;
     }
     if (reread) await ctx.rereadOffers(true);
-    renderFolderEntries(dom, navView, o, (p) => navigateFolder(p));
+    renderFolderEntries(dom, navView, (p) => navigateFolder(p));
   }
 
   dom.topNav.addEventListener('click', () => navView && navigateFolder(navView.parent || null));
