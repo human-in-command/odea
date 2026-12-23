@@ -95,7 +95,7 @@ type UIForYouLoginRow struct {
 type UIForYouFactorChangeRow struct {
 	ID      int64
 	At      time.Time
-	Action  string
+	Action  domain.AuthFactorAction
 	Kind    domain.AuthFactorKind
 	Label   string
 	IP      string

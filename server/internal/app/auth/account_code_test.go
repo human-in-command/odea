@@ -24,6 +24,9 @@ type codeFakeRepo struct {
 	authports.Users
 	factor   []byte
 	upserts  int
+	alerts   []authports.AuthFactorAlertParams
+	alertErr error
+	authports.PasskeySecurity
 	sessions map[string]domain.UISession
 	// lockedFactor, when set, is what a transaction finds once it holds the row:
 	// the code was replaced between its verification and the write.
@@ -44,6 +47,14 @@ func (f *codeFakeRepo) GetCodeAuthFactor(context.Context, int64) ([]byte, error)
 func (f *codeFakeRepo) UpsertCodeAuthFactor(_ context.Context, _ int64, data []byte) error {
 	f.factor = data
 	f.upserts++
+	return nil
+}
+
+func (f *codeFakeRepo) InsertAuthFactorAlert(_ context.Context, p authports.AuthFactorAlertParams) error {
+	if f.alertErr != nil {
+		return f.alertErr
+	}
+	f.alerts = append(f.alerts, p)
 	return nil
 }
 
@@ -79,7 +90,7 @@ func newCodeTestService(t *testing.T) (*Service, *codeFakeRepo) {
 	for cookie, userID := range map[string]int64{"this-browser": 1, "other-browser": 1, "someone-else": 2} {
 		repo.sessions[shared.SHA256Hex(cookie)] = domain.UISession{UserID: userID}
 	}
-	svc := NewService(passkeyFakeTx{}, Stores{Sessions: repo, Users: repo, CodeChange: repo},
+	svc := NewService(passkeyFakeTx{}, Stores{Sessions: repo, Users: repo, CodeChange: repo, PasskeySecurity: repo},
 		passkeyFakeClock{now: time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)})
 	return svc, repo
 }
@@ -93,8 +104,8 @@ func changeCodeInput(current, next string) ChangeCodeInput {
 
 func assertNothingChanged(t *testing.T, repo *codeFakeRepo) {
 	t.Helper()
-	if repo.upserts != 0 || len(repo.sessions) != 3 {
-		t.Fatalf("upserts = %d, sessions = %d, want 0 and 3", repo.upserts, len(repo.sessions))
+	if repo.upserts != 0 || len(repo.sessions) != 3 || len(repo.alerts) != 0 {
+		t.Fatalf("upserts = %d, sessions = %d, alerts = %d, want 0, 3 and 0", repo.upserts, len(repo.sessions), len(repo.alerts))
 	}
 }
 
@@ -188,4 +199,58 @@ func TestCodeReplacedSinceItsVerificationOpensAndChangesNothing(t *testing.T) {
 	err = svc.ChangePersonalCode(ctx, changeCodeInput(codeTestCurrent, codeTestNext))
 	assertPasskeyRefusal(t, err, 403, apiv3.CodeWrongInterfaceCode)
 	assertNothingChanged(t, repo)
+}
+
+func TestChangePersonalCode_RecordsOneSecurityAlert(t *testing.T) {
+	t.Parallel()
+	svc, repo := newCodeTestService(t)
+
+	in := changeCodeInput(codeTestCurrent, codeTestNext)
+	in.UserAgent = "Firefox"
+	if err := svc.ChangePersonalCode(context.Background(), in); err != nil {
+		t.Fatal(err)
+	}
+	want := authports.AuthFactorAlertParams{
+		UserID: 1, At: time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC),
+		Action: domain.AuthFactorActionChanged, Kind: domain.AuthFactorKindCode,
+		IP: codeTestIP, Origin: "lan", Browser: "Firefox",
+	}
+	if len(repo.alerts) != 1 || repo.alerts[0] != want {
+		t.Fatalf("alerts = %+v, want one %+v", repo.alerts, want)
+	}
+}
+
+// The table refuses invalid UTF-8, NUL and an empty address: none of what the
+// browser sends may block the change.
+func TestChangePersonalCode_UnstorableBrowserValuesStillAlert(t *testing.T) {
+	t.Parallel()
+	svc, repo := newCodeTestService(t)
+
+	in := changeCodeInput(codeTestCurrent, codeTestNext)
+	in.RemoteIP = ""
+	in.UserAgent = "Fire\xff\x00fox" + strings.Repeat("é", 300)
+	if err := svc.ChangePersonalCode(context.Background(), in); err != nil {
+		t.Fatal(err)
+	}
+	if len(repo.alerts) != 1 {
+		t.Fatalf("alerts = %d, want 1", len(repo.alerts))
+	}
+	got := repo.alerts[0]
+	if got.IP != "unknown" || got.Origin != "public" {
+		t.Fatalf("ip = %q, origin = %q", got.IP, got.Origin)
+	}
+	if got.Browser != "Firefox"+strings.Repeat("é", 193) {
+		t.Fatalf("browser = %q", got.Browser)
+	}
+}
+
+func TestChangePersonalCode_FailsWhenTheAlertCannotBeWritten(t *testing.T) {
+	t.Parallel()
+	svc, repo := newCodeTestService(t)
+	repo.alertErr = errors.New("alert refused")
+
+	err := svc.ChangePersonalCode(context.Background(), changeCodeInput(codeTestCurrent, codeTestNext))
+	if !errors.Is(err, repo.alertErr) {
+		t.Fatalf("err = %v, want the alert failure", err)
+	}
 }

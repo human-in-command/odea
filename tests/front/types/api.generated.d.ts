@@ -5422,6 +5422,9 @@ export type DomainAttachmentPreviewState = 'ready' | 'unavailable';
 /** Go: odea/server/internal/domain.AuditActorKind */
 export type DomainAuditActorKind = 'agent' | 'service' | 'system' | 'user';
 
+/** Go: odea/server/internal/domain.AuthFactorAction */
+export type DomainAuthFactorAction = 'added' | 'changed' | 'removed';
+
 /** Go: odea/server/internal/domain.AuthFactorKind */
 export type DomainAuthFactorKind = 'code' | 'passkey';
 
@@ -8679,7 +8682,7 @@ export interface UiForYouExcerpt {
 
 /** Go: odea/server/internal/adapters/httpapi/ui.ForYouFactorChangeJSON */
 export interface UiForYouFactorChangeJSON {
-  action: string;
+  action: DomainAuthFactorAction;
   at: string;
   browser: string | null;
   id: number;
@@ -8687,7 +8690,6 @@ export interface UiForYouFactorChangeJSON {
   kind: DomainAuthFactorKind;
   label: string | null;
   origin: string | null;
-  text: string;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.forYouGatewayProposalJSON */

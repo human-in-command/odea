@@ -44833,7 +44833,7 @@ components:
         request_id:
           type: integer
     UiForYouFactorChangeJSON:
-      description: 'ForYouFactorChangeJSON is an unseen change of sign-in method: a passkey added or removed.'
+      description: 'ForYouFactorChangeJSON is an unseen change of sign-in method: a passkey added or removed, or the personal code changed. The screen writes the sentence.'
       type: object
       required:
         - action
@@ -44844,10 +44844,13 @@ components:
         - kind
         - label
         - origin
-        - text
       properties:
         action:
           type: string
+          enum:
+            - added
+            - changed
+            - removed
         at:
           type: string
         browser:
@@ -44873,8 +44876,6 @@ components:
           type:
             - string
             - 'null'
-        text:
-          type: string
     UiForYouGatewayProposalJSON:
       description: forYouGatewayProposalJSON is a guest gateway proposal waiting for an operator's decision.
       type: object

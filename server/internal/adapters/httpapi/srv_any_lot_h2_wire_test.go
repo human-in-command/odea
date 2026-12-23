@@ -40,7 +40,7 @@ func TestSrvAnyLotH2WireParity(t *testing.T) {
 
 		factor := uihttp.ForYouFactorChangeJSON{
 			Action: "added", At: "2026-12-20T00:00:00Z", Browser: nil, ID: 9, IP: &empty,
-			Kind: domain.AuthFactorKind("legacy_factor"), Label: nil, Origin: nil, Text: "t",
+			Kind: domain.AuthFactorKind("legacy_factor"), Label: nil, Origin: nil,
 		}
 		oldFactor := struct {
 			Action  string  `json:"action"`
@@ -51,10 +51,9 @@ func TestSrvAnyLotH2WireParity(t *testing.T) {
 			Kind    string  `json:"kind"`
 			Label   *string `json:"label"`
 			Origin  *string `json:"origin"`
-			Text    string  `json:"text"`
 		}{
 			Action: "added", At: "2026-12-20T00:00:00Z", Browser: nil, ID: 9, IP: &empty,
-			Kind: "legacy_factor", Label: nil, Origin: nil, Text: "t",
+			Kind: "legacy_factor", Label: nil, Origin: nil,
 		}
 		assertRawParity(t, "forYouFactorChangeJSON", factor, oldFactor)
 
