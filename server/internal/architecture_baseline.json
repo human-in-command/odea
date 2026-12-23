@@ -2,7 +2,6 @@
   "app_ports_assertions": {},
   "app_silent_reads": {
     "server/internal/app/auth/admin_telemetry.go": 3,
-    "server/internal/app/auth/auth_login.go": 1,
     "server/internal/app/auth/passkeys.go": 2,
     "server/internal/app/content/content_deck_attachments.go": 1,
     "server/internal/app/content/content_deck_blocks.go": 1,

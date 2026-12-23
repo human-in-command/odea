@@ -282,30 +282,42 @@ func advanceLoginFailureState(st ports.RateLimitState, maxFailures int, window t
 	return st, lockDur
 }
 
+// advanceMemoryLoginFailure counts one failure in the in-memory login counter of entry.
+func (s *Service) advanceMemoryLoginFailure(entry loginRateLimitKey, now time.Time) time.Duration {
+	s.loginMu.Lock()
+	defer s.loginMu.Unlock()
+	st := s.memLimits[entry.key]
+	if !st.Until.After(now) && !st.UpdatedAt.IsZero() && now.Sub(st.UpdatedAt) > loginStateTTL {
+		st = ports.RateLimitState{}
+	}
+	st, lockDur := advanceLoginFailureState(st, entry.maxFailures, entry.failureWindow, now)
+	s.memLimits[entry.key] = st
+	return lockDur
+}
+
 func (s *Service) recordLoginFailure(ctx context.Context, keys []loginRateLimitKey, now time.Time) int {
 	var maxLock time.Duration
 	for _, entry := range keys {
 		var lockDur time.Duration
 		if s.ephemeral != nil {
-			var st ports.RateLimitState
-			if existing, err := s.ephemeral.GetRateLimit(ctx, entry.key); err == nil && existing != nil {
-				st = *existing
-			}
-			st, lockDur = advanceLoginFailureState(st, entry.maxFailures, entry.failureWindow, now)
-			if err := s.ephemeral.SetRateLimit(ctx, entry.key, st, loginStateTTL); err != nil {
-				s.loginMu.Lock()
-				s.memLimits[entry.key] = st
-				s.loginMu.Unlock()
+			existing, err := s.ephemeral.GetRateLimit(ctx, entry.key)
+			if err != nil {
+				// The stored counter cannot be read: count in memory and leave the stored state untouched.
+				lockDur = s.advanceMemoryLoginFailure(entry, now)
+			} else {
+				var st ports.RateLimitState
+				if existing != nil {
+					st = *existing
+				}
+				st, lockDur = advanceLoginFailureState(st, entry.maxFailures, entry.failureWindow, now)
+				if err := s.ephemeral.SetRateLimit(ctx, entry.key, st, loginStateTTL); err != nil {
+					s.loginMu.Lock()
+					s.memLimits[entry.key] = st
+					s.loginMu.Unlock()
+				}
 			}
 		} else {
-			s.loginMu.Lock()
-			st := s.memLimits[entry.key]
-			if !st.Until.After(now) && !st.UpdatedAt.IsZero() && now.Sub(st.UpdatedAt) > loginStateTTL {
-				st = ports.RateLimitState{}
-			}
-			st, lockDur = advanceLoginFailureState(st, entry.maxFailures, entry.failureWindow, now)
-			s.memLimits[entry.key] = st
-			s.loginMu.Unlock()
+			lockDur = s.advanceMemoryLoginFailure(entry, now)
 		}
 		if lockDur > maxLock {
 			maxLock = lockDur
