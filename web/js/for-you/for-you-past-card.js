@@ -1,3 +1,4 @@
+// @ts-check
 /*
  * Odea v2 — the user's interface, for-you-past-card.js:
  * a question of the history that waits no more, read from the frieze: what was asked, who

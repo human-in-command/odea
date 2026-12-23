@@ -1,3 +1,4 @@
+// @ts-check
 /*
  * Odea v2 — the user's interface, for-you-frieze.js:
  * on wide screens, the frieze of "For You": the list of questions beside the card (settled,
@@ -151,18 +152,18 @@ function buildRows() {
     const at = ptState.order.indexOf(q.request_id);
     return at < 0 ? ptState.order.length : at;
   };
-  const waiting = (data ? [...data.questions, ...deckEntries(data, ptState.done)] : []).sort((a, b) => place(a) - place(b));
+  const waiting = (data ? [...data.questions, ...deckEntries(data)] : []).sort((a, b) => place(a) - place(b));
   return friezeRows(view.history, {
     waiting: /** @type {Parameters<typeof friezeRows>[1]['waiting']} */ (waiting),
     later: readLater(),
-    done: /** @type {{ has(rid: number): boolean }} */ (/** @type {unknown} */ (ptState.done)),
+    done: ptState.done,
     system: systemRows(),
   }, (group) => tp(`frise.group_${group}`));
 }
 
 /** @param {Row} row */
 function rowMeta(row) {
-  if (row.kind === 'system') return row.author;
+  if (row.kind === 'system') return /^\d+$/.test(row.author) ? tp('frise.sys_count', { n: row.author }) : row.author;
   if (row.kind === 'past') {
     const who = row.by === 'you' ? tp('frise.you') : row.by === 'auto' ? tp('frise.auto') : null;
     return [who && h('b', { class: `pt-fr-by by-${row.by}`, text: who }),
@@ -500,6 +501,6 @@ export function refreshFrieze() {
 function waitingSignature() {
   const data = ptState.data;
   if (!data) return '';
-  const ids = [...data.questions, ...deckEntries(data, ptState.done)].map((q) => q.request_id);
+  const ids = [...data.questions, ...deckEntries(data)].map((q) => q.request_id);
   return `${ids.filter((id) => !ptState.done.has(id)).join(',')}|${ptState.done.size}`;
 }
