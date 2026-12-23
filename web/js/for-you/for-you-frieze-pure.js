@@ -283,6 +283,15 @@ export function pointerTravel(last, { clientX, clientY }, listTop) {
 }
 
 /**
+ * @param {number} decisions the questions still waiting here
+ * @param {number | null | undefined} badge what the server counts for the tab
+ * @param {number} read the decisions of that same read
+ */
+export function headlineCount(decisions, badge, read) {
+  return decisions + Math.max(0, (Number(badge) || 0) - read);
+}
+
+/**
  * Whether pointing at a row may change the card, and after how long at rest; null when it may
  * not: the card is pinned, or an answer is begun on it. A move mostly to the right is a trip
  * to the card, which waits longer.

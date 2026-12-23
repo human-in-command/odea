@@ -24,7 +24,7 @@ import { pastCard, whenText } from './for-you-past-card.js';
 import { formatDayMonth, formatHourMinute } from '../core/formats-pure.js';
 import {
   FRIEZE_QUERY, NO_HISTORY, mergePage, friezeRows, emphasis, visibleWindow, anchorAt, scrollFor,
-  hoverDelay, arrowTarget, dayMark, pointerTravel,
+  hoverDelay, arrowTarget, dayMark, pointerTravel, headlineCount,
 } from './for-you-frieze-pure.js';
 
 /** @typedef {import('./for-you-frieze-pure.js').Row} Row */
@@ -100,6 +100,16 @@ function showFailure() {
   layout.appendChild(h('div', { class: 'pt-fr-failed', role: 'status' },
     h('b', { text: tp('frise.history_failed') }), errorBox(view.failed),
     h('button', { class: 'btn small', type: 'button', text: tp('frise.retry'), onclick: () => read('first') })));
+}
+
+/**
+ * The one count of the headline: the decisions, plus what else the tab badge counts.
+ * @param {number} decisions
+ */
+export function headline(decisions) {
+  const data = ptState.data;
+  if (!WIDE.matches || !data || !decisions) return decisions;
+  return headlineCount(decisions, data.badge, data.questions.length + deckEntries(data).length);
 }
 
 /** The filter changed, or the session ended: nothing read before stays. */
@@ -275,7 +285,8 @@ function showConfidences(card) {
 function syncSend(card) {
   const send = /** @type {HTMLButtonElement | null} */ ($('.pt-reply .btn.primary', card));
   const field = /** @type {HTMLTextAreaElement | null} */ ($('.pt-text', card));
-  if (send) send.disabled = !$('.pt-opt input:checked', card) && !(field && field.value.trim());
+  const travelling = ptState.inFlight.has(Number(card.dataset.rid));
+  if (send) send.disabled = travelling || (!$('.pt-opt input:checked', card) && !(field && field.value.trim()));
 }
 
 /**
@@ -321,7 +332,16 @@ function showSelected() {
   const main = $('#view-pourtoi .pt-main');
   const zone = main && $('.pt-stack', main);
   if (!main || !zone) return;
+  // with no question to show, the first request of the system is open
+  if (!view.rows.some((r) => r.key === view.selected)) {
+    const first = view.rows.find((r) => r.rid != null && r.rid === ptState.current)
+      || (view.rows.some((r) => r.kind === 'waiting') ? null : view.rows.find((r) => r.kind === 'system' && sectionOf(r)));
+    if (first) view.selected = first.key;
+  }
   const row = view.rows[selectedIndex()];
+  const section = row && row.kind === 'system' ? sectionOf(row) : null;
+  for (const old of main.querySelectorAll('.pt-fr-shown')) if (old !== section) old.classList.remove('pt-fr-shown');
+  if (section) section.classList.add('pt-fr-shown');
   const item = row && row.rid != null ? view.history.items.find((i) => i.request_id === row.rid) : null;
   // settled, or set aside by a reminder: no card of the pile can show it
   const read = !!item && (row.kind === 'past' || (row.kind === 'later' && !row.deck
@@ -329,8 +349,8 @@ function showSelected() {
   const shown = $('.pt-fr-past', main);
   const same = shown && read && shown.dataset.key === row.key && shown.dataset.sig === JSON.stringify(item);
   if (shown && !same) shown.remove();
-  zone.hidden = read;
-  if (!read) { cardState(); showPin(); return; }
+  zone.hidden = read || !!section;
+  if (!read) { if (!section) cardState(); showPin(); return; }
   if (same) { showPin(); return; }
   const card = pastCard(item);
   card.dataset.key = row.key;
@@ -345,8 +365,9 @@ function showPin() {
   if (!main) return;
   for (const old of main.querySelectorAll('.pt-fr-unpin')) old.remove();
   if (!view.pinned) return;
+  const open = $('.pt-fr-shown', main);
   const card = $('.pt-fr-past', main) || $('.pt-stack .pt-card.above', main);
-  const who = card && $('.pt-cwho', card);
+  const who = open ? $('.section-title', open) : card && $('.pt-cwho', card);
   if (who) who.appendChild(h('button', { class: 'pt-fr-unpin', type: 'button', text: tp('frise.unpin'), onclick: unpin }));
 }
 
@@ -363,7 +384,9 @@ function unpin() {
  */
 function select(row, from) {
   if (row.kind === 'head') return;
-  if (row.kind === 'system') { if (from !== 'hover') goToSystem(row); return; }
+  const section = row.kind === 'system' ? sectionOf(row) : null;
+  // the blocks kept above the card are only reached, not opened
+  if (row.kind === 'system' && !section) { if (from !== 'hover') goToSystem(row); return; }
   view.selected = row.key;
   if (from !== 'hover') view.pinned = true;
   const zone = $('#view-pourtoi .pt-stack');
@@ -377,6 +400,16 @@ function select(row, from) {
   if (row.kind === 'later' && from === 'click') view.rows = buildRows();
   paint();
   showSelected();
+}
+
+/**
+ * The block under the card that a system row stands for, if it has one.
+ * @param {Row} row
+ * @returns {HTMLElement | null}
+ */
+function sectionOf(row) {
+  const target = row.target ? $(`#view-pourtoi ${row.target}`) : null;
+  return target && target.closest('.pt-steps > *, .pt-sides > *, .pt-main > .pt-assemblages');
 }
 
 /** @param {Row} row */
@@ -395,9 +428,10 @@ export function followPile() {
   const row = view.rows.find((r) => r.rid === rid);
   const chosen = view.rows[selectedIndex()];
   // the pile moved on by itself (answered, put later, next): the pin goes with its card
-  if (chosen && chosen.kind !== 'past' && chosen.rid !== rid) view.pinned = false;
-  // a settled question being read stays until another row is chosen
-  if (row && !(chosen && chosen.kind === 'past')) view.selected = row.key;
+  const aside = !!chosen && (chosen.kind === 'past' || chosen.kind === 'system');
+  if (chosen && !aside && chosen.rid !== rid) view.pinned = false;
+  // a settled question or a system request being read stays until another row is chosen
+  if (row && !(aside && (chosen.kind === 'past' || view.pinned))) view.selected = row.key;
   view.rows = buildRows();
   paint();
   showSelected();

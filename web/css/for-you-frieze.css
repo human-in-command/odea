@@ -61,46 +61,46 @@
 /* -- the card ----------------------------------------------------------------
    `:root #app` outranks the palette rules that square corners and gild the recommended key. */
 .pt-frise .pt-stack[hidden] { display: none; }
-:root #app .pt-layout.pt-frise .pt-card.above, :root #app .pt-layout.pt-frise .pt-card.pt-fr-past { gap: 16px; padding: 32px 40px 26px; border: 0; border-radius: 18px;
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-card.above, :root #app #view-pourtoi .pt-layout.pt-frise .pt-card.pt-fr-past { gap: 16px; padding: 32px 40px 26px; border: 0; border-radius: 22px;
   background: var(--panel); box-shadow: none; }
 .pt-frise .pt-card::before, .pt-frise .pt-card::after { display: none; }
 .pt-frise .pt-ctitle { margin-block: 8px 14px; font-family: var(--serif); font-size: clamp(27px, 2.1vw, 42px); font-weight: 400;
   line-height: 1.14; letter-spacing: -.012em; text-wrap: balance; }
 
 /* the choices, one under the other: letter, label over its detail, then the advice and its bar */
-:root #app .pt-layout.pt-frise .pt-card .pt-copts { grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 6px; }
-:root #app .pt-layout.pt-frise .pt-card .pt-copt { display: flex; flex-wrap: nowrap; align-items: center; gap: 18px; padding: 15px 20px;
-  border: 1px solid transparent; border-radius: 12px; box-shadow: none;
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copts { grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 6px; }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt { display: flex; flex-wrap: nowrap; align-items: center; gap: 18px; padding: 15px 20px;
+  border: 1px solid transparent; border-radius: 14px; box-shadow: none;
   background: color-mix(in srgb, var(--text) 4%, transparent); }
-:root #app .pt-layout.pt-frise .pt-card .pt-copt.reco { background: color-mix(in srgb, var(--text) 9%, transparent); }
-:root #app .pt-layout.pt-frise .pt-card .pt-copt.chosen, :root #app .pt-layout.pt-frise .pt-card .pt-copt.checked { border-color: var(--or-2); }
-:root #app .pt-layout.pt-frise .pt-card .pt-copt .pt-k { border: 0; border-radius: 6px; background: transparent; color: var(--faint); box-shadow: none; }
-:root #app .pt-layout.pt-frise .pt-card .pt-copt.chosen .pt-k, :root #app .pt-layout.pt-frise .pt-card .pt-copt.checked .pt-k { color: var(--or-2); }
-:root #app .pt-layout.pt-frise .pt-card .pt-copt-t { flex: 1; min-width: 0; text-align: left; }
-:root #app .pt-layout.pt-frise .pt-card .pt-copt-l { display: block; font-family: var(--serif); font-size: 18px; font-weight: 500; }
-:root #app .pt-layout.pt-frise .pt-card .pt-copt-d { display: block; margin-top: 3px; font-size: 13px; color: var(--faint); }
-:root #app .pt-layout.pt-frise .pt-card .pt-copt .pt-advice { order: 1; flex: none; align-self: center; margin: 0; padding: 0; border: 0; background: none;
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt.reco { background: color-mix(in srgb, var(--text) 9%, transparent); }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt.chosen, :root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt.checked { border-color: var(--or-2); }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt .pt-k { border: 0; border-radius: 6px; background: transparent; color: var(--faint); box-shadow: none; }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt.chosen .pt-k, :root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt.checked .pt-k { color: var(--or-2); }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt-t { flex: 1; min-width: 0; text-align: left; }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt-l { display: block; font-family: var(--serif); font-size: 18px; font-weight: 500; }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt-d { display: block; margin-top: 3px; font-size: 13px; color: var(--faint); }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt .pt-advice { order: 1; flex: none; align-self: center; margin: 0; padding: 0; border: 0; background: none;
   font: italic 400 14px var(--serif); letter-spacing: 0; text-transform: none; color: var(--text); }
-:root #app .pt-layout.pt-frise .pt-card .pt-copt.reco.reco .pt-k.pt-k.pt-k { border: 0; background: transparent; color: var(--faint);
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt.reco.reco .pt-k.pt-k.pt-k { border: 0; background: transparent; color: var(--faint);
   box-shadow: none; }
 .pt-fr-conf { order: 2; flex: none; min-width: 92px; margin-left: auto; font: 12px var(--mono); color: var(--muted);
   text-align: right; white-space: nowrap; }
 .pt-fr-conf i { --sure: 0%; display: block; height: 2px; margin-top: 7px; border-radius: 2px;
   background: linear-gradient(90deg, var(--text) var(--sure), color-mix(in srgb, var(--text) 14%, transparent) 0); }
-:root #app .pt-layout.pt-frise .pt-card .pt-copt .pt-advice + .pt-fr-conf { margin-left: 0; }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt .pt-advice + .pt-fr-conf { margin-left: 0; }
 
 /* the answer: a bare field, and the ivory pill, the one strong element */
-:root #app .pt-layout.pt-frise .pt-card .pt-reply { align-items: center; margin-top: 10px; padding-top: 16px; border-top: 1px solid var(--line); }
-:root #app .pt-layout.pt-frise .pt-card .pt-text { border-color: transparent; background: transparent; box-shadow: none; }
-:root #app .pt-layout.pt-frise .pt-card .pt-text:focus { border-bottom-color: var(--muted); }
-:root #app .pt-layout.pt-frise .pt-card .pt-reply .btn.primary { align-self: center; min-height: 46px; padding-inline: 32px; border: 0; border-radius: 99px;
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-reply { align-items: center; margin-top: 10px; padding-top: 16px; border-top: 1px solid var(--line); }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-text { border-color: transparent; background: transparent; box-shadow: none; }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-text:focus { border-bottom-color: var(--muted); }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-reply .btn.primary { align-self: center; min-height: 46px; padding-inline: 32px; border: 0; border-radius: 99px;
   background: var(--text-strong); color: var(--on-accent); font-weight: 650; box-shadow: none; }
-:root #app .pt-layout.pt-frise .pt-card .pt-reply .btn.primary:disabled { opacity: .35; cursor: default; }
-:root #app .pt-layout.pt-frise .pt-card .pt-close-note { display: none; }
-:root #app .pt-layout.pt-frise .pt-card.pt-fr-closing .pt-close-note { display: block; }
-:root #app .pt-layout.pt-frise .pt-card .pt-qhead .chip, :root #app .pt-layout.pt-frise .pt-card .pt-qhead .pt-multi-b, :root #app .pt-layout.pt-frise .pt-card .pt-qhead .pt-close { min-height: 28px; padding: 0; border: 0;
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-reply .btn.primary:disabled { opacity: .35; cursor: default; }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-close-note { display: none; }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-card.pt-fr-closing .pt-close-note { display: block; }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-qhead .chip, :root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-qhead .pt-multi-b, :root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-qhead .pt-close { min-height: 28px; padding: 0; border: 0;
   background: none; box-shadow: none; font-weight: 400; font-size: 12px; color: var(--faint); }
-:root #app .pt-layout.pt-frise .pt-card .pt-qhead { gap: 22px; }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-qhead { gap: 22px; }
 
 /* the actions under the card, as one quiet line */
 .pt-frise .pt-actions { gap: 34px; }
@@ -108,6 +108,10 @@
 .pt-layout.pt-frise .pt-actions .pt-g { flex-direction: row; font-size: 13px; color: var(--muted); }
 .pt-layout.pt-frise .pt-actions .pt-g:hover { color: var(--text-strong); }
 .pt-layout.pt-frise .pt-actions .pt-g.suiv { color: var(--text-strong); font-weight: 600; }
+
+/* -- the requests of the system: one at a time, where the card is -------------- */
+.pt-frise .pt-steps > :not(.pt-fr-shown), .pt-frise .pt-sides > :not(.pt-fr-shown),
+.pt-frise .pt-main > .pt-assemblages:not(.pt-fr-shown) { display: none; }
 
 /* -- the threads, without a box ------------------------------------------------ */
 :root #app .pt-layout.pt-frise .pt-threads { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 28px; }
@@ -129,6 +133,7 @@
 .pt-fr-corrected { margin: 0; color: var(--text); }
 .pt-fr-open { align-self: flex-start; }
 
+.section-title .pt-fr-unpin { text-transform: none; letter-spacing: 0; }
 .pt-fr-unpin { margin-left: auto; padding: 0; border: 0; background: none; color: var(--muted); font: 12px var(--sans);
   text-decoration: underline; cursor: pointer; }
 

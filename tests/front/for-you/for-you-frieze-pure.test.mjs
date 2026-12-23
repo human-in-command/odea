@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   NO_HISTORY, mergePage, settledBy, answerWords, friezeRows, emphasis, visibleWindow, anchorAt,
-  scrollFor, hoverDelay, arrowTarget, dayMark, pointerTravel, REST_MS, CROSSING_MS,
+  scrollFor, hoverDelay, arrowTarget, dayMark, pointerTravel, headlineCount, REST_MS, CROSSING_MS,
 } from '../../../web/js/for-you/for-you-frieze-pure.js';
 
 const item = (id, more = {}) => ({ request_id: id, thread_id: 1, thread_subject: 'S', content: `**Question ${id}?**`,
@@ -74,6 +74,12 @@ test('a day is named only where it changes, and never today', () => {
 test('the pointer moves in the frame of the list', () => {
   const { at, dx, dy } = pointerTravel({ x: 10, y: 40 }, { clientX: 30, clientY: 145 }, 100);
   assert.deepEqual([at, dx, dy], [{ x: 30, y: 45 }, 20, 5]);
+});
+
+test('the headline counts what the tab counts', () => {
+  assert.equal(headlineCount(9, 10, 9), 10);
+  assert.equal(headlineCount(8, 10, 9), 9);
+  assert.equal(headlineCount(9, undefined, 9), 9);
 });
 
 test('the arrows step over headings', () => {

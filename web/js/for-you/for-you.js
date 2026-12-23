@@ -47,7 +47,7 @@ import { newcomerGuide } from '../threads/newcomer-guide.js';
 import { PROGRESS_CHECK, ptQuestion } from './for-you-questions.js';
 import { ptThreadsReplies } from './for-you-threads.js';
 import { afterStack, drawStack } from './for-you-stack.js';
-import { followPile, forgetFrieze, mountFrieze, refreshFrieze, WIDE } from './for-you-frieze.js';
+import { followPile, forgetFrieze, mountFrieze, refreshFrieze, headline, WIDE } from './for-you-frieze.js';
 import { deckEntries, plainDecks } from './for-you-deck-pure.js';
 import {
   ptAlertsContext, updateForYouGauges, ptAssemblages, ptCompactions, ptDisconnections, ptHandoff,
@@ -143,7 +143,7 @@ function ptUpdateOnPlace() {
   const { nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur } = waitingCounts(ptData,
     ptRemaining() + deckEntries(ptData).length);
   const nlc = awaitingClickCount(ptData.launch_consents || []);
-  if (title) title.textContent = forYouTitle(nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nlc);
+  if (title) title.textContent = forYouTitle(headline(nq), nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nlc);
   const ctx = $('.pt-ctx', el);
   if (ctx) ctx.textContent = heroSentence(nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nlc);
   for (const inv of ptData.pending_agent_invites || []) {
@@ -347,7 +347,7 @@ function renderForYou(/** @type {boolean} */ navigation) {
   el.appendChild(h('div', { class: 'pt-layout' + (nq ? ' with-q' : '') }, main, bottom));
 
   // Nothing waits and the guide is open: the welcome takes the place of "Nothing waiting for you".
-  let heroTitle = forYouTitle(nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nlc);
+  let heroTitle = forYouTitle(headline(nq), nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nlc);
   let heroLine = heroSentence(nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nlc);
   if (data.guide && heroTitle === t('pt.nothing')) {
     heroTitle = tp('guide.title', { nom: welcomeName(getCurrentUser()) });
