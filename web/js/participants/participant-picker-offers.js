@@ -66,7 +66,6 @@ export function applyOffersUpdate(ctx, data) {
     ctx.choosePlaceOpen = true;
   }
   ctx.ensureToolValid();
-  for (const l of lines) if (l.updateOffer) l.updateOffer();
   ctx.paintAll();
 }
 

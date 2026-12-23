@@ -326,6 +326,7 @@ const MODULES = [
   'network/network-metal.js',
   'network/network-monitor.js',
   'network/network-names.js',
+  'network/network-one-to-one-pure.js',
   'network/network-one-to-one.js',
   'network/network-palette-pure.js',
   'network/network-palette.js',

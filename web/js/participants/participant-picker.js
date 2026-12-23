@@ -64,7 +64,6 @@ import { createSubmit } from './participant-picker-submit.js';
  * @property {string} [initialMachine]
  * @property {string} [initialSubject]
  * @property {number | null} [teamId]
- * @property {boolean} [modelPerLine]
  * @property {() => Promise<Candidates>} candidats
  * @property {(force?: boolean) => Promise<OffersData | null>} readOffers
  * @property {(body: LaunchBody) => Promise<unknown>} [launch]
@@ -418,7 +417,6 @@ function resumeAdd(tid, lines, message, subject) {
 /** @param {NewThreadPrefill} [extra] */
 export function openNewThread(extra = {}) {
   participantsWindow({
-    modelPerLine: true,
     initialRepo: extra.initialRepo || '',
     initialMachine: extra.initialMachine || '',
     initialSubject: extra.initialSubject || '',

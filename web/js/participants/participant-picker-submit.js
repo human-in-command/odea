@@ -82,15 +82,13 @@ function threadRequest(ctx, subject, team) {
   // `materializeDraftIfNeed` has already put the draft in `lines`: only
   // `lines` is read, without doubling it.
   const v = launchRequest(team === null ? ctx.lines : [],
-    { offerOf: ctx.offerOf, launchBody: ctx.launchBody, autoRole: ctx.draftAutoRole });
+    { launchBody: ctx.launchBody, autoRole: ctx.draftAutoRole });
   const reqBody = {
     subject,
     type: 'closed',
     ...(goal.value.trim() ? { goal: goal.value.trim() } : {}),
     ...(team !== null ? { team_id: team } : {}),
     participants: v.participants,
-    ...(Object.keys(v.roles).length ? { roles: v.roles } : {}),
-    ...(Object.keys(v.modeles).length ? { models: v.modeles } : {}),
   };
   return { reqBody, launches: v.launches };
 }
@@ -188,14 +186,14 @@ async function create(ctx) {
  * Adds the chosen people and agents to the thread; returns the number refused, or null when
  * the session has expired.
  * @param {PickerContext} ctx
- * @param {{ line: number, ref: string, role: string | null }[]} entries
+ * @param {{ line: number, ref: string }[]} entries
  * @returns {Promise<number | null>}
  */
 async function addParticipants(ctx, entries) {
   const { opts, histo } = ctx;
   let refusal = 0;
   for (const e of entries) {
-    const reqBody = { participant: e.ref, history: histo.checked, ...(e.role ? { role: e.role } : {}) };
+    const reqBody = { participant: e.ref, history: histo.checked };
     try {
       await api('POST', `/api/v3/ui/threads/${opts.tid}/participants`, reqBody);
       ctx.withdraw(e.line);
@@ -243,7 +241,7 @@ async function append(ctx) {
   if (step) { status.textContent = step; return; }
   materializeDraftIfNeed(ctx);
   // All targets now live in `lines`.
-  /** @type {{ line: number, ref: string, role: string | null }[]} */
+  /** @type {{ line: number, ref: string }[]} */
   const entryList = [];
   /** @type {{ line: number, body: LaunchBody }[]} */
   const launches = [];
@@ -252,7 +250,6 @@ async function append(ctx) {
     else {
       entryList.push({
         line: l.id, ref: /** @type {string} only a new session has none */ (l.ref),
-        role: l.state === 'poste' && l.role.trim() ? l.role.trim() : null,
       });
     }
   }
