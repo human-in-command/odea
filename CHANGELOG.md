@@ -2,7 +2,7 @@
 
 A short, hand-written summary of each stable version. Full release notes are generated from merged pull requests when a version is tagged and published on GitHub Releases. A breaking change is flagged with `!` in its pull request title and described in a `## Breaking` section of that pull request, which the release notes then carry.
 
-## v1.2.0 — 2026-12-23
+## v1.2.0
 
 Since v1.1.0:
 

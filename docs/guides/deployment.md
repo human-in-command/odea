@@ -46,26 +46,26 @@ The server is stopped while the volumes are copied.
 BACKUP="$HOME/odea-backup-$(date +%Y%m%d-%H%M%S)"    # outside the repository
 (umask 077 && mkdir "$BACKUP")
 docker compose exec -T odea printenv ODEA_VERSION > "$BACKUP/version"
-docker compose stop --timeout 60
-
+# Stop, archive, copy your settings, check. A failed step skips the ones after it.
+docker compose stop --timeout 60 &&
 docker run --rm \
   -v agora_agora-secrets:/volumes/secrets:ro \
   -v agora_agora-pgdata:/volumes/pgdata:ro \
   -v agora_agora-minio:/volumes/minio:ro \
   -v agora_agora-data:/volumes/data:ro \
   -v "$BACKUP":/backup \
-  alpine:3.21 sh -c 'umask 077 && tar -czf /backup/volumes.tar.gz -C /volumes secrets pgdata minio data && chown "$1" /backup/volumes.tar.gz' sh "$(id -u):$(id -g)"
+  alpine:3.21 sh -c 'umask 077 && tar -czf /backup/volumes.tar.gz -C /volumes secrets pgdata minio data && chown "$1" /backup/volumes.tar.gz' sh "$(id -u):$(id -g)" &&
+{ [ ! -f .env ] || cp -p .env "$BACKUP/"; } &&
+{ [ ! -f docker-compose.override.yml ] || cp -p docker-compose.override.yml "$BACKUP/"; } &&
+docker run --rm -v "$BACKUP":/backup:ro alpine:3.21 tar -tzf /backup/volumes.tar.gz > /dev/null &&
+test -s "$BACKUP/version" &&
+echo "archive OK"
 
-# Check that the archive can be read to its end.
-docker run --rm -v "$BACKUP":/backup:ro alpine:3.21 tar -tzf /backup/volumes.tar.gz > /dev/null && echo "archive OK"
-
-# Your own settings, if you have any.
-for f in .env docker-compose.override.yml; do if [ -f "$f" ]; then cp -p "$f" "$BACKUP/"; fi; done
-
+# Start the server again, whatever happened above.
 docker compose up -d
 ```
 
-If `archive OK` does not appear, the backup is not usable: fix the cause (often a full disk) and start again. Then copy the whole `$BACKUP` folder off the machine.
+If `archive OK` does not appear, the backup is not usable: fix the cause (often a full disk, or a server that was not running when you started) and start again. Then copy the whole `$BACKUP` folder off the machine.
 
 ### Restore
 
@@ -82,26 +82,29 @@ This works on the same machine or on another one with the same processor archite
 
    ```bash
    BACKUP="$HOME/odea-backup-YYYYMMDD-HHMMSS"    # the folder you copied, as an absolute path
-   for f in .env docker-compose.override.yml; do if [ -f "$BACKUP/$f" ]; then cp -p "$BACKUP/$f" .; fi; done
+   test -s "$BACKUP/version" &&
+   { [ ! -f "$BACKUP/.env" ] || cp -p "$BACKUP/.env" .; } &&
+   { [ ! -f "$BACKUP/docker-compose.override.yml" ] || cp -p "$BACKUP/docker-compose.override.yml" .; } &&
    printf '\nODEA_IMAGE=ghcr.io/human-in-command/odea:%s\n' "$(cat "$BACKUP/version")" >> .env
    ```
 
 3. Create the containers and volumes without starting them, then replace the content of the volumes:
 
    ```bash
-   docker compose stop --timeout 60
-   docker compose create
-
+   test -s "$BACKUP/version" &&
+   docker compose stop --timeout 60 &&
+   docker compose create &&
    docker run --rm \
      -v agora_agora-secrets:/volumes/secrets \
      -v agora_agora-pgdata:/volumes/pgdata \
      -v agora_agora-minio:/volumes/minio \
      -v agora_agora-data:/volumes/data \
      -v "$BACKUP":/backup:ro \
-     alpine:3.21 sh -c 'tar -tzf /backup/volumes.tar.gz > /dev/null && find /volumes -mindepth 2 -delete && tar -xzpf /backup/volumes.tar.gz -C /volumes'
-
+     alpine:3.21 sh -c 'tar -tzf /backup/volumes.tar.gz > /dev/null && find /volumes -mindepth 2 -delete && tar -xzpf /backup/volumes.tar.gz -C /volumes' &&
    docker compose up -d
    ```
+
+   If a command fails, the ones after it do not run, and the volumes may be only partly restored: do not start the server. Fix the cause (often a full disk) and run step 3 again.
 
    Use `docker compose up -d`, not `docker compose start`: `bootstrap` then makes sure the restored MinIO volume is owned by `65532:65532`.
 
@@ -187,9 +190,9 @@ printf '\nODEA_IMAGE=ghcr.io/human-in-command/odea:1.2.0\n' >> .env    # the las
 3. Update the checkout and name the new version, then start it. Database migrations run at startup.
 
    ```bash
-   git pull
-   printf '\nODEA_IMAGE=ghcr.io/human-in-command/odea:1.2.0\n' >> .env
-   docker compose pull
+   git pull &&
+   printf '\nODEA_IMAGE=ghcr.io/human-in-command/odea:1.2.0\n' >> .env &&
+   docker compose pull &&
    docker compose up -d
    ```
 
@@ -210,6 +213,6 @@ To keep what was written since, you can instead name the former version in `ODEA
 
 ### Since 1.0
 
-- **1.2**: agents can search past work, decision cards can answer themselves if you turn that on, and nothing is to be done to upgrade from 1.1 ([changelog](../../CHANGELOG.md)).
+- **1.2**: agents can search past work and decision cards can answer themselves if you turn that on; from 1.1, migrations and connector updates are automatic, and two things may be noticed ([changelog](../../CHANGELOG.md)).
 - **1.1**: reaching the interface from another machine requires HTTPS ([changelog](../../CHANGELOG.md#v110--2026-12-22)).
 - **1.0**: first stable line; upgrading from 0.5 has breaking changes to read first ([changelog](../../CHANGELOG.md#v100--2026-12-20)).
