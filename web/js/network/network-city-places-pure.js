@@ -17,6 +17,31 @@ import { drawn, placeOrder, sessionSpacing } from './network-places-pure.js';
 
 /** The width of a column by rank, as a share of the usual one: leads nobody, a team, teams. */
 export const CITY_WIDTHS = [1.4, 2, 2.5];
+/** Whether a tower of the city widens with the threads its session writes in; false: all as wide. */
+const WIDENS = true;
+const WIDEST = 2.5;
+
+/** The width of a tower of the city, from the open threads its session wrote in over the period. */
+export function cityWidth(/** @type {number} */ threads) {
+  return CITY_WIDTHS[0] * (WIDENS ? Math.min(WIDEST, 1 + 0.2 * Math.log2(1 + threads)) : 1);
+}
+
+/**
+ * How many open threads each session wrote in over the period.
+ * @param {{state?: string, sessions?: {code: string, messages: number}[]|null}[]} threads
+ * @param {(code: string) => string|null} idOf the session of a code, a session handed over under
+ *   each of its codes
+ * @returns {Map<string, number>} by session id
+ */
+export function writtenCounts(threads, idOf) {
+  /** @type {Map<string, number>} */ const counts = new Map();
+  for (const t of threads) {
+    if (t.state === 'closed') continue;
+    const who = new Set((t.sessions || []).filter((p) => p.messages > 0).map((p) => idOf(p.code)));
+    for (const id of who) if (id) counts.set(id, (counts.get(id) || 0) + 1);
+  }
+  return counts;
+}
 /** The height of the tallest column of the city, taller than in the other renderings. */
 export const CITY_HEIGHT = 200;
 /** The work that makes a column its tallest, in seconds. */
@@ -41,7 +66,7 @@ const GROVE_LEAST = 3;
 
 /**
  * @typedef {{id: string, code?: string|null, launcher?: string|null, started?: number|null,
- *   chain?: string|null, lx?: number, lz?: number, rank?: number}} Citizen
+ *   chain?: string|null, lx?: number, lz?: number, rank?: number, head?: boolean}} Citizen
  * @typedef {{x: number, z: number, team: string|null|undefined, taken: boolean}} Cell
  * @typedef {{x: number, z: number, team: string, tree: string}} Seat the team a session sits with
  *   (that of who launched it) and the family it belongs to (that of the first launcher)
@@ -62,6 +87,38 @@ export function cityWorkShare(halfHours, nowMs) {
   const left = 1 - (nowMs / 1000 % HALF_HOUR) / HALF_HOUR;
   const seconds = back(1) + back(2) + back(3) * left;
   return Math.max(0, Math.min(100, seconds / CITY_WORK_CAP * 100));
+}
+
+/** The context, in tokens, that makes a column its tallest: the same for every model. */
+export const CITY_CONTEXT_CAP = 300_000;
+/** The heights of a hibernated column, in %: without a note, and what the longest note adds. */
+const ASLEEP = 4, NOTE_ADDS = 14, LONG_NOTE = 16_000;
+
+/** The height of a column for a context, in %. */
+export function cityContextShare(/** @type {number|null|undefined} */ tokens) {
+  return Math.max(0, Math.min(100, (tokens || 0) / CITY_CONTEXT_CAP * 100));
+}
+
+/** The height of a hibernated column, in %: low, a little taller for a longer handoff note. */
+export function citySleepShare(/** @type {number|null|undefined} */ noteChars) {
+  return ASLEEP + NOTE_ADDS * Math.min(1, (noteChars || 0) / LONG_NOTE);
+}
+
+/**
+ * The height, in %, a column had at a past instant: the last context known by then. Null when
+ * none is, or when the screen was not given the past contexts.
+ * @param {(number|null)[]|null|undefined} halfHours oldest first, ending with the half hour of `nowMs`
+ * @param {number} nowMs @param {number} atMs
+ */
+export function cityContextAt(halfHours, nowMs, atMs) {
+  if (!halfHours) return null;
+  const half = HALF_HOUR * 1000;
+  const back = Math.max(0, Math.floor(nowMs / half) - Math.floor((atMs - 1) / half));
+  for (let i = halfHours.length - 1 - back; i >= 0; i--) {
+    const tokens = halfHours[i];
+    if (tokens != null) return cityContextShare(tokens);
+  }
+  return null;
 }
 
 /** The seconds of work in a half hour from which a replayed session counts as working then. */
@@ -91,7 +148,7 @@ export function markThen(sessions, atMs, nowMs) {
   for (const s of sessions) {
     if (atMs === null) { delete s.__then; continue; }
     const then = cityWorkAt(s.work_half_hours, nowMs, atMs);
-    s.__then = { ...then, unborn: Date.parse(s.started_at) >= atMs && !then.pct && !then.works };
+    s.__then = { ...then, context: cityContextAt(s.context_half_hours, nowMs, atMs), unborn: Date.parse(s.started_at) >= atMs && !then.pct && !then.works };
   }
 }
 
@@ -145,7 +202,7 @@ const nameOf = (n) => n.chain || n.id;
  * would close a loop, is not followed.
  * @param {Citizen[]} ordered
  */
-function families(ordered) {
+export function families(ordered) {
   const byCode = new Map(ordered.filter((n) => n.code).map((n) => [n.code, n]));
   /** @type {Map<Citizen, Citizen>} */ const parent = new Map();
   for (const n of ordered) {
@@ -167,7 +224,7 @@ function families(ordered) {
 
 /** Sets the rank of each session: 0 launched nobody, 1 leads a team, 2 leads leads. */
 /** @param {Citizen[]} m @param {Map<Citizen, Citizen>} parent */
-function setRanks(m, parent) {
+export function setRanks(m, parent) {
   for (const n of m) n.rank = 0;
   for (const lead of parent.values()) lead.rank = 1;
   for (const lead of parent.values()) {

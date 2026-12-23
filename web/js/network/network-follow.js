@@ -74,6 +74,7 @@ export function followIslands(cam, hPx, wL) {
   const plates = [];
   for (const o of sceneGraph().iles) {
     if (!o.il || !o.grp.visible) continue;
+    o.onScreen = null;
     const { il: island } = o;
     // the plate, on the island edge closest to the camera
     let dx = cam.position.x - island.x, dz = cam.position.z - island.z;
@@ -97,7 +98,8 @@ export function followIslands(cam, hPx, wL) {
   plates.forEach(({ o, h, rect }, i) => {
     const lift = lifts[i] || 0;
     o.plaque.center.set(0.5, h > 0 ? -lift / h : 0);
-    out.obstacles.push({ g: rect.g, d: rect.d, h2: rect.h2 - lift, b: rect.b - lift });
+    o.onScreen = { g: rect.g, d: rect.d, h2: rect.h2 - lift, b: rect.b - lift };
+    out.obstacles.push(o.onScreen);
   });
   // the tab of the sharing panel lies over the scene: no name goes under it
   const frame = sceneGraph().host?.getBoundingClientRect();

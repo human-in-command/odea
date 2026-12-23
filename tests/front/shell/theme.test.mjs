@@ -733,7 +733,7 @@ cas('3D scene glow and blend: additive bloom in dark, normal with 0 glow in ligh
   assert.equal(SCENE_ED_LIGHT['fil-actif'].toLowerCase(), '#4a45c4');
 });
 
-cas('3D scene Editorial repository palette: 7 distinct tones looped across 14 slots, >= 4.5:1 contrast, never human gold/bronze', () => {
+cas('3D scene Editorial repository palette: 14 distinct tones, >= 4.5:1 contrast, never human gold/bronze', () => {
   const darkGrounds = ['#0d0e10', '#15171b', '#20242a'];
   const lightGrounds = ['#f4f1ea', '#fbf9f4'];
   for (const [name, tokens, grounds, human1, human2] of [
@@ -745,8 +745,7 @@ cas('3D scene Editorial repository palette: 7 distinct tones looped across 14 sl
     assert.equal(tokens['invite-1'].toLowerCase(), human1, `${name} guest human ring`);
     assert.equal(tokens['invite-2'].toLowerCase(), human2, `${name} guest human links`);
     const repos = T.SLOT_COLORS.map((_, i) => tokens[`depot-${i}`].toLowerCase());
-    assert.equal(new Set(repos).size, 7, `${name} distinct repo colors: ${new Set(repos).size}`);
-    for (let i = 0; i < 7; i += 1) assert.equal(repos[i], repos[i + 7], `${name} slot ${i} loops to ${i + 7}`);
+    assert.equal(new Set(repos).size, 14, `${name} distinct repo colors: ${new Set(repos).size}`);
     for (const [i, col] of repos.entries()) {
       assert.notEqual(col, human1, `${name} depot-${i} must not collide with human gold/bronze`);
       assert.notEqual(col, human2, `${name} depot-${i} must not collide with human gold/bronze`);
@@ -757,6 +756,18 @@ cas('3D scene Editorial repository palette: 7 distinct tones looped across 14 sl
     }
     assert.notEqual(tokens.equipe.toLowerCase(), human1, `${name} team ring must not use human gold/bronze`);
     assert.notEqual(tokens['fil-actif'].toLowerCase(), human1, `${name} active thread/org must not use human gold/bronze`);
+  }
+});
+
+cas('no project wears gold, which is the human\'s, and no two projects look alike, in any palette', () => {
+  for (const [name, tokens] of TOUTES_PALETTES) {
+    const repos = T.SLOT_COLORS.map((_, i) => hex6(tokens[`scene-depot-${i}`]));
+    for (const [i, col] of repos.entries()) {
+      assert.ok(!T.nearGold(col), `${name} --scene-depot-${i} ${col} is near gold`);
+      for (const other of repos.slice(0, i)) assert.ok(T.gap(col, other) > 0.035, `${name}: ${col} looks like ${other}`);
+    }
+    assert.ok(!T.nearGold(hex6(tokens['scene-fil-actif'])), `${name}: the tracks between two projects are gold`);
+    for (const k of [1, 2]) assert.ok(T.nearGold(hex6(tokens[`scene-humain-${k}`])), `${name} --scene-humain-${k} is not gold`);
   }
 });
 

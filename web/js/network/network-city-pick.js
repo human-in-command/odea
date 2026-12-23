@@ -6,16 +6,23 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { CITY_WIDTHS } from './network-city-places-pure.js';
+import { rendered } from './network-renders.js';
+import { CITY_WIDTHS, cityWidth } from './network-city-places-pure.js';
+import { wiresOf } from './network-city-rings.js';
+import { RING } from './network-city-rings-pure.js';
+import { ROUND } from './network-city-tracks-pure.js';
 import { PICK, distanceToSegment, firstHit } from './network-city-threads-pure.js';
 import { G5 } from './network-g5-measures-pure.js';
 import { graph } from './network-graph.js';
-import { linkShown, passes } from './network-sieve.js';
+import { passes } from './network-sieve.js';
 
 /**
  * @typedef {{kind: number, miss: number, depth?: number, node?: any, link?: any}} Hit
  * @typedef {(x: number, y: number, z: number) => {x: number, y: number, unit: number, depth: number}|null} On
  */
+
+/** How far around a round a click still takes it, in px on top of the margin. */
+const REACH = 7;
 
 /** A place of the scene on screen, with the px one unit takes there; null behind the camera. */
 function projector(/** @type {any} */ g, /** @type {DOMRect} */ rect) {
@@ -42,23 +49,44 @@ function projector(/** @type {any} */ g, /** @type {DOMRect} */ rect) {
 function nodeHits(g, on, cx, cy, margin) {
   /** @type {Hit[]} */ const hits = [];
   for (const n of g.nodes.values()) {
-    if (!Number.isFinite(n.x) || !passes(n.id) || (n.fil && !g.cityShown?.has(n.id))) continue;
+    const thread = n.fil;
+    if (!Number.isFinite(n.x) || !passes(n.id) || (thread && !g.cityShown?.has(n.id))) continue;
     const v = g.aviz.get(n.id) || g.hviz.get(n.id) || g.tviz.get(n.id);
     const head = on(n.x, n.y, n.z);
     if (!head || !v) continue;
-    if (n.fil) {
-      // between two rings, the closest center
+    if (thread) {
+      // a round is easy to reach; between two, the closest center
       const d = Math.hypot(cx - head.x, cy - head.y);
-      if (d - 7 * head.unit <= margin) hits.push({ node: n, kind: PICK.ring, miss: d, depth: head.depth });
+      const hung = !!g.cityRings?.has(n.id);
+      if (d - (hung ? RING.wrote : ROUND) * head.unit <= margin + REACH) hits.push({ node: n, kind: hung ? PICK.hung : PICK.ring, miss: d, depth: head.depth });
       continue;
     }
     const foot = on(n.x, 0, n.z) || head;
-    const half = G5.rayonColonne * CITY_WIDTHS[n.__rank || 0] * head.unit;
+    const half = G5.rayonColonne * (rendered().forest ? CITY_WIDTHS[n.__rank || 0] : n.__width || cityWidth(0)) * head.unit;
     const miss = Math.min(distanceToSegment(cx, cy, foot.x, foot.y, head.x, head.y) - half,
       Math.hypot(cx - head.x, cy - head.y) - v.sph.scale.x * head.unit);
     if (miss <= margin) hits.push({ node: n, kind: PICK.column, miss: Math.max(0, miss), depth: head.depth });
   }
   return hits;
+}
+
+/**
+ * What the towers at work cover on screen, from foot to top: no name of a thread goes there.
+ * @param {number} width @param {number} height of the view, in px
+ */
+export function workingTowers(width, height) {
+  /** @type {{g: number, d: number, h2: number, b: number}[]} */ const out = [];
+  const g = /** @type {any} */ (graph);
+  if (!g.G) return out;
+  const on = projector(g, /** @type {any} */ ({ left: 0, top: 0, width, height }));
+  for (const { n } of g.aviz.values()) {
+    if (!n.__lit || !Number.isFinite(n.x) || !passes(n.id)) continue;
+    const head = on(n.x, n.y, n.z), foot = on(n.x, 0, n.z);
+    if (!head || !foot) continue;
+    const half = G5.rayonColonne * CITY_WIDTHS[n.__rank || 0] * foot.unit;
+    out.push({ g: Math.min(head.x, foot.x) - half, d: Math.max(head.x, foot.x) + half, h2: head.y - half, b: foot.y });
+  }
+  return out;
 }
 
 /**
@@ -80,18 +108,37 @@ function nameHits(g, cx, cy) {
 }
 
 /**
- * The thread lines under the pointer.
+ * The threads whose track or wires lie under the pointer.
  *
  * @param {any} g @param {On} on @param {number} cx @param {number} cy @param {number} margin
  */
-function lineHits(g, on, cx, cy, margin) {
+function trackHits(g, on, cx, cy, margin) {
   /** @type {Hit[]} */ const hits = [];
-  for (const l of g.links.values()) {
-    if (!g.cityShown?.has(l.target.id) || linkShown(l) <= 0) continue;
-    const a = on(l.source.x, l.target.y, l.source.z), b = on(l.target.x, l.target.y, l.target.z);
-    if (!a || !b) continue;
-    const miss = distanceToSegment(cx, cy, a.x, a.y, b.x, b.y);
-    if (miss <= margin) hits.push({ link: l, kind: PICK.line, miss });
+  for (const [id, laid] of g.cityBoard || []) {
+    const node = g.nodes.get(id);
+    if (!node || !passes(id)) continue;
+    let miss = Infinity;
+    for (const { points } of laid.tracks) {
+      const seen = points.map((/** @type {{x: number, z: number}} */ p) => on(p.x, 0, p.z));
+      for (let i = 1; i < seen.length; i++) {
+        const a = seen[i - 1], b = seen[i];
+        if (a && b) miss = Math.min(miss, distanceToSegment(cx, cy, a.x, a.y, b.x, b.y));
+      }
+    }
+    if (miss <= margin) hits.push({ node, kind: PICK.line, miss });
+  }
+  for (const id of g.cityRings?.keys() || []) {
+    const node = g.nodes.get(id);
+    if (!node || !passes(id)) continue;
+    let miss = Infinity;
+    for (const wire of wiresOf(id)) {
+      const seen = wire.map((p) => on(p.x, p.y, p.z));
+      for (let i = 1; i < seen.length; i++) {
+        const a = seen[i - 1], b = seen[i];
+        if (a && b) miss = Math.min(miss, distanceToSegment(cx, cy, a.x, a.y, b.x, b.y));
+      }
+    }
+    if (miss <= margin) hits.push({ node, kind: PICK.line, miss });
   }
   return hits;
 }
@@ -108,5 +155,5 @@ export function cityPick(cx, cy, finger) {
   if (!rect.width || !rect.height) return null;
   const on = projector(g, rect), margin = finger ? 22 : 4;
   return firstHit([...nodeHits(g, on, cx, cy, margin), ...nameHits(g, cx, cy),
-    ...lineHits(g, on, cx, cy, finger ? 14 : 5)]);
+    ...trackHits(g, on, cx, cy, finger ? 14 : 5)]);
 }

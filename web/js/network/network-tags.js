@@ -11,6 +11,8 @@
 import { replayCut } from './network-timeline.js';
 import { TIE_PX, cityNamed, citySlot, shiftInside, stepAside, tieOf } from './network-labels-pure.js';
 import { viewZoomedIn } from './network-city-heads.js';
+import { workingTowers } from './network-city-pick.js';
+import { rendered } from './network-renders.js';
 import { $, appendAll, clear, doSessionName, h, sessionState } from '../core/core.js';
 import { DAY_CURVE, accountOf, armedWakeup, labelRankG5, lastActivity, machineOf } from './network-pure.js';
 import { GAUGE_THRESHOLD, measureAge } from '../participants/participants.js';
@@ -48,7 +50,7 @@ import { withSomeoneElse } from './network-g5-pure.js';
 /**
  * What the labels read in the scene state.
  * @typedef {{permanentes: Set<string>|null, nbrs?: Set<string>|null, hoverNode: SceneNode|null,
- *   nodes: Map<string, SceneNode>, labels: Map<string, TagElement>,
+ *   nodes: Map<string, SceneNode>, labels: Map<string, TagElement>, cityTalking?: Set<string>, cityRings?: Map<string, unknown>, cityShown?: Set<string>,
  *   courbes?: Map<number, number[]>|null,
  *   courbesJour?: {series: Map<number, number[]>, debutMs: number}|null}} TagsGraph
  */
@@ -87,9 +89,11 @@ function namedInView(key, el, radius) {
   // in a replay, a lead at rest is named discreetly: the bold names are those at work then
   const rank = n.__rank || 0;   // 0 and none read the same
   el.classList.toggle('lead', rank > 0 && replayCut() === null);
+  el.classList.toggle('afar', !viewZoomedIn() && !rendered().forest);
+  el.classList.toggle('golden', !rendered().forest && !!g.cityRings?.has(key));
   // the framing alone is never close: a small day would name everything at the opening
-  return cityNamed({ radius: viewZoomedIn() ? radius : 0, thread: !!n.fil, working: !!n.sess && sessionWorks(n.sess), leads: rank > 0,
-    active: el.classList.contains('fil-actif'),
+  return cityNamed({ radius: viewZoomedIn() ? radius : 0, thread: !!n.fil, working: !!n.sess && sessionWorks(n.sess), leads: rendered().forest ? rank > 0 : !!n.__head && rank > 0, busy: rank > 0 || !!n.__busy,
+    talking: !!g.cityTalking?.has(key),
     picked: (g.hoverNode && g.hoverNode.id === key) || !!(g.nbrs && g.nbrs.has(key)) });
 }
 
@@ -230,7 +234,8 @@ export function resolveTagsG5(pending, wL, hTotal, hover, islands) {
     const n = graph.nodes.get(p.key);
     p.sess = !!(n && n.sess); p.fil = !!(n && n.fil);
     p.level = p.sess ? n?.__rank || 0 : 0;
-    p.leads = p.level > 0;
+    // a thread of the human hangs over the towers: its name comes with those of the leads
+    p.leads = p.level > 0 || (!rendered().forest && !!graph.cityRings?.has(p.key));
     p.repo = p.sess ? repoG5(n) : null;
     p.garde = p.hum || p.key === hover;
     p.travaille = p.sess && !p.el.classList.contains('repos');
@@ -246,6 +251,9 @@ export function resolveTagsG5(pending, wL, hTotal, hover, islands) {
   const placed = islands.obstacles.slice();
   // the heads of working sessions: nothing is written on them
   for (const p of pending) if (p.sess && p.travaille) placed.push({ g: p.nx - p.r, d: p.nx + p.r, h2: p.ny - p.r, b: p.ny + p.r, tete: p.key });
+  // a thread is never named over a tower at work
+  const towers = rendered().forest ? [] : workingTowers(wL, hTotal);
+  const onTower = (/** @type {Box} */ bx) => towers.some((q) => !(bx.d < q.g || bx.g > q.d || bx.b < q.h2 || bx.h2 > q.b));
   const keyStroke = (/** @type {Box} */ bx, /** @type {string} */ self) => placed.some((q) => q.tete !== self && !(bx.d < q.g || bx.g > q.d || bx.b < q.h2 || bx.h2 > q.b));
   const within = (/** @type {Box} */ bx) => bx.g >= margin && bx.d <= wL - margin && bx.h2 >= zone.haut + margin && bx.b <= hTotal - zone.bas - margin;
   const box = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ hh) => ({ g: x - w / 2, d: x + w / 2, h2: y - hh, b: y });
@@ -254,12 +262,12 @@ export function resolveTagsG5(pending, wL, hTotal, hover, islands) {
     const { nx, ny, r } = p, hh = p.h, e = r + (p.sess ? TIE_PX : 6);
     const above = box(nx, ny - e, w, hh), right = box(nx + e + w / 2, ny + hh / 2, w, hh),
       left = box(nx - e - w / 2, ny + hh / 2, w, hh), below = box(nx, ny + e + hh, w, hh);
-    if (p.fil) return [right, left, above];
+    if (p.fil) return [right, left, above, below];
     return [above, right, left, below, box(nx + e + w / 2, ny - r / 2, w, hh), box(nx - e - w / 2, ny - r / 2, w, hh),
       box(nx, ny - e - hh - 2, w, hh)];
   };
   for (const p of order) {
-    const free = (/** @type {Box} */ bx, /** @type {boolean} */ island) => within(bx) && !keyStroke(bx, p.key) && !(island && p.sess && withSomeoneElse(bx, islands.ellipses, p.repo));
+    const free = (/** @type {Box} */ bx, /** @type {boolean} */ island) => within(bx) && !keyStroke(bx, p.key) && !(island && graph.cityShown?.has(p.key) && onTower(bx)) && !(island && p.sess && withSomeoneElse(bx, islands.ellipses, p.repo));
     let bx = null;
     // the card of the name under the pointer opens where that name was read
     const read = p.key === hover && !p.hum ? p.el.__at : null;

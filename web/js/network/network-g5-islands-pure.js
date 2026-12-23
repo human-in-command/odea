@@ -62,7 +62,7 @@ export function g5SessionPositions(O, r) {
   for (const island of O) for (const n of island.m) {
     n.x = island.x + n.lx; n.z = island.z + n.lz;
     const t = columnHead(n.pct, r);
-    posS.set(n.id, { x: n.x, y: t.y, z: n.z, h: t.h, ...(n.rank === undefined ? {} : { rank: n.rank }) });
+    posS.set(n.id, { x: n.x, y: t.y, z: n.z, h: t.h, ...(n.rank === undefined ? {} : { rank: n.rank }), ...(n.head ? { head: true } : {}) });
   }
   return posS;
 }

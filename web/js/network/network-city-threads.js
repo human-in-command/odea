@@ -1,34 +1,39 @@
 /*
  * Odea v2 — the user's interface, network-city-threads.js:
- * the threads of the city in the scene: rings and lines on the ground, messages as lit pieces
- * of those lines. Owner of those objects (`graph.cityLines`, `graph.cityMessages`) and of the
- * threads shown (`graph.cityShown`).
+ * the threads of the city in the scene: each open thread two sessions share is laid on the ground
+ * like a track of a circuit board (`trackRouter`), as wide as those who take part, as bright as what was
+ * said there in the last hour; its messages run along it. Owner of those objects (`graph.cityLines`,
+ * `graph.cityMessages`), of the board (`graph.cityBoard`) and of where threads stand
+ * (`graph.cityHubs`).
  *
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
 import { releaseLater } from './network-release.js';
-import { CITY_WIDTHS } from './network-city-places-pure.js';
-import { CITY_CLOSE_PX } from './network-labels-pure.js';
-import { G5 } from './network-g5-measures-pure.js';
-import { humanThread } from './network-forces.js';
-import { MESSAGE_LIFT, THREAD_LIFT, crossingThreads, groundLine, groundRing, fittedRadius,
-  leastWidth, messageSpan, threadShown } from './network-city-threads-pure.js';
+import { askRings, clearRings, drawRings, goldWay, hungAt } from './network-city-rings.js';
+import { groundTint } from './network-city-towers.js';
+import { dropOf } from './network-city-drop-pure.js';
+import { MESSAGE_LIFT, THREAD_LIFT, groundRing, thereAt } from './network-city-threads-pure.js';
+import { ROUND, hourMessages, pieceOf, lengthOf, ribbonOf, trackRouter, trackWidth, waysOf } from './network-city-tracks-pure.js';
+import { tracksWorker } from './network-city-worker.js';
 import { graph } from './network-graph.js';
-import { linkMaterial, linkWidth, livelinessOf } from './network-links.js';
 import { linkShown, shownOf } from './network-sieve.js';
-import { livelinessState } from './network-pure.js';
-import { colorsHuman, colorsThread, paletteScene } from './network-palette.js';
+import { paletteScene } from './network-palette.js';
 import { rendered } from './network-renders.js';
-import { repoG5 } from './network-g5-facts.js';
+import { filteredWindow } from './network-view-state.js';
+import { replayCut } from './network-timeline.js';
 
-/** The radius of the ring of a thread, in scene units, and its least radius on screen. */
-const RING = 7, RING_PX = 4;
+/** The least width of a message on its way: on a silent track it is a little wider than it. */
+const DROP_LEAST = 3;
+/** How many threads are named from afar, at most: those that spoke in the last minutes. */
+const NAMED = 8;
+/** The time a frame gives to laying tracks, in ms: while others show, and before the first. */
+const SLICE_MS = 7, FIRST_MS = 45;
 /**
- * The ring under a human; how long the foot of a column stays lit, and how near a message lights
- * it: a message slows down as it lands, so only its very end counts.
+ * How present a track is: for one message in the last hour, for `full` or more, silent, under the
+ * pointer, set back while another is hovered; `round`: the least of a round, which is clicked.
  */
-const HUMAN_RING = 11, ARRIVAL_MS = 900, ARRIVING = 0.01;
+const OPACITY = { spoken: 0.5, most: 0.95, silent: 0.26, round: 0.5, picked: 1, back: 0.07 }, FULL = 16;
 
 /** @param {any} scene @param {any[]|null|undefined} meshes */
 function discard(scene, meshes) {
@@ -56,135 +61,266 @@ function flat(V, points, color, opacity, order) {
 }
 
 /**
- * Which threads show now: see `threadShown`.
+ * What the board must join: asked again when a session or a project moves, or when a thread
+ * gains or loses someone; the tracks whose ends stay keep their bed.
  *
- * @param {any} g @param {any} cam @param {number} hPx @param {number} tanH @param {any} pv
+ * @param {import('./network-city-tracks-pure.js').Tower[]} towers
+ * @param {import('./network-city-tracks-pure.js').Plot[]} plots
  */
-function shownThreads(g, cam, hPx, tanH, pv) {
-  const lines = /** @type {any[]} */ ([...g.links.values()]);
-  const crossing = crossingThreads(lines.map((l) => ({ thread: l.target.id,
-    repo: l.source.sess ? repoG5(l.source.sess) : null })));
-  const shown = new Set();
-  // a ring goes with the columns it joins when the filter hides them all
-  const joined = new Set(lines.map((l) => l.target.id));
-  const reached = new Set(lines.filter((l) => linkShown(l) > 0).map((l) => l.target.id));
-  const written = new Set(lines.filter((l) => l.source.humain && !l.membre).map((l) => l.target.id));
-  for (const v of g.tviz.values()) {
-    if (joined.has(v.n.id) && !reached.has(v.n.id)) continue;
-    pv.set(v.n.x, v.n.y, v.n.z);
-    const px = RING * hPx / (Math.max(1, pv.distanceTo(cam.position)) * tanH);
-    if (threadShown({ human: written.has(v.n.id), active: livelinessState(livelinessOf(v.n.fil)) === 'actif',
-      crossing: crossing.has(v.n.id), close: px >= CITY_CLOSE_PX,
-      picked: !!(g.nbrs && g.nbrs.has(v.n.id)), passing: !!(g.passing && g.passing.has(v.n.id)) })) {
-      shown.add(v.n.id);
-    }
+export function askBoard(towers, plots) {
+  const g = /** @type {any} */ (graph);
+  g.cityStamp = (g.cityStamp || 0) + 1;
+  const { nets, hung } = threadNets();
+  askRings(hung.map((n) => ({ ...n, wrote: writers(g, n.id) })), towers);
+  const sig = JSON.stringify([towers.map((t) => [t.id, Math.round(t.x), Math.round(t.z), t.r]), nets]);
+  if (sig === g.cityBoardAsked) return;
+  g.cityBoardAsked = sig;
+  g.cityRouter = null;
+  const known = boards.get(sig);   // an instant seen before is found again at once
+  if (known) { takeBoard(g, known); return; }
+  if (!towers.length) return;
+  g.cityWaiting = { asked: sig, towers, plots, nets };
+  if (laborer(g)) sendWaiting(g);
+  else g.cityRouter = trackRouter(towers, plots, nets, g.cityBoard || new Map());
+}
+
+/** The boards of the last instants asked, the oldest first. @type {Map<string, any>} */
+const boards = new Map();
+const BOARDS = 48;
+function remember(/** @type {string} */ asked, /** @type {any} */ board) {
+  boards.delete(asked);
+  boards.set(asked, board);
+  if (boards.size > BOARDS) boards.delete(/** @type {string} */ (boards.keys().next().value));
+}
+
+/** One board at a time in the worker: of those asked meanwhile, only the last is laid. */
+function sendWaiting(/** @type {any} */ g) {
+  if (g.cityLaying || !g.cityWaiting) return;
+  const ask = g.cityWaiting;
+  g.cityWaiting = null;
+  if (ask.asked !== g.cityBoardAsked) return;
+  g.cityLaying = true;
+  g.cityWorker.postMessage({ ...ask, kept: g.cityBoard || new Map() });
+}
+
+/** Who takes part in each thread: those that lie on the ground, and those of the human, which hang over the towers. */
+export function threadNets() {
+  const g = /** @type {any} */ (graph);
+  /** @type {Map<string, string[]>} */ const ends = new Map();
+  /** @type {Set<string>} */ const gold = new Set();
+  const cut = replayCut();
+  for (const { source, target } of g.links.values()) {
+    if (!thereAt(threadOf(g, target.id), cut)) continue;   // a replay shows the threads of the instant
+    if (source.sess) ends.set(target.id, [...(ends.get(target.id) || []), source.id]);
+    else if (source.humain && !source.invite && !source.teammate) gold.add(target.id);
   }
-  return shown;
+  const all = [...ends].map(([id, who]) => ({ id, ends: who }));
+  return { nets: all.filter((n) => !gold.has(n.id)), hung: all.filter((n) => gold.has(n.id)) };
+}
+
+/** How many messages each session on the scene wrote in a thread. */
+function writers(/** @type {any} */ g, /** @type {string} */ id) {
+  /** @type {Map<string, number>} */ const wrote = new Map();
+  for (const s of threadOf(g, id)?.sessions || []) {
+    const node = g.byCode?.get(s.code)?.node.id;
+    if (node) wrote.set(node, (wrote.get(node) || 0) + (s.messages || 0));
+  }
+  return wrote;
+}
+
+/** The worker that lays the tracks, or null where there is none: they are then laid between two frames. */
+function laborer(/** @type {any} */ g) {
+  if (g.cityWorker === undefined) {
+    g.cityWorker = tracksWorker((asked, board) => {
+      g.cityLaying = false;
+      remember(asked, board);
+      if (asked === g.cityBoardAsked) takeBoard(g, board);
+      else sendWaiting(g);
+    }, () => { g.cityWorker = null; g.cityLaying = false; g.cityBoardAsked = ''; });
+  }
+  return g.cityWorker;
+}
+
+/** Lays a few more tracks; once all are laid the new board takes the place of the last. */
+function advanceBoard(/** @type {any} */ g) {
+  if (!g.cityRouter) return;
+  const until = performance.now() + (g.cityBoard ? SLICE_MS : FIRST_MS);
+  if (!g.cityRouter.lay(() => performance.now() > until)) return;
+  const { board } = g.cityRouter;
+  g.cityRouter = null;
+  remember(g.cityBoardAsked, board);
+  takeBoard(g, board);
+}
+
+/** The new board takes the place of the last. */
+function takeBoard(/** @type {any} */ g, /** @type {import('./network-city-tracks-pure.js').Board} */ board) {
+  g.cityBoard = board;
+  g.cityStamp++;
+  g.cityHubs = new Map();
+  g.cityWays = new Map();
+  for (const [id, laid] of g.cityBoard) {
+    const { hub, ways } = waysOf(laid, laid.sig.split(' ').map((/** @type {string} */ s) => s.slice(0, s.lastIndexOf('@'))));
+    g.cityHubs.set(id, hub);
+    for (const [end, way] of ways) g.cityWays.set(`${id}|${end}`, way);
+  }
+  standOnHubs(g);
+}
+
+/** A thread stands on its pad, on its round along the track, or on its ring over the towers. */
+export function standOf(/** @type {string} */ id) {
+  const g = /** @type {any} */ (graph), ring = g.cityRings?.get(id), hub = g.cityHubs?.get(id);
+  return ring ? hungAt(ring) : hub ? { x: hub.x, y: THREAD_LIFT, z: hub.z } : null;
+}
+
+function standOnHubs(/** @type {any} */ g) {
+  for (const id of [...(g.cityHubs || new Map()).keys(), ...(g.cityRings || new Map()).keys()]) {
+    const n = g.nodes.get(id), at = standOf(id);
+    if (n && at) { n.x = n.fx = at.x; n.y = n.fy = at.y; n.z = n.fz = at.z; }
+  }
+}
+
+/** What the overview says of a thread. */
+const threadOf = (/** @type {any} */ g, /** @type {string} */ id) => g.nodes.get(id)?.fil;
+
+/** By steps of a tenth, so that few lots are drawn. */
+const brightness = (/** @type {number} */ said) => Math.round((OPACITY.spoken + (OPACITY.most - OPACITY.spoken) * Math.min(1, Math.sqrt((said - 1) / (FULL - 1)))) * 10) / 10;
+
+/** Whether the pointer sets a thread forward: 1, or back: -1; 0 when nothing is hovered. */
+function forward(/** @type {any} */ g, /** @type {string} */ id) {
+  if (!g.hlNode) return 0;
+  return g.hlNode.id === id || (!g.hlNode.fil && g.nbrs?.has(id)) ? 1 : -1;
 }
 
 /**
- * The lines and rings to draw, gathered by color and opacity so each lot is drawn at once.
+ * The tracks and pads to draw, gathered by color and opacity so each lot is drawn at once.
  *
- * @param {any} g @param {any} cam @param {number} hPx @param {number} tanH @param {any} pv
+ * @param {any} g @param {any} V
  */
-function lots(g, cam, hPx, tanH, pv) {
-  const out = new Map();
-  const add = (/** @type {string} */ color, /** @type {number} */ opacity, /** @type {number[]} */ points) => {
-    const key = `${color}|${opacity.toFixed(3)}`;
-    if (!out.has(key)) out.set(key, { color, opacity, points: [] });
-    out.get(key).points.push(...points);
+function lots(g, V) {
+  /** @type {Map<string, {color: any, opacity: number, points: number[]}>} */ const out = new Map();
+  const P = paletteScene(), w = filteredWindow(), cut = replayCut();
+  const add = (/** @type {any} */ color, /** @type {number} */ opacity, /** @type {number[]} */ points) => {
+    const key = `${color.getHexString()}|${opacity}`, lot = out.get(key) || { color, opacity, points: [] };
+    out.set(key, lot);
+    for (const v of points) lot.points.push(v);
   };
-  // one least width for the whole view
-  const thin = leastWidth(cam.position.distanceTo(g.G.controls().target) * tanH / hPx);
-  for (const l of g.links.values()) {
-    const a = l.source, b = l.target;
-    if (!g.cityShown.has(b.id) || !Number.isFinite(a.x) || !Number.isFinite(b.x) || linkShown(l) <= 0) continue;
-    linkMaterial(l);   // leaves in `l.__mat` what a line wears now: hover, replay, filter
-    // on a light ground a faint gold reads grey
-    const gold = paletteScene().clair && humanThread(l) && !g.hlNode && !l.__absent;
-    add(l.__mat.col, gold ? Math.max(l.__mat.op, 0.85) : l.__mat.op, groundLine(a, b, Math.max(1, linkWidth(l), l.membre ? thin * 0.8 : thin), THREAD_LIFT, !!l.membre));
-  }
-  // a human stands above the ground: a gold ring marks where their threads start from
-  for (const v of g.hviz.values()) {
-    if (Number.isFinite(v.n.x) && shownOf(v.n.id) > 0) add(colorsHuman(v.n).a, v.dim ? 0.15 : 0.95, groundRing(v.n, HUMAN_RING, THREAD_LIFT));
-  }
-  for (const [id, until] of g.arrivals || []) {
-    const n = g.nodes.get(id), left = until - performance.now();
-    if (!n || left <= 0) { g.arrivals.delete(id); continue; }
-    const radius = G5.rayonColonne * CITY_WIDTHS[n.__rank || 0] * 2.2;
-    // by quarters, so that a fading ring is not redrawn at each frame
-    add(paletteScene().electron.tete, Math.ceil(left / ARRIVAL_MS * 4) / 4, groundRing(n, radius, MESSAGE_LIFT, 0.84));
-  }
-  const rings = [...g.tviz.values()].filter((v) => g.cityShown.has(v.n.id)).map((v) => v.n);
-  for (const v of g.tviz.values()) {
-    if (!g.cityShown.has(v.n.id) || !Number.isFinite(v.n.x)) continue;
-    pv.set(v.n.x, v.n.y, v.n.z);
-    const least = RING_PX * Math.max(1, pv.distanceTo(cam.position)) * tanH / hPx;
-    const color = colorsThread(livelinessState(livelinessOf(v.n.fil))).aretes;
-    add(color, v.dim ? 0.15 : 0.95, groundRing(v.n, fittedRadius(v.n, rings, Math.max(RING, least), RING / 2), THREAD_LIFT));
+  for (const [id, laid] of g.cityBoard || []) {
+    const n = g.nodes.get(id);
+    if (!n) continue;
+    const said = hourMessages(n.fil, w, cut), way = forward(g, id);
+    const opacity = way < 0 ? OPACITY.back : way > 0 ? OPACITY.picked : (said ? brightness(said) : OPACITY.silent) * (n.__absent ? 0.3 : 1);
+    const repos = g.netRepos.get(id) || new Set();
+    const color = repos.size > 1 ? new V.THREE.Color(P.fil.actif) : groundTint(V, [...repos][0], said >= FULL || way > 0);
+    const width = trackWidth(g.netEnds.get(id)?.size || 0);
+    const shown = laid.tracks.filter((/** @type {any} */ t) => shownOf(t.end) > 0.5);
+    if (!laid.pad && [...(g.netEnds.get(id) || [])].some((e) => shownOf(e) <= 0.5)) continue;
+    // the tracks stop at the round, which stays hollow
+    for (const t of shown) {
+      const cut = ROUND * 0.8 / Math.max(ROUND * 2, lengthOf(t.points)), at = laid.pad ? 1 : laid.spot ?? 0.5;
+      add(color, opacity, ribbonOf(pieceOf(t.points, 0, at - cut), width, THREAD_LIFT));
+      if (!laid.pad) add(color, opacity, ribbonOf(pieceOf(t.points, at + cut, 1), width, THREAD_LIFT));
+    }
+    const hub = g.cityHubs.get(id);
+    if (hub && shown.length) add(color, Math.max(opacity, way < 0 ? 0 : OPACITY.round), groundRing(hub, ROUND, THREAD_LIFT, 0.55, 24));
   }
   return [...out.values()];
 }
 
+/** How a thread of the human shows: live, quiet, or silent when they wrote nothing there. */
+function goldLook(/** @type {any} */ g, /** @type {string} */ id) {
+  const thread = threadOf(g, id);
+  const wrote = (thread?.humans || []).some((/** @type {any} */ h) => h.messages > 0);
+  const said = hourMessages(thread, filteredWindow(), replayCut());
+  return { look: /** @type {'live'|'quiet'|'silent'} */ (!wrote ? 'silent' : said ? 'live' : 'quiet'), forward: forward(g, id) };
+}
+
+/** The threads named from afar: those the human wrote in, and those that spoke most in the last minutes. None in a replay. */
+function talking(/** @type {any} */ g) {
+  if (replayCut() !== null) return new Set();
+  const said = [...(g.cityBoard || new Map()).keys()].map((id) => ({ id, n: threadOf(g, id)?.recent || 0 })).filter((t) => t.n > 0);
+  const golden = [...(g.cityRings || new Map()).keys()].filter((id) => goldLook(g, id).look !== 'silent');
+  return new Set([...golden, ...said.sort((a, b) => b.n - a.n || (a.id < b.id ? -1 : 1)).slice(0, NAMED).map((t) => t.id)]);
+}
+
+/** Who shares each thread, and the projects they stand in. */
+function readNets(/** @type {any} */ g) {
+  g.netEnds = new Map(); g.netRepos = new Map();
+  for (const l of g.links.values()) {
+    if (!l.source.sess) continue;
+    const id = l.target.id;
+    if (!g.netEnds.has(id)) { g.netEnds.set(id, new Set()); g.netRepos.set(id, new Set()); }
+    g.netEnds.get(id).add(l.source.id);
+    g.netRepos.get(id).add(l.source.sess.repo || '');
+  }
+}
+
 /**
- * Draws the threads of the city on the ground, each frame; in another rendering, takes away
- * what the city had drawn.
- *
- * @param {any} cam @param {number} hPx @param {number} tanH
+ * Draws the threads of the city, each frame; in another rendering, takes away what the city had
+ * drawn.
  */
-export function drawCityThreads(cam, hPx, tanH) {
+export function drawCityThreads() {
   const g = /** @type {any} */ (graph), V = g.V, scene = g.G && g.G.scene();
   if (!scene) return;
   if (rendered().forest) {
     if (!g.cityShown) return;
-    if (g.cityLines) discard(scene, g.cityLines);
-    if (g.cityMessages) discard(scene, g.cityMessages);
-    g.cityLines = g.cityMessages = g.cityShown = null;
-    g.cityLinesSig = '';
+    discard(scene, g.cityLines);
+    discard(scene, g.cityMessages);
+    // the board goes with its rounds: back in the city, it is found again among the boards kept
+    g.cityLines = g.cityMessages = g.cityShown = g.cityHubs = g.cityWays = g.cityBoard = g.cityRouter = null;
+    g.cityLinesSig = g.cityBoardAsked = '';
+    clearRings(scene);
     for (const v of g.tviz.values()) v.edges.visible = true;
     return;
   }
-  const pv = new V.THREE.Vector3();
-  g.cityShown = shownThreads(g, cam, hPx, tanH, pv);
-  for (const v of g.tviz.values()) v.edges.visible = false;   // the ring stands for the diamond
-  const draw = lots(g, cam, hPx, tanH, pv);
-  const sig = [paletteScene().version, ...draw.map((d) => [d.color, d.opacity, d.points.length,
-    Math.round(d.points.reduce((/** @type {number} */ sum, /** @type {number} */ p, /** @type {number} */ i) => sum + p * ((i % 7) + 1), 0))].join(':'))].join('|');
+  advanceBoard(g);
+  standOnHubs(g);
+  for (const v of g.tviz.values()) v.edges.visible = false;   // the round stands for the diamond
+  g.cityShown = new Set([...(g.cityBoard || new Map()).keys(), ...(g.cityRings || new Map()).keys()]);
+  if (!g.netEnds) readNets(g);
+  drawRings(scene, (id) => goldLook(g, id));
+  const hidden = [...g.aviz.keys()].filter((id) => shownOf(id) <= 0.5).join();
+  const sig = [paletteScene().version, g.cityStamp, g.hlNode?.id, replayCut(), hidden].join('|');
   if (sig === g.cityLinesSig) return;
   g.cityLinesSig = sig;
+  readNets(g);
+  g.cityTalking = talking(g);
   discard(scene, g.cityLines);
-  g.cityLines = draw.map((/** @type {any} */ d) => flat(V, d.points, d.color, d.opacity, 1));
+  // the silent first: what is alive lies over it
+  g.cityLines = lots(g, V).sort((a, b) => a.opacity - b.opacity).map((d, i) => flat(V, d.points, d.color, d.opacity, 1 + i * 0.001));
   for (const m of g.cityLines) scene.add(m);
 }
 
+/** A strip of the scene whose opacity changes along it. */
+function faded(/** @type {any} */ V, /** @type {import('./network-city-drop-pure.js').Strip} */ s, /** @type {string} */ color, /** @type {number} */ order) {
+  const mesh = flat(V, s.points, 0xffffff, 1, order), c = new V.THREE.Color(color);
+  mesh.geometry.setAttribute('color', new V.THREE.Float32BufferAttribute(s.alphas.flatMap((a) => [c.r, c.g, c.b, a]), 4));
+  mesh.material.vertexColors = true;
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
 /**
- * The messages on their way, as lit pieces of their lines; their threads show meanwhile.
+ * The messages on their way: a drop of light along the track, the arch or the wire, which darkens
+ * around it. One without a way is not drawn.
  *
- * @param {{lien: string, sens: string, p: number, trainee: number[], invite?: boolean}[]} active
+ * @param {{lien: string, sens: string, p: number}[]} active
  */
 export function drawCityMessages(active) {
   const g = /** @type {any} */ (graph), V = g.V, scene = g.G.scene();
   discard(scene, g.cityMessages);
   g.cityMessages = [];
-  g.passing = new Set();
-  const P = paletteScene();
+  if (rendered().forest) return;
+  const { message } = paletteScene();
+  g.cityCarried = new Set();   // the wires a message runs along show in full
   for (const x of active) {
     const l = g.links.get(x.lien);
-    const a = l && l.source, b = l && l.target;
-    if (!a || !b || !Number.isFinite(a.x) || !Number.isFinite(b.x) || linkShown(l) < 1) continue;
-    g.passing.add(b.id);
-    // a delivery ends at the participant: the foot of their column lights up
-    if (x.sens === 'livraison' && x.p < ARRIVING) {
-      if (!g.arrivals) g.arrivals = new Map();
-      g.arrivals.set(a.id, performance.now() + ARRIVAL_MS);
-    }
-    const [from, to] = messageSpan(x.p, x.trainee.length ? x.trainee[x.trainee.length - 1] : x.p);
-    const at = (/** @type {number} */ q) => ({ x: a.x + (b.x - a.x) * q, z: a.z + (b.z - a.z) * q });
-    const points = groundLine(at(from), at(to), 2 + 1.5 * linkWidth(l), MESSAGE_LIFT);
-    if (!points.length) continue;
-    const E = x.invite ? P.invite.electron : P.electron;
-    const mesh = flat(V, points, E.tete, 0.95, 2);
-    g.cityMessages.push(mesh);
-    scene.add(mesh);
+    if (!l || linkShown(l) < 1) continue;
+    const id = l.target.id, ground = g.cityWays?.get(`${id}|${l.source.id}`), gold = ground ? null : goldWay(l.source, id);
+    const way = ground ? ground.map((/** @type {{x: number, z: number}} */ p) => ({ x: p.x, y: MESSAGE_LIFT, z: p.z })) : gold?.way || [];
+    const width = ground ? Math.max(DROP_LEAST, trackWidth(g.netEnds?.get(id)?.size || 0)) : gold?.width || 0;
+    if (gold) g.cityCarried.add(`${id}|${l.source.id}`);
+    const made = dropOf(way, x.p, x.sens === 'livraison' ? -1 : 1, width, !ground);
+    if (made) g.cityMessages.push(faded(V, made.shade, message.shade, 5), faded(V, made.drop, message.heart, 5.5));
   }
+  for (const mesh of g.cityMessages) scene.add(mesh);
 }

@@ -31,6 +31,7 @@ import { renderedName } from './network-renders.js';
 import { startSceneLoop } from './network-loop.js';
 import { updateCaption } from './network-caption.js';
 import { nextTap, pressTap, releaseIsTap } from './network-tap-pure.js';
+import { chooseRepoColor, plateUnder } from './network-repo-colors.js';
 
 /**
  * The force graph with its composer and bloom; returns it with the size of the host at start.
@@ -270,7 +271,7 @@ function installTapGestures(host) {
   // within 500 ms (the system default delay) make a double. Capture phase: camera controls
   // deprive us of no event.
   // The target is that of the press: the scene may move before the release.
-  const tape = { bas: null, target: null, derniere: null, actifs: new Set() };
+  const tape = { bas: null, target: null, plate: null, derniere: null, actifs: new Set() };
   // Pressed pointers, forgotten on lift wherever it happens (a mouse released outside the
   // frame leaves no phantom second finger).
   const forget = (ev) => tape.actifs.delete(ev.pointerId);
@@ -279,12 +280,15 @@ function installTapGestures(host) {
   host.addEventListener('pointerdown', (ev) => {
     tape.actifs.add(ev.pointerId);
     tape.bas = pressTap(tape.actifs.size, ev);
-    tape.target = tape.bas && screenTarget(ev.clientX, ev.clientY, ev.pointerType !== 'mouse');
+    tape.plate = tape.bas && plateUnder(ev.clientX, ev.clientY);
+    tape.target = tape.bas && !tape.plate && screenTarget(ev.clientX, ev.clientY, ev.pointerType !== 'mouse');
   }, true);
   const release = (ev) => {
     const isTap = releaseIsTap(tape.bas, ev);
     tape.bas = null;
     if (!isTap) return;   // a drag, not a tap
+    // the plate of a project lies over everything: its color is chosen there
+    if (tape.plate) { if (ev.type === 'pointerup') chooseRepoColor(tape.plate, ev.clientX, ev.clientY); return; }
     onTape(tape.target, ev);
   };
   host.addEventListener('pointerup', release, true);

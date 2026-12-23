@@ -9,8 +9,9 @@
  * The shapes the G5 modules hand to each other.
  *
  * @typedef {typeof G5} Measures
- * @typedef {Measures & {city?: boolean, memoire?: Memory|null, now?: number|null, tighten?: boolean,
- *   glideMs?: number|null, seats?: Map<string, import('./network-city-places-pure.js').Ground>}} Settings
+ * @typedef {Measures & {city?: boolean, plan?: boolean, memoire?: Memory|null, now?: number|null, tighten?: boolean,
+ *   glideMs?: number|null, seats?: Map<string, import('./network-city-places-pure.js').Ground>,
+ *   nets?: import('./network-city-seating-pure.js').Net[]}} Settings
  *
  * @typedef {{id?: string, handle?: string, name?: string}} Peer
  * @typedef {{id: number, name?: string, peers?: Peer[]}} Team
@@ -30,7 +31,7 @@
  *   pct: number|null|undefined, isMine: boolean, ownerName: string|null, lentTeam: number|null,
  *   code: string|null, launcher: string|null}} Session
  * A session on its island: `lx`, `lz` come from the seating, `x`, `z` from `g5SessionPositions`.
- * @typedef {Session & {lx: number, lz: number, x: number, z: number, rank?: number}} SeatedSession
+ * @typedef {Session & {lx: number, lz: number, x: number, z: number, rank?: number, head?: boolean}} SeatedSession
  * @typedef {{id: string, msgs: number, humain: boolean, shared: boolean, teamId: number|null,
  *   ps: Session[], mine: Session[], extPs: Session[]}} Thread
  * A thread once the thread floor gave it its radius and its place.

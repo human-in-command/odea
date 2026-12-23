@@ -393,3 +393,9 @@
    Both outrank the resting card of the plain rendering. */
 .ov-grid .rendered-plain .glabel.carte.lead.repos:not(.hovered) { opacity: 1; background: var(--panel); }
 .ov-grid .rendered-plain .glabel.carte.far.far:not(.hovered) { opacity: .12; }
+/* From afar a name of the city is only a name; a resting lead has no plate. */
+.ov-grid .glabel.agent.afar:not(.hovered) :is(.gl-st, .gl-pct, .gl-curve, .gl-job) { display: none; }
+.ov-grid .rendered-plain .glabel.carte.lead.repos.afar:not(.hovered) { background: rgba(var(--bg-rgb),.55); border-color: transparent; box-shadow: none; }
+.ov-grid .glabel.agent.afar::before, .ov-grid .glabel.agent.afar::after { display: none; }
+/* A thread of the human hangs over the city: its name wears their gold. */
+.ov-grid .rendered-plain .glabel.fil.golden { font-size: 13px; font-weight: 600; color: var(--text); background: rgba(var(--bg-rgb),.82); border: 1px solid var(--scene-humain-1); }

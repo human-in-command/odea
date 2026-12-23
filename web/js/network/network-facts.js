@@ -8,7 +8,7 @@
  */
 
 import { $, h } from '../core/core.js';
-import { drawnHumanThreadCount, drawnSessionThreadCount } from './network-pure.js';
+import { drawnHumanThreadCount, drawnSessionThreadCount, drawnThreadCounts } from './network-pure.js';
 import { graph } from './network-graph.js';
 import { replayCut } from './network-timeline.js';
 import { tn } from '../i18n/i18n-pure.js';
@@ -22,9 +22,9 @@ import { tn } from '../i18n/i18n-pure.js';
  * record (`il`, built outside this lot) and its plate (`plaque`, `w` × `h`). A shared-model island (`perimeter`)
  * or a floor (`il: null`) has none of them. `grp`, `ground`, `plaque` and `opacities` are three.js objects
  * (library objects, built by network-islands.js and network-perimeter.js).
- * @typedef {{ il: IslandLayout, grp: any, ground: any, built: any, opacities: any, plaque: any, w: number, h: number, perimeter?: undefined }} PlateIsland
+ * @typedef {{ il: IslandLayout, grp: any, ground: any, built: any, opacities: any, plaque: any, onScreen?: {g: number, d: number, h2: number, b: number}|null, w: number, h: number, perimeter?: undefined }} PlateIsland
  * @typedef {{ repo: string, fade?: number, [key: string]: any }} IslandLayout the layout record of a G5 island (network-g5-islands-pure.js, outside this lot): open, its other fields are read where they are used
- * @typedef {{ il?: null, grp: any, plaque?: undefined, w?: undefined, h?: undefined, ground?: undefined, built?: undefined, opacities?: undefined, perimeter?: { showTeams: boolean, showOrg: boolean } }} FloorIsland
+ * @typedef {{ il?: null, grp: any, onScreen?: null, plaque?: undefined, w?: undefined, h?: undefined, ground?: undefined, built?: undefined, opacities?: undefined, perimeter?: { showTeams: boolean, showOrg: boolean } }} FloorIsland
  * @typedef {PlateIsland | FloorIsland} Island
  */
 /** @typedef {{ update: (counts: Record<string, number>, replaying: boolean) => void }} FilterBar the calls the scene makes on the filter bar */
@@ -69,6 +69,7 @@ import { tn } from '../i18n/i18n-pure.js';
  * @property {boolean} [invite] a human invited to the thread
  * @property {boolean} [teammate] a teammate
  * @property {boolean} [__inOpenSharedThread] the node sits in a shared thread that is open
+ * @property {boolean} [__lit] a tower at work in the city (network-loop.js)
  * @property {{ x: number, z: number }} [__g5] the node's place on the G5 plate (network-g5-facts.js)
  */
 
@@ -132,6 +133,9 @@ import { tn } from '../i18n/i18n-pure.js';
  */
 export function sceneGraph() { return /** @type {SceneGraph} */ (/** @type {unknown} */ (graph)); }
 
+/** The threads of each session, counted once for the threads drawn now. */
+let linked = { threads: /** @type {UiThread[]|null} */ (null), isReplay: false, counts: /** @type {Map<string, number>} */ (new Map()) };
+
 /**
  * Drawn threads currently linked to session `s` in the active scene.
  * @param {UiSession} s a session of the scene
@@ -139,7 +143,11 @@ export function sceneGraph() { return /** @type {SceneGraph} */ (/** @type {unkn
  *   parameter, typed in network-curve-pure.js, accepts it
  */
 export function sessionDrawnThreads(s) {
-  return drawnSessionThreadCount(s, sceneGraph().sceneThreads, replayCut() !== null);
+  const threads = sceneGraph().sceneThreads, isReplay = replayCut() !== null;
+  if (!threads || !s?.code) return drawnSessionThreadCount(s, threads, isReplay);
+  // each read of the overview brings a new list
+  if (linked.threads !== threads || linked.isReplay !== isReplay) linked = { threads, isReplay, counts: drawnThreadCounts(threads, isReplay) };
+  return linked.counts.get(s.code) || 0;
 }
 
 /**

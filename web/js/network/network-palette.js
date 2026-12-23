@@ -10,7 +10,7 @@
  */
 
 import { formatInteger } from '../core/formats-pure.js';
-import { freeColor, SLOT_COLORS, sceneTint } from '../core/tints-pure.js';
+import { freeColor, nearGold, SLOT_COLORS, sceneTint } from '../core/tints-pure.js';
 import { buildScenePalette } from './network-palette-pure.js';
 
 export { SLOT_COLORS };
@@ -74,12 +74,13 @@ export function repoSlot(slot) {
 
 /**
  * The color of a repository in the scene: its free color, adjusted to the theme backgrounds
- * (the darkened variant in light, like a slot token), else that of its slot.
+ * (the darkened variant in light, like a slot token), unless it is near gold; else that of its slot.
  * @param {number|null|undefined} slot @param {unknown} [hex]
  */
 export function repoColor(slot, hex) {
-  // `sceneTint` answers null only for a value `freeColor` refuses
-  return freeColor(hex) ? /** @type {string} */ (sceneTint(hex, paletteScene().clair)) : repoSlot(slot);
+  const own = freeColor(hex);
+  // gold is the human's; `sceneTint` answers null only for a value `freeColor` refuses
+  return own && !nearGold(own) ? /** @type {string} */ (sceneTint(hex, paletteScene().clair)) : repoSlot(slot);
 }
 
 /**

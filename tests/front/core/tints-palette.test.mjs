@@ -30,12 +30,12 @@ const teintes = (cases, releves) => {
 
 cas('palette: fourteen slots like Network view, first six unchanged', () => {
   assert.equal(T.SLOT_COLORS.length, 14);
-  assert.deepEqual(T.SLOT_COLORS.slice(0, 6), ['#79afff', '#fc8c45', '#1acaa4', '#c194ff', '#18c1e8', '#fa7fb3']);
+  assert.deepEqual(T.SLOT_COLORS.slice(0, 6), ['#79afff', '#a3ec7f', '#1acaa4', '#c194ff', '#18c1e8', '#fa7fb3']);
 });
 
 cas('first session of a repository gets its slot tint (contrast already met)', () => {
   const t = teintes({ lien: 1 });
-  assert.equal(t.couleur('aaa', 'lien'), '#fc8c45');
+  assert.equal(t.couleur('aaa', 'lien'), '#a3ec7f');
 });
 
 cas('same repository, same session: same tint on every call', () => {
@@ -45,7 +45,7 @@ cas('same repository, same session: same tint on every call', () => {
 
 cas('two repositories: their two slots', () => {
   const t = teintes({ lien: 1, forge: 4 });
-  assert.equal(t.couleur('a', 'lien'), '#fc8c45');
+  assert.equal(t.couleur('a', 'lien'), '#a3ec7f');
   assert.equal(t.couleur('b', 'forge'), '#18c1e8');
 });
 
@@ -134,7 +134,7 @@ cas('without repository, "none" repository, or repository without slot: fallback
 cas('fallback does not consume a repository shade, nor vice versa', () => {
   const t = teintes({ lien: 1 });
   t.couleur('p', null);
-  assert.equal(t.couleur('a', 'lien'), '#fc8c45');
+  assert.equal(t.couleur('a', 'lien'), '#a3ec7f');
   assert.equal(t.couleur('q', null), 'repli1');
 });
 
@@ -148,7 +148,7 @@ cas('seed resets state (thread switch)', () => {
   const t = teintes({ lien: 1 });
   t.couleur('a', 'lien'); t.couleur('b', 'lien');
   t.poser({ slots: { lien: 1 }, takeovers: {} });
-  assert.equal(t.couleur('b', 'lien'), '#fc8c45');
+  assert.equal(t.couleur('b', 'lien'), '#a3ec7f');
 });
 
 cas('slot beyond palette size: modulo, like Network view', () => {

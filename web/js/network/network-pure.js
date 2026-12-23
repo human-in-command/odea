@@ -171,6 +171,7 @@ export {
   drawnHumanThreadCount,
   drawnHumanThreads,
   drawnSessionThreadCount,
+  drawnThreadCounts,
   drawnThreadSessions,
   listedSessions,
   replaySlice,

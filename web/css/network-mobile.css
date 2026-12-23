@@ -61,8 +61,6 @@
 .ov-grid .glegend .lg-repo:hover { color: var(--text); }
 .ov-grid .glegend .lg-repo.err { color: var(--erreur); }
 .ov-grid .glegend .lg-dot { width: 8px; height: 8px; border: 0; box-shadow: 0 0 0 1.5px var(--panel), 0 0 6px currentColor; }
-.ov-grid .glegend .lg-other { font-family: var(--mono); font-size: 11px; }
-.ov-grid .glegend .lg-choice-name { font-family: var(--mono); font-size: 11px; color: var(--text); }
 .ov-grid .glegend .lg.h { background: linear-gradient(120deg, var(--scene-humain-1), var(--scene-humain-2));
   -webkit-background-clip: text; background-clip: text; color: transparent; }
 .ov-grid .glegend .lg.inv { color: var(--scene-invite-1); }

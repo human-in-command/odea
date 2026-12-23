@@ -156,6 +156,9 @@ export function stepReplay(rawOv, after = () => {}) {
   return true;
 }
 
+/** What the names said at the last step of a playback: whether each session works. */
+let told = { of: /** @type {NetworkOverview|null} */ (null), tags: /** @type {Map<HTMLElement, boolean>} */ (new Map()) };
+
 /**
  * The bar rests: labels, threads, projects and looks take the slice shown.
  * @param {NetworkOverview} rawOv
@@ -171,9 +174,14 @@ function settleReplay(rawOv) {
     thread: (t) => temperature(t, w), live: (t) => threadLiveliness(t, w),
     series: (s) => temperatureSerie(s, w) });
   const fadeAgain = applyReplayVolumes({ cut }, { nodes, links });
+  // from one step of a playback to the next, only who works changes on a name
+  const playing = replayPlaying();
+  if (!playing || told.of !== rawOv) told = { of: playing ? rawOv : null, tags: new Map() };
   for (const s of sessions) {
-    const el = g.labels?.get(sessKey(s));
-    if (el) sessionTag(el, s);
+    const el = g.labels?.get(sessKey(s)), works = !!(/** @type {any} */ (s)).__then?.works;
+    if (!el || told.tags.get(el) === works) continue;
+    sessionTag(el, s);
+    if (playing) told.tags.set(el, works);
   }
   setG5();         // the heights, and the projects when who works in them changed
   redress(false);  // the looks of threads and sessions; the city draws no line of the library

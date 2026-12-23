@@ -5,6 +5,7 @@
  * Pure logic: neither DOM nor network.
  */
 
+import { placeGrounds, planCity } from './network-city-plan-pure.js';
 import { seatCity } from './network-city-places-pure.js';
 import { circularMeanAngle, g5PointAngle, g5ThreadAngle, resolveCompassSlots } from './network-g5-angles-pure.js';
 import { GLIDE, applyGlide, membership, placesOf, planGlide } from './network-g5-glide-pure.js';
@@ -51,7 +52,8 @@ import { apart, placeProjects, seatProject } from './network-places-pure.js';
  */
 function seatIn(r, repo, members) {
   // the seating writes `lx`, `lz` on every member; `x`, `z` follow from `g5SessionPositions`
-  return /** @type {ReturnType<typeof seatIn>} */ (r.city ? seatCity(members, r, r.seats?.get(repo)) : seatProject(members, r));
+  const kept = r.seats?.get(repo);
+  return /** @type {ReturnType<typeof seatIn>} */ (r.plan ? planCity(members, r, kept) : r.city ? seatCity(members, r, kept) : seatProject(members, r));
 }
 
 /**
@@ -65,11 +67,11 @@ function g5Targets(m, unseen) {
   const O = [];
   /** @type {Map<string, Ground>} */
   const seats = new Map(r.seats);   // an absent project keeps its seats
-  const repos = new Set([...byRepository.keys(), ...(r.city ? unseen.map((n) => String(n.repo)) : [])]);
+  const repos = new Set([...byRepository.keys(), ...(r.city && !r.plan ? unseen.map((n) => String(n.repo)) : [])]);
   /** @type {Map<string, number>} */ const sizes = new Map();
   for (const repo of repos) {
     const drawn = byRepository.get(repo) || [];
-    const members = r.city ? [...drawn, .../** @type {Session[]} */ (unseen.filter((n) => n.repo === repo))] : drawn;
+    const members = r.city && !r.plan ? [...drawn, .../** @type {Session[]} */ (unseen.filter((n) => n.repo === repo))] : drawn;
     const { m: seated, R, groves, kept } = seatIn(r, repo, members);
     if (kept) seats.set(repo, { ...kept, at: r.seats?.get(repo)?.at });
     sizes.set(repo, seated.length);
@@ -78,9 +80,11 @@ function g5Targets(m, unseen) {
     O.push({ repo, m: here, R, x: 0, z: 0, travail: here.filter((n) => n.travaille).length, groves });
   }
   O.sort((a, b) => cmp(a.repo, b.repo));
-  placeProjects(O, r.city ? { ...r, ecartIles: CITY_AIR } : r, lentShares);
+  // the plan of the city places every ground itself, but for those lent to a team
+  if (!r.plan || lentShares.size) placeProjects(O, r.city ? { ...r, ecartIles: r.plan ? PLAN_AIR : CITY_AIR } : r, lentShares);
   if (r.city) {
-    frontRow(O, sizes, lentShares);
+    if (r.plan) placeGrounds(O.filter((i) => !lentShares.has(i.repo)), PLAN_AIR, groundsHeld(seats));
+    else frontRow(O, sizes, lentShares);
     holdSpots(O, seats, lentShares);
   }
   // a project with nothing to draw holds its place, unseen
@@ -107,6 +111,11 @@ function holdSpots(/** @type {Island[]} */ O, /** @type {Map<string, Ground>} */
   }
 }
 
+/** Where the grounds already placed stand. */
+function groundsHeld(/** @type {Map<string, Ground>} */ seats) {
+  return new Map([...seats].flatMap(([repo, g]) => (g.at ? [/** @type {const} */ ([repo, g.at])] : [])));
+}
+
 /** The smallest projects stand in a row in front of the large grounds, their names apart. */
 function frontRow(/** @type {Island[]} */ O, /** @type {Map<string, number>} */ sizes,
   /** @type {Map<string, number>} */ lentShares) {
@@ -120,6 +129,8 @@ function frontRow(/** @type {Island[]} */ O, /** @type {Map<string, number>} */ 
 /** In the city and the forest: the air between two projects, so that the trees of one do not climb
  * into the next. */
 const CITY_AIR = 260;
+/** The air between two projects of the city, whose towers are lower. */
+const PLAN_AIR = 45;
 /** The air two grounds already placed keep at least, and the rounds that restore it. */
 const HELD_AIR = 40, HELD_ROUNDS = 400;
 /** The row in front: the sessions of a project that stands there at most, how far ahead of the

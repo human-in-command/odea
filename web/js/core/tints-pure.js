@@ -26,15 +26,15 @@
 
 /**
  * The fourteen palette slots, those of the Network view (network.js re-exports them); the
- * size is `vue_reseau.PALETTE` server side. The Halo spectrum (OKLCH L 0.75 C 0.16; blue,
- * peach, teal, violet, cyan, pink; each slot keeps its former family). Eight more slots
- * (anise, coral, magenta, mustard, turquoise, periwinkle, green, amber), one color per
- * active repository instead of six shared. These are the colors of the dark theme; the scene
+ * size is `vue_reseau.PALETTE` server side. One color per active repository; each slot keeps its
+ * family of color in dark and light. None is near gold, which is the human's (`nearGold`): the
+ * slots once orange, mustard and amber are leaf green, indigo and raspberry. These are the
+ * colors of the dark theme; the scene
  * reads its own in `--scene-depot-<slot>` (darkened variant in light), threads darken them
  * here (`nuances`).
  */
-export const SLOT_COLORS = ['#79afff', '#fc8c45', '#1acaa4', '#c194ff', '#18c1e8', '#fa7fb3',
-  '#90c045', '#ff8482', '#e586de', '#d3a813', '#18c6c6', '#97a7fd', '#5bc971', '#ed990e'];
+export const SLOT_COLORS = ['#79afff', '#a3ec7f', '#1acaa4', '#c194ff', '#18c1e8', '#fa7fb3',
+  '#90c045', '#ff8482', '#e586de', '#8174fc', '#18c6c6', '#97a7fd', '#5bc971', '#fd55a0'];
 /**
  * The backgrounds of each theme (odea.css: --bg, --panel, --panel-2 of `:root` and
  * `[data-theme="clair"]`; theme.test.mjs checks the agreement).
@@ -132,6 +132,15 @@ function hexDe(L, C, h) {
 export function tintOk(hex) {
   const [, a, b] = oklab(hex);
   return ((Math.atan2(b, a) * 180) / Math.PI + 360) % 360;
+}
+
+/**
+ * Is a color of the family of gold, from orange to yellow? Almost grey, it is of no family.
+ * @param {string} hex @returns {boolean}
+ */
+export function nearGold(hex) {
+  const [, a, b] = oklab(hex), hue = tintOk(hex);
+  return Math.hypot(a, b) > 0.03 && hue > 35 && hue < 118;
 }
 
 /** Perceptual gap (OKLab distance) between two colors. */

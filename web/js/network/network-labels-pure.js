@@ -73,15 +73,16 @@ export function headLevel(level, target, dt) {
 }
 
 /**
- * Whether a session or a thread is named in the city. From afar: the sessions that work or
- * lead, so that projects and teams read. From close: every session, and the active threads.
+ * Whether a session or a thread is named in the city. From afar: the sessions that
+ * lead, and those that worked most of the hour, so that projects and teams read. From close: every session and
+ * thread. From afar, a few threads: those that spoke in the last minutes (`talking`).
  * What the pointer picks, and its neighbors, are always named.
  */
 export function cityNamed({ picked = false, thread = false, working = false, leads = false,
-  active = false, radius = 0 } = {}) {
+  talking = false, busy = false, radius = 0 } = {}) {
   if (picked) return true;
   const close = radius >= CITY_CLOSE_PX;
-  return thread ? close && active : close || working || leads;
+  return thread ? close || talking : close || (working && busy) || leads;
 }
 
 /**

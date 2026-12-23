@@ -22,9 +22,9 @@ test('the Plain rendering keeps the thread text that says they float above the s
   assert.match(TEXTS.fr['net.lg_g5'], /au-dessus de leurs sessions/);
 });
 
-test('the city shows its own thread text, not the Plain one', () => {
-  assert.equal(threadsLegendKey(VILLE), 'net.lg_g5_city');
-  assert.notEqual(threadsLegendKey(VILLE), threadsLegendKey(EPURE));
+test('the city explains nothing: neither its threads nor its columns', () => {
+  assert.equal(threadsLegendKey(VILLE), null);
+  assert.equal(columnLegendKey(VILLE), null);
 });
 
 test('a rendering without the g5 layout shows no thread line', () => {
@@ -35,11 +35,9 @@ test('the forest, which draws no thread yet, shows no thread line', () => {
   // the forest is the city's flags plus `forest` (network-render-views.js)
   const FORET = { ...VILLE, forest: true };
   assert.equal(threadsLegendKey(FORET), null);
-  assert.equal(threadsLegendKey(VILLE), 'net.lg_g5_city', 'the city keeps its line');
 });
 
 test('the column line says what a column means in each rendering', () => {
-  assert.equal(columnLegendKey(VILLE), 'net.lg_col_work');
   assert.equal(columnLegendKey(EPURE), 'net.lg_col_ctx');
   assert.equal(columnLegendKey(SANS_G5), 'net.lg_size_msgs');
 });
@@ -52,8 +50,7 @@ test('the forest has its own column line: its height is time, not work', () => {
 });
 
 test('every key the choice can return exists in both languages', () => {
-  const keys = [threadsLegendKey(EPURE), threadsLegendKey(VILLE),
-    columnLegendKey(EPURE), columnLegendKey(VILLE), columnLegendKey(SANS_G5),
+  const keys = [threadsLegendKey(EPURE), columnLegendKey(EPURE), columnLegendKey(SANS_G5),
     columnLegendKey({ ...VILLE, forest: true })];
   for (const key of keys) {
     assert.equal(typeof TEXTS.fr[key], 'string', `fr ${key}`);
@@ -61,8 +58,8 @@ test('every key the choice can return exists in both languages', () => {
   }
 });
 
-test('switching Plain to City and back changes the thread text both ways', () => {
+test('switching Plain to City and back hides the thread text and brings it back', () => {
   // the order of the switch in the toolbar: the rendering changes, then the texts are chosen
   const suite = [EPURE, VILLE, EPURE].map((r) => threadsLegendKey(r));
-  assert.deepEqual(suite, ['net.lg_g5', 'net.lg_g5_city', 'net.lg_g5']);
+  assert.deepEqual(suite, ['net.lg_g5', null, 'net.lg_g5']);
 });
