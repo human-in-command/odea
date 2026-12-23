@@ -15,7 +15,17 @@ const REST = 0.22, WORK = 0.9;
 /** The width at rest of the trunk of who launched a team, and of who launched leads. */
 const TRUNKS = [REST, 0.5, 0.62];
 /** How far the glow at the foot of a tree reaches, by the same ranks. */
-const FEET = [45, 120, 170];
+const FEET = [24, 45, 60];
+/** The share of its width an ended stem keeps, against a living one. */
+const SLIM = { alive: 0.9, ended: 0.65 };
+/** The thread from the ground to a young living stem: its width in columns, and its opacity. */
+const THREAD = { width: 0.07, opacity: 0.16 };
+/** A branch of one at work, and of the others: there, without drawing a web. */
+const BRANCH = { works: 0.55, rests: 0.05 };
+/** The glow at the foot of a tree: of one that launched, and of the others. */
+const GLOW = { lead: 0.28, leaf: 0.18 };
+/** The light under a team: with nobody alive, then by its living ones. */
+const GROVE = { out: 0.02, lit: 0.07, more: 0.008, most: 0.13 };
 /** The height of the flat head of an ended stem. */
 const HEAD = 6;
 /** What is left of the opacity of what has ended: it stays, behind what lives. A bright color
@@ -59,30 +69,53 @@ export function forestLots(columns, nowMs, atMs, ink, light = false) {
     const dim = ended < atMs ? ENDED[light ? 'light' : 'dark'] : 1;
     stems.set(sess.code, { ...column, stem, dim });
     const rest = TRUNKS[rank];
-    const width = (/** @type {number} */ share) => wide * (rest + (REST + WORK - rest) * Math.sqrt(share));
+    const slim = SLIM[ended < atMs ? 'ended' : 'alive'];
+    const width = (/** @type {number} */ share) => wide * slim * (rest + (REST + WORK - rest) * Math.sqrt(share));
     for (const s of stem) {
       copies.push({ x, y: s.to * top, z, w: width(s.below), wTop: width(s.above),
         h: (s.to - s.from) * top, color, opacity: (s.lit ? 0.85 : 0.5) * fade * dim, shaded: true });
     }
     const last = stem[stem.length - 1];
     if (!last) continue;
+    // a faint thread down to the ground: the foot of a young living tree is seen
+    if (!(ended < atMs) && stem[0].from > 0.01) copies.push({ x, y: stem[0].from * top, z, w: wide * THREAD.width,
+      h: stem[0].from * top, color, opacity: THREAD.opacity * fade });
     if (ended < atMs) heads.push({ x, y: last.to * top + HEAD, z, w: wide * 1.1, h: HEAD,
       color: color.clone().lerp(ink, HEAD_INK), opacity: HEAD_OPACITY[light ? 'light' : 'dark'] * fade });
     else if (works && fade > 0.5) lights.push({ x, y: last.to * top, z, color });
   }
-  for (const { sess, x, z, rank, top, color, fade, stem, dim } of stems.values()) {
+  for (const { sess, x, z, rank, top, color, fade, works, stem, dim } of stems.values()) {
     const from = stems.get(sess.live_launcher_code);
     const climb = from && forestBranch(stem, from.stem, forestRise(sess.work_half_hours?.length || 0, nowMs));
     if (climb) {
       copies.push({ x, y: climb.to * top, z, w: CITY_WIDTHS[rank] * REST, h: (climb.to - climb.from) * top,
-        bx: from.x - x, bz: from.z - z, color, opacity: 0.6 * Math.min(fade, from.fade) * dim });
+        bx: from.x - x, bz: from.z - z, color, opacity: BRANCH[works ? 'works' : 'rests'] * Math.min(fade, from.fade) * dim });
     } else if (stem.length && (stem[0].from < 0.002 || rank)) {
       // planted: a glow at its foot, fainter when the stem starts above the ground
       feet.push({ x, z, size: FEET[rank], color,
-        strength: (rank ? 0.5 : 0.3) * fade * dim * (stem[0].from < 0.002 ? 1 : 0.45) });
+        strength: GLOW[rank ? 'lead' : 'leaf'] * fade * dim * (stem[0].from < 0.002 ? 1 : 0.45) });
     }
   }
-  return { copies, lights, heads, feet };
+  const alive = new Set([...stems.values()].filter((s) => s.stem.length && !(endOf(s.sess) < atMs)).map((s) => s.id));
+  return { copies, lights, heads, feet, alive };
+}
+
+/**
+ * The soft light under each team, in the color of its project, nearly out where nobody lives.
+ *
+ * @param {(Island & {repo: string, groves?: {x: number, z: number, r: number, ids: string[]}[]})[]} islands
+ * @param {Set<string>} alive the ids of the sessions alive at the instant shown
+ */
+export function groveLights(islands, alive) {
+  /** @type {{repo: string, x: number, z: number, r: number, strength: number}[]} */ const out = [];
+  for (const island of islands) {
+    for (const g of island.groves || []) {
+      const living = g.ids.filter((id) => alive.has(id)).length;
+      out.push({ repo: island.repo, x: island.x + g.x, z: island.z + g.z, r: g.r,
+        strength: living ? Math.min(GROVE.most, GROVE.lit + GROVE.more * living) : GROVE.out });
+    }
+  }
+  return out;
 }
 
 /**

@@ -1,8 +1,8 @@
 /*
  * Odea v2 — the user's interface, network-forest-marks.js:
  * what ties each tree of the forest to its ground and tells who works: the lights at the top
- * of the stems at work, the glow at the foot of the stems that have no branch, and one ring per
- * project at the height of the instant shown, and the scale of hours left of the projects. None
+ * of the stems at work, the glow at the foot of the stems that have no branch, the soft light
+ * under each team, and the scale of hours left of the projects. None
  * catches the pointer.
  *
  * Native ES module, no build tool; entry point and loading rules: app.js.
@@ -10,14 +10,15 @@
 
 import { releaseLater } from './network-release.js';
 import { paletteScene } from './network-palette.js';
-import { forestPoints, hourMarks, leftReach } from './network-forest-lots-pure.js';
+import { forestPoints, groveLights, hourMarks, leftReach } from './network-forest-lots-pure.js';
 import { fmtHM } from '../core/core.js';
 
 /** The two triangles of a square lying on the ground, by their corners. */
 const SQUARE = [[-1, -1], [-1, 1], [1, 1], [-1, -1], [1, 1], [1, -1]];
-const RING_SIDES = 96;
-/** The rings say « now » above each project without reading as ground of their own. */
-const RING_OPACITY = { dark: 0.24, light: 0.36 };
+/** How far the light of a team spreads, against its radius. */
+const GROVE_SPREAD = 1.15;
+/** The room the scale of hours keeps left of the projects, past the reach of their trees. */
+const SCALE_GAP = 280;
 
 /** A soft round light, drawn once and kept. */
 function glowTexture(/** @type {any} */ g, /** @type {any} */ V) {
@@ -88,23 +89,10 @@ function feetOf(/** @type {any} */ g, /** @type {any} */ V, /** @type {any[]} */
     transparent: true, depthWrite: false, side: V.THREE.DoubleSide }));
 }
 
-/** A ring per project at the height `y`, around its ground. */
-function ringsOf(/** @type {any} */ g, /** @type {any} */ V, /** @type {number} */ y) {
-  /** @type {number[]} */ const positions = [], colors = [];
-  for (const island of g.g5?.iles || []) {
-    const color = new V.THREE.Color(g.repoTints?.get(island.repo) || paletteScene().gris);
-    for (let k = 0; k < RING_SIDES; k++) {
-      for (const at of [k, k + 1]) {
-        const a = at / RING_SIDES * Math.PI * 2;
-        positions.push(island.x + Math.cos(a) * island.R, y, island.z + Math.sin(a) * island.R);
-        colors.push(color.r, color.g, color.b);
-      }
-    }
-  }
-  if (!positions.length) return null;
-  return new V.THREE.LineSegments(bufferOf(V, positions, colors),
-    new V.THREE.LineBasicMaterial({ vertexColors: true, transparent: true,
-      opacity: paletteScene().clair ? RING_OPACITY.light : RING_OPACITY.dark, depthWrite: false }));
+/** The lights under the teams (`groveLights`), lying on the ground. */
+function groveOf(/** @type {any} */ g, /** @type {any} */ V, /** @type {Set<string>} */ alive) {
+  return feetOf(g, V, groveLights(g.g5?.iles || [], alive).map((l) => ({ x: l.x, z: l.z, size: l.r * GROVE_SPREAD,
+    strength: l.strength, color: new V.THREE.Color(g.repoTints?.get(l.repo) || paletteScene().gris) })));
 }
 
 /** Which way is right on the ground, seen from the camera. */
@@ -183,7 +171,7 @@ function scaleOf(/** @type {any} */ V, /** @type {{full: number, at: number, spa
 export function turnScale(/** @type {any} */ g) {
   const group = g.columnLots?.get('scale')?.objects[0];
   if (!group) return;
-  const right = rightOf(g.G.camera()), far = leftReach(g.g5?.iles || [], right) + 90;
+  const right = rightOf(g.G.camera()), far = leftReach(g.g5?.iles || [], right) + SCALE_GAP;
   group.position.set(-right.x * far, 0, -right.z * far);
   group.rotation.y = Math.atan2(-right.z, right.x);
 }
@@ -202,13 +190,13 @@ export function free(/** @type {any} */ scene, /** @type {any} */ object) {
  * (`graph.columnLots`), which discard them when the rendering leaves the city.
  *
  * @param {any} g @param {any} V @param {any} scene
- * @param {{lights: any[], feet: any[], full: number, at: number, span: number}|null} grown what the stems gave; null: none
+ * @param {{lights: any[], feet: any[], alive: Set<string>, full: number, at: number, span: number}|null} grown what the stems gave; null: none
  */
 export function drawForestMarks(g, V, scene, grown) {
   const made = {
     lights: grown && lightsOf(g, V, grown.lights),
     feet: grown && feetOf(g, V, grown.feet),
-    rings: grown && ringsOf(g, V, grown.full),
+    groves: grown && groveOf(g, V, grown.alive),
     scale: grown && scaleOf(V, grown),
   };
   for (const [kind, object] of Object.entries(made)) {

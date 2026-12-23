@@ -134,6 +134,9 @@ export function keepPlaces(kept, ended = false) {
   endedKept = ended;
 }
 
+/** The whole period of a replay slice taken at its start, up to the present instant. */
+const upToNow = (/** @type {any} */ start) => ({ debutMs: start.debutMs, finMs: now() });
+
 /**
  * @param {Record<string, any> | null | undefined} w
  * @returns {Record<string, any> | null | undefined}
@@ -157,12 +160,28 @@ export function sceneWindow(w) {
     workScene = key;
     const slice = /** @type {null | undefined} */ (/** @type {unknown} */ (replaySlice(w, cut, now())));
     const start = /** @type {any} */ (replaySlice(w, 0, now()));
-    const present = (endedKept || (placesKept && slice)) && start ? { debutMs: start.debutMs, finMs: now() } : slice;
+    const present = (endedKept || (placesKept && slice)) && start ? upToNow(start) : slice;
     // a session kept as at work stays, whatever became of its threads
     const staying = endedKept ? new Set(((w && w.sessions) || []).map((/** @type {any} */ s) => s.code)) : inWork;
     sceneOut = w ? shrinkWindow(withoutClosedThreads(withoutTerminated(w, /** @type {any} */ (present)), staying, slice)) : /** @type {null | undefined} */ (w);
   }
   return sceneOut;
+}
+
+/**
+ * Every session of the period, whatever the view draws of them: the ones that take a seat in
+ * the city and the forest, so that the first view opened decides nothing.
+ *
+ * @param {Record<string, any> | null | undefined} w
+ * @returns {any[]}
+ */
+export function periodSessions(w) {
+  if (!w) return [];
+  const slice = /** @type {any} */ (replaySlice(w, replayCut(), now()));
+  const start = /** @type {any} */ (replaySlice(w, 0, now()));
+  const present = start ? upToNow(start) : slice;
+  const all = new Set((w.sessions || []).map((/** @type {any} */ s) => s.code));
+  return shrinkWindow(withoutClosedThreads(withoutTerminated(w, present), all, slice))?.sessions || [];
 }
 
 /**

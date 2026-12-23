@@ -2,7 +2,7 @@
 // lights and glows from where the columns stand; the points of its framing and its hours.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { forestLots, forestPoints, hourMarks, leftReach } from '../../../web/js/network/network-forest-lots-pure.js';
+import { forestLots, forestPoints, hourMarks, leftReach, groveLights } from '../../../web/js/network/network-forest-lots-pure.js';
 import { FOREST_SCALE_ROOM } from '../../../web/js/network/network-forest-pure.js';
 
 const half = 30 * 60 * 1000, now = 100 * half + half - 1;
@@ -34,13 +34,24 @@ test('what has ended stays behind what lives', () => {
   assert.ok(over.heads[0].opacity < 0.85, 'its head is fainter than a stem at work');
 });
 
+test('the light of a team grows with its living members, and is nearly out without one', () => {
+  const islands = [{ repo: 'p', x: 100, z: -20, R: 300, groves: [{ x: 5, z: 6, r: 40, ids: ['a', 'b'] }, { x: 0, z: 0, r: 30, ids: ['c'] }] }];
+  const [lit, out] = groveLights(islands, new Set(['a', 'b']));
+  assert.deepEqual([lit.x, lit.z, lit.r, lit.repo], [105, -14, 40, 'p']);
+  assert.ok(lit.strength > 3 * out.strength && out.strength > 0);
+});
+
 test('a session started by another has a branch from its stem, and no glow', () => {
   const made = forestLots([column('a'), column('b', { x: 40, fade: 0.5 },
     { live_launcher_code: 'a', started_at: new Date(99 * half).toISOString(), work_half_hours: [0, 0, 0, 900] })],
   now, now, color);
   const branch = made.copies.find((c) => c.bx !== undefined);
   assert.equal(branch.bx, -40);
-  assert.ok(Math.abs(branch.opacity - 0.3) < 1e-9, 'as faint as the fainter of the two');
+  assert.ok(Math.abs(branch.opacity - 0.025) < 1e-9, 'barely there at rest, and as faint as the fainter of the two');
+  const busy = forestLots([column('a'), column('b', { x: 40, fade: 0.5, works: true },
+    { live_launcher_code: 'a', started_at: new Date(99 * half).toISOString(), work_half_hours: [0, 0, 0, 900] })],
+  now, now, color).copies.find((c) => c.bx !== undefined);
+  assert.ok(Math.abs(busy.opacity - 0.275) < 1e-9, 'clear while its session works');
   assert.equal(made.feet.length, 1);
 });
 

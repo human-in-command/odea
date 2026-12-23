@@ -10,7 +10,7 @@
  *
  * @typedef {typeof G5} Measures
  * @typedef {Measures & {city?: boolean, memoire?: Memory|null, now?: number|null, tighten?: boolean,
- *   glideMs?: number|null}} Settings
+ *   glideMs?: number|null, seats?: Map<string, import('./network-city-places-pure.js').Ground>}} Settings
  *
  * @typedef {{id?: string, handle?: string, name?: string}} Peer
  * @typedef {{id: number, name?: string, peers?: Peer[]}} Team
@@ -24,7 +24,7 @@
  * @typedef {{id: string, invite?: boolean, teammate?: boolean, peerName?: string|null,
  *   fils?: string[]}} EntryHuman
  * @typedef {{sessions?: EntrySession[], fils?: EntryThread[], humains?: EntryHuman[],
- *   sharing?: Sharing|null}} Entry
+ *   sharing?: Sharing|null, unseen?: EntrySession[]}} Entry
  *
  * @typedef {{id: string, started: number|null, chain: string|null, repo: string, travaille: boolean,
  *   pct: number|null|undefined, isMine: boolean, ownerName: string|null, lentTeam: number|null,
@@ -38,7 +38,8 @@
  *   extPs: SeatedSession[], r: number, x: number, z: number}} PlacedThread
  *
  * @typedef {{repo: string, x: number, z: number, R: number, m: SeatedSession[], travail: number,
- *   ghost?: boolean, fade?: number}} Island
+ *   ghost?: boolean, fade?: number,
+ *   groves?: {x: number, z: number, r: number, ids: string[]}[]}} Island
  *
  * @typedef {{x: number, z: number, R: number, fade?: number, ids?: string}} IslandPlace
  * @typedef {{lx: number, lz: number, repo?: string}} SessionPlace
