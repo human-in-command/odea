@@ -52,6 +52,11 @@ func (s *Service) launchMatchExplicitToolAndProject(ctx context.Context, actor d
 				s.notifyLaunchRefusal(ctx, rc, sel, ref)
 				return launchProjectResult{}, ref
 			}
+			if missingSubscriptionInstallation(prepared.rawTool, prepared.normalizedTool, snap.declared, snap.choices) != nil {
+				ref := domain.MissingSubscriptionRefusal(sel.Tool, mach.Name)
+				s.notifyLaunchRefusal(ctx, rc, sel, ref)
+				return launchProjectResult{}, ref
+			}
 			why := fmt.Sprintf("Tool %q is not served by machine %q (no available tools).", sel.Tool, mach.Name)
 			whatToDo := fmt.Sprintf("Verify tool installations and exclusions on machine %q.", mach.Name)
 			if len(snap.availableTools) > 0 {

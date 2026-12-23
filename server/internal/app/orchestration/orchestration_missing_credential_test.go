@@ -137,3 +137,28 @@ func TestMarshalInstallationCapsWithCredentialState(t *testing.T) {
 		t.Fatalf("keyless caps = (%s, %v), want {}", string(b), err)
 	}
 }
+
+func TestMissingSubscriptionInstallationOnlyForCredentialGap(t *testing.T) {
+	accID := int64(7)
+	missing := domain.Installation{Tool: "claude-code", Capabilities: []byte(`{"credential_missing":true}`)}
+	bound := domain.Installation{Tool: "claude-code", ToolAccountID: &accID, Capabilities: []byte(`{"credential_missing":true}`)}
+	plain := domain.Installation{Tool: "opencode"}
+
+	if got := missingSubscriptionInstallation("claude-code", "claude-code", []domain.Installation{missing}, nil); got == nil {
+		t.Fatal("claude-code without subscription must be named as missing subscription")
+	}
+	if got := missingSubscriptionInstallation("claude-code", "claude-code", []domain.Installation{bound, plain}, nil); got != nil {
+		t.Fatal("a bound subscription must not be reported as missing")
+	}
+	if got := missingSubscriptionInstallation("opencode", "opencode", []domain.Installation{missing}, nil); got != nil {
+		t.Fatal("a tool other than the requested one must not match")
+	}
+}
+
+func TestMissingSubscriptionInstallationSkipsExcludedTool(t *testing.T) {
+	missing := domain.Installation{Tool: "claude-code", Capabilities: []byte(`{"credential_missing":true}`)}
+	excluded := []domain.InventoryChoice{{Kind: "tool", Key: "claude-code", State: "excluded"}}
+	if got := missingSubscriptionInstallation("claude-code", "claude-code", []domain.Installation{missing}, excluded); got != nil {
+		t.Fatal("an excluded tool with no subscription must keep the owner's decision as its reason, not a subscription one")
+	}
+}
