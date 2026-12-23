@@ -22,6 +22,7 @@ import { canonicalAccountName } from '../plans/account-quota-pure.js';
 import { machineOf } from './network-pure.js';
 
 /** The tint of a subscription, by provider key (`depot-<n>` slot, `compte-<x>`, else neutral). */
+/** @type {Record<string, string>} */
 const TINTS = {
   openrouter: 'depot-4',
   kilo: 'depot-9',
@@ -34,8 +35,18 @@ const TINTS = {
   deepseek: 'depot-5',
   mistral: 'depot-10',
 };
+/**
+ * The fields of a session its bands read.
+ * @typedef {object} BandSession
+ * @property {string|null} [provider]
+ * @property {string|null} [account_label]
+ * @property {string|null} [tool_account_label]
+ * @property {string|null} [agent_handle]
+ */
+
 const NEUTRAL = 'compte-autre';
 // the providers that run on the machine itself: the server says local
+/** @type {Record<string, string>} */
 export const LOCAL = {
   'local': 'Local', 'local-llm': 'Local', 'ollama': 'Ollama', 'lmstudio': 'LM Studio',
   'lm-studio': 'LM Studio', 'vllm': 'vLLM', 'llamacpp': 'llama.cpp',
@@ -57,7 +68,7 @@ function sheetOf(toolKey) {
   const f = TOOLS[toolKey] || null;
   if (!f) return {};
   if (f.provider || f.account !== undefined) return f;
-  const same = (o) => (f.family && o.family === f.family) || (f.icon && o.icon === f.icon);
+  const same = (/** @type {import('../core/tools.js').ToolSheet} */ o) => (f.family && o.family === f.family) || (f.icon && o.icon === f.icon);
   const sibling = Object.values(TOOLS).find((o) => same(o) && (o.provider || o.account !== undefined));
   return sibling ? { provider: sibling.provider, account: sibling.account } : {};
 }
@@ -69,7 +80,7 @@ function sheetOf(toolKey) {
  * account label: the label only names a local account. A tool without account info falls
  * back to its vendor, except a multi-provider tool, which shows "?". The model never
  * decides: a Vibe session on a GLM model draws "Mistral".
- * @param {object} s the session (`provider`, `account_label`, `tool_account_label`)
+ * @param {BandSession|null|undefined} s the session (`provider`, `account_label`, `tool_account_label`)
  * @param {string} toolKey the tool id of the session (`agent_type`)
  * @returns {{text: string, tint: string}|null}
  */
@@ -95,7 +106,7 @@ export function subscriptionOf(s, toolKey) {
 /**
  * The two bands of a session: `lintel` the subscription (null when the tool says it),
  * `plinth` the machine of its handle ("?" without one).
- * @param {object} s @param {string} toolKey
+ * @param {BandSession|null|undefined} s @param {string} toolKey
  * @returns {{lintel: {text: string, tint: string}|null, plinth: {text: string}}}
  */
 export function bandsOf(s, toolKey) {
@@ -109,7 +120,8 @@ export function bandsOf(s, toolKey) {
 /**
  * The color of a band tint in the scene palette: its token key — `depot-<n>` picks the
  * slot, `compte-<x>` the account color, anything else the neutral account color.
- * @param {{depots: string[], comptes: object}} P @param {string} tint @returns {string}
+ * @param {{depots: string[], comptes: {autre: string} & Record<string, string>}} P @param {string} tint
+ * @returns {string}
  */
 export function bandTint(P, tint) {
   if (tint.startsWith('depot-')) return P.depots[Number(tint.slice(6))] || P.comptes.autre;

@@ -12,9 +12,14 @@ import { G5 } from './network-g5-pure.js';
 import { DA } from './network-style.js';
 import { graph } from './network-graph.js';
 
-/** Build the shared geometries from the loaded 3D bundle `V`. */
+const view = /** @type {import('./network-style-3d.js').SceneGraph} */ (/** @type {unknown} */ (graph));   // see `SceneGraph`
+
+/**
+ * Build the shared geometries from the loaded 3D bundle `V`.
+ * @param {import('./network-style-3d.js').Lib3d} V
+ */
 export function buildGeometries(V) {
-  graph.geo = {
+  view.geo = {
     sph: new V.THREE.SphereGeometry(1, 22, 16),
     octa: new V.THREE.OctahedronGeometry(1),
     // The ring of a human: torus at the equator of the sphere, tilted with the group (one
@@ -25,7 +30,7 @@ export function buildGeometries(V) {
     colonne: new V.THREE.CylinderGeometry(G5.rayonColonne, G5.rayonColonne, 1, 6).translate(0, -0.5, 0),
     anneauFil: new V.THREE.TorusGeometry(1, 0.05, 6, 48),
     // the base of a column, a flat square (its texture draws the ring)
-    socle: new V.THREE.PlaneGeometry(G5.rayonColonne * 2 * /** @type {any} */ (DA).socle, G5.rayonColonne * 2 * /** @type {any} */ (DA).socle).rotateX(-Math.PI / 2),
+    socle: new V.THREE.PlaneGeometry(G5.rayonColonne * 2 * DA.socle, G5.rayonColonne * 2 * DA.socle).rotateX(-Math.PI / 2),
     // The orbit of a listening session (Aura rendering).
     orbite: new V.THREE.TorusGeometry(1, 0.018, 6, 96),
     // Hologram rendering: structure of a session, mesh of a human.
@@ -38,15 +43,15 @@ export function buildGeometries(V) {
     colCollar: new V.THREE.TorusGeometry(G5.rayonColonne * 1.28, 0.24, 10, 32).rotateX(-Math.PI / 2),
     colCap: new V.THREE.TorusGeometry(G5.rayonColonne * 1.08, 0.2, 10, 32).rotateX(-Math.PI / 2),
   };
-  graph.octaEdges = new V.THREE.EdgesGeometry(graph.geo.octa);
-  graph.geo.colonneAretes = new V.THREE.EdgesGeometry(graph.geo.colonne);
+  view.octaEdges = new V.THREE.EdgesGeometry(view.geo.octa);
+  view.geo.colonneAretes = new V.THREE.EdgesGeometry(view.geo.colonne);
   // Dashed edges (closed threads) read the distance traveled in a `lineDistance` attribute
   // that only the Line object can compute; the shared geometry does not have it. It is set
   // here, once for all diamonds, like LineSegments.computeLineDistances: cumulative from one
   // segment to the next, so that a dash does not intersect at each corner. Dash sizes follow
   // each one's scale in breathe.
   {
-    const pos = graph.octaEdges.attributes.position;
+    const pos = view.octaEdges.attributes.position;
     const dist = new Float32Array(pos.count);
     const a = new V.THREE.Vector3(), b = new V.THREE.Vector3();
     for (let i = 0; i < pos.count; i += 2) {
@@ -55,7 +60,7 @@ export function buildGeometries(V) {
       dist[i] = i === 0 ? 0 : dist[i - 1];
       dist[i + 1] = dist[i] + a.distanceTo(b);
     }
-    graph.octaEdges.setAttribute('lineDistance',
+    view.octaEdges.setAttribute('lineDistance',
       new V.THREE.BufferAttribute(dist, 1));
   }
 }
