@@ -12,6 +12,7 @@ import { THREAD_LIFT } from './network-city-threads-pure.js';
 import { cityBases, cityStreets } from './network-city-streets-pure.js';
 import { drawStreets } from './network-city-streets.js';
 import { FOREST_HEIGHT } from './network-forest-pure.js';
+import { stemEnd } from './network-forest.js';
 import { G5_CAMERA, GLIDE_STEP_MS, pctOf, repoG5 } from './network-g5-facts.js';
 import { CITY_HEIGHT, CITY_WIDTHS, cityWorkShare } from './network-city-places-pure.js';
 import { GLIDE, columnHead, layoutG5 } from './network-g5-pure.js';
@@ -107,8 +108,8 @@ export function setG5() {
         id: n.id, started: Date.parse(n.sess.started_at) || null, chain: n.sess.chain || null,
         repo: repoG5(n), travaille: past ? past.works : sessionWorks(n.sess),
         // in the city, a column is as tall as the work of the last hour, and stands by its launcher
-        // in the forest every stem reaches the top, where the instant shown is
-      pct: rendered().forest ? 100 : past ? past.pct : city ? cityWorkShare(n.sess.work_half_hours, Date.now()) : pctOf(n.sess),
+        // in the forest a stem reaches the top, where the instant shown is, or stops where it ended
+      pct: rendered().forest ? stemEnd(n.sess) * 100 : past ? past.pct : city ? cityWorkShare(n.sess.work_half_hours, Date.now()) : pctOf(n.sess),
         code: n.sess.code, launcher: n.sess.live_launcher_code,
         isMine: n.sess.is_mine !== false,
         ownerName: n.sess.owner_display_name || null,
@@ -142,6 +143,8 @@ export function setG5() {
   }
   for (const v of graph.tviz.values()) dressThread(v);   // the ring of threads the human writes in
   graph.g5 = d;
+  // where the glide ends, for a framing asked while it runs
+  /** @type {any} */ (graph).g5End = () => (d.gliding ? lay(d.memoire, now + GLIDE.ms) : d);
   updateIslands();
   const centers = new Map(d.iles.map((i) => [i.repo, i]));
   const streets = city && !rendered().forest;   // the forest has branches, not streets
@@ -163,7 +166,7 @@ export function setG5() {
 /** Frames the current layout, where its nodes are going. */
 export function frameLayout(/** @type {number} */ ms) {
   const g = /** @type {any} */ (graph);
-  if (g.g5) frameOn(g.g5, ms);
+  if (g.g5) frameOn(g.g5End ? g.g5End() : g.g5, ms);
 }
 
 /** Lays out again on its own while something glides. */

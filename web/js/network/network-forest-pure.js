@@ -30,12 +30,33 @@ const firstOf = (/** @type {number} */ count, /** @type {number} */ nowMs) =>
   Math.floor(nowMs / HALF_MS) * HALF_MS - (count - 1) * HALF_MS;
 
 /**
+ * The time a stem shows: eight hours, or the period when it is shorter.
+ *
+ * @param {number} count the half hours of the series @param {number} nowMs
+ */
+export function forestSpan(count, nowMs) {
+  return Math.min(FOREST_SHOWN_MS, nowMs - firstOf(Math.max(1, count), nowMs));
+}
+
+/**
+ * Where a stem stops in the time shown, as a fraction of it: 1 at the top for a session alive
+ * at the instant shown, 0 for one that ended under the ground.
+ *
+ * @param {number} endedMs NaN or Infinity while alive
+ * @param {number} atMs the instant shown at the top @param {number} span
+ */
+export function forestEnd(endedMs, atMs, span) {
+  if (!(endedMs < atMs)) return 1;
+  return Math.max(0, 1 - (atMs - endedMs) / span);
+}
+
+/**
  * The height a branch climbs, as a fraction of the time shown.
  *
  * @param {number} count the half hours of the series @param {number} nowMs
  */
 export function forestRise(count, nowMs) {
-  return RISE_MS / Math.min(FOREST_SHOWN_MS, nowMs - firstOf(Math.max(1, count), nowMs));
+  return RISE_MS / forestSpan(count, nowMs);
 }
 
 /**

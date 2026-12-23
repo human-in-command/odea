@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { forestBranch, forestRise, forestStem } from '../../../web/js/network/network-forest-pure.js';
+import { forestBranch, forestEnd, forestRise, forestSpan, forestStem } from '../../../web/js/network/network-forest-pure.js';
 
 const half = 30 * 60 * 1000, now = 100 * half + half;
 // four half hours, the last one ending now
@@ -57,5 +57,15 @@ test('a branch climbs from the launcher stem to where the stem it started begins
   assert.equal(climb.to, child[0].from);
   assert.ok(Math.abs(climb.to - climb.from - rise) < 1e-9 && rise > 0 && rise < 0.2);
   assert.equal(forestBranch(launcher, child, rise), null, 'born at the ground: no branch');
+});
+
+test('a stem stops where its session ended, at the instant shown', () => {
+  const day = 8 * 36e5;
+  assert.equal(forestSpan(48, now), day);
+  assert.equal(forestSpan(4, at), at - 97 * half);
+  assert.equal(forestEnd(Infinity, now, day), 1);
+  assert.equal(forestEnd(now - day / 4, now, day), 0.75);
+  assert.equal(forestEnd(now - 2 * day, now, day), 0);
+  assert.equal(forestEnd(now - day / 4, now - day / 2, day), 1, 'not ended yet at a replayed instant');
 });
 

@@ -119,18 +119,19 @@ let workScene = '';
 let sceneOut = null;
 
 let placesKept = false;
-let endedSinceMs = 0;
+let endedKept = false;
 
 /**
  * Whether the rendering keeps its places over the whole period: a replay then draws every
  * session of the period at every instant, and only what they wear changes.
  *
  * @param {boolean} kept
- * @param {number} [sinceMs] how far back ended sessions stay drawn, live too; 0: not at all
+ * @param {boolean} [ended] whether every session of the period stays drawn, live too, the
+ *   ended ones and those of closed threads included: the same places live and in replay
  */
-export function keepPlaces(kept, sinceMs = 0) {
+export function keepPlaces(kept, ended = false) {
   placesKept = kept;
-  endedSinceMs = sinceMs;
+  endedKept = ended;
 }
 
 /**
@@ -148,7 +149,7 @@ export function sceneWindow(w) {
       ))
       .map((/** @type {{ code: string }} */ s) => s.code),
   );
-  const key = [placesKept, endedSinceMs, ...[...inWork].sort()].join(',');
+  const key = [placesKept, endedKept, ...[...inWork].sort()].join(',');
   const cut = replayCut();
   if (w !== sceneSrc || cut !== cutScene || key !== workScene) {
     sceneSrc = /** @type {Record<string, any> | null} */ (w);
@@ -156,9 +157,10 @@ export function sceneWindow(w) {
     workScene = key;
     const slice = /** @type {null | undefined} */ (/** @type {unknown} */ (replaySlice(w, cut, now())));
     const start = /** @type {any} */ (replaySlice(w, 0, now()));
-    const present = endedSinceMs ? { debutMs: now() - endedSinceMs, finMs: now() }
-      : placesKept && slice && start ? { debutMs: start.debutMs, finMs: now() } : slice;
-    sceneOut = w ? shrinkWindow(withoutClosedThreads(withoutTerminated(w, /** @type {any} */ (present)), inWork, slice)) : /** @type {null | undefined} */ (w);
+    const present = (endedKept || (placesKept && slice)) && start ? { debutMs: start.debutMs, finMs: now() } : slice;
+    // a session kept as at work stays, whatever became of its threads
+    const staying = endedKept ? new Set(((w && w.sessions) || []).map((/** @type {any} */ s) => s.code)) : inWork;
+    sceneOut = w ? shrinkWindow(withoutClosedThreads(withoutTerminated(w, /** @type {any} */ (present)), staying, slice)) : /** @type {null | undefined} */ (w);
   }
   return sceneOut;
 }

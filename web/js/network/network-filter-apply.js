@@ -20,6 +20,8 @@ import { linkMaterial } from './network-links.js';
 import { linkShown, passes, sieve, veil } from './network-sieve.js';
 import { rendered } from './network-renders.js';
 import { repoG5 } from './network-g5-facts.js';
+import { stemEnd } from './network-forest.js';
+import { isHibernatedSession } from '../sessions/warm-hibernate-pure.js';
 import { updateIslands } from './network-islands.js';
 
 /** At each frame: who is shown, the numbers of the bar, the fades. */
@@ -31,7 +33,9 @@ export function applySieve(t) {
   const chosen = networkFilter(), active = chosen.size > 0 && !replaying;
   const scheduled = scheduledThreads(graph.sceneThreads), seated = seatedCodes(scheduled);
   const kinds = new Map();
-  for (const n of graph.nodes.values()) if (n.sess) kinds.set(n, filterKinds(n.sess, seated));
+  // the forest keeps ended sessions as stems: the bar counts the living only
+  const gone = (/** @type {any} */ s) => !!rendered().forest && !replaying && s.state === 'ended' && !isHibernatedSession(s);
+  for (const n of graph.nodes.values()) if (n.sess && !gone(n.sess)) kinds.set(n, filterKinds(n.sess, seated));
   const counts = filterCounts([...kinds.values()]);
   // in a replay the city counts those at work then, and shows no session before its birth
   const then = replaying && !!rendered().city;
@@ -66,7 +70,7 @@ export function applySieve(t) {
   // the forest has no thread on the ground yet: threads and their lines leave the view
   if (rendered().forest) {
     sieve.kept = /** @type {any} */ (new Set([...graph.nodes.values()]
-      .filter((/** @type {any} */ n) => !n.fil && (!sieve.kept || /** @type {any} */ (sieve.kept).has(n.id)))
+      .filter((/** @type {any} */ n) => !n.fil && (!n.sess || stemEnd(n.sess) > 0) && (!sieve.kept || /** @type {any} */ (sieve.kept).has(n.id)))
       .map((/** @type {any} */ n) => n.id)));
   }
   const decksSig = decks ? [...decks].sort().join('|') : 'all';

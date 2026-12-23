@@ -104,7 +104,9 @@ function drawLights(g, V, scene, lights) {
   const buffer = new V.THREE.BufferGeometry();
   buffer.setAttribute('position', new V.THREE.BufferAttribute(new Float32Array(lights.flatMap((l) => [l.x, l.y, l.z])), 3));
   buffer.setAttribute('color', new V.THREE.BufferAttribute(new Float32Array(lights.flatMap((l) => [l.color.r, l.color.g, l.color.b])), 3));
-  const points = new V.THREE.Points(buffer, new V.THREE.PointsMaterial({ size: 16, map: glowTexture(g, V),
+  // the size of a point ignores the angle of the camera: it is given back here
+  const size = 100 / Math.tan((g.G.camera().fov || 40) * Math.PI / 360);
+  const points = new V.THREE.Points(buffer, new V.THREE.PointsMaterial({ size, map: glowTexture(g, V),
     vertexColors: true, transparent: true, depthWrite: false }));
   points.raycast = () => {};
   scene.add(points);
@@ -140,6 +142,15 @@ export function drawColumnLots() {
   const grown = forest ? forestCopies(columns, !g.columnLots.has('stems')) : null;
   const stems = grown ? grown.copies : forest ? null : [];
   if (grown || !forest) drawLights(g, V, scene, grown ? grown.lights : []);
+  // closed, unlike the stems: a flat head seen from above is a disc, not a tube
+  if (!g.geo.head) {
+    g.geo.head = new V.THREE.CylinderGeometry(G5.rayonColonne, G5.rayonColonne, 1, 8, 1).translate(0, -0.5, 0);
+  }
+  const heads = grown ? grown.heads : forest ? null : [];
+  if (heads) {
+    draw(g, V, scene, 'heads', g.geo.head, heads, { textured: false,
+      object: (/** @type {any} */ buffer, /** @type {any} */ look) => new V.THREE.Mesh(buffer, new V.THREE.MeshBasicMaterial(look)) });
+  }
   if (stems) {
     // open and untextured: the column's gradient would ring every segment
     if (!g.geo.stem) {
