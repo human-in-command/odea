@@ -2133,6 +2133,10 @@ export interface Apiv3MemorySearchResult {
   author?: string;
   excerpt: string;
   open: string;
+  question?: string;
+  answer?: string;
+  answer_text?: string;
+  automatic?: boolean;
 }
 
 /** Go: odea/shared/apiv3.MergedRepository */
