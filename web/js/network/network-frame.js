@@ -59,8 +59,12 @@ function screenContent(wL, earlyH) {
     }
     return { els, noms: [] };
   }
+  // the city is framed on its projects and the human: guests, teammates and the rings around
+  // stand in what is left, so that the columns read
+  const city = !!rendered().city;
   for (const n of graph.nodes.values()) {
     if (!Number.isFinite(n.x) || !Number.isFinite(n.y) || !Number.isFinite(n.z)) continue;
+    if (city && (n.invite || n.teammate)) continue;
     p.set(n.x, n.y, n.z);
     const dN = Math.max(1, p.distanceTo(cam.position));
     if (p.clone().sub(cam.position).dot(camDir) <= 0) continue;
@@ -77,12 +81,12 @@ function screenContent(wL, earlyH) {
     for (const island of graph.g5.iles) {
       for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; pts.push([island.x + Math.cos(a) * island.R, 0, island.z + Math.sin(a) * island.R]); }
     }
-    if (graph.g5.b2) {
+    if (graph.g5.b2 && !city) {
       const rOrg = graph.g5.b2.orgR;
       for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; pts.push([Math.cos(a) * rOrg, 0, Math.sin(a) * rOrg]); }
     }
     const R = graph.g5.regle, footer = ruleFooter(cam);
-    if (graph.g5.b2) {
+    if (city) { /* no ruler drawn, no organization ring counted */ } else if (graph.g5.b2) {
       pts.push([footer.x - footer.dx * 16, 0, footer.z - footer.dz * 16], [footer.x, R.socle + R.hmax * 1.12, footer.z]);
     } else {
       pts.push([footer.x - footer.dx * 40, 0, footer.z - footer.dz * 40], [footer.x, R.socle + R.hmax * 1.25, footer.z]);
@@ -160,7 +164,7 @@ export function frameView(force, duration) {
     }
   }
   const effW = Math.max(320, wL - dockW);
-  const targetFill = isB2 ? 0.90 : FRAMING.vise;
+  const targetFill = rendered().city && !forest ? FRAMING.city : isB2 ? 0.90 : FRAMING.vise;
   // start: the world box, nodes alone; little data, the graph fills anyway
   let dist = Math.max((maxY - minY) / 2 / tanH * 1.15, (maxX - minX) / 2 / tanH / aspect * 1.15,
                       (maxZ - minZ) * 1.5, 40);
@@ -198,6 +202,7 @@ export function frameView(force, duration) {
     cam.position.copy(departureCam); cam.lookAt(departureTarget); cam.updateMatrixWorld(true);
     return;
   }
+  g.framedDistance = dist;
   // A poisoned camera (NaN) does not repopulate by tween: the tween start is NaN, it would
   // stay. Reset straight, without animation.
   const wild = !Number.isFinite(departureCam.x) || !Number.isFinite(departureCam.y) || !Number.isFinite(departureCam.z);

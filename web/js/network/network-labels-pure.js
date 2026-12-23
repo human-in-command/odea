@@ -23,6 +23,34 @@ export const CITY_CLOSE_PX = 14;
 const CITY_FAR_PX = CITY_CLOSE_PX - 1.5;
 const HEAD_FADE_MS = 200;
 
+/** Coming closer than this share of the framed distance is one notch in: what is near then shows. */
+const ZOOM_NOTCH = 0.85;
+
+/**
+ * Whether the view was brought closer than its framing: the framing alone never counts as
+ * close, however few the sessions it holds.
+ *
+ * @param {number|undefined} framed distance the framing chose @param {number} distance now
+ */
+export function zoomedIn(framed, distance) {
+  return !framed || distance <= framed * ZOOM_NOTCH;
+}
+
+/** The head radius of a session on screen, in px: never under the first, never over the second. */
+export const HEAD_PX = { min: 5, max: 24 };
+
+/**
+ * What to multiply a head by so that it stays within `HEAD_PX` on screen: its badges and
+ * glow follow it, and hide neither columns nor names from close.
+ *
+ * @param {number} radius of the head on screen at its own size, in px
+ * @param {number} [max]
+ */
+export function headScale(radius, max = HEAD_PX.max) {
+  if (radius < HEAD_PX.min) return HEAD_PX.min / radius;
+  return radius > max ? max / radius : 1;
+}
+
 /**
  * Whether a column is seen from close, given whether it was.
  * @param {boolean} was @param {number} radius of its head on screen

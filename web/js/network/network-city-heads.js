@@ -7,7 +7,7 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { headLevel, headNear } from './network-labels-pure.js';
+import { headLevel, headNear, zoomedIn } from './network-labels-pure.js';
 import { graph } from './network-graph.js';
 import { rendered } from './network-renders.js';
 
@@ -43,7 +43,8 @@ export function dressHead(v, headPx, dt) {
   const g = /** @type {any} */ (graph);
   const picked = g.hoverNode === v.n || g.hlNode === v.n
     || (g.sheetSession != null && v.n.sess?.session_id === g.sheetSession);
-  v.headNear = headNear(!!v.headNear, headPx);
+  const distance = g.G.camera().position.distanceTo(g.G.controls().target);
+  v.headNear = zoomedIn(g.framedDistance, distance) && headNear(!!v.headNear, headPx);
   const target = v.headNear || picked ? 1 : 0;
   // a column first seen is dressed as it should be, without a fade
   v.headLevel = v.headLevel === undefined ? target : headLevel(v.headLevel, target, dt);
