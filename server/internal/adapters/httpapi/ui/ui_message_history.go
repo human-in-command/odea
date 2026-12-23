@@ -41,11 +41,13 @@ type historyThread struct {
 
 // MessageHistoryResponse is the payload of GET /api/v3/ui/message-history, messages oldest
 // first. Truncated says older messages or less recently active threads of the period were
-// left out: the older messages are read with until set to the time of the first one.
+// left out. NextUntil is set when older messages were: they are read with until set to it,
+// even when the context filter left this answer empty.
 type MessageHistoryResponse struct {
 	Since     string           `json:"since"`
 	Until     string           `json:"until"`
 	Truncated bool             `json:"truncated"`
+	NextUntil *string          `json:"next_until"`
 	Messages  []historyMessage `json:"messages"`
 	Threads   []historyThread  `json:"threads"`
 }
@@ -121,14 +123,19 @@ func (h *Handler) buildMessageHistory(ctx context.Context, actor domain.Actor, w
 		return MessageHistoryResponse{}, err
 	}
 	truncated := len(messages) > messageHistoryLimit || len(spans) > messageHistorySpans
-	messages = messages[:min(len(messages), messageHistoryLimit)]
+	// Taken before the context filter, which may drop every message of the slice.
+	var nextUntil *string
+	if len(messages) > messageHistoryLimit {
+		messages = messages[:messageHistoryLimit]
+		nextUntil = httpx.PtrOf(messages[len(messages)-1].CreatedAt.UTC().Format(time.RFC3339Nano))
+	}
 	spans = spans[:min(len(spans), messageHistorySpans)]
 	if contextMode != "" && contextMode != domain.SpaceKeyAll {
 		messages, spans = h.filterHistoryByContext(ctx, actor.UserID, messages, spans, contextMode)
 	}
 	out := messageHistoryOf(actor.UserID, messages, spans)
 	out.Since, out.Until = since.Format(time.RFC3339Nano), until.Format(time.RFC3339Nano)
-	out.Truncated = truncated
+	out.Truncated, out.NextUntil = truncated, nextUntil
 	return out, nil
 }
 

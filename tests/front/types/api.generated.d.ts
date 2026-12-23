@@ -9310,6 +9310,7 @@ export interface UiMessageHistoryResponse {
   since: string;
   until: string;
   truncated: boolean;
+  next_until: string | null;
   messages: UiHistoryMessage[] | null;
   threads: UiHistoryThread[] | null;
 }
