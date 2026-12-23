@@ -20,7 +20,7 @@ import { initGraph } from './network-init.js';
 import { rendered } from './network-renders.js';
 import { resumeElectrons } from './network-electrons.js';
 import { sessionTag } from './network-tags.js';
-import { liftSessions, setG5 } from './network-g5.js';
+import { forgetLayout, liftSessions, setG5 } from './network-g5.js';
 import { markThen } from './network-city-places-pure.js';
 import { barRests, canStep, stepValues } from './network-step-pure.js';
 import { replaySlice } from './network-pure.js';
@@ -92,7 +92,7 @@ export function updateGraph(rawOv) {
   countDegrees(B);
   const d = restartEngine(R, B, C);
   if (applyReset) {
-    graph.g5Memory = null;
+    forgetLayout();   // a new period is like a load
     graph.ilesSig = null;
     graph.ilesStyle = null;
     clearTimeout(graph.decayT);

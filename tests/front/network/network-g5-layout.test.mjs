@@ -125,3 +125,20 @@ test('in the city, a ground once placed stays where it is as sessions arrive', (
     assert.ok(Math.hypot(nx - x, nz - z) < 1, `${repo} moved by ${Math.hypot(nx - x, nz - z)}`);
   }
 });
+
+test('the city, which leaves the ended sessions, seats everyone where the forest does', () => {
+  const session = (repo, k, ended) => ({ id: `s:${repo}-${k}`, code: `${repo}-${k}`, chain: `${repo}-${k}`, repo, started: k + 1,
+    launcher: k % 9 ? `${repo}-${k - (k % 9)}` : null, ended });
+  const all = [['a', 40], ['b', 20], ['gone', 6], ['lone', 2]].flatMap(([repo, n]) =>
+    Array.from({ length: n }, (_, k) => session(repo, k, repo === 'gone' || k % 3 === 1)));
+  const lay = (sessions, unseen, seats) => layoutG5({ sessions, unseen, fils: [], humains: [] }, { ...G5, city: true, seats });
+  const forest = lay(all, []);
+  const city = lay(all.filter((s) => !s.ended), all.filter((s) => s.ended));
+  const after = lay(all, [], city.seats);
+  const where = (d) => new Map(d.iles.map((i) => [i.repo, [i.x, i.z, i.R]]));
+  assert.ok(!where(city).has('gone'), 'a project with nothing to draw is not drawn');
+  for (const [repo, at] of where(city)) assert.deepEqual(at, where(forest).get(repo), repo);
+  assert.deepEqual(where(after), where(forest));
+  for (const [id, p] of city.sessions) assert.deepEqual([p.x, p.z], [forest.sessions.get(id).x, forest.sessions.get(id).z], id);
+  for (const [id, p] of after.sessions) assert.deepEqual([p.x, p.z], [forest.sessions.get(id).x, forest.sessions.get(id).z], id);
+});

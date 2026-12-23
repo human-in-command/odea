@@ -20,11 +20,14 @@ import { G5, GLIDE, columnHead, layoutG5 } from './network-g5-pure.js';
 import { REDUCED } from './network-palette.js';
 import { replayCut } from './network-timeline.js';
 import { activeLayers } from './network-links.js';
+import { nodeVisibleUnderLayers } from '../threads/share-pure.js';
 import { current } from '../shell/state.js';
 import { dressThread } from './network-viz.js';
 import { frameView } from './network-frame.js';
 import { graph as sharedGraph } from './network-graph.js';
 import { rendered } from './network-renders.js';
+import { periodSessions } from './network-view-state.js';
+import { sessKey } from './network-facts.js';
 import { sessionWorks } from './network-session-state.js';
 import { updateIslands } from './network-islands.js';
 
@@ -35,7 +38,7 @@ import { updateIslands } from './network-islands.js';
  * @typedef {import('./network-g5-measures-pure.js').EntryThread} EntryThread
  * @typedef {import('./network-g5-measures-pure.js').EntryHuman} EntryHuman
  * @typedef {{sessions: Array<EntrySession & {repo: string}>, fils: EntryThread[], humains: EntryHuman[],
- *   sharing?: Sharing|null}} SceneEntry
+ *   sharing?: Sharing|null, unseen?: EntrySession[]}} SceneEntry
  * @typedef {ReturnType<typeof layoutG5>} Layout
  * @typedef {{graphData: () => {nodes: any[]}, d3ReheatSimulation: () => void}} ForceGraph the part
  * of the 3D library read here; it has no types of its own
@@ -68,6 +71,37 @@ export function liftSessions() {
   const forest = !!rendered().forest;
   stepHeights(graph.aviz.values(), (s) => (forest ? stemEnd(s) * 100 : s.__then?.pct || 0),
     { ...G5, ...cityMeasures() });
+}
+
+/** What the layout reads of a session, drawn or not: who it is and where it sits. */
+function entryOf(/** @type {any} */ n) {
+  const s = n.sess;
+  return { id: n.id, started: Date.parse(s.started_at) || null, chain: s.chain || null, repo: repoG5(n),
+    code: s.code, launcher: s.live_launcher_code, isMine: s.is_mine !== false,
+    liaisonTeams: (s.liaisons || s.liaison || []).map((/** @type {{id: number}} */ t) => t.id) };
+}
+
+/** Forgets the glide memory and the seats: the next layout starts as at a load. */
+export function forgetLayout() {
+  graph.g5Memory = null;
+  graph.seats = undefined;
+}
+
+/**
+ * The sessions of the period the view does not draw, the city leaving the ended ones: they keep
+ * their seat (`periodSessions`).
+ * @param {Set<string>} drawn the ids of the sessions the view draws
+ */
+function unseenSessions(drawn) {
+  const ov = /** @type {any} */ (sharedGraph).rawOv;
+  const layers = activeLayers(ov);
+  /** @type {Map<string, any>} */ const out = new Map();
+  for (const sess of periodSessions(ov?.window)) {
+    const node = { id: sessKey(sess), sess };
+    if (drawn.has(node.id) || out.has(node.id) || (layers && !nodeVisibleUnderLayers(node, layers))) continue;
+    out.set(node.id, entryOf(node));
+  }
+  return [...out.values()];
 }
 
 /**
@@ -137,18 +171,15 @@ export function setG5() {
       const past = replayCut() !== null ? n.sess.__then : null;
       if (past?.works) n.__absent = false;   // at work: never dimmed for having written nothing
       entry.sessions.push({
-        id: n.id, started: Date.parse(n.sess.started_at) || null, chain: n.sess.chain || null,
-        repo: repoG5(n), travaille: past ? past.works : sessionWorks(n.sess),
+        ...entryOf(n), travaille: past ? past.works : sessionWorks(n.sess),
         // in the city, a column is as tall as the work of the last hour, and stands by its launcher
         // in the forest a stem reaches the top, where the instant shown is, or stops where it ended
       pct: rendered().forest ? stemEnd(n.sess) * 100 : past ? past.pct : cityWorkShare(n.sess.work_half_hours, Date.now()),
-        code: n.sess.code, launcher: n.sess.live_launcher_code,
-        isMine: n.sess.is_mine !== false,
         ownerName: n.sess.owner_display_name || null,
-        liaisonTeams: (n.sess.liaisons || n.sess.liaison || []).map((/** @type {{id: number}} */ t) => t.id),
       });
     }
   }
+  entry.unseen = unseenSessions(new Set(entry.sessions.map((s) => s.id)));
   const inReplay = replayCut() !== null;
   const memory = inReplay ? null : graph.g5Memory;
   // the clock drives the glides; a replayed slice is always drawn afresh
@@ -156,7 +187,9 @@ export function setG5() {
   const lay = (/** @type {Settings['memoire']} */ from, /** @type {number|undefined} */ at, tighten = false) => onTheGround(layoutG5(entry, /** @type {any} */ ({ elevation: G5_CAMERA.elevation, memoire: from, now: at, glideMs, tighten, city: true, seats: graph.seats, ...cityMeasures() })));
   const d = lay(memory, inReplay ? undefined : now, !!graph.layersChanged);
   if (!inReplay) graph.g5Memory = d.memoire;
-  graph.seats = d.seats;   // kept while the page is open: a place once taken is never given again
+  // kept while the page is open (a new period starts afresh, `applyReset`); a replay writes
+  // nothing, so that "now" is found again as it was
+  if (!inReplay) graph.seats = d.seats;
   scheduleGlide(d.gliding);
   // sessions left, or a layer changed: the view goes, in the same time, where the scene goes.
   // The camera never moves on its own.

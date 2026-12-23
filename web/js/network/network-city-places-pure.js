@@ -111,6 +111,18 @@ function ground(size, spacing) {
   return cells;
 }
 
+/**
+ * On a full ground, the seats of the sessions gone from the period are given back, the first
+ * seated first, until `room` seats remain. A session still of the period keeps its own.
+ */
+function takeBack(/** @type {Map<string, Seat>} */ seats, /** @type {Set<string>} */ present,
+  /** @type {number} */ room) {
+  for (const name of [...seats.keys()]) {
+    if (seats.size <= room) return;
+    if (!present.has(name)) seats.delete(name);
+  }
+}
+
 /** The size of the ground: the one it had, grown when full; or the one `count` sessions open. */
 function sizeOf(/** @type {number} */ count, /** @type {number|undefined} */ had) {
   if (had) {
@@ -254,6 +266,7 @@ export function seatCity(members, r = G5, kept) {
   setRanks(m, parent);
   /** @type {Map<string, Seat>} */ const seats = new Map(kept?.seats);
   const newcomers = turns.filter((n) => !seats.has(nameOf(n)));
+  if (kept) takeBack(seats, new Set(m.map(nameOf)), Math.floor(kept.size * FULL) - newcomers.length);
   const size = sizeOf(seats.size + newcomers.length, kept?.size);
   const cells = ground(size, spacing);
   const last = cells[cells.length - 1];

@@ -147,3 +147,28 @@ test('a replayed session is unborn before its start, unless its chain had alread
   assert.ok(sessions.every((s) => !('__then' in s)));
 });
 
+
+test('seven days of renewal on a page never reloaded: a full ground takes back the seats of those gone', () => {
+  let live = team('po', 40), now = seat(live);
+  const first = now.R;
+  for (let day = 0; day < 7; day++) {
+    for (let i = 0; i < 40; i++) {
+      live = [live[0], ...live.slice(2), session(`d${day}-${i}`, 'po')];
+      const after = seat(live, now);
+      assert.deepEqual(moved(now, after), [], `day ${day}, ${i}`);
+      now = after;
+    }
+  }
+  assert.ok(now.R < first * 1.35, `the ground grew from ${first} to ${now.R}`);
+});
+
+test('a session of the period keeps its seat on a full ground, ended or not', () => {
+  const sessions = team('po', 12);
+  let now = seat(sessions);
+  const first = now;
+  for (let i = 0; i < 60; i++) {
+    sessions.push(session(`more-${i}`, 'po'));
+    now = seat(sessions, now);
+  }
+  assert.deepEqual(moved(first, now), []);
+});

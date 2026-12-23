@@ -24,7 +24,7 @@
  * @typedef {{id: string, invite?: boolean, teammate?: boolean, peerName?: string|null,
  *   fils?: string[]}} EntryHuman
  * @typedef {{sessions?: EntrySession[], fils?: EntryThread[], humains?: EntryHuman[],
- *   sharing?: Sharing|null}} Entry
+ *   sharing?: Sharing|null, unseen?: EntrySession[]}} Entry
  *
  * @typedef {{id: string, started: number|null, chain: string|null, repo: string, travaille: boolean,
  *   pct: number|null|undefined, isMine: boolean, ownerName: string|null, lentTeam: number|null,
