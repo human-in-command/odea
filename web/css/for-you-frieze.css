@@ -1,0 +1,202 @@
+/* The frieze of "For You" (#1668): on wide screens, the list of questions beside the card.
+   Everything is under `.pt-frise`, which the screen only sets when the width fits both. */
+
+#view-pourtoi:has(> .pt-frise) { max-width: none; }
+
+.pt-layout.pt-frise { display: grid; grid-template-columns: minmax(440px, 700px) minmax(0, 900px);
+  grid-template-rows: auto 1fr; column-gap: clamp(28px, 4vw, 70px); justify-content: center; align-items: start; }
+.pt-frise > .pt-fr-list { grid-column: 1; grid-row: 1 / span 2; }
+.pt-frise > .pt-main { grid-column: 2; grid-row: 1; max-width: none; margin: 0; }
+.pt-frise > .pt-bottom { grid-column: 2; grid-row: 2; min-width: 0; }
+
+/* what the list says already */
+.pt-frise .pt-then-q, .pt-frise .pt-then .pt-kicker, .pt-frise .pt-stacks, .pt-frise .pt-prog,
+.pt-frise .pt-ghost, .pt-frise .pt-hero .pt-ctx, .pt-frise .pt-rest { display: none; }
+
+.pt-frise .pt-h1 { font-family: var(--serif); font-size: 22px; font-weight: 400; letter-spacing: 0; }
+
+/* one line at the top: how many wait, the automatic answers, the time of the read */
+.pt-frise .pt-main { position: relative; }
+.pt-frise .pt-main > .aa { position: absolute; top: 3px; right: 120px; z-index: 3; margin: 0; }
+.pt-frise .pt-main > .aa .aa-btn { background: none; border-color: transparent; }
+
+/* -- the list ---------------------------------------------------------------- */
+.pt-fr-list { position: sticky; top: 0; height: calc(100dvh - 150px); min-height: 420px; overflow-y: auto;
+  overflow-anchor: none; scrollbar-width: thin; scrollbar-color: transparent transparent; outline: none;
+  -webkit-mask-image: linear-gradient(transparent, var(--text) 28px, var(--text) calc(100% - 48px), transparent);
+  mask-image: linear-gradient(transparent, var(--text) 28px, var(--text) calc(100% - 48px), transparent); }
+.pt-fr-list:hover, .pt-fr-list:focus-visible { scrollbar-color: var(--line) transparent; }
+.pt-fr-list:focus-visible { box-shadow: inset 2px 0 0 var(--accent); }
+
+.pt-fr-head { box-sizing: border-box; height: 44px; padding: 16px 0 0 134px; font: italic 400 16px var(--serif); color: var(--muted); }
+
+/* every row has the same height, the open one aside: what rowHeights() says */
+.pt-fr-row { position: relative; box-sizing: border-box; display: grid; grid-template-columns: 66px 56px minmax(0, 1fr);
+  align-items: center; column-gap: 8px; height: 64px; padding-right: 12px; overflow: hidden; cursor: pointer; }
+/* the axis, on which the faces sit */
+.pt-fr-row::before { content: ''; position: absolute; left: 102px; top: 0; bottom: 0; width: 1px; background: var(--line); }
+.pt-fr-time { font: 11px var(--mono); color: var(--faint); text-align: right; }
+.pt-fr-time b { display: block; margin-bottom: 2px; font: italic 400 13px var(--serif); color: var(--muted); }
+.pt-fr-face { position: relative; justify-self: center; display: grid; place-items: center; width: 30px; height: 30px;
+  border-radius: 50%; border: 1px solid var(--line); background: var(--bg); color: var(--text);
+  font: 650 10px var(--mono); outline: 6px solid var(--bg); }
+.pt-fr-row.past.by-auto .pt-fr-face, .pt-fr-row.system .pt-fr-face { border-style: dashed; border-color: var(--muted); }
+.pt-fr-row.past.by-you .pt-fr-face { border-color: var(--or-2); }
+.pt-fr-text { min-width: 0; }
+.pt-fr-q { display: block; font-family: var(--serif); line-height: 1.28; color: var(--text); overflow-wrap: anywhere; }
+.pt-fr-meta { display: block; margin-top: 3px; font-size: 12px; line-height: 1.4; color: var(--faint);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pt-fr-by.by-you { color: var(--or-2); }
+.pt-fr-by.by-auto { color: var(--muted); }
+
+/* the further from the question shown, the quieter: by size and ink, never by opacity */
+.pt-fr-row.step-1 .pt-fr-q { font-size: 19px; }
+.pt-fr-row.step-2 .pt-fr-q { font-size: 17px; color: var(--muted); }
+.pt-fr-row.step-3 .pt-fr-q { font-size: 15px; color: var(--faint); }
+.pt-fr-row:hover .pt-fr-q { color: var(--text-strong); }
+
+.pt-fr-q { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pt-fr-row.step-0 { height: 132px; }
+.pt-fr-row.step-0 .pt-fr-q { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal;
+  font-size: 26px; line-height: 1.18; letter-spacing: -.012em; color: var(--text-strong); }
+.pt-fr-row.step-0 .pt-fr-meta { margin-top: 9px; font-size: 13px; color: var(--muted); }
+.pt-fr-row.step-0 .pt-fr-time { color: var(--text); }
+.pt-fr-row.step-0 .pt-fr-face { width: 52px; height: 52px; font-size: 13px; border-color: var(--text-strong); }
+
+/* -- the card ----------------------------------------------------------------
+   `:root #app` outranks the palette rules that square corners and gild the recommended key. */
+.pt-frise .pt-stack[hidden] { display: none; }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-card.above, :root #app #view-pourtoi .pt-layout.pt-frise .pt-card.pt-fr-past { gap: 16px; padding: 32px 40px 26px; border: 0; border-radius: 22px;
+  background: var(--panel); box-shadow: none; }
+.pt-frise .pt-card::before, .pt-frise .pt-card::after { display: none; }
+.pt-frise .pt-ctitle { margin-block: 8px 14px; font-family: var(--serif); font-size: clamp(27px, 2.1vw, 42px); font-weight: 400;
+  line-height: 1.14; letter-spacing: -.012em; text-wrap: balance; }
+
+/* the choices, one under the other: letter, label over its detail, then the advice and its bar */
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copts { grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 6px; }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt { display: flex; flex-wrap: nowrap; align-items: center; gap: 18px; padding: 15px 20px;
+  border: 1px solid transparent; border-radius: 14px; box-shadow: none;
+  background: color-mix(in srgb, var(--text) 4%, transparent); }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt.reco { background: color-mix(in srgb, var(--text) 9%, transparent); }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt.chosen, :root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt.checked { border-color: var(--or-2); }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt .pt-k { border: 0; border-radius: 6px; background: transparent; color: var(--faint); box-shadow: none; }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt.chosen .pt-k, :root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt.checked .pt-k { color: var(--or-2); }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt-t { flex: 1; min-width: 0; text-align: left; }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt-l { display: block; font-family: var(--serif); font-size: 18px; font-weight: 500; }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt-d { display: block; margin-top: 3px; font-size: 13px; color: var(--faint); }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt .pt-advice { order: 1; flex: none; align-self: center; margin: 0; padding: 0; border: 0; background: none;
+  font: italic 400 14px var(--serif); letter-spacing: 0; text-transform: none; color: var(--text); }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt.reco.reco .pt-k.pt-k.pt-k { border: 0; background: transparent; color: var(--faint);
+  box-shadow: none; }
+.pt-fr-conf { order: 2; flex: none; min-width: 92px; margin-left: auto; font: 12px var(--mono); color: var(--muted);
+  text-align: right; white-space: nowrap; }
+.pt-fr-conf i { --sure: 0%; display: block; height: 2px; margin-top: 7px; border-radius: 2px;
+  background: linear-gradient(90deg, var(--text) var(--sure), color-mix(in srgb, var(--text) 14%, transparent) 0); }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt .pt-advice + .pt-fr-conf { margin-left: 0; }
+
+/* the answer: a bare field, and the ivory pill, the one strong element */
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-reply { align-items: center; margin-top: 10px; padding-top: 16px; border-top: 1px solid var(--line); }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-text { border-color: transparent; background: transparent; box-shadow: none; }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-text:focus { border-bottom-color: var(--muted); }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-reply .btn.primary { align-self: center; min-height: 46px; padding-inline: 32px; border: 0; border-radius: 99px;
+  background: var(--text-strong); color: var(--on-accent); font-weight: 650; box-shadow: none; }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-reply .btn.primary:disabled { opacity: .35; cursor: default; }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-close-note { display: none; }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-card.pt-fr-closing .pt-close-note { display: block; }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-qhead .chip, :root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-qhead .pt-multi-b, :root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-qhead .pt-close { min-height: 28px; padding: 0; border: 0;
+  background: none; box-shadow: none; font-weight: 400; font-size: 12px; color: var(--faint); }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-qhead { gap: 22px; }
+
+/* the actions under the card, as one quiet line */
+.pt-frise .pt-actions { gap: 34px; }
+.pt-layout.pt-frise .pt-actions .pt-circle { display: none; }
+.pt-layout.pt-frise .pt-actions .pt-g { flex-direction: row; font-size: 13px; color: var(--muted); }
+.pt-layout.pt-frise .pt-actions .pt-g:hover { color: var(--text-strong); }
+.pt-layout.pt-frise .pt-actions .pt-g.suiv { color: var(--text-strong); font-weight: 600; }
+
+/* -- the requests of the system: one at a time, where the card is -------------- */
+.pt-frise .pt-steps > :not(.pt-fr-shown), .pt-frise .pt-sides > :not(.pt-fr-shown),
+.pt-frise .pt-main > .pt-assemblages:not(.pt-fr-shown), .pt-frise .pt-main > .pt-pinv-list:not(.pt-fr-shown) { display: none; }
+.pt-frise .pt-ctitle.pt-fr-long { font-size: clamp(22px, 1.5vw, 27px); line-height: 1.25; }
+
+/* -- the threads, without a box: name, last message on two lines, who and when -- */
+.pt-frise .pt-thread { position: relative; gap: 8px; }
+.pt-frise .pt-thread .pt-goal, .pt-frise .pt-thread .pt-fage, .pt-frise .pt-thread .pt-waiting, .pt-frise .pt-thread .pt-x-older { display: none; }
+/* the name never gives way: its line holds it, the dot of what is new and a set pin, nothing else */
+.pt-frise .pt-thread .pt-fsub { flex-wrap: nowrap; height: 28px; }
+.pt-frise .pt-thread .pt-fsubj { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pt-frise .pt-thread .pt-fsub > :not(.pt-fsubj):not(.nouveau):not(.tpin):not(.dz):not(.pt-bgjob-dots) { display: none; }
+.pt-frise .pt-thread .pt-fsub .nouveau { flex: none; box-sizing: border-box; width: 8px; height: 8px; min-width: 0; overflow: hidden; padding: 0;
+  border: 0; border-radius: 50%; background: var(--accent); box-shadow: none; font-size: 0; }
+/* message on two lines, then who and when: the same height for every thread */
+.pt-frise .pt-thread .pt-x { display: flex; flex-direction: column; }
+.pt-frise .pt-thread .pt-xt { order: 1; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+  min-height: 2lh; }
+.pt-frise .pt-thread .pt-x > :not(.pt-xt):not(.pt-xh) { order: 2; }
+.pt-frise .pt-thread .pt-xh { order: 3; height: 24px; margin-top: 4px; overflow: hidden; line-height: 24px; white-space: nowrap; text-overflow: ellipsis; }
+.pt-frise .pt-thread > [role="status"]:empty { margin-top: -8px; }
+.pt-fr-allthreads { margin-top: 18px; }
+
+/* the gestures on one line, as under the card: "Write" first, the shortcuts while there is room,
+   the others behind "+" */
+.pt-frise .pt-thread .pt-fact { display: flex; flex-wrap: nowrap; align-items: center; gap: 10px; height: 24px; margin: 0; }
+.pt-frise .pt-thread .pt-fact > .btn:not(.pt-more) { order: -1; }
+.pt-frise .pt-thread .pt-shortcuts { display: flex; flex: 1 1 0; flex-wrap: wrap; gap: 0 10px; height: 24px; min-width: 0; overflow: hidden; }
+.pt-frise .pt-thread .pt-more, .pt-frise .pt-thread .pt-fact > .tpin { flex: none; }
+/* a shortcut that does not fit whole leaves the line: it is in the "+" menu */
+.pt-frise .pt-thread .pt-shortcuts::before { content: ''; width: 0; height: 24px; margin-right: -10px; }
+:root #app .pt-layout.pt-frise .pt-thread .pt-fact .pt-preset { max-width: none; }
+:root #app .pt-layout.pt-frise .pt-thread .pt-fact > .pt-frev { flex: none; padding: 0; border: 0; background: none; font-size: 11px; white-space: nowrap; }
+:root #app .pt-layout.pt-frise .pt-thread .pt-fact .btn { flex: none; min-height: 24px; height: 24px; padding: 0; border: 0; background: none;
+  box-shadow: none; color: var(--muted); font-size: 12px; font-weight: 500; white-space: nowrap; }
+:root #app .pt-layout.pt-frise .pt-thread .pt-fact .btn:hover { color: var(--text-strong); }
+/* with a pointer or the keyboard they take the place of "who and when"; a touch screen shows both */
+@media (hover: hover) {
+  /* a thread without a message keeps a line for them under its name */
+  :root #app .pt-layout.pt-frise .card.pt-thread:not(:has(.pt-x)) { padding-bottom: 32px; }
+  .pt-frise .pt-thread .pt-fact { position: absolute; left: 0; right: 0; bottom: 0; background: var(--bg); opacity: 0; pointer-events: none; }
+  .pt-frise .pt-thread:hover .pt-fact, .pt-frise .pt-thread:focus-within .pt-fact { opacity: 1; pointer-events: auto; }
+  .pt-frise .pt-thread:has(.pt-fact):hover .pt-xh, .pt-frise .pt-thread:has(.pt-fact):focus-within .pt-xh { visibility: hidden; }
+  /* what a gesture answers is said on that same line */
+  .pt-frise .pt-thread > [role="status"]:not(:empty) { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; background: var(--bg); }
+  /* while writing, the line has its own place above the field, and only this thread grows */
+  .pt-frise .pt-thread:has(.pt-write:not([hidden])) .pt-fact { position: static; opacity: 1; pointer-events: auto; }
+  .pt-frise .pt-thread:has(.pt-write:not([hidden])) .pt-xh { visibility: visible; }
+}
+
+:root #app .pt-layout.pt-frise .pt-threads { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 28px;
+  align-items: start; }
+@media (min-width: 1700px) { :root #app .pt-layout.pt-frise .pt-threads { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+:root #app .pt-layout.pt-frise .card.pt-thread { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; transform: none; }
+:root #app .pt-layout.pt-frise .pt-thread .pt-fsub { border: 0; }
+:root #app .pt-layout.pt-frise .pt-thread::before, :root #app .pt-layout.pt-frise .pt-thread::after { display: none; }
+
+.pt-fr-state { margin: 0; font-size: 13px; color: var(--muted); }
+.pt-fr-state b { color: var(--text); }
+.pt-fr-state.by-you b { color: var(--or-2); }
+
+.pt-fr-choices { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.pt-fr-choices li { display: flex; align-items: center; gap: 14px; padding: 13px 18px; border: 1px solid var(--line);
+  border-radius: 12px; color: var(--faint); }
+.pt-fr-choices li.chosen { color: var(--text-strong); border-color: var(--muted); }
+.pt-fr-choices li.chosen.by-you { border-color: var(--or-2); }
+.pt-fr-picked { margin-left: auto; font: italic 14px var(--serif); color: var(--muted); }
+.pt-fr-words { margin: 0; padding-left: 16px; border-left: 2px solid var(--line); color: var(--text); }
+.pt-fr-corrected { margin: 0; color: var(--text); }
+.pt-fr-open { align-self: flex-start; }
+
+.pt-fr-urgents { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.pt-fr-urgent { padding: 6px 14px; border: 1px solid var(--warn); border-radius: 99px;
+  background: transparent; color: var(--text-strong); font: 600 13px var(--sans); cursor: pointer; }
+.section-title .pt-fr-unpin { text-transform: none; letter-spacing: 0; }
+.pt-fr-unpin { margin-left: auto; padding: 0; border: 0; background: none; color: var(--muted); font: 12px var(--sans);
+  text-decoration: underline; cursor: pointer; }
+
+.pt-fr-failed { grid-column: 1; grid-row: 1; align-self: start; z-index: 2; display: flex; flex-wrap: wrap; align-items: center;
+  gap: 10px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--text); }
+
+.pt-fr-flash { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .pt-fr-row .pt-fr-face, .pt-fr-row .pt-fr-q { transition: color .2s; }
+}

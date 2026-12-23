@@ -63,8 +63,9 @@ export function drawStack(zone) {
   if (ptState.data && !ptState.err) writeLater(laterIds);
   const { toDecide, later: laterList } = stackOrder(aliveOnes, laterIds);
   ptState.order = toDecide.map((q) => q.request_id);
-  ptState.current = currentItem(ptState.order, ptState.current);
-  const here = toDecide.find((q) => q.request_id === ptState.current) || null;
+  const peeked = laterList.find((q) => q.request_id === ptState.peek) || null;
+  ptState.current = peeked ? peeked.request_id : currentItem(ptState.order, ptState.current);
+  const here = peeked || toDecide.find((q) => q.request_id === ptState.current) || null;
   const facts = ptState.done.size;
   const sig = !here ? null : 'deck' in here ? deckSignature(here.deck) : questionSignature(here, goalOf(here.thread_id));
   const action = cardAction(before, here ? { rid: here.request_id, sig } : null);
@@ -136,6 +137,7 @@ export function drawStack(zone) {
   // refusal are drawn after the card (a deck's choices arrive with its answer).
   watchFit(scene, zone);
   fitLater(zone);
+  ptState.callbacks.stackDrawn?.();
 }
 
 /**
@@ -491,6 +493,7 @@ function remindAction(q, zone) {
 function push(direction, zone) {
   const rid = ptState.current;
   if (rid == null) return;
+  ptState.peek = null;
   if (direction === 'tard') {
     writeLater(later(readLater(), rid));
     ptState.current = afterWithdrawal(ptState.order, rid);

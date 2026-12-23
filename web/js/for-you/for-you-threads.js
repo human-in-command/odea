@@ -13,7 +13,7 @@ import { bindMenu } from '../core/menu.js';
 import { PROGRESS_CHECK, placePresets } from '../composer/shortcuts-pure.js';
 import { threadDraft, sectionHeader, unreadThread, keepThread, waitingLine, newPill, pin,
   foldedSection } from '../threads/thread-cards.js';
-import { classifyThreads } from '../threads/thread-sections-pure.js';
+import { classifyThreads, brandOf } from '../threads/thread-sections-pure.js';
 import { openNewThread } from '../participants/participants.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { compareKeys, threadSignature, readableExcerpt, forYouThreadWorking,
@@ -24,6 +24,7 @@ import { forYouPill } from '../wakeups/wakeups-display.js';
 import { t } from '../i18n/i18n.js';
 import { ptState, forYouCorner, excerptAge, excerptAuthor } from './for-you-shared.js';
 import { ptPost } from './for-you-post.js';
+import { FRIEZE_QUERY, shownThreads } from './for-you-frieze-pure.js';
 import { correctionBox } from './auto-answers.js';
 import { automaticExcerpt } from './auto-answers-pure.js';
 
@@ -172,8 +173,17 @@ function presetMenu(ctx) {
     await postFromCard(ctx, p.content, tp('pt.preset_sent'), ctx.forWhom.sel.value);
     more.disabled = false;
   }
+  // beside the frieze the line may have no room for it: the menu always holds it
+  async function askWhereAt() {
+    closePmenu();
+    await postFromCard(ctx, PROGRESS_CHECK, tp('pt.asked_in_thread'));
+  }
   function drawPmenu(/** @type {Preset[]} */ items) {
     clear(pmenu);
+    if (window.matchMedia(FRIEZE_QUERY).matches) {
+      pmenu.appendChild(h('button', { class: 'pt-pitem', type: 'button', role: 'menuitem',
+        text: t('threads.status_prompt'), onclick: askWhereAt }));
+    }
     if (!items.length) {
       // empty list: the only item leads to creation
       pmenu.appendChild(h('button', { class: 'pt-pitem vide', type: 'button', role: 'menuitem',
@@ -233,8 +243,9 @@ function threadActivity(f) {
  * @param {ForYouThread} f
  * @param {ReturnType<typeof threadActivity>} act
  * @param {() => void} open
+ * @param {boolean} wide beside the frieze
  */
-function threadTitle(f, { isWorking, workLabel, isBgJob, bgLabel }, open) {
+function threadTitle(f, { isWorking, workLabel, isBgJob, bgLabel }, open, wide) {
   return h('button', { class: 'pt-fsub', type: 'button', title: tp('pt.open_thread'),
     onclick: (/** @type {Event} */ ev) => { ev.stopPropagation(); open(); } },
   h('span', { class: 'dz actif pt-work-dz', role: 'img', hidden: !isWorking,
@@ -245,8 +256,8 @@ function threadTitle(f, { isWorking, workLabel, isBgJob, bgLabel }, open) {
   h('span', { class: 'pt-fsubj', text: f.subject || tp('pt.thread_num', { id: f.thread_id }) }),
   newPill(f.thread_id, f, true),
   // The pill of the next active wake-up of the thread.
-  forYouPill(f.next_wakeup),
-  pin(f.thread_id, f),
+  wide ? null : forYouPill(f.next_wakeup),
+  wide && !brandOf(f) ? null : pin(f.thread_id, f),
   forYouCorner(f, h('span', { class: 'pt-fage', text: (f.followed ? tp('pt.followed_prefix') : '') + ago(f.last_activity_at) })));
 }
 
@@ -296,6 +307,35 @@ function armOpen(card, open) {
 }
 
 /**
+ * "Where do things stand?" and the user's presets. Beside the frieze they share one line, and
+ * what does not fit whole leaves it for the "+" menu.
+ * @param {boolean} wide
+ * @param {HTMLElement} whereAt
+ * @param {HTMLElement} presets
+ */
+function shortcuts(wide, whereAt, presets) {
+  if (!wide) return [whereAt, presets];
+  const line = h('span', { class: 'pt-shortcuts' }, whereAt, presets);
+  const trim = () => hideWrapped(line);
+  new ResizeObserver(trim).observe(line);
+  new MutationObserver(trim).observe(presets, { childList: true });
+  return line;
+}
+
+/**
+ * A shortcut wrapped off the line is clipped, yet the keyboard would still reach it: hidden for
+ * good until there is room again.
+ * @param {HTMLElement} line
+ */
+function hideWrapped(line) {
+  const { height, bottom } = line.getBoundingClientRect();
+  if (!height) return; // not drawn
+  for (const button of /** @type {NodeListOf<HTMLElement>} */ (line.querySelectorAll('button'))) {
+    button.style.visibility = button.getBoundingClientRect().top < bottom - 2 ? '' : 'hidden';
+  }
+}
+
+/**
  * A thread of "For You": subject, goal, last message, freshness; "Where do things stand?"
  * in one click (wakes participants), "Write" for a free message ("To" also designates the
  * concerned agent); "+" posts a ready preset, and the menu leads to their management. The
@@ -305,6 +345,9 @@ function armOpen(card, open) {
  * @returns {HTMLElement}
  */
 function ptThread(f) {
+  const wide = window.matchMedia(FRIEZE_QUERY).matches;
+  const wake = wide ? forYouPill(f.next_wakeup) : null;
+  const loosePin = wide && !brandOf(f) ? pin(f.thread_id, f) : null;
   // No action row where the user does not take part in the thread: they join it from the
   // thread itself, as its page offers.
   const takesPart = forYouThreadTakesPart(f);
@@ -319,7 +362,7 @@ function ptThread(f) {
   const act = threadActivity(f);
   const card = h('div', { class: 'card pt-thread' + (act.isWorking ? ' is-working' : '') + (act.isBgJob ? ' is-bg-job' : ''), role: 'link', tabindex: 0,
     dataset: { tid: String(f.thread_id) } },
-    threadTitle(f, act, open),
+    threadTitle(f, act, open, wide),
     // A "Waiting" thread says what for and since when.
     waitingLine(f, 'pt-waiting'),
     f.goal ? h('div', { class: 'pt-goal' }, h('span', { class: 'k', text: tp('pt.goal') }), f.goal)
@@ -328,7 +371,7 @@ function ptThread(f) {
     // The "Open thread" button is gone: the card opens. A thread the user does not take
     // part in (only followed, or between agents) has no action row. The presets menu lives
     // in the row: anchor of the floating panel, out of the flow.
-    takesPart ? h('div', { class: 'pt-fact' }, whereAt, buttons, write, more, pmenu) : null,
+    takesPart ? h('div', { class: 'pt-fact' }, shortcuts(wide, whereAt, buttons), write, more, pmenu, wake, loosePin) : null,
     box, panel, ctx.status);
   armOpen(card, open);
   card.__serverWorking = act.wInfo.active;
@@ -388,10 +431,20 @@ export function ptThreadsReplies(bottom, data) {
     bottom.appendChild(h('div', { class: 'empty', text: tp('pt.no_thread') }));
     return;
   }
+  const sections = classifyThreads(data.threads, { nowMs: now(), takesPart: (/** @type {ForYouThread} */ f) => forYouThreadTakesPart(f),
+    isUnread: (/** @type {ForYouThread} */ f) => unreadThread(f.thread_id, f) });
+  // beside the frieze: a few threads, and a way to the others
+  if (window.matchMedia(FRIEZE_QUERY).matches) {
+    const few = shownThreads(/** @type {ForYouThread[]} */ (data.threads), (/** @type {ForYouThread} */ f) => brandOf(f) === 'epingle',
+      (/** @type {ForYouThread} */ f) => forYouThreadTakesPart(f));
+    bottom.appendChild(h('div', { class: 'pt-threads' }, few.map((f) => cards.get(f.thread_id))));
+    bottom.appendChild(h('button', { class: 'link pt-fr-allthreads', type: 'button', text: tp('frise.all_threads'),
+      onclick: () => navigate('/threads') }));
+    return;
+  }
   // the same arrangement as the thread column (drawSections): a thread the user does not
   // take part in, followed or between agents, goes under "Between agents"
-  for (const s of classifyThreads(data.threads, { nowMs: now(), takesPart: (/** @type {ForYouThread} */ f) => forYouThreadTakesPart(f),
-    isUnread: (/** @type {ForYouThread} */ f) => unreadThread(f.thread_id, f) })) {
+  for (const s of sections) {
     bottom.appendChild(sectionHeader(s, 'pourtoi', () => ptState.callbacks.redrawThreads(true)));
     if (foldedSection(s, 'pourtoi')) continue;
     const grid = h('div', { class: 'pt-threads' });

@@ -47,6 +47,7 @@ import { newcomerGuide } from '../threads/newcomer-guide.js';
 import { PROGRESS_CHECK, ptQuestion } from './for-you-questions.js';
 import { ptThreadsReplies } from './for-you-threads.js';
 import { afterStack, drawStack } from './for-you-stack.js';
+import { followPile, forgetFrieze, mountFrieze, refreshFrieze, wholeTitle, WIDE } from './for-you-frieze.js';
 import { deckEntries, plainDecks } from './for-you-deck-pure.js';
 import {
   ptAlertsContext, updateForYouGauges, ptAssemblages, ptCompactions, ptDisconnections, ptHandoff,
@@ -127,6 +128,7 @@ function ptWithdrawnHere(rid, /** @type {number | string} */ doneKey = rid) {
 function ptUpdateOnPlace() {
   const el = $('#view-pourtoi');
   if (!ptData) return;
+  refreshFrieze();
   const fr = $('.pt-fresh', el);
   if (fr) {
     fr.classList.toggle('err', !!ptState.err);
@@ -141,7 +143,7 @@ function ptUpdateOnPlace() {
   const { nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur } = waitingCounts(ptData,
     ptRemaining() + deckEntries(ptData).length);
   const nlc = awaitingClickCount(ptData.launch_consents || []);
-  if (title) title.textContent = forYouTitle(nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nlc);
+  if (title) title.textContent = wholeTitle(forYouTitle(nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nlc), nq);
   const ctx = $('.pt-ctx', el);
   if (ctx) ctx.textContent = heroSentence(nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nlc);
   for (const inv of ptData.pending_agent_invites || []) {
@@ -245,6 +247,7 @@ export async function refreshForYou(navigation, options, ready) {
     return;
   }
   if (!ptBusy(navigation)) renderForYou(navigation === true);
+  else ptUpdateOnPlace(); // the list and the count say what arrived while the redraw waits
 }
 
 /**
@@ -258,6 +261,7 @@ export function forgetForYou() {
   ptState.readAt = null;
   ptState.sigRendered = null;
   ptState.threadsEls.clear();
+  forgetFrieze();
   clear($('#view-pourtoi'));
 }
 
@@ -344,7 +348,7 @@ function renderForYou(/** @type {boolean} */ navigation) {
   el.appendChild(h('div', { class: 'pt-layout' + (nq ? ' with-q' : '') }, main, bottom));
 
   // Nothing waits and the guide is open: the welcome takes the place of "Nothing waiting for you".
-  let heroTitle = forYouTitle(nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nlc);
+  let heroTitle = wholeTitle(forYouTitle(nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nlc), nq);
   let heroLine = heroSentence(nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nlc);
   if (data.guide && heroTitle === t('pt.nothing')) {
     heroTitle = tp('guide.title', { nom: welcomeName(getCurrentUser()) });
@@ -412,6 +416,7 @@ function renderForYou(/** @type {boolean} */ navigation) {
     h('span', { class: 'pt-rest-chevron', 'aria-hidden': 'true', text: '›' })), steps);
   }
   ptThreadsReplies(bottom, data);
+  mountFrieze(/** @type {HTMLElement} */ (main.parentElement), navigation);
   if (here != null) scrolls.scrollTop = here;
   if (anchor) anchor();
 }
@@ -438,10 +443,16 @@ Object.assign(ptState.callbacks, {
   redrawThreads,
   ptQuestion,
   ptPost,
+  stackDrawn: followPile,
+  redraw: () => renderForYou(false),
 });
+
+// Across the width that fits the frieze, the screen is drawn the other way.
+WIDE.addEventListener('change', () => {
+  ptState.threadsEls.clear(); if (current === 'pourtoi' && ptData) renderForYou(true); });
 
 // The Work / Personal switches changed: the project alerts are read and filtered again.
 // A filter change brings the other context's questions at once: that read stays quiet.
-addEventListener('odea:context-filter', () => { ptState.first = true; ptState.stale = true; refreshForYou('geste'); });
+addEventListener('odea:context-filter', () => { forgetFrieze(); ptState.first = true; ptState.stale = true; refreshForYou('geste'); });
 addEventListener('odea:spaces-loaded', refreshForYouSpaceBadges);
 addEventListener('odea:lang', refreshForYouSpaceBadges);
