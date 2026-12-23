@@ -13,9 +13,10 @@
 import { hasFilters, pruneFilters } from '../core/filter-bar-pure.js';
 import { API_VIEWS, DEFAULT_VIEW, VIEW_KEYS, isAgentNote, isDraftDocument, isReading, viewState } from './all-documents-basics-pure.js';
 
+import { documentDims } from './all-documents-groups-pure.js';
+
 /** @typedef {import('./all-documents-basics-pure.js').DocItem} DocItem */
 /** @typedef {import('./all-documents-basics-pure.js').ViewInput} ViewInput */
-import { documentDims } from './all-documents-groups-pure.js';
 
 export { whatsNewLabel } from './documents-pure.js';
 
@@ -81,12 +82,11 @@ export function viewPath(view, page) {
   return `/api/v3/ui/documents?${q}`;
 }
 
+// The badge path: the new ones for the human (`comptes.nouveaux` of the server).
+export const BADGE_PATH = '/api/v3/ui/documents?view=for_me&limit=1';
 /**
  * The badge of the Documents tab: the new ones for the human (neither notes nor modified:
  * `comptes.nouveaux` of the server).
- */
-export const BADGE_PATH = '/api/v3/ui/documents?view=for_me&limit=1';
-/**
  * @param {{ counts?: unknown } | null | undefined} page
  */
 export function badge(page) {
