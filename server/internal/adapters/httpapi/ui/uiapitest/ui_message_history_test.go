@@ -84,6 +84,34 @@ func TestUIMessageHistoryRightsPG17(t *testing.T) {
 		}
 	}
 
+	measure := func(agentID int64, code string, tokens int) {
+		session := one(`INSERT INTO sessions (agent_id, code, role, adapter, wake_mode, started_at, last_seen_at)
+			VALUES ($1, $2, 'worker', 'claude', 'push', $3, $3) RETURNING id`, agentID, code, now)
+		if _, err := h.Pool.Exec(ctx, `INSERT INTO activity_minutes (session_id, minute, prompt_tokens_per_call)
+			VALUES ($1, $2, $3)`, session, now.Add(-10*time.Minute).Truncate(time.Minute), tokens); err != nil {
+			t.Fatalf("seed activity: %v", err)
+		}
+	}
+	measure(viewerAgent, "hmine", 1200)
+	measure(agent, "hthem", 3400)
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodGet, "/api/v3/ui/message-history?with_context=true", nil, h.OpHeaders)
+	testhttp.MustStatus(t, resp, raw, http.StatusOK)
+	var withContext struct {
+		Context struct {
+			Sessions []struct {
+				SessionCode string  `json:"session_code"`
+				Tokens      []int64 `json:"tokens"`
+			} `json:"sessions"`
+		} `json:"context"`
+	}
+	if err := json.Unmarshal(raw, &withContext); err != nil {
+		t.Fatalf("decode history context: %v", err)
+	}
+	if got := withContext.Context.Sessions; len(got) != 1 || got[0].SessionCode != "hmine" ||
+		len(got[0].Tokens) != 1 || got[0].Tokens[0] != 1200 {
+		t.Fatalf("context = %+v, want the viewer's session only", got)
+	}
+
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodGet, "/api/v3/ui/message-history?window_h=25", nil, h.OpHeaders)
 	if resp.StatusCode < 400 || resp.StatusCode >= 500 {
 		t.Fatalf("window_h=25: %d %s", resp.StatusCode, raw)

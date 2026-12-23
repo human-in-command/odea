@@ -46,6 +46,10 @@ func (s *stubUIOverviewThreadsRepo) ListThreadSpans(context.Context, int64, time
 	return []uiports.UIThreadSpanRow{{ThreadID: 11}}, nil
 }
 
+func (s *stubUIOverviewThreadsRepo) ListContextPoints(context.Context, int64, time.Time, time.Time, time.Duration) ([]uiports.UIContextPointRow, error) {
+	return nil, nil
+}
+
 func (s *stubUIOverviewThreadsRepo) ListOverviewThreadLast3(context.Context, []int64) ([]uiports.UIOverviewLast3Row, error) {
 	return s.last3, nil
 }

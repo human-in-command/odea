@@ -20,6 +20,7 @@ const (
 	messageHistoryMaxHours = 24
 	messageHistoryLimit    = 5000
 	messageHistorySpans    = 1000
+	messageHistoryStep     = 5 * time.Minute
 )
 
 type historyMessage struct {
@@ -39,10 +40,26 @@ type historyThread struct {
 	ClosedAt *string `json:"closed_at"`
 }
 
+// historyContext is the context of the viewer's own sessions on a grid of StepS seconds
+// starting at Since.
+type historyContext struct {
+	Since    string                  `json:"since"`
+	StepS    int                     `json:"step_s"`
+	Sessions []historySessionContext `json:"sessions"`
+}
+
+// historySessionContext holds the measured steps of one session: Tokens[i] is the prompt
+// size at step Slots[i]. A step or a session without a measure is absent, never zero.
+type historySessionContext struct {
+	SessionCode string  `json:"session_code"`
+	Slots       []int   `json:"slots"`
+	Tokens      []int64 `json:"tokens"`
+}
+
 // MessageHistoryResponse is the payload of GET /api/v3/ui/message-history, messages oldest
 // first. Truncated says older messages or less recently active threads of the period were
 // left out. NextUntil is set when older messages were: they are read with until set to it,
-// even when the context filter left this answer empty.
+// even when the context filter left this answer empty. Context is null unless asked for.
 type MessageHistoryResponse struct {
 	Since     string           `json:"since"`
 	Until     string           `json:"until"`
@@ -50,6 +67,7 @@ type MessageHistoryResponse struct {
 	NextUntil *string          `json:"next_until"`
 	Messages  []historyMessage `json:"messages"`
 	Threads   []historyThread  `json:"threads"`
+	Context   *historyContext  `json:"context"`
 }
 
 func (h *Handler) handleUIMessageHistory(w http.ResponseWriter, r *http.Request) {
@@ -86,6 +104,9 @@ func (h *Handler) handleUIMessageHistory(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	payload, err := h.buildMessageHistory(r.Context(), actor, windowH, until, contextMode)
+	if err == nil && httpx.QueryBool(r, "with_context") {
+		payload.Context, err = h.buildHistoryContext(r.Context(), actor.UserID, until.Add(-time.Duration(windowH)*time.Hour), until, contextMode)
+	}
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -137,6 +158,44 @@ func (h *Handler) buildMessageHistory(ctx context.Context, actor domain.Actor, w
 	out.Since, out.Until = since.Format(time.RFC3339Nano), until.Format(time.RFC3339Nano)
 	out.Truncated, out.NextUntil = truncated, nextUntil
 	return out, nil
+}
+
+// buildHistoryContext reads the context of the period. The grid starts on a whole step, so
+// that slices of the period share it.
+func (h *Handler) buildHistoryContext(ctx context.Context, userID int64, since, until time.Time, contextMode string) (*historyContext, error) {
+	from := since.Truncate(messageHistoryStep)
+	points, err := h.deps.UI.ListContextPoints(ctx, userID, from, until, messageHistoryStep)
+	if err != nil {
+		return nil, err
+	}
+	if contextMode != "" && contextMode != domain.SpaceKeyAll {
+		ids := make([]int64, 0, len(points))
+		for _, p := range points {
+			ids = append(ids, p.SessionID)
+		}
+		spaces := h.LoadSessionSpaces(ctx, userID, slices.Compact(ids))
+		points = slices.DeleteFunc(points, func(p uiports.UIContextPointRow) bool {
+			return !domain.SpaceSetVisible(spaces[p.SessionID], contextMode)
+		})
+	}
+	return historyContextOf(from, points), nil
+}
+
+// historyContextOf groups the points, ordered by session then step, by session.
+func historyContextOf(from time.Time, points []uiports.UIContextPointRow) *historyContext {
+	out := &historyContext{
+		Since:    from.Format(time.RFC3339),
+		StepS:    int(messageHistoryStep / time.Second),
+		Sessions: []historySessionContext{},
+	}
+	for _, p := range points {
+		if n := len(out.Sessions); n == 0 || out.Sessions[n-1].SessionCode != p.SessionCode {
+			out.Sessions = append(out.Sessions, historySessionContext{SessionCode: p.SessionCode})
+		}
+		last := &out.Sessions[len(out.Sessions)-1]
+		last.Slots, last.Tokens = append(last.Slots, p.Slot), append(last.Tokens, p.Tokens)
+	}
+	return out
 }
 
 // filterHistoryByContext drops the messages and threads of the other context.

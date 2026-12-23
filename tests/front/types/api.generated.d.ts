@@ -8986,6 +8986,13 @@ export interface UiHandoffNoteResponse {
   deposited_at: string | null;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/ui.historyContext */
+export interface UiHistoryContext {
+  since: string;
+  step_s: number;
+  sessions: UiHistorySessionContext[] | null;
+}
+
 /** Go: odea/server/internal/adapters/httpapi/ui.historyMessage */
 export interface UiHistoryMessage {
   id: number;
@@ -8994,6 +9001,13 @@ export interface UiHistoryMessage {
   author_code: string | null;
   author_human: boolean;
   reader_codes: string[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.historySessionContext */
+export interface UiHistorySessionContext {
+  session_code: string;
+  slots: number[] | null;
+  tokens: number[] | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.historyThread */
@@ -9313,6 +9327,7 @@ export interface UiMessageHistoryResponse {
   next_until: string | null;
   messages: UiHistoryMessage[] | null;
   threads: UiHistoryThread[] | null;
+  context: UiHistoryContext | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.MessageThreadResponse */

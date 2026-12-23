@@ -141,6 +141,14 @@ type UIThreadSpanRow struct {
 	ClosedAt *time.Time
 }
 
+// UIContextPointRow is the last prompt size one session measured in one step of the grid.
+type UIContextPointRow struct {
+	SessionID   int64
+	SessionCode string
+	Slot        int
+	Tokens      int64
+}
+
 // UIOverviewThreadsRepository reads thread and message batch projections for the Network overview.
 type UIOverviewThreadsRepository interface {
 	ListOverviewThreads(ctx context.Context, userID int64, windowStart time.Time, allTime bool) ([]UIOverviewThreadRow, error)
@@ -148,6 +156,7 @@ type UIOverviewThreadsRepository interface {
 	ListOverviewThreadLast3(ctx context.Context, threadIDs []int64) ([]UIOverviewLast3Row, error)
 	ListMessageHistory(ctx context.Context, userID int64, since, until time.Time, limit int) ([]UIHistoryMessageRow, error)
 	ListThreadSpans(ctx context.Context, userID int64, since, until time.Time, limit int) ([]UIThreadSpanRow, error)
+	ListContextPoints(ctx context.Context, userID int64, from, until time.Time, step time.Duration) ([]UIContextPointRow, error)
 }
 
 // UIOverviewThreadMeta bundles, by thread ID, the per-thread overview reads that
