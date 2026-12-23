@@ -22,17 +22,16 @@ type forYouLoginJSON struct {
 }
 
 // ForYouFactorChangeJSON is an unseen change of sign-in method: a passkey added
-// or removed.
+// or removed, or the personal code changed. The screen writes the sentence.
 type ForYouFactorChangeJSON struct {
-	Action  string                `json:"action"`
-	At      string                `json:"at"`
-	Browser *string               `json:"browser"`
-	ID      int64                 `json:"id"`
-	IP      *string               `json:"ip"`
-	Kind    domain.AuthFactorKind `json:"kind"`
-	Label   *string               `json:"label"`
-	Origin  *string               `json:"origin"`
-	Text    string                `json:"text"`
+	Action  domain.AuthFactorAction `json:"action"`
+	At      string                  `json:"at"`
+	Browser *string                 `json:"browser"`
+	ID      int64                   `json:"id"`
+	IP      *string                 `json:"ip"`
+	Kind    domain.AuthFactorKind   `json:"kind"`
+	Label   *string                 `json:"label"`
+	Origin  *string                 `json:"origin"`
 }
 
 // mapForYouNewLogins maps unseen sign-ins from a new address.
@@ -53,7 +52,7 @@ func mapForYouNewLogins(rows []uiports.UIForYouLoginRow) []forYouLoginJSON {
 	return out
 }
 
-// mapForYouFactorChanges maps unseen passkey additions and removals.
+// mapForYouFactorChanges maps unseen changes of sign-in method.
 func mapForYouFactorChanges(rows []uiports.UIForYouFactorChangeRow) []ForYouFactorChangeJSON {
 	out := make([]ForYouFactorChangeJSON, 0, len(rows))
 	for _, row := range rows {
@@ -66,23 +65,7 @@ func mapForYouFactorChanges(rows []uiports.UIForYouFactorChangeRow) []ForYouFact
 			Kind:    row.Kind,
 			Label:   httpx.OptionalString(row.Label),
 			Origin:  httpx.OptionalString(row.Origin),
-			Text:    factorChangeText(row.Action, row.Label),
 		})
 	}
 	return out
-}
-
-// factorChangeText words a passkey change for the card.
-func factorChangeText(action, label string) string {
-	text := "Sign-in method changed"
-	switch action {
-	case "added", "ajout":
-		text = "Passkey added"
-	case "removed", "retrait":
-		text = "Passkey removed"
-	}
-	if label != "" {
-		text += " (" + label + ")"
-	}
-	return text
 }

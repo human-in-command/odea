@@ -302,6 +302,24 @@ func AllAuthFactorKinds() []AuthFactorKind {
 // Valid reports whether k is one of the closed list.
 func (k AuthFactorKind) Valid() bool { return inList(k, AllAuthFactorKinds()) }
 
+// AuthFactorAction is what happened to an authentication factor.
+type AuthFactorAction string
+
+// Auth factor actions.
+const (
+	AuthFactorActionAdded   AuthFactorAction = "added"
+	AuthFactorActionRemoved AuthFactorAction = "removed"
+	AuthFactorActionChanged AuthFactorAction = "changed"
+)
+
+// AllAuthFactorActions returns every auth factor action.
+func AllAuthFactorActions() []AuthFactorAction {
+	return []AuthFactorAction{AuthFactorActionAdded, AuthFactorActionRemoved, AuthFactorActionChanged}
+}
+
+// Valid reports whether a is one of the closed list.
+func (a AuthFactorAction) Valid() bool { return inList(a, AllAuthFactorActions()) }
+
 // InviteStatus aliases apiv3.InviteStatus so domain, httpapi, and connector
 // share the closed list defined once in shared/apiv3.
 type InviteStatus = apiv3.InviteStatus

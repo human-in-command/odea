@@ -13,10 +13,10 @@ import { current } from '../shell/state.js';
 import { ALERT_THRESHOLD } from '../sessions/sessions-pure.js';
 import { alertText } from '../admin/logins-pure.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
-import { enrollmentReminder, enrollmentText } from './for-you-pure.js';
+import { enrollmentReminder, enrollmentText, factorLine } from './for-you-pure.js';
 import { t } from '../i18n/i18n.js';
 import { doIcon, doQuestionAuthor, measuredSessionName, ptState } from './for-you-shared.js';
-import { factorText } from './for-you-governance.js';
+import { factorReminder, factorText } from './for-you-governance.js';
 
 /** @typedef {import('./for-you-sections-pure.js').ForYouData} ForYouData */
 
@@ -96,8 +96,8 @@ export function alertsPills(data, alertsCtx) {
   }
   for (const a of data.factor_changes || []) {
     const b = h('button', { class: 'pt-pill warn', type: 'button',
-      title: `${factorText(a)} — ${tp('pt.factor_reminder')}` },
-      doIcon('alerte'), a.text, h('span', { class: 'pt-pill-m', text: t('pt.thats_me') }));
+      title: `${factorText(a)} — ${factorReminder(a)}` },
+      doIcon('alerte'), factorLine(a), h('span', { class: 'pt-pill-m', text: t('pt.thats_me') }));
     b.onclick = async () => {
       b.disabled = true;
       try {
