@@ -305,6 +305,7 @@ EXPECTED = [
     ("POST", r"/api/v3/ui/projects/\d+/mandate", 403, 1, 1),  # agent mandate
     ("GET", r"/api/v3/threads/\d+/sheets", 403, 0, 1),  # guest, sheets
     ("POST", r"/api/v3/threads/\d+/sessions", 409, 1, 1),  # max level without the human
+    ("POST", r"/api/v3/threads/\d+/messages", 409, 1, 1),  # question before --confirm
 ]
 
 counts = [0] * len(EXPECTED)

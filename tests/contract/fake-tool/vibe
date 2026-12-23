@@ -4,7 +4,8 @@
 # the real tool. A turn obeys the markers written in its prompt, from a closed
 # list, through the real `odea` command:
 #   E2E-DO:write:<thread>:<word>   posts "reply:<word>" in the thread
-#   E2E-DO:ask:<thread>:<word>     asks the human of the thread a question
+#   E2E-DO:ask:<thread>:<word>     asks the human of the thread a question, then
+#                                  confirms it stands on its own when told to
 # and, when its prompt asks for a handoff, deposits a handoff note.
 set -u
 
@@ -49,8 +50,14 @@ while IFS=: read -r _ verb thread word; do
         printf 'reply:%s' "${word}" | odea write "${thread}" >>"${log}" 2>&1
         ;;
     ask)
-        printf 'The end-to-end scenario needs one choice (%s): keep going or stop. Keeping going runs its last steps; stopping ends the test. Nothing else changes.' "${word}" |
-            odea ask "${thread}" --option "A - keep going" --option "B - stop here" --recommend 1 >>"${log}" 2>&1
+        question="The end-to-end scenario needs one choice (${word}): keep going or stop. Keeping going runs its last steps; stopping ends the test. Nothing else changes."
+        ask=(odea ask "${thread}" --option "A - keep going" --option "B - stop here" --recommend 1)
+        answer="$("${ask[@]}" <<<"${question}" 2>&1)"
+        printf '%s\n' "${answer}" >>"${log}"
+        # The text above needs nothing from the thread: confirm it as it is.
+        if [[ "${answer}" == *self_contained_confirmation_required* ]]; then
+            "${ask[@]}" --confirm <<<"${question}" >>"${log}" 2>&1
+        fi
         ;;
     esac
 done < <(grep -oE 'E2E-DO:(write|ask):[0-9]+:[a-z0-9-]+' <<<"${prompt}")

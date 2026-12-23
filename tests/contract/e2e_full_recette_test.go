@@ -330,7 +330,6 @@ func TestE2EFullRecette(t *testing.T) {
 		}
 
 		// Post 15 messages and verify ?limit=5 returns the LAST 5 in chronological order.
-		var lastMsgID int64
 		for i := 1; i <= 15; i++ {
 			rPost := c.do(t, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID),
 				c.authSession(agent.IDStr),
@@ -340,12 +339,6 @@ func TestE2EFullRecette(t *testing.T) {
 			)
 			if rPost.Status != http.StatusOK && rPost.Status != http.StatusCreated {
 				t.Fatalf("post msg %d: status=%d body=%s", i, rPost.Status, string(rPost.Body))
-			}
-			pm := rPost.JSONMap(t)
-			if msgObj, ok := pm["message"].(map[string]any); ok {
-				lastMsgID = mustInt64(t, msgObj, "id")
-			} else if _, ok := pm["id"]; ok {
-				lastMsgID = mustInt64(t, pm, "id")
 			}
 		}
 
@@ -414,10 +407,12 @@ func TestE2EFullRecette(t *testing.T) {
 		}
 
 		// Nothing delivers the thread to this session: it reads before writing again.
-		catchUp := func() {
-			c.do(t, http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages", threadID),
+		catchUp := func() []any {
+			r := c.do(t, http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages", threadID),
 				c.authSession(agent.IDStr),
-			).RequireStatus(t, http.StatusOK)
+			)
+			r.RequireStatus(t, http.StatusOK)
+			return extractListField(t, r.JSONMap(t), "items")
 		}
 		catchUp()
 
@@ -447,11 +442,21 @@ func TestE2EFullRecette(t *testing.T) {
 			withJSON(t, map[string]any{"reason": "No longer needed"}),
 		)
 		rCloseQ.RequireStatus(t, http.StatusOK)
-		catchUp()
 
-		// Emoji reaction on last message.
+		// A reaction applies to another participant's message: the answer.
+		var answerID int64
+		for _, raw := range catchUp() {
+			m := raw.(map[string]any)
+			if content, _ := m["content"].(string); strings.Contains(content, "Approved in recette") {
+				answerID = mustInt64(t, m, "id")
+			}
+		}
+		if answerID == 0 {
+			t.Fatalf("the human's answer is not in thread %d", threadID)
+		}
+
 		rReact := c.do(t, http.MethodPut,
-			fmt.Sprintf("/api/v3/threads/%d/messages/%d/reactions/%s", threadID, lastMsgID, url.PathEscape("👍")),
+			fmt.Sprintf("/api/v3/threads/%d/messages/%d/reactions/%s", threadID, answerID, url.PathEscape("👍")),
 			c.authSession(agent.IDStr),
 		)
 		if rReact.Status != http.StatusOK && rReact.Status != http.StatusCreated && rReact.Status != http.StatusNoContent {
@@ -1442,22 +1447,11 @@ func TestE2EFullRecette(t *testing.T) {
 		}
 
 		// 7f. Reconnect flow.
-		var connMachineID int64
-		rMachines := c.do(t, http.MethodGet, "/api/v3/machines", c.authOperator(t))
-		rMachines.RequireStatus(t, http.StatusOK)
-		for _, raw := range extractListField(t, rMachines.JSONMap(t), "machines") {
-			if m, ok := raw.(map[string]any); ok && m["machine"] == connMachine {
-				connMachineID = mustInt64(t, m, "id")
-			}
-		}
-		if connMachineID == 0 {
-			t.Fatalf("machine %q not listed: %s", connMachine, string(rMachines.Body))
-		}
 		rStartReconn := c.do(t, http.MethodPost, "/api/v3/ui/reconnect",
 			c.authOperator(t),
 			withJSON(t, map[string]any{
-				"machine_id": connMachineID,
-				"tool":       "gemini",
+				"machine": connMachine,
+				"tool":    "claude-code",
 			}),
 		)
 		if rStartReconn.Status != http.StatusOK && rStartReconn.Status != http.StatusCreated {
