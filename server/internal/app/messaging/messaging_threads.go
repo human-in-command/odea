@@ -140,10 +140,10 @@ func (s *Service) createThreadInTx(ctx context.Context, actor domain.Actor, in C
 		if err != nil {
 			return err
 		}
-		if err := s.addCreateThreadParticipants(txCtx, thread, creator, targets, now); err != nil {
+		if err := s.addCreateThreadParticipants(txCtx, thread, creator, targets, now, !in.WithoutMe); err != nil {
 			return err
 		}
-		sysMsg, err := s.openCreateThreadSystemMessage(txCtx, thread, creator, now)
+		sysMsg, err := s.openCreateThreadSystemMessage(txCtx, thread, creator, now, in.WithoutMe)
 		if err != nil {
 			return err
 		}
@@ -178,7 +178,8 @@ func (s *Service) finishCreateThreadInTx(txCtx context.Context, actor domain.Act
 		mid := lastDocMsgID
 		thread.LastMessageID = &mid
 	}
-	if creator.sessionID == nil {
+	if creator.sessionID == nil || in.WithoutMe {
+		// Opened for others, the creator is not in the thread: it has no receipt there.
 		return thread, nil
 	}
 	if err := s.stores.Receipts.UpsertThreadReceipt(txCtx, domain.ThreadReceipt{
@@ -249,7 +250,11 @@ func (s *Service) resolveCreateThreadTargets(txCtx context.Context, actor domain
 		seenKey[k] = struct{}{}
 		targets = append(targets, target)
 	}
-	if actor.Kind != domain.ActorOperator && len(targets)+1 < 2 {
+	if in.WithoutMe {
+		if ref := domain.ValidateOpenWithoutMe(true, len(targets)); ref != nil {
+			return nil, ref
+		}
+	} else if actor.Kind != domain.ActorOperator && len(targets)+1 < 2 {
 		return nil, domain.InvalidInput(
 			apiv3.CodeNotEnoughParticipants,
 			"A thread requires at least two participants.",
@@ -260,19 +265,22 @@ func (s *Service) resolveCreateThreadTargets(txCtx context.Context, actor domain
 	return targets, nil
 }
 
-// addCreateThreadParticipants adds the creator (as creator) and the invited
-// targets (as members, with an invitation breadcrumb each).
-func (s *Service) addCreateThreadParticipants(txCtx context.Context, thread domain.Thread, creator resolvedActorIdentity, targets []resolvedTarget, now time.Time) error {
-	if _, _, err := s.stores.ParticipantWrites.AddParticipant(txCtx, domain.ThreadParticipant{
-		ThreadID:  thread.ID,
-		AgentID:   creator.agentID,
-		SessionID: creator.sessionID,
-		Role:      string(domain.ParticipantRoleCreator),
-		JoinedAt:  now,
-		AddedBy:   &creator.agentID,
-		ReadsFrom: 0,
-	}); err != nil {
-		return err
+// addCreateThreadParticipants adds the creator (as creator, unless it opens the
+// thread for others) and the invited targets (as members, with an invitation
+// breadcrumb each).
+func (s *Service) addCreateThreadParticipants(txCtx context.Context, thread domain.Thread, creator resolvedActorIdentity, targets []resolvedTarget, now time.Time, creatorEnters bool) error {
+	if creatorEnters {
+		if _, _, err := s.stores.ParticipantWrites.AddParticipant(txCtx, domain.ThreadParticipant{
+			ThreadID:  thread.ID,
+			AgentID:   creator.agentID,
+			SessionID: creator.sessionID,
+			Role:      string(domain.ParticipantRoleCreator),
+			JoinedAt:  now,
+			AddedBy:   &creator.agentID,
+			ReadsFrom: 0,
+		}); err != nil {
+			return err
+		}
 	}
 	for _, t := range targets {
 		if _, _, err := s.stores.ParticipantWrites.AddParticipant(txCtx, domain.ThreadParticipant{
@@ -303,8 +311,8 @@ func (s *Service) addCreateThreadParticipants(txCtx context.Context, thread doma
 }
 
 // openCreateThreadSystemMessage posts the thread-opened system message.
-func (s *Service) openCreateThreadSystemMessage(txCtx context.Context, thread domain.Thread, creator resolvedActorIdentity, now time.Time) (domain.Message, error) {
-	event, eventData, err := domain.EncodeEventFields(domain.OpenedEvent{Actor: domain.AgentEventActor(creator.handle)})
+func (s *Service) openCreateThreadSystemMessage(txCtx context.Context, thread domain.Thread, creator resolvedActorIdentity, now time.Time, outside bool) (domain.Message, error) {
+	event, eventData, err := domain.EncodeEventFields(domain.OpenedEvent{Actor: domain.AgentEventActor(creator.handle), Outside: outside})
 	if err != nil {
 		return domain.Message{}, err
 	}

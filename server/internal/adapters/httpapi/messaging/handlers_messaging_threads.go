@@ -188,6 +188,7 @@ func (h *Handler) handleCreateThread(w http.ResponseWriter, r *http.Request) {
 		DocIDs       []int64           `json:"doc_ids"`
 		DocReadOnly  bool              `json:"doc_readonly"`
 		ReadOnly     bool              `json:"readonly"`
+		WithoutMe    bool              `json:"without_me"`
 	}
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
@@ -203,6 +204,7 @@ func (h *Handler) handleCreateThread(w http.ResponseWriter, r *http.Request) {
 		HumanQuote:   body.HumanQuote,
 		DocIDs:       body.DocIDs,
 		DocReadOnly:  body.DocReadOnly || body.ReadOnly,
+		WithoutMe:    body.WithoutMe,
 	})
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
