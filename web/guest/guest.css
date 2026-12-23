@@ -1,3 +1,6 @@
+/* The hidden attribute always hides: an author rule such as #guest-compose textarea { display: block }
+   must not show a hidden writing area (#1741, end-to-end read_ask). */
+[hidden] { display: none !important; }
 :root { --fond: #f6f5f1; --carte: #fff; --ink: #1d1d1b; --soft: #6b6a66; --trait: #dedcd5;
   --prim: #2d5bd7; --prim-ink: #fff; --invite: #8a4b00; --err: #b3261e; color-scheme: light dark; }
 @media (prefers-color-scheme: dark) {
