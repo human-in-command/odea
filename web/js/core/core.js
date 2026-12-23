@@ -194,7 +194,11 @@ function localRefusal() {
  *   | 'GET /api/v3/ui/silent-sessions' | 'POST /api/v3/ui/answer'
  *   | 'POST /api/v3/ui/machines/choices' | 'POST /api/v3/ui/message'
  *   | 'POST /api/v3/ui/reconnects' | 'POST /api/v3/ui/remind' | 'GET /api/v3/ui/availabilities'
- *   | 'GET /api/v3/ui/spaces' | 'GET /api/v3/ui/logins'} TypedRoute
+ *   | 'GET /api/v3/ui/spaces' | 'GET /api/v3/ui/logins'
+ *   | 'GET /api/v3/ui/recent' | 'GET /api/v3/ui/documents' | 'GET /api/v3/ui/auth-factors'
+ *   | 'GET /api/v3/admin/overview' | 'GET /api/v3/admin/machines'
+ *   | 'GET /api/v3/admin/telemetry/functional' | 'POST /api/v3/ui/account/code'
+ *   | 'POST /api/v3/ui/passkeys/options' | 'POST /api/v3/ui/passkeys/register'} TypedRoute
  */
 
 /**

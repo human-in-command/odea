@@ -21,6 +21,8 @@ import { measureRenderedView } from '../core/telemetry.js';
 
 const POLL_DELAY = { delayMs: POLL_DELAY_MS };
 
+/** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
+
 /** @typedef {typeof import('../network/network-scene.js')} SceneModule */
 /** @typedef {typeof import('../network/network-pure.js')} NetPureModule */
 /** @typedef {typeof import('../documents/documents-screen.js')} DocsModule */
@@ -150,10 +152,10 @@ export function hasNetworkGraph() {
 export async function followNetworkActivity(onActivityRev) {
   if (!hasNetworkGraph() || !netPureMod || !sceneMod) return;
   const reading = netPureMod.prepareReading(networkReading, Date.now());
-  /** @type {unknown} */
+  /** @type {Reply<'GET /api/v3/ui/recent'>} */
   let r;
   try {
-    r = await api('GET', '/api/v3/ui/recent?' + reading.params.join('&'), undefined, POLL_DELAY);
+    r = await api('GET', `/api/v3/ui/recent?${reading.params.join('&')}`, undefined, POLL_DELAY);
   } catch (e) { return; }
   // An empty answer is ignored (#2020): the next read starts again from the same point.
   if (!isRecentReadingAnswer(r)) return;
@@ -197,6 +199,8 @@ function loadDocuments(full, opts) {
     if (!documentsP) {
       documentsP = import('../documents/all-documents.js').then((m) => {
         clear(el);
+        // lire and envoyer take a path the documents module builds: api() has no route key for it,
+        // so their answers stay untyped here; the documents module types them.
         documentsView = m.mount(el, {
           lire: (/** @type {string} */ filePath, /** @type {ReadOptions} */ options) => api('GET', filePath, undefined, options),
           envoyer: (/** @type {string} */ filePath, /** @type {unknown} */ body) => api('POST', filePath, body),
