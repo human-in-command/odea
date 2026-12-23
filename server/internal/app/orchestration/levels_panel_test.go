@@ -171,32 +171,30 @@ func TestLevelsPanelAccountBillingTier(t *testing.T) {
 	}
 }
 
-// The panel follows the weights, and a subscription without a reading keeps its line.
-func TestLevelsPanelAccountsFollowWeights(t *testing.T) {
+// The panel orders subscriptions by pace, and one without a reading keeps its line.
+func TestLevelsPanelAccountsFollowPace(t *testing.T) {
 	now := time.Date(2026, 1, 8, 12, 0, 0, 0, time.UTC)
 	b := levelsPanelBoard(now, map[string]float64{"anthropic": 40, "google": 30, "zai": 50})
 	b.toolAccounts = append(b.toolAccounts, domain.ToolAccount{ID: 7, Provider: "cursor", Label: "cursor"})
 	b.models = append(b.models, domain.AvailableModel{ID: "claude-sonnet-5-5-medium", Rank: domain.StandardRank, Account: "cursor", Tool: "cursor-agent"})
 	b.catalog = b.models
-	b.toolAccounts[0].Weight = domain.WeightMore
-	b.arb.Weights = domain.LaunchWeights(b.toolAccounts)
 
 	got := b.panelAccounts(nil)
 	var order []string
 	for _, a := range got {
 		order = append(order, a.Provider)
 	}
-	if want := []string{"anthropic", "google", "zai", "cursor"}; !slices.Equal(order, want) {
+	if want := []string{"google", "anthropic", "zai", "cursor"}; !slices.Equal(order, want) {
 		t.Fatalf("order = %v, want %v", order, want)
 	}
-	if a := got[0]; a.ID != 1 || a.Weight != domain.WeightMore || a.Filling == nil || *a.Filling != 40 {
-		t.Fatalf("anthropic = %+v, want its own filling and its weight", a)
+	if a := got[0]; a.Provider != "google" || a.Filling == nil || *a.Filling != 30 {
+		t.Fatalf("google = %+v, want its own filling", a)
 	}
 	if got[3].Filling != nil {
 		t.Fatalf("cursor filling = %v, want none without a reading", *got[3].Filling)
 	}
-	if next, _ := b.pick(domain.StandardRank); next == nil || next.Model.Account != "anthropic" {
-		t.Fatalf("next launch = %+v, want anthropic", next)
+	if next, _ := b.pick(domain.StandardRank); next == nil || next.Model.Account != "google" {
+		t.Fatalf("next launch = %+v, want google", next)
 	}
 }
 

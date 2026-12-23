@@ -43,7 +43,6 @@ type UIMachinesRepository interface {
 	LookupMachineForInstallCode(ctx context.Context, ownerUserID int64, machineName string) (UIInstallMachineLookup, error)
 	CreateInstallationCode(ctx context.Context, ownerUserID int64, codeHash string, machineID *int64, now time.Time, createdBy string, expiresAt time.Time) error
 	ListActiveOwnedMachineIDs(ctx context.Context, ownerUserID int64) ([]int64, error)
-	SetToolAccountLaunchWeight(ctx context.Context, accountID, ownerUserID int64, weight domain.LaunchWeight, now time.Time) (string, error)
 	ListUIReconnects(ctx context.Context, ownerUserID int64) ([]UIReconnectRow, error)
 }
 

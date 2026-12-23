@@ -4,65 +4,18 @@ import (
 	"math"
 	"strings"
 	"time"
-
-	"odea/shared/apiv3"
 )
 
 // How launches are shared between subscriptions: the one with the most credit to spend
-// before its reset (highest pace) is picked, each pace being multiplied by the weight
-// its owner gave the subscription.
+// before its reset (highest pace) is picked.
 
 // NearlyFull is the filling from which a subscription comes after the others, whatever
-// its weight.
+// its pace.
 const NearlyFull = 90.0
 
 // minPaceTimeLeft is the floor on remaining time before a reset so pace stays finite
 // in the last hour of a window.
 const minPaceTimeLeft = time.Hour
-
-// LaunchWeight is how often its owner wants a subscription picked against the others.
-type LaunchWeight string
-
-const (
-	WeightLess   LaunchWeight = "less"
-	WeightNormal LaunchWeight = "normal"
-	WeightMore   LaunchWeight = "more"
-)
-
-// Factor is what the pace of the subscription is multiplied by.
-func (w LaunchWeight) Factor() float64 {
-	switch w {
-	case WeightLess:
-		return 0.5
-	case WeightMore:
-		return 2
-	default:
-		return 1
-	}
-}
-
-// ParseLaunchWeight reads a weight sent by the interface.
-func ParseLaunchWeight(raw string) (LaunchWeight, *Refusal) {
-	switch w := LaunchWeight(strings.TrimSpace(raw)); w {
-	case WeightLess, WeightNormal, WeightMore:
-		return w, nil
-	}
-	return "", InvalidInput(
-		apiv3.CodeInvalidField,
-		"weight must be less, normal or more.",
-		`Send {"weight": "less"}, {"weight": "normal"} or {"weight": "more"}.`,
-		apiv3.FieldProblem{Name: "weight", Problem: "must be less, normal or more"},
-	)
-}
-
-// LaunchWeights is the weight of each provider.
-func LaunchWeights(accounts []ToolAccount) map[string]LaunchWeight {
-	out := make(map[string]LaunchWeight, len(accounts))
-	for _, acc := range accounts {
-		out[strings.ToLower(strings.TrimSpace(acc.Provider))] = acc.Weight
-	}
-	return out
-}
 
 // ProviderLastLaunch is the date of the last launch on one provider, read from
 // the launches already recorded.
@@ -286,7 +239,7 @@ func (a Arbiter) PlaceOf(provider string, scopes []string, accounts map[string]Q
 		return LaunchPlace{tier: tierUnread}
 	}
 	pace, _ := acc.PaceFor(scopes)
-	place := LaunchPlace{tier: tierRoom, score: pace * a.Weights[provider].Factor()}
+	place := LaunchPlace{tier: tierRoom, score: pace}
 	switch {
 	case filling >= SaturationThreshold:
 		place.tier = tierFull

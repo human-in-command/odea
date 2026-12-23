@@ -154,7 +154,6 @@ func buildModelSelectionAccountViews(accounts []domain.ToolAccount, quotas []dom
 	}
 	arb.Suspended = domain.SuspendedProviders(accounts)
 	arb.Unknown = domain.UnknownFillings(accounts, quotas, now)
-	arb.Weights = domain.LaunchWeights(accounts)
 	arb.PreferredTools = domain.PreferredToolsOf(accounts)
 	for prov, wins := range quotasByProv {
 		quotaAccounts[prov] = BuildQuotaAccount(prov, wins, now)

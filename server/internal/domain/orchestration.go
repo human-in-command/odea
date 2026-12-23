@@ -74,8 +74,6 @@ type ToolAccount struct {
 	// ZDR and Supervised are the owner's marks on the account (data_marks.go).
 	ZDR        ZDRMark
 	Supervised bool
-	// Weight holds for the whole provider; "" is WeightNormal.
-	Weight LaunchWeight
 	// BillingTier is the connector-detected cost family (local, free, paid); "" defaults to paid.
 	BillingTier BillingTier
 	// BillingTierOverride is the optional operator override (free, paid); "" means Auto.
@@ -307,8 +305,6 @@ type Arbiter struct {
 	// the project requires ClientZDR (ForProject).
 	ZDROnly    bool
 	ZDRAllowed map[string]bool
-	// Weights is how often the owner wants each provider picked (LaunchWeights).
-	Weights map[string]LaunchWeight
 	// PreferredTools is the tool its owner set on each subscription (PreferredToolsOf).
 	PreferredTools map[string]string
 	// LastLaunch is the date of the last launch on each provider, read from the
@@ -351,7 +347,6 @@ func NewDefaultArbiter() Arbiter {
 		Suspended:        map[string]bool{},
 		Unknown:          map[string]bool{},
 		ZDRAllowed:       map[string]bool{},
-		Weights:          map[string]LaunchWeight{},
 		PreferredTools:   map[string]string{},
 		LastLaunch:       map[string]time.Time{},
 		AccountTiers:     map[string]BillingTier{},

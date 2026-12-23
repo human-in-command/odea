@@ -6,10 +6,9 @@ import (
 	"testing"
 
 	uihttp "odea/server/internal/adapters/httpapi/ui"
-	"odea/server/internal/domain"
 )
 
-func TestSrvMachinesLaunchScopeAndWeightWireParity(t *testing.T) {
+func TestSrvMachinesLaunchScopeWireParity(t *testing.T) {
 	t.Parallel()
 
 	scopeBefore := map[string]any{
@@ -27,20 +26,6 @@ func TestSrvMachinesLaunchScopeAndWeightWireParity(t *testing.T) {
 		t.Errorf("launch_scope wire bytes mismatch:\nbefore: %s\n after: %s", b, a)
 	}
 
-	weightBefore := map[string]any{
-		"account_id": int64(7),
-		"provider":   "anthropic",
-		"weight":     domain.WeightMore,
-	}
-	weightAfter := uihttp.ToolAccountWeightResponse{
-		AccountID: 7,
-		Provider:  "anthropic",
-		Weight:    domain.WeightMore,
-	}
-	assertSameJSONValue(t, "launch_weight", weightBefore, weightAfter)
-	if b, a := wireBytes(t, weightBefore), wireBytes(t, weightAfter); b != a {
-		t.Errorf("launch_weight wire bytes mismatch:\nbefore: %s\n after: %s", b, a)
-	}
 }
 
 func TestSrvMachinesChoicesWireParity(t *testing.T) {

@@ -56,26 +56,6 @@ func (r *UIRepo) ListActiveOwnedMachineIDs(ctx context.Context, ownerUserID int6
 	return pgx.CollectRows(rows, pgx.RowTo[int64])
 }
 
-func (r *UIRepo) SetToolAccountLaunchWeight(ctx context.Context, accountID, ownerUserID int64, weight domain.LaunchWeight, now time.Time) (string, error) {
-	var provider string
-	err := r.q(ctx).QueryRow(ctx, `
-		INSERT INTO launch_weights (owner_user_id, provider, weight, decided_at)
-		SELECT owner_user_id, lower(provider), $3, $4
-		FROM tool_accounts
-		WHERE id = $1 AND owner_user_id = $2
-		ON CONFLICT (owner_user_id, provider)
-		DO UPDATE SET weight = EXCLUDED.weight, decided_at = EXCLUDED.decided_at
-		RETURNING provider
-	`, accountID, ownerUserID, string(weight), now).Scan(&provider)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return "", domain.ErrNotFound
-	}
-	if err != nil {
-		return "", fmt.Errorf("set launch weight: %w", err)
-	}
-	return provider, nil
-}
-
 func (r *UIRepo) ListUIReconnects(ctx context.Context, ownerUserID int64) ([]uiports.UIReconnectRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT id, machine_id, tool, step, url, user_code, awaiting_code, message, created_at, expires_at
