@@ -137,6 +137,7 @@ func (s *Service) resolveLaunchQuadruplet(
 // account for the successor.
 func (s *Service) prepareHandoffQuadruplet(
 	ctx context.Context,
+	actorKind domain.ActorKind,
 	sess domain.SessionDetail,
 	reqTool, reqModel, targetTool, finalModel, preferredProvider string,
 	project handoffProject,
@@ -173,7 +174,7 @@ func (s *Service) prepareHandoffQuadruplet(
 	// A successor is launched by the same rule as a spawn, asked for or inherited.
 	if matchInstalledTool(targetTool, domain.NormalizeToolAlias(targetTool), availableInstallations) == nil {
 		if inst := consentBlockedInstallation(targetTool, declaredInstallations, choices); inst != nil {
-			return quadrupletResolution{Refusal: domain.ConsentRequiredRefusal(domain.ActorOperator, sess.MachineName, inst.Tool)}, nil
+			return quadrupletResolution{Refusal: domain.ConsentRequiredRefusal(actorKind, sess.MachineName, inst.Tool)}, nil
 		}
 	}
 	if reqTool != "" && len(declaredInstallations) > 0 {

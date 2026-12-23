@@ -20,6 +20,7 @@ import { isPlatformAdmin, setBadge } from '../shell/state.js';
 import { freshAnnouncement, readAdminMachines, readEnrollments,
   removedBlock } from '../admin/admin.js';
 import { connectButton, connectPanel, reconnectButton, reconnectPanel } from './machine-connect.js';
+import { awaitsConsent } from './launch-consent-pure.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { contextMode } from '../core/context-filter-pure.js';
 import { currentContextFilter } from '../core/context-filter.js';
@@ -344,10 +345,12 @@ function unreadNotice(columns) {
 function machineRow(c, m, pendingCount) {
   const isOpen = String(view.openMachine) === String(c.id);
   const counts = machineCounters(c, machineTools);
+  const consents = c.host ? machineTools(c.host).filter(awaitsConsent).length : 0;
   /** @param {'tools'|'projects'|'sessions'} place @param {string|null} text */
   const counted = (place, text) => (unreadAt(place, c.unread) ? tp('machines.unread_in', { part: tp(UNREAD_LABELS[place]) }) : text);
   const counters = [
     counted('tools', tn('machines.count_tools', counts.tools)),
+    consents ? tn('consent.n_waiting', consents) : null,
     counted('projects', tn('machines.count_projects', counts.projects)),
     counted('sessions', counts.sessions ? tn('machines.count_sessions', counts.sessions) : null),
   ].filter(Boolean).join(' · ');

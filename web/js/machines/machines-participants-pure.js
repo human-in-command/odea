@@ -282,8 +282,9 @@ export function machineRepos(offers, machineName) {
 export function connectedMachineBlockerLine(blockers) {
   const b = (blockers || []).find((x) => x && x.machine);
   if (!b || !b.machine) return null;
-  return tp(b.reason_code === 'connected_no_agent' ? 'cp.connected_no_agent' : 'cp.connected_no_tool',
-    { machine: b.machine });
+  const key = b.reason_code === 'connected_no_agent' ? 'cp.connected_no_agent'
+    : b.reason_code === 'connected_consent_required' ? 'cp.connected_consent' : 'cp.connected_no_tool';
+  return tp(key, { machine: b.machine });
 }
 
 /**

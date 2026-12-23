@@ -55,11 +55,14 @@ func TestHandoffRefusesAToolAwaitingConsent(t *testing.T) {
 	insts := []domain.Installation{{ID: 1, MachineID: 10, Tool: "claude-code", Capabilities: []byte(consentRequiredCaps)}}
 	svc, _, _ := newSpawnCatalogTestEnv(insts, nil, nil)
 	sess := domain.SessionDetail{MachineID: 10, MachineName: "workstation", OwnerUserID: 1}
-	quad, err := svc.prepareHandoffQuadruplet(context.Background(), sess, "", "", "claude-code", "", "", handoffProject{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if quad.Refusal == nil || quad.Refusal.Code != apiv3.CodeToolConsentRequired {
-		t.Fatalf("refusal = %v, want %s", quad.Refusal, apiv3.CodeToolConsentRequired)
+	// An agent reads that only the owner can give the consent.
+	for kind, want := range map[domain.ActorKind]error{domain.ActorOperator: domain.ErrConflict, domain.ActorSession: domain.ErrForbidden} {
+		quad, err := svc.prepareHandoffQuadruplet(context.Background(), kind, sess, "", "", "claude-code", "", "", handoffProject{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if quad.Refusal == nil || quad.Refusal.Code != apiv3.CodeToolConsentRequired || !errors.Is(quad.Refusal, want) {
+			t.Fatalf("%s: refusal = %v, want %s %v", kind, quad.Refusal, apiv3.CodeToolConsentRequired, want)
+		}
 	}
 }

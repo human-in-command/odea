@@ -184,6 +184,8 @@ const MODULES = [
   'i18n/i18n-usage-pure.js',
   'i18n/i18n-wakeups-pure.js',
   'i18n/i18n.js',
+  'machines/launch-consent-pure.js',
+  'machines/launch-consent.js',
   'machines/machine-connect-pure.js',
   'machines/machine-connect.js',
   'machines/machines-accounts-pure.js',

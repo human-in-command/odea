@@ -35,6 +35,8 @@ import './machines-inventory-types.js';
  * @property {boolean} deprecie
  * @property {string | number | null} [account]
  * @property {boolean} [credentialMissing]
+ * @property {import('./launch-consent-pure.js').Consent | null} [consent]
+ * @property {import('./launch-consent-pure.js').ConsentRequest | null} [consentRequest]
  * @property {import('./machines-mcp-pure.js').MCPFacts | null} [mcp]
  */
 /**
@@ -249,7 +251,8 @@ export function machineTools(p) {
   for (const i of p.installations || []) {
     if (!i.tool) continue;
     out.set(i.tool, { outil: i.tool, version: i.version, etat: i.state, deprecie: !!i.deprecated,
-      account: i.tool_account_id ?? null, credentialMissing: !!i.credential_missing, mcp: mcpOf(i) });
+      account: i.tool_account_id ?? null, credentialMissing: !!i.credential_missing, mcp: mcpOf(i),
+      consent: i.launch_consent, consentRequest: i.consent_request });
   }
   for (const o of (p.inventory && p.inventory.tools) || []) {
     if (!o.tool) continue;
