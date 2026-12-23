@@ -45,7 +45,7 @@ import { tn } from '../i18n/i18n-pure.js';
  * A session of the scene: the server session (`UiOverviewSession`), with the marks the scene
  * adds to it. `__then` is the state at the replayed instant (set in a replay only);
  * `unborn` is set when the session did not exist yet then.
- * @typedef {UiSession & { __then?: { works: boolean, unborn: boolean }, __inOpenSharedThread?: boolean }} SceneSession
+ * @typedef {UiSession & { __then?: { works: boolean, unborn?: boolean }, __inOpenSharedThread?: boolean }} SceneSession
  */
 
 /**

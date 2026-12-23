@@ -31,7 +31,7 @@ export function toolOf(agentKind) {
  * (Codex: ChatGPT account or API key), `google` (Gemini: Google AI Ultra subscription),
  * `autre`.
  * @param {string} agentKind
- * @param {string} [model]
+ * @param {string|null} [model]
  * @returns {string}
  */
 export function accountOf(agentKind, model) {
