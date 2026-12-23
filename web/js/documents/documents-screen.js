@@ -27,7 +27,7 @@ import { layerPath, threadPath, validRef } from './documents-screen-pure.js';
 import {
   detachPath, isAttachedDocument, attachedThreadsBadge, originThreadInfo, lineState,
   wordsOf, lineNature, isNew, isNote, whatsNewLabel, dateRange as filedDate, filedWord,
-  stateWord, lineAccount, lineHelp as docLineHelp, fileAwayHelp, sign, signClass,
+  stateWord, lineAccount, lineHelp as docLineHelp, fileAwayHelp, sign, signClass, recordOf,
 } from './documents-pure.js';
 import { loadViewDocsThread } from './documents-rail-store.js';
 import { setAffordanceScroll } from './documents-remarks.js';
@@ -227,10 +227,10 @@ async function mountDocsThread(activeFilter = '', activeContentType = '') {
     const raw = (l && l.raw) || l;
     const decide = lineNature(l) === 'decide';
     const pinValue = group === 'epingle' || !!l.pinned_at;
-    const isFiled = !!(lineState(l) && lineState(l).state === 'filed');
+    const isFiled = lineState(l)?.state === 'filed';
     const fresh = isNew(l) ? '' : whatsNewLabel(l.news);
     const newItem = (group === 'pour' || (group === 'epingle' && !isNote(l) && !isFiled)) && isNew(l);
-    const summary = summaries && summaries.get(l.cle);
+    const summary = summaries && summaries.get(String(l.cle));
     const count = summary ? summary.total : 0;
     const isSingleDoc = wordsOf(l).nom === 'document';
     const whenAt = filedDate(l);
@@ -485,7 +485,8 @@ function mountWorkLayer(docId) {
       surDocument: (d) => {
         if (!layer || layer.ref !== `t${docId}` || !d) return;
         const m = wordsOf(d);
-        if (d.title) layer.titreDoc.textContent = d.title;
+        const rec = recordOf(d);
+        if (rec && rec.title) layer.titreDoc.textContent = String(rec.title);
         layer.racine.setAttribute('aria-label', tp('de.kind_of_thread', { nom: m.Nom }));
         // Single progress counter lives in the answer of the deck screen; keep header minimal.
         const np = documentProposals(d);

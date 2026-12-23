@@ -7,6 +7,7 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
+import { releaseLater } from './network-release.js';
 import { $, h } from '../core/core.js';
 import { DA, makeIsland } from './network-style.js';
 import { G5, NO_REPOSITORY } from './network-g5-pure.js';
@@ -32,7 +33,7 @@ function discardGround(grp) {
     if (x.geometry) x.geometry.dispose();
     if (x.material) {
       if (x.material.map && !(x.material.map.userData && x.material.map.userData.partage)) x.material.map.dispose();
-      x.material.dispose();
+      releaseLater(x.material);
     }
   });
 }

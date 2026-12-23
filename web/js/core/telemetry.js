@@ -62,13 +62,13 @@ export function recordCallFront(record) {
   if (!record || isTelemetryRoute(record.path)) return;
   // The reader (core-pure.js) builds this record with the fields of CallInfo.
   const info = /** @type {CallInfo} */ (record);
-  collector.noterAppel({
+  collector.noteCall({
     method: info.method,
     path: info.path,
     status: info.status,
     dureeMs: info.durationMs,
     cache304: !!info.cache304,
-    delaiPoll: !!info.pollTimeout,
+    pollDelay: !!info.pollTimeout,
     serverTiming: readServerTiming(info.rawServerTiming),
     vue: currentScreen(),
   });
@@ -90,15 +90,15 @@ export function measureRenderedInteraction(view, detail, launch) {
   try {
     res = launch();
   } catch (e) {
-    collector.noterRendu(view, perfNow() - t0, undefined, detail);
+    collector.noteRender(view, perfNow() - t0, undefined, detail);
     throw e;
   }
   const finish = () => {
     const isHidden = typeof document !== 'undefined' && document.hidden;
     if (typeof requestAnimationFrame === 'function' && !isHidden) {
-      requestAnimationFrame(() => collector.noterRendu(view, perfNow() - t0, undefined, detail));
+      requestAnimationFrame(() => collector.noteRender(view, perfNow() - t0, undefined, detail));
     } else {
-      collector.noterRendu(view, perfNow() - t0, undefined, detail);
+      collector.noteRender(view, perfNow() - t0, undefined, detail);
     }
   };
   if (res && typeof (/** @type {{ then?: unknown }} */ (res)).then === 'function') {
@@ -123,14 +123,14 @@ export function measureRenderedView(view, launch) {
   try {
     res = launch();
   } catch (e) {
-    collector.noterRendu(view, perfNow() - t0);
+    collector.noteRender(view, perfNow() - t0);
     throw e;
   }
   const finish = () => {
     if (typeof requestAnimationFrame === 'function' && !document.hidden) {
-      requestAnimationFrame(() => collector.noterRendu(view, perfNow() - t0));
+      requestAnimationFrame(() => collector.noteRender(view, perfNow() - t0));
     } else {
-      collector.noterRendu(view, perfNow() - t0);
+      collector.noteRender(view, perfNow() - t0);
     }
   };
   if (res && typeof (/** @type {{ then?: unknown }} */ (res)).then === 'function') {
@@ -143,7 +143,7 @@ export function measureRenderedView(view, launch) {
 
 async function pushBatchServer() {
   if (document.hidden) return;
-  const batch = collector.prendreLotAEnvoyer(25);
+  const batch = collector.takeBatch(25);
   if (!batch.length) return;
   try {
     await fetch('/api/v3/ui/telemetry', {

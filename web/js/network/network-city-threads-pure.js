@@ -124,8 +124,11 @@ export function distanceToSegment(px, py, ax, ay, bx, by) {
   return Math.hypot(px - ax - dx * t, py - ay - dy * t);
 }
 
-/** What a gesture takes first: a column, then a ring, then a name, then a line. */
-export const PICK = { column: 0, ring: 1, name: 2, line: 3 };
+/**
+ * What a gesture takes first: a name, drawn over everything, so that what is read under the
+ * pointer is what opens; then a column, a ring and a line.
+ */
+export const PICK = { name: 0, column: 1, ring: 2, line: 3 };
 
 /**
  * The target of a gesture among what lies under the pointer: by kind (`PICK`), and within a

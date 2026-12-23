@@ -113,7 +113,7 @@ test('createFrontCollector records, deduplicates, and rate-limits JS errors', ()
   assert.ok(afterWindow);
   assert.equal(c.bilanLocal().jsErrorsTotal, JS_ERROR_MAX_PER_MINUTE + 1);
 
-  const batch = c.prendreLotAEnvoyer(25);
+  const batch = c.takeBatch(25);
   assert.equal(batch.length, JS_ERROR_MAX_PER_MINUTE + 1);
 
   c.reinitialiserLocal();

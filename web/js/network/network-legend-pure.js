@@ -3,7 +3,7 @@
  * Odea v2 — network-legend-pure.js: which legend texts the Network scene shows for the
  * rendering in use: the thread line (the city lays its threads on the ground, the Plain
  * rendering keeps its text) and the column line. DOM-free: the caller passes the flags of
- * the rendering (`city`, `g5`) and sets the texts (network-toolbar.js).
+ * the rendering (`city`, `g5`, `forest`) and sets the texts (network-toolbar.js).
  *
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
@@ -29,6 +29,7 @@ export function threadsLegendKey(rendering) {
  * @returns {string}
  */
 export function columnLegendKey(rendering) {
+  if (rendering.forest) return 'net.lg_col_forest';
   if (rendering.city) return 'net.lg_col_work';
   return rendering.g5 ? 'net.lg_col_ctx' : 'net.lg_size_msgs';
 }

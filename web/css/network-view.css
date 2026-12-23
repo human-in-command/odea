@@ -179,7 +179,7 @@
 /* Without WebGL: the scene does not open, the panels remain */
 .no-webgl {
   position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-  padding: 24px; text-align: center; color: var(--muted); font-size: 14px; line-height: 1.6;
+  flex-direction: column; padding: 24px max(24px, calc(50% - 220px)); text-align: center; color: var(--muted); font-size: 14px; line-height: 1.6;
 }
 .no-webgl b { color: var(--text); font-family: var(--mono); font-size: 13px; display: block; margin-bottom: 6px; }
 

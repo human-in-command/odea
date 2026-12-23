@@ -7,6 +7,7 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
+import { releaseLater } from './network-release.js';
 import { CITY_WIDTHS } from './network-city-places-pure.js';
 import { CITY_CLOSE_PX } from './network-labels-pure.js';
 import { G5 } from './network-g5-measures-pure.js';
@@ -34,7 +35,7 @@ function discard(scene, meshes) {
   for (const m of meshes || []) {
     scene.remove(m);
     m.geometry.dispose();
-    m.material.dispose();
+    releaseLater(m.material);
   }
 }
 
