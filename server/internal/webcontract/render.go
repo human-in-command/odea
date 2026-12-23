@@ -39,7 +39,7 @@ func Generate(pkg *Package, prefix string) (string, error) {
 		}
 		table.WriteString("  " + quoteKey(route.Pattern) + ": " + r.union(route.Types) + ";\n")
 	}
-	declareLiveEvents(r, pkg.Types)
+	declareForScreens(r, pkg.Types)
 	table.WriteString("}\n\n/** The response type of one route: Reply<'GET /api/v3/ui/usage'>. */\nexport type Reply<R extends keyof Routes> = Routes[R];\n")
 	if err := r.Err(); err != nil {
 		return "", err
@@ -62,14 +62,25 @@ func Generate(pkg *Package, prefix string) (string, error) {
 // writes it: the screens receive its payloads on the event stream.
 const liveEventCatalog = "LiveEvents"
 
-// declareLiveEvents declares the live event catalog of the domain pkg imports.
-func declareLiveEvents(r *Renderer, pkg *types.Package) {
+// launchRefusalDetails is the shape of the "details" of a refused launch: the
+// error body is no route response, yet a screen reads it.
+const launchRefusalDetails = "LaunchRefusalDetails"
+
+// declareForScreens declares the types the screens read that no route returns:
+// the live event catalog of the domain pkg imports, and the launch refusals.
+func declareForScreens(r *Renderer, pkg *types.Package) {
 	for _, imported := range pkg.Imports() {
-		if !strings.HasSuffix(imported.Path(), "/domain") {
+		var name string
+		switch {
+		case strings.HasSuffix(imported.Path(), "/domain"):
+			name = liveEventCatalog
+		case strings.HasSuffix(imported.Path(), "/apiv3"):
+			name = launchRefusalDetails
+		default:
 			continue
 		}
-		if catalog, ok := imported.Scope().Lookup(liveEventCatalog).(*types.TypeName); ok {
-			r.expr(catalog.Type())
+		if declared, ok := imported.Scope().Lookup(name).(*types.TypeName); ok {
+			r.expr(declared.Type())
 		}
 	}
 }

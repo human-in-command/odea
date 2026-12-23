@@ -45,7 +45,7 @@ func (s *Service) spawnChainRetry(
 	}
 	// Last barrier: a retry must have a target account, and it must not be one
 	// already tried — otherwise the chain would loop on the same subscription.
-	if !domain.ChainRetryTargetAllowed(plan.sel.targetAccountID, tried) {
+	if !domain.ChainRetryTargetAllowed(plan.sel.AccountID, tried) {
 		return nil, nil
 	}
 	prov, label := s.refusedSubscription(txCtx, reqActor, failedAct, params)
@@ -55,8 +55,8 @@ func (s *Service) spawnChainRetry(
 	}
 	created, err := s.stores.Launches.CreateAction(txCtx, domain.Action{
 		Type:                 domain.ActionTypeSessionSpawn,
-		TargetInstallationID: plan.sel.targetInstID,
-		TargetToolAccountID:  plan.sel.targetAccountID,
+		TargetInstallationID: plan.sel.InstallationID,
+		TargetToolAccountID:  plan.sel.AccountID,
 		RequesterKind:        failedAct.RequesterKind,
 		RequesterAgentID:     failedAct.RequesterAgentID,
 		RequesterSessionID:   failedAct.RequesterSessionID,
@@ -145,9 +145,15 @@ func (s *Service) refusedSubscription(
 		}
 	}
 	if failedAccID != nil {
-		// Text only: the parameters name the subscription when this read fails.
-		accounts, err := s.stores.ToolAccounts.ListToolAccountsByOwner(txCtx, reqActor.UserID)
-		if err != nil {
+		// Text only: the parameters name the subscription when this read fails. It
+		// runs in its own savepoint, since a failed statement would otherwise abort
+		// the transaction that launches the retry.
+		var accounts []domain.ToolAccount
+		if err := s.tx.WithinTx(txCtx, func(readCtx context.Context) error {
+			var readErr error
+			accounts, readErr = s.stores.ToolAccounts.ListToolAccountsByOwner(readCtx, reqActor.UserID)
+			return readErr
+		}); err != nil {
 			s.warnRead("tool accounts", deref(failedAct.TargetSessionID), err)
 		}
 		for i := range accounts {
@@ -172,8 +178,8 @@ func chainRetryParams(
 	prov, label, cause string,
 ) apiv3.SpawnParameters {
 	choice := domain.ChoiceOdea
-	next.Tool = plan.sel.tool
-	next.Model = &plan.sel.model
+	next.Tool = plan.sel.Tool
+	next.Model = &plan.sel.Model
 	next.MachineID = &plan.mach.ID
 	next.Machine = &plan.mach.Name
 	next.Choice = &choice
@@ -184,7 +190,7 @@ func chainRetryParams(
 	next.Reasoning = plan.sel.effort
 	// Every account field is replaced, so a stale provider or account of the
 	// previous attempt never rides along (#1007).
-	PopulateActionAccountParams(&next, plan.sel.targetAccountID, plan.sel.provider, plan.snap.ownerAccounts)
+	PopulateActionAccountParams(&next, plan.sel.AccountID, plan.sel.Provider, plan.snap.ownerAccounts)
 	return next
 }
 

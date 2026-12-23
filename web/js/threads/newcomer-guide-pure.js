@@ -124,7 +124,8 @@ export function launchFailureText(err, body, agent) {
   if (known) return known;
   const b = (err && err.body) || {};
   if (b.error === 'starter_unavailable') {
-    const machine = (b.details && b.details.machine) || (body && body.machine) || '';
+    const details = /** @type {import('../../../tests/front/types/api.generated.js').Apiv3LaunchRefusalDetails} */ (b.details || {});
+    const machine = details.machine || (body && body.machine) || '';
     return tp('guide.fail_starter', { agent, machine });
   }
   const field = Array.isArray(b.fields) ? b.fields.map((/** @type {{name?: string}|null} */ f) => f && f.name) : [];
