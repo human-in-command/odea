@@ -5,7 +5,6 @@ package postgres
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"github.com/jackc/pgx/v5"
@@ -355,10 +354,10 @@ func scanGatewayMessage(rows pgx.Rows) (contentports.GatewayMessageRow, []byte, 
 	); err != nil {
 		return contentports.GatewayMessageRow{}, nil, 0, fmt.Errorf("scan gateway message: %w", err)
 	}
-	row.EventData = decodeGatewayEventData(evtRaw)
+	row.EventData = evtRaw
 	if replyID != nil {
 		row.ReplyTarget = &contentports.GatewayReplyTarget{
-			ID: *replyID, Kind: replyKind, Event: replyEvent, EventData: decodeGatewayEventData(replyEvtRaw),
+			ID: *replyID, Kind: replyKind, Event: replyEvent, EventData: replyEvtRaw,
 		}
 	}
 	if row.Message.AuthorKind == "agent" {
@@ -366,15 +365,6 @@ func scanGatewayMessage(rows pgx.Rows) (contentports.GatewayMessageRow, []byte, 
 		row.Message.Author, row.Message.AuthorHandle = name, name
 	}
 	return row, evtRaw, causedByAgent, nil
-}
-
-// decodeGatewayEventData reads the stored data of a system line, nil when there
-// is none or it is not an object.
-func decodeGatewayEventData(raw []byte) (parsed map[string]any) {
-	if len(raw) == 0 || json.Unmarshal(raw, &parsed) != nil {
-		return nil
-	}
-	return parsed
 }
 
 type gatewayRowScanner interface {
