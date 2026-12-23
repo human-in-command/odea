@@ -18,6 +18,14 @@ type DeliverySessionCreditInput struct {
 	LinkedProvider string
 }
 
+// DeliveryProbe is one session of a delivery pass and the cursors it reads from.
+type DeliveryProbe struct {
+	SessionID  int64
+	AgentID    int64
+	AfterMsgID int64
+	AfterBCID  int64
+}
+
 // DeliveryRepository manages connector delivery stream claims, heartbeats,
 // single-session delivery state, and undelivered item fetches.
 type DeliveryRepository interface {
@@ -26,6 +34,10 @@ type DeliveryRepository interface {
 	GetDeliverySessionState(ctx context.Context, sessionID int64) (domain.DeliverySessionState, error)
 	UpdateDeliveryHeartbeat(ctx context.Context, sessionID int64, blocked *string, now time.Time) error
 	FetchUndeliveredItems(ctx context.Context, st domain.DeliverySessionState, afterMsgID, afterBCID int64, limit int) ([]domain.DeliveryItem, error)
+	// ListSessionsMaybePending keys the probed sessions that may have something
+	// to receive. It may name more than FetchUndeliveredItems would serve,
+	// never fewer: that method alone decides what is delivered.
+	ListSessionsMaybePending(ctx context.Context, probes []DeliveryProbe) (map[int64]bool, error)
 }
 
 // DeliveryStateRepository reads batch session/credit states and updates

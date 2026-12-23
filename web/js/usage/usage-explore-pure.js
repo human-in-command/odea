@@ -79,7 +79,7 @@ export function hasSessionDetail(payload) {
  * @property {UsageSessionMinuteItem[] | null} [minutes]
  */
 
-import { currentAppLanguage, translate } from '../i18n/i18n-pure.js';
+import { currentAppLanguage, translate, tp } from '../i18n/i18n-pure.js';
 import { formatHourMinute, formatInteger, formatShortDayTime, formatUsage, parisParts } from '../core/formats-pure.js';
 import { sessionLevelInfo } from '../participants/model-pure.js';
 import { toolDisplayName } from '../core/tools.js';
@@ -505,4 +505,46 @@ export function verifyCompareSessionsInvariant(compare, sessions) {
     }
   }
   return { matches: mismatches.length === 0, sessionCount: list.length, mismatches };
+}
+
+/** @param {ExploreFilterState} filter @param {Apiv3UsageCompareRow} row @param {Apiv3UsageGroupBy} groupBy @returns {ExploreFilterState} */
+export function nextFilterFromCompareRow(filter, row, groupBy) {
+  if (groupBy === 'billing_tier' && (row.key === 'paid' || row.key === 'free' || row.key === 'local')) {
+    return { ...filter, billingTier: filter.billingTier === row.key ? null : /** @type {Apiv3BillingTier} */ (row.key) };
+  }
+  if (groupBy === 'level') return { ...filter, level: filter.level === row.key ? null : /** @type {Apiv3CognitiveLevel} */ (row.key) };
+  if (groupBy === 'tool') return { ...filter, tool: filter.tool === row.key ? null : row.key };
+  if (groupBy === 'project') return { ...filter, project: filter.project === row.key ? null : row.key };
+  if (groupBy === 'account' && row.tool_account_id != null) {
+    return { ...filter, toolAccountId: filter.toolAccountId === row.tool_account_id ? null : row.tool_account_id };
+  }
+  return { ...filter };
+}
+
+/** @param {Apiv3UsageCompareRow} row @param {Apiv3UsageGroupBy} groupBy @param {ExploreFilterState} filter @returns {boolean} */
+export function isCompareRowFiltered(row, groupBy, filter) {
+  if (groupBy === 'billing_tier') return filter.billingTier === row.key;
+  if (groupBy === 'level') return filter.level === row.key;
+  if (groupBy === 'tool') return filter.tool === row.key;
+  if (groupBy === 'project') return filter.project === row.key;
+  if (groupBy === 'account') return row.tool_account_id != null && filter.toolAccountId === row.tool_account_id;
+  return false;
+}
+
+/** @param {Apiv3UsageCompareRow} row @param {Apiv3UsageGroupBy} groupBy @returns {boolean} */
+export function canFilterCompareRow(row, groupBy) {
+  if (row.key === 'unknown' || row.key === 'unassigned' || row.key === '?' || row.key === 'none') return false;
+  if (groupBy === 'billing_tier') return row.key === 'paid' || row.key === 'free' || row.key === 'local';
+  if (groupBy === 'level') return EXPLORE_LEVELS.includes(/** @type {import('../../../tests/front/types/api.generated.js').Apiv3CognitiveLevel} */ (row.key));
+  if (groupBy === 'tool' || groupBy === 'project') return true;
+  if (groupBy === 'account') return row.tool_account_id != null && row.tool_account_id > 0;
+  return false;
+}
+
+/** @param {number | null | undefined} sec @returns {string} */
+export function formatPauseSeconds(sec) {
+  if (sec == null || !(sec > 0)) return '';
+  if (sec < 60) return tp('usage_explore.step_s', { n: Math.round(sec) });
+  if (sec < 3600) return tp('usage_explore.step_m', { n: Math.round(sec / 60) });
+  return tp('usage_explore.step_h', { n: Math.round(sec / 3600) });
 }

@@ -183,6 +183,9 @@ func (a *Agent) PlanQuotasCondition() string {
 	return ""
 }
 
+// PlanQuotasEnv: contract.PlanQuotas — the environment `grok` is asked in.
+func (a *Agent) PlanQuotasEnv() []string { return a.turnEnv(a.confEnv(), "") }
+
 // ReadPlanQuotas: contract.PlanQuotas — the current period of the plan.
 func (a *Agent) ReadPlanQuotas() (*contract.Quotas, error) {
 	if reason := a.PlanQuotasCondition(); reason != "" {
@@ -198,7 +201,7 @@ func (a *Agent) ReadPlanQuotas() (*contract.Quotas, error) {
 	if start == nil {
 		start = startAgent
 	}
-	p, err := start([]string{a.binary(""), "agent", "stdio"}, folder, a.turnEnv(a.confEnv(), ""))
+	p, err := start([]string{a.binary(""), "agent", "stdio"}, folder, a.PlanQuotasEnv())
 	if err != nil {
 		return nil, readFailure("grok agent did not start")
 	}

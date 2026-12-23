@@ -164,6 +164,25 @@ func mergeMachineDeclarationCaps(caps *machineDeclarationCaps, machine map[strin
 	}
 }
 
+// withLaunchConsent stores the installation's launch consent under
+// `launch_consent`. A consent outside the closed lists is dropped, and an
+// installation that declares none stores none: each declaration replaces the
+// capabilities of the installation, so a consent no longer declared is gone.
+func withLaunchConsent(caps map[string]json.RawMessage, consent *apiv3.LaunchConsent) (map[string]json.RawMessage, error) {
+	clean := consent.Normalized()
+	if clean == nil {
+		return caps, nil
+	}
+	out := maps.Clone(caps)
+	if out == nil {
+		out = make(map[string]json.RawMessage, 1)
+	}
+	if err := marshalCapField(out, "launch_consent", clean); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // withParallelAccounts keeps the connector's declaration of parallel accounts
 // as sent; nil (a connector that does not send it yet) adds nothing.
 func withParallelAccounts(caps map[string]json.RawMessage, parallel *bool) (map[string]json.RawMessage, error) {

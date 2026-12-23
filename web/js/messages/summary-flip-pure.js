@@ -51,8 +51,8 @@ export const SUMMARY_FLIP_MAX_STORED = 500;
  * @property {string} [content]
  *
  * @typedef {object} FlipViewer
- * @property {(string|number)} [id]
- * @property {string} [login]
+ * @property {(string|number|null)} [id]
+ * @property {string|null} [login]
  *
  * @typedef {object} FlipEligibilityOpts
  * @property {(FlipViewer|null)} [viewer]

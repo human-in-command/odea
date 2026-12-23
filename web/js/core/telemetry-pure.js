@@ -4,19 +4,29 @@
  * light auditor of main thread freezes (`longtask` and event loop drift), of API call waits
  * (client vs server `Server-Timing` vs SQLite wait) and of screen renderings.
  *
- * 100% pure (zero DOM, zero network), tested by tests/front/telemetrie-345.test.mjs.
+ * 100% pure (zero DOM, zero network), tested by tests/front/core/telemetry-freeze-and-timing.test.mjs.
+ * The reading of the raw reports lives in telemetry-parse-pure.js, re-exported here.
  */
 
 import { tp } from '../i18n/i18n-pure.js';
+import {
+  JS_ERROR_MAX_MESSAGE_LEN, LOOP_FREEZE_THRESHOLD_MS, isTelemetryRoute, normalizeFrontRoute,
+  sanitizeErrorFilename, sanitizeErrorText,
+} from './telemetry-parse-pure.js';
+
+/** @typedef {import('./telemetry-parse-pure.js').ServerTiming} ServerTiming */
+/** @typedef {import('./telemetry-parse-pure.js').FrameEntry} FrameEntry */
+
+export {
+  JS_ERROR_MAX_MESSAGE_LEN, LOOP_STEP_MS, evaluateLoopDrift, extractRejectionMessage,
+  formatSelectAction, imageSummary, isTelemetryRoute, normalizeFrontRoute, readServerTiming,
+  sanitizeErrorFilename, sanitizeErrorText,
+} from './telemetry-parse-pure.js';
 
 export const LONGTASK_THRESHOLD_MS = 60;
-const LOOP_FREEZE_THRESHOLD_MS = 120;
 const SLOW_CALL_THRESHOLD_MS = 300;
 const SLOW_RENDER_THRESHOLD_MS = 80;
-export const LOOP_STEP_MS = 250;
-const SLEEP_CAP_MS = 30000;
 export const JS_ERROR_MAX_PER_MINUTE = 10;
-export const JS_ERROR_MAX_MESSAGE_LEN = 500;
 export const JS_ERROR_WINDOW_MS = 60000;
 
 const MAX_RECENTS = 60;
@@ -24,79 +34,82 @@ const MAX_SEND_QUEUE = 80;
 const MAX_ROUTES_CLIENT = 80;
 const SAMPLE_WINDOW = 120;
 
-const RE_SEG_ID = /^(?:\d+|[td]\d+)$/;
-const RE_URL_QUERY = /(https?:\/\/[^\s?#]+)\?[^\s#]*/gi;
-const RE_BEARER = /\b(Bearer)\s+[A-Za-z0-9._~+/=-]+/gi;
-const RE_SECRET_KV = /\b(token|secret|password|passwd|api[_-]?key|authorization|cookie)\s*([:=])\s*([^\s,;'"&]+)/gi;
-const RE_URL_CREDS = /(https?:\/\/)[^@\s/]+@/gi;
+/**
+ * One event of the audit, as the server stores it. The fields are those of its kind: a call
+ * has its server timing, a JS error its file and position.
+ * @typedef {object} TelemetryEvent
+ * @property {string} genre
+ * @property {number} [duree_ms]
+ * @property {string} vue
+ * @property {string} cible
+ * @property {string} detail
+ * @property {string} ts
+ * @property {number} [status]
+ * @property {string} [kind]
+ * @property {string} [filename]
+ * @property {number} [lineno]
+ * @property {number} [colno]
+ * @property {number} [serveur_ms]
+ * @property {number} [db_wait_ms]
+ * @property {number} [reseau_ms]
+ */
+
 
 /**
- * Sanitizes an error message so it stays bounded and never leaks query tokens,
- * bearer headers, URL credentials, or key=value secrets.
+ * One API call as the browser reports it (`noterAppel`).
+ * @typedef {object} CallSample
+ * @property {string} [method]
+ * @property {string} [path]
+ * @property {number} [status]
+ * @property {unknown} [dureeMs]
+ * @property {boolean} [cache304]
+ * @property {boolean} [delaiPoll]
+ * @property {ServerTiming|null} [serverTiming]
+ * @property {string|null} [vue]
+ * @property {string} [ts]
  */
-export function sanitizeErrorText(raw, maxLen = JS_ERROR_MAX_MESSAGE_LEN) {
-  let text = String(raw == null ? '' : raw)
-    .replace(/[\r\n\t]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-  if (!text) return '';
-  text = text.replace(RE_URL_CREDS, '$1');
-  text = text.replace(RE_URL_QUERY, '$1');
-  text = text.replace(RE_BEARER, '$1 [redacted]');
-  text = text.replace(RE_SECRET_KV, '$1$2[redacted]');
-  const limit = Number.isFinite(maxLen) && maxLen > 0 ? Math.floor(maxLen) : JS_ERROR_MAX_MESSAGE_LEN;
-  if (text.length > limit) {
-    text = text.slice(0, limit);
-  }
-  return text;
-}
+
 
 /**
- * Sanitizes a script filename by removing origin credentials, query strings, and hashes.
+ * The per-route counters of the current tab.
+ * @typedef {object} RouteStat
+ * @property {string} methode
+ * @property {string} route
+ * @property {number} appels
+ * @property {number} cache304
+ * @property {number} delaisPoll
+ * @property {number} erreurs
+ * @property {number[]} durees
+ * @property {number} reseauMaxMs
+ * @property {number} serveurMaxMs
+ * @property {number} dbWaitMaxMs
  */
-export function sanitizeErrorFilename(raw) {
-  const s = String(raw || '').trim();
-  if (!s) return '';
-  let out = s.split('#')[0].split('?')[0];
-  out = out.replace(RE_URL_CREDS, '$1');
-  try {
-    if (/^https?:\/\//i.test(out)) {
-      out = new URL(out).pathname || out;
-    }
-  } catch (e) {
-    /* keep stripped path on malformed URL */
-  }
-  return out.slice(0, 200);
-}
-
-/** Extracts a safe, bounded summary string from an unhandledrejection reason. */
-export function extractRejectionMessage(reason) {
-  if (reason == null) return 'Unhandled promise rejection';
-  if (typeof reason === 'string') return sanitizeErrorText(reason) || 'Unhandled promise rejection';
-  if (typeof reason === 'object') {
-    const name = typeof reason.name === 'string' ? reason.name.trim() : '';
-    const msg = typeof reason.message === 'string' ? reason.message.trim() : '';
-    if (name && msg) return sanitizeErrorText(`${name}: ${msg}`);
-    if (msg) return sanitizeErrorText(msg);
-    if (name) return sanitizeErrorText(name);
-  }
-  return sanitizeErrorText(String(reason)) || 'Unhandled promise rejection';
-}
 
 /**
- * Formats a `<select>` change gesture for freeze/longtask attribution (bounded, pure).
- * @param {string | null | undefined} label
- * @param {string | null | undefined} optionText
- * @returns {string}
+ * The per-view counters of the current tab.
+ * @typedef {object} ViewStat
+ * @property {string} vue
+ * @property {number} rendus
+ * @property {number[]} durees
  */
-export function formatSelectAction(label, optionText) {
-  const cleanLabel = String(label || '').trim().replace(/\s+/g, ' ').slice(0, 28);
-  const cleanOpt = String(optionText || '').trim().replace(/\s+/g, ' ').slice(0, 32);
-  if (cleanLabel && cleanOpt) return `select « ${cleanLabel}: ${cleanOpt} »`;
-  if (cleanLabel) return `select « ${cleanLabel} »`;
-  if (cleanOpt) return `select « ${cleanOpt} »`;
-  return '';
-}
+
+/**
+ * Everything the collector keeps for the current tab.
+ * @typedef {object} FrontState
+ * @property {number} freezesTotal
+ * @property {number} freezeMaxMs
+ * @property {number} slowCallsTotal
+ * @property {number} pollDelaysTotal
+ * @property {number} slowRendersTotal
+ * @property {number} jsErrorsTotal
+ * @property {TelemetryEvent[]} recentOnes
+ * @property {TelemetryEvent[]} sendQueue
+ * @property {Map<string, RouteStat>} byRoute
+ * @property {Map<string, ViewStat>} byView
+ * @property {number[]} jsErrorTimestamps
+ * @property {Map<string, number>} jsErrorSeen
+ * @property {() => number} nowMs
+ */
 
 /** @param {string} detail @returns {string} */
 function normalizeRenderDetail(detail) {
@@ -104,114 +117,15 @@ function normalizeRenderDetail(detail) {
   return clean ? clean.slice(0, 64) : 'montage + peinture rAF';
 }
 
-/** Says whether the path is that of telemetry itself (never self-audited). */
-export function isTelemetryRoute(path) {
-  const p = String(path || '').split('?')[0];
-  return p.endsWith('/ui/telemetry') || p.endsWith('/ui/telemetry/reset');
-}
-
-/** Normalizes an API path called by the browser into a readable template. */
-export function normalizeFrontRoute(path) {
-  const raw = String(path || '/').split('?')[0].trim() || '/';
-  const segs = raw.split('/');
-  const out = [];
-  let previous = '';
-  for (const s of segs) {
-    if (!s) { out.push(''); continue; }
-    if (RE_SEG_ID.test(s)) out.push('{id}');
-    else if ((previous === 'enrollments' || previous === 'machines') && s !== 'approve' && s !== 'deny' && s !== 'revoke') {
-      out.push('{cible}');
-    } else out.push(s);
-    previous = s;
-  }
-  const norm = out.join('/');
-  return norm.startsWith('/') ? norm : '/' + norm;
-}
-
 /**
- * Reads the HTTP header `Server-Timing: total;dur=12.4, db_wait;dur=0.3, db_exec;dur=2.8`.
- * Returns `{ totalMs, dbWaitMs, dbExecMs }` or `null` if absent / unreadable.
+ * Computes p50, p95 and max of a numeric list.
+ * @param {unknown[]|null|undefined} values
+ * @returns {{p50Ms: number, p95Ms: number, maxMs: number}}
  */
-export function readServerTiming(header) {
-  if (!header || typeof header !== 'string') return null;
-  const out = { totalMs: null, dbWaitMs: null, dbExecMs: null };
-  let seen = false;
-  for (const part of header.split(',')) {
-    const chunkList = part.trim().split(';').map((x) => x.trim());
-    const name = chunkList[0];
-    if (!name) continue;
-    let hard = null;
-    for (let i = 1; i < chunkList.length; i++) {
-      if (chunkList[i].startsWith('dur=')) {
-        const v = Number(chunkList[i].slice(4));
-        if (Number.isFinite(v) && v >= 0) hard = v;
-      }
-    }
-    if (hard === null) continue;
-    if (name === 'total') { out.totalMs = hard; seen = true; }
-    else if (name === 'db_wait') { out.dbWaitMs = hard; seen = true; }
-    else if (name === 'db_exec') { out.dbExecMs = hard; seen = true; }
-  }
-  return seen ? out : null;
-}
-
-/**
- * What the "long animation frames" (Chromium) that fell in the window of a freeze say: the
- * loop probe knows it happened, not why. `entrees`: the recent `long-animation-frame`
- * entries. Returns "images 640 ms, mise en page 600 · thread.js:poster 120": the time of the
- * frames covering the window, their share of style and layout, and the longest script. With
- * none: the main thread did not work (page slowed from outside).
- */
-export function imageSummary(entryList, startMs, endMs) {
-  const within = (entryList || []).filter((e) => e.startTime < endMs && e.startTime + e.duration > startMs);
-  if (!within.length) return 'aucune image longue';
-  let total = 0; let page = 0; let worst = null;
-  for (const e of within) {
-    total += e.duration;
-    if (e.styleAndLayoutStart) page += e.startTime + e.duration - e.styleAndLayoutStart;
-    for (const s of e.scripts || []) {
-      page += s.forcedStyleAndLayoutDuration || 0;
-      if (!worst || s.duration > worst.duration) worst = s;
-    }
-  }
-  let said = `images ${Math.round(total)} ms, mise en page ${Math.round(page)}`;
-  if (worst) {
-    const file = String(worst.sourceURL || '').split('?')[0].split('/').pop();
-    const name = worst.sourceFunctionName || worst.invoker || '';
-    said += ` · ${[file, name].filter(Boolean).join(':').slice(0, 48)} ${Math.round(worst.duration)}`;
-  }
-  return said;
-}
-
-/**
- * Evaluates one step of the event loop probe. Returns the freeze duration (in ms) or `0` if
- * there is no real UI freeze:
- *  - ignores any hidden tab (`documentCache`);
- *  - ignores system sleep resumptions (`reelMs >= SLEEP_CAP_MS`);
- *  - avoids double counting when `PerformanceObserver('longtask')` has just caught the same
- *    blockage on Chromium.
- */
-export function evaluateLoopDrift({
-  attenduMs: expectedMs = LOOP_STEP_MS,
-  reelMs: actualMs = 0,
-  documentCache = false,
-  dernierLongtaskMs: lastLongtaskMs = -Infinity,
-  maintenantMs: nowMs = 0,
-} = {}) {
-  if (documentCache) return 0;
-  if (!Number.isFinite(actualMs) || actualMs >= SLEEP_CAP_MS) return 0;
-  const excess = actualMs - expectedMs;
-  if (excess < LOOP_FREEZE_THRESHOLD_MS) return 0;
-  if (Number.isFinite(lastLongtaskMs) && (nowMs - lastLongtaskMs) <= actualMs + 80) {
-    return 0;
-  }
-  return Math.round(excess * 10) / 10;
-}
-
-/** Computes p50, p95 and max of a numeric list. */
 function frontPercentiles(values) {
   const sortBy = Array.from(values || [], Number).filter(Number.isFinite).sort((a, b) => a - b);
   if (!sortBy.length) return { p50Ms: 0, p95Ms: 0, maxMs: 0 };
+  /** @param {number} p */
   const rank = (p) => {
     const idx = Math.max(0, Math.min(sortBy.length - 1, Math.ceil(p * sortBy.length) - 1));
     return Math.round(sortBy[idx] * 10) / 10;
@@ -223,287 +137,439 @@ function frontPercentiles(values) {
   };
 }
 
+/**
+ * Appends `val` to a window of at most `max` values, dropping the oldest.
+ * @template T
+ * @param {T[]} tab
+ * @param {T} val
+ * @param {number} max
+ */
 function pushBounded(tab, val, max) {
   tab.push(val);
   if (tab.length > max) tab.shift();
 }
 
-/** Builds the in-memory collector of the current tab. */
-export function createFrontCollector({ nowMs = () => Date.now() } = {}) {
-  let freezesTotal = 0;
-  let freezeMaxMs = 0;
-  let slowCallsTotal = 0;
-  let pollDelaysTotal = 0;
-  let slowRendersTotal = 0;
-  let jsErrorsTotal = 0;
+/**
+ * A fresh collector state for the current tab.
+ * @param {() => number} nowMs
+ * @returns {FrontState}
+ */
+function newFrontState(nowMs) {
+  return {
+    freezesTotal: 0,
+    freezeMaxMs: 0,
+    slowCallsTotal: 0,
+    pollDelaysTotal: 0,
+    slowRendersTotal: 0,
+    jsErrorsTotal: 0,
+    recentOnes: [],      // latest notable events (most recent first)
+    sendQueue: [],       // events to send up to the server
+    byRoute: new Map(),
+    byView: new Map(),
+    jsErrorTimestamps: [],
+    jsErrorSeen: new Map(),
+    nowMs,
+  };
+}
 
-  const recentOnes = [];       // latest notable events (most recent first)
-  const sendQueue = [];     // events to send up to the server
-  const byRoute = new Map();
-  const byView = new Map();
-  const jsErrorTimestamps = [];
-  const jsErrorSeen = new Map();
+/**
+ * Keeps an event as notable: in the recent list, and in the queue sent to the server.
+ * @param {FrontState} st
+ * @param {TelemetryEvent} ev
+ */
+function addNotable(st, ev) {
+  st.recentOnes.unshift(ev);
+  if (st.recentOnes.length > MAX_RECENTS) st.recentOnes.pop();
+  if (st.sendQueue.length >= MAX_SEND_QUEUE) st.sendQueue.shift();
+  st.sendQueue.push(ev);
+}
 
-  function addNotable(ev) {
-    recentOnes.unshift(ev);
-    if (recentOnes.length > MAX_RECENTS) recentOnes.pop();
-    if (sendQueue.length >= MAX_SEND_QUEUE) sendQueue.shift();
-    sendQueue.push(ev);
+/**
+ * Records a main thread freeze (long task or loop drift) when it reaches its threshold.
+ * @param {FrontState} st
+ * @param {string} kind
+ * @param {unknown} durationMs
+ * @param {string|null|undefined} view
+ * @param {string|null|undefined} detail
+ * @param {string|null|undefined} ts
+ * @returns {TelemetryEvent|null}
+ */
+function recordFreeze(st, kind, durationMs, view, detail, ts) {
+  const d = Math.round(Number(durationMs || 0) * 10) / 10;
+  const threshold = kind === 'freeze_longtask' ? LONGTASK_THRESHOLD_MS : LOOP_FREEZE_THRESHOLD_MS;
+  if (!Number.isFinite(d) || d < threshold) return null;
+  st.freezesTotal++;
+  if (d > st.freezeMaxMs) st.freezeMaxMs = d;
+  /** @type {TelemetryEvent} */
+  const ev = {
+    genre: kind,
+    duree_ms: d,
+    vue: String(view || '—'),
+    cible: kind === 'freeze_longtask' ? 'main-thread (longtask)' : 'boucle UI (timer)',
+    detail: String(detail || ''),
+    ts: ts || new Date().toISOString(),
+  };
+  addNotable(st, ev);
+  return ev;
+}
+
+/**
+ * The counters of one route, created on its first call; the oldest route leaves when the
+ * table is full.
+ * @param {FrontState} st
+ * @param {string} key
+ * @param {string} method
+ * @param {string} route
+ * @returns {RouteStat}
+ */
+function routeStatFor(st, key, method, route) {
+  const known = st.byRoute.get(key);
+  if (known) return known;
+  if (st.byRoute.size >= MAX_ROUTES_CLIENT) {
+    const oldest = st.byRoute.keys().next().value;
+    if (oldest !== undefined) st.byRoute.delete(oldest);
   }
+  /** @type {RouteStat} */
+  const stat = {
+    methode: String(method).toUpperCase(),
+    route,
+    appels: 0,
+    cache304: 0,
+    delaisPoll: 0,
+    erreurs: 0,
+    durees: [],
+    reseauMaxMs: 0,
+    serveurMaxMs: 0,
+    dbWaitMaxMs: 0,
+  };
+  st.byRoute.set(key, stat);
+  return stat;
+}
 
-  function recordFreeze(kind, durationMs, view, detail, ts) {
-    const d = Math.round(Number(durationMs || 0) * 10) / 10;
-    const threshold = kind === 'freeze_longtask' ? LONGTASK_THRESHOLD_MS : LOOP_FREEZE_THRESHOLD_MS;
-    if (!Number.isFinite(d) || d < threshold) return null;
-    freezesTotal++;
-    if (d > freezeMaxMs) freezeMaxMs = d;
+/**
+ * Records a call the client aborted because of a poll (`delaisPoll`).
+ * @param {FrontState} st
+ * @param {string} key
+ * @param {number} d
+ * @param {string|null|undefined} view
+ * @param {string|undefined} ts
+ * @returns {TelemetryEvent}
+ */
+function recordPollDelay(st, key, d, view, ts) {
+  st.pollDelaysTotal++;
+  /** @type {TelemetryEvent} */
+  const ev = {
+    genre: 'delai_poll',
+    duree_ms: d,
+    vue: String(view || '—'),
+    cible: key,
+    detail: tp('tel.poll_aborted'),
+    status: 0,
+    ts: ts || new Date().toISOString(),
+  };
+  addNotable(st, ev);
+  return ev;
+}
+
+/**
+ * Records a call at or over the slow threshold, with its server timing when there is one.
+ * @param {FrontState} st
+ * @param {{key: string, d: number, view: string|null|undefined, ts: string|undefined, status: number, srv: number|null, dbW: number|null, resMs: number|null}} call
+ * @returns {TelemetryEvent}
+ */
+function recordSlowCall(st, { key, d, view, ts, status, srv, dbW, resMs }) {
+  st.slowCallsTotal++;
+  /** @type {TelemetryEvent} */
+  const ev = {
+    genre: 'appel_lent',
+    duree_ms: d,
+    vue: String(view || '—'),
+    cible: key,
+    detail: srv != null
+      ? tp('tel.timing_detail', { srv, db: dbW ?? 0, res: resMs ?? 0 })
+      : `statut ${status}`,
+    status,
+    ts: ts || new Date().toISOString(),
+  };
+  if (srv != null) ev.serveur_ms = srv;
+  if (dbW != null) ev.db_wait_ms = dbW;
+  if (resMs != null) ev.reseau_ms = resMs;
+  addNotable(st, ev);
+  return ev;
+}
+
+/**
+ * Records one API call: its counters per route, its server timing, and the notable events
+ * (a poll delay, or a call at the slow threshold). The calls of telemetry itself are not audited.
+ * @param {FrontState} st
+ * @param {CallSample} [sample]
+ * @returns {TelemetryEvent|null}
+ */
+function recordCall(st, {
+  method = 'GET',
+  path = '/',
+  status = 0,
+  dureeMs: durationMs = 0,
+  cache304 = false,
+  delaiPoll: pollDelay = false,
+  serverTiming = null,
+  vue: view = '—',
+  ts = '',
+} = {}) {
+  if (isTelemetryRoute(path)) return null;
+  const route = normalizeFrontRoute(path);
+  const key = `${String(method).toUpperCase()} ${route}`;
+  const stat = routeStatFor(st, key, method, route);
+  const d = Math.max(0, Math.round(Number(durationMs || 0) * 10) / 10);
+  stat.appels++;
+  if (cache304) stat.cache304++;
+  if (pollDelay) stat.delaisPoll++;
+  if (!pollDelay && (status === 0 || status >= 500)) stat.erreurs++;
+  pushBounded(stat.durees, d, SAMPLE_WINDOW);
+
+  const srv = serverTiming && serverTiming.totalMs != null
+    ? Math.round(serverTiming.totalMs * 10) / 10 : null;
+  const dbW = serverTiming && serverTiming.dbWaitMs != null
+    ? Math.round(serverTiming.dbWaitMs * 10) / 10 : null;
+  const resMs = srv != null ? Math.max(0, Math.round((d - srv) * 10) / 10) : null;
+  if (srv != null && srv > stat.serveurMaxMs) stat.serveurMaxMs = srv;
+  if (dbW != null && dbW > stat.dbWaitMaxMs) stat.dbWaitMaxMs = dbW;
+  if (resMs != null && resMs > stat.reseauMaxMs) stat.reseauMaxMs = resMs;
+
+  if (pollDelay) return recordPollDelay(st, key, d, view, ts);
+  if (d >= SLOW_CALL_THRESHOLD_MS) {
+    return recordSlowCall(st, { key, d, view, ts, status, srv, dbW, resMs });
+  }
+  return null;
+}
+
+/**
+ * Records one screen rendering; a slow one is a notable event.
+ * @param {FrontState} st
+ * @param {string|null|undefined} view
+ * @param {unknown} durationMs
+ * @param {string|null|undefined} ts
+ * @param {string} [detail]
+ * @returns {TelemetryEvent|null}
+ */
+function recordRender(st, view, durationMs, ts, detail = '') {
+  const name = String(view || '—');
+  const d = Math.max(0, Math.round(Number(durationMs || 0) * 10) / 10);
+  let stat = st.byView.get(name);
+  if (!stat) {
+    stat = { vue: name, rendus: 0, durees: [] };
+    st.byView.set(name, stat);
+  }
+  stat.rendus++;
+  pushBounded(stat.durees, d, SAMPLE_WINDOW);
+  if (d >= SLOW_RENDER_THRESHOLD_MS) {
+    st.slowRendersTotal++;
+    /** @type {TelemetryEvent} */
     const ev = {
-      genre: kind,
+      genre: 'rendu_lent',
       duree_ms: d,
-      vue: String(view || '—'),
-      cible: kind === 'freeze_longtask' ? 'main-thread (longtask)' : 'boucle UI (timer)',
-      detail: String(detail || ''),
+      vue: name,
+      cible: `vue:${name}`,
+      detail: normalizeRenderDetail(detail),
       ts: ts || new Date().toISOString(),
     };
-    addNotable(ev);
+    addNotable(st, ev);
     return ev;
   }
+  return null;
+}
 
-  function recordCall({
-    method = 'GET',
-    path = '/',
-    status = 0,
-    dureeMs: durationMs = 0,
-    cache304 = false,
-    delaiPoll: pollDelay = false,
-    serverTiming = null,
-    vue: view = '—',
-    ts = '',
-  } = {}) {
-    if (isTelemetryRoute(path)) return null;
-    const route = normalizeFrontRoute(path);
-    const key = `${String(method).toUpperCase()} ${route}`;
-    let st = byRoute.get(key);
-    if (!st) {
-      if (byRoute.size >= MAX_ROUTES_CLIENT) {
-        byRoute.delete(byRoute.keys().next().value);
-      }
-      st = {
-        methode: String(method).toUpperCase(),
-        route,
-        appels: 0,
-        cache304: 0,
-        delaisPoll: 0,
-        erreurs: 0,
-        durees: [],
-        reseauMaxMs: 0,
-        serveurMaxMs: 0,
-        dbWaitMaxMs: 0,
-      };
-      byRoute.set(key, st);
-    }
-    const d = Math.max(0, Math.round(Number(durationMs || 0) * 10) / 10);
-    st.appels++;
-    if (cache304) st.cache304++;
-    if (pollDelay) st.delaisPoll++;
-    if (!pollDelay && (status === 0 || status >= 500)) st.erreurs++;
-    pushBounded(st.durees, d, SAMPLE_WINDOW);
+/**
+ * Forgets the JS errors older than the window, from the rate count and from the dedup table.
+ * @param {FrontState} st
+ * @param {number} cutoff
+ */
+function pruneJsErrors(st, cutoff) {
+  while (st.jsErrorTimestamps.length > 0 && st.jsErrorTimestamps[0] <= cutoff) {
+    st.jsErrorTimestamps.shift();
+  }
+  for (const [k, seenAt] of st.jsErrorSeen.entries()) {
+    if (seenAt <= cutoff) st.jsErrorSeen.delete(k);
+  }
+}
 
-    const srv = serverTiming && serverTiming.totalMs != null
-      ? Math.round(serverTiming.totalMs * 10) / 10 : null;
-    const dbW = serverTiming && serverTiming.dbWaitMs != null
-      ? Math.round(serverTiming.dbWaitMs * 10) / 10 : null;
-    const resMs = srv != null ? Math.max(0, Math.round((d - srv) * 10) / 10) : null;
-    if (srv != null && srv > st.serveurMaxMs) st.serveurMaxMs = srv;
-    if (dbW != null && dbW > st.dbWaitMaxMs) st.dbWaitMaxMs = dbW;
-    if (resMs != null && resMs > st.reseauMaxMs) st.reseauMaxMs = resMs;
+/**
+ * A JS error as the page reports it.
+ * @typedef {object} JsErrorEvent
+ * @property {string} [kind]
+ * @property {string} [message]
+ * @property {string} [filename]
+ * @property {number} [lineno]
+ * @property {number} [colno]
+ * @property {string} [view]
+ * @property {string} [ts]
+ * @property {number} [nowMs]
+ */
 
-    if (pollDelay) {
-      pollDelaysTotal++;
-      const ev = {
-        genre: 'delai_poll',
-        duree_ms: d,
-        vue: String(view || '—'),
-        cible: key,
-        detail: tp('tel.poll_aborted'),
-        status: 0,
-        ts: ts || new Date().toISOString(),
-      };
-      addNotable(ev);
-      return ev;
-    }
+/**
+ * Records a JS error: sanitized, rate limited per minute, and deduplicated within the window.
+ * @param {FrontState} st
+ * @param {JsErrorEvent} [event]
+ * @returns {TelemetryEvent|null}
+ */
+function recordJSError(st, {
+  kind = 'js_error',
+  message = '',
+  filename = '',
+  lineno = 0,
+  colno = 0,
+  view = '—',
+  ts = '',
+  nowMs: nowOverride,
+} = {}) {
+  const now = typeof nowOverride === 'number' && Number.isFinite(nowOverride) ? nowOverride : st.nowMs();
+  pruneJsErrors(st, now - JS_ERROR_WINDOW_MS);
 
-    if (d >= SLOW_CALL_THRESHOLD_MS) {
-      slowCallsTotal++;
-      const ev = {
-        genre: 'appel_lent',
-        duree_ms: d,
-        vue: String(view || '—'),
-        cible: key,
-        detail: srv != null
-          ? tp('tel.timing_detail', { srv, db: dbW ?? 0, res: resMs })
-          : `statut ${status}`,
-        status,
-        ts: ts || new Date().toISOString(),
-      };
-      if (srv != null) ev.serveur_ms = srv;
-      if (dbW != null) ev.db_wait_ms = dbW;
-      if (resMs != null) ev.reseau_ms = resMs;
-      addNotable(ev);
-      return ev;
-    }
+  if (st.jsErrorTimestamps.length >= JS_ERROR_MAX_PER_MINUTE) {
     return null;
   }
 
-  function recordRender(view, durationMs, ts, detail = '') {
-    const name = String(view || '—');
-    const d = Math.max(0, Math.round(Number(durationMs || 0) * 10) / 10);
-    let st = byView.get(name);
-    if (!st) {
-      st = { vue: name, rendus: 0, durees: [] };
-      byView.set(name, st);
-    }
-    st.rendus++;
-    pushBounded(st.durees, d, SAMPLE_WINDOW);
-    if (d >= SLOW_RENDER_THRESHOLD_MS) {
-      slowRendersTotal++;
-      const ev = {
-        genre: 'rendu_lent',
-        duree_ms: d,
-        vue: name,
-        cible: `vue:${name}`,
-        detail: normalizeRenderDetail(detail),
-        ts: ts || new Date().toISOString(),
-      };
-      addNotable(ev);
-      return ev;
-    }
+  const normKind = kind === 'js_unhandled_rejection' ? 'js_unhandled_rejection' : 'js_error';
+  const safeMsg = sanitizeErrorText(message, JS_ERROR_MAX_MESSAGE_LEN)
+    || (normKind === 'js_unhandled_rejection' ? 'Unhandled promise rejection' : 'Script error');
+  const safeFile = sanitizeErrorFilename(filename);
+  const line = Number.isFinite(Number(lineno)) && Number(lineno) >= 0 ? Math.floor(Number(lineno)) : 0;
+  const col = Number.isFinite(Number(colno)) && Number(colno) >= 0 ? Math.floor(Number(colno)) : 0;
+
+  const dedupKey = `${normKind}|${safeMsg}|${safeFile}|${line}|${col}`;
+  if (st.jsErrorSeen.has(dedupKey)) {
     return null;
   }
 
-  /**
-   * @param {{kind?: string, message?: string, filename?: string, lineno?: number,
-   *          colno?: number, view?: string, ts?: string, nowMs?: number}} [event]
-   */
-  function recordJSError({
-    kind = 'js_error',
-    message = '',
-    filename = '',
-    lineno = 0,
-    colno = 0,
-    view = '—',
-    ts = '',
-    nowMs: nowOverride,
-  } = {}) {
-    const now = Number.isFinite(nowOverride) ? nowOverride : nowMs();
-    const cutoff = now - JS_ERROR_WINDOW_MS;
+  st.jsErrorTimestamps.push(now);
+  st.jsErrorSeen.set(dedupKey, now);
+  st.jsErrorsTotal++;
 
-    while (jsErrorTimestamps.length > 0 && jsErrorTimestamps[0] <= cutoff) {
-      jsErrorTimestamps.shift();
-    }
-    for (const [k, seenAt] of jsErrorSeen.entries()) {
-      if (seenAt <= cutoff) jsErrorSeen.delete(k);
-    }
+  /** @type {TelemetryEvent} */
+  const ev = {
+    genre: normKind,
+    kind: normKind,
+    vue: String(view || '—'),
+    cible: safeFile ? `${safeFile}:${line}:${col}` : normKind,
+    detail: safeMsg,
+    filename: safeFile,
+    lineno: line,
+    colno: col,
+    ts: ts || new Date(now).toISOString(),
+  };
+  addNotable(st, ev);
+  return ev;
+}
 
-    if (jsErrorTimestamps.length >= JS_ERROR_MAX_PER_MINUTE) {
-      return null;
-    }
+/**
+ * Takes up to `max` events out of the queue to send to the server.
+ * @param {FrontState} st
+ * @param {number} [max]
+ * @returns {TelemetryEvent[]}
+ */
+function takeBatchToSend(st, max = 25) {
+  if (!st.sendQueue.length) return [];
+  return st.sendQueue.splice(0, max);
+}
 
-    const normKind = kind === 'js_unhandled_rejection' ? 'js_unhandled_rejection' : 'js_error';
-    const safeMsg = sanitizeErrorText(message, JS_ERROR_MAX_MESSAGE_LEN)
-      || (normKind === 'js_unhandled_rejection' ? 'Unhandled promise rejection' : 'Script error');
-    const safeFile = sanitizeErrorFilename(filename);
-    const line = Number.isFinite(Number(lineno)) && Number(lineno) >= 0 ? Math.floor(Number(lineno)) : 0;
-    const col = Number.isFinite(Number(colno)) && Number(colno) >= 0 ? Math.floor(Number(colno)) : 0;
+/**
+ * Empties every counter and list of the current tab.
+ * @param {FrontState} st
+ */
+function resetLocal(st) {
+  st.freezesTotal = 0;
+  st.freezeMaxMs = 0;
+  st.slowCallsTotal = 0;
+  st.pollDelaysTotal = 0;
+  st.slowRendersTotal = 0;
+  st.jsErrorsTotal = 0;
+  st.recentOnes.length = 0;
+  st.sendQueue.length = 0;
+  st.jsErrorTimestamps.length = 0;
+  st.jsErrorSeen.clear();
+  st.byRoute.clear();
+  st.byView.clear();
+}
 
-    const dedupKey = `${normKind}|${safeMsg}|${safeFile}|${line}|${col}`;
-    if (jsErrorSeen.has(dedupKey)) {
-      return null;
-    }
-
-    jsErrorTimestamps.push(now);
-    jsErrorSeen.set(dedupKey, now);
-    jsErrorsTotal++;
-
-    const ev = {
-      genre: normKind,
-      kind: normKind,
-      vue: String(view || '—'),
-      cible: safeFile ? `${safeFile}:${line}:${col}` : normKind,
-      detail: safeMsg,
-      filename: safeFile,
-      lineno: line,
-      colno: col,
-      ts: ts || new Date(now).toISOString(),
-    };
-    addNotable(ev);
-    return ev;
-  }
-
-  function takeBatchToSend(max = 25) {
-    if (!sendQueue.length) return [];
-    return sendQueue.splice(0, max);
-  }
-
-  function resetLocal() {
-    freezesTotal = 0;
-    freezeMaxMs = 0;
-    slowCallsTotal = 0;
-    pollDelaysTotal = 0;
-    slowRendersTotal = 0;
-    jsErrorsTotal = 0;
-    recentOnes.length = 0;
-    sendQueue.length = 0;
-    jsErrorTimestamps.length = 0;
-    jsErrorSeen.clear();
-    byRoute.clear();
-    byView.clear();
-  }
-
-  function localSummary() {
-    const routes = Array.from(byRoute.values()).map((r) => {
-      const p = frontPercentiles(r.durees);
-      return {
-        methode: r.methode,
-        route: r.route,
-        appels: r.appels,
-        cache304: r.cache304,
-        delaisPoll: r.delaisPoll,
-        erreurs: r.erreurs,
-        p50Ms: p.p50Ms,
-        p95Ms: p.p95Ms,
-        maxMs: p.maxMs,
-        serveurMaxMs: r.serveurMaxMs,
-        dbWaitMaxMs: r.dbWaitMaxMs,
-        reseauMaxMs: r.reseauMaxMs,
-      };
-    }).sort((a, b) => (b.p95Ms - a.p95Ms) || (b.maxMs - a.maxMs) || (b.appels - a.appels));
-
-    const views = Array.from(byView.values()).map((v) => {
-      const p = frontPercentiles(v.durees);
-      return { vue: v.vue, rendus: v.rendus, p50Ms: p.p50Ms, p95Ms: p.p95Ms, maxMs: p.maxMs };
-    }).sort((a, b) => (b.maxMs - a.maxMs) || (b.p95Ms - a.p95Ms));
-
+/**
+ * The routes, the slowest first, with their percentiles.
+ * @param {Map<string, RouteStat>} byRoute
+ */
+function summarizeRoutes(byRoute) {
+  return Array.from(byRoute.values()).map((r) => {
+    const p = frontPercentiles(r.durees);
     return {
-      freezesTotal,
-      freezeMaxMs,
-      appelsLentsTotal: slowCallsTotal,
-      delaisPollTotal: pollDelaysTotal,
-      rendusLentsTotal: slowRendersTotal,
-      jsErrorsTotal,
-      routes: routes.slice(0, 25),
-      vues: views,
-      recents: recentOnes.slice(0, 30),
+      methode: r.methode,
+      route: r.route,
+      appels: r.appels,
+      cache304: r.cache304,
+      delaisPoll: r.delaisPoll,
+      erreurs: r.erreurs,
+      p50Ms: p.p50Ms,
+      p95Ms: p.p95Ms,
+      maxMs: p.maxMs,
+      serveurMaxMs: r.serveurMaxMs,
+      dbWaitMaxMs: r.dbWaitMaxMs,
+      reseauMaxMs: r.reseauMaxMs,
     };
-  }
+  }).sort((a, b) => (b.p95Ms - a.p95Ms) || (b.maxMs - a.maxMs) || (b.appels - a.appels));
+}
 
+/**
+ * The views, the slowest first, with their percentiles.
+ * @param {Map<string, ViewStat>} byView
+ */
+function summarizeViews(byView) {
+  return Array.from(byView.values()).map((v) => {
+    const p = frontPercentiles(v.durees);
+    return { vue: v.vue, rendus: v.rendus, p50Ms: p.p50Ms, p95Ms: p.p95Ms, maxMs: p.maxMs };
+  }).sort((a, b) => (b.maxMs - a.maxMs) || (b.p95Ms - a.p95Ms));
+}
+
+/**
+ * The local report of the current tab: totals, the routes, the views, the recent events.
+ * @param {FrontState} st
+ */
+function localSummary(st) {
+  const routes = summarizeRoutes(st.byRoute);
+  const views = summarizeViews(st.byView);
   return {
-    noterFreeze: recordFreeze,
-    noterAppel: recordCall,
-    noterRendu: recordRender,
-    recordJSError,
-    prendreLotAEnvoyer: takeBatchToSend,
-    reinitialiserLocal: resetLocal,
-    bilanLocal: localSummary,
+    freezesTotal: st.freezesTotal,
+    freezeMaxMs: st.freezeMaxMs,
+    appelsLentsTotal: st.slowCallsTotal,
+    delaisPollTotal: st.pollDelaysTotal,
+    rendusLentsTotal: st.slowRendersTotal,
+    jsErrorsTotal: st.jsErrorsTotal,
+    routes: routes.slice(0, 25),
+    vues: views,
+    recents: st.recentOnes.slice(0, 30),
+  };
+}
+
+/**
+ * Builds the in-memory collector of the current tab.
+ * @param {{nowMs?: () => number}} [deps]
+ */
+export function createFrontCollector({ nowMs = () => Date.now() } = {}) {
+  const st = newFrontState(nowMs);
+  return {
+    noterFreeze: (
+      /** @type {string} */ kind,
+      /** @type {unknown} */ durationMs,
+      /** @type {string|null|undefined} */ view,
+      /** @type {string|null|undefined} */ detail,
+      /** @type {string|null|undefined} */ ts,
+    ) => recordFreeze(st, kind, durationMs, view, detail, ts),
+    noterAppel: (/** @type {CallSample|undefined} */ sample) => recordCall(st, sample),
+    noterRendu: (
+      /** @type {string|null|undefined} */ view,
+      /** @type {unknown} */ durationMs,
+      /** @type {string|null|undefined} */ ts,
+      /** @type {string|undefined} */ detail,
+    ) => recordRender(st, view, durationMs, ts, detail),
+    recordJSError: (/** @type {JsErrorEvent|undefined} */ event) => recordJSError(st, event),
+    prendreLotAEnvoyer: (/** @type {number|undefined} */ max) => takeBatchToSend(st, max),
+    reinitialiserLocal: () => resetLocal(st),
+    bilanLocal: () => localSummary(st),
   };
 }

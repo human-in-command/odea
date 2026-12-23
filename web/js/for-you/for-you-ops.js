@@ -22,6 +22,20 @@ import { t } from '../i18n/i18n.js';
 import { launchConsentBlock } from '../machines/launch-consent.js';
 import { ptState, forYouSpaceBadge, forYouCorner, measuredSessionName } from './for-you-shared.js';
 
+/** @typedef {import('../../../tests/front/types/api.generated.js').Routes} Routes */
+/** @typedef {import('./for-you-sections-pure.js').Payload} Payload */
+/** @typedef {NonNullable<Payload['compactions']>[number]} Compaction */
+/** @typedef {NonNullable<Payload['permissions']>[number]} PermissionCard */
+/**
+ * A cut-off tool of the payload. `instruction` is read but no server type carries it.
+ * @typedef {NonNullable<Payload['disconnections']>[number] & {instruction?: string}} Disconnection
+ */
+/** @typedef {NonNullable<Payload['decks']>[number]} Deck */
+/** @typedef {NonNullable<Payload['abandoned_handoffs']>[number]} Handoff */
+/** @typedef {NonNullable<Payload['context_sessions']>[number]} ContextSession */
+/** @typedef {NonNullable<Routes['GET /api/v3/ui/silent-sessions']['threads']>[number]} SilentThread */
+/** @typedef {import('./for-you-sections-pure.js').ReconnectStream} ReconnectStream */
+
 // -- follow up on silent sessions ----------------------------------------------------------
 
 /**
@@ -35,20 +49,25 @@ export function sessionsSilent() {
   const panel = h('div', { class: 'card pt-silent confirm', hidden: true, role: 'region',
     'aria-label': tp('pt.silent_aria') });
   const close = () => { panel.hidden = true; clear(panel); button.disabled = false; };
-  const threadLine = (f) => {
+  const threadLine = (/** @type {SilentThread} */ f) => {
     const state = h('span', { class: 'pt-mu-state' });
     const el = h('li', { class: 'pt-mu-thread', dataset: { tid: String(f.thread_id) } },
       h('div', { class: 'pt-mu-head' },
         h('a', { class: 'pt-mu-subject', href: `/threads/${f.thread_id}`,
           text: f.subject || tp('pt.thread_num', { id: f.thread_id }) }),
         state),
-      h('div', { class: 'pt-mu-sess' }, f.sessions.map((x) => h('span', { class: 'pt-mu-s',
+      h('div', { class: 'pt-mu-sess' }, (f.sessions || []).map((x) => h('span', { class: 'pt-mu-s',
         title: x.address },
         tp('pt.silent_since', { nom: doSessionName(x), span: span(x.silent_min * 60) }),
         x.in_turn ? statePill('occupee') : null))));
-    el.etat = state;
+    el.stateEl = state;
     return el;
   };
+  /**
+   * @param {SilentThread[]} threads
+   * @param {HTMLButtonElement} go
+   * @param {HTMLElement} summary
+   */
   async function send(threads, go, summary) {
     ptState.sends.add('muettes');
     go.disabled = true;
@@ -56,14 +75,14 @@ export function sessionsSilent() {
     for (const f of threads) {
       const li = $(`.pt-mu-thread[data-tid="${f.thread_id}"]`, panel);
       const st = h('div');
-      const forWhom = f.sessions.length === 1 ? f.sessions[0].address : null;
-      li.etat.textContent = tp('pt.silent_sending');
+      const forWhom = f.sessions && f.sessions.length === 1 ? f.sessions[0].address : null;
+      li.stateEl.textContent = tp('pt.silent_sending');
       if (await ptState.callbacks.ptPost(f.thread_id, PROGRESS_CHECK, st, null, forWhom)) {
         ok += 1;
-        li.etat.textContent = tp('pt.silent_asked');
+        li.stateEl.textContent = tp('pt.silent_asked');
         li.classList.add('ok');
       } else {
-        li.etat.textContent = tp('pt.silent_failed');
+        li.stateEl.textContent = tp('pt.silent_failed');
         li.classList.add('err');
         li.appendChild(st);
       }
@@ -92,7 +111,7 @@ export function sessionsSilent() {
       return;
     }
     clear(panel);
-    const filtered = r || {};
+    const filtered = r || /** @type {typeof r} */ ({}); // an empty answer lists nothing
     const threads = filtered.threads || [];
     if (!threads.length) {
       panel.appendChild(h('p', { class: 'pt-mu-title',
@@ -116,19 +135,23 @@ export function sessionsSilent() {
     go.focus();
   }
   button.addEventListener('click', open);
-  return { bouton: button, panneau: panel };
+  return { button, panel };
 }
 
 // -- compaction ----------------------------------------------------------------------------
 
+/**
+ * @param {Compaction[]} list
+ * @returns {HTMLElement}
+ */
 export function ptCompactions(list) {
   const box = h('div', { class: 'pt-compactions' },
     h('div', { class: 'section-title' }, h('span', { text: tp('pt.compact_title') }),
       h('span', { class: 'sub', text: tn('pt.n_sessions', list.length) })));
   for (const a of list) {
     const stat = h('div', { class: 'pt-qstat' });
-    const close = (state) => async (ev) => {
-      const b = ev.currentTarget;
+    const close = (/** @type {'done' | 'cancelled'} */ state) => async (/** @type {Event} */ ev) => {
+      const b = /** @type {HTMLButtonElement} */ (ev.currentTarget); // a button listener
       b.disabled = true;
       try {
         await api('POST', `/api/v3/ui/actions/${a.id}/close`, { state });
@@ -157,6 +180,10 @@ export function ptCompactions(list) {
 const ptPermExpanded = new Set();   // ids of the requests whose input is unfolded
 const ptPermDone = new Map();       // id -> accepted decision (the card says "transmitted" until it leaves)
 
+/**
+ * @param {PermissionCard} p
+ * @returns {HTMLElement}
+ */
 function ptRequestPermission(p) {
   // The actions are those of the thread banner (thread-permission.js).
   const remainder = minutesLeft(p, Date.now());
@@ -167,7 +194,7 @@ function ptRequestPermission(p) {
   const el = h('div', { class: 'card pt-compact pt-permission', dataset: { aid: String(p.id) } });
   const g = requestActions(p, ptPermExpanded, ptPermDone, {
     shownDesc: desc,
-    onToggle: (open) => el.classList.toggle('is-expanded', open),
+    onToggle: (/** @type {boolean} */ open) => el.classList.toggle('is-expanded', open),
   });
   if (g.details.open) el.classList.add('is-expanded');
   appendAll(el, [
@@ -186,6 +213,10 @@ function ptRequestPermission(p) {
   return el;
 }
 
+/**
+ * @param {PermissionCard[]} list
+ * @returns {HTMLElement}
+ */
 export function ptPermissions(list) {
   const box = h('div', { class: 'pt-compactions pt-permissions' },
     h('div', { class: 'section-title' }, h('span', { text: tp('pt.perm_title') }),
@@ -196,8 +227,8 @@ export function ptPermissions(list) {
       continue;
     }
     const stat = h('div', { class: 'pt-qstat' });
-    const seen = async (ev) => {
-      const b = ev.currentTarget;
+    const seen = async (/** @type {Event} */ ev) => {
+      const b = /** @type {HTMLButtonElement} */ (ev.currentTarget); // a button listener
       b.disabled = true;
       try {
         await api('POST', `/api/v3/ui/actions/${p.id}/close`, { state: 'cancelled' });
@@ -244,87 +275,119 @@ export function ptLaunchConsents(list) {
 
 // -- tool disconnected on a machine --------------------------------------------------------
 
-const ptReco = new Map(); // card -> { d, flux, code, minuteur, enVol, erreur }
+/** @param {Reconnection} s the id of its flow, for a path */
+const flowId = (s) => encodeURIComponent(s.stream?.id ?? '');
 
+/**
+ * What one cut-off card keeps between two redraws.
+ * @typedef {{d: Disconnection, stream: ReconnectStream | null, code: string,
+ *   timer: ReturnType<typeof setInterval> | null, inFlight: boolean,
+ *   error: (Parameters<typeof errorBox>[0] & {status?: number}) | null}} Reconnection
+ */
+/** @type {Map<string, Reconnection>} */
+const ptReco = new Map(); // card id -> its reconnection
+
+/**
+ * @param {Disconnection} d
+ */
 function stateReco(d) {
   let s = ptReco.get(d.id);
   if (!s) {
-    s = { d, flux: d.reconnect || null, code: '', minuteur: null, enVol: false, erreur: null };
+    // The server declares `reconnect` as a string and never fills it; the screen reads a flow.
+    const stream = /** @type {ReconnectStream | null} */ (/** @type {unknown} */ (d.reconnect || null));
+    s = { d, stream, code: '', timer: null, inFlight: false, error: null };
     ptReco.set(d.id, s);
   }
   s.d = d;
-  if (d.reconnect && (!s.flux || s.flux.id === d.reconnect.id)) s.flux = d.reconnect;
+  const reconnect = /** @type {ReconnectStream | null} */ (/** @type {unknown} */ (d.reconnect)); // as above
+  if (reconnect && (!s.stream || s.stream.id === reconnect.id)) s.stream = reconnect;
   return s;
 }
 
+/**
+ * @param {Reconnection} s
+ */
 function paintReco(s) {
   const z = /** @type {HTMLElement|null} */ (document.querySelector(`.pt-deconnexion[data-aid="${s.d.id}"] .pt-reco`));
   if (!z) return;
-  const key = reconnectPaintKey(s.flux, s.enVol, s.erreur);
+  const key = reconnectPaintKey(s.stream, s.inFlight, s.error);
   if (z.dataset.paint === key) return;
   z.dataset.paint = key;
   clear(z).appendChild(contentReco(s));
 }
 
+/**
+ * @param {Reconnection} s
+ */
 function followReco(s) {
-  const e = reconnectState(s.flux, s.d.machine);
-  if (!e.suivre) {
-    clearInterval(s.minuteur);
-    s.minuteur = null;
+  const e = reconnectState(s.stream, s.d.machine);
+  if (!e.follow) {
+    clearInterval(s.timer ?? undefined);
+    s.timer = null;
     return;
   }
-  if (s.minuteur) return;
-  s.minuteur = setInterval(async () => {
+  if (s.timer) return;
+  s.timer = setInterval(async () => {
     if (!document.querySelector(`.pt-deconnexion[data-aid="${s.d.id}"]`)) {
       // The card is gone (connection back, other page): stop.
-      clearInterval(s.minuteur);
-      s.minuteur = null;
+      clearInterval(s.timer ?? undefined);
+      s.timer = null;
       return;
     }
     try {
-      s.flux = await api('GET', `/api/v3/ui/reconnects/${encodeURIComponent(s.flux.id)}`);
-      s.erreur = null;
+      /** @type {Routes['GET /api/v3/ui/reconnects/{stream_id}']} */
+      const view = await api('GET', `/api/v3/ui/reconnects/${flowId(s)}`);
+      s.stream = view;
+      s.error = null;
     } catch (err) {
-      if (err.status === 404) s.flux = null;
-      else s.erreur = err;
+      if (err.status === 404) s.stream = null;
+      else s.error = err;
     }
     followReco(s);
     paintReco(s);
   }, 2000);
 }
 
+/**
+ * @param {Reconnection} s
+ * @param {() => Promise<ReconnectStream>} run
+ */
 async function actionReco(s, run) {
-  if (s.enVol) return;
-  s.enVol = true;
-  s.erreur = null;
+  if (s.inFlight) return;
+  s.inFlight = true;
+  s.error = null;
   paintReco(s);
   try {
-    s.flux = await run();
+    s.stream = await run();
   } catch (err) {
-    s.erreur = err;
+    s.error = err;
   }
-  s.enVol = false;
+  s.inFlight = false;
   followReco(s);
   paintReco(s);
 }
 
+/**
+ * @param {Reconnection} s
+ * @returns {HTMLElement}
+ */
 function contentReco(s) {
-  const e = reconnectState(s.flux, s.d.machine);
+  const e = reconnectState(s.stream, s.d.machine);
   const z = h('div', { class: 'pt-reco-corps' });
-  if (e.vue === 'bouton') {
-    if (e.ligne) z.appendChild(h('p', { class: 'pt-compact-line' + (e.erreur ? ' pt-reco-echec' : ''),
-      text: e.ligne }));
+  if (e.view === 'bouton') {
+    if (e.line) z.appendChild(h('p', { class: 'pt-compact-line' + (e.error ? ' pt-reco-echec' : ''),
+      text: e.line }));
     z.appendChild(h('div', { class: 'pt-compact-actions' },
-      h('button', { class: 'btn primary', type: 'button', text: e.bouton, disabled: s.enVol,
+      h('button', { class: 'btn primary', type: 'button', text: e.button, disabled: s.inFlight,
         onclick: () => actionReco(s, () => api('POST', '/api/v3/ui/reconnects', { card: s.d.id })) })));
-  } else if (e.vue === 'lien') {
+  } else if (e.view === 'lien') {
     z.appendChild(h('p', { class: 'pt-compact-line' },
       e.code ? '1. ' : '', tp('pt.reco_open_intro'),
-      h('a', { href: s.flux.url, target: '_blank', rel: 'noopener noreferrer', class: 'pt-reco-link',
+      h('a', { href: s.stream?.url, target: '_blank', rel: 'noopener noreferrer', class: 'pt-reco-link',
         text: tp('pt.reco_open_link') })));
-    if (s.flux.user_code) {
+    if (s.stream?.user_code) {
       z.appendChild(h('p', { class: 'pt-compact-line' }, tp('pt.reco_type_code'),
-        h('code', { text: s.flux.user_code })));
+        h('code', { text: s.stream?.user_code })));
     }
     if (e.code) {
       const field = h('input', { type: 'text', class: 'pt-reco-code', autocomplete: 'off',
@@ -336,35 +399,39 @@ function contentReco(s) {
         s.code = '';
         field.value = '';
         if (!code.trim()) return;
-        actionReco(s, () => api('POST', `/api/v3/ui/reconnects/${encodeURIComponent(s.flux.id)}/code`,
+        actionReco(s, () => api('POST', `/api/v3/ui/reconnects/${flowId(s)}/code`,
           { code }));
       };
       field.addEventListener('input', () => { s.code = field.value; });
-      field.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') send(); });
+      field.addEventListener('keydown', (/** @type {KeyboardEvent} */ ev) => { if (ev.key === 'Enter') send(); });
       z.appendChild(h('div', { class: 'pt-compact-actions pt-reco-saisie' },
         h('span', { text: tp('pt.reco_step2') }), field,
-        h('button', { class: 'btn primary', type: 'button', text: s.enVol ? tp('pt.reco_sending') : tp('pt.reco_submit'), disabled: s.enVol,
+        h('button', { class: 'btn primary', type: 'button', text: s.inFlight ? tp('pt.reco_sending') : tp('pt.reco_submit'), disabled: s.inFlight,
           onclick: send })));
-    } else if (e.ligne) {
-      z.appendChild(h('p', { class: 'pt-compact-line', text: e.ligne }));
+    } else if (e.line) {
+      z.appendChild(h('p', { class: 'pt-compact-line', text: e.line }));
     }
   } else {
-    z.appendChild(h('p', { class: 'pt-compact-line' + (e.vue === 'fait' ? ' pt-reco-ok' : ''),
-      text: e.ligne }));
+    z.appendChild(h('p', { class: 'pt-compact-line' + (e.view === 'fait' ? ' pt-reco-ok' : ''),
+      text: e.line }));
   }
-  if (e.annuler) {
+  if (e.cancel) {
     z.appendChild(h('div', { class: 'pt-compact-actions' },
-      h('button', { class: 'link', type: 'button', text: tp('common.cancel'), disabled: s.enVol,
+      h('button', { class: 'link', type: 'button', text: tp('common.cancel'), disabled: s.inFlight,
         onclick: () => actionReco(s, () => api('POST',
-          `/api/v3/ui/reconnects/${encodeURIComponent(s.flux.id)}/cancel`, {})) })));
+          `/api/v3/ui/reconnects/${flowId(s)}/cancel`, {})) })));
   }
-  if (s.flux && s.flux.expires_on && e.vue === 'lien') {
-    z.appendChild(h('div', { class: 'pt-qmeta', text: tp('pt.reco_link_until', { heure: fmtHM.format(new Date(s.flux.expires_on)) }) }));
+  if (s.stream && s.stream.expires_on && e.view === 'lien') {
+    z.appendChild(h('div', { class: 'pt-qmeta', text: tp('pt.reco_link_until', { heure: fmtHM.format(new Date(s.stream.expires_on)) }) }));
   }
-  if (s.erreur && s.erreur.status !== 401) z.appendChild(errorBox(s.erreur));
+  if (s.error && s.error.status !== 401) z.appendChild(errorBox(s.error));
   return z;
 }
 
+/**
+ * @param {Disconnection[]} list
+ * @returns {HTMLElement}
+ */
 export function ptDisconnections(list) {
   const box = h('div', { class: 'pt-compactions pt-deconnexions' },
     h('div', { class: 'section-title' }, h('span', { text: tp('pt.deco_title') }),
@@ -375,7 +442,7 @@ export function ptDisconnections(list) {
       h('div', { class: 'pt-compact-head' },
         h('span', { class: 'pt-compact-name', text: tp('pt.tool_on_machine', { outil: d.tool_name, machine: d.machine }) })),
       h('p', { class: 'pt-compact-line', text: tp('pt.deco_one', { outil: d.tool_name, machine: d.machine }) }),
-      s ? h('div', { class: 'pt-reco', dataset: { paint: reconnectPaintKey(s.flux, s.enVol, s.erreur) } },
+      s ? h('div', { class: 'pt-reco', dataset: { paint: reconnectPaintKey(s.stream, s.inFlight, s.error) } },
         contentReco(s))
         : h('p', { class: 'pt-compact-line', text: d.instruction || '' }),
       h('div', { class: 'pt-qmeta', text: [d.since ? tp('pt.disconnected_ago', { ago: ago(d.since) }) : '', d.reason || '']
@@ -390,6 +457,8 @@ export function ptDisconnections(list) {
 /**
  * A review deck with blocks awaiting their decision. The decision is made block by block in
  * the document: the card leads there.
+ * @param {Deck[]} list
+ * @returns {HTMLElement}
  */
 export function ptAssemblages(list) {
   const box = h('div', { class: 'pt-compactions pt-assemblages' },
@@ -414,6 +483,10 @@ export function ptAssemblages(list) {
   return box;
 }
 
+/**
+ * @param {Handoff[]} list
+ * @returns {HTMLElement}
+ */
 export function ptHandoff(list) {
   const box = h('div', { class: 'pt-compactions' },
     h('div', { class: 'section-title' }, h('span', { text: handoffTitle(list) }),
@@ -451,7 +524,7 @@ export function ptHandoff(list) {
  */
 export function updateForYouGauges(data) {
   /** @type {HTMLElement[]} */
-  const pills = ptState.annexesThen;
+  const pills = ptState.alertPills;
   const roots = [document, ...pills.filter((pill) => !pill.isConnected)];
   const found = (/** @type {string} */ selector) => roots.flatMap((root) => [
     ...root.querySelectorAll(selector),
@@ -475,6 +548,8 @@ export function updateForYouGauges(data) {
  * Decision: one line per session beyond the threshold, with the link to Sessions, where the
  * Context column lives. "Ask to compact" has left the interface (handoff replaces it, "Hand
  * off…" in the session's ⋯ menu).
+ * @param {ContextSession[]} list
+ * @returns {HTMLElement}
  */
 export function ptAlertsContext(list) {
   const box = h('div', { class: 'pt-alerts', role: 'status' });

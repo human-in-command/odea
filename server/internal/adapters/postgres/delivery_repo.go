@@ -94,25 +94,10 @@ func (r *OrchestrationRepo) FetchUndeliveredItems(
 		LEFT JOIN machines am ON am.id = aa.machine_id
 		LEFT JOIN users au ON au.id = COALESCE(aa.user_id, am.owner_user_id)
 		LEFT JOIN sessions asess ON asess.id = m.author_session
-		WHERE m.id > GREATEST(0::bigint, $3 - 200)
-		  AND NOT EXISTS (
-		      SELECT 1 FROM thread_receipts tr
-		      WHERE tr.session_id = $2
-		        AND tr.thread_id = m.thread_id
-		        AND tr.received_upto >= m.id
-		  )
-		  AND m.deleted_at IS NULL
-		  AND m.archived_at IS NULL
-		  AND m.xmin::text::xid8 < pg_snapshot_xmin(pg_current_snapshot())
-		  AND COALESCE(m.author_session, 0) <> $2
-		  AND COALESCE(m.caused_by_session, 0) <> $2
-`+notSilentSystemMessageSQL+`
+		WHERE `+messageUnreceivedSQL("$2", "$3")+`
 		  AND EXISTS (
 		      SELECT 1 FROM thread_participants tp
-		      WHERE tp.thread_id = m.thread_id
-		        AND tp.agent_id = $1
-		        AND (tp.session_id IS NULL OR tp.session_id = $2)
-		        AND m.id > tp.reads_from
+		      WHERE `+participationReadsSQL("$1", "$2")+`
 		  )
 		ORDER BY m.id ASC
 		LIMIT $4
@@ -198,16 +183,7 @@ func (r *OrchestrationRepo) FetchUndeliveredItems(
 		LEFT JOIN agents fa ON fa.id = b.from_agent
 		LEFT JOIN machines fm ON fm.id = fa.machine_id
 		LEFT JOIN users fu ON fu.id = COALESCE(fa.user_id, fm.owner_user_id)
-		WHERE (
-		      b.id > $3
-		      OR (
-		          b.id > GREATEST(0::bigint, $3 - 200)
-		          AND b.received_at IS NULL
-		      )
-		  )
-		  AND b.to_agent = $1
-		  AND (b.to_session IS NULL OR b.to_session = $2)
-		  AND b.xmin::text::xid8 < pg_snapshot_xmin(pg_current_snapshot())
+		WHERE `+breadcrumbUnreceivedSQL("$1", "$2", "$3")+`
 		ORDER BY b.id ASC
 		LIMIT $4
 	`, st.AgentID, st.SessionID, afterBCID, limit)
@@ -471,39 +447,12 @@ func (r *OrchestrationRepo) fetchAnnouncementItems(
 		       COALESCE(asess.code, ''),
 		       COALESCE(aa.user_id, am.owner_user_id, 0),
 		       COALESCE(NULLIF(au.display_name, ''), au.login, '')
-		FROM announcements an
-		JOIN messages m ON m.id = an.message_id
-		JOIN threads th ON th.id = m.thread_id
+		`+announcementSourceSQL+`
 		LEFT JOIN agents aa ON aa.id = m.author_agent
 		LEFT JOIN machines am ON am.id = aa.machine_id
 		LEFT JOIN users au ON au.id = COALESCE(aa.user_id, am.owner_user_id)
 		LEFT JOIN sessions asess ON asess.id = m.author_session
-		WHERE m.id > $3
-		  AND m.created_at >= (SELECT s.started_at FROM sessions s WHERE s.id = $2)
-		  AND COALESCE(m.author_agent, 0) <> $1
-		  AND COALESCE(m.author_session, 0) <> $2
-		  AND m.deleted_at IS NULL
-		  AND m.withdrawn_at IS NULL
-		  AND m.archived_at IS NULL
-		  AND m.xmin::text::xid8 < pg_snapshot_xmin(pg_current_snapshot())
-		  AND th.state = 'open'
-		  AND th.team_id = an.team_id
-		  AND th.team_visibility = 'team'
-		  AND EXISTS (
-		      SELECT 1 FROM availabilities av
-		      WHERE av.team_id = an.team_id
-		        AND av.agent_id = $1
-		        AND av.liaison_session_id = $2
-		        AND av.revoked_at IS NULL
-		        AND (av.expires_at IS NULL OR av.expires_at > now())
-		        AND av.direction IN ('listen', 'both')
-		  )
-		  AND NOT EXISTS (
-		      SELECT 1 FROM thread_participants tp
-		      WHERE tp.thread_id = m.thread_id
-		        AND tp.agent_id = $1
-		        AND (tp.session_id IS NULL OR tp.session_id = $2)
-		  )
+		WHERE `+announcementUnreceivedSQL("$1", "$2", "$3")+`
 		ORDER BY m.id ASC
 		LIMIT $4
 	`, st.AgentID, st.SessionID, afterMsgID, limit)

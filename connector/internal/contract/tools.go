@@ -285,6 +285,9 @@ type SessionQuotas interface {
 type PlanQuotas interface {
 	Providers() []string
 	PlanQuotasCondition() string
+	// PlanQuotasEnv is the environment the client is asked in: it says which
+	// login the figures belong to.
+	PlanQuotasEnv() []string
 	ReadPlanQuotas() (*Quotas, error)
 }
 

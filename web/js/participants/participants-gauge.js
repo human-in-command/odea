@@ -6,6 +6,11 @@
  * Native ES module, no build tool; leaf module re-exported by `participants.js`.
  */
 
+/**
+ * The `metrics` of a session: the measured shape, of which a failed one carries the first keys.
+ * @typedef {Partial<import('../../../tests/front/types/api.generated.js').Apiv3SessionMetricsMeasured>} Metrics
+ */
+
 import { ago, h, parse, when } from '../core/core.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { decimalMark } from '../core/formats-pure.js';
@@ -20,15 +25,16 @@ import { toolOf } from '../network/network-pure.js';
 
 // the rule of thresholds (50 / 85) is in sessions-pure.js, a single source.
 export { GAUGE_THRESHOLD };
-const kTok = (n) => (n >= 1e6 ? `${decimalMark((n / 1e6).toFixed(n % 1e6 ? 2 : 0))} M`
+const kTok = (/** @type {number} */ n) => (n >= 1e6 ? `${decimalMark((n / 1e6).toFixed(n % 1e6 ? 2 : 0))} M`
   : n >= 1000 ? `${Math.round(n / 1000)} k` : String(n));
-const thousands = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f');
+const thousands = (/** @type {number} */ n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f');
 
 /**
  * The age of the measure, sober: "3 min ago", "2 h ago", and the date beyond a day.
  * `measured_for`: when the value was taken, said by the machine; without it (old connector),
  * reception.
  */
+/** @param {Metrics | null | undefined} m @returns {string | null} */
 export function measureAge(m) {
   const iso = m && (m.measured_for || m.measured_at);
   const d = iso && parse(iso);
@@ -38,11 +44,14 @@ export function measureAge(m) {
 }
 
 // Keys, translated at use.
+/** @type {Record<string, string>} */
 const RELIABILITY = { official: 'machines.reliability_official',
   observed: 'machines.reliability_observed', assumed: 'machines.reliability_assumed' };
+/** @type {Record<string, string>} */
 const WINDOW_SOURCE = { connector: 'ppl.source_host', adapter: 'ppl.source_session',
   catalogue: 'ppl.source_catalog', modele: 'ppl.source_suffix', family: 'ppl.source_family' };
 
+/** @param {Metrics} m */
 export function measuresText(m) {
   // states are never mute: a failure says its reason, a cumulative total does not compare to
   // a window, an old value is said.
@@ -55,9 +64,9 @@ export function measuresText(m) {
     : m.context_used != null ? tp('ppl.tokens_unknown_window', { n: thousands(m.context_used) }) : null;
   const total = m.nature === 'cumulative'
     ? tp('ppl.not_measurable') : null;
-  const source = WINDOW_SOURCE[m.context_max_source];
-  const reliability = RELIABILITY[m.context_max_reliability]
-    ? tp(RELIABILITY[m.context_max_reliability]) : m.context_max_reliability;
+  const source = WINDOW_SOURCE[m.context_max_source || ''];
+  const reliability = RELIABILITY[m.context_max_reliability || '']
+    ? tp(RELIABILITY[m.context_max_reliability || '']) : m.context_max_reliability;
   return [tp('ppl.context_of', { valeur: win || total || tp('ppl.not_measured') }),
     m.context_max != null && m.context_max_source && m.nature !== 'cumulative'
       ? tp('ppl.window_of', { source: source ? tp(source) : m.context_max_source,
@@ -72,6 +81,7 @@ export function measuresText(m) {
  * `short`: in a participant badge. A failure renders its "failed" badge (the reason on
  * hover), a cumulative total its bare value, never a bar.
  */
+/** @param {Metrics} m @param {boolean} [short] @param {{ sansAgeFrais?: boolean }} [opts] */
 export function gauge(m, short, opts) {
   const age = measureAge(m);
   const showAge = !!(age && (!(opts && opts.sansAgeFrais) || m.stale || m.state === 'failed'));
@@ -99,6 +109,7 @@ export function gauge(m, short, opts) {
 
 // -- the icon of an agent's tool -----------------------------------------------------------
 
+/** @type {Record<string, string[]>} */
 export const TOOL_STROKES = {
   claude: ['M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18Z',
     'M6.4 6.4l11.2 11.2M17.6 6.4 6.4 17.6M12 3.8v16.4M3.8 12h16.4'],
@@ -122,6 +133,7 @@ export const TOOL_STROKES = {
   autre: ['M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18Z', 'M12 12h.01'],
 };
 
+/** @param {string} agentKind */
 export function toolIcon(agentKind) {
   const family = toolOf(agentKind);
   const NS = 'http://www.w3.org/2000/svg';

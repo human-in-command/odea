@@ -1,5 +1,7 @@
 package apiv3
 
+import "slices"
+
 // Launch consent: what a tool waits for, once on a machine, before it can be
 // launched there. A connector declares it on the installation; an absent field
 // means it does not apply, or it cannot be told, and the launch goes ahead.
@@ -25,6 +27,17 @@ const (
 type LaunchConsent struct {
 	Kind  LaunchConsentKind  `json:"kind"`
 	State LaunchConsentState `json:"state"`
+}
+
+// Normalized returns a copy of c when its kind and its state are both in the
+// closed lists, nil when c is nil or holds a value outside them: an unknown
+// consent is ignored, as the other declared facts are, and never fails the
+// declaration.
+func (c *LaunchConsent) Normalized() *LaunchConsent {
+	if c == nil || !slices.Contains(AllLaunchConsentKinds(), c.Kind) || !slices.Contains(AllLaunchConsentStates(), c.State) {
+		return nil
+	}
+	return &LaunchConsent{Kind: c.Kind, State: c.State}
 }
 
 // ActionLaunchConsentGive is the connector action that records the consent of

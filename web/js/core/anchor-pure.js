@@ -12,8 +12,8 @@
 /**
  * A message row as the pages of a thread serve it: the fields the anchor walk reads.
  * @typedef {object} AnchorMessage
- * @property {number} [id]
- * @property {number} [thread_id]
+ * @property {number} id
+ * @property {number} thread_id
  */
 
 /**
@@ -70,7 +70,7 @@ export function anchorStep(page, anchor, readOnes) {
   const old = items.reduce((a, b) => (a.id < b.id ? a : b));
   // Any anchor from the oldest message read onwards is already covered: in the page read
   // (non-existent id, a deleted row keeps its own) or above the most recent of the thread.
-  if (anchor >= old.id || !page.has_more) return { verdict: 'fin' };
+  if (anchor >= old.id || !page || !page.has_more) return { verdict: 'fin' };
   return { verdict: 'plus', cursor: old.id };
 }
 

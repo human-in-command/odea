@@ -68,3 +68,24 @@ func TestMemoryPathsAreAPIv3Paths(t *testing.T) {
 		t.Errorf("recall path %q names no thread", MemoryRecallPath)
 	}
 }
+
+func TestMemorySearchResultDecisionFieldsAreOptional(t *testing.T) {
+	t.Parallel()
+	base := MemorySearchResult{Kind: MemoryResultKindMessage, ID: 5, ThreadID: 7, At: "t", Excerpt: "e", Open: "o"}
+	raw, err := json.Marshal(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := string(raw), `{"kind":"message","id":5,"thread_id":7,"thread_subject":"","at":"t","excerpt":"e","open":"o"}`; got != want {
+		t.Errorf("a non-decision result = %s, want %s: the new keys must be omitted", got, want)
+	}
+	d := MemorySearchResult{Kind: MemoryResultKindDecision, ID: 9, ThreadID: 7, At: "t", Excerpt: "e", Open: "o",
+		Question: "q", Answer: "a\nb", AnswerText: "w", Automatic: true}
+	raw, err = json.Marshal(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(raw), `"question":"q","answer":"a\nb","answer_text":"w","automatic":true}`) {
+		t.Errorf("a decision result = %s, want the four keys", raw)
+	}
+}

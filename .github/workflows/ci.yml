@@ -131,10 +131,15 @@ jobs:
           }
 
           FRONTEND=$(match '^(web/|tests/front/|\.github/workflows/ci\.yml$)')
-          CONNECTOR=$(match '^(connector/|shared/|go\.work(\.sum)?$|\.github/workflows/ci\.yml$)')
-          SERVER=$(match '^(server/|shared/|go\.work(\.sum)?$|^[^/]+$|\.github/workflows/ci\.yml$)')
+          # Each list also holds the paths its Go tests read outside their module (a change there must run them):
+          # connector: internal/stale TestNoLivePattern scans server/ and web/ (the whole tree: the cost of this list);
+          # server: domain/not_participant_test.go reads connector/grammar/, httpapi/typed_row_render_test.go reads
+          # tests/front/fixtures/, domain/launch_scope_test.go reads web/js/i18n/i18n-machines-pure.js;
+          # go hygiene: internal/repo_layout_test.go (run by go test ./internal) reads docs/, AGENT_GUIDES/ and .github/*.md.
+          CONNECTOR=$(match '^(connector/|shared/|server/|web/|go\.work(\.sum)?$|\.github/workflows/ci\.yml$)')
+          SERVER=$(match '^(server/|shared/|connector/internal/connector/testdata/|connector/grammar/|tests/front/fixtures/|web/js/i18n/i18n-machines-pure\.js$|go\.work(\.sum)?$|^[^/]+$|\.github/workflows/ci\.yml$)')
           DOCKER=$(match '^(Dockerfile$|deploy/docker-entrypoint-go\.sh$|deploy/docker-compose\.prod\.yml$|server/|connector/|shared/|go\.work(\.sum)?$|tools/odea-publier$|docker-compose\.yml$|tests/contract/upgrade_from_stable\.py$|\.github/workflows/ci\.yml$)')
-          GO_HYGIENE=$(match '^(server/|connector/|shared/|go\.work(\.sum)?$|\.golangci\.yml$|server/internal/architecture_|tests/front/types/api\.generated\.d\.ts$|\.github/workflows/ci\.yml$)')
+          GO_HYGIENE=$(match '^(server/|connector/|shared/|go\.work(\.sum)?$|\.golangci\.yml$|server/internal/architecture_|tests/front/types/api\.generated\.d\.ts$|docs/|AGENT_GUIDES/|\.github/[^/]+\.md$|\.github/workflows/ci\.yml$)')
           COMPOSE=$(match '^(docker-compose\.yml$|deploy/docker-compose\.prod\.yml$|server/deploy/docker-compose\.(solo|cluster)\.yml$|Dockerfile$|deploy/docker-entrypoint-go\.sh$|\.github/workflows/ci\.yml$)')
           # A pull request builds the image only when it changes how the image is built or checked, or
           # adds a migration (the job also upgrades from the last stable release).
@@ -260,7 +265,8 @@ jobs:
 
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
-          go-version-file: connector/go.mod
+          # go 1.27.5 is the toolchain line of go.mod; setup-go v5 reads only the go directive (1.27.0).
+          go-version: "1.27.5"
           cache-dependency-path: connector/go.sum
 
       - name: Verify Go modules
@@ -312,7 +318,8 @@ jobs:
 
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
-          go-version-file: server/go.mod
+          # go 1.27.5 is the toolchain line of go.mod; setup-go v5 reads only the go directive (1.27.0).
+          go-version: "1.27.5"
           cache-dependency-path: server/go.sum
 
       - name: Verify Go modules
@@ -369,7 +376,8 @@ jobs:
 
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
-          go-version-file: server/go.mod
+          # go 1.27.5 is the toolchain line of go.mod; setup-go v5 reads only the go directive (1.27.0).
+          go-version: "1.27.5"
           cache-dependency-path: server/go.sum
 
       - name: Run Go server HTTP API test shard
@@ -415,7 +423,8 @@ jobs:
 
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
-          go-version-file: server/go.mod
+          # go 1.27.5 is the toolchain line of go.mod; setup-go v5 reads only the go directive (1.27.0).
+          go-version: "1.27.5"
           cache-dependency-path: server/go.sum
 
       - name: Run Go architecture gate

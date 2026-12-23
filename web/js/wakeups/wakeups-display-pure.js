@@ -49,7 +49,7 @@ import { tp } from '../i18n/i18n-pure.js';
  */
 /** @param {string|null|undefined} iso @returns {number} */
 const momentOf = (iso) => {
-  const n = Date.parse(iso);
+  const n = typeof iso === 'string' ? Date.parse(iso) : NaN;
   return Number.isNaN(n) ? Infinity : n;
 };
 
@@ -91,7 +91,7 @@ export function dateOrTime(nextTime, now) {
   if (t === Infinity) return '';
   const d = parisOf(new Date(t));
   const todayKey = parisOf(now || new Date()).date;
-  if (d.date === todayKey) return d.heure;
+  if (d.date === todayKey) return d.time;
   const jm = `${d.date.slice(8, 10)}/${d.date.slice(5, 7)}`;
   return d.date.slice(0, 4) === todayKey.slice(0, 4) ? jm : `${jm}/${d.date.slice(0, 4)}`;
 }
@@ -108,7 +108,7 @@ export function dateTime(nextTime, now) {
   const todayKey = parisOf(now || new Date()).date;
   const jm = `${d.date.slice(8, 10)}/${d.date.slice(5, 7)}`;
   const day = d.date.slice(0, 4) === todayKey.slice(0, 4) ? jm : `${jm}/${d.date.slice(0, 4)}`;
-  return `${day} ${d.heure}`;
+  return `${day} ${d.time}`;
 }
 
 /**

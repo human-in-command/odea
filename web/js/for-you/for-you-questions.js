@@ -1,51 +1,45 @@
 /*
  * Odea v2 — the user's interface, for-you-questions.js:
- * question form (`ptQuestion`, `ptSend`), message posting helper (`ptPost`, `PROGRESS_CHECK`),
- * and the "Your threads" cards section (`ptThread`, `threadsCards`, `ptThreadsReplies`) with
- * inline composer, preset shortcuts, and working/background indicators.
+ * question form (`ptQuestion`, `ptSend`) and the `PROGRESS_CHECK` message.
  *
  * Imports `for-you-shared.js`; never imports `for-you.js` or sibling `for-you-*.js` modules.
  */
 
-import { correctionBox } from './auto-answers.js';
-import { automaticExcerpt } from './auto-answers-pure.js';
-import { $, $$, sessionAddress, ago, api, clear, errorBox, h, navigate, doSessionName,
-  now } from '../core/core.js';
-import { lengthWarning, forPicker, presetsBus, loadPresets } from '../composer/composer.js';
-import { MESSAGE_MAX, messageLimitErrorText, messageTooLong } from '../composer/message-length-pure.js';
-import { presetsPanel } from '../composer/presets-ui.js';
-import { bindMenu } from '../core/menu.js';
-import { PROGRESS_CHECK, placePresets } from '../composer/shortcuts-pure.js';
-import { ptPost } from './for-you-post.js';
-import { threadDraft, sectionHeader, unreadThread, keepThread, waitingLine, markRead, newPill, pin,
-  foldedSection } from '../threads/thread-cards.js';
-import { classifyThreads } from '../threads/thread-sections-pure.js';
-import { openNewThread } from '../participants/participants.js';
-import { refNodes, rememberRefs, renderText } from '../messages/messages.js';
-import { currentAppLanguage, tn, tp } from '../i18n/i18n-pure.js';
+import { $, $$, sessionAddress, api, clear, errorBox, h, navigate } from '../core/core.js';
+import { lengthWarning } from '../composer/composer.js';
+import { PROGRESS_CHECK } from '../composer/shortcuts-pure.js';
+import { refNodes, renderText } from '../messages/messages.js';
+import { currentAppLanguage, tp } from '../i18n/i18n-pure.js';
 import { optionConfidenceText, stakesKey } from '../messages/card-signals-pure.js';
-import { compareKeys, threadSignature, RESTARTS, questionAuthor as questionCardAuthor,
-  readableExcerpt, forYouThreadWorking, forYouThreadBackgroundJob,
-  forYouThreadTakesPart } from './for-you-pure.js';
-import { threadHasWorking, threadWorkingState, threadHasBackgroundJob, threadBackgroundJobState } from '../activity/activity.js';
-import { workingDiamondLabel, backgroundJobLabel } from '../activity/activity-pure.js';
-import { forYouPill } from '../wakeups/wakeups-display.js';
+import { RESTARTS, questionAuthor as questionCardAuthor } from './for-you-pure.js';
 import { t } from '../i18n/i18n.js';
 import { stickAfterThreadResponse, pendingQuestionBelow } from '../threads/question-bubble-pure.js';
 import {
   ptState, ptReadDraft, ptEraseDraft, ptSave, ptKey, ptRemaining, updateForYouBadge,
-  forYouCorner, ageQuestion, excerptAge, authorHeader, authorSmall, doQuestionAuthor,
-  questionAuthor, excerptAuthor,
+  ageQuestion, authorHeader, authorSmall, doQuestionAuthor, questionAuthor,
 } from './for-you-shared.js';
+
+/** @typedef {import('./for-you-sections-pure.js').Question} Question */
+/** @typedef {import('./for-you-shared.js').QuestionSettings} QuestionSettings */
+/**
+ * The conversation stream of the thread screen, with the two scroll marks it owns.
+ * @typedef {HTMLElement & {__stuck?: boolean, __questionRepliedAt?: number}} ThreadStream
+ */
 
 export { PROGRESS_CHECK };
 
-/** The server refuses with 409 `already_resolved` a question answered or withdrawn since it was drawn (#709). */
+/**
+ * The server refuses with 409 `already_resolved` a question answered or withdrawn since it was drawn (#709).
+ * @param {{status?: number, body?: {error?: unknown} | null} | null | undefined} e
+ */
 function isAlreadyResolved(e) {
   return Boolean(e && e.status === 409 && e.body && e.body.error === 'already_resolved');
 }
 
-/** Dismisses a settled question card for good and moves to the next one. */
+/**
+ * Dismisses a settled question card for good and moves to the next one.
+ * @param {HTMLElement} qEl
+ */
 function dismissResolved(qEl) {
   const rid = Number(qEl.dataset.rid);
   ptState.callbacks.ptWithdrawnHere(rid);
@@ -58,6 +52,7 @@ function dismissResolved(qEl) {
  * A question settled elsewhere stays readable under a veil, without answer
  * controls, saying so and offering one click to dismiss it or to open its
  * thread on the question (#709).
+ * @param {HTMLElement | null} qEl
  */
 function veilResolved(qEl) {
   if (!qEl || qEl.classList.contains('pt-resolved')) return;
@@ -80,8 +75,10 @@ function veilResolved(qEl) {
 /**
  * Sends the answer of ONE question (one button per question). Returns 'ok', 'vide' (nothing
  * checked or written) or 'echec' (the error is shown in the question).
+ * @param {HTMLElement} qEl
+ * @param {string | null} [fixed]
  */
-async function ptSend(qEl, fixed = /** @type {string | null} */ (null)) {
+async function ptSend(qEl, fixed = null) {
   const rid = Number(qEl.dataset.rid);
   if (ptState.done.has(rid) || ptState.inFlight.has(rid)) return 'vide';
   // `fixe` = the text of a follow-up button, without the checked boxes.
@@ -90,6 +87,7 @@ async function ptSend(qEl, fixed = /** @type {string | null} */ (null)) {
   if (!opts.length && !text) return 'vide';
   ptState.inFlight.add(rid);
   qEl.classList.add('envoi');
+  /** @type {{request_id: number, options?: number[], body?: string}} */
   const body = { request_id: rid };
   if (opts.length) body.options = opts;
   if (text) body.body = text;
@@ -110,7 +108,7 @@ async function ptSend(qEl, fixed = /** @type {string | null} */ (null)) {
   // was reading higher up), so that neither `ResizeObserver` nor the answer message in
   // `followThread` scroll all the way down.
   const cardMsg = qEl.closest('.msg');
-  const stream = qEl.closest('.thread-stream');
+  const stream = /** @type {ThreadStream | null} */ (qEl.closest('.thread-stream'));
   if (cardMsg) cardMsg.classList.remove('attend');
   if (stream && cardMsg) {
     const repTop = cardMsg.getBoundingClientRect().top;
@@ -152,6 +150,9 @@ function ptStakes(q) {
  * buttons (multiple choice, the recommended one put forward), free text, "Send" for it
  * alone. Draft restored, saved while typing, erased on success. `reglages` (the "For You"
  * card): `placeholder` and `rows` of the free text.
+ * @param {Question} q
+ * @param {QuestionSettings} [settings]
+ * @returns {HTMLElement}
  */
 export function ptQuestion(q, settings = {}) {
   const rid = q.request_id;
@@ -160,8 +161,10 @@ export function ptQuestion(q, settings = {}) {
   const body = h('div', { class: 'pt-qopts' });
 
   if (q.options && q.options.length) {
-    const valides = (draft.o || []).filter((i) => i >= 0 && i < q.options.length);
-    q.options.forEach((label, i) => {
+    /** @type {string[]} */
+    const labels = q.options;
+    const valides = (draft.o || []).filter((i) => i >= 0 && i < labels.length);
+    labels.forEach((label, i) => {
       const input = h('input', { type: 'checkbox' });
       input.checked = valides.includes(i);
       input.addEventListener('change', () => ptSave(rid, block));
@@ -232,9 +235,9 @@ export function ptQuestion(q, settings = {}) {
     // the next refresh confirms (the author is warned server side)
   }
 
-  // `dansLeFil`: the controls alone, placed under the card of the question in the thread:
+  // `inThread`: the controls alone, placed under the card of the question in the thread:
   // author and text are already there, only once.
-  const thread = !!settings.dansLeFil;
+  const thread = !!settings.inThread;
   const block = h('div', { class: 'pt-q' + (q.late ? ' late' : '') + (thread ? ' pt-q-thread' : ''), dataset: { rid: String(rid) } },
     // The author as a header, before the question.
     thread ? null : authorHeader(doQuestionAuthor(q), questionCardAuthor(q),
@@ -248,11 +251,11 @@ export function ptQuestion(q, settings = {}) {
       h('span', { class: 'pt-fill' }),
       // Fixed-text follow-ups, the question closes as after "Send".
       RESTARTS.map((r, ri) => h('button', { class: 'chip ghost pt-relance', type: 'button',
-        text: ri === 0 ? t('pt.relance_concise') : ri === 1 ? t('pt.relance_context') : r.libelle,
-        title: r.texte, onclick: async (ev) => {
-          const b = ev.currentTarget;
+        text: ri === 0 ? t('pt.relance_concise') : ri === 1 ? t('pt.relance_context') : r.label,
+        title: r.text, onclick: async (/** @type {Event} */ ev) => {
+          const b = /** @type {HTMLButtonElement} */ (ev.currentTarget); // a button listener
           b.disabled = true;
-          await ptSend(block, r.texte);
+          await ptSend(block, r.text);
           b.disabled = false;
         } })),
       h('button', { class: 'pt-close', type: 'button', text: t('pt.close_q'),
@@ -270,281 +273,4 @@ export function ptQuestion(q, settings = {}) {
     qstat);
   if (q.thread_id != null) block.dataset.tid = String(q.thread_id);
   return block;
-}
-
-// A single subscriber for all cards (they are often replaced): a created, set or deleted
-// preset redraws those on screen. Set lazily at the first card rather than at module load.
-let trackedPresets = false;
-function followPresets() {
-  if (trackedPresets) return;
-  trackedPresets = true;
-  presetsBus.subscribe((items) => {
-    for (const el of document.querySelectorAll('.pt-presets')) /** @type {HTMLElement & { dessiner: (items: unknown) => void }} */ (el).dessiner(items);
-  });
-}
-
-/**
- * A thread of "For You": subject, goal, last message, freshness; "Where do things stand?"
- * in one click (wakes participants), "Write" for a free message ("To" also designates the
- * concerned agent); "+" posts a ready preset, and the menu leads to their management. The
- * action row is for a thread the user takes part in only. The whole card opens the thread,
- * except its action and writing zones.
- */
-function ptThread(f, narrow) {
-  // No action row where the user does not take part in the thread: they join it from the
-  // thread itself, as its page offers.
-  const takesPart = forYouThreadTakesPart(f);
-  const status = h('div', { role: 'status' });
-  const ta = h('textarea', { class: 'pt-text', rows: '3',
-    placeholder: tp('pt.message_ph') });
-  ta.value = threadDraft(f.thread_id);
-  ta.addEventListener('input', () => keepThread(f.thread_id, ta.value));
-  const send = h('button', { class: 'btn primary', type: 'button', text: t('pt.send') });
-  const warning = lengthWarning(ta);
-  // "To:": whom the message is addressed to, a session of the thread, loaded at the first
-  // click; remembered per thread.
-  // In the composer, after "Write", no longer on the card.
-  const forWhom = forPicker(f.thread_id);
-  const forSel = forWhom.sel;
-  const box = h('div', { class: 'pt-write', hidden: true }, ta, warning,
-    h('div', { class: 'actions' }, forWhom, send));
-  box.hidden = !ta.value; // a draft in progress stays open
-  // Each action below keeps its click: it does not open the thread.
-  box.addEventListener('click', (ev) => ev.stopPropagation());
-  const write = h('button', { class: 'btn small', type: 'button', text: tp('pt.write') });
-  write.addEventListener('click', (ev) => {
-    ev.stopPropagation();
-    box.hidden = !box.hidden;
-    if (!box.hidden) ta.focus();
-  });
-  send.addEventListener('click', async (ev) => {
-    ev.stopPropagation();
-    const content = ta.value.trim();
-    if (!content) { ta.focus(); return; }
-    send.disabled = true;
-    if (await ptPost(f.thread_id, content, status, null, forSel.value)) {
-      clear(status).appendChild(h('div', { class: 'ok-line', text: tp('pt.sent') }));
-      ta.value = '';
-      keepThread(f.thread_id, '');
-      warning.refresh();
-      box.hidden = true;
-    }
-    send.disabled = false;
-  });
-  const whereAt = h('button', { class: 'btn small', type: 'button', text: t('threads.status_prompt'),
-    title: t('threads.status_prompt') });
-  whereAt.addEventListener('click', async (ev) => {
-    ev.stopPropagation();
-    whereAt.disabled = true;
-    if (await ptPost(f.thread_id, PROGRESS_CHECK, status)) {
-      clear(status).appendChild(h('div', { class: 'ok-line', text: tp('pt.asked_in_thread') }));
-    }
-    whereAt.disabled = false;
-  });
-  // Presets set on "For You" have their button next to "Where do things stand?"; sending
-  // follows the same path as the "+" menu.
-  const buttons = h('span', { class: 'pt-presets' });
-  buttons.dessiner = (items) => {
-    clear(buttons);
-    for (const it of placePresets(items, 'for_you')) {
-      const b = h('button', { class: 'btn small pt-preset', type: 'button', text: it.label,
-        title: it.label });
-      b.addEventListener('click', async (ev) => {
-        ev.stopPropagation();
-        b.disabled = true;
-        if (await ptPost(f.thread_id, it.content, status, null, forSel.value)) {
-          clear(status).appendChild(h('div', { class: 'ok-line',
-            text: tp('pt.preset_sent') }));
-        }
-        b.disabled = false;
-      });
-      buttons.appendChild(b);
-    }
-  };
-  followPresets();
-  if (takesPart) loadPresets().then(buttons.dessiner, () => { /* "+" says the error */ });
-  // "+": the user's presets, common to all threads. The menu only shows titles; the content
-  // leaves on click through the same path as "Write" (the "To" applies); "Manage…" replaces
-  // the menu with the management panel, folded under the card.
-  const more = h('button', { class: 'btn small pt-more', type: 'button', text: '+',
-    'aria-label': tp('pt.presets_aria'), 'aria-haspopup': 'menu',
-    title: tp('pt.presets_tip') });
-  const pmenu = h('div', { class: 'pt-pmenu', role: 'menu', hidden: true,
-    'aria-label': tp('pt.presets_aria') });
-  pmenu.addEventListener('click', (ev) => ev.stopPropagation());
-  async function sendPreset(p) {
-    closePmenu();
-    more.disabled = true;
-    if (await ptPost(f.thread_id, p.content, status, null, forSel.value)) {
-      clear(status).appendChild(h('div', { class: 'ok-line',
-        text: tp('pt.preset_sent') }));
-    }
-    more.disabled = false;
-  }
-  function drawPmenu(items) {
-    clear(pmenu);
-    if (!items.length) {
-      // empty list: the only item leads to creation
-      pmenu.appendChild(h('button', { class: 'pt-pitem vide', type: 'button', role: 'menuitem',
-        text: tp('pt.no_preset_manage'), onclick: openManagement }));
-      return;
-    }
-    for (const p of items) {
-      pmenu.appendChild(h('button', { class: 'pt-pitem', type: 'button', role: 'menuitem',
-        text: p.title, title: tp('pt.send_preset_tip'),
-        onclick: () => sendPreset(p) }));
-    }
-    pmenu.appendChild(h('button', { class: 'pt-pitem pt-manage', type: 'button', role: 'menuitem',
-      text: tp('pt.manage_presets'), onclick: openManagement }));
-  }
-  const pmenuCtrl = bindMenu({
-    trigger: more,
-    panel: pmenu,
-    label: tp('pt.presets_aria'),
-    outsideIgnore: '.pt-pmenu, .pt-more',
-    focusOnOpen: false,
-    onOpen: () => {
-      panelG.hidden = true; // the panel and the menu do not overlap
-      clear(pmenu).appendChild(h('div', { class: 'pt-pcharg faint', text: tp('common.loading') }));
-      loadPresets().then((items) => {
-        drawPmenu(items);
-        if (pmenuCtrl.isOpen()) pmenuCtrl.focusFirst();
-      }, (e) => {
-        if (e.status !== 401) {
-          clear(pmenu).appendChild(errorBox(e));
-          pmenu.appendChild(h('button', { class: 'pt-pitem pt-manage', type: 'button',
-            role: 'menuitem', text: tp('pt.manage_presets'), onclick: openManagement }));
-          if (pmenuCtrl.isOpen()) pmenuCtrl.focusFirst();
-        }
-      });
-    },
-  });
-  function closePmenu() { pmenuCtrl.close(false); }
-  // The management panel (presets-ui.js, shared with the thread).
-  const management = presetsPanel();
-  const panelG = management.panel;
-  function openManagement() { closePmenu(); management.open(); }
-  const latest = (f.excerpts || [])[0];
-  // The automatic answer that left, among the latest messages: the human's own correction or a
-  // reply may come after it, so the mark and the correction are not tied to the first one.
-  const autoEx = automaticExcerpt(f.excerpts);
-  // The whole card opens the thread. A text selection does not navigate, copy-paste stays
-  // possible: it is measured at click, and at mousedown before it, since a click completing
-  // it collapses it before the click event.
-  const open = () => { navigate(`/threads/${f.thread_id}`); };
-  const wInfo = forYouThreadWorking(f);
-  const liveInfo = threadWorkingState(f.thread_id);
-  const isWorking = threadHasWorking(null, f.thread_id, wInfo.active);
-  const workLabel = (liveInfo ? workingDiamondLabel(liveInfo) : wInfo.label) || tp('act.thread_working');
-  const bgInfo = forYouThreadBackgroundJob(f);
-  const liveBg = threadBackgroundJobState(f.thread_id);
-  const isBgJob = !isWorking && threadHasBackgroundJob(null, f.thread_id, bgInfo.active);
-  const bgLabel = (liveBg ? backgroundJobLabel(liveBg) : bgInfo.label) || tp('act.thread_bg_job');
-  let bottomAtSel = '';
-  const card = h('div', { class: 'card pt-thread' + (narrow ? ' narrow' : '') + (isWorking ? ' is-working' : '') + (isBgJob ? ' is-bg-job' : ''), role: 'link', tabindex: 0,
-    dataset: { tid: String(f.thread_id) } },
-    h('button', { class: 'pt-fsub', type: 'button', title: tp('pt.open_thread'),
-      onclick: (ev) => { ev.stopPropagation(); open(); } },
-      h('span', { class: 'dz actif pt-work-dz', role: 'img', hidden: !isWorking,
-        'aria-label': workLabel, title: workLabel }),
-      h('span', { class: 'pt-bgjob-dots', role: 'img', hidden: !isBgJob,
-        'aria-label': bgLabel, title: bgLabel },
-        h('i'), h('i'), h('i')),
-      h('span', { class: 'pt-fsubj', text: f.subject || tp('pt.thread_num', { id: f.thread_id }) }),
-      newPill(f.thread_id, f, true),
-      // The pill of the next active wake-up of the thread.
-      forYouPill(f.next_wakeup),
-      pin(f.thread_id, f),
-      forYouCorner(f, h('span', { class: 'pt-fage', text: (f.suivi ? tp('pt.followed_prefix') : '') + ago(f.last_activity_at) }))),
-    // A "Waiting" thread says what for and since when.
-    waitingLine(f, 'pt-waiting'),
-    f.goal ? h('div', { class: 'pt-goal' }, h('span', { class: 'k', text: tp('pt.goal') }), f.goal)
-      : h('div', { class: 'pt-goal none', text: tp('pt.no_goal') }),
-    latest ? h('div', { class: 'pt-x' },
-      h('span', { class: 'pt-xh', title: sessionAddress(excerptAuthor(latest)) }, doSessionName(excerptAuthor(latest)),
-        excerptAge(latest)),
-      // The excerpt as plain text (no ** nor `, no agents' line).
-      h('div', { class: 'pt-xt', text: readableExcerpt(latest.excerpt) || '—' }),
-      // The box belongs to the automatic answer: under the latest message only when that is it.
-      autoEx === latest ? correctionBox(autoEx) : null) : null,
-    // An older automatic answer (a reply or a correction came after it): its own block, named.
-    autoEx && autoEx !== latest ? h('div', { class: 'pt-x pt-x-older' },
-      h('span', { class: 'pt-xh' }, tp('aa.older'), excerptAge(autoEx)),
-      h('div', { class: 'pt-xt', text: readableExcerpt(autoEx.excerpt) || '—' }),
-      correctionBox(autoEx)) : null,
-    // The "Open thread" button is gone: the card opens. A thread the user does not take
-    // part in (only followed, or between agents) has no action row. The presets menu lives
-    // in the row: anchor of the floating panel, out of the flow.
-    takesPart ? h('div', { class: 'pt-fact' }, whereAt, buttons, write, more, pmenu) : null,
-    box, panelG, status);
-  card.addEventListener('mousedown', () => { bottomAtSel = String(window.getSelection() || ''); });
-  card.addEventListener('click', () => {
-    const sel = String(window.getSelection() || '');
-    if (sel || bottomAtSel) { bottomAtSel = ''; return; }
-    open();
-  });
-  // Enter opens the focused card, only it: typing in the writing area stays typing.
-  card.addEventListener('keydown', (ev) => {
-    if (ev.target !== card || ev.key !== 'Enter') return;
-    open();
-  });
-  card.__serverWorking = wInfo.active;
-  card.__workingLabel = workLabel;
-  card.__serverBgJob = bgInfo.active;
-  card.__bgJobLabel = bgLabel;
-  return card;
-}
-
-/**
- * The cards of the threads in `fils`, in the order given: those that did not move keep their
- * node. Returns a Map thread -> node.
- */
-function threadsCards(threads) {
-  const wantedOnes = threads.map((f) => ({ cle: f.thread_id,
-    sig: threadSignature(f, unreadThread(f.thread_id, f)) }));
-  const before = new Map([...ptState.threadsEls].map(([tid, c]) => [tid, c.sig]));
-  const d = compareKeys(before, wantedOnes);
-  for (const tid of d.parties) ptState.threadsEls.delete(tid);
-  const sigs = new Map(wantedOnes.map((v) => [v.cle, v.sig]));
-  const out = new Map();
-  for (const f of threads) {
-    if (!d.gardees.includes(f.thread_id)) ptState.threadsEls.set(f.thread_id, { sig: sigs.get(f.thread_id), el: ptThread(f, false) });
-    out.set(f.thread_id, ptState.threadsEls.get(f.thread_id).el);
-  }
-  return out;
-}
-
-/**
- * Threads under the decisions; "Your threads" is only a section title now, with its count:
- * the former header folded the whole list in one click and left an empty screen. Groups
- * (Pinned, My threads, Waiting, Background, Quiet) keep their own folding; the former
- * overall preference (`odea.pt-fils`) is no longer read: the screen starts unfolded.
- */
-export function ptThreadsReplies(bottom, data) {
-  const newOnes = data.threads.filter((f) => unreadThread(f.thread_id, f)).length;
-  bottom.appendChild(h('div', { class: 'pt-threadshead titre' },
-    h('span', { class: 'pt-filstete-t', text: t('pt.your_threads') }),
-    h('span', { class: 'sub', text: tn('threads.count', data.threads.length) }),
-    newOnes ? h('span', { class: 'pt-filsnv', text: tn('pt.threads_new', newOnes) }) : null,
-    h('button', {
-      class: 'btn primary small nf-button pt-nf-btn', type: 'button',
-      text: tp('threads.new_btn'),
-      title: tp('threads.new_title'),
-      onclick: () => openNewThread(),
-    })));
-  const cards = threadsCards(data.threads);
-  if (!data.threads.length) {
-    bottom.appendChild(h('div', { class: 'empty', text: tp('pt.no_thread') }));
-    return;
-  }
-  // the same arrangement as the thread column (drawSections): a thread the user does not
-  // take part in, followed or between agents, goes under "Between agents"
-  for (const s of classifyThreads(data.threads, { nowMs: now(), takesPart: forYouThreadTakesPart,
-    isUnread: (f) => unreadThread(/** @type {{ thread_id?: number }} */ (f).thread_id, f) })) {
-    bottom.appendChild(sectionHeader(s, 'pourtoi', () => ptState.callbacks.redrawThreads(true)));
-    if (foldedSection(s, 'pourtoi')) continue;
-    const grid = h('div', { class: 'pt-threads' });
-    for (const f of s.items) grid.appendChild(cards.get(/** @type {{ thread_id?: number }} */ (f).thread_id));
-    bottom.appendChild(grid);
-  }
 }

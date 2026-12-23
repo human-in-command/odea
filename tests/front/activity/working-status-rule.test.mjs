@@ -37,8 +37,8 @@ test('top summary counts the same sessions as workingIds', () => {
     { id: 4, last_message_at: ilYaS(30), activity: { state: 'waiting' } },
   ] }] };
   const r = A.topSummary(data, NOW);
-  assert.deepEqual(new Set(r.travail.map((s) => s.id)), A.workingIds(data, NOW));
+  assert.deepEqual(new Set(r.working.map((s) => s.id)), A.workingIds(data, NOW));
   assert.deepEqual([...A.workingIds(data, NOW)].sort(), [1, 2, 4]);
-  assert.deepEqual(r.attend.map((s) => s.id), [3]);
+  assert.deepEqual(r.waiting.map((s) => s.id), [3]);
   assert.equal(A.topText(r), '3 travaillent · 1 attend');
 });

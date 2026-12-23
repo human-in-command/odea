@@ -145,7 +145,7 @@ export function sceneWindow(w) {
       .filter((/** @type {{ session_id?: number | null }} */ s) => (
         s.session_id != null && (activeOnes
           ? activeOnes.has(s.session_id)
-          : knownState(((/** @type {{ activity?: string }} */ (activitySession(s.session_id) || {})).activity)) === 'working')
+          : knownState(((/** @type {{ activity?: import('../../../tests/front/types/api.generated.js').SessionActivityView | null }} */ (activitySession(s.session_id) || {})).activity)) === 'working')
       ))
       .map((/** @type {{ code: string }} */ s) => s.code),
   );
