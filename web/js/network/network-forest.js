@@ -109,7 +109,7 @@ export function forestCopies(columns, fresh) {
     const climb = from && forestBranch(stem, from.stem, forestRise(sess.work_half_hours?.length || 0, now));
     if (!climb) {
       // planted: a glow at its foot, fainter when the stem starts above the ground
-      if (stem.length) {
+      if (stem.length && (stem[0].from < 0.002 || v.n.__rank)) {
         const rank = v.n.__rank || 0;
         feet.push({ x: v.n.x, z: v.n.z, size: FEET[rank], color,
           strength: (rank ? 0.5 : 0.3) * fade * (stem[0].from < 0.002 ? 1 : 0.45) });
@@ -117,7 +117,7 @@ export function forestCopies(columns, fresh) {
       continue;
     }
     copies.push({ x: v.n.x, y: climb.to * top, z: v.n.z, w: wide * REST, h: (climb.to - climb.from) * top,
-      bx: from.v.n.x - v.n.x, bz: from.v.n.z - v.n.z, color, opacity: 0.6 * fade });
+      bx: from.v.n.x - v.n.x, bz: from.v.n.z - v.n.z, color, opacity: 0.6 * Math.min(fade, from.fade) });
   }
-  return { copies, lights, heads, feet, full };
+  return { copies, lights, heads, feet, full, at, span: forestSpan(shown[0]?.sess.work_half_hours?.length || 0, now) };
 }

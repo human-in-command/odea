@@ -11,7 +11,7 @@
 import { lotsOf, lotsSignature } from './network-city-batches-pure.js';
 import { forestCopies } from './network-forest.js';
 import { G5 } from './network-g5-measures-pure.js';
-import { drawForestMarks } from './network-forest-marks.js';
+import { drawForestMarks, turnScale } from './network-forest-marks.js';
 import { graph } from './network-graph.js';
 import { rendered } from './network-renders.js';
 
@@ -33,8 +33,10 @@ function copyOf(v, mesh) {
 function discard(scene, lot) {
   for (const o of lot.objects) {
     scene.remove(o);
-    o.geometry.dispose();
-    o.material.dispose();
+    for (const part of o.children?.length ? o.children : [o]) {
+      part.geometry?.dispose();
+      part.material.dispose();
+    }
   }
 }
 
@@ -120,6 +122,7 @@ export function drawColumnLots() {
     draw(g, V, scene, 'stems', g.geo.stem, stems, { textured: false,
       object: (/** @type {any} */ buffer, /** @type {any} */ look) => new V.THREE.Mesh(buffer, new V.THREE.MeshBasicMaterial(look)) });
   }
+  if (forest) turnScale(g);
   draw(g, V, scene, 'shafts', g.geo.colonne, shafts, { textured: true,
     object: (/** @type {any} */ buffer, /** @type {any} */ look) => new V.THREE.Mesh(buffer, new V.THREE.MeshBasicMaterial({ ...look, map })) });
   draw(g, V, scene, 'edges', g.geo.colonneAretes, edges, { textured: false,

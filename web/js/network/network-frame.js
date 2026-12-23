@@ -14,6 +14,9 @@ import { graph } from './network-graph.js';
 import { h } from '../core/core.js';
 import { radiusOf } from './network-sizes.js';
 import { rendered } from './network-renders.js';
+import { FOREST_ELEVATION, FOREST_HEIGHT } from './network-forest-pure.js';
+import { forestPoints } from './network-forest-marks.js';
+import { G5_CAMERA } from './network-g5-facts.js';
 import { ruleFooter } from './network-follow.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { usefulZone } from './network-zone.js';
@@ -44,6 +47,18 @@ function screenContent(wL, earlyH) {
   const camDir = cam.getWorldDirection(new V.THREE.Vector3());
   const p = new V.THREE.Vector3();
   const els = [];
+  if (rendered().forest) {
+    // the forest is framed on its projects and hour scale, its trees standing inside them
+    for (const q of forestPoints(graph, cam, FOREST_HEIGHT)) {
+      p.set(q.x, q.y, q.z);
+      if (p.clone().sub(cam.position).dot(camDir) <= 0) continue;
+      const dN = p.distanceTo(cam.position);
+      p.project(cam);
+      els.push({ x: ((p.x + 1) / 2) * wL, y: ((1 - p.y) / 2) * earlyH, r: 2, d: dN, etiquette: false,
+        prioritaire: false, w: 0, h: 0 });
+    }
+    return { els, noms: [] };
+  }
   for (const n of graph.nodes.values()) {
     if (!Number.isFinite(n.x) || !Number.isFinite(n.y) || !Number.isFinite(n.z)) continue;
     p.set(n.x, n.y, n.z);
@@ -124,6 +139,14 @@ export function frameView(force, duration) {
   if (!Number.isFinite(dir.x) || !Number.isFinite(dir.y) || !Number.isFinite(dir.z)) {
     dir.set(0, 0.28, 1).normalize(); // camera already poisoned: the starting view
   }
+  const forest = !!rendered().forest;
+  // a change of view, the Reframe button and the first framing of the forest take its angle
+  const g = /** @type {any} */ (graph);
+  if (pivot && (g.elevationDue || (forest && (force || !g.framed)))) {
+    g.elevationDue = false;
+    const e = (forest ? FOREST_ELEVATION : G5_CAMERA.elevation) * Math.PI / 180, flat = Math.hypot(dir.x, dir.z) || 1;
+    dir.set(dir.x / flat * Math.cos(e), Math.sin(e), dir.z / flat * Math.cos(e));
+  }
   const wL = (graph.host && graph.host.clientWidth) || 800, earlyH = (graph.host && graph.host.clientHeight) || 500;
   // When the right-hand sharing dock is visible in B2 mode, frame snugly on the org ring
   // inside the open canvas to its left so the constellation fills ~85-90% of the canvas.
@@ -153,18 +176,21 @@ export function frameView(force, duration) {
     const box = framingBox(els, wL, earlyH, names);
     // the human stays in the middle: the box, symmetric around them in width (or centered
     // in the open area left of the sharing dock when B2 is active).
-    if (pivot && box && !dockW) { const m = Math.max(wL / 2 - box.x0, box.x1 - wL / 2); box.x0 = wL / 2 - m; box.x1 = wL / 2 + m; }
+    if (pivot && box && !dockW && !forest) { const m = Math.max(wL / 2 - box.x0, box.x1 - wL / 2); box.x0 = wL / 2 - m; box.x1 = wL / 2 + m; }
     const { echelle: scale, dx, dy } = framingCorrection(box, effW, earlyH, targetFill, margins);
     // recenter: the content offset, brought back to the target plane
     const pxByUnite = (earlyH / 2) / (dist * tanH);
     right.setFromMatrixColumn(cam.matrixWorld, 0);
     top.setFromMatrixColumn(cam.matrixWorld, 1);
-    if (pivot && !dockW) center.y -= dy / pxByUnite / Math.max(0.2, top.y);
+    if (pivot && !dockW) {
+      center.y -= dy / pxByUnite / Math.max(0.2, top.y);
+      if (forest) center.addScaledVector(right, dx / pxByUnite);   // the scale is on one side only
+    }
     else if (pivot && dockW) {
       center.addScaledVector(right, dx / pxByUnite);
       center.y -= dy / pxByUnite / Math.max(0.2, top.y);
     } else center.addScaledVector(right, dx / pxByUnite).addScaledVector(top, -dy / pxByUnite);
-    if (Math.abs(scale - 1) < 0.01 && ((pivot && !dockW) || Math.abs(dx) < 2) && Math.abs(dy) < 2) break;
+    if (Math.abs(scale - 1) < 0.01 && ((pivot && !dockW && !forest) || Math.abs(dx) < 2) && Math.abs(dy) < 2) break;
     // damped: labels do not grow with zoom, nor does the box
     dist *= 0.35 + 0.65 * scale;
   }

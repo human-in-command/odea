@@ -2,13 +2,15 @@
  * Odea v2 — the user's interface, network-forest-marks.js:
  * what ties each tree of the forest to its ground and tells who works: the lights at the top
  * of the stems at work, the glow at the foot of the stems that have no branch, and one ring per
- * project at the height of the instant shown. Each kind is drawn at once; none catches the
- * pointer.
+ * project at the height of the instant shown, and the scale of hours left of the projects. None
+ * catches the pointer.
  *
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
 import { paletteScene } from './network-palette.js';
+import { FOREST_SCALE_ROOM } from './network-forest-pure.js';
+import { fmtHM } from '../core/core.js';
 
 /** The two triangles of a square lying on the ground, by their corners. */
 const SQUARE = [[-1, -1], [-1, 1], [1, 1], [-1, -1], [1, 1], [1, -1]];
@@ -83,25 +85,120 @@ function ringsOf(/** @type {any} */ g, /** @type {any} */ V, /** @type {number} 
     new V.THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.55, depthWrite: false }));
 }
 
+/** Which way is right on the ground, seen from the camera. */
+function rightOf(/** @type {any} */ cam) {
+  const x = cam.matrixWorld.elements[0], z = cam.matrixWorld.elements[2], long = Math.hypot(x, z) || 1;
+  return { x: x / long, z: z / long };
+}
+
+/** How far the projects reach left of the middle, seen from the camera. */
+function leftReach(/** @type {any} */ g, /** @type {{x: number, z: number}} */ right) {
+  let far = 0;
+  for (const island of g.g5?.iles || []) far = Math.max(far, island.R - (island.x * right.x + island.z * right.z));
+  return far;
+}
+
+/**
+ * The points the framing of the forest holds: the ground of each project and its ring, and the
+ * room of the hour scale. The guests and the teams around are left out.
+ *
+ * @param {any} g @param {any} cam @param {number} height
+ * @returns {{x: number, y: number, z: number}[]}
+ */
+export function forestPoints(g, cam, height) {
+  const out = [], right = rightOf(cam), far = leftReach(g, right) + FOREST_SCALE_ROOM;
+  for (const y of [0, height]) {
+    for (const island of g.g5?.iles || []) {
+      for (let k = 0; k < 24; k++) {
+        const a = k / 24 * Math.PI * 2;
+        out.push({ x: island.x + Math.cos(a) * island.R, y, z: island.z + Math.sin(a) * island.R });
+      }
+    }
+    out.push({ x: -right.x * far, y, z: -right.z * far });
+  }
+  return out;
+}
+
+/** A line of text that always faces the camera, its right end at its place. */
+function textOf(/** @type {any} */ V, /** @type {string} */ text, /** @type {string} */ token, /** @type {boolean} */ strong) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 192; canvas.height = 48;
+  const ink = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
+  ink.font = `${strong ? '700 38px' : '500 32px'} ${getComputedStyle(document.body).fontFamily}`;
+  ink.textAlign = 'right';
+  ink.textBaseline = 'middle';
+  ink.fillStyle = getComputedStyle(document.documentElement).getPropertyValue(token).trim();
+  ink.fillText(text, 184, 24);
+  const sprite = new V.THREE.Sprite(new V.THREE.SpriteMaterial({ map: new V.THREE.CanvasTexture(canvas),
+    transparent: true, depthWrite: false }));
+  sprite.center.set(1, 0.5);
+  sprite.scale.set(192, 48, 1);
+  sprite.raycast = () => {};
+  return sprite;
+}
+
+/**
+ * The scale of hours: a line as high as the forest, a mark per round hour and the instant shown
+ * at the top. Built around its own origin, its marks toward +x; `turnScale` places it.
+ */
+function scaleOf(/** @type {any} */ V, /** @type {{full: number, at: number, span: number}} */ shown) {
+  const { full, at, span } = shown, group = new V.THREE.Group(), lines = [0, 0, 0, 0, full, 0];
+  const hour = new Date(at - span);
+  hour.setMinutes(0, 0, 0);
+  const color = getComputedStyle(document.documentElement).getPropertyValue('--muted').trim();
+  for (let t = hour.getTime() + 36e5; t < at - 12e5; t += 36e5) {
+    const y = full * (1 - (at - t) / span);
+    if (y < 0) continue;
+    lines.push(0, y, 0, 12, y, 0);
+    const mark = textOf(V, fmtHM.format(new Date(t)), '--muted', false);
+    mark.position.set(-14, y, 0);
+    group.add(mark);
+  }
+  const top = textOf(V, fmtHM.format(new Date(at)), '--text', true);
+  top.position.set(-14, full, 0);
+  const geometry = new V.THREE.BufferGeometry();
+  geometry.setAttribute('position', new V.THREE.BufferAttribute(new Float32Array(lines), 3));
+  const mast = new V.THREE.LineSegments(geometry, new V.THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.8 }));
+  mast.raycast = () => {};
+  group.add(top, mast);
+  return group;
+}
+
+/** Each frame: keeps the scale of hours left of the projects, whichever way the view turned. */
+export function turnScale(/** @type {any} */ g) {
+  const group = g.columnLots?.get('scale')?.objects[0];
+  if (!group) return;
+  const right = rightOf(g.G.camera()), far = leftReach(g, right) + 90;
+  group.position.set(-right.x * far, 0, -right.z * far);
+  group.rotation.y = Math.atan2(-right.z, right.x);
+}
+
+/** Frees what an object of the scene holds. */
+function free(/** @type {any} */ scene, /** @type {any} */ object) {
+  scene.remove(object);
+  for (const part of object.children?.length ? object.children : [object]) {
+    part.geometry?.dispose();
+    if (part.isSprite) part.material.map.dispose();   // the glow of the others is shared
+    part.material.dispose();
+  }
+}
+
 /**
  * Redraws the marks, or takes them away. They are kept with the lots of the columns
  * (`graph.columnLots`), which discard them when the rendering leaves the city.
  *
  * @param {any} g @param {any} V @param {any} scene
- * @param {{lights: any[], feet: any[], full: number}|null} grown what the stems gave; null: none
+ * @param {{lights: any[], feet: any[], full: number, at: number, span: number}|null} grown what the stems gave; null: none
  */
 export function drawForestMarks(g, V, scene, grown) {
   const made = {
     lights: grown && lightsOf(g, V, grown.lights),
     feet: grown && feetOf(g, V, grown.feet),
     rings: grown && ringsOf(g, V, grown.full),
+    scale: grown && scaleOf(V, grown),
   };
   for (const [kind, object] of Object.entries(made)) {
-    for (const old of g.columnLots.get(kind)?.objects || []) {
-      scene.remove(old);
-      old.geometry.dispose();
-      old.material.dispose();
-    }
+    for (const old of g.columnLots.get(kind)?.objects || []) free(scene, old);
     g.columnLots.delete(kind);
     if (!object) continue;
     object.raycast = () => {};

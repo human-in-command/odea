@@ -166,6 +166,8 @@ export function setG5() {
 /** Frames the current layout, where its nodes are going. */
 export function frameLayout(/** @type {number} */ ms) {
   const g = /** @type {any} */ (graph);
+  g.elevationDue = true;   // the view changes: it takes its own angle, wherever one had turned
+  g.userMoved = false;
   if (g.g5) frameOn(g.g5End ? g.g5End() : g.g5, ms);
 }
 

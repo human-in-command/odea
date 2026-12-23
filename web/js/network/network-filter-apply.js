@@ -67,10 +67,11 @@ export function applySieve(t) {
     const born = [...graph.nodes.values()].filter((/** @type {any} */ n) => !n.sess?.__then?.unborn);
     if (born.length < graph.nodes.size) sieve.kept = /** @type {any} */ (new Set(born.map((/** @type {any} */ n) => n.id)));
   }
-  // the forest has no thread on the ground yet: threads and their lines leave the view
+  // the forest has no thread on the ground yet: threads and their lines leave the view; and it
+  // shows the user alone among the humans, without the guests and the rest of the team
   if (rendered().forest) {
     sieve.kept = /** @type {any} */ (new Set([...graph.nodes.values()]
-      .filter((/** @type {any} */ n) => !n.fil && (!n.sess || stemEnd(n.sess) > 0) && (!sieve.kept || /** @type {any} */ (sieve.kept).has(n.id)))
+      .filter((/** @type {any} */ n) => !n.fil && !(n.humain && (n.invite || n.teammate)) && (!n.sess || stemEnd(n.sess) > 0) && (!sieve.kept || /** @type {any} */ (sieve.kept).has(n.id)))
       .map((/** @type {any} */ n) => n.id)));
   }
   const decksSig = decks ? [...decks].sort().join('|') : 'all';
@@ -103,6 +104,7 @@ export function applySieve(t) {
       o.grp.visible = f > 0;
       fadeIsland(o.opacities, (o.il.fade ?? 1) * f);
     } else if (o.perimeter) {
+      o.grp.visible = !rendered().forest;   // the rings of the teams and organization
       const places = sieve.kept ? [...sieve.kept].map((id) => graph.nodes.get(id)).filter((n) => n && n.__g5).map((n) => n.__g5) : null;
       for (const x of o.grp.children) {
         const { quarter, disc } = x.userData;
