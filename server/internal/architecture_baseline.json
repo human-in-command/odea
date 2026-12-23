@@ -114,7 +114,7 @@
     "server/internal/adapters/httpapi/httpx/refs_resolve.go": 173,
     "server/internal/adapters/httpapi/static.go": 33,
     "server/internal/adapters/postgres/content_repo_decks.go": 122,
-    "server/internal/adapters/postgres/delivery_repo.go": 267,
+    "server/internal/adapters/postgres/delivery_repo.go": 243,
     "server/internal/adapters/postgres/warm_hibernate_repo.go": 147,
     "server/internal/adapters/postgres/worker_repo_handoffs.go": 124,
     "server/internal/app/content/content_attachments.go": 44,
