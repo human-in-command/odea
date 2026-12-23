@@ -16,6 +16,8 @@ import { fmtHM } from '../core/core.js';
 /** The two triangles of a square lying on the ground, by their corners. */
 const SQUARE = [[-1, -1], [-1, 1], [1, 1], [-1, -1], [1, 1], [1, -1]];
 const RING_SIDES = 96;
+/** The rings say « now » above each project without reading as ground of their own. */
+const RING_OPACITY = { dark: 0.24, light: 0.36 };
 
 /** A soft round light, drawn once and kept. */
 function glowTexture(/** @type {any} */ g, /** @type {any} */ V) {
@@ -34,6 +36,24 @@ function glowTexture(/** @type {any} */ g, /** @type {any} */ V) {
   return g.geo.glow;
 }
 
+/** A halo, clear in its middle: it goes around the top of a stem without hiding it. */
+function haloTexture(/** @type {any} */ g, /** @type {any} */ V) {
+  if (!g.geo.halo) {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 64;
+    const ink = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
+    const fade = ink.createRadialGradient(32, 32, 0, 32, 32, 32);
+    fade.addColorStop(0, 'rgba(255,255,255,0.3)');
+    fade.addColorStop(0.45, 'rgba(255,255,255,0.8)');
+    fade.addColorStop(0.65, 'rgba(255,255,255,0.35)');
+    fade.addColorStop(1, 'rgba(255,255,255,0)');
+    ink.fillStyle = fade;
+    ink.fillRect(0, 0, 64, 64);
+    g.geo.halo = new V.THREE.CanvasTexture(canvas);
+  }
+  return g.geo.halo;
+}
+
 /** A buffer of positions and colors, `size` numbers per color. */
 function bufferOf(/** @type {any} */ V, /** @type {number[]} */ positions, /** @type {number[]} */ colors, size = 3) {
   const buffer = new V.THREE.BufferGeometry();
@@ -46,9 +66,9 @@ function bufferOf(/** @type {any} */ V, /** @type {number[]} */ positions, /** @
 function lightsOf(/** @type {any} */ g, /** @type {any} */ V, /** @type {any[]} */ lights) {
   if (!lights.length) return null;
   // the size of a point ignores the angle of the camera: it is given back here
-  const size = 100 / Math.tan((g.G.camera().fov || 40) * Math.PI / 360);
+  const size = 64 / Math.tan((g.G.camera().fov || 40) * Math.PI / 360);
   return new V.THREE.Points(bufferOf(V, lights.flatMap((l) => [l.x, l.y, l.z]), lights.flatMap((l) => [l.color.r, l.color.g, l.color.b])),
-    new V.THREE.PointsMaterial({ size, map: glowTexture(g, V), vertexColors: true, transparent: true, depthWrite: false }));
+    new V.THREE.PointsMaterial({ size, map: haloTexture(g, V), vertexColors: true, transparent: true, depthWrite: false }));
 }
 
 /** The glows where trees are planted, lying on the ground. */
@@ -83,7 +103,8 @@ function ringsOf(/** @type {any} */ g, /** @type {any} */ V, /** @type {number} 
   }
   if (!positions.length) return null;
   return new V.THREE.LineSegments(bufferOf(V, positions, colors),
-    new V.THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.55, depthWrite: false }));
+    new V.THREE.LineBasicMaterial({ vertexColors: true, transparent: true,
+      opacity: paletteScene().clair ? RING_OPACITY.light : RING_OPACITY.dark, depthWrite: false }));
 }
 
 /** Which way is right on the ground, seen from the camera. */

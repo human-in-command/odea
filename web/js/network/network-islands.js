@@ -81,8 +81,10 @@ function drawIsland(c, island, tints, k) {
   const ti = island.travail ? 0 : 1;
   // in the city, on a dark ground, the disc steps back so that resting columns stand out
   const fill = rendered().city && !P.clair ? 0.4 : 1.5;
+  // in the city and the forest a dimmed warm tint turns brown: their ground takes a greyer one
+  const floorTint = rendered().city && !P.clair ? new V.THREE.Color(col).lerp(new V.THREE.Color(P.gris), 0.8) : col;
   const disk = shapes ? null : neutral(new V.THREE.Mesh(new V.THREE.CircleGeometry(island.R, 128),
-    basic({ color: col, opacity: Math.min(1, da.disqueIle[ti] * fill * k), map: islandTexture('verre') })));
+    basic({ color: floorTint, opacity: Math.min(1, da.disqueIle[ti] * fill * k), map: islandTexture('verre') })));
   const edge = shapes ? null : neutral(new V.THREE.Mesh(new V.THREE.RingGeometry(island.R - da.bordIle[ti], island.R, 160),
     basic({ color: col, opacity: island.travail ? 0.95 : 0.5, side: V.THREE.DoubleSide })));
   if (edge) { edge.rotation.x = -Math.PI / 2; edge.position.set(island.x, 0.4, island.z); edge.renderOrder = -1; }

@@ -74,6 +74,6 @@ export function forestCopies(columns, fresh) {
   // a head stands out from its stem: toward white on a dark ground, toward black on a light one
   const ground = shown[0]?.color.clone().set(paletteScene().fond);
   const ink = shown[0]?.color.clone().setScalar(ground.r + ground.g + ground.b < 1.5 ? 1 : 0);
-  return { ...forestLots(shown, now, at, ink), full, at,
+  return { ...forestLots(shown, now, at, ink, paletteScene().clair), full, at,
     span: forestSpan(shown[0]?.sess.work_half_hours?.length || 0, now) };
 }
