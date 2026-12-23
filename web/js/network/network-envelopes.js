@@ -176,7 +176,7 @@ export function updateEnvelopes(cam, camDir, hPx, wL) {
       if (v.sub) appendAll(clear(v.el), [h('span', { class: 'gl-org-title', text: x.nom }), h('span', { class: 'gl-org-sub', text: v.sub })]);
       else v.el.textContent = x.nom;
     }
-    v.rings.forEach((r) => { if (r.isMesh && !r.userData.pbrMetal) r.visible = !rendered().epure; });   // the dashes alone
+    v.rings.forEach((r) => { if (r.isMesh && !r.userData.pbrMetal) r.visible = false; });   // the dashes alone
     v.grp.position.set(e.cx, e.cy, e.cz);
     v.grp.scale.setScalar(e.r);
     v.grp.quaternion.copy(cam.quaternion);

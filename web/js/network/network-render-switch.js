@@ -25,7 +25,6 @@ export function applyRendered(name, /** @type {(() => void)=} */ reread) {
   const tall = !!rendered().forest;
   if (!selectRendered(name)) return;
   setCityTexts(!!rendered().city);
-  pinHuman();
   if (!graph.G) return;
   adjustGleam(setScene(graph.G, graph.V));
   graph.aviz.clear(); graph.hviz.clear(); graph.tviz.clear();
@@ -58,25 +57,10 @@ export function applyRendered(name, /** @type {(() => void)=} */ reread) {
   resumeScene();
 }
 
-/**
- * The "Plain" rendering puts the user at the center: a single human is pinned to the origin
- * (the `__epure` mark only pins what it pinned); otherwise they are released.
- */
-export function pinHuman() {
-  const humans = graph.humains || [];
-  // in G5, the human has their place in the layout (`setG5`)
-  const center = rendered().epure && !rendered().g5 && humans.length === 1;
-  for (const n of graph.nodes.values()) {
-    if (!n.humain) continue;
-    if (center && n.fx === undefined) { n.fx = 0; n.fy = 0; n.fz = 0; n.__epure = true; }
-    else if (!center && n.__epure) { delete n.fx; delete n.fy; delete n.fz; n.__epure = false; }
-  }
-}
-
 /** Background, mist and decor of the chosen rendering; the previous one's goes away. */
 export function setScene(G, V) {
   const panel = document.getElementById('graph-wrap');
-  if (panel) panel.classList.toggle('rendered-plain', !!rendered().epure);   // the mockup pills
+  if (panel) panel.classList.add('rendered-plain');   // the mockup pills
   for (const o of graph.decor || []) { G.scene().remove(o); }
   const conf = rendered().scene(G, V) || {};
   syncEditorialPbr(G, V);

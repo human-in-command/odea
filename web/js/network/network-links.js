@@ -271,32 +271,18 @@ export function livelinessOf(t) {
 }
 
 /**
- * Line width: 0.6 + 0.5 x sqrt(messages of the pair), capped at 4; the hovered line thickens
- * a little. A member line renders as a dashed `Line`: its width stays the thin line one.
+ * Line width (`g5LinkWidth`); the hovered line thickens a little. A member line renders as a
+ * dashed `Line`: its width stays the thin line one.
  */
 export function linkWidth(l) {
   if (l.membre) return 0;
-  if (rendered().g5) {
-    // legible from afar: an active thread is followed by a thick line (more still from a
-    // working session); the rest steps back; from the human to their threads, a thin line.
-    // A guest's line follows the agents' rule (`threadLineKind`, `g5LinkWidth`).
-    return g5LinkWidth({
-      kind: threadLineKind(l.source, l.target),
-      active: livelinessState(livelinessOf(l.target && l.target.fil)) === 'actif',
-      working: !!(l.source && l.source.sess && sessionWorks(l.source.sess)),
-      hovered: l === graph.hoverLink,
-    }) * da.trait;   // width of the 3D style, same ratios
-  }
-  if (rendered().epure) {   // thin, straight line; a hot line a bit more marked
-    const w0 = linkTemp(l) >= 0.3 ? 0.9 : 0.35;
-    return l === graph.hoverLink ? w0 + 0.5 : w0;
-  }
-  const outside = false; // width no longer moves on hover (it required a refresh: flicker)
-  if (outside) return 0.3;
-  // a hot line thickens (token --scene-trait-chaud: +35% at most on ink, more on pearl,
-  // where light does not carry); the library line stays thin,
-  // and thickens a bit when hot.
-  const T = linkTemp(l);
-  const w = (0.35 + 0.3 * Math.sqrt(Math.max(0, volume(l, l.msgs)))) * (1 + paletteScene().trait.chaud * T);
-  return l === graph.hoverLink ? Math.min(2.6, w + 0.4) : Math.min(2.6, w);
+  // legible from afar: an active thread is followed by a thick line (more still from a
+  // working session); the rest steps back; from the human to their threads, a thin line.
+  // A guest's line follows the agents' rule (`threadLineKind`, `g5LinkWidth`).
+  return g5LinkWidth({
+    kind: threadLineKind(l.source, l.target),
+    active: livelinessState(livelinessOf(l.target && l.target.fil)) === 'actif',
+    working: !!(l.source && l.source.sess && sessionWorks(l.source.sess)),
+    hovered: l === graph.hoverLink,
+  }) * da.trait;   // width of the 3D style, same ratios
 }

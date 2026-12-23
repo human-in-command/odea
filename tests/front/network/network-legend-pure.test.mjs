@@ -1,7 +1,7 @@
 // Pure unit tests: the legend texts follow the rendering in use (#2133). The Plain (épuré) and
 // City renderings are both offered, and the legend is built once: its thread and column lines
 // must be chosen per rendering, at each switch. The flags below are those of the renderings
-// (network-render-plain.js: g5; network-render-city.js: city, on top of Plain).
+// (network-render-views.js: g5 and city).
 //
 // COMMAND (from the repository root):
 //   node --test tests/front/network/network-legend-pure.test.mjs
@@ -32,7 +32,7 @@ test('a rendering without the g5 layout shows no thread line', () => {
 });
 
 test('the forest, which draws no thread yet, shows no thread line', () => {
-  // the forest is the city's flags plus `forest` (network-render-city.js)
+  // the forest is the city's flags plus `forest` (network-render-views.js)
   const FORET = { ...VILLE, forest: true };
   assert.equal(threadsLegendKey(FORET), null);
   assert.equal(threadsLegendKey(VILLE), 'net.lg_g5_city', 'the city keeps its line');

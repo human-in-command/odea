@@ -95,7 +95,7 @@ export function highlight(n) {
     v.faces.material.opacity = d ? v.opF * 0.25 : v.opF;
     // like `dressThread`, Plain does not show the diamond faces: without this guard, a hover
     // lit them and the diamond kept this other look.
-    v.faces.visible = v.faces.material.opacity > 0.01 && !rendered().epure;
+    v.faces.visible = false;
     v.edges.material.opacity = d ? Math.min(v.opE, 0.18) : v.opE;
   }
   graph.nbrs = n ? counts : null;

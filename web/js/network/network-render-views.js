@@ -1,39 +1,62 @@
 /*
- * Odea v2 — the user's interface, network-render-plain.js:
- * the "Plain" rendering of the Network scene (offered rendering `epure`): flat tinted
- * hexagons, diamonds and discs, straight thin lines. Stateless: a table of drawing
- * functions over `graph`.
+ * Odea v2 — the user's interface, network-render-views.js:
+ * the two renderings of the Network scene, a table of drawing functions over `graph`. The City:
+ * sessions placed around who launched them, columns as tall as the work of the last hour and as
+ * wide as their rank, filled and lit at work, outlined at rest; the humans as discs or metal
+ * spheres, threads as crystals. The Forest of time keeps the same places. Stateless.
  *
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
 import { G5 } from './network-g5-pure.js';
 import { HALO_K, colorsHuman, openGuest, paletteScene } from './network-palette.js';
-import { HOLO } from './network-render-holo.js';
 import { accountOf, toolOf } from './network-pure.js';
-import { gleamTexture, burstTexture, crystalTexture, diskTexture, humanRingTexture, icon, ringTexture, stripTexture, textureFut, textureIcosa } from './network-textures.js';
+import { backgroundTexture, gleamTexture, burstTexture, crystalTexture, diskTexture, humanRingTexture, icon, ringTexture, stripTexture, textureFut, textureIcosa } from './network-textures.js';
 import { drawCrown, drawHaloSlot, makeUnite } from './network-style.js';
 import { editorialGoldMat, editorialSilverMat } from './network-metal.js';
 import { graph } from './network-graph.js';
 import { mat, mix, sessionEnded } from './network-render-kit.js';
 import { paintColumn } from './network-column.js';
 import { sessionBands } from './network-bands.js';
+import { tp } from '../i18n/i18n-pure.js';
 
-// The "Plain" rendering, carried over from the mockup artifact: the same data, cards,
-// sheets, strip, filters and hovers; drawing and layout change: a session is a wireframe
-// hexagon in the repository color (account ring only when working), a thread a diamond and
-// its cross tinted by heat, the user a light disc at the center circled by dashes, lines
-// thin and straight (hot ones: more marked), repository circles dotted without band, in
-// volume; forces are those of the mockup (`adjustForces`, `ecart`, `organiser`). Each drawn
-// thread carries its name (`graph.permanentes`).
-export const PLAIN = {
-  ...HOLO,
-  epure: true,
+/** The logo, ring and plinth of a session according to its state. */
+function paintSprites(v, state) {
+  const [icon, ring, plinth] = (v.extras || []).map((e) => e.obj);
+  const lintel = ((v.extras || []).find((e) => e.obj.userData.band === 'lintel') || {}).obj;
+  v.sph.material.opacity = 0;
+  v.halo.visible = false;
+  if (!icon) return;
+  const working = !!v.travaille, job = !working && !!v.jobDeFond;
+  if (v.dim) {
+    icon.material.opacity = 0.08; ring.material.opacity = 0.04; plinth.material.opacity = 0.06;
+    if (lintel) lintel.material.opacity = 0.06;
+    return;
+  }
+  const off = state === 'injoignable', ended = sessionEnded(v);
+  const hib = state === 'hibernated';   // repo hue stays, calm dotted ring, never dead grey
+  const painted = `${state}|${ended}|${working}|${job}|${hib}|${v.sph.userData.col}`;
+  if (v.etatPeint !== painted) {
+    v.etatPeint = painted;
+    icon.material.color.set(off && !hib ? (ended ? paletteScene().sessionEteinte : paletteScene().repos) : v.sph.userData.col);
+    const tex = ringTexture(working || (job || hib ? 'points' : false));
+    if (ring.material.map !== tex) { ring.material.map = tex; ring.material.needsUpdate = true; }
+    if (!working) ring.material.rotation = 0;
+  }
+  icon.material.opacity = hib ? 0.72 : ended ? 0.45 : off ? 0.85 : 1;
+  ring.material.opacity = hib ? 0.55 : ended ? 0.22 : off ? 0.5 : working ? 1 : job ? 0.85 : 0.6;
+  plinth.material.opacity = hib ? 0.75 : ended ? 0.45 : off ? 0.8 : 0.9;
+  if (lintel) lintel.material.opacity = plinth.material.opacity;
+}
+
+// What both renderings draw: a session is a column, a thread a diamond, the user a disc or a
+// metal sphere at the center. `g5`: the places are computed by the layout, not simulated.
+const BASE = {
   // the G5 layout (`network-g5-pure.layoutG5`): islands in rows, columns = context, threads
   // upstairs; places are computed, not simulated.
   g5: true,
   scene(G, V) {
-    HOLO.scene(G, V);
+    G.scene().background = backgroundTexture(V);
     G.scene().fog = null;
     return { bloom: null, decor: [] };
   },
@@ -105,7 +128,7 @@ export const PLAIN = {
       ...(lintel ? [{ obj: lintel, k: 1.15 }] : [])] };
   },
   peindreSession(v, state) {
-    HOLO.peindreSession(v, state);
+    paintSprites(v, state);
     paintColumn(v, state);
     // the sparkle (sign and reflections) follows the head state
     const burst = v.extras && v.extras[4] && v.extras[4].obj;
@@ -210,4 +233,23 @@ export const PLAIN = {
     // the glow of a guest, stronger (it must jump out)
     if (gleam) gleam.material.opacity = v.dim ? 0.05 : v.n.invite ? (openGuest(v.n) ? 0.65 : 0.1) : 0.4;
   },
+};
+
+export const CITY = {
+  ...BASE,
+  get nom() { return tp('net.rend_city'); },
+  city: true,
+  /** @param {any} v the objects of a session @param {string} state */
+  peindreSession(v, state) {
+    BASE.peindreSession(v, state);
+    // at rest the shaft leaves only its outline
+    if (v.colonne && !v.travaille && !v.dim) v.colonne.material.opacity = 0.05;
+  },
+};
+
+/** The forest of time: the city's places, each column a stem whose height is time. */
+export const FOREST = {
+  ...CITY,
+  get nom() { return tp('net.rend_forest'); },
+  forest: true,
 };

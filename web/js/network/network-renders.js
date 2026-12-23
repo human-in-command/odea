@@ -7,7 +7,7 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { CITY, FOREST } from './network-render-city.js';
+import { CITY, FOREST } from './network-render-views.js';
 import { keepRendering, keptRendering } from './network-rendering-choice.js';
 import { tp } from '../i18n/i18n-pure.js';
 

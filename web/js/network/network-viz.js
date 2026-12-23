@@ -144,7 +144,7 @@ export function dressThread(v) {
   v.opF = dressing.opF; v.rCible = conf.rCible;
   v.faces.material.color.set(cols.aretes);
   v.faces.material.opacity = v.dim ? v.opF * 0.25 : v.opF;
-  v.faces.visible = v.faces.material.opacity > 0.01 && !rendered().epure;
+  v.faces.visible = false;
   const V = graph.V;
   if (v.edges.isSprite) { /* the diamond of the Plain rendering: sprite material, neither dashes nor stroke */ }
   else if (closed && !(v.edges.material instanceof V.THREE.LineDashedMaterial)) {
