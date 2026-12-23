@@ -1,11 +1,12 @@
-// The guest page of a gateway: read a thread, write in it, deposit a document, nothing else.
-// The code arrives in the link fragment (#agp-…), never sent to the server before the
-// "Enter" click, so a link preview does not consume it. The guest token returned by
-// activation is kept in this browser (localStorage); long polling keeps the thread up to
-// date.
+// The guest page of a gateway: read a thread, write in it, deposit a document, ask a question,
+// as far as the guest's rights allow and never further (#1741). The code arrives in the link
+// fragment (#agp-…), never sent to the server before the "Enter" click, so a link preview does
+// not consume it. The guest token returned by activation is kept in this browser (localStorage);
+// long polling keeps the thread up to date while the rights allow reading it.
 
 import { effectiveLanguage, readLanguage, setAppLanguage, tp } from '/static/js/i18n/i18n-pure.js';
 import { forgetToken, storeToken, takeToken } from './guest-token-pure.js';
+import { callAllowed, guestPageView } from './guest-page-pure.js';
 
 const API = '/api/v3/gateway';
 const HEADER = 'X-Odea-Gateway';
@@ -14,6 +15,13 @@ const $ = (id) => document.getElementById(id);
 let token = read();
 let latest = 0;
 let inWaiting = false;
+let redrawing = false;
+let section = '';
+// What the server last said about the rights. `closed` stays undefined until an answer says it.
+let rights = { permissions: '', allowed: null, closed: undefined };
+let view = guestPageView(rights);
+let head = { subject: '', thread: 0, help: '' };
+let who = { name: '', expires_on: '' };
 
 // A token kept by the page before its rename is moved to the current key here (#1721).
 function read() { try { return takeToken(localStorage); } catch (e) { return ''; } }
@@ -23,7 +31,11 @@ class Refusal extends Error {
   constructor(status, body) { super((body && body.why) || `Erreur ${status}`); this.status = status; this.corps = body; }
 }
 
+// A call the rights do not open is not sent at all (#1741): the page would only be refused.
 async function call(methodName, filePath, body) {
+  if (!callAllowed(view.calls, methodName, filePath)) {
+    throw new Refusal(0, { error: 'not_allowed', why: tp('guest.not_allowed') });
+  }
   const headers = {};
   if (token) headers[HEADER] = token;
   if (body !== undefined) headers['Content-Type'] = 'application/json';
@@ -97,26 +109,88 @@ function systemText(m) {
 
 const whenAt = (iso) => { try { return fmt.format(new Date(iso)); } catch (e) { return iso || ''; } };
 
-function show(section) {
-  for (const id of ['guest-entry', 'guest-closed', 'guest-thread']) $(id).hidden = id !== section;
-  $('guest-compose').hidden = section !== 'guest-thread';
+function show(next) {
+  section = next;
+  for (const id of ['guest-entry', 'guest-closed', 'guest-thread']) $(id).hidden = id !== next;
+  applyView();
 }
 
 function closed() {
   token = ''; keep('');
+  setRights({ permissions: '', allowed: null, closed: undefined });
   // An old access has ended, but there is a new code in the link: one can enter.
   show(linkCode() ? 'guest-entry' : 'guest-closed');
-  $('guest-deposit').hidden = true;
+}
+
+/** Sets the rights the page knows, and draws what they allow. */
+function setRights(patch) {
+  rights = { ...rights, ...patch };
+  view = guestPageView(rights);
+  applyView();
+}
+
+/** The rights of the thread answers: `allowed` and `closed` come with them. */
+function absorb(f) {
+  setRights({
+    permissions: f.permissions || rights.permissions,
+    allowed: Array.isArray(f.allowed) ? f.allowed : rights.allowed,
+    closed: typeof f.closed === 'boolean' ? f.closed : rights.closed,
+  });
+}
+
+/**
+ * The rights of /gateway/me: the mode and the thread number, not `allowed` nor `closed`. A
+ * capability list is kept only while the mode is the same; otherwise the matrix of the mode
+ * applies, or one sentence for a mode the page does not know.
+ */
+function absorbMe(me) {
+  const sameMode = me.permissions === rights.permissions;
+  setRights({ permissions: me.permissions || '', allowed: sameMode ? rights.allowed : null });
+  setHeader({ thread_id: me.thread_id });
+  setWho(me);
+}
+
+/** The writing controls and the parts of the thread that the rights allow. */
+function applyView() {
+  const thread = section === 'guest-thread';
+  $('guest-compose').hidden = !thread || !(view.write || view.deposit || view.ask);
+  $('guest-text').hidden = $('guest-send').hidden = !view.write;
+  $('guest-text').disabled = $('guest-send').disabled = !view.writeEnabled;
+  $('guest-open-deposit').hidden = !view.deposit;
+  $('guest-open-deposit').disabled = !view.depositEnabled;
+  $('guest-open-question').hidden = !view.ask;
+  $('guest-open-question').disabled = !view.askEnabled;
+  if (!thread || !view.deposit) $('guest-deposit').hidden = true;
+  if (!thread || !view.ask) $('guest-question').hidden = true;
+  $('guest-messages').hidden = $('guest-docs').hidden = !view.read;
+  $('guest-notice').hidden = !view.notice;
+  $('guest-notice').textContent = view.notice ? tp(view.notice) : '';
+  $('guest-can').replaceChildren(...view.helpKeys.map((k) => el('li', { text: tp(k) })));
+  renderWho();
 }
 
 function setHeader(f) {
+  const thread = f.thread ?? f.thread_id;
+  head = {
+    subject: f.subject || head.subject,
+    thread: thread ?? head.thread,
+    help: typeof f.help === 'string' ? f.help : head.help,
+  };
+  const title = head.subject || tp('guest.thread', { n: head.thread });
   delete $('guest-subject').dataset.i18n;
-  $('guest-subject').textContent = f.subject || tp('guest.thread', { n: f.thread });
-  $('guest-who').textContent = tp('guest.you', { nom: f.name, quand: whenAt(f.expires_on) })
-    + (f.closed ? tp('guest.read_only') : '');
-  $('guest-help-agent').textContent = f.help || '';
-  document.title = tp('guest.window_title', { sujet: f.subject || tp('guest.thread', { n: f.thread }) });
-  $('guest-text').disabled = $('guest-send').disabled = $('guest-open-deposit').disabled = !!f.closed;
+  $('guest-subject').textContent = title;
+  $('guest-help-agent').textContent = head.help;
+  document.title = tp('guest.window_title', { sujet: title });
+}
+
+function setWho(f) {
+  who = { name: f.name ?? who.name, expires_on: f.expires_on ?? who.expires_on };
+  renderWho();
+}
+
+function renderWho() {
+  $('guest-who').textContent = tp('guest.you', { nom: who.name, quand: whenAt(who.expires_on) })
+    + (view.closed ? tp('guest.read_only') : '');
 }
 
 function messageEl(m) {
@@ -133,7 +207,9 @@ function messageEl(m) {
 }
 
 function setThread(f) {
+  absorb(f);
   setHeader(f);
+  setWho(f);
   const list = $('guest-messages');
   if (f.older && !document.getElementById('guest-older')) {
     list.prepend(el('li', { id: 'guest-older', class: 'guest-muted', text: tp('guest.older') }));
@@ -172,16 +248,64 @@ async function load() {
   while (remainder) remainder = setThread(await call('GET', `/thread?after=${latest}`));
 }
 
+const denied = (e) => e.status === 403 && !!e.corps && e.corps.error === 'gateway_permission_denied';
+const reasonOf = (e) => (e.corps && e.corps.why) || tp('guest.no_answer');
+
+/**
+ * A refusal of the rights: /gateway/me is read once and the page redraws once. Returns true
+ * when the calls the page may make have changed.
+ */
+async function reconcile() {
+  if (redrawing) return false;
+  redrawing = true;
+  try {
+    const before = view.calls.join('|');
+    absorbMe(await call('GET', '/me'));
+    return view.calls.join('|') !== before;
+  } catch (e) {
+    if (e.status === 401) closed();
+    return false;
+  } finally { redrawing = false; }
+}
+
+/**
+ * After a refusal of the rights that changed them: the thread is read or the loop started, as
+ * the new rights allow. Unchanged rights draw nothing more.
+ */
+async function redraw() {
+  if (!(await reconcile())) return;
+  try {
+    if (view.read) await load();
+  } catch (e) {
+    if (e.status === 401) { closed(); return; }
+    $('guest-status').textContent = reasonOf(e);
+  }
+  loop();
+}
+
+/** A failed action: the reason is shown, and the rights are re-read when the server refused them. */
+function actionFailed(e, errorId, fallbackKey) {
+  if (e.status === 401) { closed(); return; }
+  if (e.corps && e.corps.error === 'thread_closed') setRights({ closed: true });
+  if (denied(e)) redraw();
+  $(errorId).textContent = (e.corps && e.corps.why) || tp(fallbackKey);
+}
+
 async function loop() {
   if (inWaiting) return;
   inWaiting = true;
-  while (token) {
+  while (token && view.wait) {
     try {
       const f = await call('GET', `/wait?after=${latest}`);
       if (setThread(f)) await load();
       $('guest-status').textContent = '';
     } catch (e) {
       if (e.status === 401) { closed(); break; }
+      if (denied(e)) {
+        // One re-read, one redraw: the loop goes on only if the page may still wait.
+        if (!(await reconcile())) { $('guest-status').textContent = reasonOf(e); break; }
+        continue;
+      }
       $('guest-status').textContent = tp('guest.lost');
       await new Promise((r) => setTimeout(r, 5000));
     }
@@ -192,11 +316,12 @@ async function loop() {
 async function startUp() {
   show('guest-thread');
   try {
-    await load();
+    absorbMe(await call('GET', '/me'));
+    if (view.read) await load();
     window.scrollTo(0, document.body.scrollHeight);
   } catch (e) {
     if (e.status === 401) { closed(); return; }
-    $('guest-status').textContent = (e.corps && e.corps.why) || tp('guest.no_answer');
+    $('guest-status').textContent = reasonOf(e);
   }
   loop();
 }
@@ -218,7 +343,7 @@ $('guest-enter').addEventListener('click', async () => {
     await startUp();
   } catch (e) {
     if (e.status === 401) { history.replaceState(null, '', location.pathname); closed(); }
-    else $('guest-entry-error').textContent = (e.corps && e.corps.why) || tp('guest.no_answer');
+    else $('guest-entry-error').textContent = reasonOf(e);
   } finally { b.disabled = false; }
 });
 
@@ -231,12 +356,13 @@ $('guest-compose').addEventListener('submit', async (ev) => {
     await call('POST', '/messages', { content: text });
     $('guest-text').value = '';
     $('guest-compose-error').textContent = '';
-    setThread(await call('GET', `/thread?after=${latest}`));
-    window.scrollTo(0, document.body.scrollHeight);
+    if (view.read) {
+      setThread(await call('GET', `/thread?after=${latest}`));
+      window.scrollTo(0, document.body.scrollHeight);
+    }
   } catch (e) {
-    if (e.status === 401) closed();
-    else $('guest-compose-error').textContent = (e.corps && e.corps.why) || tp('guest.send_failed');
-  } finally { $('guest-send').disabled = false; }
+    actionFailed(e, 'guest-compose-error', 'guest.send_failed');
+  } finally { $('guest-send').disabled = !view.writeEnabled; }
 });
 
 $('guest-text').addEventListener('keydown', (ev) => {
@@ -263,10 +389,30 @@ $('guest-deposit').addEventListener('submit', async (ev) => {
     $('guest-deposit').reset();
     $('guest-deposit').hidden = true;
     $('guest-deposit-error').textContent = '';
-    setThread(await call('GET', `/thread?after=${latest}`));
+    if (view.read) setThread(await call('GET', `/thread?after=${latest}`));
   } catch (e) {
-    if (e.status === 401) closed();
-    else $('guest-deposit-error').textContent = (e.corps && e.corps.why) || tp('guest.deposit_failed');
+    actionFailed(e, 'guest-deposit-error', 'guest.deposit_failed');
+  }
+});
+
+$('guest-open-question').addEventListener('click', () => {
+  $('guest-question').hidden = false;
+  $('guest-question-text').focus();
+  $('guest-question').scrollIntoView({ block: 'start' });
+});
+$('guest-question-cancel').addEventListener('click', () => { $('guest-question').hidden = true; });
+$('guest-question').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const text = $('guest-question-text').value.trim();
+  if (!text) return;
+  try {
+    await call('POST', '/ask', { content: text });
+    $('guest-question').reset();
+    $('guest-question').hidden = true;
+    $('guest-question-error').textContent = '';
+    $('guest-status').textContent = tp('guest.question_sent');
+  } catch (e) {
+    actionFailed(e, 'guest-question-error', 'guest.question_failed');
   }
 });
 

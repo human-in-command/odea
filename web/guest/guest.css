@@ -46,3 +46,5 @@ input:not([type=file]), textarea { width: 100%; font: inherit; color: var(--ink)
 #guest-compose > * { max-width: 728px; margin-left: auto; margin-right: auto; }
 #guest-compose textarea { display: block; resize: vertical; max-height: 40vh; }
 .guest-message-body code { font: 14px ui-monospace, monospace; background: var(--fond); padding: 0 4px; border-radius: 4px; }
+.guest-can { padding-left: 18px; margin: 6px 0; }
+.guest-can li { margin: 4px 0; }
