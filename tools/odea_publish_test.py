@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
-"""Unit tests for tools/odea-publier (machines allowlist, legacy manifest support, signed header)."""
+"""Unit tests for tools/odea-publish (machines allowlist, legacy manifest support, signed header)."""
 from __future__ import annotations
 
 import importlib.machinery
 import importlib.util
 import json
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 
-PUBLIER_PATH = Path(__file__).resolve().parent / "odea-publier"
-LOADER = importlib.machinery.SourceFileLoader("odea_publier", str(PUBLIER_PATH))
-SPEC = importlib.util.spec_from_loader("odea_publier", LOADER)
+PUBLISH_PATH = Path(__file__).resolve().parent / "odea-publish"
+LOADER = importlib.machinery.SourceFileLoader("odea_publish", str(PUBLISH_PATH))
+SPEC = importlib.util.spec_from_loader("odea_publish", LOADER)
 assert SPEC is not None
 pub = importlib.util.module_from_spec(SPEC)
 LOADER.exec_module(pub)
@@ -37,7 +38,7 @@ def sample_manifest(version: str = "0.4.0", prefix: str = "odea", machines=None)
     return m
 
 
-class OdeaPublierTest(unittest.TestCase):
+class OdeaPublishTest(unittest.TestCase):
     def test_signed_header_stays_agora_poste(self) -> None:
         self.assertEqual(pub.SIGNED_HEADER, "agora-poste")
         self.assertEqual(
@@ -73,7 +74,7 @@ class OdeaPublierTest(unittest.TestCase):
             self.assertEqual(still_archived["machines"], ["host-a"])
 
             # Opening removes machines cleanly
-            self.assertEqual(pub.ouvrir_version(dest, "0.4.0"), "ouverte")
+            self.assertEqual(pub.serve_version(dest, "0.4.0"), "opened")
             opened = json.loads((dest / "manifeste.json").read_text(encoding="utf-8"))
             self.assertNotIn("machines", opened)
 
@@ -85,12 +86,51 @@ class OdeaPublierTest(unittest.TestCase):
             (vdir / "manifeste.json").write_text(json.dumps(sample_manifest("0.4.0")), encoding="utf-8")
             (dest / "manifeste.json").write_text(json.dumps(sample_manifest("0.4.0")), encoding="utf-8")
 
-            with self.assertRaises(pub.Refus):
+            with self.assertRaises(pub.Refusal):
                 pub.set_machines_version(dest, "0.4.0", ["", "  "])
-            with self.assertRaises(pub.Refus):
+            with self.assertRaises(pub.Refusal):
                 pub.set_machines_version(dest, "0.4.0", ["Bad_Name"])
-            with self.assertRaises(pub.Refus):
+            with self.assertRaises(pub.Refusal):
                 pub.set_machines_version(dest, "0.4.1", ["host-a"])
+
+
+class BuildBinariesTest(unittest.TestCase):
+    def test_two_targets_each_get_their_own_binary_in_the_output_folder(self) -> None:
+        # Regression (#1743): the output folder and the binary shared a name, so the second
+        # target was written under the first binary's name.
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            source = root / "src"
+            (source / "connector").mkdir(parents=True)
+            (source / "connector" / "go.mod").write_text("module odea/connector\n", encoding="utf-8")
+            out = root / "out"
+            built = []
+
+            def fake_run(cmd, **kwargs):
+                built.append((cmd[cmd.index("-o") + 1], kwargs["env"]["GOOS"], kwargs["env"]["GOARCH"]))
+                Path(cmd[cmd.index("-o") + 1]).write_bytes(b"binary")
+                return subprocess.CompletedProcess(cmd, 0, "", "")
+
+            key = root / "k.pem"
+            key.write_text("", encoding="utf-8")
+            with mock.patch.object(pub, "check_private_key"), \
+                 mock.patch.object(pub, "public_raw", return_value=b"\x00" * 32), \
+                 mock.patch.object(pub.shutil, "which", return_value="/usr/bin/go"), \
+                 mock.patch.object(pub.subprocess, "run", side_effect=fake_run), \
+                 mock.patch.object(pub, "say"):
+                pub.build_binaries("0.1.0", key, source, out, ["linux-amd64", "darwin-arm64"])
+
+            self.assertEqual(
+                built,
+                [
+                    (str(out / "odea-linux-amd64"), "linux", "amd64"),
+                    (str(out / "odea-darwin-arm64"), "darwin", "arm64"),
+                ],
+            )
+            self.assertTrue((out / "odea-linux-amd64").is_file())
+            self.assertTrue((out / "odea-darwin-arm64").is_file())
 
 
 if __name__ == "__main__":

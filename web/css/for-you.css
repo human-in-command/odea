@@ -136,9 +136,13 @@
 /* The recommendation only points — a thin accent edge, an outlined key, the small
    badge. The solid colors below belong to the choice, never to the advice: a resting
    recommendation must never wear the clothes of a selection. */
+/* The recommended option keeps its grid column; its badge sits on a line of its own
+   above the key and the text (no box, the text alone). The title keeps flex: 1 with
+   min-width: 0, so it stays beside the key and never wraps under it. */
 .pt-copt.reco { border-color: rgba(var(--accent-rgb),.42); background: rgba(var(--accent-rgb),.05);
-  box-shadow: none; }
+  box-shadow: none; flex-wrap: wrap; row-gap: 4px; }
 .pt-copt.reco .pt-k { background: transparent; color: var(--accent); border-color: rgba(var(--accent-rgb),.5); }
+.pt-copt.reco .pt-advice { order: -1; flex: 0 0 100%; margin: 0; padding: 0; background: none; border: 0; border-radius: 0; }
 .pt-advice { position: static; flex: none; align-self: flex-start; margin-left: auto; padding: 2px 6px;
   background: rgba(var(--accent-rgb),.12); border: 1px solid rgba(var(--accent-rgb),.35);
   border-radius: 4px; font: 600 9.5px var(--mono); letter-spacing: .1em;

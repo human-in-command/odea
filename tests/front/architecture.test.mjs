@@ -250,6 +250,9 @@ function browserGlobalHits(stripped) {
 }
 
 const JS_FILES = walkWithExt(JS_DIR, '.js');
+// Everything of ours under web/ (names and code). web/vendor is third-party code: not ours to rename.
+const OWN_WEB_FILES = walkWithExt(WEB_DIR, '').filter((f) => !f.startsWith('vendor/'));
+const OWN_JS_FILES = OWN_WEB_FILES.filter((f) => f.endsWith('.js'));
 const CSS_FILES = walkWithExt(CSS_DIR, '.css');
 const INDEX_HTML = readText(INDEX_PATH);
 
@@ -1107,8 +1110,8 @@ test('guardrail 12: JS French identifier declarations never exceed the per-file 
     'architecture-ceilings.json french_identifiers keys must stay sorted',
   );
   const violations = [];
-  for (const f of JS_FILES) {
-    const count = countJsFrenchIdentifiers(stripCommentsStrings(readText(path.join(JS_DIR, f))));
+  for (const f of OWN_JS_FILES) {
+    const count = countJsFrenchIdentifiers(stripCommentsStrings(readText(path.join(WEB_DIR, f))));
     const limit = frozen[f] ?? 0;
     if (!withinFrozenCap(count, limit)) {
       violations.push(`${f}: ${count} French identifier(s) > ${limit} allowed`);
@@ -1119,8 +1122,73 @@ test('guardrail 12: JS French identifier declarations never exceed the per-file 
     [],
     formatArchFailure(
       violations.join('; '),
-      'all JS identifiers must be in English (new files must have 0 French identifiers)',
+      'all JS identifiers under web/ must be in English (new files must have 0 French identifiers)',
       'rename the French identifier(s) to English',
+      'AGENT_GUIDES/interface-texts.md',
+    ),
+  );
+});
+
+// ---- Guardrail 12b: French property names under web/ ----
+
+// Property names read or written as members (`.nom`) or declared as keys (`{ nom: x }`), on
+// comment- and string-stripped source. A method call (`.touches()`) is an API, not a property.
+function countJsFrenchProperties(stripped) {
+  let count = 0;
+  for (const m of stripped.matchAll(/\.\s*([A-Za-z_$][\w$]*)\b(?!\s*\()/g)) {
+    if (isFrenchIdentifier(m[1])) count += 1;
+  }
+  for (const m of stripped.matchAll(/[{,]\s*([A-Za-z_$][\w$]*)\s*:(?!:)/g)) {
+    if (isFrenchIdentifier(m[1])) count += 1;
+  }
+  return count;
+}
+
+test('guardrail 12b: French property names under web/ match the per-file ceilings exactly: a ceiling only goes down', () => {
+  const frozen = ARCHITECTURE_CEILINGS.french_properties;
+  assert.deepEqual(
+    Object.keys(frozen),
+    [...Object.keys(frozen)].sort(),
+    'architecture-ceilings.json french_properties keys must stay sorted',
+  );
+  const violations = [];
+  for (const f of OWN_JS_FILES) {
+    const count = countJsFrenchProperties(stripCommentsStrings(readText(path.join(WEB_DIR, f))));
+    const limit = frozen[f] ?? 0;
+    if (count > limit) violations.push(`${f}: ${count} French property name(s) > ${limit} allowed`);
+    // A ceiling above the count lets a French name in later without a new violation: lower it.
+    if (count < limit) violations.push(`${f}: ${count} French property name(s) < ceiling ${limit}: lower the ceiling`);
+  }
+  for (const f of Object.keys(frozen)) {
+    if (!OWN_JS_FILES.includes(f)) violations.push(`${f}: ceiling for a file that does not exist`);
+  }
+  assert.deepEqual(
+    violations,
+    [],
+    formatArchFailure(
+      violations.join('; '),
+      'property names are the wire vocabulary of the screens: new code uses English names (new files must have 0)',
+      'rename the property, or lower its file ceiling to the new count',
+      'AGENT_GUIDES/interface-texts.md',
+    ),
+  );
+});
+
+// ---- Guardrail 12c: French file and folder names under web/ ----
+
+function fileNameIsFrench(segment) {
+  return segment.replace(/\.[^.]*$/, '').split(/[-_.]/).some((word) => isFrenchIdentifier(word));
+}
+
+test('guardrail 12c: no French file or folder name under web/ (vendor excluded): new files are English', () => {
+  const violations = OWN_WEB_FILES.filter((f) => f.split('/').some((seg) => fileNameIsFrench(seg)));
+  assert.deepEqual(
+    violations,
+    [],
+    formatArchFailure(
+      violations.join('; '),
+      'file and folder names under web/ are English (old connectors read the published paths, which keep their names)',
+      'rename the file, its imports, web/pwa/sw.js and every reference',
       'AGENT_GUIDES/interface-texts.md',
     ),
   );

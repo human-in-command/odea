@@ -59,14 +59,14 @@ Workstations download the `odea` connector from their own Odea instance, never f
 
 - Each instance has its own Ed25519 signing key. On enrollment, the connector pins the instance's public key (trust on first use); every update is checked against the SHA-256 digest and signature, then canary self-tested with automatic rollback. Details: [SECURITY.md](../.github/SECURITY.md#security-architecture).
 - The Docker image signs and publishes the bundled binaries into its binaries directory on first boot.
-- Outside Docker, publish with `tools/odea-publier` (stdlib Python + `openssl`):
+- Outside Docker, publish with `tools/odea-publish` (stdlib Python + `openssl`):
 
   ```bash
-  tools/odea-publier creer-cle                         # once: private key, mode 0600, outside the repo
-  tools/odea-publier publier <version> --depuis <dir>  # copy, hash, sign, verify, write manifest
-  tools/odea-publier verifier <version>
-  tools/odea-publier ouvrir <version>                  # serve it to every machine
+  tools/odea-publish create-key                        # once: private key, mode 0600, outside the repo
+  tools/odea-publish publish <version> --from-dir <dir>  # copy, hash, sign, verify, write manifest
+  tools/odea-publish verify <version>
+  tools/odea-publish serve <version>                  # serve it to every machine
   ```
 
-  Optional `--machines` publishes to a canary subset first; `courante <version>` switches back to an earlier published version. A published version is never overwritten.
+  Optional `--machines` publishes to a canary subset first; `current <version>` switches back to an earlier published version. A published version is never overwritten.
 - The signing key never enters the repository, a log, a message or a container image. Key and binaries locations for a given machine go in `AGENT.local.md`.

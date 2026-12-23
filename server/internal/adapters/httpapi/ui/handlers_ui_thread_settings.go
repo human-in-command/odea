@@ -472,7 +472,10 @@ func (h *Handler) handleUIRejectJoinRequest(w http.ResponseWriter, r *http.Reque
 		Reason string `json:"reason"`
 	}
 	if r.Body != nil && r.ContentLength != 0 {
-		_ = httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes)
+		if err := httpx.DecodeOptionalJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+			httpx.WriteError(w, r, h.deps.Logger, err)
+			return
+		}
 	}
 	if !h.EnsureUIService(w, r) {
 		return
