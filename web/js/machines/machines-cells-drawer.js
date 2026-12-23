@@ -9,6 +9,8 @@ import { h, navigate, toolName } from '../core/core.js';
 import { machineAdmin } from '../admin/admin.js';
 import { toggleReconnect } from './machine-connect.js';
 import { canReconnect } from './machine-connect-pure.js';
+import { launchConsentBlock } from './launch-consent.js';
+import { awaitsConsent } from './launch-consent-pure.js';
 import { connectableTools } from '../core/tools.js';
 import { doOpenMenu } from '../sessions/session-actions.js';
 import { machineLentSummaryLine } from '../core/layouts.js';
@@ -53,10 +55,15 @@ export function createTabCells(ctx) {
       const msg = message();
       const prov = pairProvider(o.outil, o.account, m.accountsById);
       const stateKey = o.etat === 'excluded' ? 'machines.ignored' : o.etat === 'detected' ? 'machines.inv_to_confirm' : 'machines.used';
-      return safeSubRow(h('div', { class: 'ml-sub-main' },
+      const line = safeSubRow(h('div', { class: 'ml-sub-main' },
         toolTitle(o.outil, !!o.deprecie), o.version ? h('span', { class: 'mono ml-muted', text: o.version }) : null,
         prov ? h('span', { class: 'ml-muted', text: `· ${prov}` }) : null, ...toolConnectionNodes(o),
         h('span', { class: `ml-chip-state ${o.etat || 'confirmed'}`, text: tp(stateKey) })), h('div', { class: 'ml-sub-right' }, toolCell(c, row, msg)), msg, mcpLine(o.mcp));
+      if (awaitsConsent(o)) {
+        line.appendChild(launchConsentBlock({ machineId: c.id, machine: c.name || '', toolId: o.outil,
+          tool: toolName(o.outil), kind: o.consent?.kind || '', request: o.consentRequest, mine: c.mine }, ctx.reload));
+      }
+      return line;
     })), allowlist);
   }
 

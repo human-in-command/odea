@@ -39,6 +39,8 @@
  * @property {boolean} [deprecated]
  * @property {string | number | null} [tool_account_id]
  * @property {boolean} [credential_missing]
+ * @property {import('./launch-consent-pure.js').Consent | null} [launch_consent]
+ * @property {import('./launch-consent-pure.js').ConsentRequest | null} [consent_request]
  * @property {import('./machines-mcp-pure.js').RawMCP | null} [mcp]
  */
 /**
