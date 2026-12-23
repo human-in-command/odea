@@ -85,7 +85,7 @@
   box-shadow: none; }
 .pt-fr-conf { order: 2; flex: none; min-width: 92px; margin-left: auto; font: 12px var(--mono); color: var(--muted);
   text-align: right; white-space: nowrap; }
-.pt-fr-conf i { display: block; height: 2px; margin-top: 7px; border-radius: 2px;
+.pt-fr-conf i { --sure: 0%; display: block; height: 2px; margin-top: 7px; border-radius: 2px;
   background: linear-gradient(90deg, var(--text) var(--sure), color-mix(in srgb, var(--text) 14%, transparent) 0); }
 :root #app .pt-layout.pt-frise .pt-card .pt-copt .pt-advice + .pt-fr-conf { margin-left: 0; }
 
