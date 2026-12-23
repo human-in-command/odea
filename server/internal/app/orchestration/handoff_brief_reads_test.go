@@ -3,6 +3,7 @@ package orchestration
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -78,4 +79,35 @@ func TestHandoffWithItsNoteGoesThroughWhenTheBriefCannotBeRead(t *testing.T) {
 	if inventory.insideTx != 0 {
 		t.Errorf("%d reads of the brief ran inside the transaction", inventory.insideTx)
 	}
+}
+
+func TestHandoffAskingForANoteGoesThroughWhenTheThreadsCannotBeRead(t *testing.T) {
+	h := newWakeTestHarness(t, "claude-opus-5-5", "high")
+	inventory := &failingInventory{HandoffInventoryRepository: h.svc.stores.HandoffInventory}
+	h.svc.stores.HandoffInventory = inventory
+	relay := &recordingRelay{HandoffRelayRepository: h.svc.stores.HandoffRelay}
+	h.svc.stores.HandoffRelay = relay
+	h.svc.tx = markingTx{h.svc.tx}
+	owner := domain.Actor{Kind: domain.ActorOperator, UserID: 1}
+
+	if _, err := h.svc.RequestHandoff(h.ctx, owner, h.sess.ID, RequestHandoffInput{Reason: "relay"}); err != nil {
+		t.Fatalf("RequestHandoff: %v", err)
+	}
+	if !slices.Contains(relay.lines, domain.HandoffLineThreadsUnread) {
+		t.Errorf("the outgoing session is not told: %q", relay.lines)
+	}
+	if inventory.insideTx != 0 {
+		t.Errorf("%d reads of the threads ran inside the transaction", inventory.insideTx)
+	}
+}
+
+// recordingRelay keeps the breadcrumbs sent to sessions.
+type recordingRelay struct {
+	orchestrationports.HandoffRelayRepository
+	lines []string
+}
+
+func (r *recordingRelay) InsertSessionBreadcrumb(ctx context.Context, agentID int64, sessionID *int64, kind, line string, now time.Time) (int64, error) {
+	r.lines = append(r.lines, line)
+	return r.HandoffRelayRepository.InsertSessionBreadcrumb(ctx, agentID, sessionID, kind, line, now)
 }
