@@ -40,7 +40,7 @@ export function mountUsageModels(slot) {
         ? h('div', { class: 'um-scroll' }, h('table', { class: 'um-table' },
           h('thead', null, h('tr', null, ...COLUMNS.map((c) => h('th', { scope: 'col', text: tr(`usage.models_col_${c}`) })))),
           h('tbody', null, ...body)))
-        : h('p', { class: 'ut-meta', text: tr('usage.models_empty') }),
+        : unread ? null : h('p', { class: 'ut-meta', text: tr('usage.models_empty') }),
       ...table.notes.map((text) => h('p', { class: 'ut-meta', text }))));
   }
 

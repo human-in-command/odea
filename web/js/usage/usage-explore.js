@@ -25,6 +25,7 @@ import { unreadSentence } from '../core/unread-pure.js';
 import { bindDialog } from '../core/dialog.js';
 import { measureRenderedInteraction } from '../core/telemetry.js';
 import {
+  hasSessionDetail,
   buildExploreApiUrl,
   buildExploreMinutesUrl,
   buildExploreUrlPath,
@@ -201,7 +202,7 @@ async function loadSessionMinutes(st, sessionId) {
   try {
     const payload = await st.io.fetchMinutes(sessionId, st.filter, { signal: ac.signal });
     if (ac.signal.aborted || st.destroyed || !st.io.isActive()) return;
-    const hasData = Boolean(payload && ((payload.minutes && payload.minutes.length > 0) || (payload.lineage && payload.lineage.length > 0)));
+    const hasData = hasSessionDetail(payload);
     st.detailsById.set(sessionId, hasData ? { status: 'loaded', data: payload } : { status: 'unavailable', data: null });
   } catch (e) {
     if (ac.signal.aborted || isAbortError(e) || st.destroyed || !st.io.isActive()) return;

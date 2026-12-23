@@ -415,7 +415,7 @@ function render() {
 
   drawSort(z, lines, !inOpen);
   const unread = unreadSentence(last.data.unread);
-  appendAll(clear(z.alert), [...(last.data.active === false ? [tp('ss.actions_off')] : []), ...(unread ? [unread] : [])]);
+  appendAll(clear(z.alert), [...(last.data.active === false ? [tp('ss.actions_off')] : []), ...(unread ? [unread] : [])].map((text) => h('div', { text })));
   appendAll(clear(z.body), [
     inHibernated ? tables.hibernatedTable(lines)
       : inTerminated ? tables.terminatedTable(lines)

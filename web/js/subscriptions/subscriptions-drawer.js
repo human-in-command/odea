@@ -349,7 +349,8 @@ function fillingHistoryBlock(c, view, live) {
         h('span', { class: 'sp-h', text: tp('abonnements.filling') }),
         p.filling == null ? null : h('b', { text: formatPercent(p.filling, 0) }),
         p.trend ? h('i', { title: tp('levels.trend_tip'), text: p.trend }) : null) : null,
-      svg));
+      svg,
+      u7?.unreadable ? h('div', { class: 'cp-unmeasured', text: tp('unread.value') }) : null));
 }
 
 function windowsSection(c, live) {

@@ -6,6 +6,7 @@ import '../../../web/js/i18n/i18n-pure.js';
 import { accountLiveUsage } from '../../../web/js/plans/plan-metering-ribbon-pure.js';
 import { volumeLine } from '../../../web/js/plans/ribbon-card-pure.js';
 import { buildSubscriptionsModel, hasUsageTopData } from '../../../web/js/usage/usage-top-pure.js';
+import { hasSessionDetail } from '../../../web/js/usage/usage-explore-pure.js';
 
 test('the unread sentence names each part once, and nothing when all was read', () => {
   assert.equal(unreadSentence(undefined, 'en'), null);
@@ -38,4 +39,10 @@ test('a reserve whose cycle volumes could not be read says so', () => {
 test('the top of the usage screen shows when only an unread part is left to say', () => {
   assert.equal(hasUsageTopData({ unread: ['subscriptions'] }), true);
   assert.equal(hasUsageTopData({}), false);
+});
+
+test('a session detail with only an unread part is still shown', () => {
+  assert.equal(hasSessionDetail({ minutes: [], lineage: [], unread: ['session_lineage'] }), true);
+  assert.equal(hasSessionDetail({ minutes: [], lineage: [] }), false);
+  assert.equal(hasSessionDetail(null), false);
 });
