@@ -50,6 +50,19 @@ export function cityWorkShare(halfHours, nowMs) {
 }
 
 /**
+ * The work of a session at a past instant of the period: how tall its column stood then, and
+ * whether it worked in the half hour that ends there.
+ * @param {number[]|null|undefined} halfHours oldest first, ending with the half hour of `nowMs`
+ * @param {number} nowMs @param {number} atMs
+ */
+export function cityWorkAt(halfHours, nowMs, atMs) {
+  const h = halfHours || [], half = HALF_HOUR * 1000;
+  const back = Math.max(0, Math.floor(nowMs / half) - Math.floor((atMs - 1) / half));
+  const until = h.slice(0, Math.max(0, h.length - back));
+  return { pct: cityWorkShare(until, back ? atMs - 1 : nowMs), works: (until[until.length - 1] || 0) > 0 };
+}
+
+/**
  * The cells of the ground of `n` sessions, on a six-sided grid, the nearest to the middle
  * first, and the radius of that ground.
  * @param {number} n @param {number} spacing

@@ -2,7 +2,7 @@
 // whatever they are doing, and an arrival or a departure only moves close neighbors.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CITY_WIDTHS, cityWorkShare, seatCity } from '../../../web/js/network/network-city-places-pure.js';
+import { cityWorkAt, CITY_WIDTHS, cityWorkShare, seatCity } from '../../../web/js/network/network-city-places-pure.js';
 import { G5, projectRadius } from '../../../web/js/network/network-g5-pure.js';
 
 let born = 0;
@@ -93,3 +93,14 @@ test('the height says the work of the last hour, capped, without dropping at a h
   const before = cityWorkShare([1200, 1200, 1200], at(29 / 30)), after = cityWorkShare([1200, 1200, 1200, 0], at(1));
   assert.ok(Math.abs(before - after) < 4, `${before} then ${after}`);
 });
+
+test('a replayed instant gives the work of then: the half hours up to it', () => {
+  const half = 1800 * 1000, now = 100 * half + half / 2;
+  const series = [0, 600, 1200, 0, 0];
+  assert.deepEqual(cityWorkAt(series, now, now), { pct: cityWorkShare(series, now), works: false });
+  const then = cityWorkAt(series, now, 98 * half + 1);
+  assert.deepEqual(then, { pct: cityWorkAt(series, now, 99 * half).pct, works: true });
+  assert.ok(then.pct > 0);
+  assert.deepEqual(cityWorkAt(series, now, 0), { pct: 0, works: false });
+});
+

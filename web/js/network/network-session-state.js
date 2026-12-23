@@ -27,6 +27,8 @@ export function sessionWorks(s) {
 }
 
 export function nodeWorks(n, nowMs) {
+  // in a replay the city knows whether the session worked then (`setG5`)
+  if (n && n.__replayWorks !== undefined && replayCut() !== null) return n.__replayWorks;
   const srv = sessionWorks(n && n.sess);
   if (!n || replayCut() !== null) return srv;
   return workingSynced(tracking.allumage, n.id, srv, nowMs);

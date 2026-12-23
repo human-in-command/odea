@@ -11,7 +11,7 @@
 import { activeLayers } from './network-links.js';
 import { armedWakeup, longPeriod, permanentTags, sizeScale } from './network-pure.js';
 import { collectB2SharingModel, nodeVisibleUnderLayers } from '../threads/share-pure.js';
-import { getWindowHours, sceneWindow, threadLiveliness } from './network-view-state.js';
+import { getWindowHours, keepPlaces, sceneWindow, threadLiveliness } from './network-view-state.js';
 import { temperature } from './network-timeline.js';
 import { graph } from './network-graph.js';
 import { humKey, sessKey } from './network-facts.js';
@@ -61,6 +61,7 @@ export function readOverview(rawOv) {
   const ov = rawOv;
   // on 7 days and more, the scene draws the reduced period: a "N ended" ball per repository,
   // limited threads; 3 h and 24 h, the period as is (`network-pure.shrinkWindow`).
+  keepPlaces(!!rendered().city);
   const w = sceneWindow(ov.window);
   const layers = activeLayers(ov);
   const sessions = ((w && w.sessions) || []).filter((s) => !layers || nodeVisibleUnderLayers({ sess: s }, layers));
