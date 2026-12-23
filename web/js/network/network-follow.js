@@ -11,6 +11,8 @@ import { $ } from '../core/core.js';
 import { PLATE_MIN_PX } from './network-g5-facts.js';
 import { currentZone } from './network-zone.js';
 import { graph } from './network-graph.js';
+import { platesLift } from './network-labels-pure.js';
+import { rendered } from './network-renders.js';
 
 /**
  * The foot of the G5 ruler for this camera: left of the crown as seen from here, at mid
@@ -52,6 +54,7 @@ export function followIslands(cam, hPx, wL) {
   const before = cam.getWorldDirection(new V.THREE.Vector3()); before.y = 0;
   if (before.lengthSq() < 1e-6) before.set(0, 0, -1);
   before.normalize();
+  const plates = [];
   for (const o of graph.iles) {
     if (!o.il || !o.grp.visible) continue;
     const { il: island } = o;
@@ -70,8 +73,15 @@ export function followIslands(cam, hPx, wL) {
     const h0 = Math.abs(pb.y - ph.y), k = h0 > 0 && h0 < PLATE_MIN_PX ? PLATE_MIN_PX / h0 : 1;
     o.plaque.scale.set(o.w * k, o.h * k, 1);
     const hp = h0 * k, wp = hp * o.w / o.h;
-    out.obstacles.push({ g: pb.x - wp / 2, d: pb.x + wp / 2, h2: pb.y - hp, b: pb.y });
+    plates.push({ o, h: hp, rect: { g: pb.x - wp / 2, d: pb.x + wp / 2, h2: pb.y - hp, b: pb.y } });
   }
+  // in the city, the plates of small neighboring projects never lie on each other
+  const lifts = rendered().city ? platesLift(plates.map((x) => x.rect)) : [];
+  plates.forEach(({ o, h, rect }, i) => {
+    const lift = lifts[i] || 0;
+    o.plaque.center.set(0.5, h > 0 ? -lift / h : 0);
+    out.obstacles.push({ g: rect.g, d: rect.d, h2: rect.h2 - lift, b: rect.b - lift });
+  });
   // Scale B2 team quarter badges so they stay readable from afar.
   for (const b of graph.b2Badges || []) {
     if (!b.sprite.visible) continue;

@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MESSAGE_SHARE, PICK, crossingThreads, distanceToSegment, firstHit, groundLine, groundRing,
-  leastWidth, messageSpan, threadShown } from '../../../web/js/network/network-city-threads-pure.js';
+  fittedRadius, leastWidth, messageSpan, threadShown } from '../../../web/js/network/network-city-threads-pure.js';
 
 test('from afar only the human, active and cross-project threads show, and a passing message', () => {
   assert.equal(threadShown(), false);
@@ -53,4 +53,11 @@ test('the least width of a line follows the distance by steps', () => {
   assert.ok(leastWidth(4) > 1.8 * leastWidth(2));
   assert.ok(Math.abs(leastWidth(3) / 3 - 1.3) < 0.1);
   assert.equal(leastWidth(0), 0);
+});
+
+test('a ring shrinks to stay clear of its neighbor, down to a least size', () => {
+  const at = { x: 0, z: 0 };
+  assert.equal(fittedRadius(at, [at], 7, 3.5), 7);
+  assert.equal(fittedRadius(at, [at, { x: 11, z: 0 }], 7, 3.5), 5);
+  assert.equal(fittedRadius(at, [{ x: 2, z: 0 }], 7, 3.5), 3.5);
 });

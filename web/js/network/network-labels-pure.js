@@ -32,6 +32,28 @@ export function cityNamed({ picked = false, thread = false, working = false, lea
 }
 
 /**
+ * How far up each plate goes so that none lies on another: the lowest on screen, nearest the
+ * viewer, keeps its place.
+ *
+ * @param {{g: number, d: number, h2: number, b: number}[]} plates screen rectangles
+ * @returns {number[]} px, in the order given
+ */
+export function platesLift(plates, gap = 2) {
+  const lifts = plates.map(() => 0);
+  /** @type {{g: number, d: number, h2: number, b: number}[]} */ const placed = [];
+  for (const i of plates.map((_, k) => k).sort((a, b) => plates[b].b - plates[a].b)) {
+    const r = plates[i];
+    let lift = 0, over;
+    while ((over = placed.find((o) => !(r.d <= o.g || r.g >= o.d || r.b - lift <= o.h2 || r.h2 - lift >= o.b)))) {
+      lift = r.b - over.h2 + gap;
+    }
+    lifts[i] = lift;
+    placed.push({ g: r.g, d: r.d, h2: r.h2 - lift, b: r.b - lift });
+  }
+  return lifts;
+}
+
+/**
  * The place a name takes among `count` around its node, or -1. The `rules` are tried from the
  * strictest; under each, the place the name had (`last`) comes first, so that names stay put
  * from one frame to the next.
