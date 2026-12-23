@@ -9,9 +9,6 @@
   },
   "import_cycle_edges": {},
   "max_function_lines": {
-    "core/filter-bar.js": 169,
-    "core/poll-pure.js": 129,
-    "core/telemetry-pure.js": 278,
     "documents/all-documents.js": 508,
     "documents/documents-screen-views.js": 147,
     "documents/documents-screen.js": 236,

@@ -109,7 +109,9 @@ export function clearTints(t) { tints.poser(t); lightTints.poser(t); }
  * @returns {string}
  */
 export function sessionStyle(code, repo) {
-  return `--sess:${tints.couleur(code, repo)};--sess-light:${lightTints.couleur(code, repo)}`;
+  // cast: a session without a code takes the fallback color, `couleur` keys it as it is
+  const key = /** @type {string} */ (code);
+  return `--sess:${tints.couleur(key, repo)};--sess-light:${lightTints.couleur(key, repo)}`;
 }
 
 /**

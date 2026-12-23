@@ -27,13 +27,18 @@ import {
   saveFilter,
   spaceChoices,
   spacesCatalogSig,
-  unfilteredPath,
 } from './context-filter-pure.js';
 import { current } from '../shell/state.js';
 
+/** @typedef {import('./context-filter-pure.js').ContextSpace} ContextSpace */
+/** @typedef {{mode: string}} ContextFilter */
+
+/** @type {ContextFilter|null} */
 let filter = null;
+/** @type {ContextSpace[]} */
 let spaces = [];
 let started = false;
+/** @type {{close: (focusBtn: boolean) => void}|null} */
 let menuCtrl = null;
 
 /** The current filter state (read from storage the first time). */
@@ -47,10 +52,12 @@ export function currentSpaces() {
   return spaces;
 }
 
+/** @param {boolean|undefined} [focusBtn] */
 function closePop(focusBtn) {
   if (menuCtrl) menuCtrl.close(Boolean(focusBtn));
 }
 
+/** @param {string} mode @param {boolean} [focusBtn] */
 function choose(mode, focusBtn = true) {
   const next = filterForMode(mode);
   if (contextMode(next) !== contextMode(currentContextFilter())) {
@@ -62,13 +69,14 @@ function choose(mode, focusBtn = true) {
   render();
 }
 
+/** @param {HTMLElement} pop */
 function fillPop(pop) {
   const labels = contextLabels();
   pop.setAttribute('aria-label', labels.group);
   appendAll(clear(pop), spaceChoices(currentContextFilter(), spaces).map((c) => h('button', {
     class: 'cf-opt' + (c.on ? ' on' : ''), type: 'button', role: 'menuitemradio',
     'aria-checked': c.on ? 'true' : 'false', 'data-mode': c.mode, tabindex: c.on ? '0' : '-1',
-    onclick: (ev) => { ev.stopPropagation(); choose(c.mode); },
+    onclick: (/** @type {Event} */ ev) => { ev.stopPropagation(); choose(c.mode); },
   }, h('span', { class: 'cf-check', 'aria-hidden': 'true', text: c.on ? '✓' : '' }), h('span', { text: c.label }))));
 }
 
@@ -105,6 +113,7 @@ function arm() {
   });
 }
 
+/** @param {StorageEvent|null|undefined} ev */
 function onStorage(ev) {
   const res = nextFilterFromStorage(currentContextFilter(), globalThis.localStorage, ev ? ev.key : null, spaces);
   filter = res.filter;
@@ -122,7 +131,7 @@ function onStorage(ev) {
 export async function refreshSpaces() {
   try {
     const prevSig = spacesCatalogSig(spaces);
-    const res = await api('GET', unfilteredPath('/api/v3/ui/spaces'));
+    const res = await api('GET', '/api/v3/ui/spaces?context=all');
     spaces = (res && Array.isArray(res.items)) ? res.items : [];
     const nextSig = spacesCatalogSig(spaces);
     const rec = reconcileFilter(currentContextFilter(), spaces);

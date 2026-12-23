@@ -19,6 +19,10 @@ declare global {
   // here for the same reason: tsconfig stays ES2022-only, no DOM lib in web/.
   function setTimeout(handler: () => void, timeout?: number): number;
 
+  // Browser interval timers used by the poll registry (poll-pure.js) — same reason.
+  function setInterval(handler: () => void, timeout?: number): number;
+  function clearInterval(handle?: unknown): void;
+
   // Browser monotonic clock used by core-pure.js read timings — same reason.
   const performance: { now(): number };
 

@@ -89,6 +89,7 @@ const MODULES = [
   'core/session-values-pure.js',
   'core/sse-pure.js',
   'core/sse.js',
+  'core/telemetry-parse-pure.js',
   'core/telemetry-pure.js',
   'core/telemetry.js',
   'core/tints-pure.js',

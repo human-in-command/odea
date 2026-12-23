@@ -193,7 +193,8 @@ function localRefusal() {
  *   | 'PUT /api/v3/ui/settings/auto-handoff' | 'GET /api/v3/ui/for-you'
  *   | 'GET /api/v3/ui/silent-sessions' | 'POST /api/v3/ui/answer'
  *   | 'POST /api/v3/ui/machines/choices' | 'POST /api/v3/ui/message'
- *   | 'POST /api/v3/ui/reconnects' | 'POST /api/v3/ui/remind'} TypedRoute
+ *   | 'POST /api/v3/ui/reconnects' | 'POST /api/v3/ui/remind' | 'GET /api/v3/ui/availabilities'
+ *   | 'GET /api/v3/ui/spaces' | 'GET /api/v3/ui/logins'} TypedRoute
  */
 
 /**
