@@ -22,7 +22,7 @@ type OutsideThread struct {
 // and is not. notFound is what the caller answers for a missing thread; it is
 // returned as is when the thread is out of the session's reach.
 func RefuseNotParticipant(t OutsideThread, notFound *Refusal) *Refusal {
-	if !t.Admitted || (t.Scope == ThreadScopeTeam && t.TeamVisibility == "participants") {
+	if t.outOfReach() {
 		return notFound
 	}
 	return Forbidden(
@@ -30,6 +30,11 @@ func RefuseNotParticipant(t OutsideThread, notFound *Refusal) *Refusal {
 		fmt.Sprintf("You are not a participant of thread %d.", t.ID),
 		notParticipantRemedy(t),
 	)
+}
+
+// outOfReach reports whether the thread is beyond a session that is not in it.
+func (t OutsideThread) outOfReach() bool {
+	return !t.Admitted || (t.Scope == ThreadScopeTeam && t.TeamVisibility == "participants")
 }
 
 // RefuseNothingToLeave is the refusal of a leave by someone who is not in the
