@@ -18,9 +18,29 @@ import {
 } from './network-pure.js';
 import { kTokens } from '../activity/activity-pure.js';
 
+/** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewWindow} UiWindow */
+/** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewThread} UiThread */
+/** @typedef {import('./network-facts.js').ReadWindow} ReadWindow */
+/** @typedef {import('./network-strip-pure.js').TokensHistory} TokensHistory */
+/** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewThresholds} UiThresholds */
+
+/**
+ * The elements of the timeline strip, built by `createTimeline`.
+ * @typedef {{ bouton: HTMLElement, debut: HTMLElement, barres: HTMLElement, tokens: HTMLElement, trace: HTMLElement, curseur: HTMLElement, rail: HTMLElement, fin: HTMLElement, note: HTMLElement, el: HTMLElement }} TimelineParts
+ */
+/**
+ * What the timeline asks of the Network view: its filtered window, the change of the replayed
+ * slice (`onReplayChange`), and whether the view is on screen (`isNetworkActive`).
+ * @typedef {{ filteredWindow: () => ReadWindow | null | undefined, onReplayChange: (w: ReadWindow | null | undefined) => void, isNetworkActive: () => boolean }} TimelineCtx
+ */
+
+/** @type {number|null} */
 let replayRun = null;   // replayed slice; null: live
-let reading = null;     // playback timer
-const timeline = {};    // its elements
+/** @type {number|null} */
+let reading = null;     // playback timer (an interval handle)
+// its elements: an empty record until createTimeline fills each one (the cast says so)
+/** @type {TimelineParts} */
+const timeline = /** @type {TimelineParts} */ (/** @type {unknown} */ ({}));
 
 let cityTexts = false;
 
@@ -34,6 +54,10 @@ export function replayPlaying() { return reading !== null; }
 
 export function resetReplay() { replayRun = null; }
 
+/**
+ * @param {number} buckets the slices of the period
+ * @returns {number|null}
+ */
 export function boundReplay(buckets) {
   replayRun = cutBound(replayRun, buckets);
   return replayRun;
@@ -42,6 +66,9 @@ export function boundReplay(buckets) {
 /**
  * The label of a slice: its time (3 h, 24 h), day and time (7 days), the day (30 days, since
  * forever; taken at noon, safe at time changes).
+ * @param {UiWindow} w
+ * @param {number} i
+ * @returns {string}
  */
 function sliceLabel(w, i) {
   const since = sinceWindow(w, now());
@@ -53,7 +80,12 @@ function sliceLabel(w, i) {
   return `${start} – ${fmtHM.format(end)}`;
 }
 
-/** The start of slice `i`, in the period format. */
+/**
+ * The start of slice `i`, in the period format.
+ * @param {UiWindow} w
+ * @param {number} i
+ * @returns {string}
+ */
 export function momentLabel(w, i) {
   const since = sinceWindow(w, now());
   if (!Number.isFinite(since)) return '';
@@ -62,12 +94,24 @@ export function momentLabel(w, i) {
   return w.bucket_min >= 240 ? formatShortDayTime(new Date(startValue)) : fmtHM.format(new Date(startValue));
 }
 
+/**
+ * @param {UiWindow} w
+ * @returns {string}
+ */
 function startLabel(w) { return momentLabel(w, 0); }
 
+/**
+ * @param {UiWindow} w
+ * @returns {string}
+ */
 export function sliceText(w) {
   return w.bucket_min >= 1440 ? tp('net.one_day') : w.bucket_min >= 60 ? `${w.bucket_min / 60} h` : `${w.bucket_min} min`;
 }
 
+/**
+ * @param {TimelineCtx} ctx
+ * @returns {HTMLElement}
+ */
 export function createTimeline(ctx) {
   timeline.bouton = h('button', { class: 'ov-reading', type: 'button', 'aria-label': tp('net.replay_period'),
     onclick: () => toggleReading(ctx) }, h('span', { class: 'icon', 'aria-hidden': 'true' }));
@@ -113,8 +157,10 @@ export function createTimeline(ctx) {
     if (!w) return;
     const end = w.buckets - 1;
     const here = replayRun === null ? end : replayRun;
-    const target = { ArrowLeft: here - 1, ArrowDown: here - 1, ArrowRight: here + 1, ArrowUp: here + 1,
-      Home: 0, End: end }[ev.key];
+    /** @type {Map<string, number>} the slice each key moves to */
+    const steps = new Map([['ArrowLeft', here - 1], ['ArrowDown', here - 1], ['ArrowRight', here + 1], ['ArrowUp', here + 1],
+      ['Home', 0], ['End', end]]);
+    const target = steps.get(ev.key);
     if (target === undefined) return;
     ev.preventDefault();
     stopReading(ctx);
@@ -123,13 +169,18 @@ export function createTimeline(ctx) {
   return timeline.el;
 }
 
-/** The bars and labels of the period. */
+/**
+ * The bars and labels of the period.
+ * @param {ReadWindow} w
+ * @param {{ hist: TokensHistory | null | undefined, tronquee?: boolean } | null | undefined} read the tokens read by the window, if any
+ * @param {() => string} periodLabel
+ */
 export function renderTimeline(w, read, periodLabel) {
   if (!timeline.el) return;
   // the server total series (all threads), like the counters.
   const seriesEntry = timelineSeries(w);
   const max = Math.max(0, ...seriesEntry);
-  appendAll(clear(timeline.barres), seriesEntry.map((n) => h('u', {
+  appendAll(clear(timeline.barres), seriesEntry.map((/** @type {number} */ n) => h('u', {
     class: `n${barLevel(n, max)}`,
     style: `height:${n && max ? Math.max(12, Math.round((n / max) * 100)) : 0}%` })));
   const tokens = read ? tokensBySlice(read.hist, w, now()) : [];
@@ -140,7 +191,7 @@ export function renderTimeline(w, read, periodLabel) {
     style: `height:${n ? Math.max(12, Math.round((n / tmax) * 100)) : 0}%` })) : []);
   timeline.debut.textContent = startLabel(w);
   timeline.rail.setAttribute('aria-valuemax', String(Math.max(0, w.buckets - 1)));
-  const tokensLine = tokensTitle(tmax ? kTokens(tokens.reduce((a, b) => a + b, 0)) : '', read && read.tronquee);
+  const tokensLine = tokensTitle(tmax ? kTokens(tokens.reduce((a, b) => a + b, 0)) : '', !!(read && read.tronquee));
   timeline.el.title = tp('net.timeline_tip', { periode: periodLabel(), tranche: sliceText(w) })
     + (cityTexts ? tp('net.timeline_tip_city') : replayByStroke(w.threads)
       ? tp('net.timeline_tip_edges')
@@ -149,7 +200,10 @@ export function renderTimeline(w, read, periodLabel) {
   updateTimeline(w);
 }
 
-/** The cursor, note and button according to the replayed slice. */
+/**
+ * The cursor, note and button according to the replayed slice.
+ * @param {UiWindow | null | undefined} w
+ */
 function updateTimeline(w) {
   if (!timeline.el || !w) return;
   const end = w.buckets - 1;
@@ -180,13 +234,16 @@ function updateTimeline(w) {
  * moving nodes. The rule also holds for the Sessions drawer: an ended one alive at the slice
  * comes back there.
  */
-function setReplay(cut, ctx) {
+function setReplay(/** @type {number|null} */ cut, /** @type {TimelineCtx} */ ctx) {
   replayRun = cut;
   const w = ctx.filteredWindow();
   updateTimeline(w);
   ctx.onReplayChange(w);
 }
 
+/**
+ * @param {TimelineCtx} ctx
+ */
 export function stopReading(ctx) {
   if (reading === null) return;
   clearInterval(reading);
@@ -194,6 +251,9 @@ export function stopReading(ctx) {
   updateTimeline(ctx.filteredWindow());
 }
 
+/**
+ * @param {TimelineCtx} ctx
+ */
 function toggleReading(ctx) {
   if (reading !== null) { stopReading(ctx); return; }
   const w = ctx.filteredWindow();
@@ -201,7 +261,8 @@ function toggleReading(ctx) {
   reading = setInterval(() => {
     const ww = ctx.filteredWindow();
     if (!ww || !ctx.isNetworkActive()) { stopReading(ctx); return; }
-    const next = cutBound(replayRun + 1, ww.buckets);
+    // the playback starts from a set slice (`setReplay` below); `?? 0` is what `null + 1` already gave
+    const next = cutBound((replayRun ?? 0) + 1, ww.buckets);
     if (next === null) { stopReading(ctx); setReplay(null, ctx); return; }
     setReplay(next, ctx);
   }, readingStep(w.buckets));
@@ -212,30 +273,52 @@ function toggleReading(ctx) {
 
 const TEMP_TAU_MIN = 20;
 
+/**
+ * The heat of a thread, live or at the replayed slice.
+ * @param {Partial<UiThread> | null | undefined} t the thread record (its fields the heat reads)
+ * @param {ReadWindow | null | undefined} w
+ * @returns {number}
+ */
 export function temperature(t, w) {
   if (!t || !t.series || !w || !w.bucket_min) return 0;
   if (replayRun !== null) return heatAt(t.series, replayRun, w.bucket_min, TEMP_TAU_MIN);
-  const ms = (iso) => { const d = parse(iso); return d ? d.getTime() : null; };
+  const ms = (/** @type {string | null | undefined} */ iso) => { const d = parse(iso); return d ? d.getTime() : null; };
+  /** @type {Partial<UiThresholds>} */
   const thr = w.thresholds || {};
   return liveHeat(t.series, w, now(), TEMP_TAU_MIN, {
     recents: t.recent || 0,
     recentsMin: thr.recent_min != null ? thr.recent_min : 10,
     derniereMs: ms(t.last_activity_at),
-    instants: (t.last3 || []).map((m) => ms(m.created_at)),
+    // an undated message is NaN: liveHeat drops it, as it drops null, and the count stays
+    instants: (t.last3 || []).map((m) => ms(m.created_at) ?? NaN),
     recente: w.recent && Array.isArray(t.recent_series)
       ? { since: sinceRecent(now()), bucket_min: w.recent.bucket_min,
           series: t.recent_series } : null,
   });
 }
 
+/**
+ * The heat of one series (a line's), live or at the replayed slice.
+ * @param {number[] | null | undefined} series
+ * @param {ReadWindow | null | undefined} w
+ * @returns {number}
+ */
 export function temperatureSerie(series, w) {
   if (!series || !w || !w.bucket_min) return 0;
   if (replayRun !== null) return heatAt(series, replayRun, w.bucket_min, TEMP_TAU_MIN);
   return liveHeat(series, w, now(), TEMP_TAU_MIN);
 }
 
+/**
+ * The liveliness of a thread: its recency (live, or at the replayed slice) and its heat.
+ * @param {Partial<UiThread> | null | undefined} t
+ * @param {ReadWindow | null | undefined} w
+ * @param {Partial<UiThresholds> | null | undefined} fallbackThr
+ * @returns {number}
+ */
 export function computeThreadLiveliness(t, w, fallbackThr) {
   if (!t) return 0;
+  /** @type {Partial<UiThresholds>} */
   const thr = (w && w.thresholds) || fallbackThr || {};
   const act = thr.thread_active_min != null ? thr.thread_active_min : 10;
   const idle = thr.thread_idle_min != null ? thr.thread_idle_min : 60;

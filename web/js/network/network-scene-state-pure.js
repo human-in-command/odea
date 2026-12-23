@@ -6,8 +6,16 @@
  */
 
 /**
+ * @typedef {object} RebuildState
+ * @property {unknown} sig the signature of the links/nodes built
+ * @property {unknown} nodesSig the signature of the node ids at the last framing
+ * @property {boolean} periodEnAttente a period change left without reframing
+ */
+
+/**
  * The state of the graph rebuild: the signature of links/nodes built, that of the node ids
  * at the last framing, and a period change left without reframing.
+ * @returns {RebuildState}
  */
 export function rebuildState() {
   return { sig: undefined, nodesSig: undefined, periodEnAttente: false };
@@ -18,6 +26,8 @@ export function rebuildState() {
  * recreated mid-gesture would break its completion): in that case the node signature and
  * period change are NOT consumed, so the following rebuild finds them and reframes. Returns
  * a new state (the received one is not modified).
+ * @param {RebuildState} state
+ * @param {{ signature: unknown, nodesSig: unknown, glissement: boolean, framed: boolean, periodChanged: boolean }} input
  */
 export function decide(state, { signature: fingerprint, nodesSig, glissement: swipe, framed, periodChanged }) {
   const period = !!(state.periodEnAttente || periodChanged);
@@ -43,9 +53,11 @@ export function decide(state, { signature: fingerprint, nodesSig, glissement: sw
  * the end of the gesture, on pointerup/pointercancel/blur; if no end arrives, the guard
  * triggers it. `surFin` is called each time it returns to false: the deferred rebuild
  * happens right away.
+ * @param {{ garde: number, minuterie: { clearTimeout: (t: number | null) => void, setTimeout: (fn: () => void, ms: number) => number }, surFin?: () => void }} options
  */
 export function createSwipe({ garde: guard, minuterie: timer, surFin: onEnd }) {
   let isActive = false;
+  /** @type {number|null} */
   let t = null;
   const end = () => {
     if (!isActive) return;
@@ -70,10 +82,12 @@ export function createSwipe({ garde: guard, minuterie: timer, surFin: onEnd }) {
  * hidden (0 Hz at rest instead of 60–120 Hz idle). `reveiller()` restarts idempotently as
  * soon as `doitTourner()` is true; `arreter()` immediately cancels the scheduled frame.
  * Pure, tested without DOM.
+ * @param {{ planifier: (fn: (t: number) => void) => number, annuler?: (id: number) => void, horlogeMs: () => number, doitTourner: () => boolean, pas: (t: number, dt: number) => void }} options
  */
 export function createSceneLoop({ planifier: schedule, annuler: cancel, horlogeMs: clockMs, doitTourner: mustRun, pas }) {
   let id = 0;
   let lastT = 0;
+  /** @param {number} t */
   function tick(t) {
     id = 0;
     if (!mustRun()) return;
