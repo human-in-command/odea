@@ -153,15 +153,18 @@ function absorbMe(me) {
 /** The writing controls and the parts of the thread that the rights allow. */
 function applyView() {
   const thread = section === 'guest-thread';
-  $('guest-compose').hidden = !thread || !(view.write || view.deposit || view.ask);
+  if (!thread || !view.deposit) $('guest-deposit').hidden = true;
+  if (!thread || !view.ask) $('guest-question').hidden = true;
+  // The writing bar is fixed at the foot of the screen: it steps aside while a form is open, so
+  // it never covers that form's buttons. The text typed stays in place.
+  const formOpen = !$('guest-deposit').hidden || !$('guest-question').hidden;
+  $('guest-compose').hidden = !thread || formOpen || !(view.write || view.deposit || view.ask);
   $('guest-text').hidden = $('guest-send').hidden = !view.write;
   $('guest-text').disabled = $('guest-send').disabled = !view.writeEnabled;
   $('guest-open-deposit').hidden = !view.deposit;
   $('guest-open-deposit').disabled = !view.depositEnabled;
   $('guest-open-question').hidden = !view.ask;
   $('guest-open-question').disabled = !view.askEnabled;
-  if (!thread || !view.deposit) $('guest-deposit').hidden = true;
-  if (!thread || !view.ask) $('guest-question').hidden = true;
   $('guest-messages').hidden = $('guest-docs').hidden = !view.read;
   $('guest-notice').hidden = !view.notice;
   $('guest-notice').textContent = view.notice ? tp(view.notice) : '';
@@ -391,10 +394,11 @@ $('guest-text').addEventListener('keydown', (ev) => {
 
 $('guest-open-deposit').addEventListener('click', () => {
   $('guest-deposit').hidden = false;
+  applyView();
   $('guest-deposit-title').focus();
   $('guest-deposit').scrollIntoView({ block: 'start' });
 });
-$('guest-deposit-cancel').addEventListener('click', () => { $('guest-deposit').hidden = true; });
+$('guest-deposit-cancel').addEventListener('click', () => { $('guest-deposit').hidden = true; applyView(); });
 $('guest-doc-close').addEventListener('click', () => { $('guest-doc').hidden = true; });
 $('guest-deposit-file').addEventListener('change', async (ev) => {
   const f = ev.target.files && ev.target.files[0];
@@ -408,6 +412,7 @@ $('guest-deposit').addEventListener('submit', async (ev) => {
     await call('POST', '/documents', { title: $('guest-deposit-title').value, content: $('guest-deposit-content').value });
     $('guest-deposit').reset();
     $('guest-deposit').hidden = true;
+    applyView();
     $('guest-deposit-error').textContent = '';
     if (view.read) setThread(await call('GET', `/thread?after=${latest}`));
   } catch (e) {
@@ -417,10 +422,11 @@ $('guest-deposit').addEventListener('submit', async (ev) => {
 
 $('guest-open-question').addEventListener('click', () => {
   $('guest-question').hidden = false;
+  applyView();
   $('guest-question-text').focus();
   $('guest-question').scrollIntoView({ block: 'start' });
 });
-$('guest-question-cancel').addEventListener('click', () => { $('guest-question').hidden = true; });
+$('guest-question-cancel').addEventListener('click', () => { $('guest-question').hidden = true; applyView(); });
 $('guest-question').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   const text = $('guest-question-text').value.trim();
@@ -429,6 +435,7 @@ $('guest-question').addEventListener('submit', async (ev) => {
     await call('POST', '/ask', { content: text });
     $('guest-question').reset();
     $('guest-question').hidden = true;
+    applyView();
     $('guest-question-error').textContent = '';
     $('guest-status').textContent = tp('guest.question_sent');
   } catch (e) {

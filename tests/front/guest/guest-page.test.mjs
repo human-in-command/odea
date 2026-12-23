@@ -134,6 +134,13 @@ test('the page never sends a route its rights refuse, when it runs in a browser-
     assert.equal(result.refusals, 0, `${c.name}: refusals received`);
     assert.deepEqual(result.sent, c.expectSent, `${c.name}: the sends`);
     if (c.mode === 'write_only') assert.equal(result.calls.includes(THREAD), false, `${c.name}: no thread read`);
+    // A form that opens hides the writing bar, which comes back once the form closes (#1741).
+    for (const form of ['deposit', 'question']) {
+      if (result.formBar[form]) {
+        assert.equal(result.formBar[form].hiddenWhileOpen, true, `${c.name}: the bar hides while ${form} is open`);
+        assert.equal(result.formBar[form].backAfterSend, true, `${c.name}: the bar comes back after ${form}`);
+      }
+    }
     if (c.mode === 'write_only') assert.ok(!result.calls.includes(THREAD), 'write_only never reads the thread');
   }
 });

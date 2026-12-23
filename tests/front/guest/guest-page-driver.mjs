@@ -134,20 +134,26 @@ async function runPage(c) {
     elements.get('guest-text').value = 'bonjour';
     await elements.get('guest-compose').fire('submit');
   }
+  // The writing bar steps aside while a form is open, and comes back when it closes.
+  const formBar = { deposit: null, question: null };
   if (c.sends.includes('deposit') && shown('guest-open-deposit') && !elements.get('guest-open-deposit').disabled) {
     await elements.get('guest-open-deposit').fire('click');
+    formBar.deposit = { hiddenWhileOpen: elements.get('guest-compose').hidden };
     elements.get('guest-deposit-title').value = 'Titre';
     elements.get('guest-deposit-content').value = 'Corps';
     await elements.get('guest-deposit').fire('submit');
+    formBar.deposit.backAfterSend = !elements.get('guest-compose').hidden;
   }
   if (c.sends.includes('question') && shown('guest-open-question') && !elements.get('guest-open-question').disabled) {
     await elements.get('guest-open-question').fire('click');
+    formBar.question = { hiddenWhileOpen: elements.get('guest-compose').hidden };
     elements.get('guest-question-text').value = 'Une question ?';
     await elements.get('guest-question').fire('submit');
+    formBar.question.backAfterSend = !elements.get('guest-compose').hidden;
   }
   await settle();
   stopped = true;
-  return { calls, sent, refusals, meCount, noticeSeen, threadShown: !elements.get('guest-thread').hidden,
+  return { formBar, calls, sent, refusals, meCount, noticeSeen, threadShown: !elements.get('guest-thread').hidden,
     statusLine: elements.get('guest-status').textContent, text: elements.get('guest-text').value,
     textDisabled: elements.get('guest-text').disabled, composeError: elements.get('guest-compose-error').textContent };
 }

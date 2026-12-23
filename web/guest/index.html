@@ -62,6 +62,15 @@
     </div>
     <p id="guest-deposit-error" class="guest-error" role="alert"></p>
   </form>
+<form id="guest-question" class="guest-card" hidden>
+  <h2 data-i18n="guest.question_title">Question for the human participants</h2>
+  <label><span data-i18n="guest.question_label">Your question</span> <textarea id="guest-question-text" rows="3" required></textarea></label>
+  <div class="guest-actions">
+    <button id="guest-question-cancel" class="guest-btn" type="button" data-i18n="guest.cancel">Cancel</button>
+    <button class="guest-btn guest-primary" type="submit" data-i18n="guest.question_go">Ask</button>
+  </div>
+  <p id="guest-question-error" class="guest-error" role="alert"></p>
+</form>
 </main>
 
 <form id="guest-compose" hidden>
@@ -74,14 +83,5 @@
   <p id="guest-compose-error" class="guest-error" role="alert"></p>
 </form>
 
-<form id="guest-question" class="guest-card" hidden>
-  <h2 data-i18n="guest.question_title">Question for the human participants</h2>
-  <label><span data-i18n="guest.question_label">Your question</span> <textarea id="guest-question-text" rows="3" required></textarea></label>
-  <div class="guest-actions">
-    <button id="guest-question-cancel" class="guest-btn" type="button" data-i18n="guest.cancel">Cancel</button>
-    <button class="guest-btn guest-primary" type="submit" data-i18n="guest.question_go">Ask</button>
-  </div>
-  <p id="guest-question-error" class="guest-error" role="alert"></p>
-</form>
 </body>
 </html>

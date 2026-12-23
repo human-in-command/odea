@@ -38,7 +38,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.4 ui-monospac
   border: 1px solid var(--trait); background: var(--carte); color: var(--ink); cursor: pointer; }
 .guest-primary { background: var(--prim); color: var(--prim-ink); border-color: var(--prim); font-weight: 600; }
 .guest-btn:disabled { opacity: .55; cursor: default; }
-.guest-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
+.guest-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 8px; }
 .guest-error { color: var(--err); font-size: 14px; margin: 4px 0 0; min-height: 0; }
 .guest-error:empty { display: none; }
 label { display: block; margin: 8px 0; font-size: 14px; }
