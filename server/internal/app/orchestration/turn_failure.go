@@ -175,7 +175,11 @@ func (s *Service) ReportTurnFailure(ctx context.Context, actor domain.Actor, in 
 	}
 	if spawned && target.kind != apiv3.TurnFailureModelGone {
 		// A withdrawn model is not a credit event: never "credit paused" for it.
-		s.recordFreeAccountFailureBackoff(ctx, actor.UserID, actor.MachineID, act, target.cause, nil, now)
+		var sess *domain.SessionDetail
+		if target.known {
+			sess = &target.sess
+		}
+		s.recordFreeAccountFailureBackoff(ctx, actor.UserID, actor.MachineID, act, sess, target.cause, nil, now)
 	}
 	return TurnFailureResult{Said: len(posted) > 0}, nil
 }

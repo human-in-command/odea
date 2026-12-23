@@ -325,6 +325,9 @@ func (r *OrchestrationRepo) UpsertQuota(ctx context.Context, ownerUserID int64, 
 	if machine != nil {
 		out.Machine = *machine
 	}
+	if qw.Unattributed {
+		return out, nil
+	}
 
 	if _, err := q.Exec(ctx, `
 		INSERT INTO quota_history (

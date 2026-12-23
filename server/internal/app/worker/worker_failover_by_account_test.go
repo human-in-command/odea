@@ -64,6 +64,11 @@ func TestCreditFailoverIsJudgedByAccount(t *testing.T) {
 			exhausted(r)
 			setUsed(r, creditAccountB, 100)
 		}, 0},
+		{"both free accounts paused", func(r *failoverStubWorkerRepo) {
+			for i := range r.accounts[1][:2] {
+				r.accounts[1][i].Capabilities = domain.WriteAccountBackoff(nil, &domain.AccountBackoff{N: 1, Until: now.Add(time.Hour), Reason: "usage limit reached"})
+			}
+		}, 0},
 		{"A kept for manual use says nothing", func(r *failoverStubWorkerRepo) {
 			exhausted(r)
 			r.accounts[1][0].ManualOnly = true

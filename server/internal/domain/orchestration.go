@@ -117,6 +117,10 @@ type QuotaWindow struct {
 	Source        string
 	Reliability   string
 	Machine       string
+	// Unattributed: the write concerns a refusal that may be another account's (see
+	// PossibleRefusalAccounts), so it leaves no line in the account's quota history.
+	// It is never read back.
+	Unattributed bool
 }
 
 // NormalizeQuotaWindow maps legacy localized window names to canonical English names.

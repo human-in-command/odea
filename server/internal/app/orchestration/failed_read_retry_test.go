@@ -174,7 +174,7 @@ func TestLatePauseIsDatedFromTheFailure(t *testing.T) {
 	svc, repo, act := pausedEnv()
 	failedAt := svc.clock.Now()
 	repo.fail = "accounts"
-	svc.recordFreeAccountFailureBackoff(context.Background(), 1, 10, act, "quota exceeded", nil, failedAt)
+	svc.recordFreeAccountFailureBackoff(context.Background(), 1, 10, act, nil, "quota exceeded", nil, failedAt)
 	if pauseOf(repo) != nil {
 		t.Fatal("paused despite the failed read")
 	}
@@ -206,7 +206,7 @@ func TestLatePauseIsDroppedAfterASuccess(t *testing.T) {
 			svc, repo, act := pausedEnv()
 			failedAt := svc.clock.Now()
 			repo.fail = "accounts"
-			svc.recordFreeAccountFailureBackoff(context.Background(), 1, 10, act, "quota exceeded", nil, failedAt)
+			svc.recordFreeAccountFailureBackoff(context.Background(), 1, 10, act, nil, "quota exceeded", nil, failedAt)
 			succeed(svc, repo, act)
 			repo.fail = ""
 			retryAt(t, svc, failedAt.Add(time.Minute))
@@ -222,7 +222,7 @@ func TestPendingPauseIsOnePerAccount(t *testing.T) {
 	failedAt := svc.clock.Now()
 	repo.fail = "account write"
 	for i := range 2 {
-		svc.recordFreeAccountFailureBackoff(context.Background(), 1, 10, act, "quota exceeded", nil,
+		svc.recordFreeAccountFailureBackoff(context.Background(), 1, 10, act, nil, "quota exceeded", nil,
 			failedAt.Add(time.Duration(i)*time.Minute))
 	}
 	if len(svc.deferred.entries) != 1 {
@@ -328,7 +328,7 @@ func TestPauseDroppedForTooManySuccessesIsSaid(t *testing.T) {
 			log := captureLog(svc)
 			failedAt := svc.clock.Now()
 			repo.fail = "accounts"
-			svc.recordFreeAccountFailureBackoff(context.Background(), 1, 10, act, "quota exceeded", nil, failedAt)
+			svc.recordFreeAccountFailureBackoff(context.Background(), 1, 10, act, nil, "quota exceeded", nil, failedAt)
 			succeededTurns(svc, domain.DeferredRetrySuccesses+1, tc.same)
 			repo.fail = ""
 			retryAt(t, svc, failedAt.Add(time.Minute))
