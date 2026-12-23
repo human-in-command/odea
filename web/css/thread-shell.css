@@ -18,7 +18,11 @@
   #view-threads.on { height: 100%; padding-bottom: 0; }
   .threads-layout { display: grid; grid-template-columns: clamp(300px, calc(160px + 11vw), 400px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 28px; height: 100%; }
   .thread-side { min-height: 0; overflow-y: auto; padding: 0 4px 24px 0; }
-/* The filter field of the thread list sits above the chip row, which sits above the list. */
+  .thread-main { min-height: 0; overflow-y: auto; padding-bottom: 24px; }
+  .thread-back { display: none !important; }
+}
+/* The filter field of the thread list sits above the chip row, which sits above the list.
+   Outside the wide-screen block: the phone (390 px) reads them too (#2080). */
 .thread-search { display: block; width: 100%; box-sizing: border-box; min-height: 36px; margin: 0 0 8px;
   padding: 6px 10px; border-radius: 7px; border: 1px solid var(--line); background: var(--panel-2);
   color: var(--text); font: 13px var(--sans); }
@@ -26,9 +30,6 @@
 .thread-filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 0 10px; }
 .thread-filter-row .filters { margin: 0; }
 .thread-filter-row .filters.scope { padding-left: 12px; border-left: 1px solid var(--line); }
-  .thread-main { min-height: 0; overflow-y: auto; padding-bottom: 24px; }
-  .thread-back { display: none !important; }
-}
 /* Large screen (>= 1450 px): the thread detail moves into a rail stuck to
    the right of the messages — participants and details stay visible while
    reading. The pair sticks to the thread list (grid gutter); the remaining

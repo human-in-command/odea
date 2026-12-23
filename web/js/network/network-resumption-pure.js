@@ -35,8 +35,9 @@ export function prepareReading(state, now) {
   return { params, reprise: false };
 }
 
-/** Keeps a successful read. */
+/** Keeps a successful read. An empty reply (no body) is ignored: the cursors stay where they were. */
 export function recordReading(state, r, now) {
+  if (!r || typeof r !== 'object') return;
   state.apres = r.last_id;
   if (r.delivered_at) state.livreLe = r.delivered_at;
   state.derniere = now;

@@ -5,7 +5,8 @@
  * Native ES module, no build tool; imported by machines-cells.js.
  */
 
-import { h, navigate, toolName } from '../core/core.js';
+import { h, navigate, tag, toolName } from '../core/core.js';
+import { toolVersionNote } from './machines-tool-version-pure.js';
 import { machineAdmin } from '../admin/admin.js';
 import { toggleReconnect } from './machine-connect.js';
 import { canReconnect } from './machine-connect-pure.js';
@@ -27,6 +28,22 @@ import { createRightCells, createToolCells } from './machines-cells-switches.js'
 /** @typedef {import('./machines-cells-parts.js').BoardToolRow} BoardToolRow */
 /** @typedef {import('./machines-cells-parts.js').CellsContext} CellsContext */
 /** @typedef {import('./machines-cells-parts.js').ScreenModel} ScreenModel */
+
+/**
+ * What the Tools tab says about the installed version: "newer than tested" (faint) or "too
+ * old, update it" (warning), with the tested range in the tip. Nothing for a tested or
+ * unknown version: the normal case stays quiet. It informs and never blocks a launch (#1723).
+ * @param {import('./machines-inventory.js').ToolRow} o
+ * @returns {HTMLElement | null}
+ */
+function versionNote(o) {
+  const note = toolVersionNote({ status: o.compat, version: o.version, min: o.testedMin, max: o.testedMax });
+  if (!note) return null;
+  const tip = tp(note.tipKey, note.tipArgs);
+  return note.kind === 'older'
+    ? tag(tp(note.labelKey), 'warn', tip)
+    : h('span', { class: 'faint', text: tp(note.labelKey), title: tip });
+}
 
 /**
  * The tabs of the inline detail drawer: tools, rights and advanced.
@@ -57,7 +74,7 @@ export function createTabCells(ctx) {
       const stateKey = o.etat === 'excluded' ? 'machines.ignored' : o.etat === 'detected' ? 'machines.inv_to_confirm' : 'machines.used';
       const line = safeSubRow(h('div', { class: 'ml-sub-main' },
         toolTitle(o.outil, !!o.deprecie), o.version ? h('span', { class: 'mono ml-muted', text: o.version }) : null,
-        prov ? h('span', { class: 'ml-muted', text: `· ${prov}` }) : null, ...toolConnectionNodes(o),
+        versionNote(o), prov ? h('span', { class: 'ml-muted', text: `· ${prov}` }) : null, ...toolConnectionNodes(o),
         h('span', { class: `ml-chip-state ${o.etat || 'confirmed'}`, text: tp(stateKey) })), h('div', { class: 'ml-sub-right' }, toolCell(c, row, msg)), msg, mcpLine(o.mcp));
       if (awaitsConsent(o)) {
         line.appendChild(launchConsentBlock({ machineId: c.id, machine: c.name || '', toolId: o.outil,
