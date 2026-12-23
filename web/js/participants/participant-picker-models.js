@@ -125,7 +125,7 @@ function createOfferReads(ctx) {
     /** @type {Partial<LaunchOffer>} */
     const o = offerOf(b) || {};
     const cat = modelCatalog(o.models || []);
-    const modLib = chosenModelLabel(cat, b.model, o.agora_model);
+    const modLib = chosenModelLabel(cat, b.model);
     return autoLaunchRole({
       role: b.role,
       outilLibelle: toolName(b.tool),
@@ -227,7 +227,6 @@ export function createModels(ctx) {
         level: l.level,
         model: l.model,
         catalogue: o.models || undefined,
-        agora: o.agora_model,
         effort: l.effort,
       }),
     };

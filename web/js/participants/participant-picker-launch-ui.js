@@ -32,7 +32,7 @@ import { fold } from './participant-picker-pure.js';
 
 export const detailOf = (/** @type {Partial<LaunchOffer>} */ o) => (o.repository_details && o.repository_details.length ? o.repository_details
   : (o.repositories || []).map((/** @type {unknown} */ item) => (item && typeof item === 'object'
-    ? { path: null, source: null, to_approve: false, ...item } : { name: item, path: null, source: null, to_approve: false })));
+    ? { path: null, ...item } : { name: item, path: null })));
 
 /** @param {PickerContext} ctx @param {boolean} isInherited */
 function renderChosenPlaceBar(ctx, isInherited) {
@@ -147,7 +147,7 @@ export function renderToolsGrid(ctx) {
     const cat = modelCatalog(offer.models || []);
     const effModel = on && draft.model ? draft.model : initialModel(offer);
     // The honest label: the resolved model, never the obsolete "tool default" wording.
-    const baseModTxt = stripDefault(chosenModelLabel(cat, on && draft.model ? draft.model : initialModel(offer), offer.agora_model));
+    const baseModTxt = stripDefault(chosenModelLabel(cat, on && draft.model ? draft.model : initialModel(offer)));
     const subTxt = (offer.accounts || []).length > 1 ? offerModelSubscription(offer, effModel) : '';
     const modTxt = subTxt ? `${subTxt} · ${baseModTxt}` : baseModTxt;
     const q = toolQuota(ctx.quotasAccounts, o, draft.machine);
@@ -186,7 +186,7 @@ function renderBuiltinEffort(ctx, offer, onChange) {
   const dec = extractModelEffort(effectiveId);
   if (!dec) return false;
   const groups = /** @type {import('./participant-picker-pure.js').ModelGroup[]} */ (
-    regroupModelsByBase(cat, offer && offer.agora_model));
+    regroupModelsByBase(cat));
   const grp = groups.find((g) => g.base === dec.base);
   if (!grp || grp.efforts.length < 2) return false;
   qEffort.hidden = true;
@@ -257,7 +257,7 @@ export function renderDescriptionModel(ctx) {
   const { draft, modelDescEl } = ctx;
   clear(modelDescEl);
   const o = ctx.offerOf(draft);
-  const r = o ? modelDescriptionSummary(draft.model, o.models, o.agora_model, o.model_descriptions) : null;
+  const r = o ? modelDescriptionSummary(draft.model, o.models) : null;
   if (!r) { modelDescEl.hidden = true; return; }
   modelDescEl.hidden = false;
   modelDescEl.append(...r.badges.map((/** @type {string} */ b) => h('span', { class: 'fp-mod-tag', text: b })),

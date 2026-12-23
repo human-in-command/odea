@@ -38,7 +38,7 @@ import { modelOptions } from './participant-picker-pure.js';
 
 /** The state of one selector. */
 /** @typedef {{ opened: boolean, index: number, viewLines: ModelOption[],
- *   cat: { id: string }[], agora: string | null }} SelectorState */
+ *   cat: { id: string }[] }} SelectorState */
 
 /** @param {ModelChoice} l @param {string} aria */
 function buildSelectorDom(l, aria) {
@@ -109,7 +109,6 @@ function paintSelector(host, dom, state, l, choose) {
   /** @type {Partial<LaunchOffer>} */
   const o = host.offerOf(l) || {};
   state.cat = modelCatalog(o.models || []);
-  state.agora = o.agora_model || null;
   if (!state.cat.length) { dom.el.hidden = true; l.model = ''; closePanel(dom, state); return; }
   dom.el.hidden = false;
   const key = `${l.machine}|${l.tool}`;
@@ -117,14 +116,12 @@ function paintSelector(host, dom, state, l, choose) {
   // catalogue initial, or the form proposes one model and launches another (#1039).
   if (l.modelKey !== key) { l.modelKey = key; l.model = l.level ? l.model : initialModel(o); }
   if (l.model && !state.cat.some((m) => m.id === l.model)) l.model = '';
-  const fCur = (o.model_descriptions || {})[l.model || state.agora || ''];
-  const repCur = fCur && fCur.benchmark ? ` (${fCur.benchmark})` : '';
   const { button } = dom;
-  button.textContent = chosenModelLabel(state.cat, l.model, state.agora) + repCur;
+  button.textContent = chosenModelLabel(state.cat, l.model);
   button.title = l.model ? `${button.textContent} — ${l.model}` : tp('cp.tool_default_model');
   button.setAttribute('aria-label', `${dom.aria} : ${button.textContent}`);
   if (!state.opened) return;
-  paintOptions(dom, state, l, modelOptions(o, state.cat, state.agora, dom.q.value), choose);
+  paintOptions(dom, state, l, modelOptions(o, state.cat, dom.q.value), choose);
 }
 
 /**
@@ -171,7 +168,7 @@ function wireSelector(dom, state, { paint, open, close, choose }) {
 export function createModelSelector(host, l, aria, onChoice) {
   const dom = buildSelectorDom(l, aria);
   /** @type {SelectorState} */
-  const state = { opened: false, index: 0, viewLines: [], cat: [], agora: null };
+  const state = { opened: false, index: 0, viewLines: [], cat: [] };
   const close = () => closePanel(dom, state);
 
   /** @param {number} i */
@@ -195,7 +192,7 @@ export function createModelSelector(host, l, aria, onChoice) {
     dom.q.value = '';
     /** @type {Partial<LaunchOffer>} */
     const o = host.offerOf(l) || {};
-    state.index = currentIndex(modelOptions(o, state.cat, state.agora, '').lines, l.model);
+    state.index = currentIndex(modelOptions(o, state.cat, '').lines, l.model);
     paint();
     dom.q.focus();
   };

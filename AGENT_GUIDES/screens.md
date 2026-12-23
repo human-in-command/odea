@@ -7,7 +7,8 @@ How the `web/` interface is built and the checks that keep it lean. Colors and s
 - **Native ES modules**: `web/js/**/*.js` served directly; no bundler, no `node_modules`, no build step.
 - **Entry point**: `<script type="module" src="/static/js/app.js">` in `web/index.html`.
   `web/js/theme-boot.js` is the one classic script: it runs synchronously in `<head>` before
-  first render to set theme attributes. It is the only `web/js/**/*.js` loaded by `index.html`
+  first render to set theme attributes, and watches the start (a module not loaded reloads the
+  page once, then shows the failure of `#boot`). It is the only `web/js/**/*.js` loaded by `index.html`
   besides the module entry point; every other file must be imported by another module.
 - **Service Worker** (`web/pwa/sw.js`): caches the static shell (page, `odea.css`, `css/*.css`,
   `js/**/*.js`) via a closed `MODULES` array: one relative POSIX path per line under `web/js/`,
