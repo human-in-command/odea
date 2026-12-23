@@ -19,8 +19,8 @@ import { failureReason, formatSpawnRefusalHeadline, launchRefusalText } from '..
 
 test('repository approval refusals read in the interface language, with the remedy (#1039)', () => {
   const err = { status: 409, body: {
-    error: 'repository_needs_approval', machine: 'host-a', tool: 'opencode',
-    repository: 'odea', path: '/home/dev/odea',
+    error: 'repository_needs_approval',
+    details: { machine: 'host-a', tool: 'opencode', repository: 'odea', path: '/home/dev/odea' },
     why: 'Project /home/dev/odea is not yet approved on host-a: opencode requires approval before spawning.',
   } };
   const txt = launchRefusalText(err, { machine: 'host-a', tool: 'opencode' });
@@ -39,8 +39,9 @@ test('repository approval refusals read in the interface language, with the reme
 
 test('exhausted and owner-decision refusals are localized too (#1039)', () => {
   const ex = launchRefusalText({ status: 409, body: {
-    error: 'account_exhausted', label: 'Anthropic Pro', provider: 'anthropic', tool: 'claude-code',
-    resets_at: '2026-01-01T14:00:00Z', why: 'The Anthropic Pro subscription (anthropic) has no credit left for claude-code: its week quota is at the wall.',
+    error: 'account_exhausted',
+    details: { label: 'Anthropic Pro', provider: 'anthropic', tool: 'claude-code', resets_at: '2026-01-01T14:00:00Z' },
+    why: 'The Anthropic Pro subscription (anthropic) has no credit left for claude-code: its week quota is at the wall.',
   } }, { tool: 'claude-code' });
   assert.match(ex, /Anthropic Pro/);
   assert.match(ex, /plus de crédit/);
@@ -48,7 +49,7 @@ test('exhausted and owner-decision refusals are localized too (#1039)', () => {
   assert.doesNotMatch(ex, /has no credit left/);
 
   const tc = launchRefusalText({ status: 409, body: {
-    error: 'tool_to_confirm', tool: 'claude-code', machine: 'host-a',
+    error: 'tool_to_confirm', details: { tool: 'claude-code', machine: 'host-a' },
     why: 'Tool "claude-code" on machine "host-a" is installed and detected, but its owner has not accepted it yet.',
   } }, {});
   assert.match(tc, /claude-code/);
