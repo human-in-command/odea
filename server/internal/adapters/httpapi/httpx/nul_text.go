@@ -49,31 +49,47 @@ func findNUL(v reflect.Value, field string) (string, bool) {
 		}
 		return findNUL(v.Elem(), field)
 	case reflect.Slice, reflect.Array:
-		if v.Type() == rawMessageType {
-			return field, rawHoldsNUL(v.Bytes())
-		}
-		if v.Type().Elem().Kind() == reflect.Uint8 {
-			return "", false // decoded binary content, not a text
-		}
-		for i := 0; i < v.Len(); i++ {
-			if f, found := findNUL(v.Index(i), field); found {
-				return f, true
-			}
-		}
+		return findNULInList(v, field)
 	case reflect.Map:
-		for _, key := range v.MapKeys() {
-			if _, found := findNUL(key, field); found {
-				return field, true
-			}
-			if _, found := findNUL(v.MapIndex(key), field); found {
-				return field, true
-			}
-		}
+		return field, mapHoldsNUL(v, field)
 	case reflect.Struct:
-		for i := 0; i < v.NumField(); i++ {
-			if f, found := findNUL(v.Field(i), fieldName(field, v.Type().Field(i))); found {
-				return f, true
-			}
+		return findNULInStruct(v, field)
+	}
+	return "", false
+}
+
+func findNULInList(v reflect.Value, field string) (string, bool) {
+	if v.Type() == rawMessageType {
+		return field, rawHoldsNUL(v.Bytes())
+	}
+	if v.Type().Elem().Kind() == reflect.Uint8 {
+		return "", false // decoded binary content, not a text
+	}
+	for i := 0; i < v.Len(); i++ {
+		if f, found := findNUL(v.Index(i), field); found {
+			return f, true
+		}
+	}
+	return "", false
+}
+
+// mapHoldsNUL reads keys and values, both named after the map itself: a key is received text.
+func mapHoldsNUL(v reflect.Value, field string) bool {
+	for _, key := range v.MapKeys() {
+		if _, found := findNUL(key, field); found {
+			return true
+		}
+		if _, found := findNUL(v.MapIndex(key), field); found {
+			return true
+		}
+	}
+	return false
+}
+
+func findNULInStruct(v reflect.Value, field string) (string, bool) {
+	for i := 0; i < v.NumField(); i++ {
+		if f, found := findNUL(v.Field(i), fieldName(field, v.Type().Field(i))); found {
+			return f, true
 		}
 	}
 	return "", false
