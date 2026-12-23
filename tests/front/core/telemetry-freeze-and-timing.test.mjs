@@ -50,7 +50,7 @@ test('createFrontCollector aggregates freezes, slow calls (client vs server), an
 
   // Fast call: counted in the percentiles, not in the anomalies to send
   assert.equal(
-    c.noterAppel({
+    c.noteCall({
       method: 'GET',
       path: '/api/ui/recents?depuis_s=5',
       status: 200,
@@ -63,7 +63,7 @@ test('createFrontCollector aggregates freezes, slow calls (client vs server), an
   );
 
   // Slow call (450 ms of which 60 ms server and 390 ms network/parse) -> anomaly kept
-  const lent = c.noterAppel({
+  const lent = c.noteCall({
     method: 'GET',
     path: '/api/threads/259/messages?limit=200',
     status: 200,
@@ -82,17 +82,17 @@ test('createFrontCollector aggregates freezes, slow calls (client vs server), an
   assert.ok(gel);
 
   // The call to /api/v3/ui/telemetry itself never feeds itself
-  assert.equal(c.noterAppel({ method: 'POST', path: '/api/v3/ui/telemetry', status: 202, dureeMs: 800 }), null);
+  assert.equal(c.noteCall({ method: 'POST', path: '/api/v3/ui/telemetry', status: 202, dureeMs: 800 }), null);
 
   const bilan = c.bilanLocal();
   assert.equal(bilan.freezesTotal, 1);
   assert.equal(bilan.freezeMaxMs, 135.4);
-  assert.equal(bilan.appelsLentsTotal, 1);
+  assert.equal(bilan.slowCallsTotal, 1);
   assert.equal(bilan.routes.length, 2);
 
-  const lot = c.prendreLotAEnvoyer(10);
+  const lot = c.takeBatch(10);
   assert.equal(lot.length, 2);
-  assert.equal(c.prendreLotAEnvoyer(10).length, 0);
+  assert.equal(c.takeBatch(10).length, 0);
 });
 
 test('a freeze reports the script and layout of overlapping long animation frames', () => {
@@ -112,7 +112,7 @@ test('formatSelectAction captures select filter gestures and recordRender tags i
   assert.equal(formatSelectAction('', ''), '');
 
   const c = createFrontCollector();
-  const slow = c.noterRendu('consommation', 142.3, '2026-12-21T15:00:00Z', 'usage:metric');
+  const slow = c.noteRender('consommation', 142.3, '2026-12-21T15:00:00Z', 'usage:metric');
   assert.ok(slow);
   assert.equal(slow.genre, 'rendu_lent');
   assert.equal(slow.vue, 'consommation');
