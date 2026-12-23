@@ -35,12 +35,12 @@ func launchNamesExplicitChoice(in LaunchSessionInput) bool {
 // provider of the chosen installation. An unknown quota never blocks; a failed
 // quota read does, as an error: it says nothing about the quota.
 func (s *Service) checkLaunchNotExhausted(ctx context.Context, actor domain.Actor, in LaunchSessionInput, rc launchRefusalContext, sel launchSelection, snap launchMachineSnapshot) error {
-	if !launchNamesExplicitChoice(in) || in.ConfirmExhausted || sel.targetAccountID == nil {
+	if !launchNamesExplicitChoice(in) || in.ConfirmExhausted || sel.AccountID == nil {
 		return nil
 	}
 	var acc *domain.ToolAccount
 	for i := range snap.ownerAccounts {
-		if snap.ownerAccounts[i].ID == *sel.targetAccountID {
+		if snap.ownerAccounts[i].ID == *sel.AccountID {
 			acc = &snap.ownerAccounts[i]
 			break
 		}
@@ -52,7 +52,7 @@ func (s *Service) checkLaunchNotExhausted(ctx context.Context, actor domain.Acto
 	if err != nil {
 		return fmt.Errorf("list quotas for owner %d: %w", actor.UserID, err)
 	}
-	if ref := domain.CheckAccountNotExhausted(*acc, sel.tool, sel.model, quotas, s.clock.Now().UTC()); ref != nil {
+	if ref := domain.CheckAccountNotExhausted(*acc, sel.Tool, sel.Model, quotas, s.clock.Now().UTC()); ref != nil {
 		s.notifyLaunchRefusal(ctx, rc, sel, ref)
 		return ref
 	}

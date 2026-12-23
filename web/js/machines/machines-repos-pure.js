@@ -35,7 +35,7 @@ import { tp } from '../i18n/i18n-pure.js';
  * The error `api()` throws: its HTTP status and the parsed refusal body.
  * @typedef {object} RefusalError
  * @property {number} [status]
- * @property {{error?: string, why?: unknown, machine_id?: string | number | null, machine?: string | null, tool?: string | null, repository?: string | null, key?: string | null, path?: string | null} | null} [body]
+ * @property {{error?: string, why?: unknown, details?: unknown} | null} [body]
  */
 
 /**
@@ -273,12 +273,14 @@ export function repoGroups(repos, roots) {
  */
 export function approvalRequested(err) {
   const b = err && err.body;
-  if (!err || err.status !== 409 || !b || b.error !== 'repository_needs_approval' || !b.machine_id || !b.key) return null;
-  return { machine_id: b.machine_id, machine: b.machine, tool: b.tool || null, repository: b.repository || null, key: b.key,
-    path: b.path || b.key };
+  if (!err || err.status !== 409 || !b || b.error !== 'repository_needs_approval') return null;
+  const d = /** @type {import('../../../tests/front/types/api.generated.js').Apiv3LaunchRefusalDetails} */ (b.details || {});
+  if (!d.machine_id || !d.key) return null;
+  return { machine_id: d.machine_id, machine: d.machine, tool: d.tool || null, repository: d.repository || null, key: d.key,
+    path: d.path || d.key };
 }
 
-/** What "Trust this repository" posts (POST /v3/ui/machines/choices). */
+/** What approving the project posts (POST /v3/ui/machines/choices). */
 /**
  * @param {{machine_id: string | number, key: string}} a
  */

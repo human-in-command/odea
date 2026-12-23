@@ -277,7 +277,7 @@ func ModelNotInToolCatalogRefusal(machineName, tool, modelID string, available [
 		apiv3.FieldProblem{Name: "model", Problem: "not in tool catalog"},
 	)
 	if len(available) > 0 {
-		ref = ref.WithDetails(map[string]any{"available_models": available})
+		ref = ref.WithLaunchDetails(apiv3.LaunchRefusalDetails{AvailableModels: available})
 	}
 	return ref
 }

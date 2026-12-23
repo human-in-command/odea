@@ -66,10 +66,9 @@ func StarterUnavailableRefusal(machine, tool string) *Refusal {
 	ref := Conflict(apiv3.CodeStarterUnavailable,
 		fmt.Sprintf("The connector of machine %q cannot prepare a starter folder for %q.", machine, tool),
 		"Update the Odea connector on that machine and check that git is installed, or launch the session in an approved project.")
-	ref.Details = map[string]any{
-		"reason_code": string(apiv3.CodeStarterUnavailable),
-		"tool":        tool,
-		"machine":     machine,
-	}
-	return ref
+	return ref.WithLaunchDetails(apiv3.LaunchRefusalDetails{
+		ReasonCode: new(string(apiv3.CodeStarterUnavailable)),
+		Tool:       new(tool),
+		Machine:    new(machine),
+	})
 }

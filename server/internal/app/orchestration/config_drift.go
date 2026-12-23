@@ -93,21 +93,31 @@ func (s *Service) findLaunchDrift(ctx context.Context, it ConnectorSessionMetric
 	}, true
 }
 
+// launchDriftDetails are the facts of a config drift incident.
+type launchDriftDetails struct {
+	ActionID        int64  `json:"action_id"`
+	AppliedEffort   string `json:"applied_effort"`
+	AppliedModel    string `json:"applied_model"`
+	EffortDrift     bool   `json:"effort_drift"`
+	ModelDrift      bool   `json:"model_drift"`
+	RequestedEffort string `json:"requested_effort"`
+	RequestedLevel  string `json:"requested_level,omitempty"`
+	RequestedModel  string `json:"requested_model"`
+	SessionID       int64  `json:"session_id"`
+}
+
 func (d launchDrift) details() []byte {
-	detailsMap := map[string]any{
-		"action_id":        d.act.ID,
-		"session_id":       d.sess.ID,
-		"requested_model":  d.reqModel,
-		"applied_model":    d.appliedModel,
-		"requested_effort": d.drift.RequestedEffort,
-		"applied_effort":   d.drift.AppliedEffort,
-		"model_drift":      d.drift.ModelDrift,
-		"effort_drift":     d.drift.EffortDrift,
-	}
-	if d.level != "" {
-		detailsMap["requested_level"] = d.level
-	}
-	detailsJSON, _ := json.Marshal(detailsMap)
+	detailsJSON, _ := json.Marshal(launchDriftDetails{
+		ActionID:        d.act.ID,
+		AppliedEffort:   d.drift.AppliedEffort,
+		AppliedModel:    d.appliedModel,
+		EffortDrift:     d.drift.EffortDrift,
+		ModelDrift:      d.drift.ModelDrift,
+		RequestedEffort: d.drift.RequestedEffort,
+		RequestedLevel:  d.level,
+		RequestedModel:  d.reqModel,
+		SessionID:       d.sess.ID,
+	})
 	return detailsJSON
 }
 

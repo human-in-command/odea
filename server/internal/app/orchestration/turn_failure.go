@@ -238,6 +238,12 @@ func (s *Service) applyTurnFailureInTx(
 	return event, retryAct, retryTermAct, err
 }
 
+// firstTurnFailureResult is the result of a spawn whose first turn failed.
+type firstTurnFailureResult struct {
+	Detail          string `json:"detail"`
+	FirstTurnFailed bool   `json:"first_turn_failed"`
+}
+
 func (s *Service) applySpawnFailureInTx(
 	txCtx context.Context,
 	actor domain.Actor,
@@ -249,7 +255,7 @@ func (s *Service) applySpawnFailureInTx(
 	signIn bool,
 	now time.Time,
 ) (string, domain.ThreadEvent, []int64, *domain.Action, *domain.Action, error) {
-	result, _ := json.Marshal(map[string]any{"detail": cause, "first_turn_failed": true})
+	result, _ := json.Marshal(firstTurnFailureResult{Detail: cause, FirstTurnFailed: true})
 	failed, err := s.stores.SpawnActions.FailSpawnAction(txCtx, act.ID, result, now)
 	if err != nil || !failed {
 		return "", nil, nil, nil, nil, err

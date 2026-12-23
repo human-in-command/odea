@@ -33,15 +33,40 @@ func LaunchChoice(tool, model, effort string, accountGiven bool) string {
 	return ChoiceOdea
 }
 
+// chainParams are the parts of an action's parameters the chain reads. Each stays
+// raw: a value of the wrong type is lost alone, never with the rest.
+type chainParams struct {
+	Choice   json.RawMessage `json:"choice"`
+	Model    json.RawMessage `json:"model"`
+	Refusals json.RawMessage `json:"refusals"`
+	Tool     json.RawMessage `json:"tool"`
+	Tried    json.RawMessage `json:"tried"`
+}
+
+// readChainParams reads nothing from parameters that are not an object.
+func readChainParams(params []byte) chainParams {
+	var p chainParams
+	if err := json.Unmarshal(params, &p); err != nil {
+		return chainParams{}
+	}
+	return p
+}
+
+// rawValue reads one value, zero when it is absent or of another type.
+func rawValue[T any](raw json.RawMessage) T {
+	var value T
+	if err := json.Unmarshal(raw, &value); err != nil {
+		var zero T
+		return zero
+	}
+	return value
+}
+
 // ChoiceOfParams reads the choice fact from action parameters, written before
 // the resolution. An action without the field (older) counts as requester: no
 // retry for it.
 func ChoiceOfParams(params []byte) string {
-	var m map[string]any
-	if err := json.Unmarshal(params, &m); err != nil {
-		return ChoiceRequester
-	}
-	if c, _ := m["choice"].(string); c == ChoiceOdea {
+	if rawValue[string](readChainParams(params).Choice) == ChoiceOdea {
 		return ChoiceOdea
 	}
 	return ChoiceRequester
@@ -141,13 +166,8 @@ func ChainBusyRefusal(act Action, role string) *Refusal {
 
 // ParamsToolModel reads the resolved tool and model of an action's parameters.
 func ParamsToolModel(params []byte) (string, string) {
-	var m map[string]any
-	if err := json.Unmarshal(params, &m); err != nil {
-		return "", ""
-	}
-	tool, _ := m["tool"].(string)
-	model, _ := m["model"].(string)
-	return tool, model
+	p := readChainParams(params)
+	return rawValue[string](p.Tool), rawValue[string](p.Model)
 }
 
 // TriedAttempt is one attempt of a launch chain: the account, plus the model when
@@ -157,24 +177,18 @@ type TriedAttempt = apiv3.LaunchTriedAttempt
 
 // TriedOfParams reads the accumulated tried list from action parameters.
 func TriedOfParams(params []byte) []TriedAttempt {
-	var m map[string]any
-	if err := json.Unmarshal(params, &m); err != nil {
-		return nil
-	}
-	raw, ok := m["tried"].([]any)
-	if !ok {
-		return nil
-	}
 	var out []TriedAttempt
-	for _, item := range raw {
-		entry, ok := item.(map[string]any)
-		if !ok {
+	for _, raw := range rawValue[[]json.RawMessage](readChainParams(params).Tried) {
+		var entry struct {
+			Account json.RawMessage `json:"account"`
+			Model   json.RawMessage `json:"model"`
+		}
+		if err := json.Unmarshal(raw, &entry); err != nil {
 			continue
 		}
-		acc, _ := entry["account"].(float64)
-		model, _ := entry["model"].(string)
-		if acc > 0 {
-			out = append(out, TriedAttempt{Account: int64(acc), Model: model})
+		// A JSON number may carry decimals: the account is its whole part.
+		if acc := rawValue[float64](entry.Account); acc > 0 {
+			out = append(out, TriedAttempt{Account: int64(acc), Model: rawValue[string](entry.Model)})
 		}
 	}
 	return out
@@ -393,25 +407,19 @@ type RefusalEntry = apiv3.LaunchRefusalEntry
 // RefusalsOfParams reads the accumulated refusals of a launch chain from action
 // parameters.
 func RefusalsOfParams(params []byte) []RefusalEntry {
-	var m map[string]any
-	if err := json.Unmarshal(params, &m); err != nil {
-		return nil
-	}
-	raw, ok := m["refusals"].([]any)
-	if !ok {
-		return nil
-	}
 	var out []RefusalEntry
-	for _, item := range raw {
-		entry, ok := item.(map[string]any)
-		if !ok {
+	for _, raw := range rawValue[[]json.RawMessage](readChainParams(params).Refusals) {
+		var entry struct {
+			Cause    json.RawMessage `json:"cause"`
+			Label    json.RawMessage `json:"label"`
+			Provider json.RawMessage `json:"provider"`
+		}
+		if err := json.Unmarshal(raw, &entry); err != nil {
 			continue
 		}
-		prov, _ := entry["provider"].(string)
-		label, _ := entry["label"].(string)
-		cause, _ := entry["cause"].(string)
+		prov, label := rawValue[string](entry.Provider), rawValue[string](entry.Label)
 		if prov != "" || label != "" {
-			out = append(out, RefusalEntry{Provider: prov, Label: label, Cause: cause})
+			out = append(out, RefusalEntry{Provider: prov, Label: label, Cause: rawValue[string](entry.Cause)})
 		}
 	}
 	return out
