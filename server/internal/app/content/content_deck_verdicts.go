@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"odea/server/internal/domain"
 	contentports "odea/server/internal/ports/content"
@@ -114,18 +115,7 @@ func (s *Service) SetBlockVerdicts(ctx context.Context, actor domain.Actor, thre
 			return err
 		}
 		for _, i := range order {
-			blk, _, err := s.blockForVerdict(txCtx, threadID, in[i].BlockID)
-			if err != nil {
-				return err
-			}
-			if blk.DeckID != deck.ID {
-				return domain.NotFound(apiv3.CodeNotFound, fmt.Sprintf("Block %d is not in this deck.", blk.ID), "Send the blocks of one deck.")
-			}
-			statusPtr := normalizeBlockStatusInput(in[i].Status)
-			if err := checkBlockVerdictAllowed(blk, statusPtr); err != nil {
-				return err
-			}
-			updated[i], err = s.stores.Blocks.UpdateBlockStatus(txCtx, threadID, blk.ID, statusPtr, in[i].Version, humanAgentID, nil, now)
+			updated[i], err = s.writeDeckVerdict(txCtx, threadID, deck.ID, in[i], humanAgentID, now)
 			if err != nil {
 				return err
 			}
@@ -136,6 +126,23 @@ func (s *Service) SetBlockVerdicts(ctx context.Context, actor domain.Actor, thre
 		return nil, err
 	}
 	return updated, nil
+}
+
+// writeDeckVerdict checks one verdict of a grouped call and writes it, within the
+// caller's transaction.
+func (s *Service) writeDeckVerdict(ctx context.Context, threadID, deckID int64, in BlockVerdictInput, humanAgentID int64, now time.Time) (domain.Block, error) {
+	blk, _, err := s.blockForVerdict(ctx, threadID, in.BlockID)
+	if err != nil {
+		return domain.Block{}, err
+	}
+	if blk.DeckID != deckID {
+		return domain.Block{}, domain.NotFound(apiv3.CodeNotFound, fmt.Sprintf("Block %d is not in this deck.", blk.ID), "Send the blocks of one deck.")
+	}
+	statusPtr := normalizeBlockStatusInput(in.Status)
+	if err := checkBlockVerdictAllowed(blk, statusPtr); err != nil {
+		return domain.Block{}, err
+	}
+	return s.stores.Blocks.UpdateBlockStatus(ctx, threadID, blk.ID, statusPtr, in.Version, humanAgentID, nil, now)
 }
 
 // maxBlockVerdicts bounds the verdicts of one call.
