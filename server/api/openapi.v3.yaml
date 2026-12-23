@@ -15,7 +15,9 @@ info:
 
     - Operator UI routes that mirror an agent endpoint carry `x-odea-ui-mirror-of` so both can share a single domain handler with distinct auth contexts.
 
-    - Review decks (/decks/*) and single markdown documents (/documents/*) are distinct resources; their parallel lifecycle actions (archive, restore, pin, unpin) carry `x-odea-parallel-of`.'
+    - Review decks (/decks/*) and single markdown documents (/documents/*) are distinct resources; their parallel lifecycle actions (archive, restore, pin, unpin) carry `x-odea-parallel-of`.
+
+    - `unread`, when it lists parts of an answer, names those that could not be read. This list of codes is open to additions: ignore a code you do not know.'
   x-odea-schema-version: 116
 x-odea-audit-summary:
   canonical_operations: 348
