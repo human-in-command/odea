@@ -221,8 +221,8 @@ func TestWorkerRepoMessageNotReceivedRelayChainPG17(t *testing.T) {
 
 	// The grandparent and the parent were replaced in turn; the successor is
 	// online and started after both had ended.
-	exec(`UPDATE sessions SET ended_at = $1, last_seen_at = $1 WHERE id = $2`, now.Add(-34*time.Minute), grandSess.ID)
-	exec(`UPDATE sessions SET ended_at = $1, last_seen_at = $1 WHERE id = $2`, now.Add(-16*time.Minute), predSess.ID)
+	exec(`UPDATE sessions SET ended_at = $1, end_reason = 'handoff', last_seen_at = $1 WHERE id = $2`, now.Add(-34*time.Minute), grandSess.ID)
+	exec(`UPDATE sessions SET ended_at = $1, end_reason = 'handoff', last_seen_at = $1 WHERE id = $2`, now.Add(-16*time.Minute), predSess.ID)
 	exec(`UPDATE sessions SET started_at = $1, last_seen_at = $2 WHERE id = $3`, now.Add(-15*time.Minute), now.Add(-time.Minute), succSess.ID)
 	exec(`UPDATE sessions SET last_seen_at = $1 WHERE id = $2`, now.Add(-time.Minute), otherSess.ID)
 	exec(`
