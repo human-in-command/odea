@@ -48,3 +48,20 @@ func TestDecodeActionParametersOfNoObject(t *testing.T) {
 		}
 	}
 }
+
+// Parameters as a server of 1.1.0 stores them: the connector reads the same
+// values from them.
+func TestDecodeActionParametersOfAPreviousServer(t *testing.T) {
+	effort, _ := DecodeActionParameters[EffortParameters]([]byte(`{"machine_id":10,"reasoning":"low","session_id":601,"session_key":"k","tool":"claude-code"}`))
+	if effort != (EffortParameters{MachineID: 10, Reasoning: "low", SessionID: 601, SessionKey: "k", Tool: "claude-code"}) {
+		t.Errorf("effort = %+v", effort)
+	}
+	browse, _ := DecodeActionParameters[BrowseParameters]([]byte(`{"machine":"devbox","path":null,"reread":true,"tool":"claude-code"}`))
+	if browse != (BrowseParameters{Machine: "devbox", Reread: true, Tool: "claude-code"}) {
+		t.Errorf("browse = %+v", browse)
+	}
+	consent, _ := DecodeActionParameters[ConsentParameters]([]byte(`{"machine_id":4,"tool":"claude-code"}`))
+	if consent != (ConsentParameters{MachineID: 4, Tool: "claude-code"}) {
+		t.Errorf("consent = %+v", consent)
+	}
+}

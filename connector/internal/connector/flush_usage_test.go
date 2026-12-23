@@ -1,7 +1,6 @@
 package connector
 
 import (
-	"encoding/json"
 	"io"
 	"net/http"
 	"strings"
@@ -40,10 +39,7 @@ func TestFlushTarget(t *testing.T) {
 		{"unknown extra fields ignored", `{"session_key":"k8","session_id":8,"extra":"x"}`, "k8", int64Ptr(8), true},
 	}
 	for _, c := range cases {
-		var params ActionParameters
-		if err := json.Unmarshal([]byte(c.raw), &params); err != nil {
-			t.Fatal(err)
-		}
+		params, _ := apiv3.DecodeActionParameters[apiv3.TerminateParameters]([]byte(c.raw))
 		key, sid, ok := flushTarget(params)
 		sidEqual := (sid == nil) == (c.wantSID == nil) && (sid == nil || *sid == *c.wantSID)
 		if ok != c.wantOK || key != c.wantKey || !sidEqual {
@@ -263,43 +259,29 @@ func (s *stubTerminateTool) TerminateCondition(*contract.Installation) string { 
 func TestTerminateAfterFlushTolerance(t *testing.T) {
 	cases := []struct {
 		name   string
-		params ActionParameters
+		raw    string
 		binary string
 		want   contract.TerminateTarget
 	}{
 		{
-			name: "bool true without_session and strings",
-			params: ActionParameters{
-				Job:            json.RawMessage(`"job-1"`),
-				SessionKey:     json.RawMessage(`"sess-1"`),
-				WithoutSession: json.RawMessage(`true`),
-			},
+			name:   "bool true without_session and strings",
+			raw:    `{"job":"job-1","session_key":"sess-1","without_session":true}`,
 			binary: "/usr/bin/tool",
 			want:   contract.TerminateTarget{Job: "job-1", Binary: "/usr/bin/tool", SessionKey: "sess-1", WithoutSession: true},
 		},
 		{
-			name: "numeric 1 without_session",
-			params: ActionParameters{
-				Job:            json.RawMessage(`"job-2"`),
-				WithoutSession: json.RawMessage(`1`),
-			},
-			want: contract.TerminateTarget{Job: "job-2", WithoutSession: true},
+			name: "numeric without_session ignored alone",
+			raw:  `{"job":"job-2","without_session":1}`,
+			want: contract.TerminateTarget{Job: "job-2"},
 		},
 		{
-			name: "string 1 without_session",
-			params: ActionParameters{
-				Job:            json.RawMessage(`"job-3"`),
-				WithoutSession: json.RawMessage(`"1"`),
-			},
-			want: contract.TerminateTarget{Job: "job-3", WithoutSession: true},
+			name: "string without_session ignored alone",
+			raw:  `{"job":"job-3","without_session":"1"}`,
+			want: contract.TerminateTarget{Job: "job-3"},
 		},
 		{
 			name: "null and non-string job/session_key ignored",
-			params: ActionParameters{
-				Job:            json.RawMessage(`123`),
-				SessionKey:     json.RawMessage(`null`),
-				WithoutSession: json.RawMessage(`0`),
-			},
+			raw:  `{"job":123,"session_key":null,"without_session":0}`,
 			want: contract.TerminateTarget{},
 		},
 	}
@@ -312,7 +294,8 @@ func TestTerminateAfterFlushTolerance(t *testing.T) {
 				Tools:   []contract.Tool{tool},
 			}
 			oc := &config.ToolConfig{Binary: tc.binary}
-			res, err := c.terminateAfterFlush(tool.Name(), tool, tc.params, oc)
+			params, _ := apiv3.DecodeActionParameters[apiv3.TerminateParameters]([]byte(tc.raw))
+			res, err := c.terminateAfterFlush(tool.Name(), tool, params, oc)
 			if err != nil || res != "stopped" {
 				t.Fatalf("terminateAfterFlush = (%q, %v), want (\"stopped\", nil)", res, err)
 			}
@@ -329,13 +312,14 @@ func TestTerminateAfterFlushTolerance(t *testing.T) {
 func TestStopsLeftoversByEndReason(t *testing.T) {
 	want := map[apiv3.SessionEndReason]bool{apiv3.SessionEndStopRequested: true, apiv3.SessionEndFailed: true}
 	for _, r := range apiv3.AllSessionEndReasons() {
-		p := decodeActionParameters(json.RawMessage(`{"end_reason":"` + string(r) + `"}`))
+		p, _ := apiv3.DecodeActionParameters[apiv3.TerminateParameters]([]byte(`{"end_reason":"` + string(r) + `"}`))
 		if got := terminateTarget(p, nil).StopLeftovers; got != want[r] {
 			t.Errorf("%s: %v", r, got)
 		}
 	}
 	for _, raw := range []string{`{}`, `{"end_reason":null}`, `{"end_reason":7}`, `{"end_reason":"other"}`} {
-		if terminateTarget(decodeActionParameters(json.RawMessage(raw)), nil).StopLeftovers {
+		p, _ := apiv3.DecodeActionParameters[apiv3.TerminateParameters]([]byte(raw))
+		if terminateTarget(p, nil).StopLeftovers {
 			t.Errorf("%s: stops", raw)
 		}
 	}
