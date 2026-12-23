@@ -29,6 +29,7 @@ import (
 	"sync"
 	"time"
 
+	"odea/connector/internal/api"
 	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
@@ -221,7 +222,7 @@ func fetchMistral(url, what, key string) ([]byte, error) {
 		return nil, &contract.Failure{Reason: fmt.Sprintf("Mistral %s request failed", what), Code: apiv3.QuotaReadReadFailed}
 	}
 	req.Header.Set("Authorization", "Bearer "+key)
-	c := &http.Client{Timeout: mistralHTTPTimeout}
+	c := &http.Client{Timeout: mistralHTTPTimeout, CheckRedirect: api.CheckRedirect}
 	resp, err := c.Do(req)
 	if err != nil {
 		return nil, &contract.Failure{Reason: fmt.Sprintf("Mistral %s unreachable", what), Code: apiv3.QuotaReadReadFailed}

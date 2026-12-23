@@ -24,6 +24,7 @@ import (
 	"sync"
 	"time"
 
+	"odea/connector/internal/api"
 	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
@@ -173,7 +174,7 @@ func fetchOpenRouterKey(key string) ([]byte, error) {
 		return nil, &contract.Failure{Reason: "OpenRouter request failed", Code: apiv3.QuotaReadReadFailed}
 	}
 	req.Header.Set("Authorization", "Bearer "+key)
-	c := &http.Client{Timeout: 20 * time.Second}
+	c := &http.Client{Timeout: 20 * time.Second, CheckRedirect: api.CheckRedirect}
 	resp, err := c.Do(req)
 	if err != nil {
 		return nil, &contract.Failure{Reason: "OpenRouter unreachable", Code: apiv3.QuotaReadReadFailed}
