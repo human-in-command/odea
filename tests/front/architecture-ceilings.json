@@ -137,7 +137,7 @@
     "js/network/network-filter-apply.js": 3,
     "js/network/network-follow.js": 1,
     "js/network/network-forest.js": 4,
-    "js/network/network-frame.js": 13,
+    "js/network/network-frame.js": 12,
     "js/network/network-framing-pure.js": 1,
     "js/network/network-g5-islands-pure.js": 4,
     "js/network/network-g5-layout-pure.js": 22,
