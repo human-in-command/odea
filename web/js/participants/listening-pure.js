@@ -35,3 +35,26 @@ export function listeningFor(list, shownId) {
 export function keepListening(previous, askedId, shownId, agents) {
   return askedId === shownId ? { threadId: askedId, agents } : previous;
 }
+
+/**
+ * The key of a participant of the card: its session, or its handle when it takes part
+ * without naming one. A handle holds an `@`, so the two never collide.
+ * @param {string} handle
+ * @param {number | null} sessionId
+ * @returns {string}
+ */
+export function participantKey(handle, sessionId) {
+  return sessionId != null ? String(sessionId) : handle;
+}
+
+/**
+ * Whether a participant joined the card after the list was asked for, and the list does
+ * not hold it: the list says nothing of it, which is not the same as ended.
+ * @param {ReadonlySet<string>} asked keys of the participants on the card at the request
+ * @param {string} key
+ * @param {boolean} listed the list holds its session
+ * @returns {boolean}
+ */
+export function joinedSinceRead(asked, key, listed) {
+  return !listed && !asked.has(key);
+}

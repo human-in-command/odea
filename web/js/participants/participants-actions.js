@@ -25,7 +25,7 @@ import { blockedText, POLL_DELAY_MS } from '../core/core-pure.js';
 import { sessionAnswerLine } from '../sessions/session-answer-pure.js';
 import { unfilteredPath } from '../core/context-filter-pure.js';
 import { notePulseClock, getCurrentUser, threadId } from '../shell/state.js';
-import { keepListening, listeningFor } from './listening-pure.js';
+import { joinedSinceRead, keepListening, listeningFor, participantKey } from './listening-pure.js';
 import { participantsWindow, openNewThread } from './participant-picker.js';
 import { teamCandidates } from '../core/layouts.js';
 import { strip, orphelinesStrip, handoffNoteStrip, handoffStrip, renameStrip, terminateStrip,
@@ -217,12 +217,13 @@ export function leaveStrip(t) {
 
 // -- participant listening -------------------------------------------------------------
 
-/** @type {import('./listening-pure.js').ThreadListening<Map<string, Listening>> | null} by handle */
+/** @typedef {{ asked: Set<string>, agents: Map<string, Listening> }} ListeningRead agents by handle */
+/** @type {import('./listening-pure.js').ThreadListening<ListeningRead> | null} */
 let listening = null;
 
 /** @param {string} handle @param {number | null} sessionId */
 function findAgentListening(handle, sessionId) {
-  const agentsListening = listeningFor(listening, threadId);
+  const agentsListening = listeningFor(listening, threadId)?.agents;
   if (!agentsListening) return null;
   const direct = agentsListening.get(handle);
   if (direct) return direct;
@@ -257,7 +258,9 @@ function listeningLine(handle, sessionId) {
  */
 export function updateMarksListening() {
   const card = $('.thread-people');
-  if (!card || !listeningFor(listening, threadId)) return;
+  const read = listeningFor(listening, threadId);
+  if (!card || !read) return;
+  let joined = false;
   $$('.ppl[data-h]', card).forEach((/** @type {HTMLElement} */ chip) => {
     const point = $('.lm', chip);
     if (!point) return;
@@ -266,7 +269,12 @@ export function updateMarksListening() {
       chip.title = chip.dataset.titre || '';
       return;
     }
-    const line = listeningLine(chip.dataset.h || '', chip.dataset.s ? Number(chip.dataset.s) : null);
+    const handle = chip.dataset.h || '';
+    const sessionId = chip.dataset.s ? Number(chip.dataset.s) : null;
+    const listed = sessionId != null && !!findAgentListening(handle, sessionId)?.sessions.has(sessionId);
+    const unread = joinedSinceRead(read.asked, participantKey(handle, sessionId), listed);
+    joined ||= unread;
+    const line = unread ? null : listeningLine(handle, sessionId);
     point.className = line ? `lm ${line.etat}` : 'lm';
     chip.title = chip.dataset.titre + (line ? `\n${line.texte}` : '');
     let blocked = $('.ppl-blocked', chip);
@@ -274,11 +282,15 @@ export function updateMarksListening() {
     if (!blocked) { blocked = h('div', { class: 'ppl-blocked' }); chip.appendChild(blocked); }
     blocked.textContent = line.blocage;
   });
+  // The next read asks with these participants on the card, so it ends the rereads.
+  if (joined) readListening();
 }
 
 export async function readListening() {
   const asked = threadId;
   if (asked == null) return;
+  const onCard = new Set(Array.from($$('.thread-people .ppl[data-h]'), (/** @type {HTMLElement} */ chip) =>
+    participantKey(chip.dataset.h || '', chip.dataset.s ? Number(chip.dataset.s) : null)));
   let pulse;
   try { pulse = await all(unfilteredPath(`/api/v3/pulse?thread=${asked}`), { delayMs: POLL_DELAY_MS }); } catch (e) { return; }
   if (!pulse.complete) return;
@@ -288,6 +300,6 @@ export async function readListening() {
     m.set(a.handle, { state: a.state, last_seen_at: a.last_seen_at,
       sessions: new Map((a.sessions || []).map((/** @type {PulseSession} */ s) => [s.session_id, s])) });
   }
-  listening = keepListening(listening, asked, threadId, m);
+  listening = keepListening(listening, asked, threadId, { asked: onCard, agents: m });
   updateMarksListening();
 }
