@@ -18,10 +18,11 @@ type decisionHumanSpeaker = apiv3.DecisionHumanSpeaker
 
 // decisionRequest is the body of a decision creation call.
 type decisionRequest struct {
-	Text        string `json:"text"`
-	SaidByHuman bool   `json:"said_by_human"`
-	SaidBy      string `json:"said_by"`
-	MessageID   *int64 `json:"message_id"`
+	_           struct{} `api:"name=DecisionBody"`
+	Text        string   `json:"text" api:"required"`
+	SaidByHuman bool     `json:"said_by_human" api:"default=false"`
+	SaidBy      string   `json:"said_by" api:"null,max=200"`
+	MessageID   *int64   `json:"message_id"`
 }
 
 func (h *Handler) HandleCreateDecision(w http.ResponseWriter, r *http.Request) {
