@@ -49,8 +49,9 @@ export function syncLabels(R, M) {
         // the transition softens hiding/showing on overlap (resolveTags, without
         // touching odea.css); the ellipsis cuts a title too long for the frame (max-width
         // set each frame by resolveTags according to real width).
-        el = h('span', { class: `glabel ${thread} entree`,   // fade in (odea.css)
-          style: 'transition: opacity .12s; overflow: hidden; text-overflow: ellipsis' });
+        // h() returns any by design (core-dom.js): the label is a span
+        el = /** @type {HTMLElement} */ (h('span', { class: `glabel ${thread} entree`,   // fade in (odea.css)
+          style: 'transition: opacity .12s; overflow: hidden; text-overflow: ellipsis' }));
         sceneGraph().labelLayer.appendChild(el);
         sceneGraph().labels.set(key, el);
       }
@@ -62,7 +63,8 @@ export function syncLabels(R, M) {
     for (const s of sessions) {
       const key = sessKey(s);
       ensure(key, null, 'agent');
-      const el = sceneGraph().labels.get(key);
+      // ensure() above has set this label
+      const el = /** @type {HTMLElement} */ (sceneGraph().labels.get(key));
       if (s.session_id != null) el.dataset.s = String(s.session_id);
       sessionTag(el, s);
     }

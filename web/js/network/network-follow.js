@@ -113,10 +113,11 @@ export function followIslands(cam, hPx, wL) {
   }
   // Position B2 organization title at the back/top of the outer org dotted ring.
   const b2 = sceneGraph().g5 && sceneGraph().g5.b2;
-  if (b2 && sceneGraph().b2OrgEl) {
+  const orgEl = sceneGraph().b2OrgEl;
+  if (b2 && orgEl) {
     const topPos = p.set(before.x * b2.orgR, 2, before.z * b2.orgR);
     const c = screen(topPos);
-    const el = sceneGraph().b2OrgEl;
+    const el = orgEl;
     const w = el.offsetWidth || 120, hh = el.offsetHeight || 18;
     const z = currentZone(wL, hPx * 2);
     const x2 = Math.min(Math.max(c.x, w / 2 + 12), wL - w / 2 - 12);

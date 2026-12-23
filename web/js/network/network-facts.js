@@ -16,6 +16,18 @@ import { tn } from '../i18n/i18n-pure.js';
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewSession} UiSession */
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewThread} UiThread */
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewThresholds} UiThresholds */
+/** @typedef {import('./network-birth.js').VizEntry} VizEntry */
+/**
+ * An island of the scene (`graph.iles`), one of two shapes. A G5 island (`PlateIsland`) carries its layout
+ * record (`il`, built outside this lot) and its plate (`plaque`, `w` × `h`). A shared-model island (`perimeter`)
+ * or a floor (`il: null`) has none of them. `grp`, `ground`, `plaque` and `opacities` are three.js objects
+ * (library objects, built by network-islands.js and network-perimeter.js).
+ * @typedef {{ il: IslandLayout, grp: any, ground: any, built: any, opacities: any, plaque: any, w: number, h: number, perimeter?: undefined }} PlateIsland
+ * @typedef {{ repo: string, fade?: number, [key: string]: any }} IslandLayout the layout record of a G5 island (network-g5-islands-pure.js, outside this lot): open, its other fields are read where they are used
+ * @typedef {{ il?: null, grp: any, plaque?: undefined, w?: undefined, h?: undefined, ground?: undefined, built?: undefined, opacities?: undefined, perimeter?: { showTeams: boolean, showOrg: boolean } }} FloorIsland
+ * @typedef {PlateIsland | FloorIsland} Island
+ */
+/** @typedef {{ update: (counts: Record<string, number>, replaying: boolean) => void }} FilterBar the calls the scene makes on the filter bar */
 /**
  * The window of the period as the Network view hands it to its modules: the record that
  * `filteredWindow` returns (network-view-state.js, outside this lot), built from the server's
@@ -74,43 +86,43 @@ import { tn } from '../i18n/i18n-pure.js';
 
 /**
  * The scene graph of network-graph.js (`graph`), as the modules of the Network view read and
- * set it. Other modules set some fields at runtime; the object literal of network-graph.js
- * does not spell them out, so they are listed here. The renderer and the three.js objects
- * (`G`, `V`, `g5`, `iles`, `tviz`…) are owned by the modules that build them: they stay
- * `any` here, as the libraries type them.
+ * set it. The object literal of network-graph.js does not spell out the fields the modules set
+ * at runtime, so they are listed here with the module that writes each one. A field typed
+ * `any` is one whose value is a library object (the renderer, three.js objects), or an open
+ * record built outside this lot; the reason is given on the field.
  * @typedef {object} SceneGraph
  * @property {Map<string, SceneNode>} nodes
  * @property {Map<string, SceneLink>} links
- * @property {Set<string>} epingles nodes pinned by the arrival
- * @property {Set<string>} mobiles nodes moving on the arrival
- * @property {Set<string>} nouveaux new nodes waiting for their check
- * @property {Set<string>|null} idsConnus the node ids at the previous rebuild
- * @property {Set<string>} lkeysConnus the line keys at the previous rebuild
- * @property {number|undefined} nouveauxT1 timer of the first check
- * @property {number|undefined} nouveauxT2 timer of the second check
- * @property {boolean} userMoved the user has moved the camera
- * @property {UiThread[]|null} sceneThreads the threads drawn now
- * @property {Partial<UiThresholds>|undefined} thr the server thresholds
- * @property {SceneNode|null} hoverNode the node under the pointer
- * @property {Array<{ handle: string, active?: boolean }>|undefined} invites the invitations
- * @property {any} G the 3D renderer (a library object)
- * @property {any} V the three.js namespace the scene loads
- * @property {any} labels the label layer of the scene, owned by network-update-labels.js
- * @property {any} labelLayer the element of the labels, owned by network-update-labels.js
- * @property {any} sessionsEtiquetees the sessions with a label, owned by network-update-labels.js
- * @property {any} updating the label update in progress, owned by network-update-labels.js
- * @property {any} g5 the G5 plates, owned by network-g5-facts.js
- * @property {any} iles the islands, owned by network-islands.js
- * @property {any} regleG5 the G5 rule, owned by network-g5-facts.js
- * @property {any} b2Badges the badges of the shared model, owned by network-session-state.js
- * @property {any} b2OrgEl the organization element of the shared model, owned by network-follow.js
- * @property {any} b2Model the shared model, owned by network-session-state.js
- * @property {any} tviz the thread visuals, owned by network-renders.js
- * @property {any} hviz the human visuals, owned by network-renders.js
- * @property {any} aviz the session visuals, owned by network-renders.js
- * @property {any} filterBar the filter bar element, owned by network-filter.js
+ * @property {Set<string>} epingles nodes pinned (network-init.js, network-islets.js, network-update-read.js)
+ * @property {Set<string>} mobiles nodes moving on the arrival (network-arrival.js)
+ * @property {Set<string>} nouveaux new nodes waiting for their check (network-frame.js)
+ * @property {Set<string>|null} idsConnus the node ids at the previous rebuild (network-arrival.js)
+ * @property {Set<string>} lkeysConnus the line keys at the previous rebuild (network-arrival.js)
+ * @property {number|undefined} nouveauxT1 timer of the first check (network-arrival.js)
+ * @property {number|undefined} nouveauxT2 timer of the second check (network-arrival.js)
+ * @property {boolean|undefined} userMoved the user has moved the camera (network-init.js, network-g5.js)
+ * @property {boolean|undefined} dragging a node is being dragged (network-init.js)
+ * @property {UiThread[]|null} sceneThreads the threads drawn now (network-update-read.js)
+ * @property {Partial<UiThresholds>|undefined} thr the server thresholds (network-update-read.js, network.js)
+ * @property {SceneNode|null} hoverNode the node under the pointer (network-pointer.js)
+ * @property {Array<{ handle: string, active?: boolean, thread_id?: number }>|undefined} invites the invitations (network-update-read.js)
+ * @property {Map<string, HTMLElement>} labels the label element of each node or thread, by key (network-update-labels.js; created in network-toolbar.js)
+ * @property {HTMLElement} labelLayer the element holding the labels (network-toolbar.js)
+ * @property {UiSession[]|undefined} sessionsEtiquetees the sessions with a label (network-update-labels.js)
+ * @property {boolean|undefined} updating the labels are being rebuilt (network-update-labels.js)
+ * @property {ReturnType<typeof import('../threads/share-pure.js').collectB2SharingModel> | null | undefined} b2Model the shared-sharing model, or null when sharing is off (network-update-read.js)
+ * @property {HTMLElement|null|undefined} b2OrgEl the organization label of the shared model (network-perimeter.js)
+ * @property {Array<{ sprite: any, w: number, h: number }>} b2Badges the badges of the shared model (network-perimeter.js; reset in network-islands.js). `sprite`: a three.js sprite, a library object.
+ * @property {{ grp: any, els: any[], x: number, z: number } | null | undefined} regleG5 the G5 rule (network-islands.js). `grp`: a three.js group, a library object; `els`: its three.js elements.
+ * @property {Array<Island>} iles the islands (network-islands.js, network-perimeter.js)
+ * @property {any} g5 the G5 plates and layout (network-g5.js): the record of layoutG5 in network-g5-layout-pure.js, open (it gains `gliding`, `memoire`, `b2`…).
+ * @property {Map<string, VizEntry & Record<string, any>>} aviz the session visuals, by ball key (network-viz.js). Each kind adds its own fields (`sph`, `halo`, `faces`, `ring`…, listed where network-viz.js sets them), so the record stays open.
+ * @property {Map<string, VizEntry & Record<string, any>>} hviz the human visuals, by human key (network-viz.js). Same open fields as `aviz`.
+ * @property {Map<string, VizEntry & Record<string, any>>} tviz the thread visuals, by diamond key `t:<id>` (network-viz.js). Same open fields as `aviz`.
+ * @property {FilterBar} filterBar the filter bar of the toolbar (network-toolbar.js; the element is network-filter.js's createFilterBar, of which the scene calls `update`)
+ * @property {any} G the 3D renderer, a library object (network-init.js)
+ * @property {any} V the three.js namespace the scene loads (network-init.js)
  */
-
 /**
  * The scene graph (`graph`, network-graph.js) as the Network view modules type it. The cast
  * goes through `unknown` because `graph`'s literal lacks the fields set at runtime (see
