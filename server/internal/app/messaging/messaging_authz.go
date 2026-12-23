@@ -66,6 +66,13 @@ func (s *Service) CanReadThread(ctx context.Context, actor domain.Actor, threadI
 	return false, err
 }
 
+// AuthorizeThreadRead returns the refusal GetThread would give actor for
+// threadID, without loading the thread's detail. Nil means the thread is readable.
+func (s *Service) AuthorizeThreadRead(ctx context.Context, actor domain.Actor, threadID int64) error {
+	_, _, err := s.loadAuthorizedThread(ctx, actor, threadID, false)
+	return err
+}
+
 // ThreadReadAccess reports how far actor may read threadID, under the same
 // rule as the thread reads: participant, from its reading point; free, for a
 // session not in the thread that may join it by itself; none otherwise. An

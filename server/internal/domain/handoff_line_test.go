@@ -67,8 +67,7 @@ func TestHandoffEventData(t *testing.T) {
 
 func sharedLine(t *testing.T, ev InvitedEvent) (string, InvitedEvent, map[string]any) {
 	t.Helper()
-	data := encodedMap(t, ev)
-	content, shared := SharedHandoffLine(data)
+	content, shared := SharedHandoffLine(encodedLine(t, ev))
 	return content, shared, encodedMap(t, shared)
 }
 

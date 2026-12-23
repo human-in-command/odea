@@ -89,7 +89,7 @@ func (h *Handler) loadQuotaAccounts(ctx context.Context, userID int64) ([]quotaA
 // quotaWindowCandidate builds the dedup candidate of one scanned quota row.
 func quotaWindowCandidate(scope, windowName, source, rel string, util *float64, resetsAt *time.Time, measuredAt time.Time, machine *string) (string, quotaDedupEntry) {
 	normScope := strings.ToLower(strings.TrimSpace(scope))
-	normWin := httpx.NormalizeQuotaWindow(windowName)
+	normWin := windowName
 	normRel := httpx.NormalizeReliability(rel)
 	var uVal float64
 	hasUtil := util != nil
@@ -267,7 +267,7 @@ func (h *Handler) handleUIQuotasHistory(w http.ResponseWriter, r *http.Request) 
 			AccountID:     row.ToolAccountID,
 			ToolAccountID: row.ToolAccountID,
 			Scope:         row.Scope,
-			Window:        httpx.NormalizeQuotaWindow(row.WindowName),
+			Window:        row.WindowName,
 			Utilization:   row.Utilization,
 			ResetsAt:      httpx.NullableTimeStr(row.ResetsAt),
 			MeasuredAt:    row.MeasuredAt.UTC().Format(time.RFC3339Nano),

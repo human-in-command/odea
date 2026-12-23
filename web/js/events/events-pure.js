@@ -61,7 +61,7 @@ export { awaitingDelivery, readableName };
  * build it: `regle` (a rule already decided it), `suiviFichiers` (its files are followed), and the
  * state of the document.
  * @typedef {{state?: string | null, regle?: boolean | null, suiviFichiers?: boolean | null,
- *   libelle?: string | null, nature?: string | null, classe?: string | null}} DocState
+ *   libelle?: string | null, nature?: string | null, classe?: string | null, question?: string | null}} DocState
  */
 
 /** The renderer of each kind of event alone, by family of events. */
@@ -413,6 +413,21 @@ export function isDraftFilePill(m, docState = null) {
 }
 
 /**
+ * The quiet line of a delivered deck: its question instead of "delivered «title»", when it
+ * asks one. Any other line stays as rendered.
+ * @template {{ qui?: string | null, texte: string }} R
+ * @param {R} rendered
+ * @param {ThreadLine | null | undefined} m
+ * @param {DocState | null} [docState]
+ * @returns {R}
+ */
+export function askedRendering(rendered, m, docState = null) {
+  const question = docState && docState.question;
+  if (!question || !m || m.event !== 'document' || payload(m).action !== 'ready') return rendered;
+  return { ...rendered, texte: rendered.qui ? `${rendered.qui} · ${question}` : question };
+}
+
+/**
  * The line of an event: level, who, what, and for a document ready for review its nature, round
  * and attachments.
  * @typedef {object} EventLevel
@@ -449,11 +464,13 @@ export function classifyEvent(m, docState = null) {
         : (Array.isArray(d.attachments)
           ? d.attachments.filter((id) => Number.isInteger(Number(id)) && Number(id) > 0).map(Number)
           : []);
+      // a deck that asks a question says it, instead of "delivered «title»"
+      const question = (docState && docState.question) || null;
       return {
         niveau: 'action',
         qui: who,
-        action: tp('ev.action_ready_doc'),
-        sousTitre: title,
+        action: question || tp('ev.action_ready_doc'),
+        sousTitre: question ? null : title,
         nature,
         round,
         attachmentIds,

@@ -203,6 +203,15 @@ func (m *Migrator) readSQLiteTableStats(ctx context.Context, spec tableSpec, sqT
 	} else {
 		countQ = fmt.Sprintf(`SELECT COUNT(*) FROM "%s"`, sqTable)
 	}
+	var filter string
+	if spec.sqFilter != nil {
+		sqCols, err := m.listSQLiteColumns(ctx, sqTable)
+		if err != nil {
+			return err
+		}
+		filter = " WHERE " + spec.sqFilter(sqTable, sqCols)
+		countQ += filter
+	}
 	if err := m.sqDB.QueryRowContext(ctx, countQ).Scan(&tr.SQLiteRows); err != nil {
 		return fmt.Errorf("verify sqlite count %s: %w", spec.pgTable, err)
 	}
@@ -217,7 +226,7 @@ func (m *Migrator) readSQLiteTableStats(ctx context.Context, spec tableSpec, sqT
 		if idExpr == "" {
 			idExpr = "id"
 		}
-		maxQ = fmt.Sprintf(`SELECT COALESCE(MAX("%s"), 0) FROM "%s"`, idExpr, sqTable)
+		maxQ = fmt.Sprintf(`SELECT COALESCE(MAX("%s"), 0) FROM "%s"%s`, idExpr, sqTable, filter)
 	}
 	if err := m.sqDB.QueryRowContext(ctx, maxQ).Scan(&tr.SQLiteMaxID); err != nil {
 		return fmt.Errorf("verify sqlite max(id) %s: %w", spec.pgTable, err)

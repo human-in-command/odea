@@ -362,10 +362,10 @@ func (r *OrchestrationRepo) GetSessionLastSpawnAction(ctx context.Context, sessi
 		JOIN actions a ON a.id = s.spawn_action_id
 		               OR (s.spawn_action_id IS NULL AND a.target_session_id = s.id)
 		WHERE s.id = $1
-		  AND a.type IN ('odea/host.session.spawn', 'launch', 'spawn')
+		  AND a.type = $2
 		ORDER BY a.id DESC
 		LIMIT 1
-	`, sessionID).Scan(
+	`, sessionID, domain.ActionTypeSessionSpawn).Scan(
 		&a.ID, &a.Type, &a.TargetSessionID, &a.TargetInstallationID, &a.TargetToolAccountID,
 		&a.RequesterKind, &a.RequesterAgentID, &a.RequesterSessionID, &a.RequesterHandle,
 		&a.OriginThreadID, &a.ParentActionID, &a.Depth, &a.State, &a.Parameters, &a.Result,
@@ -450,7 +450,7 @@ func (r *OrchestrationRepo) ListAliveSpawnedSessions(ctx context.Context, sessio
 		    LIMIT 1
 		) pt ON TRUE
 		WHERE a.requester_session_id IN (SELECT sid FROM lineage)
-		  AND a.type IN ('odea/host.session.spawn', 'launch', 'spawn')
+		  AND a.type = $2
 		  AND a.state IN ('requested', 'in_progress', 'done')
 		  AND (a.parameters->>'handoff_id' IS NULL OR a.parameters->>'handoff_id' = '')
 		  AND (
@@ -459,7 +459,7 @@ func (r *OrchestrationRepo) ListAliveSpawnedSessions(ctx context.Context, sessio
 		  )
 		ORDER BY a.id ASC
 		LIMIT 20
-	`, sessionID)
+	`, sessionID, domain.ActionTypeSessionSpawn)
 	if err != nil {
 		return nil, fmt.Errorf("list alive spawned sessions for %d: %w", sessionID, err)
 	}

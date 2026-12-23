@@ -6,19 +6,22 @@ import (
 	"odea/shared/apiv3"
 )
 
-func marshalSessionCapabilities(present, missing map[string]any, missingKinds map[string]string, version string) []byte {
+func marshalSessionCapabilities(present, missing map[string]json.RawMessage, missingKinds map[string]string, version string) []byte {
 	if len(present) == 0 && len(missing) == 0 {
 		return nil
 	}
-	doc := map[string]any{
-		"present": present,
-		"missing": missing,
-		"version": version,
+	b, _ := json.Marshal(sessionCapabilities{
+		Missing:      missing,
+		MissingKinds: normalizeMissingKindsMap(missingKinds),
+		Present:      present,
+		Version:      version,
+	})
+	// The values come as the connector wrote them: their keys are sorted here.
+	var sorted any
+	if json.Unmarshal(b, &sorted) != nil {
+		return b
 	}
-	if norm := normalizeMissingKindsMap(missingKinds); len(norm) > 0 {
-		doc["missing_kinds"] = norm
-	}
-	b, _ := json.Marshal(doc)
+	b, _ = json.Marshal(sorted)
 	return b
 }
 

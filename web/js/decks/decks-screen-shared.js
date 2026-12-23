@@ -4,8 +4,9 @@
  */
 
 import { authorName } from '../messages/messages.js';
+import { localStorage, pageDrafts } from './decks-page-drafts.js';
 import { tp } from '../i18n/i18n-pure.js';
-import { drafts, isSection, isLiveSection, isUntitledDiagram, headerTitle, readingTitle, cardTitle } from './decks-pure.js';
+import { isSection, isLiveSection, isUntitledDiagram, headerTitle, readingTitle, cardTitle } from './decks-pure.js';
 
 /**
  * @typedef {import('./decks-blocks-pure.js').DeckBlock} DeckBlock
@@ -16,7 +17,7 @@ import { drafts, isSection, isLiveSection, isUntitledDiagram, headerTitle, readi
  * @typedef {import('./decks-anchors-pure.js').RenderedText} RenderedText
  * @typedef {import('../../../tests/front/types/api.generated.js').Apiv3DeckDetailResponse} DeckDoc
  * @typedef {ReturnType<typeof import('../documents/documents-pure.js').wordsOf>} DeckWords
- * @typedef {ReturnType<typeof drafts>} Drafts
+ * @typedef {ReturnType<typeof pageDrafts>} Drafts
  */
 
 /**
@@ -235,14 +236,7 @@ export function ic(name, full = false) {
   return svg;
 }
 
-/** The browser storage, or null if refused (merely accessing it can raise). */
-export function localStorage() { try { return globalThis.localStorage || null; } catch (e) { return null; } }
-
-// Remark drafts live for the life of the page, not of the screen mount: closing then
-// reopening the document finds them again, even when the browser refuses storage.
-/** @type {Drafts | null} */
-let pageDraftsValue = null;
-export function pageDrafts() { return pageDraftsValue || (pageDraftsValue = drafts(localStorage())); }
+export { localStorage, pageDrafts };
 
 /**
  * The short name of a block in the contents: its caption, else the start of its text;

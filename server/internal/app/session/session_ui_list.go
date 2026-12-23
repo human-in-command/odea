@@ -98,12 +98,7 @@ func (s *Service) GetUISessionsSnapshot(ctx context.Context, ownerUserID int64) 
 }
 
 func isUISpawnActionType(actionType string) bool {
-	switch actionType {
-	case "odea/host.session.spawn", "launch", "spawn":
-		return true
-	default:
-		return false
-	}
+	return actionType == domain.ActionTypeSessionSpawn
 }
 
 func applyUISessionGoldenSpawns(snap *UISessionsSnapshot) {
@@ -173,15 +168,15 @@ func applyOpenSessionAction(snap *UISessionsSnapshot, a sessionports.SessionOpen
 		RequestedAt: a.RequestedAt,
 	}
 	switch a.Type {
-	case "compact", "compacter":
+	case domain.ActionTypeSessionCompact:
 		if _, exists := snap.CompactionBySess[a.TargetSessionID]; !exists {
 			snap.CompactionBySess[a.TargetSessionID] = ref
 		}
-	case "end", "terminer":
+	case domain.ActionTypeSessionTerminate:
 		if _, exists := snap.RequestedEndBySess[a.TargetSessionID]; !exists {
 			snap.RequestedEndBySess[a.TargetSessionID] = ref
 		}
-	case domain.ActionTypeSessionEffortSet, "effort":
+	case domain.ActionTypeSessionEffortSet:
 		if _, exists := snap.RequestedEffortBySess[a.TargetSessionID]; !exists {
 			ref.Level = extractActionEffortLevel(a.Parameters)
 			snap.RequestedEffortBySess[a.TargetSessionID] = ref
@@ -242,8 +237,8 @@ func applySessionTakeovers(snap *UISessionsSnapshot, takeovers []sessionports.Se
 	}
 }
 
-// isUsageSpawnActionType matches the spawn action types that give a usage
-// session a launcher and an origin thread (narrower than the list screen).
+// isUsageSpawnActionType matches the spawn action type that gives a usage
+// session a launcher and an origin thread.
 func isUsageSpawnActionType(actionType string) bool {
-	return actionType == "odea/host.session.spawn" || actionType == "spawn"
+	return actionType == domain.ActionTypeSessionSpawn
 }

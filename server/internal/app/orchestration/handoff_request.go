@@ -210,46 +210,33 @@ func (s *Service) prepareRequestedHandoff(ctx context.Context, actor domain.Acto
 
 // buildRequestHandoffParams builds the stored handoff parameters JSON.
 func (s *Service) buildRequestHandoffParams(ctx context.Context, sess domain.SessionDetail, prep preparedHandoff, in RequestHandoffInput, approvedBy int64) ([]byte, error) {
-	paramsMap := map[string]any{
-		"tool":         prep.Tool,
-		"model":        prep.Model,
-		"tool_changed": prep.ToolChanged,
-		"depth":        prep.Depth,
-	}
 	originalRole, originalBrief := s.resolveHandoffOriginalContext(ctx, sess)
-	addOriginalHandoffContext(paramsMap, originalRole, originalBrief)
-	if prep.Reasoning != "" {
-		paramsMap["reasoning"] = prep.Reasoning
-	}
-	if prep.Level != "" {
-		paramsMap["level"] = prep.Level
+	params := handoffParameters{
+		Confirm:        in.Confirm,
+		Depth:          prep.Depth,
+		FallbackCredit: prep.FallbackCredit,
+		Isolation:      prep.Isolation,
+		Level:          prep.Level,
+		LevelFallback:  prep.LevelFallback,
+		Model:          prep.Model,
+		OriginalBrief:  strings.TrimSpace(originalBrief),
+		OriginalRole:   strings.TrimSpace(originalRole),
+		Provider:       prep.Provider,
+		Reasoning:      prep.Reasoning,
+		Tool:           prep.Tool,
+		ToolChanged:    prep.ToolChanged,
 	}
 	if prep.LaunchChoice == domain.ChoiceOdea {
 		// who chose the setup, kept for the deposit that replays it
-		paramsMap["choice"] = domain.ChoiceOdea
-	}
-	if prep.LevelFallback != nil {
-		paramsMap["level_fallback"] = prep.LevelFallback
-	}
-	if prep.Isolation != "" {
-		paramsMap["isolation"] = prep.Isolation
-	}
-	if prep.FallbackCredit {
-		paramsMap["fallback_credit"] = true
-	}
-	if in.Confirm {
-		paramsMap["confirm"] = true
+		params.Choice = domain.ChoiceOdea
 	}
 	if approvedBy > 0 {
-		paramsMap["approved_by"] = approvedBy
-	}
-	if prep.Provider != "" {
-		paramsMap["provider"] = prep.Provider
+		params.ApprovedBy = approvedBy
 	}
 	if prep.TargetAccountID != nil && *prep.TargetAccountID > 0 {
-		paramsMap["tool_account_id"] = *prep.TargetAccountID
+		params.ToolAccountID = *prep.TargetAccountID
 	}
-	paramsJSON, err := json.Marshal(paramsMap)
+	paramsJSON, err := json.Marshal(params)
 	if err != nil {
 		return nil, fmt.Errorf("marshal handoff parameters: %w", err)
 	}
@@ -374,40 +361,20 @@ func (s *Service) createRequestedHandoff(ctx context.Context, actor domain.Actor
 // launchRequestedHandoffNote builds the successor prompt, creates the spawn
 // action and marks the handoff launched for an immediate note.
 func (s *Service) launchRequestedHandoffNote(txCtx context.Context, actor domain.Actor, c requestHandoffCreation, h domain.Handoff, note string) (domain.Handoff, *domain.Action, []domain.HandoffTransferredThread, error) {
-	handoffName := strings.TrimSpace(c.sess.Role)
-	if handoffName == "" {
-		handoffName = strings.TrimSpace(c.sess.AgentName)
-	}
-	if handoffName == "" {
-		handoffName = c.prep.Tool
-	}
 	instruction := buildSuccessorInstruction(c.loaded, c.sess, c.handle, note, c.prep.Choice, c.prep.FallbackCredit, false)
 	originalRole, originalBrief := c.loaded.OriginalRole, c.loaded.OriginalBrief
-	actParamsMap := map[string]any{
-		"machine_id":             c.sess.MachineID,
-		"machine":                c.sess.MachineName,
-		"handoff_id":             h.ID,
-		"predecessor_id":         c.sess.ID,
-		"predecessor_session_id": c.sess.ID,
-		"tool":                   c.prep.Tool,
-		"model":                  c.prep.Model,
-		"repository":             c.sess.Repo,
-		"repo":                   c.sess.Repo,
-		"folder":                 c.sess.CWD,
-		"cwd":                    c.sess.CWD,
-		"role":                   c.sess.Role,
-		"name":                   handoffName,
-		"brief":                  note,
-		"instruction":            instruction,
-	}
-	addOriginalHandoffContext(actParamsMap, originalRole, originalBrief)
-	applyHandoffOptionalParams(actParamsMap, c.prep, c.approvedBy)
+	launch := newSuccessorLaunchParams(c.sess, successorLaunch{
+		handoffID: h.ID, prep: c.prep, brief: note, instruction: instruction,
+		originalRole: originalRole, originalBrief: originalBrief,
+	})
+	launch.Model = &c.prep.Model
+	applyHandoffOptionalParams(&launch, c.prep, c.approvedBy)
 	targetInstID, targetAccountID, resolvedProv, ownerAccounts, err := s.handoffSpawnActionTarget(txCtx, c.sess, c.prep)
 	if err != nil {
 		return domain.Handoff{}, nil, nil, err
 	}
-	PopulateActionAccountParams(actParamsMap, targetAccountID, resolvedProv, ownerAccounts)
-	actParams, _ := json.Marshal(actParamsMap)
+	launch.setAccount(actionAccountOf(targetAccountID, resolvedProv, ownerAccounts))
+	actParams, _ := json.Marshal(launch)
 	act, actErr := s.stores.Launches.CreateAction(txCtx, domain.Action{
 		Type:                 domain.ActionTypeSessionSpawn,
 		TargetSessionID:      nil,

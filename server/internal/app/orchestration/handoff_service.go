@@ -283,7 +283,7 @@ func (s *Service) prepareHandoffLaunch(
 	if err != nil {
 		return preparedHandoff{}, err
 	}
-	inheritedModel, inheritedReasoning, inheritedLevel, depth, prevSpawnParams, err := s.inheritedSetup(ctx, sess)
+	inheritedModel, inheritedReasoning, inheritedLevel, depth, previous, err := s.inheritedSetup(ctx, sess)
 	if err != nil {
 		return preparedHandoff{}, err
 	}
@@ -357,7 +357,7 @@ func (s *Service) prepareHandoffLaunch(
 			levelChoices, levelLegacy, arb.levelReason, choice,
 		)
 	}
-	isolation := domain.IsolationForSuccessor(prevSpawnParams, targetTool, toolChanged)
+	isolation := domain.IsolationForSuccessor(previous.Isolation, targetTool, toolChanged)
 	fallbackCredit := strings.TrimSpace(in.HandoffNote) != "" && strings.EqualFold(strings.TrimSpace(in.TriggerKind), "auto")
 
 	return preparedHandoff{

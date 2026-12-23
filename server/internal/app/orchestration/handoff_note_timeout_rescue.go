@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 )
 
@@ -48,10 +47,7 @@ func (s *Service) RescueExpiredHandoff(ctx context.Context, handoffID int64) (bo
 	if sess.EndedAt != nil {
 		return false, nil
 	}
-	var handoffParams map[string]any
-	if len(handoff.Parameters) > 0 {
-		_ = json.Unmarshal(handoff.Parameters, &handoffParams)
-	}
+	handoffParams := readHandoffParameters(handoff.Parameters)
 	prep, err := s.rescueHandoffSetup(ctx, sess, handoff, handoffParams)
 	if err != nil {
 		return false, err
@@ -79,12 +75,10 @@ func (s *Service) rescueHandoffSetup(
 	ctx context.Context,
 	sess domain.SessionDetail,
 	handoff domain.Handoff,
-	handoffParams map[string]any,
+	handoffParams handoffParameters,
 ) (preparedHandoff, error) {
-	storedTool, _ := handoffParams["tool"].(string)
-	storedModel, _ := handoffParams["model"].(string)
-	storedReasoning, _ := handoffParams["reasoning"].(string)
-	storedLevel, _ := handoffParams["level"].(string)
+	storedTool, storedModel := handoffParams.Tool, handoffParams.Model
+	storedReasoning, storedLevel := handoffParams.Reasoning, handoffParams.Level
 
 	prep, prepErr := s.prepareHandoffLaunch(ctx, sess, RequestHandoffInput{
 		Tool:        storedTool,
@@ -117,13 +111,13 @@ func (s *Service) rescueHandoffSetup(
 		}
 		prep.Project = project
 	}
-	prep.LaunchChoice = domain.ChoiceOfMap(handoffParams)
+	prep.LaunchChoice = domain.ChoiceOf(handoffParams.Choice)
 	rearbitrated, err := s.rearbitrateSetAsideChoice(ctx, sess, handoff, &prep, storedLevel)
 	if err != nil {
 		return preparedHandoff{}, err
 	}
 	if !rearbitrated {
-		prep.LevelFallback = shared.LevelFallbackOf(handoffParams)
+		prep.LevelFallback = handoffParams.levelFallback()
 		if prep.Choice != nil {
 			prep.Choice.Fallback = prep.LevelFallback
 		}
@@ -135,9 +129,9 @@ func (s *Service) rescueHandoffSetup(
 	if err := s.checkHandoffRepositoryApproved(ctx, opActor, sess, prep.Tool); err != nil {
 		return preparedHandoff{}, err
 	}
-	if iso, ok := handoffParams["isolation"].(string); ok && strings.TrimSpace(iso) != "" && prep.Isolation == "" &&
+	if iso := strings.TrimSpace(handoffParams.Isolation); iso != "" && prep.Isolation == "" &&
 		(!prep.ToolChanged || domain.ToolSupportsIsolation(prep.Tool)) {
-		prep.Isolation = strings.TrimSpace(iso)
+		prep.Isolation = iso
 	}
 	consent, err := s.handoffConsentRefusal(ctx, domain.ActorOperator, sess, prep.Tool)
 	if err != nil {
@@ -177,49 +171,30 @@ func (s *Service) launchRescuedSuccessor(
 	ctx context.Context,
 	sess domain.SessionDetail,
 	handoff domain.Handoff,
-	handoffParams map[string]any,
+	handoffParams handoffParameters,
 	prep preparedHandoff,
 	instruction string,
 	now time.Time,
 ) (domain.Action, domain.Handoff, []domain.HandoffTransferredThread, error) {
-	handoffName := strings.TrimSpace(sess.Role)
-	if handoffName == "" {
-		handoffName = strings.TrimSpace(sess.AgentName)
-	}
-	if handoffName == "" {
-		handoffName = prep.Tool
-	}
 	originalRole, originalBrief := s.resolveHandoffOriginalContext(ctx, sess)
-	paramsMap := map[string]any{
-		"machine_id":             sess.MachineID,
-		"machine":                sess.MachineName,
-		"predecessor_id":         sess.ID,
-		"predecessor_session_id": sess.ID,
-		"handoff_id":             handoff.ID,
-		"tool":                   prep.Tool,
-		"repo":                   sess.Repo,
-		"repository":             sess.Repo,
-		"cwd":                    sess.CWD,
-		"folder":                 sess.CWD,
-		"role":                   sess.Role,
-		"name":                   handoffName,
-		"brief":                  expiredHandoffRescueNote,
-		"instruction":            instruction,
-		"handoff_note_len":       len(expiredHandoffRescueNote),
-	}
-	addOriginalHandoffContext(paramsMap, originalRole, originalBrief)
-	applyHandoffOptionalParams(paramsMap, prep, parsePositiveInt64Value(handoffParams["approved_by"]))
+	noteLen := len(expiredHandoffRescueNote)
+	params := newSuccessorLaunchParams(sess, successorLaunch{
+		handoffID: handoff.ID, prep: prep, brief: expiredHandoffRescueNote, instruction: instruction,
+		originalRole: originalRole, originalBrief: originalBrief,
+	})
+	params.HandoffNoteLen = &noteLen
+	applyHandoffOptionalParams(&params, prep, handoffParams.ApprovedBy)
 	var originThreadID *int64
-	if tid := parsePositiveInt64Value(handoffParams["thread_id"]); tid > 0 {
-		paramsMap["thread_id"] = tid
+	if tid := handoffParams.ThreadID; tid > 0 {
+		params.ThreadID = tid
 		originThreadID = &tid
 	}
 	targetInstID, targetAccountID, resolvedProv, ownerAccounts, err := s.handoffSpawnActionTarget(ctx, sess, prep)
 	if err != nil {
 		return domain.Action{}, domain.Handoff{}, nil, err
 	}
-	PopulateActionAccountParams(paramsMap, targetAccountID, resolvedProv, ownerAccounts)
-	paramsJSON, _ := json.Marshal(paramsMap)
+	params.setAccount(actionAccountOf(targetAccountID, resolvedProv, ownerAccounts))
+	paramsJSON, _ := json.Marshal(params)
 
 	var launchAction domain.Action
 	var updatedHandoff domain.Handoff

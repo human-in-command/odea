@@ -207,18 +207,12 @@ func (r *UIRepo) completeInvitationMembership(
 
 	uid := out.UserID
 	if out.NewUser {
-		if err := r.insertInvitationAuditLog(ctx, p.Now, &uid, "user.create", "user", &uid, map[string]any{
-			"login": out.Login,
-			"via":   "invitation",
-		}); err != nil {
+		if err := r.insertInvitationAuditLog(ctx, p.Now, &uid, "user.create", "user", &uid, userCreateDetails{Login: out.Login, Via: "invitation"}); err != nil {
 			return fmt.Errorf("audit user.create: %w", err)
 		}
 	}
 	invID := inv.ID
-	if err := r.insertInvitationAuditLog(ctx, p.Now, &uid, "invitation.accept", "invitation", &invID, map[string]any{
-		"organization_id": inv.OrganizationID,
-		"role":            inv.Role,
-	}); err != nil {
+	if err := r.insertInvitationAuditLog(ctx, p.Now, &uid, "invitation.accept", "invitation", &invID, invitationAcceptDetails{OrganizationID: inv.OrganizationID, Role: inv.Role}); err != nil {
 		return fmt.Errorf("audit invitation.accept: %w", err)
 	}
 	return nil
@@ -336,7 +330,7 @@ func (r *UIRepo) insertInvitationAuditLog(
 	userID *int64,
 	action, objectType string,
 	objectID *int64,
-	details map[string]any,
+	details any,
 ) error {
 	var rawDetails []byte
 	if details != nil {

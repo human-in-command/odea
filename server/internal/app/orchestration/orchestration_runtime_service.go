@@ -322,7 +322,7 @@ func (s *Service) closeDuePermissionRequest(ctx context.Context, pr domain.Permi
 	}
 	if closed {
 		sid, oid := pr.SessionID, pr.ID
-		details, _ := json.Marshal(map[string]any{"request_id": pr.RequestID, "state": state, "reason": reason, "by": domain.HumanAddressSuffix})
+		details, _ := json.Marshal(permissionClosedDetails{By: domain.HumanAddressSuffix, Reason: &reason, RequestID: pr.RequestID, State: state})
 		_ = s.stores.Permissions.RecordAuditLog(ctx, domain.AuditLogEntry{
 			At: now, ActorKind: "service", ActorSessionID: &sid,
 			Action: "permission.closed", ObjectType: "permission_request", ObjectID: &oid, Details: details,

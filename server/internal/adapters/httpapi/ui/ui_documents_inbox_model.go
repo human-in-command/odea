@@ -50,6 +50,7 @@ type DeckInboxRow struct {
 	DeckState           string
 	Round               int
 	ReadyAt             *time.Time
+	Question            *string
 	CreatedAt           time.Time
 	ArchivedAt          *time.Time
 	PinnedAt            *time.Time
@@ -89,6 +90,7 @@ func deckInboxRowFromPort(r httpx.DeckInboxQueryRow) DeckInboxRow {
 		DeckState:           r.DeckState,
 		Round:               r.Round,
 		ReadyAt:             r.ReadyAt,
+		Question:            r.Question,
 		CreatedAt:           r.CreatedAt,
 		ArchivedAt:          r.ArchivedAt,
 		PinnedAt:            r.PinnedAt,
@@ -124,11 +126,19 @@ type DeckInboxItem struct {
 	activityAt      time.Time
 	resuming        bool
 	turn            domain.DeckTurn
+	decisions       int
 	attachedThreads []domain.DeckThreadLink
 }
 
 // DeckTurnValue returns whose move this inbox item waits for (human, agent or none).
 func (it DeckInboxItem) DeckTurnValue() domain.DeckTurn { return it.turn }
+
+// asksHuman tells a deck that waits for the human with a question to show them.
+func (it DeckInboxItem) asksHuman() bool {
+	return it.turn == domain.DeckTurnHuman && it.hasQuestion()
+}
+
+func (it DeckInboxItem) hasQuestion() bool { return it.row.Question != nil && *it.row.Question != "" }
 
 // turnOrNone reads an item without a computed turn as waiting for nobody.
 func turnOrNone(t domain.DeckTurn) domain.DeckTurn {
@@ -417,6 +427,9 @@ func (it DeckInboxItem) ToJSON() DeckInboxItemJSON {
 		VersionMax:          versionMax,
 		Resuming:            it.resuming,
 		Turn:                turnOrNone(it.turn),
+		Question:            it.row.Question,
+		Decisions:           it.decisions,
+		ReadyAt:             httpx.NullableTimeStr(it.row.ReadyAt),
 	}
 }
 

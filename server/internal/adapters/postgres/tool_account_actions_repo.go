@@ -279,21 +279,17 @@ func (r *UIRepo) insertBillingTierAuditLog(
 	prevOverride *string,
 	effective domain.BillingTier,
 ) error {
-	var prevVal any
+	var previous, override *string
 	if prevOverride != nil && strings.TrimSpace(*prevOverride) != "" {
-		prevVal = *prevOverride
+		previous = prevOverride
 	}
-	var overrideVal any
 	if params.NextOverride != "" {
-		overrideVal = string(params.NextOverride)
+		next := string(params.NextOverride)
+		override = &next
 	}
-	rawDetails, err := json.Marshal(map[string]any{
-		"provider":       provider,
-		"label":          label,
-		"detected_tier":  string(detected),
-		"previous":       prevVal,
-		"override":       overrideVal,
-		"effective_tier": string(effective),
+	rawDetails, err := json.Marshal(billingOverrideDetails{
+		DetectedTier: string(detected), EffectiveTier: string(effective), Label: label,
+		Override: override, Previous: previous, Provider: provider,
 	})
 	if err != nil {
 		return fmt.Errorf("marshal audit details: %w", err)

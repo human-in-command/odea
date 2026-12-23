@@ -253,7 +253,7 @@ func TestResolveSuccessorModelEffortAndIsolation(t *testing.T) {
 	}
 
 	// Isolation: kept on claude-code, purged on tool change to gemini.
-	prev := map[string]any{"isolation": "worktree"}
+	prev := "worktree"
 	if iso := IsolationForSuccessor(prev, "claude-code", false); iso != "worktree" {
 		t.Fatalf("same-tool isolation = %q, want worktree", iso)
 	}

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"odea/server/internal/domain"
 	sessionports "odea/server/internal/ports/session"
 )
 
@@ -132,10 +133,10 @@ func (r *SessionRepo) ListUISessionActions(ctx context.Context, sessionIDs, lega
 			SELECT target_session_id, id, type, state, parameters, requested_at, (finished_at IS NOT NULL) AS is_finished
 			FROM actions
 			WHERE (target_session_id = ANY($1::bigint[]) AND finished_at IS NULL)
-			   OR (target_session_id = ANY($2::bigint[]) AND type IN ('odea/host.session.spawn', 'launch', 'spawn'))
+			   OR (target_session_id = ANY($2::bigint[]) AND type = $3)
 			ORDER BY id DESC
 		`
-		args = append(args, legacySpawnSessionIDs)
+		args = append(args, legacySpawnSessionIDs, domain.ActionTypeSessionSpawn)
 	}
 	rows, err := q.Query(ctx, query, args...)
 	if err != nil {

@@ -345,12 +345,8 @@ func ToolSupportsIsolation(targetTool string) bool {
 // IsolationForSuccessor returns the inherited spawn isolation ("worktree" or "").
 // When toolChanged is true, isolation is kept only if targetTool supports it;
 // otherwise it is purged so an unsupported flag is never forwarded across tools.
-func IsolationForSuccessor(prevParams map[string]any, targetTool string, toolChanged bool) string {
-	if prevParams == nil {
-		return ""
-	}
-	iso, _ := prevParams["isolation"].(string)
-	if strings.TrimSpace(iso) != "worktree" {
+func IsolationForSuccessor(previous, targetTool string, toolChanged bool) string {
+	if strings.TrimSpace(previous) != "worktree" {
 		return ""
 	}
 	if toolChanged && !ToolSupportsIsolation(targetTool) {

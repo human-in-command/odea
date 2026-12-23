@@ -178,7 +178,7 @@ func TestHandoffLineReadsTypedEvents(t *testing.T) {
 		HandoffID: 9, Predecessor: "a@m#abcde", PredecessorSessionID: 1, Successor: "b@m#fghij", SuccessorSessionID: 2,
 		Reason: "private reason", Requester: "boss@m", Trigger: "manual",
 	}}
-	data := encodedMap(t, ev)
+	data := encodedLine(t, ev)
 	if !IsHandoffLine(data) || HandoffLineID(data) != 9 {
 		t.Fatalf("IsHandoffLine = %v, id = %d", IsHandoffLine(data), HandoffLineID(data))
 	}
@@ -196,7 +196,7 @@ func TestHandoffLineReadsTypedEvents(t *testing.T) {
 	if _, err := DecodeThreadEvent("invited", raw, "", ""); err != nil {
 		t.Errorf("the shared line no longer decodes: %v", err)
 	}
-	note := encodedMap(t, InvitedEvent{Cause: InviteCauseHandoff, Handoff: &HandoffDetail{Predecessor: "a@m#abcde", Stage: HandoffLineStageNoteDeposited, Hibernated: true}})
+	note := encodedLine(t, InvitedEvent{Cause: InviteCauseHandoff, Handoff: &HandoffDetail{Predecessor: "a@m#abcde", Stage: HandoffLineStageNoteDeposited, Hibernated: true}})
 	if c, _ := SharedHandoffLine(note); c != HandoffNoteDepositedContent("a@m#abcde", true) {
 		t.Errorf("note content = %q", c)
 	}

@@ -27,7 +27,7 @@ func reportKey(actor domain.Actor, in OutOfCreditInput) string {
 		source = "tool/" + strings.ToLower(strings.TrimSpace(in.Tool))
 	}
 	return fmt.Sprintf("report:%d:%s:%s:%s", actor.MachineID, source,
-		domain.NormalizeQuotaWindow(in.Window), strings.ToLower(strings.TrimSpace(in.Scope)))
+		in.Window, strings.ToLower(strings.TrimSpace(in.Scope)))
 }
 
 // deferReport queues a report received at receivedAt when it failed on a read
@@ -76,7 +76,7 @@ func (s *Service) reportStillHolds(
 	}
 	for _, q := range quotas {
 		if q.ToolAccountID == acc.ID && q.Scope == scope &&
-			domain.NormalizeQuotaWindow(q.WindowName) == win && q.MeasuredAt.After(receivedAt) {
+			q.WindowName == win && q.MeasuredAt.After(receivedAt) {
 			return false, nil
 		}
 	}

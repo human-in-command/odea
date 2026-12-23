@@ -53,7 +53,7 @@ func OpenCodeZenQuotas(body []byte, now time.Time) (*contract.Quotas, error) {
 			y, m, d := now.UTC().Date()
 			res = time.Date(y, m, d+1, 0, 0, 0, 0, time.UTC).Format(time.RFC3339)
 		}
-		wins = append(wins, contract.Window{Window: "jour", Utilization: u, ResetAt: res})
+		wins = append(wins, contract.Window{Window: "day", Utilization: u, ResetAt: res})
 	}
 	if len(wins) == 0 && doc.Limit > 0 {
 		u := min(max(doc.Used/doc.Limit*100, 0), 100)
@@ -62,7 +62,7 @@ func OpenCodeZenQuotas(body []byte, now time.Time) (*contract.Quotas, error) {
 			y, m, d := now.UTC().Date()
 			res = time.Date(y, m, d+1, 0, 0, 0, 0, time.UTC).Format(time.RFC3339)
 		}
-		wins = append(wins, contract.Window{Window: "jour", Utilization: u, ResetAt: res})
+		wins = append(wins, contract.Window{Window: "day", Utilization: u, ResetAt: res})
 	}
 	if len(wins) == 0 {
 		return nil, errors.New("OpenCode Zen quota: no readable quota window")

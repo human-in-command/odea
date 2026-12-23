@@ -140,3 +140,9 @@ func DecidePermissionWait(state, key string, open []OpenPermissionWait, existing
 		PermissionWaitLongEnough(key, now, threshold)
 	return closeIDs, create
 }
+
+// PermissionWaitResult is how a waiting card was closed.
+type PermissionWaitResult struct {
+	By       string `json:"by"`
+	Observed string `json:"observed"`
+}

@@ -69,7 +69,7 @@ func TestSharedHandoffLineReadsBackIntoItsEvent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, shared := domain.SharedHandoffLine(mustMap(t, raw))
+	_, shared := domain.SharedHandoffLine(raw)
 	b, err := json.Marshal(shared)
 	if err != nil {
 		t.Fatal(err)

@@ -410,7 +410,7 @@ func TestReceiptsAndTabsParityIntegration(t *testing.T) {
 	}
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO quotas (tool_account_id, scope, window_name, utilization, measured_at, source, reliability, machine)
-		VALUES ($1, '', 'semaine', 42.5, now(), 'oauth', 'observed', 'workstation')
+		VALUES ($1, '', 'week', 42.5, now(), 'oauth', 'observed', 'workstation')
 	`, taID); err != nil {
 		t.Fatalf("insert quota: %v", err)
 	}

@@ -28,7 +28,7 @@ type PermissionWaitRepository interface {
 	CreatePermissionWait(ctx context.Context, sessionID int64, key string, perm *domain.PermissionBlock, now time.Time) (int64, error)
 	SetPermissionWaitDescription(ctx context.Context, id int64, perm *domain.PermissionBlock) error
 	// ClosePermissionWait closes an open card, erasing its description.
-	ClosePermissionWait(ctx context.Context, id int64, state string, result map[string]any, now time.Time) (bool, error)
+	ClosePermissionWait(ctx context.Context, id int64, state string, result domain.PermissionWaitResult, now time.Time) (bool, error)
 }
 
 // PermissionRequestLifecycleRepository covers the permission request lifecycle

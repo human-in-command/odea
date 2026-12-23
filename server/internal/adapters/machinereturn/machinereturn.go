@@ -51,7 +51,11 @@ func Lock(ctx context.Context, tx Tx, machineID int64) (domain.MachineReturn, er
 // approved enrollments that name it, the orders not yet taken by its connector.
 // The machine is locked first.
 func ClosePending(ctx context.Context, tx Tx, machineID int64, now time.Time) error {
-	for _, s := range []struct{ what, sql string }{
+	args := []any{machineID, now}
+	for _, s := range []struct {
+		what, sql string
+		args      []any
+	}{
 		// A code being exchanged is skipped: it waits for the lock on the machine.
 		{"installation codes", `
 			UPDATE installation_codes SET expires_at = LEAST(expires_at, $2)
@@ -59,36 +63,30 @@ func ClosePending(ctx context.Context, tx Tx, machineID int64, now time.Time) er
 				SELECT id FROM installation_codes
 				WHERE machine_id = $1 AND used_at IS NULL
 				FOR UPDATE SKIP LOCKED
-			)`},
+			)`, args},
 		{"enrollments", `
 			UPDATE enrollments e SET state = 'expired', expires_at = LEAST(e.expires_at, $2)
 			FROM machines m
 			WHERE m.id = $1 AND e.owner_user_id = m.owner_user_id
-			  AND e.machine_name = m.name AND e.state = 'approved'`},
+			  AND e.machine_name = m.name AND e.state = 'approved'`, args},
 		{"orders", `
 			UPDATE actions a
 			SET state = 'cancelled', finished_at = $2,
 			    result = COALESCE(a.result, '{}'::jsonb) || jsonb_build_object('reason', 'machine_retired')
 			WHERE a.state = 'requested'
-			  AND a.type IN (
-			      'odea/host.session.spawn', 'launch', 'spawn',
-			      'odea/session.terminate', 'terminate',
-			      'odea/session.effort.set', 'effort',
-			      'odea/host.fs.browse', 'browse',
-			      'odea/host.consent.give'
-			  )
+			  AND a.type = ANY($3::text[])
 			  AND (
 			      EXISTS (SELECT 1 FROM installations i WHERE i.id = a.target_installation_id AND i.machine_id = $1)
 			      OR EXISTS (SELECT 1 FROM sessions s JOIN agents ag ON ag.id = s.agent_id
 			                 WHERE s.id = a.target_session_id AND ag.machine_id = $1)
 			      OR a.parameters->>'machine_id' = ($1::bigint)::text
-			  )`},
+			  )`, append(args, domain.ConnectorActionTypes())},
 		{"tool reconnections", `
 			UPDATE reconnect_streams
 			SET step = 'cancelled', code = NULL, finished_at = $2, updated_at = $2
-			WHERE machine_id = $1 AND finished_at IS NULL`},
+			WHERE machine_id = $1 AND finished_at IS NULL`, args},
 	} {
-		if _, err := tx.Exec(ctx, s.sql, machineID, now); err != nil {
+		if _, err := tx.Exec(ctx, s.sql, s.args...); err != nil {
 			return fmt.Errorf("close pending %s of machine %d: %w", s.what, machineID, err)
 		}
 	}

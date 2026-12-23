@@ -35,9 +35,11 @@ type tableSpec struct {
 	selfRefFKCols []string
 	customQuery   func(sqTable string, cols map[string]bool) string
 	countQuery    func(sqTable string) string
-	maxIDQuery    func(sqTable string) string
-	columns       []colSpec
-	postRow       func(ctx *migrateCtx, raw map[string]any, row []any) error
+	// sqFilter limits the legacy rows that are imported, counted and compared.
+	sqFilter   func(sqTable string, cols map[string]bool) string
+	maxIDQuery func(sqTable string) string
+	columns    []colSpec
+	postRow    func(ctx *migrateCtx, raw map[string]any, row []any) error
 }
 
 // Common FR -> EN value domain mappings for legacy SQLite databases.

@@ -63,7 +63,17 @@ echo "archive OK"
 docker compose up -d
 ```
 
-If `archive OK` does not appear, the backup is not usable: fix the cause (often a full disk, or a server that was not running when you started) and start again. Then copy the whole `$BACKUP` folder off the machine.
+If `archive OK` does not appear, the backup is not usable: fix the cause (often a full disk, or a server that was not running when you started) and start again. Then copy the whole backup folder off the machine. This prints where it is:
+
+```bash
+echo "$BACKUP"
+```
+
+Copy it to a disk or a machine that only you can read, for example over SSH into your home directory there (replace `user@other-machine`):
+
+```bash
+scp -rp "$BACKUP" user@other-machine:
+```
 
 ### Restore
 
@@ -76,20 +86,29 @@ This works on the same machine or on another one with the same processor archite
    cd odea
    ```
 
-2. Copy the backup folder to this machine. Set `BACKUP` to the absolute path of that folder, then put your settings back and name the version the backup was made with:
+2. Copy the backup folder to this machine. This lists the backup folders in your home directory:
+
+   ```bash
+   ls -d "$HOME"/odea-backup-*
+   ```
+
+   Set `BACKUP` to the absolute path of the one to restore, then put your settings back and name the version the backup was made with:
 
    ```bash
    BACKUP="$HOME/odea-backup-YYYYMMDD-HHMMSS"
-   test -s "$BACKUP/version" &&
+   { test -s "$BACKUP/version" || { echo "no backup in: $BACKUP"; false; }; } &&
    { [ ! -f "$BACKUP/.env" ] || cp -p "$BACKUP/.env" .; } &&
    { [ ! -f "$BACKUP/docker-compose.override.yml" ] || cp -p "$BACKUP/docker-compose.override.yml" .; } &&
-   printf '\nODEA_IMAGE=ghcr.io/human-in-command/odea:%s\n' "$(cat "$BACKUP/version")" >> .env
+   printf '\nODEA_IMAGE=ghcr.io/human-in-command/odea:%s\n' "$(cat "$BACKUP/version")" >> .env &&
+   echo "settings OK"
    ```
+
+   If `BACKUP` does not name a backup folder, `no backup in:` is printed and nothing is changed. Go on only once `settings OK` appears.
 
 3. Create the containers and volumes without starting them, then replace the content of the volumes:
 
    ```bash
-   test -s "$BACKUP/version" &&
+   { test -s "$BACKUP/version" || { echo "no backup in: $BACKUP"; false; }; } &&
    docker compose stop --timeout 60 &&
    docker compose create &&
    docker run --rm \
@@ -99,14 +118,15 @@ This works on the same machine or on another one with the same processor archite
      -v agora_agora-data:/volumes/data \
      -v "$BACKUP":/backup:ro \
      alpine:3.21 sh -c 'tar -tzf /backup/volumes.tar.gz > /dev/null && find /volumes -mindepth 2 -delete && tar -xzpf /backup/volumes.tar.gz -C /volumes' &&
-   docker compose up -d
+   docker compose up -d &&
+   echo "restore OK"
    ```
 
-   If a command fails, the ones after it do not run, and the volumes may be only partly restored: do not start the server. Fix the cause (often a full disk) and run step 3 again.
+   If `restore OK` does not appear, check that step 2 printed `settings OK` in this same terminal. If a command fails, the ones after it do not run, and the volumes may be only partly restored: do not start the server. Fix the cause (often a full disk) and run step 3 again.
 
    Use `docker compose up -d`, not `docker compose start`: `bootstrap` then makes sure the restored MinIO volume is owned by `65532:65532`.
 
-4. Check with `curl -fsS http://127.0.0.1:7820/healthz` (use your `ODEA_PORT` if you set one), then sign in.
+4. Wait about thirty seconds for the server to start, then check with `curl -fsS http://127.0.0.1:7820/healthz` (use your `ODEA_PORT` if you set one). If the answer is empty, wait and run it again. Then sign in.
 
 If the restored instance answers on another address than before, set `ODEA_PUBLIC_URL` and `ODEA_PASSKEY_RP_ID` accordingly. Passkeys registered on the old address no longer work, and enrolled machines still point at the old one.
 
@@ -194,7 +214,7 @@ When a name appears twice in `.env`, its last line wins. `1.2.0` stays on that e
    docker compose up -d
    ```
 
-4. Check that the server answers and runs the expected version:
+4. Wait about thirty seconds for the server to start, then check that it answers and runs the expected version. If the answer is empty, wait and run the commands again.
 
    ```bash
    curl -fsS http://127.0.0.1:7820/healthz
@@ -205,7 +225,7 @@ Connected `odea` connectors pick up the server's version on their own within an 
 
 ### Go back
 
-Restore the backup made before the upgrade: follow [Restore](#restore) with that folder. Its `version` file selects the former image, and connectors go back to the version it serves at their next hourly check; confirm it on the Machines screen. **Everything written since the backup is lost.**
+Restore the backup made before the upgrade: follow [Restore](#restore) with that folder. On the same machine, skip step 1 and stay in your `odea` folder; the backup folder is already there, so there is nothing to copy in step 2. Its `version` file selects the former image, and connectors go back to the version it serves at their next hourly check; confirm it on the Machines screen. **Everything written since the backup is lost.**
 
 To keep what was written since, you can instead name the former version in `ODEA_IMAGE` and run `docker compose up -d`, without restoring. The project's automated checks start the last stable version again on an upgraded database (sign in, read, write), which does not cover every feature. Connectors then stay on the newer version. If anything is wrong, restore the backup.
 

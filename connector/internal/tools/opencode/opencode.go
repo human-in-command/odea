@@ -94,7 +94,7 @@ func quotaReport(c *conversation, rateLimited bool, errMessage string, now time.
 	}
 	switch {
 	case contract.HasFailureSign(Tool, contract.MarkWindowDay, s):
-		window, resumed = "jour", NextUTCMidnight(now)
+		window, resumed = "day", NextUTCMidnight(now)
 	case contract.HasFailureSign(Tool, contract.MarkWindowCycle, s):
 		window = "cycle"
 	default:

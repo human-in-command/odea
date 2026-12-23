@@ -258,7 +258,7 @@ func (s *Service) SetDeckReady(ctx context.Context, actor domain.Actor, threadID
 	whoName := actor.Handle()
 	par := "agent"
 	if actor.Kind == domain.ActorOperator {
-		par = "humain"
+		par = "human"
 		if actor.UserLogin != "" {
 			whoName = actor.UserLogin
 		}

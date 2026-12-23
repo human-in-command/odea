@@ -452,11 +452,11 @@ func (s *Service) settleOrphanTerminate(ctx context.Context, act workerports.Orp
 }
 
 func isLaunchActionType(t string) bool {
-	return t == "odea/host.session.spawn" || t == "launch"
+	return t == domain.ActionTypeSessionSpawn
 }
 
 func isCompactActionType(t string) bool {
-	return t == domain.ActionTypeSessionCompact || t == "compact" || t == "compacter"
+	return t == domain.ActionTypeSessionCompact
 }
 
 func fallbackMachine(name string) string {

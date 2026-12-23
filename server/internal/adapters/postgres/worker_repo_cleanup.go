@@ -127,10 +127,8 @@ func (r *WorkerRepo) ExpireAvailability(ctx context.Context, av workerports.Expi
 		return nil, false, fmt.Errorf("release announcement takes for availability %d: %w", av.ID, err)
 	}
 
-	details, _ := json.Marshal(map[string]any{
-		"agent_id":   av.AgentID,
-		"team_id":    av.TeamID,
-		"expires_at": av.ExpiresAt.UTC().Format(time.RFC3339),
+	details, _ := json.Marshal(availabilityExpireDetails{
+		AgentID: av.AgentID, ExpiresAt: av.ExpiresAt.UTC().Format(time.RFC3339), TeamID: av.TeamID,
 	})
 	if _, err := q.Exec(ctx, `
 		INSERT INTO audit_log (at, actor_kind, action, object_type, object_id, details)

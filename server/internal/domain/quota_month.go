@@ -15,7 +15,7 @@ const (
 // the last reset seen in its readings, or else a month before the next one. Nil for a
 // shorter window. The length of the window decides, never who sells it.
 func QuotaMonthStart(window string, readings []QuotaReading) *time.Time {
-	switch NormalizeQuotaWindow(window) {
+	switch window {
 	case "month", "cycle":
 	default:
 		return nil

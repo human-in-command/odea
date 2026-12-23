@@ -137,7 +137,7 @@ func TestForYouEndpointQueryCeilingPG17(t *testing.T) {
 	sessF1 := one(`INSERT INTO sessions (agent_id, code, adapter, wake_mode, model, started_at, last_seen_at) VALUES ($1, 'f1s01', 'cli', 'poll', 'claude-sonnet-4', $2, $2) RETURNING id`, agentF1, now)
 	sessF2 := one(`INSERT INTO sessions (agent_id, code, adapter, wake_mode, model, started_at, last_seen_at) VALUES ($1, 'f2s01', 'cli', 'poll', 'gemini-2.5-pro', $2, $2) RETURNING id`, agentF2, now)
 	mustExec(`INSERT INTO session_metrics (session_id, context_used, context_max, nature, metric_state, measured_at) VALUES ($1, 50000, 200000, 'fill', 'ok', $2)`, sessOwn, now)
-	mustExec(`INSERT INTO actions (type, state, target_session_id, requester_kind, requester_handle, depth, requested_at) VALUES ('compact', 'requested', $1, 'human', 'fy-op@odea', 1, $2)`, sessOwn, now)
+	mustExec(`INSERT INTO actions (type, state, target_session_id, requester_kind, requester_handle, depth, requested_at) VALUES ('odea/session.compact', 'requested', $1, 'human', 'fy-op@odea', 1, $2)`, sessOwn, now)
 
 	team1 := one(`INSERT INTO teams (organization_id, name, created_at) VALUES ($1, 'T1', $2) RETURNING id`, orgID, now)
 	team2 := one(`INSERT INTO teams (organization_id, name, created_at) VALUES ($1, 'T2', $2) RETURNING id`, orgID, now)

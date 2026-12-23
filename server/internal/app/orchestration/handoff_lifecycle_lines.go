@@ -27,21 +27,18 @@ func (s *Service) handoffEventData(ctx context.Context, h domain.Handoff, old do
 	if m, r, _, err := s.stores.HandoffInventory.GetSessionHandoffMetadata(ctx, h.SessionID); err == nil {
 		before.Model, before.Effort = m, r
 	}
-	var params map[string]any
-	_ = json.Unmarshal(h.Parameters, &params)
-	afterParams := params
+	params := readHandoffParameters(h.Parameters)
+	after := domain.HandoffSetup{Tool: params.Tool, Model: params.Model, Effort: params.Reasoning}
 	if h.ActionID != nil && *h.ActionID > 0 {
 		if act, err := s.stores.Actions.GetActionByID(ctx, *h.ActionID); err == nil && len(act.Parameters) > 0 {
-			var actParams map[string]any
-			if json.Unmarshal(act.Parameters, &actParams) == nil {
-				afterParams = actParams
+			var launched spawnSetup
+			if json.Unmarshal(act.Parameters, &launched) == nil {
+				after = domain.HandoffSetup{Tool: launched.Tool, Model: launched.Model, Effort: launched.Reasoning}
 			}
 		}
 	}
-	text := func(key string) string { v, _ := afterParams[key].(string); return strings.TrimSpace(v) }
-	after := domain.HandoffSetup{Tool: text("tool"), Model: text("model"), Effort: text("reasoning")}
-	creditSwitch, _ := params[domain.HandoffParamCreditSwitch].(bool)
-	return domain.HandoffEventData(h, requester, before, after, creditSwitch)
+	after = domain.HandoffSetup{Tool: strings.TrimSpace(after.Tool), Model: strings.TrimSpace(after.Model), Effort: strings.TrimSpace(after.Effort)}
+	return domain.HandoffEventData(h, requester, before, after, params.CreditSwitch)
 }
 
 func handoffPredecessorLabel(sess domain.SessionDetail) string {
