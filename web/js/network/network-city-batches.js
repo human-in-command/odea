@@ -11,7 +11,7 @@
 import { lotsOf, lotsSignature } from './network-city-batches-pure.js';
 import { forestCopies } from './network-forest.js';
 import { G5 } from './network-g5-measures-pure.js';
-import { drawForestMarks, turnScale } from './network-forest-marks.js';
+import { drawForestMarks, free, turnScale } from './network-forest-marks.js';
 import { graph } from './network-graph.js';
 import { rendered } from './network-renders.js';
 
@@ -31,13 +31,7 @@ function copyOf(v, mesh) {
 
 /** @param {any} scene @param {any} lot */
 function discard(scene, lot) {
-  for (const o of lot.objects) {
-    scene.remove(o);
-    for (const part of o.children?.length ? o.children : [o]) {
-      part.geometry?.dispose();
-      part.material.dispose();
-    }
-  }
+  for (const o of lot.objects) free(scene, o);
 }
 
 /** The vertices of a shared geometry, unindexed, kept with it. */

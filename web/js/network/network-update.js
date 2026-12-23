@@ -23,6 +23,10 @@ import { resumeElectrons } from './network-electrons.js';
 import { sessionTag } from './network-tags.js';
 import { setG5 } from './network-g5.js';
 import { setIslets } from './network-islets.js';
+import { canStep, stepValues } from './network-step-pure.js';
+import { replaySlice } from './network-pure.js';
+import { temperature, temperatureSerie } from './network-timeline.js';
+import { threadLiveliness } from './network-view-state.js';
 import { noteContext, readOverview, collectTeammates, scaleAndTags } from './network-update-read.js';
 import { syncLabels } from './network-update-labels.js';
 import { newBuild, buildSessions, buildThreads, buildHumans, buildMuteHumans } from './network-update-nodes.js';
@@ -103,6 +107,33 @@ export function updateGraph(rawOv) {
   if (contextChanged && !graph.dragging && graph.nodes.size) frameView(true, 400);
   if (fadeAgain) highlight(graph.hlNode); // dims what has not spoken yet
   resumeElectrons(); // those waiting for a new line
+  /** @type {any} */ (graph).stepFrom = replayCut() === null ? null : rawOv;
+}
+
+/**
+ * A step of the time bar in the City and the Forest: heights and lights change on the scene as
+ * built. False when the scene must be rebuilt instead (`canStep`).
+ */
+export function stepReplay(/** @type {any} */ rawOv) {
+  const g = /** @type {any} */ (graph), cut = replayCut();
+  if (!g.G || g.differe || !canStep({ built: g.stepFrom, ov: rawOv, cut, city: !!rendered().city,
+    dragging: !!g.dragging })) return false;
+  const w = /** @type {any} */ (rawOv.window), slice = /** @type {any} */ (replaySlice(w, cut, Date.now()));
+  if (!slice) return false;
+  const { nodes, links } = g.G.graphData(), sessions = g.sessionsEtiquetees || [];
+  stepValues({ sessions, threads: g.sceneThreads || [], links }, slice.finMs, Date.now(), {
+    thread: (t) => temperature(t, w), live: (t) => threadLiveliness(t, w),
+    series: (s) => temperatureSerie(s, w) });
+  const fadeAgain = applyReplayVolumes({ cut }, { nodes, links });
+  for (const s of sessions) {
+    const el = g.labels?.get(sessKey(s));
+    if (el) sessionTag(el, s);
+  }
+  setG5();         // the heights, and the projects when who works in them changed
+  redress(false);  // the looks of threads and sessions; the city draws no line of the library
+  if (fadeAgain) highlight(g.hlNode);
+  resumeElectrons();
+  return true;
 }
 
 /**

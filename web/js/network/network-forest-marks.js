@@ -9,7 +9,7 @@
  */
 
 import { paletteScene } from './network-palette.js';
-import { FOREST_SCALE_ROOM } from './network-forest-pure.js';
+import { forestPoints, hourMarks, leftReach } from './network-forest-lots-pure.js';
 import { fmtHM } from '../core/core.js';
 
 /** The two triangles of a square lying on the ground, by their corners. */
@@ -91,32 +91,9 @@ function rightOf(/** @type {any} */ cam) {
   return { x: x / long, z: z / long };
 }
 
-/** How far the projects reach left of the middle, seen from the camera. */
-function leftReach(/** @type {any} */ g, /** @type {{x: number, z: number}} */ right) {
-  let far = 0;
-  for (const island of g.g5?.iles || []) far = Math.max(far, island.R - (island.x * right.x + island.z * right.z));
-  return far;
-}
-
-/**
- * The points the framing of the forest holds: the ground of each project and its ring, and the
- * room of the hour scale. The guests and the teams around are left out.
- *
- * @param {any} g @param {any} cam @param {number} height
- * @returns {{x: number, y: number, z: number}[]}
- */
-export function forestPoints(g, cam, height) {
-  const out = [], right = rightOf(cam), far = leftReach(g, right) + FOREST_SCALE_ROOM;
-  for (const y of [0, height]) {
-    for (const island of g.g5?.iles || []) {
-      for (let k = 0; k < 24; k++) {
-        const a = k / 24 * Math.PI * 2;
-        out.push({ x: island.x + Math.cos(a) * island.R, y, z: island.z + Math.sin(a) * island.R });
-      }
-    }
-    out.push({ x: -right.x * far, y, z: -right.z * far });
-  }
-  return out;
+/** The points the framing of the forest holds, seen from the camera (`forestPoints`). */
+export function framePoints(/** @type {any} */ g, /** @type {any} */ cam, /** @type {number} */ height) {
+  return forestPoints(g.g5?.iles || [], rightOf(cam), height);
 }
 
 /** A line of text that always faces the camera, its right end at its place. */
@@ -143,15 +120,11 @@ function textOf(/** @type {any} */ V, /** @type {string} */ text, /** @type {str
  */
 function scaleOf(/** @type {any} */ V, /** @type {{full: number, at: number, span: number}} */ shown) {
   const { full, at, span } = shown, group = new V.THREE.Group(), lines = [0, 0, 0, 0, full, 0];
-  const hour = new Date(at - span);
-  hour.setMinutes(0, 0, 0);
   const color = getComputedStyle(document.documentElement).getPropertyValue('--muted').trim();
-  for (let t = hour.getTime() + 36e5; t < at - 12e5; t += 36e5) {
-    const y = full * (1 - (at - t) / span);
-    if (y < 0) continue;
-    lines.push(0, y, 0, 12, y, 0);
-    const mark = textOf(V, fmtHM.format(new Date(t)), '--muted', false);
-    mark.position.set(-14, y, 0);
+  for (const hour of hourMarks(full, at, span)) {
+    lines.push(0, hour.y, 0, 12, hour.y, 0);
+    const mark = textOf(V, fmtHM.format(new Date(hour.at)), '--muted', false);
+    mark.position.set(-14, hour.y, 0);
     group.add(mark);
   }
   const top = textOf(V, fmtHM.format(new Date(at)), '--text', true);
@@ -168,13 +141,13 @@ function scaleOf(/** @type {any} */ V, /** @type {{full: number, at: number, spa
 export function turnScale(/** @type {any} */ g) {
   const group = g.columnLots?.get('scale')?.objects[0];
   if (!group) return;
-  const right = rightOf(g.G.camera()), far = leftReach(g, right) + 90;
+  const right = rightOf(g.G.camera()), far = leftReach(g.g5?.iles || [], right) + 90;
   group.position.set(-right.x * far, 0, -right.z * far);
   group.rotation.y = Math.atan2(-right.z, right.x);
 }
 
-/** Frees what an object of the scene holds. */
-function free(/** @type {any} */ scene, /** @type {any} */ object) {
+/** Takes an object out of the scene and frees what it holds. */
+export function free(/** @type {any} */ scene, /** @type {any} */ object) {
   scene.remove(object);
   for (const part of object.children?.length ? object.children : [object]) {
     part.geometry?.dispose();

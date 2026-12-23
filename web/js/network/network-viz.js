@@ -68,7 +68,7 @@ function agentLook(n) {
  * (`linkMaterial` set again: the library updates material and width without recreating
  * anything).
  */
-export function redress() {
+export function redress(lines = true) {
   for (const v of graph.tviz.values()) dressThread(v);
   for (const [id, v] of Array.from(graph.aviz)) {
     if (v.apparence === agentLook(v.n)) continue;
@@ -83,6 +83,7 @@ export function redress() {
     const w = graph.aviz.get(id);
     w.grp = grp; w.dim = v.dim; grp.visible = false;
   }
+  if (!lines) return;
   graph.G.linkMaterial(linkMaterial);
   // width follows the thread tier (a thread becomes active without changing topology)
   if (rendered().g5) {

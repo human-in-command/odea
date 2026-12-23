@@ -53,11 +53,17 @@ function stepAgents(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH) {
     const pxByUnite = hPx / (dN * tanH);
     const kS = Math.max(1, 5 / (v.base * pxByUnite));       // node >= 5 px
     v.sph.scale.setScalar(v.base * kS);
-    v.halo.scale.setScalar(v.base * kS * HALO_K);
-    extrasScale(v, v.base * kS);
-    const headPx = v.base * kS * pxByUnite;   // the head, in px on screen
-    dressBands(v, v.base * kS, headPx);   // the bands carry the names, or their color from afar
     const R = rendered();
+    const headPx = v.base * kS * pxByUnite;   // the head, in px on screen
+    if (R.forest) {
+      // placed again only when the node moves or grows: the pointer finds a stem through it
+      rest(v.grp, `${v.n.x.toFixed(1)},${v.n.y.toFixed(1)},${v.n.z.toFixed(1)},${Math.round(Math.log(kS) * 20)}`);
+    } else {
+      rest(v.grp, null);
+      v.halo.scale.setScalar(v.base * kS * HALO_K);
+      extrasScale(v, v.base * kS);
+      dressBands(v, v.base * kS, headPx);   // the bands carry the names, or their color from afar
+    }
     v.travaille = sessionSceneWorks(v.n, Date.now());
     v.jobDeFond = backgroundJob(v.n.sess) !== null;
     R.peindreSession(v, sessionSceneState(v.n), t);
@@ -193,6 +199,28 @@ function stepLinks(t) {
   }
 }
 
+/**
+ * Lets the objects of a hidden node rest: the library goes through their matrices at every
+ * image, shown or not. They are redone only when `key` changes; `null`: back to usual.
+ */
+function rest(/** @type {any} */ grp, /** @type {string|null} */ key) {
+  if (!grp) return;
+  if (key === null) {
+    if (grp.__rest !== undefined) { delete grp.updateMatrixWorld; delete grp.__rest; }
+    return;
+  }
+  if (grp.__rest === undefined) {
+    const usual = grp.updateMatrixWorld;
+    grp.updateMatrixWorld = function (/** @type {any} */ force) {
+      if (grp.__rest === grp.__done) return;
+      grp.__done = grp.__rest;
+      usual.call(grp, force || true);
+    };
+    grp.__done = null;
+  }
+  grp.__rest = key;
+}
+
 /** Create the loop and start it (called once, at scene start). */
 export function startSceneLoop() {
   // Minimum sizes on screen. Bounds apply whatever the zoom: on little data the camera moves
@@ -233,6 +261,7 @@ export function startSceneLoop() {
 
     stepHumans(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH);
 
+    for (const v of graph.tviz.values()) rest(v.grp, rendered().forest ? 'hidden' : null);
     stepThreads(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH);
 
     // once all visible labels are projected, reframe them within the visible frame and erase
