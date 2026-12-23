@@ -268,7 +268,9 @@ export interface Apiv3AutoAnswerCorrectionFacts {
   decisions: Apiv3AutoAnswerCitingDecision[] | null;
   launched_sessions: number;
   nobody_will_read: boolean;
-  has_project: boolean;
+  project_id: number | null;
+  threshold: Apiv3AutoAnswerThreshold;
+  threshold_scope: Apiv3AutoAnswerScope;
   received: boolean;
   request_id: number;
   status: Apiv3AutoAnswerStatus;
@@ -295,6 +297,22 @@ export interface Apiv3AutoAnswerHoldResponse {
   request_id: number;
   status: Apiv3AutoAnswerStatus;
 }
+
+/** Go: odea/shared/apiv3.AutoAnswerProjectSetting */
+export interface Apiv3AutoAnswerProjectSetting {
+  threshold: Apiv3AutoAnswerThreshold | null;
+  set_at: string | null;
+}
+
+/** Go: odea/shared/apiv3.AutoAnswerProjectSettingsResponse */
+export interface Apiv3AutoAnswerProjectSettingsResponse {
+  figures: Apiv3AutoAnswerFigures[] | null;
+  global: Apiv3AutoAnswerSetting;
+  setting: Apiv3AutoAnswerProjectSetting;
+}
+
+/** Go: odea/shared/apiv3.AutoAnswerScope */
+export type Apiv3AutoAnswerScope = 'global' | 'project';
 
 /** Go: odea/shared/apiv3.AutoAnswerSetting */
 export interface Apiv3AutoAnswerSetting {
@@ -8770,6 +8788,7 @@ export interface UiForYouQuestionJSON {
   late: string | null;
   message_id: number;
   options: Untyped;
+  project_name?: string;
   recommended: number | null;
   remind_back?: boolean;
   request_id: number;
@@ -10543,6 +10562,7 @@ export interface Routes {
   'GET /api/v3/ui/people': UiPeopleResponse;
   'GET /api/v3/ui/projects': Apiv3ProjectListResponse;
   'GET /api/v3/ui/projects/{repo_id}': Apiv3ProjectView;
+  'GET /api/v3/ui/projects/{repo_id}/auto-answers': Apiv3AutoAnswerProjectSettingsResponse;
   'GET /api/v3/ui/question/{request_id}/correction': Apiv3AutoAnswerCorrectionFacts;
   'GET /api/v3/ui/quotas': UiQuotasResponse;
   'GET /api/v3/ui/quotas/forecast': UiQuotasForecastResponse;
@@ -10900,6 +10920,7 @@ export interface Routes {
   'PUT /api/v3/ui/me/display': Apiv3DisplayPreferenceResponse;
   'PUT /api/v3/ui/model-selection/levels': OrchestrationModelSelectionViewJSON;
   'PUT /api/v3/ui/network/color': UiNetworkColorJSON;
+  'PUT /api/v3/ui/projects/{repo_id}/auto-answers': Apiv3AutoAnswerProjectSettingsResponse;
   'PUT /api/v3/ui/projects/{repo_id}/client-zdr': Apiv3ProjectView;
   'PUT /api/v3/ui/projects/{repo_id}/keys': Apiv3ProjectView;
   'PUT /api/v3/ui/projects/{repo_id}/no-supervised': Apiv3ProjectView;

@@ -35,8 +35,13 @@ type AutoAnswerSettingsRepository interface {
 // AutoAnswerRepository stores the holds and the corrections of automatic
 // answers.
 type AutoAnswerRepository interface {
-	// LoadAutoAnswerFacts reads the facts of the given cards.
+	// LoadAutoAnswerFacts reads the facts of the given cards that still wait.
 	LoadAutoAnswerFacts(ctx context.Context, requestIDs []int64) (map[int64]domain.AutoAnswerFacts, error)
+	// LoadAutoAnswerSettings reads the thresholds that govern a card for the given
+	// person, whether or not the card still waits: that person's global threshold,
+	// and the card's project when the person owns it (after a merge, the surviving
+	// one). Only the Global, Project and ProjectID fields are set.
+	LoadAutoAnswerSettings(ctx context.Context, requestID, userID int64) (domain.AutoAnswerFacts, error)
 	// HoldAutoAnswerTx takes a pending card for its person. It returns the
 	// status of the card's auto answer, or false when the card is no longer
 	// pending and has none.

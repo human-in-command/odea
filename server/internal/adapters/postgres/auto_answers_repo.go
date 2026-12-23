@@ -25,7 +25,7 @@ var (
 const askedHumansSQL = `
 	SELECT COALESCE(ha.user_id, hm.owner_user_id) AS user_id, ha.id AS agent_id, ha.name AS name, rs.id AS rank
 	FROM request_statuses rs
-	JOIN agents ha ON ha.id = rs.agent_id AND ha.agent_type IN ('human', 'humain')
+	JOIN agents ha ON ha.id = rs.agent_id AND ha.agent_type = 'human'
 	LEFT JOIN machines hm ON hm.id = ha.machine_id
 	WHERE rs.message_id = m.id AND rs.done_at IS NULL`
 
@@ -39,7 +39,7 @@ const autoAnswerFactsSQL = `
 	       EXISTS (SELECT 1 FROM auto_answers aa WHERE aa.message_id = m.id)
 	         OR EXISTS (SELECT 1 FROM question_reminders qr WHERE qr.message_id = m.id),
 	       COALESCE(u.auto_answer_threshold, ''), u.auto_answer_threshold_set_at,
-	       pr.id IS NOT NULL, COALESCE(pr.auto_answer_threshold, ''), pr.auto_answer_threshold_set_at,
+	       pr.id, COALESCE(pr.auto_answer_threshold, ''), pr.auto_answer_threshold_set_at,
 	       COALESCE(au.user_id, aum.owner_user_id, 0), COALESCE(au.agent_type, ''),
 	       EXISTS (SELECT 1 FROM gateways g WHERE g.agent_id = m.author_agent AND g.thread_id = m.thread_id),
 	       COALESCE(au.id, 0), m.author_session,
@@ -64,7 +64,8 @@ const autoAnswerFactsSQL = `
 	JOIN threads t ON t.id = m.thread_id
 	LEFT JOIN LATERAL (` + askedHumansSQL + ` ORDER BY rank LIMIT 1) asked ON TRUE
 	LEFT JOIN users u ON u.id = asked.user_id
-	LEFT JOIN repositories pr ON pr.id = m.project_id AND pr.owner_user_id = asked.user_id
+	LEFT JOIN repositories pm ON pm.id = m.project_id
+	LEFT JOIN repositories pr ON pr.id = COALESCE(pm.merged_into_id, pm.id) AND pr.owner_user_id = asked.user_id
 	LEFT JOIN agents au ON au.id = m.author_agent
 	LEFT JOIN machines aum ON aum.id = au.machine_id
 	WHERE m.id = ANY($1::bigint[])`
@@ -85,13 +86,13 @@ func loadAutoAnswerFacts(ctx context.Context, q Querier, requestIDs []int64) (ma
 			options, confidences, participants []byte
 			stakes, global, project            string
 			globalSetAt, projectSetAt          *time.Time
-			hasProject                         bool
+			projectID                          *int64
 		)
 		if err := rows.Scan(
 			&f.RequestID, &f.ThreadID, &f.ThreadState, &f.ThreadOwnerUserID, &f.ThreadTeamID,
 			&f.AskedUserID, &f.HumanAgentID, &f.CreatedAt,
 			&options, &f.Recommended, &confidences, &stakes, &f.Pending, &f.Held,
-			&global, &globalSetAt, &hasProject, &project, &projectSetAt,
+			&global, &globalSetAt, &projectID, &project, &projectSetAt,
 			&f.AuthorUserID, &f.AuthorAgentType, &f.AuthorGateway, &f.AuthorAgentID, &f.AuthorSessionID,
 			&participants,
 		); err != nil {
@@ -110,8 +111,9 @@ func loadAutoAnswerFacts(ctx context.Context, q Querier, requestIDs []int64) (ma
 		}
 		f.Stakes = apiv3.CardStakes(stakes)
 		f.Global = autoAnswerSetting(global, globalSetAt)
-		if hasProject {
+		if projectID != nil {
 			p := autoAnswerSetting(project, projectSetAt)
+			f.ProjectID = projectID
 			f.Project = &p
 		}
 		out[f.RequestID] = f
@@ -144,7 +146,8 @@ func (r *WorkerRepo) ListAutoAnswerCandidates(ctx context.Context, createdBefore
 		  AND EXISTS (
 		    SELECT 1 FROM (`+askedHumansSQL+`) asked
 		    JOIN users u ON u.id = asked.user_id
-		    LEFT JOIN repositories pr ON pr.id = m.project_id AND pr.owner_user_id = u.id
+		    LEFT JOIN repositories pm ON pm.id = m.project_id
+		    LEFT JOIN repositories pr ON pr.id = COALESCE(pm.merged_into_id, pm.id) AND pr.owner_user_id = u.id
 		    WHERE COALESCE(pr.auto_answer_threshold, u.auto_answer_threshold, 'never') <> 'never')
 		ORDER BY m.id DESC
 		LIMIT $2
@@ -187,7 +190,10 @@ func lockAutoAnswerSettings(ctx context.Context, tx pgx.Tx, requestID, threadID 
 		return fmt.Errorf("lock global threshold of card %d: %w", requestID, err)
 	}
 	if _, err := tx.Exec(ctx, `
-		SELECT 1 FROM repositories WHERE id = (SELECT project_id FROM messages WHERE id = $1) FOR SHARE
+		SELECT 1 FROM repositories WHERE id = (
+		  SELECT COALESCE(pm.merged_into_id, pm.id) FROM messages m
+		  JOIN repositories pm ON pm.id = m.project_id WHERE m.id = $1
+		) FOR SHARE
 	`, requestID); err != nil {
 		return fmt.Errorf("lock project threshold of card %d: %w", requestID, err)
 	}
@@ -263,6 +269,43 @@ func (r *WorkerRepo) SendAutoAnswerTx(ctx context.Context, requestID int64, deci
 	}, true, nil
 }
 
+// autoAnswerSettingsSQL reads the thresholds of the person $2 for the card $1. It
+// does not depend on the card still waiting: a sent answer keeps its governing
+// setting for the correction.
+const autoAnswerSettingsSQL = `
+	SELECT COALESCE(u.auto_answer_threshold, ''), u.auto_answer_threshold_set_at,
+	       pr.id, COALESCE(pr.auto_answer_threshold, ''), pr.auto_answer_threshold_set_at
+	FROM users u
+	LEFT JOIN messages m ON m.id = $1
+	LEFT JOIN repositories pm ON pm.id = m.project_id
+	LEFT JOIN repositories pr ON pr.id = COALESCE(pm.merged_into_id, pm.id) AND pr.owner_user_id = u.id
+	WHERE u.id = $2`
+
+// LoadAutoAnswerSettings implements uiports.AutoAnswerRepository.
+func (r *UIRepo) LoadAutoAnswerSettings(ctx context.Context, requestID, userID int64) (domain.AutoAnswerFacts, error) {
+	var (
+		f                         domain.AutoAnswerFacts
+		global, project           string
+		globalSetAt, projectSetAt *time.Time
+		projectID                 *int64
+	)
+	err := r.q(ctx).QueryRow(ctx, autoAnswerSettingsSQL, requestID, userID).Scan(
+		&global, &globalSetAt, &projectID, &project, &projectSetAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return f, domain.ErrNotFound
+	}
+	if err != nil {
+		return f, fmt.Errorf("read auto answer settings of card %d: %w", requestID, err)
+	}
+	f.Global = autoAnswerSetting(global, globalSetAt)
+	if projectID != nil {
+		p := autoAnswerSetting(project, projectSetAt)
+		f.ProjectID = projectID
+		f.Project = &p
+	}
+	return f, nil
+}
+
 // LoadAutoAnswerFacts implements uiports.AutoAnswerRepository.
 func (r *UIRepo) LoadAutoAnswerFacts(ctx context.Context, requestIDs []int64) (map[int64]domain.AutoAnswerFacts, error) {
 	return loadAutoAnswerFacts(ctx, r.q(ctx), requestIDs)
@@ -332,19 +375,28 @@ func (r *UIRepo) SetAutoAnswerThreshold(ctx context.Context, userID int64, thres
 
 // CountAutoAnswerFigures implements uiports.AutoAnswerRepository.
 func (r *UIRepo) CountAutoAnswerFigures(ctx context.Context, userID int64, minConfidence int) (apiv3.AutoAnswerFigures, error) {
+	return countAutoAnswerFigures(ctx, r.q(ctx), userID, nil, minConfidence)
+}
+
+// countAutoAnswerFigures counts what the person chose on the cards at or above
+// minConfidence that they answered themselves: all of their cards, or only those
+// of the project projectID (a merged project counts with the one it merged into).
+func countAutoAnswerFigures(ctx context.Context, q Querier, userID int64, projectID *int64, minConfidence int) (apiv3.AutoAnswerFigures, error) {
 	var out apiv3.AutoAnswerFigures
-	err := r.q(ctx).QueryRow(ctx, `
+	err := q.QueryRow(ctx, `
 		SELECT COUNT(*) FILTER (WHERE m.answer_options = '[0]'::jsonb),
 		       COUNT(*) FILTER (WHERE m.answer_options <> '[0]'::jsonb),
 		       COUNT(*) FILTER (WHERE m.answer_options IS NULL)
 		FROM messages m
-		JOIN agents ha ON ha.id = m.answered_by AND ha.agent_type IN ('human', 'humain')
+		JOIN agents ha ON ha.id = m.answered_by AND ha.agent_type = 'human'
 		LEFT JOIN machines hm ON hm.id = ha.machine_id
 		WHERE COALESCE(ha.user_id, hm.owner_user_id) = $1
 		  AND m.answered_at IS NOT NULL AND m.stakes = 'none' AND m.recommended = 0
 		  AND (m.confidences ->> 0)::int >= $2
+		  AND ($3::bigint IS NULL OR m.project_id IN (
+		    SELECT id FROM repositories WHERE id = $3 OR merged_into_id = $3))
 		  AND NOT EXISTS (SELECT 1 FROM auto_answers aa WHERE aa.message_id = m.id AND aa.status <> 'held')
-	`, userID, minConfidence).Scan(&out.Option1, &out.OtherOption, &out.TextOnly)
+	`, userID, minConfidence, projectID).Scan(&out.Option1, &out.OtherOption, &out.TextOnly)
 	if err != nil {
 		return apiv3.AutoAnswerFigures{}, fmt.Errorf("count auto answer figures: %w", err)
 	}
@@ -409,10 +461,9 @@ func (r *UIRepo) LoadAutoAnswerCorrectionFacts(ctx context.Context, requestID in
 		     AND ac.type IN ('odea/host.session.spawn', 'launch', 'spawn')
 		     AND ac.requested_at >= $4),
 		  NOT EXISTS (SELECT 1 FROM sessions s WHERE s.id IN (SELECT id FROM line) AND s.ended_at IS NULL)
-		  AND NOT EXISTS (SELECT 1 FROM handoffs h WHERE h.session_id IN (SELECT id FROM line) AND h.state = 'hibernated'),
-		  COALESCE((SELECT card.project_id IS NOT NULL FROM messages card WHERE card.id = $2), false)
+		  AND NOT EXISTS (SELECT 1 FROM handoffs h WHERE h.session_id IN (SELECT id FROM line) AND h.state = 'hibernated')
 	`, rec.AuthorSessionID, requestID, rec.AnswerMessageID, rec.SentAt).Scan(
-		&out.Received, &out.AgentMessages, &out.LaunchedSessions, &out.NobodyWillRead, &out.HasProject)
+		&out.Received, &out.AgentMessages, &out.LaunchedSessions, &out.NobodyWillRead)
 	if err != nil {
 		return out, fmt.Errorf("load correction facts of card %d: %w", requestID, err)
 	}

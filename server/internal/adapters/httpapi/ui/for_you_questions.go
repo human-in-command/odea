@@ -34,6 +34,7 @@ type ForYouQuestionJSON struct {
 	Late                   *string          `json:"late"`
 	MessageID              int64            `json:"message_id"`
 	Options                json.RawMessage  `json:"options"`
+	ProjectName            string           `json:"project_name,omitempty"`
 	Recommended            *int             `json:"recommended"`
 	RemindBack             bool             `json:"remind_back,omitempty"`
 	RequestID              int64            `json:"request_id"`
@@ -78,6 +79,7 @@ func ForYouQuestionOf(q uiports.UIPendingRequest, now time.Time) ForYouQuestionJ
 		ThreadSubject:     q.ThreadSubject,
 	}
 	out.Confidences = q.Confidences
+	out.ProjectName = q.ProjectName
 	if s := apiv3.CardStakes(q.Stakes); s.Valid() {
 		out.Stakes = s
 	}

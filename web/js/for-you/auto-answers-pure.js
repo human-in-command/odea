@@ -111,20 +111,78 @@ export function correctionCheck(form, facts) {
 }
 
 /**
+ * The correction facts a card's offers read: the threshold that governs the card, the setting it
+ * comes from, and its project when the person owns one.
+ * @typedef {{ threshold: unknown, threshold_scope?: unknown, project_id?: unknown }} CorrectionOfferFacts
+ */
+
+/**
  * What the screen offers after a correction. It changes nothing by itself: the human clicks.
- * "raise" steps the global threshold one level stricter, when there is one. "stop" sets the
- * global threshold to never, and is offered only for a card without a project (a project's
- * threshold is not settable from the interface yet: #1667).
- * @param {unknown} threshold the global threshold
- * @param {boolean} hasProject
+ * "raise" steps the governing threshold one level stricter, when there is one. "stop" turns
+ * automatic answers off, for the card's project when it has one and for everything otherwise.
+ * @param {CorrectionOfferFacts} facts
  * @returns {Array<'raise' | 'stop'>}
  */
-export function correctionOffers(threshold, hasProject) {
+export function correctionOffers(facts) {
+  const threshold = normalizeThreshold(facts.threshold);
   /** @type {Array<'raise' | 'stop'>} */
   const out = [];
   if (raiseTarget(threshold)) out.push('raise');
-  if (!hasProject && normalizeThreshold(threshold) !== 'never') out.push('stop');
+  if (threshold !== 'never') out.push('stop');
   return out;
+}
+
+/**
+ * The project of a card in the facts, or null.
+ * @param {CorrectionOfferFacts} facts
+ * @returns {number | null}
+ */
+function projectOf(facts) {
+  return typeof facts.project_id === 'number' ? facts.project_id : null;
+}
+
+/**
+ * The one setting an offer writes, and the value it writes. "raise" changes the setting that
+ * governs the card: its project's when the project sets its own threshold, else the global one.
+ * "stop" sets the card's project to never when the card has one, else the global threshold.
+ * @param {'raise' | 'stop'} kind
+ * @param {CorrectionOfferFacts} facts
+ * @returns {{ scope: 'project' | 'global', projectId: number | null, threshold: string } | null}
+ */
+export function offerTarget(kind, facts) {
+  const projectId = projectOf(facts);
+  if (kind === 'stop') {
+    return projectId !== null
+      ? { scope: 'project', projectId, threshold: 'never' }
+      : { scope: 'global', projectId: null, threshold: 'never' };
+  }
+  const next = raiseTarget(facts.threshold);
+  if (!next) return null;
+  return facts.threshold_scope === 'project' && projectId !== null
+    ? { scope: 'project', projectId, threshold: next }
+    : { scope: 'global', projectId: null, threshold: next };
+}
+
+/**
+ * The label key of an offer. "stop" names the project when the card has one.
+ * @param {'raise' | 'stop'} kind
+ * @param {CorrectionOfferFacts} facts
+ * @returns {'aa.raise' | 'aa.stop' | 'aa.stop_project'}
+ */
+export function offerLabelKey(kind, facts) {
+  if (kind === 'raise') return 'aa.raise';
+  return projectOf(facts) !== null ? 'aa.stop_project' : 'aa.stop';
+}
+
+/**
+ * The tooltip key of an offer, matching its label.
+ * @param {'raise' | 'stop'} kind
+ * @param {CorrectionOfferFacts} facts
+ * @returns {'aa.raise_tip' | 'aa.stop_tip' | 'aa.stop_project_tip'}
+ */
+export function offerTipKey(kind, facts) {
+  if (kind === 'raise') return 'aa.raise_tip';
+  return projectOf(facts) !== null ? 'aa.stop_project_tip' : 'aa.stop_tip';
 }
 
 /**

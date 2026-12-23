@@ -127,6 +127,31 @@ func (r AutoAnswerReason) Valid() bool {
 	return false
 }
 
+// AutoAnswerScope says which setting governs a card: its project's, or the
+// global one.
+type AutoAnswerScope string
+
+// Auto-answer scopes.
+const (
+	AutoAnswerScopeProject AutoAnswerScope = "project"
+	AutoAnswerScopeGlobal  AutoAnswerScope = "global"
+)
+
+// AllAutoAnswerScopes returns every scope.
+func AllAutoAnswerScopes() []AutoAnswerScope {
+	return []AutoAnswerScope{AutoAnswerScopeProject, AutoAnswerScopeGlobal}
+}
+
+// Valid reports whether s is one of the closed list.
+func (s AutoAnswerScope) Valid() bool {
+	for _, v := range AllAutoAnswerScopes() {
+		if s == v {
+			return true
+		}
+	}
+	return false
+}
+
 // AutoAnswerSetting is a threshold with the time of its last change. An absent
 // global threshold reads as never; an absent project threshold reads as the
 // global one.
@@ -166,6 +191,27 @@ type AutoAnswerSettingsRequest struct {
 	Threshold AutoAnswerThreshold `json:"threshold"`
 }
 
+// AutoAnswerProjectSetting is a project's own threshold. A nil threshold means
+// "same as global": the project follows the global one.
+type AutoAnswerProjectSetting struct {
+	Threshold *AutoAnswerThreshold `json:"threshold"`
+	SetAt     *string              `json:"set_at"`
+}
+
+// AutoAnswerProjectSettingsResponse is a project's threshold, the global one it
+// may follow, and the figures of the project.
+type AutoAnswerProjectSettingsResponse struct {
+	Figures []AutoAnswerFigures      `json:"figures"`
+	Global  AutoAnswerSetting        `json:"global"`
+	Setting AutoAnswerProjectSetting `json:"setting"`
+}
+
+// AutoAnswerProjectSettingsRequest changes a project's threshold; a nil
+// threshold makes the project follow the global one again.
+type AutoAnswerProjectSettingsRequest struct {
+	Threshold *AutoAnswerThreshold `json:"threshold"`
+}
+
 // AutoAnswerHoldResponse confirms that the human took a card.
 type AutoAnswerHoldResponse struct {
 	RequestID int64            `json:"request_id"`
@@ -189,12 +235,15 @@ type AutoAnswerCorrectionFacts struct {
 	LaunchedSessions int `json:"launched_sessions"`
 	// NobodyWillRead: the session ended and no successor is running.
 	NobodyWillRead bool `json:"nobody_will_read"`
-	// HasProject: the card belongs to a project; a project's threshold is not
-	// settable from the interface yet, so "stop" is offered for a card without one.
-	HasProject bool             `json:"has_project"`
-	Received   bool             `json:"received"`
-	RequestID  int64            `json:"request_id"`
-	Status     AutoAnswerStatus `json:"status"`
+	// ProjectID is the card's project when the person owns it, or nil.
+	ProjectID *int64 `json:"project_id"`
+	// Threshold is the threshold that governs the card, and ThresholdScope the
+	// setting it comes from: the project's own, or the global one.
+	Threshold      AutoAnswerThreshold `json:"threshold"`
+	ThresholdScope AutoAnswerScope     `json:"threshold_scope"`
+	Received       bool                `json:"received"`
+	RequestID      int64               `json:"request_id"`
+	Status         AutoAnswerStatus    `json:"status"`
 }
 
 // AutoAnswerCorrectionRequest is the right answer: options, text, or both.

@@ -13,8 +13,8 @@ import { $, $$, api, clear, errorBox, fmtHM, h } from '../core/core.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { ptState } from './for-you-shared.js';
 import {
-  THRESHOLDS, automaticModeNotice, correctionCheck, correctionOffers, departureText, figuresRows,
-  correctionStage, normalizeThreshold, raiseTarget, thresholdLabel,
+  THRESHOLDS, automaticModeNotice, correctionCheck, correctionOffers, correctionStage, departureText,
+  figuresRows, normalizeThreshold, offerLabelKey, offerTarget, offerTipKey, thresholdLabel,
 } from './auto-answers-pure.js';
 
 /**
@@ -180,7 +180,7 @@ export function holdButton(q) {
  * The correction of an automatic answer, by card. Its state lives here, not in the nodes: "For
  * You" rebuilds its nodes on each read, and the box must keep what the human typed, the facts and
  * the offers across them. `views` holds the redraw of the box on screen, per card.
- * @type {Record<string, { open: boolean, reading: boolean, facts: any, draft: string, sending: boolean, done: boolean, err: any }>}
+ * @type {Record<string, { open: boolean, reading: boolean, facts: any, draft: string, sending: boolean, offering: boolean, done: boolean, err: any }>}
  */
 const boxes = {};
 /** @type {Record<string, () => void>} */
@@ -188,7 +188,7 @@ const views = {};
 
 /** @param {string} rid */
 function boxState(rid) {
-  if (!boxes[rid]) boxes[rid] = { open: false, reading: false, facts: null, draft: '', sending: false, done: false, err: null };
+  if (!boxes[rid]) boxes[rid] = { open: false, reading: false, facts: null, draft: '', sending: false, offering: false, done: false, err: null };
   return boxes[rid];
 }
 
@@ -252,14 +252,33 @@ async function sendCorrection(rid) {
 }
 
 /**
- * The offer chosen after a correction: it changes the global threshold only on the human's click,
- * and the screen shows the new value once the server confirms it.
+ * The offer chosen after a correction: it changes one threshold, and only on the human's click. The
+ * box shows the new value once the server confirms it, then reads the card's facts again.
+ * @param {string} rid
  * @param {'raise' | 'stop'} kind
- * @param {string} threshold the current global threshold
  */
-function offer(kind, threshold) {
-  const target = kind === 'raise' ? raiseTarget(threshold) : 'never';
-  if (target) void setThreshold(target);
+async function offer(rid, kind) {
+  const s = boxState(rid);
+  const target = s.facts ? offerTarget(kind, s.facts) : null;
+  if (!target) return;
+  s.offering = true;
+  s.err = null;
+  redrawBox(rid);
+  try {
+    if (target.scope === 'project') {
+      await api('PUT', `/api/v3/ui/projects/${encodeURIComponent(String(target.projectId))}/auto-answers`,
+        { threshold: target.threshold });
+    } else {
+      aa.settings = await api('PUT', '/api/v3/ui/auto-answers', { threshold: target.threshold });
+      paintAll();
+    }
+    s.facts = { ...s.facts, threshold: target.threshold, threshold_scope: target.scope };
+  } catch (e) {
+    s.err = e;
+  } finally {
+    s.offering = false;
+    redrawBox(rid);
+  }
 }
 
 /**
@@ -307,11 +326,11 @@ export function correctionBox(ex) {
     }
     if (stage === 'done') {
       box.appendChild(h('p', { class: 'aa-fact', text: tp('aa.corrected') }));
-      const thr = normalizeThreshold(aa.settings && aa.settings.setting ? aa.settings.setting.threshold : null);
-      const offers = s.facts ? correctionOffers(thr, !!s.facts.has_project) : [];
+      const offers = s.facts ? correctionOffers(s.facts) : [];
       box.appendChild(h('div', { class: 'aa-offers' }, offers.map((k) => h('button', {
-        class: 'aa-offer', type: 'button', title: tp(k === 'raise' ? 'aa.raise_tip' : 'aa.stop_tip'),
-        text: tp(k === 'raise' ? 'aa.raise' : 'aa.stop'), onclick: () => offer(k, thr),
+        class: 'aa-offer', type: 'button', disabled: s.offering,
+        title: tp(offerTipKey(k, s.facts)), text: tp(offerLabelKey(k, s.facts)),
+        onclick: () => void offer(rid, k),
       }))));
     }
     if (s.err) {

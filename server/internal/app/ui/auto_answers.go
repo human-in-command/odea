@@ -131,7 +131,19 @@ func (s *Service) AutoAnswerCorrectionFacts(ctx context.Context, actor domain.Ac
 	if err != nil {
 		return apiv3.AutoAnswerCorrectionFacts{}, err
 	}
-	return s.stores.AutoAnswers.LoadAutoAnswerCorrectionFacts(ctx, requestID, rec)
+	out, err := s.stores.AutoAnswers.LoadAutoAnswerCorrectionFacts(ctx, requestID, rec)
+	if err != nil {
+		return out, err
+	}
+	// The person's own settings, not the card's open facts: a card already
+	// answered has no open wait, and its correction still needs them.
+	settings, err := s.stores.AutoAnswers.LoadAutoAnswerSettings(ctx, requestID, actor.UserID)
+	if err != nil {
+		return out, err
+	}
+	setting, scope := settings.Governing()
+	out.Threshold, out.ThresholdScope, out.ProjectID = setting.Threshold, scope, settings.ProjectID
+	return out, nil
 }
 
 // CorrectAutoAnswer writes the person's right answer, once per card. The first
