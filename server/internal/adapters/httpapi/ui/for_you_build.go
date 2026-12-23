@@ -28,6 +28,7 @@ type ForYouPayloadJSON struct {
 	GatewayProposals       []forYouGatewayProposalJSON      `json:"gateway_proposals"`
 	Guide                  *domain.NewcomerGuide            `json:"guide"`
 	JoinRequests           []ForYouJoinRequestJSON          `json:"join_requests"`
+	LaunchConsents         []apiv3.LaunchConsentCard        `json:"launch_consents"`
 	NewLogins              []forYouLoginJSON                `json:"new_logins"`
 	PendingAgentInvites    []forYouAgentInviteJSON          `json:"pending_agent_invites"`
 	Permissions            []httpx.PermissionCard           `json:"permissions"`
@@ -58,6 +59,7 @@ type forYouSections struct {
 	factorChanges    []ForYouFactorChangeJSON
 	pendingInvites   []forYouAgentInviteJSON
 	gatewayProposals []forYouGatewayProposalJSON
+	launchConsents   []apiv3.LaunchConsentCard
 	presenceErr      error
 }
 
@@ -80,6 +82,7 @@ func (h *Handler) BuildUIForYouJSON(ctx context.Context, actor domain.Actor, dat
 		factorChanges:    make([]ForYouFactorChangeJSON, 0),
 		pendingInvites:   make([]forYouAgentInviteJSON, 0),
 		gatewayProposals: make([]forYouGatewayProposalJSON, 0),
+		launchConsents:   make([]apiv3.LaunchConsentCard, 0),
 	}
 	for _, e := range data.PendingEnrollments {
 		s.enrollments = append(s.enrollments, httpx.EnrollmentToJSON(e, now))
@@ -106,6 +109,7 @@ func (h *Handler) loadForYouDatabaseSections(ctx context.Context, actor domain.A
 	h.loadForYouSimpleSections(ctx, actor.UserID, s)
 	s.compactions, s.contextSessions = h.ForYouSessionCards(ctx, actor.UserID, now)
 	s.permissions = h.forYouPermissions(ctx, actor.UserID, now)
+	s.launchConsents = h.forYouLaunchConsents(ctx, actor.UserID)
 }
 
 func (h *Handler) loadForYouSimpleSections(ctx context.Context, userID int64, s *forYouSections) {
@@ -129,7 +133,7 @@ func (h *Handler) forYouPayload(ctx context.Context, actor domain.Actor, data ui
 	badge := len(s.questions) + len(s.decks) + len(s.compactions) + len(s.joinRequests) +
 		len(s.handoffs) + len(s.permissions) + len(s.disconnections) + len(s.alerts) +
 		len(s.newLogins) + len(s.enrollments) + len(s.factorChanges) + len(s.pendingInvites) +
-		len(s.gatewayProposals) -
+		len(s.gatewayProposals) + len(s.launchConsents) -
 		// A card about to be answered automatically waits for nobody.
 		h.markAutoDepartures(ctx, s.questions)
 	out := ForYouPayloadJSON{
@@ -145,6 +149,7 @@ func (h *Handler) forYouPayload(ctx context.Context, actor domain.Actor, data ui
 		GatewayProposals:       s.gatewayProposals,
 		Guide:                  data.Guide,
 		JoinRequests:           s.joinRequests,
+		LaunchConsents:         s.launchConsents,
 		NewLogins:              s.newLogins,
 		PendingAgentInvites:    s.pendingInvites,
 		Permissions:            s.permissions,

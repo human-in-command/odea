@@ -103,7 +103,6 @@ type gatewayDocumentResponse struct {
 type guestMessageMeta struct {
 	author  string
 	kind    string
-	replyTo *int64
 	event   *string
 	evtData []byte
 }
@@ -125,7 +124,7 @@ func (h *Handler) enrichGuestViewJSON(ctx context.Context, v contentapp.GuestVie
 	return out
 }
 
-// applyGuestMessageMeta overlays the stored author, kind, reply target and
+// applyGuestMessageMeta overlays the stored author, kind and
 // gateway access step on each message that has a metadata row.
 func applyGuestMessageMeta(view *guestViewResponse, metaMap map[int64]guestMessageMeta) {
 	for i := range view.Messages {
@@ -138,7 +137,6 @@ func applyGuestMessageMeta(view *guestViewResponse, metaMap map[int64]guestMessa
 			m.Author = gm.author
 		}
 		m.Kind = domain.GuestMessageAuthorKind(gm.kind)
-		m.AnswerTo = gm.replyTo
 		if gm.event != nil {
 			m.Access = GuestGatewayAccess(*gm.event, gm.evtData)
 		}
@@ -148,7 +146,7 @@ func applyGuestMessageMeta(view *guestViewResponse, metaMap map[int64]guestMessa
 func parseGuestMessageMeta(rows []GuestMessageMetaRow) map[int64]guestMessageMeta {
 	metaMap := make(map[int64]guestMessageMeta, len(rows))
 	for _, row := range rows {
-		gm := guestMessageMeta{replyTo: row.ReplyTo, event: row.Event}
+		gm := guestMessageMeta{event: row.Event}
 		gm.evtData = row.EventData
 		switch {
 		case row.Kind == "system":

@@ -272,3 +272,169 @@ func TestClipMemoryRecallRunesNeverSplitsARune(t *testing.T) {
 		}
 	}
 }
+
+func TestKeepHeadAndTailKeepsTheStartAndTheEnd(t *testing.T) {
+	t.Parallel()
+	text := "oui " + strings.Repeat("blabla ", 200) + "non"
+	out, cut := keepHeadAndTail(text, memoryRecallMessageRunes)
+	if !cut {
+		t.Fatal("a long text must say it was cut")
+	}
+	if !strings.HasPrefix(out, "oui") || !strings.HasSuffix(out, "non") {
+		t.Fatalf("want the start and the end kept, got %q", out)
+	}
+	if !strings.Contains(out, memoryRecallCutMark) {
+		t.Fatalf("the cut must be visible in the middle: %q", out)
+	}
+	if n := utf8.RuneCountInString(out); n > memoryRecallMessageRunes {
+		t.Fatalf("%d runes, cap %d", n, memoryRecallMessageRunes)
+	}
+}
+
+func TestKeepHeadAndTailLeavesAShortTextWhole(t *testing.T) {
+	t.Parallel()
+	out, cut := keepHeadAndTail("  oui\n\n non  ", memoryRecallMessageRunes)
+	if cut || out != "oui non" {
+		t.Fatalf("got %q, cut %v", out, cut)
+	}
+}
+
+func TestMemoryRecallHumanTextKeepsItsEnd(t *testing.T) {
+	t.Parallel()
+	text := "oui " + strings.Repeat("blabla ", 200) + "non"
+	r := RenderMemoryRecall(MemoryRecallInput{Thread: MemoryRecallThread{ID: 7}, Messages: []MemoryRecallMessage{
+		{ID: 1, Kind: MessageKindMessage, Author: "Sam", Human: true, Content: text},
+	}})
+	if !strings.Contains(r.Text, "oui") || !strings.Contains(r.Text, memoryRecallCutMark+"blabla") || !strings.Contains(r.Text, "non"+memoryRecallIncomplete+"odea read 7 --since 0 -n 1\n") {
+		t.Fatalf("human text must keep its start and its end:\n%s", r.Text)
+	}
+	if !slices.Contains(r.Cut, MemoryRecallBlockMessages) {
+		t.Fatalf("cut = %v", r.Cut)
+	}
+}
+
+func TestMemoryRecallAgentTextKeepsItsStartOnly(t *testing.T) {
+	t.Parallel()
+	text := "oui " + strings.Repeat("blabla ", 200) + "non"
+	r := RenderMemoryRecall(MemoryRecallInput{Thread: MemoryRecallThread{ID: 7}, Messages: []MemoryRecallMessage{
+		{ID: 1, Kind: MessageKindMessage, Author: "dev@laptop", Content: text},
+	}})
+	if !strings.Contains(r.Text, "oui blabla") || strings.Contains(r.Text, memoryRecallCutMark) || strings.Contains(r.Text, "non\n") {
+		t.Fatalf("agent text keeps its start only:\n%s", r.Text)
+	}
+}
+
+func TestMemoryRecallCardNamesItsShowCommandWhenCut(t *testing.T) {
+	t.Parallel()
+	long := "oui " + strings.Repeat("blabla ", 200) + "non"
+	r := RenderMemoryRecall(MemoryRecallInput{Thread: MemoryRecallThread{ID: 7}, Messages: []MemoryRecallMessage{
+		{ID: 1001, Kind: MessageKindRequest, Author: "Sam", Human: true, Content: long},
+		{ID: 1002, Kind: MessageKindRequest, Author: "Sam", Human: true, Content: "Quel choix ?"},
+		{ID: 1003, Kind: MessageKindMessage, Author: "Sam", Human: true, Content: long},
+	}})
+	if !strings.Contains(r.Text, "non"+memoryRecallIncomplete+"odea show-request 1001\n") {
+		t.Fatalf("a cut card must name its show command:\n%s", r.Text)
+	}
+	if strings.Contains(r.Text, "show-request 1002") || strings.Contains(r.Text, "show-request 1003") {
+		t.Fatalf("a card kept whole, or a plain message, names no show command:\n%s", r.Text)
+	}
+}
+
+func TestMemoryRecallHumanDecisionKeepsItsEnd(t *testing.T) {
+	t.Parallel()
+	answer := "oui " + strings.Repeat("blabla ", 200) + "non"
+	r := RenderMemoryRecall(MemoryRecallInput{
+		Thread: MemoryRecallThread{ID: 7},
+		ThreadDecisions: []MemoryDecision{
+			{Source: MemoryDecisionSourceCard, ID: 43, ThreadID: 7, Answer: answer, SaidByHuman: false},
+			{Source: MemoryDecisionSourceCard, ID: 42, ThreadID: 7, Answer: answer, SaidByHuman: true},
+		},
+	})
+	if !strings.Contains(r.Text, "non"+memoryRecallIncomplete+"odea show-request 42 --json\n") {
+		t.Fatalf("a cut human decision keeps its end and says it is incomplete:\n%s", r.Text)
+	}
+	if !strings.Contains(r.Text, "… · odea show-request 43") || strings.Contains(r.Text, "non · odea show-request 43") {
+		t.Fatalf("an agent decision keeps its start only, and a cut one names its show command:\n%s", r.Text)
+	}
+	if !slices.Contains(r.Cut, MemoryRecallBlockThreadDecisions) {
+		t.Fatalf("cut = %v", r.Cut)
+	}
+}
+
+func TestMemoryRecallHumanRegisterEntryNamesTheFullReading(t *testing.T) {
+	t.Parallel()
+	answer := "oui " + strings.Repeat("blabla ", 200) + "non"
+	r := RenderMemoryRecall(MemoryRecallInput{Thread: MemoryRecallThread{ID: 7}, ThreadDecisions: []MemoryDecision{
+		{Source: MemoryDecisionSourceRegister, ID: 41, ThreadID: 7, Answer: answer, SaidByHuman: true},
+	}})
+	if !strings.Contains(r.Text, "non"+memoryRecallIncomplete+"odea decisions 7 --json\n") {
+		t.Fatalf("the plain register command clips too:\n%s", r.Text)
+	}
+}
+
+func TestMemoryRecallShowsTheNoInsideAHumanYes(t *testing.T) {
+	t.Parallel()
+	no := "but do not publish it"
+	words := "Yes — " + strings.Repeat("context ", 55) + no + strings.Repeat(" detail", 55)
+	decision := MemoryDecision{Source: MemoryDecisionSourceCard, ID: 42, ThreadID: 7,
+		Question: strings.Repeat("q", 200), Answer: words, SaidByHuman: true}
+	for name, in := range map[string]MemoryRecallInput{
+		"thread decision":  {ThreadDecisions: []MemoryDecision{decision}},
+		"project decision": {ProjectDecisions: []MemoryDecision{decision}},
+		"message": {Messages: []MemoryRecallMessage{
+			{ID: 9, Kind: MessageKindMessage, Author: "Sam", Human: true, Summary: "Yes", Content: words},
+		}},
+	} {
+		in.Thread = MemoryRecallThread{ID: 7}
+		r := RenderMemoryRecall(in)
+		if !strings.Contains(r.Text, no) || strings.Contains(r.Text, memoryRecallIncomplete) {
+			t.Errorf("%s: the whole answer must show:\n%s", name, r.Text)
+		}
+	}
+}
+
+func TestMemoryRecallNeverClipsAHumanLineSilently(t *testing.T) {
+	t.Parallel()
+	words := "oui " + strings.Repeat("blabla ", 200) + "non"
+	huge := strings.Repeat("y", 10_000)
+	var ds []MemoryDecision
+	var msgs []MemoryRecallMessage
+	for i := int64(1); i <= 6; i++ {
+		ds = append(ds, MemoryDecision{Source: MemoryDecisionSourceCard, ID: i, ThreadID: 7, Question: huge,
+			Answer: words, SaidByHuman: true})
+		msgs = append(msgs, MemoryRecallMessage{ID: 100 + i, Kind: MessageKindMessage, Author: huge,
+			Human: true, Content: words})
+	}
+	r := RenderMemoryRecall(MemoryRecallInput{
+		Thread:          MemoryRecallThread{ID: 7, Subject: huge, Goal: huge},
+		ThreadDecisions: ds, ProjectDecisions: ds, Messages: msgs,
+	})
+	if n := memoryRecallRunes(t, r); n > MemoryRecallMaxRunes {
+		t.Fatalf("%d runes, cap %d", n, MemoryRecallMaxRunes)
+	}
+	for _, line := range strings.Split(r.Text, "\n") {
+		if strings.Contains(line, "oui blabla") && !strings.Contains(line, "non"+memoryRecallIncomplete+"odea ") {
+			t.Errorf("human line lost its end or its warning: %q", line)
+		}
+	}
+	if !strings.Contains(r.Text, "show-request 6 --json") || !strings.Contains(r.Text, "--since 105 -n 1") {
+		t.Fatalf("the latest decision and message must stay:\n%s", r.Text)
+	}
+}
+
+func TestFitMemoryRecallEntriesShortensTheLatestHumanLine(t *testing.T) {
+	t.Parallel()
+	var f memoryRecallFields
+	words := "oui " + strings.Repeat("blabla ", 100) + "non"
+	p := fitMemoryRecallEntries([]memoryRecallEntry{
+		{line: "Title:", title: true},
+		humanMemoryRecallEntry("- ", words, "odea read 7", &f),
+		humanMemoryRecallEntry("- ", words, "odea read 8", &f),
+	}, 400, &f)
+	if !f.cut || len(p.lines) != 2 || p.runes > 400 {
+		t.Fatalf("cut %v, %d runes: %q", f.cut, p.runes, p.lines)
+	}
+	if !strings.HasSuffix(p.lines[1], "non"+memoryRecallIncomplete+"odea read 7") {
+		t.Fatalf("got %q", p.lines[1])
+	}
+}

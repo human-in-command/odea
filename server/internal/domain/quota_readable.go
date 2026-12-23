@@ -25,7 +25,7 @@ type QuotaReadable struct {
 // present does not declare it, the account is always reported as unmeasured
 // ("no") even if an observed (turn-refusal) window was recently recorded.
 func EvaluateQuotaReadable(caps apiv3.Capabilities, latestMeasured *time.Time, _ time.Time) QuotaReadable {
-	absentReason := caps.Missing[quotaReadCapKey]
+	absentReason := caps.MissingText(quotaReadCapKey)
 	missingCode := extractMissingQuotaCode(caps)
 	_, present := caps.Present[quotaReadCapKey]
 

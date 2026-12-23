@@ -38,14 +38,16 @@ type EphemeralStore interface {
 
 // Dependencies groups all services and infrastructure hooks needed by the HTTP router.
 type Dependencies struct {
-	Version     string
-	Commit      string
-	Clock       ports.Clock
-	Location    *time.Location // instance time zone (nil: UTC)
-	Logger      *slog.Logger
-	Metrics     *httpx.Metrics
-	ReadyCheck  func(ctx context.Context) error
-	ShutdownCtx context.Context
+	Version string
+	Commit  string
+	// UnknownMigrations: recorded in the database, unknown to this build.
+	UnknownMigrations []string
+	Clock             ports.Clock
+	Location          *time.Location // instance time zone (nil: UTC)
+	Logger            *slog.Logger
+	Metrics           *httpx.Metrics
+	ReadyCheck        func(ctx context.Context) error
+	ShutdownCtx       context.Context
 
 	DBReady          bool // a database backs the instance
 	Auth             *authapp.Service
@@ -248,7 +250,7 @@ func authenticate(authSvc *authapp.Service, logger *slog.Logger) func(http.Handl
 }
 
 func serviceCredentials(c httpx.AuthCredentials) authports.AuthCredentials {
-	return authports.NewAuthCredentials(string(c.MachineToken), c.SessionRef, string(c.InterfaceCookie),
+	return authports.NewAuthCredentials(string(c.MachineToken), c.SessionRef, c.SessionSecret, string(c.InterfaceCookie),
 		c.HasInterfaceHdr, string(c.GatewayToken), c.RemoteIP, c.UserAgent)
 }
 

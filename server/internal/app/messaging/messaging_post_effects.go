@@ -202,10 +202,8 @@ func (s *Service) validatePostQuestionPreflights(txCtx context.Context, actor do
 		apiv3.CodeQuestionAlreadyOpen,
 		fmt.Sprintf("%d question(s) already open in thread %d for this human: %s.", len(openQuestions), th.ID, strings.Join(summaries, "; ")),
 		whatToDo,
-	).WithDetails(map[string]any{
-		"thread_id":      th.ID,
-		"open_questions": openQuestions,
-	})
+	).WithDetail("thread_id", th.ID).
+		WithDetail("open_questions", openQuestions)
 }
 
 // validatePostReplacedQuestions checks every replaced request in the thread.
@@ -228,7 +226,7 @@ func (s *Service) validatePostReplacedQuestions(txCtx context.Context, th domain
 				apiv3.CodeAlreadyWithdrawn,
 				fmt.Sprintf("Question #%d is already withdrawn and can no longer be replaced.", oldID),
 				"Remove this ID from 'request.replaces' and resend the question.",
-			).WithDetails(map[string]any{"request_id": oldID})
+			).WithDetail("request_id", oldID)
 		}
 	}
 	return s.validatePostSelfContainedQuestion(in, th)
@@ -242,7 +240,7 @@ func (s *Service) validatePostSelfContainedQuestion(in PostMessageInput, th doma
 			`Heads-up: the user may not currently be looking at the discussion thread — your question lands alone in "For You" (without your previous messages).`,
 			`Are you sure your question is fully self-contained (problem, context, impact of each option, or exact text to validate included — without "see above")? `+
 				`If yes, re-run with --confirm (request.confirm: true). Otherwise, rewrite it so it stands on its own, then pass --confirm.`,
-		).WithDetails(map[string]any{"thread_id": th.ID})
+		).WithDetail("thread_id", th.ID)
 	}
 	return nil
 }
@@ -271,10 +269,8 @@ func (s *Service) evaluatePostConduct(txCtx context.Context, actor domain.Actor,
 			domain.CodeJournalRefused,
 			fmt.Sprintf("%d messages in a row without an answer: Odea is a channel, not a diary.", run),
 			"Wait for an answer from another participant before posting again; operational logs belong in the changelog or ticket.",
-		).WithDetails(map[string]any{
-			"run":       run,
-			"refuse_at": s.conduct.JournalRefuseAt,
-		})
+		).WithDetail("run", run).
+			WithDetail("refuse_at", s.conduct.JournalRefuseAt)
 	}
 	var poorQ *domain.ConductReminder
 	if isReq && len(humanRecipientIDs) > 0 && (len(in.RequestRecipients) > 0 || in.Question) {
@@ -368,12 +364,10 @@ func (s *Service) checkPostBlindWrite(txCtx context.Context, actor domain.Actor,
 		apiv3.CodeNotReceived,
 		fmt.Sprintf("%d message(s) arrived in thread %d that did not reach you; one does not write without having received (%s). Nothing is recorded.", missedTotal, th.ID, how),
 		fmt.Sprintf("Catch up: odea read %d --since %d (full text; this read counts as acknowledging \"received\"), then send the writing again.", th.ID, after),
-	).WithDetails(map[string]any{
-		"thread_id":    th.ID,
-		"missed":       lines,
-		"missed_total": missedTotal,
-		"read":         fmt.Sprintf("/api/v3/threads/%d/messages?after=%d", th.ID, after),
-	})
+	).WithDetail("thread_id", th.ID).
+		WithDetail("missed", lines).
+		WithDetail("missed_total", missedTotal).
+		WithDetail("read", fmt.Sprintf("/api/v3/threads/%d/messages?after=%d", th.ID, after))
 }
 
 // createPostMessageRecord creates the message and its immediate side effects.

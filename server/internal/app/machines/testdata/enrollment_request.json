@@ -1,0 +1,113 @@
+[
+  {
+    "Case": "bad machine first",
+    "Outcome": [
+      "error invalid_machine: Machine name must be between 1 and 63 characters.",
+      "status 422 code invalid_machine",
+      "why Machine name must be between 1 and 63 characters.",
+      "what Provide a non-empty machine name up to 63 characters.",
+      "kind invalid input fields [{machine must be between 1 and 63 characters}]"
+    ],
+    "Calls": null
+  },
+  {
+    "Case": "bad account before kind",
+    "Outcome": [
+      "error invalid_account: Account login is required for enrollment.",
+      "status 422 code invalid_account",
+      "why Account login is required for enrollment.",
+      "what Specify the target account login in the enrollment request.",
+      "kind invalid input fields [{account must be between 1 and 63 characters}]"
+    ],
+    "Calls": null
+  },
+  {
+    "Case": "long account",
+    "Outcome": [
+      "error invalid_account: Account login is required for enrollment.",
+      "status 422 code invalid_account",
+      "why Account login is required for enrollment.",
+      "what Specify the target account login in the enrollment request.",
+      "kind invalid input fields [{account must be between 1 and 63 characters}]"
+    ],
+    "Calls": null
+  },
+  {
+    "Case": "bad kind",
+    "Outcome": [
+      "error invalid_field: Enrollment kind must be 'machine' or 'application'.",
+      "status 422 code invalid_field",
+      "why Enrollment kind must be 'machine' or 'application'.",
+      "what Use kind='machine' or kind='application'.",
+      "kind invalid input fields [{kind must be machine or application}]"
+    ],
+    "Calls": null
+  },
+  {
+    "Case": "unknown account",
+    "Outcome": [
+      "error unknown_account: Account \"alice\" was not found.",
+      "status 404 code unknown_account",
+      "why Account \"alice\" was not found.",
+      "what Verify the account login and retry.",
+      "kind not found fields []"
+    ],
+    "Calls": [
+      "GetUserByLogin alice"
+    ]
+  },
+  {
+    "Case": "account lookup fails",
+    "Outcome": [
+      "error lookup enrollment account \"alice\": boom"
+    ],
+    "Calls": [
+      "GetUserByLogin alice"
+    ]
+  },
+  {
+    "Case": "store fails",
+    "Outcome": [
+      "error boom"
+    ],
+    "Calls": [
+      "GetUserByLogin alice",
+      "CreateEnrollment owner=2 hash=64 code=6 machine=devbox account=alice kind=machine requested=12:00:00 expires=12:10:00 ip=192.0.2.1 interval=5"
+    ]
+  },
+  {
+    "Case": "one code collision",
+    "Outcome": [
+      "ok id=7 device=64 expires_in=600 machine=devbox"
+    ],
+    "Calls": [
+      "GetUserByLogin alice",
+      "CreateEnrollment owner=2 hash=64 code=6 machine=devbox account=alice kind=machine requested=12:00:00 expires=12:10:00 ip=192.0.2.1 interval=5",
+      "CreateEnrollment owner=2 hash=64 code=6 machine=devbox account=alice kind=machine requested=12:00:00 expires=12:10:00 ip=192.0.2.1 interval=5"
+    ]
+  },
+  {
+    "Case": "five code collisions",
+    "Outcome": [
+      "error allocate unique enrollment user_code: conflict"
+    ],
+    "Calls": [
+      "GetUserByLogin alice",
+      "CreateEnrollment owner=2 hash=64 code=6 machine=devbox account=alice kind=machine requested=12:00:00 expires=12:10:00 ip=192.0.2.1 interval=5",
+      "CreateEnrollment owner=2 hash=64 code=6 machine=devbox account=alice kind=machine requested=12:00:00 expires=12:10:00 ip=192.0.2.1 interval=5",
+      "CreateEnrollment owner=2 hash=64 code=6 machine=devbox account=alice kind=machine requested=12:00:00 expires=12:10:00 ip=192.0.2.1 interval=5",
+      "CreateEnrollment owner=2 hash=64 code=6 machine=devbox account=alice kind=machine requested=12:00:00 expires=12:10:00 ip=192.0.2.1 interval=5",
+      "CreateEnrollment owner=2 hash=64 code=6 machine=devbox account=alice kind=machine requested=12:00:00 expires=12:10:00 ip=192.0.2.1 interval=5"
+    ]
+  },
+  {
+    "Case": "application",
+    "Outcome": [
+      "ok id=7 device=64 expires_in=600 machine=devbox"
+    ],
+    "Calls": [
+      "GetUserByLogin alice",
+      "CreateEnrollment owner=2 hash=64 code=6 machine=devbox account=alice kind=application requested=12:00:00 expires=12:10:00 ip= interval=5"
+    ]
+  }
+]

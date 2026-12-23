@@ -63,6 +63,9 @@ func (r *UIRepo) FindBrowseInstallation(ctx context.Context, machineID int64, to
 }
 
 func (r *UIRepo) CreateBrowseAction(ctx context.Context, installationID int64, requesterHandle, actionType string, parameters []byte, now time.Time) (int64, error) {
+	if err := domain.CheckGenericActionType(actionType); err != nil {
+		return 0, err
+	}
 	var actionID int64
 	err := r.q(ctx).QueryRow(ctx, `
 		INSERT INTO actions (

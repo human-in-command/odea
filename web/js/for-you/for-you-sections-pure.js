@@ -187,6 +187,7 @@ export function forYouParts(d, done) {
       x.factor_changes || [], x.guide || null,
       (x.decks || []).map((d) => [d.id, d.to_review, d.spaces || [], !!d.all_spaces]),
       (x.permissions || []).map((p) => [permissionSignature(p), p.spaces || [], !!p.all_spaces]),
+      x.launch_consents || [],
       (x.disconnections || []).map((d) => [d.id, d.body, d.reason]),
       (x.project_alerts || []).map((a) => [a.id, a.kind, a.new_version, a.spaces || [], !!a.all_spaces]),
       (x.pending_agent_invites || []).map((i) => [i.id, i.thread_id, i.target_agent_id, i.team_id, i.reason, i.spaces || [], !!i.all_spaces]),

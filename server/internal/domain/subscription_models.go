@@ -35,18 +35,21 @@ type subscriptionModels struct {
 func ShareSubscriptionModels(insts []Installation) []Installation {
 	out := append([]Installation(nil), insts...)
 	docs := make([]map[string]json.RawMessage, len(out))
+	models := make([][]json.RawMessage, len(out))
 	keys := make([]string, len(out))
 	groups := make(map[string]*subscriptionModels)
 	for i, inst := range out {
+		declared := ReadCapabilities(inst.Capabilities)
+		sub := strings.TrimSpace(declared.Subscription)
+		if sub == "" {
+			continue
+		}
+		// The whole document, rewritten below with the lent models.
 		var doc map[string]json.RawMessage
-		var sub string
-		if json.Unmarshal(inst.Capabilities, &doc) != nil || json.Unmarshal(doc["subscription"], &sub) != nil {
+		if json.Unmarshal(inst.Capabilities, &doc) != nil {
 			continue
 		}
-		if sub = strings.TrimSpace(sub); sub == "" {
-			continue
-		}
-		docs[i], keys[i] = doc, strings.ToLower(NormalizeToolAlias(inst.Tool))+"|"+sub
+		docs[i], models[i], keys[i] = doc, declared.Models, strings.ToLower(NormalizeToolAlias(inst.Tool))+"|"+sub
 		if groups[keys[i]] == nil {
 			groups[keys[i]] = &subscriptionModels{byID: make(map[string]modelEntry)}
 		}
@@ -59,7 +62,7 @@ func ShareSubscriptionModels(insts []Installation) []Installation {
 		if g == nil || (inst.MeasuredAt != nil && g.latest.Sub(*inst.MeasuredAt) > sharedModelsMaxAge) {
 			continue
 		}
-		for _, e := range modelEntries(docs[i]["models"]) {
+		for _, e := range modelEntries(models[i]) {
 			if isToolOwnPick(e.id) {
 				continue
 			}
@@ -80,7 +83,7 @@ func ShareSubscriptionModels(insts []Installation) []Installation {
 		}
 		var list []json.RawMessage
 		own := make(map[string]bool)
-		for _, e := range modelEntries(docs[i]["models"]) {
+		for _, e := range modelEntries(models[i]) {
 			own[e.id] = true
 			if lent, ok := g.byID[e.id]; ok && lent.model.notZDR() && !e.model.notZDR() {
 				e.raw = lent.raw
@@ -95,11 +98,11 @@ func ShareSubscriptionModels(insts []Installation) []Installation {
 		if len(list) == 0 {
 			continue
 		}
-		models, err := json.Marshal(list)
+		lent, err := json.Marshal(list)
 		if err != nil {
 			continue
 		}
-		docs[i]["models"] = models
+		docs[i]["models"] = lent
 		if caps, err := json.Marshal(docs[i]); err == nil {
 			out[i].Capabilities = caps
 		}
@@ -107,11 +110,7 @@ func ShareSubscriptionModels(insts []Installation) []Installation {
 	return out
 }
 
-func modelEntries(raw json.RawMessage) []modelEntry {
-	var list []json.RawMessage
-	if json.Unmarshal(raw, &list) != nil {
-		return nil
-	}
+func modelEntries(list []json.RawMessage) []modelEntry {
 	out := make([]modelEntry, 0, len(list))
 	for _, r := range list {
 		if m, ok := parseDeclaredModel(r); ok {

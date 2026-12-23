@@ -2,7 +2,8 @@
 // It parses startup configuration, initializes structured JSON logging,
 // connects PostgreSQL (and Valkey in cluster profile), runs optional
 // migrations, exposes the HTTP /api/v3/ API and/or background worker loop,
-// and shuts down gracefully on SIGINT or SIGTERM.
+// and shuts down gracefully on SIGINT or SIGTERM. "odea-server reencrypt" runs
+// one maintenance pass over the encrypted contents instead (reencrypt.go).
 package main
 
 import (
@@ -65,6 +66,13 @@ func main() {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{
 		Level: slog.LevelInfo,
 	}))
+
+	if len(os.Args) > 1 && os.Args[1] == reencryptCommand {
+		ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+		code := runReencrypt(ctx, os.Args[2:], os.Getenv, logger)
+		stop()
+		os.Exit(code)
+	}
 
 	cfg, err := parseConfig(os.Args[1:], os.Getenv)
 	if err != nil {

@@ -19,6 +19,32 @@ import { api, errorBox, h } from '../core/core.js';
 import { answering, browserSystem, canReconnect, canReturn, newcomer, reconnectSystem, windowsFile } from './machine-connect-pure.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
 
+/** @typedef {import('./machine-connect-pure.js').MachineRow} MachineRow */
+/** @typedef {import('./machine-connect-pure.js').WindowsFile} WindowsFile */
+/** @typedef {import('../../../tests/front/types/api.generated.js').UiInstallationCodeResponse} UiInstallationCodeResponse */
+
+/**
+ * What the panels call: redraw the screen, and reread it.
+ * @typedef {object} ViewLite
+ * @property {() => void} redraw
+ * @property {() => Promise<void> | void} reload
+ */
+/**
+ * What "Connect a machine" needs on top: the machines as the screen read them.
+ * @typedef {ViewLite & {machines: () => MachineRow[]}} View
+ */
+/**
+ * The open panel (see `current`).
+ * @typedef {object} ConnectState
+ * @property {string | null | undefined} machine
+ * @property {{data: UiInstallationCodeResponse, end: number} | null} code
+ * @property {boolean} busy
+ * @property {Parameters<typeof errorBox>[0] | null} error
+ * @property {ViewLite | null} [view]
+ * @property {string | null} [system]
+ * @property {string[]} [before]
+ */
+
 // How often the open panel looks for the machine, and how long an answer may take. It stops
 // with the code (10 min): the beat of the screen then takes over.
 const LOOK_EVERY_MS = 5000;
@@ -29,21 +55,29 @@ const LOOK_TIMEOUT_MS = 4000;
 // already answered). `view`: the view of the panel's last draw — a redraw of the screen draws
 // the panel again with a fresh view, and the code, the countdown and the looks answer to that
 // one, the card on the page, not to the first draw.
+/** @type {ConnectState | null} */
 let current = null;
+/** @type {number | null} */
 let timer = null;
 let lookedAt = 0;
 let looking = false;
 
+/** @param {string | null | undefined} machine */
 const idOf = (machine) => (machine === null ? 'machine-connect'
   : `reconnect-${String(machine).replace(/[^A-Za-z0-9_-]/g, '_')}`);
+/** @param {number} s */
 const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+/** @param {ConnectState | null} s */
 const left = (s) => (s && s.code ? Math.max(0, Math.round((s.code.end - Date.now()) / 1000)) : 0);
 
-function stopTimer() { clearInterval(timer); timer = null; }
+function stopTimer() { if (timer !== null) clearInterval(timer); timer = null; }
 
 function closePanel() { current = null; stopTimer(); }
 
-/** Asks a code (bound to the machine to reconnect), then redraws the panel. */
+/**
+ * Asks a code (bound to the machine to reconnect), then redraws the panel.
+ * @param {ViewLite} view
+ */
 async function prepare(view) {
   const state = current;
   if (!state || state.busy) return;
@@ -80,20 +114,26 @@ function tick() {
   if (seen && !looking && Date.now() - lookedAt >= LOOK_EVERY_MS) look(state);
 }
 
-/** Whether the awaited machine answers: the screen is then reread. */
+/**
+ * Whether the awaited machine answers: the screen is then reread.
+ * @param {ConnectState} state
+ */
 async function look(state) {
   looking = true;
   lookedAt = Date.now();
   try {
     const data = await api('GET', '/api/v3/machines', undefined, { delayMs: LOOK_TIMEOUT_MS });
-    const came = state.machine === null ? newcomer(data.machines, state.before)
-      : answering(data.machines).includes(state.machine);
+    const came = state.machine === null ? newcomer(data.machines, state.before || [])
+      : answering(data.machines).some((m) => m === state.machine);
     if (current === state && came && state.view) await state.view.reload();
   } catch (e) { /* a missed look: the next one starts again */ }
   looking = false;
 }
 
-/** Hands the file to the browser. */
+/**
+ * Hands the file to the browser.
+ * @param {WindowsFile} file
+ */
 function download(file) {
   const url = URL.createObjectURL(new Blob([file.content], { type: 'application/octet-stream' }));
   const a = h('a', { href: url, download: file.name });
@@ -107,21 +147,30 @@ function download(file) {
  * Copying a line: clipboard if the context is secure, else selection + execCommand (http on
  * the LAN), and failing that the selection alone.
  */
+/**
+ * @param {HTMLElement} pre
+ * @param {HTMLElement} status
+ */
 async function copy(pre, status) {
-  const text = pre.textContent;
+  const text = pre.textContent || '';
   try {
     await navigator.clipboard.writeText(text);
     status.textContent = tp('admin.copied');
     return;
   } catch (e) { /* not a secure context: fallback below */ }
   const r = document.createRange(); r.selectNodeContents(pre);
-  const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+  const sel = window.getSelection();
+  if (sel) { sel.removeAllRanges(); sel.addRange(r); }
   let ok = false;
   try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
   status.textContent = ok ? tp('admin.copied') : tp('admin.selected_copy_manually');
 }
 
 /** A line to paste: its title, the line, "Copy". */
+/**
+ * @param {string} title
+ * @param {string} text
+ */
 function commandLine(title, text) {
   const pre = h('pre', { class: 'inst-cmd', text: text });
   const status = h('span', { class: 'faint inst-copie', role: 'status' });
@@ -138,11 +187,20 @@ function commandLine(title, text) {
  * The gesture of `system` (null: not known, one line per family), once the code arrived.
  * `name`: what the file of a Windows machine is called after.
  */
+/**
+ * @param {string | null | undefined} system
+ * @param {string | undefined} name
+ * @param {UiInstallationCodeResponse} data
+ */
 function gesture(system, name, data) {
+  /** @param {string} key */
   const step = (key) => h('p', { class: 'mc-reconnect-step', text: tp(key) });
-  const { unix, windows } = data.commands;
+  /** @type {Record<string, string>} */
+  const commands = data.commands || {};
+  const unix = commands.unix;
+  const windows = commands.windows;
   if (system === 'windows') {
-    const file = windowsFile(name, windows);
+    const file = windowsFile(name || '', windows);
     const line = [step('reconnect.step_powershell'), commandLine('PowerShell', windows)];
     if (!file) return line;
     return [step('reconnect.step_file'),
@@ -160,6 +218,12 @@ function gesture(system, name, data) {
  * The foot of a panel: how long the code still lives (or a new one), then "Close".
  * `waiting`: says also that the machine is awaited.
  */
+/**
+ * @param {ConnectState} state
+ * @param {ViewLite} view
+ * @param {boolean} [waiting]
+ * @param {boolean} [closable]
+ */
 function panelActions(state, view, waiting = false, closable = true) {
   return h('div', { class: 'actions inst-actions' },
     state.code && waiting ? h('span', { class: 'faint', role: 'status', text: tp('reconnect.waiting') }) : null,
@@ -169,6 +233,7 @@ function panelActions(state, view, waiting = false, closable = true) {
     closable ? closeButton(view) : null);
 }
 
+/** @param {ViewLite} view */
 function closeButton(view) {
   return h('button', { class: 'btn small', type: 'button', text: tp('common.close'),
     onclick: () => { closePanel(); view.redraw(); } });
@@ -181,6 +246,7 @@ const SYSTEMS = { windows: 'Windows', macos: 'Mac', linux: 'Linux' };
  * The button "Connect a machine". `view`: `{redraw, reload, machines}`, what draws the
  * screen again as read, rereads it, and says the machines it read.
  */
+/** @param {View} view */
 export function connectButton(view) {
   const open = !!current && current.machine === null;
   return h('button', { class: 'btn primary', type: 'button', text: tp('connect.button'),
@@ -197,17 +263,22 @@ export function connectButton(view) {
 }
 
 /** The panel of "Connect a machine"; null when closed. `nTools(p)`: the tools of a machine. */
+/**
+ * @param {View} view
+ * @param {(p: MachineRow) => number} nTools
+ */
 export function connectPanel(view, nTools) {
   const state = current;
   if (!state || state.machine !== null) return null;
   state.view = view;
+  /** @param {unknown[]} content */
   const box = (...content) => h('section', { class: 'card mc-reconnect mc-connect', id: idOf(null),
     'aria-label': tp('connect.button') }, content);
   if (state.system === 'phone') {
     return box(h('p', null, h('b', { text: tp('connect.phone') })),
       commandLine(tp('connect.address'), location.origin), h('div', { class: 'actions inst-actions' }, closeButton(view)));
   }
-  const came = newcomer(view.machines(), state.before);
+  const came = newcomer(view.machines(), state.before || []);
   if (came) {
     state.code = null;
     stopTimer();
@@ -219,6 +290,11 @@ export function connectPanel(view, nTools) {
 }
 
 /** The systems switch, the gesture and the foot of the open "Connect a machine" panel. */
+/**
+ * @param {ConnectState} state
+ * @param {ViewLite} view
+ * @param {boolean} closable
+ */
 function connectSteps(state, view, closable) {
   return [
     h('div', { class: 'mc-connect-systems', role: 'group', 'aria-label': tp('connect.which') },
@@ -237,6 +313,7 @@ function connectSteps(state, view, closable) {
  * screen redraws; `view`: `{redraw, reload}`. Call `stopConnect` when the screen no longer
  * shows it.
  */
+/** @param {ViewLite} view */
 export function connectInline(view) {
   if (!current || current.machine !== null) {
     closePanel();
@@ -260,6 +337,10 @@ export const stopConnect = closePanel;
  * The button "Reconnect" of a card; null for a machine that answers, or that is someone
  * else's. `view`: `{redraw, reload}`, what draws the screen again as read, and rereads it.
  */
+/**
+ * @param {MachineRow} p
+ * @param {ViewLite} view
+ */
 export function reconnectButton(p, view) {
   if (!canReconnect(p)) return null;
   const open = !!current && current.machine === p.machine;
@@ -270,6 +351,10 @@ export function reconnectButton(p, view) {
 }
 
 /** Opens the panel of "Reconnect" of a machine, or closes it. */
+/**
+ * @param {MachineRow} p
+ * @param {ViewLite} view
+ */
 export function toggleReconnect(p, view) {
   const open = !!current && current.machine === p.machine;
   closePanel();
@@ -281,11 +366,16 @@ export function toggleReconnect(p, view) {
 }
 
 /** Whether the panel of "Connect a machine" is open. */
+/** @returns {boolean} */
 const connecting = () => !!current && current.machine === null;
 
 /**
  * "Reconnect" next to a retired machine: `{button, panel}`, each null without one. `m`: the
  * machine as the administration serves it.
+ */
+/**
+ * @param {MachineRow & {name?: string}} m
+ * @param {ViewLite} view
  */
 export function returnControl(m, view) {
   if (!canReturn(m)) return { button: null, panel: null };
@@ -294,12 +384,17 @@ export function returnControl(m, view) {
 }
 
 /** The panel of the card whose "Reconnect" is open; null on the others. */
+/**
+ * @param {MachineRow} p
+ * @param {ViewLite} view
+ */
 export function reconnectPanel(p, view) {
   const state = current;
   if (!state || state.machine !== p.machine) return null;
   state.view = view;
   const back = !!(p.connector && p.connector.alive);
   if (back) { state.code = null; stopTimer(); }
+  /** @param {unknown[]} content */
   const box = (...content) => h('section', { class: 'mc-reconnect', id: idOf(p.machine),
     'aria-label': tp('reconnect.button_aria', { machine: p.machine }) }, content);
   if (back) {

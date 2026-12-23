@@ -16,6 +16,7 @@ import (
 type Deps struct {
 	Version           string
 	Commit            string
+	UnknownMigrations []string
 	Clock             ports.Clock
 	Logger            *slog.Logger
 	Metrics           *httpx.Metrics
@@ -52,6 +53,7 @@ func Register(mux *http.ServeMux, deps Deps) {
 	// Setup and human UI login
 	mux.HandleFunc("POST /api/v3/ui/setup", h.handleUISetup)
 	mux.HandleFunc("POST /api/v3/ui/login", h.handleUILogin)
+	mux.HandleFunc("POST /api/v3/ui/account/code", h.handleUIChangeCode)
 
 	// Caller identity
 	mux.HandleFunc("GET /api/v3/me", h.handleGetMe)

@@ -28,7 +28,7 @@ import { choiceHolder, screenBlock } from './decks-screen-work.js';
  *   panelOf: (id: number) => number, draw: (force?: boolean) => void, state: DeckState,
  *   center: HTMLElement, ids: () => number[], stack: HTMLElement,
  *   block: (id: number | null) => ScreenBlock | null, canWrite: () => boolean,
- *   syncLiveDrafts: () => void, tid: number, words: () => DeckWords, read: () => Promise<void>,
+ *   syncLiveDrafts: () => void, tid: number, docId: number, words: () => DeckWords, read: () => Promise<void>,
  * }} DecideContext
  */
 
@@ -118,11 +118,11 @@ function createDecisionFocus({ state, ids }) {
  * @param {DecideContext} ctx
  */
 export function createDeckDecide({
-  signal, setCurrent, panelOf, draw, state, center, ids, stack, block, canWrite, syncLiveDrafts, tid, words,
+  signal, setCurrent, panelOf, draw, state, center, ids, stack, block, canWrite, syncLiveDrafts, tid, docId, words,
   read,
 }) {
   const ctx = {
-    signal, setCurrent, panelOf, draw, state, center, ids, stack, block, canWrite, syncLiveDrafts, tid, words,
+    signal, setCurrent, panelOf, draw, state, center, ids, stack, block, canWrite, syncLiveDrafts, tid, docId, words,
     read,
   };
   const { choose, go, nextOrEnd, turnCard, doLater } = createCardMoves(ctx);
@@ -204,5 +204,34 @@ export function createDeckDecide({
     draw();
   }
 
-  return { doSignal, choose, go, turnCard, doLater, decide };
+  /**
+   * Sets several panels in one call, all or none ("Follow the recommendations"). Nothing is
+   * sent to the author before "Send".
+   */
+  async function decideMany(/** @type {{ block_id: number, status: string, version: number | undefined }[]} */ verdicts) {
+    if (!verdicts.length || !canWrite() || verdicts.some((v) => state.sending.has(v.block_id))) return;
+    syncLiveDrafts();
+    for (const v of verdicts) { state.sending.add(v.block_id); state.notes.delete(v.block_id); }
+    draw();
+    const settle = () => { for (const v of verdicts) state.sending.delete(v.block_id); };
+    try {
+      /** @type {Reply<'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/verdicts'>} */
+      const r = await api('POST', `/api/v3/ui/threads/${tid}/decks/${docId}/verdicts`, { verdicts });
+      settle();
+      for (const x of (r && r.blocks) || []) {
+        state.blocks = replaceBlock(state.blocks, mergeBlockUpdate(block(x.id), screenBlock(x), { preserveProposals: true }));
+        state.later.delete(x.id);
+      }
+      state.silentChoices = (state.silentChoices || 0) + verdicts.length;
+      draw();
+    } catch (err) {
+      const e = /** @type {Failure} */ (err);
+      settle();
+      doSignal(archivedDocumentMessage(e, words()) || (e.body && e.body.why) || e.message || tp('te.status_failed'));
+      draw();
+      read();
+    }
+  }
+
+  return { doSignal, choose, go, turnCard, doLater, decide, decideMany };
 }

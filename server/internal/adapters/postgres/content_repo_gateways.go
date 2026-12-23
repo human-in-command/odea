@@ -5,7 +5,6 @@ package postgres
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"github.com/jackc/pgx/v5"
@@ -200,16 +199,9 @@ func (r *ContentRepo) RearmGateway(ctx context.Context, threadID, gwID int64, ne
 	return r.GetGatewayByID(ctx, gwID)
 }
 
-func (r *ContentRepo) ListGatewayMessages(ctx context.Context, threadID int64, sinceMsgID *int64, afterID int64, limit int) ([]contentports.GatewayMessageRow, error) {
-	q := QuerierFromContext(ctx, r.pool)
-	if limit <= 0 {
-		limit = apiv3.PageLimitDefault
-	}
-	minID := afterID
-	if sinceMsgID != nil && *sinceMsgID > minID {
-		minID = *sinceMsgID
-	}
-	rows, err := q.Query(ctx, `
+// listGatewayMessagesSQL takes the thread, the ID to read after, the page size and
+// the last message before the guest's entry, null when the guest has the history.
+const listGatewayMessagesSQL = `
 		SELECT
 			msg.id, msg.kind, msg.content, msg.created_at,
 			COALESCE(a.agent_type, ''),
@@ -236,19 +228,54 @@ func (r *ContentRepo) ListGatewayMessages(ctx context.Context, threadID int64, s
 			END,
 			COALESCE(msg.event, ''),
 			msg.event_data,
-			COALESCE(msg.caused_by_agent, 0)
+			COALESCE(msg.caused_by_agent, 0),
+			COALESCE(msg.author_agent, 0),
+			msg.viewing_doc,
+			COALESCE(file.name, ''),
+			reply.id,
+			COALESCE(reply.kind, ''),
+			COALESCE(reply.event, ''),
+			reply.event_data
 		FROM messages msg
 		LEFT JOIN agents a ON a.id = msg.author_agent
 		LEFT JOIN machines m ON m.id = a.machine_id
 		LEFT JOIN sessions s ON s.id = msg.author_session
 		LEFT JOIN gateways gw ON gw.agent_id = msg.author_agent AND gw.thread_id = msg.thread_id
+		LEFT JOIN LATERAL (
+			SELECT att.name
+			FROM (
+				SELECT mf.attachment_id, mf.position FROM message_files mf WHERE mf.message_id = msg.id
+				UNION ALL
+				SELECT a.id, 1000000 FROM attachments a WHERE a.message_id = msg.id
+			) src
+			JOIN attachments att ON att.id = src.attachment_id
+			WHERE att.thread_id = msg.thread_id AND att.archived_at IS NULL
+			ORDER BY src.position, att.id
+			LIMIT 1
+		) file ON TRUE
+		LEFT JOIN messages reply ON reply.id = msg.reply_to
+			AND reply.thread_id = msg.thread_id
+			AND reply.deleted_at IS NULL
+			AND reply.archived_at IS NULL
+			AND ($4::bigint IS NULL OR reply.id > $4)
 		WHERE msg.thread_id = $1
 		  AND msg.deleted_at IS NULL
 		  AND msg.archived_at IS NULL
 		  AND msg.id > $2
 		ORDER BY msg.id ASC
 		LIMIT $3
-	`, threadID, minID, limit)
+`
+
+func (r *ContentRepo) ListGatewayMessages(ctx context.Context, threadID int64, sinceMsgID *int64, afterID int64, limit int) ([]contentports.GatewayMessageRow, error) {
+	q := QuerierFromContext(ctx, r.pool)
+	if limit <= 0 {
+		limit = apiv3.PageLimitDefault
+	}
+	minID := afterID
+	if sinceMsgID != nil && *sinceMsgID > minID {
+		minID = *sinceMsgID
+	}
+	rows, err := q.Query(ctx, listGatewayMessagesSQL, threadID, minID, limit, sinceMsgID)
 	if err != nil {
 		return nil, fmt.Errorf("list gateway messages for thread %d: %w", threadID, err)
 	}
@@ -259,39 +286,10 @@ func (r *ContentRepo) ListGatewayMessages(ctx context.Context, threadID int64, s
 		sysBatch []systemMessageToSanitize
 	)
 	for rows.Next() {
-		var (
-			row           contentports.GatewayMessageRow
-			agentType     string
-			sessRole      string
-			evtRaw        []byte
-			causedByAgent int64
-		)
-		if err := rows.Scan(
-			&row.Message.ID,
-			&row.Message.Kind,
-			&row.Message.Content,
-			&row.Message.CreatedAt,
-			&agentType,
-			&sessRole,
-			&row.Message.Author,
-			&row.Message.AuthorKind,
-			&row.Message.AuthorHandle,
-			&row.Event,
-			&evtRaw,
-			&causedByAgent,
-		); err != nil {
+		row, evtRaw, causedByAgent, err := scanGatewayMessage(rows)
+		if err != nil {
 			rows.Close()
-			return nil, fmt.Errorf("scan gateway message: %w", err)
-		}
-		if len(evtRaw) > 0 {
-			var parsed map[string]any
-			if err := json.Unmarshal(evtRaw, &parsed); err == nil {
-				row.EventData = parsed
-			}
-		}
-		if row.Message.AuthorKind == "agent" {
-			name := domain.GuestAgentName(sessRole, agentType)
-			row.Message.Author, row.Message.AuthorHandle = name, name
+			return nil, err
 		}
 		idx := len(out)
 		out = append(out, row)
@@ -317,6 +315,56 @@ func (r *ContentRepo) ListGatewayMessages(ctx context.Context, threadID int64, s
 		}
 	}
 	return out, nil
+}
+
+// scanGatewayMessage reads one row of listGatewayMessagesSQL, with the raw event
+// data and the causing agent the system line rewriting needs.
+func scanGatewayMessage(rows pgx.Rows) (contentports.GatewayMessageRow, []byte, int64, error) {
+	var (
+		row           contentports.GatewayMessageRow
+		agentType     string
+		sessRole      string
+		evtRaw        []byte
+		causedByAgent int64
+		replyID       *int64
+		replyKind     string
+		replyEvent    string
+		replyEvtRaw   []byte
+	)
+	if err := rows.Scan(
+		&row.Message.ID,
+		&row.Message.Kind,
+		&row.Message.Content,
+		&row.Message.CreatedAt,
+		&agentType,
+		&sessRole,
+		&row.Message.Author,
+		&row.Message.AuthorKind,
+		&row.Message.AuthorHandle,
+		&row.Event,
+		&evtRaw,
+		&causedByAgent,
+		&row.AuthorAgentID,
+		&row.ViewingDoc,
+		&row.AttachmentName,
+		&replyID,
+		&replyKind,
+		&replyEvent,
+		&replyEvtRaw,
+	); err != nil {
+		return contentports.GatewayMessageRow{}, nil, 0, fmt.Errorf("scan gateway message: %w", err)
+	}
+	row.EventData = evtRaw
+	if replyID != nil {
+		row.ReplyTarget = &contentports.GatewayReplyTarget{
+			ID: *replyID, Kind: replyKind, Event: replyEvent, EventData: replyEvtRaw,
+		}
+	}
+	if row.Message.AuthorKind == "agent" {
+		name := domain.GuestAgentName(sessRole, agentType)
+		row.Message.Author, row.Message.AuthorHandle = name, name
+	}
+	return row, evtRaw, causedByAgent, nil
 }
 
 type gatewayRowScanner interface {

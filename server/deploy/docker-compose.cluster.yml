@@ -28,6 +28,7 @@ x-odea-common: &odea-common
     # required across all API/worker nodes so secrets and signed URLs survive restarts.
     ODEA_SECRET_KEY: ${ODEA_SECRET_KEY:-}
     ODEA_SECRET_KEY_ID: ${ODEA_SECRET_KEY_ID:-v1}
+    ODEA_SECRET_FORMER_KEYS: ${ODEA_SECRET_FORMER_KEYS:-}
 
 services:
   postgres:

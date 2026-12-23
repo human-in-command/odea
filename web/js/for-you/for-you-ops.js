@@ -9,7 +9,7 @@
  */
 
 import { $, $$, sessionAddress, ago, api, appendAll, clear, errorBox, fmtHM, h, navigate,
-  humanAgent, doSessionName, statePill, span } from '../core/core.js';
+  humanAgent, doSessionName, statePill, span, toolName } from '../core/core.js';
 import { PROGRESS_CHECK } from '../composer/shortcuts-pure.js';
 import { gauge } from '../participants/participants.js';
 import { ALERT_THRESHOLD } from '../sessions/sessions-pure.js';
@@ -19,6 +19,7 @@ import { reconnectState, reconnectPaintKey } from './for-you-pure.js';
 import { isRequest, minutesLeft, threadInstruction } from '../threads/permission-pure.js';
 import { requestActions } from '../threads/thread-permission.js';
 import { t } from '../i18n/i18n.js';
+import { launchConsentBlock } from '../machines/launch-consent.js';
 import { ptState, forYouSpaceBadge, forYouCorner, measuredSessionName } from './for-you-shared.js';
 
 // -- follow up on silent sessions ----------------------------------------------------------
@@ -218,6 +219,25 @@ export function ptPermissions(list) {
       h('div', { class: 'pt-compact-actions' },
         h('button', { class: 'link', type: 'button', text: tp('pt.seen'), onclick: seen })),
       stat));
+  }
+  return box;
+}
+
+// -- consent a tool waits for before its launch --------------------------------------------
+
+/** One card per machine and tool; only the machine's owner is sent them.
+ * @param {import('../../../tests/front/types/api.generated.js').Apiv3LaunchConsentCard[]} list */
+export function ptLaunchConsents(list) {
+  const box = h('div', { class: 'pt-compactions pt-consents' },
+    h('div', { class: 'section-title' }, h('span', { text: tp('consent.title') }),
+      h('span', { class: 'sub', text: tn('pt.n_machines', new Set(list.map((c) => c.machine_id)).size) })));
+  for (const c of list) {
+    const name = toolName(c.tool);
+    box.appendChild(h('div', { class: 'card pt-compact pt-consent', dataset: { consent: `${c.machine_id}|${c.tool}` } },
+      h('div', { class: 'pt-compact-head' },
+        h('span', { class: 'pt-compact-name', text: tp('pt.tool_on_machine', { outil: name, machine: c.machine }) })),
+      launchConsentBlock({ machineId: c.machine_id, machine: c.machine, toolId: c.tool, tool: name,
+        kind: c.kind, request: c.request, mine: true }, () => /** @type {any} */ (ptState.callbacks).refreshForYou('geste'))));
   }
   return box;
 }

@@ -5,13 +5,15 @@
  * that wakes the block's author alone.
  *
  * Desktop: on the left the summary (decided / total, counters) and the contents by section;
- * in the center the blocks, two neighboring attachments side by side; on the right the
- * document discussion and the composer. Shortcuts R, F, E, space (later), J / K, C, told by
+ * in the center the blocks, two neighboring attachments side by side; on the right, from
+ * 1200 px, the answer (below the content on narrower screens): question, choices, remark and
+ * one "Send". Shortcuts R, F, E, space (later), J / K, C, told by
  * the "?" button. Phones: one card per screen; a swipe turns to the next or previous one,
  * the buttons at the thumb decide.
  *
  * A text block starting with a Markdown title is a section heading, without buttons (until
- * sections exist). The status leaves with the version read: a 409 `version_perimee` rereads
+ * sections exist). Three panels or more in a row with the same choices are one table
+ * (decks-screen-table.js). The status leaves with the version read: a 409 `version_perimee` rereads
  * the block and says why, without losing anything (the remark in progress stays in its
  * input). Pure rules: decks-pure.js. Colors: Halo theme variables (odea.css).
  *
@@ -97,7 +99,7 @@
  *
  * The remarks of the round (those not yet carried into a feedback) are the server's list
  * (`pending_remark_ids`, `pending_remarks` in the deck detail): the drafts they show and the
- * review bar's count come from it, and a gesture by a human of the deck closes the round.
+ * count on "Send" come from it, and a gesture by a human of the deck closes the round.
  */
 
 import { createRemarkSend } from './decks-remark-send.js';
@@ -119,8 +121,10 @@ import { createDeckLeft } from './decks-screen-left.js';
 import { createDeckDraw } from './decks-screen-draw.js';
 import { createDeckActions } from './decks-screen-actions.js';
 import { createDeckReview } from './decks-screen-review.js';
+import { createDeckAnswer } from './decks-screen-answer.js';
 import { createDeckRead } from './decks-screen-read.js';
 import { createDeckNav } from './decks-screen-nav.js';
+import { createDeckTable } from './decks-screen-table.js';
 
 /** @typedef {import('./decks-screen-work.js').DeckLocal} DeckLocal */
 
@@ -146,7 +150,7 @@ export function mountWork(/** @type {HTMLElement} */ hostName, /** @type {MountO
   // filter changes, and stays on the right if hidden).
   const state = createWorkState();
   // the mutable locals shared by the functions below
-  const local = /** @type {DeckLocal} */ ({ threadState: thread && thread.state ? thread.state : null, reviewGenInput: null, reviewMore: false, actionsSig: '', tracking: 0, upToTargeted: 0 });
+  const local = /** @type {DeckLocal} */ ({ threadState: thread && thread.state ? thread.state : null, actionsSig: '', tracking: 0, upToTargeted: 0 });
   const { openThread, isPastRound, canWrite, readOnlyCauseFor, readOnlyReasonFor, canFile, canCorrect, decidable } = createWorkGuards(state, local);
   const brs = pageDrafts();
 
@@ -156,11 +160,11 @@ export function mountWork(/** @type {HTMLElement} */ hostName, /** @type {MountO
   const dom = buildWorkDom(hostName, state, withoutBack, bar, { backB, onTitle, title, sizeBar, bDiff, docActions, corner }, {
     onTogglePin: () => togglePin(),
   });
-  const { onBackGesture, syncBack, back, afterBack, quit, closeLeave } = createDeckNav({
-    state, openSheet: (...a) => openSheet(...a), setReviewMore: (...a) => setReviewMore(...a), local, leaveScreen, brs, docId, box: dom.box, withoutBack, backB,
+  const { onBackGesture, syncBack, back, quit, closeLeave } = createDeckNav({
+    state, openSheet: (...a) => openSheet(...a), leaveScreen, brs, docId, box: dom.box, withoutBack, backB,
   });
   const { visible, ids, aShow, drawBack, block, panelOf, isNatureReading, modeDoc, laidOut, boardCols, words, choice, grid, updateHelp, setCurrent, signalDoc, read, readingNote, setBanner } = createDeckRead({
-    state, backLine: dom.backLine, draw: (...a) => draw(...a), right: dom.right, sheet: dom.sheet, mSom: dom.mSom, help, SHORTCUTS, tid, docId, onDocument, visitLine: dom.visitLine, hostName, lineState: dom.lineState, drawRoundTabs: () => drawRoundTabs(), drawActions: () => drawActions(), drawReviewBar: () => drawReviewBar(), readOnlyReasonFor, docBanner: dom.docBanner, local, reopenThread: (...a) => reopenThread(...a), archiveAction: (...a) => archiveAction(...a), listAction: (...a) => listAction(...a), detachAction: (...a) => detachAction(...a),
+    state, backLine: dom.backLine, draw: (...a) => draw(...a), right: dom.right, sheet: dom.sheet, mSom: dom.mSom, help, SHORTCUTS, tid, docId, onDocument, visitLine: dom.visitLine, hostName, lineState: dom.lineState, drawRoundTabs: () => drawRoundTabs(), drawActions: () => drawActions(), drawAnswer: () => drawAnswer(), readOnlyReasonFor, docBanner: dom.docBanner, local, reopenThread: (...a) => reopenThread(...a), archiveAction: (...a) => archiveAction(...a), listAction: (...a) => listAction(...a), detachAction: (...a) => detachAction(...a),
   });
   const { openWindow, closeWindow, sectionDialog, moveDialog, file, agentDialog, correctDialog, propositionDialog } = createDeckDialogs({
     state, tid, docId, win: dom.win, canWrite, canFile, canCorrect, block, words, draw: (...a) => draw(...a), read, showBlock: (id) => showBlock(id), doSignal: (...a) => doSignal(...a),
@@ -168,14 +172,14 @@ export function mountWork(/** @type {HTMLElement} */ hostName, /** @type {MountO
   const { chooseFiles, addFiles, closeRepo, canEscapeUpload, placeTray, stopUpload } = createUploadTray({
     state, tid, docId, hostName, frameCenter: dom.frameCenter, center: dom.center, box: dom.box, tray: dom.tray, veil: dom.veil, entry: dom.entry, canWrite, draw: (...a) => draw(...a), choose: (...a) => choose(...a), read,
   });
-  const { drawRoundTabs, setReviewMore, reopenThread, drawReviewBar, destroyReviewMenu } = createDeckReview({
-    state, roundTabsEl: dom.roundTabsEl, isPastRound, read, local, reviewBarEl: dom.reviewBarEl, syncBack, brs, docId, tid, thread, onThread, lineState: dom.lineState, setBanner, drawActions: () => drawActions(), draw: (...a) => draw(...a), actionError: (...a) => actionError(...a), canWrite, readOnlyReasonFor, openThread, archiveAction: (...a) => archiveAction(...a), listAction: (...a) => listAction(...a), choice, isNatureReading, words, exitPast: (...a) => exitPast(...a),
+  const { drawRoundTabs, reopenThread } = createDeckReview({
+    state, roundTabsEl: dom.roundTabsEl, isPastRound, read, local, tid, thread, onThread, lineState: dom.lineState, setBanner, drawActions: () => drawActions(), draw: (...a) => draw(...a), actionError: (...a) => actionError(...a),
   });
   const { detachAction, actionError, archiveAction, togglePin, listAction, exitPast, reclassify, updateNext, goNext, confirmArchiver, drawActions } = createDeckActions({
-    tid, docId, state, back, read, words, lineState: dom.lineState, setBanner, signalDoc, draw: (...a) => draw(...a), drawMenu: () => drawMenu(), local, brs, sendRemark: (...a) => sendRemark(...a), afterBack, box: dom.box, canWrite, pinB: dom.pinB, docActions,
+    tid, docId, state, back, read, words, lineState: dom.lineState, setBanner, signalDoc, draw: (...a) => draw(...a), drawMenu: () => drawMenu(), local, brs, sendRemark: (...a) => sendRemark(...a), box: dom.box, canWrite, pinB: dom.pinB, docActions,
   });
   const { syncLiveDrafts, renders, renderedText, draw, banner, draftBanner, drawMenu, pill } = createDeckDraw({
-    local, isPastRound, state, modeDoc, boardCols, laidOut, choice, brs, left: dom.left, center: dom.center, stack: dom.stack, actionsM: dom.actionsM, mSom: dom.mSom, bModal: dom.bModal, hostName, composition: dom.composition, docId, signalDoc, drawActions, drawReviewBar, grid, visible, drawBack, updateHelp, drawLeft: () => drawLeft(), drawCenter: (...a) => drawCenter(...a), drawMobile: (...a) => drawMobile(...a), paintCardPassages: (...a) => paintCardPassages(...a), drawRemarks: () => drawRemarks(), title, onTitle, words, thread, toggle, mToggle, colsBar, sizeBar, bDiff, isNatureReading, seg, aShow, segG, choose: (...a) => choose(...a), openSheet: (...a) => openSheet(...a), focusInput: () => focusInput(), bMenu, menu, menuCtrl, read, canWrite, chooseFiles, detachAction, confirmArchiver, canFile, sectionDialog, openThread, togglePin, listAction, goNext, reclassify,
+    local, isPastRound, state, modeDoc, boardCols, laidOut, choice, brs, left: dom.left, center: dom.center, stack: dom.stack, actionsM: dom.actionsM, mSom: dom.mSom, bModal: dom.bModal, hostName, composition: dom.composition, docId, signalDoc, drawActions, drawAnswer: () => drawAnswer(), grid, visible, drawBack, updateHelp, drawLeft: () => drawLeft(), drawCenter: (...a) => drawCenter(...a), drawMobile: (...a) => drawMobile(...a), paintCardPassages: (...a) => paintCardPassages(...a), drawRemarks: () => drawRemarks(), title, onTitle, words, thread, toggle, mToggle, colsBar, sizeBar, bDiff, isNatureReading, seg, aShow, segG, choose: (...a) => choose(...a), openSheet: (...a) => openSheet(...a), focusInput: () => focusInput(), bMenu, menu, menuCtrl, read, canWrite, chooseFiles, detachAction, confirmArchiver, canFile, sectionDialog, openThread, togglePin, listAction, goNext, reclassify,
   });
   const { drawLeft } = createDeckLeft({
     visible, hostName, left: dom.left, docId, words, state, brs, choose: (...a) => choose(...a), grid, choice, pill, showBlock: (...a) => showBlock(...a), canFile, file, doSignal: (...a) => doSignal(...a),
@@ -196,7 +200,10 @@ export function mountWork(/** @type {HTMLElement} */ hostName, /** @type {MountO
   });
   bindSelectionBar(dom, state, { showBar, commentPassage });
   const { drawCenter, header, chooseHeader, sectionAttachment, sectionBody, blockActions, propositionsMark, previousVerdictAndDiff, versionsButton, historyDialog, videoWorkshop } = createDeckCardHead({
-    boardCols, center: dom.center, state, words, isNatureReading, seg, banner, draftBanner, laidOut, card: (...a) => card(...a), renderBlockModal, readOnlyReasonFor, brs, openBlockModal, focusInput: () => focusInput(), renderedText, draw, openSheet, renders, tid, canFile, moveDialog, canCorrect, correctDialog, propositionDialog, block, openWindow, closeWindow, canWrite, panelOf, decide: (...a) => decide(...a), sendRemark,
+    boardCols, center: dom.center, state, words, isNatureReading, seg, banner, draftBanner, laidOut, card: (...a) => card(...a), renderBlockModal, readOnlyReasonFor, brs, openBlockModal, focusInput: () => focusInput(), renderedText, draw, openSheet, renders, tid, canFile, moveDialog, canCorrect, correctDialog, propositionDialog, block, openWindow, closeWindow, canWrite, panelOf, decide: (...a) => decide(...a), sendRemark, drawTable: (...a) => drawTable(...a),
+  });
+  const { drawTable } = createDeckTable({
+    state, brs, choose: (...a) => choose(...a), decide: (...a) => decide(...a), decideMany: (...a) => decideMany(...a), openBlockModal, readOnlyReasonFor, propositionsMark,
   });
   const { blockBody, card, note, decision } = createDeckCard({
     sectionBody, renderedText, tid, state, videoWorkshop, renders, isNatureReading, pill, previousVerdictAndDiff, versionsButton, blockActions, openPassageDiscussion, choose: (...a) => choose(...a), brs, passageQuote, openBlockModal, draw, canWrite, pendingPassage, sendRemark, showRefusal, readOnlyReasonFor, grid, center: dom.center, openSheet, focusInput: () => focusInput(), decide: (...a) => decide(...a),
@@ -204,16 +211,19 @@ export function mountWork(/** @type {HTMLElement} */ hostName, /** @type {MountO
   const { drawRemarks, focusInput } = createDeckRemarks({
     state, sheet: dom.sheet, openSheet, headRem: dom.headRem, listRem: dom.listRem, composition: dom.composition, right: dom.right, block, canWrite, words, blockLink, passageQuote, readingNote, blockChip, pendingPassage, brs, docId, draw, tid, read, sendRemark, showRefusal,
   });
-  const { doSignal, choose, go, turnCard, doLater, decide } = createDeckDecide({
-    signal: dom.signal, setCurrent, panelOf, draw, state, center: dom.center, ids, stack: dom.stack, block, canWrite, syncLiveDrafts, tid, words, read,
+  const { doSignal, choose, go, turnCard, doLater, decide, decideMany } = createDeckDecide({
+    signal: dom.signal, setCurrent, panelOf, draw, state, center: dom.center, ids, stack: dom.stack, block, canWrite, syncLiveDrafts, tid, docId, words, read,
+  });
+  const { drawAnswer } = createDeckAnswer({
+    state, local, answerEl: dom.answerEl, center: dom.center, tid, docId, brs, isPastRound, canWrite, readOnlyReasonFor, openThread, reopenThread, read, archiveAction, listAction, choice, isNatureReading, words, block, choose, decide, exitPast,
   });
   const { takeKey, setMode, resize, announceVisit } = createDeckKeys({
-    state, visible, openBlockModal, draw, hostName, drawMenu, setReviewMore, openSheet, canEscapeUpload, closeRepo, quit, grid, gridGroups, viewsColumns, choose, openInList, block, isNatureReading, decide, doLater, go, setView, commentCurrentCardSelection, canWrite, drawRemarks, focusInput, bar, placeTray, showBar, tid, docId, signalDoc, drawActions, visitLine: dom.visitLine,
+    state, visible, openBlockModal, draw, hostName, drawMenu, openSheet, canEscapeUpload, closeRepo, quit, grid, gridGroups, viewsColumns, choose, openInList, block, isNatureReading, decide, doLater, go, setView, commentCurrentCardSelection, canWrite, drawRemarks, focusInput, bar, placeTray, showBar, tid, docId, signalDoc, drawActions, visitLine: dom.visitLine,
   });
 
   return startWorkSession(hostName, state, bar, {
     setMode, placeTray, resize, updateHelp, setBanner, read, announceVisit, updateNext, takeKey,
-    onBackGesture, stopUpload, destroyTop, destroyReviewMenu, destroySheet,
+    onBackGesture, stopUpload, destroyTop, destroySheet,
     closeWindow, closeBlockModal, closeLeave, stopCardPassages,
   });
 }

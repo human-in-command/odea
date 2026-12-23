@@ -1,0 +1,76 @@
+/* The answer to a deck (decks-screen-answer.js): the look of the "For you" card. Below the
+   content by default, a column beside it from 1200 px. Gold (--humain) is only what the
+   human has chosen or written and not sent yet. */
+.trv-main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.trv-answer { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0;
+  padding: 10px 16px max(10px, env(safe-area-inset-bottom)); background: var(--panel);
+  border-top: 1px solid rgba(var(--accent-rgb),.4); }
+.trv-answer[hidden] { display: none; }
+.trv-ans-q { flex: 1 1 100%; margin: 0; font-size: 15px; font-weight: 650; line-height: 1.35; letter-spacing: -.015em;
+  color: var(--text-strong); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+/* below the content, the choices are those of the panel itself */
+.trv-ans-panel, .trv-ans-choices, .trv-ans-outcome, .trv-answer .trv-review-meta { display: none; }
+.trv-ans-text { flex: 1 1 240px; min-width: 0; min-height: 44px; max-height: 30dvh; resize: vertical; padding: 10px 12px;
+  border-radius: 15px; border: 1px solid var(--ligne-forte); background: var(--panel-2); color: var(--text);
+  font: inherit; font-size: 14.5px; line-height: 1.4; }
+.trv-ans-text:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.trv-ans-text.mine { border-color: var(--humain); box-shadow: inset 0 0 0 1px var(--humain); }
+.trv-ans-send { min-height: 44px; border-radius: 999px; padding: 0 22px; }
+.trv-ans-discuss { font-size: 13px; color: var(--accent); }
+.trv-ans-discuss:hover { text-decoration: underline; }
+.trv-answer .trv-review-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.trv-answer .trv-review-ro-reason { font-size: 13px; color: var(--muted); }
+.trv[data-mode="bureau"] .trv-answer .trv-review-meta { display: flex; flex: 0 1 160px; }
+.trv[data-mode="mobile"] .trv-ans-text { flex-basis: 160px; height: 44px; resize: none; font-size: 16px; }
+.trv[data-mode="mobile"] .trv-ans-text:focus { height: 96px; }
+/* Phone: the column is the bottom of the screen, and the field grows on focus then shrinks back on
+   blur. Centred items would sink by half that change under the finger, so the "Send" button stays
+   on the bottom edge and the first tap is not lost to a button that moved. */
+.trv[data-mode="mobile"] .trv-answer { align-items: flex-end; }
+
+/* the recommendation only points: an accent edge, never the look of a choice made */
+.trv-dec button.reco, .trv-choice-b.reco, .trv-circle.reco .trv-circle-c { box-shadow: 0 0 0 1px rgba(var(--accent-rgb),.6); }
+
+@media (min-width: 1200px) {
+  .trv-main { flex-direction: row; }
+  .trv-main > .trv-body, .trv-main > .trv-mobile { flex: 1 1 0; min-width: 0; }
+  .trv-answer { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 14px; overflow-y: auto;
+    width: clamp(300px, 24vw, 420px); padding: 20px 22px 18px; margin: 16px 16px 16px 0;
+    border: 1px solid rgba(var(--accent-rgb),.4); border-radius: 22px; align-self: flex-start; max-height: calc(100% - 32px); }
+  .trv-ans-q { flex: none; font-size: 17px; display: block; overflow: visible; }
+  .trv-answer > * { flex: none; }
+  .trv-ans-panel { display: block; margin: 0 0 -8px; font-size: 12.5px; }
+  .trv-ans-choices { display: flex; flex-direction: column; gap: 10px; }
+  .trv-ans-outcome { display: block; margin: -8px 0 0; font-size: 12.5px; text-align: center; }
+  .trv[data-mode="bureau"] .trv-answer .trv-review-meta { flex: none; }
+  .trv-ans-discuss { align-self: center; }
+  .trv-ans-panel[hidden], .trv-ans-choices[hidden] { display: none; }
+}
+.trv-ans-choice { display: flex; align-items: flex-start; gap: 10px; width: 100%; min-height: 44px; padding: 12px 14px;
+  border-radius: 15px; border: 1px solid var(--ligne-forte); background: var(--panel-2); color: var(--text);
+  font: 600 14.5px/1.35 var(--sans); text-align: left; cursor: pointer; }
+.trv-ans-choice:hover:not(:disabled) { border-color: rgba(var(--accent-rgb),.6); }
+.trv-ans-choice:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.trv-ans-choice.reco { border-color: rgba(var(--accent-rgb),.42); background: rgba(var(--accent-rgb),.05); }
+.trv-ans-choice.on { border-color: var(--accent); background: rgba(var(--accent-rgb),.16); }
+.trv-ans-choice.on.mine { border-color: var(--humain); background: rgba(var(--human-rgb),.16);
+  box-shadow: inset 0 0 0 1px var(--humain); }
+.trv-ans-label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.trv-ans-reco { flex: none; padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(var(--accent-rgb),.35);
+  background: rgba(var(--accent-rgb),.12); color: var(--accent); font: 600 9.5px var(--mono); letter-spacing: .1em;
+  text-transform: uppercase; white-space: nowrap; }
+
+/* a deck with no outline, and the hidden discussion, leave their columns to the content */
+.trv[data-mode="bureau"].no-toc .trv-body { grid-template-columns: minmax(0, 1fr); }
+.trv[data-mode="bureau"].board-multi:not(.no-toc) .trv-body { grid-template-columns: var(--trv-nav-w) minmax(0, 1fr); }
+
+.trv-review-meta { align-items: center; gap: 10px; }
+.trv-review-count { font-size: 13px; font-weight: 600; color: var(--text); white-space: nowrap; }
+.trv-review-prog { display: flex; flex: 1; height: 6px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.trv-review-prog[hidden] { display: none; }
+.trv-review-prog i { display: block; height: 100%; transition: width .2s ease-out; }
+.trv-review-prog i.st-kept, .trv-review-prog i.kept { background: var(--live); }
+.trv-review-prog i.st-to_redo, .trv-review-prog i.to_redo { background: var(--warn); }
+.trv-review-prog i.st-discarded, .trv-review-prog i.discarded { background: var(--bad); }
+.trv-review-prog i.st-neutre, .trv-review-prog i.neutre { background: var(--accent-2); }

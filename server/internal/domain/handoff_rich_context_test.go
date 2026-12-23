@@ -56,7 +56,7 @@ func TestNormalHandoffWithNoteOmitsOriginalBrief(t *testing.T) {
 
 func TestHandoffRequestBreadcrumbContainsDetailedChecklist(t *testing.T) {
 	for _, line := range []string{HandoffLineRequest("operator", 5), HandoffAutoLineRequest(200000, 180000, 5), HandoffHibernateLineRequest(5)} {
-		for _, part := range []string{"durable human instructions", "active workstreams with exact references (thread, document, deliverable, PR or branch)", "running watchers and tasks to re-attach", "delegated sessions and workspaces", "open discussions with established facts and pending approvals", "exact next action", "Do not abbreviate", "odea help handoff-note", "min"} {
+		for _, part := range []string{"durable human instructions", "active workstreams with exact references (thread, document, deliverable, PR or branch)", "running watchers and tasks to re-attach", "delegated sessions and workspaces", "open discussions with established facts and pending approvals", "exact next action", "Do not abbreviate", "cite their numbers, never copy them", "odea help handoff-note", "min"} {
 			if !strings.Contains(line, part) {
 				t.Fatalf("handoff request line missing %q", part)
 			}

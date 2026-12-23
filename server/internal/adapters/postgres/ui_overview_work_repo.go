@@ -65,19 +65,21 @@ func (r *UIRepo) ListOverviewLauncherNodes(ctx context.Context, sessionIDs []int
 	}
 	// One recursive term: a recursive CTE accepts a single recursive branch, so the
 	// two upward links (predecessor and spawn parent) are expanded by a LATERAL VALUES
-	// list instead of two UNIONed branches.
+	// list instead of two UNIONed branches. The spawn parent is read by the action's key in
+	// a scalar subquery: a join to actions inside the recursive term is planned as a read of
+	// the whole table at every step.
 	rows, err := r.q(ctx).Query(ctx, `
 		WITH RECURSIVE closure AS (
-			SELECT s.id, s.relaunch_of, sa.requester_session_id AS spawn_parent_id
+			SELECT s.id, s.relaunch_of,
+			       (SELECT requester_session_id FROM actions WHERE id = s.spawn_action_id) AS spawn_parent_id
 			FROM sessions s
-			LEFT JOIN actions sa ON sa.id = s.spawn_action_id
 			WHERE s.id = ANY($1::bigint[])
 			UNION
-			SELECT p.id, p.relaunch_of, pa.requester_session_id
+			SELECT p.id, p.relaunch_of,
+			       (SELECT requester_session_id FROM actions WHERE id = p.spawn_action_id)
 			FROM closure c
 			CROSS JOIN LATERAL (VALUES (c.relaunch_of), (c.spawn_parent_id)) AS up(id)
 			JOIN sessions p ON p.id = up.id
-			LEFT JOIN actions pa ON pa.id = p.spawn_action_id
 		)
 		SELECT id, relaunch_of, spawn_parent_id FROM closure
 	`, sessionIDs)

@@ -8,7 +8,7 @@
 
 import { $, api, clear, errorBox, h, tag, when } from '../core/core.js';
 import { stamp } from '../shell/state.js';
-import { loginLine } from './logins-pure.js';
+import { codeChangeState, loginLine } from './logins-pure.js';
 import { credentialJson, factorLine, browserMessage, creationOptions } from './passkeys-pure.js';
 import { missedTick } from '../core/core-pure.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
@@ -67,7 +67,8 @@ export async function loadLogins(opts) {
 
 // -- my sign-in methods -------------------------------------------------------------------
 
-async function loadMeans(zone) {
+/** @param {any} zone @param {string} [notice] */
+async function loadMeans(zone, notice) {
   let d;
   try {
     d = await api('GET', '/api/v3/ui/auth-factors');
@@ -75,11 +76,12 @@ async function loadMeans(zone) {
     if (e.status !== 401) clear(zone).appendChild(errorBox(e));
     return;
   }
-  const msg = h('div', { class: 'pp-msg', role: 'status' });
+  const msg = h('div', { class: 'pp-msg', role: 'status', text: notice || '' });
   const reload = () => loadMeans(zone);
   const say = (e) => { if (e.status !== 401) clear(msg).appendChild(errorBox(e)); };
   const passkeys = d.items.filter((f) => f.kind === 'passkey').length;
-  const lines = d.items.map((f) => averageLine(f, reload, say));
+  const changed = () => loadMeans(zone, tp('admin.code_changed'));
+  const lines = d.items.map((f) => (f.kind === 'code' ? codeLine(f, changed) : averageLine(f, reload, say)));
   const knows = d.passkeys_available && window.PublicKeyCredential && navigator.credentials;
   clear(zone).appendChild(h('div', { class: 'card cx-means-card' },
     h('div', { class: 'pp-title' }, tp('admin.my_signins'),
@@ -92,15 +94,11 @@ async function loadMeans(zone) {
 
 function codeField(id) {
   return h('input', { id, type: 'password', autocomplete: 'current-password', autocapitalize: 'none',
-    spellcheck: 'false', maxlength: '160', placeholder: tp('admin.your_code') });
+    spellcheck: 'false', placeholder: tp('admin.your_code') });
 }
 
 function averageLine(f, reload, say) {
   const x = factorLine(f, when);
-  if (f.kind !== 'passkey') {
-    return h('div', { class: 'pp-line' },
-      h('div', { class: 'pp-who' }, h('b', { text: x.titre }), h('span', { class: 'faint', text: x.detail })));
-  }
   const strip = h('div', { class: 'pp-full cx-strip', hidden: true });
   const open = (content) => { clear(strip).appendChild(content); strip.hidden = false; };
   const rename = () => {
@@ -133,6 +131,68 @@ function averageLine(f, reload, say) {
     h('div', { class: 'pp-who' }, h('b', { text: x.titre }), h('span', { class: 'faint', text: x.detail })),
     h('button', { class: 'btn small', type: 'button', text: tp('admin.rename'), onclick: rename }),
     h('button', { class: 'btn small danger', type: 'button', text: tp('admin.retire_dots'), onclick: withdraw }),
+    strip);
+}
+
+/**
+ * The personal code line and the form that changes it.
+ * @param {import('./passkeys-pure.js').PasskeyFactor} f
+ * @param {() => void} changed
+ */
+function codeLine(f, changed) {
+  const x = factorLine(f, when);
+  const strip = h('div', { class: 'pp-full cx-strip', hidden: true });
+  const open = () => {
+    /** @param {string} id @param {string} label @param {string} autocomplete */
+    const field = (id, label, autocomplete) => {
+      const input = h('input', { id, type: 'password', autocomplete, autocapitalize: 'none', spellcheck: 'false' });
+      return { input, el: h('div', { class: 'field pp-field' }, h('label', { for: id, text: label }), input) };
+    };
+    const current = field('cx-code-current', tp('admin.code_current'), 'current-password');
+    const next = field('cx-code-new', tp('admin.code_new'), 'new-password');
+    const confirm = field('cx-code-confirm', tp('admin.code_confirm'), 'new-password');
+    const state = h('span', { class: 'faint', role: 'status' });
+    const ok = h('button', { class: 'btn small primary', type: 'submit', text: tp('admin.save_code') });
+    const inputs = [current.input, next.input, confirm.input];
+    const read = () => codeChangeState(current.input.value, next.input.value, confirm.input.value);
+    const show = () => {
+      const s = read();
+      ok.disabled = s !== 'ready';
+      state.textContent = s === 'ready' ? '' : tp(`admin.code_state_${s}`);
+    };
+    const empty = () => inputs.forEach((input) => { input.value = ''; });
+    inputs.forEach((input) => input.addEventListener('input', show));
+    const form = h('form', { class: 'pp-form' },
+      h('p', { class: 'pp-full faint hint', text: tp('admin.change_code_warning') }),
+      current.el, next.el, confirm.el, ok,
+      h('button', { class: 'btn small', type: 'button', text: tp('common.cancel'),
+        onclick: () => { empty(); strip.hidden = true; } }),
+      state);
+    form.addEventListener('submit', async (/** @type {Event} */ ev) => {
+      ev.preventDefault();
+      if (read() !== 'ready') return;
+      const body = { current_code: current.input.value, new_code: next.input.value };
+      empty();
+      ok.disabled = true;
+      state.textContent = tp('admin.checking_code');
+      try {
+        await api('POST', '/api/v3/ui/account/code', body);
+        changed();
+      } catch (e) {
+        show();
+        // Under the form that was refused; the next keystroke replaces it with the form's state.
+        if (/** @type {{status?: number}} */ (e).status !== 401) clear(state).appendChild(errorBox(e));
+        current.input.focus();
+      }
+    });
+    show();
+    clear(strip).appendChild(form);
+    strip.hidden = false;
+    current.input.focus();
+  };
+  return h('div', { class: 'pp-line' },
+    h('div', { class: 'pp-who' }, h('b', { text: x.titre }), h('span', { class: 'faint', text: x.detail })),
+    h('button', { class: 'btn small', type: 'button', text: tp('admin.change_code'), onclick: open }),
     strip);
 }
 

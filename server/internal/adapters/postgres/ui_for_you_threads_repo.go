@@ -182,7 +182,7 @@ func (r *UIRepo) ListForYouThreadExcerpts(ctx context.Context, threadIDs []int64
 		       COALESCE(a.user_id, mach.owner_user_id, 0),
 		       s.code, s.role, a.agent_type, `+uiSessionRepoSQLExpr("'aucun'")+`,
 		       COALESCE(NULLIF(m.summary, ''), LEFT(m.content, 160)),
-		       m.created_at
+		       m.created_at, m.id, COALESCE(aa.message_id, 0)
 		FROM unnest($1::bigint[]) AS t(tid)
 		JOIN LATERAL (
 		    SELECT id, author_agent, author_session, summary, content, created_at
@@ -194,6 +194,8 @@ func (r *UIRepo) ListForYouThreadExcerpts(ctx context.Context, threadIDs []int64
 		JOIN agents a ON a.id = m.author_agent
 		JOIN machines mach ON mach.id = a.machine_id
 		LEFT JOIN sessions s ON s.id = m.author_session
+		-- The card of an automatic answer that left (sent or corrected), read only.
+		LEFT JOIN auto_answers aa ON aa.answer_message_id = m.id AND aa.status IN ('sent', 'corrected')
 		ORDER BY t.tid ASC, m.id DESC
 	`, threadIDs)
 	if err != nil {
@@ -207,6 +209,7 @@ func (r *UIRepo) ListForYouThreadExcerpts(ctx context.Context, threadIDs []int64
 		if rows.Scan(
 			&row.ThreadID, &row.Author, &row.AgentID, &row.AgentName, &row.OwnerUserID,
 			&row.SessionCode, &row.SessionRole, &row.AgentType, &row.Repo, &row.Excerpt, &row.CreatedAt,
+			&row.MessageID, &row.AutoRequestID,
 		) != nil {
 			continue
 		}

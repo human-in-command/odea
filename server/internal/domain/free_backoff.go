@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"strings"
 	"time"
+
+	"odea/shared/apiv3"
 )
 
 // Unified failure -> retry_at backoff state persisted in tool_accounts.capabilities
@@ -154,33 +156,36 @@ func ActiveAccountBackoff(caps []byte, now time.Time) *AccountBackoff {
 // WriteAccountBackoff updates or removes the backoff object inside capabilities JSON
 // while preserving all unrelated keys.
 func WriteAccountBackoff(caps []byte, st *AccountBackoff) []byte {
-	root := make(map[string]any)
+	root := make(map[string]json.RawMessage)
 	if len(caps) > 0 {
 		_ = json.Unmarshal(caps, &root)
+	}
+	if root == nil {
+		root = make(map[string]json.RawMessage)
 	}
 	// Writing the pause ends the single trial: a new failure starts another
 	// pause, a success clears it. An explicit null, not a missing key, so that a
 	// writer holding an older read cannot be taken for one that kept the trial.
 	if _, ok := root[TrialKey]; ok {
-		root[TrialKey] = nil
+		root[TrialKey] = json.RawMessage("null")
 	}
 	if st == nil {
 		delete(root, AccountBackoffKey)
 	} else {
-		entry := map[string]any{
-			"n":     st.N,
-			"until": st.Until.UTC().Format(time.RFC3339Nano),
-		}
-		if r := SanitizeBackoffReason(st.Reason); r != "" {
-			entry["reason"] = r
-		}
-		if st.Stated {
-			entry["stated"] = true
+		entry := apiv3.StoredBackoff{
+			N:      st.N,
+			Until:  st.Until.UTC().Format(time.RFC3339Nano),
+			Reason: SanitizeBackoffReason(st.Reason),
+			Stated: st.Stated,
 		}
 		if !st.At.IsZero() {
-			entry["at"] = st.At.UTC().Format(time.RFC3339Nano)
+			entry.At = st.At.UTC().Format(time.RFC3339Nano)
 		}
-		root[AccountBackoffKey] = entry
+		raw, err := json.Marshal(entry)
+		if err != nil {
+			return caps
+		}
+		root[AccountBackoffKey] = raw
 	}
 	b, err := json.Marshal(root)
 	if err != nil {

@@ -9,7 +9,6 @@ import (
 	"unicode/utf8"
 
 	"odea/server/internal/domain"
-	contentports "odea/server/internal/ports/content"
 	"odea/shared/apiv3"
 )
 
@@ -27,12 +26,6 @@ type AddBlockInput struct {
 	Panel        *int64 // the block that opens the panel this one joins; nil: a panel of its own
 	After        *int64
 	Confirm      bool
-}
-
-// SetBlockStatusInput carries parameters for setting an operator verdict on a block.
-type SetBlockStatusInput struct {
-	Status  *string
-	Version int
 }
 
 // AddBlockRemarkInput carries parameters for posting a remark on a block.
@@ -147,158 +140,6 @@ func (s *Service) addBlockInTx(ctx context.Context, actor domain.Actor, threadID
 		return domain.Block{}, err
 	}
 	return b, nil
-}
-
-// normalizeBlockStatusInput trims a status and maps its legacy French spellings.
-func normalizeBlockStatusInput(raw *string) *string {
-	if raw == nil {
-		return nil
-	}
-	st := strings.TrimSpace(*raw)
-	switch st {
-	case "retenu":
-		st = "kept"
-	case "a_refaire":
-		st = "to_redo"
-	case "ecarte":
-		st = "discarded"
-	case "a_voir":
-		st = "to_review"
-	}
-	if st == "" {
-		return nil
-	}
-	return &st
-}
-
-// blockForVerdict loads the block and its deck, refusing archived material.
-func (s *Service) blockForVerdict(ctx context.Context, threadID, blockID int64) (domain.Block, domain.Deck, error) {
-	blk, err := s.stores.Blocks.GetBlock(ctx, threadID, blockID)
-	if err != nil {
-		if errors.Is(err, domain.ErrNotFound) {
-			return domain.Block{}, domain.Deck{}, domain.NotFound(apiv3.CodeNotFound, "Block not found.", "Verify the block ID.")
-		}
-		return domain.Block{}, domain.Deck{}, err
-	}
-	deck, err := s.stores.Decks.GetDeck(ctx, threadID, blk.DeckID, true)
-	if err != nil {
-		if errors.Is(err, domain.ErrNotFound) {
-			return domain.Block{}, domain.Deck{}, domain.NotFound(apiv3.CodeNotFound, "Deck not found.", "Verify the deck ID.")
-		}
-		return domain.Block{}, domain.Deck{}, err
-	}
-	originID := deck.OriginThreadID
-	if originID <= 0 {
-		originID = deck.ThreadID
-	}
-	if err := s.checkAttachedDeckEditableInThread(ctx, contentports.LockedBlockDeck{
-		DeckID:     deck.ID,
-		OriginID:   originID,
-		IsOrigin:   deck.IsOrigin,
-		AccessMode: deck.AccessMode,
-		OwnerAgent: deck.OwnerAgent,
-	}); err != nil {
-		return domain.Block{}, domain.Deck{}, err
-	}
-	if deck.ArchivedAt != nil {
-		return domain.Block{}, domain.Deck{}, domain.Conflict(apiv3.CodeDocumentArchived, "Cannot set verdict on a block in an archived deck.", "Restore the deck first.")
-	}
-	if blk.ArchivedAt != nil {
-		return domain.Block{}, domain.Deck{}, domain.Conflict(apiv3.CodeBlockArchived, "Cannot set verdict on an archived block.", "Restore the block first.")
-	}
-	return blk, deck, nil
-}
-
-// checkBlockVerdictAllowed verifies the block accepts the requested verdict.
-func checkBlockVerdictAllowed(blk domain.Block, statusPtr *string) error {
-	if blk.Type == "section" {
-		return domain.InvalidInput(
-			apiv3.CodeInvalidField,
-			"Section blocks do not have a verdict status.",
-			"Set verdicts on text or attachment blocks instead.",
-			apiv3.FieldProblem{Name: "block_id", Problem: "section blocks do not have a status"},
-		)
-	}
-	if statusPtr == nil {
-		return nil
-	}
-	if len(blk.Choices) == 0 {
-		return domain.InvalidInput(
-			apiv3.CodeInvalidField,
-			"This panel asks no decision.",
-			"Leave a remark on it instead.",
-			apiv3.FieldProblem{Name: "status", Problem: "this panel has no choices"},
-		)
-	}
-	if *statusPtr != "to_review" && !blockChoiceAllowed(blk.Choices, *statusPtr) {
-		return domain.InvalidInput(
-			apiv3.CodeInvalidField,
-			fmt.Sprintf("Verdict %q is not among this panel's choices.", *statusPtr),
-			"Pick one of the panel's choice keys.",
-			apiv3.FieldProblem{Name: "status", Problem: "unknown choice key"},
-		)
-	}
-	return nil
-}
-
-// blockChoiceAllowed reports whether the verdict matches a panel choice key.
-func blockChoiceAllowed(choices []domain.DeckChoice, status string) bool {
-	for _, c := range choices {
-		if c.Key == status || domain.NormalizeDeckChoiceKey(c.Key) == status {
-			return true
-		}
-	}
-	return false
-}
-
-// SetBlockStatus records a human operator verdict on a review deck block.
-// Agents are strictly refused with 403 Forbidden.
-func (s *Service) SetBlockStatus(ctx context.Context, actor domain.Actor, threadID, blockID int64, in SetBlockStatusInput) (domain.Block, error) {
-	if actor.Kind != domain.ActorOperator {
-		return domain.Block{}, domain.Forbidden(
-			apiv3.CodeHumanOnly,
-			"Only a human operator can set a verdict on a review deck block.",
-			"Use the operator UI endpoint with human operator authentication.",
-		)
-	}
-	thread, err := s.requireThreadReadable(ctx, actor, threadID)
-	if err != nil {
-		return domain.Block{}, err
-	}
-	if thread.State == "closed" {
-		return domain.Block{}, domain.Conflict(apiv3.CodeThreadClosed, "Thread is closed.", "Reopen the thread first.")
-	}
-	if thread.State == "archived" {
-		return domain.Block{}, domain.Conflict(apiv3.CodeThreadArchived, "Thread is archived.", "Archived threads are read-only.")
-	}
-
-	statusPtr := normalizeBlockStatusInput(in.Status)
-
-	now := s.clock.Now().UTC()
-	var updated domain.Block
-	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		humanAgentID, err := s.stores.ThreadAgents.EnsureHumanAgent(txCtx, actor.UserID, actor.UserLogin, now)
-		if err != nil {
-			return err
-		}
-		blk, _, err := s.blockForVerdict(txCtx, threadID, blockID)
-		if err != nil {
-			return err
-		}
-		if err := checkBlockVerdictAllowed(blk, statusPtr); err != nil {
-			return err
-		}
-		b, err := s.stores.Blocks.UpdateBlockStatus(txCtx, threadID, blockID, statusPtr, in.Version, humanAgentID, nil, now)
-		if err != nil {
-			return err
-		}
-		updated = b
-		return nil
-	})
-	if err != nil {
-		return domain.Block{}, err
-	}
-	return updated, nil
 }
 
 // checkRemarkReplyTo verifies a remark reply target lives in the same deck

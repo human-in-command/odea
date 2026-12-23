@@ -24,6 +24,7 @@ var (
 	_ authports.Users            = (*AuthRepo)(nil)
 	_ authports.UserProvisioning = (*AuthRepo)(nil)
 	_ authports.Sessions         = (*AuthRepo)(nil)
+	_ authports.CodeChange       = (*AuthRepo)(nil)
 	_ authports.EmailAuth        = (*AuthRepo)(nil)
 	_ machinesports.UserLookup   = (*AuthRepo)(nil)
 	_ messagingports.UserLookup  = (*AuthRepo)(nil)
@@ -294,6 +295,17 @@ func (r *AuthRepo) DeleteUISessionByTokenHash(ctx context.Context, tokenHash str
 	_, err := q.Exec(ctx, `DELETE FROM ui_sessions WHERE token_hash = $1`, tokenHash)
 	if err != nil {
 		return fmt.Errorf("delete ui session: %w", err)
+	}
+	return nil
+}
+
+func (r *AuthRepo) KeepOnlyUISession(ctx context.Context, userID int64, tokenHash string) error {
+	q := QuerierFromContext(ctx, r.pool)
+	if _, err := q.Exec(ctx, `DELETE FROM ui_sessions WHERE user_id = $1 AND token_hash <> $2`, userID, tokenHash); err != nil {
+		return fmt.Errorf("delete other ui sessions user=%d: %w", userID, err)
+	}
+	if _, err := q.Exec(ctx, `UPDATE ui_sessions SET short_code = FALSE WHERE user_id = $1 AND token_hash = $2`, userID, tokenHash); err != nil {
+		return fmt.Errorf("clear short code mark user=%d: %w", userID, err)
 	}
 	return nil
 }

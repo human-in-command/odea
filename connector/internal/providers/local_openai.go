@@ -37,6 +37,7 @@ import (
 	"sync"
 	"time"
 
+	"odea/connector/internal/api"
 	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
@@ -307,7 +308,7 @@ type LocalOpenAI struct {
 func newLocalOpenAI(conf *config.AccountConfig) *LocalOpenAI {
 	return &LocalOpenAI{
 		endpoints: ParseLocalEndpoints(conf),
-		client:    &http.Client{Timeout: localStatusTimeout},
+		client:    &http.Client{Timeout: localStatusTimeout, CheckRedirect: api.CheckRedirect},
 		now:       time.Now,
 		backoffs:  map[string]*TransientBackoff{},
 	}
@@ -317,7 +318,7 @@ func newLocalOpenAI(conf *config.AccountConfig) *LocalOpenAI {
 // configurations (used by tests and programmatic wiring).
 func NewLocalOpenAI(endpoints []LocalEndpointConfig, client *http.Client) *LocalOpenAI {
 	if client == nil {
-		client = &http.Client{Timeout: localStatusTimeout}
+		client = &http.Client{Timeout: localStatusTimeout, CheckRedirect: api.CheckRedirect}
 	}
 	return &LocalOpenAI{
 		endpoints: append([]LocalEndpointConfig(nil), endpoints...),
@@ -404,7 +405,7 @@ func (l *LocalOpenAI) PollEndpoint(ep LocalEndpointConfig) (*LocalEndpointStatus
 
 	client := l.client
 	if client == nil {
-		client = &http.Client{Timeout: localStatusTimeout}
+		client = &http.Client{Timeout: localStatusTimeout, CheckRedirect: api.CheckRedirect}
 	}
 	resp, err := client.Do(req)
 	if err != nil {

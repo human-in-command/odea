@@ -14,6 +14,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"odea/connector/internal/api"
 )
 
 const (
@@ -80,7 +82,7 @@ func New(baseURL string, tokenFn func() string, machine string) *Reporter {
 		TokenFn: tokenFn,
 		Machine: strings.TrimSpace(machine),
 		Timeout: DefaultTimeout,
-		HTTP:    &http.Client{},
+		HTTP:    &http.Client{CheckRedirect: api.CheckRedirect},
 		sem:     make(chan struct{}, maxInFlight),
 	}
 }
@@ -104,11 +106,14 @@ func (r *Reporter) timeout() time.Duration {
 	return r.Timeout
 }
 
+// guardedClient is the fallback when no client is set: the same redirect rule as New.
+var guardedClient = &http.Client{CheckRedirect: api.CheckRedirect}
+
 func (r *Reporter) httpClient() *http.Client {
 	if r != nil && r.HTTP != nil {
 		return r.HTTP
 	}
-	return http.DefaultClient
+	return guardedClient
 }
 
 func (r *Reporter) acquire() bool {

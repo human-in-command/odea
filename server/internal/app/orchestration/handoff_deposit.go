@@ -414,6 +414,13 @@ func (s *Service) prepareHandoffDepositLaunch(ctx context.Context, actor domain.
 			prep.Isolation = strings.TrimSpace(iso)
 		}
 	}
+	consent, err := s.handoffConsentRefusal(ctx, actor.Kind, sess, prep.Tool)
+	if err != nil {
+		return preparedHandoff{}, err
+	}
+	if consent != nil {
+		return preparedHandoff{}, depositConsentRefusal(consent, actor.Kind)
+	}
 	return prep, nil
 }
 

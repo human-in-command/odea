@@ -166,7 +166,7 @@ func TestGuestThreadLineReadsTypedEvents(t *testing.T) {
 		{"credit alert", "invited", InvitedEvent{Cause: InviteCauseCreditExhausted, Credit: &CreditExhaustedDetail{Session: "s", Provider: "p"}}, "", false},
 		{"left", "left", LeftEvent{Actor: EventActor{Kind: EventActorAgent}, Who: "b@m"}, GuestLineLeft, true},
 	} {
-		got, ok := GuestThreadLine(MessageKindSystem, tc.event, secret, encodedMap(t, tc.ev), gw, nil)
+		got, ok := GuestThreadLine(MessageKindSystem, tc.event, secret, encodedLine(t, tc.ev), gw, nil)
 		if ok != tc.shown || (ok && got != tc.want) {
 			t.Errorf("%s = (%q, %v), want (%q, %v)", tc.name, got, ok, tc.want, tc.shown)
 		}
@@ -287,4 +287,13 @@ func TestTeamThreadSystemLineHidesTheSubscription(t *testing.T) {
 			t.Errorf("%s: a credit line stays silent (never delivered to the sessions): %s", name, out)
 		}
 	}
+}
+
+func encodedLine(t *testing.T, ev ThreadEvent) json.RawMessage {
+	t.Helper()
+	b, err := json.Marshal(encodedMap(t, ev))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
 }

@@ -32,7 +32,7 @@ func TestOffersText(t *testing.T) {
 	}
 	newer := apiv3.LaunchOffer{
 		Machine: "gamma", Project: apiv3.LaunchProjectApproved,
-		Missing: []apiv3.LaunchMissing{{Code: "tool_consent_required", Why: "Waiting for the owner."}},
+		Missing: []apiv3.LaunchMissing{{Code: "newer_reason", Why: "Said by the server."}},
 	}
 	const command = "odea spawn 3 --machine <machine> --role Helper"
 
@@ -46,7 +46,7 @@ func TestOffersText(t *testing.T) {
 			"nothing launched",
 			"alpha — ready · cpu 12 % (10 min 9 %) · 16 cpus · 24.0 GiB free · 2 session(s) at work · tools: claude-code, codex · project approved\n",
 			"beta — cannot take it: not connected; project absent · load unknown (last measured 60 min ago) · sessions at work unknown · tools: none · project absent\n",
-			"gamma — cannot take it: tool_consent_required (Waiting for the owner.) · load unknown",
+			"gamma — cannot take it: newer_reason (Said by the server.) · load unknown",
 			command,
 		}, []string{"own machine only", "0 %"}},
 		{"one machine only", apiv3.LaunchOffersResponse{Offers: []apiv3.LaunchOffer{able}, OwnMachineOnly: true},

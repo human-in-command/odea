@@ -18,6 +18,11 @@
  * @property {string} [retired_at]
  * @property {string} [merged_into]
  * @property {{os?: string, wsl?: boolean}} [system]
+ * @property {string|number} [id]
+ * @property {boolean} [retired]
+ * @property {boolean} [access_cut]
+ * @property {Array<{declaration?: {tool?: string | null, version?: string | null} | null, agent_type?: string | null, state?: string | null}> | null} [sessions]
+ * @property {{alive?: boolean} | null} [connector]
  */
 
 /**
@@ -89,25 +94,27 @@ export function windowsFile(machine, line) {
  * agent runs there), or null when it does not say. `nav`: the browser's `navigator`.
  */
 /** @param {BrowserNav|null|undefined} nav @returns {string|null} */
+/** @param {BrowserNav | null | undefined} nav @returns {string | null} */
 export function browserSystem(nav) {
   const ua = String((nav && nav.userAgent) || '');
   if (/Android|iPhone|iPad|Mobile/i.test(ua)) return 'phone';
   // An iPad says it is a Mac; a Mac has no touch screen.
-  if (/Macintosh/i.test(ua)) return nav.maxTouchPoints > 1 ? 'phone' : 'macos';
+  if (/Macintosh/i.test(ua)) return Number(nav && nav.maxTouchPoints) > 1 ? 'phone' : 'macos';
   if (/Windows/i.test(ua)) return 'windows';
   return /Linux|X11/i.test(ua) ? 'linux' : null;
 }
 
+/** @param {MachineRow} p @returns {boolean} */
 const answers = (p) => isMine(p) && (p.kind || 'machine') === 'machine' && machineHealth(p) === 'live';
 
 /** The names of the machines of the caller that answer. */
 /** @param {MachineRow[]|null|undefined} machines @returns {string[]} */
 export function answering(machines) {
-  return (machines || []).filter(answers).map((p) => p.machine);
+  return (machines || []).filter(answers).map((p) => p.machine || '');
 }
 
 /** The machine that answers and did not in `before` (`answering`); null: none yet. */
 /** @param {MachineRow[]|null|undefined} machines @param {string[]} before @returns {MachineRow|null} */
 export function newcomer(machines, before) {
-  return (machines || []).find((p) => answers(p) && !before.includes(p.machine)) || null;
+  return (machines || []).find((p) => answers(p) && !before.includes(p.machine || '')) || null;
 }

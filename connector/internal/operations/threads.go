@@ -467,6 +467,7 @@ func (g *Operations) decisions(a A, _ *string) (Output, error) {
 	if t == "" {
 		t = "no decision"
 	}
+	t += "\nsearch: odea search --in decisions --thread " + a.String("thread")
 	return Output{Text: t, Raw: raw}, nil
 }
 

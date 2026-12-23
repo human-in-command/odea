@@ -322,9 +322,9 @@ func validateCreateInvitationFields(in UICreateInvitationInput) (string, *string
 	}
 	var emailPtr *string
 	if in.Email != nil && strings.TrimSpace(*in.Email) != "" {
-		email, err := normalizeAndValidateInvitationEmail(*in.Email)
-		if err != nil {
-			return "", nil, nil, err
+		email, refusal := domain.ValidateEmail(*in.Email)
+		if refusal != nil {
+			return "", nil, nil, refusal
 		}
 		emailPtr = &email
 	}

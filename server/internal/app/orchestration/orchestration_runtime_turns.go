@@ -230,7 +230,7 @@ func (s *Service) AnnounceTurnWait(
 	if err != nil {
 		return 0, err
 	}
-	th, open, err := s.resolveAnnounceThread(ctx, sess, messageIDs)
+	th, open, err := s.resolveAnnounceThread(ctx, actor, sess, messageIDs)
 	if err != nil {
 		return 0, err
 	}
@@ -292,7 +292,7 @@ func (s *Service) loadAnnounceTurnSession(ctx context.Context, actor domain.Acto
 	return sess, nil
 }
 
-func (s *Service) resolveAnnounceThread(ctx context.Context, sess domain.SessionDetail, messageIDs []int64) (domain.Thread, bool, error) {
+func (s *Service) resolveAnnounceThread(ctx context.Context, actor domain.Actor, sess domain.SessionDetail, messageIDs []int64) (domain.Thread, bool, error) {
 	var threadID int64
 	for _, mid := range messageIDs {
 		msg, err := s.messaging.LoadMessage(ctx, mid)
@@ -321,24 +321,31 @@ func (s *Service) resolveAnnounceThread(ctx context.Context, sess domain.Session
 	if err != nil {
 		return domain.Thread{}, false, err
 	}
-	if err := s.announceSessionParticipates(ctx, sess, threadID); err != nil {
+	if err := s.announceSessionParticipates(ctx, actor, sess, th, messageIDs[0]); err != nil {
 		return domain.Thread{}, false, err
 	}
 	return th, th.State == domain.ThreadStateOpen, nil
 }
 
-func (s *Service) announceSessionParticipates(ctx context.Context, sess domain.SessionDetail, threadID int64) error {
+func (s *Service) announceSessionParticipates(ctx context.Context, actor domain.Actor, sess domain.SessionDetail, th domain.Thread, messageID int64) error {
 	// Verify that the session (or its agent) participates in the target thread.
-	hasPart, err := s.messaging.HasParticipant(ctx, threadID, sess.AgentID, sess.ID)
+	hasPart, err := s.messaging.HasParticipant(ctx, th.ID, sess.AgentID, sess.ID)
 	if err != nil {
 		return err
 	}
 	if !hasPart {
-		return domain.Forbidden(
-			apiv3.CodeNotParticipant,
-			fmt.Sprintf("Session %d is not a participant of thread %d.", sess.ID, threadID),
-			"Only announce turn waits for threads in which the session participates.",
-		)
+		// The thread comes from the message: answer about the message.
+		// The caller is the machine: admission is the announced session's.
+		actor.AgentID, actor.SessionID = sess.AgentID, sess.ID
+		ref, err := s.messaging.RefuseOutsideThread(ctx, actor, th, domain.NotFound(
+			apiv3.CodeNotFound,
+			fmt.Sprintf("Message %d was not found.", messageID),
+			"Verify the message identifier.",
+		))
+		if err != nil {
+			return err
+		}
+		return ref
 	}
 	return nil
 }

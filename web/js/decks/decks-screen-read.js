@@ -30,7 +30,7 @@ import { choiceHolder, screenBlock } from './decks-screen-work.js';
  *   SHORTCUTS: Record<'trancher' | 'lire', (choices: DeckChoice[], grid: boolean) => string[][]>,
  *   tid: number, docId: number, onDocument: ((doc: object) => void) | null, visitLine: HTMLElement,
  *   hostName: HTMLElement, lineState: HTMLElement, drawRoundTabs: () => void,
- *   drawActions: () => void, drawReviewBar: () => void,
+ *   drawActions: () => void, drawAnswer: () => void,
  *   readOnlyReasonFor: (block?: ScreenBlock | null) => string, docBanner: HTMLElement,
  *   local: DeckLocal, reopenThread: (button: HTMLButtonElement) => void,
  *   archiveAction: (action: 'restore') => void, listAction: (action: 'unfile') => void,
@@ -136,7 +136,7 @@ function createNames({ state, right, sheet, mSom, help, SHORTCUTS }) {
  * @param {ReadContext} ctx
  * @param {{ fresh: () => ScreenBlock[], choice: () => DeckChoice[], setNames: () => void, updateHelp: () => void, signalDoc: () => void, setBanner: () => void }} screen
  */
-function createReader({ state, tid, docId, visitLine, lineState, drawRoundTabs, drawActions, drawReviewBar, draw }, { fresh, choice, setNames, updateHelp, signalDoc, setBanner }) {
+function createReader({ state, tid, docId, visitLine, lineState, drawRoundTabs, drawActions, drawAnswer, draw }, { fresh, choice, setNames, updateHelp, signalDoc, setBanner }) {
   async function readRemarks() {
     const items = /** @type {DeckRemark[]} */ ([]);
     let after = /** @type {string | null} */ (null);
@@ -199,7 +199,7 @@ function createReader({ state, tid, docId, visitLine, lineState, drawRoundTabs, 
       setBanner();
       drawRoundTabs();
       drawActions();
-      drawReviewBar();
+      drawAnswer();
     } catch (e) {
       if (state.unmounted) return;
       if (!state.doc) { clear(lineState).appendChild(errorBox(/** @type {Failure} */ (e))); lineState.hidden = false; }
@@ -318,12 +318,12 @@ function createBanners({ state, docBanner, local, reopenThread, archiveAction, l
  */
 export function createDeckRead({
   state, backLine, draw, right, sheet, mSom, help, SHORTCUTS, tid, docId, onDocument, visitLine, hostName,
-  lineState, drawRoundTabs, drawActions, drawReviewBar, readOnlyReasonFor, docBanner, local, reopenThread,
+  lineState, drawRoundTabs, drawActions, drawAnswer, readOnlyReasonFor, docBanner, local, reopenThread,
   archiveAction, listAction, detachAction,
 }) {
   const ctx = {
     state, backLine, draw, right, sheet, mSom, help, SHORTCUTS, tid, docId, onDocument, visitLine, hostName,
-    lineState, drawRoundTabs, drawActions, drawReviewBar, readOnlyReasonFor, docBanner, local, reopenThread,
+    lineState, drawRoundTabs, drawActions, drawAnswer, readOnlyReasonFor, docBanner, local, reopenThread,
     archiveAction, listAction, detachAction,
   };
   const names = createNames(ctx);

@@ -89,13 +89,13 @@ func (h *Handler) loadThreadExcerpts(ctx context.Context, actor domain.Actor, id
 	}
 	pub := h.reads().ResolvePublicAgentNames(ctx, foreignIDs, nil)
 	for _, r := range list {
-		into[r.ThreadID] = append(into[r.ThreadID], excerptOf(r, actor.UserID, pub))
+		into[r.ThreadID] = append(into[r.ThreadID], excerptOf(r, actor, pub))
 	}
 }
 
 // excerptOf shows a message excerpt; a foreign agent keeps only a public name.
-func excerptOf(r uiports.UIForYouExcerptRow, viewerID int64, pub map[int64]domain.PublicAgentName) forYouExcerpt {
-	isForeign := httpx.IsForeignOwner(viewerID, r.OwnerUserID)
+func excerptOf(r uiports.UIForYouExcerptRow, actor domain.Actor, pub map[int64]domain.PublicAgentName) forYouExcerpt {
+	isForeign := httpx.IsForeignOwner(actor.UserID, r.OwnerUserID)
 	isGuest := httpx.IsGatewayParticipant(r.AgentType, "", r.Author)
 	out := forYouExcerpt{
 		Author:            r.Author,
@@ -119,6 +119,14 @@ func excerptOf(r uiports.UIForYouExcerptRow, viewerID int64, pub map[int64]domai
 			out.AuthorSessionCode = nil
 		}
 		out.AuthorRepo = ""
+	}
+	if r.AutoRequestID > 0 {
+		// AutomaticField admits the signed-in person only: an agent or a guest sees neither field.
+		out.Automatic = domain.AutomaticField(actor, true)
+		if out.Automatic != nil {
+			id := r.AutoRequestID
+			out.RequestID = &id
+		}
 	}
 	return out
 }

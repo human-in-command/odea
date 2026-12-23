@@ -1,0 +1,138 @@
+[
+  {
+    "id": 5,
+    "provider": "anthropic",
+    "provider_label": "Claude",
+    "label": "Max",
+    "type": "subscription",
+    "billing_tier": "paid",
+    "detected_billing_tier": "paid",
+    "billing_tier_override": null,
+    "effective_billing_tier": "paid",
+    "billing_tier_override_at": null,
+    "preferred_tool": null,
+    "created_at": "2026-12-20T12:00:00Z",
+    "plan": "max",
+    "manual_only": false,
+    "suspended": false,
+    "auto_pick": false,
+    "filling_known": true,
+    "zdr": "no",
+    "supervised": false,
+    "stable_identifier": true,
+    "local_to": null,
+    "main": "devbox",
+    "quota_readable": {
+      "state": "yes",
+      "code": null,
+      "reason": null
+    },
+    "machines": [
+      {
+        "machine": "bare",
+        "tools": [],
+        "seen_at": null,
+        "error": "boom",
+        "error_code": "rate_limited",
+        "state": "detected",
+        "attached": false
+      },
+      {
+        "machine": "devbox",
+        "tools": [
+          "claude-code"
+        ],
+        "seen_at": "2026-12-20T10:00:00Z",
+        "error": null,
+        "error_code": null,
+        "state": "excluded",
+        "attached": false
+      }
+    ],
+    "attached": [],
+    "quotas": [],
+    "declaration": {
+      "main": "devbox",
+      "note": {
+        "z": 1,
+        "a": "\u003cx\u003e"
+      },
+      "plan": " max ",
+      "present": {
+        "odea/account.quota.read": {
+          "via": "api"
+        }
+      },
+      "provider_label": " Claude "
+    }
+  },
+  {
+    "id": 6,
+    "provider": "openai",
+    "provider_label": "OpenAI",
+    "label": "",
+    "type": "api",
+    "billing_tier": "paid",
+    "detected_billing_tier": "paid",
+    "billing_tier_override": null,
+    "effective_billing_tier": "paid",
+    "billing_tier_override_at": null,
+    "preferred_tool": null,
+    "created_at": "2026-12-20T12:00:00Z",
+    "plan": null,
+    "manual_only": false,
+    "suspended": false,
+    "auto_pick": false,
+    "filling_known": false,
+    "zdr": "no",
+    "supervised": false,
+    "stable_identifier": false,
+    "local_to": null,
+    "main": null,
+    "quota_readable": {
+      "state": "no",
+      "code": "no_machine",
+      "reason": "no machine reads this account"
+    },
+    "machines": [],
+    "attached": [],
+    "quotas": [],
+    "declaration": {
+      "plan": null,
+      "provider_label": 3
+    }
+  },
+  {
+    "id": 7,
+    "provider": "openai",
+    "provider_label": "OpenAI",
+    "label": "none",
+    "type": "api",
+    "billing_tier": "paid",
+    "detected_billing_tier": "paid",
+    "billing_tier_override": null,
+    "effective_billing_tier": "paid",
+    "billing_tier_override_at": null,
+    "preferred_tool": null,
+    "created_at": "2026-12-20T12:00:00Z",
+    "plan": null,
+    "manual_only": false,
+    "suspended": false,
+    "auto_pick": false,
+    "filling_known": false,
+    "zdr": "no",
+    "supervised": false,
+    "stable_identifier": false,
+    "local_to": null,
+    "main": null,
+    "quota_readable": {
+      "state": "no",
+      "code": "no_machine",
+      "reason": "no machine reads this account"
+    },
+    "machines": [],
+    "attached": [],
+    "quotas": [],
+    "declaration": {}
+  }
+]

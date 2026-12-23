@@ -11,6 +11,8 @@ import (
 	"unicode/utf8"
 
 	"odea/connector/internal/contract"
+	"odea/connector/internal/mcpconf"
+	"odea/connector/internal/tools/turnspine"
 )
 
 // errTurn: a failed turn, with the payload of turn.failed (the engine's "retryable"
@@ -96,9 +98,6 @@ func resumePossible(why error) bool {
 	if why == nil {
 		return false
 	}
-	if contract.IsDeterministic(why) {
-		return false // a certain refusal, by type: resuming cannot change it
-	}
 	var t *errTurn
 	if errors.As(why, &t) {
 		if r, ok := retryableIn(t.payload); ok {
@@ -137,6 +136,12 @@ func (z *ZCode) holdFailure(r *launchedConversation, orElse string, why error) {
 		z.journal("conversation %s: terminal failure (%s: %s) — ended", r.Key, orElse, contract.JournalCause(why.Error()))
 		return
 	}
+	// Recognized by type before anything reads the text, which names servers and
+	// files chosen by the owner.
+	if mcpconf.IsGlobalRefusal(why) {
+		z.holdRefused(r, why)
+		return
+	}
 	if contract.ModelGone(why.Error()) {
 		// model gone: no resume attempt — abandonHold reports TurnGaveUp and
 		// closes the session; the session state says to relaunch with another model
@@ -171,6 +176,28 @@ func (z *ZCode) holdFailure(r *launchedConversation, orElse string, why error) {
 	}
 	z.journal("conversation %s: hold failure (%s): %s — messages kept in mailbox, resuming in %s (attempt %d/%d)",
 		r.Key, orElse, contract.JournalCause(why.Error()), pause, r.resumeAttempts, maxResumeAttempts)
+}
+
+// holdRefused: the global MCP audit refuses the resume. The conversation and its
+// mailbox stay, no resume attempt is spent, and each try reads the files and the
+// allowlist again. Every try is reported so that Odea hears of it; the journal
+// says each reason once.
+func (z *ZCode) holdRefused(r *launchedConversation, why error) {
+	reason := why.Error()
+	z.lmu.Lock()
+	newReason := reason != r.refusal
+	r.refusal = reason
+	r.refusals++
+	r.Hold = false
+	r.busySince = time.Time{}
+	pause := turnspine.RefusalWait(r.refusals)
+	r.nextTry = time.Now().Add(pause)
+	z.persist()
+	z.lmu.Unlock()
+	if newReason {
+		z.journal("conversation %s: %s — messages kept in mailbox, waiting", r.Key, reason)
+	}
+	z.TurnFailed(r.Key, false, reason)
 }
 
 // waitTurnEnd: a "prompt already running" is not a turn failure — the

@@ -1,0 +1,751 @@
+[
+  {
+    "machines": {
+      "devbox": {
+        "key": "k",
+        "seen_at": "2026-12-20T12:00:00Z",
+        "state": "confirmed",
+        "tools": [
+          "a"
+        ]
+      }
+    },
+    "provider_label": "Claude"
+  },
+  {
+    "machines": {
+      "devbox": {
+        "key": "k",
+        "seen_at": "2026-12-20T12:00:00Z",
+        "state": "confirmed",
+        "tools": [
+          "a"
+        ]
+      }
+    },
+    "missing": {},
+    "provider_label": "Claude"
+  },
+  {
+    "machines": {
+      "devbox": {
+        "key": "k",
+        "seen_at": "2026-12-20T12:00:00Z",
+        "state": "confirmed",
+        "tools": [
+          "a"
+        ]
+      }
+    },
+    "missing": {
+      "b": 7,
+      "c": null
+    },
+    "present": {},
+    "provider_label": "Claude"
+  },
+  {
+    "contract": {
+      "a": 1,
+      "v": 2
+    },
+    "machines": {
+      "devbox": {
+        "key": "k",
+        "seen_at": "2026-12-20T12:00:00Z",
+        "state": "confirmed",
+        "tools": [
+          "a"
+        ]
+      }
+    },
+    "missing": {
+      "b": "why"
+    },
+    "missing_codes": {
+      "b": "unmeasured"
+    },
+    "present": {
+      "a": {
+        "n": 1.5,
+        "via": "x"
+      }
+    },
+    "provider_label": "Claude"
+  },
+  {
+    "contract": "new",
+    "missing": {},
+    "provider_label": "Claude"
+  },
+  {
+    "contract": 3,
+    "provider_label": "Claude"
+  },
+  {
+    "machines": {
+      "devbox": {
+        "key": "k",
+        "seen_at": "2026-12-20T12:00:00Z",
+        "state": "confirmed",
+        "tools": [
+          "a"
+        ]
+      }
+    },
+    "provider_label": "Claude"
+  },
+  {
+    "machines": {
+      "devbox": {
+        "key": "k",
+        "seen_at": "2026-12-20T12:00:00Z",
+        "state": "confirmed",
+        "tools": [
+          "a"
+        ]
+      }
+    },
+    "missing": {},
+    "provider_label": "Claude"
+  },
+  {
+    "machines": {
+      "devbox": {
+        "key": "k",
+        "seen_at": "2026-12-20T12:00:00Z",
+        "state": "confirmed",
+        "tools": [
+          "a"
+        ]
+      }
+    },
+    "missing": {
+      "b": 7,
+      "c": null
+    },
+    "present": {},
+    "provider_label": "Claude"
+  },
+  {
+    "contract": {
+      "a": 1,
+      "v": 2
+    },
+    "machines": {
+      "devbox": {
+        "key": "k",
+        "seen_at": "2026-12-20T12:00:00Z",
+        "state": "confirmed",
+        "tools": [
+          "a"
+        ]
+      }
+    },
+    "missing": {
+      "b": "why"
+    },
+    "missing_codes": {
+      "b": "unmeasured"
+    },
+    "present": {
+      "a": {
+        "n": 1.5,
+        "via": "x"
+      }
+    },
+    "provider_label": "Claude"
+  },
+  {
+    "contract": "new",
+    "missing": {},
+    "provider_label": "Claude"
+  },
+  {
+    "contract": 3,
+    "provider_label": "Claude"
+  },
+  {
+    "machines": {
+      "devbox": {
+        "key": "k",
+        "seen_at": "2026-12-20T12:00:00Z",
+        "state": "confirmed",
+        "tools": [
+          "a"
+        ]
+      }
+    },
+    "provider_label": "Claude"
+  },
+  {
+    "machines": {
+      "devbox": {
+        "key": "k",
+        "seen_at": "2026-12-20T12:00:00Z",
+        "state": "confirmed",
+        "tools": [
+          "a"
+        ]
+      }
+    },
+    "missing": {},
+    "provider_label": "Claude"
+  },
+  {
+    "machines": {
+      "devbox": {
+        "key": "k",
+        "seen_at": "2026-12-20T12:00:00Z",
+        "state": "confirmed",
+        "tools": [
+          "a"
+        ]
+      }
+    },
+    "missing": {
+      "b": 7,
+      "c": null
+    },
+    "present": {},
+    "provider_label": "Claude"
+  },
+  {
+    "contract": {
+      "a": 1,
+      "v": 2
+    },
+    "machines": {
+      "devbox": {
+        "key": "k",
+        "seen_at": "2026-12-20T12:00:00Z",
+        "state": "confirmed",
+        "tools": [
+          "a"
+        ]
+      }
+    },
+    "missing": {
+      "b": "why"
+    },
+    "missing_codes": {
+      "b": "unmeasured"
+    },
+    "present": {
+      "a": {
+        "n": 1.5,
+        "via": "x"
+      }
+    },
+    "provider_label": "Claude"
+  },
+  {
+    "contract": "new",
+    "missing": {},
+    "provider_label": "Claude"
+  },
+  {
+    "contract": 3,
+    "provider_label": "Claude"
+  },
+  {
+    "machines": {
+      "devbox": {
+        "key": "k",
+        "seen_at": "2026-12-20T12:00:00Z",
+        "state": "confirmed",
+        "tools": [
+          "a"
+        ]
+      }
+    },
+    "provider_label": "Claude"
+  },
+  {
+    "machines": {
+      "devbox": {
+        "key": "k",
+        "seen_at": "2026-12-20T12:00:00Z",
+        "state": "confirmed",
+        "tools": [
+          "a"
+        ]
+      }
+    },
+    "missing": {},
+    "provider_label": "Claude"
+  },
+  {
+    "machines": {
+      "devbox": {
+        "key": "k",
+        "seen_at": "2026-12-20T12:00:00Z",
+        "state": "confirmed",
+        "tools": [
+          "a"
+        ]
+      }
+    },
+    "missing": {
+      "b": 7,
+      "c": null
+    },
+    "present": {},
+    "provider_label": "Claude"
+  },
+  {
+    "contract": {
+      "a": 1,
+      "v": 2
+    },
+    "machines": {
+      "devbox": {
+        "key": "k",
+        "seen_at": "2026-12-20T12:00:00Z",
+        "state": "confirmed",
+        "tools": [
+          "a"
+        ]
+      }
+    },
+    "missing": {
+      "b": "why"
+    },
+    "missing_codes": {
+      "b": "unmeasured"
+    },
+    "present": {
+      "a": {
+        "n": 1.5,
+        "via": "x"
+      }
+    },
+    "provider_label": "Claude"
+  },
+  {
+    "contract": "new",
+    "missing": {},
+    "provider_label": "Claude"
+  },
+  {
+    "contract": 3,
+    "provider_label": "Claude"
+  },
+  {
+    "backoff": {
+      "n": 2
+    },
+    "keep": {
+      "a": [
+        1.5,
+        "\u003cx\u003e"
+      ],
+      "z": 1
+    },
+    "machines": {
+      "devbox": {
+        "key": "k",
+        "seen_at": "2026-12-20T12:00:00Z",
+        "state": "confirmed",
+        "tools": [
+          "a"
+        ]
+      }
+    },
+    "provider_label": "Claude",
+    "trial": {
+      "until": "2026-12-20T13:00:00Z"
+    }
+  },
+  {
+    "backoff": {
+      "n": 2
+    },
+    "keep": {
+      "a": [
+        1.5,
+        "\u003cx\u003e"
+      ],
+      "z": 1
+    },
+    "machines": {
+      "devbox": {
+        "key": "k",
+        "seen_at": "2026-12-20T12:00:00Z",
+        "state": "confirmed",
+        "tools": [
+          "a"
+        ]
+      }
+    },
+    "missing": {},
+    "provider_label": "Claude",
+    "trial": {
+      "until": "2026-12-20T13:00:00Z"
+    }
+  },
+  {
+    "backoff": {
+      "n": 2
+    },
+    "keep": {
+      "a": [
+        1.5,
+        "\u003cx\u003e"
+      ],
+      "z": 1
+    },
+    "machines": {
+      "devbox": {
+        "key": "k",
+        "seen_at": "2026-12-20T12:00:00Z",
+        "state": "confirmed",
+        "tools": [
+          "a"
+        ]
+      }
+    },
+    "missing": {
+      "b": 7,
+      "c": null
+    },
+    "present": {},
+    "provider_label": "Claude",
+    "trial": {
+      "until": "2026-12-20T13:00:00Z"
+    }
+  },
+  {
+    "backoff": {
+      "n": 2
+    },
+    "contract": {
+      "a": 1,
+      "v": 2
+    },
+    "keep": {
+      "a": [
+        1.5,
+        "\u003cx\u003e"
+      ],
+      "z": 1
+    },
+    "machines": {
+      "devbox": {
+        "key": "k",
+        "seen_at": "2026-12-20T12:00:00Z",
+        "state": "confirmed",
+        "tools": [
+          "a"
+        ]
+      }
+    },
+    "missing": {
+      "b": "why"
+    },
+    "missing_codes": {
+      "b": "unmeasured"
+    },
+    "present": {
+      "a": {
+        "n": 1.5,
+        "via": "x"
+      }
+    },
+    "provider_label": "Claude",
+    "trial": {
+      "until": "2026-12-20T13:00:00Z"
+    }
+  },
+  {
+    "backoff": {
+      "n": 2
+    },
+    "contract": "new",
+    "keep": {
+      "a": [
+        1.5,
+        "\u003cx\u003e"
+      ],
+      "z": 1
+    },
+    "missing": {},
+    "provider_label": "Claude",
+    "trial": {
+      "until": "2026-12-20T13:00:00Z"
+    }
+  },
+  {
+    "backoff": {
+      "n": 2
+    },
+    "contract": 3,
+    "keep": {
+      "a": [
+        1.5,
+        "\u003cx\u003e"
+      ],
+      "z": 1
+    },
+    "provider_label": "Claude",
+    "trial": {
+      "until": "2026-12-20T13:00:00Z"
+    }
+  },
+  {
+    "contract": "old",
+    "machines": {
+      "devbox": {
+        "error": "was",
+        "error_code": "rate_limited",
+        "key": "k",
+        "seen_at": "2026-12-20T12:00:00Z",
+        "state": "confirmed",
+        "tools": [
+          "a"
+        ]
+      },
+      "other": "kept as is"
+    },
+    "missing": {
+      "b": "why"
+    },
+    "missing_codes": {
+      "b": "unmeasured"
+    },
+    "plan": "free",
+    "present": {
+      "a": {}
+    },
+    "provider_label": "Claude",
+    "read_backoff": {
+      "n": 1
+    },
+    "trial": null
+  },
+  {
+    "contract": "old",
+    "machines": {
+      "devbox": {
+        "key": "k",
+        "seen_at": "2026-12-20T12:00:00Z",
+        "state": "confirmed",
+        "tools": [
+          "a"
+        ]
+      },
+      "other": "kept as is"
+    },
+    "missing": {},
+    "plan": "free",
+    "present": {
+      "a": {}
+    },
+    "provider_label": "Claude",
+    "read_backoff": {
+      "n": 1
+    },
+    "trial": null
+  },
+  {
+    "contract": "old",
+    "machines": {
+      "devbox": {
+        "key": "k",
+        "seen_at": "2026-12-20T12:00:00Z",
+        "state": "confirmed",
+        "tools": [
+          "a"
+        ]
+      },
+      "other": "kept as is"
+    },
+    "missing": {
+      "b": 7,
+      "c": null
+    },
+    "plan": "free",
+    "present": {},
+    "provider_label": "Claude",
+    "read_backoff": {
+      "n": 1
+    },
+    "trial": null
+  },
+  {
+    "contract": {
+      "a": 1,
+      "v": 2
+    },
+    "machines": {
+      "devbox": {
+        "key": "k",
+        "seen_at": "2026-12-20T12:00:00Z",
+        "state": "confirmed",
+        "tools": [
+          "a"
+        ]
+      },
+      "other": "kept as is"
+    },
+    "missing": {
+      "b": "why"
+    },
+    "missing_codes": {
+      "b": "unmeasured"
+    },
+    "plan": "free",
+    "present": {
+      "a": {
+        "n": 1.5,
+        "via": "x"
+      }
+    },
+    "provider_label": "Claude",
+    "read_backoff": {
+      "n": 1
+    },
+    "trial": null
+  },
+  {
+    "contract": "new",
+    "machines": {
+      "devbox": {
+        "error": "was",
+        "error_code": "rate_limited",
+        "extra": 1
+      },
+      "other": "kept as is"
+    },
+    "missing": {},
+    "plan": "free",
+    "present": {
+      "a": {}
+    },
+    "provider_label": "Claude",
+    "read_backoff": {
+      "n": 1
+    },
+    "trial": null
+  },
+  {
+    "contract": 3,
+    "machines": {
+      "devbox": {
+        "error": "was",
+        "error_code": "rate_limited",
+        "extra": 1
+      },
+      "other": "kept as is"
+    },
+    "missing": {
+      "b": "why"
+    },
+    "missing_codes": {
+      "b": "unmeasured"
+    },
+    "plan": "free",
+    "present": {
+      "a": {}
+    },
+    "provider_label": "Claude",
+    "read_backoff": {
+      "n": 1
+    },
+    "trial": null
+  },
+  {
+    "contract": {
+      "v": 1
+    },
+    "machines": {
+      "devbox": {
+        "key": "k",
+        "seen_at": "2026-12-20T12:00:00Z",
+        "state": "confirmed",
+        "tools": [
+          "a"
+        ]
+      }
+    },
+    "provider_label": "Claude"
+  },
+  {
+    "contract": {
+      "v": 1
+    },
+    "machines": {
+      "devbox": {
+        "key": "k",
+        "seen_at": "2026-12-20T12:00:00Z",
+        "state": "confirmed",
+        "tools": [
+          "a"
+        ]
+      }
+    },
+    "missing": {},
+    "provider_label": "Claude"
+  },
+  {
+    "contract": {
+      "v": 1
+    },
+    "machines": {
+      "devbox": {
+        "key": "k",
+        "seen_at": "2026-12-20T12:00:00Z",
+        "state": "confirmed",
+        "tools": [
+          "a"
+        ]
+      }
+    },
+    "missing": {
+      "b": 7,
+      "c": null
+    },
+    "present": {},
+    "provider_label": "Claude"
+  },
+  {
+    "contract": {
+      "a": 1,
+      "v": 2
+    },
+    "machines": {
+      "devbox": {
+        "key": "k",
+        "seen_at": "2026-12-20T12:00:00Z",
+        "state": "confirmed",
+        "tools": [
+          "a"
+        ]
+      }
+    },
+    "missing": {
+      "b": "why"
+    },
+    "missing_codes": {
+      "b": "unmeasured"
+    },
+    "present": {
+      "a": {
+        "n": 1.5,
+        "via": "x"
+      }
+    },
+    "provider_label": "Claude"
+  },
+  {
+    "contract": "new",
+    "machines": "none",
+    "missing": {},
+    "provider_label": "Claude"
+  },
+  {
+    "contract": 3,
+    "machines": "none",
+    "provider_label": "Claude"
+  }
+]

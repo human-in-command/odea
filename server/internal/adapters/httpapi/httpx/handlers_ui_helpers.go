@@ -238,51 +238,11 @@ func FirstNonEmpty(vals ...string) string {
 	return ""
 }
 
-func RawMessageList(m map[string]json.RawMessage, key string) ([]json.RawMessage, bool) {
-	raw, ok := m[key]
-	if !ok || string(raw) == "null" {
-		return nil, false
-	}
-	var list []json.RawMessage
-	if json.Unmarshal(raw, &list) != nil {
-		return nil, false
-	}
-	return list, true
-}
-
-func StringFromRawMap(m map[string]json.RawMessage, keys ...string) string {
-	for _, k := range keys {
-		raw, ok := m[k]
-		if !ok {
-			continue
-		}
-		var s string
-		if json.Unmarshal(raw, &s) == nil && strings.TrimSpace(s) != "" {
-			return strings.TrimSpace(s)
-		}
-	}
-	return ""
-}
-
 // RawJSONOrNull marshals a pointer or optional value preserving the
 // present-as-null encoding of the previous untyped payloads.
 func RawJSONOrNull(v any) json.RawMessage {
 	b, _ := json.Marshal(v)
 	return b
-}
-
-func RawSubMap(m map[string]json.RawMessage, keys ...string) map[string]json.RawMessage {
-	for _, k := range keys {
-		raw, ok := m[k]
-		if !ok {
-			continue
-		}
-		var sub map[string]json.RawMessage
-		if json.Unmarshal(raw, &sub) == nil && sub != nil {
-			return sub
-		}
-	}
-	return nil
 }
 
 // DeckNewsJSON summarizes unread deck changes for the documents inbox.

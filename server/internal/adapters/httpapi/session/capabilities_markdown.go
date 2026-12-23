@@ -19,6 +19,7 @@ Base path: ` + "`/api/v3`" + `
 
 - ` + "`X-Odea-Token`" + `: enrolled machine token.
 - ` + "`X-Odea-Session`" + `: active session ID or code (required on session-scoped routes).
+- ` + "`X-Odea-Session-Secret`" + `: the secret the session was declared with (required with ` + "`X-Odea-Session`" + ` for a protected session).
 
 ## Sessions & Presence
 

@@ -9,6 +9,12 @@ import { tp } from '../i18n/i18n-pure.js';
 import { prevails } from '../plans/plan-metering.js';
 import { quotaGaugeClass } from '../plans/account-quota-pure.js';
 
+/**
+ * A subscription account of the quota endpoint, as far as the tool choice reads it.
+ * @typedef {{machines?: {machine?: string, state?: string, tools?: string[]}[], quotas?: QuotaWindow[]}} QuotaAccount
+ */
+/** @typedef {import('../../../tests/front/types/api.js').QuotaWindow} QuotaWindow */
+
 // -- order of tools and default choice
 // --------------------------------------------------------
 //
@@ -24,6 +30,7 @@ import { quotaGaugeClass } from '../plans/account-quota-pure.js';
 export const deprecatedMark = () => tp('machines.deprecated');
 
 /** The displayed name, with the mark when the server says the tool is deprecated. */
+/** @param {string | null | undefined} name @param {boolean | null | undefined} deprecated @returns {string} */
 export function toolLabel(name, deprecated) {
   const n = name || '—';
   return deprecated ? tp('machines.tool_deprecated', { nom: n }) : n;
@@ -34,6 +41,7 @@ export function toolLabel(name, deprecated) {
  * sorted). A tool absent from these lists follows, at its first encounter. Not re-ranked by
  * another criterion.
  */
+/** @param {Array<string | null | undefined> | null | undefined} seenOnes @param {Array<{tool?: string} | null | undefined> | null | undefined} referenceList @returns {string[]} */
 export function toolOrder(seenOnes, referenceList) {
   const rank = new Map();
   for (const o of referenceList || []) {
@@ -56,12 +64,19 @@ export function toolOrder(seenOnes, referenceList) {
  * is still proposed and allowed. Otherwise the first non-deprecated one; a lone deprecated
  * one remains the choice. `deprecies` and `interdits`: sets or lists of identifiers.
  */
+/**
+ * @param {string[] | null | undefined} tools
+ * @param {{garder?: string | null, deprecies?: Iterable<string> | null, interdits?: Iterable<string> | null}} [opts]
+ * @returns {string | null}
+ */
 export function defaultToolChoice(tools, opts) {
   const o = opts || {};
+  /** @param {Iterable<string> | null | undefined} x */
   const set = (x) => (x instanceof Set ? x : new Set(x || []));
   const dep = set(o.deprecies);
   const off = set(o.interdits);
   const list = tools || [];
+  /** @param {string} id */
   const allowed = (id) => !off.has(id);
   if (o.garder && list.includes(o.garder) && allowed(o.garder)) return o.garder;
   return list.find((id) => allowed(id) && !dep.has(id)) || list.find(allowed) || null;
@@ -71,7 +86,10 @@ export function defaultToolChoice(tools, opts) {
  * Inserts the identifiers of `extra` (already sorted by the server) at the place this list
  * gives them relative to the common identifiers. `principal` is also already sorted.
  */
+/** @param {string[] | null | undefined} main @param {string[] | null | undefined} extra @returns {string[]} */
 export function mergeToolOrder(main, extra) {
+  const more = extra || [];
+  /** @type {string[]} */
   const out = [];
   const seen = new Set();
   for (const id of main || []) {
@@ -79,14 +97,16 @@ export function mergeToolOrder(main, extra) {
     seen.add(id);
     out.push(id);
   }
+  /** @returns {Map<string, number>} */
+  /** @returns {Map<string, number>} */
   const place = () => new Map(out.map((id, i) => [id, i]));
   let ou = place();
   for (const id of extra || []) {
     if (!id || ou.has(id)) continue;
     let before = -1;
-    for (const neighbor of extra) {
+    for (const neighbor of more) {
       if (neighbor === id) break;
-      if (ou.has(neighbor)) before = ou.get(neighbor);
+      if (ou.has(neighbor)) before = Number(ou.get(neighbor));
     }
     out.splice(before + 1, 0, id);
     ou = place();
@@ -98,8 +118,15 @@ export function mergeToolOrder(main, extra) {
  * The display order of a machine's tools: installations and inventory merged (each already
  * sorted by the server), then tools only seen by a session. `sessions`: `{tool}`.
  */
+/**
+ * @param {Array<{tool?: string} | null | undefined> | null | undefined} installations
+ * @param {Array<{tool?: string} | null | undefined> | null | undefined} inventory
+ * @param {Array<{tool?: string} | null | undefined> | null | undefined} sessions
+ * @returns {string[]}
+ */
 export function toolsInOrder(installations, inventory, sessions) {
-  const ids = (xs) => (xs || []).map((o) => o && o.tool).filter(Boolean);
+  /** @param {Array<{tool?: string} | null | undefined> | null | undefined} xs @returns {string[]} */
+  const ids = (xs) => (xs || []).flatMap((o) => (o && o.tool ? [o.tool] : []));
   const fading = mergeToolOrder(ids(installations), ids(inventory));
   const seen = new Set(fading);
   for (const id of ids(sessions)) {
@@ -112,6 +139,12 @@ export function toolsInOrder(installations, inventory, sessions) {
  * Short summary of a tool's quota from `GET /api/v3/ui/quotas` (`tool_accounts`), to inform the tool
  * choice before spawning.
  */
+/**
+ * @param {QuotaAccount[] | null | undefined} accounts
+ * @param {string} tool
+ * @param {string} [machineName]
+ * @returns {{texte: string, niveau: string} | null}
+ */
 export function toolQuota(accounts, tool, machineName = '') {
   if (!tool || !Array.isArray(accounts)) return null;
   const cands = accounts.filter((c) => (c.machines || []).some((p) => p.state !== 'excluded'
@@ -122,19 +155,24 @@ export function toolQuota(accounts, tool, machineName = '') {
   const qs = cs.flatMap((c) => c.quotas || []).filter((q) => q && q.unit !== 'amount'
     && q.utilization != null && Number.isFinite(Number(q.utilization)));
   if (!qs.length) return null;
+  /** @type {Record<string, string>} */
   const windowName = { '5h': '5\u00a0h', week: tp('machines.week_short'), cycle: tp('machines.month') };
   const order = ['5h', 'week', 'cycle'];
+  /** @type {Map<string, QuotaWindow>} */
   const byWindow = new Map();
   for (const q of qs) {
-    const cur = byWindow.get(q.window);
-    if (prevails(q, cur)) byWindow.set(q.window, q);
+    const key = q.window || '';
+    const cur = byWindow.get(key) || null;
+    if (prevails(q, cur)) byWindow.set(key, q);
   }
-  const retainedOnes = order.filter((f) => byWindow.has(f)).map((f) => byWindow.get(f));
+  const retainedOnes = order.flatMap((f) => byWindow.get(f) || []);
   if (!retainedOnes.length) retainedOnes.push(qs[0]);
+  /** @param {QuotaWindow} q */
   const maxPct = Math.max(...retainedOnes.map((q) => Number(q.utilization)));
   const tier = quotaGaugeClass(maxPct);
+  /** @param {unknown} n */
   const fmt = (n) => Math.round(Number(n) * 10) / 10;
-  const text = retainedOnes.map((q) => `${windowName[q.window] || q.window} ${fmt(q.utilization)}\u00a0%`).join(' · ');
+  const text = retainedOnes.map((q) => `${windowName[q.window || ''] || q.window} ${fmt(q.utilization)}\u00a0%`).join(' · ');
   return { texte: text, niveau: tier };
 }
 

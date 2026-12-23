@@ -9,10 +9,10 @@ import (
 
 func TestMergeToolAccountDeclarationFreshAccount(t *testing.T) {
 	now := time.Date(2026, 12, 13, 10, 0, 0, 0, time.UTC)
-	present := map[string]any{
-		"odea/account.quota.read": map[string]any{"via": "oauth", "reliability": "official"},
+	present := map[string]json.RawMessage{
+		"odea/account.quota.read": json.RawMessage(`{"via": "oauth", "reliability": "official"}`),
 	}
-	missing := map[string]any{}
+	missing := map[string]json.RawMessage{}
 
 	got := MergeToolAccountDeclaration(nil, ToolAccountDeclaration{
 		Machine:       "host-a",
@@ -21,7 +21,7 @@ func TestMergeToolAccountDeclarationFreshAccount(t *testing.T) {
 		Plan:          "max",
 		Tools:         []string{"claude-code", " claude-code ", ""},
 		State:         "confirmed",
-		Contract:      "agora/capabilities/v1",
+		Contract:      json.RawMessage(`"agora/capabilities/v1"`),
 		Present:       present,
 		Missing:       missing,
 	}, now)
@@ -141,7 +141,7 @@ func TestMergeToolAccountDeclarationDeferredKeepsErrorAndNonDeferredClearsIt(t *
 		State:        "confirmed",
 		Error:        "temporary failure (429)",
 		ErrorCode:    "rate_limited",
-		Missing:      map[string]any{"odea/account.quota.read": "rate limited"},
+		Missing:      map[string]json.RawMessage{"odea/account.quota.read": json.RawMessage(`"rate limited"`)},
 		MissingCodes: map[string]string{"odea/account.quota.read": "rate_limited"},
 	}, t1)
 
@@ -180,7 +180,7 @@ func TestMergeToolAccountDeclarationDeferredKeepsErrorAndNonDeferredClearsIt(t *
 		Tools:    []string{"grok-build"},
 		State:    "confirmed",
 		Deferred: false,
-		Missing:  map[string]any{},
+		Missing:  map[string]json.RawMessage{},
 	}, t3)
 
 	doc = nil
@@ -213,8 +213,8 @@ func TestMergeToolAccountDeclarationKeepsOtherKeysAndMachines(t *testing.T) {
 		ProviderLabel: "xAI",
 		Tools:         []string{"grok-build"},
 		State:         "confirme",
-		Present:       map[string]any{},
-		Missing:       map[string]any{"odea/account.quota.read": "not supported"},
+		Present:       map[string]json.RawMessage{},
+		Missing:       map[string]json.RawMessage{"odea/account.quota.read": json.RawMessage(`"not supported"`)},
 	}, now)
 
 	caps := ReadCapabilities(got)
@@ -227,7 +227,7 @@ func TestMergeToolAccountDeclarationKeepsOtherKeysAndMachines(t *testing.T) {
 	if m, ok := ReadAccountMachine(caps.Machines["host-new"]); !ok || m.State != "confirmed" {
 		t.Fatalf("host-new = %s, want confirmed", caps.Machines["host-new"])
 	}
-	if len(caps.Present) != 0 || caps.Missing["odea/account.quota.read"] != "not supported" {
+	if len(caps.Present) != 0 || caps.MissingText("odea/account.quota.read") != "not supported" {
 		t.Fatalf("declaration not replaced: %s", got)
 	}
 }

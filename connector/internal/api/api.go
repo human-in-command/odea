@@ -212,18 +212,21 @@ var Transport = func() *http.Transport {
 	return t
 }()
 
-// CheckRedirect: the redirect guard of the machine's calls. When the
-// host changes, Go only removes `Authorization` and `Cookie`: our own
-// headers (`X-Odea-Token`, `X-Odea-Session`) would follow the redirect — a
-// hostile server or a man in the middle on a clear-text LAN would only need
-// a 302 to take the token. Odea never redirects legitimately: any change of
-// host is refused; same host, the redirect is followed as before. A caller
-// that passes its own client keeps its rule (providers: `cursorUsageClient`
-// has its own, even stricter).
+// CheckRedirect follows a redirect only on the same host, and never from
+// https to http, and stops after 10 redirects as Go does by default.
 func CheckRedirect(req *http.Request, via []*http.Request) error {
-	if len(via) > 0 && req.URL.Host != via[0].URL.Host {
+	if len(via) >= 10 {
+		return fmt.Errorf("redirect refused: stopped after %d redirects", len(via))
+	}
+	if len(via) == 0 {
+		return nil
+	}
+	if req.URL.Host != via[0].URL.Host {
 		return fmt.Errorf("redirect refused: %s does not redirect to %s",
 			via[0].URL.Host, req.URL.Host)
+	}
+	if via[len(via)-1].URL.Scheme == "https" && req.URL.Scheme != "https" {
+		return fmt.Errorf("redirect refused: %s does not downgrade https", via[0].URL.Host)
 	}
 	return nil
 }
