@@ -239,6 +239,53 @@ func (s *Service) CloseThread(ctx context.Context, actor domain.Actor, in CloseT
 	return s.buildThreadDetail(ctx, closed, parts)
 }
 
+// loadThreadForClose loads the thread a close acts on. The session that opened a
+// thread for others keeps the right to close it without being a participant; any
+// other actor goes through the usual admission.
+func (s *Service) loadThreadForClose(ctx context.Context, actor domain.Actor, threadID int64) (domain.Thread, error) {
+	if actor.Kind == domain.ActorSession && actor.AgentID > 0 {
+		th, err := s.loadThreadForAuthorization(ctx, threadID)
+		if err != nil {
+			return domain.Thread{}, err
+		}
+		absent, err := s.isAbsentCreator(ctx, actor, th)
+		if err != nil {
+			return domain.Thread{}, err
+		}
+		if absent {
+			return th, nil
+		}
+	}
+	th, _, err := s.loadAuthorizedThread(ctx, actor, threadID, true)
+	return th, err
+}
+
+// isAbsentCreator tells whether the session acts as the creator of a thread opened
+// without it: the thread records that, the session is not one of its participants,
+// and it is still admitted to the thread.
+func (s *Service) isAbsentCreator(ctx context.Context, actor domain.Actor, th domain.Thread) (bool, error) {
+	var sessionID *int64
+	if actor.SessionID > 0 {
+		sid := actor.SessionID
+		sessionID = &sid
+	}
+	if !domain.IsCreatorSession(th, actor.AgentID, sessionID) {
+		return false, nil
+	}
+	sid := actor.SessionID
+	if _, found, err := s.stores.ParticipantReads.FindParticipant(ctx, th.ID, actor.AgentID, &sid); err != nil || found {
+		return false, err
+	}
+	opened, err := s.stores.ThreadQueries.OpenedWithoutCreator(ctx, th.ID)
+	if err != nil {
+		return false, err
+	}
+	if !domain.CreatorMayCloseWithoutEntering(th, actor.AgentID, sessionID, opened) {
+		return false, nil
+	}
+	return s.sessionThreadAdmitted(ctx, actor, th)
+}
+
 // closeThreadInTx closes a thread and records its conclusion in one transaction.
 func (s *Service) closeThreadInTx(ctx context.Context, actor domain.Actor, in CloseThreadInput, now time.Time) (domain.Thread, []domain.ThreadParticipant, []int64, []int64, *int64, error) {
 	var (
@@ -259,7 +306,7 @@ func (s *Service) closeThreadInTx(ctx context.Context, actor domain.Actor, in Cl
 			}
 			return err
 		}
-		th, _, err := s.loadAuthorizedThread(txCtx, actor, in.ThreadID, true)
+		th, err := s.loadThreadForClose(txCtx, actor, in.ThreadID)
 		if err != nil {
 			return err
 		}
