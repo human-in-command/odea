@@ -62,7 +62,6 @@ let whoHandlesData = null;    // last { topic, results, hint } response
 let whoHandlesTimer = null;   // debounce timer handle
 let whoHandlesSeq = 0;        // monotonic request counter to ignore stale responses
 let repoServices = [];        // last GET /api/v3/ui/services?repository_id={id}
-let showServiceForm = false;  // inline draft creation form open
 let showMandateForm = false;  // inline mandate grant/edit form open
 
 /**
@@ -156,7 +155,6 @@ async function selectRepo(repoId) {
   mode = 'view';
   previewVersion = null;
   preflightResult = null;
-  showServiceForm = false;
   showMandateForm = false;
   feedbackMsg = null;
   await refreshDetail(repoId);
@@ -361,8 +359,6 @@ const viewCtx = {
   setPreflightResult: (v) => { preflightResult = v; },
   getFeedbackMsg: () => feedbackMsg,
   getRepoServices: () => repoServices,
-  getShowServiceForm: () => showServiceForm,
-  setShowServiceForm: (v) => { showServiceForm = v; },
   getShowMandateForm: () => showMandateForm,
   setShowMandateForm: (v) => { showMandateForm = v; },
   setDetail: (d) => { detail = d; },

@@ -257,9 +257,7 @@ func TestWave4BPublishedServicesVisibilityPostgres(t *testing.T) {
 	if items, err := e.projects.ListServices(ctx, e.operator(mate), nil, ""); err != nil || len(items) != 0 {
 		t.Fatalf("draft leaked to teammate: %v %+v", err, items)
 	}
-	if _, err := e.projects.PublishService(ctx, owner, draft.ID, projectsapp.PublishServiceInput{Action: "publish"}); err != nil {
-		t.Fatalf("PublishService: %v", err)
-	}
+	e.exec(`UPDATE published_services SET state = 'published', published_at = now() WHERE id = $1`, draft.ID)
 
 	own, err := e.projects.ListServices(ctx, owner, nil, "")
 	if err != nil || len(own) != 1 || own[0].External || own[0].RepositoryID != proj.Repository.ID {

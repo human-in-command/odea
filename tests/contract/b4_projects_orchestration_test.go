@@ -238,11 +238,11 @@ func TestB4ProjectsAndOrchestration(t *testing.T) {
 		}
 		svcID := mustInt64(t, svcObj, "id")
 
-		// Agent MUST be refused when attempting to publish the service
+		// Agent MUST be refused when attempting to withdraw the service
 		rPubRefuse := c.do(t, http.MethodPost, fmt.Sprintf("/api/v3/ui/services/%d/publish", svcID),
 			c.authSession(alice.IDStr),
 			withJSON(t, map[string]any{
-				"action": "publish",
+				"action": "withdraw",
 			}),
 		)
 		rPubRefuse.RequireErrorEnvelope(t, http.StatusForbidden, "")

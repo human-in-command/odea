@@ -344,11 +344,7 @@ test('projectLaunchPrefill selects online machine and repository basename', () =
   });
 });
 
-test('serviceStateTone and serviceExposureSummary classify states and dangerous gaps', () => {
-  assert.equal(R.serviceStateTone('published'), 'live');
-  assert.equal(R.serviceStateTone('withdrawn'), 'warn');
-  assert.equal(R.serviceStateTone('draft'), 'muted');
-
+test('serviceExposureSummary classifies measures and dangerous gaps', () => {
   const unmeasured = R.serviceExposureSummary({ id: 1, exposure: null });
   assert.equal(unmeasured.measured, false);
   assert.equal(unmeasured.dangerous, false);
@@ -371,6 +367,18 @@ test('serviceStateTone and serviceExposureSummary classify states and dangerous 
   assert.equal(safe.measured, true);
   assert.equal(safe.dangerous, false);
   assert.equal(safe.scope, 'lan');
+});
+
+test('publishedServices keeps only the own services still published', () => {
+  const own = { id: 1, own: true, state: 'published' };
+  const others = [
+    { id: 2, own: true, state: 'draft' },
+    { id: 3, own: true, state: 'withdrawn' },
+    { id: 4, own: false, state: 'published' },
+  ];
+  assert.deepEqual(R.publishedServices([own, ...others]), [own]);
+  assert.deepEqual(R.publishedServices(others), []);
+  assert.deepEqual(R.publishedServices(null), []);
 });
 
 test('activeMandate and revokedMandates classify active and historical repository mandates', () => {

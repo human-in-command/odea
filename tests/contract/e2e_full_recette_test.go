@@ -1040,12 +1040,12 @@ func TestE2EFullRecette(t *testing.T) {
 
 		c.do(t, http.MethodPost, fmt.Sprintf("/api/v3/ui/services/%d/publish", svcID),
 			c.authSession(alice.IDStr),
-			withJSON(t, map[string]any{}),
+			withJSON(t, map[string]any{"action": "withdraw"}),
 		).RequireErrorEnvelope(t, http.StatusForbidden, "")
 
 		c.do(t, http.MethodPost, fmt.Sprintf("/api/v3/ui/services/%d/publish", svcID),
 			c.authOperator(t),
-			withJSON(t, map[string]any{}),
+			withJSON(t, map[string]any{"action": "withdraw"}),
 		).RequireStatus(t, http.StatusOK)
 
 		// Deposit mandate (agent 403, human 200).
@@ -1117,7 +1117,7 @@ func TestE2EFullRecette(t *testing.T) {
 
 		c.do(t, http.MethodPost, fmt.Sprintf("/api/v3/admin/enrollments/%s/approve", userCode),
 			c.authOperator(t),
-			withJSON(t, map[string]any{}),
+			withJSON(t, map[string]any{"action": "withdraw"}),
 		).RequireStatus(t, http.StatusOK)
 
 		rTok := c.do(t, http.MethodPost, "/api/v3/enroll/token",
@@ -1233,7 +1233,7 @@ func TestE2EFullRecette(t *testing.T) {
 		// Claim delivery for the session.
 		c.do(t, http.MethodPost, fmt.Sprintf("/api/v3/connector/sessions/%d/delivery", sessID),
 			authConn(),
-			withJSON(t, map[string]any{}),
+			withJSON(t, map[string]any{"action": "withdraw"}),
 		).RequireStatus(t, http.StatusOK)
 
 		// Start SSE /api/v3/ui/events listener in background.
@@ -1492,7 +1492,7 @@ func TestE2EFullRecette(t *testing.T) {
 		rotDevCode := mustString(t, rRotEnr.JSONMap(t), "device_code")
 		c.do(t, http.MethodPost, fmt.Sprintf("/api/v3/admin/enrollments/%s/approve", rotUserCode),
 			c.authOperator(t),
-			withJSON(t, map[string]any{}),
+			withJSON(t, map[string]any{"action": "withdraw"}),
 		).RequireStatus(t, http.StatusOK)
 		rRotTok := c.do(t, http.MethodPost, "/api/v3/enroll/token",
 			authNone(),

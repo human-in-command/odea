@@ -1,6 +1,6 @@
 /*
  * Odea v2 — repositories-governance.js:
- * Project mandate (grant/edit/revoke/history) and exposed services (draft/publish/withdraw)
+ * Project mandate (grant/edit/revoke/history) and published services (withdraw)
  * detail cards on the Projects screen.
  *
  * Native ES module, no build tool; imported by repositories.js.
@@ -11,8 +11,8 @@ import { tp } from '../i18n/i18n-pure.js';
 import {
   activeMandate,
   revokedMandates,
+  publishedServices,
   serviceExposureSummary,
-  serviceStateTone,
 } from './repositories-pure.js';
 import { formatDateShort, pill } from './repositories-shared.js';
 
@@ -170,127 +170,49 @@ export function createRepositoriesGovernance(ctx) {
     );
   }
 
+  // Shown only while a service is published: nobody stays exposed without a way to stop it.
   function renderServicesCard(repo) {
-    const items = ctx.getRepoServices() || [];
-    const showServiceForm = ctx.getShowServiceForm();
-    const createForm = showServiceForm ? (() => {
-      const nameIn = h('input', {
-        type: 'text',
-        class: 'rp-input',
-        placeholder: tp('repos.services_name_ph'),
-        maxlength: '160',
-      });
-      const descIn = h('input', {
-        type: 'text',
-        class: 'rp-input',
-        placeholder: tp('repos.services_desc_ph'),
-        maxlength: '4000',
-      });
-      const kindSel = h('select', { class: 'rp-input' },
-        ...['team', 'link', 'agents', 'humans'].map((k) => h('option', { value: k, text: k })),
+    const items = publishedServices(ctx.getRepoServices());
+    if (items.length === 0) return null;
+    const rows = h('ul', { class: 'rp-bullets rp-services-list' }, ...items.map((svc) => {
+      const exp = serviceExposureSummary(svc);
+      const expPill = !exp.measured
+        ? pill(tp('repos.services_not_measured'), 'muted')
+        : exp.dangerous
+          ? pill(tp('repos.services_exposure_gap', { summary: exp.summary }), 'bad')
+          : pill(tp('repos.services_exposure_ok', { scope: exp.scope }), 'live');
+      const audienceLabel = svc.audience_target
+        ? `${svc.audience_kind}: ${svc.audience_target}`
+        : svc.audience_kind;
+      return h('li', { class: 'rp-service-row' },
+        h('strong', { text: svc.public_name }), ' ',
+        pill(audienceLabel, 'muted'), ' ',
+        expPill, ' ',
+        h('button', {
+          type: 'button',
+          class: 'btn',
+          text: tp('repos.services_withdraw'),
+          onclick: async () => {
+            try {
+              await api('POST', `/api/v3/ui/services/${svc.id}/publish`, { action: 'withdraw' });
+              ctx.setFeedback(tp('repos.services_withdrawn_ok'), 'ok');
+              await ctx.refreshDetail(repo.id);
+              ctx.render();
+            } catch (err) {
+              ctx.setFeedback(err.message || String(err), 'bad');
+              ctx.render();
+            }
+          },
+        }),
+        svc.description ? h('div', { class: 'rp-muted', text: svc.description }) : null,
       );
-      const targetIn = h('input', {
-        type: 'text',
-        class: 'rp-input',
-        placeholder: tp('repos.services_target_ph'),
-        maxlength: '200',
-      });
-      return h('form', {
-        class: 'rp-service-form',
-        onsubmit: async (ev) => {
-          ev.preventDefault();
-          try {
-            await api('POST', '/api/v3/ui/services', {
-              repository_id: repo.id,
-              public_name: nameIn.value.trim(),
-              description: descIn.value.trim(),
-              audience_kind: kindSel.value,
-              audience_target: targetIn.value.trim(),
-            });
-            ctx.setShowServiceForm(false);
-            ctx.setFeedback(tp('repos.services_created'), 'ok');
-            await ctx.refreshDetail(repo.id);
-            ctx.render();
-          } catch (err) {
-            ctx.setFeedback(err.message || String(err), 'bad');
-            ctx.render();
-          }
-        },
-      },
-      nameIn, descIn, kindSel, targetIn,
-      h('button', { type: 'submit', class: 'btn primary', text: tp('repos.services_create_btn') }),
-      );
-    })() : null;
-
-    const rows = items.length === 0
-      ? h('p', { class: 'rp-muted', text: tp('repos.services_empty') })
-      : h('ul', { class: 'rp-bullets rp-services-list' }, ...items.map((svc) => {
-        const exp = serviceExposureSummary(svc);
-        const expPill = !exp.measured
-          ? pill(tp('repos.services_not_measured'), 'muted')
-          : exp.dangerous
-            ? pill(tp('repos.services_exposure_gap', { summary: exp.summary }), 'bad')
-            : pill(tp('repos.services_exposure_ok', { scope: exp.scope }), 'live');
-        const audienceLabel = svc.audience_target
-          ? `${svc.audience_kind}: ${svc.audience_target}`
-          : svc.audience_kind;
-        const actionBtn = svc.state === 'published'
-          ? h('button', {
-            type: 'button',
-            class: 'btn',
-            text: tp('repos.services_withdraw'),
-            onclick: async () => {
-              try {
-                await api('POST', `/api/v3/ui/services/${svc.id}/publish`, { action: 'withdraw' });
-                ctx.setFeedback(tp('repos.services_withdrawn_ok'), 'ok');
-                await ctx.refreshDetail(repo.id);
-                ctx.render();
-              } catch (err) {
-                ctx.setFeedback(err.message || String(err), 'bad');
-                ctx.render();
-              }
-            },
-          })
-          : h('button', {
-            type: 'button',
-            class: 'btn primary',
-            text: tp('repos.services_publish'),
-            onclick: async () => {
-              try {
-                await api('POST', `/api/v3/ui/services/${svc.id}/publish`, { action: 'publish' });
-                ctx.setFeedback(tp('repos.services_published_ok'), 'ok');
-                await ctx.refreshDetail(repo.id);
-                ctx.render();
-              } catch (err) {
-                ctx.setFeedback(err.message || String(err), 'bad');
-                ctx.render();
-              }
-            },
-          });
-        return h('li', { class: 'rp-service-row' },
-          h('strong', { text: svc.public_name }), ' ',
-          pill(tp(`repos.services_state_${svc.state}`), serviceStateTone(svc.state)), ' ',
-          pill(audienceLabel, 'muted'), ' ',
-          expPill, ' ',
-          actionBtn,
-          svc.description ? h('div', { class: 'rp-muted', text: svc.description }) : null,
-        );
-      }));
+    }));
 
     return h('section', { class: 'rp-card rp-services-card' },
       h('div', { class: 'rp-card-head' },
         h('h3', { text: tp('repos.services_title') }),
-        h('div', { class: 'rp-detail-actions' },
-          items.length > 0 ? pill(String(items.length), 'muted') : null,
-          h('button', {
-            type: 'button',
-            class: 'btn',
-            text: tp('repos.services_new'),
-            onclick: () => { ctx.setShowServiceForm(!ctx.getShowServiceForm()); ctx.render(); },
-          }),
-        ),
+        h('div', { class: 'rp-detail-actions' }, pill(String(items.length), 'muted')),
       ),
-      createForm,
       rows,
     );
   }

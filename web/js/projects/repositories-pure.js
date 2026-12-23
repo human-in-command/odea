@@ -548,11 +548,9 @@ export function formatProjectAlertSummary(alert, tFn) {
   });
 }
 
-/** Pill tone for a published service state (`draft`, `published`, `withdrawn`). */
-export function serviceStateTone(state) {
-  if (state === 'published') return 'live';
-  if (state === 'withdrawn') return 'warn';
-  return 'muted';
+/** The services of the project the owner can still withdraw: their own, published. */
+export function publishedServices(items) {
+  return (Array.isArray(items) ? items : []).filter((s) => s.own !== false && s.state === 'published');
 }
 
 /** Summarizes collector-measured exposure and audit status for a service card. */

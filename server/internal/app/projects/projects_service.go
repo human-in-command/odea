@@ -115,15 +115,6 @@ type CreateServiceInput struct {
 	AudienceTarget string
 }
 
-// PublishServiceInput carries fields for POST /api/v3/ui/services/{id}/publish.
-type PublishServiceInput struct {
-	Action         string
-	AudienceKind   *string
-	AudienceTarget *string
-	PublicName     *string
-	Description    *string
-}
-
 // ServiceExposureInput carries fields for PUT /api/v3/services/{id}/exposure.
 type ServiceExposureInput struct {
 	Public       bool
