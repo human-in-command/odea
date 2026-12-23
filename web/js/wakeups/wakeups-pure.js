@@ -11,13 +11,6 @@
  */
 
 /**
- * What the server tells of a wake-up occurrence's delivery (the message's `wakeup` field).
- * @typedef {object} DeliveryInfo
- * @property {number|null} [livre_a] sessions it was delivered to
- * @property {number|null} [recu_par] sessions that received it since
- */
-
-/**
  * A wake-up line as the thread lists it (active or finished), the fields the sheet shows.
  * @typedef {object} WakeupLine
  * @property {number} [number]
@@ -83,33 +76,6 @@
 
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { parisParts } from '../core/formats-pure.js';
-
-/**
- * "delivered to 2 sessions · received by 1" / "nobody listening": whom an occurrence was
- * delivered to (put in inboxes, at the deadline) and, if the server knows, how many sessions
- * have received it since. null: not a wake-up occurrence.
- */
-/** @param {{wakeup?: DeliveryInfo|null}|null|undefined} m @returns {string|null} */
-export function delivery(m) {
-  const r = m && m.wakeup;
-  if (!r || r.livre_a == null) return null;
-  const n = Number(r.livre_a);
-  const delivered = n > 0 ? tp('rev.delivered_to', { sessions: tn('rev.n_sessions', n) }) : tp('rev.nobody_listening');
-  if (r.recu_par == null || n === 0) return delivered;
-  return tp('rev.delivered_received', { livre: delivered, n: Number(r.recu_par) });
-}
-
-/**
- * What the thread line adds to its text (which already says "delivered to N sessions"):
- * "received by K", the sessions that received it since. null: not an occurrence, nobody it
- * was delivered to, or nothing known.
- */
-/** @param {{wakeup?: DeliveryInfo|null}|null|undefined} m @returns {string|null} */
-export function receivedBy(m) {
-  const r = m && m.wakeup;
-  if (!r || !r.livre_a || r.recu_par == null) return null;
-  return tp('rev.received_by', { n: Number(r.recu_par) });
-}
 
 /**
  * The line of an active wake-up in the sheet: "next 20:40 · every 20 min, from 20:20 to
