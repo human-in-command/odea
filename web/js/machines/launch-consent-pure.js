@@ -45,3 +45,13 @@ export function launchConsentView({ kind, request, machine, tool, mine }) {
 export function awaitsConsent(line) {
   return !!line.consent && line.consent.state === 'required' && line.etat !== 'excluded' && line.etat !== 'absent';
 }
+
+/**
+ * How many consents wait for a click of the owner: a request already on its way
+ * (pending) waits for the connector, not for them. A failed one waits for a click again.
+ * @param {{ request?: ConsentRequest | null }[]} cards
+ * @returns {number}
+ */
+export function awaitingClickCount(cards) {
+  return cards.filter((c) => !c.request || c.request.state !== 'pending').length;
+}

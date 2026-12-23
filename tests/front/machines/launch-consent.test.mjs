@@ -1,7 +1,7 @@
 // The consent a tool waits for before its launch: what the block says and offers.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { awaitsConsent, launchConsentView } from '../../../web/js/machines/launch-consent-pure.js';
+import { awaitingClickCount, awaitsConsent, launchConsentView } from '../../../web/js/machines/launch-consent-pure.js';
 import { connectedMachineBlockerLine } from '../../../web/js/machines/machines-participants-pure.js';
 import { forYouParts } from '../../../web/js/for-you/for-you-pure.js';
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
@@ -58,4 +58,15 @@ test('"For You" is redrawn when a consent card or its request changes', () => {
   const read = (request) => forYouParts({ launch_consents: [{ machine_id: 1, tool: 'claude-code', request }] }).haut;
   assert.notEqual(read(undefined), forYouParts({}).haut);
   assert.notEqual(read(undefined), read({ state: 'pending' }));
+});
+
+test('the For You title counts only the consents that wait for a click', () => {
+  const cards = [
+    { machine: 'workstation', tool: 'Claude Code' },
+    { machine: 'laptop', tool: 'Codex', request: { action_id: 2, state: 'pending' } },
+    { machine: 'server', tool: 'OpenCode', request: { action_id: 3, state: 'failed', reason: 'settings are read-only' } },
+  ];
+  assert.equal(awaitingClickCount(cards), 2);
+  assert.equal(awaitingClickCount([]), 0);
+  assert.equal(awaitingClickCount([{ machine: 'laptop', tool: 'Codex', request: { action_id: 2, state: 'pending' } }]), 0);
 });

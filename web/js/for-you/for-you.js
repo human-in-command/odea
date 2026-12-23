@@ -34,6 +34,7 @@ import {
   ageQuestion, shortAge, excerptAge, excerptAuthor,
   forYouTitle, heroSentence,
 } from './for-you-shared.js';
+import { awaitingClickCount } from '../machines/launch-consent-pure.js';
 import { ptPost } from './for-you-post.js';
 import { alertsPills, notifyQuestions } from './for-you-alerts.js';
 import { autoAnswersBar } from './auto-answers.js';
@@ -131,7 +132,7 @@ function ptUpdateOnPlace() {
   const npi = (ptData.pending_agent_invites || []).length;
   const ngp = (ptData.gateway_proposals || []).length;
   const nur = (ptData.unapproved_repositories || []).length;
-  const nlc = (/** @type {any} */ (ptData).launch_consents || []).length;
+  const nlc = awaitingClickCount(/** @type {any} */ (ptData).launch_consents || []);
   if (title) title.textContent = forYouTitle(nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nlc);
   const ctx = $('.pt-ctx', el);
   if (ctx) ctx.textContent = heroSentence(nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nlc);
@@ -374,7 +375,9 @@ function renderForYou(navigation) {
   const unapprovedRepos = data.unapproved_repositories || [];
   const nur = unapprovedRepos.length;
   const consents = /** @type {any} */ (data).launch_consents || [];
-  const nlc = consents.length;
+  // The title and the sentence count only the consents waiting for a click; the cards are all drawn.
+  const nlc = awaitingClickCount(consents);
+  const nlcCards = consents.length;
   const alerts = contextAlerts(data.context_sessions);
 
   const main = h('div', { class: 'pt-main' + (data.guide ? ' welcomed' : '') });
@@ -392,7 +395,7 @@ function renderForYou(navigation) {
   const heroT = h('div', { class: 'pt-hero-t' },
     h('h1', { class: 'pt-h1', text: heroTitle }),
     h('p', { class: 'pt-ctx', text: heroLine }));
-  main.appendChild(h('div', { class: 'pt-hero' + (nq || nc || not || notAvailable || np || nd || npa || npi || ngp || nur || nlc ? '' : ' vide') }, heroT,
+  main.appendChild(h('div', { class: 'pt-hero' + (nq || nc || not || notAvailable || np || nd || npa || npi || ngp || nur || nlcCards ? '' : ' vide') }, heroT,
     h('span', { class: 'pt-fresh' + (ptState.err ? ' err' : '') },
       ptState.err ? null : h('span', { class: 'pt-empty-point', 'aria-hidden': 'true' }),
       ptState.err ? t('pt.refresh_failed')
@@ -401,7 +404,7 @@ function renderForYou(navigation) {
   main.appendChild(h('div', { class: 'pt-erreur' }, ptState.err ? errorBox(ptState.err) : null));
 
   ptState.annexesThen = alertsPills(data, alerts);
-  const fullEmpty = !nq && !nc && !not && !notAvailable && !np && !nd && !npa && !npi && !ngp && !nur && !nlc;
+  const fullEmpty = !nq && !nc && !not && !notAvailable && !np && !nd && !npa && !npi && !ngp && !nur && !nlcCards;
   ptState.annexesInHero = fullEmpty;
   const then = h('div', { class: 'pt-then' },
     h('span', { class: 'pt-kicker', text: t('pt.next') }),
@@ -420,7 +423,7 @@ function renderForYou(navigation) {
   const steps = h('div', { class: 'pt-steps' });
   if (nd) steps.appendChild(ptDisconnections(deco));
   if (np) steps.appendChild(ptPermissions(data.permissions));
-  if (nlc) steps.appendChild(ptLaunchConsents(consents));
+  if (nlcCards) steps.appendChild(ptLaunchConsents(consents));
   if (npa) steps.appendChild(ptProjectAlerts(projectAlerts));
   if (nc) steps.appendChild(ptCompactions(data.compactions));
   if (not) steps.appendChild(ptEntries(data.join_requests));
@@ -439,7 +442,7 @@ function renderForYou(navigation) {
 
   const remainder = remainderSummary({
     acces: (data.enrollments || []).length + (data.new_logins || []).length + (data.short_code ? 1 : 0)
-      + (data.factor_changes || []).length + nlc,
+      + (data.factor_changes || []).length + nlcCards,
     demandes: not,
     sessions: nd + nc + (data.abandoned_handoffs || []).length + alerts.length });
   if (remainder && nq) {
