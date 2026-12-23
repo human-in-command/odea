@@ -107,3 +107,21 @@ test('a guest orbits near their thread, one tier above', async () => {
   assert.ok(a.x > 100 && Math.hypot(a.x - 100, a.z) < 30, `près du fil, vers l'extérieur : ${JSON.stringify(a)}`);
   assert.equal(posH.get('h:b').z, 0);   // without a thread: next to the humans, as before
 });
+
+test('in the city, a ground once placed stays where it is as sessions arrive', () => {
+  const session = (repo, k) => ({ id: `s:${repo}-${k}`, code: `${repo}-${k}`, chain: `${repo}-${k}`, repo, started: k + 1 });
+  const some = (repo, n) => Array.from({ length: n }, (_, k) => session(repo, k));
+  const lay = (sessions, seats) => layoutG5({ sessions, fils: [], humains: [] }, { ...G5, city: true, seats });
+  const list = [...some('a', 30), ...some('b', 20), ...some('c', 8), ...some('lone', 2)];
+  let now = lay(list);
+  const at = (d) => new Map(d.iles.map((i) => [i.repo, [i.x, i.z]]));
+  const first = at(now);
+  for (let k = 30; k < 70; k++) {
+    list.push(session('a', k));
+    now = lay(list, now.seats);
+  }
+  for (const repo of ['b', 'c']) {
+    const [x, z] = first.get(repo), [nx, nz] = at(now).get(repo);
+    assert.ok(Math.hypot(nx - x, nz - z) < 1, `${repo} moved by ${Math.hypot(nx - x, nz - z)}`);
+  }
+});

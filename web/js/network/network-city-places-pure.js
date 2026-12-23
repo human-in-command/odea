@@ -45,8 +45,9 @@ const GROVE_LEAST = 3;
  * @typedef {{x: number, z: number, team: string|null|undefined, taken: boolean}} Cell
  * @typedef {{x: number, z: number, team: string, tree: string}} Seat the team a session sits with
  *   (that of who launched it) and the family it belongs to (that of the first launcher)
- * @typedef {{size: number, seats: Map<string, Seat>}} Ground the seats taken on a project's
- *   ground, by the name of their chain, and how many cells it has
+ * @typedef {{size: number, seats: Map<string, Seat>, at?: {x: number, z: number}}} Ground the seats
+ *   taken on a project's ground, by the name of their chain, how many cells it has, and where
+ *   it stands
  */
 
 /**

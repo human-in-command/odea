@@ -112,7 +112,7 @@ export function projectAngle(name) { return drawn(name) * Math.PI * 2; }
  * aside the most, for `rounds` rounds at most.
  * @param {Placed[]} set @param {number} gap @param {number} rounds
  */
-function apart(set, gap, rounds) {
+export function apart(set, gap, rounds) {
   for (let k = 0, moved = true; moved && k < rounds; k++) {
     moved = false;
     for (let i = 0; i < set.length; i++) for (let j = i + 1; j < set.length; j++) {

@@ -13,7 +13,7 @@ import { G5, cmp, floorHeights, threadFloor } from './network-g5-measures-pure.j
 import { normKey } from './network-g5-perimeter-pure.js';
 import { g5Perimeter } from './network-g5-sharing-pure.js';
 import { g5Model } from './network-g5-window-pure.js';
-import { placeProjects, seatProject } from './network-places-pure.js';
+import { apart, placeProjects, seatProject } from './network-places-pure.js';
 
 /**
  * The G5 layout.
@@ -65,13 +65,36 @@ function g5Targets(m) {
   const seats = new Map(r.seats);   // an absent project keeps its seats
   for (const [repo, members] of byRepository) {
     const { m: seated, R, groves, kept } = seatIn(r, repo, members);
-    if (kept) seats.set(repo, kept);
+    if (kept) seats.set(repo, { ...kept, at: r.seats?.get(repo)?.at });
     O.push({ repo, m: seated, R, x: 0, z: 0, travail: seated.filter((n) => n.travaille).length, groves });
   }
   O.sort((a, b) => cmp(a.repo, b.repo));
   placeProjects(O, r.city ? { ...r, ecartIles: CITY_AIR } : r, lentShares);
-  if (r.city) frontRow(O, lentShares);
+  if (r.city) {
+    frontRow(O, lentShares);
+    holdSpots(O, seats, lentShares);
+  }
   return { O, seats };
+}
+
+/**
+ * A ground once placed stays where it is while the page is open: a newcomer finds its room, and
+ * a neighbor steps aside only when the air between two is eaten up. Writes on each seat record
+ * where its ground stands.
+ */
+function holdSpots(/** @type {Island[]} */ O, /** @type {Map<string, Ground>} */ seats,
+  /** @type {Map<string, number>} */ lentShares) {
+  const home = O.filter((i) => !lentShares.has(i.repo));
+  let held = false;
+  for (const i of home) {
+    const at = seats.get(i.repo)?.at;
+    if (at) { i.x = at.x; i.z = at.z; held = true; }
+  }
+  if (held) apart(/** @type {{repo: string, R: number, x: number, z: number}[]} */ (home), HELD_AIR, HELD_ROUNDS);
+  for (const i of home) {
+    const ground = seats.get(i.repo);
+    if (ground) seats.set(i.repo, { ...ground, at: { x: i.x, z: i.z } });
+  }
 }
 
 /** The smallest projects stand in a row in front of the large grounds, their names apart. */
@@ -86,6 +109,8 @@ function frontRow(/** @type {Island[]} */ O, /** @type {Map<string, number>} */ 
 /** In the city and the forest: the air between two projects, so that the trees of one do not climb
  * into the next. */
 const CITY_AIR = 260;
+/** The air two grounds already placed keep at least, and the rounds that restore it. */
+const HELD_AIR = 40, HELD_ROUNDS = 400;
 /** The row in front: the sessions of a project that stands there at most, how far ahead of the
  * large grounds, and from one to the next. */
 const ROW_MOST = 3, ROW_AHEAD = 180, ROW_STEP = 330;
