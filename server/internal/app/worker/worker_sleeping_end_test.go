@@ -35,6 +35,10 @@ func (f *fakeWarmHibernateOrchestrator) WakeHibernatedHandoffsForMessage(context
 	return 0, nil, nil
 }
 
+func (f *fakeWarmHibernateOrchestrator) WakeHibernatedLineOfSession(context.Context, int64, int64) (int, error) {
+	return 0, nil
+}
+
 func (f *fakeWarmHibernateOrchestrator) GetDeliverySessionStates(_ context.Context, _ []int64) (map[int64]domain.DeliverySessionState, error) {
 	return nil, nil
 }

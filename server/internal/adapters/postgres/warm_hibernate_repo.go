@@ -271,6 +271,40 @@ func (r *OrchestrationRepo) ListHibernatedHandoffIDsForThread(ctx context.Contex
 	return ids, rows.Err()
 }
 
+// ListHibernatedHandoffIDsForSessionLine returns the IDs of the hibernated
+// handoffs, in an open, non-archived thread, of the session and of its
+// successors along the relay line (sessionLineSQL, $1 is the session, $2 the
+// thread). The other sessions of the thread are not returned.
+func (r *OrchestrationRepo) ListHibernatedHandoffIDsForSessionLine(ctx context.Context, threadID, sessionID int64) ([]int64, error) {
+	q := QuerierFromContext(ctx, r.pool)
+	rows, err := q.Query(ctx, sessionLineSQL+`
+		SELECT DISTINCT h.id
+		FROM handoffs h
+		JOIN thread_participants tp ON tp.session_id = h.session_id
+		JOIN threads t ON t.id = tp.thread_id
+		WHERE tp.thread_id = $2
+		  AND t.state = 'open'
+		  AND t.archived_at IS NULL
+		  AND h.state = 'hibernated'
+		  AND h.session_id IN (SELECT id FROM line)
+		ORDER BY h.id ASC
+	`, sessionID, threadID)
+	if err != nil {
+		return nil, fmt.Errorf("list hibernated handoffs of the line of session %d in thread %d: %w", sessionID, threadID, err)
+	}
+	defer rows.Close()
+
+	ids := make([]int64, 0)
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("scan hibernated handoff id of the line: %w", err)
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
 // ClaimHibernatedHandoffForLaunch atomically transitions a hibernated handoff
 // to state = 'launch', preventing double spawns on concurrent message bursts.
 func (r *OrchestrationRepo) ClaimHibernatedHandoffForLaunch(

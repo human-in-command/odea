@@ -1,7 +1,8 @@
 package orchestration
 
 // Decisions that a failed read or write kept from being taken, retried by the
-// worker: the wake-up of a hibernated handoff and the pause of a free account.
+// worker: the wake-up of a hibernated handoff, the pause of a free account and
+// an out-of-credit report.
 // The list lives in memory: a server restart loses it.
 
 import (
@@ -15,11 +16,24 @@ import (
 	"odea/server/internal/domain"
 )
 
-// deferredEntry is one pending retry: a wake-up or a pause, never both.
+// deferredEntry is one pending retry: a wake-up, a pause or a report, only one.
 type deferredEntry struct {
 	failedAt time.Time
 	wake     *wakeRequest
 	pause    *pendingPause
+	report   *pendingReport
+}
+
+// successLog returns where the successes of the entry's owner are recorded, nil
+// when a success does not change what the entry does.
+func (e *deferredEntry) successLog() *successLog {
+	switch {
+	case e.pause != nil:
+		return &e.pause.successLog
+	case e.report != nil:
+		return &e.report.successLog
+	}
+	return nil
 }
 
 type deferredList struct {
@@ -108,6 +122,8 @@ func (s *Service) RetryDeferred(ctx context.Context) (int, error) {
 			err = s.retryWake(ctx, *entry.wake, entry.failedAt)
 		case entry.pause != nil:
 			err = s.retryPause(ctx, key, entry)
+		case entry.report != nil:
+			err = s.retryReport(ctx, key, entry)
 		default:
 			err = fmt.Errorf("empty retry %s", key)
 		}

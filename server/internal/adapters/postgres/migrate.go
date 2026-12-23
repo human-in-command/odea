@@ -4,9 +4,11 @@ import (
 	"context"
 	"fmt"
 	"io/fs"
+	"slices"
 	"sort"
 	"strings"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"odea/server/db/migrations"
@@ -40,21 +42,10 @@ func MigrateFromFS(ctx context.Context, pool *pgxpool.Pool, fsys fs.FS) error {
 		return fmt.Errorf("postgres: ensure schema_migrations table: %w", err)
 	}
 
-	entries, err := fs.ReadDir(fsys, ".")
+	files, err := migrationFiles(fsys)
 	if err != nil {
-		return fmt.Errorf("postgres: read migrations dir: %w", err)
+		return err
 	}
-
-	var files []string
-	for _, e := range entries {
-		if e.IsDir() {
-			continue
-		}
-		if strings.HasSuffix(e.Name(), ".sql") {
-			files = append(files, e.Name())
-		}
-	}
-	sort.Strings(files)
 
 	for _, name := range files {
 		var alreadyApplied bool
@@ -96,4 +87,51 @@ func MigrateFromFS(ctx context.Context, pool *pgxpool.Pool, fsys fs.FS) error {
 	}
 
 	return nil
+}
+
+// migrationFiles lists the top-level *.sql files of fsys in lexicographical order.
+func migrationFiles(fsys fs.FS) ([]string, error) {
+	entries, err := fs.ReadDir(fsys, ".")
+	if err != nil {
+		return nil, fmt.Errorf("postgres: read migrations dir: %w", err)
+	}
+	var files []string
+	for _, e := range entries {
+		if !e.IsDir() && strings.HasSuffix(e.Name(), ".sql") {
+			files = append(files, e.Name())
+		}
+	}
+	sort.Strings(files)
+	return files, nil
+}
+
+// UnknownMigrations names the migrations recorded in the database that this
+// server does not carry: a newer version ran on it. Migrations only add, so the
+// server still works.
+func UnknownMigrations(ctx context.Context, pool *pgxpool.Pool) ([]string, error) {
+	carried, err := migrationFiles(migrations.FS)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := pool.Query(ctx, `SELECT version FROM schema_migrations`)
+	if err != nil {
+		return nil, fmt.Errorf("postgres: read schema_migrations: %w", err)
+	}
+	recorded, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, fmt.Errorf("postgres: read schema_migrations: %w", err)
+	}
+	return unknownVersions(recorded, carried), nil
+}
+
+// unknownVersions returns, sorted, the recorded versions absent from carried.
+func unknownVersions(recorded, carried []string) []string {
+	var out []string
+	for _, v := range recorded {
+		if !slices.Contains(carried, v) {
+			out = append(out, v)
+		}
+	}
+	sort.Strings(out)
+	return out
 }

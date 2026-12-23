@@ -1,0 +1,387 @@
+[
+  {
+    "Case": "not admin before code",
+    "Outcome": [
+      "error not_operator: Operator privileges are required to approve enrollments.",
+      "status 403 code not_operator",
+      "why Operator privileges are required to approve enrollments.",
+      "what Authenticate as a platform operator and retry.",
+      "kind forbidden fields []"
+    ],
+    "Calls": null
+  },
+  {
+    "Case": "malformed code",
+    "Outcome": [
+      "error malformed_code: Enrollment code must be 6 alphanumeric characters.",
+      "status 422 code malformed_code",
+      "why Enrollment code must be 6 alphanumeric characters.",
+      "what Check the enrollment code and retry.",
+      "kind invalid input fields []"
+    ],
+    "Calls": null
+  },
+  {
+    "Case": "unknown code",
+    "Outcome": [
+      "error unknown_code: Enrollment code was not found.",
+      "status 404 code unknown_code",
+      "why Enrollment code was not found.",
+      "what Verify the code or start a new enrollment.",
+      "kind not found fields []"
+    ],
+    "Calls": [
+      "tx.begin",
+      "GetEnrollmentByUserCode ABC234",
+      "tx.rollback"
+    ]
+  },
+  {
+    "Case": "lookup fails",
+    "Outcome": [
+      "error boom"
+    ],
+    "Calls": [
+      "tx.begin",
+      "GetEnrollmentByUserCode ABC234",
+      "tx.rollback"
+    ]
+  },
+  {
+    "Case": "expired before state",
+    "Outcome": [
+      "error expired: This enrollment request has expired.",
+      "status 410 code expired",
+      "why This enrollment request has expired.",
+      "what Start a new enrollment from the machine.",
+      "kind \u003cnil\u003e fields []"
+    ],
+    "Calls": [
+      "tx.begin",
+      "GetEnrollmentByUserCode ABC234",
+      "tx.rollback"
+    ]
+  },
+  {
+    "Case": "decided before name",
+    "Outcome": [
+      "error already_decided: Enrollment is already in state \"approved\".",
+      "status 409 code already_decided",
+      "why Enrollment is already in state \"approved\".",
+      "what No further approval is needed.",
+      "kind conflict fields []"
+    ],
+    "Calls": [
+      "tx.begin",
+      "GetEnrollmentByUserCode ABC234",
+      "tx.rollback"
+    ]
+  },
+  {
+    "Case": "bad name before account",
+    "Outcome": [
+      "error invalid_account: This enrollment request does not name the target account.",
+      "status 409 code invalid_account",
+      "why This enrollment request does not name the target account.",
+      "what Deny this code and enroll again with an explicit account login.",
+      "kind conflict fields []"
+    ],
+    "Calls": [
+      "tx.begin",
+      "GetEnrollmentByUserCode ABC234",
+      "tx.rollback"
+    ]
+  },
+  {
+    "Case": "no account",
+    "Outcome": [
+      "error invalid_account: This enrollment request does not name the target account.",
+      "status 409 code invalid_account",
+      "why This enrollment request does not name the target account.",
+      "what Deny this code and enroll again with an explicit account login.",
+      "kind conflict fields []"
+    ],
+    "Calls": [
+      "tx.begin",
+      "GetEnrollmentByUserCode ABC234",
+      "tx.rollback"
+    ]
+  },
+  {
+    "Case": "other account",
+    "Outcome": [
+      "error not_same_account: This enrollment request targets account \"bob\", not \"alice\".",
+      "status 409 code not_same_account",
+      "why This enrollment request targets account \"bob\", not \"alice\".",
+      "what Deny this code; the target account must install its own machine.",
+      "kind conflict fields []"
+    ],
+    "Calls": [
+      "tx.begin",
+      "GetEnrollmentByUserCode ABC234",
+      "tx.rollback"
+    ]
+  },
+  {
+    "Case": "login looked up",
+    "Outcome": [
+      "ok id=7 state=approved"
+    ],
+    "Calls": [
+      "tx.begin",
+      "GetEnrollmentByUserCode ABC234",
+      "GetUserByID 2",
+      "GetMachineByOwnerAndName 2 devbox",
+      "ApproveEnrollmentWithOptions 7 2 devbox false",
+      "tx.commit"
+    ]
+  },
+  {
+    "Case": "login lookup fails",
+    "Outcome": [
+      "error not_same_account: This enrollment request targets account \"alice\", not \"\".",
+      "status 409 code not_same_account",
+      "why This enrollment request targets account \"alice\", not \"\".",
+      "what Deny this code; the target account must install its own machine.",
+      "kind conflict fields []"
+    ],
+    "Calls": [
+      "tx.begin",
+      "GetEnrollmentByUserCode ABC234",
+      "GetUserByID 2",
+      "tx.rollback"
+    ]
+  },
+  {
+    "Case": "no login no user",
+    "Outcome": [
+      "error not_same_account: This enrollment request targets account \"alice\", not \"\".",
+      "status 409 code not_same_account",
+      "why This enrollment request targets account \"alice\", not \"\".",
+      "what Deny this code; the target account must install its own machine.",
+      "kind conflict fields []"
+    ],
+    "Calls": [
+      "tx.begin",
+      "GetEnrollmentByUserCode ABC234",
+      "tx.rollback"
+    ]
+  },
+  {
+    "Case": "other owner",
+    "Outcome": [
+      "error not_same_account: This enrollment request belongs to another account.",
+      "status 409 code not_same_account",
+      "why This enrollment request belongs to another account.",
+      "what Deny this code; only the named account owner may approve it.",
+      "kind conflict fields []"
+    ],
+    "Calls": [
+      "tx.begin",
+      "GetEnrollmentByUserCode ABC234",
+      "tx.rollback"
+    ]
+  },
+  {
+    "Case": "no user id skips machine checks",
+    "Outcome": [
+      "ok id=7 state=approved"
+    ],
+    "Calls": [
+      "tx.begin",
+      "GetEnrollmentByUserCode ABC234",
+      "ApproveEnrollmentWithOptions 7 0 devbox false alice",
+      "tx.commit"
+    ]
+  },
+  {
+    "Case": "new machine",
+    "Outcome": [
+      "ok id=7 state=approved"
+    ],
+    "Calls": [
+      "tx.begin",
+      "GetEnrollmentByUserCode ABC234",
+      "GetMachineByOwnerAndName 2 devbox",
+      "ApproveEnrollmentWithOptions 7 2 devbox false Alice",
+      "tx.commit"
+    ]
+  },
+  {
+    "Case": "renamed",
+    "Outcome": [
+      "ok id=7 state=approved"
+    ],
+    "Calls": [
+      "tx.begin",
+      "GetEnrollmentByUserCode ABC234",
+      "GetMachineByOwnerAndName 2 other-box",
+      "ApproveEnrollmentWithOptions 7 2 other-box true Alice",
+      "tx.commit"
+    ]
+  },
+  {
+    "Case": "operator entry before kind",
+    "Outcome": [
+      "error invalid_machine: An administration entry is not a machine: no enrollment.",
+      "status 409 code invalid_machine",
+      "why An administration entry is not a machine: no enrollment.",
+      "what Choose a different machine name.",
+      "kind conflict fields []"
+    ],
+    "Calls": [
+      "tx.begin",
+      "GetEnrollmentByUserCode ABC234",
+      "GetMachineByOwnerAndName 2 devbox",
+      "tx.rollback"
+    ]
+  },
+  {
+    "Case": "kind mismatch",
+    "Outcome": [
+      "error machine_mismatch: Machine \"devbox\" already exists as \"application\", whereas this request is for \"machine\".",
+      "status 409 code machine_mismatch",
+      "why Machine \"devbox\" already exists as \"application\", whereas this request is for \"machine\".",
+      "what Approve under a different machine name or deny the request.",
+      "kind conflict fields []"
+    ],
+    "Calls": [
+      "tx.begin",
+      "GetEnrollmentByUserCode ABC234",
+      "GetMachineByOwnerAndName 2 devbox",
+      "tx.rollback"
+    ]
+  },
+  {
+    "Case": "lock fails",
+    "Outcome": [
+      "error boom"
+    ],
+    "Calls": [
+      "tx.begin",
+      "GetEnrollmentByUserCode ABC234",
+      "GetMachineByOwnerAndName 2 devbox",
+      "LockMachineReturn 20",
+      "tx.rollback"
+    ]
+  },
+  {
+    "Case": "merged before active",
+    "Outcome": [
+      "error machine_retired: Machine \"devbox\" was merged into \"target\" and does not come back.",
+      "status 409 code machine_retired",
+      "why Machine \"devbox\" was merged into \"target\" and does not come back.",
+      "what Reconnect \"target\", or choose another name.",
+      "kind conflict fields []"
+    ],
+    "Calls": [
+      "tx.begin",
+      "GetEnrollmentByUserCode ABC234",
+      "GetMachineByOwnerAndName 2 devbox",
+      "LockMachineReturn 20",
+      "tx.rollback"
+    ]
+  },
+  {
+    "Case": "token check fails",
+    "Outcome": [
+      "error boom"
+    ],
+    "Calls": [
+      "tx.begin",
+      "GetEnrollmentByUserCode ABC234",
+      "GetMachineByOwnerAndName 2 devbox",
+      "LockMachineReturn 20",
+      "HasActiveMachineToken 20",
+      "tx.rollback"
+    ]
+  },
+  {
+    "Case": "active token",
+    "Outcome": [
+      "error machine_active: Machine \"devbox\" already has an active token.",
+      "status 409 code machine_active",
+      "why Machine \"devbox\" already has an active token.",
+      "what Approve with replace=true to revoke the current token on delivery, or choose another machine name.",
+      "kind conflict fields []"
+    ],
+    "Calls": [
+      "tx.begin",
+      "GetEnrollmentByUserCode ABC234",
+      "GetMachineByOwnerAndName 2 devbox",
+      "LockMachineReturn 20",
+      "HasActiveMachineToken 20",
+      "tx.rollback"
+    ]
+  },
+  {
+    "Case": "active token replaced",
+    "Outcome": [
+      "ok id=7 state=approved"
+    ],
+    "Calls": [
+      "tx.begin",
+      "GetEnrollmentByUserCode ABC234",
+      "GetMachineByOwnerAndName 2 devbox",
+      "LockMachineReturn 20",
+      "HasActiveMachineToken 20",
+      "ApproveEnrollmentWithOptions 7 2 devbox true Alice",
+      "tx.commit"
+    ]
+  },
+  {
+    "Case": "machine lookup fails",
+    "Outcome": [
+      "error boom"
+    ],
+    "Calls": [
+      "tx.begin",
+      "GetEnrollmentByUserCode ABC234",
+      "GetMachineByOwnerAndName 2 devbox",
+      "tx.rollback"
+    ]
+  },
+  {
+    "Case": "decided concurrently",
+    "Outcome": [
+      "error already_decided: Enrollment was already decided.",
+      "status 409 code already_decided",
+      "why Enrollment was already decided.",
+      "what Refresh the enrollment list.",
+      "kind conflict fields []"
+    ],
+    "Calls": [
+      "tx.begin",
+      "GetEnrollmentByUserCode ABC234",
+      "GetMachineByOwnerAndName 2 devbox",
+      "ApproveEnrollmentWithOptions 7 2 devbox false Alice",
+      "tx.rollback"
+    ]
+  },
+  {
+    "Case": "approve fails",
+    "Outcome": [
+      "error boom"
+    ],
+    "Calls": [
+      "tx.begin",
+      "GetEnrollmentByUserCode ABC234",
+      "GetMachineByOwnerAndName 2 devbox",
+      "ApproveEnrollmentWithOptions 7 2 devbox false Alice",
+      "tx.rollback"
+    ]
+  },
+  {
+    "Case": "commit fails",
+    "Outcome": [
+      "error boom"
+    ],
+    "Calls": [
+      "tx.begin",
+      "GetEnrollmentByUserCode ABC234",
+      "GetMachineByOwnerAndName 2 devbox",
+      "ApproveEnrollmentWithOptions 7 2 devbox false Alice",
+      "tx.commit"
+    ]
+  }
+]

@@ -61,11 +61,11 @@ func (s *Service) humanSecretEntrustThread(ctx context.Context, actor domain.Act
 		return domain.ThreadSummary{}, err
 	}
 	if !ok {
-		return domain.ThreadSummary{}, domain.Forbidden(
-			apiv3.CodeNotParticipant,
-			"You do not participate in this thread.",
-			"Join or be invited to the thread before entrusting a secret.",
-		)
+		admitted, err := s.sessionAdmittedByScope(ctx, actor, thread)
+		if err != nil {
+			return domain.ThreadSummary{}, err
+		}
+		return domain.ThreadSummary{}, refuseOutsideThread(thread, admitted)
 	}
 	if thread.State == "closed" {
 		return domain.ThreadSummary{}, domain.Conflict(apiv3.CodeThreadClosed, "Thread is closed.", "Reopen the thread first.")

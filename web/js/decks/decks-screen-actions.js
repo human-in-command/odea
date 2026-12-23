@@ -14,6 +14,7 @@ import { doneForm } from './decks-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { documentFeedbackPath, pastLabel } from './decks-pure.js';
 import { pendingRemarkCount, roundAfterGesture } from './decks-round-pure.js';
+import { answerAction } from './decks-answer-pure.js';
 import { IDENTITY_HUMAN, ic } from './decks-screen-shared.js';
 
 /** @typedef {import('./decks-screen-work.js').DeckState} DeckState */
@@ -67,7 +68,7 @@ const roundDoc = (d) => /** @type {import('./decks-round-pure.js').RoundDoc | nu
  *   words: () => DeckWords, lineState: HTMLElement, setBanner: () => void, signalDoc: () => void,
  *   draw: (force?: boolean) => void, drawMenu: () => void, local: DeckLocal, brs: DeckDrafts,
  *   sendRemark: (block: number | null, anchor: null, body: string) => Promise<unknown>,
- *   afterBack: (then: () => void) => void, box: HTMLElement, canWrite: () => boolean,
+ *   box: HTMLElement, canWrite: () => boolean,
  *   pinB: HTMLElement, docActions: HTMLElement,
  * }} ActionsContext
  */
@@ -268,36 +269,28 @@ function createListActions({
 }
 
 /**
- * Leaving the document at the end of a review: send, validate or discuss.
+ * Answering the document: one "Send".
  * @param {LinkedContext & { setHuman: (change: HumanLine) => void }} ctx
  */
-function createExitActions({
-  tid, docId, state, back, signalDoc, local, brs, sendRemark, afterBack, actionError, setHuman,
-}) {
+function createExitActions({ tid, docId, state, back, signalDoc, brs, sendRemark, actionError, setHuman }) {
   /**
-   * Unified bottom-bar exits:
-   * - `send`: sends general draft (if any) + pending feedback, wakes agent once, closes deck
-   *   and returns where the human came from (NOT filed: the agent's next round shows in it).
-   * - `validate`: sends general draft (if any) + settled signal, files the deck, and returns.
-   * - `discuss`: sends general draft/feedback if any (NOT filed either), and opens the thread
-   *   with the composer prefilled "À propos de « <title> » : ".
-   * Only `validate` ("I'm done, file it") files the deck (#123).
+   * Sends the general remark (if any), then the feedback. `answerAction` picks which:
+   * `send` wakes the agent and returns where the human came from, the deck not filed (its
+   * next round shows in it); `validate` settles and files it (#123).
    */
-  async function exitPast(/** @type {'send' | 'validate' | 'discuss'} */ action) {
-    if (state.busy) return;
+  async function exitPast() {
+    if (state.busy || state.sending.size) return;
     state.busy = true;
+    /** @type {'send' | 'validate'} */
+    let action;
     try {
-      const genText = (local.reviewGenInput ? local.reviewGenInput.value : brs.readDocument(docId)).trim();
-      if (genText) {
-        await sendRemark(null, null, genText);
+      const draft = brs.readDocument(docId).trim();
+      if (draft) {
+        await sendRemark(null, null, draft);
         brs.keepDocument(docId, '');
-        if (local.reviewGenInput) local.reviewGenInput.value = '';
       }
-      const apiAction = action === 'discuss' ? 'send' : action;
-      const hasPending = (state.silentChoices || 0) + pendingRemarkCount(roundDoc(state.doc)) > 0;
-      if (apiAction !== 'send' || hasPending || action === 'send') {
-        await api('POST', documentFeedbackPath(tid, docId), { action: apiAction });
-      }
+      action = answerAction({ remarks: pendingRemarkCount(roundDoc(state.doc)), draft, blocks: state.blocks });
+      await api('POST', documentFeedbackPath(tid, docId), { action });
     } catch (e) {
       state.busy = false;
       if (!state.unmounted) actionError(/** @type {Failure} */ (e));
@@ -314,21 +307,7 @@ function createExitActions({
     }
     state.silentChoices = 0;
     state.feedbackSent = true;
-
-    if (action === 'discuss') {
-      setHuman({ state: 'open' });
-      const titleText = (state.doc && state.doc.title) ? state.doc.title : `#${docId}`;
-      try { sessionStorage.setItem(`odea.prefill.${tid}`, `À propos de « ${titleText} » : `); } catch (e) {}
-      afterBack(() => navigate(`/threads/${tid}`));
-      return;
-    }
-    if (action === 'send') {
-      // Close the deck and return to where the human came from (NOT filed).
-      back();
-      return;
-    }
-    // `validate`: file and return (or go to next).
-    setHuman({ state: 'filed', comment: cat === 'trancher' ? 'decided' : 'read' });
+    if (action === 'validate') setHuman({ state: 'filed', comment: cat === 'trancher' ? 'decided' : 'read' });
     back();
   }
 
@@ -399,11 +378,11 @@ function createActionBar({ state, local, pinB, docActions, drawMenu, canWrite, r
  */
 export function createDeckActions({
   tid, docId, state, back, read, words, lineState, setBanner, signalDoc, draw, drawMenu, local, brs,
-  sendRemark, afterBack, box, canWrite, pinB, docActions,
+  sendRemark, box, canWrite, pinB, docActions,
 }) {
   const ctx = {
     tid, docId, state, back, read, words, lineState, setBanner, signalDoc, draw, drawMenu, local, brs,
-    sendRemark, afterBack, box, canWrite, pinB, docActions,
+    sendRemark, box, canWrite, pinB, docActions,
   };
   // the bar is built last: the actions it runs redraw it through this
   const drawActions = () => bar.drawActions();

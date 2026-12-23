@@ -203,3 +203,21 @@ func TestCredentialIsNeverPrinted(t *testing.T) {
 		t.Fatal("Reveal does not give the value back")
 	}
 }
+
+func TestOpenCodeKeyFileLookup(t *testing.T) {
+	home := t.TempDir()
+	dir := filepath.Join(home, ".config", "opencode")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "opencode.json"), []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	found := func(string) string { return "key" }
+	t.Chdir(home)
+	for folder, want := range map[string]string{home: "key", "": ""} {
+		if got := openCodeKeyFile(folder, found); got != want {
+			t.Errorf("openCodeKeyFile(%q) = %q, want %q", folder, got, want)
+		}
+	}
+}

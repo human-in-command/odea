@@ -43,6 +43,9 @@ type RequestHandoffInput struct {
 	// handoff is requested. The warm hibernation sets it; the wake-up checks the
 	// setup and arbitrates only when it is unavailable.
 	KeepContinuation bool
+	// ActorKind is who asks: the refusal of a successor's tool is worded for
+	// them. Empty for the handoffs Odea launches itself.
+	ActorKind domain.ActorKind
 }
 
 type preparedHandoff struct {
@@ -326,7 +329,7 @@ func (s *Service) prepareHandoffLaunch(
 	if ref := domain.CheckProjectTool(project.marks, targetTool, project.machine, project.accounts); ref != nil {
 		return preparedHandoff{}, ref
 	}
-	quad, qErr := s.prepareHandoffQuadruplet(ctx, sess, reqTool, reqModel, targetTool, finalModel, arbitratedProvider, project)
+	quad, qErr := s.prepareHandoffQuadruplet(ctx, in.ActorKind, sess, reqTool, reqModel, targetTool, finalModel, arbitratedProvider, project)
 	if qErr != nil {
 		return preparedHandoff{}, qErr
 	}

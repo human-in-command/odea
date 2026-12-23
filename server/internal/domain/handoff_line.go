@@ -101,8 +101,19 @@ func IsHandoffLine(data map[string]any) bool {
 // HandoffLineID is the handoff a line is about, 0 when the line does not say.
 func HandoffLineID(data map[string]any) int64 {
 	nested, _ := data["handoff"].(map[string]any)
-	id, _ := lineID(nested, "handoff_id")
-	return id
+	switch v := nested["handoff_id"].(type) {
+	case float64:
+		return int64(v)
+	case int64:
+		return v
+	case int:
+		return int64(v)
+	case json.Number:
+		if n, err := v.Int64(); err == nil {
+			return n
+		}
+	}
+	return 0
 }
 
 // SharedHandoffLine is the handoff line anyone in the thread reads: which session

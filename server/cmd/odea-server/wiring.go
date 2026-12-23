@@ -32,10 +32,12 @@ import (
 	machinesports "odea/server/internal/ports/machines"
 )
 
-// buildInfo is the version and commit the server reports.
+// buildInfo is what the server reports about its own build and database.
 type buildInfo struct {
 	version string
 	commit  string
+	// unknownMigrations: recorded in the database, absent from this build.
+	unknownMigrations []string
 }
 
 // buildHandler wires the HTTP handler and, when a database is configured,
@@ -74,6 +76,21 @@ func connectDatabase(ctx context.Context, cfg config, logger *slog.Logger, clean
 		logger.Info("database migrations verified")
 	}
 	return pool, nil
+}
+
+// warnNewerDatabase logs one warning when the database records migrations this
+// server does not carry, and returns their names. The server starts either way:
+// refusing would block the way back from a newer version.
+func warnNewerDatabase(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger) []string {
+	unknown, err := postgres.UnknownMigrations(ctx, pool)
+	if err != nil {
+		logger.Warn("database migrations not compared", slog.String("error", err.Error()))
+		return nil
+	}
+	if len(unknown) > 0 {
+		logger.Warn("database is newer than this server", slog.Any("unknown_migrations", unknown))
+	}
+	return unknown
 }
 
 // openEventBackends builds the event bus and the ephemeral store of the
@@ -339,6 +356,7 @@ func buildDatabaseHandler(ctx, runCtx context.Context, cfg config, clk ports.Clo
 	if err != nil {
 		return nil, nil, err
 	}
+	build.unknownMigrations = warnNewerDatabase(ctx, pool, logger)
 	eventBus, ephemeral, err := openEventBackends(ctx, cfg, pool, clk, cleanups)
 	if err != nil {
 		return nil, nil, err
@@ -389,39 +407,40 @@ func newHTTPDependencies(
 	}
 	memory := memoryapp.NewService(svcs.messaging, memoryapp.NewDecisions(svcs.messaging, repos.decisions)).WithRecall(svcs.messaging, repos.memoryRecall)
 	return httpapi.Dependencies{
-		Version:          build.version,
-		Commit:           build.commit,
-		Clock:            clk,
-		Location:         cfg.Location,
-		Logger:           logger,
-		Metrics:          worker.metrics,
-		ShutdownCtx:      runCtx,
-		ReadyCheck:       readyCheck,
-		DBReady:          dbReady,
-		Auth:             svcs.auth,
-		Enrollment:       svcs.enrollment,
-		Machines:         svcs.machines,
-		Sessions:         svcs.sessions,
-		Messaging:        svcs.messaging,
-		Content:          svcs.content,
-		Orchestration:    svcs.orchestration,
-		Projects:         svcs.projects,
-		UI:               svcs.ui,
-		Incidents:        worker.incidents,
-		Memory:           memory,
-		MemorySearch:     memoryapp.NewSearch(memory, svcs.messaging, repos.memorySearch),
-		Conduct:          repos.conduct,
-		CommandUsage:     cmdUsage,
-		MachineLoad:      machineLoad,
-		PublicAgentNames: repos.messaging,
-		TeamContexts:     repos.ui,
-		EventBus:         st.eventBus,
-		Ephemeral:        st.ephemeral,
-		PasskeyRPID:      cfg.PasskeyRPID,
-		PasskeyOrigin:    cfg.PublicURL,
-		PublicURL:        cfg.PublicURL,
-		StaticDir:        cfg.StaticDir,
-		BinariesDir:      cfg.BinariesDir,
+		Version:           build.version,
+		Commit:            build.commit,
+		UnknownMigrations: build.unknownMigrations,
+		Clock:             clk,
+		Location:          cfg.Location,
+		Logger:            logger,
+		Metrics:           worker.metrics,
+		ShutdownCtx:       runCtx,
+		ReadyCheck:        readyCheck,
+		DBReady:           dbReady,
+		Auth:              svcs.auth,
+		Enrollment:        svcs.enrollment,
+		Machines:          svcs.machines,
+		Sessions:          svcs.sessions,
+		Messaging:         svcs.messaging,
+		Content:           svcs.content,
+		Orchestration:     svcs.orchestration,
+		Projects:          svcs.projects,
+		UI:                svcs.ui,
+		Incidents:         worker.incidents,
+		Memory:            memory,
+		MemorySearch:      memoryapp.NewSearch(memory, svcs.messaging, repos.memorySearch),
+		Conduct:           repos.conduct,
+		CommandUsage:      cmdUsage,
+		MachineLoad:       machineLoad,
+		PublicAgentNames:  repos.messaging,
+		TeamContexts:      repos.ui,
+		EventBus:          st.eventBus,
+		Ephemeral:         st.ephemeral,
+		PasskeyRPID:       cfg.PasskeyRPID,
+		PasskeyOrigin:     cfg.PublicURL,
+		PublicURL:         cfg.PublicURL,
+		StaticDir:         cfg.StaticDir,
+		BinariesDir:       cfg.BinariesDir,
 
 		AutoAnswerNotBefore: autoAnswerNotBefore,
 	}

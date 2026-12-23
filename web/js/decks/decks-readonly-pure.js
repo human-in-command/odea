@@ -1,7 +1,7 @@
 // @ts-check
 /*
- * Odea v2 — decks-readonly-pure.js: why a deck is read-only, the thread reopen banner, and the labels of the
- * document vs deck bar at the top of the screen.
+ * Odea v2 — decks-readonly-pure.js: why a deck is read-only, the thread reopen banner, and the tooltips of
+ * the block buttons.
  *
  * Pure logic: neither DOM nor network.
  */
@@ -11,7 +11,7 @@ import { WORDS, isReading } from '../documents/documents-pure.js';
 import { files } from './decks-attachments-pure.js';
 
 /** Operator endpoint to reopen a closed thread without leaving the current document. */
-// -- read-only reasons, thread reopen banner, and document vs deck bar labels
+// -- read-only reasons, thread reopen banner, and button tooltips
 
 /**
  * The fields of a document this module reads.
@@ -136,98 +136,4 @@ export function verdictButtonTitle({ choiceLabel = '', shortcut = '', isActive =
   if (reason) return reason;
   const base = isActive ? tp('te.reset_review') : choiceLabel;
   return shortcut ? `${base} (${shortcut})` : base;
-}
-
-
-/**
- * Returns localized bottom review bar strings adapted to document kind: read-kind documents
- * avoid mentioning review decks or verdicts.
- * @param {ReadOnlyDoc | null | undefined} doc
- */
-export function reviewBarLabels(doc) {
-  const isDoc = isReadOnlyKind(doc);
-  return {
-    placeholder: tp(isDoc ? 'te.review_gen_ph_doc' : 'te.review_gen_ph_deck'),
-    ariaLabel: tp(isDoc ? 'te.review_gen_aria_doc' : 'te.review_gen_aria_deck'),
-    sendLabel: tp('te.review_send_btn'),
-    sendTip: tp(isDoc ? 'te.review_send_tip_doc' : 'te.review_send_tip_deck'),
-    finishLabel: tp('te.review_finish_btn'),
-    finishTip: tp(isDoc ? 'te.review_finish_tip_doc' : 'te.review_finish_tip_deck'),
-    discussLabel: tp('te.review_discuss_btn'),
-    discussTip: tp(isDoc ? 'te.review_discuss_tip_doc' : 'te.review_discuss_tip_deck'),
-    moreLabel: tp('te.review_more_btn'),
-    moreTip: tp('te.review_more_tip'),
-  };
-}
-
-
-/**
- * Formats the primary end-of-review button label with the count of pending remarks/verdicts.
- * @param {string} baseLabel
- * @param {number} [pendingCount]
- * @returns {string}
- */
-export function reviewBarPrimaryLabel(baseLabel, pendingCount = 0) {
-  const n = Number(pendingCount) > 0 ? Math.floor(Number(pendingCount)) : 0;
-  return n > 0 ? `${baseLabel} · ${n}` : baseLabel;
-}
-
-
-/**
- * Pure layout and action model of the deck end-of-review bar, for both wide (desktop, >= 900 px)
- * and narrow (phone, < 900 px) layouts:
- * - Main button: "Send and file away" (`validate`), carrying the pending count.
- * - Secondary menu: "Send (wait for a round)" (`send`), then "Send and discuss" (`discuss`).
- * Only `validate` files the deck/document; both secondary ways keep it open.
- * @param {ReadOnlyDoc | null | undefined} doc
- * @param {{ pendingCount?: number, layout?: string | number }} [options]
- */
-export function reviewBarEndActions(doc, { pendingCount = 0, layout = 'wide' } = {}) {
-  const labels = reviewBarLabels(doc);
-  const isNarrow = layout === 'narrow' || layout === 'mobile' || (typeof layout === 'number' && layout < 900);
-  const primary = {
-    action: /** @type {const} */ ('validate'),
-    id: 'finish',
-    className: 'trv-review-finish',
-    baseLabel: labels.finishLabel,
-    label: reviewBarPrimaryLabel(labels.finishLabel, pendingCount),
-    title: labels.finishTip,
-    files: true,
-    staysOpen: false,
-    sendsToAgent: true,
-  };
-  const secondaryItems = [
-    {
-      action: /** @type {const} */ ('send'),
-      id: 'send',
-      className: 'trv-review-send',
-      label: labels.sendLabel,
-      title: labels.sendTip,
-      files: false,
-      staysOpen: true,
-      sendsToAgent: true,
-    },
-    {
-      action: /** @type {const} */ ('discuss'),
-      id: 'discuss',
-      className: 'trv-review-discuss',
-      label: labels.discussLabel,
-      title: labels.discussTip,
-      files: false,
-      staysOpen: true,
-      sendsToAgent: true,
-    },
-  ];
-  return {
-    layout: isNarrow ? 'narrow' : 'wide',
-    primary,
-    secondaryMenu: {
-      label: labels.moreLabel,
-      title: labels.moreTip,
-      includesGeneralRemark: isNarrow,
-      items: secondaryItems,
-    },
-    ways: [primary, ...secondaryItems],
-    barControls: isNarrow ? ['more', 'primary'] : ['meta', 'general_remark', 'more', 'primary'],
-  };
 }

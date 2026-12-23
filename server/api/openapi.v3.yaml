@@ -10154,6 +10154,44 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/machines/{id}/consent:
+    post:
+      operationId: post_ui_machines_id_consent
+      summary: Give the consent a tool waits for on an owned machine (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - tool
+              properties:
+                tool:
+                  type: string
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3LaunchConsentRequest'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/me:
     get:
       operationId: get_ui_me
@@ -16915,6 +16953,69 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/projects/{repo_id}/auto-answers:
+    get:
+      operationId: get_ui_projects_repo_id_auto_answers
+      summary: Read a project's automatic answer threshold and its figures (UI)
+      description: The project's own threshold (null when it follows the global one), the global threshold it may follow, and the figures of the project. Only the owner reads it.
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: repo_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            title: Repo Id
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3AutoAnswerProjectSettingsResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      operationId: put_ui_projects_repo_id_auto_answers
+      summary: Change a project's automatic answer threshold (UI)
+      description: A null threshold makes the project follow the global threshold again. Only the owner changes it.
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: repo_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            title: Repo Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Apiv3AutoAnswerProjectSettingsRequest'
+      responses:
+        '200':
+          description: The project's threshold, with its figures
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3AutoAnswerProjectSettingsResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/usage:
     get:
       operationId: get_usage
@@ -22199,9 +22300,12 @@ components:
         - decisions
         - launched_sessions
         - nobody_will_read
+        - project_id
         - received
         - request_id
         - status
+        - threshold
+        - threshold_scope
       properties:
         agent_messages:
           type: integer
@@ -22215,6 +22319,10 @@ components:
           type: integer
         nobody_will_read:
           type: boolean
+        project_id:
+          type:
+            - integer
+            - 'null'
         received:
           type: boolean
         request_id:
@@ -22225,6 +22333,18 @@ components:
             - corrected
             - held
             - sent
+        threshold:
+          type: string
+          enum:
+            - from_80
+            - from_90
+            - from_95
+            - never
+        threshold_scope:
+          type: string
+          enum:
+            - global
+            - project
     Apiv3AutoAnswerCorrectionResponse:
       type: object
       required:
@@ -22280,6 +22400,43 @@ components:
             - corrected
             - held
             - sent
+    Apiv3AutoAnswerProjectSetting:
+      type: object
+      required:
+        - set_at
+        - threshold
+      properties:
+        set_at:
+          type:
+            - string
+            - 'null'
+        threshold:
+          type:
+            - string
+            - 'null'
+          enum:
+            - from_80
+            - from_90
+            - from_95
+            - never
+            - null
+    Apiv3AutoAnswerProjectSettingsResponse:
+      type: object
+      required:
+        - figures
+        - global
+        - setting
+      properties:
+        figures:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3AutoAnswerFigures'
+        global:
+          $ref: '#/components/schemas/Apiv3AutoAnswerSetting'
+        setting:
+          $ref: '#/components/schemas/Apiv3AutoAnswerProjectSetting'
     Apiv3AutoAnswerSetting:
       type: object
       required:
@@ -26227,6 +26384,56 @@ components:
           $ref: '#/components/schemas/Apiv3Participant'
         thread_id:
           type: integer
+    Apiv3LaunchConsent:
+      type: object
+      required:
+        - kind
+        - state
+      properties:
+        kind:
+          type: string
+          enum:
+            - unprompted_actions
+        state:
+          type: string
+          enum:
+            - given
+            - required
+    Apiv3LaunchConsentCard:
+      type: object
+      required:
+        - kind
+        - machine
+        - machine_id
+        - tool
+      properties:
+        kind:
+          type: string
+          enum:
+            - unprompted_actions
+        machine:
+          type: string
+        machine_id:
+          type: integer
+        request:
+          $ref: '#/components/schemas/Apiv3LaunchConsentRequest'
+        tool:
+          type: string
+    Apiv3LaunchConsentRequest:
+      type: object
+      required:
+        - action_id
+        - state
+      properties:
+        action_id:
+          type: integer
+        reason:
+          type: string
+        state:
+          type: string
+          enum:
+            - failed
+            - pending
     Apiv3LaunchMissing:
       type: object
       required:
@@ -26244,6 +26451,7 @@ components:
             - project_not_approved
             - project_tools_excluded
             - refused
+            - tool_consent_required
             - tool_not_offered
         why:
           type: string
@@ -26508,6 +26716,8 @@ components:
             $ref: '#/components/schemas/Apiv3CapabilityEntry'
         compat_status:
           type: string
+        consent_request:
+          $ref: '#/components/schemas/Apiv3LaunchConsentRequest'
         credential_missing:
           type: boolean
         declaration:
@@ -26521,6 +26731,8 @@ components:
           type: string
         id:
           type: integer
+        launch_consent:
+          $ref: '#/components/schemas/Apiv3LaunchConsent'
         level:
           type: integer
         mcp:
@@ -26735,6 +26947,8 @@ components:
             - 'null'
           items:
             type: string
+        scopes:
+          $ref: '#/components/schemas/Apiv3MachineScopes'
         sessions:
           type:
             - array
@@ -26820,6 +27034,24 @@ components:
           type:
             - string
             - 'null'
+    Apiv3MachineScopes:
+      type: object
+      required:
+        - items
+        - state
+      properties:
+        items:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3OwnerlessScope'
+        state:
+          type: string
+          enum:
+            - not_applicable
+            - ok
+            - unreadable
     Apiv3MachineSessionItem:
       type: object
       required:
@@ -28162,6 +28394,29 @@ components:
             - local
             - subscription
         zdr:
+          type: string
+    Apiv3OwnerlessScope:
+      type: object
+      required:
+        - kind
+        - main_process
+        - name
+        - processes
+      properties:
+        kind:
+          type: string
+          enum:
+            - leftover
+            - shared
+        main_process:
+          type: string
+        memory_bytes:
+          type: integer
+        name:
+          type: string
+        processes:
+          type: integer
+        started_at:
           type: string
     Apiv3Participant:
       type: object
@@ -34168,6 +34423,11 @@ components:
           type: boolean
         pending_enrollments:
           type: integer
+        unknown_migrations:
+          description: 'UnknownMigrations: the database is newer than this server.'
+          type: array
+          items:
+            type: string
         version:
           type: string
     AuthAdminConsoleUserJSON:
@@ -35615,7 +35875,7 @@ components:
       properties:
         by:
           type: string
-        expires_on: {description: 'stays raw until #1163 (typed `event_data`)'}
+        expires_on: {description: forwarded from the stored event data}
         in:
           type:
             - string
@@ -35655,7 +35915,7 @@ components:
         title:
           type: string
     ContentGuestMessageResponse:
-      description: guestMessageResponse is one message of the guest view. attachment, document and answer_to are null unless the message metadata fills them.
+      description: guestMessageResponse is one message of the guest view. attachment and document name the file and the document of the message, answer_to the message replied to; each is null when there is none the guest may read. mine is true when this guest wrote the message.
       type: object
       required:
         - access
@@ -35668,6 +35928,7 @@ components:
         - document
         - id
         - kind
+        - mine
         - type
       properties:
         access:
@@ -35703,6 +35964,8 @@ components:
             - guest
             - human
             - system
+        mine:
+          type: boolean
         type:
           type: string
           enum:
@@ -44012,6 +44275,9 @@ components:
             - 'null'
         author_type:
           type: string
+        automatic:
+          description: 'Automatic and RequestID are set only for the signed-in person: the message is an automatic answer that left, and RequestID is its card (the correction''s route key).'
+          type: boolean
         created_at:
           type: string
         excerpt:
@@ -44020,6 +44286,8 @@ components:
           type: boolean
         public_name_source:
           type: string
+        request_id:
+          type: integer
     UiForYouFactorChangeJSON:
       description: 'ForYouFactorChangeJSON is an unseen change of sign-in method: a passkey added or removed.'
       type: object
@@ -44318,6 +44586,7 @@ components:
         - gateway_proposals
         - guide
         - join_requests
+        - launch_consents
         - new_logins
         - pending_agent_invites
         - permissions
@@ -44393,6 +44662,12 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/UiForYouJoinRequestJSON'
+        launch_consents:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3LaunchConsentCard'
         new_logins:
           type:
             - array
@@ -44531,6 +44806,8 @@ components:
         message_id:
           type: integer
         options: {}
+        project_name:
+          type: string
         recommended:
           type:
             - integer
@@ -45036,6 +45313,7 @@ components:
         reason_code:
           type: string
           enum:
+            - connected_consent_required
             - connected_no_accepted_tool
             - connected_no_agent
     UiLaunchOfferAccountJSON:

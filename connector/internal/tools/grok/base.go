@@ -138,7 +138,7 @@ func (a *Agent) prepareTurn(key string, batch []turnspine.Entry) (turnspine.Turn
 		if promptFile != "" {
 			_ = os.Remove(promptFile)
 		}
-		return empty, turnspine.TurnHeld(&a.Core, key, err), false
+		return empty, turnspine.TurnRefused(&a.Core, key, err), false
 	}
 	return turnspine.TurnPrep[*conversation]{Conv: c, Folder: folder, Argv: argv, Env: env, PromptFile: promptFile}, 0, true
 }

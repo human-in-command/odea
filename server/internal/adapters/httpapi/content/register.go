@@ -18,7 +18,6 @@ import (
 type GuestMessageMetaRow struct {
 	ID              int64
 	Kind            string
-	ReplyTo         *int64
 	Event           *string
 	EventData       []byte
 	AgentType       string

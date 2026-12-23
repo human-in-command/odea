@@ -1,0 +1,554 @@
+[
+  {
+    "Line": "",
+    "Speakers": null,
+    "Roles": null,
+    "Refs": {},
+    "Named": {}
+  },
+  {
+    "Line": "null",
+    "Speakers": [],
+    "Roles": {},
+    "Refs": {},
+    "Named": {}
+  },
+  {
+    "Line": "{}",
+    "Speakers": [],
+    "Roles": {},
+    "Refs": {},
+    "Named": {}
+  },
+  {
+    "Line": "[1]",
+    "Speakers": null,
+    "Roles": null,
+    "Refs": {},
+    "Named": {}
+  },
+  {
+    "Line": "{\"who\": \"dev@m#abcde\", \"agent_id\": 4, \"session_id\": 5, \"by\": \"lead@m#reviewer\", \"by_agent_id\": 6, \"by_session_id\": 7}",
+    "Speakers": [
+      {
+        "Field": "who",
+        "AgentID": 4,
+        "SessionID": 5
+      },
+      {
+        "Field": "by",
+        "AgentID": 6,
+        "SessionID": 7
+      }
+    ],
+    "Roles": {
+      "dev@m": "abcde",
+      "lead@m": "reviewer"
+    },
+    "Refs": {
+      "dev@m#abcde": "abcde"
+    },
+    "Named": {
+      "agent_id": 4,
+      "by": "lead@m#reviewer",
+      "by_agent_id": 6,
+      "by_session_id": 7,
+      "session_id": 5,
+      "who": "dev@m#Dev"
+    }
+  },
+  {
+    "Line": "{\"qui\": \"lead@m#fghij\", \"by_agent_id\": 6, \"invite\": \"dev@m\", \"agent_id\": 4.5, \"session_id\": 0}",
+    "Speakers": [
+      {
+        "Field": "qui",
+        "AgentID": 6,
+        "SessionID": 0
+      }
+    ],
+    "Roles": {
+      "lead@m": "fghij"
+    },
+    "Refs": {
+      "lead@m#fghij": "fghij"
+    },
+    "Named": {
+      "agent_id": 4.5,
+      "by_agent_id": 6,
+      "invite": "dev@m",
+      "qui": "lead@m#fghij",
+      "session_id": 0
+    }
+  },
+  {
+    "Line": "{\"actor\": {\"name\": \"lead@m#klmno\", \"kind\": \"agent\"}, \"by_agent_id\": 6, \"invitee\": \"dev@m#Dev\", \"agent_id\": \"4\"}",
+    "Speakers": [
+      {
+        "Field": "actor.name",
+        "AgentID": 6,
+        "SessionID": 0
+      }
+    ],
+    "Roles": {
+      "dev@m": "Dev",
+      "lead@m": "klmno"
+    },
+    "Refs": {
+      "lead@m#klmno": "klmno"
+    },
+    "Named": {
+      "actor": {
+        "kind": "agent",
+        "name": "lead@m#Lead"
+      },
+      "agent_id": "4",
+      "by_agent_id": 6,
+      "invitee": "dev@m#Dev"
+    }
+  },
+  {
+    "Line": "{\"actor\": \"x\", \"participant\": \"p@m#pqrst\", \"removed\": \"r@m#uvwxy\", \"retire\": \"s@m# \", \"creator\": \"c@m#abcde\", \"creator_agent_id\": 8, \"creator_session_id\": -1, \"agent_id\": 2}",
+    "Speakers": [
+      {
+        "Field": "participant",
+        "AgentID": 2,
+        "SessionID": 0
+      },
+      {
+        "Field": "removed",
+        "AgentID": 2,
+        "SessionID": 0
+      },
+      {
+        "Field": "retire",
+        "AgentID": 2,
+        "SessionID": 0
+      },
+      {
+        "Field": "creator",
+        "AgentID": 8,
+        "SessionID": 0
+      }
+    ],
+    "Roles": {
+      "c@m": "abcde",
+      "p@m": "pqrst",
+      "r@m": "uvwxy"
+    },
+    "Refs": {
+      "c@m#abcde": "abcde",
+      "p@m#pqrst": "pqrst",
+      "r@m#uvwxy": "uvwxy"
+    },
+    "Named": {
+      "actor": "x",
+      "agent_id": 2,
+      "creator": "c@m#abcde",
+      "creator_agent_id": 8,
+      "creator_session_id": -1,
+      "participant": "p@m#pqrst",
+      "removed": "r@m#uvwxy",
+      "retire": "s@m# "
+    }
+  },
+  {
+    "Line": "{\"who\": 3, \"Who\": \"other@m#abcde\", \"agent_id\": 4, \"name\": \"#x\", \"invited\": \"dev@m#zzzzz\"}",
+    "Speakers": [],
+    "Roles": {},
+    "Refs": {
+      "dev@m#zzzzz": "zzzzz"
+    },
+    "Named": {
+      "Who": "other@m#abcde",
+      "agent_id": 4,
+      "invited": "dev@m#zzzzz",
+      "name": "#x",
+      "who": 3
+    }
+  },
+  {
+    "Line": "{\"sessions\": [\"dev@m#abcde\", 4, {\"who\": \"nested@m#abcde\"}], \"reason\": \"see dev@m#abcde\", \"nested\": {\"who\": \"deep@m#fghij\", \"title\": \"t@m#abcde\", \"actor\": {\"name\": \"a@m#klmno\"}}}",
+    "Speakers": [],
+    "Roles": {},
+    "Refs": {
+      "a@m#klmno": "klmno",
+      "deep@m#fghij": "fghij"
+    },
+    "Named": {
+      "nested": {
+        "actor": {
+          "name": "a@m#klmno"
+        },
+        "title": "t@m#abcde",
+        "who": "deep@m#Deep"
+      },
+      "reason": "see dev@m#abcde",
+      "sessions": [
+        "dev@m#abcde",
+        4,
+        {
+          "who": "nested@m#abcde"
+        }
+      ]
+    }
+  },
+  {
+    "Line": "{\"par\": \"passerelle\", \"passerelle\": 7}",
+    "Speakers": [],
+    "Roles": {},
+    "Refs": {},
+    "Named": {
+      "par": "passerelle",
+      "passerelle": 7
+    }
+  },
+  {
+    "Line": "{\"by\": \"gateway\", \"gateway\": 7.9, \"stage\": \"expired\"}",
+    "Speakers": [],
+    "Roles": {},
+    "Refs": {},
+    "Named": {
+      "by": "gateway",
+      "gateway": 7.9,
+      "stage": "expired"
+    }
+  },
+  {
+    "Line": "{\"cause\": \"gateway\", \"gateway\": {\"gateway_id\": 7}}",
+    "Speakers": [],
+    "Roles": {},
+    "Refs": {},
+    "Named": {
+      "cause": "gateway",
+      "gateway": {
+        "gateway_id": 7
+      }
+    }
+  },
+  {
+    "Line": "{\"gateway\": {\"gateway_id\": \"7\"}, \"who\": \"Guest\"}",
+    "Speakers": [],
+    "Roles": {},
+    "Refs": {},
+    "Named": {
+      "gateway": {
+        "gateway_id": "7"
+      },
+      "who": "Guest"
+    }
+  },
+  {
+    "Line": "{\"gateway\": {}, \"name\": \"Guest\"}",
+    "Speakers": [],
+    "Roles": {},
+    "Refs": {},
+    "Named": {
+      "gateway": {},
+      "name": "Guest"
+    }
+  },
+  {
+    "Line": "{\"gateway_id\": 8}",
+    "Speakers": [],
+    "Roles": {},
+    "Refs": {},
+    "Named": {
+      "gateway_id": 8
+    }
+  },
+  {
+    "Line": "{\"target_gateway_id\": 7}",
+    "Speakers": [],
+    "Roles": {},
+    "Refs": {},
+    "Named": {
+      "target_gateway_id": 7
+    }
+  },
+  {
+    "Line": "{\"gateway_id\": \"7\", \"par\": \"passerelle\", \"qui\": \"Guest\"}",
+    "Speakers": [],
+    "Roles": {},
+    "Refs": {},
+    "Named": {
+      "gateway_id": "7",
+      "par": "passerelle",
+      "qui": "Guest"
+    }
+  },
+  {
+    "Line": "{\"gateway_id\": null, \"by\": \"gateway\", \"who\": 3, \"name\": \"Guest\"}",
+    "Speakers": [],
+    "Roles": {},
+    "Refs": {},
+    "Named": {
+      "by": "gateway",
+      "gateway_id": null,
+      "name": "Guest",
+      "who": 3
+    }
+  },
+  {
+    "Line": "{\"by\": \"gateway\", \"who\": \"Other\", \"name\": \"Guest\"}",
+    "Speakers": [],
+    "Roles": {},
+    "Refs": {},
+    "Named": {
+      "by": "gateway",
+      "name": "Guest",
+      "who": "Other"
+    }
+  },
+  {
+    "Line": "{\"invite\": \"dev@m\"}",
+    "Speakers": [],
+    "Roles": {},
+    "Refs": {},
+    "Named": {
+      "invite": "dev@m"
+    }
+  },
+  {
+    "Line": "{\"invitee\": \"dev@m\", \"pending\": \"accepted\"}",
+    "Speakers": [],
+    "Roles": {},
+    "Refs": {},
+    "Named": {
+      "invitee": "dev@m",
+      "pending": "accepted"
+    }
+  },
+  {
+    "Line": "{\"invitee\": \"dev@m\", \"pending\": \"expired\"}",
+    "Speakers": [],
+    "Roles": {},
+    "Refs": {},
+    "Named": {
+      "invitee": "dev@m",
+      "pending": "expired"
+    }
+  },
+  {
+    "Line": "{\"invitee\": \"dev@m\", \"pending\": 1}",
+    "Speakers": [],
+    "Roles": {},
+    "Refs": {},
+    "Named": {
+      "invitee": "dev@m",
+      "pending": 1
+    }
+  },
+  {
+    "Line": "{\"invitee\": \"dev@m\", \"pending\": null}",
+    "Speakers": [],
+    "Roles": {},
+    "Refs": {},
+    "Named": {
+      "invitee": "dev@m",
+      "pending": null
+    }
+  },
+  {
+    "Line": "{\"invite\": \"dev@m\", \"attente\": \"acceptee\"}",
+    "Speakers": [],
+    "Roles": {},
+    "Refs": {},
+    "Named": {
+      "attente": "acceptee",
+      "invite": "dev@m"
+    }
+  },
+  {
+    "Line": "{\"invite\": \"dev@m\", \"attente\": \"posee\"}",
+    "Speakers": [],
+    "Roles": {},
+    "Refs": {},
+    "Named": {
+      "attente": "posee",
+      "invite": "dev@m"
+    }
+  },
+  {
+    "Line": "{\"invite\": \"dev@m\", \"attente\": 1}",
+    "Speakers": [],
+    "Roles": {},
+    "Refs": {},
+    "Named": {
+      "attente": 1,
+      "invite": "dev@m"
+    }
+  },
+  {
+    "Line": "{\"invite\": \"dev@m\", \"state\": \"pending\"}",
+    "Speakers": [],
+    "Roles": {},
+    "Refs": {},
+    "Named": {
+      "invite": "dev@m",
+      "state": "pending"
+    }
+  },
+  {
+    "Line": "{\"invite\": \"dev@m\", \"state\": 0}",
+    "Speakers": [],
+    "Roles": {},
+    "Refs": {},
+    "Named": {
+      "invite": "dev@m",
+      "state": 0
+    }
+  },
+  {
+    "Line": "{\"invite\": \"dev@m\", \"state\": null}",
+    "Speakers": [],
+    "Roles": {},
+    "Refs": {},
+    "Named": {
+      "invite": "dev@m",
+      "state": null
+    }
+  },
+  {
+    "Line": "{\"invite\": \"dev@m\", \"cause\": \"launch\"}",
+    "Speakers": [],
+    "Roles": {},
+    "Refs": {},
+    "Named": {
+      "cause": "launch",
+      "invite": "dev@m"
+    }
+  },
+  {
+    "Line": "{\"invite\": \"dev@m\", \"cause\": \"requested\"}",
+    "Speakers": [],
+    "Roles": {},
+    "Refs": {},
+    "Named": {
+      "cause": "requested",
+      "invite": "dev@m"
+    }
+  },
+  {
+    "Line": "{\"invite\": \"dev@m\", \"cause\": \"credit\"}",
+    "Speakers": [],
+    "Roles": {},
+    "Refs": {},
+    "Named": {
+      "cause": "credit",
+      "invite": "dev@m"
+    }
+  },
+  {
+    "Line": "{\"invite\": 1, \"invitee\": \"dev@m\"}",
+    "Speakers": [],
+    "Roles": {},
+    "Refs": {},
+    "Named": {
+      "invite": 1,
+      "invitee": "dev@m"
+    }
+  },
+  {
+    "Line": "{\"invite\": \"dev@m\", \"handoff_id\": 3}",
+    "Speakers": [],
+    "Roles": {},
+    "Refs": {},
+    "Named": {
+      "handoff_id": 3,
+      "invite": "dev@m"
+    }
+  },
+  {
+    "Line": "{\"invite\": \"dev@m\", \"handoff\": null, \"successor\": null}",
+    "Speakers": [],
+    "Roles": {},
+    "Refs": {},
+    "Named": {
+      "handoff": null,
+      "invite": "dev@m",
+      "successor": null
+    }
+  },
+  {
+    "Line": "{\"invite\": \"dev@m\", \"successor\": false}",
+    "Speakers": [],
+    "Roles": {},
+    "Refs": {},
+    "Named": {
+      "invite": "dev@m",
+      "successor": false
+    }
+  },
+  {
+    "Line": "{\"par\": \"relais\"}",
+    "Speakers": [],
+    "Roles": {},
+    "Refs": {},
+    "Named": {
+      "par": "relais"
+    }
+  },
+  {
+    "Line": "{\"by\": \"handoff\"}",
+    "Speakers": [],
+    "Roles": {},
+    "Refs": {},
+    "Named": {
+      "by": "handoff"
+    }
+  },
+  {
+    "Line": "{\"cause\": \"handoff\"}",
+    "Speakers": [],
+    "Roles": {},
+    "Refs": {},
+    "Named": {
+      "cause": "handoff"
+    }
+  },
+  {
+    "Line": "{\"releve\": \"x\"}",
+    "Speakers": [],
+    "Roles": {},
+    "Refs": {},
+    "Named": {
+      "releve": "x"
+    }
+  },
+  {
+    "Line": "{\"ancienne\": \"x\"}",
+    "Speakers": [],
+    "Roles": {},
+    "Refs": {},
+    "Named": {
+      "ancienne": "x"
+    }
+  },
+  {
+    "Line": "{\"predecessor\": \"x\"}",
+    "Speakers": [],
+    "Roles": {},
+    "Refs": {},
+    "Named": {
+      "predecessor": "x"
+    }
+  },
+  {
+    "Line": "{\"relais_id\": 1}",
+    "Speakers": [],
+    "Roles": {},
+    "Refs": {},
+    "Named": {
+      "relais_id": 1
+    }
+  },
+  {
+    "Line": "{\"handoff\": {}}",
+    "Speakers": [],
+    "Roles": {},
+    "Refs": {},
+    "Named": {
+      "handoff": {}
+    }
+  }
+]

@@ -25,7 +25,7 @@ func TestSrvAnyBatch3WireParity(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		want := `{"access":{"by":"alice","expires_on":"2026-12-20T00:00:00Z","in":null,"step":"active","up_to":null},"answer_to":null,"at":"2026-12-19T10:00:00Z","attachment":null,"author":"Alice","author_handle":"alice@odea","content":"hi","document":null,"id":1,"kind":"guest","type":"guest"}`
+		want := `{"access":{"by":"alice","expires_on":"2026-12-20T00:00:00Z","in":null,"step":"active","up_to":null},"answer_to":null,"at":"2026-12-19T10:00:00Z","attachment":null,"author":"Alice","author_handle":"alice@odea","content":"hi","document":null,"id":1,"kind":"guest","mine":false,"type":"guest"}`
 		if string(got) != want {
 			t.Fatalf("got %s, want %s", got, want)
 		}

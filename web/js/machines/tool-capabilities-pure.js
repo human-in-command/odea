@@ -36,13 +36,16 @@
  * @property {string} subject
  * @property {string|null} name
  * @property {Map.<string, string>} answers
+ * @property {Map.<string, object>} details
+ * @property {boolean} differs
+ * @property {boolean} hasMissing
  */
 
 /**
  * One tool column of the comparison table.
  * @typedef {object} CapabilityToolRow
  * @property {string} tool
- * @property {Map.<string, string>} cells
+ * @property {Map.<string|number, unknown>} cells
  */
 
 import { foldCard } from './machines-pure.js';
@@ -58,8 +61,11 @@ export const DEFAULT_CAP_FILTERS = Object.freeze({
 });
 
 /** Whether a structured status represents a real tool lack. */
-/** @param {string} status @returns {boolean} */
+/** @param {string | undefined} status @returns {boolean} */
 const isMissingStatus = (status) => status === 'unsupported';
+
+/** @param {object | null | undefined} host @returns {host is object} */
+const isHost = (host) => !!host;
 
 /**
  * Reconciles persisted capability filters against the currently available machines,
@@ -71,6 +77,7 @@ const isMissingStatus = (status) => status === 'unsupported';
  * @returns {CapabilityFilters}
  */
 export function reconcileCapFilters(prev, { machineIds = [], tools = [], subjects = [] } = {}) {
+  /** @type {Partial<CapabilityFilters>} */
   const p = prev && typeof prev === 'object' ? prev : {};
   const hasMachine = p.machineId && p.machineId !== 'all'
     && machineIds.some((id) => String(id) === String(p.machineId));
@@ -79,8 +86,8 @@ export function reconcileCapFilters(prev, { machineIds = [], tools = [], subject
   return {
     onlyMissing: p.onlyMissing === true,
     machineId: hasMachine ? String(p.machineId) : 'all',
-    subject: hasSubject ? p.subject : 'all',
-    tool: hasTool ? p.tool : 'all',
+    subject: hasSubject ? String(p.subject) : 'all',
+    tool: hasTool ? String(p.tool) : 'all',
     query: typeof p.query === 'string' ? p.query : '',
   };
 }
@@ -106,9 +113,9 @@ function hasActiveCapFilters(filters) {
  */
 export function machinesForCapFilter(columns, machineId) {
   const list = columns || [];
-  if (!machineId || machineId === 'all') return list.map((c) => c.host).filter(Boolean);
+  if (!machineId || machineId === 'all') return list.map((c) => c.host).filter(isHost);
   const found = list.find((c) => String(c.id) === String(machineId));
-  return found && found.host ? [found.host] : list.map((c) => c.host).filter(Boolean);
+  return found && found.host ? [found.host] : list.map((c) => c.host).filter(isHost);
 }
 
 /**

@@ -1,0 +1,469 @@
+[
+  {
+    "Case": "no device code",
+    "Outcome": [
+      "error invalid_grant: A device_code is required to exchange an enrollment token.",
+      "status 422 code invalid_grant",
+      "why A device_code is required to exchange an enrollment token.",
+      "what Provide the device_code returned by POST /api/v3/enroll.",
+      "kind invalid input fields []"
+    ],
+    "Calls": null
+  },
+  {
+    "Case": "unknown",
+    "Outcome": [
+      "error invalid_grant: The provided device_code is unknown.",
+      "status 404 code invalid_grant",
+      "why The provided device_code is unknown.",
+      "what Start a new enrollment via POST /api/v3/enroll.",
+      "kind not found fields []"
+    ],
+    "Calls": [
+      "GetEnrollmentByDeviceCodeHash 64"
+    ]
+  },
+  {
+    "Case": "lookup fails",
+    "Outcome": [
+      "error boom"
+    ],
+    "Calls": [
+      "GetEnrollmentByDeviceCodeHash 64"
+    ]
+  },
+  {
+    "Case": "poll touch failure ignored",
+    "Outcome": [
+      "ok token_prefix=true token_len=71 machine=devbox kind=machine replaced=false"
+    ],
+    "Calls": [
+      "GetEnrollmentByDeviceCodeHash 64",
+      "TouchEnrollmentPoll 7",
+      "tx.begin",
+      "GetMachineByOwnerAndName 2 devbox",
+      "CreateMachine 2 devbox machine",
+      "CreateMachineToken machine=30 hash=64 via=enrollment enrollment=7",
+      "MarkEnrollmentDelivered 7",
+      "tx.commit"
+    ]
+  },
+  {
+    "Case": "expired before state",
+    "Outcome": [
+      "error expired: This enrollment request has expired.",
+      "status 410 code expired",
+      "why This enrollment request has expired.",
+      "what Start a new enrollment via POST /api/v3/enroll.",
+      "kind \u003cnil\u003e fields []"
+    ],
+    "Calls": [
+      "GetEnrollmentByDeviceCodeHash 64",
+      "TouchEnrollmentPoll 7"
+    ]
+  },
+  {
+    "Case": "pending",
+    "Outcome": [
+      "error authorization_pending: Enrollment is still awaiting operator approval.",
+      "status 400 code authorization_pending",
+      "why Enrollment is still awaiting operator approval.",
+      "what Wait for an operator to approve the user_code, then poll again.",
+      "kind \u003cnil\u003e fields []"
+    ],
+    "Calls": [
+      "GetEnrollmentByDeviceCodeHash 64",
+      "TouchEnrollmentPoll 7"
+    ]
+  },
+  {
+    "Case": "rejected",
+    "Outcome": [
+      "error access_denied: This enrollment request was rejected.",
+      "status 403 code access_denied",
+      "why This enrollment request was rejected.",
+      "what Contact an operator if this was unexpected.",
+      "kind forbidden fields []"
+    ],
+    "Calls": [
+      "GetEnrollmentByDeviceCodeHash 64",
+      "TouchEnrollmentPoll 7"
+    ]
+  },
+  {
+    "Case": "delivered",
+    "Outcome": [
+      "error code_used: This enrollment token has already been delivered.",
+      "status 409 code code_used",
+      "why This enrollment token has already been delivered.",
+      "what Use the previously issued token or start a new enrollment.",
+      "kind conflict fields []"
+    ],
+    "Calls": [
+      "GetEnrollmentByDeviceCodeHash 64",
+      "TouchEnrollmentPoll 7"
+    ]
+  },
+  {
+    "Case": "other state",
+    "Outcome": [
+      "error invalid_grant: Enrollment cannot be exchanged in state \"expired\".",
+      "status 409 code invalid_grant",
+      "why Enrollment cannot be exchanged in state \"expired\".",
+      "what Start a new enrollment.",
+      "kind conflict fields []"
+    ],
+    "Calls": [
+      "GetEnrollmentByDeviceCodeHash 64",
+      "TouchEnrollmentPoll 7"
+    ]
+  },
+  {
+    "Case": "no owner",
+    "Outcome": [
+      "error approved enrollment 7 missing owner_user_id"
+    ],
+    "Calls": [
+      "GetEnrollmentByDeviceCodeHash 64",
+      "TouchEnrollmentPoll 7"
+    ]
+  },
+  {
+    "Case": "zero owner",
+    "Outcome": [
+      "error approved enrollment 7 missing owner_user_id"
+    ],
+    "Calls": [
+      "GetEnrollmentByDeviceCodeHash 64",
+      "TouchEnrollmentPoll 7"
+    ]
+  },
+  {
+    "Case": "new machine",
+    "Outcome": [
+      "ok token_prefix=true token_len=71 machine=devbox kind=machine replaced=false"
+    ],
+    "Calls": [
+      "GetEnrollmentByDeviceCodeHash 64",
+      "TouchEnrollmentPoll 7",
+      "tx.begin",
+      "GetMachineByOwnerAndName 2 devbox",
+      "CreateMachine 2 devbox machine",
+      "CreateMachineToken machine=30 hash=64 via=enrollment enrollment=7",
+      "MarkEnrollmentDelivered 7",
+      "tx.commit"
+    ]
+  },
+  {
+    "Case": "machine lookup fails",
+    "Outcome": [
+      "error boom"
+    ],
+    "Calls": [
+      "GetEnrollmentByDeviceCodeHash 64",
+      "TouchEnrollmentPoll 7",
+      "tx.begin",
+      "GetMachineByOwnerAndName 2 devbox",
+      "tx.rollback"
+    ]
+  },
+  {
+    "Case": "machine creation fails",
+    "Outcome": [
+      "error boom"
+    ],
+    "Calls": [
+      "GetEnrollmentByDeviceCodeHash 64",
+      "TouchEnrollmentPoll 7",
+      "tx.begin",
+      "GetMachineByOwnerAndName 2 devbox",
+      "CreateMachine 2 devbox machine",
+      "tx.rollback"
+    ]
+  },
+  {
+    "Case": "existing machine",
+    "Outcome": [
+      "ok token_prefix=true token_len=71 machine=devbox kind=machine replaced=false"
+    ],
+    "Calls": [
+      "GetEnrollmentByDeviceCodeHash 64",
+      "TouchEnrollmentPoll 7",
+      "tx.begin",
+      "GetMachineByOwnerAndName 2 devbox",
+      "LockMachineReturn 20",
+      "HasActiveMachineToken 20",
+      "CreateMachineToken machine=20 hash=64 via=enrollment enrollment=7",
+      "MarkEnrollmentDelivered 7",
+      "tx.commit"
+    ]
+  },
+  {
+    "Case": "operator entry before kind",
+    "Outcome": [
+      "error invalid_machine: An administration entry is not a machine: no enrollment.",
+      "status 409 code invalid_machine",
+      "why An administration entry is not a machine: no enrollment.",
+      "what Choose a different machine name.",
+      "kind conflict fields []"
+    ],
+    "Calls": [
+      "GetEnrollmentByDeviceCodeHash 64",
+      "TouchEnrollmentPoll 7",
+      "tx.begin",
+      "GetMachineByOwnerAndName 2 devbox",
+      "tx.rollback"
+    ]
+  },
+  {
+    "Case": "kind mismatch",
+    "Outcome": [
+      "error machine_mismatch: Machine \"devbox\" already exists as \"application\", whereas this enrollment is for \"machine\".",
+      "status 409 code machine_mismatch",
+      "why Machine \"devbox\" already exists as \"application\", whereas this enrollment is for \"machine\".",
+      "what Start a new enrollment with a distinct machine name.",
+      "kind conflict fields []"
+    ],
+    "Calls": [
+      "GetEnrollmentByDeviceCodeHash 64",
+      "TouchEnrollmentPoll 7",
+      "tx.begin",
+      "GetMachineByOwnerAndName 2 devbox",
+      "tx.rollback"
+    ]
+  },
+  {
+    "Case": "lock fails",
+    "Outcome": [
+      "error boom"
+    ],
+    "Calls": [
+      "GetEnrollmentByDeviceCodeHash 64",
+      "TouchEnrollmentPoll 7",
+      "tx.begin",
+      "GetMachineByOwnerAndName 2 devbox",
+      "LockMachineReturn 20",
+      "tx.rollback"
+    ]
+  },
+  {
+    "Case": "merged",
+    "Outcome": [
+      "error machine_retired: Machine \"devbox\" was merged into \"target\" and does not come back.",
+      "status 409 code machine_retired",
+      "why Machine \"devbox\" was merged into \"target\" and does not come back.",
+      "what Reconnect \"target\", or choose another name.",
+      "kind conflict fields []"
+    ],
+    "Calls": [
+      "GetEnrollmentByDeviceCodeHash 64",
+      "TouchEnrollmentPoll 7",
+      "tx.begin",
+      "GetMachineByOwnerAndName 2 devbox",
+      "LockMachineReturn 20",
+      "tx.rollback"
+    ]
+  },
+  {
+    "Case": "retired after approval",
+    "Outcome": [
+      "error machine_retired: Machine \"\" is retired.",
+      "status 409 code machine_retired",
+      "why Machine \"\" is retired.",
+      "what In Odea, Machines screen, \"Retired\": take the line of \"Reconnect\" next to it, or choose another name.",
+      "kind conflict fields []"
+    ],
+    "Calls": [
+      "GetEnrollmentByDeviceCodeHash 64",
+      "TouchEnrollmentPoll 7",
+      "tx.begin",
+      "GetMachineByOwnerAndName 2 devbox",
+      "LockMachineReturn 20",
+      "tx.rollback"
+    ]
+  },
+  {
+    "Case": "retired without decision date",
+    "Outcome": [
+      "error machine_retired: Machine \"\" is retired.",
+      "status 409 code machine_retired",
+      "why Machine \"\" is retired.",
+      "what In Odea, Machines screen, \"Retired\": take the line of \"Reconnect\" next to it, or choose another name.",
+      "kind conflict fields []"
+    ],
+    "Calls": [
+      "GetEnrollmentByDeviceCodeHash 64",
+      "TouchEnrollmentPoll 7",
+      "tx.begin",
+      "GetMachineByOwnerAndName 2 devbox",
+      "LockMachineReturn 20",
+      "tx.rollback"
+    ]
+  },
+  {
+    "Case": "retired brought back",
+    "Outcome": [
+      "ok token_prefix=true token_len=71 machine=devbox kind=machine replaced=false"
+    ],
+    "Calls": [
+      "GetEnrollmentByDeviceCodeHash 64",
+      "TouchEnrollmentPoll 7",
+      "tx.begin",
+      "GetMachineByOwnerAndName 2 devbox",
+      "LockMachineReturn 20",
+      "BringMachineBack 20",
+      "HasActiveMachineToken 20",
+      "CreateMachineToken machine=20 hash=64 via=enrollment enrollment=7",
+      "MarkEnrollmentDelivered 7",
+      "tx.commit"
+    ]
+  },
+  {
+    "Case": "bring back fails",
+    "Outcome": [
+      "error boom"
+    ],
+    "Calls": [
+      "GetEnrollmentByDeviceCodeHash 64",
+      "TouchEnrollmentPoll 7",
+      "tx.begin",
+      "GetMachineByOwnerAndName 2 devbox",
+      "LockMachineReturn 20",
+      "BringMachineBack 20",
+      "tx.rollback"
+    ]
+  },
+  {
+    "Case": "token check fails",
+    "Outcome": [
+      "error boom"
+    ],
+    "Calls": [
+      "GetEnrollmentByDeviceCodeHash 64",
+      "TouchEnrollmentPoll 7",
+      "tx.begin",
+      "GetMachineByOwnerAndName 2 devbox",
+      "LockMachineReturn 20",
+      "HasActiveMachineToken 20",
+      "tx.rollback"
+    ]
+  },
+  {
+    "Case": "active token not approved",
+    "Outcome": [
+      "error machine_active: Machine \"devbox\" already has an active token and replacement was not approved.",
+      "status 409 code machine_active",
+      "why Machine \"devbox\" already has an active token and replacement was not approved.",
+      "what Start a new enrollment and approve it with replace=true.",
+      "kind conflict fields []"
+    ],
+    "Calls": [
+      "GetEnrollmentByDeviceCodeHash 64",
+      "TouchEnrollmentPoll 7",
+      "tx.begin",
+      "GetMachineByOwnerAndName 2 devbox",
+      "LockMachineReturn 20",
+      "HasActiveMachineToken 20",
+      "tx.rollback"
+    ]
+  },
+  {
+    "Case": "active token replaced",
+    "Outcome": [
+      "ok token_prefix=true token_len=71 machine=devbox kind=machine replaced=true"
+    ],
+    "Calls": [
+      "GetEnrollmentByDeviceCodeHash 64",
+      "TouchEnrollmentPoll 7",
+      "tx.begin",
+      "GetMachineByOwnerAndName 2 devbox",
+      "LockMachineReturn 20",
+      "HasActiveMachineToken 20",
+      "RevokeActiveMachineTokens 20 alice replaced",
+      "EndMachineSessions 20 token_revoked",
+      "CreateMachineToken machine=20 hash=64 via=enrollment enrollment=7",
+      "MarkEnrollmentDelivered 7",
+      "tx.commit"
+    ]
+  },
+  {
+    "Case": "revoke fails",
+    "Outcome": [
+      "error boom"
+    ],
+    "Calls": [
+      "GetEnrollmentByDeviceCodeHash 64",
+      "TouchEnrollmentPoll 7",
+      "tx.begin",
+      "GetMachineByOwnerAndName 2 devbox",
+      "LockMachineReturn 20",
+      "HasActiveMachineToken 20",
+      "RevokeActiveMachineTokens 20 alice replaced",
+      "tx.rollback"
+    ]
+  },
+  {
+    "Case": "end sessions fails",
+    "Outcome": [
+      "error boom"
+    ],
+    "Calls": [
+      "GetEnrollmentByDeviceCodeHash 64",
+      "TouchEnrollmentPoll 7",
+      "tx.begin",
+      "GetMachineByOwnerAndName 2 devbox",
+      "LockMachineReturn 20",
+      "HasActiveMachineToken 20",
+      "RevokeActiveMachineTokens 20 alice replaced",
+      "EndMachineSessions 20 token_revoked",
+      "tx.rollback"
+    ]
+  },
+  {
+    "Case": "token creation fails",
+    "Outcome": [
+      "error boom"
+    ],
+    "Calls": [
+      "GetEnrollmentByDeviceCodeHash 64",
+      "TouchEnrollmentPoll 7",
+      "tx.begin",
+      "GetMachineByOwnerAndName 2 devbox",
+      "CreateMachine 2 devbox machine",
+      "CreateMachineToken machine=30 hash=64 via=enrollment enrollment=7",
+      "tx.rollback"
+    ]
+  },
+  {
+    "Case": "delivery mark fails",
+    "Outcome": [
+      "error boom"
+    ],
+    "Calls": [
+      "GetEnrollmentByDeviceCodeHash 64",
+      "TouchEnrollmentPoll 7",
+      "tx.begin",
+      "GetMachineByOwnerAndName 2 devbox",
+      "CreateMachine 2 devbox machine",
+      "CreateMachineToken machine=30 hash=64 via=enrollment enrollment=7",
+      "MarkEnrollmentDelivered 7",
+      "tx.rollback"
+    ]
+  },
+  {
+    "Case": "commit fails",
+    "Outcome": [
+      "error boom"
+    ],
+    "Calls": [
+      "GetEnrollmentByDeviceCodeHash 64",
+      "TouchEnrollmentPoll 7",
+      "tx.begin",
+      "GetMachineByOwnerAndName 2 devbox",
+      "CreateMachine 2 devbox machine",
+      "CreateMachineToken machine=30 hash=64 via=enrollment enrollment=7",
+      "MarkEnrollmentDelivered 7",
+      "tx.commit"
+    ]
+  }
+]

@@ -43,6 +43,8 @@ import { DEFAULT_CHOICE, filterId, filtersOf } from './decks-choices-pure.js';
  *   beside?: boolean,
  *   attachment?: DeckAttachment | null,
  *   caption?: string | null,
+ *   title?: string | null,
+ *   recommended?: number | null,
  *   author?: unknown,
  *   created_at?: string,
  *   modified_at?: string
@@ -176,6 +178,28 @@ export function panelContents(b) { return b ? [b, ...(b.contents || [])] : []; }
  * @returns {boolean}
  */
 export function isCard(b) { return !isHeader(b) && !isContent(b) && !b.archived; }
+
+
+/** A deck of this many panels or less has no outline. */
+export const OUTLINE_OVER = 5;
+
+
+/**
+ * @param {readonly DeckBlock[] | null | undefined} blocks
+ * @returns {boolean}
+ */
+export function outlineShown(blocks) { return (blocks || []).filter(isCard).length > OUTLINE_OVER; }
+
+
+/**
+ * A text panel that opens on a mermaid diagram, with no title to name it: its first line is
+ * the diagram's source.
+ * @param {DeckBlock | null | undefined} b
+ * @returns {boolean}
+ */
+export function isUntitledDiagram(b) {
+  return !!b && b.type === 'text' && !b.title && /^\s{0,3}(`{3,}|~{3,})\s*mermaid\b/i.test(lines(b)[0] || '');
+}
 
 
 /**

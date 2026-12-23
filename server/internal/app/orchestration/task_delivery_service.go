@@ -160,6 +160,10 @@ func (s *Service) loadWritableDeliveryThread(ctx context.Context, actor domain.A
 		}
 		return domain.Thread{}, err
 	}
+	// Participation comes before the thread's state.
+	if err := s.checkDeliveryParticipant(ctx, actor, sess, th); err != nil {
+		return domain.Thread{}, err
+	}
 	if th.State == domain.ThreadStateArchived {
 		return domain.Thread{}, domain.Conflict(
 			apiv3.CodeThreadArchived,
@@ -181,20 +185,29 @@ func (s *Service) loadWritableDeliveryThread(ctx context.Context, actor domain.A
 			"Target a thread you participate in.",
 		)
 	}
+	return th, nil
+}
+
+// checkDeliveryParticipant refuses a delivery to a thread the session is not in.
+func (s *Service) checkDeliveryParticipant(ctx context.Context, actor domain.Actor, sess domain.SessionDetail, th domain.Thread) error {
 	partsCheck, err := s.messaging.ListThreadParticipants(ctx, th.ID)
 	if err != nil {
-		return domain.Thread{}, err
+		return err
 	}
 	for _, p := range partsCheck {
 		if p.AgentID == sess.AgentID && (p.SessionID == nil || *p.SessionID == sess.ID) {
-			return th, nil
+			return nil
 		}
 	}
-	return domain.Thread{}, domain.Forbidden(
-		apiv3.CodeNotParticipant,
-		fmt.Sprintf("Session %d is not a participant of thread %d.", sess.ID, th.ID),
-		"Deliver to a thread your session participates in.",
-	)
+	ref, err := s.messaging.RefuseOutsideThread(ctx, actor, th, domain.NotFound(
+		apiv3.CodeNotFound,
+		fmt.Sprintf("Thread %d was not found.", th.ID),
+		"Verify the target thread identifier.",
+	))
+	if err != nil {
+		return err
+	}
+	return ref
 }
 
 func (s *Service) postAndPublishTaskDelivery(

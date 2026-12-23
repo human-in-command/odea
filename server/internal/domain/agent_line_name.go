@@ -11,6 +11,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"odea/shared/apiv3"
 )
 
 // AgentTextMask maps a foreign non-human agent's private handle and raw
@@ -100,21 +102,75 @@ type EntryLineSpeaker struct {
 	SessionID int64
 }
 
+// lineAgents is what a line stores of the agents it names: the fields that name
+// them, and the agent and session identifiers that go with each.
+type lineAgents struct {
+	Who              json.RawMessage `json:"who"`
+	LegacyInviter    json.RawMessage `json:"qui"`
+	Invite           json.RawMessage `json:"invite"`
+	Invitee          json.RawMessage `json:"invitee"`
+	Participant      json.RawMessage `json:"participant"`
+	Removed          json.RawMessage `json:"removed"`
+	LegacyRemoved    json.RawMessage `json:"retire"`
+	By               json.RawMessage `json:"by"`
+	Actor            json.RawMessage `json:"actor"`
+	Creator          json.RawMessage `json:"creator"`
+	AgentID          json.RawMessage `json:"agent_id"`
+	SessionID        json.RawMessage `json:"session_id"`
+	ByAgentID        json.RawMessage `json:"by_agent_id"`
+	BySessionID      json.RawMessage `json:"by_session_id"`
+	CreatorAgentID   json.RawMessage `json:"creator_agent_id"`
+	CreatorSessionID json.RawMessage `json:"creator_session_id"`
+}
+
+// readLineAgents decodes a stored line. `null` is a line that names nobody;
+// anything else but an object is not a line.
+func readLineAgents(data []byte) (lineAgents, bool) {
+	var line lineAgents
+	if _, ok := apiv3.DecodeObject(data, &line); ok {
+		return line, true
+	}
+	var value any
+	return line, json.Unmarshal(data, &value) == nil && value == nil
+}
+
+// lineActor is the actor a typed line nests under `actor`.
+type lineActor struct {
+	Name json.RawMessage `json:"name"`
+}
+
+func (l lineAgents) actorName() json.RawMessage {
+	var actor lineActor
+	// A line whose actor is not an object names none.
+	apiv3.DecodeObject(l.Actor, &actor)
+	return actor.Name
+}
+
 // lineSpeakerFields ties each field of a line to the agent and session IDs it
 // carries. `who` and `invite` name the one that enters or leaves, `by` and `qui`
 // the one that brings it in, `creator` the one a departure hands the thread to.
-var lineSpeakerFields = []struct{ field, agentKey, sessionKey string }{
-	{"who", "agent_id", "session_id"},
-	{"invite", "agent_id", "session_id"},
-	{"invitee", "agent_id", "session_id"},
-	{"participant", "agent_id", "session_id"},
-	{"removed", "agent_id", "session_id"},
-	{"retire", "agent_id", "session_id"},
-	{"by", "by_agent_id", "by_session_id"},
-	{"qui", "by_agent_id", "by_session_id"},
-	{"actor.name", "by_agent_id", "by_session_id"},
-	{"creator", "creator_agent_id", "creator_session_id"},
+var lineSpeakerFields = []struct {
+	field                    string
+	name, agentID, sessionID func(lineAgents) json.RawMessage
+}{
+	{"who", func(l lineAgents) json.RawMessage { return l.Who }, lineAgents.agent, lineAgents.session},
+	{"invite", func(l lineAgents) json.RawMessage { return l.Invite }, lineAgents.agent, lineAgents.session},
+	{"invitee", func(l lineAgents) json.RawMessage { return l.Invitee }, lineAgents.agent, lineAgents.session},
+	{"participant", func(l lineAgents) json.RawMessage { return l.Participant }, lineAgents.agent, lineAgents.session},
+	{"removed", func(l lineAgents) json.RawMessage { return l.Removed }, lineAgents.agent, lineAgents.session},
+	{"retire", func(l lineAgents) json.RawMessage { return l.LegacyRemoved }, lineAgents.agent, lineAgents.session},
+	{"by", func(l lineAgents) json.RawMessage { return l.By }, lineAgents.byAgent, lineAgents.bySession},
+	{"qui", func(l lineAgents) json.RawMessage { return l.LegacyInviter }, lineAgents.byAgent, lineAgents.bySession},
+	{"actor.name", lineAgents.actorName, lineAgents.byAgent, lineAgents.bySession},
+	{"creator", func(l lineAgents) json.RawMessage { return l.Creator }, lineAgents.creatorAgent, lineAgents.creatorSession},
 }
+
+func (l lineAgents) agent() json.RawMessage          { return l.AgentID }
+func (l lineAgents) session() json.RawMessage        { return l.SessionID }
+func (l lineAgents) byAgent() json.RawMessage        { return l.ByAgentID }
+func (l lineAgents) bySession() json.RawMessage      { return l.BySessionID }
+func (l lineAgents) creatorAgent() json.RawMessage   { return l.CreatorAgentID }
+func (l lineAgents) creatorSession() json.RawMessage { return l.CreatorSessionID }
 
 // servedLineFields are the fields the served typed event reads a stored field as: an
 // older row keeps the inviter in `qui`, the guest in `invite` and the one who
@@ -132,19 +188,13 @@ var servedLineFields = map[string][]string{
 // ServedLineFields lists the served fields a stored field of a line is read as.
 func ServedLineFields(field string) []string { return servedLineFields[field] }
 
-// lineFieldString reads one field of a line's event data, a dotted path reaching
-// into a nested object (`actor.name`).
-func lineFieldString(data map[string]any, path string) (string, bool) {
-	cur := any(data)
-	for _, part := range strings.Split(path, ".") {
-		m, ok := cur.(map[string]any)
-		if !ok {
-			return "", false
-		}
-		cur = m[part]
+// lineName reads a field that names an agent: ok is false unless it is a text.
+func lineName(raw json.RawMessage) (string, bool) {
+	var name *string
+	if json.Unmarshal(raw, &name) != nil || name == nil {
+		return "", false
 	}
-	s, ok := cur.(string)
-	return s, ok
+	return *name, true
 }
 
 // EntryLineSpeakers reads the agents a line names, field by field: an agent is not
@@ -154,21 +204,21 @@ func EntryLineSpeakers(eventData []byte) []EntryLineSpeaker {
 	if len(eventData) == 0 {
 		return nil
 	}
-	var parsed map[string]any
-	if json.Unmarshal(eventData, &parsed) != nil {
+	line, ok := readLineAgents(eventData)
+	if !ok {
 		return nil
 	}
 	out := make([]EntryLineSpeaker, 0, 2)
 	for _, spec := range lineSpeakerFields {
-		if _, named := lineFieldString(parsed, spec.field); !named {
+		if _, named := lineName(spec.name(line)); !named {
 			continue
 		}
-		agentID, ok := eventPositiveID(parsed, spec.agentKey)
+		agentID, ok := eventPositiveID(spec.agentID(line))
 		if !ok {
 			continue
 		}
 		speaker := EntryLineSpeaker{Field: spec.field, AgentID: agentID}
-		if sessionID, ok := eventPositiveID(parsed, spec.sessionKey); ok {
+		if sessionID, ok := eventPositiveID(spec.sessionID(line)); ok {
 			speaker.SessionID = sessionID
 		}
 		out = append(out, speaker)
@@ -176,9 +226,9 @@ func EntryLineSpeakers(eventData []byte) []EntryLineSpeaker {
 	return out
 }
 
-func eventPositiveID(data map[string]any, key string) (int64, bool) {
-	v, ok := data[key].(float64)
-	if !ok || v <= 0 || v != float64(int64(v)) {
+func eventPositiveID(raw json.RawMessage) (int64, bool) {
+	var v float64
+	if json.Unmarshal(raw, &v) != nil || v <= 0 || v != float64(int64(v)) {
 		return 0, false
 	}
 	return int64(v), true
@@ -193,13 +243,14 @@ func StoredLineRoles(eventData []byte) map[string]string {
 	if len(eventData) == 0 {
 		return nil
 	}
-	var parsed map[string]any
-	if json.Unmarshal(eventData, &parsed) != nil {
+	line, ok := readLineAgents(eventData)
+	if !ok {
 		return nil
 	}
-	out := make(map[string]string, len(parsed))
-	for _, key := range []string{"who", "qui", "invite", "invitee", "participant", "removed", "retire", "by", "actor.name", "creator"} {
-		s, ok := lineFieldString(parsed, key)
+	out := make(map[string]string)
+	// The order is the one of precedence: a later field wins for one handle.
+	for _, raw := range []json.RawMessage{line.Who, line.LegacyInviter, line.Invite, line.Invitee, line.Participant, line.Removed, line.LegacyRemoved, line.By, line.actorName(), line.Creator} {
+		s, ok := lineName(raw)
 		if !ok {
 			continue
 		}

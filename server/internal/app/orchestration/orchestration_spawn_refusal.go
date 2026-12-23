@@ -31,13 +31,32 @@ func capabilityStateExcludes(rawCaps []byte) bool {
 }
 
 func IsInstallationNotSpawnable(inst domain.Installation, decisions domain.ToolDecisions) bool {
-	if domain.InstallationMissingCredential(inst) {
+	if domain.InstallationMissingCredential(inst) || domain.InstallationAwaitsConsent(inst) {
 		return true
 	}
 	if st := decisions.StateOf(inst.Tool); st != "" {
 		return choiceStateExcludes(st)
 	}
 	return capabilityStateExcludes(inst.Capabilities)
+}
+
+// consentBlockedInstallation returns the installation of `tool` (any installed
+// one when tool is empty) that only the missing consent keeps from launching:
+// the owner's decision does not keep it out.
+func consentBlockedInstallation(tool string, declared []domain.Installation, choices []domain.InventoryChoice) *domain.Installation {
+	var waiting []domain.Installation
+	for _, inst := range declared {
+		if domain.InstallationAwaitsConsent(inst) && ownerKeptOutState(inst, choices) == "" {
+			waiting = append(waiting, inst)
+		}
+	}
+	if len(waiting) == 0 {
+		return nil
+	}
+	if tool == "" {
+		return &waiting[0]
+	}
+	return matchInstalledTool(tool, domain.NormalizeToolAlias(tool), waiting)
 }
 
 // ownerKeptOutState: the owner's decision that keeps an installed tool out of

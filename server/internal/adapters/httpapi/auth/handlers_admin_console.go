@@ -58,6 +58,8 @@ type adminConsoleSystemJSON struct {
 	ActiveSessions     int64  `json:"active_sessions"`
 	ActiveMachines     int64  `json:"active_machines"`
 	PendingEnrollments int64  `json:"pending_enrollments"`
+	// UnknownMigrations: the database is newer than this server.
+	UnknownMigrations []string `json:"unknown_migrations,omitempty"`
 }
 
 type adminConsoleUserJSON struct {
@@ -107,6 +109,7 @@ func (h *handler) handleAdminConsoleOverview(w http.ResponseWriter, r *http.Requ
 		ActiveSessions:     ov.System.ActiveSessions,
 		ActiveMachines:     ov.System.ActiveMachines,
 		PendingEnrollments: ov.System.PendingEnrollments,
+		UnknownMigrations:  h.deps.UnknownMigrations,
 	}
 
 	users := make([]adminConsoleUserJSON, 0, len(ov.Users))

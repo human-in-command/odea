@@ -15,6 +15,8 @@ import { tp } from '../i18n/i18n-pure.js';
 import { EVERYTHING, slice, SLICE } from './mounting-pure.js';
 import { chronological, topAfterAppend } from '../threads/one-to-one-thread-pure.js';
 
+/** @typedef {import('../events/events-shared-pure.js').ThreadLine} ThreadLine */
+
 /**
  * Builds the thread-stream loader, grouping renderer, and live append helpers bound to a
  * `messages.js` instance.
@@ -60,7 +62,9 @@ export function createMessageStream({
     const filtered = (items || []).filter((m) => !isDeckCarrierBubble(m) && !isDraftFilePill(m, pillDocumentState(m)));
     const visible = groupHumanCarriers(filtered);
     const groups = [];
-    for (const g of mergeEvents(visible)) {
+    // The lines of the page are server messages: their partial type comes from the page's payload,
+    // not from missing data, so they are typed as ThreadLine for mergeEvents.
+    for (const g of mergeEvents(/** @type {ThreadLine[]} */ (visible))) {
       const last = groups[groups.length - 1];
       if (last && !last.rendu && !g.rendu && !isStandaloneCarrier(last.m) && !isStandaloneCarrier(g.m)
         && continuationOf(last.membres[last.membres.length - 1], g.m)) {
@@ -214,16 +218,7 @@ export function createMessageStream({
         }
       }
     }
-    if (m.reply_to != null && m.author && m.author.agent_type === HUMAN_TYPE) {
-      if (m.id != null) msgsById.set(m.id, m);
-      const question = msgsById.get(m.reply_to);
-      if (question && question.kind === 'request' && !question.removed_at) {
-        const q = answeredQuestion(question, m);
-        msgsById.set(q.id, q);
-        const card = box.querySelector(`[data-mid="${q.id}"]`);
-        if (card && card.matches('.msg.request')) card.replaceWith(messageEl(q, msgsById));
-      }
-    }
+    answerQuestionInPlace(box, m, msgsById, messageEl);
     if (!pointInsertion) {
       const last = box.lastElementChild;
       const ids = last && last.matches('.msg') && last.dataset.mid
@@ -242,4 +237,22 @@ export function createMessageStream({
   }
 
   return { loadMessages, elementsOf, addMessage };
+}
+
+/**
+ * A human reply `m` to an open question card in `box` replaces that card by its answered form.
+ * @param {HTMLElement} box
+ * @param {any} m
+ * @param {Map<number, any>} msgsById
+ * @param {(m: any, byId: Map<number, any>) => Element} messageEl
+ */
+function answerQuestionInPlace(box, m, msgsById, messageEl) {
+  if (m.reply_to == null || !m.author || m.author.agent_type !== HUMAN_TYPE) return;
+  if (m.id != null) msgsById.set(m.id, m);
+  const question = msgsById.get(m.reply_to);
+  if (!question || question.kind !== 'request' || question.removed_at) return;
+  const q = answeredQuestion(question, m);
+  msgsById.set(q.id, q);
+  const card = box.querySelector(`[data-mid="${q.id}"]`);
+  if (card && card.matches('.msg.request')) card.replaceWith(messageEl(q, msgsById));
 }

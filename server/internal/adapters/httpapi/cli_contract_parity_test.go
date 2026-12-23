@@ -78,14 +78,10 @@ func TestCLIContractCapabilitiesMetricsAgeAndMachinesModels(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var decl map[string]json.RawMessage
-	if err := json.Unmarshal(declBytes, &decl); err != nil {
-		t.Fatal(err)
-	}
-	descs := machineshttp.NormalizeInstallationDeclarationModels(decl, "claude-code")
+	normalized, descs := machineshttp.NormalizeInstallationDeclarationModels(domain.ReadCapabilities(declBytes).Models, "claude-code")
 	var models []map[string]any
-	if err := json.Unmarshal(decl["models"], &models); err != nil || len(models) != 2 {
-		t.Fatalf("expected 2 normalized models, got %v", string(decl["models"]))
+	if err := json.Unmarshal(normalized, &models); err != nil || len(models) != 2 {
+		t.Fatalf("expected 2 normalized models, got %v", string(normalized))
 	}
 	firstModel := models[0]
 	if firstModel["default"] != true || firstModel["window"] != float64(200000) {

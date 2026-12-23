@@ -140,7 +140,7 @@ func TestProjectsDirectoryEndToEndPostgresAndHTTP(t *testing.T) {
 
 	// Bootstrap operator user A and second tenant user B.
 	setupRes, err := authSvc.Setup(ctx, authapp.SetupInput{
-		Login: "owner_a", Email: "owner_a@example.test", DisplayName: "Owner A",
+		Login: "owner-a", Email: "owner_a@example.test", DisplayName: "Owner A",
 		OrganizationName: "OrgA", PersonalCode: "12345678",
 	})
 	if err != nil {

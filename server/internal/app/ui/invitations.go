@@ -25,14 +25,10 @@ const (
 	invitationAlphabet         = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 	invitationNameMax          = 100
 	invitationLoginBaseMax     = 56
-	invitationPersonalCodeMin  = 8
 	invitationSessionTTLPublic = 7 * 24 * time.Hour
-	invitationSessionTTLLocal  = 30 * 24 * time.Hour
 )
 
 var (
-	invitationEmailRegex = regexp.MustCompile(`^[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+$`)
-	invitationLoginRegex = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{1,62}$`)
 	invitationNonAlnumRe = regexp.MustCompile(`[^a-z0-9]+`)
 	invitationNameSplit  = regexp.MustCompile(`[._+\-\s]+`)
 )
@@ -98,7 +94,7 @@ func (s *Service) PreviewInvitation(ctx context.Context, code string) (UIInvitat
 	var validEmail *string
 	var proposedName *string
 	if row.Email != nil {
-		if e, eErr := normalizeAndValidateInvitationEmail(*row.Email); eErr == nil {
+		if e, refusal := domain.ValidateEmail(*row.Email); refusal == nil {
 			validEmail = &e
 			takenNames, _ := s.stores.Invitations.ListUserDisplayNames(ctx)
 			dn := freeDisplayName(proposedNameFromEmail(e), takenNames)
@@ -196,15 +192,11 @@ func (s *Service) AcceptInvitation(ctx context.Context, in UIAcceptInvitationInp
 func (s *Service) prepareNewInvitationUser(ctx context.Context, codeHash string, now time.Time, in UIAcceptInvitationInput) (string, string, []byte, error) {
 	var requestedLogin, requestedName string
 	if in.Login != nil && strings.TrimSpace(*in.Login) != "" {
-		requestedLogin = strings.ToLower(strings.TrimSpace(*in.Login))
-		if !invitationLoginRegex.MatchString(requestedLogin) {
-			return "", "", nil, domain.InvalidInput(
-				apiv3.CodeInvalidField,
-				"The login must be 2 to 63 characters: lowercase letters, digits, and hyphens.",
-				"Choose another login.",
-				apiv3.FieldProblem{Name: "login", Problem: "format"},
-			)
+		login, refusal := domain.ValidateLogin(*in.Login)
+		if refusal != nil {
+			return "", "", nil, refusal
 		}
+		requestedLogin = login
 	}
 	if in.DisplayName != nil && strings.TrimSpace(*in.DisplayName) != "" {
 		dn, err := validateInvitationShortName(*in.DisplayName, "display_name")
@@ -227,10 +219,10 @@ func (s *Service) prepareNewInvitationUser(ctx context.Context, codeHash string,
 	if err := checkInvitationOrgActive(status.OrganizationState); err != nil {
 		return "", "", nil, err
 	}
-	if in.PersonalCode == nil || len([]rune(strings.TrimSpace(*in.PersonalCode))) < invitationPersonalCodeMin {
+	if in.PersonalCode == nil || domain.ValidatePersonalCode(shared.NormalizePersonalCode(*in.PersonalCode)) != nil {
 		return "", "", nil, domain.InvalidInput(
 			apiv3.CodeInvalidField,
-			"The personal code must be at least 8 characters.",
+			"Personal code must be between 8 and 160 characters.",
 			"Choose a personal code of at least 8 characters.",
 			apiv3.FieldProblem{Name: "personal_code", Problem: "format"},
 		)
@@ -304,8 +296,8 @@ func resolveNewInvitationUser(
 
 func resolveInvitationEmail(invEmail, inputEmail *string) (string, error) {
 	if invEmail != nil && strings.TrimSpace(*invEmail) != "" {
-		email, err := normalizeAndValidateInvitationEmail(*invEmail)
-		if err != nil {
+		email, refusal := domain.ValidateEmail(*invEmail)
+		if refusal != nil {
 			return "", domain.Conflict(
 				apiv3.RefusalCode("invitation_without_address"),
 				"This invitation carries an invalid e-mail address.",
@@ -315,7 +307,11 @@ func resolveInvitationEmail(invEmail, inputEmail *string) (string, error) {
 		return email, nil
 	}
 	if inputEmail != nil && strings.TrimSpace(*inputEmail) != "" {
-		return normalizeAndValidateInvitationEmail(*inputEmail)
+		email, refusal := domain.ValidateEmail(*inputEmail)
+		if refusal != nil {
+			return "", refusal
+		}
+		return email, nil
 	}
 	return "", nil
 }
@@ -383,7 +379,7 @@ func buildInvitationSession(now time.Time, isHTTPS bool, rawIP, rawUA string) (s
 		return "", nil, 0, fmt.Errorf("generate session token: %w", err)
 	}
 	rawToken := hex.EncodeToString(buf)
-	ttl := invitationSessionTTLLocal
+	ttl := domain.BrowserSessionTTL
 	origin := "lan"
 	if isHTTPS {
 		ttl = invitationSessionTTLPublic
@@ -488,23 +484,6 @@ func validateInvitationShortName(raw, fieldName string) (string, error) {
 		)
 	}
 	return name, nil
-}
-
-func normalizeAndValidateInvitationEmail(raw string) (string, error) {
-	e := strings.ToLower(strings.TrimSpace(raw))
-	if len(e) < 3 || len(e) > 254 || !invitationEmailRegex.MatchString(e) {
-		problem := "format"
-		if e == "" {
-			problem = "missing"
-		}
-		return "", domain.InvalidInput(
-			apiv3.CodeInvalidField,
-			"The e-mail address is missing or malformed.",
-			"Enter an address like name@domain.com.",
-			apiv3.FieldProblem{Name: "email", Problem: problem},
-		)
-	}
-	return e, nil
 }
 
 func stripAccents(s string) string {

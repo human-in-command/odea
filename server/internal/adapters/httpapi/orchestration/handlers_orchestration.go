@@ -186,6 +186,7 @@ type rawInstallation struct {
 	TestedMaxVersion string                     `json:"tested_max_version"`
 	CompatStatus     string                     `json:"compat_status"`
 	MCP              *apiv3.InstallationMCP     `json:"mcp"`
+	ParallelAccounts *bool                      `json:"parallel_accounts"`
 }
 
 func installationAccountInputs(accounts []rawInstallationAccount) []orchestrationapp.InstallationAccountInput {
@@ -240,6 +241,7 @@ func (h *Handler) handlePutConnectorInstallations(w http.ResponseWriter, r *http
 		Inventory              map[string]json.RawMessage `json:"inventory"`
 		System                 map[string]json.RawMessage `json:"system"`
 		LocalAllowedGlobalMCPs *[]string                  `json:"local_allowed_global_mcps"`
+		Scopes                 *apiv3.MachineScopes       `json:"scopes"`
 		Installations          []rawInstallation          `json:"installations"`
 		Tools                  []rawInstallation          `json:"tools"`
 	}
@@ -268,6 +270,9 @@ func (h *Handler) handlePutConnectorInstallations(w http.ResponseWriter, r *http
 		)
 		if err == nil {
 			caps, err = withInstallationMCP(caps, it.MCP)
+		}
+		if err == nil {
+			caps, err = withParallelAccounts(caps, it.ParallelAccounts)
 		}
 		if err != nil {
 			httpx.WriteError(w, r, h.deps.Logger, domain.InvalidInput(
@@ -300,7 +305,7 @@ func (h *Handler) handlePutConnectorInstallations(w http.ResponseWriter, r *http
 	// Persist machine-level declaration metadata (connector, capabilities, roots, inventory, system).
 	hasContract := len(body.Contract) > 0 && string(body.Contract) != "null"
 	if h.deps.DBReady && actor.MachineID > 0 &&
-		(hasContract || len(body.Connector) > 0 || len(body.Machine) > 0 || len(body.Roots) > 0 || len(body.Inventory) > 0 || len(body.System) > 0 || localAllowedGlobalMCPs != nil) {
+		(hasContract || len(body.Connector) > 0 || len(body.Machine) > 0 || len(body.Roots) > 0 || len(body.Inventory) > 0 || len(body.System) > 0 || localAllowedGlobalMCPs != nil || body.Scopes != nil) {
 		nowStr := h.deps.Clock.Now().UTC().Format(time.RFC3339Nano)
 		var contractRaw json.RawMessage
 		if hasContract {
@@ -313,6 +318,7 @@ func (h *Handler) handlePutConnectorInstallations(w http.ResponseWriter, r *http
 			Roots:                  body.Roots,
 			Inventory:              body.Inventory,
 			LocalAllowedGlobalMCPs: localAllowedGlobalMCPs,
+			Scopes:                 domain.NormalizeMachineScopes(body.Scopes),
 		}
 		mergeMachineDeclarationCaps(&machCaps, body.Machine)
 		capsBytes, _ := json.Marshal(machCaps)

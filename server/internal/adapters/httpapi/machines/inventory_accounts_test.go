@@ -3,6 +3,8 @@ package machines
 import (
 	"encoding/json"
 	"testing"
+
+	"odea/shared/apiv3"
 )
 
 // The accounts a connector declares under `tool_accounts` reach the machine
@@ -14,7 +16,7 @@ func TestBuildInventoryAccountsReadsDeclaredToolAccounts(t *testing.T) {
 	}
 	for name, raw := range cases {
 		t.Run(name, func(t *testing.T) {
-			var inv map[string]json.RawMessage
+			var inv apiv3.StoredInventory
 			if err := json.Unmarshal([]byte(raw), &inv); err != nil {
 				t.Fatal(err)
 			}
@@ -30,14 +32,14 @@ func TestBuildInventoryAccountsReadsDeclaredToolAccounts(t *testing.T) {
 }
 
 func TestBuildInventoryAccountsPrefersDeclaredNameAndSkipsMissing(t *testing.T) {
-	inv := map[string]json.RawMessage{
-		"tool_accounts": json.RawMessage(`[{"provider": "openai"}]`),
-		"accounts":      json.RawMessage(`[{"provider": "anthropic"}, {"provider": "google"}]`),
+	inv := apiv3.StoredInventory{
+		ToolAccounts: []json.RawMessage{json.RawMessage(`{"provider": "openai"}`)},
+		Accounts:     []json.RawMessage{json.RawMessage(`{"provider": "anthropic"}`), json.RawMessage(`{"provider": "google"}`)},
 	}
 	if got := buildInventoryAccountsJSON(inv); len(got) != 1 || got[0].Provider != "openai" {
 		t.Fatalf("declared tool_accounts must win: %+v", got)
 	}
-	if got := buildInventoryAccountsJSON(map[string]json.RawMessage{}); len(got) != 0 {
+	if got := buildInventoryAccountsJSON(apiv3.StoredInventory{}); len(got) != 0 {
 		t.Fatalf("no accounts declared must give none: %+v", got)
 	}
 }

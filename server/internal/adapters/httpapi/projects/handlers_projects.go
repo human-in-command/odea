@@ -67,6 +67,8 @@ func (h *handler) registerProjectRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/v3/ui/projects/{repo_id}/status", h.handleSetProjectStatus)
 	mux.HandleFunc("PUT /api/v3/ui/projects/{repo_id}/client-zdr", h.handleSetClientZDR)
 	mux.HandleFunc("PUT /api/v3/ui/projects/{repo_id}/no-supervised", h.handleSetNoSupervised)
+	mux.HandleFunc("GET /api/v3/ui/projects/{repo_id}/auto-answers", h.handleGetProjectAutoAnswers)
+	mux.HandleFunc("PUT /api/v3/ui/projects/{repo_id}/auto-answers", h.handleSetProjectAutoAnswers)
 	mux.HandleFunc("POST /api/v3/ui/projects/{repo_id}/mandate", h.handleSetMandate)
 	mux.HandleFunc("DELETE /api/v3/ui/projects/{repo_id}/mandate", h.handleRevokeMandate)
 	h.registerSpaceRoutes(mux)

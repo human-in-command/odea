@@ -178,7 +178,7 @@ func (s *Service) planLaunch(ctx context.Context, actor domain.Actor, in LaunchS
 		return nil, err
 	}
 	sel = projRes.sel
-	rank, sel, err = s.launchArbitrateUnsetToolModel(ctx, in, rc, mach.Name, actor.UserID, projRes.project, snap, projRes.usable, rank, sel, exclude)
+	rank, sel, err = s.launchArbitrateUnsetToolModel(ctx, actor.Kind, in, rc, mach.Name, actor.UserID, projRes.project, snap, projRes.usable, rank, sel, exclude)
 	if err != nil {
 		return nil, err
 	}
@@ -336,6 +336,10 @@ func (s *Service) launchCheckTargetThread(ctx context.Context, actor domain.Acto
 			}
 			return false, false, err
 		}
+		// Participation comes before the thread's state.
+		if err := s.launchCheckThreadParticipant(ctx, actor, th, rc, sel); err != nil {
+			return false, false, err
+		}
 		if th.State == domain.ThreadStateArchived {
 			ref := domain.Conflict(
 				apiv3.CodeThreadArchived,
@@ -347,9 +351,6 @@ func (s *Service) launchCheckTargetThread(ctx context.Context, actor domain.Acto
 		}
 		inTeamThread, err := s.launchCheckTeamThreadScope(ctx, actor, th, rc, sel)
 		if err != nil {
-			return false, false, err
-		}
-		if err := s.launchCheckThreadParticipant(ctx, actor, in, rc, sel); err != nil {
 			return false, false, err
 		}
 		return !inTeamThread, inTeamThread, nil
@@ -385,20 +386,23 @@ func (s *Service) launchCheckTeamThreadScope(ctx context.Context, actor domain.A
 	return true, nil
 }
 
-func (s *Service) launchCheckThreadParticipant(ctx context.Context, actor domain.Actor, in LaunchSessionInput, rc launchRefusalContext, sel launchSelection) error {
+func (s *Service) launchCheckThreadParticipant(ctx context.Context, actor domain.Actor, th domain.Thread, rc launchRefusalContext, sel launchSelection) error {
 	if actor.Kind != domain.ActorSession || actor.AgentID <= 0 {
 		return nil
 	}
-	hasPart, err := s.messaging.HasParticipant(ctx, in.ThreadID, actor.AgentID, actor.SessionID)
+	hasPart, err := s.messaging.HasParticipant(ctx, th.ID, actor.AgentID, actor.SessionID)
 	if err != nil {
 		return err
 	}
 	if !hasPart {
-		ref := domain.Forbidden(
-			apiv3.CodeNotParticipant,
-			fmt.Sprintf("Only participants of thread %d can launch a session there.", in.ThreadID),
-			"Ask a thread participant to launch the session.",
-		)
+		ref, err := s.messaging.RefuseOutsideThread(ctx, actor, th, domain.NotFound(
+			apiv3.CodeNotFound,
+			fmt.Sprintf("Thread %d was not found.", th.ID),
+			"Verify the thread identifier.",
+		))
+		if err != nil {
+			return err
+		}
 		s.notifyLaunchRefusal(ctx, rc, sel, ref)
 		return ref
 	}

@@ -96,11 +96,7 @@ func (s *Service) loadRemovableThread(ctx context.Context, actor domain.Actor, t
 		)
 	}
 	if actor.Kind == domain.ActorSession && part == nil {
-		return domain.Thread{}, domain.Forbidden(
-			apiv3.CodeNotParticipant,
-			fmt.Sprintf("You do not participate in thread %d.", threadID),
-			"Only participants may remove members from a thread.",
-		)
+		return domain.Thread{}, s.outsideThreadError(ctx, actor, th)
 	}
 	return th, nil
 }
