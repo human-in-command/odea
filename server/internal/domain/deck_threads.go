@@ -43,6 +43,18 @@ type ThreadDeckPolicy struct {
 	HasHumanParticipant bool
 }
 
+// outside is the thread seen from a session that is not in it.
+func (p ThreadDeckPolicy) outside(admitted bool) OutsideThread {
+	return OutsideThread{
+		ID:             p.ID,
+		State:          p.State,
+		Scope:          p.Scope,
+		Access:         p.Access,
+		TeamVisibility: p.TeamVisibility,
+		Admitted:       admitted,
+	}
+}
+
 // IsClosed reports whether the thread restricts attachment governance to its
 // creator or human owner (invitation-only personal thread, or participants-only
 // team thread).
@@ -133,6 +145,9 @@ func CanAttachDeck(in AttachDeckInput) *Refusal {
 	if ref := attachDeckScopeRefusal(in); ref != nil {
 		return ref
 	}
+	if ref := attachDeckTargetRefusal(in); ref != nil {
+		return ref
+	}
 	if ref := attachDeckStateRefusal(in); ref != nil {
 		return ref
 	}
@@ -190,6 +205,15 @@ func attachDeckScopeRefusal(in AttachDeckInput) *Refusal {
 		)
 	}
 	return nil
+}
+
+// attachDeckTargetRefusal requires a session to be in the target thread.
+func attachDeckTargetRefusal(in AttachDeckInput) *Refusal {
+	if in.Actor.Kind == ActorOperator || in.ActorInTarget {
+		return nil
+	}
+	return RefuseNotParticipant(in.TargetThread.outside(in.ActorInTargetScope),
+		NotFound(apiv3.CodeNotFound, "Thread not found.", "Verify the target thread ID."))
 }
 
 func attachDeckStateRefusal(in AttachDeckInput) *Refusal {
@@ -269,15 +293,6 @@ func attachDeckParticipationRefusal(in AttachDeckInput) *Refusal {
 	// Operators in scope govern both threads directly; session actors must
 	// satisfy target and origin participation rules.
 	if in.Actor.Kind != ActorOperator {
-		// Session actors must participate in the target thread.
-		if !in.ActorInTarget {
-			return Forbidden(
-				apiv3.CodeNotParticipant,
-				"You do not participate in the target thread.",
-				"Join or be invited to the target thread before attaching a document to it.",
-			)
-		}
-
 		// Origin thread governs access (closed vs free).
 		if in.OriginThread.IsClosed() {
 			if !in.ActorIsOriginCreator {
@@ -290,11 +305,8 @@ func attachDeckParticipationRefusal(in AttachDeckInput) *Refusal {
 		} else if !in.ActorInOrigin && !in.ActorInAnyAttached {
 			// Free origin thread: any participant of the origin thread or of an already
 			// attached thread may attach (visible to and revocable by the origin).
-			return Forbidden(
-				apiv3.CodeNotParticipant,
-				"You must participate in the document's origin thread or an attached thread to share it.",
-				"Ask a participant of the origin thread to attach this document.",
-			)
+			return RefuseNotParticipant(in.OriginThread.outside(in.ActorInOriginScope),
+				NotFound(apiv3.CodeNotFound, "Document not found.", "Verify the document ID."))
 		}
 	}
 	return nil

@@ -85,11 +85,8 @@ func CanDetachDeck(in DetachDeckInput) *Refusal {
 	} else if in.ActorInOrigin {
 		return nil
 	}
-	return Forbidden(
-		apiv3.CodeNotParticipant,
-		"Only the human owner, the origin thread, or a participant of the attached thread can detach this document.",
-		"Detach from the attached thread or ask a participant of the origin thread.",
-	)
+	return RefuseNotParticipant(in.TargetThread.outside(in.ActorInTargetScope),
+		NotFound(apiv3.CodeNotFound, "Thread not found.", "Verify the thread ID."))
 }
 
 // EditAttachedDeckInput holds the pure authorization inputs for mutating a
