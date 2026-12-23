@@ -45,9 +45,7 @@ func (h *Handler) handleUIAddTeamMember(w http.ResponseWriter, r *http.Request) 
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Login string `json:"login"`
-	}
+	var body peopleLoginBody
 	if err := decodeJSONBody(r, &body); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return

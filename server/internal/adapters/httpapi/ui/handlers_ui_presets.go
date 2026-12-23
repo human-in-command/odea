@@ -51,11 +51,7 @@ func (h *Handler) handleAdminCreatePreset(w http.ResponseWriter, r *http.Request
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Title   string `json:"title"`
-		Content string `json:"content"`
-		Place   string `json:"place"`
-	}
+	var body presetBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -83,11 +79,7 @@ func (h *Handler) handleAdminPatchPreset(w http.ResponseWriter, r *http.Request)
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Title   *string `json:"title"`
-		Content *string `json:"content"`
-		Place   *string `json:"place"`
-	}
+	var body presetPatchBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return

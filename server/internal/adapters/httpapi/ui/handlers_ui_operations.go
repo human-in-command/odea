@@ -189,11 +189,7 @@ func (h *Handler) handleUIStartReconnect(w http.ResponseWriter, r *http.Request)
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Card      json.RawMessage `json:"card"`
-		MachineID *int64          `json:"machine_id"`
-		Tool      string          `json:"tool"`
-	}
+	var body startBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -270,9 +266,7 @@ func (h *Handler) handleUIPasteReconnectCode(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	streamID := strings.TrimSpace(r.PathValue("stream_id"))
-	var body struct {
-		Code string `json:"code"`
-	}
+	var body codeBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -347,10 +341,7 @@ func (h *Handler) handleUIRequestCompact(w http.ResponseWriter, r *http.Request)
 		httpx.WriteError(w, r, h.deps.Logger, domain.InvalidInput(apiv3.CodeInvalidField, "Invalid session_id.", "Pass a numeric session ID."))
 		return
 	}
-	var body struct {
-		ThreadID *int64 `json:"thread_id"`
-		Reason   string `json:"reason"`
-	}
+	var body requestCompactBody
 	if r.Body != nil {
 		if err := httpx.DecodeOptionalJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 			httpx.WriteError(w, r, h.deps.Logger, err)

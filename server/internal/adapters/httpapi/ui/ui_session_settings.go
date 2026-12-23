@@ -22,9 +22,7 @@ func (h *Handler) handleUISetSessionRole(w http.ResponseWriter, r *http.Request)
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Role string `json:"role"`
-	}
+	var body uiRoleBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -53,9 +51,7 @@ func (h *Handler) HandleUISetSessionEffort(w http.ResponseWriter, r *http.Reques
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Reasoning string `json:"reasoning"`
-	}
+	var body uiEffortBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return

@@ -111,15 +111,7 @@ func (h *Handler) handleUICreateAvailability(w http.ResponseWriter, r *http.Requ
 	if !h.EnsureUIService(w, r) {
 		return
 	}
-	var body struct {
-		Agent     string          `json:"agent"`
-		TeamID    int64           `json:"team_id"`
-		Direction string          `json:"direction"`
-		ExpiresAt *string         `json:"expires_at"`
-		Liaison   string          `json:"liaison"`
-		Session   json.RawMessage `json:"session"`
-		Model     *string         `json:"model"`
-	}
+	var body availabilityBody
 	if err := decodeJSONBody(r, &body); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -214,7 +206,7 @@ func (h *Handler) handleUIPatchAvailability(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	var rawBody map[string]json.RawMessage
-	if err := decodeJSONBody(r, &rawBody); err != nil {
+	if err := httpx.DecodeJSON(nil, r, &rawBody, 0); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}

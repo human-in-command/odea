@@ -78,15 +78,16 @@ func (h *Handler) handleUIAutoHandoffSettings(w http.ResponseWriter, r *http.Req
 
 // autoHandoffSettingsRequest is the decoded body of PUT /api/v3/ui/settings/auto-handoff.
 type autoHandoffSettingsRequest struct {
-	Active                        *bool  `json:"active"`
-	Threshold                     *int   `json:"threshold"`
-	OnUnavailable                 *bool  `json:"on_unavailable"`
-	WakeupsPaused                 *bool  `json:"wakeups_paused"`
-	WarmHibernateEnabled          *bool  `json:"warm_hibernate_enabled"`
-	WarmHibernateIdleMinutes      *int   `json:"warm_hibernate_idle_minutes"`
-	WarmHibernateContextMin       *int   `json:"warm_hibernate_context_min"`
-	WarmHibernateFallbackRequests *int   `json:"warm_hibernate_fallback_requests"`
-	WarmHibernateFallbackTokens   *int64 `json:"warm_hibernate_fallback_tokens"`
+	_                             struct{} `api:"name=SettingBody"`
+	Active                        *bool    `json:"active" api:"nonnull,type=any"`
+	Threshold                     *int     `json:"threshold" api:"nonnull,type=any"`
+	OnUnavailable                 *bool    `json:"on_unavailable" api:"nonnull,type=any"`
+	WakeupsPaused                 *bool    `json:"wakeups_paused" api:"nonnull,type=any"`
+	WarmHibernateEnabled          *bool    `json:"warm_hibernate_enabled" api:"nonnull,type=any"`
+	WarmHibernateIdleMinutes      *int     `json:"warm_hibernate_idle_minutes" api:"nonnull,type=any"`
+	WarmHibernateContextMin       *int     `json:"warm_hibernate_context_min" api:"nonnull,type=any"`
+	WarmHibernateFallbackRequests *int     `json:"warm_hibernate_fallback_requests" api:"nonnull,type=any"`
+	WarmHibernateFallbackTokens   *int64   `json:"warm_hibernate_fallback_tokens" api:"nonnull,type=any"`
 }
 
 func (h *Handler) handleSetUIAutoHandoffSettings(w http.ResponseWriter, r *http.Request) {

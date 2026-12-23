@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"encoding/json"
 	"net/http"
 
 	"odea/server/internal/adapters/httpapi/httpx"
@@ -19,9 +18,7 @@ func (h *Handler) HandleUITelemetry(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var payload struct {
-		Events []map[string]json.RawMessage `json:"events"`
-	}
+	var payload frontBatchBody
 	if err := httpx.DecodeJSON(w, r, &payload, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return

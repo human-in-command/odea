@@ -126,10 +126,7 @@ func (h *Handler) handleUISetThreadPin(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Kind string  `json:"kind"`
-		Note *string `json:"note"`
-	}
+	var body markBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -196,19 +193,7 @@ func (h *Handler) handleUIWakeupPreview(w http.ResponseWriter, r *http.Request) 
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		In              string  `json:"in"`
-		To              string  `json:"to"`
-		At              string  `json:"at"`
-		FirstFireAt     string  `json:"first_fire_at"`
-		Every           string  `json:"every"`
-		EveryInterval   string  `json:"every_interval"`
-		IntervalSeconds *int    `json:"interval_seconds"`
-		Until           string  `json:"until"`
-		EndsAt          string  `json:"ends_at"`
-		Times           *int    `json:"times"`
-		Days            *string `json:"days"`
-	}
+	var body previewBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -276,9 +261,7 @@ func (h *Handler) handleAdminSetThreadGoal(w http.ResponseWriter, r *http.Reques
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Goal string `json:"goal"`
-	}
+	var body goalThreadBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -325,9 +308,7 @@ func (h *Handler) handleUISetThreadAccess(w http.ResponseWriter, r *http.Request
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Access string `json:"access"`
-	}
+	var body uiAccessBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -380,9 +361,7 @@ func (h *Handler) openThreadToTeam(w http.ResponseWriter, r *http.Request, actor
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Confirm bool `json:"confirm"`
-	}
+	var body openToTeamBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -412,11 +391,7 @@ func (h *Handler) handleUISetNetworkColor(w http.ResponseWriter, r *http.Request
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Repo  string  `json:"repo"`
-		Slot  *int    `json:"slot"`
-		Color *string `json:"color"`
-	}
+	var body uiColorBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -468,9 +443,7 @@ func (h *Handler) handleUIRejectJoinRequest(w http.ResponseWriter, r *http.Reque
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Reason string `json:"reason"`
-	}
+	var body uiRejectJoinBody
 	if r.Body != nil && r.ContentLength != 0 {
 		if err := httpx.DecodeOptionalJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 			httpx.WriteError(w, r, h.deps.Logger, err)

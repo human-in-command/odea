@@ -19,7 +19,7 @@ func threadSummaryFromMeta(th ThreadMeta) domain.ThreadSummary {
 	}
 }
 
-func (h *Handler) parseUIEraseRequest(w http.ResponseWriter, r *http.Request, idParam string) (domain.Actor, domain.ThreadSummary, int64, string, bool) {
+func (h *Handler) parseUIEraseRequest(w http.ResponseWriter, r *http.Request, idParam string, body any, reason func() string) (domain.Actor, domain.ThreadSummary, int64, string, bool) {
 	actor, err := h.requireUIOperator(r)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
@@ -38,14 +38,11 @@ func (h *Handler) parseUIEraseRequest(w http.ResponseWriter, r *http.Request, id
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return domain.Actor{}, domain.ThreadSummary{}, 0, "", false
 	}
-	var body struct {
-		Reason string `json:"reason"`
-	}
-	if err := decodeJSONBody(r, &body); err != nil {
+	if err := decodeJSONBody(r, body); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return domain.Actor{}, domain.ThreadSummary{}, 0, "", false
 	}
-	if _, err := h.deps.UI.ValidateEraseReason(body.Reason); err != nil {
+	if _, err := h.deps.UI.ValidateEraseReason(reason()); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return domain.Actor{}, domain.ThreadSummary{}, 0, "", false
 	}
@@ -54,7 +51,7 @@ func (h *Handler) parseUIEraseRequest(w http.ResponseWriter, r *http.Request, id
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return domain.Actor{}, domain.ThreadSummary{}, 0, "", false
 	}
-	return actor, threadSummaryFromMeta(th), targetID, body.Reason, true
+	return actor, threadSummaryFromMeta(th), targetID, reason(), true
 }
 
 // --- 1. UI Erase handlers (documents, attachments, messages) ---
@@ -94,7 +91,8 @@ type EraseMessageJSON struct {
 }
 
 func (h *Handler) handleUIEraseDocument(w http.ResponseWriter, r *http.Request) {
-	actor, th, docID, rawReason, ok := h.parseUIEraseRequest(w, r, "document_id")
+	var body eraseBody
+	actor, th, docID, rawReason, ok := h.parseUIEraseRequest(w, r, "document_id", &body, func() string { return body.Reason })
 	if !ok {
 		return
 	}
@@ -115,7 +113,8 @@ func (h *Handler) handleUIEraseDocument(w http.ResponseWriter, r *http.Request) 
 }
 
 func (h *Handler) handleUIEraseAttachment(w http.ResponseWriter, r *http.Request) {
-	actor, th, attID, rawReason, ok := h.parseUIEraseRequest(w, r, "attachment_id")
+	var body eraseBody
+	actor, th, attID, rawReason, ok := h.parseUIEraseRequest(w, r, "attachment_id", &body, func() string { return body.Reason })
 	if !ok {
 		return
 	}
@@ -154,7 +153,8 @@ func (h *Handler) handleUIEraseAttachment(w http.ResponseWriter, r *http.Request
 }
 
 func (h *Handler) handleUIEraseMessage(w http.ResponseWriter, r *http.Request) {
-	actor, th, messageID, rawReason, ok := h.parseUIEraseRequest(w, r, "message_id")
+	var body messageEraseBody
+	actor, th, messageID, rawReason, ok := h.parseUIEraseRequest(w, r, "message_id", &body, func() string { return body.Reason })
 	if !ok {
 		return
 	}
