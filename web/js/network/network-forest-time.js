@@ -1,0 +1,188 @@
+/*
+ * Odea v2 — the user's interface, network-forest-time.js:
+ * the instant the forest looks at, and the messages it weaves. The wheel and a finger go back
+ * in time, the bar of the period too, and play starts again from that instant. The messages of
+ * the period come from the message history when the server has it, else from the last ones of
+ * each thread; those seen arriving join them.
+ *
+ * Native ES module, no build tool; entry point and loading rules: app.js.
+ */
+
+import { api } from '../core/core.js';
+import { getWindowHours } from './network-view-state.js';
+import { FOREST_SHOWN_MS, FOREST_WINDOW_MS } from './network-forest-pure.js';
+import { HELD_MS, heldAfter, retryDelay, nextRead, trimmed } from './network-forest-history-pure.js';
+import { backed, barPart, played } from './network-forest-time-pure.js';
+
+/** How long a message takes to its readers. */
+const FLIGHT_MS = 1400;
+/** How long after a failed read the history is asked again, and how much faster than the clock play goes. */
+const READ_MS = 30000, PLAY_RATE = 60;
+/** The pixels of the wheel or of a finger that go back the framed depth. */
+const DEPTH_PX = 900;
+
+/** @type {Map<number, any>} the messages, by id */
+export const messages = new Map();
+/** @type {Map<number, {opened: number, closed: number}>} when each thread was open */
+export const opened = new Map();
+let reading = false, retryAt = 0, failures = 0, flyingUntil = 0;
+/** The span whose messages are all held. */
+let held = /** @type {import('./network-forest-history-pure.js').Span|null} */ (null);
+
+/** The instant looked at, or null for now; the clock it advances on while playing. */
+let viewed = /** @type {number|null} */ (null), playedAt = /** @type {number|null} */ (null), bound = false,
+  barCut = /** @type {number|null|undefined} */ (undefined);
+
+/** Sends a message on its way along the ground. */
+function send(/** @type {any} */ m) {
+  m.sentAt = performance.now();
+  flyingUntil = m.sentAt + FLIGHT_MS;
+}
+
+/** Keeps a message, sent on its way when it has just arrived. */
+export function keep(/** @type {any} */ m, live = false) {
+  if (messages.has(m.id) && !(m.readers && !messages.get(m.id).readers)) return;
+  const kept = { ...m, sentAt: messages.get(m.id)?.sentAt };
+  messages.set(m.id, kept);
+  if (live && Date.now() - kept.at < READ_MS) send(kept);
+}
+
+/** The messages of a read of `/api/v3/ui/recent`. */
+export function noteForestMessages(/** @type {any[]} */ items) {
+  for (const m of items) keep({ id: m.id, thread: m.thread_id, code: m.session_code, at: Date.parse(m.created_at) }, true);
+}
+
+/**
+ * Reads the slice of history the instant looked at calls for, if any. A server without the
+ * history answers an error: no matter, it is asked again later.
+ */
+export function readHistory(/** @type {number} */ at) {
+  const now = Date.now();
+  if (reading || performance.now() < retryAt) return;
+  const read = nextRead(held, at, now, FOREST_SHOWN_MS);
+  if (!read) return;
+  reading = true;
+  const until = read.until === null ? '' : `&until=${new Date(read.until).toISOString()}`;
+  api('GET', `/api/v3/ui/message-history?window_h=${read.hours}${until}`).then((r) => {
+    /** @type {import('../../../tests/front/types/api.generated.js').Reply<'GET /api/v3/ui/message-history'>} */
+    const reply = r;
+    for (const m of reply.messages || []) {
+      // only one written since the last read goes its way
+      keep({ id: m.id, thread: m.thread_id, code: m.author_code, readers: m.reader_codes, human: m.author_human, at: Date.parse(m.at) },
+        held !== null && Date.parse(m.at) > held.to);
+    }
+    for (const t of reply.threads || []) {
+      opened.set(t.thread_id, { opened: Date.parse(t.opened_at), closed: t.closed_at ? Date.parse(t.closed_at) : Infinity });
+    }
+    failures = 0;
+    held = trimmed(heldAfter(held, { since: Date.parse(reply.since), until: Date.parse(reply.until),
+      nextUntil: reply.next_until ? Date.parse(reply.next_until) : null }), at);
+    for (const [id, m] of messages) if (Math.abs(m.at - at) > HELD_MS) messages.delete(id);
+  }).catch(() => { retryAt = performance.now() + retryDelay(++failures); }).finally(() => { reading = false; });
+}
+
+/** Whether the history could never be read. */
+export const historyFailed = () => failures > 0 && held === null;
+
+/** Moves the instant looked at by `ms` into the past (negative: forward). */
+export function scroll(/** @type {number} */ ms) {
+  playedAt = null;
+  goBack(ms);
+}
+
+/** Whether a message is on its way. */
+export const flying = () => performance.now() < flyingUntil + 100;
+
+/** Looks `ms` further back (negative: forward). */
+function goBack(/** @type {number} */ ms) {
+  viewed = backed(viewed, Date.now(), ms, FOREST_SHOWN_MS);
+}
+
+/** Plays from the instant looked at, or pauses. */
+function togglePlay() {
+  if (playedAt !== null) { playedAt = null; return; }
+  if (viewed === null) goBack(FOREST_WINDOW_MS);
+  playedAt = performance.now();
+}
+
+/**
+ * The instant to show, given the one of the bar of the period (`cut`, its slice or null, and
+ * `sliceEnd`, when it ends): the bar takes over when it moves.
+ *
+ * @param {number} now @param {number|null} cut @param {number|null} sliceEnd
+ */
+export function lookedAt(now, cut, sliceEnd) {
+  if (cut !== barCut) {
+    barCut = cut;
+    viewed = sliceEnd === null ? null : Math.min(sliceEnd, now);
+    playedAt = null;
+  }
+  // once an image, however many ask
+  if (playedAt !== null && viewed !== null && performance.now() - playedAt > 8) {
+    const clock = performance.now(), from = viewed, next = played(from, now, (clock - playedAt) * PLAY_RATE);
+    // a message passed while playing goes its way again
+    for (const m of messages.values()) if (m.at > from && m.at <= next.upTo) send(m);
+    viewed = next.viewed;
+    playedAt = viewed === null ? null : clock;
+  }
+  return viewed === null ? now : viewed;
+}
+
+let followed = false;
+
+/** The cursor of the bar stands at the instant looked at, while the bar itself shows now. */
+export function followBar(/** @type {number} */ now, /** @type {number} */ at) {
+  if (barCut !== null || (viewed === null && !followed)) return;
+  followed = viewed !== null;
+  const part = `${barPart(now, at, getWindowHours() * 3600000) * 100}%`;
+  const cursor = /** @type {HTMLElement|null} */ (document.querySelector('#ov-frise .ov-f-cursor'));
+  const trace = /** @type {HTMLElement|null} */ (document.querySelector('#ov-frise .ov-f-trace'));
+  if (cursor) cursor.style.left = part;
+  if (trace) trace.style.width = part;
+}
+
+/** Whether the instant moves by itself. */
+export const playing = () => playedAt !== null;
+
+/**
+ * The wheel, a finger and the play button move in time while the forest shows (`shows`).
+ *
+ * @param {HTMLElement} canvas @param {() => boolean} shows
+ */
+export function bindTime(canvas, shows) {
+  if (bound) return;
+  bound = true;
+  const perPx = FOREST_WINDOW_MS / DEPTH_PX;
+  canvas.addEventListener('wheel', (ev) => {
+    if (!shows() || ev.ctrlKey) return;
+    ev.preventDefault();
+    ev.stopImmediatePropagation();
+    playedAt = null;
+    goBack(ev.deltaY * perPx);
+  }, { capture: true, passive: false });
+  let finger = /** @type {number|null} */ (null);
+  canvas.addEventListener('pointerdown', (ev) => { if (shows() && ev.pointerType === 'touch') finger = ev.clientY; }, true);
+  canvas.addEventListener('pointermove', (ev) => {
+    if (finger === null || ev.pointerType !== 'touch') return;
+    ev.stopImmediatePropagation();
+    playedAt = null;
+    goBack((finger - ev.clientY) * perPx);
+    finger = ev.clientY;
+  }, true);
+  for (const end of ['pointerup', 'pointercancel']) canvas.addEventListener(end, () => { finger = null; }, true);
+  // "now" goes back to the head
+  document.addEventListener('click', (ev) => {
+    if (!/** @type {Element} */ (ev.target).closest?.('.ov-f-end')) return;
+    viewed = null;
+    playedAt = null;
+    document.querySelector('.ov-reading')?.classList.remove('on');
+  }, true);
+  // the play button of the bar: here time runs on, it does not jump from slice to slice
+  document.addEventListener('click', (ev) => {
+    const button = /** @type {Element} */ (ev.target).closest?.('.ov-reading');
+    if (!button || !shows()) return;
+    ev.stopImmediatePropagation();
+    togglePlay();
+    button.classList.toggle('on', playedAt !== null);
+  }, true);
+}

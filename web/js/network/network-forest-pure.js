@@ -18,6 +18,25 @@ export const FOREST_SCALE_ROOM = 420;
 const LIT_S = 300;
 /** The hours a stem shows: over a longer period, a half hour would be too thin to read. */
 export const FOREST_SHOWN_MS = 8 * 60 * 60 * 1000;
+/** The time a wheel turn of the framed depth goes through, and where play starts from. */
+export const FOREST_WINDOW_MS = 20 * 60 * 1000;
+/** How wide the lens is: about this long around the instant looked at is shown large. */
+export const LENS_MS = 40 * 60 * 1000;
+
+/**
+ * Where an instant stands under the present as a share of the height, seen through a lens held
+ * on the instant looked at: large around it, closer on both sides, everything staying in view.
+ * 0 now, 1 at the far end of what is shown.
+ *
+ * @param {number} ms the instant placed @param {number} atMs the one looked at
+ * @param {number} nowMs @param {number} [reach] how far back the screen goes
+ * @param {number} [lens]
+ */
+export function lensDepth(ms, atMs, nowMs, reach = FOREST_SHOWN_MS, lens = LENS_MS) {
+  const place = (/** @type {number} */ t) => Math.asinh((t - atMs) / lens);
+  return (place(nowMs) - place(ms)) / (place(nowMs) - place(nowMs - reach));
+}
+
 /** How long a branch takes to reach the stem it starts. */
 const RISE_MS = 14 * 60 * 1000;
 

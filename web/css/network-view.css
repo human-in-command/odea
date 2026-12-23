@@ -315,3 +315,16 @@
 #app .scene-container .grabbable { cursor: move; cursor: grab; }
 #app .scene-container .grabbable:active { cursor: grabbing; }
 
+/* The face view of the forest, on its black ground: drawn in the dark themes alone, a light
+   one keeps the stems. Gold is the human's. */
+:root {
+  --face-ground: #000;
+  --face-text: #cfeee4;
+  --face-strong: #fff;
+  --face-tie: rgba(255, 255, 255, .18);
+  --face-gold: #f2b53a;
+  --face-sun: #fff6da;
+  --face-link: #9fd8cb;
+  --face-open: #e8fff8;
+  --face-project: #8ab4ff;
+}

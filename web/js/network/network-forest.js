@@ -7,6 +7,8 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
+import { closeFace, drawFace } from './network-face.js';
+import { bindTime, followBar, historyFailed, lookedAt, messages, opened, readHistory, scroll } from './network-forest-time.js';
 import { forestEnd, forestSpan } from './network-forest-pure.js';
 import { endOf, forestLots } from './network-forest-lots-pure.js';
 import { shownOf } from './network-sieve.js';
@@ -14,6 +16,7 @@ import { replayCut } from './network-timeline.js';
 import { replaySlice } from './network-pure.js';
 import { paletteScene } from './network-palette.js';
 import { graph } from './network-graph.js';
+import { rendered } from './network-renders.js';
 
 /** The project colors of the stems, kept from one frame to the next. */
 const tints = new Map();
@@ -26,10 +29,13 @@ function tint(/** @type {any} */ v) {
   return color;
 }
 
+/** The period the screen holds. */
+const period = () => /** @type {any} */ (graph).dernierOv?.window;
+
 /** The instant at the top: the replayed one, else now, to the minute. */
 function shownAt() {
   const minute = 60000, now = Math.floor(Date.now() / minute) * minute;
-  const slice = /** @type {any} */ (replayCut() === null ? null : replaySlice(/** @type {any} */ (graph).dernierOv?.window, replayCut(), now));
+  const slice = /** @type {any} */ (replayCut() === null ? null : replaySlice(period(), replayCut(), now));
   return { now, at: slice ? Math.min(slice.finMs, now) : now };
 }
 
@@ -40,7 +46,46 @@ export function stemEnd(/** @type {any} */ sess) {
 }
 
 /** What the stems were last drawn from, and when they were last looked at. */
-let drawn = '', looked = 0, lookedAt = 0;
+let drawn = '', looked = 0, seenAt = 0;
+
+/**
+ * The face view of the forest, over the stems. Set `odea_forest_old` in the browser's storage
+ * to see the stems alone again.
+ */
+// in a light theme the stems stay: the face view is drawn on black
+export const faceOn = () => !broken && !historyFailed() && !paletteScene().clair && localStorage.getItem('odea_forest_old') !== '1';
+
+/** Set when the face view could not start or lost its context: the stems then stay. */
+let broken = false;
+const fail = (/** @type {unknown} */ error) => {
+  broken = true;
+  closeFace();
+  console.warn('forest: the face view stopped', error);
+};
+
+/** Each frame: gives the face view what it shows. */
+export function faceFrame(/** @type {any[]} */ columns) {
+  const g = /** @type {any} */ (graph), window_ = period();
+  if (!window_ || !g.host) return;
+  const now = Date.now(), cut = replayCut();
+  const slice = /** @type {any} */ (cut === null ? null : replaySlice(window_, cut, now));
+  const at = lookedAt(now, cut, slice ? slice.finMs : null);
+  const canvas = g.G?.renderer?.().domElement;
+  // bound for good on a canvas the city shares: they act in the forest alone
+  if (canvas) bindTime(canvas, () => !!rendered().forest && faceOn());
+  readHistory(at);
+  followBar(now, at);
+  const tints = new Map();
+  for (const v of columns) if (v.n.sess?.repo) tints.set(v.n.sess.repo, `#${tint(v).getHexString()}`);
+  const human = [...(g.hviz?.values() || [])].map((v) => v.n).find((n) => !n.invite && !n.teammate);
+  try {
+    drawFace({ fail, THREE: g.V.THREE, host: g.host, at, now, sessions: window_.sessions || [], threads: g.sceneThreads || [],
+    messages, opened, tints, human: human?.label || '',
+    stamp: `${window_.sessions?.length}|${tints.size}`, scroll });
+  } catch (error) {
+    fail(error);
+  }
+}
 
 /**
  * The copies of the stems and the places of the lights, or null when they have not changed
@@ -53,8 +98,10 @@ export function forestCopies(columns, fresh) {
   // nothing on a stem changes faster than a fade: ten looks a second are enough, and at once
   // when the instant shown moves
   const { now, at } = shownAt(), look = Math.floor(performance.now() / 100);
-  if (!fresh && look === looked && at === lookedAt) return null;
-  looked = look; lookedAt = at;
+  // a history never read is asked again, less and less often: the face view comes back with it
+  if (historyFailed()) readHistory(at);
+  if (!fresh && look === looked && at === seenAt) return null;
+  looked = look; seenAt = at;
   let key = `${now}|${at}`;
   const shown = [];
   for (const v of columns) {

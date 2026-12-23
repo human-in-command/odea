@@ -1,0 +1,39 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { HELD_MS, heldAfter, nextRead, trimmed, retryDelay } from '../../../web/js/network/network-forest-history-pure.js';
+
+const H = 3600000, now = 100 * H, reach = 8 * H;
+
+test('the screen opens on the last hours, then reads nothing while they are enough', () => {
+  assert.deepEqual(nextRead(null, now, now, reach), { until: null, hours: 2 });
+  assert.equal(nextRead({ from: now - 2 * H, to: now }, now, now, reach), null);
+});
+
+test('going back, the earlier slice is read a little before it is needed, never past the reach', () => {
+  const held = { from: now - 2 * H, to: now };
+  assert.deepEqual(nextRead(held, now - 1.5 * H, now, reach), { until: held.from, hours: 2 });
+  assert.equal(nextRead({ from: now - reach, to: now - 6 * H }, now - 7.5 * H, now - 6 * H, 2 * H), null);
+});
+
+test('the present is read again once stale, and a jump far off starts a new span', () => {
+  assert.deepEqual(nextRead({ from: now - 2 * H, to: now - 60000 }, now, now, reach), { until: null, hours: 1 });
+  assert.deepEqual(nextRead({ from: now - 2 * H, to: now }, now - 5 * H, now, reach), { until: now - 4 * H, hours: 2 });
+});
+
+test('a read cut short is held from where to resume; reads that touch join, others replace', () => {
+  const first = heldAfter(null, { since: now - 2 * H, until: now, nextUntil: now - H });
+  assert.deepEqual(first, { from: now - H, to: now });
+  assert.deepEqual(heldAfter(first, { since: now - 3 * H, until: now - H, nextUntil: null }), { from: now - 3 * H, to: now });
+  assert.deepEqual(heldAfter(first, { since: now - 9 * H, until: now - 7 * H, nextUntil: null }), { from: now - 9 * H, to: now - 7 * H });
+});
+
+test('what lies far from the instant looked at is let go', () => {
+  assert.deepEqual(trimmed({ from: now - 8 * H, to: now }, now - 4 * H), { from: now - 4 * H - HELD_MS, to: now - 4 * H + HELD_MS });
+  assert.equal(trimmed({ from: now - H, to: now }, now - 8 * H), null);
+});
+
+test('after failed reads the next one waits longer each time, ten minutes at most', () => {
+  assert.equal(retryDelay(1), 30000);
+  assert.equal(retryDelay(3), 120000);
+  assert.equal(retryDelay(20), 600000);
+});
