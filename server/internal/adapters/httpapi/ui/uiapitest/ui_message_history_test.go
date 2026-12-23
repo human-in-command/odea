@@ -36,9 +36,10 @@ func TestUIMessageHistoryRightsPG17(t *testing.T) {
 		VALUES ($1, $2, 'message', $3, 'private', $4) RETURNING id`, theirs, other, agent, now.Add(-time.Minute))
 
 	mine := h.OpenThread(t, "Viewer thread", 0)
+	viewerAgent := one(`INSERT INTO agents (machine_id, agent_type, name, repo) VALUES ($1, 'codex', 'viewer-bot', 'repo') RETURNING id`, h.MachineID)
 	mineMessage := one(`INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, content, created_at)
-		SELECT $1, $2, 'message', id, 'mine', $3 FROM agents WHERE machine_id = $4 LIMIT 1 RETURNING id`,
-		mine, h.OwnerUserID, now.Add(-time.Minute), h.MachineID)
+		VALUES ($1, $2, 'message', $3, 'mine', $4) RETURNING id`,
+		mine, h.OwnerUserID, viewerAgent, now.Add(-time.Minute))
 
 	resp, raw := testhttp.RtJSON(t, h.Srv, http.MethodGet, "/api/v3/ui/message-history", nil, h.OpHeaders)
 	testhttp.MustStatus(t, resp, raw, http.StatusOK)
