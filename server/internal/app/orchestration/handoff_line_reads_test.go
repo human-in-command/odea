@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -50,11 +51,12 @@ func failedStatement(ctx context.Context) error {
 
 type lineSessions struct {
 	orchestrationports.SessionStore
-	broken bool
+	broken   bool
+	brokenID int64
 }
 
 func (s lineSessions) GetSessionByID(ctx context.Context, id int64) (domain.SessionDetail, error) {
-	if s.broken && id == lineRequesterID {
+	if s.broken && id == s.brokenID {
 		return domain.SessionDetail{}, failedStatement(ctx)
 	}
 	return s.SessionStore.GetSessionByID(ctx, id)
@@ -122,7 +124,7 @@ func newLineReadsHarness(t *testing.T, broken string) (*wakeTestHarness, *lineSt
 	t.Helper()
 	h := newWakeTestHarness(t, "claude-opus-5-5", "high")
 	store := &lineStore{hibernateWakeTestRepo: h.repo}
-	h.svc.sessions = lineSessions{SessionStore: h.svc.sessions, broken: broken == "requester"}
+	h.svc.sessions = lineSessions{SessionStore: h.svc.sessions, broken: broken == "requester", brokenID: lineRequesterID}
 	h.svc.stores.HandoffInventory = lineInventory{HandoffInventoryRepository: h.svc.stores.HandoffInventory, broken: broken == "metadata"}
 	h.svc.stores.Actions = lineActions{ActionRepository: h.svc.stores.Actions, broken: broken == "action"}
 	h.svc.stores.WarmHibernate = store
@@ -212,4 +214,31 @@ func TestHandoffGoesThroughWhenALineReadFails(t *testing.T) {
 			})
 		}
 	}
+}
+
+func TestLateSuccessorIsNotedWhenThePredecessorCannotBeRead(t *testing.T) {
+	h := newWakeTestHarness(t, "claude-opus-5-5", "high")
+	relay := &recordingRelay{HandoffRelayRepository: h.svc.stores.HandoffRelay}
+	h.svc.stores.HandoffRelay = abandonedRelay{relay}
+	h.svc.sessions = lineSessions{SessionStore: h.svc.sessions, broken: true, brokenID: h.sess.ID}
+	h.svc.tx = abortingTx{h.svc.tx}
+	handoff := domain.Handoff{ID: 900, SessionID: h.sess.ID, State: domain.HandoffStateAbandoned}
+	successor := h.sess
+	successor.ID = 602
+
+	err := h.svc.tx.WithinTx(h.ctx, func(txCtx context.Context) error {
+		return h.svc.noteLateSuccessorOnAbandoned(txCtx, handoff, successor, "dev#s601w", h.now)
+	})
+	if err != nil {
+		t.Fatalf("attach aborted: %v", err)
+	}
+	if want := domain.HandoffLineLateSuccessor("dev#s601w", false); !slices.Contains(relay.lines, want) {
+		t.Errorf("signal = %q, want %q", relay.lines, want)
+	}
+}
+
+type abandonedRelay struct{ *recordingRelay }
+
+func (abandonedRelay) SetAbandonedHandoffSuccessor(context.Context, int64, int64) error {
+	return nil
 }
