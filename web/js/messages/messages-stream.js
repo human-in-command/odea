@@ -18,6 +18,7 @@ import { chronological, topAfterAppend } from '../threads/one-to-one-thread-pure
 /** @typedef {import('../events/events-shared-pure.js').ThreadLine} ThreadLine */
 /** @typedef {import('../events/events-pure.js').ThreadGroup} ThreadGroup */
 /** @typedef {import('./messages-card.js').CardMessage} CardMessage */
+/** @typedef {import('../../../tests/front/types/api.generated.js').MessagingMessagesPageResponse} MessagingMessagesPageResponse */
 /** @typedef {import('./mounting-pure.js').SliceOptions} SliceOptions */
 /** @typedef {import('../events/events-pure.js').DocState} DocState */
 
@@ -145,6 +146,7 @@ async function loadMessages(deps, t, box, before, anchor, isStale, integer) {
     return;
   }
   const cursor = before || t.last_message_id + 1;
+  /** @type {MessagingMessagesPageResponse} */
   let page;
   try {
     page = await api('GET', `/api/v3/threads/${t.id}/messages?limit=50&before=${cursor}${deps.hiddenParam(t.id)}`);
@@ -162,6 +164,7 @@ async function loadMessages(deps, t, box, before, anchor, isStale, integer) {
       const step = anchorStep(page, anchor, readOnes);
       if (step.verdict === 'trouve') { found = step.message; break; }
       if (step.verdict === 'fin') break;
+      /** @type {MessagingMessagesPageResponse} */
       let following;
       try {
         following = await api('GET', `/api/v3/threads/${t.id}/messages?limit=50&before=${step.cursor}${deps.hiddenParam(t.id)}`);

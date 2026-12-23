@@ -19,6 +19,7 @@ import { getCurrentUser } from '../shell/state.js';
 import { delivery, receivedBy } from '../wakeups/wakeups-pure.js';
 
 /** @typedef {import('../events/events-shared-pure.js').ThreadLine} ThreadLine */
+/** @typedef {import('../../../tests/front/types/api.generated.js').UiHandoffNoteResponse} UiHandoffNoteResponse */
 /** @typedef {import('../events/events-shared-pure.js').EventRendering} EventRendering */
 /** @typedef {import('../events/events-pure.js').ThreadGroup} ThreadGroup */
 /** @typedef {import('../events/events-pure.js').DocState} DocState */
@@ -46,6 +47,7 @@ import { delivery, receivedBy } from '../wakeups/wakeups-pure.js';
  */
 
 export const NS_SVG = 'http://www.w3.org/2000/svg';
+
 
 /**
  * The name of an author, readable: a human by their displayed name; a session by its role if
@@ -167,7 +169,9 @@ function detailPanel(group, renderText) {
         handoffNoteLoaded = true;
         const noteBox = h('div', { class: 'msg-sys-detail-note msg-body doc-body', text: tp('gs.loading_lower') });
         detail.appendChild(noteBox);
-        api('GET', `/api/v3/ui/handoffs/${handoffId}/handoff-note`).then((res) => {
+        /** @type {Promise<UiHandoffNoteResponse>} */
+        const note = api('GET', `/api/v3/ui/handoffs/${handoffId}/handoff-note`);
+        note.then((res) => {
           clear(noteBox);
           const noteText = (res && (res.body || res.handoff_note)) || '';
           noteBox.append(...(noteText

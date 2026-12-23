@@ -192,6 +192,7 @@ function announcementEl(ctx, m) {
       b.disabled = true;
       clear(status);
       try {
+        // The contract's announcement is nullable here, the message request's is optional: left untyped (see the PR notes).
         const out = await api('POST', `/api/v3/ui/requests/${m.id}/${filePath}`);
         const fresh = { ...m, request: m.request && { ...m.request, announcement: out.announcement } };
         const msgsById = ctx.getMsgsById();
