@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {
   DEFAULT_DURATION, DEFAULT_PERMISSION, DURATIONS, PERMISSIONS,
   actionsList, stateLabel, datesLine, validName, normalizePermissions, permissionLabel,
+  invitationMessage,
 } from '../../../web/js/threads/gateway-pure.js';
 import { setAppLanguage, currentAppLanguage, tp } from '../../../web/js/i18n/i18n-pure.js';
 
@@ -226,4 +227,51 @@ test('permissions normalization and FR/EN labels', () => {
   assert.equal(permissionLabel('write_only'), 'Write only');
   assert.equal(permissionLabel('read_ask'), 'Read + ask');
   setAppLanguage('fr');
+});
+
+// The invitation message the host copies is built on the screen, in the
+// host's language, from the link, the code, the guide and the end date (#1798);
+// both places that copy it call this one function.
+test('invitation message in the host language, FR and EN', () => {
+  const prevLang = currentAppLanguage();
+  const gw = {
+    state: 'to_activate',
+    link: 'https://odea.example/g/ABC123',
+    code: 'ABC123',
+    doc_link: 'https://odea.example/guide',
+    expires_on: '2026-12-31T23:59:00Z',
+  };
+  const fmt = (iso) => iso.slice(0, 10);
+  try {
+    setAppLanguage('fr');
+    const fr = invitationMessage(gw, fmt);
+    assert.ok(fr.includes(gw.link), 'the link is in the message');
+    assert.ok(fr.includes('Code : ABC123'), 'the code is in the message');
+    assert.ok(fr.includes('2026-12-31'), 'the end date is in the message');
+    assert.ok(fr.includes(gw.doc_link), 'the guide is in the message');
+    assert.ok(fr.includes('une fois'), 'the message says the link works once');
+    setAppLanguage('en');
+    const en = invitationMessage(gw, fmt);
+    assert.ok(en.includes(gw.link) && en.includes('Code: ABC123') && en.includes(gw.doc_link));
+    assert.ok(en.includes('works once') && en.includes('2026-12-31'));
+    assert.notEqual(fr, en, 'the message follows the host language');
+  } finally {
+    setAppLanguage(prevLang);
+  }
+});
+
+// A gateway without code or guide still says what the link is, that it works
+// once and until when; nothing to send yields an empty message.
+test('invitation message without code or guide', () => {
+  const prevLang = currentAppLanguage();
+  const fmt = (iso) => iso.slice(0, 10);
+  try {
+    setAppLanguage('en');
+    const msg = invitationMessage({ link: 'https://odea.example/g/X', expires_on: '2026-12-31T23:59:00Z' }, fmt);
+    assert.ok(!msg.includes('Code:') && !msg.includes('guide'));
+    assert.ok(msg.includes('works once') && msg.includes('2026-12-31'));
+    assert.equal(invitationMessage(null, fmt), '');
+  } finally {
+    setAppLanguage(prevLang);
+  }
 });

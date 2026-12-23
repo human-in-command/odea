@@ -14,6 +14,11 @@
  */
 
 /**
+ * A gateway with what an invitation message is built from.
+ * @typedef {GatewayRow & {link?: string|null, code?: string|null, doc_link?: string|null}} InvitationRow
+ */
+
+/**
  * Formats an ISO instant for the card ("12/11 09:00"), '' when missing.
  * @typedef {(iso: string|null|undefined) => string} GatewayDateFmt
  */
@@ -125,4 +130,25 @@ export function partitionGateways(gateways) {
     else active.push(g);
   }
   return { active, history };
+}
+
+/**
+ * The message the host copies to send to the guest, in the host's language:
+ * what the link opens, that it works once and until when, the code, and the
+ * guest guide. Both places that copy an invitation use this one function;
+ * `to_send` stays in the API for programs.
+ * @param {InvitationRow|null|undefined} gw
+ * @param {GatewayDateFmt} fmt formats an ISO instant for the reader.
+ * @returns {string}
+ */
+export function invitationMessage(gw, fmt) {
+  if (!gw) return '';
+  const until = gw.expires_on ? fmt(gw.expires_on) : '';
+  return [
+    tp('pass.msg_what'),
+    gw.link || '',
+    gw.code ? tp('pass.msg_code', { code: gw.code }) : '',
+    until ? tp('pass.msg_once', { quand: until }) : tp('pass.msg_once_nodate'),
+    gw.doc_link ? tp('pass.msg_guide', { lien: gw.doc_link }) : '',
+  ].filter(Boolean).join('\n');
 }
