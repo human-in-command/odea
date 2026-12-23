@@ -448,7 +448,8 @@ Object.assign(ptState.callbacks, {
 });
 
 // Across the width that fits the frieze, the screen is drawn the other way.
-WIDE.addEventListener('change', () => { if (current === 'pourtoi' && ptData) renderForYou(true); });
+WIDE.addEventListener('change', () => {
+  ptState.threadsEls.clear(); if (current === 'pourtoi' && ptData) renderForYou(true); });
 
 // The Work / Personal switches changed: the project alerts are read and filtered again.
 // A filter change brings the other context's questions at once: that read stays quiet.
