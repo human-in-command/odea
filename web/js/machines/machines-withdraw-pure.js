@@ -110,3 +110,30 @@ export function mergeSummary(sourceName, targetName, res = {}) {
 export function removedMachines(items) {
   return (items || []).filter((m) => m && m.retired_at);
 }
+
+/**
+ * A machine of GET /api/v3/admin/machines as the administration console reads it: the contract allows
+ * `identities` to be null, which the console reads as an empty list.
+ * @template {{identities?: unknown[] | null}} T
+ * @param {T} row
+ * @returns {T & {identities: unknown[]}}
+ */
+export function consoleMachine(row) {
+  return { ...row, identities: Array.isArray(row.identities) ? row.identities : [] };
+}
+
+/**
+ * The names of a merge notice, from the answer of POST /api/v3/admin/machines/{id}/merge: `machine`
+ * (the merged machine) and `merged_into` (its target). The names the screen holds stand in when the
+ * answer carries none.
+ * @param {{machine?: string, merged_into?: string} | null | undefined} answer
+ * @param {string} sourceName
+ * @param {string} targetName
+ * @returns {{source: string, target: string}}
+ */
+export function mergeNames(answer, sourceName, targetName) {
+  return {
+    source: (answer && answer.machine) || sourceName,
+    target: (answer && answer.merged_into) || targetName,
+  };
+}

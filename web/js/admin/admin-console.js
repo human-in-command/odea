@@ -15,7 +15,7 @@
 import { $, $$, ago, api, clear, errorBox, h, machineLabel, navigate, tag, when } from '../core/core.js';
 import { missedTick } from '../core/core-pure.js';
 import { getCurrentUser, stamp } from '../shell/state.js';
-import { admT, adminViewState, filterMachines, filterUsers, healthCards,
+import { admT, adminViewState, filterMachines, filterUsers, functionalRows, healthCards,
   readViewMode, sanitizeOverview, writeViewMode } from './admin-console-pure.js';
 import { buildConductCardModel, conductT, sanitizeConductTelemetry } from './admin-conduct-pure.js';
 import { MIN_USES_FOR_RATE, buildCommandsCardModel, commandsT, sanitizeCommandUsage } from './admin-commands-pure.js';
@@ -172,10 +172,7 @@ export async function loadAdminConsole(opts) {
   redrawLists(page, lastOverview);
   drawConduct(zones.conduct, lastConduct);
   drawCommands(zones.commands, lastCommands);
-  // The drawing reads `items`, which the functional telemetry answer does not send (its contract has
-  // endpoints, handoffs, ... : a discrepancy noted in thread #6448, not corrected here).
-  drawTelemetry(zones.telemetry, /** @type {{items?: Array<{name?: string, kind?: string, summary?: string, detail?: string, at?: string}>} | null} */ (
-    /** @type {unknown} */ (telemetry)));
+  drawTelemetry(zones.telemetry, functionalRows(telemetry));
 }
 
 /** Draws the page skeleton, once: the controls stay, only the data moves. */
@@ -437,19 +434,18 @@ function drawCommands(zone, sanitized) {
 
 // -- telemetry & feedback --------------------------------------------------------------------
 
-/** @param {HTMLElement} zone @param {{items?: Array<{name?: string, kind?: string, summary?: string, detail?: string, at?: string}>}|null|undefined} telemetry */
-function drawTelemetry(zone, telemetry) {
-  const items = (telemetry && telemetry.items) || [];
-  if (!items.length) {
-    // Absent or not mounted: the section stays, clean and explicit.
-    clear(zone).appendChild(h('div', { class: 'empty', text: admT('adm.telemetry_absent') }));
-    return;
-  }
-  clear(zone).appendChild(h('div', { class: 'card adm-telemetry' },
-    items.slice(0, 20).map((x) => h('div', { class: 'adm-row' },
-      h('span', { class: 'adm-who' }, h('b', { text: x.name || x.kind || '—' })),
-      h('span', { class: 'adm-facts faint', text: String(x.summary || x.detail || '') }),
-      x.at ? h('span', { class: 'adm-when faint', text: when(x.at) }) : null))));
+/** @param {HTMLElement} zone @param {ReturnType<typeof functionalRows>} rows */
+function drawTelemetry(zone, rows) {
+  // No tracked endpoint: the whole section is hidden, its text with it.
+  const section = zone.closest('section');
+  if (section) section.hidden = !rows.length;
+  clear(zone);
+  if (!rows.length) return;
+  zone.appendChild(h('div', { class: 'card adm-telemetry' },
+    rows.slice(0, 20).map((x) => h('div', { class: 'adm-row' },
+      h('span', { class: 'adm-who' }, h('b', { text: x.name })),
+      h('span', { class: 'adm-facts faint', text: x.summary }),
+      h('span', { class: 'adm-when faint', text: x.detail })))));
 }
 
 // -- the lists (reread in place, without touching the controls) ------------------------------
