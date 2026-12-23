@@ -84,6 +84,8 @@ func TestForYouHistorySpaceFilterAndVisibilityPG17(t *testing.T) {
 	otherThread := insert(`INSERT INTO threads (subject, created_by, scope, owner_user_id)
 		VALUES ('Theirs', $1, 'personal', $2) RETURNING id`, otherHuman, other)
 	foreign := ask(otherThread, aWork, sWork, other, otherHuman, "theirs")
+	// Asked to the caller, in a thread they may not see.
+	hidden := ask(otherThread, aWork, sWork, other, human, "hidden thread")
 
 	type page struct {
 		Items []struct {
@@ -143,5 +145,6 @@ func TestForYouHistorySpaceFilterAndVisibilityPG17(t *testing.T) {
 	read(fmt.Sprintf("context=work&around=%d", perso), http.StatusNotFound)
 	read(fmt.Sprintf("around=%d", deleted), http.StatusNotFound)
 	read(fmt.Sprintf("around=%d", foreign), http.StatusNotFound)
+	read(fmt.Sprintf("around=%d", hidden), http.StatusNotFound)
 	read(fmt.Sprintf("after=%d&before=%d", waiting, perso), http.StatusBadRequest)
 }
