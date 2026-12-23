@@ -328,11 +328,11 @@ jobs:
       - name: Run go vet
         run: go vet ./...
 
-      - name: Run Go server core tests (excluding httpapi)
+      - name: Run Go server core tests (excluding the httpapi tree)
         # -p 1: pg_snapshot_xmin is cluster-wide on the shared services.postgres instance; serializing package execution avoids cross-package open-transaction XID interference.
         run: |
           set -euo pipefail
-          PKGS=$(go list ./... | grep -v '/internal/adapters/httpapi$')
+          PKGS=$(go list ./... | grep -vE '/internal/adapters/httpapi(/|$)')
           test -n "$PKGS"
           # shellcheck disable=SC2086
           go test -race -p 1 -count=1 $PKGS
@@ -381,14 +381,37 @@ jobs:
           cache-dependency-path: server/go.sum
 
       - name: Run Go server HTTP API test shard
+        # One shard holds every other "package TestName" pair of the httpapi tree: the same name may live in two
+        # packages. The list is held against the test functions in the files, and the run against the list, so a
+        # test can neither drop out of the split nor be silently left unrun.
+        # -p 1: the packages share one PostgreSQL, and pg_snapshot_xmin is cluster-wide.
         run: |
           set -euo pipefail
-          TESTS=$(go test -list '^Test' ./internal/adapters/httpapi | grep '^Test' | LC_ALL=C sort | awk -v idx="$SHARD_INDEX" -v total="$SHARD_TOTAL" '((NR - 1) % total) + 1 == idx')
-          COUNT=$(printf '%s\n' "$TESTS" | grep -c '^Test')
-          echo "Running $COUNT HTTP API tests in shard $SHARD_INDEX/$SHARD_TOTAL"
-          test "$COUNT" -gt 0
-          PATTERN="^($(printf '%s\n' "$TESTS" | paste -sd '|' -))$"
-          go test -race -p 1 -count=1 -run "$PATTERN" ./internal/adapters/httpapi
+          go test -json -list '^Test' ./internal/adapters/httpapi/... > list.json
+          jq -r 'select(.Action == "output" and .Test == null and (.Output | startswith("Test"))) | "\(.Package) \(.Output | rtrimstr("\n"))"' list.json | LC_ALL=C sort > all.txt
+          LISTED=$(wc -l < all.txt)
+          DECLARED=$(grep -rhE '^func Test[A-Za-z0-9_]*\(' --include='*_test.go' internal/adapters/httpapi | grep -vc '^func TestMain(')
+          echo "HTTP API tests: $DECLARED declared, $LISTED listed"
+          test "$LISTED" -eq "$DECLARED"
+          awk -v idx="$SHARD_INDEX" -v total="$SHARD_TOTAL" '((NR - 1) % total) + 1 == idx' all.txt > shard.txt
+          SELECTED=$(wc -l < shard.txt)
+          echo "Running $SELECTED of $LISTED HTTP API tests in shard $SHARD_INDEX/$SHARD_TOTAL"
+          test "$SELECTED" -gt 0
+          status=0
+          : > run.json
+          for PKG in $(cut -d' ' -f1 shard.txt | uniq); do
+            NAMES=$(awk -v pkg="$PKG" '$1 == pkg { print $2 }' shard.txt | paste -sd '|' -)
+            go test -json -race -p 1 -count=1 -run "^($NAMES)$" "$PKG" > package.json || status=1
+            cat package.json >> run.json
+            # The package result, then the whole output of each failed test.
+            jq -rj 'select((.Action == "output" and .Test == null) or .Action == "build-output") | .Output' package.json
+            jq -rsj '([.[] | select(.Action == "fail" and .Test != null) | .Test]) as $failed
+              | .[] | select(.Action == "output" and .Test != null and (.Test as $t | $failed | index($t))) | .Output' package.json
+          done
+          RAN=$(jq -r 'select(.Action == "run" and (.Test | contains("/") | not)) | .Test' run.json | wc -l)
+          echo "Ran $RAN of $SELECTED selected HTTP API tests in shard $SHARD_INDEX/$SHARD_TOTAL"
+          test "$status" -eq 0
+          test "$RAN" -eq "$SELECTED"
 
   go-server:
     name: Go Server (vet + test, PostgreSQL 17)

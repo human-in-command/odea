@@ -5,32 +5,12 @@
 
 // @ts-check
 
+/** @typedef {Partial<import('../../../tests/front/types/api.generated.js').UiPeopleTeam>} PeopleTeam */
+/** @typedef {Partial<import('../../../tests/front/types/api.generated.js').UiPeopleInvitation>} PeopleInvitation */
+/** @typedef {Partial<import('../../../tests/front/types/api.generated.js').UiPeopleMember>} PeopleMember */
+/** @typedef {{my_role?: string | null, can_manage?: boolean, teams?: PeopleTeam[] | null, members?: PeopleMember[] | null, invitations?: PeopleInvitation[] | null}} PeopleOrg */
+
 /**
- * @typedef {object} PeopleTeam
- * @property {string|number} [id]
- * @property {string} [name]
- * @property {boolean} [is_default]
- * @property {string[]} [members]
- * @property {number} [thread_count]
- *
- * @typedef {object} PeopleInvitation
- * @property {string} [state]
- * @property {string} [team]
- * @property {string|number} [team_id]
- *
- * @typedef {object} PeopleMember
- * @property {string} [login]
- * @property {string} [display_name]
- * @property {boolean} [is_me]
- * @property {string} [role]
- *
- * @typedef {object} PeopleOrg
- * @property {PeopleTeam[]} [teams]
- * @property {PeopleMember[]} [members]
- * @property {PeopleInvitation[]} [invitations]
- * @property {boolean} [can_manage]
- * @property {string} [my_role]
- *
  * @typedef {object} MemberLabel
  * @property {string} primary
  * @property {string} [login]
@@ -58,11 +38,14 @@ function isPendingInvitation(inv) {
 
 /**
  * Partition invitations into pending and historical buckets.
- * @param {Array<PeopleInvitation|null>|null|undefined} invitations
- * @returns {{pending: PeopleInvitation[], past: PeopleInvitation[]}}
+ * @template {PeopleInvitation} I
+ * @param {Array<I|null>|null|undefined} invitations
+ * @returns {{pending: I[], past: I[]}}
  */
 export function splitInvitations(invitations) {
+  /** @type {I[]} */
   const pending = [];
+  /** @type {I[]} */
   const past = [];
   for (const inv of invitations || []) {
     if (!inv) continue;
@@ -143,7 +126,7 @@ export function memberLookup(members) {
  * @returns {MemberLabel}
  */
 export function formatMemberLabel(login, membersMap) {
-  const m = membersMap ? membersMap.get(login) : null;
+  const m = membersMap && login ? membersMap.get(login) : null;
   if (m && m.display_name && m.display_name.trim()) {
     return { primary: m.display_name.trim(), login: m.login, member: m };
   }

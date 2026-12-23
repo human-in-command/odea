@@ -6,23 +6,35 @@
  * Native ES module, no build tool; imported by repositories.js and its sub-modules.
  */
 
+/** @typedef {import('./repositories-pure.js').ProjectView} ProjectView */
 import { h, when } from '../core/core.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { activeMandate } from './repositories-pure.js';
 
+/** @param {string} kind */
 export function badgeLabel(kind) {
   return tp(`repos.badge_${kind}`);
 }
 
+/**
+ * @param {string} text
+ * @param {string} [tone]
+ */
 export function pill(text, tone = 'muted') {
   return h('span', { class: `rp-pill rp-tone-${tone}`, text });
 }
 
+/** @param {string | null | undefined} iso */
 export function formatDateShort(iso) {
   if (!iso) return '—';
   return when(iso) || iso.slice(0, 10);
 }
 
+/**
+ * @param {string} machine
+ * @param {boolean | undefined} online
+ * @param {string} [path]
+ */
 export function renderHostChip(machine, online, path = '') {
   const stateLabel = online ? tp('repos.machine_online') : tp('repos.machine_offline');
   const text = online ? machine : tp('repos.machine_offline_badge', { machine });
@@ -37,6 +49,7 @@ export function renderHostChip(machine, online, path = '') {
   );
 }
 
+/** @param {Partial<ProjectView>} repo */
 export function renderMandatePill(repo) {
   const m = activeMandate(repo);
   if (!m) return null;
@@ -47,6 +60,7 @@ export function renderMandatePill(repo) {
   });
 }
 
+/** @param {import('./repositories-pure.js').WhoHandlesMatch | null | undefined} match */
 export function renderMatchPill(match) {
   if (!match) return null;
   if (match.kind === 'handles') return pill(tp('repos.match_handles'), 'live');

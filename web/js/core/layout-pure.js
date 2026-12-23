@@ -25,7 +25,7 @@ const DIRECTION = { listen: 'disp.dir_listen', open: 'disp.dir_open', both: 'dis
  * @property {boolean} [active]
  * @property {{name: string, machine: string}} [agent]
  * @property {{id: number, name: string}} [team]
- * @property {{open: boolean} | null} [liaison]
+ * @property {{open: boolean}|null} [liaison]
  */
 
 /**

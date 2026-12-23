@@ -12,18 +12,18 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"odea/server/internal/testmessaging"
 	"reflect"
 	"strings"
 	"testing"
-
-	contenthttp "odea/server/internal/adapters/httpapi/content"
 	"time"
 	"unicode/utf8"
 
+	contenthttp "odea/server/internal/adapters/httpapi/content"
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testmessaging"
 	"odea/server/internal/testpg"
 )
 
@@ -119,9 +119,9 @@ func TestDocumentPreviewsAndAttachmentParentBadges(t *testing.T) {
 	contentRepo := postgres.NewContentRepo(pool)
 	msgRepo := postgres.NewMessagingRepo(pool)
 	authRepo := postgres.NewAuthRepo(pool)
-	bus := &recordingEventBus{}
-	objects := newMemObjectStore()
-	contentSvc := newTestContentService(txMgr, contentRepo, objects, clk, domain.SecretKeyRing{})
+	bus := &testhttp.RecordingEventBus{}
+	objects := testhttp.NewMemObjectStore()
+	contentSvc := testhttp.NewTestContentService(txMgr, contentRepo, objects, clk, domain.SecretKeyRing{})
 	msgSvc := testmessaging.New(txMgr, msgRepo, authRepo, bus, clk)
 
 	var userID, machineID, agentID, sessionID, threadID int64

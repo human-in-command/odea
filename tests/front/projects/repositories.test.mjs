@@ -4,7 +4,10 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
-const R = await import(STATIC + 'js/projects/repositories-pure.js');
+const R = {
+  ...await import(STATIC + 'js/projects/repositories-pure.js'),
+  ...await import(STATIC + 'js/projects/repositories-machines-pure.js'),
+};
 const S = await import(STATIC + 'js/projects/repositories-services-pure.js');
 const M = await import(STATIC + 'js/machines/machines-pure.js');
 const I = await import(STATIC + 'js/i18n/i18n-pure.js');

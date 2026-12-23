@@ -11,17 +11,28 @@ import { codeMatches } from '../admin/logins-pure.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { t } from '../i18n/i18n.js';
 
-const roleLabel = (r) => t('people.role_' + r) || r;
+/** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
+/** @typedef {import('../../../tests/front/types/api.generated.js').UiPeopleOrgAdmin} OtherOrg */
+/** @typedef {import('./people.js').PeopleCtx} PeopleCtx */
+/** @typedef {{org: string, code: string, link: string, role: string, label: string | null, email: string | null, expires_at: string, autoCopied: boolean}} ShownCode */
+
+const roleLabel = (/** @type {string} */ r) => t('people.role_' + r) || r;
+/** @type {Record<string, string>} */
 export const ROLE = new Proxy({}, { get: (_, k) => roleLabel(String(k)) });
+/** @type {Record<string, string>} */
 export const STATE = new Proxy({}, { get: (_, k) => t('people.state_' + String(k)) || String(k) });
-export const isSyntheticEmail = (e) => typeof e === 'string' && e.endsWith('@odea.local');
+export const isSyntheticEmail = (/** @type {string | null | undefined} */ e) => typeof e === 'string' && e.endsWith('@odea.local');
 
 /** A status message (success or error) under an action. */
 export function state() {
   return h('div', { class: 'pp-msg', role: 'status' });
 }
 
-/** The address field of a guest (the server judges the form). */
+/**
+ * The address field of a guest (the server judges the form).
+ * @param {string | null} id
+ * @param {string} [label]
+ */
 export function emailField(id, label) {
   return h('input', {
     ...(id ? { id } : { 'aria-label': label }),
@@ -35,11 +46,21 @@ export function emailField(id, label) {
   });
 }
 
+/**
+ * @param {HTMLElement} msg
+ * @param {any} e an error, or the text of a success; `any` because a thrown value has no type, and
+ *   an API error is told apart by its `body`
+ */
 export function say(msg, e) {
   clear(msg).appendChild(e instanceof Error || (e && e.body) ? errorBox(e) : h('div', { class: 'ok-line', text: e }));
 }
 
-/** An inline confirmation: returns { bouton, bande, msg, open }. */
+/** An inline confirmation: returns { button, strip, msg, open }.
+ * @param {string} label
+ * @param {string} text
+ * @param {() => unknown} action
+ * @param {() => unknown} reload
+ */
 export function confirm(label, text, action, reload) {
   const msg = state();
   const strip = h('div', { class: 'confirm', hidden: true },
@@ -49,7 +70,7 @@ export function confirm(label, text, action, reload) {
         class: 'btn small danger',
         type: 'button',
         text: tp('people.confirm'),
-        onclick: async (ev) => {
+        onclick: async (/** @type {{target: HTMLButtonElement}} */ ev) => {
           ev.target.disabled = true;
           try { await action(); strip.hidden = true; reload(); }
           catch (e) {
@@ -66,14 +87,24 @@ export function confirm(label, text, action, reload) {
       })));
   const open = () => { strip.hidden = false; };
   const button = h('button', { class: 'btn small danger', type: 'button', text: label, onclick: open });
-  return { bouton: button, bande: strip, msg, open };
+  return { button, strip, msg, open };
 }
 
+/**
+ * @param {string} text
+ * @param {HTMLElement | null} status
+ */
 export async function copy(text, status) {
-  try { await navigator.clipboard.writeText(text); status.textContent = tp('people.copied'); }
-  catch (e) { status.textContent = tp('people.copy_manually'); }
+  // Both callers build the status line next to their copy button.
+  const line = /** @type {HTMLElement} */ (status);
+  try { await navigator.clipboard.writeText(text); line.textContent = tp('people.copied'); }
+  catch (e) { line.textContent = tp('people.copy_manually'); }
 }
 
+/**
+ * @param {ShownCode} c
+ * @param {() => void} onDismiss
+ */
 export function codeCard(c, onDismiss) {
   const status = h('span', { class: 'faint', role: 'status', text: c.autoCopied ? tp('people.link_copied_auto') : '' });
   return h('div', { class: 'card pp-code', role: 'region', 'aria-label': tp('people.code_aria') },
@@ -85,7 +116,7 @@ export function codeCard(c, onDismiss) {
     h('div', { class: 'code-big pp-code-val', text: c.code }),
     h('p', { class: 'faint hint', text: tp('people.code_once', { quand: when(c.expires_at) }) }),
     h('div', { class: 'actions' },
-      h('button', { class: 'btn small', type: 'button', text: tp('people.copy_link'), onclick: () => copy(c.lien, status) }),
+      h('button', { class: 'btn small', type: 'button', text: tp('people.copy_link'), onclick: () => copy(c.link, status) }),
       h('button', { class: 'btn small', type: 'button', text: tp('people.copy_code'), onclick: () => copy(c.code, status) }),
       status),
     h('div', { class: 'actions' },
@@ -99,6 +130,10 @@ export function codeCard(c, onDismiss) {
 
 // -- the platform (its admin only) -------------------------------------------------------
 
+/**
+ * @param {OtherOrg[]} others
+ * @param {PeopleCtx} ctx
+ */
 export function platformView(others, ctx) {
   const msg = state();
   const name = h('input', {
@@ -116,7 +151,7 @@ export function platformView(others, ctx) {
       ctx.loadPeople();
     } catch (e) { if (e.status !== 401) say(msg, e); }
   };
-  name.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); go(); } });
+  name.addEventListener('keydown', (/** @type {KeyboardEvent} */ ev) => { if (ev.key === 'Enter') { ev.preventDefault(); go(); } });
   const lines = others.map((o) => {
     const m = state();
     const email = emailField(null, tp('people.owner_email_aria', { org: o.name }));
@@ -160,18 +195,22 @@ export function linkCode() {
 }
 
 /**
- * The arrival screen. `connected`: the user of the open session, if any (they can join
- * with their account). `done(created)`: what comes next.
+ * A labelled field of the arrival screen.
+ * @param {string} id
+ * @param {string} label
+ * @param {Record<string, string>} attrs
  */
-export function openInvitation(code, connected, done, cancel) {
-  const screen = $('#invitation') || document.body.appendChild(h('div', { class: 'lock', id: 'invitation' }));
-  screen.hidden = false;
-  const msg = h('p', { class: 'lock-msg', role: 'status', 'aria-live': 'polite' });
-  const field = (id, label, attrs) => {
-    const input = h('input', { id, ...attrs });
-    return { input, el: h('div', { class: 'field' }, h('label', { for: id, text: label }), input) };
-  };
-  const c = field('inv-code', tp('arrive.code_label'), {
+function arrivalField(id, label, attrs) {
+  const input = h('input', { id, ...attrs });
+  return { input, el: h('div', { class: 'field' }, h('label', { for: id, text: label }), input) };
+}
+
+/**
+ * The fields of the arrival screen: the code, the address it names, and the new account.
+ * @param {string | null | undefined} code
+ */
+function arrivalFields(code) {
+  const c = arrivalField('inv-code', tp('arrive.code_label'), {
     type: 'text',
     autocomplete: 'off',
     autocapitalize: 'characters',
@@ -185,36 +224,46 @@ export function openInvitation(code, connected, done, cancel) {
     h('span', { class: 'faint', text: tp('arrive.login_label') }),
     h('b', { class: 'mono' }),
     h('input', { type: 'email', name: 'username', autocomplete: 'username', hidden: true, tabindex: '-1' }));
-  const name = field('inv-nom', tp('arrive.name'), { type: 'text', autocomplete: 'name', maxlength: '100' });
-  const p1 = field('inv-p1', tp('arrive.p1'), {
+  const name = arrivalField('inv-nom', tp('arrive.name'), { type: 'text', autocomplete: 'name', maxlength: '100' });
+  const p1 = arrivalField('inv-p1', tp('arrive.p1'), {
     type: 'password',
     autocomplete: 'new-password',
     autocapitalize: 'none',
     spellcheck: 'false',
   });
-  const p2 = field('inv-p2', tp('arrive.p2'), {
+  const p2 = arrivalField('inv-p2', tp('arrive.p2'), {
     type: 'password',
     autocomplete: 'new-password',
     autocapitalize: 'none',
     spellcheck: 'false',
   });
   const created = h('div', { class: 'pp-creation' }, address, name.el, p1.el, p2.el);
-  let withAccount = !!connected;
-  const title = h('p', { class: 'lock-title', text: tp('arrive.title') });
+  return { c, address, name, p1, p2, created };
+}
 
+/**
+ * Reads the organization and the address behind a complete code, once per code.
+ * @param {ReturnType<typeof arrivalFields>} fields
+ * @param {HTMLElement} title
+ * @param {HTMLElement} msg
+ * @param {(text: string) => void} error
+ */
+function previewReader({ c, address, name }, title, msg, error) {
+  /** @type {string | null} */
   let preview = null;
-  async function readPreview() {
+  return async function readPreview() {
     const raw = c.input.value.replace(/[\s-]/g, '');
     if (raw.length !== 16 || raw === preview) return;
     preview = raw;
     try {
-      const a = await call('POST', '/api/v3/ui/invitations/preview', { code: c.input.value });
+      const a = await /** @type {Promise<Reply<'POST /api/v3/ui/invitations/preview'>>} */ (call('POST', '/api/v3/ui/invitations/preview', { code: c.input.value }));
       if (preview !== raw) return;
       title.textContent = tp('people.invitation_in', { org: a.organization });
       if (a.email) {
         address.hidden = false;
-        address.querySelector('b').textContent = a.email;
-        address.querySelector('input').value = a.email;
+        // `arrivalFields` puts both in the block.
+        /** @type {HTMLElement} */ (address.querySelector('b')).textContent = a.email;
+        /** @type {HTMLInputElement} */ (address.querySelector('input')).value = a.email;
       }
       if (a.display_name && !name.input.value.trim()) name.input.value = a.display_name;
       msg.classList.remove('err');
@@ -224,13 +273,34 @@ export function openInvitation(code, connected, done, cancel) {
       const b = e.body || {};
       error(b.why ? `${b.why} ${b.what_to_do || ''}`.trim() : e.message);
     }
-  }
+  };
+}
+
+/**
+ * The arrival screen. `connected`: the user of the open session, if any (they can join
+ * with their account). `done(created)`: what comes next.
+ * @param {string | null | undefined} code
+ * @param {{login?: string} | null | undefined} connected
+ * @param {(created: Reply<'POST /api/v3/ui/invitations/accept'>) => void} done
+ * @param {() => void} cancel
+ */
+export function openInvitation(code, connected, done, cancel) {
+  const screen = $('#invitation') || document.body.appendChild(h('div', { class: 'lock', id: 'invitation' }));
+  screen.hidden = false;
+  const msg = h('p', { class: 'lock-msg', role: 'status', 'aria-live': 'polite' });
+  const fields = arrivalFields(code);
+  const { c, name, p1, p2, created } = fields;
+  let withAccount = !!connected;
+  const title = h('p', { class: 'lock-title', text: tp('arrive.title') });
+
+  const readPreview = previewReader(fields, title, msg, (text) => error(text));
   c.input.addEventListener('input', readPreview);
 
-  const error = (text) => { msg.textContent = text; msg.classList.add('err'); };
-  async function doSend(ev) {
+  const error = (/** @type {string} */ text) => { msg.textContent = text; msg.classList.add('err'); };
+  async function doSend(/** @type {Event} */ ev) {
     ev.preventDefault();
     msg.classList.remove('err');
+    /** @type {{code: string, as_current_user?: boolean, display_name?: string | null, personal_code?: string}} */
     let body;
     if (withAccount) body = { code: c.input.value, as_current_user: true };
     else {
@@ -241,7 +311,8 @@ export function openInvitation(code, connected, done, cancel) {
     send.disabled = true;
     msg.textContent = tp('arrive.checking');
     try {
-      const r = await call('POST', '/api/v3/ui/invitations/accept', body);
+      const r = await /** @type {Promise<Reply<'POST /api/v3/ui/invitations/accept'>>} */ (
+        call('POST', '/api/v3/ui/invitations/accept', body));
       p1.input.value = '';
       p2.input.value = '';
       if (r.new_user) {
@@ -262,7 +333,7 @@ export function openInvitation(code, connected, done, cancel) {
   const toggle = h('button', { class: 'link pp-toggle', type: 'button' });
   function adjust() {
     created.hidden = withAccount;
-    send.textContent = withAccount ? tp('arrive.join_as', { login: connected.login }) : tp('arrive.create');
+    send.textContent = withAccount ? tp('arrive.join_as', { login: connected ? connected.login : '' }) : tp('arrive.create');
     toggle.hidden = !connected;
     toggle.textContent = withAccount ? tp('arrive.other') : tp('arrive.use_mine', { login: connected ? connected.login : '' });
   }
