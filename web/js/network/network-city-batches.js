@@ -71,18 +71,11 @@ function draw(g, V, scene, kind, geometry, copies, make) {
 }
 
 /**
- * Each frame, once the columns are placed and painted: draws them in lots in the city, and takes
- * the lots away in another rendering.
+ * Each frame, once the columns are placed and painted: draws them in lots.
  */
 export function drawColumnLots() {
   const g = /** @type {any} */ (graph), V = g.V, scene = g.G && g.G.scene();
   if (!scene) return;
-  if (!rendered().city) {
-    forgetTexts();
-    for (const lot of g.columnLots?.values() || []) discard(scene, lot);
-    g.columnLots = null;
-    return;
-  }
   if (!g.columnLots) g.columnLots = new Map();
   /** @type {any[]} */ const shafts = [];
   /** @type {any[]} */ const edges = [];

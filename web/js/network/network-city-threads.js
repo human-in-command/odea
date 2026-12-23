@@ -135,7 +135,7 @@ function lots(g, cam, hPx, tanH, pv) {
 export function drawCityThreads(cam, hPx, tanH) {
   const g = /** @type {any} */ (graph), V = g.V, scene = g.G && g.G.scene();
   if (!scene) return;
-  if (!rendered().city || rendered().forest) {
+  if (rendered().forest) {
     if (!g.cityShown) return;
     if (g.cityLines) discard(scene, g.cityLines);
     if (g.cityMessages) discard(scene, g.cityMessages);

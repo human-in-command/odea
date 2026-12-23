@@ -108,7 +108,7 @@ export function highlight(/** @type {SceneNode|null|undefined} */ n) {
   for (const v of graph.tviz.values()) {
     const d = dim(v);
     v.faces.material.opacity = d ? v.opF * 0.25 : v.opF;
-    // like `dressThread`, the city does not show the diamond faces
+    // like `dressThread`, neither view shows the diamond faces
     v.faces.visible = false;
     v.edges.material.opacity = d ? Math.min(v.opE, 0.18) : v.opE;
   }
