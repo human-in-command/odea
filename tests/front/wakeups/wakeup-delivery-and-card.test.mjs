@@ -1,7 +1,6 @@
 // Pure unit tests: the scheduled wake-ups of a thread — the "Réveils" card of the
-// sheet and the line of an occurrence ("livré à N sessions" / "personne à
-// l'écoute"), wakeups-pure.js (no import, neither DOM nor network). Removal from the
-// sheet re-reads the thread (odea:change).
+// sheet and the wake-up line ("prochain …"), wakeups-pure.js (no import, neither DOM nor
+// network). Removal from the sheet re-reads the thread (odea:change).
 //
 // COMMAND (from the repository root):
 //   node tests/front/wakeups/wakeup-delivery-and-card.test.mjs
@@ -21,23 +20,6 @@ function cas(name, f) {
   n += 1;
   try { f(); } catch (e) { failures += 1; console.error(`FAILURE: ${name}\n  ${e.message}`); }
 }
-
-const occ = (livre) => ({ kind: 'system', event: 'wake', wakeup: { livre_a: livre } });
-
-cas('an occurrence states how many sessions it was delivered to', () => {
-  assert.equal(P.delivery(occ(2)), 'livré à 2 sessions');
-  assert.equal(P.delivery(occ(1)), 'livré à 1 session');
-});
-
-cas('an occurrence that woke nobody says so', () => {
-  assert.equal(P.delivery(occ(0)), "personne à l'écoute");
-});
-
-cas('not an occurrence: nothing', () => {
-  assert.equal(P.delivery({ kind: 'system', event: 'wake' }), null);
-  assert.equal(P.delivery({ kind: 'message' }), null);
-  assert.equal(P.delivery(null), null);
-});
 
 const r = { number: 1, body: 'regarder le run', next_label: '20:40',
   cadence: 'toutes les 20 min, de 20:20 à 23:00 (9 occurrences au plus)', times: 2,

@@ -84,18 +84,6 @@ import { tn, tp } from '../i18n/i18n-pure.js';
 import { parisParts } from '../core/formats-pure.js';
 
 /**
- * "delivered to 2 sessions" / "nobody listening": whom an occurrence was delivered to (put in
- * inboxes, at the deadline). null: not a wake-up occurrence.
- */
-/** @param {{wakeup?: DeliveryInfo|null}|null|undefined} m @returns {string|null} */
-export function delivery(m) {
-  const r = m && m.wakeup;
-  if (!r || r.livre_a == null) return null;
-  const n = Number(r.livre_a);
-  return n > 0 ? tp('rev.delivered_to', { sessions: tn('rev.n_sessions', n) }) : tp('rev.nobody_listening');
-}
-
-/**
  * The line of an active wake-up in the sheet: "next 20:40 · every 20 min, from 20:20 to
  * 23:00 (9 occurrences at most) · 2 times".
  */
