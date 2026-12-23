@@ -2234,7 +2234,12 @@ a.ref-link { color: var(--accent-2); }
 :is(.top .nav .tab, .more-item)[data-view="postes"] { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='12' rx='2'/%3E%3Cpath d='M8 20h8M12 16v4'/%3E%3C/svg%3E"); }
 :is(.top .nav .tab, .more-item)[data-view="abonnements"] { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 16.5a8 8 0 1 1 15 0'/%3E%3Cpath d='M12 16.5l4-5.5'/%3E%3C/svg%3E"); }
 @media (max-width: 640px) {
-  #app { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+  /* Phone: when a field loses focus, the bar and the bottom padding come back 400 ms later, not at
+     once. Tapping "Send" blurs the field first: the bar must not rise under the finger and take the
+     click, nor push the button up by its height (the tap would land on the bar). Showing on focus
+     stays immediate (`transition: none` below). */
+  #app { padding-bottom: calc(76px + env(safe-area-inset-bottom)); transition: padding-bottom 0s linear 400ms; }
+  .top .nav { transition: visibility 0s linear 400ms; }
   .top .nav {
     position: fixed; z-index: 30; left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom));
     order: 0; flex: none; justify-content: space-between; gap: 2px; padding: 5px; overflow: visible;
@@ -2261,8 +2266,8 @@ a.ref-link { color: var(--accent-2); }
     min-width: 16px; padding: 0 4px; font-size: 10px; line-height: 16px; }
   .top .nav .tab .long { display: none; }
   .top .nav .tab .short { display: inline; }
-  #app:has(main :is(input, textarea, select):focus) { padding-bottom: 0; }
-  #app:has(main :is(input, textarea, select):focus) .top .nav { display: none; }
+  #app:has(main :is(input, textarea, select):focus) { padding-bottom: 0; transition: none; }
+  #app:has(main :is(input, textarea, select):focus) .top .nav { visibility: hidden; pointer-events: none; transition: none; }
   .version-banner, .resume-banner { bottom: calc(86px + env(safe-area-inset-bottom)); }
 }
 /* at 360 px, "Documents" keeps a bit of air in its block. */
