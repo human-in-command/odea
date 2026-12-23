@@ -135,7 +135,7 @@
     "server/internal/adapters/httpapi/auth/handlers_onboarding.go": 4,
     "server/internal/adapters/httpapi/content/handlers_content_attachments_media.go": 2,
     "server/internal/adapters/httpapi/content/previews.go": 4,
-    "server/internal/app/ui/invitations.go": 4,
+    "server/internal/app/ui/invitations.go": 2,
     "server/internal/domain/anchors.go": 6,
     "server/internal/domain/command_usage.go": 1,
     "server/internal/domain/conduct.go": 11,

@@ -4,8 +4,11 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"odea/shared/apiv3"
 )
@@ -303,33 +306,66 @@ type Gateway struct {
 	RevokedAt   *time.Time
 }
 
-// ValidateLogin checks that a user login satisfies schema constraints.
+// Bounds of a personal code, counted in characters.
+const (
+	PersonalCodeMinLength = 8
+	PersonalCodeMaxLength = 160
+)
+
+// BrowserSessionTTL is how long a browser interface session stays open.
+const BrowserSessionTTL = 30 * 24 * time.Hour
+
+// ValidateLogin returns the canonical form of a user login: 2 to 63 lowercase
+// ASCII letters, digits or hyphens, not starting with a hyphen.
 func ValidateLogin(raw string) (string, *Refusal) {
 	login := strings.ToLower(strings.TrimSpace(raw))
-	if len(login) < 2 || len(login) > 63 {
+	outside := func(r rune) bool { return (r < 'a' || r > 'z') && (r < '0' || r > '9') && r != '-' }
+	if len(login) < 2 || len(login) > 63 || login[0] == '-' || strings.IndexFunc(login, outside) >= 0 {
 		return "", InvalidInput(
 			apiv3.CodeInvalidField,
-			"Login must be between 2 and 63 characters.",
-			"Provide a valid login between 2 and 63 characters.",
-			apiv3.FieldProblem{Name: "login", Problem: "must be between 2 and 63 characters"},
+			"The login must be 2 to 63 characters: lowercase letters, digits, and hyphens.",
+			"Choose another login.",
+			apiv3.FieldProblem{Name: "login", Problem: "format"},
 		)
 	}
 	return login, nil
 }
 
-// ValidateEmail checks that an email address satisfies schema constraints.
+// ValidateEmail returns the canonical form of an e-mail address: no space, one
+// "@" after a non-empty local part, and a dotted domain without empty labels.
 func ValidateEmail(raw string) (string, *Refusal) {
 	email := strings.ToLower(strings.TrimSpace(raw))
-	at := strings.IndexByte(email, '@')
-	if len(email) < 3 || len(email) > 254 || at <= 0 || at == len(email)-1 {
+	local, host, found := strings.Cut(email, "@")
+	labels := strings.Split(host, ".")
+	if len(email) > 254 || !found || local == "" || strings.Contains(host, "@") ||
+		strings.IndexFunc(email, unicode.IsSpace) >= 0 || len(labels) < 2 || slices.Contains(labels, "") {
+		problem := "format"
+		if email == "" {
+			problem = "missing"
+		}
 		return "", InvalidInput(
 			apiv3.CodeInvalidField,
-			"Email address is invalid.",
-			"Provide a valid email address.",
-			apiv3.FieldProblem{Name: "email", Problem: "must be a valid email address"},
+			"The e-mail address is missing or malformed.",
+			"Enter an address like name@domain.com.",
+			apiv3.FieldProblem{Name: "email", Problem: problem},
 		)
 	}
 	return email, nil
+}
+
+// ValidatePersonalCode checks the length of a personal code. The caller passes
+// the normalized text, the one that gets hashed.
+func ValidatePersonalCode(normalized string) *Refusal {
+	n := utf8.RuneCountInString(normalized)
+	if n < PersonalCodeMinLength || n > PersonalCodeMaxLength {
+		return InvalidInput(
+			apiv3.CodeCodeTooShort,
+			"Personal code must be between 8 and 160 characters.",
+			"Choose a personal code of at least 8 characters.",
+			apiv3.FieldProblem{Name: "personal_code", Problem: "must be between 8 and 160 characters"},
+		)
+	}
+	return nil
 }
 
 // ValidateMachineName checks that a machine name satisfies schema constraints.
