@@ -20,6 +20,7 @@ import { current } from '../shell/state.js';
 import { drawCityThreads } from './network-city-threads.js';
 import { dressHead } from './network-city-heads.js';
 import { sieveStreets } from './network-city-streets.js';
+import { drawColumnLots } from './network-city-batches.js';
 import { drawElectrons } from './network-electrons.js';
 import { extrasScale, setWaves } from './network-viz.js';
 import { followIslands } from './network-follow.js';
@@ -221,6 +222,7 @@ export function startSceneLoop() {
     graph.waves.begin();
     stepAgents(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH);
 
+    drawColumnLots();
     graph.waves.end(t);
 
     stepHumans(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH);
