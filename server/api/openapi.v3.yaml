@@ -15,7 +15,9 @@ info:
 
     - Operator UI routes that mirror an agent endpoint carry `x-odea-ui-mirror-of` so both can share a single domain handler with distinct auth contexts.
 
-    - Review decks (/decks/*) and single markdown documents (/documents/*) are distinct resources; their parallel lifecycle actions (archive, restore, pin, unpin) carry `x-odea-parallel-of`.'
+    - Review decks (/decks/*) and single markdown documents (/documents/*) are distinct resources; their parallel lifecycle actions (archive, restore, pin, unpin) carry `x-odea-parallel-of`.
+
+    - `unread`, when it lists parts of an answer, names those that could not be read. This list of codes is open to additions: ignore a code you do not know.'
   x-odea-schema-version: 116
 x-odea-audit-summary:
   canonical_operations: 348
@@ -27075,22 +27077,40 @@ components:
             enum:
               - account_aliases
               - account_choices
+              - account_usage
               - agent_identities
               - auto_handoff_count
               - awaiting_human
               - confirmed_roots
+              - cycle_volumes
+              - ended_sessions
+              - handoffs
               - human_wakeup
               - ignored_repositories
               - installations
+              - last_messages
+              - launch_threads
               - machine_choices
               - machine_load
               - machine_tokens
+              - measured_since
               - merge_targets
+              - message_counts
               - open_sessions
+              - quota_history
               - quotas
+              - repo_colors
+              - session_actions
+              - session_launches
+              - session_lineage
+              - session_threads
+              - subscriptions
               - successor_presence
+              - takeovers
+              - thread_links
               - thread_projects
               - thread_sheet
+              - thread_subjects
               - token_activity
               - tool_accounts
     Apiv3MachineRepository:
@@ -27348,22 +27368,40 @@ components:
             enum:
               - account_aliases
               - account_choices
+              - account_usage
               - agent_identities
               - auto_handoff_count
               - awaiting_human
               - confirmed_roots
+              - cycle_volumes
+              - ended_sessions
+              - handoffs
               - human_wakeup
               - ignored_repositories
               - installations
+              - last_messages
+              - launch_threads
               - machine_choices
               - machine_load
               - machine_tokens
+              - measured_since
               - merge_targets
+              - message_counts
               - open_sessions
+              - quota_history
               - quotas
+              - repo_colors
+              - session_actions
+              - session_launches
+              - session_lineage
+              - session_threads
+              - subscriptions
               - successor_presence
+              - takeovers
+              - thread_links
               - thread_projects
               - thread_sheet
+              - thread_subjects
               - token_activity
               - tool_accounts
         vocabulary_version:
@@ -29283,6 +29321,49 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/Apiv3PulsePersonTree'
+        unread:
+          type: array
+          items:
+            type: string
+            enum:
+              - account_aliases
+              - account_choices
+              - account_usage
+              - agent_identities
+              - auto_handoff_count
+              - awaiting_human
+              - confirmed_roots
+              - cycle_volumes
+              - ended_sessions
+              - handoffs
+              - human_wakeup
+              - ignored_repositories
+              - installations
+              - last_messages
+              - launch_threads
+              - machine_choices
+              - machine_load
+              - machine_tokens
+              - measured_since
+              - merge_targets
+              - message_counts
+              - open_sessions
+              - quota_history
+              - quotas
+              - repo_colors
+              - session_actions
+              - session_launches
+              - session_lineage
+              - session_threads
+              - subscriptions
+              - successor_presence
+              - takeovers
+              - thread_links
+              - thread_projects
+              - thread_sheet
+              - thread_subjects
+              - token_activity
+              - tool_accounts
         window_s:
           type: integer
     Apiv3PulseSession:
@@ -33044,6 +33125,49 @@ components:
           type: string
         unknown_share:
           type: integer
+        unread:
+          type: array
+          items:
+            type: string
+            enum:
+              - account_aliases
+              - account_choices
+              - account_usage
+              - agent_identities
+              - auto_handoff_count
+              - awaiting_human
+              - confirmed_roots
+              - cycle_volumes
+              - ended_sessions
+              - handoffs
+              - human_wakeup
+              - ignored_repositories
+              - installations
+              - last_messages
+              - launch_threads
+              - machine_choices
+              - machine_load
+              - machine_tokens
+              - measured_since
+              - merge_targets
+              - message_counts
+              - open_sessions
+              - quota_history
+              - quotas
+              - repo_colors
+              - session_actions
+              - session_launches
+              - session_lineage
+              - session_threads
+              - subscriptions
+              - successor_presence
+              - takeovers
+              - thread_links
+              - thread_projects
+              - thread_sheet
+              - thread_subjects
+              - token_activity
+              - tool_accounts
         unshared:
           type:
             - array
@@ -33256,6 +33380,49 @@ components:
             $ref: '#/components/schemas/Apiv3UsageSessionItem'
         subscriptions:
           $ref: '#/components/schemas/Apiv3UsageSubscriptionsSummary'
+        unread:
+          type: array
+          items:
+            type: string
+            enum:
+              - account_aliases
+              - account_choices
+              - account_usage
+              - agent_identities
+              - auto_handoff_count
+              - awaiting_human
+              - confirmed_roots
+              - cycle_volumes
+              - ended_sessions
+              - handoffs
+              - human_wakeup
+              - ignored_repositories
+              - installations
+              - last_messages
+              - launch_threads
+              - machine_choices
+              - machine_load
+              - machine_tokens
+              - measured_since
+              - merge_targets
+              - message_counts
+              - open_sessions
+              - quota_history
+              - quotas
+              - repo_colors
+              - session_actions
+              - session_launches
+              - session_lineage
+              - session_threads
+              - subscriptions
+              - successor_presence
+              - takeovers
+              - thread_links
+              - thread_projects
+              - thread_sheet
+              - thread_subjects
+              - token_activity
+              - tool_accounts
     Apiv3UsageRhythm:
       type: object
       required:
@@ -33581,6 +33748,49 @@ components:
           type: string
         totals:
           $ref: '#/components/schemas/Apiv3UsageMeasureTotals'
+        unread:
+          type: array
+          items:
+            type: string
+            enum:
+              - account_aliases
+              - account_choices
+              - account_usage
+              - agent_identities
+              - auto_handoff_count
+              - awaiting_human
+              - confirmed_roots
+              - cycle_volumes
+              - ended_sessions
+              - handoffs
+              - human_wakeup
+              - ignored_repositories
+              - installations
+              - last_messages
+              - launch_threads
+              - machine_choices
+              - machine_load
+              - machine_tokens
+              - measured_since
+              - merge_targets
+              - message_counts
+              - open_sessions
+              - quota_history
+              - quotas
+              - repo_colors
+              - session_actions
+              - session_launches
+              - session_lineage
+              - session_threads
+              - subscriptions
+              - successor_presence
+              - takeovers
+              - thread_links
+              - thread_projects
+              - thread_sheet
+              - thread_subjects
+              - token_activity
+              - tool_accounts
     Apiv3UsageSleepSummary:
       type: object
       required:
@@ -35215,22 +35425,40 @@ components:
             enum:
               - account_aliases
               - account_choices
+              - account_usage
               - agent_identities
               - auto_handoff_count
               - awaiting_human
               - confirmed_roots
+              - cycle_volumes
+              - ended_sessions
+              - handoffs
               - human_wakeup
               - ignored_repositories
               - installations
+              - last_messages
+              - launch_threads
               - machine_choices
               - machine_load
               - machine_tokens
+              - measured_since
               - merge_targets
+              - message_counts
               - open_sessions
+              - quota_history
               - quotas
+              - repo_colors
+              - session_actions
+              - session_launches
+              - session_lineage
+              - session_threads
+              - subscriptions
               - successor_presence
+              - takeovers
+              - thread_links
               - thread_projects
               - thread_sheet
+              - thread_subjects
               - token_activity
               - tool_accounts
         wakeups_paused:
@@ -38750,22 +38978,40 @@ components:
             enum:
               - account_aliases
               - account_choices
+              - account_usage
               - agent_identities
               - auto_handoff_count
               - awaiting_human
               - confirmed_roots
+              - cycle_volumes
+              - ended_sessions
+              - handoffs
               - human_wakeup
               - ignored_repositories
               - installations
+              - last_messages
+              - launch_threads
               - machine_choices
               - machine_load
               - machine_tokens
+              - measured_since
               - merge_targets
+              - message_counts
               - open_sessions
+              - quota_history
               - quotas
+              - repo_colors
+              - session_actions
+              - session_launches
+              - session_lineage
+              - session_threads
+              - subscriptions
               - successor_presence
+              - takeovers
+              - thread_links
               - thread_projects
               - thread_sheet
+              - thread_subjects
               - token_activity
               - tool_accounts
     MachinesListUIMachinesResponseJSON:
@@ -39585,22 +39831,40 @@ components:
             enum:
               - account_aliases
               - account_choices
+              - account_usage
               - agent_identities
               - auto_handoff_count
               - awaiting_human
               - confirmed_roots
+              - cycle_volumes
+              - ended_sessions
+              - handoffs
               - human_wakeup
               - ignored_repositories
               - installations
+              - last_messages
+              - launch_threads
               - machine_choices
               - machine_load
               - machine_tokens
+              - measured_since
               - merge_targets
+              - message_counts
               - open_sessions
+              - quota_history
               - quotas
+              - repo_colors
+              - session_actions
+              - session_launches
+              - session_lineage
+              - session_threads
+              - subscriptions
               - successor_presence
+              - takeovers
+              - thread_links
               - thread_projects
               - thread_sheet
+              - thread_subjects
               - token_activity
               - tool_accounts
         visible_to:
@@ -42377,6 +42641,50 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/SessionUiSessionItem'
+        unread:
+          description: 'Unread names the parts that could not be read. The list of codes can grow: ignore one you do not know.'
+          type: array
+          items:
+            type: string
+            enum:
+              - account_aliases
+              - account_choices
+              - account_usage
+              - agent_identities
+              - auto_handoff_count
+              - awaiting_human
+              - confirmed_roots
+              - cycle_volumes
+              - ended_sessions
+              - handoffs
+              - human_wakeup
+              - ignored_repositories
+              - installations
+              - last_messages
+              - launch_threads
+              - machine_choices
+              - machine_load
+              - machine_tokens
+              - measured_since
+              - merge_targets
+              - message_counts
+              - open_sessions
+              - quota_history
+              - quotas
+              - repo_colors
+              - session_actions
+              - session_launches
+              - session_lineage
+              - session_threads
+              - subscriptions
+              - successor_presence
+              - takeovers
+              - thread_links
+              - thread_projects
+              - thread_sheet
+              - thread_subjects
+              - token_activity
+              - tool_accounts
     SessionUiUsageModelGroup:
       description: uiUsageModelGroup is one "models" entry.
       type: object
@@ -42537,6 +42845,50 @@ components:
             $ref: '#/components/schemas/SessionUiUsageThreadGroup'
         totals:
           $ref: '#/components/schemas/SessionUiUsageTotals'
+        unread:
+          description: 'Unread names the parts that could not be read. The list of codes can grow: ignore one you do not know.'
+          type: array
+          items:
+            type: string
+            enum:
+              - account_aliases
+              - account_choices
+              - account_usage
+              - agent_identities
+              - auto_handoff_count
+              - awaiting_human
+              - confirmed_roots
+              - cycle_volumes
+              - ended_sessions
+              - handoffs
+              - human_wakeup
+              - ignored_repositories
+              - installations
+              - last_messages
+              - launch_threads
+              - machine_choices
+              - machine_load
+              - machine_tokens
+              - measured_since
+              - merge_targets
+              - message_counts
+              - open_sessions
+              - quota_history
+              - quotas
+              - repo_colors
+              - session_actions
+              - session_launches
+              - session_lineage
+              - session_threads
+              - subscriptions
+              - successor_presence
+              - takeovers
+              - thread_links
+              - thread_projects
+              - thread_sheet
+              - thread_subjects
+              - token_activity
+              - tool_accounts
         until:
           type: string
         window:
@@ -42982,22 +43334,40 @@ components:
             enum:
               - account_aliases
               - account_choices
+              - account_usage
               - agent_identities
               - auto_handoff_count
               - awaiting_human
               - confirmed_roots
+              - cycle_volumes
+              - ended_sessions
+              - handoffs
               - human_wakeup
               - ignored_repositories
               - installations
+              - last_messages
+              - launch_threads
               - machine_choices
               - machine_load
               - machine_tokens
+              - measured_since
               - merge_targets
+              - message_counts
               - open_sessions
+              - quota_history
               - quotas
+              - repo_colors
+              - session_actions
+              - session_launches
+              - session_lineage
+              - session_threads
+              - subscriptions
               - successor_presence
+              - takeovers
+              - thread_links
               - thread_projects
               - thread_sheet
+              - thread_subjects
               - token_activity
               - tool_accounts
     ThreadSheetVisibilityPayload:
@@ -43058,22 +43428,40 @@ components:
             enum:
               - account_aliases
               - account_choices
+              - account_usage
               - agent_identities
               - auto_handoff_count
               - awaiting_human
               - confirmed_roots
+              - cycle_volumes
+              - ended_sessions
+              - handoffs
               - human_wakeup
               - ignored_repositories
               - installations
+              - last_messages
+              - launch_threads
               - machine_choices
               - machine_load
               - machine_tokens
+              - measured_since
               - merge_targets
+              - message_counts
               - open_sessions
+              - quota_history
               - quotas
+              - repo_colors
+              - session_actions
+              - session_launches
+              - session_lineage
+              - session_threads
+              - subscriptions
               - successor_presence
+              - takeovers
+              - thread_links
               - thread_projects
               - thread_sheet
+              - thread_subjects
               - token_activity
               - tool_accounts
     UIGatewayPresence:
@@ -44846,22 +45234,40 @@ components:
             enum:
               - account_aliases
               - account_choices
+              - account_usage
               - agent_identities
               - auto_handoff_count
               - awaiting_human
               - confirmed_roots
+              - cycle_volumes
+              - ended_sessions
+              - handoffs
               - human_wakeup
               - ignored_repositories
               - installations
+              - last_messages
+              - launch_threads
               - machine_choices
               - machine_load
               - machine_tokens
+              - measured_since
               - merge_targets
+              - message_counts
               - open_sessions
+              - quota_history
               - quotas
+              - repo_colors
+              - session_actions
+              - session_launches
+              - session_lineage
+              - session_threads
+              - subscriptions
               - successor_presence
+              - takeovers
+              - thread_links
               - thread_projects
               - thread_sheet
+              - thread_subjects
               - token_activity
               - tool_accounts
     UiForYouQuestionJSON:
@@ -48137,6 +48543,7 @@ components:
           enum:
             - measured
             - not_reported
+            - unreadable
         daily:
           type:
             - array
@@ -48154,6 +48561,7 @@ components:
           enum:
             - measured
             - not_reported
+            - unreadable
         sessions:
           type: integer
         tokens:
@@ -48181,6 +48589,7 @@ components:
           enum:
             - measured
             - not_reported
+            - unreadable
         input:
           type: integer
         output:
@@ -48192,6 +48601,7 @@ components:
           enum:
             - measured
             - not_reported
+            - unreadable
         sessions:
           type: integer
         tokens:
@@ -48319,6 +48729,50 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/UiQuotaAccountItem'
+        unread:
+          description: 'Unread names the parts that could not be read. The list of codes can grow: ignore one you do not know.'
+          type: array
+          items:
+            type: string
+            enum:
+              - account_aliases
+              - account_choices
+              - account_usage
+              - agent_identities
+              - auto_handoff_count
+              - awaiting_human
+              - confirmed_roots
+              - cycle_volumes
+              - ended_sessions
+              - handoffs
+              - human_wakeup
+              - ignored_repositories
+              - installations
+              - last_messages
+              - launch_threads
+              - machine_choices
+              - machine_load
+              - machine_tokens
+              - measured_since
+              - merge_targets
+              - message_counts
+              - open_sessions
+              - quota_history
+              - quotas
+              - repo_colors
+              - session_actions
+              - session_launches
+              - session_lineage
+              - session_threads
+              - subscriptions
+              - successor_presence
+              - takeovers
+              - thread_links
+              - thread_projects
+              - thread_sheet
+              - thread_subjects
+              - token_activity
+              - tool_accounts
     UiRecentDelivery:
       description: recentDelivery tells that a session of the viewer received a thread up to a message.
       type: object
@@ -49336,22 +49790,40 @@ components:
             enum:
               - account_aliases
               - account_choices
+              - account_usage
               - agent_identities
               - auto_handoff_count
               - awaiting_human
               - confirmed_roots
+              - cycle_volumes
+              - ended_sessions
+              - handoffs
               - human_wakeup
               - ignored_repositories
               - installations
+              - last_messages
+              - launch_threads
               - machine_choices
               - machine_load
               - machine_tokens
+              - measured_since
               - merge_targets
+              - message_counts
               - open_sessions
+              - quota_history
               - quotas
+              - repo_colors
+              - session_actions
+              - session_launches
+              - session_lineage
+              - session_threads
+              - subscriptions
               - successor_presence
+              - takeovers
+              - thread_links
               - thread_projects
               - thread_sheet
+              - thread_subjects
               - token_activity
               - tool_accounts
     UiThreadUnpinnedJSON:

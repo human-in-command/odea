@@ -48,6 +48,8 @@ type AccountUsageSummary struct {
 type OwnerAccountUsageSummary struct {
 	ByAccount  map[int64]AccountUsageSummary
 	ByProvider map[string]AccountUsageSummary
+	// Unreadable says the summary could not be read: its zeros mean nothing.
+	Unreadable bool
 }
 
 // AuthSessionUser carries the minimal user attributes needed by UI boot handlers.

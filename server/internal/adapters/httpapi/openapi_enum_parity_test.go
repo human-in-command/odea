@@ -3,8 +3,10 @@ package httpapi
 import (
 	"os"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
+	"strings"
 	"testing"
 
 	yaml "go.yaml.in/yaml/v3"
@@ -97,7 +99,7 @@ func isSubset(sub, of map[string]bool) bool {
 // Every state list in OpenAPI now has a named type in domain.
 
 // enumParity binds one OpenAPI property name to the closed lists that may fill it.
-// exact: every enum of the property carries exactly the single list. Otherwise the
+// exact: every enum of the property carries exactly one of the lists. Otherwise the
 // property name is shared by several lists (`state`), and each enum must fit inside
 // at least one of them.
 type enumParity struct {
@@ -123,6 +125,8 @@ func TestOpenAPIEnumParity(t *testing.T) {
 	if err := yaml.Unmarshal(raw, &doc); err != nil {
 		t.Fatalf("parse openapi.v3.yaml: %v", err)
 	}
+	// The screens' counters can also say they could not be read.
+	screenMeasures := valuesOf([]domain.UIMeasureState{domain.UIMeasureMeasured, domain.UIMeasureNotReported, domain.UIMeasureUnreadable})
 	cases := []enumParity{
 		{property: "billing_tier", exact: true, minEnums: 3, lists: []map[string]bool{valuesOf(domain.AllBillingTiers())}},
 		{property: "closed_reason", exact: true, minEnums: 3, lists: []map[string]bool{valuesOf(domain.AllThreadClosedReasons())}},
@@ -157,8 +161,8 @@ func TestOpenAPIEnumParity(t *testing.T) {
 			valuesOf(domain.AllEffortLevels()),
 		}},
 		{property: "window", exact: true, minEnums: 1, lists: []map[string]bool{valuesOf(domain.AllUsageWindowNames())}},
-		{property: "cache_write_measure", exact: true, minEnums: 5, lists: []map[string]bool{valuesOf(apiv3.AllMeasureStates())}},
-		{property: "requests_measure", exact: true, minEnums: 6, lists: []map[string]bool{valuesOf(apiv3.AllMeasureStates())}},
+		{property: "cache_write_measure", exact: true, minEnums: 5, lists: []map[string]bool{valuesOf(apiv3.AllMeasureStates()), screenMeasures}},
+		{property: "requests_measure", exact: true, minEnums: 6, lists: []map[string]bool{valuesOf(apiv3.AllMeasureStates()), screenMeasures}},
 		{property: "reliability", exact: true, minEnums: 3, lists: []map[string]bool{valuesOf(apiv3.AllQuotaReliabilities())}},
 		{property: "mode", minEnums: 1, lists: []map[string]bool{
 			valuesOf(domain.AllSessionEndModes()),
@@ -214,8 +218,8 @@ func TestOpenAPIEnumParity(t *testing.T) {
 		}
 		for i, got := range enums {
 			if c.exact {
-				if want := c.lists[0]; !isSubset(got, want) || !isSubset(want, got) {
-					t.Errorf("%s enum #%d = %v, want exactly %v", c.property, i, sortedKeys(got), sortedKeys(want))
+				if !slices.ContainsFunc(c.lists, func(want map[string]bool) bool { return isSubset(got, want) && isSubset(want, got) }) {
+					t.Errorf("%s enum #%d = %v, want exactly one of %v", c.property, i, sortedKeys(got), c.lists)
 				}
 				continue
 			}
@@ -371,5 +375,60 @@ func TestOpenAPIWakeupBodyMaxLength(t *testing.T) {
 	}
 	if got != domain.MaxWakeupBodyLen {
 		t.Fatalf("SetBody.body.maxLength = %d, want %d (domain.MaxWakeupBodyLen)", got, domain.MaxWakeupBodyLen)
+	}
+}
+
+// MeasureState is a closed list of the public contract (ADR 0002): only the
+// screens' routes may serve the state they add to it.
+func TestPublicRoutesKeepTheClosedMeasureStates(t *testing.T) {
+	t.Parallel()
+	raw, err := os.ReadFile("../../../api/openapi.v3.yaml")
+	if err != nil {
+		t.Fatalf("read openapi.v3.yaml: %v", err)
+	}
+	var doc struct {
+		Paths      map[string]yaml.Node `yaml:"paths"`
+		Components struct {
+			Schemas map[string]yaml.Node `yaml:"schemas"`
+		} `yaml:"components"`
+	}
+	if err := yaml.Unmarshal(raw, &doc); err != nil {
+		t.Fatalf("parse openapi.v3.yaml: %v", err)
+	}
+	var queue []yaml.Node
+	for path, node := range doc.Paths {
+		if !strings.Contains(path, "/ui/") && !strings.Contains(path, "/connector/") {
+			queue = append(queue, node)
+		}
+	}
+	ref := regexp.MustCompile(`#/components/schemas/([A-Za-z0-9_.]+)`)
+	seen := map[string]bool{}
+	checked := 0
+	for len(queue) > 0 {
+		node := queue[0]
+		queue = queue[1:]
+		for _, property := range []string{"cache_write_measure", "requests_measure", "calls_measure", "calls_measure_24h", "calls_measure_7d"} {
+			var enums []map[string]bool
+			openAPIEnumsOf(&node, property, &enums)
+			for _, got := range enums {
+				checked++
+				if !isSubset(got, valuesOf(apiv3.AllMeasureStates())) {
+					t.Errorf("a public route carries %s = %v", property, sortedKeys(got))
+				}
+			}
+		}
+		text, err := yaml.Marshal(&node)
+		if err != nil {
+			t.Fatalf("marshal schema: %v", err)
+		}
+		for _, m := range ref.FindAllStringSubmatch(string(text), -1) {
+			if next, ok := doc.Components.Schemas[m[1]]; ok && !seen[m[1]] {
+				seen[m[1]] = true
+				queue = append(queue, next)
+			}
+		}
+	}
+	if checked == 0 {
+		t.Fatal("no measure found on the public routes: the walk is broken")
 	}
 }

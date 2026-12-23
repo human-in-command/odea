@@ -18,6 +18,7 @@ import { formatHourMinute, formatInteger, formatPercent, formatShortDayTime, for
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { t as tr } from '../i18n/i18n.js';
 import { ago, h } from '../core/core.js';
+import { unreadSentence } from '../core/unread-pure.js';
 import { modelPill } from '../participants/model-pure.js';
 import { toolDisplayName } from '../core/tools.js';
 import { toolIcon } from '../machines/tool-icons.js';
@@ -27,6 +28,7 @@ import {
   measureFieldValue,
   originLabel,
   sessionPrimaryTitle,
+  hasSessionDetail,
 } from './usage-explore-pure.js';
 import {
   EXPLORE_SESSIONS_PAGE_SIZE,
@@ -196,8 +198,10 @@ function renderSessionDrawer(session, entry) {
   const loadingNode = (!minutesNode && entry && entry.status === 'loading')
     ? h('p', { class: 'ue-sub ue-detail-loading', text: tr('usage_explore.minutes_loading') })
     : null;
+  const unread = unreadSentence(entry?.data?.unread);
+  const unreadNode = unread ? h('div', { class: 'error-line', role: 'status', text: unread }) : null;
 
-  if (!quotaNode && !lineageNode && !minutesNode && !loadingNode) return null;
+  if (!quotaNode && !lineageNode && !minutesNode && !loadingNode && !unreadNode) return null;
 
   return h('div', { class: 'ue-sess-drawer' },
     session.thread_id ? h('div', { class: 'ue-drawer-thread' },
@@ -208,6 +212,7 @@ function renderSessionDrawer(session, entry) {
           ? `#${session.thread_id} ${session.thread_subject}`
           : tp('usage_explore.session_thread_link', { id: session.thread_id }),
       })) : null,
+    unreadNode,
     quotaNode,
     lineageNode,
     minutesNode || loadingNode);
@@ -226,11 +231,7 @@ function renderSessionDrawer(session, entry) {
 function renderSessionRow(s, activeMetric, isExpanded, detailEntry, minuteFetchSupported, onToggleExpand) {
   const title = sessionPrimaryTitle(s);
   const hasLineage = Array.isArray(s.lineage) && s.lineage.length > 0;
-  const hasLoadedDetail = Boolean(
-    detailEntry && detailEntry.data &&
-    ((Array.isArray(detailEntry.data.lineage) && detailEntry.data.lineage.length > 0) ||
-      (Array.isArray(detailEntry.data.minutes) && detailEntry.data.minutes.length > 0)),
-  );
+  const hasLoadedDetail = hasSessionDetail(detailEntry?.data);
   const hasQuotaEncart = buildSessionQuotaModel(s.quota_share_pct, s.quota_error_margin_pct, s.billing_tier) !== null;
   const canExpand = hasLineage || hasLoadedDetail || hasQuotaEncart
     || (minuteFetchSupported && (!detailEntry || detailEntry.status !== 'unavailable'));

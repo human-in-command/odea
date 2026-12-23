@@ -45,6 +45,7 @@ function entryAccounts(item) {
  */
 export function volumeLine(usage, { sessions = false } = {}) {
   if (!usage || typeof usage !== 'object') return null;
+  if (usage.unreadable) return tp('unread.value');
   const tokens = Number(usage.tokens) || 0;
   const requests = Number(usage.requests) || 0;
   const sess = Number(usage.sessions) || 0;

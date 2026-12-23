@@ -47,6 +47,8 @@
  * @property {number|null} [requests]
  * @property {number|null} [sessions]
  * @property {number[]} [daily]
+ * @property {string} [requests_measure] `unreadable`: the figures could not be read
+ * @property {boolean} [unreadable] the sum holds a bucket that could not be read: it has no figure
  */
 
 /**

@@ -2,6 +2,7 @@ package session
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	sessionports "odea/server/internal/ports/session"
 	"strconv"
@@ -81,12 +82,18 @@ func (h *Handler) handlePulseParity(w http.ResponseWriter, r *http.Request) {
 	machOrder := make([]string, 0)
 	trees := make([]apiv3.PulsePersonTree, 0)
 
+	var unreadParts []apiv3.UnreadPart
 	if h.deps.Sessions != nil {
-		if snap, err := h.deps.Sessions.GetPulseSnapshot(r.Context(), actor.PlatformAdmin, actor.UserID); err == nil {
-			var built pulseBuiltState
-			items, byMachine, machOrder, built = h.assemblePulseItems(r.Context(), actor, contextMode, machineFilter, agentFilter, now, snap)
-			trees = h.assemblePulseTrees(r.Context(), actor, scope, projectFilter, snap, built)
+		snap, err := h.deps.Sessions.GetPulseSnapshot(r.Context(), actor.PlatformAdmin, actor.UserID)
+		if err != nil {
+			httpx.WriteError(w, r, h.deps.Logger, fmt.Errorf("read the pulse: %w", err))
+			return
 		}
+		var built pulseBuiltState
+		items, byMachine, machOrder, built = h.assemblePulseItems(r.Context(), actor, contextMode, machineFilter, agentFilter, now, snap)
+		unread := sessionapp.NewUnreadParts(h.deps.Logger)
+		trees = h.assemblePulseTrees(r.Context(), actor, scope, projectFilter, snap, built, unread)
+		unreadParts = append(snap.Unread, unread.List()...)
 	}
 
 	total := len(items)
@@ -110,6 +117,7 @@ func (h *Handler) handlePulseParity(w http.ResponseWriter, r *http.Request) {
 		WindowS:        45,
 		ExpireAfterH:   720,
 		SessionsByType: pulseSessionsByTypeJSON{ZCode: pulseZCodeSessionLimitsJSON{InactiveAfterMin: 60.0, ExpireAfterH: 720.0}},
+		Unread:         unreadParts,
 	})
 }
 func parsePulseLimit(raw string) int {

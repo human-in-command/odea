@@ -8,6 +8,7 @@ import (
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	sessionports "odea/server/internal/ports/session"
+	"odea/shared/apiv3"
 )
 
 // UISessionsActionRef describes an open session action (compaction, end, or effort).
@@ -40,6 +41,8 @@ type UISessionsSnapshot struct {
 	TakeoverOfBySess      map[int64]UISessionsTakeoverRef
 	SpawnedByAgora        map[int64]bool
 	RequestedLevels       map[int64]string
+	// Unread names the secondary reads that failed.
+	Unread []apiv3.UnreadPart
 }
 
 // GetUISessionsSnapshot loads visible sessions for ownerUserID and batch-loads
@@ -70,25 +73,27 @@ func (s *Service) GetUISessionsSnapshot(ctx context.Context, ownerUserID int64) 
 	snap.MachineIDs = machineIDs
 	applyUISessionGoldenSpawns(&snap)
 
+	unread := shared.NewUnreadParts(nil)
 	if len(agentIDs) > 0 {
-		if parts, err := s.stores.UIList.ListAgentThreadParticipations(ctx, agentIDs); err == nil {
+		if parts, err := s.stores.UIList.ListAgentThreadParticipations(ctx, agentIDs); unread.Read(ctx, apiv3.UnreadPartSessionThreads, err) {
 			for _, pr := range parts {
 				snap.PartsByAgent[pr.AgentID] = append(snap.PartsByAgent[pr.AgentID], pr)
 			}
 		}
 	}
-	if lastMsgs, err := s.stores.UIList.ListUISessionLastMessages(ctx, sessionIDs); err == nil && lastMsgs != nil {
+	if lastMsgs, err := s.stores.UIList.ListUISessionLastMessages(ctx, sessionIDs); unread.Read(ctx, apiv3.UnreadPartLastMessages, err) && lastMsgs != nil {
 		snap.LastMsgBySession = lastMsgs
 	}
-	if actions, err := s.stores.UIList.ListUISessionActions(ctx, sessionIDs, legacySpawnIDs); err == nil {
+	if actions, err := s.stores.UIList.ListUISessionActions(ctx, sessionIDs, legacySpawnIDs); unread.Read(ctx, apiv3.UnreadPartSessionActions, err) {
 		applyUISessionActions(&snap, actions, legacySpawnIDs)
 	}
-	if takeovers, err := s.stores.UIList.ListSessionTakeoverSources(ctx, sessionIDs); err == nil {
+	if takeovers, err := s.stores.UIList.ListSessionTakeoverSources(ctx, sessionIDs); unread.Read(ctx, apiv3.UnreadPartTakeovers, err) {
 		applySessionTakeovers(&snap, takeovers)
 	}
-	if installs, err := s.stores.UIList.ListUIInstallations(ctx, machineIDs); err == nil {
+	if installs, err := s.stores.UIList.ListUIInstallations(ctx, machineIDs); unread.Read(ctx, apiv3.UnreadPartInstallations, err) {
 		applyUIInstallations(&snap, installs)
 	}
+	snap.Unread = unread.List()
 	return snap, nil
 }
 
