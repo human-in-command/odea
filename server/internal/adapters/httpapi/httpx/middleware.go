@@ -204,6 +204,7 @@ func ObservabilityMiddleware(logger *slog.Logger, metrics *Metrics, telemetry *U
 				refusalCode = extractRefusalCodeFromBody(tracker.errBuf.Bytes())
 			}
 			metrics.Observe(r.Method, route, r.URL.Path, tracker.status, dur)
+			metrics.CountSessionSecretRefusal(refusalCode)
 			telemetry.RecordHTTP(r.Method, route, r.URL.Path, tracker.status, dur)
 			functional.Observe(r.Method, pattern, r.URL.Path, tracker.status, refusalCode, dur)
 
@@ -300,6 +301,7 @@ func ReadInterfaceCookie(r *http.Request) string {
 type AuthCredentials struct {
 	MachineToken    domain.RedactedString
 	SessionRef      string
+	SessionSecret   domain.RedactedString
 	InterfaceCookie domain.RedactedString
 	HasInterfaceHdr bool
 	GatewayToken    domain.RedactedString
@@ -310,6 +312,7 @@ type AuthCredentials struct {
 func ExtractCredentials(r *http.Request) AuthCredentials {
 	machineToken := r.Header.Get("X-Odea-Token")
 	sessionRef := r.Header.Get("X-Odea-Session")
+	sessionSecret := r.Header.Get(apiv3.SessionSecretHeader)
 	gatewayToken := r.Header.Get("X-Odea-Gateway")
 	hasInterfaceHdr := strings.TrimSpace(r.Header.Get("X-Odea-Interface")) == "1"
 	// Browser EventSource cannot attach custom headers; allow cookie-only auth on
@@ -323,6 +326,7 @@ func ExtractCredentials(r *http.Request) AuthCredentials {
 	return AuthCredentials{
 		MachineToken:    domain.RedactedString(machineToken),
 		SessionRef:      sessionRef,
+		SessionSecret:   domain.RedactedString(sessionSecret),
 		InterfaceCookie: domain.RedactedString(cookieVal),
 		HasInterfaceHdr: hasInterfaceHdr,
 		GatewayToken:    domain.RedactedString(gatewayToken),

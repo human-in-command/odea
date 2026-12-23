@@ -250,7 +250,7 @@ func authenticate(authSvc *authapp.Service, logger *slog.Logger) func(http.Handl
 }
 
 func serviceCredentials(c httpx.AuthCredentials) authports.AuthCredentials {
-	return authports.NewAuthCredentials(string(c.MachineToken), c.SessionRef, string(c.InterfaceCookie),
+	return authports.NewAuthCredentials(string(c.MachineToken), c.SessionRef, c.SessionSecret, string(c.InterfaceCookie),
 		c.HasInterfaceHdr, string(c.GatewayToken), c.RemoteIP, c.UserAgent)
 }
 

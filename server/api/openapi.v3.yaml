@@ -17263,7 +17263,12 @@ components:
       type: apiKey
       in: header
       name: X-Odea-Session
-      description: Active agent session identifier or code.
+      description: Active agent session identifier or code. A session declared with a session_secret also sends it in X-Odea-Session-Secret.
+    SessionSecretHeader:
+      type: apiKey
+      in: header
+      name: X-Odea-Session-Secret
+      description: Secret of a protected session, sent with X-Odea-Session. Required only for a session declared with a session_secret; otherwise not needed.
     InterfaceCookie:
       type: apiKey
       in: cookie

@@ -323,6 +323,10 @@ func (s *Service) attachResolvedSession(ctx context.Context, creds authports.Aut
 			"Declare a new session before making requests.",
 		)
 	}
+	// Before the refresh below: a refused call is not an activity of the session.
+	if err := checkSessionPresentation(sessDetail, creds); err != nil {
+		return domain.Actor{}, err
+	}
 	// Best-effort debounced last_seen_at refresh so active sessions do not silently expire.
 	if s.shouldTouchSession(sessDetail.ID, sessDetail.LastSeenAt, now) {
 		_ = s.stores.SessionsLookup.TouchSession(ctx, sessDetail.ID, now)

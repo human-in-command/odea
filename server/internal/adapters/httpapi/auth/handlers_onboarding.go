@@ -378,7 +378,7 @@ const otherMachines = "other machines"
 
 func extractCredentials(r *http.Request) authports.AuthCredentials {
 	c := httpx.ExtractCredentials(r)
-	return authports.NewAuthCredentials(string(c.MachineToken), c.SessionRef, string(c.InterfaceCookie),
+	return authports.NewAuthCredentials(string(c.MachineToken), c.SessionRef, c.SessionSecret, string(c.InterfaceCookie),
 		c.HasInterfaceHdr, string(c.GatewayToken), c.RemoteIP, c.UserAgent)
 }
 
