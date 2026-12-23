@@ -85,16 +85,5 @@
   "network/network-waves-pure.js": 2,
   "network/network-waves.js": 24,
   "network/network-zone.js": 10,
-  "network/network.js": 60,
-  "people/people-members.js": 35,
-  "people/people-pure.js": 1,
-  "people/people-ui.js": 31,
-  "people/people.js": 67,
-  "projects/repositories-cards.js": 30,
-  "projects/repositories-catalog.js": 20,
-  "projects/repositories-forms.js": 21,
-  "projects/repositories-governance.js": 5,
-  "projects/repositories-pure.js": 72,
-  "projects/repositories-shared.js": 7,
-  "projects/repositories.js": 98
+  "network/network.js": 60
 }

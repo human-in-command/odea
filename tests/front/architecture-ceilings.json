@@ -219,7 +219,6 @@
     "js/participants/participants.js": 12,
     "js/participants/spawn-refusal-pure.js": 9,
     "js/people/people-members.js": 1,
-    "js/people/people-ui.js": 1,
     "js/people/people.js": 1,
     "js/plans/account-quota-pure.js": 2,
     "js/plans/levels-cascade-pure.js": 1,
@@ -293,12 +292,6 @@
   "max_function_lines": {
     "documents/all-documents.js": 508,
     "documents/documents-screen-views.js": 147,
-    "documents/documents-screen.js": 236,
-    "people/people-ui.js": 125,
-    "people/people.js": 143,
-    "projects/repositories-cards.js": 308,
-    "projects/repositories-catalog.js": 392,
-    "projects/repositories-forms.js": 369,
-    "projects/repositories-governance.js": 278
+    "documents/documents-screen.js": 236
   }
 }

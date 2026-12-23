@@ -8,7 +8,8 @@
  *
  * Visual primitives live in repositories-shared.js; catalog grid & drawers live in
  * repositories-catalog.js; read-only & presence detail cards live in repositories-cards.js;
- * mandate & services live in repositories-governance.js; sheet edit, history, keys, and
+ * mandate & services live in repositories-governance.js; space and compliance pills live
+ * in repositories-tags.js; sheet edit, history, keys, and
  * creation forms live in repositories-forms.js.
  *
  * Native ES module, no build tool; entry point and loading rules: app.js.
@@ -16,19 +17,18 @@
 
 import { $, api, clear, errorBox, h } from '../core/core.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
-import { spacePills, nextProjectSpaces, contextLabels, projectSpaceLabel, unfilteredPath } from '../core/context-filter-pure.js';
-import { currentSpaces, refreshSpaces } from '../core/context-filter.js';
+import { unfilteredPath } from '../core/context-filter-pure.js';
+import { refreshSpaces } from '../core/context-filter.js';
 import {
   cardHeading,
   cardMachines,
   filterCounts,
   formatActivitySummary,
   mergeWhoHandlesResults,
-  placeRepositories,
   projectLaunchPrefill,
   repoBadges,
-  sheetlessId,
 } from './repositories-pure.js';
+import { placeRepositories, sheetlessId } from './repositories-machines-pure.js';
 import { readServices } from './repositories-services-pure.js';
 import { openNewThread } from '../participants/participants.js';
 import { badgeLabel, pill, renderHostChip, renderMandatePill } from './repositories-shared.js';
@@ -37,29 +37,53 @@ import { createRepositoriesCards } from './repositories-cards.js';
 import { createRepositoriesGovernance } from './repositories-governance.js';
 import { createRepositoriesAutoAnswers } from './repositories-auto-answers.js';
 import { createRepositoriesForms } from './repositories-forms.js';
+import { createRepositoriesTags } from './repositories-tags.js';
 
+/** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
+/** @typedef {import('./repositories-pure.js').ProjectView} ProjectView */
+/** @typedef {import('./repositories-pure.js').SheetlessRepository} SheetlessRepository */
+/** @typedef {ProjectView & {_match?: import('./repositories-pure.js').WhoHandlesMatch}} ProjectRow */
+/** @typedef {ReturnType<typeof import('./repositories-pure.js').projectsTarget>} Target */
+/** @typedef {typeof viewCtx} RepositoriesCtx the controller the sub-modules are bound to */
+
+/** @type {Reply<'GET /api/v3/ui/projects'> | null} */
 let overview = null;          // last GET /api/v3/ui/projects
+/** @type {number | null} */
 let selectedId = null;        // currently selected repository id
+/** @type {ProjectView | null} */
 let detail = null;            // last GET /api/v3/ui/projects/{id}
 let activeFilter = 'all';     // all | active | to_review | stale | archived
 let searchQuery = '';
 let mode = 'view';            // view | edit | history | keys | create
+/** @type {number | null} */
 let previewVersion = null;    // selected historical version number in history mode
 let showAliases = false;      // forge aliases drawer open
 let showSpaces = false;       // spaces manager drawer open
+/** @type {import('../core/context-filter-pure.js').ContextSpace[]} */
 let spacesList = [];          // last GET /api/v3/ui/spaces
+/** @type {string | null} */
 let renamingSpaceKey = null;  // space key currently being renamed inline
+/** @type {{key: string, label?: string, why: string} | null} */
 let pendingDeleteSpace = null; // { key, label, why } after 409 space_in_use
+/** @type {{ok: boolean, issues?: import('../../../tests/front/types/api.generated.js').Apiv3PreflightIssue[] | null} | null} */
 let preflightResult = null;   // { ok, issues } or null
+/** @type {{text: string, tone: string} | null} */
 let feedbackMsg = null;       // { text, tone } or null
+/** @type {Reply<'GET /api/v3/machines'> | null} */
 let machinesOverview = null;  // last GET /api/v3/machines: what each machine declares
+/** @type {SheetlessRepository[]} */
 let sheetless = [];           // the declared repositories no project claims
+/** @type {string | null} */
 let selectedKey = null;       // currently selected project without a sheet ("machine|key")
+/** @type {Target} */
 let target = null;            // what the address asks to open, until the next read
 let targetPending = false;    // true when askProject() was invoked for a route navigation
+/** @type {SheetlessRepository | null} */
 let createDraft = null;       // where the creation form starts (a project without a sheet)
 let whoHandlesQuery = '';     // topic last answered by GET /api/v3/projects/who-handles
+/** @type {Reply<'GET /api/v3/projects/who-handles'> | null} */
 let whoHandlesData = null;    // last { topic, results, hint } response
+/** @type {ReturnType<typeof setTimeout> | null} */
 let whoHandlesTimer = null;   // debounce timer handle
 let whoHandlesSeq = 0;        // monotonic request counter to ignore stale responses
 /** @type {import('../../../tests/front/types/api.generated.js').ServiceItemJSON[]|null} null: not read */
@@ -69,16 +93,22 @@ let showMandateForm = false;  // inline mandate grant/edit form open
 /**
  * What the address of the screen asks to open (`projectsTarget`): applied at the
  * next read.
+ * @param {Target} wanted
  */
 export function askProject(wanted) {
   target = wanted;
   targetPending = true;
 }
 
+/**
+ * @param {string} text
+ * @param {string} [tone]
+ */
 function setFeedback(text, tone = 'ok') {
   feedbackMsg = text ? { text, tone } : null;
 }
 
+/** @param {import('../core/core-pure.js').ReadOptions} [opts] */
 export async function loadRepositories(opts) {
   const root = $('#view-depots');
   if (!root) return;
@@ -89,9 +119,10 @@ export async function loadRepositories(opts) {
     // Without the machines (unreadable, or nothing declared yet), the sheet shows the
     // presences alone: nothing to approve is drawn.
     [directory, machines, spacesRes] = await Promise.all([
-      api('GET', '/api/v3/ui/projects', undefined, opts),
+      /** @type {Promise<Reply<'GET /api/v3/ui/projects'>>} */ (api('GET', '/api/v3/ui/projects', undefined, opts)),
       api('GET', '/api/v3/machines', undefined, opts).catch(() => null),
-      api('GET', unfilteredPath('/api/v3/ui/spaces'), undefined, opts).catch(() => ({ items: [] })),
+      /** @type {Promise<Reply<'GET /api/v3/ui/spaces'>>} */ (api('GET', unfilteredPath('/api/v3/ui/spaces'), undefined, opts))
+        .catch(() => ({ items: [] })),
     ]);
   } catch (e) {
     clear(root);
@@ -136,10 +167,15 @@ export async function loadRepositories(opts) {
   render();
 }
 
+/**
+ * @param {number} repoId
+ * @param {import('../core/core-pure.js').ReadOptions} [opts]
+ */
 async function refreshDetail(repoId, opts) {
   try {
     const [repoData, services] = await Promise.all([
-      api('GET', unfilteredPath(`/api/v3/ui/projects/${repoId}`), undefined, opts),
+      /** @type {Promise<Reply<'GET /api/v3/ui/projects/{repo_id}'>>} */ (
+        api('GET', unfilteredPath(`/api/v3/ui/projects/${repoId}`), undefined, opts)),
       readServices(/** @type {Promise<import('../../../tests/front/types/api.generated.js').ServicesPayload>} */ (
         api('GET', unfilteredPath(`/api/v3/ui/services?repository_id=${repoId}`), undefined, opts))),
     ]);
@@ -151,6 +187,7 @@ async function refreshDetail(repoId, opts) {
   }
 }
 
+/** @param {number} repoId */
 async function selectRepo(repoId) {
   selectedId = repoId;
   selectedKey = null;
@@ -163,6 +200,7 @@ async function selectRepo(repoId) {
   render();
 }
 
+/** @param {string} id */
 function selectSheetless(id) {
   selectedKey = id;
   selectedId = null;
@@ -196,111 +234,27 @@ const reloadAfterSpacesChange = async () => {
   await loadRepositories();
 };
 
-function renderZdrPill(repo) {
-  if (!repo || repo.client_zdr !== true) return null;
-  return h('span', { class: 'rp-pill rp-zdr-pill', title: tp('repos.client_zdr_tip'), text: tp('repos.client_zdr') });
-}
-
+/** @param {string} query */
 function activeWhoHandlesFor(query) {
   const q = String(query || '').trim();
   if (!q || !whoHandlesData || whoHandlesQuery !== q) return null;
   return whoHandlesData;
 }
 
+/**
+ * @param {ProjectView[]} items
+ * @param {string} filter
+ * @param {string} query
+ * @returns {ProjectRow[]}
+ */
 function visibleRepositories(items, filter, query) {
   return mergeWhoHandlesResults(items, activeWhoHandlesFor(query), filter, query);
 }
 
-// One click on a space pill (or "All") saves the project's spaces on the server.
-async function setContextTags(repo, clickedKey) {
-  const payload = nextProjectSpaces(repo.spaces, repo.all_spaces, clickedKey, spacesList);
-  try {
-    const updated = await api('PUT', `/api/v3/ui/projects/${repo.id}/spaces`, payload);
-    const next = Array.isArray(updated && updated.spaces) ? updated.spaces : [];
-    const nextAll = !!(updated && updated.all_spaces);
-    repo.spaces = next;
-    repo.all_spaces = nextAll;
-    if (detail && detail.id === repo.id) {
-      detail.spaces = next;
-      detail.all_spaces = nextAll;
-    }
-    const inList = overview && Array.isArray(overview.items) && overview.items.find((x) => x.id === repo.id);
-    if (inList) {
-      inList.spaces = next;
-      inList.all_spaces = nextAll;
-    }
-    setFeedback('');
-    render();
-    // Refresh header spaces and local counts from the server without optimistic state.
-    await refreshSpaces();
-    const refreshed = currentSpaces();
-    if (Array.isArray(refreshed) && refreshed.length) {
-      spacesList = refreshed;
-    }
-  } catch (e) {
-    setFeedback((e.body && e.body.why) || e.message, 'bad');
-  }
-  render();
-}
-
-// The controls of a project card or its sheet, in one row: the space pills (+ "All"),
-// then its compliance marks ("Client ZDR", plus "No supervised subscription" on the sheet).
-// Two aria groups on purpose: spaces read as spaces, compliance as compliance.
-function renderContextTags(repo, onSheet = false) {
-  const spaceGroup = h('span', { class: 'rp-ctx-tags', role: 'group', 'aria-label': contextLabels().tag_group },
-    ...spacePills(repo.spaces, repo.all_spaces, spacesList).map((p) => h('button', {
-      class: 'rp-ctx-pill' + (p.on ? ' on' : ''), type: 'button', 'aria-pressed': p.on ? 'true' : 'false',
-      'data-space-key': p.key,
-      onclick: (ev) => { ev.stopPropagation(); setContextTags(repo, p.key); },
-      onkeydown: (ev) => ev.stopPropagation(),
-    }, h('span', { class: 'rp-ctx-check', 'aria-hidden': 'true', text: p.on ? '✓' : '+' }), p.label)));
-  const policy = [renderClientZdrSwitch(repo), onSheet ? renderMarkSwitch(repo, 'no_supervised') : null].filter(Boolean);
-  const policyGroup = policy.length ? h('span', { class: 'rp-policy-tags', role: 'group', 'aria-label': tp('repos.zdr_badge') }, ...policy) : null;
-  return h('span', { class: 'rp-card-controls' }, spaceGroup, policyGroup);
-}
-
-// One click on "Client ZDR" or "No supervised subscription" turns that mark of the project
-// on or off.
-async function setProjectMark(repo, field) {
-  const path = field.replace('_', '-');
-  try {
-    const updated = await api('PUT', `/api/v3/ui/projects/${repo.id}/${path}`, { [field]: repo[field] !== true });
-    const next = updated && updated[field] === true;
-    repo[field] = next;
-    if (detail && detail.id === repo.id) detail[field] = next;
-    const inList = overview && Array.isArray(overview.items) && overview.items.find((x) => x.id === repo.id);
-    if (inList) inList[field] = next;
-    setFeedback('');
-  } catch (e) {
-    setFeedback((e.body && e.body.why) || e.message, 'bad');
-  }
-  render();
-}
-
-function renderMarkSwitch(repo, field) {
-  const on = repo[field] === true;
-  return h('button', {
-    class: 'rp-policy-pill' + (on ? ' on' : ''), type: 'button', 'aria-pressed': on ? 'true' : 'false',
-    title: tp(`repos.${field}_tip`),
-    onclick: (ev) => { ev.stopPropagation(); setProjectMark(repo, field); },
-    onkeydown: (ev) => ev.stopPropagation(),
-  }, h('span', { class: 'rp-policy-check', 'aria-hidden': 'true', text: on ? '✓' : '+' }), tp(`repos.${field}`));
-}
-
-// Not offered on a project that is only personal: it has no client.
-function renderClientZdrSwitch(repo) {
-  const sp = Array.isArray(repo.spaces) ? repo.spaces : [];
-  if (repo.client_zdr !== true && repo.all_spaces !== true && sp.length === 1 && sp[0] === 'personal') return null;
-  return renderMarkSwitch(repo, 'client_zdr');
-}
-
-// The read-only space label of a card header (All, or resolved space labels), in the
-// accent tint (ZDR marks carry the warn tint); nothing when the project carries no space.
-function renderContextLabel(repo) {
-  const text = projectSpaceLabel(repo && repo.spaces, repo && repo.all_spaces, spacesList);
-  return text ? h('span', { class: 'rp-pill rp-ctx-label', title: contextLabels().tag_group, text }) : null;
-}
-
+/**
+ * @param {string} query
+ * @returns {void}
+ */
 function scheduleWhoHandlesSearch(query) {
   if (whoHandlesTimer) {
     clearTimeout(whoHandlesTimer);
@@ -316,7 +270,8 @@ function scheduleWhoHandlesSearch(query) {
   whoHandlesTimer = setTimeout(async () => {
     whoHandlesTimer = null;
     try {
-      const res = await api('GET', `/api/v3/projects/who-handles?topic=${encodeURIComponent(q)}`);
+      const res = await /** @type {Promise<Reply<'GET /api/v3/projects/who-handles'>>} */ (
+        api('GET', `/api/v3/projects/who-handles?topic=${encodeURIComponent(q)}`));
       if (seq !== whoHandlesSeq || String(searchQuery || '').trim() !== q) return;
       whoHandlesQuery = q;
       whoHandlesData = res;
@@ -332,10 +287,20 @@ function scheduleWhoHandlesSearch(query) {
   }, 200);
 }
 
+/** @param {ProjectView} repo */
 function openThreadForProject(repo) {
   const machinesList = (machinesOverview && machinesOverview.machines) || [];
   openNewThread(projectLaunchPrefill(repo, machinesList));
 }
+
+const tags = createRepositoriesTags({
+  overview: () => overview,
+  detail: () => detail,
+  spacesList: () => spacesList,
+  setSpacesList: (spaces) => { spacesList = spaces; },
+  setFeedback,
+  render: () => render(),
+});
 
 const viewCtx = {
   getOverview: () => overview,
@@ -343,28 +308,28 @@ const viewCtx = {
   getSpacesList: () => spacesList,
   getSheetless: () => sheetless,
   getSelectedId: () => selectedId,
-  setSelectedId: (id) => { selectedId = id; },
+  setSelectedId: (/** @type {number} */ id) => { selectedId = id; },
   getSelectedKey: () => selectedKey,
-  setSelectedKey: (k) => { selectedKey = k; },
+  setSelectedKey: (/** @type {string | null} */ k) => { selectedKey = k; },
   getActiveFilter: () => activeFilter,
-  setActiveFilter: (f) => { activeFilter = f; },
+  setActiveFilter: (/** @type {string} */ f) => { activeFilter = f; },
   getSearchQuery: () => searchQuery,
-  setSearchQuery: (q) => { searchQuery = q; },
+  setSearchQuery: (/** @type {string} */ q) => { searchQuery = q; },
   getRenamingSpaceKey: () => renamingSpaceKey,
-  setRenamingSpaceKey: (k) => { renamingSpaceKey = k; },
+  setRenamingSpaceKey: (/** @type {string | null} */ k) => { renamingSpaceKey = k; },
   getPendingDeleteSpace: () => pendingDeleteSpace,
-  setPendingDeleteSpace: (v) => { pendingDeleteSpace = v; },
+  setPendingDeleteSpace: (/** @type {typeof pendingDeleteSpace} */ v) => { pendingDeleteSpace = v; },
   getCreateDraft: () => createDraft,
   getPreviewVersion: () => previewVersion,
-  setPreviewVersion: (v) => { previewVersion = v; },
+  setPreviewVersion: (/** @type {number | null} */ v) => { previewVersion = v; },
   getPreflightResult: () => preflightResult,
-  setPreflightResult: (v) => { preflightResult = v; },
+  setPreflightResult: (/** @type {typeof preflightResult} */ v) => { preflightResult = v; },
   getFeedbackMsg: () => feedbackMsg,
   getRepoServices: () => repoServices,
   getShowMandateForm: () => showMandateForm,
-  setShowMandateForm: (v) => { showMandateForm = v; },
-  setDetail: (d) => { detail = d; },
-  setMode: (m) => { mode = m; },
+  setShowMandateForm: (/** @type {boolean} */ v) => { showMandateForm = v; },
+  setDetail: (/** @type {ProjectView} */ d) => { detail = d; },
+  setMode: (/** @type {string} */ m) => { mode = m; },
   setFeedback,
   activeWhoHandlesFor,
   visibleRepositories,
@@ -375,10 +340,10 @@ const viewCtx = {
   selectRepo,
   selectSheetless,
   openThreadForProject,
-  renderZdrPill,
-  renderContextLabel,
-  renderContextTags,
-  render,
+  renderZdrPill: tags.renderZdrPill,
+  renderContextLabel: tags.renderContextLabel,
+  renderContextTags: tags.renderContextTags,
+  render: () => render(),
 };
 
 const catalog = createRepositoriesCatalog(viewCtx);
@@ -395,6 +360,7 @@ function render() {
   const items = (overview && overview.items) || [];
   // The Work / Personal filter applies on the server: items and summary come filtered.
   const scoped = items;
+  /** @type {Partial<import('../../../tests/front/types/api.generated.js').Apiv3ProjectListSummary>} */
   const summary = (overview && overview.summary) || {};
   const counts = filterCounts(scoped);
   const visible = mergeWhoHandlesResults(scoped, activeWhoHandlesFor(searchQuery), activeFilter, searchQuery);
@@ -487,6 +453,7 @@ function renderMainPane() {
   return h('div', { class: 'rp-detail' }, top, banner, body);
 }
 
+/** @param {ProjectView} repo */
 function renderDetailHeader(repo) {
   const badges = repoBadges(repo);
   const versionsCount = (repo.versions && repo.versions.length) || repo.current_version || 0;
@@ -498,9 +465,9 @@ function renderDetailHeader(repo) {
       h('div', { class: 'rp-detail-sub' },
         h('code', { text: repo.display_name }),
         ...hosts.map((host) => renderHostChip(host.machine, host.online, host.path)),
-        renderContextTags(repo, true),
+        tags.renderContextTags(repo, true),
         renderMandatePill(repo),
-        renderZdrPill(repo),
+        tags.renderZdrPill(repo),
         actText ? pill(actText, (repo.activity && repo.activity.live_sessions > 0) ? 'live' : 'muted') : null,
         ...badges.map((b) => pill(badgeLabel(b.kind), b.tone)),
       ),
@@ -530,7 +497,8 @@ function renderDetailHeader(repo) {
         text: tp('repos.btn_verify'),
         onclick: async () => {
           try {
-            detail = await api('POST', `/api/v3/ui/projects/${repo.id}/verify`, {});
+            detail = await /** @type {Promise<Reply<'POST /api/v3/ui/projects/{repo_id}/verify'>>} */ (
+              api('POST', `/api/v3/ui/projects/${repo.id}/verify`, {}));
             setFeedback(tp('repos.verified_ok'), 'ok');
             await loadRepositories();
           } catch (e) {
@@ -562,7 +530,8 @@ function renderDetailHeader(repo) {
         onclick: async () => {
           const nextStatus = repo.status === 'archived' ? 'active' : 'archived';
           try {
-            detail = await api('PUT', `/api/v3/ui/projects/${repo.id}/status`, { status: nextStatus });
+            detail = await /** @type {Promise<Reply<'PUT /api/v3/ui/projects/{repo_id}/status'>>} */ (
+              api('PUT', `/api/v3/ui/projects/${repo.id}/status`, { status: nextStatus }));
             setFeedback(tp(nextStatus === 'archived' ? 'repos.archived_ok' : 'repos.unarchived_ok'), 'ok');
             await loadRepositories();
           } catch (e) {
@@ -575,6 +544,7 @@ function renderDetailHeader(repo) {
   );
 }
 
+/** @param {ProjectView} repo */
 function renderDetailView(repo) {
   return h('div', { class: 'rp-sections' },
     cards.renderDriftsCard(repo),
