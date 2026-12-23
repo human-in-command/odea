@@ -14,25 +14,36 @@ import (
 // declareSessionBody is the body of POST /api/v3/sessions. It may be printed or
 // encoded whole: the secrets it carries mask themselves.
 type declareSessionBody struct {
-	AgentType      string `json:"agent_type"`
-	Adapter        string `json:"adapter"`
-	Name           string `json:"name"`
-	Repo           string `json:"repo"`
-	Role           string `json:"role"`
-	SessionKey     string `json:"session_key"`
-	WakeMode       string `json:"wake_mode"`
-	PID            *int   `json:"pid"`
-	CWD            string `json:"cwd"`
-	Remote         string `json:"remote"`
-	RepoRoot       string `json:"repo_root"`
-	FolderProof    string `json:"folder_proof"`
-	PathCaseInsens bool   `json:"path_case_insensitive"`
-	Action         *int64 `json:"action"`
-	ActionID       *int64 `json:"action_id"`
-	LaunchActionID *int64 `json:"launch_action_id"`
+	_              struct{} `api:"name=DeclareBody,open"`
+	AgentType      string   `json:"agent_type" api:"null"`
+	Adapter        string   `json:"adapter" api:"null,max=40"`
+	Name           string   `json:"name" api:"null"`
+	Repo           string   `json:"repo" api:"null"`
+	Role           string   `json:"role" api:"null,max=500"`
+	SessionKey     string   `json:"session_key" api:"null,max=200,min=1"`
+	WakeMode       string   `json:"wake_mode" api:"hidden"`
+	PID            *int     `json:"pid" api:"min=1.0"`
+	CWD            string   `json:"cwd" api:"null,max=4096"`
+	Remote         string   `json:"remote" api:"null,max=512"`
+	RepoRoot       string   `json:"repo_root" api:"null,max=1024"`
+	FolderProof    string   `json:"folder_proof" api:"null,max=200"`
+	PathCaseInsens bool     `json:"path_case_insensitive" api:"null"`
+	Action         *int64   `json:"action" api:"min=1.0"`
+	ActionID       *int64   `json:"action_id" api:"hidden"`
+	LaunchActionID *int64   `json:"launch_action_id" api:"hidden"`
 
-	SessionSecret         maskedSecret `json:"session_secret"`
-	PreviousSessionSecret maskedSecret `json:"previous_session_secret"`
+	// Secret that protects the session, 32 random bytes in base64url without padding. The server keeps only its hash and never returns it.
+	SessionSecret maskedSecret `json:"session_secret" api:"writeonly,max=43,min=43,pattern=^[A-Za-z0-9_-]{43}$"`
+	// Secret already known for this session_key. It proves the right to attach to its open session or to resume its last closed one.
+	PreviousSessionSecret maskedSecret `json:"previous_session_secret" api:"writeonly,max=43,min=43,pattern=^[A-Za-z0-9_-]{43}$"`
+
+	_ string                     `api:"unread,name=machine,null"`
+	_ map[string]json.RawMessage `api:"unread,name=system,null"`
+}
+
+// OpenAPIExamples is the example of the document.
+func (declareSessionBody) OpenAPIExamples() string {
+	return `[{"adapter": "api", "agent_type": "claude-code", "repo": "aucun"}]`
 }
 
 // input validates the secrets and returns what the application needs. Only
@@ -85,6 +96,9 @@ func (b declareSessionBody) launchAction() *int64 {
 type maskedSecret struct {
 	raw *string // nil when the field is absent or null
 }
+
+// OpenAPIRequestType declares what UnmarshalJSON reads.
+func (*maskedSecret) OpenAPIRequestType() string { return "string|null" }
 
 // UnmarshalJSON reads a string or null. Its error never quotes the value.
 func (m *maskedSecret) UnmarshalJSON(data []byte) error {
