@@ -1,7 +1,8 @@
 /*
  * Odea v2 — the user's interface, network-city-heads.js:
  * the ornaments on top of the columns of the city, drawn only from close, under the pointer
- * and for the chosen session, with a short fade. Owner of `v.headNear` and `v.headLevel`.
+ * and for the chosen session, with a short fade. Owner of `v.headNear`, `v.headLevel` and
+ * `graph.sheetSession`.
  *
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
@@ -9,6 +10,15 @@
 import { headLevel, headNear } from './network-labels-pure.js';
 import { graph } from './network-graph.js';
 import { rendered } from './network-renders.js';
+
+/**
+ * The session whose sheet is open, which keeps its head; null when none is.
+ *
+ * @param {number|null} sid
+ */
+export function keepHead(sid) {
+  /** @type {any} */ (graph).sheetSession = sid;
+}
 
 /**
  * What a column wears on top of itself: everything but its glow, which says it works.
@@ -31,7 +41,8 @@ function ornaments(v) {
 export function dressHead(v, headPx, dt) {
   if (!rendered().city) return;
   const g = /** @type {any} */ (graph);
-  const picked = g.hoverNode === v.n || g.hlNode === v.n;
+  const picked = g.hoverNode === v.n || g.hlNode === v.n
+    || (g.sheetSession != null && v.n.sess?.session_id === g.sheetSession);
   v.headNear = headNear(!!v.headNear, headPx);
   const target = v.headNear || picked ? 1 : 0;
   // a column first seen is dressed as it should be, without a fade
