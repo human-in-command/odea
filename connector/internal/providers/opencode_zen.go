@@ -30,6 +30,7 @@ import (
 	"sync"
 	"time"
 
+	"odea/connector/internal/api"
 	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
@@ -375,7 +376,7 @@ func fetchOpenCodeZenQuota(endpoint, token string) (int, []byte, http.Header, er
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
-	client := &http.Client{Timeout: HTTPTimeout}
+	client := &http.Client{Timeout: HTTPTimeout, CheckRedirect: api.CheckRedirect}
 	resp, err := client.Do(req)
 	if err != nil {
 		return 0, nil, nil, errors.New("OpenCode Zen unreachable")
