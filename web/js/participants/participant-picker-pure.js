@@ -17,14 +17,11 @@ import { launchRefusalText } from './spawn-refusal-pure.js';
 /** @typedef {ServedOffer['repository_details'] extends (infer R)[] | null ? R : never} ServedRepo */
 
 /**
- * A launch offer as the picker reads it. `agora_model`, `model_descriptions`, `roots` and
- * the `to_approve`, `source` and `missing` of a repository are read by the screen but are not
- * sent by the launch routes today: optional until the server or the screen is changed.
- * @typedef {Omit<ServedOffer, 'repository_details'> & { agora_model?: string,
- *   model_descriptions?: Record<string, { rang?: number, rank?: number, benchmark?: string, description?: string,
- *     cost?: string, media?: string }>,
- *   roots?: string[], deprecated?: boolean,
- *   repository_details: (ServedRepo & { to_approve?: boolean, source?: string | null, missing?: boolean })[] | null }} LaunchOffer
+ * A launch offer as the picker reads it: what the launch routes send. The picker used to read
+ * `agora_model`, `model_descriptions`, `roots` and the `to_approve`, `source` and `missing` of a
+ * repository, which those routes never send: it reads them no more (#2086).
+ * @typedef {Omit<ServedOffer, 'repository_details'> & { deprecated?: boolean,
+ *   repository_details: ServedRepo[] | null }} LaunchOffer
  */
 
 /**
@@ -174,7 +171,7 @@ export function launchRequest(list, { offerOf, launchBody, autoRole }) {
     if (r) out.roles[ref] = r;
     if (l.state === 'poste' && l.modelKey) {
       const o = offerOf(l);
-      const m = creationModel(l.model, o ? o.models : undefined, o ? o.agora_model : undefined);
+      const m = creationModel(l.model, o ? o.models : undefined);
       if (m !== null) out.modeles[ref] = m;
     }
     out.entries.push({ line: l.id, ref, role: r });
@@ -197,15 +194,13 @@ export function launchRequest(list, { offerOf, launchBody, autoRole }) {
  * search), then one line per model family, fourteen at most; `reste` counts the others.
  * @param {Partial<LaunchOffer>} offer
  * @param {{ id: string }[]} catalog `modelCatalog` of the offer.
- * @param {string | null} agora The default model of Odea for this tool.
  * @param {string} query
  * @returns {{ lines: ModelOption[], reste: number, total: number }}
  */
-export function modelOptions(offer, catalog, agora, query) {
-  const descriptionMap = offer.model_descriptions || null;
+export function modelOptions(offer, catalog, query) {
   const req = fold(query || '').trim();
   const multiAcc = (offer.accounts || []).length > 1;
-  const groups = /** @type {ModelGroup[]} */ (regroupModelsByBase(catalog, agora, descriptionMap));
+  const groups = /** @type {ModelGroup[]} */ (regroupModelsByBase(catalog));
   const filters = req
     ? groups.filter((g) => [g.libelle, g.base, g.idDefaut, multiAcc ? offerModelSubscription(offer, g.idDefaut) : '',
       g.fiche && g.fiche.benchmark, g.fiche && g.fiche.description, g.fiche && g.fiche.cost]
