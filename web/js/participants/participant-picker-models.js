@@ -268,7 +268,7 @@ export function createModels(ctx) {
     return '';
   }
 
-  const value = () => launchRequest(linesAll(), { offerOf, launchBody, autoRole: draftAutoRole });
+  const value = () => launchRequest(linesAll(), { launchBody, autoRole: draftAutoRole });
 
   /** @type {ModelsApi['modelPicker']} */
   const modelPicker = (l, aria, onChoice) => createModelSelector(

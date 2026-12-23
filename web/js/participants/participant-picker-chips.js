@@ -185,21 +185,11 @@ function exhaustedRequest(ctx, l) {
 }
 
 /** The line of an agent launched at its post: its role in the thread and its model. */
-function postLine(/** @type {PickerContext} */ ctx, /** @type {Line} */ l) {
-  const roleName = /** @type {HTMLInputElement} */ (h('input', {
-    type: 'text', class: 'ppl-add-sel cp-role', maxlength: 60,
-    value: l.role || '', placeholder: tp('cp.launched_role_ph'),
-    'aria-label': tp('cp.launched_role_aria', { ref: l.ref || '' }),
-  }));
-  roleName.addEventListener('input', () => { l.role = roleName.value; ctx.updateSentenceAndFooter(); });
+// An agent at its post: its name only. A role and a model belong to a session being
+// launched; the request to add an agent carries neither, so none is offered here.
+function postLine(/** @type {Line} */ l) {
   const box = /** @type {HTMLElement} */ (h('div', { class: 'fp-line poste' },
-    h('div', { class: 'fp-line-t', text: agentName(l.c || { agent_type: null }) || l.ref }), roleName));
-  if (ctx.opts.modelPerLine) {
-    const selM = ctx.modelPicker(l, tp('cp.launched_model_aria', { ref: l.ref || '' }));
-    l.updateOffer = () => { selM.maj(); };
-    box.appendChild(selM.el);
-    selM.maj();
-  }
+    h('div', { class: 'fp-line-t', text: agentName(l.c || { agent_type: null }) || l.ref })));
   if (l.error) box.appendChild(h('div', { class: 'ppl-err cp-error', role: 'alert', text: l.error }));
   return box;
 }
@@ -228,7 +218,7 @@ export function paintChipsAndDetailed(ctx) {
   lines.forEach((l) => chips.appendChild(chip(ctx, l)));
   clear(detailed);
   for (const l of lines) {
-    if (l.state === 'poste') detailed.appendChild(postLine(ctx, l));
+    if (l.state === 'poste') detailed.appendChild(postLine(l));
     else if (l.state === 'nouvelle' && l.open) detailed.appendChild(newSessionLine(ctx, l));
   }
 }

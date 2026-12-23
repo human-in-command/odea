@@ -33,6 +33,7 @@ import {
 
 /** @typedef {import('./wakeups-pure.js').PanelState} PanelState */
 /** @typedef {import('./wakeups-pure.js').Preset} Preset */
+/** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
 
 const PREVIEW_WAITING_MS = 220;
 
@@ -249,7 +250,9 @@ function previewOf(ctx, summary, t) {
     summary.textContent = '…';
     ctx.timer = setTimeout(async () => {
       try {
-        const rep = await api('POST', `/api/v3/ui/threads/${t.id}/wakeups/preview`, r.payload);
+        // The path holds the thread id, so api() has no route key for it: the answer type is named here.
+        const rep = await /** @type {Promise<Reply<'POST /api/v3/ui/threads/{thread_id}/wakeups/preview'>>} */ (
+          api('POST', `/api/v3/ui/threads/${t.id}/wakeups/preview`, r.payload));
         if (me !== ctx.rank) return;
         summary.className = 'rev-live';
         summary.replaceChildren(
@@ -364,7 +367,9 @@ function submitOf({ ctx, text, tabs, bound, show, putDown }, t) {
     putDown.disabled = true;
     clear(ctx.status);
     try {
-      await api('POST', `/api/v3/ui/threads/${t.id}/wakeups`, r.payload);
+      // The path holds the thread id, so api() has no route key for it: the answer type is named here.
+      await /** @type {Promise<Reply<'POST /api/v3/ui/threads/{thread_id}/wakeups'>>} */ (
+        api('POST', `/api/v3/ui/threads/${t.id}/wakeups`, r.payload));
       text.free.value = '';
       show(false);
     } catch (e) {

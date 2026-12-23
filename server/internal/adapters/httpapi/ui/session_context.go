@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"log/slog"
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	uiapp "odea/server/internal/app/ui"
@@ -19,10 +20,15 @@ func (h *Handler) LoadSessionSpaces(ctx context.Context, userID int64, sessionID
 	if h.deps.UI == nil || userID <= 0 || len(sessionIDs) == 0 {
 		return out
 	}
-	idx := h.LoadProjectIndex(ctx, userID)
+	idx, err := h.LoadProjectIndex(ctx, userID)
+	if err != nil {
+		slog.WarnContext(ctx, "session spaces could not be read", "error", err)
+		return httpx.UnreadableSpaces(sessionIDs)
+	}
 	rows, err := h.deps.UI.ListSessionProjectRows(ctx, sessionIDs)
 	if err != nil {
-		return out
+		slog.WarnContext(ctx, "session spaces could not be read", "error", err)
+		return httpx.UnreadableSpaces(sessionIDs)
 	}
 	return resolveSessionSpacesFromRows(userID, idx, rows)
 }

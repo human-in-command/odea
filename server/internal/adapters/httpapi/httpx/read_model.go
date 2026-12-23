@@ -147,7 +147,7 @@ type ReadModel struct {
 	PresenceTracker  *UserPresenceTracker
 	// LoadContexts and LoadContextsWith derive the context of threads.
 	LoadContexts     func(ctx context.Context, userID int64, threadIDs []int64) map[int64]ThreadContext
-	LoadContextsWith func(ctx context.Context, userID int64, threadIDs []int64, idx *domain.ProjectIndex) map[int64]ThreadContext
+	LoadContextsWith func(ctx context.Context, userID int64, threadIDs []int64, idx *domain.ProjectIndex, idxErr error) map[int64]ThreadContext
 	NameCacheFrom    func(ctx context.Context) PublicNames
 	// DBReady says whether a database backs the instance.
 	DBReady bool

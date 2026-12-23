@@ -86,7 +86,11 @@ func (h *Handler) queryLaunchOffers(ctx context.Context, userID int64) ([]Launch
 	}
 
 	toolDecisions, excludedRepos, confirmedRepos := buildLaunchInventoryFilters(snap.Choices)
-	idx := h.LoadProjectIndex(ctx, userID)
+	idx, err := h.LoadProjectIndex(ctx, userID)
+	if err != nil {
+		// the offers say where a session can start: without the projects, nothing is offered
+		return nil, nil, false, domain.Unavailable(err)
+	}
 	awaitingConsent := make(map[string]bool)
 
 	for _, entry := range snap.Offers {

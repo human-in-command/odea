@@ -36,7 +36,7 @@ func filterOverviewThreads(rawThreads []overviewThread, mode string) (keptThread
 	hiddenThreadIDs = make(map[int64]bool)
 	threads = make([]overviewThread, 0, len(rawThreads))
 	for _, t := range rawThreads {
-		if domain.SpaceSetVisible(domain.SpaceSet{Keys: t.Spaces, AllSpaces: t.AllSpaces}, mode) {
+		if domain.SpaceSetVisible(domain.SpaceSet{Keys: t.Spaces, AllSpaces: t.AllSpaces, Unreadable: t.unreadable}, mode) {
 			keptThreadIDs[t.ID] = true
 			threads = append(threads, t)
 		} else {
@@ -54,7 +54,7 @@ func filterOverviewSessions(rawSessions []OverviewSession, rawThreads []overview
 	sessions = make([]OverviewSession, 0, len(rawSessions))
 	keptCodes = make(map[string]bool)
 	for _, s := range rawSessions {
-		if !domain.SpaceSetVisible(domain.SpaceSet{Keys: s.Spaces, AllSpaces: s.AllSpaces}, mode) {
+		if !domain.SpaceSetVisible(domain.SpaceSet{Keys: s.Spaces, AllSpaces: s.AllSpaces, Unreadable: s.unreadable}, mode) {
 			if !s.IsMine || !slices.Contains(s.Spaces, domain.SpaceKeyDefault) || !sessionInKeptThreads(&s, threadsOfCode, keptThreadIDs) {
 				continue
 			}

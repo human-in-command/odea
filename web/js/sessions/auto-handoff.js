@@ -23,6 +23,7 @@
 
 import { $, api, appendAll, clear, h } from '../core/core.js';
 import { bindDialog } from '../core/dialog.js';
+import { unreadSentence } from '../core/unread-pure.js';
 import { registerPoll } from '../core/poll.js';
 import { t as tr } from '../i18n/i18n.js';
 import { tp } from '../i18n/i18n-pure.js';
@@ -286,8 +287,10 @@ function fillPop(pop, r) {
       'aria-checked': s.choisi ? 'true' : 'false', title: s.defaut ? tp('ra.default_threshold') : null, 'data-defaut': s.defaut ? '1' : null,
       text: s.texte,
       onclick: () => { if (!s.choisi) putDown({ threshold: s.valeur }); } })));
+  const unreadNote = unreadSentence(r.unread);
   appendAll(clear(pop), [
     h('div', { class: 'ra-pop-h' }, h('b', { text: tr('ra.title') }), masterSwitch),
+    unreadNote ? h('div', { class: 'error-line', role: 'status', text: unreadNote }) : null,
     h('div', { class: 'ra-lbl', text: tr('ra.threshold') }),
     choice,
     h('p', { class: 'ra-expl', text: explanation(r) }),

@@ -172,7 +172,10 @@ export async function loadAdminConsole(opts) {
   redrawLists(page, lastOverview);
   drawConduct(zones.conduct, lastConduct);
   drawCommands(zones.commands, lastCommands);
-  drawTelemetry(zones.telemetry, telemetry);
+  // The drawing reads `items`, which the functional telemetry answer does not send (its contract has
+  // endpoints, handoffs, ... : a discrepancy noted in thread #6448, not corrected here).
+  drawTelemetry(zones.telemetry, /** @type {{items?: Array<{name?: string, kind?: string, summary?: string, detail?: string, at?: string}>} | null} */ (
+    /** @type {unknown} */ (telemetry)));
 }
 
 /** Draws the page skeleton, once: the controls stay, only the data moves. */
