@@ -46,6 +46,7 @@ const (
 	ParamCreditSwitch     = "credit_switch"
 	ParamHandoffID        = "handoff_id"
 	ParamLevel            = "level"
+	ParamLevelFallback    = "level_fallback"
 	ParamMachineID        = "machine_id"
 	ParamModel            = "model"
 	ParamRank             = "rank"

@@ -1,7 +1,9 @@
 package apiv3
 
 import (
+	"reflect"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -63,5 +65,24 @@ func TestDecodeActionParametersOfAPreviousServer(t *testing.T) {
 	consent, _ := DecodeActionParameters[ConsentParameters]([]byte(`{"machine_id":4,"tool":"claude-code"}`))
 	if consent != (ConsentParameters{MachineID: 4, Tool: "claude-code"}) {
 		t.Errorf("consent = %+v", consent)
+	}
+}
+
+// Every name a query reads is a JSON name of the struct that writes it.
+func TestParameterNamesAreJSONNames(t *testing.T) {
+	written := map[string]bool{}
+	for _, record := range []any{SpawnParameters{}, TerminateParameters{}} {
+		typ := reflect.TypeOf(record)
+		for i := range typ.NumField() {
+			name, _, _ := strings.Cut(typ.Field(i).Tag.Get("json"), ",")
+			written[name] = true
+		}
+	}
+	for _, name := range []string{ParamBrief, ParamBriefMessageID, ParamChoice, ParamCreditSwitch, ParamHandoffID,
+		ParamLevel, ParamLevelFallback, ParamMachineID, ParamModel, ParamRank, ParamReasoning, ParamRole, ParamSessionID,
+		ParamSessionKey, ParamTeamThread, ParamThreadID, ParamTool, ParamUnavailableCause} {
+		if !written[name] {
+			t.Errorf("%q is not a JSON name of an action's parameters", name)
+		}
 	}
 }

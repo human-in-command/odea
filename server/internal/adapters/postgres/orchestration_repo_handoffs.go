@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 	"time"
 )
 
@@ -334,11 +335,11 @@ func (r *OrchestrationRepo) GetSessionAutoHandoffGuard(ctx context.Context, sess
 		                     length(btrim(COALESCE(s.session_key, ''))) > 0
 		                     AND (
 		                         btrim(COALESCE(la.result->>'session_key', '')) = btrim(s.session_key)
-		                         OR btrim(COALESCE(la.parameters->>'session_key', '')) = btrim(s.session_key)
+		                         OR btrim(COALESCE(la.parameters->>'`+apiv3.ParamSessionKey+`', '')) = btrim(s.session_key)
 		                     )
 		                     AND (
 		                         li.machine_id = ag.machine_id
-		                         OR (la.parameters ? 'machine_id' AND (la.parameters->>'machine_id') ~ '^[0-9]+$' AND (la.parameters->>'machine_id')::bigint = ag.machine_id)
+		                         OR (la.parameters ? '`+apiv3.ParamMachineID+`' AND (la.parameters->>'`+apiv3.ParamMachineID+`') ~ '^[0-9]+$' AND (la.parameters->>'`+apiv3.ParamMachineID+`')::bigint = ag.machine_id)
 		                     )
 		                 )
 		                 OR (

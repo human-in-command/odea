@@ -9,6 +9,7 @@ import (
 
 	"odea/server/internal/domain"
 	orchestrationports "odea/server/internal/ports/orchestration"
+	"odea/shared/apiv3"
 )
 
 var _ orchestrationports.LevelsPanelRepository = (*OrchestrationRepo)(nil)
@@ -104,20 +105,20 @@ func (r *OrchestrationRepo) ListRecentLaunches(ctx context.Context, ownerUserID 
 			LIMIT 4 * $3::int
 		)
 		SELECT l.id, l.at,
-		       COALESCE(NULLIF(s.role, ''), NULLIF(p.role, ''), s.code),
-		       COALESCE(p.level, ''),
-		       COALESCE(NULLIF(p.model, ''), s.model, ''),
-		       COALESCE(NULLIF(p.reasoning, ''), s.reasoning, ''),
-		COALESCE(jsonb_typeof(p.level_fallback) = 'object', FALSE),
+		       COALESCE(NULLIF(s.role, ''), NULLIF(p.`+apiv3.ParamRole+`, ''), s.code),
+		       COALESCE(p.`+apiv3.ParamLevel+`, ''),
+		       COALESCE(NULLIF(p.`+apiv3.ParamModel+`, ''), s.model, ''),
+		       COALESCE(NULLIF(p.`+apiv3.ParamReasoning+`, ''), s.reasoning, ''),
+		COALESCE(jsonb_typeof(p.`+apiv3.ParamLevelFallback+`) = 'object', FALSE),
 		       l.origin_thread_id, s.id
 		FROM latest l
 		CROSS JOIN LATERAL jsonb_to_record(l.parameters) AS p(
-			role text, level text, model text, reasoning text,
-			level_fallback jsonb, handoff_id text)
+			`+apiv3.ParamRole+` text, `+apiv3.ParamLevel+` text, `+apiv3.ParamModel+` text, `+apiv3.ParamReasoning+` text,
+			`+apiv3.ParamLevelFallback+` jsonb, `+apiv3.ParamHandoffID+` text)
 		JOIN sessions s ON s.id = CASE
 			WHEN (l.result->>'session_id') ~ '^[0-9]{1,18}$' THEN (l.result->>'session_id')::bigint
 		END
-		WHERE COALESCE(p.handoff_id, '0') = '0'
+		WHERE COALESCE(p.`+apiv3.ParamHandoffID+`, '0') = '0'
 		ORDER BY l.id DESC
 		LIMIT $3
 	`, ownerUserID, domain.ActionTypeSessionSpawn, limit)

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"github.com/jackc/pgx/v5"
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 	"strings"
 	"time"
 )
@@ -192,12 +193,12 @@ func (r *OrchestrationRepo) PostLaunchBriefMessage(
 	// Reuse an identical brief already posted in this thread by the same requester.
 	var existingMsgID int64
 	dupErr := q.QueryRow(ctx, `
-		SELECT (a.parameters->>'brief_message_id')::bigint
+		SELECT (a.parameters->>'`+apiv3.ParamBriefMessageID+`')::bigint
 		FROM actions a
-		JOIN messages m ON m.id = (a.parameters->>'brief_message_id')::bigint
+		JOIN messages m ON m.id = (a.parameters->>'`+apiv3.ParamBriefMessageID+`')::bigint
 		WHERE a.type = $5
 		  AND a.origin_thread_id = $1
-		  AND a.parameters ? 'brief_message_id'
+		  AND a.parameters ? '`+apiv3.ParamBriefMessageID+`'
 		  AND m.author_agent = $2
 		  AND COALESCE(m.author_session, 0) = COALESCE($3::bigint, 0)
 		  AND m.content = $4

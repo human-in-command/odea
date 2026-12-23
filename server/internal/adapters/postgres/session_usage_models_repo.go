@@ -6,6 +6,7 @@ import (
 
 	"odea/server/internal/domain"
 	sessionports "odea/server/internal/ports/session"
+	"odea/shared/apiv3"
 )
 
 // ListOwnerLaunchChains loads every session linked to one of sessionIDs by a
@@ -66,7 +67,7 @@ func (r *SessionRepo) ListOwnerLaunchChains(
 		                 JOIN actions act ON act.id = h.action_id
 		                WHERE h.session_id = s.id AND h.owner_user_id = $1
 		                  AND h.parameters->>'credit_switch' = 'true'
-		                  AND act.parameters->>'unavailable_cause' = ANY($3::text[])),
+		                  AND act.parameters->>'`+apiv3.ParamUnavailableCause+`' = ANY($3::text[])),
 		       EXISTS (SELECT 1 FROM connector_incidents i
 		                WHERE i.owner_user_id = $1 AND i.session_code = s.code
 		                  AND s.code <> '' AND i.kind = $4)
