@@ -25,7 +25,7 @@ var (
 const askedHumansSQL = `
 	SELECT COALESCE(ha.user_id, hm.owner_user_id) AS user_id, ha.id AS agent_id, ha.name AS name, rs.id AS rank
 	FROM request_statuses rs
-	JOIN agents ha ON ha.id = rs.agent_id AND ha.agent_type IN ('human', 'humain')
+	JOIN agents ha ON ha.id = rs.agent_id AND ha.agent_type = 'human'
 	LEFT JOIN machines hm ON hm.id = ha.machine_id
 	WHERE rs.message_id = m.id AND rs.done_at IS NULL`
 
@@ -388,7 +388,7 @@ func countAutoAnswerFigures(ctx context.Context, q Querier, userID int64, projec
 		       COUNT(*) FILTER (WHERE m.answer_options <> '[0]'::jsonb),
 		       COUNT(*) FILTER (WHERE m.answer_options IS NULL)
 		FROM messages m
-		JOIN agents ha ON ha.id = m.answered_by AND ha.agent_type IN ('human', 'humain')
+		JOIN agents ha ON ha.id = m.answered_by AND ha.agent_type = 'human'
 		LEFT JOIN machines hm ON hm.id = ha.machine_id
 		WHERE COALESCE(ha.user_id, hm.owner_user_id) = $1
 		  AND m.answered_at IS NOT NULL AND m.stakes = 'none' AND m.recommended = 0
