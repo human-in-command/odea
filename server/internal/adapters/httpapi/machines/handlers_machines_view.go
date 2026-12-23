@@ -42,10 +42,7 @@ func (h *Handler) buildMachineOverviewJSON(
 	machIdx **domain.ProjectIndex,
 ) machineOverviewJSON {
 	mr := detail.Machine
-	var machDecl map[string]json.RawMessage
-	if len(mr.Capabilities) > 0 {
-		_ = json.Unmarshal(mr.Capabilities, &machDecl)
-	}
+	machDecl := domain.ReadCapabilitiesObject(mr.Capabilities)
 	roots := detail.ConfirmedRoots
 	if roots == nil {
 		roots = make([]string, 0)
@@ -114,12 +111,11 @@ func (h *Handler) buildMachineOverviewJSON(
 
 // declaredScopes: the ownerless scopes of the machine's last declaration; nil
 // when its connector does not declare them.
-func declaredScopes(machDecl map[string]json.RawMessage) *apiv3.MachineScopes {
-	var scopes *apiv3.MachineScopes
-	if err := json.Unmarshal(machDecl["scopes"], &scopes); err != nil {
+func declaredScopes(machDecl *apiv3.Capabilities) *apiv3.MachineScopes {
+	if machDecl == nil {
 		return nil
 	}
-	return scopes
+	return machDecl.Scopes
 }
 
 func buildMachineInstallationsAndRepos(
@@ -150,15 +146,24 @@ func buildMachineInstallationsAndRepos(
 			}
 		}
 		instState := idx.chosenState(machineID, "tool", inst.Tool)
-		if declMap != nil {
-			if rawSt := httpx.StringFromRawMap(declMap, "state"); rawSt == "absent" {
-				instState = "absent"
-				res.absentTools[inst.Tool] = true
-			}
+		decl := domain.ReadCapabilitiesObject(inst.Capabilities)
+		if decl != nil && strings.TrimSpace(string(decl.State)) == "absent" {
+			instState = "absent"
+			res.absentTools[inst.Tool] = true
 		}
-		lvl, instCapsOut := collectInstallationDecl(inst.Tool, instState, declMap, res.reposByKey)
+		lvl, instCapsOut := collectInstallationDecl(inst.Tool, instState, decl, res.reposByKey)
 		res.instLevelByTool[inst.Tool] = lvl
-		modelDescs := NormalizeInstallationDeclarationModels(declMap, inst.Tool)
+		var modelDescs map[string]modelDescriptionJSON
+		if decl != nil {
+			models, descs := NormalizeInstallationDeclarationModels(decl.Models, inst.Tool)
+			modelDescs = descs
+			// The served declaration carries the models as normalized.
+			if models != nil {
+				declMap["models"] = models
+			}
+		} else {
+			modelDescs = map[string]modelDescriptionJSON{}
+		}
 		res.instsOut = append(res.instsOut, machineInstallationJSON{
 			ID:                inst.ID,
 			Tool:              inst.Tool,
@@ -177,7 +182,7 @@ func buildMachineInstallationsAndRepos(
 			Family:            httpx.ToolFamilyName(inst.Tool),
 			Level:             lvl,
 			Deprecated:        false,
-			MCP:               installationMCPFromDecl(declMap),
+			MCP:               installationMCPFromDecl(decl),
 			LaunchConsent:     domain.ReadCapabilities(inst.Capabilities).LaunchConsent,
 		})
 	}
@@ -206,20 +211,16 @@ func buildMachineInstallationsAndRepos(
 
 func collectInstallationDecl(
 	tool, instState string,
-	declMap map[string]json.RawMessage,
+	decl *apiv3.Capabilities,
 	reposByKey map[string]*overviewRepoAccum,
 ) (int, map[string]httpx.CapabilityEntryJSON) {
 	// Compute level (spawn=4, terminate=2) and collect declared repositories.
 	lvl := 0
 	instCapsOut := make(map[string]httpx.CapabilityEntryJSON)
-	if declMap == nil {
+	if decl == nil {
 		return lvl, instCapsOut
 	}
-	pres := httpx.RawSubMap(declMap, "present")
-	abs := httpx.RawSubMap(declMap, "missing")
-	missingKinds := httpx.RawSubMap(declMap, "missing_kinds")
-	missingCodes := httpx.RawSubMap(declMap, "missing_codes")
-	for cid, rawVal := range pres {
+	for cid, rawVal := range decl.Present {
 		instCapsOut[cid] = httpx.BuildPresentCapabilityEntryFromRaw(cid, rawVal)
 		switch cid {
 		case "odea/host.session.spawn":
@@ -228,35 +229,34 @@ func collectInstallationDecl(
 			lvl += 2
 		}
 	}
-	for cid, whyRaw := range abs {
+	for cid := range decl.Missing {
 		if _, exists := instCapsOut[cid]; !exists {
-			var reason string
-			_ = json.Unmarshal(whyRaw, &reason)
-			kind := httpx.ResolveMissingCapabilityKindFromRaw(cid, reason, missingKinds, missingCodes)
-			instCapsOut[cid] = httpx.MissingCapabilityEntry(string(kind), whyRaw, httpx.CapabilityLevel(cid))
+			instCapsOut[cid] = httpx.DeclaredAbsentEntry(*decl, cid, httpx.CapabilityLevel(cid))
 		}
 	}
 	if instState != "excluded" && instState != "absent" {
-		collectInstallationRepos(tool, declMap, reposByKey)
+		collectInstallationRepos(tool, *decl, reposByKey)
 	}
 	return lvl, instCapsOut
 }
 
-func collectInstallationRepos(tool string, declMap map[string]json.RawMessage, reposByKey map[string]*overviewRepoAccum) {
-	rawDeps := firstInstallationRepoList(declMap)
-	for _, item := range rawDeps {
-		var dm map[string]json.RawMessage
-		if json.Unmarshal(item, &dm) != nil || dm == nil {
-			continue
-		}
-		rawPath := httpx.StringFromRawMap(dm, "path")
+func collectInstallationRepos(tool string, decl apiv3.Capabilities, reposByKey map[string]*overviewRepoAccum) {
+	// The detailed list, when declared, replaces the short one.
+	entries := decl.RepositoriesDetail
+	if entries == nil {
+		entries = decl.Repositories
+	}
+	for _, item := range entries {
+		// An entry written as a bare text is not listed here: its path is empty.
+		repo, _ := apiv3.DecodeStoredRepository(item)
+		rawPath := strings.TrimSpace(repo.Path)
 		key := domain.RepoPathKey(rawPath)
 		if key == "" {
 			continue
 		}
 		acc := reposByKey[key]
 		if acc == nil {
-			rName := httpx.StringFromRawMap(dm, "name")
+			rName := strings.TrimSpace(repo.Name)
 			if rName == "" {
 				rName = httpx.RepoBaseName(key)
 			}
@@ -270,15 +270,6 @@ func collectInstallationRepos(tool string, declMap map[string]json.RawMessage, r
 		}
 		acc.tools[tool] = true
 	}
-}
-
-func firstInstallationRepoList(declMap map[string]json.RawMessage) []json.RawMessage {
-	for _, key := range []string{"repositories_detail", "repositories"} {
-		if list, ok := httpx.RawMessageList(declMap, key); ok {
-			return list
-		}
-	}
-	return nil
 }
 
 func (h *Handler) buildMachineRepositories(
@@ -387,7 +378,7 @@ func sortedMapKeys(m map[string]bool) []string {
 func buildMachineConnectorAndInventory(
 	machineID int64,
 	machineName string,
-	machDecl map[string]json.RawMessage,
+	machDecl *apiv3.Capabilities,
 	accessCut bool,
 	maxMeasuredAt *time.Time,
 	now time.Time,
@@ -399,25 +390,25 @@ func buildMachineConnectorAndInventory(
 		return nil, nil, toConfirmCount
 	}
 
-	co := httpx.RawSubMap(machDecl, "connector")
+	var co apiv3.DeclaredConnector
+	if machDecl.Connector != nil {
+		co = *machDecl.Connector
+	}
 	alive := !accessCut && httpx.ConnectorAlive(maxMeasuredAt, now)
-	contractRaw := machDecl["contract"]
-	declaredAtRaw := machDecl["declared_at"]
 	connectorObj := &machineConnectorJSON{
-		Version:     httpx.StringFromRawMap(co, "version"),
-		Fingerprint: httpx.StringFromRawMap(co, "fingerprint"),
-		Contract:    contractRaw,
-		DeclaredAt:  httpx.DecodeJSONStringPtr(declaredAtRaw),
+		Version:     strings.TrimSpace(co.Version),
+		Fingerprint: strings.TrimSpace(co.Fingerprint),
+		Contract:    machDecl.Contract,
+		DeclaredAt:  machDecl.DeclaredAt,
 		SeenAt:      httpx.NullableTimeStr(maxMeasuredAt),
 		Alive:       alive,
 	}
 
 	var inventoryObj *machineInventoryJSON
-	invRaw := httpx.RawSubMap(machDecl, "inventory")
-	if invRaw != nil {
-		invTools, toolConfirm := buildInventoryToolsJSON(machineID, invRaw, instRes, idx)
-		invRoots, rootConfirm := buildInventoryRootsJSON(machineID, invRaw, idx)
-		invAccounts := buildInventoryAccountsJSON(invRaw)
+	if inv := machDecl.Inventory; inv != nil {
+		invTools, toolConfirm := buildInventoryToolsJSON(machineID, *inv, instRes, idx)
+		invRoots, rootConfirm := buildInventoryRootsJSON(machineID, *inv, idx)
+		invAccounts := buildInventoryAccountsJSON(*inv)
 		toConfirmCount += toolConfirm + rootConfirm
 		inventoryObj = &machineInventoryJSON{
 			Tools:        invTools,
@@ -430,20 +421,19 @@ func buildMachineConnectorAndInventory(
 
 // installationMCPFromDecl reads the `mcp` declaration of an installation, nil
 // when absent or outside the closed lists.
-func installationMCPFromDecl(declMap map[string]json.RawMessage) *apiv3.InstallationMCP {
-	raw, ok := declMap["mcp"]
-	if !ok {
+func installationMCPFromDecl(decl *apiv3.Capabilities) *apiv3.InstallationMCP {
+	if decl == nil || decl.MCP == nil {
 		return nil
 	}
 	var mcp apiv3.InstallationMCP
-	if json.Unmarshal(raw, &mcp) != nil {
+	if json.Unmarshal(decl.MCP, &mcp) != nil {
 		return nil
 	}
 	return mcp.Normalized()
 }
 
 func buildMachineGlobalMCPs(
-	machDecl map[string]json.RawMessage,
+	machDecl *apiv3.Capabilities,
 	insts []machineInstallationJSON,
 	choices map[string]string,
 ) ([]apiv3.MachineGlobalMCP, apiv3.MachineGlobalMCPPolicy) {
@@ -457,11 +447,8 @@ func buildMachineGlobalMCPs(
 		}
 	}
 	var localAllowed *[]string
-	if rawLocal, ok := machDecl["local_allowed_global_mcps"]; ok && string(rawLocal) != "null" {
-		var list []string
-		if json.Unmarshal(rawLocal, &list) == nil {
-			localAllowed = &list
-		}
+	if machDecl != nil {
+		localAllowed = machDecl.LocalAllowedGlobalMCPs
 	}
 	return domain.BuildMachineGlobalMCPView(detectedByTool, choices, localAllowed)
 }

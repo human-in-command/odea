@@ -214,7 +214,7 @@ func ParseSessionCapabilitiesRaw(raw []byte) (present map[string]json.RawMessage
 				present[k] = v
 			}
 		}
-		for k, v := range block.Missing {
+		for k, v := range block.MissingReasons() {
 			if _, exists := missing[k]; !exists {
 				missing[k] = v
 			}
@@ -229,11 +229,10 @@ func extractCapabilityReliability(raw []byte, key string) *string {
 	if !ok || len(entry) == 0 || string(entry) == "null" {
 		return nil
 	}
-	var m map[string]json.RawMessage
-	if json.Unmarshal(entry, &m) == nil && m != nil {
-		if r := StringFromRawMap(m, "reliability"); r != "" {
-			return &r
-		}
+	var declared apiv3.StoredCapability
+	apiv3.DecodeObject(entry, &declared)
+	if r := strings.TrimSpace(declared.Reliability); r != "" {
+		return &r
 	}
 	return nil
 }

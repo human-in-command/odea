@@ -275,6 +275,23 @@ func (s *Service) resolveInstallationLegacyAccountInTx(txCtx context.Context, ac
 	return &id, nil
 }
 
+// declaredModelList is the model list of an incoming declaration, as declared;
+// nil when it has none.
+func declaredModelList(declaration map[string]json.RawMessage) []byte {
+	doc, err := json.Marshal(declaration)
+	if err != nil {
+		return nil
+	}
+	var read struct {
+		Models json.RawMessage `json:"models"`
+	}
+	apiv3.DecodeObject(doc, &read)
+	if string(read.Models) == "null" {
+		return nil
+	}
+	return read.Models
+}
+
 func marshalInstallationCapsWithCredentialState(raw map[string]json.RawMessage, tool string, accID *int64, instAccounts []domain.InstallationAccount) ([]byte, error) {
 	missingCred := accID == nil && len(instAccounts) == 0 && !domain.IsKeylessProvider(domain.ProviderOfTool(tool))
 	if len(raw) == 0 {
@@ -345,10 +362,7 @@ func (s *Service) attachInstallationAccountsInTx(txCtx context.Context, saved do
 		saved.Accounts = nil
 		return saved, nil
 	}
-	var legacyModels []byte
-	if rawModels, ok := item.Capabilities["models"]; ok && len(rawModels) > 0 && string(rawModels) != "null" {
-		legacyModels = rawModels
-	}
+	legacyModels := declaredModelList(item.Capabilities)
 	ia := domain.InstallationAccount{
 		InstallationID: saved.ID,
 		ToolAccountID:  *accID,

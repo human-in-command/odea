@@ -101,12 +101,48 @@ type DeclaredConnector struct {
 	Fingerprint string `json:"fingerprint"`
 }
 
+// StoredAccount is an account entry of a stored inventory. It is not
+// DeclaredAccount: a stored identifier is read as text.
+type StoredAccount struct {
+	Provider         string  `json:"provider"`
+	Label            *string `json:"label"`
+	State            string  `json:"state"`
+	StableIdentifier *string `json:"stable_identifier"`
+}
+
+// StoredCapability is a present capability of a stored document. Modes are
+// forwarded as they were stored.
+type StoredCapability struct {
+	Via         string          `json:"via"`
+	Reliability string          `json:"reliability"`
+	Precision   string          `json:"precision"`
+	Modes       json.RawMessage `json:"modes"`
+}
+
+// StoredModel is a model entry of a stored document that is an object. Default
+// and Window stay raw: absent and null are not the same on the screens.
+type StoredModel struct {
+	ID      string          `json:"id"`
+	Default json.RawMessage `json:"default"`
+	Window  json.RawMessage `json:"window"`
+}
+
 // StoredInventory is the inventory as stored: its entries are read one by one,
 // so that a malformed one does not lose the others.
 type StoredInventory struct {
 	Tools        []json.RawMessage `json:"tools"`
 	Roots        []json.RawMessage `json:"roots"`
 	ToolAccounts []json.RawMessage `json:"tool_accounts"`
+	// Accounts is the older name of ToolAccounts, in documents stored before it.
+	Accounts []json.RawMessage `json:"accounts"`
+}
+
+// AccountEntries returns the account entries under the name the document has.
+func (i StoredInventory) AccountEntries() []json.RawMessage {
+	if i.ToolAccounts != nil {
+		return i.ToolAccounts
+	}
+	return i.Accounts
 }
 
 // AccountMachine is what one machine declared of a tool account. The raw
@@ -124,9 +160,9 @@ type AccountMachine struct {
 type StoredBackoff struct {
 	N      int    `json:"n"`
 	Until  string `json:"until"`
-	Reason string `json:"reason"`
-	Stated bool   `json:"stated"`
-	At     string `json:"at"`
+	Reason string `json:"reason,omitempty"`
+	Stated bool   `json:"stated,omitempty"`
+	At     string `json:"at,omitempty"`
 }
 
 // Capabilities is the stored document. Every field is optional: each column
@@ -134,13 +170,13 @@ type StoredBackoff struct {
 type Capabilities struct {
 	// Declaration block, with the reasons of absence.
 	Present      map[string]json.RawMessage       `json:"present"`
-	Missing      map[string]string                `json:"missing"`
+	Missing      map[string]json.RawMessage       `json:"missing"`
 	MissingKinds map[string]CapabilityAbsenceKind `json:"missing_kinds"`
 	MissingCodes map[string]QuotaReadCode         `json:"missing_codes"`
 	// Who declared it.
 	Tool       string          `json:"tool"`
 	Version    string          `json:"version"`
-	DeclaredAt string          `json:"declared_at"`
+	DeclaredAt *string         `json:"declared_at"`
 	Contract   json.RawMessage `json:"contract"`
 	// Nested declarations of a machine.
 	Host    *Capabilities `json:"host"`
@@ -197,7 +233,8 @@ func jsonName(f reflect.StructField) string {
 // DecodeObject reads a stored JSON object into the struct v points to, and in
 // the same way the structs its pointer fields hold. A key is read only under
 // its exact name, where encoding/json would also take another letter case. A
-// field of an unexpected type is left empty and the others are read. ok is
+// field of an unexpected type is left empty, or nil behind a pointer, and the
+// others are read. ok is
 // false, and v untouched, when raw is not an object.
 func DecodeObject(raw []byte, v any) (keys map[string]json.RawMessage, ok bool) {
 	if json.Unmarshal(raw, &keys) != nil || keys == nil {
@@ -218,6 +255,13 @@ func DecodeObject(raw []byte, v any) (keys map[string]json.RawMessage, ok bool) 
 			continue
 		}
 		// The only errors are type mismatches, which leave the field empty.
+		if field.Kind() == reflect.Pointer {
+			decoded := reflect.New(field.Type())
+			if json.Unmarshal(value, decoded.Interface()) == nil {
+				field.Set(decoded.Elem())
+			}
+			continue
+		}
 		_ = json.Unmarshal(value, field.Addr().Interface())
 	}
 	return keys, true
@@ -245,6 +289,14 @@ type StoredRepository struct {
 	RequestedAt string `json:"requested_at"`
 }
 
+// StoredRepositoryRefusal is the entry the server adds for a repository a
+// machine refused to work in until it is approved.
+type StoredRepositoryRefusal struct {
+	Name        string `json:"name"`
+	Path        string `json:"path"`
+	RequestedAt string `json:"requested_at"`
+}
+
 // DecodeStoredRepository reads a repository entry: an object, or a bare text
 // whose meaning (name or path) is the reader's. An entry stored before the
 // English keys carries `needs_approval` instead of `to_approve`, read only when
@@ -258,6 +310,27 @@ func DecodeStoredRepository(raw json.RawMessage) (repo StoredRepository, text st
 		_ = json.Unmarshal(keys["needs_approval"], &repo.ToApprove)
 	}
 	return repo, ""
+}
+
+// MissingText is the reason a capability is absent, empty when it is not text.
+func (c Capabilities) MissingText(key string) string {
+	var reason string
+	// A missing or non-text value says nothing.
+	_ = json.Unmarshal(c.Missing[key], &reason)
+	return reason
+}
+
+// MissingReasons is MissingText of every absent capability; nil when the
+// document says nothing of absences.
+func (c Capabilities) MissingReasons() map[string]string {
+	if c.Missing == nil {
+		return nil
+	}
+	out := make(map[string]string, len(c.Missing))
+	for k := range c.Missing {
+		out[k] = c.MissingText(k)
+	}
+	return out
 }
 
 // RepositoryEntries returns every repository entry, detailed ones first.
