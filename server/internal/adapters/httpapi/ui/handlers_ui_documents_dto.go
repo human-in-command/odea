@@ -50,6 +50,9 @@ type DeckInboxItemJSON struct {
 	VersionMax           int                            `json:"version_max"`
 	Resuming             bool                           `json:"resuming"`
 	Turn                 domain.DeckTurn                `json:"turn"`
+	Question             *string                        `json:"question"`
+	Decisions            int                            `json:"decisions"`
+	ReadyAt              *string                        `json:"ready_at"`
 	PreviewAttachmentIDs []int64                        `json:"preview_attachment_ids"`
 	Excerpt              string                         `json:"excerpt"`
 	HasImages            bool                           `json:"has_images"`

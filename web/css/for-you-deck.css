@@ -1,0 +1,12 @@
+/* A deck in the "For you" pile (for-you-deck.js): the card of a question, with the answer of
+   the deck screen (decks-answer.css) laid out in the card. */
+.pt-dk-name { margin: -8px 0 0; font-size: 12.5px; overflow-wrap: anywhere; }
+.pt-dk-answer { display: flex; flex-direction: column; gap: 10px; }
+.pt-dk-answer .trv-ans-choices { display: flex; flex-direction: column; gap: 10px; }
+.pt-dk-answer .trv-ans-text { flex: none; width: 100%; }
+.pt-dk-answer .trv-ans-send { align-self: flex-end; }
+.pt-dk-answer .trv-ans-outcome { display: block; margin: 0; font-size: 12.5px; text-align: right; }
+.pt-dk-count { margin: 0; font-size: 14px; color: var(--muted); }
+.pt-dk-open { align-self: flex-start; }
+.pt-dk-link { align-self: flex-start; }
+@media (max-width: 640px) { .pt-dk-answer .trv-ans-text { font-size: 16px; } }

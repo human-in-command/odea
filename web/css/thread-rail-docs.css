@@ -214,3 +214,6 @@
 .docs-thread-sec { display: flex; flex-direction: column; gap: 8px; }
 .docs-thread-sec-t { font: 600 11.5px var(--mono); letter-spacing: .09em; text-transform: uppercase; color: var(--faint); }
 .docs-thread-list { display: flex; flex-direction: column; gap: 6px; }
+
+/* the question a deck asks, under its title */
+.doc-l-q { min-width: 0; font-size: 12.5px; line-height: 1.35; color: var(--text); overflow-wrap: anywhere; }

@@ -4,7 +4,8 @@
  * and keyboard shortcuts, ghost cards, "Next up" / "Later" pills, swipe gestures on phones,
  * and stack advancement after an answer or close.
  *
- * Imports `for-you-shared.js`; never imports `for-you.js` or sibling `for-you-*.js` modules.
+ * Imports `for-you-shared.js` and `for-you-deck.js` (the card of a deck of the pile); never
+ * imports `for-you.js`.
  */
 
 import { $, $$, api, sessionAddress, clear, h, navigate, sessionStyle } from '../core/core.js';
@@ -22,8 +23,12 @@ import {
   doQuestionAuthor, questionAuthor, goalOf, threadBut,
 } from './for-you-shared.js';
 import { departureLine, holdButton } from './auto-answers.js';
+import { deckCard } from './for-you-deck.js';
+import { deckEntries, deckSignature } from './for-you-deck-pure.js';
 
 /** @typedef {import('./for-you-sections-pure.js').Question} Question */
+/** @typedef {import('./for-you-deck-pure.js').DeckEntry} DeckEntry */
+/** @typedef {Question | DeckEntry} PileItem a decision of the pile */
 
 /**
  * The badge of an author: their initials, in the color of their session.
@@ -49,8 +54,10 @@ export function drawStack(zone) {
   const beforeActions = $('.pt-actions', zone);
   /** @type {{questions: Question[], all_questions?: Question[]}} */
   const data = ptState.data || { questions: [] };
-  const aliveOnes = data.questions.filter((q) => !ptState.done.has(q.request_id));
-  const allAlive = (data.all_questions || data.questions).filter((q) => !ptState.done.has(q.request_id));
+  // the pile holds the questions and the decks that ask one
+  const decks = deckEntries(data, ptState.done);
+  const aliveOnes = [...data.questions.filter((q) => !ptState.done.has(q.request_id)), ...decks];
+  const allAlive = [...(data.all_questions || data.questions).filter((q) => !ptState.done.has(q.request_id)), ...decks];
   const laterIds = keepAlive(readLater(), allAlive.map((q) => q.request_id));
   if (ptState.data && !ptState.err) writeLater(laterIds);
   const { toDecide, later: laterList } = stackOrder(aliveOnes, laterIds);
@@ -58,7 +65,7 @@ export function drawStack(zone) {
   ptState.current = currentItem(ptState.order, ptState.current);
   const here = toDecide.find((q) => q.request_id === ptState.current) || null;
   const facts = ptState.done.size;
-  const sig = here ? questionSignature(here, goalOf(here.thread_id)) : null;
+  const sig = !here ? null : 'deck' in here ? deckSignature(here.deck) : questionSignature(here, goalOf(here.thread_id));
   const action = cardAction(before, here ? { rid: here.request_id, sig } : null);
   if (action === 'garder') { beforeAbove.remove(); if (beforeActions) beforeActions.remove(); }
   clear(zone);
@@ -89,7 +96,8 @@ export function drawStack(zone) {
     const behind = toDecide.length - 1;
     if (behind >= 2) scene.appendChild(h('div', { class: 'pt-card pt-ghost f2', 'aria-hidden': 'true' }));
     if (behind >= 1) scene.appendChild(h('div', { class: 'pt-card pt-ghost f1', 'aria-hidden': 'true' }));
-    const card = action === 'garder' ? beforeAbove : decisionCard(here, zone);
+    const card = action === 'garder' ? beforeAbove : 'deck' in here ? deckCard(here) : decisionCard(here, zone);
+    if (action !== 'garder' && 'deck' in here) armSwipe(card, zone);
     scene.appendChild(card);
     card.dataset.sig = sig;
     if (action === 'entrer') {
@@ -167,7 +175,7 @@ function stackBottom(facts, laterN, zone) {
 }
 
 /**
- * "the question", "the 6 questions": what the action takes back.
+ * "the decision", "the 6 decisions": what the action takes back.
  * @param {number} n
  */
 function laterSentence(n) {
@@ -401,12 +409,13 @@ function decisionCard(q, zone) {
 /**
  * A waiting decision as a pill (the following one or "later"): the thread and its number of
  * options. A click puts it on top and takes it out of "later".
- * @param {Question} q
+ * @param {PileItem} q
  * @param {HTMLElement} zone
  * @param {boolean} isLater
  */
 function questionPill(q, zone, isLater) {
-  const n = (q.options || []).length;
+  const deck = 'deck' in q ? q.deck : null;
+  const n = 'deck' in q ? 0 : (q.options || []).length;
   const put = () => {
     if (isLater) writeLater(bringBackLate(readLater(), q.request_id));
     ptState.current = q.request_id;
@@ -414,18 +423,20 @@ function questionPill(q, zone, isLater) {
     const above = $('.pt-card.above', zone);
     if (above) above.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   };
-  const { title } = questionTitle(q.content);
+  const title = 'deck' in q ? q.deck.question : questionTitle(q.content).title;
   const cleanTitle = title ? refPlainText(title) : '';
+  const meta = deck ? tp('pt.deck_pill') : n ? tn('pt.n_options', n) : tp('pt.your_opinion_lc');
+  // a deck's pill says what it asks, a question's names its thread
   return h('button', { class: 'pt-pill' + (isLater ? ' tard' : ''), type: 'button', onclick: put,
     title: (isLater ? tp('pt.put_back_pile') : tp('pt.put_on_top'))
       + (cleanTitle ? ` — ${cleanTitle}` : '') },
-  h('span', { class: 'pt-pill-t', text: q.thread_subject || `fil #${q.thread_id}` }),
-  h('span', { class: 'pt-pill-m', text: n ? tn('pt.n_options', n) : tp('pt.your_opinion_lc') }));
+  h('span', { class: 'pt-pill-t', text: deck ? cleanTitle : q.thread_subject || `fil #${q.thread_id}` }),
+  h('span', { class: 'pt-pill-m', text: meta }));
 }
 
 /**
  * The three actions under the card: later, open the thread, next.
- * @param {Question} q
+ * @param {PileItem} q
  * @param {HTMLElement} zone
  */
 function stackActions(q, zone) {
@@ -434,11 +445,11 @@ function stackActions(q, zone) {
     disabled: off || null, onclick: f }, h('span', { class: 'pt-circle' }, doIcon(icon)), h('span', { text: label }));
   const row = h('div', { class: 'pt-actions' },
     action('tard', t('pt.later'), 'tard', () => push('tard', zone)),
-    remindAction(q, zone),
+    'deck' in q ? null : remindAction(q, zone), // a reminder is kept on a request
     action('fil', t('pt.open_thread'), 'fil', () => navigate(`/threads/${q.thread_id}`)),
     action('suiv', t('pt.next_card'), 'suiv', () => push('suivante', zone), ptState.order.length < 2));
   // A card about to be answered automatically shows when it leaves, and "I'll answer" takes it.
-  if (!q.auto_departs_at) return row;
+  if ('deck' in q || !q.auto_departs_at) return row;
   return h('div', { class: 'pt-autos' }, departureLine(q), holdButton(q), row);
 }
 

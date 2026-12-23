@@ -8,6 +8,7 @@
 import { tn, tp, currentAppLanguage } from '../i18n/i18n-pure.js';
 import { normalizePermissions, permissionLabel } from '../threads/gateway-pure.js';
 import { contextAlerts } from '../sessions/sessions-pure.js';
+import { deckEntries, deckSignature, plainDecks } from './for-you-deck-pure.js';
 import { permissionSignature } from '../threads/permission-pure.js';
 import { threadWorkingInfo, threadBackgroundJobInfo } from '../activity/activity-threads-pure.js';
 
@@ -238,7 +239,7 @@ export function newQuestionsToNotify(questions, seen, quiet) {
  * How many questions wait for the person: not yet answered from here (`done`, a Set) and not
  * about to be answered automatically.
  * @param {{ request_id: number, auto_departs_at?: string }[] | null | undefined} questions
- * @param {Set<number>} [done]
+ * @param {Set<number | string>} [done]
  */
 export function waitingQuestionCount(questions, done) {
   return (questions || []).filter((q) => !(done && done.has(q.request_id)) && !q.auto_departs_at).length;
@@ -257,7 +258,7 @@ const noAge = (/** @type {string} */ k, /** @type {unknown} */ v) => (
  * A reread that only changes threads only redraws the threads: the top card, its fold and
  * its input stay.
  * @param {Partial<ForYouData> | null} [d]
- * @param {Set<number> | null} [done]
+ * @param {Set<number | string> | null} [done]
  */
 export function forYouParts(d, done) {
   const x = d || /** @type {Partial<ForYouData>} */ ({});
@@ -269,7 +270,9 @@ export function forYouParts(d, done) {
     top: JSON.stringify([openOnes, x.compactions || [], alerts, x.join_requests || [],
       x.new_logins || [], !!x.short_code, x.enrollments || [], x.abandoned_handoffs || [],
       x.factor_changes || [], x.guide || null,
-      (x.decks || []).map((d) => [d.id, d.to_review, d.spaces || [], !!d.all_spaces]),
+      // a choice set on a deck card changes what it has left to review: its card stays
+      plainDecks(x).map((d) => [d.id, d.to_review, d.spaces || [], !!d.all_spaces]),
+      deckEntries(x, done || undefined).map(({ deck: d }) => [deckSignature(d), d.spaces || [], !!d.all_spaces]),
       (x.permissions || []).map((p) => [permissionSignature(p), p.spaces || [], !!p.all_spaces]),
       x.launch_consents || [],
       (x.disconnections || []).map((d) => [d.id, d.reason]),

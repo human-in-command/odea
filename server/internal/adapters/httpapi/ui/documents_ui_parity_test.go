@@ -380,6 +380,9 @@ func TestDeckInboxItemToJSONCommentAndPinnedByUnchanged(t *testing.T) {
 			VersionMax           int                `json:"version_max"`
 			Resuming             bool               `json:"resuming"`
 			Turn                 string             `json:"turn"`
+			Question             *string            `json:"question"`
+			Decisions            int                `json:"decisions"`
+			ReadyAt              *string            `json:"ready_at"`
 			PreviewAttachmentIDs []int64            `json:"preview_attachment_ids"`
 			Excerpt              string             `json:"excerpt"`
 			HasImages            bool               `json:"has_images"`
@@ -423,6 +426,9 @@ func TestDeckInboxItemToJSONCommentAndPinnedByUnchanged(t *testing.T) {
 			VersionMax:           after.VersionMax,
 			Resuming:             after.Resuming,
 			Turn:                 "none", // added with the turn field: an item without a turn waits for nobody
+			Question:             after.Question,
+			Decisions:            after.Decisions,
+			ReadyAt:              after.ReadyAt,
 			PreviewAttachmentIDs: after.PreviewAttachmentIDs,
 			Excerpt:              after.Excerpt,
 			HasImages:            after.HasImages,

@@ -44077,6 +44077,7 @@ components:
         - blocks
         - comment
         - created_at
+        - decisions
         - deck_state
         - excerpt
         - filed_at
@@ -44094,6 +44095,8 @@ components:
         - pinned_at
         - pinned_by
         - preview_attachment_ids
+        - question
+        - ready_at
         - resuming
         - round
         - seen_at
@@ -44156,6 +44159,8 @@ components:
             type: string
         created_at:
           type: string
+        decisions:
+          type: integer
         deck_state:
           type: string
         excerpt:
@@ -44205,6 +44210,14 @@ components:
             - 'null'
           items:
             type: integer
+        question:
+          type:
+            - string
+            - 'null'
+        ready_at:
+          type:
+            - string
+            - 'null'
         resuming:
           type: boolean
         round:

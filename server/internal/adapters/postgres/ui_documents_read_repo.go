@@ -94,7 +94,7 @@ func (r *ContentRepo) ListDeckInboxRows(ctx context.Context, userID int64, threa
 	query := fmt.Sprintf(`
 		%s d.id, dt.thread_id, t.subject, d.thread_id, ot.subject, dt.is_origin, dt.access_mode,
 		       d.title, d.nature, d.audience,
-		       COALESCE(NULLIF(d.state, ''), 'published'), COALESCE(d.round, 1), d.ready_at,
+		       COALESCE(NULLIF(d.state, ''), 'published'), COALESCE(d.round, 1), d.ready_at, d.question,
 		       d.created_at, d.archived_at, dt.pinned_at, dt.pinned_by, d.owner_agent,
 		       t.state, t.closed_at,
 		       COALESCE(oa.name, ''), COALESCE(oa.agent_type, ''), COALESCE(oa.user_id, om.owner_user_id, 0),
@@ -142,7 +142,7 @@ func (r *ContentRepo) ListDeckInboxRows(ctx context.Context, userID int64, threa
 		if err := rows.Scan(
 			&row.ID, &row.ThreadID, &row.ThreadSubject, &row.OriginThreadID, &row.OriginThreadSubject, &row.IsOrigin, &row.AccessMode,
 			&row.Title, &row.Nature, &row.Audience,
-			&row.DeckState, &row.Round, &row.ReadyAt,
+			&row.DeckState, &row.Round, &row.ReadyAt, &row.Question,
 			&row.CreatedAt, &row.ArchivedAt, &row.PinnedAt, &row.PinnedBy, &row.OwnerAgent,
 			&row.ThreadState, &row.ThreadClosedAt,
 			&row.Author, &row.OwnerAgentType, &row.OwnerUserID, &row.OwnerDisplayName, &row.AuthorRole,
