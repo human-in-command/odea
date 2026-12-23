@@ -66,7 +66,7 @@ function bufferOf(/** @type {any} */ V, /** @type {number[]} */ positions, /** @
 function lightsOf(/** @type {any} */ g, /** @type {any} */ V, /** @type {any[]} */ lights) {
   if (!lights.length) return null;
   // the size of a point ignores the angle of the camera: it is given back here
-  const size = 64 / Math.tan((g.G.camera().fov || 40) * Math.PI / 360);
+  const size = 78 / Math.tan((g.G.camera().fov || 40) * Math.PI / 360);
   return new V.THREE.Points(bufferOf(V, lights.flatMap((l) => [l.x, l.y, l.z]), lights.flatMap((l) => [l.color.r, l.color.g, l.color.b])),
     new V.THREE.PointsMaterial({ size, map: haloTexture(g, V), vertexColors: true, transparent: true, depthWrite: false }));
 }

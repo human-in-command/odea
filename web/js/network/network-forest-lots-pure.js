@@ -20,9 +20,9 @@ const FEET = [45, 120, 170];
 const HEAD = 6;
 /** What is left of the opacity of what has ended: it stays, behind what lives. A bright color
  * on a dark ground has to give up more than a dark one on a light ground. */
-const ENDED = { dark: 0.36, light: 0.55 };
+const ENDED = { dark: 0.22, light: 0.55 };
 /** How far a head stands out from its stem, and how opaque it is. */
-const HEAD_INK = 0.15, HEAD_OPACITY = { dark: 0.5, light: 0.7 };
+const HEAD_INK = 0.15, HEAD_OPACITY = { dark: 0.4, light: 0.7 };
 /** The room kept under the instant written at the top of the scale: two half lines of text. */
 const TOP_ROOM = 40;
 
