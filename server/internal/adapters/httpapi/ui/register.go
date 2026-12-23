@@ -168,6 +168,7 @@ type Deps struct {
 
 	AuthLogout                       func(ctx context.Context, cookieVal string) error
 	AuthSessionState                 func(ctx context.Context, cookieVal string) (httpx.AuthSessionState, error)
+	BrowserSessionEnded              func(ctx context.Context, cookieVal string) bool
 	CheckLoginLock                   func(ctx context.Context, ip, login string) int
 	ResolveActor                     func(ctx context.Context, creds httpx.AuthCredentials) (domain.Actor, error)
 	PasskeysAvailable                func(r *http.Request) bool

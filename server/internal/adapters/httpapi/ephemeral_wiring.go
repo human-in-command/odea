@@ -242,6 +242,7 @@ func (rt *Router) wireUIAuthDeps(d *uihttp.Deps) {
 		return out, nil
 	}
 	d.CheckLoginLock = rt.deps.Auth.CheckLoginLock
+	d.BrowserSessionEnded = rt.deps.Auth.BrowserSessionEnded
 	d.ResolveActor = func(ctx context.Context, creds httpx.AuthCredentials) (domain.Actor, error) {
 		return rt.deps.Auth.ResolveActor(ctx, serviceCredentials(creds))
 	}

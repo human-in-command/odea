@@ -1,12 +1,15 @@
 package postgres_test
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
 
 	"odea/server/internal/adapters/postgres"
+	"odea/server/internal/domain"
 )
 
 func TestAuthRepoKeepOnlyUISession(t *testing.T) {
@@ -44,7 +47,23 @@ func TestAuthRepoKeepOnlyUISession(t *testing.T) {
 		t.Fatalf("seed passkey: %v", err)
 	}
 
-	if err := postgres.NewAuthRepo(pool).KeepOnlyUISession(ctx, alice, kept); err != nil {
+	repo := postgres.NewAuthRepo(pool)
+	if _, err := repo.LockCodeAuthFactor(ctx, alice); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("lock without a code = %v, want not found", err)
+	}
+	if err := repo.UpsertCodeAuthFactor(ctx, alice, []byte(`{"alg": "scrypt"}`)); err != nil {
+		t.Fatalf("seed code: %v", err)
+	}
+	stored, err := repo.GetCodeAuthFactor(ctx, alice)
+	if err != nil {
+		t.Fatalf("read code: %v", err)
+	}
+	locked, err := repo.LockCodeAuthFactor(ctx, alice)
+	if err != nil || !bytes.Equal(locked, stored) {
+		t.Fatalf("locked = %q (%v), want what was read: %q", locked, err, stored)
+	}
+
+	if err := repo.KeepOnlyUISession(ctx, alice, kept); err != nil {
 		t.Fatalf("keep only: %v", err)
 	}
 
@@ -69,7 +88,7 @@ func TestAuthRepoKeepOnlyUISession(t *testing.T) {
 		t.Fatalf("sessions left (hash: short code) = %v", shortCode)
 	}
 	var passkeys int
-	if err := pool.QueryRow(ctx, `SELECT count(*) FROM auth_factors WHERE user_id = $1`, alice).Scan(&passkeys); err != nil {
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM auth_factors WHERE user_id = $1 AND kind = 'passkey'`, alice).Scan(&passkeys); err != nil {
 		t.Fatalf("count passkeys: %v", err)
 	}
 	if passkeys != 1 {

@@ -62,8 +62,9 @@ func WriteSSEFrame(w http.ResponseWriter, rc *http.ResponseController, eventName
 }
 
 // RelaySSE writes each event as a change frame and a ping at every beat, until
-// the request ends, the subscription closes or a write fails.
-func RelaySSE(ctx context.Context, w http.ResponseWriter, rc *http.ResponseController, events <-chan ports.Event, beat time.Duration) {
+// the request ends, the subscription closes, a write fails or ended, asked at
+// every beat, answers true. ended may be nil.
+func RelaySSE(ctx context.Context, w http.ResponseWriter, rc *http.ResponseController, events <-chan ports.Event, beat time.Duration, ended func(context.Context) bool) {
 	ticker := time.NewTicker(beat)
 	defer ticker.Stop()
 	for {
@@ -82,6 +83,9 @@ func RelaySSE(ctx context.Context, w http.ResponseWriter, rc *http.ResponseContr
 				return
 			}
 		case <-ticker.C:
+			if ended != nil && ended(ctx) {
+				return
+			}
 			if _, err := w.Write([]byte(": ping\n\n")); err != nil {
 				return
 			}
