@@ -1,4 +1,4 @@
-package httpapi
+package auth_test
 
 import (
 	"bytes"
@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/httpapi"
 	"odea/server/internal/adapters/httpapi/httpx"
 	authapp "odea/server/internal/app/auth"
 	"odea/server/internal/domain"
@@ -68,7 +69,7 @@ func newSecretWire(t *testing.T) secretWire {
 	}
 	clk := ports.NewFakeClock(time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC))
 	w := secretWire{metrics: httpx.NewMetrics(nil), logs: &bytes.Buffer{}, secret: secret}
-	w.handler = NewRouter(Dependencies{
+	w.handler = httpapi.NewRouter(httpapi.Dependencies{
 		Auth: authapp.NewService(testhttp.NoopTxManager{}, authapp.Stores{
 			Machines: secretWireMachines{},
 			SessionsLookup: secretWireSessions{session: domain.SessionDetail{MachineID: 3, Session: domain.Session{

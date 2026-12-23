@@ -1,4 +1,4 @@
-package httpapi
+package auth_test
 
 import (
 	"bytes"
@@ -15,6 +15,7 @@ import (
 
 	"golang.org/x/crypto/scrypt"
 
+	"odea/server/internal/adapters/httpapi"
 	authhttp "odea/server/internal/adapters/httpapi/auth"
 	machineshttp "odea/server/internal/adapters/httpapi/machines"
 	"odea/server/internal/adapters/postgres"
@@ -83,7 +84,7 @@ func TestAuthHealthSupervisionParityPostgres(t *testing.T) {
 	}, clk)
 	sessionSvc := testhttp.NewTestSessionService(txMgr, sessionRepo, ephemeral, clk, "0.2.0-test")
 
-	router := NewRouter(Dependencies{
+	router := httpapi.NewRouter(httpapi.Dependencies{
 		Version:       "0.2.0-test",
 		Clock:         clk,
 		ReadyCheck:    pool.Ping,
