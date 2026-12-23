@@ -57,7 +57,7 @@ function form(availability, fini, annuler) {
     clear(msg);
     try {
       const body = changeBody(availability, { direction: direction.value, expiration: end.value });
-      if (Object.keys(body).length) await api('PATCH', `/api/v3/ui/availabilities/${availability.id}`, body);
+      if (Object.keys(body).length) await /** @type {Promise<Reply<'PATCH /api/v3/ui/availabilities/{availability_id}'>>} */ (api('PATCH', `/api/v3/ui/availabilities/${availability.id}`, body));
       fini();
     } catch (e) {
       validate.disabled = false;
@@ -85,7 +85,7 @@ function withdrawalStrip(availability, fini, annuler) {
     go.disabled = true;
     clear(msg);
     try {
-      const r = await api('DELETE', `/api/v3/ui/availabilities/${availability.id}`);
+      const r = await /** @type {Promise<Reply<'DELETE /api/v3/ui/availabilities/{availability_id}'>>} */ (api('DELETE', `/api/v3/ui/availabilities/${availability.id}`));
       const filePath = liaisonStop(r.stop_liaison, stop.checked);
       if (filePath) {
         try { await api('POST', filePath, {}); } catch (e) {
@@ -162,7 +162,7 @@ export function machineLentSummaryLine(machineName, availabilities) {
 /** @param {number} teamId @param {Iterable<string>} [alreadyNames] @param {(string|AgentOption)[]|null} [alreadyAgents] */
 export async function teamCandidates(teamId, alreadyNames, alreadyAgents) {
   const [r, people] = await Promise.all([
-    api('GET', `/api/v3/ui/teams/${teamId}/agents`),
+    /** @type {Promise<Reply<'GET /api/v3/ui/teams/{team_id}/agents'>>} */ (api('GET', `/api/v3/ui/teams/${teamId}/agents`)),
     /** @type {Promise<Reply<'GET /api/v3/ui/people'> | null>} */ (api('GET', unfilteredPath('/api/v3/ui/people')).catch(() => null))]);
   return [...teamHumanOptions(people, teamId, alreadyNames), ...teamAgentOptions(r.items, alreadyAgents)];
 }
