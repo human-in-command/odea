@@ -187,6 +187,11 @@ type rawInstallation struct {
 	CompatStatus     string                     `json:"compat_status"`
 	MCP              *apiv3.InstallationMCP     `json:"mcp"`
 	ParallelAccounts *bool                      `json:"parallel_accounts"`
+	LaunchConsent    *apiv3.LaunchConsent       `json:"launch_consent"`
+	// State is sent by the connector (`confirmed` on a tool it found) but not
+	// stored yet: declared here so the wire test sees it, and reported for the
+	// maintainer to decide what the server keeps of it.
+	State *string `json:"state"`
 }
 
 func installationAccountInputs(accounts []rawInstallationAccount) []orchestrationapp.InstallationAccountInput {
@@ -231,20 +236,26 @@ func installationAccountInputs(accounts []rawInstallationAccount) []orchestratio
 	return accountsIn
 }
 
+// connectorInstallationsBody is the body of PUT /api/v3/connector/installations.
+// A field it does not read is ignored by the route, so that a newer connector
+// still declares itself; the wire test decodes the connector's own payload
+// strictly, so that a field added on one side only breaks the build.
+type connectorInstallationsBody struct {
+	Contract               json.RawMessage            `json:"contract"`
+	Connector              map[string]json.RawMessage `json:"connector"`
+	Machine                map[string]json.RawMessage `json:"machine"`
+	Roots                  []json.RawMessage          `json:"roots"`
+	Inventory              map[string]json.RawMessage `json:"inventory"`
+	System                 map[string]json.RawMessage `json:"system"`
+	LocalAllowedGlobalMCPs *[]string                  `json:"local_allowed_global_mcps"`
+	Scopes                 *apiv3.MachineScopes       `json:"scopes"`
+	Installations          []rawInstallation          `json:"installations"`
+	Tools                  []rawInstallation          `json:"tools"`
+}
+
 func (h *Handler) handlePutConnectorInstallations(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpx.ActorFromContext(r.Context())
-	var body struct {
-		Contract               json.RawMessage            `json:"contract"`
-		Connector              map[string]json.RawMessage `json:"connector"`
-		Machine                map[string]json.RawMessage `json:"machine"`
-		Roots                  []json.RawMessage          `json:"roots"`
-		Inventory              map[string]json.RawMessage `json:"inventory"`
-		System                 map[string]json.RawMessage `json:"system"`
-		LocalAllowedGlobalMCPs *[]string                  `json:"local_allowed_global_mcps"`
-		Scopes                 *apiv3.MachineScopes       `json:"scopes"`
-		Installations          []rawInstallation          `json:"installations"`
-		Tools                  []rawInstallation          `json:"tools"`
-	}
+	var body connectorInstallationsBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -273,6 +284,9 @@ func (h *Handler) handlePutConnectorInstallations(w http.ResponseWriter, r *http
 		}
 		if err == nil {
 			caps, err = withParallelAccounts(caps, it.ParallelAccounts)
+		}
+		if err == nil {
+			caps, err = withLaunchConsent(caps, it.LaunchConsent)
 		}
 		if err != nil {
 			httpx.WriteError(w, r, h.deps.Logger, domain.InvalidInput(
