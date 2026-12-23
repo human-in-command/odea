@@ -16,7 +16,7 @@ import { createSummaryFlipStore } from './summary-flip-pure.js';
 import { MERMAID_TOKENS, mermaidVariables } from '../shell/theme-pure.js';
 import { openImage } from '../viewer/viewer.js';
 import { createMessageActions, eraseWindow, menuPoints } from './messages-actions.js';
-import { announcementOf, createMessageCardRenderer, deliveryEl, stateAnnouncement,
+import { createMessageCardRenderer, deliveryEl,
   withdrawnOf } from './messages-card.js';
 import { authorName, createEventPills } from './messages-events.js';
 import { createMarkdownEngine } from './messages-markdown.js';
@@ -575,12 +575,10 @@ export const { viewHidden, hiddenParam, recordParticipation } = actions;
 export const { messageEl } = cardApi;
 export const { loadMessages, elementsOf, addMessage } = streamApi;
 export {
-  announcementOf,
   authorName,
   deliveryEl,
   eraseWindow,
   menuPoints,
-  stateAnnouncement,
   withdrawnOf,
 };
 

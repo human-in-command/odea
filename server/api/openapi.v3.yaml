@@ -3616,6 +3616,7 @@ paths:
     post:
       operationId: post_requests_message_id_release
       summary: Create or trigger requests/<message_id>/release
+      deprecated: true
       tags:
         - agents
       security:
@@ -3680,6 +3681,7 @@ paths:
     post:
       operationId: post_requests_message_id_take
       summary: Create or trigger requests/<message_id>/take
+      deprecated: true
       tags:
         - agents
       security:
@@ -11924,64 +11926,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Apiv3RequestDetailResponse'
-        4XX:
-          description: Domain or validation refusal
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-  /api/v3/ui/requests/{request_id}/release:
-    post:
-      operationId: post_ui_requests_request_id_release
-      summary: Create or trigger requests/<request_id>/release (UI)
-      tags:
-        - interface
-      security:
-        - InterfaceCookie: []
-        - MachineToken: []
-      parameters:
-        - name: request_id
-          in: path
-          required: true
-          schema:
-            type: integer
-            title: Request Id
-      responses:
-        '200':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Apiv3ReleaseAnnouncementResponse'
-        4XX:
-          description: Domain or validation refusal
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-  /api/v3/ui/requests/{request_id}/take:
-    post:
-      operationId: post_ui_requests_request_id_take
-      summary: Create or trigger requests/<request_id>/take (UI)
-      tags:
-        - interface
-      security:
-        - InterfaceCookie: []
-        - MachineToken: []
-      parameters:
-        - name: request_id
-          in: path
-          required: true
-          schema:
-            type: integer
-            title: Request Id
-      responses:
-        '200':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Apiv3TakeAnnouncementResponse'
         4XX:
           description: Domain or validation refusal
           content:

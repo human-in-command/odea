@@ -168,15 +168,14 @@ function groupRendering(members) {
   if (first.kind === 'request' && members.length > 1) {
     const withdrawn = members[1];
     const rd = payload(withdrawn);
-    const announcement = first.request && first.request.announcement;
     const title = first.summary
       || String(first.content || '').split('\n')[0].trim();
     const whoWithdraws = readableName(actorName(rd));
     return {
       famille: 'question', ton: null, qui: null,
-      texte: tp(announcement ? 'ev.announcement_withdrawn_by' : 'ev.question_withdrawn_by', { qui: whoWithdraws })
+      texte: tp('ev.question_withdrawn_by', { qui: whoWithdraws })
         + (rd.reason ? ` — ${rd.reason}` : ''),
-      demande: first, annonce: !!announcement,
+      demande: first,
       quiRetire: whoWithdraws, raison: rd.reason || null, titre: title,
     };
   }

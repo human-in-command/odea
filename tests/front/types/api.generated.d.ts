@@ -10834,8 +10834,6 @@ export interface Routes {
   'POST /api/v3/ui/reconnects/{stream_id}/cancel': UiReconnectCancelJSON;
   'POST /api/v3/ui/reconnects/{stream_id}/code': UiReconnectPasteJSON;
   'POST /api/v3/ui/remind': UiQuestionRemindJSON;
-  'POST /api/v3/ui/requests/{message_id}/release': Apiv3ReleaseAnnouncementResponse;
-  'POST /api/v3/ui/requests/{message_id}/take': Apiv3TakeAnnouncementResponse;
   'POST /api/v3/ui/requests/{request_id}/{action}': UiRequestActionJSON;
   'POST /api/v3/ui/services': ServiceItemJSON;
   'POST /api/v3/ui/services/{service_id}/publish': ServiceItemJSON;

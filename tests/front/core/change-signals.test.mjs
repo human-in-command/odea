@@ -123,11 +123,6 @@ cas('delete a message: its thread', () => {
   assert.equal(x.fil, 3);
 });
 
-cas('take, release a request: the open thread', () => {
-  assert.equal(p('POST', '/api/v3/ui/requests/12/take').fil, '*');
-  assert.equal(p('POST', '/api/v3/ui/requests/12/release').fil, '*');
-});
-
 cas('terminate, rename, hand off a session: Sessions, Network, open thread, For You', () => {
   for (const c of ['/api/v3/ui/sessions/3/terminate', '/api/v3/ui/sessions/terminate',
     '/api/v3/ui/sessions/3/role', '/api/v3/ui/sessions/3/handoffs', '/api/v3/ui/sessions/handoffs']) {

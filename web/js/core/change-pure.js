@@ -137,7 +137,6 @@ const ACTIONS = [
   // Revealing or destroying an agent-to-human secret refreshes the thread.
   ['POST', /^\/api\/v3\/ui\/threads\/(\d+)\/secrets\/\d+\/reveal$/, { fil: 1 }],
   ['DELETE', /^\/api\/v3\/ui\/threads\/(\d+)\/secrets\/\d+$/, { fil: 1 }],
-  ['POST', /^\/api\/v3\/ui\/requests\/\d+\/(?:take|release)$/, { fil: '*' }],
   // Sessions: end (one or several), rename, hand off.
   ['POST', /^\/api\/v3\/ui\/sessions\/(?:\d+\/)?(?:terminate|role|handoffs)$/,
     { pourtoi: true, sessions: true, reseau: true, fil: '*' }],
