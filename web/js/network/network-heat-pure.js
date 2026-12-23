@@ -10,7 +10,7 @@ import { MIN_MS, sinceWindow } from './network-strip-pure.js';
 
 /**
  * The window of a series: its slice length and count, and the start of the period.
- * @typedef {{ bucket_min: number, buckets: number, since?: number|string|null }} HeatWindow
+ * @typedef {{ bucket_min: number, buckets: number, since?: string|null }} HeatWindow
  */
 /**
  * The thread messages of the last 2 hours, in 5 min slices, as the server serves them.

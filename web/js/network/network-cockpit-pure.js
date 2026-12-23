@@ -31,7 +31,9 @@ const DEFAULT_COCKPIT_STATE = Object.freeze({ open: false, tab: 'layers' });
  * @returns {string}
  */
 function normalizeCockpitTab(tab) {
-  return COCKPIT_TABS.includes(tab) ? tab : 'layers';
+  // `includes` answers false to null and undefined: the cast only widens what it accepts
+  const id = /** @type {string} */ (tab);
+  return COCKPIT_TABS.includes(id) ? id : 'layers';
 }
 
 /**

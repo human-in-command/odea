@@ -11,6 +11,9 @@ import { histogram } from './network-strip-pure.js';
 /**
  * The strip series: the server total series (`window.series`, all threads of the period) if
  * it has the right length; else the sum of the series of served threads (older server).
+ *
+ * @param {({series?: number[]|null, buckets: number,
+ *   threads?: import('./network-strip-pure.js').StripThread[]|null})|null|undefined} w
  */
 export function timelineSeries(w) {
   if (!w) return [];
@@ -20,6 +23,7 @@ export function timelineSeries(w) {
 
 /**
  * "52 drawn" when the scene shows fewer threads than the period has; '' otherwise.
+ * @param {number} total @param {number} drawn
  */
 export function drawnText(total, drawn) {
   if (!(drawn < total)) return '';

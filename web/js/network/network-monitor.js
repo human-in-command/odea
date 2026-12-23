@@ -33,19 +33,49 @@ import { momentLabel, replayCut, sliceText } from './network-timeline.js';
 const LINES_MONITOR = 6;
 const NS_SVG = 'http://www.w3.org/2000/svg';
 
+/** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewWindow} OverviewWindow */
+/** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewSession} OverviewSession */
+/** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewThread} OverviewThread */
+/**
+ * What the monitor asks of the view (`network.js`).
+ * @typedef {{sceneWindow: typeof import('./network-view-state.js').sceneWindow,
+ *   filteredWindow: typeof import('./network-view-state.js').filteredWindow,
+ *   threadLiveliness: typeof import('./network-view-state.js').threadLiveliness,
+ *   periodLabel: () => string, recentMin: () => number,
+ *   recentsText: (n: number) => string|null,
+ *   humLabel: typeof import('./network-names.js').humLabel,
+ *   getShowTerminated: () => boolean,
+ *   terminatedFilter: (hidden: number, shown: boolean, cls: string) => HTMLElement|null,
+ *   openOvSheet: (id: number) => void,
+ *   openOvSessionSheet: (sid: number|null|undefined) => void,
+ *   doOpenDrawer: (what: string) => void}} MonitorCtx
+ */
+// the quick filter types a thread's `members` without `null`; it reads them as `|| []`
+/** @typedef {import('./network-filter-pure.js').FilterThread} FilterThread */
+/** A session the quick filter keeps: the filters it answers to. @typedef {{s: OverviewSession, on: string[], whole: boolean}} Kept */
+/**
+ * A line of "Working".
+ * @typedef {{nom: string, couleur: string, serie: number[]|null, humain?: boolean, occupe?: boolean,
+ *   recents: number, messages: number, derniere: number, sous: string, etat: string|undefined,
+ *   titre: string, ouvrir?: () => void}} Actor
+ */
+
+/** @type {ReturnType<typeof createFilterBar>|null} */
 let monitorBar = null;   // the quick filters, on top of the monitor
+/** @type {OverviewWindow|null} */
 let wMonitor = null;     // the monitor window, for "Working" at each activity read
 let allUnreachable = false;
 
 /** The sessions of the scene and the filters each answers to, for the bar of the monitor. */
-function monitorKinds(w, ctx) {
-  const scene = ctx.sceneWindow(w);
-  const seated = seatedCodes(scheduledThreads(scene.threads));
+function monitorKinds(/** @type {OverviewWindow} */ w, /** @type {MonitorCtx} */ ctx) {
+  // the scene window is the served one, filtered: same shape, kept as an open record by the view
+  const scene = /** @type {OverviewWindow} */ (ctx.sceneWindow(w));
+  const seated = seatedCodes(scheduledThreads(/** @type {FilterThread[]|null} */ (scene.threads)));
   const drawn = scene.sessions || [];
-  return { drawn, kinds: drawn.map((s) => filterKinds(s, seated)) };
+  return { drawn, kinds: drawn.map((s) => /** @type {string[]} */ (filterKinds(s, seated))) };
 }
 
-export function renderMonitor(w, ctx) {
+export function renderMonitor(/** @type {OverviewWindow} */ w, /** @type {MonitorCtx} */ ctx) {
   const el = $('#ov-moniteur');
   if (!el) return;
   wMonitor = w;
@@ -54,16 +84,18 @@ export function renderMonitor(w, ctx) {
   monitorBar.update(filterCounts(kinds), false);
   const chosen = networkFilter();
   if (chosen.size) {
+    /** @type {Kept[]} */
     const shown = [];
     drawn.forEach((s, i) => {
       const on = kinds[i].filter((k) => chosen.has(k));
       if (on.length) shown.push({ s, on, whole: keptForState(on, chosen) });
     });
     const codes = new Set(shown.filter((x) => x.whole).map((x) => x.s.code));
-    const armed = chosen.has('scheduled') ? scheduledThreads(w.threads) : [];
+    const armed = chosen.has('scheduled')
+      ? /** @type {OverviewThread[]} */ (scheduledThreads(/** @type {FilterThread[]|null} */ (w.threads))) : [];
     const threads = (w.threads || []).filter((t) => t.state === 'open'
       && ((t.sessions || []).some((p) => codes.has(p.code)) || (t.members || []).some((c) => codes.has(c))
-        || (armed.includes(t) && shown.some(({ s }) => seatedCodes([t]).has(s.code)))));
+        || (armed.includes(t) && shown.some(({ s }) => seatedCodes(/** @type {FilterThread[]} */ ([t])).has(s.code)))));
     appendAll(clear(el), [monitorBar.el, filteredMonitor(w, shown, armed, ctx),
       threads.length ? threadsMonitor({ ...w, threads }, ctx) : null]);
     return;
@@ -73,7 +105,7 @@ export function renderMonitor(w, ctx) {
   const humans = w.humans || [];
   const min = ctx.recentMin();
   const recentCount = threadList.reduce((n, t) => n + (t.recent || 0), 0);
-  const figure = (n, text, title, cls) => h('div', { class: 'mo-figure' + (cls ? ` ${cls}` : ''), title: title },
+  const figure = (/** @type {number} */ n, /** @type {string} */ text, /** @type {string} */ title, /** @type {string} */ cls = '') => h('div', { class: 'mo-figure' + (cls ? ` ${cls}` : ''), title: title },
     h('b', { text: fmtNum(n) }), text);
   const head = h('section', { class: 'mo-head' },
     h('h1', { text: tp('net.mon_now') }),
@@ -89,29 +121,33 @@ export function renderMonitor(w, ctx) {
     graphMonitor(w, ctx), threadsMonitor(w, ctx), liveMonitor(w, ctx)]);
 }
 
-export function onMonitorFilterChange(ctx) {
+export function onMonitorFilterChange(/** @type {MonitorCtx} */ ctx) {
   if (wMonitor) renderMonitor(wMonitor, ctx);
 }
 
-export function onMonitorActivityUpdate(isPhoneActive, ctx) {
+export function onMonitorActivityUpdate(/** @type {boolean} */ isPhoneActive, /** @type {MonitorCtx} */ ctx) {
   if (networkFilter().size && isPhoneActive && wMonitor) { renderMonitor(wMonitor, ctx); return; }
   if (monitorBar && wMonitor) {
     monitorBar.update(filterCounts(monitorKinds(wMonitor, ctx).kinds), false);
   }
   const el = wMonitor && $('#ov-moniteur .mo-travaillent');
-  if (el) el.replaceWith(whoMonitor(wMonitor, ctx));
+  // `el` is looked up only with a window
+  if (el) el.replaceWith(whoMonitor(/** @type {OverviewWindow} */ (wMonitor), ctx));
 }
 
 /**
  * The sessions the quick filter keeps, the latest to speak first; each line opens its sheet.
  * One kept for a wake-up only names a thread that has one (`armed`).
+ *
+ * @param {OverviewWindow} w @param {Kept[]} sessions @param {OverviewThread[]} armed
+ * @param {MonitorCtx} ctx
  */
 function filteredMonitor(w, sessions, armed, ctx) {
   if (!sessions.length) return null;
   const list = [...sessions].sort(({ s: a }, { s: b }) => (b.recent || 0) - (a.recent || 0) || (b.messages || 0) - (a.messages || 0));
   return h('section', { class: 'mo-sec' }, list.map(({ s, on, whole }) => {
     const thread = whole ? mainThread(w.threads || [], { code: s.code })
-      : mainThread(armed, { code: s.code }) || armed.find((t) => seatedCodes([t]).has(s.code));
+      : mainThread(armed, { code: s.code }) || armed.find((t) => seatedCodes(/** @type {FilterThread[]} */ ([t])).has(s.code));
     return h('button', { class: 'mo-who', type: 'button', onclick: () => ctx.openOvSessionSheet(s.session_id),
       title: formatAgentAddress(s, { shortModel: false }) || sessionAddress(s), style: `--sess:${agentColor(s)};--part:0` },
     h('span', { class: 'mo-ring', 'aria-hidden': 'true' }, h('span', { text: initials(doSessionName(s)) })),
@@ -125,6 +161,8 @@ function filteredMonitor(w, sessions, armed, ctx) {
 /**
  * the live unreachable sessions of the period, freshest first (the table order); each line
  * opens its sheet (its threads, "End"). Six at first, "the N others" unfolds the list here.
+ *
+ * @param {OverviewWindow} w @param {MonitorCtx} ctx
  */
 function unreachableMonitor(w, ctx) {
   const list = (w.sessions || []).filter((s) => isMonitorUnreachable(s, sessionState(s)))
@@ -141,21 +179,24 @@ function unreachableMonitor(w, ctx) {
     h('span', { class: 'mo-t' }, h('b', { text: doSessionName(s) }),
       h('small', { text: agoView(s) || textPresence(s) || s.machine || '' })))),
     remainder > 0 ? h('button', { class: 'mo-all', type: 'button', text: tp('net.mon_more_others', { n: remainder }),
-      onclick: () => { allUnreachable = true; const fw = ctx.filteredWindow(); if (fw) renderMonitor(fw, ctx); } }) : null);
+      onclick: () => { allUnreachable = true; const fw = /** @type {OverviewWindow|null|undefined} */ (ctx.filteredWindow()); if (fw) renderMonitor(fw, ctx); } }) : null);
 }
 
 /**
  * On phones, brings the list of unreachable ones on screen; false if the monitor is not
  * there (desktop) or the list is empty: the table opens.
  */
-export function goUnreachable(isPhone) {
+export function goUnreachable(/** @type {boolean} */ isPhone) {
   const sec = isPhone ? $('#mo-injoignables') : null;
   if (!sec) return false;
   sec.scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth', block: 'start' });
   return true;
 }
 
-/** The period messages, slice by slice (like the strip). */
+/**
+ * The period messages, slice by slice (like the strip).
+ * @param {OverviewWindow} w @param {MonitorCtx} ctx
+ */
 function graphMonitor(w, ctx) {
   const seriesEntry = timelineSeries(w);
   const max = Math.max(0, ...seriesEntry);
@@ -177,15 +218,22 @@ function graphMonitor(w, ctx) {
  * "Working": the period's humans, and the sessions that are working (the single rule of
  * activity-pure.js: a turn in progress, or a message less than 3 min old, that of the header
  * and Sessions), who wrote in the last minutes first.
+ *
+ * @param {OverviewWindow} w @param {MonitorCtx} ctx
  */
 function whoMonitor(w, ctx) {
   const threadList = w.threads || [];
-  const threadOf = (whoItem) => { const t = mainThread(threadList, whoItem); return t ? t.subject : null; };
-  const { sessions, cachees: hidden } = listedSessions(w, replaySlice(w, replayCut(), now()), ctx.getShowTerminated());
+  const threadOf = (/** @type {{code?: string, handle?: string}} */ whoItem) => { const t = mainThread(threadList, whoItem); return t ? t.subject : null; };
+  // `network-ended-pure.js` does not type its answer
+  const { sessions, cachees: hidden } = /** @type {{sessions: OverviewSession[], cachees: number}} */ (
+    // `any`: it also types `slice` from its `null` default
+    listedSessions(w, /** @type {any} */ (replaySlice(w, replayCut(), now())), ctx.getShowTerminated()));
+  /** @type {Actor[]} */
   const actors = [];
   const ids = workingOnes();
   // gateway guests, like humans, in amber.
-  for (const x of [...(w.humans || []), ...(w.guests || [])]) {
+  const people = /** @type {import('../../../tests/front/types/network-scene.js').NodeHuman[]} */ ([...(w.humans || []), ...(w.guests || [])]);
+  for (const x of people) {
     if (!x.messages && !x.recent) continue;
     const seriesEntry = actorSeries(threadList, w.buckets, { handle: x.handle });
     actors.push({ nom: x.guest ? `${x.display_name || ctx.humLabel(x)} · ${tp('net.guest')}` : ctx.humLabel(x),
@@ -201,8 +249,8 @@ function whoMonitor(w, ctx) {
     actors.push({ nom: doSessionName(s), couleur: agentColor(s), serie: seriesEntry, occupe: state === 'occupee',
       recents: s.recent || 0, messages: s.messages || 0, derniere: lastSlice(seriesEntry),
       sous: threadOf({ code: s.code }) || textPresence(s) || s.machine || '',
-      etat: showsHibernatedBadge(s) ? hibernatedBadge(s).text : s.state === 'ended' ? tp('ss.fin_ended') : SESSION_STATE[state],
-      titre: `${formatAgentAddress(s, { shortModel: false }) || sessionAddress(s)} — ${showsHibernatedBadge(s) ? hibernatedBadge(s).tip : SESSION_STATE[state]}` +
+      etat: showsHibernatedBadge(s) ? hibernatedBadge(s)?.text : s.state === 'ended' ? tp('ss.fin_ended') : SESSION_STATE[state],
+      titre: `${formatAgentAddress(s, { shortModel: false }) || sessionAddress(s)} — ${showsHibernatedBadge(s) ? hibernatedBadge(s)?.tip : SESSION_STATE[state]}` +
         (sessionAnswerLine(s.answer) ? `\n${sessionAnswerLine(s.answer)}` : '') + (textPresence(s) ? `\n${textPresence(s)}` : ''),
       ouvrir: () => ctx.openOvSessionSheet(s.session_id) });
   }
@@ -235,7 +283,7 @@ function whoMonitor(w, ctx) {
     footer);
 }
 
-function pulse(seriesEntry, max) {
+function pulse(/** @type {number[]|null} */ seriesEntry, /** @type {number} */ max) {
   const svg = document.createElementNS(NS_SVG, 'svg');
   svg.setAttribute('class', 'mo-pulse');
   svg.setAttribute('viewBox', '0 -1 74 27');
@@ -253,6 +301,8 @@ function pulse(seriesEntry, max) {
 /**
  * "Where it heats up": threads from the liveliest to the most dead; the gauge is their
  * liveliness, that of the diamonds and lines of the scene (same notches, same colors).
+ *
+ * @param {OverviewWindow} w @param {MonitorCtx} ctx
  */
 function threadsMonitor(w, ctx) {
   const threadList = w.threads || [];
@@ -263,8 +313,8 @@ function threadsMonitor(w, ctx) {
       h('div', { class: 'empty', text: tp('net.no_thread_period', { periode: ctx.periodLabel() }) }));
   }
   const ramp = paletteScene().chaleur;
-  const heat = (t) => ctx.threadLiveliness(t, w);
-  const seenOnes = classifyThreads(threadList, heat).slice(0, LINES_MONITOR);
+  const heat = (/** @type {OverviewThread} */ t) => ctx.threadLiveliness(t, w);
+  const seenOnes = /** @type {OverviewThread[]} */ (classifyThreads(threadList, heat)).slice(0, LINES_MONITOR);
   const hotMore = Math.max(1e-6, ...seenOnes.map(heat));
   return h('section', { class: 'mo-sec' },
     h('h2', { class: 'mo-kicker', text: tp('net.mon_active_threads') }),
@@ -288,6 +338,8 @@ function threadsMonitor(w, ctx) {
 /**
  * "Live": the last messages of the period threads (the last three of each), most recent
  * first; a message opens the thread sheet.
+ *
+ * @param {OverviewWindow} w @param {MonitorCtx} ctx
  */
 function liveMonitor(w, ctx) {
   const byCode = new Map((w.sessions || []).map((s) => [s.code, s]));
@@ -295,7 +347,7 @@ function liveMonitor(w, ctx) {
   if (!items.length) return null;
   return h('section', { class: 'mo-sec' },
     h('h2', { class: 'mo-kicker', text: tp('net.mon_live_feed') }),
-    items.map(({ m, fil: thread }) => {
+    items.map((/** @type {{m: import('../../../tests/front/types/api.generated.js').UiOverviewLast3, fil: OverviewThread}} */ { m, fil: thread }) => {
       const s = m.author_code ? byCode.get(m.author_code) : null;
       const name = s ? doSessionName(s)
         : m.author_name ? m.author_name.charAt(0).toUpperCase() + m.author_name.slice(1) : (m.author_code || '—');

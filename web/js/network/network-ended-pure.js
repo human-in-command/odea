@@ -208,7 +208,8 @@ export function drawnHumanThreadCount(human, threads, isReplay = false) {
  * start: the server `since` (30 days and "since forever", anchored at midnight); without it
  * (grids no longer return it), the grid recomputed at `nowStampMs` (the replay of ended ones had
  * gone out on these periods).
- * @param {SceneWindow|null|undefined} w
+ * @param {ReadWindow|null|undefined} w the window the Network view hands over (an open record: its
+ *   `since` and `bucket_min` are read here, its buckets by sinceWindow)
  * @param {number|null|undefined} cut
  * @param {number} [nowStampMs]
  * @returns {Slice|null}

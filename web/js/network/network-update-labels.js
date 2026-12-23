@@ -96,7 +96,8 @@ export function syncLabels(R, M) {
     }
     for (const t of threadList) {
       ensure('t:' + t.id, null, 'fil');
-      threadTag(sceneGraph().labels.get('t:' + t.id), t);
+      // ensure() above has set this label
+      threadTag(/** @type {HTMLElement} */ (sceneGraph().labels.get('t:' + t.id)), t);
     }
     for (const [key, el] of sceneGraph().labels) {
       if (!seenOnes.has(key)) { el.remove(); sceneGraph().labels.delete(key); }
