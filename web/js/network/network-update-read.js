@@ -62,7 +62,8 @@ export function readOverview(rawOv) {
   const ov = rawOv;
   // on 7 days and more, the scene draws the reduced period: a "N ended" ball per repository,
   // limited threads; 3 h and 24 h, the period as is (`network-pure.shrinkWindow`).
-  keepPlaces(!!rendered().city);
+  // the forest keeps the stems of those that ended
+  keepPlaces(!!rendered().city, !!rendered().forest);
   const w = sceneWindow(ov.window);
   const slice = /** @type {any} */ (replaySlice(ov.window, replayCut(), Date.now()));
   markThen((w && w.sessions) || [], rendered().city && slice ? slice.finMs : null, Date.now());

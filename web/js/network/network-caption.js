@@ -11,6 +11,7 @@ import { LIVELINESS, tierAge } from './network-pure.js';
 import { SLOT_COLORS, repoColor, repoSlot } from './network-palette.js';
 import { freeColor, repoBase } from '../core/tints-pure.js';
 import { graph } from './network-graph.js';
+import { rendered } from './network-renders.js';
 import { hasActiveSharing } from '../threads/share-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
 
@@ -31,6 +32,8 @@ export function updateCaption(sessions, ov = graph.dernierOv) {
   graph.legendPause.textContent = fmt(Math.round(tierAge(LIVELINESS.pause, act, idle)));
   updateCaptionRepos(sessions || []);
   if (graph.legendEquipe) graph.legendEquipe.hidden = !hasActiveSharing(ov);
+  const forestLine = /** @type {any} */ (graph).legendForest;
+  if (forestLine) forestLine.hidden = !rendered().forest;
 }
 
 /**

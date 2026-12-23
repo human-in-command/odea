@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { keepRendering, keptRendering } from '../../../web/js/network/network-rendering-choice.js';
 
-const offered = ['epure', 'city'];
+const offered = ['epure', 'city', 'forest'];
 
 test('the view opens on the offered rendering chosen at the previous visit', () => {
   const kept = new Map();

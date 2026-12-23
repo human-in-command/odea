@@ -119,6 +119,8 @@ export function buildToolbar(applyRendered) {
       h('span', { text: tp('net.lg_dashed') })),
     rendered().g5 ? h('div', { class: 'lg-l' },
       h('span', { text: tp('net.lg_g5') })) : null,
+    /** @type {any} */ (graph).legendForest = h('div', { class: 'lg-l', hidden: true },
+      h('span', { text: tp('net.lg_forest') })),
     h('div', { class: 'lg-l' },
       h('span', { text: tp('net.lg_heat_cold') }),
       h('span', { class: 'lg-chaleur', 'aria-hidden': 'true' }),

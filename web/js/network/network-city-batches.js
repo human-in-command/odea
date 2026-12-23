@@ -1,7 +1,7 @@
 /*
  * Odea v2 — the user's interface, network-city-batches.js:
- * the shafts and edges of the city's columns, drawn in a few lots instead of two objects per
- * session. Each column keeps its own objects, which the renderings paint and fade as ever but
+ * the shafts and edges of the city's columns, or the stems of the forest, drawn in a few lots
+ * instead of two objects per session. Each column keeps its own objects, which the renderings paint and fade as ever but
  * which are no longer drawn: the lots copy what they wear. Owner of those lots
  * (`graph.columnLots`).
  *
@@ -9,6 +9,9 @@
  */
 
 import { lotsOf, lotsSignature } from './network-city-batches-pure.js';
+import { forestCopies } from './network-forest.js';
+import { G5 } from './network-g5-measures-pure.js';
+import { drawForestMarks, turnScale } from './network-forest-marks.js';
 import { graph } from './network-graph.js';
 import { rendered } from './network-renders.js';
 
@@ -30,8 +33,10 @@ function copyOf(v, mesh) {
 function discard(scene, lot) {
   for (const o of lot.objects) {
     scene.remove(o);
-    o.geometry.dispose();
-    o.material.dispose();
+    for (const part of o.children?.length ? o.children : [o]) {
+      part.geometry?.dispose();
+      part.material.dispose();
+    }
   }
 }
 
@@ -87,13 +92,37 @@ export function drawColumnLots() {
   /** @type {any[]} */ const shafts = [];
   /** @type {any[]} */ const edges = [];
   let map = null;
+  const forest = !!rendered().forest;
+  /** @type {any[]} */ const columns = [];
   for (const v of g.aviz.values()) {
     if (!v.colonne) continue;
     map = map || v.colonne.material.map;
     const shaft = copyOf(v, v.colonne), edge = copyOf(v, v.aretes);
-    if (shaft) shafts.push(shaft);
-    if (edge) edges.push(edge);
+    columns.push(v);
+    if (shaft && !forest) shafts.push(shaft);
+    if (edge && !forest) edges.push(edge);
   }
+  const grown = forest ? forestCopies(columns, !g.columnLots.has('stems')) : null;
+  const stems = grown ? grown.copies : forest ? null : [];
+  if (grown || !forest) drawForestMarks(g, V, scene, grown);
+  // closed, unlike the stems: a flat head seen from above is a disc, not a tube
+  if (!g.geo.head) {
+    g.geo.head = new V.THREE.CylinderGeometry(G5.rayonColonne, G5.rayonColonne, 1, 8, 1).translate(0, -0.5, 0);
+  }
+  const heads = grown ? grown.heads : forest ? null : [];
+  if (heads) {
+    draw(g, V, scene, 'heads', g.geo.head, heads, { textured: false,
+      object: (/** @type {any} */ buffer, /** @type {any} */ look) => new V.THREE.Mesh(buffer, new V.THREE.MeshBasicMaterial(look)) });
+  }
+  if (stems) {
+    // open and untextured: the column's gradient would ring every segment
+    if (!g.geo.stem) {
+      g.geo.stem = new V.THREE.CylinderGeometry(G5.rayonColonne, G5.rayonColonne, 1, 6, 1, true).translate(0, -0.5, 0);
+    }
+    draw(g, V, scene, 'stems', g.geo.stem, stems, { textured: false,
+      object: (/** @type {any} */ buffer, /** @type {any} */ look) => new V.THREE.Mesh(buffer, new V.THREE.MeshBasicMaterial(look)) });
+  }
+  if (forest) turnScale(g);
   draw(g, V, scene, 'shafts', g.geo.colonne, shafts, { textured: true,
     object: (/** @type {any} */ buffer, /** @type {any} */ look) => new V.THREE.Mesh(buffer, new V.THREE.MeshBasicMaterial({ ...look, map })) });
   draw(g, V, scene, 'edges', g.geo.colonneAretes, edges, { textured: false,
