@@ -25,7 +25,7 @@ import {
 import { recentMin, relayedText } from './network-facts.js';
 import { humLabel } from './network-names.js';
 import { resumeScene } from './network-bundle.js';
-import { highlight } from './network-pointer.js';
+import { highlight, onNodeHover } from './network-pointer.js';
 import { keepHead } from './network-city-heads.js';
 import { oneProposeForOne } from './network-one-to-one.js';
 import { t as tr } from '../i18n/i18n.js';
@@ -344,6 +344,7 @@ export function doOpenDrawer(what) {
 function doCloseDrawer() {
   ovThreadSel = null; ovSessSel = null; stripSheet = null;
   keepHead(null);
+  onNodeHover(null);   // closing gives the view back: a finger never leaves a column
   drawer = null;
   if (filteredWindow()) renderOvThreads(filteredWindow(), panelsCtx);
   syncDrawer();

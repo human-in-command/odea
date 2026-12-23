@@ -34,7 +34,8 @@ import { withSomeoneElse } from './network-g5-pure.js';
 /** @import {NodeSession, SceneNode} from '../../../tests/front/types/network-scene.js' */
 /**
  * A label, with what its placement remembers on the element.
- * @typedef {HTMLElement & {__w?: number, __h?: number, __slot?: number, __on?: boolean}} TagElement
+ * @typedef {HTMLElement & {__w?: number, __h?: number, __slot?: number, __on?: boolean,
+ *   __at?: {x: number, b: number, box: Box}|null}} TagElement
  */
 /**
  * A visible label of the frame. `labelSet` gives the first line; the sizes and the rest are
@@ -237,7 +238,10 @@ export function resolveTagsG5(pending, wL, hTotal, hover, islands) {
   }
   // at equal rank, a name already on screen is served before one that would appear
   const shown = (/** @type {PendingTag} */ p) => (p.el.__on ? 1 : 0);
-  const order = pending.slice().sort((a, b) => rank(a) - rank(b) || (b.level || 0) - (a.level || 0)
+  // under a pointer nothing already written moves: the names on screen keep their places first,
+  // and the card that opens lies over them without pushing any
+  const held = (/** @type {PendingTag} */ p) => (hover ? shown(p) : 0);
+  const order = pending.slice().sort((a, b) => held(b) - held(a) || rank(a) - rank(b) || (b.level || 0) - (a.level || 0)
     || shown(b) - shown(a) || a.dCam - b.dCam);
   const placed = islands.obstacles.slice();
   // the heads of working sessions: nothing is written on them
@@ -257,18 +261,22 @@ export function resolveTagsG5(pending, wL, hTotal, hover, islands) {
   for (const p of order) {
     const free = (/** @type {Box} */ bx, /** @type {boolean} */ island) => within(bx) && !keyStroke(bx, p.key) && !(island && p.sess && withSomeoneElse(bx, islands.ellipses, p.repo));
     let bx = null;
+    // the card of the name under the pointer opens where that name was read
+    const read = p.key === hover && !p.hum ? p.el.__at : null;
     if (p.garde) {
-      bx = positioned(p, p.w).find((q) => free(q, false)) || box(p.x, p.y, p.w, p.h);
+      bx = read ? box(read.x, read.b, p.w, p.h) : positioned(p, p.w).find((q) => free(q, false)) || box(p.x, p.y, p.w, p.h);
       // within the frame, whatever happens
       const { dx, dy } = shiftInside(bx, margin, wL - margin, zone.haut + margin, hTotal - zone.bas - margin);
       bx = { g: bx.g + dx, d: bx.d + dx, h2: bx.h2 + dy, b: bx.b + dy };
       // two people sent back to the same edge stand one under the other
-      bx = stepAside(bx, (/** @type {Box} */ q) => free(q, false));
+      if (p.hum) bx = stepAside(bx, (/** @type {Box} */ q) => free(q, false));
     } else {
       // no two names ever lie on each other
       bx = placeInCity(p, positioned(p, p.w), (/** @type {Box} */ q) => free(q, true), within, placed, islands);
     }
-    p.el.__on = !!bx;
+    // the hovered card does not become the name it opened from
+    if (!read) p.el.__on = !!bx;
+    if (p.key !== hover) p.el.__at = bx && { x: (bx.g + bx.d) / 2, b: bx.b, box: bx };
     if (bx && p.sess && !p.garde) {
       const tie = tieOf(/** @type {number} */ (p.el.__slot), p.h, p.r);
       p.el.dataset.tie = tie.side;
@@ -278,7 +286,8 @@ export function resolveTagsG5(pending, wL, hTotal, hover, islands) {
     p.el.style.overflow = p.el.dataset.tie ? 'visible' : 'hidden';
     if (!bx) { p.el.style.opacity = '0'; continue; }
     p.el.style.opacity = '';
-    placed.push(bx);
+    if (p.key !== hover || p.hum) placed.push(bx);
+    else if (read) placed.push(read.box);
     p.el.style.transform = `translate(${Math.round((bx.g + bx.d) / 2)}px, ${Math.round(bx.b)}px) translate(-50%, -100%)`;
   }
 }
