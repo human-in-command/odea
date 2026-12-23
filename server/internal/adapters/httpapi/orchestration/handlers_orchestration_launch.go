@@ -383,6 +383,22 @@ func (h *Handler) handleDeliverTask(w http.ResponseWriter, r *http.Request) {
 
 type terminateSessionResponseJSON = apiv3.TerminateSessionResponse
 
+// terminateBody is the body of a terminate: `reason` on the public route, `comment` on the
+// screens' route (the closing comment the human types).
+type terminateBody struct {
+	Reason  string `json:"reason"`
+	Comment string `json:"comment"`
+}
+
+// terminateReasonOf is the closing comment of a terminate: `reason` when it is sent, else the
+// `comment` the screen types.
+func terminateReasonOf(body terminateBody) string {
+	if body.Reason != "" {
+		return body.Reason
+	}
+	return body.Comment
+}
+
 func (h *Handler) handleTerminateSession(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpx.ActorFromContext(r.Context())
 	sessionID, err := h.ResolveSessionPathID(r.Context(), actor, r.PathValue("session_id"))
@@ -390,14 +406,12 @@ func (h *Handler) handleTerminateSession(w http.ResponseWriter, r *http.Request)
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Reason string `json:"reason"`
-	}
+	var body terminateBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	act, err := h.deps.Orchestration.TerminateSession(r.Context(), actor, sessionID, body.Reason)
+	act, err := h.deps.Orchestration.TerminateSession(r.Context(), actor, sessionID, terminateReasonOf(body))
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
