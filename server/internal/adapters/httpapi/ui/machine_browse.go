@@ -49,13 +49,6 @@ type MachineBrowseResponse struct {
 }
 
 // browseParams are the parameters the connector receives for a browse action.
-type browseParams struct {
-	Machine string  `json:"machine"`
-	Path    *string `json:"path"`
-	Reread  bool    `json:"reread"`
-	Tool    string  `json:"tool"`
-}
-
 // browseTarget is the machine and installation a browse runs on.
 type browseTarget struct {
 	machineID int64
@@ -176,7 +169,7 @@ func ExtractDeclaredRoots(capsRaw []byte) []string {
 // requestBrowseAction records the browse action and wakes the machine's
 // connector at once when an event bus is attached.
 func (h *Handler) requestBrowseAction(ctx context.Context, actor domain.Actor, body machineBrowseRequest, machineName string, t browseTarget) (int64, error) {
-	params := browseParams{Machine: machineName, Reread: body.Reread, Tool: t.instTool}
+	params := apiv3.BrowseParameters{Machine: machineName, Reread: body.Reread, Tool: t.instTool}
 	if body.Path != nil && strings.TrimSpace(*body.Path) != "" {
 		p := strings.TrimSpace(*body.Path)
 		params.Path = &p

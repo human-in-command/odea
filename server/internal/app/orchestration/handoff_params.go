@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 // The fields of both records are in alphabetical order of their JSON keys, the
@@ -54,42 +55,6 @@ func (p handoffParameters) levelFallback() *domain.LevelFallback {
 	}
 }
 
-// successorLaunchParams is the launch of a successor, as the connector reads
-// it. Model and HandoffNoteLen are absent when nil, not when empty.
-type successorLaunchParams struct {
-	AccountKey           string                `json:"account_key,omitempty"`
-	AccountLabel         string                `json:"account_label,omitempty"`
-	AccountType          string                `json:"account_type,omitempty"`
-	ApprovedBy           int64                 `json:"approved_by,omitempty"`
-	Brief                string                `json:"brief"`
-	Choice               string                `json:"choice,omitempty"`
-	CWD                  string                `json:"cwd"`
-	FallbackCredit       bool                  `json:"fallback_credit,omitempty"`
-	Folder               string                `json:"folder"`
-	HandoffID            int64                 `json:"handoff_id"`
-	HandoffNoteLen       *int                  `json:"handoff_note_len,omitempty"`
-	Instruction          string                `json:"instruction"`
-	Isolation            string                `json:"isolation,omitempty"`
-	Level                string                `json:"level,omitempty"`
-	LevelFallback        *domain.LevelFallback `json:"level_fallback,omitempty"`
-	Machine              string                `json:"machine"`
-	MachineID            int64                 `json:"machine_id"`
-	Model                *string               `json:"model,omitempty"`
-	Name                 string                `json:"name"`
-	OriginalBrief        string                `json:"original_brief,omitempty"`
-	OriginalRole         string                `json:"original_role,omitempty"`
-	PredecessorID        int64                 `json:"predecessor_id"`
-	PredecessorSessionID int64                 `json:"predecessor_session_id"`
-	Provider             string                `json:"provider,omitempty"`
-	Reasoning            string                `json:"reasoning,omitempty"`
-	Repo                 string                `json:"repo"`
-	Repository           string                `json:"repository"`
-	Role                 string                `json:"role"`
-	ThreadID             int64                 `json:"thread_id,omitempty"`
-	Tool                 string                `json:"tool"`
-	ToolAccountID        int64                 `json:"tool_account_id,omitempty"`
-}
-
 // successorLaunch is what differs from one launch path to another; the rest is
 // read from the predecessor.
 type successorLaunch struct {
@@ -101,7 +66,7 @@ type successorLaunch struct {
 	originalBrief string
 }
 
-func newSuccessorLaunchParams(sess domain.SessionDetail, l successorLaunch) successorLaunchParams {
+func newSuccessorLaunchParams(sess domain.SessionDetail, l successorLaunch) apiv3.SpawnParameters {
 	name := strings.TrimSpace(sess.Role)
 	if name == "" {
 		name = strings.TrimSpace(sess.AgentName)
@@ -109,29 +74,22 @@ func newSuccessorLaunchParams(sess domain.SessionDetail, l successorLaunch) succ
 	if name == "" {
 		name = l.prep.Tool
 	}
-	return successorLaunchParams{
-		Brief:                l.brief,
-		CWD:                  sess.CWD,
-		Folder:               sess.CWD,
-		HandoffID:            l.handoffID,
-		Instruction:          l.instruction,
-		Machine:              sess.MachineName,
-		MachineID:            sess.MachineID,
-		Name:                 name,
+	return apiv3.SpawnParameters{
+		Brief:                &l.brief,
+		CWD:                  &sess.CWD,
+		Folder:               &sess.CWD,
+		HandoffID:            &l.handoffID,
+		Instruction:          &l.instruction,
+		Machine:              &sess.MachineName,
+		MachineID:            &sess.MachineID,
+		Name:                 &name,
 		OriginalBrief:        strings.TrimSpace(l.originalBrief),
 		OriginalRole:         strings.TrimSpace(l.originalRole),
-		PredecessorID:        sess.ID,
-		PredecessorSessionID: sess.ID,
-		Repo:                 sess.Repo,
-		Repository:           sess.Repo,
-		Role:                 sess.Role,
+		PredecessorID:        &sess.ID,
+		PredecessorSessionID: &sess.ID,
+		Repo:                 &sess.Repo,
+		Repository:           &sess.Repo,
+		Role:                 &sess.Role,
 		Tool:                 l.prep.Tool,
 	}
-}
-
-// setAccount records the account the successor runs on.
-func (p *successorLaunchParams) setAccount(a actionAccount) {
-	p.Provider = a.provider
-	p.ToolAccountID = a.id
-	p.AccountLabel, p.AccountKey, p.AccountType = a.label, a.key, a.accountType
 }

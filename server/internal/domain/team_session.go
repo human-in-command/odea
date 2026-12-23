@@ -8,7 +8,7 @@ import (
 )
 
 // ActionParamTeamThread marks a spawn action whose session was launched into a team thread.
-const ActionParamTeamThread = "team_thread"
+const ActionParamTeamThread = apiv3.ParamTeamThread
 
 // TeamSessionNotice opens the instruction of a session that works in a team thread.
 const TeamSessionNotice = "You work in a team thread: people other than your owner read and write there. " +

@@ -153,10 +153,7 @@ func ParamsToolModel(params []byte) (string, string) {
 // TriedAttempt is one attempt of a launch chain: the account, plus the model when
 // the failure was model_gone — the account still works then, so another model of
 // it may be tried. An empty model excludes the whole account.
-type TriedAttempt struct {
-	Account int64  `json:"account"`
-	Model   string `json:"model,omitempty"`
-}
+type TriedAttempt = apiv3.LaunchTriedAttempt
 
 // TriedOfParams reads the accumulated tried list from action parameters.
 func TriedOfParams(params []byte) []TriedAttempt {
@@ -391,11 +388,7 @@ func declaresModel(raw []byte, modelID string) bool {
 }
 
 // RefusalEntry is one subscription a launch chain was refused by, with the cause.
-type RefusalEntry struct {
-	Provider string `json:"provider"`
-	Label    string `json:"label,omitempty"`
-	Cause    string `json:"cause"`
-}
+type RefusalEntry = apiv3.LaunchRefusalEntry
 
 // RefusalsOfParams reads the accumulated refusals of a launch chain from action
 // parameters.

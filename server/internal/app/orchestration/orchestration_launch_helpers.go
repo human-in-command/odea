@@ -488,72 +488,54 @@ func buildLaunchActionParams(input launchCreationInput, briefText, instruction s
 			spawnName = input.sel.tool
 		}
 	}
-	paramsMap := map[string]any{
-		"machine_id":  input.mach.ID,
-		"machine":     input.mach.Name,
-		"tool":        input.sel.tool,
-		"model":       input.sel.model,
-		"level":       strings.TrimSpace(input.in.Level),
-		"rank":        input.rank,
-		"role":        spawnRole,
-		"name":        spawnName,
-		"brief":       briefText,
-		"instruction": instruction,
-		"repo":        input.resolvedRepo,
-		"repository":  input.resolvedRepo,
-		"cwd":         input.resolvedCWD,
-		"folder":      input.resolvedCWD,
-		// who chose the tool and model, written before the resolution: the
-		// requester as soon as it imposed one, else Odea (#1007 chain)
-		"choice": domain.LaunchChoice(input.in.Tool, input.in.Model, input.in.Reasoning, input.in.AvailabilityID != nil && *input.in.AvailabilityID > 0),
+	level := strings.TrimSpace(input.in.Level)
+	// who chose the tool and model, written before the resolution: the
+	// requester as soon as it imposed one, else Odea (#1007 chain)
+	choice := domain.LaunchChoice(input.in.Tool, input.in.Model, input.in.Reasoning, input.in.AvailabilityID != nil && *input.in.AvailabilityID > 0)
+	params := apiv3.SpawnParameters{
+		MachineID:      &input.mach.ID,
+		Machine:        &input.mach.Name,
+		Tool:           input.sel.tool,
+		Model:          &input.sel.model,
+		Level:          &level,
+		Rank:           &input.rank,
+		Role:           &spawnRole,
+		Name:           &spawnName,
+		Brief:          &briefText,
+		Instruction:    &instruction,
+		Repo:           &input.resolvedRepo,
+		Repository:     &input.resolvedRepo,
+		CWD:            &input.resolvedCWD,
+		Folder:         &input.resolvedCWD,
+		Choice:         &choice,
+		Starter:        input.in.Starter,
+		ThreadSubject:  input.newThreadSubject,
+		BriefMessageID: briefMsgIDPtr,
+		Reasoning:      input.sel.effort,
+		LevelFallback:  input.levelFallback,
+		Warning:        input.warning,
+		Isolation:      strings.TrimSpace(input.in.Isolation),
+		TeamThread:     input.inTeamThread,
+		AttachedDocs:   attachedDocs,
+		TaskContract:   input.taskContract,
 	}
-	PopulateActionAccountParams(paramsMap, input.sel.targetAccountID, input.sel.provider, input.ownerAccounts)
-	if input.in.Starter {
-		paramsMap["starter"] = true
-	}
-	if input.newThreadSubject != "" {
-		paramsMap["thread_subject"] = input.newThreadSubject
-	}
-	if briefMsgIDPtr != nil {
-		paramsMap["brief_message_id"] = *briefMsgIDPtr
-	}
-	if input.sel.effort != "" {
-		paramsMap["reasoning"] = input.sel.effort
-	}
-	if input.levelFallback != nil {
-		paramsMap["level_fallback"] = input.levelFallback
-	}
-	if input.warning != "" {
-		paramsMap["warning"] = input.warning
-	}
-	if iso := strings.TrimSpace(input.in.Isolation); iso != "" {
-		paramsMap["isolation"] = iso
-	}
+	PopulateActionAccountParams(&params, input.sel.targetAccountID, input.sel.provider, input.ownerAccounts)
 	if input.threadID > 0 {
-		paramsMap["thread_id"] = input.threadID
-	}
-	if input.inTeamThread {
-		paramsMap[domain.ActionParamTeamThread] = true
+		params.ThreadID = &input.threadID
 	}
 	if input.originThreadID > 0 {
-		paramsMap["origin_thread_id"] = input.originThreadID
+		params.OriginThreadID = input.originThreadID
 	}
 	if input.in.AvailabilityID != nil && *input.in.AvailabilityID > 0 {
-		paramsMap["availability_id"] = *input.in.AvailabilityID
-	}
-	if len(attachedDocs) > 0 {
-		paramsMap["attached_docs"] = attachedDocs
+		params.AvailabilityID = *input.in.AvailabilityID
 	}
 	if input.approvedBy > 0 {
-		paramsMap["approved_by"] = input.approvedBy
+		params.ApprovedBy = input.approvedBy
 	}
-	if because := domain.OneLine(input.in.Because, domain.BecauseMaxRunes); because != "" && input.actor.Kind == domain.ActorSession {
-		paramsMap["because"] = because
+	if input.actor.Kind == domain.ActorSession {
+		params.Because = domain.OneLine(input.in.Because, domain.BecauseMaxRunes)
 	}
-	if input.taskContract != nil {
-		paramsMap["task_contract"] = input.taskContract
-	}
-	paramsJSON, err := json.Marshal(paramsMap)
+	paramsJSON, err := json.Marshal(params)
 	if err != nil {
 		return nil, fmt.Errorf("marshal launch parameters: %w", err)
 	}
