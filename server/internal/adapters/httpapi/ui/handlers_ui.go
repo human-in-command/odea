@@ -79,6 +79,7 @@ func (h *Handler) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v3/ui/for-you/history", h.handleUIForYouHistory)
 	mux.HandleFunc("GET /api/v3/ui/overview", h.handleUIOverview)
 	mux.HandleFunc("GET /api/v3/ui/network", h.handleUINetwork)
+	mux.HandleFunc("GET /api/v3/ui/message-history", h.handleUIMessageHistory)
 	mux.HandleFunc("GET /api/v3/ui/activity", h.handleUIActivity)
 }
 

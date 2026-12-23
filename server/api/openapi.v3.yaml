@@ -10888,6 +10888,38 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/message-history:
+    get:
+      operationId: get_ui_message_history
+      summary: Get message history (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+        - MachineToken: []
+      parameters:
+        - name: window_h
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 24
+            minimum: 1
+            maximum: 24
+            title: Window H
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UiMessageHistoryResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/overview:
     get:
       operationId: get_ui_overview
@@ -45798,6 +45830,51 @@ components:
             - handoff_note
             - hibernated
             - launch
+    UiHistoryMessage:
+      type: object
+      required:
+        - at
+        - author_code
+        - author_human
+        - id
+        - reader_codes
+        - thread_id
+      properties:
+        at:
+          type: string
+        author_code:
+          description: AuthorCode is null for a human, a guest or another user's session.
+          type:
+            - string
+            - 'null'
+        author_human:
+          type: boolean
+        id:
+          type: integer
+        reader_codes:
+          description: ReaderCodes holds the viewer's own sessions that received the message.
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        thread_id:
+          type: integer
+    UiHistoryThread:
+      type: object
+      required:
+        - closed_at
+        - opened_at
+        - thread_id
+      properties:
+        closed_at:
+          type:
+            - string
+            - 'null'
+        opened_at:
+          type: string
+        thread_id:
+          type: integer
     UiInstallationCodeResponse:
       description: InstallationCodeResponse is the POST installation code response.
       type: object
@@ -46576,6 +46653,34 @@ components:
           enum:
             - active
             - suspended
+    UiMessageHistoryResponse:
+      description: MessageHistoryResponse is the payload of GET /api/v3/ui/message-history, messages oldest first. Truncated says older messages or less recently active threads of the period were left out.
+      type: object
+      required:
+        - messages
+        - since
+        - threads
+        - truncated
+        - until
+      properties:
+        messages:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/UiHistoryMessage'
+        since:
+          type: string
+        threads:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/UiHistoryThread'
+        truncated:
+          type: boolean
+        until:
+          type: string
     UiMessageThreadResponse:
       description: MessageThreadResponse is the thread that owns a message.
       type: object
@@ -47190,7 +47295,7 @@ components:
         window_s:
           type: integer
     UiOverviewSession:
-      description: OverviewSession is one line of `window.sessions`. Nullable scalars are pointers (null when unset, like the former map values); `waiting` and `waiting_until` are always null in this payload today, typed for the day the server fills them. public_name_source and the quadruplet keys are present only when set (omitempty on a pointer omits only nil, so a set-but-empty value still serializes). live_launcher_code is the current head code of the live chain that launched this session (null when none is alive; never the session itself). work_half_hours is the working seconds of the whole chain per half hour, oldest first, ending with the half hour of now; always present, zeros when idle.
+      description: OverviewSession is one line of `window.sessions`. Nullable scalars are pointers (null when unset, like the former map values); `waiting` and `waiting_until` are always null in this payload today, typed for the day the server fills them. public_name_source and the quadruplet keys are present only when set (omitempty on a pointer omits only nil, so a set-but-empty value still serializes). live_launcher_code is the current head code of the live chain that launched this session (null when none is alive; never the session itself); launcher_code is the same for the first launcher among the listed sessions, alive or not. work_half_hours is the working seconds of the whole chain per half hour, oldest first, ending with the half hour of now; always present, zeros when idle.
       type: object
       required:
         - agent_handle
@@ -47213,6 +47318,7 @@ components:
         - is_mine
         - last_pulse_at
         - last_seen_at
+        - launcher_code
         - level
         - liaisons
         - live_launcher_code
@@ -47301,6 +47407,10 @@ components:
             - 'null'
         last_seen_at:
           type: string
+        launcher_code:
+          type:
+            - string
+            - 'null'
         level:
           type:
             - string

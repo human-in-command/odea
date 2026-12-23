@@ -8986,6 +8986,23 @@ export interface UiHandoffNoteResponse {
   deposited_at: string | null;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/ui.historyMessage */
+export interface UiHistoryMessage {
+  id: number;
+  at: string;
+  thread_id: number;
+  author_code: string | null;
+  author_human: boolean;
+  reader_codes: string[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.historyThread */
+export interface UiHistoryThread {
+  thread_id: number;
+  opened_at: string;
+  closed_at: string | null;
+}
+
 /** Go: odea/server/internal/adapters/httpapi/ui.InstallationCodeResponse */
 export interface UiInstallationCodeResponse {
   code: string;
@@ -9288,6 +9305,15 @@ export interface UiMeUser {
   created_at: string;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/ui.MessageHistoryResponse */
+export interface UiMessageHistoryResponse {
+  since: string;
+  until: string;
+  truncated: boolean;
+  messages: UiHistoryMessage[] | null;
+  threads: UiHistoryThread[] | null;
+}
+
 /** Go: odea/server/internal/adapters/httpapi/ui.MessageThreadResponse */
 export interface UiMessageThreadResponse {
   message_id: number;
@@ -9564,6 +9590,7 @@ export interface UiOverviewSession {
   hibernated_at: string | null;
   spawn_parent_code: string | null;
   live_launcher_code: string | null;
+  launcher_code: string | null;
   work_half_hours: number[] | null;
   delivery_blocked: string | null;
   waiting: boolean | null;
@@ -10635,6 +10662,7 @@ export interface Routes {
   'GET /api/v3/ui/machines/choices': UiMachineChoicesResponse;
   'GET /api/v3/ui/me': UiMeResponse;
   'GET /api/v3/ui/me/display': Apiv3DisplayPreferenceResponse;
+  'GET /api/v3/ui/message-history': UiMessageHistoryResponse;
   'GET /api/v3/ui/messages/{message_id}/thread': UiMessageThreadResponse;
   'GET /api/v3/ui/model-selection': OrchestrationModelSelectionViewJSON;
   'GET /api/v3/ui/model-selection/panel': OrchestrationLevelsPanelJSON;

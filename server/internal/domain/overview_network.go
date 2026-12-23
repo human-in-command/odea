@@ -70,19 +70,19 @@ func OwnedChainWorkSeries(n int, bySession map[int64][]WorkBucket, headOwner int
 	return out
 }
 
-// FirstLiveLauncherHead returns the current head of the first live launcher of a
-// chain, or 0 when none is alive. start holds the chain's lineage (the chain head
+// FirstLauncherHead returns the current head of the first shown launcher of a
+// chain, or 0 when none is shown. start holds the chain's lineage (the chain head
 // first). The walk is breadth first: for each session it looks at its spawn parent,
-// and when that parent's chain is not live it keeps climbing, through the parent and
+// and when that parent's chain is not shown it keeps climbing, through the parent and
 // through the parent's relaunch predecessors, so that a launcher that ended does not
-// hide the live launcher above it.
+// hide the launcher above it.
 //
 // spawnParent and precedent map a session id to its spawn parent and its relaunch
 // predecessor (0 or absent when none); headOf maps a session id to the current head
-// of its chain. liveHeads is the set of open chain heads the viewer sees; a chain
-// whose head is not in it is never shown. ownHead is the head of the chain being
+// of its chain. shownHeads is the set of chain heads that may be returned: the
+// open ones the viewer sees for a live launcher, all the seen ones otherwise. ownHead is the head of the chain being
 // placed: a chain never launches itself.
-func FirstLiveLauncherHead(start []int64, spawnParent, precedent, headOf map[int64]int64, liveHeads map[int64]bool, ownHead int64) int64 {
+func FirstLauncherHead(start []int64, spawnParent, precedent, headOf map[int64]int64, shownHeads map[int64]bool, ownHead int64) int64 {
 	visited := make(map[int64]bool, len(start))
 	queue := make([]int64, 0, len(start))
 	for _, id := range start {
@@ -96,7 +96,7 @@ func FirstLiveLauncherHead(start []int64, spawnParent, precedent, headOf map[int
 		queue = queue[1:]
 		if p := spawnParent[id]; p > 0 && !visited[p] {
 			visited[p] = true
-			if h := headOf[p]; h > 0 && h != ownHead && liveHeads[h] {
+			if h := headOf[p]; h > 0 && h != ownHead && shownHeads[h] {
 				return h
 			}
 			queue = append(queue, p)

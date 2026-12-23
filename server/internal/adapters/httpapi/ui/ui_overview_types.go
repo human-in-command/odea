@@ -71,7 +71,8 @@ type overviewThresholds struct {
 // only when set (omitempty on a pointer omits only nil, so a set-but-empty
 // value still serializes).
 // live_launcher_code is the current head code of the live chain that launched this
-// session (null when none is alive; never the session itself). work_half_hours is the
+// session (null when none is alive; never the session itself); launcher_code is the same
+// for the first launcher among the listed sessions, alive or not. work_half_hours is the
 // working seconds of the whole chain per half hour, oldest first, ending with the half
 // hour of now; always present, zeros when idle.
 type OverviewSession struct {
@@ -105,6 +106,7 @@ type OverviewSession struct {
 	HibernatedAt      *string                  `json:"hibernated_at"`
 	SpawnParentCode   *string                  `json:"spawn_parent_code"`
 	LiveLauncherCode  *string                  `json:"live_launcher_code"`
+	LauncherCode      *string                  `json:"launcher_code"`
 	WorkHalfHours     []int                    `json:"work_half_hours"`
 	DeliveryBlocked   *string                  `json:"delivery_blocked"`
 	Waiting           *bool                    `json:"waiting"`
