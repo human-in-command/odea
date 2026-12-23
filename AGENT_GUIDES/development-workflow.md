@@ -44,7 +44,7 @@ The `No Bypass` workflow (job `Checks Not Bypassed`) runs `tools/no_bypass.py` o
 - adds a Go module, `replace`, `tool`, `use` or GitHub Action without a `## Dependency` section;
 - touches the check or what configures it (`tools/no_bypass*.py`, `tools/pr_title.py`, `tools/leak_gate.py`, `tools/screens_typecheck.py`, the `ci.yml` and `no-bypass.yml` workflows, `.golangci.yml`), reuses its name in another workflow, or adds `continue-on-error: true` or `if: false` to a workflow.
 
-Fix the cause. The maintainer alone accepts a ceiling, a migration or a change to the check itself, with the `guard-exception` label, then re-runs the job; an agent never sets, requests or removes it. The label is a convention (all agents share one GitHub account), not an access control.
+Fix the cause. The maintainer, a human, accepts a ceiling, a migration or a change to the check itself, with the `guard-exception` label, then re-runs the job. An agent never sets or removes it on its own: only under an explicit mandate from the maintainer, after reading the exact head, and never to weaken a check. The label is a convention (all agents share one GitHub account), not an access control.
 
 ## Publication Gate
 
