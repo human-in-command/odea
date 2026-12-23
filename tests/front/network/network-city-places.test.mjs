@@ -2,7 +2,7 @@
 // whatever they are doing; a seat once taken is kept while the page is open.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { markThen, cityWorkAt, CITY_WIDTHS, cityWorkShare, seatCity } from '../../../web/js/network/network-city-places-pure.js';
+import { markThen, cityWorkAt, CITY_WIDTHS, cityWorkShare, seatCity, cityContextAt, cityContextShare, citySleepShare, cityWidth, writtenCounts } from '../../../web/js/network/network-city-places-pure.js';
 import { G5, projectRadius } from '../../../web/js/network/network-g5-pure.js';
 
 let born = 0;
@@ -171,4 +171,33 @@ test('a session of the period keeps its seat on a full ground, ended or not', ()
     now = seat(sessions, now);
   }
   assert.deepEqual(moved(first, now), []);
+});
+
+test('a column is as tall as the context of its session, the same for every model', () => {
+  assert.equal(cityContextShare(150_000), 50);
+  assert.equal(cityContextShare(900_000), 100);
+  assert.equal(cityContextShare(null), 0);
+});
+
+test('a hibernated column is low, a little taller for a longer note', () => {
+  assert.equal(citySleepShare(null), 4);
+  assert.equal(citySleepShare(1e6), 18);
+  assert.ok(citySleepShare(1e6) < cityContextShare(60_000));
+});
+
+test('in the past a column has the last context known by then, none without the past contexts', () => {
+  const half = 30 * 60 * 1000, now = 10 * half + 1000, halfHours = [30_000, null, 60_000, 90_000];
+  assert.equal(cityContextAt(halfHours, now, now), 30);
+  assert.equal(cityContextAt(halfHours, now, 9 * half + 5), 20);
+  assert.equal(cityContextAt(halfHours, now, 8 * half + 5), 10);
+  assert.equal(cityContextAt(undefined, now, now), null);
+});
+
+test('a tower widens with the open threads its session wrote in', () => {
+  const thread = (state, ...who) => ({ state, sessions: who.map(([code, messages]) => ({ code, messages })) });
+  const counts = writtenCounts([thread('open', ['a', 2], ['old', 1], ['b', 0]), thread('open', ['b', 1]),
+    thread('closed', ['a', 5])], (code) => (code === 'old' ? 'a' : code));
+  assert.deepEqual([...counts], [['a', 1], ['b', 1]]);
+  assert.ok(Math.abs(cityWidth(3) / cityWidth(0) - 1.4) < 1e-9);
+  assert.equal(cityWidth(1e9) / cityWidth(0), 2.5);
 });

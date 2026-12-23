@@ -48,6 +48,7 @@ function glideIslands(d) {
     const island = o.il && byRepo.get(o.il.repo);
     if (!island) continue;
     const k = island.R / o.built.R;
+    o.piece = '';   // no longer as it was built
     o.ground.scale.set(k, 1, k);
     o.ground.position.set(island.x - k * o.built.x, 0, island.z - k * o.built.z);
     o.il = island;   // the plate follows at the next frame
@@ -259,17 +260,22 @@ export function updateIslands() {
   ].join(',') : '';
   const b2Places = b2 ? [b2.myCircleR, b2.rIn, b2.rOut, b2.orgR, ...b2.quarters.flatMap((q) => [q.aStart * 100, q.aEnd * 100]),
     ...b2.satellites.flatMap((s) => [s.x, s.z, s.r])].map((x) => x.toFixed(1)).join(',') : '';
-  const style = d ? [P.version, rendered().city ? 1 : 0, da.piste, da.sol, d.etage, showProjects ? 1 : 0, sieve.decksSig, b2Sig, ...d.iles.map((island) => [island.repo, island.travail,
-    tints.get(island.repo)].join(':'))].join('|') : '';
-  const sig = d ? [style, b2Places, ...d.iles.map((island) => [island.x.toFixed(1), island.z.toFixed(1), island.R.toFixed(1),
-    island.fade ?? 1].join(':')), d.regle.x.toFixed(1), d.regle.z.toFixed(1)].join('|') : '';
+  const islands = d ? d.iles : [], common = d ? [P.version, rendered().city ? 1 : 0, da.piste, da.sol, d.etage, showProjects ? 1 : 0, sieve.decksSig].join('|') : '';
+  const looks = (/** @type {any} */ island) => [island.repo, island.travail, tints.get(island.repo)].join(':');
+  const spot = (/** @type {any} */ island) => [island.x.toFixed(1), island.z.toFixed(1), island.R.toFixed(1), island.fade ?? 1].join(':');
+  const style = d ? [common, b2Sig, ...islands.map(looks)].join('|') : '';
+  const sig = d ? [style, b2Places, ...islands.map(spot), d.regle.x.toFixed(1), d.regle.z.toFixed(1)].join('|') : '';
   if (graph.ilesSig === sig) return;
   graph.ilesSig = sig;
   // during a glide the same islands are moved and scaled, not rebuilt at each step
   if (d && d.gliding && graph.ilesStyle === style) { glideIslands(d); return; }
   graph.ilesStyle = style;
-  for (const o of graph.iles || []) discardGround(o.grp);
-  graph.iles = [];
+  // a project that looks the same at the same place is kept as it is: a replay changes one or two at each step
+  const pieceOf = (/** @type {any} */ island) => [common, looks(island), spot(island)].join('|');
+  const wanted = new Set(showProjects ? islands.map(pieceOf) : []);
+  /** @type {Map<string, any>} */ const kept = new Map();
+  for (const o of graph.iles || []) if (o.piece && wanted.has(o.piece)) kept.set(o.piece, o); else discardGround(o.grp);
+  /** @type {any[]} */ const standing = graph.iles = [];
   if (graph.b2OrgEl) { graph.b2OrgEl.remove(); graph.b2OrgEl = null; }
   graph.b2Badges = [];
   if (graph.regleG5) {
@@ -283,12 +289,17 @@ export function updateIslands() {
   const k = P.clair ? 2.2 : 1;
   /** @type {IslandCtx} */
   const c = { V, scene, P, basic, neutral };
-  if (showProjects) for (const island of d.iles) drawIsland(c, island, tints, k);
+  if (showProjects) for (const island of islands) {
+    const piece = pieceOf(island), was = kept.get(piece);
+    if (was) { was.il = island; standing.push(was); continue; }
+    drawIsland(c, island, tints, k);
+    standing[standing.length - 1].piece = piece;
+  }
   if (b2) drawPerimeter(b2, showTeams, showOrg);
   // the ground marker (from user feedback: no more "target" effect of central rays: 4
   // discreet markers switchable live: micro-dots, spaced circles without rays, very wide
   // grid or none).
-  const extent = b2 ? Math.max(60, b2.myCircleR) : Math.max(60, ...d.iles.map((island) => Math.hypot(island.x, island.z) + island.R));
+  const extent = b2 ? Math.max(60, b2.myCircleR) : Math.max(60, ...islands.map((island) => Math.hypot(island.x, island.z) + island.R));
   drawFloor(c, extent);
   if (!rendered().city) drawRule(c, d);   // in the city, heights are not the context
 }

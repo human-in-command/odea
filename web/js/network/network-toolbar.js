@@ -24,7 +24,7 @@ import { columnLegendKey, threadsLegendKey } from './network-legend-pure.js';
  * @typedef {{labels: Map<string, import('./network-tags.js').TagElement>, labelLayer: HTMLElement,
  *   bCadrer: HTMLButtonElement, styleEl: HTMLElement, filterBar: ReturnType<typeof createFilterBar>,
  *   legendAct: HTMLElement, legendPause: HTMLElement, legendDepots: HTMLElement,
- *   legendChoixEl: HTMLElement, legendEl: HTMLElement, legendEquipe: HTMLElement,
+ *   legendEl: HTMLElement, legendEquipe: HTMLElement,
  *   legendForest: HTMLElement}} ToolbarGraph
  */
 
@@ -45,8 +45,12 @@ export function buildToolbar(/** @type {(name: string) => void} */ applyRendered
   const columnCaption = h('span');
   const threadsCaption = h('span');
   const threadsLine = h('div', { class: 'lg-l' }, threadsCaption);
+  // what explains the drawing, hidden where the drawing speaks for itself
+  const explained = h('div', { class: 'lg-explained' });
   const refreshLegendTexts = () => {
-    columnCaption.textContent = tp(columnLegendKey(rendered()));
+    const columnKey = columnLegendKey(rendered());
+    explained.hidden = !columnKey;
+    columnCaption.textContent = columnKey ? tp(columnKey) : '';
     const textKey = threadsLegendKey(rendered());
     threadsCaption.textContent = textKey ? tp(textKey) : '';
     threadsLine.hidden = !textKey;
@@ -107,30 +111,30 @@ export function buildToolbar(/** @type {(name: string) => void} */ applyRendered
   $('#graph-wrap').appendChild(graph.filterBar.el);
   $('#graph-wrap').appendChild(graph.styleEl);
 
-  buildLegend(columnCaption, threadsLine);
+  buildLegend(explained, columnCaption, threadsLine);
   updateCaption();
 }
 
 /**
  * The legend box, opened by the "?" button. `columnCaption` and `threadsLine` change with the
  * rendering.
+ * @param {HTMLElement} explained holds the lines that explain the drawing
  * @param {HTMLElement} columnCaption the column line text
  * @param {HTMLElement} threadsLine the thread line
  */
-function buildLegend(columnCaption, threadsLine) {
+function buildLegend(explained, columnCaption, threadsLine) {
   // The legend: sober, short lines, opened by the "Legend" button. Two encodings say
   // everything: color = repository (the dots of present repositories, followed at each
-  // refresh by updateCaption; a click opens the choice of its color: palette slots then
-  // "other…", set by the interface route), shape = session state (the language of
+  // refresh by updateCaption; a click opens the choice of its color, as on its plate), shape = session state (the language of
   // peindreSession, above). Displayed thresholds follow window.thresholds.
   graph.legendAct = h('span');
   graph.legendPause = h('span');
   graph.legendDepots = h('span', { class: 'lg-repos' });
-  graph.legendChoixEl = h('div', { class: 'lg-l lg-choice', role: 'group', hidden: true });
   graph.legendEl = h('div', { class: 'glegend', role: 'group', 'aria-label': tp('net.legend_group_aria') },
     h('div', { class: 'lg-l' },
       h('span', { text: tp('net.lg_repo') }), ' ', graph.legendDepots),
-    graph.legendChoixEl,
+    explained);
+  appendAll(explained, [
     h('div', { class: 'lg-l' },
       h('span', { text: tp('net.lg_icon') })),
     h('div', { class: 'lg-l' },
@@ -161,6 +165,7 @@ function buildLegend(columnCaption, threadsLine) {
       h('span', { text: tp('net.lg_heat_hot') })),
     // only when something is shared in the scene.
     graph.legendEquipe = h('div', { class: 'lg-l', hidden: true },
-      h('span', { text: tp('net.lg_team') })));
+      h('span', { text: tp('net.lg_team') })),
+  ]);
   graph.legendEl = $('#graph-wrap').appendChild(graph.legendEl);
 }

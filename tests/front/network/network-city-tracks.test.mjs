@@ -1,0 +1,103 @@
+// the tracks of the city's threads (network-city-tracks-pure.js): one per thread of two, a pad for
+// more, at 45 degrees, off the grounds they do not concern, and kept while their ends stay.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { ROUND, clearSpot, hourMessages, lengthOf, pieceOf, ribbonOf, trackRouter, trackWidth, waysOf } from '../../../web/js/network/network-city-tracks-pure.js';
+
+const tower = (id, x, z, repo = 'atlas') => ({ id, x, z, repo, r: 12 });
+const TOWERS = [tower('a', -150, 0), tower('b', 150, 40), tower('c', 0, 160), tower('d', 0, 10), tower('far', 900, 0, 'beta')];
+const PLOTS = [{ repo: 'atlas', x: 0, z: 0, R: 220 }, { repo: 'other', x: 520, z: 0, R: 150 }, { repo: 'beta', x: 900, z: 0, R: 80 }];
+const laidAll = (nets, kept, towers = TOWERS) => { const r = trackRouter(towers, PLOTS, nets, kept); assert.equal(r.lay(), true); return r.board; };
+/** The turns of a way, its first and last pieces apart: they join the grid to the exact ends. */
+const slants = (points) => points.slice(2, -1).map((p, i) => Math.atan2(p.z - points[i + 1].z, p.x - points[i + 1].x) / (Math.PI / 4));
+
+test('a thread of two is one track from tower to tower, around the tower between them', () => {
+  const { tracks, pad } = laidAll([{ id: 't', ends: ['a', 'b'] }]).get('t');
+  assert.equal(tracks.length, 1);
+  assert.equal(pad, null);
+  const { points } = tracks[0];
+  assert.deepEqual([points[0].x, points.at(-1).x], [-150, 150]);
+  for (const s of slants(points)) assert.ok(Math.abs(s - Math.round(s)) < 1e-6, 'straight or at 45 degrees');
+  for (let k = 0; k <= 60; k++) {
+    const [p] = pieceOf(points, k / 60, 1);
+    if (p) assert.ok(Math.hypot(p.x - 0, p.z - 10) > 12, 'not under the tower it does not concern');
+  }
+});
+
+test('a thread of three or more meets on a pad, one track each', () => {
+  const laid = laidAll([{ id: 't', ends: ['a', 'b', 'c'] }]).get('t');
+  assert.equal(laid.tracks.length, 3);
+  for (const t of laid.tracks) assert.deepEqual(t.points.at(-1), laid.pad);
+  const { hub, ways } = waysOf(laid, ['a', 'b', 'c']);
+  assert.deepEqual(hub, laid.pad);
+  assert.deepEqual([...ways.keys()].sort(), ['a', 'b', 'c']);
+});
+
+test('every thread with two placed ends is laid, the others are not', () => {
+  const board = laidAll([{ id: 't1', ends: ['a', 'b'] }, { id: 't2', ends: ['a', 'b'] }, { id: 't3', ends: ['a', 'gone'] }, { id: 't4', ends: ['c', 'c'] }]);
+  assert.deepEqual([...board.keys()].sort(), ['t1', 't2']);
+  assert.notDeepEqual(board.get('t1').tracks[0].points, board.get('t2').tracks[0].points, 'side by side, not one over the other');
+});
+
+test('a track goes around the ground of a project it does not concern', () => {
+  const { points } = laidAll([{ id: 't', ends: ['b', 'far'] }]).get('t').tracks[0];
+  for (let k = 0; k <= 200; k++) {
+    const [p] = pieceOf(points, k / 200, 1);
+    if (p) assert.ok(Math.hypot(p.x - 520, p.z) > 145);
+  }
+});
+
+test('a track keeps its bed while its ends stay, and moves with them', () => {
+  const nets = [{ id: 't1', ends: ['a', 'b'] }, { id: 't2', ends: ['a', 'c'] }];
+  const first = laidAll(nets), more = laidAll([{ id: 't0', ends: ['d', 'c'] }, ...nets], first);
+  assert.equal(more.get('t1'), first.get('t1'));
+  assert.equal(more.get('t2'), first.get('t2'));
+  const moved = laidAll(nets, first, TOWERS.map((t) => (t.id === 'c' ? { ...t, x: 60 } : t)));
+  assert.equal(moved.get('t1'), first.get('t1'));
+  assert.notEqual(moved.get('t2'), first.get('t2'));
+});
+
+test('tracks are laid a few at a time', () => {
+  const r = trackRouter(TOWERS, PLOTS, [{ id: 't1', ends: ['a', 'b'] }, { id: 't2', ends: ['a', 'c'] }]);
+  let calls = 0;
+  assert.equal(r.lay(() => calls++ > 0), false);
+  assert.equal(r.board.size, 1);
+  assert.equal(r.lay(), true);
+  assert.equal(r.board.size, 2);
+});
+
+test('the ways of the two ends of a track meet at its round', () => {
+  const laid = laidAll([{ id: 't', ends: ['a', 'b'] }]).get('t');
+  const { hub, ways } = waysOf(laid, ['a', 'b']);
+  assert.equal(ways.get('a')[0].x, -150);
+  assert.equal(ways.get('b')[0].x, 150);
+  for (const way of ways.values()) assert.ok(Math.hypot(way.at(-1).x - hub.x, way.at(-1).z - hub.z) < 1e-6);
+  assert.ok(Math.abs(lengthOf(ways.get('a')) - laid.spot * lengthOf(laid.tracks[0].points)) < 1e-6);
+});
+
+test('a piece of a way keeps its turns, and a ribbon lies flat', () => {
+  const way = [{ x: 0, z: 0 }, { x: 100, z: 0 }, { x: 100, z: 100 }];
+  assert.deepEqual(pieceOf(way, 0.25, 0.75), [{ x: 50, z: 0 }, { x: 100, z: 0 }, { x: 100, z: 50 }]);
+  const flat = ribbonOf(way, 4, 1.3);
+  assert.equal(flat.length, 2 * 18);
+  assert.ok(flat.every((v, i) => i % 3 !== 1 || v === 1.3));
+  assert.deepEqual(ribbonOf([way[0]], 4, 1.3), []);
+});
+
+test('the hour counts the last twelve slices of five minutes live, the slices read in a replay', () => {
+  const thread = { recent_series: [9, ...Array(11).fill(0), 1, ...Array(11).fill(0)], series: [5, 2, 3, 4] };
+  const w = { bucket_min: 30, recent: { bucket_min: 5 } };
+  assert.equal(hourMessages(thread, w, null), 1);
+  assert.equal(hourMessages(thread, w, 2), 5);
+  assert.equal(hourMessages(null, w, null), 0);
+  assert.ok(trackWidth(2) < trackWidth(3) && trackWidth(3) - trackWidth(2) > trackWidth(5) - trackWidth(4), 'less and less');
+  assert.ok(trackWidth(1e6) < 11 / Math.SQRT2, 'two tracks side by side do not touch, even slanted');
+});
+
+test('a round stands on the clearest part of its track, away from towers and other tracks', () => {
+  const track = (id, points) => [id, { sig: '', pad: null, cells: [], tracks: [{ net: id, end: 'a', points }] }];
+  const board = new Map([track('t', [{ x: 0, z: 0 }, { x: 400, z: 0 }]), track('u', [{ x: 200, z: -80 }, { x: 200, z: 80 }])]);
+  const at = 400 * clearSpot(board.get('t'), board, [{ id: 'k', repo: 'r', x: 130, z: 10, r: 12 }]);
+  assert.ok(Math.abs(at - 200) > 2 * ROUND && Math.abs(at - 130) > 12 + ROUND, `stands at ${at}`);
+  assert.ok(Math.abs(400 * clearSpot(board.get('t'), new Map([['t', board.get('t')]]), []) - 200) < 20, 'alone: the middle');
+});

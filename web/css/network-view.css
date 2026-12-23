@@ -98,6 +98,7 @@
   background: rgba(var(--panel-rgb),.88); border: 1px solid var(--line);
   border-radius: 6px; padding: 4px 9px; pointer-events: none;
 }
+.glegend .lg-explained { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
 .glegend .lg-l { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 5px; }
 @media (max-width: 899px) { .glegend { display: none; } }
 .glegend .lg { font-size: 12px; flex: none; }
@@ -122,43 +123,21 @@
   width: 9px; height: 9px; border-radius: 50%; flex: none;
   background: var(--agent-neutral); border: 1px solid rgba(var(--reflection-rgb),.22);
 }
-/* Choosing a repository's colour: the palette slots, then "other…", which
-   opens the native selector (the field, invisible, stays rendered so that
-   the browser opens it). The current slot or free colour is circled. Hues
-   go through the CSSOM (`h`), never through an inline style: the CSP stays
-   strict. */
-.glegend .lg-choice { pointer-events: auto; position: relative; gap: 4px 5px; }
-.glegend .lg-choice-name { margin-right: 2px; }
-.glegend .lg-slot {
-  width: 14px; height: 14px; border-radius: 50%; flex: none; padding: 0; cursor: pointer;
-  background: var(--agent-neutral); border: 1px solid rgba(var(--reflection-rgb),.22);
+/* Choosing the colour of a project, on its plate: one small row of the
+   palette; the colour worn is circled. Hues go through the CSSOM (`h`),
+   never through an inline style: the CSP stays strict. */
+.repo-colors {
+  position: absolute; z-index: 30; display: flex; flex-wrap: wrap; gap: 4px; max-width: calc(100% - 16px);
+  padding: 6px; border-radius: 12px; background: var(--panel); border: 1px solid var(--edging);
+  box-shadow: 0 12px 32px -14px rgba(var(--shadow-rgb),.6);
 }
-.glegend .lg-slot:hover, .glegend .lg-slot:focus-visible { transform: scale(1.18); }
-.glegend .lg-slot[aria-pressed="true"], .glegend .lg-other[aria-pressed="true"] .lg-other-dot {
-  box-shadow: 0 0 0 2px var(--panel), 0 0 0 3.5px var(--text);
+.repo-color {
+  width: 26px; height: 26px; border-radius: 50%; flex: none; padding: 0; cursor: pointer;
+  background-clip: content-box; border: 3px solid transparent;
 }
-.glegend .lg-slot.err, .glegend .lg-other.err { box-shadow: 0 0 0 2px var(--erreur); }
-.glegend .lg-other {
-  display: inline-flex; align-items: center; gap: 4px; margin-left: 3px; padding: 0;
-  font: inherit; color: var(--muted); background: none; border: 0; cursor: pointer;
-}
-.glegend .lg-other:hover { color: var(--text); text-decoration: underline; }
-.glegend .lg-other-dot {
-  width: 14px; height: 14px; border-radius: 50%; flex: none;
-  border: 1px solid rgba(var(--reflection-rgb),.22);
-}
-/* "other…" without a free colour: the tour of the palette, of its own
-   tokens */
-.glegend .lg-other-dot.arc {
-  background: conic-gradient(var(--scene-depot-7), var(--scene-depot-13), var(--scene-depot-9),
-    var(--scene-depot-6), var(--scene-depot-12), var(--scene-depot-2), var(--scene-depot-4),
-    var(--scene-depot-0), var(--scene-depot-11), var(--scene-depot-3), var(--scene-depot-8),
-    var(--scene-depot-5), var(--scene-depot-7));
-}
-.glegend .lg-other-in {
-  position: absolute; right: 0; bottom: 0; width: 1px; height: 1px;
-  padding: 0; border: 0; opacity: 0; pointer-events: none;
-}
+.repo-color:hover, .repo-color:focus-visible { transform: scale(1.14); }
+.repo-color[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--text); }
+.repo-color.err { box-shadow: 0 0 0 2px var(--erreur); }
 
 /* Graph controls: small sober buttons, top right corner of the panel */
 .graph-tools { position: absolute; top: 10px; right: 10px; z-index: 5; display: flex; gap: 6px; }

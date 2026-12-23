@@ -40,7 +40,7 @@ import { currentContextFilter } from '../core/context-filter.js';
 import { readSessions } from '../sessions/session-actions.js';
 import { fmtNum } from './network-palette.js';
 import {
-  boundReplay, createTimeline, renderTimeline, replayCut,
+  boundReplay, createTimeline, renderTimeline, replayCut, replayPlaying,
   resetReplay, stopReading,
 } from './network-timeline.js';
 import {
@@ -100,13 +100,22 @@ let cockpitState = createCockpitState(readCockpitTab(typeof localStorage === 'un
 // `odea.css` and `network-scene.js` to switch between 3D scene and monitor.
 const PHONE = window.matchMedia('(max-width: 899px)');
 
+/** During a playback, how often the list of sessions follows; when it last did, and will. */
+const LIST_MS = 1000;
+let listedAt = 0, listLater = /** @type {ReturnType<typeof setTimeout>|undefined} */ (undefined);
+
 const timelineCtx = {
   filteredWindow,
   isNetworkActive: () => current === 'reseau',
   onReplayChange: (/** @type {OverviewWindow|null} */ w) => {
     const ov = filteredOverview();
     if (ov && current === 'reseau') {
-      const list = () => { if (w) renderOvSessions(w, panelsCtx); };
+      // a playback goes by too fast to read the list: it follows from time to time
+      const list = () => {
+        clearTimeout(listLater);
+        const since = performance.now() - listedAt, draw = () => { listedAt = performance.now(); if (w) renderOvSessions(w, panelsCtx); };
+        if (!replayPlaying() || since > LIST_MS) draw(); else listLater = setTimeout(draw, LIST_MS - since);
+      };
       if (!stepReplay(ov, list)) { updateGraph(ov); list(); }
     }
   },

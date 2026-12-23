@@ -22,6 +22,9 @@ import { tp } from '../i18n/i18n-pure.js';
 import { usefulZone } from './network-zone.js';
 import { viewTag } from './network-tags.js';
 
+/** The angle the city is seen from, in degrees: low enough for its towers to stand. */
+const CITY_ELEVATION = 29;
+
 // what "Reframe" does, redone.
 export const reframeTitle = () => tp('net.reframe_tip');
 
@@ -156,9 +159,10 @@ export function frameView(force, duration) {
   const forest = !!rendered().forest;
   // a change of view, the Reframe button and the first framing of the forest take its angle
   const g = /** @type {any} */ (graph);
-  if ((g.elevationDue || (forest && (force || !g.framed)))) {
+  const city = !!rendered().city && !forest;
+  if (g.elevationDue || ((forest || city) && (force || !g.framed))) {
     g.elevationDue = false;
-    const e = (forest ? FOREST_ELEVATION : G5_CAMERA.elevation) * Math.PI / 180, flat = Math.hypot(dir.x, dir.z) || 1;
+    const e = (forest ? FOREST_ELEVATION : city ? CITY_ELEVATION : G5_CAMERA.elevation) * Math.PI / 180, flat = Math.hypot(dir.x, dir.z) || 1;
     dir.set(dir.x / flat * Math.cos(e), Math.sin(e), dir.z / flat * Math.cos(e));
   }
   const wL = (graph.host && graph.host.clientWidth) || 800, earlyH = (graph.host && graph.host.clientHeight) || 500;

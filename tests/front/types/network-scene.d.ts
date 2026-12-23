@@ -33,6 +33,9 @@ export interface SceneNode {
   last_message_at?: string | null;
   last_message_since_s?: number | null;
   __rank?: number;
+  /** Leads its whole project; worked most of the last hour. */
+  __head?: boolean;
+  __busy?: boolean;
   __absent?: boolean;
 }
 

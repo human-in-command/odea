@@ -10,7 +10,6 @@
 import { PICK } from './network-city-threads-pure.js';
 import { keptName } from './network-tap-pure.js';
 import { cityPick } from './network-city-pick.js';
-import { dimStreets } from './network-city-streets.js';
 import { $, navigate } from '../core/core.js';
 import { getSceneCtx, graph as sharedGraph } from './network-graph.js';
 import { hideTip, placeTip, showTipLink, showTipNode } from './network-tips.js';
@@ -94,7 +93,6 @@ export function highlight(/** @type {SceneNode|null|undefined} */ n) {
   // no more G.refresh() at each hover: it rebuilt all lines (and particles) and made the
   // scene blink. Line materials are swapped in place; labels only keep the neighborhood.
   graph.hlNode = n || null;
-  dimStreets(!!n);
   // a session or human also lights the other participants of their threads
   // (neighborhood-pure.js); a thread, as before.
   const see = n ? hoverNeighborhood(n.id, [...graph.links.values()]) : null;

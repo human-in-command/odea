@@ -147,17 +147,22 @@ export function drawnThreadSessions(thread, isReplay = false) {
 export function drawnSessionThreadCount(session, threads, isReplay = false) {
   if (!session) return 0;
   if (!Array.isArray(threads)) return (session.threads || []).length;
-  const code = session.code;
-  if (!code) return 0;
-  let count = 0;
+  return session.code ? drawnThreadCounts(threads, isReplay).get(session.code) || 0 : 0;
+}
+
+/**
+ * How many drawn threads each session is linked to, by session code: read once for all the
+ * sessions of a scene.
+ * @param {any[]} threads @param {boolean} [isReplay]
+ * @returns {Map<string, number>}
+ */
+export function drawnThreadCounts(threads, isReplay = false) {
+  /** @type {Map<string, number>} */ const counts = new Map();
   for (const t of threads) {
     if (!t) continue;
-    if (drawnThreadSessions(t, isReplay).some((p) => p.code === code)
-      || (t.members || []).includes(code)) {
-      count += 1;
-    }
+    for (const code of new Set([...drawnThreadSessions(t, isReplay).map((p) => p.code), ...(t.members || [])])) counts.set(code, (counts.get(code) || 0) + 1);
   }
-  return count;
+  return counts;
 }
 
 /**

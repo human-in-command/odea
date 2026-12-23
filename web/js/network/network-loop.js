@@ -19,7 +19,6 @@ import { current } from '../shell/state.js';
 import { drawCityThreads } from './network-city-threads.js';
 import { dressHead } from './network-city-heads.js';
 import { HEAD_PX, headScale } from './network-labels-pure.js';
-import { sieveStreets } from './network-city-streets.js';
 import { drawColumnLots } from './network-city-batches.js';
 import { drawElectrons } from './network-electrons.js';
 import { extrasScale, setWaves } from './network-viz.js';
@@ -98,7 +97,7 @@ function stepAgents(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH) {
       extrasScale(v, v.base * kS);
       dressBands(v, v.base * kS, headPx);   // the bands carry the names, or their color from afar
     }
-    v.travaille = sessionSceneWorks(v.n, Date.now());
+    v.travaille = v.n.__lit = sessionSceneWorks(v.n, Date.now());
     v.jobDeFond = backgroundJob(v.n.sess) !== null;
     R.peindreSession(v, sessionSceneState(v.n), t);
     setColumn(v);   // the shaft follows the head
@@ -112,12 +111,15 @@ function stepAgents(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH) {
     if (anime && !REDUCED) anime(v, 'agent', t, dt);
     melt(v, t);
     dressHead(v, headPx, dt);
-    if (R.g5) setWaves(v, t);
+    if (R.g5 && !R.city) setWaves(v, t);   // the streets hold the ground of the city
     // names always visible (role and repository, readable); on a long period, the main
     // ones only.
     labelSet(v.n.id, pv, cam, camDir, headPx * LABEL_K, hPx, wL, viewTag(v.n.id, hover), dN, pending);
   }
 }
+
+/** The human in the middle of the city stands out over the towers. */
+const HUMAN_LARGER = 3.2;
 
 /**
  * The humans: same minimum scale, ring included; their label is permanent.
@@ -139,7 +141,8 @@ function stepHumans(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH) {
     pv.set(v.n.x, v.n.y, v.n.z);
     const dN = Math.max(1, pv.distanceTo(cam.position));
     const pxByUnite = hPx / (dN * tanH);
-    const kS = Math.max(1, 5 / (v.base * pxByUnite));
+    const main = rendered().city && !rendered().forest && !v.n.invite && !v.n.teammate;
+    const kS = Math.max(main ? HUMAN_LARGER : 1, 5 / (v.base * pxByUnite));
     v.sph.scale.setScalar(v.base * kS);
     v.ring.scale.setScalar(v.base * kS);
     v.halo.scale.setScalar(v.base * kS * HALO_K);
@@ -316,8 +319,7 @@ export function startSceneLoop() {
     stepLinks(t);
 
     drawElectrons();
-    sieveStreets();
-    drawCityThreads(cam, hPx, tanH);
+    drawCityThreads();
     },
   });
   sg.boucle.reveiller();

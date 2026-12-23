@@ -6,17 +6,19 @@ import { CITY_CLOSE_PX, HEAD_PX, cityNamed, citySlot, headLevel, headNear, headS
 
 const far = CITY_CLOSE_PX - 1;
 
-test('from afar only the sessions that work or lead are named, and no thread', () => {
+test('from afar only the leads and those at work most of the hour are named, and no thread', () => {
   assert.equal(cityNamed({ radius: far }), false);
-  assert.equal(cityNamed({ radius: far, working: true }), true);
+  assert.equal(cityNamed({ radius: far, working: true }), false);
+  assert.equal(cityNamed({ radius: far, working: true, busy: true }), true);
+  assert.equal(cityNamed({ radius: far, busy: true }), false);
   assert.equal(cityNamed({ radius: far, leads: true }), true);
-  assert.equal(cityNamed({ radius: far, thread: true, active: true }), false);
+  assert.equal(cityNamed({ radius: far, thread: true }), false);
+  assert.equal(cityNamed({ radius: far, thread: true, talking: true }), true);
 });
 
-test('from close every session is named, and the active threads', () => {
+test('from close every session and every thread is named', () => {
   assert.equal(cityNamed({ radius: CITY_CLOSE_PX }), true);
-  assert.equal(cityNamed({ radius: CITY_CLOSE_PX, thread: true }), false);
-  assert.equal(cityNamed({ radius: CITY_CLOSE_PX, thread: true, active: true }), true);
+  assert.equal(cityNamed({ radius: CITY_CLOSE_PX, thread: true }), true);
 });
 
 test('what the pointer picks is named from anywhere, and a lead comes before a worker', () => {
