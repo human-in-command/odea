@@ -17,12 +17,7 @@ import (
 
 func (h *Handler) handleStartReconnect(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpx.ActorFromContext(r.Context())
-	var body struct {
-		MachineID int64  `json:"machine_id"`
-		Machine   string `json:"machine"`
-		ID        string `json:"id"`
-		Tool      string `json:"tool"`
-	}
+	var body startReconnectBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return

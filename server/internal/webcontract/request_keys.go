@@ -119,6 +119,11 @@ func (r *keyReader) forgetChanged(body *ast.BlockStmt, params map[types.Object]s
 			for _, lhs := range n.Lhs {
 				drop(lhs)
 			}
+		case *ast.RangeStmt:
+			if n.Tok == token.ASSIGN {
+				drop(n.Key)
+				drop(n.Value)
+			}
 		case *ast.UnaryExpr:
 			if n.Op == token.AND {
 				drop(n.X)
@@ -181,7 +186,7 @@ func (r *keyReader) call(s keyScope, call *ast.CallExpr) {
 		r.fail(call)
 		return
 	}
-	if _, addressed := call.Args[at].(*ast.UnaryExpr); addressed && r.decoder(s, r.info.Uses[name], call, at) {
+	if _, addressed := call.Args[at].(*ast.UnaryExpr); addressed && isDecoder(r.info.Uses[name]) {
 		return
 	}
 	r.follow(s, r.info.Uses[name], call, at)
@@ -196,27 +201,16 @@ func (r *keyReader) isLen(call *ast.CallExpr) bool {
 	return ok && builtin.Name() == "len"
 }
 
-// decoder accepts the two ways of filling the map. The keys DecodeJSONKeys is
-// given are keys the handler reads.
-func (r *keyReader) decoder(s keyScope, fn types.Object, call *ast.CallExpr, at int) bool {
+// isDecoder accepts the calls that fill the map. The keys DecodeJSONKeys is given
+// are checked for their characters, not read: they do not count.
+func isDecoder(fn types.Object) bool {
 	if fn == nil || fn.Pkg() == nil {
 		return false
 	}
 	if fn.Pkg().Path() == "encoding/json" {
-		return true
+		return fn.Name() == "Unmarshal" || fn.Name() == "Decode"
 	}
-	if lastElement(fn.Pkg().Path()) != "httpx" || !strings.HasPrefix(fn.Name(), "DecodeJSON") {
-		return false
-	}
-	// After the map comes the size limit, then the keys.
-	for _, arg := range call.Args[min(at+2, len(call.Args)):] {
-		if key, ok := r.constantOf(s, arg); ok {
-			r.keys[key] = true
-		} else {
-			r.fail(arg)
-		}
-	}
-	return true
+	return lastElement(fn.Pkg().Path()) == "httpx" && strings.HasPrefix(fn.Name(), "DecodeJSON")
 }
 
 func (r *keyReader) follow(s keyScope, fn types.Object, call *ast.CallExpr, at int) {

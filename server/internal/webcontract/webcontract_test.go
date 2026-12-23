@@ -28,6 +28,7 @@ type RawMessage []byte
 type Decoder struct{}
 func NewDecoder(r io.Reader) *Decoder { return nil }
 func (d *Decoder) Decode(v any) error { return nil }
+func Marshal(v any) ([]byte, error) { return nil, nil }
 func Unmarshal(data []byte, v any) error { return nil }
 `,
 	"net/http": `package http

@@ -46,13 +46,7 @@ func (h *Handler) handleConnectorReconnectStep(w http.ResponseWriter, r *http.Re
 		return
 	}
 	streamID := strings.TrimSpace(r.PathValue("id"))
-	var body struct {
-		Step         string `json:"step"`
-		URL          string `json:"url"`
-		UserCode     string `json:"user_code"`
-		AwaitingCode *bool  `json:"awaiting_code"`
-		Message      string `json:"message"`
-	}
+	var body reconnectStepBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -79,12 +73,7 @@ func (h *Handler) handleConnectorAcks(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var body struct {
-		Acks []struct {
-			SessionID int64  `json:"session_id"`
-			UpTo      string `json:"up_to"`
-		} `json:"acks"`
-	}
+	var body acksBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -131,9 +120,7 @@ func (h *Handler) handleConnectorClaimDelivery(w http.ResponseWriter, r *http.Re
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Deliverer string `json:"deliverer"`
-	}
+	var body claimDeliveryBody
 	if r.Body != nil && r.ContentLength != 0 {
 		if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 			httpx.WriteError(w, r, h.deps.Logger, err)
@@ -180,10 +167,7 @@ func (h *Handler) handleConnectorPending(w http.ResponseWriter, r *http.Request)
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		MessageIDs []int64 `json:"message_ids"`
-		Since      string  `json:"since"`
-	}
+	var body pendingBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -238,16 +222,7 @@ func (h *Handler) handlePutServedWelcome(w http.ResponseWriter, r *http.Request)
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Tool          string `json:"tool"`
-		Source        string `json:"source"`
-		Body          string `json:"body"`
-		Characters    int    `json:"characters"`
-		Bytes         int    `json:"bytes"`
-		MaxCharacters int    `json:"max_characters"`
-		MaxBytes      int    `json:"max_bytes"`
-		Short         bool   `json:"short"`
-	}
+	var body servedWelcomeBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -294,13 +269,7 @@ func (h *Handler) handleConnectorChoices(w http.ResponseWriter, r *http.Request)
 	if !ok {
 		return
 	}
-	var body struct {
-		Tools        map[string]string `json:"tools"`
-		Roots        map[string]string `json:"roots"`
-		ToolAccounts map[string]string `json:"tool_accounts"`
-		Repositories map[string]string `json:"repositories"`
-		TrustedRoots map[string]string `json:"trusted_roots"`
-	}
+	var body machineChoicesBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return

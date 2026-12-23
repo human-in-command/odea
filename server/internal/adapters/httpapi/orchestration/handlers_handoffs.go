@@ -21,9 +21,7 @@ func (h *Handler) handleDepositHandoffNote(w http.ResponseWriter, r *http.Reques
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Note string `json:"note"`
-	}
+	var body handoffNoteBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -55,22 +53,7 @@ func (h *Handler) handleRequestHandoff(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Reason       string `json:"reason"`
-		DelayMinutes int    `json:"delay_minutes"`
-		Tool         string `json:"tool"`
-		Model        string `json:"model"`
-		Reasoning    string `json:"reasoning"`
-		Effort       string `json:"effort"`
-		Level        string `json:"level"`
-		Confirm      bool   `json:"confirm"`
-		// ConfirmExhausted approves the handoff toward an exhausted or
-		// quota-paused subscription (409 account_exhausted otherwise, #912).
-		ConfirmExhausted bool   `json:"confirm_exhausted"`
-		HandoffNote      string `json:"handoff_note"`
-		TriggerKind      string `json:"trigger_kind"`
-		ApprovedBy       int64  `json:"approved_by"`
-	}
+	var body handoffBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
