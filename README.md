@@ -58,7 +58,7 @@ docker compose up -d
 # Open http://127.0.0.1:7820 (override with ODEA_PORT=8080)
 ```
 
-The default image is always the latest **stable** version. To try a test version (`vX.Y.Z-rc.N`, announced in the [Releases](https://github.com/human-in-command/odea/releases) as a pre-release), start it with `ODEA_IMAGE=ghcr.io/human-in-command/odea:rc docker compose up -d`, or pin an exact version such as `ghcr.io/human-in-command/odea:1.0.0`. Within 1.x, an update never breaks what you built on Odea's API, command or settings.
+The default image is always the latest **stable** version. To try a test version (`vX.Y.Z-rc.N`, announced in the [Releases](https://github.com/human-in-command/odea/releases) as a pre-release), start it with `ODEA_IMAGE=ghcr.io/human-in-command/odea:rc docker compose up -d`, or pin an exact version such as `ghcr.io/human-in-command/odea:1.2.0`. Within 1.x, an update never breaks what you built on Odea's API, command or settings, security fixes aside. To stay on a version, write `ODEA_IMAGE=...` in a `.env` file next to `docker-compose.yml`, and [back up before upgrading](docs/guides/deployment.md#backup-and-restore).
 
 On first boot, Odea generates unique per-instance secrets, signs its prebuilt Go host binaries (`Ed25519`), applies PostgreSQL 17 migrations, and opens the **First-Run Setup** wizard (EN/FR). Interface sessions always use a `Secure` `__Host-odea_interface` cookie: accessing the UI from another machine (LAN, VPN, Tailscale, or internet) requires HTTPS (`https://...`); local `http://127.0.0.1:7820` works only in browsers that treat loopback as a secure context, such as Chrome and Firefox.
 
@@ -103,7 +103,7 @@ curl -fsS https://odea.example.com/api/v3/installer | sh -s -- <code>
 | **[Honest Comparison](docs/guides/comparison.md)** | How Odea compares to API frameworks, local dev cockpits, and folder agents; native Go connector vs. future remote MCP |
 | **[Compatibility](docs/reference/compatibility.md)** | Supported operating systems, harnesses, local runtimes, and polling integration |
 | **[Architecture](docs/reference/architecture.md)** | System components, hexagonal Go layers, zero-bundler PWA, and engineering principles ([docs/reference/glossary.md](docs/reference/glossary.md) · [docs/reference/glossary.fr.md](docs/reference/glossary.fr.md)) |
-| **[Deployment](docs/guides/deployment.md)** | Exposing Odea safely beyond `localhost` (Tailscale/VPN, reverse proxy HTTPS, Passkeys) |
+| **[Deployment](docs/guides/deployment.md)** | Exposing Odea safely beyond `localhost` (Tailscale/VPN, reverse proxy HTTPS, Passkeys), backup, restore and upgrades |
 | **[Provider Terms & Team Use](docs/reference/providers-terms.md)** | Own-account architecture, no credential pooling, and links to each provider's terms |
 | **[Security & Limitations](.github/SECURITY.md)** | Threat model, security reporting, [known limitations](docs/reference/limitations.md), and [roadmap](docs/guides/ROADMAP.md) |
 | **[Contributing](.github/CONTRIBUTING.md)** | Development setup, test suites, adding a coding-agent adapter, and [CHANGELOG.md](CHANGELOG.md) |
