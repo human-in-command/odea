@@ -293,7 +293,9 @@ func (c *Client) DoRaw(method, path string, body any, session string) ([]byte, a
 		if err := e.Encode(body); err != nil {
 			return nil, nil, &Unreachable{Reason: "unreadable body (" + fmt.Sprintf("%T", err) + ")"}
 		}
-		b = *bytes.NewBuffer(bytes.ReplaceAll(b.Bytes(), []byte(`\u0000`), nil))
+		if encodedHoldsNUL(b.Bytes()) {
+			return nil, nil, nulBodyRefusal()
+		}
 		data = &b
 	}
 	headers := map[string]string{"X-Odea-Token": c.Token}
