@@ -19,7 +19,7 @@ import {
 } from '../core/core.js';
 import { appEl, current, lockVisible, notePulseClock, POLL_MS } from '../shell/state.js';
 import {
-  graph, setSceneCtx,
+  graph as sharedGraph, setSceneCtx,
   updateGraph, noteOverviewMode, stepReplay,
 } from './network-scene.js';
 import { recentMin, relayedText } from './network-facts.js';
@@ -55,13 +55,39 @@ import {
   loadSessionsPane, renderOvSessions, renderOvThreads, renderSharingDock,
 } from './network-panels.js';
 
+/** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewWindow} OverviewWindow */
+/** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewThread} OverviewThread */
+/** @typedef {import('../../../tests/front/types/api.generated.js').Reply<'GET /api/v3/ui/overview'>} OverviewReply */
+/** @typedef {import('../../../tests/front/types/api.generated.js').Reply<'GET /api/v3/activity/history'>} HistoryReply */
+/** @import {SceneNode} from '../../../tests/front/types/network-scene.js' */
+/** @import {PanelsCtx, StripSheet, UiSession} from '../../../tests/front/types/network-panels.js' */
+/**
+ * What the view reads and writes in the scene state. `any`: the 3D graph of the vendored
+ * bundle has no types.
+ * @typedef {{G: any, thr: OverviewWindow['thresholds']|{}|null, nodes: Map<string, SceneNode>,
+ *   byCode?: Map<string, {node?: SceneNode}>, byHum?: Map<string, {node?: SceneNode}>}} ViewGraph
+ */
+
+// `network-graph.js` starts `G` and `thr` at `null` and the node maps untyped
+const graph = /** @type {ViewGraph} */ (/** @type {unknown} */ (sharedGraph));
+
+/**
+ * The window of the last read. `network-view-state.js` keeps it as an open record.
+ * @returns {OverviewWindow|null|undefined}
+ */
+function shownWindow() { return /** @type {OverviewWindow|null|undefined} */ (filteredWindow()); }
+
 // -- the overview --------------------------------------------------------------------------
 
 let seqClean = 0;               // a more recent read cancels the rendering of the old one
 
+/** @type {number|null} */
 let ovThreadSel = null; // thread whose sheet replaces the Threads panel
+/** @type {number|null} */
 let ovSessSel = null;
+/** @type {UiSession|null} */
 let ovSessUi = null;
+/** @type {StripSheet|null} */
 let stripSheet = null;  // {sid, el}
 
 const TERMINATED_STORE = 'odea.reseau_terminees';
@@ -77,7 +103,7 @@ const PHONE = window.matchMedia('(max-width: 899px)');
 const timelineCtx = {
   filteredWindow,
   isNetworkActive: () => current === 'reseau',
-  onReplayChange: (w) => {
+  onReplayChange: (/** @type {OverviewWindow|null} */ w) => {
     const ov = filteredOverview();
     if (ov && current === 'reseau') {
       const list = () => { if (w) renderOvSessions(w, panelsCtx); };
@@ -98,7 +124,7 @@ function collapseSharingCockpit(focusHandle = false) {
 
 addEventListener('odea:network-one2one', () => collapseSharingCockpit(false));
 
-function setNetworkLayer(key, value) {
+function setNetworkLayer(/** @type {string} */ key, /** @type {boolean} */ value) {
   if (!setNetworkLayerState(key, value)) return;
   const ov = filteredOverview();
   if (ov && current === 'reseau') {
@@ -119,13 +145,13 @@ function toggleTerminated() {
     else localStorage.removeItem(TERMINATED_STORE);
   } catch (e) { /* same */ }
   if (!filteredOverview() || current !== 'reseau') return;
-  const w = filteredWindow();
+  const w = shownWindow();
   if (!w) return;
   renderOvSessions(w, panelsCtx);
   if (PHONE.matches) renderMonitor(w, monitorCtx);
 }
 
-function terminatedFilter(hidden, shown, cls) {
+function terminatedFilter(/** @type {number} */ hidden, /** @type {boolean} */ shown, /** @type {string} */ cls) {
   if (!hidden && !shown) return null;
   return h('button', { class: cls, type: 'button', onclick: toggleTerminated,
     text: hidden ? tp('net.show_ended', { n: hidden }) : tp('net.hide_ended') });
@@ -137,8 +163,8 @@ function initOvPeriods() {
   if (box.hidden) return;
   if (box.firstChild) { syncOvPeriods(); return; }
   for (const hours of WINDOW_HS) {
-    const b = h('button', { type: 'button', text: WINDOW_LABEL[hours],
-      title: hours ? tp('net.win_tip', { label: WINDOW_LABEL[hours] })
+    const b = h('button', { type: 'button', text: WINDOW_LABEL[/** @type {keyof typeof WINDOW_LABEL} */ (hours)],
+      title: hours ? tp('net.win_tip', { label: WINDOW_LABEL[/** @type {keyof typeof WINDOW_LABEL} */ (hours)] })
                     : tp('net.since_first_msg') });
     b.addEventListener('click', () => setWindow(hours));
     box.appendChild(b);
@@ -154,7 +180,7 @@ function syncOvPeriods() {
   });
 }
 
-function setWindow(hours) {
+function setWindow(/** @type {number} */ hours) {
   if (!setWindowHours(hours)) return;
   syncOvPeriods();
   stopReading(timelineCtx);
@@ -162,6 +188,7 @@ function setWindow(hours) {
   loadNetwork();
 }
 
+/** @param {{body?: {why?: string}, message?: string}|null} err */
 function noteOvFresh(err) {
   const el = $('#ov-updated');
   if (err) {
@@ -179,14 +206,18 @@ function noteOvFresh(err) {
 const rereadGate = createRereadGate({ run: () => (current === 'reseau' ? loadNetwork() : undefined) });
 afterAction('reseau', (scope) => { if (current === 'reseau') rereadGate.request(scope); });
 
+/** @param {import('../core/core-pure.js').ReadOptions} [opts] */
 export async function loadNetwork(opts) {
   const seq = ++seqClean;
   initOvPeriods();
   const mode = contextMode(currentContextFilter());
+  /** @type {OverviewReply} */
   let ov;
   try {
     ov = await api('GET', `/api/v3/ui/overview?window_h=${getWindowHours()}`, undefined, opts);
-  } catch (e) {
+  } catch (err) {
+    // `api` throws its own error type, which carries the status and the server body
+    const e = /** @type {{status?: number, body?: {error?: string, why?: string}, message?: string}} */ (err);
     if (e.status === 401 || seq !== seqClean) return;
     if (missedTick(e)) return;
     noteOvFresh(e);
@@ -202,6 +233,7 @@ export async function loadNetwork(opts) {
 }
 
 const REREAD_TOKENS_MS = 60000;
+/** @type {{cle: string, lu: number, hist: HistoryReply, tronquee: boolean}|null} */
 let readTokensValue = null;     // {cle, lu, hist, tronquee}
 let flightInTokens = false;
 
@@ -212,6 +244,8 @@ function currentTokensRead() {
   return matchingTokensRead(readTokensValue, tokensKey());
 }
 
+/** @param {{window?: any}} ov `any`: the window is an open record in the view state
+ * @param {import('../core/core-pure.js').ReadOptions} [opts] */
 async function readTokens(ov, opts) {
   const key = tokensKey();
   if (flightInTokens || (readTokensValue && readTokensValue.cle === key && Date.now() - readTokensValue.lu < REREAD_TOKENS_MS)) return;
@@ -220,6 +254,7 @@ async function readTokens(ov, opts) {
   if (!req) return;
   flightInTokens = true;
   try {
+    /** @type {HistoryReply} */
     const hist = await api('GET', `/api/v3/activity/history?since=${req.since}&step=${req.step}`, undefined, opts);
     readTokensValue = { cle: key, lu: Date.now(), hist, tronquee: req.tronquee };
   } catch (e) {
@@ -229,14 +264,14 @@ async function readTokens(ov, opts) {
   }
   const curOv = filteredOverview();
   if (current !== 'reseau' || !curOv || !filteredWindow()) return;
-  if (tokensKey() === key) renderTimeline(filteredWindow(), currentTokensRead(), periodLabel);
+  if (tokensKey() === key) renderTimeline(shownWindow(), currentTokensRead(), periodLabel);
   else readTokens(curOv, opts);
 }
 
 export function renderNetwork() {
   const ov = filteredOverview();
   if (!ov) return;
-  const w = ov && ov.window;
+  const w = /** @type {OverviewWindow|undefined} */ (ov && ov.window);
   if (!w) return;
   initView();
   boundReplay(w.buckets);
@@ -254,19 +289,19 @@ export function renderNetwork() {
   if (!$('#ov-drawer').hidden) loadSessionsPane(notePulseClock);
 }
 
-function recentsText(n) {
+function recentsText(/** @type {number} */ n) {
   return n ? tp('net.n_in_min', { n, min: recentMin() }) : null;
 }
 
-function recentsMark(n) {
+function recentsMark(/** @type {number} */ n) {
   return n ? h('span', { class: 'cd', text: `+${n}`,
     title: tp('net.recent_msgs_tip', { msgs: tn('net.n_msgs', n), min: recentMin() }) }) : null;
 }
 
-function renderOvCounts(w) {
-  const c = w.counts || {};
-  const count = (n) => n ?? 0;
-  const counter = (state, n, title, plural) => h('button', { class: `ct link ct-state ct-${state}`, type: 'button',
+function renderOvCounts(/** @type {OverviewWindow} */ w) {
+  const c = /** @type {Partial<OverviewWindow['counts']>} */ (w.counts || {});
+  const count = (/** @type {number|undefined} */ n) => n ?? 0;
+  const counter = (/** @type {keyof typeof PL_SESSION_STATE} */ state, /** @type {number} */ n, /** @type {string} */ title, plural = false) => h('button', { class: `ct link ct-state ct-${state}`, type: 'button',
     title: tp('net.open_table_tip', { titre: title }),
     onclick: state === 'injoignable' ? () => { if (!goUnreachable(PHONE.matches)) openDrawer(); } : openDrawer },
     statePoint(state), h('b', { text: String(n) }),
@@ -293,7 +328,7 @@ function renderOvCounts(w) {
     h('span', { class: 'ct ct-period', title: tp('net.msgs_period_sub', { periode: periodLabel() }) },
       h('b', { text: fmtNum(count(c.messages)) }),
       ` ${tp(count(c.messages) > 1 ? 'net.msg_many' : 'net.msg_one')}`)]);
-  const drawn = drawnText(count(c.threads), (sceneWindow(w).threads || []).length);
+  const drawn = drawnText(count(c.threads), (/** @type {OverviewWindow} */ (sceneWindow(w)).threads || []).length);
   const openList = (w.threads || []).filter((t) => t.state !== 'closed').length;
   const closedList = Math.max(0, count(c.threads) - openList);
   const partsAccount = [tr(openList > 1 ? 'net.open_many' : 'net.open_one', { n: openList })];
@@ -318,6 +353,7 @@ function renderOvCounts(w) {
 
 // -- the graph drawer & view initialization ------------------------------------------------
 
+/** @type {string|null} */
 let drawer = null; // 'fils' | 'sessions' | null (closed)
 
 function syncDrawer() {
@@ -332,10 +368,10 @@ function syncDrawer() {
   });
 }
 
-export function doOpenDrawer(what) {
+export function doOpenDrawer(/** @type {string} */ what) {
   if (ovThreadSel !== null || ovSessSel !== null) {
     ovThreadSel = null; ovSessSel = null; stripSheet = null;
-    if (filteredWindow()) renderOvThreads(filteredWindow(), panelsCtx);
+    if (filteredWindow()) renderOvThreads(/** @type {OverviewWindow} */ (shownWindow()), panelsCtx);
   }
   drawer = what;
   syncDrawer();
@@ -345,14 +381,14 @@ function doCloseDrawer() {
   ovThreadSel = null; ovSessSel = null; stripSheet = null;
   keepHead(null);
   drawer = null;
-  if (filteredWindow()) renderOvThreads(filteredWindow(), panelsCtx);
+  if (filteredWindow()) renderOvThreads(/** @type {OverviewWindow} */ (shownWindow()), panelsCtx);
   syncDrawer();
 }
 
 function initView() {
   const grid = $('#ov-grid');
   if (!grid || $('#ov-frise')) return;
-  const tab = (what, text) => h('button', { class: 'ov-tab', type: 'button', text: text,
+  const tab = (/** @type {string} */ what, /** @type {string} */ text) => h('button', { class: 'ov-tab', type: 'button', text: text,
     dataset: { onglet: what }, onclick: () => doOpenDrawer(what) });
   $('.ov-side', grid).prepend(h('div', { class: 'ov-drawer-head' },
     tab('fils', tp('nav.threads')), tab('sessions', tp('nav.sessions')),
@@ -366,11 +402,11 @@ function initView() {
   syncDrawer();
 }
 
-export function openOvSheet(id) {
+export function openOvSheet(/** @type {number} */ id) {
   keepHead(null);
   ovThreadSel = id;
   ovSessSel = null; stripSheet = null;
-  if (filteredWindow()) renderOvThreads(filteredWindow(), panelsCtx);
+  if (filteredWindow()) renderOvThreads(/** @type {OverviewWindow} */ (shownWindow()), panelsCtx);
   syncDrawer();
 }
 
@@ -378,44 +414,44 @@ function closeOvSheet() {
   keepHead(null);
   ovThreadSel = null;
   ovSessSel = null; stripSheet = null;
-  if (filteredWindow()) renderOvThreads(filteredWindow(), panelsCtx);
+  if (filteredWindow()) renderOvThreads(/** @type {OverviewWindow} */ (shownWindow()), panelsCtx);
   syncDrawer();
 }
 
-export function openOvSessionSheet(sid) {
+export function openOvSessionSheet(/** @type {number|null|undefined} */ sid) {
   if (sid === null || sid === undefined) { closeOvSheet(); return; }
   if (ovSessSel !== sid) stripSheet = null;
   ovSessSel = sid;
   keepHead(sid);
   ovThreadSel = null;
-  if (filteredWindow()) renderOvThreads(filteredWindow(), panelsCtx);
+  if (filteredWindow()) renderOvThreads(/** @type {OverviewWindow} */ (shownWindow()), panelsCtx);
   syncDrawer();
   readSessions().then((r) => {
     if (ovSessSel !== sid) return;
     ovSessUi = r.parId.get(sid) || null;
-    if (filteredWindow() && !stripSheet) renderOvThreads(filteredWindow(), panelsCtx);
+    if (filteredWindow() && !stripSheet) renderOvThreads(/** @type {OverviewWindow} */ (shownWindow()), panelsCtx);
   }).catch(() => { /* the sheet stays on the Network view */ });
 }
 
 // -- shared hover (scene <-> lists) & presence drawer --------------------------------------
 
-function hlSession(code) {
+function hlSession(/** @type {string|null} */ code) {
   if (!graph.G) return;
-  highlight((code && graph.byCode && graph.byCode.get(code)) ? graph.byCode.get(code).node || null : null);
+  highlight((code && graph.byCode && graph.byCode.get(code)) ? graph.byCode.get(code)?.node || null : null);
 }
 
-function humanHl(handle) {
+function humanHl(/** @type {string|null} */ handle) {
   if (!graph.G) return;
   const e = handle && graph.byHum ? graph.byHum.get(handle) : null;
   highlight(e ? e.node || null : null);
 }
 
-function hlThread(id) {
+function hlThread(/** @type {number|null} */ id) {
   if (!graph.G) return;
   highlight(id !== null && id !== undefined ? graph.nodes.get('t:' + id) : null);
 }
 
-export function hlRow(node) {
+export function hlRow(/** @type {SceneNode|null|undefined} */ node) {
   const code = node && node.sess ? node.sess.code : null;
   const tid = node && node.fil ? String(node.fil.id) : null;
   const hum = node && node.humain ? node.humain.handle : null;
@@ -447,15 +483,17 @@ document.addEventListener('keydown', (ev) => {
 
 /** @type {import('./network-graph.js').NetworkSceneCtx} */
 const sceneCtx = {
-  loadNetwork,
+  // the scene context types the options and the node as `unknown`
+  loadNetwork: /** @type {(opts?: unknown) => Promise<void>} */ (loadNetwork),
   renderNetwork,
-  hlRow,
+  hlRow: /** @type {(node: unknown) => void} */ (hlRow),
   openOvSheet,
   openOvSessionSheet,
   doOpenDrawer,
 };
 setSceneCtx(sceneCtx);
 
+/** @type {import('./network-monitor.js').MonitorCtx} */
 const monitorCtx = {
   sceneWindow,
   periodLabel,
@@ -471,6 +509,7 @@ const monitorCtx = {
   filteredWindow,
 };
 
+/** @type {PanelsCtx} */
 const panelsCtx = {
   periodLabel,
   getShowTerminated: () => showTerminated,
@@ -499,7 +538,7 @@ const panelsCtx = {
   getOvSessUi: () => ovSessUi,
   getStripSheet: () => stripSheet,
   setStripSheet: (next) => { stripSheet = next; },
-  redrawThreadsPanel: () => { if (filteredWindow()) renderOvThreads(filteredWindow(), panelsCtx); },
+  redrawThreadsPanel: () => { if (filteredWindow()) renderOvThreads(/** @type {OverviewWindow} */ (shownWindow()), panelsCtx); },
   oneProposeForOne,
 };
 

@@ -12,15 +12,27 @@ import { $, appendAll, h } from '../core/core.js';
 import { OFFERED_RENDERS, RENDERS, rendered, renderedName } from './network-renders.js';
 import { createFilterBar } from './network-filter.js';
 import { frameView, reframeTitle } from './network-frame.js';
-import { graph } from './network-graph.js';
+import { graph as sharedGraph } from './network-graph.js';
 import { themeGroup } from '../shell/theme.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { t as tr } from '../i18n/i18n.js';
 import { updateCaption } from './network-caption.js';
 import { columnLegendKey, threadsLegendKey } from './network-legend-pure.js';
 
+/**
+ * The elements this module owns in `graph`.
+ * @typedef {{labels: Map<string, import('./network-tags.js').TagElement>, labelLayer: HTMLElement,
+ *   bCadrer: HTMLButtonElement, styleEl: HTMLElement, filterBar: ReturnType<typeof createFilterBar>,
+ *   legendAct: HTMLElement, legendPause: HTMLElement, legendDepots: HTMLElement,
+ *   legendChoixEl: HTMLElement, legendEl: HTMLElement, legendEquipe: HTMLElement,
+ *   legendForest: HTMLElement}} ToolbarGraph
+ */
+
+// `network-graph.js` does not declare these elements
+const graph = /** @type {ToolbarGraph} */ (/** @type {unknown} */ (sharedGraph));
+
 /** Build the controls over the scene; `applyRendered(name)` switches the rendering. */
-export function buildToolbar(applyRendered) {
+export function buildToolbar(/** @type {(name: string) => void} */ applyRendered) {
   // The name layer, on hover only: an element per entity, placed on the panel above the
   // canvas, positioned each frame on the node projection. It does not capture the mouse:
   // hover and clicks go to the graph.
@@ -49,7 +61,7 @@ export function buildToolbar(applyRendered) {
   // the scene rendering, to compare live.
   const renderedSel = h('select', { class: 'gtool', title: tp('net.render_tip'),
     'aria-label': tp('net.render_aria') },
-    OFFERED_RENDERS.map((k) => h('option', { value: k, text: tp('net.render_opt', { nom: RENDERS[k].nom }) })));
+    OFFERED_RENDERS.map((k) => h('option', { value: k, text: tp('net.render_opt', { nom: RENDERS[/** @type {keyof typeof RENDERS} */ (k)].nom }) })));
   renderedSel.value = renderedName();
   renderedSel.addEventListener('change', () => {
     applyRendered(renderedSel.value);
@@ -66,7 +78,7 @@ export function buildToolbar(applyRendered) {
     'aria-pressed': 'false',
   });
   graph.styleEl = h('div', { class: 'gstyle-pop', hidden: true }, themeGroup());
-  bStyle.addEventListener('click', (ev) => {
+  bStyle.addEventListener('click', (/** @type {Event} */ ev) => {
     ev.stopPropagation();
     const open = graph.styleEl.hidden;
     graph.styleEl.hidden = !open;
@@ -75,7 +87,8 @@ export function buildToolbar(applyRendered) {
   });
   document.addEventListener('click', (ev) => {
     if (!graph.styleEl || graph.styleEl.hidden) return;
-    if (graph.styleEl.contains(ev.target) || bStyle.contains(ev.target)) return;
+    const target = /** @type {Node} */ (ev.target);   // a click always lands on a node
+    if (graph.styleEl.contains(target) || bStyle.contains(target)) return;
     graph.styleEl.hidden = true;
     bStyle.classList.remove('on');
     bStyle.setAttribute('aria-pressed', 'false');
@@ -140,7 +153,7 @@ function buildLegend(columnCaption, threadsLine) {
       h('span', { text: tp('net.lg_dashed') })),
     // the threads: their text follows the rendering (`refreshLegendTexts`)
     threadsLine,
-    /** @type {any} */ (graph).legendForest = h('div', { class: 'lg-l', hidden: true },
+    graph.legendForest = h('div', { class: 'lg-l', hidden: true },
       h('span', { text: tp('net.lg_forest') })),
     h('div', { class: 'lg-l' },
       h('span', { text: tp('net.lg_heat_cold') }),

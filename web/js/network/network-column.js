@@ -13,6 +13,14 @@ import { isHibernatedSession } from '../sessions/warm-hibernate-pure.js';
  * The shaft and glow according to the state: working, full and luminous; at rest, reduced to
  * its outline; unreachable, a grey outline; ended, a paler one; hibernated, a calm shaft
  * that keeps the repository hue (neither lit nor almost invisible); dimmed by hovering another.
+ *
+ * @typedef {import('./network-style-3d.js').Lib3d} Lib3d
+ * @typedef {{colonne?: Lib3d, aretes: Lib3d, sph: Lib3d, socle?: Lib3d, extras?: {obj: Lib3d}[],
+ *   unite?: import('./network-style-3d.js').Unit|null, travaille?: boolean, dim?: boolean,
+ *   colPeinte?: string,
+ *   n?: {sess?: Parameters<typeof isHibernatedSession>[0] & {state?: string}}}} ColumnVisual
+ *
+ * @param {ColumnVisual} v @param {string} state
  */
 export function paintColumn(v, state) {
   const gleam = v.extras && v.extras[3] && v.extras[3].obj;
@@ -31,6 +39,7 @@ export function paintColumn(v, state) {
   const t = !!v.travaille;
   // The style unit paints itself; without `gardeFut` (I, J), the invisible shaft serves for
   // hover
+  // `any` here and below: `DA` is one of several style records, not all with these fields
   if (v.unite && !/** @type {any} */ (DA).gardeFut) {
     v.colonne.material.opacity = 0;
     v.unite.peindre(col, t, !!v.dim, off);
