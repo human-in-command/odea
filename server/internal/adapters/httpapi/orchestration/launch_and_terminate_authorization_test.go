@@ -451,7 +451,7 @@ func TestWave1Lot1A_TerminateAuthZAndAgoraSeul(t *testing.T) {
 	h.Clk.Current = h.Clk.Current.Add(30 * time.Minute)
 
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/ui/sessions/%d/terminate", deadSID), map[string]any{
-		"reason": "dead cleanup",
+		"comment": "dead cleanup",
 	}, h.OpHeaders)
 	testhttp.AssertHTTPCode(t, resp, raw, http.StatusAccepted, "")
 	_ = json.Unmarshal(raw, &termOut)
