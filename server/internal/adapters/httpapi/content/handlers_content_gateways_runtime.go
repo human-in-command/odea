@@ -196,9 +196,7 @@ func (h *Handler) handleActivateGateway(w http.ResponseWriter, r *http.Request) 
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Code string `json:"code"`
-	}
+	var body activateIn
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -400,11 +398,7 @@ func (h *Handler) handlePostGatewayMessage(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	actor, _ := httpx.ActorFromContext(r.Context())
-	var body struct {
-		Content      string `json:"content"`
-		ReplyTo      *int64 `json:"reply_to"`
-		ReplyToAlias *int64 `json:"reponse_a"`
-	}
+	var body messageIn
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -438,12 +432,7 @@ func (h *Handler) handlePostGatewayAsk(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	actor, _ := httpx.ActorFromContext(r.Context())
-	var body struct {
-		Content     string            `json:"content"`
-		Summary     string            `json:"summary"`
-		Options     []json.RawMessage `json:"options"`
-		Recommended *int              `json:"recommended"`
-	}
+	var body gatewayAskIn
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -488,10 +477,7 @@ func (h *Handler) handleDepositGatewayDocument(w http.ResponseWriter, r *http.Re
 		return
 	}
 	actor, _ := httpx.ActorFromContext(r.Context())
-	var body struct {
-		Title   string `json:"title"`
-		Content string `json:"content"`
-	}
+	var body documentIn
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return

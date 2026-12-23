@@ -29,10 +29,7 @@ func (h *Handler) handleAddDeckSection(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Content string `json:"content"`
-		After   *int64 `json:"after"`
-	}
+	var body sectionBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return

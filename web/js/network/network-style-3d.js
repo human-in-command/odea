@@ -10,12 +10,64 @@ import { STYLE_3D_COLORS } from './network-palette-pure.js';
 
 const TAU = Math.PI * 2;
 
+// the types the drawing modules of the Network scene share
+
+/**
+ * The 3D library and its objects.
+ * `any`: the vendored 3D bundle ships no type declarations.
+ * @typedef {any} Lib3d
+ */
+
+/**
+ * The fields of `graph` the drawing modules read and write. `network-graph.js` starts them at
+ * `null` or does not declare them, so each module reads `graph` through this view.
+ * @typedef {object} SceneGraph
+ * @property {{THREE: Lib3d}} V
+ * @property {Lib3d} G
+ * @property {Lib3d} geo
+ * @property {Lib3d} octaEdges
+ * @property {HTMLElement|null} [host]
+ * @property {number} nmax
+ * @property {boolean} longue
+ * @property {Map<string, Lib3d>} [icones]
+ * @property {Map<string, Lib3d>} [anneauH]
+ * @property {Lib3d} [fond]
+ * @property {({t: number} & {haut: number, bas: number})|null} [zone]
+ * @property {{il: unknown, grp: Lib3d, perimeter?: {showTeams: boolean, showOrg: boolean}}[]} iles
+ * @property {{sprite: Lib3d, w: number, h: number}[]} b2Badges
+ * @property {unknown} [b2Model]
+ * @property {HTMLElement|null} [labelLayer]
+ * @property {HTMLElement|null} [b2OrgEl]
+ * @property {Map<string, {t: Lib3d, W: number, H: number, px: number}>} [quarterPlates]
+ * @property {{isLight: boolean, envRT: Lib3d, lights: Lib3d, prevToneMapping: unknown, prevExposure: unknown}|null} [pbr]
+ */
+
+/** @typedef {{x?: number, y?: number, z?: number}} Point3 */
+
+/**
+ * The 3D unit of a session, as `buildUnite` returns it.
+ * @typedef {object} Unit
+ * @property {Lib3d[]} objets
+ * @property {(y: number, head: number, H: number, t: number, working: boolean) => void} poser
+ * @property {(c: string, working: boolean, dim: boolean, off: boolean) => void} peindre
+ */
+
+/** @typedef {{lueur: Lib3d, fut: Lib3d, fente?: Lib3d, couronne?: Lib3d}} UnitTextures */
+/**
+ * An island of the layout: `x`, `z`, `R` and `travail` are read here.
+ * `any`: its callers hand it over as an open record.
+ * @typedef {Record<string, any>} IslandPlace
+ */
+/** @typedef {{ile?: string, disqueIle: number[], bordIle: number[]}} IslandStyle */
+
 /**
  * The angle turning the sag of a curved link upward (the library sets it sideways, `b x z`,
  * then rotates it by this angle around the link).
+ * @param {Point3} a @param {Point3} b
  */
 export function vaultRotation(a, b) {
-  const bx = (b.x - a.x) || 0, by = (b.y - a.y) || 0, bz = (b.z - a.z) || 0;
+  // an absent coordinate gives NaN, which `|| 0` turns into 0
+  const bx = (Number(b.x) - Number(a.x)) || 0, by = (Number(b.y) - Number(a.y)) || 0, bz = (Number(b.z) - Number(a.z)) || 0;
   const n = Math.hypot(bx, by, bz);
   if (!n) return 0;
   const ux = bx / n, uy = by / n, uz = bz / n;
@@ -26,15 +78,18 @@ export function vaultRotation(a, b) {
   return Math.atan2(cx * ux + cy * uy + cz * uz, d0[0] * h[0] + d0[1] * h[1] + d0[2] * h[2]);
 }
 
+/** @type {Lib3d} */
 let GEO = null;
 
 /**
  * The shared geometries of units, of height 1, foot at the origin (the y scale gives the
  * height). `r`: the radius of a column.
+ * @param {Lib3d} T @param {number} r
  */
 function geometries(T, r) {
   if (GEO) return GEO;
-  const footer = (g) => g.translate(0, 0.5, 0);
+  const footer = (/** @type {Lib3d} */ g) => g.translate(0, 0.5, 0);
+  /** @type {number[]} */
   const circles = [];
   for (const y of [0, 0.25, 0.5, 0.75, 1]) {
     for (let i = 0; i < 40; i++) {
@@ -44,7 +99,7 @@ function geometries(T, r) {
   }
   const scale = [0, 0, 0, 0, 1, 0];
   for (const y of [0, 0.25, 0.5, 0.75, 1]) scale.push(0, y, 0, -r * (y === 0 || y === 1 || y === 0.5 ? 0.6 : 0.35), y, 0);
-  const lines = (pts) => new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(pts, 3));
+  const lines = (/** @type {number[]} */ pts) => new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(pts, 3));
   GEO = {
     tube: footer(new T.CylinderGeometry(r, r, 1, 28, 1, true)),
     coeur: footer(new T.CylinderGeometry(r * 0.64, r * 0.64, 1, 20, 1, false)),
@@ -69,20 +124,25 @@ function geometries(T, r) {
 
 /**
  * The 3D unit of a session for active shape (`fendu`, `feuillets`, `prisme`).
+ * @param {Lib3d} T @param {number} r @param {string} col @param {UnitTextures} tex
+ * @param {string|undefined} shape @param {boolean} [additive]
+ * @returns {Unit|null}
  */
 export function buildUnite(T, r, col, tex, shape, additive = true) {
   if (!shape) return null;
   const G = geometries(T, r);
   const blend = additive ? T.AdditiveBlending : T.NormalBlending;
-  const M = (o) => new T.MeshBasicMaterial({ transparent: true, depthWrite: false, color: col, ...o });
-  const L = (o) => new T.LineBasicMaterial({ transparent: true, depthWrite: false, color: col, ...o });
-  const silent = (o) => { o.raycast = () => {}; return o; };
-  const gleam = (o) => silent(new T.Sprite(new T.SpriteMaterial({ map: tex.lueur, color: col, transparent: true, depthWrite: false,
+  const M = (/** @type {object} */ o) => new T.MeshBasicMaterial({ transparent: true, depthWrite: false, color: col, ...o });
+  const L = (/** @type {object} */ o) => new T.LineBasicMaterial({ transparent: true, depthWrite: false, color: col, ...o });
+  const silent = (/** @type {Lib3d} */ o) => { o.raycast = () => {}; return o; };
+  const gleam = (/** @type {object} */ o) => silent(new T.Sprite(new T.SpriteMaterial({ map: tex.lueur, color: col, transparent: true, depthWrite: false,
     blending: blend, ...o })));
+  /** @type {Lib3d[]} */
   const tints = [];
-  const m = (x) => { tints.push(x); return x; };
+  const m = (/** @type {Lib3d} */ x) => { tints.push(x); return x; };
+  /** @type {string|null} */
   let painted = null;
-  const tint = (c) => { if (painted !== c) { painted = c; for (const x of tints) x.color.set(c); } };
+  const tint = (/** @type {string} */ c) => { if (painted !== c) { painted = c; for (const x of tints) x.color.set(c); } };
 
   if (shape === 'fendu') {
     const ame = () => silent(new T.Mesh(G.fente, additive
@@ -175,19 +235,22 @@ export function buildUnite(T, r, col, tex, shape, additive = true) {
 
 /**
  * The 3D objects of an island for styles `i` (barrier) and `j` (forge).
+ * @param {Lib3d} T @param {IslandPlace} island @param {string} col
+ * @param {(what: string) => Lib3d} tex @param {IslandStyle} da @param {boolean} [additive]
  */
 export function buildIsland(T, island, col, tex, da, additive = true) {
   const shape = da.ile;
   if (!shape) return null;
   const ti = island.travail ? 0 : 1, R = island.R;
   const blend = additive ? T.AdditiveBlending : T.NormalBlending;
-  const M = (o) => new T.MeshBasicMaterial({ transparent: true, depthWrite: false, color: col, ...o });
-  const flat = (g, y, o, order = -1, spins = 0) => {
+  const M = (/** @type {object} */ o) => new T.MeshBasicMaterial({ transparent: true, depthWrite: false, color: col, ...o });
+  const flat = (/** @type {Lib3d} */ g, /** @type {number} */ y, /** @type {object} */ o, order = -1, spins = 0) => {
     const x = new T.Mesh(g, M(o));
     x.rotation.x = -Math.PI / 2; x.rotation.z = spins; x.position.set(island.x, y, island.z); x.renderOrder = order;
     return x;
   };
-  const side = (r0, r1, h, y, panels, o, spins = 0) => {
+  const side = (/** @type {number} */ r0, /** @type {number} */ r1, /** @type {number} */ h, /** @type {number} */ y,
+    /** @type {number} */ panels, /** @type {object} */ o, spins = 0) => {
     const x = new T.Mesh(new T.CylinderGeometry(r0, r1, h, panels, 1, true), M({ side: T.DoubleSide, ...o }));
     x.position.set(island.x, y, island.z); x.rotation.y = spins; x.renderOrder = -2;
     return x;

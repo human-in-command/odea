@@ -23,16 +23,7 @@ func (h *Handler) handleCreateDeck(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Title    string            `json:"title"`
-		Nature   string            `json:"nature"`
-		Audience string            `json:"audience"`
-		State    string            `json:"state"`
-		Choices  []json.RawMessage `json:"choices"`
-		Display  string            `json:"display"`
-		Pinned   bool              `json:"pinned"`
-		Question *string           `json:"question"`
-	}
+	var body openBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return

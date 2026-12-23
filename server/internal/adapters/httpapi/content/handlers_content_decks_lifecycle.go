@@ -25,10 +25,7 @@ func (h *Handler) handleArchiveDeck(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Done       bool `json:"done"`
-		LegacyDone bool `json:"fini"`
-	}
+	var body doneBody
 	if r.Body != nil && r.ContentLength != 0 {
 		_ = httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes)
 	}
@@ -279,10 +276,7 @@ func (h *Handler) handleSetDeckAudience(w http.ResponseWriter, r *http.Request) 
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Audience       string `json:"audience"`
-		LegacyAudience string `json:"destinataire"`
-	}
+	var body recipientBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return

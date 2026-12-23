@@ -2,6 +2,9 @@ package webcontract
 
 import (
 	"fmt"
+	"go/types"
+	"maps"
+	"slices"
 	"sort"
 	"strings"
 
@@ -16,20 +19,22 @@ type requestScope struct {
 	// undocumented lists the routes, "METHOD /path", that decode a body the
 	// document does not describe. The list only gets shorter.
 	undocumented map[string]bool
+	// unread names, for a route whose documented body no handler reads, the Go
+	// type that describes it.
+	unread map[string]string
 }
-
-// repositoryRequests is the scope applied to the repository's own document.
-var repositoryRequests = requestScope{areas: map[string]bool{}, undocumented: map[string]bool{}}
 
 // applyRequests writes the requestBody of every route in scope from the type
 // its handler decodes into, keeping the order of what the document holds.
 func applyRequests(pathsNode *yaml.Node, routes []Route, b *requestBuilder, scope requestScope) error {
 	ops, _, _, _ := indexExistingPaths(pathsNode)
 	listed := map[string]bool{}
+	inScope := false // another package than the one the lists are about
 	for _, r := range routes {
 		if !scope.areas[r.area] {
 			continue
 		}
+		inScope = true
 		method, path, _ := strings.Cut(r.Pattern, " ")
 		op := ops[opKey(method, path)]
 		if op == nil || method == "GET" {
@@ -40,17 +45,19 @@ func applyRequests(pathsNode *yaml.Node, routes []Route, b *requestBuilder, scop
 			b.errs = append(b.errs, label+": "+strings.Join(r.body.errs, "; "))
 			continue
 		}
-		if scope.undocumented[r.Pattern] {
-			listed[r.Pattern] = true
-			b.checkUndocumented(label, op, r.body)
-			continue
+		unread, isUnread := scope.unread[r.Pattern]
+		listed[r.Pattern] = isUnread || scope.undocumented[r.Pattern]
+		switch {
+		case isUnread:
+			b.unreadBody(label, path, unread, r, op)
+		case scope.undocumented[r.Pattern]:
+			b.checkUndocumented(label, r.Pattern, op, r.body)
+		default:
+			b.applyRoute(label, path, op, r.body)
 		}
-		b.applyRoute(label, path, op, r.body)
 	}
-	for pattern := range scope.undocumented {
-		if !listed[pattern] {
-			b.errs = append(b.errs, pattern+": listed as undocumented, but no route in scope has this pattern")
-		}
+	if inScope {
+		b.staleEntries(scope, listed)
 	}
 	if len(b.errs) == 0 {
 		return nil
@@ -59,12 +66,24 @@ func applyRequests(pathsNode *yaml.Node, routes []Route, b *requestBuilder, scop
 	return fmt.Errorf("request bodies the generator cannot write:\n  %s", strings.Join(b.errs, "\n  "))
 }
 
-// checkUndocumented refuses a listed route that is documented or reads nothing.
-func (b *requestBuilder) checkUndocumented(label string, op *yaml.Node, body bodyRead) {
+// staleEntries refuses a listed pattern that no route in scope has.
+func (b *requestBuilder) staleEntries(scope requestScope, listed map[string]bool) {
+	patterns := slices.Concat(slices.Collect(maps.Keys(scope.undocumented)), slices.Collect(maps.Keys(scope.unread)))
+	for _, pattern := range patterns {
+		if !listed[pattern] {
+			b.errs = append(b.errs, pattern+": listed, but no route in scope has this pattern")
+		}
+	}
+}
+
+// checkUndocumented refuses a listed route that is documented or reads nothing,
+// and names what it holds in the gaps.
+func (b *requestBuilder) checkUndocumented(label, pattern string, op *yaml.Node, body bodyRead) {
 	_, documented := jsonRequestSchema(op)
 	if documented || len(body.types) == 0 && !body.form && !body.text && !body.raw {
 		b.errs = append(b.errs, label+": remove it from the list of undocumented bodies")
 	}
+	b.undocumentedGaps(pattern, body)
 }
 
 // applyRoute writes the request body of one operation, or says why it cannot.
@@ -86,6 +105,40 @@ func (b *requestBuilder) applyRoute(label, path string, op *yaml.Node, body body
 	default:
 		required, schema := b.body(label, path, body.types[0])
 		writeRequestBody(op, required, orderLike(schema, existing))
+	}
+}
+
+// unreadBody writes a documented body that the handler does not read.
+func (b *requestBuilder) unreadBody(label, path, name string, r Route, op *yaml.Node) {
+	existing, documented := jsonRequestSchema(op)
+	obj := b.lookupType(name)
+	if !documented || len(r.body.types) > 0 || obj == nil {
+		b.errs = append(b.errs, label+": remove it from the list of unread bodies")
+		return
+	}
+	required, schema := b.body(label, path, obj.Type())
+	writeRequestBody(op, required, orderLike(schema, existing))
+	b.gap("(body)", "unread")
+}
+
+// undocumentedGaps names everything a body the document omits holds, so that a
+// field added to it shows in the list of gaps.
+func (b *requestBuilder) undocumentedGaps(route string, body bodyRead) {
+	b.pattern = route
+	for media, read := range map[string]bool{"(multipart)": body.form, "(text)": body.text, "(raw)": body.raw} {
+		if read {
+			b.gap(media, "hidden")
+		}
+	}
+	for _, t := range body.types {
+		st, ok := t.Underlying().(*types.Struct)
+		if !ok {
+			b.gap("*", "hidden")
+			continue
+		}
+		for _, f := range visibleFields(st) {
+			b.gap(f.name, "hidden")
+		}
 	}
 }
 

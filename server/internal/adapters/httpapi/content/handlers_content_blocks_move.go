@@ -12,9 +12,10 @@ import (
 
 // moveBlockRequest is the body of a block move.
 type moveBlockRequest struct {
-	Version    int    `json:"version"`
-	After      *int64 `json:"after"`
-	WithBlocks bool   `json:"with_blocks"`
+	_          struct{} `api:"name=MoveBody"`
+	Version    int      `json:"version" api:"required,min=1.0"`
+	After      *int64   `json:"after" api:"required,nonnull,min=0.0"`
+	WithBlocks bool     `json:"with_blocks" api:"default=false"`
 }
 
 func (h *Handler) handleMoveBlock(w http.ResponseWriter, r *http.Request) {
