@@ -10,6 +10,7 @@ import { authorName, renderInline, renderMermaid } from '../messages/messages.js
 import { imageFrame, fileCard, videoReader, audioReader } from '../attachments/attachments.js';
 import { rendered } from '../attachments/attachments-pure.js';
 import { blockChoices, asksDecision, statusClass, attachmentKey, remarkAuthor, headerBody, sendClears, followDraft, isSection, documentImages, remarksLabel, choiceShortcut, imageRank, blockSign, cardTitle, fileOf, classifyDeckAttachment } from './decks-pure.js';
+import { recommendedKey } from './decks-answer-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { quoteTooLong, tooLongLabel, blockCommentButtonState, verdictButtonTitle } from './decks-pure.js';
 import { STATUS_ICON, IDENTITY_HUMAN, ic } from './decks-screen-shared.js';
@@ -408,13 +409,15 @@ function decisionOf(ctx, b) {
   if (b.archived) return h('div', { class: 'trv-dec' }, h('span', { class: 'faint trv-dec-note', text: tp('te.archived_no_decide') }), rq);
   // the buttons are the choices of the panel; an agent's choice, neutral, carries its
   // shortcut in place of the icon
+  const advised = recommendedKey(b);
   return h('div', { class: `trv-dec${ch.length > 3 ? ' many' : ''}`, style: `--n:${ch.length}` }, ch.map((c, i) => {
     const s = c.key;
     const k = choiceShortcut(c, i, ch);
     const on = b.status === s;
-    const x = h('button', { class: `st-${statusClass(s)}${on ? ' on' : ''}`, type: 'button', 'aria-pressed': String(on),
+    const reco = s === advised;
+    const x = h('button', { class: `st-${statusClass(s)}${reco ? ' reco' : ''}${on ? ' on' : ''}`, type: 'button', 'aria-pressed': String(on),
       disabled: !!roReason || state.sending.has(b.id),
-      title: verdictButtonTitle({ choiceLabel: c.label, shortcut: k, isActive: on, readOnlyReason: roReason || undefined }),
+      title: verdictButtonTitle({ choiceLabel: reco ? tp('te.choice_recommended', { label: c.label }) : c.label, shortcut: k, isActive: on, readOnlyReason: roReason || undefined }),
       dataset: { f: `s${b.id}-${s}` } },
     STATUS_ICON[s] ? ic(STATUS_ICON[s]) : h('kbd', { class: 'trv-dec-k', 'aria-hidden': 'true', text: k }), h('span', { text: c.label }));
     x.addEventListener('click', (/** @type {MouseEvent} */ ev) => { choose(b.id, false); decide(b.id, s, false, ev.detail > 0); });

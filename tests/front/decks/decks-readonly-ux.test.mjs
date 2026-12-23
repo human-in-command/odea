@@ -21,8 +21,8 @@ import {
   threadBannerState,
   blockCommentButtonState,
   verdictButtonTitle,
-  reviewBarLabels,
 } from '../../../web/js/decks/decks-pure.js';
+import { answerLabels } from '../../../web/js/decks/decks-answer-pure.js';
 
 function withLang(lang, fn) {
   setAppLanguage(lang);
@@ -504,38 +504,17 @@ test('verdictButtonTitle uses readOnlyReason when blocked and shortcut label whe
   });
 });
 
-test('reviewBarLabels uses document wording for read-kind documents and deck wording for decide-kind decks', () => {
+test('the remark field speaks of a document for read-kind documents and of a deck otherwise', () => {
   assert.equal(isReadOnlyKind({ nature: 'read' }), true);
   assert.equal(isReadOnlyKind({ kind: 'read' }), true);
   assert.equal(isReadOnlyKind({ nature: 'decide' }), false);
-
   withLang('fr', () => {
-    const docLabels = reviewBarLabels({ nature: 'read' });
-    assert.equal(docLabels.placeholder, 'Remarque générale sur le document…');
-    assert.doesNotMatch(docLabels.placeholder, /assemblage/i);
-    assert.doesNotMatch(docLabels.sendTip, /assemblage|verdict/i);
-    assert.match(docLabels.sendTip, /document/i);
-    assert.doesNotMatch(docLabels.finishTip, /assemblage/i);
-    assert.doesNotMatch(docLabels.discussTip, /assemblage/i);
-
-    const kindReadLabels = reviewBarLabels({ kind: 'read' });
-    assert.equal(kindReadLabels.placeholder, 'Remarque générale sur le document…');
-
-    const deckLabels = reviewBarLabels({ nature: 'decide' });
-    assert.equal(deckLabels.placeholder, 'Remarque générale sur l’assemblage…');
-    assert.match(deckLabels.sendTip, /verdicts/i);
-    assert.match(deckLabels.sendTip, /assemblage/i);
+    assert.equal(answerLabels({ nature: 'read' }).placeholder, 'Remarque générale sur le document…');
+    assert.equal(answerLabels({ nature: 'decide' }).placeholder, 'Remarque générale sur l’assemblage…');
   });
-
   withLang('en', () => {
-    const docLabels = reviewBarLabels({ nature: 'read' });
-    assert.equal(docLabels.placeholder, 'General remark on the document…');
-    assert.doesNotMatch(docLabels.sendTip, /verdict|review deck/i);
-    assert.match(docLabels.sendTip, /document/i);
-
-    const deckLabels = reviewBarLabels({ nature: 'decide' });
-    assert.equal(deckLabels.placeholder, 'General remark on the review deck…');
-    assert.match(deckLabels.sendTip, /verdicts/i);
+    assert.equal(answerLabels({ kind: 'read' }).placeholder, 'General remark on the document…');
+    assert.equal(answerLabels({ nature: 'decide' }).placeholder, 'General remark on the review deck…');
   });
 });
 
@@ -573,6 +552,7 @@ test('deck and document screens wire reopen banner, read-only footer, and modal 
     const { createWorkGuards } = await import('../../../web/js/decks/decks-screen-work.js');
     const { createDeckRead } = await import('../../../web/js/decks/decks-screen-read.js');
     const { createDeckReview } = await import('../../../web/js/decks/decks-screen-review.js');
+    const { createDeckAnswer } = await import('../../../web/js/decks/decks-screen-answer.js');
     const { createDeckCard } = await import('../../../web/js/decks/decks-screen-card.js');
     const { createDeckBlockModal } = await import('../../../web/js/decks/decks-screen-block-modal.js');
     const { updateLayerDocument } = await import('../../../web/js/documents/documents-screen.js');
@@ -608,7 +588,7 @@ test('deck and document screens wire reopen banner, read-only footer, and modal 
       modalBlock: null,
       unmounted: false,
     };
-    const local = { threadState: 'closed', reviewMore: false, reviewGenInput: null };
+    const local = { threadState: 'closed' };
     const guards = createWorkGuards(state, local);
     assert.equal(guards.canWrite(), false);
     assert.equal(guards.readOnlyCauseFor(emptyBlock), 'thread_closed');
@@ -628,10 +608,6 @@ test('deck and document screens wire reopen banner, read-only footer, and modal 
       isPastRound: guards.isPastRound,
       read: () => {},
       local,
-      reviewBarEl,
-      syncBack: () => {},
-      brs: { readDocument: () => '', keepDocument: () => {} },
-      docId: 5,
       tid: 42,
       thread: { id: 42, state: 'closed' },
       onThread: () => {},
@@ -640,14 +616,29 @@ test('deck and document screens wire reopen banner, read-only footer, and modal 
       drawActions: () => {},
       draw: () => {},
       actionError: () => {},
+    });
+    const answerApi = createDeckAnswer({
+      state,
+      local,
+      answerEl: reviewBarEl,
+      center: globalThis.document.createElement('main'),
+      tid: 42,
+      docId: 5,
+      brs: { readDocument: () => '', keepDocument: () => {} },
+      isPastRound: guards.isPastRound,
       canWrite: guards.canWrite,
       readOnlyReasonFor: guards.readOnlyReasonFor,
       openThread: guards.openThread,
+      reopenThread: reviewApi.reopenThread,
+      read: () => {},
       archiveAction: () => {},
       listAction: () => {},
       choice: () => [{ key: 'kept', label: 'Kept' }],
       isNatureReading: () => false,
       words: () => ({ Nom: 'Deck' }),
+      block: () => null,
+      choose: () => {},
+      decide: () => {},
       exitPast: () => {},
     });
 
@@ -671,7 +662,7 @@ test('deck and document screens wire reopen banner, read-only footer, and modal 
       lineState,
       drawRoundTabs: () => {},
       drawActions: () => {},
-      drawReviewBar: reviewApi.drawReviewBar,
+      drawAnswer: answerApi.drawAnswer,
       readOnlyReasonFor: guards.readOnlyReasonFor,
       docBanner,
       local,
@@ -743,7 +734,7 @@ test('deck and document screens wire reopen banner, read-only footer, and modal 
     assert.ok(bannerBtn);
     assert.equal(bannerBtn.textContent, 'Reopen thread to comment');
 
-    reviewApi.drawReviewBar();
+    answerApi.drawAnswer();
     assert.equal(reviewBarEl.classList.contains('is-readonly'), true);
     assert.equal(reviewBarEl.querySelector('.trv-review-ro-reason').textContent, 'Thread closed — read-only.');
     assert.ok(reviewBarEl.querySelector('.trv-review-reopen'));
@@ -788,73 +779,6 @@ test('deck and document screens wire reopen banner, read-only footer, and modal 
     assert.equal(posts.length, 2);
     assert.equal(posts[1].url, '/api/v3/admin/threads/42/reopen');
     updateLayerDocument(null);
-  } finally {
-    restore();
-  }
-});
-
-test('only the main send-and-file button is primary sends-agent; secondary exits stay in the menu', async () => {
-  const restore = installFakeDom(async () => ({ status: 200, body: {} }));
-  try {
-    const { createDeckReview } = await import('../../../web/js/decks/decks-screen-review.js');
-    setAppLanguage('en');
-
-    const reviewBarEl = globalThis.document.createElement('div');
-    globalThis.document.body.appendChild(reviewBarEl);
-    const state = {
-      doc: { id: 5, nature: 'decide' },
-      blocks: [{ id: 1, type: 'text', status: 'kept', remarks: [] }],
-      remarks: [],
-      mode: 'bureau',
-      silentChoices: 0,
-      selectedRound: null,
-      latestRound: 1,
-      allRounds: [],
-      human: null,
-    };
-    const local = { threadState: 'open', reviewMore: false, reviewGenInput: null };
-    const review = createDeckReview({
-      state,
-      roundTabsEl: globalThis.document.createElement('div'),
-      isPastRound: () => false,
-      read: () => {},
-      local,
-      reviewBarEl,
-      syncBack: () => {},
-      brs: { readDocument: () => '', keepDocument: () => {} },
-      docId: 5,
-      tid: 42,
-      thread: { id: 42, state: 'open' },
-      onThread: () => {},
-      lineState: globalThis.document.createElement('div'),
-      setBanner: () => {},
-      drawActions: () => {},
-      draw: () => {},
-      actionError: () => {},
-      canWrite: () => true,
-      readOnlyReasonFor: () => '',
-      openThread: () => true,
-      archiveAction: () => {},
-      listAction: () => {},
-      choice: () => [{ key: 'kept', label: 'Kept' }],
-      isNatureReading: () => false,
-      words: () => ({ Nom: 'Deck' }),
-      exitPast: () => {},
-    });
-
-    review.drawReviewBar();
-    const primarySigned = reviewBarEl.querySelectorAll('.btn.primary.sends-agent');
-    assert.equal(primarySigned.length, 1);
-    assert.equal(primarySigned[0].classList.contains('trv-review-finish'), true);
-
-    const allSigned = reviewBarEl.querySelectorAll('.sends-agent');
-    assert.equal(allSigned.length, 3);
-    const menuSigned = reviewBarEl.querySelectorAll('.trv-review-menu-item.sends-agent');
-    assert.equal(menuSigned.length, 2);
-    for (const item of menuSigned) assert.equal(item.classList.contains('primary'), false);
-    assert.equal(reviewBarEl.querySelector('.trv-review-more').classList.contains('sends-agent'), false);
-
-    review.destroyReviewMenu();
   } finally {
     restore();
   }

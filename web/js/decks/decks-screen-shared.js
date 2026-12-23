@@ -5,7 +5,7 @@
 
 import { authorName } from '../messages/messages.js';
 import { tp } from '../i18n/i18n-pure.js';
-import { drafts, isSection, isLiveSection, headerTitle, readingTitle, cardTitle } from './decks-pure.js';
+import { drafts, isSection, isLiveSection, isUntitledDiagram, headerTitle, readingTitle, cardTitle } from './decks-pure.js';
 
 /**
  * @typedef {import('./decks-blocks-pure.js').DeckBlock} DeckBlock
@@ -79,7 +79,7 @@ import { drafts, isSection, isLiveSection, headerTitle, readingTitle, cardTitle 
  * @property {HTMLElement} mToggle
  * @property {HTMLElement} menu
  * @property {HTMLElement} onTitle
- * @property {HTMLElement} reviewBarEl
+ * @property {HTMLElement} answerEl
  * @property {HTMLElement} right
  * @property {HTMLElement} roundTabsEl
  * @property {HTMLElement} seg
@@ -123,8 +123,8 @@ import { drafts, isSection, isLiveSection, headerTitle, readingTitle, cardTitle 
  * @property {() => void} drawLeft
  * @property {(v: DeckView) => void} drawMobile
  * @property {() => void} drawRemarks
- * @property {() => void} drawReviewBar
- * @property {(action: 'validate' | 'send' | 'discuss') => unknown} exitPast
+ * @property {() => void} drawAnswer
+ * @property {() => unknown} exitPast
  * @property {() => void} focusInput
  * @property {() => void} goNext
  * @property {() => boolean} grid
@@ -249,7 +249,7 @@ export function pageDrafts() { return pageDraftsValue || (pageDraftsValue = draf
  */
 /** @param {DeckBlock} b */
 export function shortName(b, read = false) {
-  const s = isSection(b) ? headerTitle(b) : b.type === 'attachment' ? (b.caption || (b.attachment && b.attachment.name) || 'fichier')
+  const s = isSection(b) ? headerTitle(b) : isUntitledDiagram(b) ? tp('te.diagram') : b.type === 'attachment' ? (b.caption || (b.attachment && b.attachment.name) || 'fichier')
     : (read && readingTitle(b)) || cardTitle(b) || String(b.content || '').replace(/[#*_`>[\]]/g, '').replace(/\s+/g, ' ').trim();
   return s.length > 70 ? s.slice(0, 69) + '…' : s;
 }

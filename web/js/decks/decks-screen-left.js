@@ -6,7 +6,7 @@
  */
 
 import { clear, h } from '../core/core.js';
-import { summary, blockChoices, statusClass, depositMove, isHeader, isSection, isLiveSection, filterId, accountLabel, remarksLabel, blockSign } from './decks-pure.js';
+import { summary, blockChoices, statusClass, depositMove, isHeader, isSection, isLiveSection, filterId, accountLabel, remarksLabel, blockSign, outlineShown } from './decks-pure.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { proposalsLabel, openOnesOf } from './decks-pure.js';
 import { ic, shortName } from './decks-screen-shared.js';
@@ -167,8 +167,7 @@ export function createDeckLeft({
         : h('div', { class: 'trv-som-gl' }, s.blocks.map(item)));
     }
     const scroll = left.scrollTop;
-    const vis = visible();
-    const showToc = (vis.cards || []).length >= 2 || (vis.sections || []).length >= 2;
+    const showToc = outlineShown(state.blocks);
     left.hidden = !showToc;
     hostName.classList.toggle('no-toc', !showToc);
     if (!showToc) { clear(left); return; }

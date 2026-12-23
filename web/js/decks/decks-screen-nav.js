@@ -1,6 +1,6 @@
 /*
  * Odea v2 — the user's interface, decks-screen-nav.js:
- * the Back handling of the deck screen on phones: one history entry while something is open over the card (the remark sheet, the review menu), its removal, and the exits (Back, quit, close the leave question).
+ * the Back handling of the deck screen on phones: one history entry while the remark sheet is open over the card, its removal, and the exits (Back, quit, close the leave question).
  *
  * Native ES module, no build tool; entry point and loading rules: decks-screen.js.
  */
@@ -11,25 +11,23 @@ import { leaveQuestion } from './decks-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
 
 /** @typedef {import('./decks-screen-work.js').DeckState} DeckState */
-/** @typedef {import('./decks-screen-work.js').DeckLocal} DeckLocal */
 /** @typedef {import('./decks-screen-work.js').DeckDrafts} DeckDrafts */
 
 /**
  * @typedef {{
- *   state: DeckState, openSheet: (open: boolean) => void, setReviewMore: (open: boolean) => void,
- *   local: DeckLocal, leaveScreen: () => void, brs: DeckDrafts, docId: number,
+ *   state: DeckState, openSheet: (open: boolean) => void, leaveScreen: () => void, brs: DeckDrafts, docId: number,
  *   box: HTMLElement, withoutBack: boolean, backB: HTMLElement,
  * }} NavContext
  */
 
 /**
- * the Back handling of the deck screen on phones: one history entry while something is open over the card (the remark sheet, the review menu), its removal, and the exits (Back, quit, close the leave question).
+ * the Back handling of the deck screen on phones: one history entry while the remark sheet is open over the card, its removal, and the exits (Back, quit, close the leave question).
  * @param {NavContext} ctx
  */
 export function createDeckNav({
-  state, openSheet, setReviewMore, local, leaveScreen, brs, docId, box, withoutBack, backB,
+  state, openSheet, leaveScreen, brs, docId, box, withoutBack, backB,
 }) {
-  // -- phones: Back closes what is open over the card (the remark sheet, the other exits)
+  // -- phones: Back closes what is open over the card (the remark sheet)
   // before leaving the deck. A history entry at the same address is set at opening; its
   // removal is handled here before the router (capture listening), like the viewer's.
   let backMark = /** @type {string | null} */ (null); // the mark of our entry, while it is in history
@@ -47,13 +45,13 @@ export function createDeckNav({
     if (!backMark || (ev.state && ev.state.deckOver === backMark)) return;
     ev.stopImmediatePropagation();
     backMark = null;
-    if (state.sheetOpen) openSheet(false); else setReviewMore(false);
+    if (state.sheetOpen) openSheet(false);
     syncBack();
   };
   window.addEventListener('popstate', onBackGesture, true);
   function syncBack() {
     if (state.unmounted || backPending) return;
-    const open = state.mode === 'mobile' && (state.sheetOpen || local.reviewMore);
+    const open = state.mode === 'mobile' && state.sheetOpen;
     if (open && !backMark) {
       backMark = `${Date.now()}-${Math.random()}`;
       history.pushState({ ...(history.state || {}), deckOver: backMark }, '', location.href);
@@ -64,12 +62,10 @@ export function createDeckNav({
     }
   }
   /** Leaves the deck, our history entry removed first (leaving is a step back too). */
-  function back() { afterBack(leaveScreen); }
-  function afterBack(/** @type {() => void} */ then) {
+  function back() {
     state.sheetOpen = false;
-    local.reviewMore = false;
     syncBack();
-    if (backPending) backPending = then; else then();
+    if (backPending) backPending = leaveScreen; else leaveScreen();
   }
 
   /** @type {ReturnType<typeof openDialog> | null} */
@@ -121,5 +117,5 @@ export function createDeckNav({
     clear(box);
   }
 
-  return { onBackGesture, syncBack, back, afterBack, quit, closeLeave };
+  return { onBackGesture, syncBack, back, quit, closeLeave };
 }

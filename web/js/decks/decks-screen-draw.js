@@ -20,7 +20,7 @@ import { maxDocumentVersion } from './decks-pure.js';
 
 /**
  * What `createDeckDraw` receives, and what its functions share.
- * @typedef {Pick<DeckDeps, 'local' | 'isPastRound' | 'state' | 'modeDoc' | 'boardCols' | 'laidOut' | 'choice' | 'brs' | 'left' | 'center' | 'stack' | 'actionsM' | 'mSom' | 'bModal' | 'hostName' | 'composition' | 'docId' | 'signalDoc' | 'drawActions' | 'drawReviewBar' | 'grid' | 'visible' | 'drawBack' | 'updateHelp' | 'drawLeft' | 'drawCenter' | 'drawMobile' | 'paintCardPassages' | 'drawRemarks' | 'title' | 'onTitle' | 'words' | 'thread' | 'toggle' | 'mToggle' | 'colsBar' | 'sizeBar' | 'bDiff' | 'isNatureReading' | 'seg' | 'aShow' | 'segG' | 'choose' | 'openSheet' | 'focusInput' | 'bMenu' | 'menu' | 'menuCtrl' | 'read' | 'canWrite' | 'chooseFiles' | 'detachAction' | 'confirmArchiver' | 'canFile' | 'sectionDialog' | 'openThread' | 'togglePin' | 'listAction' | 'goNext' | 'reclassify'>} DeckDrawArgs
+ * @typedef {Pick<DeckDeps, 'local' | 'isPastRound' | 'state' | 'modeDoc' | 'boardCols' | 'laidOut' | 'choice' | 'brs' | 'left' | 'center' | 'stack' | 'actionsM' | 'mSom' | 'bModal' | 'hostName' | 'composition' | 'docId' | 'signalDoc' | 'drawActions' | 'drawAnswer' | 'grid' | 'visible' | 'drawBack' | 'updateHelp' | 'drawLeft' | 'drawCenter' | 'drawMobile' | 'paintCardPassages' | 'drawRemarks' | 'title' | 'onTitle' | 'words' | 'thread' | 'toggle' | 'mToggle' | 'colsBar' | 'sizeBar' | 'bDiff' | 'isNatureReading' | 'seg' | 'aShow' | 'segG' | 'choose' | 'openSheet' | 'focusInput' | 'bMenu' | 'menu' | 'menuCtrl' | 'read' | 'canWrite' | 'chooseFiles' | 'detachAction' | 'confirmArchiver' | 'canFile' | 'sectionDialog' | 'openThread' | 'togglePin' | 'listAction' | 'goNext' | 'reclassify'>} DeckDrawArgs
  * @typedef {DeckDrawArgs & Pick<DeckDeps, 'renderedText' | 'draw' | 'banner' | 'draftBanner'> & { renderedZones: HTMLElement[], renders: DeckDeps['renders'],
  *   fingerprint: (...args: Parameters<(() => void)>) => ReturnType<typeof fingerprintOf>,
  *   focusKey: (...args: Parameters<(() => void)>) => ReturnType<typeof focusKeyOf>,
@@ -156,11 +156,10 @@ function updateRestOf(ctx) {
  * @param {boolean} [force]
  */
 function drawOf(ctx, force) {
-  const { state, boardCols, center, stack, hostName, drawActions, drawReviewBar, grid, visible, drawBack, updateHelp, drawLeft, drawCenter, drawMobile, paintCardPassages, drawRemarks, fingerprint, focusKey, setFocus, syncLiveDrafts, updateRest, drawTop, renders } = ctx;
+  const { state, boardCols, center, stack, hostName, drawActions, drawAnswer, grid, visible, drawBack, updateHelp, drawLeft, drawCenter, drawMobile, paintCardPassages, drawRemarks, fingerprint, focusKey, setFocus, syncLiveDrafts, updateRest, drawTop, renders } = ctx;
   syncLiveDrafts();
   updateRest();
   drawActions();
-  drawReviewBar();
   hostName.classList.toggle(tp('te.sc_grid'), grid());
   hostName.classList.toggle('board-multi', !grid() && state.mode === 'bureau' && boardCols() > 1);
   const v = visible();
@@ -172,12 +171,14 @@ function drawOf(ctx, force) {
   updateHelp();
   const wanted = state.focus;
   state.focus = null;
-  if (!force && sig === state.sig) { setFocus(wanted, true); return; }
+  // the answer reads the chosen panel and the cards in view: drawn once both are settled
+  if (!force && sig === state.sig) { drawAnswer(); setFocus(wanted, true); return; }
   const before = focusKey();
   state.sig = sig;
   renders.render(() => { if (state.mode === 'bureau') { drawLeft(); drawCenter(v); } else drawMobile(v); });
   paintCardPassages(state.mode === 'bureau' ? center : stack);
   drawRemarks();
+  drawAnswer();
   setFocus(wanted || before, !!wanted);
 }
 
@@ -371,14 +372,14 @@ function setFilterOf(ctx, key) {
  * @param {DeckDrawArgs} deps
  */
 export function createDeckDraw({
-  local, isPastRound, state, modeDoc, boardCols, laidOut, choice, brs, left, center, stack, actionsM, mSom, bModal, hostName, composition, docId, signalDoc, drawActions, drawReviewBar, grid, visible, drawBack, updateHelp, drawLeft, drawCenter, drawMobile, paintCardPassages, drawRemarks, title, onTitle, words, thread, toggle, mToggle, colsBar, sizeBar, bDiff, isNatureReading, seg, aShow, segG, choose, openSheet, focusInput, bMenu, menu, menuCtrl, read, canWrite, chooseFiles, detachAction, confirmArchiver, canFile, sectionDialog, openThread, togglePin, listAction, goNext, reclassify,
+  local, isPastRound, state, modeDoc, boardCols, laidOut, choice, brs, left, center, stack, actionsM, mSom, bModal, hostName, composition, docId, signalDoc, drawActions, drawAnswer, grid, visible, drawBack, updateHelp, drawLeft, drawCenter, drawMobile, paintCardPassages, drawRemarks, title, onTitle, words, thread, toggle, mToggle, colsBar, sizeBar, bDiff, isNatureReading, seg, aShow, segG, choose, openSheet, focusInput, bMenu, menu, menuCtrl, read, canWrite, chooseFiles, detachAction, confirmArchiver, canFile, sectionDialog, openThread, togglePin, listAction, goNext, reclassify,
 }) {
   // The heavy bodies of a block (loaded image, rendered Markdown and its diagrams) pass from
   // one rendering to the next: recreated, the scroll put back on the shortened column capped
   // out, then the browser's anchoring restarted it ("it goes up, it goes down").
   const renders = keptRenders();
   // the methods join just below
-  const ctx = /** @type {DeckDrawCtx} */ ({ local, isPastRound, state, modeDoc, boardCols, laidOut, choice, brs, left, center, stack, actionsM, mSom, bModal, hostName, composition, docId, signalDoc, drawActions, drawReviewBar, grid, visible, drawBack, updateHelp, drawLeft, drawCenter, drawMobile, paintCardPassages, drawRemarks, title, onTitle, words, thread, toggle, mToggle, colsBar, sizeBar, bDiff, isNatureReading, seg, aShow, segG, choose, openSheet, focusInput, bMenu, menu, menuCtrl, read, canWrite, chooseFiles, detachAction, confirmArchiver, canFile, sectionDialog, openThread, togglePin, listAction, goNext, reclassify,
+  const ctx = /** @type {DeckDrawCtx} */ ({ local, isPastRound, state, modeDoc, boardCols, laidOut, choice, brs, left, center, stack, actionsM, mSom, bModal, hostName, composition, docId, signalDoc, drawActions, drawAnswer, grid, visible, drawBack, updateHelp, drawLeft, drawCenter, drawMobile, paintCardPassages, drawRemarks, title, onTitle, words, thread, toggle, mToggle, colsBar, sizeBar, bDiff, isNatureReading, seg, aShow, segG, choose, openSheet, focusInput, bMenu, menu, menuCtrl, read, canWrite, chooseFiles, detachAction, confirmArchiver, canFile, sectionDialog, openThread, togglePin, listAction, goNext, reclassify,
     // -- focus: each element a rendering recreates carries a key (`data-f`); the element that
     // had focus gets it back after rendering (it used to fall back onto the page).
     // `etat.focus`: the target wanted by an action.
