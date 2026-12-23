@@ -375,9 +375,12 @@ func (r *OrchestrationRepo) GetSessionAutoHandoffGuard(ctx context.Context, sess
 		           SELECT MAX(h.requested_at)
 		           FROM handoffs h
 		           WHERE h.trigger_kind = 'auto'
-		       ) AS last_global_auto_at
+		             AND h.owner_user_id = m.owner_user_id
+		       ) AS last_owner_auto_at,
+		       m.owner_user_id
 		FROM sessions s
 		JOIN agents ag ON ag.id = s.agent_id
+		JOIN machines m ON m.id = ag.machine_id
 		WHERE s.id = $1
 	`, sessionID, domain.ActionTypeSessionSpawn, domain.ActionTypeSessionTerminate).Scan(
 		&out.SessionEnded,
@@ -387,7 +390,8 @@ func (r *OrchestrationRepo) GetSessionAutoHandoffGuard(ctx context.Context, sess
 		&out.HasPendingTerminate,
 		&out.AbandonedCount,
 		&out.LastAbandonedAt,
-		&out.LastGlobalAutoAt,
+		&out.LastOwnerAutoAt,
+		&out.OwnerUserID,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {

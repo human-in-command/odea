@@ -322,7 +322,7 @@ func (r *WorkerRepo) ListOpenCreditSessions(ctx context.Context, ownerUserID int
 			&cs.LastOwnMessageAt, &cs.WaitingSince, &cs.WaitingThreadIDs,
 			&cs.ActiveHandoffID, &cs.ActiveHandoffState,
 			&cs.AlreadyRelayed, &cs.CreditSwitchedLineage, &cs.HasPendingTerminate,
-			&cs.AbandonedAutoCount, &cs.LastAbandonedAt, &cs.LastGlobalAutoAt,
+			&cs.AbandonedAutoCount, &cs.LastAbandonedAt, &cs.LastOwnerAutoAt,
 			&cs.HasHumanThread,
 			&cs.LaunchedByAgora, &cs.LaunchOriginThreadID, &cs.LaunchBrief,
 			&cs.NeverWorked,

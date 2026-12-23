@@ -48,7 +48,8 @@ const listOpenCreditSessionsSQL = `
 		          AND ha.state = 'abandoned'
 		          AND ha.trigger_kind = 'auto'),
 		       (SELECT MAX(hg.requested_at) FROM handoffs hg
-		        WHERE hg.trigger_kind = 'auto'),
+		        WHERE hg.trigger_kind = 'auto'
+		          AND hg.owner_user_id = m.owner_user_id),
 		       EXISTS (
 		           SELECT 1
 		           FROM thread_participants tp1
