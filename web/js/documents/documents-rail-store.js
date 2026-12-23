@@ -542,7 +542,7 @@ export function setDocuments(rail, tid, docList, attachments, decks) {
   const filedOpen = filedExpanding.has(tid);
   const sig = [
     cardSignature(lines),
-    lines.map((l) => (summaries.get(l.cle) || {}).total || 0).join(','),
+    lines.map((l) => (summaries.get(String(l.cle)) || {}).total || 0).join(','),
     lines.map((l) => whatsNewLabel(l.news)).join(','),
     expanded ? '1' : '0', filedOpen ? 'f1' : 'f0', cl.ranges.length, totalDocs, nbFiles, back ? back.cle : '',
   ].join('|');

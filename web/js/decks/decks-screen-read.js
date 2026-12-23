@@ -282,7 +282,7 @@ function createBanners({ state, docBanner, local, reopenThread, archiveAction, l
             text: tp('docs.detach_btn'),
             title: tp('docs.detach_target_tip', { id: link.thread_id }),
           });
-          revokeBtn.addEventListener('click', () => detachAction(link.thread_id));
+          revokeBtn.addEventListener('click', () => detachAction(Number(link.thread_id)));
           items.push(h('span', { class: 'doc-shared-item' },
             h('a', { href: `/threads/${link.thread_id}`, text: `#${link.thread_id}${subj}${ro}` }),
             ' ',
