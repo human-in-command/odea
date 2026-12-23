@@ -85,14 +85,14 @@ export function fittedRadius(at, others, wanted, least) {
 }
 
 /**
- * The flat triangles of a ring around `at`.
+ * The flat triangles of a ring around `at`, hollow up to `hollow` of its radius.
  * @param {At} at @param {number} radius @param {number} y
  */
-export function groundRing(at, radius, y, pieces = 24) {
+export function groundRing(at, radius, y, hollow = 0.62, pieces = 24) {
   /** @type {number[]} */ const out = [];
   const point = (/** @type {number} */ i, /** @type {number} */ r) => [
     at.x + Math.cos(i * 2 * Math.PI / pieces) * r, y, at.z + Math.sin(i * 2 * Math.PI / pieces) * r];
-  const inner = radius * 0.62;
+  const inner = radius * hollow;
   for (let i = 0; i < pieces; i++) {
     out.push(...point(i, radius), ...point(i, inner), ...point(i + 1, radius),
       ...point(i + 1, radius), ...point(i, inner), ...point(i + 1, inner));

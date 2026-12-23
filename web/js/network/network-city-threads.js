@@ -23,8 +23,11 @@ import { repoG5 } from './network-g5-facts.js';
 
 /** The radius of the ring of a thread, in scene units, and its least radius on screen. */
 const RING = 7, RING_PX = 4;
-/** The ring under a human; how long the foot of a column stays lit, and how near a message lights it. */
-const HUMAN_RING = 11, ARRIVAL_MS = 900, ARRIVING = 0.15;
+/**
+ * The ring under a human; how long the foot of a column stays lit, and how near a message lights
+ * it: a message slows down as it lands, so only its very end counts.
+ */
+const HUMAN_RING = 11, ARRIVAL_MS = 900, ARRIVING = 0.01;
 
 /** @param {any} scene @param {any[]|null|undefined} meshes */
 function discard(scene, meshes) {
@@ -103,9 +106,9 @@ function lots(g, cam, hPx, tanH, pv) {
   for (const [id, until] of g.arrivals || []) {
     const n = g.nodes.get(id), left = until - performance.now();
     if (!n || left <= 0) { g.arrivals.delete(id); continue; }
-    const radius = G5.rayonColonne * CITY_WIDTHS[n.__rank || 0] * 2.6;
+    const radius = G5.rayonColonne * CITY_WIDTHS[n.__rank || 0] * 2.2;
     // by quarters, so that a fading ring is not redrawn at each frame
-    add(paletteScene().electron.tete, Math.ceil(left / ARRIVAL_MS * 4) / 4, groundRing(n, radius, MESSAGE_LIFT));
+    add(paletteScene().electron.tete, Math.ceil(left / ARRIVAL_MS * 4) / 4, groundRing(n, radius, MESSAGE_LIFT, 0.84));
   }
   const rings = [...g.tviz.values()].filter((v) => g.cityShown.has(v.n.id)).map((v) => v.n);
   for (const v of g.tviz.values()) {
