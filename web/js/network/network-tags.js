@@ -9,7 +9,8 @@
  */
 
 import { replayCut } from './network-timeline.js';
-import { cityNamed, citySlot } from './network-labels-pure.js';
+import { TIE_PX, cityNamed, citySlot, shiftInside, stepAside, tieOf } from './network-labels-pure.js';
+import { viewZoomedIn } from './network-city-heads.js';
 import { $, appendAll, clear, doSessionName, h, sessionState } from '../core/core.js';
 import { DAY_CURVE, accountOf, armedWakeup, labelRankG5, lastActivity, machineOf } from './network-pure.js';
 import { GAUGE_THRESHOLD, measureAge } from '../participants/participants.js';
@@ -85,7 +86,8 @@ function namedInView(key, el, radius) {
   // in a replay, a lead at rest is named discreetly: the bold names are those at work then
   const rank = n.__rank || 0;   // 0 and none read the same
   el.classList.toggle('lead', rank > 0 && replayCut() === null);
-  return cityNamed({ radius, thread: !!n.fil, working: !!n.sess && sessionWorks(n.sess), leads: rank > 0,
+  // the framing alone is never close: a small day would name everything at the opening
+  return cityNamed({ radius: viewZoomedIn() ? radius : 0, thread: !!n.fil, working: !!n.sess && sessionWorks(n.sess), leads: rank > 0,
     active: el.classList.contains('fil-actif'),
     picked: (g.hoverNode && g.hoverNode.id === key) || !!(g.nbrs && g.nbrs.has(key)) });
 }
@@ -244,7 +246,8 @@ export function resolveTagsG5(pending, wL, hTotal, hover, islands) {
   const within = (/** @type {Box} */ bx) => bx.g >= margin && bx.d <= wL - margin && bx.h2 >= zone.haut + margin && bx.b <= hTotal - zone.bas - margin;
   const box = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ hh) => ({ g: x - w / 2, d: x + w / 2, h2: y - hh, b: y });
   const positioned = (/** @type {PendingTag} */ p, /** @type {number} */ w) => {
-    const { nx, ny, r } = p, hh = p.h, e = r + 6;
+    // a session name stands off its column by the length of the stem that ties them
+    const { nx, ny, r } = p, hh = p.h, e = r + (p.sess ? TIE_PX : 6);
     const above = box(nx, ny - e, w, hh), right = box(nx + e + w / 2, ny + hh / 2, w, hh),
       left = box(nx - e - w / 2, ny + hh / 2, w, hh), below = box(nx, ny + e + hh, w, hh);
     if (p.fil) return [right, left, above];
@@ -257,14 +260,22 @@ export function resolveTagsG5(pending, wL, hTotal, hover, islands) {
     if (p.garde) {
       bx = positioned(p, p.w).find((q) => free(q, false)) || box(p.x, p.y, p.w, p.h);
       // within the frame, whatever happens
-      const dx = Math.max(margin - bx.g, 0) - Math.max(bx.d - (wL - margin), 0);
-      const dy = Math.max(p.h + margin - bx.b, 0) - Math.max(bx.b - (hTotal - margin), 0);
+      const { dx, dy } = shiftInside(bx, margin, wL - margin, zone.haut + margin, hTotal - zone.bas - margin);
       bx = { g: bx.g + dx, d: bx.d + dx, h2: bx.h2 + dy, b: bx.b + dy };
+      // two people sent back to the same edge stand one under the other
+      bx = stepAside(bx, (/** @type {Box} */ q) => free(q, false));
     } else {
       // no two names ever lie on each other
       bx = placeInCity(p, positioned(p, p.w), (/** @type {Box} */ q) => free(q, true), within, placed, islands);
     }
     p.el.__on = !!bx;
+    if (bx && p.sess && !p.garde) {
+      const tie = tieOf(/** @type {number} */ (p.el.__slot), p.h, p.r);
+      p.el.dataset.tie = tie.side;
+      p.el.style.setProperty('--tie', `${tie.length}px`);
+    } else delete p.el.dataset.tie;
+    // the stem stands outside the label, which clips its own content otherwise
+    p.el.style.overflow = p.el.dataset.tie ? 'visible' : 'hidden';
     if (!bx) { p.el.style.opacity = '0'; continue; }
     p.el.style.opacity = '';
     placed.push(bx);

@@ -112,6 +112,19 @@ function screenContent(wL, earlyH) {
 }
 
 /**
+ * Once the camera has arrived, the names forget where they stood while it moved: the same view
+ * opened again shows the same names.
+ * @param {number} after ms
+ */
+function forgetPlaces(after) {
+  const g = /** @type {any} */ (graph);
+  clearTimeout(g.placesT);
+  g.placesT = setTimeout(() => {
+    for (const el of g.labels?.values() || []) { delete el.__on; delete el.__slot; }
+  }, after + 100);
+}
+
+/**
  * place the camera so that the real content (nodes, read labels, repository names) fills
  * `CADRAGE.vise` (88%) of the useful zone (panel minus the bars on it, `usefulZone`) in its
  * limiting dimension, centered on it (`network-pure.framingBox`, `correctionCadrage`). View
@@ -196,6 +209,7 @@ export function frameView(force, duration) {
     return;
   }
   g.framedDistance = dist;
+  forgetPlaces(duration === undefined ? 600 : duration);
   // A poisoned camera (NaN) does not repopulate by tween: the tween start is NaN, it would
   // stay. Reset straight, without animation.
   const wild = !Number.isFinite(departureCam.x) || !Number.isFinite(departureCam.y) || !Number.isFinite(departureCam.z);

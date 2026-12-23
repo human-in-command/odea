@@ -102,6 +102,50 @@ export function platesLift(plates, gap = 2) {
   return lifts;
 }
 
+/** The stem that ties a name to its column, in px: the gap a session name keeps from its head. */
+export const TIE_PX = 12;
+
+/**
+ * The stem of a name placed in `slot` of the places around its column (above, right, left,
+ * below, upper right, upper left, a row higher): the side of the name it leaves from, and its
+ * length in px, to inside the head of `radius`; `height` is that of the name.
+ *
+ * @param {number} slot @param {number} height @param {number} [radius]
+ */
+export function tieOf(slot, height, radius = 0) {
+  const side = ['down', 'left', 'right', 'up', 'left', 'right', 'down'][slot];
+  const length = TIE_PX + Math.round(radius * 0.6);
+  return { side, length: slot === 6 ? length + height + 2 : length };
+}
+
+/**
+ * How far a box must move to stand within `left`..`right` and `top`..`bottom`.
+ *
+ * @param {{g: number, d: number, h2: number, b: number}} box
+ * @param {number} left @param {number} right @param {number} top @param {number} bottom
+ */
+export function shiftInside(box, left, right, top, bottom) {
+  return { dx: Math.max(left - box.g, 0) - Math.max(box.d - right, 0),
+    dy: Math.max(top - box.h2, 0) - Math.max(box.b - bottom, 0) };
+}
+
+/**
+ * The box itself when it is free, else the first free place under or over it, a height at a
+ * time; unchanged when none is.
+ *
+ * @template {{g: number, d: number, h2: number, b: number}} T
+ * @param {T} box @param {(q: T) => boolean} free
+ * @returns {T}
+ */
+export function stepAside(box, free) {
+  const step = box.b - box.h2 + 2;
+  for (const k of [0, 1, -1, 2, -2, 3, -3]) {
+    const moved = { ...box, h2: box.h2 + k * step, b: box.b + k * step };
+    if (free(moved)) return moved;
+  }
+  return box;
+}
+
 /**
  * The place a name takes among `count` around its node, or -1. The `rules` are tried from the
  * strictest; under each, the place the name had (`last`) comes first, so that names stay put

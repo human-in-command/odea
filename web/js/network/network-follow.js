@@ -11,7 +11,7 @@ import { $ } from '../core/core.js';
 import { PLATE_MIN_PX } from './network-g5-facts.js';
 import { currentZone } from './network-zone.js';
 import { graph } from './network-graph.js';
-import { platesLift } from './network-labels-pure.js';
+import { platesLift, shiftInside } from './network-labels-pure.js';
 import { rendered } from './network-renders.js';
 
 /**
@@ -45,7 +45,7 @@ export function ruleFooter(cam) {
  * frames of plates and ruler, for labels.
  */
 export function followIslands(cam, hPx, wL) {
-  const out = { ellipses: [], obstacles: [] };
+  const out = /** @type {{ellipses: any[], obstacles: {g: number, d: number, h2: number, b: number}[]}} */ ({ ellipses: [], obstacles: [] });
   if (!graph.iles || !graph.iles.length) return out;
   const V = graph.V, p = new V.THREE.Vector3(), q = new V.THREE.Vector3();
   const screen = (v) => { v.project(cam); return { x: ((v.x + 1) / 2) * wL, y: ((1 - v.y) / 2) * hPx * 2, z: v.z }; };
@@ -82,6 +82,17 @@ export function followIslands(cam, hPx, wL) {
     o.plaque.center.set(0.5, h > 0 ? -lift / h : 0);
     out.obstacles.push({ g: rect.g, d: rect.d, h2: rect.h2 - lift, b: rect.b - lift });
   });
+  // the tab of the sharing panel lies over the scene: no name goes under it
+  const frame = /** @type {any} */ (graph).host?.getBoundingClientRect();
+  const dock = document.querySelector('#view-reseau .ov-share-card');
+  let rightEdge = wL;
+  if (frame && dock && !dock.closest('[hidden]')) {
+    const r = dock.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) {
+      out.obstacles.push({ g: r.left - frame.left, d: r.right - frame.left, h2: r.top - frame.top, b: r.bottom - frame.top });
+      rightEdge = r.left - frame.left;
+    }
+  }
   // Scale B2 team quarter badges so they stay readable from afar.
   for (const b of graph.b2Badges || []) {
     if (!b.sprite.visible) continue;
@@ -91,6 +102,10 @@ export function followIslands(cam, hPx, wL) {
     b.sprite.scale.set(b.w * k, b.h * k, 1);
     if (pb.z <= 1) {
       const hp = h0 * k, wp = hp * b.w / b.h;
+      // a team name keeps whole: pushed back inside the frame when it would leave it
+      const a = b.sprite.userData.quarter.aMid;
+      const { dx } = shiftInside({ g: pb.x - wp * (0.5 - 0.5 * Math.cos(a)), d: pb.x + wp * (0.5 + 0.5 * Math.cos(a)), h2: 0, b: 0 }, 4, rightEdge - 4, 0, 0);
+      b.sprite.center.x = 0.5 - 0.5 * Math.cos(a) - dx / wp;
       out.obstacles.push({ g: pb.x - wp * b.sprite.center.x, d: pb.x + wp * (1 - b.sprite.center.x), h2: pb.y - hp / 2, b: pb.y + hp / 2 });
     }
   }
