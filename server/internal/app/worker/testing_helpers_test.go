@@ -239,6 +239,10 @@ func (r *stubWorkerRepo) ListAliveSpawnedSessions(context.Context, int64) ([]dom
 	return nil, nil
 }
 
+func (r *stubWorkerRepo) TakesPartInTeamThread(context.Context, int64) (bool, error) {
+	return false, nil
+}
+
 func (r *stubWorkerRepo) CreateWorkerAction(_ context.Context, a domain.Action) (domain.Action, error) {
 	r.nextActionID++
 	if a.ID == 0 {

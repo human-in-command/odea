@@ -62,6 +62,10 @@ func shortThreadSummary(t HandoffThreadInventory) string {
 	return fmt.Sprintf(`"%s" (thread #%d)%s`, handoffName(t.Subject, 28), t.ID, info)
 }
 
+// HandoffLineThreadsUnread stands for the memory aid when the outgoing
+// session's threads could not be read.
+const HandoffLineThreadsUnread = "Your threads could not be listed here: `odea threads` shows them, `odea requests` what awaits you."
+
 // HandoffMemoryAidLines builds up to 3 breadcrumb lines (each <= HandoffMemoryAidMax characters)
 // reminding the outgoing session of its open threads that Odea hands over
 // automatically. Returns nil when there are no open threads.

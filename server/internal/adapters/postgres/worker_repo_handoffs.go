@@ -501,6 +501,12 @@ func (r *WorkerRepo) BuildSessionThreadInventory(ctx context.Context, sessionID,
 	return (&OrchestrationRepo{pool: r.pool}).BuildSessionThreadInventory(ctx, sessionID, agentID, now)
 }
 
+// TakesPartInTeamThread delegates to OrchestrationRepo for emergency
+// credit-rescue handoff instruction generation.
+func (r *WorkerRepo) TakesPartInTeamThread(ctx context.Context, sessionID int64) (bool, error) {
+	return (&OrchestrationRepo{pool: r.pool}).TakesPartInTeamThread(ctx, sessionID)
+}
+
 // ListAliveSpawnedSessions delegates to OrchestrationRepo for emergency
 // credit-rescue handoff instruction generation.
 func (r *WorkerRepo) ListAliveSpawnedSessions(ctx context.Context, sessionID int64) ([]domain.HandoffLaunchedSession, error) {

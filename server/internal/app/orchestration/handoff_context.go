@@ -5,47 +5,28 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
-	orchestrationports "odea/server/internal/ports/orchestration"
 )
 
-type loadedHandoffContext struct {
-	threads  []domain.HandoffThreadInventory
-	launched []domain.HandoffLaunchedSession
+// loadHandoffContext reads what a successor's brief is built from. The launch
+// brief comes from the root spawn: a handoff note is never treated as one.
+// Call it outside any transaction.
+func (s *Service) loadHandoffContext(ctx context.Context, sess domain.SessionDetail, now time.Time) shared.HandoffContext {
+	return shared.HandoffSources{
+		Inventory: s.stores.HandoffInventory,
+		Origin:    s.stores.HandoffContext,
+		Team:      s.stores.Authz,
+		Logger:    s.logger,
+	}.Load(ctx, shared.HandoffPredecessor{SessionID: sess.ID, AgentID: sess.AgentID, Role: sess.Role}, now)
 }
 
-func loadHandoffContext(
-	ctx context.Context,
-	handoffs orchestrationports.HandoffInventoryRepository,
-	sessionID, agentID int64,
-	now time.Time,
-) loadedHandoffContext {
-	if handoffs == nil {
-		return loadedHandoffContext{}
-	}
-	var loaded loadedHandoffContext
-	if inv, err := handoffs.BuildSessionThreadInventory(ctx, sessionID, agentID, now); err == nil {
-		loaded.threads = inv
-	}
-	if l, err := handoffs.ListAliveSpawnedSessions(ctx, sessionID); err == nil {
-		loaded.launched = l
-	}
-	return loaded
-}
-
-// resolveHandoffOriginalContext preserves the launch brief from the root spawn.
-// A handoff note is never treated as an original brief.
+// resolveHandoffOriginalContext is the original role and brief alone, for the
+// launch parameters.
 func (s *Service) resolveHandoffOriginalContext(ctx context.Context, sess domain.SessionDetail) (string, string) {
-	role := strings.TrimSpace(sess.Role)
-	if s.stores.HandoffContext != nil {
-		if originalRole, originalBrief, err := s.stores.HandoffContext.ResolveHandoffOriginalContext(ctx, sess.ID); err == nil {
-			if strings.TrimSpace(originalRole) != "" {
-				role = strings.TrimSpace(originalRole)
-			}
-			return role, strings.TrimSpace(originalBrief)
-		}
-	}
-	return role, ""
+	loaded := shared.HandoffSources{Origin: s.stores.HandoffContext, Logger: s.logger}.
+		Load(ctx, shared.HandoffPredecessor{SessionID: sess.ID, AgentID: sess.AgentID, Role: sess.Role}, time.Time{})
+	return loaded.OriginalRole, loaded.OriginalBrief
 }
 
 func addOriginalHandoffContext(params map[string]any, role, brief string) {
@@ -57,34 +38,21 @@ func addOriginalHandoffContext(params map[string]any, role, brief string) {
 	}
 }
 
-func (s *Service) buildSuccessorInstruction(
-	ctx context.Context,
+func buildSuccessorInstruction(
+	loaded shared.HandoffContext,
 	sess domain.SessionDetail,
 	requesterLabel string,
 	note string,
 	choice *domain.HandoffChoice,
 	fallbackCredit bool,
-	now time.Time,
 	automatic bool,
 ) string {
-	loaded := loadHandoffContext(ctx, s.stores.HandoffInventory, sess.ID, sess.AgentID, now)
-	originalRole, originalBrief := s.resolveHandoffOriginalContext(ctx, sess)
-	brief := domain.BuildSuccessorInstruction(domain.HandoffInstructionInput{
+	return loaded.Instruction(domain.HandoffInstructionInput{
 		Requester:      requesterLabel,
 		Automatic:      automatic,
 		OldSession:     sessionDisplayLabel(sess),
 		HandoffNote:    note,
-		OriginalRole:   originalRole,
-		OriginalBrief:  originalBrief,
-		Threads:        loaded.threads,
 		Choice:         choice,
-		Launched:       loaded.launched,
 		FallbackCredit: fallbackCredit,
 	})
-	if s.stores.Authz != nil {
-		if inTeam, err := s.stores.Authz.TakesPartInTeamThread(ctx, sess.ID); err == nil && inTeam {
-			brief = domain.TeamSessionNotice + "\n\n" + brief
-		}
-	}
-	return brief
 }

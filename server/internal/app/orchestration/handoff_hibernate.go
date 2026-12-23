@@ -98,7 +98,19 @@ func (s *Service) wakeHibernatedHandoff(ctx context.Context, handoffID, wakeThre
 		updated      domain.Handoff
 		stageLines   []domain.HandoffTransferredThread
 	)
-	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
+	// The brief is read before the transaction: a failed secondary read would
+	// abort it.
+	sleeping, err := s.stores.HandoffCore.GetHandoffByID(ctx, handoffID)
+	if err != nil {
+		return false, err
+	}
+	predecessor, err := s.sessions.GetSessionByID(ctx, sleeping.SessionID)
+	if err != nil {
+		return false, err
+	}
+	loaded := s.loadHandoffContext(ctx, predecessor, now)
+
+	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		claimed, claimErr := s.stores.WarmHibernate.ClaimHibernatedHandoffForLaunch(txCtx, handoffID, dueAt)
 		if claimErr != nil {
 			if errors.Is(claimErr, domain.ErrConflict) {
@@ -121,7 +133,7 @@ func (s *Service) wakeHibernatedHandoff(ctx context.Context, handoffID, wakeThre
 		if setupErr != nil {
 			return setupErr
 		}
-		action, handoff, lines, launchErr := s.launchWokenSuccessor(txCtx, sess, claimed, prep, handoffParams, wakeThreadID, now)
+		action, handoff, lines, launchErr := s.launchWokenSuccessor(txCtx, sess, loaded, claimed, prep, handoffParams, wakeThreadID, now)
 		if launchErr != nil {
 			return launchErr
 		}
@@ -256,6 +268,7 @@ func (s *Service) wakeSetup(
 func (s *Service) launchWokenSuccessor(
 	ctx context.Context,
 	sess domain.SessionDetail,
+	loaded shared.HandoffContext,
 	claimed domain.Handoff,
 	prep preparedHandoff,
 	handoffParams map[string]any,
@@ -279,9 +292,9 @@ func (s *Service) launchWokenSuccessor(
 		requesterLabel = sess.Handle()
 	}
 	note := strings.TrimSpace(claimed.HandoffNote)
-	instruction := s.buildSuccessorInstruction(ctx, sess, requesterLabel, note, prep.Choice, prep.FallbackCredit, now, true)
+	instruction := buildSuccessorInstruction(loaded, sess, requesterLabel, note, prep.Choice, prep.FallbackCredit, true)
 
-	originalRole, originalBrief := s.resolveHandoffOriginalContext(ctx, sess)
+	originalRole, originalBrief := loaded.OriginalRole, loaded.OriginalBrief
 	paramsMap := map[string]any{
 		"machine_id":             sess.MachineID,
 		"machine":                sess.MachineName,

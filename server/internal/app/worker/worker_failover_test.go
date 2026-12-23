@@ -111,6 +111,10 @@ func (r *failoverStubWorkerRepo) stores() Stores {
 	}
 }
 
+func (r *failoverStubWorkerRepo) TakesPartInTeamThread(context.Context, int64) (bool, error) {
+	return false, nil
+}
+
 func (r *failoverStubWorkerRepo) WithAdvisoryLock(ctx context.Context, _ int64, fn func(context.Context) error) (bool, error) {
 	return true, fn(ctx)
 }
