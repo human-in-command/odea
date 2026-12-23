@@ -84,7 +84,6 @@ type overviewSessionBuild struct {
 	availData             overviewSharingData
 	repoSlots             map[string]int
 	repoColors            map[string]string
-	nextSlot              int
 	fold                  domain.FoldResult
 	codeByID              map[int64]string
 	headMsgCount          map[int64]int
@@ -123,7 +122,7 @@ func (h *Handler) loadOverviewSessions(ctx context.Context, actor domain.Actor, 
 	sList, sids, machSet := h.scanOverviewSessionRows(ctx, actor, now, presenceCut, windowStart, allTime)
 	b := &overviewSessionBuild{
 		actor: actor, now: now, availData: availData,
-		repoSlots: repoSlots, repoColors: repoColors, nextSlot: len(repoSlots),
+		repoSlots: repoSlots, repoColors: repoColors,
 		listening: &listeningCount, busy: &busyCount, silent: &silentCount,
 		workBuckets: workBuckets,
 	}
@@ -389,8 +388,8 @@ func (b *overviewSessionBuild) buildOverviewSessionEntry(sr overviewSessRow) Ove
 	return sessEntry
 }
 
-// sessionSlot assigns the repo color slot of an owned session, allocating a fresh one when
-// the repo has none yet.
+// sessionSlot assigns the repo color slot of an owned session, deriving it from
+// the island key when the repo has none persisted yet.
 func (b *overviewSessionBuild) effectiveRepo(sr overviewSessRow) string {
 	return resolveOverviewSessionRepo(sr.repo, b.resolvedRepos[sr.id])
 }
@@ -404,10 +403,12 @@ func (b *overviewSessionBuild) sessionSlot(sr overviewSessRow, isOwned bool) int
 		return slot
 	}
 	if repo != "" && repo != "aucun" {
-		slot := b.nextSlot
-		b.repoSlots[repo] = slot
-		b.nextSlot++
-		return slot
+		// No persisted slot yet (a repository without a project sheet never
+		// gets one): derive the slot from the island key, stable from one
+		// display to the next and mostly distinct between such repositories.
+		// A read never writes; registered projects get their color on the
+		// write paths (first session, project approval).
+		return domain.RepoColorSlotFromKey(repo)
 	}
 	return 0
 }

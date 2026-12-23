@@ -71,6 +71,11 @@ func (r *SessionRepo) ResolveAndLinkRepository(
 	if _, err := q.Exec(ctx, `UPDATE sessions SET repository_id = $2 WHERE id = $1`, sessionID, repoID); err != nil {
 		return nil, fmt.Errorf("link session %d to repository %d: %w", sessionID, repoID, err)
 	}
+	// First session in the repository: its Network color is registered now,
+	// never during a later read of the overview.
+	if err := ensureRepositoryColor(ctx, q, resolution.effectiveOwnerID, repoID, resolution.now); err != nil {
+		return nil, err
+	}
 	return &repoID, nil
 }
 

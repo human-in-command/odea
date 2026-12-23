@@ -28,7 +28,7 @@ type UIThreadSettingsRepository interface {
 // UIRepoColorsRepository persists repository network color choices for an operator.
 type UIRepoColorsRepository interface {
 	SetRepoColorSlot(ctx context.Context, ownerUserID int64, repo string, slot int, setBy string, now time.Time) error
-	SetRepoCustomColor(ctx context.Context, ownerUserID int64, repo, hexColor, setBy string, now time.Time, paletteSize int) error
+	SetRepoCustomColor(ctx context.Context, ownerUserID int64, repo, hexColor, setBy string, now time.Time) error
 }
 
 // UIJoinRequestsWriteRepository persists join-request dismissals and rejections.

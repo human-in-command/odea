@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"maps"
 	"reflect"
 	"testing"
 	"time"
@@ -347,5 +348,38 @@ func TestSessionChainSpaceSetUnmatchedNonNilSpaces(t *testing.T) {
 	setOverviewSessionSpaces(s, sp)
 	if s.Spaces == nil || len(s.Spaces) != 0 {
 		t.Fatalf("s.Spaces = %#v, want non-nil empty slice", s.Spaces)
+	}
+}
+
+// TestSessionSlotStableWithoutPersistedColor pins the fix for a repository
+// color drifting between Network displays: when a repo has no persisted slot,
+// the fallback is derived from its island key, so it never depends on which
+// unregistered repositories the current display happens to show, and two
+// unregistered repositories do not collapse onto the same tint.
+func TestSessionSlotStableWithoutPersistedColor(t *testing.T) {
+	persisted := map[string]int{"perso": 3, "feat-1459": 7}
+	first := &overviewSessionBuild{repoSlots: maps.Clone(persisted)}
+	second := &overviewSessionBuild{repoSlots: maps.Clone(persisted)}
+	// Another unregistered repo shown before must not shift the answer.
+	if got := first.sessionSlot(overviewSessRow{repo: "alpha"}, true); got != domain.RepoColorSlotFromKey("alpha") {
+		t.Fatalf("fallback slot of unregistered repo alpha = %d, want %d", got, domain.RepoColorSlotFromKey("alpha"))
+	}
+	want := domain.RepoColorSlotFromKey("odea")
+	if got := first.sessionSlot(overviewSessRow{repo: "odea"}, true); got != want {
+		t.Fatalf("fallback slot of odea = %d, want %d", got, want)
+	}
+	if got := second.sessionSlot(overviewSessRow{repo: "odea"}, true); got != want {
+		t.Fatalf("fallback slot of odea moved from %d to %d between displays", want, got)
+	}
+	if alpha := domain.RepoColorSlotFromKey("alpha"); alpha == want {
+		t.Fatalf("unregistered repos alpha and odea share the same derived slot %d", want)
+	}
+	// A repo absent from the palette key ("aucun") keeps the neutral slot.
+	if got := first.sessionSlot(overviewSessRow{repo: "aucun"}, true); got != 0 {
+		t.Fatalf("slot of repo-less session = %d, want 0", got)
+	}
+	// A persisted slot is returned as is, never reallocated.
+	if got := first.sessionSlot(overviewSessRow{repo: "perso"}, true); got != 3 {
+		t.Fatalf("slot of persisted repo perso = %d, want 3", got)
 	}
 }
