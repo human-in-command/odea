@@ -44,9 +44,17 @@ test('the column line says what a column means in each rendering', () => {
   assert.equal(columnLegendKey(SANS_G5), 'net.lg_size_msgs');
 });
 
+test('the forest has its own column line: its height is time, not work', () => {
+  const FORET = { ...VILLE, forest: true };
+  assert.equal(columnLegendKey(FORET), 'net.lg_col_forest');
+  assert.match(TEXTS.en['net.lg_col_forest'], /height = time/);
+  assert.match(TEXTS.fr['net.lg_col_forest'], /hauteur de la tige = l’heure/);
+});
+
 test('every key the choice can return exists in both languages', () => {
   const keys = [threadsLegendKey(EPURE), threadsLegendKey(VILLE),
-    columnLegendKey(EPURE), columnLegendKey(VILLE), columnLegendKey(SANS_G5)];
+    columnLegendKey(EPURE), columnLegendKey(VILLE), columnLegendKey(SANS_G5),
+    columnLegendKey({ ...VILLE, forest: true })];
   for (const key of keys) {
     assert.equal(typeof TEXTS.fr[key], 'string', `fr ${key}`);
     assert.equal(typeof TEXTS.en[key], 'string', `en ${key}`);
