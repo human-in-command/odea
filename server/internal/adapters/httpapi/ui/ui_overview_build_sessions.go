@@ -205,6 +205,7 @@ func (h *Handler) scanOverviewSessionRows(ctx context.Context, actor domain.Acto
 				hibernated:       r.Hibernated,
 				hibernatedAt:     r.HibernatedAt,
 				spawnParentCode:  r.SpawnParentCode,
+				handoffNoteChars: r.HandoffNoteChars,
 			}
 			sList = append(sList, sr)
 			sids = append(sids, sr.id)
@@ -378,6 +379,11 @@ func (b *overviewSessionBuild) buildOverviewSessionEntry(sr overviewSessRow) Ove
 		HandoffCodes:      handoffCodes,
 		handoffSessionIDs: b.fold.Folded[sr.id],
 		PublicNameSource:  vf.pubSrcVal,
+	}
+	sessEntry.ContextHalfHours = make([]*int64, len(sessEntry.WorkHalfHours))
+	if isOwned {
+		sessEntry.ContextHalfHours = domain.OwnedChainContextSeries(b.workBuckets, b.workBySession, sr.ownerUserID, b.workMembers[sr.id])
+		sessEntry.HandoffNoteChars = sr.handoffNoteChars
 	}
 	sessEntry.applyQuadruplet(isOwned, sr.machine, sr.toolAccountID, sr.accountProvider, sr.accountLabel, nil)
 	return sessEntry

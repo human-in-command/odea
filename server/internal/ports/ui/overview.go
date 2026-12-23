@@ -57,6 +57,8 @@ type UIOverviewSessionRow struct {
 	AccountLabel     string
 	Hibernated       bool
 	HibernatedAt     *time.Time
+	// HandoffNoteChars is the length of the note a hibernated session left.
+	HandoffNoteChars *int
 	// SpawnParentCode is the code of the session whose spawn action created this one.
 	SpawnParentCode *string
 }
@@ -75,6 +77,10 @@ type UIOverviewSessionWorkBucket struct {
 	OwnerUserID    int64
 	Bucket         int
 	WorkingSeconds int
+	// ContextTokens is the last prompt size measured in the bucket, nil when none was,
+	// and ContextAt the minute it was measured in.
+	ContextTokens *int64
+	ContextAt     *time.Time
 }
 
 // UIOverviewSessionThreadCountRow holds a session's message and recent counts in a visible thread.

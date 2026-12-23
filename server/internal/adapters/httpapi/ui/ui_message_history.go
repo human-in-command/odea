@@ -41,11 +41,13 @@ type historyThread struct {
 
 // MessageHistoryResponse is the payload of GET /api/v3/ui/message-history, messages oldest
 // first. Truncated says older messages or less recently active threads of the period were
-// left out.
+// left out. NextUntil is set when older messages were: they are read with until set to it,
+// even when the context filter left this answer empty.
 type MessageHistoryResponse struct {
 	Since     string           `json:"since"`
 	Until     string           `json:"until"`
 	Truncated bool             `json:"truncated"`
+	NextUntil *string          `json:"next_until"`
 	Messages  []historyMessage `json:"messages"`
 	Threads   []historyThread  `json:"threads"`
 }
@@ -70,6 +72,11 @@ func (h *Handler) handleUIMessageHistory(w http.ResponseWriter, r *http.Request)
 		))
 		return
 	}
+	until, err := h.historyUntil(r)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
 	contextMode, err := h.reads().ContextModeParam(r)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
@@ -78,7 +85,7 @@ func (h *Handler) handleUIMessageHistory(w http.ResponseWriter, r *http.Request)
 	if !h.EnsureUIService(w, r) {
 		return
 	}
-	payload, err := h.buildMessageHistory(r.Context(), actor, windowH, contextMode)
+	payload, err := h.buildMessageHistory(r.Context(), actor, windowH, until, contextMode)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -86,27 +93,49 @@ func (h *Handler) handleUIMessageHistory(w http.ResponseWriter, r *http.Request)
 	httpx.WriteJSON(w, http.StatusOK, payload)
 }
 
-func (h *Handler) buildMessageHistory(ctx context.Context, actor domain.Actor, windowH int, contextMode string) (MessageHistoryResponse, error) {
-	until := h.deps.Clock.Now().UTC()
+// historyUntil reads the optional until parameter: the end of the period, now by default.
+func (h *Handler) historyUntil(r *http.Request) (time.Time, error) {
+	raw := r.URL.Query().Get("until")
+	if raw == "" {
+		return h.deps.Clock.Now().UTC(), nil
+	}
+	until, err := time.Parse(time.RFC3339Nano, raw)
+	if err != nil {
+		return time.Time{}, domain.InvalidInput(
+			apiv3.CodeInvalidField,
+			"until must be an RFC3339 time.",
+			"Pass the at value of the oldest message received, or leave until out.",
+			apiv3.FieldProblem{Name: "until", Problem: "must be a valid RFC3339 timestamp"},
+		)
+	}
+	return until.UTC(), nil
+}
+
+func (h *Handler) buildMessageHistory(ctx context.Context, actor domain.Actor, windowH int, until time.Time, contextMode string) (MessageHistoryResponse, error) {
 	since := until.Add(-time.Duration(windowH) * time.Hour)
 	// One row past the limit tells whether the period holds more.
-	messages, err := h.deps.UI.ListMessageHistory(ctx, actor.UserID, since, messageHistoryLimit+1)
+	messages, err := h.deps.UI.ListMessageHistory(ctx, actor.UserID, since, until, messageHistoryLimit+1)
 	if err != nil {
 		return MessageHistoryResponse{}, err
 	}
-	spans, err := h.deps.UI.ListThreadSpans(ctx, actor.UserID, since, messageHistorySpans+1)
+	spans, err := h.deps.UI.ListThreadSpans(ctx, actor.UserID, since, until, messageHistorySpans+1)
 	if err != nil {
 		return MessageHistoryResponse{}, err
 	}
 	truncated := len(messages) > messageHistoryLimit || len(spans) > messageHistorySpans
-	messages = messages[:min(len(messages), messageHistoryLimit)]
+	// Taken before the context filter, which may drop every message of the slice.
+	var nextUntil *string
+	if len(messages) > messageHistoryLimit {
+		messages = messages[:messageHistoryLimit]
+		nextUntil = httpx.PtrOf(messages[len(messages)-1].CreatedAt.UTC().Format(time.RFC3339Nano))
+	}
 	spans = spans[:min(len(spans), messageHistorySpans)]
 	if contextMode != "" && contextMode != domain.SpaceKeyAll {
 		messages, spans = h.filterHistoryByContext(ctx, actor.UserID, messages, spans, contextMode)
 	}
 	out := messageHistoryOf(actor.UserID, messages, spans)
-	out.Since, out.Until = since.Format(time.RFC3339), until.Format(time.RFC3339)
-	out.Truncated = truncated
+	out.Since, out.Until = since.Format(time.RFC3339Nano), until.Format(time.RFC3339Nano)
+	out.Truncated, out.NextUntil = truncated, nextUntil
 	return out, nil
 }
 

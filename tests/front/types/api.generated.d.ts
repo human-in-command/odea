@@ -9310,6 +9310,7 @@ export interface UiMessageHistoryResponse {
   since: string;
   until: string;
   truncated: boolean;
+  next_until: string | null;
   messages: UiHistoryMessage[] | null;
   threads: UiHistoryThread[] | null;
 }
@@ -9592,6 +9593,8 @@ export interface UiOverviewSession {
   live_launcher_code: string | null;
   launcher_code: string | null;
   work_half_hours: number[] | null;
+  context_half_hours: (number | null)[] | null;
+  handoff_note_chars: number | null;
   delivery_blocked: string | null;
   waiting: boolean | null;
   started_at: string;

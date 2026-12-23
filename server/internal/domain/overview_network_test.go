@@ -145,3 +145,16 @@ func TestOwnedChainWorkSeriesEmptyIsZerosNotNil(t *testing.T) {
 		t.Fatalf("negative n = %v, want empty non-nil slice", got)
 	}
 }
+
+func TestOwnedChainContextSeriesKeepsTheLastMeasure(t *testing.T) {
+	early, late, other := int64(10), int64(20), int64(30)
+	at := time.Date(2026, 12, 23, 20, 0, 0, 0, time.UTC)
+	got := OwnedChainContextSeries(2, map[int64][]WorkBucket{
+		1: {{OwnerUserID: 1, Bucket: 0, ContextTokens: &late, ContextAt: at.Add(time.Minute)}},
+		2: {{OwnerUserID: 1, Bucket: 0, ContextTokens: &early, ContextAt: at}},
+		3: {{OwnerUserID: 2, Bucket: 1, ContextTokens: &other, ContextAt: at}},
+	}, 1, []int64{1, 2, 3})
+	if len(got) != 2 || got[0] == nil || *got[0] != late || got[1] != nil {
+		t.Fatalf("context series = %v, want the last measure of the owner and nothing else", got)
+	}
+}

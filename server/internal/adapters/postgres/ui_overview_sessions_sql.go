@@ -69,7 +69,7 @@ func uiOverviewSessionsSQL() string {
 		       sm.context_used, sm.context_max, sm.nature, sm.metric_state, sm.metric_reason, sm.measured_at, sm.measured_for,
 		       s.relaunch_of, m.name, s.tool_account_id, COALESCE(ta.provider, ''), COALESCE(ta.label, ''),
 		       (hib.id IS NOT NULL), hib.hibernated_at,
-		       psp.code
+		       psp.code, hib.note_chars
 		FROM visible_sessions v
 		JOIN sessions s ON s.id = v.id
 		JOIN agents a ON a.id = s.agent_id
@@ -82,7 +82,7 @@ func uiOverviewSessionsSQL() string {
 		LEFT JOIN sessions psp ON psp.id = sa.requester_session_id
 		                      AND psp.id IN (SELECT id FROM visible_sessions)
 		LEFT JOIN LATERAL (
-		    SELECT h.id, h.deposited_at AS hibernated_at FROM handoffs h
+		    SELECT h.id, h.deposited_at AS hibernated_at, length(h.handoff_note) AS note_chars FROM handoffs h
 		    WHERE h.session_id = s.id AND h.state = 'hibernated'
 		    ORDER BY h.id DESC LIMIT 1
 		) hib ON true

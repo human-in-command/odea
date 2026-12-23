@@ -12,15 +12,15 @@ func (s *Service) ListOverviewThreads(ctx context.Context, userID int64, windowS
 	return s.stores.OverviewThreads.ListOverviewThreads(ctx, userID, windowStart, allTime)
 }
 
-// ListMessageHistory returns the latest limit messages since since in threads visible to
-// userID, newest first.
-func (s *Service) ListMessageHistory(ctx context.Context, userID int64, since time.Time, limit int) ([]uiports.UIHistoryMessageRow, error) {
-	return s.stores.OverviewThreads.ListMessageHistory(ctx, userID, since, limit)
+// ListMessageHistory returns the latest limit messages from since to until, until
+// excluded, in threads visible to userID, newest first.
+func (s *Service) ListMessageHistory(ctx context.Context, userID int64, since, until time.Time, limit int) ([]uiports.UIHistoryMessageRow, error) {
+	return s.stores.OverviewThreads.ListMessageHistory(ctx, userID, since, until, limit)
 }
 
-// ListThreadSpans returns the visible threads open at any time since since.
-func (s *Service) ListThreadSpans(ctx context.Context, userID int64, since time.Time, limit int) ([]uiports.UIThreadSpanRow, error) {
-	return s.stores.OverviewThreads.ListThreadSpans(ctx, userID, since, limit)
+// ListThreadSpans returns the visible threads open at any time from since to until.
+func (s *Service) ListThreadSpans(ctx context.Context, userID int64, since, until time.Time, limit int) ([]uiports.UIThreadSpanRow, error) {
+	return s.stores.OverviewThreads.ListThreadSpans(ctx, userID, since, until, limit)
 }
 
 // LoadOverviewThreadMeta returns the totals, participants, human members, next

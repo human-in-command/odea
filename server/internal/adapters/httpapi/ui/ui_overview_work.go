@@ -154,12 +154,17 @@ func (h *Handler) loadOverviewSessionWork(ctx context.Context, sids []int64, pre
 		if row.Bucket < 0 || row.Bucket >= buckets {
 			continue
 		}
-		out[row.SessionID] = append(out[row.SessionID], domain.WorkBucket{
-			SessionID:   row.SessionID,
-			OwnerUserID: row.OwnerUserID,
-			Bucket:      row.Bucket,
-			Seconds:     row.WorkingSeconds,
-		})
+		bucket := domain.WorkBucket{
+			SessionID:     row.SessionID,
+			OwnerUserID:   row.OwnerUserID,
+			Bucket:        row.Bucket,
+			Seconds:       row.WorkingSeconds,
+			ContextTokens: row.ContextTokens,
+		}
+		if row.ContextAt != nil {
+			bucket.ContextAt = *row.ContextAt
+		}
+		out[row.SessionID] = append(out[row.SessionID], bucket)
 	}
 	return out
 }
