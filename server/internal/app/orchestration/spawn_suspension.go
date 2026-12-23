@@ -9,7 +9,7 @@ import (
 )
 
 // claimMachineActions claims the machine's pending actions, then rejects any queued
-// launch whose provider was suspended after it was queued (#121): the connector
+// launch whose subscription was suspended after it was queued (#121): the connector
 // never receives it, and the refusal is echoed in the launch threads like any other
 // rejected spawn (ReportActionResult posts launch_failed).
 func (s *Service) claimMachineActions(ctx context.Context, actor domain.Actor, limit int) ([]domain.Action, error) {
@@ -37,7 +37,7 @@ func (s *Service) rejectSuspendedSpawns(ctx context.Context, actor domain.Actor,
 		s.warnSuspensionCheck("tool accounts lookup failed", err)
 		return actions
 	}
-	if len(domain.SuspendedProviders(accounts)) == 0 {
+	if !domain.ReadSuspensions(accounts).Any() {
 		return actions
 	}
 	insts, err := s.stores.Installations.ListInstallationsByMachine(ctx, actor.MachineID)
@@ -69,24 +69,30 @@ func (s *Service) rejectSuspendedSpawns(ctx context.Context, actor domain.Actor,
 	return kept
 }
 
-// suspendedSpawnRefusal judges a queued spawn against the current suspensions: its
-// target installation first, else the tool named in its parameters.
+// suspendedSpawnRefusal judges a queued spawn against the current suspensions: the
+// account it runs on when it names one, else its target installation, else the tool
+// named in its parameters.
 func suspendedSpawnRefusal(a domain.Action, insts []domain.Installation, accounts []domain.ToolAccount) *domain.Refusal {
-	if a.TargetInstallationID != nil {
-		for _, inst := range insts {
-			if inst.ID == *a.TargetInstallationID {
-				if ref := domain.CheckInstallationNotSuspended(inst, accounts); ref != nil {
-					return ref
-				}
-				break
-			}
-		}
-	}
 	var params struct {
 		Tool string `json:"tool"`
 	}
 	if len(a.Parameters) > 0 {
 		_ = json.Unmarshal(a.Parameters, &params)
+	}
+	if a.TargetToolAccountID != nil {
+		if ref, known := domain.CheckAccountNotSuspended(*a.TargetToolAccountID, params.Tool, accounts); known {
+			return ref
+		}
+	}
+	if a.TargetInstallationID != nil {
+		for _, inst := range insts {
+			if inst.ID == *a.TargetInstallationID {
+				if ref := domain.CheckUnnamedAccountNotSuspended(inst, accounts); ref != nil {
+					return ref
+				}
+				break
+			}
+		}
 	}
 	if tool := strings.TrimSpace(params.Tool); tool != "" {
 		return domain.CheckToolNotSuspended(tool, insts, accounts)

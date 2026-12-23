@@ -6,10 +6,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-func NormalizeQuotaWindow(window string) string {
-	return domain.NormalizeQuotaWindow(window)
-}
-
 func NormalizeReliability(rel string) string {
 	switch strings.ToLower(strings.TrimSpace(rel)) {
 	case "officiel", "official":

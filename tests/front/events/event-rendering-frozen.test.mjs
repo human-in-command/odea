@@ -453,7 +453,7 @@ for (const lang of ['fr', 'en']) {
       const want = EXPECTED[lang][i];
       assert.equal(want.name, name);
       if (members.length === 1) assert.deepEqual(plain(eventRendering(members[0])), want.single, `single: ${name}`);
-      assert.deepEqual(plain(mergeEvents(members).map((g) => g.rendu)), want.merged, `merged: ${name}`);
+      assert.deepEqual(plain(mergeEvents(members).map((g) => g.rendering)), want.merged, `merged: ${name}`);
     });
   });
 }

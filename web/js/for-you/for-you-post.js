@@ -21,7 +21,7 @@ import { markRead } from '../threads/thread-cards.js';
  * @param {string | null} [forWhom]
  * @param {number | null} [aAnswers]
  * @param {((err: unknown) => void) | null} [onError]
- * @returns {Promise<Record<string, unknown> | boolean>}
+ * @returns {Promise<import('../../../tests/front/types/api.generated.js').MessagingUiPostedMessage | boolean>}
  */
 export async function ptPost(threadId, content, status, docWatching, forWhom, aAnswers, onError) {
   // The server bound is refused here, with the reason, rather than cut without warning; the

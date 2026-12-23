@@ -21,7 +21,8 @@ type DeliverySessionCreditInput struct {
 	Adapter        string
 	AgentType      string
 	Model          string
-	LinkedProvider string
+	ToolAccountID  *int64
+	InstallationID *int64
 }
 
 // Deps groups the dependencies required by the session HTTP handlers.
@@ -41,12 +42,13 @@ type Deps struct {
 	ResolveSessionPathID              func(ctx context.Context, actor domain.Actor, raw string) (int64, error)
 	LoadProjectIndex                  func(ctx context.Context, userID int64) *domain.ProjectIndex
 	LoadSessionSpaces                 func(ctx context.Context, userID int64, sessionIDs []int64) map[int64]domain.SpaceSet
+	AuthorizeThreadRead               func(ctx context.Context, actor domain.Actor, threadID int64) error
 	ListSessionProjectRows            func(ctx context.Context, sessionIDs []int64) ([]httpx.SessionProjectRow, error)
 	FilterReadableThreadIDs           func(ctx context.Context, actor domain.Actor, minID int64, threadIDs []int64) (map[int64]bool, error)
 	CanSpawnToolOnMachine             func(ctx context.Context, ownerUserID int64) func(machineID int64, agentType string) bool
 	VisibleWorkingThreads             func(ctx context.Context, actor domain.Actor) map[string]httpx.WorkingThreadStateJSON
 	BuildAutoHandoffPayload           func(ctx context.Context, userID int64) (*httpx.AutoHandoffSettingsResponse, error)
-	GetOwnerCreditAndSuspensionStates func(ctx context.Context, ownerUserID int64, inputs []DeliverySessionCreditInput, instProvByMachineTool map[int64]map[string]string) (map[int64]domain.DeliverySessionState, error)
+	GetOwnerCreditAndSuspensionStates func(ctx context.Context, ownerUserID int64, inputs []DeliverySessionCreditInput, installations []domain.Installation) (map[int64]domain.DeliverySessionState, error)
 	PulseForeignSessionsVisible       func(ctx context.Context, userID int64, sessionIDs []int64, contextMode string) map[int64]bool
 	ResolveSessionSpacesForUsage      func(ctx context.Context, userID int64, sessionIDs []int64) map[int64]domain.SpaceSet
 }

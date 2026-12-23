@@ -238,7 +238,7 @@ func (r *lot1aOrchRepo) SetPermissionWaitDescription(context.Context, int64, *do
 	return nil
 }
 
-func (r *lot1aOrchRepo) ClosePermissionWait(context.Context, int64, string, map[string]any, time.Time) (bool, error) {
+func (r *lot1aOrchRepo) ClosePermissionWait(context.Context, int64, string, domain.PermissionWaitResult, time.Time) (bool, error) {
 	return false, nil
 }
 

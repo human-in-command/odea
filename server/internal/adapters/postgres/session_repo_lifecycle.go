@@ -187,7 +187,7 @@ func (r *SessionRepo) FindOpenTerminateAction(ctx context.Context, sessionID int
 		       origin_thread_id, parent_action_id, depth, state, parameters, result,
 		       requested_at, finished_at
 		FROM actions
-		WHERE type IN ('odea/session.terminate', 'terminate')
+		WHERE type = $2
 		  AND state IN ('requested', 'in_progress')
 		  AND (
 		      target_session_id = $1
@@ -195,7 +195,7 @@ func (r *SessionRepo) FindOpenTerminateAction(ctx context.Context, sessionID int
 		  )
 		ORDER BY id DESC
 		LIMIT 1
-	`, sessionID).Scan(
+	`, sessionID, domain.ActionTypeSessionTerminate).Scan(
 		&out.ID, &out.Type, &out.TargetSessionID, &out.TargetInstallationID, &out.TargetToolAccountID,
 		&out.RequesterKind, &out.RequesterAgentID, &out.RequesterSessionID, &out.RequesterHandle,
 		&out.OriginThreadID, &out.ParentActionID, &out.Depth, &out.State, &out.Parameters, &out.Result,

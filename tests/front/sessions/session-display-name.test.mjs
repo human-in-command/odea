@@ -50,15 +50,15 @@ cas('Sessions: "highest context" summary names a roleless session as repository 
 cas('For you: question card names a roleless session as repository · code', () => {
   const a = P.questionAuthor({ author_handle: 'nomad-control-claude@p52', author_session_code: 'janeh',
     author_session_role: null, author_repo: 'nomad-control' });
-  assert.equal(a.nom, 'nomad-control · janeh');
+  assert.equal(a.name, 'nomad-control · janeh');
   const b = P.questionAuthor({ author_handle: 'x@y', author_session_code: 'janeh',
     author_session_role: 'Nomade', author_repo: 'nomad-control' });
-  assert.equal(b.nom, 'Nomade');
+  assert.equal(b.name, 'Nomade');
 });
 
 cas('For you: join request also uses repository · code (its repository field is `repository`)', () => {
   const a = P.requestAuthor({ session_code: 'janeh', session_role: null, repository: 'nomad-control', who: 'x' });
-  assert.equal(a.nom, 'nomad-control · janeh');
+  assert.equal(a.name, 'nomad-control · janeh');
 });
 
 console.log(`${n - echecs}/${n} cas`);

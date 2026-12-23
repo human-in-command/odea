@@ -6,6 +6,18 @@
  */
 
 /** @typedef {ReturnType<typeof modelSelectionRoleCards>[number] & { effort?: string, explication?: string }} LevelCard */
+/** @typedef {import('./participant-picker.js').PickerContext} PickerContext */
+/** @typedef {import('./participant-picker-pure.js').LaunchOffer} LaunchOffer */
+
+/**
+ * A repository of the index of the offers (`repoIndex`).
+ * @typedef {object} IndexedRepo
+ * @property {string} nom
+ * @property {string | null} chemin
+ * @property {string[]} machines
+ * @property {boolean} [manquant]
+ * @property {boolean} [a_approuver]
+ */
 import { tp } from '../i18n/i18n-pure.js';
 import { appendAll, clear, h } from '../core/core.js';
 import {
@@ -16,17 +28,18 @@ import { formatLaunchAddress, offerModelSubscription } from './agent-address-pur
 import {
   compactLaunchAccountSummary, launchAccountChip, modelSelectionRoleCards, modelSelectionRoleName,
 } from './model-selection-pure.js';
-import { fold } from './participant-picker-models.js';
+import { fold } from './participant-picker-pure.js';
 
-export const detailOf = (o) => (o.repository_details && o.repository_details.length ? o.repository_details
-  : (o.repositories || []).map((item) => (item && typeof item === 'object'
-    ? { path: null, source: null, to_approve: false, ...item } : { name: item, path: null, source: null, to_approve: false })));
+export const detailOf = (/** @type {Partial<LaunchOffer>} */ o) => (o.repository_details && o.repository_details.length ? o.repository_details
+  : (o.repositories || []).map((/** @type {unknown} */ item) => (item && typeof item === 'object'
+    ? { path: null, ...item } : { name: item, path: null })));
 
+/** @param {PickerContext} ctx @param {boolean} isInherited */
 function renderChosenPlaceBar(ctx, isInherited) {
   const { draft, barPlace, projectsBlock } = ctx;
   barPlace.hidden = false;
   barPlace.classList.toggle('inherited', isInherited);
-  const placeLib = draft.dossier ? draft.dossier.chemin : draft.depot;
+  const placeLib = draft.folder ? draft.folder.path : draft.repo;
   appendAll(barPlace, [
     h('span', { class: isInherited ? 'fp-place-inherited' : 'fp-place-k', text: isInherited ? tp('cp.thread_project') : tp('cp.chosen_project') }),
     h('span', { class: 'fp-place-badge', text: placeLib }),
@@ -40,11 +53,12 @@ function renderChosenPlaceBar(ctx, isInherited) {
   projectsBlock.hidden = true;
 }
 
+/** @param {PickerContext} ctx @param {boolean} hasPlace */
 function renderMachineChoices(ctx, hasPlace) {
   const { draft, created, machZone } = ctx;
   clear(machZone);
-  const chosen = draft.depot ? ctx.byName.depots.find((x) => x.nom === draft.depot) : null;
-  const machines = chosen ? chosen.machines : connectedMachines(ctx.offers);
+  const chosen = draft.repo ? ctx.byName.depots.find((x) => x.nom === draft.repo) : null;
+  const machines = /** @type {string[]} */ (chosen ? chosen.machines : connectedMachines(ctx.offers));
   if (machines.length === 1) {
     machZone.append(h('span', { text: tp('cp.machine') }), h('span', { class: 'fp-place-badge', text: machines[0] }));
   } else if (machines.length > 1) {
@@ -64,11 +78,12 @@ function renderMachineChoices(ctx, hasPlace) {
   }
 }
 
+/** @param {PickerContext} ctx @param {(name: string) => void} onChooseProject */
 export function renderPlaceUi(ctx, onChooseProject) {
   const { draft, created, barPlace, reposQ, reposPills, projectsBlock } = ctx;
-  const hasPlace = !!(draft.depot || draft.dossier);
-  const isInherited = !!(ctx.inheritedPlace && ctx.inheritedPlace.depot && !draft.dossier
-    && draft.depot === ctx.inheritedPlace.depot && draft.machine === ctx.inheritedPlace.machine);
+  const hasPlace = !!(draft.repo || draft.folder);
+  const isInherited = !!(ctx.inheritedPlace && ctx.inheritedPlace.repo && !draft.folder
+    && draft.repo === ctx.inheritedPlace.repo && draft.machine === ctx.inheritedPlace.machine);
   clear(barPlace);
   if (hasPlace && !ctx.choosePlaceOpen) {
     renderChosenPlaceBar(ctx, isInherited);
@@ -77,7 +92,7 @@ export function renderPlaceUi(ctx, onChooseProject) {
   barPlace.hidden = true;
   projectsBlock.hidden = false;
   clear(reposPills);
-  const all = orderedRepos(ctx.offers, ctx.knownRecentsRepos());
+  const all = /** @type {IndexedRepo[]} */ (orderedRepos(ctx.offers, ctx.knownRecentsRepos()));
   const q = fold(ctx.repoQ).trim();
   const filters = all.filter((d) => !q || fold(d.nom).includes(q) || fold(d.chemin).includes(q));
   reposQ.hidden = all.length <= 8 && !q;
@@ -86,7 +101,7 @@ export function renderPlaceUi(ctx, onChooseProject) {
     reposPills.appendChild(h('span', { class: 'fp-empty', text: tp('cp.no_repo') }));
   } else {
     for (const d of filters) {
-      const on = !draft.dossier && draft.depot === d.nom;
+      const on = !draft.folder && draft.repo === d.nom;
       reposPills.appendChild(h('button', {
         type: 'button', role: 'option', 'aria-selected': on ? 'true' : 'false',
         class: 'fp-pill' + (on ? ' on' : ''),
@@ -97,16 +112,17 @@ export function renderPlaceUi(ctx, onChooseProject) {
       }, h('span', { text: d.nom + (on ? ' ✓' : '') })));
     }
     reposPills.appendChild(h('button', {
-      type: 'button', role: 'option', 'aria-selected': draft.dossier ? 'true' : 'false',
-      class: 'fp-pill autre' + (draft.dossier ? ' on' : ''),
+      type: 'button', role: 'option', 'aria-selected': draft.folder ? 'true' : 'false',
+      class: 'fp-pill autre' + (draft.folder ? ' on' : ''),
       disabled: !draft.machine && !connectedMachines(ctx.offers).length,
-      title: draft.dossier ? draft.dossier.chemin : tp('cp.browse'),
+      title: draft.folder ? draft.folder.path : tp('cp.browse'),
       onclick: () => ctx.openNav(),
-    }, h('span', { text: draft.dossier ? tp('cp.folder_path', { chemin: draft.dossier.chemin }) : tp('cp.other_folder') })));
+    }, h('span', { text: draft.folder ? tp('cp.folder_path', { chemin: draft.folder.path }) : tp('cp.other_folder') })));
   }
   renderMachineChoices(ctx, hasPlace);
 }
 
+/** @param {PickerContext} ctx */
 export function renderToolsGrid(ctx) {
   const { draft, toolsGrid } = ctx;
   clear(toolsGrid);
@@ -116,21 +132,22 @@ export function renderToolsGrid(ctx) {
   const hasActive = prop.lancables.length > 0;
   const toolsCards = hasActive
     ? toolOrder(prop.lancables, refs)
-    : toolOrder([...prop.lancables, ...prop.indispos.map((x) => x.tool)], refs);
+    : toolOrder([...prop.lancables, ...prop.indispos.map((/** @type {{ tool: string }} */ x) => x.tool)], refs);
   if (!toolsCards.length) {
     toolsGrid.appendChild(h('div', { class: 'fp-empty', text: tp('cp.no_tool') }));
     return;
   }
   const defaultPrefix = tp('machines.tool_default_named', { nom: '' });
-  const stripDefault = (txt) => (txt && txt.startsWith(defaultPrefix) ? txt.slice(defaultPrefix.length) : txt);
+  const stripDefault = (/** @type {string} */ txt) => (txt && txt.startsWith(defaultPrefix) ? txt.slice(defaultPrefix.length) : txt);
   for (const o of toolsCards) {
-    const off = prop.indispos.find((x) => x.tool === o);
-    const on = o === draft.outil && !off;
+    const off = prop.indispos.find((/** @type {{ tool?: string }} */ x) => x.tool === o);
+    const on = o === draft.tool && !off;
+    /** @type {Partial<LaunchOffer>} */
     const offer = ctx.offers.find((x) => x.tool === o && (!draft.machine || x.machine === draft.machine)) || {};
     const cat = modelCatalog(offer.models || []);
-    const effModel = on && draft.modele ? draft.modele : initialModel(offer);
+    const effModel = on && draft.model ? draft.model : initialModel(offer);
     // The honest label: the resolved model, never the obsolete "tool default" wording.
-    const baseModTxt = stripDefault(chosenModelLabel(cat, on && draft.modele ? draft.modele : initialModel(offer), offer.agora_model));
+    const baseModTxt = stripDefault(chosenModelLabel(cat, on && draft.model ? draft.model : initialModel(offer)));
     const subTxt = (offer.accounts || []).length > 1 ? offerModelSubscription(offer, effModel) : '';
     const modTxt = subTxt ? `${subTxt} · ${baseModTxt}` : baseModTxt;
     const q = toolQuota(ctx.quotasAccounts, o, draft.machine);
@@ -149,24 +166,28 @@ export function renderToolsGrid(ctx) {
       : off ? h('span', { class: 'fp-tool-quota unavailable', text: off.reason }) : null));
   }
   if (hasActive && prop.indispos.length) {
-    const names = toolOrder(prop.indispos.map((x) => x.tool), refs).map(ctx.toolLib).join(' · ');
-    const causes = prop.indispos.map((x) => `${ctx.toolLib(x.tool)} : ${x.reason}`).join('\n');
+    const names = toolOrder(prop.indispos.map((/** @type {{ tool: string }} */ x) => x.tool), refs).map(ctx.toolLib).join(' · ');
+    const causes = prop.indispos.map((/** @type {{ tool: string, reason: string }} */ x) => `${ctx.toolLib(x.tool)} : ${x.reason}`).join('\n');
     toolsGrid.appendChild(h('div', { class: 'fp-tools-excluded', title: causes, text: tp('cp.excluded', { noms: names }) }));
   }
   if (ctx.manualValue) {
     // The folded summary says the active manual choice — nothing when a level drives it.
-    ctx.manualValue.textContent = !draft.niveau && draft.outil
-      ? `${ctx.toolLib(draft.outil)}${draft.modele ? ` · ${draft.modele}` : ''}` : '';
+    ctx.manualValue.textContent = !draft.level && draft.tool
+      ? `${ctx.toolLib(draft.tool)}${draft.model ? ` · ${draft.model}` : ''}` : '';
   }
 }
 
+/** @param {PickerContext} ctx @param {LaunchOffer | null} offer @param {() => void} onChange */
 function renderBuiltinEffort(ctx, offer, onChange) {
   const { draft, zoneEffortPills, qEffort, bModelSel } = ctx;
   const cat = modelCatalog((offer && offer.models) || []);
-  const effectiveId = draft.modele || ((cat.find((m) => m.default) || {}).id) || '';
+  const byDefault = cat.find((/** @type {{ default?: boolean }} */ m) => m.default);
+  const effectiveId = draft.model || (byDefault && byDefault.id) || '';
   const dec = extractModelEffort(effectiveId);
   if (!dec) return false;
-  const grp = regroupModelsByBase(cat, offer && offer.agora_model).find((g) => g.base === dec.base);
+  const groups = /** @type {import('./participant-picker-pure.js').ModelGroup[]} */ (
+    regroupModelsByBase(cat));
+  const grp = groups.find((g) => g.base === dec.base);
   if (!grp || grp.efforts.length < 2) return false;
   qEffort.hidden = true;
   draft.effort = '';
@@ -180,7 +201,7 @@ function renderBuiltinEffort(ctx, offer, onChange) {
         'aria-pressed': ef.id === effectiveId ? 'true' : 'false',
         text: ef.niveau,
         onclick: () => {
-          draft.modele = ef.id; draft.niveau = ''; draft.touche = true; bModelSel.maj();
+          draft.model = ef.id; draft.level = ''; draft.touched = true; bModelSel.maj();
           onChange();
         },
       }))),
@@ -188,14 +209,15 @@ function renderBuiltinEffort(ctx, offer, onChange) {
   return true;
 }
 
+/** @param {PickerContext} ctx @param {() => void} onModelEffortChange */
 export function renderEffortUi(ctx, onModelEffortChange) {
   const { draft, zoneEffortPills, qEffort } = ctx;
   clear(zoneEffortPills);
   const o = ctx.offerOf(draft);
-  const key = `${draft.machine}|${draft.outil}`;
+  const key = `${draft.machine}|${draft.tool}`;
   const c = effortField(o);
-  if (draft.effortCle !== key) {
-    draft.effortCle = key;
+  if (draft.effortKey !== key) {
+    draft.effortKey = key;
     draft.effort = c ? c.defaut : '';
   }
   if (renderBuiltinEffort(ctx, o, onModelEffortChange)) return;
@@ -212,13 +234,13 @@ export function renderEffortUi(ctx, onModelEffortChange) {
     zoneEffortPills.append(
       h('span', { class: 'fp-mini-lbl', text: tp('cp.effort') }),
       h('div', { class: 'fp-effort-seg', role: 'group', 'aria-label': tp('cp.effort_level') },
-        [{ id: '', txt: tp('cp.default') }, ...c.options.map((n) => ({ id: n, txt: n }))].map((opt) => h('button', {
+        [{ id: '', txt: tp('cp.default') }, ...c.options.map((/** @type {string} */ n) => ({ id: n, txt: n }))].map((opt) => h('button', {
           type: 'button',
           class: 'fp-effort-btn' + (draft.effort === opt.id ? ' on' : ''),
           'aria-pressed': draft.effort === opt.id ? 'true' : 'false',
           text: opt.txt,
           onclick: () => {
-            draft.effort = opt.id; draft.niveau = ''; draft.touche = true;
+            draft.effort = opt.id; draft.level = ''; draft.touched = true;
             renderEffortUi(ctx, onModelEffortChange); ctx.updateArbitrationUi();
           },
         }))),
@@ -230,46 +252,50 @@ export function renderEffortUi(ctx, onModelEffortChange) {
   }
 }
 
+/** @param {PickerContext} ctx */
 export function renderDescriptionModel(ctx) {
   const { draft, modelDescEl } = ctx;
   clear(modelDescEl);
   const o = ctx.offerOf(draft);
-  const r = o ? modelDescriptionSummary(draft.modele, o.models, o.agora_model, o.model_descriptions) : null;
+  const r = o ? modelDescriptionSummary(draft.model, o.models) : null;
   if (!r) { modelDescEl.hidden = true; return; }
   modelDescEl.hidden = false;
-  modelDescEl.append(...r.badges.map((b) => h('span', { class: 'fp-mod-tag', text: b })),
+  modelDescEl.append(...r.badges.map((/** @type {string} */ b) => h('span', { class: 'fp-mod-tag', text: b })),
     h('span', { class: 'fp-mod-txt', text: r.description }));
 }
 
+/** @param {PickerContext} ctx @param {() => boolean | null} draftNeedsApproval */
 export function renderNote(ctx, draftNeedsApproval) {
   const { draft, created, note } = ctx;
   clear(note);
-  const blocked = !draft.outil && (ctx.unavailableOnes || [])
+  const blocked = !draft.tool && (ctx.unavailableOnes || [])
     .find((x) => x.noModel && (!draft.machine || x.machine === draft.machine));
-  if (blocked) { note.textContent = blocked.reason; return; }
-  if (!draft.depot && !draft.dossier) {
+  if (blocked) { note.textContent = blocked.reason ?? null; return; }
+  if (!draft.repo && !draft.folder) {
     note.textContent = created ? tp('cp.click_project') : tp('cp.pick_project');
     return;
   }
   const o = ctx.offerOf(draft);
   if (!o) { note.textContent = tp('cp.machine_no_tool'); return; }
-  const d = draft.dossier || detailOf(o).find((x) => x.name === draft.depot);
-  const placePath = d && (draft.dossier ? d.chemin : d.path);
+  const repo = detailOf(o).find((x) => x.name === draft.repo);
+  const d = draft.folder || repo;
+  const placePath = draft.folder ? draft.folder.path : repo && repo.path;
   const where = placePath ? ` (${placePath})` : '';
-  const quad = formatLaunchAddress(o, draft.modele || initialModel(o), { includeMachine: false });
+  const quad = formatLaunchAddress(o, draft.model || initialModel(o), { includeMachine: false });
   note.textContent = [tp('cp.will_run', { machine: o.machine, ou: where, role: ctx.draftAutoRole(draft) }), quad].filter(Boolean).join(' — ');
   if (d && draftNeedsApproval()) note.appendChild(h('div', { class: 'cp-note-repo', text: toApproveNote() }));
 }
 
+/** @param {PickerContext} ctx @param {LevelCard[]} cards @param {(c: LevelCard) => void} applyLevelCard */
 function renderArbitrationRoles(ctx, cards, applyLevelCard) {
   const { draft } = ctx;
   const rolesGrid = h('div', { class: 'fp-arb-roles', role: 'group', 'aria-label': tp('cp.recommended_level') });
   for (const c of cards) {
     if (!c.entree) continue;
-    const isActive = c.disponible && (draft.niveau
-      ? draft.niveau === c.slug
-      : (c.outil === draft.outil
-        && (!c.modeleId || draft.modele === c.modeleId)
+    const isActive = c.disponible && (draft.level
+      ? draft.level === c.slug
+      : (c.outil === draft.tool
+        && (!c.modeleId || draft.model === c.modeleId)
         && (!c.effort || draft.effort === c.effort)));
     const under = !c.cible.model
       ? tp('cp.level_unavailable')
@@ -295,6 +321,7 @@ function renderArbitrationRoles(ctx, cards, applyLevelCard) {
   return rolesGrid;
 }
 
+/** @param {PickerContext} ctx @param {(c: LevelCard) => void} applyLevelCard */
 export function renderArbitrationUi(ctx, applyLevelCard) {
   const { draft, arbitrationBlock } = ctx;
   clear(arbitrationBlock);

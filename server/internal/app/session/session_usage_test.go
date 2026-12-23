@@ -390,7 +390,7 @@ func TestGetUIUsageSnapshotSpawnActionIDAndNullFallback(t *testing.T) {
 
 func TestUsageSpawnActionTypeExcludesLaunch(t *testing.T) {
 	t.Parallel()
-	for typ, want := range map[string]bool{"odea/host.session.spawn": true, "spawn": true, "launch": false, "": false} {
+	for typ, want := range map[string]bool{"odea/host.session.spawn": true, "spawn": false, "launch": false, "": false} {
 		if got := isUsageSpawnActionType(typ); got != want {
 			t.Fatalf("isUsageSpawnActionType(%q) = %v, want %v", typ, got, want)
 		}
@@ -398,7 +398,7 @@ func TestUsageSpawnActionTypeExcludesLaunch(t *testing.T) {
 	now := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 	actID, tid := int64(900), int64(51)
 	repo := &sessionUsageStubRepo{
-		sessions: []sessionports.UsageSessionRow{{ID: 101, Agent: "a1", SpawnActionID: &actID, SpawnActionType: "launch", SpawnRequesterHandle: "coord@box", SpawnOriginThreadID: &tid}},
+		sessions: []sessionports.UsageSessionRow{{ID: 101, Agent: "a1", SpawnActionID: &actID, SpawnActionType: "odea/session.effort.set", SpawnRequesterHandle: "coord@box", SpawnOriginThreadID: &tid}},
 	}
 	snap, err := NewService(nil, Stores{Usage: repo, LaunchUsage: repo, AccountUsage: repo, UsageBatch: repo}, nil, nil, "test").GetUIUsageSnapshot(context.Background(), 7, now.Add(-24*time.Hour), now, domain.ParseUsageWindow("24h"))
 	if err != nil {

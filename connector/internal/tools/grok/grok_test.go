@@ -135,7 +135,7 @@ func TestQuotaExhaustion(t *testing.T) {
 
 	// Stderr-only 429 with daily quota message.
 	win, _, exhausted = QuotaExhaustion(ParseOutput(""), "Error: HTTP 429 daily quota exceeded")
-	if !exhausted || win != "jour" {
+	if !exhausted || win != "day" {
 		t.Fatalf("stderr daily: win=%q exhausted=%v", win, exhausted)
 	}
 }

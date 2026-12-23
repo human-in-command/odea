@@ -147,7 +147,7 @@ func TestQuotaNormalizationHelpers(t *testing.T) {
 		"week":    "week",
 	}
 	for in, want := range cases {
-		if got := httpx.NormalizeQuotaWindow(in); got != want {
+		if got := domain.ConnectorQuotaWindow(in); got != want {
 			t.Fatalf("normalizeQuotaWindow(%q) = %q, want %q", in, got, want)
 		}
 	}

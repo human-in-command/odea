@@ -15,7 +15,16 @@ type DeliverySessionCreditInput struct {
 	Adapter        string
 	AgentType      string
 	Model          string
-	LinkedProvider string
+	ToolAccountID  *int64
+	InstallationID *int64
+}
+
+// DeliveryProbe is one session of a delivery pass and the cursors it reads from.
+type DeliveryProbe struct {
+	SessionID  int64
+	AgentID    int64
+	AfterMsgID int64
+	AfterBCID  int64
 }
 
 // DeliveryRepository manages connector delivery stream claims, heartbeats,
@@ -26,13 +35,17 @@ type DeliveryRepository interface {
 	GetDeliverySessionState(ctx context.Context, sessionID int64) (domain.DeliverySessionState, error)
 	UpdateDeliveryHeartbeat(ctx context.Context, sessionID int64, blocked *string, now time.Time) error
 	FetchUndeliveredItems(ctx context.Context, st domain.DeliverySessionState, afterMsgID, afterBCID int64, limit int) ([]domain.DeliveryItem, error)
+	// ListSessionsMaybePending keys the probed sessions that may have something
+	// to receive. It may name more than FetchUndeliveredItems would serve,
+	// never fewer: that method alone decides what is delivered.
+	ListSessionsMaybePending(ctx context.Context, probes []DeliveryProbe) (map[int64]bool, error)
 }
 
 // DeliveryStateRepository reads batch session/credit states and updates
 // turn-failure blockage state.
 type DeliveryStateRepository interface {
 	GetDeliverySessionStates(ctx context.Context, sessionIDs []int64) (map[int64]domain.DeliverySessionState, error)
-	GetOwnerCreditAndSuspensionStates(ctx context.Context, ownerUserID int64, sessions []DeliverySessionCreditInput, instProvByMachineTool map[int64]map[string]string) (map[int64]domain.DeliverySessionState, error)
+	GetOwnerCreditAndSuspensionStates(ctx context.Context, ownerUserID int64, sessions []DeliverySessionCreditInput, installations []domain.Installation) (map[int64]domain.DeliverySessionState, error)
 	// SetTurnFailureBlockage records a failed turn on the session: author
 	// 'turn'. ClearTurnBlockage clears only a 'turn' state (no-op otherwise):
 	// only a turn that really succeeds lifts a turn failure.

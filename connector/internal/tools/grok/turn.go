@@ -455,7 +455,7 @@ func QuotaExhaustion(r Result, errs string) (window, detail string, exhausted bo
 	case contract.HasFailureSign(Tool, contract.MarkWindowHours, said):
 		window = "5h"
 	case contract.HasFailureSign(Tool, contract.MarkWindowDay, said):
-		window = "jour"
+		window = "day"
 	default:
 		window = "week"
 	}

@@ -193,11 +193,11 @@ func (r *UIRepo) FindOpenCompactAction(ctx context.Context, sessionID int64) (*u
 		SELECT id, type, state, requested_at, parameters
 		FROM actions
 		WHERE target_session_id = $1
-		  AND type IN ('odea/session.compact', 'compact', 'compacter')
+		  AND type = $2
 		  AND state IN ('requested', 'in_progress')
 		ORDER BY id DESC
 		LIMIT 1
-	`, sessionID).Scan(&row.ID, &row.Type, &row.State, &row.RequestedAt, &row.Parameters)
+	`, sessionID, domain.ActionTypeSessionCompact).Scan(&row.ID, &row.Type, &row.State, &row.RequestedAt, &row.Parameters)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}

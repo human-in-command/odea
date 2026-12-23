@@ -103,7 +103,7 @@ func indexesQuotaCadence(existingQuotas []domain.QuotaWindow) quotaCadence {
 		if prev, ok := cadence.latestMeasuredByAcc[qw.ToolAccountID]; !ok || qw.MeasuredAt.After(prev) {
 			cadence.latestMeasuredByAcc[qw.ToolAccountID] = qw.MeasuredAt.UTC()
 		}
-		if domain.NormalizeQuotaWindow(qw.WindowName) == "5h" && qw.Utilization != nil {
+		if qw.WindowName == "5h" && qw.Utilization != nil {
 			if prevT, ok := cadence.usage5hTimeByAcc[qw.ToolAccountID]; !ok || qw.MeasuredAt.After(prevT) {
 				cadence.usage5hByAcc[qw.ToolAccountID] = *qw.Utilization
 				cadence.usage5hTimeByAcc[qw.ToolAccountID] = qw.MeasuredAt.UTC()
@@ -147,6 +147,16 @@ func normalizeConnectorToolAccountInput(actor domain.Actor, it ConnectorToolAcco
 	}, true
 }
 
+// translateConnectorQuotaWindows names the windows of a push as the server
+// keeps them, before anything compares them with a stored one.
+func translateConnectorQuotaWindows(items []ConnectorToolAccountInput) {
+	for _, it := range items {
+		for i := range it.Quotas {
+			it.Quotas[i].Window = domain.ConnectorQuotaWindow(it.Quotas[i].Window)
+		}
+	}
+}
+
 // PutConnectorToolAccounts persists tool accounts, quotas, and quota history, returning shared-cadence next_read_at slots.
 func (s *Service) PutConnectorToolAccounts(
 	ctx context.Context,
@@ -160,6 +170,7 @@ func (s *Service) PutConnectorToolAccounts(
 			"Authenticate with a machine X-Odea-Token.",
 		)
 	}
+	translateConnectorQuotaWindows(items)
 	now := s.clock.Now().UTC()
 	out := make([]ConnectorToolAccountResult, 0, len(items))
 	autoConfirmed, lifted := false, false
@@ -242,10 +253,17 @@ func (s *Service) upsertConnectorToolAccountInTx(txCtx context.Context, actor do
 	if txErr != nil {
 		return connectorToolAccountUpsert{}, txErr
 	}
+	sharedLifted := false
+	if !it.Deferred && norm.errMsg == "" && readsAShare(it.Quotas) {
+		if acc, sharedLifted, txErr = s.liftSharedRefusals(txCtx, actor, acc, now, now); txErr != nil {
+			return connectorToolAccountUpsert{}, txErr
+		}
+	}
 	savedQuotas, lifted, txErr := s.persistToolAccountQuotas(txCtx, actor, it, acc, norm.errMsg, now)
 	if txErr != nil {
 		return connectorToolAccountUpsert{}, txErr
 	}
+	lifted = lifted || sharedLifted
 	updatedCaps := domain.MergeToolAccountDeclaration(acc.Capabilities, domain.ToolAccountDeclaration{
 		Machine:       actor.MachineName,
 		Key:           norm.key,
@@ -308,7 +326,7 @@ func (s *Service) connectorToolAccountNextRead(actor domain.Actor, it ConnectorT
 	}
 	var usage5h *float64
 	for _, q := range savedQuotas {
-		if domain.NormalizeQuotaWindow(q.WindowName) == "5h" && q.Utilization != nil {
+		if q.WindowName == "5h" && q.Utilization != nil {
 			v := *q.Utilization
 			usage5h = &v
 			cadence.usage5hByAcc[acc.ID] = v

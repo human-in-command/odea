@@ -13,7 +13,6 @@ import (
 	"time"
 
 	orchestrationapp "odea/server/internal/app/orchestration"
-	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	workerports "odea/server/internal/ports/worker"
@@ -158,14 +157,14 @@ func (s *Service) handleCreditBlockedSession(
 	if c.tried, triedOK = s.lineageTried(ctx, c.sess, now); !triedOK {
 		return out
 	}
-	targetInst, target, err := s.selectCreditFailoverTarget(ctx, c, inputs, arbiterCtx, switchHistory, now)
+	chosen, err := s.selectCreditFailoverTarget(ctx, c, inputs, arbiterCtx, switchHistory, now)
 	if err != nil {
 		s.warnSessionSkipped(c.sess.SessionID, err)
 		return out
 	}
 	var chosenTarget *domain.ArbitrationChoice
-	if targetInst != nil {
-		chosenTarget = &domain.ArbitrationChoice{Model: target}
+	if chosen != nil {
+		chosenTarget = &domain.ArbitrationChoice{Model: chosen.model}
 	}
 	// Two sessions never work in the same files at once: without proof that this
 	// one is between two turns, it is not switched. When the circuit breaker
@@ -184,7 +183,7 @@ func (s *Service) handleCreditBlockedSession(
 		(c.sess.LastGlobalAutoAt != nil && now.Before(c.sess.LastGlobalAutoAt.Add(time.Minute))) {
 		return out // next tick
 	}
-	act, err := s.executeCreditSwitch(ctx, ownerID, c, targetInst, target, now, inputs, arbiterCtx)
+	act, err := s.executeCreditSwitch(ctx, ownerID, c, *chosen, now, inputs, arbiterCtx)
 	if err != nil {
 		s.logger.Warn("credit switch failed",
 			slog.Int64("session_id", c.sess.SessionID),
@@ -210,6 +209,7 @@ type creditBlockedSession struct {
 	sess           workerports.CreditSession
 	tool           string
 	provider       string
+	account        domain.SessionCreditAccount
 	cause          domain.UnavailableCause
 	window         domain.QuotaWindow // exhausted, when cause == UnavailableCauseExhausted
 	suspendedAt    *time.Time
@@ -239,34 +239,20 @@ func (s *Service) collectCreditBlockedSessions(ctx context.Context, ownerID int6
 // classifyCreditBlockedSession reports whether one open session is blocked by
 // an unavailable subscription while something awaits it.
 func (s *Service) classifyCreditBlockedSession(ctx context.Context, sess workerports.CreditSession, ownerID int64, inputs *creditFailoverInputs, now time.Time) (creditBlockedSession, bool) {
-	tool := domain.InferSessionTool(sess.Adapter, sess.AgentType)
-	prov := orchestrationapp.ResolveSessionCreditProvider(
-		orchestrationapp.CreditSessionProviderInput{
-			ToolAccountID: sess.ToolAccountID,
-			Model:         sess.Model,
-			MachineID:     sess.MachineID,
-		},
-		tool, inputs.installations, inputs.accounts, inputs.accountByID,
-	)
-	if prov == "" {
+	tool, account := inputs.sessionCredit(sess)
+	if account.Provider == "" {
 		return creditBlockedSession{}, false
 	}
-	provKey := prov
-	c := creditBlockedSession{sess: sess, tool: tool, provider: prov}
-	if at, ok := inputs.suspensions[provKey]; ok {
-		c.cause = domain.UnavailableCauseSuspended
-		c.suspendedAt = &at
-	} else if window := domain.CreditExhausted(inputs.quotasByProv[prov], domain.ScopesForModel(tool, sess.Model, prov), now); window != nil {
-		c.cause = domain.UnavailableCauseExhausted
-		c.window = *window
-	} else if _, ok := inputs.failingProviders[provKey]; ok {
-		c.cause = domain.UnavailableCauseLaunchFailures
-	} else if domain.TurnCutAwaitsSession(sess.TurnCutAt, sess.NeverWorked) {
-		c.cause = domain.UnavailableCauseTurnCut
-	} else {
+	state := inputs.board.StateOf(account)
+	turnCut := domain.TurnCutAwaitsSession(sess.TurnCutAt, sess.NeverWorked)
+	blocked := state.Unavailable(domain.ScopesForModel(tool, sess.Model, account.Provider), turnCut, now)
+	if blocked == nil {
 		return creditBlockedSession{}, false
 	}
-	c.turnCut = domain.TurnCutAwaitsSession(sess.TurnCutAt, sess.NeverWorked)
+	c := creditBlockedSession{
+		sess: sess, tool: tool, provider: account.Provider, account: account,
+		cause: blocked.Cause, window: blocked.Window, suspendedAt: blocked.SuspendedSince, turnCut: turnCut,
+	}
 	c.handoffWaiting = sess.HasActiveHandoff && sess.ActiveHandoffID != nil && sess.ActiveHandoffState == domain.HandoffStateNote
 	if sess.HasPendingTerminate || (sess.HasActiveHandoff && !c.handoffWaiting) {
 		return creditBlockedSession{}, false // already leaving
@@ -290,7 +276,7 @@ func (s *Service) classifyCreditBlockedSession(ctx context.Context, sess workerp
 	c.project = project
 	// A subscription kept for manual use says nothing when it runs out or fails
 	// launches, unless a client project has no other one.
-	if c.cause != domain.UnavailableCauseSuspended && !c.project.ClientZDR && inputs.manualOnly[prov] {
+	if c.cause != domain.UnavailableCauseSuspended && !c.project.ClientZDR && state.ManualOnly {
 		return creditBlockedSession{}, false
 	}
 	return c, true
@@ -316,74 +302,6 @@ func sortCreditBlockedSessions(blocked []creditBlockedSession) {
 		}
 		return blocked[i].sess.SessionID > blocked[j].sess.SessionID
 	})
-}
-
-// creditFailoverArbiterContext holds the arbiter setup for one evaluation.
-type creditFailoverArbiterContext struct {
-	arbiter             domain.Arbiter
-	quotaAccounts       map[string]domain.QuotaAccount
-	lastSwitchByProv    map[string]time.Time
-	targetInstallations []domain.Installation
-	activeByAccount     map[int64]int
-}
-
-// buildCreditFailoverArbiter builds the arbiter and target context for an owner.
-func (s *Service) buildCreditFailoverArbiter(ctx context.Context, ownerID int64, inputs *creditFailoverInputs, now time.Time) (creditFailoverArbiterContext, error) {
-	quotaAccounts := make(map[string]domain.QuotaAccount, len(inputs.quotasByProv))
-	for prov, windows := range inputs.quotasByProv {
-		quotaAccounts[prov] = orchestrationapp.BuildQuotaAccount(prov, windows, now)
-	}
-	arbiter := domain.NewDefaultArbiter()
-	arbiter.ManualOnly = inputs.manualOnly
-	arbiter.Suspended = domain.SuspendedProviders(inputs.accounts)
-	arbiter.Unknown = domain.UnknownFillings(inputs.accounts, inputs.quotas, now)
-	arbiter.Weights = domain.LaunchWeights(inputs.accounts)
-	arbiter.PreferredTools = domain.PreferredToolsOf(inputs.accounts)
-	// free subscriptions without a reading take turns (#970)
-	if s.stores.CreditArbitration != nil {
-		launches, err := s.stores.CreditArbitration.ListProviderLastLaunches(ctx, ownerID)
-		if err != nil {
-			return creditFailoverArbiterContext{}, fmt.Errorf("list last launches: %w", err)
-		}
-		arbiter.LastLaunch = domain.LastLaunchByProvider(launches)
-	}
-	arbiter.AccountTiers = domain.BillingTiersOf(inputs.accounts)
-	arbiter.QuotaPaused = domain.QuotaPausedProviders(inputs.accounts, now)
-	var activeByAccount map[int64]int
-	hasLocal := false
-	for _, acc := range inputs.accounts {
-		if domain.EffectiveAccountBillingTier(acc) == domain.BillingTierLocal {
-			hasLocal = true
-			break
-		}
-	}
-	if hasLocal && s.stores.CreditArbitration != nil {
-		openSessions, err := s.stores.CreditArbitration.ListOpenSessionsForArbitration(ctx, ownerID)
-		if err != nil {
-			return creditFailoverArbiterContext{}, fmt.Errorf("list open sessions: %w", err)
-		}
-		activeByAccount = domain.CountActiveSessionsByAccount(openSessions)
-	}
-	arbiter.LocalUnavailable = domain.LocalUnavailableOf(inputs.installations, inputs.accounts, activeByAccount)
-	// A suspended account is never a failover target.
-	// Nor is one whose tool waits for the consent of the machine's owner.
-	targetInstallations := domain.WithoutInstallationsAwaitingConsent(
-		domain.WithoutSuspendedInstallations(inputs.installations, inputs.accounts))
-	var lastSwitchByProv map[string]time.Time
-	if s.stores.CreditArbitration != nil {
-		recentSwitches, err := s.stores.CreditArbitration.ListRecentCreditSwitches(ctx, ownerID, now.Add(-domain.CreditTargetCooldown))
-		if err != nil {
-			return creditFailoverArbiterContext{}, fmt.Errorf("list recent credit switches: %w", err)
-		}
-		lastSwitchByProv = domain.LatestCreditSwitchByProvider(recentSwitches, now)
-	}
-	return creditFailoverArbiterContext{
-		arbiter:             arbiter,
-		quotaAccounts:       quotaAccounts,
-		lastSwitchByProv:    lastSwitchByProv,
-		targetInstallations: targetInstallations,
-		activeByAccount:     activeByAccount,
-	}, nil
 }
 
 // countLaterThreadLaunches counts the launches the requester made again in the
@@ -424,76 +342,9 @@ func creditSwitchLevel(c creditBlockedSession) string {
 	return domain.LaunchLevelKept(c.tool, c.sess.Model, c.sess.Reasoning, c.sess.LaunchParams)
 }
 
-// selectCreditFailoverTarget finds the best failover target for a blocked
-// session when its switch history allows a switch.
-func (s *Service) selectCreditFailoverTarget(ctx context.Context, c creditBlockedSession, inputs *creditFailoverInputs, arbiterCtx creditFailoverArbiterContext, switchHistory domain.CreditSwitchHistory, now time.Time) (*domain.Installation, domain.AvailableModel, error) {
-	// Suspending is the human's own act: it always switches, regardless of
-	// auto_switch_on_unavailable. Exhausted credit and repeated launch
-	// failures require the setting.
-	if (!inputs.autoSwitch && c.cause != domain.UnavailableCauseSuspended) || !domain.CreditSwitchAllowed(switchHistory, now) {
-		return nil, domain.AvailableModel{}, nil
-	}
-	// Find the best target of the same level on the same machine, respecting project marks.
-	var (
-		machInsts   []domain.Installation
-		machChoices []domain.InventoryChoice
-		choicesRead bool
-	)
-	if s.stores.CreditArbitration != nil {
-		// The repository approval check below depends on them.
-		choices, err := s.stores.CreditArbitration.ListInventoryChoicesByMachine(ctx, c.sess.MachineID)
-		if err != nil {
-			return nil, domain.AvailableModel{}, fmt.Errorf("list inventory choices: %w", err)
-		}
-		machChoices, choicesRead = choices, true
-		for _, inst := range inputs.installations {
-			if inst.MachineID == c.sess.MachineID {
-				machInsts = append(machInsts, inst)
-			}
-		}
-	}
-	rank := domain.SuccessorRank(0, creditSwitchLevel(c), c.tool, c.sess.Model, c.sess.Reasoning, inputs.choices, inputs.overrides)
-	sessInstallations := domain.FilterInstallationsForTried(
-		domain.InstallationsForProject(arbiterCtx.targetInstallations, inputs.accounts, c.project), c.tried)
-	var onMachine []domain.Installation
-	for _, inst := range sessInstallations {
-		if inst.MachineID == c.sess.MachineID {
-			onMachine = append(onMachine, inst)
-		}
-	}
-	// The machine's known installations, before suspension filtering: when
-	// every one of them is suspended there is no candidate, and resolving
-	// from the filtered ones alone would offer the whole grid (#732).
-	var knownOnMachine []domain.Installation
-	for _, inst := range inputs.installations {
-		if inst.MachineID == c.sess.MachineID {
-			knownOnMachine = append(knownOnMachine, inst)
-		}
-	}
-	// As for a launch, a model of the grid takes the exact ID its tool declares:
-	// the host connector refuses any other.
-	sessCatalog := domain.FilterModelsForTried(
-		shared.ResolveArbitrableModelsForAccounts(onMachine, inputs.accounts, inputs.choices, inputs.overrides), inputs.accounts, onMachine, c.tried)
-	if domain.AllKnownInstallationsSuspended(knownOnMachine, inputs.accounts) {
-		sessCatalog = nil
-	}
-	if c.project.ClientZDR || c.project.NoSupervised {
-		sessCatalog = domain.ModelsOffered(sessCatalog, onMachine, inputs.accounts, c.project, c.project.ClientZDR)
-	}
-	targetInst, target := pickFailoverTarget(
-		arbiterCtx.arbiter.ForProject(c.project, inputs.accounts), sessCatalog, arbiterCtx.quotaAccounts, inputs.quotasByProv, arbiterCtx.lastSwitchByProv, sessInstallations, inputs.accounts,
-		c.sess.MachineID, c.provider, c.tool, rank, c.cause, inputs.failingProviders, now,
-	)
-	// No successor in a project the owner has not approved.
-	if targetInst != nil && choicesRead &&
-		domain.RepositoryToApprove(targetInst.Tool, machInsts, c.sess.Repo, c.sess.CWD, machChoices) != nil {
-		targetInst = nil
-	}
-	return targetInst, target, nil
-}
-
 // executeCreditSwitch creates the emergency handoff and successor spawn action.
-func (s *Service) executeCreditSwitch(ctx context.Context, ownerID int64, c creditBlockedSession, targetInst *domain.Installation, target domain.AvailableModel, now time.Time, inputs *creditFailoverInputs, arbiterCtx creditFailoverArbiterContext) (domain.Action, error) {
+func (s *Service) executeCreditSwitch(ctx context.Context, ownerID int64, c creditBlockedSession, chosen creditSwitchTarget, now time.Time, inputs *creditFailoverInputs, arbiterCtx creditFailoverArbiterContext) (domain.Action, error) {
+	targetInst, target := chosen.installation, chosen.model
 	paramsMap, note := s.buildCreditSwitchParams(ctx, c, targetInst, target, now)
 	var act domain.Action
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
@@ -524,7 +375,7 @@ func (s *Service) executeCreditSwitch(ctx context.Context, ownerID int64, c cred
 			handoffID = created.ID
 		}
 		paramsMap["handoff_id"] = handoffID
-		resolvedAcc := orchestrationapp.ResolveFailoverTargetAccount(*targetInst, target, inputs.accounts, inputs.quotas, arbiterCtx.activeByAccount, now)
+		resolvedAcc := orchestrationapp.ResolveFailoverTargetAccount(*targetInst, target, chosen.accounts, inputs.quotas, arbiterCtx.activeByAccount, now)
 		if resolvedAcc.Suspended != nil || resolvedAcc.OutOfCatalog != nil {
 			return domain.ErrConflict
 		}
@@ -559,6 +410,12 @@ func (s *Service) executeCreditSwitch(ctx context.Context, ownerID int64, c cred
 	if err != nil {
 		return domain.Action{}, err
 	}
+	s.logger.Info("credit failover: session switched",
+		slog.Int64("session_id", c.sess.SessionID),
+		slog.String("cause", string(c.cause)),
+		slog.String("judged_on", string(c.account.Basis)),
+		slog.Int64("action_id", act.ID),
+	)
 	return act, nil
 }
 

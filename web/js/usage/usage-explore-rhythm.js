@@ -21,14 +21,15 @@ import { t as tr } from '../i18n/i18n.js';
 import { h } from '../core/core.js';
 import {
   EXPLORE_GROUP_BYS,
-  EXPLORE_LEVELS,
   MEASURE_META,
   compareRowDisplayLabel,
   formatMeasureDisplay,
   formatMetricScalar,
   formatSliceSpan,
   formatStepDuration,
+  canFilterCompareRow,
   groupByLabel,
+  isCompareRowFiltered,
   measureFieldValue,
 } from './usage-explore-pure.js';
 import {
@@ -290,26 +291,6 @@ export function renderRhythmPanel({ rhythm, compare, metric, onSelectSlice, onCl
           class: tk.at < 0.05 ? 'is-start' : (tk.at > 0.95 ? 'is-end' : null),
           text: tk.label,
         })))));
-}
-
-/** @param {Apiv3UsageCompareRow} row @param {Apiv3UsageGroupBy} groupBy @param {ExploreFilterState} filter @returns {boolean} */
-function isCompareRowFiltered(row, groupBy, filter) {
-  if (groupBy === 'billing_tier') return filter.billingTier === row.key;
-  if (groupBy === 'level') return filter.level === row.key;
-  if (groupBy === 'tool') return filter.tool === row.key;
-  if (groupBy === 'project') return filter.project === row.key;
-  if (groupBy === 'account') return row.tool_account_id != null && filter.toolAccountId === row.tool_account_id;
-  return false;
-}
-
-/** @param {Apiv3UsageCompareRow} row @param {Apiv3UsageGroupBy} groupBy @returns {boolean} */
-function canFilterCompareRow(row, groupBy) {
-  if (row.key === 'unknown' || row.key === 'unassigned' || row.key === '?' || row.key === 'none') return false;
-  if (groupBy === 'billing_tier') return row.key === 'paid' || row.key === 'free' || row.key === 'local';
-  if (groupBy === 'level') return EXPLORE_LEVELS.includes(/** @type {import('../../../tests/front/types/api.generated.js').Apiv3CognitiveLevel} */ (row.key));
-  if (groupBy === 'tool' || groupBy === 'project') return true;
-  if (groupBy === 'account') return row.tool_account_id != null && row.tool_account_id > 0;
-  return false;
 }
 
 /**

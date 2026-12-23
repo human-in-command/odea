@@ -64,9 +64,7 @@ func (r *UIRepo) AddTeamMemberTx(ctx context.Context, actorUserID, teamID, targe
 		if tag.RowsAffected() > 0 {
 			uid := actorUserID
 			tid := teamID
-			if err := r.insertInvitationAuditLog(txCtx, now, &uid, "team.member.add", "team", &tid, map[string]any{
-				"login": exactLogin,
-			}); err != nil {
+			if err := r.insertInvitationAuditLog(txCtx, now, &uid, "team.member.add", "team", &tid, loginDetails{Login: exactLogin}); err != nil {
 				return fmt.Errorf("audit team.member.add: %w", err)
 			}
 		}
@@ -114,9 +112,7 @@ func (r *UIRepo) cascadeRemoveTeamMemberTx(ctx context.Context, p uiports.Remove
 	}
 	uid := p.ActorUserID
 	tid := p.TeamID
-	if err := r.insertInvitationAuditLog(ctx, p.Now, &uid, "team.member.remove", "team", &tid, map[string]any{
-		"login": p.TargetLogin, "threads": threadsLeft,
-	}); err != nil {
+	if err := r.insertInvitationAuditLog(ctx, p.Now, &uid, "team.member.remove", "team", &tid, teamMemberRemoveDetails{Login: p.TargetLogin, Threads: threadsLeft}); err != nil {
 		return nil, fmt.Errorf("audit team.member.remove: %w", err)
 	}
 	return threadsLeft, nil
@@ -225,9 +221,7 @@ func (r *UIRepo) cascadeOrgDepartureTx(ctx context.Context, p uiports.OrgDepartu
 	}
 	uid := p.ActorUserID
 	oid := p.OrgID
-	if err := r.insertInvitationAuditLog(ctx, p.Now, &uid, action, "organization", &oid, map[string]any{
-		"login": p.TargetLogin, "role": p.TargetRole, "threads": threadsLeft,
-	}); err != nil {
+	if err := r.insertInvitationAuditLog(ctx, p.Now, &uid, action, "organization", &oid, organizationMemberDetails{Login: p.TargetLogin, Role: p.TargetRole, Threads: threadsLeft}); err != nil {
 		return nil, fmt.Errorf("audit %s: %w", action, err)
 	}
 	return threadsLeft, nil
@@ -321,9 +315,7 @@ func (r *UIRepo) SetOrgAccountStateTx(ctx context.Context, p uiports.SetOrgAccou
 		}
 		uid := p.ActorUserID
 		tid := p.TargetUserID
-		if err := r.insertInvitationAuditLog(txCtx, p.Now, &uid, action, "user", &tid, map[string]any{
-			"login": p.TargetLogin, "organization_id": p.OrgID,
-		}); err != nil {
+		if err := r.insertInvitationAuditLog(txCtx, p.Now, &uid, action, "user", &tid, userOrganizationDetails{Login: p.TargetLogin, OrganizationID: p.OrgID}); err != nil {
 			return fmt.Errorf("audit %s: %w", action, err)
 		}
 		return nil
@@ -349,9 +341,7 @@ func (r *UIRepo) auditRevokedAvailabilitiesTx(ctx context.Context, now time.Time
 	uid := byUserID
 	for _, item := range revs {
 		id := item.id
-		if err := r.insertInvitationAuditLog(ctx, now, &uid, "availability.revoke", "availability", &id, map[string]any{
-			"agent_id": item.agentID, "team_id": item.teamID,
-		}); err != nil {
+		if err := r.insertInvitationAuditLog(ctx, now, &uid, "availability.revoke", "availability", &id, availabilityMemberDetails{AgentID: item.agentID, TeamID: item.teamID}); err != nil {
 			return fmt.Errorf("audit availability.revoke: %w", err)
 		}
 	}

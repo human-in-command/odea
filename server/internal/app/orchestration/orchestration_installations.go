@@ -388,11 +388,12 @@ func (s *Service) UpsertConnectorQuotas(ctx context.Context, actor domain.Actor,
 	now := s.clock.Now().UTC()
 	existingQuotas, _ := s.stores.Quotas.ListQuotasByOwner(ctx, actor.UserID)
 	out := make([]domain.QuotaWindow, 0, len(items))
+	lifted := false
 
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		for _, item := range items {
 			prov := strings.ToLower(strings.TrimSpace(item.Provider))
-			win := domain.NormalizeQuotaWindow(item.WindowName)
+			win := domain.ConnectorQuotaWindow(item.WindowName)
 			if prov == "" || win == "" {
 				return domain.InvalidInput(
 					apiv3.CodeInvalidField,
@@ -423,6 +424,13 @@ func (s *Service) UpsertConnectorQuotas(ctx context.Context, actor domain.Actor,
 			if item.MeasuredAt != nil && !item.MeasuredAt.IsZero() {
 				measuredAt = item.MeasuredAt.UTC()
 			}
+			if item.Utilization != nil {
+				_, done, err := s.liftSharedRefusals(txCtx, actor, acc, measuredAt, now)
+				if err != nil {
+					return err
+				}
+				lifted = lifted || done
+			}
 			saved, err := s.stores.Quotas.UpsertQuota(txCtx, actor.UserID, domain.QuotaWindow{
 				ToolAccountID: acc.ID,
 				Scope:         strings.ToLower(strings.TrimSpace(item.Scope)),
@@ -444,7 +452,11 @@ func (s *Service) UpsertConnectorQuotas(ctx context.Context, actor domain.Actor,
 	if err != nil {
 		return nil, err
 	}
-	s.maybeWakeCreditResumed(ctx, actor.UserID, existingQuotas, out, now)
+	if lifted {
+		s.wakeCreditResumed(ctx, actor.UserID, now)
+	} else {
+		s.maybeWakeCreditResumed(ctx, actor.UserID, existingQuotas, out, now)
+	}
 	return out, nil
 }
 
@@ -459,6 +471,7 @@ func (s *Service) ReportOutOfCredit(ctx context.Context, actor domain.Actor, in 
 			"Authenticate with a machine X-Odea-Token.",
 		)
 	}
+	in.Window = domain.ConnectorQuotaWindow(in.Window)
 	now := s.clock.Now().UTC()
 	rec, err := s.recordOutOfCredit(ctx, actor, in, now, nil)
 	if err != nil {
@@ -512,11 +525,13 @@ func (s *Service) outOfCreditProvider(ctx context.Context, actor domain.Actor, i
 
 type recordedOutOfCredit struct{ provider, scope, window string }
 
-// reportGuard says, inside the transaction, whether a late report still holds.
-type reportGuard func(txCtx context.Context, acc domain.ToolAccount, scope, window string) (bool, error)
+// reportGuard says, inside the transaction, whether a late report still holds
+// on one of the accounts it may concern; shared when there are several.
+type reportGuard func(txCtx context.Context, acc domain.ToolAccount, shared bool, scope, window string) (bool, error)
 
 // recordOutOfCredit writes the report received at receivedAt on the account it
-// concerns; holds is nil when the report has just arrived.
+// concerns, or on each account it may concern when nothing says which; holds is nil
+// when the report has just arrived.
 func (s *Service) recordOutOfCredit(ctx context.Context, actor domain.Actor, in OutOfCreditInput, receivedAt time.Time, holds reportGuard) (recordedOutOfCredit, error) {
 	var rec recordedOutOfCredit
 	prov, err := s.outOfCreditProvider(ctx, actor, in)
@@ -531,7 +546,7 @@ func (s *Service) recordOutOfCredit(ctx context.Context, actor domain.Actor, in 
 			apiv3.FieldProblem{Name: "provider", Problem: "required"},
 		)
 	}
-	win := domain.NormalizeQuotaWindow(in.Window)
+	win := in.Window
 	if win == "" {
 		win = "5h"
 	}
@@ -545,33 +560,34 @@ func (s *Service) recordOutOfCredit(ctx context.Context, actor domain.Actor, in 
 		reliability = domain.QuotaReliabilityOfficial
 	}
 	return rec, s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		acc, err := s.resolveOutOfCreditToolAccount(txCtx, actor, prov, in.Tool)
+		concerned, err := s.outOfCreditAccounts(txCtx, actor, prov, in)
 		if err != nil {
 			return err
 		}
-		if holds != nil {
-			if ok, err := holds(txCtx, acc, rec.scope, rec.window); err != nil || !ok {
+		for _, acc := range concerned.accounts {
+			if holds != nil {
+				if ok, err := holds(txCtx, acc, concerned.shared, rec.scope, rec.window); err != nil {
+					return err
+				} else if !ok {
+					continue
+				}
+			}
+			if err := s.recordRefusalOnAccount(txCtx, actor, acc, concerned.shared, domain.QuotaWindow{
+				ToolAccountID: acc.ID,
+				Scope:         rec.scope,
+				WindowName:    rec.window,
+				Utilization:   &wall,
+				ResetsAt:      &resetsAt,
+				MeasuredAt:    receivedAt,
+				Source:        domain.QuotaSourceOutOfCredit,
+				Reliability:   reliability,
+				Machine:       actor.MachineName,
+				Unattributed:  concerned.shared,
+			}, in.Detail, stated); err != nil {
 				return err
 			}
 		}
-		if _, err = s.stores.Quotas.UpsertQuota(txCtx, actor.UserID, domain.QuotaWindow{
-			ToolAccountID: acc.ID,
-			Scope:         rec.scope,
-			WindowName:    rec.window,
-			Utilization:   &wall,
-			ResetsAt:      &resetsAt,
-			MeasuredAt:    receivedAt,
-			Source:        domain.QuotaSourceOutOfCredit,
-			Reliability:   reliability,
-			Machine:       actor.MachineName,
-		}); err != nil {
-			return err
-		}
-		// A pause written since the report is newer than it.
-		if prev := domain.ReadAccountBackoff(acc.Capabilities); prev != nil && prev.At.After(receivedAt) {
-			return nil
-		}
-		return s.recordFreeAccountBackoffInTx(txCtx, acc, in.Detail, stated, receivedAt)
+		return nil
 	})
 }
 

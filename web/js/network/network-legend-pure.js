@@ -9,17 +9,17 @@
  */
 
 /**
- * @typedef {{ city?: boolean, g5?: boolean }} RenderingFlags
+ * @typedef {{ city?: boolean, g5?: boolean, forest?: boolean }} RenderingFlags
  */
 
 /**
  * The text key of the thread line of the legend, or null when the rendering shows no thread
- * line (without the g5 layout).
+ * line: without the g5 layout, and in the forest, which draws no thread yet.
  * @param {RenderingFlags} rendering the flags of the rendering in use
  * @returns {string | null}
  */
 export function threadsLegendKey(rendering) {
-  if (!rendering.g5) return null;
+  if (!rendering.g5 || rendering.forest) return null;
   return rendering.city ? 'net.lg_g5_city' : 'net.lg_g5';
 }
 

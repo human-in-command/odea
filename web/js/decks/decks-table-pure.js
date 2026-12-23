@@ -100,17 +100,38 @@ export function tableSegments(shown, groups) {
 const plain = (text) => textPreview({ id: 0, content: text }).excerpt;
 
 /**
- * What a row says of its panel: its title and its first line.
+ * The rank of each untitled diagram in the whole deck, counted from 1 in deck order. Read on
+ * all the blocks, not on a filtered view, so a diagram keeps its rank whatever is shown.
+ * @param {readonly DeckBlock[] | null | undefined} blocks
+ * @returns {Map<number, number>}
+ */
+export function diagramRanks(blocks) {
+  /** @type {Map<number, number>} */
+  const out = new Map();
+  for (const b of blocks || []) {
+    if (isUntitledDiagram(b)) out.set(b.id, out.size + 1);
+  }
+  return out;
+}
+
+/**
+ * What a row says of its panel: its title and its first line. An untitled diagram says its
+ * caption when it has one, else its rank in the deck ({@link diagramRanks}).
  * @param {DeckBlock} b
+ * @param {number} [rank] the diagram's rank in the deck, when it is an untitled diagram
  * @returns {{ title: string, line: string }}
  */
-export function rowText(b) {
+export function rowText(b, rank) {
   if (b.type === 'attachment') {
     const name = b.caption || (b.attachment && b.attachment.name) || `#${b.id}`;
     return { title: String(name), line: '' };
   }
   const l = lines(b).filter((x) => x.trim());
-  if (isUntitledDiagram(b)) return { title: tp('te.diagram'), line: '' };
+  if (isUntitledDiagram(b)) {
+    const caption = String(/** @type {{ caption?: unknown }} */ (b).caption || '').trim();
+    if (caption) return { title: caption, line: '' };
+    return { title: rank ? tp('te.diagram_n', { n: rank }) : tp('te.diagram'), line: '' };
+  }
   const title = cardTitle(b);
   if (title) return { title, line: plain(l[1] || '') };
   return { title: plain(l[0] || '') || `#${b.id}`, line: plain(l[1] || '') };

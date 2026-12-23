@@ -23,7 +23,7 @@ const legacyAncestorTeamsSQL = `
 		JOIN LATERAL (
 			SELECT act.requester_session_id AS parent_id
 			FROM actions act
-			WHERE act.type IN ('odea/host.session.spawn', 'launch', 'spawn')
+			WHERE act.type = 'odea/host.session.spawn'
 			  AND act.state IN ('requested', 'in_progress', 'done')
 			  AND act.requester_session_id IS NOT NULL
 			  AND (
@@ -97,12 +97,12 @@ func TestSessionAncestorTeamsMatchLegacyWalk(t *testing.T) {
 	// action result <- spawned by s1 (idx 0), recorded by target_session_id.
 	exec(`UPDATE sessions SET relaunch_of = $2 WHERE id = $1`, s[3], s[2])
 	exec(`INSERT INTO actions (type, target_session_id, requester_kind, requester_session_id, requester_handle, depth, state)
-	      VALUES ('spawn', $1, 'agent', $2, 'a@m', 1, 'done')`, s[1], s[0])
+	      VALUES ('odea/host.session.spawn', $1, 'agent', $2, 'a@m', 1, 'done')`, s[1], s[0])
 	exec(`INSERT INTO actions (type, target_session_id, requester_kind, requester_session_id, requester_handle, depth, state, result)
-	      VALUES ('launch', $1, 'agent', $2, 'a@m', 1, 'done', jsonb_build_object('session_id', $3::bigint))`, s[0], s[1], s[2])
+	      VALUES ('odea/host.session.spawn', $1, 'agent', $2, 'a@m', 1, 'done', jsonb_build_object('session_id', $3::bigint))`, s[0], s[1], s[2])
 	// A result without a numeric session id must be ignored, not raise.
 	exec(`INSERT INTO actions (type, target_session_id, requester_kind, requester_session_id, requester_handle, depth, state, result)
-	      VALUES ('launch', $1, 'agent', $2, 'a@m', 1, 'done', '{"session_id": "not-a-number"}'::jsonb)`, s[0], s[1])
+	      VALUES ('odea/host.session.spawn', $1, 'agent', $2, 'a@m', 1, 'done', '{"session_id": "not-a-number"}'::jsonb)`, s[0], s[1])
 	// A cycle: s5 (idx 4) and s6 (idx 5) are relaunches of each other.
 	exec(`UPDATE sessions SET relaunch_of = $2 WHERE id = $1`, s[4], s[5])
 	exec(`UPDATE sessions SET relaunch_of = $2 WHERE id = $1`, s[5], s[4])
@@ -177,7 +177,7 @@ func TestSessionAncestorTeamsMatchLegacyWalk(t *testing.T) {
 	if _, err := tx.Exec(ctx, `DROP INDEX ix_actions_state`); err != nil {
 		t.Fatalf("drop: %v", err)
 	}
-	rows, err := tx.Query(ctx, `EXPLAIN `+postgres.SessionAncestorTeamsSQL, []int64{s[3]})
+	rows, err := tx.Query(ctx, `EXPLAIN `+postgres.SessionAncestorTeamsSQL, []int64{s[3]}, "odea/host.session.spawn")
 	if err != nil {
 		t.Fatalf("explain: %v", err)
 	}

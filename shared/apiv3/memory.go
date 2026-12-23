@@ -145,6 +145,15 @@ type MemorySearchResult struct {
 	Author        string           `json:"author,omitempty"`
 	Excerpt       string           `json:"excerpt"`
 	Open          string           `json:"open"`
+	// The fields below belong to a decision result only, and are omitted for
+	// the others. Question is absent for a register entry; Answer is the chosen
+	// options, one per line, or the entry's text; AnswerText is the words the
+	// person wrote; Automatic is true when Odea sent the answer. Each text is
+	// cut to its limit with an ellipsis.
+	Question   string `json:"question,omitempty"`
+	Answer     string `json:"answer,omitempty"`
+	AnswerText string `json:"answer_text,omitempty"`
+	Automatic  bool   `json:"automatic,omitempty"`
 }
 
 // MemoryJoinableThread is a thread the caller may join where the search found

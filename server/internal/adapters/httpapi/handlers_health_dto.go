@@ -195,9 +195,13 @@ func (rt *Router) registerRoutes() {
 	if rt.deps.UI != nil {
 		listSessionProjectRows = rt.listSessionProjectRowsForSession
 	}
-	var getOwnerCreditStates func(ctx context.Context, ownerUserID int64, inputs []sessionhttp.DeliverySessionCreditInput, instProvByMachineTool map[int64]map[string]string) (map[int64]domain.DeliverySessionState, error)
+	var getOwnerCreditStates func(ctx context.Context, ownerUserID int64, inputs []sessionhttp.DeliverySessionCreditInput, installations []domain.Installation) (map[int64]domain.DeliverySessionState, error)
 	if rt.deps.Orchestration != nil {
 		getOwnerCreditStates = rt.getOwnerCreditStates
+	}
+	var authorizeThreadRead func(ctx context.Context, actor domain.Actor, threadID int64) error
+	if rt.deps.Messaging != nil {
+		authorizeThreadRead = rt.deps.Messaging.AuthorizeThreadRead
 	}
 	// Before the session routes: session welcome/served-welcome use orchestrationHandler callbacks.
 	rt.registerOrchestrationRoutes()
@@ -218,6 +222,7 @@ func (rt *Router) registerRoutes() {
 		LoadProjectIndex:                  rt.loadProjectIndex,
 		LoadSessionSpaces:                 rt.loadSessionSpaces,
 		ListSessionProjectRows:            listSessionProjectRows,
+		AuthorizeThreadRead:               authorizeThreadRead,
 		FilterReadableThreadIDs:           filterReadable,
 		CanSpawnToolOnMachine:             rt.canSpawnToolOnMachine,
 		VisibleWorkingThreads:             rt.messagingHandler.VisibleWorkingThreadsJSON,
@@ -473,7 +478,7 @@ func (rt *Router) getOwnerCreditStates(
 	ctx context.Context,
 	ownerUserID int64,
 	inputs []sessionhttp.DeliverySessionCreditInput,
-	instProvByMachineTool map[int64]map[string]string,
+	installations []domain.Installation,
 ) (map[int64]domain.DeliverySessionState, error) {
 	converted := make([]orchestrationports.DeliverySessionCreditInput, len(inputs))
 	for i, in := range inputs {
@@ -483,10 +488,11 @@ func (rt *Router) getOwnerCreditStates(
 			Adapter:        in.Adapter,
 			AgentType:      in.AgentType,
 			Model:          in.Model,
-			LinkedProvider: in.LinkedProvider,
+			ToolAccountID:  in.ToolAccountID,
+			InstallationID: in.InstallationID,
 		}
 	}
-	return rt.deps.Orchestration.GetOwnerCreditAndSuspensionStates(ctx, ownerUserID, converted, instProvByMachineTool)
+	return rt.deps.Orchestration.GetOwnerCreditAndSuspensionStates(ctx, ownerUserID, converted, installations)
 }
 
 func (rt *Router) resolveSessionPathID(ctx context.Context, actor domain.Actor, raw string) (int64, error) {

@@ -491,7 +491,7 @@ func TestWorkflowsAndBrainPG17(t *testing.T) {
 		// 1. Historical pre-Go done spawn: target_session_id IS NULL, result->>'session_id' points to endedChild.
 		if err := pool.QueryRow(ctx, `
 			INSERT INTO actions (type, target_installation_id, requester_kind, requester_session_id, requester_handle, depth, state, parameters, result, requested_at, finished_at)
-			VALUES ('launch', $1, 'agent', $2, 'worker-a@host-a', 1, 'done', '{"role":"old ended child"}'::jsonb, $3::jsonb, $4, $4)
+			VALUES ('odea/host.session.spawn', $1, 'agent', $2, 'worker-a@host-a', 1, 'done', '{"role":"old ended child"}'::jsonb, $3::jsonb, $4, $4)
 			RETURNING id
 		`, instAID, sessA.ID, fmt.Sprintf(`{"session_id":%d}`, endedChild.ID), now.Add(-3*time.Hour)).Scan(&oldEndedLegacyActID); err != nil {
 			t.Fatalf("insert oldEndedLegacyActID: %v", err)

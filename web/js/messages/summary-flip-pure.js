@@ -38,21 +38,21 @@ export const SUMMARY_FLIP_MAX_STORED = 500;
  * @property {string} [kind]
  * @property {boolean} [deleted]
  * @property {boolean} [hidden]
- * @property {boolean} [secret]
+ * @property {unknown} [secret]
  * @property {boolean} [_local]
  * @property {boolean} [for_human]
- * @property {string} [removed_at]
+ * @property {string | null} [removed_at]
  * @property {({agent_type?: string}|null)} [author]
  * @property {unknown} [request]
  * @property {unknown[]} [options]
  * @property {(Array<string|FlipRecipient>|null)} [recipients]
  * @property {(Array<string|FlipRecipient>|null)} [to]
- * @property {string} [summary]
+ * @property {string | null} [summary]
  * @property {string} [content]
  *
  * @typedef {object} FlipViewer
- * @property {(string|number)} [id]
- * @property {string} [login]
+ * @property {(string|number|null)} [id]
+ * @property {string|null} [login]
  *
  * @typedef {object} FlipEligibilityOpts
  * @property {(FlipViewer|null)} [viewer]

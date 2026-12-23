@@ -14,7 +14,7 @@ import (
 type stubUILaunchRepo struct {
 	choices       []uiports.LaunchInventoryChoice
 	choicesErr    error
-	suspended     map[string]bool
+	accounts      []domain.ToolAccount
 	suspendedErr  error
 	installations []uiports.LaunchInstallationRow
 	installErr    error
@@ -26,8 +26,8 @@ func (s *stubUILaunchRepo) ListLaunchInventoryChoices(context.Context, int64) ([
 	return s.choices, s.choicesErr
 }
 
-func (s *stubUILaunchRepo) ListSuspendedProviders(context.Context, int64) (map[string]bool, error) {
-	return s.suspended, s.suspendedErr
+func (s *stubUILaunchRepo) ListSuspensionMarks(context.Context, int64) ([]domain.ToolAccount, error) {
+	return s.accounts, s.suspendedErr
 }
 
 func (s *stubUILaunchRepo) ListLaunchInstallations(context.Context, int64) ([]uiports.LaunchInstallationRow, error) {
@@ -60,10 +60,12 @@ func TestGetLaunchOffersSnapshotFiltersSuspendedProviders(t *testing.T) {
 	v1 := "1.0.0"
 	v2 := "2.0.0"
 	v3 := "3.0.0"
+	custom, openai := int64(2), int64(3)
 	repo := &stubUILaunchRepo{
-		suspended: map[string]bool{
-			"anthropic": true,
-			"custom":    true,
+		accounts: []domain.ToolAccount{
+			{ID: 1, Provider: "anthropic", Suspended: true},
+			{ID: custom, Provider: "custom", Suspended: true},
+			{ID: openai, Provider: "openai"},
 		},
 		installations: []uiports.LaunchInstallationRow{
 			{
@@ -71,12 +73,12 @@ func TestGetLaunchOffersSnapshotFiltersSuspendedProviders(t *testing.T) {
 				Version:      &v1,
 			},
 			{
-				Installation:    domain.Installation{ID: 2, MachineID: 10, MachineName: "host-a", Tool: "codex"},
+				Installation:    domain.Installation{ID: 2, MachineID: 10, MachineName: "host-a", Tool: "codex", ToolAccountID: &custom},
 				Version:         &v2,
 				AccountProvider: "custom",
 			},
 			{
-				Installation:    domain.Installation{ID: 3, MachineID: 11, MachineName: "host-b", Tool: "codex"},
+				Installation:    domain.Installation{ID: 3, MachineID: 11, MachineName: "host-b", Tool: "codex", ToolAccountID: &openai},
 				Version:         &v3,
 				AccountProvider: "openai",
 			},
@@ -138,4 +140,44 @@ func TestGetLaunchOffersSnapshotBestEffortChoicesAndErrorPropagation(t *testing.
 			t.Fatal("expected error when installations query fails")
 		}
 	})
+}
+
+// Two accounts of one provider: suspending one leaves the offers of the other.
+func TestGetLaunchOffersSnapshotFiltersByAccount(t *testing.T) {
+	t.Parallel()
+	a, b := int64(1), int64(2)
+	repo := &stubUILaunchRepo{
+		accounts: []domain.ToolAccount{
+			{ID: a, Provider: "openrouter", Suspended: true},
+			{ID: b, Provider: "openrouter", Resumed: true},
+		},
+		installations: []uiports.LaunchInstallationRow{
+			{Installation: domain.Installation{ID: 1, MachineID: 10, Tool: "dsh", ToolAccountID: &a}},
+			{Installation: domain.Installation{ID: 2, MachineID: 10, Tool: "pi", ToolAccountID: &b}},
+			{Installation: domain.Installation{ID: 3, MachineID: 10, Tool: "opencode", ToolAccountID: &a, Accounts: []domain.InstallationAccount{
+				{ToolAccountID: a, Provider: "openrouter"}, {ToolAccountID: b, Provider: "openrouter"},
+			}}},
+		},
+	}
+	offered := func() map[int64]int {
+		svc := NewService(Stores{Launch: repo}, ports.NewFakeClock(time.Date(2026, 12, 23, 7, 0, 0, 0, time.UTC)), "test")
+		snap, err := svc.GetLaunchOffersSnapshot(context.Background(), 1)
+		if err != nil {
+			t.Fatalf("GetLaunchOffersSnapshot: %v", err)
+		}
+		out := make(map[int64]int)
+		for _, o := range snap.Offers {
+			out[o.Installation.ID] = len(o.Installation.Accounts)
+		}
+		return out
+	}
+	got := offered()
+	if _, ok := got[2]; len(got) != 2 || !ok || got[3] != 1 {
+		t.Fatalf("offers (installation: linked accounts) = %v, want 2 and 3 with one account", got)
+	}
+	// An account without a mark follows its provider.
+	repo.accounts[1].Resumed = false
+	if got := offered(); len(got) != 0 {
+		t.Fatalf("offers = %v, want none", got)
+	}
 }

@@ -21,7 +21,7 @@ func (r goldenLaunchRepo) ListLaunchInventoryChoices(context.Context, int64) ([]
 	return nil, nil
 }
 
-func (r goldenLaunchRepo) ListSuspendedProviders(context.Context, int64) (map[string]bool, error) {
+func (r goldenLaunchRepo) ListSuspensionMarks(context.Context, int64) ([]domain.ToolAccount, error) {
 	return nil, nil
 }
 

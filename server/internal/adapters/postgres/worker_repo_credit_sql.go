@@ -6,8 +6,9 @@ package postgres
 // listOpenCreditSessionsSQL gathers, for one owner, every open non-human session
 // with its credit-switch lineage, handoff and termination state, message waits
 // and launch origin. $2 is the chain-alive cutoff (now minus
-// domain.ChainAliveMaxAge); the first-turn-over fragment is shared with
-// FindAliveChainLaunch (firstTurnOverSQL).
+// domain.ChainAliveMaxAge), $3 and $4 the spawn and terminate action types;
+// the first-turn-over fragment is shared with FindAliveChainLaunch
+// (firstTurnOverSQL).
 const listOpenCreditSessionsSQL = `
 
 		WITH RECURSIVE switched AS (
@@ -22,7 +23,7 @@ const listOpenCreditSessionsSQL = `
 		    WHERE h.successor_session_id IS NOT NULL
 		)
 		SELECT s.id, a.id, a.name, a.agent_type, m.id, m.name, m.owner_user_id,
-		       s.code, COALESCE(s.role, ''), s.adapter, s.tool_account_id, COALESCE(s.model, ''), COALESCE(s.reasoning, ''),
+		       s.code, COALESCE(s.role, ''), s.adapter, s.tool_account_id, s.installation_id, COALESCE(s.model, ''), COALESCE(s.reasoning, ''),
 		       COALESCE(a.repo, ''), COALESCE(s.cwd, ''), COALESCE(s.session_key, ''),
 		       s.started_at,
 		       own.at, waiting.since, waiting.thread_ids,
@@ -35,7 +36,7 @@ const listOpenCreditSessionsSQL = `
 		       EXISTS (
 		           SELECT 1 FROM actions ta
 		           WHERE ta.target_session_id = s.id
-		             AND ta.type IN ('odea/session.terminate', 'terminate')
+		             AND ta.type = $4
 		             AND ta.state IN ('requested', 'in_progress')
 		       ),
 		       (SELECT COUNT(*)::int FROM handoffs ha
@@ -61,15 +62,15 @@ const listOpenCreditSessionsSQL = `
 		       EXISTS (
 		           SELECT 1 FROM actions la
 		           WHERE la.target_session_id = s.id
-		             AND la.type IN ('odea/host.session.spawn', 'launch')
+		             AND la.type = $3
 		       ),
 		       (SELECT la.origin_thread_id FROM actions la
 		        WHERE la.target_session_id = s.id
-		          AND la.type IN ('odea/host.session.spawn', 'launch')
+		          AND la.type = $3
 		        ORDER BY la.id DESC LIMIT 1),
 		       COALESCE((SELECT la.parameters->>'brief' FROM actions la
 		        WHERE la.target_session_id = s.id
-		          AND la.type IN ('odea/host.session.spawn', 'launch')
+		          AND la.type = $3
 		        ORDER BY la.id DESC LIMIT 1), ''),
 		       NOT ` +
 	firstTurnOverSQL +
@@ -77,7 +78,7 @@ const listOpenCreditSessionsSQL = `
 		       EXISTS (
 		           SELECT 1 FROM actions la
 		           WHERE la.target_session_id = s.id
-		             AND la.type IN ('odea/host.session.spawn', 'launch')
+		             AND la.type = $3
 		             AND la.parameters->>'choice' = 'odea'
 		             AND (
 		                 (la.state IN ('requested', 'in_progress') AND la.requested_at > $2)
@@ -105,10 +106,10 @@ const listOpenCreditSessionsSQL = `
 		       COALESCE(
 		         (SELECT la.parameters FROM actions la
 		          WHERE la.id = s.spawn_action_id
-		            AND la.type IN ('odea/host.session.spawn', 'launch', 'spawn')),
+		            AND la.type = $3),
 		         (SELECT la.parameters FROM actions la
 		          WHERE s.spawn_action_id IS NULL AND la.target_session_id = s.id
-		            AND la.type IN ('odea/host.session.spawn', 'launch', 'spawn')
+		            AND la.type = $3
 		          ORDER BY la.id DESC LIMIT 1))
 		FROM sessions s
 		JOIN agents a ON a.id = s.agent_id

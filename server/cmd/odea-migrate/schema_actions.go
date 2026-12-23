@@ -6,7 +6,7 @@ import (
 
 // actionsTables lists the tables actions through wakeups.
 func actionsTables() []tableSpec {
-	return []tableSpec{
+	tables := []tableSpec{
 		// =====================================================================
 		// AGGREGATE 3 (PART B) & AGGREGATE 6: ACTIONS, HANDOFFS & WAKEUPS
 		// =====================================================================
@@ -96,6 +96,8 @@ func actionsTables() []tableSpec {
 			},
 		},
 	}
+	tables[0].postRow = renameFormerActionTypes(tables[0].columns)
+	return tables
 }
 
 // gatewaysTables lists the tables gateways through announcement_takes.

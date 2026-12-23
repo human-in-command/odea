@@ -99,7 +99,7 @@ func QuotaWindow(rateLimited bool, errMessage string, now time.Time) (window str
 	}
 	switch {
 	case contract.HasSharedFailureSign(contract.MarkWindowDay, errMessage):
-		return "jour", NextUTCMidnight(now), true
+		return "day", NextUTCMidnight(now), true
 	case contract.HasSharedFailureSign(contract.MarkWindowCycle, errMessage):
 		return "cycle", NextUTCMidnight(now), true
 	default:

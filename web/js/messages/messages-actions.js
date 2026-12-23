@@ -20,17 +20,10 @@ import { openPalette } from './reactions.js';
 import { canReact } from './reactions-pure.js';
 
 /**
- * A message as the actions read it: its id, its thread and its state.
- * @typedef {{
- *   handle?: string, agent_type?: string, session_code?: string, repo?: string
- * }} MessageAuthor
- *
- * @typedef {{
- *   id: number, thread_id: number, kind?: string, deleted?: boolean, hidden?: boolean,
- *   _local?: boolean, secret?: boolean, removed_at?: string, removal_reason?: string,
- *   content?: string, author?: MessageAuthor | null, attachment?: unknown,
- *   hidden_at?: string, hidden_by?: unknown, reply_to?: unknown, summary?: string,
- *   reactions?: import('./reactions-pure.js').ReactionPill[], [key: string]: unknown
+ * A message as the actions read it: a thread line of the page (the contract's shape, see
+ * `ThreadLine`), plus the local fields of a message not yet sent.
+ * @typedef {import('../events/events-shared-pure.js').ThreadLine & {
+ *   _local?: boolean, _localState?: string, viewed_doc?: number, removal_reason?: string
  * }} Msg
  */
 
@@ -49,7 +42,7 @@ import { canReact } from './reactions-pure.js';
  *   msgHead: (m: Msg) => HTMLElement,
  *   replyLine: (m: Msg, byId: Map<number, Msg>) => HTMLElement,
  *   refNodes: (text: string) => unknown,
- *   renderMessageEl: (m: Msg, byId: Map<number, Msg>, x?: unknown, o?: object) => HTMLElement,
+ *   renderMessageEl: (m: Msg, byId: Map<number, Msg>, group?: Msg[] | null, withdrawal?: { depliee?: boolean, qui?: string | null, raison?: string | null } | null) => HTMLElement,
  *   renderElementsOf: (list: Msg[], byId: Map<number, Msg>) => Node[],
  *   renderLazyBlocks: (el: Element) => void
  * }} ActionsDeps
@@ -65,6 +58,8 @@ import { canReact } from './reactions-pure.js';
  */
 
 const HIDDEN_Q = 'odea.questionsRetireesMasquees';
+
+/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3MessageHiddenResponse} Apiv3MessageHiddenResponse */
 
 /** @returns {number[]} */
 function hiddenQuestions() {
@@ -191,7 +186,7 @@ export function createMessageActions(deps) {
     triggerQuickReply: (/** @type {Msg} */ m) => triggerQuickReply(m),
     quickReplyButton: (/** @type {Msg} */ m) => quickReplyButton(A, m),
     locallyHiddenQuestion: (/** @type {Msg} */ m) => hiddenQuestions().includes(m.id),
-    retreatCardEl: (/** @type {Msg} */ m, /** @type {Map<number, Msg>} */ byId, /** @type {{ qui?: string, raison?: string } | null | undefined} */ withdrawal,
+    retreatCardEl: (/** @type {Msg} */ m, /** @type {Map<number, Msg>} */ byId, /** @type {{ qui?: string | null, raison?: string | null } | null | undefined} */ withdrawal,
       /** @type {{ cls: string, style?: string, av: unknown }} */ { cls, style, av }) =>
       retreatCardEl(A, m, byId, withdrawal, { cls, style, av }),
     hiddenQuestionLine: (/** @type {Msg} */ m) => hiddenQuestionLine(A, m),
@@ -302,7 +297,7 @@ function hiddenQuestionLine(A, m) {
  * The zone under a withdrawn question: who withdrew it, when, why, and the two links.
  * @param {ActionsState} A
  * @param {Msg} m
- * @param {{ qui?: string, raison?: string } | null | undefined} withdrawal
+ * @param {{ qui?: string | null, raison?: string | null } | null | undefined} withdrawal
  * @returns {HTMLElement}
  */
 function withdrawalZoneEl(A, m, withdrawal) {
@@ -340,7 +335,7 @@ function withdrawalZoneEl(A, m, withdrawal) {
  * @param {ActionsState} A
  * @param {Msg} m
  * @param {Map<number, Msg>} byId
- * @param {{ qui?: string, raison?: string } | null | undefined} withdrawal
+ * @param {{ qui?: string | null, raison?: string | null } | null | undefined} withdrawal
  * @param {{ cls: string, style?: string, av: unknown }} parts
  * @returns {HTMLElement}
  */
@@ -375,6 +370,10 @@ function deleteControl(A, m) {
     btnOk.disabled = true;
     try {
       const q = cause.value.trim() ? `?reason=${encodeURIComponent(cause.value.trim())}` : '';
+      // The DELETE route is the hide route (HandleDeleteOrHideMessage): it answers a partial
+      // hidden-response, which deleteControl shows on its own, while hide() merges it into the
+      // message. The generated type describes the partial answer, not the message stored here:
+      // left untyped until that route's answer is settled.
       const out = await api('DELETE', `/api/v3/threads/${m.thread_id}/messages/${m.id}${q}`);
       const msgsById = A.deps.getMsgsById();
       msgsById.set(out.id, out);
@@ -429,6 +428,7 @@ function sayRefusal(m, e) {
  */
 async function hide(A, m, yes) {
   try {
+    /** @type {Apiv3MessageHiddenResponse} */
     const out = await api('POST', hidePath(m.thread_id, m.id, yes));
     if (yes) A.hereHidden.add(m.id); else A.hereHidden.delete(m.id);
     replaceMessage(A, { ...m, ...out, thread_id: m.thread_id });

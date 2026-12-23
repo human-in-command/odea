@@ -5,8 +5,11 @@
  *
  * Sub-modules:
  *  - `for-you-shared.js`: shared state, drafts, badges, icons, titles, and formatters
- *  - `for-you-questions.js`: question forms (`ptQuestion`), `ptPost`, and thread cards
+ *  - `for-you-questions.js`: question forms (`ptQuestion`)
+ *  - `for-you-threads.js`: the "Your threads" cards
+ *  - `for-you-post.js`: posting a message (`ptPost`)
  *  - `for-you-stack.js`: decision card pile, option selection, pills, and phone swipe
+ *  - `for-you-deck.js`: the card of a deck of the pile
  *  - `for-you-ops.js`: silent sessions, compactions, permissions, disconnects, decks, handoffs
  *  - `for-you-governance.js`: project alerts, security/access alerts, repo/invite/gateway approvals
  *  - `for-you-alerts.js`: browser notifications and the alert pills of the header
@@ -24,7 +27,8 @@ import { contextAlerts } from '../sessions/sessions-pure.js';
 import { rememberRefs } from '../messages/messages.js';
 import { tp } from '../i18n/i18n-pure.js';
 import {
-  remainderSummary, forYouBadgeCount, newQuestionsToNotify,
+  remainderSummary, forYouBadgeCount, newQuestionsToNotify, referenceTexts, followedThread,
+  screenData, waitingCounts,
 } from './for-you-pure.js';
 import { t } from '../i18n/i18n.js';
 import { currentSpaces } from '../core/context-filter.js';
@@ -39,8 +43,10 @@ import { ptPost } from './for-you-post.js';
 import { alertsPills, notifyQuestions } from './for-you-alerts.js';
 import { autoAnswersBar } from './auto-answers.js';
 import { newcomerGuide } from '../threads/newcomer-guide.js';
-import { PROGRESS_CHECK, ptQuestion, ptThreadsReplies } from './for-you-questions.js';
+import { PROGRESS_CHECK, ptQuestion } from './for-you-questions.js';
+import { ptThreadsReplies } from './for-you-threads.js';
 import { afterStack, drawStack } from './for-you-stack.js';
+import { deckEntries, plainDecks } from './for-you-deck-pure.js';
 import {
   ptAlertsContext, updateForYouGauges, ptAssemblages, ptCompactions, ptDisconnections, ptHandoff,
   ptPermissions, sessionsSilent, ptLaunchConsents,
@@ -50,7 +56,12 @@ import {
   ptLogins, ptPendingInvites, ptProjectAlerts, ptUnapprovedRepositories,
 } from './for-you-governance.js';
 
-export let ptData = null;        // last successful read {questions, threads, badge}
+/** @typedef {import('./for-you-sections-pure.js').ForYouData} ForYouData */
+/** @typedef {import('./for-you-sections-pure.js').Payload} Payload */
+/** @typedef {import('./for-you-sections-pure.js').Question} Question */
+/** @typedef {boolean | 'geste' | null | undefined} Navigation */
+
+export let ptData = /** @type {ForYouData | null} */ (null); // last successful read
 export { PROGRESS_CHECK, ptDone, ptPost, ptQuestion, sessionsSilent };
 
 /** Updates rendered space badges when /api/v3/ui/spaces finishes loading or language changes. */
@@ -77,6 +88,8 @@ function refreshForYouSpaceBadges() {
  * A view where the user is writing (typing in progress, draft not yet set, confirmation
  * open, send in progress) is not redrawn; the badge and notifications always follow.
  * `racine`: the part to redraw, the whole view by default.
+ * @param {Navigation} navigation
+ * @param {HTMLElement} [root]
  */
 function ptBusy(navigation, root) {
   const el = root || $('#view-pourtoi');
@@ -96,11 +109,13 @@ function ptBusy(navigation, root) {
  * A question answered or closed here is already removed from the screen ("Answer sent."); if
  * the screen was up to date, it stays so: the next tick does not rebuild everything, and the
  * page does not jump by the height of the lines gone under the user's fingers.
+ * @param {number} rid
  */
-function ptWithdrawnHere(rid) {
-  const aDay = ptState.sigRendered !== null && ptParts().haut === ptState.sigRendered.haut;
-  ptState.done.add(rid);
-  if (aDay) { ptState.sigRendered.haut = ptParts().haut; ptUpdateOnPlace(); }
+function ptWithdrawnHere(rid, /** @type {number | string} */ doneKey = rid) {
+  const drawn = ptState.sigRendered;
+  const aDay = drawn !== null && ptParts().top === drawn.top;
+  ptState.done.add(doneKey);
+  if (aDay) { drawn.top = ptParts().top; ptUpdateOnPlace(); }
   afterStack(rid);
 }
 
@@ -122,17 +137,9 @@ function ptUpdateOnPlace() {
     if (ptState.err) zoneErr.appendChild(errorBox(ptState.err));
   }
   const title = $('.pt-h1', el);
-  const nq = ptRemaining();
-  const nc = (ptData.compactions || []).length;
-  const not = (ptData.join_requests || []).length;
-  const notAvailable = (ptData.decks || []).length;
-  const np = (ptData.permissions || []).length;
-  const deco = ptData.disconnections || [];
-  const npa = (ptData.project_alerts || []).length;
-  const npi = (ptData.pending_agent_invites || []).length;
-  const ngp = (ptData.gateway_proposals || []).length;
-  const nur = (ptData.unapproved_repositories || []).length;
-  const nlc = awaitingClickCount(/** @type {any} */ (ptData).launch_consents || []);
+  const { nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur } = waitingCounts(ptData,
+    ptRemaining() + deckEntries(ptData, ptState.done).length);
+  const nlc = awaitingClickCount(ptData.launch_consents || []);
   if (title) title.textContent = forYouTitle(nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nlc);
   const ctx = $('.pt-ctx', el);
   if (ctx) ctx.textContent = heroSentence(nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nlc);
@@ -155,7 +162,7 @@ function ptUpdateOnPlace() {
     const c = $(`.pt-thread[data-tid="${f.thread_id}"]`, el);
     if (!c) continue;
     const a = $('.pt-fage', c);
-    if (a) a.textContent = (f.suivi ? tp('pt.followed_prefix') : '') + ago(f.last_activity_at);
+    if (a) a.textContent = (f.followed ? tp('pt.followed_prefix') : '') + ago(f.last_activity_at);
     const latest = (f.excerpts || [])[0];
     const x = $('.pt-xh', c);
     if (x && latest) x.textContent = doSessionName(excerptAuthor(latest)) + excerptAge(latest);
@@ -178,17 +185,23 @@ function ptUpdateOnPlace() {
  * Rereads "For You" (badge, title, notifications; the view if displayed). `navigation`: true
  * when arriving on the view (always redraws), 'geste' after a user action (redraws if the
  * data changed, even under the press of the action), else the 5 s heartbeat.
+ * @param {Navigation} [navigation]
+ * @param {unknown} [options] the options of the read (`ReadOptions`)
+ * @param {unknown} [ready] a read already under way (a `Promise<Payload>`)
  */
-export async function refreshForYou(navigation, opts, ready) {
+export async function refreshForYou(navigation, options, ready) {
+  const opts = /** @type {import('../core/core-pure.js').ReadOptions | undefined} */ (options);
   if (document.hidden || /** @type {HTMLElement} */ (appEl).hidden) return;
   const seq = ++ptState.seq;
   if (navigation === true && ptData && !ptState.stale && !ptBusy(true)) {
     renderForYou(true);
     navigation = undefined;
   }
+  /** @type {Payload & {code_to_set?: string}} */
   let data;
   try {
-    data = await (ready || api('GET', '/api/v3/ui/for-you', undefined, opts));
+    // the boot and the screen registry carry the read untyped
+    data = await (/** @type {Promise<Payload> | undefined} */ (ready) || api('GET', '/api/v3/ui/for-you', undefined, opts));
   } catch (e) {
     if (e.status === 401 || seq !== ptState.seq) return;
     ptState.err = e;
@@ -198,71 +211,24 @@ export async function refreshForYou(navigation, opts, ready) {
     return;
   }
   if (seq !== ptState.seq) return;
-  const fyTexts = [];
-  for (const q of (data && data.questions) || []) {
-    if (q && q.content) fyTexts.push(q.content);
-    if (q && q.summary) fyTexts.push(q.summary);
-    if (q && Array.isArray(q.options)) {
-      for (const o of q.options) {
-        const optText = typeof o === 'string' ? o : (o && (o.label || o.text || o.title));
-        if (optText) fyTexts.push(String(optText));
-      }
-    }
-  }
-  rememberRefs(data && data.refs, fyTexts);
+  rememberRefs(data && data.refs, referenceTexts((data && data.questions) || []));
   ptState.err = null;
   const questions = (data.questions || []).filter((q) => !ptState.done.has(q.request_id));
+  /** @type {import('./for-you-sections-pure.js').ForYouThread[]} */
   let threads = data.threads || [];
-  const aFollow = tracked().filter((tid) => !threads.some((f) => f.thread_id === tid));
+  const aFollow = tracked().filter((/** @type {number} */ tid) => !threads.some((f) => f.thread_id === tid));
   if (aFollow.length) {
     try {
       const openList = await all('/api/v3/threads?state=open', opts);
-      threads = threads.concat(openList.items.filter((tItem) => aFollow.includes(tItem.id)).map((tItem) => {
-        const tracking = {
-          thread_id: tItem.id, subject: tItem.subject, goal: tItem.goal, last_activity_at: tItem.last_activity_at,
-          state: tItem.state, pinned: !!tItem.pinned, mark: tItem.mark || null,
-          next_wakeup: tItem.next_wakeup ? { at: tItem.next_wakeup.at || tItem.next_wakeup.a,
-            body: tItem.next_wakeup.body || tItem.next_wakeup.texte } : null,
-          last_message_id: tItem.last_message_id, excerpts: [], suivi: true,
-          scope: tItem.scope,
-          has_working_agent: !!tItem.has_working_agent,
-          working_via: tItem.working_via || null,
-          working_agents: Array.isArray(tItem.working_agents) ? tItem.working_agents : [],
-          spaces: Array.isArray(tItem.spaces) ? tItem.spaces : [],
-          all_spaces: !!tItem.all_spaces,
-          awaits_me: !!tItem.awaits_me, my_wakeup: !!tItem.my_wakeup,
-        };
-        if (Object.prototype.hasOwnProperty.call(tItem, 'last_visible_message_id')) {
-          tracking.last_visible_message_id = tItem.last_visible_message_id;
-          tracking.last_message_author = tItem.last_message_author;
-          tracking.last_message_silent = tItem.last_message_silent;
-        }
-        if (Object.prototype.hasOwnProperty.call(tItem, 'me_participant')) tracking.me_participant = tItem.me_participant;
-        return tracking;
-      }));
+      threads = threads.concat(openList.items
+        .filter((/** @type {import('../../../tests/front/types/api.generated.js').Apiv3ThreadListItem} */ item) => aFollow.includes(item.id))
+        .map(followedThread));
     } catch (e) { /* followed threads will wait for the next read */ }
   }
   if (seq !== ptState.seq) return;
   const newEntries = newQuestionsToNotify(questions, ptState.seen, ptState.first);
   ptState.first = false;
-  ptData = { questions, all_questions: questions, threads, badge: data.badge, compactions: data.compactions || [],
-    context_sessions: data.context_sessions || [],
-    join_requests: data.join_requests || [],
-    new_logins: data.new_logins || [], short_code: !!data.short_code,
-    factor_changes: data.factor_changes || [],
-    enrollments: data.enrollments || [],
-    abandoned_handoffs: data.abandoned_handoffs || [],
-    documents: data.documents || [],
-    decks: data.decks || [],
-    permissions: data.permissions || [],
-    launch_consents: data.launch_consents || [],
-    disconnections: data.disconnections || [],
-    project_alerts: data.project_alerts || [],
-    pending_agent_invites: data.pending_agent_invites || [],
-    gateway_proposals: data.gateway_proposals || [],
-    unapproved_repositories: data.unapproved_repositories || [],
-    guide: data.guide || null,
-    code_to_set: data.code_to_set || '' };
+  ptData = screenData(data, questions, threads);
   ptState.data = ptData;
   ptState.readAt = new Date();
   ptState.stale = false;
@@ -272,8 +238,8 @@ export async function refreshForYou(navigation, opts, ready) {
   window.dispatchEvent(new CustomEvent('odea:pourtoi'));
   if (current !== 'pourtoi') return;
   const shares = ptParts();
-  if (navigation !== true && ptState.sigRendered !== null && shares.haut === ptState.sigRendered.haut) {
-    if (shares.fils !== ptState.sigRendered.fils) redrawThreads(false);
+  if (navigation !== true && ptState.sigRendered !== null && shares.top === ptState.sigRendered.top) {
+    if (shares.threads !== ptState.sigRendered.threads) redrawThreads(false);
     ptUpdateOnPlace();
     return;
   }
@@ -297,6 +263,7 @@ export function forgetForYou() {
 /**
  * the threads alone, under the decisions: the card is not touched. `force`: an action on the
  * threads themselves (unfold, section).
+ * @param {boolean} force
  */
 function redrawThreads(force) {
   const bottom = $('#view-pourtoi .pt-bottom');
@@ -306,7 +273,7 @@ function redrawThreads(force) {
   const anchor = anchorScroll(el, el.closest('main'));
   clear(bottom);
   ptThreadsReplies(bottom, ptData);
-  if (ptState.sigRendered !== null) ptState.sigRendered.fils = ptParts().fils;
+  if (ptState.sigRendered !== null) ptState.sigRendered.threads = ptParts().threads;
   if (anchor) anchor();
 }
 
@@ -324,7 +291,7 @@ addEventListener('odea:values', (ev) => {
   if (changed) {
     updateForYouGauges(ptData);
     // The next read compares with what is drawn now.
-    if (ptState.sigRendered !== null) ptState.sigRendered.haut = ptParts().haut;
+    if (ptState.sigRendered !== null) ptState.sigRendered.top = ptParts().top;
   }
   if (reread) forYouGate.request({ fils: false, pourtoi: true, sessions: false, reseau: false, fil: null, stream: true });
 });
@@ -332,6 +299,7 @@ addEventListener('odea:values', (ev) => {
 /**
  * Drafts of questions that are gone (answered elsewhere, closed by the author, expired) do
  * not accumulate; those in flight stay.
+ * @param {Question[]} questions
  */
 function ptCollect(questions) {
   const aliveOnes = new Set(questions.map((q) => String(q.request_id)));
@@ -349,7 +317,7 @@ function ptCollect(questions) {
 // -- rendering of "For You" ----------------------------------------------------------------
 
 
-function renderForYou(navigation) {
+function renderForYou(/** @type {boolean} */ navigation) {
   const el = $('#view-pourtoi');
   const scrolls = el.closest('main');
   const here = !navigation && scrolls ? scrolls.scrollTop : null;
@@ -358,26 +326,13 @@ function renderForYou(navigation) {
   if (navigation) ptState.threadsEls.clear();
   clear(el);
   ptState.sigRendered = ptParts();
-  const data = ptData || { questions: [], threads: [], badge: 0 };
-  const nq = data.questions.filter((q) => !ptState.done.has(q.request_id)).length;
-  const nc = (data.compactions || []).length;
-  const not = (data.join_requests || []).length;
-  const notAvailable = (data.decks || []).length;
-  const np = (data.permissions || []).length;
-  const deco = data.disconnections || [];
-  const nd = deco.length;
-  const projectAlerts = data.project_alerts || [];
-  const npa = projectAlerts.length;
-  const pendingInvites = data.pending_agent_invites || [];
-  const npi = pendingInvites.length;
-  const gatewayProposals = data.gateway_proposals || [];
-  const ngp = gatewayProposals.length;
-  const unapprovedRepos = data.unapproved_repositories || [];
-  const nur = unapprovedRepos.length;
-  const consents = /** @type {any} */ (data).launch_consents || [];
+  // before the first read (a failed one), only the lists the screen iterates
+  const data = ptData || /** @type {ForYouData} */ (/** @type {unknown} */ ({ questions: [], threads: [], badge: 0 }));
+  const { nq, nc, not, notAvailable, np, deco, nd, npa, npi, ngp, nur, nlc: nlcCards } = waitingCounts(data,
+    data.questions.filter((q) => !ptState.done.has(q.request_id)).length
+      + deckEntries(data, ptState.done).length);
   // The title and the sentence count only the consents waiting for a click; the cards are all drawn.
-  const nlc = awaitingClickCount(consents);
-  const nlcCards = consents.length;
+  const nlc = awaitingClickCount(data.launch_consents || []);
   const alerts = contextAlerts(data.context_sessions);
 
   const main = h('div', { class: 'pt-main' + (data.guide ? ' welcomed' : '') });
@@ -400,31 +355,32 @@ function renderForYou(navigation) {
       ptState.err ? null : h('span', { class: 'pt-empty-point', 'aria-hidden': 'true' }),
       ptState.err ? t('pt.refresh_failed')
         : t('pt.up_to_date', { heure: fmtHM.format(ptState.readAt || new Date()) }))));
-  if (data.guide) main.appendChild(newcomerGuide(data.guide, { redraw: () => {}, reload: () => refreshForYou('geste') }));
+  // cast: the generated type lets the guide's lists be null, the server always sends them
+  if (data.guide) main.appendChild(newcomerGuide(/** @type {Parameters<typeof newcomerGuide>[0]} */ (data.guide), { redraw: () => {}, reload: () => refreshForYou('geste') }));
   main.appendChild(h('div', { class: 'pt-erreur' }, ptState.err ? errorBox(ptState.err) : null));
 
-  ptState.annexesThen = alertsPills(data, alerts);
+  ptState.alertPills = alertsPills(data, alerts);
   const fullEmpty = !nq && !nc && !not && !notAvailable && !np && !nd && !npa && !npi && !ngp && !nur && !nlcCards;
-  ptState.annexesInHero = fullEmpty;
+  ptState.alertsInHero = fullEmpty;
   const then = h('div', { class: 'pt-then' },
     h('span', { class: 'pt-kicker', text: t('pt.next') }),
     h('div', { class: 'pt-then-q' }));
-  if (fullEmpty) { then.hidden = true; for (const a of ptState.annexesThen) heroT.parentNode.appendChild(a); }
+  if (fullEmpty) { then.hidden = true; for (const a of ptState.alertPills) heroT.parentNode.appendChild(a); }
   main.appendChild(then);
 
-  if (npi) main.appendChild(ptPendingInvites(pendingInvites));
-  if (ngp) main.appendChild(ptGatewayProposals(gatewayProposals));
-  if (nur) main.appendChild(ptUnapprovedRepositories(unapprovedRepos));
+  if (npi) main.appendChild(ptPendingInvites(data.pending_agent_invites));
+  if (ngp) main.appendChild(ptGatewayProposals(data.gateway_proposals));
+  if (nur) main.appendChild(ptUnapprovedRepositories(data.unapproved_repositories));
 
   const zone = beforeZone || h('section', { class: 'pt-stack', 'aria-label': tp('pt.decisions_aria') });
   main.appendChild(zone);
-  if (notAvailable) main.appendChild(ptAssemblages(data.decks));
+  if (notAvailable) main.appendChild(ptAssemblages(plainDecks(data)));
 
   const steps = h('div', { class: 'pt-steps' });
   if (nd) steps.appendChild(ptDisconnections(deco));
   if (np) steps.appendChild(ptPermissions(data.permissions));
-  if (nlcCards) steps.appendChild(ptLaunchConsents(consents));
-  if (npa) steps.appendChild(ptProjectAlerts(projectAlerts));
+  if (nlcCards) steps.appendChild(ptLaunchConsents(data.launch_consents || []));
+  if (npa) steps.appendChild(ptProjectAlerts(data.project_alerts));
   if (nc) steps.appendChild(ptCompactions(data.compactions));
   if (not) steps.appendChild(ptEntries(data.join_requests));
   if ((data.abandoned_handoffs || []).length) steps.appendChild(ptHandoff(data.abandoned_handoffs));
@@ -441,9 +397,9 @@ function renderForYou(navigation) {
   drawStack(zone);
 
   const remainder = remainderSummary({
-    acces: (data.enrollments || []).length + (data.new_logins || []).length + (data.short_code ? 1 : 0)
+    access: (data.enrollments || []).length + (data.new_logins || []).length + (data.short_code ? 1 : 0)
       + (data.factor_changes || []).length + nlcCards,
-    demandes: not,
+    requests: not,
     sessions: nd + nc + (data.abandoned_handoffs || []).length + alerts.length });
   if (remainder && nq) {
     const target = steps.childNodes.length ? steps : sides;
@@ -457,7 +413,7 @@ function renderForYou(navigation) {
   if (anchor) anchor();
 }
 
-function anchorScroll(el, scrolls) {
+function anchorScroll(/** @type {HTMLElement} */ el, /** @type {HTMLElement | null} */ scrolls) {
   if (!scrolls || scrolls.scrollTop <= 0) return null;
   const top = scrolls.getBoundingClientRect().top;
   const view = $$('.pt-card.above, .pt-thread[data-tid]', el).find((c) => c.getBoundingClientRect().bottom > top);

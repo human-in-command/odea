@@ -335,12 +335,12 @@ test('projectLaunchPrefill selects online machine and repository basename', () =
     },
   ];
   assert.deepEqual(R.projectLaunchPrefill(repo, hosts), {
-    depotInitial: 'alpha-repo',
-    machineInitiale: 'server1',
+    initialRepo: 'alpha-repo',
+    initialMachine: 'server1',
   });
   assert.deepEqual(R.projectLaunchPrefill({ display_name: 'personal/beta', presences: [] }, []), {
-    depotInitial: 'beta',
-    machineInitiale: '',
+    initialRepo: 'beta',
+    initialMachine: '',
   });
 });
 

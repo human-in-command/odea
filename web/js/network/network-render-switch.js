@@ -15,15 +15,18 @@ import { releaseIslets, setIslets } from './network-islets.js';
 import { rendered, selectRendered } from './network-renders.js';
 import { resumeScene } from './network-bundle.js';
 import { sessionSceneState } from './network-session-state.js';
-import { setColumn, setG5 } from './network-g5.js';
+import { frameLayout, setColumn, setG5 } from './network-g5.js';
+import { setCityTexts } from './network-timeline.js';
 import { syncEditorialPbr } from './network-metal.js';
 
 /**
  * Change rendering: background and glow, then the objects of all nodes are remade (the
  * library calls `threeOf` again); positions, forces and camera do not move.
  */
-export function applyRendered(name) {
+export function applyRendered(name, /** @type {(() => void)=} */ reread) {
+  const tall = !!rendered().forest;
   if (!selectRendered(name)) return;
+  setCityTexts(!!rendered().city);
   pinHuman();
   if (!graph.G) return;
   adjustGleam(setScene(graph.G, graph.V));
@@ -51,6 +54,12 @@ export function applyRendered(name) {
     setColumn(v);
   }
   updateGlows();
+  // the forest is far taller than the other views: frame once on the way in and out
+  if (tall !== !!rendered().forest) {
+    // which sessions are drawn depends on the view too
+    if (reread) { /** @type {any} */ (graph).differe = true; reread(); }
+    frameLayout(400);
+  }
   resumeScene();
 }
 

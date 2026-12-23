@@ -91,7 +91,7 @@ func (s *Service) syncPermissionWaitCards(
 	closeIDs, create := domain.DecidePermissionWait(state, key, open, existing, now, s.permissionWaitThresholdValue())
 	for _, id := range closeIDs {
 		if _, err := s.stores.PermissionWaits.ClosePermissionWait(ctx, id, domain.ActionStateDone,
-			map[string]any{"observed": "resumed", "by": domain.HumanAddressSuffix}, now); err != nil {
+			domain.PermissionWaitResult{By: domain.HumanAddressSuffix, Observed: "resumed"}, now); err != nil {
 			return false, err
 		}
 		changed = true
@@ -145,11 +145,7 @@ func (s *Service) closeAnsweredPermissionRequests(
 			continue
 		}
 		sid, oid := pr.SessionID, pr.ID
-		details, _ := json.Marshal(map[string]any{
-			"request_id": pr.RequestID,
-			"state":      "answered_elsewhere",
-			"by":         "activity",
-		})
+		details, _ := json.Marshal(permissionClosedDetails{By: "activity", RequestID: pr.RequestID, State: "answered_elsewhere"})
 		if err := s.stores.Permissions.RecordAuditLog(ctx, domain.AuditLogEntry{
 			At:             now,
 			ActorKind:      "service",

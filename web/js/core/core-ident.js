@@ -26,7 +26,7 @@ import { TOOLS } from './tools.js';
  *   handle?: string | null, agent_handle?: string | null, code?: string | null,
  *   role?: string | null, session_code?: string | null, session_role?: string | null,
  *   session_name?: string | null, nom?: string | null, repo?: string | null,
- *   machine?: string | null, presence?: string | null, presence_note?: string | null,
+ *   machine?: string | null, presence?: string | object | null, presence_note?: string | null,
  *   state?: string | null, session_id?: number | string | null }} Identity
  */
 
@@ -104,12 +104,14 @@ export function clearTints(t) { tints.poser(t); lightTints.poser(t); }
 /**
  * The colors of a thread session (its code and repository, `author.repo`), as style
  * declarations: `--sess` (dark) and `--sess-light`.
- * @param {string} code
+ * @param {string | null | undefined} code
  * @param {string | null | undefined} repo
  * @returns {string}
  */
 export function sessionStyle(code, repo) {
-  return `--sess:${tints.couleur(code, repo)};--sess-light:${lightTints.couleur(code, repo)}`;
+  // cast: a session without a code takes the fallback color, `couleur` keys it as it is
+  const key = /** @type {string} */ (code);
+  return `--sess:${tints.couleur(key, repo)};--sess-light:${lightTints.couleur(key, repo)}`;
 }
 
 /**
@@ -303,7 +305,7 @@ const PRESENCE = { available: 'core.pres_available', busy: 'core.pres_busy', awa
  */
 export function textPresence(x) {
   const presence = x && typeof x === 'object' ? x.presence : null;
-  if (!x || !presence || !PRESENCE[presence]) return null;
+  if (!x || typeof presence !== 'string' || !PRESENCE[presence]) return null;
   return tp('core.says_presence', { etat: tp(PRESENCE[presence]) }) + (x.presence_note ? ` — ${x.presence_note}` : '');
 }
 

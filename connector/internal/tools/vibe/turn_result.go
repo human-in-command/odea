@@ -386,7 +386,7 @@ func (r Result) QuotaWindow(now time.Time) (window string, resumed time.Time, re
 	case contract.HasFailureSign(Tool, contract.MarkWindowCycle, s):
 		return "cycle", NextUTCMidnight(now), true
 	case contract.HasFailureSign(Tool, contract.MarkWindowDay, s):
-		return "jour", NextUTCMidnight(now), true
+		return "day", NextUTCMidnight(now), true
 	default:
 		// Transient Mistral RPS/TPM 429: mark saturated briefly so Odea
 		// steers new work elsewhere and recovers automatically.

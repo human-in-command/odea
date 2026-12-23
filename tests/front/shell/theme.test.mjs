@@ -175,6 +175,22 @@ cas('odea.css: no clip-path on cards in the Forge palette', () => {
   assert.ok(!/clip-path\s*:/.test(CSS.slice(iDa)), 'pas de clip-path dans les habillages de palettes');
 });
 
+cas('phone: the tab bar and its padding come back 400 ms after a blur, even under reduced motion (#2141)', () => {
+  // The delay is set with !important so the reduced-motion reset (`transition: none !important`
+  // on every element) cannot cancel it; focus shows at once, with the same weight.
+  const requis = [
+    /#app \{ padding-bottom: calc\(76px \+ env\(safe-area-inset-bottom\)\); transition: padding-bottom 0s linear 400ms !important; \}/,
+    /\.top \.nav \{ transition: visibility 0s linear 400ms !important; \}/,
+    /#app:has\(main :is\(input, textarea, select\):focus\) \{ padding-bottom: 0; transition: none !important; \}/,
+    /#app:has\(main :is\(input, textarea, select\):focus\) \.top \.nav \{ visibility: hidden; pointer-events: none; transition: none !important; \}/,
+  ];
+  for (const re of requis) assert.match(CSS, re, `missing or weakened: ${re}`);
+});
+
+cas('phone: opening a thread is not delayed by the tab bar transition (#2141)', () => {
+  assert.match(CSS, /#app:has\(#view-threads\.on \.threads-layout\.detail\) \{ padding-bottom: 0; transition: none !important; \}/);
+});
+
 cas('Mermaid: variables read from tokens, valid across all palettes', () => {
   for (const [nom, j] of TOUTES_PALETTES) {
     const clair = nom === 'clair' || nom.endsWith('-clair');
@@ -307,6 +323,20 @@ cas('network-style.js: dynamic art direction (g, i, j only) and discarded tracks
   }
 });
 
+const INDEX = readFileSync(STATIC + 'index.html', 'utf8');
+
+cas('the page shows its loading notice before any module runs', () => {
+  const boot = /<div class="boot" id="boot"[^>]*>[\s\S]*?<\/div>/.exec(INDEX);
+  assert.ok(boot, '#boot in index.html');
+  assert.ok(!boot[0].includes('hidden'), 'visible from the first paint');
+  assert.ok(boot[0].includes('Chargement…') && boot[0].includes('Loading…'));
+});
+
+cas('reduced motion keeps the wait before the retry link of the start', () => {
+  assert.match(CSS, /\.boot-retry \{[^}]*animation: boot-retry-wait 0s 15s backwards !important;/);
+  assert.match(CSS, /\.boot-failure \.boot-retry \{ animation: none !important; \}/);
+});
+
 cas('pre-render boot script reads the same keys and sets the same attributes', () => {
   const src = readFileSync(STATIC + 'js/theme-boot.js', 'utf8');
   assert.ok(src.includes(`'${P.KEY}'`), 'clé de stockage thème');
@@ -317,7 +347,7 @@ cas('pre-render boot script reads the same keys and sets the same attributes', (
   assert.ok(src.includes('dataset.style3d'), 'attribut data-style3d');
   assert.ok(src.includes('prefers-color-scheme: light'), 'préférence système');
   assert.ok(!/\bexport\b|\bimport\b/.test(src), 'script classique (exécuté avant le premier rendu)');
-  const html = readFileSync(STATIC + 'index.html', 'utf8');
+  const html = INDEX;
   const iCss = html.indexOf('/static/odea.css'); const iAvant = html.indexOf('/static/js/theme-boot.js');
   const iBody = html.indexOf('<body');
   assert.ok(iAvant > iCss && iAvant < iBody, 'dans <head>, après la feuille');

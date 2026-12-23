@@ -120,13 +120,7 @@ func (r *OrchestrationRepo) ClaimPendingActionsForMachine(ctx context.Context, m
 			  -- Only claim connector-executable action types; human-lane actions
 			  -- such as permission_wait and odea/session.compact must never be
 			  -- claimed by a machine connector poll.
-			  AND a.type IN (
-			      'odea/host.session.spawn', 'launch', 'spawn',
-			      'odea/session.terminate', 'terminate',
-			      'odea/session.effort.set', 'effort',
-			      'odea/host.fs.browse', 'browse',
-			      'odea/host.consent.give'
-			  )
+			  AND a.type = ANY($3::text[])
 			  AND (
 			      i.machine_id = $1
 			      OR ag.machine_id = $1
@@ -144,7 +138,7 @@ func (r *OrchestrationRepo) ClaimPendingActionsForMachine(ctx context.Context, m
 		          a.requester_kind, a.requester_agent_id, a.requester_session_id, a.requester_handle,
 		          a.origin_thread_id, a.parent_action_id, a.depth, a.state, a.parameters, a.result,
 		          a.requested_at, a.finished_at
-	`, machineID, limit)
+	`, machineID, limit, domain.ConnectorActionTypes())
 	if err != nil {
 		return nil, fmt.Errorf("claim pending actions for machine %d: %w", machineID, err)
 	}
@@ -212,7 +206,7 @@ func (r *OrchestrationRepo) FindUnattachedSpawnActionBySessionKey(ctx context.Co
 		       a.requested_at, a.finished_at
 		FROM actions a
 		LEFT JOIN installations i ON i.id = a.target_installation_id
-		WHERE a.type IN ('odea/host.session.spawn', 'launch')
+		WHERE a.type = $3
 		  AND a.state IN ('in_progress', 'done')
 		  AND a.target_session_id IS NULL
 		  AND (a.result IS NULL OR (a.result->>'session_id') IS NULL)
@@ -223,7 +217,7 @@ func (r *OrchestrationRepo) FindUnattachedSpawnActionBySessionKey(ctx context.Co
 		  )
 		ORDER BY a.id DESC
 		LIMIT 1
-	`, machineID, sessionKey).Scan(
+	`, machineID, sessionKey, domain.ActionTypeSessionSpawn).Scan(
 		&out.ID, &out.Type, &out.TargetSessionID, &out.TargetInstallationID, &out.TargetToolAccountID,
 		&out.RequesterKind, &out.RequesterAgentID, &out.RequesterSessionID, &out.RequesterHandle,
 		&out.OriginThreadID, &out.ParentActionID, &out.Depth, &out.State, &out.Parameters, &out.Result,
@@ -248,7 +242,7 @@ func (r *OrchestrationRepo) FindSpawnActionForSession(ctx context.Context, sessi
 		       a.requested_at, a.finished_at
 		FROM actions a
 		LEFT JOIN installations i ON i.id = a.target_installation_id
-		WHERE a.type IN ('odea/host.session.spawn', 'launch')
+		WHERE a.type = $4
 		  AND NOT (
 		      a.result IS NOT NULL
 		      AND length(btrim(COALESCE(a.result->>'session_id', ''))) > 0
@@ -281,7 +275,7 @@ func (r *OrchestrationRepo) FindSpawnActionForSession(ctx context.Context, sessi
 		    ELSE 2
 		END, a.id DESC
 		LIMIT 1
-	`, sessionID, machineID, strings.TrimSpace(sessionKey)).Scan(
+	`, sessionID, machineID, strings.TrimSpace(sessionKey), domain.ActionTypeSessionSpawn).Scan(
 		&out.ID, &out.Type, &out.TargetSessionID, &out.TargetInstallationID, &out.TargetToolAccountID,
 		&out.RequesterKind, &out.RequesterAgentID, &out.RequesterSessionID, &out.RequesterHandle,
 		&out.OriginThreadID, &out.ParentActionID, &out.Depth, &out.State, &out.Parameters, &out.Result,
@@ -315,7 +309,7 @@ func (r *OrchestrationRepo) FindAliveChainLaunch(ctx context.Context, requesterK
 		       a.origin_thread_id, a.parent_action_id, a.depth, a.state, a.parameters, a.result,
 		       a.requested_at, a.finished_at
 		FROM actions a
-		WHERE a.type IN ('odea/host.session.spawn', 'launch')
+		WHERE a.type = $7
 		  AND a.parameters->>'choice' = 'odea'
 		  AND a.requester_kind = $1
 		  AND COALESCE(a.requester_agent_id, 0) = COALESCE($2, 0)
@@ -343,7 +337,7 @@ func (r *OrchestrationRepo) FindAliveChainLaunch(ctx context.Context, requesterK
 		  )
 		ORDER BY a.id DESC
 		LIMIT 1
-	`, requesterKind, requesterAgentID, requesterSessionID, threadID, role, cutoff).Scan(
+	`, requesterKind, requesterAgentID, requesterSessionID, threadID, role, cutoff, domain.ActionTypeSessionSpawn).Scan(
 		&out.ID, &out.Type, &out.TargetSessionID, &out.TargetInstallationID, &out.TargetToolAccountID,
 		&out.RequesterKind, &out.RequesterAgentID, &out.RequesterSessionID, &out.RequesterHandle,
 		&out.OriginThreadID, &out.ParentActionID, &out.Depth, &out.State, &out.Parameters, &out.Result,

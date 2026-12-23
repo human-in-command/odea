@@ -162,35 +162,26 @@ func (h *Handler) loadUISessionsDeliveryStates(ctx context.Context, userID int64
 	if !h.deps.HasOrchestration || h.deps.GetOwnerCreditAndSuspensionStates == nil || userID <= 0 || len(snap.Sessions) == 0 {
 		return nil
 	}
-	instProvByID := make(map[int64]string, len(snap.Installations))
-	instProvByMachineTool := make(map[int64]map[string]string)
+	installations := make([]domain.Installation, 0, len(snap.Installations))
 	for _, inst := range snap.Installations {
-		if inst.AccountProvider == "" {
-			continue
-		}
-		instProvByID[inst.ID] = inst.AccountProvider
-		normTool := strings.ToLower(domain.NormalizeToolAlias(inst.Tool))
-		if instProvByMachineTool[inst.MachineID] == nil {
-			instProvByMachineTool[inst.MachineID] = make(map[string]string)
-		}
-		instProvByMachineTool[inst.MachineID][normTool] = inst.AccountProvider
+		installations = append(installations, domain.Installation{
+			ID: inst.ID, MachineID: inst.MachineID, Tool: inst.Tool, Capabilities: inst.Capabilities,
+			ToolAccountID: inst.ToolAccountID, Accounts: inst.Accounts,
+		})
 	}
 	inputs := make([]DeliverySessionCreditInput, 0, len(snap.Sessions))
 	for _, sr := range snap.Sessions {
-		linkedProv := sr.AccountProvider
-		if sr.ToolAccountID == nil && sr.InstallationID != nil {
-			linkedProv = instProvByID[*sr.InstallationID]
-		}
 		inputs = append(inputs, DeliverySessionCreditInput{
 			SessionID:      sr.ID,
 			MachineID:      sr.MachineID,
 			Adapter:        sr.Adapter,
 			AgentType:      sr.AgentType,
 			Model:          httpx.DerefStrPtr(sr.Model),
-			LinkedProvider: linkedProv,
+			ToolAccountID:  sr.ToolAccountID,
+			InstallationID: sr.InstallationID,
 		})
 	}
-	states, err := h.deps.GetOwnerCreditAndSuspensionStates(ctx, userID, inputs, instProvByMachineTool)
+	states, err := h.deps.GetOwnerCreditAndSuspensionStates(ctx, userID, inputs, installations)
 	if err != nil {
 		return nil
 	}

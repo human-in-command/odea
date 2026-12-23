@@ -168,15 +168,10 @@ func (s *Service) afterHandoffAttached(ctx context.Context, handoffID int64, suc
 	}
 	gentle := true
 	if len(handoff.Parameters) > 0 {
-		var pMap map[string]any
-		if json.Unmarshal(handoff.Parameters, &pMap) == nil {
-			if fc, ok := pMap["fallback_credit"].(bool); ok && fc {
-				gentle = false
-			}
-			// Its successor starts in the same folder: it ends at once.
-			if sw, ok := pMap[domain.HandoffParamCreditSwitch].(bool); ok && sw {
-				gentle = false
-			}
+		p := readHandoffParameters(handoff.Parameters)
+		// A credit switch starts its successor in the same folder: it ends at once.
+		if p.FallbackCredit || p.CreditSwitch {
+			gentle = false
 		}
 	}
 	if gentle && s.ephemeral == nil {
@@ -202,10 +197,7 @@ func (s *Service) DepositHandoffNote(ctx context.Context, actor domain.Actor, se
 	if handoff.TriggerKind == domain.HandoffTriggerHibernate {
 		return s.depositHibernateHandoffNote(ctx, actor, sess, handoff, trimmed, now)
 	}
-	var handoffParams map[string]any
-	if len(handoff.Parameters) > 0 {
-		_ = json.Unmarshal(handoff.Parameters, &handoffParams)
-	}
+	handoffParams := readHandoffParameters(handoff.Parameters)
 	prep, err := s.prepareHandoffDepositLaunch(ctx, actor, sess, handoff, handoffParams)
 	if err != nil {
 		return domain.Handoff{}, domain.Action{}, err
@@ -344,12 +336,10 @@ func (s *Service) depositHibernateHandoffNote(ctx context.Context, actor domain.
 
 // prepareHandoffDepositLaunch re-prepares the successor launch from the
 // stored handoff parameters, falling back cleanly when they no longer pass.
-func (s *Service) prepareHandoffDepositLaunch(ctx context.Context, actor domain.Actor, sess domain.SessionDetail, handoff domain.Handoff, handoffParams map[string]any) (preparedHandoff, error) {
-	storedTool, _ := handoffParams["tool"].(string)
-	storedModel, _ := handoffParams["model"].(string)
-	storedReasoning, _ := handoffParams["reasoning"].(string)
-	storedLevel, _ := handoffParams["level"].(string)
-	storedFallback, _ := handoffParams["fallback_credit"].(bool)
+func (s *Service) prepareHandoffDepositLaunch(ctx context.Context, actor domain.Actor, sess domain.SessionDetail, handoff domain.Handoff, handoffParams handoffParameters) (preparedHandoff, error) {
+	storedTool, storedModel := handoffParams.Tool, handoffParams.Model
+	storedReasoning, storedLevel := handoffParams.Reasoning, handoffParams.Level
+	storedFallback := handoffParams.FallbackCredit
 	prep, prepErr := s.prepareHandoffLaunch(ctx, sess, RequestHandoffInput{
 		Tool:        storedTool,
 		Model:       storedModel,
@@ -386,7 +376,7 @@ func (s *Service) prepareHandoffDepositLaunch(ctx context.Context, actor domain.
 	if storedFallback {
 		prep.FallbackCredit = true
 	}
-	prep.LaunchChoice = domain.ChoiceOfMap(handoffParams)
+	prep.LaunchChoice = domain.ChoiceOf(handoffParams.Choice)
 	// A setup the arbitration chose, whose subscription was set aside since the
 	// request (suspended, paused after a usage limit), is arbitrated again at the
 	// same level, as a launch would: one arbitration, not a second rule.
@@ -396,7 +386,7 @@ func (s *Service) prepareHandoffDepositLaunch(ctx context.Context, actor domain.
 	}
 	if !rearbitrated {
 		// The level was arbitrated at the request: what it said then still holds.
-		prep.LevelFallback = shared.LevelFallbackOf(handoffParams)
+		prep.LevelFallback = handoffParams.levelFallback()
 		if prep.Choice != nil {
 			prep.Choice.Fallback = prep.LevelFallback
 		}
@@ -409,9 +399,9 @@ func (s *Service) prepareHandoffDepositLaunch(ctx context.Context, actor domain.
 	if err := s.checkHandoffRepositoryApproved(ctx, actor, sess, prep.Tool); err != nil {
 		return preparedHandoff{}, err
 	}
-	if iso, ok := handoffParams["isolation"].(string); ok && strings.TrimSpace(iso) != "" && prep.Isolation == "" {
+	if iso := strings.TrimSpace(handoffParams.Isolation); iso != "" && prep.Isolation == "" {
 		if !prep.ToolChanged || domain.ToolSupportsIsolation(prep.Tool) {
-			prep.Isolation = strings.TrimSpace(iso)
+			prep.Isolation = iso
 		}
 	}
 	consent, err := s.handoffConsentRefusal(ctx, actor.Kind, sess, prep.Tool)
@@ -436,14 +426,7 @@ type handoffDepositLaunchParams struct {
 }
 
 // buildHandoffDepositParams builds the spawn action parameters for a deposit.
-func (s *Service) buildHandoffDepositParams(ctx context.Context, actor domain.Actor, sess domain.SessionDetail, handoff domain.Handoff, prep preparedHandoff, handoffParams map[string]any, trimmed string, now time.Time) (handoffDepositLaunchParams, error) {
-	handoffName := strings.TrimSpace(sess.Role)
-	if handoffName == "" {
-		handoffName = strings.TrimSpace(sess.AgentName)
-	}
-	if handoffName == "" {
-		handoffName = prep.Tool
-	}
+func (s *Service) buildHandoffDepositParams(ctx context.Context, actor domain.Actor, sess domain.SessionDetail, handoff domain.Handoff, prep preparedHandoff, handoffParams handoffParameters, trimmed string, now time.Time) (handoffDepositLaunchParams, error) {
 	requesterLabel := strings.TrimSpace(handoff.RequesterHandle)
 	if requesterLabel == "" {
 		requesterLabel = actor.Handle()
@@ -454,38 +437,24 @@ func (s *Service) buildHandoffDepositParams(ctx context.Context, actor domain.Ac
 	loaded := s.loadHandoffContext(ctx, sess, now)
 	instruction := buildSuccessorInstruction(loaded, sess, requesterLabel, trimmed, prep.Choice, prep.FallbackCredit, false)
 	originalRole, originalBrief := loaded.OriginalRole, loaded.OriginalBrief
-	paramsMap := map[string]any{
-		"machine_id":             sess.MachineID,
-		"machine":                sess.MachineName,
-		"predecessor_id":         sess.ID,
-		"predecessor_session_id": sess.ID,
-		"handoff_id":             handoff.ID,
-		"tool":                   prep.Tool,
-		"repo":                   sess.Repo,
-		"repository":             sess.Repo,
-		"cwd":                    sess.CWD,
-		"folder":                 sess.CWD,
-		"role":                   sess.Role,
-		"name":                   handoffName,
-		"brief":                  trimmed,
-		"instruction":            instruction,
-		"handoff_note_len":       len(trimmed),
-	}
-	addOriginalHandoffContext(paramsMap, originalRole, originalBrief)
-	applyHandoffOptionalParams(paramsMap, prep, parsePositiveInt64Value(handoffParams["approved_by"]))
+	noteLen := len(trimmed)
+	params := newSuccessorLaunchParams(sess, successorLaunch{
+		handoffID: handoff.ID, prep: prep, brief: trimmed, instruction: instruction,
+		originalRole: originalRole, originalBrief: originalBrief,
+	})
+	params.HandoffNoteLen = &noteLen
+	applyHandoffOptionalParams(&params, prep, handoffParams.ApprovedBy)
 	var originThreadID *int64
-	if rawTID, ok := handoffParams["thread_id"]; ok {
-		if tid := parsePositiveInt64Value(rawTID); tid > 0 {
-			paramsMap["thread_id"] = tid
-			originThreadID = &tid
-		}
+	if tid := handoffParams.ThreadID; tid > 0 {
+		params.ThreadID = tid
+		originThreadID = &tid
 	}
 	targetInstID, targetAccountID, resolvedProv, ownerAccounts, err := s.handoffSpawnActionTarget(ctx, sess, prep)
 	if err != nil {
 		return handoffDepositLaunchParams{}, err
 	}
-	PopulateActionAccountParams(paramsMap, targetAccountID, resolvedProv, ownerAccounts)
-	paramsJSON, _ := json.Marshal(paramsMap)
+	params.setAccount(actionAccountOf(targetAccountID, resolvedProv, ownerAccounts))
+	paramsJSON, _ := json.Marshal(params)
 	var reqAgentID, reqSessionID *int64
 	if actor.AgentID > 0 {
 		aid := actor.AgentID
@@ -590,6 +559,15 @@ func (s *Service) rearbitrateSetAsideChoice(ctx context.Context, sess domain.Ses
 
 // predecessorEnded reports whether the handoff's predecessor session has ended.
 func (s *Service) predecessorEnded(txCtx context.Context, handoff domain.Handoff) bool {
-	oldSess, hasOldSess, _ := s.attachPredecessor(txCtx, handoff)
-	return hasOldSess && oldSess.EndedAt != nil
+	ended := false
+	if s.sessions != nil {
+		s.readForLine(txCtx, handoff.ID, "predecessor end", func(readCtx context.Context) error {
+			old, err := s.sessions.GetSessionByID(readCtx, handoff.SessionID)
+			if err == nil {
+				ended = old.EndedAt != nil
+			}
+			return err
+		})
+	}
+	return ended
 }

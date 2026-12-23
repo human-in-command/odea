@@ -23,8 +23,8 @@ import { excerpt, passageOf } from '../composer/quote-pure.js';
 /**
  * The sheet as the caller opens it: the message, its body and the labels of its head.
  * @typedef {{
- *   message: { id?: number | string, author?: { session_code?: string, repo?: string } | null, summary?: unknown } | null,
- *   bodyText: string, renderText: (text: string) => Node, renderLazyBlocks: (el: Element) => void,
+ *   message: { id?: number | string, author?: { session_code?: string | null, repo?: string | null } | null, summary?: unknown } | null,
+ *   bodyText: string, renderText: (text: string) => unknown[], renderLazyBlocks: (el: Element) => void,
  *   authorLabel?: string | null, roleLabel?: string | null, timeLabel?: string | null,
  *   canReply?: boolean, onReply?: (() => void) | null, onQuote?: ((passage: string) => void) | null,
  *   returnFocusEl?: HTMLElement | null

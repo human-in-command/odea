@@ -1,7 +1,6 @@
 package domain
 
 import (
-	"sort"
 	"strings"
 	"time"
 )
@@ -90,9 +89,11 @@ func (c UnavailableCause) Label() string {
 }
 
 // ProviderLaunchOutcome is one finished launch action on a provider, used to
-// detect repeated consecutive launch failures.
+// detect repeated consecutive launch failures. AccountID is the account the
+// launch ran on, 0 when it recorded none.
 type ProviderLaunchOutcome struct {
 	Provider   string
+	AccountID  int64
 	Succeeded  bool
 	FinishedAt time.Time
 }
@@ -104,34 +105,11 @@ type ProviderLaunchOutcome struct {
 func ProviderRepeatedLaunchFailures(outcomes []ProviderLaunchOutcome, now time.Time) map[string]time.Time {
 	byProv := make(map[string][]ProviderLaunchOutcome)
 	for _, o := range outcomes {
-		prov := strings.ToLower(strings.TrimSpace(o.Provider))
-		if prov == "" || o.FinishedAt.IsZero() || o.FinishedAt.After(now) || now.Sub(o.FinishedAt) > LaunchFailureWindow {
-			continue
-		}
-		o.Provider = prov
-		byProv[prov] = append(byProv[prov], o)
-	}
-	out := make(map[string]time.Time)
-	for prov, list := range byProv {
-		sort.SliceStable(list, func(i, j int) bool {
-			if !list[i].FinishedAt.Equal(list[j].FinishedAt) {
-				return list[i].FinishedAt.After(list[j].FinishedAt)
-			}
-			// A simultaneous success conservatively breaks a failure streak.
-			return list[i].Succeeded && !list[j].Succeeded
-		})
-		failures := 0
-		for _, o := range list {
-			if o.Succeeded {
-				break
-			}
-			failures++
-		}
-		if failures >= LaunchFailureThreshold {
-			out[prov] = list[0].FinishedAt
+		if prov := canonicalProvider(o.Provider); prov != "" {
+			byProv[prov] = append(byProv[prov], o)
 		}
 	}
-	return out
+	return repeatedLaunchFailures(byProv, now)
 }
 
 func creditMeasureFresh(w QuotaWindow, now time.Time) bool {
@@ -338,7 +316,7 @@ func QuotaDroppedBelowResume(prev, updated []QuotaWindow) bool {
 			wasExhausted[key{
 				accountID: w.ToolAccountID,
 				scope:     strings.ToLower(strings.TrimSpace(w.Scope)),
-				window:    NormalizeQuotaWindow(w.WindowName),
+				window:    w.WindowName,
 			}] = true
 		}
 	}
@@ -352,7 +330,7 @@ func QuotaDroppedBelowResume(prev, updated []QuotaWindow) bool {
 		k := key{
 			accountID: w.ToolAccountID,
 			scope:     strings.ToLower(strings.TrimSpace(w.Scope)),
-			window:    NormalizeQuotaWindow(w.WindowName),
+			window:    w.WindowName,
 		}
 		if wasExhausted[k] {
 			return true

@@ -2,12 +2,12 @@
  * Odea v2 — the user's interface, network-renders.js:
  * the table of renderings of the Network scene and the chosen one. Owner of the chosen
  * rendering name; closed list of values = `RENDERS` keys (`avance`, `simple`, `ilots`,
- * `epure`, `city`); the ones offered to the user = `OFFERED_RENDERS`.
+ * `epure`, `city`, `forest`); the ones offered to the user = `OFFERED_RENDERS`.
  *
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { CITY } from './network-render-city.js';
+import { CITY, FOREST } from './network-render-city.js';
 import { HOLO } from './network-render-holo.js';
 import { PLAIN } from './network-render-plain.js';
 import { keepRendering, keptRendering } from './network-rendering-choice.js';
@@ -41,12 +41,13 @@ export const RENDERS = {
   },
   epure: PLAIN,
   city: CITY,
+  forest: FOREST,
 };
 
-// Plain is the default, and the city is offered beside it in the "Rendering" menu; the others
+// Plain is the default, and the city and the forest are offered beside it in the "Rendering" menu; the others
 // remain in RENDERS but nothing leads to them (neither menu nor a choice kept from a previous
 // visit, which only brings back an offered one).
-export const OFFERED_RENDERS = ['epure', 'city'];
+export const OFFERED_RENDERS = ['epure', 'city', 'forest'];
 let nameRendered = keptRendering(OFFERED_RENDERS);
 export function rendered() { return RENDERS[nameRendered] || RENDERS.avance; }
 

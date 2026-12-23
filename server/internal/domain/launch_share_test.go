@@ -210,13 +210,13 @@ func TestPaceEdgeCases(t *testing.T) {
 	}
 	assertNear(t, "clamped week pace", p, 0.5/(1.0/168.0), 0.01)
 
-	// Day and legacy localized names ("semaine", "jour", "mois").
+	// Day window.
 	dayReset := now.Add(12 * time.Hour)
-	pDay, ok := paced(now, "jour", 40, dayReset).Pace()
+	pDay, ok := paced(now, "day", 40, dayReset).Pace()
 	if !ok {
 		t.Fatal("expected known day pace")
 	}
-	assertNear(t, "jour pace", pDay, 0.6/0.5, 0.01)
+	assertNear(t, "day pace", pDay, 0.6/0.5, 0.01)
 
 	// Calendar month clamping on March 31 (previous month Feb has 28 days in 2026 -> 31 days).
 	mar31 := time.Date(2026, 3, 31, 0, 0, 0, 0, time.UTC)

@@ -21,3 +21,10 @@ export const CITY = {
     if (v.colonne && !v.travaille && !v.dim) v.colonne.material.opacity = 0.05;
   },
 };
+
+/** The forest of time: the city's places, each column a stem whose height is time. */
+export const FOREST = {
+  ...CITY,
+  get nom() { return tp('net.rend_forest'); },
+  forest: true,
+};

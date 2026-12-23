@@ -70,13 +70,13 @@ export function createSessionCards(ctx) {
  * @returns {HTMLElement}
  */
 function columns(ctx, rank) {
-  const total = kTokens(totalTokensPerHour(rank.travail.map((s) => activitySession(s.id)).filter(Boolean)));
+  const total = kTokens(totalTokensPerHour(rank.travail.map((s) => activitySession(s.id)).filter((x) => x != null)));
   /** @type {Record<string, () => HTMLElement>} */
   const of = {
     travail: () => column(ctx, 'travail', tp('ss.col_work'), [String(rank.travail.length), total ? `${total} tokens / h` : null]
       .filter(Boolean).join(' · '), tp('ss.stat_working_tip'), rank.travail, () => workBody(ctx, rank.travail)),
     veille: () => column(ctx, 'veille', tp('ss.col_idle'), String(rank.veille.length), tp('ss.col_idle_sub'),
-      rank.veille, () => eveBody(ctx, rank.veille), h('div', { class: 'ss-col-actions' }, ctx.getSilentOnes().bouton)),
+      rank.veille, () => eveBody(ctx, rank.veille), h('div', { class: 'ss-col-actions' }, ctx.getSilentOnes().button)),
     nettoyer: () => column(ctx, 'nettoyer', tp('ss.col_end'), String(rank.nettoyer.length), tp('ss.col_end_sub'),
       rank.nettoyer.map((x) => x.s), () => cleanBody(ctx, rank.nettoyer), batchEnd(ctx, rank.nettoyer.map((x) => x.s))),
   };
@@ -191,9 +191,9 @@ function workBody(ctx, sessions) {
 function workState(s) {
   const l = activityOf(s.id);
   if (l) {
-    const next = [l.detail, l.depuisS != null ? tp('ss.for_dur', { d: duration(l.depuisS) }) : null].filter(Boolean);
+    const next = [l.detail, l.sinceS != null ? tp('ss.for_dur', { d: duration(l.sinceS) }) : null].filter(Boolean);
     return h('div', { class: 'ss-act-e', title: stateText(l) },
-      h('i', { class: `act-p ${l.etat}`, 'aria-hidden': 'true' }), h('b', { text: l.libelle }),
+      h('i', { class: `act-p ${l.state}`, 'aria-hidden': 'true' }), h('b', { text: l.label }),
       next.length ? ` · ${next.join(' · ')}` : null);
   }
   const e = shownState(s);

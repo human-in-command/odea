@@ -27,6 +27,7 @@ type CreditSession struct {
 	Role             string
 	Adapter          string
 	ToolAccountID    *int64
+	InstallationID   *int64
 	Model            string
 	Reasoning        string
 	Repo             string

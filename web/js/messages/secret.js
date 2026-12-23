@@ -13,6 +13,9 @@
 
 import { tp } from '../i18n/i18n-pure.js';
 import { api, clear, copyText, errorBox, h, svgIcon } from '../core/core.js';
+
+/** @typedef {import('../../../tests/front/types/api.generated.js').ContentHumanSecretListResponse} ContentHumanSecretListResponse */
+/** @typedef {import('../../../tests/front/types/api.generated.js').ContentRevealHumanSecretResponse} ContentRevealHumanSecretResponse */
 import { openDialog } from '../core/dialog.js';
 import {
   activeHumanSecrets,
@@ -168,7 +171,9 @@ export function secretEl(m) {
  * @param {import('../core/core-pure.js').ReadOptions} [opts]
  */
 export function readHumanSecretsThread(tid, opts) {
-  return api('GET', `/api/v3/ui/threads/${tid}/secrets`, undefined, opts)
+  /** @type {Promise<ContentHumanSecretListResponse>} */
+  const listing = api('GET', `/api/v3/ui/threads/${tid}/secrets`, undefined, opts);
+  return listing
     .then((r) => (r && Array.isArray(r.items) ? r.items : []))
     .catch(() => null);
 }
@@ -357,6 +362,7 @@ function humanSecretCard(tid, item, zone) {
     revealBtn.textContent = tp('secret.for_human_revealing');
     clear(status);
     try {
+      /** @type {ContentRevealHumanSecretResponse} */
       const res = await api('POST', `/api/v3/ui/threads/${tid}/secrets/${item.id}/reveal`);
       removeCard();
       openSecretRevealModal({

@@ -79,6 +79,7 @@ func (r *WorkerRepo) ListOwnerToolAccounts(ctx context.Context, ownerUserID int6
 		       ta.capabilities, ta.key, ta.created_at,
 		       COALESCE(tac.state = 'confirmed', FALSE) AS manual_only,
 		       COALESCE(tas.state = 'confirmed', FALSE) AS suspended,
+		       COALESCE(tas.state = 'excluded', FALSE) AS resumed,
 		       CASE WHEN tas.state = 'confirmed' AND tas.switches_sessions THEN tas.decided_at END,
 		       CASE tazdr.state WHEN 'confirmed' THEN 'yes' WHEN 'excluded' THEN 'no' ELSE '' END,
 		       COALESCE(tasup.state = 'confirmed', FALSE) AS supervised,
@@ -115,7 +116,7 @@ func (r *WorkerRepo) ListOwnerToolAccounts(ctx context.Context, ownerUserID int6
 		if err := rows.Scan(
 			&a.ID, &a.OwnerUserID, &a.Provider, &a.Label, &a.Type,
 			&billingTier, &billingTierOverride, &a.BillingTierOverrideAt, &a.PreferredTool,
-			&a.Capabilities, &a.Key, &a.CreatedAt, &a.ManualOnly, &a.Suspended,
+			&a.Capabilities, &a.Key, &a.CreatedAt, &a.ManualOnly, &a.Suspended, &a.Resumed,
 			&a.SwitchesSessionsSince, &a.ZDR, &a.Supervised, &autoPickState, &a.Weight,
 		); err != nil {
 			return nil, fmt.Errorf("scan tool account: %w", err)
@@ -164,6 +165,7 @@ func (r *WorkerRepo) ListRecentProviderLaunchOutcomes(
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT COALESCE(NULLIF(lower(ta.provider), ''), ''),
+		       COALESCE(a.target_tool_account_id, 0),
 		       COALESCE(i.tool, ''),
 		       COALESCE(a.parameters->>'tool', ''),
 		       a.state,
@@ -173,7 +175,7 @@ func (r *WorkerRepo) ListRecentProviderLaunchOutcomes(
 		LEFT JOIN installations i ON i.id = a.target_installation_id
 		LEFT JOIN machines m ON m.id = i.machine_id
 		LEFT JOIN tool_accounts ta ON ta.id = COALESCE(a.target_tool_account_id, i.tool_account_id)
-		WHERE a.type IN ('odea/host.session.spawn', 'launch')
+		WHERE a.type = $3
 		  AND a.state IN ('done', 'failed')
 		  AND COALESCE(a.finished_at, a.requested_at) >= $2
 		  AND COALESCE(a.parameters->>'credit_switch', '') <> 'true'
@@ -182,7 +184,7 @@ func (r *WorkerRepo) ListRecentProviderLaunchOutcomes(
 		      OR ta.owner_user_id = $1
 		  )
 		ORDER BY COALESCE(a.finished_at, a.requested_at) DESC, a.id DESC
-	`, ownerUserID, since)
+	`, ownerUserID, since, domain.ActionTypeSessionSpawn)
 	if err != nil {
 		return nil, fmt.Errorf("list recent provider launch outcomes for user %d: %w", ownerUserID, err)
 	}
@@ -192,13 +194,14 @@ func (r *WorkerRepo) ListRecentProviderLaunchOutcomes(
 	for rows.Next() {
 		var (
 			provider   string
+			accountID  int64
 			instTool   string
 			paramTool  string
 			state      string
 			result     []byte
 			finishedAt time.Time
 		)
-		if err := rows.Scan(&provider, &instTool, &paramTool, &state, &result, &finishedAt); err != nil {
+		if err := rows.Scan(&provider, &accountID, &instTool, &paramTool, &state, &result, &finishedAt); err != nil {
 			return nil, fmt.Errorf("scan provider launch outcome: %w", err)
 		}
 		if provider == "" {
@@ -213,6 +216,7 @@ func (r *WorkerRepo) ListRecentProviderLaunchOutcomes(
 		succeeded := state == domain.ActionStateDone && !domain.LaunchCompletedWithoutSession(state, result)
 		out = append(out, domain.ProviderLaunchOutcome{
 			Provider:   provider,
+			AccountID:  accountID,
 			Succeeded:  succeeded,
 			FinishedAt: finishedAt,
 		})
@@ -299,7 +303,8 @@ func (r *WorkerRepo) CreditPauseNoticeAlreadyPosted(ctx context.Context, threadI
 
 func (r *WorkerRepo) ListOpenCreditSessions(ctx context.Context, ownerUserID int64, aliveCutoff time.Time) ([]workerports.CreditSession, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	rows, err := q.Query(ctx, listOpenCreditSessionsSQL, ownerUserID, aliveCutoff.UTC())
+	rows, err := q.Query(ctx, listOpenCreditSessionsSQL, ownerUserID, aliveCutoff.UTC(),
+		domain.ActionTypeSessionSpawn, domain.ActionTypeSessionTerminate)
 	if err != nil {
 		return nil, fmt.Errorf("list open credit sessions: %w", err)
 	}
@@ -311,7 +316,7 @@ func (r *WorkerRepo) ListOpenCreditSessions(ctx context.Context, ownerUserID int
 		if err := rows.Scan(
 			&cs.SessionID, &cs.AgentID, &cs.AgentName, &cs.AgentType,
 			&cs.MachineID, &cs.MachineName, &cs.OwnerUserID,
-			&cs.Code, &cs.Role, &cs.Adapter, &cs.ToolAccountID, &cs.Model, &cs.Reasoning,
+			&cs.Code, &cs.Role, &cs.Adapter, &cs.ToolAccountID, &cs.InstallationID, &cs.Model, &cs.Reasoning,
 			&cs.Repo, &cs.CWD, &cs.SessionKey,
 			&cs.StartedAt,
 			&cs.LastOwnMessageAt, &cs.WaitingSince, &cs.WaitingThreadIDs,

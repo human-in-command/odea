@@ -15,8 +15,11 @@ import { bindMenu } from '../core/menu.js';
 import { SCREENS, moreViewIds } from './screens-pure.js';
 import { themeGroup } from './theme.js';
 
+/** @typedef {import('./screens-pure.js').ScreenDefinition} ScreenDefinition */
+
 const MORE_VIEWS = moreViewIds();
 
+/** @type {Record<string, Array<[string, Record<string, string>]>>} */
 const MENU_ICONS = {
   personnes: [['circle', { cx: '9', cy: '9', r: '3.2' }],
     ['path', { d: 'M3 19c.9-3 3.2-4.5 6-4.5s5.1 1.5 6 4.5M16 6.5a3 3 0 0 1 0 5.6M18 14.8c1.4.6 2.4 2 3 4.2' }]],
@@ -27,12 +30,17 @@ const MENU_ICONS = {
     ['path', { d: 'M8 11V8a4 4 0 0 1 8 0v3' }]],
 };
 
+/** @type {Record<string, string[]>} */
 const MENU_HELPS = {
   personnes: ['menu.personnes', 'menu.personnes_aide'],
   connexions: ['menu.connexions', 'menu.connexions_aide'],
   verrou: ['menu.lock', 'menu.lock_aide'],
 };
 
+/**
+ * @param {string} key
+ * @returns {SVGSVGElement}
+ */
 function svgMenu(key) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
@@ -45,7 +53,13 @@ function svgMenu(key) {
   return svg;
 }
 
-/** Sets icon and help line if the entry is still a bare label. */
+/**
+ * Sets icon and help line if the entry is still a bare label.
+ * @param {HTMLElement | null} btn
+ * @param {string} key
+ * @param {string | null} [titleKey]
+ * @param {string | null} [helpKey]
+ */
 function dressEntry(btn, key, titleKey = null, helpKey = null) {
   if (!btn) return;
   if (key === 'verrou') btn.classList.add('menu-lock');
@@ -64,12 +78,21 @@ function dressEntry(btn, key, titleKey = null, helpKey = null) {
   if (badge) { badge.classList.add('menu-bd'); btn.append(badge); }
 }
 
+/**
+ * @param {string} key
+ * @param {Record<string, unknown>} attrs
+ * @param {string | null} [titleKey]
+ * @param {string | null} [helpKey]
+ */
 function createEntry(key, attrs, titleKey = null, helpKey = null) {
   const btn = h('button', { class: 'menu-item', type: 'button', role: 'menuitem', ...attrs });
   dressEntry(btn, key, titleKey, helpKey);
   return btn;
 }
 
+/**
+ * @param {ScreenDefinition} screen
+ */
 function createNavTab(screen) {
   const badge = screen.badge === 'enrollments'
     ? h('span', { class: 'badge', 'data-badge': '', hidden: true })
@@ -88,6 +111,14 @@ function createNavTab(screen) {
   return h('button', { class: 'tab', type: 'button', dataset: { view: screen.id }, hidden: !!screen.adminOnly }, label, badge);
 }
 
+/**
+ * Adds the tabs, the "Plus" entries, the menu entries and the view containers the
+ * screen definitions ask for, when they are missing.
+ * @param {HTMLElement | null} nav
+ * @param {HTMLElement | null} main
+ * @param {HTMLElement | null} morePop
+ * @param {HTMLElement | null} menuPop
+ */
 function ensureScreenChrome(nav, main, morePop, menuPop) {
   const lockBtn = $('#lock-btn');
   for (const screen of SCREENS) {
@@ -114,6 +145,9 @@ function ensureScreenChrome(nav, main, morePop, menuPop) {
 
 /**
  * Bootstraps header secondary menu, mobile "Plus" overflow bar, and tab/view containers.
+ */
+/**
+ * @param {{lock: HTMLElement, onGuestArrival: (code: string, connected: null) => void}} deps
  */
 export function initChrome({ lock, onGuestArrival }) {
   const menuBtn = $('#menu-btn');
@@ -150,6 +184,7 @@ export function initChrome({ lock, onGuestArrival }) {
     if (mainMenuCtrl) mainMenuCtrl.close(false);
   }
 
+  /** @param {string} view */
   function markMore(view) {
     if (moreBtn) moreBtn.classList.toggle('on', MORE_VIEWS.includes(view));
   }

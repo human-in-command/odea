@@ -94,6 +94,12 @@ export function buildToolbar(applyRendered) {
   $('#graph-wrap').appendChild(graph.filterBar.el);
   $('#graph-wrap').appendChild(graph.styleEl);
 
+  buildLegend(columnCaption, threadsLine);
+  updateCaption();
+}
+
+/** The legend box, opened by the "?" button. `columnCaption` and `threadsLine` change with the rendering. */
+function buildLegend(columnCaption, threadsLine) {
   // The legend: sober, short lines, opened by the "Legend" button. Two encodings say
   // everything: color = repository (the dots of present repositories, followed at each
   // refresh by updateCaption; a click opens the choice of its color: palette slots then
@@ -129,6 +135,8 @@ export function buildToolbar(applyRendered) {
       h('span', { text: tp('net.lg_dashed') })),
     // the threads: their text follows the rendering (`refreshLegendTexts`)
     threadsLine,
+    /** @type {any} */ (graph).legendForest = h('div', { class: 'lg-l', hidden: true },
+      h('span', { text: tp('net.lg_forest') })),
     h('div', { class: 'lg-l' },
       h('span', { text: tp('net.lg_heat_cold') }),
       h('span', { class: 'lg-chaleur', 'aria-hidden': 'true' }),
@@ -137,5 +145,4 @@ export function buildToolbar(applyRendered) {
     graph.legendEquipe = h('div', { class: 'lg-l', hidden: true },
       h('span', { text: tp('net.lg_team') })));
   graph.legendEl = $('#graph-wrap').appendChild(graph.legendEl);
-  updateCaption();
 }

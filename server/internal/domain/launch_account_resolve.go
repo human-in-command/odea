@@ -52,13 +52,13 @@ type scoredAccountCandidate struct {
 // margin wins.
 func ResolveLaunchAccount(in LaunchAccountInput) LaunchAccountResult {
 	accByID := indexToolAccounts(in.Accounts)
-	suspendedProvs := SuspendedProviders(in.Accounts)
+	suspensions := ReadSuspensions(in.Accounts)
 	quotasByAcc := groupQuotasByAccount(in.Quotas)
 	modelID := strings.TrimSpace(in.ModelID)
 	prefProv := strings.ToLower(strings.TrimSpace(in.PreferredProvider))
 
 	selectFrom := func(candidates []accountCandidate) LaunchAccountResult {
-		return selectLaunchCandidate(candidates, in, modelID, prefProv, suspendedProvs, quotasByAcc)
+		return selectLaunchCandidate(candidates, in, modelID, prefProv, suspensions, quotasByAcc)
 	}
 	if modelID != "" && !IsToolOwnPick(modelID) {
 		return resolveNamedModelAccount(in.Installation, modelID, prefProv, in.Accounts, accByID, selectFrom)
@@ -86,13 +86,13 @@ func selectLaunchCandidate(
 	candidates []accountCandidate,
 	in LaunchAccountInput,
 	modelID, prefProv string,
-	suspendedProvs map[string]bool,
+	suspensions Suspensions,
 	quotasByAcc map[int64][]QuotaWindow,
 ) LaunchAccountResult {
 	if len(candidates) == 0 {
 		return LaunchAccountResult{}
 	}
-	active, suspended := partitionActiveCandidates(candidates, suspendedProvs)
+	active, suspended := partitionActiveCandidates(candidates, suspensions)
 	if len(active) == 0 {
 		prov := strings.ToLower(strings.TrimSpace(suspended[0].acc.Provider))
 		return LaunchAccountResult{Suspended: SuspendedRefusal(prov, in.Installation.Tool)}
@@ -109,11 +109,10 @@ func selectLaunchCandidate(
 
 func partitionActiveCandidates(
 	candidates []accountCandidate,
-	suspendedProvs map[string]bool,
+	suspensions Suspensions,
 ) (active, suspended []accountCandidate) {
 	for _, c := range candidates {
-		prov := strings.ToLower(strings.TrimSpace(c.acc.Provider))
-		if c.acc.Suspended || suspendedProvs[prov] {
+		if suspensions.covers(c.acc) {
 			suspended = append(suspended, c)
 		} else {
 			active = append(active, c)

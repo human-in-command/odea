@@ -132,31 +132,34 @@ func (h *Handler) LoadDeckInboxItems(
 	}
 
 	items := assembleDeckInboxItems(deckRows, toReviewByDeck, newsByDeck, attachedByDeck, now)
-	// The turn is read by the Documents list only: a For You read does not carry it (its query
-	// budget is fixed), so its items keep the "none" default.
-	if scope == domain.DeckInboxScopeAll {
-		turns, err := h.loadDeckTurnsBulk(ctx, items)
-		if err != nil {
-			return nil, err
-		}
-		for i := range items {
-			items[i].turn = turns[items[i].row.ID]
-		}
+	// One bulk read for all the decks, never one per deck.
+	waits, err := h.loadDeckWaitsBulk(ctx, items, scope)
+	if err != nil {
+		return nil, err
+	}
+	for i := range items {
+		wait := waits[items[i].row.ID]
+		items[i].turn, items[i].decisions = wait.Turn, wait.Decisions
 	}
 	return items, nil
 }
 
-// loadDeckTurnsBulk says whose move each deck waits for, in one read of all of them. The
+// loadDeckWaitsBulk says what each deck waits for, in one read of all of them. The
 // filed flag is the computed state: a deck re-delivered after filing is no longer filed.
-func (h *Handler) loadDeckTurnsBulk(ctx context.Context, items []DeckInboxItem) (map[int64]domain.DeckTurn, error) {
+// For you only needs the decks that ask a question (its query budget is fixed): the others
+// are not read and keep the "none" default.
+func (h *Handler) loadDeckWaitsBulk(ctx context.Context, items []DeckInboxItem, scope domain.DeckInboxScope) (map[int64]domain.DeckWait, error) {
 	decks := make([]domain.Deck, 0, len(items))
 	filed := make(map[int64]bool, len(items))
 	for _, it := range items {
 		r := it.row
+		if scope == domain.DeckInboxScopeForYou && !it.hasQuestion() {
+			continue
+		}
 		decks = append(decks, domain.Deck{ID: r.ID, State: r.DeckState, Round: r.Round, Audience: r.Audience, ArchivedAt: r.ArchivedAt})
 		filed[r.ID] = it.state == "filed"
 	}
-	return h.deps.Content.DeckTurns(ctx, decks, filed)
+	return h.deps.Content.DeckWaits(ctx, decks, filed)
 }
 
 func (h *Handler) loadDeckAttachedThreadsBulk(ctx context.Context, userID int64, deckIDs []int64) (map[int64][]domain.DeckThreadLink, error) {
@@ -416,6 +419,14 @@ func selectForYouDeckItems(items []DeckInboxItem) ([]DeckInboxItem, []DeckInboxI
 			continue
 		}
 		if it.state == "filed" || it.row.DeckState == "reviewed" {
+			continue
+		}
+		// A deck that asks its question is a decision: it stays until the answer is sent,
+		// even with every choice already set.
+		if it.asksHuman() {
+			if len(deckItems) < forYouDecksMax {
+				deckItems = append(deckItems, it)
+			}
 			continue
 		}
 		if it.row.Nature == "decide" {

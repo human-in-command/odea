@@ -21,6 +21,8 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
@@ -62,12 +64,55 @@ func (*XAI) AllMeans() map[string]contract.Means {
 	}
 }
 
-// ReadQuotasCondition: contract.ReadsQuotas.
-func (x *XAI) ReadQuotasCondition(contract.LocalAccount) string {
+// ReadQuotasCondition: contract.ReadsQuotas. The plan period is that of the
+// login `grok` uses: no other account may receive it.
+func (x *XAI) ReadQuotasCondition(c contract.LocalAccount) string {
 	if x.Plan == nil {
 		return "no Grok Build plan reader"
 	}
-	return x.Plan.PlanQuotasCondition()
+	if why := x.Plan.PlanQuotasCondition(); why != "" {
+		return why
+	}
+	switch login := x.planLogin(); {
+	case login == "":
+		return "the login Grok Build uses cannot be read"
+	case login != c.Conf.IdentityKey:
+		return "Grok Build is signed in with another account"
+	}
+	return ""
+}
+
+// planLogin identifies what the plan client signs in with: the login of its
+// auth.json, else the API key of its environment. "" when it cannot be told:
+// a login that exists but cannot be read is never replaced by the key.
+func (x *XAI) planLogin() string {
+	env := make(map[string]string)
+	for _, kv := range x.Plan.PlanQuotasEnv() {
+		k, v, _ := strings.Cut(kv, "=")
+		env[k] = v
+	}
+	// No configuration section: the client knows nothing of `credentials` or
+	// `key_file`.
+	client := &XAI{home: x.home, getenv: func(k string) string { return env[k] }}
+	if p := client.authPath(); p != "" {
+		raw, err := os.ReadFile(p)
+		switch {
+		case err == nil:
+			if id := XAIAuthIdentifier(raw); id != "" {
+				return id
+			}
+			var records map[string]json.RawMessage
+			if json.Unmarshal(raw, &records) != nil || len(records) > 0 {
+				return ""
+			}
+		case !errors.Is(err, fs.ErrNotExist):
+			return ""
+		}
+	}
+	if k := client.credential(); k.State == CredentialFound {
+		return xaiKeyDigest(k.Value.Reveal())
+	}
+	return ""
 }
 
 // ReadQuotasConditionCode: contract.ReadsQuotasWithCode.
@@ -79,9 +124,9 @@ func (x *XAI) ReadQuotasConditionCode(c contract.LocalAccount) apiv3.QuotaReadCo
 }
 
 // ReadQuotas: contract.ReadsQuotas — the current plan period, share unknown.
-func (x *XAI) ReadQuotas(contract.LocalAccount) (*contract.Quotas, error) {
-	if x.Plan == nil {
-		return nil, &contract.Failure{Reason: "no Grok Build plan reader", Code: apiv3.QuotaReadReadFailed}
+func (x *XAI) ReadQuotas(c contract.LocalAccount) (*contract.Quotas, error) {
+	if why := x.ReadQuotasCondition(c); why != "" {
+		return nil, &contract.Failure{Reason: why, Code: apiv3.QuotaReadReadFailed}
 	}
 	return x.Plan.ReadPlanQuotas()
 }

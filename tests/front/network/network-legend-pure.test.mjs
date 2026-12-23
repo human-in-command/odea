@@ -31,6 +31,13 @@ test('a rendering without the g5 layout shows no thread line', () => {
   assert.equal(threadsLegendKey(SANS_G5), null);
 });
 
+test('the forest, which draws no thread yet, shows no thread line', () => {
+  // the forest is the city's flags plus `forest` (network-render-city.js)
+  const FORET = { ...VILLE, forest: true };
+  assert.equal(threadsLegendKey(FORET), null);
+  assert.equal(threadsLegendKey(VILLE), 'net.lg_g5_city', 'the city keeps its line');
+});
+
 test('the column line says what a column means in each rendering', () => {
   assert.equal(columnLegendKey(VILLE), 'net.lg_col_work');
   assert.equal(columnLegendKey(EPURE), 'net.lg_col_ctx');

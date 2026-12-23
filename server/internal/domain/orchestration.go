@@ -32,7 +32,7 @@ const (
 
 // IsTerminateActionType reports whether an action type represents a session termination.
 func IsTerminateActionType(t string) bool {
-	return t == ActionTypeSessionTerminate || t == "terminate"
+	return t == ActionTypeSessionTerminate
 }
 
 // HandoffState enumerates durable handoff lifecycle states.
@@ -61,9 +61,12 @@ type ToolAccount struct {
 	Capabilities []byte
 	Key          string
 	ManualOnly   bool
-	// Suspended takes the account out of play until the human resumes it: never
-	// chosen by arbitration nor by an explicit tool or model (#121).
+	// Suspended is the human's own mark on the account: out of play until they
+	// resume it, never chosen by arbitration nor by an explicit tool or model (#121).
+	// Resumed is the opposite mark. Neither: nothing was decided for this account,
+	// and it follows its provider (ReadSuspensions).
 	Suspended bool
+	Resumed   bool
 	// SwitchesSessionsSince dates a suspension that switches open sessions to
 	// another subscription (#176); nil when the account is not suspended, or was
 	// before that rule.
@@ -114,10 +117,16 @@ type QuotaWindow struct {
 	Source        string
 	Reliability   string
 	Machine       string
+	// Unattributed: the write concerns a refusal that may be another account's (see
+	// PossibleRefusalAccounts), so it leaves no line in the account's quota history.
+	// It is never read back.
+	Unattributed bool
 }
 
-// NormalizeQuotaWindow maps legacy localized window names to canonical English names.
-func NormalizeQuotaWindow(window string) string {
+// ConnectorQuotaWindow is the name a quota window sent by a connector is kept
+// under. Released connectors still say "jour", "semaine" or "mois": this is the
+// one place that reads them. A window the server does not know passes as sent.
+func ConnectorQuotaWindow(window string) string {
 	trimmed := strings.TrimSpace(window)
 	switch strings.ToLower(trimmed) {
 	case "semaine":
@@ -128,20 +137,6 @@ func NormalizeQuotaWindow(window string) string {
 		return "month"
 	default:
 		return trimmed
-	}
-}
-
-// LegacyQuotaWindowAlias returns the legacy localized alias for a canonical window name, if any.
-func LegacyQuotaWindowAlias(canonical string) string {
-	switch strings.ToLower(strings.TrimSpace(canonical)) {
-	case "week":
-		return "semaine"
-	case "day":
-		return "jour"
-	case "month":
-		return "mois"
-	default:
-		return ""
 	}
 }
 

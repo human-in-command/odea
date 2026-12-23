@@ -18,11 +18,55 @@ import { tn, tp } from '../i18n/i18n-pure.js';
 
 export { loadLogins } from './admin-logins.js';
 
+/**
+ * The machine administration as the console reads it: the rows of `GET /api/v3/admin/machines`
+ * and of the enrollment codes (`GET /api/v3/admin/enrollments`), the fields the cards show.
+ * @typedef {object} AdminToken
+ * @property {string} issued_at
+ * @property {string} issued_via
+ * @property {string|null} [rotated_at]
+ * @property {string|null} [last_used_at]
+ * @property {number} uses_count
+ *
+ * @typedef {object} AdminIdentity
+ * @property {string} name
+ * @property {string|null} [repo]
+ * @property {number} sessions_listening
+ * @property {number} sessions_open
+ * @property {string|null} last_seen_at
+ *
+ * @typedef {object} AdminMachine
+ * @property {number} id
+ * @property {string} name
+ * @property {string} [kind]
+ * @property {string} [merged_into]
+ * @property {string} [retired_at]
+ * @property {boolean} [is_operator]
+ * @property {boolean} [mine]
+ * @property {AdminToken|null} [active_token]
+ * @property {AdminIdentity[]} identities
+ *
+ * @typedef {object} AdminEnrollment
+ * @property {string} user_code
+ * @property {string} machine
+ * @property {string} [kind]
+ * @property {string|null} [account]
+ * @property {string|null} [requested_ip]
+ * @property {string} requested_at
+ * @property {number} expires_in_s
+ * @property {number} polls_count
+ * @property {boolean} [replace]
+ * @property {string|null} [machine_active]
+ *
+ * @typedef {{texte: string, jusqua: number}} Announcement
+ */
+
 // -- enrollments --------------------------------------------------------------------------
 
 /**
  * The codes waiting for a decision and the last ones decided. `opts`: the options of
  * `api` (`{delayMs}`, the timeout of a poll).
+ * @param {import('../core/core-pure.js').ReadOptions} [opts]
  */
 export async function readEnrollments(opts) {
   const [pending, recent] = await Promise.all([all('/api/v3/admin/enrollments', opts),
@@ -34,6 +78,7 @@ export async function readEnrollments(opts) {
  * The card of one pending enrollment code: its machine name (editable), "Approve", "Deny"
  * with a required reason, and "Replace the token" when the machine is already active.
  */
+/** @param {AdminEnrollment} e @param {() => void} reload @returns {HTMLElement} */
 export function enrollCard(e, reload) {
   const msg = h('div', { role: 'status' });
   const name = h('input', { id: `m-${e.user_code}`, type: 'text', value: e.machine, autocomplete: 'off',
@@ -47,10 +92,13 @@ export function enrollCard(e, reload) {
       h('button', { class: 'btn', type: 'button', text: tp('common.cancel'),
         onclick: () => { denyBox.hidden = true; clear(msg); } })));
   const replaceBox = h('div', { class: 'confirm', hidden: true });
+  /** @type {HTMLButtonElement[]} */
   const buttons = [];
 
+  /** @param {boolean} v */
   function lockButtons(v) { buttons.forEach((b) => { b.disabled = v; }); }
 
+  /** @param {boolean} replace */
   async function approve(replace) {
     lockButtons(true);
     clear(msg);
@@ -130,6 +178,7 @@ export function enrollCard(e, reload) {
 
 // -- administering each machine -----------------------------------------------------------
 
+/** @type {Announcement|null} */
 let announcement = null;
 
 /** The success line of the last removal or merge, for 12 s; null before and after. */
@@ -139,19 +188,30 @@ export function freshAnnouncement() {
   return announcement.texte;
 }
 
+/** @typedef {import('../../../tests/front/types/api.generated.js').MachinesMachineRecordJSON} MachineRecord */
+
+/**
+ * @param {import('../core/core-pure.js').ReadOptions} [opts]
+ * @returns {Promise<{actives: MachineRecord[], withRetired: MachineRecord[], unread: string[]}>}
+ */
 export async function readAdminMachines(opts) {
   const [actives, withRetired] = await Promise.all([pageMachines(false, opts), pageMachines(true, opts)]);
-  return { actives: actives.items, withRetired: withRetired.items, unread: unreadParts(actives.unread, withRetired.unread) };
+  // cast: `AdminMachine` is the part of the served row that this file reads
+  return { actives: /** @type {MachineRecord[]} */ (/** @type {unknown} */ (actives.items)),
+    withRetired: /** @type {MachineRecord[]} */ (/** @type {unknown} */ (withRetired.items)),
+    unread: unreadParts(actives.unread, withRetired.unread) };
 }
 
+/** @param {boolean} retired @param {import('../core/core-pure.js').ReadOptions} [opts] */
 async function pageMachines(retired, opts) {
+  /** @type {AdminMachine[]} */
   const items = [];
   /** @type {string[]} */
   let unread = [];
   /** @type {string | null} */
   let cursor = null;
   for (let i = 0; i < 10; i++) {
-    /** @type {{ items?: any[], has_more?: boolean, next_cursor?: string | null, unread?: string[] }} */ // the page of the route: typed by the admin folder
+    /** @type {{ items?: AdminMachine[], has_more?: boolean, next_cursor?: string | null, unread?: string[] }} */
     const page = await api('GET', `/api/v3/admin/machines?kind=machine&retired=${retired ? 'true' : 'false'}&limit=200`
       + (cursor ? `&after=${encodeURIComponent(cursor)}` : ''), undefined, opts);
     items.push(...(page.items || []));
@@ -168,11 +228,14 @@ function unreadText(place) {
   return tp('machines.unread_in', { part: tp(UNREAD_LABELS[place]) });
 }
 
+/** @param {string} v @returns {string} */
 function tokenOrigin(v) {
-  return v === 'enrollment' || v === 'bootstrap' ? tp(`admin.via_${v}`) : v;
+  return v === 'enrollment' || v === 'bootstrap' ? tp(`admin.via_${v}`) : String(v);
 }
 
+/** @param {AdminMachine} m @param {AdminMachine[]} activeMachines @param {() => void} reload */
 function mergeControl(m, activeMachines, reload) {
+  /** @type {AdminMachine[]} */
   const candidates = mergeCandidates(m, activeMachines);
   if (!candidates.length) return { button: null, form: null };
   const msg = h('div', { role: 'status' });
@@ -230,11 +293,21 @@ function mergeControl(m, activeMachines, reload) {
   return { button: openBtn, form };
 }
 
-export function removedBlock(items, activeMachines, reload, connectView, /** @type {string[]} */ unread = []) {
+/**
+ * @param {MachineRecord[]} items
+ * @param {MachineRecord[]} activeMachines
+ * @param {() => void} reload
+ * @param {Parameters<typeof returnControl>[1]} connectView
+ * @param {string[]} [unread]
+ */
+export function removedBlock(items, activeMachines, reload, connectView, unread = []) {
+  // cast: see `machineAdmin`
+  const rows = /** @type {AdminMachine[]} */ (/** @type {unknown} */ (items));
+  const active = /** @type {AdminMachine[]} */ (/** @type {unknown} */ (activeMachines));
   if (!items.length) return null;
   const body = h('div', { class: 'mretirees-corps' });
-  items.forEach((m) => {
-    const mc = mergeControl(m, activeMachines, reload);
+  rows.forEach((m) => {
+    const mc = mergeControl(m, active, reload);
     const back = returnControl(m, connectView);
     body.appendChild(h('div', { class: 'mwithdrawn' },
       machineLabel(m.name),
@@ -252,6 +325,7 @@ export function removedBlock(items, activeMachines, reload, connectView, /** @ty
     body);
 }
 
+/** @param {{body?: {error?: string, why?: string, what_to_do?: string}}|null|undefined} err @returns {HTMLElement} */
 function refusalBox(err) {
   const body = (err && err.body) || {};
   const lib = refusalLabel(body.error);
@@ -262,12 +336,15 @@ function refusalBox(err) {
     body.what_to_do ? h('div', { class: 'faint', text: body.what_to_do }) : null);
 }
 
+/** @param {AdminMachine} m @returns {HTMLElement|null} */
 function identityBlock(m) {
   if (!m.identities.length) return null;
   const groups = byRepo(m.identities);
+  /** @param {AdminIdentity} i */
   const isActive = (i) => i.sessions_listening > 0 || ((ageS(i.last_seen_at) ?? 1e9) < 3600);
   const vivid = groups.filter((g) => g.agents.some(isActive));
   const quiet = groups.filter((g) => !g.agents.some(isActive));
+  /** @param {{repo: string|null, agents: AdminIdentity[]}} g */
   const blockRepo = (g) => h('div', { class: 'repo-group' },
     repoHead(g.repo, tn('admin.n_tools', g.agents.length)),
     g.agents.map((i) => h('div', { class: 'agent-row' },
@@ -284,7 +361,17 @@ function identityBlock(m) {
       h('div', { class: 'idents' }, quiet.map(blockRepo))) : null);
 }
 
-export function machineAdmin(m, activeMachines = [], reload, /** @type {string[]} */ unread = []) {
+/**
+ * @param {MachineRecord} served
+ * @param {MachineRecord[]|undefined} activeMachines
+ * @param {() => void} reload
+ * @param {string[]} [unread]
+ * @returns {HTMLElement}
+ */
+export function machineAdmin(served, activeMachines, reload, unread = []) {
+  // cast: `AdminMachine` is the part of the served row that this file reads
+  const m = /** @type {AdminMachine} */ (/** @type {unknown} */ (served));
+  const active = /** @type {AdminMachine[]} */ (/** @type {unknown} */ (activeMachines ?? []));
   const tok = m.active_token;
   const msg = h('div', { role: 'status' });
   const reason = h('input', { id: `rv-${m.id}`, type: 'text', autocomplete: 'off', maxlength: '300',
@@ -368,9 +455,9 @@ export function machineAdmin(m, activeMachines = [], reload, /** @type {string[]
   }
 
   const manageable = !m.is_operator && m.mine !== false;
-  const mc = m.is_operator ? { button: null, form: null } : mergeControl(m, activeMachines, reload);
+  const mc = m.is_operator ? { button: null, form: null } : mergeControl(m, active, reload);
   const groups = byRepo(m.identities);
-  const nSess = m.identities.reduce((n, i) => n + (i.sessions_listening || 0), 0);
+  const nSess = m.identities.reduce((/** @type {number} */ n, i) => n + (i.sessions_listening || 0), 0);
 
   return h('div', { class: 'mc-admin' },
     h('div', { class: 'mc-admin-bar' },

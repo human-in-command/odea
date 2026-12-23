@@ -12,12 +12,20 @@ import {
   parisOf, cursorPercent,
 } from './wakeups-pure.js';
 
+/** @typedef {import('./wakeups-pure.js').PanelState} PanelState */
+/** @typedef {import('./wakeups-pure.js').DurationNotch} DurationNotch */
+
 const NS = 'http://www.w3.org/2000/svg';
 const TIME_MILESTONES = [
   ['00:00', '00h'], ['06:00', '06h'], ['09:00', '09h'], ['12:00', '12h'],
   ['15:00', '15h'], ['18:00', '18h'], ['22:00', '22h'],
 ];
 
+/**
+ * @param {Array<[string, Record<string, string>]>} paths
+ * @param {number} [size]
+ * @returns {SVGSVGElement}
+ */
 function iconSvg(paths, size = 14) {
   const s = document.createElementNS(NS, 'svg');
   s.setAttribute('viewBox', '0 0 16 16');
@@ -47,10 +55,12 @@ export const icPresets = () => iconSvg([['rect', { x: '3', y: '2.2', width: '10'
   ['path', { d: 'M5.5 5.8h5M5.5 8.5h5M5.5 11.2h3' }]], 12);
 
 // Styled slider helper (follows `--p` for progressive filling).
+/** @param {HTMLInputElement} inp */
 function updateFilling(inp) {
   inp.style.setProperty('--p', `${cursorPercent(inp.value, inp.min, inp.max)}%`);
 }
 
+/** @param {(v: string) => void} setterTarget @param {() => void} onChange @returns {HTMLElement} */
 function buildTicksTime(setterTarget, onChange) {
   return h('div', { class: 'rev-ticks' },
     TIME_MILESTONES.map(([hhmm, lbl]) => h('button', {
@@ -59,6 +69,7 @@ function buildTicksTime(setterTarget, onChange) {
     })));
 }
 
+/** @param {number} delta @param {() => string|undefined} getter @param {(v: string) => void} setter @param {() => void} onChange @returns {HTMLElement} */
 function stepTime(delta, getter, setter, onChange) {
   return h('button', {
     type: 'button', class: 'chip rev-nudge', text: delta > 0 ? `+${delta}m` : `−${Math.abs(delta)}m`,
@@ -68,6 +79,10 @@ function stepTime(delta, getter, setter, onChange) {
 }
 
 // ==================== TAB 1: IN… ====================
+/**
+ * @param {{getState: () => PanelState, onChange: () => void, onPickTomorrow9: () => void}} deps
+ * @returns {{block: HTMLElement, sync: (now: Date|null|undefined, state: PanelState) => void}}
+ */
 export function buildInTab({ getState, onChange, onPickTomorrow9 }) {
   const initial = getState();
   const inValTxt = h('span', { class: 'rev-big-accent' });
@@ -75,26 +90,26 @@ export function buildInTab({ getState, onChange, onPickTomorrow9 }) {
   const inMeta = h('div', { class: 'rev-big-meta' });
   const durationSlider = h('input', {
     type: 'range', class: 'rev-filed', min: '0', max: String(DURATION_NOTCHES.length - 1), step: '1',
-    value: String(initial.cranDuree), 'aria-label': tp('rev.in_aria'),
+    value: String(initial.notch), 'aria-label': tp('rev.in_aria'),
   });
   const durationMilestones = DURATION_NOTCHES
-    .map((c, idx) => (c.jalon ? { idx, el: h('button', {
-      type: 'button', class: 'rev-tick', text: c.jalon,
-      onclick: () => { getState().cranDuree = idx; onChange(); },
+    .map((c, idx) => (c.milestone ? { idx, el: h('button', {
+      type: 'button', class: 'rev-tick', text: c.milestone,
+      onclick: () => { getState().notch = idx; onChange(); },
     }) } : null))
-    .filter(Boolean);
+    .filter((j) => j !== null);
   const durationMilestonesBar = h('div', { class: 'rev-ticks' }, durationMilestones.map((j) => j.el));
 
   const inChips = [
-    { code: '15m', libelle: '15 min' },
-    { code: '45m', libelle: '45 min' },
-    { code: '2h', libelle: '2 h' },
+    { code: '15m', label: '15 min' },
+    { code: '45m', label: '45 min' },
+    { code: '2h', label: '2 h' },
   ].map((p) => ({
     code: p.code,
     el: h('button', {
-      class: 'chip rev-chip', type: 'button', text: p.libelle,
+      class: 'chip rev-chip', type: 'button', text: p.label,
       onclick: () => {
-        getState().cranDuree = notchOfDurationCode(p.code);
+        getState().notch = notchOfDurationCode(p.code);
         onChange();
       },
     }),
@@ -104,9 +119,9 @@ export function buildInTab({ getState, onChange, onPickTomorrow9 }) {
     onclick: () => {
       const state = getState();
       const p = parisOf(new Date());
-      state.onglet = 'date';
-      state.dateJour = upcomingDays(new Date())[1].date;
-      state.heureDate = '09:00';
+      state.tab = 'date';
+      state.day = upcomingDays(new Date())[1].date;
+      state.time = '09:00';
       void p;
       onPickTomorrow9();
     },
@@ -116,7 +131,7 @@ export function buildInTab({ getState, onChange, onPickTomorrow9 }) {
     class: 'rev-switch-pill', type: 'button',
     onclick: () => {
       const state = getState();
-      state.repeterDans = !state.repeterDans;
+      state.repeat = !state.repeat;
       onChange();
     },
   });
@@ -127,26 +142,29 @@ export function buildInTab({ getState, onChange, onPickTomorrow9 }) {
     h('div', { class: 'rev-rep-row' }, repeatInLbl, repeatInBtn));
 
   durationSlider.addEventListener('input', () => {
-    getState().cranDuree = Number(durationSlider.value);
+    getState().notch = Number(durationSlider.value);
     onChange();
   });
 
+  /** @type {(now: Date|null|undefined, state: PanelState) => void} */
   const sync = (now, state) => {
-    const notch = DURATION_NOTCHES[state.cranDuree] || DURATION_NOTCHES[4];
-    durationSlider.value = String(state.cranDuree);
+    /** @type {DurationNotch|undefined} */
+    const picked = state.notch === undefined ? undefined : DURATION_NOTCHES[state.notch];
+    const notch = picked || DURATION_NOTCHES[4];
+    durationSlider.value = String(state.notch);
     updateFilling(durationSlider);
     inValTxt.textContent = notchLabel(notch);
     inMeta.textContent = dueIn(now, notch.minutes);
-    durationMilestones.forEach((j) => j.el.classList.toggle('on', j.idx === state.cranDuree));
+    durationMilestones.forEach((j) => j.el.classList.toggle('on', j.idx === state.notch));
     inChips.forEach((p) => {
       const on = notch.code === p.code;
       p.el.setAttribute('aria-pressed', String(on));
     });
-    repeatInLbl.textContent = state.repeterDans ? tp('rev.repeat_on') : tp('rev.rings_once');
-    repeatInBtn.classList.toggle('on', state.repeterDans);
-    repeatInBtn.setAttribute('aria-pressed', String(state.repeterDans));
+    repeatInLbl.textContent = state.repeat ? tp('rev.repeat_on') : tp('rev.rings_once');
+    repeatInBtn.classList.toggle('on', state.repeat);
+    repeatInBtn.setAttribute('aria-pressed', String(state.repeat));
     clear(repeatInBtn).append(icLoop(), h('span', {
-      text: state.repeterDans ? tp('rev.every_x', { x: notchLabel(notch) }) : tp('rev.repeat_over_x', { x: notchLabel(notch) }),
+      text: state.repeat ? tp('rev.every_x', { x: notchLabel(notch) }) : tp('rev.repeat_over_x', { x: notchLabel(notch) }),
     }));
   };
 
@@ -154,6 +172,10 @@ export function buildInTab({ getState, onChange, onPickTomorrow9 }) {
 }
 
 // ==================== TAB 2: AT / ON ====================
+/**
+ * @param {{getState: () => PanelState, onChange: () => void, isOpenOtherDate: () => boolean, setOpenOtherDate: (open: boolean) => void}} deps
+ * @returns {{block: HTMLElement, otherDateInput: HTMLInputElement, sync: (now: Date|null|undefined, state: PanelState) => void}}
+ */
 export function buildDateTab({ getState, onChange, isOpenOtherDate, setOpenOtherDate }) {
   const initial = getState();
   const txtDayDate = h('span');
@@ -165,7 +187,7 @@ export function buildDateTab({ getState, onChange, isOpenOtherDate, setOpenOther
 
   const dateTimeSlider = h('input', {
     type: 'range', class: 'rev-filed', min: '0', max: '95', step: '1',
-    value: String(notchOfTime(initial.heureDate)), 'aria-label': tp('rev.time_aria'),
+    value: String(notchOfTime(initial.time)), 'aria-label': tp('rev.time_aria'),
   });
 
   const block = h('div', { class: 'rev-box', hidden: true },
@@ -174,39 +196,40 @@ export function buildDateTab({ getState, onChange, isOpenOtherDate, setOpenOther
     otherDateInput,
     h('div', { class: 'rev-track-wrap' },
       dateTimeSlider,
-      buildTicksTime((v) => { getState().heureDate = v; }, onChange)),
+      buildTicksTime((v) => { getState().time = v; }, onChange)),
     h('div', { class: 'rev-nudge-row' },
       h('span', { class: 'cmp-hint', text: tp('rev.adjust_time') }),
-      stepTime(-15, () => getState().heureDate, (v) => { getState().heureDate = v; }, onChange),
-      stepTime(15, () => getState().heureDate, (v) => { getState().heureDate = v; }, onChange),
-      stepTime(5, () => getState().heureDate, (v) => { getState().heureDate = v; }, onChange)));
+      stepTime(-15, () => getState().time, (v) => { getState().time = v; }, onChange),
+      stepTime(15, () => getState().time, (v) => { getState().time = v; }, onChange),
+      stepTime(5, () => getState().time, (v) => { getState().time = v; }, onChange)));
 
   dateTimeSlider.addEventListener('input', () => {
-    getState().heureDate = timeOfNotch(dateTimeSlider.value);
+    getState().time = timeOfNotch(dateTimeSlider.value);
     onChange();
   });
   otherDateInput.addEventListener('change', () => {
     if (otherDateInput.value) {
-      getState().dateJour = otherDateInput.value;
+      getState().day = otherDateInput.value;
       onChange();
     }
   });
 
+  /** @param {PanelState} state */
   const drawDaysNext = (state) => {
     clear(nextDaysRow);
     const list = upcomingDays(new Date());
-    const inList = list.some((j) => j.date === state.dateJour);
+    const inList = list.some((j) => j.date === state.day);
     const openOther = isOpenOtherDate();
     for (const j of list) {
-      const isActive = j.date === state.dateJour && !openOther;
+      const isActive = j.date === state.day && !openOther;
       nextDaysRow.appendChild(h('button', {
-        class: 'chip rev-chip', type: 'button', text: j.libelle,
+        class: 'chip rev-chip', type: 'button', text: j.label,
         'aria-pressed': String(isActive),
         onclick: () => {
           const cur = getState();
           const todayKey = today(new Date());
-          cur.dateJour = j.date;
-          if (j.date === todayKey && cur.heureDate === '09:00') cur.heureDate = cur.prochaineRonde;
+          cur.day = j.date;
+          if (j.date === todayKey && cur.time === '09:00') cur.time = cur.nextRound;
           setOpenOtherDate(false);
           onChange();
         },
@@ -222,52 +245,57 @@ export function buildDateTab({ getState, onChange, isOpenOtherDate, setOpenOther
         onChange();
         if (next) otherDateInput.focus();
       },
-    }, icCalendar(), h('span', { text: !inList ? chosenDateLabel(state.dateJour, new Date()) : tp('rev.other') }));
+    }, icCalendar(), h('span', { text: !inList ? chosenDateLabel(state.day, new Date()) : tp('rev.other') }));
     nextDaysRow.appendChild(otherBtn);
   };
 
+  /** @type {(now: Date|null|undefined, state: PanelState) => void} */
   const sync = (now, state) => {
     drawDaysNext(state);
-    otherDateInput.value = state.dateJour;
+    otherDateInput.value = state.day ?? '';
     otherDateInput.hidden = !isOpenOtherDate();
-    dateTimeSlider.value = String(notchOfTime(state.heureDate));
+    dateTimeSlider.value = String(notchOfTime(state.time));
     updateFilling(dateTimeSlider);
-    txtDayDate.textContent = chosenDateLabel(state.dateJour, now);
-    txtTimeDate.textContent = state.heureDate;
+    txtDayDate.textContent = chosenDateLabel(state.day, now);
+    txtTimeDate.textContent = state.time ?? '';
     const pNow = parisOf(now);
-    dateMeta.textContent = (state.dateJour <= pNow.date && state.heureDate <= pNow.heure)
-      ? tp('rev.due_tomorrow', { heure: state.heureDate }) : '';
+    dateMeta.textContent = ((state.day ?? '') <= pNow.date && (state.time ?? '') <= pNow.time)
+      ? tp('rev.due_tomorrow', { heure: state.time ?? '' }) : '';
   };
 
   return { block, otherDateInput, sync };
 }
 
 // ==================== TAB 3: RECURRING ====================
+/**
+ * @param {{getState: () => PanelState, onChange: () => void}} deps
+ * @returns {{block: HTMLElement, weekButtons: HTMLElement[], sync: (state: PanelState) => void}}
+ */
 export function buildRecurringTab({ getState, onChange }) {
   const initial = getState();
   const opensBtn = h('button', {
     class: 'chip rev-chip', type: 'button', text: tp('rev.weekdays_btn'),
-    onclick: () => { getState().joursRecurrent = ['lun', 'mar', 'mer', 'jeu', 'ven']; onChange(); },
+    onclick: () => { getState().recurringDays = ['lun', 'mar', 'mer', 'jeu', 'ven']; onChange(); },
   });
   const daysAllBtn = h('button', {
     class: 'chip rev-chip', type: 'button', text: tp('rev.every_day'),
-    onclick: () => { getState().joursRecurrent = DAYS.map((j) => j.id); onChange(); },
+    onclick: () => { getState().recurringDays = DAYS.map((j) => j.id); onChange(); },
   });
   const weekButtons = DAYS.map((j, i) => h('button', {
     class: 'chip rev-day', type: 'button', text: shortDays()[i],
-    title: tp(j.cle), 'aria-label': tp(j.cle), 'aria-pressed': 'false',
+    title: tp(j.key), 'aria-label': tp(j.key), 'aria-pressed': 'false',
     onclick: () => {
       const state = getState();
-      const s = new Set(state.joursRecurrent);
+      const s = new Set(state.recurringDays);
       if (s.has(j.id)) s.delete(j.id); else s.add(j.id);
-      state.joursRecurrent = DAYS.filter((x) => s.has(x.id)).map((x) => x.id);
+      state.recurringDays = DAYS.filter((x) => s.has(x.id)).map((x) => x.id);
       onChange();
     },
   }));
   const valTimeRec = h('span', { class: 'rev-rec-time' });
   const recTimeSlider = h('input', {
     type: 'range', class: 'rev-filed', min: '0', max: '95', step: '1',
-    value: String(notchOfTime(initial.heureRecurrent)), 'aria-label': tp('rev.recur_time_aria'),
+    value: String(notchOfTime(initial.recurringTime)), 'aria-label': tp('rev.recur_time_aria'),
   });
   const block = h('div', { class: 'rev-box', hidden: true },
     h('div', { class: 'rev-chips' }, opensBtn, daysAllBtn),
@@ -275,23 +303,24 @@ export function buildRecurringTab({ getState, onChange }) {
     h('div', { class: 'rev-rec-time-row' },
       valTimeRec,
       recTimeSlider,
-      stepTime(-15, () => getState().heureRecurrent, (v) => { getState().heureRecurrent = v; }, onChange),
-      stepTime(15, () => getState().heureRecurrent, (v) => { getState().heureRecurrent = v; }, onChange)),
-    buildTicksTime((v) => { getState().heureRecurrent = v; }, onChange));
+      stepTime(-15, () => getState().recurringTime, (v) => { getState().recurringTime = v; }, onChange),
+      stepTime(15, () => getState().recurringTime, (v) => { getState().recurringTime = v; }, onChange)),
+    buildTicksTime((v) => { getState().recurringTime = v; }, onChange));
 
   recTimeSlider.addEventListener('input', () => {
-    getState().heureRecurrent = timeOfNotch(recTimeSlider.value);
+    getState().recurringTime = timeOfNotch(recTimeSlider.value);
     onChange();
   });
 
+  /** @type {(state: PanelState) => void} */
   const sync = (state) => {
-    const jCsv = state.joursRecurrent.join(',');
+    const jCsv = (state.recurringDays || []).join(',');
     opensBtn.setAttribute('aria-pressed', String(jCsv === 'lun,mar,mer,jeu,ven'));
     daysAllBtn.setAttribute('aria-pressed', String(jCsv === 'lun,mar,mer,jeu,ven,sam,dim'));
-    const setJ = new Set(state.joursRecurrent);
+    const setJ = new Set(state.recurringDays);
     weekButtons.forEach((b, i) => b.setAttribute('aria-pressed', String(setJ.has(DAYS[i].id))));
-    valTimeRec.textContent = state.heureRecurrent;
-    recTimeSlider.value = String(notchOfTime(state.heureRecurrent));
+    valTimeRec.textContent = state.recurringTime ?? '';
+    recTimeSlider.value = String(notchOfTime(state.recurringTime));
     updateFilling(recTimeSlider);
   };
 

@@ -90,14 +90,41 @@ export function viewNeedsFastBeat(view) {
  * @returns {number|null}
  */
 export function effectiveInterval(entry, sseConnected, defaultFactor = DEFAULT_SSE_FACTOR) {
-  if (!entry || !(entry.intervalMs > 0)) return null;
-  if (!sseConnected) return entry.intervalMs;
+  // An absent interval is 0: it is not a poller that runs.
+  const base = entry?.intervalMs ?? 0;
+  if (!entry || !(base > 0)) return null;
+  if (!sseConnected) return base;
   const mode = entry.sse || 'slow';
   if (mode === 'pause') return null;
-  if (mode === 'keep') return entry.intervalMs;
-  if (entry.sseIntervalMs > 0) return entry.sseIntervalMs;
-  const factor = entry.sseFactor > 0 ? entry.sseFactor : defaultFactor;
-  return Math.round(entry.intervalMs * factor);
+  if (mode === 'keep') return base;
+  const sseMs = entry.sseIntervalMs ?? 0;
+  if (sseMs > 0) return sseMs;
+  const sseFactor = entry.sseFactor ?? 0;
+  const factor = sseFactor > 0 ? sseFactor : defaultFactor;
+  return Math.round(base * factor);
+}
+
+/**
+ * A poller entry, not yet scheduled: its name, its callback and the options it was registered with.
+ * @param {string} name
+ * @param {() => void} fn
+ * @param {PollRegisterOptions} opts
+ * @returns {PollEntry}
+ */
+function newPollEntry(name, fn, opts) {
+  return {
+    name,
+    fn,
+    intervalMs: opts.intervalMs,
+    sse: opts.sse || 'slow',
+    sseFactor: opts.sseFactor,
+    sseIntervalMs: opts.sseIntervalMs,
+    respectHidden: opts.respectHidden !== false,
+    respectResuming: !!opts.respectResuming,
+    when: typeof opts.when === 'function' ? opts.when : null,
+    timer: null,
+    activeMs: null,
+  };
 }
 
 /**
@@ -106,9 +133,10 @@ export function effectiveInterval(entry, sseConnected, defaultFactor = DEFAULT_S
  * @returns {PollRegistry}
  */
 export function createPollRegistry(deps = {}) {
-  const setTimer = deps.setInterval || ((fn, ms) => globalThis.setInterval(fn, ms));
-  const clearTimer = deps.clearInterval || ((id) => globalThis.clearInterval(id));
-  const defaultFactor = deps.defaultSseFactor > 0 ? deps.defaultSseFactor : DEFAULT_SSE_FACTOR;
+  const setTimer = deps.setInterval || ((/** @type {() => void} */ fn, /** @type {number} */ ms) => setInterval(fn, ms));
+  const clearTimer = deps.clearInterval || ((/** @type {unknown} */ id) => clearInterval(id));
+  const configuredFactor = deps.defaultSseFactor ?? 0;
+  const defaultFactor = configuredFactor > 0 ? configuredFactor : DEFAULT_SSE_FACTOR;
   const isHidden = deps.isHidden || (() => false);
   const isResuming = deps.isResuming || (() => false);
 
@@ -152,19 +180,7 @@ export function createPollRegistry(deps = {}) {
     }
     const prev = entries.get(name);
     if (prev) stopTimer(prev);
-    const entry = {
-      name,
-      fn,
-      intervalMs: opts.intervalMs,
-      sse: opts.sse || 'slow',
-      sseFactor: opts.sseFactor,
-      sseIntervalMs: opts.sseIntervalMs,
-      respectHidden: opts.respectHidden !== false,
-      respectResuming: !!opts.respectResuming,
-      when: typeof opts.when === 'function' ? opts.when : null,
-      timer: null,
-      activeMs: null,
-    };
+    const entry = newPollEntry(name, fn, opts);
     entries.set(name, entry);
     startTimer(entry);
     return () => {

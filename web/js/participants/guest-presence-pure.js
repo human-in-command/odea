@@ -6,24 +6,24 @@
 /**
  * A guest gateway row: its name, its code state, its permission mode and its presence.
  * @typedef {object} GuestGateway
- * @property {string} [name]
- * @property {string} [state]
- * @property {string} [permissions]
- * @property {{state?: string, since_s?: number, pace_s?: number, read_up_to?: number|string}} [presence]
+ * @property {string | null} [name]
+ * @property {string | null} [state]
+ * @property {string | null} [permissions]
+ * @property {{state?: string, since_s?: number|null, pace_s?: number|null, read_up_to?: number|string|null} | null} [presence]
  */
 
 /**
  * A normalized presence (`presenceOf`): the state in the thread spelling, the seconds.
  * Without a state it stays the raw served presence, both spellings optional.
  * @typedef {object} GuestPresence
- * @property {string} [etat]
- * @property {number} [depuis_s]
- * @property {number} [rythme_s]
- * @property {number|string} [lu_jusqu]
- * @property {string} [state]
- * @property {number} [since_s]
- * @property {number} [pace_s]
- * @property {number|string} [read_up_to]
+ * @property {string | null} [etat]
+ * @property {number | null} [depuis_s]
+ * @property {number | null} [rythme_s]
+ * @property {number|string | null} [lu_jusqu]
+ * @property {string | null} [state]
+ * @property {number | null} [since_s]
+ * @property {number | null} [pace_s]
+ * @property {number|string | null} [read_up_to]
  */
 
 /**
@@ -36,15 +36,16 @@
 /**
  * A thread participant row, as far as `isGatewayParticipant` reads it.
  * @typedef {object} GuestParticipant
- * @property {string} [agent_type]
- * @property {string} [machine]
- * @property {string} [handle]
+ * @property {string | null} [agent_type]
+ * @property {string | null} [machine]
+ * @property {string | null} [handle]
  */
 
 import { tp } from '../i18n/i18n-pure.js';
 
 // The Network view serves the guest presence under English keys and values; a thread view
 // serves it as the server stores it. Both read the same way.
+/** @type {Record<string, string>} */
 const NETWORK_STATE = { listening: 'ecoute', active: 'actif', seen: 'vu', silent: 'muet', never: 'jamais' };
 
 /** @param {GuestGateway|null|undefined} i @returns {GuestPresence} */

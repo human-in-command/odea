@@ -116,7 +116,7 @@ func TestSleepingSessionListingPG18(t *testing.T) {
 		t.Fatalf("a sleeping session must keep its place in the session list, got %v", inList)
 	}
 
-	pulse, err := repo.ListPulseOpenSessions(ctx, []int64{agentID}, false, ownerID)
+	pulse, err := repo.ListPulseOpenSessions(ctx, []int64{agentID}, false, ownerID, 0)
 	if err != nil {
 		t.Fatalf("ListPulseOpenSessions: %v", err)
 	}

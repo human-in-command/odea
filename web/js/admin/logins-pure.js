@@ -13,8 +13,8 @@
  * A connection log row (GET /api/v3/ui/logins), as served.
  * @typedef {object} LoginRow
  * @property {boolean} [ok]
- * @property {string} [display_name]
- * @property {string} [login]
+ * @property {string|null} [display_name]
+ * @property {string|null} [login]
  * @property {string} [origin]
  * @property {boolean} [new_ip]
  * @property {string} [ip]
@@ -29,7 +29,7 @@
  * @property {string} qui
  * @property {string | undefined} origine
  * @property {boolean} nouvelle
- * @property {string} ip
+ * @property {string|undefined} ip
  * @property {string} navigateur
  */
 
@@ -96,6 +96,7 @@ export function browserSummary(ua) {
 }
 
 // The keys of the origins, translated at use.
+/** @type {Record<string, string>} */
 const ORIGINS = { lan: 'connex.origin_lan', public: 'connex.origin_public' };
 
 /** A log line (`GET /api/v3/ui/logins`), as labels. */
@@ -105,7 +106,7 @@ export function loginLine(l) {
     statut: l.ok ? tp('connex.succeeded') : tp('connex.failed'),
     ko: !l.ok,
     qui: l.display_name || l.login || tp('connex.no_account'),
-    origine: ORIGINS[l.origin] ? tp(ORIGINS[l.origin]) : l.origin,
+    origine: l.origin && ORIGINS[l.origin] ? tp(ORIGINS[l.origin]) : l.origin,
     nouvelle: !!l.new_ip,
     ip: l.ip,
     navigateur: browserSummary(l.browser),

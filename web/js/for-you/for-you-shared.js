@@ -3,7 +3,7 @@
  * shared mutable view state, localStorage draft and "later" queue helpers, badge updater,
  * space corner badges, SVG line icons, toast helper, age formatters, and author headers
  * shared across the "For You" modules (`for-you.js`, `for-you-questions.js`,
- * `for-you-stack.js`, `for-you-ops.js`, `for-you-governance.js`).
+ * `for-you-threads.js`, `for-you-stack.js`, `for-you-ops.js`, `for-you-governance.js`).
  *
  * Leaf module: never imports `for-you.js` or any sibling `for-you-*.js` module.
  */
@@ -16,6 +16,7 @@ import {
   waitingQuestionCount,
 } from './for-you-pure.js';
 import { t } from '../i18n/i18n.js';
+import { deckEntries } from './for-you-deck-pure.js';
 import { currentSpaces } from '../core/context-filter.js';
 import { spaceBadgeView } from '../core/context-filter-pure.js';
 
@@ -24,34 +25,62 @@ export const PT_STORE = 'odea.pt.'; // prefix of the drafts, followed by request
 const PT_LATER = 'odea.pt-tard'; // request_ids put "later", from oldest gesture to most recent
 export const PHONE = window.matchMedia('(max-width: 640px)');
 
+/** @typedef {import('./for-you-sections-pure.js').ForYouData} ForYouData */
+/** @typedef {import('./for-you-sections-pure.js').Question} Question */
+/** @typedef {import('./for-you-sections-pure.js').ForYouThread} ForYouThread */
+/** @typedef {NonNullable<ForYouThread['excerpts']>[number]} Excerpt */
+/** @typedef {Parameters<typeof import('../core/formats-pure.js').formatHourMinute>[0]} Time */
+/**
+ * @typedef {{placeholder?: string, rows?: string, inThread?: boolean}} QuestionSettings
+ */
+/**
+ * The functions for-you.js wires, so that the sub-modules never import it.
+ * @typedef {object} ForYouCallbacks
+ * @property {typeof import('./for-you.js').refreshForYou} refreshForYou
+ * @property {(rid: number, doneKey?: string) => void} ptWithdrawnHere
+ * @property {() => void} ptUpdateOnPlace
+ * @property {(force: boolean) => void} redrawThreads
+ * @property {typeof import('./for-you-questions.js').ptQuestion} ptQuestion
+ * @property {typeof import('./for-you-post.js').ptPost} ptPost
+ */
+
 export const ptState = {
-  current: null,        // request_id of the top card
-  order: [],            // request_ids to decide, in the order of the displayed pile
+  current: /** @type {number | null} */ (null), // request_id of the top card
+  order: /** @type {number[]} */ ([]), // request_ids to decide, in the order of the displayed pile
   seq: 0,               // a more recent read cancels the rendering of the old one
-  data: null,           // last successful read {questions, threads, badge}
-  readAt: null,         // when `data` was read
+  data: /** @type {ForYouData | null} */ (null), // last successful read
+  readAt: /** @type {Date | null} */ (null), // when `data` was read
   stale: false,         // the Work / Personal filter changed since that read
-  err: null,            // last read error (the displayed data stays)
-  seen: new Set(),      // request_ids already seen: the notification rings only once
+  // last read error (the displayed data stays)
+  err: /** @type {Parameters<typeof import('../core/core.js').errorBox>[0] | null} */ (null),
+  seen: /** @type {Set<number>} */ (new Set()),      // request_ids already seen: the notification rings only once
   first: true,          // the next read does not notify (returning to the interface, filter change)
-  done: new Set(),      // request_ids answered or closed here: no longer displayed in this session
-  sends: new Set(),     // thread_ids whose send is in progress
-  inFlight: new Set(),  // request_ids being sent: their drafts stay
-  sigRendered: /** @type {{haut: string, fils: string} | null} */ (null), // displayed parts (forYouParts)
-  annexesThen: [],      // alert pills of the "Next up" row
-  annexesInHero: false, // with nothing to decide, alerts fit in the header line
-  expanded: new Set(),  // request_ids whose body is unfolded (phones)
-  multi: new Set(),     // request_ids in "several choices"
+  // request_ids answered or closed here: no longer displayed in this session
+  done: /** @type {Set<number | string>} */ (new Set()), // and the deck deliveries answered here
+  sends: /** @type {Set<string>} */ (new Set()), // sends in progress
+  inFlight: /** @type {Set<number>} */ (new Set()), // request_ids being sent: their drafts stay
+  // displayed parts (forYouParts)
+  sigRendered: /** @type {{top: string, threads: string} | null} */ (null),
+  alertPills: /** @type {HTMLElement[]} */ ([]), // alert pills of the "Next up" row
+  alertsInHero: false, // with nothing to decide, alerts fit in the header line
+  expanded: /** @type {Set<number>} */ (new Set()), // request_ids unfolded (phones)
+  multi: /** @type {Set<number>} */ (new Set()), // request_ids in "several choices"
   press: false,         // a finger or a mouse button is pressed on the view
-  pressEnd: null,
-  timers: new Map(),    // request_id -> pending write of the draft
-  threadsEls: new Map(), // thread_id -> { sig, el }
-  callbacks: {},        // wired by for-you.js to avoid cyclic imports across sub-modules
+  pressEnd: /** @type {ReturnType<typeof setTimeout> | undefined} */ (undefined),
+  // request_id -> pending write of the draft
+  timers: /** @type {Map<number, ReturnType<typeof setTimeout>>} */ (new Map()),
+  // thread_id -> { sig, el }
+  threadsEls: /** @type {Map<number, {sig: string, el: HTMLElement}>} */ (new Map()),
+  // wired by for-you.js (filled at load, before any use) to avoid cyclic imports
+  callbacks: /** @type {ForYouCallbacks} */ ({}),
 };
 
 export const ptDone = ptState.done;
 
-/** Space badge for scoped "For You" cards (3B): resolved label or dashed "Tous"/"All". */
+/**
+ * Space badge for scoped "For You" cards (3B): resolved label or dashed "Tous"/"All".
+ * @param {{spaces?: string[] | null, all_spaces?: boolean}} item
+ */
 export function forYouSpaceBadge(item) {
   const badge = spaceBadgeView(item, 'for-you', currentSpaces());
   if (!badge) return null;
@@ -66,23 +95,41 @@ export function forYouSpaceBadge(item) {
   });
 }
 
-/** Top-right corner group (3B): space badge right before the card's age/status node. */
+/**
+ * Top-right corner group (3B): space badge right before the card's age/status node.
+ * @param {Parameters<typeof forYouSpaceBadge>[0]} item
+ * @param {Node | null} trailing
+ */
 export function forYouCorner(item, trailing) {
   const badge = forYouSpaceBadge(item);
   if (!badge) return trailing;
   return h('span', { class: 'pt-corner' }, badge, trailing);
 }
 
+/** @param {number} id */
 function doPtKey(id) { return PT_STORE + id; }
 
+/** @typedef {{o?: number[], t?: string}} Draft the checked options and the typed text */
+
+/**
+ * @param {number} id
+ * @returns {Draft | null}
+ */
 export function ptReadDraft(id) {
   try { return JSON.parse(localStorage.getItem(doPtKey(id)) || 'null'); } catch (e) { return null; }
 }
 
+/**
+ * @param {number} id
+ * @param {Draft} d
+ */
 function ptWriteDraft(id, d) {
   try { localStorage.setItem(doPtKey(id), JSON.stringify(d)); } catch (e) { /* refused: the draft lives in memory */ }
 }
 
+/**
+ * @param {number} id
+ */
 export function ptEraseDraft(id) {
   try { localStorage.removeItem(doPtKey(id)); } catch (e) { /* same */ }
 }
@@ -94,6 +141,9 @@ export function readLater() {
   } catch (e) { return []; }
 }
 
+/**
+ * @param {number[]} ids
+ */
 export function writeLater(ids) {
   try {
     if (ids.length) localStorage.setItem(PT_LATER, JSON.stringify(ids));
@@ -104,6 +154,8 @@ export function writeLater(ids) {
 /**
  * The state of a question as written in the DOM -> draft (key removed if everything is
  * empty: an unchecked box and an empty text leave no trace).
+ * @param {number} rid
+ * @param {HTMLElement} qEl
  */
 export function ptSave(rid, qEl) {
   const o = $$('.pt-opt input', qEl).map((b, i) => (b.checked ? i : -1)).filter((i) => i >= 0);
@@ -118,6 +170,8 @@ export function ptSave(rid, qEl) {
 /**
  * Typing marks the question "dirty": the refresh does not rewrite underneath; the draft
  * leaves after a short rest (and on change).
+ * @param {number} rid
+ * @param {HTMLElement} qEl
  */
 export function ptKey(rid, qEl) {
   qEl.dataset.dirty = '1';
@@ -142,7 +196,10 @@ export function ptParts() {
   return forYouParts(ptState.data, ptState.done);
 }
 
-/** Badge of the "For You" tab and page title. */
+/**
+ * Badge of the "For You" tab and page title.
+ * @param {number} n
+ */
 export function updateForYouBadge(n) {
   const count = Math.max(0, Number(n) || 0);
   $$('[data-qt-badge]').forEach((b) => {
@@ -155,6 +212,7 @@ export function updateForYouBadge(n) {
 }
 
 const NS_SVG = 'http://www.w3.org/2000/svg';
+/** @type {Record<string, [string, Record<string, number | string>][]>} */
 const ICONS = {
   tard: [['circle', { cx: 12, cy: 13, r: 8 }], ['path', { d: 'M12 9v4l2.5 2M9 2h6' }]],
   fil: [['path', { d: 'M5 5h14v10H9l-4 4z' }]],
@@ -167,6 +225,9 @@ const ICONS = {
     ['path', { d: 'M12 9v4' }], ['path', { d: 'M12 17h.01' }]],
 };
 
+/**
+ * @param {keyof typeof ICONS} name
+ */
 export function doIcon(name) {
   const svg = document.createElementNS(NS_SVG, 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
@@ -180,6 +241,9 @@ export function doIcon(name) {
   return svg;
 }
 
+/**
+ * @param {string} text
+ */
 export function showForYouToast(text) {
   for (const x of document.querySelectorAll('.copy-notice')) x.remove();
   const el = h('div', { class: 'copy-notice', role: 'status', text });
@@ -187,6 +251,9 @@ export function showForYouToast(text) {
   setTimeout(() => el.remove(), 2600);
 }
 
+/**
+ * @param {Parameters<typeof doSessionName>[0]} x
+ */
 export function measuredSessionName(x) {
   return doSessionName(x);   // a single name, everywhere
 }
@@ -194,19 +261,26 @@ export function measuredSessionName(x) {
 /**
  * The age of a question: in whole minutes, from the timestamp to the server clock (the
  * server `age_min` is no longer sent, it prevented the 304 of the poll); else "—".
+ * @param {Pick<Question, 'created_at'>} q
  */
 export function ageQuestion(q) {
   const m = ageMinute(q.created_at, now());
   return m != null ? t('time.ago', { span: span(m * 60) }) : '—';
 }
 
-/** the age on a card, short ("3 min") */
+/**
+ * the age on a card, short ("3 min")
+ * @param {Pick<Question, 'created_at'>} q
+ */
 export function shortAge(q) {
   const m = ageMinute(q.created_at, now());
   return m != null ? span(m * 60) : '—';
 }
 
-/** The age of a thread excerpt, at the top of a card ("· 12 min ago"). */
+/**
+ * The age of a thread excerpt, at the top of a card ("· 12 min ago").
+ * @param {Excerpt} e
+ */
 export function excerptAge(e) {
   const m = ageMinute(e.created_at, now());
   return m != null ? ` · ${t('time.ago', { span: span(m * 60) })}` : '';
@@ -217,18 +291,24 @@ export function excerptAge(e) {
  * machines to enroll).
  */
 function accessAlerts() {
-  const d = ptState.data || {};
+  const d = /** @type {Partial<ForYouData>} */ (ptState.data || {});
   return (d.new_logins || []).length + (d.factor_changes || []).length
     + (d.enrollments || []).length;
 }
 
-/** The set goal of a thread (or null) from the last read. */
+/**
+ * The set goal of a thread (or null) from the last read.
+ * @param {number} tid
+ */
 export function goalOf(tid) {
   const f = ((ptState.data && ptState.data.threads) || []).find((x) => x.thread_id === tid);
   return (f && f.goal) || null;
 }
 
-/** The thread tooltip of a card: open it, and its goal if set. */
+/**
+ * The thread tooltip of a card: open it, and its goal if set.
+ * @param {number} tid
+ */
 export function threadBut(tid) {
   const goal = goalOf(tid);
   return goal ? tp('pt.open_thread_goal', { but: goal }) : tp('pt.open_thread');
@@ -237,20 +317,29 @@ export function threadBut(tid) {
 /**
  * At the top of a card, the session name highlighted then the repository; the full address
  * in a tooltip.
+ * @param {string | null | undefined} name
+ * @param {Parameters<typeof cardHead>[1]} a
+ * @param {string} [title]
  */
 export function authorHeader(name, a, title) {
   const head = cardHead(name, a);
   return h('div', { class: 'pt-qauthor', title: title || '' },
-    h('span', { class: 'pt-qauthor-name', text: head.nom }),
-    head.depot ? h('span', { class: 'pt-qauthor-repo', text: head.depot }) : null);
+    h('span', { class: 'pt-qauthor-name', text: head.name }),
+    head.repo ? h('span', { class: 'pt-qauthor-repo', text: head.repo }) : null);
 }
 
-/** Under the name, the address `agent@machine#code` and the repository in small. */
+/**
+ * Under the name, the address `agent@machine#code` and the repository in small.
+ * @param {Parameters<typeof smallLine>[0]} a
+ */
 export function authorSmall(a) {
   const txt = smallLine(a);
   return txt ? h('div', { class: 'pt-qaddr', text: txt }) : null;
 }
 
+/**
+ * @param {Question} q
+ */
 export function questionAuthor(q) {
   return {
     handle: q.author_external ? null : q.author_handle,
@@ -265,12 +354,18 @@ export function questionAuthor(q) {
   };
 }
 
+/**
+ * @param {Question} q
+ */
 export function doQuestionAuthor(q) {
   if (!q.author_handle && !q.author_external) return tp('pt.an_agent');
   return doSessionName(questionAuthor(q));   // a single name, everywhere
 }
 
-/** The author of a "For You" excerpt, for `sessionName`. */
+/**
+ * The author of a "For You" excerpt, for `sessionName`.
+ * @param {Excerpt} e
+ */
 export function excerptAuthor(e) {
   return {
     handle: e.external ? null : e.author,
@@ -289,6 +384,16 @@ export function excerptAuthor(e) {
 /**
  * The title of "For You": decisions first; without a decision, decks to decide, sessions to
  * compact; else "Nothing is waiting for you".
+ * @param {number} nq
+ * @param {number} nc
+ * @param {number} not
+ * @param {number} [notAvailable]
+ * @param {number} [np]
+ * @param {Parameters<typeof disconnectionsTitle>[0]} [deco]
+ * @param {number} [npa]
+ * @param {number} [npi]
+ * @param {number} [ngp]
+ * @param {number} [nur]
  */
 export function forYouTitle(nq, nc, not, notAvailable = 0, np = 0, deco = [], npa = 0, npi = 0, ngp = 0, nur = 0, nlc = 0) {
   if (npi) return npi === 1 ? t('pt.pending_invite_one') : t('pt.pending_invite_many', { n: npi });
@@ -310,8 +415,10 @@ export function forYouTitle(nq, nc, not, notAvailable = 0, np = 0, deco = [], np
 /** who is waiting, in one sentence, under the title */
 function forYouContext() {
   const qs = ((ptState.data && ptState.data.questions) || []).filter((q) => !ptState.done.has(q.request_id));
+  /** @type {string[]} */
   const names = [];
-  for (const n of qs.map(doQuestionAuthor)) if (n && !names.includes(n)) names.push(n);
+  const deckAuthors = deckEntries(ptState.data, ptState.done).map((e) => e.deck.author);
+  for (const n of [...qs.map(doQuestionAuthor), ...deckAuthors]) if (n && !names.includes(n)) names.push(n);
   if (!names.length) return '';
   const list = names.length === 1 ? names[0]
     : names.length === 2 ? `${names[0]}${t('pt.and')}${names[1]}`
@@ -322,6 +429,16 @@ function forYouContext() {
 /**
  * The sentence of the header line: who is waiting when a decision is there; with nothing to
  * decide, what the page is for; the things to type yourself already have their title.
+ * @param {number} nq
+ * @param {number} nc
+ * @param {number} not
+ * @param {number} [notAvailable]
+ * @param {number} [np]
+ * @param {Parameters<typeof disconnectionsTitle>[0]} [deco]
+ * @param {number} [npa]
+ * @param {number} [npi]
+ * @param {number} [ngp]
+ * @param {number} [nur]
  */
 export function heroSentence(nq, nc, not, notAvailable = 0, np = 0, deco = [], npa = 0, npi = 0, ngp = 0, nur = 0, nlc = 0) {
   if (npi) return t('pt.hero_pending_invite');

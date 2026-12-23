@@ -194,7 +194,7 @@ func windowOrder(name string) int {
 	switch name {
 	case "5h":
 		return 0
-	case "semaine", "week":
+	case "week":
 		return 1
 	case "cycle":
 		return 2

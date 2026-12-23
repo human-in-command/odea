@@ -226,30 +226,20 @@ func (s *Service) handoffSpawnActionTarget(
 	return s.resolveHandoffTargetAccount(ctx, sess, prep.Tool, prep.Model, prep.Provider)
 }
 
-func applyHandoffOptionalParams(paramsMap map[string]any, prep preparedHandoff, approvedBy int64) {
+func applyHandoffOptionalParams(p *successorLaunchParams, prep preparedHandoff, approvedBy int64) {
 	if prep.Model != "" {
-		paramsMap["model"] = prep.Model
+		p.Model = &prep.Model
 	}
-	if prep.Reasoning != "" {
-		paramsMap["reasoning"] = prep.Reasoning
-	}
-	if prep.Level != "" {
-		paramsMap["level"] = prep.Level
-	}
-	if prep.LevelFallback != nil {
-		paramsMap["level_fallback"] = prep.LevelFallback
-	}
-	if prep.Isolation != "" {
-		paramsMap["isolation"] = prep.Isolation
-	}
-	if prep.FallbackCredit {
-		paramsMap["fallback_credit"] = true
-	}
+	p.Reasoning = prep.Reasoning
+	p.Level = prep.Level
+	p.LevelFallback = prep.LevelFallback
+	p.Isolation = prep.Isolation
+	p.FallbackCredit = prep.FallbackCredit
 	if approvedBy > 0 {
-		paramsMap["approved_by"] = approvedBy
+		p.ApprovedBy = approvedBy
 	}
 	if prep.LaunchChoice == domain.ChoiceOdea {
-		paramsMap["choice"] = domain.ChoiceOdea
+		p.Choice = domain.ChoiceOdea
 	}
 }
 
@@ -292,6 +282,41 @@ func (s *Service) resolveHandoffTargetAccount(
 	return quad.InstID, quad.AccountID, quad.Provider, accounts, nil
 }
 
+// actionAccount is the account metadata of a spawn action; an empty field is
+// left out of its parameters.
+type actionAccount struct {
+	provider    string
+	id          int64
+	label       string
+	key         string
+	accountType string
+}
+
+func actionAccountOf(targetAccountID *int64, chosenProvider string, accounts []domain.ToolAccount) actionAccount {
+	var out actionAccount
+	var resolved *domain.ToolAccount
+	if targetAccountID != nil && *targetAccountID > 0 {
+		out.id = *targetAccountID
+		for i := range accounts {
+			if accounts[i].ID == *targetAccountID {
+				resolved = &accounts[i]
+				break
+			}
+		}
+	}
+	out.provider = strings.ToLower(strings.TrimSpace(chosenProvider))
+	if resolved == nil {
+		return out
+	}
+	if out.provider == "" {
+		out.provider = strings.ToLower(strings.TrimSpace(resolved.Provider))
+	}
+	out.label = strings.TrimSpace(resolved.Label)
+	out.key = strings.TrimSpace(resolved.Key)
+	out.accountType = strings.TrimSpace(resolved.Type)
+	return out
+}
+
 // PopulateActionAccountParams attaches the resolved account metadata to a spawn
 // action's JSON parameters map.
 func PopulateActionAccountParams(
@@ -300,86 +325,15 @@ func PopulateActionAccountParams(
 	chosenProvider string,
 	accounts []domain.ToolAccount,
 ) {
-	var resolvedAccount *domain.ToolAccount
-	if targetAccountID != nil && *targetAccountID > 0 {
-		for i := range accounts {
-			if accounts[i].ID == *targetAccountID {
-				resolvedAccount = &accounts[i]
-				break
-			}
+	a := actionAccountOf(targetAccountID, chosenProvider, accounts)
+	for _, f := range [][2]string{{"provider", a.provider}, {"account_label", a.label}, {"account_key", a.key}, {"account_type", a.accountType}} {
+		if f[1] != "" {
+			paramsMap[f[0]] = f[1]
 		}
 	}
-	prov := strings.ToLower(strings.TrimSpace(chosenProvider))
-	if prov == "" && resolvedAccount != nil {
-		prov = strings.ToLower(strings.TrimSpace(resolvedAccount.Provider))
+	if a.id > 0 {
+		paramsMap["tool_account_id"] = a.id
 	}
-	if prov != "" {
-		paramsMap["provider"] = prov
-	}
-	if targetAccountID != nil && *targetAccountID > 0 {
-		paramsMap["tool_account_id"] = *targetAccountID
-	}
-	if resolvedAccount != nil {
-		if l := strings.TrimSpace(resolvedAccount.Label); l != "" {
-			paramsMap["account_label"] = l
-		}
-		if k := strings.TrimSpace(resolvedAccount.Key); k != "" {
-			paramsMap["account_key"] = k
-		}
-		if t := strings.TrimSpace(resolvedAccount.Type); t != "" {
-			paramsMap["account_type"] = t
-		}
-	}
-}
-
-// CreditSessionProviderInput identifies an open session for provider resolution.
-type CreditSessionProviderInput struct {
-	ToolAccountID *int64
-	Model         string
-	MachineID     int64
-}
-
-// ResolveSessionCreditProvider returns the provider of an open session for
-// credit failover and reset wake-ups, preferring the session's own recorded
-// tool_account_id and model-derived account before falling back to the
-// installation's default provider.
-func ResolveSessionCreditProvider(
-	sess CreditSessionProviderInput,
-	tool string,
-	installations []domain.Installation,
-	accounts []domain.ToolAccount,
-	accountByID map[int64]domain.ToolAccount,
-) string {
-	if sess.ToolAccountID != nil && *sess.ToolAccountID > 0 {
-		if acc, ok := accountByID[*sess.ToolAccountID]; ok {
-			if prov := strings.ToLower(strings.TrimSpace(acc.Provider)); prov != "" {
-				return prov
-			}
-		}
-	}
-	if m := strings.TrimSpace(sess.Model); m != "" && !domain.IsToolOwnPick(m) {
-		for _, inst := range installations {
-			if inst.MachineID != sess.MachineID {
-				continue
-			}
-			if !strings.EqualFold(domain.NormalizeToolAlias(inst.Tool), domain.NormalizeToolAlias(tool)) {
-				continue
-			}
-			res := domain.ResolveLaunchAccount(domain.LaunchAccountInput{
-				Installation: inst,
-				ModelID:      m,
-				Accounts:     accounts,
-			})
-			if res.Provider != "" {
-				return res.Provider
-			}
-			break
-		}
-	}
-	if prov := domain.ToolInstallationsProviderOnMachine(tool, sess.MachineID, installations, accounts); prov != "" {
-		return prov
-	}
-	return domain.ProviderOfTool(tool)
 }
 
 // ResolveFailoverTargetAccount resolves the target account for a credit-failover launch.

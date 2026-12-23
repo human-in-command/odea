@@ -7,6 +7,13 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
+/** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
+/** @typedef {Reply<'GET /api/v3/ui/threads/{thread_id}'>} ThreadView */
+/** @typedef {NonNullable<ThreadView['participants']>[number]} Participant */
+/** @typedef {Map<string | null, Set<string>>} SpeakerCodes The session codes each handle spoke with. */
+/** @typedef {Map<string, string>} OwnersByName */
+/** @typedef {(p: Participant) => ReturnType<import('../sessions/session-actions.js').MenuFill>} ActionsMenu */
+
 import { $, $$, sessionAddress, api, modelBadge, h, HUMAN_TYPE, identText, doSessionName,
   textPresence, when } from '../core/core.js';
 import { formatAgentAddress } from './agent-address-pure.js';
@@ -36,13 +43,14 @@ const FOLD_PEOPLE = 6;
 
 // -- the cognitive tier of a session -------------------------------------------------------
 
+/** @type {{ at: number, view: Reply<'GET /api/v3/ui/model-selection'> | null, pending: boolean }} */
 let arbitration = { at: 0, view: null, pending: false };
 
 function readArbitration() {
   if (arbitration.view && Date.now() - arbitration.at < 60000) return arbitration.view;
   if (arbitration.pending) return arbitration.view;
   arbitration.pending = true;
-  api('GET', '/api/v3/ui/model-selection')
+  /** @type {Promise<Reply<'GET /api/v3/ui/model-selection'>>} */ (api('GET', '/api/v3/ui/model-selection'))
     .then((view) => {
       arbitration = { at: Date.now(), view, pending: false };
       applyCognitiveTiers();
@@ -52,6 +60,7 @@ function readArbitration() {
 }
 
 /** The tier badge of a session participant, or null when nothing says its tier. */
+/** @param {Participant} p */
 function cognitiveBadge(p) {
   const t = cognitiveTierForSession(p, arbitration.view);
   if (!t) return null;
@@ -67,7 +76,7 @@ function cognitiveBadge(p) {
 function applyCognitiveTiers() {
   const card = $('.thread-people');
   if (!card || !arbitration.view) return;
-  $$('.ppl[data-tier-model]', card).forEach((chip) => {
+  $$('.ppl[data-tier-model]', card).forEach((/** @type {HTMLElement} */ chip) => {
     const badge = $('.ppl-l2 .tag.modele', chip);
     if (!badge || badge.classList.contains('ppl-niveau')) return;
     const t = cognitiveTierForSession(
@@ -83,14 +92,17 @@ function applyCognitiveTiers() {
 
 // -- team agents owner marks ---------------------------------------------------------------
 
+/** @type {Map<number, { at: number, owners: OwnersByName }>} */
 const teamOwnersCache = new Map();
 
+/** @param {number} teamId @returns {Promise<OwnersByName | null>} */
 function readTeamAgentsOwners(teamId) {
   if (!teamId) return Promise.resolve(null);
   const c = teamOwnersCache.get(teamId);
   if (c && Date.now() - c.at < 30000) return Promise.resolve(c.owners);
-  return api('GET', `/api/v3/ui/teams/${teamId}/agents`)
+  return /** @type {Promise<Reply<'GET /api/v3/ui/teams/{team_id}/agents'>>} */ (api('GET', `/api/v3/ui/teams/${teamId}/agents`))
     .then((r) => {
+      /** @type {OwnersByName} */
       const owners = new Map();
       for (const a of (r && r.items) || []) {
         const who = a.owner && (a.owner.display_name || a.owner.login);
@@ -102,10 +114,11 @@ function readTeamAgentsOwners(teamId) {
     .catch(() => (c ? c.owners : null));
 }
 
+/** @param {OwnersByName} owners */
 function applyTeamOwnersToDom(owners) {
   if (!owners || !owners.size) return;
-  $$('.thread-people .ppl.lent[data-lent-agent]').forEach((chip) => {
-    const owner = owners.get(chip.dataset.lentAgent);
+  $$('.thread-people .ppl.lent[data-lent-agent]').forEach((/** @type {HTMLElement} */ chip) => {
+    const owner = owners.get(chip.dataset.lentAgent || '');
     if (!owner) return;
     let badge = $('.ppl-lent', chip);
     if (!badge) {
@@ -117,8 +130,8 @@ function applyTeamOwnersToDom(owners) {
     badge.textContent = tp('disp.lent_by', { qui: owner });
     badge.hidden = false;
   });
-  $$('.messages .msg[data-lent-agent]').forEach((msgEl) => {
-    const owner = owners.get(msgEl.dataset.lentAgent);
+  $$('.messages .msg[data-lent-agent]').forEach((/** @type {HTMLElement} */ msgEl) => {
+    const owner = owners.get(msgEl.dataset.lentAgent || '');
     if (!owner) return;
     msgEl.classList.add('msg-lent-agent');
     const who = $('.msg-who', msgEl);
@@ -141,6 +154,11 @@ const participantGauge = (/** @type {import('../core/session-values-pure.js').He
   p.metrics && (p.metrics.context_used != null || p.metrics.state === 'failed')
     ? gauge(p.metrics, true, { sansAgeFrais: true }) : null);
 
+/**
+ * @param {Participant} p @param {SpeakerCodes | null | undefined} codes
+ * @param {ActionsMenu | null} actionsList @param {boolean} team @param {boolean} me
+ * @param {OwnersByName | null} ownersMap
+ */
 function pplChip(p, codes, actionsList, team, me, ownersMap) {
   const human = p.agent_type === HUMAN_TYPE;
   const fullAddr = human ? null : formatAgentAddress(p, { shortModel: false });
@@ -155,7 +173,7 @@ function pplChip(p, codes, actionsList, team, me, ownersMap) {
     p.reads_from ? tp('ppl.reads_from', { n: p.reads_from })
       : tp('ppl.sees_all')];
   if (!p.session_code && codes && codes.get(p.handle))
-    title.push(tp('ppl.sessions_spoke', { codes: [...codes.get(p.handle)].map((c) => tp('ev.quoted', { texte: c })).join(', ') }));
+    title.push(tp('ppl.sessions_spoke', { codes: [...(codes.get(p.handle) || [])].map((c) => tp('ev.quoted', { texte: c })).join(', ') }));
   const hibernated = !human && showsHibernatedBadge(p);
   // A hibernated session's context measure predates its sleep: the badge tip
   // (handoff note only) replaces it, never a live share in the tooltip (#1039).
@@ -170,7 +188,7 @@ function pplChip(p, codes, actionsList, team, me, ownersMap) {
   const attrs = {
     class: 'ppl' + (human ? ' humain' : '') + (team && !human ? ' lent' : '') + (hibernated ? ' hibernated' : ''),
     title: text,
-    dataset: { h: p.handle, titre: text },
+    dataset: /** @type {Record<string, string | null>} */ ({ h: p.handle, titre: text }),
   };
   if (hibernated) attrs.dataset.hibernated = '1';
   if (p.session_id != null) attrs.dataset.s = String(p.session_id);
@@ -237,6 +255,10 @@ export function updateParticipantGauge(card, p) {
   }
 }
 
+/**
+ * @param {ThreadView} t @param {SpeakerCodes} [codes]
+ * @returns {HTMLElement & { majLancement?: () => void }}
+ */
 export function peopleCard(t, codes) {
   const removable = t.state !== 'archived';
   const addition = removable ? addButton(t) : null;
@@ -245,11 +267,11 @@ export function peopleCard(t, codes) {
   const quit = removable ? () => setStrip(t.id, leaveStrip(t)) : null;
   const meUser = getCurrentUser();
   const team = t.scope === 'team';
-  const actionsOf = (p) => {
+  const actionsOf = (/** @type {Participant} */ p) => {
     if (p.agent_type !== HUMAN_TYPE) {
       if (!removable) return null;
       if (p.is_mine === false && !canRemoveParticipant(t, p, meUser)) return null;
-      return (q) => participantActions(t, q);
+      return (/** @type {Participant} */ q) => participantActions(t, q);
     }
     return isMyLine(t, p, meUser) ? () => ({ titre: tp('ppl.you_in_thread'), items: humanItems(t, quit) }) : null;
   };
@@ -264,7 +286,7 @@ export function peopleCard(t, codes) {
     h('span', { class: 'hm-glyph', 'aria-hidden': 'true', text: '⊙' }),
     h('span', { text: tr('threads.you') }),
     h('span', { class: 'ppl-you-chevron', 'aria-hidden': 'true', text: '▾' }));
-    b.addEventListener('click', (ev) => {
+    b.addEventListener('click', (/** @type {MouseEvent} */ ev) => {
       ev.stopPropagation();
       if (b.getAttribute('aria-expanded') === 'true') { closeMenu(); return; }
       doOpenMenu(b, () => ({ titre: tp('ppl.x_in_thread', { nom: authorName(maLine) }), items: humanItems(t, quit) }));
@@ -272,11 +294,12 @@ export function peopleCard(t, codes) {
     return b;
   })() : null;
   const teamId = team && t.team ? t.team.id : null;
-  const cachedOwners = teamId && teamOwnersCache.get(teamId) ? teamOwnersCache.get(teamId).owners : null;
+  const cached = teamId ? teamOwnersCache.get(teamId) : undefined;
+  const cachedOwners = cached ? cached.owners : null;
   readArbitration();
   const body = h('div', { class: 'people' + (team ? ' people-team' : '') });
   if (team) {
-    const grouped = groupTeamParticipants(all, HUMAN_TYPE, t.pending_invites);
+    const grouped = groupTeamParticipants(all, HUMAN_TYPE, t.pending_invites || undefined);
     if (!grouped.humans.length && !grouped.agents.length && !grouped.pending.length) {
       body.appendChild(h('p', { class: 'faint ppl-empty', text: tp('ppl.no_participant') }));
     } else {
@@ -296,7 +319,7 @@ export function peopleCard(t, codes) {
         body.appendChild(h('div', { class: 'ppl-group ppl-group-pending' },
           h('div', { class: 'ppl-group-title', text: `${tp('ppl.group_pending')} · ${grouped.pending.length}` }),
           h('div', { class: 'ppl-group-list' },
-            grouped.pending.map((inv) => h('div', { class: 'ppl ppl-pending', dataset: { invId: String(inv.id) } },
+            /** @type {NonNullable<typeof grouped.pending[number]>[]} filtered by the grouping */ (grouped.pending).map((inv) => h('div', { class: 'ppl ppl-pending', dataset: { invId: String(inv.id) } },
               h('div', { class: 'ppl-l1' },
                 h('span', { class: 'ppl-pending-av', 'aria-hidden': 'true',
                   text: inv.agentName.slice(0, 1).toUpperCase() }),
@@ -320,7 +343,7 @@ export function peopleCard(t, codes) {
         text: maLine ? tp('ppl.no_agent_yet') : tp('ppl.no_participant') }));
     } else if (chips.length > FOLD_PEOPLE) {
       const more = h('button', { class: 'ppl plus', type: 'button' });
-      const putDown = (expanded) => {
+      const putDown = (/** @type {boolean} */ expanded) => {
         chips.forEach((c, i) => c.classList.toggle('replie', !expanded && i >= FOLD_PEOPLE));
         more.textContent = expanded ? tp('ppl.collapse') : `+${chips.length - FOLD_PEOPLE}`;
       };
@@ -346,6 +369,7 @@ export function peopleCard(t, codes) {
 /**
  * The guests by code of the thread, under the participants, in place of a session's details.
  */
+/** @param {Pick<ThreadView, 'guests'>} t */
 function threadGuests(t) {
   const l = (t.guests || []);
   if (!l.length) return null;
@@ -364,6 +388,7 @@ function threadGuests(t) {
 /**
  * Refreshes in place the `.ppl-guests` section in `.thread-people` without rebuilding the card.
  */
+/** @param {HTMLElement | null} card @param {Pick<ThreadView, 'guests'> | null} t */
 export function updateGuestsOfThread(card, t) {
   if (!card || !t) return;
   const sig = guestsSig(t.guests);

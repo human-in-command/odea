@@ -183,3 +183,19 @@ func TestValidateRecommended(t *testing.T) {
 		t.Error("a panel without choices recommends nothing")
 	}
 }
+
+func TestDeckDecisionsCountsLiveChoicePanels(t *testing.T) {
+	archived := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	panel := int64(1)
+	choices := []DeckChoice{{}}
+	got := DeckDecisions([]Block{
+		{Choices: choices},
+		{Choices: choices},
+		{},
+		{Choices: choices, ArchivedAt: &archived},
+		{Choices: choices, PanelID: &panel},
+	})
+	if got != 2 {
+		t.Fatalf("decisions: want 2, got %d", got)
+	}
+}

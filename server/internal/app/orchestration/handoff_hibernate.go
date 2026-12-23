@@ -16,42 +16,46 @@ import (
 // Warm hibernation: the setup a sleeping session keeps and the launch of its
 // wake-up. Which handoffs wake is in handoff_wake.go.
 
+// spawnSetup is what a session's last launch says of how it runs.
+type spawnSetup struct {
+	Isolation string `json:"isolation"`
+	Model     string `json:"model"`
+	Reasoning string `json:"reasoning"`
+	Tool      string `json:"tool"`
+}
+
 // inheritedSetup returns what a session runs on: its model, effort and level,
 // with the depth of its launch chain and the parameters of its last launch. A
 // value never stored is empty; a failed read is an error.
-func (s *Service) inheritedSetup(ctx context.Context, sess domain.SessionDetail) (model, reasoning, level string, depth int, prevSpawnParams map[string]any, err error) {
+func (s *Service) inheritedSetup(ctx context.Context, sess domain.SessionDetail) (model, reasoning, level string, depth int, previous spawnSetup, err error) {
 	var launchParams []byte
 	depth = 1
 	model, reasoning, _, err = s.stores.HandoffInventory.GetSessionHandoffMetadata(ctx, sess.ID)
 	if err != nil && !errors.Is(err, domain.ErrNotFound) {
-		return "", "", "", 0, nil, domain.ReadFailed(err)
+		return "", "", "", 0, previous, domain.ReadFailed(err)
 	}
 	prevSpawn, err := s.stores.HandoffInventory.GetSessionLastSpawnAction(ctx, sess.ID)
 	if err != nil && !errors.Is(err, domain.ErrNotFound) {
-		return "", "", "", 0, nil, domain.ReadFailed(err)
+		return "", "", "", 0, previous, domain.ReadFailed(err)
 	}
 	if prevSpawn != nil {
 		if prevSpawn.Depth > 0 {
 			depth = prevSpawn.Depth
 		}
 		if len(prevSpawn.Parameters) > 0 {
-			_ = json.Unmarshal(prevSpawn.Parameters, &prevSpawnParams)
+			_ = json.Unmarshal(prevSpawn.Parameters, &previous)
 			launchParams = prevSpawn.Parameters
 		}
 	}
-	if model == "" && prevSpawnParams != nil {
-		if m, ok := prevSpawnParams["model"].(string); ok {
-			model = strings.TrimSpace(m)
-		}
+	if model == "" {
+		model = strings.TrimSpace(previous.Model)
 	}
-	if reasoning == "" && prevSpawnParams != nil {
-		if r, ok := prevSpawnParams["reasoning"].(string); ok {
-			reasoning = strings.TrimSpace(r)
-		}
+	if reasoning == "" {
+		reasoning = strings.TrimSpace(previous.Reasoning)
 	}
 	// The level of the launch holds while the session runs the model of that launch.
 	level = domain.LaunchLevelKept(domain.InferSessionTool(sess.Adapter, sess.AgentType), model, reasoning, launchParams)
-	return model, reasoning, level, depth, prevSpawnParams, nil
+	return model, reasoning, level, depth, previous, nil
 }
 
 // keptSetupHandoff is the setup a warm hibernation keeps for its wake-up: the
@@ -60,7 +64,7 @@ func (s *Service) inheritedSetup(ctx context.Context, sess domain.SessionDetail)
 // nothing: a sleep costs nothing, and the wake-up arbitrates at that level.
 func (s *Service) keptSetupHandoff(ctx context.Context, sess domain.SessionDetail) (preparedHandoff, error) {
 	tool := domain.InferSessionTool(sess.Adapter, sess.AgentType)
-	model, reasoning, level, depth, prevSpawnParams, err := s.inheritedSetup(ctx, sess)
+	model, reasoning, level, depth, previous, err := s.inheritedSetup(ctx, sess)
 	if err != nil {
 		return preparedHandoff{}, err
 	}
@@ -79,7 +83,7 @@ func (s *Service) keptSetupHandoff(ctx context.Context, sess domain.SessionDetai
 		Model:         model,
 		Reasoning:     reasoning,
 		Level:         level,
-		Isolation:     domain.IsolationForSuccessor(prevSpawnParams, tool, false),
+		Isolation:     domain.IsolationForSuccessor(previous.Isolation, tool, false),
 		CurrentTool:   tool,
 		CurrentModel:  model,
 		CurrentEffort: reasoning,
@@ -125,10 +129,7 @@ func (s *Service) wakeHibernatedHandoff(ctx context.Context, handoffID, wakeThre
 		}
 		sess = loadedSess
 
-		var handoffParams map[string]any
-		if len(claimed.Parameters) > 0 {
-			_ = json.Unmarshal(claimed.Parameters, &handoffParams)
-		}
+		handoffParams := readHandoffParameters(claimed.Parameters)
 		prep, setupErr := s.wakeSetup(txCtx, sess, claimed, handoffParams)
 		if setupErr != nil {
 			return setupErr
@@ -205,13 +206,11 @@ func (s *Service) wakeSetup(
 	ctx context.Context,
 	sess domain.SessionDetail,
 	claimed domain.Handoff,
-	handoffParams map[string]any,
+	handoffParams handoffParameters,
 ) (preparedHandoff, error) {
-	storedTool, _ := handoffParams["tool"].(string)
-	storedModel, _ := handoffParams["model"].(string)
-	storedReasoning, _ := handoffParams["reasoning"].(string)
-	storedLevel, _ := handoffParams["level"].(string)
-	storedFallback, _ := handoffParams["fallback_credit"].(bool)
+	storedTool, storedModel := handoffParams.Tool, handoffParams.Model
+	storedReasoning, storedLevel := handoffParams.Reasoning, handoffParams.Level
+	storedFallback := handoffParams.FallbackCredit
 
 	wakeLevel, err := s.wakeLevelForHandoff(ctx, sess, storedTool, storedModel, storedReasoning, storedLevel)
 	if err != nil {
@@ -243,10 +242,10 @@ func (s *Service) wakeSetup(
 	if prep.Arbitrated {
 		prep.LaunchChoice = domain.ChoiceOdea
 	} else {
-		prep.LaunchChoice = domain.ChoiceOfMap(handoffParams)
+		prep.LaunchChoice = domain.ChoiceOf(handoffParams.Choice)
 	}
 	if prep.LevelFallback == nil {
-		prep.LevelFallback = shared.LevelFallbackOf(handoffParams)
+		prep.LevelFallback = handoffParams.levelFallback()
 		if prep.Choice != nil {
 			prep.Choice.Fallback = prep.LevelFallback
 		}
@@ -271,21 +270,14 @@ func (s *Service) launchWokenSuccessor(
 	loaded shared.HandoffContext,
 	claimed domain.Handoff,
 	prep preparedHandoff,
-	handoffParams map[string]any,
+	handoffParams handoffParameters,
 	wakeThreadID int64,
 	now time.Time,
 ) (domain.Action, domain.Handoff, []domain.HandoffTransferredThread, error) {
-	if iso, ok := handoffParams["isolation"].(string); ok && strings.TrimSpace(iso) != "" && prep.Isolation == "" {
+	if iso := strings.TrimSpace(handoffParams.Isolation); iso != "" && prep.Isolation == "" {
 		if !prep.ToolChanged || domain.ToolSupportsIsolation(prep.Tool) {
-			prep.Isolation = strings.TrimSpace(iso)
+			prep.Isolation = iso
 		}
-	}
-	handoffName := strings.TrimSpace(sess.Role)
-	if handoffName == "" {
-		handoffName = strings.TrimSpace(sess.AgentName)
-	}
-	if handoffName == "" {
-		handoffName = prep.Tool
 	}
 	requesterLabel := strings.TrimSpace(claimed.RequesterHandle)
 	if requesterLabel == "" {
@@ -295,42 +287,28 @@ func (s *Service) launchWokenSuccessor(
 	instruction := buildSuccessorInstruction(loaded, sess, requesterLabel, note, prep.Choice, prep.FallbackCredit, true)
 
 	originalRole, originalBrief := loaded.OriginalRole, loaded.OriginalBrief
-	paramsMap := map[string]any{
-		"machine_id":             sess.MachineID,
-		"machine":                sess.MachineName,
-		"predecessor_id":         sess.ID,
-		"predecessor_session_id": sess.ID,
-		"handoff_id":             claimed.ID,
-		"tool":                   prep.Tool,
-		"repo":                   sess.Repo,
-		"repository":             sess.Repo,
-		"cwd":                    sess.CWD,
-		"folder":                 sess.CWD,
-		"role":                   sess.Role,
-		"name":                   handoffName,
-		"brief":                  note,
-		"instruction":            instruction,
-		"handoff_note_len":       len(note),
-	}
-	addOriginalHandoffContext(paramsMap, originalRole, originalBrief)
-	applyHandoffOptionalParams(paramsMap, prep, parsePositiveInt64Value(handoffParams["approved_by"]))
+	noteLen := len(note)
+	params := newSuccessorLaunchParams(sess, successorLaunch{
+		handoffID: claimed.ID, prep: prep, brief: note, instruction: instruction,
+		originalRole: originalRole, originalBrief: originalBrief,
+	})
+	params.HandoffNoteLen = &noteLen
+	applyHandoffOptionalParams(&params, prep, handoffParams.ApprovedBy)
 	var originThreadID *int64
-	if wakeThreadID > 0 {
-		tid := wakeThreadID
-		paramsMap["thread_id"] = tid
+	tid := wakeThreadID
+	if tid <= 0 {
+		tid = handoffParams.ThreadID
+	}
+	if tid > 0 {
+		params.ThreadID = tid
 		originThreadID = &tid
-	} else if rawTID, ok := handoffParams["thread_id"]; ok {
-		if tid := parsePositiveInt64Value(rawTID); tid > 0 {
-			paramsMap["thread_id"] = tid
-			originThreadID = &tid
-		}
 	}
 	targetInstID, targetAccountID, resolvedProv, ownerAccounts, err := s.handoffSpawnActionTarget(ctx, sess, prep)
 	if err != nil {
 		return domain.Action{}, domain.Handoff{}, nil, err
 	}
-	PopulateActionAccountParams(paramsMap, targetAccountID, resolvedProv, ownerAccounts)
-	paramsJSON, _ := json.Marshal(paramsMap)
+	params.setAccount(actionAccountOf(targetAccountID, resolvedProv, ownerAccounts))
+	paramsJSON, _ := json.Marshal(params)
 
 	launchAction, err := s.stores.Launches.CreateAction(ctx, domain.Action{
 		Type:                 domain.ActionTypeSessionSpawn,
@@ -371,7 +349,7 @@ func (s *Service) GetOwnerCreditAndSuspensionStates(
 	ctx context.Context,
 	ownerUserID int64,
 	sessions []orchestrationports.DeliverySessionCreditInput,
-	instProvByMachineTool map[int64]map[string]string,
+	installations []domain.Installation,
 ) (map[int64]domain.DeliverySessionState, error) {
-	return s.stores.DeliveryState.GetOwnerCreditAndSuspensionStates(ctx, ownerUserID, sessions, instProvByMachineTool)
+	return s.stores.DeliveryState.GetOwnerCreditAndSuspensionStates(ctx, ownerUserID, sessions, installations)
 }

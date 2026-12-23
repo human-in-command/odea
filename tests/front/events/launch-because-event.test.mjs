@@ -44,7 +44,7 @@ describe('the arrival line of a launched session shows why its launcher imposed 
       { kind: 'system', event: 'invited', event_data: { cause: 'launch', invitee: 'Worker#abc', actor: { name: 'Lead' }, because: 'asked by the human' } },
     ]);
     assert.equal(groups.length, 1);
-    assert.match(groups[0].rendu.texte, /launched by Lead: “asked by the human”$/);
+    assert.match(groups[0].rendering.texte, /launched by Lead: “asked by the human”$/);
   });
 });
 

@@ -57,7 +57,7 @@ cas('the sign states what is being read in its tooltip', () => {
 });
 
 cas('counts separate decks and documents', () => {
-  assert.equal(P.remainderSummary({ assemblages: 1, documents: 2, fils: 3 }),
+  assert.equal(P.remainderSummary({ decks: 1, documents: 2, threads: 3 }),
     '1 assemblage modifié · 2 documents modifiés · 3 fils');
 });
 

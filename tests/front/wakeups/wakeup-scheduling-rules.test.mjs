@@ -58,7 +58,7 @@ cas('instant preview of "In…" gives Paris time for today, tomorrow, or the nex
 
 cas('the 5 quick day chips give Today, Tomorrow, and the next 3 days', () => {
   const j = P.upcomingDays(LUNDI);
-  assert.deepEqual(j.map((x) => x.libelle), ['Auj.', 'Demain', 'Mer 25', 'Jeu 26', 'Ven 27']);
+  assert.deepEqual(j.map((x) => x.label), ['Auj.', 'Demain', 'Mer 25', 'Jeu 26', 'Ven 27']);
   assert.equal(P.chosenDateLabel('2026-11-23', LUNDI), 'Aujourd\'hui');
   assert.equal(P.chosenDateLabel('2026-11-24', LUNDI), 'Demain');
   assert.equal(P.chosenDateLabel('2026-11-26', LUNDI), 'Jeu 26/11');
@@ -67,36 +67,36 @@ cas('the 5 quick day chips give Today, Tomorrow, and the next 3 days', () => {
 cas('In mode: one-off in 1 click, or recurring without forced end (1an)', () => {
   const e = P.initialStateOptionA(LUNDI);
   assert.deepEqual(P.creationBodyOptionA('Relancer build', e, LUNDI), {
-    corps: { body: 'Relancer build', in: '30m' },
+    payload: { body: 'Relancer build', in: '30m' },
   });
-  const rep = { ...e, cranDuree: P.notchOfDurationCode('1h30'), repeterDans: true };
+  const rep = { ...e, notch: P.notchOfDurationCode('1h30'), repeat: true };
   assert.deepEqual(P.creationBodyOptionA('Suivi', rep, LUNDI), {
-    corps: { body: 'Suivi', in: '1h30', every_interval: '1h30', until: '1an' },
+    payload: { body: 'Suivi', in: '1h30', every_interval: '1h30', until: '1an' },
   });
 });
 
 cas('At / On mode: future date → { at }, today → { to } (no 422 refusal if time has passed)', () => {
   const e = P.initialStateOptionA(LUNDI);
-  assert.deepEqual(P.scheduleBodyOptionA({ ...e, onglet: 'date', dateJour: '2026-11-24', heureDate: '09:00' }, LUNDI), {
-    corps: { at: '2026-11-24 09:00' },
+  assert.deepEqual(P.scheduleBodyOptionA({ ...e, tab: 'date', day: '2026-11-24', time: '09:00' }, LUNDI), {
+    payload: { at: '2026-11-24 09:00' },
   });
-  assert.deepEqual(P.scheduleBodyOptionA({ ...e, onglet: 'date', dateJour: '2026-11-23', heureDate: '09:00' }, LUNDI), {
-    corps: { to: '09:00' },
+  assert.deepEqual(P.scheduleBodyOptionA({ ...e, tab: 'date', day: '2026-11-23', time: '09:00' }, LUNDI), {
+    payload: { to: '09:00' },
   });
 });
 
 cas('Recurring mode: Mon–Fri 09:00 ready out of the box without forced bound, or bounded on request', () => {
-  const e = { ...P.initialStateOptionA(LUNDI), onglet: 'recurrent' };
+  const e = { ...P.initialStateOptionA(LUNDI), tab: 'recurring' };
   assert.deepEqual(P.creationBodyOptionA('Point matin', e, LUNDI), {
-    corps: { body: 'Point matin', to: '09:00', every: 'lun,mar,mer,jeu,ven', until: '1an' },
+    payload: { body: 'Point matin', to: '09:00', every: 'lun,mar,mer,jeu,ven', until: '1an' },
   });
-  assert.deepEqual(P.scheduleBodyOptionA({ ...e, borneMode: 'fois', fois: 8 }, LUNDI), {
-    corps: { to: '09:00', every: 'lun,mar,mer,jeu,ven', times: 8 },
+  assert.deepEqual(P.scheduleBodyOptionA({ ...e, boundMode: 'occurrences', occurrences: 8 }, LUNDI), {
+    payload: { to: '09:00', every: 'lun,mar,mer,jeu,ven', times: 8 },
   });
-  assert.deepEqual(P.scheduleBodyOptionA({ ...e, borneMode: 'date', finDate: '2026-12-31' }, LUNDI), {
-    corps: { to: '09:00', every: 'lun,mar,mer,jeu,ven', until: '2026-12-31' },
+  assert.deepEqual(P.scheduleBodyOptionA({ ...e, boundMode: 'date', untilDate: '2026-12-31' }, LUNDI), {
+    payload: { to: '09:00', every: 'lun,mar,mer,jeu,ven', until: '2026-12-31' },
   });
-  assert.equal(P.scheduleBodyOptionA({ ...e, joursRecurrent: [] }, LUNDI).champ, 'jours');
+  assert.equal(P.scheduleBodyOptionA({ ...e, recurringDays: [] }, LUNDI).field, 'days');
 });
 
 cas('Option A summary hides the annual count when the wake-up is unbounded', () => {
@@ -105,9 +105,9 @@ cas('Option A summary hides the annual count when the wake-up is unbounded', () 
     first: '24/11 09:00',
     count: 261,
   };
-  assert.equal(P.summaryOptionA(rep, { borneMode: 'ouverte' }), 'chaque jour ouvré à 09:00 · dès 24/11 09:00');
-  assert.match(P.summaryOptionA(rep, { borneMode: 'fois' }), /261 fois au plus/);
-  assert.equal(P.summaryOptionA({ summary: 'une fois, à 16:12', first: '16:12', count: 1 }, { borneMode: 'ouverte' }),
+  assert.equal(P.summaryOptionA(rep, { boundMode: 'open' }), 'chaque jour ouvré à 09:00 · dès 24/11 09:00');
+  assert.match(P.summaryOptionA(rep, { boundMode: 'occurrences' }), /261 fois au plus/);
+  assert.equal(P.summaryOptionA({ summary: 'une fois, à 16:12', first: '16:12', count: 1 }, { boundMode: 'open' }),
     'une fois, à 16:12');
 });
 
@@ -120,10 +120,10 @@ cas('TEXT_MAX matches OpenAPI SetBody.body.maxLength and caps creationBodyOption
   assert.equal(P.TEXT_MAX, contractMax);
   const e = P.initialStateOptionA(LUNDI);
   const ok = P.creationBodyOptionA('a'.repeat(P.TEXT_MAX), e, LUNDI);
-  assert.ok(ok.corps && ok.corps.body.length === P.TEXT_MAX);
+  assert.ok(ok.payload && ok.payload.body.length === P.TEXT_MAX);
   const tooLong = P.creationBodyOptionA('a'.repeat(P.TEXT_MAX + 1), e, LUNDI);
-  assert.equal(tooLong.champ, 'texte');
-  assert.ok(tooLong.erreur);
+  assert.equal(tooLong.field, 'text');
+  assert.ok(tooLong.error);
 });
 
 console.log(`${n - failures}/${n} cases`);

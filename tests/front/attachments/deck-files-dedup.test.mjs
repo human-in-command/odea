@@ -65,12 +65,12 @@ test('mergeEvents collapses consecutive file-addition pills for the same deck an
   ];
   const groups = mergeEvents(items);
   assert.equal(groups.length, 1);
-  assert.equal(groups[0].membres.length, 3);
-  assert.equal(groups[0].rendu.mergedData.files, 4);
-  assert.match(groups[0].rendu.texte, /4 fichiers/);
-  assert.match(groups[0].rendu.texte, /Bestiary/);
+  assert.equal(groups[0].members.length, 3);
+  assert.equal(groups[0].rendering.mergedData.files, 4);
+  assert.match(groups[0].rendering.texte, /4 fichiers/);
+  assert.match(groups[0].rendering.texte, /Bestiary/);
 
-  const level = classifyEvent({ ...groups[0].m, event_data: groups[0].rendu.mergedData });
+  const level = classifyEvent({ ...groups[0].m, event_data: groups[0].rendering.mergedData });
   assert.ok(level);
   assert.equal(level.niveau, 'action');
   assert.match(level.action, /4 fichiers/);
@@ -92,9 +92,9 @@ test('filtering deck carrier bubbles lets interleaved legacy file pills collapse
 
   const groups = mergeEvents(visible);
   assert.equal(groups.length, 1);
-  assert.equal(groups[0].membres.length, 3);
-  assert.equal(groups[0].rendu.mergedData.files, 3);
-  assert.match(groups[0].rendu.texte, /3 fichiers/);
+  assert.equal(groups[0].members.length, 3);
+  assert.equal(groups[0].rendering.mergedData.files, 3);
+  assert.match(groups[0].rendering.texte, /3 fichiers/);
 });
 
 test('mergeEvents does not merge file pills across different decks, authors, or intervening messages', () => {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -16,32 +17,59 @@ import (
 func (s *Service) handoffEventData(ctx context.Context, h domain.Handoff, old domain.SessionDetail) domain.HandoffDetail {
 	requester := h.RequesterHandle
 	if h.RequesterSessionID != nil && *h.RequesterSessionID != h.SessionID && s.sessions != nil {
-		if rs, err := s.sessions.GetSessionByID(ctx, *h.RequesterSessionID); err == nil {
-			requester = fmt.Sprintf("%s#%s", rs.Handle(), rs.Code)
-		}
+		s.readForLine(ctx, h.ID, "requester session", func(readCtx context.Context) error {
+			rs, err := s.sessions.GetSessionByID(readCtx, *h.RequesterSessionID)
+			if err == nil {
+				requester = fmt.Sprintf("%s#%s", rs.Handle(), rs.Code)
+			}
+			return err
+		})
 	}
 	var before domain.HandoffSetup
 	if old.ID > 0 {
 		before.Tool = domain.InferSessionTool(old.Adapter, old.AgentType)
 	}
-	if m, r, _, err := s.stores.HandoffInventory.GetSessionHandoffMetadata(ctx, h.SessionID); err == nil {
-		before.Model, before.Effort = m, r
-	}
-	var params map[string]any
-	_ = json.Unmarshal(h.Parameters, &params)
-	afterParams := params
-	if h.ActionID != nil && *h.ActionID > 0 {
-		if act, err := s.stores.Actions.GetActionByID(ctx, *h.ActionID); err == nil && len(act.Parameters) > 0 {
-			var actParams map[string]any
-			if json.Unmarshal(act.Parameters, &actParams) == nil {
-				afterParams = actParams
-			}
+	s.readForLine(ctx, h.ID, "predecessor setup", func(readCtx context.Context) error {
+		m, r, _, err := s.stores.HandoffInventory.GetSessionHandoffMetadata(readCtx, h.SessionID)
+		if err == nil {
+			before.Model, before.Effort = m, r
 		}
+		return err
+	})
+	params := readHandoffParameters(h.Parameters)
+	after := domain.HandoffSetup{Tool: params.Tool, Model: params.Model, Effort: params.Reasoning}
+	if h.ActionID != nil && *h.ActionID > 0 {
+		s.readForLine(ctx, h.ID, "launch action", func(readCtx context.Context) error {
+			act, err := s.stores.Actions.GetActionByID(readCtx, *h.ActionID)
+			if err != nil || len(act.Parameters) == 0 {
+				return err
+			}
+			var launched spawnSetup
+			if json.Unmarshal(act.Parameters, &launched) == nil {
+				after = domain.HandoffSetup{Tool: launched.Tool, Model: launched.Model, Effort: launched.Reasoning}
+			}
+			return nil
+		})
 	}
-	text := func(key string) string { v, _ := afterParams[key].(string); return strings.TrimSpace(v) }
-	after := domain.HandoffSetup{Tool: text("tool"), Model: text("model"), Effort: text("reasoning")}
-	creditSwitch, _ := params[domain.HandoffParamCreditSwitch].(bool)
-	return domain.HandoffEventData(h, requester, before, after, creditSwitch)
+	after = domain.HandoffSetup{Tool: strings.TrimSpace(after.Tool), Model: strings.TrimSpace(after.Model), Effort: strings.TrimSpace(after.Effort)}
+	return domain.HandoffEventData(h, requester, before, after, params.CreditSwitch)
+}
+
+// readForLine runs a read made only for a thread line inside its own savepoint:
+// a failed statement would otherwise abort the handoff transaction. The line
+// then says less.
+func (s *Service) readForLine(ctx context.Context, handoffID int64, what string, read func(context.Context) error) {
+	if err := s.tx.WithinTx(ctx, read); err != nil {
+		logger := s.logger
+		if logger == nil {
+			logger = slog.Default()
+		}
+		logger.Warn("read for the handoff line failed",
+			slog.Int64("handoff_id", handoffID),
+			slog.String("read", what),
+			slog.String("error", err.Error()),
+		)
+	}
 }
 
 func handoffPredecessorLabel(sess domain.SessionDetail) string {

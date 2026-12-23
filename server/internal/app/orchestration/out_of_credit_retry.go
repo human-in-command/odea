@@ -27,7 +27,7 @@ func reportKey(actor domain.Actor, in OutOfCreditInput) string {
 		source = "tool/" + strings.ToLower(strings.TrimSpace(in.Tool))
 	}
 	return fmt.Sprintf("report:%d:%s:%s:%s", actor.MachineID, source,
-		domain.NormalizeQuotaWindow(in.Window), strings.ToLower(strings.TrimSpace(in.Scope)))
+		in.Window, strings.ToLower(strings.TrimSpace(in.Scope)))
 }
 
 // deferReport queues a report received at receivedAt when it failed on a read
@@ -48,8 +48,8 @@ func (s *Service) deferReport(actor domain.Actor, in OutOfCreditInput, receivedA
 // means the entry is settled: recorded, or no longer wanted.
 func (s *Service) retryReport(ctx context.Context, key string, entry *deferredEntry) error {
 	r := entry.report
-	_, err := s.recordOutOfCredit(ctx, r.actor, r.in, entry.failedAt, func(txCtx context.Context, acc domain.ToolAccount, scope, win string) (bool, error) {
-		return s.reportStillHolds(txCtx, key, r, entry.failedAt, acc, scope, win)
+	_, err := s.recordOutOfCredit(ctx, r.actor, r.in, entry.failedAt, func(txCtx context.Context, acc domain.ToolAccount, shared bool, scope, win string) (bool, error) {
+		return s.reportStillHolds(txCtx, key, r, entry.failedAt, acc, shared, scope, win)
 	})
 	if retriableWake(err) {
 		return err
@@ -61,13 +61,15 @@ func (s *Service) retryReport(ctx context.Context, key string, entry *deferredEn
 }
 
 // reportStillHolds reports false when something newer than the report says the
-// account works or is already measured.
+// account works or is already measured. A shared report gives way, for this account
+// only, to any newer share measured on it.
 func (s *Service) reportStillHolds(
 	ctx context.Context,
 	key string,
 	r *pendingReport,
 	receivedAt time.Time,
 	acc domain.ToolAccount,
+	shared bool,
 	scope, win string,
 ) (bool, error) {
 	quotas, err := s.stores.Quotas.ListQuotasByOwner(ctx, r.actor.UserID)
@@ -75,8 +77,11 @@ func (s *Service) reportStillHolds(
 		return false, err
 	}
 	for _, q := range quotas {
-		if q.ToolAccountID == acc.ID && q.Scope == scope &&
-			domain.NormalizeQuotaWindow(q.WindowName) == win && q.MeasuredAt.After(receivedAt) {
+		if q.ToolAccountID != acc.ID || !q.MeasuredAt.After(receivedAt) {
+			continue
+		}
+		sameWindow := q.Scope == scope && q.WindowName == win
+		if sameWindow || (shared && q.Utilization != nil) {
 			return false, nil
 		}
 	}
@@ -85,6 +90,6 @@ func (s *Service) reportStillHolds(
 		s.deferredLogger().Warn("retry given up", slog.String("retry", key), slog.String("error", tooManySuccesses))
 		return false, nil
 	}
-	succeeded, err := s.accountSucceeded(ctx, successes, acc.ID)
+	succeeded, err := s.accountSucceeded(ctx, successes, acc.ID, shared)
 	return !succeeded, err
 }

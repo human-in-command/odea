@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { followVerdicts, recommendedCounts, rowText, tableGroups, tableSegments } from '../../../web/js/decks/decks-table-pure.js';
+import { diagramRanks, followVerdicts, recommendedCounts, rowText, tableGroups, tableSegments } from '../../../web/js/decks/decks-table-pure.js';
+import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 
 const SORT = [{ key: 'now', label: 'Now' }, { key: 'later', label: 'Later' }];
 const OTHER = [{ key: 'yes', label: 'Yes' }, { key: 'no', label: 'No' }];
@@ -81,4 +82,18 @@ test('a row says the title and the first line of its panel', () => {
   assert.deepEqual(rowText(panel(1)), { title: 'Item 1', line: 'Why 1' });
   assert.deepEqual(rowText({ id: 2, type: 'text', content: '**Bold** start\nsecond' }), { title: 'Bold start', line: 'second' });
   assert.deepEqual(rowText({ id: 3, type: 'attachment', caption: 'Logo' }), { title: 'Logo', line: '' });
+});
+
+test('an untitled diagram says its caption, else its rank in the deck, the same under a filter', () => {
+  setAppLanguage('en');
+  const mermaid = (id, extra = {}) => ({ id, type: 'text', content: '```mermaid\nflowchart LR\n```', ...extra });
+  const deck = [mermaid(1), panel(2), mermaid(3, { caption: 'Flow of orders' }), mermaid(4), mermaid(5)];
+  const ranks = diagramRanks(deck);
+  assert.deepEqual([...ranks], [[1, 1], [3, 2], [4, 3], [5, 4]]);
+  assert.equal(rowText(deck[0], ranks.get(1)).title, 'Diagram 1');
+  assert.equal(rowText(deck[2], ranks.get(3)).title, 'Flow of orders');
+  // A filtered view passes only some rows; the rank still comes from the whole deck.
+  const shown = deck.filter((b) => b.id !== 1 && b.id !== 3);
+  assert.equal(rowText(shown[1], diagramRanks(deck).get(4)).title, 'Diagram 3');
+  assert.equal(rowText(mermaid(9)).title, 'Diagram');
 });

@@ -30,7 +30,7 @@ export { SET, LABELS, QUICK_SET, CATEGORIES_EMOJIS, ALL_LABELS };
  * @property {string} [label]
  * @property {number} count
  * @property {boolean} mine
- * @property {Array<{name: string, me?: boolean}>} who
+ * @property {Array<{name: string, me?: boolean}> | null} [who] the contract sends null when nobody reacted
  *
  * @typedef {object} ReactableMessage
  * @property {boolean} [_local]

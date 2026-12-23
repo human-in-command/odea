@@ -165,6 +165,14 @@ type StoredBackoff struct {
 	At     string `json:"at,omitempty"`
 }
 
+// StoredSharedRefusal is a refusal of credit that named no account, kept by the
+// server on each account it may concern.
+type StoredSharedRefusal struct {
+	At     string `json:"at"`
+	Until  string `json:"until"`
+	Credit bool   `json:"credit,omitempty"`
+}
+
 // Capabilities is the stored document. Every field is optional: each column
 // holds the part that concerns its object.
 type Capabilities struct {
@@ -209,6 +217,8 @@ type Capabilities struct {
 	Backoff       *StoredBackoff             `json:"backoff"`
 	ReadBackoff   *StoredBackoff             `json:"read_backoff"`
 	Trial         *StoredBackoff             `json:"trial"`
+	// SharedRefusals never leaves the server.
+	SharedRefusals []StoredSharedRefusal `json:"shared_refusals"`
 
 	// ParallelAccounts: whether the tool runs several accounts at once on this
 	// installation, as its connector declares it; nil when it does not say yet.

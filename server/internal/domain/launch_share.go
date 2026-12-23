@@ -127,7 +127,7 @@ func (a QuotaAccount) FillingFor(applicable []string) (float64, bool) {
 // windowPaceRank orders quota windows from shortest to longest so a subscription's
 // pace comes from its longest applicable window (month/cycle > week > day > 5h).
 func windowPaceRank(name string) int {
-	switch strings.ToLower(NormalizeQuotaWindow(name)) {
+	switch strings.ToLower(name) {
 	case "cycle", "month":
 		return 4
 	case "week":
@@ -144,7 +144,7 @@ func windowPaceRank(name string) int {
 // windowLength returns the duration of a quota window ending at resetsAt, or 0 when
 // the window name has no known length or needs resetsAt.
 func windowLength(name string, resetsAt *time.Time) time.Duration {
-	switch strings.ToLower(NormalizeQuotaWindow(name)) {
+	switch strings.ToLower(name) {
 	case "5h":
 		return 5 * time.Hour
 	case "day":

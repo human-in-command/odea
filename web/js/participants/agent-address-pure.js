@@ -65,7 +65,7 @@
  * @property {string} [label]
  * @property {string} [provider]
  * @property {boolean} [is_default]
- * @property {Array.<string|{id?: string}>} [models]
+ * @property {Array.<string|{id?: string}> | null} [models]
  */
 
 /**

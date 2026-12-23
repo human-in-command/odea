@@ -20,7 +20,7 @@ import { tp } from '../i18n/i18n-pure.js';
 /**
  * A message as the reactions read it: its id, its thread, its pills and its author.
  * @typedef {import('./reactions-pure.js').ReactableMessage & {
- *   id: number, thread_id: number, reactions?: import('./reactions-pure.js').ReactionPill[], content?: string
+ *   id: number, thread_id: number, reactions?: import('./reactions-pure.js').ReactionPill[] | null, content?: string
  * }} Msg
  */
 

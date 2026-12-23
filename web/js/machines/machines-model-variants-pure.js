@@ -132,7 +132,7 @@ export function regroupModelsByBase(catalogue, agora = null, descriptions = null
  */
 /**
  * @param {string | null | undefined} chosenModel
- * @param {Array<string | RawModel>} catalogue
+ * @param {Array<string | RawModel> | null | undefined} catalogue
  * @param {unknown} agora
  * @param {Record<string, ModelSheet> | null} descriptions
  */
