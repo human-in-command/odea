@@ -151,8 +151,8 @@ export function openDocumentsScreen(/** @type {number} */ tid, /** @type {string
  * router at each navigation, going and Back alike. Nothing if the requested layer is already
  * open.
  */
-export function updateLayerDocument(/** @type {{ tid: number, ref: string } | null} */ request) {
-  const d = request && request.ref ? request : null;
+export function updateLayerDocument(/** @type {{ tid?: number, ref?: unknown } | null | undefined} */ request) {
+  const d = request && request.ref ? { tid: Number(request.tid), ref: String(request.ref) } : null;
   if (layer && (!d || d.tid !== layer.tid || d.ref !== layer.ref)) unmount();
   if (!d || layer) return;
   mount(d);
