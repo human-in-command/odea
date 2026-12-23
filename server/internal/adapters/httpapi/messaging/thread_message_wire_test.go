@@ -1,4 +1,4 @@
-package httpapi
+package messaging_test
 
 import (
 	"testing"

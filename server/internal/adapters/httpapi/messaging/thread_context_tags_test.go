@@ -1,4 +1,4 @@
-package httpapi_test
+package messaging_test
 
 import (
 	"context"

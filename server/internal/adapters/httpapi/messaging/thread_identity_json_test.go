@@ -1,9 +1,10 @@
-package httpapi
+package messaging_test
 
 import (
 	"encoding/json"
-	"odea/server/internal/adapters/httpapi/httpx"
 	"testing"
+
+	"odea/server/internal/adapters/httpapi/httpx"
 )
 
 // TestAgentIdentityJSONWireShape pins how an agent shows to its owner, to

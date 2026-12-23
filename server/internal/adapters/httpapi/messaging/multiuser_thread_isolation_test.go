@@ -1,4 +1,4 @@
-package httpapi
+package messaging_test
 
 import (
 	"bytes"
@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/httpapi"
 	"odea/server/internal/adapters/postgres"
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
@@ -91,7 +92,7 @@ func TestWave1Lot2B_MultiUserIsolationPG17(t *testing.T) {
 	uiSvc := testui.New(uiRepo, clk, "test-w1-2b")
 
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
-	router := NewRouter(Dependencies{
+	router := httpapi.NewRouter(httpapi.Dependencies{
 		Version:       "test-w1-2b",
 		Clock:         clk,
 		Logger:        logger,

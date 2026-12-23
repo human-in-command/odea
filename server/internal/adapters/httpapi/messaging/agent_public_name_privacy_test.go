@@ -1,4 +1,4 @@
-package httpapi
+package messaging_test
 
 import (
 	"bytes"
@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/httpapi"
 	"odea/server/internal/adapters/httpapi/httpx"
 	orchestrationhttp "odea/server/internal/adapters/httpapi/orchestration"
 	"odea/server/internal/adapters/postgres"
@@ -97,7 +98,7 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 	projSvc := testhttp.NewTestProjectsService(txMgr, projRepo, clk)
 	uiSvc := testui.New(uiRepo, clk, "test-gh16")
 
-	router := NewRouter(Dependencies{
+	router := httpapi.NewRouter(httpapi.Dependencies{
 		Version:          "test-gh16",
 		Clock:            clk,
 		Logger:           slog.New(slog.NewJSONHandler(io.Discard, nil)),
