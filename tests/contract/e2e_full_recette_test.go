@@ -868,6 +868,49 @@ func TestE2EFullRecette(t *testing.T) {
 			t.Fatalf("guest document %q not found in thread documents", guestDocTitle)
 		}
 
+		// The other permission modes (#1741): each guest opens the page on the same thread, and
+		// the page drives only what its rights allow. A refused call would fail the script.
+		for _, mode := range []string{"read_only", "write_only", "read_ask"} {
+			rModeGW := c.do(t, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/gateways", threadID),
+				c.authOperator(t),
+				withJSON(t, map[string]any{
+					"name":        "Reviewer " + mode,
+					"duration_h":  12,
+					"permissions": mode,
+				}),
+			)
+			rModeGW.RequireStatus(t, http.StatusCreated)
+			modeCode := mustString(t, rModeGW.JSONMap(t), "code")
+			modeReply := uniqueName("Guest reply " + mode)
+			modeDocTitle := uniqueName("Guest notes " + mode)
+
+			modeCmd := exec.Command("node", scriptPath, c.baseURL, modeCode, seedText, modeReply, modeDocTitle, guestDocBody, mode)
+			modeCmd.Env = cmd.Env
+			modeOut, modeErr := modeCmd.CombinedOutput()
+			if modeErr != nil {
+				t.Fatalf("Playwright /guest %s script failed: %v\noutput:\n%s", mode, modeErr, string(modeOut))
+			}
+			if !json.Valid(bytes.TrimSpace(modeOut)) {
+				t.Fatalf("Playwright /guest %s unexpected output: %s", mode, string(modeOut))
+			}
+			if mode == "write_only" {
+				rModeMsgs := c.do(t, http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages", threadID),
+					c.authSession(agent.IDStr),
+				)
+				rModeMsgs.RequireStatus(t, http.StatusOK)
+				if !strings.Contains(string(rModeMsgs.Body), modeReply) {
+					t.Fatalf("write-only guest reply %q not found in thread messages", modeReply)
+				}
+				rModeDocs := c.do(t, http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/documents", threadID),
+					c.authSession(agent.IDStr),
+				)
+				rModeDocs.RequireStatus(t, http.StatusOK)
+				if !strings.Contains(string(rModeDocs.Body), modeDocTitle) {
+					t.Fatalf("write-only guest document %q not found in thread documents", modeDocTitle)
+				}
+			}
+		}
+
 		// Verify 0 directory leak: /api/v3/threads/{id}/sheets must be empty for guest.
 		if pwRes.GuestToken != "" {
 			rSheets := c.do(t, http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/sheets", threadID),
