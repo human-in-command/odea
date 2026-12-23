@@ -103,9 +103,9 @@ type connectorSessionMetricWork struct {
 
 func normalizeMetricNature(raw string) string {
 	switch strings.ToLower(strings.TrimSpace(raw)) {
-	case "fill", "remplissage":
+	case "fill":
 		return "fill"
-	case "cumulative", "cumul":
+	case "cumulative":
 		return "cumulative"
 	default:
 		return ""
@@ -114,7 +114,7 @@ func normalizeMetricNature(raw string) string {
 
 func normalizeMetricState(raw string) string {
 	switch strings.ToLower(strings.TrimSpace(raw)) {
-	case "failed", "echec":
+	case "failed":
 		return "failed"
 	case "ok":
 		return "ok"

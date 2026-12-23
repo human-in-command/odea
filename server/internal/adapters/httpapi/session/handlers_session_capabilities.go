@@ -202,7 +202,7 @@ func buildSessionQuotaSummary(hasAccount bool, acc sessionports.SessionToolAccou
 	keys := make([]string, 0)
 	for _, q := range rows {
 		normSc := strings.ToLower(strings.TrimSpace(q.Scope))
-		normW := httpx.NormalizeQuotaWindow(q.WindowName)
+		normW := q.WindowName
 		k := normSc + "\x00" + normW
 		item := qEntry{
 			measuredAt: q.MeasuredAt.UTC(),

@@ -281,7 +281,7 @@ func (s *Service) attachDeckActorIDs(ctx context.Context, actor domain.Actor, no
 		par            = "agent"
 	)
 	if actor.Kind == domain.ActorOperator {
-		par = "humain"
+		par = "human"
 		if actor.UserLogin != "" {
 			whoName = actor.UserLogin
 		}

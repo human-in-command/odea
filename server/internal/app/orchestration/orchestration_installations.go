@@ -392,7 +392,7 @@ func (s *Service) UpsertConnectorQuotas(ctx context.Context, actor domain.Actor,
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		for _, item := range items {
 			prov := strings.ToLower(strings.TrimSpace(item.Provider))
-			win := domain.NormalizeQuotaWindow(item.WindowName)
+			win := domain.ConnectorQuotaWindow(item.WindowName)
 			if prov == "" || win == "" {
 				return domain.InvalidInput(
 					apiv3.CodeInvalidField,
@@ -459,6 +459,7 @@ func (s *Service) ReportOutOfCredit(ctx context.Context, actor domain.Actor, in 
 			"Authenticate with a machine X-Odea-Token.",
 		)
 	}
+	in.Window = domain.ConnectorQuotaWindow(in.Window)
 	now := s.clock.Now().UTC()
 	rec, err := s.recordOutOfCredit(ctx, actor, in, now, nil)
 	if err != nil {
@@ -531,7 +532,7 @@ func (s *Service) recordOutOfCredit(ctx context.Context, actor domain.Actor, in 
 			apiv3.FieldProblem{Name: "provider", Problem: "required"},
 		)
 	}
-	win := domain.NormalizeQuotaWindow(in.Window)
+	win := in.Window
 	if win == "" {
 		win = "5h"
 	}

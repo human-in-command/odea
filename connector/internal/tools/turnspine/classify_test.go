@@ -103,7 +103,7 @@ func TestQuotaWindow(t *testing.T) {
 	if w, r, ok := QuotaWindow(false, "429", now); ok || w != "" || !r.IsZero() {
 		t.Fatalf("not rate-limited: no window: %q %v %v", w, r, ok)
 	}
-	if w, r, ok := QuotaWindow(true, "daily quota exceeded", now); !ok || w != "jour" || r.Hour() != 0 || r.Day() != 3 {
+	if w, r, ok := QuotaWindow(true, "daily quota exceeded", now); !ok || w != "day" || r.Hour() != 0 || r.Day() != 3 {
 		t.Fatalf("daily: %q %v %v", w, r, ok)
 	}
 	if w, _, ok := QuotaWindow(true, "monthly budget credit exhausted", now); !ok || w != "cycle" {

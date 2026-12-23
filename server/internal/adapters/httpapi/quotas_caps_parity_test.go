@@ -283,16 +283,7 @@ func TestQuotasCadenceDedupAndSessionCapabilitiesParity(t *testing.T) {
 		t.Fatalf("deferred push starved anthropic: next_read_at = %q, want %v", anthNext2Str, tMeasure.Add(30*time.Minute))
 	}
 
-	// 5. Insert a stale legacy 'semaine' row alongside the fresher 'week' row directly in PG,
-	//    and verify GET /api/v3/ui/quotas deduplicates them keeping the freshest 'week' row.
-	anthID := int64(tas[0].(map[string]any)["id"].(float64))
-	if _, err := pool.Exec(ctx, `
-		INSERT INTO quotas (tool_account_id, scope, window_name, utilization, measured_at, source, reliability, machine)
-		VALUES ($1, '', 'semaine', 12.0, $2, 'legacy', 'official', 'host-a')
-	`, anthID, tMeasure.Add(-2*time.Hour)); err != nil {
-		t.Fatalf("insert legacy semaine row: %v", err)
-	}
-
+	// 5. GET /api/v3/ui/quotas serves the window pushed as 'semaine' once, as 'week'.
 	rec, uiBody := doJSON(http.MethodGet, "/api/v3/ui/quotas", nil, nil, uiRawTok)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET /api/v3/ui/quotas status=%d body=%s", rec.Code, rec.Body.String())
