@@ -170,10 +170,24 @@ func scanDecisionRecord(rows pgx.Rows) (memoryports.DecisionRecord, error) {
 			return memoryports.DecisionRecord{}, fmt.Errorf("decode options of card %d: %w", id, err)
 		}
 	}
-	if len(answerOptionsJSON) > 0 {
-		if err := json.Unmarshal(answerOptionsJSON, &rec.Card.AnswerOptions); err != nil {
-			return memoryports.DecisionRecord{}, fmt.Errorf("decode chosen options of card %d: %w", id, err)
+	rec.Card.AnswerOptions = decodeChosenOptions(answerOptionsJSON)
+	return rec, nil
+}
+
+// decodeChosenOptions reads the chosen options of a card as
+// answered_card_search_text does: a value that is not a list chooses nothing,
+// and an element that is not a whole number is ignored.
+func decodeChosenOptions(raw []byte) []int {
+	var elements []json.RawMessage
+	if json.Unmarshal(raw, &elements) != nil {
+		return nil
+	}
+	var chosen []int
+	for _, element := range elements {
+		var index *int32
+		if json.Unmarshal(element, &index) == nil && index != nil {
+			chosen = append(chosen, int(*index))
 		}
 	}
-	return rec, nil
+	return chosen
 }

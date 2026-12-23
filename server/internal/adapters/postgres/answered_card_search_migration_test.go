@@ -90,9 +90,14 @@ func TestAnsweredCardSearchIndexMigration000086(t *testing.T) {
 	// Stored rows the previous expression could not read do not fail a write.
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, content, options, answer_options, answered_at)
-		VALUES ($1, $2, 'request', $3, 'Odd', '["a"]', '["x", 1.5, 99999999999, null, 7]', now())`,
+		VALUES ($1, $2, 'request', $3, 'Unreadable', '["a"]', '["x", 1.5, 99999999999, null, 7]', now())`,
 		threadID, userID, agentID); err != nil {
 		t.Fatalf("insert an unreadable choice: %v", err)
+	}
+	filter.Terms = []domain.MemorySearchTerm{{Words: []string{"unreadable"}}}
+	if records, err := repo.ListDecisionRecords(ctx, filter); err != nil || len(records) != 1 ||
+		records[0].Card == nil || !reflect.DeepEqual(records[0].Card.AnswerOptions, []int{7}) {
+		t.Fatalf("read an unreadable choice: %+v, err %v", records, err)
 	}
 
 	filter.Terms = []domain.MemorySearchTerm{{Words: []string{"needle"}}}

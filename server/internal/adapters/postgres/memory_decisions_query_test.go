@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"io/fs"
+	"slices"
 	"strings"
 	"testing"
 
@@ -41,5 +42,22 @@ func TestMemoryDecisionsQueryWritesTheIndexedExpression(t *testing.T) {
 	if plain, plainArgs := memoryDecisionsQuery(memoryports.DecisionFilter{ViewerUserID: 1, Limit: 5}); strings.Contains(plain, "to_tsvector") ||
 		strings.Contains(plain, "_match}") || len(plainArgs) != 3 {
 		t.Errorf("a search without a word must match no text, got %v:\n%s", plainArgs, plain)
+	}
+}
+
+func TestDecodeChosenOptionsIgnoresWhatItCannotRead(t *testing.T) {
+	t.Parallel()
+	for raw, want := range map[string][]int{
+		"":                             nil,
+		"null":                         nil,
+		"{}":                           nil,
+		`"0"`:                          nil,
+		"[1,0]":                        {1, 0},
+		"[-1,9]":                       {-1, 9},
+		`["x",1.5,99999999999,null,7]`: {7},
+	} {
+		if got := decodeChosenOptions([]byte(raw)); !slices.Equal(got, want) {
+			t.Errorf("chosen options of %q = %v, want %v", raw, got, want)
+		}
 	}
 }
