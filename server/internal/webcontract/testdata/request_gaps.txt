@@ -55,7 +55,6 @@ POST /api/v3/sessions | launch_action_id | hidden
 POST /api/v3/sessions | machine | unread | no
 POST /api/v3/sessions | system | unread | command
 POST /api/v3/sessions | wake_mode | hidden
-POST /api/v3/sessions/launch | access | hidden
 POST /api/v3/sessions/launch | approved_by | hidden
 POST /api/v3/sessions/launch | because | hidden
 POST /api/v3/sessions/launch | confirm_running | hidden
@@ -66,15 +65,15 @@ POST /api/v3/sessions/launch | effort | hidden
 POST /api/v3/sessions/launch | instruction | hidden
 POST /api/v3/sessions/launch | message | hidden
 POST /api/v3/sessions/launch | mode | unread | no
+POST /api/v3/sessions/launch | new_thread.access | hidden
+POST /api/v3/sessions/launch | new_thread.participants | hidden
+POST /api/v3/sessions/launch | new_thread.team_id | hidden
 POST /api/v3/sessions/launch | origin_thread_id | hidden
-POST /api/v3/sessions/launch | participants | hidden
 POST /api/v3/sessions/launch | project | hidden
 POST /api/v3/sessions/launch | readonly | hidden
 POST /api/v3/sessions/launch | repo | hidden
 POST /api/v3/sessions/launch | starter | hidden
-POST /api/v3/sessions/launch | team_id | hidden
 POST /api/v3/sessions/launch | thread_id | hidden
-POST /api/v3/sessions/spawn | access | hidden
 POST /api/v3/sessions/spawn | approved_by | hidden
 POST /api/v3/sessions/spawn | because | hidden
 POST /api/v3/sessions/spawn | confirm_running | hidden
@@ -85,13 +84,14 @@ POST /api/v3/sessions/spawn | effort | hidden
 POST /api/v3/sessions/spawn | instruction | hidden
 POST /api/v3/sessions/spawn | message | hidden
 POST /api/v3/sessions/spawn | mode | unread | no
+POST /api/v3/sessions/spawn | new_thread.access | hidden
+POST /api/v3/sessions/spawn | new_thread.participants | hidden
+POST /api/v3/sessions/spawn | new_thread.team_id | hidden
 POST /api/v3/sessions/spawn | origin_thread_id | hidden
-POST /api/v3/sessions/spawn | participants | hidden
 POST /api/v3/sessions/spawn | project | hidden
 POST /api/v3/sessions/spawn | readonly | hidden
 POST /api/v3/sessions/spawn | repo | hidden
 POST /api/v3/sessions/spawn | starter | hidden
-POST /api/v3/sessions/spawn | team_id | hidden
 POST /api/v3/sessions/spawn | thread_id | hidden
 POST /api/v3/sessions/{session_id}/handoff | approved_by | hidden
 POST /api/v3/sessions/{session_id}/handoff | confirm | hidden
@@ -467,31 +467,31 @@ POST /api/v3/ui/tool-accounts/{account_id}/auto-pick | auto_pick | hidden
 POST /api/v3/ui/tool-accounts/{account_id}/billing-tier | billing_tier | hidden
 POST /api/v3/ui/tool-accounts/{account_id}/preferred-tool | preferred_tool | hidden
 POST /api/v3/ui/tool-accounts/{account_id}/preferred-tool | tool | hidden
-PUT /api/v3/connector/activity | description | hidden
-PUT /api/v3/connector/activity | outil | hidden
-PUT /api/v3/connector/activity | prompt_tokens | hidden
-PUT /api/v3/connector/installations | account_key | hidden
-PUT /api/v3/connector/installations | account_label | hidden
-PUT /api/v3/connector/installations | account_type | hidden
-PUT /api/v3/connector/installations | accounts | hidden
-PUT /api/v3/connector/installations | capabilities | hidden
-PUT /api/v3/connector/installations | compat_status | hidden
-PUT /api/v3/connector/installations | mcp | hidden
-PUT /api/v3/connector/installations | missing_kinds | hidden
-PUT /api/v3/connector/installations | missing_kinds | hidden
-PUT /api/v3/connector/installations | parallel_accounts | hidden
-PUT /api/v3/connector/installations | provider | hidden
+PUT /api/v3/connector/activity | sessions[].activity.permission.description | hidden
+PUT /api/v3/connector/activity | sessions[].activity.permission.outil | hidden
+PUT /api/v3/connector/activity | sessions[].tokens.prompt_tokens | hidden
+PUT /api/v3/connector/installations | installations[].account_key | hidden
+PUT /api/v3/connector/installations | installations[].account_label | hidden
+PUT /api/v3/connector/installations | installations[].account_type | hidden
+PUT /api/v3/connector/installations | installations[].accounts | hidden
+PUT /api/v3/connector/installations | installations[].capabilities | hidden
+PUT /api/v3/connector/installations | installations[].compat_status | hidden
+PUT /api/v3/connector/installations | installations[].mcp | hidden
+PUT /api/v3/connector/installations | installations[].missing_kinds | hidden
+PUT /api/v3/connector/installations | installations[].parallel_accounts | hidden
+PUT /api/v3/connector/installations | installations[].provider | hidden
+PUT /api/v3/connector/installations | installations[].subscription | hidden
+PUT /api/v3/connector/installations | installations[].tested_max_version | hidden
+PUT /api/v3/connector/installations | installations[].tested_min_version | hidden
+PUT /api/v3/connector/installations | machine.missing_kinds | hidden
 PUT /api/v3/connector/installations | scopes | hidden
-PUT /api/v3/connector/installations | subscription | hidden
-PUT /api/v3/connector/installations | tested_max_version | hidden
-PUT /api/v3/connector/installations | tested_min_version | hidden
 PUT /api/v3/connector/installations | tools | hidden
 PUT /api/v3/connector/quotas | quotas | hidden
-PUT /api/v3/connector/sessions/metrics | contract | unread | command
-PUT /api/v3/connector/sessions/metrics | missing_kinds | hidden
-PUT /api/v3/connector/tool-accounts | billing_tier | hidden
-PUT /api/v3/connector/tool-accounts | starts_at | hidden
-PUT /api/v3/connector/tool-accounts | window_name | hidden
+PUT /api/v3/connector/sessions/metrics | sessions[].contract | unread | command
+PUT /api/v3/connector/sessions/metrics | sessions[].missing_kinds | hidden
+PUT /api/v3/connector/tool-accounts | tool_accounts[].billing_tier | hidden
+PUT /api/v3/connector/tool-accounts | tool_accounts[].quotas[].starts_at | hidden
+PUT /api/v3/connector/tool-accounts | tool_accounts[].quotas[].window_name | hidden
 PUT /api/v3/ui/projects/{repo_id}/spaces | all_spaces | hidden
 PUT /api/v3/ui/projects/{repo_id}/spaces | spaces | hidden
 PUT /api/v3/ui/projects/{repo_id}/status | status | hidden

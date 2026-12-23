@@ -110,6 +110,14 @@ class CeilingTests(unittest.TestCase):
         self.assertEqual(nb.check_exception_list("tools/leak-gate-allow.txt", ["# why it is safe", ""]), [])
         self.assertEqual(len(nb.check_exception_list("tools/leak-gate-allow.txt", ["a/*.go\ttext"])), 1)
 
+    def test_new_request_gap_refused_closed_one_accepted(self) -> None:
+        gaps = "server/internal/webcontract/testdata/request_gaps.txt"
+        added = nb.Change(statuses={gaps: "M"}, added={gaps: ["POST /api/v3/x | name | hidden"]})
+        closed = nb.Change(statuses={gaps: "M"}, removed={gaps: ["POST /api/v3/x | name | hidden"]})
+        self.assertEqual(len(nb.run_checks(added, "")), 1)
+        self.assertEqual(nb.run_checks(closed, ""), [])
+        self.assertEqual(len(nb.check_deleted_ceilings({gaps: "D"}, {})), 1)
+
     def test_deleted_ceiling_file_refused_other_deletion_accepted(self) -> None:
         self.assertEqual(len(nb.check_deleted_ceilings({CEIL: "D"}, {})), 1)
         self.assertEqual(nb.check_deleted_ceilings({"docs/a.md": "D"}, {}), [])

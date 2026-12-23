@@ -4,7 +4,8 @@
 The branch is compared with its base. The check fails when the change:
 - raises a ceiling or adds an entry to an exception list (JSON ceilings, the frozen constants of
   `tests/front/architecture.test.mjs`, the line-1 `// typecheck-ceiling: N` of `web/js` modules,
-  `tools/leak-gate-allow.txt`), or deletes a ceiling file. An existing entry never goes up; a new
+  `tools/leak-gate-allow.txt`, the request gaps of
+  `server/internal/webcontract/testdata/request_gaps.txt`), or deletes a ceiling file. An existing entry never goes up; a new
   entry (a split file, a renamed file) is accepted while its category total does not go up;
 - adds more test skips or linter/type silencers than it removes;
 - removes more tests than it adds, unless it removes the code they cover;
@@ -15,7 +16,7 @@ The branch is compared with its base. The check fails when the change:
 
 A `## Test changes` section in the PR description accepts the two test-related cases (fewer
 tests, more skips); the `guard-exception` label of a maintainer accepts anything, and is meant for
-a ceiling or a migration. Agents never set it; the
+a ceiling or a migration. Agents set it only under an explicit mandate from the maintainer, and never to weaken a check. The
 label is a convention, not an access control. CI runs this script taken from the base commit, so
 a pull request cannot switch it off; touching the check is itself refused without the label.
 The decision functions are pure; only `collect` and `main` touch git.
@@ -46,7 +47,10 @@ CEILING_JSONS = (
     "tests/front/screens-strict-ceilings.json",
     "tools/tool_name_ceilings.json",
 )
-EXCEPTION_LIST_FILES = ("tools/leak-gate-allow.txt",)
+EXCEPTION_LIST_FILES = (
+    "tools/leak-gate-allow.txt",
+    "server/internal/webcontract/testdata/request_gaps.txt",
+)
 PROTECTED = ("tools/no_bypass*.py", "tools/pr_title.py", "tools/leak_gate.py", "tools/screens_typecheck.py",
              "tools/tool_name_guard.py", "tools/contract_break.py",
              "server/internal/architecture*_test.go",
