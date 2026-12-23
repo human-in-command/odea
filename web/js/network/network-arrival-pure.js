@@ -21,6 +21,18 @@
 export const ARRIVAL = { rayon: 18, vitesseMax: 2.5 };
 const GOLDEN_ANGLE = 2.399963229728653;
 
+/**
+ * @typedef {string} NodeId the key of a node of the scene (`sessKey`, `humKey`, `t:<thread>`)
+ * @typedef {{ x: number, y: number, z: number }} Pos
+ * @typedef {{ id: NodeId, x: number, y: number, z: number, epingle?: boolean, fil?: boolean, depot?: string | null }} ArrivalNode
+ *   a node of the scene; `x`, `y`, `z` are NaN while it has no position yet
+ * @typedef {{ a: NodeId, b: NodeId, cle: NodeId }} ArrivalLink
+ */
+
+/**
+ * @param {ArrivalNode|undefined} n
+ * @returns {boolean}
+ */
 const done3 = (n) => !!n && Number.isFinite(n.x) && Number.isFinite(n.y) && Number.isFinite(n.z);
 
 /**
@@ -37,39 +49,48 @@ const done3 = (n) => !!n && Number.isFinite(n.x) && Number.isFinite(n.y) && Numb
  * modified.
  */
 /**
- * @param {Array.<object>} nodeList
- * @param {Array.<object>} links
- * @param {{connus?: Set.<number>, liensConnus?: Set.<number>, enCours?: Set.<number>,
+ * @param {ArrivalNode[]} nodeList
+ * @param {ArrivalLink[]} links
+ * @param {{connus?: Set<NodeId>|null, liensConnus?: Set<NodeId>, enCours?: Set<NodeId>,
  *          rayon?: number}} [options]
- * @returns {{mobiles: Set.<number>, positions: Map.<number, {x: number, y: number, z: number}>}}
+ * @returns {{mobiles: Set<NodeId>, positions: Map<NodeId, Pos>}}
  */
 export function arrivalPlan(nodeList, links, { connus: knownList, liensConnus: knownLinks = new Set(), enCours: inProgress = new Set(),
   rayon: radius = ARRIVAL.rayon } = {}) {
-  const byId = new Map(nodeList.map((n) => [n.id, n]));
+  const byId = new Map(nodeList.map((n) => /** @type {[NodeId, ArrivalNode]} */ ([n.id, n])));
+  /** @type {Map<NodeId, Pos>} */
   const place = new Map(); // id -> {x, y, z}: placed, then seeded
   for (const n of nodeList) if (knownList && knownList.has(n.id) && done3(n)) place.set(n.id, { x: n.x, y: n.y, z: n.z });
+  /** @type {Set<NodeId>} */
   const movable = new Set();
   const newOnes = nodeList.filter((n) => !place.has(n.id)).map((n) => n.id);
   for (const id of newOnes) movable.add(id);
-  for (const id of inProgress) if (byId.has(id) && !byId.get(id).epingle) movable.add(id);
+  for (const id of inProgress) if (byId.has(id) && !(/** @type {ArrivalNode} */ (byId.get(id))).epingle) movable.add(id);
+  /** @type {Map<NodeId, NodeId[]>} */
   const neighbors = new Map(nodeList.map((n) => [n.id, []]));
   for (const l of links) {
     if (!neighbors.has(l.a) || !neighbors.has(l.b)) continue;
-    neighbors.get(l.a).push(l.b);
-    neighbors.get(l.b).push(l.a);
+    /** @type {NodeId[]} */ (neighbors.get(l.a)).push(l.b);
+    /** @type {NodeId[]} */ (neighbors.get(l.b)).push(l.a);
     if (knownLinks.has(l.cle) || !place.has(l.a) || !place.has(l.b)) continue;
     // a new line between two placed ones: move the end that is not a thread
     for (const id of [l.a, l.b]) {
-      const n = byId.get(id);
+      const n = /** @type {ArrivalNode} */ (byId.get(id));
       if (!n.fil && !n.epingle) movable.add(id);
     }
   }
+  /** @type {Map<NodeId, Pos>} */
   const positions = new Map();
   if (!place.size) return { mobiles: movable, positions }; // nothing placed: the full spread
   let cx = 0, cy = 0, cz = 0;
   for (const q of place.values()) { cx += q.x; cy += q.y; cz += q.z; }
   cx /= place.size; cy /= place.size; cz /= place.size;
+  /** @type {Map<string, number>} */
   const seenOnes = new Map(); // rounded barycenter -> number of seeds already there
+  /**
+   * @param {NodeId} id
+   * @param {Pos[]} pts the placed points the node is seeded from
+   */
   const seed = (id, pts) => {
     let bx = 0, by = 0, bz = 0;
     for (const q of pts) { bx += q.x; by += q.y; bz += q.z; }
@@ -87,12 +108,23 @@ export function arrivalPlan(nodeList, links, { connus: knownList, liensConnus: k
   // 1. near its already placed neighbors; 2. else near the placed sessions of its
   //    repository; 3. then, step by step, near seeded neighbors; as a last resort a single
   //    one at the center, and step by step resumes.
+  /** @type {Set<NodeId>} */
   const setOnes = new Set(place.keys());
-  const neighborsIn = (id, ens) => neighbors.get(id).filter((v) => ens.has(v)).map((v) => place.get(v));
+  /**
+   * @param {NodeId} id
+   * @param {Set<NodeId>|Map<NodeId, Pos>} ens
+   * @returns {Pos[]}
+   */
+  const neighborsIn = (id, ens) => /** @type {NodeId[]} */ (neighbors.get(id)).filter((v) => ens.has(v)).map((v) => /** @type {Pos} */ (place.get(v)));
+  /**
+   * @param {NodeId} id
+   * @returns {Pos[]}
+   */
   const brothers = (id) => {
-    const d = byId.get(id).depot;
-    return d ? nodeList.filter((m) => m.depot === d && setOnes.has(m.id)).map((m) => place.get(m.id)) : [];
+    const d = /** @type {ArrivalNode} */ (byId.get(id)).depot;
+    return d ? nodeList.filter((m) => m.depot === d && setOnes.has(m.id)).map((m) => /** @type {Pos} */ (place.get(m.id))) : [];
   };
+  /** @type {NodeId[]} */
   let remainder = [];
   for (const id of newOnes) {
     const pts = neighborsIn(id, setOnes);
@@ -104,12 +136,13 @@ export function arrivalPlan(nodeList, links, { connus: knownList, liensConnus: k
     return true;
   });
   while (remainder.length) {
+    /** @type {NodeId[]} */
     const next = [];
     for (const id of remainder) {
       const pts = neighborsIn(id, place);
       if (pts.length) seed(id, pts); else next.push(id);
     }
-    if (next.length === remainder.length) seed(next.shift(), [{ x: cx, y: cy, z: cz }]);
+    if (next.length === remainder.length) seed(/** @type {NodeId} */ (next.shift()), [{ x: cx, y: cy, z: cz }]);
     remainder = next;
   }
   return { mobiles: movable, positions };
@@ -119,12 +152,24 @@ export function arrivalPlan(nodeList, links, { connus: knownList, liensConnus: k
  * Bounds the speed of a settling node: returns the factor to apply to `(vx, vy, vz)`, 1
  * under `max`.
  */
+/**
+ * @param {number} vx
+ * @param {number} vy
+ * @param {number} vz
+ * @param {number} [max]
+ * @returns {number}
+ */
 export function arrivalBrake(vx, vy, vz, max = ARRIVAL.vitesseMax) {
   const v = Math.hypot(vx, vy, vz);
   return v > max ? max / v : 1;
 }
 
 /** The ids present in `actuels` and unknown to `anciens` (a Set). */
+/**
+ * @param {Set<NodeId>} oldOnes
+ * @param {Set<NodeId>|Iterable<NodeId>} currentOnes
+ * @returns {Set<NodeId>}
+ */
 export function newIds(oldOnes, currentOnes) {
   const out = new Set();
   for (const id of currentOnes) if (!oldOnes.has(id)) out.add(id);
@@ -135,6 +180,11 @@ export function newIds(oldOnes, currentOnes) {
  * Is at least one point out of frame? `points`: normalized screen coordinates ([-1, 1]
  * within frame; z > 1 = behind the camera). `marge` tightens the frame. Non-finite points
  * are ignored.
+ */
+/**
+ * @param {Array<{ x: number, y: number, z: number }>} points
+ * @param {number} [margin]
+ * @returns {boolean}
  */
 export function outOfFrame(points, margin = 0) {
   const lim = 1 - margin;

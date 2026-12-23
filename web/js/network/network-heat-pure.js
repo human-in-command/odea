@@ -8,6 +8,15 @@
 import { parisParts } from '../core/formats-pure.js';
 import { MIN_MS, sinceWindow } from './network-strip-pure.js';
 
+/**
+ * The window of a series: its slice length and count, and the start of the period.
+ * @typedef {{ bucket_min: number, buckets: number, since?: string|null }} HeatWindow
+ */
+/**
+ * The thread messages of the last 2 hours, in 5 min slices, as the server serves them.
+ * @typedef {{ since?: number|string, bucket_min: number, series: number[] }} RecentSeries
+ */
+
 // Live heat (C4). Over 3 h (5 min slices), the usual formula: each slice counts at its
 // middle. Beyond, the middle of a 4 h or one-day slice says nothing about "now" (7 days: all
 // cold; 30 days: before noon, all burning). There, recent messages (`recents`, the last
@@ -16,7 +25,11 @@ import { MIN_MS, sinceWindow } from './network-strip-pure.js';
 // before them: one thread has over 24 h, 7 days and 30 days the heat it has over 3 h.
 export const FINE_HEAT_MIN = 5;
 
-/** Midnight (Paris time) of the day of instant `ms`. */
+/**
+ * Midnight (Paris time) of the day of instant `ms`.
+ * @param {number} ms
+ * @returns {number}
+ */
 export function parisDayStart(ms) {
   const p = parisParts(new Date(ms));
   const h = Number(p.hour), m = Number(p.minute), s = Number(p.second);
@@ -26,6 +39,11 @@ export function parisDayStart(ms) {
 /**
  * The bounds [start, end] of slice `i`, the end brought back to now; in Paris days, the last
  * slice is today (to within an hour at time changes).
+ * @param {HeatWindow} w
+ * @param {number} i
+ * @param {number} sinceMilliseconds
+ * @param {number} nowMs
+ * @returns {[number, number]}
  */
 function sliceBounds(w, i, sinceMilliseconds, nowMs) {
   const b = w.bucket_min * MIN_MS;
@@ -47,10 +65,20 @@ function sliceBounds(w, i, sinceMilliseconds, nowMs) {
 /**
  * A timestamp in ms: already ms (recomputed client side), or the server's ISO string
  * (microseconds included).
+ * @param {number|string|null|undefined} x
+ * @returns {number}
  */
 const enMs = (x) => (typeof x === 'number' ? x
   : Date.parse(String(x || '').replace(/(\.\d{3})\d+/, '$1')));
 
+/**
+ * @param {number[]|null|undefined} series
+ * @param {HeatWindow|null|undefined} w
+ * @param {number} nowMs
+ * @param {number} tauMin
+ * @param {{ recents?: number, recentsMin?: number, derniereMs?: number|null, instants?: number[]|null, recente?: RecentSeries|null }} [options]
+ * @returns {number}
+ */
 export function liveHeat(series, w, nowMs, tauMin,
   { recents: recentOnes = 0, recentsMin: recentMin = 10, derniereMs: lastMs = null, instants: moments = null, recente: recentOne = null } = {}) {
   if (!series || !w || !w.bucket_min) return 0;
@@ -59,7 +87,8 @@ export function liveHeat(series, w, nowMs, tauMin,
   // below).
   const since = sinceWindow(w, nowMs);
   if (!Number.isFinite(since) || !Number.isFinite(nowMs)) return 0;
-  const age = (t) => Math.max(0, (nowMs - t) / MIN_MS);
+  const age = (/** @type {number} */ t) => Math.max(0, (nowMs - t) / MIN_MS);
+  /** @type {(s: number[], start: number, stepMin: number) => number} */
   const inMiddle = (s, start, stepMin) => {
     let x = 0;
     s.forEach((n, i) => { if (n) x += n * Math.exp(-age(start + (i + 0.5) * stepMin * MIN_MS) / tauMin); });
@@ -70,13 +99,15 @@ export function liveHeat(series, w, nowMs, tauMin,
   const rSince = recentOne && Array.isArray(recentOne.series) && recentOne.bucket_min > 0
     ? enMs(recentOne.since) : NaN;
   if (Number.isFinite(rSince)) {
-    const n = recentOne.series.reduce((a, v) => a + (v || 0), 0);
-    const sum = inMiddle(recentOne.series, rSince, recentOne.bucket_min)
+    const recent = /** @type {RecentSeries} */ (recentOne);
+    const n = recent.series.reduce((a, v) => a + (v || 0), 0);
+    const sum = inMiddle(recent.series, rSince, recent.bucket_min)
       + periodLeft(series, w, since, nowMs, Math.min(n, total), rSince, age, tauMin);
     return 1 - Math.exp(-sum / 2.5);
   }
   let sum = 0;
-  const knownList = (moments && moments.length ? moments : [lastMs])
+  /** @type {number[]} */
+  const knownList = (moments && moments.length ? moments : [/** @type {number} */ (lastMs)])
     .filter((t) => Number.isFinite(t) && t <= nowMs && t >= since)
     .sort((a, b) => b - a).slice(0, total);
   const recentCount = Math.min(Math.max(0, Math.floor(recentOnes) || 0), total);
@@ -95,6 +126,15 @@ export function liveHeat(series, w, nowMs, tauMin,
  * The period messages not already counted (`alreadyCounted`, the most recent, removed from the
  * last slices): each at the middle of what had elapsed of its slice before `borne` (the
  * oldest already counted).
+ * @param {number[]} series
+ * @param {HeatWindow} w
+ * @param {number} since
+ * @param {number} nowMs
+ * @param {number} alreadyCounted
+ * @param {number} bound
+ * @param {(t: number) => number} age
+ * @param {number} tauMin
+ * @returns {number}
  */
 function periodLeft(series, w, since, nowMs, alreadyCounted, bound, age, tauMin) {
   let sum = 0;
