@@ -12,7 +12,6 @@ import { PLATE_MIN_PX } from './network-g5-facts.js';
 import { currentZone } from './network-zone.js';
 import { sceneGraph } from './network-facts.js';
 import { platesLift } from './network-labels-pure.js';
-import { rendered } from './network-renders.js';
 
 /** A screen rectangle: left `g`, right `d`, top `h2`, bottom `b`. @typedef {{ g: number, d: number, h2: number, b: number }} Rect */
 /** An island's ellipse on screen, for the labels. @typedef {{ repo: string, cx: number, cy: number, rx: number, ry: number }} Ellipse */
@@ -93,7 +92,7 @@ export function followIslands(cam, hPx, wL) {
     plates.push({ o, h: hp, rect: { g: pb.x - wp / 2, d: pb.x + wp / 2, h2: pb.y - hp, b: pb.y } });
   }
   // in the city, the plates of small neighboring projects never lie on each other
-  const lifts = rendered().city ? platesLift(plates.map((x) => x.rect)) : [];
+  const lifts = platesLift(plates.map((x) => x.rect));
   plates.forEach(({ o, h, rect }, i) => {
     const lift = lifts[i] || 0;
     o.plaque.center.set(0.5, h > 0 ? -lift / h : 0);

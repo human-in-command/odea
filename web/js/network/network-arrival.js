@@ -10,9 +10,8 @@
 
 import { $ } from '../core/core.js';
 import { arrivalPlan, newIds, outOfFrame } from './network-pure.js';
-import { frameView, signalOutsideFrame } from './network-frame.js';
+import { signalOutsideFrame } from './network-frame.js';
 import { sceneGraph } from './network-facts.js';
-import { rendered } from './network-renders.js';
 import { replayCut, temperatureSerie } from './network-timeline.js';
 
 /** @typedef {import('./network-facts.js').ReadWindow} ReadWindow */
@@ -112,8 +111,6 @@ export function verifyNew() {
   }
   if (!pts.length) { if (!sceneGraph().nouveaux.size) signalOutsideFrame(false); return; }
   if (!outOfFrame(pts, 0.03)) { sceneGraph().nouveaux.clear(); signalOutsideFrame(false); return; }
-  // in the city the camera never moves on its own: the pill says someone is out of frame
-  if (rendered().city) { signalOutsideFrame(true); return; }
-  if (!sceneGraph().userMoved) { signalOutsideFrame(false); frameView(false, 800); return; } // gently
+  // the city (and the forest, which is a city) never moves the camera on its own: the pill says someone is out of frame
   signalOutsideFrame(true);
 }

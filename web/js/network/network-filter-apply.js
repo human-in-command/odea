@@ -44,7 +44,7 @@ export function applySieve(t) {
   for (const n of sceneGraph().nodes.values()) if (n.sess && !gone(n.sess)) kinds.set(n, filterKinds(n.sess, seated));
   const counts = filterCounts([...kinds.values()]);
   // in a replay the city counts those at work then, and shows no session before its birth
-  const then = replaying && !!rendered().city;
+  const then = replaying;
   if (then) counts.working = [...kinds.keys()].filter((n) => n.sess?.__then?.works).length;
   sceneGraph().filterBar.update(counts, replaying);
   if (chosen !== sieve.chosen || !active) {
