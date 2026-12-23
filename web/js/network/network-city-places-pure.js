@@ -1,11 +1,13 @@
 // @ts-check
 /*
- * Odea v2 — network-city-places-pure.js: where the sessions of a project stand in the city, and
- * how wide and tall their columns are. Each project has one ground of cells, whose number grows
- * in steps. From the oldest chain to the newest, a launcher first, each session takes the free
- * cell nearest to the spot it wishes: beside the session that launched it, or else a spot near
- * the middle drawn from its name. A place never reads activity or context. A newcomer chooses last, so a first
- * launch or an arrival moves nobody until the ground takes a step.
+ * Odea v2 — network-city-places-pure.js: where the sessions of a project stand, in the city and
+ * in the forest alike, and how wide and tall their columns are. Each project has one ground of
+ * cells. From the oldest chain to the newest, a launcher first, each session takes the free cell
+ * nearest to the spot it wishes: a team opens on a spot drawn from its name, anywhere on the
+ * ground (the first one in the middle), and grows in a spiral around it, air between two teams.
+ * A place never reads activity or context. A seat once taken is kept while the page is open
+ * (`Ground`): a newcomer chooses last, a departure leaves its cell empty, and a ground that
+ * grows gains cells at its edge only.
  *
  * Pure logic: neither DOM nor network.
  */
@@ -20,19 +22,31 @@ export const CITY_HEIGHT = 200;
 /** The work that makes a column its tallest, in seconds. */
 export const CITY_WORK_CAP = 45 * 60;
 const HALF_HOUR = 30 * 60;
-/** Cells a ground holds for each session, and from one size of ground to the next. */
-const AIR = 3, STEP = 1.3;
-/** A launched session wishes to stand this far from its launcher, in cell spacings: from, to more. */
-const NEAR = 0.8, SPREAD = 3.6;
-/** How far from the middle a session without launcher may wish to stand, in cell spacings. */
-const ROOTS = 6;
-/** How wide, in radians, a session two launches deep fans out, away from the one above its launcher. */
-const FAN = 2.1;
+/** Cells a ground opens with for each session, and the share of them past which it grows. */
+const AIR = 3, FULL = 0.5;
+/** The sizes a ground opens with, and by how much a full one grows. */
+const LONE = { from: 7, step: 1.3 }, SHARED = { from: 38, step: 2 }, GROWTH = 1.2;
+/** The sessions of a project that opens on the small sizes. */
+const LONE_MOST = 3;
+/** The golden angle, the turn from one seat of a spiral to the next. */
+const GOLDEN = Math.PI * (3 - Math.sqrt(5));
+/** Cell spacings: the spiral of a team, the air around it, and what it gives up to keep that air. */
+const SPIRAL = 1.8, APART = 1.8, DETOUR = 5;
+/** The turns a spiral tries to fall on the ground. */
+const TURNS = 8;
+/** Where a team opens, as shares of the radius of the ground: from, to more; the spiral stays within. */
+const OUT = 0.45, FURTHER = 0.47, WITHIN = 0.95;
+/** The members a team needs for its light on the ground. */
+const GROVE_LEAST = 3;
 
 /**
  * @typedef {{id: string, code?: string|null, launcher?: string|null, started?: number|null,
  *   chain?: string|null, lx?: number, lz?: number, rank?: number}} Citizen
- * @typedef {{x: number, z: number, who: Citizen|null}} Cell
+ * @typedef {{x: number, z: number, team: string|null|undefined, taken: boolean}} Cell
+ * @typedef {{x: number, z: number, team: string, tree: string}} Seat the team a session sits with
+ *   (that of who launched it) and the family it belongs to (that of the first launcher)
+ * @typedef {{size: number, seats: Map<string, Seat>}} Ground the seats taken on a project's
+ *   ground, by the name of their chain, and how many cells it has
  */
 
 /**
@@ -81,22 +95,32 @@ export function markThen(sessions, atMs, nowMs) {
 }
 
 /**
- * The cells of the ground of `n` sessions, on a six-sided grid, the nearest to the middle
- * first, and the radius of that ground.
- * @param {number} n @param {number} spacing
+ * The `size` cells of a ground, on a six-sided grid, the nearest to the middle first: a larger
+ * ground holds the cells of a smaller one.
+ * @param {number} size @param {number} spacing
  */
-function ground(n, spacing) {
-  let size = 7;
-  while (size < n * AIR) size = Math.ceil(size * STEP);
+function ground(size, spacing) {
   const m = Math.ceil(Math.sqrt(size)) + 3;
   /** @type {Cell[]} */ const cells = [];
   for (let i = -m; i <= m; i++) for (let j = -m; j <= m; j++) {
-    cells.push({ x: spacing * (i + (j & 1) / 2), z: spacing * Math.sqrt(3) / 2 * j, who: null });
+    cells.push({ x: spacing * (i + (j & 1) / 2), z: spacing * Math.sqrt(3) / 2 * j, team: undefined, taken: false });
   }
   cells.sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z) || a.x - b.x || a.z - b.z);
   cells.length = size;
-  const last = cells[cells.length - 1];
-  return { cells, R: Math.hypot(last.x, last.z) + spacing / 2 };
+  return cells;
+}
+
+/** The size of the ground: the one it had, grown when full; or the one `count` sessions open. */
+function sizeOf(/** @type {number} */ count, /** @type {number|undefined} */ had) {
+  if (had) {
+    let size = had;
+    while (count > size * FULL) size = Math.ceil(size * GROWTH);
+    return size;
+  }
+  const { from, step } = count > LONE_MOST ? SHARED : LONE;
+  let size = from;
+  while (size < count * AIR) size = Math.ceil(size * step);
+  return size;
 }
 
 /** @param {Citizen} n */
@@ -140,35 +164,112 @@ function setRanks(m, parent) {
 }
 
 /**
- * Gives each session of a project its place (`lx`, `lz`) and its rank, and returns the
- * sessions, oldest chain first, with the radius of the ground of the project.
- * @template {Citizen} T
- * @param {T[]} members @param {typeof G5} [r]
+ * Marks a seat as taken, and the cells around it as belonging to its family, or to none when two
+ * families come close.
+ * @param {Cell[]} cells @param {Seat} seat @param {number} spacing
  */
-export function seatCity(members, r = G5) {
+function take(cells, seat, spacing) {
+  for (const c of cells) {
+    const d = Math.hypot(c.x - seat.x, c.z - seat.z);
+    if (d < spacing / 2) c.taken = true;
+    if (d < spacing * APART) c.team = c.team === undefined || c.team === seat.tree ? seat.tree : null;
+  }
+}
+
+/** The free cell for a wished spot: in the air of its family if that is not much further. */
+function cellFor(/** @type {Cell[]} */ cells, /** @type {{x: number, z: number}} */ wish,
+  /** @type {string} */ team, /** @type {number} */ spacing) {
+  let clear = null, near = null, clearAt = Infinity, nearAt = Infinity;
+  for (const c of cells) {
+    if (c.taken) continue;
+    const d = Math.hypot(c.x - wish.x, c.z - wish.z);
+    if (d < nearAt - 1e-9) { near = c; nearAt = d; }
+    if (d < clearAt - 1e-9 && (c.team === undefined || c.team === team)) { clear = c; clearAt = d; }
+  }
+  // a ground is at most half full: a cell is always free
+  return /** @type {Cell} */ (clear && clearAt < nearAt + spacing * DETOUR ? clear : near);
+}
+
+/**
+ * The spot a session wishes: the next of the spiral of its team, turned until it falls on the
+ * ground, or, for one nobody launched, a spot drawn from its name.
+ * @param {{x: number, z: number, count: number}|undefined} team where it sits, and who already does
+ */
+function wishOf(/** @type {string} */ name,
+  /** @type {{x: number, z: number, count: number}|undefined} */ team, /** @type {boolean} */ first,
+  /** @type {number} */ R, /** @type {number} */ spacing) {
+  const polar = (/** @type {number} */ rho, /** @type {number} */ a) => ({ x: Math.cos(a) * rho, z: Math.sin(a) * rho });
+  const turn = drawn(name) * Math.PI * 2;
+  if (!team) return polar(first ? 0 : R * (OUT + FURTHER * Math.sqrt(drawn(name + '/far'))), turn);
+  const rho = spacing * SPIRAL * Math.sqrt(team.count), a = team.count * GOLDEN + turn;
+  for (let k = 0; k < TURNS; k++) {
+    const spot = polar(rho, a + k * GOLDEN), x = team.x + spot.x, z = team.z + spot.z;
+    if (Math.hypot(x, z) <= R * WITHIN) return { x, z };
+  }
+  // a spiral wider than the ground: a spot inside it, rather than one more on its edge
+  return polar(R * WITHIN * Math.sqrt(drawn(name + '/in')), turn);
+}
+
+/**
+ * The teams on the ground: where the light of each lies, inside the ground, and who they are.
+ * @param {Citizen[]} m @param {Map<string, Seat>} seats @param {number} R @param {number} spacing
+ */
+function grovesOf(m, seats, R, spacing) {
+  /** @type {Map<string, {id: string, x: number, z: number}[]>} */ const teams = new Map();
+  const leads = new Set(m.filter((n) => n.rank).map(nameOf));
+  for (const n of m) {
+    const seat = /** @type {Seat} */ (seats.get(nameOf(n)));
+    const team = leads.has(nameOf(n)) ? nameOf(n) : seat.team;
+    if (!teams.has(team)) teams.set(team, []);
+    teams.get(team)?.push({ id: n.id, x: seat.x, z: seat.z });
+  }
+  return [...teams.values()].filter((g) => g.length >= GROVE_LEAST).map((g) => {
+    const x = g.reduce((a, n) => a + n.x, 0) / g.length, z = g.reduce((a, n) => a + n.z, 0) / g.length;
+    const far = Math.sqrt(g.reduce((a, n) => a + (n.x - x) ** 2 + (n.z - z) ** 2, 0) / g.length);
+    const r = Math.max(spacing, Math.min(far * 1.15 + spacing * 0.6, (R - Math.hypot(x, z)) / 1.1));
+    return { x, z, r, ids: g.map((n) => n.id) };
+  });
+}
+
+/** Where the team of a lead sits: around its seat, after those already there. */
+function teamOf(/** @type {Map<string, Seat>} */ seats, /** @type {string} */ lead) {
+  const at = seats.get(lead);
+  if (!at) return undefined;
+  let count = 1;
+  for (const s of seats.values()) if (s.team === lead && s !== at) count++;
+  return { x: at.x, z: at.z, count };
+}
+
+/**
+ * Gives each session of a project its place (`lx`, `lz`) and its rank. Returns the sessions,
+ * oldest chain first, the radius of the ground, the teams on it and what to keep for the next
+ * time.
+ * @template {Citizen} T
+ * @param {T[]} members @param {typeof G5} [r] @param {Ground} [kept]
+ */
+export function seatCity(members, r = G5, kept) {
   const m = placeOrder(members), spacing = sessionSpacing(r);
-  const { cells, R } = ground(m.length, spacing);
   const { turns, parent } = families(m);
   setRanks(m, parent);
-  /** @type {Map<Citizen, Cell>} */ const seats = new Map();
-  for (const n of turns) {
-    const lead = parent.get(n), by = lead && seats.get(lead);
-    const above = lead && parent.get(lead), from = above && seats.get(above);
-    const turned = drawn(nameOf(n)), far = drawn(nameOf(n) + '/far');
-    // a team turns its back on the one above its lead, so that neighbor teams stay apart
-    const a = by && from ? Math.atan2(by.z - from.z, by.x - from.x) + (turned - 0.5) * FAN : turned * Math.PI * 2;
-    // the middle does not follow the size of the ground: a step leaves it where it was
-    const rho = by ? spacing * (NEAR + SPREAD * far) : spacing * ROOTS * Math.sqrt(far);
-    const wx = (by ? by.x : 0) + Math.cos(a) * rho, wz = (by ? by.z : 0) + Math.sin(a) * rho;
-    let best = cells[0], cost = Infinity;
-    for (const c of cells) {
-      if (c.who) continue;
-      const d = Math.hypot(c.x - wx, c.z - wz);
-      if (d < cost - 1e-9) { cost = d; best = c; }
-    }
-    best.who = n;
-    seats.set(n, best);
-    n.lx = best.x; n.lz = best.z;
+  /** @type {Map<string, Seat>} */ const seats = new Map(kept?.seats);
+  const newcomers = turns.filter((n) => !seats.has(nameOf(n)));
+  const size = sizeOf(seats.size + newcomers.length, kept?.size);
+  const cells = ground(size, spacing);
+  const last = cells[cells.length - 1];
+  const R = Math.hypot(last.x, last.z) + spacing / 2;
+  for (const seat of seats.values()) take(cells, seat, spacing);
+  for (const n of newcomers) {
+    const lead = parent.get(n);
+    const above = lead && /** @type {Seat} */ (seats.get(nameOf(lead)));
+    const team = lead ? nameOf(lead) : nameOf(n), tree = above ? above.tree : nameOf(n);
+    const cell = cellFor(cells, wishOf(nameOf(n), lead && teamOf(seats, team), !seats.size, R, spacing), tree, spacing);
+    const seat = { x: cell.x, z: cell.z, team, tree };
+    seats.set(nameOf(n), seat);
+    take(cells, seat, spacing);
   }
-  return { m, R };
+  for (const n of m) {
+    const seat = /** @type {Seat} */ (seats.get(nameOf(n)));
+    n.lx = seat.x; n.lz = seat.z;
+  }
+  return { m, R, groves: grovesOf(m, seats, R, spacing), kept: /** @type {Ground} */ ({ size, seats }) };
 }

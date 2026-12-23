@@ -1,5 +1,5 @@
 // where sessions stand in the city (network-city-places-pure.js): around who launched them,
-// whatever they are doing, and an arrival or a departure only moves close neighbors.
+// whatever they are doing; a seat once taken is kept while the page is open.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { markThen, cityWorkAt, CITY_WIDTHS, cityWorkShare, seatCity } from '../../../web/js/network/network-city-places-pure.js';
@@ -14,9 +14,9 @@ const team = (code, leaves, launcher = null) => [session(code, launcher),
 const PROJECT = [...team('po', 2), ...team('screens', 9, 'po'), ...team('server', 4, 'po'),
   ...team('solo', 3), session('alone-1'), session('alone-2')];
 
-const seat = (sessions) => {
-  const { m, R } = seatCity(sessions.map((s) => ({ ...s })));
-  return { R, at: new Map(m.map((n) => [n.code, { x: n.lx, z: n.lz, rank: n.rank }])) };
+const seat = (sessions, before) => {
+  const { m, R, kept, groves } = seatCity(sessions.map((s) => ({ ...s })), G5, before?.kept);
+  return { R, kept, groves, at: new Map(m.map((n) => [n.code, { x: n.lx, z: n.lz, rank: n.rank }])) };
 };
 const moved = (a, b) => [...a.at.keys()].filter((c) => b.at.has(c)
   && Math.hypot(a.at.get(c).x - b.at.get(c).x, a.at.get(c).z - b.at.get(c).z) > 1e-6);
@@ -42,10 +42,23 @@ test('every session has a place, and no two columns touch', () => {
 });
 
 test('a team stands around its lead', () => {
-  const { at } = seat(PROJECT);
-  const far = (a, b) => Math.hypot(at.get(a).x - at.get(b).x, at.get(a).z - at.get(b).z);
-  const near = Array.from({ length: 9 }, (_, i) => `screens-${i}`).filter((c) => far(c, 'screens') < far(c, 'server'));
-  assert.ok(near.length >= 7, `only ${near.length} of 9 are nearer to their lead`);
+  const { at } = seat([...team('po', 2), ...team('screens', 9, 'po'), ...team('solo', 12), ...team('far', 20)]);
+  const to = (codes) => codes.reduce((a, c) => a + Math.hypot(at.get(c).x - at.get('screens').x, at.get(c).z - at.get('screens').z), 0) / codes.length;
+  const own = to(Array.from({ length: 9 }, (_, i) => `screens-${i}`)), all = to([...at.keys()]);
+  assert.ok(own < all * 0.85, `its team ${own} from it, everyone ${all}`);
+});
+
+test('the sessions of a project take most of its ground', () => {
+  const { at, R } = seat([...team('po', 56), ...team('other', 12), ...team('third', 8)]);
+  const far = [...at.values()].map((p) => Math.hypot(p.x, p.z) / R).sort((a, b) => a - b);
+  assert.ok(far[Math.floor(far.length * 0.9)] > 0.7, `nine of ten within ${far[Math.floor(far.length * 0.9)]}`);
+});
+
+test('the teams say where their lights lie, inside the ground', () => {
+  const { groves, R } = seat(PROJECT);
+  const lit = groves.find((g) => g.ids.includes('s:screens'));
+  assert.ok(lit && lit.ids.includes('s:screens-4'));
+  for (const g of groves) assert.ok(Math.hypot(g.x, g.z) + g.r <= R + 1e-6 || g.r <= 60);
 });
 
 test('the rank says who leads, and who leads leads', () => {
@@ -56,25 +69,45 @@ test('the rank says who leads, and who leads leads', () => {
 test('a first launch or an arrival in a team moves nobody', () => {
   const before = seat(PROJECT);
   for (const launcher of ['alone-1', 'screens-3', 'screens', 'po']) {
-    const after = seat([...PROJECT, session(`new-${launcher}`, launcher)]);
-    assert.deepEqual(moved(before, after), [], launcher);
-    assert.equal(after.R, before.R);
+    const newcomer = [...PROJECT, session(`new-${launcher}`, launcher)];
+    for (const after of [seat(newcomer), seat(newcomer, before)]) {
+      assert.deepEqual(moved(before, after), [], launcher);
+      assert.equal(after.R, before.R);
+    }
   }
 });
 
-test('the departure of a session that launched nobody moves few others', () => {
-  const sessions = [...team('po', 2), ...[0, 1, 2, 3, 4].flatMap((i) => team(`t${i}`, 8, 'po')),
-    ...Array.from({ length: 8 }, (_, i) => session(`lone-${i}`))];
-  const before = seat(sessions), leaves = sessions.filter((s) => !sessions.some((x) => x.launcher === s.code));
-  const counts = leaves.map((gone) => moved(before, seat(sessions.filter((s) => s !== gone))).length);
-  const mean = counts.reduce((a, b) => a + b, 0) / counts.length;
-  assert.ok(mean < sessions.length * 0.12, `a departure moves ${mean} of ${sessions.length}`);
+test('a departure, or a lead that ends, leaves its seat empty and moves nobody', () => {
+  const before = seat(PROJECT);
+  for (const gone of ['screens-2', 'screens', 'po', 'alone-1']) {
+    const after = seat(PROJECT.filter((s) => s.code !== gone)
+      .map((s) => (s.launcher === gone ? { ...s, launcher: null } : s)), before);
+    assert.deepEqual(moved(before, after), [], gone);
+    const next = seat([...PROJECT.filter((s) => s.code !== gone), session('later')], after);
+    const left = before.at.get(gone), took = next.at.get('later');
+    assert.ok(Math.hypot(left.x - took.x, left.z - took.z) > 1, `${gone}: its seat was given away`);
+  }
+});
+
+test('a ground that grows keeps everyone and gains cells at its edge', () => {
+  const sessions = team('po', 30);
+  let now = seat(sessions);
+  const first = now, R = now.R;
+  for (let i = 0; i < 200; i++) {
+    sessions.push(session(`late-${i}`, i % 3 ? 'po' : null));
+    const after = seat(sessions, now);
+    assert.deepEqual(moved(now, after), [], `late-${i}`);
+    assert.ok(after.R >= now.R);
+    now = after;
+  }
+  assert.ok(now.R > R * 1.5 && moved(first, now).length === 0);
+  assert.equal(new Set([...now.at.values()].map((p) => `${p.x.toFixed(1)},${p.z.toFixed(1)}`)).size, sessions.length);
 });
 
 test('the ground of a project stays near the size its sessions need', () => {
   for (const n of [13, 56, 75, 135]) {
     const { R } = seat(team('p', n - 1));
-    assert.ok(R < projectRadius(n) * 1.7, `${n} sessions on a radius of ${R}, against ${projectRadius(n)}`);
+    assert.ok(R < projectRadius(n) * 2.4, `${n} sessions on a radius of ${R}, against ${projectRadius(n)}`);
   }
 });
 

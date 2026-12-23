@@ -41,7 +41,7 @@ import { updateIslands } from './network-islands.js';
  * of the 3D library read here; it has no types of its own
  * @typedef {Omit<typeof sharedGraph, 'G'> & {G: ForceGraph|null,
  *   humains?: Array<{threads?: Array<{thread_id?: number|null}>}>, b2Model?: Sharing|null,
- *   g5Memory?: Layout['memoire']|null, g5?: Layout, g5End?: () => Layout, layersChanged?: boolean,
+ *   g5Memory?: Layout['memoire']|null, seats?: Layout['seats'], g5?: Layout, g5End?: () => Layout, layersChanged?: boolean,
  *   donneesNeuves?: boolean, g5T?: ReturnType<typeof setTimeout>, decayT?: ReturnType<typeof setTimeout>,
  *   dragging?: boolean, framed?: boolean, userMoved?: boolean}} SceneGraph
  */
@@ -153,9 +153,10 @@ export function setG5() {
   const memory = inReplay ? null : graph.g5Memory;
   // the clock drives the glides; a replayed slice is always drawn afresh
   const now = Date.now(), glideMs = REDUCED ? 0 : GLIDE.ms;
-  const lay = (/** @type {Settings['memoire']} */ from, /** @type {number|undefined} */ at, tighten = false) => onTheGround(layoutG5(entry, /** @type {any} */ ({ elevation: G5_CAMERA.elevation, memoire: from, now: at, glideMs, tighten, city: true, ...cityMeasures() })));
+  const lay = (/** @type {Settings['memoire']} */ from, /** @type {number|undefined} */ at, tighten = false) => onTheGround(layoutG5(entry, /** @type {any} */ ({ elevation: G5_CAMERA.elevation, memoire: from, now: at, glideMs, tighten, city: true, seats: graph.seats, ...cityMeasures() })));
   const d = lay(memory, inReplay ? undefined : now, !!graph.layersChanged);
   if (!inReplay) graph.g5Memory = d.memoire;
+  graph.seats = d.seats;   // kept while the page is open: a place once taken is never given again
   scheduleGlide(d.gliding);
   // sessions left, or a layer changed: the view goes, in the same time, where the scene goes.
   // The camera never moves on its own.

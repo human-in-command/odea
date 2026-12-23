@@ -11,9 +11,9 @@ const HALF_MS = 30 * 60 * 1000;
 /** The height of the forest, in scene units: the city's columns are lower. */
 export const FOREST_HEIGHT = 450;
 /** The angle the forest is looked at, in degrees above the ground: lower than the city's. */
-export const FOREST_ELEVATION = 23;
+export const FOREST_ELEVATION = 33;
 /** The room the hour scale takes left of the projects, in scene units. */
-export const FOREST_SCALE_ROOM = 260;
+export const FOREST_SCALE_ROOM = 420;
 /** The seconds of work in a half hour from which a segment is lit. */
 const LIT_S = 300;
 /** The hours a stem shows: over a longer period, a half hour would be too thin to read. */

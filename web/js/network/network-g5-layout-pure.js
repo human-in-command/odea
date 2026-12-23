@@ -22,6 +22,7 @@ import { placeProjects, seatProject } from './network-places-pure.js';
  *  invite?, teammate?, peerName? }], sharing?: { teams, standalonePeers, organization } }
  *  returns: { sessions: Map(id -> {x, y, z, h}), fils: Map(id -> {x, y, z, r}), humains:
  *  Map(id -> {x, y, z}), iles: [{repo, x, z, R, n, travail}], regle: {x, z, hmax, socle},
+ *  `seats`: what `Settings.seats` takes the next time; `iles[].groves`: the teams on each ground
  *  etage, etages: {humain, depot, entre}, b2?: { myCircleR, rIn, rOut, orgR, satR, quarters,
  *  satellites, organization } }
  *  (`etage`: the bottom floor)
@@ -39,16 +40,17 @@ import { placeProjects, seatProject } from './network-places-pure.js';
  * @typedef {import('./network-g5-measures-pure.js').Thread} Thread
  * @typedef {import('./network-g5-measures-pure.js').PlacedThread} PlacedThread
  * @typedef {import('./network-g5-measures-pure.js').Island} Island
+ * @typedef {import('./network-city-places-pure.js').Ground} Ground
  * @typedef {import('./network-g5-measures-pure.js').Glide} Glide
  * @typedef {ReturnType<typeof g5Model>} Model
  * @typedef {ReturnType<typeof g5Perimeter>} Perimeter
  * @typedef {Map<string, {x: number, y: number, z: number, r?: number}>} ThreadPlaces
- * @param {Settings} r @param {Session[]} members
- * @returns {{m: SeatedSession[], R: number}}
+ * @param {Settings} r @param {string} repo @param {Session[]} members
+ * @returns {{m: SeatedSession[], R: number, groves?: Island['groves'], kept?: Ground}}
  */
-function seatIn(r, members) {
+function seatIn(r, repo, members) {
   // the seating writes `lx`, `lz` on every member; `x`, `z` follow from `g5SessionPositions`
-  return /** @type {{m: SeatedSession[], R: number}} */ (r.city ? seatCity(members, r) : seatProject(members, r));
+  return /** @type {ReturnType<typeof seatIn>} */ (r.city ? seatCity(members, r, r.seats?.get(repo)) : seatProject(members, r));
 }
 
 /**
@@ -59,14 +61,34 @@ function g5Targets(m) {
   const { r, byRepository, lentShares } = m;
   /** @type {Island[]} */
   const O = [];
+  /** @type {Map<string, Ground>} */
+  const seats = new Map(r.seats);   // an absent project keeps its seats
   for (const [repo, members] of byRepository) {
-    const { m: seated, R } = seatIn(r, members);
-    O.push({ repo, m: seated, R, x: 0, z: 0, travail: seated.filter((n) => n.travaille).length });
+    const { m: seated, R, groves, kept } = seatIn(r, repo, members);
+    if (kept) seats.set(repo, kept);
+    O.push({ repo, m: seated, R, x: 0, z: 0, travail: seated.filter((n) => n.travaille).length, groves });
   }
   O.sort((a, b) => cmp(a.repo, b.repo));
-  placeProjects(O, r, lentShares);
-  return O;
+  placeProjects(O, r.city ? { ...r, ecartIles: CITY_AIR } : r, lentShares);
+  if (r.city) frontRow(O, lentShares);
+  return { O, seats };
 }
+
+/** The smallest projects stand in a row in front of the large grounds, their names apart. */
+function frontRow(/** @type {Island[]} */ O, /** @type {Map<string, number>} */ lentShares) {
+  const home = O.filter((i) => !lentShares.has(i.repo));
+  const small = home.filter((i) => i.m.length <= ROW_MOST), large = home.filter((i) => i.m.length > ROW_MOST);
+  if (!small.length || !large.length) return;
+  const z = Math.max(...large.map((i) => i.z + i.R)) + ROW_AHEAD;
+  small.forEach((i, k) => { i.x = (k - (small.length - 1) / 2) * ROW_STEP; i.z = z; });
+}
+
+/** In the city and the forest: the air between two projects, so that the trees of one do not climb
+ * into the next. */
+const CITY_AIR = 260;
+/** The row in front: the sessions of a project that stands there at most, how far ahead of the
+ * large grounds, and from one to the next. */
+const ROW_MOST = 3, ROW_AHEAD = 180, ROW_STEP = 330;
 
 const sameRecords = (/** @type {Map<string, object>} */ a, /** @type {Map<string, object>} */ b) =>
   a.size === b.size && [...b].every(([k, v]) => {
@@ -291,7 +313,8 @@ export function layoutG5(entry, settings = G5) {
   const { r, threads, lentShares } = m;
   const sessions = /** @type {SeatedSession[]} */ (m.sessions);   // seated and placed below, in place
   const circleOf = (/** @type {Island[]} */ islands) => g5CircleOf(islands, lentShares, r);
-  const { O, glide, glided, tightens } = g5Glided(m, g5Targets(m), circleOf);
+  const { O: targets, seats } = g5Targets(m);
+  const { O, glide, glided, tightens } = g5Glided(m, targets, circleOf);
   const posS = g5SessionPositions(O, r);
   const islandByRepo = new Map(O.map((island) => [island.repo, island]));
 
@@ -312,8 +335,8 @@ export function layoutG5(entry, settings = G5) {
   return {
     sessions: posS, fils: posFrom, humains: posH, regle: rule, etage: r.etage, etages: floors, memoire: memory,
     iles: displayIslands.map(({ island, x, z }) => ({ repo: island.repo, x, z, R: island.R, n: island.m.length, travail: island.travail,
-      membres: island.m.map((/** @type {SeatedSession} */ n) => n.id), ...(island.ghost ? { fade: island.fade } : {}) })),
-    gliding: !!glide, tightens,
+      membres: island.m.map((/** @type {SeatedSession} */ n) => n.id), ...(island.groves ? { groves: island.groves } : {}), ...(island.ghost ? { fade: island.fade } : {}) })),
+    gliding: !!glide, tightens, ...(r.city ? { seats } : {}),
     ...(b2 ? { b2 } : {}),
   };
 }
