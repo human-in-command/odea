@@ -567,7 +567,6 @@ export function mount(root, opts) {
     setCursor: (id) => setCursor(v, id),
     shown: () => shownOrder(v),
     byId: () => byId(v),
-    touchesOf: (ev) => ev.touches,
     drawBatch: () => drawBatch(v),
     drawList: () => drawList(v),
   });

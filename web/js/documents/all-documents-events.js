@@ -21,7 +21,6 @@ import { fileable, moveItem, nextAfter, shortcut, swiped } from './all-documents
  * @property {(id: number) => void} setCursor
  * @property {() => number[]} shown
  * @property {() => Map<unknown, DocItem>} byId
- * @property {(ev: TouchEvent) => TouchList} touchesOf
  * @property {() => void} drawBatch
  * @property {() => void} drawList
  */
@@ -80,7 +79,7 @@ function onKeyDown(v, ops, ev) {
  */
 function onTouchStart(v, ops, ev) {
   const r = ev.target instanceof Element ? ev.target.closest('.docs-r') : null;
-  const points = ops.touchesOf(ev);
+  const points = ev.touches;
   if (!(r instanceof HTMLElement) || points.length !== 1) return;
   const t = points[0];
   const id = Number(r.getAttribute('data-id'));
@@ -95,12 +94,11 @@ function onTouchStart(v, ops, ev) {
 /**
  * A move of the finger shows the swipe of the line, when it is mostly horizontal.
  * @param {View} v
- * @param {EventOps} ops
  * @param {TouchEvent} ev
  */
-function onTouchMove(v, ops, ev) {
+function onTouchMove(v, ev) {
   if (!v.finger) return;
-  const t = ops.touchesOf(ev)[0];
+  const t = ev.touches[0];
   v.finger.dx = t.clientX - v.finger.x;
   v.finger.dy = t.clientY - v.finger.y;
   if (v.finger.dx < 0 && Math.abs(v.finger.dy) < Math.abs(v.finger.dx) / 2) {
@@ -137,7 +135,7 @@ function onRelease(v, ops, ev) {
 export function wireEvents(v, ops) {
   document.addEventListener('keydown', (ev) => onKeyDown(v, ops, ev));
   v.body.addEventListener('touchstart', (ev) => onTouchStart(v, ops, ev), { passive: true });
-  v.body.addEventListener('touchmove', (ev) => onTouchMove(v, ops, ev), { passive: true });
+  v.body.addEventListener('touchmove', (ev) => onTouchMove(v, ev), { passive: true });
   const release = (/** @type {Event} */ ev) => onRelease(v, ops, ev);
   v.body.addEventListener('touchend', release);
   v.body.addEventListener('touchcancel', release);
