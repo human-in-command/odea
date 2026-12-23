@@ -1,7 +1,9 @@
 package auth
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"fmt"
 
 	"odea/server/internal/app/shared"
@@ -24,7 +26,8 @@ type ChangeCodeInput struct {
 // ChangePersonalCode replaces the personal code of an account after verifying
 // the current one, then closes its other browser sessions. Passkeys are kept.
 func (s *Service) ChangePersonalCode(ctx context.Context, in ChangeCodeInput) error {
-	if err := s.VerifyUserCode(ctx, in.UserID, in.UserLogin, in.CurrentCode, in.RemoteIP, in.UserAgent); err != nil {
+	verified, err := s.verifyUserCode(ctx, in.UserID, in.UserLogin, in.CurrentCode, in.RemoteIP, in.UserAgent)
+	if err != nil {
 		return err
 	}
 	next := shared.NormalizePersonalCode(in.NewCode)
@@ -44,9 +47,29 @@ func (s *Service) ChangePersonalCode(ctx context.Context, in ChangeCodeInput) er
 		return fmt.Errorf("hash personal code: %w", err)
 	}
 	return s.tx.WithinTx(ctx, func(txCtx context.Context) error {
+		stored, err := s.codeStillStored(txCtx, in.UserID, verified)
+		if err != nil {
+			return err
+		}
+		if !stored {
+			return wrongCurrentCode()
+		}
 		if err := s.stores.Sessions.UpsertCodeAuthFactor(txCtx, in.UserID, factor); err != nil {
 			return err
 		}
 		return s.stores.CodeChange.KeepOnlyUISession(txCtx, in.UserID, shared.SHA256Hex(in.CookieToken))
 	})
+}
+
+// codeStillStored reports whether the factor a code was verified against is
+// still the stored one, and holds it for the rest of the transaction.
+func (s *Service) codeStillStored(txCtx context.Context, userID int64, verified []byte) (bool, error) {
+	current, err := s.stores.CodeChange.LockCodeAuthFactor(txCtx, userID)
+	if errors.Is(err, domain.ErrNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("lock code factor: %w", err)
+	}
+	return bytes.Equal(current, verified), nil
 }

@@ -25,6 +25,16 @@ type codeFakeRepo struct {
 	factor   []byte
 	upserts  int
 	sessions map[string]domain.UISession
+	// lockedFactor, when set, is what a transaction finds once it holds the row:
+	// the code was replaced between its verification and the write.
+	lockedFactor []byte
+}
+
+func (f *codeFakeRepo) LockCodeAuthFactor(context.Context, int64) ([]byte, error) {
+	if f.lockedFactor != nil {
+		return f.lockedFactor, nil
+	}
+	return f.factor, nil
 }
 
 func (f *codeFakeRepo) GetCodeAuthFactor(context.Context, int64) ([]byte, error) {
@@ -164,4 +174,18 @@ func TestChangePersonalCode_ReplacesTheCodeAndClosesOtherSessions(t *testing.T) 
 	if _, err := svc.Login(ctx, LoginInput{Login: "alice", Code: codeTestNext, RemoteIP: codeTestIP}); err != nil {
 		t.Fatalf("sign in with the new code: %v", err)
 	}
+}
+
+func TestCodeReplacedSinceItsVerificationOpensAndChangesNothing(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	svc, repo := newCodeTestService(t)
+	repo.lockedFactor = []byte(`{"replaced":true}`)
+
+	_, err := svc.Login(ctx, LoginInput{Login: "alice", Code: codeTestCurrent, RemoteIP: codeTestIP})
+	assertPasskeyRefusal(t, err, 401, apiv3.CodeWrongInterfaceCode)
+
+	err = svc.ChangePersonalCode(ctx, changeCodeInput(codeTestCurrent, codeTestNext))
+	assertPasskeyRefusal(t, err, 403, apiv3.CodeWrongInterfaceCode)
+	assertNothingChanged(t, repo)
 }

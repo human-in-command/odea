@@ -253,6 +253,24 @@ func (r *AuthRepo) GetCodeAuthFactor(ctx context.Context, userID int64) ([]byte,
 	return data, nil
 }
 
+func (r *AuthRepo) LockCodeAuthFactor(ctx context.Context, userID int64) ([]byte, error) {
+	q := QuerierFromContext(ctx, r.pool)
+	var data []byte
+	err := q.QueryRow(ctx, `
+		SELECT data
+		FROM auth_factors
+		WHERE user_id = $1 AND kind = 'code'
+		FOR UPDATE
+	`, userID).Scan(&data)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, domain.ErrNotFound
+		}
+		return nil, fmt.Errorf("lock code auth factor user=%d: %w", userID, err)
+	}
+	return data, nil
+}
+
 func (r *AuthRepo) CreateUISession(ctx context.Context, sess domain.UISession) error {
 	q := QuerierFromContext(ctx, r.pool)
 	_, err := q.Exec(ctx, `
