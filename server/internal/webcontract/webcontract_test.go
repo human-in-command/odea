@@ -13,9 +13,29 @@ import (
 // fakeStd stands in for the standard-library packages the fixtures import: the
 // renderer only reads their paths, names and method sets.
 var fakeStd = map[string]string{
+	"io": `package io
+type Reader interface{ Read([]byte) (int, error) }
+type ReadCloser interface {
+	Reader
+	Close() error
+}
+func LimitReader(r Reader, n int64) Reader { return r }
+func ReadAll(r Reader) ([]byte, error) { return nil, nil }
+`,
+	"encoding/json": `package json
+import "io"
+type RawMessage []byte
+type Decoder struct{}
+func NewDecoder(r io.Reader) *Decoder { return nil }
+func (d *Decoder) Decode(v any) error { return nil }
+func Unmarshal(data []byte, v any) error { return nil }
+`,
 	"net/http": `package http
+import "io"
 type ResponseWriter interface{ Write([]byte) (int, error) }
-type Request struct{}
+type Request struct{ Body io.ReadCloser }
+func MaxBytesReader(w ResponseWriter, r io.ReadCloser, n int64) io.ReadCloser { return r }
+func (*Request) FormFile(key string) (int, error) { return 0, nil }
 func (*Request) PathValue(name string) string { return "" }
 type ServeMux struct{}
 func (m *ServeMux) HandleFunc(pattern string, h func(ResponseWriter, *Request)) {}

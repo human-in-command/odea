@@ -117,6 +117,11 @@ func shapeKey(fn *types.Func) (declaredShapeKey, bool) {
 // declaredShapes reads the constant each WebContractType method of pkg (or an
 // imported package loaded via packageFor) returns.
 func declaredShapes(pkg *Package) func(fn *types.Func) (string, bool) {
+	return declaredShapesOf(pkg, declareMethod)
+}
+
+// declaredShapesOf reads the constant each method of this name returns.
+func declaredShapesOf(pkg *Package, methodName string) func(fn *types.Func) (string, bool) {
 	shapes := map[declaredShapeKey]string{}
 	loaded := map[string]bool{}
 	collect := func(p *Package) {
@@ -127,7 +132,7 @@ func declaredShapes(pkg *Package) func(fn *types.Func) (string, bool) {
 		for _, file := range p.Files {
 			for _, decl := range file.Decls {
 				fd, ok := decl.(*ast.FuncDecl)
-				if !ok || fd.Recv == nil || fd.Name.Name != declareMethod || fd.Body == nil || len(fd.Body.List) != 1 {
+				if !ok || fd.Recv == nil || fd.Name.Name != methodName || fd.Body == nil || len(fd.Body.List) != 1 {
 					continue
 				}
 				ret, ok := fd.Body.List[0].(*ast.ReturnStmt)

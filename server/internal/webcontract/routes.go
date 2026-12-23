@@ -17,6 +17,12 @@ type Route struct {
 	Types      []types.Type
 	Responses  []RouteResponse
 	PathParams []RoutePathParam
+
+	// area and handler name the package and function that serve the route; body
+	// is what they read of the request body.
+	area    string
+	handler string
+	body    bodyRead
 }
 
 // RouteResponse is one 2xx HTTP status code and the Go payload types a handler
@@ -144,7 +150,11 @@ func Routes(pkg *Package, prefix string) ([]Route, error) {
 						if errMsg != "" {
 							unresolvedStatus = append(unresolvedStatus, errMsg)
 						}
+						area, handler := f.handlerArea(p, call.Args[1])
 						routes = append(routes, Route{
+							area:       area,
+							handler:    handler,
+							body:       f.requestBodyRead(p, call.Args[1]),
 							Pattern:    pattern,
 							Types:      allTypes,
 							Responses:  responses,
