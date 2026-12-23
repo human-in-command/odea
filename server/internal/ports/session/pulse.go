@@ -105,10 +105,10 @@ type PulseLaunchThreadRow struct {
 // SessionPulseRepository loads the durable agent, thread-link, ended-session,
 // open-session, and launch-lineage state required by the pulse endpoint.
 type SessionPulseRepository interface {
-	ListPulseAgents(ctx context.Context, platformAdmin bool, userID int64) ([]PulseAgentRow, error)
+	ListPulseAgents(ctx context.Context, platformAdmin bool, userID, threadID int64) ([]PulseAgentRow, error)
 	ListPulseAgentThreadPairs(ctx context.Context, agentIDs []int64, platformAdmin bool, userID int64) ([]PulseAgentThreadPair, error)
 	ListPulseEndedSessionPairs(ctx context.Context, agentIDs []int64, platformAdmin bool, userID int64) ([]PulseAgentSessionPair, error)
-	ListPulseOpenSessions(ctx context.Context, agentIDs []int64, platformAdmin bool, userID int64) ([]PulseOpenSessionRow, error)
+	ListPulseOpenSessions(ctx context.Context, agentIDs []int64, platformAdmin bool, userID, threadID int64) ([]PulseOpenSessionRow, error)
 	ListPulseSessionAncestors(ctx context.Context, sessionIDs []int64, platformAdmin bool, userID int64) ([]PulseSessionAncestorRow, error)
 	ListPulseLaunchThreads(ctx context.Context, threadIDs []int64) ([]PulseLaunchThreadRow, error)
 }

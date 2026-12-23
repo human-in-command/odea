@@ -3502,6 +3502,16 @@ paths:
         - InterfaceCookie: []
         - MachineToken: []
       parameters:
+        - name: thread
+          in: query
+          required: false
+          description: >-
+            Limits the answer to the participants of this thread: the sessions that take part in it, and every session of an agent that takes part without naming one. An agent's state is computed on those sessions alone, and `total`, `machines` and `trees` follow. It adds to the `machine`, `agent` and `project` filters. A caller who cannot read the thread gets the refusal of `GET /api/v3/threads/{thread_id}`.
+          schema:
+            anyOf:
+              - type: integer
+              - type: 'null'
+            title: Thread
         - name: machine
           in: query
           required: false
@@ -44067,6 +44077,7 @@ components:
         - blocks
         - comment
         - created_at
+        - decisions
         - deck_state
         - excerpt
         - filed_at
@@ -44084,6 +44095,8 @@ components:
         - pinned_at
         - pinned_by
         - preview_attachment_ids
+        - question
+        - ready_at
         - resuming
         - round
         - seen_at
@@ -44146,6 +44159,8 @@ components:
             type: string
         created_at:
           type: string
+        decisions:
+          type: integer
         deck_state:
           type: string
         excerpt:
@@ -44195,6 +44210,14 @@ components:
             - 'null'
           items:
             type: integer
+        question:
+          type:
+            - string
+            - 'null'
+        ready_at:
+          type:
+            - string
+            - 'null'
         resuming:
           type: boolean
         round:

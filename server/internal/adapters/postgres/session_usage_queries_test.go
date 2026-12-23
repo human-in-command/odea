@@ -44,7 +44,7 @@ const legacySessionSpawnActionsSQL = `
 	JOIN actions a ON a.id = s.spawn_action_id
 	               OR (s.spawn_action_id IS NULL AND a.target_session_id = s.id)
 	WHERE s.id = ANY($1::bigint[])
-	  AND a.type IN ('odea/host.session.spawn', 'spawn')
+	  AND a.type = 'odea/host.session.spawn'
 	ORDER BY s.id ASC, a.id ASC
 `
 
@@ -129,22 +129,22 @@ func TestUsageQueriesMatchLegacyWithoutOR(t *testing.T) {
 	// Other owner's handoff touching s4 must not be traversed for userID.
 	seedDoneHandoff(otherUserID, s4, sOtherOwner, "manual", now.Add(-5*time.Minute))
 
-	// Spawn actions: direct spawn_action_id (both allowed types), non-spawn type, and NULL fallback.
+	// Spawn actions: direct spawn_action_id, non-spawn type, and NULL fallback.
 	actDirect := seedID(`
 		INSERT INTO actions (type, target_session_id, requester_kind, requester_handle, depth, state, parameters, result, requested_at)
 		VALUES ('odea/host.session.spawn', $1, 'operator', 'coord@uq-box', 1, 'done', '{"level":"advanced"}'::jsonb, $2::jsonb, $3) RETURNING id
 	`, s1, fmt.Sprintf(`{"session_id":%d}`, s1), now.Add(-4*time.Hour))
 	exec(`UPDATE sessions SET spawn_action_id = $2 WHERE id = $1`, s1, actDirect)
 
-	actLegacyType := seedID(`
+	actSecond := seedID(`
 		INSERT INTO actions (type, target_session_id, requester_kind, requester_handle, depth, state, parameters, requested_at)
-		VALUES ('spawn', $1, 'operator', 'coord@uq-box', 1, 'done', '{"level":"basic"}'::jsonb, $2) RETURNING id
+		VALUES ('odea/host.session.spawn', $1, 'operator', 'coord@uq-box', 1, 'done', '{"level":"basic"}'::jsonb, $2) RETURNING id
 	`, s2, now.Add(-3*time.Hour))
-	exec(`UPDATE sessions SET spawn_action_id = $2 WHERE id = $1`, s2, actLegacyType)
+	exec(`UPDATE sessions SET spawn_action_id = $2 WHERE id = $1`, s2, actSecond)
 
 	actNonSpawn := seedID(`
 		INSERT INTO actions (type, target_session_id, requester_kind, requester_handle, depth, state, parameters, requested_at)
-		VALUES ('launch', $1, 'operator', 'coord@uq-box', 1, 'done', '{"level":"basic"}'::jsonb, $2) RETURNING id
+		VALUES ('odea/session.effort.set', $1, 'operator', 'coord@uq-box', 1, 'done', '{"level":"basic"}'::jsonb, $2) RETURNING id
 	`, sNonSpawnAction, now.Add(-12*time.Minute))
 	exec(`UPDATE sessions SET spawn_action_id = $2 WHERE id = $1`, sNonSpawnAction, actNonSpawn)
 
@@ -154,11 +154,11 @@ func TestUsageQueriesMatchLegacyWithoutOR(t *testing.T) {
 	`, sNullFallback, now.Add(-15*time.Minute))
 	exec(`
 		INSERT INTO actions (type, target_session_id, requester_kind, requester_handle, depth, state, parameters, requested_at)
-		VALUES ('spawn', $1, 'operator', 'legacy2@uq-box', 1, 'done', '{"level":"expert"}'::jsonb, $2)
+		VALUES ('odea/host.session.spawn', $1, 'operator', 'legacy2@uq-box', 1, 'done', '{"level":"expert"}'::jsonb, $2)
 	`, sNullFallback, now.Add(-14*time.Minute))
 	exec(`
 		INSERT INTO actions (type, target_session_id, requester_kind, requester_handle, depth, state, parameters, requested_at)
-		VALUES ('launch', $1, 'operator', 'ignored@uq-box', 1, 'done', '{"level":"basic"}'::jsonb, $2)
+		VALUES ('odea/session.effort.set', $1, 'operator', 'ignored@uq-box', 1, 'done', '{"level":"basic"}'::jsonb, $2)
 	`, sNullFallback, now.Add(-13*time.Minute))
 
 	repo := postgres.NewSessionRepo(pool)

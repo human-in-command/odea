@@ -416,7 +416,7 @@ func longestWindow(windows []domain.QuotaWindow, scopes []string, now time.Time)
 		wanted[sc] = true
 	}
 	weight := func(w domain.QuotaWindow) int {
-		switch domain.NormalizeQuotaWindow(w.WindowName) {
+		switch w.WindowName {
 		case "week":
 			return 2
 		case "cycle":

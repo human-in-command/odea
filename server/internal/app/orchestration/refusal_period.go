@@ -14,7 +14,7 @@ import (
 type quotaWindowKey struct{ scope, window string }
 
 func windowKey(scope, window string) quotaWindowKey {
-	return quotaWindowKey{strings.ToLower(strings.TrimSpace(scope)), domain.NormalizeQuotaWindow(window)}
+	return quotaWindowKey{strings.ToLower(strings.TrimSpace(scope)), window}
 }
 
 func readingPeriodStart(quotas []ConnectorToolAccountQuotaInput, now time.Time) *time.Time {

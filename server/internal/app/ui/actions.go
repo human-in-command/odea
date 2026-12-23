@@ -27,7 +27,7 @@ func IsPermissionWaitActionType(actionType string) bool {
 
 func isClosableUIActionType(actionType string) bool {
 	switch actionType {
-	case domain.ActionTypeSessionCompact, "compact", domain.ActionTypeSessionPermission, "permission", domain.ActionTypePermissionWait:
+	case domain.ActionTypeSessionCompact, domain.ActionTypeSessionPermission, domain.ActionTypePermissionWait:
 		return true
 	default:
 		return false

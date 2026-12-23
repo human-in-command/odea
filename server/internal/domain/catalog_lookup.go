@@ -221,9 +221,9 @@ func (c *ModelCatalog) ToolMetricNature(tool string) MetricNature {
 // tool's declared default_metric_nature from the active catalog.
 func NormalizeMetricNature(raw, agentType string) MetricNature {
 	switch strings.ToLower(strings.TrimSpace(raw)) {
-	case "fill", "remplissage":
+	case "fill":
 		return MetricNatureFill
-	case "cumulative", "cumul":
+	case "cumulative":
 		return MetricNatureCumulative
 	default:
 		return ActiveModelCatalog().ToolMetricNature(agentType)

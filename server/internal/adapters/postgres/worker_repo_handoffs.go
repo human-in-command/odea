@@ -35,9 +35,9 @@ func (r *WorkerRepo) ListOpenActions(ctx context.Context) ([]workerports.OrphanA
 		LEFT JOIN agents ag ON ag.id = s.agent_id
 		LEFT JOIN machines ms ON ms.id = ag.machine_id
 		WHERE a.state IN ('requested', 'in_progress')
-		  AND a.type <> 'permission_wait'
+		  AND a.type <> $1
 		ORDER BY a.requested_at ASC, a.id ASC
-	`)
+	`, domain.ActionTypePermissionWait)
 	if err != nil {
 		return nil, fmt.Errorf("list open actions: %w", err)
 	}
@@ -389,7 +389,7 @@ func (r *WorkerRepo) ListPendingHandoffEnds(ctx context.Context) ([]workerports.
 		           SELECT 1
 		           FROM actions la
 		           LEFT JOIN installations li ON li.id = la.target_installation_id
-		           WHERE la.type IN ('odea/host.session.spawn', 'launch')
+		           WHERE la.type = $1
 		             AND NOT (
 		                 la.result IS NOT NULL
 		                 AND length(btrim(COALESCE(la.result->>'session_id', ''))) > 0
@@ -417,7 +417,7 @@ func (r *WorkerRepo) ListPendingHandoffEnds(ctx context.Context) ([]workerports.
 		       (SELECT la.origin_thread_id
 		        FROM actions la
 		        LEFT JOIN installations li ON li.id = la.target_installation_id
-		        WHERE la.type IN ('odea/host.session.spawn', 'launch')
+		        WHERE la.type = $1
 		          AND NOT (
 		              la.result IS NOT NULL
 		              AND length(btrim(COALESCE(la.result->>'session_id', ''))) > 0
@@ -457,7 +457,7 @@ func (r *WorkerRepo) ListPendingHandoffEnds(ctx context.Context) ([]workerports.
 		  AND h.end_mode IS NULL
 		  AND h.wait_ends_at IS NOT NULL
 		ORDER BY h.wait_ends_at ASC, h.id ASC
-	`)
+	`, domain.ActionTypeSessionSpawn)
 	if err != nil {
 		return nil, fmt.Errorf("list pending handoff ends: %w", err)
 	}

@@ -192,7 +192,7 @@ func TestQuotaWindowKinds(t *testing.T) {
 		want string
 	}{
 		{"monthly budget credit balance exhausted", "cycle"},
-		{"daily quota exceeded", "jour"},
+		{"daily quota exceeded", "day"},
 		{"Rate limit reached: too many requests", "5h"},
 	}
 	for _, c := range cases {

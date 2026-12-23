@@ -26,8 +26,8 @@ import (
 
 // TestE2EFullRecette executes a comprehensive end-to-end functional acceptance
 // suite against a live odea-server (--profile=solo --mode=all --auto-migrate)
-// backed by PostgreSQL 17, MinIO, Playwright (/passerelle), and the real Go
-// connector daemon.
+// backed by PostgreSQL 17, MinIO, Playwright (/passerelle), the real Go
+// connector daemon and a fake coding tool.
 //
 // Enable via ODEA_E2E_RECETTE=1 (or run ./run-e2e-recette.sh).
 func TestE2EFullRecette(t *testing.T) {
@@ -138,7 +138,9 @@ func TestE2EFullRecette(t *testing.T) {
 			t.Fatalf("parse baseURL: %v", err)
 		}
 		rpID := u.Hostname()
-		origin := fmt.Sprintf("https://%s", u.Host)
+		// With neither a public address nor a relying party set, the server
+		// expects the origin of an HTTPS proxy on the default port.
+		origin := "https://" + rpID
 
 		rPKOpts := c.do(t, http.MethodPost, "/api/v3/ui/passkeys/options",
 			c.authOperator(t),
@@ -264,7 +266,7 @@ func TestE2EFullRecette(t *testing.T) {
 	// Scenario 2: Threads, Messaging & For You
 	// =========================================================================
 	t.Run("2_ThreadsMessagingForYou", func(t *testing.T) {
-		agent := c.declareSession(t, "gemini", uniqueName("recette-msg-agent"), "agora", "recette-tester")
+		agent := c.declareSession(t, "gemini", uniqueName("recette-msg-agent"), "odea", "recette-tester")
 
 		rOpen := c.do(t, http.MethodPost, "/api/v3/threads",
 			c.authSession(agent.IDStr),
@@ -328,7 +330,6 @@ func TestE2EFullRecette(t *testing.T) {
 		}
 
 		// Post 15 messages and verify ?limit=5 returns the LAST 5 in chronological order.
-		var lastMsgID int64
 		for i := 1; i <= 15; i++ {
 			rPost := c.do(t, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID),
 				c.authSession(agent.IDStr),
@@ -338,12 +339,6 @@ func TestE2EFullRecette(t *testing.T) {
 			)
 			if rPost.Status != http.StatusOK && rPost.Status != http.StatusCreated {
 				t.Fatalf("post msg %d: status=%d body=%s", i, rPost.Status, string(rPost.Body))
-			}
-			pm := rPost.JSONMap(t)
-			if msgObj, ok := pm["message"].(map[string]any); ok {
-				lastMsgID = mustInt64(t, msgObj, "id")
-			} else if _, ok := pm["id"]; ok {
-				lastMsgID = mustInt64(t, pm, "id")
 			}
 		}
 
@@ -411,6 +406,14 @@ func TestE2EFullRecette(t *testing.T) {
 			t.Fatalf("POST /api/v3/ui/answer: status=%d body=%s", rAnswer.Status, string(rAnswer.Body))
 		}
 
+		// Nothing delivers the thread to this session: it reads before writing again.
+		catchUp := func() {
+			c.do(t, http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages", threadID),
+				c.authSession(agent.IDStr),
+			).RequireStatus(t, http.StatusOK)
+		}
+		catchUp()
+
 		// Create a second question specifically to verify POST /api/v3/ui/question/{id}/close.
 		rAsk2 := c.do(t, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/requests", threadID),
 			c.authSession(agent.IDStr),
@@ -438,9 +441,27 @@ func TestE2EFullRecette(t *testing.T) {
 		)
 		rCloseQ.RequireStatus(t, http.StatusOK)
 
-		// Emoji reaction on last message.
+		catchUp()
+
+		// A reaction applies to another participant's message: the human's
+		// answer. A read without a cursor returns only what is new, so name one.
+		rSince := c.do(t, http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages?after=%d", threadID, reqID),
+			c.authSession(agent.IDStr),
+		)
+		rSince.RequireStatus(t, http.StatusOK)
+		var answerID int64
+		for _, raw := range extractListField(t, rSince.JSONMap(t), "items") {
+			m := raw.(map[string]any)
+			if content, _ := m["content"].(string); strings.Contains(content, "Approved in recette") {
+				answerID = mustInt64(t, m, "id")
+			}
+		}
+		if answerID == 0 {
+			t.Fatalf("the human's answer is not in thread %d", threadID)
+		}
+
 		rReact := c.do(t, http.MethodPut,
-			fmt.Sprintf("/api/v3/threads/%d/messages/%d/reactions/%s", threadID, lastMsgID, url.PathEscape("👍")),
+			fmt.Sprintf("/api/v3/threads/%d/messages/%d/reactions/%s", threadID, answerID, url.PathEscape("👍")),
 			c.authSession(agent.IDStr),
 		)
 		if rReact.Status != http.StatusOK && rReact.Status != http.StatusCreated && rReact.Status != http.StatusNoContent {
@@ -465,7 +486,7 @@ func TestE2EFullRecette(t *testing.T) {
 	// Scenario 3: Scheduled Wakeups — REAL execution by worker loop
 	// =========================================================================
 	t.Run("3_ScheduledWakeupsRealWorker", func(t *testing.T) {
-		agent := c.declareSession(t, "gemini", uniqueName("recette-wake-agent"), "agora", "wakeup-tester")
+		agent := c.declareSession(t, "gemini", uniqueName("recette-wake-agent"), "odea", "wakeup-tester")
 		rOpen := c.do(t, http.MethodPost, "/api/v3/threads",
 			c.authSession(agent.IDStr),
 			withJSON(t, map[string]any{
@@ -605,7 +626,7 @@ func TestE2EFullRecette(t *testing.T) {
 	// Scenario 4: Documents, Decks, MinIO Attachments & Encrypted Secrets
 	// =========================================================================
 	t.Run("4_DocumentsDecksMinIOAttachmentsSecrets", func(t *testing.T) {
-		agent := c.declareSession(t, "gemini", uniqueName("recette-doc-agent"), "agora", "content-tester")
+		agent := c.declareSession(t, "gemini", uniqueName("recette-doc-agent"), "odea", "content-tester")
 		rOpen := c.do(t, http.MethodPost, "/api/v3/threads",
 			c.authSession(agent.IDStr),
 			withJSON(t, map[string]any{
@@ -691,16 +712,9 @@ func TestE2EFullRecette(t *testing.T) {
 		if rDeck.Status != http.StatusOK && rDeck.Status != http.StatusCreated {
 			t.Fatalf("create deck: status=%d body=%s", rDeck.Status, string(rDeck.Body))
 		}
-		deckMap := rDeck.JSONMap(t)
-		deckID := extractIDField(t, deckMap, "deck")
-		verdictKey := "retenu"
-		if choices, ok := deckMap["choices"].([]any); ok && len(choices) > 0 {
-			if ch, ok := choices[0].(map[string]any); ok {
-				if k, ok := ch["key"].(string); ok && k != "" {
-					verdictKey = k
-				}
-			}
-		}
+		deckID := extractIDField(t, rDeck.JSONMap(t), "deck")
+		// Choices belong to each panel; a panel without any asks no decision.
+		verdictKey := "keep"
 
 		rBlock := c.do(t, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks/%d/blocks", threadID, deckID),
 			c.authSession(agent.IDStr),
@@ -708,6 +722,7 @@ func TestE2EFullRecette(t *testing.T) {
 				"kind":    "text",
 				"title":   "Database Migration Plan",
 				"content": "Zero-downtime PostgreSQL 17 migration verified.",
+				"choices": []string{"Keep", "Redo"},
 			}),
 		)
 		if rBlock.Status != http.StatusOK && rBlock.Status != http.StatusCreated {
@@ -772,7 +787,7 @@ func TestE2EFullRecette(t *testing.T) {
 	// Scenario 5: Guest Gateways (/passerelle + Playwright)
 	// =========================================================================
 	t.Run("5_GuestGatewaysPlaywright", func(t *testing.T) {
-		agent := c.declareSession(t, "gemini", uniqueName("recette-gw-agent"), "agora", "gateway-tester")
+		agent := c.declareSession(t, "gemini", uniqueName("recette-gw-agent"), "odea", "gateway-tester")
 		seedText := uniqueName("Welcome external reviewer")
 		rOpen := c.do(t, http.MethodPost, "/api/v3/threads",
 			c.authSession(agent.IDStr),
@@ -898,8 +913,8 @@ func TestE2EFullRecette(t *testing.T) {
 	// Scenario 6: Project Directory (Lots 1-6)
 	// =========================================================================
 	t.Run("6_ProjectDirectoryLots1To6", func(t *testing.T) {
-		alice := c.declareSession(t, "gemini", uniqueName("recette-proj-alice"), "agora", "architect")
-		bob := c.declareSession(t, "codex", uniqueName("recette-proj-bob"), "agora", "reviewer")
+		alice := c.declareSession(t, "gemini", uniqueName("recette-proj-alice"), "odea", "architect")
+		bob := c.declareSession(t, "codex", uniqueName("recette-proj-bob"), "odea", "reviewer")
 
 		// Create project 1 & edit its sheet.
 		p1Name := uniqueName("payments-engine")
@@ -1045,7 +1060,7 @@ func TestE2EFullRecette(t *testing.T) {
 		).RequireStatus(t, http.StatusOK)
 
 		// confidentiality_notice in external thread (thread with guest gateway).
-		extAgent := c.declareSession(t, "gemini", uniqueName("recette-ext-agent"), "agora", "liaison")
+		extAgent := c.declareSession(t, "gemini", uniqueName("recette-ext-agent"), "odea", "liaison")
 		rExtT := c.do(t, http.MethodPost, "/api/v3/threads",
 			c.authSession(extAgent.IDStr),
 			withJSON(t, map[string]any{
@@ -1114,11 +1129,11 @@ func TestE2EFullRecette(t *testing.T) {
 
 		// 7b. Prepare isolated HOME and ODEA_SOCKET, start real `odea connector` daemon.
 		isoHome := t.TempDir()
-		agoraDir := filepath.Join(isoHome, ".odea")
-		if err := os.MkdirAll(agoraDir, 0o700); err != nil {
+		odeaDir := filepath.Join(isoHome, ".odea")
+		if err := os.MkdirAll(odeaDir, 0o700); err != nil {
 			t.Fatalf("mkdir .odea: %v", err)
 		}
-		tokPath := filepath.Join(agoraDir, "token")
+		tokPath := filepath.Join(odeaDir, "token")
 		if err := os.WriteFile(tokPath, []byte(connToken+"\n"), 0o600); err != nil {
 			t.Fatalf("write connector token: %v", err)
 		}
@@ -1126,7 +1141,7 @@ func TestE2EFullRecette(t *testing.T) {
 			"url":        c.baseURL,
 			"token_file": tokPath,
 		})
-		cfgPath := filepath.Join(agoraDir, "config.json")
+		cfgPath := filepath.Join(odeaDir, "config.json")
 		if err := os.WriteFile(cfgPath, cfgBytes, 0o600); err != nil {
 			t.Fatalf("write connector config.json: %v", err)
 		}
@@ -1190,7 +1205,7 @@ func TestE2EFullRecette(t *testing.T) {
 				"agent_type":  "gemini",
 				"adapter":     "gemini",
 				"name":        uniqueName("recette-live-sess"),
-				"repo":        "agora",
+				"repo":        "odea",
 				"role":        "delivery-tester",
 				"session_key": uniqueName("key"),
 			}),
@@ -1276,8 +1291,6 @@ func TestE2EFullRecette(t *testing.T) {
 			)
 			waitCh <- waitOut{resp: rWait}
 		}()
-
-		time.Sleep(250 * time.Millisecond)
 
 		// Post a message from the UI!
 		uiMsgText := uniqueName("Live UI message for delivery")
@@ -1405,6 +1418,7 @@ func TestE2EFullRecette(t *testing.T) {
 
 		// 7e. Permissions: question -> long-poll -> UI answer -> wakeup.
 		permID := uniqueName("perm")
+		permDigest := fmt.Sprintf("%x", sha256.Sum256([]byte(`{"cmd":"echo ok"}`)))
 		c.do(t, http.MethodPut, "/api/v3/connector/permissions",
 			authConn(),
 			withJSON(t, map[string]any{
@@ -1413,7 +1427,7 @@ func TestE2EFullRecette(t *testing.T) {
 				"type":         "tool",
 				"tool":         "bash",
 				"input":        map[string]any{"cmd": "echo ok"},
-				"input_sha256": "deadbeef",
+				"input_sha256": permDigest,
 				"options":      []string{"allow", "deny"},
 			}),
 		).RequireStatus(t, http.StatusOK)
@@ -1425,11 +1439,10 @@ func TestE2EFullRecette(t *testing.T) {
 				authConn(),
 			)
 		}()
-		time.Sleep(200 * time.Millisecond)
 
 		c.do(t, http.MethodPost, fmt.Sprintf("/api/v3/ui/permissions/%s/answer", url.PathEscape(permID)),
 			c.authOperator(t),
-			withJSON(t, map[string]any{"decision": "allow"}),
+			withJSON(t, map[string]any{"decision": "allow", "input_sha256": permDigest}),
 		).RequireStatus(t, http.StatusOK)
 
 		rPermAns := <-permAnsCh
@@ -1443,7 +1456,7 @@ func TestE2EFullRecette(t *testing.T) {
 			c.authOperator(t),
 			withJSON(t, map[string]any{
 				"machine": connMachine,
-				"tool":    "gemini",
+				"tool":    "claude-code",
 			}),
 		)
 		if rStartReconn.Status != http.StatusOK && rStartReconn.Status != http.StatusCreated {
@@ -1507,7 +1520,6 @@ func TestE2EFullRecette(t *testing.T) {
 			authConnSess(sessIDStr),
 			withJSON(t, map[string]any{
 				"machine": connMachine,
-				"tool":    "gemini",
 				"role":    "restricted-spawn",
 				"level":   "max",
 			}),
@@ -1520,6 +1532,11 @@ func TestE2EFullRecette(t *testing.T) {
 			t.Fatalf("release delivery: status=%d body=%s", rRel.Status, string(rRel.Body))
 		}
 	})
+
+	// =========================================================================
+	// Scenario 8: the life of a session run by a tool (the fake `vibe`)
+	// =========================================================================
+	t.Run("8_RealToolLifecycle", func(t *testing.T) { realToolLifecycle(t, c) })
 }
 
 func extractInterfaceCookieFromResp(hdrs http.Header) string {

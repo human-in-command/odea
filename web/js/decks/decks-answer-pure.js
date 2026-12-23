@@ -113,3 +113,28 @@ export function panelInView(panels, current, height) {
   const read = panels.find((p) => p.bottom > height / 3 && p.top < height);
   return read ? read.id : current;
 }
+
+/**
+ * The one "Send" of a deck, the same from its screen and from "For You": the remark still in
+ * the field, then the feedback `answerAction` picks. A refusal stops there and is thrown.
+ * The draft is forgotten as soon as the remark is recorded, so that a retry, from either
+ * screen or after a reload, does not post it twice.
+ * @param {{ drafts: { readDocument(id: number): string, keepDocument(id: number, v: string): void },
+ *   documentId: number, blocks?: readonly DeckBlock[] | null,
+ *   postRemark: (text: string) => Promise<unknown>,
+ *   remarks: () => number,
+ *   postFeedback: (action: 'send' | 'validate') => Promise<unknown> }} answer `remarks` is
+ *   read once the remark has left: the count of the round with it.
+ * @returns {Promise<'send' | 'validate'>}
+ */
+export async function sendDeckAnswer({ drafts, documentId, blocks, postRemark, remarks, postFeedback }) {
+  const text = drafts.readDocument(documentId).trim();
+  if (text) {
+    await postRemark(text);
+    // what was typed while the remark left stays
+    if (drafts.readDocument(documentId).trim() === text) drafts.keepDocument(documentId, '');
+  }
+  const action = answerAction({ remarks: remarks(), draft: text, blocks });
+  await postFeedback(action);
+  return action;
+}

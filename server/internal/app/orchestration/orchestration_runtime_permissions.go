@@ -349,14 +349,14 @@ func (s *Service) checkPermissionAnswerable(ctx context.Context, actor domain.Ac
 }
 
 func (s *Service) recordPermissionRefusal(ctx context.Context, actor domain.Actor, pr domain.PermissionRequest, dec, sha string, now time.Time, refusalCode string, closeExpired bool) {
-	detailsRaw, _ := json.Marshal(map[string]any{
-		"request_id":        pr.RequestID,
-		"session_id":        pr.SessionID,
-		"tool":              pr.Tool,
-		"decision":          dec,
-		"refusal":           refusalCode,
-		"input_sha256":      pr.InputSHA256,
-		"input_sha256_seen": sha,
+	detailsRaw, _ := json.Marshal(permissionRefusedDetails{
+		Decision:        dec,
+		InputSHA256:     pr.InputSHA256,
+		InputSHA256Seen: sha,
+		Refusal:         refusalCode,
+		RequestID:       pr.RequestID,
+		SessionID:       pr.SessionID,
+		Tool:            pr.Tool,
 	})
 	_ = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		return s.recordPermissionRefusalInTx(txCtx, actor, pr, detailsRaw, now, closeExpired)
@@ -390,11 +390,7 @@ func (s *Service) recordPermissionRefusalInTx(txCtx context.Context, actor domai
 	if !closed {
 		return nil
 	}
-	closeDetails, _ := json.Marshal(map[string]any{
-		"request_id": pr.RequestID,
-		"state":      "expired",
-		"by":         "server",
-	})
+	closeDetails, _ := json.Marshal(permissionClosedDetails{By: "server", RequestID: pr.RequestID, State: "expired"})
 	return s.stores.Permissions.RecordAuditLog(txCtx, domain.AuditLogEntry{
 		At:               now,
 		ActorKind:        "service",
@@ -432,15 +428,15 @@ func (s *Service) decidePermissionInTx(txCtx context.Context, actor domain.Actor
 	if txErr != nil {
 		return domain.PermissionRequest{}, txErr
 	}
-	detailsRaw, _ := json.Marshal(map[string]any{
-		"request_id":        updated.RequestID,
-		"session_id":        updated.SessionID,
-		"tool":              updated.Tool,
-		"decision":          dec,
-		"state":             state,
-		"reason":            trimmedReason,
-		"input_sha256":      updated.InputSHA256,
-		"input_sha256_seen": sha,
+	detailsRaw, _ := json.Marshal(permissionAnsweredDetails{
+		Decision:        dec,
+		InputSHA256:     updated.InputSHA256,
+		InputSHA256Seen: sha,
+		Reason:          trimmedReason,
+		RequestID:       updated.RequestID,
+		SessionID:       updated.SessionID,
+		State:           state,
+		Tool:            updated.Tool,
 	})
 	userID := actor.UserID
 	sessID := updated.SessionID
@@ -510,12 +506,7 @@ func (s *Service) DeleteConnectorPermission(ctx context.Context, actor domain.Ac
 				uid := actor.UserID
 				ownerIDPtr = &uid
 			}
-			detailsRaw, _ := json.Marshal(map[string]any{
-				"request_id": requestID,
-				"state":      state,
-				"reason":     trimmedReason,
-				"by":         "connector",
-			})
+			detailsRaw, _ := json.Marshal(permissionClosedDetails{By: "connector", Reason: &trimmedReason, RequestID: requestID, State: state})
 			if err := s.stores.Permissions.RecordAuditLog(txCtx, domain.AuditLogEntry{
 				At:               now,
 				ActorKind:        "service",

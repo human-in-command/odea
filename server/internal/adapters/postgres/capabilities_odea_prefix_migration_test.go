@@ -173,8 +173,10 @@ func TestCapabilitiesOdeaPrefixMigration000064(t *testing.T) {
 			t.Fatalf("read action types: %v", err)
 		}
 		want := map[string]int{
-			"odea/host.session.spawn": 1, "odea/session.terminate": 1, "odea/session.compact": 1,
-			"launch": 1, "terminate": 1, "odea/session.effort.set": 1,
+			// The seeded "launch" and "terminate" rows take their full name
+			// in 000087, which this run applies too.
+			"odea/host.session.spawn": 2, "odea/session.terminate": 2,
+			"odea/session.compact": 1, "odea/session.effort.set": 1,
 		}
 		if len(got) != len(want) {
 			t.Fatalf("action types = %v, want %v", got, want)

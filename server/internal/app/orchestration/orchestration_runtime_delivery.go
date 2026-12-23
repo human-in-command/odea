@@ -5,11 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	orchestrationports "odea/server/internal/ports/orchestration"
 	"odea/shared/apiv3"
 )
 
@@ -269,11 +271,8 @@ func (s *Service) collectConnectorDeliveryPages(ctx context.Context, actor domai
 	}
 	pages := make([]ConnectorWaitSessionPage, 0, len(valid))
 	hasItems := false
-	for _, vs := range valid {
-		fresh, ok := freshStates[vs.state.SessionID]
-		if !ok || fresh.EndedAt != nil || fresh.Deliverer != "connector" || fresh.DeliveryHeld() {
-			continue
-		}
+	for _, vs := range s.sessionsToRead(ctx, valid, freshStates) {
+		fresh := freshStates[vs.state.SessionID]
 		items, err := s.stores.Delivery.FetchUndeliveredItems(ctx, fresh, vs.afterMsg, vs.afterBC, limit)
 		if err != nil {
 			return nil, false, err
@@ -292,6 +291,35 @@ func (s *Service) collectConnectorDeliveryPages(ctx context.Context, actor domai
 		}
 	}
 	return pages, hasItems, nil
+}
+
+// sessionsToRead keeps the sessions of a pass that can be served now and may
+// have something to receive, in one probe for all of them. A failed probe keeps
+// every servable session, so nothing is lost, and says so in the log.
+func (s *Service) sessionsToRead(ctx context.Context, valid []connectorDeliveryValidSession, freshStates map[int64]domain.DeliverySessionState) []connectorDeliveryValidSession {
+	servable := make([]connectorDeliveryValidSession, 0, len(valid))
+	probes := make([]orchestrationports.DeliveryProbe, 0, len(valid))
+	for _, vs := range valid {
+		fresh, ok := freshStates[vs.state.SessionID]
+		if !ok || fresh.EndedAt != nil || fresh.Deliverer != "connector" || fresh.DeliveryHeld() {
+			continue
+		}
+		servable = append(servable, vs)
+		probes = append(probes, orchestrationports.DeliveryProbe{
+			SessionID: fresh.SessionID, AgentID: fresh.AgentID, AfterMsgID: vs.afterMsg, AfterBCID: vs.afterBC,
+		})
+	}
+	if len(servable) == 0 {
+		return servable
+	}
+	pending, err := s.stores.Delivery.ListSessionsMaybePending(ctx, probes)
+	if err != nil {
+		if s.logger != nil && ctx.Err() == nil {
+			s.logger.WarnContext(ctx, "delivery probe failed, reading every session", "error", err, "sessions", len(servable))
+		}
+		return servable
+	}
+	return slices.DeleteFunc(servable, func(vs connectorDeliveryValidSession) bool { return !pending[vs.state.SessionID] })
 }
 
 func (s *Service) prepareConnectorDeliveryItems(items []domain.DeliveryItem, viewerOwnerID int64) []domain.DeliveryItem {

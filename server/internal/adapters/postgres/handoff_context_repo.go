@@ -21,6 +21,42 @@ func handoffDocDateLabel(t *time.Time) string {
 	return t.UTC().Format("02/01 15:04")
 }
 
+// spawnContext is what a spawn action says of the lineage: the original role and
+// brief, or else the handoff that leads to the predecessor.
+type spawnContext struct {
+	role, brief string
+	handoffID   int
+}
+
+// decodeSpawnContext ignores a parameter of an unexpected type.
+func decodeSpawnContext(raw []byte) (spawnContext, error) {
+	var params struct {
+		Brief         json.RawMessage `json:"brief"`
+		HandoffID     json.RawMessage `json:"handoff_id"`
+		OriginalBrief json.RawMessage `json:"original_brief"`
+		OriginalRole  json.RawMessage `json:"original_role"`
+		Role          json.RawMessage `json:"role"`
+	}
+	if err := json.Unmarshal(raw, &params); err != nil {
+		return spawnContext{}, err
+	}
+	text := func(value json.RawMessage) string {
+		var out string
+		if json.Unmarshal(value, &out) != nil {
+			return ""
+		}
+		return strings.TrimSpace(out)
+	}
+	if role, brief := text(params.OriginalRole), text(params.OriginalBrief); role != "" || brief != "" {
+		return spawnContext{role: role, brief: brief}, nil
+	}
+	var handoffID float64
+	if json.Unmarshal(params.HandoffID, &handoffID) == nil && int(handoffID) != 0 {
+		return spawnContext{handoffID: int(handoffID)}, nil
+	}
+	return spawnContext{role: text(params.Role), brief: text(params.Brief)}, nil
+}
+
 // ResolveHandoffOriginalContext walks predecessor sessions to the first non-handoff spawn.
 func (r *OrchestrationRepo) ResolveHandoffOriginalContext(ctx context.Context, sessionID int64) (string, string, error) {
 	q := QuerierFromContext(ctx, r.pool)
@@ -32,27 +68,14 @@ func (r *OrchestrationRepo) ResolveHandoffOriginalContext(ctx context.Context, s
 		if action == nil || len(action.Parameters) == 0 {
 			return "", "", nil
 		}
-		var params map[string]any
-		if err := json.Unmarshal(action.Parameters, &params); err != nil {
+		spawn, err := decodeSpawnContext(action.Parameters)
+		if err != nil {
 			return "", "", fmt.Errorf("decode spawn context for session %d: %w", sessionID, err)
 		}
-		role, _ := params["original_role"].(string)
-		brief, _ := params["original_brief"].(string)
-		if strings.TrimSpace(role) != "" || strings.TrimSpace(brief) != "" {
-			return strings.TrimSpace(role), strings.TrimSpace(brief), nil
+		if spawn.handoffID == 0 {
+			return spawn.role, spawn.brief, nil
 		}
-		handoffID := 0
-		switch value := params["handoff_id"].(type) {
-		case float64:
-			handoffID = int(value)
-		case int64:
-			handoffID = int(value)
-		}
-		if handoffID == 0 {
-			role, _ = params["role"].(string)
-			brief, _ = params["brief"].(string)
-			return strings.TrimSpace(role), strings.TrimSpace(brief), nil
-		}
+		handoffID := spawn.handoffID
 		if err := q.QueryRow(ctx, `SELECT session_id FROM handoffs WHERE id = $1`, handoffID).Scan(&sessionID); err != nil {
 			return "", "", fmt.Errorf("resolve predecessor for handoff %d: %w", handoffID, err)
 		}

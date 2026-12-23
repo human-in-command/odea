@@ -45,12 +45,12 @@ func (r *WorkerRepo) ListThreadlessSessions(ctx context.Context) ([]workerports.
 		       s.started_at,
 		       (SELECT la.origin_thread_id FROM actions la
 		        WHERE la.target_session_id = s.id
-		          AND la.type IN ('odea/host.session.spawn', 'launch')
+		          AND la.type = $1
 		        ORDER BY la.id DESC LIMIT 1),
 		       EXISTS (
 		           SELECT 1 FROM actions ta
 		           WHERE ta.target_session_id = s.id
-		             AND ta.type IN ('odea/session.terminate', 'terminate')
+		             AND ta.type = $2
 		             AND ta.state IN ('requested', 'in_progress')
 		       ),
 		       EXISTS (
@@ -79,7 +79,7 @@ func (r *WorkerRepo) ListThreadlessSessions(ctx context.Context) ([]workerports.
 		  AND EXISTS (
 		      SELECT 1 FROM actions la
 		      WHERE la.target_session_id = s.id
-		        AND la.type IN ('odea/host.session.spawn', 'launch')
+		        AND la.type = $1
 		  )
 		  AND EXISTS (
 		      SELECT 1 FROM thread_participants tp
@@ -91,7 +91,7 @@ func (r *WorkerRepo) ListThreadlessSessions(ctx context.Context) ([]workerports.
 		      WHERE tp.session_id = s.id AND t.state = 'open'
 		  )
 		ORDER BY s.id ASC
-	`)
+	`, domain.ActionTypeSessionSpawn, domain.ActionTypeSessionTerminate)
 	if err != nil {
 		return nil, fmt.Errorf("list threadless sessions: %w", err)
 	}
@@ -174,7 +174,7 @@ func (r *WorkerRepo) ListSilentLaunches(ctx context.Context, olderThan, newerTha
 		FROM actions a
 		LEFT JOIN installations i ON i.id = a.target_installation_id
 		LEFT JOIN machines m ON m.id = i.machine_id
-		WHERE a.type IN ('odea/host.session.spawn', 'launch')
+		WHERE a.type = $3
 		  AND a.state = 'done'
 		  AND a.target_session_id IS NULL
 		  AND (a.result IS NULL OR (a.result->>'session_id') IS NULL)
@@ -194,7 +194,7 @@ func (r *WorkerRepo) ListSilentLaunches(ctx context.Context, olderThan, newerTha
 		        )
 		  )
 		ORDER BY a.id ASC
-	`, olderThan, newerThan)
+	`, olderThan, newerThan, domain.ActionTypeSessionSpawn)
 	if err != nil {
 		return nil, fmt.Errorf("list silent launches: %w", err)
 	}
@@ -213,10 +213,7 @@ func (r *WorkerRepo) ListSilentLaunches(ctx context.Context, olderThan, newerTha
 
 func (r *WorkerRepo) MarkSilentLaunchReported(ctx context.Context, actionID int64, now time.Time) (bool, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	patch, _ := json.Marshal(map[string]any{
-		"silent_reported":    true,
-		"silent_reported_at": now.UTC().Format(time.RFC3339),
-	})
+	patch, _ := json.Marshal(silentLaunchPatch{SilentReported: true, SilentReportedAt: now.UTC().Format(time.RFC3339)})
 	tag, err := q.Exec(ctx, `
 		UPDATE actions a
 		SET result = COALESCE(a.result, '{}'::jsonb) || $1::jsonb
@@ -524,10 +521,10 @@ func (r *WorkerRepo) CancelCompactionsOfEndedSessions(ctx context.Context, now t
 		FROM sessions s
 		WHERE a.target_session_id = s.id
 		  AND s.ended_at IS NOT NULL
-		  AND a.type IN ('odea/session.compact', 'compact', 'compacter')
+		  AND a.type = $2
 		  AND a.state IN ('requested', 'in_progress')
 		RETURNING a.id
-	`, now)
+	`, now, domain.ActionTypeSessionCompact)
 	if err != nil {
 		return nil, fmt.Errorf("cancel compactions of ended sessions: %w", err)
 	}

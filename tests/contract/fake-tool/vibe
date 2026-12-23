@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# A stand-in for the Mistral Vibe CLI in the end-to-end scenario: no model, no
+# account, no network. The connector runs one process per turn, as it does with
+# the real tool. A turn obeys the markers written in its prompt, from a closed
+# list, through the real `odea` command:
+#   E2E-DO:write:<thread>:<word>   posts "reply:<word>" in the thread
+#   E2E-DO:ask:<thread>:<word>     asks the human of the thread a question, then
+#                                  confirms it stands on its own when told to
+# and, when its prompt asks for a handoff, deposits a handoff note.
+set -u
+
+case "${1:-}" in
+--version)
+    echo "vibe 3.1.5"
+    exit 0
+    ;;
+--help)
+    echo "usage: vibe --prompt TEXT [--output MODE] [--output-dir DIR] [--model NAME] [--thinking LEVEL]"
+    exit 0
+    ;;
+esac
+
+prompt="" session="" out="" resumed=0
+while (($#)); do
+    case "$1" in
+    --prompt) prompt="${2:-}" && shift ;;
+    --resume) session="${2:-}" resumed=1 && shift ;;
+    --output-dir) out="${2:-}" && shift ;;
+    --output | --workdir | --model | --thinking | --max-price) shift ;;
+    esac
+    shift
+done
+[[ -n "${session}" ]] || session="$(cat /proc/sys/kernel/random/uuid)"
+
+state="${HOME}/fake-vibe"
+mkdir -p "${state}/done"
+log="${state}/turns.log"
+printf -- '--- turn of session %s (vibe %s, resumed %s)\n%s\n' \
+    "${ODEA_SESSION_ID:-?}" "${session}" "${resumed}" "${prompt}" >>"${log}"
+
+# once <key>: true the first time only, so that a replayed message does nothing.
+once() {
+    [[ ! -e "${state}/done/$1" ]] && : >"${state}/done/$1"
+}
+
+while IFS=: read -r _ verb thread word; do
+    once "${verb}-${thread}-${word}" || continue
+    case "${verb}" in
+    write)
+        printf 'reply:%s' "${word}" | odea write "${thread}" >>"${log}" 2>&1
+        ;;
+    ask)
+        question="The end-to-end scenario needs one choice (${word}): keep going or stop. Keeping going runs its last steps; stopping ends the test. Nothing else changes."
+        ask=(odea ask "${thread}" --option "A - keep going" --option "B - stop here" --recommend 1)
+        answer="$("${ask[@]}" <<<"${question}" 2>&1)"
+        printf '%s\n' "${answer}" >>"${log}"
+        # The text above needs nothing from the thread: confirm it as it is.
+        if [[ "${answer}" == *self_contained_confirmation_required* ]]; then
+            "${ask[@]}" --confirm <<<"${question}" >>"${log}" 2>&1
+        fi
+        ;;
+    esac
+done < <(grep -oE 'E2E-DO:(write|ask):[0-9]+:[a-z0-9-]+' <<<"${prompt}")
+
+# The request reaches the running session, so always on a resumed turn: a
+# successor that reads it again in its first prompt must not answer it.
+if ((resumed)) && [[ "${prompt}" == *"Handoff requested by"* ]] && once "handoff-${ODEA_SESSION_ID:-0}"; then
+    odea handoff-note >>"${log}" 2>&1 <<'NOTE'
+## My role and posture
+Developer of the end-to-end scenario: I answer the markers written in my thread.
+
+## Current state
+The write and the question are done. The relay takes the thread over.
+
+## Next action
+Wait for the next message of the thread.
+NOTE
+fi
+
+if [[ -n "${out}" ]]; then
+    mkdir -p "${out}"
+    printf '{"outcome":"finished","session_id":"%s","steps":1,"usage":{"input_tokens":10,"output_tokens":5,"total_tokens":15},"config":{"active_model":"e2e-model"}}\n' \
+        "${session}" >"${out}/export.json"
+fi
+printf '{"role":"assistant","content":"done","message_id":"%s-%s"}\n' "${session}" "$$"

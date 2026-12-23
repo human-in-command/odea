@@ -120,11 +120,11 @@ func TestGetUISessionsSnapshotFullAggregation(t *testing.T) {
 		},
 		lastMsgs: map[int64]time.Time{11: now.Add(time.Minute)},
 		openActions: []sessionports.SessionOpenActionRow{
-			{TargetSessionID: 11, ID: 101, Type: "compact", State: "queued", RequestedAt: now},
-			{TargetSessionID: 11, ID: 100, Type: "compact", State: "running", RequestedAt: now},
-			{TargetSessionID: 11, ID: 102, Type: "terminer", State: "queued", RequestedAt: now},
+			{TargetSessionID: 11, ID: 101, Type: domain.ActionTypeSessionCompact, State: "queued", RequestedAt: now},
+			{TargetSessionID: 11, ID: 100, Type: domain.ActionTypeSessionCompact, State: "running", RequestedAt: now},
+			{TargetSessionID: 11, ID: 102, Type: domain.ActionTypeSessionTerminate, State: "queued", RequestedAt: now},
 			{TargetSessionID: 11, ID: 103, Type: domain.ActionTypeSessionEffortSet, State: "queued", Parameters: []byte(`{"reasoning":"high"}`), RequestedAt: now},
-			{TargetSessionID: 12, ID: 104, Type: "effort", State: "queued", Parameters: []byte(`{"effort":"medium"}`), RequestedAt: now},
+			{TargetSessionID: 12, ID: 104, Type: domain.ActionTypeSessionEffortSet, State: "queued", Parameters: []byte(`{"effort":"medium"}`), RequestedAt: now},
 		},
 		takeovers: []sessionports.SessionTakeoverRow{
 			{SuccessorSessionID: 12, PrevID: 11, PrevCode: "s11", PrevName: "Lead"},
@@ -235,7 +235,7 @@ func TestGetUISessionsSnapshotRequestedLevelsIgnoreActionTypeAndLegacy(t *testin
 			{ID: 2, AgentID: 1, MachineID: 10, Code: "l1", StartedAt: now, LastSeenAt: now},
 		},
 		openActions: []sessionports.SessionOpenActionRow{
-			{TargetSessionID: 2, ID: 400, Type: "spawn", State: "done", Parameters: []byte(`{"level":"basic"}`), IsFinished: true, RequestedAt: now},
+			{TargetSessionID: 2, ID: 400, Type: domain.ActionTypeSessionSpawn, State: "done", Parameters: []byte(`{"level":"basic"}`), IsFinished: true, RequestedAt: now},
 		},
 	}
 	snap, err := NewService(nil, Stores{UIList: repo}, nil, nil, "test").GetUISessionsSnapshot(context.Background(), 1)

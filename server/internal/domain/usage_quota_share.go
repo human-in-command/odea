@@ -198,7 +198,7 @@ func ComputeAccountQuotaDeltas(samples []QuotaHistorySample) map[int64]AccountQu
 		if !ok {
 			continue
 		}
-		normWin := NormalizeQuotaWindow(s.Window)
+		normWin := s.Window
 		if normWin != wantWin {
 			continue
 		}

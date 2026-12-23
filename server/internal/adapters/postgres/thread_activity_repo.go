@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 
+	"odea/server/internal/domain"
 	messagingports "odea/server/internal/ports/messaging"
 )
 
@@ -46,7 +47,7 @@ func (r *MessagingRepo) ListSpawnActionEdges(ctx context.Context, openSessionIDs
 		       END AS result_session_id,
 		       origin_thread_id
 		FROM actions
-		WHERE type IN ('odea/host.session.spawn', 'launch', 'spawn')
+		WHERE type = $2
 		  AND state IN ('requested', 'in_progress', 'done')
 		  AND (
 		    target_session_id = ANY($1::bigint[])
@@ -57,7 +58,7 @@ func (r *MessagingRepo) ListSpawnActionEdges(ctx context.Context, openSessionIDs
 		      AND (result->>'session_id')::bigint = ANY($1::bigint[])
 		    )
 		  )
-	`, openSessionIDs)
+	`, openSessionIDs, domain.ActionTypeSessionSpawn)
 	if err != nil {
 		return nil, err
 	}

@@ -16,6 +16,7 @@ import {
   waitingQuestionCount,
 } from './for-you-pure.js';
 import { t } from '../i18n/i18n.js';
+import { deckEntries } from './for-you-deck-pure.js';
 import { currentSpaces } from '../core/context-filter.js';
 import { spaceBadgeView } from '../core/context-filter-pure.js';
 
@@ -36,7 +37,7 @@ export const PHONE = window.matchMedia('(max-width: 640px)');
  * The functions for-you.js wires, so that the sub-modules never import it.
  * @typedef {object} ForYouCallbacks
  * @property {typeof import('./for-you.js').refreshForYou} refreshForYou
- * @property {(rid: number) => void} ptWithdrawnHere
+ * @property {(rid: number, doneKey?: string) => void} ptWithdrawnHere
  * @property {() => void} ptUpdateOnPlace
  * @property {(force: boolean) => void} redrawThreads
  * @property {typeof import('./for-you-questions.js').ptQuestion} ptQuestion
@@ -55,7 +56,7 @@ export const ptState = {
   seen: /** @type {Set<number>} */ (new Set()),      // request_ids already seen: the notification rings only once
   first: true,          // the next read does not notify (returning to the interface, filter change)
   // request_ids answered or closed here: no longer displayed in this session
-  done: /** @type {Set<number>} */ (new Set()),
+  done: /** @type {Set<number | string>} */ (new Set()), // and the deck deliveries answered here
   sends: /** @type {Set<string>} */ (new Set()), // sends in progress
   inFlight: /** @type {Set<number>} */ (new Set()), // request_ids being sent: their drafts stay
   // displayed parts (forYouParts)
@@ -416,7 +417,8 @@ function forYouContext() {
   const qs = ((ptState.data && ptState.data.questions) || []).filter((q) => !ptState.done.has(q.request_id));
   /** @type {string[]} */
   const names = [];
-  for (const n of qs.map(doQuestionAuthor)) if (n && !names.includes(n)) names.push(n);
+  const deckAuthors = deckEntries(ptState.data, ptState.done).map((e) => e.deck.author);
+  for (const n of [...qs.map(doQuestionAuthor), ...deckAuthors]) if (n && !names.includes(n)) names.push(n);
   if (!names.length) return '';
   const list = names.length === 1 ? names[0]
     : names.length === 2 ? `${names[0]}${t('pt.and')}${names[1]}`

@@ -20,7 +20,7 @@ const (
 // viewMetricState reads a stored metric state: anything but a failure is shown as measured.
 func viewMetricState(raw *string) string {
 	switch strings.ToLower(strings.TrimSpace(optionalValue(raw))) {
-	case "failed", "echec":
+	case "failed":
 		return "failed"
 	default:
 		return "ok"

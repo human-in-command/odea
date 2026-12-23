@@ -9,6 +9,7 @@
  *  - `for-you-threads.js`: the "Your threads" cards
  *  - `for-you-post.js`: posting a message (`ptPost`)
  *  - `for-you-stack.js`: decision card pile, option selection, pills, and phone swipe
+ *  - `for-you-deck.js`: the card of a deck of the pile
  *  - `for-you-ops.js`: silent sessions, compactions, permissions, disconnects, decks, handoffs
  *  - `for-you-governance.js`: project alerts, security/access alerts, repo/invite/gateway approvals
  *  - `for-you-alerts.js`: browser notifications and the alert pills of the header
@@ -45,6 +46,7 @@ import { newcomerGuide } from '../threads/newcomer-guide.js';
 import { PROGRESS_CHECK, ptQuestion } from './for-you-questions.js';
 import { ptThreadsReplies } from './for-you-threads.js';
 import { afterStack, drawStack } from './for-you-stack.js';
+import { deckEntries, plainDecks } from './for-you-deck-pure.js';
 import {
   ptAlertsContext, updateForYouGauges, ptAssemblages, ptCompactions, ptDisconnections, ptHandoff,
   ptPermissions, sessionsSilent, ptLaunchConsents,
@@ -109,10 +111,10 @@ function ptBusy(navigation, root) {
  * page does not jump by the height of the lines gone under the user's fingers.
  * @param {number} rid
  */
-function ptWithdrawnHere(rid) {
+function ptWithdrawnHere(rid, /** @type {number | string} */ doneKey = rid) {
   const drawn = ptState.sigRendered;
   const aDay = drawn !== null && ptParts().top === drawn.top;
-  ptState.done.add(rid);
+  ptState.done.add(doneKey);
   if (aDay) { drawn.top = ptParts().top; ptUpdateOnPlace(); }
   afterStack(rid);
 }
@@ -135,7 +137,8 @@ function ptUpdateOnPlace() {
     if (ptState.err) zoneErr.appendChild(errorBox(ptState.err));
   }
   const title = $('.pt-h1', el);
-  const { nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur } = waitingCounts(ptData, ptRemaining());
+  const { nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur } = waitingCounts(ptData,
+    ptRemaining() + deckEntries(ptData, ptState.done).length);
   const nlc = awaitingClickCount(ptData.launch_consents || []);
   if (title) title.textContent = forYouTitle(nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nlc);
   const ctx = $('.pt-ctx', el);
@@ -326,7 +329,8 @@ function renderForYou(/** @type {boolean} */ navigation) {
   // before the first read (a failed one), only the lists the screen iterates
   const data = ptData || /** @type {ForYouData} */ (/** @type {unknown} */ ({ questions: [], threads: [], badge: 0 }));
   const { nq, nc, not, notAvailable, np, deco, nd, npa, npi, ngp, nur, nlc: nlcCards } = waitingCounts(data,
-    data.questions.filter((q) => !ptState.done.has(q.request_id)).length);
+    data.questions.filter((q) => !ptState.done.has(q.request_id)).length
+      + deckEntries(data, ptState.done).length);
   // The title and the sentence count only the consents waiting for a click; the cards are all drawn.
   const nlc = awaitingClickCount(data.launch_consents || []);
   const alerts = contextAlerts(data.context_sessions);
@@ -370,7 +374,7 @@ function renderForYou(/** @type {boolean} */ navigation) {
 
   const zone = beforeZone || h('section', { class: 'pt-stack', 'aria-label': tp('pt.decisions_aria') });
   main.appendChild(zone);
-  if (notAvailable) main.appendChild(ptAssemblages(data.decks));
+  if (notAvailable) main.appendChild(ptAssemblages(plainDecks(data)));
 
   const steps = h('div', { class: 'pt-steps' });
   if (nd) steps.appendChild(ptDisconnections(deco));

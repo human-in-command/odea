@@ -12,22 +12,17 @@ func TestNormalizeQuotaWindowAndLegacyAlias(t *testing.T) {
 	cases := map[string]string{
 		"semaine": "week",
 		"Semaine": "week",
-		"jour":    "day",
+		" jour ":  "day",
 		"mois":    "month",
 		"5h":      "5h",
 		"week":    "week",
 		"cycle":   "cycle",
+		"Custom":  "Custom",
 	}
 	for in, want := range cases {
-		if got := domain.NormalizeQuotaWindow(in); got != want {
-			t.Errorf("NormalizeQuotaWindow(%q) = %q, want %q", in, got, want)
+		if got := domain.ConnectorQuotaWindow(in); got != want {
+			t.Errorf("ConnectorQuotaWindow(%q) = %q, want %q", in, got, want)
 		}
-	}
-	if got := domain.LegacyQuotaWindowAlias("week"); got != "semaine" {
-		t.Errorf("LegacyQuotaWindowAlias(week) = %q, want semaine", got)
-	}
-	if got := domain.LegacyQuotaWindowAlias("5h"); got != "" {
-		t.Errorf("LegacyQuotaWindowAlias(5h) = %q, want empty", got)
 	}
 }
 

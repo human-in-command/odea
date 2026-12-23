@@ -240,6 +240,53 @@ func TestForYouQueriesOnlyTheDecksTheScopeKeeps(t *testing.T) {
 	}
 }
 
+// A deck that waits for the human and asks a question is a decision, whatever its nature
+// and even with every choice set; without a question it keeps its usual place. The turns are
+// read at once, and only for the decks that ask a question.
+func TestForYouListsAWaitingQuestionAsADeck(t *testing.T) {
+	question := "Which layout?"
+	asking := func(r *httpx.DeckInboxQueryRow) {
+		r.Question = &question
+		r.ReadyAt = scopeTestTime(-time.Hour)
+	}
+	bridge := &scopeTestBridge{
+		fx: scopeTestFixtureSet{rows: []httpx.DeckInboxQueryRow{
+			scopeTestRow(1, "read", asking),
+			scopeTestRow(2, "decide", asking),
+			scopeTestRow(3, "read", nil),
+		}},
+		waits: map[int64]domain.DeckWait{
+			1: {Turn: domain.DeckTurnHuman, Decisions: 1},
+			2: {Turn: domain.DeckTurnHuman, Decisions: 3},
+			3: {Turn: domain.DeckTurnHuman, Decisions: 1},
+		},
+	}
+	h := NewHandler(Deps{Content: bridge})
+
+	docs, decks := h.loadForYouDocumentsAndDecks(context.Background(), 7, scopeTestNow)
+
+	if got := scopeTestSorted(scopeTestJSONIDs(decks)); !reflect.DeepEqual(got, []int64{1, 2}) {
+		t.Fatalf("decks: want 1 and 2, got %v", got)
+	}
+	if got := scopeTestJSONIDs(docs); !reflect.DeepEqual(got, []int64{3}) {
+		t.Fatalf("documents: want 3, got %v", got)
+	}
+	for _, d := range decks {
+		if d.Question == nil || *d.Question != question || d.Turn != domain.DeckTurnHuman || d.ReadyAt == nil {
+			t.Fatalf("deck %d: question, turn and delivery date expected, got %+v", d.ID, d)
+		}
+		if want := bridge.waits[d.ID].Decisions; d.Decisions != want {
+			t.Fatalf("deck %d: decisions want %d, got %d", d.ID, want, d.Decisions)
+		}
+	}
+	if bridge.waitReads != 1 {
+		t.Fatalf("turns read %d times, want one read for all the decks", bridge.waitReads)
+	}
+	if got := scopeTestSorted(bridge.waitIDs); !reflect.DeepEqual(got, []int64{1, 2}) {
+		t.Fatalf("turns read for %v, want only the decks with a question (1 and 2)", got)
+	}
+}
+
 // The Documents screen keeps every row: its scope is all.
 func TestDocumentsScopeKeepsEveryRow(t *testing.T) {
 	fx := scopeTestFixture()
@@ -273,6 +320,9 @@ type scopeTestBridge struct {
 	newsIDs     []int64
 	attachedIDs []int64
 	previewIDs  []int64
+	waitReads   int
+	waitIDs     []int64
+	waits       map[int64]domain.DeckWait
 }
 
 func (b *scopeTestBridge) ListHumanSelfAgentIDs(_ context.Context, _ int64) (map[int64]struct{}, error) {
@@ -323,6 +373,10 @@ func (b *scopeTestBridge) GetDeckBlocks(_ context.Context, _ domain.Actor, _, _ 
 	return nil, false
 }
 
-func (b *scopeTestBridge) DeckTurns(_ context.Context, _ []domain.Deck, _ map[int64]bool) (map[int64]domain.DeckTurn, error) {
-	return map[int64]domain.DeckTurn{}, nil
+func (b *scopeTestBridge) DeckWaits(_ context.Context, decks []domain.Deck, _ map[int64]bool) (map[int64]domain.DeckWait, error) {
+	b.waitReads++
+	for _, d := range decks {
+		b.waitIDs = append(b.waitIDs, d.ID)
+	}
+	return b.waits, nil
 }

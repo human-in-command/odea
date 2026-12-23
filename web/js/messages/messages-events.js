@@ -11,7 +11,7 @@ import { thumbnail } from '../attachments/attachments.js';
 import { isDeckLine } from '../decks/decks-pure.js';
 import { indexThreadDocuments, isArchiveLine, isDepositLine, isPinLine, threadLineDocumentStatus,
   threadLineSign } from '../documents/documents-pure.js';
-import { classifyEvent, eventRendering, isBlockLine, isDocumentRemarkLine,
+import { askedRendering, classifyEvent, eventRendering, isBlockLine, isDocumentRemarkLine,
   isPendingInviteForCurrentUser, mergeEvents, withdrawnQuestion } from '../events/events-pure.js';
 import { payload } from '../events/events-shared-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
@@ -30,7 +30,8 @@ import { delivery, receivedBy } from '../wakeups/wakeups-pure.js';
  * its comment, its review, its blocks and its audience.
  * @typedef {{ cle?: string | null, archived_at?: string | null, state?: string | null,
  *   comment?: string | null, to_review?: number | string | null, blocks?: number | string | null,
- *   audience?: string | null, human_state?: { state?: string | null, comment?: string | null } | null }} ThreadDocLineView
+ *   audience?: string | null, question?: string | null,
+ *   human_state?: { state?: string | null, comment?: string | null } | null }} ThreadDocLineView
  */
 
 /**
@@ -98,7 +99,7 @@ function threadDocsSignature(lines) {
   return (lines || []).map((l) => {
     const e = l && (l.state || (l.human_state && l.human_state.state) || '');
     const c = l && (l.comment || (l.human_state && l.human_state.comment) || '');
-    return `${l.cle}:${l.archived_at ? 1 : 0}:${e}:${c}:${l.to_review ?? ''}:${l.blocks ?? ''}:${l.audience || ''}`;
+    return `${l.cle}:${l.question || ''}:${l.archived_at ? 1 : 0}:${e}:${c}:${l.to_review ?? ''}:${l.blocks ?? ''}:${l.audience || ''}`;
   }).join('|');
 }
 
@@ -108,8 +109,9 @@ function threadDocsSignature(lines) {
  */
 function pillStatusKey(docState) {
   if (!docState) return 'actif';
-  if (docState.regle) return `regle:${docState.libelle}`;
+  if (docState.regle) return `regle:${docState.libelle}:${docState.question || ''}`;
   if (docState.suiviFichiers) return 'discret:fichiers';
+  if (docState.question) return `question:${docState.question}:${docState.nature || ''}`;
   return `actif:${docState.nature || ''}`;
 }
 
@@ -340,8 +342,9 @@ function discreetPillEl(p) {
  */
 function pillEl(deps, group) {
   const m = group.m;
+  const docState = pillDocumentState(deps, m);
   // A pill is drawn for a line that has a rendering: a system line always does.
-  const r = /** @type {EventRendering} */ (group.rendering || eventRendering(m));
+  const r = askedRendering(/** @type {EventRendering} */ (group.rendering || eventRendering(m)), m, docState);
   const cls = `msg-sys fam-${r.famille}` + (r.ton ? ` ton-${r.ton}` : '')
     + (m.event ? ` evt-${m.event}` : '');
   /** @type {Record<string, string>} */
@@ -355,7 +358,6 @@ function pillEl(deps, group) {
   const { detail, detailButton } = detailPanel(group, deps.renderText);
   const link = pillLink(m, detailButton);
   const opensDoc = opensDocLine(m);
-  const docState = pillDocumentState(deps, m);
   if (m.event === 'document') {
     marks.docStatut = pillStatusKey(docState);
   }

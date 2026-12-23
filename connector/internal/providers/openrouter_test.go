@@ -26,7 +26,7 @@ func TestOpenRouterQuotas(t *testing.T) {
 		t.Fatal(q, err)
 	}
 	w := q.Windows[0]
-	if w.Window != "jour" || w.Utilization != 25 || w.ResetAt != "2026-11-29T00:00:00Z" {
+	if w.Window != "day" || w.Utilization != 25 || w.ResetAt != "2026-11-29T00:00:00Z" {
 		t.Fatalf("%+v", w)
 	}
 	if _, err := OpenRouterQuotas([]byte(`{"data": {}}`), time.Now()); err == nil {

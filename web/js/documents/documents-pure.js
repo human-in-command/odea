@@ -239,7 +239,7 @@ export function merge(documents, attachments, decks) {
     }
   }
   for (const d of decks || []) {
-    const line = { genre: 'travail', cle: `t${d.id}`, id: d.id, titre: d.title,
+    const line = { genre: 'travail', cle: `t${d.id}`, id: d.id, titre: d.title, question: d.question || null,
       auteur: d.owner, created_at: d.modified_at || d.created_at, blocks: d.block_count || 0,
       archived_at: d.archived_at || null, archived_by: d.archived_by || null,
       pinned_at: d.pinned_at || null, pinned_by: d.pinned_by || null };
@@ -786,7 +786,7 @@ export function cardSignature(lines) {
   return (lines || []).map((l) => {
     /** @type {{state?: string, comment?: string|null, filed_at?: string|null}} */
     const e = lineState(l) || {};
-    return `${l.cle}:${l.titre}:${l.nature || ''}:${l.audience || ''}:${l.to_review ?? ''}:${e.state || ''}:${e.comment || ''}:`
+    return `${l.cle}:${l.titre}:${l.question || ''}:${l.nature || ''}:${l.audience || ''}:${l.to_review ?? ''}:${e.state || ''}:${e.comment || ''}:`
       + `${e.filed_at || ''}:${l.seen_at ? 1 : 0}:${l.regard || ''}:${l.archived_at || ''}:${l.pinned_at || ''}`;
   }).join('|');
 }
@@ -881,6 +881,15 @@ export function threadLineDocumentStatus(m, index) {
   }
   if (!l && d.title) l = index.parTitre.get(d.title) || null;
   if (!l) return index.complet ? { regle: true, libelle: tp('docs.st_deleted'), classe: 'archive' } : null;
+  const status = documentStatusOf(l);
+  return l.question ? { ...status, question: l.question } : status;
+}
+
+/**
+ * The status of a listed document: what `threadLineDocumentStatus` says of its line.
+ * @param {Record<string, any>} l
+ */
+function documentStatusOf(l) {
   const natureKind = lineNature(l);
   if (l.archived_at) return { regle: true, libelle: tp('core.palier_archive'), classe: 'archive', nature: natureKind };
   const e = lineState(l);

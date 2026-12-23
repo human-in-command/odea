@@ -278,7 +278,6 @@ func (r *OrchestrationRepo) GetToolAccountByOwnerAndProvider(ctx context.Context
 
 func (r *OrchestrationRepo) UpsertQuota(ctx context.Context, ownerUserID int64, qw domain.QuotaWindow) (domain.QuotaWindow, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	qw.WindowName = domain.NormalizeQuotaWindow(qw.WindowName)
 	reliability := strings.TrimSpace(qw.Reliability)
 	if reliability == "" {
 		reliability = "observed"
@@ -313,12 +312,6 @@ func (r *OrchestrationRepo) UpsertQuota(ctx context.Context, ownerUserID int64, 
 	)
 	if err != nil {
 		return domain.QuotaWindow{}, fmt.Errorf("upsert quota window %s/%s: %w", qw.Scope, qw.WindowName, err)
-	}
-	if legacy := domain.LegacyQuotaWindowAlias(out.WindowName); legacy != "" {
-		_, _ = q.Exec(ctx, `
-			DELETE FROM quotas
-			WHERE tool_account_id = $1 AND scope = $2 AND window_name = $3
-		`, out.ToolAccountID, out.Scope, legacy)
 	}
 	if machine != nil {
 		out.Machine = *machine
