@@ -106,6 +106,10 @@ type HandoffUsageRow struct {
 	EndMode     string
 	RequestedAt time.Time
 	DoneAt      *time.Time
+	// DepositedAt is set when a sleep's note was deposited (the session slept).
+	DepositedAt *time.Time
+	// WakeAttempted is true when a launch action carries the handoff (action_id).
+	WakeAttempted bool
 }
 
 // UsageAccountRow is one tool account of an owner with what the usage screen

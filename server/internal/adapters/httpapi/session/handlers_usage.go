@@ -352,11 +352,13 @@ func usageHandoffInputs(rows []sessionports.HandoffUsageRow) []domain.UsageHando
 	out := make([]domain.UsageHandoffInput, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, domain.UsageHandoffInput{
-			Trigger:     domain.HandoffTrigger(r.TriggerKind),
-			State:       domain.HandoffState(r.State),
-			EndMode:     r.EndMode,
-			RequestedAt: r.RequestedAt,
-			DoneAt:      r.DoneAt,
+			Trigger:       domain.HandoffTrigger(r.TriggerKind),
+			State:         domain.HandoffState(r.State),
+			EndMode:       r.EndMode,
+			RequestedAt:   r.RequestedAt,
+			DoneAt:        r.DoneAt,
+			DepositedAt:   r.DepositedAt,
+			WakeAttempted: r.WakeAttempted,
 		})
 	}
 	return out
