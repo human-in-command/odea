@@ -7,6 +7,8 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
+import { PICK } from './network-city-threads-pure.js';
+import { keptName } from './network-tap-pure.js';
 import { cityPick } from './network-city-pick.js';
 import { dimStreets } from './network-city-streets.js';
 import { $, navigate } from '../core/core.js';
@@ -29,6 +31,22 @@ export function onNodeHover(node) {
 }
 
 /**
+ * What lies under the pointer in the city, a name read staying the target (`keptName`). A
+ * finger does not hover: it takes what it touches.
+ *
+ * @param {number} cx @param {number} cy @param {boolean} finger
+ */
+function cityTarget(cx, cy, finger) {
+  const g = /** @type {any} */ (graph), hit = /** @type {any} */ (cityPick(cx, cy, finger));
+  if (finger) return hit;
+  const kept = keptName(hit, g.nameRead, cx, cy, { named: hit?.kind === PICK.name,
+    box: (node) => g.labels.get(node.id).getBoundingClientRect(),
+    there: (node) => g.nodes.get(node.id) === node });
+  g.nameRead = kept.read;
+  return kept.hit;
+}
+
+/**
  * The hover of the city, on screen: a column before anything, then a ring, a name, a line;
  * null coordinates when the pointer leaves.
  *
@@ -37,7 +55,8 @@ export function onNodeHover(node) {
 export function cityHover(cx, cy) {
   const g = /** @type {any} */ (graph);
   if (!g.G || !g.V || !g.host) return;
-  const hit = cx === null || cy === null ? null : cityPick(cx, cy, false);
+  if (cx === null || cy === null) g.nameRead = null;
+  const hit = cx === null || cy === null ? null : cityTarget(cx, cy, false);
   const node = hit?.node || null, link = hit?.link || null;
   if (node !== g.hoverNode) onNodeHover(node);
   if (link !== g.hoverLink) onLinkHover(link);
@@ -137,7 +156,7 @@ export function activateNode(n, double, ev) {
 export function screenTarget(cx, cy, finger) {
   if (!graph.G || !graph.V || !graph.host) return null;
   if (rendered().city) {
-    const hit = cityPick(cx, cy, finger);
+    const hit = cityTarget(cx, cy, finger);
     // a line stands for its thread: a click opens its sheet, a double click the thread
     return hit?.node || (hit?.link && graph.nodes.get(hit.link.target.id)) || null;
   }
