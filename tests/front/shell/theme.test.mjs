@@ -323,6 +323,24 @@ cas('network-style.js: dynamic art direction (g, i, j only) and discarded tracks
   }
 });
 
+// the bottom of the Network scene (#2186): the time strip leaves the thread counter visible at
+// its right, and the message without WebGL reads title above text.
+cas('the counter has a bounded width that the time strip leaves free', () => {
+  const px = (rule) => Number(rule.exec(CSS)[1]);
+  const widest = px(/\.ov-stats \{[^}]*max-width: (\d+)px/);
+  const offset = px(/\.ov-stats \{[^}]*right: (\d+)px/);
+  // from 900 to 1279 px the strip stops at a fixed distance from the right
+  const kept = [...CSS.matchAll(/\.ov-timeline \{[^}]*?[\s;{]right: (\d+)px/g)].map((m) => Number(m[1]));
+  assert.equal(kept.length, 2);
+  for (const right of kept) assert.ok(right >= widest + offset, `${right}px for a counter of ${widest + offset}px`);
+  // from 1280 px it is centred, `calc(100% - N px)` wide: N/2 stays free on each side
+  assert.ok(px(/\.ov-timeline \{[^}]*width: min\(760px, calc\(100% - (\d+)px\)\)/) / 2 >= widest + offset);
+});
+
+cas('without WebGL the title sits above the text', () => {
+  assert.match(CSS, /\.no-webgl \{[^}]*flex-direction: column/);
+});
+
 const INDEX = readFileSync(STATIC + 'index.html', 'utf8');
 
 cas('the page shows its loading notice before any module runs', () => {
