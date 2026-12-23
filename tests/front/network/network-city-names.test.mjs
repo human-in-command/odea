@@ -2,7 +2,7 @@
 // close every session and the active threads, and always what the pointer picks.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CITY_CLOSE_PX, cityNamed, citySlot, headLevel, headNear, labelRankG5, platesLift } from '../../../web/js/network/network-labels-pure.js';
+import { CITY_CLOSE_PX, HEAD_PX, cityNamed, citySlot, headLevel, headNear, headScale, zoomedIn, TIE_PX, shiftInside, stepAside, tieOf, labelRankG5, platesLift } from '../../../web/js/network/network-labels-pure.js';
 
 const far = CITY_CLOSE_PX - 1;
 
@@ -53,4 +53,39 @@ test('the ornaments of a head come from close, leave a little further, and fade'
   assert.equal(headLevel(0.5, 1, 500), 1);
   assert.equal(headLevel(1, 0, 100), 0.5);
   assert.equal(headLevel(0.2, 0, 100), 0);
+});
+
+test('a head stays between its floor and its cap on screen', () => {
+  assert.equal(2 * headScale(2), HEAD_PX.min);
+  assert.equal(headScale(CITY_CLOSE_PX), 1);
+  assert.equal(60 * headScale(60), HEAD_PX.max);
+  assert.equal(headScale(60, Infinity), 1);
+  assert.ok(HEAD_PX.max > CITY_CLOSE_PX);
+});
+
+test('the framing itself is never close; one notch nearer is', () => {
+  assert.equal(zoomedIn(1000, 1000), false);
+  assert.equal(zoomedIn(1000, 900), false);
+  assert.equal(zoomedIn(1000, 800), true);
+  assert.equal(zoomedIn(undefined, 800), true);
+});
+
+test('a stem leaves the name on the side of its column, longer for a name a row higher', () => {
+  assert.deepEqual([0, 1, 2, 3].map((i) => tieOf(i, 20).side), ['down', 'left', 'right', 'up']);
+  assert.equal(tieOf(0, 20).length, TIE_PX);
+  assert.equal(tieOf(6, 20).length, TIE_PX + 22);
+});
+
+test('a label pushed out of the frame comes back against its edge', () => {
+  assert.deepEqual(shiftInside({ g: -10, d: 50, h2: 0, b: 20 }, 4, 200, 40, 300), { dx: 14, dy: 40 });
+  assert.deepEqual(shiftInside({ g: 180, d: 240, h2: 290, b: 310 }, 4, 200, 40, 300), { dx: -40, dy: -10 });
+});
+
+test('a label on a taken place steps under or over it', () => {
+  const box = { g: 0, d: 10, h2: 100, b: 120 };
+  assert.equal(stepAside(box, () => true).h2, 100);
+  assert.equal(stepAside(box, (q) => q.h2 !== 100).h2, 122);
+  assert.equal(stepAside(box, (q) => q.h2 < 100).h2, 78);
+  assert.equal(stepAside(box, () => false), box);
+  assert.equal(stepAside(box, (q) => q.g !== 0).g, 14);
 });

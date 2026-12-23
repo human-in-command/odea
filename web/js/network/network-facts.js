@@ -122,6 +122,7 @@ import { tn } from '../i18n/i18n-pure.js';
  * @property {FilterBar} filterBar the filter bar of the toolbar (network-toolbar.js; the element is network-filter.js's createFilterBar, of which the scene calls `update`)
  * @property {any} G the 3D renderer, a library object (network-init.js)
  * @property {any} V the three.js namespace the scene loads (network-init.js)
+ * @property {HTMLElement|null|undefined} host the scene element (network-init.js)
  */
 /**
  * The scene graph (`graph`, network-graph.js) as the Network view modules type it. The cast

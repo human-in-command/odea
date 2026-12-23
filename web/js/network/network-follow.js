@@ -11,7 +11,8 @@ import { $ } from '../core/core.js';
 import { PLATE_MIN_PX } from './network-g5-facts.js';
 import { currentZone } from './network-zone.js';
 import { sceneGraph } from './network-facts.js';
-import { platesLift } from './network-labels-pure.js';
+import { rendered } from './network-renders.js';
+import { platesLift, shiftInside } from './network-labels-pure.js';
 
 /** A screen rectangle: left `g`, right `d`, top `h2`, bottom `b`. @typedef {{ g: number, d: number, h2: number, b: number }} Rect */
 /** An island's ellipse on screen, for the labels. @typedef {{ repo: string, cx: number, cy: number, rx: number, ry: number }} Ellipse */
@@ -98,6 +99,17 @@ export function followIslands(cam, hPx, wL) {
     o.plaque.center.set(0.5, h > 0 ? -lift / h : 0);
     out.obstacles.push({ g: rect.g, d: rect.d, h2: rect.h2 - lift, b: rect.b - lift });
   });
+  // the tab of the sharing panel lies over the scene: no name goes under it
+  const frame = sceneGraph().host?.getBoundingClientRect();
+  const dock = document.querySelector('#view-reseau .ov-sharing-dock');
+  let rightEdge = wL;
+  if (frame && dock && !dock.closest('[hidden]')) {
+    const r = dock.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) {
+      out.obstacles.push({ g: r.left - frame.left, d: r.right - frame.left, h2: r.top - frame.top, b: r.bottom - frame.top });
+      rightEdge = r.left - frame.left;
+    }
+  }
   // Scale B2 team quarter badges so they stay readable from afar.
   for (const b of sceneGraph().b2Badges || []) {
     if (!b.sprite.visible) continue;
@@ -107,6 +119,10 @@ export function followIslands(cam, hPx, wL) {
     b.sprite.scale.set(b.w * k, b.h * k, 1);
     if (pb.z <= 1) {
       const hp = h0 * k, wp = hp * b.w / b.h;
+      // a team name keeps whole: pushed back inside the frame when it would leave it
+      const a = b.sprite.userData.quarter.aMid;
+      const { dx } = shiftInside({ g: pb.x - wp * (0.5 - 0.5 * Math.cos(a)), d: pb.x + wp * (0.5 + 0.5 * Math.cos(a)), h2: 0, b: 0 }, 4, rightEdge - 4, 0, 0);
+      b.sprite.center.x = 0.5 - 0.5 * Math.cos(a) - dx / wp;
       out.obstacles.push({ g: pb.x - wp * b.sprite.center.x, d: pb.x + wp * (1 - b.sprite.center.x), h2: pb.y - hp / 2, b: pb.y + hp / 2 });
     }
   }

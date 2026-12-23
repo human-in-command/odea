@@ -10,6 +10,7 @@ import { DA } from './network-style.js';
 import { getNetworkLayers, threadLiveliness } from './network-view-state.js';
 import { colorsHuman, colorsThread, paletteScene } from './network-palette.js';
 import { g5LinkOpacity, g5LinkWidth, livelinessState, strokeTint, threadLineKind } from './network-pure.js';
+import { rendered } from './network-renders.js';
 import { graph } from './network-graph.js';
 import { hasActiveSharing } from '../threads/share-pure.js';
 import { humanThread } from './network-forces.js';
@@ -54,6 +55,8 @@ export function linkMaterial(l) {
     if (!linked) { op *= 0.15; col = paletteScene().hors; }
     else { op = Math.min(1, op * 1.6); col = paletteScene().voisin; }
   }
+  // in the city a guest's line runs across the scene to nothing readable: faint until a hover
+  else if (rendered().city && !rendered().forest && (l.source?.invite || l.target?.invite)) op *= 0.2;
   if (l.__fondu !== undefined) op *= l.__fondu;   // a new line fades in
   if (l.__shown !== undefined) op *= l.__shown;   // the quick filter
   // the color and opacity of the line, read by the lines on the ground (`drawCityThreads`);

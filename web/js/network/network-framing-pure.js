@@ -12,7 +12,8 @@
 // label that would be read, each repository name) fills `CADRAGE.vise` of the useful zone
 // (the panel minus the bars on it) in its limiting dimension, and is centered on this zone.
 
-export const FRAMING = { vise: 0.88, passes: 10 };
+// `city`: the fill of the city, framed on its projects alone
+export const FRAMING = { vise: 0.88, city: 0.97, passes: 10 };
 
 /**
  * The on-screen box of the content: `elements` `[{x, y, r, w, h, etiquette, prioritaire,

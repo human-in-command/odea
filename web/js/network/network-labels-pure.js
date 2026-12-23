@@ -27,6 +27,34 @@ export const CITY_CLOSE_PX = 14;
 const CITY_FAR_PX = CITY_CLOSE_PX - 1.5;
 const HEAD_FADE_MS = 200;
 
+/** Coming closer than this share of the framed distance is one notch in: what is near then shows. */
+const ZOOM_NOTCH = 0.85;
+
+/**
+ * Whether the view was brought closer than its framing: the framing alone never counts as
+ * close, however few the sessions it holds.
+ *
+ * @param {number|undefined} framed distance the framing chose @param {number} distance now
+ */
+export function zoomedIn(framed, distance) {
+  return !framed || distance <= framed * ZOOM_NOTCH;
+}
+
+/** The head radius of a session on screen, in px: never under the first, never over the second. */
+export const HEAD_PX = { min: 5, max: 24 };
+
+/**
+ * What to multiply a head by so that it stays within `HEAD_PX` on screen: its badges and
+ * glow follow it, and hide neither columns nor names from close.
+ *
+ * @param {number} radius of the head on screen at its own size, in px
+ * @param {number} [max]
+ */
+export function headScale(radius, max = HEAD_PX.max) {
+  if (radius < HEAD_PX.min) return HEAD_PX.min / radius;
+  return radius > max ? max / radius : 1;
+}
+
 /**
  * Whether a column is seen from close, given whether it was.
  * @param {boolean} was @param {number} radius of its head on screen
@@ -76,6 +104,55 @@ export function platesLift(plates, gap = 2) {
     placed.push({ g: r.g, d: r.d, h2: r.h2 - lift, b: r.b - lift });
   }
   return lifts;
+}
+
+/** The stem that ties a name to its column, in px: the gap a session name keeps from its head. */
+export const TIE_PX = 12;
+
+/**
+ * The stem of a name placed in `slot` of the places around its column (above, right, left,
+ * below, upper right, upper left, a row higher): the side of the name it leaves from, and its
+ * length in px, to inside the head of `radius`; `height` is that of the name.
+ *
+ * @param {number} slot @param {number} height @param {number} [radius]
+ */
+export function tieOf(slot, height, radius = 0) {
+  const side = ['down', 'left', 'right', 'up', 'left', 'right', 'down'][slot];
+  const length = TIE_PX + Math.round(radius * 0.6);
+  return { side, length: slot === 6 ? length + height + 2 : length };
+}
+
+/**
+ * How far a box must move to stand within `left`..`right` and `top`..`bottom`.
+ *
+ * @param {{g: number, d: number, h2: number, b: number}} box
+ * @param {number} left @param {number} right @param {number} top @param {number} bottom
+ */
+export function shiftInside(box, left, right, top, bottom) {
+  return { dx: Math.max(left - box.g, 0) - Math.max(box.d - right, 0),
+    dy: Math.max(top - box.h2, 0) - Math.max(box.b - bottom, 0) };
+}
+
+/**
+ * The box itself when it is free, else the first free place under or over it, a height at a
+ * time, then beside it; unchanged when none is.
+ *
+ * @template {{g: number, d: number, h2: number, b: number}} T
+ * @param {T} box @param {(q: T) => boolean} free
+ * @returns {T}
+ */
+export function stepAside(box, free) {
+  const step = box.b - box.h2 + 2;
+  for (const k of [0, 1, -1, 2, -2, 3, -3]) {
+    const moved = { ...box, h2: box.h2 + k * step, b: box.b + k * step };
+    if (free(moved)) return moved;
+  }
+  const side = box.d - box.g + 4;
+  for (const k of [1, -1, 2, -2]) {
+    const moved = { ...box, g: box.g + k * side, d: box.d + k * side };
+    if (free(moved)) return moved;
+  }
+  return box;
 }
 
 /**

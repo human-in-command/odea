@@ -3,7 +3,8 @@
 
 /* the "Epure" rendering (the owner said the session outline highlights are
    nicer on the left): every session has its pill with an edge, round, on
-   the panel; the one that is working a clear outline and its halo. */
+   the panel; the one that is working a clear outline, without a halo: a
+   glow spreads over the columns and its neighbors. */
 .ov-grid .rendered-plain .glabel.agent.carte:not(.hovered) {
   display: inline-flex; align-items: center; padding: 1px 9px; border-radius: 99px;
   background: var(--panel); border-color: var(--edging); color: var(--text);
@@ -12,7 +13,7 @@
 .ov-grid .rendered-plain .glabel.agent.act-working,
 .ov-grid .rendered-plain .glabel.agent.carte.act-working:not(.hovered) {
   border-color: rgba(var(--live-rgb),.85);
-  box-shadow: 0 0 0 2px rgba(var(--live-rgb),.22), 0 0 14px -2px rgba(var(--live-rgb),.65);
+  box-shadow: 0 4px 14px -6px rgba(var(--shadow-rgb),.7);
 }
 .ov-grid .rendered-plain .glabel.agent { color: var(--text); }
 
@@ -21,9 +22,15 @@
    for its name, a session at rest keeps its % alone. Threads: the active
    one clear, the paused one smaller, the extinct one set back. */
 .ov-grid .rendered-plain .glabel.agent.carte:not(.hovered) { font-size: 13px; }
-.ov-grid .rendered-plain .glabel.agent.carte:not(.repos):not(.hovered) { font-size: 14px; padding: 2px 10px; }
 .ov-grid .rendered-plain .glabel.agent.carte:not(.repos):not(.hovered) .gl-name { font-weight: 650; }
-.ov-grid .rendered-plain .glabel.carte.repos:not(.hovered) { opacity: 1; background: rgba(var(--bg-rgb),.6); box-shadow: none; }
+.ov-grid .rendered-plain .glabel.carte.repos:not(.hovered) { opacity: 1; background: var(--panel); box-shadow: none; }
+/* the stem that ties a session name to its column, on the side the scene placed it */
+.ov-grid .glabel.agent[data-tie]:not(.hovered) { --tie: 12px; }
+.ov-grid .glabel.agent[data-tie]:not(.hovered)::after { content: ''; position: absolute; background: var(--muted); opacity: .7; }
+.ov-grid .glabel.agent[data-tie="down"]::after { left: 50%; top: 100%; width: 1px; height: var(--tie); }
+.ov-grid .glabel.agent[data-tie="up"]::after { left: 50%; bottom: 100%; width: 1px; height: var(--tie); }
+.ov-grid .glabel.agent[data-tie="left"]::after { right: 100%; top: 50%; width: var(--tie); height: 1px; }
+.ov-grid .glabel.agent[data-tie="right"]::after { left: 100%; top: 50%; width: var(--tie); height: 1px; }
 .glabel.carte .gl-pct { flex: none; font-weight: 600; color: var(--muted); white-space: nowrap; }
 .glabel.carte .gl-pct::before { content: '· '; }
 .glabel.carte.alone:not(.hovered) .gl-st, .glabel.carte.alone:not(.hovered) .gl-name, .glabel.carte.alone:not(.hovered) .gl-curve,

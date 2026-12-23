@@ -18,6 +18,7 @@ import { createWaves } from './network-waves.js';
 import { current } from '../shell/state.js';
 import { drawCityThreads } from './network-city-threads.js';
 import { dressHead } from './network-city-heads.js';
+import { HEAD_PX, headScale } from './network-labels-pure.js';
 import { sieveStreets } from './network-city-streets.js';
 import { drawColumnLots } from './network-city-batches.js';
 import { drawElectrons } from './network-electrons.js';
@@ -49,9 +50,10 @@ function stepAgents(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH) {
     pv.set(v.n.x, v.n.y, v.n.z);
     const dN = Math.max(1, pv.distanceTo(cam.position));
     const pxByUnite = hPx / (dN * tanH);
-    const kS = Math.max(1, 5 / (v.base * pxByUnite));       // node >= 5 px
-    v.sph.scale.setScalar(v.base * kS);
     const R = rendered();
+    // node >= 5 px everywhere; in the city, seen from close, it stops growing too
+    const kS = headScale(v.base * pxByUnite, R.city && !R.forest ? HEAD_PX.max : Infinity);
+    v.sph.scale.setScalar(v.base * kS);
     const headPx = v.base * kS * pxByUnite;   // the head, in px on screen
     if (R.forest) {
       // placed again only when the node moves or grows: the pointer finds a stem through it
