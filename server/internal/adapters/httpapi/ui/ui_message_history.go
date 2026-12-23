@@ -40,7 +40,8 @@ type historyThread struct {
 }
 
 // MessageHistoryResponse is the payload of GET /api/v3/ui/message-history, messages oldest
-// first. Truncated says older messages of the period were left out.
+// first. Truncated says older messages or less recently active threads of the period were
+// left out.
 type MessageHistoryResponse struct {
 	Since     string           `json:"since"`
 	Until     string           `json:"until"`
@@ -93,14 +94,13 @@ func (h *Handler) buildMessageHistory(ctx context.Context, actor domain.Actor, w
 	if err != nil {
 		return MessageHistoryResponse{}, err
 	}
-	spans, err := h.deps.UI.ListThreadSpans(ctx, actor.UserID, since, messageHistorySpans)
+	spans, err := h.deps.UI.ListThreadSpans(ctx, actor.UserID, since, messageHistorySpans+1)
 	if err != nil {
 		return MessageHistoryResponse{}, err
 	}
-	truncated := len(messages) > messageHistoryLimit
-	if truncated {
-		messages = messages[:messageHistoryLimit]
-	}
+	truncated := len(messages) > messageHistoryLimit || len(spans) > messageHistorySpans
+	messages = messages[:min(len(messages), messageHistoryLimit)]
+	spans = spans[:min(len(spans), messageHistorySpans)]
 	if contextMode != "" && contextMode != domain.SpaceKeyAll {
 		messages, spans = h.filterHistoryByContext(ctx, actor.UserID, messages, spans, contextMode)
 	}

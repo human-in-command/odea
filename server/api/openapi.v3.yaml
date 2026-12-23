@@ -46654,7 +46654,7 @@ components:
             - active
             - suspended
     UiMessageHistoryResponse:
-      description: MessageHistoryResponse is the payload of GET /api/v3/ui/message-history, messages oldest first. Truncated says older messages of the period were left out.
+      description: MessageHistoryResponse is the payload of GET /api/v3/ui/message-history, messages oldest first. Truncated says older messages or less recently active threads of the period were left out.
       type: object
       required:
         - messages
