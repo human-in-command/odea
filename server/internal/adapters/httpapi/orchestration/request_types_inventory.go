@@ -110,7 +110,8 @@ type connectorShape struct {
 }
 
 type machineShape struct {
-	_       struct{}      `api:"name=MachineDeclIn"`
-	Present capabilityMap `json:"present"`
-	Missing stringMap     `json:"missing"`
+	_            struct{}      `api:"name=MachineDeclIn"`
+	Present      capabilityMap `json:"present"`
+	Missing      stringMap     `json:"missing"`
+	MissingKinds stringMap     `json:"missing_kinds" api:"hidden"`
 }

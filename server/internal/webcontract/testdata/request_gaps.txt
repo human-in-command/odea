@@ -427,6 +427,7 @@ PUT /api/v3/connector/installations | capabilities | hidden
 PUT /api/v3/connector/installations | compat_status | hidden
 PUT /api/v3/connector/installations | mcp | hidden
 PUT /api/v3/connector/installations | missing_kinds | hidden
+PUT /api/v3/connector/installations | missing_kinds | hidden
 PUT /api/v3/connector/installations | parallel_accounts | hidden
 PUT /api/v3/connector/installations | provider | hidden
 PUT /api/v3/connector/installations | scopes | hidden

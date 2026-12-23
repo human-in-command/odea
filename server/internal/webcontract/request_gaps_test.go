@@ -67,6 +67,13 @@ func TestDeclaredShapesMatchTheTypesTheyMirror(t *testing.T) {
 	cases := []struct{ area, declared, path, mirrored string }{
 		{"content", "choiceBody", "/internal/domain", "DeckChoice"},
 		{"orchestration", "launchConsentShape", "/shared/apiv3", "LaunchConsent"},
+		{"orchestration", "capabilityShape", "/shared/apiv3", "PresentCapability"},
+		{"orchestration", "repositoryShape", "/shared/apiv3", "DeclaredRepository"},
+		{"orchestration", "modelShape", "/shared/apiv3", "DeclaredModel"},
+		{"orchestration", "staleShape", "/shared/apiv3", "DeclaredStaleFile"},
+		{"orchestration", "gapShape", "/shared/apiv3", "DeclaredGap"},
+		{"orchestration", "connectorShape", "/shared/apiv3", "DeclaredConnector"},
+		{"orchestration", "machineShape", "/shared/apiv3", "CapabilityBlock"},
 	}
 	keys := func(obj types.Object) []string {
 		var out []string
