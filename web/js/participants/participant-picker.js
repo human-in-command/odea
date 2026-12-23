@@ -137,9 +137,11 @@ function createPickerContext(opts, created, inTeam, lines, draft, teamNames, inT
     rereadOffers: async (/** @type {boolean} */ _force) => {},
     close: () => {},
   };
+  // The models come first: createLaunch(ctx) draws its model picker at construction, so
+  // `ctx.modelPicker` must already be on the context (#2108).
+  Object.assign(ctx, createModels(ctx));
   return Object.assign(
     ctx,
-    createModels(ctx),
     createCatalog(ctx),
     createLaunch(ctx),
     createFolderBrowser(ctx),
