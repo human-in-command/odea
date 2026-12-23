@@ -22,7 +22,9 @@ func (r *UIRepo) ListOverviewSessionWorkBuckets(ctx context.Context, sessionIDs 
 		SELECT am.session_id,
 		       COALESCE(m.owner_user_id, 0),
 		       LEAST($3::int - 1, GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (am.minute - $2::timestamptz)) / $4::double precision)::int)) AS bucket,
-		       SUM(am.working_seconds)::bigint
+		       SUM(am.working_seconds)::bigint,
+		       (ARRAY_AGG(am.prompt_tokens_per_call ORDER BY am.minute DESC) FILTER (WHERE am.prompt_tokens_per_call IS NOT NULL))[1],
+		       MAX(am.minute) FILTER (WHERE am.prompt_tokens_per_call IS NOT NULL)
 		FROM activity_minutes am
 		JOIN sessions s ON s.id = am.session_id
 		JOIN agents a ON a.id = s.agent_id
@@ -42,7 +44,7 @@ func (r *UIRepo) ListOverviewSessionWorkBuckets(ctx context.Context, sessionIDs 
 			b       uiports.UIOverviewSessionWorkBucket
 			seconds int64
 		)
-		if err := rows.Scan(&b.SessionID, &b.OwnerUserID, &b.Bucket, &seconds); err != nil {
+		if err := rows.Scan(&b.SessionID, &b.OwnerUserID, &b.Bucket, &seconds, &b.ContextTokens, &b.ContextAt); err != nil {
 			return nil, fmt.Errorf("scan overview session work bucket: %w", err)
 		}
 		b.WorkingSeconds = int(seconds)

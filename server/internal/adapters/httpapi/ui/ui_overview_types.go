@@ -75,6 +75,9 @@ type overviewThresholds struct {
 // for the first launcher among the listed sessions, alive or not. work_half_hours is the
 // working seconds of the whole chain per half hour, oldest first, ending with the half
 // hour of now; always present, zeros when idle.
+// context_half_hours holds, on the same half hours, the last prompt size measured, null
+// when none was; handoff_note_chars the length of a hibernated session's note. Both are
+// given for the viewer's own sessions only.
 type OverviewSession struct {
 	// unreadable keeps the Unreadable flag of the spaces for the space filter; not on the wire.
 	unreadable        bool
@@ -108,6 +111,8 @@ type OverviewSession struct {
 	LiveLauncherCode  *string                  `json:"live_launcher_code"`
 	LauncherCode      *string                  `json:"launcher_code"`
 	WorkHalfHours     []int                    `json:"work_half_hours"`
+	ContextHalfHours  []*int64                 `json:"context_half_hours"`
+	HandoffNoteChars  *int                     `json:"handoff_note_chars"`
 	DeliveryBlocked   *string                  `json:"delivery_blocked"`
 	Waiting           *bool                    `json:"waiting"`
 	StartedAt         string                   `json:"started_at"`

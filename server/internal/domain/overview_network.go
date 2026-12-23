@@ -45,6 +45,10 @@ type WorkBucket struct {
 	OwnerUserID int64
 	Bucket      int
 	Seconds     int
+	// ContextTokens is the last prompt size measured in the bucket, nil when none was,
+	// and ContextAt the minute it was measured in.
+	ContextTokens *int64
+	ContextAt     time.Time
 }
 
 // OwnedChainWorkSeries sums the work of a chain into one series of n buckets. bySession
@@ -64,6 +68,28 @@ func OwnedChainWorkSeries(n int, bySession map[int64][]WorkBucket, headOwner int
 			}
 			if w.Bucket >= 0 && w.Bucket < n {
 				out[w.Bucket] += w.Seconds
+			}
+		}
+	}
+	return out
+}
+
+// OwnedChainContextSeries gives, for each of n buckets, the last prompt size measured
+// by a session of the chain in it, nil when none was. The owner rule is that of
+// OwnedChainWorkSeries. The result is never nil.
+func OwnedChainContextSeries(n int, bySession map[int64][]WorkBucket, headOwner int64, members []int64) []*int64 {
+	if n < 0 {
+		n = 0
+	}
+	out := make([]*int64, n)
+	at := make([]time.Time, n)
+	for _, id := range members {
+		for _, w := range bySession[id] {
+			if w.OwnerUserID != headOwner || w.ContextTokens == nil || w.Bucket < 0 || w.Bucket >= n {
+				continue
+			}
+			if out[w.Bucket] == nil || w.ContextAt.After(at[w.Bucket]) {
+				out[w.Bucket], at[w.Bucket] = w.ContextTokens, w.ContextAt
 			}
 		}
 	}

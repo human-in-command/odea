@@ -56,6 +56,7 @@ type overviewSessRow struct {
 	hibernated                             bool
 	hibernatedAt                           *time.Time
 	spawnParentCode                        *string
+	handoffNoteChars                       *int
 }
 
 type overviewSessThCount struct {
