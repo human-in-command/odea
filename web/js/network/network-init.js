@@ -12,13 +12,13 @@ import { DA } from './network-style.js';
 import { G5 } from './network-g5-pure.js';
 import { G5_CAMERA } from './network-g5-facts.js';
 import { LINK_OP, forgetPalette, paletteScene } from './network-palette.js';
-import { activateNode, cityHover, onLinkClick, onLinkHover, onNodeHover, screenTarget } from './network-pointer.js';
+import { activateNode, cityHover, onLinkClick, screenTarget } from './network-pointer.js';
 import { adjustGleam, applyRendered, setScene, threeOf } from './network-render-switch.js';
 import { backgroundTexture } from './network-textures.js';
 import { buildGeometries } from './network-geometries.js';
 import { buildToolbar } from './network-toolbar.js';
 import { createSwipe, nextHostResize } from './network-pure.js';
-import { discardGlow, linkColor, linkMaterial, linkWidth, libraryDraws } from './network-links.js';
+import { linkColor, linkMaterial, linkWidth } from './network-links.js';
 import { disposeEditorialPbr, forgetMetalConfig } from './network-metal.js';
 import { finishG5 } from './network-g5.js';
 import { frameView } from './network-frame.js';
@@ -27,7 +27,7 @@ import { hideTip, placeTip } from './network-tips.js';
 import { installForces } from './network-force-fields.js';
 import { noWebglMessage } from './network-bundle.js';
 import { releaseArrival, verifyNew } from './network-arrival.js';
-import { rendered, renderedName } from './network-renders.js';
+import { renderedName } from './network-renders.js';
 import { startSceneLoop } from './network-loop.js';
 import { updateCaption } from './network-caption.js';
 import { nextTap, pressTap, releaseIsTap } from './network-tap-pure.js';
@@ -38,7 +38,7 @@ import { nextTap, pressTap, releaseIsTap } from './network-tap-pure.js';
  * @param {any} host
  */
 function createGraph(V, host) {
-  const G = V.ForceGraph3D({ controlType: rendered().g5 ? 'orbit' : 'trackball' })(host)
+  const G = V.ForceGraph3D({ controlType: 'orbit' })(host)
     .showNavInfo(false)
     .nodeLabel(() => '')   // homemade tooltip (the HTML of the role would not pass)
     .linkLabel(() => '')
@@ -74,15 +74,11 @@ function bindSceneCallbacks(G) {
     .linkWidth(linkWidth)
     .linkMaterial(linkMaterial)
     .linkOpacity(LINK_OP.vif)
-    // performance: curved vaults are drawn statically by `updateGlows` (zero 60 FPS rebuild in
-    // three-forcegraph).
-    .linkVisibility(libraryDraws)
+    // the lines are laid on the ground (`drawCityThreads`), not drawn by the library
+    .linkVisibility(false)
     .linkCurvature(0)
     // no more library particles (they only go from source to target, one ball of about 1 s
     // per message); electrons are drawn by the scene, both ways (`networkActivity`).
-    // the city picks on screen by its own order (`cityHover`)
-    .onNodeHover((n) => { if (!rendered().city) onNodeHover(n); })
-    .onLinkHover((l) => { if (!rendered().city) onLinkHover(l); })
     .onLinkClick(onLinkClick)
     // frame as soon as the simulation really stops (rather than at a fixed deadline, taken
     // before the cooldown ends): the opening framing then covered positions still moving,
@@ -141,11 +137,9 @@ function placeCamera(G) {
   // "Almost flat" view: frontal, slightly tilted (~16 degrees).
   // In G5: frontal, higher (28 degrees), long focal length: columns compare as on a model,
   // relief stays readable.
-  if (rendered().g5) {
-    G.camera().fov = G5_CAMERA.fov; G.camera().updateProjectionMatrix();
-    const el = G5_CAMERA.elevation * Math.PI / 180;
-    G.cameraPosition({ x: 0, y: Math.sin(el) * 1600, z: Math.cos(el) * 1600 }, { x: 0, y: 60, z: 0 }, 0);
-  } else G.cameraPosition({ x: 0, y: 140, z: 480 }, { x: 0, y: 0, z: 0 }, 0);
+  G.camera().fov = G5_CAMERA.fov; G.camera().updateProjectionMatrix();
+  const el = G5_CAMERA.elevation * Math.PI / 180;
+  G.cameraPosition({ x: 0, y: Math.sin(el) * 1600, z: Math.cos(el) * 1600 }, { x: 0, y: 60, z: 0 }, 0);
 }
 
 /**
@@ -158,9 +152,9 @@ function setupControls(G) {
   // Clamped angles: one passes neither above the graph nor below: the view stays readable,
   // one does not get lost. G5: turn freely around, from nearly vertical to ground level,
   // never below.
-  controls.minPolarAngle = rendered().g5 ? G5_CAMERA.polaireMin : 0.95;
-  controls.maxPolarAngle = rendered().g5 ? G5_CAMERA.polaireMax : 2.19;
-  if (rendered().g5) { controls.enableDamping = true; controls.dampingFactor = 0.12; }   // the orbit is damped
+  controls.minPolarAngle = G5_CAMERA.polaireMin;
+  controls.maxPolarAngle = G5_CAMERA.polaireMax;
+  controls.enableDamping = true; controls.dampingFactor = 0.12;   // the orbit is damped
   graph.interacting = false;
   controls.addEventListener('start', () => {
     graph.interacting = true;
@@ -188,7 +182,6 @@ function installThemeFollow() {
       graph.geo.socle.dispose();
       graph.geo.socle = new graph.V.THREE.PlaneGeometry(G5.rayonColonne * 2 * /** @type {any} */ (DA).socle, G5.rayonColonne * 2 * /** @type {any} */ (DA).socle).rotateX(-Math.PI / 2);
     }
-    if (graph.auras) { for (const o of graph.auras.values()) discardGlow(o); graph.auras.clear(); }
     if (graph.linkMats) { for (const m of graph.linkMats.values()) m.dispose(); graph.linkMats.clear(); }
     if (graph.depots && graph.G) {
       const sc = graph.G.scene();
@@ -202,7 +195,7 @@ function installThemeFollow() {
     graph.ilesSig = null;
     if (graph.G) {
       graph.G.backgroundColor(paletteScene().fond)
-        .linkVisibility(libraryDraws)
+        .linkVisibility(false)
         .linkCurvature(0);
     }
     applyRendered(renderedName());
@@ -248,7 +241,7 @@ function installTipFollow() {
   const wrap = $('#graph-wrap');
   const tip = $('#gtip');
   wrap.addEventListener('pointermove', (ev) => {
-    if (rendered().city && ev.pointerType === 'mouse' && !ev.buttons) cityHover(ev.clientX, ev.clientY);
+    if (ev.pointerType === 'mouse' && !ev.buttons) cityHover(ev.clientX, ev.clientY);
     if (tip.hidden) return;
     placeTip(ev.clientX, ev.clientY);
   });
@@ -256,7 +249,7 @@ function installTipFollow() {
   // stay invisible. Only the mouse removes it.
   wrap.addEventListener('pointerleave', (ev) => {
     if (ev.pointerType !== 'mouse') return;
-    if (rendered().city) cityHover(null, null);
+    cityHover(null, null);
     hideTip();
   });
 }
@@ -326,7 +319,7 @@ export function initGraph(replay) {
   installSwipeGuards(G, replay);
   placeCamera(G);
   // places are computed; a node is not moved by hand.
-  G.enableNodeDrag(!rendered().g5);
+  G.enableNodeDrag(false);
   graph.G = G;
 
   setupControls(G);

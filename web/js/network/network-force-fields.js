@@ -7,7 +7,6 @@
  */
 
 import { graph } from './network-graph.js';
-import { rendered } from './network-renders.js';
 
 /**
  * @typedef {((alpha?: number) => void) & { initialize?: (nodes: any[]) => void, nodes?: any[] }} D3Force
@@ -19,7 +18,6 @@ function g5Force() {
   // each node slides toward its layout place, by the clock (about half a second, whatever
   // the frame rate); `finishG5` places it exactly on stop.
   const g5 = /** @type {D3TimedForce} */ (() => {
-    if (!rendered().g5) return;
     const t = performance.now(), dt = Math.min(250, Math.max(0, t - (g5.t || t)));
     g5.t = t;
     const k = 1 - Math.exp(-dt / 180);

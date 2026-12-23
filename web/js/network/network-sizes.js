@@ -10,7 +10,6 @@
 import { G5 } from './network-g5-pure.js';
 import { graph } from './network-graph.js';
 import { relativeSize } from './network-pure.js';
-import { rendered } from './network-renders.js';
 
 const view = /** @type {import('./network-style-3d.js').SceneGraph} */ (/** @type {unknown} */ (graph));   // see `SceneGraph`
 
@@ -35,8 +34,7 @@ const view = /** @type {import('./network-style-3d.js').SceneGraph} */ (/** @typ
  */
 export function nodeRadius(n) {
   // the column head has a fixed size: height says context
-  if (rendered().g5) return G5.rayonColonne;
-  return 3 + 13 * part(volume(n, n.msgs));
+  return G5.rayonColonne;
 }
 
 /**

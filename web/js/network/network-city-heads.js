@@ -9,7 +9,6 @@
 
 import { headLevel, headNear, zoomedIn } from './network-labels-pure.js';
 import { graph } from './network-graph.js';
-import { rendered } from './network-renders.js';
 
 /** Whether the view is closer than its framing: heads and resting names show from there. */
 export function viewZoomedIn() {
@@ -45,7 +44,6 @@ function ornaments(v) {
  * @param {any} v @param {number} headPx its head, in px on screen @param {number} dt ms
  */
 export function dressHead(v, headPx, dt) {
-  if (!rendered().city) return;
   const g = /** @type {any} */ (graph);
   const picked = g.hoverNode === v.n || g.hlNode === v.n
     || (g.sheetSession != null && v.n.sess?.session_id === g.sheetSession);
