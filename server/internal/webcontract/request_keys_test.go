@@ -1,6 +1,7 @@
 package webcontract
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -99,5 +100,23 @@ func TestRequestBodyWrittenInPlaceHoldsItsNestedStructsInPlace(t *testing.T) {
 	out, err := rewriteRequests(t, mappedFixtureGo+nested, mappedFixtureSpec, scope)
 	if err != nil || !strings.Contains(string(out), "name:") || strings.Contains(string(out), "$ref") {
 		t.Fatalf("err = %v, document:\n%s", err, out)
+	}
+}
+
+func TestRequestGapOfANestedFieldIsNamedByItsPath(t *testing.T) {
+	nested := "}\ntype entry struct {\nName string `json:\"name\" api:\"hidden\"`\n}\n" +
+		"type listBody struct {\n_ struct{} `api:\"inline\"`\nOne entry `json:\"one\"`\nList []entry `json:\"list\"`\n" +
+		"Keyed map[string]entry `json:\"keyed\"`\n}\nvar _ = listBody{}\n"
+	pkg := fixture(t, requestSource(mappedFixtureGo+nested))
+	builder := newRequestBuilder(pkg)
+	builder.pattern = "PATCH /api/v3/things"
+	builder.body(builder.pattern, "/api/v3/things", builder.lookupType("listBody").Type())
+	want := []string{
+		"PATCH /api/v3/things | one.name | hidden",
+		"PATCH /api/v3/things | list[].name | hidden",
+		"PATCH /api/v3/things | keyed{}.name | hidden",
+	}
+	if !slices.Equal(builder.gaps, want) {
+		t.Errorf("gaps = %q, want %q", builder.gaps, want)
 	}
 }

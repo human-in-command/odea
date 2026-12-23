@@ -27,6 +27,8 @@ type requestBuilder struct {
 	comments *commentIndex
 	schemas  map[string]*yaml.Node
 	gaps     []string
+	// at is the path of the object being described, from the body down.
+	at string
 
 	// The route being described.
 	route   string
@@ -82,7 +84,7 @@ func isMarker(v *types.Var) bool {
 func (b *requestBuilder) body(route, path string, t types.Type) (required bool, schema *yaml.Node) {
 	b.route, b.ui = route, strings.HasPrefix(path, "/api/v3/ui/")
 	pattern, _, _ := strings.Cut(route, " (")
-	b.pattern = pattern
+	b.pattern, b.at = pattern, ""
 	st, ok := t.Underlying().(*types.Struct)
 	if !ok {
 		return false, b.fail("decodes into %s, which is not a struct", t)
@@ -195,7 +197,16 @@ func (b *requestBuilder) properties(st *types.Struct, props, required *[]*yaml.N
 
 // gap records a field on which the document and the server differ.
 func (b *requestBuilder) gap(field, mark string) {
-	b.gaps = append(b.gaps, b.pattern+" | "+field+" | "+mark)
+	b.gaps = append(b.gaps, b.pattern+" | "+strings.TrimPrefix(b.at+"."+field, ".")+" | "+mark)
+}
+
+// within describes what a field or an element holds: a gap found there is named
+// by its path, so that a row of the list points at one field.
+func (b *requestBuilder) within(step string, describe func()) {
+	outer := b.at
+	b.at += step
+	describe()
+	b.at = outer
 }
 
 func (b *requestBuilder) property(v *types.Var, name string, tag requestTag) *yaml.Node {
@@ -204,7 +215,13 @@ func (b *requestBuilder) property(v *types.Var, name string, tag requestTag) *ya
 	if p, ok := t.(*types.Pointer); ok {
 		t, nullable = types.Unalias(p.Elem()), true
 	}
-	value, declaredNull := b.value(name, t, tag)
+	var value *yaml.Node
+	var declaredNull bool
+	step := name
+	if b.at != "" {
+		step = "." + name
+	}
+	b.within(step, func() { value, declaredNull = b.value(name, t, tag) })
 	nullable = (nullable || declaredNull) && !tag.has("nonnull")
 	_, isRef := mapLookup(value, "$ref")
 	node := value

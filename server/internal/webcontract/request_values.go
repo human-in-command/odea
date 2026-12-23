@@ -81,13 +81,13 @@ func (b *requestBuilder) typeValue(field string, t types.Type, tag requestTag) (
 		if elem, ok := types.Unalias(x.Elem()).(*types.Basic); ok && elem.Kind() == types.Byte {
 			return mappingNode("type", strNode("string")), false
 		}
-		return mappingNode("items", b.items(field, x.Elem(), tag), "type", strNode("array")), false
+		return mappingNode("items", b.elements("[]", field, x.Elem(), tag), "type", strNode("array")), false
 	case *types.Array:
-		return mappingNode("items", b.items(field, x.Elem(), tag), "type", strNode("array")), false
+		return mappingNode("items", b.elements("[]", field, x.Elem(), tag), "type", strNode("array")), false
 	case *types.Map:
 		values := boolNode(true)
 		if !isFreeJSON(x.Elem()) {
-			values = b.items(field, x.Elem(), tag)
+			values = b.elements("{}", field, x.Elem(), tag)
 		}
 		return mappingNode("additionalProperties", values, "type", strNode("object")), false
 	case *types.Struct:
@@ -158,6 +158,12 @@ func (b *requestBuilder) basicValue(field string, x *types.Basic) *yaml.Node {
 		return mappingNode("type", strNode("number"))
 	}
 	return b.fail("%s: no JSON encoding for %s", field, x)
+}
+
+// elements is items, its gaps named as those of an element.
+func (b *requestBuilder) elements(mark, field string, elem types.Type, tag requestTag) (node *yaml.Node) {
+	b.within(mark, func() { node = b.items(field, elem, tag) })
+	return node
 }
 
 // items is the schema of an element of a list or a map.
