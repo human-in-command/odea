@@ -14,7 +14,18 @@ import { replaySlice } from './network-pure.js';
 import { graph } from './network-graph.js';
 
 /** The width of a stem, in city column widths: at rest, and what a full half hour adds. */
-const REST = 0.22, WORK = 1.3;
+const REST = 0.22, WORK = 0.9;
+
+/** The project colors of the stems, kept from one frame to the next. */
+const tints = new Map();
+
+/** The project color of a session, whatever its state. */
+function tint(/** @type {any} */ v) {
+  const name = String(v.sph.userData.col);
+  let color = tints.get(name);
+  if (!color) tints.set(name, color = v.colonne.material.color.clone().set(v.sph.userData.col));
+  return color;
+}
 
 /** What the stems were last drawn from. */
 let drawn = '';
@@ -33,8 +44,8 @@ export function forestCopies(columns, fresh) {
   const shown = [];
   for (const v of columns) {
     const sess = v.n.sess;
-    if (!sess || v.veiled || !v.grp.visible || !Number.isFinite(v.n.x)) continue;
-    const top = (v.n.y || 0) + v.colonne.position.y, color = v.colonne.material.color;
+    if (!sess || v.veiled || !Number.isFinite(v.n.x)) continue;
+    const top = (v.n.y || 0) + v.colonne.position.y, color = tint(v);
     const fade = shownOf(v.n.id) * (v.dim ? 0.25 : 1);
     const wide = CITY_WIDTHS[v.n.__rank || 0];
     key += `;${v.n.id},${v.n.x.toFixed(1)},${v.n.z.toFixed(1)},${top.toFixed(1)},${color.getHex()},${fade.toFixed(2)},${wide},${sess.work_half_hours}`;
@@ -45,9 +56,9 @@ export function forestCopies(columns, fresh) {
   const copies = [];
   for (const { v, sess, top, color, fade, wide } of shown) {
     for (const s of forestStem(sess.work_half_hours, Date.parse(sess.started_at), now, at)) {
-      const w = wide * (REST + WORK * s.share);
-      copies.push({ x: v.n.x, y: s.to * top, z: v.n.z, w, h: (s.to - s.from) * top, color,
-        opacity: (s.lit ? 0.85 : 0.22) * fade });
+      const width = (/** @type {number} */ share) => wide * (REST + WORK * Math.sqrt(share));
+      copies.push({ x: v.n.x, y: s.to * top, z: v.n.z, w: width(s.below), wTop: width(s.above),
+        h: (s.to - s.from) * top, color, opacity: (s.lit ? 0.85 : 0.5) * fade });
     }
   }
   return copies;

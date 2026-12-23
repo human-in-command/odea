@@ -10,6 +10,7 @@
 
 import { lotsOf, lotsSignature } from './network-city-batches-pure.js';
 import { forestCopies } from './network-forest.js';
+import { G5 } from './network-g5-measures-pure.js';
 import { graph } from './network-graph.js';
 import { rendered } from './network-renders.js';
 
@@ -100,8 +101,12 @@ export function drawColumnLots() {
   }
   const stems = forest ? forestCopies(columns, !g.columnLots.has('stems')) : [];
   if (stems) {
-    draw(g, V, scene, 'stems', g.geo.colonne, stems, { textured: true,
-      object: (/** @type {any} */ buffer, /** @type {any} */ look) => new V.THREE.Mesh(buffer, new V.THREE.MeshBasicMaterial({ ...look, map })) });
+    // open and untextured: the column's gradient would ring every segment
+    if (!g.geo.stem) {
+      g.geo.stem = new V.THREE.CylinderGeometry(G5.rayonColonne, G5.rayonColonne, 1, 6, 1, true).translate(0, -0.5, 0);
+    }
+    draw(g, V, scene, 'stems', g.geo.stem, stems, { textured: false,
+      object: (/** @type {any} */ buffer, /** @type {any} */ look) => new V.THREE.Mesh(buffer, new V.THREE.MeshBasicMaterial(look)) });
   }
   draw(g, V, scene, 'shafts', g.geo.colonne, shafts, { textured: true,
     object: (/** @type {any} */ buffer, /** @type {any} */ look) => new V.THREE.Mesh(buffer, new V.THREE.MeshBasicMaterial({ ...look, map })) });

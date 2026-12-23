@@ -11,7 +11,9 @@
 const STEP = 0.02;
 
 /**
- * @typedef {{x: number, y: number, z: number, w: number, h: number,
+ * `wTop`, when given, is the width at the top of the shape, `w` being then the one at its
+ * bottom; the shape runs from 0 down to -1.
+ * @typedef {{x: number, y: number, z: number, w: number, wTop?: number, h: number,
  *   color: {r: number, g: number, b: number}, opacity: number}} Copy
  * @typedef {{opacity: number, position: Float32Array, color: Float32Array,
  *   uv: Float32Array|null}} Lot
@@ -27,7 +29,7 @@ const level = (c) => Math.round(Math.max(0, Math.min(1, c.opacity)) / STEP);
 export function lotsSignature(copies) {
   let out = '';
   for (const c of copies) {
-    out += `${c.x.toFixed(1)},${c.y.toFixed(1)},${c.z.toFixed(1)},${c.w},${c.h.toFixed(1)},`
+    out += `${c.x.toFixed(1)},${c.y.toFixed(1)},${c.z.toFixed(1)},${c.w},${c.wTop},${c.h.toFixed(1)},`
       + `${c.color.r.toFixed(3)},${c.color.g.toFixed(3)},${c.color.b.toFixed(3)},${level(c)};`;
   }
   return out;
@@ -56,9 +58,10 @@ export function lotsOf(shape, uv, copies) {
     list.forEach((c, k) => {
       const at = k * shape.length;
       for (let i = 0; i < shape.length; i += 3) {
-        position[at + i] = c.x + shape[i] * c.w;
+        const w = c.wTop === undefined ? c.w : c.wTop + (c.wTop - c.w) * shape[i + 1];
+        position[at + i] = c.x + shape[i] * w;
         position[at + i + 1] = c.y + shape[i + 1] * c.h;
-        position[at + i + 2] = c.z + shape[i + 2] * c.w;
+        position[at + i + 2] = c.z + shape[i + 2] * w;
         color[at + i] = c.color.r; color[at + i + 1] = c.color.g; color[at + i + 2] = c.color.b;
       }
       if (coords && uv) coords.set(uv, k * uv.length);

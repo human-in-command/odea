@@ -62,6 +62,12 @@ function stepAgents(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH) {
     v.jobDeFond = backgroundJob(v.n.sess) !== null;
     R.peindreSession(v, sessionSceneState(v.n), t);
     setColumn(v);   // the shaft follows the head
+    if (R.forest) {
+      // the forest shows a stem and a name: nothing of the session's own objects is drawn
+      v.grp.visible = false;
+      labelSet(v.n.id, pv, cam, camDir, headPx * LABEL_K, hPx, wL, viewTag(v.n.id, hover), dN, pending);
+      continue;
+    }
     if (R.anime && !REDUCED) R.anime(v, 'agent', t, dt);
     melt(v, t);
     dressHead(v, headPx, dt);

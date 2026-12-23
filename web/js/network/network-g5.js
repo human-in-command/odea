@@ -11,6 +11,7 @@ import { DA } from './network-style.js';
 import { THREAD_LIFT } from './network-city-threads-pure.js';
 import { cityBases, cityStreets } from './network-city-streets-pure.js';
 import { drawStreets } from './network-city-streets.js';
+import { FOREST_HEIGHT } from './network-forest-pure.js';
 import { G5_CAMERA, GLIDE_STEP_MS, pctOf, repoG5 } from './network-g5-facts.js';
 import { CITY_HEIGHT, CITY_WIDTHS, cityWorkShare } from './network-city-places-pure.js';
 import { GLIDE, columnHead, layoutG5 } from './network-g5-pure.js';
@@ -119,7 +120,7 @@ export function setG5() {
   const memory = inReplay ? null : graph.g5Memory;
   // the clock drives the glides; a replayed slice is always drawn afresh
   const now = Date.now(), glideMs = REDUCED ? 0 : GLIDE.ms;
-  const lay = (from, at, tighten = false) => onTheGround(city, layoutG5(entry, /** @type {any} */ ({ elevation: G5_CAMERA.elevation, memoire: from, now: at, glideMs, tighten, city, ...(city ? { hauteurMax: CITY_HEIGHT } : {}) })));
+  const lay = (from, at, tighten = false) => onTheGround(city, layoutG5(entry, /** @type {any} */ ({ elevation: G5_CAMERA.elevation, memoire: from, now: at, glideMs, tighten, city, ...(city ? { hauteurMax: rendered().forest ? FOREST_HEIGHT : CITY_HEIGHT } : {}) })));
   const d = lay(memory, inReplay ? undefined : now, !!graph.layersChanged);
   if (!inReplay) graph.g5Memory = d.memoire;
   scheduleGlide(d.gliding);
@@ -143,8 +144,9 @@ export function setG5() {
   graph.g5 = d;
   updateIslands();
   const centers = new Map(d.iles.map((i) => [i.repo, i]));
-  drawStreets(city ? cityStreets(entry.sessions, d.sessions, centers) : [],
-    (seen) => (city ? cityBases(entry.sessions, d.sessions, seen) : []));
+  const streets = city && !rendered().forest;   // the forest has branches, not streets
+  drawStreets(streets ? cityStreets(entry.sessions, d.sessions, centers) : [],
+    (seen) => (streets ? cityBases(entry.sessions, d.sessions, seen) : []));
   // New data already restart the engine; otherwise the restart waits for the library to have
   // set up its simulation (restarting before made the frame fail).
   if (moves && !graph.donneesNeuves) {
@@ -156,6 +158,12 @@ export function setG5() {
     if (!d.gliding) frameOn(d, REDUCED ? 0 : 400);
     else frameOn(lay(d.memoire, now + GLIDE.ms), GLIDE.ms);
   }
+}
+
+/** Frames the current layout, where its nodes are going. */
+export function frameLayout(/** @type {number} */ ms) {
+  const g = /** @type {any} */ (graph);
+  if (g.g5) frameOn(g.g5, ms);
 }
 
 /** Lays out again on its own while something glides. */

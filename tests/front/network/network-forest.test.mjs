@@ -33,3 +33,15 @@ test('a replayed instant goes to the top and the hours slide down', () => {
   assert.deepEqual(forestStem([0, 0], now, at, at - 2 * half), []);
   assert.deepEqual(forestStem([], NaN, at), []);
 });
+
+test('a stem shows the last eight hours of a longer period', () => {
+  const day = Array(48).fill(0);
+  day[0] = 1800;
+  assert.ok(forestStem(day, NaN, at).every((s) => !s.lit), 'work older than eight hours is under the ground');
+});
+
+test('neighbor segments share their width where they meet', () => {
+  const stem = forestStem([0, 900, 1800, 0], NaN, at);
+  for (let i = 1; i < stem.length; i++) assert.equal(stem[i].below, stem[i - 1].above);
+});
+

@@ -15,7 +15,8 @@ import { releaseIslets, setIslets } from './network-islets.js';
 import { rendered, selectRendered } from './network-renders.js';
 import { resumeScene } from './network-bundle.js';
 import { sessionSceneState } from './network-session-state.js';
-import { setColumn, setG5 } from './network-g5.js';
+import { frameLayout, setColumn, setG5 } from './network-g5.js';
+import { setCityTexts } from './network-timeline.js';
 import { syncEditorialPbr } from './network-metal.js';
 
 /**
@@ -23,7 +24,9 @@ import { syncEditorialPbr } from './network-metal.js';
  * library calls `threeOf` again); positions, forces and camera do not move.
  */
 export function applyRendered(name) {
+  const tall = !!rendered().forest;
   if (!selectRendered(name)) return;
+  setCityTexts(!!rendered().city);
   pinHuman();
   if (!graph.G) return;
   adjustGleam(setScene(graph.G, graph.V));
@@ -51,6 +54,8 @@ export function applyRendered(name) {
     setColumn(v);
   }
   updateGlows();
+  // the forest is far taller than the other views: frame once on the way in and out
+  if (tall !== !!rendered().forest) frameLayout(400);
   resumeScene();
 }
 

@@ -63,6 +63,12 @@ export function applySieve(t) {
     const born = [...graph.nodes.values()].filter((/** @type {any} */ n) => !n.sess?.__then?.unborn);
     if (born.length < graph.nodes.size) sieve.kept = /** @type {any} */ (new Set(born.map((/** @type {any} */ n) => n.id)));
   }
+  // the forest has no thread on the ground yet: threads and their lines leave the view
+  if (rendered().forest) {
+    sieve.kept = /** @type {any} */ (new Set([...graph.nodes.values()]
+      .filter((/** @type {any} */ n) => !n.fil && (!sieve.kept || /** @type {any} */ (sieve.kept).has(n.id)))
+      .map((/** @type {any} */ n) => n.id)));
+  }
   const decksSig = decks ? [...decks].sort().join('|') : 'all';
   if (decksSig !== sieve.decksSig) { sieve.decksSig = decksSig; sieve.decks = decks; updateIslands(); }
   if (!sieve.kept && !sieve.shown.size && !sieve.veiling) return;
