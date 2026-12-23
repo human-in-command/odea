@@ -48,9 +48,9 @@ const WITHDRAW_REFUSALS = {
  * The human message of a removal refusal (`error` of the server). An unknown code has its
  * own sentence, distinct from the four expected refusals.
  */
-/** @param {string} code @returns {string} */
+/** @param {string|undefined} code @returns {string} */
 export function refusalLabel(code) {
-  return tp(WITHDRAW_REFUSALS[code] || 'machines.retire_refus_other');
+  return tp((code && WITHDRAW_REFUSALS[code]) || 'machines.retire_refus_other');
 }
 
 /** The line after a successful removal: "nomade removed · 2 sessions ended". */
@@ -66,9 +66,11 @@ export function withdrawalSummary(machineName, sessions) {
  * Returns `[]` for operators or already-merged machines.
  */
 /**
- * @param {MachineRecord | null | undefined} source
- * @param {MachineRecord[] | null | undefined} activeMachines
- * @returns {MachineRecord[]}
+ * @template {{id: number, name: string, kind?: string, merged_into?: string|null, retired_at?: string|null,
+ *   is_operator?: boolean, mine?: boolean}} M
+ * @param {M | null | undefined} source
+ * @param {M[] | null | undefined} activeMachines
+ * @returns {M[]}
  */
 export function mergeCandidates(source, activeMachines) {
   if (!source || source.is_operator || source.merged_into || source.mine === false) return [];

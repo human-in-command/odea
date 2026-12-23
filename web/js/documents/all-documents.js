@@ -120,7 +120,7 @@ export function mount(root, { lire: read, envoyer: send, surComptes: onAccounts,
   }
 
   function drawChips() {
-    const list = VIEWS.map((v) => [v.cle, t('docs.vue_' + v.cle) || v.libelle, viewCount(accounts, v.cle)]);
+    const list = /** @type {[string, string, string?][]} */ (VIEWS.map((v) => [v.cle, t('docs.vue_' + v.cle) || v.libelle, viewCount(accounts, v.cle)]));
     redraw(chips, JSON.stringify([e.vue, list]), () => [
       choiceChips(list, e.vue, (vue) => choose({ ...e, vue }), tp('dt.aria_tabs'))]);
     // On a phone the chips scroll: the chosen one stays in sight.

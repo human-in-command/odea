@@ -53,7 +53,7 @@ import './machines-inventory-types.js';
  * A project, as far as its context label reads it.
  * @typedef {object} ProjectIn
  * @property {string[] | null} [spaces]
- * @property {string[] | null} [all_spaces]
+ * @property {boolean | null} [all_spaces]
  * @property {string | number} [id]
  */
 /**

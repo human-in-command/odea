@@ -25,6 +25,7 @@
 
 import { currentAppLanguage } from '../i18n/i18n-pure.js';
 
+/** @type {Record<string, Record<string, string>>} */
 const LABELS = {
   en: {
     'cmd.title': 'Agent commands',
@@ -119,57 +120,76 @@ export function commandsT(key, vars) {
 // -- strict allowlist ------------------------------------------------------------------------
 
 const SLUG = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+
+/** Untrusted input: a record whose fields are read one by one, never trusted. @typedef {Record<string, unknown>} Loose */
+
+/** @param {unknown} v @returns {Loose} */
+const rec = (v) => (v && typeof v === 'object' ? /** @type {Loose} */ (v) : {});
+/** @param {unknown} v @returns {unknown[]} */
 const list = (v) => (Array.isArray(v) ? v : []);
+/** @param {unknown} v @returns {string} */
 const slug = (v) => (typeof v === 'string' && SLUG.test(v) ? v : '');
 
+/** @param {unknown} v @returns {number} */
 function count(v) {
   const n = Number(v);
   return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
 }
 
+/** @param {unknown} raw @returns {{uses: number, refused: number, errors: number}} */
 function totals(raw) {
-  const uses = count(raw && raw.uses);
+  const r = rec(raw);
+  const uses = count(r.uses);
   return {
     uses,
-    refused: Math.min(count(raw && raw.refused), uses),
-    errors: Math.min(count(raw && raw.errors), uses),
+    refused: Math.min(count(r.refused), uses),
+    errors: Math.min(count(r.errors), uses),
   };
 }
 
+/** @param {unknown} raw @param {number} days @returns {SanitizedCommandWindow} */
 function sanitizeWindow(raw, days) {
-  const w = raw && typeof raw === 'object' ? raw : {};
+  const w = rec(raw);
   return {
     days,
-    by_command: list(w.by_command).map((c) => ({
-      command: slug(c && c.command),
-      ...totals(c),
-      top_error: slug((list(c && c.top_errors)[0] || {}).error),
-      usage_reasons: list(c && c.usage_reasons).map((r) => ({
-        reason: slug(r && r.reason),
-        name: slug(r && r.name),
-        uses: count(r && r.uses),
-      })).filter((r) => r.reason && r.uses),
-      p50_ms: count(c && c.p50_ms),
-      p95_ms: count(c && c.p95_ms),
-    })).filter((c) => c.command && c.uses),
-    by_agent: list(w.by_agent).map((a) => ({
-      agent_id: count(a && a.agent_id),
-      handle: String((a && a.agent_handle) || '').trim(),
-      ...totals(a),
-    })).filter((a) => a.handle && a.uses),
+    by_command: list(w.by_command).map((c) => {
+      const r = rec(c);
+      const first = rec(list(r.top_errors)[0]);
+      return {
+        command: slug(r.command),
+        ...totals(r),
+        top_error: slug(first.error),
+        usage_reasons: list(r.usage_reasons).map((u) => {
+          const x = rec(u);
+          return { reason: slug(x.reason), name: slug(x.name), uses: count(x.uses) };
+        }).filter((x) => x.reason && x.uses),
+        p50_ms: count(r.p50_ms),
+        p95_ms: count(r.p95_ms),
+      };
+    }).filter((c) => c.command && c.uses),
+    by_agent: list(w.by_agent).map((a) => {
+      const r = rec(a);
+      return {
+        agent_id: count(r.agent_id),
+        handle: String(r.agent_handle || '').trim(),
+        ...totals(r),
+      };
+    }).filter((a) => a.handle && a.uses),
   };
 }
 
 /** The `commands` block, reduced to what the card shows; null when absent. */
-/** @param {object|null} payload @returns {{window_7d: SanitizedCommandWindow, window_30d: SanitizedCommandWindow}|null} */
+/** @param {unknown} payload @returns {{window_7d: SanitizedCommandWindow, window_30d: SanitizedCommandWindow}|null} */
 export function sanitizeCommandUsage(payload) {
-  const src = payload && payload.commands;
+  const src = rec(payload).commands;
   if (!src || typeof src !== 'object') return null;
-  return { window_7d: sanitizeWindow(src.window_7d, 7), window_30d: sanitizeWindow(src.window_30d, 30) };
+  const s = rec(src);
+  return { window_7d: sanitizeWindow(s.window_7d, 7), window_30d: sanitizeWindow(s.window_30d, 30) };
 }
 
 // -- view model ------------------------------------------------------------------------------
 
+/** @param {number} n @returns {string} */
 const decimal = (n) => {
   const txt = n < 10 ? String(Math.round(n * 10) / 10) : String(Math.round(n));
   return currentAppLanguage() === 'en' ? txt : txt.replace('.', ',');
@@ -228,6 +248,7 @@ function reasonLines(rows) {
     });
 }
 
+/** @param {{uses: number, errors: number, refused: number}} x */
 const shown = (x) => ({
   uses: x.uses,
   refused: x.refused,
@@ -235,20 +256,59 @@ const shown = (x) => ({
   tone: failureTone(x.errors, x.uses),
 });
 
+/**
+ * One command row of the card.
+ * @typedef {object} CardCommand
+ * @property {string} command
+ * @property {number} uses
+ * @property {number} refused
+ * @property {string} failures
+ * @property {string} tone
+ * @property {string} error
+ * @property {Array.<{label: string, uses: number, names: string}>} reasons
+ * @property {string} p50
+ * @property {string} p95
+ */
+
+/**
+ * One agent row of the card.
+ * @typedef {object} CardAgent
+ * @property {string} handle
+ * @property {number} uses
+ * @property {number} refused
+ * @property {string} failures
+ * @property {string} tone
+ */
+
+/**
+ * What the card draws for one window.
+ * @typedef {object} CommandsCardModel
+ * @property {boolean} available
+ * @property {boolean} empty
+ * @property {number} days
+ * @property {CardCommand[]} commands
+ * @property {number} extraCommands
+ * @property {CardAgent[]} active
+ * @property {CardAgent[]} failing
+ */
+
+/** @param {{uses: number}} a @param {{uses: number}} b @returns {number} */
+const byUses = (a, b) => b.uses - a.uses;
+
 /** What the card draws, for the window '7d' or '30d'. */
-/** @param {{window_7d: SanitizedCommandWindow, window_30d: SanitizedCommandWindow}|null} sanitized @param {string} [windowKey] @param {{maxCommands?: number, maxAgents?: number}} [opts] @returns {object} */
+/** @param {{window_7d: SanitizedCommandWindow, window_30d: SanitizedCommandWindow}|null} sanitized @param {string} [windowKey] @param {{maxCommands?: number, maxAgents?: number}} [opts] @returns {CommandsCardModel} */
 export function buildCommandsCardModel(sanitized, windowKey = '7d', { maxCommands = 15, maxAgents = 5 } = {}) {
   const key = windowKey === '30d' ? '30d' : '7d';
-  const win = sanitized && sanitized['window_' + key];
+  const win = sanitized && (key === '30d' ? sanitized.window_30d : sanitized.window_7d);
   if (!win) {
     return { available: false, empty: true, days: key === '30d' ? 30 : 7,
       commands: [], extraCommands: 0, active: [], failing: [] };
   }
-  const byUses = (a, b) => b.uses - a.uses;
   const commands = [...win.by_command].sort((a, b) => byUses(a, b) || a.command.localeCompare(b.command));
   const agents = [...win.by_agent].sort((a, b) => byUses(a, b) || a.handle.localeCompare(b.handle));
   const failing = agents.filter((a) => a.errors && a.uses >= MIN_USES_FOR_RATE)
     .sort((a, b) => (b.errors / b.uses) - (a.errors / a.uses) || byUses(a, b));
+  /** @param {{handle: string, uses: number, errors: number, refused: number}} a */
   const line = (a) => ({ handle: a.handle, ...shown(a) });
   return {
     available: true,

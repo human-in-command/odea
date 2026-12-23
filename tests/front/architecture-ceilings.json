@@ -23,9 +23,6 @@
     "projects/repositories-cards.js": 308,
     "projects/repositories-catalog.js": 392,
     "projects/repositories-forms.js": 369,
-    "projects/repositories-governance.js": 278,
-    "shell/app-auth.js": 244,
-    "shell/app-chrome.js": 193,
-    "wakeups/wakeups-ui.js": 353
+    "projects/repositories-governance.js": 278
   }
 }

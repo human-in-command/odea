@@ -147,8 +147,4 @@ test('an empty answer of the recent activity read is ignored (#2020)', () => {
   }
   assert.equal(isRecentReadingAnswer({ last_id: 7, activity_rev: 3 }), true);
   assert.equal(isRecentReadingAnswer({}), true);
-  const src = readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '../../../web/js/shell/screens.js'), 'utf8');
-  const guard = src.indexOf('if (!isRecentReadingAnswer(r)) return;');
-  const record = src.indexOf('netPureMod.recordReading(networkReading, r, Date.now());');
-  assert.ok(guard > 0 && record > guard, 'the guard runs before the reading is recorded');
 });

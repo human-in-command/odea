@@ -166,12 +166,49 @@ const LABELS = {
   },
 };
 
+/**
+ * The overview as the console reads it, after the allowlist (`sanitizeOverview`).
+ * @typedef {object} AdmSystem
+ * @property {string|null} [version]
+ * @property {string|null} [commit]
+ * @property {boolean|null} [db_ok]
+ * @property {number} [active_sessions]
+ * @property {number} [active_machines]
+ * @property {number} [pending_enrollments]
+ * @property {string[]|null} [unknown_migrations]
+ *
+ * @typedef {object} AdmUser
+ * @property {number} id
+ * @property {string|null} [login]
+ * @property {string|null} [display_name]
+ * @property {boolean} [platform_admin]
+ * @property {string} [state]
+ * @property {string|null} [created_at]
+ * @property {number} [machine_count]
+ * @property {number} [session_count]
+ *
+ * @typedef {object} AdmOrg
+ * @property {number} id
+ * @property {string|null} [name]
+ * @property {number} [member_count]
+ * @property {number} [team_count]
+ *
+ * @typedef {object} AdmMachine
+ * @property {string} name
+ * @property {string|null} [owner_login]
+ * @property {string|null} [owner_name]
+ * @property {boolean} [online]
+ * @property {boolean} [retired]
+ * @property {string|null} [last_seen_at]
+ */
+
 /** The active language of the interface ('en' | 'fr'; 'fr' before i18n.js runs). */
 function admLang() {
   return currentAppLanguage() === 'en' ? 'en' : 'fr';
 }
 
 /** A label of the console, in the active language, with `{var}` interpolation. */
+/** @param {string} key @param {Record<string, string|number>|null} [vars] @returns {string} */
 export function admT(key, vars) {
   let txt = (LABELS[admLang()] && LABELS[admLang()][key]) ?? LABELS.fr[key] ?? key;
   if (vars) {
@@ -190,6 +227,7 @@ export const VIEW_MODE_KEY = 'odea.admin_view_mode';
  * single Options entry remains, to come back). Never throws, whatever the
  * storage says.
  */
+/** @param {AdmStorage|null|undefined} storage @returns {'admin'|'standard'} */
 export function readViewMode(storage) {
   try {
     const v = storage && storage.getItem(VIEW_MODE_KEY);
@@ -200,9 +238,11 @@ export function readViewMode(storage) {
 }
 
 /** Persists the view mode; false when the storage refuses (private mode…). */
+/** @param {AdmStorage|null} storage @param {unknown} mode @returns {boolean} */
 export function writeViewMode(storage, mode) {
   const v = mode === 'standard' ? 'standard' : 'admin';
   try {
+    if (!storage) return false;
     if (v === 'admin') storage.removeItem(VIEW_MODE_KEY);
     else storage.setItem(VIEW_MODE_KEY, v);
     return true;
@@ -217,6 +257,7 @@ export function writeViewMode(storage, mode) {
  * `adminTab` shows the Admin tab, `reentry` keeps the Options entry that leads
  * back to /admin, and `consoleAllowed` says whether /admin may render at all.
  */
+/** @param {AdminSession|null|undefined} session @param {AdmStorage|null|undefined} storage */
 export function adminViewState(session, storage) {
   const admin = !!session && session.platform_admin === true;
   const mode = readViewMode(storage);
@@ -236,10 +277,11 @@ export function adminViewState(session, storage) {
  * 'warn', 'bad' or '' for a plain counter). `system` is the overview `system`
  * object after `sanitizeOverview`; missing fields become neutral dashes.
  */
+/** @param {AdmSystem|null|undefined} system @returns {{key: string, label: string, value: string, tone: string}[]} */
 export function healthCards(system) {
   const s = system || {};
-  /** @type {(v: number) => number} */
-  const num = (v) => (Number.isFinite(v) ? v : 0);
+  /** @type {(v: number|undefined) => number} */
+  const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
   const unknown = s.unknown_migrations || [];
   const schema = unknown.length ? [{
     key: 'schema',
@@ -284,11 +326,13 @@ export function healthCards(system) {
 
 // -- users & machines: filter, sort ----------------------------------------------------------
 
+/** @param {unknown} v @returns {string} */
 function normText(v) {
   return String(v == null ? '' : v).toLowerCase().trim();
 }
 
 /** True when one of the fields matches every word of the query. */
+/** @param {string} query @param {unknown[]} fields @returns {boolean} */
 function matches(query, fields) {
   const words = normText(query).split(/\s+/).filter(Boolean);
   if (!words.length) return true;
@@ -301,8 +345,10 @@ function matches(query, fields) {
  * and sorted: 'created' (oldest first, the serving order), 'login',
  * 'machines' (most machines first), 'sessions' (most open sessions first).
  */
+/** @param {AdmUser[]|null|undefined} users @param {{query?: string, sort?: string}} [opts] @returns {AdmUser[]} */
 export function filterUsers(users, { query = '', sort = 'created' } = {}) {
   const list = (users || []).filter((u) => matches(query, [u.login, u.display_name]));
+  /** @type {Record<string, (a: AdmUser, b: AdmUser) => number>} */
   const by = {
     login: (a, b) => normText(a.login).localeCompare(normText(b.login)) || a.id - b.id,
     machines: (a, b) => (b.machine_count || 0) - (a.machine_count || 0) || a.id - b.id,
@@ -317,6 +363,7 @@ export function filterUsers(users, { query = '', sort = 'created' } = {}) {
  * state ('all' | 'online' | 'retired'), active machines first, then by owner
  * and name — the serving order.
  */
+/** @param {AdmMachine[]|null|undefined} machines @param {{query?: string, filter?: string}} [opts] @returns {AdmMachine[]} */
 export function filterMachines(machines, { query = '', filter = 'all' } = {}) {
   return (machines || []).filter((m) => {
     if (filter === 'online' && !m.online) return false;
@@ -335,10 +382,13 @@ const ORG_FIELDS = ['id', 'name', 'member_count', 'team_count'];
 const MACHINE_FIELDS = ['name', 'owner_login', 'owner_name', 'online', 'retired',
   'last_seen_at'];
 
+/** The allowlisted fields of a record, the others dropped. @param {unknown} src @param {string[]} fields @returns {Record<string, unknown>} */
 function pick(src, fields) {
+  /** @type {Record<string, unknown>} */
   const out = {};
   if (!src || typeof src !== 'object') return out;
-  for (const f of fields) if (src[f] !== undefined) out[f] = src[f];
+  const rec = /** @type {Record<string, unknown>} */ (src);
+  for (const f of fields) if (rec[f] !== undefined) out[f] = rec[f];
   return out;
 }
 
@@ -348,15 +398,22 @@ function pick(src, fields) {
  * dropped here, before any rendering. The allowlist is the contract; the
  * tests pin it.
  */
+/**
+ * @param {unknown} data
+ * @returns {{system: AdmSystem, users: AdmUser[], organizations: AdmOrg[], machines: AdmMachine[]}}
+ */
 export function sanitizeOverview(data) {
-  const d = data || {};
+  const d = /** @type {Record<string, unknown>} */ (data || {});
+  /** @param {unknown} list @param {string[]} fields @returns {Record<string, unknown>[]} */
   const rows = (list, fields) => (Array.isArray(list) ? list : [])
     .filter((x) => x && typeof x === 'object')
     .map((x) => pick(x, fields));
+  // The allowlist keeps the typed fields only: `id` and the counters come from the server's
+  // own serializer, which always writes them.
   return {
-    system: pick(d.system, SYSTEM_FIELDS),
-    users: rows(d.users, USER_FIELDS),
-    organizations: rows(d.organizations, ORG_FIELDS),
-    machines: rows(d.machines, MACHINE_FIELDS),
+    system: /** @type {AdmSystem} */ (pick(d.system, SYSTEM_FIELDS)),
+    users: /** @type {AdmUser[]} */ (rows(d.users, USER_FIELDS)),
+    organizations: /** @type {AdmOrg[]} */ (rows(d.organizations, ORG_FIELDS)),
+    machines: /** @type {AdmMachine[]} */ (rows(d.machines, MACHINE_FIELDS)),
   };
 }

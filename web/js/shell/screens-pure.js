@@ -317,7 +317,7 @@ export function pollZoneOf(view) {
  * Whether a read of `/api/v3/ui/recent` carries an answer. An empty body (null, nothing, a
  * blank text) is ignored: the next read starts again from the same point (#2020).
  * @param {unknown} r
- * @returns {boolean}
+ * @returns {r is Record<string, unknown>}
  */
 export function isRecentReadingAnswer(r) {
   return !!r && typeof r === 'object';

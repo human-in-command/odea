@@ -64,7 +64,7 @@ export { action, repoLine, sectionIgnores, tagConnector };
  * The screen as read by `loadMachineScreen`: the machines, the projects and the optional reads.
  * @typedef {object} LoadedScreen
  * @property {MachinesReply} data
- * @property {{ items?: unknown } | null | undefined} availabilities
+ * @property {{ items?: import('../core/layout-pure.js').Availability[] } | null | undefined} availabilities
  * @property {ProjectsReply | null} directory
  * @property {AdminMachinesRead | null} tokens
  * @property {EnrollmentsRead | null} enrollments
@@ -75,11 +75,11 @@ export { action, repoLine, sectionIgnores, tagConnector };
  * What the sections of the screen read: the model of the tool views, with the machines.
  * @typedef {Omit<ToolsModel, 'machines'> & {
  *   machines: MachineRow[] | null,
- *   availabilities: { items?: unknown } | null | undefined,
+ *   availabilities: { items?: import('../core/layout-pure.js').Availability[] } | null | undefined,
  *   enrollments: EnrollmentsRead | null,
  *   claimed: Map<string, ProjectIn>,
  *   tokensList: Array<import('../../../tests/front/types/api.generated.js').MachinesMachineRecordJSON>,
- *   codes: Map<string, unknown>,
+ *   codes: Map<string, import('../admin/admin.js').AdminEnrollment>,
  *   projects: unknown
  * }} ScreenModel
  */
@@ -551,7 +551,7 @@ export async function loadMachineScreen(rawOpts) {
   }
   /** @type {MachinesReply} */
   let data;
-  /** @type {{ items?: unknown } | null | undefined} */
+  /** @type {{ items?: import('../core/layout-pure.js').Availability[] } | null | undefined} */
   let availabilities;
   /** @type {ProjectsReply | null} */
   let directory = null;

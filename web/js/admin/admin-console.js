@@ -20,10 +20,21 @@ import { admT, adminViewState, filterMachines, filterUsers, healthCards,
 import { buildConductCardModel, conductT, sanitizeConductTelemetry } from './admin-conduct-pure.js';
 import { MIN_USES_FOR_RATE, buildCommandsCardModel, commandsT, sanitizeCommandUsage } from './admin-commands-pure.js';
 
+/** @typedef {ReturnType<typeof sanitizeOverview>} Overview */
+/** @typedef {ReturnType<typeof sanitizeConductTelemetry>} ConductTelemetry */
+/** @typedef {ReturnType<typeof sanitizeCommandUsage>} CommandsTelemetry */
+/** @typedef {import('./admin-console-pure.js').AdmSystem} AdmSystem */
+/** @typedef {import('./admin-console-pure.js').AdmUser} AdmUser */
+/** @typedef {import('./admin-console-pure.js').AdmOrg} AdmOrg */
+/** @typedef {import('./admin-console-pure.js').AdmMachine} AdmMachine */
+/** @typedef {import('./admin-commands-pure.js').CardAgent} CardAgent */
+
 // The console filters, kept between the 20 s rereads: a query in progress is
 // not lost when the view refreshes.
+/** @type {{query: string, sort: string, machines: string, conductWindow: string, commandsWindow: string}} */
 const admState = { query: '', sort: 'created', machines: 'all', conductWindow: '7d', commandsWindow: '7d' };
 
+/** @returns {import('./admin-console-pure.js').AdmStorage|null} */
 function storage() {
   try { return window.localStorage; } catch (e) { return null; }
 }
@@ -35,6 +46,7 @@ function storage() {
  * session is known, and after every switch; the labels follow the live
  * language, without touching the shared catalog.
  */
+/** @param {{platform_admin?: boolean}|null|undefined} session */
 export function syncAdminChrome(session) {
   const view = adminViewState(session, storage());
   const tab = $('.tab[data-view="admin"]');
@@ -86,17 +98,25 @@ function standardViewSwitch() {
 }
 
 /** The session as the chrome sees it: the signed-in account kept by state.js. */
+/**
+ * state.js keeps no platform flag (app.js sets it with `setPlatformAdmin`), so the read is
+ * undefined, as it has always been here.
+ * @returns {{platform_admin?: boolean}|null}
+ */
 function currentUserSession() {
   const user = getCurrentUser();
-  return user ? { platform_admin: user.platform_admin } : null;
+  return user ? { platform_admin: undefined } : null;
 }
 
 // -- the console -----------------------------------------------------------------------------
 
 // The last overview and conduct telemetry read: filters and window toggles
 // redraw in place, without a new request, between two ticks.
+/** @type {Overview|null} */
 let lastOverview = null;
+/** @type {ConductTelemetry|null} */
 let lastConduct = null;
+/** @type {CommandsTelemetry|null} */
 let lastCommands = null;
 
 /**
@@ -106,8 +126,9 @@ let lastCommands = null;
  * progress keeps both its value and its focus. `opts`: the options of `api`
  * (`{delayMs}`, the timeout of a poll), carried by the tick only.
  */
+/** @param {import('../core/core-pure.js').ReadOptions} [opts] */
 export async function loadAdminConsole(opts) {
-  const el = $('#view-admin');
+  const el = /** @type {HTMLElement|null} */ ($('#view-admin'));
   if (!el) return;
   // Arriving on /admin in standard-user view (bookmark, direct path) is a
   // return: the admin mode comes back with the screen.
@@ -117,8 +138,9 @@ export async function loadAdminConsole(opts) {
     syncAdminChrome(session);
   }
   const page = $('.adm-page', el) || mountConsole(el);
+  /** @type {Record<string, HTMLElement>} */
   const zones = {};
-  for (const z of $$('[data-adm-zone]', page)) zones[z.dataset.admZone] = z;
+  for (const z of /** @type {HTMLElement[]} */ ([...$$('[data-adm-zone]', page)])) zones[z.dataset.admZone || ''] = z;
 
   let raw;
   let telemetry = null;
@@ -154,24 +176,26 @@ export async function loadAdminConsole(opts) {
 }
 
 /** Draws the page skeleton, once: the controls stay, only the data moves. */
+/** @param {HTMLElement} el */
 function mountConsole(el) {
   const queryInput = h('input', { type: 'search', class: 'adm-search', 'data-adm-query': '',
     placeholder: admT('adm.search_ph'), value: admState.query,
     'aria-label': admT('adm.search_ph'),
-    oninput: (ev) => { admState.query = ev.currentTarget.value; redrawAll(); } });
+    oninput: (/** @type {Event} */ ev) => { admState.query = /** @type {HTMLInputElement} */ (ev.currentTarget).value; redrawAll(); } });
   const sort = h('select', { class: 'adm-sort', 'data-adm-sort': '',
     'aria-label': admT('adm.sort_login'),
-    onchange: (ev) => { admState.sort = ev.currentTarget.value; redrawAll(); } },
+    onchange: (/** @type {Event} */ ev) => { admState.sort = /** @type {HTMLSelectElement} */ (ev.currentTarget).value; redrawAll(); } },
   ['created', 'login', 'machines', 'sessions'].map((k) => h('option', { value: k,
     selected: admState.sort === k, text: admT('adm.sort_' + k) })));
   const machineSeg = () => h('div', { class: 'seg adm-seg', role: 'group', 'aria-label': admT('adm.machines') },
     ['all', 'online', 'retired'].map((f) => h('button', {
       type: 'button', class: admState.machines === f ? 'on' : '',
       'aria-pressed': admState.machines === f ? 'true' : 'false',
-      onclick: (ev) => {
+      onclick: (/** @type {Event} */ ev) => {
         admState.machines = f;
-        for (const b of ev.currentTarget.parentNode.children) b.classList.remove('on');
-        ev.currentTarget.classList.add('on');
+        const target = /** @type {HTMLElement} */ (ev.currentTarget);
+        for (const b of /** @type {HTMLCollectionOf<Element>} */ (target.parentNode?.children || [])) b.classList.remove('on');
+        target.classList.add('on');
         redrawAll();
       } },
     admT('adm.machines_' + f))));
@@ -179,14 +203,15 @@ function mountConsole(el) {
     ['7d', '30d'].map((w) => h('button', {
       type: 'button', class: admState.conductWindow === w ? 'on' : '',
       'aria-pressed': admState.conductWindow === w ? 'true' : 'false',
-      onclick: (ev) => {
+      onclick: (/** @type {Event} */ ev) => {
         admState.conductWindow = w;
-        for (const b of ev.currentTarget.parentNode.children) {
+        const target = /** @type {HTMLElement} */ (ev.currentTarget);
+        for (const b of /** @type {HTMLCollectionOf<Element>} */ (target.parentNode?.children || [])) {
           b.classList.remove('on');
           b.setAttribute('aria-pressed', 'false');
         }
-        ev.currentTarget.classList.add('on');
-        ev.currentTarget.setAttribute('aria-pressed', 'true');
+        target.classList.add('on');
+        target.setAttribute('aria-pressed', 'true');
         const zone = $('[data-adm-zone="conduct"]', el);
         if (zone) drawConduct(zone, lastConduct);
       } },
@@ -195,11 +220,12 @@ function mountConsole(el) {
     ['7d', '30d'].map((w) => h('button', {
       type: 'button', class: admState.commandsWindow === w ? 'on' : '',
       'aria-pressed': admState.commandsWindow === w ? 'true' : 'false',
-      onclick: (ev) => {
+      onclick: (/** @type {Event} */ ev) => {
         admState.commandsWindow = w;
-        for (const b of ev.currentTarget.parentNode.children) {
-          b.classList.toggle('on', b === ev.currentTarget);
-          b.setAttribute('aria-pressed', b === ev.currentTarget ? 'true' : 'false');
+        const target = /** @type {HTMLElement} */ (ev.currentTarget);
+        for (const b of /** @type {HTMLCollectionOf<Element>} */ (target.parentNode?.children || [])) {
+          b.classList.toggle('on', b === target);
+          b.setAttribute('aria-pressed', b === target ? 'true' : 'false');
         }
         drawCommands($('[data-adm-zone="commands"]', el), lastCommands);
       } },
@@ -246,6 +272,7 @@ function redrawAll() {
 
 // -- system health ---------------------------------------------------------------------------
 
+/** @param {HTMLElement} zone @param {AdmSystem} system */
 function drawHealth(zone, system) {
   const cards = healthCards(system);
   clear(zone).appendChild(h('div', { class: 'adm-cards' },
@@ -254,6 +281,7 @@ function drawHealth(zone, system) {
       h('span', { class: 'adm-card-value', text: c.value })))));
 }
 
+/** @param {AdmUser} u */
 function userLine(u) {
   return h('div', { class: 'adm-row' },
     h('span', { class: 'adm-who' },
@@ -266,6 +294,7 @@ function userLine(u) {
     h('span', { class: 'adm-when faint', text: when(u.created_at) }));
 }
 
+/** @param {AdmOrg} o */
 function orgLine(o) {
   return h('div', { class: 'adm-row' },
     h('span', { class: 'adm-who' }, h('b', { text: o.name })),
@@ -274,6 +303,7 @@ function orgLine(o) {
 
 // -- machines & enrollments ------------------------------------------------------------------
 
+/** @param {AdmMachine} m */
 function machineLine(m) {
   return h('div', { class: 'adm-row' },
     machineLabel(m.name),
@@ -287,6 +317,7 @@ function machineLine(m) {
 
 // -- discipline & guardrails -----------------------------------------------------------------
 
+/** @param {HTMLElement|null} zone @param {ConductTelemetry|null} sanitized */
 function drawConduct(zone, sanitized) {
   if (!zone) return;
   const model = buildConductCardModel(sanitized, admState.conductWindow, { maxAgents: 8 });
@@ -351,12 +382,14 @@ function drawConduct(zone, sanitized) {
 // -- agent commands --------------------------------------------------------------------------
 
 /** A table of the card: `cols` `[{label, tip, num}]`, then rows of cells. */
+/** @param {{label: string, tip?: string|null, num?: boolean}[]} cols @param {HTMLElement[][]} rows */
 function commandsTable(cols, rows) {
   return h('div', { class: 'adm-scroll' }, h('table', { class: 'adm-conduct-table' },
     h('thead', null, h('tr', null, cols.map((c) => h('th', { class: c.num ? 'num' : '', title: c.tip || null, text: c.label })))),
     h('tbody', null, rows.map((cells) => h('tr', null, cells)))));
 }
 
+/** @param {HTMLElement|null} zone @param {CommandsTelemetry|null} sanitized */
 function drawCommands(zone, sanitized) {
   if (!zone) return;
   const model = buildCommandsCardModel(sanitized, admState.commandsWindow);
@@ -366,10 +399,14 @@ function drawCommands(zone, sanitized) {
       text: model.available ? commandsT('cmd.empty', { days: model.days }) : commandsT('cmd.unavailable') }));
     return;
   }
+  /** @param {string} key @param {boolean} [tip] */
   const col = (key, tip) => ({ label: commandsT('cmd.col_' + key), tip: tip ? commandsT('cmd.tip_' + key) : null, num: true });
+  /** @param {string} text */
   const name = (text) => h('td', { class: 'adm-conduct-name mono', text });
+  /** @param {number|string} v @param {string} [tone] */
   const num = (v, tone) => h('td', { class: `num mono${tone ? ' ' + tone : ''}`, text: String(v) });
   const counts = [col('uses'), col('failures', true), col('refused', true)];
+  /** @param {{uses: number, failures: string, tone: string, refused: number}} x */
   const countCells = (x) => [num(x.uses), num(x.failures, x.tone), num(x.refused)];
 
   zone.appendChild(commandsTable(
@@ -382,6 +419,7 @@ function drawCommands(zone, sanitized) {
     zone.appendChild(h('div', { class: 'adm-conduct-more faint', text: commandsT('cmd.more', { n: model.extraCommands }) }));
   }
 
+  /** @param {string} title @param {string|null} tip @param {CardAgent[]} rows */
   const agents = (title, tip, rows) => h('div', null,
     h('div', { class: 'adm-conduct-sub faint', title: tip, text: title }),
     rows.length
@@ -396,6 +434,7 @@ function drawCommands(zone, sanitized) {
 
 // -- telemetry & feedback --------------------------------------------------------------------
 
+/** @param {HTMLElement} zone @param {{items?: Array<{name?: string, kind?: string, summary?: string, detail?: string, at?: string}>}|null|undefined} telemetry */
 function drawTelemetry(zone, telemetry) {
   const items = (telemetry && telemetry.items) || [];
   if (!items.length) {
@@ -412,6 +451,7 @@ function drawTelemetry(zone, telemetry) {
 
 // -- the lists (reread in place, without touching the controls) ------------------------------
 
+/** @param {HTMLElement} page @param {Overview} overview */
 function redrawLists(page, overview) {
   const usersZone = $('[data-adm-zone="users"]', page);
   const orgsZone = $('[data-adm-orgs]', page);
