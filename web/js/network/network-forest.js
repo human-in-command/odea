@@ -17,6 +17,10 @@ import { graph } from './network-graph.js';
 
 /** The width of a stem, in city column widths: at rest, and what a full half hour adds. */
 const REST = 0.22, WORK = 0.9;
+/** The width at rest of the trunk of who launched a team, and of who launched leads. */
+const TRUNKS = [REST, 0.5, 0.62];
+/** How far the glow at the foot of a tree reaches, by the same ranks. */
+const FEET = [45, 120, 170];
 /** The height of the flat head of an ended stem. */
 const HEAD = 6;
 
@@ -78,6 +82,7 @@ export function forestCopies(columns, fresh) {
   /** @type {any[]} */ const copies = [];
   /** @type {any[]} */ const lights = [];
   /** @type {any[]} */ const heads = [];
+  /** @type {any[]} */ const feet = [];
   // a head stands out from its stem: toward white on a dark ground, toward black on a light one
   const ground = shown[0]?.color.clone().set(paletteScene().fond);
   const ink = shown[0]?.color.clone().setScalar(ground.r + ground.g + ground.b < 1.5 ? 1 : 0);
@@ -87,7 +92,8 @@ export function forestCopies(columns, fresh) {
     const ended = endOf(sess);
     const stem = forestStem(sess.work_half_hours, Date.parse(sess.started_at), now, at, ended);
     stems.set(sess.code, { ...column, stem });
-    const width = (/** @type {number} */ share) => wide * (REST + WORK * Math.sqrt(share));
+    const rank = v.n.__rank || 0, rest = TRUNKS[rank];
+    const width = (/** @type {number} */ share) => wide * (rest + (REST + WORK - rest) * Math.sqrt(share));
     for (const s of stem) {
       copies.push({ x: v.n.x, y: s.to * top, z: v.n.z, w: width(s.below), wTop: width(s.above),
         h: (s.to - s.from) * top, color, opacity: (s.lit ? 0.85 : 0.5) * fade, shaded: true });
@@ -101,9 +107,17 @@ export function forestCopies(columns, fresh) {
   for (const { v, sess, top, color, fade, wide, stem } of stems.values()) {
     const from = stems.get(sess.live_launcher_code);
     const climb = from && forestBranch(stem, from.stem, forestRise(sess.work_half_hours?.length || 0, now));
-    if (!climb) continue;
+    if (!climb) {
+      // planted: a glow at its foot, fainter when the stem starts above the ground
+      if (stem.length) {
+        const rank = v.n.__rank || 0;
+        feet.push({ x: v.n.x, z: v.n.z, size: FEET[rank], color,
+          strength: (rank ? 0.5 : 0.3) * fade * (stem[0].from < 0.002 ? 1 : 0.45) });
+      }
+      continue;
+    }
     copies.push({ x: v.n.x, y: climb.to * top, z: v.n.z, w: wide * REST, h: (climb.to - climb.from) * top,
       bx: from.v.n.x - v.n.x, bz: from.v.n.z - v.n.z, color, opacity: 0.6 * fade });
   }
-  return { copies, lights, heads };
+  return { copies, lights, heads, feet, full };
 }

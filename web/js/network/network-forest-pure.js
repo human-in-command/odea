@@ -9,7 +9,7 @@
 
 const HALF_MS = 30 * 60 * 1000;
 /** The height of the forest, in scene units: the city's columns are lower. */
-export const FOREST_HEIGHT = 450;
+export const FOREST_HEIGHT = 300;
 /** The seconds of work in a half hour from which a segment is lit. */
 const LIT_S = 300;
 /** The hours a stem shows: over a longer period, a half hour would be too thin to read. */
