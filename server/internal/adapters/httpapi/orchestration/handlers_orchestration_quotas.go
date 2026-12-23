@@ -19,21 +19,7 @@ type connectorQuotasResponseJSON struct {
 
 func (h *Handler) handlePutConnectorQuotas(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpx.ActorFromContext(r.Context())
-	var body struct {
-		Quotas []struct {
-			Provider     string   `json:"provider"`
-			AccountKey   string   `json:"account_key"`
-			AccountLabel string   `json:"account_label"`
-			Scope        string   `json:"scope"`
-			WindowName   string   `json:"window_name"`
-			Window       string   `json:"window"`
-			Utilization  *float64 `json:"utilization"`
-			ResetsAt     string   `json:"resets_at"`
-			MeasuredAt   string   `json:"measured_at"`
-			Source       string   `json:"source"`
-			Reliability  string   `json:"reliability"`
-		} `json:"quotas"`
-	}
+	var body quotasBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -378,33 +364,37 @@ func (h *Handler) handleListUIToolAccounts(w http.ResponseWriter, r *http.Reques
 	timer.Mark("write_json")
 }
 
+type quotaWindowBody struct {
+	_           struct{} `api:"name=WindowIn"`
+	Scope       string   `json:"scope" api:"null,max=40"`
+	Window      string   `json:"window" api:"required,max=40,min=1"`
+	WindowName  string   `json:"window_name" api:"hidden"`
+	Utilization *float64 `json:"utilization" api:"required,nonnull,max=1000000000.0,min=0.0"`
+	ResetsAt    string   `json:"resets_at" api:"null,max=40"`
+	StartsAt    string   `json:"starts_at" api:"hidden"`
+}
+
 type connectorToolAccountBody struct {
-	Provider      string            `json:"provider"`
-	ProviderLabel string            `json:"provider_label"`
-	Label         string            `json:"label"`
-	Type          string            `json:"type"`
-	BillingTier   string            `json:"billing_tier"`
-	Tools         []string          `json:"tools"`
-	Identifier    string            `json:"identifier"`
-	State         string            `json:"state"`
-	Plan          string            `json:"plan"`
-	Reliability   string            `json:"reliability"`
-	Error         string            `json:"error"`
-	ErrorCode     string            `json:"error_code"`
-	Deferred      bool              `json:"deferred"`
-	Request       bool              `json:"request"`
-	Contract      json.RawMessage   `json:"contract"`
-	Present       json.RawMessage   `json:"present"`
-	Missing       json.RawMessage   `json:"missing"`
-	MissingCodes  map[string]string `json:"missing_codes"`
-	Quotas        []struct {
-		Scope       string   `json:"scope"`
-		Window      string   `json:"window"`
-		WindowName  string   `json:"window_name"`
-		Utilization *float64 `json:"utilization"`
-		ResetsAt    string   `json:"resets_at"`
-		StartsAt    string   `json:"starts_at"`
-	} `json:"quotas"`
+	_             struct{}          `api:"name=AccountIn"`
+	Provider      string            `json:"provider" api:"required,max=40,min=1"`
+	ProviderLabel string            `json:"provider_label" api:"null,max=60"`
+	Label         string            `json:"label" api:"required,max=100,min=1"`
+	Type          string            `json:"type" api:"required,enum=subscription|api"`
+	BillingTier   string            `json:"billing_tier" api:"hidden"`
+	Tools         []string          `json:"tools" api:"max=20"`
+	Identifier    string            `json:"identifier" api:"null,max=200"`
+	State         string            `json:"state" api:"null,enum=detected|confirmed|excluded"`
+	Plan          string            `json:"plan" api:"null,max=40"`
+	Reliability   string            `json:"reliability" api:"null,enum=official|observed|assumed"`
+	Error         string            `json:"error" api:"null,max=300"`
+	ErrorCode     string            `json:"error_code" api:"type=@quotaReadCode,null"`
+	Deferred      bool              `json:"deferred" api:"default=false"`
+	Request       bool              `json:"request" api:"default=false"`
+	Contract      json.RawMessage   `json:"contract" api:"type=integer,null"`
+	Present       json.RawMessage   `json:"present" api:"type=@capabilityMap"`
+	Missing       json.RawMessage   `json:"missing" api:"type=@stringMap"`
+	MissingCodes  map[string]string `json:"missing_codes" api:"items=@quotaReadCode"`
+	Quotas        []quotaWindowBody `json:"quotas" api:"max=20"`
 }
 
 func decodeConnectorToolAccount(ta connectorToolAccountBody) (orchestrationapp.ConnectorToolAccountInput, error) {
@@ -467,9 +457,7 @@ func (h *Handler) handleConnectorToolAccounts(w http.ResponseWriter, r *http.Req
 	if !ok {
 		return
 	}
-	var body struct {
-		ToolAccounts []connectorToolAccountBody `json:"tool_accounts"`
-	}
+	var body accountsBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return

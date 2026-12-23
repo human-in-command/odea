@@ -160,33 +160,35 @@ type rawInstallationAccount struct {
 }
 
 type rawInstallation struct {
-	Tool             string                     `json:"tool"`
-	Version          string                     `json:"version"`
-	Provider         string                     `json:"provider"`
-	AccountKey       string                     `json:"account_key"`
-	AccountLabel     string                     `json:"account_label"`
-	AccountType      string                     `json:"account_type"`
-	Accounts         []rawInstallationAccount   `json:"accounts"`
-	Capabilities     map[string]json.RawMessage `json:"capabilities"`
-	Present          map[string]json.RawMessage `json:"present"`
-	Missing          map[string]json.RawMessage `json:"missing"`
-	MissingKinds     map[string]string          `json:"missing_kinds"`
-	Models           []json.RawMessage          `json:"models"`
-	Subscription     string                     `json:"subscription"`
-	Repositories     []json.RawMessage          `json:"repositories"`
-	Permission       string                     `json:"permission"`
-	Stale            []json.RawMessage          `json:"stale"`
-	Gaps             []json.RawMessage          `json:"gaps"`
-	TestedMinVersion string                     `json:"tested_min_version"`
-	TestedMaxVersion string                     `json:"tested_max_version"`
-	CompatStatus     string                     `json:"compat_status"`
-	MCP              *apiv3.InstallationMCP     `json:"mcp"`
-	ParallelAccounts *bool                      `json:"parallel_accounts"`
-	LaunchConsent    *apiv3.LaunchConsent       `json:"launch_consent"`
+	_                struct{}                   `api:"name=agora__v3__machines__InstallationIn,title=InstallationIn"`
+	Tool             string                     `json:"tool" api:"required,max=40,min=1"`
+	Version          string                     `json:"version" api:"null,max=40"`
+	Provider         string                     `json:"provider" api:"hidden"`
+	AccountKey       string                     `json:"account_key" api:"hidden"`
+	AccountLabel     string                     `json:"account_label" api:"hidden"`
+	AccountType      string                     `json:"account_type" api:"hidden"`
+	Accounts         []rawInstallationAccount   `json:"accounts" api:"hidden"`
+	Capabilities     map[string]json.RawMessage `json:"capabilities" api:"hidden"`
+	Present          map[string]json.RawMessage `json:"present" api:"type=@capabilityMap"`
+	Missing          map[string]json.RawMessage `json:"missing" api:"type=@stringMap"`
+	MissingKinds     map[string]string          `json:"missing_kinds" api:"hidden"`
+	Models           []json.RawMessage          `json:"models" api:"max=300,items=string|@modelShape,itemmax=100,itemmin=1"`
+	Subscription     string                     `json:"subscription" api:"hidden"`
+	Repositories     []json.RawMessage          `json:"repositories" api:"max=500,items=string|@repositoryShape"`
+	Permission       string                     `json:"permission" api:"null,max=40"`
+	Stale            []json.RawMessage          `json:"stale" api:"max=50,items=@staleShape"`
+	Gaps             []json.RawMessage          `json:"gaps" api:"max=10,items=@gapShape"`
+	TestedMinVersion string                     `json:"tested_min_version" api:"hidden"`
+	TestedMaxVersion string                     `json:"tested_max_version" api:"hidden"`
+	CompatStatus     string                     `json:"compat_status" api:"hidden"`
+	MCP              *apiv3.InstallationMCP     `json:"mcp" api:"hidden"`
+	ParallelAccounts *bool                      `json:"parallel_accounts" api:"hidden"`
+	LaunchConsent    *apiv3.LaunchConsent       `json:"launch_consent" api:"type=@launchConsentShape,null"`
 	// State is sent by the connector (`confirmed` on a tool it found) but not
 	// stored yet: declared here so the wire test sees it, and reported for the
 	// maintainer to decide what the server keeps of it.
-	State *string `json:"state"`
+
+	State *string `json:"state" api:"enum=detected|confirmed|excluded"`
 }
 
 func installationAccountInputs(accounts []rawInstallationAccount) []orchestrationapp.InstallationAccountInput {
@@ -236,16 +238,17 @@ func installationAccountInputs(accounts []rawInstallationAccount) []orchestratio
 // still declares itself; the wire test decodes the connector's own payload
 // strictly, so that a field added on one side only breaks the build.
 type connectorInstallationsBody struct {
-	Contract               json.RawMessage            `json:"contract"`
-	Connector              map[string]json.RawMessage `json:"connector"`
-	Machine                map[string]json.RawMessage `json:"machine"`
-	Roots                  []json.RawMessage          `json:"roots"`
-	Inventory              map[string]json.RawMessage `json:"inventory"`
-	System                 map[string]json.RawMessage `json:"system"`
-	LocalAllowedGlobalMCPs *[]string                  `json:"local_allowed_global_mcps"`
-	Scopes                 *apiv3.MachineScopes       `json:"scopes"`
-	Installations          []rawInstallation          `json:"installations"`
-	Tools                  []rawInstallation          `json:"tools"`
+	_                      struct{}                   `api:"name=HostIn"`
+	Contract               json.RawMessage            `json:"contract" api:"type=integer,null"`
+	Connector              map[string]json.RawMessage `json:"connector" api:"type=@connectorShape,null,title=-"`
+	Machine                map[string]json.RawMessage `json:"machine" api:"type=@machineShape,null,title=-"`
+	Roots                  []json.RawMessage          `json:"roots" api:"max=20,items=string"`
+	Inventory              map[string]json.RawMessage `json:"inventory" api:"null"`
+	System                 map[string]json.RawMessage `json:"system" api:"null"`
+	LocalAllowedGlobalMCPs *[]string                  `json:"local_allowed_global_mcps" api:"null"`
+	Scopes                 *apiv3.MachineScopes       `json:"scopes" api:"hidden"`
+	Installations          []rawInstallation          `json:"installations" api:"required,max=20"`
+	Tools                  []rawInstallation          `json:"tools" api:"hidden"`
 }
 
 func (h *Handler) handlePutConnectorInstallations(w http.ResponseWriter, r *http.Request) {

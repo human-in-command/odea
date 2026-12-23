@@ -318,18 +318,7 @@ func (h *Handler) handleConnectorToolConnections(w http.ResponseWriter, r *http.
 	if !ok {
 		return
 	}
-	var body struct {
-		ToolConnections []struct {
-			Tool      string `json:"tool"`
-			State     string `json:"state"`
-			Since     string `json:"since"`
-			ExpiresOn string `json:"expires_on"`
-			Reconnect bool   `json:"reconnect"`
-			Reason    string `json:"reason"`
-			Source    string `json:"source"`
-			Pending   *int   `json:"pending"`
-		} `json:"tool_connections"`
-	}
+	var body toolConnectionsBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
