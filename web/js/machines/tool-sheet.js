@@ -314,6 +314,7 @@ export function toolSheet(tool, m, { phone, toolSwitch, msg }) {
 export function placeToolStrip(el) {
   // The rail is drawn by `rail` (a nav of links and an element of the selected pill): both are HTML elements.
   const list = /** @type {HTMLElement | null} */ (el.querySelector('.ts.phone .ts-rail-list'));
+  // querySelector returns Element; scrollLeft and offsetLeft are HTMLElement properties.
   const on = list && /** @type {HTMLElement | null} */ (list.querySelector('.on'));
   if (on && list) list.scrollLeft = on.offsetLeft + on.offsetWidth / 2 - list.clientWidth / 2;
 }
@@ -333,6 +334,7 @@ let capFilters = { ...DEFAULT_CAP_FILTERS };
  * @returns {StatusDetail | null}
  */
 function detailOf(r, t) {
+  // The compare row types its details as a Map of plain objects; the status shape is asserted.
   return /** @type {StatusDetail | undefined} */ (r.details.get(t)) || null;
 }
 

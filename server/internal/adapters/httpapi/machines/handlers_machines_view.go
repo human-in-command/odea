@@ -3,6 +3,7 @@ package machines
 import (
 	"context"
 	"encoding/json"
+	"log/slog"
 	"sort"
 	"strings"
 	"time"
@@ -342,7 +343,13 @@ func (h *Handler) isMachineRepoVisibleInContext(
 		return true
 	}
 	if *machIdx == nil {
-		*machIdx = h.deps.LoadProjectIndex(ctx, userID)
+		idx, err := h.deps.LoadProjectIndex(ctx, userID)
+		if err != nil {
+			// an unreadable project index hides the repository under a space filter
+			slog.WarnContext(ctx, "project index could not be read for the machine overview", "error", err)
+			return false
+		}
+		*machIdx = idx
 	}
 	var set domain.SpaceSet
 	if p, ok := (*machIdx).Resolve(domain.SessionProjectInput{

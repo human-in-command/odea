@@ -7,7 +7,9 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
+	sessionapp "odea/server/internal/app/session"
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 // candidateSessionItem is an open session that can join a thread.
@@ -51,6 +53,8 @@ type candidatesResponse struct {
 	Agents   []candidateAgentItem   `json:"agents"`
 	Sessions []candidateSessionItem `json:"sessions"`
 	ThreadID int64                  `json:"thread_id,omitempty"`
+	// Unread names the parts that could not be read. The list of codes can grow.
+	Unread []apiv3.UnreadPart `json:"unread,omitempty"`
 }
 
 func (h *Handler) handleUICandidatesParity(w http.ResponseWriter, r *http.Request) {
@@ -74,11 +78,12 @@ func (h *Handler) handleUICandidatesParity(w http.ResponseWriter, r *http.Reques
 	}
 	now := h.deps.Clock.Now().UTC()
 	sessionsOut := h.buildCandidateSessionItems(r.Context(), actor.UserID, threadID, now)
-	agentsOut := h.buildCandidateAgentItems(r.Context(), actor.UserID, threadID)
+	agentsOut, unread := h.buildCandidateAgentItems(r.Context(), actor.UserID, threadID)
 	httpx.WriteJSON(w, http.StatusOK, candidatesResponse{
 		Agents:   httpx.KeepContextItems(agentsOut, contextMode),
 		Sessions: httpx.KeepContextItems(sessionsOut, contextMode),
 		ThreadID: threadID,
+		Unread:   unread,
 	})
 }
 
@@ -125,9 +130,9 @@ func (h *Handler) buildCandidateSessionItems(ctx context.Context, ownerUserID, t
 	return sessionsOut
 }
 
-func (h *Handler) buildCandidateAgentItems(ctx context.Context, ownerUserID, threadID int64) []candidateAgentItem {
+func (h *Handler) buildCandidateAgentItems(ctx context.Context, ownerUserID, threadID int64) ([]candidateAgentItem, []apiv3.UnreadPart) {
 	if h.deps.Sessions == nil {
-		return make([]candidateAgentItem, 0)
+		return make([]candidateAgentItem, 0), nil
 	}
 	var canSpawn func(int64, string) bool
 	if h.deps.CanSpawnToolOnMachine != nil {
@@ -138,7 +143,7 @@ func (h *Handler) buildCandidateAgentItems(ctx context.Context, ownerUserID, thr
 		if h.deps.Logger != nil {
 			h.deps.Logger.ErrorContext(ctx, "load candidate agents failed", "error", err, "user_id", ownerUserID, "thread_id", threadID)
 		}
-		return make([]candidateAgentItem, 0)
+		return make([]candidateAgentItem, 0), nil
 	}
 	agentsOut := make([]candidateAgentItem, 0, len(rows))
 	for _, row := range rows {
@@ -153,14 +158,25 @@ func (h *Handler) buildCandidateAgentItems(ctx context.Context, ownerUserID, thr
 			Name: row.AgentName, Ref: handle, Repo: row.Repo, UnavailableCode: unavailableCode,
 		})
 	}
+	var unread []apiv3.UnreadPart
 	if len(agentsOut) > 0 {
-		h.attachCandidateAgentSpaces(ctx, ownerUserID, agentsOut)
+		unread = h.attachCandidateAgentSpaces(ctx, ownerUserID, agentsOut)
 	}
-	return agentsOut
+	return agentsOut, unread
 }
 
-func (h *Handler) attachCandidateAgentSpaces(ctx context.Context, ownerUserID int64, agentsOut []candidateAgentItem) {
-	idx := h.deps.LoadProjectIndex(ctx, ownerUserID)
+// attachCandidateAgentSpaces gives each agent its spaces. An unreadable project index marks
+// every agent unreadable (hidden under a space filter) and is named in the returned parts.
+func (h *Handler) attachCandidateAgentSpaces(ctx context.Context, ownerUserID int64, agentsOut []candidateAgentItem) []apiv3.UnreadPart {
+	idx, err := h.deps.LoadProjectIndex(ctx, ownerUserID)
+	if err != nil {
+		unread := sessionapp.NewUnreadParts(h.deps.Logger)
+		unread.Read(ctx, apiv3.UnreadPartProjectIndex, err)
+		for i := range agentsOut {
+			agentsOut[i].SetSpaces(domain.SpaceSet{Unreadable: true})
+		}
+		return unread.List()
+	}
 	for i := range agentsOut {
 		var set domain.SpaceSet
 		if repo := agentsOut[i].Repo; repo != "" && repo != "aucun" {
@@ -170,4 +186,5 @@ func (h *Handler) attachCandidateAgentSpaces(ctx context.Context, ownerUserID in
 		}
 		agentsOut[i].SetSpaces(set)
 	}
+	return nil
 }

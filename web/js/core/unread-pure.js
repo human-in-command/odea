@@ -24,6 +24,14 @@ const LABELS = Object.freeze(/** @type {Record<string, string>} */ ({
   account_usage: 'unread.plans',
   handoffs: 'unread.handoffs',
   measured_since: 'unread.history',
+  project_index: 'unread.projects',
+  session_projects: 'unread.projects',
+  thread_projects: 'unread.projects',
+  awaiting_human: 'unread.awaiting',
+  human_wakeup: 'unread.wakeups',
+  thread_sheet: 'unread.thread_sheet',
+  successor_presence: 'unread.presence',
+  auto_handoff_count: 'unread.auto_handoff',
 }));
 
 /**

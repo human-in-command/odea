@@ -12,6 +12,10 @@
  * the sheet.
  */
 
+/** @typedef {(g: CanvasRenderingContext2D, m: number) => void} Draw */
+/** @typedef {{forme?: Draw, signe?: Draw, icosa?: Draw}} IconDrawing */
+
+/** @type {Record<string, IconDrawing> & {autre: Required<IconDrawing>}} */
 const DRAWINGS = {
   claude: {
     signe(g, m) {
@@ -231,6 +235,7 @@ const DRAWINGS = {
 /** The icons that have their drawing (others take that of `autre`). */
 export const DRAWN_ICONS = Object.keys(DRAWINGS);
 
+/** @param {string} tool @param {keyof IconDrawing} what @returns {Draw} */
 function drawing(tool, what) {
   const d = Object.hasOwn(DRAWINGS, tool) ? DRAWINGS[tool] : DRAWINGS.autre;
   return d[what] || DRAWINGS.autre[what];
@@ -239,17 +244,24 @@ function drawing(tool, what) {
 /**
  * The full shape of the icon of the Advanced rendering (the path, between beginPath and
  * closePath of iconTexture).
+ * @param {CanvasRenderingContext2D} g @param {string} tool @param {number} m
  */
 export function iconShape(g, tool, m) {
   drawing(tool, 'forme')(g, m);
 }
 
-/** The tool sign, hollowed out of the Advanced rendering icon. */
+/**
+ * The tool sign, hollowed out of the Advanced rendering icon.
+ * @param {CanvasRenderingContext2D} g @param {string} tool @param {number} m
+ */
 export function iconSign(g, tool, m) {
   drawing(tool, 'signe')(g, m);
 }
 
-/** The tool sign at the center of the icosa of the Plain rendering. */
+/**
+ * The tool sign at the center of the icosa of the Plain rendering.
+ * @param {CanvasRenderingContext2D} g @param {string} tool @param {number} m
+ */
 export function icosaSign(g, tool, m) {
   drawing(tool, 'icosa')(g, m);
 }

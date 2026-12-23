@@ -399,9 +399,12 @@ function replaceMessage(A, m) {
   msgsById.set(m.id, m);
   for (const old of document.querySelectorAll(`[data-mid="${m.id}"]`)) {
     if (!old.isConnected || !old.closest('.messages')) continue;
+    // closest() returns Element | null; the line is used as an HTMLElement (dataset, replaceWith).
     const line = /** @type {HTMLElement | null} */ (old.closest('[data-groupe]'));
     if (line) {
+      // dataset values are typed string | undefined; the matched line always carries data-groupe.
       const next = /** @type {string} */ (line.dataset.groupe).split(',').map((id) => msgsById.get(Number(id))).filter(Boolean);
+      // filter(Boolean) does not narrow away undefined from msgsById.get, so the list is asserted to Msg[].
       line.replaceWith(...A.deps.renderElementsOf(/** @type {Msg[]} */ (next), msgsById));
     } else old.replaceWith(A.deps.renderMessageEl(m, msgsById));
   }
@@ -444,6 +447,7 @@ async function hide(A, m, yes) {
  * @returns {string}
  */
 function hider(A, m) {
+  // m.author is either a handle record or a plain name, as the message carries it; both forms are read below.
   const author = /** @type {{ handle?: string } | string | null | undefined} */ (m.author);
   const authorHandle = author && typeof author === 'object'
     ? author.handle
@@ -512,6 +516,7 @@ function menuMessage(A, m, human) {
   if (m.author && A.participationList.get(m.thread_id) !== false) {
     items.push({ libelle: tp('msg.erase_dots'), danger: true, titre: tp('msg.erase_tip'),
       agir: () => eraseWindow({ genre: 'message', nom: '', chemin: erasePath(m.thread_id, 'message', m.id), rangeable: human && !m.hidden,
+        // eraseWindow types the server output as unknown; it is spread into a message, so it is asserted to an object.
         apres: (out) => replaceMessage(A, { ...m, ...(/** @type {object} */ (out)), thread_id: m.thread_id }) }) });
   }
   return items.length ? menuPoints(items, tp('msg.actions_on_message')) : null;

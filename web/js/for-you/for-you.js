@@ -18,6 +18,7 @@
  */
 
 import { $, $$, ago, all, api, afterAction, clear, errorBox, fmtHM, h, doSessionName } from '../core/core.js';
+import { unreadSentence } from '../core/unread-pure.js';
 import { appEl, current, getCurrentUser } from '../shell/state.js';
 import { welcomeName } from '../threads/newcomer-guide-pure.js';
 import { createRereadGate } from '../core/change-pure.js';
@@ -336,6 +337,8 @@ function renderForYou(/** @type {boolean} */ navigation) {
   const alerts = contextAlerts(data.context_sessions);
 
   const main = h('div', { class: 'pt-main' + (data.guide ? ' welcomed' : '') });
+  const unreadNote = unreadSentence(data.unread);
+  if (unreadNote) main.appendChild(h('div', { class: 'error-line', role: 'status', text: unreadNote }));
   main.appendChild(autoAnswersBar());
   const bottom = h('div', { class: 'pt-bottom' });
   el.appendChild(h('div', { class: 'pt-layout' + (nq ? ' with-q' : '') }, main, bottom));

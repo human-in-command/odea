@@ -75,8 +75,9 @@ func (h *Handler) handleUIListSessionsParity(w http.ResponseWriter, r *http.Requ
 			httpx.WriteError(w, r, h.deps.Logger, fmt.Errorf("list ui sessions: %w", err))
 			return
 		}
-		unread = snap.Unread
-		sessionsOut, openCount, endedCount, anyOpen = h.assembleUISessions(r.Context(), actor.UserID, contextMode, now, snap)
+		readUnread := sessionapp.NewUnreadParts(h.deps.Logger)
+		sessionsOut, openCount, endedCount, anyOpen = h.assembleUISessions(r.Context(), actor.UserID, contextMode, now, snap, readUnread)
+		unread = append(snap.Unread, readUnread.List()...)
 		timer.Mark("assemble")
 	}
 
@@ -97,7 +98,7 @@ func (h *Handler) handleUIListSessionsParity(w http.ResponseWriter, r *http.Requ
 	timer.Mark("write_json")
 }
 
-func (h *Handler) assembleUISessions(ctx context.Context, userID int64, contextMode string, now time.Time, snap sessionapp.UISessionsSnapshot) ([]uiSessionItem, int, int, bool) {
+func (h *Handler) assembleUISessions(ctx context.Context, userID int64, contextMode string, now time.Time, snap sessionapp.UISessionsSnapshot, unread *sessionapp.UnreadParts) ([]uiSessionItem, int, int, bool) {
 	var presences map[int64]ports.SessionPresence
 	if h.deps.HasOrchestration {
 		presences = httpx.GetSessionPresences(ctx, h.deps.Ephemeral, snap.SessionIDs)
@@ -106,7 +107,7 @@ func (h *Handler) assembleUISessions(ctx context.Context, userID int64, contextM
 		now:             now,
 		snap:            snap,
 		declaredModels:  declaredModelsFromInstallations(snap.Installations),
-		sessionSpaces:   h.uiSessionSpacesFromSnapshot(ctx, userID, snap.Sessions),
+		sessionSpaces:   h.uiSessionSpacesFromSnapshot(ctx, userID, snap.Sessions, unread),
 		presences:       presences,
 		requestedLevels: snap.RequestedLevels,
 		levelChoices:    h.reads().LoadUserLevelModelChoicesByOwners(ctx, []int64{userID})[userID],
@@ -135,11 +136,19 @@ func (h *Handler) assembleUISessions(ctx context.Context, userID int64, contextM
 	return sessionsOut, openCount, endedCount, anyOpen
 }
 
-func (h *Handler) uiSessionSpacesFromSnapshot(ctx context.Context, userID int64, rows []sessionports.UISessionListRow) map[int64]domain.SpaceSet {
+func (h *Handler) uiSessionSpacesFromSnapshot(ctx context.Context, userID int64, rows []sessionports.UISessionListRow, unread *sessionapp.UnreadParts) map[int64]domain.SpaceSet {
 	if h.deps.LoadProjectIndex == nil || userID <= 0 || len(rows) == 0 {
 		return make(map[int64]domain.SpaceSet)
 	}
-	idx := h.deps.LoadProjectIndex(ctx, userID)
+	idx, err := h.deps.LoadProjectIndex(ctx, userID)
+	if !unread.Read(ctx, apiv3.UnreadPartProjectIndex, err) {
+		// an unreadable project index hides these sessions under a space filter
+		ids := make([]int64, 0, len(rows))
+		for _, sr := range rows {
+			ids = append(ids, sr.ID)
+		}
+		return httpx.UnreadableSpaces(ids)
+	}
 	projRows := make([]httpx.SessionProjectRow, 0, len(rows))
 	for _, sr := range rows {
 		projRows = append(projRows, httpx.SessionProjectRow{

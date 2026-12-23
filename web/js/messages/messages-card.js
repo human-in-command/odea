@@ -146,6 +146,7 @@ function msgHead(m, deleteBtn) {
  * @param {Map<number, CardMessage>} byId
  */
 function replyLine(m, byId) {
+  // reply_to is optional in the response type; the caller renders this line only when it is set.
   const t = byId.get(/** @type {number} */ (m.reply_to));
   if (!t) return h('div', { class: 'msg-reply' }, tp('msg.reply_to_n', { n: m.reply_to }));
   const ex = readableExcerpt(t.content);
@@ -307,6 +308,7 @@ function summaryFlipEl(ctx, m, bodyText) {
 
   /** @param {boolean} next */
   function setExpandedState(next) {
+    // flip.flipEl is null until the card is built; this handler runs only after that.
     const flipEl = /** @type {HTMLElement} */ (flip.flipEl);
     if (flip.expanded === next) return;
     flip.expanded = ctx.summaryFlipStore.setExpanded(m.id, next);
@@ -320,6 +322,7 @@ function summaryFlipEl(ctx, m, bodyText) {
   function fullWrapOf() {
     if (!flip.fullWrap) {
       flip.fullWrap = fullFaceWrap(ctx, m, bodyText, summaryText, flip, () => {
+        // flip.flipEl is set once the card is built; the full face is created only after that.
         collapseWithScroll(/** @type {HTMLElement} */ (flip.flipEl), summaryToggleBtn, setExpandedState);
       });
     }
@@ -337,6 +340,7 @@ function summaryFlipEl(ctx, m, bodyText) {
     if (flip.expanded) return;
     const selection = typeof window !== 'undefined' && typeof window.getSelection === 'function' ? window.getSelection() : null;
     if (selection && selection.toString().trim()) return;
+    // event.target is EventTarget; closest() exists on Element only.
     if (ev.target && /** @type {Element} */ (ev.target).closest && /** @type {Element} */ (ev.target).closest('.msg-focus-btn')) return;
     setExpandedState(true);
   });
@@ -357,6 +361,7 @@ function summaryFlipEl(ctx, m, bodyText) {
  * @param {Map<number, CardMessage>} byId
  */
 function pureChoiceEl(m, byId) {
+  // reply_to is optional in the response type; isPureChoiceReply checked it before this call.
   const parent = byId.get(/** @type {number} */ (m.reply_to));
   const optTexts = questionOptionTexts(parent) || [];
   const { matched } = matchReplyOptions(m.content, optTexts);
@@ -412,6 +417,7 @@ function cardDataAttrs(m, human) {
  */
 function cardBodyEl(ctx, m, carriedFiles, bodyText, flipEligible) {
   if (m.secret) return secretEl(m);
+  // bodyText is typed nullable; the flip is eligible on that text (isSummaryFlipEligible), which the boolean does not carry.
   if (flipEligible) return summaryFlipEl(ctx, m, /** @type {string} */ (bodyText));
   if (m.attachment || carriedFiles.length) {
     return bodyText ? h('div', { class: 'msg-body' }, ctx.renderText(bodyText)) : null;

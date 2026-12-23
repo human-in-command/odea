@@ -19,14 +19,23 @@ import { drawBandBar, drawLintel, drawPlinth } from './network-style.js';
 
 export { LABEL_K } from './network-bands-pure.js';   // the scene counts the bands in its labels
 
+/** @typedef {import('./network-style-3d.js').Lib3d} Lib3d */
+/** @typedef {import('./network-palette.js').ScenePalette} ScenePalette */
+/** @typedef {(key: string, W: number, H: number, paint: (g: CanvasRenderingContext2D, W: number, H: number) => void) => Lib3d} Strip */
+/** @typedef {(map: Lib3d, color: string) => Lib3d} Sprite */
+
 const FONT = '700 84px "Geist Mono", "IBM Plex Mono", monospace';
+/** @type {CanvasRenderingContext2D|null} */
 let measure = null;
 
-/** The width of a name in head units (the band canvases draw PXU px per unit). */
+/**
+ * The width of a name in head units (the band canvases draw PXU px per unit).
+ * @param {string} text
+ */
 function nameUnits(text) {
   if (!measure) {
     const c = document.createElement('canvas');
-    measure = c.getContext('2d');
+    measure = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d'));   // a canvas made here: it exists
     measure.font = FONT;
   }
   return measure.measureText(text).width / BANDS.PXU;
@@ -38,9 +47,10 @@ function nameUnits(text) {
  * scene) and turned into sprites by `sprite`; `dressBands` places and scales them each
  * frame. Both pass in front of the column (renderOrder 5): its lines stay behind the
  * machine name.
- * @param {object} s the session @param {string} toolKey its tool id (`agent_type`)
- * @param {object} P the scene palette @param {Function} strip @param {Function} sprite
- * @returns {[object, object|null]}
+ * @param {import('./network-bands-pure.js').BandSession} s the session
+ * @param {string} toolKey its tool id (`agent_type`)
+ * @param {ScenePalette} P the scene palette @param {Strip} strip @param {Sprite} sprite
+ * @returns {[Lib3d, Lib3d|null]}
  */
 export function sessionBands(s, toolKey, P, strip, sprite) {
   const { lintel, plinth } = bandsOf(s, toolKey);
@@ -49,7 +59,10 @@ export function sessionBands(s, toolKey, P, strip, sprite) {
   return [below, above];
 }
 
-/** @param {string} text @param {'lintel'|'plinth'} kind @param {string|null} tint */
+/**
+ * @param {string} text @param {'lintel'|'plinth'} kind @param {ScenePalette} P
+ * @param {Strip} strip @param {Sprite} sprite @param {string|null} [tint]
+ */
 function bandSprite(text, kind, P, strip, sprite, tint = null) {
   const profileOf = kind === 'lintel' ? lintelProfile : plinthProfile;
   const B = kind === 'lintel' ? BANDS.LINTEL : BANDS.PLINTH;
@@ -57,12 +70,13 @@ function bandSprite(text, kind, P, strip, sprite, tint = null) {
   const profile = profileOf(nameUnits(name));
   const far = farProfile(kind);
   const key = kind === 'lintel' ? `lintel:${name}:${tint}:${P.version}` : `plinth:${name}:${P.version}`;
-  const paint = (g, W, H) => (kind === 'lintel'
-    ? drawLintel(g, W, H, profile, name, bandTint(P, tint), P.fond, P.vif)
+  const paint = (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ W, /** @type {number} */ H) => (kind === 'lintel'
+    ? drawLintel(g, W, H, profile, name, bandTint(P, /** @type {string} */ (tint)), P.fond, P.vif)   // a lintel has a tint
     : drawPlinth(g, W, H, profile, name, P.fond, P.vif));
   const plate = strip(key, Math.ceil(profile.wU * BANDS.PXU), Math.ceil(profile.hU * BANDS.PXU), paint);
   const bar = strip(`${kind}:bar:${P.version}`, Math.ceil(far.wU * BANDS.PXU),
-    Math.ceil(far.hU * BANDS.PXU), (g, W, H) => drawBandBar(g, W, H));
+    Math.ceil(far.hU * BANDS.PXU), (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ W,
+    /** @type {number} */ H) => drawBandBar(g, W, H));
   const o = sprite(plate, '#ffffff');
   o.userData.band = kind;
   // the near and far profiles of the band: `dressBands` swaps them with the distance
@@ -79,7 +93,7 @@ function bandSprite(text, kind, P, strip, sprite, tint = null) {
  * head) they carry the names; when the head falls under `BANDS.FAR.headPx` on screen
  * (`headPx`) the names go — the lintel keeps the color of the subscription, the plinth
  * a neutral line. The switch carries a hysteresis (`bandsFar`), so nothing blinks.
- * @param {{extras?: Array.<{obj: object}>}} v a visible session of the scene
+ * @param {{extras?: Array.<{obj: Lib3d}>}} v a visible session of the scene
  * @param {number} s @param {number} headPx
  */
 export function dressBands(v, s, headPx) {

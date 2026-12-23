@@ -14,12 +14,24 @@ import { paletteScene } from './network-palette.js';
 import { quarterPlate } from './network-plates.js';
 import { tp } from '../i18n/i18n-pure.js';
 
-/** @typedef {{ V: any, P: Record<string, any>, b2Grp: any, basic: (o: Record<string, any>) => any, neutral: (o: any) => any, goldCol: string, alaCol: string, orgCol: string }} PerimeterCtx */
+const view = /** @type {import('./network-style-3d.js').SceneGraph} */ (/** @type {unknown} */ (graph));   // see `SceneGraph`
+
+/** @typedef {import('./network-style-3d.js').Lib3d} Lib3d */
+/** @typedef {{ V: {THREE: Lib3d}, P: ReturnType<typeof paletteScene>, b2Grp: Lib3d, basic: (o: object) => Lib3d, neutral: (o: Lib3d) => Lib3d, goldCol: string, alaCol: string, orgCol: string }} PerimeterCtx */
+/**
+ * What this module draws of the perimeter `network-g5-perimeter-pure.js` computes.
+ * @typedef {object} Perimeter
+ * @property {number} myCircleR
+ * @property {number} orgR
+ * @property {{name?: string, aStart: number, aEnd: number, aMid: number, rIn: number, rOut: number}[]} quarters
+ * @property {{x: number, z: number, r: number, standalone?: boolean}[]} satellites
+ * @property {{name?: string}|null} [organization]
+ */
 
 /**
  * 1. Subtle golden dashed circle around my own repositories.
  * @param {PerimeterCtx} c
- * @param {Record<string, any>} b2
+ * @param {Perimeter} b2
  */
 function drawMyRing(c, b2) {
   const { V, b2Grp, P, neutral, goldCol } = c;
@@ -43,7 +55,7 @@ function drawMyRing(c, b2) {
 /**
  * 2. Annular sector quarters for each team I belong to.
  * @param {PerimeterCtx} c
- * @param {Record<string, any>} b2
+ * @param {Perimeter} b2
  * @param {boolean} showTeams
  */
 function drawQuarters(c, b2, showTeams) {
@@ -112,7 +124,7 @@ function drawQuarters(c, b2, showTeams) {
         badge.renderOrder = 10;
         badge.userData.quarter = q;
         b2Grp.add(badge);
-        graph.b2Badges.push({ sprite: badge, w: W * kp, h: H * kp });
+        view.b2Badges.push({ sprite: badge, w: W * kp, h: H * kp });
       }
     }
   }
@@ -121,7 +133,7 @@ function drawQuarters(c, b2, showTeams) {
 /**
  * 3. Per-person satellite circles on the perimeter.
  * @param {PerimeterCtx} c
- * @param {Record<string, any>} b2
+ * @param {Perimeter} b2
  * @param {boolean} showTeams
  */
 function drawSatellites(c, b2, showTeams) {
@@ -160,7 +172,7 @@ function drawSatellites(c, b2, showTeams) {
 /**
  * 4. Outer organization dotted ring + top badge (no counters).
  * @param {PerimeterCtx} c
- * @param {Record<string, any>} b2
+ * @param {Perimeter} b2
  * @param {boolean} showOrg
  */
 function drawOrgRing(c, b2, showOrg) {
@@ -182,15 +194,15 @@ function drawOrgRing(c, b2, showOrg) {
     orgRing.renderOrder = -2;
     b2Grp.add(orgRing);
 
-    if (graph.labelLayer && !graph.b2OrgEl) {
+    if (view.labelLayer && !view.b2OrgEl) {
       const el = h('span', {
         class: 'glabel depot organisation',
         text: tp('net.org_halo_title', { name: b2.organization.name }),
       });
       el.style.color = orgCol;
       el.style.setProperty('--teinte', orgCol);
-      graph.labelLayer.appendChild(el);
-      graph.b2OrgEl = el;
+      view.labelLayer.appendChild(el);
+      view.b2OrgEl = el;
     }
   }
 }
@@ -198,11 +210,12 @@ function drawOrgRing(c, b2, showOrg) {
 /**
  * The perimeter on the ground: my golden dashed circle, the team quarters, the circle of each
  * person, and the dotted circle of the organization.
+ * @param {Perimeter} b2 @param {boolean} showTeams @param {boolean} showOrg
  */
 export function drawPerimeter(b2, showTeams, showOrg) {
-  const V = graph.V, scene = graph.G.scene(), P = paletteScene();
-  const basic = (o) => new V.THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, ...o });
-  const neutral = (o) => { o.raycast = () => {}; return o; };
+  const V = view.V, scene = view.G.scene(), P = paletteScene();
+  const basic = (/** @type {object} */ o) => new V.THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, ...o });
+  const neutral = (/** @type {Lib3d} */ o) => { o.raycast = () => {}; return o; };
   const b2Grp = new V.THREE.Group();
   const goldCol = P.humain.de;
   const alaCol = P.vif;
@@ -215,5 +228,5 @@ export function drawPerimeter(b2, showTeams, showOrg) {
   drawOrgRing(c, b2, showOrg);
 
   scene.add(b2Grp);
-  graph.iles.push({ il: null, grp: b2Grp, perimeter: { showTeams, showOrg } });
+  view.iles.push({ il: null, grp: b2Grp, perimeter: { showTeams, showOrg } });
 }

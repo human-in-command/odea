@@ -32,7 +32,7 @@ type Deps struct {
 	RateLimiter        *httpx.IPRateLimiter
 	PublishedPublicKey func() string
 	LoadAccountMarks   func(ctx context.Context, ownerUserID int64, all bool) (map[int64]AccountMarks, error)
-	LoadProjectIndex   func(ctx context.Context, userID int64) *domain.ProjectIndex
+	LoadProjectIndex   func(ctx context.Context, userID int64) (*domain.ProjectIndex, error)
 	LoadSessionSpaces  func(ctx context.Context, userID int64, sessionIDs []int64) map[int64]domain.SpaceSet
 	HasOrchestration   bool
 	MachineLoad        machinesports.MachineLoadRepository

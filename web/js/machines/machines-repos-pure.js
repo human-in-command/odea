@@ -274,6 +274,7 @@ export function repoGroups(repos, roots) {
 export function approvalRequested(err) {
   const b = err && err.body;
   if (!err || err.status !== 409 || !b || b.error !== 'repository_needs_approval') return null;
+  // body.details is typed unknown; the launch-refusal shape the server sends is asserted here.
   const d = /** @type {import('../../../tests/front/types/api.generated.js').Apiv3LaunchRefusalDetails} */ (b.details || {});
   if (!d.machine_id || !d.key) return null;
   return { machine_id: d.machine_id, machine: d.machine, tool: d.tool || null, repository: d.repository || null, key: d.key,

@@ -136,6 +136,11 @@ type AttachDeckInput struct {
 	ActorInAnyAttached         bool
 	ActorInTarget              bool
 	ActorIsOriginCreator       bool
+	// OpeningForOthers: the actor opens the target thread in this very transaction,
+	// for others, without entering it. The target is then its own: the actor is
+	// not a participant yet, and the target participation check does not apply.
+	// Origin rights are judged as usual.
+	OpeningForOthers bool
 }
 
 func CanAttachDeck(in AttachDeckInput) *Refusal {
@@ -212,7 +217,7 @@ func attachDeckScopeRefusal(in AttachDeckInput) *Refusal {
 
 // attachDeckTargetRefusal requires a session to be in the target thread.
 func attachDeckTargetRefusal(in AttachDeckInput) *Refusal {
-	if in.Actor.Kind == ActorOperator || in.ActorInTarget {
+	if in.Actor.Kind == ActorOperator || in.ActorInTarget || in.OpeningForOthers {
 		return nil
 	}
 	return RefuseNotParticipant(in.TargetThread.outside(in.ActorInTargetScope),

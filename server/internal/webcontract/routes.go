@@ -17,6 +17,12 @@ type Route struct {
 	Types      []types.Type
 	Responses  []RouteResponse
 	PathParams []RoutePathParam
+
+	// area and handler name the package and function that serve the route; body
+	// is what they read of the request body.
+	area    string
+	handler string
+	body    bodyRead
 }
 
 // RouteResponse is one 2xx HTTP status code and the Go payload types a handler
@@ -45,6 +51,8 @@ type routeFinder struct {
 	assigns map[types.Object][]exprEntry
 	// ranges maps a range variable to its range statement and whether it is the key.
 	ranges map[types.Object]rangeBinding
+	// fieldFuncs lists what is stored in each struct field of function type.
+	fieldFuncs map[types.Object][]types.Object
 }
 
 type funcKey struct {
@@ -120,7 +128,7 @@ func Routes(pkg *Package, prefix string) ([]Route, error) {
 	f := &routeFinder{
 		root: pkg, httpxPath: httpxPath, bodies: map[funcKey]funcBodyEntry{},
 		defs: map[types.Object]exprEntry{}, assigns: map[types.Object][]exprEntry{},
-		ranges: map[types.Object]rangeBinding{},
+		ranges: map[types.Object]rangeBinding{}, fieldFuncs: map[types.Object][]types.Object{},
 	}
 	f.indexAll(pkgs)
 	var routes []Route
@@ -144,7 +152,11 @@ func Routes(pkg *Package, prefix string) ([]Route, error) {
 						if errMsg != "" {
 							unresolvedStatus = append(unresolvedStatus, errMsg)
 						}
+						area, handler := f.handlerArea(p, call.Args[1])
 						routes = append(routes, Route{
+							area:       area,
+							handler:    handler,
+							body:       f.requestBodyRead(p, call.Args[1]),
 							Pattern:    pattern,
 							Types:      allTypes,
 							Responses:  responses,
@@ -197,9 +209,12 @@ func (f *routeFinder) indexNode(p *Package, n ast.Node) {
 				f.bodies[key] = funcBodyEntry{pkg: p, decl: x}
 			}
 		}
+	case *ast.KeyValueExpr:
+		f.bindField(p, x.Key, x.Value)
 	case *ast.AssignStmt:
 		if len(x.Lhs) == len(x.Rhs) {
 			for i, lhs := range x.Lhs {
+				f.bindField(p, lhs, x.Rhs[i])
 				f.define(p, lhs, x.Rhs[i])
 			}
 		}

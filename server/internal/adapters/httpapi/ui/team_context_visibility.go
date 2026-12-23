@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"log/slog"
 
 	"odea/server/internal/domain"
 )
@@ -10,7 +11,8 @@ import (
 // Personal filter `mode` (`domain.TeamContextVisible`): it is judged on its threads (closed
 // ones included; archived ones left out) and on the availabilities of the user's own agents,
 // resolved to their project. The Teams tab (/ui/people) and the Network view (/ui/overview)
-// share it, so both screens agree. Without a filter, or on a read error, every team stays.
+// share it, so both screens agree. Without a filter every team stays. A failed read hides what
+// it cannot place under a filter: an unread team or thread is never shown by default.
 func (h *Handler) teamsVisibleUnder(ctx context.Context, userID int64, teamIDs []int64, mode string) map[int64]bool {
 	out := make(map[int64]bool, len(teamIDs))
 	for _, id := range teamIDs {
@@ -24,23 +26,28 @@ func (h *Handler) teamsVisibleUnder(ctx context.Context, userID int64, teamIDs [
 	tids := make([]int64, 0)
 	teamThreads, err := h.deps.UI.ListTeamThreadRefs(ctx, teamIDs)
 	if err != nil {
-		return out
+		slog.WarnContext(ctx, "team threads could not be read", "error", err)
+		return unreadableVisibility(out, mode)
 	}
 	for _, ref := range teamThreads {
 		threadsOf[ref.TeamID] = append(threadsOf[ref.TeamID], ref.ThreadID)
 		tids = append(tids, ref.ThreadID)
 	}
-	idx := h.LoadProjectIndex(ctx, userID)
-	contexts := h.reads().LoadThreadContextsWith(ctx, userID, tids, idx)
+	idx, idxErr := h.LoadProjectIndex(ctx, userID)
+	contexts := h.reads().LoadThreadContextsWith(ctx, userID, tids, idx, idxErr)
 
 	availOf := make(map[int64][]domain.SpaceSet)
 	avails, err := h.deps.UI.ListUserTeamAvailabilities(ctx, teamIDs, userID)
-	if err != nil {
-		return out
+	availsUnreadable := err != nil
+	if availsUnreadable {
+		slog.WarnContext(ctx, "team availabilities could not be read", "error", err)
 	}
 	for _, av := range avails {
 		var set domain.SpaceSet
-		if p, ok := idx.Resolve(domain.SessionProjectInput{AgentRepo: av.Repo, MachineID: av.MachineID}); ok {
+		if idxErr != nil {
+			// an unreadable project hides the team under a space filter, never shows it by default
+			set = domain.SpaceSet{Unreadable: true}
+		} else if p, ok := idx.Resolve(domain.SessionProjectInput{AgentRepo: av.Repo, MachineID: av.MachineID}); ok {
 			set = domain.SpaceSet{Keys: domain.UnionSpaceKeys([][]string{p.Spaces}), AllSpaces: p.AllSpaces}
 		}
 		availOf[av.TeamID] = append(availOf[av.TeamID], set)
@@ -51,7 +58,20 @@ func (h *Handler) teamsVisibleUnder(ctx context.Context, userID int64, teamIDs [
 		for _, tid := range threadsOf[id] {
 			threadSets = append(threadSets, contexts[tid].Spaces)
 		}
-		out[id] = domain.TeamSpaceVisible(threadSets, availOf[id], mode)
+		availSets := availOf[id]
+		if availsUnreadable {
+			availSets = append(availSets, domain.SpaceSet{Unreadable: true})
+		}
+		out[id] = domain.TeamSpaceVisible(threadSets, availSets, mode)
+	}
+	return out
+}
+
+// unreadableVisibility gives every team the visibility of an unreadable one under mode.
+func unreadableVisibility(out map[int64]bool, mode string) map[int64]bool {
+	visible := domain.SpaceSetVisible(domain.SpaceSet{Unreadable: true}, mode)
+	for id := range out {
+		out[id] = visible
 	}
 	return out
 }
