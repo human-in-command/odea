@@ -139,7 +139,7 @@ function ptUpdateOnPlace() {
   }
   const title = $('.pt-h1', el);
   const { nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur } = waitingCounts(ptData,
-    ptRemaining() + deckEntries(ptData, ptState.done).length);
+    ptRemaining() + deckEntries(ptData).length);
   const nlc = awaitingClickCount(ptData.launch_consents || []);
   if (title) title.textContent = forYouTitle(nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nlc);
   const ctx = $('.pt-ctx', el);
@@ -331,7 +331,7 @@ function renderForYou(/** @type {boolean} */ navigation) {
   const data = ptData || /** @type {ForYouData} */ (/** @type {unknown} */ ({ questions: [], threads: [], badge: 0 }));
   const { nq, nc, not, notAvailable, np, deco, nd, npa, npi, ngp, nur, nlc: nlcCards } = waitingCounts(data,
     data.questions.filter((q) => !ptState.done.has(q.request_id)).length
-      + deckEntries(data, ptState.done).length);
+      + deckEntries(data).length);
   // The title and the sentence count only the consents waiting for a click; the cards are all drawn.
   const nlc = awaitingClickCount(data.launch_consents || []);
   const alerts = contextAlerts(data.context_sessions);

@@ -417,7 +417,7 @@ function forYouContext() {
   const qs = ((ptState.data && ptState.data.questions) || []).filter((q) => !ptState.done.has(q.request_id));
   /** @type {string[]} */
   const names = [];
-  const deckAuthors = deckEntries(ptState.data, ptState.done).map((e) => e.deck.author);
+  const deckAuthors = deckEntries(ptState.data).map((e) => e.deck.author);
   for (const n of [...qs.map(doQuestionAuthor), ...deckAuthors]) if (n && !names.includes(n)) names.push(n);
   if (!names.length) return '';
   const list = names.length === 1 ? names[0]

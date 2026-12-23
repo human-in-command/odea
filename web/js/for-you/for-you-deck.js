@@ -1,215 +1,97 @@
 /*
  * Odea v2 — the user's interface, for-you-deck.js:
- * the card of a deck in the "For You" pile: its question and, for a deck of one decision, its
- * choices, the remark field and one "Send", as the answer column of the deck screen; a deck of
- * several is opened.
+ * the card of a deck in the "For You" pile: its question, what the document is and holds,
+ * and its first image; the answer is given in the document, which "Open" shows.
  *
  * Imports `for-you-shared.js`; never imports `for-you.js` or sibling `for-you-*.js` DOM modules.
  */
 
-import { ago, api, clear, errorBox, h, navigate } from '../core/core.js';
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { ago, api, h, navigate } from '../core/core.js';
+import { tp, tn } from '../i18n/i18n-pure.js';
 import { initials } from '../core/formats-pure.js';
-import {
-  answerCount, answerLabels, answerOutcome, answerAction, recommendedKey, sendDeckAnswer, unsentAnswer,
-} from '../decks/decks-answer-pure.js';
-import { blockChoices, clickStatus, statusClass } from '../decks/decks-choices-pure.js';
-import { pendingRemarkCount, roundAfterRemark } from '../decks/decks-round-pure.js';
-import { remarkBody } from '../decks/decks-remarks-pure.js';
-import { remarkPath } from '../decks/decks-merge-pure.js';
-import { documentFeedbackPath } from '../decks/decks-review-pure.js';
-import { pageDrafts } from '../decks/decks-page-drafts.js';
-import { decisionBlock, deckCardMode, deckDoneKey } from './for-you-deck-pure.js';
-import { forYouCorner, ptState, threadBut } from './for-you-shared.js';
+import { thumbnail } from '../attachments/attachments.js';
+import { deckBoardCount, deckCoverId, deckKindKey } from './for-you-deck-pure.js';
+import { forYouCorner, threadBut } from './for-you-shared.js';
 
 /** @typedef {import('./for-you-deck-pure.js').DeckEntry} DeckEntry */
 /** @typedef {import('./for-you-deck-pure.js').Deck} Deck */
 /** @typedef {import('../decks/decks-blocks-pure.js').DeckBlock} DeckBlock */
-/**
- * @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R
- * @typedef {import('../../../tests/front/types/api.generated.js').Routes[R]} Reply
- */
-/** @typedef {Reply<'GET /api/v3/ui/threads/{thread_id}/decks/{document_id}'>} DeckDetail */
-/** @typedef {Error & { status?: number, body?: { why?: string } }} Failure */
+/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3DeckDetailResponse} DeckDetail */
 
 /** @param {string} path */
 function openButton(path) {
-  return h('button', { class: 'btn pt-dk-open', type: 'button', text: tp('msg.open'), onclick: () => navigate(path) });
+  return h('button', { class: 'btn primary pt-dk-open', type: 'button', text: tp('msg.open'), onclick: () => navigate(path) });
 }
 
 /**
- * What the answer of one card holds: the deck as read, the panels, and the nodes.
- * @typedef {{
- *   entry: DeckEntry, stat: HTMLElement, sent: () => void, drafted: ReturnType<typeof pageDrafts>,
- *   doc: DeckDetail | null, blocks: DeckBlock[], verdicts: number, busy: boolean,
- *   choices: HTMLElement, field: HTMLTextAreaElement, send: HTMLButtonElement, outcome: HTMLElement,
- * }} Answer
- */
-
-/** A 401 is the lock screen's to say. @param {Answer} card @param {Failure} e */
-function refused(card, e) {
-  if (e.status !== 401) clear(card.stat).appendChild(errorBox(e));
-}
-
-/** The count and the line under "Send", which follow the field as it is typed. @param {Answer} card */
-function drawSend({ doc, blocks, verdicts, busy, drafted, entry, field, send, outcome }) {
-  const draft = drafted.readDocument(entry.deck.id);
-  const remarks = pendingRemarkCount(doc);
-  const n = answerCount({ verdicts, remarks, draft });
-  send.textContent = n ? `${tp('te.answer_send')} · ${n}` : tp('te.answer_send');
-  send.disabled = busy || !doc;
-  outcome.textContent = doc ? answerOutcome(answerAction({ remarks, draft, blocks }), doc) : '';
-  field.classList.toggle('mine', !!draft.trim());
-}
-
-/** @param {Answer} card */
-function draw(card) {
-  const { doc, choices } = card;
-  if (!doc) return;
-  const block = decisionBlock(card.blocks);
-  const advised = recommendedKey(block);
-  const unsent = unsentAnswer(doc, card.verdicts);
-  const held = /** @type {HTMLElement | null} */ (choices.contains(document.activeElement) ? document.activeElement : null);
-  clear(choices).append(...(block ? blockChoices(block) : []).map((c) => {
-    const on = !!block && block.status === c.key;
-    const reco = c.key === advised;
-    return h('button', { class: `trv-ans-choice st-${statusClass(c.key)}${reco ? ' reco' : ''}${on ? ' on' : ''}${on && unsent ? ' mine' : ''}`,
-      type: 'button', 'aria-pressed': String(on), disabled: card.busy, dataset: { choice: c.key },
-      onclick: () => choose(card, c.key) },
-    h('span', { class: 'trv-ans-label', text: c.label }),
-    reco ? h('span', { class: 'trv-ans-reco', text: tp('te.recommended') }) : null);
-  }));
-  if (held) /** @type {HTMLElement | null} */ (choices.querySelector(`[data-choice="${held.dataset.choice}"]`))?.focus({ preventScroll: true });
-  drawSend(card);
-}
-
-/** @param {Answer} card */
-async function load(card) {
-  const { deck } = card.entry;
-  try {
-    card.doc = await api('GET', `/api/v3/ui/threads/${deck.thread_id}/decks/${deck.id}`);
-    card.blocks = /** @type {DeckBlock[]} */ (/** @type {unknown} */ ((card.doc && card.doc.blocks) || []));
-    const labels = answerLabels(card.doc);
-    card.field.placeholder = labels.placeholder;
-    card.field.setAttribute('aria-label', labels.ariaLabel);
-    draw(card);
-  } catch (e) {
-    refused(card, /** @type {Failure} */ (e));
-  }
-}
-
-/**
- * Holds the card still while a call is out: the pile is not redrawn under it.
- * @param {Answer} card
- * @param {() => Promise<void>} call
- */
-async function holding(card, call) {
-  if (card.busy || !card.doc) return;
-  card.busy = true;
-  ptState.sends.add(`deck:${card.entry.deck.id}`);
-  clear(card.stat);
-  draw(card);
-  try {
-    await call();
-  } catch (e) {
-    refused(card, /** @type {Failure} */ (e));
-    // the deck may have moved under the card: read it again, the typed text stays
-    if (/** @type {Failure} */ (e).status === 409) await load(card);
-  }
-  card.busy = false;
-  ptState.sends.delete(`deck:${card.entry.deck.id}`);
-  draw(card);
-}
-
-/**
- * Saved without waking the author, as on the deck screen; shown once the server confirms.
- * @param {Answer} card
- * @param {string} key
- */
-function choose(card, key) {
-  return holding(card, async () => {
-    const block = decisionBlock(card.blocks);
-    const status = block ? clickStatus(block.status, key) : null;
-    if (!block || !status) return;
-    /** @type {Reply<'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status'>} */
-    const r = await api('POST', `/api/v3/ui/threads/${card.entry.thread_id}/blocks/${block.id}/status`,
-      { status, version: block.version, silent: true });
-    const changed = /** @type {DeckBlock} */ (/** @type {unknown} */ (r.block));
-    card.blocks = card.blocks.map((b) => (b.id === block.id ? changed : b));
-    card.verdicts += 1;
-  });
-}
-
-/** @param {Answer} card */
-function sendAnswer(card) {
-  const { deck } = card.entry;
-  const tid = deck.thread_id;
-  return holding(card, async () => {
-    try {
-      await sendDeckAnswer({
-        drafts: card.drafted,
-        documentId: deck.id,
-        blocks: card.blocks,
-        postRemark: async (text) => {
-          /** @type {import('../../../tests/front/types/api.generated.js').ContentGlobalRemarkCreatedResponse} */
-          const r = await api('POST', remarkPath(tid, deck.id, null), remarkBody(text, null, { silent: true }));
-          // the pure rule returns the deck it is given, typed by the fields it changes
-          card.doc = /** @type {DeckDetail} */ (/** @type {unknown} */ (
-            roundAfterRemark(/** @type {import('../decks/decks-round-pure.js').RoundDoc} */ (/** @type {unknown} */ (card.doc)), r.remark.id)));
-        },
-        remarks: () => pendingRemarkCount(card.doc),
-        postFeedback: (action) => api('POST', documentFeedbackPath(tid, deck.id), { action }),
-      });
-    } finally {
-      // the remark is recorded even when the feedback is refused: the field then empties
-      card.field.value = card.drafted.readDocument(deck.id);
-    }
-    card.sent();
-  });
-}
-
-/**
- * The choices, the remark field and "Send" of a deck of one decision.
+ * The first image of the document, at its own proportions; a click and Enter open it. Until
+ * the server sends the image (or says there is none usable), the title stands in for it.
  * @param {DeckEntry} entry
- * @param {HTMLElement} stat where a refusal is said
- * @param {() => void} sent the server has the answer
+ * @param {string} path
  * @returns {HTMLElement}
  */
-function answerPanel(entry, stat, sent) {
-  /** @type {Answer} */
-  const card = {
-    entry, stat, sent, drafted: pageDrafts(), doc: null, blocks: [], verdicts: 0, busy: false,
-    choices: h('div', { class: 'trv-ans-choices', role: 'group' }),
-    field: /** @type {HTMLTextAreaElement} */ (h('textarea', { class: 'trv-ans-text', rows: '3' })),
-    send: /** @type {HTMLButtonElement} */ (h('button', { class: 'btn primary sends-agent trv-ans-send', type: 'button' })),
-    outcome: h('p', { class: 'trv-ans-outcome faint', role: 'status' }),
-  };
-  const id = entry.deck.id;
-  card.field.value = card.drafted.readDocument(id);
-  card.send.addEventListener('click', () => sendAnswer(card));
-  card.field.addEventListener('input', () => { card.drafted.keepDocument(id, card.field.value); drawSend(card); });
-  card.field.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); sendAnswer(card); }
-  });
-  drawSend(card);
-  load(card);
-  return h('div', { class: 'pt-dk-answer' }, card.choices, card.field, card.send, card.outcome);
+function deckCover(entry, path) {
+  const { deck } = entry;
+  const title = h('p', { class: 'pt-dk-name faint', text: deck.title });
+  const id = deckCoverId(deck);
+  if (!id) return title;
+  const img = h('img', { class: 'pt-dk-img', alt: '' });
+  thumbnail(deck.thread_id, id, 'l')
+    .then((url) => { img.src = url; })
+    // no image to show: the title says what the document is, the button opens it
+    .catch(() => { /** @type {HTMLElement} */ (img.closest('.pt-dk-cover')).replaceWith(title); });
+  return h('button', { class: 'pt-dk-cover', type: 'button', 'aria-label': tp('msg.open'), onclick: () => navigate(path) }, img);
+}
+
+/**
+ * The counts of the card, filled as they are known: the kind and the decisions come with
+ * the pile's read, the boards with the document.
+ * @param {Deck} deck
+ * @returns {{ el: HTMLElement, setBoards: (blocks: DeckBlock[] | null | undefined) => void }}
+ */
+function deckFacts(deck) {
+  const head = tp(deckKindKey(deck));
+  const boards = h('span', { class: 'pt-dk-boards' });
+  const decisions = h('span', { class: 'pt-dk-boards', text: ` · ${tn('pt.deck_decisions_short', deck.decisions)}` });
+  const el = h('p', { class: 'pt-dk-facts' },
+    h('b', { class: 'pt-dk-kind', text: head }),
+    boards,
+    decisions);
+  return { el, setBoards: (blocks) => { boards.textContent = blocks ? ` · ${tn('pt.deck_boards', deckBoardCount(blocks))}` : ''; } };
+}
+
+/**
+ * The boards of the document, the only count the pile's read does not carry; without the
+ * server's answer the card keeps quiet, the document still says it.
+ * @param {DeckEntry} entry
+ * @param {(blocks: DeckBlock[] | null | undefined) => void} tell
+ */
+async function loadBoards(entry, tell) {
+  try {
+    /** @type {DeckDetail} */
+    const doc = /** @type {DeckDetail} */ (await api('GET', `/api/v3/ui/threads/${entry.thread_id}/decks/${entry.deck.id}`));
+    tell(/** @type {DeckBlock[]} */ (/** @type {unknown} */ ((doc && doc.blocks) || [])));
+  } catch (e) {
+    // a refused read leaves the counts as they are: nothing is guessed
+  }
 }
 
 /**
  * A deck as a card of the pile: who delivered it, since when, in which thread, and its
- * question; then its answer, or the number of its decisions and "Open". It leaves once the
- * server has its answer.
+ * question; then what the document is and holds, its first image, and "Open". It leaves the
+ * pile once the server has the answer, given in the document.
  * @param {DeckEntry} entry
  */
 export function deckCard(entry) {
   const { deck } = entry;
-  const sent = () => ptState.callbacks.ptWithdrawnHere(entry.request_id, deckDoneKey(deck));
   const tid = deck.thread_id;
   const path = `/threads/${tid}/doc/t${deck.id}`;
-  const stat = h('div', { class: 'pt-qstat', role: 'alert' });
   const author = deck.author || tp('pt.an_agent');
-  return h('article', { class: 'pt-card above pt-dk', dataset: { rid: String(entry.request_id) }, 'aria-label': deck.question },
+  const facts = deckFacts(deck);
+  loadBoards(entry, facts.setBoards);
+  // an image makes the card taller than the pile's frame: it takes its height and scrolls
+  const tall = deckCoverId(deck) ? ' tall' : '';
+  return h('article', { class: `pt-card above pt-dk${tall}`, dataset: { rid: String(entry.request_id) }, 'aria-label': deck.question },
     h('div', { class: 'pt-stamp tard', 'aria-hidden': 'true', text: tp('pt.later') }),
     h('div', { class: 'pt-stamp suiv', 'aria-hidden': 'true', text: tp('pt.next_card') }),
     h('div', { class: 'pt-stamp ok', 'aria-hidden': 'true', text: tp('pt.stamp_sent') }),
@@ -220,9 +102,7 @@ export function deckCard(entry) {
         text: `· ${deck.thread_subject || `#${tid}`}`, onclick: () => navigate(`/threads/${tid}`) }),
       forYouCorner(deck, h('span', { class: 'pt-cage', text: ago(entry.created_at) }))),
     h('h2', { class: 'pt-ctitle', text: deck.question }),
-    h('p', { class: 'pt-dk-name faint', text: deck.title }),
-    deckCardMode(deck) === 'answer'
-      ? [answerPanel(entry, stat, sent), h('button', { class: 'link pt-dk-link', type: 'button', text: tp('msg.open'), onclick: () => navigate(path) })]
-      : [h('p', { class: 'pt-dk-count', text: tn('pt.deck_decisions', deck.decisions) }), openButton(path)],
-    stat);
+    facts.el,
+    deckCover(entry, path),
+    openButton(path));
 }

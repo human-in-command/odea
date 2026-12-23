@@ -290,9 +290,9 @@ export function forYouParts(d, done) {
     top: JSON.stringify([openOnes, x.compactions || [], alerts, x.join_requests || [],
       x.new_logins || [], !!x.short_code, x.enrollments || [], x.abandoned_handoffs || [],
       x.factor_changes || [], x.guide || null,
-      // a choice set on a deck card changes what it has left to review: its card stays
+      // what a deck has left to review changes as it is read: its line stays
       plainDecks(x).map((d) => [d.id, d.to_review, d.spaces || [], !!d.all_spaces]),
-      deckEntries(x, done || undefined).map(({ deck: d }) => [deckSignature(d), d.spaces || [], !!d.all_spaces]),
+      deckEntries(x).map(({ deck: d }) => [deckSignature(d), d.spaces || [], !!d.all_spaces]),
       (x.permissions || []).map((p) => [permissionSignature(p), p.spaces || [], !!p.all_spaces]),
       x.launch_consents || [],
       (x.disconnections || []).map((d) => [d.id, d.reason]),

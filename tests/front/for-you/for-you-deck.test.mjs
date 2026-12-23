@@ -2,7 +2,7 @@
 //   node --test tests/front/for-you/for-you-deck.test.mjs
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { asksHuman, deckCardMode, deckDoneKey, deckEntries, deckSignature, decisionBlock,
+import { asksHuman, deckBoardCount, deckCoverId, deckEntries, deckKindKey, deckSignature,
   plainDecks } from '../../../web/js/for-you/for-you-deck-pure.js';
 import { stackOrder } from '../../../web/js/for-you/for-you-pure.js';
 import { forYouParts } from '../../../web/js/for-you/for-you-sections-pure.js';
@@ -12,7 +12,7 @@ import { askedRendering, classifyEvent } from '../../../web/js/events/events-pur
 import { indexThreadDocuments, threadLineDocumentStatus } from '../../../web/js/documents/documents-pure.js';
 
 const deck = (id, over = {}) => ({ id, thread_id: 1, thread_subject: 'subject', title: `deck ${id}`,
-  question: 'Which layout?', turn: 'human', decisions: 1, round: 1, author: 'writer',
+  question: 'Which layout?', turn: 'human', nature: 'decide', decisions: 1, round: 1, author: 'writer',
   created_at: '2026-01-01T00:00:00Z', ready_at: '2026-01-02T00:00:00Z', to_review: 1, ...over });
 
 test('a deck is a decision when it waits for the human with a question', () => {
@@ -33,28 +33,42 @@ test('questions and decks share one pile, the longest wait first', () => {
   assert.deepEqual(stackOrder([...questions, ...deckEntries({ decks: [deck(7)] })], [-7]).later.map((x) => x.request_id), [-7]);
 });
 
-test('an answered delivery leaves the pile, the next one comes back', () => {
-  const done = new Set([deckDoneKey(deck(1))]);
-  assert.deepEqual(deckEntries({ decks: [deck(1)] }, done), []);
-  assert.equal(deckEntries({ decks: [deck(1, { ready_at: '2026-02-01T00:00:00Z' })] }, done).length, 1);
+test('a deck answered in its document leaves the pile when the server says so', () => {
+  // the server stops waiting: the turn moves, the question goes
+  assert.deepEqual(deckEntries({ decks: [deck(1, { turn: 'agent' })] }), []);
+  assert.deepEqual(deckEntries({ decks: [deck(1, { question: null })] }), []);
+  // a new delivery of the same deck asks again
+  assert.equal(deckEntries({ decks: [deck(1, { ready_at: '2026-02-01T00:00:00Z' })] }).length, 1);
 });
 
-test('one decision is answered on the card, several are opened', () => {
-  assert.equal(deckCardMode(deck(1)), 'answer');
-  assert.equal(deckCardMode(deck(1, { decisions: 3 })), 'open');
-  const choices = [{ key: 'a', label: 'A' }, { key: 'b', label: 'B' }];
+test('the card says what it opens: a deck to decide, a document to read', () => {
+  assert.equal(deckKindKey(deck(1)), 'pt.deck_pill');
+  assert.equal(deckKindKey(deck(1, { nature: 'read' })), 'docs.w_doc_Nom');
+});
+
+test('the cover is the first announced image, or nothing', () => {
+  assert.equal(deckCoverId(deck(1)), null);
+  assert.equal(deckCoverId(deck(1, { preview_attachment_ids: [] })), null);
+  assert.equal(deckCoverId(deck(1, { preview_attachment_ids: [12, 4] })), 12);
+});
+
+test('the boards are the groups the headings of the document open', () => {
+  const choices = [{ key: 'a', label: 'A' }];
   const blocks = [{ id: 1, type: 'text', content: 'context' },
-    { id: 2, type: 'text', content: 'inside', panel: 1, choices },
-    { id: 3, type: 'text', content: 'the decision', choices }];
-  assert.equal(decisionBlock(blocks).id, 3);
+    { id: 2, type: 'text', content: 'first', choices },
+    { id: 3, type: 'section', content: 'a heading' },
+    { id: 4, type: 'text', content: 'second', panel: 3, choices }];
+  assert.equal(deckBoardCount(blocks), 2);
+  assert.equal(deckBoardCount([]), 0);
+  assert.equal(deckBoardCount(null), 0);
 });
 
-test('a choice set on the card does not rebuild it', () => {
+test('a deck answering again does not rebuild the pile for nothing', () => {
   assert.equal(deckSignature(deck(1)), deckSignature(deck(1, { to_review: 0, activity_at: 'later' })));
   assert.notEqual(deckSignature(deck(1)), deckSignature(deck(1, { question: 'Another?' })));
   const parts = (d) => forYouParts({ decks: [d] }).top;
   assert.equal(parts(deck(1)), parts(deck(1, { to_review: 0 })));
-  assert.notEqual(parts(deck(1)), forYouParts({ decks: [deck(1)] }, new Set([deckDoneKey(deck(1))])).top);
+  assert.notEqual(parts(deck(1)), parts(deck(1, { question: 'Another?' })));
 });
 
 const choices = [{ key: 'kept', label: 'Keep' }, { key: 'to_redo', label: 'Redo', resume: true }];

@@ -56,7 +56,7 @@ export function drawStack(zone) {
   /** @type {{questions: Question[], all_questions?: Question[]}} */
   const data = ptState.data || { questions: [] };
   // the pile holds the questions and the decks that ask one
-  const decks = deckEntries(data, ptState.done);
+  const decks = deckEntries(data);
   const aliveOnes = [...data.questions.filter((q) => !ptState.done.has(q.request_id)), ...decks];
   const allAlive = [...(data.all_questions || data.questions).filter((q) => !ptState.done.has(q.request_id)), ...decks];
   const laterIds = keepAlive(readLater(), allAlive.map((q) => q.request_id));
