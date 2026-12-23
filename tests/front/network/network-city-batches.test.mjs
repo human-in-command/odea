@@ -2,6 +2,7 @@
 // color on each vertex, and nothing redrawn while nothing changes.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { fadeInPlace } from '../../../web/js/network/network-birth.js';
 import { lotsOf, lotsSignature } from '../../../web/js/network/network-city-batches-pure.js';
 
 const shape = [0, 0, 0, 1, -1, 0, 0, -1, 1], uv = [0, 0, 1, 0, 0, 1];
@@ -31,3 +32,14 @@ test('the signature changes with what shows and not with what does not', () => {
     assert.notEqual(lotsSignature([copy(over)]), same);
   }
 });
+
+test('a departing column is drawn by its copy, which the lots no longer hold', () => {
+  globalThis.requestAnimationFrame = () => 0;
+  const material = (lotted) => ({ opacity: 1, visible: false, userData: lotted ? { lotted: true } : {},
+    clone() { return { ...this, userData: { ...this.userData } }; } });
+  const parts = [{ material: material(true) }, { material: material(false) }];
+  const grp = { visible: true, clone: () => ({ traverse: (f) => parts.forEach((o) => f(o)) }) };
+  fadeInPlace({ add() {}, remove() {} }, grp);
+  assert.deepEqual(parts.map((o) => o.material.visible), [true, false]);
+});
+

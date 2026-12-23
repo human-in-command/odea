@@ -20,6 +20,7 @@ import { rendered } from './network-renders.js';
 function copyOf(v, mesh) {
   const m = mesh.material;
   m.visible = false;   // drawn in its lot
+  m.userData.lotted = true;
   if (!mesh.visible || v.veiled || !v.grp.visible || !Number.isFinite(v.n.x)) return null;
   return { x: v.n.x, y: (v.n.y || 0) + mesh.position.y, z: v.n.z, w: mesh.scale.x, h: mesh.scale.y,
     color: m.color, opacity: m.opacity };
