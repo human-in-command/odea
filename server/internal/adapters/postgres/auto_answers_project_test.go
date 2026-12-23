@@ -200,3 +200,87 @@ func TestProjectAutoAnswerThresholdWrites(t *testing.T) {
 		t.Fatalf("figures of an empty project: %+v %v", figures, err)
 	}
 }
+
+// TestCorrectionSettingsAfterASentAnswer checks the correction of an automatic
+// answer that already left: the card no longer waits, so the open facts lose the
+// person, but the person's global threshold and the card's project (the one that
+// governed the answer) are still read for the correction.
+func TestCorrectionSettingsAfterASentAnswer(t *testing.T) {
+	pool, _ := startTestPostgres(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	now := time.Date(2026, 12, 23, 10, 0, 0, 0, time.UTC)
+	later := now.Add(time.Hour)
+	seed := func(query string, args ...any) int64 {
+		t.Helper()
+		var id int64
+		if err := pool.QueryRow(ctx, query, args...).Scan(&id); err != nil {
+			t.Fatalf("seed %q: %v", query, err)
+		}
+		return id
+	}
+	userID := seed(`INSERT INTO users (login, display_name, email, created_at)
+		VALUES ('corrector', 'Corrector', 'corrector@example.test', $1) RETURNING id`, now)
+	machineID := seed(`INSERT INTO machines (owner_user_id, name, kind) VALUES ($1, 'box', 'machine') RETURNING id`, userID)
+	agentID := seed(`INSERT INTO agents (machine_id, agent_type, name, repo) VALUES ($1, 'claude-code', 'author', 'demo') RETURNING id`, machineID)
+	humanID := seed(`INSERT INTO agents (machine_id, agent_type, name, repo, user_id) VALUES ($1, 'human', 'person', 'demo', $2) RETURNING id`, machineID, userID)
+	sessionID := seed(`INSERT INTO sessions (agent_id, code, adapter, wake_mode, started_at, last_seen_at)
+		VALUES ($1, 'corr1', 'claude-code', 'push', $2, $2) RETURNING id`, agentID, now)
+	projectID := seed(`INSERT INTO repositories (owner_user_id, canonical_key, display_name, auto_answer_threshold, auto_answer_threshold_set_at)
+		VALUES ($1, 'corr/app', 'app', 'from_80', $2) RETURNING id`, userID, now.Add(-time.Hour))
+
+	ui := postgres.NewUIRepo(pool)
+	worker := postgres.NewWorkerRepo(pool)
+	if err := ui.SetAutoAnswerThreshold(ctx, userID, apiv3.AutoAnswerThresholdFrom95, now.Add(-90*time.Minute)); err != nil {
+		t.Fatalf("global from_95: %v", err)
+	}
+	// A 90 % card in the project (from_80) is answered by the project's threshold,
+	// although the global one (from_95) would have kept it.
+	threadID := seed(`INSERT INTO threads (subject, owner_user_id, created_by, scope) VALUES ('Corrections', $1, $2, 'personal') RETURNING id`, userID, agentID)
+	seed(`INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at)
+		VALUES ($1, $2, $3, 'creator', $4) RETURNING id`, threadID, agentID, sessionID, now)
+	card := seed(`INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, author_session, content, options, recommended, confidences, stakes, created_at, project_id)
+		VALUES ($1, $2, 'request', $3, $4, 'Ship?', '["yes","no"]', 0, '[90,10]', 'none', $5, $6) RETURNING id`, threadID, userID, agentID, sessionID, now, projectID)
+	seed(`INSERT INTO request_statuses (message_id, agent_id) VALUES ($1, $2) RETURNING id`, card, humanID)
+
+	decide := func(f domain.AutoAnswerFacts) (domain.AutoAnswerSend, bool) {
+		at, ok := domain.PlanAutoAnswerSend(f, time.Time{}, later)
+		content := domain.AutomaticAnswerText("yes")
+		return domain.AutoAnswerSend{Content: content, Result: content, PlannedAt: at, Now: later, EventData: []byte(`{"request_id":1}`)}, ok
+	}
+	_, sent, err := worker.SendAutoAnswerTx(ctx, card, decide)
+	if err != nil {
+		t.Fatalf("send: %v", err)
+	}
+	if !sent {
+		t.Fatal("the project's from_80 threshold must answer a 90 % card")
+	}
+
+	// The card no longer waits: the open facts do not see the person any more.
+	open, err := ui.LoadAutoAnswerFacts(ctx, []int64{card})
+	if err != nil {
+		t.Fatalf("open facts: %v", err)
+	}
+	if open[card].AskedUserID != 0 {
+		t.Fatalf("a sent card should have no open wait, got asked user %d", open[card].AskedUserID)
+	}
+
+	// The correction still reads the person's settings and the project that governed the answer.
+	settings, err := ui.LoadAutoAnswerSettings(ctx, card, userID)
+	if err != nil {
+		t.Fatalf("correction settings: %v", err)
+	}
+	if settings.ProjectID == nil || *settings.ProjectID != projectID {
+		t.Fatalf("project of a sent card = %v, want %d", settings.ProjectID, projectID)
+	}
+	governing, scope := settings.Governing()
+	if scope != apiv3.AutoAnswerScopeProject || governing.Threshold != apiv3.AutoAnswerThresholdFrom80 {
+		t.Fatalf("governing after the send = (%q, %q), want the project's from_80", governing.Threshold, scope)
+	}
+	if settings.Global.Threshold != apiv3.AutoAnswerThresholdFrom95 {
+		t.Fatalf("global = %q, want from_95", settings.Global.Threshold)
+	}
+}

@@ -269,6 +269,43 @@ func (r *WorkerRepo) SendAutoAnswerTx(ctx context.Context, requestID int64, deci
 	}, true, nil
 }
 
+// autoAnswerSettingsSQL reads the thresholds of the person $2 for the card $1. It
+// does not depend on the card still waiting: a sent answer keeps its governing
+// setting for the correction.
+const autoAnswerSettingsSQL = `
+	SELECT COALESCE(u.auto_answer_threshold, ''), u.auto_answer_threshold_set_at,
+	       pr.id, COALESCE(pr.auto_answer_threshold, ''), pr.auto_answer_threshold_set_at
+	FROM users u
+	LEFT JOIN messages m ON m.id = $1
+	LEFT JOIN repositories pm ON pm.id = m.project_id
+	LEFT JOIN repositories pr ON pr.id = COALESCE(pm.merged_into_id, pm.id) AND pr.owner_user_id = u.id
+	WHERE u.id = $2`
+
+// LoadAutoAnswerSettings implements uiports.AutoAnswerRepository.
+func (r *UIRepo) LoadAutoAnswerSettings(ctx context.Context, requestID, userID int64) (domain.AutoAnswerFacts, error) {
+	var (
+		f                         domain.AutoAnswerFacts
+		global, project           string
+		globalSetAt, projectSetAt *time.Time
+		projectID                 *int64
+	)
+	err := r.q(ctx).QueryRow(ctx, autoAnswerSettingsSQL, requestID, userID).Scan(
+		&global, &globalSetAt, &projectID, &project, &projectSetAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return f, domain.ErrNotFound
+	}
+	if err != nil {
+		return f, fmt.Errorf("read auto answer settings of card %d: %w", requestID, err)
+	}
+	f.Global = autoAnswerSetting(global, globalSetAt)
+	if projectID != nil {
+		p := autoAnswerSetting(project, projectSetAt)
+		f.ProjectID = projectID
+		f.Project = &p
+	}
+	return f, nil
+}
+
 // LoadAutoAnswerFacts implements uiports.AutoAnswerRepository.
 func (r *UIRepo) LoadAutoAnswerFacts(ctx context.Context, requestIDs []int64) (map[int64]domain.AutoAnswerFacts, error) {
 	return loadAutoAnswerFacts(ctx, r.q(ctx), requestIDs)

@@ -135,15 +135,14 @@ func (s *Service) AutoAnswerCorrectionFacts(ctx context.Context, actor domain.Ac
 	if err != nil {
 		return out, err
 	}
-	facts, err := s.stores.AutoAnswers.LoadAutoAnswerFacts(ctx, []int64{requestID})
+	// The person's own settings, not the card's open facts: a card already
+	// answered has no open wait, and its correction still needs them.
+	settings, err := s.stores.AutoAnswers.LoadAutoAnswerSettings(ctx, requestID, actor.UserID)
 	if err != nil {
 		return out, err
 	}
-	out.Threshold, out.ThresholdScope = apiv3.AutoAnswerThresholdNever, apiv3.AutoAnswerScopeGlobal
-	if f, ok := facts[requestID]; ok {
-		setting, scope := f.Governing()
-		out.Threshold, out.ThresholdScope, out.ProjectID = setting.Threshold, scope, f.ProjectID
-	}
+	setting, scope := settings.Governing()
+	out.Threshold, out.ThresholdScope, out.ProjectID = setting.Threshold, scope, settings.ProjectID
 	return out, nil
 }
 
