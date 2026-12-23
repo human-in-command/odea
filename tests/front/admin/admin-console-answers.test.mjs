@@ -27,6 +27,19 @@ test('(a) the functional telemetry rows are read from `endpoints`, the name the 
   assert.deepEqual(P.functionalRows(answer), [{ name: 'GET /api/v3/ui/x', summary: '12 appels', detail: 'latence p95 42 ms' }]);
 });
 
+test('(a) one call reads in the singular, FR and EN, and many in the plural', () => {
+  const one = { endpoints: [{ route: '/api/v3/ui/x', method: 'GET', count: 1, p95_ms: 3 }] };
+  setAppLanguage('en');
+  assert.equal(P.functionalRows(one)[0].summary, '1 call');
+  setAppLanguage('fr');
+  assert.equal(P.functionalRows(one)[0].summary, '1 appel');
+  const many = { endpoints: [{ route: '/api/v3/ui/x', method: 'GET', count: 2, p95_ms: 3 }] };
+  setAppLanguage('en');
+  assert.equal(P.functionalRows(many)[0].summary, '2 calls');
+  setAppLanguage('fr');
+  assert.equal(P.functionalRows(many)[0].summary, '2 appels');
+});
+
 test('(a) an answer without tracked endpoints gives no row, so the section is hidden', () => {
   assert.deepEqual(P.functionalRows({ items: [{ name: 'a name the server does not send' }] }), []);
   assert.deepEqual(P.functionalRows({ endpoints: null }), []);
