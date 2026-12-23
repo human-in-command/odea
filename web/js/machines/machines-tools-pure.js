@@ -11,7 +11,8 @@ import { quotaGaugeClass } from '../plans/account-quota-pure.js';
 
 /**
  * A subscription account of the quota endpoint, as far as the tool choice reads it.
- * @typedef {{machines?: {machine?: string, state?: string, tools?: string[]}[], quotas?: QuotaWindow[]}} QuotaAccount
+ * @typedef {{machines?: {machine?: string, state?: string, tools?: string[] | null}[] | null,
+ *   quotas?: (Omit<QuotaWindow, 'used' | 'limit'> & {used?: number | null, limit?: number | null})[] | null}} QuotaAccount
  */
 /** @typedef {import('../../../tests/front/types/api.js').QuotaWindow} QuotaWindow */
 
@@ -152,8 +153,9 @@ export function toolQuota(accounts, tool, machineName = '') {
   const cs = cands.length ? cands
     : accounts.filter((c) => (c.machines || []).some((p) => p.state !== 'excluded' && (p.tools || []).includes(tool)));
   if (!cs.length) return null;
-  const qs = cs.flatMap((c) => c.quotas || []).filter((q) => q && q.unit !== 'amount'
-    && q.utilization != null && Number.isFinite(Number(q.utilization)));
+  // `used` and `limit` are not read here: the launch listing does not serve them.
+  const qs = /** @type {QuotaWindow[]} */ (cs.flatMap((c) => c.quotas || []).filter((q) => q && q.unit !== 'amount'
+    && q.utilization != null && Number.isFinite(Number(q.utilization))));
   if (!qs.length) return null;
   /** @type {Record<string, string>} */
   const windowName = { '5h': '5\u00a0h', week: tp('machines.week_short'), cycle: tp('machines.month') };

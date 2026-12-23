@@ -11,9 +11,12 @@
  */
 
 /** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
+/** @typedef {import('./layout-pure.js').Availability} Availability */
+/** @typedef {import('./layout-pure.js').AgentOption} AgentOption */
+/** @typedef {ReturnType<typeof import('./layout-pure.js').lentAgentLines>[number]} LentAgentLine */
 import { api, clear, errorBox, h } from './core.js';
-import { unfilteredPath } from './context-filter-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
+import { unfilteredPath } from './context-filter-pure.js';
 import { stopByDefault, liaisonStop, changeBody, directionLabel, withdrawalText,
   toLocalField, expiryLabel, teamAgentOptions, teamHumanOptions, machineLentSummary } from './layout-pure.js';
 
@@ -22,6 +25,7 @@ import { stopByDefault, liaisonStop, changeBody, directionLabel, withdrawalText,
  * `{items}`, empty on a failure (old server, network): the loans simply do not show.
  * `opts`: the options of `api` (`{delayMs}`, the timeout of a poll).
  */
+/** @param {{delayMs?: number}} [opts] */
 export async function readDispositions(opts) {
   try {
     const availabilities = await api('GET', '/api/v3/ui/availabilities', undefined, opts);
@@ -29,6 +33,7 @@ export async function readDispositions(opts) {
   } catch (e) { return { items: [] }; }
 }
 
+/** @param {string} label @param {Element} el @param {string} id */
 function field(label, el, id) {
   return h('div', { class: 'field' }, h('label', { for: id, text: label }), el);
 }
@@ -37,6 +42,7 @@ function field(label, el, id) {
  * The edit form of a loan: direction and expiry only. `fini()` after a successful PATCH,
  * `annuler()` closes the form; the server's answer decides, the view redraws from it.
  */
+/** @param {Availability} availability @param {() => void} fini @param {() => void} annuler */
 function form(availability, fini, annuler) {
   const id = `dispo-${availability.id}`;
   const msg = h('div', { class: 'pp-msg', role: 'status' });
@@ -70,6 +76,7 @@ function form(availability, fini, annuler) {
  * Withdrawal: a confirmation strip, "also stop the liaison" checked by default while it is
  * running. `fini()` redraws from the server's answer.
  */
+/** @param {Availability} availability @param {() => void} fini @param {() => void} annuler */
 function withdrawalStrip(availability, fini, annuler) {
   const msg = h('div', { class: 'pp-msg', role: 'status' });
   const stop = h('input', { type: 'checkbox', id: `dispo-stop-${availability.id}`, checked: stopByDefault(availability) });
@@ -107,6 +114,7 @@ function withdrawalStrip(availability, fini, annuler) {
  * else: no creation, no one else's agents. `loans`: `lentAgentLines`; `fini()` after a
  * successful action redraws from the server's answer.
  */
+/** @param {LentAgentLine[]|null|undefined} loans @param {() => void} fini */
 export function lentAgentsBlock(loans, fini) {
   const lines = (loans || []).map((loan) => {
     const zone = h('div', { class: 'dispo-zone' });
@@ -132,6 +140,7 @@ export function lentAgentsBlock(loans, fini) {
  * Single discreet read-only summary line for a machine card on the Machines screen,
  * linking directly to the Teams view. Returns null when the machine has no shared agents.
  */
+/** @param {string|null|undefined} machineName @param {Availability[]|null|undefined} availabilities */
 export function machineLentSummaryLine(machineName, availabilities) {
   const summary = machineLentSummary(machineName, availabilities);
   if (!summary) return null;
@@ -150,6 +159,7 @@ export function machineLentSummaryLine(machineName, availabilities) {
  * address `login@odea`), then its agents (`dispo:<n>`), never a machine. `alreadyNames`:
  * the humans already in the thread. Without the People screen (refused), agents only.
  */
+/** @param {number} teamId @param {Iterable<string>} [alreadyNames] @param {(string|AgentOption)[]|null} [alreadyAgents] */
 export async function teamCandidates(teamId, alreadyNames, alreadyAgents) {
   const [r, people] = await Promise.all([
     api('GET', `/api/v3/ui/teams/${teamId}/agents`),

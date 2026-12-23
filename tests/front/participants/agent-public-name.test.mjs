@@ -171,9 +171,9 @@ test('for-you-pure masks external question and join request authors without leak
     author_session_role: null,
     author_repo: null,
   });
-  assert.equal(extQuestion.nom, 'agent de Alice · Gemini');
-  assert.equal(extQuestion.adresse, 'dispo:7');
-  assert.equal(extQuestion.depot, null);
+  assert.equal(extQuestion.name, 'agent de Alice · Gemini');
+  assert.equal(extQuestion.address, 'dispo:7');
+  assert.equal(extQuestion.repo, null);
 
   const extSheetQuestion = cardAuthor({
     name: 'Billing Platform · Claude Code',
@@ -183,9 +183,9 @@ test('for-you-pure masks external question and join request authors without leak
     agent_type: 'claude-code',
     ref: 'agent:99',
   });
-  assert.equal(extSheetQuestion.nom, 'Billing Platform · Claude Code');
-  assert.equal(extSheetQuestion.adresse, 'agent:99');
-  assert.equal(extSheetQuestion.depot, null);
+  assert.equal(extSheetQuestion.name, 'Billing Platform · Claude Code');
+  assert.equal(extSheetQuestion.address, 'agent:99');
+  assert.equal(extSheetQuestion.repo, null);
 
   const extJoinReq = requestAuthor({
     who: 'agent of Alice · Gemini',
@@ -197,9 +197,9 @@ test('for-you-pure masks external question and join request authors without leak
     ref: 'agent:55',
     repository: 'should-never-appear',
   });
-  assert.equal(extJoinReq.nom, 'agent de Alice · Gemini');
-  assert.equal(extJoinReq.adresse, 'agent:55');
-  assert.equal(extJoinReq.depot, null);
+  assert.equal(extJoinReq.name, 'agent de Alice · Gemini');
+  assert.equal(extJoinReq.address, 'agent:55');
+  assert.equal(extJoinReq.repo, null);
 });
 
 test('a colleague\'s agent in a system line: its session name whole, the neutral label localized', () => {

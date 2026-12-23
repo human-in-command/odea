@@ -31,6 +31,7 @@ import {
   buildExploreUrlPath,
   clearExploreSlice,
   defaultExploreFilter,
+  nextFilterFromCompareRow,
   parseExploreUrlSearch,
 } from './usage-explore-pure.js';
 import {
@@ -116,20 +117,6 @@ function resolveExploreIO(options) {
     }
   });
   return { fetchUsage, fetchMinutes, minuteFetchSupported, syncUrl, isActive: options.isActive || (() => true) };
-}
-
-/** @param {ExploreFilterState} filter @param {Apiv3UsageCompareRow} row @param {Apiv3UsageGroupBy} groupBy @returns {ExploreFilterState} */
-function nextFilterFromCompareRow(filter, row, groupBy) {
-  if (groupBy === 'billing_tier' && (row.key === 'paid' || row.key === 'free' || row.key === 'local')) {
-    return { ...filter, billingTier: filter.billingTier === row.key ? null : /** @type {Apiv3BillingTier} */ (row.key) };
-  }
-  if (groupBy === 'level') return { ...filter, level: filter.level === row.key ? null : /** @type {Apiv3CognitiveLevel} */ (row.key) };
-  if (groupBy === 'tool') return { ...filter, tool: filter.tool === row.key ? null : row.key };
-  if (groupBy === 'project') return { ...filter, project: filter.project === row.key ? null : row.key };
-  if (groupBy === 'account' && row.tool_account_id != null) {
-    return { ...filter, toolAccountId: filter.toolAccountId === row.tool_account_id ? null : row.tool_account_id };
-  }
-  return { ...filter };
 }
 
 /** @param {ExploreState} st @param {boolean} busy */

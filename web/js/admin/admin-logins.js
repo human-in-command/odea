@@ -11,6 +11,10 @@ import { stamp } from '../shell/state.js';
 import { codeChangeState, loginLine } from './logins-pure.js';
 import { credentialJson, factorLine, browserMessage, creationOptions } from './passkeys-pure.js';
 import { missedTick } from '../core/core-pure.js';
+
+/** @typedef {import('../core/core-pure.js').ReadOptions} ReadOptions */
+/** @typedef {{status?: number}} RequestError the failure of a call: its HTTP status, if any */
+/** @typedef {{items: import('./passkeys-pure.js').PasskeyFactor[]|null, passkeys_available: boolean, domain: string}} AuthFactorsReply */
 import { tn, tp } from '../i18n/i18n-pure.js';
 
 // -- connection log -----------------------------------------------------------------------
@@ -19,6 +23,7 @@ import { tn, tp } from '../i18n/i18n-pure.js';
  * Connections to the interface, most recent first: time, successful or not, account, real
  * IP, origin (local network or Internet), browser. `opts`: the options of `api` (`{delayMs}`).
  */
+/** @param {ReadOptions} [opts] */
 export async function loadLogins(opts) {
   const view = $('#view-connexions');
   let means = $('.cx-moyens', view);
@@ -38,17 +43,18 @@ export async function loadLogins(opts) {
     return;
   }
   clear(el);
-  const ko = data.items.filter((l) => !l.ok).length;
+  const items = data.items || [];
+  const ko = items.filter((l) => !l.ok).length;
   el.appendChild(h('div', { class: 'section-title' },
-    h('span', { text: tp('admin.connexions_title', { n: tn('admin.n_attempts', data.items.length), echecs: ko ? tp('admin.connexions_failed', { n: tn('admin.n_failures', ko) }) : '' }) }),
+    h('span', { text: tp('admin.connexions_title', { n: tn('admin.n_attempts', items.length), echecs: ko ? tp('admin.connexions_failed', { n: tn('admin.n_failures', ko) }) : '' }) }),
     h('span', { class: 'sub', text: stamp() })));
   el.appendChild(h('div', { class: 'faint cx-note', text: tp(data.all ? 'admin.connexions_note_all' : 'admin.connexions_note_mine') }));
-  if (!data.items.length) {
+  if (!items.length) {
     el.appendChild(h('div', { class: 'empty', text: tp('admin.no_connexion') }));
     return;
   }
   const box = h('div', { class: 'card cx-journal' });
-  data.items.forEach((l) => {
+  items.forEach((l) => {
     const x = loginLine(l);
     box.appendChild(h('div', { class: `decision cx-line${x.ko ? ' ko' : ''}` },
       h('div', { class: 'row' },
@@ -67,21 +73,23 @@ export async function loadLogins(opts) {
 
 // -- my sign-in methods -------------------------------------------------------------------
 
-/** @param {any} zone @param {string} [notice] */
+/** @param {HTMLElement} zone @param {string} [notice] */
 async function loadMeans(zone, notice) {
   let d;
   try {
-    d = await api('GET', '/api/v3/ui/auth-factors');
+    d = /** @type {AuthFactorsReply} */ (await api('GET', '/api/v3/ui/auth-factors'));
   } catch (e) {
     if (e.status !== 401) clear(zone).appendChild(errorBox(e));
     return;
   }
   const msg = h('div', { class: 'pp-msg', role: 'status', text: notice || '' });
   const reload = () => loadMeans(zone);
+  /** @param {RequestError} e */
   const say = (e) => { if (e.status !== 401) clear(msg).appendChild(errorBox(e)); };
-  const passkeys = d.items.filter((f) => f.kind === 'passkey').length;
+  const factors = d.items || [];
+  const passkeys = factors.filter((f) => f.kind === 'passkey').length;
   const changed = () => loadMeans(zone, tp('admin.code_changed'));
-  const lines = d.items.map((f) => (f.kind === 'code' ? codeLine(f, changed) : averageLine(f, reload, say)));
+  const lines = factors.map((f) => (f.kind === 'code' ? codeLine(f, changed) : averageLine(f, reload, say)));
   const knows = d.passkeys_available && window.PublicKeyCredential && navigator.credentials;
   clear(zone).appendChild(h('div', { class: 'card cx-means-card' },
     h('div', { class: 'pp-title' }, tp('admin.my_signins'),
@@ -92,14 +100,22 @@ async function loadMeans(zone, notice) {
     msg));
 }
 
+/** @param {string} id @returns {HTMLInputElement} */
 function codeField(id) {
   return h('input', { id, type: 'password', autocomplete: 'current-password', autocapitalize: 'none',
     spellcheck: 'false', placeholder: tp('admin.your_code') });
 }
 
+/**
+ * @param {import('./passkeys-pure.js').PasskeyFactor} f
+ * @param {() => void} reload
+ * @param {(e: RequestError) => void} say
+ * @returns {HTMLElement}
+ */
 function averageLine(f, reload, say) {
   const x = factorLine(f, when);
   const strip = h('div', { class: 'pp-full cx-strip', hidden: true });
+  /** @param {Node} content */
   const open = (content) => { clear(strip).appendChild(content); strip.hidden = false; };
   const rename = () => {
     const name = h('input', { type: 'text', maxlength: '60', value: f.label || '', 'aria-label': tp('admin.new_name') });
@@ -138,6 +154,7 @@ function averageLine(f, reload, say) {
  * The personal code line and the form that changes it.
  * @param {import('./passkeys-pure.js').PasskeyFactor} f
  * @param {() => void} changed
+ * @returns {HTMLElement}
  */
 function codeLine(f, changed) {
   const x = factorLine(f, when);
@@ -196,6 +213,7 @@ function codeLine(f, changed) {
     strip);
 }
 
+/** @param {() => void} reload @param {(e: RequestError) => void} say @returns {HTMLElement} */
 function addForm(reload, say) {
   const name = h('input', { id: 'cx-pk-nom', type: 'text', maxlength: '60', autocomplete: 'off',
     placeholder: tp('admin.passkey_name_ph') });

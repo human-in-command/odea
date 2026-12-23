@@ -329,14 +329,14 @@ test('MODEL_SELECTION_ROLES and RESTARTS follow active language', async () => {
   try {
     I.setAppLanguage('fr');
     assert.equal(M.MODEL_SELECTION_ROLES[0].libelle, 'Basique');
-    assert.equal(F.RESTARTS[0].libelle, 'Plus concis');
-    assert.match(F.RESTARTS[0].texte, /Trop long/);
+    assert.equal(F.RESTARTS[0].label, 'Plus concis');
+    assert.match(F.RESTARTS[0].text, /Trop long/);
 
     I.setAppLanguage('en');
     assert.equal(M.MODEL_SELECTION_ROLES[0].libelle, 'Basic');
     assert.equal(M.MODEL_SELECTION_ROLES[2].libelle, 'Advanced');
-    assert.equal(F.RESTARTS[0].libelle, 'More concise');
-    assert.match(F.RESTARTS[0].texte, /Too long/);
+    assert.equal(F.RESTARTS[0].label, 'More concise');
+    assert.match(F.RESTARTS[0].text, /Too long/);
   } finally {
     I.setAppLanguage('fr');
   }

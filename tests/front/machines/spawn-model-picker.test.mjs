@@ -80,10 +80,10 @@ test('without selection, button names the tool default', () => {
 });
 
 test('listText and currentIndex', () => {
-  assert.equal(P.listText({ lignes: [{ id: 'a' }], reste: 248 }), '248 autres — précise la recherche');
-  assert.equal(P.listText({ lignes: [{ id: 'a' }], reste: 1 }), '1 autre — précise la recherche');
-  assert.equal(P.listText({ lignes: [{ id: 'a' }], reste: 0 }), '');
-  assert.equal(P.listText({ lignes: [], reste: 0 }), 'Aucun modèle.');
+  assert.equal(P.listText({ lines: [{ id: 'a' }], reste: 248 }), '248 autres — précise la recherche');
+  assert.equal(P.listText({ lines: [{ id: 'a' }], reste: 1 }), '1 autre — précise la recherche');
+  assert.equal(P.listText({ lines: [{ id: 'a' }], reste: 0 }), '');
+  assert.equal(P.listText({ lines: [], reste: 0 }), 'Aucun modèle.');
   const lignes = [{ id: '' }, { id: 'auto' }, { id: 'claude-fable' }];
   assert.equal(P.currentIndex(lignes, 'claude-fable'), 2);
   assert.equal(P.currentIndex(lignes, ''), 0);

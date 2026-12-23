@@ -9,10 +9,10 @@ test('sessionActivityState and stateLine align Participants and Network on in_tu
   const sInconnueEnTour = { id: 42, in_turn: true, activity: { state: 'unknown' } };
   assert.equal(sessionActivityState(sInconnueEnTour), 'working');
   assert.deepEqual(stateLine(sInconnueEnTour, Date.now()), {
-    etat: 'working',
-    libelle: 'travaille',
+    state: 'working',
+    label: 'travaille',
     detail: 'tour en cours',
-    depuisS: null,
+    sinceS: null,
   });
   assert.equal(agentState([sInconnueEnTour]), 'working');
 

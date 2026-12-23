@@ -21,7 +21,7 @@ function cas(nom, f) {
 
 const Q = { request_id: 7, content: 'Quel choix ?', options: ['A — x', 'B — y'], recommended: 0, late: false,
   created_at: '2026-10-30T09:00:00Z', thread_id: 3 };
-const sig = (cle, s) => ({ cle, sig: s });
+const sig = (key, s) => ({ key, sig: s });
 
 // -- signatures -------------------------------------------------------------------
 
@@ -50,45 +50,45 @@ cas('the signature of a thread ignores ages but tracks "new" (browser state)', (
 
 cas('nothing changed: everything stays, order does not move', () => {
   const d = P.compareKeys(new Map([[1, 'a'], [2, 'b']]), [sig(1, 'a'), sig(2, 'b')]);
-  assert.deepEqual(d, { gardees: [1, 2], modifiees: [], nouvelles: [], parties: [], ordre: false });
+  assert.deepEqual(d, { kept: [1, 2], changed: [], added: [], removed: [], moved: false });
 });
 
 cas('a new thread is added, the others keep their node', () => {
   const d = P.compareKeys(new Map([[1, 'a'], [2, 'b']]), [sig(3, 'c'), sig(1, 'a'), sig(2, 'b')]);
-  assert.deepEqual(d.nouvelles, [3]);
-  assert.deepEqual(d.gardees, [1, 2]);
-  assert.equal(d.ordre, false);
+  assert.deepEqual(d.added, [3]);
+  assert.deepEqual(d.kept, [1, 2]);
+  assert.equal(d.moved, false);
 });
 
 cas('a gone thread is removed, the others stay', () => {
   const d = P.compareKeys(new Map([[1, 'a'], [2, 'b'], [3, 'c']]), [sig(1, 'a'), sig(3, 'c')]);
-  assert.deepEqual(d.parties, [2]);
-  assert.deepEqual(d.gardees, [1, 3]);
-  assert.deepEqual(d.nouvelles, []);
+  assert.deepEqual(d.removed, [2]);
+  assert.deepEqual(d.kept, [1, 3]);
+  assert.deepEqual(d.added, []);
 });
 
 cas('a modified thread is rebuilt without touching the others', () => {
   const d = P.compareKeys(new Map([[1, 'a'], [2, 'b']]), [sig(1, 'a'), sig(2, 'b2')]);
-  assert.deepEqual(d.modifiees, [2]);
-  assert.deepEqual(d.gardees, [1]);
+  assert.deepEqual(d.changed, [2]);
+  assert.deepEqual(d.kept, [1]);
 });
 
 cas('a thread moving up changes the order: kept nodes are repositioned', () => {
   const d = P.compareKeys(new Map([[1, 'a'], [2, 'b']]), [sig(2, 'b'), sig(1, 'a')]);
-  assert.deepEqual(d.gardees, [2, 1]);
-  assert.equal(d.ordre, true);
+  assert.deepEqual(d.kept, [2, 1]);
+  assert.equal(d.moved, true);
 });
 
 cas('a new or gone thread does not affect the order of kept threads', () => {
   const d = P.compareKeys(new Map([[1, 'a'], [2, 'b'], [3, 'c']]), [sig(4, 'd'), sig(1, 'a'), sig(3, 'c')]);
-  assert.equal(d.ordre, false);
+  assert.equal(d.moved, false);
 });
 
 cas('nothing drawn, or nothing to draw', () => {
-  assert.deepEqual(P.compareKeys(new Map(), [sig(1, 'a')]).nouvelles, [1]);
-  assert.deepEqual(P.compareKeys(null, [sig(1, 'a')]).nouvelles, [1]);
-  assert.deepEqual(P.compareKeys(new Map([[1, 'a']]), []).parties, [1]);
-  assert.equal(P.compareKeys(new Map(), []).ordre, false);
+  assert.deepEqual(P.compareKeys(new Map(), [sig(1, 'a')]).added, [1]);
+  assert.deepEqual(P.compareKeys(null, [sig(1, 'a')]).added, [1]);
+  assert.deepEqual(P.compareKeys(new Map([[1, 'a']]), []).removed, [1]);
+  assert.equal(P.compareKeys(new Map(), []).moved, false);
 });
 
 // -- actionCarte: the fate of the top card -----------------------------------------

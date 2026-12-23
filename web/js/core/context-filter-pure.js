@@ -25,6 +25,30 @@ export const STORAGE_KEY = 'odea.context_filter';
 export const SPACE_ALL = 'all';
 
 /**
+ * A space of the user's server list (`GET /api/v3/ui/spaces`), as far as this module reads it.
+ * @typedef {object} ContextSpace
+ * @property {string} key
+ * @property {string} [label]
+ * @property {boolean} [is_default]
+ * @property {number} [project_count]
+ */
+
+/**
+ * The filter as stored, or as any older version stored it: `mode` (v2) or `work`/`personal` (v1).
+ * @typedef {object} ContextFilterInput
+ * @property {unknown} [mode]
+ * @property {unknown} [work]
+ * @property {unknown} [personal]
+ */
+
+/**
+ * The storage the state is read from and written to (`localStorage` or a like object).
+ * @typedef {object} ContextStorage
+ * @property {(key: string) => string | null} getItem
+ * @property {(key: string, value: string) => void} setItem
+ */
+
+/**
  * The screens (router views) the filter acts on; the header selector shows only there, so
  * it never seems to do nothing.
  * `consommation` is the Usage screen (path /usage), `sessions` the Sessions screen,
@@ -33,8 +57,9 @@ export const SPACE_ALL = 'all';
 const FILTERED_VIEWS = filteredViewIds();
 
 /** Does the filter act on this screen (and so does its selector show)? */
+/** @param {string|null|undefined} view @returns {boolean} */
 export function filterAppliesTo(view) {
-  return FILTERED_VIEWS.includes(view);
+  return view != null && FILTERED_VIEWS.includes(view);
 }
 
 /**
@@ -42,6 +67,7 @@ export function filterAppliesTo(view) {
  * server filters its lists (only those it knows how to filter; other routes ignore it).
  * Unchanged when nothing is filtered (`all`), outside `/api/v3/`, or when the path already says it.
  */
+/** @param {string} path @param {ContextFilterInput|null|undefined} filter @returns {string} */
 export function withContextParam(path, filter) {
   if (typeof path !== 'string' || !path.startsWith('/api/v3/')) return path;
   const mode = contextMode(filter);
@@ -55,6 +81,7 @@ export function withContextParam(path, filter) {
  * what gives an item's state or decides an action (a thread's participants, a session's
  * menu, the Network sheet): the filter only removes items from lists.
  */
+/** @param {string} path @returns {string} */
 export function unfilteredPath(path) {
   if (typeof path !== 'string' || /[?&]context=/.test(path)) return path;
   return path + (path.includes('?') ? '&' : '?') + 'context=all';
@@ -66,16 +93,19 @@ const LABELS = {
 };
 
 /** The fixed labels in the applied language (or the one given). */
+/** @param {string|null} [lang] */
 export function contextLabels(lang) {
   const l = lang || currentAppLanguage();
   return LABELS[l === 'en' ? 'en' : 'fr'];
 }
 
 /** The default state: everything shown. */
+/** @returns {{mode: string}} */
 export function defaultFilter() {
   return { mode: SPACE_ALL };
 }
 
+/** @param {unknown} raw @returns {string} */
 function cleanModeKey(raw) {
   if (typeof raw !== 'string') return SPACE_ALL;
   const k = raw.trim().toLowerCase();
@@ -88,6 +118,7 @@ function cleanModeKey(raw) {
  * Normalizes any stored filter into v2 `{mode: 'all' | '<key>'}`, migrating v1
  * `{work, personal}` transparently. Invalid values fall back to `{mode: 'all'}`.
  */
+/** @param {ContextFilterInput|null|undefined} raw @returns {{mode: string}} */
 export function normalizeFilter(raw) {
   if (!raw || typeof raw !== 'object') return defaultFilter();
   if (typeof raw.mode === 'string') {
@@ -107,6 +138,7 @@ export function normalizeFilter(raw) {
  * Reconciles the stored filter against the user's server spaces list: if the
  * active space key does not exist (deleted or unmigrated), falls back to `'all'`.
  */
+/** @param {ContextFilterInput|null|undefined} filter @param {ContextSpace[]|null|undefined} spaces @returns {{changed: boolean, filter: {mode: string}}} */
 export function reconcileFilter(filter, spaces) {
   const cur = normalizeFilter(filter);
   if (cur.mode === SPACE_ALL) return { changed: false, filter: cur };
@@ -117,6 +149,7 @@ export function reconcileFilter(filter, spaces) {
 }
 
 /** Reads the state from a `localStorage`-like object (never throws). */
+/** @param {ContextStorage|null|undefined} storage @returns {{mode: string}} */
 export function loadFilter(storage) {
   try {
     const text = storage && storage.getItem(STORAGE_KEY);
@@ -127,6 +160,7 @@ export function loadFilter(storage) {
 }
 
 /** Writes the v2 state; returns false when the storage refuses. */
+/** @param {ContextStorage} storage @param {ContextFilterInput|null|undefined} filter @returns {boolean} */
 export function saveFilter(storage, filter) {
   try {
     storage.setItem(STORAGE_KEY, JSON.stringify(normalizeFilter(filter)));
@@ -141,6 +175,7 @@ export function saveFilter(storage, filter) {
  * from `storage` when `key` is null (clear) or `STORAGE_KEY`, reconciles against `spaces`
  * when provided, and reports whether the active mode changed.
  */
+/** @param {ContextFilterInput|null|undefined} prevFilter @param {ContextStorage|null|undefined} storage @param {string|null|undefined} key @param {ContextSpace[]|null|undefined} spaces @returns {{changed: boolean, filter: {mode: string}}} */
 export function nextFilterFromStorage(prevFilter, storage, key, spaces) {
   const prev = normalizeFilter(prevFilter);
   if (key != null && key !== STORAGE_KEY) {
@@ -154,16 +189,19 @@ export function nextFilterFromStorage(prevFilter, storage, key, spaces) {
 }
 
 /** The active space mode: `'all'` or a space key. */
+/** @param {ContextFilterInput|null|undefined} filter @returns {string} */
 export function contextMode(filter) {
   return normalizeFilter(filter).mode;
 }
 
 /** The state for a space mode; an invalid mode shows everything (`'all'`). */
+/** @param {unknown} mode @returns {{mode: string}} */
 export function filterForMode(mode) {
   return { mode: cleanModeKey(mode) };
 }
 
 /** True when the filter hides something (not `'all'`). */
+/** @param {ContextFilterInput|null|undefined} filter @returns {boolean} */
 export function isFiltering(filter) {
   return contextMode(filter) !== SPACE_ALL;
 }
@@ -175,6 +213,7 @@ export function isFiltering(filter) {
  * the project carries it, or it is the active filter mode). The default is never
  * hidden when it is the only space, nor when no other (non-default) space exists.
  */
+/** @param {ContextSpace[]|null|undefined} spaces @param {string[]|null|undefined} [keepKeys] @returns {ContextSpace[]} */
 export function visibleSpaces(spaces, keepKeys = []) {
   const list = Array.isArray(spaces) ? spaces : [];
   const keep = new Set(Array.isArray(keepKeys) ? keepKeys : []);
@@ -187,6 +226,7 @@ export function visibleSpaces(spaces, keepKeys = []) {
  * The selector's dynamic menu: `'all'` ("Tous" / "All") followed by one entry
  * per server space, with `on` marking the active choice.
  */
+/** @param {ContextFilterInput|null|undefined} filter @param {ContextSpace[]|null|undefined} spaces @param {string|null} [lang] @returns {{mode: string, label: string, on: boolean}[]} */
 export function spaceChoices(filter, spaces, lang) {
   const cur = contextMode(filter);
   const labels = contextLabels(lang);
@@ -202,6 +242,7 @@ export function spaceChoices(filter, spaces, lang) {
 }
 
 /** Display label of the active mode in the header pill. */
+/** @param {ContextFilterInput|null|undefined} filter @param {ContextSpace[]|null|undefined} spaces @param {string|null} [lang] @returns {string} */
 export function activeSpaceLabel(filter, spaces, lang) {
   const mode = contextMode(filter);
   const labels = contextLabels(lang);
@@ -215,6 +256,7 @@ export function activeSpaceLabel(filter, spaces, lang) {
  * The space pills of a project card or creation form: one pill per server space
  * plus a trailing "All" ("Tous") pill toggling `all_spaces`.
  */
+/** @param {string[]|null|undefined} projectSpaces @param {boolean|null|undefined} allSpaces @param {ContextSpace[]|null|undefined} spaces @param {string|null} [lang] */
 export function spacePills(projectSpaces, allSpaces, spaces, lang) {
   const labels = contextLabels(lang);
   const list = visibleSpaces(spaces, Array.isArray(projectSpaces) ? projectSpaces : []);
@@ -235,6 +277,7 @@ export function spacePills(projectSpaces, allSpaces, spaces, lang) {
  * Computes the next `{spaces, all_spaces}` payload after clicking a project space
  * pill (`clickedKey` is a space key or `'all'`).
  */
+/** @param {string[]|null|undefined} projectSpaces @param {boolean|null|undefined} allSpaces @param {string} clickedKey @param {ContextSpace[]|null|undefined} spaces @returns {{spaces: string[], all_spaces: boolean}} */
 export function nextProjectSpaces(projectSpaces, allSpaces, clickedKey, spaces) {
   const list = Array.isArray(spaces) ? spaces : [];
   const validKeys = new Set(list.filter((s) => s && typeof s.key === 'string' && s.key !== SPACE_ALL).map((s) => s.key));
@@ -268,6 +311,7 @@ export function nextProjectSpaces(projectSpaces, allSpaces, clickedKey, spaces) 
  * "Tous" / "All" when `all_spaces` is true, resolved space labels joined by ` · `
  * otherwise, or null when the project carries no space.
  */
+/** @param {string[]|null|undefined} projectSpaces @param {boolean|null|undefined} allSpaces @param {ContextSpace[]|null|undefined} spaces @param {string|null} [lang] @returns {string|null} */
 export function projectSpaceLabel(projectSpaces, allSpaces, spaces, lang) {
   const labels = contextLabels(lang);
   if (allSpaces === true) return labels.all;
@@ -281,6 +325,7 @@ export function projectSpaceLabel(projectSpaces, allSpaces, spaces, lang) {
  * Stable fingerprint of the loaded spaces catalog (keys + labels), used to detect
  * late initial loads or renames without re-fetching lists from the server.
  */
+/** @param {ContextSpace[]|null|undefined} spaces @returns {string} */
 export function spacesCatalogSig(spaces) {
   if (!Array.isArray(spaces) || !spaces.length) return '';
   return spaces
@@ -296,6 +341,7 @@ export function spacesCatalogSig(spaces) {
  * - `'for-you'`: For You scoped cards — shows resolved labels or "Tous"/"All" (`isAll: true`).
  * Returns `{ label, isAll, tooltip }` or `null` when nothing should be displayed.
  */
+/** @param {{all_spaces?: boolean|null, spaces?: string[]|null}|null|undefined} item @param {string} surface @param {ContextSpace[]|null|undefined} spaces @param {string|null} [lang] @returns {{label: string, isAll: boolean, tooltip: string}|null} */
 export function spaceBadgeView(item, surface, spaces, lang) {
   if (!item || typeof item !== 'object') return null;
   const allSpaces = item.all_spaces === true;

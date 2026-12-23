@@ -296,7 +296,7 @@ export function approvalBody(a) {
 /**
  * @param {string | null | undefined} filePath
  * @param {Array<{path?: string | null, to_approve?: boolean}> | null | undefined} details
- * @param {{to_approve?: boolean, repository?: string | null} | null | undefined} chosen
+ * @param {{to_approve?: boolean, repository?: boolean | string | null} | null | undefined} chosen
  * @returns {boolean | null}
  */
 export function folderApproval(filePath, details, chosen) {

@@ -24,67 +24,67 @@ function cas(nom, f) {
 cas('own agent: plain role, full address and repository in small', () => {
   const a = P.cardAuthor({ handle: 'forge-demo-claude@host', session_code: 'zuduc',
     session_role: 'devops', repo: 'forge-demo' });
-  assert.equal(a.nom, 'devops');
-  assert.equal(a.adresse, 'forge-demo-claude@host#zuduc');
-  assert.equal(a.depot, 'forge-demo');
+  assert.equal(a.name, 'devops');
+  assert.equal(a.address, 'forge-demo-claude@host#zuduc');
+  assert.equal(a.repo, 'forge-demo');
 });
 
 cas('without a role, the code names the session', () => {
   const a = P.cardAuthor({ handle: 'x-claude@host', session_code: 'k4f2' });
-  assert.equal(a.nom, 'k4f2');
-  assert.equal(a.adresse, 'x-claude@host#k4f2');
+  assert.equal(a.name, 'k4f2');
+  assert.equal(a.address, 'x-claude@host#k4f2');
 });
 
 cas('someone else’s agent: no machine or repository, nothing is invented', () => {
   const a = P.cardAuthor({ handle: 'forge-demo-claude', session_code: 'zuduc',
     session_role: 'devops', repo: null });
-  assert.equal(a.nom, 'devops');
-  assert.equal(a.adresse, 'forge-demo-claude#zuduc');
-  assert.equal(a.depot, null);
-  assert.ok(!a.adresse.includes('@'));
+  assert.equal(a.name, 'devops');
+  assert.equal(a.address, 'forge-demo-claude#zuduc');
+  assert.equal(a.repo, null);
+  assert.ok(!a.address.includes('@'));
 });
 
 cas('without a session: the agent name, address is the handle', () => {
   const a = P.cardAuthor({ handle: 'forge-demo-claude@host' });
-  assert.equal(a.nom, 'forge-demo-claude');
-  assert.equal(a.adresse, 'forge-demo-claude@host');
+  assert.equal(a.name, 'forge-demo-claude');
+  assert.equal(a.address, 'forge-demo-claude@host');
 });
 
 cas('with nothing: "un agent", no address', () => {
   const a = P.cardAuthor({ handle: '' });
-  assert.equal(a.nom, 'un agent');
-  assert.equal(a.adresse, '');
-  assert.equal(a.depot, null);
+  assert.equal(a.name, 'un agent');
+  assert.equal(a.address, '');
+  assert.equal(a.repo, null);
 });
 
 cas('the small line: address alone (the repository is in the header)', () => {
-  assert.equal(P.smallLine({ nom: 'a', adresse: 'a@m#c', depot: 'dep' }), 'a@m#c');
-  assert.equal(P.smallLine({ nom: 'a', adresse: 'a#c', depot: null }), 'a#c');
-  assert.equal(P.smallLine({ nom: 'a', adresse: '', depot: null }), '');
+  assert.equal(P.smallLine({ name: 'a', address: 'a@m#c', repo: 'dep' }), 'a@m#c');
+  assert.equal(P.smallLine({ name: 'a', address: 'a#c', repo: null }), 'a#c');
+  assert.equal(P.smallLine({ name: 'a', address: '', repo: null }), '');
 });
 
 cas('the header: the name, then the repository if there is one', () => {
-  assert.deepEqual(P.cardHead('Expert Odea', { nom: 'x', adresse: 'a', depot: 'demo-ops' }),
-    { nom: 'Expert Odea', depot: 'demo-ops' });
-  assert.deepEqual(P.cardHead('Expert Odea', { nom: 'x', adresse: 'a', depot: null }),
-    { nom: 'Expert Odea', depot: null });
-  assert.deepEqual(P.cardHead('', { depot: 'd' }), { nom: 'un agent', depot: 'd' });
+  assert.deepEqual(P.cardHead('Expert Odea', { name: 'x', address: 'a', repo: 'demo-ops' }),
+    { name: 'Expert Odea', repo: 'demo-ops' });
+  assert.deepEqual(P.cardHead('Expert Odea', { name: 'x', address: 'a', repo: null }),
+    { name: 'Expert Odea', repo: null });
+  assert.deepEqual(P.cardHead('', { repo: 'd' }), { name: 'un agent', repo: 'd' });
 });
 
 cas('questionAuthor reads the server fields of a question', () => {
   const a = P.questionAuthor({ author_handle: 'x@m', author_session_code: 'c1',
     author_session_role: 'scribe', author_repo: 'dep' });
-  assert.deepEqual(a, { nom: 'scribe', adresse: 'x@m#c1', depot: 'dep' });
-  assert.equal(P.questionAuthor({ author_handle: null }).nom, 'un agent');
+  assert.deepEqual(a, { name: 'scribe', address: 'x@m#c1', repo: 'dep' });
+  assert.equal(P.questionAuthor({ author_handle: null }).name, 'un agent');
 });
 
 cas('requestAuthor reads a join request', () => {
   const a = P.requestAuthor({ agent: 'x-claude', who: 'x-claude@m', session_role: 'ops',
     session_code: 'zz', ref: 'x-claude@m#zz', repository: 'dep' });
-  assert.deepEqual(a, { nom: 'ops', adresse: 'x-claude@m#zz', depot: 'dep' });
+  assert.deepEqual(a, { name: 'ops', address: 'x-claude@m#zz', repo: 'dep' });
   const autrui = P.requestAuthor({ agent: 'x-claude', who: 'x-claude', session_role: null,
     session_code: 'zz', ref: 'x-claude#zz', repository: null });
-  assert.deepEqual(autrui, { nom: 'zz', adresse: 'x-claude#zz', depot: null });
+  assert.deepEqual(autrui, { name: 'zz', address: 'x-claude#zz', repo: null });
 });
 
 // -- an enrollment request -------------------------------------------------

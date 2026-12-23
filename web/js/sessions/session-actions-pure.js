@@ -38,7 +38,7 @@ import { isHibernatedSession } from './warm-hibernate-pure.js';
 /**
  * A participant row of a thread.
  * @typedef {object} ThreadParticipant
- * @property {string} agent_type
+ * @property {string} [agent_type]
  * @property {number|null} [session_id]
  * @property {string|null} [session_code]
  * @property {string|null} [handle]
@@ -58,10 +58,10 @@ import { isHibernatedSession } from './warm-hibernate-pure.js';
  * @property {string} subject
  * @property {string} state
  * @property {string|null} [scope]
- * @property {Array.<ThreadParticipant>} [participants]
+ * @property {Array.<ThreadParticipant> | null} [participants]
  * @property {boolean|undefined} [me_participant]
  * @property {boolean|undefined} [created_by_me]
- * @property {{handle?: string, name?: string, display_name?: string, external?: boolean}|null} [created_by]
+ * @property {{handle?: string|null, name?: string|null, display_name?: string|null, external?: boolean}|null} [created_by]
  * @property {string|null} [last_activity_at]
  */
 
@@ -97,8 +97,8 @@ import { isHibernatedSession } from './warm-hibernate-pure.js';
  * The signed-in user, for ownership checks.
  * @typedef {object} KnownUser
  * @property {number|null} [id]
- * @property {string} [login]
- * @property {string} [display_name]
+ * @property {string|null} [login]
+ * @property {string|null} [display_name]
  */
 
 import { tn, tp } from '../i18n/i18n-pure.js';

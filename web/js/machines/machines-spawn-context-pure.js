@@ -25,18 +25,18 @@ import { connectedMachines, foldCard, machineRepos, repoIndex } from './machines
 /**
  * The draft of "Spawn an agent" (the fields the rules read).
  * @typedef {object} DraftIn
- * @property {string | null} [depot]
- * @property {string | null} [dossier]
+ * @property {string | null} [repo]
+ * @property {string | object | null} [folder] a path, or the folder picked in the browser
  * @property {string | null} [machine]
- * @property {string | null} [outil]
+ * @property {string | null} [tool]
  * @property {string | null} [role]
  * @property {string | null} [brief]
- * @property {boolean} [touche]
+ * @property {boolean} [touched]
  */
 /**
  * An open session, as far as the split by repository reads it.
  * @typedef {object} SessionIn
- * @property {string | null} [depot]
+ * @property {string | null} [repo]
  */
 /**
  * An open thread where a session can be added.
@@ -53,14 +53,14 @@ import { connectedMachines, foldCard, machineRepos, repoIndex } from './machines
 // ------------------------
 
 /**
- * Deduces `{depot, machine}` from the participants already present in a thread, favoring
+ * Deduces `{repo, machine}` from the participants already present in a thread, favoring
  * open sessions that can be spawned on their offers, then any non-human agent. Returns
- * `{depot: '', machine: ''}` without a match.
+ * `{repo: '', machine: ''}` without a match.
  */
 /**
  * @param {ParticipantIn[] | null | undefined} participants
  * @param {OfferIn[] | null | undefined} offers
- * @returns {{depot: string, machine: string}}
+ * @returns {{repo: string, machine: string}}
  */
 export function threadContext(participants, offers) {
   const offs = (offers || []).filter((o) => o && o.machine && o.tool);
@@ -96,12 +96,12 @@ export function threadContext(participants, offers) {
     }
     if (!best) return null;
     const [machineName, repo] = best.cle.split('|');
-    return { depot: repo, machine: machineName };
+    return { repo: repo, machine: machineName };
   };
   const found = score(true) || score(false);
   if (found) return found;
   const soleMachine = candidates.map((p) => p.machine).find((m) => m != null && machineList.includes(m)) || '';
-  return { depot: '', machine: soleMachine };
+  return { repo: '', machine: soleMachine };
 }
 
 /**
@@ -164,8 +164,8 @@ export function machineForRepo(offers, repo, currentOne = '', preferredOne = '')
  * line): never empty, tells apart two tools in the same thread.
  */
 /** @param {{role?: string|null, outilLibelle?: string|null, modeleLibelle?: string|null,
- *            depot?: string|null, dossier?: string|null, sujet?: string|null}} [launch] @returns {string} */
-export function autoLaunchRole({ role: roleName, outilLibelle: toolLabel, modeleLibelle: modelLabel, depot: repo, dossier: folder, sujet: subject } = {}) {
+ *            repo?: string|null, folder?: string|null, subject?: string|null}} [launch] @returns {string} */
+export function autoLaunchRole({ role: roleName, outilLibelle: toolLabel, modeleLibelle: modelLabel, repo, folder, subject } = {}) {
   const typed = String(roleName || '').replace(/[\r\n]+/g, ' ').trim();
   if (typed) return typed.slice(0, 60);
   // The labels come from `chosenModelLabel` and `toolLabel`: the same keys strip them,
@@ -201,8 +201,8 @@ export function autoLaunchRole({ role: roleName, outilLibelle: toolLabel, modele
 export function completeDraft(draft, offers) {
   /** @type {DraftIn} */
   const b = draft || {};
-  if (!b.depot && !b.dossier) return false;
-  return (offers || []).some((o) => o && o.machine === b.machine && o.tool === b.outil);
+  if (!b.repo && !b.folder) return false;
+  return (offers || []).some((o) => o && o.machine === b.machine && o.tool === b.tool);
 }
 
 /**
@@ -220,7 +220,7 @@ export function includeAutoDraft({ porte: door, lignesCount: linesCount = 0, bro
   /** @type {DraftIn} */
   const b = draft || {};
   const explicit = Boolean(String(b.role || '').trim() || String(b.brief || '').trim());
-  if (door === 'lancer') return linesCount === 0 || !!b.touche || explicit;
+  if (door === 'lancer') return linesCount === 0 || !!b.touched || explicit;
   return explicit;
 }
 
@@ -228,19 +228,20 @@ export function includeAutoDraft({ porte: door, lignesCount: linesCount = 0, bro
  * Separates the open sessions between those of the current `depot` (first) and the others.
  */
 /**
- * @param {SessionIn[] | null | undefined} aliveOnes
+ * @template {SessionIn} T
+ * @param {T[] | null | undefined} aliveOnes
  * @param {string | null | undefined} repo
- * @returns {{duDepot: SessionIn[], autres: SessionIn[]}}
+ * @returns {{duDepot: T[], autres: T[]}}
  */
 export function splitSessionsByRepo(aliveOnes, repo) {
   const d = String(repo || '').trim().toLowerCase();
   if (!d) return { duDepot: [], autres: aliveOnes || [] };
-  /** @type {SessionIn[]} */
+  /** @type {T[]} */
   const ofRepo = [];
-  /** @type {SessionIn[]} */
+  /** @type {T[]} */
   const others = [];
   for (const x of aliveOnes || []) {
-    if (String(x.depot || '').trim().toLowerCase() === d) ofRepo.push(x);
+    if (String(x.repo || '').trim().toLowerCase() === d) ofRepo.push(x);
     else others.push(x);
   }
   return { duDepot: ofRepo, autres: others };

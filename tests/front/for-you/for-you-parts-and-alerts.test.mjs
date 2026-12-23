@@ -51,8 +51,8 @@ cas('a thread that moves only changes the threads part', () => {
   const d = base();
   d.threads = [fil(7, '2026-10-10T10:05:00Z', 'nouveau message')];
   const b = P.forYouParts(d, new Set());
-  assert.equal(b.haut, a.haut);
-  assert.notEqual(b.fils, a.fils);
+  assert.equal(b.top, a.top);
+  assert.notEqual(b.threads, a.threads);
 });
 
 cas('passing ages change nothing', () => {
@@ -66,8 +66,8 @@ cas('passing ages change nothing', () => {
 cas('a resolved deck block changes the top part', () => {
   const avec = (n) => ({ ...base(), decks: [{ id: 5, thread_id: 7, to_review: n, activity_at: '2026-10-20T08:00:00Z' }] });
   const a = P.forYouParts(avec(3), new Set());
-  assert.notEqual(P.forYouParts(avec(2), new Set()).haut, a.haut);
-  assert.equal(P.forYouParts(avec(3), new Set()).haut, a.haut);
+  assert.notEqual(P.forYouParts(avec(2), new Set()).top, a.top);
+  assert.equal(P.forYouParts(avec(3), new Set()).top, a.top);
 });
 
 cas('a new question changes the top part, not the threads part', () => {
@@ -75,35 +75,35 @@ cas('a new question changes the top part, not the threads part', () => {
   const d = base();
   d.questions.push(q(3, 0));
   const b = P.forYouParts(d, new Set());
-  assert.notEqual(b.haut, a.haut);
-  assert.equal(b.fils, a.fils);
+  assert.notEqual(b.top, a.top);
+  assert.equal(b.threads, a.threads);
 });
 
 cas('a question answered here no longer counts', () => {
   const d = base();
   const seule = { ...d, questions: [q(2, 4)] };
-  assert.equal(P.forYouParts(d, new Set([1])).haut, P.forYouParts(seule, new Set()).haut);
+  assert.equal(P.forYouParts(d, new Set([1])).top, P.forYouParts(seule, new Set()).top);
 });
 
 cas('a gauge below the threshold changes nothing; above it, the top part changes', () => {
   const a = P.forYouParts(base(), new Set());
   const sous = { ...base(), context_sessions: [{ session_id: 5, metrics: { percent: 40 } }] };
-  assert.equal(P.forYouParts(sous, new Set()).haut, a.haut);
+  assert.equal(P.forYouParts(sous, new Set()).top, a.top);
   const sur = { ...base(), context_sessions: [{ session_id: 5, metrics: { percent: 95 } }] };
-  assert.notEqual(P.forYouParts(sur, new Set()).haut, a.haut);
+  assert.notEqual(P.forYouParts(sur, new Set()).top, a.top);
 });
 
 cas('missing data yields two empty parts without error', () => {
   const v = P.forYouParts(null, null);
-  assert.equal(typeof v.haut, 'string');
-  assert.equal(v.fils, '[]');
+  assert.equal(typeof v.top, 'string');
+  assert.equal(v.threads, '[]');
 });
 
 // -- the rest, on the phone ------------------------------------------------------
 
 cas('The rest without threads is empty: Your threads is right below', () => {
-  assert.equal(P.remainderSummary({ acces: 0, demandes: 0, sessions: 0, documents: 0 }), '');
-  assert.equal(P.remainderSummary({ acces: 1, demandes: 0, sessions: 0, documents: 2 }),
+  assert.equal(P.remainderSummary({ access: 0, requests: 0, sessions: 0, documents: 0 }), '');
+  assert.equal(P.remainderSummary({ access: 1, requests: 0, sessions: 0, documents: 2 }),
     '1 alerte d’accès · 2 documents modifiés');
 });
 

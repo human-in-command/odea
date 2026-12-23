@@ -3,6 +3,10 @@ import assert from 'node:assert/strict';
 import {
   sessionWorking,
   sessionBackgroundJob,
+  BACKGROUND_JOB,
+  BACKGROUND_JOB_EN,
+} from '../../../web/js/activity/activity-pure.js';
+import {
   transitiveWorkingThreads,
   parseServerWorkingThreads,
   parseServerBackgroundJobThreads,
@@ -10,9 +14,7 @@ import {
   backgroundJobLabel,
   threadWorkingInfo,
   threadBackgroundJobInfo,
-  BACKGROUND_JOB,
-  BACKGROUND_JOB_EN,
-} from '../../../web/js/activity/activity-pure.js';
+} from '../../../web/js/activity/activity-threads-pure.js';
 import {
   forYouThreadWorking,
   forYouThreadBackgroundJob,
@@ -190,8 +192,8 @@ test('forYouParts and threadSignature change when has_working_agent flips withou
 
   const p1 = forYouParts({ questions: [], threads: [idleThread] });
   const p2 = forYouParts({ questions: [], threads: [busyThread] });
-  assert.equal(p1.haut, p2.haut);
-  assert.notEqual(p1.fils, p2.fils);
+  assert.equal(p1.top, p2.top);
+  assert.notEqual(p1.threads, p2.threads);
 });
 
 test('parseServerBackgroundJobThreads separates background jobs from active LLM working threads', () => {
@@ -255,6 +257,6 @@ test('forYouParts and threadSignature change when has_background_job flips witho
   assert.notEqual(threadSignature(idleThread, false), threadSignature(bgThread, false));
   const p1 = forYouParts({ questions: [], threads: [idleThread] });
   const p2 = forYouParts({ questions: [], threads: [bgThread] });
-  assert.equal(p1.haut, p2.haut);
-  assert.notEqual(p1.fils, p2.fils);
+  assert.equal(p1.top, p2.top);
+  assert.notEqual(p1.threads, p2.threads);
 });

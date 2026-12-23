@@ -25,8 +25,8 @@ test('forYouThreadTakesPart: the server says; the field absent says yes; a follo
   assert.equal(forYouThreadTakesPart({ thread_id: 1 }), true);
   assert.equal(forYouThreadTakesPart({ me_participant: undefined }), true);
   // Followed only: not participated, whatever a stale field says.
-  assert.equal(forYouThreadTakesPart({ suivi: true }), false);
-  assert.equal(forYouThreadTakesPart({ suivi: true, me_participant: true }), false);
+  assert.equal(forYouThreadTakesPart({ followed: true }), false);
+  assert.equal(forYouThreadTakesPart({ followed: true, me_participant: true }), false);
   assert.equal(forYouThreadTakesPart(null), false);
   assert.equal(forYouThreadTakesPart(undefined), false);
 });
@@ -69,8 +69,8 @@ test('a team thread the human has not joined is to join, never between agents', 
 
 test('a thread only followed goes under Between agents, whatever the field says', () => {
   assert.deepEqual(sections([
-    fil(1, { suivi: true, me_participant: true }),
-    fil(2, { suivi: true, last_activity_at: ago(30) }),
+    fil(1, { followed: true, me_participant: true }),
+    fil(2, { followed: true, last_activity_at: ago(30) }),
   ]), [['agents', [1, 2]]]);
 });
 

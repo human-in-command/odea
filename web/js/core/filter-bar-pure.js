@@ -23,9 +23,12 @@
 /** @typedef {Record<string, string[]>} FilterState */
 
 /** The values a row holds in a dimension: none, one, or several. */
+/** @param {FilterDimension} dim @param {object} row @returns {string[]} */
 function valuesOf(dim, row) {
   const v = dim.of(row);
-  return (Array.isArray(v) ? v : [v]).filter((x) => x != null && x !== '');
+  /** @type {string[]} */
+  const all = Array.isArray(v) ? v : v == null ? [] : [v];
+  return all.filter((x) => x != null && x !== '');
 }
 
 /** The state with one value added or removed. */
@@ -55,7 +58,8 @@ export function hasFilters(state) {
 /** @param {object[]|null} rows @param {FilterDimension[]|null} dims @param {FilterState|null} state @param {string|null} [except] @returns {object[]} */
 export function applyFilters(rows, dims, state, except = null) {
   const on = (dims || []).filter((d) => d.key !== except && state && (state[d.key] || []).length);
-  if (!on.length) return [...(rows || [])];
+  // `on` only holds dimensions when a state is given: the guard just narrows the type.
+  if (!on.length || !state) return [...(rows || [])];
   return (rows || []).filter((row) => on.every((d) => valuesOf(d, row).some((v) => state[d.key].includes(v))));
 }
 
@@ -97,7 +101,7 @@ export function pillText(dim, state) {
   return { label: dim.label, choice: held.length === 1 ? dim.name(held[0]) : String(held.length) };
 }
 
-const flat = (s) => String(s || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+const flat = (/** @type {unknown} */ s) => String(s || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 /** Does a text hold every word typed, without case nor accents? Nothing typed: yes. */
 /** @param {string|null|undefined} text @param {string} query @returns {boolean} */
@@ -108,8 +112,13 @@ export function holdsWords(text, query) {
   return words.every((w) => where.includes(w));
 }
 
-/** The options whose label holds every word typed. */
-/** @param {{label: string}[]} options @param {string} query @returns {{label: string}[]} */
+/**
+ * The options whose label holds every word typed.
+ * @template {{label: string}} T
+ * @param {T[]} options
+ * @param {string} query
+ * @returns {T[]}
+ */
 export function searchOptions(options, query) {
   return options.filter((o) => holdsWords(o.label, query));
 }

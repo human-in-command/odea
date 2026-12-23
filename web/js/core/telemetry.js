@@ -19,13 +19,29 @@ import {
   formatSelectAction,
 } from './telemetry-pure.js';
 
+/** @typedef {import('./telemetry-pure.js').FrameEntry} FrameEntry */
+/**
+ * What the HTTP layer reports about one finished call (`recordCallFront`).
+ * @typedef {object} CallInfo
+ * @property {string} method
+ * @property {string} path
+ * @property {number} status
+ * @property {number} durationMs
+ * @property {boolean} [cache304]
+ * @property {boolean} [pollTimeout]
+ * @property {unknown} [rawServerTiming]
+ */
+
 const collector = createFrontCollector();
 let started = false;
+/** @type {unknown} */
 let loopTimer = null;
+/** @type {unknown} */
 let sendTimer = null;
 let perfLongtaskLast = -Infinity;
 let actionLast = '';
 // The latest long frames, to say where a freeze comes from.
+/** @type {FrameEntry[]|null} */
 let images = null; // null: browser without `long-animation-frame`
 
 function perfNow() {
@@ -39,8 +55,13 @@ function currentScreen() {
 }
 
 /** Wired on `creerLecteur` in `core.js`: receives each finished HTTP call. */
-export function recordCallFront(info) {
-  if (!info || isTelemetryRoute(info.path)) return;
+/**
+ * @param {Record<string, unknown>|null|undefined} record the reader's record of a finished call
+ */
+export function recordCallFront(record) {
+  if (!record || isTelemetryRoute(record.path)) return;
+  // The reader (core-pure.js) builds this record with the fields of CallInfo.
+  const info = /** @type {CallInfo} */ (record);
   collector.noterAppel({
     method: info.method,
     path: info.path,
@@ -88,9 +109,16 @@ export function measureRenderedInteraction(view, detail, launch) {
   return res;
 }
 
-/** Measures the load + first paint (`requestAnimationFrame`) of a view. */
+/**
+ * Measures the load + first paint (`requestAnimationFrame`) of a view.
+ * @template T
+ * @param {string} view
+ * @param {() => T} launch
+ * @returns {T}
+ */
 export function measureRenderedView(view, launch) {
   const t0 = perfNow();
+  /** @type {T} */
   let res;
   try {
     res = launch();
@@ -105,8 +133,8 @@ export function measureRenderedView(view, launch) {
       collector.noterRendu(view, perfNow() - t0);
     }
   };
-  if (res && typeof res.then === 'function') {
-    res.then(finish, finish);
+  if (res && typeof (/** @type {{ then?: unknown }} */ (res)).then === 'function') {
+    /** @type {Promise<unknown>} */ (/** @type {unknown} */ (res)).then(finish, finish);
   } else {
     finish();
   }
@@ -137,6 +165,7 @@ async function pushBatchServer() {
  * The freeze, with its cause when the browser says it: the observer entries arrive after the
  * probe step, we wait for them a little.
  */
+/** @param {number} freeze @param {number} end */
 function recordFreeze(freeze, end) {
   const screen = currentScreen();
   const action = actionLast;
@@ -244,10 +273,12 @@ export function startTelemetry() {
   if (typeof PerformanceObserver === 'function'
       && (PerformanceObserver.supportedEntryTypes || []).includes('long-animation-frame')) {
     try {
-      images = [];
+      /** @type {FrameEntry[]} */
+      const frames = [];
+      images = frames;
       new PerformanceObserver((list) => {
-        images.push(...list.getEntries());
-        images.splice(0, images.length - 20);
+        frames.push(...list.getEntries());
+        frames.splice(0, frames.length - 20);
       }).observe({ type: 'long-animation-frame' });
     } catch (e) { images = null; }
   }

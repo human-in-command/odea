@@ -55,6 +55,7 @@ export function baseModel(model) {
   return String(model || '').replace(/-(low|medium|high|xhigh|max)$/i, '');
 }
 
+/** @type {Record<number, string>} */
 const LEVEL_RANK_TO_KEY = {
   10: 'basic',
   20: 'standard',
@@ -63,6 +64,7 @@ const LEVEL_RANK_TO_KEY = {
   50: 'max',
 };
 
+/** @type {Record<string, number>} */
 const LEVEL_KEY_TO_RANK = {
   basic: 10, standard: 20, advanced: 30, expert: 40, max: 50,
   'small-hands': 10, small_hands: 10, 'small hands': 10, helper: 10,
@@ -77,16 +79,20 @@ const LEVEL_KEY_TO_RANK = {
  * object) into `{rank, key, label}` localized in the active UI language, or null.
  */
 /**
- * @param {number|string|{rank?: number, key?: string, role?: string|null, level?: unknown, requested_level?: unknown}|null} level
+ * @typedef {number|string|{rank?: number, key?: string, role?: string|null, level?: unknown,
+ *   requested_level?: unknown}|null|undefined} LevelRef
+ */
+/**
+ * @param {LevelRef} level
  * @returns {LevelInfo|null}
  */
 export function sessionLevelInfo(level) {
   if (level == null) return null;
   if (typeof level === 'object') {
-    const requested = sessionLevelInfo(level.requested_level);
+    const requested = sessionLevelInfo(/** @type {LevelRef} a level reference as served */ (level.requested_level));
     if (requested) return requested;
     if (level.rank == null && level.key == null && Object.hasOwn(level, 'level')) {
-      const derived = sessionLevelInfo(level.level);
+      const derived = sessionLevelInfo(/** @type {LevelRef} a level reference as served */ (level.level));
       if (derived) return derived;
     }
     const ref = level.rank != null ? level.rank : (level.key != null ? level.key : level.role);
@@ -127,12 +133,12 @@ export function briefLabel(m) {
     const suf = g[3] && /^(lite|pro)$/i.test(g[3]) ? ` ${g[3][0].toUpperCase()}${g[3].slice(1).toLowerCase()}` : '';
     return `${fam} ${g[1]}${suf}`;
   }
-  const seg = id.split('/').pop();
-  const word = (w) => (/^deepseek$/i.test(w) ? 'DeepSeek'
+  const seg = id.split('/').pop() || '';
+  const word = (/** @type {string} */ w) => (/^deepseek$/i.test(w) ? 'DeepSeek'
     : /^v\d/i.test(w) ? `V${w.slice(1)}`
     : /^[a-z]+\d+$/i.test(w) ? w.toUpperCase()
       : `${w[0].toUpperCase()}${w.slice(1).toLowerCase()}`);
-  const joinParts = (rest) => {
+  const joinParts = (/** @type {string} */ rest) => {
     const out = [];
     for (const p of rest.split('-').filter(Boolean)) {
       if (/^\d/.test(p)) {
@@ -158,7 +164,7 @@ export function briefLabel(m) {
  * null if unknown.
  */
 /**
- * @param {string|{level?: string, niveau?: string, source?: string}|null} e
+ * @param {string|{level?: string, niveau?: string, source?: string}|null|undefined} e
  * @returns {string|null}
  */
 export function effortLevel(e) {
@@ -180,7 +186,7 @@ export function effortLevel(e) {
  */
 /**
  * @param {string|CatalogModel|null|undefined} model
- * @param {string|{level?: string, niveau?: string, source?: string}|null} [effort]
+ * @param {string|{level?: string, niveau?: string, source?: string}|null|undefined} [effort]
  * @param {Parameters<typeof sessionLevelInfo>[0]} [level]
  * @returns {ModelPill|null}
  */

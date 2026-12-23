@@ -338,7 +338,7 @@ function mountPage() {
   const alert = zone('ss-off');
   const body = zone('ss-body');
   const dock = zone('');
-  const page = h('div', { class: 'ss-page' }, head, silentOnes.panneau, bar.el, sort, alert, body, dock);
+  const page = h('div', { class: 'ss-page' }, head, silentOnes.panel, bar.el, sort, alert, body, dock);
   zones = { bar, head, sort, alert, body, dock, page };
   return zones;
 }
@@ -385,7 +385,7 @@ function render() {
         class: 'btn primary small nf-button ss-nf-btn', type: 'button',
         text: tp('ss.new_thread_btn'),
         title: tp('ss.new_thread_tip'),
-        onclick: () => openNewThread({ machineInitiale: (filters.machine || []).length === 1 ? filters.machine[0] : '' }),
+        onclick: () => openNewThread({ initialMachine: (filters.machine || []).length === 1 ? filters.machine[0] : '' }),
       })),
     h('div', { class: 'ss-controls' }, choiceChips([
       ['ouvertes', tp('ss.tab_open'), String(openOnes.length)],

@@ -25,6 +25,7 @@ import { toolIcon } from '../machines/tool-icons.js';
 import {
   MEASURE_META,
   formatMeasureDisplay,
+  formatPauseSeconds,
   measureFieldValue,
   originLabel,
   sessionPrimaryTitle,
@@ -72,14 +73,6 @@ function renderSessionModelBadge(s) {
   }
   return h('span', { class: 'tag modele', title: pill.titre },
     pill.modele, pill.effort ? h('span', { class: 'eff', text: ` · ${pill.effort}` }) : null);
-}
-
-/** @param {number | null | undefined} sec @returns {string} */
-function formatPauseSeconds(sec) {
-  if (sec == null || !(sec > 0)) return '';
-  if (sec < 60) return tp('usage_explore.step_s', { n: Math.round(sec) });
-  if (sec < 3600) return tp('usage_explore.step_m', { n: Math.round(sec / 60) });
-  return tp('usage_explore.step_h', { n: Math.round(sec / 3600) });
 }
 
 /** @param {Apiv3UsageLineageStep[]} steps @returns {HTMLElement | null} */

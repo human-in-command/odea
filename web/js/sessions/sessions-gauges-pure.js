@@ -190,9 +190,10 @@ export function contextPercent(x) {
 /**
  * The sessions of `context_sessions` to flag in "For You": beyond the threshold, without a
  * compaction already requested (those are under "To compact"), the fullest first.
- * @param {ContextRow[]|null|undefined} list
+ * @template {ContextRow} T
+ * @param {T[]|null|undefined} list
  * @param {number} [threshold]
- * @returns {ContextRow[]}
+ * @returns {T[]}
  */
 export function contextAlerts(list, threshold = ALERT_THRESHOLD) {
   // A hibernated session's measure predates its sleep: no live context alert (#1039).

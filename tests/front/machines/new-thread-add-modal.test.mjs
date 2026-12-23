@@ -24,7 +24,7 @@ test('threadContext: inherits repository and machine from the active session of 
     { agent_type: 'human', name: 'emma' },
     { agent_type: 'gemini', repo: 'agora', machine: 'host', session_id: 3617, session_ended_at: null },
   ], OFFRES);
-  assert.deepEqual(ctx, { depot: 'agora', machine: 'host' });
+  assert.deepEqual(ctx, { repo: 'agora', machine: 'host' });
 });
 
 test('threadContext: prefers live sessions over ended ones', () => {
@@ -33,7 +33,7 @@ test('threadContext: prefers live sessions over ended ones', () => {
     { agent_type: 'claude-code', repo: 'demo-control', machine: 'demo', session_id: 11, session_ended_at: '2026-11-20T00:00:00Z' },
     { agent_type: 'zcode', repo: 'demo-ops', machine: 'host', session_id: 12, session_ended_at: null },
   ], OFFRES);
-  assert.deepEqual(ctx, { depot: 'demo-ops', machine: 'host' });
+  assert.deepEqual(ctx, { repo: 'demo-ops', machine: 'host' });
 });
 
 test('machineForRepository: infers host alone for agora, and prefers best-equipped machine on shared repository', () => {
@@ -72,15 +72,15 @@ test('groupModelsByBase: collapses Gemini effort suffixes into one model + pills
 });
 
 test('autoLaunchRole: keeps entered role, otherwise generates a clear name capped at 60 chars', () => {
-  assert.equal(P.autoLaunchRole({ role: '  Relecteur UX  ', outilLibelle: 'Gemini', depot: 'agora' }), 'Relecteur UX');
-  assert.equal(P.autoLaunchRole({ role: '', outilLibelle: 'Gemini', modeleLibelle: 'Gemini 4 Carbon (Medium)', depot: 'agora' }),
+  assert.equal(P.autoLaunchRole({ role: '  Relecteur UX  ', outilLibelle: 'Gemini', repo: 'agora' }), 'Relecteur UX');
+  assert.equal(P.autoLaunchRole({ role: '', outilLibelle: 'Gemini', modeleLibelle: 'Gemini 4 Carbon (Medium)', repo: 'agora' }),
     'Gemini 4 Carbon · agora');
-  const long = P.autoLaunchRole({ role: '', outilLibelle: 'Claude Code', depot: 'x'.repeat(80) });
+  const long = P.autoLaunchRole({ role: '', outilLibelle: 'Claude Code', repo: 'x'.repeat(80) });
   assert.ok(long.length <= 60);
 });
 
 test('autoIncludeDraft: embeds full draft without double button, without trapping other tabs', () => {
-  const b = { machine: 'host', outil: 'gemini', depot: 'agora', dossier: null, role: '', brief: '', touche: false };
+  const b = { machine: 'host', tool: 'gemini', repo: 'agora', folder: null, role: '', brief: '', touched: false };
   // Spawn tab, no chip: embedded directly!
   assert.equal(P.includeAutoDraft({ porte: 'lancer', lignesCount: 0, brouillon: b, offres: OFFRES }), true);
   // Sessions tab, draft untouched: does NOT add a parasite agent when inviting an existing session!
@@ -91,8 +91,8 @@ test('autoIncludeDraft: embeds full draft without double button, without trappin
 
 test('splitSessionsByRepository and sortThreadsByRepository: matching repository first', () => {
   const sep = P.splitSessionsByRepo([
-    { ref: 'a#1', depot: 'bestiaire' },
-    { ref: 'b#2', depot: 'agora' },
+    { ref: 'a#1', repo: 'bestiaire' },
+    { ref: 'b#2', repo: 'agora' },
   ], 'agora');
   assert.deepEqual(sep.duDepot.map((x) => x.ref), ['b#2']);
   assert.deepEqual(sep.autres.map((x) => x.ref), ['a#1']);

@@ -23,15 +23,15 @@ describe('For You unapproved repository approval cards', () => {
     assert.equal(forYouBadgeCount({ ...data, badge: 5 }, 0), 5);
   });
 
-  it('tracks unapproved_repositories in forYouParts().haut so additions and removals trigger redraw', () => {
+  it('tracks unapproved_repositories in forYouParts().top so additions and removals trigger redraw', () => {
     const empty = forYouParts({ unapproved_repositories: [] }, new Set());
     const withOne = forYouParts({
       unapproved_repositories: [
         { machine: 'workstation-1', key: '/srv/work/alpha', path: '/srv/work/alpha', name: 'alpha', tools: ['claude-code'] },
       ],
     }, new Set());
-    assert.notEqual(empty.haut, withOne.haut);
-    assert.equal(empty.fils, withOne.fils);
+    assert.notEqual(empty.top, withOne.top);
+    assert.equal(empty.threads, withOne.threads);
   });
 
   it('formats EN and FR view labels, titles, path fallback, and toasts', () => {

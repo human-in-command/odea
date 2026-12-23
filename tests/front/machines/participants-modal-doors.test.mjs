@@ -23,17 +23,17 @@ test('agentName: tool is stripped from name, address stays on hover', () => {
 // -- cartesInviter / filtrerCartes -------------------------------------------------------
 
 const CARTES = [
-  { ref: 'a#1', titre: 'T-513 présentations', sous: 'web-portal · Claude Code',
-    depot: 'web-portal', outil: 'Claude Code', machine: 'host', session_id: 1 },
-  { ref: 'b#2', titre: 'Conducteur du cycle', sous: 'web-portal · Claude Code',
-    depot: 'web-portal', outil: 'Claude Code', machine: 'host', session_id: 2 },
-  { ref: 'c', titre: 'Assistant personnel', sous: 'demo-ops · ZCode',
-    depot: 'demo-ops', outil: 'ZCode', machine: 'host', session_id: null },
-  { ref: 'd#3', titre: 'Expert UX', sous: 'demo-ops · Claude Code',
-    depot: 'demo-ops', outil: 'Claude Code', machine: 'host', session_id: 3 },
-  { ref: 'emma@host', titre: 'Emma', sous: 'humain', depot: null, outil: null,
-    machine: 'host', humain: true, session_id: null },
-  { ref: 'e', titre: 'Vagabond', sous: '—', depot: null, outil: 'Cursor',
+  { ref: 'a#1', title: 'T-513 présentations', subtitle: 'web-portal · Claude Code',
+    repo: 'web-portal', tool: 'Claude Code', machine: 'host', session_id: 1 },
+  { ref: 'b#2', title: 'Conducteur du cycle', subtitle: 'web-portal · Claude Code',
+    repo: 'web-portal', tool: 'Claude Code', machine: 'host', session_id: 2 },
+  { ref: 'c', title: 'Assistant personnel', subtitle: 'demo-ops · ZCode',
+    repo: 'demo-ops', tool: 'ZCode', machine: 'host', session_id: null },
+  { ref: 'd#3', title: 'Expert UX', subtitle: 'demo-ops · Claude Code',
+    repo: 'demo-ops', tool: 'Claude Code', machine: 'host', session_id: 3 },
+  { ref: 'emma@host', title: 'Emma', subtitle: 'humain', repo: null, tool: null,
+    machine: 'host', human: true, session_id: null },
+  { ref: 'e', title: 'Vagabond', subtitle: '—', repo: null, tool: 'Cursor',
     machine: 'nomade', session_id: null },
 ];
 
@@ -46,9 +46,9 @@ test('inviteCards: three groups — live, no-session, humans', () => {
 
 test('inviteCards: within a group, sorted by repository then title', () => {
   const g = P.inviteCards([
-    { ref: 'x', titre: 'Zébulon', depot: 'zeta', outil: 'ZCode', machine: 'm' },
-    { ref: 'y', titre: 'Alpha', depot: 'alpha', outil: 'ZCode', machine: 'm' },
-    { ref: 'z', titre: 'Aa', depot: 'alpha', outil: 'ZCode', machine: 'm' },
+    { ref: 'x', title: 'Zébulon', repo: 'zeta', tool: 'ZCode', machine: 'm' },
+    { ref: 'y', title: 'Alpha', repo: 'alpha', tool: 'ZCode', machine: 'm' },
+    { ref: 'z', title: 'Aa', repo: 'alpha', tool: 'ZCode', machine: 'm' },
   ]);
   assert.deepEqual(g.sans.map((c) => c.ref), ['z', 'y', 'x']);
 });
@@ -60,7 +60,7 @@ test('filterCards: role, repository, tool, machine — accent- and case-insensit
   assert.deepEqual(P.filterCards(g, 'zcode').sans.map((x) => x.ref), ['c']);
   assert.deepEqual(P.filterCards(g, 'nomade').sans.map((x) => x.ref), ['e']);
   assert.equal(P.filterCards(g, '').sans.length, 2);
-  const ready = { pretes: [{ ref: 'ready', titre: 'Ready' }] };
+  const ready = { pretes: [{ ref: 'ready', title: 'Ready' }] };
   assert.deepEqual(P.filterCards(ready, 'read').pretes.map((x) => x.ref), ['ready']);
   assert.deepEqual(P.filterCards(g, 'emma').humains.map((x) => x.ref), ['emma@host']);
   assert.equal(P.filterCards(g, 'rien du tout').vivantes.length, 0);
@@ -111,22 +111,22 @@ test('repositoryIndex: tools per machine, in server order', () => {
 // -- phraseLancement --------------------------------------------------------------------
 
 test('launchSentence: "Une session Claude Code sur host, dans…"', () => {
-  assert.equal(P.launchSentence({ outil: 'Claude Code', machine: 'host',
-    depot: 'web-portal', role: 'Relecteur du lot' }),
+  assert.equal(P.launchSentence({ tool: 'Claude Code', machine: 'host',
+    repo: 'web-portal', role: 'Relecteur du lot' }),
     'Une session Claude Code sur host, dans web-portal, entrera dans le fil comme « Relecteur du lot ».');
 });
 
 test('launchSentence: chosen folder, another thread, expected role', () => {
-  assert.equal(P.launchSentence({ outil: 'ZCode', machine: 'nomade',
-    dossier: '/tmp/essaix', role: 'Essayeur', dansFil: 'ce fil' }),
+  assert.equal(P.launchSentence({ tool: 'ZCode', machine: 'nomade',
+    folder: '/tmp/essaix', role: 'Essayeur', inThread: 'ce fil' }),
     'Une session ZCode sur nomade, dans le dossier /tmp/essaix, entrera dans ce fil comme « Essayeur ».');
-  assert.equal(P.launchSentence({ outil: 'Cursor', machine: 'host',
-    depot: 'forge-demo', role: '  ' }),
+  assert.equal(P.launchSentence({ tool: 'Cursor', machine: 'host',
+    repo: 'forge-demo', role: '  ' }),
     'Une session Cursor sur host, dans forge-demo, entrera dans le fil comme « … ».');
 });
 
 test('launchSentence: without repository or folder, nothing to say', () => {
-  assert.equal(P.launchSentence({ outil: 'ZCode', machine: 'host', role: 'Rien' }), null);
+  assert.equal(P.launchSentence({ tool: 'ZCode', machine: 'host', role: 'Rien' }), null);
 });
 
 // -- textePied --------------------------------------------------------------------------
@@ -183,8 +183,8 @@ test('connected machine without offer: line states the machine and what it lacks
 });
 
 test('an agent lent to the team is in its own group, neither a person nor an idle agent', () => {
-  const g = P.inviteCards([{ ref: 'dispo:4', titre: 'Atlas', prete: true, humain: false, session_id: null },
-    { ref: 'emma', titre: 'Emma', humain: true, session_id: null }]);
+  const g = P.inviteCards([{ ref: 'dispo:4', title: 'Atlas', ready: true, human: false, session_id: null },
+    { ref: 'emma', title: 'Emma', human: true, session_id: null }]);
   assert.deepEqual(g.pretes.map((x) => x.ref), ['dispo:4']);
   assert.deepEqual(g.humains.map((x) => x.ref), ['emma']);
   assert.equal(g.sans.length, 0);

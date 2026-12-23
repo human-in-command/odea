@@ -23,6 +23,22 @@ import {
   showForYouToast, authorHeader, authorSmall,
 } from './for-you-shared.js';
 
+/** @typedef {import('./for-you-sections-pure.js').Payload} Payload */
+/** @typedef {import('./for-you-sections-pure.js').ForYouData} ForYouData */
+
+/**
+ * The badge after a card left here: the server's next read confirms it.
+ * @param {ForYouData} data
+ */
+function ptOneLess(data) {
+  if (data.badge != null && data.badge > 0) data.badge -= 1;
+  updateForYouBadge(forYouBadgeCount(data, ptRemaining()));
+}
+
+/**
+ * @param {NonNullable<Payload['project_alerts']>} list
+ * @returns {HTMLElement}
+ */
 export function ptProjectAlerts(list) {
   const box = h('div', { class: 'pt-compactions pt-project-alerts' },
     h('div', { class: 'section-title' },
@@ -30,8 +46,9 @@ export function ptProjectAlerts(list) {
       h('span', { class: 'sub', text: t(list.length > 1 ? 'pt.project_alert_many' : 'pt.project_alert_one', { n: list.length }) })));
   for (const a of list) {
     const stat = h('div', { class: 'pt-qstat' });
+    /** @type {HTMLButtonElement[]} */
     const buttons = [];
-    const resolve = async (action, btn) => {
+    const resolve = async (/** @type {'keep' | 'restore'} */ action) => {
       for (const b of buttons) b.disabled = true;
       try {
         await api('POST', `/api/v3/ui/projects/alerts/${a.id}/resolve`, { action });
@@ -47,18 +64,21 @@ export function ptProjectAlerts(list) {
       type: 'button',
       text: isDispute ? t('pt.project_alert_keep_sheet') : t('pt.project_alert_keep', { v: a.new_version }),
     });
-    keepBtn.onclick = () => resolve('keep', keepBtn);
+    keepBtn.onclick = () => resolve('keep');
     buttons.push(keepBtn);
 
+    /** @type {HTMLButtonElement | null} */
     let restoreBtn = null;
     if (!isDispute && a.base_version != null) {
-      restoreBtn = h('button', {
+      /** @type {HTMLButtonElement} */
+      const restore = h('button', {
         class: 'btn',
         type: 'button',
         text: t('pt.project_alert_restore', { v: a.base_version }),
       });
-      restoreBtn.onclick = () => resolve('restore', restoreBtn);
-      buttons.push(restoreBtn);
+      restore.onclick = () => resolve('restore');
+      buttons.push(restore);
+      restoreBtn = restore;
     }
 
     const openLink = h('button', {
@@ -93,12 +113,20 @@ export function ptProjectAlerts(list) {
 
 // -- access --------------------------------------------------------------------------------
 
-/** A passkey added or removed: time, where from, browser. */
+/**
+ * A passkey added or removed: time, where from, browser.
+ * @param {NonNullable<Payload['factor_changes']>[number]} a
+ * @returns {string}
+ */
 export function factorText(a) {
   return [a.text, a.at ? ago(a.at) : '', a.origin === 'public' ? tp('pt.enrol_from_ip', { ip: a.ip }) : tp('pt.from_lan')]
     .filter(Boolean).join(' · ');
 }
 
+/**
+ * @param {NonNullable<Payload['factor_changes']>} list
+ * @returns {HTMLElement}
+ */
 export function ptFactors(list) {
   const box = h('div', { class: 'pt-compactions' },
     h('div', { class: 'section-title' },
@@ -127,12 +155,18 @@ export function ptFactors(list) {
   return box;
 }
 
+/**
+ * @param {NonNullable<Payload['new_logins']>} list
+ * @returns {HTMLElement}
+ */
 export function ptLogins(list) {
   const box = h('div', { class: 'pt-compactions' },
     h('div', { class: 'section-title' },
       h('span', { text: tp('pt.new_login') }),
       h('span', { class: 'sub', text: tn('pt.n_logins', list.length) })));
-  for (const l of list) {
+  // The card reads two names of a person that the For You login rows do not carry.
+  for (const l of /** @type {(NonNullable<Payload['new_logins']>[number]
+    & {display_name?: string, login?: string})[]} */ (list)) {
     const stat = h('div', { class: 'pt-qstat' });
     const seen = h('button', { class: 'btn', type: 'button', text: tp('pt.thats_me') });
     seen.onclick = async () => {
@@ -145,8 +179,9 @@ export function ptLogins(list) {
         if (e.status !== 401) clear(stat).appendChild(errorBox(e));
       }
     };
+    // Casts: LoginRow leaves out the nulls the wire carries, alertText reads them fine.
     box.appendChild(h('div', { class: 'card pt-compact', dataset: { cid: String(l.id) } },
-      h('p', { class: 'pt-compact-line', text: alertText(l) }),
+      h('p', { class: 'pt-compact-line', text: alertText(/** @type {import('../admin/logins-pure.js').LoginRow} */ (l)) }),
       h('div', { class: 'pt-qmeta', text: [l.display_name || l.login, l.at ? ago(l.at) : ''].filter(Boolean).join(' · ') }),
       h('div', { class: 'pt-qmeta', text: tp('pt.new_login_server_tip') }),
       h('div', { class: 'pt-compact-actions' }, seen,
@@ -159,6 +194,8 @@ export function ptLogins(list) {
 /**
  * A pending enrollment request (announced machine, type, real IP, code, age); the decision
  * is taken on the approval screen, where the reminder is repeated.
+ * @param {NonNullable<Payload['enrollments']>} list
+ * @returns {HTMLElement}
  */
 export function ptEnrollments(list) {
   const box = h('div', { class: 'pt-compactions' },
@@ -175,6 +212,10 @@ export function ptEnrollments(list) {
   return box;
 }
 
+/**
+ * @param {string} command
+ * @returns {HTMLElement}
+ */
 export function ptCodeShort(command) {
   return h('div', { class: 'pt-compactions' },
     h('div', { class: 'card pt-compact' },
@@ -188,6 +229,8 @@ export function ptCodeShort(command) {
 
 /**
  * 1-click Approve / Ignore cards for unapproved repositories on owned machines.
+ * @param {NonNullable<Payload['unapproved_repositories']>} list
+ * @returns {HTMLElement}
  */
 export function ptUnapprovedRepositories(list) {
   const firstView = unapprovedRepositoryView(list[0]);
@@ -196,9 +239,10 @@ export function ptUnapprovedRepositories(list) {
     const v = unapprovedRepositoryView(repo);
     const stat = h('div', { class: 'pt-qstat' });
     const card = h('article', { class: 'card pt-pinv-card pt-repo-card', dataset: { repoId: v.id } });
+    /** @type {HTMLButtonElement[]} */
     const btns = [];
 
-    const decide = (state, toastMsg) => async () => {
+    const decide = (/** @type {'confirmed' | 'excluded'} */ state, /** @type {string} */ toastMsg) => async () => {
       for (const b of btns) b.disabled = true;
       clear(stat);
       try {
@@ -213,8 +257,7 @@ export function ptUnapprovedRepositories(list) {
           ptState.data.unapproved_repositories = ptState.data.unapproved_repositories.filter(
             (x) => `${x.machine || ''}:${x.key || x.path || ''}` !== v.id,
           );
-          if (ptState.data.badge != null && ptState.data.badge > 0) ptState.data.badge -= 1;
-          updateForYouBadge(forYouBadgeCount(ptState.data, ptRemaining()));
+          ptOneLess(ptState.data);
         }
         if (!wrap.querySelector('.pt-repo-card')) wrap.remove();
         showForYouToast(toastMsg);
@@ -241,7 +284,7 @@ export function ptUnapprovedRepositories(list) {
 
     const metaStrip = h('div', { class: 'pt-pinv-ctx' },
       h('code', { class: 'pt-pinv-chip mono', text: v.path }),
-      ...v.tools.map((tool) => h('span', { class: 'pt-pinv-team-pill', text: tool })));
+      ...v.tools.map((/** @type {string} */ tool) => h('span', { class: 'pt-pinv-team-pill', text: tool })));
 
     card.append(
       h('div', { class: 'pt-pinv-head' },
@@ -258,16 +301,20 @@ export function ptUnapprovedRepositories(list) {
 
 /**
  * 1-click owner approval cards for private agents requested inside a team thread.
+ * @param {NonNullable<Payload['pending_agent_invites']>} list
+ * @returns {HTMLElement}
  */
 export function ptPendingInvites(list) {
   const wrap = h('section', { class: 'pt-pinv-list', 'aria-label': tp('pt.pending_invite_eyebrow') });
   for (const inv of list) {
     const v = pendingInviteView(inv);
     const stat = h('div', { class: 'pt-qstat' });
+    /** @type {HTMLButtonElement[]} */
     const btns = [];
     const card = h('article', { class: 'card pt-pinv-card', dataset: { invId: String(inv.id) } });
 
-    const decide = (action, body, toastKey) => async () => {
+    const decide = (/** @type {{action: string, direction?: string}} */ body,
+      /** @type {string} */ toastKey) => async () => {
       for (const b of btns) b.disabled = true;
       clear(stat);
       try {
@@ -275,8 +322,7 @@ export function ptPendingInvites(list) {
         card.remove();
         if (ptState.data && Array.isArray(ptState.data.pending_agent_invites)) {
           ptState.data.pending_agent_invites = ptState.data.pending_agent_invites.filter((x) => x.id !== inv.id);
-          if (ptState.data.badge != null && ptState.data.badge > 0) ptState.data.badge -= 1;
-          updateForYouBadge(forYouBadgeCount(ptState.data, ptRemaining()));
+          ptOneLess(ptState.data);
         }
         if (!wrap.querySelector('.pt-pinv-card')) wrap.remove();
         showForYouToast(tp(toastKey, { agent: v.agentName }));
@@ -291,19 +337,19 @@ export function ptPendingInvites(list) {
       class: 'btn primary pt-pinv-btn',
       type: 'button',
       text: tp('pt.pending_invite_thread_btn'),
-      onclick: decide('thread_only', { action: 'thread_only' }, 'pt.pending_invite_toast_thread'),
+      onclick: decide({ action: 'thread_only' }, 'pt.pending_invite_toast_thread'),
     });
     const btnLend = h('button', {
       class: 'btn pt-pinv-btn',
       type: 'button',
       text: tp('pt.pending_invite_lend_btn'),
-      onclick: decide('lend_team', { action: 'lend_team', direction: 'both' }, 'pt.pending_invite_toast_lend'),
+      onclick: decide({ action: 'lend_team', direction: 'both' }, 'pt.pending_invite_toast_lend'),
     });
     const btnRefuse = h('button', {
       class: 'btn danger pt-pinv-btn',
       type: 'button',
       text: tp('pt.pending_invite_refuse_btn'),
-      onclick: decide('refuse', { action: 'refuse' }, 'pt.pending_invite_toast_refuse'),
+      onclick: decide({ action: 'refuse' }, 'pt.pending_invite_toast_refuse'),
     });
     btns.push(btnThread, btnLend, btnRefuse);
 
@@ -354,6 +400,8 @@ export function ptPendingInvites(list) {
 /**
  * Approval cards for guest gateways proposed by an agent. Approving creates the real
  * gateway and shows the link and the code once, with a copy button; refusing tells the thread.
+ * @param {NonNullable<Payload['gateway_proposals']>} list
+ * @returns {HTMLElement}
  */
 export function ptGatewayProposals(list) {
   const wrap = h('section', { class: 'pt-pinv-list pt-gwp-list', 'aria-label': tp('pt.gw_prop_eyebrow') });
@@ -361,28 +409,29 @@ export function ptGatewayProposals(list) {
     const v = gatewayProposalView(p);
     const stat = h('div', { class: 'pt-qstat' });
     const card = h('article', { class: 'card pt-pinv-card pt-gwp-card', dataset: { gwpId: String(p.id) } });
+    /** @type {HTMLButtonElement[]} */
     const btns = [];
     const done = () => {
       if (ptState.data && Array.isArray(ptState.data.gateway_proposals)) {
         ptState.data.gateway_proposals = ptState.data.gateway_proposals.filter((x) => x.id !== p.id);
-        if (ptState.data.badge != null && ptState.data.badge > 0) ptState.data.badge -= 1;
-        updateForYouBadge(forYouBadgeCount(ptState.data, ptRemaining()));
+        ptOneLess(ptState.data);
       }
     };
-    const call = (path, body) => api('POST', `/api/v3/ui/gateway-proposals/${p.id}/${path}`, body);
+    const call = (/** @type {'approve' | 'reject'} */ path, /** @type {object} */ body) => api('POST', `/api/v3/ui/gateway-proposals/${p.id}/${path}`, body);
 
     const approve = h('button', { class: 'btn primary pt-pinv-btn', type: 'button', text: tp('pt.gw_prop_approve') });
     const refuse = h('button', { class: 'btn danger pt-pinv-btn', type: 'button', text: tp('pt.gw_prop_refuse') });
     btns.push(approve, refuse);
-    const lock = (on) => { for (const b of btns) b.disabled = on; };
+    const lock = (/** @type {boolean} */ on) => { for (const b of btns) b.disabled = on; };
 
     approve.onclick = async () => {
       lock(true);
       clear(stat);
       try {
+        /** @type {import('../../../tests/front/types/api.generated.js').Routes['POST /api/v3/ui/gateway-proposals/{id}/approve']} */
         const res = await call('approve', {});
         done();
-        const gw = (res && res.gateway) || {};
+        const gw = (res && res.gateway) || /** @type {Partial<typeof res.gateway>} */ ({});
         const text = gw.to_send || [gw.link, gw.code ? `Code: ${gw.code}` : ''].filter(Boolean).join('\n');
         let result;
         if ((v.action === 'extend' || v.action === 'revoke') && !text) {
@@ -444,12 +493,17 @@ export function ptGatewayProposals(list) {
   return wrap;
 }
 
+/**
+ * @param {NonNullable<Payload['join_requests']>} list
+ * @returns {HTMLElement}
+ */
 export function ptEntries(list) {
   const box = h('div', { class: 'pt-compactions' },
     h('div', { class: 'section-title' },
       h('span', { text: list.length > 1 ? tp('pt.join_many') : tp('pt.join_one') }),
       h('span', { class: 'sub', text: tn('pt.rest_requests', list.length) })));
-  const action = (b, stat, call) => async () => {
+  const action = (/** @type {HTMLButtonElement} */ b, /** @type {HTMLElement} */ stat,
+    /** @type {() => Promise<unknown>} */ call) => async () => {
     b.disabled = true;
     try {
       await call();
@@ -474,7 +528,7 @@ export function ptEntries(list) {
     const sendRefusal = h('button', { class: 'btn', type: 'button', text: tp('pt.join_send_refuse') });
     sendRefusal.onclick = action(sendRefusal, stat, () => api('POST',
       `/api/v3/ui/join-requests/${d.id}/reject`, { reason: inpReason.value.trim() || null }));
-    inpReason.addEventListener('keydown', (ev) => {
+    inpReason.addEventListener('keydown', (/** @type {KeyboardEvent} */ ev) => {
       if (ev.key === 'Enter') { ev.preventDefault(); sendRefusal.click(); }
     });
     const refusalZone = h('div', {
@@ -498,7 +552,7 @@ export function ptEntries(list) {
         forYouSpaceBadge(d)),
       authorSmall(requestAuthor(d)),
       h('p', { class: 'pt-compact-line', text: tp('pt.their_reason', { motif: d.reason }) }),
-      h('div', { class: 'pt-qmeta', text: tp('time.ago', { span: span(ageMinute(d.requested_on, now()) * 60) }) }),
+      h('div', { class: 'pt-qmeta', text: tp('time.ago', { span: span((ageMinute(d.requested_on, now()) ?? 0) * 60) }) }),
       h('div', { class: 'pt-qmeta', text: tp('pt.join_help') }),
       h('div', { class: 'pt-compact-actions' }, invite, refuse, dismiss,
         h('a', { class: 'link', href: `/threads/${d.thread_id}`, text: tp('pt.see_thread') })),

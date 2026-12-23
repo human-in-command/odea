@@ -21,6 +21,7 @@ const CLOCK_STROKES = ['M12 6a7 7 0 1 1 0 14 7 7 0 0 1 0-14Z',
   'M12 9.5V13l2.5 2M5 4 2.5 6.5M19 4l2.5 2.5'];
 
 /** The line clock, 24 × 24 reduced on screen by CSS. */
+/** @returns {SVGElement} */
 export function clockIcon() {
   const NS = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(NS, 'svg');
@@ -39,6 +40,10 @@ export function clockIcon() {
  * The thread banner, under the header, while at least one wake-up is active; null otherwise.
  * It shows the nearest (truncated text, "next" as Paris date and time) and "+ N others" when
  * there are some (the others in a tooltip); "detail" opens the full list (`onDetail`).
+ * @param {import('./wakeups-display-pure.js').WakeupRow[]|null|undefined} wakeups
+ * @param {EventListener} onDetail
+ * @param {Date|null} [now]
+ * @returns {HTMLElement|null}
  */
 export function wakeupsBanner(wakeups, onDetail, now) {
   const p = shareBanner(wakeups);
@@ -70,6 +75,12 @@ export function wakeupsBanner(wakeups, onDetail, now) {
  * (`onDetail`). null without an active wake-up. CSS only shows it on phones: above, the
  * banner stays.
  */
+/**
+ * @param {import('./wakeups-display-pure.js').WakeupRow[]|null|undefined} wakeups
+ * @param {EventListener} onDetail
+ * @param {Date|null} [now]
+ * @returns {HTMLElement|null}
+ */
 export function threadPill(wakeups, onDetail, now) {
   const p = shareBanner(wakeups);
   if (!p) return null;
@@ -85,6 +96,7 @@ export function threadPill(wakeups, onDetail, now) {
  * without an active wake-up (`pr`: the server's read field `{a, texte}`). The wake-up text
  * in a tooltip.
  */
+/** @param {import('./wakeups-display-pure.js').WakeupTipRow|null|undefined} pr @param {Date|null} [now] @returns {HTMLElement|null} */
 export function listClock(pr, now) {
   const at = pr && (pr.at || pr.a);
   if (!at) return null;
@@ -100,6 +112,7 @@ export function listClock(pr, now) {
  * The icon alone (without a date) of a thread with an active wake-up in Network; the tooltip
  * says the time. null without an active wake-up.
  */
+/** @param {import('./wakeups-display-pure.js').WakeupTipRow|null|undefined} pr @param {Date|null} [now] @returns {HTMLElement|null} */
 export function networkWakeupPictogram(pr, now) {
   const title = wakeupTip(pr, now);
   if (!title) return null;
@@ -111,6 +124,7 @@ export function networkWakeupPictogram(pr, now) {
  * "For You": the "wake-up 09/11 09:00" pill of a thread card; null without an active
  * wake-up.
  */
+/** @param {import('./wakeups-display-pure.js').WakeupTipRow|null|undefined} pr @param {Date|null} [now] @returns {HTMLElement|null} */
 export function forYouPill(pr, now) {
   if (!pr || !pr.at) return null;
   const d = dateTime(pr.at, now);
