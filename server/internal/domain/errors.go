@@ -46,6 +46,11 @@ const (
 	statusServiceUnavailable  = 503
 )
 
+// openDetails is the structured data of a refusal. Each refusal code has its own
+// keys and "details" is open on the wire; the launch refusals write theirs from
+// apiv3.LaunchRefusalDetails.
+type openDetails = map[string]any
+
 // Refusal is a structured domain error that carries everything a client needs
 // to understand and act on a rejected operation.
 type Refusal struct {
@@ -57,7 +62,7 @@ type Refusal struct {
 	ID          any
 	Fields      []apiv3.FieldProblem
 	RetryAfterS int
-	Details     map[string]any
+	Details     openDetails
 	Kind        error
 	Cause       error
 }
@@ -168,10 +173,10 @@ func (r *Refusal) WithRetryAfter(seconds int) *Refusal {
 
 // WithDetails returns a shallow copy of the refusal annotated with structured
 // key-value details for wire error responses.
-func (r *Refusal) WithDetails(details map[string]any) *Refusal {
+func (r *Refusal) WithDetails(details openDetails) *Refusal {
 	cp := *r
 	if len(details) > 0 {
-		cp.Details = make(map[string]any, len(details))
+		cp.Details = make(openDetails, len(details))
 		for k, v := range details {
 			cp.Details[k] = v
 		}
@@ -182,7 +187,7 @@ func (r *Refusal) WithDetails(details map[string]any) *Refusal {
 // WithDetail returns a shallow copy of the refusal with one structured detail entry.
 func (r *Refusal) WithDetail(key string, value any) *Refusal {
 	cp := *r
-	cp.Details = make(map[string]any, len(r.Details)+1)
+	cp.Details = make(openDetails, len(r.Details)+1)
 	for k, v := range r.Details {
 		cp.Details[k] = v
 	}
@@ -411,7 +416,7 @@ func StaleBlockVersion(currentVersion int, currentBy string, updatedAt time.Time
 		apiv3.CodeStaleVersion,
 		"Block version mismatch.",
 		"Reload the block and retry with its current version.",
-	).WithDetails(map[string]any{
+	).WithDetails(openDetails{
 		"current_version": currentVersion,
 		"current_by":      currentBy,
 		"current_at":      updatedAt.UTC().Format(time.RFC3339Nano),

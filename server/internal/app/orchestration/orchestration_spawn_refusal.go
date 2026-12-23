@@ -100,12 +100,11 @@ func ownerKeptOutRefusal(actor domain.Actor, machineName string, inst domain.Ins
 	} else {
 		ref = domain.Conflict(code, why, whatToDo)
 	}
-	ref.Details = map[string]any{
-		"reason_code": string(code),
-		"tool":        inst.Tool,
-		"machine":     machineName,
-	}
-	return ref
+	return ref.WithLaunchDetails(apiv3.LaunchRefusalDetails{
+		ReasonCode: new(string(code)),
+		Tool:       new(inst.Tool),
+		Machine:    new(machineName),
+	})
 }
 
 // refusalReasonCode: the machine-readable launch reason code of a refusal, if
@@ -117,8 +116,8 @@ func refusalReasonCode(ref *domain.Refusal) string {
 	if code := apiv3.NormalizeLaunchReasonCode(string(ref.Code)); code != "" {
 		return string(code)
 	}
-	if v, ok := ref.Details["reason_code"].(string); ok {
-		if code := apiv3.NormalizeLaunchReasonCode(v); code != "" {
+	if v := ref.LaunchDetails().ReasonCode; v != nil {
+		if code := apiv3.NormalizeLaunchReasonCode(*v); code != "" {
 			return string(code)
 		}
 	}
@@ -220,30 +219,26 @@ func checkRepositoryApproval(
 	if aimed == nil {
 		return nil
 	}
-	ctx := map[string]any{
-		"machine_id": machineID,
-		"machine":    machineName,
-		"tool":       tool,
-		"repository": aimed.Repo,
-		"key":        aimed.Key,
-		"path":       aimed.Path,
+	details := apiv3.LaunchRefusalDetails{
+		MachineID:  new(machineID),
+		Machine:    new(machineName),
+		Tool:       new(tool),
+		Repository: new(aimed.Repo),
+		Key:        new(aimed.Key),
+		Path:       new(aimed.Path),
 	}
 	if actor.Kind == domain.ActorSession {
-		ref := domain.Forbidden(
+		return domain.Forbidden(
 			apiv3.CodeRepositoryNotApproved,
 			fmt.Sprintf("Spawn refused: project %s is not approved on %s for %s.", aimed.Path, machineName, tool),
 			"Only the human owner can approve this repository in the Machines view.",
-		)
-		ref.Details = ctx
-		return ref
+		).WithLaunchDetails(details)
 	}
-	ref := domain.Conflict(
+	return domain.Conflict(
 		apiv3.CodeRepositoryNeedsApproval,
 		fmt.Sprintf("Project %s is not yet approved on %s: %s requires approval before spawning.", aimed.Path, machineName, tool),
 		"Approve this repository in the Machines view (POST /api/v3/ui/machines/choices), then spawn again.",
-	)
-	ref.Details = ctx
-	return ref
+	).WithLaunchDetails(details)
 }
 
 func matchInstalledTool(rawTool, normalizedTool string, available []domain.Installation) *domain.Installation {
@@ -339,7 +334,7 @@ func uniquePositiveThreadIDs(ids ...int64) []int64 {
 	return out
 }
 
-func formatSpawnRefusalMessage(role, machine, tool, model, reason, reasonCode string, details map[string]any, targetThreadID, originThreadID int64) (string, domain.LaunchFailedEvent) {
+func formatSpawnRefusalMessage(role, machine, tool, model, reason, reasonCode string, details apiv3.LaunchRefusalDetails, targetThreadID, originThreadID int64) (string, domain.LaunchFailedEvent) {
 	role = strings.TrimSpace(role)
 	machine = strings.TrimSpace(machine)
 	tool = strings.TrimSpace(tool)
@@ -390,12 +385,14 @@ func formatSpawnRefusalMessage(role, machine, tool, model, reason, reasonCode st
 	}
 	// Structured refusal details the interface writes its sentence from
 	// (#1039): only the display facts, never identifiers.
-	text := func(k string) string {
-		v, _ := details[k].(string)
-		return strings.TrimSpace(v)
+	text := func(v *string) string {
+		if v == nil {
+			return ""
+		}
+		return strings.TrimSpace(*v)
 	}
-	ev.Label, ev.Path, ev.Provider = text("label"), text("path"), text("provider")
-	ev.Repository, ev.ResetsAt = text("repository"), text("resets_at")
+	ev.Label, ev.Path, ev.Provider = text(details.Label), text(details.Path), text(details.Provider)
+	ev.Repository, ev.ResetsAt = text(details.Repository), text(details.ResetsAt)
 	return content, ev
 }
 
@@ -403,7 +400,7 @@ func (s *Service) notifySpawnRefusal(
 	ctx context.Context,
 	targetThreadID, originThreadID int64,
 	role, machine, tool, model, reason, reasonCode string,
-	details map[string]any,
+	details apiv3.LaunchRefusalDetails,
 ) {
 	if s.stores.Actions == nil {
 		return

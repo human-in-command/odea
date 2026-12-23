@@ -40,8 +40,11 @@ func ConsentRequiredRefusal(actorKind ActorKind, machine, tool string) *Refusal 
 		ref = Conflict(apiv3.CodeToolConsentRequired, why,
 			"Give it on the Machines page, then launch again.")
 	}
-	return ref.WithDetail("reason_code", string(apiv3.CodeToolConsentRequired)).
-		WithDetail("tool", tool).WithDetail("machine", machine)
+	return ref.WithLaunchDetails(apiv3.LaunchRefusalDetails{
+		ReasonCode: new(string(apiv3.CodeToolConsentRequired)),
+		Tool:       new(tool),
+		Machine:    new(machine),
+	})
 }
 
 // CheckGenericActionType refuses, on every path that writes an action of a type

@@ -24,23 +24,23 @@ func ExhaustedRefusal(acc ToolAccount, tool string, w *QuotaWindow) *Refusal {
 	}
 	window := w.WindowName
 	why := fmt.Sprintf("The %s subscription (%s) has no credit left for %s: its %s quota is at the wall.", label, prov, strings.TrimSpace(tool), window)
-	details := map[string]any{
-		"provider":   prov,
-		"account_id": acc.ID,
-		"window":     window,
-		"label":      label,
-		"tool":       strings.TrimSpace(tool),
+	details := apiv3.LaunchRefusalDetails{
+		Provider:  new(prov),
+		AccountID: new(acc.ID),
+		Window:    new(window),
+		Label:     new(label),
+		Tool:      new(strings.TrimSpace(tool)),
 	}
 	if w.ResetsAt != nil {
 		reset := w.ResetsAt.UTC()
 		why += fmt.Sprintf(" It resets at %s.", reset.Format("2006-01-02 15:04 UTC"))
-		details["resets_at"] = reset.Format(time.RFC3339)
+		details.ResetsAt = new(reset.Format(time.RFC3339))
 	}
 	return Conflict(
 		CodeAccountExhausted,
 		why,
 		"Let Odea choose with --level, wait for the reset, or confirm with --confirm-exhausted.",
-	).WithDetails(details)
+	).WithLaunchDetails(details)
 }
 
 // CheckAccountNotExhausted refuses (#912) an explicit launch or handoff aimed at

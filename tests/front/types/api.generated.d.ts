@@ -1806,6 +1806,23 @@ export interface Apiv3LaunchOffersResponse {
 /** Go: odea/shared/apiv3.LaunchProjectState */
 export type Apiv3LaunchProjectState = 'absent' | 'approved' | 'not_approved' | 'unknown';
 
+/** Go: odea/shared/apiv3.LaunchRefusalDetails */
+export interface Apiv3LaunchRefusalDetails {
+  account_id?: number;
+  available_models?: string[];
+  key?: string;
+  label?: string;
+  machine?: string;
+  machine_id?: number;
+  path?: string;
+  provider?: string;
+  reason_code?: string;
+  repository?: string;
+  resets_at?: string;
+  tool?: string;
+  window?: string;
+}
+
 /** Go: odea/shared/apiv3.LaunchResult */
 export interface Apiv3LaunchResult {
   id: number;
