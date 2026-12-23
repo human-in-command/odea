@@ -485,8 +485,8 @@ func TestCatalogQuotaReadIntervalAndToolMetadata(t *testing.T) {
 	if got := NormalizeMetricNature("", "claude-code"); got != MetricNatureFill {
 		t.Errorf("NormalizeMetricNature('', claude-code) = %q, want fill", got)
 	}
-	if got := NormalizeMetricNature("remplissage", "codex"); got != MetricNatureFill {
-		t.Errorf("NormalizeMetricNature(remplissage, codex) = %q, want fill", got)
+	if got := NormalizeMetricNature(" Fill ", "codex"); got != MetricNatureFill {
+		t.Errorf("NormalizeMetricNature( Fill , codex) = %q, want fill", got)
 	}
 
 	fsys := fstest.MapFS{

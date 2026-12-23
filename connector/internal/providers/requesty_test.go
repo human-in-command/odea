@@ -189,7 +189,7 @@ func TestRequestyOptionalQuotaAndBackoffDistinction(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReadQuotas: %v", err)
 	}
-	if len(q.Windows) != 1 || q.Windows[0].Window != "jour" || q.Windows[0].Utilization != 25 || q.Plan != "requesty-free" {
+	if len(q.Windows) != 1 || q.Windows[0].Window != "day" || q.Windows[0].Utilization != 25 || q.Plan != "requesty-free" {
 		t.Fatalf("unexpected quotas: %+v", q)
 	}
 

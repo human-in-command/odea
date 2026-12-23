@@ -148,7 +148,7 @@ func selectPrimaryQuotaSeriesByAccount(samples []QuotaHistorySample) map[int64][
 	for _, s := range samples {
 		prov := strings.ToLower(strings.TrimSpace(s.Provider))
 		wantWin, wantScope, _, ok := PrimaryQuotaWindowForProvider(prov)
-		if !ok || NormalizeQuotaWindow(s.Window) != wantWin {
+		if !ok || s.Window != wantWin {
 			continue
 		}
 		normScope := strings.ToLower(strings.TrimSpace(s.Scope))
@@ -261,7 +261,7 @@ func evaluatePaidAccountQuota(
 		if s := strings.ToLower(strings.TrimSpace(series[0].Scope)); s != "" {
 			scope = s
 		}
-		if w := NormalizeQuotaWindow(series[0].Window); w != "" {
+		if w := series[0].Window; w != "" {
 			win = w
 		}
 	} else if !ok {

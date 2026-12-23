@@ -212,6 +212,8 @@ func quotasTables() []tableSpec {
 			pgTable:       "quotas",
 			sqTables:      []string{"quotas"},
 			hasIdentityID: true,
+			sqFilter:      latestQuotaRows,
+			postRow:       renameQuotaWindow(3),
 			columns: []colSpec{
 				col("id", kindInt64),
 				col("tool_account_id", kindInt64, "tool_account_id", "compte_id"),
@@ -229,6 +231,7 @@ func quotasTables() []tableSpec {
 			pgTable:       "quota_history",
 			sqTables:      []string{"quota_history", "quotas_historique"},
 			hasIdentityID: true,
+			postRow:       renameQuotaWindow(4),
 			customQuery: func(sqTable string, _ map[string]bool) string {
 				if sqTable == "quotas_historique" {
 					return fmt.Sprintf(`

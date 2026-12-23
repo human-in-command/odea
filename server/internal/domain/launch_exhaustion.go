@@ -22,7 +22,7 @@ func ExhaustedRefusal(acc ToolAccount, tool string, w *QuotaWindow) *Refusal {
 	if label == "" {
 		label = prov
 	}
-	window := NormalizeQuotaWindow(w.WindowName)
+	window := w.WindowName
 	why := fmt.Sprintf("The %s subscription (%s) has no credit left for %s: its %s quota is at the wall.", label, prov, strings.TrimSpace(tool), window)
 	details := map[string]any{
 		"provider":   prov,

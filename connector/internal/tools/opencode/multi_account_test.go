@@ -263,7 +263,7 @@ func TestColdStartMarginAnd503ShortBackoffDistinctFrom429(t *testing.T) {
 	}
 
 	rDaily := ParseOutput(outputDaily)
-	if _, w, _, _, ok := quotaReport(nil, rDaily.RateLimited(), rDaily.ErrMessage, time.Now()); rDaily.TransientUnavailable() || !rDaily.RateLimited() || !ok || w != "jour" {
+	if _, w, _, _, ok := quotaReport(nil, rDaily.RateLimited(), rDaily.ErrMessage, time.Now()); rDaily.TransientUnavailable() || !rDaily.RateLimited() || !ok || w != "day" {
 		t.Fatalf("daily 429 must be RateLimited with a daily window and not TransientUnavailable: %+v", rDaily)
 	}
 
@@ -382,8 +382,8 @@ func TestColdStartMarginAnd503ShortBackoffDistinctFrom429(t *testing.T) {
 	// 3. Verify 429 daily pause reports the conversation's own provider (not hardcoded openrouter).
 	turnspine.ReportQuota(&a.Core, &conversation{Record: turnspine.Record{Provider: "opencode", Model: "opencode/zen-free"}},
 		turnspine.Facts{RateLimited: rDaily.RateLimited(), ErrMessage: rDaily.ErrMessage})
-	if len(exhaustedReports) != 1 || exhaustedReports[0] != "opencode:jour" {
-		t.Fatalf("daily 429 report = %v, want [opencode:jour]", exhaustedReports)
+	if len(exhaustedReports) != 1 || exhaustedReports[0] != "opencode:day" {
+		t.Fatalf("daily 429 report = %v, want [opencode:day]", exhaustedReports)
 	}
 }
 

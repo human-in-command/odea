@@ -100,7 +100,7 @@ func TestConnectorBatchWritesMatchPerSessionWrites(t *testing.T) {
 
 	inTurn := true
 	input := func(i int, round int) orchestrationapp.ConnectorSessionMetricInput {
-		in := orchestrationapp.ConnectorSessionMetricInput{Nature: []string{"fill", "cumul", "", "remplissage", "fill"}[i%5]}
+		in := orchestrationapp.ConnectorSessionMetricInput{Nature: []string{"fill", "cumulative", "", "fill", "fill"}[i%5]}
 		if round == 1 || i%3 != 0 {
 			used, max := 1000*(i+1)+round, 200000
 			in.ContextUsed, in.ContextMax = &used, &max
@@ -128,17 +128,13 @@ func TestConnectorBatchWritesMatchPerSessionWrites(t *testing.T) {
 		measuredAt := now
 		for i := 0; i < n; i++ {
 			in := input(i, round)
-			nature := map[string]string{"cumul": "cumulative", "remplissage": "fill"}[in.Nature]
-			if nature == "" {
-				nature = in.Nature
-			}
 			var caps []byte
 			if len(in.Present) > 0 || len(in.Missing) > 0 {
 				caps = []byte(`{"missing":{"tokens":"unsupported"},"present":{"context":true},"version":"1.2.3"}`)
 			}
 			if err := orchRepo.UpsertSessionMetrics(ctx, domain.SessionMetricRecord{
 				SessionID: controlIDs[i], ContextUsed: in.ContextUsed, ContextMax: in.ContextMax,
-				Nature: nature, MetricState: in.MetricState, MetricReason: in.MetricReason,
+				Nature: in.Nature, MetricState: in.MetricState, MetricReason: in.MetricReason,
 				MeasuredAt: &measuredAt, Model: in.Model, Reasoning: in.Reasoning, Capabilities: caps,
 			}); err != nil {
 				t.Fatalf("control upsert %d: %v", i, err)
