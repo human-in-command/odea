@@ -38,6 +38,14 @@ func (s *stubUIOverviewThreadsRepo) LoadOverviewThreadMeta(context.Context, []in
 func (s *stubUIOverviewThreadsRepo) ListOverviewThreadMessages(context.Context, []int64, time.Time) ([]uiports.UIOverviewThreadMessageRow, error) {
 	return s.messages, nil
 }
+func (s *stubUIOverviewThreadsRepo) ListMessageHistory(context.Context, int64, time.Time, int) ([]uiports.UIHistoryMessageRow, error) {
+	return []uiports.UIHistoryMessageRow{{ID: 1}}, nil
+}
+
+func (s *stubUIOverviewThreadsRepo) ListThreadSpans(context.Context, int64, time.Time, int) ([]uiports.UIThreadSpanRow, error) {
+	return []uiports.UIThreadSpanRow{{ThreadID: 11}}, nil
+}
+
 func (s *stubUIOverviewThreadsRepo) ListOverviewThreadLast3(context.Context, []int64) ([]uiports.UIOverviewLast3Row, error) {
 	return s.last3, nil
 }

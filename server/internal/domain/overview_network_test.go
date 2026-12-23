@@ -46,66 +46,66 @@ func launcherMaps(nodes ...launcherNode) (spawn, prec, headOf map[int64]int64) {
 	return spawn, prec, headOf
 }
 
-func TestFirstLiveLauncherHeadEdgeCases(t *testing.T) {
+func TestFirstLauncherHeadEdgeCases(t *testing.T) {
 	spawn, prec, headOf := launcherMaps(
 		launcherNode{id: 2, spawn: 10, head: 2},
 		launcherNode{id: 10, head: 10},
 	)
-	if got := FirstLiveLauncherHead([]int64{2}, spawn, prec, headOf, map[int64]bool{2: true, 10: true}, 2); got != 10 {
+	if got := FirstLauncherHead([]int64{2}, spawn, prec, headOf, map[int64]bool{2: true, 10: true}, 2); got != 10 {
 		t.Fatalf("direct live launcher = %d, want 10", got)
 	}
-	if got := FirstLiveLauncherHead([]int64{2}, spawn, prec, headOf, map[int64]bool{2: true}, 2); got != 0 {
+	if got := FirstLauncherHead([]int64{2}, spawn, prec, headOf, map[int64]bool{2: true}, 2); got != 0 {
 		t.Fatalf("launcher not visible must give none, got %d", got)
 	}
 }
 
-func TestFirstLiveLauncherHeadNeverSelf(t *testing.T) {
+func TestFirstLauncherHeadNeverSelf(t *testing.T) {
 	spawn, prec, headOf := launcherMaps(launcherNode{id: 2, spawn: 2, head: 2})
-	if got := FirstLiveLauncherHead([]int64{2}, spawn, prec, headOf, map[int64]bool{2: true}, 2); got != 0 {
+	if got := FirstLauncherHead([]int64{2}, spawn, prec, headOf, map[int64]bool{2: true}, 2); got != 0 {
 		t.Fatalf("self-designated session got launcher %d, want none", got)
 	}
 }
 
-func TestFirstLiveLauncherHeadClimbsPastEndedLauncher(t *testing.T) {
+func TestFirstLauncherHeadClimbsPastEndedLauncher(t *testing.T) {
 	spawn, prec, headOf := launcherMaps(
 		launcherNode{id: 2, spawn: 20, head: 2},
 		launcherNode{id: 20, spawn: 10, head: 20},
 		launcherNode{id: 10, head: 10},
 	)
-	if got := FirstLiveLauncherHead([]int64{2}, spawn, prec, headOf, map[int64]bool{2: true, 10: true}, 2); got != 10 {
+	if got := FirstLauncherHead([]int64{2}, spawn, prec, headOf, map[int64]bool{2: true, 10: true}, 2); got != 10 {
 		t.Fatalf("DEV's launcher = %d, want CHEF 10 through the ended MID", got)
 	}
 }
 
-func TestFirstLiveLauncherHeadFollowsRelaunchedLauncher(t *testing.T) {
+func TestFirstLauncherHeadFollowsRelaunchedLauncher(t *testing.T) {
 	spawn, prec, headOf := launcherMaps(
 		launcherNode{id: 2, spawn: 1, head: 2},
 		launcherNode{id: 1, head: 11},
 		launcherNode{id: 11, prev: 1, head: 11},
 	)
-	if got := FirstLiveLauncherHead([]int64{2}, spawn, prec, headOf, map[int64]bool{2: true, 11: true}, 2); got != 11 {
+	if got := FirstLauncherHead([]int64{2}, spawn, prec, headOf, map[int64]bool{2: true, 11: true}, 2); got != 11 {
 		t.Fatalf("relaunched launcher = %d, want the current head 11", got)
 	}
 }
 
-func TestFirstLiveLauncherHeadCoversLauncherOfLauncherAndPredecessors(t *testing.T) {
+func TestFirstLauncherHeadCoversLauncherOfLauncherAndPredecessors(t *testing.T) {
 	spawn, prec, headOf := launcherMaps(
 		launcherNode{id: 2, prev: 3, spawn: 0, head: 2},
 		launcherNode{id: 3, spawn: 20, head: 2},
 		launcherNode{id: 20, spawn: 10, head: 20},
 		launcherNode{id: 10, head: 10},
 	)
-	if got := FirstLiveLauncherHead([]int64{2, 3}, spawn, prec, headOf, map[int64]bool{2: true, 10: true}, 2); got != 10 {
+	if got := FirstLauncherHead([]int64{2, 3}, spawn, prec, headOf, map[int64]bool{2: true, 10: true}, 2); got != 10 {
 		t.Fatalf("launcher through predecessor and ended MID = %d, want 10", got)
 	}
 }
 
-func TestFirstLiveLauncherHeadNoneAlive(t *testing.T) {
+func TestFirstLauncherHeadNoneAlive(t *testing.T) {
 	spawn, prec, headOf := launcherMaps(
 		launcherNode{id: 2, spawn: 20, head: 2},
 		launcherNode{id: 20, head: 20},
 	)
-	if got := FirstLiveLauncherHead([]int64{2}, spawn, prec, headOf, map[int64]bool{2: true}, 2); got != 0 {
+	if got := FirstLauncherHead([]int64{2}, spawn, prec, headOf, map[int64]bool{2: true}, 2); got != 0 {
 		t.Fatalf("no live launcher = %d, want 0", got)
 	}
 }

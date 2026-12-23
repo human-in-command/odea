@@ -121,11 +121,33 @@ type UISessionThreadLink struct {
 	ThreadID  int64
 }
 
+// UIHistoryMessageRow is one message of the Network history: who wrote it, when,
+// in which thread, and which of the viewer's sessions received it. No content.
+type UIHistoryMessageRow struct {
+	ID            int64
+	ThreadID      int64
+	CreatedAt     time.Time
+	AuthorCode    string
+	AuthorHuman   bool
+	AuthorGuest   bool
+	AuthorOwnerID int64
+	ReaderCodes   []string
+}
+
+// UIThreadSpanRow holds when a thread opened and, once closed, when it closed.
+type UIThreadSpanRow struct {
+	ThreadID int64
+	OpenedAt time.Time
+	ClosedAt *time.Time
+}
+
 // UIOverviewThreadsRepository reads thread and message batch projections for the Network overview.
 type UIOverviewThreadsRepository interface {
 	ListOverviewThreads(ctx context.Context, userID int64, windowStart time.Time, allTime bool) ([]UIOverviewThreadRow, error)
 	ListOverviewThreadMessages(ctx context.Context, threadIDs []int64, windowStart time.Time) ([]UIOverviewThreadMessageRow, error)
 	ListOverviewThreadLast3(ctx context.Context, threadIDs []int64) ([]UIOverviewLast3Row, error)
+	ListMessageHistory(ctx context.Context, userID int64, since time.Time, limit int) ([]UIHistoryMessageRow, error)
+	ListThreadSpans(ctx context.Context, userID int64, since time.Time, limit int) ([]UIThreadSpanRow, error)
 }
 
 // UIOverviewThreadMeta bundles, by thread ID, the per-thread overview reads that
