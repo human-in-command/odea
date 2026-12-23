@@ -12,9 +12,12 @@ import { lentTeamOf } from './network-g5-perimeter-pure.js';
  * The window, normalized: every session with its lent team, the threads with their members,
  * the islands by repository, the lent shares and the threads owned by my agents. Every step
  * of the layout reads from here; nothing else reads the raw entry.
+ *
+ * @typedef {import('./network-g5-measures-pure.js').Session} Session
+ * @param {import('./network-g5-measures-pure.js').Entry} entry @param {Partial<import('./network-g5-measures-pure.js').Settings>} settings
  */
 export function g5Model(entry, settings) {
-  /** @type {typeof G5 & {memoire?: *, now?: number|null, tighten?: boolean, glideMs?: number|null}} */
+  /** @type {import('./network-g5-measures-pure.js').Settings} */
   const r = { ...G5, ...settings };
   const b2Active = Boolean(entry && entry.sharing);
   const mem = r.memoire && r.memoire.iles && r.memoire.sessions ? r.memoire : null;
@@ -33,7 +36,8 @@ export function g5Model(entry, settings) {
   const ownById = new Map(sessions.map((n) => [n.id, n]));
   // in id order: the separation of the threads does not depend on the order of the read
   const threads = [...(entry.fils || [])].sort((a, b) => cmp(a.id, b.id)).map((f) => {
-    const allPs = [...new Set(f.membres || [])].map((id) => byId.get(id)).filter(Boolean);
+    // `filter(Boolean)` leaves the sessions found
+    const allPs = /** @type {Session[]} */ ([...new Set(f.membres || [])].map((id) => byId.get(id)).filter(Boolean));
     const ownPs = b2Active ? allPs.filter((p) => ownById.has(p.id)) : allPs;
     // only someone else's sessions share a thread: mine lent to a team are on no island, yet
     // they remain mine
@@ -49,22 +53,24 @@ export function g5Model(entry, settings) {
   });
 
   // the islands
+  /** @type {Map<string, Session[]>} */
   const byRepository = new Map();
   for (const n of sessions) {
     if (!byRepository.has(n.repo)) byRepository.set(n.repo, []);
-    byRepository.get(n.repo).push(n);
+    /** @type {Session[]} */ (byRepository.get(n.repo)).push(n);   // set just above
   }
   // repositories whose agents are lent to ONE team: their island straddles the circle
-  const lentShares = new Map(), lentTeams = new Map();
+  /** @type {Map<string, number>} */ const lentShares = new Map();
+  /** @type {Map<string, Array<number|null>>} */ const lentTeams = new Map();
   for (const ls of lentSessions) {
     if (!lentTeams.has(ls.repo)) lentTeams.set(ls.repo, []);
-    lentTeams.get(ls.repo).push(ls.lentTeam);
+    /** @type {Array<number|null>} */ (lentTeams.get(ls.repo)).push(ls.lentTeam);   // set just above
   }
   for (const [repo, list] of lentTeams) {
     const n = (byRepository.get(repo) || []).length;
     if (n && new Set(list).size === 1) lentShares.set(repo, Math.min(0.5, Math.max(0.25, list.length / (n + list.length))));
   }
-  const now = Number.isFinite(r.now) ? r.now : null;
+  const now = Number.isFinite(r.now) ? /** @type {number} */ (r.now) : null;   // finite: a number
   return { entry, r, b2Active, mem, sessions, extSessions, lentSessions, threads,
     byRepository, lentTeams, lentShares, now };
 }

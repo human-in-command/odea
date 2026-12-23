@@ -331,7 +331,7 @@ function itemKind(item) {
  * and `news`, hence "lu".
  * @param {unknown} natureKind
  * @param {unknown} toReview
- * @param {unknown} seen
+ * @param {DocItem | null | undefined} seen
  * @param {string | null | undefined} kind
  */
 function itemSign(natureKind, toReview, seen, kind) {
