@@ -8,9 +8,25 @@
 import { tp } from '../i18n/i18n-pure.js';
 import { isHibernatedSession } from '../sessions/warm-hibernate-pure.js';
 
+/** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewSession} UiSession */
+/** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewThread} UiThread */
+/** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewHuman} UiHuman */
+/** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewGuest} UiGuest */
+
 /**
- * A window of the scene (its fields read here; the elements are the server's open records).
- * @typedef {{ h?: number, sessions?: Array<any>, threads?: Array<any>, humans?: Array<any>, guests?: Array<any>, counts?: { threads?: number }, reduit?: object }} LongWindow
+ * A window of the scene, as the server returns it (`UiOverviewWindow`): the fields read here.
+ * `h` is the period in hours; `reduit` is added by `shrinkWindow`.
+ * @typedef {{ h?: number, sessions?: UiSession[] | null, threads?: UiThread[] | null, humans?: UiHuman[] | null, guests?: UiGuest[] | null, counts?: { threads?: number }, reduit?: object }} LongWindow
+ */
+/**
+ * A thread's entry for one actor, after the ended sessions of a repository are merged into
+ * their ball: the counters, the series added up, and `member` when the server gives it.
+ * @typedef {{ code: string, messages: number, recent: number, series: number[] | null, member?: boolean }} ThreadPar
+ */
+/**
+ * A ball: the ended sessions of one repository, drawn as one session (`agrege`: how many, and
+ * which codes).
+ * @typedef {{ session_id: null, code: string, chain: string, role: string, name: string, agent_handle: string, agent_name: string, agent_type: string, repo: string, color_slot: number, color_hex: string | null, liaisons: never[], state: 'ended', presence: null, presence_note: null, metrics: null, model: null, warning_code: null, wake_mode: null, last_pulse_at: null, waiting_until: null, last_seen_at: null, messages: number, recent: number, threads: Array<{ thread_id: number, messages: number }>, handed_off: number, handoff_codes: string[], agrege: { n: number, codes: string[] } }} Ball
  */
 
 // -- long periods -------------------------------------------------------------------
@@ -27,7 +43,7 @@ import { isHibernatedSession } from '../sessions/warm-hibernate-pure.js';
  * @returns {boolean}
  */
 export function longPeriod(w) {
-  return !!w && (/** @type {number} */ (w.h) === 0 || /** @type {number} */ (w.h) >= 168);
+  return !!w && (w.h === 0 || (w.h ?? 0) >= 168);
 }
 
 /**
@@ -61,7 +77,9 @@ export function separationOn(repoCount, h) {
  */
 export function separateRepos(groups, alpha, view = null) {
   const S = REPOS_SEPARATION;
+  // read as a number as before: an absent factor multiplies to NaN, which the code has always had
   const factor = /** @type {number} */ (alpha);
+  /** @type {number[][]} */
   const dv = groups.map(() => [0, 0, 0]);
   for (let i = 0; i < groups.length; i++) {
     for (let j = i + 1; j < groups.length; j++) {
@@ -108,24 +126,26 @@ export const AGGREGATION = { maxFils: 40 };
  * modified.
  * @param {LongWindow|null|undefined} w
  * @param {{ maxFils?: number }} [options]
- * @returns {any} the window as the scene draws it: an open record (its `reduit` is added)
+ * @returns {any} the window as the scene draws it: an open record (its `reduit` is added, and
+ *   the balls are mixed with the sessions, so the record is not narrowed here)
  */
 export function shrinkWindow(w, { maxFils: maxThreads = AGGREGATION.maxFils } = {}) {
   if (!w || !longPeriod(w)) return w;
   const sessions = w.sessions || [];
   const threadList = w.threads || [];
   const liveCodes = new Set(sessions.filter((s) => s.state !== 'ended' || isHibernatedSession(s)).map((s) => s.code));
-  /** @type {Map<string, Array<any>>} */
+  /** @type {Map<string, UiSession[]>} */
   const byRepo = new Map();
   for (const s of sessions) {
     if (s.state !== 'ended' || isHibernatedSession(s)) continue;
     const k = s.repo || '';
-    if (!byRepo.has(k)) byRepo.set(k, []);
-    /** @type {Array<any>} */ (byRepo.get(k)).push(s);
+    const list = byRepo.get(k) ?? [];
+    list.push(s);
+    byRepo.set(k, list);
   }
-  /** @type {Map<any, any>} */
+  /** @type {Map<string, string>} */
   const toward = new Map();     // code of an ended one -> code of its ball
-  /** @type {Array<any>} */
+  /** @type {Ball[]} */
   const balls = [];
   for (const [k, list] of byRepo) {
     if (list.length < 2) continue;
@@ -133,7 +153,7 @@ export function shrinkWindow(w, { maxFils: maxThreads = AGGREGATION.maxFils } = 
     const brief = k ? (String(k).split('/').filter(Boolean).pop() || k) : '';
     const code = `terminees:${k || 'aucun'}`;
     const name = `${tp('net.agg_ended', { n: list.length })}${brief ? ` · ${brief}` : ''}`;
-    /** @type {any[]} */
+    /** @type {string[]} */
     const handoff = [];
     for (const s of list) { toward.set(s.code, code); handoff.push(s.code, ...(s.handoff_codes || [])); }
     balls.push({
@@ -148,17 +168,17 @@ export function shrinkWindow(w, { maxFils: maxThreads = AGGREGATION.maxFils } = 
       agrege: { n: list.length, codes: list.map((s) => s.code) },
     });
   }
-  /** @type {Set<any>} */
+  /** @type {Set<number>} */
   const guard = new Set(threadList.slice().sort((a, b) => (b.messages || 0) - (a.messages || 0))
     .slice(0, Math.max(0, maxThreads)).map((t) => t.id));
   for (const t of threadList) {
-    if ((t.recent || 0) > 0 || (t.sessions || []).some((/** @type {any} */ p) => liveCodes.has(p.code))) guard.add(t.id);
+    if ((t.recent || 0) > 0 || (t.sessions || []).some((p) => liveCodes.has(p.code))) guard.add(t.id);
   }
-  /** @type {any[]} */
+  /** @type {Array<Omit<UiThread, 'sessions' | 'members'> & { sessions: ThreadPar[], members: string[] }>} */
   const threads = [];
   for (const t of threadList) {
     if (!guard.has(t.id)) continue;
-    /** @type {Map<any, any>} */
+    /** @type {Map<string, ThreadPar>} */
     const par = new Map();
     for (const p of t.sessions || []) {
       const c = toward.get(p.code);
@@ -171,34 +191,34 @@ export function shrinkWindow(w, { maxFils: maxThreads = AGGREGATION.maxFils } = 
         q.member = q.member === true || p.member;
       }
       if (Array.isArray(p.series)) {
-        if (!q.series) q.series = new Array(p.series.length).fill(0);
-        p.series.forEach((/** @type {any} */ v, /** @type {any} */ i) => { q.series[i] = (q.series[i] || 0) + (v || 0); });
+        const acc = q.series || (q.series = new Array(p.series.length).fill(0));
+        p.series.forEach((v, i) => { acc[i] = (acc[i] || 0) + (v || 0); });
       }
     }
-    const members = [...new Set((t.members || []).map((/** @type {any} */ c) => toward.get(c) || c))].filter((c) => !par.has(c));
+    const members = [...new Set((t.members || []).map((c) => toward.get(c) || c))].filter((c) => !par.has(c));
     threads.push({ ...t, sessions: [...par.values()], members: members });
   }
-  /** @type {Set<any>} */
+  /** @type {Set<string>} */
   const linked = new Set();
   for (const t of threads) {
     for (const p of t.sessions) linked.add(p.code);
     for (const c of t.members) linked.add(c);
   }
   for (const b of balls) {
-    b.threads = threads.map((t) => {
-      const p = t.sessions.find((/** @type {any} */ x) => x.code === b.code);
-      return p ? { thread_id: t.id, messages: p.messages } : null;
-    }).filter((x) => x !== null).sort((x, y) => (y.messages - x.messages) || (x.thread_id - y.thread_id));
+    b.threads = threads.flatMap((t) => {
+      const p = t.sessions.find((x) => x.code === b.code);
+      return p ? [{ thread_id: t.id, messages: p.messages }] : [];
+    }).sort((x, y) => (y.messages - x.messages) || (x.thread_id - y.thread_id));
   }
   const keptOnes = sessions.filter((s) => s.state !== 'ended' || (!toward.has(s.code) && linked.has(s.code)));
   const aggregated = balls.filter((b) => linked.has(b.code));
   const humans = (w.humans || []).map((x) => ({ ...x,
-    threads: (x.threads || []).filter((/** @type {any} */ p) => guard.has(p.thread_id)) }));
+    threads: (x.threads || []).filter((p) => guard.has(p.thread_id)) }));
   return {
     ...w, sessions: [...keptOnes, ...aggregated], threads: threads, humans: humans,
     // guests, like humans
     guests: (w.guests || []).map((x) => ({ ...x,
-      threads: (x.threads || []).filter((/** @type {any} */ p) => guard.has(p.thread_id)) })),
+      threads: (x.threads || []).filter((p) => guard.has(p.thread_id)) })),
     reduit: { fils: threads.length, filsTotal: (w.counts && w.counts.threads) ?? threadList.length,
       sessions: keptOnes.length + aggregated.length, sessionsTotal: sessions.length, agregees: aggregated.length },
   };
@@ -208,7 +228,7 @@ export function shrinkWindow(w, { maxFils: maxThreads = AGGREGATION.maxFils } = 
  * The size scale (C3): the largest volume of sessions and threads. The human no longer
  * counts (they write in all threads: over 7 days they set the scale, and 88% of sessions
  * fell to the floor), nor does a "N ended" ball; their size is capped at this scale.
- * @param {{ sessions?: Array<any>, threads?: Array<any> }} [root]
+ * @param {{ sessions?: Array<{ messages?: number, agrege?: unknown }>, threads?: Array<{ messages?: number }> }} [root]
  * @returns {number}
  */
 export function sizeScale({ sessions = [], threads: threadList = [] } = {}) {

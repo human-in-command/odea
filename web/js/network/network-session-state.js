@@ -10,28 +10,30 @@
 import { activitySession } from '../activity/activity.js';
 import { agentColor, paletteScene, repoSlot } from './network-palette.js';
 import { replayCut } from './network-timeline.js';
-import { graph } from './network-graph.js';
+import { sceneGraph } from './network-facts.js';
 import { h, sessionState } from '../core/core.js';
 import { isBackgroundJobDetail, knownState, sessionActivityState } from '../activity/activity-pure.js';
 import { showsHibernatedBadge } from '../sessions/warm-hibernate-pure.js';
 import { tracking } from './network-tracking.js';
 import { workingSynced } from './network-pure.js';
 
+/** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewSession} UiSession */
+/** @typedef {import('./network-facts.js').SceneNode} SceneNode */
+/** @typedef {import('./network-facts.js').SceneSession} SceneSession */
+
 /**
  * The Network scene reads the shared-model flag of its graph (`graph.b2Model`, set by the
- * graph module); the graph object is an open record, so the flag is read through a narrow type.
+ * graph module), through the scene graph's typed accessor.
  * @returns {boolean}
  */
 function sharedModelOn() {
-  return !!(/** @type {{ b2Model?: unknown }} */ (/** @type {unknown} */ (graph))).b2Model;
+  return !!sceneGraph().b2Model;
 }
 
 /**
  * is the session working right now? The measured activity (GET /v2 activity, that of the top
  * "working" counter), not the listening state: "busy" only says it is not listening.
- */
-/**
- * @param {any} s a session of the server (open payload)
+ * @param {SceneSession | null | undefined} s a session of the server
  * @returns {boolean}
  */
 export function sessionWorks(s) {
@@ -41,7 +43,7 @@ export function sessionWorks(s) {
 }
 
 /**
- * @param {any} n a node of the scene (`sess`, `id`)
+ * @param {SceneNode | null | undefined} n a node of the scene (`sess`, `id`)
  * @param {number} nowMs
  * @returns {boolean}
  */
@@ -54,7 +56,7 @@ export function nodeWorks(n, nowMs) {
 /**
  * The turn is over, but a job runs in the background (Claude Code `shell`): not work;
  * returns since when (ISO), or null.
- * @param {any} s a session of the server (open payload)
+ * @param {UiSession | null | undefined} s a session of the server
  * @returns {string|null}
  */
 export function backgroundJob(s) {
@@ -64,7 +66,7 @@ export function backgroundJob(s) {
 }
 
 /**
- * @param {any} s a session of the server (open payload)
+ * @param {UiSession | null | undefined} s a session of the server
  * @returns {string}
  */
 export function sessionSceneColor(s) {
@@ -81,7 +83,7 @@ export function sessionSceneColor(s) {
 }
 
 /**
- * @param {any} n a node of the scene (`sess`, `__inOpenSharedThread`)
+ * @param {SceneNode | null | undefined} n a node of the scene (`sess`, `__inOpenSharedThread`)
  * @returns {string}
  */
 export function sessionSceneState(n) {
@@ -97,7 +99,7 @@ export function sessionSceneState(n) {
 }
 
 /**
- * @param {any} n a node of the scene
+ * @param {SceneNode | null | undefined} n a node of the scene
  * @param {number} nowMs
  * @returns {boolean}
  */

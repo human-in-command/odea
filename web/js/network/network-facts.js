@@ -13,16 +13,115 @@ import { graph } from './network-graph.js';
 import { replayCut } from './network-timeline.js';
 import { tn } from '../i18n/i18n-pure.js';
 
+/** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewSession} UiSession */
+/** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewThread} UiThread */
+/** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewThresholds} UiThresholds */
 /**
- * The scene graph of network-graph.js, read as the open record it is: other modules set some
- * of its fields at runtime, so the record is not spelled out here.
- * @returns {any}
+ * The window of the period as the Network view hands it to its modules: the record that
+ * `filteredWindow` returns (network-view-state.js, outside this lot), built from the server's
+ * window. It is `any` at these boundaries because that record is open (its fields are added
+ * at runtime); inside the modules it is read as the contract's `UiOverviewWindow`.
+ * @typedef {any} ReadWindow
  */
-function sceneGraph() { return graph; }
+/**
+ * A session of that window as the engine hands it over: an open record (its `threads` may be
+ * absent or null on the wire); the modules that read it check what they use.
+ * @typedef {any} ReadSession
+ */
+
+/**
+ * A session of the scene: the server session (`UiOverviewSession`), with the marks the scene
+ * adds to it. `__then` is the state at the replayed instant (set in a replay only);
+ * `unborn` is set when the session did not exist yet then.
+ * @typedef {UiSession & { __then?: { works: boolean, unborn: boolean }, __inOpenSharedThread?: boolean }} SceneSession
+ */
+
+/**
+ * A node of the scene (`graph.nodes`, keyed by its id): a session, a thread (`fil`), a human
+ * or a guest, with the position and the pins the force simulation writes. `sess` is the
+ * server session of a session node. The id is a key string (`sessKey`, `humKey`, `t:<thread>`).
+ * @typedef {object} SceneNode
+ * @property {string} id
+ * @property {number} x
+ * @property {number} y
+ * @property {number} z
+ * @property {number} [vx]
+ * @property {number} [vy]
+ * @property {number} [vz]
+ * @property {number|null} [fx] pinned position, when pinned
+ * @property {number|null} [fy]
+ * @property {number|null} [fz]
+ * @property {SceneSession | null} [sess]
+ * @property {boolean} [fil] a thread (a diamond)
+ * @property {boolean} [humain] a human
+ * @property {boolean} [invite] a human invited to the thread
+ * @property {boolean} [teammate] a teammate
+ * @property {boolean} [__inOpenSharedThread] the node sits in a shared thread that is open
+ * @property {{ x: number, z: number }} [__g5] the node's place on the G5 plate (network-g5-facts.js)
+ */
+
+/**
+ * A line of the scene (`graph.links`, keyed `t<thread>|<node>`): the thread it belongs to, its
+ * two ends, and the marks of its drawing. `__lineObj` is the three.js line (a library object,
+ * owned by network-links.js).
+ * @typedef {object} SceneLink
+ * @property {SceneNode} source
+ * @property {SceneNode} target
+ * @property {number} [__tid] the thread id
+ * @property {number} [__shown] the step of its fade
+ * @property {any} [__lineObj] the three.js line
+ */
+
+/**
+ * The scene graph of network-graph.js (`graph`), as the modules of the Network view read and
+ * set it. Other modules set some fields at runtime; the object literal of network-graph.js
+ * does not spell them out, so they are listed here. The renderer and the three.js objects
+ * (`G`, `V`, `g5`, `iles`, `tviz`…) are owned by the modules that build them: they stay
+ * `any` here, as the libraries type them.
+ * @typedef {object} SceneGraph
+ * @property {Map<string, SceneNode>} nodes
+ * @property {Map<string, SceneLink>} links
+ * @property {Set<string>} epingles nodes pinned by the arrival
+ * @property {Set<string>} mobiles nodes moving on the arrival
+ * @property {Set<string>} nouveaux new nodes waiting for their check
+ * @property {Set<string>|null} idsConnus the node ids at the previous rebuild
+ * @property {Set<string>} lkeysConnus the line keys at the previous rebuild
+ * @property {number|undefined} nouveauxT1 timer of the first check
+ * @property {number|undefined} nouveauxT2 timer of the second check
+ * @property {boolean} userMoved the user has moved the camera
+ * @property {UiThread[]|null} sceneThreads the threads drawn now
+ * @property {Partial<UiThresholds>|undefined} thr the server thresholds
+ * @property {SceneNode|null} hoverNode the node under the pointer
+ * @property {Array<{ handle: string, active?: boolean }>|undefined} invites the invitations
+ * @property {any} G the 3D renderer (a library object)
+ * @property {any} V the three.js namespace the scene loads
+ * @property {any} labels the label layer of the scene, owned by network-update-labels.js
+ * @property {any} labelLayer the element of the labels, owned by network-update-labels.js
+ * @property {any} sessionsEtiquetees the sessions with a label, owned by network-update-labels.js
+ * @property {any} updating the label update in progress, owned by network-update-labels.js
+ * @property {any} g5 the G5 plates, owned by network-g5-facts.js
+ * @property {any} iles the islands, owned by network-islands.js
+ * @property {any} regleG5 the G5 rule, owned by network-g5-facts.js
+ * @property {any} b2Badges the badges of the shared model, owned by network-session-state.js
+ * @property {any} b2OrgEl the organization element of the shared model, owned by network-follow.js
+ * @property {any} b2Model the shared model, owned by network-session-state.js
+ * @property {any} tviz the thread visuals, owned by network-renders.js
+ * @property {any} hviz the human visuals, owned by network-renders.js
+ * @property {any} aviz the session visuals, owned by network-renders.js
+ * @property {any} filterBar the filter bar element, owned by network-filter.js
+ */
+
+/**
+ * The scene graph (`graph`, network-graph.js) as the Network view modules type it. The cast
+ * goes through `unknown` because `graph`'s literal lacks the fields set at runtime (see
+ * `SceneGraph`); the value is the same object, no copy.
+ * @returns {SceneGraph}
+ */
+export function sceneGraph() { return /** @type {SceneGraph} */ (/** @type {unknown} */ (graph)); }
 
 /**
  * Drawn threads currently linked to session `s` in the active scene.
- * @param {any} s a session of the scene
+ * @param {UiSession} s a session of the scene
  * @returns {any} the count (number); open so that the tooltip's optional `drawnThreads`
  *   parameter, typed in network-curve-pure.js, accepts it
  */
@@ -32,7 +131,7 @@ export function sessionDrawnThreads(s) {
 
 /**
  * Threads currently linked to human `x` in the active scene.
- * @param {any} x a human of the scene
+ * @param {{ handle?: string, threads?: Array<{ thread_id?: number, member?: boolean }> | null }} x a human of the scene
  * @returns {number}
  */
 export function humanDrawnThreads(x) {
@@ -44,7 +143,7 @@ export function humanDrawnThreads(x) {
  * code distinguishes the ball; fallback without code: the number, always present. A handoff
  * chain keeps the code of its first session (`chain`): the successor takes over the node,
  * its place and lines, without a node "popping".
- * @param {any} s
+ * @param {Pick<UiSession, 'agent_handle' | 'chain' | 'code' | 'session_id'>} s
  * @returns {string}
  */
 export function sessKey(s) { return `s:${s.agent_handle}#${s.chain || s.code || s.session_id}`; }
@@ -57,17 +156,17 @@ export function sessKey(s) { return `s:${s.agent_handle}#${s.chain || s.code || 
  * The key of a human or guest. That of a guest changes with the state of their access: the
  * three node is built once, in its colors; a revocation must redo it (pale) without
  * reloading the page.
- * @param {any} x a human or a guest
+ * @param {{ handle: string, invite?: boolean }} x a human or a guest
  * @returns {string}
  */
 export function humKey(x) {
-  const inv = x && x.invite ? (sceneGraph().invites || []).find((/** @type {any} */ i) => i.handle === x.handle) : null;
+  const inv = x && x.invite ? (sceneGraph().invites || []).find((i) => i.handle === x.handle) : null;
   return `h:${x.handle}${inv && !inv.active ? '|clos' : ''}`;
 }
 
 /**
  * "handed off 2 times": the trace of a handoff chain.
- * @param {any} s
+ * @param {Pick<UiSession, 'handed_off'>} s
  * @returns {string}
  */
 export function relayedText(s) {

@@ -9,6 +9,14 @@ import { tp } from '../i18n/i18n-pure.js';
 import { initials as baseInitials } from '../core/formats-pure.js';
 import { moment } from './network-strip-pure.js';
 
+/** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewThread} UiThread */
+/** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewLast3} UiLast3 */
+/**
+ * A line of a thread for one actor: a session (`code`) of `threads[].sessions`, or a human
+ * (`handle`) of `threads[].humans`; both carry the counters read here.
+ * @typedef {{ code?: string, handle?: string, series?: number[] | null, recent?: number, messages?: number }} Stroke
+ */
+
 // -- the activity monitor ------------------------------------------------------------
 //
 // Mockup chosen by the user: below 900 px, an activity monitor replaces the 3D scene. It
@@ -18,7 +26,7 @@ import { moment } from './network-strip-pure.js';
 /**
  * The messages of a session (`{code}`) or a human (`{handle}`) per slice: the sum of its
  * line series. null if none of its lines carries a series (nothing to draw).
- * @param {Array<any>|null|undefined} threadList the threads
+ * @param {UiThread[]|null|undefined} threadList the threads
  * @param {number} buckets the slices of the period
  * @param {{ code?: string, handle?: string }} who
  * @returns {number[]|null}
@@ -30,28 +38,28 @@ export function actorSeries(threadList, buckets, who) {
     for (const p of strokesOf(t, who)) {
       if (!Array.isArray(p.series)) continue;
       seen = true;
-      p.series.forEach((/** @type {any} */ n, /** @type {any} */ i) => { if (i < out.length) out[i] += n || 0; });
+      p.series.forEach((n, i) => { if (i < out.length) out[i] += n || 0; });
     }
   }
   return seen ? out : null;
 }
 
 /**
- * @param {any} t a thread
+ * @param {UiThread} t a thread
  * @param {{ code?: string, handle?: string }} who
- * @returns {Array<any>}
+ * @returns {Stroke[]}
  */
 function strokesOf(t, who) {
-  if (who.code) return (t.sessions || []).filter((/** @type {any} */ p) => p.code === who.code);
-  return (t.humans || []).filter((/** @type {any} */ p) => p.handle === who.handle);
+  if (who.code) return (t.sessions || []).filter((p) => p.code === who.code);
+  return (t.humans || []).filter((p) => p.handle === who.handle);
 }
 
 /**
  * The thread it writes in: the most recent messages, then over the period; null if it wrote
  * nowhere.
- * @param {Array<any>|null|undefined} threadList
+ * @param {UiThread[]|null|undefined} threadList
  * @param {{ code?: string, handle?: string }} who
- * @returns {any|null}
+ * @returns {UiThread|null}
  */
 export function mainThread(threadList, who) {
   let best = null;
@@ -67,11 +75,12 @@ export function mainThread(threadList, who) {
 
 /**
  * The index of the last slice that spoke, -1 otherwise.
- * @param {Array<unknown>|null|undefined} series
+ * @param {ArrayLike<unknown>|null|undefined} series
  * @returns {number}
  */
 export function lastSlice(series) {
-  for (let i = (series || []).length - 1; i >= 0; i--) if (/** @type {Array<unknown>} */ (series)[i]) return i;
+  const slices = series || [];
+  for (let i = slices.length - 1; i >= 0; i--) if (slices[i]) return i;
   return -1;
 }
 
@@ -92,9 +101,9 @@ export function actorOrder(a, b) {
 /**
  * "Where it heats up": threads from hottest to coldest (`heatOf`), then by recent
  * messages and volume. Returns a copy.
- * @param {Array<any>|null|undefined} threadList
- * @param {(t: any) => number} heatOf
- * @returns {Array<any>}
+ * @param {UiThread[]|null|undefined} threadList
+ * @param {(t: UiThread) => number} heatOf
+ * @returns {UiThread[]}
  */
 export function classifyThreads(threadList, heatOf) {
   return (threadList || []).map((t) => ({ t, c: heatOf(t) || 0 }))
@@ -116,9 +125,9 @@ export function heatLevel(T) {
 /**
  * "Live": the last messages of all threads (their `last3`), most recent first, at most `n`:
  * `[{m, fil}]`.
- * @param {Array<any>|null|undefined} threadList
+ * @param {UiThread[]|null|undefined} threadList
  * @param {number} n
- * @returns {Array<{ m: any, fil: any }>}
+ * @returns {Array<{ m: UiLast3, fil: UiThread }>}
  */
 export function live(threadList, n) {
   const seenOnes = new Set();

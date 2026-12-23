@@ -53,11 +53,11 @@ export function decide(state, { signature: fingerprint, nodesSig, glissement: sw
  * the end of the gesture, on pointerup/pointercancel/blur; if no end arrives, the guard
  * triggers it. `surFin` is called each time it returns to false: the deferred rebuild
  * happens right away.
- * @param {{ garde: number, minuterie: { clearTimeout: (t: any) => void, setTimeout: (fn: () => void, ms: number) => any }, surFin?: () => void }} options
+ * @param {{ garde: number, minuterie: { clearTimeout: (t: number | null) => void, setTimeout: (fn: () => void, ms: number) => number }, surFin?: () => void }} options
  */
 export function createSwipe({ garde: guard, minuterie: timer, surFin: onEnd }) {
   let isActive = false;
-  /** @type {any} */
+  /** @type {number|null} */
   let t = null;
   const end = () => {
     if (!isActive) return;

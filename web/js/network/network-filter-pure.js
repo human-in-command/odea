@@ -9,9 +9,7 @@ import { armedWakeup, drawnThreadSessions } from './network-pure.js';
 import { isHibernatedSession } from '../sessions/warm-hibernate-pure.js';
 
 /**
- * @typedef {object} FilterThread
- * @property {string} [state]
- * @property {string[]} [members]
+ * @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewThread} FilterThread
  *
  * @typedef {object} FilterLink
  * @property {string} from
@@ -93,7 +91,7 @@ export function keptForState(kinds, chosen) {
  * one under the pointer (`hovered`) does not leave. `memory` (id -> last match, ms) is
  * updated in place.
  * @param {Map<string, number>} memory
- * @param {Set<string>} matching
+ * @param {Iterable<string>} matching the ids matching now (a set, or the armed threads' list)
  * @param {number} nowMs
  * @param {string|null} [hovered]
  * @returns {Set<string>}

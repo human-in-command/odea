@@ -22,9 +22,9 @@ export const ARRIVAL = { rayon: 18, vitesseMax: 2.5 };
 const GOLDEN_ANGLE = 2.399963229728653;
 
 /**
- * @typedef {number|string} NodeId
+ * @typedef {string} NodeId the key of a node of the scene (`sessKey`, `humKey`, `t:<thread>`)
  * @typedef {{ x: number, y: number, z: number }} Pos
- * @typedef {{ id: NodeId, x: number, y: number, z: number, epingle?: boolean, fil?: boolean, depot?: any }} ArrivalNode
+ * @typedef {{ id: NodeId, x: number, y: number, z: number, epingle?: boolean, fil?: boolean, depot?: string | null }} ArrivalNode
  *   a node of the scene; `x`, `y`, `z` are NaN while it has no position yet
  * @typedef {{ a: NodeId, b: NodeId, cle: NodeId }} ArrivalLink
  */
@@ -51,7 +51,7 @@ const done3 = (n) => !!n && Number.isFinite(n.x) && Number.isFinite(n.y) && Numb
 /**
  * @param {ArrivalNode[]} nodeList
  * @param {ArrivalLink[]} links
- * @param {{connus?: Set<NodeId>, liensConnus?: Set<NodeId>, enCours?: Set<NodeId>,
+ * @param {{connus?: Set<NodeId>|null, liensConnus?: Set<NodeId>, enCours?: Set<NodeId>,
  *          rayon?: number}} [options]
  * @returns {{mobiles: Set<NodeId>, positions: Map<NodeId, Pos>}}
  */

@@ -10,7 +10,7 @@ import { MIN_MS, sinceWindow } from './network-strip-pure.js';
 
 /**
  * The window of a series: its slice length and count, and the start of the period.
- * @typedef {{ bucket_min: number, buckets: number, since?: number|string }} HeatWindow
+ * @typedef {{ bucket_min: number, buckets: number, since?: number|string|null }} HeatWindow
  */
 /**
  * The thread messages of the last 2 hours, in 5 min slices, as the server serves them.
@@ -87,7 +87,7 @@ export function liveHeat(series, w, nowMs, tauMin,
   // below).
   const since = sinceWindow(w, nowMs);
   if (!Number.isFinite(since) || !Number.isFinite(nowMs)) return 0;
-  const age = (/** @type {any} */ t) => Math.max(0, (nowMs - t) / MIN_MS);
+  const age = (/** @type {number} */ t) => Math.max(0, (nowMs - t) / MIN_MS);
   /** @type {(s: number[], start: number, stepMin: number) => number} */
   const inMiddle = (s, start, stepMin) => {
     let x = 0;

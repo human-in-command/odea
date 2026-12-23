@@ -10,22 +10,24 @@
 import { $ } from '../core/core.js';
 import { PLATE_MIN_PX } from './network-g5-facts.js';
 import { currentZone } from './network-zone.js';
-import { graph } from './network-graph.js';
+import { sceneGraph } from './network-facts.js';
 import { platesLift } from './network-labels-pure.js';
 import { rendered } from './network-renders.js';
 
+/** A screen rectangle: left `g`, right `d`, top `h2`, bottom `b`. @typedef {{ g: number, d: number, h2: number, b: number }} Rect */
+/** An island's ellipse on screen, for the labels. @typedef {{ repo: string, cx: number, cy: number, rx: number, ry: number }} Ellipse */
 /**
- * The scene graph of network-graph.js, read as the open record it is: other modules set some
- * of its fields at runtime, so the record is not spelled out here.
- * @returns {any}
+ * A plate to place: `o` is the island's record (its three.js group and plate, owned by
+ * network-islands.js), `h` its height on screen, `rect` its frame.
+ * @typedef {{ o: any, h: number, rect: Rect }} Plate
  */
-function sceneGraph() { return graph; }
 
 /**
  * The foot of the G5 ruler for this camera: left of the crown as seen from here, at mid
  * depth (the view turns, the ruler stays left); `dx`, `dz`: the screen right, on the ground.
+ * @param {any} cam the three.js camera (a library object: only `matrixWorld` is read here)
  */
-export function ruleFooter(/** @type {any} */ cam) {
+export function ruleFooter(cam) {
   // `new` binds to the constructor path, as the original `new graph.V.THREE.Vector3()` did
   const right = new (sceneGraph().V.THREE.Vector3)().setFromMatrixColumn(cam.matrixWorld, 0); right.y = 0;
   if (right.lengthSq() < 1e-9) right.set(1, 0, 0);
@@ -51,19 +53,24 @@ export function ruleFooter(/** @type {any} */ cam) {
  * At each frame: each plate on the edge of its island facing the camera (a sprite: always
  * facing, never in profile or upside down); returns the screen ellipses of islands and the
  * frames of plates and ruler, for labels.
+ * @param {any} cam the three.js camera (a library object)
+ * @param {number} hPx the height of the view, in pixels
+ * @param {number} wL the width of the view
+ * @returns {{ ellipses: Ellipse[], obstacles: Rect[] }}
  */
-export function followIslands(/** @type {any} */ cam, /** @type {any} */ hPx, /** @type {any} */ wL) {
-  /** @type {{ ellipses: any[], obstacles: any[] }} */
+export function followIslands(cam, hPx, wL) {
+  /** @type {{ ellipses: Ellipse[], obstacles: Rect[] }} */
   const out = { ellipses: [], obstacles: [] };
   if (!sceneGraph().iles || !sceneGraph().iles.length) return out;
   const V = sceneGraph().V, p = new V.THREE.Vector3(), q = new V.THREE.Vector3();
-  const screen = (/** @type {any} */ v) => { v.project(cam); return { x: ((v.x + 1) / 2) * wL, y: ((1 - v.y) / 2) * hPx * 2, z: v.z }; };
+  /** @param {any} v a three.js vector (a library object), projected in place */
+  const screen = (v) => { v.project(cam); return { x: ((v.x + 1) / 2) * wL, y: ((1 - v.y) / 2) * hPx * 2, z: v.z }; };
   const right = new V.THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0); right.y = 0; right.normalize();
   const screenTop = new V.THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 1).normalize();
   const before = cam.getWorldDirection(new V.THREE.Vector3()); before.y = 0;
   if (before.lengthSq() < 1e-6) before.set(0, 0, -1);
   before.normalize();
-  /** @type {any[]} */
+  /** @type {Plate[]} */
   const plates = [];
   for (const o of sceneGraph().iles) {
     if (!o.il || !o.grp.visible) continue;

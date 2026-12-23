@@ -50,7 +50,9 @@ export function prepareReading(state, now) {
 /**
  * Keeps a successful read. An empty reply (no body) is ignored: the cursors stay where they were.
  * @param {ReadingState|null} state
- * @param {Record<string, any>|null|undefined} r the reply (`last_id`, `delivered_at`)
+ * @param {Record<string, any>|null|undefined} r the reply of GET /api/v3/ui/recent (`UiRecentResponse`:
+ *   `last_id`, `delivered_at`). Open here: the caller (shell/screens.js, outside this lot) passes it
+ *   as `unknown`, which a narrower type would reject.
  * @param {number} now
  */
 export function recordReading(state, r, now) {
@@ -98,7 +100,11 @@ export { REREAD_MIN_GAP_MS, REREAD_BUSY_RETRY_MS, rereadDecision } from '../core
 /**
  * Electrons whose line does not exist yet: held until it appears, at most `attenteTraitMs`.
  */
-/** @returns {{ items: Array<{ e: any, expire: number }> }} */
+/**
+ * The electrons are open event records: `e` is read by network-electrons.js (outside this lot),
+ * which owns their fields, so they stay `any` here.
+ * @returns {{ items: Array<{ e: any, expire: number }> }}
+ */
 export function createWaiter() { return { items: [] }; }
 
 /**

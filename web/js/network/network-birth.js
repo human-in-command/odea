@@ -15,13 +15,25 @@ import { shownOf, veil } from './network-sieve.js';
 // at 1); painting (`breathe`) only passes at the next frame. So it is hidden until its first
 // painting, then fades in (`FADE_MS`), and so do its lines (`linkMaterial`, `l.__fondu`).
 export const FADE_MS = 600;
+
+/** @typedef {import('./network-facts.js').SceneNode} SceneNode */
 /**
- * @param {any} v the node's viz entry
- * @param {any} grp the objects of the node (three.js group)
- * @returns {any}
+ * The viz entry of a node: its node, its three.js group (`grp`, a library object), and the
+ * birth state: `ne` is null before the first painting, the time of the start of the fade
+ * while it fades, undefined once born.
+ * @typedef {{ n: SceneNode, grp: any, ne?: number | null, faded?: boolean, veiled?: boolean }} VizEntry
+ */
+/** A three.js material, as the fade reads it: its opacity, and what the fade keeps in `userData`. @typedef {{ opacity: number, visible?: boolean, userData: { fonduBase?: number, fonduPose?: number, lotted?: boolean } }} FadeMaterial */
+/** A material of a copy made for a leaving node: it can be cloned and disposed. @typedef {FadeMaterial & { clone: () => OwnedMaterial, dispose: () => void }} OwnedMaterial */
+
+/**
+ * @template {object} V
+ * @param {V} v the node's viz entry (the caller's record: `grp` and `ne` are set here)
+ * @param {any} grp the objects of the node (three.js group, a library object)
+ * @returns {V}
  */
 export function born(v, grp) {
-  v.grp = grp; v.ne = null;
+  Object.assign(v, { grp, ne: null });
   grp.visible = false;
   return v;
 }
@@ -30,7 +42,7 @@ export function born(v, grp) {
  * After painting the frame: the opacity of each material of the node × the elapsed share of
  * the fade. What painting did not set again this frame restarts from its pre-fade value
  * (otherwise the factor would accumulate).
- * @param {any} v the node's viz entry (`n`, `grp`, `ne`, `faded`, `veiled`)
+ * @param {VizEntry} v the node's viz entry (`n`, `grp`, `ne`, `faded`, `veiled`)
  * @param {number} t the frame's time, in ms
  */
 export function melt(v, t) {
@@ -43,11 +55,11 @@ export function melt(v, t) {
   v.faded = shown < 1;
   if (v.veiled) return;
   const f = birth * shown;
-  v.grp.traverse((/** @type {any} */ o) => {
+  v.grp.traverse((/** @type {{ material?: FadeMaterial }} */ o) => {
     const m = o.material;
     if (!m) return;
-    const u = m.userData;   // three.js material userData: an open bag of fields
-    if (u.fonduPose !== undefined && m.opacity === u.fonduPose) m.opacity = u.fonduBase;
+    const u = m.userData;   // three.js material userData: the fade's own fields
+    if (u.fonduPose !== undefined && m.opacity === u.fonduPose && u.fonduBase !== undefined) m.opacity = u.fonduBase;
     if (f >= 1) { delete u.fonduBase; delete u.fonduPose; return; }
     u.fonduBase = m.opacity;
     m.opacity *= f;
@@ -59,13 +71,14 @@ export function melt(v, t) {
  * A node that leaves fades where it stood: a copy of its objects stays in the scene for the
  * time of the fade, since the library drops the node's own at once.
  *
- * @param {any} scene @param {any} grp the objects of the departing node
+ * @param {any} scene the three.js scene (a library object)
+ * @param {any} grp the objects of the departing node (a three.js group, a library object)
  */
 export function fadeInPlace(scene, grp) {
   if (!grp || !grp.visible) return;
   const ghost = grp.clone();
-  /** @type {[any, number][]} */ const materials = [];
-  ghost.traverse((/** @type {any} */ o) => {
+  /** @type {Array<[OwnedMaterial, number]>} */ const materials = [];
+  ghost.traverse((/** @type {{ raycast: () => void, material?: OwnedMaterial }} */ o) => {
     o.raycast = () => {};
     if (!o.material) return;
     o.material = o.material.clone();

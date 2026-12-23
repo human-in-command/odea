@@ -7,29 +7,42 @@
  */
 
 import { appendAll, clear, h } from '../core/core.js';
-import { graph } from './network-graph.js';
 import { guestTag, humLabel, threadTag } from './network-names.js';
-import { humKey, sessKey } from './network-facts.js';
+import { humKey, sceneGraph, sessKey } from './network-facts.js';
 import { humanPresenceLine } from '../participants/human-presence-pure.js';
 import { markGraph } from '../activity/activity.js';
 import { sessionTag } from './network-tags.js';
 
+/** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewSession} UiSession */
+/** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewThread} UiThread */
+/** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewHuman} UiHuman */
+/** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewGuest} UiGuest */
+/** @typedef {import('../../../tests/front/types/api.generated.js').UiUserPresence} UiUserPresence */
 /**
- * The scene graph of network-graph.js, read as the open record it is: other modules set some
- * of its fields at runtime, so the record is not spelled out here.
- * @returns {any}
+ * A teammate of the scene: a person of the team, drawn as a human. Its name is `display_name`
+ * (or `name`); `presence` is its live state.
+ * @typedef {{ handle: string, name?: string, display_name?: string, presence?: UiUserPresence | null }} Teammate
  */
-function sceneGraph() { return graph; }
 
-/** Bring the label elements in line with the read; `M` is what `collectTeammates` returned. */
-export function syncLabels(/** @type {any} */ R, /** @type {any} */ M) {
+/**
+ * Bring the label elements in line with the read; `M` is what `collectTeammates` returned.
+ * @param {{ sessions: UiSession[], threadList: UiThread[], humans: UiHuman[], guests: UiGuest[] }} R
+ * @param {{ teammates: Teammate[], teammatePeerNameByHandle: Map<string, string> }} M
+ */
+export function syncLabels(R, M) {
   const { sessions, threadList, humans, guests } = R;
   const { teammates, teammatePeerNameByHandle } = M;
   // Labels follow (one per entity, for hover): departed ones go. The text is realigned at
   // each refresh.
   if (sceneGraph().labelLayer) {
+    /** @type {Set<string>} */
     const seenOnes = new Set();
-    const ensure = (/** @type {any} */ key, /** @type {any} */ text, /** @type {any} */ thread) => {
+    /**
+     * @param {string} key
+     * @param {string|null} text the label's text, or null to keep the text
+     * @param {string} thread the classes of the label
+     */
+    const ensure = (key, text, thread) => {
       seenOnes.add(key);
       let el = sceneGraph().labels.get(key);
       if (!el) {

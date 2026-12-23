@@ -13,7 +13,7 @@ import { replayCut } from './network-timeline.js';
 import { fadeIsland } from './network-plates.js';
 import { fadeStep, filterCounts, heldSessions, inDisc, inWedge, keptForState, keptNodes, scheduledThreads, seatedCodes } from './network-filter-pure.js';
 import { filterKinds, networkFilter } from './network-filter.js';
-import { graph } from './network-graph.js';
+import { sceneGraph } from './network-facts.js';
 import { hideTip } from './network-tips.js';
 import { highlight } from './network-pointer.js';
 import { linkMaterial } from './network-links.js';
@@ -24,12 +24,7 @@ import { stemEnd } from './network-forest.js';
 import { isHibernatedSession } from '../sessions/warm-hibernate-pure.js';
 import { updateIslands } from './network-islands.js';
 
-/**
- * The scene graph of network-graph.js, read as the open record it is: other modules set some
- * of its fields at runtime, so the record is not spelled out here.
- * @returns {any}
- */
-function sceneGraph() { return graph; }
+/** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewSession} UiSession */
 
 /**
  * At each frame: who is shown, the numbers of the bar, the fades.
@@ -42,14 +37,15 @@ export function applySieve(t) {
   const replaying = replayCut() !== null;
   const chosen = networkFilter(), active = chosen.size > 0 && !replaying;
   const scheduled = scheduledThreads(sceneGraph().sceneThreads), seated = seatedCodes(scheduled);
-  const kinds = /** @type {Map<any, string[]>} */ (new Map());
+  /** @type {Map<import('./network-facts.js').SceneNode, string[]>} */
+  const kinds = new Map();
   // the forest keeps ended sessions as stems: the bar counts the living only
-  const gone = (/** @type {any} */ s) => !!rendered().forest && !replaying && s.state === 'ended' && !isHibernatedSession(s);
+  const gone = (/** @type {UiSession} */ s) => !!rendered().forest && !replaying && s.state === 'ended' && !isHibernatedSession(s);
   for (const n of sceneGraph().nodes.values()) if (n.sess && !gone(n.sess)) kinds.set(n, filterKinds(n.sess, seated));
   const counts = filterCounts([...kinds.values()]);
   // in a replay the city counts those at work then, and shows no session before its birth
   const then = replaying && !!rendered().city;
-  if (then) counts.working = [...kinds.keys()].filter((/** @type {any} */ n) => n.sess.__then?.works).length;
+  if (then) counts.working = [...kinds.keys()].filter((n) => n.sess?.__then?.works).length;
   sceneGraph().filterBar.update(counts, replaying);
   if (chosen !== sieve.chosen || !active) {
     sieve.chosen = chosen;
@@ -58,31 +54,37 @@ export function applySieve(t) {
   sieve.kept = null;
   let decks = null;
   if (active) {
-    const matching = new Set(), waiting = new Set();
+    /** @type {Set<string>} */
+    const matching = new Set();
+    /** @type {Set<string>} */
+    const waiting = new Set();
     decks = new Map();
     for (const [n, list] of kinds) {
       if (!list.some((k) => chosen.has(k))) continue;
       (keptForState(list, chosen) ? matching : waiting).add(n.id);
       decks.set(repoG5(n), (decks.get(repoG5(n)) || 0) + 1);
     }
-    const armed = chosen.has('scheduled') ? scheduled.map((/** @type {any} */ x) => 't:' + x.id) : [];
-    const [held, heldSeated, heldArmed] = [[sieve.memory, matching], [sieve.seated, waiting], [sieve.armed, armed]]
-      .map(([memory, ids]) => heldSessions(/** @type {any} */ (memory), /** @type {any} */ (ids), Date.now(), sceneGraph().hoverNode ? sceneGraph().hoverNode.id : null));
+    const armed = chosen.has('scheduled') ? scheduled.map((x) => 't:' + x.id) : [];
+    /** @type {Array<[Map<string, number>, Iterable<string>]>} */
+    const heldPairs = [[sieve.memory, matching], [sieve.seated, waiting], [sieve.armed, armed]];
+    const hovered = sceneGraph().hoverNode;
+    const [held, heldSeated, heldArmed] = heldPairs
+      .map(([memory, ids]) => heldSessions(memory, ids, Date.now(), hovered ? hovered.id : null));
     const links = [], anchors = [];
     for (const l of sceneGraph().links.values()) links.push({ from: l.source.id, to: l.target.id, session: !!l.source.sess });
     for (const n of sceneGraph().nodes.values()) if (n.humain && !n.invite && !n.teammate) anchors.push(n.id);
     sieve.kept = keptNodes(held, links, anchors, heldSeated, heldArmed);
   }
   if (then) {
-    const born = [...sceneGraph().nodes.values()].filter((/** @type {any} */ n) => !n.sess?.__then?.unborn);
-    if (born.length < sceneGraph().nodes.size) sieve.kept = /** @type {any} */ (new Set(born.map((/** @type {any} */ n) => n.id)));
+    const born = [...sceneGraph().nodes.values()].filter((n) => !n.sess?.__then?.unborn);
+    if (born.length < sceneGraph().nodes.size) sieve.kept = new Set(born.map((n) => n.id));
   }
   // the forest has no thread on the ground yet: threads and their lines leave the view; and it
   // shows the user alone among the humans, without the guests and the rest of the team
   if (rendered().forest) {
-    sieve.kept = /** @type {any} */ (new Set([...sceneGraph().nodes.values()]
-      .filter((/** @type {any} */ n) => !n.fil && !(n.humain && (n.invite || n.teammate)) && (!n.sess || stemEnd(n.sess) > 0) && (!sieve.kept || /** @type {any} */ (sieve.kept).has(n.id)))
-      .map((/** @type {any} */ n) => n.id)));
+    sieve.kept = new Set([...sceneGraph().nodes.values()]
+      .filter((n) => !n.fil && !(n.humain && (n.invite || n.teammate)) && (!n.sess || stemEnd(n.sess) > 0) && (!sieve.kept || sieve.kept.has(n.id)))
+      .map((n) => n.id));
   }
   const decksSig = decks ? [...decks].sort().join('|') : 'all';
   if (decksSig !== sieve.decksSig) { sieve.decksSig = decksSig; sieve.decks = decks; updateIslands(); }
@@ -115,7 +117,7 @@ export function applySieve(t) {
       fadeIsland(o.opacities, (o.il.fade ?? 1) * f);
     } else if (o.perimeter) {
       o.grp.visible = !rendered().forest;   // the rings of the teams and organization
-      const places = sieve.kept ? [...sieve.kept].map((id) => sceneGraph().nodes.get(id)).filter((n) => n && n.__g5).map((n) => n.__g5) : null;
+      const places = sieve.kept ? [...sieve.kept].flatMap((id) => { const n = sceneGraph().nodes.get(id); return n && n.__g5 ? [n.__g5] : []; }) : null;
       for (const x of o.grp.children) {
         const { quarter, disc } = x.userData;
         if (quarter) x.visible = !places || places.some((p) => inWedge(p, quarter));

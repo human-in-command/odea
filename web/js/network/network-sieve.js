@@ -11,15 +11,15 @@
 
 /**
  * @typedef {object} SieveState
- * @property {Map<string, any>} memory session shown -> its last match
- * @property {Map<string, any>} seated the same, for the sessions shown for a wake-up
- * @property {Map<string, any>} armed the same, for the threads with a wake-up
+ * @property {Map<string, number>} memory session shown -> the time of its last match (ms)
+ * @property {Map<string, number>} seated the same, for the sessions shown for a wake-up
+ * @property {Map<string, number>} armed the same, for the threads with a wake-up
  * @property {Set<string>|null} kept ids drawn; null: everything
  * @property {Map<string, number>} shown id -> 0..1, what is hidden or fading
  * @property {Map<string, number>} repos repository -> 0..1, its most visible session
  * @property {Map<string, number>|null} decks repository -> sessions matching, the number of its plate
  * @property {string} decksSig
- * @property {any} chosen
+ * @property {Set<string>|null} chosen the filters chosen at the last frame (null before the first)
  * @property {number} t
  * @property {boolean} [veiling] set while a veil or a fade is still being lifted
  */
@@ -47,7 +47,10 @@ export const sieve = {
  * @param {string} id
  * @returns {number}
  */
-export function shownOf(id) { return sieve.shown.has(id) ? /** @type {number} */ (sieve.shown.get(id)) : (passes(id) ? 1 : 0); }
+export function shownOf(id) {
+  const shown = sieve.shown.get(id);
+  return shown !== undefined ? shown : (passes(id) ? 1 : 0);
+}
 
 /**
  * False for what the filter hides: no label, no hover, no click.
@@ -68,9 +71,10 @@ export function linkShown(l) {
 /**
  * Takes an object out of what the camera and the pointer see. Not `visible`: the rays of the
  * pointer ignore it, and a hidden ball would still catch the hover of what is behind.
- * @param {any} obj a three.js object (its `traverse` visits the objects under it)
+ * @param {{ traverse: (fn: (o: { layers: { mask: number } }) => void) => void }} obj a three.js
+ *   object (its `traverse` visits the objects under it, each with its layers)
  * @param {boolean} hidden
  */
 export function veil(obj, hidden) {
-  obj.traverse((/** @type {any} */ o) => { o.layers.mask = hidden ? 0 : 1; });
+  obj.traverse((o) => { o.layers.mask = hidden ? 0 : 1; });
 }

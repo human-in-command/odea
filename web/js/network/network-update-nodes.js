@@ -15,13 +15,42 @@ import { humKey, sessKey } from './network-facts.js';
 import { nodeRadius, radiusHuman, threadRadius } from './network-sizes.js';
 import { sessionSceneColor } from './network-session-state.js';
 
-/** A fresh build: what the phases below fill. */
+/** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewSession} UiSession */
+/** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewThread} UiThread */
+/** @typedef {import('./network-facts.js').ReadWindow} ReadWindow */
+/** @typedef {import('./network-facts.js').SceneNode} SceneNode */
+/** @typedef {import('./network-facts.js').SceneLink} SceneLink */
+/**
+ * The build the phases fill: the nodes and links in order, the signature of each, the line keys,
+ * and the node of each session code (thread links).
+ * @typedef {{ nodes: SceneNode[], links: SceneLink[], sig: string[], lkeys: Set<string>, nodeOfCode: Map<string, SceneNode> }} Build
+ */
+/**
+ * A person the scene draws in its phases: a human, a guest or a teammate (the engine's
+ * `telling`). Their thread entries carry `messages` and `series` when the server gives them.
+ * @typedef {{ handle: string, name?: string, display_name?: string, messages?: number, invite?: boolean, teammate?: boolean, teams?: unknown, presence?: unknown, last_message_at?: string | null, last_message_since_s?: number | null, has_machine?: boolean, teamThreadIds?: number[], thread_id?: number | null, threads?: Array<{ thread_id?: number, member?: boolean, messages?: number, series?: number[] | null }> | null }} Telling
+ */
+/**
+ * The teammates of the read (`collectTeammates`): their teams, threads, machine, peer name,
+ * presence and last message, by handle.
+ * @typedef {{ teammates: Array<{ handle: string }>, b2Model: unknown, teammateTeamsByHandle: Map<string, unknown>, teammateThreadsByHandle: Map<string, Set<number>>, teammateHasMachineByHandle: Map<string, boolean>, teammatePeerNameByHandle: Map<string, string>, teammatePresenceByHandle: Map<string, unknown>, teammateLastMessageByHandle: Map<string, { at: string | null, sinceS: number | null }> }} Teammates
+ */
+
+/**
+ * A fresh build: what the phases below fill.
+ * @returns {Build}
+ */
 export function newBuild() {
   return { nodes: [], links: [], sig: [], lkeys: new Set(), nodeOfCode: new Map() };   // code -> ball (thread links)
 }
 
-/** One ball per session of the period. */
-export function buildSessions(/** @type {any} */ R, /** @type {any} */ B) {
+/**
+ * One ball per session of the period.
+ * @param {{ sessions: UiSession[], threadList: Array<UiThread & { partage?: UiThread['sharing'] }>, isReplay?: boolean, b2Model?: unknown }} R
+ *   (`partage`: the older name of `sharing`, still read as the fallback)
+ * @param {Build} B
+ */
+export function buildSessions(R, B) {
   const { sessions, threadList, isReplay, b2Model } = R;
   const { nodes, sig, nodeOfCode } = B;
   // Nodes keep their object (hence place); only fields move. One ball per session of the
@@ -67,7 +96,11 @@ export function buildSessions(/** @type {any} */ R, /** @type {any} */ B) {
 }
 
 /** Threads that spoke over the period, and their links to sessions and mute members. */
-export function buildThreads(/** @type {any} */ R, /** @type {any} */ B) {
+/**
+ * @param {{ w: ReadWindow, threadList: UiThread[], isReplay?: boolean }} R
+ * @param {Build} B
+ */
+export function buildThreads(R, B) {
   const { w, threadList, isReplay } = R;
   const { nodes, links, sig, lkeys, nodeOfCode } = B;
   // Threads that spoke over the period: a diamond linked to each session that wrote there,
@@ -118,8 +151,14 @@ export function buildThreads(/** @type {any} */ R, /** @type {any} */ B) {
   }
 }
 
-/** Humans, guests and teammates: full nodes, linked to their threads. `M` = `collectTeammates`. */
-export function buildHumans(/** @type {any} */ R, /** @type {any} */ B, /** @type {any} */ M, /** @type {any} */ telling) {
+/**
+ * Humans, guests and teammates: full nodes, linked to their threads. `M` = `collectTeammates`.
+ * @param {{ w: ReadWindow, threadList: UiThread[], isReplay?: boolean }} R
+ * @param {Build} B
+ * @param {Teammates} M
+ * @param {Telling[]} telling
+ */
+export function buildHumans(R, B, M, telling) {
   const { w, threadList, isReplay } = R;
   const { nodes, links, sig, lkeys } = B;
   const { teammateTeamsByHandle, teammateThreadsByHandle, teammateHasMachineByHandle,
@@ -213,8 +252,12 @@ export function buildHumans(/** @type {any} */ R, /** @type {any} */ B, /** @typ
   }
 }
 
-/** Mute member humans of a thread of the view. */
-export function buildMuteHumans(/** @type {any} */ R, /** @type {any} */ B) {
+/**
+ * Mute member humans of a thread of the view.
+ * @param {{ threadList: UiThread[] }} R
+ * @param {Build} B
+ */
+export function buildMuteHumans(R, B) {
   const { threadList } = R;
   const { links, sig, lkeys } = B;
   // Mute member humans of a thread of the view: same dots.

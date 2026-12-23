@@ -9,6 +9,8 @@ import { isBackgroundJobDetail, knownState, sessionActivityState } from '../acti
 import { pressFilter } from './network-filter-pure.js';
 import { isHibernatedSession } from '../sessions/warm-hibernate-pure.js';
 
+/** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewSession} UiSession */
+
 /** @type {Set<string>} */
 let chosen = new Set();
 
@@ -21,7 +23,7 @@ export function networkFilter() { return chosen; }
 /**
  * The filters a session answers to: `working` or `job` (its turn is over, a job runs in the
  * background), and `scheduled` when it is among the codes `seated` in a thread with a wake-up.
- * @param {any} s a session of the server
+ * @param {UiSession} s a session of the server
  * @param {Set<string>} seated the codes seated in a thread with a wake-up
  * @returns {string[]}
  */
@@ -32,7 +34,7 @@ export function filterKinds(s, seated) {
 }
 
 /**
- * @param {any} s a session of the server
+ * @param {UiSession} s a session of the server
  * @returns {string|null}
  */
 function stateKind(s) {
