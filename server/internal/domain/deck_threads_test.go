@@ -611,3 +611,45 @@ func TestDeckOutsideThreadRefusal(t *testing.T) {
 		}
 	}
 }
+
+func TestDeckCheckOrder(t *testing.T) {
+	t.Parallel()
+	owner := int64(1)
+	session := Actor{Kind: ActorSession, UserID: 1, AgentID: 7, SessionID: 70}
+	target := ThreadDeckPolicy{OwnerUserID: &owner, ID: 20, Scope: ThreadScopePersonal, State: ThreadStateOpen}
+	free := ThreadDeckPolicy{OwnerUserID: &owner, ID: 10, Scope: ThreadScopePersonal, State: ThreadStateOpen}
+	forParticipants := ThreadDeckPolicy{ID: 10, Scope: ThreadScopeTeam, State: ThreadStateOpen, TeamVisibility: "participants"}
+
+	attach := func(origin ThreadDeckPolicy, state string) *Refusal {
+		to := target
+		to.State = state
+		return CanAttachDeck(AttachDeckInput{
+			Actor: session, OriginThread: origin, TargetThread: to, DeckArchived: true,
+			ActorInOriginScope: true, ActorInTargetScope: true, ActorInTarget: true,
+		})
+	}
+	detach := func(to ThreadDeckPolicy, inTarget bool) *Refusal {
+		return CanDetachDeck(DetachDeckInput{
+			Actor: session, OriginThread: to, TargetThread: to, TargetIsOrigin: true,
+			ActorInOriginScope: true, ActorInTargetScope: true, ActorInTarget: inTarget,
+		})
+	}
+	for name, tc := range map[string]struct {
+		got  *Refusal
+		code apiv3.RefusalCode
+		why  string
+	}{
+		"attach, origin for participants": {attach(forParticipants, ThreadStateOpen), apiv3.CodeNotFound, "Document not found."},
+		"attach, origin before state":     {attach(free, ThreadStateClosed), apiv3.CodeNotParticipant, "You are not a participant of thread 10."},
+		"detach origin, not reached":      {detach(forParticipants, false), apiv3.CodeNotFound, "Thread not found."},
+		"detach origin, participant":      {detach(forParticipants, true), apiv3.CodeCannotDetachOrigin, "Cannot detach a document from its origin thread."},
+		"not attached, not reached":       {RefuseNotAttached(session, forParticipants, true, false), apiv3.CodeNotFound, "Thread not found."},
+		"not attached, out of scope":      {RefuseNotAttached(session, free, false, false), apiv3.CodeNotFound, "Thread not found."},
+		"not attached, reached":           {RefuseNotAttached(session, free, true, false), apiv3.CodeNotFound, "Document is not attached to this thread."},
+		"not attached, participant":       {RefuseNotAttached(session, forParticipants, true, true), apiv3.CodeNotFound, "Document is not attached to this thread."},
+	} {
+		if tc.got == nil || tc.got.Code != tc.code || tc.got.Why != tc.why {
+			t.Errorf("%s: got %v, want %s %q", name, tc.got, tc.code, tc.why)
+		}
+	}
+}
