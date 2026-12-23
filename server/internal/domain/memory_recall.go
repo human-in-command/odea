@@ -77,12 +77,14 @@ type MemoryPinnedDocument struct {
 	Runes   int
 }
 
-// MemoryRecallMessage is one message of the recalled thread.
+// MemoryRecallMessage is one message of the recalled thread. Human is true
+// when a human wrote it: their text keeps its end as well as its start.
 type MemoryRecallMessage struct {
 	ID      int64
 	Kind    string
 	At      time.Time
 	Author  string
+	Human   bool
 	Summary string
 	Content string
 }
@@ -265,9 +267,13 @@ func renderMemoryRecallMessages(messages []MemoryRecallMessage, budget int) memo
 		if strings.TrimSpace(text) == "" {
 			text = m.Content
 		}
-		newestFirst = append(newestFirst, fmt.Sprintf("- #%d %s %s: %s", m.ID,
+		line := fmt.Sprintf("- #%d %s %s: %s", m.ID,
 			m.At.UTC().Format("2006-01-02 15:04"), f.clip(m.Author, memoryRecallAuthorRunes),
-			f.clip(text, memoryRecallMessageRunes)))
+			f.messageText(m, text))
+		if m.Kind == MessageKindRequest {
+			line += fmt.Sprintf(" · odea show-request %d", m.ID)
+		}
+		newestFirst = append(newestFirst, line)
 	}
 	titleRunes := utf8.RuneCountInString(title) + 1
 	body := fitMemoryRecallLines(newestFirst, budget-titleRunes)
@@ -342,6 +348,45 @@ func (f *memoryRecallFields) clip(text string, maxRunes int) string {
 	out, cut := foldMemoryRecallText(text, maxRunes)
 	f.cut = f.cut || cut
 	return out
+}
+
+// messageText is the text a recall shows of a message: a human's text keeps
+// its start and its end, an agent's text its start only.
+func (f *memoryRecallFields) messageText(m MemoryRecallMessage, text string) string {
+	if !m.Human {
+		return f.clip(text, memoryRecallMessageRunes)
+	}
+	out, cut := keepHeadAndTail(text, memoryRecallMessageRunes)
+	f.cut = f.cut || cut
+	return out
+}
+
+// memoryRecallCutMark stands between the kept start and end of a text.
+const memoryRecallCutMark = " […] "
+
+// keepHeadAndTail folds text and, when it is longer than maxRunes, keeps its
+// opening and its conclusion around a visible cut, so a reader sees both how
+// it starts and how it ends. The result never exceeds maxRunes runes.
+func keepHeadAndTail(text string, maxRunes int) (string, bool) {
+	folded, _ := foldMemoryRecallText(text, utf8.RuneCountInString(text)+2)
+	runes := []rune(folded)
+	if len(runes) <= maxRunes {
+		return folded, false
+	}
+	room := maxRunes - utf8.RuneCountInString(memoryRecallCutMark)
+	if room < 2 {
+		return clipMemoryRecallRunes(folded, maxRunes), true
+	}
+	// The cut falls between words when the kept parts have a space to cut on.
+	head := string(runes[:room/2])
+	if i := strings.LastIndexByte(head, ' '); i > 0 {
+		head = head[:i]
+	}
+	tail := string(runes[len(runes)-(room-room/2):])
+	if i := strings.IndexByte(tail, ' '); i >= 0 {
+		tail = tail[i:]
+	}
+	return head + memoryRecallCutMark + strings.TrimLeft(tail, " "), true
 }
 
 // foldMemoryRecallText folds every run of white space, line breaks included,

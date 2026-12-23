@@ -272,3 +272,68 @@ func TestClipMemoryRecallRunesNeverSplitsARune(t *testing.T) {
 		}
 	}
 }
+
+func TestKeepHeadAndTailKeepsTheStartAndTheEnd(t *testing.T) {
+	t.Parallel()
+	text := "oui " + strings.Repeat("blabla ", 200) + "non"
+	out, cut := keepHeadAndTail(text, memoryRecallMessageRunes)
+	if !cut {
+		t.Fatal("a long text must say it was cut")
+	}
+	if !strings.HasPrefix(out, "oui") || !strings.HasSuffix(out, "non") {
+		t.Fatalf("want the start and the end kept, got %q", out)
+	}
+	if !strings.Contains(out, memoryRecallCutMark) {
+		t.Fatalf("the cut must be visible in the middle: %q", out)
+	}
+	if n := utf8.RuneCountInString(out); n > memoryRecallMessageRunes {
+		t.Fatalf("%d runes, cap %d", n, memoryRecallMessageRunes)
+	}
+}
+
+func TestKeepHeadAndTailLeavesAShortTextWhole(t *testing.T) {
+	t.Parallel()
+	out, cut := keepHeadAndTail("  oui\n\n non  ", memoryRecallMessageRunes)
+	if cut || out != "oui non" {
+		t.Fatalf("got %q, cut %v", out, cut)
+	}
+}
+
+func TestMemoryRecallHumanTextKeepsItsEnd(t *testing.T) {
+	t.Parallel()
+	text := "oui " + strings.Repeat("blabla ", 200) + "non"
+	r := RenderMemoryRecall(MemoryRecallInput{Thread: MemoryRecallThread{ID: 7}, Messages: []MemoryRecallMessage{
+		{ID: 1, Kind: MessageKindMessage, Author: "Louis", Human: true, Content: text},
+	}})
+	if !strings.Contains(r.Text, "oui") || !strings.Contains(r.Text, memoryRecallCutMark+"blabla") || !strings.Contains(r.Text, "non\n") {
+		t.Fatalf("human text must keep its start and its end:\n%s", r.Text)
+	}
+	if !slices.Contains(r.Cut, MemoryRecallBlockMessages) {
+		t.Fatalf("cut = %v", r.Cut)
+	}
+}
+
+func TestMemoryRecallAgentTextKeepsItsStartOnly(t *testing.T) {
+	t.Parallel()
+	text := "oui " + strings.Repeat("blabla ", 200) + "non"
+	r := RenderMemoryRecall(MemoryRecallInput{Thread: MemoryRecallThread{ID: 7}, Messages: []MemoryRecallMessage{
+		{ID: 1, Kind: MessageKindMessage, Author: "dev@laptop", Content: text},
+	}})
+	if !strings.Contains(r.Text, "oui blabla") || strings.Contains(r.Text, memoryRecallCutMark) || strings.Contains(r.Text, "non\n") {
+		t.Fatalf("agent text keeps its start only:\n%s", r.Text)
+	}
+}
+
+func TestMemoryRecallCardNamesItsShowCommand(t *testing.T) {
+	t.Parallel()
+	r := RenderMemoryRecall(MemoryRecallInput{Thread: MemoryRecallThread{ID: 7}, Messages: []MemoryRecallMessage{
+		{ID: 1001, Kind: MessageKindRequest, Author: "Louis", Human: true, Content: "Quel choix ?"},
+		{ID: 1002, Kind: MessageKindMessage, Author: "Louis", Human: true, Content: "Merci"},
+	}})
+	if !strings.Contains(r.Text, "Quel choix ? · odea show-request 1001") {
+		t.Fatalf("a card must name its show command:\n%s", r.Text)
+	}
+	if strings.Contains(r.Text, "show-request 1002") {
+		t.Fatalf("a plain message names no show command:\n%s", r.Text)
+	}
+}
