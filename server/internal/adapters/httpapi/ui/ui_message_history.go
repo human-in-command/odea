@@ -104,7 +104,7 @@ func (h *Handler) handleUIMessageHistory(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	payload, err := h.buildMessageHistory(r.Context(), actor, windowH, until, contextMode)
-	if err == nil && httpx.QueryBool(r, "context") {
+	if err == nil && httpx.QueryBool(r, "with_context") {
 		payload.Context, err = h.buildHistoryContext(r.Context(), actor.UserID, until.Add(-time.Duration(windowH)*time.Hour), until, contextMode)
 	}
 	if err != nil {

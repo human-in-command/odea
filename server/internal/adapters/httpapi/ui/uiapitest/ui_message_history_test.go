@@ -94,7 +94,7 @@ func TestUIMessageHistoryRightsPG17(t *testing.T) {
 	}
 	measure(viewerAgent, "mine", 1200)
 	measure(agent, "them", 3400)
-	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodGet, "/api/v3/ui/message-history?context=true", nil, h.OpHeaders)
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodGet, "/api/v3/ui/message-history?with_context=true", nil, h.OpHeaders)
 	testhttp.MustStatus(t, resp, raw, http.StatusOK)
 	var withContext struct {
 		Context struct {

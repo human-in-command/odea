@@ -10914,13 +10914,13 @@ paths:
             type: string
             format: date-time
             title: Until
-        - name: context
+        - name: with_context
           in: query
           required: false
           schema:
             type: boolean
             default: false
-            title: Context
+            title: With Context
       responses:
         '200':
           description: Successful response
