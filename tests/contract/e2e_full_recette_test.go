@@ -26,8 +26,8 @@ import (
 
 // TestE2EFullRecette executes a comprehensive end-to-end functional acceptance
 // suite against a live odea-server (--profile=solo --mode=all --auto-migrate)
-// backed by PostgreSQL 17, MinIO, Playwright (/passerelle), and the real Go
-// connector daemon.
+// backed by PostgreSQL 17, MinIO, Playwright (/passerelle), the real Go
+// connector daemon and a fake coding tool.
 //
 // Enable via ODEA_E2E_RECETTE=1 (or run ./run-e2e-recette.sh).
 func TestE2EFullRecette(t *testing.T) {
@@ -264,7 +264,7 @@ func TestE2EFullRecette(t *testing.T) {
 	// Scenario 2: Threads, Messaging & For You
 	// =========================================================================
 	t.Run("2_ThreadsMessagingForYou", func(t *testing.T) {
-		agent := c.declareSession(t, "gemini", uniqueName("recette-msg-agent"), "agora", "recette-tester")
+		agent := c.declareSession(t, "gemini", uniqueName("recette-msg-agent"), "odea", "recette-tester")
 
 		rOpen := c.do(t, http.MethodPost, "/api/v3/threads",
 			c.authSession(agent.IDStr),
@@ -465,7 +465,7 @@ func TestE2EFullRecette(t *testing.T) {
 	// Scenario 3: Scheduled Wakeups — REAL execution by worker loop
 	// =========================================================================
 	t.Run("3_ScheduledWakeupsRealWorker", func(t *testing.T) {
-		agent := c.declareSession(t, "gemini", uniqueName("recette-wake-agent"), "agora", "wakeup-tester")
+		agent := c.declareSession(t, "gemini", uniqueName("recette-wake-agent"), "odea", "wakeup-tester")
 		rOpen := c.do(t, http.MethodPost, "/api/v3/threads",
 			c.authSession(agent.IDStr),
 			withJSON(t, map[string]any{
@@ -605,7 +605,7 @@ func TestE2EFullRecette(t *testing.T) {
 	// Scenario 4: Documents, Decks, MinIO Attachments & Encrypted Secrets
 	// =========================================================================
 	t.Run("4_DocumentsDecksMinIOAttachmentsSecrets", func(t *testing.T) {
-		agent := c.declareSession(t, "gemini", uniqueName("recette-doc-agent"), "agora", "content-tester")
+		agent := c.declareSession(t, "gemini", uniqueName("recette-doc-agent"), "odea", "content-tester")
 		rOpen := c.do(t, http.MethodPost, "/api/v3/threads",
 			c.authSession(agent.IDStr),
 			withJSON(t, map[string]any{
@@ -772,7 +772,7 @@ func TestE2EFullRecette(t *testing.T) {
 	// Scenario 5: Guest Gateways (/passerelle + Playwright)
 	// =========================================================================
 	t.Run("5_GuestGatewaysPlaywright", func(t *testing.T) {
-		agent := c.declareSession(t, "gemini", uniqueName("recette-gw-agent"), "agora", "gateway-tester")
+		agent := c.declareSession(t, "gemini", uniqueName("recette-gw-agent"), "odea", "gateway-tester")
 		seedText := uniqueName("Welcome external reviewer")
 		rOpen := c.do(t, http.MethodPost, "/api/v3/threads",
 			c.authSession(agent.IDStr),
@@ -898,8 +898,8 @@ func TestE2EFullRecette(t *testing.T) {
 	// Scenario 6: Project Directory (Lots 1-6)
 	// =========================================================================
 	t.Run("6_ProjectDirectoryLots1To6", func(t *testing.T) {
-		alice := c.declareSession(t, "gemini", uniqueName("recette-proj-alice"), "agora", "architect")
-		bob := c.declareSession(t, "codex", uniqueName("recette-proj-bob"), "agora", "reviewer")
+		alice := c.declareSession(t, "gemini", uniqueName("recette-proj-alice"), "odea", "architect")
+		bob := c.declareSession(t, "codex", uniqueName("recette-proj-bob"), "odea", "reviewer")
 
 		// Create project 1 & edit its sheet.
 		p1Name := uniqueName("payments-engine")
@@ -1045,7 +1045,7 @@ func TestE2EFullRecette(t *testing.T) {
 		).RequireStatus(t, http.StatusOK)
 
 		// confidentiality_notice in external thread (thread with guest gateway).
-		extAgent := c.declareSession(t, "gemini", uniqueName("recette-ext-agent"), "agora", "liaison")
+		extAgent := c.declareSession(t, "gemini", uniqueName("recette-ext-agent"), "odea", "liaison")
 		rExtT := c.do(t, http.MethodPost, "/api/v3/threads",
 			c.authSession(extAgent.IDStr),
 			withJSON(t, map[string]any{
@@ -1114,11 +1114,11 @@ func TestE2EFullRecette(t *testing.T) {
 
 		// 7b. Prepare isolated HOME and ODEA_SOCKET, start real `odea connector` daemon.
 		isoHome := t.TempDir()
-		agoraDir := filepath.Join(isoHome, ".odea")
-		if err := os.MkdirAll(agoraDir, 0o700); err != nil {
+		odeaDir := filepath.Join(isoHome, ".odea")
+		if err := os.MkdirAll(odeaDir, 0o700); err != nil {
 			t.Fatalf("mkdir .odea: %v", err)
 		}
-		tokPath := filepath.Join(agoraDir, "token")
+		tokPath := filepath.Join(odeaDir, "token")
 		if err := os.WriteFile(tokPath, []byte(connToken+"\n"), 0o600); err != nil {
 			t.Fatalf("write connector token: %v", err)
 		}
@@ -1126,7 +1126,7 @@ func TestE2EFullRecette(t *testing.T) {
 			"url":        c.baseURL,
 			"token_file": tokPath,
 		})
-		cfgPath := filepath.Join(agoraDir, "config.json")
+		cfgPath := filepath.Join(odeaDir, "config.json")
 		if err := os.WriteFile(cfgPath, cfgBytes, 0o600); err != nil {
 			t.Fatalf("write connector config.json: %v", err)
 		}
@@ -1190,7 +1190,7 @@ func TestE2EFullRecette(t *testing.T) {
 				"agent_type":  "gemini",
 				"adapter":     "gemini",
 				"name":        uniqueName("recette-live-sess"),
-				"repo":        "agora",
+				"repo":        "odea",
 				"role":        "delivery-tester",
 				"session_key": uniqueName("key"),
 			}),
@@ -1276,8 +1276,6 @@ func TestE2EFullRecette(t *testing.T) {
 			)
 			waitCh <- waitOut{resp: rWait}
 		}()
-
-		time.Sleep(250 * time.Millisecond)
 
 		// Post a message from the UI!
 		uiMsgText := uniqueName("Live UI message for delivery")
@@ -1425,7 +1423,6 @@ func TestE2EFullRecette(t *testing.T) {
 				authConn(),
 			)
 		}()
-		time.Sleep(200 * time.Millisecond)
 
 		c.do(t, http.MethodPost, fmt.Sprintf("/api/v3/ui/permissions/%s/answer", url.PathEscape(permID)),
 			c.authOperator(t),
@@ -1520,6 +1517,11 @@ func TestE2EFullRecette(t *testing.T) {
 			t.Fatalf("release delivery: status=%d body=%s", rRel.Status, string(rRel.Body))
 		}
 	})
+
+	// =========================================================================
+	// Scenario 8: the life of a session run by a tool (the fake `vibe`)
+	// =========================================================================
+	t.Run("8_RealToolLifecycle", func(t *testing.T) { realToolLifecycle(t, c) })
 }
 
 func extractInterfaceCookieFromResp(hdrs http.Header) string {

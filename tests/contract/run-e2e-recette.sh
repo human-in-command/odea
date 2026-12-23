@@ -2,8 +2,12 @@
 # Autonomous end-to-end functional acceptance runner for odea-server.
 # Spins up ephemeral PostgreSQL 17 + MinIO containers, builds odea-server and
 # the real Go connector binary, runs TestE2EFullRecette (API + Playwright
-# /passerelle + live connector daemon + real worker wakeups), audits logs for
-# unexpected 4xx/5xx errors, and cleans up all temporary resources.
+# /passerelle + live connector daemon + real worker wakeups + a session run by a
+# fake coding tool), audits logs for unexpected 4xx/5xx errors, and cleans up all
+# temporary resources. No model, no account: the tool is fake-tool/vibe.
+#
+# ODEA_E2E_LOG_DIR keeps the raw logs in a folder. They hold throwaway
+# credentials: redact them with redact_logs.py before they leave the machine.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -12,16 +16,18 @@ SERVER_DIR="${REPO_ROOT}/server"
 CONNECTOR_DIR="${REPO_ROOT}/connector"
 STATIC_DIR="${REPO_ROOT}/web"
 
-for cmd in go docker python3 node; do
+python3 -I "${SCRIPT_DIR}/redact_logs.py" --self-test
+
+for cmd in go docker python3 node git; do
     if ! command -v "${cmd}" >/dev/null 2>&1; then
         echo "error: ${cmd} not found in PATH" >&2
         exit 1
     fi
 done
 
-TMP_DIR="$(mktemp -d -t agora-e2e-recette-XXXXXX)"
-PG_CONTAINER="agora-recette-pg-$$-${RANDOM}"
-MINIO_CONTAINER="agora-recette-minio-$$-${RANDOM}"
+TMP_DIR="$(mktemp -d -t odea-e2e-recette-XXXXXX)"
+PG_CONTAINER="odea-recette-pg-$$-${RANDOM}"
+MINIO_CONTAINER="odea-recette-minio-$$-${RANDOM}"
 SERVER_PID=""
 
 cleanup() {
@@ -41,6 +47,10 @@ cleanup() {
     fi
     docker rm -f "${PG_CONTAINER}" >/dev/null 2>&1 || true
     docker rm -f "${MINIO_CONTAINER}" >/dev/null 2>&1 || true
+    if [[ -n "${ODEA_E2E_LOG_DIR:-}" ]]; then
+        mkdir -p "${ODEA_E2E_LOG_DIR}"
+        cp "${TMP_DIR}"/*.log "${ODEA_E2E_LOG_DIR}/" 2>/dev/null || true
+    fi
     rm -rf "${TMP_DIR}"
     exit "${rc}"
 }
@@ -62,16 +72,16 @@ HTTP_PORT="$(free_port)"
 
 docker run -d --rm \
     --name "${PG_CONTAINER}" \
-    -e POSTGRES_USER=agora \
-    -e POSTGRES_PASSWORD=agora_recette_pass \
-    -e POSTGRES_DB=agora_recette \
+    -e POSTGRES_USER=odea \
+    -e POSTGRES_PASSWORD=odea_recette_pass \
+    -e POSTGRES_DB=odea_recette \
     -p "127.0.0.1:${PG_PORT}:5432" \
     postgres:17-alpine \
     -c fsync=off -c synchronous_commit=off -c full_page_writes=off >/dev/null
 
 PG_READY=0
 for _ in $(seq 1 60); do
-    if docker exec "${PG_CONTAINER}" pg_isready -U agora -d agora_recette >/dev/null 2>&1; then
+    if docker exec "${PG_CONTAINER}" pg_isready -U odea -d odea_recette >/dev/null 2>&1; then
         PG_READY=1
         break
     fi
@@ -87,8 +97,8 @@ MINIO_IMAGE="${ODEA_TEST_MINIO_IMAGE:-cgr.dev/chainguard/minio@sha256:c20251e189
 docker run -d --rm \
     --name "${MINIO_CONTAINER}" \
     --tmpfs /data:rw,mode=1777 \
-    -e MINIO_ROOT_USER=agoraadmin \
-    -e MINIO_ROOT_PASSWORD=agorarecettesecret \
+    -e MINIO_ROOT_USER=odeaadmin \
+    -e MINIO_ROOT_PASSWORD=odearecettesecret \
     -p "127.0.0.1:${MINIO_PORT}:9000" \
     "${MINIO_IMAGE}" \
     server /data >/dev/null
@@ -115,7 +125,7 @@ if [[ "${MINIO_READY}" -ne 1 ]]; then
 fi
 
 SERVER_BIN="${TMP_DIR}/odea-server"
-CONNECTOR_BIN="${TMP_DIR}/agora"
+CONNECTOR_BIN="${TMP_DIR}/odea"
 
 (
     cd "${SERVER_DIR}"
@@ -127,7 +137,7 @@ CONNECTOR_BIN="${TMP_DIR}/agora"
 )
 
 BASE_URL="http://127.0.0.1:${HTTP_PORT}"
-DATABASE_URL="postgres://agora:agora_recette_pass@127.0.0.1:${PG_PORT}/agora_recette?sslmode=disable"
+DATABASE_URL="postgres://odea:odea_recette_pass@127.0.0.1:${PG_PORT}/odea_recette?sslmode=disable"
 SERVER_LOG="${TMP_DIR}/server.log"
 CONNECTOR_LOG="${TMP_DIR}/connector.log"
 
@@ -140,9 +150,9 @@ CONNECTOR_LOG="${TMP_DIR}/connector.log"
     export ODEA_STATIC_DIR="${STATIC_DIR}"
     export ODEA_WORKER_FAST_INTERVAL="1s"
     export ODEA_S3_ENDPOINT="127.0.0.1:${MINIO_PORT}"
-    export ODEA_S3_ACCESS_KEY="agoraadmin"
-    export ODEA_S3_SECRET_KEY="agorarecettesecret"
-    export ODEA_S3_BUCKET="agora-recette"
+    export ODEA_S3_ACCESS_KEY="odeaadmin"
+    export ODEA_S3_SECRET_KEY="odearecettesecret"
+    export ODEA_S3_BUCKET="odea-recette"
     export ODEA_S3_USE_SSL="0"
     exec "${SERVER_BIN}" --profile=solo --mode=all --auto-migrate
 ) >"${SERVER_LOG}" 2>&1 &
@@ -270,72 +280,66 @@ export ODEA_E2E_RECETTE="1"
 export ODEA_E2E_ADMIN_PASS="${ADMIN_PASS}"
 export ODEA_E2E_CONNECTOR_BIN="${CONNECTOR_BIN}"
 export ODEA_E2E_CONNECTOR_LOG="${CONNECTOR_LOG}"
+export ODEA_E2E_FAKE_VIBE="${SCRIPT_DIR}/fake-tool/vibe"
+export ODEA_E2E_TOOL_CONNECTOR_LOG="${TMP_DIR}/connector-tool.log"
+export ODEA_E2E_TOOL_TURNS_LOG="${TMP_DIR}/tool-turns.log"
 
 cd "${SCRIPT_DIR}"
-GOWORK=off go test -v -race -count=1 -run TestE2EFullRecette ./...
+GOWORK=off go test -v -race -count=1 -timeout 10m -run TestE2EFullRecette ./...
 
-# Audit server.log and connector.log for any unexpected 4xx/5xx responses.
-python3 - "${SERVER_LOG}" "${CONNECTOR_LOG}" <<'PY'
-import collections
+# Audit the server and connector logs for any unexpected 4xx/5xx response.
+python3 - "${SERVER_LOG}" "${CONNECTOR_LOG}" "${ODEA_E2E_TOOL_CONNECTOR_LOG}" <<'PY'
 import json
 import re
 import sys
 
-server_log, connector_log = sys.argv[1], sys.argv[2]
+server_log, connector_logs = sys.argv[1], sys.argv[2:]
 
-# Exact counts of intentional negative security assertions in TestE2EFullRecette:
-#   401 (1): revoked cookie after logout
-#   403 (5): agent verdict, collector_only summary, agent publish, agent mandate, no-one-else
-EXPECTED_STATUS_COUNTS = {
-    401: 1,
-    403: 5,
-}
+# The refusals TestE2EFullRecette provokes on purpose:
+# (method, path, status, at least, at most).
+EXPECTED = [
+    ("GET", r"/api/v3/ui/me", 401, 1, 1),  # revoked cookie after logout
+    ("POST", r"/api/v3/threads/\d+/blocks/\d+/verdict", 403, 1, 1),  # agent verdict
+    ("GET", r"/api/v3/projects/summary", 403, 1, 1),  # collector only
+    ("POST", r"/api/v3/ui/services/\d+/publish", 403, 1, 1),  # agent publish
+    ("POST", r"/api/v3/ui/projects/\d+/mandate", 403, 1, 1),  # agent mandate
+    ("GET", r"/api/v3/threads/\d+/sheets", 403, 0, 1),  # guest, sheets
+    ("POST", r"/api/v3/threads/\d+/sessions", 409, 1, 1),  # max level without the human
+]
 
-status_counts = collections.Counter()
-unexpected_server = []
+counts = [0] * len(EXPECTED)
+unexpected = []
 with open(server_log, "r", encoding="utf-8", errors="replace") as f:
     for line in f:
-        line = line.strip()
-        if not line.startswith("{"):
-            continue
         try:
             rec = json.loads(line)
-        except Exception:
+        except ValueError:
             continue
-        if rec.get("msg") != "http request":
+        if not isinstance(rec, dict) or rec.get("msg") not in ("http request", "slow request"):
             continue
         status = rec.get("status")
-        if isinstance(status, int) and status >= 400:
-            status_counts[status] += 1
-            if status not in EXPECTED_STATUS_COUNTS:
-                unexpected_server.append(rec)
+        if not isinstance(status, int) or status < 400:
+            continue
+        for i, (method, path, want, _, _) in enumerate(EXPECTED):
+            if status == want and rec.get("method") == method and re.fullmatch(path, rec.get("path", "")):
+                counts[i] += 1
+                break
+        else:
+            unexpected.append(json.dumps(rec))
 
-for st, expected in EXPECTED_STATUS_COUNTS.items():
-    if status_counts[st] != expected:
-        unexpected_server.append({
-            "error": f"status {st} count mismatch: got {status_counts[st]}, want {expected}"
-        })
+for (method, path, status, low, high), got in zip(EXPECTED, counts):
+    if not low <= got <= high:
+        unexpected.append(f"{method} {path} {status}: seen {got} times, want {low} to {high}")
 
-unexpected_connector = []
-try:
-    with open(connector_log, "r", encoding="utf-8", errors="replace") as f:
-        for line in f:
-            if re.search(r"\b(4\d\d|5\d\d)\b", line) and ("HTTP" in line or "status" in line.lower() or "erreur" in line.lower() or "error" in line.lower()):
-                unexpected_connector.append(line.strip())
-except FileNotFoundError:
-    pass
+for log in connector_logs:
+    with open(log, "r", encoding="utf-8", errors="replace") as f:
+        unexpected.extend(f"{log}: {line.strip()}" for line in f if re.search(r"\bHTTP [45]\d\d\b", line))
 
-if unexpected_server:
-    print("FAIL: unexpected 4xx/5xx entries in server.log:", file=sys.stderr)
-    for rec in unexpected_server:
-        print(" ", json.dumps(rec), file=sys.stderr)
+if unexpected:
+    print("FAIL: unexpected 4xx/5xx:", file=sys.stderr)
+    for entry in unexpected:
+        print(" ", entry, file=sys.stderr)
     sys.exit(1)
 
-if unexpected_connector:
-    print("FAIL: unexpected 4xx/5xx entries in connector.log:", file=sys.stderr)
-    for line in unexpected_connector:
-        print(" ", line, file=sys.stderr)
-    sys.exit(1)
-
-print("OK: 0 unexpected 4xx/5xx in server.log and connector.log (exact intentional 401/403 counts verified)")
+print("OK: only the intended refusals in the server and connector logs")
 PY
