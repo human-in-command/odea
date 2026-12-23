@@ -37,6 +37,12 @@ for (const [language, noCredit, reset, approve] of /** @type {const} */ ([
     assert.match(String(repo), /host/);
     assert.match(String(repo), approve);
     assert.doesNotMatch(String(repo), /asked/);
+    // With the approval button next to it, the sentence no longer sends to the Machines view.
+    const here = launchRefusalText(refusal('repository_needs_approval', repository), {}, true);
+    assert.match(String(here), /\/home\/dev\/app/);
+    assert.match(String(here), /host/);
+    assert.doesNotMatch(String(here), approve);
+    assert.doesNotMatch(String(here), /Machines/);
     const tool = launchRefusalText(refusal('tool_to_confirm', toConfirm), {});
     assert.match(String(tool), /claude-code/);
     assert.match(String(tool), /host/);

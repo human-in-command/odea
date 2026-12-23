@@ -95,7 +95,7 @@ async function approveAndLaunch(ctx, l, { yes, no, state }) {
     const ex = exhaustedRefusal(err);
     if (ex) { ctx.markExhausted(l.id, ex.why); return; }
     l.approval = approvalRequested(err);
-    l.error = missingRefusal(err, reqBody) || launchRefusalText(err, reqBody) || (err.body && err.body.why) || tp('cp.launch_refused');
+    l.error = missingRefusal(err, reqBody) || launchRefusalText(err, reqBody, !!l.approval) || (err.body && err.body.why) || tp('cp.launch_refused');
     ctx.paintAll();
     return;
   }
