@@ -12,7 +12,7 @@ import { clockIcon } from '../wakeups/wakeups-display.js';
 import { periodLabel, threadLiveliness } from './network-view-state.js';
 import { fmtNum } from './network-palette.js';
 import { formatAgentAddress } from '../participants/agent-address-pure.js';
-import { graph } from './network-graph.js';
+import { graph as sharedGraph } from './network-graph.js';
 import { humLabel } from './network-names.js';
 import { humanDrawnThreads, recentMin, relayedText, sessionDrawnThreads } from './network-facts.js';
 import { humanLastMessageText, humanPresenceLine } from '../participants/human-presence-pure.js';
@@ -21,9 +21,18 @@ import { sessionAnswerLine } from '../sessions/session-answer-pure.js';
 import { teamLabel, who } from '../threads/share-pure.js';
 import { wakeupTip } from '../wakeups/wakeups-display-pure.js';
 
+/** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewThread} OverviewThread */
+// `guest` is read by the tooltip; the generated thread human does not declare it
+/** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewThreadHuman & {guest?: boolean}} ThreadHuman */
+/** @import {NodeSession, SceneLink, SceneNode} from '../../../tests/front/types/network-scene.js' */
+
+// the scene state the tooltip reads, typed: `network-graph.js` starts these maps untyped
+const graph = /** @type {{byCode: Map<string, {s: NodeSession, node?: SceneNode}>,
+  nodes: Map<string, SceneNode>}} */ (sharedGraph);
+
 // -- hover tooltip (node or line) --------------------------------------
 
-function showTip(kids) {
+function showTip(/** @type {unknown[]} */ kids) {
   const tip = $('#gtip');
   tip.hidden = false;
   clear(tip);
@@ -32,7 +41,7 @@ function showTip(kids) {
 
 export function hideTip() { $('#gtip').hidden = true; }
 
-/** The tooltip near point (cx, cy), within the graph frame. */
+/** The tooltip near point (cx, cy), within the graph frame. @param {number} cx @param {number} cy */
 export function placeTip(cx, cy) {
   const wrap = $('#graph-wrap');
   const tip = $('#gtip');
@@ -45,7 +54,7 @@ export function placeTip(cx, cy) {
   tip.style.top = `${Math.max(6, y)}px`;
 }
 
-export function showTipNode(n, inFinger = false) {
+export function showTipNode(/** @type {SceneNode} */ n, inFinger = false) {
   if (n.fil) {
     const t = n.fil;
     // the graph name before the participant code, which alone says nothing; code alone if
@@ -72,10 +81,10 @@ export function showTipNode(n, inFinger = false) {
         ` · ${tp('net.msgs_total', { n: fmtNum(t.messages_total) })} · ${tp('net.tip_last_ago', { ago: ago(t.last_activity_at) })}`),
       shares.length ? h('div', { class: 'tt-sess' }, shares) : null,
       (t.humans || []).length ? h('div', { class: 'tt-sess' },
-        t.humans.map((x) => h('span', {
+        (t.humans || []).map((/** @type {ThreadHuman} */ x) => h('span', {
           text: `${x.name} · ${x.guest ? tp('net.guest') : tp('net.human_one')} — ${tn('net.n_msgs', x.messages)}` }))) : null,
       (t.external || []).length ? h('div', { class: 'tt-sess' },
-        t.external.map((x) => h('span', {
+        (t.external || []).map((x) => h('span', {
           text: `${who(x)} · ${tp('net.external')} — ${tn('net.n_msgs', x.messages)}` }))) : null,
       h('div', { class: 'tt-facts',
         text: tp('net.msgs_on_period', { msgs: tn('net.n_msgs', t.messages), periode: periodLabel() })
@@ -124,7 +133,8 @@ export function showTipNode(n, inFinger = false) {
   // A ball = a session of the period: its name (role else code) and repository, its address
   // `handle#code` and tool, its drawn state, declared presence, context gauge, what would
   // prevent waking it; then the gesture.
-  const s = n.sess;
+  // the other kinds of node have returned above: this one is a session
+  const s = /** @type {NodeSession} */ (n.sess);
   // a "N ended" ball (long period): its repository, volumes, and where to find each.
   if (s.agrege) {
     return showTip([
@@ -148,14 +158,14 @@ export function showTipNode(n, inFinger = false) {
  * handoff, period facts. Built for the `.gl-plus` block of the open card and for the touch
  * tooltip.
  */
-export function detailsSession(s) {
+export function detailsSession(/** @type {NodeSession} */ s) {
   const view = agoView(s);
   const state = sessionState(s);
   return [
     h('div', { class: 'tt-ident', text: formatAgentAddress(s, { shortModel: false }) || [sessionAddress(s), toolLabel(s)].filter(Boolean).join(' · ') }),
     // the session holds an availability.
     (s.liaisons || []).length ? h('div', { class: 'tt-ident',
-      text: tp('net.liaison_prefix', { eq: s.liaisons.map((t) => teamLabel({ team: t })).join(', ') }) }) : null,
+      text: tp('net.liaison_prefix', { eq: (s.liaisons || []).map((t) => teamLabel({ team: t })).join(', ') }) }) : null,
     h('div', { class: 'tt-state' }, statePill(state),
       textPresence(s) ? ` · ${textPresence(s)}` : '',
       view && s.state !== 'ended' ? ` · ${view}` : ''),
@@ -170,7 +180,7 @@ export function detailsSession(s) {
   ];
 }
 
-export function showTipLink(l) {
+export function showTipLink(/** @type {SceneLink} */ l) {
   const A = l.source;
   const who = A.sess ? doSessionName(A.sess)
     : A.humain ? humLabel(A.humain) : String(A.id);

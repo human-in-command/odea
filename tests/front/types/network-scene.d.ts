@@ -35,3 +35,14 @@ export interface SceneNode {
   __rank?: number;
   __absent?: boolean;
 }
+
+/** A line of the scene. `any`: the material of the vendored 3D bundle has no types. */
+export interface SceneLink {
+  source: SceneNode;
+  target: SceneNode;
+  __tid?: number;
+  membre?: boolean;
+  msgs?: number;
+  recents?: number;
+  __lineObj?: { material: any };
+}

@@ -12,16 +12,29 @@ import { keptName } from './network-tap-pure.js';
 import { cityPick } from './network-city-pick.js';
 import { dimStreets } from './network-city-streets.js';
 import { $, navigate } from '../core/core.js';
-import { getSceneCtx, graph } from './network-graph.js';
+import { getSceneCtx, graph as sharedGraph } from './network-graph.js';
 import { hideTip, placeTip, showTipLink, showTipNode } from './network-tips.js';
 import { hoverNeighborhood } from '../threads/neighborhood-pure.js';
 import { linkMaterial } from './network-links.js';
 import { oneProposeForOne } from './network-one-to-one.js';
-import { passes } from './network-sieve.js';
-import { radiusOf } from './network-sizes.js';
-import { rendered } from './network-renders.js';
 
-export function onNodeHover(node) {
+/** @typedef {import('./network-style-3d.js').Lib3d} Lib3d */
+/** @import {SceneLink, SceneNode} from '../../../tests/front/types/network-scene.js' */
+/**
+ * What the pointer reads and writes in the scene state. `aviz`, `hviz` and `tviz` hold the 3D
+ * objects of the nodes, from the untyped vendored bundle.
+ * @typedef {{dragging?: boolean, hoverNode: SceneNode|null, hoverLink: SceneLink|null,
+ *   hlNode?: SceneNode|null, hlLinks?: Set<unknown>|null, nbrs?: Set<string>|null,
+ *   nameRead?: ReturnType<typeof keptName>['read'], G: Lib3d, V: {THREE: Lib3d},
+ *   host?: HTMLElement|null, nodes: Map<string, SceneNode>, links: Map<string, SceneLink>,
+ *   aviz: Map<string, Lib3d>, hviz: Map<string, Lib3d>, tviz: Map<string, Lib3d>,
+ *   labels?: Map<string, import('./network-tags.js').TagElement>}} PointerGraph
+ */
+
+// `network-graph.js` starts `G` and `V` at `null` and does not declare the hover state
+const graph = /** @type {PointerGraph} */ (/** @type {unknown} */ (sharedGraph));
+
+export function onNodeHover(/** @type {SceneNode|null|undefined} */ node) {
   if (graph.dragging) return; // mid-drag: neither hover nor refresh
   graph.hoverNode = node || null;
   highlight(node || null);
@@ -37,11 +50,13 @@ export function onNodeHover(node) {
  * @param {number} cx @param {number} cy @param {boolean} finger
  */
 function cityTarget(cx, cy, finger) {
-  const g = /** @type {any} */ (graph), hit = /** @type {any} */ (cityPick(cx, cy, finger));
+  // `any`: the hit of `cityPick`, whose node and link are the open objects of the city
+  const g = graph, hit = /** @type {any} */ (cityPick(cx, cy, finger));
   if (finger) return hit;
   const kept = keptName(hit, g.nameRead, cx, cy, { named: hit?.kind === PICK.name,
-    box: (node) => g.labels.get(node.id).getBoundingClientRect(),
-    there: (node) => g.nodes.get(node.id) === node });
+    // a name under the pointer has its label
+    box: (/** @type {SceneNode} */ node) => /** @type {HTMLElement} */ (g.labels?.get(node.id)).getBoundingClientRect(),
+    there: (/** @type {SceneNode} */ node) => g.nodes.get(node.id) === node });
   g.nameRead = kept.read;
   return kept.hit;
 }
@@ -53,7 +68,7 @@ function cityTarget(cx, cy, finger) {
  * @param {number|null} cx @param {number|null} cy
  */
 export function cityHover(cx, cy) {
-  const g = /** @type {any} */ (graph);
+  const g = graph;
   if (!g.G || !g.V || !g.host) return;
   if (cx === null || cy === null) g.nameRead = null;
   const hit = cx === null || cy === null ? null : cityTarget(cx, cy, false);
@@ -62,7 +77,7 @@ export function cityHover(cx, cy) {
   if (link !== g.hoverLink) onLinkHover(link);
 }
 
-export function onLinkHover(link) {
+export function onLinkHover(/** @type {SceneLink|null|undefined} */ link) {
   if (graph.dragging) return;
   graph.hoverLink = link || null;
   if (link) showTipLink(link);
@@ -75,7 +90,7 @@ export function onLinkHover(link) {
  * a thread: its participants stay lit: the hub reads with them. Hovering a session: its
  * threads and their other participants.
  */
-export function highlight(n) {
+export function highlight(/** @type {SceneNode|null|undefined} */ n) {
   // no more G.refresh() at each hover: it rebuilt all lines (and particles) and made the
   // scene blink. Line materials are swapped in place; labels only keep the neighborhood.
   graph.hlNode = n || null;
@@ -85,7 +100,7 @@ export function highlight(n) {
   const see = n ? hoverNeighborhood(n.id, [...graph.links.values()]) : null;
   const counts = see ? see.noeuds : new Set();
   graph.hlLinks = see ? see.liens : null;
-  const dim = (v) => { v.dim = (!!n && !counts.has(v.n.id)) || !!v.n.__absent; return v.dim; };
+  const dim = (/** @type {Lib3d} */ v) => { v.dim = (!!n && !counts.has(v.n.id)) || !!v.n.__absent; return v.dim; };
   // Sessions and humans: `breathe` repaints them each frame according to v.dim and the
   // chosen rendering.
   for (const v of graph.aviz.values()) dim(v);
@@ -93,9 +108,8 @@ export function highlight(n) {
   for (const v of graph.tviz.values()) {
     const d = dim(v);
     v.faces.material.opacity = d ? v.opF * 0.25 : v.opF;
-    // like `dressThread`, Plain does not show the diamond faces: without this guard, a hover
-    // lit them and the diamond kept this other look.
-    v.faces.visible = v.faces.material.opacity > 0.01 && !rendered().epure;
+    // like `dressThread`, the city does not show the diamond faces
+    v.faces.visible = false;
     v.edges.material.opacity = d ? Math.min(v.opE, 0.18) : v.opE;
   }
   graph.nbrs = n ? counts : null;
@@ -119,8 +133,12 @@ export function highlight(n) {
  * the click also shows the tooltip: there is no hover. A click in empty space turns off the
  * highlight.
  */
+/**
+ * @param {SceneNode|null|undefined} n @param {boolean} double
+ * @param {PointerEvent|null|undefined} ev
+ */
 export function activateNode(n, double, ev) {
-  const finger = ev && ev.pointerType && ev.pointerType !== 'mouse';
+  const finger = !!(ev && ev.pointerType && ev.pointerType !== 'mouse');
   if (!n || !Number.isFinite(n.x)) {
     highlight(null);
     getSceneCtx().hlRow(null);
@@ -142,64 +160,22 @@ export function activateNode(n, double, ev) {
   }
   highlight(n);
   getSceneCtx().hlRow(n);
-  if (finger) { showTipNode(n, true); placeTip(ev.clientX, ev.clientY); }
+  // a finger gesture has its event
+  if (finger && ev) { showTipNode(n, true); placeTip(ev.clientX, ev.clientY); }
 }
 
 /**
- * The target of a gesture on screen, in this order: the ball or diamond under the pointer
- * (its visible radius; between two, the closest center); else the touched label (it is the
- * one being read); with a mouse, the node the library hovers (the one whose tooltip is
- * shown); else the closest node within a margin around its halo (8 px with a mouse, 22 with
- * a finger). The minimum scale of `breathe` counts; nodes behind the camera do not. Measured
- * on 390 px width: labels cover balls: the targeted ball goes before another's label.
+ * The target of a gesture on screen: what the city picks under the pointer. A line stands for
+ * its thread: a click opens its sheet, a double click the thread.
+ *
+ * @param {number} cx @param {number} cy @param {boolean} finger
  */
 export function screenTarget(cx, cy, finger) {
   if (!graph.G || !graph.V || !graph.host) return null;
-  if (rendered().city) {
-    const hit = cityTarget(cx, cy, finger);
-    // a line stands for its thread: a click opens its sheet, a double click the thread
-    return hit?.node || (hit?.link && graph.nodes.get(hit.link.target.id)) || null;
-  }
-  const rect = graph.host.getBoundingClientRect();
-  if (!rect.width || !rect.height) return null;
-  const cam = graph.G.camera();
-  const tanH = Math.tan((cam.fov * Math.PI / 180) / 2);
-  const camDir = cam.getWorldDirection(new graph.V.THREE.Vector3());
-  const p = new graph.V.THREE.Vector3();
-  const margin = finger ? 22 : 8;
-  let within = null, inside = Infinity, closest = null, close = Infinity;
-  for (const n of graph.nodes.values()) {
-    if (!Number.isFinite(n.x) || !passes(n.id)) continue;
-    const v = graph.aviz.get(n.id) || graph.hviz.get(n.id) || graph.tviz.get(n.id);
-    const seenR = v ? (v.sph || v.faces).scale.x : radiusOf(n);
-    const rHalo = v && v.halo ? v.halo.scale.x : seenR;
-    p.set(n.x, n.y, n.z);
-    if (p.clone().sub(cam.position).dot(camDir) <= 0) continue;
-    const k = (rect.height / 2) / (Math.max(1, p.distanceTo(cam.position)) * tanH);
-    p.project(cam);
-    const d = Math.hypot(cx - (rect.left + ((p.x + 1) / 2) * rect.width),
-                         cy - (rect.top + ((1 - p.y) / 2) * rect.height));
-    if (d <= seenR * k && d < inside) { inside = d; within = n; }
-    if (d - rHalo * k <= margin && d - rHalo * k < close) { close = d - rHalo * k; closest = n; }
-  }
-  if (within) return within;
-  let tagLabel = null, and = Infinity;
-  for (const [key, el] of graph.labels || []) {
-    if (el.classList.contains('off')) continue;
-    const r = el.getBoundingClientRect();
-    if (cx >= r.left - 2 && cx <= r.right + 2 && cy >= r.top - 2 && cy <= r.bottom + 2) {
-      const n = graph.nodes.get(key);
-      const d = Math.hypot(cx - (r.left + r.right) / 2, cy - (r.top + r.bottom) / 2);
-      if (n && d < and) { and = d; tagLabel = n; }
-    }
-  }
-  if (tagLabel) return tagLabel;
-  if (!finger && graph.hoverNode && graph.nodes.get(graph.hoverNode.id) === graph.hoverNode) {
-    return graph.hoverNode;
-  }
-  return closest;
+  const hit = cityTarget(cx, cy, finger);
+  return hit?.node || (hit?.link && graph.nodes.get(hit.link.target.id)) || null;
 }
 
-export function onLinkClick(l) {
+export function onLinkClick(/** @type {SceneLink|null|undefined} */ l) {
   if (l && l.__tid) getSceneCtx().openOvSheet(l.__tid); // the line gesture: the sheet, not opening
 }
