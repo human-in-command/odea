@@ -15,20 +15,20 @@
 /**
  * The text key of the thread line of the legend, or null when the rendering shows no thread
  * line (without the g5 layout).
- * @param {RenderingFlags} rendu the flags of the rendering in use
+ * @param {RenderingFlags} rendering the flags of the rendering in use
  * @returns {string | null}
  */
-export function threadsLegendKey(rendu) {
-  if (!rendu.g5) return null;
-  return rendu.city ? 'net.lg_g5_city' : 'net.lg_g5';
+export function threadsLegendKey(rendering) {
+  if (!rendering.g5) return null;
+  return rendering.city ? 'net.lg_g5_city' : 'net.lg_g5';
 }
 
 /**
  * The text key of the column line of the legend: what a column says in this rendering.
- * @param {RenderingFlags} rendu the flags of the rendering in use
+ * @param {RenderingFlags} rendering the flags of the rendering in use
  * @returns {string}
  */
-export function columnLegendKey(rendu) {
-  if (rendu.city) return 'net.lg_col_work';
-  return rendu.g5 ? 'net.lg_col_ctx' : 'net.lg_size_msgs';
+export function columnLegendKey(rendering) {
+  if (rendering.city) return 'net.lg_col_work';
+  return rendering.g5 ? 'net.lg_col_ctx' : 'net.lg_size_msgs';
 }

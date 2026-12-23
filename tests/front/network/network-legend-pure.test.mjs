@@ -38,11 +38,11 @@ test('the column line says what a column means in each rendering', () => {
 });
 
 test('every key the choice can return exists in both languages', () => {
-  const cles = [threadsLegendKey(EPURE), threadsLegendKey(VILLE),
+  const keys = [threadsLegendKey(EPURE), threadsLegendKey(VILLE),
     columnLegendKey(EPURE), columnLegendKey(VILLE), columnLegendKey(SANS_G5)];
-  for (const cle of cles) {
-    assert.equal(typeof TEXTS.fr[cle], 'string', `fr ${cle}`);
-    assert.equal(typeof TEXTS.en[cle], 'string', `en ${cle}`);
+  for (const key of keys) {
+    assert.equal(typeof TEXTS.fr[key], 'string', `fr ${key}`);
+    assert.equal(typeof TEXTS.en[key], 'string', `en ${key}`);
   }
 });
 

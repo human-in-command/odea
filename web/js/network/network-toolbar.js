@@ -35,9 +35,9 @@ export function buildToolbar(applyRendered) {
   const threadsLine = h('div', { class: 'lg-l' }, threadsCaption);
   const refreshLegendTexts = () => {
     columnCaption.textContent = tp(columnLegendKey(rendered()));
-    const cle = threadsLegendKey(rendered());
-    threadsCaption.textContent = cle ? tp(cle) : '';
-    threadsLine.hidden = !cle;
+    const textKey = threadsLegendKey(rendered());
+    threadsCaption.textContent = textKey ? tp(textKey) : '';
+    threadsLine.hidden = !textKey;
   };
   refreshLegendTexts();
   // The buttons, small and sober, in the corner of the panel.
