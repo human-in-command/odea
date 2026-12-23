@@ -11,38 +11,66 @@ import (
 	"odea/shared/apiv3"
 )
 
-// oneDeliveryStore simulates a store whose delivery claim succeeds once: the
-// second one finds no approved enrollment to update.
-type oneDeliveryStore struct {
+// claimStore simulates the state of the enrollment in the store: only an approved
+// one can be claimed, and bringing its machine back closes the approved ones.
+type claimStore struct {
 	*enrollGoldenFake
-	delivered bool
+	state string
 }
 
-func (s *oneDeliveryStore) MarkEnrollmentDelivered(ctx context.Context, id int64, now time.Time) error {
+func (s *claimStore) MarkEnrollmentDelivered(ctx context.Context, id int64, now time.Time) error {
 	if err := s.enrollGoldenFake.MarkEnrollmentDelivered(ctx, id, now); err != nil {
 		return err
 	}
-	if s.delivered {
+	if s.state != "approved" {
 		return domain.ErrNotFound
 	}
-	s.delivered = true
+	s.state = "delivered"
 	return nil
+}
+
+func (s *claimStore) BringMachineBack(ctx context.Context, id int64, now time.Time) error {
+	if s.state == "approved" {
+		s.state = "expired"
+	}
+	return s.enrollGoldenFake.BringMachineBack(ctx, id, now)
+}
+
+// claimService serves one approved enrollment onto an already known machine.
+func claimService() (*EnrollmentService, *claimStore) {
+	owner, granted := int64(2), goldenNow
+	fake := &enrollGoldenFake{
+		fail:    map[string]error{},
+		machine: domain.Machine{ID: 20, Name: "devbox", Kind: "machine"},
+		enr: domain.Enrollment{ID: 7, State: "approved", OwnerUserID: &owner, MachineName: "devbox", Kind: "machine",
+			ReplaceActive: true, DecidedAt: &granted, ExpiresAt: goldenNow.Add(time.Minute)},
+	}
+	store := &claimStore{enrollGoldenFake: fake, state: "approved"}
+	svc := fake.service()
+	svc.stores.Enrollments, svc.stores.Lifecycle = store, store
+	return svc, store
+}
+
+func TestExchangeTokenBringsARetiredMachineBack(t *testing.T) {
+	t.Parallel()
+	svc, store := claimService()
+	retired := goldenNow.Add(-time.Hour)
+	store.back.RetiredAt = &retired
+
+	res, err := svc.ExchangeToken(context.Background(), "device")
+	if err != nil || res.Token == "" {
+		t.Fatalf("exchange = %+v, %v", res, err)
+	}
+	if store.state != "delivered" {
+		t.Fatalf("enrollment state = %s, want delivered", store.state)
+	}
 }
 
 // Both calls read the enrollment as approved, as two simultaneous requests do.
 func TestExchangeTokenDeliversOnlyOnce(t *testing.T) {
 	t.Parallel()
-	owner := int64(2)
-	fake := &enrollGoldenFake{
-		fail:      map[string]error{},
-		hasActive: true,
-		machine:   domain.Machine{ID: 20, Name: "devbox", Kind: "machine"},
-		enr: domain.Enrollment{ID: 7, State: "approved", OwnerUserID: &owner, MachineName: "devbox", Kind: "machine",
-			ReplaceActive: true, ExpiresAt: goldenNow.Add(time.Minute)},
-	}
-	store := &oneDeliveryStore{enrollGoldenFake: fake}
-	svc := fake.service()
-	svc.stores.Enrollments = store
+	svc, fake := claimService()
+	fake.hasActive = true
 
 	first, err := svc.ExchangeToken(context.Background(), "device")
 	if err != nil || first.Token == "" {

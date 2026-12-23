@@ -40,7 +40,7 @@ func (s *EnrollmentService) ExchangeToken(ctx context.Context, deviceCode string
 		if err != nil {
 			return err
 		}
-		if err := s.deliverToken(txCtx, enr.ID, machine.ID, shared.SHA256Hex(rawToken), now); err != nil {
+		if err := s.storeEnrollmentToken(txCtx, enr.ID, machine.ID, shared.SHA256Hex(rawToken), now); err != nil {
 			return err
 		}
 		res = ExchangeTokenResult{
@@ -94,7 +94,10 @@ func (s *EnrollmentService) enrolledMachine(ctx context.Context, enr domain.Enro
 			Name:        enr.MachineName,
 			Kind:        enr.Kind,
 		})
-		return machine, false, err
+		if err != nil {
+			return machine, false, err
+		}
+		return machine, false, s.claimDelivery(ctx, enr.ID, now)
 	}
 	if err != nil {
 		return machine, false, err
@@ -131,8 +134,9 @@ func (s *EnrollmentService) reuseMachine(ctx context.Context, machine domain.Mac
 	return true, nil
 }
 
-// bringEnrolledMachineBack locks the machine and revives it when the approval was
-// granted after its retirement.
+// bringEnrolledMachineBack locks the machine, claims the delivery and revives the
+// machine when the approval was granted after its retirement. Coming back closes
+// every approved enrollment of the machine, so the claim is made before.
 func (s *EnrollmentService) bringEnrolledMachineBack(ctx context.Context, machineID int64, enr domain.Enrollment, now time.Time) error {
 	back, err := s.stores.Lifecycle.LockMachineReturn(ctx, machineID)
 	if err != nil {
@@ -145,27 +149,33 @@ func (s *EnrollmentService) bringEnrolledMachineBack(ctx context.Context, machin
 	if refusal := back.Check(granted); refusal != nil {
 		return refusal
 	}
+	if err := s.claimDelivery(ctx, enr.ID, now); err != nil {
+		return err
+	}
 	if back.RetiredAt == nil {
 		return nil
 	}
 	return s.stores.Lifecycle.BringMachineBack(ctx, machineID, now)
 }
 
-// deliverToken stores the token hash and claims the delivery of the enrollment.
-// A lost claim is a refusal, so the transaction takes the token back.
-func (s *EnrollmentService) deliverToken(ctx context.Context, enrollmentID, machineID int64, tokenHash string, now time.Time) error {
-	if _, err := s.stores.Tokens.CreateMachineToken(ctx, domain.MachineToken{
+// claimDelivery marks the enrollment delivered while it is still approved. A lost
+// claim is a refusal, so the transaction delivers nothing.
+func (s *EnrollmentService) claimDelivery(ctx context.Context, enrollmentID int64, now time.Time) error {
+	err := s.stores.Enrollments.MarkEnrollmentDelivered(ctx, enrollmentID, now)
+	if errors.Is(err, domain.ErrNotFound) {
+		return domain.EnrollmentDeliveredRefusal()
+	}
+	return err
+}
+
+// storeEnrollmentToken stores the hash of the delivered token.
+func (s *EnrollmentService) storeEnrollmentToken(ctx context.Context, enrollmentID, machineID int64, tokenHash string, now time.Time) error {
+	_, err := s.stores.Tokens.CreateMachineToken(ctx, domain.MachineToken{
 		MachineID:    machineID,
 		TokenHash:    tokenHash,
 		IssuedAt:     now,
 		IssuedVia:    "enrollment",
 		EnrollmentID: &enrollmentID,
-	}); err != nil {
-		return err
-	}
-	err := s.stores.Enrollments.MarkEnrollmentDelivered(ctx, enrollmentID, now)
-	if errors.Is(err, domain.ErrNotFound) {
-		return domain.EnrollmentDeliveredRefusal()
-	}
+	})
 	return err
 }
