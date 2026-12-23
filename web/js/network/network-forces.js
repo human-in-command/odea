@@ -7,11 +7,20 @@
 
 import { threadLineKind } from './network-pure.js';
 
-/** A line from a human (not a guest) to a thread: thin, in their colour (`threadLineKind`). */
+/** @typedef {import('./network-facts.js').SceneLink} SceneLink */
+
+/**
+ * A line from a human (not a guest) to a thread: thin, in their colour (`threadLineKind`).
+ * @param {SceneLink} l
+ */
 export function humanThread(l) {
   return threadLineKind(l.source, l.target) === 'human';
 }
-/** A line from a session or a guest to a thread (`threadLineKind`). */
+
+/**
+ * A line from a session or a guest to a thread (`threadLineKind`).
+ * @param {SceneLink} l
+ */
 export function agentThread(l) {
   return threadLineKind(l.source, l.target) === 'agent';
 }
