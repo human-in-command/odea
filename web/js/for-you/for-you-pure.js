@@ -264,22 +264,24 @@ export function splitOption(text) {
 }
 
 /**
- * The order of the pile: the question that has waited the longest first (the age is read
- * from the timestamp, `age_min` is no longer sent; an unreadable timestamp goes first, like
+ * The order of the pile: the question that has waited the longest first, or the newest first
+ * with `newestFirst` (the age is read from the timestamp, `age_min` is no longer sent; an unreadable timestamp goes first, like
  * the former missing age); those put "later" (ids, from oldest gesture to most recent) go
  * last, in their order.
  * @template {{request_id: number, created_at?: string, remind_back?: boolean}} Q
  * @param {Q[] | null | undefined} questions
  * @param {number[] | null | undefined} tard
+ * @param {boolean} [newestFirst] beside the frieze; a card back from a reminder stays ahead
  */
-export function stackOrder(questions, tard) {
+export function stackOrder(questions, tard, newestFirst = false) {
   const age = (/** @type {Q} */ q) => {
     const d = Date.parse(String(q.created_at || '').replace(/(\.\d{3})\d+/, '$1'));
     return Number.isFinite(d) ? d : -Infinity;
   };
   // A card back from a reminder (`remind_back`, decided by the server) goes before the others.
   const back = (/** @type {Q} */ q) => (q.remind_back ? 0 : 1);
-  const sortBy = (questions || []).slice().sort((a, b) => back(a) - back(b) || age(a) - age(b) || a.request_id - b.request_id);
+  const sortBy = (questions || []).slice().sort((a, b) => back(a) - back(b)
+    || (newestFirst ? -1 : 1) * (age(a) - age(b) || a.request_id - b.request_id));
   const rank = new Map((tard || []).map((id, i) => [id, i]));
   return {
     toDecide: sortBy.filter((q) => !rank.has(q.request_id)),

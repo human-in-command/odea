@@ -34,19 +34,35 @@ function settledLine(item) {
   return h('p', { class: `pt-fr-state by-${by}` }, h('b', { text: who }), ` · ${whenText(at)}`);
 }
 
-/** @param {HistoryItem} item */
+/**
+ * The options as the card showed them, the chosen ones in colour.
+ * @param {HistoryItem} item
+ */
 function choices(item) {
   const options = Array.isArray(item.options) ? /** @type {string[]} */ (item.options) : [];
   if (!options.length) return null;
   const chosen = new Set(chosenOptions(item));
-  const by = settledBy(item);
-  return h('ul', { class: 'pt-fr-choices' }, options.map((option, i) => {
+  return h('div', { class: 'pt-copts' }, options.map((option, i) => {
     const d = splitOption(option);
-    return h('li', { class: chosen.has(i) ? `chosen by-${by}` : null },
+    return h('div', { class: 'pt-copt' + (chosen.has(i) ? ` chosen by-${settledBy(item)}` : '') },
       h('span', { class: 'pt-k', text: String.fromCharCode(65 + i) }),
-      h('span', {}, refNodes(d.title, true)),
+      h('span', { class: 'pt-copt-t' }, h('span', { class: 'pt-copt-l' }, refNodes(d.title, true)),
+        d.detail ? h('span', { class: 'pt-copt-d' }, refNodes(d.detail, true)) : null),
       chosen.has(i) ? h('span', { class: 'pt-fr-picked', text: tp('frise.picked') }) : null);
   }));
+}
+
+/**
+ * Where the card had its field: the words written, and what was corrected after.
+ * @param {HistoryItem} item
+ */
+function written(item) {
+  const words = item.answer_text || (item.options ? '' : answerWords(item));
+  const correction = item.auto && item.auto.correction;
+  if (!words && !correction) return null;
+  return h('div', { class: 'pt-fr-reply' },
+    words ? h('blockquote', { class: `pt-fr-words by-${settledBy(item)}` }, renderText(words)) : null,
+    correction ? h('p', { class: 'pt-fr-corrected' }, h('b', { text: tp('frise.corrected') }), ' ', correction) : null);
 }
 
 /**
@@ -55,8 +71,6 @@ function choices(item) {
  */
 export function pastCard(item) {
   const { title, body } = splitQuestion(item.content);
-  const words = item.answer_text || (item.options ? '' : answerWords(item));
-  const correction = item.auto && item.auto.correction;
   return h('article', { class: 'pt-card pt-fr-past', 'aria-label': tp('frise.past_aria') },
     h('div', { class: 'pt-cwho' },
       h('b', { class: 'pt-cname', text: item.author_session_role || item.author_repo || item.author_handle }),
@@ -66,8 +80,7 @@ export function pastCard(item) {
     title ? h('h2', { class: 'pt-ctitle' + (title.length > 140 ? ' pt-fr-long' : '') }, refNodes(title)) : null,
     body ? h('div', { class: 'pt-cbody pt-qtext deplie' }, renderText(body)) : null,
     choices(item),
-    words ? h('blockquote', { class: 'pt-fr-words' }, renderText(words)) : null,
-    correction ? h('p', { class: 'pt-fr-corrected' }, h('b', { text: tp('frise.corrected') }), ' ', correction) : null,
+    written(item),
     h('button', { class: 'btn small pt-fr-open', type: 'button', text: t('pt.open_thread'),
       onclick: () => navigate(`/threads/${item.thread_id}#m${item.request_id}`) }));
 }

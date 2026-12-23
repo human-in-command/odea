@@ -172,5 +172,11 @@ cas('a card back from a reminder goes to the front', () => {
   assert.deepEqual(o.toDecide.map((x) => x.request_id), [3, 1, 2]);
 });
 
+cas('beside the frieze the newest comes first, what is back from a reminder still ahead', () => {
+  const at = (id, day, back = false) => ({ request_id: id, created_at: `2026-01-0${day}T00:00:00Z`, remind_back: back });
+  const o = P.stackOrder([at(1, 1), at(2, 3), at(3, 2, true)], [], true);
+  assert.deepEqual(o.toDecide.map((q) => q.request_id), [3, 2, 1]);
+});
+
 console.log(`${n - echecs}/${n} cas passent`);
 if (echecs) process.exit(1);

@@ -453,6 +453,6 @@ WIDE.addEventListener('change', () => {
 
 // The Work / Personal switches changed: the project alerts are read and filtered again.
 // A filter change brings the other context's questions at once: that read stays quiet.
-addEventListener('odea:context-filter', () => { forgetFrieze(); ptState.first = true; ptState.stale = true; refreshForYou('geste'); });
+addEventListener('odea:context-filter', () => { forgetFrieze(); ptState.sigRendered = null; ptState.first = true; ptState.stale = true; refreshForYou('geste'); });
 addEventListener('odea:spaces-loaded', refreshForYouSpaceBadges);
 addEventListener('odea:lang', refreshForYouSpaceBadges);

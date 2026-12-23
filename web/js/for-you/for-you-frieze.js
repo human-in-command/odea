@@ -1,9 +1,10 @@
 // @ts-check
 /*
  * Odea v2 — the user's interface, for-you-frieze.js:
- * on wide screens, the frieze of "For You": the list of questions beside the card (settled,
- * waiting, later), only the rows in view in the page. Pointing at a row shows its card,
- * a click pins it, the arrows walk the list. The card stays the one of the pile
+ * on wide screens, the frieze of "For You": the list of questions beside the card (waiting,
+ * later, settled; the newest at the top), only the rows in view in the page. Pointing at a row
+ * shows its card, a click pins it, the arrows walk the list. The chosen row sits level with
+ * the top of the card: the list slides under that line. The card stays the one of the pile
  * (`for-you-stack.js`), so no gesture is lost.
  *
  * Imports `for-you-shared.js`, `for-you-stack.js` and `for-you-past-card.js`; never imports
@@ -25,7 +26,7 @@ import { t } from '../i18n/i18n.js';
 import { formatDayMonth, formatHourMinute } from '../core/formats-pure.js';
 import {
   FRIEZE_QUERY, NO_HISTORY, mergePage, friezeRows, emphasis, visibleWindow, anchorAt, rowHeights, topOf, nearEdge, scrollFor,
-  hoverDelay, arrowTarget, dayMark, pointerTravel, headlineCount,
+  hoverDelay, arrowTarget, dayMark, pointerTravel, headlineCount, distance,
 } from './for-you-frieze-pure.js';
 
 /** @typedef {import('./for-you-frieze-pure.js').Row} Row */
@@ -34,6 +35,8 @@ import {
 export const WIDE = window.matchMedia(FRIEZE_QUERY);
 const PAGE = 100;
 const EDGE_PX = 600;
+/** Where the card starts under the top of the list, until it can be measured. */
+const LINE_PX = 99;
 /** What stops somebody until the human acts: at the head of "waiting". */
 const URGENT = new Set(['pending_agent_invites', 'gateway_proposals', 'unapproved_repositories', 'permissions', 'disconnections']);
 
@@ -48,7 +51,9 @@ const view = {
   epoch: 0,
   timer: /** @type {ReturnType<typeof setTimeout> | undefined} */ (undefined),
   over: false, // the pointer is on the list
+  previewed: false, // pointing changed the card, and the list has not slid to it yet
   scroll: 0, // where the list is: a detached node answers 0
+  line: LINE_PX, // the height of the card's top in the list: where the chosen row sits
   pointer: { x: 0, y: 0 },
   placed: false,
   drawn: '',     // the rows as last painted
@@ -59,6 +64,30 @@ const view = {
 const heights = () => rowHeights(view.rows, view.selected);
 const keys = () => view.rows.map((r) => r.key);
 const selectedIndex = () => view.rows.findIndex((r) => r.key === view.selected);
+
+/** @param {HTMLElement} node @returns {number} its place in the page, entrance motion aside */
+const pageTop = (node) => node.offsetTop + (node.offsetParent ? pageTop(/** @type {HTMLElement} */ (node.offsetParent)) : 0);
+
+/** Measures the line on the card shown, as long as there is one. */
+function measureLine() {
+  const list = view.list;
+  const card = list && $('#view-pourtoi :is(.pt-fr-shown, .pt-fr-past, .pt-stack:not([hidden]) .pt-card.above)');
+  if (!list || !card) return;
+  // the list starts above the layout, by its negative margin
+  const line = pageTop(card) - pageTop(/** @type {HTMLElement} */ (list.parentElement))
+    - (parseFloat(getComputedStyle(list).marginTop) || 0);
+  view.line = line > 0 ? line : LINE_PX;
+}
+
+/** Slides the list until the chosen row is level with the card. @param {boolean} [smooth] */
+function slide(smooth = true) {
+  const list = view.list;
+  const at = selectedIndex();
+  if (!list || at < 0) return;
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  list.scrollTo({ top: topOf(heights(), at), behavior: smooth && !still ? 'smooth' : 'auto' });
+  paint();
+}
 
 // -- reading the history ---------------------------------------------------------------
 
@@ -91,9 +120,13 @@ async function read(side) {
   } finally {
     view.reading = false;
     if (view.again) { view.again = false; read('first'); }
-    else if (more && side !== 'first' && view.list && nearEdge(side, view.list, EDGE_PX)) read(side);
+    else if (more && side !== 'first' && view.list && near(side, view.list)) read(side);
   }
 }
+
+/** The room under the last row, which lets it reach the line, does not count as rows.
+ * @param {'older' | 'newer'} side @param {HTMLElement} list */
+const near = (side, list) => nearEdge(side, list, EDGE_PX + (side === 'older' ? list.clientHeight : 0));
 
 /** A failed read is said above the list, with a way to ask again. */
 function showFailure() {
@@ -120,8 +153,10 @@ export function wholeTitle(usual, decisions) {
   return n === 1 ? t('pt.one_decision') : t('pt.n_decisions', { n });
 }
 
-/** The filter changed, or the session ended: nothing read before stays. */
+/** The filter changed, or the session ended: nothing read before stays, on screen either. */
 export function forgetFrieze() {
+  clearTimeout(view.timer);
+  for (const node of document.querySelectorAll('#view-pourtoi :is(.pt-fr-list, .pt-fr-past, .pt-fr-urgents, .pt-fr-failed)')) node.remove();
   view.epoch++;
   view.history = NO_HISTORY;
   view.rows = [];
@@ -132,6 +167,7 @@ export function forgetFrieze() {
   view.waitingSig = '';
   view.over = false;
   view.scroll = 0;
+  view.line = LINE_PX;
   view.failed = null;
   view.list = null;
 }
@@ -201,6 +237,7 @@ function rowNode(row, index) {
   if (row.kind === 'head') return h('div', { class: 'pt-fr-head', dataset: { key: row.key }, role: 'presentation', text: row.title });
   const chosen = row.key === view.selected;
   return h('div', { class: `pt-fr-row ${row.kind} step-${emphasis(index, selectedIndex())}` + (row.by ? ` by-${row.by}` : ''),
+    style: `--away:${distance(index, selectedIndex())}`,
     role: 'option', id: `pt-fr-${row.key}`, 'aria-selected': String(chosen), dataset: { key: row.key } },
   timeNode(row, view.rows[index - 1]),
   h('span', { class: 'pt-fr-face', 'aria-hidden': 'true', text: initials(row.author || row.title),
@@ -226,11 +263,13 @@ function paint() {
   const list = view.list;
   if (!list) return;
   const hs = heights();
-  const win = visibleWindow(hs, list.scrollTop, list.clientHeight || window.innerHeight);
+  measureLine();
+  const height = list.clientHeight || window.innerHeight;
+  const win = visibleWindow(hs, list.scrollTop - view.line, height);
   clear(list);
-  list.appendChild(h('div', { class: 'pt-fr-space', style: `height:${win.above}px` }));
+  list.appendChild(h('div', { class: 'pt-fr-space', style: `height:${view.line + win.above}px` }));
   for (let i = win.start; i < win.end; i++) list.appendChild(rowNode(view.rows[i], i));
-  list.appendChild(h('div', { class: 'pt-fr-space', style: `height:${win.below}px` }));
+  list.appendChild(h('div', { class: 'pt-fr-space', style: `height:${win.below + Math.max(0, height - view.line)}px` }));
   if (view.selected) list.setAttribute('aria-activedescendant', `pt-fr-${view.selected}`);
 }
 
@@ -258,7 +297,8 @@ function anchorNow() {
   if (!list || !view.placed) return null;
   const hs = heights();
   const open = topOf(hs, Math.max(0, selectedIndex())) - list.scrollTop;
-  const y = view.over ? view.pointer.y : open >= 0 && open < list.clientHeight ? open : 0;
+  const y = view.over ? view.pointer.y - view.line
+    : open >= -view.line && open < list.clientHeight - view.line ? open : 0;
   return anchorAt(keys(), hs, list.scrollTop, y);
 }
 
@@ -287,9 +327,13 @@ function update() {
     paint();
   }
   showSelected();
+  // the card may have just appeared: the line moves with it
+  const line = view.line;
+  measureLine();
+  if (line !== view.line) paint();
 }
 
-/** The first time there is something to show, the question of the card sits at a third. */
+/** The first time there is something to show, the question of the card sits level with it. */
 function placeFirst() {
   const list = view.list;
   const current = view.rows.findIndex((r) => r.rid != null && r.rid === ptState.current);
@@ -300,7 +344,7 @@ function placeFirst() {
   view.placed = true;
   view.selected = view.rows[at].key;
   paint();
-  list.scrollTop = Math.max(0, topOf(heights(), at) - list.clientHeight / 3);
+  slide(false);
 }
 
 // -- the card ---------------------------------------------------------------------------
@@ -398,6 +442,9 @@ function select(row, from) {
   }
   if (row.kind === 'later' && from === 'click') keeping(row.key, () => { view.rows = buildRows(); });
   showSelected();
+  // pointing only previews: sliding under the pointer would choose the next row, and so on
+  view.previewed = from === 'hover';
+  if (!view.previewed) slide();
 }
 
 /**
@@ -431,8 +478,10 @@ export function followPile() {
   // a settled question or a system request being read stays until another row is chosen
   const held = aside && (chosen.kind === 'past' || chosen.urgent || view.pinned);
   const next = row && !held ? row.key : view.selected;
+  const moved = next !== view.selected;
   keeping(next, () => { view.selected = next; view.rows = buildRows(); });
   showSelected();
+  if (moved) slide();
 }
 
 // -- wiring ------------------------------------------------------------------------------
@@ -466,18 +515,6 @@ function onKey(ev) {
   const row = view.rows[to];
   if (!row) return;
   select(row, 'arrow');
-  reveal(to);
-}
-
-/** @param {number} index */
-function reveal(index) {
-  const list = view.list;
-  if (!list) return;
-  const hs = heights();
-  const top = topOf(hs, index);
-  if (top < list.scrollTop) list.scrollTop = top;
-  else if (top + hs[index] > list.scrollTop + list.clientHeight) list.scrollTop = top + hs[index] - list.clientHeight;
-  paint();
 }
 
 function onScroll() {
@@ -485,8 +522,8 @@ function onScroll() {
   if (!list.isConnected) return;
   view.scroll = list.scrollTop;
   paint();
-  if (nearEdge('older', list, EDGE_PX)) read('older');
-  if (nearEdge('newer', list, EDGE_PX)) read('newer');
+  if (near('older', list)) read('older');
+  if (near('newer', list)) read('newer');
 }
 
 function buildList() {
@@ -495,7 +532,12 @@ function buildList() {
   // at an end nothing scrolls any more: the wheel still asks, after a failed read for instance
   list.addEventListener('wheel', onScroll, { passive: true });
   list.addEventListener('pointermove', onMove);
-  list.addEventListener('pointerleave', () => { view.over = false; clearTimeout(view.timer); });
+  // gone to the card: a row previewed comes level with it; a list only scrolled stays put
+  list.addEventListener('pointerleave', () => {
+    view.over = false;
+    clearTimeout(view.timer);
+    if (view.previewed) { view.previewed = false; slide(); }
+  });
   list.addEventListener('keydown', onKey);
   list.addEventListener('click', (/** @type {MouseEvent} */ ev) => {
     clearTimeout(view.timer);

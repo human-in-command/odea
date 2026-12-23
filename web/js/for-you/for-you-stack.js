@@ -17,6 +17,7 @@ import {
   initials, stackOrder, later, progressValue, bringBackLate, CLICK_THRESHOLD,
   following, questionTitle, optionButtonState,
 } from './for-you-pure.js';
+import { FRIEZE_QUERY } from './for-you-frieze-pure.js';
 import { t } from '../i18n/i18n.js';
 import {
   PHONE, ptState, readLater, writeLater, forYouCorner, doIcon, shortAge, authorSmall,
@@ -61,7 +62,8 @@ export function drawStack(zone) {
   const allAlive = [...(data.all_questions || data.questions).filter((q) => !ptState.done.has(q.request_id)), ...decks];
   const laterIds = keepAlive(readLater(), allAlive.map((q) => q.request_id));
   if (ptState.data && !ptState.err) writeLater(laterIds);
-  const { toDecide, later: laterList } = stackOrder(aliveOnes, laterIds);
+  const { toDecide, later: laterList } = stackOrder(aliveOnes, laterIds,
+    window.matchMedia(FRIEZE_QUERY).matches); // beside the frieze the newest comes first
   ptState.order = toDecide.map((q) => q.request_id);
   const peeked = laterList.find((q) => q.request_id === ptState.peek) || null;
   ptState.current = peeked ? peeked.request_id : currentItem(ptState.order, ptState.current);
