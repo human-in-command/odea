@@ -60,8 +60,8 @@ export function wakeupsBanner(wakeups, onDetail, now) {
   h('span', { class: 'wakeup-b-body' },
     h('span', { class: 'wakeup-b-tag', text: tp('rev.active') }),
     h('span', { class: 'wakeup-b-text', text: p.proche.body || '' }),
-    p.autres ? h('span', { class: 'wakeup-b-more', title: othersTitle,
-      text: tp('rev.plus_others', { n: p.autres, autres: tn('rev.n_others', p.autres) }) }) : null,
+    p.others ? h('span', { class: 'wakeup-b-more', title: othersTitle,
+      text: tp('rev.plus_others', { n: p.others, autres: tn('rev.n_others', p.others) }) }) : null,
     whenAt ? h('span', { class: 'wakeup-b-when', text: tp('rev.next_x', { quand: whenAt }) }) : null),
   h('button', { class: 'link wakeup-b-detail', type: 'button',
     title: tp('rev.see_all_tip'),
@@ -86,7 +86,7 @@ export function threadPill(wakeups, onDetail, now) {
   if (!p) return null;
   const whenAt = dateOrTime(p.proche.next_at, now);
   const full = dateTime(p.proche.next_at, now);
-  const title = tp('rev.wakeups_next', { suite: p.autres ? `s (${p.autres + 1})` : '', quand: full || '?' });
+  const title = tp('rev.wakeups_next', { suite: p.others ? `s (${p.others + 1})` : '', quand: full || '?' });
   return h('button', { class: 'th-wakeup', type: 'button', title: title, 'aria-label': title, onclick: onDetail },
     h('span', { class: 'th-wakeup-p' }, clockIcon(), whenAt ? h('span', { text: whenAt }) : null));
 }

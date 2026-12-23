@@ -84,10 +84,10 @@ cas('browser refusal: cancellation stays silent, others have a message', () => {
 cas('sign-in methods line: code, unused passkey, synced passkey', () => {
   const when = (t) => `le ${t}`;
   assert.deepEqual(P.factorLine({ kind: 'code', created_at: 'J1' }, when),
-    { titre: 'Code personnel', detail: 'posé le J1' });
+    { title: 'Code personnel', detail: 'posé le J1' });
   assert.deepEqual(P.factorLine({ kind: 'passkey', label: 'Chrome Windows', created_at: 'J2',
     last_used_at: null, synced: true }, when),
-  { titre: 'Chrome Windows', detail: 'ajoutée le J2 · jamais utilisée · synchronisée' });
+  { title: 'Chrome Windows', detail: 'ajoutée le J2 · jamais utilisée · synchronisée' });
   assert.equal(P.factorLine({ kind: 'passkey', created_at: 'J2', last_used_at: 'J3' }, when).detail,
     'ajoutée le J2 · dernier usage le J3');
 });

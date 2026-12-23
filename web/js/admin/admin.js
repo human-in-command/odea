@@ -58,7 +58,7 @@ export { loadLogins } from './admin-logins.js';
  * @property {boolean} [replace]
  * @property {string|null} [machine_active]
  *
- * @typedef {{texte: string, jusqua: number}} Announcement
+ * @typedef {{text: string, jusqua: number}} Announcement
  */
 
 // -- enrollments --------------------------------------------------------------------------
@@ -185,7 +185,7 @@ let announcement = null;
 export function freshAnnouncement() {
   if (!announcement) return null;
   if (Date.now() > announcement.jusqua) { announcement = null; return null; }
-  return announcement.texte;
+  return announcement.text;
 }
 
 /** @typedef {import('../../../tests/front/types/api.generated.js').MachinesMachineRecordJSON} MachineRecord */
@@ -281,7 +281,7 @@ function mergeControl(m, activeMachines, reload) {
       const r = await api('POST', `/api/v3/admin/machines/${m.id}/merge`,
         { into_id: target.id, reason: reason.value.trim() });
       announcement = {
-        texte: mergeSummary(r.source || m.name, r.target || target.name, r),
+        text: mergeSummary(r.source || m.name, r.target || target.name, r),
         jusqua: Date.now() + 12000,
       };
       await reload();
@@ -446,7 +446,7 @@ export function machineAdmin(served, activeMachines, reload, unread = []) {
     try {
       const r = await api('POST', `/api/v3/admin/machines/${m.id}/withdraw`,
         { reason: v.texte });
-      announcement = { texte: withdrawalSummary(r.machine || m.name, r.sessions_ended), jusqua: Date.now() + 12000 };
+      announcement = { text: withdrawalSummary(r.machine || m.name, r.sessions_ended), jusqua: Date.now() + 12000 };
       await reload();
     } catch (err) {
       updateCounter();
