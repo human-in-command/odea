@@ -3,7 +3,6 @@ package postgres
 import (
 	"context"
 	"fmt"
-	"sort"
 	"time"
 
 	"odea/server/internal/domain"
@@ -51,21 +50,7 @@ const notSilentSystemMessageSQL = `
 		  )
 `
 
-func (r *OrchestrationRepo) FetchUndeliveredItems(
-	ctx context.Context,
-	st domain.DeliverySessionState,
-	afterMsgID, afterBCID int64,
-	limit int,
-) ([]domain.DeliveryItem, error) {
-	if st.DeliveryHeld() {
-		return []domain.DeliveryItem{}, nil
-	}
-	if limit <= 0 || limit > 200 {
-		limit = 50
-	}
-	q := QuerierFromContext(ctx, r.pool)
-
-	msgRows, err := q.Query(ctx, `
+var undeliveredMessagesSQL = `
 		SELECT m.id, m.thread_id, th.subject, m.kind, m.content, m.created_at,
 		       COALESCE(aa.id, 0),
 		       COALESCE(CASE WHEN aa.agent_type = 'human' THEN aa.name || '@odea' ELSE aa.name || '@' || am.name END, ''),
@@ -94,81 +79,16 @@ func (r *OrchestrationRepo) FetchUndeliveredItems(
 		LEFT JOIN machines am ON am.id = aa.machine_id
 		LEFT JOIN users au ON au.id = COALESCE(aa.user_id, am.owner_user_id)
 		LEFT JOIN sessions asess ON asess.id = m.author_session
-		WHERE `+messageUnreceivedSQL("$2", "$3")+`
+		WHERE ` + messageUnreceivedSQL("$2", "$3") + `
 		  AND EXISTS (
 		      SELECT 1 FROM thread_participants tp
-		      WHERE `+participationReadsSQL("$1", "$2")+`
+		      WHERE ` + participationReadsSQL("$1", "$2") + `
 		  )
 		ORDER BY m.id ASC
 		LIMIT $4
-	`, st.AgentID, st.SessionID, afterMsgID, limit)
-	if err != nil {
-		return nil, fmt.Errorf("fetch undelivered messages for session %d: %w", st.SessionID, err)
-	}
+	`
 
-	type sysMsgMeta struct {
-		causedByAgent int64
-		event         string
-		eventData     []byte
-	}
-	sysMetaByMsgID := make(map[int64]sysMsgMeta)
-
-	msgItems := make([]domain.DeliveryItem, 0)
-	for msgRows.Next() {
-		var (
-			it            domain.DeliveryItem
-			causedByAgent int64
-			event         string
-			eventData     []byte
-		)
-		it.Kind = "message"
-		if err := msgRows.Scan(
-			&it.MessageID, &it.ThreadID, &it.ThreadSubject, &it.MessageKind,
-			&it.Content, &it.CreatedAt, &it.AuthorAgentID, &it.AuthorHandle, &it.AuthorName,
-			&it.AuthorType, &it.AuthorRepo, &it.AuthorRole, &it.AuthorCode,
-			&it.AuthorOwnerUserID, &it.AuthorOwnerName, &it.RequestForMe,
-			&causedByAgent, &event, &eventData,
-			&it.ReplyTo, &it.AnsweredRequest,
-		); err != nil {
-			msgRows.Close()
-			return nil, fmt.Errorf("scan undelivered message: %w", err)
-		}
-		it.IsRequest = it.MessageKind == domain.MessageKindRequest
-		if it.MessageKind == domain.MessageKindSystem {
-			it.Quiet = domain.IsQuietSystemEvent(event, eventData)
-			sysMetaByMsgID[it.MessageID] = sysMsgMeta{
-				causedByAgent: causedByAgent,
-				event:         event,
-				eventData:     eventData,
-			}
-		}
-		msgItems = append(msgItems, it)
-	}
-	msgRows.Close()
-	if err := msgRows.Err(); err != nil {
-		return nil, err
-	}
-
-	annItems, err := r.fetchAnnouncementItems(ctx, q, st, afterMsgID, limit)
-	if err != nil {
-		return nil, err
-	}
-	if len(annItems) > 0 {
-		msgItems = append(msgItems, annItems...)
-		sort.SliceStable(msgItems, func(i, j int) bool { return msgItems[i].MessageID < msgItems[j].MessageID })
-		if len(msgItems) > limit {
-			msgItems = msgItems[:limit]
-		}
-	}
-
-	if err := r.attachDeliverySecrets(ctx, q, st.SessionID, msgItems); err != nil {
-		return nil, err
-	}
-	if err := r.attachDeliveryFiles(ctx, msgItems); err != nil {
-		return nil, err
-	}
-
-	bcRows, err := q.Query(ctx, `
+var undeliveredBreadcrumbsSQL = `
 		SELECT b.id, COALESCE(b.thread_id, 0), COALESCE(th.subject, ''),
 		       b.kind, b.line, b.created_at,
 		       COALESCE(fa.id, 0),
@@ -183,10 +103,120 @@ func (r *OrchestrationRepo) FetchUndeliveredItems(
 		LEFT JOIN agents fa ON fa.id = b.from_agent
 		LEFT JOIN machines fm ON fm.id = fa.machine_id
 		LEFT JOIN users fu ON fu.id = COALESCE(fa.user_id, fm.owner_user_id)
-		WHERE `+breadcrumbUnreceivedSQL("$1", "$2", "$3")+`
+		WHERE ` + breadcrumbUnreceivedSQL("$1", "$2", "$3") + `
 		ORDER BY b.id ASC
 		LIMIT $4
-	`, st.AgentID, st.SessionID, afterBCID, limit)
+	`
+
+// deliverySystemMeta is what rewriting a system message for its reader needs.
+type deliverySystemMeta struct {
+	causedByAgent int64
+	event         string
+	eventData     []byte
+}
+
+func (r *OrchestrationRepo) FetchUndeliveredItems(
+	ctx context.Context,
+	st domain.DeliverySessionState,
+	afterMsgID, afterBCID int64,
+	limit int,
+) ([]domain.DeliveryItem, error) {
+	if st.DeliveryHeld() {
+		return []domain.DeliveryItem{}, nil
+	}
+	if limit <= 0 || limit > 200 {
+		limit = 50
+	}
+	q := QuerierFromContext(ctx, r.pool)
+
+	msgItems, sysMeta, err := fetchUndeliveredMessages(ctx, q, st, afterMsgID, limit)
+	if err != nil {
+		return nil, err
+	}
+	annItems, err := r.fetchAnnouncementItems(ctx, q, st, afterMsgID, limit)
+	if err != nil {
+		return nil, err
+	}
+	msgItems = domain.WithAnnouncements(msgItems, annItems, limit)
+	if err := r.attachDeliverySecrets(ctx, q, st.SessionID, msgItems); err != nil {
+		return nil, err
+	}
+	if err := r.attachDeliveryFiles(ctx, msgItems); err != nil {
+		return nil, err
+	}
+	bcItems, err := fetchUndeliveredBreadcrumbs(ctx, q, st, afterBCID, limit)
+	if err != nil {
+		return nil, err
+	}
+
+	items := domain.WithoutLoneQuietItems(domain.MergeDeliveryStreams(msgItems, bcItems, limit))
+	recipientOwnerID := deliveryRecipientOwner(ctx, q, st, len(items))
+	domain.StampDeliveryCursors(items, afterMsgID, afterBCID)
+	nameForeignDeliveryAuthors(ctx, q, items, domain.ForeignDeliveryAuthors(items, recipientOwnerID))
+	sanitizeDeliverySystemMessages(ctx, q, recipientOwnerID, items, sysMeta)
+	return items, nil
+}
+
+func fetchUndeliveredMessages(
+	ctx context.Context,
+	q Querier,
+	st domain.DeliverySessionState,
+	afterMsgID int64,
+	limit int,
+) ([]domain.DeliveryItem, map[int64]deliverySystemMeta, error) {
+	msgRows, err := q.Query(ctx, undeliveredMessagesSQL, st.AgentID, st.SessionID, afterMsgID, limit)
+	if err != nil {
+		return nil, nil, fmt.Errorf("fetch undelivered messages for session %d: %w", st.SessionID, err)
+	}
+	sysMetaByMsgID := make(map[int64]deliverySystemMeta)
+	msgItems := make([]domain.DeliveryItem, 0)
+	for msgRows.Next() {
+		it, meta, err := scanUndeliveredMessage(msgRows)
+		if err != nil {
+			msgRows.Close()
+			return nil, nil, fmt.Errorf("scan undelivered message: %w", err)
+		}
+		if it.MessageKind == domain.MessageKindSystem {
+			it.Quiet = domain.IsQuietSystemEvent(meta.event, meta.eventData)
+			sysMetaByMsgID[it.MessageID] = meta
+		}
+		msgItems = append(msgItems, it)
+	}
+	msgRows.Close()
+	if err := msgRows.Err(); err != nil {
+		return nil, nil, err
+	}
+	return msgItems, sysMetaByMsgID, nil
+}
+
+func scanUndeliveredMessage(rows interface{ Scan(dest ...any) error }) (domain.DeliveryItem, deliverySystemMeta, error) {
+	var (
+		it   domain.DeliveryItem
+		meta deliverySystemMeta
+	)
+	it.Kind = "message"
+	if err := rows.Scan(
+		&it.MessageID, &it.ThreadID, &it.ThreadSubject, &it.MessageKind,
+		&it.Content, &it.CreatedAt, &it.AuthorAgentID, &it.AuthorHandle, &it.AuthorName,
+		&it.AuthorType, &it.AuthorRepo, &it.AuthorRole, &it.AuthorCode,
+		&it.AuthorOwnerUserID, &it.AuthorOwnerName, &it.RequestForMe,
+		&meta.causedByAgent, &meta.event, &meta.eventData,
+		&it.ReplyTo, &it.AnsweredRequest,
+	); err != nil {
+		return domain.DeliveryItem{}, deliverySystemMeta{}, err
+	}
+	it.IsRequest = it.MessageKind == domain.MessageKindRequest
+	return it, meta, nil
+}
+
+func fetchUndeliveredBreadcrumbs(
+	ctx context.Context,
+	q Querier,
+	st domain.DeliverySessionState,
+	afterBCID int64,
+	limit int,
+) ([]domain.DeliveryItem, error) {
+	bcRows, err := q.Query(ctx, undeliveredBreadcrumbsSQL, st.AgentID, st.SessionID, afterBCID, limit)
 	if err != nil {
 		return nil, fmt.Errorf("fetch undelivered breadcrumbs for session %d: %w", st.SessionID, err)
 	}
@@ -210,26 +240,13 @@ func (r *OrchestrationRepo) FetchUndeliveredItems(
 	if err := bcRows.Err(); err != nil {
 		return nil, err
 	}
+	return bcItems, nil
+}
 
-	// Merge the two ID-ordered streams by timestamp without ever reordering two
-	// messages or two breadcrumbs relative to their own primary key, so a limit
-	// truncation can never skip a lower ID.
-	items := make([]domain.DeliveryItem, 0, min(limit, len(msgItems)+len(bcItems)))
-	mi, bi := 0, 0
-	for len(items) < limit && (mi < len(msgItems) || bi < len(bcItems)) {
-		if mi < len(msgItems) && (bi >= len(bcItems) || !bcItems[bi].CreatedAt.Before(msgItems[mi].CreatedAt)) {
-			items = append(items, msgItems[mi])
-			mi++
-		} else {
-			items = append(items, bcItems[bi])
-			bi++
-		}
-	}
-
-	items = domain.WithoutLoneQuietItems(items)
-
+// deliveryRecipientOwner is the user the session works for, 0 when unknown.
+func deliveryRecipientOwner(ctx context.Context, q Querier, st domain.DeliverySessionState, itemCount int) int64 {
 	recipientOwnerID := st.OwnerUserID
-	if recipientOwnerID == 0 && len(items) > 0 {
+	if recipientOwnerID == 0 && itemCount > 0 {
 		if st.MachineID > 0 {
 			_ = q.QueryRow(ctx, `SELECT COALESCE(owner_user_id, 0) FROM machines WHERE id = $1`, st.MachineID).Scan(&recipientOwnerID)
 		} else if st.AgentID > 0 {
@@ -241,29 +258,41 @@ func (r *OrchestrationRepo) FetchUndeliveredItems(
 			`, st.AgentID).Scan(&recipientOwnerID)
 		}
 	}
+	return recipientOwnerID
+}
 
-	curMsg := afterMsgID
-	curBC := afterBCID
-	var (
-		foreignAuthorIDs []int64
-		sysIdxs          []int
-		sysBatch         []systemMessageToSanitize
-	)
+// nameForeignDeliveryAuthors sets the public names of authors of other accounts.
+func nameForeignDeliveryAuthors(ctx context.Context, q Querier, items []domain.DeliveryItem, foreignAuthorIDs []int64) {
+	if len(foreignAuthorIDs) == 0 {
+		return
+	}
+	pubNames := resolvePublicAgentNames(ctx, q, foreignAuthorIDs, nil)
 	for i := range items {
-		if items[i].Kind == "message" && items[i].MessageID > curMsg {
-			curMsg = items[i].MessageID
-		}
-		if items[i].Kind == "breadcrumb" && items[i].BreadcrumbID > curBC {
-			curBC = items[i].BreadcrumbID
-		}
-		items[i].Cursor = fmt.Sprintf("%d.%d", curMsg, curBC)
-		if items[i].AuthorAgentID > 0 && !domain.IsHumanAgentType(items[i].AuthorType) && !domain.IsGuestAgentType(items[i].AuthorType) {
-			if recipientOwnerID == 0 || (items[i].AuthorOwnerUserID > 0 && items[i].AuthorOwnerUserID != recipientOwnerID) {
-				foreignAuthorIDs = append(foreignAuthorIDs, items[i].AuthorAgentID)
+		if pn, ok := pubNames[items[i].AuthorAgentID]; ok {
+			items[i].AuthorPublicName = pn.Name
+			items[i].AuthorPublicNameSource = pn.Source
+			if items[i].AuthorOwnerName == "" {
+				items[i].AuthorOwnerName = pn.Owner
 			}
 		}
+	}
+}
+
+// sanitizeDeliverySystemMessages rewrites system messages for their reader.
+func sanitizeDeliverySystemMessages(
+	ctx context.Context,
+	q Querier,
+	recipientOwnerID int64,
+	items []domain.DeliveryItem,
+	sysMeta map[int64]deliverySystemMeta,
+) {
+	var (
+		sysIdxs  []int
+		sysBatch []systemMessageToSanitize
+	)
+	for i := range items {
 		if items[i].Kind == "message" && items[i].MessageKind == domain.MessageKindSystem {
-			meta := sysMetaByMsgID[items[i].MessageID]
+			meta := sysMeta[items[i].MessageID]
 			sysIdxs = append(sysIdxs, i)
 			sysBatch = append(sysBatch, systemMessageToSanitize{
 				ThreadID:      items[i].ThreadID,
@@ -274,25 +303,12 @@ func (r *OrchestrationRepo) FetchUndeliveredItems(
 			})
 		}
 	}
-	if len(foreignAuthorIDs) > 0 {
-		pubNames := resolvePublicAgentNames(ctx, q, foreignAuthorIDs, nil)
-		for i := range items {
-			if pn, ok := pubNames[items[i].AuthorAgentID]; ok {
-				items[i].AuthorPublicName = pn.Name
-				items[i].AuthorPublicNameSource = pn.Source
-				if items[i].AuthorOwnerName == "" {
-					items[i].AuthorOwnerName = pn.Owner
-				}
-			}
-		}
-	}
 	if len(sysBatch) > 0 && recipientOwnerID > 0 {
 		sanitized := sanitizeSystemMessagesBatch(ctx, q, recipientOwnerID, false, sysBatch)
 		for k, idx := range sysIdxs {
 			items[idx].Content = sanitized[k]
 		}
 	}
-	return items, nil
 }
 
 // attachDeliveryFiles sets the files of each message: a message may hold nothing else.

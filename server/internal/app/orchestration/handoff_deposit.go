@@ -559,6 +559,15 @@ func (s *Service) rearbitrateSetAsideChoice(ctx context.Context, sess domain.Ses
 
 // predecessorEnded reports whether the handoff's predecessor session has ended.
 func (s *Service) predecessorEnded(txCtx context.Context, handoff domain.Handoff) bool {
-	oldSess, hasOldSess, _ := s.attachPredecessor(txCtx, handoff)
-	return hasOldSess && oldSess.EndedAt != nil
+	ended := false
+	if s.sessions != nil {
+		s.readForLine(txCtx, handoff.ID, "predecessor end", func(readCtx context.Context) error {
+			old, err := s.sessions.GetSessionByID(readCtx, handoff.SessionID)
+			if err == nil {
+				ended = old.EndedAt != nil
+			}
+			return err
+		})
+	}
+	return ended
 }

@@ -1,6 +1,9 @@
 package domain
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 func TestNormalizeIncidentKindConfigDrift(t *testing.T) {
 	if got := NormalizeIncidentKind("config_drift"); got != IncidentKindConfigDrift {
@@ -285,5 +288,47 @@ func TestDetectLaunchConfigDriftRules(t *testing.T) {
 				t.Errorf("Message is empty")
 			}
 		})
+	}
+}
+
+func TestAppliedLaunchSettings(t *testing.T) {
+	for _, c := range []struct {
+		name                                 string
+		prevModel, prevEffort, model, effort string
+		wantModel, wantEffort                string
+		want                                 bool
+	}{
+		{"first model", "", "high", " m ", "", "m", "high", true},
+		{"first effort", "m", "", "", "low", "m", "low", true},
+		{"nothing new", "m", "low", "n", "high", "n", "high", false},
+		{"nothing reported", "", "", " ", "", "", "", false},
+	} {
+		model, effort, ok := AppliedLaunchSettings(c.prevModel, c.prevEffort, c.model, c.effort)
+		if model != c.wantModel || effort != c.wantEffort || ok != c.want {
+			t.Errorf("%s: got %q %q %v", c.name, model, effort, ok)
+		}
+	}
+}
+
+func TestLaunchConfigDriftExpectedAtMax(t *testing.T) {
+	drift := LaunchConfigDrift{EffortDrift: true, AppliedEffort: "max"}
+	if !drift.ExpectedAtMax(" MAX ", 0) || !drift.ExpectedAtMax("", MaxRank) {
+		t.Error("a max-tier launch is expected at max effort")
+	}
+	if drift.ExpectedAtMax("standard", MaxRank-1) {
+		t.Error("a lower tier is a drift")
+	}
+	drift.ModelDrift = true
+	if drift.ExpectedAtMax("max", MaxRank) {
+		t.Error("a model drift stays a drift")
+	}
+}
+
+func TestBuildConfigDriftIncident(t *testing.T) {
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	sess := SessionDetail{Session: Session{ID: 42}, MachineName: " devbox ", AgentName: "dev"}
+	inc := BuildConfigDriftIncident(sess, LaunchConfigDrift{Message: "drift"}, "claude-code", nil, now)
+	if inc.SessionCode != "42" || inc.OwnerUserID != nil || inc.Machine != "devbox" || inc.Kind != IncidentKindConfigDrift {
+		t.Errorf("incident = %+v", inc)
 	}
 }

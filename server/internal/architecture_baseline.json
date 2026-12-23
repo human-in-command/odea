@@ -79,13 +79,13 @@
     "server/internal/adapters/httpapi/httpx/metrics.go": 36,
     "server/internal/adapters/httpapi/httpx/refs_resolve.go": 173,
     "server/internal/adapters/httpapi/static.go": 33,
-    "server/internal/adapters/postgres/content_repo_decks.go": 122,
-    "server/internal/adapters/postgres/delivery_repo.go": 243,
+    "server/internal/adapters/postgres/content_repo_decks.go": 73,
+    "server/internal/adapters/postgres/delivery_repo.go": 53,
     "server/internal/adapters/postgres/warm_hibernate_repo.go": 147,
-    "server/internal/adapters/postgres/worker_repo_handoffs.go": 124,
+    "server/internal/adapters/postgres/worker_repo_handoffs.go": 38,
     "server/internal/app/content/content_attachments.go": 44,
     "server/internal/app/machines/enrollment_service.go": 43,
-    "server/internal/app/orchestration/config_drift.go": 122
+    "server/internal/app/orchestration/config_drift.go": 36
   },
   "ports_oversized_interfaces": {},
   "server_regexp_calls": {
