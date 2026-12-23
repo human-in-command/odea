@@ -1,3 +1,5 @@
+PATCH /api/v3/admin/feedback/{id} | status | hidden
+PATCH /api/v3/admin/feedback/{id} | triage_note | hidden
 PATCH /api/v3/threads/{thread_id}/blocks/{block_id} | attachment | hidden
 PATCH /api/v3/threads/{thread_id}/blocks/{block_id} | recommended | hidden
 PATCH /api/v3/threads/{thread_id}/blocks/{block_id} | status | unread | no
@@ -22,12 +24,28 @@ POST /api/v3/actions/{action_id}/terminate | reason | hidden
 POST /api/v3/connector/actions/{action_id}/result | error | hidden
 POST /api/v3/connector/actions/{action_id}/result | result | hidden
 POST /api/v3/connector/actions/{action_id}/result | state | hidden
+POST /api/v3/connector/incidents | * | hidden
+POST /api/v3/connector/incidents | agent | hidden
+POST /api/v3/connector/incidents | details | hidden
+POST /api/v3/connector/incidents | kind | hidden
+POST /api/v3/connector/incidents | machine | hidden
+POST /api/v3/connector/incidents | message | hidden
+POST /api/v3/connector/incidents | occurred_at | hidden
+POST /api/v3/connector/incidents | session_code | hidden
+POST /api/v3/connector/incidents | severity | hidden
+POST /api/v3/connector/incidents | tool | hidden
 POST /api/v3/connector/out-of-credit | resets_at | hidden
 POST /api/v3/connector/out-of-credit | tool | hidden
 POST /api/v3/connector/rotation | force | hidden
 POST /api/v3/connector/turn-failures | kind | hidden
 POST /api/v3/connector/turn-success | session_key | hidden
+POST /api/v3/connector/usage | totals | hidden
 POST /api/v3/connector/wait | timeout_s | hidden
+POST /api/v3/feedback | category | hidden
+POST /api/v3/feedback | command | hidden
+POST /api/v3/feedback | detail | hidden
+POST /api/v3/feedback | thread_id | hidden
+POST /api/v3/feedback | title | hidden
 POST /api/v3/gateway/messages | reponse_a | hidden
 POST /api/v3/projects | all_spaces | hidden
 POST /api/v3/projects | spaces | hidden

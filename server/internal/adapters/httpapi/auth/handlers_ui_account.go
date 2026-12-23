@@ -29,10 +29,7 @@ func (h *handler) handleUIChangeCode(w http.ResponseWriter, r *http.Request) {
 		))
 		return
 	}
-	var body struct {
-		CurrentCode string `json:"current_code"`
-		NewCode     string `json:"new_code"`
-	}
+	var body accountCodeBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		// The decoder's error can quote what was sent: it is not kept, so that no
 		// code reaches the logs.

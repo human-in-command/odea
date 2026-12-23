@@ -183,10 +183,7 @@ func (h *handler) handlePasskeyLoginVerify(w http.ResponseWriter, r *http.Reques
 		httpx.WriteError(w, r, h.deps.Logger, domain.Conflict("passkeys_unavailable", "Passkeys are not available on this origin.", "Access Odea over HTTPS."))
 		return
 	}
-	var body struct {
-		Ceremony   string             `json:"ceremony"`
-		Credential webauthnCredential `json:"credential"`
-	}
+	var body ceremonyBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -252,10 +249,7 @@ func (h *handler) handlePasskeyRegisterOptions(w http.ResponseWriter, r *http.Re
 		httpx.WriteError(w, r, h.deps.Logger, domain.Conflict("passkeys_unavailable", "Passkeys are not available on this origin.", "Access Odea over HTTPS."))
 		return
 	}
-	var body struct {
-		Code  string `json:"code"`
-		Label string `json:"label"`
-	}
+	var body passkeyOptionsBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -335,10 +329,7 @@ func (h *handler) handlePasskeyRegister(w http.ResponseWriter, r *http.Request) 
 		httpx.WriteError(w, r, h.deps.Logger, domain.Conflict("passkeys_unavailable", "Passkeys are not available on this origin.", "Access Odea over HTTPS."))
 		return
 	}
-	var body struct {
-		Ceremony   string             `json:"ceremony"`
-		Credential webauthnCredential `json:"credential"`
-	}
+	var body ceremonyBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -403,9 +394,7 @@ func (h *handler) handlePasskeyRename(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Label string `json:"label"`
-	}
+	var body labelBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -435,9 +424,7 @@ func (h *handler) handlePasskeyWithdraw(w http.ResponseWriter, r *http.Request) 
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Code string `json:"code"`
-	}
+	var body passkeyCodeBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
