@@ -1,0 +1,53 @@
+// Pure unit tests: the legend texts follow the rendering in use (#2133). The Plain (épuré) and
+// City renderings are both offered, and the legend is built once: its thread and column lines
+// must be chosen per rendering, at each switch. The flags below are those of the renderings
+// (network-render-plain.js: g5; network-render-city.js: city, on top of Plain).
+//
+// COMMAND (from the repository root):
+//   node --test tests/front/network/network-legend-pure.test.mjs
+
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+const L = await import(new URL('../../../web/js/network/network-legend-pure.js', import.meta.url).href);
+const { TEXTS } = await import(new URL('../../../web/js/i18n/i18n-network-pure.js', import.meta.url).href);
+const { threadsLegendKey, columnLegendKey } = L;
+
+const EPURE = { epure: true, g5: true, city: false };
+const VILLE = { epure: true, g5: true, city: true };
+const SANS_G5 = { epure: false, g5: false, city: false };
+
+test('the Plain rendering keeps the thread text that says they float above the sessions', () => {
+  assert.equal(threadsLegendKey(EPURE), 'net.lg_g5');
+  assert.match(TEXTS.fr['net.lg_g5'], /au-dessus de leurs sessions/);
+});
+
+test('the city shows its own thread text, not the Plain one', () => {
+  assert.equal(threadsLegendKey(VILLE), 'net.lg_g5_city');
+  assert.notEqual(threadsLegendKey(VILLE), threadsLegendKey(EPURE));
+});
+
+test('a rendering without the g5 layout shows no thread line', () => {
+  assert.equal(threadsLegendKey(SANS_G5), null);
+});
+
+test('the column line says what a column means in each rendering', () => {
+  assert.equal(columnLegendKey(VILLE), 'net.lg_col_work');
+  assert.equal(columnLegendKey(EPURE), 'net.lg_col_ctx');
+  assert.equal(columnLegendKey(SANS_G5), 'net.lg_size_msgs');
+});
+
+test('every key the choice can return exists in both languages', () => {
+  const cles = [threadsLegendKey(EPURE), threadsLegendKey(VILLE),
+    columnLegendKey(EPURE), columnLegendKey(VILLE), columnLegendKey(SANS_G5)];
+  for (const cle of cles) {
+    assert.equal(typeof TEXTS.fr[cle], 'string', `fr ${cle}`);
+    assert.equal(typeof TEXTS.en[cle], 'string', `en ${cle}`);
+  }
+});
+
+test('switching Plain to City and back changes the thread text both ways', () => {
+  // the order of the switch in the toolbar: the rendering changes, then the texts are chosen
+  const suite = [EPURE, VILLE, EPURE].map((r) => threadsLegendKey(r));
+  assert.deepEqual(suite, ['net.lg_g5', 'net.lg_g5_city', 'net.lg_g5']);
+});

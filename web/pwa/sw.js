@@ -297,6 +297,7 @@ const MODULES = [
   'network/network-islets-pure.js',
   'network/network-islets.js',
   'network/network-labels-pure.js',
+  'network/network-legend-pure.js',
   'network/network-link-style-pure.js',
   'network/network-links.js',
   'network/network-liveliness-pure.js',
