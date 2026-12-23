@@ -52,13 +52,13 @@ cas('finished ones do not count (next_at absent)', () => {
 cas('one single active wake-up: it alone, no others', () => {
   const p = R.shareBanner(FIL_98);
   assert.equal(p.proche.number, 1);
-  assert.equal(p.autres, 0);
+  assert.equal(p.others, 0);
 });
 
 cas('several active ones: the nearest deadline wins, even out of order', () => {
   const p = R.shareBanner(FIL_253);
   assert.equal(p.proche.number, 2); // 12:47 Paris, before 15:17 and 15/10
-  assert.equal(p.autres, 2);        // "+ 2 autres"
+  assert.equal(p.others, 2);        // "+ 2 autres"
   const desordre = R.theNearest([FIL_253[2], FIL_253[0], FIL_253[1]]);
   assert.equal(desordre.number, 2);
 });
@@ -67,7 +67,7 @@ cas('one active and some finished: finished ones do not inflate "+ N others"', (
   const p = R.shareBanner([...FIL_98,
     { number: 2, body: 'ancien', etat: 'fini', next_at: null }]);
   assert.equal(p.proche.number, 1);
-  assert.equal(p.autres, 0);
+  assert.equal(p.others, 0);
 });
 
 // -- the date, in Paris time ------------------------------------------------

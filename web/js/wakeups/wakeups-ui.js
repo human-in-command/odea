@@ -375,7 +375,7 @@ function submitOf({ ctx, text, tabs, bound, show, putDown }, t) {
 }
 
 /**
- * The panel to create a wake-up of thread `t`: `{ bouton, boutonTete, panneau, montrer }`.
+ * The panel to create a wake-up of thread `t`: `{ button, headButton, panel, show }`.
  * @param {{id: number|string}} t
  */
 export function formWakeup(t) {
@@ -472,5 +472,5 @@ export function formWakeup(t) {
   putDown.addEventListener('click', submitOf({ ctx, text, tabs, bound, show, putDown }, t));
 
   putBack();
-  return { bouton: button, boutonTete: headButton, panneau: panel, montrer: show };
+  return { button, headButton, panel, show };
 }
