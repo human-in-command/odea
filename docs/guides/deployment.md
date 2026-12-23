@@ -42,6 +42,63 @@ To restore on a fresh or target host:
 2. Restore the contents of `agora_agora-secrets`, `agora_agora-pgdata`, `agora_agora-minio`, and `agora_agora-data` into their respective volumes.
 3. Start the stack with `docker compose up -d` (not bare `docker compose start`): `bootstrap` ensures the restored `agora_agora-minio` volume is owned by `65532:65532` for the non-root MinIO container.
 
+## The content encryption key
+
+`ODEA_SECRET_KEY` (64 hexadecimal characters) encrypts the one-time secrets that agents and people entrust to each other. It also signs attachment download links and derives the code shown for a gateway that is not activated yet. Messages, documents and attachments are not encrypted with it.
+
+Without a lasting key the server still starts, with a key that dies with the process, and says so in one line of its log: after a restart, pending secrets cannot be read, download links already issued stop working and pending gateway codes can no longer be displayed.
+
+### Create it
+
+```bash
+openssl rand -hex 32
+```
+
+Set the result as `ODEA_SECRET_KEY`, for example in the `.env` file next to `deploy/docker-compose.prod.yml`. With `docker-compose.yml`, nothing is required: a key is generated on first start and kept in the `agora_agora-secrets` volume. That file does not read `ODEA_SECRET_KEY` from `.env` or from the shell: to use another key, follow [replacing the key](#replace-the-key).
+
+### Back it up
+
+Keep a copy of the key and of its identifier (`ODEA_SECRET_KEY_ID`, `v1` by default) outside the server and apart from the database backups. A generated key is in the volumes listed above; if you have written a `docker-compose.override.yml`, keep a copy of it too.
+
+### Replace the key
+
+The new key gets a **new identifier**. The old one keeps its identifier and moves to `ODEA_SECRET_FORMER_KEYS`, which is only used to decrypt. For a first replacement of the default `v1`:
+
+```bash
+ODEA_SECRET_KEY=<new key>
+ODEA_SECRET_KEY_ID=v2
+ODEA_SECRET_FORMER_KEYS=v1:<old key>
+```
+
+With `docker-compose.yml`, write these three values in a `docker-compose.override.yml` next to it, which `docker compose` reads on its own:
+
+```yaml
+services:
+  odea:
+    environment:
+      ODEA_SECRET_KEY: "<new key>"
+      ODEA_SECRET_KEY_ID: "v2"
+      ODEA_SECRET_FORMER_KEYS: "v1:<old key>"
+```
+
+The old key is then the generated one: `docker compose exec odea sh -c 'cat /secrets/odea_secret_key'` (`agora_secret_key` on older installations). The file holds keys: protect it and do not commit it.
+
+1. Back up the database and both keys.
+2. Set the three values and recreate **every** server (`docker compose up -d`; `docker compose restart` does not read them again): a server that does not know the new key cannot read what another one wrote with it. With several servers, first add the new key to `ODEA_SECRET_FORMER_KEYS` on all of them (`v2:<new key>`, active key unchanged) and restart, then switch to the three lines above.
+3. Encrypt the existing contents again:
+
+   ```bash
+   docker compose run --rm odea reencrypt                                      # docker-compose.yml
+   docker compose -f deploy/docker-compose.prod.yml run --rm odea reencrypt    # built from source
+   odea-server reencrypt                                                       # binaries, with the server's environment
+   ```
+
+   With `-f server/deploy/docker-compose.solo.yml` the service is `odea-server`; with `-f server/deploy/docker-compose.cluster.yml` it is `odea-worker`. The command works in small batches and can be interrupted and run again.
+4. Remove `ODEA_SECRET_FORMER_KEYS` (from the override file with `docker-compose.yml`) and recreate the servers, **only once the command has exited with `0`**. With `1`, keep the former keys: the log counts what no configured key opens (left untouched) or why the run stopped. With `2`, the configuration was refused and nothing was read. Keep `ODEA_SECRET_KEY` and `ODEA_SECRET_KEY_ID` set from then on: without the override file, `docker-compose.yml` goes back to the generated key.
+5. Keep the old key with your backups for as long as a database backup that depends on it is kept, along with the new one.
+
+Replacing the key stops download links already issued from working (ask for a new one) and hides the code of a pending gateway: it still activates, create a new one if the code was lost.
+
 ## Upgrading
 
 ### v0.5.0

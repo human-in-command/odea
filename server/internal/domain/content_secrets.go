@@ -128,6 +128,58 @@ func NewEphemeralSecretKeyRing(keyID string) (SecretKeyRing, error) {
 	return NewSecretKeyRing(keyID, key)
 }
 
+// ContentKeyState says whether the content encryption key outlives the process.
+type ContentKeyState string
+
+// Content key states. The list is closed.
+const (
+	ContentKeyLasting   ContentKeyState = "lasting"
+	ContentKeyEphemeral ContentKeyState = "ephemeral"
+)
+
+// ContentKeyStateOf derives the state from the configured key. Without one, the
+// server draws a key that dies with the process.
+func ContentKeyStateOf(configuredKey string) ContentKeyState {
+	if strings.TrimSpace(configuredKey) == "" {
+		return ContentKeyEphemeral
+	}
+	return ContentKeyLasting
+}
+
+// AddFormerKeys registers replaced keys, for decryption only, from a
+// comma-separated list of "id:64 hex characters" entries. An error names the
+// position of the entry and never quotes it: a mistyped entry may carry key
+// material anywhere, its id part included.
+func (r *SecretKeyRing) AddFormerKeys(list string) error {
+	position := 0
+	for _, entry := range strings.Split(list, ",") {
+		entry = strings.TrimSpace(entry)
+		if entry == "" {
+			continue
+		}
+		position++
+		keyID, hexKey, found := strings.Cut(entry, ":")
+		keyID = strings.TrimSpace(keyID)
+		if !found {
+			return fmt.Errorf("former key %d: expected id:key: %w", position, ErrInvalidInput)
+		}
+		if keyID == r.ActiveKeyID {
+			return fmt.Errorf("former key %d: its id is the active key id, give the new key a new id: %w", position, ErrInvalidInput)
+		}
+		if _, taken := r.Keys[keyID]; taken {
+			return fmt.Errorf("former key %d: its id is already used by an earlier entry: %w", position, ErrInvalidInput)
+		}
+		raw, err := hex.DecodeString(strings.TrimSpace(hexKey))
+		if err != nil {
+			return fmt.Errorf("former key %d: the key must be hexadecimal: %w", position, ErrInvalidInput)
+		}
+		if err := r.AddKey(keyID, raw, false); err != nil {
+			return fmt.Errorf("former key %d: %w", position, err)
+		}
+	}
+	return nil
+}
+
 // AddKey registers an additional key for decryption (supporting key rotation)
 // and optionally promotes it as the active encryption key.
 func (r *SecretKeyRing) AddKey(keyID string, key []byte, makeActive bool) error {
@@ -216,4 +268,42 @@ func OpenSecret(ring SecretKeyRing, aad []byte, env SecretEnvelope) ([]byte, err
 		return nil, fmt.Errorf("decrypt secret envelope: %w", err)
 	}
 	return plain, nil
+}
+
+// StoredSecretEnvelope is one encrypted payload as stored, with what binds it.
+type StoredSecretEnvelope struct {
+	SecretID int64
+	ThreadID int64
+	Envelope SecretEnvelope
+}
+
+// ReencryptOutcome says what re-encryption does with one stored payload.
+type ReencryptOutcome string
+
+// Re-encryption outcomes. The list is closed.
+const (
+	// ReencryptCurrent: already opens with the active key, nothing to write.
+	ReencryptCurrent ReencryptOutcome = "current"
+	// ReencryptResealed: opened with a former key, to be replaced.
+	ReencryptResealed ReencryptOutcome = "resealed"
+	// ReencryptUnreadable: no configured key opens it, to be left as it is.
+	ReencryptUnreadable ReencryptOutcome = "unreadable"
+)
+
+// ReencryptSecret seals env again under the ring's active key. The returned
+// envelope is set only for ReencryptResealed. Every payload is opened, the
+// active ones too: a key changed under the same id must not count as done.
+func ReencryptSecret(ring SecretKeyRing, aad []byte, env SecretEnvelope) (SecretEnvelope, ReencryptOutcome, error) {
+	plain, err := OpenSecret(ring, aad, env)
+	if err != nil {
+		return SecretEnvelope{}, ReencryptUnreadable, nil
+	}
+	if env.KeyID == ring.ActiveKeyID {
+		return SecretEnvelope{}, ReencryptCurrent, nil
+	}
+	sealed, err := SealSecret(ring, aad, plain)
+	if err != nil {
+		return SecretEnvelope{}, "", err
+	}
+	return sealed, ReencryptResealed, nil
 }
