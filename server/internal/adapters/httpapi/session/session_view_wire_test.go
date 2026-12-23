@@ -1,4 +1,4 @@
-package httpapi
+package session_test
 
 import (
 	"testing"

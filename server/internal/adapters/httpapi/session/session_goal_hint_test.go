@@ -1,4 +1,4 @@
-package httpapi
+package session_test
 
 import (
 	"bytes"
@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/httpapi"
 	"odea/server/internal/adapters/postgres"
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
@@ -22,7 +23,7 @@ import (
 )
 
 func TestCapabilitiesMarkdownDocumentsGoalCompass(t *testing.T) {
-	router := NewRouter(Dependencies{})
+	router := httpapi.NewRouter(httpapi.Dependencies{})
 	req := httptest.NewRequest(http.MethodGet, "/api/v3/capabilities.md", nil)
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)
@@ -92,7 +93,7 @@ func TestGoalEndpointsReturnNonBlockingHint(t *testing.T) {
 	msgSvc := testmessaging.New(txMgr, msgRepo, authRepo, bus, clk)
 	uiSvc := testui.New(uiRepo, clk, "test-goal-hint")
 
-	router := NewRouter(Dependencies{
+	router := httpapi.NewRouter(httpapi.Dependencies{
 		Version:    "test-goal-hint",
 		Logger:     logger,
 		DBReady:    true,

@@ -1,4 +1,4 @@
-package httpapi
+package session_test
 
 import (
 	"bytes"
@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/httpapi"
 	"odea/server/internal/adapters/httpapi/httpx"
 	uihttp "odea/server/internal/adapters/httpapi/ui"
 	"odea/server/internal/adapters/postgres"
@@ -49,7 +50,7 @@ func TestDeriveSessionLiveStateUsesBusy(t *testing.T) {
 }
 
 func TestCapabilitiesMarkdownPublicRoute(t *testing.T) {
-	router := NewRouter(Dependencies{
+	router := httpapi.NewRouter(httpapi.Dependencies{
 		Version: "test-cap",
 		Logger:  slog.New(slog.NewJSONHandler(io.Discard, nil)),
 	})
@@ -148,7 +149,7 @@ func TestCLIAndUIContractParityIntegration(t *testing.T) {
 	sessSvc := testhttp.NewTestSessionService(txMgr, sessRepo, ephemeral, clk, "test-o5")
 	uiSvc := testui.New(uiRepo, clk, "test-o5")
 
-	router := NewRouter(Dependencies{
+	router := httpapi.NewRouter(httpapi.Dependencies{
 		Version:       "test-o5",
 		Clock:         clk,
 		Logger:        slog.New(slog.NewJSONHandler(io.Discard, nil)),
