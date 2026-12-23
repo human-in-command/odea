@@ -20,7 +20,7 @@ The server decides, the screen displays: their contract comes from the Go respon
   `server/api/openapi.v3.yaml` differs from what the Go types produce.
 - The request bodies of the areas listed in `server/internal/webcontract/request_scope.go` are
   generated from the struct each handler decodes and its `api` tag (`apiui` for the screen routes,
-  words in `request_tags.go`). The fields on which the document and the server differ are recorded in
+  words in `request_tags.go`), except the routes that file lists as `later`. The fields on which the document and the server differ are recorded in
   `server/internal/webcontract/testdata/request_gaps.txt`, which a test compares. A body a handler decodes into a map
   is written from a declared struct, whose fields the generator compares with the keys read.
 

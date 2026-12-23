@@ -19,9 +19,7 @@ func (h *Handler) handleConnectorRotation(w http.ResponseWriter, r *http.Request
 	if !ok {
 		return
 	}
-	var body struct {
-		Force bool `json:"force"`
-	}
+	var body rotationBody
 	if r.Body != nil && r.ContentLength != 0 {
 		if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 			httpx.WriteError(w, r, h.deps.Logger, err)
@@ -55,18 +53,7 @@ func (h *Handler) handleConnectorPutPermissions(w http.ResponseWriter, r *http.R
 	if !ok {
 		return
 	}
-	var body struct {
-		SessionID      int64           `json:"session_id"`
-		RequestID      string          `json:"request_id"`
-		Type           string          `json:"type"`
-		Tool           string          `json:"tool"`
-		Input          json.RawMessage `json:"input"`
-		InputTruncated bool            `json:"input_truncated"`
-		InputSHA256    string          `json:"input_sha256"`
-		Options        []string        `json:"options"`
-		Since          string          `json:"since"`
-		ExpiresOn      string          `json:"expires_on"`
-	}
+	var body permissionRequestBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -152,11 +139,7 @@ type decidePermissionResponseJSON struct {
 func (h *Handler) handleDecidePermission(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpx.ActorFromContext(r.Context())
 	requestRef := strings.TrimSpace(r.PathValue("id"))
-	var body struct {
-		Decision    string `json:"decision"`
-		Reason      string `json:"reason"`
-		InputSHA256 string `json:"input_sha256"`
-	}
+	var body permissionAnswerBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return

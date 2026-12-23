@@ -131,12 +131,7 @@ func levelsPanelNewerModelsJSON(view orchestrationapp.LevelsPanelView) []levelsP
 // the owner keeps the current model of a level over that newer one.
 func (h *Handler) handlePostUIHiddenNewerModel(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpx.ActorFromContext(r.Context())
-	var body struct {
-		Tool     string `json:"tool"`
-		Provider string `json:"provider"`
-		Rank     int    `json:"rank"`
-		Model    string `json:"model"`
-	}
+	var body hiddenNewerModelBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return

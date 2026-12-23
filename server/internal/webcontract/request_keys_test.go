@@ -81,3 +81,16 @@ func TestRequestBodyDecodedIntoAMapMustReadTheDeclaredKeys(t *testing.T) {
 		}
 	}
 }
+
+func TestRequestBodyRouteLeftForLaterIsSkippedAndMustExist(t *testing.T) {
+	scope := apiScope()
+	scope.later = map[string]bool{"PATCH /api/v3/things": true}
+	src := mappedFixtureGo + "}\n"
+	if _, err := rewriteRequests(t, src, mappedFixtureSpec, scope); err != nil {
+		t.Errorf("a route left for later: %v", err)
+	}
+	scope.later["PUT /api/v3/gone"] = true
+	if _, err := rewriteRequests(t, src, mappedFixtureSpec, scope); err == nil || !strings.Contains(err.Error(), "no route in scope") {
+		t.Errorf("err = %v, want the stale entry named", err)
+	}
+}

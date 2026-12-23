@@ -20,12 +20,7 @@ func (h *Handler) handleRepositoryEndCheck(w http.ResponseWriter, r *http.Reques
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		MergedOnMain  bool   `json:"merged_on_main"`
-		MainBranch    string `json:"main_branch"`
-		CommitsCount  int    `json:"commits_count"`
-		CommandAccess bool   `json:"command_access"`
-	}
+	var body repositoryEndCheckBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -71,9 +66,7 @@ func (h *Handler) handleSetSessionEffort(w http.ResponseWriter, r *http.Request)
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Reasoning string `json:"reasoning"`
-	}
+	var body effortBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -101,9 +94,7 @@ func (h *Handler) handleTerminateLaunchAction(w http.ResponseWriter, r *http.Req
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Reason string `json:"reason"`
-	}
+	var body launchReasonBody
 	if r.Body != nil && r.ContentLength != 0 {
 		if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 			httpx.WriteError(w, r, h.deps.Logger, err)
@@ -154,34 +145,7 @@ func (h *Handler) handleLaunchThreadSession(w http.ResponseWriter, r *http.Reque
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		OriginThreadID   int64           `json:"origin_thread_id"`
-		Machine          string          `json:"machine"`
-		Tool             string          `json:"tool"`
-		Model            string          `json:"model"`
-		Level            string          `json:"level"`
-		Role             string          `json:"role"`
-		Brief            string          `json:"brief"`
-		Instruction      string          `json:"instruction"`
-		Message          string          `json:"message"`
-		Repo             string          `json:"repo"`
-		Repository       string          `json:"repository"`
-		Project          string          `json:"project"`
-		CWD              string          `json:"cwd"`
-		Folder           string          `json:"folder"`
-		Reasoning        string          `json:"reasoning"`
-		Effort           string          `json:"effort"`
-		Isolation        string          `json:"isolation"`
-		Confirm          bool            `json:"confirm"`
-		ConfirmExhausted bool            `json:"confirm_exhausted"`
-		ConfirmRunning   bool            `json:"confirm_running"`
-		DocIDs           []int64         `json:"doc_ids"`
-		DocReadOnly      bool            `json:"doc_readonly"`
-		ReadOnly         bool            `json:"readonly"`
-		ApprovedBy       int64           `json:"approved_by"`
-		Because          string          `json:"because"`
-		OutputSchema     json.RawMessage `json:"output_schema"`
-	}
+	var body threadLaunchBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -233,43 +197,7 @@ func (h *Handler) handleLaunchThreadSession(w http.ResponseWriter, r *http.Reque
 
 func (h *Handler) handleLaunchNewThreadSession(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpx.ActorFromContext(r.Context())
-	var body struct {
-		ThreadID         int64           `json:"thread_id"`
-		OriginThreadID   int64           `json:"origin_thread_id"`
-		Machine          string          `json:"machine"`
-		Tool             string          `json:"tool"`
-		Model            string          `json:"model"`
-		Level            string          `json:"level"`
-		Role             string          `json:"role"`
-		Brief            string          `json:"brief"`
-		Instruction      string          `json:"instruction"`
-		Message          string          `json:"message"`
-		Repo             string          `json:"repo"`
-		Repository       string          `json:"repository"`
-		Project          string          `json:"project"`
-		CWD              string          `json:"cwd"`
-		Folder           string          `json:"folder"`
-		Starter          bool            `json:"starter"`
-		Reasoning        string          `json:"reasoning"`
-		Effort           string          `json:"effort"`
-		Isolation        string          `json:"isolation"`
-		Confirm          bool            `json:"confirm"`
-		ConfirmExhausted bool            `json:"confirm_exhausted"`
-		ConfirmRunning   bool            `json:"confirm_running"`
-		DocIDs           []int64         `json:"doc_ids"`
-		DocReadOnly      bool            `json:"doc_readonly"`
-		ReadOnly         bool            `json:"readonly"`
-		ApprovedBy       int64           `json:"approved_by"`
-		Because          string          `json:"because"`
-		OutputSchema     json.RawMessage `json:"output_schema"`
-		NewThread        *struct {
-			Subject      string   `json:"subject"`
-			Goal         string   `json:"goal"`
-			Participants []string `json:"participants"`
-			Access       string   `json:"access"`
-			TeamID       *int64   `json:"team_id"`
-		} `json:"new_thread"`
-	}
+	var body newThreadLaunchBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -347,12 +275,7 @@ type deliverTaskResponseJSON = apiv3.DeliverTaskResponse
 
 func (h *Handler) handleDeliverTask(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpx.ActorFromContext(r.Context())
-	var body struct {
-		ThreadID int64           `json:"thread_id"`
-		Output   json.RawMessage `json:"output"`
-		Blocked  string          `json:"blocked"`
-		Summary  string          `json:"summary"`
-	}
+	var body deliverTaskBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -387,18 +310,14 @@ type terminateSessionResponseJSON = apiv3.TerminateSessionResponse
 // handleTerminateSession is the public terminate route: its body carries `reason`, the
 // closing comment, and no other field.
 func (h *Handler) handleTerminateSession(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		Reason string `json:"reason"`
-	}
+	var body terminateBody
 	h.serveTerminate(w, r, &body, func() string { return body.Reason })
 }
 
 // handleUITerminateSession is the screens' terminate route: its body carries `comment`, the
 // closing comment the human types, and no other field.
 func (h *Handler) handleUITerminateSession(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		Comment string `json:"comment"`
-	}
+	var body uiTerminateBody
 	h.serveTerminate(w, r, &body, func() string { return body.Comment })
 }
 
