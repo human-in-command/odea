@@ -443,7 +443,7 @@ function buildDocumentsCard({
    * @param {DocLine} l
    * @param {'pour' | 'epingle' | 'note' | 'range'} group
    */
-  const line = (l, group) => documentLine(tid, l, summaries && l.cle ? summaries.get(l.cle) : undefined, group, file, togglePin);
+  const line = (l, group) => documentLine(tid, l, summaries && l.cle ? summaries.get(String(l.cle)) : undefined, group, file, togglePin);
   const card = documentsCard(cl.pourToi);
   const shown = expanded ? cl.pourToi : card.montrees;
   const allOnes = cl.pourToi.filter((/** @type {DocLine} */ l) => l && l.genre === 'travail');
@@ -586,6 +586,6 @@ export async function loadViewDocsThread(tid, refresh = null) {
    * @param {DocLine} l
    * @param {'pour' | 'epingle' | 'note' | 'range'} group
    */
-  const render = (l, group) => documentLine(tid, l, summaries && l.cle ? summaries.get(l.cle) : undefined, group, file, togglePin);
+  const render = (l, group) => documentLine(tid, l, summaries && l.cle ? summaries.get(String(l.cle)) : undefined, group, file, togglePin);
   return { cl, total: lines.length, rendre: render, summaries, file, togglePin };
 }

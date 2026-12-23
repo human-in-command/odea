@@ -121,8 +121,9 @@ export function linkOldOnes(lines, documents) {
  * @returns {Map<string, { total: number }>}
  */
 export function remarkSummaries(lines) {
-  return new Map((lines || []).map((l) => /** @type {[string, { total: number }]} */ ([String(l.cle),
-    { total: typeof l.remarks === 'number' && Number.isInteger(l.remarks) ? l.remarks : 0 }])));
+  return new Map((lines || []).filter((l) => l && l.cle !== undefined && l.cle !== null)
+    .map((l) => /** @type {[string, { total: number }]} */ ([String(l.cle),
+      { total: typeof l.remarks === 'number' && Number.isInteger(l.remarks) ? l.remarks : 0 }])));
 }
 
 /**

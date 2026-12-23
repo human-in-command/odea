@@ -230,7 +230,7 @@ async function mountDocsThread(activeFilter = '', activeContentType = '') {
     const isFiled = lineState(l)?.state === 'filed';
     const fresh = isNew(l) ? '' : whatsNewLabel(l.news);
     const newItem = (group === 'pour' || (group === 'epingle' && !isNote(l) && !isFiled)) && isNew(l);
-    const summary = summaries && summaries.get(l.cle);
+    const summary = summaries && summaries.get(String(l.cle));
     const count = summary ? summary.total : 0;
     const isSingleDoc = wordsOf(l).nom === 'document';
     const whenAt = filedDate(l);
