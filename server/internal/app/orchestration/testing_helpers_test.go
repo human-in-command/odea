@@ -220,9 +220,13 @@ func (r *lot1aOrchRepo) HideNewerModel(_ context.Context, _ int64, hidden domain
 	return nil
 }
 
-func (r *lot1aOrchRepo) LockSessionRow(context.Context, int64) error { return nil }
+func (r *lot1aOrchRepo) LockSessionRow(_ context.Context, sessionID int64) error {
+	r.lockedSessions = append(r.lockedSessions, sessionID)
+	return nil
+}
 
-func (r *lot1aOrchRepo) ListOpenPermissionWaits(context.Context, int64) ([]domain.OpenPermissionWait, error) {
+func (r *lot1aOrchRepo) ListOpenPermissionWaits(_ context.Context, sessionID int64) ([]domain.OpenPermissionWait, error) {
+	r.followedSessions = append(r.followedSessions, sessionID)
 	return nil, nil
 }
 

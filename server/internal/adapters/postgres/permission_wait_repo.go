@@ -16,7 +16,9 @@ var _ orchestrationports.PermissionWaitRepository = (*OrchestrationRepo)(nil)
 func (r *OrchestrationRepo) LockSessionRow(ctx context.Context, sessionID int64) error {
 	q := QuerierFromContext(ctx, r.pool)
 	var id int64
-	if err := q.QueryRow(ctx, `SELECT id FROM sessions WHERE id = $1 FOR UPDATE`, sessionID).Scan(&id); err != nil {
+	// FOR NO KEY UPDATE: the row lock serializes concurrent reports without
+	// blocking foreign-key inserts that reference the session row.
+	if err := q.QueryRow(ctx, `SELECT id FROM sessions WHERE id = $1 FOR NO KEY UPDATE`, sessionID).Scan(&id); err != nil {
 		return fmt.Errorf("lock session %d: %w", sessionID, err)
 	}
 	return nil
