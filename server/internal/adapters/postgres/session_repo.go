@@ -56,12 +56,9 @@ func (r *SessionRepo) GetOrCreateAgent(ctx context.Context, machineID int64, age
 				apiv3.CodeNameTakenOnMachine,
 				fmt.Sprintf("Agent %q already exists on this machine as %s of repository %q.", name, existing.AgentType, existing.Repo),
 				"Choose another name, or declare the agent_type and repo of the existing identity.",
-			).WithDetails(map[string]any{
-				"existing": map[string]any{
-					"agent_type": existing.AgentType,
-					"repo":       existing.Repo,
-					"since":      existing.CreatedAt.UTC().Format(time.RFC3339Nano),
-				},
+			).WithDetail("existing", nameTakenDetails{
+				AgentType: existing.AgentType, Repo: existing.Repo,
+				Since: existing.CreatedAt.UTC().Format(time.RFC3339Nano),
 			})
 		}
 		if _, err := q.Exec(ctx, `UPDATE agents SET last_seen_at = $2 WHERE id = $1`, existing.ID, now); err != nil {

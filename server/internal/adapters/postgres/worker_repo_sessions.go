@@ -213,10 +213,7 @@ func (r *WorkerRepo) ListSilentLaunches(ctx context.Context, olderThan, newerTha
 
 func (r *WorkerRepo) MarkSilentLaunchReported(ctx context.Context, actionID int64, now time.Time) (bool, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	patch, _ := json.Marshal(map[string]any{
-		"silent_reported":    true,
-		"silent_reported_at": now.UTC().Format(time.RFC3339),
-	})
+	patch, _ := json.Marshal(silentLaunchPatch{SilentReported: true, SilentReportedAt: now.UTC().Format(time.RFC3339)})
 	tag, err := q.Exec(ctx, `
 		UPDATE actions a
 		SET result = COALESCE(a.result, '{}'::jsonb) || $1::jsonb

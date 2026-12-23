@@ -18,11 +18,12 @@ var (
 	_ uiports.UIMachineLaunchScopeRepository        = (*UIRepo)(nil)
 )
 
-func formatAvailabilityExpiryPtr(t *time.Time) any {
+func formatAvailabilityExpiryPtr(t *time.Time) *string {
 	if t == nil {
 		return nil
 	}
-	return t.UTC().Format(time.RFC3339Nano)
+	formatted := t.UTC().Format(time.RFC3339Nano)
+	return &formatted
 }
 
 // ResolveOwnedAgentByID resolves a non-human agent owned by userID by its numeric ID.
@@ -179,12 +180,9 @@ func (r *UIRepo) CreateAvailabilityTx(ctx context.Context, p uiports.CreateAvail
 			return fmt.Errorf("insert availability: %w", err)
 		}
 		uid := p.ActorUserID
-		if err := r.insertInvitationAuditLog(txCtx, p.Now, &uid, "availability.grant", "availability", &avID, map[string]any{
-			"agent":      p.AgentHandle,
-			"team":       p.TeamName,
-			"direction":  p.Direction,
-			"expires_at": formatAvailabilityExpiryPtr(p.ExpiresAt),
-			"liaison":    p.LiaisonMode,
+		if err := r.insertInvitationAuditLog(txCtx, p.Now, &uid, "availability.grant", "availability", &avID, availabilityGrantDetails{
+			Agent: p.AgentHandle, Direction: p.Direction, ExpiresAt: formatAvailabilityExpiryPtr(p.ExpiresAt),
+			Liaison: p.LiaisonMode, Team: p.TeamName,
 		}); err != nil {
 			return fmt.Errorf("audit availability.grant: %w", err)
 		}
@@ -205,12 +203,8 @@ func (r *UIRepo) UpdateAvailabilityTx(ctx context.Context, p uiports.UpdateAvail
 		}
 		uid := p.ActorUserID
 		avID := p.AvailabilityID
-		details := map[string]any{
-			"direction":  p.Direction,
-			"expires_at": formatAvailabilityExpiryPtr(p.ExpiresAt),
-		}
-		if p.LiaisonMode != "" {
-			details["liaison"] = p.LiaisonMode
+		details := availabilityUpdateDetails{
+			Direction: p.Direction, ExpiresAt: formatAvailabilityExpiryPtr(p.ExpiresAt), Liaison: p.LiaisonMode,
 		}
 		if err := r.insertInvitationAuditLog(txCtx, p.Now, &uid, "availability.update", "availability", &avID, details); err != nil {
 			return fmt.Errorf("audit availability.update: %w", err)
@@ -263,10 +257,7 @@ func (r *UIRepo) RevokeAvailabilityTx(ctx context.Context, p uiports.RevokeAvail
 		}
 		uid := p.ActorUserID
 		avID := p.AvailabilityID
-		if err := r.insertInvitationAuditLog(txCtx, p.Now, &uid, "availability.revoke", "availability", &avID, map[string]any{
-			"agent_id": p.AgentID,
-			"team_id":  p.TeamID,
-		}); err != nil {
+		if err := r.insertInvitationAuditLog(txCtx, p.Now, &uid, "availability.revoke", "availability", &avID, availabilityMemberDetails{AgentID: p.AgentID, TeamID: p.TeamID}); err != nil {
 			return fmt.Errorf("audit availability.revoke: %w", err)
 		}
 		threadsLeft = ids
@@ -310,9 +301,7 @@ func (r *UIRepo) SetMachineLaunchesElsewhereTx(ctx context.Context, actorUserID,
 		}
 		uid := actorUserID
 		mID := machineID
-		if err := r.insertInvitationAuditLog(txCtx, now, &uid, "machine.launches_elsewhere", "machine", &mID, map[string]any{
-			"launches_elsewhere": allow,
-		}); err != nil {
+		if err := r.insertInvitationAuditLog(txCtx, now, &uid, "machine.launches_elsewhere", "machine", &mID, launchesElsewhereDetails{LaunchesElsewhere: allow}); err != nil {
 			return fmt.Errorf("audit launch scope of machine %d: %w", machineID, err)
 		}
 		updated = true

@@ -16,18 +16,8 @@
     "connector/internal/pyjson/write.go": 2
   },
   "core_untyped_maps": {
-    "server/internal/adapters/postgres/handoff_context_repo.go": 1,
-    "server/internal/adapters/postgres/orchestration_runtime_delivery.go": 1,
     "server/internal/adapters/postgres/permission_wait_repo.go": 4,
     "server/internal/adapters/postgres/projects_repo_drifts.go": 1,
-    "server/internal/adapters/postgres/session_repo.go": 2,
-    "server/internal/adapters/postgres/tool_account_actions_repo.go": 1,
-    "server/internal/adapters/postgres/ui_availabilities_write_repo.go": 4,
-    "server/internal/adapters/postgres/ui_invitations_repo.go": 3,
-    "server/internal/adapters/postgres/ui_org_admin_repo.go": 6,
-    "server/internal/adapters/postgres/ui_org_members_repo.go": 5,
-    "server/internal/adapters/postgres/worker_repo_cleanup.go": 1,
-    "server/internal/adapters/postgres/worker_repo_sessions.go": 1,
     "server/internal/app/auth/auth_service.go": 1,
     "server/internal/app/orchestration/config_drift.go": 1,
     "server/internal/app/orchestration/free_account_backoff.go": 1,
