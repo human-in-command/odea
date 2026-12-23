@@ -170,6 +170,8 @@ func extractJSONAttachment(w http.ResponseWriter, r *http.Request) (contentapp.U
 // extractRawAttachment streams a raw body upload, used by the contract suite: the
 // body stays bounded by the size ceiling, and an oversized upload surfaces as a 413
 // from the reader.
+//
+//webcontract:raw-body
 func extractRawAttachment(w http.ResponseWriter, r *http.Request, rawCT string) contentapp.UploadAttachmentInput {
 	limited := &maxBytesUploadReader{r: http.MaxBytesReader(w, r.Body, apiv3.AttachmentMaxBytes+1)}
 	name := strings.TrimSpace(r.URL.Query().Get("name"))

@@ -24,15 +24,7 @@ func (h *Handler) handleCreateBlockProposal(w http.ResponseWriter, r *http.Reque
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Operation   string  `json:"operation"`
-		Content     *string `json:"content"`
-		Caption     *string `json:"caption"`
-		Archive     bool    `json:"archive"`
-		Reason      *string `json:"reason"`
-		VersionBase int     `json:"version_base"`
-		Version     int     `json:"version"`
-	}
+	var body proposeBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -166,9 +158,7 @@ func (h *Handler) handleRejectProposal(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Reason *string `json:"reason"`
-	}
+	var body rejectBody
 	if r.Body != nil && r.ContentLength != 0 {
 		if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 			httpx.WriteError(w, r, h.deps.Logger, err)

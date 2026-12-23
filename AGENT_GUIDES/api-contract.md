@@ -9,7 +9,8 @@ The server decides, the screen displays: their contract comes from the Go respon
 - Before changing the type of a value, find every place that reads it: `v, _ := x["key"].(bool)` becomes false without any error when the type changes.
 - A nil pointer stored in an `any` field is written as `null` instead of being absent.
 - A route or payload change updates `server/api/openapi.v3.yaml` in the same change.
-- `server/api/openapi.v3.yaml` keeps hand-written operation summaries, parameters, request bodies,
+- `server/api/openapi.v3.yaml` keeps hand-written operation summaries, parameters, the request
+  bodies not generated yet,
   non-2xx responses, security, and custom `x-*` extensions; its `2xx` response schemas, component
   response schemas, and missing Go routes are generated from Go types by
   `cd server && go run ./cmd/odea-webcontract -openapi api/openapi.v3.yaml -write-openapi` (when adding
@@ -17,6 +18,11 @@ The server decides, the screen displays: their contract comes from the Go respon
   `server/api/openapi.v3.yaml`, then run `-write-openapi`). CI runs
   `cd server && go run ./cmd/odea-webcontract -openapi api/openapi.v3.yaml` and fails when
   `server/api/openapi.v3.yaml` differs from what the Go types produce.
+- The request bodies of the areas listed in `server/internal/webcontract/request_scope.go` are
+  generated too, from the struct each handler decodes: change the struct and its `api` tag
+  (`apiui` where the screen routes differ, words in `request_tags.go`), not the document. A field
+  the document and the server differ on is marked `unread` or `hidden` and listed in
+  `server/internal/webcontract/testdata/request_gaps.txt`, which only gets shorter.
 
 ## Generated Screen Types
 

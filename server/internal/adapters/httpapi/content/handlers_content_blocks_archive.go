@@ -33,9 +33,7 @@ func (h *Handler) handleBlockArchiveToggle(w http.ResponseWriter, r *http.Reques
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Version int `json:"version"`
-	}
+	var body archiveBody
 	if r.Body != nil && r.ContentLength != 0 {
 		_ = httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes)
 	}
