@@ -137,6 +137,7 @@ const MODULES = [
   'documents/all-documents-basics-pure.js',
   'documents/all-documents-batch-pure.js',
   'documents/all-documents-dates-pure.js',
+  'documents/all-documents-events.js',
   'documents/all-documents-groups-pure.js',
   'documents/all-documents-keys-pure.js',
   'documents/all-documents-pure.js',

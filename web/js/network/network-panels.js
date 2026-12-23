@@ -34,8 +34,9 @@ const NS_SVG = 'http://www.w3.org/2000/svg';
 
 // -- shared activity -----------------------------------------------------------------------
 
+/** @import {ActionSession, CockpitState, OverviewSession, OverviewThread, OverviewWindow, PanelsCtx, PulseAgent, PulseLine, PulseSession, StripSheet, UiSession} from '../../../tests/front/types/network-panels.js' */
 /** "Team" (or "1-1") before the subject of a shared thread; null otherwise. */
-function sharingMark(t) {
+function sharingMark(/** @type {OverviewThread} */ t) {
   if (!t.sharing) return null;
   const one = t.sharing.visibility === 'participants';
   return h('span', { class: 'tscope' + (one ? ' cache' : ''), text: one ? '1-1' : tp('threads.tag_team'),
@@ -46,8 +47,8 @@ function sharingMark(t) {
  * "liaison · Essai › Recette": the hover line of a session holding an availability; ''
  * otherwise.
  */
-function liaisonText(s) {
-  return (s.liaisons || []).length ? `\n${tp('net.liaison_prefix', { eq: s.liaisons.map((t) => teamLabel({ team: t })).join(', ') })}` : '';
+function liaisonText(/** @type {OverviewSession} */ s) {
+  return (s.liaisons || []).length ? `\n${tp('net.liaison_prefix', { eq: (s.liaisons || []).map((t) => teamLabel({ team: t })).join(', ') })}` : '';
 }
 
 function layersGlyph() {
@@ -72,9 +73,9 @@ function layersGlyph() {
 
 /**
  * The closed handle of the cockpit: opens it.
- * @param {Record<string, any>} ctx
- * @param {Record<string, any>} cockpitState
- * @param {Record<string, any>} summary
+ * @param {PanelsCtx} ctx
+ * @param {CockpitState} cockpitState
+ * @param {ReturnType<typeof cockpitHandleSummary>} summary
  */
 function dockHandle(ctx, cockpitState, summary) {
   const handle = h('button', {
@@ -101,8 +102,8 @@ function dockHandle(ctx, cockpitState, summary) {
 
 /**
  * The Layers tab: one switch per layer.
- * @param {Record<string, any>} ctx
- * @param {Record<string, boolean>} networkLayers
+ * @param {PanelsCtx} ctx
+ * @param {ReturnType<PanelsCtx['getNetworkLayers']>} networkLayers
  */
 function dockLayersBody(ctx, networkLayers) {
   /** @type {(key: string, label: string, cls?: string) => Element} */
@@ -110,9 +111,9 @@ function dockLayersBody(ctx, networkLayers) {
     const input = h('input', {
       type: 'checkbox',
       class: 'ov-layer-input',
-      onchange: (/** @type {any} */ ev) => ctx.setNetworkLayer(key, ev.target.checked),
+      onchange: (/** @type {Event} */ ev) => ctx.setNetworkLayer(key, /** @type {HTMLInputElement} */ (ev.target).checked),   // its own input
     });
-    input.checked = Boolean(networkLayers[key]);
+    input.checked = Boolean(networkLayers[/** @type {keyof typeof networkLayers} */ (key)]);
     return h('label', { class: 'ov-layer-row' + (cls ? ` ${cls}` : '') },
       h('span', { class: 'ov-layer-lbl', text: label }),
       input,
@@ -128,8 +129,8 @@ function dockLayersBody(ctx, networkLayers) {
 
 /**
  * The Shared threads tab: one row per shared thread, hovering lights it up on the scene.
- * @param {Record<string, any>} ctx
- * @param {Array<Record<string, any>>} sharedThreads
+ * @param {PanelsCtx} ctx
+ * @param {ReturnType<typeof sharedThreadsList>} sharedThreads
  */
 function dockThreadsBody(ctx, sharedThreads) {
   const threadsBody = sharedThreads.length
@@ -154,9 +155,9 @@ function dockThreadsBody(ctx, sharedThreads) {
 
 /**
  * The tab strip of the cockpit.
- * @param {Record<string, any>} ctx
- * @param {Record<string, any>} cockpitState
- * @param {Record<string, any>} summary
+ * @param {PanelsCtx} ctx
+ * @param {CockpitState} cockpitState
+ * @param {ReturnType<typeof cockpitHandleSummary>} summary
  */
 function dockTabs(ctx, cockpitState, summary) {
   /** @type {(id: string, label: string, extras?: Element[]) => Element} */
@@ -188,8 +189,8 @@ function dockTabs(ctx, cockpitState, summary) {
 
 /**
  * The open panel of the cockpit: its close button, its tabs and the body of the current one.
- * @param {Record<string, any>} ctx
- * @param {Record<string, any>} cockpitState
+ * @param {PanelsCtx} ctx
+ * @param {CockpitState} cockpitState
  * @param {Element} tabs
  * @param {Element} threadsBody
  * @param {Element} layersBody
@@ -226,7 +227,7 @@ function dockPanel(ctx, cockpitState, tabs, threadsBody, layersBody) {
  * Right-hand collapsible sharing cockpit (Layers / Shared threads): rendered ONLY when
  * `hasActiveSharing(ov)` is true so solo users keep an uncluttered Network view.
  */
-export function renderSharingDock(ov, ctx) {
+export function renderSharingDock(/** @type {Parameters<typeof sharedThreadsList>[0]} */ ov, /** @type {PanelsCtx} */ ctx) {
   const dock = $('#ov-sharing-dock');
   if (!dock) return;
   if (!hasActiveSharing(ov)) {
@@ -257,12 +258,12 @@ export function renderSharingDock(ov, ctx) {
  * The Sessions panel: a 28 px line per session speaking (or listening) over the period, bar
  * at maximum, silent ones at the bottom without bar. Humans have their own line on top.
  */
-export function renderOvSessions(w, ctx) {
+export function renderOvSessions(/** @type {OverviewWindow} */ w, /** @type {PanelsCtx} */ ctx) {
   clear($('#ov-sess-sub')).append(tp('net.msgs_period_sub', { periode: ctx.periodLabel() }));
   const list = $('#ov-sess-list');
   clear(list);
   const humans = w.humans || [];
-  const { sessions, cachees: hidden } = listedSessions(w, replaySlice(w, replayCut(), now()), ctx.getShowTerminated());
+  const { sessions, cachees: hidden } = /** @type {{sessions: OverviewSession[], cachees: number}} */ (listedSessions(w, /** @type {any} */ (replaySlice(w, replayCut(), now())), ctx.getShowTerminated()));   // `network-ended-pure.js` types neither its answer nor `slice` (`any`: typed from its `null` default)
   const filter = ctx.terminatedFilter(hidden, sessions.some((s) => s.state === 'ended'), 'link ov-ended');
   if (filter) list.appendChild(filter);
   if (!sessions.length && !humans.length) {
@@ -292,11 +293,11 @@ export function renderOvSessions(w, ctx) {
       h('span', { class: 'f', text: nf })));
   }
   for (const s of sessions) {
-    const nf = tn('net.n_threads', s.threads.length);
+    const nf = tn('net.n_threads', (s.threads || []).length);
     list.appendChild(h('div', {
       class: 'ov-srow clic', dataset: { code: s.code },
       onclick: () => ctx.openOvSessionSheet(s.session_id),
-      title: `${formatAgentAddress(s, { shortModel: false }) || sessionAddress(s)} — ${showsHibernatedBadge(s) ? hibernatedBadge(s).tip : SESSION_STATE[sessionState(s)]}` + liaisonText(s) +
+      title: `${formatAgentAddress(s, { shortModel: false }) || sessionAddress(s)} — ${showsHibernatedBadge(s) ? hibernatedBadge(s)?.tip : SESSION_STATE[sessionState(s)]}` + liaisonText(s) +
              (sessionAnswerLine(s.answer) ? `\n${sessionAnswerLine(s.answer)}` : '') +
              (blockedText(s) ? `\n${blockedText(s)}` : '') +
              (textPresence(s) ? `\n${textPresence(s)}` : '') +
@@ -322,7 +323,7 @@ export function renderOvSessions(w, ctx) {
 /**
  * The state diamond of a thread: active, paused, off; dotted if closed.
  */
-export function threadDiamond(t, thr, V = null) {
+export function threadDiamond(/** @type {{state?: string, last_activity_at?: string|null}} */ t, /** @type {Partial<OverviewWindow['thresholds']>|null|undefined} */ thr, /** @type {number|null} */ V = null) {
   let state;
   if (V !== null && V !== undefined) state = livelinessState(V);
   else {
@@ -331,7 +332,7 @@ export function threadDiamond(t, thr, V = null) {
     const age = ageS(t.last_activity_at);
     state = age === null ? 'eteint' : age <= act ? 'actif' : age <= idle ? 'pause' : 'eteint';
   }
-  const LABEL = { actif: tp('net.th_active'), pause: tp('ss.paused'), eteint: tp('net.th_idle') };
+  const LABEL = /** @type {Record<string, string>} */ ({ actif: tp('net.th_active'), pause: tp('ss.paused'), eteint: tp('net.th_idle') });
   const closed = t.state !== 'open';
   return h('span', {
     class: 'dz ' + (state === 'eteint' ? '' : state) + (closed ? ' clos' : ''),
@@ -344,7 +345,7 @@ export function threadDiamond(t, thr, V = null) {
  * The Threads panel: only threads that spoke over the period, two lines per thread; the
  * click shows the sheet there (like a click in the scene).
  */
-export function renderOvThreads(w, ctx) {
+export function renderOvThreads(/** @type {OverviewWindow} */ w, /** @type {PanelsCtx} */ ctx) {
   const panel = $('#ov-threads-panel');
   clear(panel);
   const threadList = w.threads || [];
@@ -372,7 +373,7 @@ export function renderOvThreads(w, ctx) {
   const max = Math.max(1, ...threadList.map((t) => t.messages));
   const thr = w.thresholds || {};
   const byCode = new Map((w.sessions || []).map((x) => [x.code, x]));
-  const sessName = (x) => { const s2 = byCode.get(x.code); return s2 ? doSessionName(s2) : x.code; };
+  const sessName = (/** @type {{code: string}} */ x) => { const s2 = byCode.get(x.code); return s2 ? doSessionName(s2) : x.code; };
   for (const t of threadList) {
     body.appendChild(h('button', {
       class: 'ov-trow', type: 'button', dataset: { id: String(t.id) },
@@ -392,19 +393,19 @@ export function renderOvThreads(w, ctx) {
         h('span', { class: 'vbar' },
           h('i', { style: `width:${Math.round((t.messages / max) * 100)}%` })),
         h('span', { class: 'ov-twho',
-          title: t.sessions.map((x) => `${sessName(x)} · ${tn('net.n_msgs', x.messages)}`)
+          title: (t.sessions || []).map((x) => `${sessName(x)} · ${tn('net.n_msgs', x.messages)}`)
             .concat((t.humans || []).map((x) => `${ctx.humLabel(x)} · ${tn('net.n_msgs', x.messages)}`))
             .concat((t.external || []).map((x) => `${who(x)} · ${tp('net.external')} · ${tn('net.n_msgs', x.messages)}`))
             .join('\n'),
           text: (t.humans || []).map(ctx.humLabel)
-            .concat(t.sessions.map(sessName), (t.external || []).map(who)).join(' · ') }))));
+            .concat((t.sessions || []).map(sessName), (t.external || []).map(who)).join(' · ') }))));
   }
 }
 
 /** The sheet of a thread inside the right drawer. */
-function sheetThread(t, w, ctx) {
+function sheetThread(/** @type {OverviewThread} */ t, /** @type {OverviewWindow} */ w, /** @type {PanelsCtx} */ ctx) {
   const byCode = new Map((w.sessions || []).map((s) => [s.code, s]));
-  const sessName = (code) => {
+  const sessName = (/** @type {string} */ code) => {
     const s = byCode.get(code);
     return s ? doSessionName(s) : code;
   };
@@ -470,30 +471,30 @@ const SOURCE_LAST = {
   get start() { return tp('net.src_started'); },
 };
 
-function sheetSession(s, ctx) {
+function sheetSession(/** @type {OverviewSession} */ s, /** @type {PanelsCtx} */ ctx) {
   const ovSessUi = ctx.getOvSessUi();
   const stripSheet = ctx.getStripSheet();
   const ui = ovSessUi && ovSessUi.id === s.session_id ? ovSessUi : null;
   const state = sessionState(s);
-  const kv = (k, v, cls) => h('div', { class: 'ov-kv' + (cls ? ' ' + cls : '') },
+  const kv = (/** @type {string} */ k, /** @type {unknown} */ v, /** @type {string} */ cls = '') => h('div', { class: 'ov-kv' + (cls ? ' ' + cls : '') },
     h('span', { class: 'k', text: k }), h('span', { class: 'v' }, v));
   const fo = ui ? openThreads(ui) : [];
   const e = ui ? endEffect(ui) : null;
   const after = () => { forgetSessions(); ctx.openOvSessionSheet(s.session_id); };
   const close = () => { ctx.setStripSheet(null); ctx.redrawThreadsPanel(); };
-  const putDown = (el) => { ctx.setStripSheet({ sid: s.session_id, el }); ctx.redrawThreadsPanel(); el.focusGeste(); };
+  const putDown = (/** @type {StripSheet['el']} */ el) => { ctx.setStripSheet({ sid: s.session_id, el }); ctx.redrawThreadsPanel(); el.focusGeste(); };
   const actionView = ui || { id: s.session_id, handle: s.agent_handle, code: s.code, role: s.role };
   const menu = menuButton(doSessionName(s), async () => {
-    let u = ui;
+    let u = /** @type {UiSession|null} */ (ui);
     try { u = (await readSessions()).parId.get(s.session_id) || null; } catch (err) { u = ui; }
     return { titre: tp('ss.menu_open', { nom: doSessionName(s) }), items: sessionItems(u, {
       code: s.code,
       ouvrirFil: () => ctx.oneProposeForOne(s),
       ajouterAFil: u ? () => putDown(threadAAddStrip(u, { fermer: close, apres: after })) : null,
-      renommer: s.code ? () => putDown(renameStrip(u || actionView, { fermer: close, apres: after })) : null,
+      renommer: s.code ? () => putDown(renameStrip(/** @type {ActionSession} */ (u || actionView), { fermer: close, apres: after })) : null,   // reads identity fields only
       relayer: u ? () => putDown(handoffStrip(u, { fermer: close, apres: after })) : null,
       passation: u && (u.handoff || u.relais) ? () => putDown(handoffNoteStrip(u, { fermer: close })) : null,
-      terminer: () => putDown(terminateStrip([u], { fermer: close, apres: after })),
+      terminer: () => putDown(terminateStrip([/** @type {ActionSession} */ (u)], { fermer: close, apres: after })),   // greyed when `u` is null
     }) };
   });
   const body = h('div', { class: 'ov-fbody' },
@@ -502,17 +503,17 @@ function sheetSession(s, ctx) {
       sessionAnswerLine(s.answer) ? h('div', { class: 'vu ss-blocked', text: sessionAnswerLine(s.answer) }) : null)),
     blockedText(s) ? kv(tp('net.kv_delivery'), String(blockedText(s)).replace(/^(livraison |delivery )/i, ''), 'bloque') : null,
     kv(tp('net.kv_host'), formatAgentAddress(s, { includeModel: false, includeId: false }) || [s.machine || '—', toolName(s.agent_type)].filter(Boolean).join(' · ')),
-    (s.liaisons || []).length ? kv(tp('net.kv_liaison'), s.liaisons.map((t) => teamLabel({ team: t })).join(', ')) : null,
+    (s.liaisons || []).length ? kv(tp('net.kv_liaison'), (s.liaisons || []).map((t) => teamLabel({ team: t })).join(', ')) : null,
     (s.model || s.level || (ui && ui.level))
       ? kv(tp('net.kv_model'), modelBadge(s.model, s.effort, { requested_level: s.requested_level, level: s.level || (ui && ui.level) }))
       : (s.session_id ? kv(tp('net.kv_model'), tp('net.unknown')) : null),
     s.handed_off ? kv(tp('net.kv_handoff'), h('span', {
       title: (s.handoff_codes || []).length
-        ? tp('net.prev_sessions_tip', { codes: s.handoff_codes.join(', ') }) : '',
+        ? tp('net.prev_sessions_tip', { codes: (s.handoff_codes || []).join(', ') }) : '',
       text: ctx.relayedText(s) })) : null,
     kv(tp('net.kv_origin'), ui ? (ui.origin && ui.origin.agora ? tp('net.launched_by_agora') : tp('ss.origin_external')) : '…'),
     ui && ui.last_activity && ui.last_activity.at
-      ? kv(SOURCE_LAST[ui.last_activity.source] || tp('net.src_started'), ago(ui.last_activity.at))
+      ? kv(SOURCE_LAST[/** @type {keyof typeof SOURCE_LAST} */ (ui.last_activity.source)] || tp('net.src_started'), ago(ui.last_activity.at))   // unknown: the fallback
       : kv(tp('net.kv_activity'), '…'),
     kv(tp('net.kv_threads'), ui ? (fo.length ? h('span', { class: 'ov-kv-threads' }, fo.map((f) => h('button', {
       class: 'link', type: 'button', text: `#${f.id} ${f.subject}`,
@@ -520,7 +521,7 @@ function sheetSession(s, ctx) {
     kv(tp('net.kv_end'), e ? endText(e) : '…', e ? `fin ${e.mode}` : ''),
     canEndEffect(e) ? h('button', { class: 'btn danger ov-send', type: 'button', text: tp('ss.end_btn'),
       'aria-label': tp('ss.end_aria', { nom: doSessionName(s) }), disabled: !!(stripSheet && stripSheet.sid === s.session_id),
-      onclick: () => putDown(terminateStrip([ui], { fermer: close, apres: after })) }) : null,
+      onclick: () => putDown(terminateStrip([/** @type {ActionSession} */ (ui)], { fermer: close, apres: after })) }) : null,   // shown only with `ui`
     stripSheet && stripSheet.sid === s.session_id ? stripSheet.el : null);
   return h('div', { class: 'ov-sheet ov-ssheet', dataset: { sid: String(s.session_id) } },
     h('div', { class: 'ov-fhead' },
@@ -538,7 +539,7 @@ function sheetSession(s, ctx) {
 
 // -- the sessions drawer (the watch table, over the column) --------------------------------
 
-export async function loadSessionsPane(notePulseClock) {
+export async function loadSessionsPane(/** @type {typeof import('../shell/state.js').notePulseClock} */ notePulseClock) {
   const body = $('#net-sessions-body');
   let pulse;
   try {
@@ -548,7 +549,7 @@ export async function loadSessionsPane(notePulseClock) {
     return;
   }
   notePulseClock(pulse.page);
-  const rawLines = [];
+  const rawLines = /** @type {PulseLine[]} */ ([]);
   for (const a of pulse.items) for (const s of a.sessions) rawLines.push({ a, s });
   clear(body);
   body.appendChild(h('p', { class: 'faint',
@@ -556,12 +557,12 @@ export async function loadSessionsPane(notePulseClock) {
   body.appendChild(presenceTable(rawLines, pulse.complete));
 }
 
-function presenceTable(lines, complete) {
+function presenceTable(/** @type {PulseLine[]} */ lines, /** @type {boolean} */ complete) {
   if (!lines.length) {
     return h('div', { class: 'empty',
       text: tp('net.no_sessions_yet') });
   }
-  const stateRank = (s) => (showsHibernatedBadge(s) ? 1.5 : ORDER_STATE[sessionState(s)]);
+  const stateRank = (/** @type {PulseSession} */ s) => (showsHibernatedBadge(s) ? 1.5 : ORDER_STATE[sessionState(s)]);
   const rowList = lines.slice()
     .sort((x, y) => (stateRank(x.s) - stateRank(y.s)) ||
                     (lifeAgeS(x.s) - lifeAgeS(y.s)));
@@ -574,7 +575,7 @@ function presenceTable(lines, complete) {
       h('tbody', null, rowList.map(({ a, s }) => presenceRow(a, s)))));
 }
 
-function presenceRow(a, s) {
+function presenceRow(/** @type {PulseAgent} */ a, /** @type {PulseSession} */ s) {
   const hib = showsHibernatedBadge(s) ? hibernatedBadge(s) : null;
   const answer = sessionAnswerLine(s.answer);
   const view = hib ? null : agoView(s);

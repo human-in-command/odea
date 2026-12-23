@@ -10,6 +10,10 @@
  * the clock and time in its label, its line in the hover tooltip, and the boosted
  * placement of that label when labels are de-overlapped. Null when the thread has none, or
  * its time is unset.
+ *
+ * @template {{at?: string|null}} W
+ * @param {{state?: string, next_wakeup?: W|null}|null|undefined} t a thread
+ * @returns {W|null}
  */
 export function armedWakeup(t) {
   const pr = t && t.next_wakeup;
@@ -105,6 +109,8 @@ export function labelRankG5({ guard = false, leads = false, working = false, act
  * Labels always shown on a long period: humans, what lives (`vivant`), and the `max` largest
  * (`poids`); others on hover. `noeuds`: `[{id, humain, vivant, poids}]`. Returns a Set of
  * ids.
+ *
+ * @param {{id: string, humain?: unknown, vivant?: unknown, poids?: number}[]} nodeList
  */
 export function permanentTags(nodeList, max = 25) {
   const out = new Set();
@@ -119,6 +125,7 @@ export function permanentTags(nodeList, max = 25) {
 
 /**
  * The name of a repository above its envelope: on a long period, only from 3 nodes.
+ * @param {number} nodeCount @param {boolean} long
  */
 export function visibleRepoName(nodeCount, long) {
   return !long || nodeCount >= 3;

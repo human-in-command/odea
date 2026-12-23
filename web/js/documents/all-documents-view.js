@@ -8,6 +8,47 @@
 
 import { memoryOf, rememberedView } from './all-documents-pure.js';
 
+/**
+ * @typedef {import('./all-documents-basics-pure.js').DocItem} DocItem
+ * @typedef {import('./all-documents-basics-pure.js').ViewInput} ViewInput
+ * @typedef {ReturnType<typeof import('./all-documents-pure.js').line>} LineView
+ * @typedef {{ items?: DocItem[] | null, has_more?: boolean, next_cursor?: unknown, counts?: Record<string, unknown> | null }} Page
+ * @typedef {{ cle: string, cibles: DocItem[] }} Confirmation
+ * @typedef {{ texte: string, annuler?: (() => void) | null, erreur?: boolean }} Banner
+ * @typedef {{ lire: (chemin: string, opts?: unknown) => Promise<Page>, envoyer: (chemin: string, corps: unknown) => Promise<{ unknown?: unknown[] } | null | undefined>, surComptes?: (counts: Record<string, unknown>) => void, maintenant?: () => Date }} MountOptions
+ * @typedef {{ r: HTMLElement, id: number, x: number, y: number, dx: number, dy: number, long: boolean, minute?: ReturnType<typeof setTimeout> }} Finger
+ * @typedef {object} View
+ * @property {Element} root
+ * @property {MountOptions['lire']} read
+ * @property {MountOptions['envoyer']} send
+ * @property {MountOptions['surComptes']} onAccounts
+ * @property {() => Date} clock
+ * @property {ReturnType<typeof import('./all-documents-basics-pure.js').viewState>} e
+ * @property {DocItem[]} items
+ * @property {Record<string, unknown> | null} accounts
+ * @property {boolean} loadValue
+ * @property {boolean} error
+ * @property {number} generation
+ * @property {Set<unknown>} checkedList
+ * @property {Set<unknown>} leaving
+ * @property {Set<string>} expandedSeries
+ * @property {number | null} cursor
+ * @property {number | null} anchor
+ * @property {Confirmation | null} confirmation
+ * @property {Banner | null} banner
+ * @property {ReturnType<typeof setTimeout> | null} bannerMinute
+ * @property {Map<unknown, { sig: string, node: HTMLElement }>} lines
+ * @property {HTMLElement} column
+ * @property {HTMLElement} head
+ * @property {HTMLElement} chips
+ * @property {ReturnType<typeof import('../core/filter-bar.js').createFilterBar>} bar
+ * @property {HTMLElement} sortEl
+ * @property {HTMLElement} batch
+ * @property {HTMLElement} body
+ * @property {HTMLElement} toast
+ * @property {Finger | null} finger
+ */
+
 const MEMORY_KEY = 'odea.documents.vue';
 
 /**

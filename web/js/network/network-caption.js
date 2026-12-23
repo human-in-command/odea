@@ -10,20 +10,40 @@ import { $, api, appendAll, clear, h } from '../core/core.js';
 import { LIVELINESS, tierAge } from './network-pure.js';
 import { SLOT_COLORS, repoColor, repoSlot } from './network-palette.js';
 import { freeColor, repoBase } from '../core/tints-pure.js';
-import { graph } from './network-graph.js';
+import { graph as sharedGraph } from './network-graph.js';
 import { rendered } from './network-renders.js';
 import { hasActiveSharing } from '../threads/share-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
 
+/** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewSession} OverviewSession */
+/** @typedef {{slot: number, hex: ReturnType<typeof freeColor>}} RepoColor */
+/**
+ * What the legend reads and writes in `graph`. The elements are set together by
+ * `network-toolbar.js`, before `legendAct` is tested.
+ * @typedef {{dernierOv: import('../../../tests/front/types/api.generated.js').UiOverviewResponse|null,
+ *   dernieresSessions?: OverviewSession[],
+ *   thr: Partial<import('../../../tests/front/types/api.generated.js').UiOverviewThresholds>|null,
+ *   legendAct: HTMLElement, legendPause: HTMLElement, legendDepots?: HTMLElement,
+ *   legendChoix?: string|null, legendChoixEl: HTMLElement, legendDepotsSig?: string,
+ *   legendEquipe?: HTMLElement, legendForest?: HTMLElement}} CaptionGraph
+ */
+
+// `network-graph.js` does not declare what the legend adds to the scene state
+// (through `unknown`: its own fields start at `null`)
+const graph = /** @type {CaptionGraph} */ (/** @type {unknown} */ (sharedGraph));
+
 /**
  * Recenters the legend: the real thresholds of window.thresholds, and the dots of
  * repositories present in the period.
+ *
+ * @param {OverviewSession[]} [sessions]
+ * @param {Parameters<typeof hasActiveSharing>[0]} [ov]
  */
 export function updateCaption(sessions, ov = graph.dernierOv) {
   if (!graph.legendAct) return;
   if (sessions) graph.dernieresSessions = sessions;
   const thr = graph.thr || {};
-  const fmt = (m) => (m != null && m >= 60 && m % 60 === 0)
+  const fmt = (/** @type {number|null|undefined} */ m) => (m != null && m >= 60 && m % 60 === 0)
     ? `≤ ${m / 60} h` : `≤ ${m != null ? m : '?'} min`;
   // the age at which recency alone passes each liveliness threshold.
   const act = thr.thread_active_min != null ? thr.thread_active_min : 10;
@@ -32,7 +52,7 @@ export function updateCaption(sessions, ov = graph.dernierOv) {
   graph.legendPause.textContent = fmt(Math.round(tierAge(LIVELINESS.pause, act, idle)));
   updateCaptionRepos(sessions || []);
   if (graph.legendEquipe) graph.legendEquipe.hidden = !hasActiveSharing(ov);
-  const forestLine = /** @type {any} */ (graph).legendForest;
+  const forestLine = graph.legendForest;
   if (forestLine) forestLine.hidden = !rendered().forest;
 }
 
@@ -41,8 +61,9 @@ export function updateCaption(sessions, ov = graph.dernierOv) {
  * opens (or closes) the choice of its color, under the line (before, a click moved to the
  * next palette slot).
  */
-function updateCaptionRepos(sessions) {
+function updateCaptionRepos(/** @type {OverviewSession[]} */ sessions) {
   if (!graph.legendDepots) return;
+  /** @type {Map<string, RepoColor>} */
   const byRepo = new Map();
   for (const s of sessions) {
     if (!s.repo || byRepo.has(s.repo)) continue;
@@ -51,15 +72,16 @@ function updateCaptionRepos(sessions) {
   const repos = [...byRepo.keys()].sort();
   if (graph.legendChoix && !byRepo.has(graph.legendChoix)) graph.legendChoix = null;
   const sig = [graph.legendChoix || '',
-    ...repos.map((r) => `${r}:${byRepo.get(r).slot}:${byRepo.get(r).hex}`)].join('|');
+    ...repos.map((r) => `${r}:${byRepo.get(r)?.slot}:${byRepo.get(r)?.hex}`)].join('|');
   if (sig === graph.legendDepotsSig) return;
   graph.legendDepotsSig = sig;
-  const toggle = (repo) => {
+  const toggle = (/** @type {string} */ repo) => {
     graph.legendChoix = graph.legendChoix === repo ? null : repo;
     updateCaptionRepos(graph.dernieresSessions || []);
   };
   appendAll(clear(graph.legendDepots), repos.map((repo) => {
-    const { slot, hex } = byRepo.get(repo);
+    // `repos` are the keys of the map
+    const { slot, hex } = /** @type {RepoColor} */ (byRepo.get(repo));
     const b = h('button', { class: 'lg-repo', type: 'button', title: tp('net.repo_color_tip', { repo }),
       'aria-expanded': graph.legendChoix === repo ? 'true' : 'false' },
       h('span', { class: 'lg-dot', 'aria-hidden': 'true', style: `background:${repoColor(slot, hex)}` }),
@@ -72,7 +94,8 @@ function updateCaptionRepos(sessions) {
   clear(el);
   if (graph.legendChoix) {
     el.setAttribute('aria-label', tp('net.repo_color_aria', { repo: graph.legendChoix }));
-    appendAll(el, colorChoice(graph.legendChoix, byRepo.get(graph.legendChoix), toggle));
+    // the choice is dropped above when its repository has left the map
+    appendAll(el, colorChoice(graph.legendChoix, /** @type {RepoColor} */ (byRepo.get(graph.legendChoix)), toggle));
   }
 }
 
@@ -81,14 +104,19 @@ function updateCaptionRepos(sessions) {
  * color picker. A slot sets `slot` (and erases the free color: back to the palette),
  * "other…" sets `color`: the interface route; the view rereads through the action signal
  * and repaints everything. The choice closes once set.
+ *
+ * @param {string} repo @param {RepoColor} current @param {(repo: string) => void} toggle
  */
 function colorChoice(repo, { slot, hex }, toggle) {
   const n = SLOT_COLORS.length;
-  const putDown = async (body, b) => {
+  const putDown = async (/** @type {{slot?: number, color?: string}} */ body, /** @type {HTMLButtonElement} */ b) => {
     try {
-      await api('PUT', '/api/v3/ui/network/color', { repo, ...body });
+      /** @type {import('../../../tests/front/types/api.generated.js').Reply<'PUT /api/v3/ui/network/color'>} */
+      const _saved = await api('PUT', '/api/v3/ui/network/color', { repo, ...body });
       toggle(repo);
-    } catch (e) {
+    } catch (err) {
+      // `api` throws its own error type, which carries the status and the server body
+      const e = /** @type {{status?: number, body?: {why?: string}, message?: string}} */ (err);
       if (e.status === 401) return;   // the code screen is already there
       const title = b.title;
       b.classList.add('err');
