@@ -101,7 +101,7 @@ export function followIslands(cam, hPx, wL) {
   });
   // the tab of the sharing panel lies over the scene: no name goes under it
   const frame = sceneGraph().host?.getBoundingClientRect();
-  const dock = document.querySelector('#view-reseau .ov-share-card');
+  const dock = document.querySelector('#view-reseau .ov-sharing-dock');
   let rightEdge = wL;
   if (frame && dock && !dock.closest('[hidden]')) {
     const r = dock.getBoundingClientRect();
