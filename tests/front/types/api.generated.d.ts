@@ -8743,6 +8743,60 @@ export interface UiForYouHandoffJSON {
   trigger_kind: Apiv3HandoffTrigger;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/ui.ForYouHistoryAutoJSON */
+export interface UiForYouHistoryAutoJSON {
+  corrected_at?: string;
+  correction?: string;
+  option?: number;
+  sent_at?: string;
+  status: Apiv3AutoAnswerStatus;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.ForYouHistoryItemJSON */
+export interface UiForYouHistoryItemJSON {
+  auto_departs_at?: string;
+  all_spaces: boolean;
+  spaces: string[] | null;
+  author_agent_type?: string;
+  author_external?: boolean;
+  author_handle: string;
+  author_owner_display_name?: string;
+  author_public_name_source?: string;
+  author_ref?: string;
+  author_repo: string | null;
+  author_session_code: string | null;
+  author_session_role: string | null;
+  confidences?: number[];
+  content: string;
+  created_at: string;
+  late: string | null;
+  message_id: number;
+  options: Untyped;
+  project_name?: string;
+  recommended: number | null;
+  remind_back?: boolean;
+  request_id: number;
+  stakes?: Apiv3CardStakes;
+  summary: string;
+  thread_id: number;
+  thread_subject: string;
+  answer_options?: number[];
+  answer_text?: string;
+  answered_at?: string;
+  answered_by_name?: string;
+  auto?: UiForYouHistoryAutoJSON;
+  waiting: boolean;
+  withdrawn_at?: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.ForYouHistoryPayloadJSON */
+export interface UiForYouHistoryPayloadJSON {
+  items: UiForYouHistoryItemJSON[] | null;
+  next_cursor: string | null;
+  previous_cursor: string | null;
+  refs?: Apiv3TextRefsResponse;
+}
+
 /** Go: odea/server/internal/adapters/httpapi/ui.ForYouJoinRequestJSON */
 export interface UiForYouJoinRequestJSON {
   all_spaces: boolean;
@@ -10570,6 +10624,7 @@ export interface Routes {
   'GET /api/v3/ui/documents': UiDeckInboxPageJSON;
   'GET /api/v3/ui/documents/{document_id}': UiDocumentDetailResponse;
   'GET /api/v3/ui/for-you': UiForYouPayloadJSON;
+  'GET /api/v3/ui/for-you/history': UiForYouHistoryPayloadJSON;
   'GET /api/v3/ui/forge-aliases': UiForgeAliasesResponse;
   'GET /api/v3/ui/handoffs': OrchestrationListUIHandoffsResponseJSON;
   'GET /api/v3/ui/handoffs/{handoff_id}/handoff-note': UiHandoffNoteResponse;
