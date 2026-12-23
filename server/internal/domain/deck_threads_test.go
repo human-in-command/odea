@@ -600,10 +600,10 @@ func TestDeckOutsideThreadRefusal(t *testing.T) {
 		status  int
 		command string
 	}{
-		"attach into a closed thread": {CanAttachDeck(attach), 403, "`odea join 20 "},
+		"attach into a closed thread":           {CanAttachDeck(attach), 403, "`odea join 20 "},
 		"attach into a thread for participants": {CanAttachDeck(restricted), 404, ""},
-		"attach from the origin":      {CanAttachDeck(fromOrigin), 403, "`odea join 10 "},
-		"detach":                      {CanDetachDeck(detach), 403, "`odea join 20 "},
+		"attach from the origin":                {CanAttachDeck(fromOrigin), 403, "`odea join 10 "},
+		"detach":                                {CanDetachDeck(detach), 403, "`odea join 20 "},
 		"detach from a thread for participants": {CanDetachDeck(restrictedDetach), 404, ""},
 	} {
 		if tc.got == nil || tc.got.HTTPStatus() != tc.status || !strings.Contains(tc.got.WhatToDo, tc.command) {
