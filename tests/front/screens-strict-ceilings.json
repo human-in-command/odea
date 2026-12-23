@@ -1,7 +1,6 @@
 {
   "decks/decks-proposals-pure.js": 39,
-  "documents/all-documents-groups-pure.js": 99,
-  "documents/all-documents.js": 76,
+  "documents/all-documents.js": 73,
   "documents/document-card.js": 17,
   "documents/documents-pure.js": 167,
   "documents/documents-remarks.js": 19,
