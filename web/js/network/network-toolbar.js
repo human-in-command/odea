@@ -17,6 +17,7 @@ import { themeGroup } from '../shell/theme.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { t as tr } from '../i18n/i18n.js';
 import { updateCaption } from './network-caption.js';
+import { columnLegendKey, threadsLegendKey } from './network-legend-pure.js';
 
 /** Build the controls over the scene; `applyRendered(name)` switches the rendering. */
 export function buildToolbar(applyRendered) {
@@ -27,9 +28,18 @@ export function buildToolbar(applyRendered) {
   graph.labelLayer = h('div', { class: 'glabels', 'aria-hidden': 'true' });
   $('#graph-wrap').insertBefore(graph.labelLayer, $('#graph-wrap').firstChild);
 
-  const columnText = () => tp(rendered().city ? 'net.lg_col_work'
-    : rendered().g5 ? 'net.lg_col_ctx' : 'net.lg_size_msgs');
-  const columnCaption = h('span', { text: columnText() });
+  // The two legend lines that depend on the rendering: set here and at each switch of it, so
+  // that the legend reads the rendering in use (the legend is built once).
+  const columnCaption = h('span');
+  const threadsCaption = h('span');
+  const threadsLine = h('div', { class: 'lg-l' }, threadsCaption);
+  const refreshLegendTexts = () => {
+    columnCaption.textContent = tp(columnLegendKey(rendered()));
+    const textKey = threadsLegendKey(rendered());
+    threadsCaption.textContent = textKey ? tp(textKey) : '';
+    threadsLine.hidden = !textKey;
+  };
+  refreshLegendTexts();
   // The buttons, small and sober, in the corner of the panel.
   const tools = h('div', { class: 'graph-tools' });
   const frameViewB = h('button', { class: 'gtool', type: 'button', text: tr('net.reframe'),
@@ -43,7 +53,7 @@ export function buildToolbar(applyRendered) {
   renderedSel.value = renderedName();
   renderedSel.addEventListener('change', () => {
     applyRendered(renderedSel.value);
-    columnCaption.textContent = columnText();
+    refreshLegendTexts();
   });
   // the graph alone: the full legend folds behind this button, a "?" icon (the heat ramp is
   // only in it); odea.css masks both below 900 px, where shapes read on hover.
@@ -84,6 +94,17 @@ export function buildToolbar(applyRendered) {
   $('#graph-wrap').appendChild(graph.filterBar.el);
   $('#graph-wrap').appendChild(graph.styleEl);
 
+  buildLegend(columnCaption, threadsLine);
+  updateCaption();
+}
+
+/**
+ * The legend box, opened by the "?" button. `columnCaption` and `threadsLine` change with the
+ * rendering.
+ * @param {HTMLElement} columnCaption the column line text
+ * @param {HTMLElement} threadsLine the thread line
+ */
+function buildLegend(columnCaption, threadsLine) {
   // The legend: sober, short lines, opened by the "Legend" button. Two encodings say
   // everything: color = repository (the dots of present repositories, followed at each
   // refresh by updateCaption; a click opens the choice of its color: palette slots then
@@ -117,8 +138,8 @@ export function buildToolbar(applyRendered) {
       h('span', { text: tp('net.lg_liveliness') })),
     h('div', { class: 'lg-l' },
       h('span', { text: tp('net.lg_dashed') })),
-    rendered().g5 ? h('div', { class: 'lg-l' },
-      h('span', { text: tp('net.lg_g5') })) : null,
+    // the threads: their text follows the rendering (`refreshLegendTexts`)
+    threadsLine,
     /** @type {any} */ (graph).legendForest = h('div', { class: 'lg-l', hidden: true },
       h('span', { text: tp('net.lg_forest') })),
     h('div', { class: 'lg-l' },
@@ -129,5 +150,4 @@ export function buildToolbar(applyRendered) {
     graph.legendEquipe = h('div', { class: 'lg-l', hidden: true },
       h('span', { text: tp('net.lg_team') })));
   graph.legendEl = $('#graph-wrap').appendChild(graph.legendEl);
-  updateCaption();
 }
