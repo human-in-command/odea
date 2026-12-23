@@ -14,6 +14,7 @@ import { tn, tp } from '../i18n/i18n-pure.js';
 import { blockLineDiff, versionsPath, proposalsLabel, versionLine, openOnesOf, recentVersions, responseVersions, versionHasAttachment } from './decks-pure.js';
 import { blockCommentButtonState, readingMarkers, readOffset } from './decks-pure.js';
 import { ic, windowName, nameIt } from './decks-screen-shared.js';
+import { tableGroups, tableSegments } from './decks-table-pure.js';
 /** @typedef {import('../attachments/attachments-types-pure.js').Attachment} Attachment */
 // A deck file is read as an attachment by the shared renderers: its id is a string until it is saved,
 // and its name, type and size are optional (DeckFile, decks-attachments-pure.js). The casts below only
@@ -30,13 +31,13 @@ import { ic, windowName, nameIt } from './decks-screen-shared.js';
 
 /**
  * What `createDeckCardHead` receives, and what its functions share.
- * @typedef {Pick<DeckDeps, 'boardCols' | 'center' | 'state' | 'words' | 'isNatureReading' | 'seg' | 'banner' | 'draftBanner' | 'laidOut' | 'card' | 'renderBlockModal' | 'readOnlyReasonFor' | 'brs' | 'openBlockModal' | 'focusInput' | 'renderedText' | 'draw' | 'openSheet' | 'renders' | 'tid' | 'canFile' | 'canCorrect' | 'correctDialog' | 'moveDialog' | 'propositionDialog' | 'block' | 'openWindow' | 'closeWindow' | 'canWrite' | 'panelOf' | 'decide' | 'sendRemark'>} DeckCardHeadArgs
+ * @typedef {Pick<DeckDeps, 'boardCols' | 'center' | 'state' | 'words' | 'isNatureReading' | 'seg' | 'banner' | 'draftBanner' | 'laidOut' | 'card' | 'renderBlockModal' | 'readOnlyReasonFor' | 'brs' | 'openBlockModal' | 'focusInput' | 'renderedText' | 'draw' | 'openSheet' | 'renders' | 'tid' | 'canFile' | 'canCorrect' | 'correctDialog' | 'moveDialog' | 'propositionDialog' | 'block' | 'openWindow' | 'closeWindow' | 'canWrite' | 'panelOf' | 'decide' | 'sendRemark' | 'drawTable'>} DeckCardHeadArgs
  * @typedef {DeckCardHeadArgs & Pick<DeckDeps, 'drawCenter' | 'header' | 'chooseHeader' | 'sectionAttachment' | 'sectionBody' | 'blockActions' | 'propositionsMark' | 'previousVerdictAndDiff' | 'versionsButton' | 'historyDialog' | 'videoWorkshop'> & { blockMenuButton: (...args: Parameters<((a0: DeckBlock) => void)>) => ReturnType<typeof blockMenuButtonOf> }} DeckCardHeadCtx
  */
 
 // The scroll of a zone stays on what is read through a rendering: its markers (blocks,
 // highlighted passages, text elements) are measured before, and put back after.
-const MARKERS_SEL = '.trv-bl[data-bloc], .trv-card[data-bloc], .trv-part[data-bloc], mark.trv-pas[data-p], '
+const MARKERS_SEL = '.trv-bl[data-bloc], .trv-card[data-bloc], .trv-part[data-bloc], .trv-trow[data-bloc], mark.trv-pas[data-p], '
   + '.doc-body p, .doc-body li, .doc-body h1, .doc-body h2, .doc-body h3, .doc-body h4, .doc-body pre, .doc-body blockquote, .doc-body table, .doc-body img';
 /** @param {HTMLElement} el */
 function markerKey(el) {
@@ -69,11 +70,43 @@ function keepReading(zone) {
 }
 
 /**
+ * The blocks of a section as cards: tiles when several columns hold images, rows otherwise.
+ * @param {DeckCardHeadCtx} ctx
+ * @param {HTMLElement} sec
+ * @param {DeckBlock[]} blocks
+ * @param {number} cols
+ * @param {boolean} arranged the author placed the panels
+ */
+function appendCards(ctx, sec, blocks, cols, arranged) {
+  const { state, card, header } = ctx;
+  const isImageBlock = (/** @type {DeckBlock} */ b) => !!(b && b.type === 'attachment' && b.attachment && classifyDeckAttachment(b.attachment) === 'image');
+  if (cols > 1 && blocks.some(isImageBlock)) {
+    sec.appendChild(h('div', { class: `trv-tiles cols-${cols} size-${state.imgSize}` },
+      blocks.map((b) => {
+        if (isSection(b)) {
+          const hdr = header(b);
+          hdr.classList.add('trv-card-full');
+          return hdr;
+        }
+        const img = isImageBlock(b);
+        const c = card(b, img);
+        if (!img) c.classList.add('trv-card-full');
+        return c;
+      })));
+    return;
+  }
+  for (const r of arranged ? laidOutRows(blocks, state.blocks) : rowList(blocks, 1)) {
+    sec.appendChild(h('div', { class: `trv-row${r.length > 1 ? ` side n${Math.min(r.length, 3)}` : ''}` },
+      r.map((b) => (isSection(b) ? header(b) : card(b, r.length > 1)))));
+  }
+}
+
+/**
  * @param {DeckCardHeadCtx} ctx
  * @param {DeckView} v
  */
 function drawCenterOf(ctx, v) {
-  const { boardCols, center, state, words, isNatureReading, seg, banner, draftBanner, laidOut, card, renderBlockModal, header } = ctx;
+  const { boardCols, center, state, words, isNatureReading, seg, banner, draftBanner, laidOut, renderBlockModal, header } = ctx;
   const cols = boardCols();
   const putBack = keepReading(center);
   clear(center);
@@ -89,31 +122,15 @@ function drawCenterOf(ctx, v) {
   // a row of panels anywhere widens every chapter: their edges stay in line
   const rowsOf = new Map(laidOut() ? v.sections.map((s) => [s, laidOutRows(s.blocks, state.blocks)]) : []);
   const wide = [...rowsOf.values()].flat().some((r) => r.length > 1) ? 2 : cols;
+  // panels sharing their choices are one table (desktop list only)
+  const groups = isNatureReading() ? new Map() : tableGroups(state.blocks);
   for (const s of v.sections) {
-    const placed = rowsOf.get(s);
     const sec = h('section', { class: `trv-section${s.head && isSection(s.head) ? ' section' : ''}${wide > 1 ? ` cols-${wide}` : ''}` });
     if (s.head) sec.appendChild(header(s.head, s));
-    const isImageBlock = (/** @type {DeckBlock} */ b) => !!(b && b.type === 'attachment' && b.attachment && classifyDeckAttachment(b.attachment) === 'image');
-    const hasImages = (s.blocks || []).some(isImageBlock);
-    if (cols > 1 && hasImages) {
-      const tiles = h('div', { class: `trv-tiles cols-${cols} size-${state.imgSize}` },
-        (s.blocks || []).map((b) => {
-          if (isSection(b)) {
-            const hdr = header(b);
-            hdr.classList.add('trv-card-full');
-            return hdr;
-          }
-          const img = isImageBlock(b);
-          const c = card(b, img);
-          if (!img) c.classList.add('trv-card-full');
-          return c;
-        }));
-      sec.appendChild(tiles);
-    } else {
-      for (const r of placed || rowList(s.blocks, 1)) {
-        sec.appendChild(h('div', { class: `trv-row${r.length > 1 ? ` side n${Math.min(r.length, 3)}` : ''}` },
-          r.map((b) => (isSection(b) ? header(b) : card(b, r.length > 1)))));
-      }
+    for (const part of tableSegments(s.blocks, groups)) {
+      const { group } = part;
+      if (group) sec.appendChild(ctx.drawTable(part.blocks, state.blocks.filter((b) => group.ids.includes(b.id)), group));
+      else appendCards(ctx, sec, part.blocks, cols, !!rowsOf.get(s));
     }
     center.appendChild(sec);
   }
@@ -414,10 +431,10 @@ function videoWorkshopOf(ctx, b) {
  * @param {DeckCardHeadArgs} deps
  */
 export function createDeckCardHead({
-  boardCols, center, state, words, isNatureReading, seg, banner, draftBanner, laidOut, card, renderBlockModal, readOnlyReasonFor, brs, openBlockModal, focusInput, renderedText, draw, openSheet, renders, tid, canFile, canCorrect, correctDialog, moveDialog, propositionDialog, block, openWindow, closeWindow, canWrite, panelOf, decide, sendRemark,
+  boardCols, center, state, words, isNatureReading, seg, banner, draftBanner, laidOut, card, renderBlockModal, readOnlyReasonFor, brs, openBlockModal, focusInput, renderedText, draw, openSheet, renders, tid, canFile, canCorrect, correctDialog, moveDialog, propositionDialog, block, openWindow, closeWindow, canWrite, panelOf, decide, sendRemark, drawTable,
 }) {
   // the methods join just below
-  const ctx = /** @type {DeckCardHeadCtx} */ ({ boardCols, center, state, words, isNatureReading, seg, banner, draftBanner, laidOut, card, renderBlockModal, readOnlyReasonFor, brs, openBlockModal, focusInput, renderedText, draw, openSheet, renders, tid, canFile, canCorrect, correctDialog, moveDialog, propositionDialog, block, openWindow, closeWindow, canWrite, panelOf, decide, sendRemark });
+  const ctx = /** @type {DeckCardHeadCtx} */ ({ boardCols, center, state, words, isNatureReading, seg, banner, draftBanner, laidOut, card, renderBlockModal, readOnlyReasonFor, brs, openBlockModal, focusInput, renderedText, draw, openSheet, renders, tid, canFile, canCorrect, correctDialog, moveDialog, propositionDialog, block, openWindow, closeWindow, canWrite, panelOf, decide, sendRemark, drawTable });
   /** @type {DeckDeps['drawCenter']} */
   const drawCenter = (v) => drawCenterOf(ctx, v);
   /** @type {DeckDeps['header']} */

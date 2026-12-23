@@ -164,6 +164,7 @@ import { drafts, isSection, isLiveSection, isUntitledDiagram, headerTitle, readi
  * @property {(sel: PassageSelection | null) => void} commentPassage
  * @property {() => void} sectionDialog
  * @property {(id: number, anchor: Anchor | null, text: string, opts?: { auto_resume?: boolean }) => Promise<unknown>} sendRemark
+ * @property {(rows: import('./decks-blocks-pure.js').DeckBlock[], all: import('./decks-blocks-pure.js').DeckBlock[], group: import('./decks-table-pure.js').TableGroup) => Node} drawTable
  * @property {() => void} setBanner
  * @property {(id: number) => void} setCurrent
  * @property {(sel: PassageSelection | null) => void} showBar
