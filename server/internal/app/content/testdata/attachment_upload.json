@@ -1,0 +1,247 @@
+[
+  {
+    "Case": "no object store",
+    "Outcome": [
+      "error object store is not configured"
+    ],
+    "Calls": null
+  },
+  {
+    "Case": "closed thread before content",
+    "Outcome": [
+      "status 409 code thread_closed",
+      "why Thread is closed.",
+      "what Reopen the thread first.",
+      "kind conflict fields []"
+    ],
+    "Calls": [
+      "GetThreadSummary 10",
+      "IsUserThreadMember"
+    ]
+  },
+  {
+    "Case": "declared too large before reading",
+    "Outcome": [
+      "status 413 code attachment_too_large",
+      "why Attachment exceeds the 100 MiB size limit.",
+      "what Reduce the file size below 100 MiB and retry.",
+      "kind \u003cnil\u003e fields []"
+    ],
+    "Calls": [
+      "GetThreadSummary 10",
+      "IsUserThreadMember",
+      "EnsureHumanAgent"
+    ]
+  },
+  {
+    "Case": "header read fails",
+    "Outcome": [
+      "error read attachment header: boom"
+    ],
+    "Calls": [
+      "GetThreadSummary 10",
+      "IsUserThreadMember",
+      "EnsureHumanAgent"
+    ]
+  },
+  {
+    "Case": "empty before name",
+    "Outcome": [
+      "status 422 code empty_attachment",
+      "why Attachment body cannot be empty.",
+      "what Provide non-empty file content.",
+      "kind invalid input fields []"
+    ],
+    "Calls": [
+      "GetThreadSummary 10",
+      "IsUserThreadMember",
+      "EnsureHumanAgent"
+    ]
+  },
+  {
+    "Case": "empty stream",
+    "Outcome": [
+      "status 422 code empty_attachment",
+      "why Attachment body cannot be empty.",
+      "what Provide non-empty file content.",
+      "kind invalid input fields []"
+    ],
+    "Calls": [
+      "GetThreadSummary 10",
+      "IsUserThreadMember",
+      "EnsureHumanAgent"
+    ]
+  },
+  {
+    "Case": "bad name",
+    "Outcome": [
+      "status 422 code invalid_field",
+      "why Attachment filename is required.",
+      "what Provide a valid filename via ?name= or multipart form metadata.",
+      "kind invalid input fields [{name must be between 1 and 120 characters}]"
+    ],
+    "Calls": [
+      "GetThreadSummary 10",
+      "IsUserThreadMember",
+      "EnsureHumanAgent"
+    ]
+  },
+  {
+    "Case": "buffered",
+    "Outcome": [
+      "ok id=50 name=Note.TXT size=5"
+    ],
+    "Calls": [
+      "GetThreadSummary 10",
+      "IsUserThreadMember",
+      "EnsureHumanAgent",
+      "Put threads/10/\u003crandom\u003e.txt type=text/plain declared=5 read=5 sha=2cf24dba",
+      "tx.begin",
+      "AppendThreadMessage thread=10 kind=message author=4 session=false \"1 attachment: Note.TXT (5 B, text/plain)\"",
+      "CreateAttachment thread=10 msg=90 name=Note.TXT type=text/plain size=5 sha=2cf24dba key=threads/10/\u003crandom\u003e.txt by=4",
+      "tx.commit"
+    ]
+  },
+  {
+    "Case": "long extension dropped",
+    "Outcome": [
+      "ok id=50 name=a.abcdefghijkl size=5"
+    ],
+    "Calls": [
+      "GetThreadSummary 10",
+      "IsUserThreadMember",
+      "EnsureHumanAgent",
+      "Put threads/10/\u003crandom\u003e type=text/plain declared=5 read=5 sha=2cf24dba",
+      "tx.begin",
+      "AppendThreadMessage thread=10 kind=message author=4 session=false \"1 attachment: a.abcdefghijkl (5 B, text/plain)\"",
+      "CreateAttachment thread=10 msg=90 name=a.abcdefghijkl type=text/plain size=5 sha=2cf24dba key=threads/10/\u003crandom\u003e by=4",
+      "tx.commit"
+    ]
+  },
+  {
+    "Case": "short stream",
+    "Outcome": [
+      "ok id=50 name=a.txt size=2"
+    ],
+    "Calls": [
+      "GetThreadSummary 10",
+      "IsUserThreadMember",
+      "EnsureHumanAgent",
+      "Put threads/10/\u003crandom\u003e.txt type=text/plain declared=-1 read=2 sha=8f434346",
+      "tx.begin",
+      "AppendThreadMessage thread=10 kind=message author=4 session=false \"1 attachment: a.txt (2 B, text/plain)\"",
+      "CreateAttachment thread=10 msg=90 name=a.txt type=text/plain size=2 sha=8f434346 key=threads/10/\u003crandom\u003e.txt by=4",
+      "tx.commit"
+    ]
+  },
+  {
+    "Case": "long stream",
+    "Outcome": [
+      "ok id=50 name=a.txt size=200"
+    ],
+    "Calls": [
+      "GetThreadSummary 10",
+      "IsUserThreadMember",
+      "EnsureHumanAgent",
+      "Put threads/10/\u003crandom\u003e.txt type=text/plain declared=200 read=200 sha=c2a908d9",
+      "tx.begin",
+      "AppendThreadMessage thread=10 kind=message author=4 session=false \"1 attachment: a.txt (200 B, text/plain)\"",
+      "CreateAttachment thread=10 msg=90 name=a.txt type=text/plain size=200 sha=c2a908d9 key=threads/10/\u003crandom\u003e.txt by=4",
+      "tx.commit"
+    ]
+  },
+  {
+    "Case": "put fails",
+    "Outcome": [
+      "error store attachment object: boom"
+    ],
+    "Calls": [
+      "GetThreadSummary 10",
+      "IsUserThreadMember",
+      "EnsureHumanAgent",
+      "Put threads/10/\u003crandom\u003e.txt type=text/plain declared=5 read=5 sha=2cf24dba",
+      "Delete threads/10/\u003crandom\u003e.txt"
+    ]
+  },
+  {
+    "Case": "stored too large",
+    "Outcome": [
+      "status 413 code attachment_too_large",
+      "why Attachment exceeds the 100 MiB size limit.",
+      "what Reduce the file size below 100 MiB and retry.",
+      "kind \u003cnil\u003e fields []"
+    ],
+    "Calls": [
+      "GetThreadSummary 10",
+      "IsUserThreadMember",
+      "EnsureHumanAgent",
+      "Put threads/10/\u003crandom\u003e.txt type=text/plain declared=5 read=104857601 sha=2cf24dba",
+      "Delete threads/10/\u003crandom\u003e.txt"
+    ]
+  },
+  {
+    "Case": "without carrier",
+    "Outcome": [
+      "ok id=50 name=a.bin size=3"
+    ],
+    "Calls": [
+      "GetThreadSummary 10",
+      "IsUserThreadMember",
+      "EnsureHumanAgent",
+      "Put threads/10/\u003crandom\u003e.bin type=application/octet-stream declared=3 read=3 sha=ae4b3280",
+      "tx.begin",
+      "CreateAttachment thread=10 msg=0 name=a.bin type=application/octet-stream size=3 sha=ae4b3280 key=threads/10/\u003crandom\u003e.bin by=4",
+      "tx.commit"
+    ]
+  },
+  {
+    "Case": "carrier fails",
+    "Outcome": [
+      "error boom"
+    ],
+    "Calls": [
+      "GetThreadSummary 10",
+      "IsUserThreadMember",
+      "EnsureHumanAgent",
+      "Put threads/10/\u003crandom\u003e.txt type=text/plain declared=5 read=5 sha=2cf24dba",
+      "tx.begin",
+      "AppendThreadMessage thread=10 kind=message author=4 session=false \"1 attachment: a.txt (5 B, text/plain)\"",
+      "tx.rollback",
+      "Delete threads/10/\u003crandom\u003e.txt"
+    ]
+  },
+  {
+    "Case": "metadata fails",
+    "Outcome": [
+      "error boom"
+    ],
+    "Calls": [
+      "GetThreadSummary 10",
+      "IsUserThreadMember",
+      "EnsureHumanAgent",
+      "Put threads/10/\u003crandom\u003e.txt type=text/plain declared=5 read=5 sha=2cf24dba",
+      "tx.begin",
+      "AppendThreadMessage thread=10 kind=message author=4 session=false \"1 attachment: a.txt (5 B, text/plain)\"",
+      "CreateAttachment thread=10 msg=90 name=a.txt type=text/plain size=5 sha=2cf24dba key=threads/10/\u003crandom\u003e.txt by=4",
+      "tx.rollback",
+      "Delete threads/10/\u003crandom\u003e.txt"
+    ]
+  },
+  {
+    "Case": "commit fails",
+    "Outcome": [
+      "error boom"
+    ],
+    "Calls": [
+      "GetThreadSummary 10",
+      "IsUserThreadMember",
+      "EnsureHumanAgent",
+      "Put threads/10/\u003crandom\u003e.txt type=text/plain declared=5 read=5 sha=2cf24dba",
+      "tx.begin",
+      "AppendThreadMessage thread=10 kind=message author=4 session=false \"1 attachment: a.txt (5 B, text/plain)\"",
+      "CreateAttachment thread=10 msg=90 name=a.txt type=text/plain size=5 sha=2cf24dba key=threads/10/\u003crandom\u003e.txt by=4",
+      "tx.commit",
+      "Delete threads/10/\u003crandom\u003e.txt"
+    ]
+  }
+]
