@@ -314,7 +314,25 @@ function armOpen(card, open) {
  * @param {HTMLElement} presets
  */
 function shortcuts(wide, whereAt, presets) {
-  return wide ? h('span', { class: 'pt-shortcuts' }, whereAt, presets) : [whereAt, presets];
+  if (!wide) return [whereAt, presets];
+  const line = h('span', { class: 'pt-shortcuts' }, whereAt, presets);
+  const trim = () => hideWrapped(line);
+  new ResizeObserver(trim).observe(line);
+  new MutationObserver(trim).observe(presets, { childList: true });
+  return line;
+}
+
+/**
+ * A shortcut wrapped off the line is clipped, yet the keyboard would still reach it: hidden for
+ * good until there is room again.
+ * @param {HTMLElement} line
+ */
+function hideWrapped(line) {
+  const { height, bottom } = line.getBoundingClientRect();
+  if (!height) return; // not drawn
+  for (const button of /** @type {NodeListOf<HTMLElement>} */ (line.querySelectorAll('button'))) {
+    button.style.visibility = button.getBoundingClientRect().top < bottom - 2 ? '' : 'hidden';
+  }
 }
 
 /**

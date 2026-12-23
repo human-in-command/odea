@@ -134,7 +134,6 @@
   min-height: 2lh; }
 .pt-frise .pt-thread .pt-x > :not(.pt-xt):not(.pt-xh) { order: 2; }
 .pt-frise .pt-thread .pt-xh { order: 3; height: 24px; margin-top: 4px; overflow: hidden; line-height: 24px; white-space: nowrap; text-overflow: ellipsis; }
-.pt-frise .pt-thread:not(:has(.pt-x)) { padding-bottom: 28px; }
 .pt-frise .pt-thread > [role="status"]:empty { margin-top: -8px; }
 .pt-fr-allthreads { margin-top: 18px; }
 
@@ -153,6 +152,8 @@
 :root #app .pt-layout.pt-frise .pt-thread .pt-fact .btn:hover { color: var(--text-strong); }
 /* with a pointer or the keyboard they take the place of "who and when"; a touch screen shows both */
 @media (hover: hover) {
+  /* a thread without a message keeps a line for them under its name */
+  :root #app .pt-layout.pt-frise .card.pt-thread:not(:has(.pt-x)) { padding-bottom: 32px; }
   .pt-frise .pt-thread .pt-fact { position: absolute; left: 0; right: 0; bottom: 0; background: var(--bg); opacity: 0; pointer-events: none; }
   .pt-frise .pt-thread:hover .pt-fact, .pt-frise .pt-thread:focus-within .pt-fact { opacity: 1; pointer-events: auto; }
   .pt-frise .pt-thread:has(.pt-fact):hover .pt-xh, .pt-frise .pt-thread:has(.pt-fact):focus-within .pt-xh { visibility: hidden; }
