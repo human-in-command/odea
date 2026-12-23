@@ -401,6 +401,10 @@ These belong to functions whose screens are already gone ([#1789](https://github
 | `--team` of `odea request` | team announcements | option |
 | `POST /api/v3/requests/{message_id}/take` | team announcements | HTTP API |
 | `POST /api/v3/requests/{message_id}/release` | team announcements | HTTP API |
+| `GET /api/v3/services` | published project services | HTTP API |
+| `POST /api/v3/services` | published project services | HTTP API |
+| `GET /api/v3/services/published` | published project services | HTTP API |
+| `PUT /api/v3/services/{service_id}/exposure` | published project services | HTTP API |
 
 ## Keeping this page right
 

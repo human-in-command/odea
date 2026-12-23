@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
 const R = await import(STATIC + 'js/projects/repositories-pure.js');
+const S = await import(STATIC + 'js/projects/repositories-services-pure.js');
 const M = await import(STATIC + 'js/machines/machines-pure.js');
 const I = await import(STATIC + 'js/i18n/i18n-pure.js');
 
@@ -344,16 +345,12 @@ test('projectLaunchPrefill selects online machine and repository basename', () =
   });
 });
 
-test('serviceStateTone and serviceExposureSummary classify states and dangerous gaps', () => {
-  assert.equal(R.serviceStateTone('published'), 'live');
-  assert.equal(R.serviceStateTone('withdrawn'), 'warn');
-  assert.equal(R.serviceStateTone('draft'), 'muted');
-
-  const unmeasured = R.serviceExposureSummary({ id: 1, exposure: null });
+test('serviceExposureSummary classifies measures and dangerous gaps', () => {
+  const unmeasured = S.serviceExposureSummary({ id: 1, exposure: null });
   assert.equal(unmeasured.measured, false);
   assert.equal(unmeasured.dangerous, false);
 
-  const dangerous = R.serviceExposureSummary({
+  const dangerous = S.serviceExposureSummary({
     id: 2,
     exposure: { public: true, auth_required: false, bind_scope: 'public' },
     exposure_audit: { dangerous_gap: true, summary: 'Public without auth' },
@@ -363,7 +360,7 @@ test('serviceStateTone and serviceExposureSummary classify states and dangerous 
   assert.equal(dangerous.scope, 'public');
   assert.equal(dangerous.summary, 'Public without auth');
 
-  const safe = R.serviceExposureSummary({
+  const safe = S.serviceExposureSummary({
     id: 3,
     exposure: { public: false, auth_required: true, bind_scope: 'lan' },
     exposure_audit: { dangerous_gap: false, summary: 'Consistent' },
@@ -371,6 +368,27 @@ test('serviceStateTone and serviceExposureSummary classify states and dangerous 
   assert.equal(safe.measured, true);
   assert.equal(safe.dangerous, false);
   assert.equal(safe.scope, 'lan');
+});
+
+test('servicesCard says a failed read, which is not the same as nothing published', async () => {
+  const unread = await S.readServices(Promise.reject(new Error('down')));
+  assert.equal(unread, null);
+  assert.deepEqual(S.servicesCard(unread), { unread: true, items: [] });
+  assert.deepEqual(await S.readServices(Promise.resolve({ items: null, count: 0 })), []);
+});
+
+test('servicesCard shows no card when nothing is published', () => {
+  assert.equal(S.servicesCard([]), null);
+  assert.equal(S.servicesCard([
+    { id: 2, own: true, state: 'draft' },
+    { id: 3, own: true, state: 'withdrawn' },
+    { id: 4, own: false, state: 'published' },
+  ]), null);
+});
+
+test('servicesCard shows the own published service', () => {
+  const own = { id: 1, own: true, state: 'published' };
+  assert.deepEqual(S.servicesCard([own, { id: 2, own: true, state: 'draft' }]), { unread: false, items: [own] });
 });
 
 test('activeMandate and revokedMandates classify active and historical repository mandates', () => {

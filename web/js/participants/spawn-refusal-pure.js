@@ -91,13 +91,15 @@ export function failureReason(d) {
  * The interface-language sentence (with remedy) of a synchronous launch
  * refusal, from its code and structured details; null when the code is not
  * one the interface translates (#1039). `err`: the `api()` error
- * (`{status, body}`); `body`: what was sent (`machine`, `tool`, `repository`).
+ * (`{status, body}`); `body`: what was sent (`machine`, `tool`, `repository`);
+ * `approveHere`: a button next to the sentence approves the project and launches again.
  */
 /**
  * @param {{ body?: object | null } | null | undefined} err
  * @param {object | null} [body]
+ * @param {boolean} [approveHere]
  */
-export function launchRefusalText(err, body) {
+export function launchRefusalText(err, body, approveHere) {
   const b = /** @type {Record<string, unknown> | null | undefined} the refusal body */ (err && err.body);
   if (!b) return null;
   const code = String(b.error || b.reason_code || '').trim();
@@ -111,7 +113,7 @@ export function launchRefusalText(err, body) {
     return '';
   };
   if (code === 'repository_needs_approval' || code === 'repository_not_approved') {
-    return tp('ev.repository_needs_approval', {
+    return tp(approveHere ? 'ev.repository_approve_here' : 'ev.repository_needs_approval', {
       repository: val('path', 'repository', 'folder'),
       machine: val('machine'), outil: val('tool'),
     });

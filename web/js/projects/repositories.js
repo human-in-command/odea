@@ -29,6 +29,7 @@ import {
   repoBadges,
   sheetlessId,
 } from './repositories-pure.js';
+import { readServices } from './repositories-services-pure.js';
 import { openNewThread } from '../participants/participants.js';
 import { badgeLabel, pill, renderHostChip, renderMandatePill } from './repositories-shared.js';
 import { createRepositoriesCatalog } from './repositories-catalog.js';
@@ -61,8 +62,8 @@ let whoHandlesQuery = '';     // topic last answered by GET /api/v3/projects/who
 let whoHandlesData = null;    // last { topic, results, hint } response
 let whoHandlesTimer = null;   // debounce timer handle
 let whoHandlesSeq = 0;        // monotonic request counter to ignore stale responses
+/** @type {import('../../../tests/front/types/api.generated.js').ServiceItemJSON[]|null} null: not read */
 let repoServices = [];        // last GET /api/v3/ui/services?repository_id={id}
-let showServiceForm = false;  // inline draft creation form open
 let showMandateForm = false;  // inline mandate grant/edit form open
 
 /**
@@ -137,13 +138,13 @@ export async function loadRepositories(opts) {
 
 async function refreshDetail(repoId, opts) {
   try {
-    const [repoData, servicesData] = await Promise.all([
+    const [repoData, services] = await Promise.all([
       api('GET', unfilteredPath(`/api/v3/ui/projects/${repoId}`), undefined, opts),
-      api('GET', unfilteredPath(`/api/v3/ui/services?repository_id=${repoId}`), undefined, opts)
-        .catch(() => ({ items: [] })),
+      readServices(/** @type {Promise<import('../../../tests/front/types/api.generated.js').ServicesPayload>} */ (
+        api('GET', unfilteredPath(`/api/v3/ui/services?repository_id=${repoId}`), undefined, opts))),
     ]);
     detail = repoData;
-    repoServices = (servicesData && servicesData.items) || [];
+    repoServices = services;
   } catch (e) {
     detail = null;
     repoServices = [];
@@ -156,7 +157,6 @@ async function selectRepo(repoId) {
   mode = 'view';
   previewVersion = null;
   preflightResult = null;
-  showServiceForm = false;
   showMandateForm = false;
   feedbackMsg = null;
   await refreshDetail(repoId);
@@ -361,8 +361,6 @@ const viewCtx = {
   setPreflightResult: (v) => { preflightResult = v; },
   getFeedbackMsg: () => feedbackMsg,
   getRepoServices: () => repoServices,
-  getShowServiceForm: () => showServiceForm,
-  setShowServiceForm: (v) => { showServiceForm = v; },
   getShowMandateForm: () => showMandateForm,
   setShowMandateForm: (v) => { showMandateForm = v; },
   setDetail: (d) => { detail = d; },

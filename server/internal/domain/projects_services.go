@@ -110,23 +110,18 @@ func ValidateServiceFields(publicName, description, audienceKind, audienceTarget
 	return name, desc, kind, target, nil
 }
 
-// NormalizeServicePublishAction validates the publish action for a service.
-func NormalizeServicePublishAction(action string) (string, *Refusal) {
-	act := strings.ToLower(strings.TrimSpace(action))
-	if act == "" {
-		act = "publish"
+// CheckServiceWithdrawAction accepts the one action the screen still sends on a published
+// service (#1789).
+func CheckServiceWithdrawAction(action string) *Refusal {
+	if strings.ToLower(strings.TrimSpace(action)) == "withdraw" {
+		return nil
 	}
-	switch act {
-	case "publish", "withdraw", "update_audience":
-		return act, nil
-	default:
-		return "", InvalidInput(
-			apiv3.CodeInvalidField,
-			"Invalid service publish action.",
-			"Send action 'publish', 'withdraw', or 'update_audience'.",
-			apiv3.FieldProblem{Name: "action", Problem: "must be publish, withdraw, or update_audience"},
-		)
-	}
+	return InvalidInput(
+		apiv3.CodeInvalidField,
+		"This route only withdraws a service.",
+		`Send {"action": "withdraw"}.`,
+		apiv3.FieldProblem{Name: "action", Problem: "must be withdraw"},
+	)
 }
 
 // NormalizeExposurePayload validates and normalizes collector-measured service exposure.

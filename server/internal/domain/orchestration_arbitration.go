@@ -196,7 +196,7 @@ func (a Arbiter) Category(models []AvailableModel, rank int, requiredCaps map[st
 }
 
 // Choose selects the best candidate model for the requested rank, ordering by: room left
-// in the subscription, exact rank before sub-level notch, highest weighted pace, closest rank.
+// in the subscription, exact rank before sub-level notch, highest pace, closest rank.
 func (a Arbiter) Choose(
 	models []AvailableModel,
 	accounts map[string]QuotaAccount,

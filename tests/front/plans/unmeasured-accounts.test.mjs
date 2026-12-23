@@ -312,7 +312,7 @@ test('quotaUnmeasured: an unknown filling that nothing ever measured, nothing el
   assert.equal(quotaUnmeasured({}), false);
 });
 
-test('Subscriptions renders "Quota not measured" for unmeasured accounts, warns on read failures, and never weighs unmeasured ones', async () => {
+test('Subscriptions renders "Quota not measured" for unmeasured accounts, and warns on read failures', async () => {
   const nowIso = new Date().toISOString();
   const measuredOne = {
     id: 201,

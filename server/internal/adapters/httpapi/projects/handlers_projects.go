@@ -84,8 +84,7 @@ func (h *handler) registerProjectRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v3/services/published", h.handleListPublishedServicesCollector)
 	mux.HandleFunc("PUT /api/v3/services/{service_id}/exposure", h.handleWriteServiceExposure)
 	mux.HandleFunc("GET /api/v3/ui/services", h.handleListServices)
-	mux.HandleFunc("POST /api/v3/ui/services", h.handleCreateService)
-	mux.HandleFunc("POST /api/v3/ui/services/{service_id}/publish", h.handlePublishService)
+	mux.HandleFunc("POST /api/v3/ui/services/{service_id}/publish", h.handleWithdrawService)
 }
 
 func (h *handler) handleListForgeAliases(w http.ResponseWriter, r *http.Request) {

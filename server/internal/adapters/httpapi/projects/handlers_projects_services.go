@@ -70,7 +70,8 @@ func (h *handler) handleCreateService(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusCreated, serviceToJSON(svc))
 }
 
-func (h *handler) handlePublishService(w http.ResponseWriter, r *http.Request) {
+// handleWithdrawService keeps the address of the former publish route, which now only withdraws.
+func (h *handler) handleWithdrawService(w http.ResponseWriter, r *http.Request) {
 	if !h.requireProjectsService(w, r) {
 		return
 	}
@@ -81,23 +82,13 @@ func (h *handler) handlePublishService(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Action         string  `json:"action"`
-		AudienceKind   *string `json:"audience_kind"`
-		AudienceTarget *string `json:"audience_target"`
-		PublicName     *string `json:"public_name"`
-		Description    *string `json:"description"`
+		Action string `json:"action"`
 	}
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
-	svc, err := h.svc.PublishService(r.Context(), actor, svcID, projectsapp.PublishServiceInput{
-		Action:         body.Action,
-		AudienceKind:   body.AudienceKind,
-		AudienceTarget: body.AudienceTarget,
-		PublicName:     body.PublicName,
-		Description:    body.Description,
-	})
+	svc, err := h.svc.WithdrawService(r.Context(), actor, svcID, body.Action)
 	if err != nil {
 		httpx.WriteError(w, r, h.logger, err)
 		return
