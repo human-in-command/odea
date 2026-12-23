@@ -38,9 +38,7 @@ func (h *Handler) handleCreateJoinRequest(w http.ResponseWriter, r *http.Request
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Reason string `json:"reason"`
-	}
+	var body joinRequestBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -80,10 +78,7 @@ func (h *Handler) handleRejectJoinRequest(w http.ResponseWriter, r *http.Request
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Target string `json:"target"`
-		Reason string `json:"reason"`
-	}
+	var body rejectJoinBody
 	if r.Body != nil && r.ContentLength != 0 {
 		if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 			httpx.WriteError(w, r, h.deps.Logger, err)
@@ -115,10 +110,7 @@ func (h *Handler) handleTakeThreadMandate(w http.ResponseWriter, r *http.Request
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		HumanSpokeAt string `json:"human_spoke_at"`
-		Line         string `json:"line"`
-	}
+	var body mandateBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return

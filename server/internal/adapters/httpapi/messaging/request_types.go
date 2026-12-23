@@ -1,0 +1,157 @@
+package messaging
+
+import "encoding/json"
+
+// The request bodies of this package that the OpenAPI document describes. The
+// `api` tags carry what a type does not say; see internal/webcontract.
+
+type arianeBody struct {
+	To       string `json:"to" api:"required,max=200,min=1"`
+	ThreadID int64  `json:"thread_id" api:"required"`
+	Line     string `json:"line" api:"required"`
+}
+
+type requestRemovalBody struct {
+	_      struct{} `api:"name=agora__v3__requests__RemovalBody,title=RemovalBody"`
+	Reason string   `json:"reason" api:"required,max=300"`
+}
+
+type requestStatusBody struct {
+	_          struct{} `api:"name=agora__v3__requests__StatusBody,title=StatusBody"`
+	State      string   `json:"state" api:"required,enum=in_progress|done"`
+	ETAMinutes *int     `json:"eta_minutes" api:"exclmin=0.0,max=100000.0"`
+	Result     string   `json:"result" api:"null,max=300"`
+}
+
+// mandateIn is documented on a thread creation and read by nothing.
+type mandateIn struct {
+	Mode         string `json:"mode" api:"enum=floating|fixed,default=floating"`
+	Take         bool   `json:"take" api:"default=false"`
+	HumanSpokeAt string `json:"human_spoke_at" api:"null"`
+	Line         string `json:"line" api:"null"`
+}
+
+var _ = mandateIn{}
+
+type createThreadBody struct {
+	_            struct{}          `api:"name=CreateBody" apiui:"name=UiThreadBody"`
+	Subject      string            `json:"subject" api:"required"`
+	Goal         string            `json:"goal" api:"null,max=300" apiui:"null,max=600"`
+	Participants []string          `json:"participants" api:"max=100" apiui:"max=20"`
+	Roles        map[string]string `json:"roles" api:"hidden" apiui:"max=20"`
+	Models       map[string]string `json:"models" api:"hidden" apiui:"max=20"`
+	Access       string            `json:"access" api:"null,max=40"`
+	TeamID       *int64            `json:"team_id" apiui:"min=1.0"`
+	RefersTo     *int64            `json:"refers_to" apiui:"hidden"`
+	HumanQuote   string            `json:"human_quote" api:"null,max=1000" apiui:"hidden"`
+	DocIDs       []int64           `json:"doc_ids" api:"hidden"`
+	DocReadOnly  bool              `json:"doc_readonly" api:"hidden"`
+	ReadOnly     bool              `json:"readonly" api:"hidden"`
+	WithoutMe    bool              `json:"without_me" api:"default=false" apiui:"hidden"`
+	_            string            `api:"unread,name=type,default=closed,max=40" apiui:"unread,name=type,null,max=40"`
+	_            *mandateIn        `api:"unread,name=mandate,title=-" apiui:""`
+	_            string            `apiui:"unread,name=agent,null,max=200,min=1"`
+	_            map[string]string `apiui:"unread,name=modes,max=20"`
+}
+
+type closeThreadBody struct {
+	_          struct{} `api:"name=CloseBody"`
+	Conclusion string   `json:"conclusion" api:"null"`
+	Confirm    bool     `json:"confirm" api:"default=false"`
+}
+
+type joinBody struct {
+	_ struct{} `api:"nullable,optional"`
+	// Why the caller enters. Required from an agent session, never from a person.
+	Reason string `json:"reason" api:"null,max=200"`
+}
+
+type joinRequestBody struct {
+	Reason string `json:"reason" api:"required,max=80,min=1"`
+}
+
+type leaveBody struct {
+	_      struct{} `api:"name=LeaveBody,nullable" apiui:"name=UiLeaveBody,nullable"`
+	Reason string   `json:"reason" api:"null"`
+}
+
+type mandateBody struct {
+	HumanSpokeAt string `json:"human_spoke_at" api:"required"`
+	Line         string `json:"line" api:"required"`
+}
+
+// The participant of an invitation is the same as its agent: one of the two names
+// the newcomer.
+type inviteBody struct {
+	_           struct{} `api:"name=agora__v3__threads__AddBody,title=AddBody" apiui:"name=UiInvitationBody"`
+	Agent       string   `json:"agent" api:"required,max=200,min=1" apiui:"hidden"`
+	Participant string   `json:"participant" api:"hidden" apiui:"required,max=200,min=1"`
+	Address     string   `json:"address" api:"hidden"`
+	History     *bool    `json:"history" api:"required,nonnull" apiui:"nonnull,default=true"`
+	// Why the caller brings this participant in. Required from an agent session, never from a person.
+	Reason string `json:"reason" api:"null,max=200" apiui:"hidden"`
+	_      string `api:"unread,name=role,null,max=60"`
+}
+
+type participantRemovalBody struct {
+	_           struct{} `api:"name=agora__v3__threads__RemovalBody,title=RemovalBody" apiui:"name=UiRemovalBody"`
+	Agent       string   `json:"agent" api:"required,max=200,min=1" apiui:"hidden"`
+	Participant string   `json:"participant" api:"hidden" apiui:"required,max=200,min=1"`
+	Address     string   `json:"address" api:"hidden"`
+}
+
+type rejectJoinBody struct {
+	Target string `json:"target" api:"null,max=200"`
+	Reason string `json:"reason" api:"null,max=200"`
+}
+
+type reopenBody struct {
+	Reason string `json:"reason" api:"null"`
+}
+
+type wakeupBody struct {
+	_             struct{} `api:"name=SetBody"`
+	In            string   `json:"in" api:"null,max=40"`
+	To            string   `json:"to" api:"null,max=40"`
+	At            string   `json:"at" api:"null,max=40"`
+	Every         string   `json:"every" api:"null,max=80"`
+	EveryInterval string   `json:"every_interval" api:"null,max=40"`
+	Until         string   `json:"until" api:"null,max=40"`
+	Times         *int     `json:"times" api:"max=10000.0,min=1.0"`
+	Body          string   `json:"body" api:"required,max=200000"`
+}
+
+type accessBody struct {
+	Access string `json:"access" api:"required,max=40"`
+}
+
+type goalBody struct {
+	Goal string `json:"goal" api:"required,max=300,min=1"`
+}
+
+type renameBody struct {
+	Subject string `json:"subject" api:"required"`
+}
+
+// postMessageBody is documented as a free object: none of its fields is in the
+// document.
+type postMessageBody struct {
+	_       struct{}      `api:"inline"`
+	Content string        `json:"content" api:"hidden"`
+	Summary string        `json:"summary" api:"hidden"`
+	ReplyTo optionalInt64 `json:"reply_to" api:"hidden"`
+	Files   []int64       `json:"files" api:"hidden"`
+	Request *struct {
+		Recipients   []string          `json:"recipients"`
+		Question     bool              `json:"question"`
+		Announcement bool              `json:"announcement"`
+		Options      []json.RawMessage `json:"options"`
+		Recommended  *int              `json:"recommended"`
+		Confidence   *string           `json:"confidence"`
+		Stakes       *string           `json:"stakes"`
+		Replaces     []int64           `json:"replaces"`
+		Additional   bool              `json:"additional"`
+		Confirm      bool              `json:"confirm"`
+	} `json:"request" api:"hidden"`
+	Recipients []string `json:"recipients" api:"hidden"`
+}
