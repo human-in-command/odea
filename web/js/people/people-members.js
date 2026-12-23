@@ -23,8 +23,19 @@ import {
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { ROLE, STATE, isSyntheticEmail, state, emailField, say, confirm, copy } from './people-ui.js';
 
+/** @typedef {import('../../../tests/front/types/api.generated.js').UiPeopleOrg} Org */
+/** @typedef {import('../../../tests/front/types/api.generated.js').UiPeopleMember} Member */
+/** @typedef {import('../../../tests/front/types/api.generated.js').UiPeopleFormer} Former */
+/** @typedef {import('../../../tests/front/types/api.generated.js').UiPeopleInvitation} Invitation */
+/** @typedef {import('./people.js').PeopleCtx} PeopleCtx */
+/** @typedef {{label: string, danger: boolean, onSelect: () => unknown}} MenuItem */
+
 // -- Level 2 drawers (+ New team, + Invite) ----------------------------------------------
 
+/**
+ * @param {Org} o
+ * @param {PeopleCtx} ctx
+ */
 export function newTeamDrawer(o, ctx) {
   const msg = state();
   const name = h('input', {
@@ -54,7 +65,7 @@ export function newTeamDrawer(o, ctx) {
     }
   };
   submitBtn.addEventListener('click', go);
-  name.addEventListener('keydown', (ev) => {
+  name.addEventListener('keydown', (/** @type {KeyboardEvent} */ ev) => {
     if (ev.key === 'Enter') { ev.preventDefault(); go(); }
     if (ev.key === 'Escape') { ev.preventDefault(); ctx.setOpenDrawer(null); ctx.rerenderLocal(); }
   });
@@ -78,6 +89,10 @@ export function newTeamDrawer(o, ctx) {
  * Simplified + Invite drawer: requires an explicit target team (never silently adding
  * invited members to a default team). When the organization has 0 teams, prompts to
  * create a team inline first before generating an invitation link.
+ * @param {Org} o
+ * @param {string[] | null | undefined} roles
+ * @param {boolean} isOwner
+ * @param {PeopleCtx} ctx
  */
 export function inviteDrawer(o, roles, isOwner, ctx) {
   const msg = state();
@@ -117,7 +132,7 @@ export function inviteDrawer(o, roles, isOwner, ctx) {
       }
     };
     createBtn.addEventListener('click', createFirstTeam);
-    teamName.addEventListener('keydown', (ev) => {
+    teamName.addEventListener('keydown', (/** @type {KeyboardEvent} */ ev) => {
       if (ev.key === 'Enter') { ev.preventDefault(); createFirstTeam(); }
       if (ev.key === 'Escape') { ev.preventDefault(); ctx.setOpenDrawer(null); ctx.rerenderLocal(); }
     });
@@ -136,7 +151,7 @@ export function inviteDrawer(o, roles, isOwner, ctx) {
     id: `inv-eq-${o.id}`,
     'aria-label': tp('people.invite_team'),
   },
-  o.teams.map((team) => h('option', {
+  (o.teams || []).map((team) => h('option', {
     value: String(team.id),
     text: displayTeamName(team, tp('people.team_general')),
     selected: String(team.id) === defaultId,
@@ -197,8 +212,13 @@ export function inviteDrawer(o, roles, isOwner, ctx) {
 
 // -- Tab 2: Members & Access (Level 3) ---------------------------------------------------
 
+/**
+ * @param {Org} o
+ * @param {PeopleCtx} ctx
+ */
 export function membersTabView(o, ctx) {
   const { pending, past } = splitInvitations(o.invitations);
+  /** @type {unknown[]} */
   const blocks = [membersCard(o, ctx)];
   if (o.can_manage && (pending.length > 0 || past.length > 0)) {
     blocks.push(invitationsCard(o, pending, past, ctx));
@@ -214,9 +234,11 @@ export function membersTabView(o, ctx) {
 
 /**
  * Per-row overflow menu button (`⋯`) hiding destructive actions from the default scan.
+ * @param {string} ariaLabel
+ * @param {(MenuItem | null)[]} items
  */
 function rowOverflowMenu(ariaLabel, items) {
-  const valid = items.filter(Boolean);
+  const valid = /** @type {MenuItem[]} */ (items.filter(Boolean)); // the filter drops the nulls
   if (!valid.length) return null;
   const menu = h('div', { class: 'pp-row-menu', role: 'menu', hidden: true });
   const btn = h('button', {
@@ -243,9 +265,12 @@ function rowOverflowMenu(ariaLabel, items) {
 
 /**
  * Build confirmation strip + trigger callback for disabling/reactivating an account.
+ * @param {Org} o
+ * @param {Member | Former} c
+ * @param {PeopleCtx} ctx
  */
 function accountActionSpec(o, c, ctx) {
-  const filePath = (what) => `/api/v3/ui/organizations/${o.id}/accounts/${encodeURIComponent(c.login)}/${what}`;
+  const filePath = (/** @type {string} */ what) => `/api/v3/ui/organizations/${o.id}/accounts/${encodeURIComponent(c.login)}/${what}`;
   if (c.state === 'suspended') {
     const msg = state();
     return {
@@ -257,7 +282,7 @@ function accountActionSpec(o, c, ctx) {
           catch (e) { if (e.status !== 401) say(msg, e); }
         },
       },
-      plein: msg,
+      full: msg,
     };
   }
   const k = confirm(tp('people.disable'),
@@ -270,10 +295,14 @@ function accountActionSpec(o, c, ctx) {
       danger: true,
       onSelect: () => { k.open(); },
     },
-    plein: h('div', null, k.bande, k.msg),
+    full: h('div', null, k.strip, k.msg),
   };
 }
 
+/**
+ * @param {Org} o
+ * @param {PeopleCtx} ctx
+ */
 function membersCard(o, ctx) {
   const lines = (o.members || []).map((m) => {
     const manageable = canManageMember(o, m);
@@ -288,7 +317,9 @@ function membersCard(o, ctx) {
       rem ? { label: tp('people.remove'), danger: true, onSelect: () => rem.open() } : null,
     ]) : null;
 
-    const pres = m.is_me ? null : humanPresenceLine(m.presence);
+    // The contract of a member has no `presence`: the server does not send it.
+    const { presence } = /** @type {{presence?: string}} */ (/** @type {object} */ (m));
+    const pres = m.is_me ? null : humanPresenceLine(presence);
     const hasDisplay = m.display_name && m.display_name.toLowerCase() !== m.login;
 
     return h('div', { class: 'pp-line pp-member-row' },
@@ -306,7 +337,7 @@ function membersCard(o, ctx) {
         tag(ROLE[m.role] || m.role, m.role === 'owner' ? 'op' : ''),
         m.state === 'suspended' ? tag(tp('people.disabled'), 'archive') : null,
         overflow),
-      rem || acc ? h('div', { class: 'pp-full' }, rem ? rem.bande : null, rem ? rem.msg : null, acc ? acc.plein : null) : null);
+      rem || acc ? h('div', { class: 'pp-full' }, rem ? rem.strip : null, rem ? rem.msg : null, acc ? acc.full : null) : null);
   });
 
   return h('section', { class: 'card pp-members-card' },
@@ -314,8 +345,14 @@ function membersCard(o, ctx) {
     lines);
 }
 
+/**
+ * @param {Org} o
+ * @param {Invitation[]} pending
+ * @param {Invitation[]} past
+ * @param {PeopleCtx} ctx
+ */
 function invitationsCard(o, pending, past, ctx) {
-  const line = (i) => {
+  const line = (/** @type {Invitation} */ i) => {
     const isPending = !i.state || i.state === 'pending';
     const rev = isPending ? confirm(tp('people.revoke'), tp('people.code_dies'),
       () => api('POST', `/api/v3/ui/organizations/${o.id}/invitations/${i.id}/revoke`),
@@ -330,7 +367,9 @@ function invitationsCard(o, pending, past, ctx) {
       i.created_by ? tp('people.inv_from', { login: i.created_by }) : null,
     ].filter(Boolean).join(' · ');
 
-    const link = ctx.recentInviteLinks.get(i.id) || (i.code ? `${location.origin}/#invitation=${i.code}` : null);
+    // The contract of a listed invitation has no `code`: the server does not send it again.
+    const { code } = /** @type {{code?: string}} */ (/** @type {object} */ (i));
+    const link = ctx.recentInviteLinks.get(i.id) || (code ? `${location.origin}/#invitation=${code}` : null);
     const copyStatus = link ? h('span', { class: 'faint pp-copy-status', role: 'status' }) : null;
     const copyBtn = isPending && link ? h('button', {
       class: 'btn small',
@@ -354,7 +393,7 @@ function invitationsCard(o, pending, past, ctx) {
         copyBtn,
         copyStatus,
         revokeBtn),
-      rev ? h('div', { class: 'pp-full' }, rev.bande, rev.msg) : null);
+      rev ? h('div', { class: 'pp-full' }, rev.strip, rev.msg) : null);
   };
 
   return h('section', { class: 'card pp-invitations-card' },
@@ -367,6 +406,8 @@ function invitationsCard(o, pending, past, ctx) {
 
 /**
  * Collapsed accordion for accounts removed from the organization.
+ * @param {Org} o
+ * @param {PeopleCtx} ctx
  */
 function withdrawnCard(o, ctx) {
   const lines = (o.former || []).map((c) => {
@@ -380,14 +421,18 @@ function withdrawnCard(o, ctx) {
       h('div', { class: 'pp-line-end' },
         c.state === 'suspended' ? tag(tp('people.disabled'), 'archive') : tag(tp('people.active'), 'frais'),
         c.elsewhere ? h('span', { class: 'faint', text: tp('people.elsewhere') }) : overflow),
-      acc ? h('div', { class: 'pp-full' }, acc.plein) : null);
+      acc ? h('div', { class: 'pp-full' }, acc.full) : null);
   });
   return h('details', { class: 'card pp-former' },
     h('summary', { class: 'pp-former-summary' },
-      h('span', { class: 'pp-title', text: tn('people.former', o.former.length) })),
+      h('span', { class: 'pp-title', text: tn('people.former', (o.former || []).length) })),
     h('div', { class: 'pp-former-body' }, lines));
 }
 
+/**
+ * @param {Org} o
+ * @param {PeopleCtx} ctx
+ */
 function leaveCard(o, ctx) {
   const c = confirm(tp('people.leave'),
     tp('people.leave_text', { org: o.name }),
@@ -399,5 +444,5 @@ function leaveCard(o, ctx) {
     text: tp('people.leave'),
     onclick: () => c.open(),
   });
-  return h('div', { class: 'pp-leave' }, linkBtn, c.bande, c.msg);
+  return h('div', { class: 'pp-leave' }, linkBtn, c.strip, c.msg);
 }
