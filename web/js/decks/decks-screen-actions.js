@@ -285,12 +285,10 @@ function createExitActions({ tid, docId, state, back, signalDoc, brs, sendRemark
     let action;
     try {
       action = await sendDeckAnswer({
-        draft: brs.readDocument(docId),
+        drafts: brs,
+        documentId: docId,
         blocks: state.blocks,
-        postRemark: async (text) => {
-          await sendRemark(null, null, text);
-          brs.keepDocument(docId, '');
-        },
+        postRemark: (text) => sendRemark(null, null, text),
         remarks: () => pendingRemarkCount(roundDoc(state.doc)),
         postFeedback: (a) => api('POST', documentFeedbackPath(tid, docId), { action: a }),
       });

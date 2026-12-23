@@ -7,6 +7,7 @@ import { asksHuman, deckCardMode, deckDoneKey, deckEntries, deckSignature, decis
 import { stackOrder } from '../../../web/js/for-you/for-you-pure.js';
 import { forYouParts } from '../../../web/js/for-you/for-you-sections-pure.js';
 import { sendDeckAnswer } from '../../../web/js/decks/decks-answer-pure.js';
+import { drafts } from '../../../web/js/decks/decks-review-pure.js';
 import { askedRendering, classifyEvent } from '../../../web/js/events/events-pure.js';
 import { indexThreadDocuments, threadLineDocumentStatus } from '../../../web/js/documents/documents-pure.js';
 
@@ -59,14 +60,28 @@ test('a choice set on the card does not rebuild it', () => {
 const choices = [{ key: 'kept', label: 'Keep' }, { key: 'to_redo', label: 'Redo', resume: true }];
 const panel = (status) => ({ id: 1, type: 'text', content: 'x', choices, status });
 
-async function send({ draft = '', status = 'kept', stored = 0, refuse = false } = {}) {
+/** A browser storage, shared by the drafts of two pages as after a reload. */
+function fakeStorage() {
+  const kept = new Map();
+  return { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)),
+    removeItem: (k) => kept.delete(k) };
+}
+
+async function send({ draft = '', status = 'kept', stored = 0, refuse = false, store = fakeStorage(),
+  typed = null } = {}) {
   const calls = [];
   let remarks = stored;
-  const run = sendDeckAnswer({ draft, blocks: [panel(status)],
-    postRemark: async (text) => { calls.push(['remark', text]); remarks += 1; },
+  const kept = drafts(store);
+  if (draft) kept.keepDocument(4, draft);
+  const run = sendDeckAnswer({ drafts: kept, documentId: 4, blocks: [panel(status)],
+    postRemark: async (text) => {
+      calls.push(['remark', text]);
+      remarks += 1;
+      if (typed) kept.keepDocument(4, typed);
+    },
     remarks: () => remarks,
     postFeedback: async (action) => { if (refuse) throw new Error('refused'); calls.push(['feedback', action]); } });
-  return { calls, run };
+  return { calls, run, kept };
 }
 
 test('Send posts the remark then the feedback the deck screen picks', async () => {
@@ -82,9 +97,30 @@ test('Send posts the remark then the feedback the deck screen picks', async () =
   }
 });
 
-test('a refused Send is thrown to the card, which keeps its text', async () => {
-  const { run } = await send({ draft: 'wider', refuse: true });
-  await assert.rejects(run, /refused/);
+test('a remark recorded before a refused Send is not posted again', async () => {
+  const store = fakeStorage();
+  const first = await send({ draft: 'wider', refuse: true, store });
+  await assert.rejects(first.run, /refused/);
+  assert.equal(first.kept.readDocument(4), '');
+  // the deck opened, or the page reloaded: the server counts the remark, the field is empty
+  const again = await send({ stored: 1, store });
+  await again.run;
+  assert.deepEqual(again.calls, [['feedback', 'send']]);
+});
+
+test('what is typed while the remark leaves stays in the draft', async () => {
+  const { run, kept } = await send({ draft: 'wider', typed: 'wider, and taller' });
+  await run;
+  assert.equal(kept.readDocument(4), 'wider, and taller');
+});
+
+test('a remark that is refused stays in the draft', async () => {
+  const kept = drafts(fakeStorage());
+  kept.keepDocument(4, 'wider');
+  await assert.rejects(sendDeckAnswer({ drafts: kept, documentId: 4, blocks: [panel('kept')],
+    postRemark: async () => { throw new Error('refused'); }, remarks: () => 0,
+    postFeedback: async () => assert.fail('no feedback without its remark') }), /refused/);
+  assert.equal(kept.readDocument(4), 'wider');
 });
 
 const line = { genre: 'travail', id: 4, titre: 'Layouts', question: 'Which layout?', nature: 'decide', blocks: 2, to_review: 1 };

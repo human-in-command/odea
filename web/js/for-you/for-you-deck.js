@@ -17,7 +17,8 @@ import { blockChoices, clickStatus, statusClass } from '../decks/decks-choices-p
 import { pendingRemarkCount, roundAfterRemark } from '../decks/decks-round-pure.js';
 import { remarkBody } from '../decks/decks-remarks-pure.js';
 import { remarkPath } from '../decks/decks-merge-pure.js';
-import { documentFeedbackPath, drafts } from '../decks/decks-review-pure.js';
+import { documentFeedbackPath } from '../decks/decks-review-pure.js';
+import { pageDrafts } from '../decks/decks-page-drafts.js';
 import { decisionBlock, deckCardMode, deckDoneKey } from './for-you-deck-pure.js';
 import { forYouCorner, ptState, threadBut } from './for-you-shared.js';
 
@@ -31,14 +32,6 @@ import { forYouCorner, ptState, threadBut } from './for-you-shared.js';
 /** @typedef {Reply<'GET /api/v3/ui/threads/{thread_id}/decks/{document_id}'>} DeckDetail */
 /** @typedef {Error & { status?: number, body?: { why?: string } }} Failure */
 
-/** The remark already stored by a "Send" that was then refused: a retry does not post it twice. */
-const posted = /** @type {Map<number, string>} */ (new Map());
-
-/** @returns {Storage | undefined} */
-function storage() {
-  try { return window.localStorage; } catch (e) { return undefined; }
-}
-
 /** @param {string} path */
 function openButton(path) {
   return h('button', { class: 'btn pt-dk-open', type: 'button', text: tp('msg.open'), onclick: () => navigate(path) });
@@ -47,7 +40,7 @@ function openButton(path) {
 /**
  * What the answer of one card holds: the deck as read, the panels, and the nodes.
  * @typedef {{
- *   entry: DeckEntry, stat: HTMLElement, sent: () => void, drafted: ReturnType<typeof drafts>,
+ *   entry: DeckEntry, stat: HTMLElement, sent: () => void, drafted: ReturnType<typeof pageDrafts>,
  *   doc: DeckDetail | null, blocks: DeckBlock[], verdicts: number, busy: boolean,
  *   choices: HTMLElement, field: HTMLTextAreaElement, send: HTMLButtonElement, outcome: HTMLElement,
  * }} Answer
@@ -62,8 +55,7 @@ function refused(card, e) {
 function drawSend({ doc, blocks, verdicts, busy, drafted, entry, field, send, outcome }) {
   const draft = drafted.readDocument(entry.deck.id);
   const remarks = pendingRemarkCount(doc);
-  // after a refused "Send" the remark is already in the count, though the field still shows it
-  const n = answerCount({ verdicts, remarks, draft: posted.get(entry.deck.id) === draft.trim() ? '' : draft });
+  const n = answerCount({ verdicts, remarks, draft });
   send.textContent = n ? `${tp('te.answer_send')} · ${n}` : tp('te.answer_send');
   send.disabled = busy || !doc;
   outcome.textContent = doc ? answerOutcome(answerAction({ remarks, draft, blocks }), doc) : '';
@@ -153,24 +145,25 @@ function sendAnswer(card) {
   const { deck } = card.entry;
   const tid = deck.thread_id;
   return holding(card, async () => {
-    await sendDeckAnswer({
-      draft: card.field.value,
-      blocks: card.blocks,
-      postRemark: async (text) => {
-        if (posted.get(deck.id) === text) return;
-        /** @type {import('../../../tests/front/types/api.generated.js').ContentGlobalRemarkCreatedResponse} */
-        const r = await api('POST', remarkPath(tid, deck.id, null), remarkBody(text, null, { silent: true }));
-        posted.set(deck.id, text);
-        // the pure rule returns the deck it is given, typed by the fields it changes
-        card.doc = /** @type {DeckDetail} */ (/** @type {unknown} */ (
-          roundAfterRemark(/** @type {import('../decks/decks-round-pure.js').RoundDoc} */ (/** @type {unknown} */ (card.doc)), r.remark.id)));
-      },
-      remarks: () => pendingRemarkCount(card.doc),
-      postFeedback: (action) => api('POST', documentFeedbackPath(tid, deck.id), { action }),
-    });
-    posted.delete(deck.id);
-    card.drafted.keepDocument(deck.id, '');
-    card.field.value = '';
+    try {
+      await sendDeckAnswer({
+        drafts: card.drafted,
+        documentId: deck.id,
+        blocks: card.blocks,
+        postRemark: async (text) => {
+          /** @type {import('../../../tests/front/types/api.generated.js').ContentGlobalRemarkCreatedResponse} */
+          const r = await api('POST', remarkPath(tid, deck.id, null), remarkBody(text, null, { silent: true }));
+          // the pure rule returns the deck it is given, typed by the fields it changes
+          card.doc = /** @type {DeckDetail} */ (/** @type {unknown} */ (
+            roundAfterRemark(/** @type {import('../decks/decks-round-pure.js').RoundDoc} */ (/** @type {unknown} */ (card.doc)), r.remark.id)));
+        },
+        remarks: () => pendingRemarkCount(card.doc),
+        postFeedback: (action) => api('POST', documentFeedbackPath(tid, deck.id), { action }),
+      });
+    } finally {
+      // the remark is recorded even when the feedback is refused: the field then empties
+      card.field.value = card.drafted.readDocument(deck.id);
+    }
     card.sent();
   });
 }
@@ -185,7 +178,7 @@ function sendAnswer(card) {
 function answerPanel(entry, stat, sent) {
   /** @type {Answer} */
   const card = {
-    entry, stat, sent, drafted: drafts(storage()), doc: null, blocks: [], verdicts: 0, busy: false,
+    entry, stat, sent, drafted: pageDrafts(), doc: null, blocks: [], verdicts: 0, busy: false,
     choices: h('div', { class: 'trv-ans-choices', role: 'group' }),
     field: /** @type {HTMLTextAreaElement} */ (h('textarea', { class: 'trv-ans-text', rows: '3' })),
     send: /** @type {HTMLButtonElement} */ (h('button', { class: 'btn primary sends-agent trv-ans-send', type: 'button' })),
