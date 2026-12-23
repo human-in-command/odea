@@ -124,15 +124,32 @@ func refusalReasonCode(ref *domain.Refusal) string {
 	return ""
 }
 
+// connectorFailure is what the server reads of a failed action's result. The
+// result itself is stored as received, unknown keys included.
+type connectorFailure struct {
+	Detail     string
+	Error      string
+	Message    string
+	Reason     string
+	ReasonCode string
+}
+
+// readConnectorFailure reads each text alone: another type reads as absent.
+func readConnectorFailure(payload actionResultPayload) connectorFailure {
+	text := func(key string) string {
+		v, _ := payload[key].(string)
+		return v
+	}
+	return connectorFailure{
+		Detail: text("detail"), Error: text("error"), Message: text("message"),
+		Reason: text("reason"), ReasonCode: text("reason_code"),
+	}
+}
+
 // extractActionReasonCode: the launch reason code a connector's action result
 // carries next to its human-readable reason; "" when it carries none.
-func extractActionReasonCode(payload map[string]any) string {
-	if v, ok := payload["reason_code"].(string); ok {
-		if code := apiv3.NormalizeLaunchReasonCode(v); code != "" {
-			return string(code)
-		}
-	}
-	return ""
+func extractActionReasonCode(payload actionResultPayload) string {
+	return string(apiv3.NormalizeLaunchReasonCode(readConnectorFailure(payload).ReasonCode))
 }
 
 func filterAvailableInstallations(installations []domain.Installation, choices []domain.InventoryChoice) ([]domain.Installation, []domain.Installation, []string) {
@@ -262,26 +279,21 @@ func matchInstalledTool(rawTool, normalizedTool string, available []domain.Insta
 	return nil
 }
 
-func extractActionFailureReason(in ActionResultInput, payload map[string]any) string {
-	strVal := func(key string) string {
-		if v, ok := payload[key].(string); ok {
-			return strings.TrimSpace(v)
-		}
-		return ""
-	}
+func extractActionFailureReason(in ActionResultInput, payload actionResultPayload) string {
+	failure := readConnectorFailure(payload)
 	detail := strings.TrimSpace(in.Detail)
 	if detail == "" {
-		detail = strVal("detail")
+		detail = strings.TrimSpace(failure.Detail)
 	}
 	errText := strings.TrimSpace(in.Error)
 	if errText == "" {
-		errText = strVal("error")
+		errText = strings.TrimSpace(failure.Error)
 	}
 	if errText == "" {
-		errText = strVal("reason")
+		errText = strings.TrimSpace(failure.Reason)
 	}
 	if errText == "" {
-		errText = strVal("message")
+		errText = strings.TrimSpace(failure.Message)
 	}
 	switch {
 	case detail != "" && errText != "" && !strings.EqualFold(detail, errText):

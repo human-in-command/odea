@@ -142,20 +142,32 @@ func (s *Service) arbitrateForTool(ctx context.Context, ownerUserID int64, rank 
 	return selected, nil
 }
 
+// arbitrationSnapshot is what the choice saw, kept with its audit line. An
+// unmeasured filling or pace is written null.
+type arbitrationSnapshot struct {
+	ChosenRank  int      `json:"chosen_rank"`
+	Effort      string   `json:"effort"`
+	Filling     *float64 `json:"filling"`
+	Pace        *float64 `json:"pace"`
+	Provider    string   `json:"provider"`
+	Rank        int      `json:"rank"`
+	ZDRRequired bool     `json:"zdr_required"`
+}
+
 func (s *Service) recordArbitration(ctx context.Context, ownerUserID int64, rank int, selected *domain.ArbitrationChoice, reason string, zdrRequired bool, kind string) {
 	if selected != nil && ownerUserID > 0 && !isOfferContext(ctx) {
 		auditKind := strings.TrimSpace(kind)
 		if auditKind == "" {
 			auditKind = "spawn"
 		}
-		snapBytes, _ := json.Marshal(map[string]any{
-			"filling":      roundedFilling(selected.Filling),
-			"pace":         roundedPace(selected.Pace),
-			"provider":     selected.Model.Account,
-			"rank":         rank,
-			"chosen_rank":  selected.Model.Rank,
-			"zdr_required": zdrRequired,
-			"effort":       selected.Model.Effort,
+		snapBytes, _ := json.Marshal(arbitrationSnapshot{
+			ChosenRank:  selected.Model.Rank,
+			Effort:      selected.Model.Effort,
+			Filling:     roundedFilling(selected.Filling),
+			Pace:        roundedPace(selected.Pace),
+			Provider:    selected.Model.Account,
+			Rank:        rank,
+			ZDRRequired: zdrRequired,
 		})
 		_ = s.stores.Levels.RecordArbitrationDecision(ctx, domain.ArbitrationAuditEntry{
 			OwnerUserID:     ownerUserID,
