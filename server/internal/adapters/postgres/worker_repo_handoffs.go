@@ -219,17 +219,59 @@ func autoHandoffBreakerLine(sessionID int64, label string, abandoned int) (strin
 // persisted. The persisted incident is the once-only marker: later
 // abandonments of an already-suspended session stay silent.
 func suspendAutoHandoffsAfterAbandon(ctx context.Context, q Querier, sessionID int64, now time.Time) error {
-	var (
-		abandoned   int
-		agentID     int64
-		ownerUserID int64
-		agentName   string
-		agentType   string
-		adapter     string
-		machineName string
-		code        string
-		role        *string
-	)
+	s, err := loadAutoBreakerSession(ctx, q, sessionID)
+	if err != nil {
+		return err
+	}
+	if !domain.AutoHandoffBreakerTripped(s.abandoned) {
+		return nil
+	}
+	alreadySuspended, err := autoBreakerRecorded(ctx, q, sessionID, s.code)
+	if err != nil {
+		return err
+	}
+	if alreadySuspended {
+		return nil
+	}
+
+	label := domain.AutoHandoffBreakerLabel(s.agentName, s.machineName, s.code, s.role)
+	if err := tellAutoBreakerThread(ctx, q, sessionID, s.agentID, label, s.abandoned, now); err != nil {
+		return err
+	}
+
+	var ownerPtr *int64
+	if s.ownerUserID > 0 {
+		uid := s.ownerUserID
+		ownerPtr = &uid
+	}
+	return recordAutoBreakerIncident(ctx, q, sessionID, domain.BuildAutoHandoffBreakerIncident(
+		sessionID,
+		ownerPtr,
+		s.machineName,
+		s.agentName,
+		s.code,
+		domain.SessionTool(s.adapter, s.agentType),
+		label,
+		s.abandoned,
+		now,
+	))
+}
+
+// autoBreakerSession is what the circuit breaker reads of a session.
+type autoBreakerSession struct {
+	abandoned   int
+	agentID     int64
+	ownerUserID int64
+	agentName   string
+	agentType   string
+	adapter     string
+	machineName string
+	code        string
+	role        *string
+}
+
+func loadAutoBreakerSession(ctx context.Context, q Querier, sessionID int64) (autoBreakerSession, error) {
+	var s autoBreakerSession
 	err := q.QueryRow(ctx, `
 		SELECT (SELECT COUNT(*)::int
 		        FROM handoffs ha
@@ -242,13 +284,15 @@ func suspendAutoHandoffsAfterAbandon(ctx context.Context, q Querier, sessionID i
 		JOIN agents ag ON ag.id = s.agent_id
 		JOIN machines m ON m.id = ag.machine_id
 		WHERE s.id = $1
-	`, sessionID).Scan(&abandoned, &agentID, &ownerUserID, &agentName, &agentType, &adapter, &machineName, &code, &role)
+	`, sessionID).Scan(&s.abandoned, &s.agentID, &s.ownerUserID, &s.agentName, &s.agentType, &s.adapter, &s.machineName, &s.code, &s.role)
 	if err != nil {
-		return fmt.Errorf("load session %d for the auto handoff breaker: %w", sessionID, err)
+		return autoBreakerSession{}, fmt.Errorf("load session %d for the auto handoff breaker: %w", sessionID, err)
 	}
-	if !domain.AutoHandoffBreakerTripped(abandoned) {
-		return nil
-	}
+	return s, nil
+}
+
+// autoBreakerRecorded reports whether the once-only incident is already there.
+func autoBreakerRecorded(ctx context.Context, q Querier, sessionID int64, code string) (bool, error) {
 	var alreadySuspended bool
 	if err := q.QueryRow(ctx, `
 		SELECT EXISTS (
@@ -256,16 +300,13 @@ func suspendAutoHandoffsAfterAbandon(ctx context.Context, q Querier, sessionID i
 		    WHERE kind = $1 AND session_code = $2
 		)
 	`, domain.IncidentKindAutoHandoffSuspended, code).Scan(&alreadySuspended); err != nil {
-		return fmt.Errorf("check auto handoff breaker incident for session %d: %w", sessionID, err)
+		return false, fmt.Errorf("check auto handoff breaker incident for session %d: %w", sessionID, err)
 	}
-	if alreadySuspended {
-		return nil
-	}
+	return alreadySuspended, nil
+}
 
-	label := fmt.Sprintf("%s@%s#%s", agentName, machineName, code)
-	if role != nil && *role != "" {
-		label = fmt.Sprintf("%s (%s)", label, *role)
-	}
+// tellAutoBreakerThread posts the suspension line of the session.
+func tellAutoBreakerThread(ctx context.Context, q Querier, sessionID, agentID int64, label string, abandoned int, now time.Time) error {
 	content, launchEvent, data, err := autoHandoffBreakerLine(sessionID, label, abandoned)
 	if err != nil {
 		return err
@@ -287,23 +328,10 @@ func suspendAutoHandoffsAfterAbandon(ctx context.Context, q Querier, sessionID i
 			return err
 		}
 	}
+	return nil
+}
 
-	var ownerPtr *int64
-	if ownerUserID > 0 {
-		uid := ownerUserID
-		ownerPtr = &uid
-	}
-	inc := domain.BuildAutoHandoffBreakerIncident(
-		sessionID,
-		ownerPtr,
-		machineName,
-		agentName,
-		code,
-		domain.SessionTool(adapter, agentType),
-		label,
-		abandoned,
-		now,
-	)
+func recordAutoBreakerIncident(ctx context.Context, q Querier, sessionID int64, inc domain.ConnectorIncident) error {
 	if _, err := q.Exec(ctx, `
 		INSERT INTO connector_incidents (
 			kind, severity, machine, owner_user_id, agent, session_code, tool,
@@ -377,9 +405,7 @@ func abandonedAutoHandoffOriginThreadID(ctx context.Context, q Querier, sessionI
 	return originThreadID, nil
 }
 
-func (r *WorkerRepo) ListPendingHandoffEnds(ctx context.Context) ([]workerports.PendingHandoffEnd, error) {
-	q := QuerierFromContext(ctx, r.pool)
-	rows, err := q.Query(ctx, `
+const pendingHandoffEndsSQL = `
 		SELECT h.id, h.session_id, h.agent_id, a.machine_id,
 		       s.adapter, a.agent_type, COALESCE(s.session_key, ''),
 		       s.code, s.pid, COALESCE(s.cwd, ''),
@@ -457,7 +483,11 @@ func (r *WorkerRepo) ListPendingHandoffEnds(ctx context.Context) ([]workerports.
 		  AND h.end_mode IS NULL
 		  AND h.wait_ends_at IS NOT NULL
 		ORDER BY h.wait_ends_at ASC, h.id ASC
-	`, domain.ActionTypeSessionSpawn)
+	`
+
+func (r *WorkerRepo) ListPendingHandoffEnds(ctx context.Context) ([]workerports.PendingHandoffEnd, error) {
+	q := QuerierFromContext(ctx, r.pool)
+	rows, err := q.Query(ctx, pendingHandoffEndsSQL, domain.ActionTypeSessionSpawn)
 	if err != nil {
 		return nil, fmt.Errorf("list pending handoff ends: %w", err)
 	}

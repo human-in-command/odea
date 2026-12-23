@@ -160,3 +160,13 @@ func TestHandoffAlertThreads(t *testing.T) {
 		})
 	}
 }
+
+func TestAutoHandoffBreakerLabel(t *testing.T) {
+	role, empty := "Builder", ""
+	if got := AutoHandoffBreakerLabel("dev", "devbox", "ab12c", &role); got != "dev@devbox#ab12c (Builder)" {
+		t.Errorf("with a role = %q", got)
+	}
+	if got := AutoHandoffBreakerLabel("dev", "devbox", "ab12c", &empty); got != "dev@devbox#ab12c" {
+		t.Errorf("without a role = %q", got)
+	}
+}

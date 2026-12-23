@@ -1,6 +1,6 @@
 package postgres
 
-// ContentRepo decks: creation, reads with rounds, round advancement and readiness.
+// ContentRepo decks: creation, reads with rounds and round advancement.
 
 import (
 	"context"
@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"github.com/jackc/pgx/v5"
 	"odea/server/internal/domain"
-	"odea/shared/apiv3"
 	"time"
 )
 
@@ -87,17 +86,7 @@ func (r *ContentRepo) CreateDeck(ctx context.Context, deck domain.Deck, pinned b
 	return r.GetDeck(ctx, deck.ThreadID, id, false)
 }
 
-func (r *ContentRepo) GetDeck(ctx context.Context, threadID, deckID int64, includeArchived bool) (domain.Deck, error) {
-	q := QuerierFromContext(ctx, r.pool)
-	var (
-		out         domain.Deck
-		choiceJSON  []byte
-		archivedBy  *string
-		pinnedBy    *string
-		sessionCode *string
-		sessionRole *string
-	)
-	err := q.QueryRow(ctx, `
+const getDeckSQL = `
 		SELECT
 			dk.id, dk.thread_id, ot.subject, dt.is_origin, dt.access_mode,
 			dk.title, dk.owner_agent, dk.created_session,
@@ -116,7 +105,43 @@ func (r *ContentRepo) GetDeck(ctx context.Context, threadID, deckID int64, inclu
 		JOIN machines m ON m.id = a.machine_id
 		LEFT JOIN sessions s ON s.id = dk.created_session
 		WHERE dk.id = $2
-	`, threadID, deckID).Scan(
+	`
+
+func (r *ContentRepo) GetDeck(ctx context.Context, threadID, deckID int64, includeArchived bool) (domain.Deck, error) {
+	out, err := r.getDeckRow(ctx, threadID, deckID)
+	if err != nil {
+		return domain.Deck{}, err
+	}
+	blocks, err := r.listDeckBlocks(ctx, threadID, deckID, includeArchived)
+	if err != nil {
+		return domain.Deck{}, err
+	}
+	out.Blocks = blocks
+	globalRemarks, err := r.listDeckGlobalRemarks(ctx, deckID)
+	if err != nil {
+		return domain.Deck{}, err
+	}
+	out.GlobalRemarks = globalRemarks
+	attachedThreads, err := r.ListDeckThreads(ctx, deckID)
+	if err != nil {
+		return domain.Deck{}, err
+	}
+	out.AttachedThreads = attachedThreads
+	return out, nil
+}
+
+// getDeckRow reads the deck itself, without its blocks, remarks and threads.
+func (r *ContentRepo) getDeckRow(ctx context.Context, threadID, deckID int64) (domain.Deck, error) {
+	q := QuerierFromContext(ctx, r.pool)
+	var (
+		out         domain.Deck
+		choiceJSON  []byte
+		archivedBy  *string
+		pinnedBy    *string
+		sessionCode *string
+		sessionRole *string
+	)
+	err := q.QueryRow(ctx, getDeckSQL, threadID, deckID).Scan(
 		&out.ID, &out.ThreadID, &out.OriginThreadSubject, &out.IsOrigin, &out.AccessMode,
 		&out.Title, &out.OwnerAgent, &out.CreatedSession,
 		&out.CreatedAt, &out.ArchivedAt, &archivedBy,
@@ -132,6 +157,12 @@ func (r *ContentRepo) GetDeck(ctx context.Context, threadID, deckID int64, inclu
 		}
 		return domain.Deck{}, fmt.Errorf("get deck (%d, %d): %w", threadID, deckID, err)
 	}
+	completeDeckRow(&out, sessionCode, sessionRole, archivedBy, pinnedBy, choiceJSON)
+	return out, nil
+}
+
+// completeDeckRow fills the fields derived from the nullable columns of a deck.
+func completeDeckRow(out *domain.Deck, sessionCode, sessionRole, archivedBy, pinnedBy *string, choiceJSON []byte) {
 	out.OriginThreadID = out.ThreadID
 	out.Owner.AgentID = out.OwnerAgent
 	out.Owner.SessionID = out.CreatedSession
@@ -153,23 +184,6 @@ func (r *ContentRepo) GetDeck(ctx context.Context, threadID, deckID int64, inclu
 	if len(out.Choices) == 0 && out.Nature == "decide" {
 		out.Choices = domain.DefaultDeckChoices()
 	}
-
-	blocks, err := r.listDeckBlocks(ctx, threadID, deckID, includeArchived)
-	if err != nil {
-		return domain.Deck{}, err
-	}
-	out.Blocks = blocks
-	globalRemarks, err := r.listDeckGlobalRemarks(ctx, deckID)
-	if err != nil {
-		return domain.Deck{}, err
-	}
-	out.GlobalRemarks = globalRemarks
-	attachedThreads, err := r.ListDeckThreads(ctx, deckID)
-	if err != nil {
-		return domain.Deck{}, err
-	}
-	out.AttachedThreads = attachedThreads
-	return out, nil
 }
 
 // deckRoundSummaries builds one summary per round of the deck, dating each round's
@@ -333,216 +347,4 @@ func (r *ContentRepo) AdvanceDeckToNextRound(ctx context.Context, deckID int64) 
 		return 0, fmt.Errorf("advance deck %d round: %w", deckID, err)
 	}
 	return newRound, nil
-}
-
-func (r *ContentRepo) MarkDeckReady(ctx context.Context, threadID, deckID int64, byAgent int64, bySession *int64, now time.Time) (domain.Deck, int, int, error) {
-	q := QuerierFromContext(ctx, r.pool)
-	var (
-		state      string
-		round      int
-		archivedAt *time.Time
-	)
-	err := q.QueryRow(ctx, `
-		SELECT d.state, d.round, d.archived_at
-		FROM decks d
-		JOIN deck_threads dt ON dt.deck_id = d.id AND dt.thread_id = $2
-		WHERE d.id = $1
-		FOR UPDATE OF d
-	`, deckID, threadID).Scan(&state, &round, &archivedAt)
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return domain.Deck{}, 0, 0, domain.ErrNotFound
-		}
-		return domain.Deck{}, 0, 0, fmt.Errorf("lock deck %d for ready: %w", deckID, err)
-	}
-	if archivedAt != nil {
-		return domain.Deck{}, 0, 0, domain.Conflict(
-			apiv3.CodeDocumentArchived,
-			"Cannot mark an archived document ready.",
-			"Restore the document first.",
-		)
-	}
-	if round <= 0 {
-		round = 1
-	}
-
-	var roundBlockCount int
-	if err := q.QueryRow(ctx, `
-		SELECT COUNT(*)
-		FROM blocks b
-		WHERE b.deck_id = $1
-		  AND b.archived_at IS NULL
-		  AND (
-			b.round = $2
-			OR EXISTS (
-				SELECT 1 FROM block_versions bv
-				WHERE bv.block_id = b.id AND bv.round = $2
-			)
-		  )
-	`, deckID, round).Scan(&roundBlockCount); err != nil {
-		return domain.Deck{}, 0, 0, fmt.Errorf("count current round blocks for deck %d: %w", deckID, err)
-	}
-	if roundBlockCount == 0 {
-		return domain.Deck{}, 0, 0, domain.InvalidInput(
-			apiv3.CodeEmptyRound,
-			"This round has no active blocks to submit for review.",
-			"Add or edit at least one block before marking the document ready.",
-		)
-	}
-
-	if _, err := q.Exec(ctx, `
-		UPDATE decks
-		SET state = 'ready', ready_at = $1, ready_by = $2, ready_session = $3
-		WHERE id = $4
-	`, now, byAgent, bySession, deckID); err != nil {
-		return domain.Deck{}, 0, 0, fmt.Errorf("mark deck %d ready: %w", deckID, err)
-	}
-
-	// Clear any prior filed or dismissed read state so every human reader sees
-	// the newly delivered round back in their inbox.
-	if _, err := q.Exec(ctx, `
-		UPDATE deck_reads
-		SET filed_at = NULL, filed_comment = NULL, dismissed_at = NULL
-		WHERE deck_id = $1
-	`, deckID); err != nil {
-		return domain.Deck{}, 0, 0, fmt.Errorf("clear deck_reads filed state for deck %d: %w", deckID, err)
-	}
-
-	var totalBlocks, totalFiles int
-	if err := q.QueryRow(ctx, `
-		SELECT COUNT(*), COUNT(*) FILTER (WHERE type = 'attachment')
-		FROM blocks
-		WHERE deck_id = $1 AND archived_at IS NULL
-	`, deckID).Scan(&totalBlocks, &totalFiles); err != nil {
-		return domain.Deck{}, 0, 0, fmt.Errorf("count deck %d blocks/files: %w", deckID, err)
-	}
-
-	updated, err := r.GetDeck(ctx, threadID, deckID, false)
-	if err != nil {
-		return domain.Deck{}, 0, 0, err
-	}
-	return updated, totalBlocks, totalFiles, nil
-}
-
-func (r *ContentRepo) WithdrawDeckReady(ctx context.Context, threadID, deckID int64) (domain.Deck, int, int, error) {
-	q := QuerierFromContext(ctx, r.pool)
-	var (
-		state      string
-		round      int
-		readyAt    *time.Time
-		archivedAt *time.Time
-	)
-	err := q.QueryRow(ctx, `
-		SELECT d.state, d.round, d.ready_at, d.archived_at
-		FROM decks d
-		JOIN deck_threads dt ON dt.deck_id = d.id AND dt.thread_id = $2
-		WHERE d.id = $1
-		FOR UPDATE OF d
-	`, deckID, threadID).Scan(&state, &round, &readyAt, &archivedAt)
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return domain.Deck{}, 0, 0, domain.ErrNotFound
-		}
-		return domain.Deck{}, 0, 0, fmt.Errorf("lock deck %d for withdraw: %w", deckID, err)
-	}
-	if archivedAt != nil {
-		return domain.Deck{}, 0, 0, domain.Conflict(
-			apiv3.CodeDocumentArchived,
-			"Cannot withdraw an archived document.",
-			"Restore the document first.",
-		)
-	}
-	if round <= 0 {
-		round = 1
-	}
-
-	if readyAt != nil {
-		var opened bool
-		if err := q.QueryRow(ctx, `
-			SELECT EXISTS (
-				SELECT 1 FROM deck_reads
-				WHERE deck_id = $1 AND opened_at IS NOT NULL AND opened_at > $2
-			)
-		`, deckID, *readyAt).Scan(&opened); err != nil {
-			return domain.Deck{}, 0, 0, fmt.Errorf("check deck_reads for withdraw: %w", err)
-		}
-		if opened {
-			return domain.Deck{}, 0, 0, domain.Conflict(
-				apiv3.CodeReviewStarted,
-				"Review has already started: a human has opened this document.",
-				"Wait for the review to complete, then open the next round with your updates.",
-			)
-		}
-	}
-
-	var hasVerdict bool
-	if err := q.QueryRow(ctx, `
-		SELECT EXISTS (
-			SELECT 1
-			FROM block_versions bv
-			JOIN blocks b ON b.id = bv.block_id
-			WHERE b.deck_id = $1
-			  AND bv.round = $2
-			  AND bv.operation = 'status'
-			  AND COALESCE(bv.status, '') NOT IN ('', 'to_review', 'a_voir')
-		) OR EXISTS (
-			SELECT 1
-			FROM blocks b
-			WHERE b.deck_id = $1
-			  AND b.round = $2
-			  AND b.archived_at IS NULL
-			  AND COALESCE(b.status, '') NOT IN ('', 'to_review', 'a_voir')
-		)
-	`, deckID, round).Scan(&hasVerdict); err != nil {
-		return domain.Deck{}, 0, 0, fmt.Errorf("check verdicts for withdraw: %w", err)
-	}
-	if hasVerdict {
-		return domain.Deck{}, 0, 0, domain.Conflict(
-			apiv3.CodeReviewStarted,
-			"Review has already started: at least one block has a verdict in this round.",
-			"Wait for the review to complete, then open the next round with your updates.",
-		)
-	}
-
-	var hasHumanRemark bool
-	if err := q.QueryRow(ctx, `
-		SELECT EXISTS (
-			SELECT 1
-			FROM block_remarks br
-			JOIN agents a ON a.id = br.by_agent
-			WHERE br.deck_id = $1
-			  AND br.round = $2
-			  AND a.agent_type = 'human'
-		)
-	`, deckID, round).Scan(&hasHumanRemark); err != nil {
-		return domain.Deck{}, 0, 0, fmt.Errorf("check human remarks for withdraw: %w", err)
-	}
-	if hasHumanRemark {
-		return domain.Deck{}, 0, 0, domain.Conflict(
-			apiv3.CodeReviewStarted,
-			"Review has already started: a human has commented on this round.",
-			"Wait for the review to complete, then open the next round with your updates.",
-		)
-	}
-
-	if _, err := q.Exec(ctx, `
-		UPDATE decks SET state = 'draft' WHERE id = $1
-	`, deckID); err != nil {
-		return domain.Deck{}, 0, 0, fmt.Errorf("withdraw deck %d ready state: %w", deckID, err)
-	}
-
-	var totalBlocks, totalFiles int
-	if err := q.QueryRow(ctx, `
-		SELECT COUNT(*), COUNT(*) FILTER (WHERE type = 'attachment')
-		FROM blocks
-		WHERE deck_id = $1 AND archived_at IS NULL
-	`, deckID).Scan(&totalBlocks, &totalFiles); err != nil {
-		return domain.Deck{}, 0, 0, fmt.Errorf("count deck %d blocks/files: %w", deckID, err)
-	}
-
-	updated, err := r.GetDeck(ctx, threadID, deckID, false)
-	if err != nil {
-		return domain.Deck{}, 0, 0, err
-	}
-	return updated, totalBlocks, totalFiles, nil
 }

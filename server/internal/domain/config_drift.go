@@ -3,6 +3,7 @@ package domain
 import (
 	"fmt"
 	"strings"
+	"time"
 )
 
 // effortSuffixes lists trailing reasoning-effort suffixes that some tools
@@ -162,4 +163,53 @@ func formatLaunchConfigDriftMessage(modelDrift, effortDrift bool, reqModel, appM
 		}
 	}
 	return "launch config drift: " + strings.Join(parts, "; ")
+}
+
+// AppliedLaunchSettings merges a metric report into what the session already
+// reported. ok is true when the report brings the first model or the first
+// reasoning effort of the session, the only moment a launch drift is looked for.
+func AppliedLaunchSettings(prevModel, prevReasoning, model, reasoning string) (appliedModel, appliedReasoning string, ok bool) {
+	appliedModel, appliedReasoning = strings.TrimSpace(model), strings.TrimSpace(reasoning)
+	ok = (prevModel == "" && appliedModel != "") || (prevReasoning == "" && appliedReasoning != "")
+	if appliedModel == "" {
+		appliedModel = prevModel
+	}
+	if appliedReasoning == "" {
+		appliedReasoning = prevReasoning
+	}
+	return appliedModel, appliedReasoning, ok && (appliedModel != "" || appliedReasoning != "")
+}
+
+// ExpectedAtMax reports the one drift that is none: an explicit max-tier launch
+// (including an owner override that placed a model at max) with no requested
+// effort is expected to run at max effort.
+func (d LaunchConfigDrift) ExpectedAtMax(level string, rank int) bool {
+	return d.EffortDrift && !d.ModelDrift && d.RequestedEffort == "" && d.AppliedEffort == "max" &&
+		(strings.EqualFold(strings.TrimSpace(level), "max") || rank >= MaxRank)
+}
+
+// BuildConfigDriftIncident constructs the incident of a session that does not
+// run on what its launch asked for.
+func BuildConfigDriftIncident(sess SessionDetail, drift LaunchConfigDrift, tool string, details []byte, now time.Time) ConnectorIncident {
+	sessionCode := strings.TrimSpace(sess.Code)
+	if sessionCode == "" {
+		sessionCode = fmt.Sprintf("%d", sess.ID)
+	}
+	var ownerID *int64
+	if sess.OwnerUserID > 0 {
+		uid := sess.OwnerUserID
+		ownerID = &uid
+	}
+	return ConnectorIncident{
+		Kind:        IncidentKindConfigDrift,
+		Severity:    drift.Severity,
+		Machine:     strings.TrimSpace(sess.MachineName),
+		OwnerUserID: ownerID,
+		Agent:       strings.TrimSpace(sess.AgentName),
+		SessionCode: sessionCode,
+		Tool:        tool,
+		Message:     drift.Message,
+		Details:     details,
+		OccurredAt:  now,
+	}
 }

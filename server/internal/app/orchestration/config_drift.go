@@ -3,12 +3,32 @@ package orchestration
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"strings"
 	"time"
 
 	"odea/server/internal/domain"
 )
+
+// spawnDriftParams is what a spawn action asked the session to run on.
+type spawnDriftParams struct {
+	Tool      string `json:"tool"`
+	Model     string `json:"model"`
+	Reasoning string `json:"reasoning"`
+	Effort    string `json:"effort"`
+	Level     string `json:"level"`
+	Rank      int    `json:"rank"`
+}
+
+// launchDrift is a mismatch found between a session and its launch.
+type launchDrift struct {
+	sess         domain.SessionDetail
+	act          domain.Action
+	drift        domain.LaunchConfigDrift
+	tool         string
+	level        string
+	reqModel     string
+	appliedModel string
+}
 
 // maybeRecordLaunchConfigDrift checks whether the first non-empty model or
 // reasoning report for an Odea-launched session differs from the values
@@ -24,44 +44,28 @@ func (s *Service) maybeRecordLaunchConfigDrift(
 	if s.incidents == nil {
 		return
 	}
-
-	newModel := strings.TrimSpace(it.Model)
-	newReasoning := strings.TrimSpace(it.Reasoning)
-	firstModel := prevModel == "" && newModel != ""
-	firstReasoning := prevReasoning == "" && newReasoning != ""
-	if !firstModel && !firstReasoning {
+	appliedModel, appliedReasoning, first := domain.AppliedLaunchSettings(prevModel, prevReasoning, it.Model, it.Reasoning)
+	if !first {
 		return
 	}
-
-	appliedModel := newModel
-	if appliedModel == "" {
-		appliedModel = prevModel
-	}
-	appliedReasoning := newReasoning
-	if appliedReasoning == "" {
-		appliedReasoning = prevReasoning
-	}
-	if appliedModel == "" && appliedReasoning == "" {
+	found, ok := s.findLaunchDrift(ctx, it, appliedModel, appliedReasoning)
+	if !ok {
 		return
 	}
+	s.recordLaunchDrift(ctx, actor, found, now)
+}
 
+// findLaunchDrift compares the applied settings with the session's spawn action.
+func (s *Service) findLaunchDrift(ctx context.Context, it ConnectorSessionMetricInput, appliedModel, appliedReasoning string) (launchDrift, bool) {
 	sess, err := s.sessions.GetSessionByID(ctx, it.SessionID)
 	if err != nil {
-		return
+		return launchDrift{}, false
 	}
 	act, err := s.stores.SpawnActions.FindSpawnActionForSession(ctx, sess.ID, sess.MachineID, sess.SessionKey)
 	if err != nil {
-		return
+		return launchDrift{}, false
 	}
-
-	var params struct {
-		Tool      string `json:"tool"`
-		Model     string `json:"model"`
-		Reasoning string `json:"reasoning"`
-		Effort    string `json:"effort"`
-		Level     string `json:"level"`
-		Rank      int    `json:"rank"`
-	}
+	var params spawnDriftParams
 	if len(act.Parameters) > 0 {
 		_ = json.Unmarshal(act.Parameters, &params)
 	}
@@ -80,58 +84,40 @@ func (s *Service) maybeRecordLaunchConfigDrift(
 	}
 
 	drift := domain.DetectLaunchConfigDrift(tool, reqModel, reqEffort, appliedModel, appliedReasoning)
-	if drift == nil {
-		return
+	if drift == nil || drift.ExpectedAtMax(params.Level, params.Rank) {
+		return launchDrift{}, false
 	}
-	// An explicit max-tier launch (including an owner override that placed a
-	// model at max) is expected to run at max effort.
-	if drift.EffortDrift && !drift.ModelDrift && drift.RequestedEffort == "" && drift.AppliedEffort == "max" &&
-		(strings.EqualFold(strings.TrimSpace(params.Level), "max") || params.Rank >= domain.MaxRank) {
-		return
-	}
+	return launchDrift{
+		sess: sess, act: act, drift: *drift, tool: tool, level: strings.TrimSpace(params.Level),
+		reqModel: reqModel, appliedModel: appliedModel,
+	}, true
+}
 
+func (d launchDrift) details() []byte {
 	detailsMap := map[string]any{
-		"action_id":        act.ID,
-		"session_id":       sess.ID,
-		"requested_model":  reqModel,
-		"applied_model":    appliedModel,
-		"requested_effort": drift.RequestedEffort,
-		"applied_effort":   drift.AppliedEffort,
-		"model_drift":      drift.ModelDrift,
-		"effort_drift":     drift.EffortDrift,
+		"action_id":        d.act.ID,
+		"session_id":       d.sess.ID,
+		"requested_model":  d.reqModel,
+		"applied_model":    d.appliedModel,
+		"requested_effort": d.drift.RequestedEffort,
+		"applied_effort":   d.drift.AppliedEffort,
+		"model_drift":      d.drift.ModelDrift,
+		"effort_drift":     d.drift.EffortDrift,
 	}
-	if lvl := strings.TrimSpace(params.Level); lvl != "" {
-		detailsMap["requested_level"] = lvl
+	if d.level != "" {
+		detailsMap["requested_level"] = d.level
 	}
 	detailsJSON, _ := json.Marshal(detailsMap)
+	return detailsJSON
+}
 
-	sessionCode := strings.TrimSpace(sess.Code)
-	if sessionCode == "" {
-		sessionCode = fmt.Sprintf("%d", sess.ID)
-	}
-	var ownerID *int64
-	if sess.OwnerUserID > 0 {
-		uid := sess.OwnerUserID
-		ownerID = &uid
-	}
-
-	inc := domain.ConnectorIncident{
-		Kind:        domain.IncidentKindConfigDrift,
-		Severity:    drift.Severity,
-		Machine:     strings.TrimSpace(sess.MachineName),
-		OwnerUserID: ownerID,
-		Agent:       strings.TrimSpace(sess.AgentName),
-		SessionCode: sessionCode,
-		Tool:        tool,
-		Message:     drift.Message,
-		Details:     detailsJSON,
-		OccurredAt:  now,
-	}
+func (s *Service) recordLaunchDrift(ctx context.Context, actor domain.Actor, found launchDrift, now time.Time) {
+	inc := domain.BuildConfigDriftIncident(found.sess, found.drift, found.tool, found.details(), now)
 	if _, _, err := s.incidents.RecordOnceForSession(ctx, actor, inc); err != nil && s.logger != nil {
 		s.logger.Warn("record launch config drift incident failed",
-			"session_id", sess.ID,
-			"session_code", sessionCode,
-			"action_id", act.ID,
+			"session_id", found.sess.ID,
+			"session_code", inc.SessionCode,
+			"action_id", found.act.ID,
 			"error", err,
 		)
 	}
