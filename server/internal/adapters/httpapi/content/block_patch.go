@@ -11,16 +11,19 @@ import (
 	"odea/shared/apiv3"
 )
 
-// blockPatchRequest is the body of a block edit call.
+// blockPatchRequest is the body of a block edit call. An empty choices array
+// removes them.
 type blockPatchRequest struct {
-	Version    int                `json:"version"`
+	_          struct{}           `api:"name=agora__v3__decks__EditBody,title=EditBody"`
+	Version    int                `json:"version" api:"required,min=1.0"`
 	Content    *string            `json:"content"`
 	Caption    *string            `json:"caption"`
-	Attachment *int64             `json:"attachment"`
-	Choices    *[]json.RawMessage `json:"choices"` // an empty array removes them
+	Attachment *int64             `json:"attachment" api:"hidden"`
+	Choices    *[]json.RawMessage `json:"choices" api:"items=@choiceBody"`
 	Beside     *bool              `json:"beside"`
 	// Recommended is the 1-based index of the recommended choice; null removes it, absent leaves it.
-	Recommended json.RawMessage `json:"recommended"`
+	Recommended json.RawMessage `json:"recommended" api:"hidden"`
+	_           *string         `api:"unread,name=status"`
 }
 
 // onlyPlaces tells that the call changes nothing but the block's place.

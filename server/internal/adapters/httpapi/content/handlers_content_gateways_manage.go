@@ -24,13 +24,7 @@ func (h *Handler) handleCreateGateway(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Name        string `json:"name"`
-		DurationH   int    `json:"duration_h"`
-		History     *bool  `json:"history"`
-		Permissions string `json:"permissions"`
-		Mode        string `json:"mode"`
-	}
+	var body createIn
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -248,9 +242,7 @@ func (h *Handler) handleExtendGateway(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		DurationHours int `json:"duration_h"`
-	}
+	var body extendIn
 	if r.Body != nil && r.ContentLength != 0 {
 		if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 			httpx.WriteError(w, r, h.deps.Logger, err)
@@ -281,10 +273,7 @@ func (h *Handler) handleRearmGateway(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		DurationHours int   `json:"duration_h"`
-		History       *bool `json:"history"`
-	}
+	var body rearmIn
 	if r.Body != nil && r.ContentLength != 0 {
 		if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 			httpx.WriteError(w, r, h.deps.Logger, err)

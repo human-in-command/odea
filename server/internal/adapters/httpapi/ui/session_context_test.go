@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -14,11 +15,12 @@ import (
 type projectIndexUIRepo struct {
 	uiports.UIProjectIndexRepository
 	index *domain.ProjectIndex
+	err   error
 	rows  []uiports.SessionProjectRow
 }
 
-func (s *projectIndexUIRepo) LoadProjectIndex(context.Context, int64) *domain.ProjectIndex {
-	return s.index
+func (s *projectIndexUIRepo) LoadProjectIndex(context.Context, int64) (*domain.ProjectIndex, error) {
+	return s.index, s.err
 }
 func (s *projectIndexUIRepo) ListSessionProjectRows(context.Context, []int64) ([]uiports.SessionProjectRow, error) {
 	return s.rows, nil
@@ -47,5 +49,29 @@ func TestLoadSessionSpacesResolvesOwnAndForeignSessions(t *testing.T) {
 
 	if out := (&Handler{}).LoadSessionSpaces(context.Background(), 7, []int64{1}); len(out) != 0 {
 		t.Fatalf("without a UI service spaces = %+v, want none", out)
+	}
+}
+
+// An unreadable project index marks every requested session unreadable: a space filter hides
+// it, the unfiltered list keeps it.
+func TestLoadSessionSpacesMarksUnreadableWhenIndexFails(t *testing.T) {
+	repo := &projectIndexUIRepo{
+		err:  errors.New("db unavailable"),
+		rows: []uiports.SessionProjectRow{{SessionID: 1, MachineOwner: 7}},
+	}
+	h := NewHandler(Deps{UI: uiapp.NewService(uiapp.Stores{ProjectIndex: repo}, ports.NewFakeClock(time.Unix(0, 0)), "test")})
+
+	got := h.LoadSessionSpaces(context.Background(), 7, []int64{1, 2})
+	for _, id := range []int64{1, 2} {
+		set, ok := got[id]
+		if !ok || !set.Unreadable {
+			t.Fatalf("session %d spaces = %+v (present %v), want unreadable", id, set, ok)
+		}
+		if domain.SpaceSetVisible(set, "work") {
+			t.Fatalf("session %d shown under the work filter despite the unreadable index", id)
+		}
+		if !domain.SpaceSetVisible(set, domain.SpaceKeyAll) {
+			t.Fatalf("session %d hidden in the unfiltered list", id)
+		}
 	}
 }

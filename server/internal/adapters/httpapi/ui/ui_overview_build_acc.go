@@ -577,6 +577,7 @@ func setThreadContextFields(t *overviewThread, c httpx.ThreadContext) {
 	}
 	t.Spaces = httpx.NonNilStrings(c.Spaces.Keys)
 	t.AllSpaces = c.Spaces.AllSpaces
+	t.unreadable = c.Spaces.Unreadable
 	t.ContextProjects = projects
 	t.AwaitsMe = c.AwaitsMe
 	t.MyWakeup = c.MyWakeup
@@ -586,4 +587,5 @@ func setThreadContextFields(t *overviewThread, c httpx.ThreadContext) {
 func setOverviewSessionSpaces(s *OverviewSession, set domain.SpaceSet) {
 	s.Spaces = httpx.NonNilStrings(set.Keys)
 	s.AllSpaces = set.AllSpaces
+	s.unreadable = set.Unreadable
 }

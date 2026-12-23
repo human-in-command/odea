@@ -36,13 +36,7 @@ func (h *Handler) handleUIDeckVerdicts(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Verdicts []struct {
-			BlockID int64   `json:"block_id"`
-			Status  *string `json:"status"`
-			Version int     `json:"version"`
-		} `json:"verdicts"`
-	}
+	var body verdictsBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return

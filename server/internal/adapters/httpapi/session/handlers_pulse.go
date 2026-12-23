@@ -95,9 +95,9 @@ func (h *Handler) handlePulseParity(w http.ResponseWriter, r *http.Request) {
 			httpx.WriteError(w, r, h.deps.Logger, fmt.Errorf("read the pulse: %w", err))
 			return
 		}
-		var built pulseBuiltState
-		items, byMachine, machOrder, built = h.assemblePulseItems(r.Context(), actor, contextMode, machineFilter, agentFilter, now, snap)
 		unread := sessionapp.NewUnreadParts(h.deps.Logger)
+		var built pulseBuiltState
+		items, byMachine, machOrder, built = h.assemblePulseItems(r.Context(), actor, contextMode, machineFilter, agentFilter, now, snap, unread)
 		trees = h.assemblePulseTrees(r.Context(), actor, scope, projectFilter, snap, built, unread)
 		unreadParts = append(snap.Unread, unread.List()...)
 	}
@@ -137,7 +137,7 @@ func parsePulseLimit(raw string) int {
 	return 0
 }
 
-func (h *Handler) assemblePulseItems(ctx context.Context, actor domain.Actor, contextMode, machineFilter, agentFilter string, now time.Time, snap sessionapp.PulseSnapshot) ([]pulseAgentItemJSON, map[string]*pulseMachineJSON, []string, pulseBuiltState) {
+func (h *Handler) assemblePulseItems(ctx context.Context, actor domain.Actor, contextMode, machineFilter, agentFilter string, now time.Time, snap sessionapp.PulseSnapshot, unread *sessionapp.UnreadParts) ([]pulseAgentItemJSON, map[string]*pulseMachineJSON, []string, pulseBuiltState) {
 	items := make([]pulseAgentItemJSON, 0, len(snap.Agents))
 	byMachine := make(map[string]*pulseMachineJSON)
 	machOrder := make([]string, 0)
@@ -151,7 +151,7 @@ func (h *Handler) assemblePulseItems(ctx context.Context, actor domain.Actor, co
 		presences = httpx.GetSessionPresences(ctx, h.deps.Ephemeral, snap.AllOpenSessionIDs)
 	}
 	toolOutages := h.reads().LoadActiveToolOutages(ctx, snap.MachineIDs, now)
-	sessSpaces, sessProjects, callerProject := h.loadPulseSessionProjects(ctx, actor, snap.AllOpenSessionIDs)
+	sessSpaces, sessProjects, callerProject := h.loadPulseSessionProjects(ctx, actor, snap.AllOpenSessionIDs, unread)
 	deliveryStates := h.reads().LoadAnswerReadings(ctx, snap.AllOpenSessionIDs)
 	// Space filter. An own session: its project's spaces. Another user's
 	// session: like the Network view, it stays while it takes part in no thread or in

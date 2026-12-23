@@ -7,11 +7,9 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { adjustForces } from './network-force-fields.js';
 import { agentViz, threadViz, vizHuman } from './network-viz.js';
 import { graph } from './network-graph.js';
 import { linkColor, linkMaterial, linkWidth, updateGlows, libraryDraws } from './network-links.js';
-import { releaseIslets, setIslets } from './network-islets.js';
 import { rendered, selectRendered } from './network-renders.js';
 import { resumeScene } from './network-bundle.js';
 import { sessionSceneState } from './network-session-state.js';
@@ -42,12 +40,9 @@ export function applyRendered(name, /** @type {(() => void)=} */ reread) {
     .linkCurvature(0)
     .linkColor((l) => linkColor(l))
     .linkWidth((l) => linkWidth(l));
-  adjustForces(graph.G);
   graph.G.refresh();
   if (graph.G.d3ReheatSimulation) graph.G.d3ReheatSimulation();
-  if (rendered().ilots) setIslets(true);
   if (rendered().g5) { graph.ilesSig = null; setG5(); }   // islands and plates in theme colors
-  else if (graph.ilots) releaseIslets();
   const R = rendered(), now = performance.now();
   for (const v of graph.aviz.values()) {
     if (v.n && v.n.sess) R.peindreSession(v, sessionSceneState(v.n), now);
@@ -101,7 +96,7 @@ export function adjustGleam(conf) {
     if (b) { graph.bloom.strength = b[0]; graph.bloom.radius = b[1]; graph.bloom.threshold = b[2]; }
   }
   try {
-    graph.G.renderer().setPixelRatio(rendered().simple ? 1 : (window.devicePixelRatio || 1));
+    graph.G.renderer().setPixelRatio(window.devicePixelRatio || 1);
   } catch (e) { /* renderer not there yet */ }
 }
 

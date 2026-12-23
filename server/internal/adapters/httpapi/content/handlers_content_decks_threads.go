@@ -22,13 +22,7 @@ func (h *Handler) handleAttachDeck(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		TargetThreadID *int64 `json:"target_thread_id"`
-		AccessMode     string `json:"access_mode"`
-		ReadOnly       bool   `json:"readonly"`
-		Confirm        bool   `json:"confirm"`
-		Audience       string `json:"audience"`
-	}
+	var body attachDeckBody
 	if r.Body != nil && r.ContentLength != 0 {
 		if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 			httpx.WriteError(w, r, h.deps.Logger, err)

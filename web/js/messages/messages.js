@@ -21,6 +21,9 @@ import { createMessageCardRenderer, deliveryEl,
 import { authorName, createEventPills } from './messages-events.js';
 import { createMarkdownEngine } from './messages-markdown.js';
 import { createMessageStream } from './messages-stream.js';
+import { adjustScale } from './messages-scale.js';
+
+export { adjustScale };
 
 /** @typedef {import('../events/events-shared-pure.js').ThreadLine} ThreadLine */
 /** @typedef {import('../core/refs-pure.js').RefsResponse} RefsResponse */
@@ -101,6 +104,7 @@ function katexWhen() {
     const s = document.createElement('script');
     s.src = KATEX_JS;
     s.onload = () => {
+      // katex is attached to window by the vendor script at runtime; Window does not declare it.
       const k = /** @type {VendorWindow} */ (window).katex;
       if (k && typeof k.renderToString === 'function') { received(); return; }
       replay(new Error(tp('msg.err_katex_no_api')));
@@ -159,6 +163,7 @@ async function passMaths() {
  * @returns {Node | null}
  */
 function mathEl(content, display) {
+  // katex is attached to window by the vendor script at runtime; Window does not declare it.
   const k = /** @type {VendorWindow} */ (window).katex;
   if (!k || typeof k.renderToString !== 'function') return null;
   const rendered = contentMath(content, display);
@@ -173,6 +178,7 @@ function mathEl(content, display) {
  * @returns {DocumentFragment | null}
  */
 function contentMath(content, display) {
+  // katex is attached to window by the vendor script at runtime; Window does not declare it.
   const k = /** @type {VendorWindow} */ (window).katex;
   if (!k) return null;
   let html;
@@ -187,10 +193,12 @@ function contentMath(content, display) {
   const tpl = document.createElement('template');
   tpl.innerHTML = html;
   for (const n of tpl.content.querySelectorAll('[data-kstyle]')) {
+    // getAttribute is string | null; the selector matched only nodes that carry data-kstyle.
     const decls = /** @type {string} */ (n.getAttribute('data-kstyle'));
     n.removeAttribute('data-kstyle');
     for (const decl of decls.split(';')) {
       const i = decl.indexOf(':');
+      // querySelectorAll gives Element; style is an HTMLElement property.
       if (i > 0) /** @type {HTMLElement} */ (n).style.setProperty(decl.slice(0, i).trim(), decl.slice(i + 1).trim());
     }
   }
@@ -226,8 +234,10 @@ function mermaidWhen() {
     const s = document.createElement('script');
     s.src = '/static/vendor/mermaid/mermaid.min.js';
     s.onload = () => {
+      // mermaid is attached to window by the vendor script at runtime; Window does not declare it.
       const m = /** @type {VendorWindow} */ (window).mermaid;
       if (m && typeof m.initialize === 'function' && typeof m.render === 'function') {
+        // A caught value is untyped (unknown under strict typing); replay takes an Error.
         try { m.initialize(configMermaid()); res(m); return; } catch (e) { replay(/** @type {Error} */ (e)); }
       }
       replay(new Error(tp('msg.err_mermaid_no_api')));
@@ -274,18 +284,22 @@ function setGuardMermaid(id) {
   const appNative = Node.prototype.appendChild;
   const parseNative = DOMParser.prototype.parseFromString;
   Element.prototype.setAttribute = function (/** @type {string} */ name, /** @type {string} */ val) {
+    // this is an Element in the prototype patch; style exists on HTMLElement only.
     if (name === 'style') { /** @type {HTMLElement} */ (this).style.cssText = val == null ? '' : String(val); return; }
     return nativeSet.call(this, name, val);
   };
   Element.prototype.setAttributeNS = function (/** @type {string | null} */ ns, /** @type {string} */ name, /** @type {string} */ val) {
+    // this is an Element in the prototype patch; style exists on HTMLElement only.
     if (name === 'style') { /** @type {HTMLElement} */ (this).style.cssText = val == null ? '' : String(val); return; }
     return nsSetNative.call(this, ns, name, val);
   };
   Node.prototype.insertBefore = function (/** @type {Node} */ n, /** @type {Node | null} */ ref) {
+    // n and this are Nodes here; the tag test needs Element and the style clear needs HTMLStyleElement.
     if (n && n.nodeType === 1 && /** @type {Element} */ (n).tagName === 'STYLE' && inSvgOfRendered(/** @type {Element} */ (/** @type {unknown} */ (this)))) clearStyle(/** @type {HTMLStyleElement} */ (n));
     return insNative.call(this, n, ref);
   };
   Node.prototype.appendChild = function (/** @type {Node} */ n) {
+    // n and this are Nodes here; the tag test needs Element and the style clear needs HTMLStyleElement.
     if (n && n.nodeType === 1 && /** @type {Element} */ (n).tagName === 'STYLE' && inSvgOfRendered(/** @type {Element} */ (/** @type {unknown} */ (this)))) clearStyle(/** @type {HTMLStyleElement} */ (n));
     return appNative.call(this, n);
   };
@@ -294,6 +308,7 @@ function setGuardMermaid(id) {
     if (!s.includes('style="')) return parseNative.call(this, s, type);
     const doc = parseNative.call(this, s.replace(/\sstyle="([^"]*)"/g, ' data-mstyle="$1"'), type);
     for (const n of doc.querySelectorAll('[data-mstyle]')) {
+      // querySelectorAll gives Element (style needs HTMLElement); the attribute is present on every match.
       /** @type {HTMLElement} */ (n).style.cssText = /** @type {string} */ (n.getAttribute('data-mstyle'));
       n.removeAttribute('data-mstyle');
     }
@@ -322,6 +337,7 @@ function adoptSheetMermaid(css, renderedId, cssClass) {
   const reason = new RegExp('#' + renderedId + '(?![\\w-])', 'g');
   const rewritten = css.replace(reason, '.' + cssClass);
   if (!classCssMermaid.has(cssClass)) classCssMermaid.set(cssClass, new Set());
+  // The set is created just above when missing; Map.get is typed as possibly undefined.
   /** @type {Set<string>} */ (classCssMermaid.get(cssClass)).add(rewritten);
   if (!sheetsMermaid.has(rewritten)) {
     const sheet = new CSSStyleSheet();
@@ -351,6 +367,7 @@ function mermaidSvgEl(svg, guardCss, renderedId, cssClass) {
     adoptSheetMermaid(style.textContent || '', renderedId, cssClass);
     style.remove();
   }
+  // firstElementChild is typed Element; the root is used as an SVG element (viewBox, style).
   const root = /** @type {SVGElement | null} */ (tpl.content.firstElementChild);
   if (!root || root.tagName.toLowerCase() !== 'svg') throw new Error(tp('msg.err_mermaid_unexpected'));
   root.classList.add(cssClass);
@@ -359,10 +376,12 @@ function mermaidSvgEl(svg, guardCss, renderedId, cssClass) {
   const m = vb && /^(\S+)\s+(\S+)\s+(\S+)\s+(\S+)$/.exec(vb);
   if (m) root.style.setProperty('width', Number(m[3]) + 'px');
   for (const n of tpl.content.querySelectorAll('[data-mstyle]')) {
+    // getAttribute is string | null; the selector matched only nodes that carry data-mstyle.
     const decls = /** @type {string} */ (n.getAttribute('data-mstyle'));
     n.removeAttribute('data-mstyle');
     for (const decl of decls.split(';')) {
       const i = decl.indexOf(':');
+      // querySelectorAll gives Element; style is set on SVG and HTML elements only.
       if (i > 0) /** @type {SVGElement | HTMLElement} */ (n).style.setProperty(decl.slice(0, i).trim(), decl.slice(i + 1).trim());
     }
   }
@@ -382,6 +401,7 @@ addEventListener('odea:theme', () => { renderMermaid(); });
 const aRender = (b) => !b.dataset.metat || (b.dataset.metat === 'rendu' && b.dataset.mtheme !== themeMermaid());
 
 async function passMermaid() {
+  // $$ returns Element[]; these blocks are HTML elements that aRender reads through dataset.
   const blocks = /** @type {HTMLElement[]} */ ($$('.mermaid-block')).filter(aRender);
   if (!blocks.length) return;
   /** @type {MermaidApi} */
@@ -394,6 +414,7 @@ async function passMermaid() {
   for (const block of blocks) {
     if (!aRender(block) || !block.isConnected) continue;
     block.dataset.metat = 'encours';
+    // mermaidTheme starts as null at module level and is set later; TypeScript does not see a string here.
     const theme = /** @type {string} */ (mermaidTheme);
     const code = block.dataset.mcode || '';
     const name = fingerprintMermaid(code);
@@ -406,6 +427,7 @@ async function passMermaid() {
       const pre = block.querySelector('pre');
       if (pre) pre.remove();
       for (const previousOne of block.querySelectorAll(':scope > svg')) {
+        // querySelectorAll gives Element; style is set on SVG elements here.
         const prevSvg = /** @type {SVGElement} */ (previousOne);
         if (prevSvg.style.zoom) svg.style.zoom = prevSvg.style.zoom;
         previousOne.remove();
@@ -437,10 +459,12 @@ function wireLargeDiagram(block) {
   block.addEventListener('click', (ev) => {
     if (typeof window !== 'undefined' && typeof window.getSelection === 'function'
       && window.getSelection()?.toString().trim()) return;
+    // querySelector gives Element; viewBox exists on SVGSVGElement only.
     const svg = /** @type {SVGSVGElement | null} */ (block.querySelector(':scope > svg'));
     if (!svg) return;
     ev.stopPropagation();
     const vb = svg.viewBox && svg.viewBox.baseVal;
+    // cloneNode is typed Node; the copy is used as an SVG root (setAttribute, style).
     const copy = /** @type {SVGSVGElement} */ (svg.cloneNode(true));
     copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
     copy.style.removeProperty('width');
@@ -458,41 +482,18 @@ function wireLargeDiagram(block) {
   });
 }
 
-// -- scale reduction of wide blocks -------------------------------------------------------
-
-const SCALE_MIN = { tableau: 0.55, figure: 0.45 };
-
-/**
- * Shrinks the content of the wide block `el` (table, Mermaid SVG, formula) so it fits its
- * width, without going below its floor.
- * @param {HTMLElement} el
- */
-export function adjustScale(el) {
-  const table = el.classList.contains('table-wrap');
-  /** @type {HTMLElement | SVGElement | null} */
-  const target = table ? el.querySelector('table')
-    : el.classList.contains('mermaid-block') ? el.querySelector('svg')
-      : el.classList.contains('math-block') ? /** @type {HTMLElement | null} */ (el.firstElementChild) : null;
-  if (!target) return;
-  const min = table ? SCALE_MIN.tableau : SCALE_MIN.figure;
-  target.style.zoom = '';
-  let z = 1;
-  for (let i = 0; i < 6 && el.scrollWidth > el.clientWidth + 1 && z > min; i++) {
-    z = Math.max(min, z * (el.clientWidth / el.scrollWidth) - 0.005);
-    target.style.zoom = String(z);
-  }
-}
-
 const PHONE = window.matchMedia('(max-width: 640px)');
 /** @type {ResizeObserver | null} */
 const wideBlocksObs = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver((entryList) => {
   for (const e of entryList) {
+    // e.target is an EventTarget; the scaled block is an HTMLElement, which adjustScale takes.
     const el = /** @type {HTMLElement} */ (e.target);
     if (!el.isConnected) { wideBlocksObs?.unobserve(el); continue; }
     if (el.clientWidth <= 0 || el.closest('.doc-body') || el.closest('#view-pourtoi')) continue;
     if (PHONE.matches) {
-      const target = /** @type {HTMLElement | SVGElement | null} */ (el.classList.contains('table-wrap') ? el.querySelector('table')
-        : el.classList.contains('mermaid-block') ? el.querySelector('svg') : null);
+      /** @type {HTMLElement | SVGElement | null} */
+      const target = el.classList.contains('table-wrap') ? el.querySelector('table')
+        : el.classList.contains('mermaid-block') ? el.querySelector('svg') : null;
       if (target) target.style.zoom = '';
     } else {
       adjustScale(el);

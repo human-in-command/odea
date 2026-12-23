@@ -338,6 +338,8 @@ function wirePane(S) {
 /**
  * Builds the deck workshop panel mounted beside the image stage in `viewer.js`.
  * @param {PaneOptions} opts
+ * @returns {{ el: HTMLElement, saisie: HTMLTextAreaElement, plier: (folded: boolean, keep?: boolean) => void,
+ *   hauteurSaisie: () => void, replie: () => boolean, maj: () => void, decider: (key: string) => void }}
  */
 export function createDeckPane(opts) {
   const S = createPaneState(opts);

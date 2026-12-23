@@ -4,9 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
-	"crypto/sha256"
 	"encoding/binary"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"image"
@@ -16,18 +14,17 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"odea/server/internal/testmessaging"
 	"strings"
-	"sync"
 	"testing"
-
-	contenthttp "odea/server/internal/adapters/httpapi/content"
 	"time"
 
+	contenthttp "odea/server/internal/adapters/httpapi/content"
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testmessaging"
 	"odea/server/internal/testpg"
 	"odea/server/internal/testui"
 )
@@ -234,87 +231,6 @@ func TestBuildFeedbackSummariesAndUnifiedDiff(t *testing.T) {
 	}
 }
 
-type recordingEventBus struct {
-	mu       sync.Mutex
-	channels []string
-	events   []ports.Event
-}
-
-func (b *recordingEventBus) Publish(_ context.Context, channel string, ev ports.Event) error {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	b.channels = append(b.channels, channel)
-	b.events = append(b.events, ev)
-	return nil
-}
-
-func (b *recordingEventBus) Subscribe(_ context.Context, _ ...string) (ports.Subscription, error) {
-	return nil, ports.ErrUnsupported
-}
-
-func (b *recordingEventBus) hasChannel(ch string) bool {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	for _, c := range b.channels {
-		if c == ch {
-			return true
-		}
-	}
-	return false
-}
-
-type memObjectStore struct {
-	mu   sync.Mutex
-	data map[string][]byte
-}
-
-func newMemObjectStore() *memObjectStore {
-	return &memObjectStore{data: make(map[string][]byte)}
-}
-
-func (m *memObjectStore) Put(_ context.Context, key, contentType string, _ int64, body io.Reader) (ports.ObjectMeta, error) {
-	raw, err := io.ReadAll(body)
-	if err != nil {
-		return ports.ObjectMeta{}, err
-	}
-	sum := sha256.Sum256(raw)
-	m.mu.Lock()
-	m.data[key] = raw
-	m.mu.Unlock()
-	return ports.ObjectMeta{Key: key, ContentType: contentType, SizeBytes: int64(len(raw)), SHA256: hex.EncodeToString(sum[:])}, nil
-}
-
-func (m *memObjectStore) Get(_ context.Context, key string) (io.ReadCloser, ports.ObjectMeta, error) {
-	m.mu.Lock()
-	raw, ok := m.data[key]
-	m.mu.Unlock()
-	if !ok {
-		return nil, ports.ObjectMeta{}, domain.ErrNotFound
-	}
-	return io.NopCloser(bytes.NewReader(raw)), ports.ObjectMeta{Key: key, SizeBytes: int64(len(raw))}, nil
-}
-
-func (m *memObjectStore) Head(_ context.Context, key string) (ports.ObjectMeta, error) {
-	m.mu.Lock()
-	raw, ok := m.data[key]
-	m.mu.Unlock()
-	if !ok {
-		return ports.ObjectMeta{}, domain.ErrNotFound
-	}
-	return ports.ObjectMeta{Key: key, SizeBytes: int64(len(raw))}, nil
-}
-
-func (m *memObjectStore) Delete(_ context.Context, key string) error {
-	m.mu.Lock()
-	delete(m.data, key)
-	m.mu.Unlock()
-	return nil
-}
-
-func (m *memObjectStore) PresignGet(_ context.Context, _ string, _ time.Duration) (string, error) {
-	return "", ports.ErrUnsupported
-}
-
 func TestDeckUIActionsIntegration(t *testing.T) {
 	ctx := context.Background()
 	pool := testpg.NewDatabase(t)
@@ -324,9 +240,9 @@ func TestDeckUIActionsIntegration(t *testing.T) {
 	contentRepo := postgres.NewContentRepo(pool)
 	msgRepo := postgres.NewMessagingRepo(pool)
 	authRepo := postgres.NewAuthRepo(pool)
-	bus := &recordingEventBus{}
-	objects := newMemObjectStore()
-	contentSvc := newTestContentService(txMgr, contentRepo, objects, clk, domain.SecretKeyRing{})
+	bus := &testhttp.RecordingEventBus{}
+	objects := testhttp.NewMemObjectStore()
+	contentSvc := testhttp.NewTestContentService(txMgr, contentRepo, objects, clk, domain.SecretKeyRing{})
 	msgSvc := testmessaging.New(txMgr, msgRepo, authRepo, bus, clk)
 
 	// Seed user, machine, agent, session, thread, and participant.
@@ -509,8 +425,8 @@ func TestDeckUIActionsIntegration(t *testing.T) {
 	if fbResp["action"] != "send" || fbResp["state"] != "open" || fbResp["comment"] != "decided" || fbResp["message_id"] == nil {
 		t.Fatalf("unexpected feedback response: %v", fbResp)
 	}
-	if !bus.hasChannel(fmt.Sprintf("machine_%d", machineID)) {
-		t.Fatalf("expected EventBus wakeup on machine_%d, got channels=%v", machineID, bus.channels)
+	if !bus.HasChannel(fmt.Sprintf("machine_%d", machineID)) {
+		t.Fatalf("expected EventBus wakeup on machine_%d, got channels=%v", machineID, bus.Channels)
 	}
 
 	// Subsequent GET /decks/{id} must return doc.feedback and an open human_state:

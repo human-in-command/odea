@@ -2,7 +2,6 @@ package content
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -77,18 +76,7 @@ func (h *Handler) handleAddBlock(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Type        string            `json:"type"`
-		Content     string            `json:"content"`
-		Attachment  *int64            `json:"attachment"`
-		Caption     string            `json:"caption"`
-		Choices     []json.RawMessage `json:"choices"`
-		Recommended *int              `json:"recommended"`
-		Beside      bool              `json:"beside"`
-		Panel       *int64            `json:"panel"` // the block that opens the panel this one joins
-		After       *int64            `json:"after"`
-		Confirm     bool              `json:"confirm"`
-	}
+	var body addBlockBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -145,10 +133,7 @@ func (h *Handler) handleSetBlockStatus(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Status  *string `json:"status"`
-		Version int     `json:"version"`
-	}
+	var body blockStatusBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return

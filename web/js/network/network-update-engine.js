@@ -7,7 +7,7 @@
  */
 
 import { fadeInPlace } from './network-birth.js';
-import { decide, sceneHierarchy, volumeUpTo } from './network-pure.js';
+import { decide, volumeUpTo } from './network-pure.js';
 import { followNew, setArrival } from './network-arrival.js';
 import { frameView } from './network-frame.js';
 import { graph } from './network-graph.js';
@@ -69,11 +69,6 @@ export function countDegrees(B) {
   // The degree of each node (its links): a session of no thread of the period is isolated:
   // the pull force keeps it near the graph, otherwise it stretches framing and shrinks
   // everything (seen in production).
-  for (const n of graph.nodes.values()) n.__deg = 0;
-  for (const l of links) {
-    l.source.__deg = (l.source.__deg || 0) + 1;
-    l.target.__deg = (l.target.__deg || 0) + 1;
-  }
 }
 
 /** Restart the engine if the topology changed; returns the decision `d`. */
@@ -98,11 +93,10 @@ export function restartEngine(R, B, C) {
     graph.sig = fingerprint;
     // outside opening, period change and Islands, an arrival or departure only moves what
     // must move (`setArrival`).
-    const discreet = !d.periode && graph.framed && !!graph.idsConnus && !rendered().ilots && !rendered().g5;
+    const discreet = !d.periode && graph.framed && !!graph.idsConnus && !rendered().g5;
     if (discreet) setArrival(nodes, links);
     graph.lkeysConnus = new Set(lkeys);
     followNew(nodes);
-    graph.hier = sceneHierarchy(nodes, links);   // tree weights, before forces
     graph.G.graphData({ nodes, links });
     graph.donneesNeuves = true;   // the engine restarts by itself (`setG5`)
     // Opening framing, only once: when the simulation (4 s cooldown) has finished spreading

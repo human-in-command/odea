@@ -18,11 +18,7 @@ import (
 
 func (h *Handler) handleSendBreadcrumb(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpx.ActorFromContext(r.Context())
-	var body struct {
-		To       string `json:"to"`
-		ThreadID int64  `json:"thread_id"`
-		Line     string `json:"line"`
-	}
+	var body arianeBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -54,9 +50,7 @@ func (h *Handler) handleWithdrawRequest(w http.ResponseWriter, r *http.Request) 
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Reason string `json:"reason"`
-	}
+	var body requestRemovalBody
 	if r.Body != nil && r.ContentLength != 0 {
 		if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 			httpx.WriteError(w, r, h.deps.Logger, err)
@@ -114,25 +108,7 @@ func (h *Handler) handlePostMessage(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	} else {
-		var body struct {
-			Content string        `json:"content"`
-			Summary string        `json:"summary"`
-			ReplyTo optionalInt64 `json:"reply_to"`
-			Files   []int64       `json:"files"`
-			Request *struct {
-				Recipients   []string          `json:"recipients"`
-				Question     bool              `json:"question"`
-				Announcement bool              `json:"announcement"`
-				Options      []json.RawMessage `json:"options"`
-				Recommended  *int              `json:"recommended"`
-				Confidence   *string           `json:"confidence"`
-				Stakes       *string           `json:"stakes"`
-				Replaces     []int64           `json:"replaces"`
-				Additional   bool              `json:"additional"`
-				Confirm      bool              `json:"confirm"`
-			} `json:"request"`
-			Recipients []string `json:"recipients"`
-		}
+		var body postMessageBody
 		if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 			h.recordWriteRefusal(r.Context(), r, actor, threadID, err)
 			httpx.WriteError(w, r, h.deps.Logger, err)
@@ -408,11 +384,7 @@ func (h *Handler) handleUpdateRequestStatus(w http.ResponseWriter, r *http.Reque
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		State      string `json:"state"`
-		ETAMinutes *int   `json:"eta_minutes"`
-		Result     string `json:"result"`
-	}
+	var body requestStatusBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return

@@ -84,16 +84,12 @@ export function mergeCandidates(source, activeMachines) {
 /**
  * @param {string} sourceName
  * @param {string} targetName
- * @param {{presences_transferred?: unknown, presences_archived?: unknown, sessions_ended?: unknown}} [res]
+ * @param {{sessions_ended?: unknown}} [res]
  * @returns {string}
  */
 export function mergeSummary(sourceName, targetName, res = {}) {
   const parts = [];
-  const transferred = Math.max(0, Math.floor(Number(res.presences_transferred) || 0));
-  const archived = Math.max(0, Math.floor(Number(res.presences_archived) || 0));
   const sessions = Math.max(0, Math.floor(Number(res.sessions_ended) || 0));
-  if (transferred > 0) parts.push(tn('machines.merge_presences_transferred', transferred));
-  if (archived > 0) parts.push(tn('machines.merge_presences_archived', archived));
   if (sessions > 0) parts.push(tn('machines.retire_sessions', sessions));
   const suffix = parts.length ? ` · ${parts.join(' · ')}` : '';
   return tp('machines.merge_done', { source: sourceName, target: targetName, detail: suffix });
@@ -109,4 +105,31 @@ export function mergeSummary(sourceName, targetName, res = {}) {
  */
 export function removedMachines(items) {
   return (items || []).filter((m) => m && m.retired_at);
+}
+
+/**
+ * A machine of GET /api/v3/admin/machines as the administration console reads it: the contract allows
+ * `identities` to be null, which the console reads as an empty list.
+ * @template {{identities?: unknown[] | null}} T
+ * @param {T} row
+ * @returns {T & {identities: unknown[]}}
+ */
+export function consoleMachine(row) {
+  return { ...row, identities: Array.isArray(row.identities) ? row.identities : [] };
+}
+
+/**
+ * The names of a merge notice, from the answer of POST /api/v3/admin/machines/{id}/merge: `machine`
+ * (the merged machine) and `merged_into` (its target). The names the screen holds stand in when the
+ * answer carries none.
+ * @param {{machine?: string, merged_into?: string} | null | undefined} answer
+ * @param {string} sourceName
+ * @param {string} targetName
+ * @returns {{source: string, target: string}}
+ */
+export function mergeNames(answer, sourceName, targetName) {
+  return {
+    source: (answer && answer.machine) || sourceName,
+    target: (answer && answer.merged_into) || targetName,
+  };
 }

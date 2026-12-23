@@ -3,6 +3,7 @@ package machines
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"strings"
 	"sync"
 	"time"
@@ -210,10 +211,15 @@ func (h *Handler) LoadForYouUnapprovedRepositories(ctx context.Context, ownerUse
 		return out
 	}
 
-	projIdx := h.deps.LoadProjectIndex(ctx, ownerUserID)
+	projIdx, idxErr := h.deps.LoadProjectIndex(ctx, ownerUserID)
+	if idxErr != nil {
+		slog.WarnContext(ctx, "project index could not be read for the repositories to approve", "error", idxErr)
+	}
 	for _, c := range res.Candidates {
 		spaceSet := domain.SpaceSet{Keys: []string{}}
-		if p, ok := projIdx.Resolve(domain.SessionProjectInput{
+		if idxErr != nil {
+			spaceSet = domain.SpaceSet{Unreadable: true}
+		} else if p, ok := projIdx.Resolve(domain.SessionProjectInput{
 			CWD:       c.Path,
 			AgentRepo: c.Name,
 			MachineID: c.MachineID,

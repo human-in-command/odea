@@ -36,6 +36,7 @@ export function questionOptionTexts(m) {
   if (!opts) return null;
   return opts.map((o) => {
     if (typeof o === 'string') return o.trim();
+    // An option is a string or an object with a label, text or title; the object form is read here after the string case above.
     const named = /** @type {{ label?: string, text?: string, title?: string } | null} */ (o);
     return String((named && (named.label || named.text || named.title)) || o).trim();
   });

@@ -9,7 +9,7 @@
  */
 
 import { tp } from '../i18n/i18n-pure.js';
-import { chosenModelLabel, creationModel, regroupModelsByBase } from '../machines/machines-pure.js';
+import { chosenModelLabel, regroupModelsByBase } from '../machines/machines-pure.js';
 import { offerModelSubscription } from './agent-address-pure.js';
 import { launchRefusalText } from './spawn-refusal-pure.js';
 
@@ -79,7 +79,6 @@ import { launchRefusalText } from './spawn-refusal-pure.js';
  * @property {Approval | null} [approval]
  * @property {string | null} [exhausted]
  * @property {boolean} [open]
- * @property {() => void} [updateOffer]
  */
 
 /**
@@ -103,10 +102,8 @@ import { launchRefusalText } from './spawn-refusal-pure.js';
 
 /**
  * @typedef {object} LaunchRequest
- * @property {string[]} participants
- * @property {Record<string, string>} roles
- * @property {Record<string, string>} modeles
- * @property {{ line: number, ref: string, role: string | null }[]} entries
+ * @property {string[]} participants the agents at their post, to add to the thread
+ * @property {{ line: number, ref: string }[]} entries
  * @property {{ line: number, body: LaunchBody, resume: Partial<Line> }[]} launches
  */
 
@@ -140,16 +137,16 @@ export function exhaustedRefusal(err) {
 }
 
 /**
- * The request the chosen lines make: the people and agents to add (with their role and, for
- * an agent at its post, its model) and the new sessions to launch.
+ * The request the chosen lines make: the people and agents to add and the new sessions to
+ * launch. A role belongs to the session being launched, not to the thread: an agent added at
+ * its post carries neither a role nor a model, and the server does not read them there.
  * @param {Line[]} list
- * @param {{ offerOf: (l: Line) => LaunchOffer | null, launchBody: (l: Line) => LaunchBody,
- *   autoRole: (l: Line) => string }} deps
+ * @param {{ launchBody: (l: Line) => LaunchBody, autoRole: (l: Line) => string }} deps
  * @returns {LaunchRequest}
  */
-export function launchRequest(list, { offerOf, launchBody, autoRole }) {
+export function launchRequest(list, { launchBody, autoRole }) {
   /** @type {LaunchRequest} */
-  const out = { participants: [], roles: {}, modeles: {}, entries: [], launches: [] };
+  const out = { participants: [], entries: [], launches: [] };
   for (const l of list) {
     if (l.state === 'nouvelle') {
       const role = autoRole(l);
@@ -167,14 +164,7 @@ export function launchRequest(list, { offerOf, launchBody, autoRole }) {
     }
     const ref = /** @type {string} */ (l.ref); // only a new session has no reference
     out.participants.push(ref);
-    const r = l.state === 'poste' && l.role.trim() ? l.role.trim() : null;
-    if (r) out.roles[ref] = r;
-    if (l.state === 'poste' && l.modelKey) {
-      const o = offerOf(l);
-      const m = creationModel(l.model, o ? o.models : undefined, null);
-      if (m !== null) out.modeles[ref] = m;
-    }
-    out.entries.push({ line: l.id, ref, role: r });
+    out.entries.push({ line: l.id, ref });
   }
   return out;
 }

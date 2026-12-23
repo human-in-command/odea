@@ -41,8 +41,8 @@ export function accountOf(agentKind, model) {
 }
 
 /**
- * The machine of a session: the part after the last `@` of its handle.
- * @param {string} handle
+ * The machine of a session: the part after the last `@` of its handle (`` without one or without a handle).
+ * @param {string|null|undefined} handle
  * @returns {string}
  */
 export function machineOf(handle) {

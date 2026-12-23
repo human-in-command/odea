@@ -21,20 +21,20 @@ const MORE_VIEWS = moreViewIds();
 
 /** @type {Record<string, Array<[string, Record<string, string>]>>} */
 const MENU_ICONS = {
-  personnes: [['circle', { cx: '9', cy: '9', r: '3.2' }],
+  people: [['circle', { cx: '9', cy: '9', r: '3.2' }],
     ['path', { d: 'M3 19c.9-3 3.2-4.5 6-4.5s5.1 1.5 6 4.5M16 6.5a3 3 0 0 1 0 5.6M18 14.8c1.4.6 2.4 2 3 4.2' }]],
   enroll: [['path', { d: 'M12 3 4 7v5c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V7z' }],
     ['path', { d: 'm9 12 2 2 4-4' }]],
   connexions: [['path', { d: 'M4 6h16M4 12h16M4 18h10' }]],
-  verrou: [['rect', { x: '5', y: '11', width: '14', height: '9', rx: '2' }],
+  lock: [['rect', { x: '5', y: '11', width: '14', height: '9', rx: '2' }],
     ['path', { d: 'M8 11V8a4 4 0 0 1 8 0v3' }]],
 };
 
 /** @type {Record<string, string[]>} */
 const MENU_HELPS = {
-  personnes: ['menu.personnes', 'menu.personnes_aide'],
+  people: ['menu.personnes', 'menu.personnes_aide'],
   connexions: ['menu.connexions', 'menu.connexions_aide'],
-  verrou: ['menu.lock', 'menu.lock_aide'],
+  lock: ['menu.lock', 'menu.lock_aide'],
 };
 
 /**
@@ -62,7 +62,7 @@ function svgMenu(key) {
  */
 function dressEntry(btn, key, titleKey = null, helpKey = null) {
   if (!btn) return;
-  if (key === 'verrou') btn.classList.add('menu-lock');
+  if (key === 'lock') btn.classList.add('menu-lock');
   if ($('.menu-help', btn)) return;
   const badge = $('[data-badge]', btn);
   const pair = (titleKey && helpKey) ? [titleKey, helpKey] : MENU_HELPS[key];
@@ -159,9 +159,9 @@ export function initChrome({ lock, onGuestArrival }) {
   const popMore = $('#plus-pop');
   ensureScreenChrome(nav, main, popMore, menuPop);
 
-  const menuEntries = () => $$('button', menuPop).filter((b) => !b.hidden && !b.hasAttribute('data-theme-choix'));
+  const menuEntries = () => $$('button', menuPop).filter((b) => !b.hidden && !b.hasAttribute('data-theme-choice'));
   const menuItemsForNav = () => {
-    const theme = $('[data-theme-choix].on', menuPop) || $('[data-theme-choix]', menuPop);
+    const theme = $('[data-theme-choice].on', menuPop) || $('[data-theme-choice]', menuPop);
     return theme ? [theme, ...menuEntries()] : menuEntries();
   };
 
@@ -170,7 +170,7 @@ export function initChrome({ lock, onGuestArrival }) {
     panel: menuPop,
     closeOnTab: false,
     outsideIgnore: '.menu-wrap, #menu-btn-bottom',
-    focusSelector: '[data-theme-choix].on, button:not([hidden])',
+    focusSelector: '[data-theme-choice].on, button:not([hidden])',
     getItems: menuItemsForNav,
     onOpen: ({ trigger }) => {
       menuPop.classList.toggle('from-bottom', Boolean(trigger && trigger === menuBtnBottom));
@@ -236,9 +236,9 @@ export function initChrome({ lock, onGuestArrival }) {
 
   // Separators, Escape footer, and dressing of bare entries
   if (menuPop) {
-    dressEntry($('.menu-item[data-view="personnes"]', menuPop), 'personnes');
+    dressEntry($('.menu-item[data-view="personnes"]', menuPop), 'people');
     dressEntry($('.menu-item[data-view="connexions"]', menuPop), 'connexions');
-    dressEntry($('#lock-btn'), 'verrou');
+    dressEntry($('#lock-btn'), 'lock');
     if (theme && !(theme.nextElementSibling && theme.nextElementSibling.classList.contains('menu-sep'))) {
       theme.after(h('div', { class: 'menu-sep', role: 'separator' }));
     }

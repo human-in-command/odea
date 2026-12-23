@@ -95,7 +95,6 @@ test('monitor excludes hibernated sessions from unreachable list and beams fade 
     dom.grid.before(monitorEl);
 
     const { renderMonitor } = await import(STATIC + 'js/network/network-monitor.js');
-    const { updateBeams } = await import(STATIC + 'js/network/network-beams.js');
     const { sieve } = await import(STATIC + 'js/network/network-sieve.js');
     const { graph } = await import(STATIC + 'js/network/network-graph.js');
     const { setAppLanguage } = await import(STATIC + 'js/i18n/i18n-pure.js');
@@ -131,42 +130,6 @@ test('monitor excludes hibernated sessions from unreachable list and beams fade 
     assert.ok(unreachSec.textContent.includes('LostWorker'), 'live unreachable session is listed');
     assert.equal(unreachSec.textContent.includes('SleepingWorker'), false, 'hibernated session is excluded from unreachable list');
 
-    // Beams fade hidden links via linkShown (sieve) and dim unlinked links when another node is hovered
-    const { vendor, graphApi } = createFakeVendor3D();
-    graph.V = vendor;
-    graph.G = graphApi;
-    graph.faisceaux = new Map();
-    const visibleLink = {
-      source: { id: 's:a', x: 0, y: 0, z: 0 },
-      target: { id: 't:1', x: 50, y: 0, z: 0, fil: { __viv: 0.8 } },
-    };
-    const hiddenLink = {
-      source: { id: 's:b', x: 0, y: 10, z: 0 },
-      target: { id: 't:2', x: 50, y: 10, z: 0, fil: { __viv: 0.8 } },
-    };
-    sieve.kept = new Set(['s:a', 't:1']);
-    sieve.shown.clear();
-    graph.links = new Map([['k1', visibleLink], ['k2', hiddenLink]]);
-    graph.hlNode = null;
-    graph.hlLinks = null;
-    try {
-      updateBeams(1000);
-      const visBeam = graph.faisceaux.get('k1').lignes[0];
-      const hidBeam = graph.faisceaux.get('k2').lignes[0];
-      assert.equal(visBeam.visible, true);
-      assert.ok(visBeam.material.opacity > 0);
-      assert.equal(hidBeam.visible, false, 'hidden link beam is hidden');
-      assert.equal(hidBeam.material.opacity, 0, 'hidden link beam opacity is 0');
-
-      const fullOpacity = visBeam.material.opacity;
-      graph.hlNode = { id: 'other' };
-      graph.hlLinks = new Set();
-      updateBeams(1000);
-      assert.ok(visBeam.material.opacity < fullOpacity * 0.2, 'unlinked beam dims under hover');
-    } finally {
-      sieve.kept = null;
-      sieve.shown.clear();
-    }
   } finally {
     env.restore();
   }

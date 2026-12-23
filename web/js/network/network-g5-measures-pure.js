@@ -5,6 +5,50 @@
  * Pure logic: neither DOM nor network.
  */
 
+/**
+ * The shapes the G5 modules hand to each other.
+ *
+ * @typedef {typeof G5} Measures
+ * @typedef {Measures & {city?: boolean, memoire?: Memory|null, now?: number|null, tighten?: boolean,
+ *   glideMs?: number|null}} Settings
+ *
+ * @typedef {{id?: string, handle?: string, name?: string}} Peer
+ * @typedef {{id: number, name?: string, peers?: Peer[]}} Team
+ * @typedef {{teams?: Team[]|null, standalonePeers?: Peer[]|null, organization?: {name?: string}|null}} Sharing
+ *
+ * @typedef {{id: string, repo?: string|null, travaille?: boolean, pct?: number|null, started?: number|null,
+ *   chain?: string|null, isMine?: boolean, ownerName?: string|null, code?: string|null,
+ *   launcher?: string|null, liaisonTeams?: number[]}} EntrySession
+ * @typedef {{id: string, msgs?: number, membres?: string[], humain?: boolean, shared?: boolean,
+ *   teamId?: number|null}} EntryThread
+ * @typedef {{id: string, invite?: boolean, teammate?: boolean, peerName?: string|null,
+ *   fils?: string[]}} EntryHuman
+ * @typedef {{sessions?: EntrySession[], fils?: EntryThread[], humains?: EntryHuman[],
+ *   sharing?: Sharing|null}} Entry
+ *
+ * @typedef {{id: string, started: number|null, chain: string|null, repo: string, travaille: boolean,
+ *   pct: number|null|undefined, isMine: boolean, ownerName: string|null, lentTeam: number|null,
+ *   code: string|null, launcher: string|null}} Session
+ * A session on its island: `lx`, `lz` come from the seating, `x`, `z` from `g5SessionPositions`.
+ * @typedef {Session & {lx: number, lz: number, x: number, z: number, rank?: number}} SeatedSession
+ * @typedef {{id: string, msgs: number, humain: boolean, shared: boolean, teamId: number|null,
+ *   ps: Session[], mine: Session[], extPs: Session[]}} Thread
+ * A thread once the thread floor gave it its radius and its place.
+ * @typedef {Omit<Thread, 'ps'|'mine'|'extPs'> & {ps: SeatedSession[], mine: SeatedSession[],
+ *   extPs: SeatedSession[], r: number, x: number, z: number}} PlacedThread
+ *
+ * @typedef {{repo: string, x: number, z: number, R: number, m: SeatedSession[], travail: number,
+ *   ghost?: boolean, fade?: number}} Island
+ *
+ * @typedef {{x: number, z: number, R: number, fade?: number, ids?: string}} IslandPlace
+ * @typedef {{lx: number, lz: number, repo?: string}} SessionPlace
+ * @typedef {{islands: Map<string, IslandPlace>, sessions: Map<string, SessionPlace>, circle?: number,
+ *   shown?: Map<string, {x: number, z: number}>}} Places
+ * @typedef {{start: number, from: Places, to: Places & {circle: number}}} Glide
+ * @typedef {{iles: Map<string, IslandPlace>, sessions: Map<string, SessionPlace>, glide: Glide|null,
+ *   circle: number, shown: Map<string, {x: number, z: number}>}} Memory
+ */
+
 export const G5 = {
   hauteurMax: 120,     // height of a column at 100% context
   socle: 4,            // height of a column at 0%
@@ -39,6 +83,7 @@ export const NO_REPOSITORY = '(sans dépôt)';
  * The floor of a thread. `humain`: the human takes part; `depots`: the number of
  * repositories of its sessions. Top (`'humain'`) as soon as the human is there; middle
  * (`'entre'`) across repositories, bottom (`'depot'`) otherwise; the more participants, the higher.
+ * @param {boolean} human @param {number} repos
  */
 export function threadFloor(human, repos) {
   if (human) return 'humain';
@@ -55,13 +100,17 @@ export function floorHeights(r = G5) {
 
 /**
  * The height of a column (the shaft top) for a context in %. Without a measure: low, 3%.
+ * @param {number|null|undefined} pct @param {Measures} [r]
  */
 export function columnHeight(pct, r = G5) {
   const p = pct == null || !Number.isFinite(pct) ? 3 : Math.max(0, Math.min(100, pct));
   return r.socle + r.hauteurMax * p / 100;
 }
 
-/** The side of a column head (the session sprite) and its center. */
+/**
+ * The side of a column head (the session sprite) and its center.
+ * @param {number|null|undefined} pct @param {Measures} [r]
+ */
 export function columnHead(pct, r = G5) {
   const ts = r.rayonColonne * 2.6;
   return { h: columnHeight(pct, r), ts, y: columnHeight(pct, r) + ts * 0.42 };
@@ -69,6 +118,7 @@ export function columnHead(pct, r = G5) {
 
 /**
  * The footprint radius of a session on its island (the larger the context, the more air).
+ * @param {number|null|undefined} pct
  */
 export function footprint(pct) {
   const p = pct == null || !Number.isFinite(pct) ? 4 : Math.min(100, Math.max(0, pct));
@@ -77,30 +127,46 @@ export function footprint(pct) {
 
 /**
  * The approximate width of a plate name, in scene units (mono 0.6 em, margins included).
+ * @param {string} name @param {Measures} [r]
  */
 export function plateWidth(name, r = G5) {
   return (String(name).length * 0.6 + 0.64) * r.plaque + (r.plaque * 0.9);
 }
 
+/** @param {string|number} a @param {string|number} b */
 export function cmp(a, b) { return a < b ? -1 : a > b ? 1 : 0; }
 
-/** The top of an island seen from the camera: its tallest column, head included. */
+/**
+ * The top of an island seen from the camera: its tallest column, head included.
+ * @param {{m: Array<{pct?: number|null}>}} island @param {Measures} r
+ */
 export function islandHeight(island, r) {
   if (!island.m.length) return 0;
   return Math.max(...island.m.map((n) => { const t = columnHead(n.pct, r); return t.y + t.ts * 0.6; }));
 }
 
-/** Seen from the camera, does a front island at `(x, z)` hide the human at the center? */
+/**
+ * Seen from the camera, does a front island at `(x, z)` hide the human at the center?
+ * @param {number} x @param {number} z @param {number} R @param {number} height @param {Measures} r
+ */
 export function hidesHuman(x, z, R, height, r) {
   const el = r.elevation * Math.PI / 180;
   return z > 0 && Math.abs(x) < R + r.rayonHumain
     && (z - R) * Math.sin(el) - height * r.masque * Math.cos(el) < -r.hautHumain * Math.cos(el) + r.rayonHumain;
 }
 
-/** Half the width of the name of an island, as much as its columns keep clear of it. */
+/**
+ * Half the width of the name of an island, as much as its columns keep clear of it.
+ * @param {{repo: string}} island @param {Measures} r
+ */
 export function nameHalf(island, r) { return Math.min(30, plateWidth(island.repo, r) / 2); }
 
-/** Seen from the camera, does a column of the front island stand before the name of the other? */
+/**
+ * Seen from the camera, does a column of the front island stand before the name of the other?
+ * @typedef {{repo: string, x: number, z: number, R: number,
+ *   m: Array<{lx: number, lz: number, pct?: number|null}>}} NamedIsland
+ * @param {NamedIsland} a @param {NamedIsland} b @param {Measures} r
+ */
 export function coversName(a, b, r) {
   const [front, back] = a.z > b.z ? [a, b] : [b, a];
   const el = r.elevation * Math.PI / 180, reach = Math.cos(el) / Math.sin(el);
@@ -112,26 +178,41 @@ export function coversName(a, b, r) {
   });
 }
 
-/** Would the names of two islands touch on screen? `unit`: scene units per pixel. */
+/**
+ * Would the names of two islands touch on screen? `unit`: scene units per pixel.
+ * @param {{repo: string, x: number, z: number, R: number}} a
+ * @param {{repo: string, x: number, z: number, R: number}} b
+ * @param {number} unit @param {Measures} r
+ */
 export function namesTouch(a, b, unit, r) {
   const sE = Math.sin(r.elevation * Math.PI / 180), h = Math.max(r.plaque * 1.3, 26 * unit);   // far away, a name keeps a size in pixels
-  const half = (i) => (String(i.repo).length * 0.6 + 2.2) * h / 1.3 / 2;
+  const half = (/** @type {{repo: string}} */ i) => (String(i.repo).length * 0.6 + 2.2) * h / 1.3 / 2;
   return Math.abs(a.z + a.R - b.z - b.R) * sE < h && Math.abs(a.x - b.x) < half(a) + half(b);
 }
 
-/** Scene units per pixel once the view frames a crown of radius `C` and the circles around it. */
+/**
+ * Scene units per pixel once the view frames a crown of radius `C` and the circles around it.
+ * @param {number} C
+ */
 export const unitOf = (C) => (C + 150) / 530;
 
-/** The radius of the crown: from the human to the far edge of the islands. */
+/**
+ * The radius of the crown: from the human to the far edge of the islands.
+ * @param {Array<{x: number, z: number, R: number}>} O
+ */
 export function extentOf(O) { return Math.max(0, ...O.map((i) => Math.hypot(i.x, i.z) + i.R)); }
 
 /**
  * Do two islands keep their distance, and does each leave the name of the other readable?
+ * @param {NamedIsland} a @param {NamedIsland} b @param {number} unit @param {Measures} r
  */
 export function clearOf(a, b, unit, r) {
   const dx = a.x - b.x, dz = a.z - b.z, min = a.R + b.R + r.ecartIles;
   return dx * dx + dz * dz >= min * min && !namesTouch(a, b, unit, r) && !coversName(a, b, r);
 }
 
-/** The distance from the human to an island that straddles a crown of radius `C` (`lentPlan`). */
+/**
+ * The distance from the human to an island that straddles a crown of radius `C` (`lentPlan`).
+ * @param {number} C @param {number} R @param {number} share @param {Measures} r
+ */
 export function straddle(C, R, share, r) { return C + r.margeCercle + r.margeQuartier + (2 * share - 1) * R; }

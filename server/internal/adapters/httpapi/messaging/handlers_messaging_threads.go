@@ -19,9 +19,7 @@ func (h *Handler) handleJoinThread(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Reason string `json:"reason"`
-	}
+	var body joinBody
 	if r.Body != nil && r.ContentLength != 0 {
 		if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 			httpx.WriteError(w, r, h.deps.Logger, err)
@@ -48,9 +46,7 @@ func (h *Handler) handleLeaveThread(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Reason string `json:"reason"`
-	}
+	var body leaveBody
 	if r.Body != nil && r.ContentLength != 0 {
 		if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 			httpx.WriteError(w, r, h.deps.Logger, err)
@@ -77,11 +73,7 @@ func (h *Handler) handleRemoveParticipant(w http.ResponseWriter, r *http.Request
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Agent       string `json:"agent"`
-		Participant string `json:"participant"`
-		Address     string `json:"address"`
-	}
+	var body participantRemovalBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -175,20 +167,7 @@ func (h *Handler) handleReleaseAnnouncement(w http.ResponseWriter, r *http.Reque
 
 func (h *Handler) handleCreateThread(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpx.ActorFromContext(r.Context())
-	var body struct {
-		Subject      string            `json:"subject"`
-		Goal         string            `json:"goal"`
-		Participants []string          `json:"participants"`
-		Roles        map[string]string `json:"roles"`
-		Models       map[string]string `json:"models"`
-		Access       string            `json:"access"`
-		TeamID       *int64            `json:"team_id"`
-		RefersTo     *int64            `json:"refers_to"`
-		HumanQuote   string            `json:"human_quote"`
-		DocIDs       []int64           `json:"doc_ids"`
-		DocReadOnly  bool              `json:"doc_readonly"`
-		ReadOnly     bool              `json:"readonly"`
-	}
+	var body createThreadBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -203,6 +182,7 @@ func (h *Handler) handleCreateThread(w http.ResponseWriter, r *http.Request) {
 		HumanQuote:   body.HumanQuote,
 		DocIDs:       body.DocIDs,
 		DocReadOnly:  body.DocReadOnly || body.ReadOnly,
+		WithoutMe:    body.WithoutMe,
 	})
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
@@ -336,13 +316,7 @@ func (h *Handler) handleInviteParticipant(w http.ResponseWriter, r *http.Request
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Agent       string `json:"agent"`
-		Participant string `json:"participant"`
-		Address     string `json:"address"`
-		History     *bool  `json:"history"`
-		Reason      string `json:"reason"`
-	}
+	var body inviteBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -459,10 +433,7 @@ func (h *Handler) handleCloseThread(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Conclusion string `json:"conclusion"`
-		Confirm    bool   `json:"confirm"`
-	}
+	var body closeThreadBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -486,9 +457,7 @@ func (h *Handler) handleReopenThread(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Reason string `json:"reason"`
-	}
+	var body reopenBody
 	if r.Body != nil && r.ContentLength != 0 {
 		if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 			httpx.WriteError(w, r, h.deps.Logger, err)

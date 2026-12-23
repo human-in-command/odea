@@ -31,6 +31,9 @@ type ThreadQueryRepository interface {
 	// ListThreadIDs returns the IDs of every thread ListThreads would list (limit and
 	// cursors ignored), in the same order.
 	ListThreadIDs(ctx context.Context, filter domain.ThreadFilter) ([]int64, error)
+	// OpenedWithoutCreator reports whether the thread was opened for others, its
+	// creator not entering it (the opening event records it).
+	OpenedWithoutCreator(ctx context.Context, threadID int64) (bool, error)
 }
 
 // ThreadWriteRepository creates threads, locks threads, and updates thread activity.

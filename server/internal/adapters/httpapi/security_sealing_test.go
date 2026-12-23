@@ -9,7 +9,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"odea/server/internal/testmessaging"
 	"os"
 	"path/filepath"
 	"strings"
@@ -22,6 +21,8 @@ import (
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testmessaging"
 	"odea/server/internal/testorchestration"
 	"odea/server/internal/testpg"
 	"odea/server/internal/testui"
@@ -42,7 +43,7 @@ func TestStaticCSPHeaders(t *testing.T) {
 
 	rt := NewRouter(Dependencies{
 		Logger:    slog.New(slog.NewTextHandler(io.Discard, nil)),
-		Clock:     &mutableTestClock{now: time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)},
+		Clock:     &testhttp.MutableTestClock{Current: time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)},
 		StaticDir: staticDir,
 	})
 
@@ -122,7 +123,7 @@ func TestSecuritySealing_PG17(t *testing.T) {
 	pool := testpg.NewDatabase(t)
 
 	now := time.Now().UTC().Truncate(time.Second)
-	clk := &mutableTestClock{now: now}
+	clk := &testhttp.MutableTestClock{Current: now}
 	txMgr := postgres.NewTxManager(pool)
 	authRepo := postgres.NewAuthRepo(pool)
 	machRepo := postgres.NewMachineRepo(pool)
@@ -134,12 +135,12 @@ func TestSecuritySealing_PG17(t *testing.T) {
 	projRepo := postgres.NewProjectsRepo(pool)
 	uiRepo := postgres.NewUIRepo(pool)
 	ephem := postgres.NewEphemeralStore(pool, clk)
-	bus := &recordingEventBus{}
-	objects := newMemObjectStore()
+	bus := &testhttp.RecordingEventBus{}
+	objects := testhttp.NewMemObjectStore()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 
 	msgSvc := testmessaging.New(txMgr, msgRepo, authRepo, bus, clk)
-	contentSvc := newTestContentService(txMgr, contentRepo, objects, clk, domain.SecretKeyRing{})
+	contentSvc := testhttp.NewTestContentService(txMgr, contentRepo, objects, clk, domain.SecretKeyRing{})
 	orchSvc := testorchestration.New(txMgr, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(ephem)
 	authSvc := authapp.NewService(txMgr, authapp.Stores{
@@ -179,8 +180,8 @@ func TestSecuritySealing_PG17(t *testing.T) {
 		RepoProposals:     machRepo,
 		AdminDetails:      machRepo,
 	})
-	sessSvc := newTestSessionService(txMgr, sessRepo, ephem, clk, "test-sec-seal")
-	projSvc := newTestProjectsService(txMgr, projRepo, clk)
+	sessSvc := testhttp.NewTestSessionService(txMgr, sessRepo, ephem, clk, "test-sec-seal")
+	projSvc := testhttp.NewTestProjectsService(txMgr, projRepo, clk)
 	uiSvc := testui.New(uiRepo, clk, "test-sec-seal")
 
 	rt := NewRouter(Dependencies{

@@ -88,6 +88,19 @@ func (r *MessagingRepo) GetThread(ctx context.Context, threadID int64) (domain.T
 	return scanThread(q.QueryRow(ctx, `SELECT `+threadColumns+` FROM threads WHERE id = $1`, threadID))
 }
 
+// OpenedWithoutCreator reports whether the opening event of the thread says it was
+// opened for others, its creator not entering it.
+func (r *MessagingRepo) OpenedWithoutCreator(ctx context.Context, threadID int64) (bool, error) {
+	q := QuerierFromContext(ctx, r.pool)
+	var opened bool
+	err := q.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM messages
+			WHERE thread_id = $1 AND event = 'opened' AND event_data->>'outside' = 'true'
+		)`, threadID).Scan(&opened)
+	return opened, err
+}
+
 func (r *MessagingRepo) LockThread(ctx context.Context, threadID int64) error {
 	q := QuerierFromContext(ctx, r.pool)
 	var lockedID int64

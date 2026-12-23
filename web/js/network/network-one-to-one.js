@@ -13,6 +13,7 @@ import { current } from '../shell/state.js';
 import { graph } from './network-graph.js';
 import { hideTip } from './network-tips.js';
 import { humLabel } from './network-names.js';
+import { oneToOneRequest } from './network-one-to-one-pure.js';
 import { noticeText, tp } from '../i18n/i18n-pure.js';
 
 // -- thread with a session by double click ----------------------
@@ -133,11 +134,9 @@ function openDialogOneForOne(s) {
     }
     open.disabled = true;
     try {
-      // the targeted session, by its address (`participants` accepts `handle#code`); without
-      // code, the agent.
-      const body = s.code ? { subject: subject, participants: [address] }
-        : { subject: subject, agent: s.agent_handle };
-      const view = await api('POST', '/api/v3/ui/threads', body);
+      // the targeted session, by its address (`participants` accepts `handle#code`, or the
+      // handle when the session has no code).
+      const view = await api('POST', '/api/v3/ui/threads', oneToOneRequest(subject, address));
       closeDialogOneForOne();
       navigate(`/threads/${view.id}`);
     } catch (e) {

@@ -166,16 +166,7 @@ func (h *Handler) handleCreateWakeup(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		In            string `json:"in"`
-		To            string `json:"to"`
-		At            string `json:"at"`
-		Every         string `json:"every"`
-		EveryInterval string `json:"every_interval"`
-		Until         string `json:"until"`
-		Times         *int   `json:"times"`
-		Body          string `json:"body"`
-	}
+	var body wakeupBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return

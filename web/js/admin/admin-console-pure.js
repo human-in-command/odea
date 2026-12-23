@@ -12,7 +12,7 @@
 
 // @ts-check
 
-import { currentAppLanguage } from '../i18n/i18n-pure.js';
+import { currentAppLanguage, tn } from '../i18n/i18n-pure.js';
 
 /**
  * Type contracts for the admin console.
@@ -82,6 +82,7 @@ const LABELS = {
     'adm.users_orgs': 'Users & organizations',
     'adm.machines': 'Machines & enrollments',
     'adm.telemetry': 'Telemetry & feedback',
+    'adm.telemetry_p95': 'p95 latency {ms} ms',
     'adm.health_version': 'Version',
     'adm.health_db': 'Database',
     'adm.health_sessions': 'Active sessions',
@@ -113,7 +114,6 @@ const LABELS = {
     'adm.empty_users': 'No account yet.',
     'adm.empty_orgs': 'No organization yet.',
     'adm.empty_machines': 'No machine enrolled yet.',
-    'adm.telemetry_absent': 'Functional telemetry is not mounted on this platform.',
     'adm.switch_standard': 'Standard user view',
     'adm.switch_standard_help': 'Hide the administration screens',
     'adm.back_admin': 'Administration console',
@@ -127,6 +127,7 @@ const LABELS = {
     'adm.users_orgs': 'Comptes et organisations',
     'adm.machines': 'Machines et enrôlements',
     'adm.telemetry': 'Télémétrie et retours',
+    'adm.telemetry_p95': 'latence p95 {ms} ms',
     'adm.health_version': 'Version',
     'adm.health_db': 'Base de données',
     'adm.health_sessions': 'Sessions actives',
@@ -158,7 +159,6 @@ const LABELS = {
     'adm.empty_users': 'Aucun compte pour l’instant.',
     'adm.empty_orgs': 'Aucune organisation pour l’instant.',
     'adm.empty_machines': 'Aucune machine enrôlée pour l’instant.',
-    'adm.telemetry_absent': 'La télémétrie fonctionnelle n’est pas montée sur cette plateforme.',
     'adm.switch_standard': 'Vue utilisateur standard',
     'adm.switch_standard_help': 'Masque les écrans d’administration',
     'adm.back_admin': 'Console d’administration',
@@ -416,4 +416,20 @@ export function sanitizeOverview(data) {
     organizations: /** @type {AdmOrg[]} */ (rows(d.organizations, ORG_FIELDS)),
     machines: /** @type {AdmMachine[]} */ (rows(d.machines, MACHINE_FIELDS)),
   };
+}
+
+/**
+ * The rows of the functional telemetry section, from GET /api/v3/admin/telemetry/functional: one
+ * per tracked endpoint of its `endpoints` list. An absent or empty list gives no row, and the
+ * section is not shown.
+ * @param {{endpoints?: Array<{route: string, method: string, count: number, p95_ms: number}> | null} | null | undefined} telemetry
+ * @returns {Array<{name: string, summary: string, detail: string}>}
+ */
+export function functionalRows(telemetry) {
+  const endpoints = telemetry && Array.isArray(telemetry.endpoints) ? telemetry.endpoints : [];
+  return endpoints.map((e) => ({
+    name: `${e.method} ${e.route}`,
+    summary: tn('admin.telemetry_calls', e.count),
+    detail: admT('adm.telemetry_p95', { ms: Math.round(e.p95_ms) }),
+  }));
 }

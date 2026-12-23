@@ -27,14 +27,56 @@ import { divertAnswer, recordImages } from '../viewer/viewer.js';
 import { authorName, eraseWindow, menuPoints, rememberRefs, renderText, renderMermaid } from '../messages/messages.js';
 import { readableSize } from '../attachments/attachments-pure.js';
 
+/**
+ * @typedef {import('../../../tests/front/types/api.generated.js').Routes} Routes
+ * @typedef {import('../../../tests/front/types/api.generated.js').Apiv3AttachmentResponse} AttachmentLine
+ * @typedef {Routes['GET /api/v3/threads/{thread_id}'] | null} ThreadRead
+ * @typedef {Routes['GET /api/v3/threads/{thread_id}/documents/{document_id}']} DocumentDetail
+ * @typedef {AttachmentLine & { document_id?: number, deck_title?: string }} FileLine
+ */
+/**
+ * The layer of a thread's document, as documents-screen.js keeps it. The views set `archivees`
+ * (the archived-files filter) and read `fil` (the thread) on it.
+ * @typedef {object} DocLayer
+ * @property {number} tid
+ * @property {string} ref
+ * @property {HTMLElement} racine
+ * @property {HTMLElement} corps
+ * @property {HTMLElement} titreDoc
+ * @property {HTMLElement} fin
+ * @property {HTMLElement} outils
+ * @property {{ touche: (ev: Event) => boolean, demonter: () => void } | null} travail
+ * @property {(() => void) | null} minuteur
+ * @property {Element | null} avant
+ * @property {ThreadRead} [fil]
+ * @property {boolean} [archivees]
+ */
+/**
+ * What the views need from documents-screen.js: its layer, the read of the thread, whether the
+ * human takes part in it, the input check of the discreet poll, the reopen banner and the entry point.
+ * @typedef {object} ViewsCtx
+ * @property {() => DocLayer | null} getLayer
+ * @property {(tid: number) => Promise<ThreadRead>} readThread
+ * @property {(t: ThreadRead | undefined) => boolean} threadHuman
+ * @property {() => boolean} activeInput
+ * @property {(t: NonNullable<ThreadRead>, tid: number, actionError: HTMLElement, onReopened: (t: NonNullable<ThreadRead>) => void) => HTMLElement | null} renderReopenBanner
+ * @property {(tid: number, ref: string) => void} openDocumentsScreen
+ */
+
 // -- a Markdown document: reading, remarks on the right --------------------------------------
 
+/**
+ * Mounts the Markdown document `id` of the layer: its reading, its remarks, its archive and pin
+ * controls. A document of a review deck navigates to the deck's layer instead.
+ * @param {ViewsCtx} ctx
+ * @param {number} id
+ */
 export async function mountMarkdown(ctx, id) {
   const cur = ctx.getLayer();
   if (!cur) return;
   const { tid } = cur;
   cur.titreDoc.textContent = tp('de.doc_n', { id });
-  let d;
+  /** @type {DocumentDetail} */ let d;
   try {
     d = await api('GET', `/api/v3/threads/${tid}/documents/${id}`);
   } catch (e) {
@@ -55,7 +97,7 @@ export async function mountMarkdown(ctx, id) {
     return;
   }
   const actionError = h('div', { class: 'doc-archive-err', role: 'alert' });
-  const paint = (doc) => {
+  const paint = (/** @type {DocumentDetail} */ doc) => {
     const layer = ctx.getLayer();
     if (!layer || layer.tid !== tid || layer.ref !== `d${id}`) return;
     clear(actionError);
@@ -80,7 +122,8 @@ export async function mountMarkdown(ctx, id) {
     const right = h('aside', { class: 'doc-reading-d' }, remarks);
     const threadBannerHost = h('div', { class: 'doc-archive-host' });
     const ban = archiveBanner(doc, () => archiveAction(doc, 'restore'));
-    clear(layer.corps).append(...[threadBannerHost, ban, actionError, h('div', { class: 'doc-reading' }, left, right)].filter(Boolean));
+    clear(layer.corps).append(...[threadBannerHost, ban, actionError, h('div', { class: 'doc-reading' }, left, right)]
+      .filter(/** @param {Element | null} n @returns {n is Element} */ (n) => Boolean(n)));
     loadRemarks(remarks);
     setAffordanceScroll(left);
     renderMermaid().then(() => setAffordanceScroll(left));
@@ -110,7 +153,7 @@ export async function mountMarkdown(ctx, id) {
       if (archivable && human) right.appendChild(composeRemark(doc));
     });
   };
-  async function pinAction(doc, action) {
+  async function pinAction(/** @type {DocumentDetail} */ doc, /** @type {string} */ action) {
     clear(actionError);
     try {
       const update = await api('POST', pinPath(tid, 'texte', doc.id, action));
@@ -122,7 +165,7 @@ export async function mountMarkdown(ctx, id) {
         : errorBox(e));
     }
   }
-  async function archiveAction(doc, action) {
+  async function archiveAction(/** @type {DocumentDetail} */ doc, /** @type {string} */ action) {
     clear(actionError);
     try {
       const update = await api('POST', archivePath(tid, 'texte', doc.id, action));
@@ -134,7 +177,7 @@ export async function mountMarkdown(ctx, id) {
         : errorBox(e));
     }
   }
-  function menuArchiver(doc, archivable, human) {
+  function menuArchiver(/** @type {DocumentDetail} */ doc, /** @type {boolean} */ archivable, /** @type {boolean} */ human) {
     const menu = h('div', { class: 'trv-menu', hidden: true });
     const b = h('button', { class: 'docv-b trv-menu-b', type: 'button', text: '…',
       'aria-label': tp('de.more_options'), 'aria-haspopup': 'menu', 'aria-expanded': 'false', title: tp('de.more_options') });
@@ -171,7 +214,11 @@ export async function mountMarkdown(ctx, id) {
   });
 }
 
-/** The banner "Archived by X, on … — Restore". */
+/**
+ * The banner "Archived by X, on … — Restore".
+ * @param {DocumentDetail | null | undefined} d
+ * @param {() => void} restore
+ */
 function archiveBanner(d, restore) {
   if (!d || !d.archived_at) return null;
   const b = h('button', { class: 'btn small', type: 'button', text: tp('de.restore') });
@@ -187,14 +234,16 @@ function archiveBanner(d, restore) {
 /**
  * The grid also reads archived attachments (`?archived=true`), hidden by default behind
  * "Archived · N". `back`: { texte, annuler }, the return line that follows an action.
+ * @param {ViewsCtx} ctx
+ * @param {{ texte?: string, annuler?: () => void } | null} [back]
  */
 export async function mountFiles(ctx, back) {
   const cur = ctx.getLayer();
   if (!cur) return;
   const { tid } = cur;
   if (!back) clear(cur.corps).appendChild(h('div', { class: 'doc-reading-empty faint', text: tp('common.loading') }));
-  let attachments;
-  let thread;
+  /** @type {Routes['GET /api/v3/threads/{thread_id}/attachments'] | undefined} */ let attachments;
+  /** @type {ThreadRead | undefined} */ let thread;
   try {
     [attachments, thread] = await Promise.all([
       api('GET', `/api/v3/threads/${tid}/attachments?limit=200&order=recent&archived=true`),
@@ -257,6 +306,10 @@ export async function mountFiles(ctx, back) {
  * for video/audio, escaped text or inline reader for supported formats, icon otherwise;
  * name, size, author, time, "Download". With `batch`, the ⋯ menu archives/restores and
  * offers "Erase permanently…".
+ * @param {ViewsCtx} ctx
+ * @param {number} tid
+ * @param {FileLine} p
+ * @param {{ humain: boolean } | null} batch
  */
 function fileCard(ctx, tid, p, batch) {
   const kind = attachmentKind(p.type);
@@ -267,7 +320,7 @@ function fileCard(ctx, tid, p, batch) {
   const card = h('div', { class: `fich-card${archivee ? ' archived' : ''}` });
   const upper = batch ? null : suppression(tid, { genre: kind || 'fichier', id: p.id, titre: p.name, message_id: p.message_id },
     () => card.remove());
-  const restore = archivee && batch.humain ? h('button', { class: 'btn small', type: 'button', text: tp('de.restore'),
+  const restore = archivee && batch && batch.humain ? h('button', { class: 'btn small', type: 'button', text: tp('de.restore'),
     title: tp('de.restore_file_tip'), onclick: () => attachmentAction(ctx, tid, p, 'restore', status) }) : null;
   const readingInfo = detectAttachmentReader(attachment);
   let body;
@@ -293,7 +346,7 @@ function fileCard(ctx, tid, p, batch) {
     alreadyOpen ? null : h('button', { class: 'btn small', type: 'button', text: tp('de.download'), title: tp('de.save_file', { nom: p.name }),
       onclick: () => download(tid, attachment, status) }),
     restore,
-    !batch ? upper.bouton : batch.humain ? fileMenu(ctx, tid, p, archivee, status) : null,
+    upper ? upper.bouton : batch && batch.humain ? fileMenu(ctx, tid, p, archivee, status) : null,
   ].filter(Boolean);
   const parentDocId = Number(p.deck_id || p.document_id || 0);
   const parentDocRef = parentDocId > 0 ? `t${parentDocId}` : null;
@@ -322,9 +375,14 @@ function fileCard(ctx, tid, p, batch) {
 /**
  * The ⋯ menu of a file: Archive (a thread file; that of a review deck is archived with its
  * block), then "Erase permanently…".
+ * @param {ViewsCtx} ctx
+ * @param {number} tid
+ * @param {FileLine} p
+ * @param {boolean} archivee
+ * @param {HTMLElement} status
  */
 function fileMenu(ctx, tid, p, archivee, status) {
-  const items = [];
+  /** @type {Parameters<typeof menuPoints>[0]} */ const items = [];
   const archivable = !archivee && p.message_id !== null && p.message_id !== undefined;
   if (archivable) {
     items.push({ libelle: tp('de.archive'), titre: tp('de.archive_file_tip'),
@@ -339,6 +397,11 @@ function fileMenu(ctx, tid, p, archivee, status) {
 /**
  * Archive or restore an attachment, then reread the grid; archiving leaves its return line
  * with "Cancel".
+ * @param {ViewsCtx} ctx
+ * @param {number} tid
+ * @param {FileLine} p
+ * @param {string} action
+ * @param {HTMLElement} status
  */
 async function attachmentAction(ctx, tid, p, action, status) {
   try {

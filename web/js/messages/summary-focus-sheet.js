@@ -48,7 +48,8 @@ const NS_SVG = 'http://www.w3.org/2000/svg';
  * @returns {SVGSVGElement}
  */
 function makeSvg(size, cls, paths) {
-  const svg = /** @type {SVGSVGElement} */ (document.createElementNS(NS_SVG, 'svg'));
+  /** @type {SVGSVGElement} */
+  const svg = document.createElementNS(NS_SVG, 'svg');
   for (const [k, v] of [['viewBox', '0 0 16 16'], ['width', String(size)], ['height', String(size)],
     ['fill', 'none'], ['stroke', 'currentColor'], ['stroke-width', '1.5'],
     ['stroke-linecap', 'round'], ['stroke-linejoin', 'round'], ['aria-hidden', 'true'],
@@ -197,6 +198,7 @@ export function openFocusSheet({
 }) {
   if (activeSheet) activeSheet.close({ restoreFocus: false });
 
+  // activeElement is typed Element; the focus-return target is an HTMLElement.
   const prevFocus = /** @type {HTMLElement | null} */ (returnFocusEl || (typeof document !== 'undefined' ? document.activeElement : null));
   const a = message && message.author;
   const col = a && a.session_code ? sessionStyle(a.session_code, a.repo) : null;

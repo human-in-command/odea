@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"odea/server/internal/adapters/postgres"
 	projectsapp "odea/server/internal/app/projects"
 	sessionapp "odea/server/internal/app/session"
 	uiapp "odea/server/internal/app/ui"
@@ -231,28 +230,4 @@ func TestLoadForYouProjectAlertsFallsBackToUIAlertsOnServiceError(t *testing.T) 
 
 func (r *stubForYouPerfProjectsRepo) ListRepositoryAlertDiffs(context.Context, []int64) (map[int64][]byte, error) {
 	return map[int64][]byte{}, nil
-}
-
-func newTestProjectsService(tx ports.TxManager, repo *postgres.ProjectsRepo, clk ports.Clock) *projectsapp.Service {
-	return projectsapp.NewService(tx, projectsapp.Stores{
-		Projects:          repo,
-		ProjectMarks:      repo,
-		Repositories:      repo,
-		RepositoryLookups: repo,
-		RepositoryKeys:    repo,
-		Sheets:            repo,
-		ThreadSheets:      repo,
-		Presence:          repo,
-		PresenceActivity:  repo,
-		Drifts:            repo,
-		Alerts:            repo,
-		AlertResolution:   repo,
-		Governance:        repo,
-		Services:          repo,
-		ServiceAudiences:  repo,
-		Spaces:            repo,
-		SpaceMutations:    repo,
-		Views:             repo,
-		ViewLookups:       repo,
-	}, clk)
 }

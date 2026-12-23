@@ -2,28 +2,21 @@
  * Odea v2 — the user's interface, network-electrons.js:
  * the electrons of the Network view: what really travels on the session–thread lines (a
  * message written or delivered), read from the activity, scheduled, resolved to a line and
- * drawn. Writes the delivery state of `tracking` (network-tracking.js).
+ * handed to the lines to light. Writes the delivery state of `tracking` (network-tracking.js).
  *
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
 import { $ } from '../core/core.js';
-import { ELECTRONS, LIGHT, advance, createDeliveries, electronLook, humanDeliveries, humanParticipations, mustReread, recordDeliveries, recordDeliveryImpact, recordMessages, retain, schedule, startBase, takeBack } from './network-pure.js';
-import { REDUCED, paletteScene } from './network-palette.js';
+import { ELECTRONS, advance, createDeliveries, humanDeliveries, humanParticipations, mustReread, recordDeliveries, recordDeliveryImpact, recordMessages, retain, schedule, startBase, takeBack } from './network-pure.js';
+import { REDUCED } from './network-palette.js';
 import { replayCut } from './network-timeline.js';
 import { drawCityMessages } from './network-city-threads.js';
-import { rendered } from './network-renders.js';
-import { gleamTexture } from './network-textures.js';
 import { getSceneCtx, graph } from './network-graph.js';
-import { linkShown } from './network-sieve.js';
-import { mix } from './network-render-kit.js';
 import { nodeWorks } from './network-session-state.js';
 import { readActivity } from '../activity/activity.js';
 import { threadLinks } from '../threads/share-pure.js';
 import { tracking } from './network-tracking.js';
-import { usesVaultArc } from './network-links.js';
-import { vault } from './network-style.js';
-import { vaultPoint } from './network-g5-pure.js';
 
 // -- electrons ----------------------------------------------
 //
@@ -32,7 +25,7 @@ import { vaultPoint } from './network-g5-pure.js';
 // thread; a message delivered to a session (its thread receipt advances, `thread_receipts`)
 // leaves from the thread toward it, in `--text`; it also goes back to a human taking part in
 // the thread. Scheduling (slow trip, offset bursts, waiting for a new line, reread debounce)
-// is pure, in network-pure.js; here, line resolution and drawing.
+// is pure, in network-pure.js; here, line resolution.
 
 const ELECTRONS_BY_DELIVERY = 5; // a delivery of n messages: n electrons, at most 5
 
@@ -172,76 +165,10 @@ export function resumeElectrons() {
   }
 }
 
-/**
- * Point no. i of the pool (created on demand, added to the scene): an opaque core and its
- * additive glow, the same in both renderings.
- */
-function mesh(i) {
-  while (tracking.pool.length <= i) {
-    const V = graph.V;
-    const heart = new V.THREE.Mesh(graph.geo.sph, new V.THREE.MeshBasicMaterial({
-      transparent: true, depthWrite: false }));
-    const halo = new V.THREE.Sprite(new V.THREE.SpriteMaterial({
-      map: gleamTexture(), transparent: true, depthWrite: false, depthTest: false,
-      blending: V.THREE.AdditiveBlending }));
-    for (const m of [halo, heart]) m.raycast = () => {};   // neither hover nor grab
-    halo.renderOrder = 2; heart.renderOrder = 3;
-    graph.G.scene().add(halo, heart);
-    tracking.pool.push({ coeur: heart, halo });
-  }
-  return tracking.pool[i];
-}
-
-/**
- * Draws the electrons en route: a head and its trail per electron, a light core and its glow
- * (screen px sizes, see LUMIERE), on the session–thread line.
- */
-export function drawElectrons(cam, hPx, tanH) {
+/** The messages en route: the lines they travel light up (network-city-threads.js). */
+export function drawElectrons() {
   const activeOnes = advance(tracking.file, Date.now(), { reduit: REDUCED });
   // electrons say the live; during a replay, they do not pass over a past scene.
   if (replayCut() !== null) activeOnes.length = 0;
-  if (rendered().city) {   // no bead in the city: the line itself lights
-    drawCityMessages(activeOnes);
-    activeOnes.length = 0;
-  }
-  const pv = new graph.V.THREE.Vector3();
-  let i = 0;
-  for (const x of activeOnes) {
-    const l = graph.links.get(x.lien);
-    const A = l && l.source, B = l && l.target;
-    if (!A || !B || !Number.isFinite(A.x) || !Number.isFinite(B.x) || linkShown(l) < 1) continue;
-    const points = [x.p, ...x.trainee];
-    points.forEach((p, k) => {
-      // same arc as `makeGlow` draws (the library's own curve is straight and may be stale)
-      const q = Math.max(0, Math.min(1, p));
-      const drawnArc = usesVaultArc(l);
-      if (drawnArc) { const v = vaultPoint(A, B, q, vault()); pv.set(v.x, v.y, v.z); }
-      else if (l.__curve) pv.copy(l.__curve.getPoint(q));
-      else pv.set(A.x + (B.x - A.x) * p, A.y + (B.y - A.y) * p, A.z + (B.z - A.z) * p);
-      const pxByUnite = hPx / (Math.max(1, pv.distanceTo(cam.position)) * tanH);
-      const asp = electronLook(k, ELECTRONS.trainee);
-      const { coeur: heart, halo } = mesh(i++);
-      heart.position.copy(pv); halo.position.copy(pv);
-      heart.scale.setScalar(Math.max(LIGHT.coeurMinUnite * (asp.coeurPx / LIGHT.coeurPx), asp.coeurPx / pxByUnite));
-      halo.scale.setScalar(2 * Math.max(LIGHT.haloMinUnite * (asp.haloPx / LIGHT.haloPx), asp.haloPx / pxByUnite));
-      // Halo light, the same for all electrons: white-cyan head and cyan glow, violet trail
-      // (on pearl: deep violet head, deep cyan trail, glow in normal blending, more
-      // discreet). The author reads on the line, heat on its color.
-      const P = paletteScene();
-      // what enters and leaves a thread where there is a guest: in amber.
-      const key = `${P.version}|${k ? 't' : 'h'}|${x.invite ? 'i' : ''}`;
-      if (heart.userData.col !== key) {
-        heart.userData.col = key;
-        const E = x.invite ? P.invite.electron : P.electron;
-        heart.material.color.set(k ? E.trainee : E.tete);
-        halo.material.color.set(k ? E.trainee : E.lueur);
-        const b = mix(graph.V);
-        if (halo.material.blending !== b) { halo.material.blending = b; halo.material.needsUpdate = true; }
-      }
-      heart.material.opacity = asp.opaciteCoeur;
-      halo.material.opacity = asp.opaciteHalo * (P.additif ? 1 : 0.35);
-      heart.visible = halo.visible = true;
-    });
-  }
-  for (; i < tracking.pool.length; i++) tracking.pool[i].coeur.visible = tracking.pool[i].halo.visible = false;
+  drawCityMessages(activeOnes);
 }

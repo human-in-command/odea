@@ -23,7 +23,6 @@ import { resumeElectrons } from './network-electrons.js';
 import { sessionTag } from './network-tags.js';
 import { liftSessions, setG5 } from './network-g5.js';
 import { markThen } from './network-city-places-pure.js';
-import { setIslets } from './network-islets.js';
 import { barRests, canStep, stepValues } from './network-step-pure.js';
 import { replaySlice } from './network-pure.js';
 import { replayPlaying, temperature, temperatureSerie } from './network-timeline.js';
@@ -100,8 +99,6 @@ export function updateGraph(rawOv) {
     graph.ilesStyle = null;
     clearTimeout(graph.decayT);
   }
-  // in "Islands" rendering, the fixed layout follows the period nodes.
-  if (rendered().ilots && (d.reconstruire || applyReset || !graph.ilots)) setIslets(applyReset);
   if (rendered().g5) setG5();   // the layout follows data (context, work, threads)
   redress(); // re-evaluates threads, sessions and lines in place (no more G.refresh(): the
                // scene blinked)

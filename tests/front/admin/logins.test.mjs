@@ -77,14 +77,14 @@ cas('line: succeeded, failed, new IP, unknown account', () => {
   const base = { id: 1, at: '2026-10-08T18:00:00.000000Z', ok: true, ip: '82.64.10.1', origin: 'public',
     browser: 'curl/8.5.0', new_ip: false, login: 'emma', display_name: 'Emma' };
   assert.deepEqual(P.loginLine(base), {
-    statut: 'réussie', ko: false, qui: 'Emma', origine: 'Internet', nouvelle: false,
+    status: 'réussie', ko: false, qui: 'Emma', origine: 'Internet', newAddress: false,
     ip: '82.64.10.1', navigateur: 'curl/8.5.0' });
   const r = P.loginLine({ ...base, ok: false, login: null, display_name: null, origin: 'lan' });
-  assert.equal(r.statut, 'échouée');
+  assert.equal(r.status, 'échouée');
   assert.equal(r.ko, true);
   assert.equal(r.qui, 'compte non désigné');
   assert.equal(r.origine, 'réseau local');
-  assert.equal(P.loginLine({ ...base, new_ip: true }).nouvelle, true);
+  assert.equal(P.loginLine({ ...base, new_ip: true }).newAddress, true);
 });
 
 cas('alert: the "For you" text', () => {
