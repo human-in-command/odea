@@ -21,7 +21,7 @@ func (r *SessionRepo) ListGuestMessageMeta(ctx context.Context, messageIDs []int
 	}
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
-		SELECT m.id, m.kind, m.reply_to, m.event, m.event_data,
+		SELECT m.id, m.kind, m.event, m.event_data,
 		       COALESCE(a.agent_type, ''), COALESCE(a.name, ''),
 		       COALESCE(u.display_name, '')
 		FROM messages m
@@ -38,7 +38,7 @@ func (r *SessionRepo) ListGuestMessageMeta(ctx context.Context, messageIDs []int
 	for rows.Next() {
 		var row sessionports.GuestMessageMetaRow
 		if err := rows.Scan(
-			&row.ID, &row.Kind, &row.ReplyTo, &row.Event, &row.EventData,
+			&row.ID, &row.Kind, &row.Event, &row.EventData,
 			&row.AgentType, &row.AgentName, &row.UserDisplayName,
 		); err != nil {
 			return nil, fmt.Errorf("scan guest message meta: %w", err)
