@@ -243,6 +243,7 @@ export function ptQuestion(q, settings = {}) {
     !thread && q.content ? h('div', { class: 'pt-qtext' }, renderText(q.content)) : null,
     h('div', { class: 'pt-qhead' },
       h('span', { class: 'pt-qmeta', text: ageQuestion(q) }),
+      q.project_name ? h('span', { class: 'pt-qmeta pt-qproject', text: tp('aa.project_of', { name: q.project_name }) }) : null,
       q.late ? h('span', { class: 'tag pt-late', text: tp('pt.late_tag') }) : null,
       h('span', { class: 'pt-fill' }),
       // Fixed-text follow-ups, the question closes as after "Send".

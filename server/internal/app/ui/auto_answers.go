@@ -131,7 +131,20 @@ func (s *Service) AutoAnswerCorrectionFacts(ctx context.Context, actor domain.Ac
 	if err != nil {
 		return apiv3.AutoAnswerCorrectionFacts{}, err
 	}
-	return s.stores.AutoAnswers.LoadAutoAnswerCorrectionFacts(ctx, requestID, rec)
+	out, err := s.stores.AutoAnswers.LoadAutoAnswerCorrectionFacts(ctx, requestID, rec)
+	if err != nil {
+		return out, err
+	}
+	facts, err := s.stores.AutoAnswers.LoadAutoAnswerFacts(ctx, []int64{requestID})
+	if err != nil {
+		return out, err
+	}
+	out.Threshold, out.ThresholdScope = apiv3.AutoAnswerThresholdNever, apiv3.AutoAnswerScopeGlobal
+	if f, ok := facts[requestID]; ok {
+		setting, scope := f.Governing()
+		out.Threshold, out.ThresholdScope, out.ProjectID = setting.Threshold, scope, f.ProjectID
+	}
+	return out, nil
 }
 
 // CorrectAutoAnswer writes the person's right answer, once per card. The first

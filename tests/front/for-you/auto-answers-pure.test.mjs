@@ -87,11 +87,39 @@ test('the options of a correction are distinct whole numbers', () => {
   assert.deepEqual(P.correctionCheck({ body: '', options: [1, 1] }, sent), { ok: false, reason: 'invalid_option' });
 });
 
-test('after a correction: raise when a stricter step exists; stop only for a card without a project', () => {
-  assert.deepEqual(P.correctionOffers('from_80', false), ['raise', 'stop']);
-  assert.deepEqual(P.correctionOffers('from_80', true), ['raise']);
-  assert.deepEqual(P.correctionOffers('never', false), []);
-  assert.deepEqual(P.correctionOffers('never', true), []);
+test('after a correction: raise when a stricter step exists; stop whenever automatic answers are on', () => {
+  const f = (threshold, project_id = null, threshold_scope = 'global') => ({ threshold, project_id, threshold_scope });
+  assert.deepEqual(P.correctionOffers(f('from_80')), ['raise', 'stop']);
+  assert.deepEqual(P.correctionOffers(f('from_80', 7, 'project')), ['raise', 'stop']);
+  assert.deepEqual(P.correctionOffers(f('from_95')), ['raise', 'stop']);
+  assert.deepEqual(P.correctionOffers(f('never')), []);
+  assert.deepEqual(P.correctionOffers(f('never', 7, 'project')), []);
+});
+
+test('a raise writes the setting that governs the card: its project when the project sets one', () => {
+  assert.deepEqual(P.offerTarget('raise', { threshold: 'from_90', threshold_scope: 'project', project_id: 7 }),
+    { scope: 'project', projectId: 7, threshold: 'from_95' });
+  assert.deepEqual(P.offerTarget('raise', { threshold: 'from_90', threshold_scope: 'global', project_id: 7 }),
+    { scope: 'global', projectId: null, threshold: 'from_95' });
+  assert.deepEqual(P.offerTarget('raise', { threshold: 'from_95', threshold_scope: 'global', project_id: null }),
+    { scope: 'global', projectId: null, threshold: 'never' });
+  assert.equal(P.offerTarget('raise', { threshold: 'never', threshold_scope: 'global', project_id: null }), null);
+});
+
+test('a stop turns off the card project when it has one, else the global threshold', () => {
+  assert.deepEqual(P.offerTarget('stop', { threshold: 'from_80', threshold_scope: 'global', project_id: 7 }),
+    { scope: 'project', projectId: 7, threshold: 'never' });
+  assert.deepEqual(P.offerTarget('stop', { threshold: 'from_80', threshold_scope: 'global', project_id: null }),
+    { scope: 'global', projectId: null, threshold: 'never' });
+});
+
+test('the offer labels name the project for a stop on a card that has one', () => {
+  assert.equal(P.offerLabelKey('stop', { project_id: 7 }), 'aa.stop_project');
+  assert.equal(P.offerLabelKey('stop', { project_id: null }), 'aa.stop');
+  assert.equal(P.offerLabelKey('raise', { project_id: 7 }), 'aa.raise');
+  assert.equal(P.offerTipKey('stop', { project_id: 7 }), 'aa.stop_project_tip');
+  assert.equal(P.offerTipKey('stop', { project_id: null }), 'aa.stop_tip');
+  assert.equal(P.offerTipKey('raise', { project_id: null }), 'aa.raise_tip');
 });
 
 test('the automatic answer is searched among the latest excerpts, not only the first', () => {

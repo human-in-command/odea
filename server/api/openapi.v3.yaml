@@ -16953,6 +16953,69 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/projects/{repo_id}/auto-answers:
+    get:
+      operationId: get_ui_projects_repo_id_auto_answers
+      summary: Read a project's automatic answer threshold and its figures (UI)
+      description: The project's own threshold (null when it follows the global one), the global threshold it may follow, and the figures of the project. Only the owner reads it.
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: repo_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            title: Repo Id
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3AutoAnswerProjectSettingsResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      operationId: put_ui_projects_repo_id_auto_answers
+      summary: Change a project's automatic answer threshold (UI)
+      description: A null threshold makes the project follow the global threshold again. Only the owner changes it.
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: repo_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            title: Repo Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Apiv3AutoAnswerProjectSettingsRequest'
+      responses:
+        '200':
+          description: The project's threshold, with its figures
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3AutoAnswerProjectSettingsResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/usage:
     get:
       operationId: get_usage
@@ -22235,12 +22298,14 @@ components:
       required:
         - agent_messages
         - decisions
-        - has_project
         - launched_sessions
         - nobody_will_read
+        - project_id
         - received
         - request_id
         - status
+        - threshold
+        - threshold_scope
       properties:
         agent_messages:
           type: integer
@@ -22250,12 +22315,14 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/Apiv3AutoAnswerCitingDecision'
-        has_project:
-          type: boolean
         launched_sessions:
           type: integer
         nobody_will_read:
           type: boolean
+        project_id:
+          type:
+            - integer
+            - 'null'
         received:
           type: boolean
         request_id:
@@ -22266,6 +22333,18 @@ components:
             - corrected
             - held
             - sent
+        threshold:
+          type: string
+          enum:
+            - from_80
+            - from_90
+            - from_95
+            - never
+        threshold_scope:
+          type: string
+          enum:
+            - global
+            - project
     Apiv3AutoAnswerCorrectionResponse:
       type: object
       required:
@@ -22321,6 +22400,43 @@ components:
             - corrected
             - held
             - sent
+    Apiv3AutoAnswerProjectSetting:
+      type: object
+      required:
+        - set_at
+        - threshold
+      properties:
+        set_at:
+          type:
+            - string
+            - 'null'
+        threshold:
+          type:
+            - string
+            - 'null'
+          enum:
+            - from_80
+            - from_90
+            - from_95
+            - never
+            - null
+    Apiv3AutoAnswerProjectSettingsResponse:
+      type: object
+      required:
+        - figures
+        - global
+        - setting
+      properties:
+        figures:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3AutoAnswerFigures'
+        global:
+          $ref: '#/components/schemas/Apiv3AutoAnswerSetting'
+        setting:
+          $ref: '#/components/schemas/Apiv3AutoAnswerProjectSetting'
     Apiv3AutoAnswerSetting:
       type: object
       required:
@@ -44687,6 +44803,8 @@ components:
         message_id:
           type: integer
         options: {}
+        project_name:
+          type: string
         recommended:
           type:
             - integer

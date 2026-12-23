@@ -382,6 +382,8 @@ const MODULES = [
   'plans/ribbon-quota-pure.js',
   'plans/subscription-availability-pure.js',
   'plans/subscription-models-pure.js',
+  'projects/project-auto-answers-pure.js',
+  'projects/repositories-auto-answers.js',
   'projects/repositories-cards.js',
   'projects/repositories-catalog.js',
   'projects/repositories-forms.js',

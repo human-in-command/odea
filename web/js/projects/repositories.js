@@ -34,6 +34,7 @@ import { badgeLabel, pill, renderHostChip, renderMandatePill } from './repositor
 import { createRepositoriesCatalog } from './repositories-catalog.js';
 import { createRepositoriesCards } from './repositories-cards.js';
 import { createRepositoriesGovernance } from './repositories-governance.js';
+import { createRepositoriesAutoAnswers } from './repositories-auto-answers.js';
 import { createRepositoriesForms } from './repositories-forms.js';
 
 let overview = null;          // last GET /api/v3/ui/projects
@@ -385,6 +386,7 @@ const viewCtx = {
 const catalog = createRepositoriesCatalog(viewCtx);
 const cards = createRepositoriesCards(viewCtx);
 const governance = createRepositoriesGovernance(viewCtx);
+const autoAnswers = createRepositoriesAutoAnswers(viewCtx);
 const forms = createRepositoriesForms(viewCtx);
 
 function render() {
@@ -582,6 +584,7 @@ function renderDetailView(repo) {
     cards.renderShowableCard(repo),
     cards.renderInternalCard(repo),
     governance.renderMandateCard(repo),
+    autoAnswers.renderAutoAnswerCard(repo),
     cards.renderMachinesCard(repo),
     governance.renderServicesCard(repo),
   );
