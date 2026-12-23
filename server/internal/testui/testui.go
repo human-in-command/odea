@@ -60,6 +60,7 @@ func New(repo *postgres.UIRepo, clk ports.Clock, version string) *uiapp.Service 
 		PresenceActivity:      repo,
 		ForYouSections:        repo,
 		ForYouThreads:         repo,
+		ForYouHistory:         repo,
 		OverviewSessions:      repo,
 		OverviewActors:        repo,
 		OverviewThreads:       repo,

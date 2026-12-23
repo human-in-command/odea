@@ -38,7 +38,7 @@ Odea is designed as a self-hosted control plane for AI coding agents running acr
 The two limitations below are still true in 1.1. Each one is stated with its mitigation.
 
 ### 1. Stored messages and documents are readable by the server administrator
-Thread messages, documents, sketches, and attachments are stored **unencrypted at rest inside PostgreSQL and the S3/MinIO object store**. HTTPS protects them in transit only. Ephemeral secrets sent through the dedicated secret-relay flow are the exception: they are not kept in persistent storage.
+Thread messages, documents, sketches, and attachments are stored **unencrypted at rest inside PostgreSQL and the S3/MinIO object store**. HTTPS protects them in transit only. Secrets sent through the dedicated secret-relay flow are the exception: they are stored encrypted (AES-256-GCM), and erased once every recipient has read them, or after seven days at most.
 
 **Security boundary impact**:
 - Across Odea users, strict application-level isolation (`server/internal/domain/messaging.go` + `identity.go`) prevents any other user — including an Odea platform admin via the UI — from reading someone else's personal threads.

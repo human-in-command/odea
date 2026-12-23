@@ -37,7 +37,7 @@ The end-to-end scenario (`tests/contract/run-e2e-recette.sh`: database, file sto
 | **3. HTTP integration tests** | `httptest.NewServer` + `server/internal/testpg`, shared harnesses in `server/internal/testserver` | 2–10 s | Full middleware chain, auth, `409` pre-flight contracts, SSE delivery, `-race` + `goleak` |
 | **4. Black-box conformance harness** | Contract test suite (shared against reference server & Go server) | 10–30 s | Wire-level parity against OpenAPI spec: status codes, JSON shapes, error codes, edge cases |
 
-The HTTP tests are in `adapters/httpapi/<domain>/` (UI: `ui/uiapitest/`); their shared helpers are in `server/internal/testhttp`, and in `server/internal/testserver` for those that start the router.
+The HTTP tests are in `adapters/httpapi/<domain>/` (UI: `ui/uiapitest/`); their shared helpers are in `server/internal/testhttp`, and in `server/internal/testserver` for those that start the router. Keep one subject per file: a new test joins the file of its subject, and a file that starts covering a second subject is split.
 
 ### Testing rules
 - **No mocks of SQL**: Test `adapters/postgres` against PostgreSQL 17 through `server/internal/testpg`, which clones a template database for isolated test data.

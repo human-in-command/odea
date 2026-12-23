@@ -8,7 +8,6 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { rendered } from './network-renders.js';
 import { replayCut } from './network-timeline.js';
 import { cityNamed, citySlot } from './network-labels-pure.js';
 import { $, appendAll, clear, doSessionName, h, sessionState } from '../core/core.js';
@@ -21,7 +20,7 @@ import { currentZone } from './network-zone.js';
 import { detailSig, readCurves, readCurvesDay, tokensCurve } from './network-curves.js';
 import { detailsSession } from './network-tips.js';
 import { duration, kTokens, knownState, tokensPerHourText } from '../activity/activity-pure.js';
-import { graph } from './network-graph.js';
+import { graph as sharedGraph } from './network-graph.js';
 import { liveContextMetrics, showsHibernatedBadge } from '../sessions/warm-hibernate-pure.js';
 import { modelPill } from '../participants/model-pure.js';
 import { paletteScene } from './network-palette.js';
@@ -29,6 +28,31 @@ import { passes } from './network-sieve.js';
 import { repoG5 } from './network-g5-facts.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { withSomeoneElse } from './network-g5-pure.js';
+
+/** @typedef {import('./network-style-3d.js').Lib3d} Lib3d */
+/** @import {NodeSession, SceneNode} from '../../../tests/front/types/network-scene.js' */
+/**
+ * A label, with what its placement remembers on the element.
+ * @typedef {HTMLElement & {__w?: number, __h?: number, __slot?: number, __on?: boolean}} TagElement
+ */
+/**
+ * A visible label of the frame. `labelSet` gives the first line; the sizes and the rest are
+ * filled by `resolveTags` or `resolveTagsG5` before being read.
+ * @typedef {{el: TagElement, key: string, x: number, y: number, dCam: number, hum: boolean,
+ *   armed: boolean, nx: number, ny: number, r: number,
+ *   w: number, h: number, sess: boolean, fil: boolean, level: number,
+ *   leads: boolean, repo: string|null, garde: boolean, travaille: boolean, actif: boolean}} PendingTag
+ */
+/**
+ * What the labels read in the scene state.
+ * @typedef {{permanentes: Set<string>|null, nbrs?: Set<string>|null, hoverNode: SceneNode|null,
+ *   nodes: Map<string, SceneNode>, labels: Map<string, TagElement>,
+ *   courbes?: Map<number, number[]>|null,
+ *   courbesJour?: {series: Map<number, number[]>, debutMs: number}|null}} TagsGraph
+ */
+
+// `network-graph.js` does not declare the labels and curves of the scene state
+const graph = /** @type {TagsGraph} */ (/** @type {unknown} */ (sharedGraph));
 
 /**
  * Projects a label of the .glabels layer onto the screen, at the raw position (fixed pixel
@@ -42,6 +66,8 @@ import { withSomeoneElse } from './network-g5-pure.js';
  * on a long period, a node label only shows permanently if it is among the main ones
  * (`graph.permanentes`); others on hover, theirs or a neighbor's. 3 h and 24 h: all, as
  * before.
+ *
+ * @param {string} id @param {string|null|undefined} hover
  */
 export function viewTag(id, hover) {
   return !graph.permanentes || graph.permanentes.has(id) || id === hover
@@ -49,21 +75,26 @@ export function viewTag(id, hover) {
 }
 
 /**
- * In the city only some are named until seen from close (`cityNamed`); elsewhere all are.
+ * Only some are named until seen from close (`cityNamed`).
  *
  * @param {string} key @param {Element} el the label @param {number} radius of the node on screen
  */
 function namedInView(key, el, radius) {
-  if (!rendered().city) return true;
-  const g = /** @type {any} */ (graph), n = g.nodes.get(key);
+  const g = graph, n = g.nodes.get(key);
   if (!n) return true;
   // in a replay, a lead at rest is named discreetly: the bold names are those at work then
-  el.classList.toggle('lead', n.__rank > 0 && replayCut() === null);
-  return cityNamed({ radius, thread: !!n.fil, working: !!n.sess && sessionWorks(n.sess), leads: n.__rank > 0,
+  const rank = n.__rank || 0;   // 0 and none read the same
+  el.classList.toggle('lead', rank > 0 && replayCut() === null);
+  return cityNamed({ radius, thread: !!n.fil, working: !!n.sess && sessionWorks(n.sess), leads: rank > 0,
     active: el.classList.contains('fil-actif'),
     picked: (g.hoverNode && g.hoverNode.id === key) || !!(g.nbrs && g.nbrs.has(key)) });
 }
 
+/**
+ * @param {string} key @param {Lib3d} pv @param {Lib3d} cam @param {Lib3d} camDir
+ * @param {number} pxRadius @param {number} hPx @param {number} wL @param {boolean} seen
+ * @param {number} [dCam] @param {PendingTag[]|null} [pending] @param {boolean} [hum]
+ */
 export function labelSet(key, pv, cam, camDir, pxRadius, hPx, wL, seen, dCam, pending, hum) {
   const el = graph.labels.get(key);
   if (!el) return;
@@ -77,7 +108,8 @@ export function labelSet(key, pv, cam, camDir, pxRadius, hPx, wL, seen, dCam, pe
   // de-overlapped (`resolveTags`, `resolveTagsG5`).
   const nd = hum ? null : graph.nodes.get(key);
   const armed = !!(nd && nd.fil && armedWakeup(nd.fil));
-  if (pending) pending.push({ el, key, x, y, dCam: dCam || 1, hum: !!hum, armed, nx: x, ny: y + pxRadius + 6, r: pxRadius });
+  // a cast: the sizes come with the placement
+  if (pending) pending.push(/** @type {PendingTag} */ ({ el, key, x, y, dCam: dCam || 1, hum: !!hum, armed, nx: x, ny: y + pxRadius + 6, r: pxRadius }));
   else el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -100%)`;
 }
 
@@ -89,6 +121,9 @@ export function labelSet(key, pv, cam, camDir, pxRadius, hPx, wL, seen, dCam, pe
  * that of a human, stay visible, overlap or not: highest priority (a human's label must
  * never be erased, the other gives way). Hiding rather than moving: moving would slide the
  * label far from its node, as unreadable as the overlap it corrects.
+ *
+ * @param {PendingTag[]} pending @param {number} wL @param {number} hTotal
+ * @param {string|null|undefined} hover
  */
 export function resolveTags(pending, wL, hTotal, hover) {
   const margin = 4;
@@ -122,8 +157,9 @@ export function resolveTags(pending, wL, hTotal, hover) {
     if (!!a.armed !== !!b.armed) return a.armed ? -1 : 1;
     return a.dCam - b.dCam;
   });
+  /** @type {Box[]} */
   const placed = [];
-  const overlaps = (bx) => placed.some(q => !(bx.d < q.g || bx.g > q.d || bx.b < q.h2 || bx.h2 > q.b));
+  const overlaps = (/** @type {Box} */ bx) => placed.some(q => !(bx.d < q.g || bx.g > q.d || bx.b < q.h2 || bx.h2 > q.b));
   for (const p of order) {
     let box = { g: p.x - p.w / 2, d: p.x + p.w / 2, h2: p.y - p.h, b: p.y };
     // a card (never hidden) overlapping another shifts above or below its node, at most two
@@ -148,8 +184,9 @@ export function resolveTags(pending, wL, hTotal, hover) {
  * may cover the head of a column, on its own island if it can.
  *
  * @typedef {{g: number, d: number, h2: number, b: number, tete?: string}} Box
- * @param {any} p the label @param {Box[]} cands @param {(q: Box) => boolean} free
- * @param {(q: Box) => boolean} within @param {Box[]} placed @param {any} islands
+ * @typedef {{obstacles: Box[], ellipses: Parameters<typeof withSomeoneElse>[1]}} Islands
+ * @param {PendingTag} p the label @param {Box[]} cands @param {(q: Box) => boolean} free
+ * @param {(q: Box) => boolean} within @param {Box[]} placed @param {Islands} islands
  */
 function placeInCity(p, cands, free, within, placed, islands) {
   const clear = (/** @type {Box} */ q) => within(q) && !placed.some((o) => !o.tete
@@ -166,49 +203,47 @@ function placeInCity(p, cands, free, within, placed, islands) {
 
 /**
  * the labels of the G5 layout, by priority: the human and the hovered node (never hidden),
- * working sessions (always shown), active threads, other threads, sessions at rest. Each
- * tries a few places around its node (above, right, left, below…) and takes the first free
- * one: neither on an already placed label, nor on a plate or the ruler, nor in the panel
- * bars, and, for a session, never on another repository's island. A resting session without
- * place keeps its percentage alone (`seul`); with no place at all, it fades (as before).
+ * working sessions, active threads, other threads, sessions at rest. Each tries a few places
+ * around its node (above, right, left, below…) and takes the first free one: neither on an
+ * already placed label, nor on a plate or the ruler, nor in the panel bars, and, for a
+ * session, never on another repository's island. With no place at all, it fades.
+ *
+ * @param {PendingTag[]} pending @param {number} wL @param {number} hTotal
+ * @param {string|null|undefined} hover @param {Islands} islands
  */
 export function resolveTagsG5(pending, wL, hTotal, hover, islands) {
   const margin = 4;
   const zone = currentZone(wL, hTotal);
   const capW = Math.max(40, wL - margin * 2 - 14);
-  const city = !!rendered().city;
-  const rank = (p) => labelRankG5({ guard: p.garde, leads: p.leads && (replayCut() === null || p.travaille), working: p.travaille, active: p.actif,
+  const rank = (/** @type {PendingTag} */ p) => labelRankG5({ guard: p.garde, leads: p.leads && (replayCut() === null || p.travaille), working: p.travaille, active: p.actif,
     armed: p.armed, thread: p.fil });
   for (const p of pending) {
     if (p.el.classList.contains('carte')) p.el.classList.toggle('hovered', p.key === hover);
     if (p.el.style.maxWidth !== capW + 'px') p.el.style.maxWidth = capW + 'px';
     const w = p.el.offsetWidth || 60, hh = p.el.offsetHeight || 16;
-    if (p.el.classList.contains('alone')) p.el.__wSeul = w;
-    else { p.el.__wPlein = w; p.el.__hPlein = hh; }
-    p.h = p.el.__hPlein || hh;
-    p.w = p.el.__wPlein || w;
-    p.wSeul = p.el.__wSeul || 44;
+    p.h = hh;
+    p.w = w;
     p.el.__w = p.w; p.el.__h = p.h;   // for framing
     const n = graph.nodes.get(p.key);
     p.sess = !!(n && n.sess); p.fil = !!(n && n.fil);
-    p.level = city && p.sess ? n.__rank || 0 : 0;
+    p.level = p.sess ? n?.__rank || 0 : 0;
     p.leads = p.level > 0;
     p.repo = p.sess ? repoG5(n) : null;
     p.garde = p.hum || p.key === hover;
     p.travaille = p.sess && !p.el.classList.contains('repos');
     p.actif = p.fil && p.el.classList.contains('fil-actif');
   }
-  // in the city, at equal rank, a name already on screen is served before one that would appear
-  const shown = (/** @type {any} */ p) => (city && p.el.__on ? 1 : 0);
+  // at equal rank, a name already on screen is served before one that would appear
+  const shown = (/** @type {PendingTag} */ p) => (p.el.__on ? 1 : 0);
   const order = pending.slice().sort((a, b) => rank(a) - rank(b) || (b.level || 0) - (a.level || 0)
     || shown(b) - shown(a) || a.dCam - b.dCam);
   const placed = islands.obstacles.slice();
   // the heads of working sessions: nothing is written on them
   for (const p of pending) if (p.sess && p.travaille) placed.push({ g: p.nx - p.r, d: p.nx + p.r, h2: p.ny - p.r, b: p.ny + p.r, tete: p.key });
-  const keyStroke = (bx, self) => placed.some((q) => q.tete !== self && !(bx.d < q.g || bx.g > q.d || bx.b < q.h2 || bx.h2 > q.b));
-  const within = (bx) => bx.g >= margin && bx.d <= wL - margin && bx.h2 >= zone.haut + margin && bx.b <= hTotal - zone.bas - margin;
-  const box = (x, y, w, hh) => ({ g: x - w / 2, d: x + w / 2, h2: y - hh, b: y });
-  const positioned = (p, w) => {
+  const keyStroke = (/** @type {Box} */ bx, /** @type {string} */ self) => placed.some((q) => q.tete !== self && !(bx.d < q.g || bx.g > q.d || bx.b < q.h2 || bx.h2 > q.b));
+  const within = (/** @type {Box} */ bx) => bx.g >= margin && bx.d <= wL - margin && bx.h2 >= zone.haut + margin && bx.b <= hTotal - zone.bas - margin;
+  const box = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ hh) => ({ g: x - w / 2, d: x + w / 2, h2: y - hh, b: y });
+  const positioned = (/** @type {PendingTag} */ p, /** @type {number} */ w) => {
     const { nx, ny, r } = p, hh = p.h, e = r + 6;
     const above = box(nx, ny - e, w, hh), right = box(nx + e + w / 2, ny + hh / 2, w, hh),
       left = box(nx - e - w / 2, ny + hh / 2, w, hh), below = box(nx, ny + e + hh, w, hh);
@@ -217,8 +252,8 @@ export function resolveTagsG5(pending, wL, hTotal, hover, islands) {
       box(nx, ny - e - hh - 2, w, hh)];
   };
   for (const p of order) {
-    const free = (bx, island) => within(bx) && !keyStroke(bx, p.key) && !(island && p.sess && withSomeoneElse(bx, islands.ellipses, p.repo));
-    let bx = null, alone = false;
+    const free = (/** @type {Box} */ bx, /** @type {boolean} */ island) => within(bx) && !keyStroke(bx, p.key) && !(island && p.sess && withSomeoneElse(bx, islands.ellipses, p.repo));
+    let bx = null;
     if (p.garde) {
       bx = positioned(p, p.w).find((q) => free(q, false)) || box(p.x, p.y, p.w, p.h);
       // within the frame, whatever happens
@@ -226,18 +261,9 @@ export function resolveTagsG5(pending, wL, hTotal, hover, islands) {
       const dy = Math.max(p.h + margin - bx.b, 0) - Math.max(bx.b - (hTotal - margin), 0);
       bx = { g: bx.g + dx, d: bx.d + dx, h2: bx.h2 + dy, b: bx.b + dy };
     } else {
-      const cands = positioned(p, p.w);
-      bx = city ? placeInCity(p, cands, (/** @type {Box} */ q) => free(q, true), within, placed, islands)
-        : cands.find((q) => free(q, true)) || null;
-      // in the city no two names ever lie on each other
-      if (!bx && p.travaille && !city) bx = cands.find((q) => free(q, false)) || cands[0];
-      // a percentage without its name says nothing: the city shows none
-      if (!bx && !city && p.sess && p.el.dataset.pct) {
-        bx = positioned(p, p.wSeul).slice(0, 4).find((q) => free(q, false)) || null;
-        alone = !!bx;
-      }
+      // no two names ever lie on each other
+      bx = placeInCity(p, positioned(p, p.w), (/** @type {Box} */ q) => free(q, true), within, placed, islands);
     }
-    if (p.el.classList.contains('alone') !== alone) p.el.classList.toggle('alone', alone);
     p.el.__on = !!bx;
     if (!bx) { p.el.style.opacity = '0'; continue; }
     p.el.style.opacity = '';
@@ -251,6 +277,8 @@ export function resolveTagsG5(pending, wL, hTotal, hover, islands) {
  * percentage: what reads without hover, hence also with a finger. A working session has a
  * card (mockup M1): name and token curve of the hour, machine and model, hour total and
  * context gauge, edge in the color of its account. Rebuilt only if what it shows changes.
+ *
+ * @param {HTMLElement} el @param {NodeSession} s
  */
 export function sessionTag(el, s) {
   const state = showsHibernatedBadge(s) || s.state === 'hibernated' ? 'hibernated' : sessionState(s);
