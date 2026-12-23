@@ -48,6 +48,7 @@ var agentNews = []AgentNews{
 	{27, "odea spawn without --machine now launches nothing and lists what each machine offers to this launch, with the command to rerun with --machine (exit code 2; newer connector)."},
 	{28, "odea search <words> [--in threads|messages|documents|decisions] [--thread n] [--before cursor] and odea recall <thread> (newer connector): find past messages, documents and decisions, and read a thread's recall, before rereading whole threads. Read odea help search."},
 	{29, "odea handoff-note is refused (tool_consent_required, nothing stored) while the successor's tool waits for the owner's consent: keep working, deposit again once given. None by the deadline: handoff abandoned, you stay."},
+	{30, "Before working in a thread: odea recall <thread> (newer connector); not enough: odea read <thread> -n <count>. In a handoff note, cite the numbers of decisions and pinned documents, never copy them: Odea serves them."},
 }
 
 // AgentNewsCatalog returns a copy of every announcement, oldest first.

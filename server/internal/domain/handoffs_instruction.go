@@ -181,8 +181,8 @@ func successorFetchLines() []string {
 		"",
 		"## Fetch your context from Odea (none of it is copied here)",
 		"- `odea threads`: your threads; `odea requests`: what awaits you.",
-		"- For each thread you work on: `odea thread <thread>` (goal, participants, decisions), " +
-			"`odea read <thread> -n 10` (or `--since <m>`), `odea wakes <thread>`.",
+		"- Before working in a thread: `odea recall <thread>` (first one now, others when you start there); " +
+			"not enough: `odea read <thread> -n <count>`.",
 		"- Documents, pinned ones first: `odea doc <thread>`; attachments: `odea file <thread>`.",
 		"- `odea whoami`: your spawned sessions still alive.",
 		"Read what the work in front of you needs: a whole long thread fills your context.",
