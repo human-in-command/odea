@@ -6,6 +6,7 @@ import (
 
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
+	uiports "odea/server/internal/ports/ui"
 	"odea/shared/apiv3"
 )
 
@@ -49,27 +50,14 @@ func (s *Service) LoadThreadContextsWith(ctx context.Context, userID int64, thre
 		return out
 	}
 
-	currentProjects := make(map[int64][]domain.ProjectIndexRepo)
-	historyProjects := make(map[int64][]domain.ProjectIndexRepo)
-	hasCurrent := make(map[int64]bool)
 	unread := shared.NewUnreadParts(nil)
 	indexRead := unread.Read(ctx, apiv3.UnreadPartProjectIndex, idxErr)
 	rows, err := s.stores.ThreadContext.ListThreadSessionProjectRows(ctx, threadIDs)
 	rowsRead := indexRead && unread.Read(ctx, apiv3.UnreadPartThreadProjects, err)
+	var currentProjects, historyProjects map[int64][]domain.ProjectIndexRepo
+	var hasCurrent map[int64]bool
 	if rowsRead {
-		for _, row := range rows {
-			if row.IsCurrent && !row.IsHuman {
-				hasCurrent[row.ThreadID] = true
-			}
-			p, ok := resolveSessionProjectForUser(row.Input, row.MachineOwner, userID, idx)
-			if !ok {
-				continue
-			}
-			if row.IsCurrent {
-				currentProjects[row.ThreadID] = append(currentProjects[row.ThreadID], p)
-			}
-			historyProjects[row.ThreadID] = append(historyProjects[row.ThreadID], p)
-		}
+		currentProjects, historyProjects, hasCurrent = threadProjectsOf(rows, userID, idx)
 	}
 
 	awaits := make(map[int64]bool)
@@ -103,6 +91,28 @@ func (s *Service) LoadThreadContextsWith(ctx context.Context, userID int64, thre
 		}
 	}
 	return out
+}
+
+// threadProjectsOf resolves the projects of each thread's session rows for userID: the
+// current ones, the whole history, and the threads that have a current agent session.
+func threadProjectsOf(rows []uiports.ThreadSessionProjectRow, userID int64, idx *domain.ProjectIndex) (current, history map[int64][]domain.ProjectIndexRepo, hasCurrent map[int64]bool) {
+	current = make(map[int64][]domain.ProjectIndexRepo)
+	history = make(map[int64][]domain.ProjectIndexRepo)
+	hasCurrent = make(map[int64]bool)
+	for _, row := range rows {
+		if row.IsCurrent && !row.IsHuman {
+			hasCurrent[row.ThreadID] = true
+		}
+		p, ok := resolveSessionProjectForUser(row.Input, row.MachineOwner, userID, idx)
+		if !ok {
+			continue
+		}
+		if row.IsCurrent {
+			current[row.ThreadID] = append(current[row.ThreadID], p)
+		}
+		history[row.ThreadID] = append(history[row.ThreadID], p)
+	}
+	return current, history, hasCurrent
 }
 
 // UserSpaceExists reports whether key is an existing space owned by userID.

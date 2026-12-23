@@ -21,7 +21,7 @@ func (q failingQuerier) Query(context.Context, string, ...any) (pgx.Rows, error)
 }
 
 func (q failingQuerier) QueryRow(context.Context, string, ...any) pgx.Row {
-	return liaisonContextRow{err: q.err}
+	return liaisonContextRow(q)
 }
 
 func TestLoadProjectIndexReturnsAFailedRead(t *testing.T) {
