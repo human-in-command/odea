@@ -92,8 +92,8 @@ func TestUIMessageHistoryRightsPG17(t *testing.T) {
 			t.Fatalf("seed activity: %v", err)
 		}
 	}
-	measure(viewerAgent, "mine", 1200)
-	measure(agent, "them", 3400)
+	measure(viewerAgent, "hmine", 1200)
+	measure(agent, "hthem", 3400)
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodGet, "/api/v3/ui/message-history?with_context=true", nil, h.OpHeaders)
 	testhttp.MustStatus(t, resp, raw, http.StatusOK)
 	var withContext struct {
@@ -107,7 +107,7 @@ func TestUIMessageHistoryRightsPG17(t *testing.T) {
 	if err := json.Unmarshal(raw, &withContext); err != nil {
 		t.Fatalf("decode history context: %v", err)
 	}
-	if got := withContext.Context.Sessions; len(got) != 1 || got[0].SessionCode != "mine" ||
+	if got := withContext.Context.Sessions; len(got) != 1 || got[0].SessionCode != "hmine" ||
 		len(got[0].Tokens) != 1 || got[0].Tokens[0] != 1200 {
 		t.Fatalf("context = %+v, want the viewer's session only", got)
 	}
