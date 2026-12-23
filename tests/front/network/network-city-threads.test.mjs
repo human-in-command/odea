@@ -3,11 +3,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MESSAGE_SHARE, PICK, crossingThreads, distanceToSegment, firstHit, groundLine, groundRing,
-  messageSpan, threadShown } from '../../../web/js/network/network-city-threads-pure.js';
+  leastWidth, messageSpan, threadShown } from '../../../web/js/network/network-city-threads-pure.js';
 
-test('from afar only the active and cross-project threads show, and a passing message', () => {
+test('from afar only the human, active and cross-project threads show, and a passing message', () => {
   assert.equal(threadShown(), false);
-  for (const why of ['active', 'crossing', 'close', 'picked', 'passing']) {
+  for (const why of ['human', 'active', 'crossing', 'close', 'picked', 'passing']) {
     assert.equal(threadShown({ [why]: true }), true);
   }
 });
@@ -46,4 +46,11 @@ test('a column is picked before a ring, a ring before a name, a name before a li
   assert.equal(firstHit([]), null);
   assert.equal(distanceToSegment(5, 3, 0, 0, 10, 0), 3);
   assert.equal(distanceToSegment(-4, 3, 0, 0, 10, 0), 5);
+});
+
+test('the least width of a line follows the distance by steps', () => {
+  assert.equal(leastWidth(2), leastWidth(2.05));
+  assert.ok(leastWidth(4) > 1.8 * leastWidth(2));
+  assert.ok(Math.abs(leastWidth(3) / 3 - 1.3) < 0.1);
+  assert.equal(leastWidth(0), 0);
 });

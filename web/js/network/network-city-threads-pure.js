@@ -14,6 +14,7 @@ export const MESSAGE_LIFT = 1.7;
 /** The share of its line a message lights, at least. */
 export const MESSAGE_SHARE = 0.14;
 const DASH = { on: 6, off: 4 };
+const WIDTH_STEP = 1.15;
 
 /** @typedef {{x: number, z: number}} At */
 
@@ -34,12 +35,24 @@ export function crossingThreads(lines) {
 }
 
 /**
- * From afar only the active and the cross-project threads show; the others on approach, when
- * the pointer picks them or what they join, and while a message passes.
+ * From afar only the threads a human writes in, the active and the cross-project ones show;
+ * the others on approach, when the pointer picks them or what they join, and while a message
+ * passes.
  */
-export function threadShown({ active = false, crossing = false, close = false, picked = false,
+export function threadShown({ human = false, active = false, crossing = false, close = false, picked = false,
   passing = false } = {}) {
-  return active || crossing || close || picked || passing;
+  return human || active || crossing || close || picked || passing;
+}
+
+/**
+ * The least width of a line, in scene units: about `px` on screen at the distance of the
+ * view, where `unit` is the scene units one px covers. By steps, so that lines are not redrawn
+ * while the camera turns.
+ * @param {number} unit
+ */
+export function leastWidth(unit, px = 1.3) {
+  if (!(unit > 0)) return 0;
+  return px * Math.pow(WIDTH_STEP, Math.round(Math.log(unit) / Math.log(WIDTH_STEP)));
 }
 
 /**

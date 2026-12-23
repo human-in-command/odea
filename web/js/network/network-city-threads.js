@@ -8,8 +8,8 @@
  */
 
 import { CITY_CLOSE_PX } from './network-labels-pure.js';
-import { MESSAGE_LIFT, THREAD_LIFT, crossingThreads, groundLine, groundRing, messageSpan,
-  threadShown } from './network-city-threads-pure.js';
+import { MESSAGE_LIFT, THREAD_LIFT, crossingThreads, groundLine, groundRing, leastWidth,
+  messageSpan, threadShown } from './network-city-threads-pure.js';
 import { graph } from './network-graph.js';
 import { linkMaterial, linkWidth, livelinessOf } from './network-links.js';
 import { linkShown } from './network-sieve.js';
@@ -56,10 +56,11 @@ function shownThreads(g, cam, hPx, tanH, pv) {
   const crossing = crossingThreads(lines.map((l) => ({ thread: l.target.id,
     repo: l.source.sess ? repoG5(l.source.sess) : null })));
   const shown = new Set();
+  const written = new Set(lines.filter((l) => l.source.humain && !l.membre).map((l) => l.target.id));
   for (const v of g.tviz.values()) {
     pv.set(v.n.x, v.n.y, v.n.z);
     const px = RING * hPx / (Math.max(1, pv.distanceTo(cam.position)) * tanH);
-    if (threadShown({ active: livelinessState(livelinessOf(v.n.fil)) === 'actif',
+    if (threadShown({ human: written.has(v.n.id), active: livelinessState(livelinessOf(v.n.fil)) === 'actif',
       crossing: crossing.has(v.n.id), close: px >= CITY_CLOSE_PX,
       picked: !!(g.nbrs && g.nbrs.has(v.n.id)), passing: !!(g.passing && g.passing.has(v.n.id)) })) {
       shown.add(v.n.id);
@@ -80,11 +81,13 @@ function lots(g, cam, hPx, tanH, pv) {
     if (!out.has(key)) out.set(key, { color, opacity, points: [] });
     out.get(key).points.push(...points);
   };
+  // one least width for the whole view
+  const thin = leastWidth(cam.position.distanceTo(g.G.controls().target) * tanH / hPx);
   for (const l of g.links.values()) {
     const a = l.source, b = l.target;
     if (!g.cityShown.has(b.id) || !Number.isFinite(a.x) || !Number.isFinite(b.x) || linkShown(l) <= 0) continue;
     linkMaterial(l);   // leaves in `l.__mat` what a line wears now: hover, replay, filter
-    add(l.__mat.col, l.__mat.op, groundLine(a, b, Math.max(1, linkWidth(l)), THREAD_LIFT, !!l.membre));
+    add(l.__mat.col, l.__mat.op, groundLine(a, b, Math.max(1, linkWidth(l), l.membre ? thin * 0.8 : thin), THREAD_LIFT, !!l.membre));
   }
   for (const v of g.tviz.values()) {
     if (!g.cityShown.has(v.n.id) || !Number.isFinite(v.n.x)) continue;
