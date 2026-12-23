@@ -1,3 +1,4 @@
+// @ts-check
 /*
  * Odea v2 — the user's interface, sse-pure.js:
  * optional Server-Sent Events client for /api/v3/ui/events with silent fallback

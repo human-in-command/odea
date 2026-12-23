@@ -56,14 +56,14 @@ const SAMPLE_WINDOW = 120;
 
 
 /**
- * One API call as the browser reports it (`noterAppel`).
+ * One API call as the browser reports it (`noteCall`).
  * @typedef {object} CallSample
  * @property {string} [method]
  * @property {string} [path]
  * @property {number} [status]
  * @property {unknown} [dureeMs]
  * @property {boolean} [cache304]
- * @property {boolean} [delaiPoll]
+ * @property {boolean} [pollDelay]
  * @property {ServerTiming|null} [serverTiming]
  * @property {string|null} [vue]
  * @property {string} [ts]
@@ -75,13 +75,13 @@ const SAMPLE_WINDOW = 120;
  * @typedef {object} RouteStat
  * @property {string} methode
  * @property {string} route
- * @property {number} appels
+ * @property {number} requests
  * @property {number} cache304
  * @property {number} delaisPoll
- * @property {number} erreurs
+ * @property {number} failures
  * @property {number[]} durees
- * @property {number} reseauMaxMs
- * @property {number} serveurMaxMs
+ * @property {number} networkMaxMs
+ * @property {number} serverMaxMs
  * @property {number} dbWaitMaxMs
  */
 
@@ -233,13 +233,13 @@ function routeStatFor(st, key, method, route) {
   const stat = {
     methode: String(method).toUpperCase(),
     route,
-    appels: 0,
+    requests: 0,
     cache304: 0,
     delaisPoll: 0,
-    erreurs: 0,
+    failures: 0,
     durees: [],
-    reseauMaxMs: 0,
-    serveurMaxMs: 0,
+    networkMaxMs: 0,
+    serverMaxMs: 0,
     dbWaitMaxMs: 0,
   };
   st.byRoute.set(key, stat);
@@ -311,7 +311,7 @@ function recordCall(st, {
   status = 0,
   dureeMs: durationMs = 0,
   cache304 = false,
-  delaiPoll: pollDelay = false,
+  pollDelay = false,
   serverTiming = null,
   vue: view = '—',
   ts = '',
@@ -321,10 +321,10 @@ function recordCall(st, {
   const key = `${String(method).toUpperCase()} ${route}`;
   const stat = routeStatFor(st, key, method, route);
   const d = Math.max(0, Math.round(Number(durationMs || 0) * 10) / 10);
-  stat.appels++;
+  stat.requests++;
   if (cache304) stat.cache304++;
   if (pollDelay) stat.delaisPoll++;
-  if (!pollDelay && (status === 0 || status >= 500)) stat.erreurs++;
+  if (!pollDelay && (status === 0 || status >= 500)) stat.failures++;
   pushBounded(stat.durees, d, SAMPLE_WINDOW);
 
   const srv = serverTiming && serverTiming.totalMs != null
@@ -332,9 +332,9 @@ function recordCall(st, {
   const dbW = serverTiming && serverTiming.dbWaitMs != null
     ? Math.round(serverTiming.dbWaitMs * 10) / 10 : null;
   const resMs = srv != null ? Math.max(0, Math.round((d - srv) * 10) / 10) : null;
-  if (srv != null && srv > stat.serveurMaxMs) stat.serveurMaxMs = srv;
+  if (srv != null && srv > stat.serverMaxMs) stat.serverMaxMs = srv;
   if (dbW != null && dbW > stat.dbWaitMaxMs) stat.dbWaitMaxMs = dbW;
-  if (resMs != null && resMs > stat.reseauMaxMs) stat.reseauMaxMs = resMs;
+  if (resMs != null && resMs > stat.networkMaxMs) stat.networkMaxMs = resMs;
 
   if (pollDelay) return recordPollDelay(st, key, d, view, ts);
   if (d >= SLOW_CALL_THRESHOLD_MS) {
@@ -501,18 +501,18 @@ function summarizeRoutes(byRoute) {
     return {
       methode: r.methode,
       route: r.route,
-      appels: r.appels,
+      requests: r.requests,
       cache304: r.cache304,
       delaisPoll: r.delaisPoll,
-      erreurs: r.erreurs,
+      failures: r.failures,
       p50Ms: p.p50Ms,
       p95Ms: p.p95Ms,
       maxMs: p.maxMs,
-      serveurMaxMs: r.serveurMaxMs,
+      serverMaxMs: r.serverMaxMs,
       dbWaitMaxMs: r.dbWaitMaxMs,
-      reseauMaxMs: r.reseauMaxMs,
+      networkMaxMs: r.networkMaxMs,
     };
-  }).sort((a, b) => (b.p95Ms - a.p95Ms) || (b.maxMs - a.maxMs) || (b.appels - a.appels));
+  }).sort((a, b) => (b.p95Ms - a.p95Ms) || (b.maxMs - a.maxMs) || (b.requests - a.requests));
 }
 
 /**
@@ -536,12 +536,12 @@ function localSummary(st) {
   return {
     freezesTotal: st.freezesTotal,
     freezeMaxMs: st.freezeMaxMs,
-    appelsLentsTotal: st.slowCallsTotal,
+    slowCallsTotal: st.slowCallsTotal,
     delaisPollTotal: st.pollDelaysTotal,
     rendusLentsTotal: st.slowRendersTotal,
     jsErrorsTotal: st.jsErrorsTotal,
     routes: routes.slice(0, 25),
-    vues: views,
+    views: views,
     recents: st.recentOnes.slice(0, 30),
   };
 }
@@ -560,15 +560,15 @@ export function createFrontCollector({ nowMs = () => Date.now() } = {}) {
       /** @type {string|null|undefined} */ detail,
       /** @type {string|null|undefined} */ ts,
     ) => recordFreeze(st, kind, durationMs, view, detail, ts),
-    noterAppel: (/** @type {CallSample|undefined} */ sample) => recordCall(st, sample),
-    noterRendu: (
+    noteCall: (/** @type {CallSample|undefined} */ sample) => recordCall(st, sample),
+    noteRender: (
       /** @type {string|null|undefined} */ view,
       /** @type {unknown} */ durationMs,
       /** @type {string|null|undefined} */ ts,
       /** @type {string|undefined} */ detail,
     ) => recordRender(st, view, durationMs, ts, detail),
     recordJSError: (/** @type {JsErrorEvent|undefined} */ event) => recordJSError(st, event),
-    prendreLotAEnvoyer: (/** @type {number|undefined} */ max) => takeBatchToSend(st, max),
+    takeBatch: (/** @type {number|undefined} */ max) => takeBatchToSend(st, max),
     reinitialiserLocal: () => resetLocal(st),
     bilanLocal: () => localSummary(st),
   };

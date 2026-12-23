@@ -24,11 +24,11 @@
 /**
  * A log row as labels (`loginLine`).
  * @typedef {object} LoginLine
- * @property {string} statut
+ * @property {string} status
  * @property {boolean} ko
  * @property {string} qui
  * @property {string | undefined} origine
- * @property {boolean} nouvelle
+ * @property {boolean} newAddress
  * @property {string|undefined} ip
  * @property {string} navigateur
  */
@@ -103,11 +103,11 @@ const ORIGINS = { lan: 'connex.origin_lan', public: 'connex.origin_public' };
 /** @param {LoginRow} l @returns {LoginLine} */
 export function loginLine(l) {
   return {
-    statut: l.ok ? tp('connex.succeeded') : tp('connex.failed'),
+    status: l.ok ? tp('connex.succeeded') : tp('connex.failed'),
     ko: !l.ok,
     qui: l.display_name || l.login || tp('connex.no_account'),
     origine: l.origin && ORIGINS[l.origin] ? tp(ORIGINS[l.origin]) : l.origin,
-    nouvelle: !!l.new_ip,
+    newAddress: !!l.new_ip,
     ip: l.ip,
     navigateur: browserSummary(l.browser),
   };

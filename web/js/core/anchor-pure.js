@@ -1,3 +1,4 @@
+// @ts-check
 /*
  * Odea v2 — anchor-pure.js: the deep link to a message of a thread, the address
  * `/threads/<N>#m<id>`, set on each item of the "Documents" panel (later: "in reply to", "For

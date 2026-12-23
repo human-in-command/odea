@@ -59,11 +59,11 @@ export async function loadLogins(opts) {
     box.appendChild(h('div', { class: `decision cx-line${x.ko ? ' ko' : ''}` },
       h('div', { class: 'row' },
         h('span', { class: 'mono cx-time', text: when(l.at) }),
-        tag(x.statut, x.ko ? 'warn' : 'frais'),
+        tag(x.status, x.ko ? 'warn' : 'frais'),
         h('span', { class: 'cx-who', text: x.qui }),
         tag(x.origine, l.origin === 'public' ? 'equipe' : 'hors'),
         l.method === 'passkey' ? tag('passkey', 'hors') : null,
-        x.nouvelle ? tag(tp('admin.new_address'), 'tour') : null),
+        x.newAddress ? tag(tp('admin.new_address'), 'tour') : null),
       h('div', { class: 'meta' },
         h('span', { text: x.ip }),
         h('span', { text: x.navigateur, title: l.browser || '' }))));
@@ -144,7 +144,7 @@ function averageLine(f, reload, say) {
     code.focus();
   };
   return h('div', { class: 'pp-line' },
-    h('div', { class: 'pp-who' }, h('b', { text: x.titre }), h('span', { class: 'faint', text: x.detail })),
+    h('div', { class: 'pp-who' }, h('b', { text: x.title }), h('span', { class: 'faint', text: x.detail })),
     h('button', { class: 'btn small', type: 'button', text: tp('admin.rename'), onclick: rename }),
     h('button', { class: 'btn small danger', type: 'button', text: tp('admin.retire_dots'), onclick: withdraw }),
     strip);
@@ -208,7 +208,7 @@ function codeLine(f, changed) {
     current.input.focus();
   };
   return h('div', { class: 'pp-line' },
-    h('div', { class: 'pp-who' }, h('b', { text: x.titre }), h('span', { class: 'faint', text: x.detail })),
+    h('div', { class: 'pp-who' }, h('b', { text: x.title }), h('span', { class: 'faint', text: x.detail })),
     h('button', { class: 'btn small', type: 'button', text: tp('admin.change_code'), onclick: open }),
     strip);
 }

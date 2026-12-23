@@ -1,3 +1,4 @@
+// @ts-check
 /*
  * Odea v2 — the user's interface, reconnect-pure.js:
  * during an Odea restart, the interface does not freeze (the user reported that the front
