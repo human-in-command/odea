@@ -131,8 +131,12 @@ jobs:
           }
 
           FRONTEND=$(match '^(web/|tests/front/|\.github/workflows/ci\.yml$)')
-          CONNECTOR=$(match '^(connector/|shared/|go\.work(\.sum)?$|\.github/workflows/ci\.yml$)')
-          SERVER=$(match '^(server/|shared/|connector/internal/connector/testdata/|go\.work(\.sum)?$|^[^/]+$|\.github/workflows/ci\.yml$)')
+          # Each list also holds the paths its Go tests read outside their module (a change there must run them):
+          # connector: internal/stale scans server/ and web/; server: internal/repo_layout_test.go reads docs/, AGENT_GUIDES/
+          # and .github/*.md, httpapi/typed_row_render_test.go reads tests/front/fixtures/, domain/not_participant_test.go
+          # reads connector/grammar/.
+          CONNECTOR=$(match '^(connector/|shared/|server/|web/|go\.work(\.sum)?$|\.github/workflows/ci\.yml$)')
+          SERVER=$(match '^(server/|shared/|connector/internal/connector/testdata/|connector/grammar/|tests/front/fixtures/|docs/|AGENT_GUIDES/|\.github/[^/]+\.md$|go\.work(\.sum)?$|^[^/]+$|\.github/workflows/ci\.yml$)')
           DOCKER=$(match '^(Dockerfile$|deploy/docker-entrypoint-go\.sh$|deploy/docker-compose\.prod\.yml$|server/|connector/|shared/|go\.work(\.sum)?$|tools/odea-publier$|docker-compose\.yml$|tests/contract/upgrade_from_stable\.py$|\.github/workflows/ci\.yml$)')
           GO_HYGIENE=$(match '^(server/|connector/|shared/|go\.work(\.sum)?$|\.golangci\.yml$|server/internal/architecture_|tests/front/types/api\.generated\.d\.ts$|\.github/workflows/ci\.yml$)')
           COMPOSE=$(match '^(docker-compose\.yml$|deploy/docker-compose\.prod\.yml$|server/deploy/docker-compose\.(solo|cluster)\.yml$|Dockerfile$|deploy/docker-entrypoint-go\.sh$|\.github/workflows/ci\.yml$)')
