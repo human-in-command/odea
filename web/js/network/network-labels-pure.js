@@ -135,7 +135,7 @@ export function shiftInside(box, left, right, top, bottom) {
 
 /**
  * The box itself when it is free, else the first free place under or over it, a height at a
- * time; unchanged when none is.
+ * time, then beside it; unchanged when none is.
  *
  * @template {{g: number, d: number, h2: number, b: number}} T
  * @param {T} box @param {(q: T) => boolean} free
@@ -145,6 +145,11 @@ export function stepAside(box, free) {
   const step = box.b - box.h2 + 2;
   for (const k of [0, 1, -1, 2, -2, 3, -3]) {
     const moved = { ...box, h2: box.h2 + k * step, b: box.b + k * step };
+    if (free(moved)) return moved;
+  }
+  const side = box.d - box.g + 4;
+  for (const k of [1, -1, 2, -2]) {
+    const moved = { ...box, g: box.g + k * side, d: box.d + k * side };
     if (free(moved)) return moved;
   }
   return box;

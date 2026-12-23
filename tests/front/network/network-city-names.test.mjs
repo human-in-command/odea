@@ -87,4 +87,5 @@ test('a label on a taken place steps under or over it', () => {
   assert.equal(stepAside(box, (q) => q.h2 !== 100).h2, 122);
   assert.equal(stepAside(box, (q) => q.h2 < 100).h2, 78);
   assert.equal(stepAside(box, () => false), box);
+  assert.equal(stepAside(box, (q) => q.g !== 0).g, 14);
 });
