@@ -48,9 +48,11 @@ export function pressFilter(chosen, key) {
  * @returns {FilterCounts}
  */
 export function filterCounts(kinds) {
-  const out = { all: kinds.length, working: 0, job: 0, scheduled: 0, hibernated: 0 };
+  const out = /** @type {Record<string, number>} */ ({
+    all: kinds.length, working: 0, job: 0, scheduled: 0, hibernated: 0,
+  });
   for (const list of kinds) for (const k of list) out[k] += 1;
-  return out;
+  return /** @type {FilterCounts} */ (out);
 }
 
 /**

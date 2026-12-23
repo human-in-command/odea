@@ -26,6 +26,10 @@ export const LIVELINESS = { actif: 0.66, pause: 0.2 };
  * `pauseMinimum`. Alone, it pauses at `activeMin` and turns off around three quarters of
  * `pauseMinimum` (45 min on 10/60): heat keeps alive a thread that talked a lot. `ageMin` null:
  * never spoke, 0.
+ * @param {number|null|undefined} ageMinutes
+ * @param {number} [activeMin]
+ * @param {number} [pauseMinimum]
+ * @returns {number}
  */
 export function recency(ageMinutes, activeMin = 10, pauseMinimum = 60) {
   if (ageMinutes === null || ageMinutes === undefined || !Number.isFinite(ageMinutes)) return 0;
@@ -38,19 +42,32 @@ export function recency(ageMinutes, activeMin = 10, pauseMinimum = 60) {
 /**
  * The age (minutes) at which recency alone falls to the threshold `seuil`: what the legend
  * shows for a thread that said a single message.
+ * @param {number} threshold
+ * @param {number} [activeMin]
+ * @param {number} [pauseMinimum]
+ * @returns {number}
  */
 export function tierAge(threshold, activeMin = 10, pauseMinimum = 60) {
   if (threshold >= LIVELINESS.actif) return activeMin * (1 - threshold) / (1 - LIVELINESS.actif);
   return pauseMinimum - (threshold / LIVELINESS.actif) * (pauseMinimum - activeMin);
 }
 
-/** Liveliness: the stronger of recency and heat, bounded to [0, 1]. */
+/**
+ * Liveliness: the stronger of recency and heat, bounded to [0, 1].
+ * @param {number|null|undefined} rec
+ * @param {number|null|undefined} heat
+ * @returns {number}
+ */
 export function liveliness(rec, heat) {
   const v = Math.max(rec || 0, heat || 0);
   return Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0;
 }
 
-/** The state of a thread, a threshold of its liveliness. */
+/**
+ * The state of a thread, a threshold of its liveliness.
+ * @param {number} V
+ * @returns {'actif'|'pause'|'eteint'}
+ */
 export function livelinessState(V) {
   return V >= LIVELINESS.actif ? 'actif' : V >= LIVELINESS.pause ? 'pause' : 'eteint';
 }
@@ -58,6 +75,12 @@ export function livelinessState(V) {
 /**
  * The recency of a thread at slice `coupe` of the replay, to within a slice (like `etatA`):
  * the age of its last spoken slice until then.
+ * @param {Array<unknown>|null|undefined} series one entry per slice: truthy when the thread spoke
+ * @param {number|null|undefined} cut the slice reached by the replay
+ * @param {number} bucketMin minutes per slice
+ * @param {number} [activeMin]
+ * @param {number} [pauseMinimum]
+ * @returns {number}
  */
 export function recencyAt(series, cut, bucketMin, activeMin = 10, pauseMinimum = 60) {
   if (!series || cut === null || cut === undefined) return 0;
@@ -71,6 +94,9 @@ export function recencyAt(series, cut, bucketMin, activeMin = 10, pauseMinimum =
  * The color of a line: live, the liveliness of its thread; in replay, a line carrying its
  * series keeps its own heat, capped by the liveliness of its thread (`propre` null: it has
  * none, takes the thread's).
+ * @param {number|null|undefined} Vthread the liveliness of the thread
+ * @param {number|null|undefined} own the line's own heat, in replay
+ * @returns {number}
  */
 export function strokeTint(Vthread, own) {
   const v = Vthread || 0;
@@ -82,6 +108,8 @@ export function strokeTint(Vthread, own) {
  * gives color and target radius), the sparkle of its edges (`opE`, from 0.7 to 1) and its
  * fill (`opF`, from 0 to 0.16; none once off). Same bounds as before at both ends,
  * continuous between.
+ * @param {number|null|undefined} V
+ * @returns {{ etat: 'actif'|'pause'|'eteint', opE: number, opF: number }}
  */
 export function threadDressing(V) {
   const v = liveliness(V, 0);

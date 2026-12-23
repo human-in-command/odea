@@ -16,11 +16,18 @@ import { rendered } from './network-renders.js';
 import { replayCut, temperatureSerie } from './network-timeline.js';
 
 /**
+ * The scene graph of network-graph.js, read as the open record it is: other modules set some
+ * of its fields at runtime, so the record is not spelled out here.
+ * @returns {any}
+ */
+function sceneGraph() { return graph; }
+
+/**
  * a line carrying its series (expected from the server, per thread-session or thread-human
  * pair) keeps its own heat during replay; without series, or live, it takes that of its
  * thread.
  */
-export function linkSerie(o, series, w) {
+export function linkSerie(/** @type {any} */ o, /** @type {any} */ series, /** @type {any} */ w) {
   o.series = series || null;
   o.__temp = o.series && replayCut() !== null ? temperatureSerie(o.series, w) : null;
 }
@@ -31,26 +38,26 @@ export function linkSerie(o, series, w) {
  * `releaseArrival` gives control back to forces on stop. Pins by the user or a filing are
  * neither taken nor returned.
  */
-export function setArrival(nodes, links) {
+export function setArrival(/** @type {any} */ nodes, /** @type {any} */ links) {
   const { mobiles: movable, positions } = arrivalPlan(
-    nodes.map((n) => ({ id: n.id, x: n.x, y: n.y, z: n.z, fil: !!n.fil, depot: n.sess ? (n.sess.repo || null) : null,
-      epingle: n.fx !== undefined && n.fx !== null && !graph.epingles.has(n.id) })),
+    nodes.map((/** @type {any} */ n) => ({ id: n.id, x: n.x, y: n.y, z: n.z, fil: !!n.fil, depot: n.sess ? (n.sess.repo || null) : null,
+      epingle: n.fx !== undefined && n.fx !== null && !sceneGraph().epingles.has(n.id) })),
     // a link key is that of `graph.links`: the thread, then the session or human (the
     // source)
-    links.map((l) => ({ a: l.source.id, b: l.target.id, cle: `t${l.__tid}|${l.source.id}` })),
-    { connus: graph.idsConnus, liensConnus: graph.lkeysConnus, enCours: graph.mobiles });
-  for (const id of Array.from(graph.epingles)) if (!graph.nodes.has(id)) graph.epingles.delete(id);
-  graph.mobiles = movable;
+    links.map((/** @type {any} */ l) => ({ a: l.source.id, b: l.target.id, cle: `t${l.__tid}|${l.source.id}` })),
+    { connus: sceneGraph().idsConnus, liensConnus: sceneGraph().lkeysConnus, enCours: sceneGraph().mobiles });
+  for (const id of Array.from(sceneGraph().epingles)) if (!sceneGraph().nodes.has(id)) sceneGraph().epingles.delete(id);
+  sceneGraph().mobiles = movable;
   for (const n of nodes) {
     const q = positions.get(n.id);
     if (q) { n.x = q.x; n.y = q.y; n.z = q.z; n.vx = n.vy = n.vz = 0; }
     if (movable.has(n.id)) {
-      if (graph.epingles.delete(n.id)) { delete n.fx; delete n.fy; delete n.fz; }
+      if (sceneGraph().epingles.delete(n.id)) { delete n.fx; delete n.fy; delete n.fz; }
     } else if (n.fx === undefined || n.fx === null) {
       if (!Number.isFinite(n.x)) continue;
       n.fx = n.x; n.fy = n.y; n.fz = n.z;
       n.vx = n.vy = n.vz = 0;
-      graph.epingles.add(n.id);
+      sceneGraph().epingles.add(n.id);
     }
   }
 }
@@ -60,12 +67,12 @@ export function setArrival(nodes, links) {
  * finds all forces again.
  */
 export function releaseArrival() {
-  for (const id of graph.epingles) {
-    const n = graph.nodes.get(id);
+  for (const id of sceneGraph().epingles) {
+    const n = sceneGraph().nodes.get(id);
     if (n) { delete n.fx; delete n.fy; delete n.fz; }
   }
-  graph.epingles.clear();
-  graph.mobiles.clear();
+  sceneGraph().epingles.clear();
+  sceneGraph().mobiles.clear();
 }
 
 
@@ -73,16 +80,16 @@ export function releaseArrival() {
  * Keeps the nodes that appeared since the previous rebuild (not at the first: everything is
  * new at opening), and schedules their check once the simulation has settled.
  */
-export function followNew(nodes) {
-  const ids = nodes.map((n) => n.id);
-  if (graph.idsConnus) {
-    for (const id of newIds(graph.idsConnus, ids)) graph.nouveaux.add(id);
+export function followNew(/** @type {any} */ nodes) {
+  const ids = nodes.map((/** @type {any} */ n) => n.id);
+  if (sceneGraph().idsConnus) {
+    for (const id of newIds(sceneGraph().idsConnus, ids)) sceneGraph().nouveaux.add(id);
   }
-  graph.idsConnus = new Set(ids);
-  if (graph.nouveaux.size) {
-    clearTimeout(graph.nouveauxT1); clearTimeout(graph.nouveauxT2);
-    graph.nouveauxT1 = setTimeout(verifyNew, 1500);
-    graph.nouveauxT2 = setTimeout(verifyNew, 4800); // after the cooldown (4 s)
+  sceneGraph().idsConnus = new Set(ids);
+  if (sceneGraph().nouveaux.size) {
+    clearTimeout(sceneGraph().nouveauxT1); clearTimeout(sceneGraph().nouveauxT2);
+    sceneGraph().nouveauxT1 = setTimeout(verifyNew, 1500);
+    sceneGraph().nouveauxT2 = setTimeout(verifyNew, 4800); // after the cooldown (4 s)
   }
 }
 
@@ -92,20 +99,20 @@ export function followNew(nodes) {
  * newcomers are on screen or after a "Reframe".
  */
 export function verifyNew() {
-  if (!graph.G || !graph.nouveaux.size) { signalOutsideFrame(false); return; }
-  const cam = graph.G.camera(), V = graph.V;
+  if (!sceneGraph().G || !sceneGraph().nouveaux.size) { signalOutsideFrame(false); return; }
+  const cam = sceneGraph().G.camera(), V = sceneGraph().V;
   const pts = [];
-  for (const id of Array.from(graph.nouveaux)) {
-    const n = graph.nodes.get(id);
-    if (!n) { graph.nouveaux.delete(id); continue; } // gone since
+  for (const id of Array.from(sceneGraph().nouveaux)) {
+    const n = sceneGraph().nodes.get(id);
+    if (!n) { sceneGraph().nouveaux.delete(id); continue; } // gone since
     if (!Number.isFinite(n.x) || !Number.isFinite(n.y) || !Number.isFinite(n.z)) continue;
     const p = new V.THREE.Vector3(n.x, n.y, n.z).project(cam);
     pts.push({ x: p.x, y: p.y, z: p.z });
   }
-  if (!pts.length) { if (!graph.nouveaux.size) signalOutsideFrame(false); return; }
-  if (!outOfFrame(pts, 0.03)) { graph.nouveaux.clear(); signalOutsideFrame(false); return; }
+  if (!pts.length) { if (!sceneGraph().nouveaux.size) signalOutsideFrame(false); return; }
+  if (!outOfFrame(pts, 0.03)) { sceneGraph().nouveaux.clear(); signalOutsideFrame(false); return; }
   // in the city the camera never moves on its own: the pill says someone is out of frame
   if (rendered().city) { signalOutsideFrame(true); return; }
-  if (!graph.userMoved) { signalOutsideFrame(false); frameView(false, 800); return; } // gently
+  if (!sceneGraph().userMoved) { signalOutsideFrame(false); frameView(false, 800); return; } // gently
   signalOutsideFrame(true);
 }

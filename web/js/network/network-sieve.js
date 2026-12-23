@@ -9,10 +9,26 @@
 
 
 
+/**
+ * @typedef {object} SieveState
+ * @property {Map<string, any>} memory session shown -> its last match
+ * @property {Map<string, any>} seated the same, for the sessions shown for a wake-up
+ * @property {Map<string, any>} armed the same, for the threads with a wake-up
+ * @property {Set<string>|null} kept ids drawn; null: everything
+ * @property {Map<string, number>} shown id -> 0..1, what is hidden or fading
+ * @property {Map<string, number>} repos repository -> 0..1, its most visible session
+ * @property {Map<string, number>|null} decks repository -> sessions matching, the number of its plate
+ * @property {string} decksSig
+ * @property {any} chosen
+ * @property {number} t
+ * @property {boolean} [veiling] set while a veil or a fade is still being lifted
+ */
+
 // -- the quick filters -------------------------------------------------
 //
 // "Working", "Background job", "Scheduled" (network-filter.js): what does not match fades out in place.
 // The layout and the camera do not know about it: nothing moves.
+/** @type {SieveState} */
 export const sieve = {
   memory: new Map(),   // session shown -> its last match (`heldSessions`)
   seated: new Map(),   // the same, for the sessions shown for a wake-up
@@ -26,12 +42,24 @@ export const sieve = {
   t: 0,
 };
 
-/** How visible a node is under the filter, 0 to 1. */
-export function shownOf(id) { return sieve.shown.has(id) ? sieve.shown.get(id) : (passes(id) ? 1 : 0); }
+/**
+ * How visible a node is under the filter, 0 to 1.
+ * @param {string} id
+ * @returns {number}
+ */
+export function shownOf(id) { return sieve.shown.has(id) ? /** @type {number} */ (sieve.shown.get(id)) : (passes(id) ? 1 : 0); }
 
-/** False for what the filter hides: no label, no hover, no click. */
+/**
+ * False for what the filter hides: no label, no hover, no click.
+ * @param {string} id
+ * @returns {boolean}
+ */
 export function passes(id) { return !sieve.kept || sieve.kept.has(id); }
 
+/**
+ * @param {{ source: { id: string }, target: { id: string } }} l
+ * @returns {number}
+ */
 export function linkShown(l) {
   if (!sieve.kept && !sieve.shown.size) return 1;
   return Math.min(shownOf(l.source.id), shownOf(l.target.id));
@@ -40,7 +68,9 @@ export function linkShown(l) {
 /**
  * Takes an object out of what the camera and the pointer see. Not `visible`: the rays of the
  * pointer ignore it, and a hidden ball would still catch the hover of what is behind.
+ * @param {any} obj a three.js object (its `traverse` visits the objects under it)
+ * @param {boolean} hidden
  */
 export function veil(obj, hidden) {
-  obj.traverse((o) => { o.layers.mask = hidden ? 0 : 1; });
+  obj.traverse((/** @type {any} */ o) => { o.layers.mask = hidden ? 0 : 1; });
 }

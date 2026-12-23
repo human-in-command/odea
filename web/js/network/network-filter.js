@@ -9,21 +9,32 @@ import { isBackgroundJobDetail, knownState, sessionActivityState } from '../acti
 import { pressFilter } from './network-filter-pure.js';
 import { isHibernatedSession } from '../sessions/warm-hibernate-pure.js';
 
+/** @type {Set<string>} */
 let chosen = new Set();
 
-/** The chosen filters (`working`, `job`, `scheduled`); empty: everything. */
+/**
+ * The chosen filters (`working`, `job`, `scheduled`); empty: everything.
+ * @returns {Set<string>}
+ */
 export function networkFilter() { return chosen; }
 
 /**
  * The filters a session answers to: `working` or `job` (its turn is over, a job runs in the
  * background), and `scheduled` when it is among the codes `seated` in a thread with a wake-up.
+ * @param {any} s a session of the server
+ * @param {Set<string>} seated the codes seated in a thread with a wake-up
+ * @returns {string[]}
  */
 export function filterKinds(s, seated) {
-  const out = [stateKind(s)].filter(Boolean);
+  const out = [stateKind(s)].filter((k) => k !== null);
   if (seated.has(s.code) && s.state !== 'ended') out.push('scheduled');
   return out;
 }
 
+/**
+ * @param {any} s a session of the server
+ * @returns {string|null}
+ */
 function stateKind(s) {
   if (isHibernatedSession(s)) return 'hibernated';
   const a = s && s.session_id != null ? activitySession(s.session_id) : null;
@@ -36,6 +47,9 @@ function stateKind(s) {
 /**
  * A filter bar: `{el, update(counts, replaying)}`. In replay the buttons are greyed: the view
  * only knows the states of now.
+ */
+/**
+ * @param {string} cls
  */
 export function createFilterBar(cls) {
   /** @type {[string | null, string, string][]} */
@@ -53,6 +67,10 @@ export function createFilterBar(cls) {
   let shown = '';
   return {
     el: h('div', { class: cls, role: 'group', 'aria-label': tp('net.filter_aria') }, buttons.map((b) => b.el)),
+    /**
+     * @param {Record<string, number>} counts
+     * @param {boolean} replaying
+     */
     update(counts, replaying) {
       const sig = [...buttons.map((b) => counts[b.count]), ...chosen, replaying].join('|');
       if (sig === shown) return;

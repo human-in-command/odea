@@ -8,6 +8,12 @@
 import { MIN_MS, moment, sinceWindow } from './network-strip-pure.js';
 import { isHibernatedSession } from '../sessions/warm-hibernate-pure.js';
 
+/**
+ * A window of the scene, as the server returns it (its fields the scene reads; elements open).
+ * @typedef {{ sessions?: Array<any>, threads?: Array<any>, humans?: Array<any>, since?: string, bucket_min?: number }} SceneWindow
+ */
+/** @typedef {{ debutMs: number, finMs: number }} Slice */
+
 // -- ended sessions -----------------------------------------------------------------
 //
 // The user said that if they stopped sessions, they should not be shown, which also means
@@ -17,6 +23,9 @@ import { isHibernatedSession } from '../sessions/warm-hibernate-pure.js';
 /**
  * Did an ended session live during `tranche` (`{debutMs, finMs}`)? Without dates (older
  * server), keep it, as before.
+ * @param {any} s a session (`started_at`, `ended_at`)
+ * @param {Slice} slice
+ * @returns {boolean}
  */
 function aliveDuring(s, { debutMs: startMs, finMs: endMs }) {
   const start = moment(s.started_at), end = moment(s.ended_at);
@@ -31,24 +40,27 @@ function aliveDuring(s, { debutMs: startMs, finMs: endMs }) {
  * (neither session nor human, author or member) leaves too. `reduit` is not set: the
  * long-period reduction (`shrinkWindow`) comes after, and only sees ended ones alive at
  * the replayed instant. `w` is not modified.
+ * @param {SceneWindow|null|undefined} w
+ * @param {Slice|null} [slice]
+ * @returns {SceneWindow|null|undefined}
  */
 export function withoutTerminated(w, slice = null) {
   if (!w) return w;
   const sessions = w.sessions || [];
-  const hidden = (s) => s.state === 'ended' && !isHibernatedSession(s) && (!slice || !aliveDuring(s, slice));
+  const hidden = (/** @type {any} */ s) => s.state === 'ended' && !isHibernatedSession(s) && (!slice || !aliveDuring(s, slice));
   const parts = new Set(sessions.filter(hidden).map((s) => s.code));
   if (!parts.size) return w;
   const threads = [];
   for (const t of w.threads || []) {
-    const ts = (t.sessions || []).filter((p) => !parts.has(p.code));
-    const members = (t.members || []).filter((c) => !parts.has(c));
+    const ts = (t.sessions || []).filter((/** @type {any} */ p) => !parts.has(p.code));
+    const members = (t.members || []).filter((/** @type {any} */ c) => !parts.has(c));
     const lost = ts.length < (t.sessions || []).length || members.length < (t.members || []).length;
     if (lost && !ts.length && !members.length && !(t.humans || []).length && !(t.human_members || []).length) continue;
     threads.push(lost ? { ...t, sessions: ts, members: members } : t);
   }
   const guards = new Set(threads.map((t) => t.id));
   const humans = (w.humans || []).map((x) => ({ ...x,
-    threads: (x.threads || []).filter((p) => guards.has(p.thread_id)) }));
+    threads: (x.threads || []).filter((/** @type {any} */ p) => guards.has(p.thread_id)) }));
   return { ...w, sessions: sessions.filter((s) => !parts.has(s.code)), threads: threads, humans: humans };
 }
 
@@ -60,10 +72,14 @@ export function withoutTerminated(w, slice = null) {
  * closed) leaves with them, unless it is working (`travaillent`: the set of its codes); a
  * session without a thread over the period stays, as before. Humans stay: only their lines
  * to departed threads go. `w` is not modified; without a closed thread, it comes back as is.
+ * @param {SceneWindow|null|undefined} w
+ * @param {Set<string>} [workingOnes] the codes of the sessions working
+ * @param {Slice|null} [slice]
+ * @returns {SceneWindow|null|undefined}
  */
 export function withoutClosedThreads(w, workingOnes = new Set(), slice = null) {
   if (!w || slice) return w;
-  const closed = (t) => t.state !== 'open';
+  const closed = (/** @type {any} */ t) => t.state !== 'open';
   const wires = w.threads || [];
   if (!wires.some(closed)) return w;
   const openOnes = new Set(), closedOnes = new Set();   // session codes, according to the thread holding
@@ -77,14 +93,14 @@ export function withoutClosedThreads(w, workingOnes = new Set(), slice = null) {
   const threads = [];
   for (const t of wires) {
     if (closed(t)) continue;
-    const ts = (t.sessions || []).filter((p) => !parts.has(p.code));
-    const members = (t.members || []).filter((c) => !parts.has(c));
+    const ts = (t.sessions || []).filter((/** @type {any} */ p) => !parts.has(p.code));
+    const members = (t.members || []).filter((/** @type {any} */ c) => !parts.has(c));
     const lost = ts.length < (t.sessions || []).length || members.length < (t.members || []).length;
     threads.push(lost ? { ...t, sessions: ts, members: members } : t);
   }
   const guards = new Set(threads.map((t) => t.id));
   const humans = (w.humans || []).map((x) => ({ ...x,
-    threads: (x.threads || []).filter((p) => guards.has(p.thread_id)) }));
+    threads: (x.threads || []).filter((/** @type {any} */ p) => guards.has(p.thread_id)) }));
   return { ...w, sessions: (w.sessions || []).filter((s) => !parts.has(s.code)), threads: threads, humans: humans };
 }
 
@@ -93,11 +109,14 @@ export function withoutClosedThreads(w, workingOnes = new Set(), slice = null) {
  * Live (`isReplay` false): only current participants (`member !== false`, so a session
  * that left via `odea leave` or ended has no line, while legacy fixtures without
  * `member` stay linked). In replay (`isReplay` true): all historical speakers stay linked.
+ * @param {any} thread
+ * @param {boolean} [isReplay]
+ * @returns {Array<any>}
  */
 export function drawnThreadSessions(thread, isReplay = false) {
   const raw = (thread && thread.sessions) || [];
   if (isReplay) return raw;
-  return raw.filter((p) => p && p.member !== false);
+  return raw.filter((/** @type {any} */ p) => p && p.member !== false);
 }
 
 /**
@@ -105,6 +124,10 @@ export function drawnThreadSessions(thread, isReplay = false) {
  * Falls back to `(session.threads || []).length` when `threads` is absent.
  * Live (`isReplay` false): excludes threads the session has left (`member === false`);
  * replay (`isReplay` true): counts historical speakers too.
+ * @param {any} session
+ * @param {Array<any>|null|undefined} threads
+ * @param {boolean} [isReplay]
+ * @returns {number}
  */
 export function drawnSessionThreadCount(session, threads, isReplay = false) {
   if (!session) return 0;
@@ -128,11 +151,14 @@ export function drawnSessionThreadCount(session, threads, isReplay = false) {
  * part in (`member !== false`: a human who left has no line there, while legacy fixtures,
  * guests and teammates without `member` stay linked). In replay (`isReplay` true): every
  * thread where they wrote over the period stays linked.
+ * @param {any} human
+ * @param {boolean} [isReplay]
+ * @returns {Array<any>}
  */
 export function drawnHumanThreads(human, isReplay = false) {
   const raw = (human && human.threads) || [];
   if (isReplay) return raw;
-  return raw.filter((p) => p && p.member !== false);
+  return raw.filter((/** @type {any} */ p) => p && p.member !== false);
 }
 
 /**
@@ -141,6 +167,10 @@ export function drawnHumanThreads(human, isReplay = false) {
  * (`human_members`); a thread outside `threads` counts for nothing. Without `threads`, the
  * entries of `drawnHumanThreads`. Live (`isReplay` false): excludes the threads the human
  * has left (`member === false`); replay (`isReplay` true): counts every thread where they wrote.
+ * @param {any} human
+ * @param {Array<any>|null|undefined} threads
+ * @param {boolean} [isReplay]
+ * @returns {number}
  */
 export function drawnHumanThreadCount(human, threads, isReplay = false) {
   if (!human) return 0;
@@ -150,7 +180,7 @@ export function drawnHumanThreadCount(human, threads, isReplay = false) {
   let count = 0;
   for (const t of threads) {
     if (!t) continue;
-    const muteMember = (t.human_members || []).some((hm) => hm && hm.handle === human.handle);
+    const muteMember = (t.human_members || []).some((/** @type {any} */ hm) => hm && hm.handle === human.handle);
     if (writtenIDs.has(t.id) || muteMember) count += 1;
   }
   return count;
@@ -161,6 +191,10 @@ export function drawnHumanThreadCount(human, threads, isReplay = false) {
  * start: the server `since` (30 days and "since forever", anchored at midnight); without it
  * (grids no longer return it), the grid recomputed at `nowStampMs` (the replay of ended ones had
  * gone out on these periods).
+ * @param {SceneWindow|null|undefined} w
+ * @param {number|null|undefined} cut
+ * @param {number} [nowStampMs]
+ * @returns {Slice|null}
  */
 export function replaySlice(w, cut, nowStampMs = NaN) {
   if (!w || cut === null || cut === undefined) return null;
@@ -176,11 +210,15 @@ export function replaySlice(w, cut, nowStampMs = NaN) {
  * those alive at the replayed slice stay (the scene rule); `tout` (the "show ended" filter)
  * returns them all. Returns `{sessions, cachees}`: those to show, and how many the filter
  * would bring back (its count N). `w` is not modified.
+ * @param {SceneWindow|null|undefined} w
+ * @param {Slice|null} [slice]
+ * @param {boolean} [everyOne]
+ * @returns {{ sessions: Array<any>, cachees: number }}
  */
 export function listedSessions(w, slice = null, everyOne = false) {
   const allOnes = (w && w.sessions) || [];
   if (everyOne) return { sessions: allOnes, cachees: 0 };
-  const aliveOne = (s) => s.state !== 'ended' || isHibernatedSession(s) || (slice ? aliveDuring(s, slice) : false);
+  const aliveOne = (/** @type {any} */ s) => s.state !== 'ended' || isHibernatedSession(s) || (slice ? aliveDuring(s, slice) : false);
   if (allOnes.every(aliveOne)) return { sessions: allOnes, cachees: 0 };
   const sessions = allOnes.filter(aliveOne);
   return { sessions, cachees: allOnes.length - sessions.length };

@@ -14,25 +14,32 @@ import { humanPresenceLine } from '../participants/human-presence-pure.js';
 import { markGraph } from '../activity/activity.js';
 import { sessionTag } from './network-tags.js';
 
+/**
+ * The scene graph of network-graph.js, read as the open record it is: other modules set some
+ * of its fields at runtime, so the record is not spelled out here.
+ * @returns {any}
+ */
+function sceneGraph() { return graph; }
+
 /** Bring the label elements in line with the read; `M` is what `collectTeammates` returned. */
-export function syncLabels(R, M) {
+export function syncLabels(/** @type {any} */ R, /** @type {any} */ M) {
   const { sessions, threadList, humans, guests } = R;
   const { teammates, teammatePeerNameByHandle } = M;
   // Labels follow (one per entity, for hover): departed ones go. The text is realigned at
   // each refresh.
-  if (graph.labelLayer) {
+  if (sceneGraph().labelLayer) {
     const seenOnes = new Set();
-    const ensure = (key, text, thread) => {
+    const ensure = (/** @type {any} */ key, /** @type {any} */ text, /** @type {any} */ thread) => {
       seenOnes.add(key);
-      let el = graph.labels.get(key);
+      let el = sceneGraph().labels.get(key);
       if (!el) {
         // the transition softens hiding/showing on overlap (resolveTags, without
         // touching odea.css); the ellipsis cuts a title too long for the frame (max-width
         // set each frame by resolveTags according to real width).
         el = h('span', { class: `glabel ${thread} entree`,   // fade in (odea.css)
           style: 'transition: opacity .12s; overflow: hidden; text-overflow: ellipsis' });
-        graph.labelLayer.appendChild(el);
-        graph.labels.set(key, el);
+        sceneGraph().labelLayer.appendChild(el);
+        sceneGraph().labels.set(key, el);
       }
       if (text !== null && el.textContent !== text) el.textContent = text;
     };
@@ -42,11 +49,11 @@ export function syncLabels(R, M) {
     for (const s of sessions) {
       const key = sessKey(s);
       ensure(key, null, 'agent');
-      const el = graph.labels.get(key);
+      const el = sceneGraph().labels.get(key);
       if (s.session_id != null) el.dataset.s = String(s.session_id);
       sessionTag(el, s);
     }
-    graph.sessionsEtiquetees = sessions;
+    sceneGraph().sessionsEtiquetees = sessions;
     for (const x of humans) {
       const peerName = teammatePeerNameByHandle.get(x.handle);
       if (peerName) ensure(humKey(x), peerName, 'humain teammate');
@@ -55,12 +62,12 @@ export function syncLabels(R, M) {
     // "Jean · INVITÉ", amber (odea.css, `.glabel.humain.invite`)
     for (const x of guests) {
       ensure(humKey(x), null, 'humain invite');
-      guestTag(graph.labels.get(humKey(x)), x);
+      guestTag(sceneGraph().labels.get(humKey(x)), x);
     }
     for (const x of teammates) {
       const k = humKey(x);
       ensure(k, null, 'humain teammate');
-      const el = graph.labels.get(k);
+      const el = sceneGraph().labels.get(k);
       const presLine = humanPresenceLine(x.presence);
       const subText = presLine ? presLine.texte : '';
       const tagSig = `${x.display_name || x.name}|${subText}`;
@@ -74,12 +81,12 @@ export function syncLabels(R, M) {
     }
     for (const t of threadList) {
       ensure('t:' + t.id, null, 'fil');
-      threadTag(graph.labels.get('t:' + t.id), t);
+      threadTag(sceneGraph().labels.get('t:' + t.id), t);
     }
-    for (const [key, el] of graph.labels) {
-      if (!seenOnes.has(key)) { el.remove(); graph.labels.delete(key); }
+    for (const [key, el] of sceneGraph().labels) {
+      if (!seenOnes.has(key)) { el.remove(); sceneGraph().labels.delete(key); }
     }
-    graph.updating = true;
-    try { markGraph(); } finally { graph.updating = false; }
+    sceneGraph().updating = true;
+    try { markGraph(); } finally { sceneGraph().updating = false; }
   }
 }

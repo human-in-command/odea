@@ -13,14 +13,30 @@ import { graph } from './network-graph.js';
 import { replayCut } from './network-timeline.js';
 import { tn } from '../i18n/i18n-pure.js';
 
-/** Drawn threads currently linked to session `s` in the active scene. */
+/**
+ * The scene graph of network-graph.js, read as the open record it is: other modules set some
+ * of its fields at runtime, so the record is not spelled out here.
+ * @returns {any}
+ */
+function sceneGraph() { return graph; }
+
+/**
+ * Drawn threads currently linked to session `s` in the active scene.
+ * @param {any} s a session of the scene
+ * @returns {any} the count (number); open so that the tooltip's optional `drawnThreads`
+ *   parameter, typed in network-curve-pure.js, accepts it
+ */
 export function sessionDrawnThreads(s) {
-  return drawnSessionThreadCount(s, graph.sceneThreads, replayCut() !== null);
+  return drawnSessionThreadCount(s, sceneGraph().sceneThreads, replayCut() !== null);
 }
 
-/** Threads currently linked to human `x` in the active scene. */
+/**
+ * Threads currently linked to human `x` in the active scene.
+ * @param {any} x a human of the scene
+ * @returns {number}
+ */
 export function humanDrawnThreads(x) {
-  return drawnHumanThreadCount(x, graph.sceneThreads, replayCut() !== null);
+  return drawnHumanThreadCount(x, sceneGraph().sceneThreads, replayCut() !== null);
 }
 
 /**
@@ -28,6 +44,8 @@ export function humanDrawnThreads(x) {
  * code distinguishes the ball; fallback without code: the number, always present. A handoff
  * chain keeps the code of its first session (`chain`): the successor takes over the node,
  * its place and lines, without a node "popping".
+ * @param {any} s
+ * @returns {string}
  */
 export function sessKey(s) { return `s:${s.agent_handle}#${s.chain || s.code || s.session_id}`; }
 
@@ -39,20 +57,29 @@ export function sessKey(s) { return `s:${s.agent_handle}#${s.chain || s.code || 
  * The key of a human or guest. That of a guest changes with the state of their access: the
  * three node is built once, in its colors; a revocation must redo it (pale) without
  * reloading the page.
+ * @param {any} x a human or a guest
+ * @returns {string}
  */
 export function humKey(x) {
-  const inv = x && x.invite ? (graph.invites || []).find((i) => i.handle === x.handle) : null;
+  const inv = x && x.invite ? (sceneGraph().invites || []).find((/** @type {any} */ i) => i.handle === x.handle) : null;
   return `h:${x.handle}${inv && !inv.active ? '|clos' : ''}`;
 }
 
-/** "handed off 2 times": the trace of a handoff chain. */
+/**
+ * "handed off 2 times": the trace of a handoff chain.
+ * @param {any} s
+ * @returns {string}
+ */
 export function relayedText(s) {
   const n = s.handed_off || 0;
   return n ? tn('net.relayed_times', n) : '';
 }
 
-/** The window of the `recents` counters (minutes), server threshold. */
+/**
+ * The window of the `recents` counters (minutes), server threshold.
+ * @returns {number}
+ */
 export function recentMin() {
-  const thr = graph.thr || {};
+  const thr = sceneGraph().thr || {};
   return thr.recent_min != null ? thr.recent_min : 10;
 }

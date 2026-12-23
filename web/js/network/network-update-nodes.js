@@ -21,7 +21,7 @@ export function newBuild() {
 }
 
 /** One ball per session of the period. */
-export function buildSessions(R, B) {
+export function buildSessions(/** @type {any} */ R, /** @type {any} */ B) {
   const { sessions, threadList, isReplay, b2Model } = R;
   const { nodes, sig, nodeOfCode } = B;
   // Nodes keep their object (hence place); only fields move. One ball per session of the
@@ -67,7 +67,7 @@ export function buildSessions(R, B) {
 }
 
 /** Threads that spoke over the period, and their links to sessions and mute members. */
-export function buildThreads(R, B) {
+export function buildThreads(/** @type {any} */ R, /** @type {any} */ B) {
   const { w, threadList, isReplay } = R;
   const { nodes, links, sig, lkeys, nodeOfCode } = B;
   // Threads that spoke over the period: a diamond linked to each session that wrote there,
@@ -119,7 +119,7 @@ export function buildThreads(R, B) {
 }
 
 /** Humans, guests and teammates: full nodes, linked to their threads. `M` = `collectTeammates`. */
-export function buildHumans(R, B, M, telling) {
+export function buildHumans(/** @type {any} */ R, /** @type {any} */ B, /** @type {any} */ M, /** @type {any} */ telling) {
   const { w, threadList, isReplay } = R;
   const { nodes, links, sig, lkeys } = B;
   const { teammateTeamsByHandle, teammateThreadsByHandle, teammateHasMachineByHandle,
@@ -214,7 +214,7 @@ export function buildHumans(R, B, M, telling) {
 }
 
 /** Mute member humans of a thread of the view. */
-export function buildMuteHumans(R, B) {
+export function buildMuteHumans(/** @type {any} */ R, /** @type {any} */ B) {
   const { threadList } = R;
   const { links, sig, lkeys } = B;
   // Mute member humans of a thread of the view: same dots.

@@ -18,34 +18,54 @@ import { ELECTRONS } from './network-electrons-pure.js';
 export const RESUME_S = 5;           // seconds replayed on entry / return
 export const MAX_SILENCE_MS = 10000;  // longer without a successful read: resumption
 
+/**
+ * @typedef {object} ReadingState
+ * @property {number|string|null} apres the cursor of the last message read (`last_id`)
+ * @property {string|null} livreLe the delivery cursor (`delivered_at`)
+ * @property {number|null} derniere the time of the last successful read, in ms
+ */
+
+/** @returns {ReadingState} */
 export function createReading() { return { apres: null, livreLe: null, derniere: null }; }
 
 /**
  * The parameters of the next read of `/api/v3/ui/recent`. `reprise`: cold read (never read, or
  * silence longer than `MAX_SILENCE_MS`), which returns only the resumption window and resets
  * delivery tracking.
+ * @param {ReadingState|null} state (null before the first read: the cold read)
+ * @param {number} now
+ * @returns {{ params: string[], reprise: boolean }}
  */
 export function prepareReading(state, now) {
-  if (state.derniere !== null && now - state.derniere > MAX_SILENCE_MS) {
-    state.apres = null; state.livreLe = null;
+  const s = /** @type {ReadingState} */ (state);
+  if (s.derniere !== null && now - s.derniere > MAX_SILENCE_MS) {
+    s.apres = null; s.livreLe = null;
   }
-  if (state.apres === null) return { params: [`since_s=${RESUME_S}`], reprise: true };
-  const params = [`after=${state.apres}`];
-  if (state.livreLe) params.push(`delivered_after=${encodeURIComponent(state.livreLe)}`);
+  if (s.apres === null) return { params: [`since_s=${RESUME_S}`], reprise: true };
+  const params = [`after=${s.apres}`];
+  if (s.livreLe) params.push(`delivered_after=${encodeURIComponent(s.livreLe)}`);
   return { params, reprise: false };
 }
 
-/** Keeps a successful read. An empty reply (no body) is ignored: the cursors stay where they were. */
+/**
+ * Keeps a successful read. An empty reply (no body) is ignored: the cursors stay where they were.
+ * @param {ReadingState|null} state
+ * @param {Record<string, any>|null|undefined} r the reply (`last_id`, `delivered_at`)
+ * @param {number} now
+ */
 export function recordReading(state, r, now) {
+  const s = /** @type {ReadingState} */ (state);
   if (!r || typeof r !== 'object') return;
-  state.apres = r.last_id;
-  if (r.delivered_at) state.livreLe = r.delivered_at;
-  state.derniere = now;
+  s.apres = r.last_id;
+  if (r.delivered_at) s.livreLe = r.delivered_at;
+  s.derniere = now;
 }
 
 /**
  * The starting point of delivery tracking after a resumption: just before the first replayed
  * message (nothing earlier counts), else the last.
+ * @param {{ items: Array<{ id: number }>, last_id: number|string }} r
+ * @returns {number|string}
  */
 export function startBase(r) {
   return r.items.length ? r.items[0].id - 1 : r.last_id;
@@ -55,8 +75,15 @@ export function startBase(r) {
  * The debounce of the graph reread: a message whose line is missing (`manque`) rereads right
  * away, then not before `relectureMs`.
  */
+/** @returns {{ derniere: number|null }} */
 export function createReread() { return { derniere: null }; }
 
+/**
+ * @param {{ derniere: number|null }} state
+ * @param {boolean} isMissing
+ * @param {number} now
+ * @returns {boolean}
+ */
 export function mustReread(state, isMissing, now) {
   if (!isMissing) return false;
   if (state.derniere !== null && now - state.derniere < ELECTRONS.relectureMs) return false;
@@ -71,8 +98,14 @@ export { REREAD_MIN_GAP_MS, REREAD_BUSY_RETRY_MS, rereadDecision } from '../core
 /**
  * Electrons whose line does not exist yet: held until it appears, at most `attenteTraitMs`.
  */
+/** @returns {{ items: Array<{ e: any, expire: number }> }} */
 export function createWaiter() { return { items: [] }; }
 
+/**
+ * @param {{ items: Array<{ e: any, expire: number }> }} waiting
+ * @param {any[]} eventList the electrons to hold
+ * @param {number} now
+ */
 export function retain(waiting, eventList, now) {
   for (const e of eventList) waiting.items.push({ e, expire: now + ELECTRONS.attenteTraitMs });
 }
@@ -80,8 +113,13 @@ export function retain(waiting, eventList, now) {
 /**
  * Those whose line resolves now (`resoudre(e)` returns its key, or null), returned with
  * `lien` set; removed from waiting with the expired.
+ * @param {{ items: Array<{ e: any, expire: number }> }} waiting
+ * @param {(e: any) => string|null} resolve the line key of an electron, or null
+ * @param {number} now
+ * @returns {Array<any>}
  */
 export function takeBack(waiting, resolve, now) {
+  /** @type {any[]} */
   const ready = [];
   waiting.items = waiting.items.filter((x) => {
     if (now > x.expire) return false;

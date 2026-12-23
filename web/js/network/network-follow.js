@@ -15,16 +15,24 @@ import { platesLift } from './network-labels-pure.js';
 import { rendered } from './network-renders.js';
 
 /**
+ * The scene graph of network-graph.js, read as the open record it is: other modules set some
+ * of its fields at runtime, so the record is not spelled out here.
+ * @returns {any}
+ */
+function sceneGraph() { return graph; }
+
+/**
  * The foot of the G5 ruler for this camera: left of the crown as seen from here, at mid
  * depth (the view turns, the ruler stays left); `dx`, `dz`: the screen right, on the ground.
  */
-export function ruleFooter(cam) {
-  const right = new graph.V.THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0); right.y = 0;
+export function ruleFooter(/** @type {any} */ cam) {
+  // `new` binds to the constructor path, as the original `new graph.V.THREE.Vector3()` did
+  const right = new (sceneGraph().V.THREE.Vector3)().setFromMatrixColumn(cam.matrixWorld, 0); right.y = 0;
   if (right.lengthSq() < 1e-9) right.set(1, 0, 0);
   right.normalize();
   let m = 0;
-  for (const island of (graph.g5 && graph.g5.iles) || []) m = Math.max(m, island.R - (island.x * right.x + island.z * right.z));
-  const b2 = graph.g5 && graph.g5.b2;
+  for (const island of (sceneGraph().g5 && sceneGraph().g5.iles) || []) m = Math.max(m, island.R - (island.x * right.x + island.z * right.z));
+  const b2 = sceneGraph().g5 && sceneGraph().g5.b2;
   if (b2) {
     m = Math.max(m, b2.orgR + 24);
     // left of the name of a quarter that runs that way
@@ -34,7 +42,7 @@ export function ruleFooter(cam) {
   }
   {
     // left of the guests too: at the edge of the islands, their label would run into it
-    for (const n of graph.nodes.values()) if (n.invite && n.__g5) m = Math.max(m, 70 - (n.__g5.x * right.x + n.__g5.z * right.z));
+    for (const n of sceneGraph().nodes.values()) if (n.invite && n.__g5) m = Math.max(m, 70 - (n.__g5.x * right.x + n.__g5.z * right.z));
   }
   return { x: -right.x * (m + 14), z: -right.z * (m + 14), dx: right.x, dz: right.z };
 }
@@ -44,18 +52,20 @@ export function ruleFooter(cam) {
  * facing, never in profile or upside down); returns the screen ellipses of islands and the
  * frames of plates and ruler, for labels.
  */
-export function followIslands(cam, hPx, wL) {
+export function followIslands(/** @type {any} */ cam, /** @type {any} */ hPx, /** @type {any} */ wL) {
+  /** @type {{ ellipses: any[], obstacles: any[] }} */
   const out = { ellipses: [], obstacles: [] };
-  if (!graph.iles || !graph.iles.length) return out;
-  const V = graph.V, p = new V.THREE.Vector3(), q = new V.THREE.Vector3();
-  const screen = (v) => { v.project(cam); return { x: ((v.x + 1) / 2) * wL, y: ((1 - v.y) / 2) * hPx * 2, z: v.z }; };
+  if (!sceneGraph().iles || !sceneGraph().iles.length) return out;
+  const V = sceneGraph().V, p = new V.THREE.Vector3(), q = new V.THREE.Vector3();
+  const screen = (/** @type {any} */ v) => { v.project(cam); return { x: ((v.x + 1) / 2) * wL, y: ((1 - v.y) / 2) * hPx * 2, z: v.z }; };
   const right = new V.THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0); right.y = 0; right.normalize();
   const screenTop = new V.THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 1).normalize();
   const before = cam.getWorldDirection(new V.THREE.Vector3()); before.y = 0;
   if (before.lengthSq() < 1e-6) before.set(0, 0, -1);
   before.normalize();
+  /** @type {any[]} */
   const plates = [];
-  for (const o of graph.iles) {
+  for (const o of sceneGraph().iles) {
     if (!o.il || !o.grp.visible) continue;
     const { il: island } = o;
     // the plate, on the island edge closest to the camera
@@ -83,7 +93,7 @@ export function followIslands(cam, hPx, wL) {
     out.obstacles.push({ g: rect.g, d: rect.d, h2: rect.h2 - lift, b: rect.b - lift });
   });
   // Scale B2 team quarter badges so they stay readable from afar.
-  for (const b of graph.b2Badges || []) {
+  for (const b of sceneGraph().b2Badges || []) {
     if (!b.sprite.visible) continue;
     const pb = screen(p.copy(b.sprite.position));
     const ph = screen(q.copy(b.sprite.position).addScaledVector(screenTop, b.h));
@@ -95,11 +105,11 @@ export function followIslands(cam, hPx, wL) {
     }
   }
   // Position B2 organization title at the back/top of the outer org dotted ring.
-  const b2 = graph.g5 && graph.g5.b2;
-  if (b2 && graph.b2OrgEl) {
+  const b2 = sceneGraph().g5 && sceneGraph().g5.b2;
+  if (b2 && sceneGraph().b2OrgEl) {
     const topPos = p.set(before.x * b2.orgR, 2, before.z * b2.orgR);
     const c = screen(topPos);
-    const el = graph.b2OrgEl;
+    const el = sceneGraph().b2OrgEl;
     const w = el.offsetWidth || 120, hh = el.offsetHeight || 18;
     const z = currentZone(wL, hPx * 2);
     const x2 = Math.min(Math.max(c.x, w / 2 + 12), wL - w / 2 - 12);
@@ -108,7 +118,7 @@ export function followIslands(cam, hPx, wL) {
     el.style.transform = `translate(${Math.round(x2)}px, ${Math.round(y2)}px) translate(-50%, -100%)`;
     if (c.z <= 1) out.obstacles.push({ g: x2 - w / 2, d: x2 + w / 2, h2: y2 - hh, b: y2 });
   }
-  const R = graph.regleG5;
+  const R = sceneGraph().regleG5;
   if (R) {
     const footer = ruleFooter(cam);
     R.x = footer.x; R.z = footer.z;
