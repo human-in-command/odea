@@ -165,9 +165,15 @@ export function createThreadLive({ getTrackingThread, loadThread, syncOpenThread
   let listeningTics = 0;
   const { followQuestions } = createThreadQuestions({ getTrackingThread, skipA });
 
+  // Per opening of a thread: what this screen has seen of its handoff lines.
+  /** @type {WeakMap<TrackedThread, Map<number, { stage: string, since: number }>>} */
+  const handoffStages = new WeakMap();
+
   /** @param {TrackedThread} f */
   async function rereadLinesFiles(f) {
-    const ids = linesToReread([...msgsById.values()].filter((m) => m.thread_id === f.id), Date.now());
+    const seen = handoffStages.get(f) || new Map();
+    handoffStages.set(f, seen);
+    const ids = linesToReread([...msgsById.values()].filter((m) => m.thread_id === f.id), Date.now(), undefined, seen);
     for (const id of ids) {
       /** @type {MessagePage|null} */
       const p = await readThread(f.id, `/messages?after=${id - 1}&limit=1`);
