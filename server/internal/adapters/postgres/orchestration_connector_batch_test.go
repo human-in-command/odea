@@ -2,6 +2,7 @@ package postgres_test
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"odea/server/internal/testmessaging"
 	"testing"
@@ -110,8 +111,8 @@ func TestConnectorBatchWritesMatchPerSessionWrites(t *testing.T) {
 		}
 		if i%5 == 0 {
 			in.Version = "1.2.3"
-			in.Present = map[string]any{"context": true}
-			in.Missing = map[string]any{"tokens": "unsupported"}
+			in.Present = map[string]json.RawMessage{"context": json.RawMessage(`true`)}
+			in.Missing = map[string]json.RawMessage{"tokens": json.RawMessage(`"unsupported"`)}
 		}
 		if i%7 == 0 {
 			in.MetricState, in.MetricReason = "failed", "transcript unreadable"

@@ -2,6 +2,7 @@ package orchestration
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -19,8 +20,8 @@ type ConnectorSessionMetricInput struct {
 	SessionID    int64
 	Tool         string
 	Version      string
-	Present      map[string]any
-	Missing      map[string]any
+	Present      map[string]json.RawMessage
+	Missing      map[string]json.RawMessage
 	MissingKinds map[string]string
 	Model        string
 	Reasoning    string
