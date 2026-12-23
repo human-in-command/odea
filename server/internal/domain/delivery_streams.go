@@ -24,7 +24,7 @@ func WithAnnouncements(messages, announcements []DeliveryItem, limit int) []Deli
 // ever reordering two messages or two breadcrumbs relative to their own primary
 // key, so a limit truncation can never skip a lower ID.
 func MergeDeliveryStreams(messages, breadcrumbs []DeliveryItem, limit int) []DeliveryItem {
-	items := make([]DeliveryItem, 0, min(limit, len(messages)+len(breadcrumbs)))
+	items := make([]DeliveryItem, 0, len(messages)+len(breadcrumbs))
 	mi, bi := 0, 0
 	for len(items) < limit && (mi < len(messages) || bi < len(breadcrumbs)) {
 		if mi < len(messages) && (bi >= len(breadcrumbs) || !breadcrumbs[bi].CreatedAt.Before(messages[mi].CreatedAt)) {
