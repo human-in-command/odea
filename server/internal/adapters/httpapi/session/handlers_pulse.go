@@ -69,6 +69,12 @@ func (h *Handler) handlePulseParity(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
+	// Access comes before any pulse read.
+	threadID, err := h.pulseThreadFilter(r, actor)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
 	now := h.deps.Clock.Now().UTC()
 	machineFilter := strings.TrimSpace(r.URL.Query().Get("machine"))
 	agentFilter := strings.TrimSpace(r.URL.Query().Get("agent"))
@@ -84,7 +90,7 @@ func (h *Handler) handlePulseParity(w http.ResponseWriter, r *http.Request) {
 
 	var unreadParts []apiv3.UnreadPart
 	if h.deps.Sessions != nil {
-		snap, err := h.deps.Sessions.GetPulseSnapshot(r.Context(), actor.PlatformAdmin, actor.UserID)
+		snap, err := h.deps.Sessions.GetPulseSnapshot(r.Context(), actor.PlatformAdmin, actor.UserID, threadID)
 		if err != nil {
 			httpx.WriteError(w, r, h.deps.Logger, fmt.Errorf("read the pulse: %w", err))
 			return

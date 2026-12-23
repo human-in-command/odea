@@ -360,6 +360,7 @@ const MODULES = [
   'participants/departure-pure.js',
   'participants/guest-presence-pure.js',
   'participants/human-presence-pure.js',
+  'participants/listening-pure.js',
   'participants/model-pure.js',
   'participants/model-selection-pure.js',
   'participants/participant-picker-cards.js',

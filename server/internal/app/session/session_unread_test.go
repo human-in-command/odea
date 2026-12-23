@@ -131,7 +131,7 @@ func TestPulseSnapshotNamesEachFailedRead(t *testing.T) {
 			openSessions: []sessionports.PulseOpenSessionRow{{AgentID: 1, SessionID: 21}},
 		}
 		breakRead(repo)
-		snap, err := NewService(nil, Stores{Pulse: repo}, nil, nil, "test").GetPulseSnapshot(context.Background(), false, 1)
+		snap, err := NewService(nil, Stores{Pulse: repo}, nil, nil, "test").GetPulseSnapshot(context.Background(), false, 1, 0)
 		if err != nil || !slices.Equal(snap.Unread, []apiv3.UnreadPart{part}) {
 			t.Errorf("%s: Unread = %v, err = %v", part, snap.Unread, err)
 		}

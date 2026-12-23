@@ -205,3 +205,32 @@ func TestAuthorizeThreadContent(t *testing.T) {
 		}
 	}
 }
+
+// The pulse limited to a thread refuses as GET thread does: same code and message.
+func TestAuthorizeThreadReadRefusesLikeTheThread(t *testing.T) {
+	t.Parallel()
+	session := domain.Actor{Kind: domain.ActorSession, UserID: 1, AgentID: 7, SessionID: 70}
+	operator := domain.Actor{Kind: domain.ActorOperator, UserID: 1}
+	threads, parts := readAccessFixture()
+	svc := newReadAccessService(threads, parts)
+	for _, readable := range []struct {
+		actor  domain.Actor
+		thread int64
+	}{{session, 10}, {operator, 12}} {
+		if err := svc.AuthorizeThreadRead(context.Background(), readable.actor, readable.thread); err != nil {
+			t.Errorf("thread %d: %v", readable.thread, err)
+		}
+	}
+	for _, refused := range []struct {
+		name   string
+		actor  domain.Actor
+		thread int64
+	}{{"unknown thread", session, 99}, {"unreadable thread", session, 13}, {"operator of another owner", operator, 13}} {
+		err := svc.AuthorizeThreadRead(context.Background(), refused.actor, refused.thread)
+		_, want := svc.GetThread(context.Background(), refused.actor, refused.thread)
+		var got *domain.Refusal
+		if !errors.As(err, &got) || got.Code != apiv3.CodeNotFound || want == nil || err.Error() != want.Error() {
+			t.Errorf("%s: %v, want the refusal of GetThread: %v", refused.name, err, want)
+		}
+	}
+}
