@@ -12,8 +12,15 @@ import { whatsNewLabel } from './documents-pure.js';
  * A document of the all-threads list as these rules read it: the list item's fields that
  * decide its preview, excerpt, state and audience.
  * @typedef {{ preview_attachment_ids?: unknown, preview_attachment_id?: unknown,
- *   excerpt?: unknown, deck_state?: string | null, doc_state?: string | null,
- *   state?: string | null, round?: number | string | null, audience?: string | null }} DocItem
+ *   excerpt?: unknown, deck_state?: unknown, doc_state?: unknown, state?: unknown,
+ *   round?: unknown, audience?: unknown, id?: unknown, thread_id?: unknown, title?: unknown,
+ *   thread_subject?: unknown, thread_state?: unknown, author?: unknown, author_role?: unknown,
+ *   nature?: unknown, turn?: unknown, resuming?: unknown, archived_at?: unknown,
+ *   activity_at?: unknown, created_at?: unknown, version_max?: unknown, news?: unknown,
+ *   comment?: unknown, blocks?: unknown, total_blocks?: unknown, decided_blocks?: unknown,
+ *   decided?: unknown, to_review?: unknown, has_images?: unknown, has_files?: unknown,
+ *   has_text?: unknown, images_count?: unknown, files_count?: unknown, kind?: unknown,
+ *   context_projects?: unknown, attached_count?: unknown }} DocItem
  */
 /**
  * The view state as the URL and the memory give it; any key the rules do not know falls back.
@@ -87,7 +94,7 @@ export function isAgentNote(item) {
 /** @param {Parameters<typeof whatsNewLabel>[0]} n */
 export function modified(n) { return whatsNewLabel(n) !== ''; }
 /** `decide` or, failing that, `read`. */
-/** @param {string | null | undefined} natureKind */
+/** @param {unknown} natureKind */
 export function isReading(natureKind) { return natureKind !== 'decide'; }
 /**
  * The chip, what narrows it (period, search, filters of the bar) and the grouping the reader
