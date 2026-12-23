@@ -171,7 +171,7 @@ export function launchRequest(list, { offerOf, launchBody, autoRole }) {
     if (r) out.roles[ref] = r;
     if (l.state === 'poste' && l.modelKey) {
       const o = offerOf(l);
-      const m = creationModel(l.model, o ? o.models : undefined);
+      const m = creationModel(l.model, o ? o.models : undefined, null);
       if (m !== null) out.modeles[ref] = m;
     }
     out.entries.push({ line: l.id, ref, role: r });
