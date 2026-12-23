@@ -57,6 +57,11 @@ function followChip(id) {
  * @param {number} id
  * @param {HTMLElement} col
  * @param {RailElement} rail
+ * @returns {{ closing: ReturnType<typeof closePanel> | null, reopening: ReturnType<typeof reopenPanel> | null,
+ *   renaming: ReturnType<typeof renamePanel> | null, access: ReturnType<typeof panelAccess> | null,
+ *   gateway: ReturnType<typeof panelGateway> | null, goalEdit: ReturnType<typeof goalPanel> | null,
+ *   join: ReturnType<typeof joinChip>, openTeam: ReturnType<typeof openToTeamPanel> | null,
+ *   follow: ReturnType<typeof followChip> | null, menu: ReturnType<typeof actionsMenu> }}
  */
 export function headActions(t, id, col, rail) {
   const closing = t.state === 'open' ? closePanel(t) : null;
