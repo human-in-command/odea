@@ -9,8 +9,8 @@ import { isNew, isNote, lineNature, lineState, listFromDeck, presentLines, recor
 
 /**
  * The index of the thread's lines by deck, by document, and by title.
- * @typedef {{ parTravail: Map<number, import('./documents-names-pure.js').DocLine>, parDoc: Map<number, import('./documents-names-pure.js').DocLine>,
- *   parTitre: Map<unknown, import('./documents-names-pure.js').DocLine>, complet: boolean }} ThreadIndex
+ * @typedef {{ byDeck: Map<number, import('./documents-names-pure.js').DocLine>, byDoc: Map<number, import('./documents-names-pure.js').DocLine>,
+ *   byTitle: Map<unknown, import('./documents-names-pure.js').DocLine>, complet: boolean }} ThreadIndex
  */
 
 /**
@@ -402,7 +402,7 @@ export function indexThreadDocuments(lines) {
     }
     if (l.titre && !byTitle.has(l.titre)) byTitle.set(l.titre, l);
   }
-  return { parTravail: byDeck, parDoc: byDoc, parTitre: byTitle, complet: list.length < 200 };
+  return { byDeck: byDeck, byDoc: byDoc, byTitle: byTitle, complet: list.length < 200 };
 }
 
 /**
@@ -421,10 +421,10 @@ export function threadLineDocumentStatus(m, index) {
   if (d.document_id != null) {
     const id = Number(d.document_id);
     l = (d.deck || d.files)
-      ? (index.parTravail.get(id) || index.parDoc.get(id))
-      : (index.parDoc.get(id) || index.parTravail.get(id));
+      ? (index.byDeck.get(id) || index.byDoc.get(id))
+      : (index.byDoc.get(id) || index.byDeck.get(id));
   }
-  if (!l && d.title) l = index.parTitre.get(d.title) || null;
+  if (!l && d.title) l = index.byTitle.get(d.title) || null;
   if (!l) return index.complet ? { regle: true, libelle: tp('docs.st_deleted'), classe: 'archive' } : null;
   const status = documentStatusOf(l);
   return l.question ? { ...status, question: l.question } : status;
