@@ -21,7 +21,7 @@ func TestResolveActorCookieWithoutInterfaceHeaderTellsToReload(t *testing.T) {
 	t.Parallel()
 
 	svc := NewService(nil, Stores{}, fixedAuthClock{now: time.Unix(1_700_000_000, 0)})
-	creds := authports.NewAuthCredentials("", "", "cookie-value", false, "", "", "")
+	creds := authports.NewAuthCredentials("", "", "", "cookie-value", false, "", "", "")
 
 	_, err := svc.ResolveActor(context.Background(), creds)
 

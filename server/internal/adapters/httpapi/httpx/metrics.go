@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 // DBPoolStats holds a point-in-time snapshot of database connection pool usage.
@@ -76,9 +77,11 @@ type Metrics struct {
 	uiJSErrors         map[string]uint64
 	connectorIncidents map[incidentMetricKey]uint64
 	stuckSessions      map[string]uint64
-	workerTicks        map[string]*durationHistogram
-	SseActiveStreams   atomic.Int64
-	poolStatsFn        func() DBPoolStats
+	// secretRefusals counts the calls refused for a protected session.
+	secretRefusals   map[apiv3.RefusalCode]uint64
+	workerTicks      map[string]*durationHistogram
+	SseActiveStreams atomic.Int64
+	poolStatsFn      func() DBPoolStats
 }
 
 // NewMetrics creates a new Metrics registry. poolStatsFn is optional.
@@ -91,6 +94,7 @@ func NewMetrics(poolStatsFn func() DBPoolStats) *Metrics {
 		uiJSErrors:         make(map[string]uint64),
 		connectorIncidents: make(map[incidentMetricKey]uint64),
 		stuckSessions:      make(map[string]uint64),
+		secretRefusals:     make(map[apiv3.RefusalCode]uint64),
 		workerTicks:        make(map[string]*durationHistogram),
 		poolStatsFn:        poolStatsFn,
 	}
@@ -313,6 +317,7 @@ func (m *Metrics) writeRegistry(b *strings.Builder) {
 	writeUIJSErrors(b, m.uiJSErrors)
 	writeConnectorIncidents(b, m.connectorIncidents)
 	writeStuckSessions(b, m.stuckSessions)
+	writeSessionSecretRefusals(b, m.secretRefusals)
 	writeWorkerTickHistogram(b, m.workerTicks)
 }
 

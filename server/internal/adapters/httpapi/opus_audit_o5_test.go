@@ -63,7 +63,7 @@ func TestCapabilitiesMarkdownPublicRoute(t *testing.T) {
 		t.Fatalf("Content-Type = %q, want text/markdown", ct)
 	}
 	body := rec.Body.String()
-	for _, needle := range []string{"/api/v3/threads", "/join-requests", "/reject-join", "/mandate", "/served-welcome"} {
+	for _, needle := range []string{"/api/v3/threads", "/join-requests", "/reject-join", "/mandate", "/served-welcome", "`X-Odea-Session-Secret`"} {
 		if !strings.Contains(body, needle) {
 			t.Fatalf("expected capabilities.md to mention %q", needle)
 		}
