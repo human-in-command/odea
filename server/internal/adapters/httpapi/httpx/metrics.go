@@ -1,12 +1,12 @@
 package httpx
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"net/http"
 	"runtime"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -292,133 +292,125 @@ func (m *Metrics) ObserveWorkerTick(loop string, d time.Duration) {
 // ServeHTTP renders collected metrics in Prometheus text exposition format.
 func (m *Metrics) ServeHTTP(w http.ResponseWriter, _ *http.Request) {
 	var b strings.Builder
-
-	m.mu.Lock()
-	ver := m.version
-	commit := m.commit
-
-	reqKeys := make([]reqMetricKey, 0, len(m.requests))
-	for k := range m.requests {
-		reqKeys = append(reqKeys, k)
-	}
-	sort.Slice(reqKeys, func(i, j int) bool {
-		if reqKeys[i].route != reqKeys[j].route {
-			return reqKeys[i].route < reqKeys[j].route
-		}
-		if reqKeys[i].method != reqKeys[j].method {
-			return reqKeys[i].method < reqKeys[j].method
-		}
-		return reqKeys[i].statusClass < reqKeys[j].statusClass
-	})
-
-	b.WriteString("# HELP odea_build_info Build and runtime identity of the Odea server.\n")
-	b.WriteString("# TYPE odea_build_info gauge\n")
-	fmt.Fprintf(&b, "odea_build_info{version=%q,commit=%q,go_version=%q} 1\n", ver, commit, runtime.Version())
-
-	b.WriteString("# HELP odea_http_requests_total Total number of HTTP requests handled.\n")
-	b.WriteString("# TYPE odea_http_requests_total counter\n")
-	for _, k := range reqKeys {
-		fmt.Fprintf(&b, "odea_http_requests_total{method=%q,route=%q,status_class=%q} %d\n",
-			k.method, k.route, k.statusClass, m.requests[k])
-	}
-
-	histKeys := make([]histogramKey, 0, len(m.durations))
-	for k := range m.durations {
-		histKeys = append(histKeys, k)
-	}
-	sort.Slice(histKeys, func(i, j int) bool {
-		if histKeys[i].routeFamily != histKeys[j].routeFamily {
-			return histKeys[i].routeFamily < histKeys[j].routeFamily
-		}
-		return histKeys[i].statusClass < histKeys[j].statusClass
-	})
-
-	b.WriteString("# HELP odea_http_request_duration_seconds HTTP request latency histogram.\n")
-	b.WriteString("# TYPE odea_http_request_duration_seconds histogram\n")
-	for _, k := range histKeys {
-		h := m.durations[k]
-		for i, bound := range defaultDurationBuckets {
-			le := strconv.FormatFloat(bound, 'f', -1, 64)
-			fmt.Fprintf(&b, "odea_http_request_duration_seconds_bucket{route_family=%q,status_class=%q,le=%q} %d\n",
-				k.routeFamily, k.statusClass, le, h.buckets[i])
-		}
-		fmt.Fprintf(&b, "odea_http_request_duration_seconds_bucket{route_family=%q,status_class=%q,le=\"+Inf\"} %d\n",
-			k.routeFamily, k.statusClass, h.count)
-		fmt.Fprintf(&b, "odea_http_request_duration_seconds_sum{route_family=%q,status_class=%q} %.6f\n",
-			k.routeFamily, k.statusClass, h.sum)
-		fmt.Fprintf(&b, "odea_http_request_duration_seconds_count{route_family=%q,status_class=%q} %d\n",
-			k.routeFamily, k.statusClass, h.count)
-	}
-
-	jsKinds := make([]string, 0, len(m.uiJSErrors))
-	for k := range m.uiJSErrors {
-		jsKinds = append(jsKinds, k)
-	}
-	sort.Strings(jsKinds)
-	b.WriteString("# HELP odea_ui_js_errors_total Total number of client-side JavaScript errors reported via UI telemetry.\n")
-	b.WriteString("# TYPE odea_ui_js_errors_total counter\n")
-	for _, k := range jsKinds {
-		fmt.Fprintf(&b, "odea_ui_js_errors_total{kind=%q} %d\n", k, m.uiJSErrors[k])
-	}
-
-	incKeys := make([]incidentMetricKey, 0, len(m.connectorIncidents))
-	for k := range m.connectorIncidents {
-		incKeys = append(incKeys, k)
-	}
-	sort.Slice(incKeys, func(i, j int) bool {
-		if incKeys[i].kind != incKeys[j].kind {
-			return incKeys[i].kind < incKeys[j].kind
-		}
-		return incKeys[i].severity < incKeys[j].severity
-	})
-	b.WriteString("# HELP odea_connector_incidents_total Total number of connector and hook incidents recorded.\n")
-	b.WriteString("# TYPE odea_connector_incidents_total counter\n")
-	for _, k := range incKeys {
-		fmt.Fprintf(&b, "odea_connector_incidents_total{kind=%q,severity=%q} %d\n",
-			k.kind, k.severity, m.connectorIncidents[k])
-	}
-
-	stuckReasons := make([]string, 0, len(m.stuckSessions))
-	for k := range m.stuckSessions {
-		stuckReasons = append(stuckReasons, k)
-	}
-	sort.Strings(stuckReasons)
-	b.WriteString("# HELP odea_stuck_sessions_total Total number of stuck agent sessions detected.\n")
-	b.WriteString("# TYPE odea_stuck_sessions_total counter\n")
-	for _, k := range stuckReasons {
-		fmt.Fprintf(&b, "odea_stuck_sessions_total{reason=%q} %d\n", k, m.stuckSessions[k])
-	}
-	writeWorkerTickHistogram(&b, m.workerTicks)
-	m.mu.Unlock()
-
-	b.WriteString("# HELP odea_sse_active_streams Number of currently open SSE event streams.\n")
-	b.WriteString("# TYPE odea_sse_active_streams gauge\n")
-	fmt.Fprintf(&b, "odea_sse_active_streams %d\n", m.SseActiveStreams.Load())
-
-	var ms runtime.MemStats
-	runtime.ReadMemStats(&ms)
-	b.WriteString("# HELP go_goroutines Number of goroutines that currently exist.\n")
-	b.WriteString("# TYPE go_goroutines gauge\n")
-	fmt.Fprintf(&b, "go_goroutines %d\n", runtime.NumGoroutine())
-	b.WriteString("# HELP go_memstats_alloc_bytes Number of bytes allocated and still in use.\n")
-	b.WriteString("# TYPE go_memstats_alloc_bytes gauge\n")
-	fmt.Fprintf(&b, "go_memstats_alloc_bytes %d\n", ms.Alloc)
-	b.WriteString("# HELP go_memstats_heap_inuse_bytes Number of heap bytes that are in use.\n")
-	b.WriteString("# TYPE go_memstats_heap_inuse_bytes gauge\n")
-	fmt.Fprintf(&b, "go_memstats_heap_inuse_bytes %d\n", ms.HeapInuse)
-	b.WriteString("# HELP go_memstats_sys_bytes Number of bytes obtained from system.\n")
-	b.WriteString("# TYPE go_memstats_sys_bytes gauge\n")
-	fmt.Fprintf(&b, "go_memstats_sys_bytes %d\n", ms.Sys)
-	b.WriteString("# HELP go_gc_completed_cycles_total Total number of completed GC cycles.\n")
-	b.WriteString("# TYPE go_gc_completed_cycles_total counter\n")
-	fmt.Fprintf(&b, "go_gc_completed_cycles_total %d\n", ms.NumGC)
-
+	m.writeRegistry(&b)
+	m.writeSSEStreams(&b)
+	writeRuntimeStats(&b)
 	m.writePoolStats(&b)
 
 	w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
 	// Best-effort write on the HTTP response stream.
 	_, _ = w.Write([]byte(b.String()))
+}
+
+// writeRegistry renders every family guarded by m.mu, as one snapshot.
+func (m *Metrics) writeRegistry(b *strings.Builder) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	writeBuildInfo(b, m.version, m.commit)
+	writeRequestCounters(b, m.requests)
+	writeRequestDurations(b, m.durations)
+	writeUIJSErrors(b, m.uiJSErrors)
+	writeConnectorIncidents(b, m.connectorIncidents)
+	writeStuckSessions(b, m.stuckSessions)
+	writeWorkerTickHistogram(b, m.workerTicks)
+}
+
+func writeBuildInfo(b *strings.Builder, version, commit string) {
+	b.WriteString("# HELP odea_build_info Build and runtime identity of the Odea server.\n")
+	b.WriteString("# TYPE odea_build_info gauge\n")
+	fmt.Fprintf(b, "odea_build_info{version=%q,commit=%q,go_version=%q} 1\n", version, commit, runtime.Version())
+}
+
+// writeRequestCounters renders the request counter, ordered by route, method and status.
+func writeRequestCounters(b *strings.Builder, requests map[reqMetricKey]uint64) {
+	keys := slices.SortedFunc(maps.Keys(requests), func(a, c reqMetricKey) int {
+		return cmp.Or(cmp.Compare(a.route, c.route), cmp.Compare(a.method, c.method), cmp.Compare(a.statusClass, c.statusClass))
+	})
+	b.WriteString("# HELP odea_http_requests_total Total number of HTTP requests handled.\n")
+	b.WriteString("# TYPE odea_http_requests_total counter\n")
+	for _, k := range keys {
+		fmt.Fprintf(b, "odea_http_requests_total{method=%q,route=%q,status_class=%q} %d\n",
+			k.method, k.route, k.statusClass, requests[k])
+	}
+}
+
+func writeRequestDurations(b *strings.Builder, durations map[histogramKey]*durationHistogram) {
+	keys := slices.SortedFunc(maps.Keys(durations), func(a, c histogramKey) int {
+		return cmp.Or(cmp.Compare(a.routeFamily, c.routeFamily), cmp.Compare(a.statusClass, c.statusClass))
+	})
+	b.WriteString("# HELP odea_http_request_duration_seconds HTTP request latency histogram.\n")
+	b.WriteString("# TYPE odea_http_request_duration_seconds histogram\n")
+	for _, k := range keys {
+		labels := fmt.Sprintf("route_family=%q,status_class=%q", k.routeFamily, k.statusClass)
+		writeHistogramSeries(b, "odea_http_request_duration_seconds", labels, durations[k])
+	}
+}
+
+// writeHistogramSeries renders the buckets, sum and count of one labelled histogram.
+func writeHistogramSeries(b *strings.Builder, name, labels string, h *durationHistogram) {
+	for i, bound := range defaultDurationBuckets {
+		le := strconv.FormatFloat(bound, 'f', -1, 64)
+		fmt.Fprintf(b, "%s_bucket{%s,le=%q} %d\n", name, labels, le, h.buckets[i])
+	}
+	fmt.Fprintf(b, "%s_bucket{%s,le=\"+Inf\"} %d\n", name, labels, h.count)
+	fmt.Fprintf(b, "%s_sum{%s} %.6f\n", name, labels, h.sum)
+	fmt.Fprintf(b, "%s_count{%s} %d\n", name, labels, h.count)
+}
+
+func writeUIJSErrors(b *strings.Builder, errorsByKind map[string]uint64) {
+	b.WriteString("# HELP odea_ui_js_errors_total Total number of client-side JavaScript errors reported via UI telemetry.\n")
+	b.WriteString("# TYPE odea_ui_js_errors_total counter\n")
+	for _, k := range slices.Sorted(maps.Keys(errorsByKind)) {
+		fmt.Fprintf(b, "odea_ui_js_errors_total{kind=%q} %d\n", k, errorsByKind[k])
+	}
+}
+
+func writeConnectorIncidents(b *strings.Builder, incidents map[incidentMetricKey]uint64) {
+	keys := slices.SortedFunc(maps.Keys(incidents), func(a, c incidentMetricKey) int {
+		return cmp.Or(cmp.Compare(a.kind, c.kind), cmp.Compare(a.severity, c.severity))
+	})
+	b.WriteString("# HELP odea_connector_incidents_total Total number of connector and hook incidents recorded.\n")
+	b.WriteString("# TYPE odea_connector_incidents_total counter\n")
+	for _, k := range keys {
+		fmt.Fprintf(b, "odea_connector_incidents_total{kind=%q,severity=%q} %d\n",
+			k.kind, k.severity, incidents[k])
+	}
+}
+
+func writeStuckSessions(b *strings.Builder, stuck map[string]uint64) {
+	b.WriteString("# HELP odea_stuck_sessions_total Total number of stuck agent sessions detected.\n")
+	b.WriteString("# TYPE odea_stuck_sessions_total counter\n")
+	for _, k := range slices.Sorted(maps.Keys(stuck)) {
+		fmt.Fprintf(b, "odea_stuck_sessions_total{reason=%q} %d\n", k, stuck[k])
+	}
+}
+
+func (m *Metrics) writeSSEStreams(b *strings.Builder) {
+	b.WriteString("# HELP odea_sse_active_streams Number of currently open SSE event streams.\n")
+	b.WriteString("# TYPE odea_sse_active_streams gauge\n")
+	fmt.Fprintf(b, "odea_sse_active_streams %d\n", m.SseActiveStreams.Load())
+}
+
+// writeRuntimeStats renders the Go runtime figures.
+func writeRuntimeStats(b *strings.Builder) {
+	var ms runtime.MemStats
+	runtime.ReadMemStats(&ms)
+	b.WriteString("# HELP go_goroutines Number of goroutines that currently exist.\n")
+	b.WriteString("# TYPE go_goroutines gauge\n")
+	fmt.Fprintf(b, "go_goroutines %d\n", runtime.NumGoroutine())
+	b.WriteString("# HELP go_memstats_alloc_bytes Number of bytes allocated and still in use.\n")
+	b.WriteString("# TYPE go_memstats_alloc_bytes gauge\n")
+	fmt.Fprintf(b, "go_memstats_alloc_bytes %d\n", ms.Alloc)
+	b.WriteString("# HELP go_memstats_heap_inuse_bytes Number of heap bytes that are in use.\n")
+	b.WriteString("# TYPE go_memstats_heap_inuse_bytes gauge\n")
+	fmt.Fprintf(b, "go_memstats_heap_inuse_bytes %d\n", ms.HeapInuse)
+	b.WriteString("# HELP go_memstats_sys_bytes Number of bytes obtained from system.\n")
+	b.WriteString("# TYPE go_memstats_sys_bytes gauge\n")
+	fmt.Fprintf(b, "go_memstats_sys_bytes %d\n", ms.Sys)
+	b.WriteString("# HELP go_gc_completed_cycles_total Total number of completed GC cycles.\n")
+	b.WriteString("# TYPE go_gc_completed_cycles_total counter\n")
+	fmt.Fprintf(b, "go_gc_completed_cycles_total %d\n", ms.NumGC)
 }
 
 // writePoolStats renders the PostgreSQL pool gauges when the server reports a pool.
@@ -444,13 +436,6 @@ func writeWorkerTickHistogram(b *strings.Builder, ticks map[string]*durationHist
 	b.WriteString("# HELP odea_worker_tick_duration_seconds Duration of one worker loop tick, by loop.\n")
 	b.WriteString("# TYPE odea_worker_tick_duration_seconds histogram\n")
 	for _, loop := range slices.Sorted(maps.Keys(ticks)) {
-		h := ticks[loop]
-		for i, bound := range defaultDurationBuckets {
-			le := strconv.FormatFloat(bound, 'f', -1, 64)
-			fmt.Fprintf(b, "odea_worker_tick_duration_seconds_bucket{loop=%q,le=%q} %d\n", loop, le, h.buckets[i])
-		}
-		fmt.Fprintf(b, "odea_worker_tick_duration_seconds_bucket{loop=%q,le=\"+Inf\"} %d\n", loop, h.count)
-		fmt.Fprintf(b, "odea_worker_tick_duration_seconds_sum{loop=%q} %.6f\n", loop, h.sum)
-		fmt.Fprintf(b, "odea_worker_tick_duration_seconds_count{loop=%q} %d\n", loop, h.count)
+		writeHistogramSeries(b, "odea_worker_tick_duration_seconds", fmt.Sprintf("loop=%q", loop), ticks[loop])
 	}
 }
