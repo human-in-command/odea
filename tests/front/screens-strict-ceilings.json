@@ -46,7 +46,6 @@
   "network/network-session-state.js": 11,
   "network/network-sieve.js": 7,
   "network/network-strip-pure.js": 39,
-  "network/network-tags.js": 52,
   "network/network-texts-pure.js": 3,
   "network/network-timeline.js": 111,
   "network/network-tips.js": 11,
