@@ -39,11 +39,14 @@ function onTheGround(city, layout) {
   return layout;
 }
 
+/** The height of the rendering in use: columns in the city, stems in the forest. */
+const cityMeasures = () => ({ hauteurMax: rendered().forest ? FOREST_HEIGHT : CITY_HEIGHT });
+
 /** While the time bar moves: the heights of the slice shown, nothing laid out again. */
 export function liftSessions() {
   const forest = !!rendered().forest;
   stepHeights(graph.aviz.values(), (s) => (forest ? stemEnd(s) * 100 : s.__then?.pct || 0),
-    { ...G5, hauteurMax: forest ? FOREST_HEIGHT : CITY_HEIGHT });
+    { ...G5, ...cityMeasures() });
 }
 
 /**
@@ -129,7 +132,7 @@ export function setG5() {
   const memory = inReplay ? null : graph.g5Memory;
   // the clock drives the glides; a replayed slice is always drawn afresh
   const now = Date.now(), glideMs = REDUCED ? 0 : GLIDE.ms;
-  const lay = (from, at, tighten = false) => onTheGround(city, layoutG5(entry, /** @type {any} */ ({ elevation: G5_CAMERA.elevation, memoire: from, now: at, glideMs, tighten, city, ...(city ? { hauteurMax: rendered().forest ? FOREST_HEIGHT : CITY_HEIGHT } : {}) })));
+  const lay = (from, at, tighten = false) => onTheGround(city, layoutG5(entry, /** @type {any} */ ({ elevation: G5_CAMERA.elevation, memoire: from, now: at, glideMs, tighten, city, ...(city ? cityMeasures() : {}) })));
   const d = lay(memory, inReplay ? undefined : now, !!graph.layersChanged);
   if (!inReplay) graph.g5Memory = d.memoire;
   scheduleGlide(d.gliding);
