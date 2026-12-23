@@ -67,7 +67,7 @@ export { action, repoLine, sectionIgnores, tagConnector };
  * @property {{ items?: import('../core/layout-pure.js').Availability[] } | null | undefined} availabilities
  * @property {ProjectsReply | null} directory
  * @property {AdminMachinesRead | null} tokens
- * @property {EnrollmentsRead | null} enrollments
+ * @property {EnrollmentsRead | null | undefined} enrollments
  * @property {string | null} announcement
  */
 
@@ -76,7 +76,7 @@ export { action, repoLine, sectionIgnores, tagConnector };
  * @typedef {Omit<ToolsModel, 'machines'> & {
  *   machines: MachineRow[] | null,
  *   availabilities: { items?: import('../core/layout-pure.js').Availability[] } | null | undefined,
- *   enrollments: EnrollmentsRead | null,
+ *   enrollments: EnrollmentsRead | null | undefined,
  *   claimed: Map<string, ProjectIn>,
  *   tokensList: Array<import('../../../tests/front/types/api.generated.js').MachinesMachineRecordJSON>,
  *   codes: Map<string, import('../admin/admin.js').AdminEnrollment>,
@@ -557,7 +557,7 @@ export async function loadMachineScreen(rawOpts) {
   let directory = null;
   /** @type {AdminMachinesRead | null} */
   let tokens = null;
-  /** @type {EnrollmentsRead | null} */
+  /** @type {EnrollmentsRead | null | undefined} */
   let enrollments = null;
   /**
  * @template T
@@ -566,12 +566,17 @@ export async function loadMachineScreen(rawOpts) {
  */
 const optional = (read) => read.catch((e) => { if (missedTick(e)) throw e; return null; });
   try {
-    const reads = [api('GET', '/api/v3/machines', undefined, opts),
-      readDispositions(opts),
-      optional(api('GET', '/api/v3/ui/projects', undefined, opts)),
-      optional(readAdminMachines(opts))];
-    if (isPlatformAdmin()) reads.push(optional(readEnrollments(opts)));
-    [data, availabilities, directory, tokens, enrollments] = await Promise.all(reads);
+    // The reads start in the order they always did; the enrollments only for a platform administrator.
+    /** @type {Promise<MachinesReply>} */
+    const machinesRead = api('GET', '/api/v3/machines', undefined, opts);
+    const dispositionsRead = readDispositions(opts);
+    /** @type {Promise<ProjectsReply>} */
+    const projectsRead = api('GET', '/api/v3/ui/projects', undefined, opts);
+    const adminRead = optional(readAdminMachines(opts));
+    const enrollmentsRead = isPlatformAdmin() ? optional(readEnrollments(opts)) : undefined;
+    [data, availabilities, directory, tokens, enrollments] = await Promise.all([
+      machinesRead, dispositionsRead, optional(projectsRead), adminRead, enrollmentsRead,
+    ]);
   } catch (e) {
     if (missedTick(e)) return;
     lastSnapshot = null;
