@@ -32,15 +32,84 @@ If the server must be reachable over the public internet, put a reverse proxy (C
 - `agora_agora-secrets` (`agora-secrets`): generated secrets.
 - `agora_agora-pgdata` (`agora-pgdata`): PostgreSQL database.
 - `agora_agora-minio` (`agora-minio`): MinIO object storage.
-- `agora_agora-data` (`agora-data`): application data, including the signing key file stored under the data volume.
+- `agora_agora-data` (`agora-data`): application data, including the key that signs the connector binaries.
 
-Back up all four volumes together while the stack is stopped (or using consistent snapshots for `agora_agora-pgdata`).
+> **The secrets volume is part of the backup.** Without its encryption key, the secrets stored in the database cannot be read. It also holds the database and storage passwords, so keep the backup as carefully as the data itself: anyone who has it can read everything.
 
-To restore on a fresh or target host:
+The commands below are for `docker-compose.yml`. Run them in a POSIX shell (Linux, macOS or WSL), from the folder that holds that file, all in the same terminal.
 
-1. Create the containers and named volumes without starting them: `docker compose create`.
-2. Restore the contents of `agora_agora-secrets`, `agora_agora-pgdata`, `agora_agora-minio`, and `agora_agora-data` into their respective volumes.
-3. Start the stack with `docker compose up -d` (not bare `docker compose start`): `bootstrap` ensures the restored `agora_agora-minio` volume is owned by `65532:65532` for the non-root MinIO container.
+### Back up
+
+The server is stopped while the volumes are copied.
+
+```bash
+BACKUP="$HOME/odea-backup-$(date +%Y%m%d-%H%M%S)"    # outside the repository
+(umask 077 && mkdir "$BACKUP")
+docker compose exec -T odea printenv ODEA_VERSION > "$BACKUP/version"
+docker compose stop --timeout 60
+
+docker run --rm \
+  -v agora_agora-secrets:/volumes/secrets:ro \
+  -v agora_agora-pgdata:/volumes/pgdata:ro \
+  -v agora_agora-minio:/volumes/minio:ro \
+  -v agora_agora-data:/volumes/data:ro \
+  -v "$BACKUP":/backup \
+  alpine:3.21 sh -c 'umask 077 && tar -czf /backup/volumes.tar.gz -C /volumes secrets pgdata minio data && chown "$1" /backup/volumes.tar.gz' sh "$(id -u):$(id -g)"
+
+# Check that the archive can be read to its end.
+docker run --rm -v "$BACKUP":/backup:ro alpine:3.21 tar -tzf /backup/volumes.tar.gz > /dev/null && echo "archive OK"
+
+# Your own settings, if you have any.
+for f in .env docker-compose.override.yml; do if [ -f "$f" ]; then cp -p "$f" "$BACKUP/"; fi; done
+
+docker compose up -d
+```
+
+If `archive OK` does not appear, the backup is not usable: fix the cause (often a full disk) and start again. Then copy the whole `$BACKUP` folder off the machine.
+
+### Restore
+
+This works on the same machine or on another one with the same processor architecture, since PostgreSQL files are copied as they are. **It erases what the four volumes hold.**
+
+1. On a new machine, install Docker with Compose, then get the repository:
+
+   ```bash
+   git clone https://github.com/human-in-command/odea.git
+   cd odea
+   ```
+
+2. Copy the backup folder to this machine. Put your settings back and name the version the backup was made with:
+
+   ```bash
+   BACKUP="$HOME/odea-backup-YYYYMMDD-HHMMSS"    # the folder you copied, as an absolute path
+   for f in .env docker-compose.override.yml; do if [ -f "$BACKUP/$f" ]; then cp -p "$BACKUP/$f" .; fi; done
+   printf '\nODEA_IMAGE=ghcr.io/human-in-command/odea:%s\n' "$(cat "$BACKUP/version")" >> .env
+   ```
+
+3. Create the containers and volumes without starting them, then replace the content of the volumes:
+
+   ```bash
+   docker compose stop --timeout 60
+   docker compose create
+
+   docker run --rm \
+     -v agora_agora-secrets:/volumes/secrets \
+     -v agora_agora-pgdata:/volumes/pgdata \
+     -v agora_agora-minio:/volumes/minio \
+     -v agora_agora-data:/volumes/data \
+     -v "$BACKUP":/backup:ro \
+     alpine:3.21 sh -c 'tar -tzf /backup/volumes.tar.gz > /dev/null && find /volumes -mindepth 2 -delete && tar -xzpf /backup/volumes.tar.gz -C /volumes'
+
+   docker compose up -d
+   ```
+
+   Use `docker compose up -d`, not `docker compose start`: `bootstrap` then makes sure the restored MinIO volume is owned by `65532:65532`.
+
+4. Check with `curl -fsS http://127.0.0.1:7820/healthz` (use your `ODEA_PORT` if you set one), then sign in.
+
+If the restored instance answers on another address than before, set `ODEA_PUBLIC_URL` and `ODEA_PASSKEY_RP_ID` accordingly. Passkeys registered on the old address no longer work, and enrolled machines still point at the old one.
+
+With another Compose file, the volume names differ (`deploy/docker-compose.prod.yml` uses `agora-prod_*` and keeps its secrets in `.env`, which you must back up too).
 
 ## The content encryption key
 
@@ -101,6 +170,46 @@ Replacing the key stops download links already issued from working (ask for a ne
 
 ## Upgrading
 
-### v0.5.0
+### Stay on a version
 
-After upgrading the server, connected `odea` connectors pick up the new version on their own within an hour at most, or immediately when you run `odea update` on the host.
+`docker-compose.yml` runs `ghcr.io/human-in-command/odea:latest`, the newest stable version, so pulling images can move you to a version you did not choose. Name the one you want in `.env`, next to `docker-compose.yml`:
+
+```bash
+printf '\nODEA_IMAGE=ghcr.io/human-in-command/odea:1.2.0\n' >> .env    # the last line for a name wins
+```
+
+`1.2.0` stays on that exact version; `1.2` follows its fixes only. A variable of the same name set in your shell takes precedence over `.env`.
+
+### Upgrade
+
+1. Read the [changelog](../../CHANGELOG.md) from your version up.
+2. [Back up](#back-up).
+3. Update the checkout and name the new version, then start it. Database migrations run at startup.
+
+   ```bash
+   git pull
+   printf '\nODEA_IMAGE=ghcr.io/human-in-command/odea:1.2.0\n' >> .env
+   docker compose pull
+   docker compose up -d
+   ```
+
+4. Check that the server answers and runs the expected version:
+
+   ```bash
+   curl -fsS http://127.0.0.1:7820/healthz
+   docker compose exec -T odea printenv ODEA_VERSION
+   ```
+
+Connected `odea` connectors pick up the server's version on their own within an hour at most, or immediately when you run `odea update` on the machine.
+
+### Go back
+
+Restore the backup made before the upgrade: follow [Restore](#restore) with that folder. Its `version` file selects the former image, and connectors go back to the version it serves at their next hourly check; confirm it on the Machines screen. **Everything written since the backup is lost.**
+
+To keep what was written since, you can instead name the former version in `ODEA_IMAGE` and run `docker compose up -d`, without restoring. The project's automated checks start the last stable version again on an upgraded database (sign in, read, write), which does not cover every feature. Connectors then stay on the newer version. If anything is wrong, restore the backup.
+
+### Since 1.0
+
+- **1.2**: agents can search past work, decision cards can answer themselves if you turn that on, and nothing is to be done to upgrade from 1.1 ([changelog](../../CHANGELOG.md)).
+- **1.1**: reaching the interface from another machine requires HTTPS ([changelog](../../CHANGELOG.md#v110--2026-12-22)).
+- **1.0**: first stable line; upgrading from 0.5 has breaking changes to read first ([changelog](../../CHANGELOG.md#v100--2026-12-20)).

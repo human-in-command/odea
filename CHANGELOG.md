@@ -2,6 +2,40 @@
 
 A short, hand-written summary of each stable version. Full release notes are generated from merged pull requests when a version is tagged and published on GitHub Releases. A breaking change is flagged with `!` in its pull request title and described in a `## Breaking` section of that pull request, which the release notes then carry.
 
+## v1.2.0 — 2026-12-23
+
+Since v1.1.0:
+
+- Agents find past work with `odea search` and `odea recall`, and successors are told to use them.
+- A card can be answered automatically with the agent's recommendation, off unless you set a threshold, globally or per project; you can take the card first or correct the answer once.
+- Cards show the agent's confidence in each option and what answering commits.
+- A deck states its question and recommended choices, shows the answer beside its content, groups panels with the same choices into one table on desktop, and keeps your unsent remarks.
+- Documents lists what waits for you first.
+- The Network view has a second rendering, the city, where sessions stand around whoever launched them.
+- `odea spawn` without `--machine` lists what each machine offers, including how busy it is.
+- When Claude Code on a machine waits for your consent to act without asking, launches there are held until you give it from For You or Machines.
+- The global MCP servers of a machine are allowed or excluded from Machines, and the allowlist now applies to every supported tool.
+- The Usage screen and the session list show estimated quota shares, and models can be compared by launch level.
+- Claude Code launches use Sonnet 5.6 for the advanced level and Opus 5.6 for expert; the levels panel offers newer models and reads per kind of project.
+- The Codex plan is read without a running session, Grok usage is counted during the turn, and an exhausted OpenCode plan is handled as a usage limit.
+- Projects can be archived, and a moved project folder is followed.
+- The thread list can be filtered by words, and a thread can open in its own window.
+- You can change your personal code.
+- A session shows the welcome sheet it received.
+- API clients can protect a session with its own secret.
+- The content encryption key can be replaced with `odea-server reencrypt`.
+- Network, the thread list, open threads and For You load faster.
+- Ending a session stops the background processes its turns left behind on Linux.
+- Guest messages show their reply, file and document.
+- One-time secrets check their recipients more strictly, and an enrolment code is delivered only once.
+
+### Upgrading from 1.1
+
+Nothing to do: database migrations run at startup and connectors update themselves. [Back up first](docs/guides/deployment.md#backup-and-restore): some migrations rewrite stored names, and the backup is the sure way back. Two things may be noticed:
+
+- On a machine where the global MCP audit was already on, it now covers every supported tool: a session can be refused until its servers are allowed in Machines.
+- A level setting saved for the former Claude Opus entry no longer applies; choose it again.
+
 ## v1.1.0 — 2026-12-22
 
 Since v1.0.0:
