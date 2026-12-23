@@ -100,6 +100,9 @@ func extractMultipartAttachment(w http.ResponseWriter, r *http.Request) (content
 	size := int64(-1)
 	if hdr != nil {
 		size = hdr.Size
+		if domain.HoldsNUL(hdr.Filename) {
+			return contentapp.UploadAttachmentInput{}, domain.NULTextRefusal("name")
+		}
 	}
 	name := strings.TrimSpace(r.URL.Query().Get("name"))
 	if name == "" && hdr != nil {
