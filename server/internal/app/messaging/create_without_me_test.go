@@ -148,8 +148,8 @@ func TestCreateThreadWithoutMeLeavesTheCreatorOut(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateThread: %v", err)
 	}
-	if th.Thread.ID != 100 {
-		t.Fatalf("thread id = %d, want 100", th.Thread.ID)
+	if th.ID != 100 {
+		t.Fatalf("thread id = %d, want 100", th.ID)
 	}
 	ids := participantAgentIDs(repo.participants)
 	if ids[11] {
