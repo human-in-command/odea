@@ -58,10 +58,10 @@ import { isHibernatedSession } from './warm-hibernate-pure.js';
  * @property {string} subject
  * @property {string} state
  * @property {string|null} [scope]
- * @property {Array.<ThreadParticipant>} [participants]
+ * @property {Array.<ThreadParticipant> | null} [participants]
  * @property {boolean|undefined} [me_participant]
  * @property {boolean|undefined} [created_by_me]
- * @property {{handle?: string, name?: string, display_name?: string, external?: boolean}|null} [created_by]
+ * @property {{handle?: string|null, name?: string|null, display_name?: string|null, external?: boolean}|null} [created_by]
  * @property {string|null} [last_activity_at]
  */
 

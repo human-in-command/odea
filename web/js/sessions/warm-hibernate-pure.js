@@ -18,7 +18,7 @@
 
 /**
  * The fields the hibernation tests read of a session or a thread participant.
- * @typedef {{hibernated?: boolean, state?: string, handoff?: {state?: string}|null}} HibernationProbe
+ * @typedef {{hibernated?: boolean, state?: string|null, handoff?: {state?: string}|null}} HibernationProbe
  */
 
 /**

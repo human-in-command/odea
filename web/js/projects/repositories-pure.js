@@ -185,11 +185,11 @@ export function mergeWhoHandlesResults(items, whResponse, filter, query) {
 }
 
 /**
- * Computes `{ depotInitial, machineInitiale }` prefill for opening a new thread
+ * Computes `{ initialRepo, initialMachine }` prefill for opening a new thread
  * directly on a project. Picks the first online machine when available.
  */
 export function projectLaunchPrefill(repo, machines) {
-  if (!repo) return { depotInitial: '', machineInitiale: '' };
+  if (!repo) return { initialRepo: '', initialMachine: '' };
   const hosts = cardMachines(repo, machines);
   const preferred = hosts.find((host) => host.online) || hosts[0] || null;
   const entries = projectMachines(repo, machines);
@@ -202,8 +202,8 @@ export function projectLaunchPrefill(repo, machines) {
     && matchingEntry.repositories[0].name;
   const fallbackName = String(repo.display_name || '').trim().split('/').filter(Boolean).pop() || '';
   return {
-    depotInitial: String(declaredName || fallbackName || ''),
-    machineInitiale: preferred ? preferred.machine : '',
+    initialRepo: String(declaredName || fallbackName || ''),
+    initialMachine: preferred ? preferred.machine : '',
   };
 }
 

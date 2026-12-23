@@ -115,10 +115,10 @@ export function chosenModelLabel(catalogue, chosen, agora) {
 }
 
 /** Under the list: nothing if it is complete; otherwise how many to narrow down. */
-/** @param {{lignes: unknown[], reste?: number} | null | undefined} result @returns {string} */
+/** @param {{lines: unknown[], reste?: number} | null | undefined} result @returns {string} */
 export function listText(result) {
-  const r = result || { lignes: [], reste: 0 };
-  if (!r.lignes.length) return tp('machines.no_model');
+  const r = result || { lines: [], reste: 0 };
+  if (!r.lines.length) return tp('machines.no_model');
   if (!r.reste) return '';
   return tn('machines.model_others', r.reste);
 }

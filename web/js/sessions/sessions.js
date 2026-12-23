@@ -384,7 +384,7 @@ function render() {
         class: 'btn primary small nf-button ss-nf-btn', type: 'button',
         text: tp('ss.new_thread_btn'),
         title: tp('ss.new_thread_tip'),
-        onclick: () => openNewThread({ machineInitiale: (filters.machine || []).length === 1 ? filters.machine[0] : '' }),
+        onclick: () => openNewThread({ initialMachine: (filters.machine || []).length === 1 ? filters.machine[0] : '' }),
       })),
     h('div', { class: 'ss-controls' }, choiceChips([
       ['ouvertes', tp('ss.tab_open'), String(openOnes.length)],

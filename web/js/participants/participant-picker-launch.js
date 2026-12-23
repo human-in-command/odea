@@ -7,6 +7,41 @@
  */
 
 /** @typedef {ReturnType<typeof modelSelectionRoleCards>[number] & { effort?: string, explication?: string }} LevelCard */
+/** @typedef {import('./participant-picker.js').PickerContext} PickerContext */
+
+/**
+ * The controls of the "Spawn" door, built by `createLaunch` and put on the context.
+ * @typedef {object} LaunchControls
+ * @property {HTMLElement} toolsGrid
+ * @property {HTMLElement} zoneEffortPills
+ * @property {HTMLInputElement} roleIn
+ * @property {HTMLElement} quickRoles
+ * @property {HTMLTextAreaElement} brief
+ * @property {HTMLElement & { refresh?: () => void }} briefWarning
+ * @property {import('./participant-picker-model-select.js').ModelSelector} bModelSel
+ * @property {HTMLInputElement} qEffort
+ * @property {HTMLElement} note
+ * @property {HTMLButtonElement} addOther
+ * @property {HTMLElement} modelDescEl
+ * @property {HTMLElement} arbitrationBlock
+ */
+
+/**
+ * What `createLaunch` adds to the context.
+ * @typedef {object} LaunchApi
+ * @property {(name: string) => void} chooseProject
+ * @property {(m: string) => void} chooseMachine
+ * @property {() => void} ensureToolValid
+ * @property {(o: string) => void} chooseTool
+ * @property {() => void} updatePlaceUi
+ * @property {() => void} updateToolsGrid
+ * @property {() => void} updateEffortUi
+ * @property {() => void} updateDescriptionModel
+ * @property {() => void} updatePlaceholderRole
+ * @property {() => void} updateNote
+ * @property {() => void} updateArbitrationUi
+ * @property {() => void} updateSteps
+ */
 import { tp } from '../i18n/i18n-pure.js';
 import { h } from '../core/core.js';
 import { lengthWarning } from '../composer/composer.js';
@@ -21,6 +56,7 @@ import {
 
 const quickRolesNames = () => [tp('cp.role_reviewer'), tp('cp.role_coder'), 'Architecture', 'UX / UI'];
 
+/** @param {PickerContext} ctx @param {() => void} onModelPick */
 function buildLaunchControls(ctx, onModelPick) {
   const { draft, created } = ctx;
   const toolsGrid = h('div', { class: 'fp-tools-grid', role: 'listbox', 'aria-label': tp('cp.tools') });
@@ -33,7 +69,7 @@ function buildLaunchControls(ctx, onModelPick) {
     quickRolesNames().map((r) => h('button', {
       type: 'button', class: 'fp-role-chip', text: `+ ${r}`,
       onclick: () => {
-        draft.role = r; draft.touche = true; roleIn.value = r;
+        draft.role = r; draft.touched = true; roleIn.value = r;
         ctx.updateSentenceAndFooter(); roleIn.focus();
       },
     })));
@@ -60,21 +96,24 @@ function buildLaunchControls(ctx, onModelPick) {
   });
 }
 
+/** @param {PickerContext} ctx */
 function createLaunchSelection(ctx) {
   const { draft, opts, created } = ctx;
 
+  /** @returns {boolean | null} */
   const draftNeedsApproval = () => {
     const o = ctx.offerOf(draft);
     if (!o) return false;
-    return draft.dossier ? folderApproval(draft.dossier.chemin, detailOf(o), draft.dossier)
-      : !!(detailOf(o).find((x) => x.name === draft.depot) || {}).to_approve;
+    return draft.folder ? folderApproval(draft.folder.path, detailOf(o), draft.folder)
+      : !!(detailOf(o).find((x) => x.name === draft.repo) || {}).to_approve;
   };
 
+  /** @param {string} name */
   function chooseProject(name) {
-    draft.depot = name;
-    draft.dossier = null;
-    draft.touche = true;
-    const prefMach = (ctx.inheritedPlace && ctx.inheritedPlace.machine) || opts.machineInitiale || '';
+    draft.repo = name;
+    draft.folder = null;
+    draft.touched = true;
+    const prefMach = (ctx.inheritedPlace && ctx.inheritedPlace.machine) || opts.initialMachine || '';
     const m = machineForRepo(ctx.offers, name, draft.machine, prefMach);
     if (m && m !== draft.machine) draft.machine = m;
     ensureToolValid();
@@ -82,11 +121,13 @@ function createLaunchSelection(ctx) {
     ctx.paintAll();
   }
 
+  /** @param {string} m */
   function chooseMachine(m) {
     if (m === draft.machine) return;
     draft.machine = m;
-    draft.touche = true;
-    if (draft.depot && !machineRepos(ctx.offers, m).some((d) => d.nom === draft.depot)) draft.depot = '';
+    draft.touched = true;
+    const repos = /** @type {{ nom: string }[]} */ (machineRepos(ctx.offers, m));
+    if (draft.repo && !repos.some((d) => d.nom === draft.repo)) draft.repo = '';
     ensureToolValid();
     ctx.paintAll();
   }
@@ -95,16 +136,16 @@ function createLaunchSelection(ctx) {
     // A chosen arbitration level is the source of truth: it carries its own tool + model,
     // so a project or machine change re-resolves it instead of wiping the selection — but
     // its tool must exist on the fixed machine, else completeDraft would never hold.
-    if (draft.niveau) {
-      const c = levelCardOf(draft.niveau);
+    if (draft.level) {
+      const c = levelCardOf(draft.level);
       const onMachine = !!(c && c.disponible && (!draft.machine
         || ctx.offers.some((o) => o.machine === draft.machine && o.tool === c.outil)));
       if (onMachine) {
-        if (c.outil !== draft.outil || c.modeleId !== draft.modele
+        if (c.outil !== draft.tool || c.modeleId !== draft.model
           || (c.effort || '') !== (draft.effort || '')) applyLevelCard(c);
         return;
       }
-      draft.niveau = ''; // the level no longer resolves on this machine: default tool back
+      draft.level = ''; // the level no longer resolves on this machine: default tool back
     }
     const prop = offeredTools({
       outils: ctx.byName.outils, indispos: ctx.unavailableOnes,
@@ -113,16 +154,16 @@ function createLaunchSelection(ctx) {
     const ord = toolOrder(prop.lancables,
       draft.machine ? ctx.toolsRefs.filter((o) => o.machine === draft.machine) : ctx.toolsRefs);
     const chosen = defaultToolChoice(ord, {
-      deprecies: new Set(ord.filter((o) => ctx.deprecatedTool(o))),
-      garder: draft.outil,
+      deprecies: new Set(ord.filter((/** @type {string} */ o) => ctx.deprecatedTool(o))),
+      garder: draft.tool,
     }) || '';
-    if (chosen !== draft.outil) {
-      draft.outil = chosen;
-      draft.modele = '';
-      draft.modeleCle = null;
-      draft.niveau = '';
+    if (chosen !== draft.tool) {
+      draft.tool = chosen;
+      draft.model = '';
+      draft.modelKey = null;
+      draft.level = '';
       draft.effort = '';
-      draft.effortCle = null;
+      draft.effortKey = null;
     }
   }
 
@@ -133,64 +174,72 @@ function createLaunchSelection(ctx) {
       .find((c) => c.slug === slug) || null;
   }
 
+  /** @param {LevelCard} c */
   function applyLevelCard(c) {
-    const repoMachines = draft.depot
-      ? ((ctx.byName.depots.find((d) => d.nom === draft.depot) || {}).machines || [])
+    const repoMachines = draft.repo
+      ? ((ctx.byName.depots.find((d) => d.nom === draft.repo) || { machines: [] }).machines || [])
       : connectedMachines(ctx.offers);
     const m = machineForTool(repoMachines, ctx.byName.outils, c.outil, draft.machine);
     if (m && m !== draft.machine) draft.machine = m;
-    draft.outil = c.outil || draft.outil;
-    draft.modele = c.modeleId || '';
-    draft.modeleCle = null;
-    draft.niveau = c.slug || '';
+    draft.tool = c.outil || draft.tool;
+    draft.model = c.modeleId || '';
+    draft.modelKey = null;
+    draft.level = c.slug || '';
     draft.effort = c.effort || '';
-    draft.effortCle = null;
-    draft.touche = true;
+    draft.effortKey = null;
+    draft.touched = true;
   }
 
+  /** @param {string} o */
   function chooseTool(o) {
-    if (o === draft.outil) return;
-    const repoMachines = draft.depot
-      ? ((ctx.byName.depots.find((d) => d.nom === draft.depot) || {}).machines || [])
+    if (o === draft.tool) return;
+    const repoMachines = draft.repo
+      ? ((ctx.byName.depots.find((d) => d.nom === draft.repo) || { machines: [] }).machines || [])
       : connectedMachines(ctx.offers);
     const m = machineForTool(repoMachines, ctx.byName.outils, o, draft.machine);
     if (m && m !== draft.machine) draft.machine = m;
-    draft.outil = o;
-    draft.touche = true;
-    draft.modele = ''; draft.modeleCle = null; draft.niveau = ''; draft.effort = ''; draft.effortCle = null;
+    draft.tool = o;
+    draft.touched = true;
+    draft.model = ''; draft.modelKey = null; draft.level = ''; draft.effort = ''; draft.effortKey = null;
     ctx.paintAll();
   }
 
   return { draftNeedsApproval, chooseProject, chooseMachine, ensureToolValid, applyLevelCard, chooseTool };
 }
 
+/** @param {PickerContext} ctx */
 function appendDraftLine(ctx) {
   const { draft, roleIn, brief, briefWarning } = ctx;
   if (!completeDraft(draft, ctx.offers)) return;
   ctx.setLine({
-    etat: 'nouvelle',
+    state: 'nouvelle',
     machine: draft.machine,
-    outil: draft.outil,
-    depot: draft.depot,
-    dossier: draft.dossier,
+    tool: draft.tool,
+    repo: draft.repo,
+    folder: draft.folder,
     role: ctx.draftAutoRole(draft),
     brief: draft.brief,
-    modele: draft.modele,
-    modeleCle: draft.modeleCle,
-    niveau: draft.niveau,
+    model: draft.model,
+    modelKey: draft.modelKey,
+    level: draft.level,
     effort: draft.effort,
-    effortCle: draft.effortCle,
+    effortKey: draft.effortKey,
   });
-  draft.role = ''; draft.brief = ''; draft.touche = false;
+  draft.role = ''; draft.brief = ''; draft.touched = false;
   roleIn.value = '';
   brief.value = '';
   if (briefWarning.refresh) briefWarning.refresh();
   ctx.paintAll();
 }
 
+/**
+ * @param {PickerContext} ctx
+ * @returns {LaunchApi}
+ */
 export function createLaunch(ctx) {
   const { draft } = ctx;
-  let selection = null;
+  /** @type {ReturnType<typeof createLaunchSelection>} set below, before any use */
+  let selection;
   const updatePlaceUi = () => renderPlaceUi(ctx, selection.chooseProject);
   const updateToolsGrid = () => renderToolsGrid(ctx);
   const updateDescriptionModel = () => renderDescriptionModel(ctx);
@@ -205,7 +254,7 @@ export function createLaunch(ctx) {
   const updateEffortUi = () => renderEffortUi(ctx, onModelEffortChange);
 
   buildLaunchControls(ctx, () => {
-    draft.niveau = ''; draft.touche = true;
+    draft.level = ''; draft.touched = true;
     onModelEffortChange();
   });
   selection = createLaunchSelection(ctx);

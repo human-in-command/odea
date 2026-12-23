@@ -42,6 +42,7 @@
 
 import { tp } from '../i18n/i18n-pure.js';
 
+/** @type {Readonly<Record<string, string>>} */
 const TOOL_LABELS = Object.freeze({
   'claude-code': 'Claude Code',
   claude: 'Claude Code',

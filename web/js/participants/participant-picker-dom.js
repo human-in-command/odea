@@ -4,20 +4,90 @@
  * Native ES module, no build tool; wired through the shared context object.
  */
 
+/** @typedef {import('./participant-picker.js').PickerContext} PickerContext */
+/** @typedef {import('./participant-picker.js').PickerOptions} PickerOptions */
+
+/**
+ * The head of the window. The fields of a new thread are null when adding to one.
+ * @typedef {object} HeaderDom
+ * @property {HTMLElement} title
+ * @property {HTMLElement} underTitle
+ * @property {HTMLButtonElement} closeBtnX
+ * @property {HTMLInputElement | null} subject
+ * @property {HTMLInputElement | null} goal
+ * @property {HTMLSelectElement | null} scope
+ * @property {HTMLElement | null} scopeBlock
+ * @property {HTMLElement | null} teamVisibilityBadge
+ * @property {HTMLElement | null} threadOptionsZone
+ * @property {HTMLButtonElement | null} threadOptionsBtn
+ * @property {HTMLElement} headEl
+ */
+
+/**
+ * The place bar and the projects block of the "Spawn" door.
+ * @typedef {object} PlaceDom
+ * @property {HTMLElement} barPlace
+ * @property {HTMLInputElement} reposQ
+ * @property {HTMLElement} reposPills
+ * @property {HTMLElement} machZone
+ * @property {HTMLElement} projectsBlock
+ */
+
+/**
+ * The frame of the window: doors, body, chips, first message and footer.
+ * @typedef {object} ShellDom
+ * @property {HTMLButtonElement} doorL
+ * @property {HTMLButtonElement} doorS
+ * @property {HTMLButtonElement} doorP
+ * @property {HTMLElement} carries
+ * @property {HTMLElement} body
+ * @property {HTMLElement} chips
+ * @property {HTMLElement} detailed
+ * @property {HTMLElement} inside
+ * @property {HTMLTextAreaElement | null} msgInitial
+ * @property {HTMLElement | null} initialMsgWarning
+ * @property {HTMLElement | null} initialMsgBlock
+ * @property {HTMLElement} status
+ * @property {HTMLInputElement} histo
+ * @property {HTMLButtonElement} go
+ * @property {HTMLButtonElement} cancel
+ * @property {HTMLElement} summary
+ * @property {HTMLElement} partsHead
+ * @property {HTMLElement} parts
+ * @property {HTMLElement} footer
+ * @property {HTMLElement} win
+ * @property {HTMLElement} veil
+ */
+
+/**
+ * What `buildLaunchPanel` adds to the context.
+ * @typedef {object} LaunchPanelDom
+ * @property {HTMLElement} manualValue
+ * @property {HTMLDetailsElement} manualOverride
+ * @property {HTMLButtonElement} firstFoldBtn
+ * @property {HTMLElement} launchPanel
+ * @property {() => void} updateFirstFold
+ */
+
 import { tp } from '../i18n/i18n-pure.js';
 import { h } from '../core/core.js';
 import { lengthWarning } from '../composer/composer.js';
 import { isFirstThread } from '../machines/machines-pure.js';
 
+/**
+ * @param {boolean} created
+ * @param {PickerOptions} opts
+ * @returns {HeaderDom}
+ */
 export function buildThreadHeader(created, opts) {
   const title = h('h2', { class: 'fp-h2', text: created ? tp('cp.new_thread') : tp('cp.add_here') });
-  const underTitle = h('div', { class: 'fp-under', hidden: !opts.sujet, text: opts.sujet || '' });
+  const underTitle = h('div', { class: 'fp-under', hidden: !opts.subject, text: opts.subject || '' });
   const closeBtnX = h('button', { type: 'button', class: 'fp-close-x', 'aria-label': tp('cp.close'), title: tp('cp.close_esc'), text: '✕' });
   let openThreadOptions = false;
 
   const subject = created ? h('input', {
     type: 'text', maxlength: '200', class: 'nf-in fp-subject-in',
-    value: opts.sujetInitial || '',
+    value: opts.initialSubject || '',
     placeholder: tp('cp.subject_ph'),
     'aria-label': tp('cp.subject'),
   }) : null;
@@ -60,6 +130,10 @@ export function buildThreadHeader(created, opts) {
   };
 }
 
+/**
+ * @param {boolean} created
+ * @returns {PlaceDom}
+ */
 export function buildPlaceDom(created) {
   const barPlace = h('div', { class: 'fp-place-bar', hidden: true });
   const reposQ = h('input', {
@@ -77,6 +151,11 @@ export function buildPlaceDom(created) {
   return { barPlace, reposQ, reposPills, machZone, projectsBlock };
 }
 
+/**
+ * @param {boolean} created
+ * @param {HTMLElement} headEl
+ * @returns {ShellDom}
+ */
 export function buildModalShell(created, headEl) {
   const doorL = h('button', { type: 'button', class: 'fp-door', 'aria-pressed': 'true' });
   const doorS = h('button', { type: 'button', class: 'fp-door', 'aria-pressed': 'false' });
@@ -125,6 +204,12 @@ export function buildModalShell(created, headEl) {
   };
 }
 
+/**
+ * @param {PickerContext} ctx
+ * @param {boolean} created
+ * @param {boolean} inTeam
+ * @returns {HTMLElement}
+ */
 export function buildLaunchPanel(ctx, created, inTeam) {
   const { barPlace, projectsBlock } = ctx;
   // Manual tool + model choice: folded behind its summary when arbitration levels lead the

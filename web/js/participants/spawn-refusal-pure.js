@@ -10,9 +10,30 @@
  * Pure logic (neither DOM nor network).
  */
 
+/**
+ * The data of a refused or failed launch shown in a thread.
+ * @typedef {object} RefusalData
+ * @property {string} [state]
+ * @property {string} [role]
+ * @property {string} [machine]
+ * @property {string} [tool]
+ * @property {string} [model]
+ * @property {string} [label]
+ * @property {string} [provider]
+ * @property {string} [resets_at]
+ * @property {string} [reason]
+ * @property {string} [reason_code]
+ * @property {boolean} [sign_in]
+ * @property {string} [repository]
+ * @property {string} [path]
+ * @property {string} [kind]
+ * @property {{ label?: string, provider?: string, cause?: string }[]} [refusals]
+ */
+
 import { currentAppLanguage, tp } from '../i18n/i18n-pure.js';
 import { formatDateTime } from '../core/formats-pure.js';
 
+/** @param {RefusalData} d */
 export function formatSpawnRefusalHeadline(d) {
   const isEn = currentAppLanguage() === 'en';
   const failed = d.state === 'failed';
@@ -31,6 +52,7 @@ export function formatSpawnRefusalHeadline(d) {
 }
 
 /** The exhausted-subscription sentence (#912, #1039): label/tool as data, remedy included. */
+/** @param {RefusalData} d */
 function exhaustedFailureText(d) {
   const main = tp('ev.account_exhausted', { label: String(d.label || d.provider || '').trim(), outil: String(d.tool || '').trim() });
   const reset = d.resets_at ? new Date(d.resets_at) : null;
@@ -41,6 +63,7 @@ function exhaustedFailureText(d) {
 }
 
 /** The cause of a failure, then what to do when Odea knows it. */
+/** @param {RefusalData} d */
 export function failureReason(d) {
   const reason = String(d.reason || '').trim();
   if (d.sign_in) {
@@ -70,12 +93,16 @@ export function failureReason(d) {
  * one the interface translates (#1039). `err`: the `api()` error
  * (`{status, body}`); `body`: what was sent (`machine`, `tool`, `repository`).
  */
+/**
+ * @param {{ body?: object | null } | null | undefined} err
+ * @param {object | null} [body]
+ */
 export function launchRefusalText(err, body) {
-  const b = err && err.body;
+  const b = /** @type {Record<string, unknown> | null | undefined} the refusal body */ (err && err.body);
   if (!b) return null;
   const code = String(b.error || b.reason_code || '').trim();
-  const sent = body || {};
-  const val = (...keys) => {
+  const sent = /** @type {Record<string, unknown>} */ (body || {});
+  const val = (/** @type {string[]} */ ...keys) => {
     for (const k of keys) { if (b[k]) return String(b[k]); if (sent[k]) return String(sent[k]); }
     return '';
   };
@@ -89,7 +116,7 @@ export function launchRefusalText(err, body) {
     return tp(`ev.${code}`, { outil: val('tool'), machine: val('machine') });
   }
   if (code === 'account_exhausted') {
-    return exhaustedFailureText({ label: val('label', 'provider'), tool: val('tool'), resets_at: b.resets_at || '' });
+    return exhaustedFailureText({ label: val('label', 'provider'), tool: val('tool'), resets_at: String(b.resets_at || '') });
   }
   return null;
 }
@@ -98,8 +125,9 @@ export function launchRefusalText(err, body) {
  * #1007: the refusals a launch chain collected before its start or its final failure,
  * rendered as a list ("grok a refusé : quota exhausted"), or '' when there are none.
  */
+/** @param {{ refusals?: unknown } | null | undefined} d */
 export function chainRefusalList(d) {
-  const refusals = d && Array.isArray(d.refusals) ? d.refusals : [];
+  const refusals = /** @type {NonNullable<RefusalData['refusals']>} */ (d && Array.isArray(d.refusals) ? d.refusals : []);
   return refusals
     .map((r) => r && (r.label || r.provider)
       ? tp('ev.chain_refused', { qui: String(r.label || r.provider).trim(), raison: String(r.cause || '').trim() })
@@ -108,6 +136,7 @@ export function chainRefusalList(d) {
     .join(', ');
 }
 
+/** @param {RefusalData} d */
 export function renderSpawnRefusal(d) {
   const isEn = currentAppLanguage() === 'en';
   const headline = formatSpawnRefusalHeadline(d);
@@ -119,6 +148,7 @@ export function renderSpawnRefusal(d) {
   return { famille: 'echec', ton: 'warn', qui: null, texte: text };
 }
 
+/** @param {string | undefined} event @param {RefusalData} d */
 export function isStructuredSpawnRefusal(event, d) {
   if (event === 'spawn_refused') return true;
   return event === 'launch_failed' && (d.kind === 'spawn_refused' || !!(d.role || d.tool || d.model));
