@@ -283,7 +283,7 @@
     "js/viewer/viewer.js": 12,
     "js/wakeups/wakeups-display-pure.js": 2,
     "js/wakeups/wakeups-display.js": 2,
-    "js/wakeups/wakeups-pure.js": 8,
+    "js/wakeups/wakeups-pure.js": 4,
     "js/wakeups/wakeups-ui-sections.js": 1
   },
   "import_cycle_edges": {},

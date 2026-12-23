@@ -318,9 +318,6 @@ button.msg-sys-pill { cursor: pointer; }
 .msg-sys.fam-reveil .msg-sys-pill { border-color: transparent; background: none; padding: 1px 6px; }
 .msg-sys.fam-reveil .msg-sys-ic { color: var(--wakeup); }
 .msg-sys.fam-reveil .msg-sys-ic svg { width: 13px; height: 13px; }
-/* a delivered wake-up — a discreet "reçu par K", next to the text that
-   already says "livré à N". */
-.msg-sys-received { flex: none; font-family: var(--mono); font-size: 11px; color: var(--faint); }
 .msg-sys-detail { max-width: 86ch; margin: 6px auto 0; padding: 7px 12px;
   border: 1px dashed var(--line); border-radius: 10px; background: var(--panel);
   font-family: var(--mono); font-size: 11px; color: var(--faint);
