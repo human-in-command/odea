@@ -128,6 +128,11 @@ func (r *ProjectsRepo) CreateRepository(ctx context.Context, in domain.Repositor
 		}
 		return domain.Repository{}, fmt.Errorf("create repository: %w", err)
 	}
+	// The project is approved: its Network color is registered now, never
+	// during a later read of the overview.
+	if err := ensureRepositoryColor(ctx, r.q(ctx), repo.OwnerUserID, repo.ID, repo.UpdatedAt); err != nil {
+		return domain.Repository{}, err
+	}
 	return repo, nil
 }
 

@@ -97,32 +97,18 @@ func (r *UIRepo) SetRepoColorSlot(ctx context.Context, ownerUserID int64, repo s
 	return nil
 }
 
-func (r *UIRepo) fallbackRepoColorSlot(ctx context.Context, ownerUserID int64, paletteSize int) int {
-	usage := make([]int, paletteSize)
-	rows, qErr := r.q(ctx).Query(ctx, `
-		SELECT slot FROM repo_colors WHERE owner_user_id = $1
-	`, ownerUserID)
-	if qErr == nil {
-		defer rows.Close()
-		for rows.Next() {
-			var s int
-			if rows.Scan(&s) == nil && s >= 0 {
-				usage[s%paletteSize]++
-			}
-		}
-		_ = rows.Err()
+func (r *UIRepo) fallbackRepoColorSlot(ctx context.Context, ownerUserID int64) int {
+	usedSlots, err := listOwnerRepoColorSlots(ctx, r.q(ctx), ownerUserID)
+	if err != nil {
+		// Best effort, as before: on a read failure fall back to the untouched
+		// palette rather than failing the operator's color choice.
+		return 0
 	}
-	fallbackSlot := 0
-	for i := 1; i < paletteSize; i++ {
-		if usage[i] < usage[fallbackSlot] {
-			fallbackSlot = i
-		}
-	}
-	return fallbackSlot
+	return domain.LeastUsedRepoColorSlot(usedSlots)
 }
 
-func (r *UIRepo) SetRepoCustomColor(ctx context.Context, ownerUserID int64, repo, hexColor, setBy string, now time.Time, paletteSize int) error {
-	fallbackSlot := r.fallbackRepoColorSlot(ctx, ownerUserID, paletteSize)
+func (r *UIRepo) SetRepoCustomColor(ctx context.Context, ownerUserID int64, repo, hexColor, setBy string, now time.Time) error {
+	fallbackSlot := r.fallbackRepoColorSlot(ctx, ownerUserID)
 	_, err := r.q(ctx).Exec(ctx, `
 		INSERT INTO repo_colors (owner_user_id, repo, slot, color, set_by, set_at)
 		VALUES ($1, $2, $3, $4, $5, $6)

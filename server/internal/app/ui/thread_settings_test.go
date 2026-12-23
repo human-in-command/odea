@@ -57,7 +57,7 @@ func (s *stubUIThreadSettingsRepo) SetRepoColorSlot(_ context.Context, _ int64, 
 	s.colorSetBy = setBy
 	return nil
 }
-func (s *stubUIThreadSettingsRepo) SetRepoCustomColor(_ context.Context, _ int64, _ string, hexColor, setBy string, _ time.Time, _ int) error {
+func (s *stubUIThreadSettingsRepo) SetRepoCustomColor(_ context.Context, _ int64, _ string, hexColor, setBy string, _ time.Time) error {
 	s.colorHex = hexColor
 	s.colorSetBy = setBy
 	return nil

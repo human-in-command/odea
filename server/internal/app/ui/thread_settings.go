@@ -13,7 +13,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-const networkColorPaletteSize = 14
+const networkColorPaletteSize = domain.RepoColorPaletteSize
 
 // PinThreadResult describes the state after pinning a thread.
 type PinThreadResult struct {
@@ -230,7 +230,7 @@ func (s *Service) SetNetworkColor(ctx context.Context, actor domain.Actor, rawRe
 	if slot != nil {
 		err = s.stores.RepoColors.SetRepoColorSlot(ctx, userID, repo, *slot, setBy, now)
 	} else {
-		err = s.stores.RepoColors.SetRepoCustomColor(ctx, userID, repo, *normalizedColor, setBy, now, networkColorPaletteSize)
+		err = s.stores.RepoColors.SetRepoCustomColor(ctx, userID, repo, *normalizedColor, setBy, now)
 	}
 	if err != nil {
 		return SetNetworkColorResult{}, err
