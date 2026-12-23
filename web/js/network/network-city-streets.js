@@ -6,6 +6,7 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
+import { releaseLater } from './network-release.js';
 import { FADE_MS } from './network-birth.js';
 import { graph } from './network-graph.js';
 import { paletteScene } from './network-palette.js';
@@ -36,7 +37,7 @@ function geometryOf(V, points) {
 function discard(scene, object) {
   scene.remove(object);
   object.geometry.dispose();
-  object.material.dispose();
+  releaseLater(object.material);
 }
 
 /**

@@ -15,7 +15,7 @@ import { h } from '../core/core.js';
 import { radiusOf } from './network-sizes.js';
 import { rendered } from './network-renders.js';
 import { FOREST_ELEVATION, FOREST_HEIGHT } from './network-forest-pure.js';
-import { forestPoints } from './network-forest-marks.js';
+import { framePoints } from './network-forest-marks.js';
 import { G5_CAMERA } from './network-g5-facts.js';
 import { ruleFooter } from './network-follow.js';
 import { tp } from '../i18n/i18n-pure.js';
@@ -49,7 +49,7 @@ function screenContent(wL, earlyH) {
   const els = [];
   if (rendered().forest) {
     // the forest is framed on its projects and hour scale, its trees standing inside them
-    for (const q of forestPoints(graph, cam, FOREST_HEIGHT)) {
+    for (const q of framePoints(graph, cam, FOREST_HEIGHT)) {
       p.set(q.x, q.y, q.z);
       if (p.clone().sub(cam.position).dot(camDir) <= 0) continue;
       const dN = p.distanceTo(cam.position);

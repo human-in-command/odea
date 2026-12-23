@@ -8,8 +8,9 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
+import { releaseLater } from './network-release.js';
 import { paletteScene } from './network-palette.js';
-import { FOREST_SCALE_ROOM } from './network-forest-pure.js';
+import { forestPoints, hourMarks, leftReach } from './network-forest-lots-pure.js';
 import { fmtHM } from '../core/core.js';
 
 /** The two triangles of a square lying on the ground, by their corners. */
@@ -91,46 +92,43 @@ function rightOf(/** @type {any} */ cam) {
   return { x: x / long, z: z / long };
 }
 
-/** How far the projects reach left of the middle, seen from the camera. */
-function leftReach(/** @type {any} */ g, /** @type {{x: number, z: number}} */ right) {
-  let far = 0;
-  for (const island of g.g5?.iles || []) far = Math.max(far, island.R - (island.x * right.x + island.z * right.z));
-  return far;
+/** The points the framing of the forest holds, seen from the camera (`forestPoints`). */
+export function framePoints(/** @type {any} */ g, /** @type {any} */ cam, /** @type {number} */ height) {
+  return forestPoints(g.g5?.iles || [], rightOf(cam), height);
 }
 
-/**
- * The points the framing of the forest holds: the ground of each project and its ring, and the
- * room of the hour scale. The guests and the teams around are left out.
- *
- * @param {any} g @param {any} cam @param {number} height
- * @returns {{x: number, y: number, z: number}[]}
- */
-export function forestPoints(g, cam, height) {
-  const out = [], right = rightOf(cam), far = leftReach(g, right) + FOREST_SCALE_ROOM;
-  for (const y of [0, height]) {
-    for (const island of g.g5?.iles || []) {
-      for (let k = 0; k < 24; k++) {
-        const a = k / 24 * Math.PI * 2;
-        out.push({ x: island.x + Math.cos(a) * island.R, y, z: island.z + Math.sin(a) * island.R });
-      }
-    }
-    out.push({ x: -right.x * far, y, z: -right.z * far });
-  }
-  return out;
+/** The texts already written, by what they show: a step of the bar changes one of them. */
+const written = new Map();
+
+/** Frees the texts of the hour scale, once the forest is left. */
+export function forgetTexts() {
+  for (const map of written.values()) map.dispose();
+  written.clear();
 }
 
-/** A line of text that always faces the camera, its right end at its place. */
-function textOf(/** @type {any} */ V, /** @type {string} */ text, /** @type {string} */ token, /** @type {boolean} */ strong) {
+/** The texture of a text. */
+function write(/** @type {any} */ V, /** @type {string} */ text, /** @type {string} */ color, /** @type {boolean} */ strong) {
   const canvas = document.createElement('canvas');
   canvas.width = 192; canvas.height = 48;
   const ink = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
   ink.font = `${strong ? '700 38px' : '500 32px'} ${getComputedStyle(document.body).fontFamily}`;
   ink.textAlign = 'right';
   ink.textBaseline = 'middle';
-  ink.fillStyle = getComputedStyle(document.documentElement).getPropertyValue(token).trim();
+  ink.fillStyle = color;
   ink.fillText(text, 184, 24);
-  const sprite = new V.THREE.Sprite(new V.THREE.SpriteMaterial({ map: new V.THREE.CanvasTexture(canvas),
-    transparent: true, depthWrite: false }));
+  return new V.THREE.CanvasTexture(canvas);
+}
+
+/** A line of text that always faces the camera, its right end at its place. */
+function textOf(/** @type {any} */ V, /** @type {string} */ text, /** @type {string} */ token, /** @type {boolean} */ strong) {
+  const color = getComputedStyle(document.documentElement).getPropertyValue(token).trim();
+  const key = `${text}|${color}|${strong}`;
+  let map = written.get(key);
+  if (!map) {
+    if (written.size > 200) forgetTexts();
+    written.set(key, map = write(V, text, color, strong));
+  }
+  const sprite = new V.THREE.Sprite(new V.THREE.SpriteMaterial({ map, transparent: true, depthWrite: false }));
   sprite.center.set(1, 0.5);
   sprite.scale.set(192, 48, 1);
   sprite.raycast = () => {};
@@ -143,15 +141,11 @@ function textOf(/** @type {any} */ V, /** @type {string} */ text, /** @type {str
  */
 function scaleOf(/** @type {any} */ V, /** @type {{full: number, at: number, span: number}} */ shown) {
   const { full, at, span } = shown, group = new V.THREE.Group(), lines = [0, 0, 0, 0, full, 0];
-  const hour = new Date(at - span);
-  hour.setMinutes(0, 0, 0);
   const color = getComputedStyle(document.documentElement).getPropertyValue('--muted').trim();
-  for (let t = hour.getTime() + 36e5; t < at - 12e5; t += 36e5) {
-    const y = full * (1 - (at - t) / span);
-    if (y < 0) continue;
-    lines.push(0, y, 0, 12, y, 0);
-    const mark = textOf(V, fmtHM.format(new Date(t)), '--muted', false);
-    mark.position.set(-14, y, 0);
+  for (const hour of hourMarks(full, at, span)) {
+    lines.push(0, hour.y, 0, 12, hour.y, 0);
+    const mark = textOf(V, fmtHM.format(new Date(hour.at)), '--muted', false);
+    mark.position.set(-14, hour.y, 0);
     group.add(mark);
   }
   const top = textOf(V, fmtHM.format(new Date(at)), '--text', true);
@@ -168,18 +162,17 @@ function scaleOf(/** @type {any} */ V, /** @type {{full: number, at: number, spa
 export function turnScale(/** @type {any} */ g) {
   const group = g.columnLots?.get('scale')?.objects[0];
   if (!group) return;
-  const right = rightOf(g.G.camera()), far = leftReach(g, right) + 90;
+  const right = rightOf(g.G.camera()), far = leftReach(g.g5?.iles || [], right) + 90;
   group.position.set(-right.x * far, 0, -right.z * far);
   group.rotation.y = Math.atan2(-right.z, right.x);
 }
 
-/** Frees what an object of the scene holds. */
-function free(/** @type {any} */ scene, /** @type {any} */ object) {
+/** Takes an object out of the scene and frees what it holds. */
+export function free(/** @type {any} */ scene, /** @type {any} */ object) {
   scene.remove(object);
   for (const part of object.children?.length ? object.children : [object]) {
     part.geometry?.dispose();
-    if (part.isSprite) part.material.map.dispose();   // the glow of the others is shared
-    part.material.dispose();
+    releaseLater(part.material);
   }
 }
 

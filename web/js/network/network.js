@@ -20,7 +20,7 @@ import {
 import { appEl, current, lockVisible, notePulseClock, POLL_MS } from '../shell/state.js';
 import {
   graph, setSceneCtx,
-  updateGraph, noteOverviewMode,
+  updateGraph, noteOverviewMode, stepReplay,
 } from './network-scene.js';
 import { recentMin, relayedText } from './network-facts.js';
 import { humLabel } from './network-names.js';
@@ -80,8 +80,8 @@ const timelineCtx = {
   onReplayChange: (w) => {
     const ov = filteredOverview();
     if (ov && current === 'reseau') {
-      updateGraph(ov);
-      if (w) renderOvSessions(w, panelsCtx);
+      const list = () => { if (w) renderOvSessions(w, panelsCtx); };
+      if (!stepReplay(ov, list)) { updateGraph(ov); list(); }
     }
   },
 };
