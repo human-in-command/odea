@@ -163,3 +163,127 @@ func TestWorkerRepoMessageNotReceivedCandidatesPG17(t *testing.T) {
 		t.Fatalf("successor LaggingSince = %v, want its start %v", succ.LaggingSince, succStart)
 	}
 }
+
+// A message written by the session's handoff chain is the successor's own: the
+// successor is not late on what the sessions it replaced wrote (#2187). The
+// chain is walked through handoffs, two links here: a done handoff from the
+// parent, and an abandoned one with a late successor from the grandparent.
+// A message from a session outside the chain still lags for the successor.
+func TestWorkerRepoMessageNotReceivedRelayChainPG17(t *testing.T) {
+	pool, _ := startTestPostgres(t)
+	ctx := context.Background()
+	if err := postgres.Migrate(ctx, pool); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	now := time.Date(2026, 12, 23, 9, 0, 0, 0, time.UTC)
+	authRepo := postgres.NewAuthRepo(pool)
+	machineRepo := postgres.NewMachineRepo(pool)
+	sessionRepo := postgres.NewSessionRepo(pool)
+	workerRepo := postgres.NewWorkerRepo(pool)
+
+	user, err := authRepo.CreateUser(ctx, domain.User{
+		Login: "relay_owner", DisplayName: "Relay Owner",
+		Email: "relay@example.test", State: "active",
+	})
+	if err != nil {
+		t.Fatalf("create user: %v", err)
+	}
+	mach, err := machineRepo.CreateMachine(ctx, domain.Machine{
+		OwnerUserID: user.ID, Name: "host-relay", Kind: "machine", CreatedAt: now,
+	})
+	if err != nil {
+		t.Fatalf("create machine: %v", err)
+	}
+	mkSession := func(agentName, code string) (domain.Agent, domain.Session) {
+		t.Helper()
+		ag, err := sessionRepo.GetOrCreateAgent(ctx, mach.ID, "claude-code", agentName, "agora", now)
+		if err != nil {
+			t.Fatalf("agent %s: %v", agentName, err)
+		}
+		sess, err := sessionRepo.CreateSession(ctx, domain.Session{
+			AgentID: ag.ID, Code: code, Adapter: "claude-code", WakeMode: "push", StartedAt: now.Add(-time.Hour),
+		})
+		if err != nil {
+			t.Fatalf("session %s: %v", code, err)
+		}
+		return ag, sess
+	}
+	exec := func(q string, args ...any) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, q, args...); err != nil {
+			t.Fatalf("exec %q: %v", q, err)
+		}
+	}
+	grandAgent, grandSess := mkSession("grand-agent", "rc001")
+	predAgent, predSess := mkSession("pred-agent", "rc002")
+	succAgent, succSess := mkSession("succ-agent", "rc003")
+	otherAgent, otherSess := mkSession("other-agent", "rc004")
+
+	// The grandparent and the parent were replaced in turn; the successor is
+	// online and started after both had ended.
+	exec(`UPDATE sessions SET ended_at = $1, last_seen_at = $1 WHERE id = $2`, now.Add(-34*time.Minute), grandSess.ID)
+	exec(`UPDATE sessions SET ended_at = $1, last_seen_at = $1 WHERE id = $2`, now.Add(-16*time.Minute), predSess.ID)
+	exec(`UPDATE sessions SET started_at = $1, last_seen_at = $2 WHERE id = $3`, now.Add(-15*time.Minute), now.Add(-time.Minute), succSess.ID)
+	exec(`UPDATE sessions SET last_seen_at = $1 WHERE id = $2`, now.Add(-time.Minute), otherSess.ID)
+	exec(`
+		INSERT INTO handoffs (session_id, agent_id, state, requester_kind, requester_handle, handoff_note, successor_session_id, requested_at, done_at)
+		VALUES ($1, $2, 'done', 'agent', 'relay-test@host-relay', 'handoff', $3, $4, $4)
+	`, predSess.ID, predAgent.ID, succSess.ID, now.Add(-16*time.Minute))
+	exec(`
+		INSERT INTO handoffs (session_id, agent_id, state, requester_kind, requester_handle, successor_session_id, requested_at, abandoned_at, reason)
+		VALUES ($1, $2, 'abandoned', 'agent', 'relay-test@host-relay', $3, $4, $4, 'late successor')
+	`, grandSess.ID, grandAgent.ID, predSess.ID, now.Add(-34*time.Minute))
+
+	var threadID int64
+	if err := pool.QueryRow(ctx, `
+		INSERT INTO threads (owner_user_id, subject, created_by, scope, state, created_at)
+		VALUES ($1, 'Relay chain test thread', $2, 'personal', 'open', $3)
+		RETURNING id
+	`, user.ID, succAgent.ID, now.Add(-time.Hour)).Scan(&threadID); err != nil {
+		t.Fatalf("insert thread: %v", err)
+	}
+	exec(`
+		INSERT INTO thread_participants (thread_id, agent_id, session_id, role)
+		VALUES ($1, $2, $3, 'member')
+	`, threadID, succAgent.ID, succSess.ID)
+	postMsg := func(content string, at time.Time, agID, sID int64) int64 {
+		t.Helper()
+		var id int64
+		if err := pool.QueryRow(ctx, `
+			INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, author_session, content, created_at)
+			VALUES ($1, $2, 'message', $3, $4, $5, $6) RETURNING id
+		`, threadID, user.ID, agID, sID, content, at).Scan(&id); err != nil {
+			t.Fatalf("insert message %q: %v", content, err)
+		}
+		return id
+	}
+	postMsg("from the grandparent", now.Add(-35*time.Minute), grandAgent.ID, grandSess.ID)
+	postMsg("from the parent", now.Add(-18*time.Minute), predAgent.ID, predSess.ID)
+
+	// Only the chain has written: the successor is not late on any of it.
+	cands, err := workerRepo.ListMessageNotReceivedCandidates(ctx, now, 5*time.Minute)
+	if err != nil {
+		t.Fatalf("ListMessageNotReceivedCandidates (chain only): %v", err)
+	}
+	if len(cands) != 0 {
+		t.Fatalf("candidates = %+v, want none: the handoff chain's messages are the successor's own", cands)
+	}
+
+	// A session outside the chain writes: the successor really has not
+	// received it, and the alert still fires on that message.
+	strangerID := postMsg("from a stranger", now.Add(-10*time.Minute), otherAgent.ID, otherSess.ID)
+	cands, err = workerRepo.ListMessageNotReceivedCandidates(ctx, now, 5*time.Minute)
+	if err != nil {
+		t.Fatalf("ListMessageNotReceivedCandidates (stranger): %v", err)
+	}
+	if len(cands) != 1 {
+		t.Fatalf("candidates = %+v, want only the successor", cands)
+	}
+	c := cands[0]
+	if c.SessionID != succSess.ID || c.ThreadID != threadID || c.LaggingMessageID != strangerID {
+		t.Fatalf("candidate = %+v, want session %d thread %d lagging %d", c, succSess.ID, threadID, strangerID)
+	}
+	if !c.LaggingSince.Equal(now.Add(-10 * time.Minute)) {
+		t.Fatalf("LaggingSince = %v, want %v", c.LaggingSince, now.Add(-10*time.Minute))
+	}
+}
