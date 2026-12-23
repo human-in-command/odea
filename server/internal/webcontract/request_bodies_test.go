@@ -264,10 +264,20 @@ func TestRequestBodiesTheGeneratorCannotWriteNameTheRoute(t *testing.T) {
 	const head = `package api
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 )
 type Router struct{ mux *http.ServeMux }
 type own struct{}
+type reader interface{ read(*http.Request) }
+var later func(*http.Request)
+var injected reader
+type wrap struct{ r io.Reader }
+type holder struct{ body io.Reader }
+type deps struct{ check, other func(*http.Request) }
+var wired = deps{check: header}
+var unbound deps
+func header(r *http.Request) { _ = r.PathValue("x") }
 func (*own) UnmarshalJSON([]byte) error { return nil }
 func (rt *Router) routes() { rt.mux.HandleFunc("POST /api/v3/things", rt.create) }
 var _ = json.RawMessage(nil)
@@ -295,6 +305,14 @@ paths:
 		listed                 []string
 	}{
 		{"passed on", "opaque(r.Body)\n}\n", documented, "cannot follow", nil},
+		{"held in a literal", "_ = &wrap{r: http.MaxBytesReader(w, r.Body, 1)}\n}\n", documented, "cannot follow", nil},
+		{"held in a field", "var x holder\nx.body = r.Body\n}\n", documented, "cannot follow", nil},
+		{"held in a variable", "var rd io.Reader = r.Body\nopaque(rd)\n}\n", documented, "cannot follow", nil},
+		{"read as a form", "_, _ = r.FormFile(\"file\")\n}\n", bare, "raw body", nil},
+		{"read as text", "raw, _ := io.ReadAll(r.Body)\n_ = string(raw)\n}\n", documented, "a text", nil},
+		{"request to a func variable", "later(r)\n}\n", documented, "cannot follow", nil},
+		{"request to an unbound field", "unbound.other(r)\n}\n", documented, "cannot follow", nil},
+		{"request to an interface", "injected.read(r)\n}\n", documented, "cannot follow", nil},
 		{"nothing decoded", "}\n", documented, "does not decode", nil},
 		{"undocumented", decode("struct{ A string }"), bare, "does not describe", nil},
 		{"anonymous", decode("struct{ A string }"), documented, "name it", nil},
@@ -307,9 +325,35 @@ paths:
 			t.Errorf("%s: err = %v, want %q naming the route", c.name, err, c.want)
 		}
 	}
+	if _, err := rewriteRequests(t, head+"wired.check(r)\n}\n", bare, apiScope()); err != nil {
+		t.Errorf("a field bound to a function the generator can open: %v", err)
+	}
 	named := head + "var body request\n_ = json.NewDecoder(r.Body).Decode(&body)\n}\ntype request struct{ A own }\n"
 	if _, err := rewriteRequests(t, named, documented, apiScope()); err == nil || !strings.Contains(err.Error(), requestTypeMethod) {
 		t.Errorf("custom decoder: err = %v, want a request for %s", err, requestTypeMethod)
+	}
+}
+
+func TestRequestBodyStreamedByADeclaredFunctionIsListable(t *testing.T) {
+	src := `package api
+import (
+	"io"
+	"net/http"
+)
+type Router struct{ mux *http.ServeMux }
+type wrap struct{ r io.Reader }
+func (rt *Router) routes() { rt.mux.HandleFunc("POST /api/v3/things", rt.create) }
+func (rt *Router) create(w http.ResponseWriter, r *http.Request) { stream(r) }
+
+//webcontract:raw-body
+func stream(r *http.Request) wrap { return wrap{r: r.Body} }
+`
+	spec := "openapi: 3.1.0\npaths:\n  /api/v3/things:\n    post:\n      responses: {}\n"
+	if _, err := rewriteRequests(t, src, spec, apiScope("POST /api/v3/things")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := rewriteRequests(t, src, spec, apiScope()); err == nil || !strings.Contains(err.Error(), "raw body") {
+		t.Fatalf("err = %v, want the raw body named", err)
 	}
 }
 

@@ -32,7 +32,7 @@ func applyRequests(pathsNode *yaml.Node, routes []Route, b *requestBuilder, scop
 		}
 		method, path, _ := strings.Cut(r.Pattern, " ")
 		op := ops[opKey(method, path)]
-		if op == nil {
+		if op == nil || method == "GET" {
 			continue
 		}
 		label := r.Pattern + " (" + r.handler + ")"
@@ -41,14 +41,19 @@ func applyRequests(pathsNode *yaml.Node, routes []Route, b *requestBuilder, scop
 			continue
 		}
 		existing, documented := jsonRequestSchema(op)
+		undescribed := r.body.form && !hasMedia(op, "multipart/form-data") ||
+			r.body.text && !hasMedia(op, "text/plain") ||
+			r.body.raw && !hasMedia(op, "application/octet-stream")
 		if scope.undocumented[r.Pattern] {
 			listed[r.Pattern] = true
-			if documented || len(r.body.types) == 0 {
+			if documented || len(r.body.types) == 0 && !r.body.form && !r.body.text && !r.body.raw {
 				b.errs = append(b.errs, label+": remove it from the list of undocumented bodies")
 			}
 			continue
 		}
 		switch {
+		case undescribed:
+			b.errs = append(b.errs, label+": the handler reads a form, a text or a raw body the document does not describe")
 		case len(r.body.types) == 0 && !documented:
 		case len(r.body.types) == 0:
 			b.errs = append(b.errs, label+": the document describes a body the handler does not decode")
@@ -83,6 +88,18 @@ func jsonRequestSchema(op *yaml.Node) (*yaml.Node, bool) {
 		node = next
 	}
 	return node, true
+}
+
+func hasMedia(op *yaml.Node, media string) bool {
+	node := op
+	for _, key := range []string{"requestBody", "content", media} {
+		next, ok := mapLookup(node, key)
+		if !ok {
+			return false
+		}
+		node = next
+	}
+	return true
 }
 
 // writeRequestBody replaces the required flag and the JSON schema, and keeps the

@@ -5,16 +5,24 @@ import (
 	"go/ast"
 	"go/token"
 	"go/types"
+	"slices"
 	"sort"
 	"strings"
 )
 
 // bodyRead is what a handler reads of the request body: the types it decodes
-// JSON into, and what the generator could not follow.
+// JSON into, whether it reads a form, takes it as text or streams the bytes as
+// they come, and what the generator could not follow.
 type bodyRead struct {
 	types []types.Type
+	form  bool
+	text  bool
+	raw   bool
 	errs  []string
 }
+
+// rawBodyDirective on a function declares that it streams the body as it comes.
+const rawBodyDirective = "//webcontract:raw-body"
 
 // bodyWalker follows the request and its body from a handler to the calls that
 // decode it.
@@ -23,6 +31,9 @@ type bodyWalker struct {
 	found map[string]types.Type
 	errs  map[string]bool
 	stack map[funcKey]bool
+	form  bool
+	text  bool
+	raw   bool
 }
 
 // bodyScope is the state of one function body: the variables that hold the
@@ -33,35 +44,54 @@ type bodyScope struct {
 	tainted map[types.Object]bool
 	subst   map[types.Object][]types.Type
 	decoded map[types.Object]bool
+	raw     bool // the function declares rawBodyDirective
 }
 
 // readerFuncs return their first request-body argument in another form.
 var readerFuncs = map[string]bool{
 	"io.LimitReader": true, "io.NopCloser": true, "io.ReadAll": true, "bufio.NewReader": true,
 	"bytes.NewReader": true, "bytes.TrimSpace": true, "encoding/json.NewDecoder": true,
+	"net/http.MaxBytesReader": true,
+}
+
+// inspectFuncs look at bytes already read without decoding them.
+var inspectFuncs = map[string]bool{
+	"bytes.Equal": true, "bytes.HasPrefix": true, "bytes.Contains": true, "encoding/json.Valid": true,
+}
+
+// formMethods are the methods of a request that parse its body as a form.
+var formMethods = map[string]bool{
+	"FormFile": true, "FormValue": true, "PostFormValue": true,
+	"ParseForm": true, "ParseMultipartForm": true, "MultipartReader": true,
 }
 
 // requestBodyRead lists what the functions named by a registered handler
 // expression decode from the request body.
 func (f *routeFinder) requestBodyRead(p *Package, handler ast.Expr) bodyRead {
 	w := &bodyWalker{f: f, found: map[string]types.Type{}, errs: map[string]bool{}, stack: map[funcKey]bool{}}
+	walked := false
 	ast.Inspect(handler, func(n ast.Node) bool {
 		switch x := n.(type) {
 		case *ast.FuncLit:
+			walked = true
 			w.walk(newBodyScope(p), x.Body)
 			return false
 		case *ast.Ident:
 			if key, ok := funcKeyOf(p.Info.Uses[x]); ok {
 				if entry, ok := f.bodies[key]; ok && !w.stack[key] {
+					walked = true
 					w.stack[key] = true
-					w.walk(newBodyScope(entry.pkg), entry.decl.Body)
+					w.walk(w.scopeOf(entry), entry.decl.Body)
 					delete(w.stack, key)
 				}
 			}
 		}
 		return true
 	})
-	read := bodyRead{types: sortedTypeSlice(w.found)}
+	if !walked {
+		w.errs["the handler "+types.ExprString(handler)+" is not a function the generator can open"] = true
+	}
+	read := bodyRead{types: sortedTypeSlice(w.found), form: w.form, text: w.text, raw: w.raw}
 	for e := range w.errs {
 		read.errs = append(read.errs, e)
 	}
@@ -73,26 +103,55 @@ func newBodyScope(p *Package) *bodyScope {
 	return &bodyScope{pkg: p, tainted: map[types.Object]bool{}, decoded: map[types.Object]bool{}}
 }
 
+func (w *bodyWalker) scopeOf(entry funcBodyEntry) *bodyScope {
+	s := newBodyScope(entry.pkg)
+	if entry.decl.Doc != nil {
+		for _, c := range entry.decl.Doc.List {
+			s.raw = s.raw || c.Text == rawBodyDirective
+		}
+	}
+	w.raw = w.raw || s.raw
+	return s
+}
+
+// walk follows one function body. Every use of the request body or of the
+// request itself must be one the walker knows: anything else is a failure, so
+// that a body cannot be read out of its sight.
 func (w *bodyWalker) walk(s *bodyScope, body ast.Node) {
+	var parents []ast.Node
 	ast.Inspect(body, func(n ast.Node) bool {
+		if n == nil {
+			parents = parents[:len(parents)-1]
+			return true
+		}
 		switch x := n.(type) {
 		case *ast.AssignStmt:
-			w.taintAssigned(s, x)
+			w.taintAssigned(s, x.Lhs, x.Rhs)
+		case *ast.ValueSpec:
+			names := make([]ast.Expr, len(x.Names))
+			for i, name := range x.Names {
+				names[i] = name
+			}
+			w.taintAssigned(s, names, x.Values)
 		case *ast.CallExpr:
 			w.call(s, x)
 		}
+		if e, ok := n.(ast.Expr); ok {
+			w.use(s, e, parents)
+		}
+		parents = append(parents, n)
 		return true
 	})
 }
 
-func (w *bodyWalker) taintAssigned(s *bodyScope, a *ast.AssignStmt) {
-	for i, rhs := range a.Rhs {
+func (w *bodyWalker) taintAssigned(s *bodyScope, left, right []ast.Expr) {
+	for i, rhs := range right {
 		if !w.isBody(s, rhs) {
 			continue
 		}
-		lhs := a.Lhs
-		if len(a.Lhs) == len(a.Rhs) {
-			lhs = a.Lhs[i : i+1]
+		lhs := left
+		if len(left) == len(right) {
+			lhs = left[i : i+1]
 		}
 		for _, l := range lhs {
 			id, ok := l.(*ast.Ident)
@@ -120,7 +179,7 @@ func (w *bodyWalker) isBody(s *bodyScope, e ast.Expr) bool {
 	case *ast.SliceExpr:
 		return w.isBody(s, x.X)
 	case *ast.CallExpr:
-		if !readerFuncs[w.qualified(s, x)] && w.qualified(s, x) != "net/http.MaxBytesReader" {
+		if !readerFuncs[w.qualified(s, x)] {
 			return false
 		}
 		for _, arg := range x.Args {
@@ -130,6 +189,93 @@ func (w *bodyWalker) isBody(s *bodyScope, e ast.Expr) bool {
 		}
 	}
 	return false
+}
+
+// use checks where the body or the request goes: parents ends with the node
+// that holds e.
+func (w *bodyWalker) use(s *bodyScope, e ast.Expr, parents []ast.Node) {
+	if _, ok := e.(*ast.ParenExpr); ok || len(parents) == 0 {
+		return
+	}
+	body := w.isBody(s, e)
+	request := false
+	if !body {
+		tv := s.pkg.Info.Types[e]
+		request = tv.IsValue() && isRequest(tv.Type)
+	}
+	if !body && !request {
+		return
+	}
+	i := len(parents) - 1
+	for i > 0 {
+		if _, ok := parents[i].(*ast.ParenExpr); !ok {
+			break
+		}
+		i--
+	}
+	if s.raw || w.knownUse(s, e, parents[i], body) {
+		return
+	}
+	what := "the request"
+	if body {
+		what = "the request body"
+	}
+	w.fail(s, e.Pos(), what+" goes where the generator cannot follow it")
+}
+
+func (w *bodyWalker) knownUse(s *bodyScope, e ast.Expr, parent ast.Node, body bool) bool {
+	switch p := parent.(type) {
+	case *ast.SelectorExpr:
+		if !body {
+			w.form = w.form || formMethods[p.Sel.Name]
+			return true
+		}
+		return p.Sel.Name == "Close" || p.Sel.Name == "Decode"
+	case *ast.BinaryExpr:
+		return p.Op == token.EQL || p.Op == token.NEQ
+	case *ast.IndexExpr, *ast.SliceExpr, *ast.RangeStmt, *ast.ExprStmt:
+		return body
+	case *ast.AssignStmt:
+		return w.keptInVariables(s, p.Lhs, e)
+	case *ast.ValueSpec:
+		return true
+	case *ast.CallExpr:
+		return w.knownCall(s, p, body)
+	}
+	return false
+}
+
+// keptInVariables reports an assignment that writes e itself, or whose targets
+// are plain variables or the request body.
+func (w *bodyWalker) keptInVariables(s *bodyScope, left []ast.Expr, e ast.Expr) bool {
+	if slices.Contains(left, e) {
+		return true
+	}
+	return !slices.ContainsFunc(left, func(l ast.Expr) bool {
+		_, plain := l.(*ast.Ident)
+		return !plain && !w.isBody(s, l)
+	})
+}
+
+// knownCall reports a call that may receive the body or the request.
+func (w *bodyWalker) knownCall(s *bodyScope, call *ast.CallExpr, body bool) bool {
+	if tv := s.pkg.Info.Types[call.Fun]; tv.IsType() {
+		text := body && tv.Type.String() == "string"
+		w.text = w.text || text
+		return text
+	}
+	callee := w.f.object(s.pkg, call.Fun)
+	if len(w.f.targets(callee)) > 0 {
+		return true
+	}
+	if builtin, ok := callee.(*types.Builtin); ok {
+		return builtin.Name() == "len" || builtin.Name() == "cap"
+	}
+	name := w.qualified(s, call)
+	if !body {
+		return strings.HasPrefix(name, "net/http.")
+	}
+	return readerFuncs[name] || inspectFuncs[name] || name == "encoding/json.Unmarshal"
 }
 
 func isRequest(t types.Type) bool {
@@ -149,30 +295,45 @@ func (w *bodyWalker) call(s *bodyScope, call *ast.CallExpr) {
 	if w.decode(s, call) {
 		return
 	}
-	name := w.qualified(s, call)
-	if readerFuncs[name] || name == "net/http.MaxBytesReader" {
-		return
+	for _, t := range w.f.targets(w.f.object(s.pkg, call.Fun)) {
+		w.follow(s, t.entry, t.fn, call)
 	}
-	if sel, ok := call.Fun.(*ast.SelectorExpr); ok && w.isBody(s, sel.X) && sel.Sel.Name != "Close" && sel.Sel.Name != "Decode" {
-		w.fail(s, call.Pos(), "the request body is read by "+types.ExprString(call.Fun))
-		return
-	}
-	callee := w.f.object(s.pkg, call.Fun)
-	key, ok := funcKeyOf(callee)
-	entry, known := w.f.bodies[key]
-	if ok && known {
-		w.follow(s, entry, callee, call)
-		return
-	}
-	switch callee.(type) {
-	case *types.Func, *types.Var:
-	default:
-		return // a conversion or a builtin such as len
-	}
-	for _, arg := range call.Args {
-		if w.isBody(s, arg) {
-			w.fail(s, call.Pos(), "the request body is passed to "+types.ExprString(call.Fun)+", which the generator cannot follow")
+}
+
+type callTarget struct {
+	fn    types.Object
+	entry funcBodyEntry
+}
+
+// targets lists the functions a call can reach: the callee itself, or every
+// function the loaded packages store in the field being called.
+func (f *routeFinder) targets(callee types.Object) []callTarget {
+	if key, ok := funcKeyOf(callee); ok {
+		if entry, known := f.bodies[key]; known {
+			return []callTarget{{callee, entry}}
 		}
+		return nil
+	}
+	var out []callTarget
+	for _, bound := range f.fieldFuncs[callee] {
+		if bound != callee {
+			out = append(out, f.targets(bound)...)
+		}
+	}
+	return out
+}
+
+// bindField records a function stored in a struct field.
+func (f *routeFinder) bindField(p *Package, field, value ast.Expr) {
+	obj, ok := f.object(p, field).(*types.Var)
+	if !ok || !obj.IsField() {
+		return
+	}
+	if _, isFunc := obj.Type().Underlying().(*types.Signature); !isFunc {
+		return
+	}
+	if bound := f.object(p, value); bound != nil {
+		f.fieldFuncs[obj] = append(f.fieldFuncs[obj], bound)
 	}
 }
 
@@ -213,18 +374,20 @@ func (w *bodyWalker) decode(s *bodyScope, call *ast.CallExpr) bool {
 func (w *bodyWalker) follow(s *bodyScope, entry funcBodyEntry, callee types.Object, call *ast.CallExpr) {
 	key, _ := funcKeyOf(callee)
 	params := calleeParamObjects(entry.pkg, entry.decl)
-	next := newBodyScope(entry.pkg)
+	tainted := map[types.Object]bool{}
 	receives := false
 	for i, arg := range call.Args {
 		body := w.isBody(s, arg)
 		receives = receives || body || isRequest(s.pkg.Info.Types[arg].Type)
 		if body && i < len(params) && params[i] != nil {
-			next.tainted[params[i]] = true
+			tainted[params[i]] = true
 		}
 	}
 	if !receives || w.stack[key] {
 		return
 	}
+	next := w.scopeOf(entry)
+	next.tainted = tainted
 	next.subst = w.f.calleeSubst(s.pkg, entry.pkg, entry.decl, callee, call, s.subst)
 	w.stack[key] = true
 	w.walk(next, entry.decl.Body)
