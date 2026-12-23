@@ -268,6 +268,7 @@ export interface Apiv3AutoAnswerCorrectionFacts {
   decisions: Apiv3AutoAnswerCitingDecision[] | null;
   launched_sessions: number;
   nobody_will_read: boolean;
+  has_project: boolean;
   received: boolean;
   request_id: number;
   status: Apiv3AutoAnswerStatus;
@@ -1725,6 +1726,37 @@ export interface Apiv3JoinThreadResponse {
   participant: Apiv3Participant;
 }
 
+/** Go: odea/shared/apiv3.LaunchConsent */
+export interface Apiv3LaunchConsent {
+  kind: Apiv3LaunchConsentKind;
+  state: Apiv3LaunchConsentState;
+}
+
+/** Go: odea/shared/apiv3.LaunchConsentCard */
+export interface Apiv3LaunchConsentCard {
+  machine_id: number;
+  machine: string;
+  tool: string;
+  kind: Apiv3LaunchConsentKind;
+  request?: Apiv3LaunchConsentRequest;
+}
+
+/** Go: odea/shared/apiv3.LaunchConsentKind */
+export type Apiv3LaunchConsentKind = 'unprompted_actions';
+
+/** Go: odea/shared/apiv3.LaunchConsentRequest */
+export interface Apiv3LaunchConsentRequest {
+  action_id: number;
+  state: Apiv3LaunchConsentRequestState;
+  reason?: string;
+}
+
+/** Go: odea/shared/apiv3.LaunchConsentRequestState */
+export type Apiv3LaunchConsentRequestState = 'failed' | 'pending';
+
+/** Go: odea/shared/apiv3.LaunchConsentState */
+export type Apiv3LaunchConsentState = 'given' | 'required';
+
 /** Go: odea/shared/apiv3.LaunchMissing */
 export interface Apiv3LaunchMissing {
   code: Apiv3LaunchMissingReason;
@@ -1732,7 +1764,7 @@ export interface Apiv3LaunchMissing {
 }
 
 /** Go: odea/shared/apiv3.LaunchMissingReason */
-export type Apiv3LaunchMissingReason = 'isolation_unsupported' | 'model_not_offered' | 'no_accepted_tool' | 'no_agent' | 'offline' | 'project_absent' | 'project_not_approved' | 'project_tools_excluded' | 'refused' | 'tool_not_offered';
+export type Apiv3LaunchMissingReason = 'isolation_unsupported' | 'model_not_offered' | 'no_accepted_tool' | 'no_agent' | 'offline' | 'project_absent' | 'project_not_approved' | 'project_tools_excluded' | 'refused' | 'tool_consent_required' | 'tool_not_offered';
 
 /** Go: odea/shared/apiv3.LaunchModelSource */
 export type Apiv3LaunchModelSource = 'arbitration' | 'odea' | 'requested' | 'tool';
@@ -1852,6 +1884,8 @@ export interface Apiv3MachineInstallation {
   level: number;
   deprecated: boolean;
   mcp?: Apiv3InstallationMCP;
+  launch_consent?: Apiv3LaunchConsent;
+  consent_request?: Apiv3LaunchConsentRequest;
 }
 
 /** Go: odea/shared/apiv3.MachineInventory */
@@ -1930,6 +1964,7 @@ export interface Apiv3MachineOverview {
   owner?: string;
   launches_elsewhere?: boolean;
   unread?: Apiv3UnreadPart[];
+  scopes?: Apiv3MachineScopes;
   load?: Apiv3MachineLoad;
 }
 
@@ -1945,6 +1980,12 @@ export interface Apiv3MachineRepository {
   declared: boolean;
   ignored: boolean;
   missing: boolean;
+}
+
+/** Go: odea/shared/apiv3.MachineScopes */
+export interface Apiv3MachineScopes {
+  state: Apiv3ScopesState;
+  items: Apiv3OwnerlessScope[] | null;
 }
 
 /** Go: odea/shared/apiv3.MachineSessionItem */
@@ -2401,6 +2442,16 @@ export interface Apiv3OverviewToolAccount {
   attached: Apiv3OverviewAlias[] | null;
   quotas: Apiv3OverviewQuota[] | null;
   declaration: Record<string, Untyped> | null;
+}
+
+/** Go: odea/shared/apiv3.OwnerlessScope */
+export interface Apiv3OwnerlessScope {
+  name: string;
+  kind: Apiv3ScopeKind;
+  started_at?: string;
+  memory_bytes?: number;
+  processes: number;
+  main_process: string;
 }
 
 /** Go: odea/shared/apiv3.Participant */
@@ -3082,6 +3133,12 @@ export interface Apiv3RotationResponse {
   next_at: string;
   token?: string;
 }
+
+/** Go: odea/shared/apiv3.ScopeKind */
+export type Apiv3ScopeKind = 'leftover' | 'shared';
+
+/** Go: odea/shared/apiv3.ScopesState */
+export type Apiv3ScopesState = 'not_applicable' | 'ok' | 'unreadable';
 
 /** Go: odea/shared/apiv3.SendBreadcrumbResponse */
 export interface Apiv3SendBreadcrumbResponse {
@@ -4540,6 +4597,7 @@ export interface AuthAdminConsoleSystemJSON {
   active_sessions: number;
   active_machines: number;
   pending_enrollments: number;
+  unknown_migrations?: string[];
 }
 
 /** Go: odea/server/internal/adapters/httpapi/auth.adminConsoleUserJSON */
@@ -5144,6 +5202,7 @@ export interface ContentGuestMessageResponse {
   document: ContentGuestMessageDocumentJSON | null;
   id: number;
   kind: DomainGuestMessageAuthorKind;
+  mine: boolean;
   type: Apiv3MessageKind;
 }
 
@@ -5884,7 +5943,7 @@ export interface DomainJoinedEvent {
 }
 
 /** Go: odea/server/internal/domain.LaunchBlockerReason */
-export type DomainLaunchBlockerReason = 'connected_no_accepted_tool' | 'connected_no_agent';
+export type DomainLaunchBlockerReason = 'connected_consent_required' | 'connected_no_accepted_tool' | 'connected_no_agent';
 
 /** Go: odea/server/internal/domain.LaunchDoneEvent */
 export interface DomainLaunchDoneEvent {
@@ -8570,6 +8629,8 @@ export interface UiForYouExcerpt {
   excerpt: string;
   external?: boolean;
   public_name_source?: string;
+  automatic?: boolean;
+  request_id?: number;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.ForYouFactorChangeJSON */
@@ -8676,6 +8737,7 @@ export interface UiForYouPayloadJSON {
   gateway_proposals: UiForYouGatewayProposalJSON[] | null;
   guide: DomainNewcomerGuide | null;
   join_requests: UiForYouJoinRequestJSON[] | null;
+  launch_consents: Apiv3LaunchConsentCard[] | null;
   new_logins: UiForYouLoginJSON[] | null;
   pending_agent_invites: UiForYouAgentInviteJSON[] | null;
   permissions: (PermissionRequestCard | PermissionWaitCard)[] | null;
@@ -10691,6 +10753,7 @@ export interface Routes {
   'POST /api/v3/ui/machines/choices': UiMachineChoiceJSON;
   'POST /api/v3/ui/machines/choices/remove': UiMachineChoiceRemovedJSON;
   'POST /api/v3/ui/machines/projects/dismiss': UiMachineProjectDismissedJSON;
+  'POST /api/v3/ui/machines/{id}/consent': Apiv3LaunchConsentRequest;
   'POST /api/v3/ui/message': MessagingUiPostMessageResponse;
   'POST /api/v3/ui/organizations': UiOrgCreatedJSON;
   'POST /api/v3/ui/organizations/{org_id}/accounts/{login}/disable': UiOrgAccountStateJSON;

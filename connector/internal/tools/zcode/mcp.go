@@ -5,8 +5,8 @@ package zcode
 //     servers starts without them, and its first turn says which ones (GH #193).
 //   - ZCode also merges global user MCP configs (`~/.zcode/cli/config.json`
 //     under `mcp.servers`, and `~/.agents/mcp.json` under `mcpServers`). Any
-//     active global server outside `allowed_global_mcps` causes a deterministic
-//     refusal naming the server and file.
+//     active global server outside `allowed_global_mcps` causes a
+//     refusal naming the server and the file; a resume waits instead.
 
 import (
 	"fmt"

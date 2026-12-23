@@ -19,9 +19,12 @@ import { actorName, readableName } from './events-shared-pure.js';
 /**
  * The deposit of a document, the opening of a deck, adding files, archiving, deletion
  * ("domain/events.py::_document").
+ * @param {import('./events-shared-pure.js').EventPayload} d
+ * @returns {string}
  */
 export function documentText(d) {
   const who = readableName(actorName(d));
+  /** @param {string} key */
   const said = (key) => tp(key, { qui: who, titre: d.title });
   if (d.action === 'ready') return said('ev.ready_doc');
   if (d.action === 'attach') {
@@ -51,6 +54,9 @@ export function documentText(d) {
  * The action of a decision on a block: the wording that says the status. The default choices
  * have their verb, their feminine variants too (keys come from the set label: "Retenue" →
  * `retenue`), and a free choice reads "has decided" (its label is shown next to it). Pure.
+ * @param {string | undefined} status
+ * @param {string | null | undefined} label
+ * @returns {string | null}
  */
 function localizeBlockStatusLabel(status, label) {
   if (!label) return null;
@@ -67,6 +73,10 @@ function localizeBlockStatusLabel(status, label) {
   return label;
 }
 
+/**
+ * @param {string | undefined} status
+ * @returns {{avant: string, apres: string}}
+ */
 function statusVerb(status) {
   switch (status) {
     case 'kept': return { avant: tp('ev.v_kept'), apres: '' };

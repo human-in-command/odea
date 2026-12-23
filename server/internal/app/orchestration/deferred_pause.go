@@ -41,18 +41,26 @@ func sameID(a, b *int64) bool {
 	return a == b || (a != nil && b != nil && *a == *b)
 }
 
+// successLog is what succeeded for an owner while an entry was pending.
+type successLog struct {
+	ownerUserID int64
+	successes   []pauseSuccess
+	// overtaken: more successes than kept, so the entry is no longer safe to apply.
+	overtaken bool
+}
+
 // pendingPause is a pause not yet written. accountID is 0 while the account
 // could not be read.
 type pendingPause struct {
-	ownerUserID, machineID int64
-	accountID              int64
-	act                    domain.Action
-	reason                 string
-	minUntil               *time.Time
-	successes              []pauseSuccess
-	// overtaken: more successes than kept, so the pause is no longer safe to write.
-	overtaken bool
+	successLog
+	machineID int64
+	accountID int64
+	act       domain.Action
+	reason    string
+	minUntil  *time.Time
 }
+
+const tooManySuccesses = "too many successes since the failure to tell whether this account had one"
 
 func accountPauseKey(accountID int64) string { return fmt.Sprintf("pause:account:%d", accountID) }
 
@@ -64,14 +72,14 @@ func (s *Service) deferPause(key string, pause pendingPause, failedAt time.Time,
 	s.deferRetry(key, deferredEntry{failedAt: failedAt.UTC(), pause: &pause})
 }
 
-// noteFreeAccountSuccess records a success on every pending pause; the retry
-// tells which account it was, once that can be read.
+// noteFreeAccountSuccess records a success on every pending pause and report;
+// the retry tells which account it was, once that can be read.
 func (s *Service) noteFreeAccountSuccess(success pauseSuccess) {
 	l := &s.deferred
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	for _, entry := range l.entries {
-		p := entry.pause
+		p := entry.successLog()
 		if p == nil || p.ownerUserID != success.ownerUserID || slices.ContainsFunc(p.successes, success.sameAs) {
 			continue
 		}
@@ -83,8 +91,8 @@ func (s *Service) noteFreeAccountSuccess(success pauseSuccess) {
 	}
 }
 
-// successesOf copies what was recorded on a pending pause.
-func (l *deferredList) successesOf(p *pendingPause) ([]pauseSuccess, bool) {
+// successesOf copies what was recorded on a pending entry.
+func (l *deferredList) successesOf(p *successLog) ([]pauseSuccess, bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return slices.Clone(p.successes), p.overtaken
@@ -105,11 +113,11 @@ func (s *Service) retryPause(ctx context.Context, key string, entry *deferredEnt
 	if prev := domain.ReadAccountBackoff(acc.Capabilities); prev != nil && prev.At.After(entry.failedAt) {
 		return nil
 	}
-	successes, overtaken := s.deferred.successesOf(p)
+	successes, overtaken := s.deferred.successesOf(&p.successLog)
 	if overtaken {
 		s.deferredLogger().Warn("retry given up",
 			slog.String("retry", key),
-			slog.String("error", "too many successes since the failure to tell whether this account had one"),
+			slog.String("error", tooManySuccesses),
 		)
 		return nil
 	}
@@ -141,11 +149,11 @@ func (s *Service) accountSucceeded(ctx context.Context, successes []pauseSuccess
 			}
 			act = &found
 		}
-		acc, ok, err := s.resolveActionFreeAccount(ctx, success.ownerUserID, success.machineID, *act)
+		acc, _, err := s.resolveActionFreeAccount(ctx, success.ownerUserID, success.machineID, *act)
 		if err != nil {
 			return false, err
 		}
-		if ok && acc.ID == accountID {
+		if acc.ID == accountID {
 			return true, nil
 		}
 	}

@@ -29,7 +29,7 @@ export function mcpLine(facts) {
 }
 
 /**
- * @param {number} machineId
+ * @param {string | number} machineId
  * @param {import('./machines-mcp-pure.js').GlobalMCPRow} row
  * @param {boolean} editable
  * @param {() => Promise<unknown>} reload
@@ -112,7 +112,7 @@ function allowlistRow(machineId, row, editable, reload) {
 
 /**
  * The global MCP allowlist of a machine, null when there is nothing to show.
- * @param {{id: number, mine?: boolean, host?: (import('./machines-mcp-pure.js').RawAllowlistHost
+ * @param {{id: string | number, mine?: boolean, host?: (import('./machines-mcp-pure.js').RawAllowlistHost
  *   & {connector?: unknown}) | null}} machine
  * @param {() => Promise<unknown>} reload
  * @returns {HTMLElement|null}

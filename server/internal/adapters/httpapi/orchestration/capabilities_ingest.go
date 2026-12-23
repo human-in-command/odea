@@ -145,6 +145,7 @@ type machineDeclarationCaps struct {
 	MissingKinds           map[string]string          `json:"missing_kinds,omitempty"`
 	Present                json.RawMessage            `json:"present,omitempty"`
 	Roots                  []json.RawMessage          `json:"roots,omitempty"`
+	Scopes                 *apiv3.MachineScopes       `json:"scopes,omitempty"`
 }
 
 func mergeMachineDeclarationCaps(caps *machineDeclarationCaps, machine map[string]json.RawMessage) {
@@ -161,6 +162,22 @@ func mergeMachineDeclarationCaps(caps *machineDeclarationCaps, machine map[strin
 	if mk := normalizeMissingKindsRawMessage(machine["missing_kinds"]); len(mk) > 0 {
 		caps.MissingKinds = mk
 	}
+}
+
+// withParallelAccounts keeps the connector's declaration of parallel accounts
+// as sent; nil (a connector that does not send it yet) adds nothing.
+func withParallelAccounts(caps map[string]json.RawMessage, parallel *bool) (map[string]json.RawMessage, error) {
+	if parallel == nil {
+		return caps, nil
+	}
+	out := maps.Clone(caps)
+	if out == nil {
+		out = make(map[string]json.RawMessage, 1)
+	}
+	if err := marshalCapField(out, "parallel_accounts", *parallel); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 // withInstallationMCP stores the installation's MCP declaration under

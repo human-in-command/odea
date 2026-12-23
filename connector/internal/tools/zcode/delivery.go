@@ -222,7 +222,7 @@ func (l *zcodeDelivery) Pulse() (bool, string, bool) {
 		// replays the messages.
 		l.tool.lmu.Lock()
 		abandonedOne, pattern, end, holding := lc.Abandoned, lc.AbandonReason, lc.Terminated, lc.Hold
-		next, trials := lc.nextTry, lc.resumeAttempts
+		next, trials, refused := lc.nextTry, lc.resumeAttempts, lc.refusal != ""
 		firstFrozen := lc.FirstInFlight && !lc.followedFirst
 		folder := lc.Folder
 		l.tool.lmu.Unlock()
@@ -242,6 +242,9 @@ func (l *zcodeDelivery) Pulse() (bool, string, bool) {
 		if firstFrozen {
 			return true, "first turn unwatched (connector restarted): resumed on next wake-up, " +
 				"welcome instruction redeposited if its engine died", false
+		}
+		if refused {
+			return true, "conversation waiting: global MCP audit refuses the resume", false
 		}
 		if d := time.Until(next); d > 0 {
 			return true, fmt.Sprintf("conversation without live engine: resuming in %s (attempt %d/%d)",

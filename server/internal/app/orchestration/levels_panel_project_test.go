@@ -69,7 +69,7 @@ func launchOf(t *testing.T, svc *Service, repo *lot1aOrchRepo, rank int, marks d
 		installations: repo.installations, available: repo.installations,
 		unsuspended: repo.installations, ownerAccounts: repo.toolAccounts,
 	}
-	_, sel, err := svc.launchArbitrateUnsetToolModel(context.Background(), LaunchSessionInput{}, launchRefusalContext{},
+	_, sel, err := svc.launchArbitrateUnsetToolModel(context.Background(), domain.ActorOperator, LaunchSessionInput{}, launchRefusalContext{},
 		"devbox", 1, marks, snap, usable, rank, launchSelection{}, nil)
 	if err != nil {
 		if asRefusal(err) == nil {

@@ -487,7 +487,7 @@ function mountWorkLayer(docId) {
         const m = wordsOf(d);
         if (d.title) layer.titreDoc.textContent = d.title;
         layer.racine.setAttribute('aria-label', tp('de.kind_of_thread', { nom: m.Nom }));
-        // Single progress counter lives in the bottom review bar; keep header minimal.
+        // Single progress counter lives in the answer of the deck screen; keep header minimal.
         const np = documentProposals(d);
         clear(layer.fin).append(...[
           np ? h('span', { class: 'doc-sign prop', text: proposalsLabel(np), title: tp('de.props_tip') }) : null]

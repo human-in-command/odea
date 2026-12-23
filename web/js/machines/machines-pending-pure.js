@@ -15,10 +15,16 @@
  * @typedef {object} PendingDecisionItem
  * @property {string} id
  * @property {string} kind
- * @property {number|null} [machineId]
- * @property {string} machine
- * @property {string} label
+ * @property {string | number | null} [machineId]
+ * @property {string | undefined} machine
+ * @property {string | undefined} label
  * @property {boolean} [enabled]
+ * @property {string} [key]
+ * @property {string | null} [detail]
+ * @property {string | null} [at]
+ * @property {string | null} [reason]
+ * @property {string[]} [tools]
+ * @property {string | null} [root]
  * @property {import('../../../tests/front/types/api.js').MachineChoiceBody|null} [body]
  */
 
@@ -39,7 +45,7 @@
  * @typedef {object} PendingViewState
  * @property {boolean} showAll
  * @property {boolean} showAllGroups
- * @property {Set.<string>} expandedGroups
+ * @property {Set.<string> | string[]} expandedGroups the folded-open groups: a set, or (older state) a list
  */
 
 /**
@@ -47,7 +53,7 @@
  * @typedef {object} BulkApprovalResult
  * @property {PendingDecisionItem} item
  * @property {boolean} ok
- * @property {Error|null} [error]
+ * @property {unknown} [error]
  */
 
 import { PENDING_KINDS } from './machines-view-pure.js';
@@ -67,7 +73,9 @@ const SAFE_BULK_KINDS = ['tool', 'root', 'repository'];
 /** Display order for per-kind header breakdown counters. */
 const PENDING_SUMMARY_KINDS = ['enrollment', 'tool', 'root', 'repository'];
 
+/** @param {unknown} a @param {unknown} b @returns {number} */
 const byText = (a, b) => String(a).localeCompare(String(b), 'fr', { sensitivity: 'base' });
+/** @param {string} k @returns {number} */
 const kindRank = (k) => {
   const i = PENDING_KINDS.indexOf(k);
   return i < 0 ? PENDING_KINDS.length : i;
@@ -78,7 +86,7 @@ const kindRank = (k) => {
  * strictly a non-enrollment inventory item with an active connector (`enabled: true`)
  * and a valid choices payload (`body`).
  */
-/** @param {PendingDecisionItem|null|undefined} item @returns {boolean} */
+/** @param {PendingDecisionItem|null|undefined} item @returns {item is PendingDecisionItem & {machineId: number}} */
 export function isSafeBulkItem(item) {
   return !!item
     && typeof item === 'object'
@@ -95,7 +103,7 @@ export function isSafeBulkItem(item) {
  */
 /**
  * @param {PendingDecisionItem|null|undefined} item
- * @returns {{machine_id: number, state: string, kind: string, key: string}|null}
+ * @returns {{machine_id: number, state: string, kind?: string, key?: string}|null}
  */
 export function bulkApprovePayload(item) {
   if (!isSafeBulkItem(item)) return null;
@@ -182,6 +190,7 @@ export function reconcilePendingView(
   groups,
   { maxGroups = PENDING_GROUPS_VISIBLE, maxPerGroup = PENDING_ITEMS_PER_GROUP } = {},
 ) {
+  /** @type {{showAll?: boolean, showAllGroups?: boolean, expandedGroups?: Set<string> | string[]}} */
   const p = prev && typeof prev === 'object' ? prev : {};
   const list = groups || [];
   const foldableKeys = new Set(list.filter((g) => g.items.length > maxPerGroup).map((g) => g.key));
@@ -201,12 +210,13 @@ export function reconcilePendingView(
  */
 /**
  * @param {PendingGroup[]|null} groups
- * @param {PendingViewState|null} [state]
+ * @param {PendingViewState} [state]
  * @param {{maxGroups?: number, maxPerGroup?: number}} [opts]
  * @returns {{visibleGroups: Array.<PendingGroup & {canFold: boolean, expanded: boolean, visibleItems: PendingDecisionItem[], hiddenItemsCount: number}>, hiddenGroupsCount: number, hiddenGroupsItemsCount: number, anyFoldable: boolean, hasHiddenAnything: boolean, isFullyExpanded: boolean}}
  */
 export function slicePendingGroups(
   groups,
+  // A view never set: each field is read on its own, an absent one meaning its default.
   state = /** @type {PendingViewState} */ ({}),
   { maxGroups = PENDING_GROUPS_VISIBLE, maxPerGroup = PENDING_ITEMS_PER_GROUP } = {},
 ) {
@@ -245,11 +255,11 @@ export function slicePendingGroups(
 
 /**
  * Summarizes the outcomes of a sequential per-group bulk approval run.
- * `results`: `Array<{ item, ok: boolean, error?: Error | null }>`.
+ * `results`: `Array<{ item, ok: boolean, error?: unknown }>`.
  */
 /**
  * @param {BulkApprovalResult[]|null} results
- * @returns {{total: number, succeeded: number, failed: Array.<{item: PendingDecisionItem, error: Error|null}>, firstError: Error|null}}
+ * @returns {{total: number, succeeded: number, failed: Array.<{item: PendingDecisionItem, error: unknown}>, firstError: unknown}}
  */
 export function summarizeBulkResult(results) {
   const list = results || [];

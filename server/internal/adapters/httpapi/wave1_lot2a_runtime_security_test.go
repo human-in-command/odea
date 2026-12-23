@@ -214,9 +214,9 @@ func TestWave1Lot2A_RuntimeSecurity_PG17(t *testing.T) {
 		http:    &http.Client{Timeout: 15 * time.Second},
 	}
 
-	// Setup primary owner (owner_a, platform admin).
+	// Setup primary owner (owner-a, platform admin).
 	setupReq, _ := http.NewRequest(http.MethodPost, srv.URL+"/api/v3/ui/setup", bytes.NewReader([]byte(`{
-		"login": "owner_a",
+		"login": "owner-a",
 		"email": "owner_a@example.test",
 		"display_name": "Owner A",
 		"organization_name": "Sec Org",
@@ -268,7 +268,7 @@ func TestWave1Lot2A_RuntimeSecurity_PG17(t *testing.T) {
 		"X-Odea-Interface": "1",
 	}
 
-	// Enroll machine host-a for owner_a and machine host-b for owner_b.
+	// Enroll machine host-a for owner-a and machine host-b for owner_b.
 	enrollMachine := func(machineName, account string) (string, int64) {
 		enr := client.mustJSON(http.MethodPost, "/api/v3/enroll", nil, map[string]any{
 			"machine": machineName,
@@ -289,7 +289,7 @@ func TestWave1Lot2A_RuntimeSecurity_PG17(t *testing.T) {
 		return tok, machID
 	}
 
-	tokA, machAID := enrollMachine("host-a", "owner_a")
+	tokA, machAID := enrollMachine("host-a", "owner-a")
 	machB, err := machRepo.CreateMachine(ctx, domain.Machine{
 		OwnerUserID: userB.ID,
 		Name:        "host-b",

@@ -12,8 +12,10 @@ import (
 
 var _ uiports.UIThreadContextRepository = (*UIRepo)(nil)
 
-func (r *UIRepo) ListThreadSessionProjectRows(ctx context.Context, threadIDs []int64) ([]uiports.ThreadSessionProjectRow, error) {
-	rows, err := r.q(ctx).Query(ctx, `
+// ThreadSessionProjectRowsSQL returns, for the given threads, each session that takes
+// part, wrote a message or created the thread, with its project fields. Its read of
+// messages is served by ix_messages_thread_authors alone (000085).
+const ThreadSessionProjectRowsSQL = `
 		WITH src AS (
 		    SELECT tp.thread_id AS tid, tp.session_id AS sid, (s.ended_at IS NULL) AS is_current
 		    FROM thread_participants tp
@@ -33,11 +35,14 @@ func (r *UIRepo) ListThreadSessionProjectRows(ctx context.Context, threadIDs []i
 		    FROM src
 		    GROUP BY tid, sid
 		)
-		SELECT dedup.tid, dedup.is_current, spa.agent_type = 'human', `+sessionProjectColumnsSQL+`
+		SELECT dedup.tid, dedup.is_current, spa.agent_type = 'human', ` + sessionProjectColumnsSQL + `
 		FROM dedup
 		JOIN sessions s ON s.id = dedup.sid
-		`+sessionProjectJoinsSQL+`
-	`, threadIDs)
+		` + sessionProjectJoinsSQL + `
+	`
+
+func (r *UIRepo) ListThreadSessionProjectRows(ctx context.Context, threadIDs []int64) ([]uiports.ThreadSessionProjectRow, error) {
+	rows, err := r.q(ctx).Query(ctx, ThreadSessionProjectRowsSQL, threadIDs)
 	if err != nil {
 		return nil, fmt.Errorf("list thread session project rows: %w", err)
 	}
@@ -108,8 +113,10 @@ func (r *UIRepo) UserSpaceExists(ctx context.Context, userID int64, key string) 
 }
 
 // ListOverviewSessionExtras reads, in one query, what the overview needs of sessions beyond
-// their row: project fields, machine owner and spawn action parameters (#1435). Within a
-// request that carries reqcache.WithSessionExtras, a session already read is not read again.
+// their row: project fields, machine owner and the launch level keys of the spawn action
+// parameters (#1435). The rest of the parameters, the launch brief included, is left in the
+// database: it is large and nothing here reads it. Within a request that carries
+// reqcache.WithSessionExtras, a session already read is not read again.
 func (r *UIRepo) ListOverviewSessionExtras(ctx context.Context, sessionIDs []int64) ([]uiports.OverviewSessionExtraRow, error) {
 	cache := reqcache.SessionExtrasFrom(ctx)
 	var out []uiports.OverviewSessionExtraRow
@@ -129,7 +136,9 @@ func (r *UIRepo) ListOverviewSessionExtras(ctx context.Context, sessionIDs []int
 		return out, nil
 	}
 	rows, err := r.q(ctx).Query(ctx, `
-		SELECT s.id, act.parameters, `+sessionProjectColumnsSQL+`
+		SELECT s.id,
+		       jsonb_build_object('level', act.parameters->'level', 'rank', act.parameters->'rank'),
+		       `+sessionProjectColumnsSQL+`
 		FROM sessions s
 		`+sessionProjectJoinsSQL+`
 		LEFT JOIN actions act ON act.id = s.spawn_action_id

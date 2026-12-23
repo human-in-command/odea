@@ -1,0 +1,209 @@
+[
+  {},
+  {
+    "backoff": {
+      "n": 0,
+      "until": "2026-12-20T12:00:00Z"
+    }
+  },
+  {
+    "backoff": {
+      "at": "2026-12-20T12:00:00Z",
+      "n": 3,
+      "reason": "usage limit",
+      "stated": true,
+      "until": "2026-12-20T13:00:00Z"
+    }
+  },
+  {},
+  {
+    "backoff": {
+      "n": 0,
+      "until": "2026-12-20T12:00:00Z"
+    }
+  },
+  {
+    "backoff": {
+      "at": "2026-12-20T12:00:00Z",
+      "n": 3,
+      "reason": "usage limit",
+      "stated": true,
+      "until": "2026-12-20T13:00:00Z"
+    }
+  },
+  {},
+  {
+    "backoff": {
+      "n": 0,
+      "until": "2026-12-20T12:00:00Z"
+    }
+  },
+  {
+    "backoff": {
+      "at": "2026-12-20T12:00:00Z",
+      "n": 3,
+      "reason": "usage limit",
+      "stated": true,
+      "until": "2026-12-20T13:00:00Z"
+    }
+  },
+  {
+    "keep": {
+      "a": [
+        1.5,
+        "\u003cx\u003e"
+      ],
+      "z": 1
+    },
+    "trial": null
+  },
+  {
+    "backoff": {
+      "n": 0,
+      "until": "2026-12-20T12:00:00Z"
+    },
+    "keep": {
+      "a": [
+        1.5,
+        "\u003cx\u003e"
+      ],
+      "z": 1
+    },
+    "trial": null
+  },
+  {
+    "backoff": {
+      "at": "2026-12-20T12:00:00Z",
+      "n": 3,
+      "reason": "usage limit",
+      "stated": true,
+      "until": "2026-12-20T13:00:00Z"
+    },
+    "keep": {
+      "a": [
+        1.5,
+        "\u003cx\u003e"
+      ],
+      "z": 1
+    },
+    "trial": null
+  },
+  {
+    "contract": "old",
+    "machines": {
+      "devbox": {
+        "error": "was",
+        "error_code": "rate_limited",
+        "extra": 1
+      },
+      "other": "kept as is"
+    },
+    "missing": {
+      "b": "why"
+    },
+    "missing_codes": {
+      "b": "unmeasured"
+    },
+    "plan": "free",
+    "present": {
+      "a": {}
+    },
+    "provider_label": "P",
+    "read_backoff": {
+      "n": 1
+    },
+    "trial": null
+  },
+  {
+    "backoff": {
+      "n": 0,
+      "until": "2026-12-20T12:00:00Z"
+    },
+    "contract": "old",
+    "machines": {
+      "devbox": {
+        "error": "was",
+        "error_code": "rate_limited",
+        "extra": 1
+      },
+      "other": "kept as is"
+    },
+    "missing": {
+      "b": "why"
+    },
+    "missing_codes": {
+      "b": "unmeasured"
+    },
+    "plan": "free",
+    "present": {
+      "a": {}
+    },
+    "provider_label": "P",
+    "read_backoff": {
+      "n": 1
+    },
+    "trial": null
+  },
+  {
+    "backoff": {
+      "at": "2026-12-20T12:00:00Z",
+      "n": 3,
+      "reason": "usage limit",
+      "stated": true,
+      "until": "2026-12-20T13:00:00Z"
+    },
+    "contract": "old",
+    "machines": {
+      "devbox": {
+        "error": "was",
+        "error_code": "rate_limited",
+        "extra": 1
+      },
+      "other": "kept as is"
+    },
+    "missing": {
+      "b": "why"
+    },
+    "missing_codes": {
+      "b": "unmeasured"
+    },
+    "plan": "free",
+    "present": {
+      "a": {}
+    },
+    "provider_label": "P",
+    "read_backoff": {
+      "n": 1
+    },
+    "trial": null
+  },
+  {
+    "contract": {
+      "v": 1
+    },
+    "machines": "none"
+  },
+  {
+    "backoff": {
+      "n": 0,
+      "until": "2026-12-20T12:00:00Z"
+    },
+    "contract": {
+      "v": 1
+    },
+    "machines": "none"
+  },
+  {
+    "backoff": {
+      "at": "2026-12-20T12:00:00Z",
+      "n": 3,
+      "reason": "usage limit",
+      "stated": true,
+      "until": "2026-12-20T13:00:00Z"
+    },
+    "contract": {
+      "v": 1
+    },
+    "machines": "none"
+  }
+]

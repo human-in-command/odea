@@ -290,7 +290,7 @@ export function createModels(ctx) {
           .some((v) => v && fold(v).includes(req)))
         : groups;
       const libDef = chosenModelLabel(cat, '');
-      const out = req ? [] : [{
+      /** @type {{id: string, libelle: string, sous: string | null, defaut: boolean, titre: string}[]} */ const out = req ? [] : [{
         id: '', libelle: libDef, sous: null, defaut: true,
         titre: tp('cp.tool_default_model'),
       }];

@@ -26,17 +26,21 @@ func (s *stubAutoAnswers) SendAutoAnswerTx(_ context.Context, id int64, decide f
 		return domain.AutoAnswerSent{}, false, nil
 	}
 	s.sends = append(s.sends, send)
-	return domain.AutoAnswerSent{RequestID: id, ThreadID: 3, ReplyMessageID: 12, Content: send.Content}, true, nil
+	return domain.AutoAnswerSent{RequestID: id, ThreadID: 3, ReplyMessageID: 12, Content: send.Content, AuthorSessionID: s.facts.AuthorSessionID}, true, nil
+}
+
+type lineWake struct {
+	threadID, sessionID int64
 }
 
 type wakeRecorder struct {
 	fakeWarmHibernateOrchestrator
-	humanAuthor []bool
+	lines []lineWake
 }
 
-func (w *wakeRecorder) WakeHibernatedHandoffsForMessage(_ context.Context, _ int64, _ *int64, _ domain.Message, _ *int64, human bool) (int, []domain.SleepingSession, error) {
-	w.humanAuthor = append(w.humanAuthor, human)
-	return 1, nil, nil
+func (w *wakeRecorder) WakeHibernatedLineOfSession(_ context.Context, threadID, sessionID int64) (int, error) {
+	w.lines = append(w.lines, lineWake{threadID: threadID, sessionID: sessionID})
+	return 1, nil
 }
 
 func TestAutoAnswerTick(t *testing.T) {
@@ -74,8 +78,8 @@ func TestAutoAnswerTick(t *testing.T) {
 	if len(bus.events) == 0 || bus.events[0].Type != "message.created" {
 		t.Fatalf("events = %+v", bus.events)
 	}
-	// Not the person speaking: only the session it answers wakes.
-	if len(waker.humanAuthor) != 1 || waker.humanAuthor[0] {
-		t.Fatalf("wakes = %v", waker.humanAuthor)
+	// Not the person speaking: the line of the asking session wakes, in its thread only.
+	if len(waker.lines) != 1 || waker.lines[0] != (lineWake{threadID: 3, sessionID: session}) {
+		t.Fatalf("wakes = %+v, want the line of session %d in thread 3", waker.lines, session)
 	}
 }

@@ -21,6 +21,7 @@ import {
   PHONE, ptState, readLater, writeLater, forYouCorner, doIcon, shortAge, authorSmall,
   doQuestionAuthor, questionAuthor, goalOf, threadBut,
 } from './for-you-shared.js';
+import { departureLine, holdButton } from './auto-answers.js';
 
 /** The badge of an author: their initials, in the color of their session. */
 function authorPill(q) {
@@ -351,11 +352,14 @@ function questionPill(q, zone, isLater) {
 function stackActions(q, zone) {
   const action = (cls, label, icon, f, off) => h('button', { class: `pt-g ${cls}`, type: 'button',
     disabled: off || null, onclick: f }, h('span', { class: 'pt-circle' }, doIcon(icon)), h('span', { text: label }));
-  return h('div', { class: 'pt-actions' },
+  const row = h('div', { class: 'pt-actions' },
     action('tard', t('pt.later'), 'tard', () => push('tard', zone)),
     remindAction(q, zone),
     action('fil', t('pt.open_thread'), 'fil', () => navigate(`/threads/${q.thread_id}`)),
     action('suiv', t('pt.next_card'), 'suiv', () => push('suivante', zone), ptState.order.length < 2));
+  // A card about to be answered automatically shows when it leaves, and "I'll answer" takes it.
+  if (!q.auto_departs_at) return row;
+  return h('div', { class: 'pt-autos' }, departureLine(q), holdButton(q), row);
 }
 
 const REMIND_DELAYS = ['1h', '1d', '1w'];

@@ -65,16 +65,6 @@ func normalizeAccountMachineState(raw string) string {
 	}
 }
 
-// AnyToRawMap round-trips a decoded value into a raw-message object map for
-// the raw quota readers. A marshal error or a non-object value yields nil.
-func AnyToRawMap(v any) map[string]json.RawMessage {
-	var out map[string]json.RawMessage
-	if b, err := json.Marshal(v); err == nil {
-		_ = json.Unmarshal(b, &out)
-	}
-	return out
-}
-
 func BuildQuotaReadableJSON(caps apiv3.Capabilities, latestMeasured *time.Time, now time.Time) UiQuotaReadable {
 	qr := domain.EvaluateQuotaReadable(caps, latestMeasured, now)
 	out := UiQuotaReadable{State: domain.CapabilityAnswerState(qr.State)}

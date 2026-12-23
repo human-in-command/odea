@@ -36,6 +36,7 @@ import {
 } from './for-you-shared.js';
 import { ptPost } from './for-you-post.js';
 import { alertsPills, notifyQuestions } from './for-you-alerts.js';
+import { autoAnswersBar } from './auto-answers.js';
 import { newcomerGuide } from '../threads/newcomer-guide.js';
 import { PROGRESS_CHECK, ptQuestion, ptThreadsReplies } from './for-you-questions.js';
 import { afterStack, drawStack } from './for-you-stack.js';
@@ -373,6 +374,7 @@ function renderForYou(navigation) {
   const alerts = contextAlerts(data.context_sessions);
 
   const main = h('div', { class: 'pt-main' + (data.guide ? ' welcomed' : '') });
+  main.appendChild(autoAnswersBar());
   const bottom = h('div', { class: 'pt-bottom' });
   el.appendChild(h('div', { class: 'pt-layout' + (nq ? ' with-q' : '') }, main, bottom));
 

@@ -2,6 +2,7 @@ package orchestration
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -39,9 +40,9 @@ type ConnectorToolAccountInput struct {
 	ErrorCode     string
 	Deferred      bool
 	Request       bool
-	Contract      any
-	Present       map[string]any
-	Missing       map[string]any
+	Contract      json.RawMessage
+	Present       map[string]json.RawMessage
+	Missing       map[string]json.RawMessage
 	MissingCodes  map[string]string
 	Quotas        []ConnectorToolAccountQuotaInput
 }

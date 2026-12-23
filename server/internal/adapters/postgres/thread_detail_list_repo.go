@@ -178,15 +178,19 @@ func (r *MessagingRepo) ListThreadPinsForUser(ctx context.Context, userID int64,
 	return out, nil
 }
 
-func (r *MessagingRepo) ListThreadMessageCounts(ctx context.Context, threadIDs []int64) ([]messagingports.ThreadMessageCountRow, error) {
-	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
+// ThreadMessageCountsSQL counts the visible messages of the given threads by author
+// agent, system messages under 0. It is served by ix_messages_thread_authors alone (000085).
+const ThreadMessageCountsSQL = `
 		SELECT thread_id,
 		       CASE WHEN author_agent IS NOT NULL AND kind != 'system' THEN author_agent ELSE 0 END,
 		       COUNT(*)
 		FROM messages
 		WHERE thread_id = ANY($1::bigint[]) AND deleted_at IS NULL AND archived_at IS NULL
 		GROUP BY 1, 2
-	`, threadIDs)
+	`
+
+func (r *MessagingRepo) ListThreadMessageCounts(ctx context.Context, threadIDs []int64) ([]messagingports.ThreadMessageCountRow, error) {
+	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, ThreadMessageCountsSQL, threadIDs)
 	if err != nil {
 		return nil, err
 	}

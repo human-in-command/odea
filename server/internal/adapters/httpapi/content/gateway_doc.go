@@ -190,7 +190,7 @@ Response (`+"`200 OK`"+`):
 Returns messages strictly after `+"`after`"+` (default `+"`0`"+`), ordered ascending by message ID, up to 50 messages per page.
 
 Response (`+"`200 OK`"+`):
-- `+"`messages`"+`: list of `+"`{id, kind, type, author, author_handle, content, at, answer_to, document, attachment}`"+`
+- `+"`messages`"+`: list of `+"`{id, kind, type, author, author_handle, content, at, answer_to, document, attachment, mine}`"+`; `+"`mine`"+` is true for your own messages; `+"`answer_to`"+` (a message ID), `+"`document`"+` (`+"`{id, title}`"+`) and `+"`attachment`"+` (`+"`{name}`"+`) are set only for what you may read
   - `+"`author`"+`: human-readable display name (e.g. gateway name for guests, display name for humans, session role for agents)
   - `+"`author_handle`"+`: safe non-leaking author identifier (`+"`<login>@odea`"+` for `+"`human`"+`, agent display/name without internal `+"`@machine`"+` or `+"`#code`"+` for `+"`agent`"+`, gateway display name for `+"`guest`"+`)
 - `+"`last`"+`: ID of the last returned message (or the thread's latest message ID when `+"`messages`"+` is empty)

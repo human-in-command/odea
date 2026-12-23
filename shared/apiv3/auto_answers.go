@@ -188,10 +188,13 @@ type AutoAnswerCorrectionFacts struct {
 	// LaunchedSessions counts the launches asked by that session since.
 	LaunchedSessions int `json:"launched_sessions"`
 	// NobodyWillRead: the session ended and no successor is running.
-	NobodyWillRead bool             `json:"nobody_will_read"`
-	Received       bool             `json:"received"`
-	RequestID      int64            `json:"request_id"`
-	Status         AutoAnswerStatus `json:"status"`
+	NobodyWillRead bool `json:"nobody_will_read"`
+	// HasProject: the card belongs to a project; a project's threshold is not
+	// settable from the interface yet, so "stop" is offered for a card without one.
+	HasProject bool             `json:"has_project"`
+	Received   bool             `json:"received"`
+	RequestID  int64            `json:"request_id"`
+	Status     AutoAnswerStatus `json:"status"`
 }
 
 // AutoAnswerCorrectionRequest is the right answer: options, text, or both.

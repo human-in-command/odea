@@ -6,6 +6,7 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 func setItemSpaces(item map[string]any, set domain.SpaceSet) {
@@ -233,6 +234,7 @@ func TestForYouPayloadMatchesFormerMap(t *testing.T) {
 		"gateway_proposals":       []forYouGatewayProposalJSON{},
 		"guide":                   (*domain.NewcomerGuide)(nil),
 		"unapproved_repositories": []map[string]any{},
+		"launch_consents":         []apiv3.LaunchConsentCard{},
 	}
 	afterEmpty := ForYouPayloadJSON{
 		AbandonedHandoffs:      []forYouHandoffJSON{},
@@ -247,6 +249,7 @@ func TestForYouPayloadMatchesFormerMap(t *testing.T) {
 		GatewayProposals:       []forYouGatewayProposalJSON{},
 		Guide:                  nil,
 		JoinRequests:           []ForYouJoinRequestJSON{},
+		LaunchConsents:         []apiv3.LaunchConsentCard{},
 		NewLogins:              []forYouLoginJSON{},
 		PendingAgentInvites:    []forYouAgentInviteJSON{},
 		Permissions:            []httpx.PermissionCard{},
@@ -311,6 +314,7 @@ func TestForYouPayloadMatchesFormerMap(t *testing.T) {
 		"guide":                   guide,
 		"refs":                    refs,
 		"unapproved_repositories": unapprovedBefore,
+		"launch_consents":         []apiv3.LaunchConsentCard{},
 	}
 	afterFull := afterEmpty
 	afterFull.Questions = qs

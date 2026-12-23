@@ -579,7 +579,7 @@ test('draw() and decide() flush live inline/modal drafts via syncLiveDrafts and 
       docId: 7,
       signalDoc: () => {},
       drawActions: () => {},
-      drawReviewBar: () => {},
+      drawAnswer: () => {},
       grid: () => false,
       visible: () => ({ cards: state.blocks, sections: [] }),
       drawBack: () => {},
