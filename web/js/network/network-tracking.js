@@ -1,7 +1,7 @@
 /*
  * Odea v2 — the user's interface, network-tracking.js:
  * the state of the electrons of the Network view: delivery log, queue, causal ignition (which
- * column lights up), reread debounce, waiting list, pool of drawn points. One object; owner of
+ * column lights up), reread debounce, waiting list. One object; owner of
  * each field = the electrons module (writes) and the session-works helpers (read the ignition).
  *
  * Native ES module, no build tool; entry point and loading rules: app.js.
@@ -15,5 +15,4 @@ export const tracking = {
   allumage: createIgnition(), // causal synchronization electron -> column
   relecture: createReread(),
   attente: createWaiter(),
-  pool: [],                  // reused points (head and trail): { coeur, halo }
 };

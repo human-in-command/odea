@@ -270,7 +270,7 @@ export function startSceneLoop() {
 
     stepLinks(t);
 
-    drawElectrons(cam, hPx, tanH);
+    drawElectrons();
     sieveStreets();
     drawCityThreads(cam, hPx, tanH);
     },

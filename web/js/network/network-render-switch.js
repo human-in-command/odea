@@ -7,7 +7,6 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { adjustForces } from './network-force-fields.js';
 import { agentViz, threadViz, vizHuman } from './network-viz.js';
 import { graph } from './network-graph.js';
 import { linkColor, linkMaterial, linkWidth, updateGlows, libraryDraws } from './network-links.js';
@@ -41,7 +40,6 @@ export function applyRendered(name, /** @type {(() => void)=} */ reread) {
     .linkCurvature(0)
     .linkColor((l) => linkColor(l))
     .linkWidth((l) => linkWidth(l));
-  adjustForces(graph.G);
   graph.G.refresh();
   if (graph.G.d3ReheatSimulation) graph.G.d3ReheatSimulation();
   if (rendered().g5) { graph.ilesSig = null; setG5(); }   // islands and plates in theme colors

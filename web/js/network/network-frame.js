@@ -97,7 +97,6 @@ function screenContent(wL, earlyH) {
   }
   const names = [];
   for (const x of envelopes()) {
-    if (x.nomVu === false) continue;
     p.set(0, 1, 0).applyQuaternion(cam.quaternion).multiplyScalar(x.e.r).add(new V.THREE.Vector3(x.e.cx, x.e.cy, x.e.cz));
     if (p.clone().sub(cam.position).dot(camDir) <= 0) continue;
     p.project(cam);

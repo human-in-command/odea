@@ -24,22 +24,3 @@ export function withSomeoneElse(box, ellipses, repo) {
     [box.d - 3, box.b - 3], [(box.g + box.d) / 2, (box.h2 + box.b) / 2]];
   return ellipses.some((e) => e.repo !== repo && pts.some(([x, y]) => insideEllipse(e, x, y)));
 }
-
-/**
- * A point at fraction `p` of a vaulted link: the quadratic arc the scene draws between its two
- * ends, whose control point is the middle raised by `dist * vault`. Without vault, the straight
- * segment. The electrons ride this arc so they stay on the drawn line.
- */
-export function vaultPoint(a, b, p, vault) {
-  const ax = a.x || 0, ay = a.y || 0, az = a.z || 0;
-  const bx = b.x || 0, by = b.y || 0, bz = b.z || 0;
-  if (!(vault > 0)) return { x: ax + (bx - ax) * p, y: ay + (by - ay) * p, z: az + (bz - az) * p };
-  const dist = Math.hypot(bx - ax, by - ay, bz - az);
-  const cx = (ax + bx) / 2, cy = (ay + by) / 2 + dist * vault, cz = (az + bz) / 2;
-  const u = 1 - p;
-  return {
-    x: u * u * ax + 2 * u * p * cx + p * p * bx,
-    y: u * u * ay + 2 * u * p * cy + p * p * by,
-    z: u * u * az + 2 * u * p * cz + p * p * bz,
-  };
-}

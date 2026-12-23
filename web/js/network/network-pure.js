@@ -145,13 +145,6 @@ export {
   tokenSeries
 } from './network-curve-pure.js';
 
-export {
-  TREE,
-  sceneHierarchy,
-  treeLink,
-  treeMass,
-  treeStrength
-} from './network-tree-pure.js';
 
 export {
   dashedIndex,

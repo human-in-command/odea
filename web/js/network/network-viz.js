@@ -142,7 +142,6 @@ export function dressThread(v) {
   v.etat = state; v.clos = closed; v.coeurCol = cols.coeur;
   v.opE = b2Shared ? Math.max(dressing.opE, 0.96) : dressing.opE;
   v.opF = dressing.opF; v.rCible = conf.rCible;
-  v.n.__rCible = conf.rCible;
   v.faces.material.color.set(cols.aretes);
   v.faces.material.opacity = v.dim ? v.opF * 0.25 : v.opF;
   v.faces.visible = v.faces.material.opacity > 0.01 && !rendered().epure;
