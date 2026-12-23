@@ -9,7 +9,7 @@ import (
 // For You question omits the key.
 func TestDecodeCardConfidencesNullIsAbsent(t *testing.T) {
 	for _, raw := range [][]byte{nil, {}} {
-		got, err := decodeCardConfidences(raw)
+		got, err := decodeCardInts(raw)
 		if err != nil {
 			t.Fatalf("decode %q: unexpected error %v", raw, err)
 		}
@@ -20,7 +20,7 @@ func TestDecodeCardConfidencesNullIsAbsent(t *testing.T) {
 }
 
 func TestDecodeCardConfidencesReadsTheArrayInOrder(t *testing.T) {
-	got, err := decodeCardConfidences([]byte(`[62,25,3]`))
+	got, err := decodeCardInts([]byte(`[62,25,3]`))
 	if err != nil {
 		t.Fatalf("decode: unexpected error %v", err)
 	}
@@ -33,7 +33,7 @@ func TestDecodeCardConfidencesReadsTheArrayInOrder(t *testing.T) {
 // silently wrong figure.
 func TestDecodeCardConfidencesRejectsOtherShapes(t *testing.T) {
 	for _, raw := range []string{`{"a":1}`, `[1.5]`, `["62"]`} {
-		if _, err := decodeCardConfidences([]byte(raw)); err == nil {
+		if _, err := decodeCardInts([]byte(raw)); err == nil {
 			t.Fatalf("decode %s: want an error", raw)
 		}
 	}
