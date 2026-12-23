@@ -12,12 +12,10 @@ import { THREAD_LIFT } from './network-city-threads-pure.js';
 import { cityBases, cityStreets } from './network-city-streets-pure.js';
 import { drawStreets } from './network-city-streets.js';
 import { G5_CAMERA, GLIDE_STEP_MS, pctOf, repoG5 } from './network-g5-facts.js';
-import { CITY_HEIGHT, CITY_WIDTHS, cityWorkAt, cityWorkShare } from './network-city-places-pure.js';
+import { CITY_HEIGHT, CITY_WIDTHS, cityWorkShare } from './network-city-places-pure.js';
 import { GLIDE, columnHead, layoutG5 } from './network-g5-pure.js';
 import { REDUCED } from './network-palette.js';
 import { replayCut } from './network-timeline.js';
-import { replaySlice } from './network-pure.js';
-import { filteredWindow } from './network-view-state.js';
 import { activeLayers } from './network-links.js';
 import { current } from '../shell/state.js';
 import { dressThread } from './network-viz.js';
@@ -49,8 +47,6 @@ export function setG5() {
   const { nodes } = G.graphData();
   const idOf = (code) => { const e = graph.byCode && graph.byCode.get(code); return e ? e.node.id : null; };
   const written = new Set(), city = !!rendered().city;
-  // the slice a replay shows, for the city to give each column the work of then
-  const slice = /** @type {any} */ (replaySlice(filteredWindow(), replayCut(), Date.now()));
   for (const x of graph.humains || []) for (const p of x.threads || []) written.add(p.thread_id);
   const entry = { sessions: [], fils: [], humains: [] };
   const b2Model = graph.b2Model || null;
@@ -104,8 +100,7 @@ export function setG5() {
       });
     }
     else if (n.sess) {
-      const past = city && slice ? cityWorkAt(n.sess.work_half_hours, Date.now(), slice.finMs) : null;
-      n.__replayWorks = past ? past.works : undefined;
+      const past = city && replayCut() !== null ? n.sess.__then : null;
       if (past?.works) n.__absent = false;   // at work: never dimmed for having written nothing
       entry.sessions.push({
         id: n.id, started: Date.parse(n.sess.started_at) || null, chain: n.sess.chain || null,

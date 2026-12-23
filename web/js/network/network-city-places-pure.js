@@ -49,9 +49,12 @@ export function cityWorkShare(halfHours, nowMs) {
   return Math.max(0, Math.min(100, seconds / CITY_WORK_CAP * 100));
 }
 
+/** The seconds of work in a half hour from which a replayed session counts as working then. */
+const CITY_WORKED_S = 300;
+
 /**
  * The work of a session at a past instant of the period: how tall its column stood then, and
- * whether it worked in the half hour that ends there.
+ * whether it worked enough in the half hour that ends there.
  * @param {number[]|null|undefined} halfHours oldest first, ending with the half hour of `nowMs`
  * @param {number} nowMs @param {number} atMs
  */
@@ -59,7 +62,22 @@ export function cityWorkAt(halfHours, nowMs, atMs) {
   const h = halfHours || [], half = HALF_HOUR * 1000;
   const back = Math.max(0, Math.floor(nowMs / half) - Math.floor((atMs - 1) / half));
   const until = h.slice(0, Math.max(0, h.length - back));
-  return { pct: cityWorkShare(until, back ? atMs - 1 : nowMs), works: (until[until.length - 1] || 0) > 0 };
+  return { pct: cityWorkShare(until, back ? atMs - 1 : nowMs), works: (until[until.length - 1] || 0) >= CITY_WORKED_S };
+}
+
+/**
+ * Writes on each session what it was at the replayed instant (`__then`), or takes it off when
+ * live. A session is unborn when it started after the instant and its chain had not worked yet.
+ * @param {Record<string, any>[]} sessions
+ * @param {number|null} atMs the replayed instant; null: live
+ * @param {number} nowMs
+ */
+export function markThen(sessions, atMs, nowMs) {
+  for (const s of sessions) {
+    if (atMs === null) { delete s.__then; continue; }
+    const then = cityWorkAt(s.work_half_hours, nowMs, atMs);
+    s.__then = { ...then, unborn: Date.parse(s.started_at) >= atMs && !then.pct && !then.works };
+  }
 }
 
 /**

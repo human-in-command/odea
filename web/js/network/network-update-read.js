@@ -9,10 +9,11 @@
  */
 
 import { activeLayers } from './network-links.js';
-import { armedWakeup, longPeriod, permanentTags, sizeScale } from './network-pure.js';
+import { armedWakeup, longPeriod, permanentTags, replaySlice, sizeScale } from './network-pure.js';
 import { collectB2SharingModel, nodeVisibleUnderLayers } from '../threads/share-pure.js';
 import { getWindowHours, keepPlaces, sceneWindow, threadLiveliness } from './network-view-state.js';
-import { temperature } from './network-timeline.js';
+import { replayCut, setCityTexts, temperature } from './network-timeline.js';
+import { markThen } from './network-city-places-pure.js';
 import { graph } from './network-graph.js';
 import { humKey, sessKey } from './network-facts.js';
 import { humanThreadIdsByUser } from '../participants/human-presence-pure.js';
@@ -63,6 +64,9 @@ export function readOverview(rawOv) {
   // limited threads; 3 h and 24 h, the period as is (`network-pure.shrinkWindow`).
   keepPlaces(!!rendered().city);
   const w = sceneWindow(ov.window);
+  const slice = /** @type {any} */ (replaySlice(ov.window, replayCut(), Date.now()));
+  markThen((w && w.sessions) || [], rendered().city && slice ? slice.finMs : null, Date.now());
+  setCityTexts(!!rendered().city);
   const layers = activeLayers(ov);
   const sessions = ((w && w.sessions) || []).filter((s) => !layers || nodeVisibleUnderLayers({ sess: s }, layers));
   const threadList = ((w && w.threads) || []).filter((t) => !layers || nodeVisibleUnderLayers({ fil: t }, layers));
