@@ -15,7 +15,8 @@ import { TOOLS } from '../core/tools.js';
 import { births, clearLineage, drawLine, drawSparks } from './network-city-lineage.js';
 import { isHibernatedSession } from '../sessions/warm-hibernate-pure.js';
 import { readCurves } from './network-curves.js';
-import { forestCopies } from './network-forest.js';
+import { closeFace } from './network-face.js';
+import { faceFrame, faceOn, forestCopies } from './network-forest.js';
 import { repoG5 } from './network-g5-facts.js';
 import { glows, towers } from './network-city-towers.js';
 import { REDUCED, colorsHuman, paletteScene } from './network-palette.js';
@@ -191,14 +192,18 @@ export function drawColumnLots() {
     if (!v.colonne) continue;
     columns.push({ v, shaft: copyOf(v, v.colonne), edge: copyOf(v, v.aretes) });
   }
-  const grown = forest ? forestCopies(columns.map((c) => c.v), !g.columnLots.has('stems')) : null;
-  const stems = grown ? grown.copies : forest ? null : [];
-  if (grown || !forest) drawForestMarks(g, V, scene, grown);
+  // the face view covers the scene: under it, nothing of the forest is drawn
+  const face = forest && faceOn();
+  if (face) faceFrame(columns.map((c) => c.v));
+  else closeFace();
+  const grown = forest && !face ? forestCopies(columns.map((c) => c.v), !g.columnLots.has('stems')) : null;
+  const stems = grown ? grown.copies : forest && !face ? null : [];
+  if (grown || !forest || face) drawForestMarks(g, V, scene, grown);
   // closed, unlike the stems: a flat head seen from above is a disc, not a tube
   if (!g.geo.head) {
     g.geo.head = new V.THREE.CylinderGeometry(G5.rayonColonne, G5.rayonColonne, 1, 8, 1).translate(0, -0.5, 0);
   }
-  const heads = grown ? grown.heads : forest ? null : [];
+  const heads = grown ? grown.heads : forest && !face ? null : [];
   if (heads) {
     draw(g, V, scene, 'heads', g.geo.head, heads, {
       object: (/** @type {any} */ buffer, /** @type {any} */ look) => new V.THREE.Mesh(buffer, new V.THREE.MeshBasicMaterial(look)) });
@@ -211,6 +216,6 @@ export function drawColumnLots() {
     draw(g, V, scene, 'stems', g.geo.stem, stems, {
       object: (/** @type {any} */ buffer, /** @type {any} */ look) => new V.THREE.Mesh(buffer, new V.THREE.MeshBasicMaterial(look)) });
   }
-  if (forest) turnScale(g);
+  if (forest && !face) turnScale(g);
   if (forest) { clearTowers(g, scene); clearLineage(scene); } else drawTowers(g, V, scene, columns);
 }

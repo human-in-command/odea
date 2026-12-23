@@ -29,7 +29,7 @@ export function threadsLegendKey(rendering) {
  * @returns {string | null}
  */
 export function columnLegendKey(rendering) {
-  if (rendering.forest) return 'net.lg_col_forest';
+  // the city and the forest are read without a key
   if (rendering.city) return null;
   return rendering.g5 ? 'net.lg_col_ctx' : 'net.lg_size_msgs';
 }

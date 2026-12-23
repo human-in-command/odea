@@ -7,6 +7,7 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
+import { noteForestMessages } from './network-forest-time.js';
 import { $ } from '../core/core.js';
 import { ELECTRONS, advance, createDeliveries, humanDeliveries, humanParticipations, mustReread, recordDeliveries, recordDeliveryImpact, recordMessages, retain, schedule, startBase, takeBack } from './network-pure.js';
 import { REDUCED } from './network-palette.js';
@@ -65,6 +66,7 @@ export function networkActivity(rawR, resumption) {
   const r = rawR;
   if (!r) return;
   if (resumption || !tracking.livraisons) tracking.livraisons = createDeliveries(startBase(r));
+  noteForestMessages(r.items);
   const events = [];
   const external = []; // sends whose line is already resolved (same scheduling)
   recordMessages(tracking.livraisons, r.items.map((m) => {
