@@ -135,8 +135,7 @@ test('sessionBands, dressBands, and session builders wire bands in front of the 
   try {
     const { vendor, THREE } = createFakeVendor3D();
     const { sessionBands, dressBands } = await import(STATIC + 'js/network/network-bands.js');
-    const { HOLO } = await import(STATIC + 'js/network/network-render-holo.js');
-    const { PLAIN } = await import(STATIC + 'js/network/network-render-plain.js');
+    const { CITY } = await import(STATIC + 'js/network/network-render-views.js');
     const { buildGeometries } = await import(STATIC + 'js/network/network-geometries.js');
     const { graph } = await import(STATIC + 'js/network/network-graph.js');
 
@@ -175,11 +174,9 @@ test('sessionBands, dressBands, and session builders wire bands in front of the 
     graph.V = vendor;
     buildGeometries(vendor);
     const node = { sess: { agent_handle: 'worker@helios', agent_type: 'opencode', provider: 'openrouter' } };
-    const holo = HOLO.agent(node, 10, '#79afff');
-    const plain = PLAIN.agent(node, 10, '#79afff');
-    assert.deepEqual(holo.extras.filter((e) => e.obj.userData.band).map((e) => e.obj.userData.band), ['plinth', 'lintel']);
-    assert.deepEqual(plain.extras.filter((e) => e.obj.userData.band).map((e) => e.obj.userData.band), ['plinth', 'lintel']);
-    assert.equal(plain.aretes.material.depthWrite, false, 'column edges do not write depth over the plinth');
+    const column = CITY.agent(node, 10, '#79afff');
+    assert.deepEqual(column.extras.filter((e) => e.obj.userData.band).map((e) => e.obj.userData.band), ['plinth', 'lintel']);
+    assert.equal(column.aretes.material.depthWrite, false, 'column edges do not write depth over the plinth');
   } finally {
     env.restore();
   }

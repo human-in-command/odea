@@ -22,6 +22,8 @@ type requestScope struct {
 	// unread names, for a route whose documented body no handler reads, the Go
 	// type that describes it.
 	unread map[string]string
+	// mapped routes decode into a map: the type named says what it holds.
+	mapped map[string]string
 }
 
 // applyRequests writes the requestBody of every route in scope from the type
@@ -46,8 +48,11 @@ func applyRequests(pathsNode *yaml.Node, routes []Route, b *requestBuilder, scop
 			continue
 		}
 		unread, isUnread := scope.unread[r.Pattern]
-		listed[r.Pattern] = isUnread || scope.undocumented[r.Pattern]
+		mapped, isMapped := scope.mapped[r.Pattern]
+		listed[r.Pattern] = isUnread || isMapped || scope.undocumented[r.Pattern]
 		switch {
+		case isMapped:
+			b.mappedBody(label, path, mapped, r, op)
 		case isUnread:
 			b.unreadBody(label, path, unread, r, op)
 		case scope.undocumented[r.Pattern]:
@@ -68,7 +73,7 @@ func applyRequests(pathsNode *yaml.Node, routes []Route, b *requestBuilder, scop
 
 // staleEntries refuses a listed pattern that no route in scope has.
 func (b *requestBuilder) staleEntries(scope requestScope, listed map[string]bool) {
-	patterns := slices.Concat(slices.Collect(maps.Keys(scope.undocumented)), slices.Collect(maps.Keys(scope.unread)))
+	patterns := slices.Concat(slices.Collect(maps.Keys(scope.undocumented)), slices.Collect(maps.Keys(scope.unread)), slices.Collect(maps.Keys(scope.mapped)))
 	for _, pattern := range patterns {
 		if !listed[pattern] {
 			b.errs = append(b.errs, pattern+": listed, but no route in scope has this pattern")
@@ -119,6 +124,39 @@ func (b *requestBuilder) unreadBody(label, path, name string, r Route, op *yaml.
 	required, schema := b.body(label, path, obj.Type())
 	writeRequestBody(op, required, orderLike(schema, existing))
 	b.gap("(body)", "unread")
+}
+
+// mappedBody writes the declared shape of a body the handler decodes into a map,
+// once the keys it reads are the fields of that shape.
+func (b *requestBuilder) mappedBody(label, path, name string, r Route, op *yaml.Node) {
+	existing, documented := jsonRequestSchema(op)
+	obj := b.lookupType(name)
+	if !documented || len(r.body.types) != 1 || obj == nil || !isMap(r.body.types[0]) {
+		b.errs = append(b.errs, label+": remove it from the list of mapped bodies")
+		return
+	}
+	keys, opaque, err := mapKeysRead(b.pkg, r.handler)
+	st, isStruct := obj.Type().Underlying().(*types.Struct)
+	if err != nil || len(opaque) > 0 || !isStruct {
+		b.errs = append(b.errs, fmt.Sprintf("%s: the keys read from the body cannot be listed %v %v", label, opaque, err))
+		return
+	}
+	var declared []string
+	for _, f := range visibleFields(st) {
+		declared = append(declared, f.name)
+	}
+	slices.Sort(declared)
+	if !slices.Equal(keys, declared) {
+		b.errs = append(b.errs, fmt.Sprintf("%s: the handler reads %v, %s declares %v", label, keys, name, declared))
+		return
+	}
+	required, schema := b.body(label, path, obj.Type())
+	writeRequestBody(op, required, orderLike(schema, existing))
+}
+
+func isMap(t types.Type) bool {
+	_, ok := t.Underlying().(*types.Map)
+	return ok
 }
 
 // undocumentedGaps names everything a body the document omits holds, so that a

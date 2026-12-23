@@ -8,6 +8,15 @@
 import { tp } from '../i18n/i18n-pure.js';
 import { parisDayKey } from '../core/formats-pure.js';
 
+/** @typedef {{series?: number[]|null}} Series */
+/** @typedef {Series & {sessions?: Series[]|null, humans?: Series[]|null}} StripThread */
+/** @typedef {{since?: string|null, bucket_min: number, buckets: number}} StripWindow */
+/**
+ * What the strip reads of `GET /api/v3/activity/history`.
+ * @typedef {{step_min: number,
+ *   sessions?: {slices?: {output?: number, start: string}[]|null}[]|null}} TokensHistory
+ */
+
 // -- the time strip ---------------------------------------------------------------
 //
 // Mockup chosen by the user: the graph alone, with a replayable strip at the bottom. The
@@ -16,17 +25,23 @@ import { parisDayKey } from '../core/formats-pure.js';
 // slice, the heat and state of threads, the heat of lines and the volume of each until then.
 // Without a series per line (older server), only threads are replayed.
 
-/** Do the lines carry their series? Otherwise replay is limited to threads. */
+/**
+ * Do the lines carry their series? Otherwise replay is limited to threads.
+ * @param {StripThread[]|null|undefined} threadList
+ */
 export function replayByStroke(threadList) {
   return (threadList || []).some((t) => (t.sessions || []).some((p) => Array.isArray(p.series))
     || (t.humans || []).some((p) => Array.isArray(p.series)));
 }
 
-/** The period messages per slice: the sum of thread series. */
+/**
+ * The period messages per slice: the sum of thread series.
+ * @param {StripThread[]|null|undefined} threadList @param {number} buckets
+ */
 export function histogram(threadList, buckets) {
   const out = new Array(Math.max(0, buckets | 0)).fill(0);
   for (const t of threadList || []) {
-    (t.series || []).forEach((n, i) => { if (i < out.length) out[i] += n || 0; });
+    (t.series || []).forEach((/** @type {number} */ n, /** @type {number} */ i) => { if (i < out.length) out[i] += n || 0; });
   }
   return out;
 }
@@ -34,16 +49,18 @@ export function histogram(threadList, buckets) {
 /**
  * The messages of a series up to slice `coupe` included (0: the series had not spoken yet at
  * that slice).
+ * @param {number[]|null|undefined} series @param {number} cut
  */
 export function volumeUpTo(series, cut) {
   let n = 0;
-  for (let i = 0; i <= Math.min(cut, (series || []).length - 1); i++) n += series[i] || 0;
+  for (let i = 0; i <= Math.min(cut, (series || []).length - 1); i++) n += series?.[i] || 0;
   return n;
 }
 
 /**
  * The level of a strip bar: 0 empty, then 1 to 3 by share of the maximum (above 45%, 75%),
  * as the mockup.
+ * @param {number} n @param {number} max
  */
 export function barLevel(n, max) {
   if (!n || !max) return 0;
@@ -54,6 +71,7 @@ export function barLevel(n, max) {
 /**
  * The replayed slice, bounded to the period; null (live) out of bounds or on the last slice,
  * which is now.
+ * @param {number|null|undefined} cut @param {number} buckets
  */
 export function cutBound(cut, buckets) {
   if (cut === null || cut === undefined || !Number.isFinite(cut) || buckets < 1) return null;
@@ -61,13 +79,19 @@ export function cutBound(cut, buckets) {
   return c >= buckets - 1 ? null : c;
 }
 
-/** The slice under a point of the strip: `x` from 0 (start) to 1 (now). */
+/**
+ * The slice under a point of the strip: `x` from 0 (start) to 1 (now).
+ * @param {number} x @param {number} buckets
+ */
 export function cutOfPoint(x, buckets) {
   if (buckets < 1 || !Number.isFinite(x)) return 0;
   return Math.max(0, Math.min(buckets - 1, Math.floor(Math.max(0, Math.min(1, x)) * buckets)));
 }
 
-/** The start of a slice, in ms (`sinceMilliseconds`: the start of the period). */
+/**
+ * The start of a slice, in ms (`sinceMilliseconds`: the start of the period).
+ * @param {number} sinceMilliseconds @param {number} bucketMin @param {number} i
+ */
 export function sliceStart(sinceMilliseconds, bucketMin, i) {
   return sinceMilliseconds + i * bucketMin * 60000;
 }
@@ -85,6 +109,7 @@ export function sliceStart(sinceMilliseconds, bucketMin, i) {
  * The start of period `w`, in ms: the server's if there, else the grid: `nowStampMs` rounded to
  * `bucket_min`, minus the duration minus the current slice. Neither: NaN, the period is
  * unreadable.
+ * @param {StripWindow|null|undefined} w @param {number} nowStampMs
  */
 export function sinceWindow(w, nowStampMs) {
   // Some browsers only read 3 fraction digits (noyau.parse): the server's microseconds are
@@ -103,7 +128,7 @@ export function sinceWindow(w, nowStampMs) {
 export const RECENT_SLICES = 24;
 export const RECENT_BUCKET_MIN = 5;
 
-/** The start of the recent grid, in ms. */
+/** The start of the recent grid, in ms. @param {number} nowStampMs */
 export function sinceRecent(nowStampMs) {
   const pas = RECENT_BUCKET_MIN * 60000;
   return Math.floor(nowStampMs / pas) * pas - (RECENT_SLICES - 1) * pas;
@@ -112,14 +137,14 @@ export function sinceRecent(nowStampMs) {
 export const HISTORY_MAX_MIN = 7 * 24 * 60;
 export const HISTORY_STEP_MAX = 60;
 
-/** The largest step (≤ 60 min) that divides the strip slice. */
+/** The largest step (≤ 60 min) that divides the strip slice. @param {number} bucketMin */
 export function historyStep(bucketMin) {
   const b = Math.max(1, bucketMin | 0);
   for (let p = Math.min(HISTORY_STEP_MAX, b); p > 1; p--) if (b % p === 0) return p;
   return 1;
 }
 
-export const moment = (iso) => Date.parse(String(iso || '').replace(/(\.\d{3})\d+/, '$1')) || 0;
+export const moment = (/** @type {string|null|undefined} */ iso) => Date.parse(String(iso || '').replace(/(\.\d{3})\d+/, '$1')) || 0;
 
 export const MIN_MS = 60000;
 
@@ -133,6 +158,7 @@ export const MIN_MS = 60000;
  * The history request for a period (`w`: `ov.window`, `nowMs`: the server instant):
  * `{since, step, tronquee}`, `tronquee` when the period exceeds what the measure keeps. Null
  * without readable period.
+ * @param {StripWindow|null|undefined} w @param {number} nowMs
  */
 export function queryTokens(w, nowMs) {
   if (!w || !(w.buckets > 0) || !(w.bucket_min > 0)) return null;
@@ -148,7 +174,7 @@ export function queryTokens(w, nowMs) {
   };
 }
 
-/** The Paris day number of an instant (days since 1970). */
+/** The Paris day number of an instant (days since 1970). @param {number} ms */
 export function parisDay(ms) {
   const [a, m, j] = parisDayKey(new Date(ms)).split('-').map(Number);
   return Math.round(Date.UTC(a, m - 1, j) / 86400000);
@@ -159,12 +185,14 @@ export function parisDay(ms) {
  * counts at its middle (the two reads do not have exactly the same "now"); 1440 min slices
  * are Paris days, like those of messages. `nowMs`: the server instant, for sliced periods
  * whose `since` is recomputed.
+ * @param {TokensHistory|null|undefined} hist @param {StripWindow|null|undefined} w
+ * @param {number} nowMs
  */
 export function tokensBySlice(hist, w, nowMs) {
-  const n = Math.max(0, (w && w.buckets) | 0);
+  const n = Math.max(0, ((w && w.buckets) || 0) | 0);
   const out = new Array(n).fill(0);
   const since = w ? sinceWindow(w, nowMs) : NaN;
-  if (!n || !hist || !Number.isFinite(since)) return out;
+  if (!w || !n || !hist || !Number.isFinite(since)) return out;
   const halfStep = Math.max(1, hist.step_min | 0) * 30000;
   const parisTime = w.bucket_min >= 1440;
   const day0 = parisTime ? parisDay(since) : 0;
@@ -185,6 +213,7 @@ export function tokensBySlice(hist, w, nowMs) {
 
 /**
  * The token line of the strip title (`total`: already formatted, empty without tokens).
+ * @param {string|null|undefined} total @param {boolean} [truncated]
  */
 export function tokensTitle(total, truncated) {
   if (!total) return '';
@@ -195,7 +224,7 @@ export function tokensTitle(total, truncated) {
  * The reading step, in ms: the whole period in ~6 s, without going below 120 ms or above 350
  * ms per slice.
  */
-export function readingStep(buckets) {
+export function readingStep(/** @type {number} */ buckets) {
   return Math.max(120, Math.min(350, Math.round(6000 / Math.max(1, buckets))));
 }
 
@@ -203,13 +232,15 @@ export function readingStep(buckets) {
  * The half-life of replayed heat: that of live (`tauMin`) at 3 h; over a longer period, at
  * least one slice, otherwise every thread would be cold between two 4 h slices.
  */
-export function replayTau(bucketMin, tauMin) {
+export function replayTau(/** @type {number} */ bucketMin, /** @type {number} */ tauMin) {
   return Math.max(tauMin, bucketMin);
 }
 
 /**
  * The heat of a series at slice `coupe` (0 cold, 1 burning): its messages up to this slice,
  * weighted by their age in slices. Same curve as live heat (`1 - exp(-sum / 2.5)`).
+ * @param {number[]|null|undefined} series @param {number|null|undefined} cut
+ * @param {number} bucketMin @param {number} tauMin
  */
 export function heatAt(series, cut, bucketMin, tauMin) {
   if (!series || cut === null || cut === undefined) return 0;
