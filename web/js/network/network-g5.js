@@ -106,7 +106,8 @@ export function setG5() {
         id: n.id, started: Date.parse(n.sess.started_at) || null, chain: n.sess.chain || null,
         repo: repoG5(n), travaille: past ? past.works : sessionWorks(n.sess),
         // in the city, a column is as tall as the work of the last hour, and stands by its launcher
-        pct: past ? past.pct : city ? cityWorkShare(n.sess.work_half_hours, Date.now()) : pctOf(n.sess),
+        // in the forest every stem reaches the top, where the instant shown is
+      pct: rendered().forest ? 100 : past ? past.pct : city ? cityWorkShare(n.sess.work_half_hours, Date.now()) : pctOf(n.sess),
         code: n.sess.code, launcher: n.sess.live_launcher_code,
         isMine: n.sess.is_mine !== false,
         ownerName: n.sess.owner_display_name || null,

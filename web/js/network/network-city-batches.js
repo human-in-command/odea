@@ -1,7 +1,7 @@
 /*
  * Odea v2 — the user's interface, network-city-batches.js:
- * the shafts and edges of the city's columns, drawn in a few lots instead of two objects per
- * session. Each column keeps its own objects, which the renderings paint and fade as ever but
+ * the shafts and edges of the city's columns, or the stems of the forest, drawn in a few lots
+ * instead of two objects per session. Each column keeps its own objects, which the renderings paint and fade as ever but
  * which are no longer drawn: the lots copy what they wear. Owner of those lots
  * (`graph.columnLots`).
  *
@@ -9,6 +9,7 @@
  */
 
 import { lotsOf, lotsSignature } from './network-city-batches-pure.js';
+import { forestCopies } from './network-forest.js';
 import { graph } from './network-graph.js';
 import { rendered } from './network-renders.js';
 
@@ -87,12 +88,20 @@ export function drawColumnLots() {
   /** @type {any[]} */ const shafts = [];
   /** @type {any[]} */ const edges = [];
   let map = null;
+  const forest = !!rendered().forest;
+  /** @type {any[]} */ const columns = [];
   for (const v of g.aviz.values()) {
     if (!v.colonne) continue;
     map = map || v.colonne.material.map;
     const shaft = copyOf(v, v.colonne), edge = copyOf(v, v.aretes);
-    if (shaft) shafts.push(shaft);
-    if (edge) edges.push(edge);
+    columns.push(v);
+    if (shaft && !forest) shafts.push(shaft);
+    if (edge && !forest) edges.push(edge);
+  }
+  const stems = forest ? forestCopies(columns, !g.columnLots.has('stems')) : [];
+  if (stems) {
+    draw(g, V, scene, 'stems', g.geo.colonne, stems, { textured: true,
+      object: (/** @type {any} */ buffer, /** @type {any} */ look) => new V.THREE.Mesh(buffer, new V.THREE.MeshBasicMaterial({ ...look, map })) });
   }
   draw(g, V, scene, 'shafts', g.geo.colonne, shafts, { textured: true,
     object: (/** @type {any} */ buffer, /** @type {any} */ look) => new V.THREE.Mesh(buffer, new V.THREE.MeshBasicMaterial({ ...look, map })) });

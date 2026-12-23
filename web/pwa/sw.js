@@ -272,6 +272,8 @@ const MODULES = [
   'network/network-follow.js',
   'network/network-force-fields.js',
   'network/network-forces.js',
+  'network/network-forest-pure.js',
+  'network/network-forest.js',
   'network/network-frame.js',
   'network/network-framing-pure.js',
   'network/network-g5-angles-pure.js',
