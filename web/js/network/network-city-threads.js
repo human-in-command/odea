@@ -15,7 +15,7 @@ import { MESSAGE_LIFT, THREAD_LIFT, crossingThreads, groundLine, groundRing, fit
   leastWidth, messageSpan, threadShown } from './network-city-threads-pure.js';
 import { graph } from './network-graph.js';
 import { linkMaterial, linkWidth, livelinessOf } from './network-links.js';
-import { linkShown } from './network-sieve.js';
+import { linkShown, shownOf } from './network-sieve.js';
 import { livelinessState } from './network-pure.js';
 import { colorsHuman, colorsThread, paletteScene } from './network-palette.js';
 import { rendered } from './network-renders.js';
@@ -64,8 +64,12 @@ function shownThreads(g, cam, hPx, tanH, pv) {
   const crossing = crossingThreads(lines.map((l) => ({ thread: l.target.id,
     repo: l.source.sess ? repoG5(l.source.sess) : null })));
   const shown = new Set();
+  // a ring goes with the columns it joins when the filter hides them all
+  const joined = new Set(lines.map((l) => l.target.id));
+  const reached = new Set(lines.filter((l) => linkShown(l) > 0).map((l) => l.target.id));
   const written = new Set(lines.filter((l) => l.source.humain && !l.membre).map((l) => l.target.id));
   for (const v of g.tviz.values()) {
+    if (joined.has(v.n.id) && !reached.has(v.n.id)) continue;
     pv.set(v.n.x, v.n.y, v.n.z);
     const px = RING * hPx / (Math.max(1, pv.distanceTo(cam.position)) * tanH);
     if (threadShown({ human: written.has(v.n.id), active: livelinessState(livelinessOf(v.n.fil)) === 'actif',
@@ -101,7 +105,7 @@ function lots(g, cam, hPx, tanH, pv) {
   }
   // a human stands above the ground: a gold ring marks where their threads start from
   for (const v of g.hviz.values()) {
-    if (Number.isFinite(v.n.x)) add(colorsHuman(v.n).a, v.dim ? 0.15 : 0.95, groundRing(v.n, HUMAN_RING, THREAD_LIFT));
+    if (Number.isFinite(v.n.x) && shownOf(v.n.id) > 0) add(colorsHuman(v.n).a, v.dim ? 0.15 : 0.95, groundRing(v.n, HUMAN_RING, THREAD_LIFT));
   }
   for (const [id, until] of g.arrivals || []) {
     const n = g.nodes.get(id), left = until - performance.now();
