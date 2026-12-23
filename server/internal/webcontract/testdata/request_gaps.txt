@@ -4,6 +4,8 @@ PATCH /api/v3/threads/{thread_id}/blocks/{block_id} | status | unread | no
 PATCH /api/v3/threads/{thread_id}/decks/{document_id} | * | hidden
 PATCH /api/v3/threads/{thread_id}/decks/{document_id}/threads/{target_thread_id} | access_mode | hidden
 PATCH /api/v3/threads/{thread_id}/decks/{document_id}/threads/{target_thread_id} | readonly | hidden
+PATCH /api/v3/threads/{thread_id}/goal | goal | hidden
+PATCH /api/v3/ui/threads/{thread_id} | subject | hidden
 PATCH /api/v3/ui/threads/{thread_id}/blocks/{block_id} | attachment | hidden
 PATCH /api/v3/ui/threads/{thread_id}/blocks/{block_id} | beside | hidden
 PATCH /api/v3/ui/threads/{thread_id}/blocks/{block_id} | caption | hidden
@@ -14,7 +16,20 @@ PATCH /api/v3/ui/threads/{thread_id}/blocks/{block_id} | version | hidden
 PATCH /api/v3/ui/threads/{thread_id}/decks/{document_id} | * | hidden
 PATCH /api/v3/ui/threads/{thread_id}/decks/{document_id}/threads/{target_thread_id} | access_mode | hidden
 PATCH /api/v3/ui/threads/{thread_id}/decks/{document_id}/threads/{target_thread_id} | readonly | hidden
+PATCH /api/v3/ui/threads/{thread_id}/goal | goal | hidden
 POST /api/v3/gateway/messages | reponse_a | hidden
+POST /api/v3/sessions | action_id | hidden
+POST /api/v3/sessions | launch_action_id | hidden
+POST /api/v3/sessions | machine | unread | no
+POST /api/v3/sessions | system | unread | command
+POST /api/v3/sessions | wake_mode | hidden
+POST /api/v3/threads | doc_ids | hidden
+POST /api/v3/threads | doc_readonly | hidden
+POST /api/v3/threads | mandate | unread | no
+POST /api/v3/threads | models | hidden
+POST /api/v3/threads | readonly | hidden
+POST /api/v3/threads | roles | hidden
+POST /api/v3/threads | type | unread | command
 POST /api/v3/threads/{thread_id}/attachments | (multipart) | hidden
 POST /api/v3/threads/{thread_id}/attachments | (raw) | hidden
 POST /api/v3/threads/{thread_id}/attachments | carrier | hidden
@@ -53,10 +68,33 @@ POST /api/v3/threads/{thread_id}/decks/{document_id}/remarks | reply_ref | unrea
 POST /api/v3/threads/{thread_id}/decks/{document_id}/remarks | text | hidden
 POST /api/v3/threads/{thread_id}/gateways | mode | hidden
 POST /api/v3/threads/{thread_id}/gateways/{pid}/rearm | history | hidden
+POST /api/v3/threads/{thread_id}/goal | goal | hidden
+POST /api/v3/threads/{thread_id}/messages | content | hidden
+POST /api/v3/threads/{thread_id}/messages | files | hidden
+POST /api/v3/threads/{thread_id}/messages | recipients | hidden
+POST /api/v3/threads/{thread_id}/messages | reply_to | hidden
+POST /api/v3/threads/{thread_id}/messages | request | hidden
+POST /api/v3/threads/{thread_id}/messages | summary | hidden
+POST /api/v3/threads/{thread_id}/messages/{message_id}/reactions | action | hidden
+POST /api/v3/threads/{thread_id}/messages/{message_id}/reactions | emoji | hidden
+POST /api/v3/threads/{thread_id}/messages/{message_id}/reactions | reaction | hidden
+POST /api/v3/threads/{thread_id}/messages/{message_id}/reactions | remove | hidden
+POST /api/v3/threads/{thread_id}/participants | address | hidden
+POST /api/v3/threads/{thread_id}/participants | participant | hidden
+POST /api/v3/threads/{thread_id}/participants | role | unread | no
+POST /api/v3/threads/{thread_id}/participants/removal | address | hidden
+POST /api/v3/threads/{thread_id}/participants/removal | participant | hidden
 POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/accept | (body) | unread | no
 POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/withdraw | (body) | unread | no
 POST /api/v3/threads/{thread_id}/remarks/{remark_id}/reopen | (body) | unread | no
 POST /api/v3/threads/{thread_id}/remarks/{remark_id}/resolve | (body) | unread | no
+POST /api/v3/threads/{thread_id}/requests | content | hidden
+POST /api/v3/threads/{thread_id}/requests | options | hidden
+POST /api/v3/threads/{thread_id}/requests | recipients | hidden
+POST /api/v3/threads/{thread_id}/requests | recommended | hidden
+POST /api/v3/threads/{thread_id}/requests | reply_to | hidden
+POST /api/v3/threads/{thread_id}/requests | summary | hidden
+POST /api/v3/threads/{thread_id}/requests | to | hidden
 POST /api/v3/threads/{thread_id}/secrets | for_human | hidden
 POST /api/v3/threads/{thread_id}/secrets | label | hidden
 POST /api/v3/threads/{thread_id}/secrets | note | hidden
@@ -67,6 +105,15 @@ POST /api/v3/threads/{thread_id}/secrets | ttl_s | hidden
 POST /api/v3/threads/{thread_id}/secrets | ttl_seconds | hidden
 POST /api/v3/threads/{thread_id}/secrets | value | hidden
 POST /api/v3/ui/gateway-proposals/{id}/reject | reason | hidden
+POST /api/v3/ui/threads | agent | unread | no
+POST /api/v3/ui/threads | doc_ids | hidden
+POST /api/v3/ui/threads | doc_readonly | hidden
+POST /api/v3/ui/threads | human_quote | hidden
+POST /api/v3/ui/threads | modes | unread | no
+POST /api/v3/ui/threads | readonly | hidden
+POST /api/v3/ui/threads | refers_to | hidden
+POST /api/v3/ui/threads | type | unread | screens
+POST /api/v3/ui/threads | without_me | hidden
 POST /api/v3/ui/threads/{thread_id}/attachments | (multipart) | hidden
 POST /api/v3/ui/threads/{thread_id}/attachments | (raw) | hidden
 POST /api/v3/ui/threads/{thread_id}/attachments | carrier | hidden
@@ -86,6 +133,12 @@ POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/restore | version | hidden
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status | silent | unread | screens
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/verdict | status | hidden
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/verdict | version | hidden
+POST /api/v3/ui/threads/{thread_id}/close | conclusion | hidden
+POST /api/v3/ui/threads/{thread_id}/close | confirm | hidden
+POST /api/v3/ui/threads/{thread_id}/decisions | message_id | hidden
+POST /api/v3/ui/threads/{thread_id}/decisions | said_by | hidden
+POST /api/v3/ui/threads/{thread_id}/decisions | said_by_human | hidden
+POST /api/v3/ui/threads/{thread_id}/decisions | text | hidden
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/archive | fini | hidden
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/audience | destinataire | hidden
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/detach | target_thread_id | hidden
@@ -99,7 +152,7 @@ POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files | data | hidden
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files | data_base64 | hidden
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files | name | hidden
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/ready | withdraw | hidden
-POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/remarks | anchor | unread | screens
+POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/remarks | anchor | unread | no
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/remarks | auto_resume | unread | no
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/remarks | reply_ref | unread | no
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/remarks | silent | unread | screens
@@ -112,9 +165,41 @@ POST /api/v3/ui/threads/{thread_id}/gateways | permissions | hidden
 POST /api/v3/ui/threads/{thread_id}/gateways/{pid}/extend | duration_h | hidden
 POST /api/v3/ui/threads/{thread_id}/gateways/{pid}/rearm | duration_h | hidden
 POST /api/v3/ui/threads/{thread_id}/gateways/{pid}/rearm | history | hidden
+POST /api/v3/ui/threads/{thread_id}/goal | goal | hidden
+POST /api/v3/ui/threads/{thread_id}/join | reason | hidden
+POST /api/v3/ui/threads/{thread_id}/join-requests | reason | hidden
+POST /api/v3/ui/threads/{thread_id}/mandate | human_spoke_at | hidden
+POST /api/v3/ui/threads/{thread_id}/mandate | line | hidden
+POST /api/v3/ui/threads/{thread_id}/messages | (text) | hidden
+POST /api/v3/ui/threads/{thread_id}/messages | content | hidden
+POST /api/v3/ui/threads/{thread_id}/messages | files | hidden
+POST /api/v3/ui/threads/{thread_id}/messages | recipients | hidden
+POST /api/v3/ui/threads/{thread_id}/messages | reply_to | hidden
+POST /api/v3/ui/threads/{thread_id}/messages | request | hidden
+POST /api/v3/ui/threads/{thread_id}/messages | summary | hidden
+POST /api/v3/ui/threads/{thread_id}/messages/{message_id}/reactions | action | hidden
+POST /api/v3/ui/threads/{thread_id}/messages/{message_id}/reactions | emoji | hidden
+POST /api/v3/ui/threads/{thread_id}/messages/{message_id}/reactions | reaction | hidden
+POST /api/v3/ui/threads/{thread_id}/messages/{message_id}/reactions | remove | hidden
+POST /api/v3/ui/threads/{thread_id}/participants | address | hidden
+POST /api/v3/ui/threads/{thread_id}/participants | agent | hidden
+POST /api/v3/ui/threads/{thread_id}/participants | reason | hidden
+POST /api/v3/ui/threads/{thread_id}/participants | role | unread | no
+POST /api/v3/ui/threads/{thread_id}/participants/removal | address | hidden
+POST /api/v3/ui/threads/{thread_id}/participants/removal | agent | hidden
 POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept | (body) | unread | no
+POST /api/v3/ui/threads/{thread_id}/reject-join | reason | hidden
+POST /api/v3/ui/threads/{thread_id}/reject-join | target | hidden
 POST /api/v3/ui/threads/{thread_id}/remarks/{remark_id}/reopen | (body) | unread | no
 POST /api/v3/ui/threads/{thread_id}/remarks/{remark_id}/resolve | (body) | unread | no
+POST /api/v3/ui/threads/{thread_id}/reopen | reason | hidden
+POST /api/v3/ui/threads/{thread_id}/requests | content | hidden
+POST /api/v3/ui/threads/{thread_id}/requests | options | hidden
+POST /api/v3/ui/threads/{thread_id}/requests | recipients | hidden
+POST /api/v3/ui/threads/{thread_id}/requests | recommended | hidden
+POST /api/v3/ui/threads/{thread_id}/requests | reply_to | hidden
+POST /api/v3/ui/threads/{thread_id}/requests | summary | hidden
+POST /api/v3/ui/threads/{thread_id}/requests | to | hidden
 POST /api/v3/ui/threads/{thread_id}/secrets | for_human | hidden
 POST /api/v3/ui/threads/{thread_id}/secrets | label | hidden
 POST /api/v3/ui/threads/{thread_id}/secrets | recipient_session_ids | hidden
@@ -122,3 +207,4 @@ POST /api/v3/ui/threads/{thread_id}/secrets | ttl_minutes | hidden
 POST /api/v3/ui/threads/{thread_id}/secrets | ttl_s | hidden
 POST /api/v3/ui/threads/{thread_id}/secrets | ttl_seconds | hidden
 POST /api/v3/ui/threads/{thread_id}/secrets | value | hidden
+PUT /api/v3/ui/threads/{thread_id}/goal | goal | hidden

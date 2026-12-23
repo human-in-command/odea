@@ -27,14 +27,57 @@ import { divertAnswer, recordImages } from '../viewer/viewer.js';
 import { authorName, eraseWindow, menuPoints, rememberRefs, renderText, renderMermaid } from '../messages/messages.js';
 import { readableSize } from '../attachments/attachments-pure.js';
 
+/**
+ * @typedef {import('../../../tests/front/types/api.generated.js').Routes} Routes
+ * @typedef {import('../../../tests/front/types/api.generated.js').Apiv3AttachmentResponse} AttachmentLine
+ * @typedef {Routes['GET /api/v3/threads/{thread_id}'] | null} ThreadRead
+ * @typedef {Routes['GET /api/v3/threads/{thread_id}/documents/{document_id}']} DocumentDetail
+ * @typedef {AttachmentLine & { document_id?: number, deck_title?: string }} FileLine
+ * @typedef {{ ctx: ViewsCtx, tid: number, id: number, actionError: HTMLElement }} MarkdownView
+ */
+/**
+ * The layer of a thread's document, as documents-screen.js keeps it. The views set `archivees`
+ * (the archived-files filter) and read `fil` (the thread) on it.
+ * @typedef {object} DocLayer
+ * @property {number} tid
+ * @property {string} ref
+ * @property {HTMLElement} racine
+ * @property {HTMLElement} corps
+ * @property {HTMLElement} titreDoc
+ * @property {HTMLElement} fin
+ * @property {HTMLElement} outils
+ * @property {{ touche: (ev: Event) => boolean, demonter: () => void } | null} travail
+ * @property {(() => void) | null} minuteur
+ * @property {Element | null} avant
+ * @property {ThreadRead} [fil]
+ * @property {boolean} [archivees]
+ */
+/**
+ * What the views need from documents-screen.js: its layer, the read of the thread, whether the
+ * human takes part in it, the input check of the discreet poll, the reopen banner and the entry point.
+ * @typedef {object} ViewsCtx
+ * @property {() => DocLayer | null} getLayer
+ * @property {(tid: number) => Promise<ThreadRead>} readThread
+ * @property {(t: ThreadRead | undefined) => boolean} threadHuman
+ * @property {() => boolean} activeInput
+ * @property {(t: NonNullable<ThreadRead>, tid: number, actionError: HTMLElement, onReopened: (t: NonNullable<ThreadRead>) => void) => HTMLElement | null} renderReopenBanner
+ * @property {(tid: number, ref: string) => void} openDocumentsScreen
+ */
+
 // -- a Markdown document: reading, remarks on the right --------------------------------------
 
+/**
+ * Mounts the Markdown document `id` of the layer: its reading, its remarks, its archive and pin
+ * controls. A document of a review deck navigates to the deck's layer instead.
+ * @param {ViewsCtx} ctx
+ * @param {number} id
+ */
 export async function mountMarkdown(ctx, id) {
   const cur = ctx.getLayer();
   if (!cur) return;
   const { tid } = cur;
   cur.titreDoc.textContent = tp('de.doc_n', { id });
-  let d;
+  /** @type {DocumentDetail} */ let d;
   try {
     d = await api('GET', `/api/v3/threads/${tid}/documents/${id}`);
   } catch (e) {
@@ -54,109 +97,7 @@ export async function mountMarkdown(ctx, id) {
     navigate(layerPath(tid, ref), true);
     return;
   }
-  const actionError = h('div', { class: 'doc-archive-err', role: 'alert' });
-  const paint = (doc) => {
-    const layer = ctx.getLayer();
-    if (!layer || layer.tid !== tid || layer.ref !== `d${id}`) return;
-    clear(actionError);
-    clear(layer.fin);
-    clear(layer.outils);
-    layer.titreDoc.textContent = doc.title;
-    layer.fin.appendChild(h('span', { class: 'doc-sign lire', text: tp('msg.to_read') }));
-    // No more "Delete": the document is archived (⋯, "I'm done"); "Erase permanently…"
-    // for a secret sits at the bottom of ⋯.
-    const mdBody = h('div', { class: 'msg-body doc-body' }, renderText(doc.content));
-    const left = h('div', { class: 'doc-reading-g' },
-      h('p', { class: 'doc-reading-meta', text: tp('de.posted_meta', { qui: doSessionName(doc.author), quand: when(doc.created_at), tid: doc.thread_id }) }),
-      h('div', { class: 'doc-actions' },
-        h('button', { class: 'btn small', type: 'button', text: tp('de.download_md'),
-          title: tp('de.download_md_tip'),
-          onclick: () => downloadMarkdown(doc) })),
-      mdBody,
-      doc.secret_like && doc.secret_like.length ? h('div', { class: 'msg-secret',
-        text: tp('de.secret_guard_warn', { liste: doc.secret_like.join(', ') }) }) : null);
-    const remarks = h('div', { class: 'card doc-remarks', dataset: { doc: doc.id } });
-    remarks.__doc = doc;
-    const right = h('aside', { class: 'doc-reading-d' }, remarks);
-    const threadBannerHost = h('div', { class: 'doc-archive-host' });
-    const ban = archiveBanner(doc, () => archiveAction(doc, 'restore'));
-    clear(layer.corps).append(...[threadBannerHost, ban, actionError, h('div', { class: 'doc-reading' }, left, right)].filter(Boolean));
-    loadRemarks(remarks);
-    setAffordanceScroll(left);
-    renderMermaid().then(() => setAffordanceScroll(left));
-    if (document.fonts) document.fonts.ready.then(() => setAffordanceScroll(left));
-    ctx.readThread(tid).then((t) => {
-      const live = ctx.getLayer();
-      if (!live || live.tid !== tid || live.ref !== `d${id}` || !t) return;
-      clear(threadBannerHost);
-      const reopenBanner = ctx.renderReopenBanner(t, tid, actionError, () => paint(doc));
-      if (reopenBanner) threadBannerHost.appendChild(reopenBanner);
-      const archivable = !doc.archived_at && t.state === 'open';
-      const human = ctx.threadHuman(t);
-      if (archivable) {
-        const ep = !!doc.pinned_at;
-        const bPin = h('button', { class: `trv-pin-b${ep ? ' on' : ''}`, type: 'button',
-          'aria-pressed': String(ep),
-          title: ep ? tp('de.pin_on_tip') : tp('de.pin_off_tip'),
-          onclick: () => pinAction(doc, ep ? 'unpin' : 'pin') },
-        pinIcon(ep, 13),
-        h('span', { text: tp(ep ? 'rx.e_pin' : 'sec.mark_pin') }));
-        live.outils.append(bPin);
-        live.outils.append(h('button', { class: 'btn small doc-finished', type: 'button', text: finishedLabel(), title: doneHelp(),
-          onclick: () => archiveAction(doc, 'archive') }));
-      }
-      if (archivable || human) live.outils.append(menuArchiver(doc, archivable, human));
-      // The remark field follows the thread composer; an archived document no longer receives writes.
-      if (archivable && human) right.appendChild(composeRemark(doc));
-    });
-  };
-  async function pinAction(doc, action) {
-    clear(actionError);
-    try {
-      const update = await api('POST', pinPath(tid, 'texte', doc.id, action));
-      paint(update && update.id ? { ...doc, ...update } : doc);
-    } catch (e) {
-      const light = archivedDocumentMessage(e);
-      actionError.appendChild(light
-        ? h('div', { class: 'error-line', role: 'alert', text: light })
-        : errorBox(e));
-    }
-  }
-  async function archiveAction(doc, action) {
-    clear(actionError);
-    try {
-      const update = await api('POST', archivePath(tid, 'texte', doc.id, action));
-      paint(update && update.id ? { ...doc, ...update } : doc);
-    } catch (e) {
-      const light = archivedDocumentMessage(e);
-      actionError.appendChild(light
-        ? h('div', { class: 'error-line', role: 'alert', text: light })
-        : errorBox(e));
-    }
-  }
-  function menuArchiver(doc, archivable, human) {
-    const menu = h('div', { class: 'trv-menu', hidden: true });
-    const b = h('button', { class: 'docv-b trv-menu-b', type: 'button', text: '…',
-      'aria-label': tp('de.more_options'), 'aria-haspopup': 'menu', 'aria-expanded': 'false', title: tp('de.more_options') });
-    /** @type {Array<import('../core/menu-pure.js').MenuItemSpec | '-'>} */
-    const items = [];
-    if (archivable) {
-      items.push({ label: finishedLabel(), title: doneHelp(), className: 'chip trv-arch doc-finished-m',
-        onSelect: () => archiveAction(doc, 'archive') });
-      items.push({ label: tp('de.archive'), title: tp('de.archive_doc_tip'), className: 'chip trv-arch',
-        onSelect: () => archiveAction(doc, 'archive') });
-    }
-    if (archivable && human) items.push('-');
-    if (human) {
-      items.push({ label: tp('de.erase_perm_dots'), title: tp('de.erase_secret_tip'), className: 'chip trv-eff',
-        onSelect: () => eraseWindow({ genre: 'document', nom: doc.title, chemin: erasePath(tid, 'document', doc.id), rangeable: archivable,
-          apres: () => navigate(threadPath(tid)) }) });
-    }
-    fillMenuItems(menu, items, { itemClass: 'btn-item', dangerClass: '', separatorClass: 'trv-menu-sep' });
-    bindMenu({ trigger: b, panel: menu, label: tp('de.more_options'), outsideIgnore: '.trv-menu-corner' });
-    return h('div', { class: 'trv-menu-corner' }, b, menu);
-  }
-  paint(d);
+  paintMarkdown({ ctx, tid, id, actionError: h('div', { class: 'doc-archive-err', role: 'alert' }) }, d);
   // The discreet poll of the former page: only the list of remarks.
   // The reread carries a poll timeout: beyond it, a missed tick.
   activeAfterFetch.minuteur = registerPoll('doc-remarks', () => {
@@ -171,7 +112,143 @@ export async function mountMarkdown(ctx, id) {
   });
 }
 
-/** The banner "Archived by X, on … — Restore". */
+/**
+ * Paints the reading of a Markdown document in its layer: the text, the remarks, the controls.
+ * @param {MarkdownView} md
+ * @param {DocumentDetail} doc
+ */
+function paintMarkdown(md, doc) {
+  const { ctx, tid, id, actionError } = md;
+  const layer = ctx.getLayer();
+  if (!layer || layer.tid !== tid || layer.ref !== `d${id}`) return;
+  clear(actionError);
+  clear(layer.fin);
+  clear(layer.outils);
+  layer.titreDoc.textContent = doc.title;
+  layer.fin.appendChild(h('span', { class: 'doc-sign lire', text: tp('msg.to_read') }));
+  // No more "Delete": the document is archived (⋯, "I'm done"); "Erase permanently…"
+  // for a secret sits at the bottom of ⋯.
+  const mdBody = h('div', { class: 'msg-body doc-body' }, renderText(doc.content));
+  const left = h('div', { class: 'doc-reading-g' },
+    h('p', { class: 'doc-reading-meta', text: tp('de.posted_meta', { qui: doSessionName(doc.author), quand: when(doc.created_at), tid: doc.thread_id }) }),
+    h('div', { class: 'doc-actions' },
+      h('button', { class: 'btn small', type: 'button', text: tp('de.download_md'),
+        title: tp('de.download_md_tip'),
+        onclick: () => downloadMarkdown(doc) })),
+    mdBody,
+    doc.secret_like && doc.secret_like.length ? h('div', { class: 'msg-secret',
+      text: tp('de.secret_guard_warn', { liste: doc.secret_like.join(', ') }) }) : null);
+  const remarks = h('div', { class: 'card doc-remarks', dataset: { doc: doc.id } });
+  remarks.__doc = doc;
+  const right = h('aside', { class: 'doc-reading-d' }, remarks);
+  const threadBannerHost = h('div', { class: 'doc-archive-host' });
+  const ban = archiveBanner(doc, () => archiveAction(md, doc, 'restore'));
+  clear(layer.corps).append(...[threadBannerHost, ban, actionError, h('div', { class: 'doc-reading' }, left, right)]
+    .filter(/** @param {Element | null} n @returns {n is Element} */ (n) => Boolean(n)));
+  loadRemarks(remarks);
+  setAffordanceScroll(left);
+  renderMermaid().then(() => setAffordanceScroll(left));
+  if (document.fonts) document.fonts.ready.then(() => setAffordanceScroll(left));
+  ctx.readThread(tid).then((t) => {
+    const live = ctx.getLayer();
+    if (!live || live.tid !== tid || live.ref !== `d${id}` || !t) return;
+    clear(threadBannerHost);
+    const reopenBanner = ctx.renderReopenBanner(t, tid, actionError, () => paintMarkdown(md, doc));
+    if (reopenBanner) threadBannerHost.appendChild(reopenBanner);
+    const archivable = !doc.archived_at && t.state === 'open';
+    const human = ctx.threadHuman(t);
+    if (archivable) {
+      const ep = !!doc.pinned_at;
+      const bPin = h('button', { class: `trv-pin-b${ep ? ' on' : ''}`, type: 'button',
+        'aria-pressed': String(ep),
+        title: ep ? tp('de.pin_on_tip') : tp('de.pin_off_tip'),
+        onclick: () => pinAction(md, doc, ep ? 'unpin' : 'pin') },
+      pinIcon(ep, 13),
+      h('span', { text: tp(ep ? 'rx.e_pin' : 'sec.mark_pin') }));
+      live.outils.append(bPin);
+      live.outils.append(h('button', { class: 'btn small doc-finished', type: 'button', text: finishedLabel(), title: doneHelp(),
+        onclick: () => archiveAction(md, doc, 'archive') }));
+    }
+    if (archivable || human) live.outils.append(menuArchiver(md, doc, archivable, human));
+    // The remark field follows the thread composer; an archived document no longer receives writes.
+    if (archivable && human) right.appendChild(composeRemark(doc));
+  });
+}
+
+/**
+ * Pins or unpins the Markdown document, then repaints it; a refusal is shown in the error line.
+ * @param {MarkdownView} md
+ * @param {DocumentDetail} doc
+ * @param {string} action
+ */
+async function pinAction(md, doc, action) {
+  clear(md.actionError);
+  try {
+    const update = await api('POST', pinPath(md.tid, 'texte', doc.id, action));
+    paintMarkdown(md, update && update.id ? { ...doc, ...update } : doc);
+  } catch (e) {
+    const light = archivedDocumentMessage(e);
+    md.actionError.appendChild(light
+      ? h('div', { class: 'error-line', role: 'alert', text: light })
+      : errorBox(e));
+  }
+}
+
+/**
+ * Archives or restores the Markdown document, then repaints it; a refusal is shown in the error line.
+ * @param {MarkdownView} md
+ * @param {DocumentDetail} doc
+ * @param {string} action
+ */
+async function archiveAction(md, doc, action) {
+  clear(md.actionError);
+  try {
+    const update = await api('POST', archivePath(md.tid, 'texte', doc.id, action));
+    paintMarkdown(md, update && update.id ? { ...doc, ...update } : doc);
+  } catch (e) {
+    const light = archivedDocumentMessage(e);
+    md.actionError.appendChild(light
+      ? h('div', { class: 'error-line', role: 'alert', text: light })
+      : errorBox(e));
+  }
+}
+
+/**
+ * The "…" menu of a Markdown document: finish, archive, and erase when a human takes part.
+ * @param {MarkdownView} md
+ * @param {DocumentDetail} doc
+ * @param {boolean} archivable
+ * @param {boolean} human
+ */
+function menuArchiver(md, doc, archivable, human) {
+  const { tid } = md;
+  const menu = h('div', { class: 'trv-menu', hidden: true });
+  const b = h('button', { class: 'docv-b trv-menu-b', type: 'button', text: '…',
+    'aria-label': tp('de.more_options'), 'aria-haspopup': 'menu', 'aria-expanded': 'false', title: tp('de.more_options') });
+  /** @type {Array<import('../core/menu-pure.js').MenuItemSpec | '-'>} */
+  const items = [];
+  if (archivable) {
+    items.push({ label: finishedLabel(), title: doneHelp(), className: 'chip trv-arch doc-finished-m',
+      onSelect: () => archiveAction(md, doc, 'archive') });
+    items.push({ label: tp('de.archive'), title: tp('de.archive_doc_tip'), className: 'chip trv-arch',
+      onSelect: () => archiveAction(md, doc, 'archive') });
+  }
+  if (archivable && human) items.push('-');
+  if (human) {
+    items.push({ label: tp('de.erase_perm_dots'), title: tp('de.erase_secret_tip'), className: 'chip trv-eff',
+      onSelect: () => eraseWindow({ genre: 'document', nom: doc.title, chemin: erasePath(tid, 'document', doc.id), rangeable: archivable,
+        apres: () => navigate(threadPath(tid)) }) });
+  }
+  fillMenuItems(menu, items, { itemClass: 'btn-item', dangerClass: '', separatorClass: 'trv-menu-sep' });
+  bindMenu({ trigger: b, panel: menu, label: tp('de.more_options'), outsideIgnore: '.trv-menu-corner' });
+  return h('div', { class: 'trv-menu-corner' }, b, menu);
+}
+
+/**
+ * The banner "Archived by X, on … — Restore".
+ * @param {DocumentDetail | null | undefined} d
+ * @param {() => void} restore
+ */
 function archiveBanner(d, restore) {
   if (!d || !d.archived_at) return null;
   const b = h('button', { class: 'btn small', type: 'button', text: tp('de.restore') });
@@ -187,14 +264,16 @@ function archiveBanner(d, restore) {
 /**
  * The grid also reads archived attachments (`?archived=true`), hidden by default behind
  * "Archived · N". `back`: { texte, annuler }, the return line that follows an action.
+ * @param {ViewsCtx} ctx
+ * @param {{ texte?: string, annuler?: () => void } | null} [back]
  */
 export async function mountFiles(ctx, back) {
   const cur = ctx.getLayer();
   if (!cur) return;
   const { tid } = cur;
   if (!back) clear(cur.corps).appendChild(h('div', { class: 'doc-reading-empty faint', text: tp('common.loading') }));
-  let attachments;
-  let thread;
+  /** @type {Routes['GET /api/v3/threads/{thread_id}/attachments'] | undefined} */ let attachments;
+  /** @type {ThreadRead | undefined} */ let thread;
   try {
     [attachments, thread] = await Promise.all([
       api('GET', `/api/v3/threads/${tid}/attachments?limit=200&order=recent&archived=true`),
@@ -257,6 +336,10 @@ export async function mountFiles(ctx, back) {
  * for video/audio, escaped text or inline reader for supported formats, icon otherwise;
  * name, size, author, time, "Download". With `batch`, the ⋯ menu archives/restores and
  * offers "Erase permanently…".
+ * @param {ViewsCtx} ctx
+ * @param {number} tid
+ * @param {FileLine} p
+ * @param {{ humain: boolean } | null} batch
  */
 function fileCard(ctx, tid, p, batch) {
   const kind = attachmentKind(p.type);
@@ -267,7 +350,7 @@ function fileCard(ctx, tid, p, batch) {
   const card = h('div', { class: `fich-card${archivee ? ' archived' : ''}` });
   const upper = batch ? null : suppression(tid, { genre: kind || 'fichier', id: p.id, titre: p.name, message_id: p.message_id },
     () => card.remove());
-  const restore = archivee && batch.humain ? h('button', { class: 'btn small', type: 'button', text: tp('de.restore'),
+  const restore = archivee && batch && batch.humain ? h('button', { class: 'btn small', type: 'button', text: tp('de.restore'),
     title: tp('de.restore_file_tip'), onclick: () => attachmentAction(ctx, tid, p, 'restore', status) }) : null;
   const readingInfo = detectAttachmentReader(attachment);
   let body;
@@ -293,7 +376,7 @@ function fileCard(ctx, tid, p, batch) {
     alreadyOpen ? null : h('button', { class: 'btn small', type: 'button', text: tp('de.download'), title: tp('de.save_file', { nom: p.name }),
       onclick: () => download(tid, attachment, status) }),
     restore,
-    !batch ? upper.bouton : batch.humain ? fileMenu(ctx, tid, p, archivee, status) : null,
+    upper ? upper.bouton : batch && batch.humain ? fileMenu(ctx, tid, p, archivee, status) : null,
   ].filter(Boolean);
   const parentDocId = Number(p.deck_id || p.document_id || 0);
   const parentDocRef = parentDocId > 0 ? `t${parentDocId}` : null;
@@ -322,9 +405,14 @@ function fileCard(ctx, tid, p, batch) {
 /**
  * The ⋯ menu of a file: Archive (a thread file; that of a review deck is archived with its
  * block), then "Erase permanently…".
+ * @param {ViewsCtx} ctx
+ * @param {number} tid
+ * @param {FileLine} p
+ * @param {boolean} archivee
+ * @param {HTMLElement} status
  */
 function fileMenu(ctx, tid, p, archivee, status) {
-  const items = [];
+  /** @type {Parameters<typeof menuPoints>[0]} */ const items = [];
   const archivable = !archivee && p.message_id !== null && p.message_id !== undefined;
   if (archivable) {
     items.push({ libelle: tp('de.archive'), titre: tp('de.archive_file_tip'),
@@ -339,6 +427,11 @@ function fileMenu(ctx, tid, p, archivee, status) {
 /**
  * Archive or restore an attachment, then reread the grid; archiving leaves its return line
  * with "Cancel".
+ * @param {ViewsCtx} ctx
+ * @param {number} tid
+ * @param {FileLine} p
+ * @param {string} action
+ * @param {HTMLElement} status
  */
 async function attachmentAction(ctx, tid, p, action, status) {
   try {

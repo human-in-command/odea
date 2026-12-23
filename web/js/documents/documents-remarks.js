@@ -11,15 +11,25 @@
 import { $, $$, afterAction, api, clear, errorBox, h } from '../core/core.js';
 import { missedTick } from '../core/core-pure.js';
 import { forPicker, lengthWarning } from '../composer/composer.js';
-import { deletable, deleteLabel, deletionPath, deletionQuestion, deletionRefusal } from './documents-pure.js';
+import { deletable, deleteLabel, deletionPath, deletionQuestion, deletionRefusal, presentLines } from './documents-pure.js';
 import { markdownFileName } from '../threads/download-pure.js';
 import { ptPost } from '../for-you/for-you-post.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { adjustScale, hiddenParam, messageEl, renderMermaid } from '../messages/messages.js';
 
 /**
+ * The document a remark is written under: its id, its thread and its date.
+ * @typedef {{ id: number, thread_id: number, created_at?: string, title?: string, content?: string | null }} RemarkDoc
+ */
+/**
+ * A remark card: the document it belongs to is kept on the element.
+ * @typedef {HTMLElement & { __doc: RemarkDoc, dataset: DOMStringMap }} RemarkCard
+ */
+
+/**
  * Sets (or replays) horizontal scroll fade affordances on wide blocks of `container`
  * (tables, Mermaid diagrams, formulas, code blocks).
+ * @param {HTMLElement | null | undefined} container
  */
 export function setAffordanceScroll(container) {
   if (!container) return;
@@ -53,6 +63,10 @@ export function setAffordanceScroll(container) {
 /**
  * Delete a deposit (document or attachment): button + confirmation panel calling
  * `DELETE` and invoking `after()` on success.
+ * @param {number | string} tid
+ * @param {import('./documents-names-pure.js').DocLine} l
+ * @param {() => void} after
+ * @param {{ texte?: boolean }} [options]
  */
 export function suppression(tid, l, after, { texte: text = false } = {}) {
   const error = h('div', { class: 'doc-del-err', role: 'alert' });
@@ -66,7 +80,7 @@ export function suppression(tid, l, after, { texte: text = false } = {}) {
     : h('button', { class: 'doc-del-b', type: 'button', text: '✕',
       title: deleteLabel(l), 'aria-label': `${deleteLabel(l)} « ${l.titre} »` });
   if (!deletable(l)) button.hidden = true;
-  button.addEventListener('click', (ev) => {
+  button.addEventListener('click', (/** @type {MouseEvent} */ ev) => {
     ev.stopPropagation();
     clear(error);
     panel.hidden = !panel.hidden;
@@ -76,7 +90,7 @@ export function suppression(tid, l, after, { texte: text = false } = {}) {
     yes.disabled = true;
     clear(error);
     try {
-      await api('DELETE', deletionPath(tid, l.genre, l.id));
+      await api('DELETE', deletionPath(tid, String(l.genre), l.id));
     } catch (e) {
       yes.disabled = false;
       const light = deletionRefusal(e);
@@ -88,7 +102,10 @@ export function suppression(tid, l, after, { texte: text = false } = {}) {
   return { bouton: button, panneau: panel };
 }
 
-/** Saves the Markdown content of the document as UTF-8 via Blob download. */
+/**
+ * Saves the Markdown content of the document as UTF-8 via Blob download.
+ * @param {RemarkDoc} d
+ */
 export function downloadMarkdown(d) {
   const blob = new Blob([d.content || ''], { type: 'text/markdown;charset=utf-8' });
   const url = URL.createObjectURL(blob);
@@ -102,17 +119,30 @@ export function downloadMarkdown(d) {
 
 const FOLD_REM = 'odea.rem-replie';
 function foldedRemark() { try { return localStorage.getItem(FOLD_REM) === '1'; } catch (e) { return false; } }
+/**
+ * @param {boolean} v
+ */
 function keepFold(v) {
   try { if (v) localStorage.setItem(FOLD_REM, '1'); else localStorage.removeItem(FOLD_REM); } catch (e) { /* in memory */ }
 }
 
 const REM_STORE = 'odea.rem.';
+/**
+ * @param {number | string} did
+ */
 function remarkDraft(did) { try { return localStorage.getItem(REM_STORE + did) || ''; } catch (e) { return ''; } }
+/**
+ * @param {number | string} did
+ * @param {string} v
+ */
 function keepRemark(did, v) {
   try { if (v) localStorage.setItem(REM_STORE + did, v); else localStorage.removeItem(REM_STORE + did); } catch (e) { /* in memory */ }
 }
 
-/** Foldable remark composer placed under a document in the thread layer. */
+/**
+ * Foldable remark composer placed under a document in the thread layer.
+ * @param {RemarkDoc} d
+ */
 export function composeRemark(d) {
   const error = h('div', { class: 'cmp-stat', role: 'alert' });
   const ack = h('div', { class: 'cmp-stat', role: 'status' });
@@ -139,7 +169,7 @@ export function composeRemark(d) {
       h('a', { href: `/threads/${d.thread_id}`, text: tp('docs.see_in_thread') })));
   }
   send.addEventListener('click', post);
-  ta.addEventListener('keydown', (ev) => {
+  ta.addEventListener('keydown', (/** @type {KeyboardEvent} */ ev) => {
     if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); send.click(); }
   });
   const fold = h('button', { class: 'doc-rem-fold', type: 'button' });
@@ -154,7 +184,7 @@ export function composeRemark(d) {
     h('div', { class: 'section-title' }, h('span', { text: tp('docs.remark_title') }), fold),
     body,
     ack);
-  const setFold = (folded) => {
+  const setFold = (/** @type {boolean} */ folded) => {
     card.classList.toggle('replie', folded);
     body.hidden = folded;
     fold.textContent = folded ? tp('docs.open_up') : tp('docs.fold_down');
@@ -174,20 +204,25 @@ export function composeRemark(d) {
 /**
  * Fetches thread messages referencing this document (`viewed_doc == d.id`) and replies to
  * them, paginating backwards up to 10 pages of 200.
+ * @param {RemarkDoc} d
+ * @param {import('../core/core-pure.js').ReadOptions} [opts]
  */
 async function documentRemarks(d, opts) {
+  /** @type {import('./documents-names-pure.js').DocLine[]} */
   const read = [];
   let before = Number.MAX_SAFE_INTEGER;
   for (let i = 0; i < 10; i++) {
+    /** @type {{ items?: unknown[] | null, has_more?: boolean }} */
     const page = await api('GET', `/api/v3/threads/${d.thread_id}/messages?limit=200&before=${before}${hiddenParam(d.thread_id)}`, undefined, opts);
-    const items = page.items || [];
+    const items = presentLines(page.items);
     read.push(...items);
     if (!items.length || !page.has_more) break;
-    const oldMore = items.reduce((a, b) => (a.id < b.id ? a : b));
-    if (oldMore.created_at < d.created_at) break;
-    before = oldMore.id;
+    const oldMore = items.reduce((a, b) => (Number(a.id) < Number(b.id) ? a : b));
+    // Both dates are compared only when both are strings, as the comparison of other values was never meant.
+    if (typeof oldMore.created_at === 'string' && typeof d.created_at === 'string' && oldMore.created_at < d.created_at) break;
+    before = Number(oldMore.id);
   }
-  read.sort((a, b) => a.id - b.id);
+  read.sort((a, b) => Number(a.id) - Number(b.id));
   const guard = new Set();
   const out = [];
   for (const m of read) {
@@ -200,7 +235,11 @@ async function documentRemarks(d, opts) {
   return { items: out, byId: new Map(read.map((m) => [m.id, m])) };
 }
 
-/** Places (or replaces) the list of remarks in its card by fingerprint. */
+/**
+ * Places (or replaces) the list of remarks in its card by fingerprint.
+ * @param {RemarkCard} card
+ * @param {import('../core/core-pure.js').ReadOptions} [opts]
+ */
 export async function loadRemarks(card, opts) {
   const d = card.__doc;
   let r;
@@ -222,7 +261,11 @@ export async function loadRemarks(card, opts) {
       h('span', { class: 'sub', text: count ? tn('docs.remarks', count)
         + (r.items.length > count ? ` · ${tn('docs.new_replies', r.items.length - count)}` : '') : '' })),
     r.items.length
-      ? h('div', { class: 'messages doc-rem-liste' }, r.items.map((m) => messageEl(m, r.byId)))
+      ? h('div', { class: 'messages doc-rem-liste' }, r.items.map((m) => messageEl(
+        // The remarks are thread messages: the server sends them in the card shape that messageEl renders.
+        /** @type {import('../messages/messages-card.js').CardMessage} */ (m),
+        // The same reason as for the items: the map holds the thread messages in the card shape.
+        /** @type {Map<number, import('../messages/messages-card.js').CardMessage>} */ (r.byId))))
       : h('div', { class: 'faint doc-rem-empty', text: tp('docs.no_remarks_yet') }));
   setAffordanceScroll(card);
   renderMermaid().then(() => setAffordanceScroll(card));

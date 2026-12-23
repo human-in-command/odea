@@ -64,9 +64,10 @@
     "js/decks/decks-screen.js": 7,
     "js/documents/all-documents-basics-pure.js": 51,
     "js/documents/all-documents-batch-pure.js": 21,
+    "js/documents/all-documents-events.js": 2,
     "js/documents/all-documents-groups-pure.js": 61,
     "js/documents/all-documents-pure.js": 8,
-    "js/documents/all-documents.js": 70,
+    "js/documents/all-documents.js": 67,
     "js/documents/documents-erase-pure.js": 8,
     "js/documents/documents-names-pure.js": 11,
     "js/documents/documents-paths-pure.js": 1,
@@ -177,7 +178,7 @@
     "js/network/network-strip-pure.js": 1,
     "js/network/network-style-3d.js": 8,
     "js/network/network-style.js": 10,
-    "js/network/network-tags.js": 21,
+    "js/network/network-tags.js": 20,
     "js/network/network-textures.js": 16,
     "js/network/network-timeline.js": 10,
     "js/network/network-tips.js": 19,
@@ -283,9 +284,5 @@
     "js/wakeups/wakeups-ui-sections.js": 1
   },
   "import_cycle_edges": {},
-  "max_function_lines": {
-    "documents/all-documents.js": 508,
-    "documents/documents-screen-views.js": 147,
-    "documents/documents-screen.js": 236
-  }
+  "max_function_lines": {}
 }
