@@ -55,3 +55,26 @@ export function nextTap(last, target, ev) {
                     Math.hypot(ev.clientX - last.x, ev.clientY - last.y) < TAP.doubleDist);
   return { double, last: double ? null : { id: target ? target.id : null, t: now, x: ev.clientX, y: ev.clientY } };
 }
+
+/**
+ * A hovered name opens into a card, which takes its place elsewhere: as long as the mouse stays
+ * where the name was read, and no other name came there, it still points at that session.
+ *
+ * @param {any} hit what lies under the pointer, or null
+ * @param {any} read the name read last, or null
+ * @param {number} x @param {number} y
+ * @param {{named: boolean, box: (node: any) => {left: number, right: number, top: number, bottom: number},
+ *   there: (node: any) => boolean}} on `named`: the hit is a name
+ * @returns {{hit: any, read: any}}
+ */
+export function keptName(hit, read, x, y, { named, box, there }) {
+  if (named) {
+    if (read && read.node === hit.node) return { hit, read };
+    const r = box(hit.node);
+    return { hit, read: { node: hit.node, left: r.left - 2, right: r.right + 2, top: r.top - 2, bottom: r.bottom + 2 } };
+  }
+  if (read && there(read.node) && x >= read.left && x <= read.right && y >= read.top && y <= read.bottom) {
+    return { hit: { node: read.node }, read };
+  }
+  return { hit, read: null };
+}

@@ -8,6 +8,16 @@
 import { angularDiff, resolveCompassSlots } from './network-g5-angles-pure.js';
 import { G5, cmp } from './network-g5-measures-pure.js';
 
+/**
+ * @typedef {import('./network-g5-measures-pure.js').Sharing} Sharing
+ * @typedef {import('./network-g5-measures-pure.js').Team} Team
+ * @typedef {import('./network-g5-measures-pure.js').Peer} Peer
+ * @typedef {import('./network-g5-measures-pure.js').Measures} Measures
+ * @typedef {Record<string, any>} Loose a quarter, a satellite or an island. Left open:
+ * `network-g5-sharing-pure.js` hands these over untyped.
+ */
+
+/** @param {string|null|undefined} raw */
 export function normKey(raw) {
   return String(raw || '').trim().toLowerCase();
 }
@@ -27,13 +37,14 @@ export function normKey(raw) {
  * - The organization outer dotted ring sits at `orgR` enclosing all quarters and peers.
  *
  * @param {number} myCircleR
- * @param {Record<string, any> | null | undefined} sharing
- * @param {Array<Record<string, any>>} [extSessions]
+ * @param {Sharing | null | undefined} sharing
+ * @param {Array<{ownerName?: string|null}>} [extSessions]
  * @param {{ teamAngles?: Map<*, number>, peerAngles?: Map<string, number>, r?: Partial<typeof G5> } | null} [targets]
  */
 export function layoutB2Perimeter(myCircleR, sharing, extSessions = [], targets = null) {
-  const teams = Array.isArray(sharing && sharing.teams) ? sharing.teams : [];
-  const standalonePeers = Array.isArray(sharing && sharing.standalonePeers) ? sharing.standalonePeers : [];
+  // an array found under `sharing` means `sharing` is there
+  const teams = Array.isArray(sharing && sharing.teams) ? /** @type {Team[]} */ (/** @type {Sharing} */ (sharing).teams) : [];
+  const standalonePeers = Array.isArray(sharing && sharing.standalonePeers) ? /** @type {Peer[]} */ (/** @type {Sharing} */ (sharing).standalonePeers) : [];
   const teamAngles = targets && targets.teamAngles instanceof Map ? targets.teamAngles : null;
   const peerAngles = targets && targets.peerAngles instanceof Map ? targets.peerAngles : null;
 
@@ -77,12 +88,12 @@ export function layoutB2Perimeter(myCircleR, sharing, extSessions = [], targets 
     const rawPeers = spec.team.peers || [];
     const orderedPeers = peerAngles && rawPeers.some((p) => Number.isFinite(peerTargetAngle(peerAngles, p)))
       ? rawPeers
-        .map((p, idx) => {
+        .map((/** @type {Peer} */ p, /** @type {number} */ idx) => {
           const ang = peerTargetAngle(peerAngles, p);
-          return { p, idx, off: Number.isFinite(ang) ? angularDiff(ang, aMid) : 0 };
+          return { p, idx, off: Number.isFinite(ang) ? angularDiff(/** @type {number} */ (ang), aMid) : 0 };   // finite: a number
         })
-        .sort((a, b) => (a.off - b.off) || (a.idx - b.idx))
-        .map((x) => x.p)
+        .sort((/** @type {{off: number, idx: number}} */ a, /** @type {{off: number, idx: number}} */ b) => (a.off - b.off) || (a.idx - b.idx))
+        .map((/** @type {{p: Peer}} */ x) => x.p)
       : rawPeers;
     satellites.push(...placeArc(arc, orderedPeers, spec.aStart, spec.aEnd, spec.team.id, false));
   }
@@ -112,23 +123,23 @@ const TOP_GAP = 0.30;
 
 /**
  * @param {Map<string, number> | null} peerAngles
- * @param {Record<string, any> | null | undefined} p
+ * @param {Peer | null | undefined} p
  * @returns {number | null}
  */
 function peerTargetAngle(peerAngles, p) {
   if (!peerAngles || !p) return null;
   const byName = p.name ? peerAngles.get(normKey(p.name)) : undefined;
-  if (Number.isFinite(byName)) return byName;
+  if (Number.isFinite(byName)) return /** @type {number} */ (byName);   // finite: a number
   const byHandle = p.handle ? peerAngles.get(normKey(p.handle)) : undefined;
-  if (Number.isFinite(byHandle)) return byHandle;
+  if (Number.isFinite(byHandle)) return /** @type {number} */ (byHandle);
   return null;
 }
 
 /**
  * The angular sector of each team, and of the standalone peers (one each, or one shared arc).
  *
- * @param {Array<Record<string, any>>} teams
- * @param {Array<Record<string, any>>} standalonePeers
+ * @param {Team[]} teams
+ * @param {Peer[]} standalonePeers
  * @param {Map<*, number> | null} teamAngles
  * @param {Map<string, number> | null} peerAngles
  * @param {number} satR
@@ -138,8 +149,10 @@ function peerTargetAngle(peerAngles, p) {
 function perimeterSpecs(teams, standalonePeers, teamAngles, peerAngles, satR, rIn, baseOrbitR) {
   const sectorGap = SECTOR_GAP;
   const topGap = TOP_GAP;
+  /** @type {Array<{team: Team, aStart: number, aEnd: number}>} */
   const teamSpecs = [];
   let standaloneArc = null;
+  /** @type {Array<{peer: Peer, aStart: number, aEnd: number}>} */
   const standaloneSpecs = [];
 
   const hasAnyTarget = Boolean(
@@ -152,7 +165,7 @@ function perimeterSpecs(teams, standalonePeers, teamAngles, peerAngles, satR, rI
     // while strictly enforcing non-overlapping angular separation.
     const minOrbit = Math.min(baseOrbitR, rIn + satR + 26);
     const singleSatSpan = 2 * Math.asin(Math.min(0.85, (satR + 10) / minOrbit));
-    /** @type {Array.<{id: string, kind: string, team?: *, peer?: *, span: number, target: *}>} */
+    /** @type {Array.<{id: string, kind: string, team?: Team, peer?: Peer, span: number, target: number|null|undefined}>} */
     const slots = [];
     for (const t of teams) {
       const n = (t.peers || []).length;
@@ -177,9 +190,10 @@ function perimeterSpecs(teams, standalonePeers, teamAngles, peerAngles, satR, rI
       const slot = slots[i];
       const res = resolved[i];
       if (slot.kind === 'team') {
-        teamSpecs.push({ team: slot.team, aStart: res.aStart, aEnd: res.aEnd });
+        // a 'team' slot carries its team, any other its peer
+        teamSpecs.push({ team: /** @type {Team} */ (slot.team), aStart: res.aStart, aEnd: res.aEnd });
       } else {
-        standaloneSpecs.push({ peer: slot.peer, aStart: res.aStart, aEnd: res.aEnd });
+        standaloneSpecs.push({ peer: /** @type {Peer} */ (slot.peer), aStart: res.aStart, aEnd: res.aEnd });
       }
     }
   } else if (teams.length === 1) {
@@ -207,7 +221,7 @@ function perimeterSpecs(teams, standalonePeers, teamAngles, peerAngles, satR, rI
     }
   } else if (teams.length >= 3) {
     // Distribute all teams (plus a standalone slot if present) clockwise from top+topGap/2.
-    /** @type {Array<{kind: string, team?: Record<string, any>, w: number}>} */
+    /** @type {Array<{kind: string, team?: Team, w: number}>} */
     const slots = teams.map((t) => ({ kind: 'team', team: t, w: Math.max(2, (t.peers || []).length) }));
     if (standalonePeers.length) {
       const midIdx = Math.floor(slots.length / 2);
@@ -219,7 +233,7 @@ function perimeterSpecs(teams, standalonePeers, teamAngles, peerAngles, satR, rI
     for (const slot of slots) {
       const span = (slot.w / totalW) * totalSpan;
       if (slot.kind === 'team') {
-        teamSpecs.push({ team: slot.team, aStart: cursor, aEnd: cursor + span });
+        teamSpecs.push({ team: /** @type {Team} */ (slot.team), aStart: cursor, aEnd: cursor + span });   // a 'team' slot carries it
       } else {
         standaloneArc = { aStart: cursor, aEnd: cursor + span };
       }
@@ -234,7 +248,7 @@ function perimeterSpecs(teams, standalonePeers, teamAngles, peerAngles, satR, rI
 /**
  * Whether any quarter needs a staggered two-tier arc (> 6 people or tight arc).
  *
- * @param {Array<{team: Record<string, any>, aStart: number, aEnd: number}>} teamSpecs
+ * @param {Array<{team: Team, aStart: number, aEnd: number}>} teamSpecs
  * @param {number} satR
  * @param {number} baseOrbitR
  */
@@ -258,7 +272,7 @@ function perimeterNeedsTwoTiers(teamSpecs, satR, baseOrbitR) {
 
 /**
  * @param {ArcPlan} arc
- * @param {Record<string, any>} p
+ * @param {Peer} p
  * @param {*} teamId
  * @param {boolean} standalone
  * @param {number} angle
@@ -282,15 +296,16 @@ function satelliteAt(arc, p, teamId, standalone, angle, orbitR) {
 
 /**
  * @param {ArcPlan} arc
- * @param {Array<Record<string, any>>} peers
+ * @param {Peer[]} peers
  * @param {number} aStart
  * @param {number} aEnd
  * @param {*} teamId
  * @param {boolean} standalone
- * @returns {Array<Record<string, any>>}
+ * @returns {Array<ReturnType<typeof satelliteAt>>}
  */
 function placeArc(arc, peers, aStart, aEnd, teamId, standalone) {
   const { satR, rTier1, rTier2, needsTwoTiers } = arc;
+  /** @type {Array<ReturnType<typeof satelliteAt>>} */
   const out = [];
   const n = peers.length;
   if (!n) return out;
@@ -333,16 +348,21 @@ function placeArc(arc, peers, aStart, aEnd, teamId, standalone) {
 /**
  * The team quarter of one of my agents lent to a team: its only active availability. An agent
  * lent to several teams (or to none shown) keeps its repository island: `null`.
+ * @param {{isMine?: boolean, liaisonTeams?: number[]}|null|undefined} s
+ * @param {Sharing|null|undefined} sharing @param {boolean} b2Active
  */
 export function lentTeamOf(s, sharing, b2Active) {
   if (!b2Active || !s || s.isMine === false) return null;
   const ids = Array.isArray(s.liaisonTeams) ? s.liaisonTeams : [];
   if (ids.length !== 1) return null;
   const teams = (sharing && sharing.teams) || [];
-  return teams.some((t) => t && t.id === ids[0]) ? ids[0] : null;
+  return teams.some((/** @type {Team} */ t) => t && t.id === ids[0]) ? ids[0] : null;
 }
 
-/** Groups lent sessions by team id, in a stable order (by session id). */
+/**
+ * Groups lent sessions by team id, in a stable order (by session id).
+ * @param {Loose[]} list
+ */
 export function lentByTeam(list) {
   const by = new Map();
   for (const s of [...list].sort((a, b) => cmp(a.id, b.id))) {
@@ -355,6 +375,7 @@ export function lentByTeam(list) {
 /**
  * Places for `n` lent agents inside a team quarter: side by side on an arc, centered on the
  * middle of the wedge, just outside its inner edge (before the satellites of the team).
+ * @param {Loose} q @param {number} n
  */
 export function lentPlaces(q, n) {
   const radius = q.rIn + 13;
@@ -376,6 +397,7 @@ export function lentPlaces(q, n) {
  * lent ones in the part inside. `island`: {R}; `quarter`: {rIn, aMid}.
  * Returns the new center, the gathering point and scale of the home agents (their layout around
  * the old center, shrunk), the center of the lent group and the unit vectors (radial, tangent).
+ * @param {Loose} island @param {Loose} quarter @param {number} homeCount @param {number} lentCount
  */
 export function lentPlan(island, quarter, homeCount, lentCount) {
   const R = island.R;

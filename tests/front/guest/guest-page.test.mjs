@@ -145,6 +145,14 @@ test('the page never sends a route its rights refuse, when it runs in a browser-
   }
 });
 
+test('a deposit confirms itself on every access that sends one, write-only included', async () => {
+  // Write-only reads nothing back: the confirmation replaces the last status, not the question's.
+  const result = await runCase({ name: 'write_only deposit', mode: 'write_only', closed: false,
+    sends: ['deposit'] });
+  assert.deepEqual(result.sent, ['POST /documents'], 'the deposit is sent');
+  assert.equal(result.statusLine, 'Document déposé dans le fil.', 'the deposit says it went in');
+});
+
 test('a write-only guest learns that the thread is closed at the first refused send', async () => {
   const result = await runCase({ name: 'write_only closes', mode: 'write_only', closed: undefined,
     sends: ['text'], closeOnSend: true });

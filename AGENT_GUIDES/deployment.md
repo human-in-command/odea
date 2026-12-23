@@ -56,7 +56,7 @@ ODEA_LISTEN_ADDR=127.0.0.1:8080 ODEA_AUTO_MIGRATE=true ./dist/odea-server
 - Every setting is an `ODEA_*` environment variable read in `server/cmd/odea-server/main.go`; that file is the reference.
 - `odea-migrate` (`server/cmd/odea-migrate`) applies migrations explicitly when `ODEA_AUTO_MIGRATE` is off.
 - Run it under your service manager (systemd unit, container, etc.) with a restart policy.
-- Connector binaries served to workstations live in `ODEA_BINARIES_DIR`; publish them with `tools/odea-publier` ([release](release.md#connector-binaries)).
+- Connector binaries served to workstations live in `ODEA_BINARIES_DIR`; publish them with `tools/odea-publish` ([release](release.md#connector-binaries)).
 
 ## Upgrading an Instance
 

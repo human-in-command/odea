@@ -20,7 +20,7 @@
 <!-- PWA: install manifest and iOS icon. The theme-color meta follows the header panel of the
      theme (theme-boot.js and theme.js rewrite it); in a standalone window, the manifest
      carries the dark background. The service worker is registered by
-     /static/pwa/enregistrer.js (separate script: the CSP allows no inline). -->
+     /static/pwa/register-sw.js (separate script: the CSP allows no inline). -->
 <link rel="manifest" href="/static/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/static/icons/icon-180.png?v=3">
 <link rel="stylesheet" href="/static/odea.css">
@@ -364,6 +364,6 @@
      The interface: native ES modules, js/app.js as the entry point, which imports the others
      (closed list in routes/ui.py). -->
 <script type="module" src="/static/js/app.js"></script>
-<script src="/static/pwa/enregistrer.js" defer></script>
+<script src="/static/pwa/register-sw.js" defer></script>
 </body>
 </html>

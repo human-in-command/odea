@@ -9,7 +9,10 @@ import { cmp } from './network-g5-measures-pure.js';
 
 const TWO_PI = Math.PI * 2;
 
-/** Wraps an angle in radians into `[-Math.PI, Math.PI)`. */
+/**
+ * Wraps an angle in radians into `[-Math.PI, Math.PI)`.
+ * @param {number} a
+ */
 export function normalizeAngle(a) {
   if (!Number.isFinite(a)) return 0;
   let x = (a + Math.PI) % TWO_PI;
@@ -17,7 +20,10 @@ export function normalizeAngle(a) {
   return x - Math.PI;
 }
 
-/** Signed shortest angular difference `a - b` in `[-Math.PI, Math.PI]`. */
+/**
+ * Signed shortest angular difference `a - b` in `[-Math.PI, Math.PI]`.
+ * @param {number} a @param {number} b
+ */
 export function angularDiff(a, b) {
   return Math.atan2(Math.sin(a - b), Math.cos(a - b));
 }
@@ -25,6 +31,8 @@ export function angularDiff(a, b) {
 /**
  * Circular mean of angles in radians via vector sum `(sum w*cos, sum w*sin) -> atan2`.
  * Returns `null` when no finite angles are given or when opposing vectors cancel out.
+ * @param {Array<number|null>} angles non finite ones are skipped
+ * @param {number[]|null} [weights]
  */
 export function circularMeanAngle(angles, weights = null) {
   if (!Array.isArray(angles) || !angles.length) return null;
@@ -32,7 +40,7 @@ export function circularMeanAngle(angles, weights = null) {
   let sy = 0;
   let count = 0;
   for (let i = 0; i < angles.length; i++) {
-    const a = angles[i];
+    const a = /** @type {number} */ (angles[i]);   // anything else is skipped on the next line
     if (!Number.isFinite(a)) continue;
     const w = weights && Number.isFinite(weights[i]) ? weights[i] : 1;
     if (w <= 0) continue;
@@ -48,10 +56,14 @@ export function circularMeanAngle(angles, weights = null) {
  * Runs circular block-merging (Pool-Adjacent-Violators on S^1) on slots that all have
  * finite `target` angles and pre-scaled `effSpan` values. Guarantees zero overlap around
  * the entire circle while minimizing squared angular displacement from target angles.
+ * @typedef {{id: string, effSpan: number, target: number}} Anchored
+ * @typedef {{id: string, center: number, aStart: number, aEnd: number, span: number}} Slot
+ * @param {Anchored[]} items @param {number} effGap
  */
 function relaxAnchoredSlots(items, effGap) {
   const ordered = [...items].sort((a, b) => (a.target - b.target) || cmp(a.id, b.id));
-  const buildBlock = (members, targets, spans) => {
+  const buildBlock = (/** @type {Anchored[]} */ members, /** @type {number[]} */ targets,
+    /** @type {number[]} */ spans) => {
     const offs = new Array(members.length);
     offs[0] = spans[0] / 2;
     for (let i = 1; i < members.length; i++) {
@@ -135,11 +147,15 @@ function relaxAnchoredSlots(items, effGap) {
  * - Slots without a target (`null` / `undefined`) are inserted into the largest open gap.
  * - When no slot has a target, slots are distributed evenly starting from `defaultStart`.
  * Returns an array of `{ id, center, aStart, aEnd, span }` matching input order.
+ * @param {Array<{id?: string|number|null, span?: number, target?: number|null}>} slots
+ * @param {number} [gap] @param {number} [defaultStart]
+ * @returns {Slot[]}
  */
 export function resolveCompassSlots(slots, gap = 0, defaultStart = 0) {
   if (!Array.isArray(slots) || !slots.length) return [];
   const cleanGap = Math.max(0, Number.isFinite(gap) ? gap : 0);
-  const rawSpans = slots.map((s) => Math.max(0, Number.isFinite(s && s.span) ? s.span : 0));
+  // a finite span is a number
+  const rawSpans = slots.map((s) => Math.max(0, Number.isFinite(s && s.span) ? /** @type {number} */ (s.span) : 0));
   const totalSpans = rawSpans.reduce((acc, v) => acc + v, 0);
   const totalReq = totalSpans + slots.length * cleanGap;
   const maxBudget = TWO_PI - 1e-4;
@@ -149,10 +165,12 @@ export function resolveCompassSlots(slots, gap = 0, defaultStart = 0) {
   const items = slots.map((s, idx) => ({
     id: s && s.id != null ? String(s.id) : `slot:${idx}`,
     effSpan: rawSpans[idx] * scale,
-    target: s && Number.isFinite(s.target) ? normalizeAngle(s.target) : null,
+    // a finite target is a number
+    target: s && Number.isFinite(s.target) ? normalizeAngle(/** @type {number} */ (s.target)) : null,
   }));
 
-  const anchored = items.filter((it) => it.target !== null);
+  // the filter keeps the slots that have a target
+  const anchored = /** @type {Anchored[]} */ (items.filter((it) => it.target !== null));
   const unanchored = items.filter((it) => it.target === null);
 
   if (!anchored.length) {
@@ -214,11 +232,15 @@ export function resolveCompassSlots(slots, gap = 0, defaultStart = 0) {
   }
 
   const finalMap = relaxAnchoredSlots(active, effGap);
-  return items.map((it) => finalMap.get(it.id));
+  // every item went into `active`, so each one has its place
+  return items.map((it) => /** @type {Slot} */ (finalMap.get(it.id)));
 }
 
 /**
  * The angle of a point seen from the center, through its island when it sits on it.
+ * @typedef {Map<string, {x: number, z: number}>} Centers
+ * @typedef {{x: number, z: number, repo: string}} Point
+ * @param {Point|null|undefined} p @param {Centers} islandByRepo
  */
 export function g5PointAngle(p, islandByRepo) {
   if (!p) return null;
@@ -230,6 +252,7 @@ export function g5PointAngle(p, islandByRepo) {
 
 /**
  * The circular mean of the angles of a thread's sessions, seen from the center.
+ * @param {{ps?: Point[]}|null|undefined} f @param {Centers} islandByRepo
  */
 export function g5ThreadAngle(f, islandByRepo) {
   if (!f || !f.ps || !f.ps.length) return null;

@@ -539,3 +539,17 @@ func (s *Service) warnSpawnRefusal(msg string, threadID int64, err error) {
 	}
 	s.logger.Warn(msg, slog.Int64("thread_id", threadID), slog.String("error", err.Error()))
 }
+
+// missingSubscriptionInstallation returns the declared installation of the tool
+// that has no subscription connected (credential missing), or nil. It names the
+// cause of a "not served" refusal when the tool is only kept out by that gap.
+func missingSubscriptionInstallation(rawTool, normalizedTool string, declared []domain.Installation, choices []domain.InventoryChoice) *domain.Installation {
+	var missing []domain.Installation
+	for _, inst := range declared {
+		// A tool the owner excluded or has not accepted is refused for that reason.
+		if domain.InstallationMissingCredential(inst) && ownerKeptOutState(inst, choices) == "" {
+			missing = append(missing, inst)
+		}
+	}
+	return matchInstalledTool(rawTool, normalizedTool, missing)
+}

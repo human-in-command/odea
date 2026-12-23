@@ -74,7 +74,7 @@ import { tp } from '../i18n/i18n-pure.js';
  * @property {boolean} [synchronisee]
  *
  * @typedef {object} PasskeyFactorLine
- * @property {string} titre
+ * @property {string} title
  * @property {string} detail
  */
 
@@ -169,7 +169,7 @@ export function browserMessage(e) {
 }
 
 /**
- * A line of "My sign-in methods": `{ titre, detail }`. `when` formats a date (injected: the
+ * A line of "My sign-in methods": `{ title, detail }`. `when` formats a date (injected: the
  * core.js function).
  * @param {PasskeyFactor} f
  * @param {(iso: string) => string} when
@@ -177,10 +177,10 @@ export function browserMessage(e) {
  */
 export function factorLine(f, when) {
   if (f.kind === 'code') {
-    return { titre: tp('pk.personal_code'), detail: tp('pk.set_on', { quand: when(f.created_at) }) };
+    return { title: tp('pk.personal_code'), detail: tp('pk.set_on', { quand: when(f.created_at) }) };
   }
   const usageValue = f.last_used_at ? tp('pk.last_used', { quand: when(f.last_used_at) }) : tp('pk.never_used');
-  return { titre: f.label || 'Passkey',
+  return { title: f.label || 'Passkey',
     detail: [tp('pk.added_on', { quand: when(f.created_at) }), usageValue, (f.synced || f.synchronisee) ? tp('pk.synced') : null]
       .filter(Boolean).join(' · ') };
 }

@@ -56,23 +56,23 @@ function apply() {
     meta.setAttribute('content', panel);  // all of them: the chosen theme and palette take
                                             // precedence over the system
   for (const g of groups) {
-    for (const b of htmlAll(g, '[data-theme-choix]')) {
-      const on = b.dataset.themeChoix === choice;
+    for (const b of htmlAll(g, '[data-theme-choice]')) {
+      const on = b.dataset.themeChoice === choice;
       b.classList.toggle('on', on);
       b.setAttribute('aria-checked', on ? 'true' : 'false');
     }
-    for (const b of htmlAll(g, '[data-palette-choix]')) {
-      const on = b.dataset.paletteChoix === colorPalette && (t === 'sombre' || supportsLightPalette(colorPalette));
+    for (const b of htmlAll(g, '[data-palette-choice]')) {
+      const on = b.dataset.paletteChoice === colorPalette && (t === 'sombre' || supportsLightPalette(colorPalette));
       b.classList.toggle('on', on);
       b.setAttribute('aria-checked', on ? 'true' : 'false');
     }
-    for (const b of htmlAll(g, '[data-style3d-choix]')) {
-      const on = b.dataset.style3dChoix === style3d;
+    for (const b of htmlAll(g, '[data-style3d-choice]')) {
+      const on = b.dataset.style3dChoice === style3d;
       b.classList.toggle('on', on);
       b.setAttribute('aria-checked', on ? 'true' : 'false');
     }
-    for (const b of htmlAll(g, '[data-sol-choix]')) {
-      const on = b.dataset.solChoix === floor;
+    for (const b of htmlAll(g, '[data-floor-choice]')) {
+      const on = b.dataset.floorChoice === floor;
       b.classList.toggle('on', on);
       b.setAttribute('aria-checked', on ? 'true' : 'false');
     }
@@ -162,10 +162,10 @@ function updateLabelsTheme() {
       const seg = g.querySelector(`.seg[data-i18n-seg="${k}"]`);
       if (seg) seg.setAttribute('aria-label', tp(key));
     }
-    for (const b of htmlAll(g, '[data-theme-choix]')) setLbl(b, t('menu.theme_' + b.dataset.themeChoix) || LABELS[b.dataset.themeChoix || '']);
-    for (const b of htmlAll(g, '[data-palette-choix]')) setLbl(b, PALETTE_LABELS[b.dataset.paletteChoix || '']);
-    for (const b of htmlAll(g, '[data-style3d-choix]')) setLbl(b, STYLE_3D_LABELS[b.dataset.style3dChoix || '']);
-    for (const b of htmlAll(g, '[data-sol-choix]')) setLbl(b, FLOOR_LABELS[b.dataset.solChoix || '']);
+    for (const b of htmlAll(g, '[data-theme-choice]')) setLbl(b, t('menu.theme_' + b.dataset.themeChoice) || LABELS[b.dataset.themeChoice || '']);
+    for (const b of htmlAll(g, '[data-palette-choice]')) setLbl(b, PALETTE_LABELS[b.dataset.paletteChoice || '']);
+    for (const b of htmlAll(g, '[data-style3d-choice]')) setLbl(b, STYLE_3D_LABELS[b.dataset.style3dChoice || '']);
+    for (const b of htmlAll(g, '[data-floor-choice]')) setLbl(b, FLOOR_LABELS[b.dataset.floorChoice || '']);
   }
 }
 
@@ -177,29 +177,29 @@ export function themeGroup() {
   const g = h('div', { class: 'menu-theme', role: 'group', 'aria-label': t('menu.appearance') },
     h('span', { class: 'menu-theme-t', dataset: { i18nTheme: 'appearance' }, text: t('menu.appearance') }),
     h('div', { class: 'seg', role: 'group', 'aria-label': t('menu.appearance') }, ...CHOICES.map((c) => h('button', {
-      type: 'button', role: 'menuitemradio', dataset: { themeChoix: c },
+      type: 'button', role: 'menuitemradio', dataset: { themeChoice: c },
     }, themeIcon(c), t('menu.theme_' + c) || LABELS[c]))),
     h('span', { class: 'menu-theme-t', dataset: { i18nTheme: 'palette' }, text: tp('theme.palette') }),
     h('div', { class: 'seg seg-palettes', role: 'group', dataset: { i18nSeg: 'palette' }, 'aria-label': tp('theme.palette') }, ...PALETTES.map((p) => h('button', {
-      type: 'button', role: 'menuitemradio', dataset: { paletteChoix: p },
+      type: 'button', role: 'menuitemradio', dataset: { paletteChoice: p },
     }, h('span', { class: `pal-chip pal-${p}`, 'aria-hidden': 'true' }), PALETTE_LABELS[p]))),
     h('span', { class: 'menu-theme-t', dataset: { i18nTheme: 'scene3d' }, text: tp('theme.scene3d') }),
     h('div', { class: 'seg seg-style3d', role: 'group', dataset: { i18nSeg: 'scene3d' }, 'aria-label': tp('theme.scene3d') }, ...STYLES_3D.map((s) => h('button', {
-      type: 'button', role: 'menuitemradio', dataset: { style3dChoix: s },
+      type: 'button', role: 'menuitemradio', dataset: { style3dChoice: s },
     }, STYLE_3D_LABELS[s]))),
     h('span', { class: 'menu-theme-t', dataset: { i18nTheme: 'floor3d' }, text: tp('theme.floor3d') }),
     h('div', { class: 'seg seg-floor', role: 'group', dataset: { i18nSeg: 'floor3d' }, 'aria-label': tp('theme.floor3d') }, ...FLOORS.map((s) => h('button', {
-      type: 'button', role: 'menuitemradio', dataset: { solChoix: s },
+      type: 'button', role: 'menuitemradio', dataset: { floorChoice: s },
     }, FLOOR_LABELS[s]))));
   g.addEventListener('click', (/** @type {MouseEvent} */ ev) => {
-    const bt = htmlClosest(ev.target, '[data-theme-choix]');
-    if (bt) { ev.stopPropagation(); chooseTheme(bt.dataset.themeChoix); return; }
-    const bp = htmlClosest(ev.target, '[data-palette-choix]');
-    if (bp) { ev.stopPropagation(); choosePalette(bp.dataset.paletteChoix); return; }
-    const bs = htmlClosest(ev.target, '[data-style3d-choix]');
-    if (bs) { ev.stopPropagation(); chooseStyle3d(bs.dataset.style3dChoix); return; }
-    const bsl = htmlClosest(ev.target, '[data-sol-choix]');
-    if (bsl) { ev.stopPropagation(); chooseFloor(bsl.dataset.solChoix); }
+    const bt = htmlClosest(ev.target, '[data-theme-choice]');
+    if (bt) { ev.stopPropagation(); chooseTheme(bt.dataset.themeChoice); return; }
+    const bp = htmlClosest(ev.target, '[data-palette-choice]');
+    if (bp) { ev.stopPropagation(); choosePalette(bp.dataset.paletteChoice); return; }
+    const bs = htmlClosest(ev.target, '[data-style3d-choice]');
+    if (bs) { ev.stopPropagation(); chooseStyle3d(bs.dataset.style3dChoice); return; }
+    const bsl = htmlClosest(ev.target, '[data-floor-choice]');
+    if (bsl) { ev.stopPropagation(); chooseFloor(bsl.dataset.floorChoice); }
   });
   g.addEventListener('keydown', (/** @type {KeyboardEvent} */ ev) => {
     if (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight') return;
@@ -212,10 +212,10 @@ export function themeGroup() {
     ev.stopPropagation();
     const j = ev.key === 'ArrowRight' ? (i + 1) % btns.length : (i - 1 + btns.length) % btns.length;
     const target = btns[j];
-    if (target.dataset.themeChoix) chooseTheme(target.dataset.themeChoix);
-    else if (target.dataset.paletteChoix) choosePalette(target.dataset.paletteChoix);
-    else if (target.dataset.style3dChoix) chooseStyle3d(target.dataset.style3dChoix);
-    else if (target.dataset.solChoix) chooseFloor(target.dataset.solChoix);
+    if (target.dataset.themeChoice) chooseTheme(target.dataset.themeChoice);
+    else if (target.dataset.paletteChoice) choosePalette(target.dataset.paletteChoice);
+    else if (target.dataset.style3dChoice) chooseStyle3d(target.dataset.style3dChoice);
+    else if (target.dataset.floorChoice) chooseFloor(target.dataset.floorChoice);
     target.focus();
   });
   groups.push(g);

@@ -11,27 +11,44 @@ import { DA } from './network-style.js';
 import { THREAD_LIFT } from './network-city-threads-pure.js';
 import { cityBases, cityStreets } from './network-city-streets-pure.js';
 import { drawStreets } from './network-city-streets.js';
+import { stepHeights } from './network-step-pure.js';
 import { FOREST_HEIGHT } from './network-forest-pure.js';
 import { stemEnd } from './network-forest.js';
 import { G5_CAMERA, GLIDE_STEP_MS, pctOf, repoG5 } from './network-g5-facts.js';
 import { CITY_HEIGHT, CITY_WIDTHS, cityWorkShare } from './network-city-places-pure.js';
-import { GLIDE, columnHead, layoutG5 } from './network-g5-pure.js';
+import { G5, GLIDE, columnHead, layoutG5 } from './network-g5-pure.js';
 import { REDUCED } from './network-palette.js';
 import { replayCut } from './network-timeline.js';
 import { activeLayers } from './network-links.js';
 import { current } from '../shell/state.js';
 import { dressThread } from './network-viz.js';
 import { frameView } from './network-frame.js';
-import { graph } from './network-graph.js';
+import { graph as sharedGraph } from './network-graph.js';
 import { rendered } from './network-renders.js';
 import { sessionWorks } from './network-session-state.js';
 import { updateIslands } from './network-islands.js';
 
 /**
- * Computes the G5 layout of the graph nodes and pins each: a new node is placed there right
- * away, an already placed one slides there (force `g5`, the simulation is restarted if a
- * target moved).
+ * @typedef {import('./network-g5-measures-pure.js').Settings} Settings
+ * @typedef {import('./network-g5-measures-pure.js').Sharing} Sharing
+ * @typedef {import('./network-g5-measures-pure.js').EntrySession} EntrySession
+ * @typedef {import('./network-g5-measures-pure.js').EntryThread} EntryThread
+ * @typedef {import('./network-g5-measures-pure.js').EntryHuman} EntryHuman
+ * @typedef {{sessions: Array<EntrySession & {repo: string}>, fils: EntryThread[], humains: EntryHuman[],
+ *   sharing?: Sharing|null}} SceneEntry
+ * @typedef {ReturnType<typeof layoutG5>} Layout
+ * @typedef {{graphData: () => {nodes: any[]}, d3ReheatSimulation: () => void}} ForceGraph the part
+ * of the 3D library read here; it has no types of its own
+ * @typedef {Omit<typeof sharedGraph, 'G'> & {G: ForceGraph|null,
+ *   humains?: Array<{threads?: Array<{thread_id?: number|null}>}>, b2Model?: Sharing|null,
+ *   g5Memory?: Layout['memoire']|null, g5?: Layout, g5End?: () => Layout, layersChanged?: boolean,
+ *   donneesNeuves?: boolean, g5T?: ReturnType<typeof setTimeout>, decayT?: ReturnType<typeof setTimeout>,
+ *   dragging?: boolean, framed?: boolean, userMoved?: boolean}} SceneGraph
  */
+
+// the scene state with what the view adds as it goes, which `network-graph.js` does not declare
+const graph = /** @type {SceneGraph} */ (sharedGraph);
+
 /**
  * In the city the threads lie on the ground.
  *
@@ -43,14 +60,29 @@ function onTheGround(city, layout) {
   return layout;
 }
 
+/** The height of the rendering in use: columns in the city, stems in the forest. */
+const cityMeasures = () => ({ hauteurMax: rendered().forest ? FOREST_HEIGHT : CITY_HEIGHT });
+
+/** While the time bar moves: the heights of the slice shown, nothing laid out again. */
+export function liftSessions() {
+  const forest = !!rendered().forest;
+  stepHeights(graph.aviz.values(), (s) => (forest ? stemEnd(s) * 100 : s.__then?.pct || 0),
+    { ...G5, ...cityMeasures() });
+}
+
+/**
+ * Computes the G5 layout of the graph nodes and pins each: a new node is placed there right
+ * away, an already placed one slides there (force `g5`, the simulation is restarted if a
+ * target moved).
+ */
 export function setG5() {
   const G = graph.G;
   if (!G || !rendered().g5) return;
   const { nodes } = G.graphData();
-  const idOf = (code) => { const e = graph.byCode && graph.byCode.get(code); return e ? e.node.id : null; };
+  const idOf = (/** @type {string} */ code) => { const e = graph.byCode && graph.byCode.get(code); return e ? e.node.id : null; };
   const written = new Set(), city = !!rendered().city;
   for (const x of graph.humains || []) for (const p of x.threads || []) written.add(p.thread_id);
-  const entry = { sessions: [], fils: [], humains: [] };
+  const entry = /** @type {SceneEntry} */ ({ sessions: [], fils: [], humains: [] });
   const b2Model = graph.b2Model || null;
   if (b2Model) {
     // what a layer hides takes no room either: the scene tightens, and the view with it
@@ -62,7 +94,7 @@ export function setG5() {
   for (const n of nodes) {
     if (n.fil) {
       n.__humainEcrit = written.has(n.fil.id);
-      const members = [...(n.fil.sessions || []).map((p) => idOf(p.code)), ...(n.fil.members || []).map(idOf)];
+      const members = [...(n.fil.sessions || []).map((/** @type {{code: string}} */ p) => idOf(p.code)), ...(n.fil.members || []).map(idOf)];
       // the human takes part (writes there or is a member): the thread goes up to the top
       // floor
       const human = n.__humainEcrit || !!((n.fil.humans || []).length || (n.fil.human_members || []).length);
@@ -77,7 +109,7 @@ export function setG5() {
         teamId,
       });
     } else if (n.humain) {
-      const humThreads = [];
+      /** @type {string[]} */ const humThreads = [];
       if (n.invite) {
         if (n.humain.thread_id != null) humThreads.push('t:' + n.humain.thread_id);
         for (const p of n.humain.threads || []) {
@@ -113,7 +145,7 @@ export function setG5() {
         code: n.sess.code, launcher: n.sess.live_launcher_code,
         isMine: n.sess.is_mine !== false,
         ownerName: n.sess.owner_display_name || null,
-        liaisonTeams: (n.sess.liaisons || n.sess.liaison || []).map((t) => t.id),
+        liaisonTeams: (n.sess.liaisons || n.sess.liaison || []).map((/** @type {{id: number}} */ t) => t.id),
       });
     }
   }
@@ -121,7 +153,7 @@ export function setG5() {
   const memory = inReplay ? null : graph.g5Memory;
   // the clock drives the glides; a replayed slice is always drawn afresh
   const now = Date.now(), glideMs = REDUCED ? 0 : GLIDE.ms;
-  const lay = (from, at, tighten = false) => onTheGround(city, layoutG5(entry, /** @type {any} */ ({ elevation: G5_CAMERA.elevation, memoire: from, now: at, glideMs, tighten, city, ...(city ? { hauteurMax: rendered().forest ? FOREST_HEIGHT : CITY_HEIGHT } : {}) })));
+  const lay = (/** @type {Settings['memoire']} */ from, /** @type {number|undefined} */ at, tighten = false) => onTheGround(city, layoutG5(entry, /** @type {any} */ ({ elevation: G5_CAMERA.elevation, memoire: from, now: at, glideMs, tighten, city, ...(city ? cityMeasures() : {}) })));
   const d = lay(memory, inReplay ? undefined : now, !!graph.layersChanged);
   if (!inReplay) graph.g5Memory = d.memoire;
   scheduleGlide(d.gliding);
@@ -144,7 +176,7 @@ export function setG5() {
   for (const v of graph.tviz.values()) dressThread(v);   // the ring of threads the human writes in
   graph.g5 = d;
   // where the glide ends, for a framing asked while it runs
-  /** @type {any} */ (graph).g5End = () => (d.gliding ? lay(d.memoire, now + GLIDE.ms) : d);
+  graph.g5End = () => (d.gliding ? lay(d.memoire, now + GLIDE.ms) : d);
   updateIslands();
   const centers = new Map(d.iles.map((i) => [i.repo, i]));
   const streets = city && !rendered().forest;   // the forest has branches, not streets
@@ -171,7 +203,10 @@ export function frameLayout(/** @type {number} */ ms) {
   if (g.g5) frameOn(g.g5End ? g.g5End() : g.g5, ms);
 }
 
-/** Lays out again on its own while something glides. */
+/**
+ * Lays out again on its own while something glides.
+ * @param {boolean} gliding
+ */
 function scheduleGlide(gliding) {
   clearTimeout(graph.decayT);
   if (!gliding) return;
@@ -182,7 +217,10 @@ function scheduleGlide(gliding) {
   }, GLIDE_STEP_MS);
 }
 
-/** Frames the layout `d` in `ms`, where its nodes will be rather than where they are. */
+/**
+ * Frames the layout `d` in `ms`, where its nodes will be rather than where they are.
+ * @param {Layout} d @param {number} ms
+ */
 function frameOn(d, ms) {
   const was = graph.g5, places = [];
   for (const n of graph.nodes.values()) {
@@ -218,6 +256,7 @@ export function finishG5() {
 /**
  * The shaft of a session, at each frame: from ground to its head (the node is at the head
  * center).
+ * @param {any} v the three objects of one session: the 3D library has no types
  */
 export function setColumn(v) {
   if (!v.colonne) return;

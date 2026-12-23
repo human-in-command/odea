@@ -38,7 +38,7 @@
  * What the banner shows: the nearest active wake-up and how many others follow.
  * @typedef {object} ShareBanner
  * @property {WakeupRow} proche
- * @property {number} autres
+ * @property {number} others
  */
 
 import { parisOf } from './wakeups-pure.js';
@@ -78,7 +78,7 @@ export function theNearest(wakeups) {
 export function shareBanner(wakeups) {
   const activeOnes = (wakeups || []).filter((r) => r && r.next_at);
   const closest = theNearest(activeOnes);
-  return closest ? { proche: closest, autres: activeOnes.length - 1 } : null;
+  return closest ? { proche: closest, others: activeOnes.length - 1 } : null;
 }
 
 /**

@@ -12,12 +12,21 @@ import { G5, cmp, columnHead, extentOf } from './network-g5-measures-pure.js';
  * on the plane at the barycenter of the threads they have access to (one today), pushed one
  * step outward so as not to fall under the thread; several guests of one spot spread around.
  * Without a known thread: either side of the humans, as before. Pure.
+ *
+ * @typedef {import('./network-g5-measures-pure.js').Island} Island
+ * @typedef {import('./network-g5-measures-pure.js').Measures} Measures
+ * @typedef {{x: number, y: number, z: number, r?: number}} ThreadPlace
+ * @param {Array<import('./network-g5-measures-pure.js').EntryHuman>} guests
+ * @param {Map<string, ThreadPlace>} posFrom @param {Map<string, {x: number, y: number, z: number}>} posH
+ * @param {number} nHumans @param {Measures} [r]
  */
 export function setGuests(guests, posFrom, posH, nHumans, r = G5) {
+  /** @type {Map<string, {cx: number, cz: number, cy: number, rf: number, xs: Array<{id: string}>}>} */
   const groups = new Map();
   let freeOnes = 0;
   for (const x of guests) {
-    const ps = (x.fils || []).map((id) => posFrom.get(id)).filter(Boolean);
+    // `filter(Boolean)` leaves the places found
+    const ps = /** @type {ThreadPlace[]} */ ((x.fils || []).map((id) => posFrom.get(id)).filter(Boolean));
     if (!ps.length) {
       const edge = ((nHumans - 1) / 2) * 40 + 40;
       posH.set(x.id, { x: (freeOnes % 2 ? -1 : 1) * (edge + Math.floor(freeOnes / 2) * 40), y: r.hautHumain, z: 0 });
@@ -27,7 +36,7 @@ export function setGuests(guests, posFrom, posH, nHumans, r = G5) {
     const cx = ps.reduce((a, p) => a + p.x, 0) / ps.length, cz = ps.reduce((a, p) => a + p.z, 0) / ps.length;
     const key = `${Math.round(cx)}|${Math.round(cz)}`;
     if (!groups.has(key)) groups.set(key, { cx, cz, cy: Math.max(...ps.map((p) => p.y)), rf: Math.max(...ps.map((p) => p.r || 0)), xs: [] });
-    groups.get(key).xs.push(x);
+    /** @type {{xs: Array<{id: string}>}} */ (groups.get(key)).xs.push(x);   // set just above
   }
   for (const g of groups.values()) {
     // outward (away from the center, where the human is); at the center: forward
@@ -46,6 +55,7 @@ export function setGuests(guests, posFrom, posH, nHumans, r = G5) {
 /**
  * The absolute positions of the sessions: each one on its island, its column height read from
  * its context percentage.
+ * @param {Island[]} O @param {Measures} r
  */
 export function g5SessionPositions(O, r) {
   const posS = new Map();
@@ -59,6 +69,7 @@ export function g5SessionPositions(O, r) {
 
 /**
  * The circle around my islands; one that straddles it, or that fades away, does not push it.
+ * @param {Island[]} islands @param {Map<string, number>} lentShares @param {Measures} r
  */
 export function g5CircleOf(islands, lentShares, r) {
   const there = islands.filter((island) => !island.ghost), home = there.filter((island) => !lentShares.has(island.repo));

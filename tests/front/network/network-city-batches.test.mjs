@@ -43,3 +43,13 @@ test('a departing column is drawn by its copy, which the lots no longer hold', (
   assert.deepEqual(parts.map((o) => o.material.visible), [true, false]);
 });
 
+
+test('a shape narrows toward its top, leans toward its foot and takes a tint by side', () => {
+  const side = [1, 0, 0, 0, -1, 1, 1, -1, 0];
+  const [lot] = lotsOf(side, null, [copy({ w: 4, wTop: 2, bx: 7, bz: -3, shaded: true })]);
+  assert.deepEqual([...lot.position.slice(0, 3)], [12, 5, 20], 'at the top: wTop, not leaning');
+  assert.deepEqual([...lot.position.slice(6, 9)], [21, 1, 17], 'at the foot: w, leaning');
+  assert.ok(lot.color[0] < 1 && lot.color[0] > 0.6 && lot.color[0] === lot.color[3]);
+  assert.notEqual(lotsSignature([copy({ wTop: 2 })]), lotsSignature([copy({ wTop: 3 })]));
+  assert.notEqual(lotsSignature([copy({ bx: 1 })]), lotsSignature([copy({ bx: 2 })]));
+});

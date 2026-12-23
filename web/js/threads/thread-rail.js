@@ -261,18 +261,18 @@ export function cardWakeups(t) {
   const card = h('details', { class: 'ligne thread-wakeups',
     open: (t.wakeups || []).length ? true : null },
   h('summary', null, clockIcon(), h('span', { class: 'line-t', text: tr('threads.wakeups') }),
-    h('span', { class: 'sub' }), form ? form.boutonTete : null));
+    h('span', { class: 'sub' }), form ? form.headButton : null));
   if (form) {
-    form.boutonTete.addEventListener('click', (/** @type {MouseEvent} */ ev) => {
+    form.headButton.addEventListener('click', (/** @type {MouseEvent} */ ev) => {
       ev.preventDefault();
       ev.stopPropagation();
-      const open = form.panneau.hidden || !card.open;
+      const open = form.panel.hidden || !card.open;
       if (open) card.open = true;
-      form.montrer(open);
+      form.show(open);
     });
   }
   const body = h('div', { class: 'line-body' });
-  if (form) body.appendChild(form.panneau);
+  if (form) body.appendChild(form.panel);
   body.appendChild(h('div', { class: 'wakeups-list' }));
   card.appendChild(body);
   updateWakeups(card, t);
