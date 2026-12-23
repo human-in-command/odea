@@ -143,8 +143,8 @@ func BuildMemorySearchQuery(in MemorySearchInput) (MemorySearchQuery, *Refusal) 
 // MemorySearchTooBroad is the refusal of a search that took too long.
 func MemorySearchTooBroad() *Refusal {
 	return InvalidInput(apiv3.CodeSearchTooBroad,
-		"The search took too long: its words match too many items.",
-		"Add a word, or limit the search to one thread.")
+		"The search took too long: it had too much to look through.",
+		"Add a rarer word, or narrow it to one kind of item (--in) or one thread (--thread).")
 }
 
 func memorySearchFieldRefusal(field, why, whatToDo string) *Refusal {
