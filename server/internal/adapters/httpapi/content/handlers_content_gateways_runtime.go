@@ -55,15 +55,24 @@ func (h *Handler) checkGatewayActivateRateLimit(ctx context.Context, r *http.Req
 	var (
 		st    ports.RateLimitState
 		found bool
+		// storeOK is false when the ephemeral store could not answer: the
+		// counter then comes from the in-memory fallback and is not written back.
+		storeOK = h.deps.Ephemeral != nil
 	)
-	if h.deps.Ephemeral != nil {
-		if existing, err := h.deps.Ephemeral.GetRateLimit(ctx, key); err == nil && existing != nil {
+	if storeOK {
+		existing, err := h.deps.Ephemeral.GetRateLimit(ctx, key)
+		if err != nil {
+			storeOK = false
+		} else if existing != nil {
 			st = *existing
 			found = true
 		}
-	} else if existing, ok := limiter.limits[key]; ok {
-		st = existing
-		found = true
+	}
+	if !storeOK {
+		if existing, ok := limiter.limits[key]; ok {
+			st = existing
+			found = true
+		}
 	}
 
 	if !found || now.Sub(st.UpdatedAt) >= gatewayActivateRateLimitWindow {
@@ -82,7 +91,7 @@ func (h *Handler) checkGatewayActivateRateLimit(ctx context.Context, r *http.Req
 		st.Failures++
 	}
 
-	if h.deps.Ephemeral != nil {
+	if storeOK {
 		_ = h.deps.Ephemeral.SetRateLimit(ctx, key, st, gatewayActivateRateLimitWindow)
 	} else {
 		pruneGatewayActivateFallbackLocked(limiter.limits, now)
