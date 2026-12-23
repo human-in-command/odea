@@ -56,6 +56,7 @@ function namedInView(key, el, radius) {
   if (!rendered().city) return true;
   const g = /** @type {any} */ (graph), n = g.nodes.get(key);
   if (!n) return true;
+  el.classList.toggle('lead', n.__rank > 0);
   return cityNamed({ radius, thread: !!n.fil, working: !!n.sess && sessionWorks(n.sess), leads: n.__rank > 0,
     active: el.classList.contains('fil-actif'),
     picked: (g.hoverNode && g.hoverNode.id === key) || !!(g.nbrs && g.nbrs.has(key)) });
@@ -188,7 +189,8 @@ export function resolveTagsG5(pending, wL, hTotal, hover, islands) {
     p.el.__w = p.w; p.el.__h = p.h;   // for framing
     const n = graph.nodes.get(p.key);
     p.sess = !!(n && n.sess); p.fil = !!(n && n.fil);
-    p.leads = city && p.sess && n.__rank > 0;
+    p.level = city && p.sess ? n.__rank || 0 : 0;
+    p.leads = p.level > 0;
     p.repo = p.sess ? repoG5(n) : null;
     p.garde = p.hum || p.key === hover;
     p.travaille = p.sess && !p.el.classList.contains('repos');
@@ -196,7 +198,8 @@ export function resolveTagsG5(pending, wL, hTotal, hover, islands) {
   }
   // in the city, at equal rank, a name already on screen is served before one that would appear
   const shown = (/** @type {any} */ p) => (city && p.el.__on ? 1 : 0);
-  const order = pending.slice().sort((a, b) => rank(a) - rank(b) || shown(b) - shown(a) || a.dCam - b.dCam);
+  const order = pending.slice().sort((a, b) => rank(a) - rank(b) || (b.level || 0) - (a.level || 0)
+    || shown(b) - shown(a) || a.dCam - b.dCam);
   const placed = islands.obstacles.slice();
   // the heads of working sessions: nothing is written on them
   for (const p of pending) if (p.sess && p.travaille) placed.push({ g: p.nx - p.r, d: p.nx + p.r, h2: p.ny - p.r, b: p.ny + p.r, tete: p.key });

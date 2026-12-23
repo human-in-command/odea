@@ -11,6 +11,8 @@ import { $ } from '../core/core.js';
 import { ELECTRONS, LIGHT, advance, createDeliveries, electronLook, humanDeliveries, humanParticipations, mustReread, recordDeliveries, recordDeliveryImpact, recordMessages, retain, schedule, startBase, takeBack } from './network-pure.js';
 import { REDUCED, paletteScene } from './network-palette.js';
 import { replayCut } from './network-timeline.js';
+import { drawCityMessages } from './network-city-threads.js';
+import { rendered } from './network-renders.js';
 import { gleamTexture } from './network-textures.js';
 import { getSceneCtx, graph } from './network-graph.js';
 import { linkShown } from './network-sieve.js';
@@ -198,6 +200,10 @@ export function drawElectrons(cam, hPx, tanH) {
   const activeOnes = advance(tracking.file, Date.now(), { reduit: REDUCED });
   // electrons say the live; during a replay, they do not pass over a past scene.
   if (replayCut() !== null) activeOnes.length = 0;
+  if (rendered().city) {   // no bead in the city: the line itself lights
+    drawCityMessages(activeOnes);
+    activeOnes.length = 0;
+  }
   const pv = new graph.V.THREE.Vector3();
   let i = 0;
   for (const x of activeOnes) {
