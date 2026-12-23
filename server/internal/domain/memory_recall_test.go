@@ -324,16 +324,42 @@ func TestMemoryRecallAgentTextKeepsItsStartOnly(t *testing.T) {
 	}
 }
 
-func TestMemoryRecallCardNamesItsShowCommand(t *testing.T) {
+func TestMemoryRecallCardNamesItsShowCommandWhenCut(t *testing.T) {
 	t.Parallel()
+	long := "oui " + strings.Repeat("blabla ", 200) + "non"
 	r := RenderMemoryRecall(MemoryRecallInput{Thread: MemoryRecallThread{ID: 7}, Messages: []MemoryRecallMessage{
-		{ID: 1001, Kind: MessageKindRequest, Author: "Louis", Human: true, Content: "Quel choix ?"},
-		{ID: 1002, Kind: MessageKindMessage, Author: "Louis", Human: true, Content: "Merci"},
+		{ID: 1001, Kind: MessageKindRequest, Author: "Louis", Human: true, Content: long},
+		{ID: 1002, Kind: MessageKindRequest, Author: "Louis", Human: true, Content: "Quel choix ?"},
+		{ID: 1003, Kind: MessageKindMessage, Author: "Louis", Human: true, Content: long},
 	}})
-	if !strings.Contains(r.Text, "Quel choix ? · odea show-request 1001") {
-		t.Fatalf("a card must name its show command:\n%s", r.Text)
+	if !strings.Contains(r.Text, "non · odea show-request 1001") {
+		t.Fatalf("a cut card must name its show command:\n%s", r.Text)
 	}
-	if strings.Contains(r.Text, "show-request 1002") {
-		t.Fatalf("a plain message names no show command:\n%s", r.Text)
+	if strings.Contains(r.Text, "show-request 1002") || strings.Contains(r.Text, "show-request 1003") {
+		t.Fatalf("a card kept whole, or a plain message, names no show command:\n%s", r.Text)
+	}
+}
+
+func TestMemoryRecallHumanDecisionKeepsItsEnd(t *testing.T) {
+	t.Parallel()
+	answer := "oui " + strings.Repeat("blabla ", 200) + "non"
+	r := RenderMemoryRecall(MemoryRecallInput{
+		Thread: MemoryRecallThread{ID: 7},
+		ThreadDecisions: []MemoryDecision{
+			{Source: MemoryDecisionSourceCard, ID: 42, ThreadID: 7, Answer: answer, SaidByHuman: true},
+			{Source: MemoryDecisionSourceCard, ID: 43, ThreadID: 7, Answer: answer, SaidByHuman: false},
+		},
+	})
+	if !strings.Contains(r.Text, "card #42") || !strings.Contains(r.Text, "oui blabla") || !strings.Contains(r.Text, memoryRecallCutMark) {
+		t.Fatalf("a human decision keeps its start, then its end:\n%s", r.Text)
+	}
+	if !strings.Contains(r.Text, "non · odea show-request 42") {
+		t.Fatalf("a cut card decision names its show command:\n%s", r.Text)
+	}
+	if !strings.Contains(r.Text, "… · odea show-request 43") || strings.Contains(r.Text, "non · odea show-request 43") {
+		t.Fatalf("an agent decision keeps its start only, and a cut one names its show command:\n%s", r.Text)
+	}
+	if !slices.Contains(r.Cut, MemoryRecallBlockThreadDecisions) {
+		t.Fatalf("cut = %v", r.Cut)
 	}
 }

@@ -223,7 +223,15 @@ func memoryRecallDecisionLine(d MemoryDecision, withThread bool, f *memoryRecall
 	if strings.TrimSpace(d.Question) != "" {
 		b.WriteString(f.clip(d.Question, memoryRecallQuestionRunes) + " → ")
 	}
-	b.WriteString(f.clip(d.Answer, memoryRecallAnswerRunes))
+	answer, cut := foldMemoryRecallText(d.Answer, memoryRecallAnswerRunes)
+	if d.SaidByHuman {
+		answer, cut = keepHeadAndTail(d.Answer, memoryRecallAnswerRunes)
+	}
+	f.cut = f.cut || cut
+	b.WriteString(answer)
+	if cut && d.Source == MemoryDecisionSourceCard {
+		fmt.Fprintf(&b, " · odea show-request %d", d.ID)
+	}
 	return b.String()
 }
 
@@ -267,10 +275,11 @@ func renderMemoryRecallMessages(messages []MemoryRecallMessage, budget int) memo
 		if strings.TrimSpace(text) == "" {
 			text = m.Content
 		}
+		shown, cut := messageText(m, text)
+		f.cut = f.cut || cut
 		line := fmt.Sprintf("- #%d %s %s: %s", m.ID,
-			m.At.UTC().Format("2006-01-02 15:04"), f.clip(m.Author, memoryRecallAuthorRunes),
-			f.messageText(m, text))
-		if m.Kind == MessageKindRequest {
+			m.At.UTC().Format("2006-01-02 15:04"), f.clip(m.Author, memoryRecallAuthorRunes), shown)
+		if m.Kind == MessageKindRequest && cut {
 			line += fmt.Sprintf(" · odea show-request %d", m.ID)
 		}
 		newestFirst = append(newestFirst, line)
@@ -351,14 +360,13 @@ func (f *memoryRecallFields) clip(text string, maxRunes int) string {
 }
 
 // messageText is the text a recall shows of a message: a human's text keeps
-// its start and its end, an agent's text its start only.
-func (f *memoryRecallFields) messageText(m MemoryRecallMessage, text string) string {
-	if !m.Human {
-		return f.clip(text, memoryRecallMessageRunes)
+// its start and its end, an agent's text its start only. It tells whether
+// the text was cut.
+func messageText(m MemoryRecallMessage, text string) (string, bool) {
+	if m.Human {
+		return keepHeadAndTail(text, memoryRecallMessageRunes)
 	}
-	out, cut := keepHeadAndTail(text, memoryRecallMessageRunes)
-	f.cut = f.cut || cut
-	return out
+	return foldMemoryRecallText(text, memoryRecallMessageRunes)
 }
 
 // memoryRecallCutMark stands between the kept start and end of a text.
