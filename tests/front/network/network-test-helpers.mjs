@@ -581,6 +581,7 @@ export function createFakeVendor3D() {
     copy(c) { this.value = c.value; return this; }
     clone() { return new Color(this.value); }
     lerp() { return this; }
+    getHSL(target) { return target; }
     multiplyScalar(s) { this.scalar = s; return this; }
     getHexString() { return 'ffffff'; }
   }

@@ -26,6 +26,14 @@ test('an ended session has a head where it stopped, and no light', () => {
   assert.ok(made.heads[0].y < 100);
 });
 
+test('what has ended stays behind what lives', () => {
+  const ended = { state: 'ended', ended_at: new Date(now - half).toISOString() };
+  const alive = forestLots([column('a')], now, now, color), over = forestLots([column('a', {}, ended)], now, now, color);
+  assert.ok(over.copies[0].opacity < alive.copies[0].opacity);
+  assert.ok(over.feet[0].strength < alive.feet[0].strength);
+  assert.ok(over.heads[0].opacity < 0.85, 'its head is fainter than a stem at work');
+});
+
 test('a session started by another has a branch from its stem, and no glow', () => {
   const made = forestLots([column('a'), column('b', { x: 40, fade: 0.5 },
     { live_launcher_code: 'a', started_at: new Date(99 * half).toISOString(), work_half_hours: [0, 0, 0, 900] })],
@@ -49,5 +57,6 @@ test('the scale marks each round hour under the instant shown', () => {
   const at = new Date(2026, 0, 5, 14, 30).getTime(), marks = hourMarks(400, at, 4 * 36e5);
   assert.deepEqual(marks.map((m) => new Date(m.at).getHours()), [11, 12, 13, 14]);
   assert.equal(marks[0].y, 50);
-  assert.equal(hourMarks(400, at - 25 * 60 * 1000, 4 * 36e5).at(-1).y < 400 - 20, true);
+  // 14:00 is 25 units under 14:05 at the top: its text would touch it
+  assert.equal(new Date(hourMarks(400, at - 25 * 60 * 1000, 4 * 36e5).at(-1).at).getHours(), 13);
 });
