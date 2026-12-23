@@ -42,6 +42,7 @@ export const PHONE = window.matchMedia('(max-width: 640px)');
  * @property {(force: boolean) => void} redrawThreads
  * @property {typeof import('./for-you-questions.js').ptQuestion} ptQuestion
  * @property {typeof import('./for-you-post.js').ptPost} ptPost
+ * @property {() => void} redraw draws the screen again, drafts kept
  * @property {() => void} stackDrawn the pile was redrawn
  */
 

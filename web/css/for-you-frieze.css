@@ -133,6 +133,8 @@
 .pt-fr-corrected { margin: 0; color: var(--text); }
 .pt-fr-open { align-self: flex-start; }
 
+.pt-fr-urgent { align-self: flex-start; margin-bottom: 8px; padding: 6px 14px; border: 1px solid var(--warn); border-radius: 99px;
+  background: transparent; color: var(--text-strong); font: 600 13px var(--sans); cursor: pointer; }
 .section-title .pt-fr-unpin { text-transform: none; letter-spacing: 0; }
 .pt-fr-unpin { margin-left: auto; padding: 0; border: 0; background: none; color: var(--muted); font: 12px var(--sans);
   text-decoration: underline; cursor: pointer; }

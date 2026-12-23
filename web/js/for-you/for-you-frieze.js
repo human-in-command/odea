@@ -47,6 +47,7 @@ const view = {
   again: false,
   epoch: 0,
   timer: /** @type {ReturnType<typeof setTimeout> | undefined} */ (undefined),
+  over: false, // the pointer is on the list
   pointer: { x: 0, y: 0 },
   placed: false,
   drawn: '',     // the rows as last painted
@@ -122,6 +123,7 @@ export function forgetFrieze() {
   view.placed = false;
   view.drawn = '';
   view.waitingSig = '';
+  view.over = false;
   view.failed = null;
   view.measured.clear();
   view.list = null;
@@ -149,8 +151,10 @@ function systemRows() {
     ['new_logins', 'frise.sys_logins', '[data-cid]'],
     ['factor_changes', 'frise.sys_factors', '[data-eid]'],
   ]);
+  /** @type {Row[]} */
   const out = sections.filter(([k]) => (data[k] || []).length)
-    .map(([k, title, target]) => row(`sys-${k}`, tp(title), String(data[k].length), target));
+    .map(([k, title, target]) => ({ ...row(`sys-${k}`, tp(title), String(data[k].length), target),
+      urgent: k === 'permissions' || k === 'disconnections' }));
   for (const d of plainDecks(data)) out.push(row(`doc-${d.id}`, d.title, d.thread_subject, `[data-doc="${d.id}"]`));
   return out;
 }
@@ -229,7 +233,9 @@ function paint() {
 /** New rows, the list staying where it was under the pointer. */
 function update() {
   const list = view.list;
-  const anchor = list && view.placed ? anchorAt(keys(), heights(), list.scrollTop, view.pointer.y) : null;
+  const read = list && view.placed && !view.over ? heights().slice(0, Math.max(0, selectedIndex())).reduce((a, b) => a + b, 0) - list.scrollTop : null;
+  const y = read != null && list && read >= 0 && read < list.clientHeight ? read : view.pointer.y;
+  const anchor = list && view.placed ? anchorAt(keys(), heights(), list.scrollTop, y) : null;
   view.rows = buildRows();
   // an unchanged list is left alone: a click in progress keeps its row
   const drawn = JSON.stringify([view.rows, view.selected]);
@@ -247,7 +253,10 @@ function update() {
 /** The first time there is something to show, the question of the card sits at a third. */
 function placeFirst() {
   const list = view.list;
-  const at = view.rows.findIndex((r) => r.rid != null && r.rid === ptState.current);
+  const current = view.rows.findIndex((r) => r.rid != null && r.rid === ptState.current);
+  const urgent = view.rows.findIndex((r) => r.urgent);
+  const begun = current >= 0 && !!ptReadDraft(/** @type {number} */ (ptState.current));
+  const at = urgent >= 0 && !begun ? urgent : current;
   if (!list || at < 0 || view.placed) return;
   view.placed = true;
   view.selected = view.rows[at].key;
@@ -350,13 +359,31 @@ function showSelected() {
   const same = shown && read && shown.dataset.key === row.key && shown.dataset.sig === JSON.stringify(item);
   if (shown && !same) shown.remove();
   zone.hidden = read || !!section;
-  if (!read) { if (!section) cardState(); showPin(); return; }
-  if (same) { showPin(); return; }
+  if (!read) { if (!section) cardState(); showPin(); showUrgent(); return; }
+  if (same) { showPin(); showUrgent(); return; }
   const card = pastCard(item);
   card.dataset.key = row.key;
   card.dataset.sig = JSON.stringify(item);
   zone.before(card);
   showPin();
+  showUrgent();
+}
+
+/** The top line of the card says what stops an agent, when something else is being read. */
+function showUrgent() {
+  const main = $('#view-pourtoi .pt-main');
+  if (!main) return;
+  for (const old of main.querySelectorAll('.pt-fr-urgent')) old.remove();
+  const chosen = view.rows[selectedIndex()];
+  const host = $('.pt-fr-shown', main) || $('.pt-fr-past', main) || $('.pt-stack:not([hidden]) .pt-card.above', main);
+  if (!host || (chosen && chosen.urgent)) return;
+  const lines = view.rows.filter((r) => r.urgent).map((row) => {
+    const n = Number(row.author);
+    const kind = row.key === 'sys-permissions' ? 'permission' : 'disconnection';
+    return h('button', { class: 'pt-fr-urgent', type: 'button', onclick: () => select(row, 'click'),
+      text: tp(`frise.waits_${kind}_${n === 1 ? 'one' : 'many'}`, { n }) });
+  });
+  host.prepend(...lines);
 }
 
 /** A pinned card says so, and offers to follow the pointer again. */
@@ -384,6 +411,7 @@ function unpin() {
  */
 function select(row, from) {
   if (row.kind === 'head') return;
+  if (row.urgent && from !== 'hover' && !sectionOf(row)) ptState.callbacks.redraw?.();
   const section = row.kind === 'system' ? sectionOf(row) : null;
   // the blocks kept above the card are only reached, not opened
   if (row.kind === 'system' && !section) { if (from !== 'hover') goToSystem(row); return; }
@@ -431,7 +459,8 @@ export function followPile() {
   const aside = !!chosen && (chosen.kind === 'past' || chosen.kind === 'system');
   if (chosen && !aside && chosen.rid !== rid) view.pinned = false;
   // a settled question or a system request being read stays until another row is chosen
-  if (row && !(aside && (chosen.kind === 'past' || view.pinned))) view.selected = row.key;
+  const held = aside && (chosen.kind === 'past' || chosen.urgent || view.pinned);
+  if (row && !held) view.selected = row.key;
   view.rows = buildRows();
   paint();
   showSelected();
@@ -450,6 +479,7 @@ function onMove(ev) {
   const list = /** @type {HTMLElement} */ (view.list);
   const { at, dx, dy } = pointerTravel(view.pointer, ev, list.getBoundingClientRect().top);
   view.pointer = at;
+  view.over = true;
   clearTimeout(view.timer);
   if (ev.pointerType !== 'mouse') return;
   const row = rowAt(ev.target);
@@ -492,7 +522,7 @@ function buildList() {
   const list = h('div', { class: 'pt-fr-list', role: 'listbox', tabindex: '0', 'aria-label': tp('frise.list_aria') });
   list.addEventListener('scroll', onScroll, { passive: true });
   list.addEventListener('pointermove', onMove);
-  list.addEventListener('pointerleave', () => clearTimeout(view.timer));
+  list.addEventListener('pointerleave', () => { view.over = false; clearTimeout(view.timer); });
   list.addEventListener('keydown', onKey);
   list.addEventListener('click', (/** @type {MouseEvent} */ ev) => {
     clearTimeout(view.timer);
@@ -506,9 +536,12 @@ function buildList() {
  * Puts the frieze beside the card of a freshly drawn screen, and reads the history again.
  * The same list node is put back, so it keeps its place.
  * @param {HTMLElement} layout
+ * @param {boolean} [arriving] the screen is being opened
  */
-export function mountFrieze(layout) {
+export function mountFrieze(layout, arriving = false) {
   if (!WIDE.matches || !ptState.data) return;
+  // on arrival the list is placed again, so that what stops an agent is in view
+  if (arriving && view.rows.some((r) => r.urgent)) { view.placed = false; view.pinned = false; }
   const list = view.list || (view.list = buildList());
   const scroll = list.scrollTop;
   layout.classList.add('pt-frise');

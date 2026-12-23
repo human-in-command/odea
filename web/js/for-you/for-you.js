@@ -247,6 +247,7 @@ export async function refreshForYou(navigation, options, ready) {
     return;
   }
   if (!ptBusy(navigation)) renderForYou(navigation === true);
+  else ptUpdateOnPlace(); // the list and the count say what arrived while the redraw waits
 }
 
 /**
@@ -415,7 +416,7 @@ function renderForYou(/** @type {boolean} */ navigation) {
     h('span', { class: 'pt-rest-chevron', 'aria-hidden': 'true', text: '›' })), steps);
   }
   ptThreadsReplies(bottom, data);
-  mountFrieze(/** @type {HTMLElement} */ (main.parentElement));
+  mountFrieze(/** @type {HTMLElement} */ (main.parentElement), navigation);
   if (here != null) scrolls.scrollTop = here;
   if (anchor) anchor();
 }
@@ -443,6 +444,7 @@ Object.assign(ptState.callbacks, {
   ptQuestion,
   ptPost,
   stackDrawn: followPile,
+  redraw: () => renderForYou(false),
 });
 
 // Across the width that fits the frieze, the screen is drawn the other way.

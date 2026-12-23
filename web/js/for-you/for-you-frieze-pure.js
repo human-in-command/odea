@@ -100,6 +100,7 @@ export function chosenOptions(item) {
  * @property {string} [answer]
  * @property {ReturnType<typeof settledBy>} [by]
  * @property {boolean} [deck]
+ * @property {boolean} [urgent] an agent is stopped until the human acts
  * @property {string} [target] where the card of a request of the system is, as a selector
  */
 
@@ -170,7 +171,9 @@ export function friezeRows(history, live, heading) {
     .map((i) => questionRow(i, 'later'));
   const groups = /** @type {const} */ ([
     ['past', past],
-    ['waiting', [...present.filter((r) => r.kind === 'waiting'), ...live.system]],
+    // a permission or a lost machine stops an agent: it comes before the questions
+    ['waiting', [...live.system.filter((r) => r.urgent), ...present.filter((r) => r.kind === 'waiting'),
+      ...live.system.filter((r) => !r.urgent)]],
     ['later', [...present.filter((r) => r.kind === 'later'), ...reminded]],
   ]);
   return groups.flatMap(([group, rows]) => (rows.length

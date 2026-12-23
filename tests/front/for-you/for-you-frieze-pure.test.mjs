@@ -82,6 +82,15 @@ test('the headline counts what the tab counts', () => {
   assert.equal(headlineCount(9, undefined, 9), 9);
 });
 
+test('what stops an agent comes before the questions', () => {
+  const system = (/** @type {string} */ key, /** @type {boolean} */ urgent) => ({ key, kind: 'system', rid: null, title: key, author: '1', subject: '', at: '', urgent });
+  const rows = friezeRows({ items: [] }, {
+    waiting: [{ request_id: 1, subject: 'q', created_at: '2026-01-01T10:00:00Z' }],
+    later: [], done: new Set(), system: [system('sys-compactions', false), system('sys-permissions', true)],
+  }, (g) => g);
+  assert.deepEqual(rows.map((r) => r.kind === 'head' ? r.key : r.rid ?? r.key), ['h-waiting', 'sys-permissions', 1, 'sys-compactions']);
+});
+
 test('the arrows step over headings', () => {
   const rows = /** @type {any[]} */ ([{ kind: 'head' }, { kind: 'past' }, { kind: 'head' }, { kind: 'waiting' }]);
   assert.equal(arrowTarget(rows, 1, 1), 3);
