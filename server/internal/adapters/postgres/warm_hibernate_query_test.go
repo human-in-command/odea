@@ -37,7 +37,7 @@ func TestWarmHibernateCandidatesQueryLaunchBranchesAreSeparate(t *testing.T) {
 		t.Fatalf("launched_by_agora must have two WHEN branches and one ELSE, got %d parts", len(parts))
 	}
 
-	const shared = "la.type IN ('odea/host.session.spawn', 'spawn') AND la.state IN ('done', 'in_progress')"
+	const shared = "la.type = $1 AND la.state IN ('done', 'in_progress')"
 	for i, part := range parts {
 		if !strings.Contains(part, shared) {
 			t.Fatalf("launch branch %d lost the shared type and state filters", i)

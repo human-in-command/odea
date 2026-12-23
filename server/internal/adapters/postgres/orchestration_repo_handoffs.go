@@ -322,7 +322,7 @@ func (r *OrchestrationRepo) GetSessionAutoHandoffGuard(ctx context.Context, sess
 		           SELECT 1
 		           FROM actions la
 		           LEFT JOIN installations li ON li.id = la.target_installation_id
-		           WHERE la.type IN ('odea/host.session.spawn', 'launch')
+		           WHERE la.type = $2
 		             AND NOT (
 		                 la.result IS NOT NULL
 		                 AND length(btrim(COALESCE(la.result->>'session_id', ''))) > 0
@@ -358,7 +358,7 @@ func (r *OrchestrationRepo) GetSessionAutoHandoffGuard(ctx context.Context, sess
 		       EXISTS (
 		           SELECT 1 FROM actions a
 		           WHERE a.target_session_id = s.id
-		             AND a.type IN ('odea/session.terminate', 'terminate')
+		             AND a.type = $3
 		             AND a.state IN ('requested', 'in_progress')
 		       ) AS has_pending_terminate,
 		       (
@@ -379,7 +379,7 @@ func (r *OrchestrationRepo) GetSessionAutoHandoffGuard(ctx context.Context, sess
 		FROM sessions s
 		JOIN agents ag ON ag.id = s.agent_id
 		WHERE s.id = $1
-	`, sessionID).Scan(
+	`, sessionID, domain.ActionTypeSessionSpawn, domain.ActionTypeSessionTerminate).Scan(
 		&out.SessionEnded,
 		&out.LaunchedByAgora,
 		&out.HasActiveHandoff,

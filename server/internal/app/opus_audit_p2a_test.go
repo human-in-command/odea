@@ -387,7 +387,7 @@ func TestSpawnActionLookupAndPendingHandoffEndsPostgres(t *testing.T) {
 			type, target_session_id, requester_kind, requester_handle,
 			depth, state, parameters, result, requested_at
 		)
-		VALUES ('launch', NULL, 'human', 'owner', 1, 'done', $1::jsonb, $2::jsonb, $3)
+		VALUES ('odea/host.session.spawn', NULL, 'human', 'owner', 1, 'done', $1::jsonb, $2::jsonb, $3)
 		RETURNING id
 	`, fmt.Sprintf(`{"machine_id": %d}`, machineID), fmt.Sprintf(`{"session_id": %d}`, sessMigr1ID), now).Scan(&migrAct1ID); err != nil {
 		t.Fatalf("insert migrated action 1: %v", err)
