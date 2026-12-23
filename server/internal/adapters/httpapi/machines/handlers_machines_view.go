@@ -99,6 +99,9 @@ func (h *Handler) buildMachineOverviewJSON(
 		GlobalMCPPolicy:     &mcpPolicy,
 		Unread:              detail.Unread,
 	}
+	if mine {
+		out.Scopes = declaredScopes(machDecl)
+	}
 	if !mine {
 		owner := mr.OwnerLogin
 		out.Owner = &owner
@@ -107,6 +110,16 @@ func (h *Handler) buildMachineOverviewJSON(
 		out.LaunchesElsewhere = &launches
 	}
 	return out
+}
+
+// declaredScopes: the ownerless scopes of the machine's last declaration; nil
+// when its connector does not declare them.
+func declaredScopes(machDecl map[string]json.RawMessage) *apiv3.MachineScopes {
+	var scopes *apiv3.MachineScopes
+	if err := json.Unmarshal(machDecl["scopes"], &scopes); err != nil {
+		return nil
+	}
+	return scopes
 }
 
 func buildMachineInstallationsAndRepos(
@@ -165,6 +178,7 @@ func buildMachineInstallationsAndRepos(
 			Level:             lvl,
 			Deprecated:        false,
 			MCP:               installationMCPFromDecl(declMap),
+			LaunchConsent:     domain.ReadCapabilities(inst.Capabilities).LaunchConsent,
 		})
 	}
 	// Include repositories present in inventory_choices even if not currently declared.
@@ -450,4 +464,24 @@ func buildMachineGlobalMCPs(
 		}
 	}
 	return domain.BuildMachineGlobalMCPView(detectedByTool, choices, localAllowed)
+}
+
+// applyLaunchConsentRequests shows the owner, signed in, what became of the
+// consents they gave. A failed read leaves them out: the state itself still shows.
+func (h *Handler) applyLaunchConsentRequests(ctx context.Context, actor domain.Actor, machines []machineOverviewJSON) {
+	if h.deps.LoadLaunchConsentRequests == nil || actor.Kind != domain.ActorOperator {
+		return
+	}
+	requests, err := h.deps.LoadLaunchConsentRequests(ctx, actor.UserID)
+	if err != nil {
+		if h.deps.Logger != nil {
+			h.deps.Logger.WarnContext(ctx, "launch consent requests could not be read", "error", err)
+		}
+		return
+	}
+	for i := range machines {
+		for j := range machines[i].Installations {
+			machines[i].Installations[j].ConsentRequest = requests[machines[i].Installations[j].ID]
+		}
+	}
 }

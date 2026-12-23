@@ -121,9 +121,6 @@ type holding struct {
 	// offService: run a command outside the service group (a systemd scope; injected for
 	// tests, nil: never a detached relay).
 	offService func(cmd []string, unit string) []string
-	// activeScopes: the active systemd scopes of a prefix (to report orphans at resume;
-	// nil: never, as in tests).
-	activeScopes func(prefix string) []machine.ActiveScope
 	// scopes: the gestures on the scopes recorded on the conversations.
 	scopes machine.Scopes
 }
@@ -194,6 +191,7 @@ func (z *ZCode) startHold(r *launchedConversation) (*heldEngine, string, error) 
 	}
 	z.lmu.Lock()
 	r.Hold = true
+	r.refusal, r.refusals = "", 0
 	z.persist()
 	z.lmu.Unlock()
 	z.journal("conversation %s held by sentinel (engine %s)", r.Key, r.Folder)

@@ -7,6 +7,8 @@
  * Imports `for-you-shared.js`; never imports `for-you.js` or sibling `for-you-*.js` modules.
  */
 
+import { correctionBox } from './auto-answers.js';
+import { automaticExcerpt } from './auto-answers-pure.js';
 import { $, $$, sessionAddress, ago, api, clear, errorBox, h, navigate, doSessionName,
   now } from '../core/core.js';
 import { lengthWarning, forPicker, presetsBus, loadPresets } from '../composer/composer.js';
@@ -422,6 +424,9 @@ function ptThread(f, narrow) {
   const panelG = management.panel;
   function openManagement() { closePmenu(); management.open(); }
   const latest = (f.excerpts || [])[0];
+  // The automatic answer that left, among the latest messages: the human's own correction or a
+  // reply may come after it, so the mark and the correction are not tied to the first one.
+  const autoEx = automaticExcerpt(f.excerpts);
   // The whole card opens the thread. A text selection does not navigate, copy-paste stays
   // possible: it is measured at click, and at mousedown before it, since a click completing
   // it collapses it before the click event.
@@ -458,7 +463,14 @@ function ptThread(f, narrow) {
       h('span', { class: 'pt-xh', title: sessionAddress(excerptAuthor(latest)) }, doSessionName(excerptAuthor(latest)),
         excerptAge(latest)),
       // The excerpt as plain text (no ** nor `, no agents' line).
-      h('div', { class: 'pt-xt', text: readableExcerpt(latest.excerpt) || '—' })) : null,
+      h('div', { class: 'pt-xt', text: readableExcerpt(latest.excerpt) || '—' }),
+      // The box belongs to the automatic answer: under the latest message only when that is it.
+      autoEx === latest ? correctionBox(autoEx) : null) : null,
+    // An older automatic answer (a reply or a correction came after it): its own block, named.
+    autoEx && autoEx !== latest ? h('div', { class: 'pt-x pt-x-older' },
+      h('span', { class: 'pt-xh' }, tp('aa.older'), excerptAge(autoEx)),
+      h('div', { class: 'pt-xt', text: readableExcerpt(autoEx.excerpt) || '—' }),
+      correctionBox(autoEx)) : null,
     // The "Open thread" button is gone: the card opens. A thread the user does not take
     // part in (only followed, or between agents) has no action row. The presets menu lives
     // in the row: anchor of the floating panel, out of the flow.

@@ -409,9 +409,10 @@ func (r *UIRepo) LoadAutoAnswerCorrectionFacts(ctx context.Context, requestID in
 		     AND ac.type IN ('odea/host.session.spawn', 'launch', 'spawn')
 		     AND ac.requested_at >= $4),
 		  NOT EXISTS (SELECT 1 FROM sessions s WHERE s.id IN (SELECT id FROM line) AND s.ended_at IS NULL)
-		  AND NOT EXISTS (SELECT 1 FROM handoffs h WHERE h.session_id IN (SELECT id FROM line) AND h.state = 'hibernated')
+		  AND NOT EXISTS (SELECT 1 FROM handoffs h WHERE h.session_id IN (SELECT id FROM line) AND h.state = 'hibernated'),
+		  COALESCE((SELECT card.project_id IS NOT NULL FROM messages card WHERE card.id = $2), false)
 	`, rec.AuthorSessionID, requestID, rec.AnswerMessageID, rec.SentAt).Scan(
-		&out.Received, &out.AgentMessages, &out.LaunchedSessions, &out.NobodyWillRead)
+		&out.Received, &out.AgentMessages, &out.LaunchedSessions, &out.NobodyWillRead, &out.HasProject)
 	if err != nil {
 		return out, fmt.Errorf("load correction facts of card %d: %w", requestID, err)
 	}

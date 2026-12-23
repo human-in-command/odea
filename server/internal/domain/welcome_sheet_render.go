@@ -218,10 +218,10 @@ func renderWelcomeNaming(d WelcomeData, role string, cmd bool, sid int64, tok, c
 		lines = append(lines, `odea role "<role>"`)
 	} else {
 		lines = append(lines, fmt.Sprintf(
-			"curl -s -X PATCH -H \"X-Odea-Token: %s\" -H \"X-Odea-Session: %s\" "+
+			"curl -s -X PATCH -H \"X-Odea-Token: %s\" -H \"X-Odea-Session: %s\"%s "+
 				"-H 'Content-Type: application/json' \\\n"+
 				"     -d '{\"role\": \"...\"}' %s/api/v3/sessions/%d",
-			tok, code, d.BaseURL, sid))
+			tok, code, welcomeSecretHeader(d.SecretProtected), d.BaseURL, sid))
 	}
 	lines = append(lines, "  (for the next startups: ODEA_ROLE=<role> in the environment.)")
 	return lines
@@ -266,14 +266,14 @@ func renderWelcomeAskHuman(d WelcomeData, cmd, ps bool, humanName, humanHandle, 
 			"(otherwise go through your parent session, never invite them). Ready to copy:",
 		humanName)}
 	lines = append(lines, fmt.Sprintf(
-		"curl -s -H \"X-Odea-Token: %s\" -H \"X-Odea-Session: %s\" "+
+		"curl -s -H \"X-Odea-Token: %s\" -H \"X-Odea-Session: %s\"%s "+
 			"-H 'Content-Type: application/json' \\\n"+
 			"     -d '{\"content\": \"The problem: ...; what it changes: ...\", "+
 			"\"request\": {\"question\": true, \"recipients\": [\"%s\"], "+
 			"\"options\": [\"option A — its impact on one line\", "+
 			"\"option B — its impact on one line\"], \"recommended\": 0}}' "+
 			"%s/api/v3/threads/<id>/messages",
-		tok, code, humanHandle, d.BaseURL))
+		tok, code, welcomeSecretHeader(d.SecretProtected), humanHandle, d.BaseURL))
 	return lines
 }
 
@@ -320,16 +320,16 @@ func renderWelcomeWritesAndFinish(lines []string, d WelcomeData, cmd, ps bool, s
 	}
 
 	lines = append(lines, fmt.Sprintf(
-		"Access: headers X-Odea-Token (the machine's token, %s) and X-Odea-Session: %d (the number or the code %q); read GET /api/v3/threads/<id>/messages.",
-		tok, sid, code))
+		"Access: headers X-Odea-Token (the machine's token, %s) and X-Odea-Session: %d (the number or the code %q)%s; read GET /api/v3/threads/<id>/messages.",
+		tok, sid, code, welcomeSecretAccess(d.SecretProtected)))
 	lines = append(lines, "Write (raw text — accents, quotes, line breaks as is):")
 	lines = append(lines, fmt.Sprintf(
-		"curl -s -H \"X-Odea-Token: %s\" -H \"X-Odea-Session: %s\" "+
+		"curl -s -H \"X-Odea-Token: %s\" -H \"X-Odea-Session: %s\"%s "+
 			"-H 'Content-Type: text/plain' \\\n"+
 			"     --data-binary @- %s/api/v3/threads/<id>/messages <<'EOF'\n"+
 			"your text, accents and line breaks included\n"+
 			"EOF",
-		tok, code, d.BaseURL))
+		tok, code, welcomeSecretHeader(d.SecretProtected), d.BaseURL))
 	lines = append(lines, `Optional fields (summary: 200 characters at most — over 1,500 characters, add a one-line summary: the human reads the summary first, and the full message in one click; reply_to, request...): the same POST in JSON, -H 'Content-Type: application/json' -d '{"content": "...", "summary": "..."}'.`)
 	if finish != "" {
 		lines = append(lines, finish)
@@ -463,7 +463,7 @@ func renderWelcomeSheetBounded(d WelcomeData, now time.Time, bound int) string {
 	// 19. Write examples & Finishing line
 	finish := ""
 	if d.TaskContract != nil {
-		finish = renderWelcomeTaskContractFinish(d.Birth, d.TaskContract, cmd, tok, code, d.BaseURL)
+		finish = renderWelcomeTaskContractFinish(d.Birth, d.TaskContract, cmd, tok, code, d.BaseURL, d.SecretProtected)
 	} else if !d.Short {
 		finish = renderWelcomeFinish(d.Birth, humanName)
 	}

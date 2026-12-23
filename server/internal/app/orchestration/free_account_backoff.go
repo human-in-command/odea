@@ -55,8 +55,8 @@ func (s *Service) recordFreeAccountFailureBackoff(
 		return
 	}
 	pause := pendingPause{
-		ownerUserID: ownerUserID, machineID: machineID, act: act,
-		reason: reason, minUntil: minUntil,
+		successLog: successLog{ownerUserID: ownerUserID},
+		machineID:  machineID, act: act, reason: reason, minUntil: minUntil,
 	}
 	acc, ok, err := s.resolveActionFreeAccount(ctx, ownerUserID, machineID, act)
 	if err != nil {
@@ -219,15 +219,12 @@ func findFreeAccountFromActionParams(raw []byte, accounts []domain.ToolAccount) 
 //     machine (via GetToolAccountByOwnerAndProvider);
 //  3. Otherwise, an unbound legacy/orphan account for that provider, or a newly
 //     created default account when none exists.
+//
+// A failed read chooses no account.
 func (s *Service) resolveOutOfCreditToolAccount(ctx context.Context, actor domain.Actor, prov, tool string) (domain.ToolAccount, error) {
-	if _, retired, err := s.stores.ToolConnections.GetMachineOwnership(ctx, actor.MachineID); err == nil && !retired {
-		if insts, instErr := s.stores.Installations.ListInstallationsByMachine(ctx, actor.MachineID); instErr == nil && len(insts) > 0 {
-			if accounts, accErr := s.stores.ToolAccounts.ListToolAccountsByOwner(ctx, actor.UserID); accErr == nil && len(accounts) > 0 {
-				if acc, ok := pickMachineBoundToolAccount(insts, accounts, prov, tool); ok {
-					return acc, nil
-				}
-			}
-		}
+	bound, ok, err := s.machineBoundToolAccount(ctx, actor, prov, tool)
+	if err != nil || ok {
+		return bound, err
 	}
 	acc, err := s.stores.ToolAccounts.GetToolAccountByOwnerAndProvider(ctx, actor.UserID, prov)
 	if errors.Is(err, domain.ErrNotFound) {
@@ -240,6 +237,30 @@ func (s *Service) resolveOutOfCreditToolAccount(ctx context.Context, actor domai
 		})
 	}
 	return acc, err
+}
+
+// machineBoundToolAccount is the account bound to the reporting machine's
+// installations; false when a machine that is unknown or retired, or none of its
+// installations, holds one.
+func (s *Service) machineBoundToolAccount(ctx context.Context, actor domain.Actor, prov, tool string) (domain.ToolAccount, bool, error) {
+	none := domain.ToolAccount{}
+	_, retired, err := s.stores.ToolConnections.GetMachineOwnership(ctx, actor.MachineID)
+	if errors.Is(err, domain.ErrNotFound) {
+		return none, false, nil
+	}
+	if err != nil || retired {
+		return none, false, err
+	}
+	insts, err := s.stores.Installations.ListInstallationsByMachine(ctx, actor.MachineID)
+	if err != nil || len(insts) == 0 {
+		return none, false, err
+	}
+	accounts, err := s.stores.ToolAccounts.ListToolAccountsByOwner(ctx, actor.UserID)
+	if err != nil {
+		return none, false, err
+	}
+	acc, ok := pickMachineBoundToolAccount(insts, accounts, prov, tool)
+	return acc, ok, nil
 }
 
 func pickMachineBoundToolAccount(insts []domain.Installation, accounts []domain.ToolAccount, prov, tool string) (domain.ToolAccount, bool) {

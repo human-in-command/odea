@@ -10154,6 +10154,44 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/machines/{id}/consent:
+    post:
+      operationId: post_ui_machines_id_consent
+      summary: Give the consent a tool waits for on an owned machine (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - tool
+              properties:
+                tool:
+                  type: string
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3LaunchConsentRequest'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/me:
     get:
       operationId: get_ui_me
@@ -22197,6 +22235,7 @@ components:
       required:
         - agent_messages
         - decisions
+        - has_project
         - launched_sessions
         - nobody_will_read
         - received
@@ -22211,6 +22250,8 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/Apiv3AutoAnswerCitingDecision'
+        has_project:
+          type: boolean
         launched_sessions:
           type: integer
         nobody_will_read:
@@ -26227,6 +26268,56 @@ components:
           $ref: '#/components/schemas/Apiv3Participant'
         thread_id:
           type: integer
+    Apiv3LaunchConsent:
+      type: object
+      required:
+        - kind
+        - state
+      properties:
+        kind:
+          type: string
+          enum:
+            - unprompted_actions
+        state:
+          type: string
+          enum:
+            - given
+            - required
+    Apiv3LaunchConsentCard:
+      type: object
+      required:
+        - kind
+        - machine
+        - machine_id
+        - tool
+      properties:
+        kind:
+          type: string
+          enum:
+            - unprompted_actions
+        machine:
+          type: string
+        machine_id:
+          type: integer
+        request:
+          $ref: '#/components/schemas/Apiv3LaunchConsentRequest'
+        tool:
+          type: string
+    Apiv3LaunchConsentRequest:
+      type: object
+      required:
+        - action_id
+        - state
+      properties:
+        action_id:
+          type: integer
+        reason:
+          type: string
+        state:
+          type: string
+          enum:
+            - failed
+            - pending
     Apiv3LaunchMissing:
       type: object
       required:
@@ -26244,6 +26335,7 @@ components:
             - project_not_approved
             - project_tools_excluded
             - refused
+            - tool_consent_required
             - tool_not_offered
         why:
           type: string
@@ -26508,6 +26600,8 @@ components:
             $ref: '#/components/schemas/Apiv3CapabilityEntry'
         compat_status:
           type: string
+        consent_request:
+          $ref: '#/components/schemas/Apiv3LaunchConsentRequest'
         credential_missing:
           type: boolean
         declaration:
@@ -26521,6 +26615,8 @@ components:
           type: string
         id:
           type: integer
+        launch_consent:
+          $ref: '#/components/schemas/Apiv3LaunchConsent'
         level:
           type: integer
         mcp:
@@ -26735,6 +26831,8 @@ components:
             - 'null'
           items:
             type: string
+        scopes:
+          $ref: '#/components/schemas/Apiv3MachineScopes'
         sessions:
           type:
             - array
@@ -26820,6 +26918,24 @@ components:
           type:
             - string
             - 'null'
+    Apiv3MachineScopes:
+      type: object
+      required:
+        - items
+        - state
+      properties:
+        items:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3OwnerlessScope'
+        state:
+          type: string
+          enum:
+            - not_applicable
+            - ok
+            - unreadable
     Apiv3MachineSessionItem:
       type: object
       required:
@@ -28162,6 +28278,29 @@ components:
             - local
             - subscription
         zdr:
+          type: string
+    Apiv3OwnerlessScope:
+      type: object
+      required:
+        - kind
+        - main_process
+        - name
+        - processes
+      properties:
+        kind:
+          type: string
+          enum:
+            - leftover
+            - shared
+        main_process:
+          type: string
+        memory_bytes:
+          type: integer
+        name:
+          type: string
+        processes:
+          type: integer
+        started_at:
           type: string
     Apiv3Participant:
       type: object
@@ -34168,6 +34307,11 @@ components:
           type: boolean
         pending_enrollments:
           type: integer
+        unknown_migrations:
+          description: 'UnknownMigrations: the database is newer than this server.'
+          type: array
+          items:
+            type: string
         version:
           type: string
     AuthAdminConsoleUserJSON:
@@ -44012,6 +44156,9 @@ components:
             - 'null'
         author_type:
           type: string
+        automatic:
+          description: 'Automatic and RequestID are set only for the signed-in person: the message is an automatic answer that left, and RequestID is its card (the correction''s route key).'
+          type: boolean
         created_at:
           type: string
         excerpt:
@@ -44020,6 +44167,8 @@ components:
           type: boolean
         public_name_source:
           type: string
+        request_id:
+          type: integer
     UiForYouFactorChangeJSON:
       description: 'ForYouFactorChangeJSON is an unseen change of sign-in method: a passkey added or removed.'
       type: object
@@ -44318,6 +44467,7 @@ components:
         - gateway_proposals
         - guide
         - join_requests
+        - launch_consents
         - new_logins
         - pending_agent_invites
         - permissions
@@ -44393,6 +44543,12 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/UiForYouJoinRequestJSON'
+        launch_consents:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3LaunchConsentCard'
         new_logins:
           type:
             - array
@@ -45036,6 +45192,7 @@ components:
         reason_code:
           type: string
           enum:
+            - connected_consent_required
             - connected_no_accepted_tool
             - connected_no_agent
     UiLaunchOfferAccountJSON:

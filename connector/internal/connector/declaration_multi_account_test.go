@@ -15,7 +15,9 @@ import (
 	"odea/connector/internal/providers"
 	"odea/connector/internal/pyjson"
 	"odea/connector/internal/tools/claude"
+	"odea/connector/internal/tools/dsh"
 	"odea/connector/internal/tools/opencode"
+	"odea/connector/internal/tools/pi"
 	"odea/shared/apiv3"
 )
 
@@ -69,6 +71,36 @@ func TestToolSupportsParallelAccountsContract(t *testing.T) {
 	}
 	if contract.ToolSupportsParallelAccounts(cl) {
 		t.Fatal("claude-code must declare SupportsParallelAccounts() == false by design")
+	}
+}
+
+// The declaration sends the fact for every tool, false when the tool does not
+// declare it, and pi and dsh keep the answer the server gave them before.
+func TestParallelAccountsDeclaredOnTheWire(t *testing.T) {
+	m := machine.LocalePath()
+	cases := []struct {
+		name string
+		tool contract.Tool
+		want bool
+	}{
+		{"opencode", opencode.New(m, nil, nil), true},
+		{"pi", &pi.Agent{}, true},
+		{"dsh", &dsh.Agent{}, true},
+		{"claude-code", claude.New(m, nil, nil), false},
+		{"unknown tool", nil, false},
+	}
+	for _, tc := range cases {
+		got := parallelAccountsDeclared(tc.tool)
+		if got == nil || *got != tc.want {
+			t.Errorf("%s: parallel_accounts = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+	raw, err := json.Marshal(DeclarationInstallation{Tool: "claude-code", ParallelAccounts: parallelAccountsDeclared(claude.New(m, nil, nil))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(raw), `"parallel_accounts":false`) {
+		t.Fatalf("declaration must send parallel_accounts:false for claude-code, got %s", raw)
 	}
 }
 

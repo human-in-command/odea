@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
 const V = await import(STATIC + 'js/machines/machines-view-pure.js');
 const { underRoot } = await import(STATIC + 'js/machines/machines-pure.js');
+const { formatDateTime } = await import(STATIC + 'js/core/formats-pure.js');
 
 // -- the 20 s tick (F4)
 
@@ -387,4 +388,34 @@ test('a machine with an unread part is never filed as quiet', () => {
   assert.deepEqual(S.machinesSheet([host], [], []).quiet, ['box']);
   assert.deepEqual(S.machinesSheet([{ ...host, unread: ['open_sessions'] }], [], []).quiet, []);
   assert.deepEqual(S.machinesSheet([host], [], [], ['tool_accounts']).quiet, []);
+});
+
+// -- the scopes no living session owns
+
+test('scopesView: nothing from an older connector, a notice when there is nothing to count', () => {
+  assert.equal(V.scopesView(undefined), null);
+  assert.deepEqual(V.scopesView({ state: 'not_applicable', items: [] }), { notice: 'machines.scopes_not_applicable', items: [], readAt: null });
+  assert.equal(V.scopesView({ state: 'unreadable' }).notice, 'machines.scopes_unreadable');
+  assert.deepEqual(V.scopesView({ state: 'ok', items: [] }), { notice: null, items: [], readAt: null });
+});
+
+test('scopesView: one line per scope, shared told apart, with the command to inspect it', () => {
+  const view = V.scopesView({ state: 'ok', items: [
+    { name: 'odea-a-1', kind: 'leftover', processes: 2, main_process: 'node', memory_bytes: 0 },
+    { name: 'odea-b-2', kind: 'shared', processes: 1, main_process: 'svc', started_at: '2026-01-02T03:04:05Z' },
+  ] });
+  assert.deepEqual(view.items.map((s) => s.kindKey), ['machines.scope_leftover', 'machines.scope_shared']);
+  assert.equal(view.items[0].command, 'systemctl --user status odea-a-1.scope');
+  assert.equal(view.items[0].memory, 0);
+  assert.equal(view.items[0].startedAt, null);
+  assert.equal(view.items[1].memory, null);
+});
+
+test('scopesView: the time the list was last declared, in the interface date format', () => {
+  const declared = '2026-09-24T16:02:00Z';
+  const read = (state, at) => V.scopesView({ state, items: [] }, at).readAt;
+  assert.equal(read('ok', declared), formatDateTime(new Date(declared)));
+  assert.equal(read('ok', null), null);
+  assert.equal(read('ok', 'not a date'), null);
+  assert.equal(read('unreadable', declared), null);
 });

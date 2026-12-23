@@ -18,24 +18,22 @@ func refusalCore(t *testing.T) (*Core[*recConv], *[]contract.TurnResult) {
 	return core, &events
 }
 
-// A refusal certain by type gives up: the batch is dropped, never retried.
-func TestTurnRefusedGivesUpOnCertainMCPRefusal(t *testing.T) {
+// A global MCP refusal is held like any other: the batch is never dropped.
+func TestTurnRefusedKeepsTheBatchOnMCPRefusal(t *testing.T) {
 	core, events := refusalCore(t)
-	certain := fmt.Errorf("pre-flight: %w", &mcpconf.GlobalRefusal{Reason: "global MCP server \"x\" is not allowed"})
-	if got := TurnRefused(core, "k1", certain); got != TurnGaveUp {
-		t.Fatalf("outcome = %d, want TurnGaveUp", got)
+	refusal := fmt.Errorf("pre-flight: %w", &mcpconf.GlobalRefusal{Reason: "global MCP server \"x\" is not allowed"})
+	if got := TurnRefused(core, "k1", refusal); got != TurnFailed {
+		t.Fatalf("outcome = %d, want TurnFailed (retried)", got)
 	}
-	if len(*events) != 1 || !(*events)[0].GaveUp {
-		t.Fatalf("events = %+v, want one gave-up event", *events)
+	if len(*events) != 1 || (*events)[0].GaveUp || (*events)[0].Cause != refusal.Error() {
+		t.Fatalf("events = %+v, want one failed event with the reason", *events)
 	}
 }
 
-// Mandatory: a failure that is not a certain MCP refusal is always retried,
-// whatever its text says (the classification is by type, never by message).
+// Every other pre-flight failure is retried too.
 func TestTurnRefusedStillRetriesOtherFailures(t *testing.T) {
 	for _, err := range []error{
 		errors.New("headersHelper failed for MCP server(s): api (exit code 1)"),
-		errors.New("global MCP server \"x\" in /f is not in allowed_global_mcps"), // same words, plain error
 		contract.NewRefusal("some other guard rail"),
 		fmt.Errorf("wrapped: %w", errors.New("timeout")),
 	} {

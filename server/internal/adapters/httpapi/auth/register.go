@@ -16,6 +16,7 @@ import (
 type Deps struct {
 	Version           string
 	Commit            string
+	UnknownMigrations []string
 	Clock             ports.Clock
 	Logger            *slog.Logger
 	Metrics           *httpx.Metrics

@@ -166,9 +166,6 @@ func (o *OpenCodeZen) keyFile() string {
 			}
 		}
 	}
-	if o.home == "" {
-		return ""
-	}
 	return openCodeKeyFile(o.home, OpenCodeZenKeyFile)
 }
 

@@ -19,6 +19,13 @@ func TestDecodeCapabilities(t *testing.T) {
 	}
 }
 
+func TestDecodeCapabilitiesReadsScopes(t *testing.T) {
+	caps, unknown := apiv3.DecodeCapabilities([]byte(`{"scopes":{"state":"ok","items":[]}}`))
+	if unknown != 0 || caps.Scopes == nil || caps.Scopes.State != apiv3.ScopesStateOK {
+		t.Fatalf("caps = %+v, unknown = %d; want the declared scopes read", caps, unknown)
+	}
+}
+
 func TestReadAccountMachine(t *testing.T) {
 	t.Parallel()
 	if _, ok := ReadAccountMachine([]byte(`"x"`)); ok {

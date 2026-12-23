@@ -13,10 +13,11 @@ import (
 // notSilentSystemMessageSQL excludes silent system events (matching
 // domain.IsSilentSystemEvent) from push delivery and pending inbox counts.
 //
-// The "by" and "cause" tests are wrapped in COALESCE so a typed invited line, which
-// has no "by", does not turn the whole NOT(...) into NULL. The delivery rule that
-// the former NULL gave by accident is written out instead: an invited line with no
-// "by", a missing or "requested" cause and no "pending" is not delivered.
+// The "goal", "by" and "cause" tests are wrapped in COALESCE so an event without
+// these keys (a new goal, a typed invited line) does not turn the whole NOT(...)
+// into NULL. The delivery rule that the former NULL gave by accident is written out
+// instead: an invited line with no "by", a missing or "requested" cause and no
+// "pending" is not delivered.
 const notSilentSystemMessageSQL = `
 		  AND (m.event IS NULL OR m.event <> 'waiting_turn')
 		  AND NOT (
@@ -32,7 +33,7 @@ const notSilentSystemMessageSQL = `
 		          OR (m.event = 'effort' AND m.event_data ? 'session')
 		          OR (m.event = 'end_warned' AND m.event_data ? 'session')
 		          OR (m.event = 'waiting_turn' AND m.event_data ? 'session')
-		          OR (m.event = 'goal' AND (m.event_data->>'confirmed' = 'true' OR m.event_data->>'reconfirme' = 'true'))
+		          OR (m.event = 'goal' AND COALESCE(m.event_data->>'confirmed' = 'true' OR m.event_data->>'reconfirme' = 'true', FALSE))
 		          OR (m.event = 'invited' AND (
 		              m.event_data ?| ARRAY[
 		                  'successor', 'handoff', 'handoff_id', 'successor_session_id',

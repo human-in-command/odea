@@ -142,6 +142,12 @@ type Connector struct {
 	// (account_disabled.go).
 	account accountOutage
 
+	// ScopeList: the running scopes of the machine; set by cmd/odea (nil: the
+	// declaration says nothing about scopes). reportedScopes: the leftovers
+	// already in the journal (mu).
+	ScopeList      func() ([]machine.ScopeFacts, apiv3.ScopesState)
+	reportedScopes map[string]bool
+
 	// Stop: the clean stop of the service (restart after an update).
 	Stop func()
 	// AfterTerminate: injected by cmd/odea (delivery.Deliverer.DropByKey),

@@ -322,6 +322,10 @@ func (r *lot1aOrchRepo) ListHibernatedHandoffIDsForThread(context.Context, int64
 	return nil, nil
 }
 
+func (r *lot1aOrchRepo) ListHibernatedHandoffIDsForSessionLine(context.Context, int64, int64) ([]int64, error) {
+	return nil, nil
+}
+
 func (r *lot1aOrchRepo) ClaimHibernatedHandoffForLaunch(context.Context, int64, time.Time) (domain.Handoff, error) {
 	return domain.Handoff{}, nil
 }

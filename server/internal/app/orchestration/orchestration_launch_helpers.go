@@ -47,6 +47,11 @@ func (s *Service) launchMatchExplicitToolAndProject(ctx context.Context, actor d
 					return launchProjectResult{}, ref
 				}
 			}
+			if inst := consentBlockedInstallation(prepared.rawTool, snap.declared, snap.choices); inst != nil {
+				ref := domain.ConsentRequiredRefusal(actor.Kind, mach.Name, inst.Tool)
+				s.notifyLaunchRefusal(ctx, rc, sel, ref)
+				return launchProjectResult{}, ref
+			}
 			why := fmt.Sprintf("Tool %q is not served by machine %q (no available tools).", sel.tool, mach.Name)
 			whatToDo := fmt.Sprintf("Verify tool installations and exclusions on machine %q.", mach.Name)
 			if len(snap.availableTools) > 0 {

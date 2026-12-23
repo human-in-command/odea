@@ -14,6 +14,9 @@ import (
 )
 
 func (r *OrchestrationRepo) CreateAction(ctx context.Context, a domain.Action) (domain.Action, error) {
+	if err := domain.CheckGenericActionType(a.Type); err != nil {
+		return domain.Action{}, err
+	}
 	q := QuerierFromContext(ctx, r.pool)
 	depth := a.Depth
 	if depth < 1 {
@@ -121,7 +124,8 @@ func (r *OrchestrationRepo) ClaimPendingActionsForMachine(ctx context.Context, m
 			      'odea/host.session.spawn', 'launch', 'spawn',
 			      'odea/session.terminate', 'terminate',
 			      'odea/session.effort.set', 'effort',
-			      'odea/host.fs.browse', 'browse'
+			      'odea/host.fs.browse', 'browse',
+			      'odea/host.consent.give'
 			  )
 			  AND (
 			      i.machine_id = $1

@@ -6,6 +6,7 @@
  */
 
 import { TEXTS as ADMIN_TEXTS } from './i18n-admin-pure.js';
+import { TEXTS as AUTO_ANSWERS_TEXTS } from './i18n-auto-answers-pure.js';
 import { TEXTS as DECKS_TEXTS } from './i18n-decks-pure.js';
 import { TEXTS as DECKS_WORK_TEXTS } from './i18n-decks-work-pure.js';
 import { TEXTS as DOCUMENTS_TEXTS } from './i18n-documents-pure.js';
@@ -99,6 +100,7 @@ export function writeLanguage(storage, languageCode) {
 export const DICT = {
   fr: {
     ...ADMIN_TEXTS.fr,
+    ...AUTO_ANSWERS_TEXTS.fr,
     ...DECKS_TEXTS.fr,
     ...DECKS_WORK_TEXTS.fr,
     ...DOCUMENTS_TEXTS.fr,
@@ -126,6 +128,7 @@ export const DICT = {
   },
   en: {
     ...ADMIN_TEXTS.en,
+    ...AUTO_ANSWERS_TEXTS.en,
     ...DECKS_TEXTS.en,
     ...DECKS_WORK_TEXTS.en,
     ...DOCUMENTS_TEXTS.en,

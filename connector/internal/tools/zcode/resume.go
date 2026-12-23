@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"odea/connector/internal/contract"
-	"odea/connector/internal/machine"
 )
 
 var _ contract.ResumesTurns = (*ZCode)(nil)
@@ -25,23 +24,15 @@ var _ contract.ResumesTurns = (*ZCode)(nil)
 // time — a recycled pid is another one).
 func (z *ZCode) ResumeTurns() {
 	registry := z.readEngines()
-	adoptedSet := map[string]bool{} // the scopes of the re-adopted engines
 	for folder, ev := range registry {
 		if ev == nil || ev.PID <= 0 {
 			z.removeEngine(folder)
 			continue
 		}
-		if z.adoptEngine(folder, ev) {
-			unit := ev.SystemdUnit
-			if unit == "" {
-				unit = machine.UnitName(scopePrefix + shortHash(folder)) // the former fixed name
-			}
-			adoptedSet[unit] = true
-		}
+		z.adoptEngine(folder, ev)
 	}
 	z.holdsFallout()
 	z.recoverLostFirsts()
-	z.reportOrphanScopes(adoptedSet)
 }
 
 // adoptEngine: the triple agreement — the registry, the machine, the banner —

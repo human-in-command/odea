@@ -24,8 +24,8 @@
  * capability declarations the sheet reads.
  * @typedef {object} SheetMachine
  * @property {string} [machine]
- * @property {Array.<{capabilities?: Record.<string, CapabilityDeclaration>}>} [sessions]
- * @property {Array.<{tool?: string, state?: string, capabilities?: Record.<string, CapabilityDeclaration>}>} [installations]
+ * @property {Array.<{capabilities?: Record.<string, CapabilityDeclaration> | null}> | null} [sessions]
+ * @property {Array.<{tool?: string, state?: string, capabilities?: Record.<string, CapabilityDeclaration> | null}> | null} [installations]
  */
 
 /**
@@ -49,7 +49,7 @@
  * @property {Array.<{machine: string, reason: string|null, code: string|null}>} notApplicable
  */
 
-import { tp } from '../i18n/i18n-pure.js';
+import { noticeText, tp } from '../i18n/i18n-pure.js';
 import { sessionTool } from './machines-board-pure.js';
 
 // -- the addresses
@@ -131,8 +131,9 @@ const OUT_OF_TOOL_SCOPE = new Set(['odea/host.fs.browse', 'odea/account.quota.re
 // they reappear automatically as soon as any adapter implements them.
 const HIDE_WHEN_ALL_ABSENT = new Set(['compact']);
 
+/** @param {string} id @returns {string} */
 const subjectOf = (id) => {
-  const name = id.split('/').pop();
+  const name = id.split('/').pop() || '';
   if (name.startsWith('host.')) return 'launch';
   if (name.startsWith('account.')) return 'plan';
   if (!name.startsWith('session.')) return 'more';
@@ -142,13 +143,14 @@ const subjectOf = (id) => {
 /** A readable name for an ability without words ("odea/session.terminal.open": "Session terminal open"). */
 /** @param {string} id @returns {string} */
 function plainName(id) {
-  const words = String(id).split('/').pop().split(/[._-]+/).filter(Boolean).join(' ');
+  const words = (String(id).split('/').pop() || '').split(/[._-]+/).filter(Boolean).join(' ');
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 // Legacy fallback ONLY when structured `kind` is absent (older server/connector payloads).
 const LEGACY_NOT_A_REFUSAL = /^(not declared|session has ended|no account attached|tool (detected|excluded))\b/;
 
+/** @type {Record<string, number>} */
 const STATUS_RANK = { yes: 4, unsupported: 3, unavailable: 2, not_applicable: 1, unseen: 0 };
 
 /**
@@ -178,7 +180,12 @@ export function classifyCapability(entry) {
   return { status: 'unseen', reason: null, code: null };
 }
 
+/**
+ * @typedef {{status: string, reason: string | null, code: string | null}} CapResult
+ */
+/** @param {CapResult[]} results @returns {CapResult} */
 function strongestResult(results) {
+  /** @type {CapResult} */
   let best = { status: 'unseen', reason: null, code: null };
   for (const r of results) {
     const rank = STATUS_RANK[r.status] || 0;
@@ -188,6 +195,7 @@ function strongestResult(results) {
   return best;
 }
 
+/** @param {SheetMachine[] | null | undefined} machines @param {string[]} capIds @returns {boolean} */
 function anyCapabilityYes(machines, capIds) {
   for (const p of machines || []) {
     const sources = [
@@ -212,9 +220,11 @@ function anyCapabilityYes(machines, capIds) {
  */
 /** @param {SheetMachine[]|null} machines @returns {Ability[]} */
 export function abilities(machines) {
+  /** @type {Ability[]} */
   const allKnown = KNOW_HOW.map(([id, subject, caps]) => ({ id, subject, caps, name: null }));
   const knownCaps = new Set([...allKnown.flatMap((a) => a.caps), ...OUT_OF_TOOL_SCOPE]);
   const out = allKnown.filter((a) => !HIDE_WHEN_ALL_ABSENT.has(a.id) || anyCapabilityYes(machines, a.caps));
+  /** @type {Set<string>} */
   const extra = new Set();
   for (const p of machines || []) {
     for (const x of [...(p.sessions || []), ...((p.installations || []).filter((i) => i && i.state !== 'absent'))]) {
@@ -245,7 +255,7 @@ export function knowHow(tool, machines, list = abilities(machines)) {
       ...(p.sessions || []).filter((s) => sessionTool(s) === tool).map((s) => s.capabilities || {}),
       ...(p.installations || []).filter((i) => i.tool === tool && i.state !== 'absent').map((i) => i.capabilities || {}),
     ];
-    return { machine: p.machine, voices };
+    return { machine: p.machine || '', voices };
   }).filter((x) => x.voices.length);
 
   return list.map(({ id, subject, caps, name }) => {
@@ -290,6 +300,7 @@ const FEW = 4;
  * @returns {{kind: string, yes: number, no: number, unsupported: number, unavailable: number, notApplicable: number, unseen: number, total: number}}
  */
 export function verdict(know) {
+  /** @param {string} a */
   const n = (a) => (know || []).filter((k) => k.answer === a).length;
   const yes = n('yes');
   const unsupported = n('unsupported');
@@ -303,9 +314,10 @@ export function verdict(know) {
 
 /** The abilities with that answer, by subject: `[{subject, items}]`, no empty subject. */
 /**
- * @param {KnowHowRow[]|null} know
+ * @template {{subject: string, answer?: string | null}} T
+ * @param {T[]|null} know
  * @param {string|null} [answer]
- * @returns {Array.<{subject: string, items: KnowHowRow[]}>}
+ * @returns {Array.<{subject: string, items: T[]}>}
  */
 export function bySubject(know, answer = null) {
   return SUBJECTS.map((subject) => ({ subject, items: (know || []).filter((k) => k.subject === subject && (!answer || k.answer === answer)) }))
@@ -354,4 +366,19 @@ export function compareRows(tools, machines) {
       hasMissing: said.has('unsupported'),
     };
   });
+}
+
+/** One machine's entry of a status: the machine, its reason code and its reason. @typedef {{machine?: string, code?: string | null, reason?: string | null}} StatusEntry */
+/** @param {StatusEntry[] | null | undefined} entries */
+export function formatUnavailableEntries(entries) {
+  return (entries || []).map((u) => {
+    const why = noticeText(u.code, u.reason);
+    return why ? `${u.machine} : ${why}` : u.machine;
+  }).join(' · ');
+}
+
+/** @param {StatusEntry[] | null | undefined} entries */
+export function formatNaEntries(entries) {
+  const reasons = [...new Set((entries || []).map((u) => noticeText(u.code, u.reason)).filter(Boolean))];
+  return reasons.join(' · ');
 }

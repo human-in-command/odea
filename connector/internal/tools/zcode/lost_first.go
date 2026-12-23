@@ -169,24 +169,3 @@ func (z *ZCode) recoverLostFirsts() {
 		z.recoverLostFirst(r)
 	}
 }
-
-// reportOrphanScopes: one log line for each active odea-zcode-* scope the
-// resume did not adopt — a relay without a known engine, or any process left in an
-// old scope. We see them instead of silently working around them. `adoptes`: the
-// scopes of the re-adopted engines.
-func (z *ZCode) reportOrphanScopes(adoptedSet map[string]bool) {
-	if z.holding.activeScopes == nil {
-		return
-	}
-	for _, s := range z.holding.activeScopes(scopePrefix) {
-		if adoptedSet[s.Name] {
-			continue
-		}
-		contents := "no readable process"
-		if len(s.Process) > 0 {
-			contents = strings.Join(s.Process, " ; ")
-		}
-		z.journal("scope %s active without adopted engine (since %s): %s — nothing holds it, investigate",
-			s.Name, s.Since, contents)
-	}
-}

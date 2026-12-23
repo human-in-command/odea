@@ -14,6 +14,7 @@
  * Two letters for a session's ring: the initials of its first two words ("Expert UX UI" →
  * "EU", "Lot 617" → "L6"), or the first two letters of a single word ("cupuk" → "CU").
  */
+/** @param {string | null | undefined} name @returns {string} */
 export function sessionInitials(name) {
   const words = String(name || '').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
   if (!words.length) return '?';

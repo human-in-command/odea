@@ -40,3 +40,37 @@ func AllLaunchConsentKinds() []LaunchConsentKind {
 func AllLaunchConsentStates() []LaunchConsentState {
 	return []LaunchConsentState{LaunchConsentRequired, LaunchConsentGiven}
 }
+
+// LaunchConsentRequestState says how far the owner's consent is.
+type LaunchConsentRequestState string
+
+const (
+	// LaunchConsentRequestPending: asked of the connector, not yet declared back.
+	LaunchConsentRequestPending LaunchConsentRequestState = "pending"
+	// LaunchConsentRequestFailed: the connector could not record it.
+	LaunchConsentRequestFailed LaunchConsentRequestState = "failed"
+)
+
+// AllLaunchConsentRequestStates is the closed list of LaunchConsentRequestState.
+func AllLaunchConsentRequestStates() []LaunchConsentRequestState {
+	return []LaunchConsentRequestState{LaunchConsentRequestPending, LaunchConsentRequestFailed}
+}
+
+// LaunchConsentRequest is the last consent the owner gave for an installation
+// that still waits for it.
+type LaunchConsentRequest struct {
+	ActionID int64                     `json:"action_id"`
+	State    LaunchConsentRequestState `json:"state"`
+	// Reason is the connector's own words, when it failed.
+	Reason string `json:"reason,omitempty"`
+}
+
+// LaunchConsentCard is one machine and tool that wait for the owner's consent,
+// in For You.
+type LaunchConsentCard struct {
+	MachineID int64                 `json:"machine_id"`
+	Machine   string                `json:"machine"`
+	Tool      string                `json:"tool"`
+	Kind      LaunchConsentKind     `json:"kind"`
+	Request   *LaunchConsentRequest `json:"request,omitempty"`
+}
