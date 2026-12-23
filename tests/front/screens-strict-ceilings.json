@@ -40,7 +40,6 @@
   "network/network-panels.js": 49,
   "network/network-pointer.js": 24,
   "network/network-render-switch.js": 26,
-  "network/network-render-views.js": 65,
   "network/network-renders.js": 3,
   "network/network-resumption-pure.js": 18,
   "network/network-scene-state-pure.js": 18,

@@ -20,10 +20,13 @@ import { paintColumn } from './network-column.js';
 import { sessionBands } from './network-bands.js';
 import { tp } from '../i18n/i18n-pure.js';
 
-/** The logo, ring and plinth of a session according to its state. */
+/**
+ * The logo, ring and plinth of a session according to its state.
+ * @param {any} v the objects of a session @param {string} state
+ */
 function paintSprites(v, state) {
-  const [icon, ring, plinth] = (v.extras || []).map((e) => e.obj);
-  const lintel = ((v.extras || []).find((e) => e.obj.userData.band === 'lintel') || {}).obj;
+  const [icon, ring, plinth] = (v.extras || []).map((/** @type {any} */ e) => e.obj);
+  const lintel = ((v.extras || []).find((/** @type {any} */ e) => e.obj.userData.band === 'lintel') || {}).obj;
   v.sph.material.opacity = 0;
   v.halo.visible = false;
   if (!icon) return;
@@ -55,6 +58,7 @@ const BASE = {
   // the G5 layout (`network-g5-pure.layoutG5`): islands in rows, columns = context, threads
   // upstairs; places are computed, not simulated.
   g5: true,
+  /** @param {any} G @param {any} V */
   scene(G, V) {
     G.scene().background = backgroundTexture(V);
     G.scene().fog = null;
@@ -62,6 +66,7 @@ const BASE = {
   },
   // the account arc spins while the session works; in Editorial, metallic human
   // rings drift slowly so specular highlights shimmer across the gold.
+  /** @param {any} v @param {string} type @param {number} t @param {number} dt */
   anime(v, type, t, dt) {
     if (type === 'agent') {
       const ring = v.extras && v.extras[1] && v.extras[1].obj;
@@ -72,15 +77,16 @@ const BASE = {
       if (meridian && meridian.isMesh) meridian.rotation.y -= dt * 0.00025;
     }
   },
+  /** @param {any} n @param {number} r @param {string} col */
   agent(n, r, col) {
-    const V = graph.V;
+    const V = /** @type {any} */ (graph.V), geo = /** @type {any} */ (graph.geo);
     const s = n.sess || {};
     const grp = new V.THREE.Group();
-    const sph = new V.THREE.Mesh(graph.geo.sph, mat(V, { color: col, opacity: 0, depthWrite: false }));
+    const sph = new V.THREE.Mesh(geo.sph, mat(V, { color: col, opacity: 0, depthWrite: false }));
     sph.userData.col = col;
-    const halo = new V.THREE.Mesh(graph.geo.sph, mat(V, { color: col, opacity: 0, depthWrite: false }));
+    const halo = new V.THREE.Mesh(geo.sph, mat(V, { color: col, opacity: 0, depthWrite: false }));
     halo.visible = false;
-    const sprite = (tex, color) => {
+    const sprite = (/** @type {any} */ tex, /** @type {any} */ color) => {
       const o = new V.THREE.Sprite(new V.THREE.SpriteMaterial({ map: tex, color: color, transparent: true,
         depthWrite: false }));
       o.raycast = () => {};
@@ -99,8 +105,8 @@ const BASE = {
     // head (height = context, repositioned at each frame by `setColumn`); a glow when
     // working. The shaft is hovered like it.
     // (flat color: library lights whitened the shaft on pearl)
-    const column = new V.THREE.Mesh(graph.geo.colonne, mat(V, { color: col, opacity: 0.55, map: textureFut(), depthWrite: false }));
-    const edges = new V.THREE.LineSegments(graph.geo.colonneAretes, new V.THREE.LineBasicMaterial({ color: col,
+    const column = new V.THREE.Mesh(geo.colonne, mat(V, { color: col, opacity: 0.55, map: textureFut(), depthWrite: false }));
+    const edges = new V.THREE.LineSegments(geo.colonneAretes, new V.THREE.LineBasicMaterial({ color: col,
       transparent: true, opacity: 0.6, depthWrite: false }));   // they must not cut the plinth
     edges.raycast = () => {};
     const gleam = sprite(gleamTexture(), col);
@@ -114,8 +120,8 @@ const BASE = {
     let colArmature = null;
     if (P.editorial) {
       // no depth write: like the column edges, the silver capital must not cut the plinth
-      const colBase = new V.THREE.Mesh(graph.geo.colCollar, editorialSilverMat(V, { opacity: 0.86, depthWrite: false }));
-      const colCap = new V.THREE.Mesh(graph.geo.colCap, editorialSilverMat(V, { opacity: 0.86, depthWrite: false }));
+      const colBase = new V.THREE.Mesh(geo.colCollar, editorialSilverMat(V, { opacity: 0.86, depthWrite: false }));
+      const colCap = new V.THREE.Mesh(geo.colCap, editorialSilverMat(V, { opacity: 0.86, depthWrite: false }));
       colBase.raycast = () => {};
       colCap.raycast = () => {};
       colArmature = { base: colBase, cap: colCap };
@@ -127,6 +133,7 @@ const BASE = {
       { obj: plinth, k: 1.05 }, { obj: gleam, k: 6.5 }, { obj: burst, k: 2.5 },
       ...(lintel ? [{ obj: lintel, k: 1.15 }] : [])] };
   },
+  /** @param {any} v @param {string} state */
   peindreSession(v, state) {
     paintSprites(v, state);
     paintColumn(v, state);
@@ -141,12 +148,13 @@ const BASE = {
       v.colArmature.cap.material.opacity = op;
     }
   },
+  /** @param {any} n @param {number} r */
   humain(n, r) {
-    const V = graph.V;
+    const V = /** @type {any} */ (graph.V), geo = /** @type {any} */ (graph.geo);
     const P = paletteScene();
     const Hc = colorsHuman(n);
     const grp = new V.THREE.Group();
-    const sprite = (tex, color) => {
+    const sprite = (/** @type {any} */ tex, /** @type {any} */ color) => {
       const o = new V.THREE.Sprite(new V.THREE.SpriteMaterial({ map: tex, color: color, transparent: true,
         depthWrite: false }));
       o.raycast = () => {};
@@ -155,13 +163,13 @@ const BASE = {
     if (P.editorial) {
       // Editorial PBR: sculptural metallic gold sphere, halo torus, and meridian trim ring.
       const closedGuest = !!(n.invite && !openGuest(n));
-      const sph = new V.THREE.Mesh(graph.geo.sphMetal, editorialGoldMat(V, { opacity: closedGuest ? 0.45 : 1, depthWrite: true }));
-      const halo = new V.THREE.Mesh(graph.geo.sph, mat(V, { color: Hc.de, opacity: 0, depthWrite: false }));
+      const sph = new V.THREE.Mesh(geo.sphMetal, editorialGoldMat(V, { opacity: closedGuest ? 0.45 : 1, depthWrite: true }));
+      const halo = new V.THREE.Mesh(geo.sph, mat(V, { color: Hc.de, opacity: 0, depthWrite: false }));
       halo.visible = false;
-      const ring = new V.THREE.Mesh(graph.geo.ringMetal, editorialGoldMat(V, { opacity: closedGuest ? 0.35 : 0.96, depthWrite: true }));
+      const ring = new V.THREE.Mesh(geo.ringMetal, editorialGoldMat(V, { opacity: closedGuest ? 0.35 : 0.96, depthWrite: true }));
       ring.rotation.x = Math.PI / 2.6;
       ring.raycast = () => {};
-      const meridian = new V.THREE.Mesh(graph.geo.meridianMetal, editorialGoldMat(V, { opacity: closedGuest ? 0.25 : 0.85, depthWrite: true }));
+      const meridian = new V.THREE.Mesh(geo.meridianMetal, editorialGoldMat(V, { opacity: closedGuest ? 0.25 : 0.85, depthWrite: true }));
       meridian.rotation.set(Math.PI / 5, Math.PI / 3, 0);
       meridian.raycast = () => {};
       const gleam = sprite(gleamTexture(), Hc.de);
@@ -170,8 +178,8 @@ const BASE = {
       grp.add(halo, gleam, sph, ring, meridian);
       return { grp, sph, ring, halo, pbr: true, extras: [{ obj: meridian, k: 1 }, { obj: gleam, k: 3.4 }] };
     }
-    const sph = new V.THREE.Mesh(graph.geo.sph, mat(V, { color: Hc.coeur, opacity: 0, depthWrite: false }));
-    const halo = new V.THREE.Mesh(graph.geo.sph, mat(V, { color: Hc.de, opacity: 0, depthWrite: false }));
+    const sph = new V.THREE.Mesh(geo.sph, mat(V, { color: Hc.coeur, opacity: 0, depthWrite: false }));
+    const halo = new V.THREE.Mesh(geo.sph, mat(V, { color: Hc.de, opacity: 0, depthWrite: false }));
     halo.visible = false;
     // the gateway guest, all amber (disc, glow, ring); other palettes keep their light disc
     // and white ring.
@@ -183,17 +191,17 @@ const BASE = {
     return { grp, sph, ring, halo, extras: [{ obj: disk, k: 1.5 }, { obj: gleam, k: 4.2 }] };
   },
   fil() {
-    const V = graph.V;
+    const V = /** @type {any} */ (graph.V), geo = /** @type {any} */ (graph.geo);
     const P = paletteScene();
     const grp = new V.THREE.Group();
-    const faces = new V.THREE.Mesh(graph.geo.octa, mat(V, { depthWrite: false }));
+    const faces = new V.THREE.Mesh(geo.octa, mat(V, { depthWrite: false }));
     faces.visible = false;
     // the diamond is a sprite: `dressThread` sets color and opacity like on crystal edges
     const edges = new V.THREE.Sprite(new V.THREE.SpriteMaterial({ map: crystalTexture(), transparent: true,
       depthWrite: false }));
     // a light flat ring around a thread the human writes in (`dressThread` shows or hides
     // it). In Editorial, rendered in metallic gold.
-    const ringH = new V.THREE.Mesh(graph.geo.anneauFil, P.editorial
+    const ringH = new V.THREE.Mesh(geo.anneauFil, P.editorial
       ? editorialGoldMat(V, { opacity: 0.92, depthWrite: true })
       : mat(V, {
         color: colorsHuman().coeur,
@@ -212,13 +220,14 @@ const BASE = {
     grp.add(gleam, faces, edges, ringH);
     return { grp, faces, edges, anneauH: ringH, gleam, extras: [{ obj: ringH, k: 0.8 }, { obj: gleam, k: 2.8 }] };
   },
+  /** @param {any} v */
   peindreHumain(v) {
     if (v.pbr) {
       const closedGuest = !!(v.n.invite && !openGuest(v.n));
       v.sph.material.opacity = v.dim ? 0.14 : closedGuest ? 0.45 : 1;
       v.halo.visible = false;
       v.ring.material.opacity = v.dim ? 0.1 : closedGuest ? 0.35 : 0.96;
-      const [meridian, gleam] = (v.extras || []).map((e) => e.obj);
+      const [meridian, gleam] = (v.extras || []).map((/** @type {any} */ e) => e.obj);
       if (meridian) meridian.material.opacity = v.dim ? 0.08 : closedGuest ? 0.25 : 0.85;
       if (gleam) gleam.material.opacity = v.dim ? 0.04 : v.n.invite ? (openGuest(v.n) ? 0.35 : 0.08) : 0.22;
       return;
@@ -228,7 +237,7 @@ const BASE = {
     // disc, ring and glow of humans and guests lowered a notch: their dots remained the
     // brightest of the scene.
     v.ring.material.opacity = v.dim ? 0.08 : 0.75;
-    const [disk, gleam] = (v.extras || []).map((e) => e.obj);
+    const [disk, gleam] = (v.extras || []).map((/** @type {any} */ e) => e.obj);
     if (disk) disk.material.opacity = v.dim ? 0.15 : 0.85;
     // the glow of a guest, stronger (it must jump out)
     if (gleam) gleam.material.opacity = v.dim ? 0.05 : v.n.invite ? (openGuest(v.n) ? 0.65 : 0.1) : 0.4;
