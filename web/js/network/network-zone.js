@@ -14,13 +14,16 @@ import { zoneMargins } from './network-pure.js';
 // counters at the bottom.
 const SCENE_BARS = '.graph-tools, #view-reseau .ov-bar, #view-reseau .ov-rampe, #ov-stats, #ov-frise';
 
+const view = /** @type {import('./network-style-3d.js').SceneGraph} */ (/** @type {unknown} */ (graph));   // see `SceneGraph`
+
 /**
  * what those bars take from the panel, read from the DOM at each framing (they move with
  * width and on mobile): `{haut, bas}` in px (`network-pure.zoneMargins`).
+ * @param {number} wL @param {number} earlyH
  */
 export function usefulZone(wL, earlyH) {
-  if (!graph.host) return { haut: 0, bas: 0 };
-  const hr = graph.host.getBoundingClientRect();
+  if (!view.host) return { haut: 0, bas: 0 };
+  const hr = view.host.getBoundingClientRect();
   const rectList = [];
   for (const el of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(SCENE_BARS))) {
     if (el.hidden) continue;
@@ -30,9 +33,12 @@ export function usefulZone(wL, earlyH) {
   return zoneMargins(rectList, wL, earlyH);
 }
 
-/** `usefulZone` for the frame loop: reread at most twice a second. */
+/**
+ * `usefulZone` for the frame loop: reread at most twice a second.
+ * @param {number} wL @param {number} earlyH
+ */
 export function currentZone(wL, earlyH) {
   const t = performance.now();
-  if (!graph.zone || t - graph.zone.t > 500) graph.zone = { t, ...usefulZone(wL, earlyH) };
-  return graph.zone;
+  if (!view.zone || t - view.zone.t > 500) view.zone = { t, ...usefulZone(wL, earlyH) };
+  return view.zone;
 }

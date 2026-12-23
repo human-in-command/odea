@@ -13,6 +13,12 @@ import { LIGHT } from './network-pure.js';
 import { iconShape, iconSign } from './network-icons.js';
 import { paletteScene } from './network-palette.js';
 
+const view = /** @type {import('./network-style-3d.js').SceneGraph} */ (/** @type {unknown} */ (graph));   // see `SceneGraph`
+
+/** @typedef {import('./network-style-3d.js').Lib3d} Lib3d */
+/** @typedef {(g: CanvasRenderingContext2D, m: number) => void} IconPainter */
+/** @typedef {(g: CanvasRenderingContext2D, W: number, H: number) => void} StripPainter */
+
 // -- the scene background -------------------------------------------
 //
 // No more flat #050a0f: the ink (or pearl) of the theme and its aurora, painted into a
@@ -20,16 +26,18 @@ import { paletteScene } from './network-palette.js';
 // `--scene-aurore-1..3`), under glow and mist. A texture has the panel's proportion (three
 // stretches the screen background), redone on resize and theme change; a ±1/255 grain breaks
 // the gradient steps on ink.
+/** @param {Lib3d} V */
 export function backgroundTexture(V) {
   const P = paletteScene();
-  const host = graph.host;
+  const host = view.host;
   const W = 1600;
   const H = Math.max(160, Math.round(W * ((host && host.clientHeight) || 500) / ((host && host.clientWidth) || 800)));
   const c = document.createElement('canvas');
   c.width = W; c.height = H;
-  const g = c.getContext('2d');
+  const g = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d'));   // a canvas made here: its 2D context exists
   g.fillStyle = P.fond; g.fillRect(0, 0, W, H);
-  const task = (cx, cy, rx, ry, col) => {
+  const task = (/** @type {number} */ cx, /** @type {number} */ cy, /** @type {number} */ rx, /** @type {number} */ ry,
+    /** @type {string} */ col) => {
     g.save(); g.translate(cx * W, cy * H); g.scale(rx * W, ry * H);
     const d = g.createRadialGradient(0, 0, 0, 0, 0, 1);
     d.addColorStop(0, col); d.addColorStop(1, 'rgba(0,0,0,0)');
@@ -47,22 +55,24 @@ export function backgroundTexture(V) {
   if (!P.clair) drawSky(g, W, H, P.electron.tete);   // stardust, style ambiance and vignetting
   const t = new V.THREE.CanvasTexture(c);
   t.colorSpace = V.THREE.SRGBColorSpace;
-  if (graph.fond) graph.fond.dispose();
-  graph.fond = t;
+  if (view.fond) view.fond.dispose();
+  view.fond = t;
   return t;
 }
 
 /**
  * The ring of a human as a gradient (violet -> cyan): vertex colors on a copy of the torus,
  * redone on palette change.
+ * @param {Lib3d} V
+ * @param {{de: string, a: string}} [Hc] the two colors of the gradient, else those of the human
  */
 export function gradientRing(V, Hc) {
   const P = paletteScene();
   Hc = Hc || P.humain;
   const key = `${P.version}|${Hc === P.invite ? 'i' : Hc === P.inviteClos ? 'c' : 'h'}`;   // the guest has its own
-  if (!graph.anneauH) graph.anneauH = new Map();
-  if (graph.anneauH.has(key)) return graph.anneauH.get(key);
-  const geo = graph.geo.ring.clone();
+  if (!view.anneauH) view.anneauH = new Map();
+  if (view.anneauH.has(key)) return view.anneauH.get(key);
+  const geo = view.geo.ring.clone();
   const pos = geo.attributes.position;
   const a = new V.THREE.Color(Hc.de), b = new V.THREE.Color(Hc.a);
   const col = new Float32Array(pos.count * 3);
@@ -73,8 +83,8 @@ export function gradientRing(V, Hc) {
     col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
   }
   geo.setAttribute('color', new V.THREE.BufferAttribute(col, 3));
-  for (const [k, g] of graph.anneauH) if (!k.startsWith(`${P.version}|`)) { g.dispose(); graph.anneauH.delete(k); }
-  graph.anneauH.set(key, geo);
+  for (const [k, g] of view.anneauH) if (!k.startsWith(`${P.version}|`)) { g.dispose(); view.anneauH.delete(k); }
+  view.anneauH.set(key, geo);
   return geo;
 }
 
@@ -91,35 +101,40 @@ const ICON_PX = 128;
  * @returns {[HTMLCanvasElement, CanvasRenderingContext2D]}
  */
 function iconCanvas() {
-  const px = /** @type {{ px: number }} */ (DA).px;
+  const px = DA.px;
   const c = document.createElement('canvas');
   c.width = c.height = px;
-  const g = c.getContext('2d');
+  const g = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d'));   // a canvas made here: its 2D context exists
   g.scale(px / ICON_PX, px / ICON_PX);
   return [c, g];
 }
 
+/** @param {HTMLCanvasElement} c */
 function texture(c) {
-  const t = new graph.V.THREE.CanvasTexture(c);
-  t.colorSpace = graph.V.THREE.SRGBColorSpace;
+  const t = new view.V.THREE.CanvasTexture(c);
+  t.colorSpace = view.V.THREE.SRGBColorSpace;
   t.anisotropy = 8;
   return t;
 }
 
-/** An icon texture kept under `cle`, drawn once by `dessin(g, m)`. */
+/**
+ * An icon texture kept under `cle`, drawn once by `dessin(g, m)`.
+ * @param {string} key @param {IconPainter} drawing
+ */
 export function icon(key, drawing) {
-  if (!graph.icones) graph.icones = new Map();
-  if (graph.icones.has(key)) return graph.icones.get(key);
+  if (!view.icones) view.icones = new Map();
+  if (view.icones.has(key)) return view.icones.get(key);
   const [c, g] = iconCanvas();
   drawing(g, ICON_PX / 2);
   const t = texture(c);
-  graph.icones.set(key, t);
+  view.icones.set(key, t);
   return t;
 }
 
+/** @param {string} tool */
 export function iconTexture(tool) {
-  if (!graph.icones) graph.icones = new Map();
-  if (graph.icones.has(tool)) return graph.icones.get(tool);
+  if (!view.icones) view.icones = new Map();
+  if (view.icones.has(tool)) return view.icones.get(tool);
   const [c, g] = iconCanvas();
   const m = ICON_PX / 2;
   g.fillStyle = '#ffffff';
@@ -132,7 +147,7 @@ export function iconTexture(tool) {
   g.strokeStyle = '#000'; g.fillStyle = '#000'; g.lineCap = 'round'; g.lineJoin = 'round';
   iconSign(g, tool, m);
   const t = texture(c);
-  graph.icones.set(tool, t);
+  view.icones.set(tool, t);
   return t;
 }
 
@@ -152,6 +167,7 @@ export function textureIcosa() {
  * the sparkle of a session head: the tool sign and reflections, in white, placed on the
  * tinted body.
  */
+/** @param {string} tool */
 export function burstTexture(tool) {
   return icon(`eclat:${tool}`, (g, m) => drawBurst(g, tool, m));
 }
@@ -159,15 +175,18 @@ export function burstTexture(tool) {
 /** The gradient of a column shaft. */
 export function textureFut() { return stripTexture('fut', 4, 256, drawFut); }
 
-/** A small gradient texture kept under `cle` (shaft, slot halo). */
+/**
+ * A small gradient texture kept under `cle` (shaft, slot halo).
+ * @param {string} key @param {number} W @param {number} H @param {StripPainter} drawing
+ */
 export function stripTexture(key, W, H, drawing) {
-  if (!graph.icones) graph.icones = new Map();
-  if (graph.icones.has(key)) return graph.icones.get(key);
+  if (!view.icones) view.icones = new Map();
+  if (view.icones.has(key)) return view.icones.get(key);
   const c = document.createElement('canvas');
   c.width = W; c.height = H;
-  drawing(c.getContext('2d'), W, H);
+  drawing(/** @type {CanvasRenderingContext2D} */ (c.getContext('2d')), W, H);   // a canvas made here: its 2D context exists
   const t = texture(c);
-  graph.icones.set(key, t);
+  view.icones.set(key, t);
   return t;
 }
 
@@ -184,6 +203,7 @@ export function humanRingTexture() {
 /**
  * The account ring: full and thin at rest; working (`arc`), a thick arc on a light circle,
  * spun by `anime`; a background job (`'points'`), a circle of dots, still.
+ * @param {boolean|string} [arc]
  */
 export function ringTexture(arc) {
   const key = arc === 'points' ? 'anneau-points' : arc ? 'anneau-arc' : 'anneau';
@@ -194,17 +214,18 @@ export function ringTexture(arc) {
  * The glow texture: a gradient disc, full at the center (`haloCoeur` of the radius) then
  * faded to the edge. White: color comes from the material.
  */
+/** @type {Lib3d} */
 let gleam = null;   // the glow texture, created on demand
 export function gleamTexture() {
   if (gleam) return gleam;
   const c = document.createElement('canvas');
   c.width = c.height = 128;
-  const g = c.getContext('2d');
+  const g = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d'));   // a canvas made here: its 2D context exists
   const d = g.createRadialGradient(64, 64, 0, 64, 64, 64);
   d.addColorStop(0, 'rgba(255,255,255,1)');
   d.addColorStop(LIGHT.haloCoeur, 'rgba(255,255,255,0.45)');
   d.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = d; g.fillRect(0, 0, 128, 128);
-  gleam = new graph.V.THREE.CanvasTexture(c);
+  gleam = new view.V.THREE.CanvasTexture(c);
   return gleam;
 }

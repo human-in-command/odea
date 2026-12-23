@@ -15,6 +15,16 @@ import { buildScenePalette } from './network-palette-pure.js';
 
 export { SLOT_COLORS };
 
+/**
+ * A node of the scene, of which only the guest fields are read here.
+ * `any`: they are read by their names in the node record, which this module does not own.
+ * @typedef {Record<string, any>} GuestNode
+ */
+/**
+ * What `buildScenePalette` gives, its account colors read by name too.
+ * @typedef {ReturnType<typeof buildScenePalette> & {comptes: Record<string, string>}} ScenePalette
+ */
+
 export const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const HALO_K = 1.75; // halo radius of a ball, in radii
 
@@ -26,6 +36,7 @@ export const HALO_K = 1.75; // halo radius of a ball, in radii
 // `odea:theme`). Fallback of each token (`SCENE_FOLD` in `network-palette-pure.js`): the
 // Halo dark value, so that a missing sheet does not leave the scene without color.
 
+/** @type {ScenePalette|null} */
 let colorPalette = null;
 let paletteVersion = 0;
 
@@ -53,6 +64,7 @@ export function forgetPalette() { colorPalette = null; }
  * The color of a palette slot in the scene: modulo the palette size (a slot set beyond comes
  * back into the colors), grey without a slot. The color comes from the theme token
  * `--scene-depot-<slot>`: one slot, two variants (light on ink, darkened on pearl).
+ * @param {number|null|undefined} slot
  */
 export function repoSlot(slot) {
   const P = paletteScene();
@@ -63,14 +75,17 @@ export function repoSlot(slot) {
 /**
  * The color of a repository in the scene: its free color, adjusted to the theme backgrounds
  * (the darkened variant in light, like a slot token), else that of its slot.
+ * @param {number|null|undefined} slot @param {unknown} [hex]
  */
 export function repoColor(slot, hex) {
-  return freeColor(hex) ? sceneTint(hex, paletteScene().clair) : repoSlot(slot);
+  // `sceneTint` answers null only for a value `freeColor` refuses
+  return freeColor(hex) ? /** @type {string} */ (sceneTint(hex, paletteScene().clair)) : repoSlot(slot);
 }
 
 /**
  * Color of a human in the scene: the human is light: warm white core, ring in a violet ->
  * cyan gradient (like their bubbles in threads).
+ * @param {GuestNode|null|undefined} [n]
  */
 export function colorsHuman(n) {
   const P = paletteScene();
@@ -83,11 +98,13 @@ export function colorsHuman(n) {
 /**
  * is this guest's gateway active? (the node carries their line of `window.invites` in
  * `humain`).
+ * @param {GuestNode|null|undefined} n
  */
 export function openGuest(n) {
   return !!(n && n.invite && (n.humain || {}).active);
 }
 
+/** @param {{color_slot?: number|null, color_hex?: unknown}|null|undefined} s */
 export function agentColor(s) {
   return repoColor(s && s.color_slot, s && s.color_hex);
 }
@@ -102,7 +119,10 @@ export const STATE_THREAD = {
   eteint: { rCible: 160 },
 };
 
-/** Edges and heart of a thread according to its state; an open one stays legible when silent. */
+/**
+ * Edges and heart of a thread according to its state; an open one stays legible when silent.
+ * @param {string} state @param {boolean} [closed]
+ */
 export function colorsThread(state, closed = false) {
   const f = paletteScene().fil;
   if (state === 'eteint' && !closed) return { aretes: paletteScene().repos, coeur: paletteScene().repos };
@@ -120,4 +140,5 @@ export const LINK_OP = {
   get eteint() { return paletteScene().trait.eteint; },
 };
 
+/** @param {number} n */
 export function fmtNum(n) { return formatInteger(n); }

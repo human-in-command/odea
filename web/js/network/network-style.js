@@ -12,6 +12,33 @@ import { buildIsland, buildUnite, vaultRotation } from './network-style-3d.js';
 
 export { vaultRotation };
 
+/** @typedef {CanvasRenderingContext2D} Ctx2d */
+/** @typedef {import('./network-style-3d.js').Lib3d} Lib3d */
+/**
+ * One 3D style of `TRACKS`.
+ * @typedef {object} Track
+ * @property {string} nom
+ * @property {string} base
+ * @property {string} unite
+ * @property {boolean} [gardeFut]
+ * @property {string} [ile]
+ * @property {number} voute
+ * @property {{k?: number, jumeau?: number, op: number}} aura
+ * @property {string} sol
+ * @property {number} solY
+ * @property {number} trait
+ * @property {[number, number]} bordIle
+ * @property {[number, number]} disqueIle
+ * @property {[number, number]} gravureIle
+ * @property {[number, number]} fut
+ * @property {number} futRepos
+ * @property {number} socle
+ * @property {[number, number, number]} grille
+ * @property {number} etoiles
+ * @property {number} vignette
+ */
+
+/** @type {Record<string, Track>} */
 const TRACKS = {
   // G: "Split Sidereal & Vaults" (default): shaft split by a luminous core, faceted threads,
   // halo vaults.
@@ -40,13 +67,14 @@ function sceneCurrentFloor() {
   catch (e) { return DEFAULT_FLOOR; }
 }
 
-export const DA = new Proxy({}, {
+// the cast: the proxy answers for the fields of the current track, its empty target has none
+export const DA = /** @type {Track & {px: number, piste: string}} */ (new Proxy(/** @type {Record<string|symbol, unknown>} */ ({}), {
   get(_, prop) {
     const p = currentTrack();
     if (prop === 'px') return 256;
     if (prop === 'piste') return p;
     if (prop === 'sol') return sceneCurrentFloor();
-    return TRACKS[p][prop];
+    return /** @type {Record<string|symbol, unknown>} */ (/** @type {unknown} */ (TRACKS[p]))[prop];   // by name: `get` takes any key
   },
   has(_, prop) {
     return prop === 'px' || prop === 'piste' || prop in TRACKS[currentTrack()];
@@ -57,22 +85,27 @@ export const DA = new Proxy({}, {
   getOwnPropertyDescriptor(_, prop) {
     const p = currentTrack();
     if (prop === 'px' || prop === 'piste' || prop in TRACKS[p]) {
-      return { enumerable: true, configurable: true, value: prop === 'px' ? 512 : prop === 'piste' ? p : TRACKS[p][prop] };
+      return { enumerable: true, configurable: true, value: prop === 'px' ? 512 : prop === 'piste' ? p
+        : /** @type {Record<string|symbol, unknown>} */ (/** @type {unknown} */ (TRACKS[p]))[prop] };
     }
     return undefined;
   },
-});
+}));
 
 const stroke = () => TRACKS[currentTrack()].base;
 const TAU = Math.PI * 2;
-const hexa = (m, R, i) => [m + R * Math.cos(i * Math.PI / 3 + Math.PI / 6), m + R * Math.sin(i * Math.PI / 3 + Math.PI / 6)];
+/** @returns {[number, number]} */
+const hexa = (/** @type {number} */ m, /** @type {number} */ R, /** @type {number} */ i) => [m + R * Math.cos(i * Math.PI / 3 + Math.PI / 6), m + R * Math.sin(i * Math.PI / 3 + Math.PI / 6)];
 
+/** @param {Ctx2d} g @param {number} m @param {number} R */
 function polygon(g, m, R) {
   g.beginPath();
   for (let i = 0; i < 6; i++) g.lineTo(...hexa(m, R, i));
   g.closePath();
 }
 
+/** @param {Ctx2d} g @param {number} m @param {number} n @param {number} r0 @param {number} r1
+ * @param {number} lw @param {number} [big] @param {number} [r2] @param {number} [lw2] @param {number} [alpha2] */
 function index(g, m, n, r0, r1, lw, big = 0, r2 = r0, lw2 = lw, alpha2 = 1) {
   const a0 = g.globalAlpha;
   for (let i = 0; i < n; i++) {
@@ -87,6 +120,7 @@ function index(g, m, n, r0, r1, lw, big = 0, r2 = r0, lw2 = lw, alpha2 = 1) {
   g.globalAlpha = a0;
 }
 
+/** @param {Ctx2d} g @param {string} tool @param {number} m @param {number} k */
 function sign(g, tool, m, k) {
   g.save();
   g.translate(m, m); g.scale(k, k); g.translate(-m, -m);
@@ -97,6 +131,7 @@ function sign(g, tool, m, k) {
 
 // -- the head of a session -------------------------------------------------------------
 
+/** @param {Ctx2d} g @param {number} m */
 export function drawHead(g, m) {
   const tr = stroke();
   g.lineJoin = 'round'; g.lineCap = 'round'; g.strokeStyle = '#ffffff';
@@ -138,6 +173,7 @@ export function drawHead(g, m) {
   g.globalAlpha = 1;
 }
 
+/** @param {Ctx2d} g @param {string} tool @param {number} m */
 export function drawBurst(g, tool, m) {
   const tr = stroke();
   g.lineJoin = 'round'; g.lineCap = 'round'; g.strokeStyle = '#ffffff'; g.fillStyle = '#ffffff';
@@ -170,6 +206,7 @@ export function drawBurst(g, tool, m) {
 
 // -- the account ring ---------------------------------------------------------------------
 
+/** @param {Ctx2d} g @param {number} m @param {boolean|string} [arc] `true` working, `'points'` a background job */
 export function drawRing(g, m, arc) {
   const tr = stroke();
   g.strokeStyle = '#ffffff'; g.fillStyle = '#ffffff'; g.lineCap = 'round';
@@ -218,9 +255,12 @@ export function drawRing(g, m, arc) {
 
 // -- the name bands of a session -----------------------------------------------------------
 
+/** @typedef {{points: number[][], yMax: number, textY: number}} BandProfile */
+
 /**
  * The plate of a band, traced on its canvas: `points` in head units (y upward), the
  * canvas covering `[yMin, yMax]` vertically and the plate horizontally centered.
+ * @param {Ctx2d} g @param {number[][]} points @param {number} yMax @param {number} W
  */
 function tracePlate(g, points, yMax, W) {
   const p = BANDS.PXU;
@@ -235,6 +275,8 @@ function tracePlate(g, points, yMax, W) {
 /**
  * The lintel of a session: the plate resting on the roof of its head, matter of the
  * former machine pill (theme ground, vivid stroke), the subscription name in its tint.
+ * @param {Ctx2d} g @param {number} W @param {number} H @param {BandProfile} profile
+ * @param {string} name @param {string} tint @param {string} ground @param {string} vivid
  */
 export function drawLintel(g, W, H, profile, name, tint, ground, vivid) {
   tracePlate(g, profile.points, profile.yMax, W);
@@ -249,6 +291,8 @@ export function drawLintel(g, W, H, profile, name, tint, ground, vivid) {
 /**
  * The plinth of a session: the plate its head stands on, wider than the head, the
  * machine name in the vivid ink of the theme.
+ * @param {Ctx2d} g @param {number} W @param {number} H @param {BandProfile} profile
+ * @param {string} name @param {string} ground @param {string} vivid
  */
 export function drawPlinth(g, W, H, profile, name, ground, vivid) {
   tracePlate(g, profile.points, profile.yMax, W);
@@ -263,6 +307,7 @@ export function drawPlinth(g, W, H, profile, name, ground, vivid) {
 /**
  * The band seen from afar, where the names no longer read: a white rounded bar the
  * sprite colors (the tint of the subscription above, the vivid ink below).
+ * @param {Ctx2d} g @param {number} W @param {number} H
  */
 export function drawBandBar(g, W, H) {
   const p = BANDS.PXU;
@@ -274,10 +319,11 @@ export function drawBandBar(g, W, H) {
 
 // -- the crystal of a thread -----------------------------------------------------------
 
+/** @param {Ctx2d} g @param {number} m */
 export function drawCrystal(g, m) {
   const p = currentTrack();
   const h = 60, w = 48;
-  const diamond = (k) => { g.beginPath(); g.moveTo(m, m - h * k); g.lineTo(m + w * k, m); g.lineTo(m, m + h * k); g.lineTo(m - w * k, m); g.closePath(); };
+  const diamond = (/** @type {number} */ k) => { g.beginPath(); g.moveTo(m, m - h * k); g.lineTo(m + w * k, m); g.lineTo(m, m + h * k); g.lineTo(m - w * k, m); g.closePath(); };
   g.lineJoin = 'round'; g.lineCap = 'round'; g.strokeStyle = '#ffffff';
   if (p === 'i') {
     const k = 0.62;
@@ -299,7 +345,7 @@ export function drawCrystal(g, m) {
     g.globalAlpha = 0.5; g.lineWidth = 1; g.beginPath(); g.arc(m, m, 61, 0, TAU); g.stroke(); g.globalAlpha = 1;
     return;
   }
-  const face = (ax, ay, bx, by, a) => { g.beginPath(); g.moveTo(m, m); g.lineTo(ax, ay); g.lineTo(bx, by); g.closePath(); g.fillStyle = `rgba(255,255,255,${a})`; g.fill(); };
+  const face = (/** @type {number} */ ax, /** @type {number} */ ay, /** @type {number} */ bx, /** @type {number} */ by, /** @type {number} */ a) => { g.beginPath(); g.moveTo(m, m); g.lineTo(ax, ay); g.lineTo(bx, by); g.closePath(); g.fillStyle = `rgba(255,255,255,${a})`; g.fill(); };
   face(m, m - h, m - w, m, 0.3); face(m, m - h, m + w, m, 0.14); face(m, m + h, m - w, m, 0.1); face(m, m + h, m + w, m, 0.04);
   g.globalAlpha = 0.7; g.lineWidth = 1;
   g.beginPath(); g.moveTo(m, m - h); g.lineTo(m, m + h); g.moveTo(m - w, m); g.lineTo(m + w, m); g.stroke();
@@ -313,6 +359,7 @@ export function drawCrystal(g, m) {
 
 // -- the human ----------------------------------------------------------------------------
 
+/** @param {Ctx2d} g @param {number} m */
 export function drawDisk(g, m) {
   const d = g.createRadialGradient(m - 10, m - 12, 4, m, m, 56);
   d.addColorStop(0, 'rgba(255,255,255,1)'); d.addColorStop(0.7, 'rgba(255,255,255,0.92)'); d.addColorStop(1, 'rgba(255,255,255,0.7)');
@@ -320,6 +367,7 @@ export function drawDisk(g, m) {
   g.strokeStyle = '#ffffff'; g.lineWidth = 1.6; g.beginPath(); g.arc(m, m, 55, 0, TAU); g.stroke();
 }
 
+/** @param {Ctx2d} g @param {number} m */
 export function drawRingHuman(g, m) {
   const tr = stroke();
   g.strokeStyle = '#ffffff'; g.lineCap = 'round';
@@ -340,8 +388,9 @@ export function drawRingHuman(g, m) {
 
 // -- the base of a column -----------------------------------------------------------------
 
+/** @param {Ctx2d} g @param {number} W @param {number} H */
 export function drawFut(g, W, H) {
-  const [top, bottom] = /** @type {any} */ (DA).fut;
+  const [top, bottom] = DA.fut;
   const d = g.createLinearGradient(0, 0, 0, H);
   d.addColorStop(0, `rgba(255,255,255,${top})`);
   d.addColorStop(0.35, `rgba(255,255,255,${bottom + (top - bottom) * 0.5})`);
@@ -351,6 +400,7 @@ export function drawFut(g, W, H) {
 
 // -- the islands & plates -----------------------------------------------------------------
 
+/** @param {Ctx2d} g @param {number} S */
 export function drawGlass(g, S) {
   const c = S / 2;
   const d = g.createRadialGradient(c, c, 0, c, c, c);
@@ -359,15 +409,17 @@ export function drawGlass(g, S) {
   g.fillStyle = d; g.beginPath(); g.arc(c, c, c, 0, TAU); g.fill();
 }
 
+/** @param {Ctx2d} g @param {number} S */
 export function drawEngraving(g, S) {
   const p = currentTrack();
   const c = S / 2, u = c;
   g.strokeStyle = '#ffffff'; g.fillStyle = '#ffffff'; g.lineCap = 'butt';
-  const circle = (r, lw, a, dashes) => {
-    g.globalAlpha = a; g.lineWidth = lw; g.setLineDash(dashes || []);
+  const circle = (/** @type {number} */ r, /** @type {number} */ lw, /** @type {number} */ a, /** @type {number[]} */ dashes = []) => {
+    g.globalAlpha = a; g.lineWidth = lw; g.setLineDash(dashes);
     g.beginPath(); g.arc(c, c, r * u, 0, TAU); g.stroke(); g.setLineDash([]);
   };
-  const strokes = (n, r0, r1, lw, a, skips) => {
+  const strokes = (/** @type {number} */ n, /** @type {number} */ r0, /** @type {number} */ r1, /** @type {number} */ lw,
+    /** @type {number} */ a, skips = 0) => {
     g.globalAlpha = a; g.lineWidth = lw;
     for (let i = 0; i < n; i++) {
       if (skips && i % skips === 0) continue;
@@ -397,11 +449,13 @@ export function drawEngraving(g, S) {
   g.globalAlpha = 1;
 }
 
+/** @param {Ctx2d} g @param {number} W @param {number} H @param {number} px
+ * @param {string} col @param {string} background @param {boolean} light */
 export function drawFramePlate(g, W, H, px, col, background, light) {
   const p = currentTrack();
   if (p === 'i' || p === 'j') {
     const e = px / 24, k = px * 0.3;
-    const cut = (q) => { g.beginPath(); g.moveTo(e + q, e); g.lineTo(W - e, e); g.lineTo(W - e, H - e - q); g.lineTo(W - e - q, H - e); g.lineTo(e, H - e); g.lineTo(e, e + q); g.closePath(); };
+    const cut = (/** @type {number} */ q) => { g.beginPath(); g.moveTo(e + q, e); g.lineTo(W - e, e); g.lineTo(W - e, H - e - q); g.lineTo(W - e - q, H - e); g.lineTo(e, H - e); g.lineTo(e, e + q); g.closePath(); };
     if (p === 'j') {
       cut(k); g.globalAlpha = 0.94; g.fillStyle = background; g.fill();
       g.save(); cut(k); g.clip(); g.globalAlpha = 0.22; g.fillStyle = col; g.fillRect(0, H * 0.55, W, H); g.restore();
@@ -419,7 +473,7 @@ export function drawFramePlate(g, W, H, px, col, background, light) {
     return;
   }
   const r = px * 0.2, b = px / 24;
-  const filePath = (e) => { g.beginPath(); if (g.roundRect) g.roundRect(e, e, W - 2 * e, H - 2 * e, r); else g.rect(e, e, W - 2 * e, H - 2 * e); };
+  const filePath = (/** @type {number} */ e) => { g.beginPath(); if (g.roundRect) g.roundRect(e, e, W - 2 * e, H - 2 * e, r); else g.rect(e, e, W - 2 * e, H - 2 * e); };
   filePath(b); g.globalAlpha = light ? 0.9 : 0.86; g.fillStyle = background; g.fill();
   g.save(); filePath(b); g.clip(); g.globalAlpha = 0.14; g.fillStyle = col; g.fillRect(0, H * 0.35, W, H);
   g.globalCompositeOperation = 'source-over'; g.restore();
@@ -429,12 +483,13 @@ export function drawFramePlate(g, W, H, px, col, background, light) {
 
 // -- the scene background -----------------------------------------------------------------
 
+/** @param {Ctx2d} g @param {number} W @param {number} H @param {string} tint */
 export function drawSky(g, W, H, tint) {
   const p = currentTrack();
   let s = 20261;
   const random = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
   g.fillStyle = tint;
-  for (let i = 0; i < /** @type {any} */ (DA).etoiles; i++) {
+  for (let i = 0; i < DA.etoiles; i++) {
     const x = random() * W, y = random() * H, f = random();
     g.globalAlpha = 0.12 + 0.5 * f ** 3;
     g.beginPath(); g.arc(x, y, 0.35 + 0.75 * f ** 4, 0, TAU); g.fill();
@@ -459,34 +514,43 @@ export function drawSky(g, W, H, tint) {
     g.fillStyle = n; g.fillRect(0, 0, W, H);
   }
   const v = g.createRadialGradient(W / 2, H * 0.55, Math.min(W, H) * 0.35, W / 2, H * 0.55, Math.hypot(W, H) * 0.62);
-  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, `rgba(0,0,0,${/** @type {any} */ (DA).vignette})`);
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, `rgba(0,0,0,${DA.vignette})`);
   g.fillStyle = v; g.fillRect(0, 0, W, H);
 }
 
 // -- 3D geometry delegation & gradients ---------------------------------------------------
 
-export function vault() { return /** @type {any} */ (DA).voute || 0; }
+export function vault() { return DA.voute || 0; }
 
+/**
+ * @param {Lib3d} T @param {number} r @param {string} col
+ * @param {import('./network-style-3d.js').UnitTextures} tex @param {boolean} [additive]
+ */
 export function makeUnite(T, r, col, tex, additive = true) {
-  return buildUnite(T, r, col, tex, /** @type {any} */ (DA).unite, additive);
+  return buildUnite(T, r, col, tex, DA.unite, additive);
 }
 
+/** @param {Lib3d} T @param {import('./network-style-3d.js').IslandPlace} island @param {string} col
+ * @param {(what: string) => Lib3d} tex @param {boolean} [additive] */
 export function makeIsland(T, island, col, tex, additive = true) {
   return buildIsland(T, island, col, tex, DA, additive);
 }
 
+/** @param {Ctx2d} g @param {number} W @param {number} H */
 export function drawSlice(g, W, H) {
   const d = g.createLinearGradient(0, 0, 0, H);
   d.addColorStop(0, 'rgba(255,255,255,1)'); d.addColorStop(0.12, 'rgba(255,255,255,0.6)'); d.addColorStop(1, 'rgba(255,255,255,0.08)');
   g.fillStyle = d; g.fillRect(0, 0, W, H);
 }
 
+/** @param {Ctx2d} g @param {number} W @param {number} H */
 export function drawHaloSlot(g, W, H) {
   const d = g.createLinearGradient(0, 0, W, 0);
   d.addColorStop(0, 'rgba(255,255,255,0)'); d.addColorStop(0.5, 'rgba(255,255,255,1)'); d.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = d; g.fillRect(0, 0, W, H);
 }
 
+/** @param {Ctx2d} g @param {number} m */
 export function drawCrown(g, m) {
   let s = 7919;
   const random = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };

@@ -20,6 +20,11 @@ import { resolveEditorialMetalConfig } from './network-palette-pure.js';
 // Non-Editorial palettes keep their existing MeshBasicMaterial rendering and
 // null scene.environment unchanged.
 
+const view = /** @type {import('./network-style-3d.js').SceneGraph} */ (/** @type {unknown} */ (graph));   // see `SceneGraph`
+
+/** @typedef {import('./network-style-3d.js').Lib3d} Lib3d */
+
+/** @type {ReturnType<typeof resolveEditorialMetalConfig>|null} */
 let cachedMetalCfg = null;
 
 /**
@@ -35,7 +40,7 @@ export function editorialMetalConfig() {
   let cs = null;
   try { cs = getComputedStyle(document.documentElement); } catch (e) { /* outside browser */ }
   cachedMetalCfg = resolveEditorialMetalConfig(
-    (name) => (cs ? cs.getPropertyValue(name).trim() : ''),
+    (/** @type {string} */ name) => (cs ? cs.getPropertyValue(name).trim() : ''),
     { version: P.version, clair: !!P.clair },
   );
   return cachedMetalCfg;
@@ -45,12 +50,13 @@ export function editorialMetalConfig() {
  * Generates a lightweight equirectangular studio reflection map on an offscreen
  * canvas (warm champagne key softbox + cool silver rim softbox + zenith band)
  * and prefilters it via PMREMGenerator for PBR metallic specular highlights.
+ * @param {Lib3d} G @param {Lib3d} V @param {boolean} isLight
  */
 function buildEditorialEnvMap(G, V, isLight) {
   const W = 512, H = 256;
   const c = document.createElement('canvas');
   c.width = W; c.height = H;
-  const g = c.getContext('2d');
+  const g = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d'));   // a canvas made here: its 2D context exists
 
   // Base studio dome gradient
   const bg = g.createLinearGradient(0, 0, 0, H);
@@ -68,7 +74,8 @@ function buildEditorialEnvMap(G, V, isLight) {
   g.fillStyle = bg;
   g.fillRect(0, 0, W, H);
 
-  const softbox = (cx, cy, rx, ry, inner, mid) => {
+  const softbox = (/** @type {number} */ cx, /** @type {number} */ cy, /** @type {number} */ rx, /** @type {number} */ ry,
+    /** @type {string} */ inner, /** @type {string} */ mid) => {
     g.save();
     g.translate(cx * W, cy * H);
     g.scale(rx * W, ry * H);
@@ -119,9 +126,10 @@ function buildEditorialEnvMap(G, V, isLight) {
 /**
  * Releases Editorial PBR GPU resources (PMREM render target, studio lights)
  * and restores the renderer tone mapping state.
+ * @param {Lib3d} G
  */
 export function disposeEditorialPbr(G) {
-  const pbr = graph.pbr;
+  const pbr = view.pbr;
   if (!pbr) return;
   const scene = G && G.scene ? G.scene() : null;
   if (scene) {
@@ -136,12 +144,13 @@ export function disposeEditorialPbr(G) {
       renderer.toneMappingExposure = pbr.prevExposure;
     }
   } catch (e) { /* renderer unavailable */ }
-  graph.pbr = null;
+  view.pbr = null;
 }
 
 /**
  * Activates, updates, or tears down the Editorial PBR studio lighting and
  * procedural environment map according to the active palette and theme.
+ * @param {Lib3d} G @param {Lib3d} V
  */
 export function syncEditorialPbr(G, V) {
   if (!G || !V || !V.THREE) return;
@@ -152,12 +161,12 @@ export function syncEditorialPbr(G, V) {
   }
   const isLight = !!P.clair;
   const scene = G.scene();
-  if (graph.pbr && graph.pbr.isLight === isLight) {
-    if (graph.pbr.envRT) scene.environment = graph.pbr.envRT.texture;
+  if (view.pbr && view.pbr.isLight === isLight) {
+    if (view.pbr.envRT) scene.environment = view.pbr.envRT.texture;
     return;
   }
-  const prevToneMapping = graph.pbr ? graph.pbr.prevToneMapping : undefined;
-  const prevExposure = graph.pbr ? graph.pbr.prevExposure : undefined;
+  const prevToneMapping = view.pbr ? view.pbr.prevToneMapping : undefined;
+  const prevExposure = view.pbr ? view.pbr.prevExposure : undefined;
   disposeEditorialPbr(G);
 
   const renderer = G.renderer();
@@ -188,10 +197,13 @@ export function syncEditorialPbr(G, V) {
   lights.add(warmKey, coolRim, hemi);
   scene.add(lights);
 
-  graph.pbr = { isLight, envRT, lights, prevToneMapping: savedTone, prevExposure: savedExp };
+  view.pbr = { isLight, envRT, lights, prevToneMapping: savedTone, prevExposure: savedExp };
 }
 
-/** Metallic gold PBR material for Editorial human nodes and rings. */
+/**
+ * Metallic gold PBR material for Editorial human nodes and rings.
+ * @param {Lib3d} V @param {{color?: unknown} & Record<string, unknown>} [opts]
+ */
 export function editorialGoldMat(V, opts = {}) {
   const cfg = editorialMetalConfig();
   const base = new V.THREE.Color(opts.color !== undefined ? opts.color : cfg.goldColor);
@@ -208,7 +220,10 @@ export function editorialGoldMat(V, opts = {}) {
   });
 }
 
-/** Brushed silver/platinum PBR material for Editorial rims, armatures, and orbital rings. */
+/**
+ * Brushed silver/platinum PBR material for Editorial rims, armatures, and orbital rings.
+ * @param {Lib3d} V @param {{color?: unknown} & Record<string, unknown>} [opts]
+ */
 export function editorialSilverMat(V, opts = {}) {
   const cfg = editorialMetalConfig();
   const base = new V.THREE.Color(opts.color !== undefined ? opts.color : cfg.silverColor);
