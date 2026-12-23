@@ -1,4 +1,4 @@
-package httpapi_test
+package messaging_test
 
 import (
 	"context"
@@ -15,6 +15,7 @@ import (
 	"odea/server/internal/adapters/postgres"
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
+	"odea/server/internal/testhttp"
 	"odea/server/internal/testmessaging"
 	"odea/server/internal/testorchestration"
 	"odea/server/internal/testui"
@@ -24,10 +25,10 @@ import (
 // without_me on real PostgreSQL: the creating session is not entered in the
 // thread, and naming one other participant only is refused.
 func TestOpenWithoutMeOverHTTPPG(t *testing.T) {
-	pool, bus := startConnectorTestPG(t)
+	pool, bus := testhttp.StartConnectorTestPG(t)
 	ctx := context.Background()
 
-	clk := &mutableClock{now: time.Date(2026, 12, 23, 10, 0, 0, 0, time.UTC)}
+	clk := &testhttp.MutableClock{Current: time.Date(2026, 12, 23, 10, 0, 0, 0, time.UTC)}
 	tx := postgres.NewTxManager(pool)
 	authRepo := postgres.NewAuthRepo(pool)
 	machRepo := postgres.NewMachineRepo(pool)
@@ -74,7 +75,7 @@ func TestOpenWithoutMeOverHTTPPG(t *testing.T) {
 		RepoProposals:     machRepo,
 		AdminDetails:      machRepo,
 	})
-	sessSvc := newTestSessionService(tx, sessRepo, eph, clk, "test-without-me")
+	sessSvc := testhttp.NewTestSessionService(tx, sessRepo, eph, clk, "test-without-me")
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
@@ -102,7 +103,7 @@ func TestOpenWithoutMeOverHTTPPG(t *testing.T) {
 		srv.Close()
 	})
 
-	setupResp, setupBody := rtJSON(t, srv, http.MethodPost, "/api/v3/ui/setup", map[string]any{
+	setupResp, setupBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/ui/setup", map[string]any{
 		"login":             "owner",
 		"email":             "owner@example.test",
 		"display_name":      "Owner",
@@ -121,7 +122,7 @@ func TestOpenWithoutMeOverHTTPPG(t *testing.T) {
 	opHeaders := map[string]string{"Cookie": cookie, "X-Odea-Interface": "1"}
 
 	// A machine enrolled and approved by the owner, then three agent sessions on it.
-	enrResp, enrBody := rtJSON(t, srv, http.MethodPost, "/api/v3/enroll", map[string]any{
+	enrResp, enrBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/enroll", map[string]any{
 		"machine": "workstation",
 		"account": "owner",
 		"kind":    "machine",
@@ -133,11 +134,11 @@ func TestOpenWithoutMeOverHTTPPG(t *testing.T) {
 	if err := json.Unmarshal(enrBody, &enr); err != nil {
 		t.Fatalf("decode enroll: %v", err)
 	}
-	approveResp, approveBody := rtJSON(t, srv, http.MethodPost, "/api/v3/admin/enrollments/"+enr["user_code"].(string)+"/approve", nil, opHeaders)
+	approveResp, approveBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/admin/enrollments/"+enr["user_code"].(string)+"/approve", nil, opHeaders)
 	if approveResp.StatusCode != http.StatusOK {
 		t.Fatalf("approve status=%d body=%s", approveResp.StatusCode, string(approveBody))
 	}
-	tokResp, tokBody := rtJSON(t, srv, http.MethodPost, "/api/v3/enroll/token", map[string]any{
+	tokResp, tokBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/enroll/token", map[string]any{
 		"device_code": enr["device_code"].(string),
 	}, nil)
 	if tokResp.StatusCode != http.StatusOK {
@@ -150,7 +151,7 @@ func TestOpenWithoutMeOverHTTPPG(t *testing.T) {
 	machHeaders := map[string]string{"X-Odea-Token": tok["token"].(string)}
 
 	openSess := func(name string) map[string]string {
-		resp, body := rtJSON(t, srv, http.MethodPost, "/api/v3/sessions", map[string]any{
+		resp, body := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions", map[string]any{
 			"name":       name,
 			"agent_type": "claude-code",
 			"repo":       "demo",
@@ -173,7 +174,7 @@ func TestOpenWithoutMeOverHTTPPG(t *testing.T) {
 	openSess("carol")
 
 	// Opened without the creator: 201, and the creator is in no row of the thread.
-	openResp, openBody := rtJSON(t, srv, http.MethodPost, "/api/v3/threads", map[string]any{
+	openResp, openBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/threads", map[string]any{
 		"subject":      "Opened for others",
 		"participants": []string{"bob@workstation", "carol@workstation"},
 		"without_me":   true,
@@ -205,7 +206,7 @@ func TestOpenWithoutMeOverHTTPPG(t *testing.T) {
 	}
 
 	// One other participant only: refused, nothing opened.
-	oneResp, oneBody := rtJSON(t, srv, http.MethodPost, "/api/v3/threads", map[string]any{
+	oneResp, oneBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/threads", map[string]any{
 		"subject":      "Too few",
 		"participants": []string{"bob@workstation"},
 		"without_me":   true,
