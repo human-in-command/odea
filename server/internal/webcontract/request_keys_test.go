@@ -20,6 +20,11 @@ var _ = patchBody{}
 
 func field(raw map[string]json.RawMessage, key, message string) { _ = raw[key] }
 func changed(raw map[string]json.RawMessage, key string) { key = key + "x"; _ = raw[key] }
+func ranged(raw map[string]json.RawMessage, key string) {
+	for _, key = range []string{"x"} {
+		_ = raw[key]
+	}
+}
 func anything(v any) {}
 func generic[T any](v T) {}
 
@@ -56,6 +61,8 @@ func TestRequestBodyDecodedIntoAMapMustReadTheDeclaredKeys(t *testing.T) {
 		{"a key declared and not read", "}\n", "declares [note role]"},
 		{"a constant key of another shape", "_ = raw[\"note\"]\n_ = raw[\"extraKey\"]\n}\n", "declares [note role]"},
 		{"a map given to another package", "_ = json.Unmarshal(nil, raw)\n}\n", "cannot be listed"},
+		{"a helper parameter ranged over", "ranged(raw, \"note\")\n}\n", "cannot be listed"},
+		{"a map encoded by address", "_ = raw[\"note\"]\n_, _ = json.Marshal(&raw)\n}\n", "cannot be listed"},
 		{"a map walked whole", "for range raw {\n}\n}\n", "cannot be listed"},
 		{"a map given to an interface", "injected.apply(raw)\n}\n", "cannot be listed"},
 		{"a map given to a function variable", "var f func(map[string]json.RawMessage)\nf(raw)\n}\n", "cannot be listed"},
@@ -72,5 +79,18 @@ func TestRequestBodyDecodedIntoAMapMustReadTheDeclaredKeys(t *testing.T) {
 		if c.want == "" && err != nil || c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)) {
 			t.Errorf("%s: err = %v, want %q", c.name, err, c.want)
 		}
+	}
+}
+
+func TestRequestBodyRouteLeftForLaterIsSkippedAndMustExist(t *testing.T) {
+	scope := apiScope()
+	scope.later = map[string]bool{"PATCH /api/v3/things": true}
+	src := mappedFixtureGo + "}\n"
+	if _, err := rewriteRequests(t, src, mappedFixtureSpec, scope); err != nil {
+		t.Errorf("a route left for later: %v", err)
+	}
+	scope.later["PUT /api/v3/gone"] = true
+	if _, err := rewriteRequests(t, src, mappedFixtureSpec, scope); err == nil || !strings.Contains(err.Error(), "no route in scope") {
+		t.Errorf("err = %v, want the stale entry named", err)
 	}
 }

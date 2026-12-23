@@ -61,18 +61,7 @@ type connectorWaitResponseJSON struct {
 
 func (h *Handler) handleConnectorWait(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpx.ActorFromContext(r.Context())
-	var body struct {
-		Wait     *float64 `json:"wait"`
-		TimeoutS *float64 `json:"timeout_s"`
-		Limit    int      `json:"limit"`
-		Sessions []struct {
-			SessionID int64   `json:"session_id"`
-			After     string  `json:"after"`
-			Listening *bool   `json:"listening"`
-			State     string  `json:"state"`
-			Blocked   *string `json:"blocked"`
-		} `json:"sessions"`
-	}
+	var body connectorWaitBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -301,14 +290,7 @@ func (h *Handler) handleConnectorActionResult(w http.ResponseWriter, r *http.Req
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		State  string          `json:"state"`
-		Status string          `json:"status"`
-		Result json.RawMessage `json:"result"`
-		Data   json.RawMessage `json:"data"`
-		Error  string          `json:"error"`
-		Detail string          `json:"detail"`
-	}
+	var body actionResultBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return

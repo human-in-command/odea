@@ -81,16 +81,7 @@ func (h *Handler) handlePutConnectorQuotas(w http.ResponseWriter, r *http.Reques
 
 func (h *Handler) handlePostConnectorOutOfCredit(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpx.ActorFromContext(r.Context())
-	var body struct {
-		Provider  string `json:"provider"`
-		Tool      string `json:"tool"`
-		Scope     string `json:"scope"`
-		Window    string `json:"window"`
-		SessionID *int64 `json:"session_id"`
-		ResetsAt  string `json:"resets_at"`
-		ResumesAt string `json:"resumes_at"`
-		Detail    string `json:"detail"`
-	}
+	var body outOfCreditBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -130,14 +121,7 @@ func (h *Handler) handlePostConnectorOutOfCredit(w http.ResponseWriter, r *http.
 
 func (h *Handler) handlePostConnectorTurnFailure(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpx.ActorFromContext(r.Context())
-	var body struct {
-		SessionKey string `json:"session_key"`
-		Cause      string `json:"cause"`
-		Kind       string `json:"kind"`
-		SignIn     bool   `json:"sign_in"`
-		FirstTurn  bool   `json:"first_turn"`
-		GaveUp     bool   `json:"gave_up"`
-	}
+	var body turnFailureBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -156,9 +140,7 @@ func (h *Handler) handlePostConnectorTurnFailure(w http.ResponseWriter, r *http.
 // that clears a 'turn' failure state on the session.
 func (h *Handler) handlePostConnectorTurnSuccess(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpx.ActorFromContext(r.Context())
-	var body struct {
-		SessionKey string `json:"session_key"`
-	}
+	var body turnSuccessBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -351,14 +333,7 @@ func (h *Handler) handleGetUIModelSelection(w http.ResponseWriter, r *http.Reque
 
 func (h *Handler) handlePutUIModelSelectionLevels(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpx.ActorFromContext(r.Context())
-	var body struct {
-		Choices []struct {
-			Tool     string  `json:"tool"`
-			Provider string  `json:"provider"`
-			Rank     int     `json:"rank"`
-			ModelID  *string `json:"model_id"`
-		} `json:"choices"`
-	}
+	var body levelChoicesBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
