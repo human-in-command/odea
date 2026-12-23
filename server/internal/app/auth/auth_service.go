@@ -19,8 +19,6 @@ import (
 )
 
 const (
-	uiSessionTTL            = 30 * 24 * time.Hour
-	minCodeLength           = 8
 	defaultOrgName          = "Odea"
 	rotatedTokenGracePeriod = 5 * time.Minute
 	sessionTouchDebounce    = 60 * time.Second
@@ -67,7 +65,7 @@ func ClassifyOrigin(rawIP string) string {
 
 func isLegacyShortCode(code string) bool {
 	trimmed := strings.TrimSpace(code)
-	return trimmed != "" && utf8.RuneCountInString(trimmed) < minCodeLength
+	return trimmed != "" && utf8.RuneCountInString(trimmed) < domain.PersonalCodeMinLength
 }
 
 // SetupInput holds parameters for bootstrapping the first platform admin.
@@ -432,7 +430,7 @@ func (s *Service) Setup(ctx context.Context, in SetupInput) (SetupResult, error)
 		return SetupResult{}, fmt.Errorf("generate ui session token: %w", err)
 	}
 	now := s.clock.Now().UTC()
-	expiresAt := now.Add(uiSessionTTL)
+	expiresAt := now.Add(domain.BrowserSessionTTL)
 	return s.runSetupTx(ctx, in, login, email, displayName, orgName, codeFactor, rawCookie, now, expiresAt)
 }
 
@@ -445,13 +443,8 @@ func validateSetupInput(in SetupInput) (string, string, string, string, error) {
 	if refusal != nil {
 		return "", "", "", "", refusal
 	}
-	if len(in.PersonalCode) < minCodeLength || len(in.PersonalCode) > 160 {
-		return "", "", "", "", domain.InvalidInput(
-			apiv3.CodeCodeTooShort,
-			"Personal code must be between 8 and 160 characters.",
-			"Choose a personal code of at least 8 characters.",
-			apiv3.FieldProblem{Name: "personal_code", Problem: "must be between 8 and 160 characters"},
-		)
+	if refusal := domain.ValidatePersonalCode(shared.NormalizePersonalCode(in.PersonalCode)); refusal != nil {
+		return "", "", "", "", refusal
 	}
 	displayName := strings.TrimSpace(in.DisplayName)
 	if displayName == "" {
