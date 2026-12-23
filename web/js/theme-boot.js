@@ -33,3 +33,44 @@
   var metas = document.querySelectorAll('meta[name="theme-color"]');
   if (panel) for (var i = 0; i < metas.length; i++) metas[i].setAttribute('content', panel);
 }());
+
+/*
+ * The start watch, here because this script runs before the entry module: when a module of
+ * the start is not loaded (network cut), nothing else runs. The page reloads by itself once,
+ * then says it failed (#boot in index.html). The flag lives until a start succeeds
+ * (`started`), so it never loops; with storage refused there is no automatic reload.
+ */
+(function () {
+  var RETRIED = 'odea.boot_retry';
+  var root = document.documentElement;
+  try {
+    var lang = window.localStorage.getItem('odea.lang') || window.navigator.language;
+    if (/^en/i.test(lang)) root.lang = 'en';
+  } catch (e) { /* storage refused: the page's own language */ }
+  function failed() {
+    var retried = true;
+    try {
+      retried = window.sessionStorage.getItem(RETRIED) !== null;
+      if (!retried) window.sessionStorage.setItem(RETRIED, '1');
+    } catch (e) { retried = true; }
+    // a moment for the network to settle before the one reload
+    if (retried) root.classList.add('boot-failure');
+    else window.setTimeout(function () { window.location.reload(); }, 1500);
+  }
+  function started() {
+    try { window.sessionStorage.removeItem(RETRIED); } catch (e) { /* nothing was stored */ }
+  }
+  /** @type {any} */ (window).odeaBoot = { failed: failed, started: started };
+  // "Retry" reloads the address as it is: the link alone would drop an invitation's fragment.
+  window.addEventListener('click', function (ev) {
+    var el = /** @type {any} */ (ev.target);
+    if (!el || !el.closest || !el.closest('.boot-retry')) return;
+    ev.preventDefault();
+    window.location.reload();
+  });
+  // A resource error does not bubble: it is caught on the way down.
+  window.addEventListener('error', function (ev) {
+    var el = /** @type {any} */ (ev.target);
+    if (el && el.tagName === 'SCRIPT' && el.type === 'module') failed();
+  }, true);
+})();

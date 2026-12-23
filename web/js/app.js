@@ -362,6 +362,16 @@ function invitationCode() {
   return decodeURIComponent(m[1] || '');
 }
 
+/** The start watch of theme-boot.js; missing when that script was not loaded. */
+const bootWatch = () => /** @type {{ odeaBoot?: { failed(): void, started(): void } }} */ (
+  /** @type {unknown} */ (window)).odeaBoot;
+
+/** The start got through: its notice leaves, a later failure may reload once again. */
+function bootDone() {
+  $('#boot')?.remove();
+  bootWatch()?.started();
+}
+
 /**
  * @typedef {import('./shell/startup-pure.js').SessionAnswer & {user?: any, lang?: string,
  *   passkeys?: any, login_required?: boolean, setup_required?: boolean,
@@ -379,10 +389,13 @@ async function start() {
       () => call('GET', '/api/v3/ui/for-you'),
       invitationData === null ? (answer, ready) => showApp(/** @type {StartAnswer} */ (answer).user, ready) : null);
   } catch (e) {
+    bootDone();
     auth.lock.hidden = false;
     auth.setLockMsg(e.body.why || tp('lock.unreachable'), true);
     return;
   }
+  // an invitation keeps the notice until its own module is there (arrival)
+  if (invitationData === null) bootDone();
   if (s.lang) setLanguageServer(s.lang);
   auth.showPasskey(s.passkeys);
   if (!s.authenticated) auth.showLogin(s.login_required);
@@ -411,12 +424,21 @@ async function start() {
  * @param {AppUser | null} connected
  */
 function arrival(code, connected) {
-  auth.lock.hidden = true;
-  appEl.hidden = true;
-  void import('./people/people.js').then((m) => m.openInvitation(code, connected, (/** @type {{ new_user?: boolean }} */ r) => {
-    navigate('/people');
-    showApp(r.new_user ? { platform_admin: false } : null);
-  }, () => { if (connected) showApp(connected); else auth.showLock(tp('lock.enter_code')); }));
+  void import('./people/people.js').then((m) => {
+    bootDone();
+    // hidden once the invitation screen is there: the page is never left blank
+    auth.lock.hidden = true;
+    appEl.hidden = true;
+    m.openInvitation(code, connected, (/** @type {{ new_user?: boolean }} */ r) => {
+      navigate('/people');
+      showApp(r.new_user ? { platform_admin: false } : null);
+    }, () => { if (connected) showApp(connected); else auth.showLock(tp('lock.enter_code')); });
+  }, (e) => {
+    if (!$('#boot')) throw e; // past the start: the screen on display stays
+    // the reload keeps the invitation that invitationCode() took out of the address
+    history.replaceState(null, '', '#invitation=' + encodeURIComponent(code));
+    bootWatch()?.failed();
+  });
 }
 
 start();

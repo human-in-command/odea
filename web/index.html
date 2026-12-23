@@ -85,6 +85,7 @@
 <link rel="stylesheet" href="/static/css/admin-console.css">
 <link rel="stylesheet" href="/static/css/session-actions.css">
 <link rel="stylesheet" href="/static/css/reactions.css">
+<link rel="stylesheet" href="/static/css/boot.css">
 <!-- The theme (Halo dark or light), set before the first render: a classic, synchronous
      script, after the stylesheet (it reads its tokens for the theme-color meta); the CSP
      allows no inline. -->
@@ -95,6 +96,15 @@
      displayed as is. -->
 </head>
 <body>
+
+<!-- Start notice: written here so that the screen is never blank, whatever module or answer is
+     still missing. app.js removes it; theme-boot.js turns it into the failure message. The
+     retry link needs no script (target="_top" keeps app.js from taking the click). -->
+<div class="boot" id="boot" role="status">
+  <p class="boot-loading"><span lang="fr">Chargement…</span><span lang="en">Loading…</span></p>
+  <p class="boot-failed"><span lang="fr">Odea n'a pas pu démarrer. Vérifiez la connexion.</span><span lang="en">Odea could not start. Check the connection.</span></p>
+  <a class="btn primary boot-retry" href="" target="_top"><span lang="fr">Réessayer</span><span lang="en">Retry</span></a>
+</div>
 
 <!-- Lock screen: a code of at least 8 characters, free text (older codes of 4 to 7 digits
      still work), typed in a password field so the browser's password manager remembers it; the
