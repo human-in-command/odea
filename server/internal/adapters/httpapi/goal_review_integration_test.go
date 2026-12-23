@@ -9,7 +9,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"odea/server/internal/testmessaging"
 	"strings"
 	"sync"
 	"testing"
@@ -21,6 +20,8 @@ import (
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testmessaging"
 	"odea/server/internal/testorchestration"
 )
 
@@ -72,7 +73,7 @@ func (s *spyEventBus) hasMessageCreated(threadID, messageID int64) bool {
 }
 
 func TestThreadGoalStalenessAndConfirmAcrossAllSurfaces(t *testing.T) {
-	pool, innerBus := startConnectorTestPG(t)
+	pool, innerBus := testhttp.StartConnectorTestPG(t)
 	ctx := context.Background()
 
 	bus := &spyEventBus{inner: innerBus}
@@ -122,7 +123,7 @@ func TestThreadGoalStalenessAndConfirmAcrossAllSurfaces(t *testing.T) {
 		RepoProposals:     machRepo,
 		AdminDetails:      machRepo,
 	})
-	sessSvc := newTestSessionService(tx, sessRepo, eph, clk, "test-goal")
+	sessSvc := testhttp.NewTestSessionService(tx, sessRepo, eph, clk, "test-goal")
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
@@ -146,7 +147,7 @@ func TestThreadGoalStalenessAndConfirmAcrossAllSurfaces(t *testing.T) {
 		srv.CloseClientConnections()
 		srv.Close()
 	})
-	client := &testClient{t: t, baseURL: srv.URL, http: &http.Client{Timeout: 15 * time.Second}}
+	client := &testhttp.TestClient{T: t, BaseURL: srv.URL, HTTP: &http.Client{Timeout: 15 * time.Second}}
 
 	setupReq, _ := http.NewRequest(http.MethodPost, srv.URL+"/api/v3/ui/setup", bytes.NewReader([]byte(`{
 		"login": "owner", "email": "owner@example.test", "display_name": "Owner",
@@ -154,7 +155,7 @@ func TestThreadGoalStalenessAndConfirmAcrossAllSurfaces(t *testing.T) {
 	}`)))
 	setupReq.Header.Set("Content-Type", "application/json")
 	setupReq.Header.Set("X-Odea-Interface", "1")
-	setupResp, err := client.http.Do(setupReq)
+	setupResp, err := client.HTTP.Do(setupReq)
 	if err != nil {
 		t.Fatalf("setup request: %v", err)
 	}
@@ -167,19 +168,19 @@ func TestThreadGoalStalenessAndConfirmAcrossAllSurfaces(t *testing.T) {
 	}
 	opHeaders := map[string]string{"Cookie": opCookie, "X-Odea-Interface": "1"}
 
-	enr := client.mustJSON(http.MethodPost, "/api/v3/enroll", nil, map[string]any{
+	enr := client.MustJSON(http.MethodPost, "/api/v3/enroll", nil, map[string]any{
 		"machine": "workstation", "account": "owner", "kind": "machine",
 	}, http.StatusCreated)
-	client.mustJSON(http.MethodPost, "/api/v3/admin/enrollments/"+enr["user_code"].(string)+"/approve", opHeaders, map[string]any{}, http.StatusOK)
-	tok := client.mustJSON(http.MethodPost, "/api/v3/enroll/token", nil, map[string]any{
+	client.MustJSON(http.MethodPost, "/api/v3/admin/enrollments/"+enr["user_code"].(string)+"/approve", opHeaders, map[string]any{}, http.StatusOK)
+	tok := client.MustJSON(http.MethodPost, "/api/v3/enroll/token", nil, map[string]any{
 		"device_code": enr["device_code"].(string),
 	}, http.StatusOK)
 	machHeaders := map[string]string{"X-Odea-Token": tok["token"].(string)}
 
-	s1 := client.mustJSON(http.MethodPost, "/api/v3/sessions", machHeaders, map[string]any{
+	s1 := client.MustJSON(http.MethodPost, "/api/v3/sessions", machHeaders, map[string]any{
 		"name": "worker", "agent_type": "claude-code", "repo": "demo", "role": "builder",
 	}, http.StatusOK)
-	s2 := client.mustJSON(http.MethodPost, "/api/v3/sessions", machHeaders, map[string]any{
+	s2 := client.MustJSON(http.MethodPost, "/api/v3/sessions", machHeaders, map[string]any{
 		"name": "reviewer", "agent_type": "claude-code", "repo": "demo", "role": "reviewer",
 	}, http.StatusOK)
 	s1Headers := map[string]string{"X-Odea-Token": tok["token"].(string), "X-Odea-Session": s1["code"].(string)}
@@ -210,7 +211,7 @@ func TestThreadGoalStalenessAndConfirmAcrossAllSurfaces(t *testing.T) {
 	}
 
 	// 1. Open thread with a goal: CreateThread must set goal_reviewed_at immediately.
-	th := client.mustJSON(http.MethodPost, "/api/v3/threads", s1Headers, map[string]any{
+	th := client.MustJSON(http.MethodPost, "/api/v3/threads", s1Headers, map[string]any{
 		"subject": "Unified goal freshness",
 		"goal":    "Keep one canonical goal staleness rule across every surface",
 		"participants": []string{
@@ -232,7 +233,7 @@ func TestThreadGoalStalenessAndConfirmAcrossAllSurfaces(t *testing.T) {
 	assertReadSurfaces := func(label string, wantStale bool, wantDate string, minMsgs int) {
 		t.Helper()
 		// Surface A: GET /api/v3/threads/{id}
-		detail := client.mustJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d", threadID), s1Headers, nil, http.StatusOK)
+		detail := client.MustJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d", threadID), s1Headers, nil, http.StatusOK)
 		if detail["goal_stale"] != wantStale {
 			t.Fatalf("%s: GET /threads/{id} goal_stale = %v, want %v", label, detail["goal_stale"], wantStale)
 		}
@@ -248,7 +249,7 @@ func TestThreadGoalStalenessAndConfirmAcrossAllSurfaces(t *testing.T) {
 		}
 
 		// Surface B: GET /api/v3/threads
-		listResp := client.mustJSON(http.MethodGet, "/api/v3/threads", s1Headers, nil, http.StatusOK)
+		listResp := client.MustJSON(http.MethodGet, "/api/v3/threads", s1Headers, nil, http.StatusOK)
 		items := listResp["items"].([]any)
 		var found map[string]any
 		for _, raw := range items {
@@ -333,14 +334,14 @@ func TestThreadGoalStalenessAndConfirmAcrossAllSurfaces(t *testing.T) {
 				t.Fatalf("update thread last_activity_at: %v", err)
 			}
 		}
-		client.mustJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages?after=0", threadID), s1Headers, nil, http.StatusOK)
+		client.MustJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages?after=0", threadID), s1Headers, nil, http.StatusOK)
 	}
 
 	// 2. Age >= 3 days with < 40 messages: ALL 5 surfaces must stay fresh.
 	clk.Advance(4 * 24 * time.Hour)
 	seedMessages(10)
 	assertReadSurfaces("4 days, 10 msgs", false, "01/12", 10)
-	writeQuiet := client.mustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), s1Headers, map[string]any{
+	writeQuiet := client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), s1Headers, map[string]any{
 		"content": "Quiet check-in under 40 messages.",
 	}, http.StatusCreated)
 	if rems, _ := writeQuiet["reminders"].([]any); len(rems) != 0 {
@@ -352,7 +353,7 @@ func TestThreadGoalStalenessAndConfirmAcrossAllSurfaces(t *testing.T) {
 	clk.Advance(2 * time.Minute)
 	assertReadSurfaces("4 days, 46 msgs", true, "01/12", 40)
 
-	writeStale := client.mustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), s1Headers, map[string]any{
+	writeStale := client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), s1Headers, map[string]any{
 		"content": "Posting while goal is stale.",
 	}, http.StatusCreated)
 	remsStale, _ := writeStale["reminders"].([]any)
@@ -369,13 +370,13 @@ func TestThreadGoalStalenessAndConfirmAcrossAllSurfaces(t *testing.T) {
 	//    resets all 5 surfaces, records author, emits silent system line, publishes SSE,
 	//    and does NOT bump last_activity_at.
 	bus.reset()
-	client.mustJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages?after=0", threadID), s2Headers, nil, http.StatusOK)
+	client.MustJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages?after=0", threadID), s2Headers, nil, http.StatusOK)
 	var activityBeforeConfirm time.Time
 	if err := pool.QueryRow(ctx, `SELECT last_activity_at FROM threads WHERE id = $1`, threadID).Scan(&activityBeforeConfirm); err != nil {
 		t.Fatalf("read last_activity_at before confirm: %v", err)
 	}
 	clk.Advance(18 * time.Hour) // 06/12 04:02 UTC (still within 24h of activity, new calendar day)
-	confirmResp := client.mustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/goal/confirm", threadID), s1Headers, nil, http.StatusOK)
+	confirmResp := client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/goal/confirm", threadID), s1Headers, nil, http.StatusOK)
 	if confirmResp["confirmed"] != true || confirmResp["goal_stale"] != false || confirmResp["goal_date"] != "06/12" {
 		t.Fatalf("unexpected confirm response: %v", confirmResp)
 	}
@@ -393,11 +394,11 @@ func TestThreadGoalStalenessAndConfirmAcrossAllSurfaces(t *testing.T) {
 	// Reload safety + no spurious "new" badge: last_message_id includes confirmMsgID
 	// (so page reloads fetch the trace line), while last_visible_message_id stays
 	// strictly before confirmMsgID and last_message_silent is true.
-	detailAfterConfirm := client.mustJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d", threadID), s1Headers, nil, http.StatusOK)
+	detailAfterConfirm := client.MustJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d", threadID), s1Headers, nil, http.StatusOK)
 	if gotLast := int64(detailAfterConfirm["last_message_id"].(float64)); gotLast != confirmMsgID {
 		t.Fatalf("after confirm GET /threads/{id} last_message_id = %d, want %d", gotLast, confirmMsgID)
 	}
-	listAfterConfirm := client.mustJSON(http.MethodGet, "/api/v3/threads", s1Headers, nil, http.StatusOK)
+	listAfterConfirm := client.MustJSON(http.MethodGet, "/api/v3/threads", s1Headers, nil, http.StatusOK)
 	for _, raw := range listAfterConfirm["items"].([]any) {
 		m := raw.(map[string]any)
 		if int64(m["id"].(float64)) == threadID {
@@ -431,7 +432,7 @@ func TestThreadGoalStalenessAndConfirmAcrossAllSurfaces(t *testing.T) {
 	}
 	assertReadSurfaces("after confirm", false, "06/12", 0)
 	clk.Advance(2 * time.Minute)
-	writeAfterConfirm := client.mustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), s1Headers, map[string]any{
+	writeAfterConfirm := client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), s1Headers, map[string]any{
 		"content": "Fresh right after confirm.",
 	}, http.StatusCreated)
 	if rems, _ := writeAfterConfirm["reminders"].([]any); len(rems) != 0 {
@@ -446,13 +447,13 @@ func TestThreadGoalStalenessAndConfirmAcrossAllSurfaces(t *testing.T) {
 	seedMessages(40)
 	assertReadSurfaces("stale again before identical PUT", true, "06/12", 40)
 
-	closedResp := client.mustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/close", threadID), s1Headers, map[string]any{
+	closedResp := client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/close", threadID), s1Headers, map[string]any{
 		"conclusion": "Checking goal_stale on close response",
 	}, http.StatusOK)
 	if closedResp["goal_stale"] != true {
 		t.Fatalf("POST /close on stale thread returned goal_stale = %v, want true", closedResp["goal_stale"])
 	}
-	reopenedResp := client.mustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/reopen", threadID), s1Headers, map[string]any{
+	reopenedResp := client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/reopen", threadID), s1Headers, map[string]any{
 		"reason": "Checking goal_stale on reopen response",
 	}, http.StatusOK)
 	if reopenedResp["goal_stale"] != true {
@@ -465,7 +466,7 @@ func TestThreadGoalStalenessAndConfirmAcrossAllSurfaces(t *testing.T) {
 	}
 	clk.Advance(10 * time.Minute)
 	bus.reset()
-	sameResp := client.mustJSON(http.MethodPut, fmt.Sprintf("/api/v3/threads/%d/goal", threadID), s1Headers, map[string]any{
+	sameResp := client.MustJSON(http.MethodPut, fmt.Sprintf("/api/v3/threads/%d/goal", threadID), s1Headers, map[string]any{
 		"goal": "Keep one canonical goal staleness rule across every surface",
 	}, http.StatusOK)
 	if sameResp["confirmed"] != true || sameResp["goal_date"] != "10/12" {
@@ -499,7 +500,7 @@ func TestThreadGoalStalenessAndConfirmAcrossAllSurfaces(t *testing.T) {
 	seedMessages(40)
 	assertReadSurfaces("stale after >7d before update", true, "10/12", 40)
 	bus.reset()
-	updResp := client.mustJSON(http.MethodPut, fmt.Sprintf("/api/v3/threads/%d/goal", threadID), s1Headers, map[string]any{
+	updResp := client.MustJSON(http.MethodPut, fmt.Sprintf("/api/v3/threads/%d/goal", threadID), s1Headers, map[string]any{
 		"goal": "Maintain single-source goal freshness and one-click confirmation",
 	}, http.StatusOK)
 	if updResp["confirmed"] != false || updResp["goal_date"] != "14/12" {
@@ -514,24 +515,24 @@ func TestThreadGoalStalenessAndConfirmAcrossAllSurfaces(t *testing.T) {
 	// 7. Operator UI confirm route: succeeds on thread with goal (without bumping
 	//    last_activity_at), returns 409 no_goal on thread without goal.
 	clk.Advance(20 * time.Hour) // 15/12 00:14 UTC (within 24h of step 6 update, new day in both UTC and Paris)
-	opConfirm := client.mustJSON(http.MethodPost, fmt.Sprintf("/api/v3/admin/threads/%d/goal/confirm", threadID), opHeaders, map[string]any{}, http.StatusOK)
+	opConfirm := client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/admin/threads/%d/goal/confirm", threadID), opHeaders, map[string]any{}, http.StatusOK)
 	if opConfirm["confirmed"] != true || opConfirm["goal_date"] != "15/12" {
 		t.Fatalf("unexpected operator confirm response: %v", opConfirm)
 	}
 	assertReadSurfaces("after operator confirm", false, "15/12", 0)
 
-	noGoalTh := client.mustJSON(http.MethodPost, "/api/v3/threads", opHeaders, map[string]any{
+	noGoalTh := client.MustJSON(http.MethodPost, "/api/v3/threads", opHeaders, map[string]any{
 		"subject": "Thread without goal",
 		"participants": []string{
 			"worker@workstation#" + s1["code"].(string),
 		},
 	}, http.StatusCreated)
 	noGoalID := int64(noGoalTh["id"].(float64))
-	st, errBody := client.doJSON(http.MethodPost, fmt.Sprintf("/api/v3/admin/threads/%d/goal/confirm", noGoalID), opHeaders, map[string]any{})
+	st, errBody := client.DoJSON(http.MethodPost, fmt.Sprintf("/api/v3/admin/threads/%d/goal/confirm", noGoalID), opHeaders, map[string]any{})
 	if st != http.StatusConflict || errBody["error"] != "no_goal" {
 		t.Fatalf("operator confirm without goal: status=%d body=%v, want 409 no_goal", st, errBody)
 	}
-	st2, errBody2 := client.doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/goal/confirm", noGoalID), s1Headers, nil)
+	st2, errBody2 := client.DoJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/goal/confirm", noGoalID), s1Headers, nil)
 	if st2 != http.StatusConflict || errBody2["error"] != "no_goal" {
 		t.Fatalf("agent confirm without goal: status=%d body=%v, want 409 no_goal", st2, errBody2)
 	}

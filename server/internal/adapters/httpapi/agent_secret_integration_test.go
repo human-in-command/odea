@@ -9,7 +9,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"odea/server/internal/testmessaging"
 	"strings"
 	"sync"
 	"testing"
@@ -21,6 +20,8 @@ import (
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testmessaging"
 	"odea/server/internal/testui"
 )
 
@@ -75,7 +76,7 @@ func (b *secretSpyEventBus) containsPlaintext(secret string) bool {
 }
 
 func TestAgentToHumanSecretsIntegration(t *testing.T) {
-	pool, _ := startConnectorTestPG(t)
+	pool, _ := testhttp.StartConnectorTestPG(t)
 	spyBus := &secretSpyEventBus{}
 
 	clk := ports.NewFakeClock(time.Now().UTC().Truncate(time.Second))
@@ -130,9 +131,9 @@ func TestAgentToHumanSecretsIntegration(t *testing.T) {
 		RepoProposals:     machRepo,
 		AdminDetails:      machRepo,
 	})
-	sessSvc := newTestSessionService(tx, sessRepo, eph, clk, "test-secrets")
+	sessSvc := testhttp.NewTestSessionService(tx, sessRepo, eph, clk, "test-secrets")
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, spyBus, clk)
-	contentSvc := newTestContentService(tx, contentRepo, nil, clk, secretRing)
+	contentSvc := testhttp.NewTestContentService(tx, contentRepo, nil, clk, secretRing)
 	uiSvc := testui.New(uiRepo, clk, "test-secrets")
 
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))

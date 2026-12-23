@@ -5,10 +5,10 @@ import (
 	"testing"
 
 	contenthttp "odea/server/internal/adapters/httpapi/content"
-
 	"odea/server/internal/adapters/httpapi/httpx"
 	uihttp "odea/server/internal/adapters/httpapi/ui"
 	"odea/server/internal/domain"
+	"odea/server/internal/testhttp"
 )
 
 // The tests of this file prove that the typed For You documents and decks, and
@@ -55,11 +55,11 @@ func TestForYouDeckItemsWire(t *testing.T) {
 		{ID: 2, ThreadID: 11, PreviewAttachmentIDs: []int64{4, 5}, HasText: true},
 	}
 	former := formerDeckInboxItemsToMaps(items)
-	setItemSpaces(former[0], domain.SpaceSet{Keys: []string{"work"}})
-	setItemSpaces(former[1], domain.SpaceSet{AllSpaces: true})
+	testhttp.SetItemSpaces(former[0], domain.SpaceSet{Keys: []string{"work"}})
+	testhttp.SetItemSpaces(former[1], domain.SpaceSet{AllSpaces: true})
 	items[0].SetSpaces(domain.SpaceSet{Keys: []string{"work"}})
 	items[1].SetSpaces(domain.SpaceSet{AllSpaces: true})
-	assertSameJSONValue(t, "decks", former, items)
+	testhttp.AssertSameJSONValue(t, "decks", former, items)
 	if got := items[0].SpaceSet(); len(got.Keys) != 1 || got.Keys[0] != "work" {
 		t.Errorf("spaceSet = %+v", got)
 	}
@@ -77,8 +77,8 @@ func TestLaunchOfferCapabilitiesAndModelsWire(t *testing.T) {
 		t.Fatal(err)
 	}
 	formerModels := []any{"m1", "m2", rawMapToDecoded(formerRawMap(map[string]any{"id": "m3", "z": 1.5, "a": "<x>&", "n": nil}))}
-	assertSameWire(t, "models", formerModels, uihttp.ExtractLaunchOfferModels(domain.ReadCapabilities(stored).Models))
-	assertSameWire(t, "capabilities", rawMapToDecoded(caps), httpx.CanonicalRawMap(caps))
-	assertSameWire(t, "nil capabilities", rawMapToDecoded(nil), httpx.CanonicalRawMap(nil))
-	assertSameWire(t, "no models", []any{}, uihttp.ExtractLaunchOfferModels(nil))
+	testhttp.AssertSameWire(t, "models", formerModels, uihttp.ExtractLaunchOfferModels(domain.ReadCapabilities(stored).Models))
+	testhttp.AssertSameWire(t, "capabilities", rawMapToDecoded(caps), httpx.CanonicalRawMap(caps))
+	testhttp.AssertSameWire(t, "nil capabilities", rawMapToDecoded(nil), httpx.CanonicalRawMap(nil))
+	testhttp.AssertSameWire(t, "no models", []any{}, uihttp.ExtractLaunchOfferModels(nil))
 }

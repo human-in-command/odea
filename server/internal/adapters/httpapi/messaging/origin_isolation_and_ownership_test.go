@@ -1,4 +1,4 @@
-package httpapi
+package messaging_test
 
 import (
 	"bytes"
@@ -11,15 +11,17 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"odea/server/internal/testmessaging"
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/httpapi"
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/adapters/postgres"
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/domain"
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testmessaging"
 	"odea/server/internal/testorchestration"
 	"odea/server/internal/testpg"
 	"odea/server/internal/testui"
@@ -88,7 +90,7 @@ func TestSecurityIsolationAndPermissionsIntegration(t *testing.T) {
 	ctx := context.Background()
 	pool := testpg.NewDatabase(t)
 
-	clk := &mutableTestClock{now: time.Date(2026, 12, 3, 10, 0, 0, 0, time.UTC)}
+	clk := &testhttp.MutableTestClock{Current: time.Date(2026, 12, 3, 10, 0, 0, 0, time.UTC)}
 	txMgr := postgres.NewTxManager(pool)
 	authRepo := postgres.NewAuthRepo(pool)
 	machRepo := postgres.NewMachineRepo(pool)
@@ -97,13 +99,13 @@ func TestSecurityIsolationAndPermissionsIntegration(t *testing.T) {
 	contentRepo := postgres.NewContentRepo(pool)
 	orchRepo := postgres.NewOrchestrationRepo(pool)
 	ephemeral := postgres.NewEphemeralStore(pool, clk)
-	bus := &recordingEventBus{}
-	objects := newMemObjectStore()
+	bus := &testhttp.RecordingEventBus{}
+	objects := testhttp.NewMemObjectStore()
 
 	gwRepo := postgres.NewGatewayRepo(pool)
 	uiRepo := postgres.NewUIRepo(pool)
 	msgSvc := testmessaging.New(txMgr, msgRepo, authRepo, bus, clk)
-	contentSvc := newTestContentService(txMgr, contentRepo, objects, clk, domain.SecretKeyRing{})
+	contentSvc := testhttp.NewTestContentService(txMgr, contentRepo, objects, clk, domain.SecretKeyRing{})
 	orchSvc := testorchestration.New(txMgr, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
 	authSvc := authapp.NewService(txMgr, authapp.Stores{
@@ -143,11 +145,11 @@ func TestSecurityIsolationAndPermissionsIntegration(t *testing.T) {
 		RepoProposals:     machRepo,
 		AdminDetails:      machRepo,
 	})
-	sessSvc := newTestSessionService(txMgr, sessRepo, ephemeral, clk, "test-o3")
+	sessSvc := testhttp.NewTestSessionService(txMgr, sessRepo, ephemeral, clk, "test-o3")
 	uiSvc := testui.New(uiRepo, clk, "test-o3")
 
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	router := NewRouter(Dependencies{
+	router := httpapi.NewRouter(httpapi.Dependencies{
 		Version:       "test-o3",
 		Clock:         clk,
 		Logger:        logger,

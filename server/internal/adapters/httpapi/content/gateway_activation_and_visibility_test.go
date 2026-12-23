@@ -1,4 +1,4 @@
-package httpapi_test
+package content_test
 
 import (
 	"bytes"
@@ -10,7 +10,6 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
-	"odea/server/internal/testmessaging"
 	"strings"
 	"testing"
 	"time"
@@ -23,16 +22,18 @@ import (
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testmessaging"
 	"odea/server/internal/testorchestration"
 	"odea/server/internal/testui"
 )
 
 func TestWave1Lot2CGatewayIsolationIntegration(t *testing.T) {
-	pool := startParityPG(t)
+	pool := testhttp.StartParityPG(t)
 	now := time.Now().UTC().Truncate(time.Second)
 	clk := ports.NewFakeClock(now)
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	bus := &o2SpyEventBus{}
+	bus := &testhttp.O2SpyEventBus{}
 
 	txMgr := postgres.NewTxManager(pool)
 	authRepo := postgres.NewAuthRepo(pool)
@@ -88,12 +89,12 @@ func TestWave1Lot2CGatewayIsolationIntegration(t *testing.T) {
 		RepoProposals:     machineRepo,
 		AdminDetails:      machineRepo,
 	})
-	sessionSvc := newTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
+	sessionSvc := testhttp.NewTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
 	messagingSvc := testmessaging.New(txMgr, messagingRepo, authRepo, bus, clk)
-	contentSvc := newTestContentService(txMgr, contentRepo, objStore, clk, secretKeys)
+	contentSvc := testhttp.NewTestContentService(txMgr, contentRepo, objStore, clk, secretKeys)
 	orchSvc := testorchestration.New(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, bus, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
-	projectsSvc := newTestProjectsService(txMgr, projectsRepo, clk)
+	projectsSvc := testhttp.NewTestProjectsService(txMgr, projectsRepo, clk)
 	uiSvc := testui.New(uiRepo, clk, "test")
 
 	router := httpapi.NewRouter(httpapi.Dependencies{

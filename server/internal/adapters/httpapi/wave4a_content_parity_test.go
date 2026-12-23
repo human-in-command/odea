@@ -9,12 +9,9 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"odea/server/internal/testmessaging"
 	"strconv"
 	"strings"
 	"testing"
-
-	contentapp "odea/server/internal/app/content"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -23,10 +20,13 @@ import (
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/adapters/s3"
 	authapp "odea/server/internal/app/auth"
+	contentapp "odea/server/internal/app/content"
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testmessaging"
 	"odea/server/internal/testorchestration"
 	"odea/server/internal/testui"
 )
@@ -50,7 +50,7 @@ type wave4aEnv struct {
 
 func newWave4aEnv(t *testing.T) *wave4aEnv {
 	t.Helper()
-	pool := startParityPG(t)
+	pool := testhttp.StartParityPG(t)
 	ctx := context.Background()
 	now := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
 	clk := ports.NewFakeClock(now)
@@ -108,12 +108,12 @@ func newWave4aEnv(t *testing.T) *wave4aEnv {
 		RepoProposals:     machineRepo,
 		AdminDetails:      machineRepo,
 	})
-	sessionSvc := newTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
+	sessionSvc := testhttp.NewTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
 	messagingSvc := testmessaging.New(txMgr, messagingRepo, authRepo, nil, clk)
-	contentSvc := newTestContentService(txMgr, contentRepo, objStore, clk, secretKeys)
+	contentSvc := testhttp.NewTestContentService(txMgr, contentRepo, objStore, clk, secretKeys)
 	orchSvc := testorchestration.New(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, nil, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
-	projectsSvc := newTestProjectsService(txMgr, projectsRepo, clk)
+	projectsSvc := testhttp.NewTestProjectsService(txMgr, projectsRepo, clk)
 	uiSvc := testui.New(uiRepo, clk, "test")
 	router := httpapi.NewRouter(httpapi.Dependencies{
 		Ephemeral: ephemeral,

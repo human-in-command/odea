@@ -2,14 +2,14 @@ package httpapi
 
 import (
 	"testing"
-
-	contenthttp "odea/server/internal/adapters/httpapi/content"
 	"time"
 
+	contenthttp "odea/server/internal/adapters/httpapi/content"
 	"odea/server/internal/adapters/httpapi/httpx"
 	uihttp "odea/server/internal/adapters/httpapi/ui"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/testhttp"
 )
 
 // The tests in this file prove that the typed session view helpers and
@@ -20,12 +20,12 @@ import (
 func TestSessionAnswerJSONWire(t *testing.T) {
 	t.Parallel()
 	ts := time.Date(2026, 12, 19, 14, 0, 0, 0, time.UTC)
-	assertSameWire(t, "will answer", nil, httpx.SessionAnswerJSON(domain.SessionAnswer{State: "listening"}))
-	assertSameWire(t, "suspended",
+	testhttp.AssertSameWire(t, "will answer", nil, httpx.SessionAnswerJSON(domain.SessionAnswer{State: "listening"}))
+	testhttp.AssertSameWire(t, "suspended",
 		map[string]any{"reason": "subscription_suspended", "until": nil},
 		httpx.SessionAnswerJSON(domain.SessionAnswer{State: domain.SessionStateWillNotAnswer, Reason: domain.AnswerReasonSubscriptionSuspended}),
 	)
-	assertSameWire(t, "paused until",
+	testhttp.AssertSameWire(t, "paused until",
 		map[string]any{"reason": "subscription_paused", "until": ts.UTC().Format(time.RFC3339Nano)},
 		httpx.SessionAnswerJSON(domain.SessionAnswer{State: domain.SessionStateWillNotAnswer, Reason: domain.AnswerReasonSubscriptionPaused, Until: &ts}),
 	)
@@ -39,7 +39,7 @@ func TestSessionActivityViewWire(t *testing.T) {
 	caps := []byte(`{"present":{"odea/session.activity.read":{"reliability":"observed"}}}`)
 
 	actNil, busyNil := httpx.BuildSessionActivityView(now, nil, nil, caps)
-	assertSameWire(t, "nil presence", nil, actNil)
+	testhttp.AssertSameWire(t, "nil presence", nil, actNil)
 	if busyNil {
 		t.Fatal("expected not busy for nil presence")
 	}
@@ -63,7 +63,7 @@ func TestSessionActivityViewWire(t *testing.T) {
 		"stale":       false,
 		"reliability": "observed",
 	}
-	assertSameWire(t, "active presence", former, act)
+	testhttp.AssertSameWire(t, "active presence", former, act)
 
 	staleAt := now.Add(-20 * time.Minute)
 	presStale := &ports.SessionPresence{
@@ -81,7 +81,7 @@ func TestSessionActivityViewWire(t *testing.T) {
 		"stale":       true,
 		"reliability": nil,
 	}
-	assertSameWire(t, "stale presence", formerStale, actStale)
+	testhttp.AssertSameWire(t, "stale presence", formerStale, actStale)
 }
 
 func TestBuildLaunchOfferAccountsWire(t *testing.T) {
@@ -99,7 +99,7 @@ func TestBuildLaunchOfferAccountsWire(t *testing.T) {
 		{"tool_account_id": int64(10), "provider": "anthropic", "label": "work <A> & B", "is_default": true, "models": []string{"claude-4"}},
 		{"tool_account_id": int64(11), "provider": "openai", "label": "personal", "is_default": false, "models": []string{}},
 	}
-	assertSameWire(t, "launch offer accounts", former, uihttp.BuildLaunchOfferAccounts(inst))
+	testhttp.AssertSameWire(t, "launch offer accounts", former, uihttp.BuildLaunchOfferAccounts(inst))
 }
 
 func TestGuestGatewayAccessWire(t *testing.T) {
@@ -126,7 +126,7 @@ func TestGuestGatewayAccessWire(t *testing.T) {
 			map[string]any{"by": "Bob & Co", "expires_on": "2026-12-31 <midnight>", "in": nil, "step": "revoked", "up_to": nil}},
 	}
 	for _, tc := range cases {
-		assertSameWire(t, tc.name, tc.want, contenthttp.GuestGatewayAccess(tc.event, []byte(tc.raw)))
+		testhttp.AssertSameWire(t, tc.name, tc.want, contenthttp.GuestGatewayAccess(tc.event, []byte(tc.raw)))
 	}
 }
 

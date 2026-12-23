@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"odea/server/internal/testmessaging"
 	"strings"
 	"testing"
 	"time"
@@ -19,11 +18,13 @@ import (
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testmessaging"
 	"odea/server/internal/testorchestration"
 )
 
 func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testing.T) {
-	pool, bus := startConnectorTestPG(t)
+	pool, bus := testhttp.StartConnectorTestPG(t)
 	ctx := context.Background()
 
 	clk := ports.NewFakeClock(time.Date(2026, 12, 7, 14, 0, 0, 0, time.UTC))
@@ -72,7 +73,7 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 		RepoProposals:     machRepo,
 		AdminDetails:      machRepo,
 	})
-	sessSvc := newTestSessionService(tx, sessRepo, eph, clk, "test-conduct")
+	sessSvc := testhttp.NewTestSessionService(tx, sessRepo, eph, clk, "test-conduct")
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
@@ -96,7 +97,7 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 		srv.CloseClientConnections()
 		srv.Close()
 	})
-	client := &testClient{t: t, baseURL: srv.URL, http: &http.Client{Timeout: 15 * time.Second}}
+	client := &testhttp.TestClient{T: t, BaseURL: srv.URL, HTTP: &http.Client{Timeout: 15 * time.Second}}
 
 	setupReq, _ := http.NewRequest(http.MethodPost, srv.URL+"/api/v3/ui/setup", bytes.NewReader([]byte(`{
 		"login": "owner", "email": "owner@example.test", "display_name": "Owner",
@@ -104,7 +105,7 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 	}`)))
 	setupReq.Header.Set("Content-Type", "application/json")
 	setupReq.Header.Set("X-Odea-Interface", "1")
-	setupResp, err := client.http.Do(setupReq)
+	setupResp, err := client.HTTP.Do(setupReq)
 	if err != nil {
 		t.Fatalf("setup request: %v", err)
 	}
@@ -117,29 +118,29 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 	}
 	opHeaders := map[string]string{"Cookie": opCookie, "X-Odea-Interface": "1"}
 
-	enr := client.mustJSON(http.MethodPost, "/api/v3/enroll", nil, map[string]any{
+	enr := client.MustJSON(http.MethodPost, "/api/v3/enroll", nil, map[string]any{
 		"machine": "workstation", "account": "owner", "kind": "machine",
 	}, http.StatusCreated)
-	client.mustJSON(http.MethodPost, "/api/v3/admin/enrollments/"+enr["user_code"].(string)+"/approve", opHeaders, map[string]any{}, http.StatusOK)
-	tok := client.mustJSON(http.MethodPost, "/api/v3/enroll/token", nil, map[string]any{
+	client.MustJSON(http.MethodPost, "/api/v3/admin/enrollments/"+enr["user_code"].(string)+"/approve", opHeaders, map[string]any{}, http.StatusOK)
+	tok := client.MustJSON(http.MethodPost, "/api/v3/enroll/token", nil, map[string]any{
 		"device_code": enr["device_code"].(string),
 	}, http.StatusOK)
 	machHeaders := map[string]string{"X-Odea-Token": tok["token"].(string)}
 
-	s1 := client.mustJSON(http.MethodPost, "/api/v3/sessions", machHeaders, map[string]any{
+	s1 := client.MustJSON(http.MethodPost, "/api/v3/sessions", machHeaders, map[string]any{
 		"name": "worker", "agent_type": "claude-code", "repo": "demo", "role": "builder",
 	}, http.StatusOK)
-	s2 := client.mustJSON(http.MethodPost, "/api/v3/sessions", machHeaders, map[string]any{
+	s2 := client.MustJSON(http.MethodPost, "/api/v3/sessions", machHeaders, map[string]any{
 		"name": "reviewer", "agent_type": "claude-code", "repo": "demo", "role": "reviewer",
 	}, http.StatusOK)
-	sPolling := client.mustJSON(http.MethodPost, "/api/v3/sessions", machHeaders, map[string]any{
+	sPolling := client.MustJSON(http.MethodPost, "/api/v3/sessions", machHeaders, map[string]any{
 		"name": "polling-agent", "agent_type": "claude-code", "repo": "demo", "wake_mode": "poll",
 	}, http.StatusOK)
 	s1Headers := map[string]string{"X-Odea-Token": tok["token"].(string), "X-Odea-Session": s1["code"].(string)}
 	s2Headers := map[string]string{"X-Odea-Token": tok["token"].(string), "X-Odea-Session": s2["code"].(string)}
 
 	// Operator opens thread with worker, reviewer, and polling-agent (human owner is creator).
-	th := client.mustJSON(http.MethodPost, "/api/v3/threads", opHeaders, map[string]any{
+	th := client.MustJSON(http.MethodPost, "/api/v3/threads", opHeaders, map[string]any{
 		"subject": "Conduct and pre-flight verification",
 		"goal":    "Verify conduct reminders, pre-flights, reactions, and reachability",
 		"participants": []string{
@@ -153,7 +154,7 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 	t.Run("long_reminder, burst_reminder, journal_reminder and 422 journal_refused", func(t *testing.T) {
 		// 1st message: too long without summary -> too_long reminder.
 		longContent := strings.Repeat("Detailed technical context sentence. ", 50)
-		resp1 := client.mustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), s1Headers, map[string]any{
+		resp1 := client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), s1Headers, map[string]any{
 			"content": longContent,
 		}, http.StatusCreated)
 		rems1, ok := resp1["reminders"].([]any)
@@ -183,7 +184,7 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 
 		// 2nd message 10s later (with summary, so no too_long) -> burst reminder.
 		clk.Advance(10 * time.Second)
-		resp2 := client.mustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), s1Headers, map[string]any{
+		resp2 := client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), s1Headers, map[string]any{
 			"content": "Second consecutive message right away.",
 			"summary": "Follow-up",
 		}, http.StatusCreated)
@@ -194,7 +195,7 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 
 		// 3rd consecutive message 90s later (outside burst window) -> journal reminder.
 		clk.Advance(90 * time.Second)
-		resp3 := client.mustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), s1Headers, map[string]any{
+		resp3 := client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), s1Headers, map[string]any{
 			"content": "Third consecutive message without waiting.",
 		}, http.StatusCreated)
 		rems3 := resp3["reminders"].([]any)
@@ -209,7 +210,7 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 		t.Cleanup(func() { msgSvc.SetConductConfig(domain.DefaultConductConfig()) })
 
 		clk.Advance(90 * time.Second)
-		status4, body4 := client.doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), s1Headers, map[string]any{
+		status4, body4 := client.DoJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), s1Headers, map[string]any{
 			"content": "Fourth consecutive message should be refused.",
 		})
 		if status4 != http.StatusUnprocessableEntity || body4["error"] != string(domain.CodeJournalRefused) {
@@ -218,13 +219,13 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 
 		// Reviewer catches up and replies -> resets run; after 15 days with < 40 messages,
 		// goal_stale must NOT trigger yet (requires >= 3 days AND >= 40 non-system messages).
-		client.mustJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages?after=0", threadID), s2Headers, nil, http.StatusOK)
-		client.mustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), s2Headers, map[string]any{
+		client.MustJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages?after=0", threadID), s2Headers, nil, http.StatusOK)
+		client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), s2Headers, map[string]any{
 			"content": "Acknowledged, taking a look.",
 		}, http.StatusCreated)
-		client.mustJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages?after=0", threadID), s1Headers, nil, http.StatusOK)
+		client.MustJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages?after=0", threadID), s1Headers, nil, http.StatusOK)
 		clk.Advance(15 * 24 * time.Hour)
-		respQuiet := client.mustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), s1Headers, map[string]any{
+		respQuiet := client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), s1Headers, map[string]any{
 			"content": "Checking in after two weeks on a quiet thread.",
 		}, http.StatusCreated)
 		if remsQuiet, ok := respQuiet["reminders"].([]any); ok && len(remsQuiet) > 0 {
@@ -248,9 +249,9 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 				t.Fatalf("seed message %d: %v", i, err)
 			}
 		}
-		client.mustJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages?after=0", threadID), s1Headers, nil, http.StatusOK)
+		client.MustJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages?after=0", threadID), s1Headers, nil, http.StatusOK)
 		clk.Advance(2 * time.Minute)
-		respStale := client.mustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), s1Headers, map[string]any{
+		respStale := client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), s1Headers, map[string]any{
 			"content": "Checking in after two weeks and 40+ messages.",
 		}, http.StatusCreated)
 		remsStale := respStale["reminders"].([]any)
@@ -261,7 +262,7 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 
 	t.Run("human question pre-flights enforce confirm and additional/replaces", func(t *testing.T) {
 		// Missing confirm: true -> 409 self_contained_confirmation_required.
-		st, body := client.doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), s1Headers, map[string]any{
+		st, body := client.DoJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), s1Headers, map[string]any{
 			"content": "We need to choose the deployment rollout window for the database upgrade, impacting 5 minutes of downtime.",
 			"request": map[string]any{
 				"question": true,
@@ -273,7 +274,7 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 		}
 
 		// With confirm: true -> succeeds (201).
-		q1 := client.mustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), s1Headers, map[string]any{
+		q1 := client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), s1Headers, map[string]any{
 			"content": "We need to choose the deployment rollout window for the database upgrade, impacting 5 minutes of downtime.",
 			"request": map[string]any{
 				"question":    true,
@@ -285,7 +286,7 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 		q1ID := int64(q1["message"].(map[string]any)["id"].(float64))
 
 		// Second question without additional or replaces -> 409 question_already_open.
-		st2, body2 := client.doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), s1Headers, map[string]any{
+		st2, body2 := client.DoJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), s1Headers, map[string]any{
 			"content": "Another independent question about log retention policy for compliance auditing across regions.",
 			"request": map[string]any{
 				"question": true,
@@ -298,7 +299,7 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 		}
 
 		// With additional: true -> succeeds.
-		client.mustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), s1Headers, map[string]any{
+		client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), s1Headers, map[string]any{
 			"content": "Another independent question about log retention policy for compliance auditing across regions.",
 			"request": map[string]any{
 				"question":   true,
@@ -309,7 +310,7 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 		}, http.StatusCreated)
 
 		// With replaces: [q1ID] -> succeeds and withdraws q1.
-		client.mustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), s1Headers, map[string]any{
+		client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), s1Headers, map[string]any{
 			"content": "Updated rollout window question including Sunday maintenance option for minimal user impact.",
 			"request": map[string]any{
 				"question": true,
@@ -321,12 +322,12 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 	})
 
 	t.Run("reaction breadcrumb includes no-reply footer and excerpt", func(t *testing.T) {
-		msgResp := client.mustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), s1Headers, map[string]any{
+		msgResp := client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), s1Headers, map[string]any{
 			"content": "**Deployment** completed cleanly on staging.",
 		}, http.StatusCreated)
 		msgID := int64(msgResp["message"].(map[string]any)["id"].(float64))
 
-		client.mustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages/%d/reactions", threadID, msgID), opHeaders, map[string]any{
+		client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages/%d/reactions", threadID, msgID), opHeaders, map[string]any{
 			"emoji": "👍",
 		}, http.StatusOK)
 
@@ -351,14 +352,14 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 
 		// Agent-only thread (opened by worker, inviting reviewer): no human
 		// participant, so a long message without a summary gets no too_long.
-		agentThread := client.mustJSON(http.MethodPost, "/api/v3/threads", s1Headers, map[string]any{
+		agentThread := client.MustJSON(http.MethodPost, "/api/v3/threads", s1Headers, map[string]any{
 			"subject": "Agent-only long message",
 			"goal":    "Verify too_long is scoped to threads with a human participant",
 			"participants": []string{
 				"reviewer@workstation#" + s2["code"].(string),
 			},
 		}, http.StatusCreated)
-		respAgent := client.mustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", int64(agentThread["id"].(float64))), s1Headers, map[string]any{
+		respAgent := client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", int64(agentThread["id"].(float64))), s1Headers, map[string]any{
 			"content": longContent,
 		}, http.StatusCreated)
 		for _, raw := range respAgent["reminders"].([]any) {
@@ -369,14 +370,14 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 
 		// Human thread (opened by the operator, who stays a participant): the
 		// same long message without a summary still triggers too_long.
-		humanThread := client.mustJSON(http.MethodPost, "/api/v3/threads", opHeaders, map[string]any{
+		humanThread := client.MustJSON(http.MethodPost, "/api/v3/threads", opHeaders, map[string]any{
 			"subject": "Human long message",
 			"goal":    "Verify too_long still fires with a human participant",
 			"participants": []string{
 				"worker@workstation#" + s1["code"].(string),
 			},
 		}, http.StatusCreated)
-		respHuman := client.mustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", int64(humanThread["id"].(float64))), s1Headers, map[string]any{
+		respHuman := client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", int64(humanThread["id"].(float64))), s1Headers, map[string]any{
 			"content": longContent,
 		}, http.StatusCreated)
 		remsH, ok := respHuman["reminders"].([]any)
@@ -386,7 +387,7 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 	})
 
 	t.Run("agent news reach an open session once, after its conduct reminder", func(t *testing.T) {
-		th := client.mustJSON(http.MethodPost, "/api/v3/threads", opHeaders, map[string]any{
+		th := client.MustJSON(http.MethodPost, "/api/v3/threads", opHeaders, map[string]any{
 			"subject":      "News delivery",
 			"goal":         "Verify that announcements reach each session once",
 			"participants": []string{"worker@workstation#" + s1["code"].(string)},
@@ -394,7 +395,7 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 		post := func(headers map[string]string, content string) []string {
 			t.Helper()
 			clk.Advance(time.Hour)
-			resp := client.mustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", int64(th["id"].(float64))), headers,
+			resp := client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", int64(th["id"].(float64))), headers,
 				map[string]any{"content": content}, http.StatusCreated)
 			var rules []string
 			for _, raw := range resp["reminders"].([]any) {
@@ -418,7 +419,7 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 		}
 		welcome := func() string {
 			t.Helper()
-			sheet := client.mustJSON(http.MethodGet, fmt.Sprintf("/api/v3/sessions/%d/welcome?access=command", int64(s1["session_id"].(float64))), s1Headers, nil, http.StatusOK)
+			sheet := client.MustJSON(http.MethodGet, fmt.Sprintf("/api/v3/sessions/%d/welcome?access=command", int64(s1["session_id"].(float64))), s1Headers, nil, http.StatusOK)
 			return sheet["text"].(string)
 		}
 		all := len(domain.AgentNewsCatalog())
@@ -432,7 +433,7 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 		if n := countNews(post(opHeaders, "The human writes.")); n != 0 {
 			t.Fatalf("a human received %d announcement(s)", n)
 		}
-		client.mustJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages?after=0", int64(th["id"].(float64))), s1Headers, nil, http.StatusOK)
+		client.MustJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages?after=0", int64(th["id"].(float64))), s1Headers, nil, http.StatusOK)
 		rules := post(s1Headers, strings.Repeat("Detailed technical context sentence. ", 50))
 		if countNews(rules) != all || len(rules) != all+1 || rules[0] != string(domain.ConductRuleTooLong) {
 			t.Fatalf("want too_long then %d announcement(s), got %v", all, rules)

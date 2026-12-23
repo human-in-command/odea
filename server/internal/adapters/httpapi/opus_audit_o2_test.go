@@ -12,8 +12,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"odea/server/internal/testmessaging"
-	"sync"
 	"testing"
 	"time"
 
@@ -24,43 +22,11 @@ import (
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testmessaging"
 	"odea/server/internal/testorchestration"
 	"odea/server/internal/testui"
 )
-
-type o2SpyEventBus struct {
-	mu     sync.Mutex
-	events []ports.Event
-}
-
-func (b *o2SpyEventBus) Publish(_ context.Context, channel string, ev ports.Event) error {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	ev.Channel = channel
-	b.events = append(b.events, ev)
-	return nil
-}
-
-func (b *o2SpyEventBus) Subscribe(_ context.Context, _ ...string) (ports.Subscription, error) {
-	return nil, nil
-}
-
-func (b *o2SpyEventBus) Reset() {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	b.events = nil
-}
-
-func (b *o2SpyEventBus) HasChannelEvent(channel, evType string) bool {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	for _, ev := range b.events {
-		if ev.Channel == channel && ev.Type == evType {
-			return true
-		}
-	}
-	return false
-}
 
 // buildOversizedPNGHeader constructs a minimal valid PNG header (signature + IHDR)
 // declaring width x height without allocating pixel data, so DecodeConfig sees the
@@ -103,10 +69,10 @@ func TestDefaultDeckChoicesCanonicalKeys(t *testing.T) {
 }
 
 func TestOpusAuditO2Integration(t *testing.T) {
-	pool := startParityPG(t)
+	pool := testhttp.StartParityPG(t)
 	clk := ports.NewFakeClock(time.Date(2026, 12, 3, 10, 0, 0, 0, time.UTC))
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	bus := &o2SpyEventBus{}
+	bus := &testhttp.O2SpyEventBus{}
 
 	txMgr := postgres.NewTxManager(pool)
 	authRepo := postgres.NewAuthRepo(pool)
@@ -162,12 +128,12 @@ func TestOpusAuditO2Integration(t *testing.T) {
 		RepoProposals:     machineRepo,
 		AdminDetails:      machineRepo,
 	})
-	sessionSvc := newTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
+	sessionSvc := testhttp.NewTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
 	messagingSvc := testmessaging.New(txMgr, messagingRepo, authRepo, bus, clk)
-	contentSvc := newTestContentService(txMgr, contentRepo, objStore, clk, secretKeys)
+	contentSvc := testhttp.NewTestContentService(txMgr, contentRepo, objStore, clk, secretKeys)
 	orchSvc := testorchestration.New(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, bus, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
-	projectsSvc := newTestProjectsService(txMgr, projectsRepo, clk)
+	projectsSvc := testhttp.NewTestProjectsService(txMgr, projectsRepo, clk)
 	uiSvc := testui.New(uiRepo, clk, "test")
 
 	router := httpapi.NewRouter(httpapi.Dependencies{
@@ -520,7 +486,7 @@ func TestOpusAuditO2Integration(t *testing.T) {
 
 		// 2. Attachment upload.
 		bus.Reset()
-		pngBytes, _ := base64.StdEncoding.DecodeString(samplePNGBase64)
+		pngBytes, _ := base64.StdEncoding.DecodeString(testhttp.SamplePNGBase64)
 		req, err := http.NewRequest(http.MethodPost, fmt.Sprintf("%s/api/v3/threads/%d/attachments?name=note.png", srv.URL, threadID), bytes.NewReader(pngBytes))
 		if err != nil {
 			t.Fatalf("new upload req: %v", err)
@@ -605,7 +571,7 @@ func TestOpusAuditO2Integration(t *testing.T) {
 
 	t.Run("extensionless PNG upload sniffs MIME type and thumbnail pixel cap rejects oversized image", func(t *testing.T) {
 		// 1. Extensionless PNG uploaded with application/octet-stream -> sniffed as image/png.
-		pngBytes, _ := base64.StdEncoding.DecodeString(samplePNGBase64)
+		pngBytes, _ := base64.StdEncoding.DecodeString(testhttp.SamplePNGBase64)
 		req, err := http.NewRequest(http.MethodPost, fmt.Sprintf("%s/api/v3/threads/%d/attachments?name=capture", srv.URL, threadID), bytes.NewReader(pngBytes))
 		if err != nil {
 			t.Fatalf("new sniff upload req: %v", err)

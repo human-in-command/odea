@@ -8,8 +8,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"odea/server/internal/testmessaging"
-	"odea/server/internal/testui"
 	"strings"
 	"testing"
 	"time"
@@ -18,7 +16,10 @@ import (
 	"odea/server/internal/adapters/postgres"
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testmessaging"
 	"odea/server/internal/testorchestration"
+	"odea/server/internal/testui"
 )
 
 // TestWindowsRepoPathCaseInsensitiveLaunchPG17: an approval recorded under the
@@ -26,10 +27,10 @@ import (
 // cover a repository the connector declares as `C:/Users/…`: the launch passes
 // the approval check and the Machines view shows one checked row.
 func TestWindowsRepoPathCaseInsensitiveLaunchPG17(t *testing.T) {
-	pool, bus := startConnectorTestPG(t)
+	pool, bus := testhttp.StartConnectorTestPG(t)
 	ctx := context.Background()
 
-	clk := &mutableClock{now: time.Date(2026, 12, 7, 14, 0, 0, 0, time.UTC)}
+	clk := &testhttp.MutableClock{Current: time.Date(2026, 12, 7, 14, 0, 0, 0, time.UTC)}
 	tx := postgres.NewTxManager(pool)
 	authRepo := postgres.NewAuthRepo(pool)
 	machRepo := postgres.NewMachineRepo(pool)
@@ -76,7 +77,7 @@ func TestWindowsRepoPathCaseInsensitiveLaunchPG17(t *testing.T) {
 		RepoProposals:     machRepo,
 		AdminDetails:      machRepo,
 	})
-	sessSvc := newTestSessionService(tx, sessRepo, eph, clk, "test-winpath")
+	sessSvc := testhttp.NewTestSessionService(tx, sessRepo, eph, clk, "test-winpath")
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
@@ -106,7 +107,7 @@ func TestWindowsRepoPathCaseInsensitiveLaunchPG17(t *testing.T) {
 	})
 
 	// 1. Setup owner user and enroll machine.
-	setupResp, setupBody := rtJSON(t, srv, http.MethodPost, "/api/v3/ui/setup", map[string]any{
+	setupResp, setupBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/ui/setup", map[string]any{
 		"login":             "owner",
 		"email":             "owner@example.test",
 		"display_name":      "Owner",
@@ -132,7 +133,7 @@ func TestWindowsRepoPathCaseInsensitiveLaunchPG17(t *testing.T) {
 		t.Fatalf("lookup owner user id: %v", err)
 	}
 
-	enrResp, enrBody := rtJSON(t, srv, http.MethodPost, "/api/v3/enroll", map[string]any{
+	enrResp, enrBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/enroll", map[string]any{
 		"machine": "demo",
 		"account": "owner",
 		"kind":    "machine",
@@ -145,11 +146,11 @@ func TestWindowsRepoPathCaseInsensitiveLaunchPG17(t *testing.T) {
 		DeviceCode string `json:"device_code"`
 	}
 	_ = json.Unmarshal(enrBody, &enrOut)
-	appResp, appBody := rtJSON(t, srv, http.MethodPost, "/api/v3/admin/enrollments/"+enrOut.UserCode+"/approve", map[string]any{}, opHeaders)
+	appResp, appBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/admin/enrollments/"+enrOut.UserCode+"/approve", map[string]any{}, opHeaders)
 	if appResp.StatusCode != http.StatusOK {
 		t.Fatalf("approve status=%d body=%s", appResp.StatusCode, string(appBody))
 	}
-	_, tokBody := rtJSON(t, srv, http.MethodPost, "/api/v3/enroll/token", map[string]any{
+	_, tokBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/enroll/token", map[string]any{
 		"device_code": enrOut.DeviceCode,
 	}, nil)
 	var tokOut struct {
@@ -164,7 +165,7 @@ func TestWindowsRepoPathCaseInsensitiveLaunchPG17(t *testing.T) {
 	}
 
 	// Declare an agent session on demo.
-	declResp, declBody := rtJSON(t, srv, http.MethodPost, "/api/v3/sessions", map[string]any{
+	declResp, declBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions", map[string]any{
 		"agent_type":  "claude-code",
 		"name":        "dev-agent",
 		"repo":        "demo",
@@ -183,7 +184,7 @@ func TestWindowsRepoPathCaseInsensitiveLaunchPG17(t *testing.T) {
 		"X-Odea-Session": fmt.Sprintf("%d", declOut.SessionID),
 	}
 
-	resp, raw := rtJSON(t, srv, http.MethodPut, "/api/v3/connector/installations", map[string]any{
+	resp, raw := testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/connector/installations", map[string]any{
 		"installations": []map[string]any{{
 			"tool":        "claude-code",
 			"provider":    "anthropic",
@@ -199,7 +200,7 @@ func TestWindowsRepoPathCaseInsensitiveLaunchPG17(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("put installations status=%d body=%s", resp.StatusCode, string(raw))
 	}
-	resp, raw = rtJSON(t, srv, http.MethodPut, "/api/v3/connector/choices", map[string]any{
+	resp, raw = testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/connector/choices", map[string]any{
 		"tools": map[string]string{"claude-code": "confirmed"},
 	}, machHeaders)
 	if resp.StatusCode != http.StatusOK {
@@ -207,13 +208,13 @@ func TestWindowsRepoPathCaseInsensitiveLaunchPG17(t *testing.T) {
 	}
 
 	launch := map[string]any{"machine": "demo", "tool": "claude-code", "repository": "demo-control", "role": "Agent Worker", "because": "test"}
-	resp, raw = rtJSON(t, srv, http.MethodPost, "/api/v3/sessions/launch", launch, agentHeaders)
+	resp, raw = testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions/launch", launch, agentHeaders)
 	if resp.StatusCode != http.StatusForbidden || !strings.Contains(string(raw), "repository_not_approved") {
 		t.Fatalf("before approval status=%d body=%s, want 403 repository_not_approved", resp.StatusCode, string(raw))
 	}
 
 	// Approve from the interface with another spelling than the declaration.
-	resp, raw = rtJSON(t, srv, http.MethodPost, "/api/v3/ui/machines/choices", map[string]any{
+	resp, raw = testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/ui/machines/choices", map[string]any{
 		"machine_id": machineID, "kind": "repository", "key": `c:\users\dev\demo-control`, "state": "confirmed",
 	}, opHeaders)
 	if resp.StatusCode != http.StatusOK {
@@ -227,12 +228,12 @@ func TestWindowsRepoPathCaseInsensitiveLaunchPG17(t *testing.T) {
 		t.Fatalf("stored key = %q, want the canonical key", stored)
 	}
 
-	resp, raw = rtJSON(t, srv, http.MethodPost, "/api/v3/sessions/launch", launch, agentHeaders)
+	resp, raw = testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions/launch", launch, agentHeaders)
 	if strings.Contains(string(raw), "repository_not_approved") || resp.StatusCode == http.StatusForbidden {
 		t.Fatalf("after approval status=%d body=%s, want the approval check to pass", resp.StatusCode, string(raw))
 	}
 
-	resp, raw = rtJSON(t, srv, http.MethodGet, "/api/v3/machines", nil, opHeaders)
+	resp, raw = testhttp.RtJSON(t, srv, http.MethodGet, "/api/v3/machines", nil, opHeaders)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("machines status=%d body=%s", resp.StatusCode, string(raw))
 	}

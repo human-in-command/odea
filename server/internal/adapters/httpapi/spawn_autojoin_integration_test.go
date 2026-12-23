@@ -1,7 +1,6 @@
 package httpapi_test
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -9,9 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"odea/server/internal/testmessaging"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -21,63 +18,16 @@ import (
 	machinesapp "odea/server/internal/app/machines"
 	workerapp "odea/server/internal/app/worker"
 	"odea/server/internal/ports"
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testmessaging"
 	"odea/server/internal/testorchestration"
 	"odea/server/internal/testworker"
 )
 
-func rtJSON(t *testing.T, srv *httptest.Server, method, path string, body any, headers map[string]string) (*http.Response, []byte) {
-	t.Helper()
-	var reader io.Reader
-	if body != nil {
-		raw, err := json.Marshal(body)
-		if err != nil {
-			t.Fatalf("marshal request body: %v", err)
-		}
-		reader = bytes.NewReader(raw)
-	}
-	req, err := http.NewRequest(method, srv.URL+path, reader)
-	if err != nil {
-		t.Fatalf("new request %s %s: %v", method, path, err)
-	}
-	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
-	}
-	for k, v := range headers {
-		req.Header.Set(k, v)
-	}
-	resp, err := srv.Client().Do(req)
-	if err != nil {
-		t.Fatalf("do %s %s: %v", method, path, err)
-	}
-	defer resp.Body.Close()
-	rawResp, err := io.ReadAll(resp.Body)
-	if err != nil {
-		t.Fatalf("read response %s %s: %v", method, path, err)
-	}
-	return resp, rawResp
-}
-
-type mutableClock struct {
-	mu  sync.Mutex
-	now time.Time
-}
-
-func (c *mutableClock) Now() time.Time {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.now
-}
-
-func (c *mutableClock) Advance(d time.Duration) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.now = c.now.Add(d)
-}
-
 func TestSpawnAutoJoinBriefDeliveryAndSilentLaunchIntegration(t *testing.T) {
-	pool, bus := startConnectorTestPG(t)
+	pool, bus := testhttp.StartConnectorTestPG(t)
 
-	clk := &mutableClock{now: time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)}
+	clk := &testhttp.MutableClock{Current: time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)}
 	tx := postgres.NewTxManager(pool)
 	authRepo := postgres.NewAuthRepo(pool)
 	machRepo := postgres.NewMachineRepo(pool)
@@ -124,7 +74,7 @@ func TestSpawnAutoJoinBriefDeliveryAndSilentLaunchIntegration(t *testing.T) {
 		RepoProposals:     machRepo,
 		AdminDetails:      machRepo,
 	})
-	sessSvc := newTestSessionService(tx, sessRepo, eph, clk, "test-spawn")
+	sessSvc := testhttp.NewTestSessionService(tx, sessRepo, eph, clk, "test-spawn")
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
@@ -157,7 +107,7 @@ func TestSpawnAutoJoinBriefDeliveryAndSilentLaunchIntegration(t *testing.T) {
 	})
 
 	// Setup admin + enroll machine.
-	setupResp, setupBody := rtJSON(t, srv, http.MethodPost, "/api/v3/ui/setup", map[string]any{
+	setupResp, setupBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/ui/setup", map[string]any{
 		"login":             "operator",
 		"email":             "operator@example.test",
 		"display_name":      "Operator",
@@ -177,7 +127,7 @@ func TestSpawnAutoJoinBriefDeliveryAndSilentLaunchIntegration(t *testing.T) {
 		t.Fatal("missing interface cookie")
 	}
 
-	enrResp, enrBody := rtJSON(t, srv, http.MethodPost, "/api/v3/enroll", map[string]any{
+	enrResp, enrBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/enroll", map[string]any{
 		"machine": "workstation-1",
 		"account": "operator",
 		"kind":    "machine",
@@ -191,7 +141,7 @@ func TestSpawnAutoJoinBriefDeliveryAndSilentLaunchIntegration(t *testing.T) {
 	}
 	_ = json.Unmarshal(enrBody, &enrOut)
 
-	appResp, appBody := rtJSON(t, srv, http.MethodPost, "/api/v3/admin/enrollments/"+enrOut.UserCode+"/approve", map[string]any{}, map[string]string{
+	appResp, appBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/admin/enrollments/"+enrOut.UserCode+"/approve", map[string]any{}, map[string]string{
 		"Cookie":           cookieHeader,
 		"X-Odea-Interface": "1",
 	})
@@ -199,7 +149,7 @@ func TestSpawnAutoJoinBriefDeliveryAndSilentLaunchIntegration(t *testing.T) {
 		t.Fatalf("approve status=%d body=%s", appResp.StatusCode, string(appBody))
 	}
 
-	_, tokBody := rtJSON(t, srv, http.MethodPost, "/api/v3/enroll/token", map[string]any{
+	_, tokBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/enroll/token", map[string]any{
 		"device_code": enrOut.DeviceCode,
 	}, nil)
 	var tokOut struct {
@@ -209,7 +159,7 @@ func TestSpawnAutoJoinBriefDeliveryAndSilentLaunchIntegration(t *testing.T) {
 	machHeaders := map[string]string{"X-Odea-Token": tokOut.Token}
 
 	// Register an installation on workstation-1.
-	instResp, instBody := rtJSON(t, srv, http.MethodPut, "/api/v3/connector/installations", map[string]any{
+	instResp, instBody := testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/connector/installations", map[string]any{
 		"installations": []map[string]any{
 			{"tool": "gemini", "version": "1.0.0", "provider": "google", "account_key": "google:autojoin-test"},
 		},
@@ -219,7 +169,7 @@ func TestSpawnAutoJoinBriefDeliveryAndSilentLaunchIntegration(t *testing.T) {
 	}
 
 	// Declare a parent requester session.
-	parentResp, parentBody := rtJSON(t, srv, http.MethodPost, "/api/v3/sessions", map[string]any{
+	parentResp, parentBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions", map[string]any{
 		"agent_type":  "claude-code",
 		"adapter":     "claude-code",
 		"name":        "coordinator",
@@ -246,7 +196,7 @@ func TestSpawnAutoJoinBriefDeliveryAndSilentLaunchIntegration(t *testing.T) {
 	// Case 1: Race Order A — actions/{id}/result arrives BEFORE DeclareSession.
 	// Uses POST /api/v3/sessions/spawn with new_thread and brief.
 	// =========================================================================
-	spawnAResp, spawnABody := rtJSON(t, srv, http.MethodPost, "/api/v3/sessions/spawn", map[string]any{
+	spawnAResp, spawnABody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions/spawn", map[string]any{
 		"machine": "workstation-1",
 		"tool":    "gemini",
 		"because": "test",
@@ -282,13 +232,13 @@ func TestSpawnAutoJoinBriefDeliveryAndSilentLaunchIntegration(t *testing.T) {
 	}
 
 	// Connector claims action A.
-	claimAResp, claimABody := rtJSON(t, srv, http.MethodGet, "/api/v3/connector/actions?wait=0", nil, machHeaders)
+	claimAResp, claimABody := testhttp.RtJSON(t, srv, http.MethodGet, "/api/v3/connector/actions?wait=0", nil, machHeaders)
 	if claimAResp.StatusCode != http.StatusOK {
 		t.Fatalf("claim actions A status=%d body=%s", claimAResp.StatusCode, string(claimABody))
 	}
 
 	// Connector reports action A done with detail (NOT error) and session_key.
-	resAResp, resABody := rtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/connector/actions/%d/result", spawnAOut.ActionID), map[string]any{
+	resAResp, resABody := testhttp.RtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/connector/actions/%d/result", spawnAOut.ActionID), map[string]any{
 		"status": "done",
 		"detail": "job gemini-order-a",
 		"data": map[string]any{
@@ -314,7 +264,7 @@ func TestSpawnAutoJoinBriefDeliveryAndSilentLaunchIntegration(t *testing.T) {
 	}
 
 	// Now spawned session A declares itself using ONLY session_key (no action_id).
-	declAResp, declABody := rtJSON(t, srv, http.MethodPost, "/api/v3/sessions", map[string]any{
+	declAResp, declABody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions", map[string]any{
 		"agent_type":  "gemini",
 		"adapter":     "gemini",
 		"name":        "odea-gemini-a",
@@ -352,13 +302,13 @@ func TestSpawnAutoJoinBriefDeliveryAndSilentLaunchIntegration(t *testing.T) {
 	}
 
 	// Verify connector delivery receives the brief message immediately for session A.
-	claimDelivA, _ := rtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/connector/sessions/%d/delivery", declAOut.SessionID), map[string]any{
+	claimDelivA, _ := testhttp.RtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/connector/sessions/%d/delivery", declAOut.SessionID), map[string]any{
 		"deliverer": "connector",
 	}, machHeaders)
 	if claimDelivA.StatusCode != http.StatusOK {
 		t.Fatalf("claim delivery A status=%d", claimDelivA.StatusCode)
 	}
-	waitAResp, waitABody := rtJSON(t, srv, http.MethodPost, "/api/v3/connector/wait", map[string]any{
+	waitAResp, waitABody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/connector/wait", map[string]any{
 		"wait": 0,
 		"sessions": []map[string]any{
 			{"session_id": declAOut.SessionID},
@@ -375,7 +325,7 @@ func TestSpawnAutoJoinBriefDeliveryAndSilentLaunchIntegration(t *testing.T) {
 	// Case 2: Race Order B1 — DeclareSession (by session_key, NO action_id)
 	// arrives BEFORE actions/{id}/result. Uses POST /api/v3/threads/{id}/launch.
 	// =========================================================================
-	spawnBResp, spawnBBody := rtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/launch", spawnAOut.ThreadID), map[string]any{
+	spawnBResp, spawnBBody := testhttp.RtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/launch", spawnAOut.ThreadID), map[string]any{
 		"machine":     "workstation-1",
 		"tool":        "gemini",
 		"because":     "test",
@@ -395,10 +345,10 @@ func TestSpawnAutoJoinBriefDeliveryAndSilentLaunchIntegration(t *testing.T) {
 	}
 
 	// Connector claims action B1.
-	_, _ = rtJSON(t, srv, http.MethodGet, "/api/v3/connector/actions?wait=0", nil, machHeaders)
+	_, _ = testhttp.RtJSON(t, srv, http.MethodGet, "/api/v3/connector/actions?wait=0", nil, machHeaders)
 
 	// Session B1 declares itself BEFORE actions/{id}/result arrives (no action_id).
-	declBResp, declBBody := rtJSON(t, srv, http.MethodPost, "/api/v3/sessions", map[string]any{
+	declBResp, declBBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions", map[string]any{
 		"agent_type":  "gemini",
 		"adapter":     "gemini",
 		"name":        "odea-gemini-b1",
@@ -415,7 +365,7 @@ func TestSpawnAutoJoinBriefDeliveryAndSilentLaunchIntegration(t *testing.T) {
 	_ = json.Unmarshal(declBBody, &declBOut)
 
 	// Now connector posts actions/{id}/result with matching session_key.
-	resBResp, resBBody := rtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/connector/actions/%d/result", spawnBOut.ActionID), map[string]any{
+	resBResp, resBBody := testhttp.RtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/connector/actions/%d/result", spawnBOut.ActionID), map[string]any{
 		"status": "done",
 		"detail": "job gemini-order-b1",
 		"data": map[string]any{
@@ -443,7 +393,7 @@ func TestSpawnAutoJoinBriefDeliveryAndSilentLaunchIntegration(t *testing.T) {
 	// Case 3: Race Order B2 — DeclareSession WITH action_id arrives BEFORE
 	// actions/{id}/result; result must preserve session_id!
 	// =========================================================================
-	spawnB2Resp, spawnB2Body := rtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/sessions", spawnAOut.ThreadID), map[string]any{
+	spawnB2Resp, spawnB2Body := testhttp.RtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/sessions", spawnAOut.ThreadID), map[string]any{
 		"machine": "workstation-1",
 		"tool":    "gemini",
 		"because": "test",
@@ -457,9 +407,9 @@ func TestSpawnAutoJoinBriefDeliveryAndSilentLaunchIntegration(t *testing.T) {
 		ActionID int64 `json:"action_id"`
 	}
 	_ = json.Unmarshal(spawnB2Body, &spawnB2Out)
-	_, _ = rtJSON(t, srv, http.MethodGet, "/api/v3/connector/actions?wait=0", nil, machHeaders)
+	_, _ = testhttp.RtJSON(t, srv, http.MethodGet, "/api/v3/connector/actions?wait=0", nil, machHeaders)
 
-	declB2Resp, declB2Body := rtJSON(t, srv, http.MethodPost, "/api/v3/sessions", map[string]any{
+	declB2Resp, declB2Body := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions", map[string]any{
 		"agent_type":  "gemini",
 		"adapter":     "gemini",
 		"name":        "odea-gemini-b2",
@@ -485,7 +435,7 @@ func TestSpawnAutoJoinBriefDeliveryAndSilentLaunchIntegration(t *testing.T) {
 	}
 
 	// Now connector posts actions/{id}/result — session_id must be preserved in result.
-	resB2Resp, resB2Body := rtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/connector/actions/%d/result", spawnB2Out.ActionID), map[string]any{
+	resB2Resp, resB2Body := testhttp.RtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/connector/actions/%d/result", spawnB2Out.ActionID), map[string]any{
 		"status": "done",
 		"detail": "job gemini-order-b2",
 		"data": map[string]any{

@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"odea/server/internal/testmessaging"
 	"testing"
 	"time"
 
@@ -17,6 +16,8 @@ import (
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/domain"
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testmessaging"
 	"odea/server/internal/testorchestration"
 	"odea/server/internal/testui"
 )
@@ -36,10 +37,10 @@ import (
 //  4. Truly ended sessions without a hibernated handoff still fail with
 //     409 session_ended.
 func TestWarmHibernatePulseVisibilityAndInviteWakePG17(t *testing.T) {
-	pool, bus := startConnectorTestPG(t)
+	pool, bus := testhttp.StartConnectorTestPG(t)
 	ctx := context.Background()
 
-	clk := &mutableClock{now: time.Date(2026, 12, 14, 14, 0, 0, 0, time.UTC)}
+	clk := &testhttp.MutableClock{Current: time.Date(2026, 12, 14, 14, 0, 0, 0, time.UTC)}
 	tx := postgres.NewTxManager(pool)
 	authRepo := postgres.NewAuthRepo(pool)
 	machRepo := postgres.NewMachineRepo(pool)
@@ -86,7 +87,7 @@ func TestWarmHibernatePulseVisibilityAndInviteWakePG17(t *testing.T) {
 		RepoProposals:     machRepo,
 		AdminDetails:      machRepo,
 	})
-	sessSvc := newTestSessionService(tx, sessRepo, eph, clk, "test-hib-pulse")
+	sessSvc := testhttp.NewTestSessionService(tx, sessRepo, eph, clk, "test-hib-pulse")
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
@@ -116,7 +117,7 @@ func TestWarmHibernatePulseVisibilityAndInviteWakePG17(t *testing.T) {
 		srv.Close()
 	})
 
-	setupResp, _ := rtJSON(t, srv, http.MethodPost, "/api/v3/ui/setup", map[string]any{
+	setupResp, _ := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/ui/setup", map[string]any{
 		"login":             "hibp",
 		"email":             "hibp@example.test",
 		"display_name":      "Hibernate Pulse Owner",
@@ -241,7 +242,7 @@ func TestWarmHibernatePulseVisibilityAndInviteWakePG17(t *testing.T) {
 	}
 
 	// 1. GET /api/v3/pulse must expose hibernated sessions cleanly without inflating listening or sessions_ended.
-	pulseResp, pulseRaw := rtJSON(t, srv, http.MethodGet, "/api/v3/pulse", nil, uiHeaders)
+	pulseResp, pulseRaw := testhttp.RtJSON(t, srv, http.MethodGet, "/api/v3/pulse", nil, uiHeaders)
 	if pulseResp.StatusCode != http.StatusOK {
 		t.Fatalf("GET /api/v3/pulse status=%d body=%s", pulseResp.StatusCode, pulseRaw)
 	}
@@ -303,7 +304,7 @@ func TestWarmHibernatePulseVisibilityAndInviteWakePG17(t *testing.T) {
 	}
 
 	// 2. POST /api/v3/threads targeting #hp001 must succeed and wake handoff1.
-	openResp, openRaw := rtJSON(t, srv, http.MethodPost, "/api/v3/threads", map[string]any{
+	openResp, openRaw := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/threads", map[string]any{
 		"subject":      "Wake on thread creation",
 		"participants": []string{"hibp-worker1@hibp-host#hp001"},
 	}, uiHeaders)
@@ -328,7 +329,7 @@ func TestWarmHibernatePulseVisibilityAndInviteWakePG17(t *testing.T) {
 
 	// 3. POST /api/v3/threads/{id}/participants targeting bare handle hibp-worker2@hibp-host
 	// must resolve to hibernated session #hp002 and wake handoff2 (not create an offline invite).
-	invResp, invRaw := rtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/participants", openBody.ID), map[string]any{
+	invResp, invRaw := testhttp.RtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/participants", openBody.ID), map[string]any{
 		"reason": "why this test brings the participant in",
 		"agent":  "hibp-worker2@hibp-host",
 	}, uiHeaders)
@@ -354,7 +355,7 @@ func TestWarmHibernatePulseVisibilityAndInviteWakePG17(t *testing.T) {
 	}
 
 	// 4. Truly ended session without hibernated handoff still returns 409 session_ended.
-	endResp, endRaw := rtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/participants", openBody.ID), map[string]any{
+	endResp, endRaw := testhttp.RtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/participants", openBody.ID), map[string]any{
 		"reason": "why this test brings the participant in",
 		"agent":  "#end99",
 	}, uiHeaders)

@@ -14,7 +14,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -26,72 +25,11 @@ import (
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	uiports "odea/server/internal/ports/ui"
+	"odea/server/internal/testhttp"
 	"odea/shared/apiv3"
 )
 
 // -- Lightweight in-memory fakes for UI, Auth, and EventBus tests ------------
-
-type noopTxManager struct{}
-
-func (noopTxManager) WithinTx(ctx context.Context, fn func(context.Context) error) error {
-	return fn(ctx)
-}
-
-func (noopTxManager) WithinTxOptions(ctx context.Context, _ ports.TxOptions, fn func(context.Context) error) error {
-	return fn(ctx)
-}
-
-type fakeAuthRepo struct {
-	sessions map[string]struct {
-		sess domain.UISession
-		user domain.User
-	}
-}
-
-func (f *fakeAuthRepo) CountUsers(context.Context) (int64, error) { return 1, nil }
-func (f *fakeAuthRepo) CreateUser(context.Context, domain.User) (domain.User, error) {
-	return domain.User{}, domain.ErrNotFound
-}
-func (f *fakeAuthRepo) GetUserByID(context.Context, int64) (domain.User, error) {
-	return domain.User{}, domain.ErrNotFound
-}
-func (f *fakeAuthRepo) GetUserByLogin(context.Context, string) (domain.User, error) {
-	return domain.User{}, domain.ErrNotFound
-}
-func (f *fakeAuthRepo) GetUserByEmail(context.Context, string) (domain.User, error) {
-	return domain.User{}, domain.ErrNotFound
-}
-func (f *fakeAuthRepo) GetSoleActiveUser(context.Context) (domain.User, error) {
-	return domain.User{}, domain.ErrNotFound
-}
-func (f *fakeAuthRepo) CreateOrganization(context.Context, string) (domain.Organization, error) {
-	return domain.Organization{}, domain.ErrNotFound
-}
-func (f *fakeAuthRepo) CreateMembership(context.Context, int64, int64, string) error { return nil }
-func (f *fakeAuthRepo) CreateTeam(context.Context, int64, string, bool) (domain.Team, error) {
-	return domain.Team{}, domain.ErrNotFound
-}
-func (f *fakeAuthRepo) AddTeamMember(context.Context, int64, int64) error         { return nil }
-func (f *fakeAuthRepo) UpsertCodeAuthFactor(context.Context, int64, []byte) error { return nil }
-func (f *fakeAuthRepo) GetCodeAuthFactor(context.Context, int64) ([]byte, error) {
-	return nil, domain.ErrNotFound
-}
-func (f *fakeAuthRepo) CreateUISession(context.Context, domain.UISession) error { return nil }
-func (f *fakeAuthRepo) DeleteUISessionByTokenHash(_ context.Context, tokenHash string) error {
-	delete(f.sessions, tokenHash)
-	return nil
-}
-func (f *fakeAuthRepo) RecordUILogin(context.Context, *int64, bool, string, string, string, string) error {
-	return nil
-}
-
-func (f *fakeAuthRepo) GetUISessionByTokenHash(_ context.Context, tokenHash string) (domain.UISession, domain.User, error) {
-	entry, ok := f.sessions[tokenHash]
-	if !ok {
-		return domain.UISession{}, domain.User{}, domain.ErrNotFound
-	}
-	return entry.sess, entry.user, nil
-}
 
 type fakeMachineRepo struct {
 	tokens map[string]struct {
@@ -205,77 +143,12 @@ func (uiSSETeamVisibilityStub) ListUserTeamIDs(context.Context, int64) ([]int64,
 	return nil, nil
 }
 
-type memEventBus struct {
-	mu   sync.Mutex
-	subs map[string]map[*memSub]struct{}
-}
-
-type memSub struct {
-	bus      *memEventBus
-	channels []string
-	ch       chan ports.Event
-	once     sync.Once
-}
-
-func newMemEventBus() *memEventBus {
-	return &memEventBus{subs: make(map[string]map[*memSub]struct{})}
-}
-
-func (b *memEventBus) Publish(_ context.Context, channel string, ev ports.Event) error {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	if ev.Channel == "" {
-		ev.Channel = channel
-	}
-	for sub := range b.subs[channel] {
-		select {
-		case sub.ch <- ev:
-		default:
-		}
-	}
-	return nil
-}
-
-func (b *memEventBus) Subscribe(_ context.Context, channels ...string) (ports.Subscription, error) {
-	sub := &memSub{
-		bus:      b,
-		channels: append([]string(nil), channels...),
-		ch:       make(chan ports.Event, 16),
-	}
-	b.mu.Lock()
-	for _, ch := range channels {
-		if b.subs[ch] == nil {
-			b.subs[ch] = make(map[*memSub]struct{})
-		}
-		b.subs[ch][sub] = struct{}{}
-	}
-	b.mu.Unlock()
-	return sub, nil
-}
-
-func (s *memSub) Events() <-chan ports.Event { return s.ch }
-
-func (s *memSub) Close() error {
-	s.once.Do(func() {
-		s.bus.mu.Lock()
-		for _, ch := range s.channels {
-			delete(s.bus.subs[ch], s)
-			if len(s.bus.subs[ch]) == 0 {
-				delete(s.bus.subs, ch)
-			}
-		}
-		s.bus.mu.Unlock()
-		close(s.ch)
-	})
-	return nil
-}
-
 func sha256Hex(raw string) string {
 	sum := sha256.Sum256([]byte(raw))
 	return hex.EncodeToString(sum[:])
 }
 
-func newUITestSetup(t *testing.T, staticDir string, heartbeat time.Duration) (http.Handler, *memEventBus, string, string) {
+func newUITestSetup(t *testing.T, staticDir string, heartbeat time.Duration) (http.Handler, *testhttp.MemEventBus, string, string) {
 	t.Helper()
 	now := time.Date(2026, 12, 1, 16, 0, 0, 0, time.UTC)
 	clk := ports.NewFakeClock(now)
@@ -294,19 +167,19 @@ func newUITestSetup(t *testing.T, staticDir string, heartbeat time.Duration) (ht
 		CreatedAt:     now.Add(-24 * time.Hour),
 	}
 
-	authRepo := &fakeAuthRepo{
-		sessions: map[string]struct {
-			sess domain.UISession
-			user domain.User
+	authRepo := &testhttp.FakeAuthRepo{
+		Sessions: map[string]struct {
+			Session domain.UISession
+			Account domain.User
 		}{
 			sha256Hex(cookieToken): {
-				sess: domain.UISession{
+				Session: domain.UISession{
 					TokenHash: sha256Hex(cookieToken),
 					UserID:    operatorUser.ID,
 					CreatedAt: now.Add(-1 * time.Hour),
 					ExpiresAt: now.Add(24 * time.Hour),
 				},
-				user: operatorUser,
+				Account: operatorUser,
 			},
 		},
 	}
@@ -454,8 +327,8 @@ func newUITestSetup(t *testing.T, staticDir string, heartbeat time.Duration) (ht
 		},
 	}
 
-	bus := newMemEventBus()
-	authSvc := authapp.NewService(noopTxManager{}, authapp.Stores{
+	bus := testhttp.NewMemEventBus()
+	authSvc := authapp.NewService(testhttp.NoopTxManager{}, authapp.Stores{
 		Users:    authRepo,
 		Sessions: authRepo,
 		Machines: machineRepo,

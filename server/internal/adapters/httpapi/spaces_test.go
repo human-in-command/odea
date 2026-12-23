@@ -8,10 +8,13 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testserver"
 )
 
 func TestSpacesCRUDAndPropagationIntegration(t *testing.T) {
-	h := setupW3Harness(t)
+	h := testserver.SetupW3Harness(t)
 	ctx := context.Background()
 
 	type spaceDTO struct {
@@ -22,8 +25,8 @@ func TestSpacesCRUDAndPropagationIntegration(t *testing.T) {
 	}
 	listSpaces := func(headers map[string]string) []spaceDTO {
 		t.Helper()
-		resp, raw := rtJSON(t, h.srv, http.MethodGet, "/api/v3/ui/spaces", nil, headers)
-		mustStatus(t, resp, raw, http.StatusOK)
+		resp, raw := testhttp.RtJSON(t, h.Srv, http.MethodGet, "/api/v3/ui/spaces", nil, headers)
+		testhttp.MustStatus(t, resp, raw, http.StatusOK)
 		var out struct {
 			Items []spaceDTO `json:"items"`
 		}
@@ -34,38 +37,38 @@ func TestSpacesCRUDAndPropagationIntegration(t *testing.T) {
 	}
 
 	// 1. GET /api/v3/ui/spaces auto-provisions the default space.
-	initial := listSpaces(h.opHeaders)
+	initial := listSpaces(h.OpHeaders)
 	if len(initial) != 1 || initial[0].Key != "default" || !initial[0].IsDefault || initial[0].ProjectCount != 0 {
 		t.Fatalf("initial spaces = %+v, want only default space", initial)
 	}
 
 	// 2. POST /api/v3/ui/spaces creates spaces with derived keys; duplicate -> 409 space_key_taken; invalid -> 422.
-	resp, raw := rtJSON(t, h.srv, http.MethodPost, "/api/v3/ui/spaces", map[string]any{"label": "Clients Élite"}, h.opHeaders)
-	mustStatus(t, resp, raw, http.StatusCreated)
+	resp, raw := testhttp.RtJSON(t, h.Srv, http.MethodPost, "/api/v3/ui/spaces", map[string]any{"label": "Clients Élite"}, h.OpHeaders)
+	testhttp.MustStatus(t, resp, raw, http.StatusCreated)
 	var created spaceDTO
 	_ = json.Unmarshal(raw, &created)
 	if created.Key != "clients-elite" || created.Label != "Clients Élite" || created.IsDefault {
 		t.Fatalf("created space = %+v, want key=clients-elite label=Clients Élite", created)
 	}
 
-	resp, raw = rtJSON(t, h.srv, http.MethodPost, "/api/v3/ui/spaces", map[string]any{"label": "Clients Elite"}, h.opHeaders)
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, "/api/v3/ui/spaces", map[string]any{"label": "Clients Elite"}, h.OpHeaders)
 	if resp.StatusCode != http.StatusConflict || !strings.Contains(string(raw), `"space_key_taken"`) {
 		t.Fatalf("duplicate space key: status=%d body=%s, want 409 space_key_taken", resp.StatusCode, raw)
 	}
 
 	for _, badLabel := range []string{"", "All", "12345", "line1\nline2"} {
-		resp, raw = rtJSON(t, h.srv, http.MethodPost, "/api/v3/ui/spaces", map[string]any{"label": badLabel}, h.opHeaders)
+		resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, "/api/v3/ui/spaces", map[string]any{"label": badLabel}, h.OpHeaders)
 		if resp.StatusCode != http.StatusUnprocessableEntity {
 			t.Fatalf("bad label %q: status=%d body=%s, want 422", badLabel, resp.StatusCode, raw)
 		}
 	}
 
 	// Create a second space for multi-space & ordering checks.
-	resp, raw = rtJSON(t, h.srv, http.MethodPost, "/api/v3/ui/spaces", map[string]any{"label": "Alpha Lab"}, h.opHeaders)
-	mustStatus(t, resp, raw, http.StatusCreated)
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, "/api/v3/ui/spaces", map[string]any{"label": "Alpha Lab"}, h.OpHeaders)
+	testhttp.MustStatus(t, resp, raw, http.StatusCreated)
 
 	// Ordering: default space first, then alphabetical by label.
-	ordered := listSpaces(h.opHeaders)
+	ordered := listSpaces(h.OpHeaders)
 	gotKeys := []string{}
 	for _, s := range ordered {
 		gotKeys = append(gotKeys, s.Key)
@@ -75,8 +78,8 @@ func TestSpacesCRUDAndPropagationIntegration(t *testing.T) {
 	}
 
 	// 3. PATCH /api/v3/ui/spaces/{key} renames label only; key stays immutable.
-	resp, raw = rtJSON(t, h.srv, http.MethodPatch, "/api/v3/ui/spaces/clients-elite", map[string]any{"label": "Clients Pro"}, h.opHeaders)
-	mustStatus(t, resp, raw, http.StatusOK)
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPatch, "/api/v3/ui/spaces/clients-elite", map[string]any{"label": "Clients Pro"}, h.OpHeaders)
+	testhttp.MustStatus(t, resp, raw, http.StatusOK)
 	var renamed spaceDTO
 	_ = json.Unmarshal(raw, &renamed)
 	if renamed.Key != "clients-elite" || renamed.Label != "Clients Pro" {
@@ -84,7 +87,7 @@ func TestSpacesCRUDAndPropagationIntegration(t *testing.T) {
 	}
 
 	// 4. DELETE default space -> 409 space_is_default even with confirm=true.
-	resp, raw = rtJSON(t, h.srv, http.MethodDelete, "/api/v3/ui/spaces/default?confirm=true", nil, h.opHeaders)
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodDelete, "/api/v3/ui/spaces/default?confirm=true", nil, h.OpHeaders)
 	if resp.StatusCode != http.StatusConflict || !strings.Contains(string(raw), `"space_is_default"`) {
 		t.Fatalf("delete default space: status=%d body=%s, want 409 space_is_default", resp.StatusCode, raw)
 	}
@@ -103,8 +106,8 @@ func TestSpacesCRUDAndPropagationIntegration(t *testing.T) {
 		if allSpaces {
 			body["all_spaces"] = true
 		}
-		resp, raw := rtJSON(t, h.srv, http.MethodPost, "/api/v3/ui/projects", body, h.opHeaders)
-		mustStatus(t, resp, raw, http.StatusCreated)
+		resp, raw := testhttp.RtJSON(t, h.Srv, http.MethodPost, "/api/v3/ui/projects", body, h.OpHeaders)
+		testhttp.MustStatus(t, resp, raw, http.StatusCreated)
 		if allSpaces && !strings.Contains(string(raw), `"spaces":[]`) {
 			t.Fatalf("create project with all_spaces=true must keep \"spaces\":[] in JSON, got %s", string(raw))
 		}
@@ -123,8 +126,8 @@ func TestSpacesCRUDAndPropagationIntegration(t *testing.T) {
 	allProj := createProj("Launcher Everywhere", []string{}, true)
 
 	// Verify context filtering on GET /api/v3/ui/projects?context=clients-elite.
-	resp, raw = rtJSON(t, h.srv, http.MethodGet, "/api/v3/ui/projects?context=clients-elite", nil, h.opHeaders)
-	mustStatus(t, resp, raw, http.StatusOK)
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodGet, "/api/v3/ui/projects?context=clients-elite", nil, h.OpHeaders)
+	testhttp.MustStatus(t, resp, raw, http.StatusOK)
 	var filteredList struct {
 		Items []struct {
 			ID int64 `json:"id"`
@@ -140,38 +143,38 @@ func TestSpacesCRUDAndPropagationIntegration(t *testing.T) {
 	}
 
 	// Verify unknown space key on ?context= returns 422.
-	resp, raw = rtJSON(t, h.srv, http.MethodGet, "/api/v3/ui/projects?context=no-such-space", nil, h.opHeaders)
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodGet, "/api/v3/ui/projects?context=no-such-space", nil, h.OpHeaders)
 	if resp.StatusCode != http.StatusUnprocessableEntity {
 		t.Fatalf("unknown context space: status=%d body=%s, want 422", resp.StatusCode, raw)
 	}
 
 	// 6. Per-user isolation: another user's space key is rejected with 422 both on PUT .../spaces and on ?context=.
 	var otherUserID int64
-	if err := h.pool.QueryRow(ctx, `
+	if err := h.Pool.QueryRow(ctx, `
 		INSERT INTO users (login, display_name, email)
 		VALUES ('other-space-owner', 'Other Owner', 'other-space-owner@example.test')
 		RETURNING id
 	`).Scan(&otherUserID); err != nil {
 		t.Fatalf("seed other user: %v", err)
 	}
-	if _, err := h.pool.Exec(ctx, `
+	if _, err := h.Pool.Exec(ctx, `
 		INSERT INTO spaces (owner_user_id, key, label, is_default)
 		VALUES ($1, 'secret-other', 'Secret Other', FALSE)
 	`, otherUserID); err != nil {
 		t.Fatalf("seed other user space: %v", err)
 	}
-	resp, raw = rtJSON(t, h.srv, http.MethodGet, "/api/v3/ui/projects?context=secret-other", nil, h.opHeaders)
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodGet, "/api/v3/ui/projects?context=secret-other", nil, h.OpHeaders)
 	if resp.StatusCode != http.StatusUnprocessableEntity {
 		t.Fatalf("other user's space in ?context=: status=%d body=%s, want 422", resp.StatusCode, raw)
 	}
-	resp, raw = rtJSON(t, h.srv, http.MethodPut, fmt.Sprintf("/api/v3/ui/projects/%d/spaces", defaultProj),
-		map[string]any{"spaces": []string{"secret-other"}, "all_spaces": false}, h.opHeaders)
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPut, fmt.Sprintf("/api/v3/ui/projects/%d/spaces", defaultProj),
+		map[string]any{"spaces": []string{"secret-other"}, "all_spaces": false}, h.OpHeaders)
 	if resp.StatusCode != http.StatusUnprocessableEntity {
 		t.Fatalf("other user's space in PUT /spaces: status=%d body=%s, want 422", resp.StatusCode, raw)
 	}
 
 	// 7. DELETE non-empty space without confirm=true -> 409 space_in_use listing sorted projects.
-	resp, raw = rtJSON(t, h.srv, http.MethodDelete, "/api/v3/ui/spaces/clients-elite", nil, h.opHeaders)
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodDelete, "/api/v3/ui/spaces/clients-elite", nil, h.OpHeaders)
 	if resp.StatusCode != http.StatusConflict || !strings.Contains(string(raw), `"space_in_use"`) {
 		t.Fatalf("delete in-use space without confirm: status=%d body=%s, want 409 space_in_use", resp.StatusCode, raw)
 	}
@@ -180,13 +183,13 @@ func TestSpacesCRUDAndPropagationIntegration(t *testing.T) {
 	}
 
 	// 8. DELETE non-empty space with confirm=true -> succeeds; orphanProj falls back to default, sharedProj keeps alpha-lab.
-	resp, raw = rtJSON(t, h.srv, http.MethodDelete, "/api/v3/ui/spaces/clients-elite?confirm=true", nil, h.opHeaders)
-	mustStatus(t, resp, raw, http.StatusOK)
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodDelete, "/api/v3/ui/spaces/clients-elite?confirm=true", nil, h.OpHeaders)
+	testhttp.MustStatus(t, resp, raw, http.StatusOK)
 
 	getProjSpaces := func(repoID int64) ([]string, bool) {
 		t.Helper()
-		resp, raw := rtJSON(t, h.srv, http.MethodGet, fmt.Sprintf("/api/v3/ui/projects/%d", repoID), nil, h.opHeaders)
-		mustStatus(t, resp, raw, http.StatusOK)
+		resp, raw := testhttp.RtJSON(t, h.Srv, http.MethodGet, fmt.Sprintf("/api/v3/ui/projects/%d", repoID), nil, h.OpHeaders)
+		testhttp.MustStatus(t, resp, raw, http.StatusOK)
 		var out struct {
 			Spaces    []string `json:"spaces"`
 			AllSpaces bool     `json:"all_spaces"`
@@ -205,9 +208,9 @@ func TestSpacesCRUDAndPropagationIntegration(t *testing.T) {
 	}
 
 	// 9. Merge projects unions spaces and all_spaces.
-	resp, raw = rtJSON(t, h.srv, http.MethodPost, "/api/v3/ui/projects/same",
-		map[string]any{"first_repository_id": sharedProj, "second_repository_id": allProj}, h.opHeaders)
-	mustStatus(t, resp, raw, http.StatusOK)
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, "/api/v3/ui/projects/same",
+		map[string]any{"first_repository_id": sharedProj, "second_repository_id": allProj}, h.OpHeaders)
+	testhttp.MustStatus(t, resp, raw, http.StatusOK)
 	var mergeOut struct {
 		Target struct {
 			ID        int64    `json:"id"`
@@ -223,12 +226,12 @@ func TestSpacesCRUDAndPropagationIntegration(t *testing.T) {
 	}
 
 	// 10. Non-operator (agent session) cannot create/rename/delete spaces.
-	_, sessCode, _ := h.declareSession(t, "space-agent")
-	resp, raw = rtJSON(t, h.srv, http.MethodPost, "/api/v3/ui/spaces", map[string]any{"label": "Agent Space"}, h.sessionHeaders(sessCode))
+	_, sessCode, _ := h.DeclareSession(t, "space-agent")
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, "/api/v3/ui/spaces", map[string]any{"label": "Agent Space"}, h.SessionHeaders(sessCode))
 	if resp.StatusCode != http.StatusForbidden {
 		t.Fatalf("agent POST /ui/spaces: status=%d body=%s, want 403", resp.StatusCode, raw)
 	}
-	resp, raw = rtJSON(t, h.srv, http.MethodDelete, "/api/v3/ui/spaces/alpha-lab?confirm=true", nil, h.sessionHeaders(sessCode))
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodDelete, "/api/v3/ui/spaces/alpha-lab?confirm=true", nil, h.SessionHeaders(sessCode))
 	if resp.StatusCode != http.StatusForbidden {
 		t.Fatalf("agent DELETE /ui/spaces: status=%d body=%s, want 403", resp.StatusCode, raw)
 	}

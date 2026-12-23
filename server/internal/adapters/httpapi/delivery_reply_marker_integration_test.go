@@ -6,6 +6,9 @@ import (
 	"fmt"
 	"net/http"
 	"testing"
+
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testserver"
 )
 
 // TestDeliveryReplyAndAnsweredCardMarker_PG17 verifies end-to-end that:
@@ -14,32 +17,32 @@ import (
 //   - a plain free message (defaulted reply_to) omits both fields;
 //   - an explicit reply to a regular message emits reply_to only.
 func TestDeliveryReplyAndAnsweredCardMarker_PG17(t *testing.T) {
-	h := setupW3Harness(t)
+	h := testserver.SetupW3Harness(t)
 	ctx := context.Background()
 
-	agentSID, agentCode, _ := h.declareSession(t, "card-asker")
-	tid := h.openThread(t, "Card answer marker thread", 0, "card-asker@workstation#"+agentCode)
+	agentSID, agentCode, _ := h.DeclareSession(t, "card-asker")
+	tid := h.OpenThread(t, "Card answer marker thread", 0, "card-asker@workstation#"+agentCode)
 
 	var humanHandle string
-	if err := h.pool.QueryRow(ctx, `SELECT name || '@odea' FROM agents WHERE agent_type = 'human' AND user_id = $1 LIMIT 1`, h.ownerUserID).Scan(&humanHandle); err != nil {
+	if err := h.Pool.QueryRow(ctx, `SELECT name || '@odea' FROM agents WHERE agent_type = 'human' AND user_id = $1 LIMIT 1`, h.OwnerUserID).Scan(&humanHandle); err != nil {
 		var humanID int64
-		if err := h.pool.QueryRow(ctx, `
+		if err := h.Pool.QueryRow(ctx, `
 			INSERT INTO agents (name, machine_id, agent_type, user_id)
 			VALUES ('owner', $1, 'human', $2)
 			RETURNING id
-		`, h.machineID, h.ownerUserID).Scan(&humanID); err != nil {
+		`, h.MachineID, h.OwnerUserID).Scan(&humanID); err != nil {
 			t.Fatalf("create human agent: %v", err)
 		}
 		humanHandle = "owner@odea"
 	}
 
 	// Drain initial thread-open items so we only inspect the new messages.
-	if items, cursor := h.deliver(t, agentSID, ""); len(items) > 0 {
-		h.ack(t, agentSID, cursor)
+	if items, cursor := h.Deliver(t, agentSID, ""); len(items) > 0 {
+		h.Ack(t, agentSID, cursor)
 	}
 
 	// 1. Agent asks a question card with options.
-	resp, raw := rtJSON(t, h.srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", tid), map[string]any{
+	resp, raw := testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", tid), map[string]any{
 		"content": "Which option should we take?",
 		"request": map[string]any{
 			"recipients":  []string{humanHandle},
@@ -48,8 +51,8 @@ func TestDeliveryReplyAndAnsweredCardMarker_PG17(t *testing.T) {
 			"options":     []string{"Option A", "Option B"},
 			"recommended": 0,
 		},
-	}, h.sessionHeaders(agentCode))
-	mustStatus(t, resp, raw, http.StatusCreated)
+	}, h.SessionHeaders(agentCode))
+	testhttp.MustStatus(t, resp, raw, http.StatusCreated)
 	var cardOut struct {
 		Message struct {
 			ID int64 `json:"id"`
@@ -61,11 +64,11 @@ func TestDeliveryReplyAndAnsweredCardMarker_PG17(t *testing.T) {
 	cardID := cardOut.Message.ID
 
 	// 2. Human answers via POST /api/v3/ui/answer using free text only (no option selected).
-	resp, raw = rtJSON(t, h.srv, http.MethodPost, "/api/v3/ui/answer", map[string]any{
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, "/api/v3/ui/answer", map[string]any{
 		"request_id": cardID,
 		"body":       "Go with option B directly.",
-	}, h.opHeaders)
-	mustStatus(t, resp, raw, http.StatusOK)
+	}, h.OpHeaders)
+	testhttp.MustStatus(t, resp, raw, http.StatusOK)
 	var ansOut struct {
 		Message struct {
 			ID int64 `json:"id"`
@@ -77,10 +80,10 @@ func TestDeliveryReplyAndAnsweredCardMarker_PG17(t *testing.T) {
 	answerMsgID := ansOut.Message.ID
 
 	// 3. Human posts a plain free message (reply_to omitted -> defaulted).
-	resp, raw = rtJSON(t, h.srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", tid), map[string]any{
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", tid), map[string]any{
 		"content": "Separate plain note.",
-	}, h.opHeaders)
-	mustStatus(t, resp, raw, http.StatusCreated)
+	}, h.OpHeaders)
+	testhttp.MustStatus(t, resp, raw, http.StatusCreated)
 	var plainOut struct {
 		Message struct {
 			ID int64 `json:"id"`
@@ -92,11 +95,11 @@ func TestDeliveryReplyAndAnsweredCardMarker_PG17(t *testing.T) {
 	plainMsgID := plainOut.Message.ID
 
 	// 4. Human posts an explicit reply to the plain message (not an answered card).
-	resp, raw = rtJSON(t, h.srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", tid), map[string]any{
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", tid), map[string]any{
 		"content":  "Explicit follow-up on the note.",
 		"reply_to": plainMsgID,
-	}, h.opHeaders)
-	mustStatus(t, resp, raw, http.StatusCreated)
+	}, h.OpHeaders)
+	testhttp.MustStatus(t, resp, raw, http.StatusCreated)
 	var replyOut struct {
 		Message struct {
 			ID int64 `json:"id"`
@@ -108,14 +111,14 @@ func TestDeliveryReplyAndAnsweredCardMarker_PG17(t *testing.T) {
 	explicitReplyID := replyOut.Message.ID
 
 	// 5. Fetch via POST /api/v3/connector/wait and inspect the serialized JSON payload.
-	resp, raw = rtJSON(t, h.srv, http.MethodPost, "/api/v3/connector/wait", map[string]any{
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, "/api/v3/connector/wait", map[string]any{
 		"wait":  0,
 		"limit": 50,
 		"sessions": []map[string]any{
 			{"session_id": agentSID, "after": "", "listening": true},
 		},
-	}, h.machHeaders)
-	mustStatus(t, resp, raw, http.StatusOK)
+	}, h.MachHeaders)
+	testhttp.MustStatus(t, resp, raw, http.StatusOK)
 
 	var waitOut struct {
 		Sessions []struct {

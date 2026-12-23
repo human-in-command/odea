@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"odea/server/internal/testmessaging"
 	"testing"
 	"time"
 
@@ -16,10 +15,12 @@ import (
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/ports"
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testmessaging"
 )
 
 func TestMeRequestsIntegration(t *testing.T) {
-	pool, bus := startConnectorTestPG(t)
+	pool, bus := testhttp.StartConnectorTestPG(t)
 
 	clk := ports.RealClock{}
 	tx := postgres.NewTxManager(pool)
@@ -66,7 +67,7 @@ func TestMeRequestsIntegration(t *testing.T) {
 		RepoProposals:     machRepo,
 		AdminDetails:      machRepo,
 	})
-	sessSvc := newTestSessionService(tx, sessRepo, eph, clk, "test-requests")
+	sessSvc := testhttp.NewTestSessionService(tx, sessRepo, eph, clk, "test-requests")
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
 
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
@@ -88,10 +89,10 @@ func TestMeRequestsIntegration(t *testing.T) {
 		srv.Close()
 	})
 
-	client := &testClient{
-		t:       t,
-		baseURL: srv.URL,
-		http:    &http.Client{Timeout: 15 * time.Second},
+	client := &testhttp.TestClient{
+		T:       t,
+		BaseURL: srv.URL,
+		HTTP:    &http.Client{Timeout: 15 * time.Second},
 	}
 
 	// 1. Setup operator account and enroll workstation machine.
@@ -104,7 +105,7 @@ func TestMeRequestsIntegration(t *testing.T) {
 	}`)))
 	setupReq.Header.Set("Content-Type", "application/json")
 	setupReq.Header.Set("X-Odea-Interface", "1")
-	setupResp, err := client.http.Do(setupReq)
+	setupResp, err := client.HTTP.Do(setupReq)
 	if err != nil {
 		t.Fatalf("setup request: %v", err)
 	}
@@ -128,22 +129,22 @@ func TestMeRequestsIntegration(t *testing.T) {
 		"X-Odea-Interface": "1",
 	}
 
-	enr := client.mustJSON(http.MethodPost, "/api/v3/enroll", nil, map[string]any{
+	enr := client.MustJSON(http.MethodPost, "/api/v3/enroll", nil, map[string]any{
 		"machine": "workstation",
 		"account": "owner",
 		"kind":    "machine",
 	}, http.StatusCreated)
 	userCode := enr["user_code"].(string)
 	deviceCode := enr["device_code"].(string)
-	client.mustJSON(http.MethodPost, "/api/v3/admin/enrollments/"+userCode+"/approve", opHeaders, nil, http.StatusOK)
+	client.MustJSON(http.MethodPost, "/api/v3/admin/enrollments/"+userCode+"/approve", opHeaders, nil, http.StatusOK)
 
-	tokRes := client.mustJSON(http.MethodPost, "/api/v3/enroll/token", nil, map[string]any{
+	tokRes := client.MustJSON(http.MethodPost, "/api/v3/enroll/token", nil, map[string]any{
 		"device_code": deviceCode,
 	}, http.StatusOK)
 	machineToken := tokRes["token"].(string)
 
 	// 2. Declare two sessions: sender and receiver.
-	s1 := client.mustJSON(http.MethodPost, "/api/v3/sessions", map[string]string{"X-Odea-Token": machineToken}, map[string]any{
+	s1 := client.MustJSON(http.MethodPost, "/api/v3/sessions", map[string]string{"X-Odea-Token": machineToken}, map[string]any{
 		"name":       "sender",
 		"agent_type": "claude-code",
 		"repo":       "demo",
@@ -152,7 +153,7 @@ func TestMeRequestsIntegration(t *testing.T) {
 	s1Code := s1["code"].(string)
 	s1Headers := map[string]string{"X-Odea-Token": machineToken, "X-Odea-Session": s1Code}
 
-	s2 := client.mustJSON(http.MethodPost, "/api/v3/sessions", map[string]string{"X-Odea-Token": machineToken}, map[string]any{
+	s2 := client.MustJSON(http.MethodPost, "/api/v3/sessions", map[string]string{"X-Odea-Token": machineToken}, map[string]any{
 		"name":       "receiver",
 		"agent_type": "claude-code",
 		"repo":       "demo",
@@ -162,35 +163,35 @@ func TestMeRequestsIntegration(t *testing.T) {
 	s2Headers := map[string]string{"X-Odea-Token": machineToken, "X-Odea-Session": s2Code}
 
 	// Unauthenticated request -> 401.
-	client.mustJSON(http.MethodGet, "/api/v3/me/requests", nil, nil, http.StatusUnauthorized)
+	client.MustJSON(http.MethodGet, "/api/v3/me/requests", nil, nil, http.StatusUnauthorized)
 	// Bare machine token without session -> 403 session_required.
-	client.mustJSON(http.MethodGet, "/api/v3/me/requests", map[string]string{"X-Odea-Token": machineToken}, nil, http.StatusForbidden)
+	client.MustJSON(http.MethodGet, "/api/v3/me/requests", map[string]string{"X-Odea-Token": machineToken}, nil, http.StatusForbidden)
 	// Invalid state filter -> 422.
-	client.mustJSON(http.MethodGet, "/api/v3/me/requests?state=invalid", s2Headers, nil, http.StatusUnprocessableEntity)
+	client.MustJSON(http.MethodGet, "/api/v3/me/requests?state=invalid", s2Headers, nil, http.StatusUnprocessableEntity)
 
 	// 3. Create thread with sender, receiver, and operator.
-	th := client.mustJSON(http.MethodPost, "/api/v3/threads", s1Headers, map[string]any{
+	th := client.MustJSON(http.MethodPost, "/api/v3/threads", s1Headers, map[string]any{
 		"subject":      "Request parity thread",
 		"participants": []string{"receiver@workstation", "owner@odea"},
 	}, http.StatusCreated)
 	threadID := int64(th["id"].(float64))
 
 	// Post a request targeting receiver.
-	reqMsg1 := client.mustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/requests", threadID), s1Headers, map[string]any{
+	reqMsg1 := client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/requests", threadID), s1Headers, map[string]any{
 		"content":    "Please verify build pipeline",
 		"recipients": []string{"receiver@workstation"},
 	}, http.StatusCreated)
 	req1ID := int64(reqMsg1["message"].(map[string]any)["id"].(float64))
 
 	// Post a second request targeting the human operator.
-	reqMsg2 := client.mustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/requests", threadID), s1Headers, map[string]any{
+	reqMsg2 := client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/requests", threadID), s1Headers, map[string]any{
 		"content":    "Please approve release window",
 		"recipients": []string{"owner@odea"},
 	}, http.StatusCreated)
 	req2ID := int64(reqMsg2["message"].(map[string]any)["id"].(float64))
 
 	// 4. Receiver sees req1 (not req2), with thread metadata and `mine` populated.
-	myReqs := client.mustJSON(http.MethodGet, "/api/v3/me/requests?state=open&limit=200", s2Headers, nil, http.StatusOK)
+	myReqs := client.MustJSON(http.MethodGet, "/api/v3/me/requests?state=open&limit=200", s2Headers, nil, http.StatusOK)
 	items := myReqs["items"].([]any)
 	if len(items) != 1 {
 		t.Fatalf("receiver open requests = %d, want 1 (%v)", len(items), items)
@@ -213,30 +214,30 @@ func TestMeRequestsIntegration(t *testing.T) {
 	}
 
 	// Sender has 0 requests targeting them.
-	senderReqs := client.mustJSON(http.MethodGet, "/api/v3/me/requests", s1Headers, nil, http.StatusOK)
+	senderReqs := client.MustJSON(http.MethodGet, "/api/v3/me/requests", s1Headers, nil, http.StatusOK)
 	if len(senderReqs["items"].([]any)) != 0 {
 		t.Fatalf("sender open requests = %d, want 0", len(senderReqs["items"].([]any)))
 	}
 
 	// Operator sees req2 via ActorOperator auth.
-	opReqs := client.mustJSON(http.MethodGet, "/api/v3/me/requests", opHeaders, nil, http.StatusOK)
+	opReqs := client.MustJSON(http.MethodGet, "/api/v3/me/requests", opHeaders, nil, http.StatusOK)
 	opItems := opReqs["items"].([]any)
 	if len(opItems) != 1 || int64(opItems[0].(map[string]any)["id"].(float64)) != req2ID {
 		t.Fatalf("operator open requests = %v, want [%d]", opItems, req2ID)
 	}
 
 	// 5. Mark req1 done -> disappears from state=open, still returned by state=all.
-	client.mustJSON(http.MethodPost, fmt.Sprintf("/api/v3/requests/%d/status", req1ID), s2Headers, map[string]any{
+	client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/requests/%d/status", req1ID), s2Headers, map[string]any{
 		"state":  "done",
 		"result": "Pipeline verified green",
 	}, http.StatusOK)
 
-	afterDoneOpen := client.mustJSON(http.MethodGet, "/api/v3/me/requests?state=open", s2Headers, nil, http.StatusOK)
+	afterDoneOpen := client.MustJSON(http.MethodGet, "/api/v3/me/requests?state=open", s2Headers, nil, http.StatusOK)
 	if len(afterDoneOpen["items"].([]any)) != 0 {
 		t.Fatalf("receiver open requests after done = %d, want 0", len(afterDoneOpen["items"].([]any)))
 	}
 
-	afterDoneAll := client.mustJSON(http.MethodGet, "/api/v3/me/requests?state=all", s2Headers, nil, http.StatusOK)
+	afterDoneAll := client.MustJSON(http.MethodGet, "/api/v3/me/requests?state=all", s2Headers, nil, http.StatusOK)
 	allItems := afterDoneAll["items"].([]any)
 	if len(allItems) != 1 {
 		t.Fatalf("receiver all requests after done = %d, want 1", len(allItems))

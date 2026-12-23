@@ -15,12 +15,10 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"odea/server/internal/testmessaging"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
 	"go.uber.org/goleak"
 
 	"odea/server/internal/adapters/httpapi"
@@ -31,15 +29,11 @@ import (
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testmessaging"
 	"odea/server/internal/testorchestration"
-	"odea/server/internal/testpg"
 	"odea/server/internal/testui"
 )
-
-func startParityPG(t *testing.T) *pgxpool.Pool {
-	t.Helper()
-	return testpg.NewDatabase(t)
-}
 
 func TestUIParityIntegrationPG17(t *testing.T) {
 	defer goleak.VerifyNone(t,
@@ -49,7 +43,7 @@ func TestUIParityIntegrationPG17(t *testing.T) {
 		goleak.IgnoreTopFunction("github.com/jackc/pgx/v5/pgxpool.(*Pool).backgroundHealthCheck"),
 	)
 
-	pool := startParityPG(t)
+	pool := testhttp.StartParityPG(t)
 	clk := ports.RealClock{}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 
@@ -107,12 +101,12 @@ func TestUIParityIntegrationPG17(t *testing.T) {
 		RepoProposals:     machineRepo,
 		AdminDetails:      machineRepo,
 	})
-	sessionSvc := newTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
+	sessionSvc := testhttp.NewTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
 	messagingSvc := testmessaging.New(txMgr, messagingRepo, authRepo, nil, clk)
-	contentSvc := newTestContentService(txMgr, contentRepo, objStore, clk, secretKeys)
+	contentSvc := testhttp.NewTestContentService(txMgr, contentRepo, objStore, clk, secretKeys)
 	orchSvc := testorchestration.New(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, nil, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
-	projectsSvc := newTestProjectsService(txMgr, projectsRepo, clk)
+	projectsSvc := testhttp.NewTestProjectsService(txMgr, projectsRepo, clk)
 	uiSvc := testui.New(uiRepo, clk, "test")
 
 	router := httpapi.NewRouter(httpapi.Dependencies{
@@ -377,7 +371,7 @@ func TestUIParityIntegrationPG17(t *testing.T) {
 	resp, attData := doReq("POST", fmt.Sprintf("/api/v3/threads/%d/attachments", threadID), map[string]any{
 		"name":         "pixel.png",
 		"content_type": "image/png",
-		"data_base64":  samplePNGBase64,
+		"data_base64":  testhttp.SamplePNGBase64,
 	}, cookie, nil)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("upload attachment = %d %v", resp.StatusCode, attData)

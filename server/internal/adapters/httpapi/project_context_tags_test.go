@@ -11,6 +11,8 @@ import (
 	"testing"
 
 	"odea/server/db/migrations"
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testserver"
 )
 
 func TestProjectContextTagsMigrationEmbedded(t *testing.T) {
@@ -34,18 +36,18 @@ func TestProjectContextTagsMigrationEmbedded(t *testing.T) {
 }
 
 func TestProjectContextTagsIntegration(t *testing.T) {
-	h := setupW3Harness(t)
+	h := testserver.SetupW3Harness(t)
 	ctx := context.Background()
 
 	// Migration 000020: column exists, defaults to empty, CHECK rejects unknown tags.
 	var colType string
-	if err := h.pool.QueryRow(ctx, `
+	if err := h.Pool.QueryRow(ctx, `
 		SELECT data_type FROM information_schema.columns
 		WHERE table_name = 'repositories' AND column_name = 'context_tags'`).Scan(&colType); err != nil || colType != "ARRAY" {
 		t.Fatalf("context_tags column missing (type=%q err=%v)", colType, err)
 	}
 
-	resp, raw := rtJSON(t, h.srv, http.MethodPost, "/api/v3/ui/projects", map[string]any{"display_name": "Tagged Project"}, h.opHeaders)
+	resp, raw := testhttp.RtJSON(t, h.Srv, http.MethodPost, "/api/v3/ui/projects", map[string]any{"display_name": "Tagged Project"}, h.OpHeaders)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("create project: status=%d body=%s", resp.StatusCode, raw)
 	}
@@ -60,17 +62,17 @@ func TestProjectContextTagsIntegration(t *testing.T) {
 	if !reflect.DeepEqual(created.Spaces, []string{"default"}) || created.AllSpaces {
 		t.Fatalf("new project spaces = (%#v, all=%v), want ([default], false)", created.Spaces, created.AllSpaces)
 	}
-	if _, err := h.pool.Exec(ctx, `UPDATE repositories SET context_tags = ARRAY['other'] WHERE id = $1`, created.ID); err == nil {
+	if _, err := h.Pool.Exec(ctx, `UPDATE repositories SET context_tags = ARRAY['other'] WHERE id = $1`, created.ID); err == nil {
 		t.Fatal("CHECK constraint must reject unknown context tags")
 	}
 
 	// Seed work and personal spaces for the operator.
 	for _, sp := range []struct{ key, label string }{{"work", "Pro"}, {"personal", "Perso"}} {
-		if _, err := h.pool.Exec(ctx, `
+		if _, err := h.Pool.Exec(ctx, `
 			INSERT INTO spaces (owner_user_id, key, label, is_default)
 			VALUES ($1, $2, $3, FALSE)
 			ON CONFLICT (owner_user_id, key) DO NOTHING
-		`, h.ownerUserID, sp.key, sp.label); err != nil {
+		`, h.OwnerUserID, sp.key, sp.label); err != nil {
 			t.Fatalf("seed space %s: %v", sp.key, err)
 		}
 	}
@@ -88,7 +90,7 @@ func TestProjectContextTagsIntegration(t *testing.T) {
 		{"both_dedup_sorted", []string{"work", "personal", "work"}, false, []string{"personal", "work"}, false},
 		{"all_spaces", []string{}, true, []string{}, true},
 	} {
-		resp, raw := rtJSON(t, h.srv, http.MethodPut, path, map[string]any{"spaces": tc.in, "all_spaces": tc.all}, h.opHeaders)
+		resp, raw := testhttp.RtJSON(t, h.Srv, http.MethodPut, path, map[string]any{"spaces": tc.in, "all_spaces": tc.all}, h.OpHeaders)
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("%s: PUT status=%d body=%s", tc.name, resp.StatusCode, raw)
 		}
@@ -101,7 +103,7 @@ func TestProjectContextTagsIntegration(t *testing.T) {
 			t.Fatalf("%s: PUT spaces=(%v, %v) want (%v, %v)", tc.name, put.Spaces, put.AllSpaces, tc.want, tc.wantAll)
 		}
 		// Read-back through the detail and list endpoints.
-		_, raw = rtJSON(t, h.srv, http.MethodGet, fmt.Sprintf("/api/v3/projects/%d", created.ID), nil, h.opHeaders)
+		_, raw = testhttp.RtJSON(t, h.Srv, http.MethodGet, fmt.Sprintf("/api/v3/projects/%d", created.ID), nil, h.OpHeaders)
 		var got struct {
 			Spaces    []string `json:"spaces"`
 			AllSpaces bool     `json:"all_spaces"`
@@ -110,7 +112,7 @@ func TestProjectContextTagsIntegration(t *testing.T) {
 		if !reflect.DeepEqual(got.Spaces, tc.want) || got.AllSpaces != tc.wantAll {
 			t.Fatalf("%s: GET detail spaces=(%v, %v) want (%v, %v)", tc.name, got.Spaces, got.AllSpaces, tc.want, tc.wantAll)
 		}
-		_, raw = rtJSON(t, h.srv, http.MethodGet, "/api/v3/projects", nil, h.opHeaders)
+		_, raw = testhttp.RtJSON(t, h.Srv, http.MethodGet, "/api/v3/projects", nil, h.OpHeaders)
 		var list struct {
 			Items []struct {
 				ID        int64    `json:"id"`
@@ -134,23 +136,23 @@ func TestProjectContextTagsIntegration(t *testing.T) {
 	}
 
 	// Unknown space key -> 422; stored value unchanged.
-	if _, raw := rtJSON(t, h.srv, http.MethodPut, path, map[string]any{"spaces": []string{"work"}, "all_spaces": false}, h.opHeaders); raw == nil {
+	if _, raw := testhttp.RtJSON(t, h.Srv, http.MethodPut, path, map[string]any{"spaces": []string{"work"}, "all_spaces": false}, h.OpHeaders); raw == nil {
 		t.Fatal("empty response")
 	}
-	resp, raw = rtJSON(t, h.srv, http.MethodPut, path, map[string]any{"spaces": []string{"work", "hobby"}, "all_spaces": false}, h.opHeaders)
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPut, path, map[string]any{"spaces": []string{"work", "hobby"}, "all_spaces": false}, h.OpHeaders)
 	if resp.StatusCode != http.StatusUnprocessableEntity {
 		t.Fatalf("unknown space: status=%d body=%s, want 422", resp.StatusCode, raw)
 	}
 	var stored []string
-	if err := h.pool.QueryRow(ctx, `
+	if err := h.Pool.QueryRow(ctx, `
 		SELECT ARRAY(SELECT s.key FROM repository_spaces rs JOIN spaces s ON s.id = rs.space_id WHERE rs.repository_id = $1 ORDER BY s.key)
 	`, created.ID).Scan(&stored); err != nil || !reflect.DeepEqual(stored, []string{"work"}) {
 		t.Fatalf("stored spaces after rejected PUT = %v (err=%v), want [work]", stored, err)
 	}
 
 	// Agent sessions are refused: operator only.
-	_, sessCode, _ := h.declareSession(t, "tag-agent")
-	resp, raw = rtJSON(t, h.srv, http.MethodPut, path, map[string]any{"spaces": []string{"personal"}, "all_spaces": false}, h.sessionHeaders(sessCode))
+	_, sessCode, _ := h.DeclareSession(t, "tag-agent")
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPut, path, map[string]any{"spaces": []string{"personal"}, "all_spaces": false}, h.SessionHeaders(sessCode))
 	if resp.StatusCode < 400 || resp.StatusCode >= 500 {
 		t.Fatalf("agent session PUT: status=%d body=%s, want 4xx", resp.StatusCode, raw)
 	}

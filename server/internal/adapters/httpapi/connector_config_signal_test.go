@@ -8,8 +8,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"odea/server/internal/testmessaging"
-	"odea/server/internal/testui"
 	"testing"
 	"time"
 
@@ -17,15 +15,18 @@ import (
 	"odea/server/internal/adapters/postgres"
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testmessaging"
 	"odea/server/internal/testorchestration"
+	"odea/server/internal/testui"
 )
 
 // GH #31: the actions poll tells a connector that its own configuration
 // changed, and only its own.
 func TestConnectorActionsSignalConfigChange(t *testing.T) {
-	pool, bus := startConnectorTestPG(t)
+	pool, bus := testhttp.StartConnectorTestPG(t)
 
-	clk := &mutableClock{now: time.Date(2026, 12, 8, 10, 0, 0, 0, time.UTC)}
+	clk := &testhttp.MutableClock{Current: time.Date(2026, 12, 8, 10, 0, 0, 0, time.UTC)}
 	tx := postgres.NewTxManager(pool)
 	authRepo := postgres.NewAuthRepo(pool)
 	machRepo := postgres.NewMachineRepo(pool)
@@ -72,7 +73,7 @@ func TestConnectorActionsSignalConfigChange(t *testing.T) {
 		RepoProposals:     machRepo,
 		AdminDetails:      machRepo,
 	})
-	sessSvc := newTestSessionService(tx, sessRepo, eph, clk, "test-config-signal")
+	sessSvc := testhttp.NewTestSessionService(tx, sessRepo, eph, clk, "test-config-signal")
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
@@ -101,7 +102,7 @@ func TestConnectorActionsSignalConfigChange(t *testing.T) {
 		srv.Close()
 	})
 
-	setupResp, setupBody := rtJSON(t, srv, http.MethodPost, "/api/v3/ui/setup", map[string]any{
+	setupResp, setupBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/ui/setup", map[string]any{
 		"login":             "owner",
 		"email":             "owner@example.test",
 		"display_name":      "Owner",
@@ -124,7 +125,7 @@ func TestConnectorActionsSignalConfigChange(t *testing.T) {
 
 	enroll := func(machine string) map[string]string {
 		t.Helper()
-		resp, raw := rtJSON(t, srv, http.MethodPost, "/api/v3/enroll", map[string]any{
+		resp, raw := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/enroll", map[string]any{
 			"machine": machine, "account": "owner", "kind": "machine",
 		}, nil)
 		var enr struct {
@@ -134,10 +135,10 @@ func TestConnectorActionsSignalConfigChange(t *testing.T) {
 		if resp.StatusCode != http.StatusCreated || json.Unmarshal(raw, &enr) != nil {
 			t.Fatalf("enroll %s status=%d body=%s", machine, resp.StatusCode, raw)
 		}
-		if resp, raw := rtJSON(t, srv, http.MethodPost, "/api/v3/admin/enrollments/"+enr.UserCode+"/approve", map[string]any{}, opHeaders); resp.StatusCode != http.StatusOK {
+		if resp, raw := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/admin/enrollments/"+enr.UserCode+"/approve", map[string]any{}, opHeaders); resp.StatusCode != http.StatusOK {
 			t.Fatalf("approve %s status=%d body=%s", machine, resp.StatusCode, raw)
 		}
-		_, raw = rtJSON(t, srv, http.MethodPost, "/api/v3/enroll/token", map[string]any{"device_code": enr.DeviceCode}, nil)
+		_, raw = testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/enroll/token", map[string]any{"device_code": enr.DeviceCode}, nil)
 		var tok struct {
 			Token string `json:"token"`
 		}
@@ -154,7 +155,7 @@ func TestConnectorActionsSignalConfigChange(t *testing.T) {
 		if err := pool.QueryRow(context.Background(), `SELECT id FROM machines WHERE name = $1`, machine).Scan(&machineID); err != nil {
 			t.Fatal(err)
 		}
-		if resp, raw := rtJSON(t, srv, http.MethodPost, "/api/v3/ui/machines/choices", map[string]any{
+		if resp, raw := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/ui/machines/choices", map[string]any{
 			"machine_id": machineID, "kind": kind, "key": key, "state": state,
 		}, opHeaders); resp.StatusCode != http.StatusOK {
 			t.Fatalf("choice %s %s status=%d body=%s", kind, key, resp.StatusCode, raw)
@@ -162,7 +163,7 @@ func TestConnectorActionsSignalConfigChange(t *testing.T) {
 	}
 	config := func(h map[string]string) string {
 		t.Helper()
-		_, raw := rtJSON(t, srv, http.MethodGet, "/api/v3/connector/config", nil, h)
+		_, raw := testhttp.RtJSON(t, srv, http.MethodGet, "/api/v3/connector/config", nil, h)
 		var out struct {
 			Version string `json:"version"`
 		}
@@ -174,7 +175,7 @@ func TestConnectorActionsSignalConfigChange(t *testing.T) {
 	// poll: one actions poll of a connector that last read `known`.
 	poll := func(h map[string]string, known, wait string) string {
 		t.Helper()
-		resp, raw := rtJSON(t, srv, http.MethodGet, "/api/v3/connector/actions?wait="+wait+"&configuration="+url.QueryEscape(known), nil, h)
+		resp, raw := testhttp.RtJSON(t, srv, http.MethodGet, "/api/v3/connector/actions?wait="+wait+"&configuration="+url.QueryEscape(known), nil, h)
 		var out struct {
 			Configuration string `json:"configuration"`
 			Actions       []any  `json:"actions"`
@@ -234,7 +235,7 @@ func TestConnectorActionsSignalConfigChange(t *testing.T) {
 	for _, write := range []func(){
 		func() { choose("machine-a", "tool", "claude-code", "confirmed") },
 		func() { // the installer, from the machine itself
-			rtJSON(t, srv, http.MethodPut, "/api/v3/connector/choices", map[string]any{
+			testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/connector/choices", map[string]any{
 				"repositories": map[string]string{"/srv/other": "confirmed"},
 			}, machA)
 		},

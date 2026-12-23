@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"odea/server/internal/testmessaging"
 	"strings"
 	"testing"
 	"time"
@@ -20,6 +19,8 @@ import (
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testmessaging"
 	"odea/server/internal/testorchestration"
 	"odea/server/internal/testui"
 )
@@ -27,7 +28,7 @@ import (
 // TestUINetworkAndForYouIntegrationPG17 covers the join-request lifecycle in
 // For You, the network feed (/ui/recent) and the lost-connection card.
 func TestUINetworkAndForYouIntegrationPG17(t *testing.T) {
-	pool := startParityPG(t)
+	pool := testhttp.StartParityPG(t)
 	clk := ports.RealClock{}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 
@@ -91,11 +92,11 @@ func TestUINetworkAndForYouIntegrationPG17(t *testing.T) {
 			RepoProposals:     machineRepo,
 			AdminDetails:      machineRepo,
 		}),
-		Sessions:      newTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test"),
+		Sessions:      testhttp.NewTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test"),
 		Messaging:     messagingSvc,
-		Content:       newTestContentService(txMgr, contentRepo, s3.NewMemoryObjectStore(), clk, secretKeys),
+		Content:       testhttp.NewTestContentService(txMgr, contentRepo, s3.NewMemoryObjectStore(), clk, secretKeys),
 		Orchestration: orchSvc,
-		Projects:      newTestProjectsService(txMgr, projectsRepo, clk),
+		Projects:      testhttp.NewTestProjectsService(txMgr, projectsRepo, clk),
 		UI:            testui.New(uiRepo, clk, "test"),
 		PasskeyRPID:   "localhost",
 		PasskeyOrigin: "https://localhost",
@@ -274,7 +275,7 @@ func TestUINetworkAndForYouIntegrationPG17(t *testing.T) {
 //  3. Inviting an ended session from the web UI returns 409 with structured
 //     error code "session_ended" and no CLI-only "odea pulse" hint.
 func TestEndedSessionJoinRequestAndInviteErrorPG17(t *testing.T) {
-	pool := startParityPG(t)
+	pool := testhttp.StartParityPG(t)
 	clk := ports.RealClock{}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 
@@ -293,7 +294,7 @@ func TestEndedSessionJoinRequestAndInviteErrorPG17(t *testing.T) {
 	if err != nil {
 		t.Fatalf("secret key ring: %v", err)
 	}
-	sessSvc := newTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
+	sessSvc := testhttp.NewTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
 	messagingSvc := testmessaging.New(txMgr, messagingRepo, authRepo, nil, clk)
 	orchSvc := testorchestration.New(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, nil, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
@@ -341,9 +342,9 @@ func TestEndedSessionJoinRequestAndInviteErrorPG17(t *testing.T) {
 		}),
 		Sessions:      sessSvc,
 		Messaging:     messagingSvc,
-		Content:       newTestContentService(txMgr, contentRepo, s3.NewMemoryObjectStore(), clk, secretKeys),
+		Content:       testhttp.NewTestContentService(txMgr, contentRepo, s3.NewMemoryObjectStore(), clk, secretKeys),
 		Orchestration: orchSvc,
-		Projects:      newTestProjectsService(txMgr, projectsRepo, clk),
+		Projects:      testhttp.NewTestProjectsService(txMgr, projectsRepo, clk),
 		UI:            testui.New(uiRepo, clk, "test"),
 		PasskeyRPID:   "localhost",
 		PasskeyOrigin: "https://localhost",

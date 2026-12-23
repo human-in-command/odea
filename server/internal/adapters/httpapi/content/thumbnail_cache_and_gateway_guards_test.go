@@ -1,4 +1,4 @@
-package httpapi
+package content_test
 
 import (
 	"bytes"
@@ -12,7 +12,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"odea/server/internal/testmessaging"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -20,21 +19,23 @@ import (
 	"strings"
 	"sync"
 	"testing"
-
-	contenthttp "odea/server/internal/adapters/httpapi/content"
-	"odea/server/internal/adapters/httpapi/httpx"
-	contentapp "odea/server/internal/app/content"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"odea/server/internal/adapters/httpapi"
+	contenthttp "odea/server/internal/adapters/httpapi/content"
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/adapters/s3"
 	authapp "odea/server/internal/app/auth"
+	contentapp "odea/server/internal/app/content"
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testmessaging"
 	"odea/server/internal/testorchestration"
 	"odea/server/internal/testpg"
 	"odea/server/internal/testui"
@@ -373,16 +374,16 @@ func TestWave5BContentMediaGatewayIntegration(t *testing.T) {
 		RepoProposals:     machineRepo,
 		AdminDetails:      machineRepo,
 	})
-	sessionSvc := newTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
+	sessionSvc := testhttp.NewTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
 	messagingSvc := testmessaging.New(txMgr, messagingRepo, authRepo, bus, clk)
-	contentSvc := newTestContentService(txMgr, contentRepo, objStore, clk, secretKeys)
+	contentSvc := testhttp.NewTestContentService(txMgr, contentRepo, objStore, clk, secretKeys)
 	contentSvc.SetEventBus(bus)
 	orchSvc := testorchestration.New(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, bus, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
-	projectsSvc := newTestProjectsService(txMgr, projectsRepo, clk)
+	projectsSvc := testhttp.NewTestProjectsService(txMgr, projectsRepo, clk)
 	uiSvc := testui.New(uiRepo, clk, "test")
 
-	router := NewRouter(Dependencies{
+	router := httpapi.NewRouter(httpapi.Dependencies{
 		Ephemeral: ephemeral,
 		Version:   "test", Logger: logger, Clock: clk, DBReady: true, EventBus: bus,
 		Auth: authSvc, Enrollment: enrollSvc, Machines: machineSvc, Sessions: sessionSvc,

@@ -15,16 +15,17 @@ import (
 	authapp "odea/server/internal/app/auth"
 	workerapp "odea/server/internal/app/worker"
 	"odea/server/internal/domain"
+	"odea/server/internal/testhttp"
 	"odea/server/internal/testui"
 	"odea/server/internal/testworker"
 )
 
 func TestWakeupsPauseSwitchAndBurstFreeResumePG17(t *testing.T) {
-	pool, bus := startConnectorTestPG(t)
+	pool, bus := testhttp.StartConnectorTestPG(t)
 	ctx := context.Background()
 
 	baseNow := time.Date(2026, 12, 13, 10, 0, 0, 0, time.UTC)
-	clk := &mutableClock{now: baseNow}
+	clk := &testhttp.MutableClock{Current: baseNow}
 	tx := postgres.NewTxManager(pool)
 	authRepo := postgres.NewAuthRepo(pool)
 	machRepo := postgres.NewMachineRepo(pool)
@@ -74,7 +75,7 @@ func TestWakeupsPauseSwitchAndBurstFreeResumePG17(t *testing.T) {
 	})
 
 	// 1. Setup Owner A via /api/v3/ui/setup.
-	setupResp, setupBody := rtJSON(t, srv, http.MethodPost, "/api/v3/ui/setup", map[string]any{
+	setupResp, setupBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/ui/setup", map[string]any{
 		"login":             "owner-a",
 		"email":             "owner-a@example.test",
 		"display_name":      "Owner A",
@@ -101,7 +102,7 @@ func TestWakeupsPauseSwitchAndBurstFreeResumePG17(t *testing.T) {
 	}
 
 	// Default preferences: wakeups_paused is false in both settings and /ui/me.
-	getResp, getBody := rtJSON(t, srv, http.MethodGet, "/api/v3/ui/settings/auto-handoff", nil, opHeaders)
+	getResp, getBody := testhttp.RtJSON(t, srv, http.MethodGet, "/api/v3/ui/settings/auto-handoff", nil, opHeaders)
 	if getResp.StatusCode != http.StatusOK {
 		t.Fatalf("GET settings status=%d body=%s", getResp.StatusCode, string(getBody))
 	}
@@ -113,7 +114,7 @@ func TestWakeupsPauseSwitchAndBurstFreeResumePG17(t *testing.T) {
 		t.Fatalf("default wakeups_paused = %v, want false", settings["wakeups_paused"])
 	}
 
-	meResp, meBody := rtJSON(t, srv, http.MethodGet, "/api/v3/ui/me", nil, opHeaders)
+	meResp, meBody := testhttp.RtJSON(t, srv, http.MethodGet, "/api/v3/ui/me", nil, opHeaders)
 	if meResp.StatusCode != http.StatusOK {
 		t.Fatalf("GET /ui/me status=%d body=%s", meResp.StatusCode, string(meBody))
 	}
@@ -188,7 +189,7 @@ func TestWakeupsPauseSwitchAndBurstFreeResumePG17(t *testing.T) {
 	agentB, sessB, threadB := seedOwner(ownerBID, "host-b", "agent-b", "wkb01")
 
 	// 3. Pause wake-ups for Owner A.
-	putResp, putBody := rtJSON(t, srv, http.MethodPut, "/api/v3/ui/settings/auto-handoff", map[string]any{
+	putResp, putBody := testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/ui/settings/auto-handoff", map[string]any{
 		"wakeups_paused": true,
 	}, opHeaders)
 	if putResp.StatusCode != http.StatusOK {
@@ -265,7 +266,7 @@ func TestWakeupsPauseSwitchAndBurstFreeResumePG17(t *testing.T) {
 
 	// 4. Unpause Owner A at 10:12: atomic resume rule applies with no burst.
 	resumeAt := clk.Now().UTC()
-	putResp, putBody = rtJSON(t, srv, http.MethodPut, "/api/v3/ui/settings/auto-handoff", map[string]any{
+	putResp, putBody = testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/ui/settings/auto-handoff", map[string]any{
 		"wakeups_paused": false,
 	}, opHeaders)
 	if putResp.StatusCode != http.StatusOK {

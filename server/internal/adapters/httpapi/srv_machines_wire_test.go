@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	uihttp "odea/server/internal/adapters/httpapi/ui"
+	"odea/server/internal/testhttp"
 )
 
 func TestSrvMachinesLaunchScopeWireParity(t *testing.T) {
@@ -21,8 +22,8 @@ func TestSrvMachinesLaunchScopeWireParity(t *testing.T) {
 		LaunchesElsewhere: true,
 		Machine:           "alpha<1>&2",
 	}
-	assertSameJSONValue(t, "launch_scope", scopeBefore, scopeAfter)
-	if b, a := wireBytes(t, scopeBefore), wireBytes(t, scopeAfter); b != a {
+	testhttp.AssertSameJSONValue(t, "launch_scope", scopeBefore, scopeAfter)
+	if b, a := testhttp.WireBytes(t, scopeBefore), testhttp.WireBytes(t, scopeAfter); b != a {
 		t.Errorf("launch_scope wire bytes mismatch:\nbefore: %s\n after: %s", b, a)
 	}
 
@@ -41,8 +42,8 @@ func TestSrvMachinesChoicesWireParity(t *testing.T) {
 		Count:   0,
 		Items:   []uihttp.MachineChoiceItem{},
 	}
-	assertSameJSONValue(t, "choices_empty", emptyBefore, emptyAfter)
-	if b, a := wireBytes(t, emptyBefore), wireBytes(t, emptyAfter); b != a {
+	testhttp.AssertSameJSONValue(t, "choices_empty", emptyBefore, emptyAfter)
+	if b, a := testhttp.WireBytes(t, emptyBefore), testhttp.WireBytes(t, emptyAfter); b != a {
 		t.Errorf("choices_empty wire bytes mismatch:\nbefore: %s\n after: %s", b, a)
 	}
 
@@ -80,8 +81,8 @@ func TestSrvMachinesChoicesWireParity(t *testing.T) {
 			},
 		},
 	}
-	assertSameJSONValue(t, "choices_populated", populatedBefore, populatedAfter)
-	if b, a := wireBytes(t, populatedBefore), wireBytes(t, populatedAfter); b != a {
+	testhttp.AssertSameJSONValue(t, "choices_populated", populatedBefore, populatedAfter)
+	if b, a := testhttp.WireBytes(t, populatedBefore), testhttp.WireBytes(t, populatedAfter); b != a {
 		t.Errorf("choices_populated wire bytes mismatch:\nbefore: %s\n after: %s", b, a)
 	}
 }
@@ -115,8 +116,8 @@ func TestSrvMachinesBrowseWireParity(t *testing.T) {
 		Tool:       "claude",
 		Truncated:  json.RawMessage("null"),
 	}
-	assertSameJSONValue(t, "browse_empty", emptyBefore, emptyAfter)
-	if b, a := wireBytes(t, emptyBefore), wireBytes(t, emptyAfter); b != a {
+	testhttp.AssertSameJSONValue(t, "browse_empty", emptyBefore, emptyAfter)
+	if b, a := testhttp.WireBytes(t, emptyBefore), testhttp.WireBytes(t, emptyAfter); b != a {
 		t.Errorf("browse_empty wire bytes mismatch:\nbefore: %s\n after: %s", b, a)
 	}
 
@@ -146,8 +147,8 @@ func TestSrvMachinesBrowseWireParity(t *testing.T) {
 		Tool:       "claude",
 		Truncated:  json.RawMessage(`false`),
 	}
-	assertSameJSONValue(t, "browse_filled", filledBefore, filledAfter)
-	if b, a := wireBytes(t, filledBefore), wireBytes(t, filledAfter); b != a {
+	testhttp.AssertSameJSONValue(t, "browse_filled", filledBefore, filledAfter)
+	if b, a := testhttp.WireBytes(t, filledBefore), testhttp.WireBytes(t, filledAfter); b != a {
 		t.Errorf("browse_filled wire bytes mismatch:\nbefore: %s\n after: %s", b, a)
 	}
 
@@ -199,8 +200,8 @@ func TestSrvMachinesBrowseWireParity(t *testing.T) {
 			Tool:       "claude",
 			Truncated:  uihttp.RawOrDefault(newMap["truncated"], json.RawMessage("null")),
 		}
-		assertSameJSONValue(t, tc.name, before, after)
-		if b, a := wireBytes(t, before), wireBytes(t, after); b != a {
+		testhttp.AssertSameJSONValue(t, tc.name, before, after)
+		if b, a := testhttp.WireBytes(t, before), testhttp.WireBytes(t, after); b != a {
 			t.Errorf("%s wire bytes mismatch:\nbefore: %s\n after: %s", tc.name, b, a)
 		}
 	}

@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"odea/server/internal/testmessaging"
 	"strconv"
 	"strings"
 	"testing"
@@ -18,15 +17,17 @@ import (
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/domain"
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testmessaging"
 	"odea/server/internal/testorchestration"
 	"odea/server/internal/testui"
 )
 
 func TestToolAccountBillingTierOverridePG17(t *testing.T) {
-	pool, bus := startConnectorTestPG(t)
+	pool, bus := testhttp.StartConnectorTestPG(t)
 	ctx := context.Background()
 
-	clk := &mutableClock{now: time.Date(2026, 12, 13, 18, 30, 0, 0, time.UTC)}
+	clk := &testhttp.MutableClock{Current: time.Date(2026, 12, 13, 18, 30, 0, 0, time.UTC)}
 	tx := postgres.NewTxManager(pool)
 	authRepo := postgres.NewAuthRepo(pool)
 	machRepo := postgres.NewMachineRepo(pool)
@@ -73,7 +74,7 @@ func TestToolAccountBillingTierOverridePG17(t *testing.T) {
 		RepoProposals:     machRepo,
 		AdminDetails:      machRepo,
 	})
-	sessSvc := newTestSessionService(tx, sessRepo, eph, clk, "test-override")
+	sessSvc := testhttp.NewTestSessionService(tx, sessRepo, eph, clk, "test-override")
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
@@ -102,7 +103,7 @@ func TestToolAccountBillingTierOverridePG17(t *testing.T) {
 		srv.Close()
 	})
 
-	setupResp, setupBody := rtJSON(t, srv, http.MethodPost, "/api/v3/ui/setup", map[string]any{
+	setupResp, setupBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/ui/setup", map[string]any{
 		"login":             "owner",
 		"email":             "owner@example.test",
 		"display_name":      "Owner",
@@ -148,14 +149,14 @@ func TestToolAccountBillingTierOverridePG17(t *testing.T) {
 		{"billing_tier_override": "local"},
 		{"billing_tier_override": "enterprise"},
 	} {
-		resp, body := rtJSON(t, srv, http.MethodPost, paidPath, payload, opHeaders)
+		resp, body := testhttp.RtJSON(t, srv, http.MethodPost, paidPath, payload, opHeaders)
 		if resp.StatusCode != http.StatusUnprocessableEntity {
 			t.Fatalf("payload %v status=%d body=%s, want 422", payload, resp.StatusCode, string(body))
 		}
 	}
 
 	// 2. Local accounts are protected and return 409 local_billing_tier_protected.
-	locResp, locBody := rtJSON(t, srv, http.MethodPost, localPath, map[string]any{"billing_tier_override": "free"}, opHeaders)
+	locResp, locBody := testhttp.RtJSON(t, srv, http.MethodPost, localPath, map[string]any{"billing_tier_override": "free"}, opHeaders)
 	if locResp.StatusCode != http.StatusConflict {
 		t.Fatalf("local override status=%d body=%s, want 409", locResp.StatusCode, string(locBody))
 	}
@@ -164,7 +165,7 @@ func TestToolAccountBillingTierOverridePG17(t *testing.T) {
 	}
 
 	// 3. Switch paid account to 'free': returns effective_billing_tier='free' and logs to audit_log.
-	resp, body := rtJSON(t, srv, http.MethodPost, paidPath, map[string]any{"billing_tier_override": "free"}, opHeaders)
+	resp, body := testhttp.RtJSON(t, srv, http.MethodPost, paidPath, map[string]any{"billing_tier_override": "free"}, opHeaders)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("set free status=%d body=%s", resp.StatusCode, string(body))
 	}
@@ -212,7 +213,7 @@ func TestToolAccountBillingTierOverridePG17(t *testing.T) {
 	// 5. GET /api/v3/ui/tool-accounts, GET /api/v3/machines, and GET /api/v3/ui/quotas all expose
 	//    billing_tier_override='free' and effective_billing_tier='free' (and billing_tier='free').
 	for _, endpoint := range []string{"/api/v3/ui/tool-accounts", "/api/v3/machines", "/api/v3/ui/quotas"} {
-		getResp, getBody := rtJSON(t, srv, http.MethodGet, endpoint, nil, opHeaders)
+		getResp, getBody := testhttp.RtJSON(t, srv, http.MethodGet, endpoint, nil, opHeaders)
 		if getResp.StatusCode != http.StatusOK {
 			t.Fatalf("GET %s status=%d body=%s", endpoint, getResp.StatusCode, string(getBody))
 		}
@@ -224,11 +225,11 @@ func TestToolAccountBillingTierOverridePG17(t *testing.T) {
 
 	// 6. The strict 2-state choice refuses a null override; setting "paid" back restores
 	// the paid tier and writes another audit_log row.
-	resetResp, resetBody := rtJSON(t, srv, http.MethodPost, paidPath, map[string]any{"billing_tier_override": nil}, opHeaders)
+	resetResp, resetBody := testhttp.RtJSON(t, srv, http.MethodPost, paidPath, map[string]any{"billing_tier_override": nil}, opHeaders)
 	if resetResp.StatusCode != http.StatusUnprocessableEntity {
 		t.Fatalf("null override status=%d body=%s, want 422", resetResp.StatusCode, string(resetBody))
 	}
-	paidResp, paidBody := rtJSON(t, srv, http.MethodPost, paidPath, map[string]any{"billing_tier_override": "paid"}, opHeaders)
+	paidResp, paidBody := testhttp.RtJSON(t, srv, http.MethodPost, paidPath, map[string]any{"billing_tier_override": "paid"}, opHeaders)
 	if paidResp.StatusCode != http.StatusOK {
 		t.Fatalf("set paid status=%d body=%s", paidResp.StatusCode, string(paidBody))
 	}

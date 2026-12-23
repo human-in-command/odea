@@ -18,6 +18,7 @@ import (
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/testhttp"
 )
 
 // TestUsageCacheEfficiencyEndpoint verifies on real PostgreSQL that
@@ -26,7 +27,7 @@ import (
 // a >60m pause, and a gemini session without cache_write whose post-pause
 // input spike is flagged as a cold reload.
 func TestUsageCacheEfficiencyEndpoint(t *testing.T) {
-	pool := startParityPG(t)
+	pool := testhttp.StartParityPG(t)
 	ctx := context.Background()
 
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -76,7 +77,7 @@ func TestUsageCacheEfficiencyEndpoint(t *testing.T) {
 		RepoProposals:     machRepo,
 		AdminDetails:      machRepo,
 	})
-	sessSvc := newTestSessionService(txMgr, sessRepo, eph, clk, "test-usage-cache")
+	sessSvc := testhttp.NewTestSessionService(txMgr, sessRepo, eph, clk, "test-usage-cache")
 
 	router := httpapi.NewRouter(httpapi.Dependencies{
 		Version: "test-usage-cache", Logger: logger, Clock: clk, DBReady: true, EventBus: bus,

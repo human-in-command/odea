@@ -11,7 +11,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/textproto"
-	"odea/server/internal/testmessaging"
 	"strings"
 	"sync"
 	"testing"
@@ -21,6 +20,8 @@ import (
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/domain"
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testmessaging"
 	"odea/server/internal/testorchestration"
 	"odea/server/internal/testpg"
 	"odea/server/internal/testui"
@@ -78,28 +79,11 @@ func TestWakeupScheduleSpecToEveryTimesUnit(t *testing.T) {
 	}
 }
 
-type syncedLogBuffer struct {
-	mu  sync.Mutex
-	buf bytes.Buffer
-}
-
-func (b *syncedLogBuffer) Write(p []byte) (int, error) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.buf.Write(p)
-}
-
-func (b *syncedLogBuffer) String() string {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.buf.String()
-}
-
 func TestBlindspotParityGapsIntegration(t *testing.T) {
 	ctx := context.Background()
 	pool := testpg.NewDatabase(t)
 
-	clk := &mutableTestClock{now: time.Date(2026, 12, 3, 10, 0, 0, 0, time.UTC)}
+	clk := &testhttp.MutableTestClock{Current: time.Date(2026, 12, 3, 10, 0, 0, 0, time.UTC)}
 	txMgr := postgres.NewTxManager(pool)
 	authRepo := postgres.NewAuthRepo(pool)
 	machRepo := postgres.NewMachineRepo(pool)
@@ -108,13 +92,13 @@ func TestBlindspotParityGapsIntegration(t *testing.T) {
 	contentRepo := postgres.NewContentRepo(pool)
 	orchRepo := postgres.NewOrchestrationRepo(pool)
 	ephemeral := postgres.NewEphemeralStore(pool, clk)
-	bus := &recordingEventBus{}
-	objects := newMemObjectStore()
+	bus := &testhttp.RecordingEventBus{}
+	objects := testhttp.NewMemObjectStore()
 
 	gwRepo := postgres.NewGatewayRepo(pool)
 	uiRepo := postgres.NewUIRepo(pool)
 	msgSvc := testmessaging.New(txMgr, msgRepo, authRepo, bus, clk)
-	contentSvc := newTestContentService(txMgr, contentRepo, objects, clk, domain.SecretKeyRing{})
+	contentSvc := testhttp.NewTestContentService(txMgr, contentRepo, objects, clk, domain.SecretKeyRing{})
 	orchSvc := testorchestration.New(txMgr, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
 	authSvc := authapp.NewService(txMgr, authapp.Stores{
@@ -153,10 +137,10 @@ func TestBlindspotParityGapsIntegration(t *testing.T) {
 		RepoProposals:     machRepo,
 		AdminDetails:      machRepo,
 	})
-	sessSvc := newTestSessionService(txMgr, sessRepo, ephemeral, clk, "test-f2")
+	sessSvc := testhttp.NewTestSessionService(txMgr, sessRepo, ephemeral, clk, "test-f2")
 	uiSvc := testui.New(uiRepo, clk, "test-f2")
 
-	logBuf := &syncedLogBuffer{}
+	logBuf := &testhttp.SyncedLogBuffer{}
 	logger := slog.New(slog.NewJSONHandler(logBuf, &slog.HandlerOptions{Level: slog.LevelInfo}))
 	router := NewRouter(Dependencies{
 		Version:       "test-f2",
@@ -537,7 +521,7 @@ func TestBlindspotParityGapsIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create multipart part: %v", err)
 	}
-	_, _ = part.Write(makeSamplePNGBytes(t))
+	_, _ = part.Write(testhttp.MakeSamplePNGBytes(t))
 	_ = mpWriter.Close()
 	upReq, _ := http.NewRequest(http.MethodPost, fmt.Sprintf("%s/api/v3/threads/%d/attachments", srv.URL, threadID), &mpBuf)
 	upReq.Header.Set("Content-Type", mpWriter.FormDataContentType())

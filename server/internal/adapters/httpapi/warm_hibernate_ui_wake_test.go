@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"odea/server/internal/testmessaging"
 	"testing"
 	"time"
 
@@ -19,6 +18,8 @@ import (
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testmessaging"
 	"odea/server/internal/testorchestration"
 	"odea/server/internal/testui"
 )
@@ -34,10 +35,10 @@ import (
 //  3. Human question answers posted via POST /api/v3/ui/answer also wake
 //     hibernated handoffs in that thread.
 func TestWarmHibernateUIWakeAndParticipantVisibilityPG17(t *testing.T) {
-	pool, bus := startConnectorTestPG(t)
+	pool, bus := testhttp.StartConnectorTestPG(t)
 	ctx := context.Background()
 
-	clk := &mutableClock{now: time.Date(2026, 12, 14, 13, 0, 0, 0, time.UTC)}
+	clk := &testhttp.MutableClock{Current: time.Date(2026, 12, 14, 13, 0, 0, 0, time.UTC)}
 	tx := postgres.NewTxManager(pool)
 	authRepo := postgres.NewAuthRepo(pool)
 	machRepo := postgres.NewMachineRepo(pool)
@@ -84,7 +85,7 @@ func TestWarmHibernateUIWakeAndParticipantVisibilityPG17(t *testing.T) {
 		RepoProposals:     machRepo,
 		AdminDetails:      machRepo,
 	})
-	sessSvc := newTestSessionService(tx, sessRepo, eph, clk, "test-hib-ui")
+	sessSvc := testhttp.NewTestSessionService(tx, sessRepo, eph, clk, "test-hib-ui")
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
@@ -114,7 +115,7 @@ func TestWarmHibernateUIWakeAndParticipantVisibilityPG17(t *testing.T) {
 		srv.Close()
 	})
 
-	setupResp, _ := rtJSON(t, srv, http.MethodPost, "/api/v3/ui/setup", map[string]any{
+	setupResp, _ := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/ui/setup", map[string]any{
 		"login":             "hibui",
 		"email":             "hibui@example.test",
 		"display_name":      "Hibernate UI Owner",
@@ -222,7 +223,7 @@ func TestWarmHibernateUIWakeAndParticipantVisibilityPG17(t *testing.T) {
 	sess1ID, thread1ID, handoff1ID := seedHibernatedThread("uiw01", "PO Example")
 
 	// 1. GET /api/v3/ui/threads/{id} must still include the hibernated session participant.
-	thResp, thRaw := rtJSON(t, srv, http.MethodGet, fmt.Sprintf("/api/v3/ui/threads/%d", thread1ID), nil, uiHeaders)
+	thResp, thRaw := testhttp.RtJSON(t, srv, http.MethodGet, fmt.Sprintf("/api/v3/ui/threads/%d", thread1ID), nil, uiHeaders)
 	if thResp.StatusCode != http.StatusOK {
 		t.Fatalf("GET ui thread status=%d body=%s", thResp.StatusCode, thRaw)
 	}
@@ -252,7 +253,7 @@ func TestWarmHibernateUIWakeAndParticipantVisibilityPG17(t *testing.T) {
 	}
 
 	// 2. POST /api/v3/ui/message must wake the hibernated handoff.
-	postResp, postRaw := rtJSON(t, srv, http.MethodPost, "/api/v3/ui/message", map[string]any{
+	postResp, postRaw := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/ui/message", map[string]any{
 		"thread_id": thread1ID,
 		"content":   "Hello from web UI!",
 	}, uiHeaders)
@@ -297,7 +298,7 @@ func TestWarmHibernateUIWakeAndParticipantVisibilityPG17(t *testing.T) {
 	`, reqMsgID, humanAgentID); err != nil {
 		t.Fatalf("seed request_statuses: %v", err)
 	}
-	ansResp, ansRaw := rtJSON(t, srv, http.MethodPost, "/api/v3/ui/answer", map[string]any{
+	ansResp, ansRaw := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/ui/answer", map[string]any{
 		"request_id": reqMsgID,
 		"options":    []int{1},
 		"text":       "Go with Option A",
@@ -320,10 +321,10 @@ func TestWarmHibernateUIWakeAndParticipantVisibilityPG17(t *testing.T) {
 // handoff when filing actually emits feedback in the thread (open human
 // remark): a silent "read/filed" classification leaves the session asleep.
 func TestFileDocumentWithoutRemarksDoesNotWakeHibernated(t *testing.T) {
-	pool, bus := startConnectorTestPG(t)
+	pool, bus := testhttp.StartConnectorTestPG(t)
 	ctx := context.Background()
 
-	clk := &mutableClock{now: time.Date(2026, 12, 14, 14, 0, 0, 0, time.UTC)}
+	clk := &testhttp.MutableClock{Current: time.Date(2026, 12, 14, 14, 0, 0, 0, time.UTC)}
 	tx := postgres.NewTxManager(pool)
 	authRepo := postgres.NewAuthRepo(pool)
 	machRepo := postgres.NewMachineRepo(pool)
@@ -375,9 +376,9 @@ func TestFileDocumentWithoutRemarksDoesNotWakeHibernated(t *testing.T) {
 		RepoProposals:     machRepo,
 		AdminDetails:      machRepo,
 	})
-	sessSvc := newTestSessionService(tx, sessRepo, eph, clk, "test-hib-file")
+	sessSvc := testhttp.NewTestSessionService(tx, sessRepo, eph, clk, "test-hib-file")
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
-	contentSvc := newTestContentService(tx, contentRepo, s3.NewMemoryObjectStore(), clk, secretKeys)
+	contentSvc := testhttp.NewTestContentService(tx, contentRepo, s3.NewMemoryObjectStore(), clk, secretKeys)
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
 	uiSvc := testui.New(uiRepo, clk, "test-hib-file")
@@ -518,7 +519,7 @@ func TestFileDocumentWithoutRemarksDoesNotWakeHibernated(t *testing.T) {
 	// Case 1: filing without any remark is silent and must not wake the
 	// hibernated handoff.
 	deck1, _, handoff1 := seedHibernatedDeck("hfd01")
-	resp1, raw1 := rtJSON(t, srv, http.MethodPost, "/api/v3/ui/documents/file", map[string]any{"ids": []int64{deck1}}, headers)
+	resp1, raw1 := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/ui/documents/file", map[string]any{"ids": []int64{deck1}}, headers)
 	if resp1.StatusCode != http.StatusOK {
 		t.Fatalf("file without remark status=%d body=%s", resp1.StatusCode, raw1)
 	}
@@ -537,7 +538,7 @@ func TestFileDocumentWithoutRemarksDoesNotWakeHibernated(t *testing.T) {
 	`, blockID, deck2, thread2, humanAgentID, now); err != nil {
 		t.Fatalf("seed open human remark: %v", err)
 	}
-	resp2, raw2 := rtJSON(t, srv, http.MethodPost, "/api/v3/ui/documents/file", map[string]any{"ids": []int64{deck2}}, headers)
+	resp2, raw2 := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/ui/documents/file", map[string]any{"ids": []int64{deck2}}, headers)
 	if resp2.StatusCode != http.StatusOK {
 		t.Fatalf("file with remark status=%d body=%s", resp2.StatusCode, raw2)
 	}

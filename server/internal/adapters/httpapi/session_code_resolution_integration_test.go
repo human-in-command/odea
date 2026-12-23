@@ -9,7 +9,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"odea/server/internal/testmessaging"
 	"strings"
 	"testing"
 	"time"
@@ -20,13 +19,15 @@ import (
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testmessaging"
 	"odea/server/internal/testorchestration"
 )
 
 // TestSessionCodeResolutionAndPayloads covers strict #code resolution of bare
 // agent handles, live-session refusals and the session_code payload fields.
 func TestSessionCodeResolutionAndPayloads(t *testing.T) {
-	pool, bus := startConnectorTestPG(t)
+	pool, bus := testhttp.StartConnectorTestPG(t)
 	ctx := context.Background()
 
 	clk := ports.RealClock{}
@@ -75,11 +76,11 @@ func TestSessionCodeResolutionAndPayloads(t *testing.T) {
 		RepoProposals:     machRepo,
 		AdminDetails:      machRepo,
 	})
-	sessSvc := newTestSessionService(tx, sessRepo, eph, clk, "test-codes")
+	sessSvc := testhttp.NewTestSessionService(tx, sessRepo, eph, clk, "test-codes")
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
-	contentSvc := newTestContentService(tx, postgres.NewContentRepo(pool), nil, clk, domain.SecretKeyRing{})
+	contentSvc := testhttp.NewTestContentService(tx, postgres.NewContentRepo(pool), nil, clk, domain.SecretKeyRing{})
 
 	handler := httpapi.NewRouter(httpapi.Dependencies{
 		Ephemeral:     eph,
@@ -101,7 +102,7 @@ func TestSessionCodeResolutionAndPayloads(t *testing.T) {
 		srv.CloseClientConnections()
 		srv.Close()
 	})
-	client := &testClient{t: t, baseURL: srv.URL, http: &http.Client{Timeout: 15 * time.Second}}
+	client := &testhttp.TestClient{T: t, BaseURL: srv.URL, HTTP: &http.Client{Timeout: 15 * time.Second}}
 
 	setupReq, _ := http.NewRequest(http.MethodPost, srv.URL+"/api/v3/ui/setup", bytes.NewReader([]byte(`{
 		"login": "owner", "email": "owner@example.test", "display_name": "Owner",
@@ -109,7 +110,7 @@ func TestSessionCodeResolutionAndPayloads(t *testing.T) {
 	}`)))
 	setupReq.Header.Set("Content-Type", "application/json")
 	setupReq.Header.Set("X-Odea-Interface", "1")
-	setupResp, err := client.http.Do(setupReq)
+	setupResp, err := client.HTTP.Do(setupReq)
 	if err != nil {
 		t.Fatalf("setup request: %v", err)
 	}
@@ -125,18 +126,18 @@ func TestSessionCodeResolutionAndPayloads(t *testing.T) {
 	}
 	opHeaders := map[string]string{"Cookie": opCookie, "X-Odea-Interface": "1"}
 
-	enr := client.mustJSON(http.MethodPost, "/api/v3/enroll", nil, map[string]any{
+	enr := client.MustJSON(http.MethodPost, "/api/v3/enroll", nil, map[string]any{
 		"machine": "workstation", "account": "owner", "kind": "machine",
 	}, http.StatusCreated)
-	client.mustJSON(http.MethodPost, "/api/v3/admin/enrollments/"+enr["user_code"].(string)+"/approve", opHeaders, nil, http.StatusOK)
-	tok := client.mustJSON(http.MethodPost, "/api/v3/enroll/token", nil, map[string]any{
+	client.MustJSON(http.MethodPost, "/api/v3/admin/enrollments/"+enr["user_code"].(string)+"/approve", opHeaders, nil, http.StatusOK)
+	tok := client.MustJSON(http.MethodPost, "/api/v3/enroll/token", nil, map[string]any{
 		"device_code": enr["device_code"].(string),
 	}, http.StatusOK)
 	machHeaders := map[string]string{"X-Odea-Token": tok["token"].(string)}
 
 	declare := func(name, role, cwd string) (string, map[string]string) {
 		t.Helper()
-		res := client.mustJSON(http.MethodPost, "/api/v3/sessions", machHeaders, map[string]any{
+		res := client.MustJSON(http.MethodPost, "/api/v3/sessions", machHeaders, map[string]any{
 			"name": name, "agent_type": "claude-code", "repo": "demo", "role": role, "cwd": cwd,
 		}, http.StatusOK)
 		code := res["code"].(string)
@@ -152,7 +153,7 @@ func TestSessionCodeResolutionAndPayloads(t *testing.T) {
 	}
 
 	t.Run("bare handle with two live sessions is ambiguous", func(t *testing.T) {
-		status, body := client.doJSON(http.MethodPost, "/api/v3/threads", callerHeaders, map[string]any{
+		status, body := client.DoJSON(http.MethodPost, "/api/v3/threads", callerHeaders, map[string]any{
 			"subject": "ambiguous", "participants": []string{"worker@workstation"},
 		})
 		raw := errText(body)
@@ -167,7 +168,7 @@ func TestSessionCodeResolutionAndPayloads(t *testing.T) {
 	})
 
 	t.Run("numeric suffix is an unreadable address", func(t *testing.T) {
-		status, body := client.doJSON(http.MethodPost, "/api/v3/threads", callerHeaders, map[string]any{
+		status, body := client.DoJSON(http.MethodPost, "/api/v3/threads", callerHeaders, map[string]any{
 			"subject": "numeric", "participants": []string{"worker@workstation#4935"},
 		})
 		raw := errText(body)
@@ -176,13 +177,13 @@ func TestSessionCodeResolutionAndPayloads(t *testing.T) {
 		}
 	})
 
-	th := client.mustJSON(http.MethodPost, "/api/v3/threads", callerHeaders, map[string]any{
+	th := client.MustJSON(http.MethodPost, "/api/v3/threads", callerHeaders, map[string]any{
 		"subject": "strict resolution", "participants": []string{"worker@workstation#" + w1Code},
 	}, http.StatusCreated)
 	threadID := int64(th["id"].(float64))
 
 	t.Run("participants expose session_code and session_role", func(t *testing.T) {
-		got := client.mustJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d", threadID), callerHeaders, nil, http.StatusOK)
+		got := client.MustJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d", threadID), callerHeaders, nil, http.StatusOK)
 		raw := errText(got)
 		if !strings.Contains(raw, `"session_code":"`+w1Code+`"`) || !strings.Contains(raw, `"session_role":"reviewer"`) {
 			t.Fatalf("participants lack session identity: %s", raw)
@@ -190,7 +191,7 @@ func TestSessionCodeResolutionAndPayloads(t *testing.T) {
 	})
 
 	t.Run("recipient outside the thread lists sibling sessions", func(t *testing.T) {
-		status, body := client.doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/requests", threadID), callerHeaders, map[string]any{
+		status, body := client.DoJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/requests", threadID), callerHeaders, map[string]any{
 			"content": "who?", "recipients": []string{"worker@workstation#" + w2Code},
 		})
 		raw := errText(body)
@@ -201,7 +202,7 @@ func TestSessionCodeResolutionAndPayloads(t *testing.T) {
 
 	var requestID int64
 	t.Run("request status and card carry session identity", func(t *testing.T) {
-		posted := client.mustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/requests", threadID), callerHeaders, map[string]any{
+		posted := client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/requests", threadID), callerHeaders, map[string]any{
 			"content": "Please review", "recipients": []string{"#" + w1Code},
 		}, http.StatusCreated)
 		msg := posted["message"].(map[string]any)
@@ -211,7 +212,7 @@ func TestSessionCodeResolutionAndPayloads(t *testing.T) {
 			t.Fatalf("recipient not qualified with session code: %s", raw)
 		}
 
-		card := client.mustJSON(http.MethodGet, fmt.Sprintf("/api/v3/requests/%d", requestID), callerHeaders, nil, http.StatusOK)
+		card := client.MustJSON(http.MethodGet, fmt.Sprintf("/api/v3/requests/%d", requestID), callerHeaders, nil, http.StatusOK)
 		author, ok := card["author"].(map[string]any)
 		if !ok {
 			t.Fatalf("author is not an identity object: %v", card["author"])
@@ -255,17 +256,17 @@ func TestSessionCodeResolutionAndPayloads(t *testing.T) {
 		if _, err := pool.Exec(ctx, `UPDATE sessions SET role = 'builder' WHERE code = $1`, w1Code); err != nil {
 			t.Fatalf("duplicate role: %v", err)
 		}
-		status, body := client.doJSON(http.MethodPost, "/api/v3/sessions/builder/terminate", opHeaders, map[string]any{})
+		status, body := client.DoJSON(http.MethodPost, "/api/v3/sessions/builder/terminate", opHeaders, map[string]any{})
 		raw := errText(body)
 		if status != http.StatusConflict || !strings.Contains(raw, "session_ambiguous") ||
 			!strings.Contains(raw, "#"+w1Code) || !strings.Contains(raw, "#"+w2Code) {
 			t.Fatalf("status=%d body=%s", status, raw)
 		}
-		status, body = client.doJSON(http.MethodPost, "/api/v3/sessions/worker@workstation%23"+w2Code+"/terminate", opHeaders, map[string]any{})
+		status, body = client.DoJSON(http.MethodPost, "/api/v3/sessions/worker@workstation%23"+w2Code+"/terminate", opHeaders, map[string]any{})
 		if strings.Contains(errText(body), "session_ambiguous") || status == http.StatusNotFound {
 			t.Fatalf("qualified handle#code was not resolved: status=%d body=%s", status, errText(body))
 		}
-		status, body = client.doJSON(http.MethodPost, "/api/v3/sessions/%23"+w1Code+"/terminate", opHeaders, map[string]any{})
+		status, body = client.DoJSON(http.MethodPost, "/api/v3/sessions/%23"+w1Code+"/terminate", opHeaders, map[string]any{})
 		if strings.Contains(errText(body), "session_ambiguous") || status == http.StatusNotFound {
 			t.Fatalf("#code was not resolved: status=%d body=%s", status, errText(body))
 		}
@@ -275,7 +276,7 @@ func TestSessionCodeResolutionAndPayloads(t *testing.T) {
 		if _, err := pool.Exec(ctx, `UPDATE sessions SET ended_at = now(), end_reason = 'detached' WHERE code = $1`, w2Code); err != nil {
 			t.Fatalf("end session: %v", err)
 		}
-		th2 := client.mustJSON(http.MethodPost, "/api/v3/threads", callerHeaders, map[string]any{
+		th2 := client.MustJSON(http.MethodPost, "/api/v3/threads", callerHeaders, map[string]any{
 			"subject": "single live", "participants": []string{"worker@workstation"},
 		}, http.StatusCreated)
 		id2 := int64(th2["id"].(float64))
@@ -298,7 +299,7 @@ func TestSessionCodeResolutionAndPayloads(t *testing.T) {
 			t.Fatalf("participant session = %q (err %v), want %q", code, err, w1Code)
 		}
 
-		status, body := client.doJSON(http.MethodPost, "/api/v3/threads", callerHeaders, map[string]any{
+		status, body := client.DoJSON(http.MethodPost, "/api/v3/threads", callerHeaders, map[string]any{
 			"subject": "ended", "participants": []string{"worker@workstation#" + w2Code},
 		})
 		raw := errText(body)
@@ -321,20 +322,20 @@ func TestSessionCodeResolutionAndPayloads(t *testing.T) {
 
 		// 1. Authenticate via X-Odea-Session with the all-digit code.
 		digitHeaders := map[string]string{"X-Odea-Token": tok["token"].(string), "X-Odea-Session": "23456"}
-		me := client.mustJSON(http.MethodGet, "/api/v3/me", digitHeaders, nil, http.StatusOK)
+		me := client.MustJSON(http.MethodGet, "/api/v3/me", digitHeaders, nil, http.StatusOK)
 		if me["code"] != "23456" || int64(me["session_id"].(float64)) != digitSessID {
 			t.Fatalf("GET /me with all-digit X-Odea-Session: got %v, want code=23456 session_id=%d", me, digitSessID)
 		}
 
 		// 2. Fallback to numeric ID still works when no session has that code.
 		idHeaders := map[string]string{"X-Odea-Token": tok["token"].(string), "X-Odea-Session": fmt.Sprintf("%d", digitSessID)}
-		meByID := client.mustJSON(http.MethodGet, "/api/v3/me", idHeaders, nil, http.StatusOK)
+		meByID := client.MustJSON(http.MethodGet, "/api/v3/me", idHeaders, nil, http.StatusOK)
 		if meByID["code"] != "23456" || int64(meByID["session_id"].(float64)) != digitSessID {
 			t.Fatalf("GET /me with numeric session id: got %v, want code=23456 session_id=%d", meByID, digitSessID)
 		}
 
 		// 3. Path resolution (/sessions/23456/terminate) resolves by code before numeric ID.
-		status, body := client.doJSON(http.MethodPost, "/api/v3/sessions/23456/terminate", opHeaders, map[string]any{})
+		status, body := client.DoJSON(http.MethodPost, "/api/v3/sessions/23456/terminate", opHeaders, map[string]any{})
 		if status == http.StatusNotFound || strings.Contains(errText(body), "unknown_session") {
 			t.Fatalf("POST /sessions/23456/terminate failed to resolve all-digit code: status=%d body=%s", status, errText(body))
 		}

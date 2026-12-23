@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"odea/server/internal/testmessaging"
 	"strings"
 	"testing"
 	"time"
@@ -18,11 +17,13 @@ import (
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/ports"
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testmessaging"
 	"odea/server/internal/testorchestration"
 )
 
 func TestSessionLifecycleDeclarationResumeAndClose(t *testing.T) {
-	pool, bus := startConnectorTestPG(t)
+	pool, bus := testhttp.StartConnectorTestPG(t)
 	ctx := context.Background()
 
 	clk := ports.RealClock{}
@@ -71,7 +72,7 @@ func TestSessionLifecycleDeclarationResumeAndClose(t *testing.T) {
 		RepoProposals:     machRepo,
 		AdminDetails:      machRepo,
 	})
-	sessSvc := newTestSessionService(tx, sessRepo, eph, clk, "test-lifecycle")
+	sessSvc := testhttp.NewTestSessionService(tx, sessRepo, eph, clk, "test-lifecycle")
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
@@ -95,7 +96,7 @@ func TestSessionLifecycleDeclarationResumeAndClose(t *testing.T) {
 		srv.CloseClientConnections()
 		srv.Close()
 	})
-	client := &testClient{t: t, baseURL: srv.URL, http: &http.Client{Timeout: 15 * time.Second}}
+	client := &testhttp.TestClient{T: t, BaseURL: srv.URL, HTTP: &http.Client{Timeout: 15 * time.Second}}
 
 	setupReq, _ := http.NewRequest(http.MethodPost, srv.URL+"/api/v3/ui/setup", bytes.NewReader([]byte(`{
 		"login": "owner", "email": "owner@example.test", "display_name": "Owner",
@@ -103,7 +104,7 @@ func TestSessionLifecycleDeclarationResumeAndClose(t *testing.T) {
 	}`)))
 	setupReq.Header.Set("Content-Type", "application/json")
 	setupReq.Header.Set("X-Odea-Interface", "1")
-	setupResp, err := client.http.Do(setupReq)
+	setupResp, err := client.HTTP.Do(setupReq)
 	if err != nil {
 		t.Fatalf("setup request: %v", err)
 	}
@@ -116,11 +117,11 @@ func TestSessionLifecycleDeclarationResumeAndClose(t *testing.T) {
 	}
 	opHeaders := map[string]string{"Cookie": opCookie, "X-Odea-Interface": "1"}
 
-	enr := client.mustJSON(http.MethodPost, "/api/v3/enroll", nil, map[string]any{
+	enr := client.MustJSON(http.MethodPost, "/api/v3/enroll", nil, map[string]any{
 		"machine": "workstation", "account": "owner", "kind": "machine",
 	}, http.StatusCreated)
-	client.mustJSON(http.MethodPost, "/api/v3/admin/enrollments/"+enr["user_code"].(string)+"/approve", opHeaders, map[string]any{}, http.StatusOK)
-	tok := client.mustJSON(http.MethodPost, "/api/v3/enroll/token", nil, map[string]any{
+	client.MustJSON(http.MethodPost, "/api/v3/admin/enrollments/"+enr["user_code"].(string)+"/approve", opHeaders, map[string]any{}, http.StatusOK)
+	tok := client.MustJSON(http.MethodPost, "/api/v3/enroll/token", nil, map[string]any{
 		"device_code": enr["device_code"].(string),
 	}, http.StatusOK)
 	machHeaders := map[string]string{"X-Odea-Token": tok["token"].(string)}
@@ -141,7 +142,7 @@ func TestSessionLifecycleDeclarationResumeAndClose(t *testing.T) {
 	}
 
 	t.Run("derived name, credential stripping, repository_id, ignored push_paused, and name_taken_on_machine", func(t *testing.T) {
-		decl := client.mustJSON(http.MethodPost, "/api/v3/sessions", machHeaders, map[string]any{
+		decl := client.MustJSON(http.MethodPost, "/api/v3/sessions", machHeaders, map[string]any{
 			"agent_type":  "claude-code",
 			"repo":        "My_App",
 			"push_paused": true, // still sent by a connector not yet updated
@@ -172,7 +173,7 @@ func TestSessionLifecycleDeclarationResumeAndClose(t *testing.T) {
 		}
 
 		// Same name with a different agent_type -> 409 name_taken_on_machine.
-		st, conflictBody := client.doJSON(http.MethodPost, "/api/v3/sessions", machHeaders, map[string]any{
+		st, conflictBody := client.DoJSON(http.MethodPost, "/api/v3/sessions", machHeaders, map[string]any{
 			"name":       "my-app-claude",
 			"agent_type": "gemini",
 			"repo":       "my-app",
@@ -182,7 +183,7 @@ func TestSessionLifecycleDeclarationResumeAndClose(t *testing.T) {
 		}
 
 		// Duplicate role on POST -> accepted with role in ignored (case/accent insensitive).
-		decl2 := client.mustJSON(http.MethodPost, "/api/v3/sessions", machHeaders, map[string]any{
+		decl2 := client.MustJSON(http.MethodPost, "/api/v3/sessions", machHeaders, map[string]any{
 			"agent_type": "claude-code",
 			"repo":       "my-app",
 			"role":       "revision",
@@ -197,7 +198,7 @@ func TestSessionLifecycleDeclarationResumeAndClose(t *testing.T) {
 
 		// Duplicate role on PATCH -> 409 role_taken.
 		sid2 := int64(decl2["session_id"].(float64))
-		stPatch, patchBody := client.doJSON(http.MethodPatch, fmt.Sprintf("/api/v3/sessions/%d", sid2), machHeaders, map[string]any{
+		stPatch, patchBody := client.DoJSON(http.MethodPatch, fmt.Sprintf("/api/v3/sessions/%d", sid2), machHeaders, map[string]any{
 			"role": "REVISION",
 		})
 		if stPatch != http.StatusConflict || patchBody["error"] != "role_taken" {
@@ -206,10 +207,10 @@ func TestSessionLifecycleDeclarationResumeAndClose(t *testing.T) {
 
 		// Rune-safe role validation: 60 multi-byte runes allowed, 61 rejected with 422.
 		role60 := strings.Repeat("é", 60)
-		client.mustJSON(http.MethodPatch, fmt.Sprintf("/api/v3/sessions/%d", sid2), machHeaders, map[string]any{
+		client.MustJSON(http.MethodPatch, fmt.Sprintf("/api/v3/sessions/%d", sid2), machHeaders, map[string]any{
 			"role": role60,
 		}, http.StatusOK)
-		stLong, _ := client.doJSON(http.MethodPost, "/api/v3/sessions", machHeaders, map[string]any{
+		stLong, _ := client.DoJSON(http.MethodPost, "/api/v3/sessions", machHeaders, map[string]any{
 			"agent_type": "claude-code",
 			"repo":       "my-app",
 			"role":       strings.Repeat("é", 61),
@@ -222,11 +223,11 @@ func TestSessionLifecycleDeclarationResumeAndClose(t *testing.T) {
 		if _, err := pool.Exec(ctx, `UPDATE sessions SET inbox_msg_cursor = 42, inbox_bc_cursor = 7 WHERE id = $1`, sid); err != nil {
 			t.Fatalf("set cursors: %v", err)
 		}
-		client.mustJSON(http.MethodDelete, fmt.Sprintf("/api/v3/sessions/%d", sid), machHeaders, map[string]any{
+		client.MustJSON(http.MethodDelete, fmt.Sprintf("/api/v3/sessions/%d", sid), machHeaders, map[string]any{
 			"reason": "detached",
 		}, http.StatusOK)
 
-		resumed := client.mustJSON(http.MethodPost, "/api/v3/sessions", machHeaders, map[string]any{
+		resumed := client.MustJSON(http.MethodPost, "/api/v3/sessions", machHeaders, map[string]any{
 			"agent_type":  "claude-code",
 			"repo":        "my-app",
 			"session_key": "key-resume-1",
@@ -252,18 +253,18 @@ func TestSessionLifecycleDeclarationResumeAndClose(t *testing.T) {
 
 	t.Run("accept pending_invitations on session declaration", func(t *testing.T) {
 		// Create a starter session and thread, plus a target agent with a pending invitation.
-		starter := client.mustJSON(http.MethodPost, "/api/v3/sessions", machHeaders, map[string]any{
+		starter := client.MustJSON(http.MethodPost, "/api/v3/sessions", machHeaders, map[string]any{
 			"name": "starter", "agent_type": "claude-code", "repo": "demo",
 		}, http.StatusOK)
 		starterHeaders := map[string]string{"X-Odea-Token": tok["token"].(string), "X-Odea-Session": starter["code"].(string)}
-		th := client.mustJSON(http.MethodPost, "/api/v3/threads", opHeaders, map[string]any{
+		th := client.MustJSON(http.MethodPost, "/api/v3/threads", opHeaders, map[string]any{
 			"subject":      "Pending invitation thread",
 			"participants": []string{"starter@workstation#" + starter["code"].(string)},
 		}, http.StatusCreated)
 		threadID := int64(th["id"].(float64))
 
 		// Declare and immediately close target agent so it exists in agents table.
-		tmpTarget := client.mustJSON(http.MethodPost, "/api/v3/sessions", machHeaders, map[string]any{
+		tmpTarget := client.MustJSON(http.MethodPost, "/api/v3/sessions", machHeaders, map[string]any{
 			"name": "offline-worker", "agent_type": "gemini", "repo": "demo",
 		}, http.StatusOK)
 		tmpSID := int64(tmpTarget["session_id"].(float64))
@@ -271,7 +272,7 @@ func TestSessionLifecycleDeclarationResumeAndClose(t *testing.T) {
 		if err := pool.QueryRow(ctx, `SELECT agent_id FROM sessions WHERE id = $1`, tmpSID).Scan(&targetAgentID); err != nil {
 			t.Fatalf("query target agent: %v", err)
 		}
-		client.mustJSON(http.MethodDelete, fmt.Sprintf("/api/v3/sessions/%d", tmpSID), machHeaders, map[string]any{}, http.StatusOK)
+		client.MustJSON(http.MethodDelete, fmt.Sprintf("/api/v3/sessions/%d", tmpSID), machHeaders, map[string]any{}, http.StatusOK)
 
 		var invID int64
 		if err := pool.QueryRow(ctx, `
@@ -283,7 +284,7 @@ func TestSessionLifecycleDeclarationResumeAndClose(t *testing.T) {
 		}
 
 		// Target agent comes online -> pending invitation accepted automatically!
-		reborn := client.mustJSON(http.MethodPost, "/api/v3/sessions", machHeaders, map[string]any{
+		reborn := client.MustJSON(http.MethodPost, "/api/v3/sessions", machHeaders, map[string]any{
 			"name": "offline-worker", "agent_type": "gemini", "repo": "demo",
 		}, http.StatusOK)
 		rebornSID := int64(reborn["session_id"].(float64))
@@ -307,10 +308,10 @@ func TestSessionLifecycleDeclarationResumeAndClose(t *testing.T) {
 	})
 
 	t.Run("CloseSession preserves archived threads and launch handoffs, transfers creator, lifts mandate, emits removed", func(t *testing.T) {
-		creator := client.mustJSON(http.MethodPost, "/api/v3/sessions", machHeaders, map[string]any{
+		creator := client.MustJSON(http.MethodPost, "/api/v3/sessions", machHeaders, map[string]any{
 			"name": "departing", "agent_type": "claude-code", "repo": "demo", "role": "lead",
 		}, http.StatusOK)
-		peer := client.mustJSON(http.MethodPost, "/api/v3/sessions", machHeaders, map[string]any{
+		peer := client.MustJSON(http.MethodPost, "/api/v3/sessions", machHeaders, map[string]any{
 			"name": "successor", "agent_type": "claude-code", "repo": "demo", "role": "backup",
 		}, http.StatusOK)
 		creatorSID := int64(creator["session_id"].(float64))
@@ -322,7 +323,7 @@ func TestSessionLifecycleDeclarationResumeAndClose(t *testing.T) {
 		_ = pool.QueryRow(ctx, `SELECT agent_id FROM sessions WHERE id = $1`, peerSID).Scan(&peerAgentID)
 
 		// Open thread where departing session is creator AND holds the mandate.
-		openTh := client.mustJSON(http.MethodPost, "/api/v3/threads", creatorHeaders, map[string]any{
+		openTh := client.MustJSON(http.MethodPost, "/api/v3/threads", creatorHeaders, map[string]any{
 			"subject":      "Open thread for close cleanup",
 			"participants": []string{"successor@workstation#" + peer["code"].(string)},
 		}, http.StatusCreated)
@@ -336,7 +337,7 @@ func TestSessionLifecycleDeclarationResumeAndClose(t *testing.T) {
 		}
 
 		// Archived thread where departing session participates -> MUST NOT be mutated!
-		archTh := client.mustJSON(http.MethodPost, "/api/v3/threads", creatorHeaders, map[string]any{
+		archTh := client.MustJSON(http.MethodPost, "/api/v3/threads", creatorHeaders, map[string]any{
 			"subject":      "Archived thread immutable",
 			"participants": []string{"successor@workstation#" + peer["code"].(string)},
 		}, http.StatusCreated)
@@ -347,7 +348,7 @@ func TestSessionLifecycleDeclarationResumeAndClose(t *testing.T) {
 
 		// Seed a 'launch' handoff on creatorSID (MUST stay 'launch' on close),
 		// and a 'handoff_note' handoff on a separate closing session (MUST become 'abandoned').
-		noteSess := client.mustJSON(http.MethodPost, "/api/v3/sessions", machHeaders, map[string]any{
+		noteSess := client.MustJSON(http.MethodPost, "/api/v3/sessions", machHeaders, map[string]any{
 			"name": "departing-note", "agent_type": "claude-code", "repo": "demo",
 		}, http.StatusOK)
 		noteSID := int64(noteSess["session_id"].(float64))
@@ -371,10 +372,10 @@ func TestSessionLifecycleDeclarationResumeAndClose(t *testing.T) {
 		}
 
 		// Close both departing sessions.
-		client.mustJSON(http.MethodDelete, fmt.Sprintf("/api/v3/sessions/%d", creatorSID), creatorHeaders, map[string]any{
+		client.MustJSON(http.MethodDelete, fmt.Sprintf("/api/v3/sessions/%d", creatorSID), creatorHeaders, map[string]any{
 			"reason": "detached",
 		}, http.StatusOK)
-		client.mustJSON(http.MethodDelete, fmt.Sprintf("/api/v3/sessions/%d", noteSID), machHeaders, map[string]any{
+		client.MustJSON(http.MethodDelete, fmt.Sprintf("/api/v3/sessions/%d", noteSID), machHeaders, map[string]any{
 			"reason": "detached",
 		}, http.StatusOK)
 

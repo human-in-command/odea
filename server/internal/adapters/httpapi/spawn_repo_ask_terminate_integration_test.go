@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"odea/server/internal/testmessaging"
 	"testing"
 	"time"
 
@@ -16,13 +15,15 @@ import (
 	"odea/server/internal/adapters/postgres"
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testmessaging"
 	"odea/server/internal/testorchestration"
 )
 
 func TestNestedRepoSpawnHumanRecipientAndTerminateJobIntegration(t *testing.T) {
-	pool, bus := startConnectorTestPG(t)
+	pool, bus := testhttp.StartConnectorTestPG(t)
 
-	clk := &mutableClock{now: time.Date(2026, 12, 2, 15, 0, 0, 0, time.UTC)}
+	clk := &testhttp.MutableClock{Current: time.Date(2026, 12, 2, 15, 0, 0, 0, time.UTC)}
 	tx := postgres.NewTxManager(pool)
 	authRepo := postgres.NewAuthRepo(pool)
 	machRepo := postgres.NewMachineRepo(pool)
@@ -68,7 +69,7 @@ func TestNestedRepoSpawnHumanRecipientAndTerminateJobIntegration(t *testing.T) {
 		RepoProposals:     machRepo,
 		AdminDetails:      machRepo,
 	})
-	sessSvc := newTestSessionService(tx, sessRepo, eph, clk, "test-lot-m")
+	sessSvc := testhttp.NewTestSessionService(tx, sessRepo, eph, clk, "test-lot-m")
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
@@ -98,7 +99,7 @@ func TestNestedRepoSpawnHumanRecipientAndTerminateJobIntegration(t *testing.T) {
 	ctx := context.Background()
 
 	// Setup operator user and enroll workstation machine.
-	setupResp, setupBody := rtJSON(t, srv, http.MethodPost, "/api/v3/ui/setup", map[string]any{
+	setupResp, setupBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/ui/setup", map[string]any{
 		"login":             "alice",
 		"email":             "alice@example.test",
 		"display_name":      "Alice",
@@ -127,7 +128,7 @@ func TestNestedRepoSpawnHumanRecipientAndTerminateJobIntegration(t *testing.T) {
 		t.Fatalf("lookup alice user id: %v", err)
 	}
 
-	enrResp, enrBody := rtJSON(t, srv, http.MethodPost, "/api/v3/enroll", map[string]any{
+	enrResp, enrBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/enroll", map[string]any{
 		"machine": "workstation",
 		"account": "alice",
 		"kind":    "machine",
@@ -141,12 +142,12 @@ func TestNestedRepoSpawnHumanRecipientAndTerminateJobIntegration(t *testing.T) {
 	}
 	_ = json.Unmarshal(enrBody, &enrOut)
 
-	appResp, appBody := rtJSON(t, srv, http.MethodPost, "/api/v3/admin/enrollments/"+enrOut.UserCode+"/approve", map[string]any{}, opHeaders)
+	appResp, appBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/admin/enrollments/"+enrOut.UserCode+"/approve", map[string]any{}, opHeaders)
 	if appResp.StatusCode != http.StatusOK {
 		t.Fatalf("approve status=%d body=%s", appResp.StatusCode, string(appBody))
 	}
 
-	_, tokBody := rtJSON(t, srv, http.MethodPost, "/api/v3/enroll/token", map[string]any{
+	_, tokBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/enroll/token", map[string]any{
 		"device_code": enrOut.DeviceCode,
 	}, nil)
 	var tokOut struct {
@@ -161,7 +162,7 @@ func TestNestedRepoSpawnHumanRecipientAndTerminateJobIntegration(t *testing.T) {
 	}
 
 	// Declare installation with nested repository and confirm repository inventory choices.
-	resp, raw := rtJSON(t, srv, http.MethodPut, "/api/v3/connector/installations", map[string]any{
+	resp, raw := testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/connector/installations", map[string]any{
 		"installations": []map[string]any{
 			{
 				"tool":        "claude-code",
@@ -178,7 +179,7 @@ func TestNestedRepoSpawnHumanRecipientAndTerminateJobIntegration(t *testing.T) {
 		t.Fatalf("put installations status %d: %s", resp.StatusCode, raw)
 	}
 
-	resp, raw = rtJSON(t, srv, http.MethodPut, "/api/v3/connector/choices", map[string]any{
+	resp, raw = testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/connector/choices", map[string]any{
 		"roots": map[string]string{
 			"/home/dev": "confirmed",
 		},
@@ -192,7 +193,7 @@ func TestNestedRepoSpawnHumanRecipientAndTerminateJobIntegration(t *testing.T) {
 	}
 
 	// 1. Verify GET /api/v3/connector/folders includes confirmed repositories.
-	resp, raw = rtJSON(t, srv, http.MethodGet, "/api/v3/connector/folders", nil, machHeaders)
+	resp, raw = testhttp.RtJSON(t, srv, http.MethodGet, "/api/v3/connector/folders", nil, machHeaders)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("connector folders status %d: %s", resp.StatusCode, raw)
 	}
@@ -212,7 +213,7 @@ func TestNestedRepoSpawnHumanRecipientAndTerminateJobIntegration(t *testing.T) {
 	}
 
 	// 2. Verify spawn with nested project suffix "infra/forge-local" resolves to declared "forge-local".
-	resp, raw = rtJSON(t, srv, http.MethodPost, "/api/v3/sessions/launch", map[string]any{
+	resp, raw = testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions/launch", map[string]any{
 		"machine":    "workstation",
 		"tool":       "claude-code",
 		"repository": "infra/forge-local",
@@ -239,7 +240,7 @@ func TestNestedRepoSpawnHumanRecipientAndTerminateJobIntegration(t *testing.T) {
 	}
 
 	// Also verify spawn with confirmed but undeclared nested repo falls back to folder path.
-	resp, raw = rtJSON(t, srv, http.MethodPost, "/api/v3/sessions/launch", map[string]any{
+	resp, raw = testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions/launch", map[string]any{
 		"machine":    "workstation",
 		"tool":       "claude-code",
 		"repository": "infra/unlisted-repo",
@@ -262,7 +263,7 @@ func TestNestedRepoSpawnHumanRecipientAndTerminateJobIntegration(t *testing.T) {
 
 	// 3. Complete the first spawn action with job + session_key, declare the session, and verify terminate.
 	spawnKey := "702d24eb-bdad-48e3-8882-39d4c0e2dfec"
-	resp, raw = rtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/connector/actions/%d/result", launchResp.Action.ID), map[string]any{
+	resp, raw = testhttp.RtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/connector/actions/%d/result", launchResp.Action.ID), map[string]any{
 		"state": "done",
 		"result": map[string]any{
 			"job":         "702d24eb",
@@ -273,7 +274,7 @@ func TestNestedRepoSpawnHumanRecipientAndTerminateJobIntegration(t *testing.T) {
 		t.Fatalf("spawn action result status %d: %s", resp.StatusCode, raw)
 	}
 
-	resp, raw = rtJSON(t, srv, http.MethodPost, "/api/v3/sessions", map[string]any{
+	resp, raw = testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions", map[string]any{
 		"name":        "smoke-claude",
 		"agent_type":  "claude-code",
 		"adapter":     "claude-code",
@@ -347,8 +348,8 @@ func TestNestedRepoSpawnHumanRecipientAndTerminateJobIntegration(t *testing.T) {
 		"X-Odea-Token":   tokOut.Token,
 		"X-Odea-Session": fmt.Sprintf("%d", sessResp.SessionID),
 	}
-	rtJSON(t, srv, http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages?after=0", launchResp.ThreadID), nil, sessHeaders)
-	resp, raw = rtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/requests", launchResp.ThreadID), map[string]any{
+	testhttp.RtJSON(t, srv, http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages?after=0", launchResp.ThreadID), nil, sessHeaders)
+	resp, raw = testhttp.RtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/requests", launchResp.ThreadID), map[string]any{
 		"content":    "Please confirm the deployment window.",
 		"recipients": []string{"alice@odea"},
 	}, sessHeaders)
@@ -356,7 +357,7 @@ func TestNestedRepoSpawnHumanRecipientAndTerminateJobIntegration(t *testing.T) {
 		t.Fatalf("ask alice@odea status %d: %s", resp.StatusCode, raw)
 	}
 	// Legacy @agora suffix must be rejected (no compatibility alias per ADR 0001).
-	resp, raw = rtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/requests", launchResp.ThreadID), map[string]any{
+	resp, raw = testhttp.RtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/requests", launchResp.ThreadID), map[string]any{
 		"content":    "Should fail for legacy suffix.",
 		"recipients": []string{"alice@agora"},
 	}, sessHeaders)
@@ -373,7 +374,7 @@ func TestNestedRepoSpawnHumanRecipientAndTerminateJobIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatalf("insert outsider agent: %v", err)
 	}
-	resp, raw = rtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/requests", launchResp.ThreadID), map[string]any{
+	resp, raw = testhttp.RtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/requests", launchResp.ThreadID), map[string]any{
 		"content":    "Should fail for non-participant.",
 		"recipients": []string{"outsider-agent@workstation"},
 	}, sessHeaders)
@@ -382,7 +383,7 @@ func TestNestedRepoSpawnHumanRecipientAndTerminateJobIntegration(t *testing.T) {
 	}
 
 	// 5. Terminate the spawned session -> verify job is included in terminate parameters.
-	resp, raw = rtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/sessions/%d/terminate", sessResp.SessionID), map[string]any{
+	resp, raw = testhttp.RtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/sessions/%d/terminate", sessResp.SessionID), map[string]any{
 		"reason": "smoke test complete",
 	}, opHeaders)
 	if resp.StatusCode != http.StatusAccepted && resp.StatusCode != http.StatusCreated {
@@ -400,7 +401,7 @@ func TestNestedRepoSpawnHumanRecipientAndTerminateJobIntegration(t *testing.T) {
 	}
 
 	// Complete the terminate action with state="done" -> verify session ended_at & end_reason="stop_requested".
-	resp, raw = rtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/connector/actions/%d/result", termResp.Action.ID), map[string]any{
+	resp, raw = testhttp.RtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/connector/actions/%d/result", termResp.Action.ID), map[string]any{
 		"state":  "done",
 		"detail": "stopped job 702d24eb",
 	}, machHeaders)

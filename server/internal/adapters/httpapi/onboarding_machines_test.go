@@ -13,17 +13,19 @@ import (
 	"odea/server/internal/adapters/httpapi"
 	"odea/server/internal/adapters/postgres"
 	authapp "odea/server/internal/app/auth"
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testserver"
 )
 
 // A version published for some machines first: each of them reads its own name in the
 // manifest, and every other reader that the version is for other machines.
 func TestManifestMachinesByReader(t *testing.T) {
-	h := setupLot1APGHarness(t) // "workstation"
-	laptop := enrollLaunchScopeMachine(t, h, "laptop")
-	_, code := h.declareSession(t, "claude-code", "worker", "", "/srv/a", "")
+	h := testserver.SetupLot1APGHarness(t) // "workstation"
+	laptop := testhttp.EnrollLaunchScopeMachine(t, h, "laptop")
+	_, code := h.DeclareSession(t, "claude-code", "worker", "", "/srv/a", "")
 	dir := t.TempDir()
-	authRepo := postgres.NewAuthRepo(h.pool)
-	auth := authapp.NewService(postgres.NewTxManager(h.pool), authapp.Stores{
+	authRepo := postgres.NewAuthRepo(h.Pool)
+	auth := authapp.NewService(postgres.NewTxManager(h.Pool), authapp.Stores{
 		Users:           authRepo,
 		Provisioning:    authRepo,
 		Sessions:        authRepo,
@@ -34,11 +36,11 @@ func TestManifestMachinesByReader(t *testing.T) {
 		Feedback:        authRepo,
 		Console:         authRepo,
 		AdminRefusals:   authRepo,
-		Machines:        postgres.NewMachineRepo(h.pool),
-		SessionsLookup:  postgres.NewSessionRepo(h.pool),
-		Gateways:        postgres.NewGatewayRepo(h.pool),
-	}, h.clk)
-	handler := httpapi.NewRouter(httpapi.Dependencies{Auth: auth, Clock: h.clk, BinariesDir: dir})
+		Machines:        postgres.NewMachineRepo(h.Pool),
+		SessionsLookup:  postgres.NewSessionRepo(h.Pool),
+		Gateways:        postgres.NewGatewayRepo(h.Pool),
+	}, h.Clk)
+	handler := httpapi.NewRouter(httpapi.Dependencies{Auth: auth, Clock: h.Clk, BinariesDir: dir})
 
 	publish := func(machines string) {
 		t.Helper()
@@ -69,7 +71,7 @@ func TestManifestMachinesByReader(t *testing.T) {
 	// A connector older than 0.6.0 still sends X-Agora-Token: the header is read
 	// nowhere any more, so it is an anonymous reader (the manifest needs no token).
 	former := map[string]string{}
-	for k, v := range h.machHeaders {
+	for k, v := range h.MachHeaders {
 		former[strings.Replace(k, "X-Odea-", "X-Agora-", 1)] = v
 	}
 
@@ -78,13 +80,13 @@ func TestManifestMachinesByReader(t *testing.T) {
 		headers map[string]string
 		want    string
 	}{
-		{"one of the machines", h.machHeaders, "workstation"},
-		{"a session of it", h.sessionHeaders(code), "workstation"},
+		{"one of the machines", h.MachHeaders, "workstation"},
+		{"a session of it", h.SessionHeaders(code), "workstation"},
 		{"another machine", laptop, "other machines"},
 		{"nobody", nil, "other machines"},
 		{"a connector sending the former X-Agora-Token", former, "other machines"},
 		{"an unknown token", map[string]string{"X-Odea-Token": "unknown"}, "other machines"},
-		{"a person in the interface", h.opHeaders, "other machines"},
+		{"a person in the interface", h.OpHeaders, "other machines"},
 	}
 	for _, path := range []string{"/api/v3/onboarding/agora/versions", "/v2/onboarding/agora/versions"} {
 		publish(`, "machines": ["workstation", "elsewhere"]`)

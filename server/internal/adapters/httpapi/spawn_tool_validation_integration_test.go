@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"odea/server/internal/testmessaging"
 	"strings"
 	"testing"
 	"time"
@@ -17,13 +16,15 @@ import (
 	"odea/server/internal/adapters/postgres"
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testmessaging"
 	"odea/server/internal/testorchestration"
 )
 
 func TestSpawnToolValidationAndAsyncFailureEchoIntegration(t *testing.T) {
-	pool, bus := startConnectorTestPG(t)
+	pool, bus := testhttp.StartConnectorTestPG(t)
 
-	clk := &mutableClock{now: time.Date(2026, 12, 4, 1, 0, 0, 0, time.UTC)}
+	clk := &testhttp.MutableClock{Current: time.Date(2026, 12, 4, 1, 0, 0, 0, time.UTC)}
 	tx := postgres.NewTxManager(pool)
 	authRepo := postgres.NewAuthRepo(pool)
 	machRepo := postgres.NewMachineRepo(pool)
@@ -69,7 +70,7 @@ func TestSpawnToolValidationAndAsyncFailureEchoIntegration(t *testing.T) {
 		RepoProposals:     machRepo,
 		AdminDetails:      machRepo,
 	})
-	sessSvc := newTestSessionService(tx, sessRepo, eph, clk, "test-spawn-validation")
+	sessSvc := testhttp.NewTestSessionService(tx, sessRepo, eph, clk, "test-spawn-validation")
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
@@ -99,7 +100,7 @@ func TestSpawnToolValidationAndAsyncFailureEchoIntegration(t *testing.T) {
 	ctx := context.Background()
 
 	// Setup operator user and enroll machine.
-	setupResp, setupBody := rtJSON(t, srv, http.MethodPost, "/api/v3/ui/setup", map[string]any{
+	setupResp, setupBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/ui/setup", map[string]any{
 		"login":             "operator",
 		"email":             "operator@example.test",
 		"display_name":      "Operator",
@@ -123,7 +124,7 @@ func TestSpawnToolValidationAndAsyncFailureEchoIntegration(t *testing.T) {
 		"X-Odea-Interface": "1",
 	}
 
-	enrResp, enrBody := rtJSON(t, srv, http.MethodPost, "/api/v3/enroll", map[string]any{
+	enrResp, enrBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/enroll", map[string]any{
 		"machine": "worker-host",
 		"account": "operator",
 		"kind":    "machine",
@@ -137,12 +138,12 @@ func TestSpawnToolValidationAndAsyncFailureEchoIntegration(t *testing.T) {
 	}
 	_ = json.Unmarshal(enrBody, &enrOut)
 
-	appResp, appBody := rtJSON(t, srv, http.MethodPost, "/api/v3/admin/enrollments/"+enrOut.UserCode+"/approve", map[string]any{}, opHeaders)
+	appResp, appBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/admin/enrollments/"+enrOut.UserCode+"/approve", map[string]any{}, opHeaders)
 	if appResp.StatusCode != http.StatusOK {
 		t.Fatalf("approve status=%d body=%s", appResp.StatusCode, string(appBody))
 	}
 
-	_, tokBody := rtJSON(t, srv, http.MethodPost, "/api/v3/enroll/token", map[string]any{
+	_, tokBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/enroll/token", map[string]any{
 		"device_code": enrOut.DeviceCode,
 	}, nil)
 	var tokOut struct {
@@ -152,7 +153,7 @@ func TestSpawnToolValidationAndAsyncFailureEchoIntegration(t *testing.T) {
 	machHeaders := map[string]string{"X-Odea-Token": tokOut.Token}
 
 	// Declare installations on worker-host, and exclude codex via choices.
-	resp, raw := rtJSON(t, srv, http.MethodPut, "/api/v3/connector/installations", map[string]any{
+	resp, raw := testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/connector/installations", map[string]any{
 		"installations": []map[string]any{
 			{"tool": "claude-code", "version": "2.1.0", "account_key": "anthropic:toolval-test"},
 			{"tool": "gemini", "version": "0.9.0", "account_key": "google:toolval-test"},
@@ -163,7 +164,7 @@ func TestSpawnToolValidationAndAsyncFailureEchoIntegration(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("put installations status %d: %s", resp.StatusCode, raw)
 	}
-	resp, raw = rtJSON(t, srv, http.MethodPut, "/api/v3/connector/choices", map[string]any{
+	resp, raw = testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/connector/choices", map[string]any{
 		"tools": map[string]string{
 			"claude-code":  "confirmed",
 			"gemini":       "confirmed",
@@ -176,7 +177,7 @@ func TestSpawnToolValidationAndAsyncFailureEchoIntegration(t *testing.T) {
 	}
 
 	// (a) Verify tool alias normalization: "claude" -> "claude-code", "cursor" -> "cursor-agent", "gemini-cli" -> "gemini".
-	resp, raw = rtJSON(t, srv, http.MethodPost, "/api/v3/sessions/launch", map[string]any{
+	resp, raw = testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions/launch", map[string]any{
 		"machine":    "worker-host",
 		"tool":       "claude",
 		"role":       "alias-worker",
@@ -205,7 +206,7 @@ func TestSpawnToolValidationAndAsyncFailureEchoIntegration(t *testing.T) {
 		{alias: "cursor", want: "cursor-agent"},
 		{alias: "gemini-cli", want: "gemini"},
 	} {
-		resp, raw = rtJSON(t, srv, http.MethodPost, "/api/v3/sessions/launch", map[string]any{
+		resp, raw = testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions/launch", map[string]any{
 			"machine":   "worker-host",
 			"tool":      tc.alias,
 			"thread_id": launchClaude.ThreadID,
@@ -233,7 +234,7 @@ func TestSpawnToolValidationAndAsyncFailureEchoIntegration(t *testing.T) {
 	}
 
 	for _, badTool := range []string{"nonexistent-tool"} {
-		resp, raw = rtJSON(t, srv, http.MethodPost, "/api/v3/sessions/launch", map[string]any{
+		resp, raw = testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions/launch", map[string]any{
 			"machine":    "worker-host",
 			"tool":       badTool,
 			"new_thread": map[string]any{"subject": "Should not be created"},
@@ -266,7 +267,7 @@ func TestSpawnToolValidationAndAsyncFailureEchoIntegration(t *testing.T) {
 	}
 
 	// The excluded tool says which tool, which machine, and what unblocks it.
-	resp, raw = rtJSON(t, srv, http.MethodPost, "/api/v3/sessions/launch", map[string]any{
+	resp, raw = testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions/launch", map[string]any{
 		"machine":    "worker-host",
 		"tool":       "codex",
 		"new_thread": map[string]any{"subject": "Should not be created"},
@@ -305,7 +306,7 @@ func TestSpawnToolValidationAndAsyncFailureEchoIntegration(t *testing.T) {
 	}
 	defer func() { _ = sub.Close() }()
 
-	resp, raw = rtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/connector/actions/%d/result", launchClaude.Action.ID), map[string]any{
+	resp, raw = testhttp.RtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/connector/actions/%d/result", launchClaude.Action.ID), map[string]any{
 		"state":  "failed",
 		"detail": "tool X is not served",
 	}, machHeaders)
@@ -353,7 +354,7 @@ func TestSpawnToolValidationAndAsyncFailureEchoIntegration(t *testing.T) {
 	}
 
 	// Idempotency: reporting a second result for the same action must return 409 and NOT duplicate the system message.
-	resp, raw = rtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/connector/actions/%d/result", launchClaude.Action.ID), map[string]any{
+	resp, raw = testhttp.RtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/connector/actions/%d/result", launchClaude.Action.ID), map[string]any{
 		"state":  "failed",
 		"detail": "duplicate failure report",
 	}, machHeaders)
@@ -368,7 +369,7 @@ func TestSpawnToolValidationAndAsyncFailureEchoIntegration(t *testing.T) {
 	}
 
 	// Verify status="unsupported" maps to "rejected" and also posts a launch_failed system message.
-	resp, raw = rtJSON(t, srv, http.MethodPost, "/api/v3/sessions/launch", map[string]any{
+	resp, raw = testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions/launch", map[string]any{
 		"machine":   "worker-host",
 		"tool":      "gemini",
 		"role":      "unsupported-worker",
@@ -384,7 +385,7 @@ func TestSpawnToolValidationAndAsyncFailureEchoIntegration(t *testing.T) {
 	}
 	_ = json.Unmarshal(raw, &launchUnsup)
 
-	resp, raw = rtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/connector/actions/%d/result", launchUnsup.Action.ID), map[string]any{
+	resp, raw = testhttp.RtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/connector/actions/%d/result", launchUnsup.Action.ID), map[string]any{
 		"status": "unsupported",
 		"detail": "adapter disabled on host",
 	}, machHeaders)

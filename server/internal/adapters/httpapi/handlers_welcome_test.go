@@ -9,7 +9,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"odea/server/internal/testmessaging"
 	"strings"
 	"testing"
 	"time"
@@ -19,10 +18,12 @@ import (
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/ports"
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testmessaging"
 )
 
 func TestWelcomeSheetPGIntegration(t *testing.T) {
-	pool, bus := startConnectorTestPG(t)
+	pool, bus := testhttp.StartConnectorTestPG(t)
 	ctx := context.Background()
 
 	clk := ports.RealClock{}
@@ -70,7 +71,7 @@ func TestWelcomeSheetPGIntegration(t *testing.T) {
 		RepoProposals:     machRepo,
 		AdminDetails:      machRepo,
 	})
-	sessSvc := newTestSessionService(tx, sessRepo, eph, clk, "test-welcome")
+	sessSvc := testhttp.NewTestSessionService(tx, sessRepo, eph, clk, "test-welcome")
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
 
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))

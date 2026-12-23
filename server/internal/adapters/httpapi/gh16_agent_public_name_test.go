@@ -9,6 +9,10 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
 	"odea/server/internal/adapters/httpapi/httpx"
 	orchestrationhttp "odea/server/internal/adapters/httpapi/orchestration"
 	"odea/server/internal/adapters/postgres"
@@ -17,13 +21,11 @@ import (
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/testhttp"
 	"odea/server/internal/testmessaging"
 	"odea/server/internal/testorchestration"
 	"odea/server/internal/testpg"
 	"odea/server/internal/testui"
-	"strings"
-	"testing"
-	"time"
 )
 
 // TestGH16_HideFolderNameInPublicAgentNamesPG17 verifies owner vs. other-user
@@ -35,7 +37,7 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 	pool := testpg.NewDatabase(t)
 
 	now := time.Now().UTC().Truncate(time.Second)
-	clk := &mutableTestClock{now: now}
+	clk := &testhttp.MutableTestClock{Current: now}
 	txMgr := postgres.NewTxManager(pool)
 	authRepo := postgres.NewAuthRepo(pool)
 	machRepo := postgres.NewMachineRepo(pool)
@@ -47,11 +49,11 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 	projRepo := postgres.NewProjectsRepo(pool)
 	uiRepo := postgres.NewUIRepo(pool)
 	ephemeral := postgres.NewEphemeralStore(pool, clk)
-	bus := &recordingEventBus{}
-	objects := newMemObjectStore()
+	bus := &testhttp.RecordingEventBus{}
+	objects := testhttp.NewMemObjectStore()
 
 	msgSvc := testmessaging.New(txMgr, msgRepo, authRepo, bus, clk)
-	contentSvc := newTestContentService(txMgr, contentRepo, objects, clk, domain.SecretKeyRing{})
+	contentSvc := testhttp.NewTestContentService(txMgr, contentRepo, objects, clk, domain.SecretKeyRing{})
 	orchSvc := testorchestration.New(txMgr, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
 	authSvc := authapp.NewService(txMgr, authapp.Stores{
@@ -91,8 +93,8 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 		RepoProposals:     machRepo,
 		AdminDetails:      machRepo,
 	})
-	sessSvc := newTestSessionService(txMgr, sessRepo, ephemeral, clk, "test-gh16")
-	projSvc := newTestProjectsService(txMgr, projRepo, clk)
+	sessSvc := testhttp.NewTestSessionService(txMgr, sessRepo, ephemeral, clk, "test-gh16")
+	projSvc := testhttp.NewTestProjectsService(txMgr, projRepo, clk)
 	uiSvc := testui.New(uiRepo, clk, "test-gh16")
 
 	router := NewRouter(Dependencies{
@@ -1116,9 +1118,9 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 
 	// --- 7. SSE invariant: team/thread event bus payloads never carry raw agent names ---
 	t.Run("SSEPayloadsNeverLeakAgentNames", func(t *testing.T) {
-		bus.mu.Lock()
-		events := append([]ports.Event(nil), bus.events...)
-		bus.mu.Unlock()
+		bus.Mu.Lock()
+		events := append([]ports.Event(nil), bus.Events...)
+		bus.Mu.Unlock()
 		if len(events) == 0 {
 			t.Fatal("expected recorded bus events from thread activity")
 		}

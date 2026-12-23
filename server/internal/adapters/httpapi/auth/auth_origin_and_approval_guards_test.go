@@ -1,4 +1,4 @@
-package httpapi
+package auth_test
 
 import (
 	"bytes"
@@ -9,16 +9,18 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"odea/server/internal/testmessaging"
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/httpapi"
 	authhttp "odea/server/internal/adapters/httpapi/auth"
 	"odea/server/internal/adapters/postgres"
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testmessaging"
 	"odea/server/internal/testorchestration"
 	"odea/server/internal/testpg"
 	"odea/server/internal/testui"
@@ -81,7 +83,7 @@ func TestWave1Lot1B_AuthAndSecurityIntegration(t *testing.T) {
 	ctx := context.Background()
 	pool := testpg.NewDatabase(t)
 
-	clk := &mutableTestClock{now: time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)}
+	clk := &testhttp.MutableTestClock{Current: time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)}
 	txMgr := postgres.NewTxManager(pool)
 	authRepo := postgres.NewAuthRepo(pool)
 	machRepo := postgres.NewMachineRepo(pool)
@@ -92,11 +94,11 @@ func TestWave1Lot1B_AuthAndSecurityIntegration(t *testing.T) {
 	gwRepo := postgres.NewGatewayRepo(pool)
 	uiRepo := postgres.NewUIRepo(pool)
 	ephemeral := postgres.NewEphemeralStore(pool, clk)
-	bus := &recordingEventBus{}
-	objects := newMemObjectStore()
+	bus := &testhttp.RecordingEventBus{}
+	objects := testhttp.NewMemObjectStore()
 
 	msgSvc := testmessaging.New(txMgr, msgRepo, authRepo, bus, clk)
-	contentSvc := newTestContentService(txMgr, contentRepo, objects, clk, domain.SecretKeyRing{})
+	contentSvc := testhttp.NewTestContentService(txMgr, contentRepo, objects, clk, domain.SecretKeyRing{})
 	orchSvc := testorchestration.New(txMgr, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
 	authSvc := authapp.NewService(txMgr, authapp.Stores{
@@ -137,12 +139,12 @@ func TestWave1Lot1B_AuthAndSecurityIntegration(t *testing.T) {
 		RepoProposals:     machRepo,
 		AdminDetails:      machRepo,
 	})
-	sessSvc := newTestSessionService(txMgr, sessRepo, ephemeral, clk, "test-w1-1b")
+	sessSvc := testhttp.NewTestSessionService(txMgr, sessRepo, ephemeral, clk, "test-w1-1b")
 	uiSvc := testui.New(uiRepo, clk, "test-w1-1b")
 
-	logBuf := &syncedLogBuffer{}
+	logBuf := &testhttp.SyncedLogBuffer{}
 	logger := slog.New(slog.NewJSONHandler(logBuf, &slog.HandlerOptions{Level: slog.LevelInfo}))
-	router := NewRouter(Dependencies{
+	router := httpapi.NewRouter(httpapi.Dependencies{
 		Version:       "test-w1-1b",
 		Clock:         clk,
 		Logger:        logger,
@@ -494,7 +496,7 @@ func TestWave1Lot1B_AuthAndSecurityIntegration(t *testing.T) {
 		}
 
 		// Within 5-minute overlap with active successor -> 200.
-		clk.now = now.Add(2 * time.Minute)
+		clk.Current = now.Add(2 * time.Minute)
 		okResp, _ := doJSON(http.MethodGet, "/api/v3/machines", nil, map[string]string{"X-Odea-Token": rotTok}, nil)
 		if okResp.StatusCode != http.StatusOK {
 			t.Fatalf("expected rotated token with active successor to authenticate (200), got %d", okResp.StatusCode)

@@ -9,7 +9,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"odea/server/internal/testmessaging"
 	"strings"
 	"testing"
 	"time"
@@ -19,6 +18,8 @@ import (
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testmessaging"
 	"odea/server/internal/testorchestration"
 	"odea/server/internal/testpg"
 	"odea/server/internal/testui"
@@ -29,7 +30,7 @@ func TestWave1Lot2B_MultiUserIsolationPG17(t *testing.T) {
 	pool := testpg.NewDatabase(t)
 
 	now := time.Now().UTC().Truncate(time.Second)
-	clk := &mutableTestClock{now: now}
+	clk := &testhttp.MutableTestClock{Current: now}
 	txMgr := postgres.NewTxManager(pool)
 	authRepo := postgres.NewAuthRepo(pool)
 	machRepo := postgres.NewMachineRepo(pool)
@@ -41,11 +42,11 @@ func TestWave1Lot2B_MultiUserIsolationPG17(t *testing.T) {
 	projRepo := postgres.NewProjectsRepo(pool)
 	uiRepo := postgres.NewUIRepo(pool)
 	ephemeral := postgres.NewEphemeralStore(pool, clk)
-	bus := &recordingEventBus{}
-	objects := newMemObjectStore()
+	bus := &testhttp.RecordingEventBus{}
+	objects := testhttp.NewMemObjectStore()
 
 	msgSvc := testmessaging.New(txMgr, msgRepo, authRepo, bus, clk)
-	contentSvc := newTestContentService(txMgr, contentRepo, objects, clk, domain.SecretKeyRing{})
+	contentSvc := testhttp.NewTestContentService(txMgr, contentRepo, objects, clk, domain.SecretKeyRing{})
 	orchSvc := testorchestration.New(txMgr, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
 	authSvc := authapp.NewService(txMgr, authapp.Stores{
@@ -85,8 +86,8 @@ func TestWave1Lot2B_MultiUserIsolationPG17(t *testing.T) {
 		RepoProposals:     machRepo,
 		AdminDetails:      machRepo,
 	})
-	sessSvc := newTestSessionService(txMgr, sessRepo, ephemeral, clk, "test-w1-2b")
-	projSvc := newTestProjectsService(txMgr, projRepo, clk)
+	sessSvc := testhttp.NewTestSessionService(txMgr, sessRepo, ephemeral, clk, "test-w1-2b")
+	projSvc := testhttp.NewTestProjectsService(txMgr, projRepo, clk)
 	uiSvc := testui.New(uiRepo, clk, "test-w1-2b")
 
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))

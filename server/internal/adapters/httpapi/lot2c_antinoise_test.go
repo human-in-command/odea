@@ -9,7 +9,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"odea/server/internal/testmessaging"
 	"testing"
 	"time"
 
@@ -19,11 +18,13 @@ import (
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testmessaging"
 	"odea/server/internal/testorchestration"
 )
 
 func TestAntiNoiseSilentEventsFilteredFromDelivery(t *testing.T) {
-	pool, bus := startConnectorTestPG(t)
+	pool, bus := testhttp.StartConnectorTestPG(t)
 	ctx := context.Background()
 
 	clk := ports.RealClock{}
@@ -72,7 +73,7 @@ func TestAntiNoiseSilentEventsFilteredFromDelivery(t *testing.T) {
 		RepoProposals:     machRepo,
 		AdminDetails:      machRepo,
 	})
-	sessSvc := newTestSessionService(tx, sessRepo, eph, clk, "test-antinoise")
+	sessSvc := testhttp.NewTestSessionService(tx, sessRepo, eph, clk, "test-antinoise")
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
@@ -96,7 +97,7 @@ func TestAntiNoiseSilentEventsFilteredFromDelivery(t *testing.T) {
 		srv.CloseClientConnections()
 		srv.Close()
 	})
-	client := &testClient{t: t, baseURL: srv.URL, http: &http.Client{Timeout: 15 * time.Second}}
+	client := &testhttp.TestClient{T: t, BaseURL: srv.URL, HTTP: &http.Client{Timeout: 15 * time.Second}}
 
 	setupReq, _ := http.NewRequest(http.MethodPost, srv.URL+"/api/v3/ui/setup", bytes.NewReader([]byte(`{
 		"login": "owner", "email": "owner@example.test", "display_name": "Owner",
@@ -104,7 +105,7 @@ func TestAntiNoiseSilentEventsFilteredFromDelivery(t *testing.T) {
 	}`)))
 	setupReq.Header.Set("Content-Type", "application/json")
 	setupReq.Header.Set("X-Odea-Interface", "1")
-	setupResp, err := client.http.Do(setupReq)
+	setupResp, err := client.HTTP.Do(setupReq)
 	if err != nil {
 		t.Fatalf("setup request: %v", err)
 	}
@@ -117,24 +118,24 @@ func TestAntiNoiseSilentEventsFilteredFromDelivery(t *testing.T) {
 	}
 	opHeaders := map[string]string{"Cookie": opCookie, "X-Odea-Interface": "1"}
 
-	enr := client.mustJSON(http.MethodPost, "/api/v3/enroll", nil, map[string]any{
+	enr := client.MustJSON(http.MethodPost, "/api/v3/enroll", nil, map[string]any{
 		"machine": "workstation", "account": "owner", "kind": "machine",
 	}, http.StatusCreated)
-	client.mustJSON(http.MethodPost, "/api/v3/admin/enrollments/"+enr["user_code"].(string)+"/approve", opHeaders, map[string]any{}, http.StatusOK)
-	tok := client.mustJSON(http.MethodPost, "/api/v3/enroll/token", nil, map[string]any{
+	client.MustJSON(http.MethodPost, "/api/v3/admin/enrollments/"+enr["user_code"].(string)+"/approve", opHeaders, map[string]any{}, http.StatusOK)
+	tok := client.MustJSON(http.MethodPost, "/api/v3/enroll/token", nil, map[string]any{
 		"device_code": enr["device_code"].(string),
 	}, http.StatusOK)
 	machHeaders := map[string]string{"X-Odea-Token": tok["token"].(string)}
 
-	s1 := client.mustJSON(http.MethodPost, "/api/v3/sessions", machHeaders, map[string]any{
+	s1 := client.MustJSON(http.MethodPost, "/api/v3/sessions", machHeaders, map[string]any{
 		"name": "sender", "agent_type": "claude-code", "repo": "demo",
 	}, http.StatusOK)
-	s2 := client.mustJSON(http.MethodPost, "/api/v3/sessions", machHeaders, map[string]any{
+	s2 := client.MustJSON(http.MethodPost, "/api/v3/sessions", machHeaders, map[string]any{
 		"name": "receiver", "agent_type": "claude-code", "repo": "demo",
 	}, http.StatusOK)
 	s1Headers := map[string]string{"X-Odea-Token": tok["token"].(string), "X-Odea-Session": s1["code"].(string)}
 
-	th := client.mustJSON(http.MethodPost, "/api/v3/threads", s1Headers, map[string]any{
+	th := client.MustJSON(http.MethodPost, "/api/v3/threads", s1Headers, map[string]any{
 		"subject":      "Anti-noise delivery filter",
 		"participants": []string{"receiver@workstation#" + s2["code"].(string)},
 	}, http.StatusCreated)

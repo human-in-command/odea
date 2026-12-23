@@ -8,15 +8,17 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"odea/server/internal/adapters/postgres"
-	authapp "odea/server/internal/app/auth"
-	machinesapp "odea/server/internal/app/machines"
-	"odea/server/internal/testmessaging"
-	"odea/server/internal/testpg"
-	"odea/server/internal/testui"
 	"strings"
 	"testing"
 	"time"
+
+	"odea/server/internal/adapters/postgres"
+	authapp "odea/server/internal/app/auth"
+	machinesapp "odea/server/internal/app/machines"
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testmessaging"
+	"odea/server/internal/testpg"
+	"odea/server/internal/testui"
 )
 
 func TestCapabilitiesMarkdownDocumentsGoalCompass(t *testing.T) {
@@ -39,7 +41,7 @@ func TestCapabilitiesMarkdownDocumentsGoalCompass(t *testing.T) {
 func TestGoalEndpointsReturnNonBlockingHint(t *testing.T) {
 	pool := testpg.NewDatabase(t)
 
-	clk := &mutableTestClock{now: time.Date(2026, 12, 7, 16, 0, 0, 0, time.UTC)}
+	clk := &testhttp.MutableTestClock{Current: time.Date(2026, 12, 7, 16, 0, 0, 0, time.UTC)}
 	txMgr := postgres.NewTxManager(pool)
 	authRepo := postgres.NewAuthRepo(pool)
 	machRepo := postgres.NewMachineRepo(pool)
@@ -48,7 +50,7 @@ func TestGoalEndpointsReturnNonBlockingHint(t *testing.T) {
 	gwRepo := postgres.NewGatewayRepo(pool)
 	uiRepo := postgres.NewUIRepo(pool)
 	ephemeral := postgres.NewEphemeralStore(pool, clk)
-	bus := &recordingEventBus{}
+	bus := &testhttp.RecordingEventBus{}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	authSvc := authapp.NewService(txMgr, authapp.Stores{
 		Users:           authRepo,
@@ -86,7 +88,7 @@ func TestGoalEndpointsReturnNonBlockingHint(t *testing.T) {
 		RepoProposals:     machRepo,
 		AdminDetails:      machRepo,
 	})
-	sessionSvc := newTestSessionService(txMgr, sessRepo, ephemeral, clk, "test-goal-hint")
+	sessionSvc := testhttp.NewTestSessionService(txMgr, sessRepo, ephemeral, clk, "test-goal-hint")
 	msgSvc := testmessaging.New(txMgr, msgRepo, authRepo, bus, clk)
 	uiSvc := testui.New(uiRepo, clk, "test-goal-hint")
 

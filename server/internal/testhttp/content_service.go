@@ -1,4 +1,4 @@
-package httpapi_test
+package testhttp
 
 import (
 	"odea/server/internal/adapters/postgres"
@@ -7,9 +7,9 @@ import (
 	"odea/server/internal/ports"
 )
 
-// newTestContentService wires the content service with every port served by repo,
+// NewTestContentService wires the content service with every port served by repo,
 // matching the production wiring.
-func newTestContentService(tx ports.TxManager, repo *postgres.ContentRepo, objects ports.ObjectStore, clk ports.Clock, secretKeys domain.SecretKeyRing) *contentapp.Service {
+func NewTestContentService(tx ports.TxManager, repo *postgres.ContentRepo, objects ports.ObjectStore, clk ports.Clock, secretKeys domain.SecretKeyRing) *contentapp.Service {
 	var stores contentapp.Stores
 	if repo != nil {
 		stores = contentapp.Stores{

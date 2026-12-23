@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"odea/server/internal/testmessaging"
 	"strings"
 	"testing"
 
@@ -18,6 +17,8 @@ import (
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testmessaging"
 	"odea/server/internal/testorchestration"
 	"odea/server/internal/testui"
 )
@@ -28,7 +29,7 @@ import (
 // personal thread between agents apart from the caller's own threads, as the thread column
 // does. Team threads stay listed.
 func TestForYouThreadsScopeAndParticipationPG17(t *testing.T) {
-	pool := startParityPG(t)
+	pool := testhttp.StartParityPG(t)
 	clk := ports.RealClock{}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 
@@ -92,11 +93,11 @@ func TestForYouThreadsScopeAndParticipationPG17(t *testing.T) {
 			RepoProposals:     machineRepo,
 			AdminDetails:      machineRepo,
 		}),
-		Sessions:      newTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test"),
+		Sessions:      testhttp.NewTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test"),
 		Messaging:     messagingSvc,
-		Content:       newTestContentService(txMgr, contentRepo, s3.NewMemoryObjectStore(), clk, secretKeys),
+		Content:       testhttp.NewTestContentService(txMgr, contentRepo, s3.NewMemoryObjectStore(), clk, secretKeys),
 		Orchestration: orchSvc,
-		Projects:      newTestProjectsService(txMgr, projectsRepo, clk),
+		Projects:      testhttp.NewTestProjectsService(txMgr, projectsRepo, clk),
 		UI:            testui.New(uiRepo, clk, "test"),
 		PasskeyRPID:   "localhost",
 		PasskeyOrigin: "https://localhost",

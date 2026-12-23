@@ -11,7 +11,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"odea/server/internal/testmessaging"
 	"strings"
 	"sync"
 	"testing"
@@ -22,6 +21,8 @@ import (
 	authapp "odea/server/internal/app/auth"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testmessaging"
 	"odea/server/internal/testui"
 )
 
@@ -66,7 +67,7 @@ func (s *uiPostRecordingSub) Close() error               { return nil }
 //   - the author participation is added once across several posts;
 //   - a message over 32000 characters is refused.
 func TestUIPostMessageThroughMessagingServicePG17(t *testing.T) {
-	pool := startParityPG(t)
+	pool := testhttp.StartParityPG(t)
 	ctx := context.Background()
 	clk := ports.NewFakeClock(time.Date(2027, 1, 5, 10, 0, 0, 0, time.UTC))
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))

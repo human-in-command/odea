@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"odea/server/internal/testmessaging"
 	"strconv"
 	"strings"
 	"testing"
@@ -18,15 +17,17 @@ import (
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/domain"
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testmessaging"
 	"odea/server/internal/testorchestration"
 	"odea/server/internal/testui"
 )
 
 func TestInstallationAccountsTiersAndParallelGuardrailPG17(t *testing.T) {
-	pool, bus := startConnectorTestPG(t)
+	pool, bus := testhttp.StartConnectorTestPG(t)
 	ctx := context.Background()
 
-	clk := &mutableClock{now: time.Date(2026, 12, 13, 12, 0, 0, 0, time.UTC)}
+	clk := &testhttp.MutableClock{Current: time.Date(2026, 12, 13, 12, 0, 0, 0, time.UTC)}
 	tx := postgres.NewTxManager(pool)
 	authRepo := postgres.NewAuthRepo(pool)
 	machRepo := postgres.NewMachineRepo(pool)
@@ -73,7 +74,7 @@ func TestInstallationAccountsTiersAndParallelGuardrailPG17(t *testing.T) {
 		RepoProposals:     machRepo,
 		AdminDetails:      machRepo,
 	})
-	sessSvc := newTestSessionService(tx, sessRepo, eph, clk, "test-tiers")
+	sessSvc := testhttp.NewTestSessionService(tx, sessRepo, eph, clk, "test-tiers")
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
@@ -103,7 +104,7 @@ func TestInstallationAccountsTiersAndParallelGuardrailPG17(t *testing.T) {
 	})
 
 	// Setup operator and enroll one machine.
-	setupResp, setupBody := rtJSON(t, srv, http.MethodPost, "/api/v3/ui/setup", map[string]any{
+	setupResp, setupBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/ui/setup", map[string]any{
 		"login":             "owner",
 		"email":             "owner@example.test",
 		"display_name":      "Owner",
@@ -121,7 +122,7 @@ func TestInstallationAccountsTiersAndParallelGuardrailPG17(t *testing.T) {
 	}
 	opHeaders := map[string]string{"Cookie": cookieHeader, "X-Odea-Interface": "1"}
 
-	enrResp, enrBody := rtJSON(t, srv, http.MethodPost, "/api/v3/enroll", map[string]any{
+	enrResp, enrBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/enroll", map[string]any{
 		"machine": "host-tiers",
 		"account": "owner",
 		"kind":    "machine",
@@ -134,10 +135,10 @@ func TestInstallationAccountsTiersAndParallelGuardrailPG17(t *testing.T) {
 		DeviceCode string `json:"device_code"`
 	}
 	_ = json.Unmarshal(enrBody, &enrOut)
-	if resp, body := rtJSON(t, srv, http.MethodPost, "/api/v3/admin/enrollments/"+enrOut.UserCode+"/approve", map[string]any{}, opHeaders); resp.StatusCode != http.StatusOK {
+	if resp, body := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/admin/enrollments/"+enrOut.UserCode+"/approve", map[string]any{}, opHeaders); resp.StatusCode != http.StatusOK {
 		t.Fatalf("approve status=%d body=%s", resp.StatusCode, string(body))
 	}
-	_, tokBody := rtJSON(t, srv, http.MethodPost, "/api/v3/enroll/token", map[string]any{"device_code": enrOut.DeviceCode}, nil)
+	_, tokBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/enroll/token", map[string]any{"device_code": enrOut.DeviceCode}, nil)
 	var tokOut struct {
 		Token string `json:"token"`
 	}
@@ -145,7 +146,7 @@ func TestInstallationAccountsTiersAndParallelGuardrailPG17(t *testing.T) {
 	machHeaders := map[string]string{"X-Odea-Token": tokOut.Token}
 
 	// 1. Legacy single-account payload keeps working and populates installation_accounts + legacy column.
-	legResp, legBody := rtJSON(t, srv, http.MethodPut, "/api/v3/connector/installations", map[string]any{
+	legResp, legBody := testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/connector/installations", map[string]any{
 		"installations": []map[string]any{
 			{
 				"tool":          "claude-code",
@@ -173,7 +174,7 @@ func TestInstallationAccountsTiersAndParallelGuardrailPG17(t *testing.T) {
 	}
 
 	// 2. Multi-account payload on parallel-capable tool (opencode) succeeds and stores both accounts.
-	multiResp, multiBody := rtJSON(t, srv, http.MethodPut, "/api/v3/connector/installations", map[string]any{
+	multiResp, multiBody := testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/connector/installations", map[string]any{
 		"installations": []map[string]any{
 			{
 				"tool":    "opencode",
@@ -213,7 +214,7 @@ func TestInstallationAccountsTiersAndParallelGuardrailPG17(t *testing.T) {
 	}
 
 	// 3. Multi-account payload on non-parallel tool (claude-code) returns 409 naming the first account.
-	refResp, refBody := rtJSON(t, srv, http.MethodPut, "/api/v3/connector/installations", map[string]any{
+	refResp, refBody := testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/connector/installations", map[string]any{
 		"installations": []map[string]any{
 			{
 				"tool":              "claude-code",
@@ -255,18 +256,18 @@ func TestInstallationAccountsTiersAndParallelGuardrailPG17(t *testing.T) {
 		t.Fatalf("seed backup account: %v", err)
 	}
 
-	apResp, apBody := rtJSON(t, srv, http.MethodPost, "/api/v3/ui/tool-accounts/"+strconv.FormatInt(zenID, 10)+"/auto-pick", map[string]any{"auto_pick": true}, opHeaders)
+	apResp, apBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/ui/tool-accounts/"+strconv.FormatInt(zenID, 10)+"/auto-pick", map[string]any{"auto_pick": true}, opHeaders)
 	if apResp.StatusCode != http.StatusOK {
 		t.Fatalf("auto-pick status=%d body=%s", apResp.StatusCode, string(apBody))
 	}
 
-	ptOKResp, ptOKBody := rtJSON(t, srv, http.MethodPost, "/api/v3/ui/tool-accounts/"+strconv.FormatInt(zenID, 10)+"/preferred-tool", map[string]any{"preferred_tool": "opencode"}, opHeaders)
+	ptOKResp, ptOKBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/ui/tool-accounts/"+strconv.FormatInt(zenID, 10)+"/preferred-tool", map[string]any{"preferred_tool": "opencode"}, opHeaders)
 	if ptOKResp.StatusCode != http.StatusOK {
 		t.Fatalf("preferred-tool opencode status=%d body=%s", ptOKResp.StatusCode, string(ptOKBody))
 	}
 
 	// Assigning secondary account to claude-code (already has Claude Primary) must return 409.
-	ptRefResp, ptRefBody := rtJSON(t, srv, http.MethodPost, "/api/v3/ui/tool-accounts/"+strconv.FormatInt(secondaryID, 10)+"/preferred-tool", map[string]any{"preferred_tool": "claude-code"}, opHeaders)
+	ptRefResp, ptRefBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/ui/tool-accounts/"+strconv.FormatInt(secondaryID, 10)+"/preferred-tool", map[string]any{"preferred_tool": "claude-code"}, opHeaders)
 	if ptRefResp.StatusCode != http.StatusConflict {
 		t.Fatalf("expected 409 assigning 2nd account to claude-code, got %d body=%s", ptRefResp.StatusCode, string(ptRefBody))
 	}
@@ -277,7 +278,7 @@ func TestInstallationAccountsTiersAndParallelGuardrailPG17(t *testing.T) {
 	// The same two claude-code accounts from a connector that does not send the
 	// parallel-accounts fact yet are accepted and kept: only a declared "no" refuses
 	// at declaration. The 409 above stays for a declared "no".
-	unknownResp, unknownBody := rtJSON(t, srv, http.MethodPut, "/api/v3/connector/installations", map[string]any{
+	unknownResp, unknownBody := testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/connector/installations", map[string]any{
 		"installations": []map[string]any{
 			{
 				"tool":    "claude-code",
@@ -311,7 +312,7 @@ func TestInstallationAccountsTiersAndParallelGuardrailPG17(t *testing.T) {
 	}
 
 	// GET /api/v3/ui/tool-accounts exposes billing_tier, preferred_tool, auto_pick.
-	listResp, listBody := rtJSON(t, srv, http.MethodGet, "/api/v3/ui/tool-accounts", nil, opHeaders)
+	listResp, listBody := testhttp.RtJSON(t, srv, http.MethodGet, "/api/v3/ui/tool-accounts", nil, opHeaders)
 	if listResp.StatusCode != http.StatusOK {
 		t.Fatalf("list tool-accounts status=%d body=%s", listResp.StatusCode, string(listBody))
 	}

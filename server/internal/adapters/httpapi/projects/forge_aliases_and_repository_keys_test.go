@@ -1,4 +1,4 @@
-package httpapi_test
+package projects_test
 
 import (
 	"bytes"
@@ -8,49 +8,24 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"odea/server/internal/testmessaging"
 	"testing"
 	"time"
 
 	"go.uber.org/goleak"
 
 	"odea/server/internal/adapters/httpapi"
-	"odea/server/internal/app/shared"
-
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/adapters/s3"
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
-	projectsapp "odea/server/internal/app/projects"
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testmessaging"
 	"odea/server/internal/testorchestration"
 	"odea/server/internal/testui"
 )
-
-func newTestProjectsService(tx ports.TxManager, repo *postgres.ProjectsRepo, clk ports.Clock) *projectsapp.Service {
-	return projectsapp.NewService(tx, projectsapp.Stores{
-		Projects:          repo,
-		ProjectMarks:      repo,
-		Repositories:      repo,
-		RepositoryLookups: repo,
-		RepositoryKeys:    repo,
-		Sheets:            repo,
-		ThreadSheets:      repo,
-		Presence:          repo,
-		PresenceActivity:  repo,
-		Drifts:            repo,
-		Alerts:            repo,
-		AlertResolution:   repo,
-		Governance:        repo,
-		Services:          repo,
-		ServiceAudiences:  repo,
-		Spaces:            repo,
-		SpaceMutations:    repo,
-		Views:             repo,
-		ViewLookups:       repo,
-	}, clk)
-}
 
 func TestProjectsParity5BPG17(t *testing.T) {
 	defer goleak.VerifyNone(t,
@@ -60,7 +35,7 @@ func TestProjectsParity5BPG17(t *testing.T) {
 		goleak.IgnoreTopFunction("github.com/jackc/pgx/v5/pgxpool.(*Pool).backgroundHealthCheck"),
 	)
 
-	pool := startParityPG(t)
+	pool := testhttp.StartParityPG(t)
 	ctx := context.Background()
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	clk := ports.RealClock{}
@@ -120,12 +95,12 @@ func TestProjectsParity5BPG17(t *testing.T) {
 		RepoProposals:     machineRepo,
 		AdminDetails:      machineRepo,
 	})
-	sessionSvc := newTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
+	sessionSvc := testhttp.NewTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
 	messagingSvc := testmessaging.New(txMgr, messagingRepo, authRepo, nil, clk)
-	contentSvc := newTestContentService(txMgr, contentRepo, objStore, clk, secretKeys)
+	contentSvc := testhttp.NewTestContentService(txMgr, contentRepo, objStore, clk, secretKeys)
 	orchSvc := testorchestration.New(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, nil, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
-	projectsSvc := newTestProjectsService(txMgr, projectsRepo, clk)
+	projectsSvc := testhttp.NewTestProjectsService(txMgr, projectsRepo, clk)
 	uiSvc := testui.New(uiRepo, clk, "test")
 
 	router := httpapi.NewRouter(httpapi.Dependencies{

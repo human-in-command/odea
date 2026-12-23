@@ -5,36 +5,39 @@ import (
 	"fmt"
 	"net/http"
 	"testing"
+
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testserver"
 )
 
 // Machine actions and settings name the machine by its id.
 func TestMachineActionsAndSettingsById(t *testing.T) {
-	h := setupW3Harness(t)
+	h := testserver.SetupW3Harness(t)
 	ctx := context.Background()
 	var otherUser, mine, theirs, target int64
-	if err := h.pool.QueryRow(ctx, `INSERT INTO users (login, email, display_name) VALUES ('other-owner', 'other@example.test', 'Other') RETURNING id`).Scan(&otherUser); err != nil {
+	if err := h.Pool.QueryRow(ctx, `INSERT INTO users (login, email, display_name) VALUES ('other-owner', 'other@example.test', 'Other') RETURNING id`).Scan(&otherUser); err != nil {
 		t.Fatal(err)
 	}
 	insert := func(owner int64, name string, id *int64) {
 		t.Helper()
-		if err := h.pool.QueryRow(ctx, `INSERT INTO machines (owner_user_id, name, kind) VALUES ($1, $2, 'machine') RETURNING id`, owner, name).Scan(id); err != nil {
+		if err := h.Pool.QueryRow(ctx, `INSERT INTO machines (owner_user_id, name, kind) VALUES ($1, $2, 'machine') RETURNING id`, owner, name).Scan(id); err != nil {
 			t.Fatal(err)
 		}
 	}
-	insert(h.ownerUserID, "twin", &mine)
+	insert(h.OwnerUserID, "twin", &mine)
 	insert(otherUser, "twin", &theirs)
-	insert(h.ownerUserID, "target", &target)
+	insert(h.OwnerUserID, "target", &target)
 	active := func(id int64) bool {
 		t.Helper()
 		var ok bool
-		if err := h.pool.QueryRow(ctx, `SELECT retired_at IS NULL FROM machines WHERE id = $1`, id).Scan(&ok); err != nil {
+		if err := h.Pool.QueryRow(ctx, `SELECT retired_at IS NULL FROM machines WHERE id = $1`, id).Scan(&ok); err != nil {
 			t.Fatal(err)
 		}
 		return ok
 	}
 	post := func(id any, action string, body map[string]any) int {
 		t.Helper()
-		resp, _ := rtJSON(t, h.srv, http.MethodPost, fmt.Sprintf("/api/v3/admin/machines/%v/%s", id, action), body, h.opHeaders)
+		resp, _ := testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/admin/machines/%v/%s", id, action), body, h.OpHeaders)
 		return resp.StatusCode
 	}
 
@@ -63,7 +66,7 @@ func TestMachineActionsAndSettingsById(t *testing.T) {
 			for k, v := range body {
 				full[k] = v
 			}
-			resp, _ := rtJSON(t, h.srv, http.MethodPost, path, full, h.opHeaders)
+			resp, _ := testhttp.RtJSON(t, h.Srv, http.MethodPost, path, full, h.OpHeaders)
 			return resp.StatusCode
 		}
 		if got := setting("machine_id", theirs); got != http.StatusNotFound {
@@ -73,7 +76,7 @@ func TestMachineActionsAndSettingsById(t *testing.T) {
 			t.Errorf("%s by name: status=%d, want a refusal", path, got)
 		}
 		var rows int
-		if err := h.pool.QueryRow(ctx, `
+		if err := h.Pool.QueryRow(ctx, `
 			SELECT (SELECT COUNT(*) FROM inventory_choices WHERE machine_id = ANY($1::bigint[]))
 			     + (SELECT COUNT(*) FROM ignored_repositories WHERE machine_id = ANY($1::bigint[]))
 		`, []int64{mine, theirs}).Scan(&rows); err != nil {
@@ -83,9 +86,9 @@ func TestMachineActionsAndSettingsById(t *testing.T) {
 			t.Errorf("%s: unexpected row", path)
 		}
 	}
-	if resp, raw := rtJSON(t, h.srv, http.MethodPost, "/api/v3/ui/machines/choices", map[string]any{
+	if resp, raw := testhttp.RtJSON(t, h.Srv, http.MethodPost, "/api/v3/ui/machines/choices", map[string]any{
 		"machine_id": target, "kind": "trusted_root", "key": "/srv/work", "state": "confirmed",
-	}, h.opHeaders); resp.StatusCode != http.StatusOK {
+	}, h.OpHeaders); resp.StatusCode != http.StatusOK {
 		t.Errorf("setting on my machine: status=%d body=%s", resp.StatusCode, raw)
 	}
 	if !active(mine) || !active(theirs) || !active(target) {

@@ -8,8 +8,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"odea/server/internal/testmessaging"
-	"odea/server/internal/testui"
 	"testing"
 	"time"
 
@@ -17,14 +15,17 @@ import (
 	"odea/server/internal/adapters/postgres"
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testmessaging"
 	"odea/server/internal/testorchestration"
+	"odea/server/internal/testui"
 )
 
 func TestWorkflowsBrainHandoffReturnAndIdleHTTPPG17(t *testing.T) {
-	pool, bus := startConnectorTestPG(t)
+	pool, bus := testhttp.StartConnectorTestPG(t)
 	ctx := context.Background()
 
-	clk := &mutableClock{now: time.Date(2026, 12, 7, 23, 0, 0, 0, time.UTC)}
+	clk := &testhttp.MutableClock{Current: time.Date(2026, 12, 7, 23, 0, 0, 0, time.UTC)}
 	tx := postgres.NewTxManager(pool)
 	authRepo := postgres.NewAuthRepo(pool)
 	machRepo := postgres.NewMachineRepo(pool)
@@ -71,7 +72,7 @@ func TestWorkflowsBrainHandoffReturnAndIdleHTTPPG17(t *testing.T) {
 		RepoProposals:     machRepo,
 		AdminDetails:      machRepo,
 	})
-	sessSvc := newTestSessionService(tx, sessRepo, eph, clk, "test-wf")
+	sessSvc := testhttp.NewTestSessionService(tx, sessRepo, eph, clk, "test-wf")
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
@@ -101,7 +102,7 @@ func TestWorkflowsBrainHandoffReturnAndIdleHTTPPG17(t *testing.T) {
 	})
 
 	// Setup owner & enroll machine.
-	setupResp, setupBody := rtJSON(t, srv, http.MethodPost, "/api/v3/ui/setup", map[string]any{
+	setupResp, setupBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/ui/setup", map[string]any{
 		"login":             "owner",
 		"email":             "owner@example.test",
 		"display_name":      "Owner",
@@ -127,7 +128,7 @@ func TestWorkflowsBrainHandoffReturnAndIdleHTTPPG17(t *testing.T) {
 		t.Fatalf("lookup owner user id: %v", err)
 	}
 
-	enrResp, enrBody := rtJSON(t, srv, http.MethodPost, "/api/v3/enroll", map[string]any{
+	enrResp, enrBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/enroll", map[string]any{
 		"machine": "host-one",
 		"account": "owner",
 		"kind":    "machine",
@@ -140,11 +141,11 @@ func TestWorkflowsBrainHandoffReturnAndIdleHTTPPG17(t *testing.T) {
 		DeviceCode string `json:"device_code"`
 	}
 	_ = json.Unmarshal(enrBody, &enrOut)
-	decResp, decBody := rtJSON(t, srv, http.MethodPost, "/api/v3/admin/enrollments/"+enrOut.UserCode+"/approve", map[string]any{}, opHeaders)
+	decResp, decBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/admin/enrollments/"+enrOut.UserCode+"/approve", map[string]any{}, opHeaders)
 	if decResp.StatusCode != http.StatusOK {
 		t.Fatalf("approve enrollment status=%d body=%s", decResp.StatusCode, string(decBody))
 	}
-	tokResp, tokBody := rtJSON(t, srv, http.MethodPost, "/api/v3/enroll/token", map[string]any{
+	tokResp, tokBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/enroll/token", map[string]any{
 		"device_code": enrOut.DeviceCode,
 	}, nil)
 	if tokResp.StatusCode != http.StatusOK {
@@ -158,7 +159,7 @@ func TestWorkflowsBrainHandoffReturnAndIdleHTTPPG17(t *testing.T) {
 	machHeaders := map[string]string{"X-Odea-Token": tokOut.Token}
 
 	// Declare two sessions on host-one.
-	declResp, declBody := rtJSON(t, srv, http.MethodPost, "/api/v3/sessions", map[string]any{
+	declResp, declBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions", map[string]any{
 		"name":        "worker-one",
 		"agent_type":  "gemini",
 		"adapter":     "gemini",
@@ -177,7 +178,7 @@ func TestWorkflowsBrainHandoffReturnAndIdleHTTPPG17(t *testing.T) {
 		t.Fatalf("lookup pred agent_id: %v", err)
 	}
 
-	declResp2, declBody2 := rtJSON(t, srv, http.MethodPost, "/api/v3/sessions", map[string]any{
+	declResp2, declBody2 := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions", map[string]any{
 		"name":        "worker-one",
 		"agent_type":  "gemini",
 		"adapter":     "gemini",
@@ -199,11 +200,11 @@ func TestWorkflowsBrainHandoffReturnAndIdleHTTPPG17(t *testing.T) {
 			INSERT INTO actions (type, target_session_id, requester_kind, requester_handle, depth, state, parameters, requested_at)
 			VALUES ('odea/session.compact', $1, 'operator', 'owner', 1, 'requested', '{"lane":"human"}'::jsonb, $2)
 			RETURNING id
-		`, predOut.SessionID, clk.now).Scan(&compactID); err != nil {
+		`, predOut.SessionID, clk.Current).Scan(&compactID); err != nil {
 			t.Fatalf("insert compact action: %v", err)
 		}
 
-		pollResp, pollBody := rtJSON(t, srv, http.MethodGet, "/api/v3/connector/actions?wait=1", nil, machHeaders)
+		pollResp, pollBody := testhttp.RtJSON(t, srv, http.MethodGet, "/api/v3/connector/actions?wait=1", nil, machHeaders)
 		if pollResp.StatusCode != http.StatusOK {
 			t.Fatalf("poll actions status=%d body=%s", pollResp.StatusCode, string(pollBody))
 		}
@@ -228,20 +229,20 @@ func TestWorkflowsBrainHandoffReturnAndIdleHTTPPG17(t *testing.T) {
 	// 2. P0-06: handoffToJSON emits feedback (silent), and idle metrics trigger FinishHandoffIfIdle.
 	t.Run("HandoffFeedbackAndFinishOnIdleTransition", func(t *testing.T) {
 		var handoffID int64
-		doneAt := clk.now.Add(-15 * time.Minute)
-		waitAt := clk.now.Add(-1 * time.Minute)
+		doneAt := clk.Current.Add(-15 * time.Minute)
+		waitAt := clk.Current.Add(-1 * time.Minute)
 		if err := pool.QueryRow(ctx, `
 			INSERT INTO handoffs (session_id, agent_id, state, requester_kind, requester_handle, owner_user_id,
 			                      successor_session_id, handoff_note, trigger_kind, requested_at, done_at, wait_ends_at)
 			VALUES ($1, $2, 'done', 'operator', 'owner', $3, $4, 'handoff note', 'manual', $5, $6, $7)
 			RETURNING id
 		`, predOut.SessionID, predAgentID, ownerUserID, succOut.SessionID,
-			clk.now.Add(-20*time.Minute), doneAt, waitAt).Scan(&handoffID); err != nil {
+			clk.Current.Add(-20*time.Minute), doneAt, waitAt).Scan(&handoffID); err != nil {
 			t.Fatalf("insert done pending-end handoff: %v", err)
 		}
 
 		// GET /api/v3/ui/handoffs should include feedback.state == "silent".
-		listResp, listBody := rtJSON(t, srv, http.MethodGet, "/api/v3/ui/handoffs", nil, opHeaders)
+		listResp, listBody := testhttp.RtJSON(t, srv, http.MethodGet, "/api/v3/ui/handoffs", nil, opHeaders)
 		if listResp.StatusCode != http.StatusOK {
 			t.Fatalf("list ui handoffs status=%d body=%s", listResp.StatusCode, string(listBody))
 		}
@@ -264,7 +265,7 @@ func TestWorkflowsBrainHandoffReturnAndIdleHTTPPG17(t *testing.T) {
 
 		// POST /api/v3/connector/sessions/metrics with in_turn=false triggers FinishHandoffIfIdle.
 		inTurnFalse := false
-		metResp, metBody := rtJSON(t, srv, http.MethodPut, "/api/v3/connector/sessions/metrics", map[string]any{
+		metResp, metBody := testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/connector/sessions/metrics", map[string]any{
 			"sessions": []map[string]any{
 				{
 					"session_id": predOut.SessionID,
@@ -288,7 +289,7 @@ func TestWorkflowsBrainHandoffReturnAndIdleHTTPPG17(t *testing.T) {
 		}
 
 		// POST /api/v3/ui/handoffs/{id}/seen also emits feedback.
-		seenResp, seenBody := rtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/ui/handoffs/%d/seen", handoffID), map[string]any{}, opHeaders)
+		seenResp, seenBody := testhttp.RtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/ui/handoffs/%d/seen", handoffID), map[string]any{}, opHeaders)
 		if seenResp.StatusCode != http.StatusOK {
 			t.Fatalf("mark seen status=%d body=%s", seenResp.StatusCode, string(seenBody))
 		}

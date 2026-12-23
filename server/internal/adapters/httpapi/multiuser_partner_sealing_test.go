@@ -12,9 +12,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"odea/server/internal/testmessaging"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -25,82 +23,17 @@ import (
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testmessaging"
 	"odea/server/internal/testorchestration"
 	"odea/server/internal/testui"
 )
 
-// sealingTestEventBus is a thread-safe in-memory EventBus for real-time SSE sealing assertions.
-type sealingTestEventBus struct {
-	mu   sync.Mutex
-	subs map[string]map[*sealingTestSub]struct{}
-}
-
-type sealingTestSub struct {
-	bus      *sealingTestEventBus
-	channels []string
-	ch       chan ports.Event
-	once     sync.Once
-}
-
-func newSealingTestEventBus() *sealingTestEventBus {
-	return &sealingTestEventBus{
-		subs: make(map[string]map[*sealingTestSub]struct{}),
-	}
-}
-
-func (b *sealingTestEventBus) Publish(_ context.Context, channel string, ev ports.Event) error {
-	ev.Channel = channel
-	b.mu.Lock()
-	targets := make([]*sealingTestSub, 0, len(b.subs[channel]))
-	for sub := range b.subs[channel] {
-		targets = append(targets, sub)
-	}
-	b.mu.Unlock()
-	for _, sub := range targets {
-		select {
-		case sub.ch <- ev:
-		default:
-		}
-	}
-	return nil
-}
-
-func (b *sealingTestEventBus) Subscribe(_ context.Context, channels ...string) (ports.Subscription, error) {
-	sub := &sealingTestSub{
-		bus:      b,
-		channels: append([]string(nil), channels...),
-		ch:       make(chan ports.Event, 64),
-	}
-	b.mu.Lock()
-	for _, ch := range channels {
-		if b.subs[ch] == nil {
-			b.subs[ch] = make(map[*sealingTestSub]struct{})
-		}
-		b.subs[ch][sub] = struct{}{}
-	}
-	b.mu.Unlock()
-	return sub, nil
-}
-
-func (s *sealingTestSub) Events() <-chan ports.Event { return s.ch }
-
-func (s *sealingTestSub) Close() error {
-	s.once.Do(func() {
-		s.bus.mu.Lock()
-		for _, ch := range s.channels {
-			delete(s.bus.subs[ch], s)
-		}
-		s.bus.mu.Unlock()
-		close(s.ch)
-	})
-	return nil
-}
-
 func TestMultiUserPartnerSealingAndSSEIsolationPG17(t *testing.T) {
-	pool := startParityPG(t)
+	pool := testhttp.StartParityPG(t)
 	clk := ports.NewFakeClock(time.Date(2026, 12, 3, 15, 0, 0, 0, time.UTC))
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	bus := newSealingTestEventBus()
+	bus := testhttp.NewSealingTestEventBus()
 
 	txMgr := postgres.NewTxManager(pool)
 	authRepo := postgres.NewAuthRepo(pool)
@@ -156,12 +89,12 @@ func TestMultiUserPartnerSealingAndSSEIsolationPG17(t *testing.T) {
 		RepoProposals:     machineRepo,
 		AdminDetails:      machineRepo,
 	})
-	sessionSvc := newTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
+	sessionSvc := testhttp.NewTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
 	messagingSvc := testmessaging.New(txMgr, messagingRepo, authRepo, bus, clk)
-	contentSvc := newTestContentService(txMgr, contentRepo, objStore, clk, secretKeys)
+	contentSvc := testhttp.NewTestContentService(txMgr, contentRepo, objStore, clk, secretKeys)
 	orchSvc := testorchestration.New(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, bus, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
-	projectsSvc := newTestProjectsService(txMgr, projectsRepo, clk)
+	projectsSvc := testhttp.NewTestProjectsService(txMgr, projectsRepo, clk)
 	uiSvc := testui.New(uiRepo, clk, "test")
 
 	deps := httpapi.Dependencies{

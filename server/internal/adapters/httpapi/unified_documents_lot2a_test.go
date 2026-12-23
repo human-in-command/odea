@@ -10,7 +10,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"odea/server/internal/testmessaging"
 	"strings"
 	"testing"
 	"time"
@@ -24,6 +23,8 @@ import (
 	workerapp "odea/server/internal/app/worker"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testmessaging"
 	"odea/server/internal/testorchestration"
 	"odea/server/internal/testui"
 	"odea/server/internal/testworker"
@@ -31,7 +32,7 @@ import (
 )
 
 func TestUnifiedDocumentsLot2AIntegration(t *testing.T) {
-	pool := startParityPG(t)
+	pool := testhttp.StartParityPG(t)
 	ctx := context.Background()
 	now := time.Date(2026, 12, 4, 10, 0, 0, 0, time.UTC)
 	clk := ports.NewFakeClock(now)
@@ -93,12 +94,12 @@ func TestUnifiedDocumentsLot2AIntegration(t *testing.T) {
 		RepoProposals:     machineRepo,
 		AdminDetails:      machineRepo,
 	})
-	sessionSvc := newTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
+	sessionSvc := testhttp.NewTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
 	messagingSvc := testmessaging.New(txMgr, messagingRepo, authRepo, nil, clk)
-	contentSvc := newTestContentService(txMgr, contentRepo, objStore, clk, secretKeys)
+	contentSvc := testhttp.NewTestContentService(txMgr, contentRepo, objStore, clk, secretKeys)
 	orchSvc := testorchestration.New(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, nil, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
-	projectsSvc := newTestProjectsService(txMgr, projectsRepo, clk)
+	projectsSvc := testhttp.NewTestProjectsService(txMgr, projectsRepo, clk)
 	uiSvc := testui.New(uiRepo, clk, "test")
 	workerSvc := testworker.New(txMgr, workerRepo, nil, ephemeral, clk, logger, workerapp.DefaultConfig())
 
@@ -264,7 +265,7 @@ func TestUnifiedDocumentsLot2AIntegration(t *testing.T) {
 		return c
 	}
 
-	pngBytes, err := base64.StdEncoding.DecodeString(samplePNGBase64)
+	pngBytes, err := base64.StdEncoding.DecodeString(testhttp.SamplePNGBase64)
 	if err != nil {
 		t.Fatalf("decode sample png: %v", err)
 	}

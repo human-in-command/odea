@@ -8,8 +8,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"odea/server/internal/testmessaging"
-	"odea/server/internal/testui"
 	"strings"
 	"testing"
 	"time"
@@ -19,14 +17,17 @@ import (
 	"odea/server/internal/adapters/postgres"
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testmessaging"
 	"odea/server/internal/testorchestration"
+	"odea/server/internal/testui"
 )
 
 func TestForYouRepoApprovals(t *testing.T) {
-	pool, bus := startConnectorTestPG(t)
+	pool, bus := testhttp.StartConnectorTestPG(t)
 	ctx := context.Background()
 
-	clk := &mutableClock{now: time.Date(2026, 12, 8, 10, 0, 0, 0, time.UTC)}
+	clk := &testhttp.MutableClock{Current: time.Date(2026, 12, 8, 10, 0, 0, 0, time.UTC)}
 	tx := postgres.NewTxManager(pool)
 	authRepo := postgres.NewAuthRepo(pool)
 	machRepo := postgres.NewMachineRepo(pool)
@@ -73,7 +74,7 @@ func TestForYouRepoApprovals(t *testing.T) {
 		RepoProposals:     machRepo,
 		AdminDetails:      machRepo,
 	})
-	sessSvc := newTestSessionService(tx, sessRepo, eph, clk, "test-repo-approvals")
+	sessSvc := testhttp.NewTestSessionService(tx, sessRepo, eph, clk, "test-repo-approvals")
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
@@ -103,7 +104,7 @@ func TestForYouRepoApprovals(t *testing.T) {
 	})
 
 	// 1. Setup owner user and enroll machine.
-	setupResp, setupBody := rtJSON(t, srv, http.MethodPost, "/api/v3/ui/setup", map[string]any{
+	setupResp, setupBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/ui/setup", map[string]any{
 		"login":             "owner",
 		"email":             "owner@example.test",
 		"display_name":      "Owner",
@@ -129,7 +130,7 @@ func TestForYouRepoApprovals(t *testing.T) {
 		t.Fatalf("lookup owner user id: %v", err)
 	}
 
-	enrResp, enrBody := rtJSON(t, srv, http.MethodPost, "/api/v3/enroll", map[string]any{
+	enrResp, enrBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/enroll", map[string]any{
 		"machine": "workstation-1",
 		"account": "owner",
 		"kind":    "machine",
@@ -142,11 +143,11 @@ func TestForYouRepoApprovals(t *testing.T) {
 		DeviceCode string `json:"device_code"`
 	}
 	_ = json.Unmarshal(enrBody, &enrOut)
-	appResp, appBody := rtJSON(t, srv, http.MethodPost, "/api/v3/admin/enrollments/"+enrOut.UserCode+"/approve", map[string]any{}, opHeaders)
+	appResp, appBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/admin/enrollments/"+enrOut.UserCode+"/approve", map[string]any{}, opHeaders)
 	if appResp.StatusCode != http.StatusOK {
 		t.Fatalf("approve enrollment status=%d body=%s", appResp.StatusCode, string(appBody))
 	}
-	_, tokBody := rtJSON(t, srv, http.MethodPost, "/api/v3/enroll/token", map[string]any{
+	_, tokBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/enroll/token", map[string]any{
 		"device_code": enrOut.DeviceCode,
 	}, nil)
 	var tokOut struct {
@@ -161,7 +162,7 @@ func TestForYouRepoApprovals(t *testing.T) {
 	}
 
 	// Register an agent session so we can trigger an agent spawn refusal (403 repository_not_approved).
-	sessResp, sessBody := rtJSON(t, srv, http.MethodPost, "/api/v3/sessions", map[string]any{
+	sessResp, sessBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions", map[string]any{
 		"name":        "coordinator",
 		"agent_type":  "claude-code",
 		"repo":        "agora",
@@ -182,7 +183,7 @@ func TestForYouRepoApprovals(t *testing.T) {
 
 	fetchForYou := func() (int, []map[string]any) {
 		t.Helper()
-		resp, raw := rtJSON(t, srv, http.MethodGet, "/api/v3/ui/for-you", nil, opHeaders)
+		resp, raw := testhttp.RtJSON(t, srv, http.MethodGet, "/api/v3/ui/for-you", nil, opHeaders)
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("GET /api/v3/ui/for-you status=%d body=%s", resp.StatusCode, string(raw))
 		}
@@ -200,7 +201,7 @@ func TestForYouRepoApprovals(t *testing.T) {
 	//    - /srv/work/alpha (unapproved -> must surface)
 	//    - /srv/trusted/beta (under confirmed trusted_root -> must NOT surface)
 	//    - /srv/work/ignored-repo (in ignored_repositories -> must NOT surface)
-	resp, raw := rtJSON(t, srv, http.MethodPut, "/api/v3/connector/installations", map[string]any{
+	resp, raw := testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/connector/installations", map[string]any{
 		"installations": []map[string]any{
 			{
 				"tool":        "claude-code",
@@ -222,7 +223,7 @@ func TestForYouRepoApprovals(t *testing.T) {
 	}
 
 	// Confirm claude-code tool and trusted_root /srv/trusted.
-	resp, raw = rtJSON(t, srv, http.MethodPut, "/api/v3/connector/choices", map[string]any{
+	resp, raw = testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/connector/choices", map[string]any{
 		"tools":         map[string]string{"claude-code": "confirmed"},
 		"trusted_roots": map[string]string{"/srv/trusted": "confirmed"},
 	}, machHeaders)
@@ -231,7 +232,7 @@ func TestForYouRepoApprovals(t *testing.T) {
 	}
 
 	// Mark /srv/work/ignored-repo as ignored.
-	resp, raw = rtJSON(t, srv, http.MethodPost, "/api/v3/ui/machines/projects/dismiss", map[string]any{
+	resp, raw = testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/ui/machines/projects/dismiss", map[string]any{
 		"machine_id": machineID,
 		"key":        "/srv/work/ignored-repo",
 		"ignored":    true,
@@ -254,7 +255,7 @@ func TestForYouRepoApprovals(t *testing.T) {
 
 	// Verify GET /api/v3/machines also surfaces /srv/work/alpha from capabilities["repositories"]
 	// with declared=true, checked=false, and repositories_to_check >= 1.
-	machResp, machRaw := rtJSON(t, srv, http.MethodGet, "/api/v3/machines", nil, opHeaders)
+	machResp, machRaw := testhttp.RtJSON(t, srv, http.MethodGet, "/api/v3/machines", nil, opHeaders)
 	if machResp.StatusCode != http.StatusOK {
 		t.Fatalf("GET /api/v3/machines status=%d body=%s", machResp.StatusCode, string(machRaw))
 	}
@@ -301,8 +302,8 @@ func TestForYouRepoApprovals(t *testing.T) {
 	}
 	defer sub.Close()
 
-	clk.now = clk.now.Add(2 * time.Minute)
-	resp, raw = rtJSON(t, srv, http.MethodPost, "/api/v3/sessions/launch", map[string]any{
+	clk.Current = clk.Current.Add(2 * time.Minute)
+	resp, raw = testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions/launch", map[string]any{
 		"machine":    "workstation-1",
 		"tool":       "claude-code",
 		"repository": "alpha",
@@ -328,7 +329,7 @@ func TestForYouRepoApprovals(t *testing.T) {
 	}
 
 	// 4. Approve /srv/work/alpha via POST /api/v3/ui/machines/choices -> disappears immediately.
-	resp, raw = rtJSON(t, srv, http.MethodPost, "/api/v3/ui/machines/choices", map[string]any{
+	resp, raw = testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/ui/machines/choices", map[string]any{
 		"machine_id": machineID,
 		"kind":       "repository",
 		"key":        "/srv/work/alpha",
@@ -346,7 +347,7 @@ func TestForYouRepoApprovals(t *testing.T) {
 	// 5. Add a second unapproved repo, exclude it via POST /api/v3/ui/machines/choices,
 	//    and verify that a subsequent repository_not_approved refusal does NOT overwrite
 	//    'excluded' or re-surface the card.
-	resp, raw = rtJSON(t, srv, http.MethodPut, "/api/v3/connector/installations", map[string]any{
+	resp, raw = testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/connector/installations", map[string]any{
 		"installations": []map[string]any{
 			{
 				"tool":        "claude-code",
@@ -366,7 +367,7 @@ func TestForYouRepoApprovals(t *testing.T) {
 		t.Fatalf("put installations (secret) status=%d body=%s", resp.StatusCode, string(raw))
 	}
 
-	resp, raw = rtJSON(t, srv, http.MethodPost, "/api/v3/ui/machines/choices", map[string]any{
+	resp, raw = testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/ui/machines/choices", map[string]any{
 		"machine_id": machineID,
 		"kind":       "repository",
 		"key":        "/srv/work/secret",
@@ -376,7 +377,7 @@ func TestForYouRepoApprovals(t *testing.T) {
 		t.Fatalf("exclude repo choice status=%d body=%s", resp.StatusCode, string(raw))
 	}
 
-	resp, raw = rtJSON(t, srv, http.MethodPost, "/api/v3/sessions/launch", map[string]any{
+	resp, raw = testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions/launch", map[string]any{
 		"machine":    "workstation-1",
 		"tool":       "claude-code",
 		"repository": "secret",
@@ -407,13 +408,13 @@ func TestForYouRepoApprovals(t *testing.T) {
 	//    must persist state='detected', clear ignored_repositories, keep connector config
 	//    clean, surface in For You and Machines with requested_name, and remain idempotent
 	//    once confirmed.
-	resp, raw = rtJSON(t, srv, http.MethodPut, "/api/v3/connector/choices", map[string]any{
+	resp, raw = testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/connector/choices", map[string]any{
 		"roots": map[string]string{"/srv/trusted": "confirmed"},
 	}, machHeaders)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("confirm root /srv/trusted status=%d body=%s", resp.StatusCode, string(raw))
 	}
-	resp, raw = rtJSON(t, srv, http.MethodPost, "/api/v3/ui/machines/projects/dismiss", map[string]any{
+	resp, raw = testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/ui/machines/projects/dismiss", map[string]any{
 		"machine_id": machineID,
 		"key":        "/srv/trusted/deep/plain-proj",
 		"ignored":    true,
@@ -422,8 +423,8 @@ func TestForYouRepoApprovals(t *testing.T) {
 		t.Fatalf("dismiss plain-proj status=%d body=%s", resp.StatusCode, string(raw))
 	}
 
-	clk.now = clk.now.Add(2 * time.Minute)
-	resp, raw = rtJSON(t, srv, http.MethodPost, "/api/v3/projects/propose", map[string]any{
+	clk.Current = clk.Current.Add(2 * time.Minute)
+	resp, raw = testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/projects/propose", map[string]any{
 		"path": "/srv/trusted/deep/plain-proj/",
 		"name": "Plain Proposal",
 	}, agentHeaders)
@@ -454,7 +455,7 @@ func TestForYouRepoApprovals(t *testing.T) {
 	}
 
 	// Connector config must not expose 'detected' state.
-	cfgResp, cfgRaw := rtJSON(t, srv, http.MethodGet, "/api/v3/connector/config", nil, machHeaders)
+	cfgResp, cfgRaw := testhttp.RtJSON(t, srv, http.MethodGet, "/api/v3/connector/config", nil, machHeaders)
 	if cfgResp.StatusCode != http.StatusOK {
 		t.Fatalf("GET /api/v3/connector/config status=%d body=%s", cfgResp.StatusCode, string(cfgRaw))
 	}
@@ -469,7 +470,7 @@ func TestForYouRepoApprovals(t *testing.T) {
 	}
 
 	// Confirming it transitions to already_confirmed idempotently.
-	resp, raw = rtJSON(t, srv, http.MethodPost, "/api/v3/ui/machines/choices", map[string]any{
+	resp, raw = testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/ui/machines/choices", map[string]any{
 		"machine_id": machineID,
 		"kind":       "repository",
 		"key":        "/srv/trusted/deep/plain-proj",
@@ -478,7 +479,7 @@ func TestForYouRepoApprovals(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("confirm proposed repo status=%d body=%s", resp.StatusCode, string(raw))
 	}
-	resp, raw = rtJSON(t, srv, http.MethodPost, "/api/v3/projects/propose", map[string]any{
+	resp, raw = testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/projects/propose", map[string]any{
 		"path": "/srv/trusted/deep/plain-proj",
 	}, agentHeaders)
 	if resp.StatusCode != http.StatusOK {

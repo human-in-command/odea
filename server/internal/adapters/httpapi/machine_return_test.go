@@ -8,36 +8,39 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testserver"
 )
 
 type returnEnv struct {
-	*wave4cEnv
+	*testhttp.Wave4cEnv
 	t *testing.T
 }
 
 func (e returnEnv) exec(sql string, args ...any) {
 	e.t.Helper()
-	if _, err := e.pool.Exec(context.Background(), sql, args...); err != nil {
+	if _, err := e.Pool.Exec(context.Background(), sql, args...); err != nil {
 		e.t.Fatal(err)
 	}
 }
 
 func (e returnEnv) scalar(dst any, sql string, args ...any) {
 	e.t.Helper()
-	if err := e.pool.QueryRow(context.Background(), sql, args...).Scan(dst); err != nil {
+	if err := e.Pool.QueryRow(context.Background(), sql, args...).Scan(dst); err != nil {
 		e.t.Fatal(err)
 	}
 }
 
 func (e returnEnv) machine(name string) (id int64) {
 	e.t.Helper()
-	e.scalar(&id, `INSERT INTO machines (owner_user_id, name, kind) VALUES ($1, $2, 'machine') RETURNING id`, e.ownerID, name)
+	e.scalar(&id, `INSERT INTO machines (owner_user_id, name, kind) VALUES ($1, $2, 'machine') RETURNING id`, e.OwnerID, name)
 	return id
 }
 
 func (e returnEnv) withdraw(id int64) {
 	e.t.Helper()
-	e.client.mustJSON(http.MethodPost, fmt.Sprintf("/api/v3/admin/machines/%d/withdraw", id), e.opHeaders,
+	e.Client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/admin/machines/%d/withdraw", id), e.OpHeaders,
 		map[string]any{"reason": "test"}, http.StatusOK)
 }
 
@@ -54,32 +57,32 @@ func (e returnEnv) code(machine string) string {
 	if machine != "" {
 		body["machine"] = machine
 	}
-	return e.client.mustJSON(http.MethodPost, "/api/v3/ui/installations", e.opHeaders, body, http.StatusCreated)["code"].(string)
+	return e.Client.MustJSON(http.MethodPost, "/api/v3/ui/installations", e.OpHeaders, body, http.StatusCreated)["code"].(string)
 }
 
 func (e returnEnv) enroll(code, machine string) (int, map[string]any) {
 	e.t.Helper()
-	resp, out := e.rawRequest(http.MethodPost, "/api/v3/enroll/installation", map[string]any{"code": code, "machine": machine})
+	resp, out := e.RawRequest(http.MethodPost, "/api/v3/enroll/installation", map[string]any{"code": code, "machine": machine})
 	return resp.StatusCode, out
 }
 
 // A code made after the retirement brings the machine back, once, with a new token
 // and what it had.
 func TestRetiredMachineComesBack(t *testing.T) {
-	e := returnEnv{newWave4CEnv(t), t}
+	e := returnEnv{testserver.NewWave4CEnv(t), t}
 	var id int64
-	e.scalar(&id, `SELECT id FROM machines WHERE owner_user_id = $1 AND name = 'workstation'`, e.ownerID)
+	e.scalar(&id, `SELECT id FROM machines WHERE owner_user_id = $1 AND name = 'workstation'`, e.OwnerID)
 	e.exec(`INSERT INTO inventory_choices (machine_id, kind, key, state, decided_at, decided_by)
 		VALUES ($1, 'root', '/srv/work', 'confirmed', now(), 'owner')`, id)
 	e.withdraw(id)
-	if status, _ := e.client.doJSON(http.MethodPost, "/api/v3/sessions", e.machHeaders, map[string]any{
+	if status, _ := e.Client.DoJSON(http.MethodPost, "/api/v3/sessions", e.MachHeaders, map[string]any{
 		"name": "starter", "agent_type": "claude-code", "repo": "demo",
 	}); status != http.StatusUnauthorized {
 		t.Fatalf("retired machine: status=%d, want 401", status)
 	}
 
 	code := e.code("workstation")
-	if resp, out := e.rawRequest(http.MethodPost, "/api/v3/enroll/installation/verify", map[string]any{"code": code}); resp.StatusCode != http.StatusOK || out["state"] != "linked" {
+	if resp, out := e.RawRequest(http.MethodPost, "/api/v3/enroll/installation/verify", map[string]any{"code": code}); resp.StatusCode != http.StatusOK || out["state"] != "linked" {
 		t.Fatalf("verify: status=%d state=%v", resp.StatusCode, out["state"])
 	}
 	status, out := e.enroll(code, "")
@@ -91,16 +94,16 @@ func TestRetiredMachineComesBack(t *testing.T) {
 	}
 	var active, machines, choices int
 	e.scalar(&active, `SELECT COUNT(*) FROM machine_tokens WHERE machine_id = $1 AND revoked_at IS NULL`, id)
-	e.scalar(&machines, `SELECT COUNT(*) FROM machines WHERE owner_user_id = $1 AND name = 'workstation'`, e.ownerID)
+	e.scalar(&machines, `SELECT COUNT(*) FROM machines WHERE owner_user_id = $1 AND name = 'workstation'`, e.OwnerID)
 	e.scalar(&choices, `SELECT COUNT(*) FROM inventory_choices WHERE machine_id = $1`, id)
 	if active != 1 || machines != 1 || choices != 1 {
 		t.Fatalf("tokens=%d machines=%d choices=%d, want 1 of each", active, machines, choices)
 	}
 	declare := map[string]any{"name": "starter", "agent_type": "claude-code", "repo": "demo"}
-	if status, _ := e.client.doJSON(http.MethodPost, "/api/v3/sessions", e.machHeaders, declare); status != http.StatusUnauthorized {
+	if status, _ := e.Client.DoJSON(http.MethodPost, "/api/v3/sessions", e.MachHeaders, declare); status != http.StatusUnauthorized {
 		t.Errorf("former token: status=%d, want 401", status)
 	}
-	if status, _ := e.client.doJSON(http.MethodPost, "/api/v3/sessions", map[string]string{"X-Odea-Token": out["token"].(string)}, declare); status != http.StatusOK {
+	if status, _ := e.Client.DoJSON(http.MethodPost, "/api/v3/sessions", map[string]string{"X-Odea-Token": out["token"].(string)}, declare); status != http.StatusOK {
 		t.Errorf("new token: status=%d, want 200", status)
 	}
 	if status, _ := e.enroll(code, ""); status != http.StatusConflict {
@@ -110,7 +113,7 @@ func TestRetiredMachineComesBack(t *testing.T) {
 
 // Only a fresh code bound to the machine brings it back.
 func TestRetiredMachineRefusals(t *testing.T) {
-	e := returnEnv{newWave4CEnv(t), t}
+	e := returnEnv{testserver.NewWave4CEnv(t), t}
 	id := e.machine("box")
 	old := e.code("box")
 	e.withdraw(id)
@@ -120,7 +123,7 @@ func TestRetiredMachineRefusals(t *testing.T) {
 	// The date alone refuses it too.
 	e.exec(`UPDATE installation_codes SET expires_at = now() + interval '5 minutes', created_at = now() - interval '5 minutes' WHERE machine_id = $1`, id)
 	for _, path := range []string{"/api/v3/enroll/installation/verify", "/api/v3/enroll/installation"} {
-		if resp, out := e.rawRequest(http.MethodPost, path, map[string]any{"code": old}); resp.StatusCode != http.StatusConflict || out["error"] != "machine_retired" {
+		if resp, out := e.RawRequest(http.MethodPost, path, map[string]any{"code": old}); resp.StatusCode != http.StatusConflict || out["error"] != "machine_retired" {
 			t.Errorf("%s, former code: status=%d error=%v", path, resp.StatusCode, out["error"])
 		}
 	}
@@ -153,16 +156,16 @@ func TestRetiredMachineRefusals(t *testing.T) {
 
 // Another account neither brings the machine back nor learns that it exists.
 func TestRetiredMachineOfAnotherAccount(t *testing.T) {
-	e := returnEnv{newWave4CEnv(t), t}
+	e := returnEnv{testserver.NewWave4CEnv(t), t}
 	var user, theirs int64
 	e.scalar(&user, `INSERT INTO users (login, email, display_name) VALUES ('other-owner', 'other@example.test', 'Other') RETURNING id`)
 	e.scalar(&theirs, `INSERT INTO machines (owner_user_id, name, kind, retired_at) VALUES ($1, 'theirs', 'machine', now()) RETURNING id`, user)
-	if status, _ := e.client.doJSON(http.MethodPost, "/api/v3/ui/installations", e.opHeaders, map[string]any{"machine": "theirs"}); status != http.StatusNotFound {
+	if status, _ := e.Client.DoJSON(http.MethodPost, "/api/v3/ui/installations", e.OpHeaders, map[string]any{"machine": "theirs"}); status != http.StatusNotFound {
 		t.Errorf("code: status=%d, want 404", status)
 	}
 	verify := func(code, name string) any {
 		t.Helper()
-		_, out := e.rawRequest(http.MethodPost, "/api/v3/enroll/installation/verify", map[string]any{"code": code, "machine": name})
+		_, out := e.RawRequest(http.MethodPost, "/api/v3/enroll/installation/verify", map[string]any{"code": code, "machine": name})
 		return out["state"]
 	}
 	code := e.code("")
@@ -186,22 +189,22 @@ func TestRetiredMachineOfAnotherAccount(t *testing.T) {
 
 // A machine merged into another does not come back, and the refusal names the other.
 func TestMergedMachineStaysRetired(t *testing.T) {
-	e := returnEnv{newWave4CEnv(t), t}
+	e := returnEnv{testserver.NewWave4CEnv(t), t}
 	src, dst := e.machine("box"), e.machine("desk")
 	old := e.code("box")
-	e.client.mustJSON(http.MethodPost, pathMerge(src), e.opHeaders, map[string]any{"into_id": dst}, http.StatusOK)
-	status, out := e.client.doJSON(http.MethodPost, "/api/v3/ui/installations", e.opHeaders, map[string]any{"machine": "box"})
+	e.Client.MustJSON(http.MethodPost, testhttp.PathMerge(src), e.OpHeaders, map[string]any{"into_id": dst}, http.StatusOK)
+	status, out := e.Client.DoJSON(http.MethodPost, "/api/v3/ui/installations", e.OpHeaders, map[string]any{"machine": "box"})
 	if why, _ := out["why"].(string); status != http.StatusConflict || !strings.Contains(why, `"desk"`) {
 		t.Errorf("code: status=%d why=%q", status, why)
 	}
 	if status, _ := e.enroll(old, ""); status != http.StatusGone {
 		t.Errorf("former code: status=%d, want 410", status)
 	}
-	if _, out := e.rawRequest(http.MethodPost, "/api/v3/enroll/installation/verify", map[string]any{"code": e.code(""), "machine": "box"}); out["state"] != "retired" || out["merged_into"] != "desk" {
+	if _, out := e.RawRequest(http.MethodPost, "/api/v3/enroll/installation/verify", map[string]any{"code": e.code(""), "machine": "box"}); out["state"] != "retired" || out["merged_into"] != "desk" {
 		t.Errorf("name check: state=%v merged_into=%v", out["state"], out["merged_into"])
 	}
 	enr := e.request("box")
-	if status, _ := e.client.doJSON(http.MethodPost, "/api/v3/admin/enrollments/"+enr["user_code"].(string)+"/approve", e.opHeaders, map[string]any{}); status != http.StatusConflict {
+	if status, _ := e.Client.DoJSON(http.MethodPost, "/api/v3/admin/enrollments/"+enr["user_code"].(string)+"/approve", e.OpHeaders, map[string]any{}); status != http.StatusConflict {
 		t.Errorf("approval: status=%d, want 409", status)
 	}
 	if !e.retired(src) {
@@ -211,24 +214,24 @@ func TestMergedMachineStaysRetired(t *testing.T) {
 
 func (e returnEnv) request(machine string) map[string]any {
 	e.t.Helper()
-	return e.client.mustJSON(http.MethodPost, "/api/v3/enroll", nil, map[string]any{
+	return e.Client.MustJSON(http.MethodPost, "/api/v3/enroll", nil, map[string]any{
 		"machine": machine, "account": "owner", "kind": "machine",
 	}, http.StatusCreated)
 }
 
 // The same rules on both enrollment paths.
 func TestEnrollmentFollowsReturnRules(t *testing.T) {
-	e := returnEnv{newWave4CEnv(t), t}
+	e := returnEnv{testserver.NewWave4CEnv(t), t}
 	id := e.machine("box")
 	approved := func() string {
 		t.Helper()
 		enr := e.request("box")
-		e.client.mustJSON(http.MethodPost, "/api/v3/admin/enrollments/"+enr["user_code"].(string)+"/approve", e.opHeaders, map[string]any{}, http.StatusOK)
+		e.Client.MustJSON(http.MethodPost, "/api/v3/admin/enrollments/"+enr["user_code"].(string)+"/approve", e.OpHeaders, map[string]any{}, http.StatusOK)
 		return enr["device_code"].(string)
 	}
 	exchange := func(deviceCode string) int {
 		t.Helper()
-		resp, _ := e.rawRequest(http.MethodPost, "/api/v3/enroll/token", map[string]any{"device_code": deviceCode})
+		resp, _ := e.RawRequest(http.MethodPost, "/api/v3/enroll/token", map[string]any{"device_code": deviceCode})
 		return resp.StatusCode
 	}
 	old := approved()
@@ -255,7 +258,7 @@ func TestEnrollmentFollowsReturnRules(t *testing.T) {
 
 // An order left waiting does not run when the machine comes back.
 func TestReturnLeavesPendingOrders(t *testing.T) {
-	e := returnEnv{newWave4CEnv(t), t}
+	e := returnEnv{testserver.NewWave4CEnv(t), t}
 	id := e.machine("box")
 	order := func(state string) (out int64) {
 		t.Helper()

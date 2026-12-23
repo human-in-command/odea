@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"odea/server/internal/testmessaging"
 	"strings"
 	"testing"
 	"time"
@@ -18,15 +17,17 @@ import (
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/domain"
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testmessaging"
 	"odea/server/internal/testorchestration"
 	"odea/server/internal/testui"
 )
 
 func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
-	pool, bus := startConnectorTestPG(t)
+	pool, bus := testhttp.StartConnectorTestPG(t)
 	ctx := context.Background()
 
-	clk := &mutableClock{now: time.Date(2026, 12, 7, 14, 0, 0, 0, time.UTC)}
+	clk := &testhttp.MutableClock{Current: time.Date(2026, 12, 7, 14, 0, 0, 0, time.UTC)}
 	tx := postgres.NewTxManager(pool)
 	authRepo := postgres.NewAuthRepo(pool)
 	machRepo := postgres.NewMachineRepo(pool)
@@ -74,7 +75,7 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 		RepoProposals:     machRepo,
 		AdminDetails:      machRepo,
 	})
-	sessSvc := newTestSessionService(tx, sessRepo, eph, clk, "test-2d")
+	sessSvc := testhttp.NewTestSessionService(tx, sessRepo, eph, clk, "test-2d")
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
@@ -104,7 +105,7 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 	})
 
 	// 1. Setup owner user and enroll machine.
-	setupResp, setupBody := rtJSON(t, srv, http.MethodPost, "/api/v3/ui/setup", map[string]any{
+	setupResp, setupBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/ui/setup", map[string]any{
 		"login":             "owner",
 		"email":             "owner@example.test",
 		"display_name":      "Owner",
@@ -130,7 +131,7 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 		t.Fatalf("lookup owner user id: %v", err)
 	}
 
-	enrResp, enrBody := rtJSON(t, srv, http.MethodPost, "/api/v3/enroll", map[string]any{
+	enrResp, enrBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/enroll", map[string]any{
 		"machine": "host-one",
 		"account": "owner",
 		"kind":    "machine",
@@ -143,11 +144,11 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 		DeviceCode string `json:"device_code"`
 	}
 	_ = json.Unmarshal(enrBody, &enrOut)
-	appResp, appBody := rtJSON(t, srv, http.MethodPost, "/api/v3/admin/enrollments/"+enrOut.UserCode+"/approve", map[string]any{}, opHeaders)
+	appResp, appBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/admin/enrollments/"+enrOut.UserCode+"/approve", map[string]any{}, opHeaders)
 	if appResp.StatusCode != http.StatusOK {
 		t.Fatalf("approve status=%d body=%s", appResp.StatusCode, string(appBody))
 	}
-	_, tokBody := rtJSON(t, srv, http.MethodPost, "/api/v3/enroll/token", map[string]any{
+	_, tokBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/enroll/token", map[string]any{
 		"device_code": enrOut.DeviceCode,
 	}, nil)
 	var tokOut struct {
@@ -162,7 +163,7 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 	}
 
 	// Declare an agent session on host-one.
-	declResp, declBody := rtJSON(t, srv, http.MethodPost, "/api/v3/sessions", map[string]any{
+	declResp, declBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions", map[string]any{
 		"agent_type":  "claude-code",
 		"name":        "dev-agent",
 		"repo":        "demo",
@@ -194,7 +195,7 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 			t.Fatalf("GetUserAutoSuccessorConfig = %+v, want Enabled=true Threshold=%d", cfg, domain.DefaultAutoSuccessorThreshold)
 		}
 
-		meResp, meBody := rtJSON(t, srv, http.MethodGet, "/api/v3/ui/me", nil, opHeaders)
+		meResp, meBody := testhttp.RtJSON(t, srv, http.MethodGet, "/api/v3/ui/me", nil, opHeaders)
 		if meResp.StatusCode != http.StatusOK {
 			t.Fatalf("GET /ui/me status=%d body=%s", meResp.StatusCode, string(meBody))
 		}
@@ -208,7 +209,7 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 			t.Fatalf("GET /ui/me auto_successor_threshold = %v, want %d", meOut.Preferences.AutoSuccessorThreshold, domain.DefaultAutoSuccessorThreshold)
 		}
 
-		setResp, setBody := rtJSON(t, srv, http.MethodGet, "/api/v3/ui/settings/auto-handoff", nil, opHeaders)
+		setResp, setBody := testhttp.RtJSON(t, srv, http.MethodGet, "/api/v3/ui/settings/auto-handoff", nil, opHeaders)
 		if setResp.StatusCode != http.StatusOK {
 			t.Fatalf("GET /ui/settings/auto-handoff status=%d body=%s", setResp.StatusCode, string(setBody))
 		}
@@ -224,7 +225,7 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 	// --- Deliverable 6: No synthetic "gemini" install fallback + detected tool consent + repo approval + connector wire ---
 	t.Run("SpawnConsentRepoApprovalAndConnectorWire", func(t *testing.T) {
 		// 6a. Spawning with no tool and no installations must NOT create a synthetic "gemini" installation.
-		resp, raw := rtJSON(t, srv, http.MethodPost, "/api/v3/sessions/launch", map[string]any{
+		resp, raw := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions/launch", map[string]any{
 			"machine": "host-one",
 			"role":    "no-install",
 		}, opHeaders)
@@ -240,7 +241,7 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 		}
 
 		// 6b. Declare claude-code (detected) and gemini (confirmed).
-		resp, raw = rtJSON(t, srv, http.MethodPut, "/api/v3/connector/installations", map[string]any{
+		resp, raw = testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/connector/installations", map[string]any{
 			"installations": []map[string]any{
 				{
 					"tool":        "claude-code",
@@ -269,7 +270,7 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 
 		// Detected claude-code must NOT be spawnable: the owner's decision
 		// refuses it, with the tool, the machine and the gesture.
-		resp, raw = rtJSON(t, srv, http.MethodPost, "/api/v3/sessions/launch", map[string]any{
+		resp, raw = testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions/launch", map[string]any{
 			"machine": "host-one",
 			"tool":    "claude-code",
 			"repo":    "demo",
@@ -295,7 +296,7 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 		}
 
 		// Confirm claude-code tool, but leave /srv/work/demo unapproved.
-		resp, raw = rtJSON(t, srv, http.MethodPut, "/api/v3/connector/choices", map[string]any{
+		resp, raw = testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/connector/choices", map[string]any{
 			"tools": map[string]string{"claude-code": "confirmed"},
 		}, machHeaders)
 		if resp.StatusCode != http.StatusOK {
@@ -305,7 +306,7 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 		// Human spawn in unapproved repo -> 409 repository_needs_approval (and no orphan thread created).
 		var threadsBefore int
 		_ = pool.QueryRow(ctx, `SELECT COUNT(*) FROM threads`).Scan(&threadsBefore)
-		resp, raw = rtJSON(t, srv, http.MethodPost, "/api/v3/sessions/launch", map[string]any{
+		resp, raw = testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions/launch", map[string]any{
 			"machine":    "host-one",
 			"tool":       "claude-code",
 			"repository": "demo",
@@ -322,7 +323,7 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 		}
 
 		// Agent spawn in unapproved repo -> 403 repository_not_approved.
-		resp, raw = rtJSON(t, srv, http.MethodPost, "/api/v3/sessions/launch", map[string]any{
+		resp, raw = testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions/launch", map[string]any{
 			"machine":    "host-one",
 			"tool":       "claude-code",
 			"repository": "demo",
@@ -334,14 +335,14 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 		}
 
 		// Approve /srv/work/demo via choices, then spawn with BOTH repository + folder + brief.
-		resp, raw = rtJSON(t, srv, http.MethodPut, "/api/v3/connector/choices", map[string]any{
+		resp, raw = testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/connector/choices", map[string]any{
 			"repositories": map[string]string{"/srv/work/demo": "confirmed"},
 		}, machHeaders)
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("approve repo status=%d body=%s", resp.StatusCode, string(raw))
 		}
 
-		resp, raw = rtJSON(t, srv, http.MethodPost, "/api/v3/sessions/launch", map[string]any{
+		resp, raw = testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions/launch", map[string]any{
 			"machine":    "host-one",
 			"tool":       "claude-code",
 			"repository": "demo",
@@ -360,7 +361,7 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 		_ = json.Unmarshal(raw, &launchOut)
 
 		// Claim via GET /api/v3/connector/actions -> verify mutual exclusion, wrapped instruction, slugified name.
-		actResp, actBody := rtJSON(t, srv, http.MethodGet, "/api/v3/connector/actions?wait=0", nil, machHeaders)
+		actResp, actBody := testhttp.RtJSON(t, srv, http.MethodGet, "/api/v3/connector/actions?wait=0", nil, machHeaders)
 		if actResp.StatusCode != http.StatusOK {
 			t.Fatalf("connector actions status=%d body=%s", actResp.StatusCode, string(actBody))
 		}
@@ -394,8 +395,8 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 	// --- Deliverable 2: GET /api/v3/ui/model-selection JSON contract ---
 	t.Run("UIModelSelectionJSONContract", func(t *testing.T) {
 		u30, u50 := 30.0, 50.0
-		resetsAt := clk.now.Add(3 * time.Hour).UTC().Format(time.RFC3339)
-		resp, raw := rtJSON(t, srv, http.MethodPut, "/api/v3/connector/quotas", map[string]any{
+		resetsAt := clk.Current.Add(3 * time.Hour).UTC().Format(time.RFC3339)
+		resp, raw := testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/connector/quotas", map[string]any{
 			"quotas": []map[string]any{
 				{"provider": "anthropic", "account_key": "anthropic:hygiene-test", "scope": "", "window_name": "5h", "utilization": u30, "resets_at": resetsAt},
 				{"provider": "google", "account_key": "google:hygiene-test", "scope": "gemini", "window_name": "5h", "utilization": u50, "resets_at": resetsAt},
@@ -405,7 +406,7 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 			t.Fatalf("put quotas status=%d body=%s", resp.StatusCode, string(raw))
 		}
 
-		msResp, msBody := rtJSON(t, srv, http.MethodGet, "/api/v3/ui/model-selection", nil, opHeaders)
+		msResp, msBody := testhttp.RtJSON(t, srv, http.MethodGet, "/api/v3/ui/model-selection", nil, opHeaders)
 		if msResp.StatusCode != http.StatusOK {
 			t.Fatalf("GET /ui/model-selection status=%d body=%s", msResp.StatusCode, string(msBody))
 		}
@@ -469,19 +470,19 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 			INSERT INTO actions (type, target_session_id, requester_kind, requester_handle, depth, state, requested_at)
 			VALUES ('odea/session.compact', $1, 'operator', 'owner', 1, 'requested', $2)
 			RETURNING id
-		`, declOut.SessionID, clk.now).Scan(&compactID); err != nil {
+		`, declOut.SessionID, clk.Current).Scan(&compactID); err != nil {
 			t.Fatalf("insert compact action: %v", err)
 		}
 		if err := pool.QueryRow(ctx, `
 			INSERT INTO actions (type, target_session_id, requester_kind, requester_handle, depth, state, requested_at)
 			VALUES ('odea/host.session.spawn', $1, 'operator', 'owner', 1, 'requested', $2)
 			RETURNING id
-		`, declOut.SessionID, clk.now).Scan(&spawnID); err != nil {
+		`, declOut.SessionID, clk.Current).Scan(&spawnID); err != nil {
 			t.Fatalf("insert spawn action: %v", err)
 		}
 
 		// Non-closable spawn action -> 404.
-		resp, raw := rtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/ui/actions/%d/close", spawnID), map[string]any{
+		resp, raw := testhttp.RtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/ui/actions/%d/close", spawnID), map[string]any{
 			"state": "done",
 		}, opHeaders)
 		if resp.StatusCode != http.StatusNotFound {
@@ -489,13 +490,13 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 		}
 
 		// Closable compact action -> 200, then second close -> 409.
-		resp, raw = rtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/ui/actions/%d/close", compactID), map[string]any{
+		resp, raw = testhttp.RtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/ui/actions/%d/close", compactID), map[string]any{
 			"state": "done",
 		}, opHeaders)
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("close compact action status=%d, want 200: %s", resp.StatusCode, string(raw))
 		}
-		resp, raw = rtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/ui/actions/%d/close", compactID), map[string]any{
+		resp, raw = testhttp.RtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/ui/actions/%d/close", compactID), map[string]any{
 			"state": "cancelled",
 		}, opHeaders)
 		if resp.StatusCode != http.StatusConflict {
@@ -525,17 +526,17 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 		if err := pool.QueryRow(ctx, `
 			INSERT INTO sessions (agent_id, code, adapter, wake_mode, started_at)
 			VALUES ($1, 'oth01', 'gemini', 'poll', $2) RETURNING id
-		`, otherAgentID, clk.now).Scan(&otherSessID); err != nil {
+		`, otherAgentID, clk.Current).Scan(&otherSessID); err != nil {
 			t.Fatalf("insert other session: %v", err)
 		}
 		if err := pool.QueryRow(ctx, `
 			INSERT INTO actions (type, target_session_id, requester_kind, requester_handle, depth, state, requested_at)
 			VALUES ('odea/session.compact', $1, 'operator', 'other', 1, 'requested', $2)
 			RETURNING id
-		`, otherSessID, clk.now).Scan(&otherCompactID); err != nil {
+		`, otherSessID, clk.Current).Scan(&otherCompactID); err != nil {
 			t.Fatalf("insert other compact action: %v", err)
 		}
-		resp, raw = rtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/ui/actions/%d/close", otherCompactID), map[string]any{
+		resp, raw = testhttp.RtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/ui/actions/%d/close", otherCompactID), map[string]any{
 			"state": "done",
 		}, opHeaders)
 		if resp.StatusCode != http.StatusNotFound {
@@ -567,20 +568,20 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 		if _, err := pool.Exec(ctx, `
 			INSERT INTO messages (thread_id, owner_user_id, kind, caused_by_agent, caused_by_session, content, event, event_data, created_at)
 			VALUES ($1, $2, 'system', $3, $4, 'Credit exhausted', 'invited', '{"by":"credit_exhausted"}'::jsonb, $5)
-		`, thID, ownerUserID, agID, declOut.SessionID, clk.now); err != nil {
+		`, thID, ownerUserID, agID, declOut.SessionID, clk.Current); err != nil {
 			t.Fatalf("insert credit alert msg: %v", err)
 		}
 		// Insert an abandoned auto handoff and a pending terminate action.
 		if _, err := pool.Exec(ctx, `
 			INSERT INTO handoffs (session_id, agent_id, state, requester_kind, requester_handle, owner_user_id, requested_at, abandoned_at, trigger_kind)
 			VALUES ($1, $2, 'abandoned', 'operator', 'Odea', $3, $4, $4, 'auto')
-		`, declOut.SessionID, agID, ownerUserID, clk.now.Add(-10*time.Minute)); err != nil {
+		`, declOut.SessionID, agID, ownerUserID, clk.Current.Add(-10*time.Minute)); err != nil {
 			t.Fatalf("insert abandoned handoff: %v", err)
 		}
 		if _, err := pool.Exec(ctx, `
 			INSERT INTO actions (type, target_session_id, requester_kind, requester_handle, depth, state, requested_at)
 			VALUES ('odea/session.terminate', $1, 'operator', 'Odea', 1, 'requested', $2)
-		`, declOut.SessionID, clk.now); err != nil {
+		`, declOut.SessionID, clk.Current); err != nil {
 			t.Fatalf("insert terminate action: %v", err)
 		}
 
@@ -633,7 +634,7 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 			if err := pool.QueryRow(ctx, `
 				INSERT INTO sessions (agent_id, code, adapter, wake_mode, started_at)
 				VALUES ($1, $2, 'gemini', 'poll', $3) RETURNING id
-			`, agID, code, clk.now).Scan(dst); err != nil {
+			`, agID, code, clk.Current).Scan(dst); err != nil {
 				t.Fatalf("insert session %s: %v", code, err)
 			}
 		}
@@ -641,12 +642,12 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 		if err := pool.QueryRow(ctx, `
 			INSERT INTO handoffs (session_id, agent_id, state, requester_kind, requester_handle, owner_user_id, requested_at, due_at, trigger_kind)
 			VALUES ($1, $2, 'handoff_note', 'operator', 'Odea', $3, $4, $4, 'auto') RETURNING id
-		`, rootID, agID, ownerUserID, clk.now).Scan(&switchID); err != nil {
+		`, rootID, agID, ownerUserID, clk.Current).Scan(&switchID); err != nil {
 			t.Fatalf("insert switch handoff: %v", err)
 		}
 		act, err := workerRepo.CreateWorkerAction(ctx, domain.Action{
 			Type: domain.ActionTypeSessionSpawn, TargetSessionID: &rootID, RequesterKind: "operator", RequesterHandle: "Odea",
-			State: domain.ActionStateRequested, RequestedAt: clk.now,
+			State: domain.ActionStateRequested, RequestedAt: clk.Current,
 		})
 		if err != nil {
 			t.Fatalf("create launch action: %v", err)
@@ -660,13 +661,13 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 			return st.HeldAt != nil
 		}
 		// A session paused by a connector not yet updated is no longer held back.
-		if _, err := pool.Exec(ctx, `UPDATE sessions SET push_paused_at = $2 WHERE id = $1`, rootID, clk.now); err != nil {
+		if _, err := pool.Exec(ctx, `UPDATE sessions SET push_paused_at = $2 WHERE id = $1`, rootID, clk.Current); err != nil {
 			t.Fatalf("pause session: %v", err)
 		}
 		if held() {
 			t.Fatal("a session waiting to hand over must still receive its messages")
 		}
-		if ok, err := workerRepo.UpdateHandoffRescueLaunch(ctx, switchID, "note", act.ID, clk.now); err != nil || !ok {
+		if ok, err := workerRepo.UpdateHandoffRescueLaunch(ctx, switchID, "note", act.ID, clk.Current); err != nil || !ok {
 			t.Fatalf("UpdateHandoffRescueLaunch = (%v, %v)", ok, err)
 		}
 		if !held() {
@@ -674,13 +675,13 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 		}
 		if _, err := pool.Exec(ctx, `
 			UPDATE handoffs SET state = 'done', due_at = NULL, done_at = $2, successor_session_id = $3 WHERE id = $1
-		`, switchID, clk.now, midID); err != nil {
+		`, switchID, clk.Current, midID); err != nil {
 			t.Fatalf("complete switch: %v", err)
 		}
 		if _, err := pool.Exec(ctx, `
 			INSERT INTO handoffs (session_id, agent_id, state, requester_kind, requester_handle, owner_user_id, requested_at, done_at, handoff_note, successor_session_id)
 			VALUES ($1, $2, 'done', 'operator', 'Odea', $3, $4, $4, 'note', $5)
-		`, midID, agID, ownerUserID, clk.now, declOut.SessionID); err != nil {
+		`, midID, agID, ownerUserID, clk.Current, declOut.SessionID); err != nil {
 			t.Fatalf("insert plain handoff: %v", err)
 		}
 		rows, err = workerRepo.ListOpenCreditSessions(ctx, ownerUserID, time.Now())
@@ -727,7 +728,7 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 		scan(&sessID, `
 			INSERT INTO sessions (agent_id, code, adapter, wake_mode, started_at)
 			VALUES ($1, 'susp1', 'gemini', 'push', $2) RETURNING id
-		`, agID, clk.now.Add(-time.Hour))
+		`, agID, clk.Current.Add(-time.Hour))
 		scan(&thID, `
 			INSERT INTO threads (subject, created_by, state, scope, owner_user_id)
 			VALUES ('Suspension check', $1, 'open', 'personal', $2) RETURNING id
@@ -743,12 +744,12 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 		exec(`
 			INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, content, created_at)
 			VALUES ($1, $2, 'message', $3, 'Please go on', $4)
-		`, thID, ownerUserID, authorID, clk.now.Add(time.Minute))
+		`, thID, ownerUserID, authorID, clk.Current.Add(time.Minute))
 
 		orchRepo := postgres.NewOrchestrationRepo(pool)
 		suspend := func(on bool) {
 			t.Helper()
-			resp, raw := rtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/ui/tool-accounts/%d/suspended", accountID),
+			resp, raw := testhttp.RtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/ui/tool-accounts/%d/suspended", accountID),
 				map[string]any{"suspended": on}, opHeaders)
 			if resp.StatusCode != http.StatusOK {
 				t.Fatalf("suspended=%v status=%d: %s", on, resp.StatusCode, string(raw))
@@ -774,7 +775,7 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 			if (len(items) == 0) != want {
 				t.Errorf("%s: %d items delivered, held = %v", step, len(items), want)
 			}
-			held, err := workerRepo.ListHeldMessages(ctx, ownerUserID, clk.now)
+			held, err := workerRepo.ListHeldMessages(ctx, ownerUserID, clk.Current)
 			if err != nil {
 				t.Fatalf("ListHeldMessages: %v", err)
 			}

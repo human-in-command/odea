@@ -11,13 +11,15 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testserver"
 	"odea/shared/apiv3"
 )
 
 // memorySeed is a session and the threads around it: one it is in, one open to
 // all, one on invitation.
 type memorySeed struct {
-	*w3Harness
+	*testserver.W3Harness
 	session                map[string]string
 	agentID                int64
 	mine, open, invitation int64
@@ -26,16 +28,16 @@ type memorySeed struct {
 
 func seedMemorySearch(t *testing.T) *memorySeed {
 	t.Helper()
-	h := setupW3Harness(t)
-	_, code, agentID := h.declareSession(t, "seeker")
+	h := testserver.SetupW3Harness(t)
+	_, code, agentID := h.DeclareSession(t, "seeker")
 	s := &memorySeed{
-		w3Harness:  h,
-		session:    h.sessionHeaders(code),
+		W3Harness:  h,
+		session:    h.SessionHeaders(code),
 		agentID:    agentID,
-		mine:       h.openThread(t, "Thread of the session", 0, "seeker@workstation"),
-		open:       h.openThread(t, "Thread open to all", 0),
-		invitation: h.openThread(t, "Thread on invitation", 0),
-		at:         h.clk.Now().Add(-24 * time.Hour),
+		mine:       h.OpenThread(t, "Thread of the session", 0, "seeker@workstation"),
+		open:       h.OpenThread(t, "Thread open to all", 0),
+		invitation: h.OpenThread(t, "Thread on invitation", 0),
+		at:         h.Clk.Now().Add(-24 * time.Hour),
 	}
 	// A personal thread opens free unless told otherwise.
 	s.exec(t, `UPDATE threads SET access = 'free' WHERE id = $1`, s.open)
@@ -45,14 +47,14 @@ func seedMemorySearch(t *testing.T) *memorySeed {
 
 func (s *memorySeed) exec(t *testing.T, sql string, args ...any) {
 	t.Helper()
-	if _, err := s.pool.Exec(context.Background(), sql, args...); err != nil {
+	if _, err := s.Pool.Exec(context.Background(), sql, args...); err != nil {
 		t.Fatalf("%s: %v", sql, err)
 	}
 }
 
 func (s *memorySeed) insert(t *testing.T, sql string, args ...any) (id int64) {
 	t.Helper()
-	if err := s.pool.QueryRow(context.Background(), sql+` RETURNING id`, args...).Scan(&id); err != nil {
+	if err := s.Pool.QueryRow(context.Background(), sql+` RETURNING id`, args...).Scan(&id); err != nil {
 		t.Fatalf("%s: %v", sql, err)
 	}
 	return id
@@ -63,7 +65,7 @@ func (s *memorySeed) message(t *testing.T, threadID int64, content string) int64
 	t.Helper()
 	s.at = s.at.Add(time.Minute)
 	return s.insert(t, `INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, content, created_at)
-		VALUES ($1, $2, 'message', $3, $4, $5)`, threadID, s.ownerUserID, s.agentID, content, s.at)
+		VALUES ($1, $2, 'message', $3, $4, $5)`, threadID, s.OwnerUserID, s.agentID, content, s.at)
 }
 
 func (s *memorySeed) document(t *testing.T, threadID int64, title, state, content string) (deckID, blockID int64) {
@@ -77,8 +79,8 @@ func (s *memorySeed) document(t *testing.T, threadID int64, title, state, conten
 
 func (s *memorySeed) search(t *testing.T, headers map[string]string, params url.Values) (apiv3.MemorySearchResponse, string) {
 	t.Helper()
-	resp, raw := rtJSON(t, s.srv, http.MethodGet, apiv3.MemorySearchPath+"?"+params.Encode(), nil, headers)
-	mustStatus(t, resp, raw, http.StatusOK)
+	resp, raw := testhttp.RtJSON(t, s.Srv, http.MethodGet, apiv3.MemorySearchPath+"?"+params.Encode(), nil, headers)
+	testhttp.MustStatus(t, resp, raw, http.StatusOK)
 	var out apiv3.MemorySearchResponse
 	if err := json.Unmarshal(raw, &out); err != nil {
 		t.Fatalf("decode %s: %v", raw, err)
@@ -111,7 +113,7 @@ func TestMemorySearchShowsMessagesAsReadWouldIntegration(t *testing.T) {
 	deleted := s.message(t, s.mine, "zebra deleted")
 	s.exec(t, `UPDATE messages SET archived_at = now() WHERE id = $1`, hidden)
 	s.exec(t, `UPDATE messages SET deleted_at = now(), deleted_reason = 'test' WHERE id = $1`, deleted)
-	s.insert(t, `INSERT INTO messages (thread_id, owner_user_id, kind, content) VALUES ($1, $2, 'system', 'zebra system line')`, s.mine, s.ownerUserID)
+	s.insert(t, `INSERT INTO messages (thread_id, owner_user_id, kind, content) VALUES ($1, $2, 'system', 'zebra system line')`, s.mine, s.OwnerUserID)
 	s.exec(t, `UPDATE thread_participants SET reads_from = $1 WHERE thread_id = $2 AND agent_id = $3`, visible, s.mine, s.agentID)
 	first, second := s.message(t, s.open, "zebra one"), s.message(t, s.open, "zebra two")
 	secret := s.message(t, s.invitation, "zebra invitation")
@@ -132,7 +134,7 @@ func TestMemorySearchShowsMessagesAsReadWouldIntegration(t *testing.T) {
 		t.Errorf("invitation thread named: %+v", out)
 	}
 
-	out, _ = s.search(t, s.opHeaders, url.Values{"q": {"zebra"}})
+	out, _ = s.search(t, s.OpHeaders, url.Values{"q": {"zebra"}})
 	wantFound(t, "human", out, apiv3.MemoryResultKindMessage, secret, second, first, visible, before)
 	if len(out.Joinable) != 0 {
 		t.Errorf("human: joinable = %+v", out.Joinable)
@@ -167,7 +169,7 @@ func TestMemorySearchDocumentsIntegration(t *testing.T) {
 	if strings.Contains(raw, "on invitation") {
 		t.Errorf("the answer cites the thread the session cannot read: %s", raw)
 	}
-	out, _ = s.search(t, s.opHeaders, url.Values{"q": {"zebra"}, "in": {"documents"}, "thread": {fmt.Sprint(s.mine)}})
+	out, _ = s.search(t, s.OpHeaders, url.Values{"q": {"zebra"}, "in": {"documents"}, "thread": {fmt.Sprint(s.mine)}})
 	if got := foundIDs(out, apiv3.MemoryResultKindDocument); slices.Contains(got, draft) || slices.Contains(got, revised) || len(got) != 2 {
 		t.Errorf("human: documents = %v, want the shared and the titled ones, without the drafts %d and %d", got, draft, revised)
 	}
@@ -228,7 +230,7 @@ func TestMemorySearchPagesLoseNothingIntegration(t *testing.T) {
 	for i := range 5 {
 		id := s.message(t, s.mine, "zebra")
 		// All within one millisecond: the cursor cannot tell their times apart.
-		s.exec(t, `UPDATE messages SET created_at = $2::timestamptz + $3 * interval '100 microseconds' WHERE id = $1`, id, s.clk.Now(), 5-i)
+		s.exec(t, `UPDATE messages SET created_at = $2::timestamptz + $3 * interval '100 microseconds' WHERE id = $1`, id, s.Clk.Now(), 5-i)
 		want = append([]int64{id}, want...)
 	}
 	var got []int64
@@ -250,14 +252,14 @@ func TestMemorySearchMarksNothingAsReadIntegration(t *testing.T) {
 	s := seedMemorySearch(t)
 	s.message(t, s.mine, "zebra")
 	receipts := func() (out string) {
-		if err := s.pool.QueryRow(context.Background(),
+		if err := s.Pool.QueryRow(context.Background(),
 			`SELECT COALESCE(string_agg(r::text, ';' ORDER BY r::text), '') FROM thread_receipts r`).Scan(&out); err != nil {
 			t.Fatal(err)
 		}
 		return out
 	}
 	before := receipts()
-	for _, headers := range []map[string]string{s.session, s.opHeaders} {
+	for _, headers := range []map[string]string{s.session, s.OpHeaders} {
 		s.search(t, headers, url.Values{"q": {"zebra"}})
 	}
 	if after := receipts(); after != before {
@@ -273,14 +275,14 @@ func TestMemorySearchRefusalsIntegration(t *testing.T) {
 		status  int
 		code    apiv3.RefusalCode
 	}{
-		"machine without a session": {s.machHeaders, "q=zebra", http.StatusForbidden, apiv3.CodeSessionRequired},
+		"machine without a session": {s.MachHeaders, "q=zebra", http.StatusForbidden, apiv3.CodeSessionRequired},
 		"no word":                   {s.session, "q=%20-%20", http.StatusUnprocessableEntity, apiv3.CodeSearchQueryRequired},
 		"unknown scope":             {s.session, "q=zebra&in=files", http.StatusUnprocessableEntity, apiv3.CodeInvalidField},
 		"unreadable cursor":         {s.session, "q=zebra&before=1", http.StatusUnprocessableEntity, apiv3.CodeInvalidField},
 		"unreadable thread":         {s.session, "q=zebra&thread=x", http.StatusUnprocessableEntity, apiv3.CodeInvalidField},
 	} {
-		resp, raw := rtJSON(t, s.srv, http.MethodGet, apiv3.MemorySearchPath+"?"+tc.query, nil, tc.headers)
-		if resp.StatusCode != tc.status || errCode(raw) != string(tc.code) {
+		resp, raw := testhttp.RtJSON(t, s.Srv, http.MethodGet, apiv3.MemorySearchPath+"?"+tc.query, nil, tc.headers)
+		if resp.StatusCode != tc.status || testhttp.ErrCode(raw) != string(tc.code) {
 			t.Errorf("%s: status %d, body %s; want %d %s", name, resp.StatusCode, raw, tc.status, tc.code)
 		}
 	}

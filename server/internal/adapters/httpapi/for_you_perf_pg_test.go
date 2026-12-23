@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"odea/server/internal/testmessaging"
 	"testing"
 	"time"
 
@@ -20,6 +19,8 @@ import (
 	"odea/server/internal/dbtrace"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testmessaging"
 	"odea/server/internal/testorchestration"
 	"odea/server/internal/testui"
 )
@@ -28,7 +29,7 @@ import (
 // populated multi-owner, multi-team, multi-repo PostgreSQL 17 database and
 // enforces a hard dbtrace.WithCounter round-trip ceiling.
 func TestForYouEndpointQueryCeilingPG17(t *testing.T) {
-	pool := startParityPG(t)
+	pool := testhttp.StartParityPG(t)
 	ctx := context.Background()
 	now := time.Now().UTC().Truncate(time.Second)
 
@@ -91,11 +92,11 @@ func TestForYouEndpointQueryCeilingPG17(t *testing.T) {
 			RepoProposals:     machRepo,
 			AdminDetails:      machRepo,
 		}),
-		Sessions:      newTestSessionService(txMgr, sessRepo, eph, clk, "test"),
+		Sessions:      testhttp.NewTestSessionService(txMgr, sessRepo, eph, clk, "test"),
 		Messaging:     msgSvc,
-		Content:       newTestContentService(txMgr, contentRepo, s3.NewMemoryObjectStore(), clk, secretKeys),
+		Content:       testhttp.NewTestContentService(txMgr, contentRepo, s3.NewMemoryObjectStore(), clk, secretKeys),
 		Orchestration: orchSvc,
-		Projects:      newTestProjectsService(txMgr, projectsRepo, clk),
+		Projects:      testhttp.NewTestProjectsService(txMgr, projectsRepo, clk),
 		UI:            testui.New(uiRepo, clk, "test"),
 	})
 

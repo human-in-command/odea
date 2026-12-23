@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"odea/server/internal/testmessaging"
 	"testing"
 	"time"
 
@@ -17,6 +16,8 @@ import (
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/domain"
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testmessaging"
 	"odea/server/internal/testorchestration"
 	"odea/server/internal/testui"
 )
@@ -27,10 +28,10 @@ import (
 // explicit --level overrides it, and both read surfaces (the model-selection
 // panel and the sessions list) serve the recorded level.
 func TestSpawnGoldenSourceLevelPropagationPG17(t *testing.T) {
-	pool, bus := startConnectorTestPG(t)
+	pool, bus := testhttp.StartConnectorTestPG(t)
 	ctx := context.Background()
 
-	clk := &mutableClock{now: time.Date(2026, 12, 8, 3, 0, 0, 0, time.UTC)}
+	clk := &testhttp.MutableClock{Current: time.Date(2026, 12, 8, 3, 0, 0, 0, time.UTC)}
 	tx := postgres.NewTxManager(pool)
 	authRepo := postgres.NewAuthRepo(pool)
 	machRepo := postgres.NewMachineRepo(pool)
@@ -77,7 +78,7 @@ func TestSpawnGoldenSourceLevelPropagationPG17(t *testing.T) {
 		RepoProposals:     machRepo,
 		AdminDetails:      machRepo,
 	})
-	sessSvc := newTestSessionService(tx, sessRepo, eph, clk, "test-golden")
+	sessSvc := testhttp.NewTestSessionService(tx, sessRepo, eph, clk, "test-golden")
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
@@ -108,7 +109,7 @@ func TestSpawnGoldenSourceLevelPropagationPG17(t *testing.T) {
 
 	// Setup owner, machine, installations and quotas (same shape as the
 	// model-selection levels test, so arbitration has measured candidates).
-	setupResp, _ := rtJSON(t, srv, http.MethodPost, "/api/v3/ui/setup", map[string]any{
+	setupResp, _ := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/ui/setup", map[string]any{
 		"login":             "owner",
 		"email":             "owner@example.test",
 		"display_name":      "Owner",
@@ -129,7 +130,7 @@ func TestSpawnGoldenSourceLevelPropagationPG17(t *testing.T) {
 		"X-Odea-Interface": "1",
 	}
 
-	enrResp, enrBody := rtJSON(t, srv, http.MethodPost, "/api/v3/enroll", map[string]any{
+	enrResp, enrBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/enroll", map[string]any{
 		"machine": "workstation-golden",
 		"account": "owner",
 		"kind":    "machine",
@@ -142,11 +143,11 @@ func TestSpawnGoldenSourceLevelPropagationPG17(t *testing.T) {
 		DeviceCode string `json:"device_code"`
 	}
 	_ = json.Unmarshal(enrBody, &enrOut)
-	appResp, appBody := rtJSON(t, srv, http.MethodPost, "/api/v3/admin/enrollments/"+enrOut.UserCode+"/approve", map[string]any{}, opHeaders)
+	appResp, appBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/admin/enrollments/"+enrOut.UserCode+"/approve", map[string]any{}, opHeaders)
 	if appResp.StatusCode != http.StatusOK {
 		t.Fatalf("approve status=%d body=%s", appResp.StatusCode, string(appBody))
 	}
-	_, tokBody := rtJSON(t, srv, http.MethodPost, "/api/v3/enroll/token", map[string]any{
+	_, tokBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/enroll/token", map[string]any{
 		"device_code": enrOut.DeviceCode,
 	}, nil)
 	var tokOut struct {
@@ -155,7 +156,7 @@ func TestSpawnGoldenSourceLevelPropagationPG17(t *testing.T) {
 	_ = json.Unmarshal(tokBody, &tokOut)
 	machHeaders := map[string]string{"X-Odea-Token": tokOut.Token}
 
-	instResp, instBody := rtJSON(t, srv, http.MethodPut, "/api/v3/connector/installations", map[string]any{
+	instResp, instBody := testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/connector/installations", map[string]any{
 		"installations": []map[string]any{
 			{
 				"tool":        "claude-code",
@@ -182,8 +183,8 @@ func TestSpawnGoldenSourceLevelPropagationPG17(t *testing.T) {
 	}
 
 	u15, u40 := 15.0, 40.0
-	resetsAt := clk.now.Add(3 * time.Hour).UTC().Format(time.RFC3339)
-	qResp, qBody := rtJSON(t, srv, http.MethodPut, "/api/v3/connector/quotas", map[string]any{
+	resetsAt := clk.Current.Add(3 * time.Hour).UTC().Format(time.RFC3339)
+	qResp, qBody := testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/connector/quotas", map[string]any{
 		"quotas": []map[string]any{
 			{"provider": "anthropic", "account_key": "anthropic:golden-test", "scope": "", "window_name": "5h", "utilization": u15, "resets_at": resetsAt},
 			{"provider": "google", "account_key": "google:golden-test", "scope": "gemini", "window_name": "5h", "utilization": u40, "resets_at": resetsAt},
@@ -198,11 +199,11 @@ func TestSpawnGoldenSourceLevelPropagationPG17(t *testing.T) {
 	// the attach (and any handoff completion) runs. Returns the session id.
 	startSpawnedSession := func(actionID int64, sessionKey string) int64 {
 		t.Helper()
-		claimResp, claimBody := rtJSON(t, srv, http.MethodGet, "/api/v3/connector/actions?wait=0", nil, machHeaders)
+		claimResp, claimBody := testhttp.RtJSON(t, srv, http.MethodGet, "/api/v3/connector/actions?wait=0", nil, machHeaders)
 		if claimResp.StatusCode != http.StatusOK {
 			t.Fatalf("claim actions status=%d body=%s", claimResp.StatusCode, string(claimBody))
 		}
-		resResp, resBody := rtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/connector/actions/%d/result", actionID), map[string]any{
+		resResp, resBody := testhttp.RtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/connector/actions/%d/result", actionID), map[string]any{
 			"status": "done",
 			"detail": "job " + sessionKey,
 			"data":   map[string]any{"session_key": sessionKey, "job": sessionKey},
@@ -217,7 +218,7 @@ func TestSpawnGoldenSourceLevelPropagationPG17(t *testing.T) {
 		if tool == "" {
 			tool = "gemini"
 		}
-		declResp, declBody := rtJSON(t, srv, http.MethodPost, "/api/v3/sessions", map[string]any{
+		declResp, declBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions", map[string]any{
 			"agent_type":  tool,
 			"adapter":     tool,
 			"name":        "golden-" + tool,
@@ -247,7 +248,7 @@ func TestSpawnGoldenSourceLevelPropagationPG17(t *testing.T) {
 			"X-Odea-Token":   tokOut.Token,
 			"X-Odea-Session": fmt.Sprintf("%d", predecessorID),
 		}
-		depResp, depBody := rtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/sessions/%d/handoff-note", predecessorID), map[string]any{
+		depResp, depBody := testhttp.RtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/sessions/%d/handoff-note", predecessorID), map[string]any{
 			"note": note,
 		}, headers)
 		if depResp.StatusCode != http.StatusOK {
@@ -287,7 +288,7 @@ func TestSpawnGoldenSourceLevelPropagationPG17(t *testing.T) {
 
 	// 1. Spawn at --level advanced: the session row records spawn_action_id
 	// pointing at the action carrying the requested level.
-	launchResp, launchBody := rtJSON(t, srv, http.MethodPost, "/api/v3/sessions/launch", map[string]any{
+	launchResp, launchBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions/launch", map[string]any{
 		"machine": "workstation-golden",
 		"tool":    "gemini",
 		"level":   "advanced",
@@ -311,7 +312,7 @@ func TestSpawnGoldenSourceLevelPropagationPG17(t *testing.T) {
 
 	// 2. Handoff without a level: the successor spawn action inherits the
 	// predecessor's requested level and the successor points to it via spawn_action_id.
-	h1Resp, h1Body := rtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/sessions/%d/handoffs", predID), map[string]any{
+	h1Resp, h1Body := testhttp.RtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/sessions/%d/handoffs", predID), map[string]any{
 		"reason": "golden source inheritance check",
 	}, map[string]string{
 		"X-Odea-Token":   tokOut.Token,
@@ -326,7 +327,7 @@ func TestSpawnGoldenSourceLevelPropagationPG17(t *testing.T) {
 
 	// 3. Handoff with an explicit --level basic: the explicit level overrides
 	// the inherited one.
-	h2Resp, h2Body := rtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/sessions/%d/handoffs", succ1ID), map[string]any{
+	h2Resp, h2Body := testhttp.RtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/sessions/%d/handoffs", succ1ID), map[string]any{
 		"level":  "basic",
 		"reason": "golden source override check",
 	}, map[string]string{
@@ -349,7 +350,7 @@ func TestSpawnGoldenSourceLevelPropagationPG17(t *testing.T) {
 		}
 		return code
 	}
-	panelResp, panelBody := rtJSON(t, srv, http.MethodGet, "/api/v3/ui/model-selection/panel", nil, opHeaders)
+	panelResp, panelBody := testhttp.RtJSON(t, srv, http.MethodGet, "/api/v3/ui/model-selection/panel", nil, opHeaders)
 	if panelResp.StatusCode != http.StatusOK {
 		t.Fatalf("GET panel status=%d body=%s", panelResp.StatusCode, string(panelBody))
 	}
@@ -374,7 +375,7 @@ func TestSpawnGoldenSourceLevelPropagationPG17(t *testing.T) {
 	}
 
 	// 5. The sessions lists serve the recorded levels too.
-	uiSessResp, uiSessBody := rtJSON(t, srv, http.MethodGet, "/api/v3/ui/sessions", nil, opHeaders)
+	uiSessResp, uiSessBody := testhttp.RtJSON(t, srv, http.MethodGet, "/api/v3/ui/sessions", nil, opHeaders)
 	if uiSessResp.StatusCode != http.StatusOK {
 		t.Fatalf("GET ui sessions status=%d body=%s", uiSessResp.StatusCode, string(uiSessBody))
 	}
@@ -400,7 +401,7 @@ func TestSpawnGoldenSourceLevelPropagationPG17(t *testing.T) {
 		t.Fatalf("ui sessions downgraded successor requested_level = %q, want basic (all=%v)", got, uiLevels)
 	}
 
-	plainResp, plainBody := rtJSON(t, srv, http.MethodGet, "/api/v3/sessions", nil, opHeaders)
+	plainResp, plainBody := testhttp.RtJSON(t, srv, http.MethodGet, "/api/v3/sessions", nil, opHeaders)
 	if plainResp.StatusCode != http.StatusOK {
 		t.Fatalf("GET sessions status=%d body=%s", plainResp.StatusCode, string(plainBody))
 	}

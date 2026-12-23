@@ -6,6 +6,9 @@ import (
 	"net/http"
 	"testing"
 	"time"
+
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testserver"
 )
 
 // TestOverviewHibernatedSessionIntegration checks that GET /api/v3/ui/overview keeps a
@@ -13,22 +16,22 @@ import (
 // state "hibernated", hibernated=true, hibernated_at set, and stays listed among the
 // members of the open thread it takes part in.
 func TestOverviewHibernatedSessionIntegration(t *testing.T) {
-	h := setupW3Harness(t)
+	h := testserver.SetupW3Harness(t)
 	ctx := context.Background()
-	now := h.clk.Now()
+	now := h.Clk.Now()
 
-	sid, code, agentID := h.declareSession(t, "hibernated-worker")
+	sid, code, agentID := h.DeclareSession(t, "hibernated-worker")
 
 	// An open thread the session takes part in.
-	tid := h.openThread(t, "Hibernated member thread", 0)
-	if _, err := h.pool.Exec(ctx, `
+	tid := h.OpenThread(t, "Hibernated member thread", 0)
+	if _, err := h.Pool.Exec(ctx, `
 		INSERT INTO thread_participants (thread_id, agent_id, session_id, role) VALUES ($1, $2, $3, 'member')`,
 		tid, agentID, sid); err != nil {
 		t.Fatalf("insert participant: %v", err)
 	}
 
 	// The session ended long ago, is unseen in the window and wrote nothing in it.
-	if _, err := h.pool.Exec(ctx, `
+	if _, err := h.Pool.Exec(ctx, `
 		UPDATE sessions SET ended_at = $2, end_reason = 'detached', last_seen_at = $3 WHERE id = $1`,
 		sid, now.Add(-6*time.Hour), now.Add(-6*time.Hour)); err != nil {
 		t.Fatalf("end session: %v", err)
@@ -36,7 +39,7 @@ func TestOverviewHibernatedSessionIntegration(t *testing.T) {
 
 	// The hibernated handoff that keeps it warm.
 	var handoffID int64
-	if err := h.pool.QueryRow(ctx, `
+	if err := h.Pool.QueryRow(ctx, `
 		INSERT INTO handoffs (session_id, agent_id, state, requester_kind, requester_handle,
 		                      trigger_kind, handoff_note, deposited_at)
 		VALUES ($1, $2, 'hibernated', 'operator', 'owner', 'hibernate', 'hibernated note', $3)
@@ -47,8 +50,8 @@ func TestOverviewHibernatedSessionIntegration(t *testing.T) {
 		t.Fatal("no hibernated handoff id")
 	}
 
-	resp, raw := rtJSON(t, h.srv, http.MethodGet, "/api/v3/ui/overview?window_h=3", nil, h.opHeaders)
-	mustStatus(t, resp, raw, http.StatusOK)
+	resp, raw := testhttp.RtJSON(t, h.Srv, http.MethodGet, "/api/v3/ui/overview?window_h=3", nil, h.OpHeaders)
+	testhttp.MustStatus(t, resp, raw, http.StatusOK)
 	var ov struct {
 		Window struct {
 			Sessions []struct {

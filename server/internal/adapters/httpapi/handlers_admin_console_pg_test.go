@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"odea/server/internal/testmessaging"
 	"strings"
 	"testing"
 
@@ -17,6 +16,8 @@ import (
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/ports"
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testmessaging"
 	"odea/server/internal/testui"
 )
 
@@ -26,11 +27,11 @@ import (
 // another account's private threads or messages.
 
 func TestAdminConsoleOverviewSealingPG17(t *testing.T) {
-	pool := startParityPG(t)
+	pool := testhttp.StartParityPG(t)
 	ctx := context.Background()
 	clk := ports.RealClock{}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	bus := newSealingTestEventBus()
+	bus := testhttp.NewSealingTestEventBus()
 
 	txMgr := postgres.NewTxManager(pool)
 	authRepo := postgres.NewAuthRepo(pool)
@@ -76,7 +77,7 @@ func TestAdminConsoleOverviewSealingPG17(t *testing.T) {
 		RepoProposals:     machineRepo,
 		AdminDetails:      machineRepo,
 	})
-	sessionSvc := newTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test-admin-console")
+	sessionSvc := testhttp.NewTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test-admin-console")
 	messagingSvc := testmessaging.New(txMgr, messagingRepo, authRepo, bus, clk)
 	uiSvc := testui.New(postgres.NewUIRepo(pool), clk, "test")
 

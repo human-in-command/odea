@@ -2,10 +2,12 @@ package httpapi
 
 import (
 	"encoding/json"
-	"odea/server/internal/adapters/httpapi/httpx"
-	"odea/server/internal/domain"
 	"testing"
 	"time"
+
+	"odea/server/internal/adapters/httpapi/httpx"
+	"odea/server/internal/domain"
+	"odea/server/internal/testhttp"
 )
 
 func TestBatch8WireParity(t *testing.T) {
@@ -44,7 +46,7 @@ func TestBatch8WireParity(t *testing.T) {
 		// 2. Connector meta present with nil deliverer + nil measured_at -> explicit null
 		oldMetaNil := oldSessionJSON{ID: 2}
 		oldMetaNil.Deliverer, _ = json.Marshal((*string)(nil))
-		oldMetaNil.MeasuredAt, _ = json.Marshal(nullableTime(nil))
+		oldMetaNil.MeasuredAt, _ = json.Marshal(testhttp.NullableTime(nil))
 		newMetaNil := newSessionSubset{
 			ID:         2,
 			Deliverer:  httpx.OptPtr((*string)(nil)),
@@ -68,10 +70,10 @@ func TestBatch8WireParity(t *testing.T) {
 		// 4. Full values with odd timezone (+05:30) and < & characters
 		oldFull := oldSessionJSON{ID: 4}
 		oldFull.Deliverer, _ = json.Marshal(&conn)
-		oldFull.MeasuredAt, _ = json.Marshal(nullableTime(&ts))
-		oldFull.Presence, _ = json.Marshal(nullableString("busy"))
-		oldFull.PresenceNote, _ = json.Marshal(nullableString(note))
-		oldFull.PresenceAt, _ = json.Marshal(nullableTime(&ts))
+		oldFull.MeasuredAt, _ = json.Marshal(testhttp.NullableTime(&ts))
+		oldFull.Presence, _ = json.Marshal(testhttp.NullableString("busy"))
+		oldFull.PresenceNote, _ = json.Marshal(testhttp.NullableString(note))
+		oldFull.PresenceAt, _ = json.Marshal(testhttp.NullableTime(&ts))
 		newFull := newSessionSubset{
 			ID:           4,
 			Deliverer:    httpx.OptPtr(&conn),

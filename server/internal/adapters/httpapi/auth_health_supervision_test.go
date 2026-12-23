@@ -21,6 +21,7 @@ import (
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/ports"
+	"odea/server/internal/testhttp"
 	"odea/server/internal/testpg"
 	"odea/server/internal/testui"
 )
@@ -80,7 +81,7 @@ func TestAuthHealthSupervisionParityPostgres(t *testing.T) {
 		Installed:          machineRepo,
 		InstallationTokens: machineRepo,
 	}, clk)
-	sessionSvc := newTestSessionService(txMgr, sessionRepo, ephemeral, clk, "0.2.0-test")
+	sessionSvc := testhttp.NewTestSessionService(txMgr, sessionRepo, ephemeral, clk, "0.2.0-test")
 
 	router := NewRouter(Dependencies{
 		Version:       "0.2.0-test",

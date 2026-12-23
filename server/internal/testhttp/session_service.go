@@ -1,4 +1,4 @@
-package httpapi_test
+package testhttp
 
 import (
 	"odea/server/internal/adapters/postgres"
@@ -6,9 +6,9 @@ import (
 	"odea/server/internal/ports"
 )
 
-// newTestSessionService wires the session service on the database adapter,
+// NewTestSessionService wires the session service on the database adapter,
 // the way the production wiring does.
-func newTestSessionService(tx ports.TxManager, repo *postgres.SessionRepo, presence ports.PresenceStore, clk ports.Clock, version string) *sessionapp.Service {
+func NewTestSessionService(tx ports.TxManager, repo *postgres.SessionRepo, presence ports.PresenceStore, clk ports.Clock, version string) *sessionapp.Service {
 	return sessionapp.NewService(tx, sessionapp.Stores{
 		Lifecycle:      repo,
 		Bindings:       repo,

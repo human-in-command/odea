@@ -13,7 +13,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"odea/server/internal/testmessaging"
 	"os"
 	"os/exec"
 	"strconv"
@@ -31,11 +30,11 @@ import (
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testmessaging"
 	"odea/server/internal/testpg"
 	"odea/server/internal/testui"
 )
-
-const samplePNGBase64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
 
 func startContentTestInfra(t *testing.T) (*pgxpool.Pool, *s3.ObjectStore) {
 	t.Helper()
@@ -199,9 +198,9 @@ func TestContentAndAccessIntegration(t *testing.T) {
 		RepoProposals:     machineRepo,
 		AdminDetails:      machineRepo,
 	})
-	sessionSvc := newTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test-v3")
+	sessionSvc := testhttp.NewTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test-v3")
 	messagingSvc := testmessaging.New(txMgr, messagingRepo, authRepo, nil, clk)
-	contentSvc := newTestContentService(txMgr, contentRepo, objStore, clk, secretRing)
+	contentSvc := testhttp.NewTestContentService(txMgr, contentRepo, objStore, clk, secretRing)
 	uiSvc := testui.New(uiRepo, clk, "test-v3")
 
 	router := httpapi.NewRouter(httpapi.Dependencies{
@@ -427,7 +426,7 @@ func TestContentAndAccessIntegration(t *testing.T) {
 
 	// 3. Attachments on real MinIO S3 (raw binary, multipart, base64 JSON)
 	t.Run("AttachmentsMinIO", func(t *testing.T) {
-		pngBytes, err := base64.StdEncoding.DecodeString(samplePNGBase64)
+		pngBytes, err := base64.StdEncoding.DecodeString(testhttp.SamplePNGBase64)
 		if err != nil {
 			t.Fatalf("decode sample png: %v", err)
 		}
@@ -464,7 +463,7 @@ func TestContentAndAccessIntegration(t *testing.T) {
 		respB64, _, rawB64 := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/attachments", threadAID), map[string]any{
 			"name":         "inline.png",
 			"content_type": "image/png",
-			"data_base64":  samplePNGBase64,
+			"data_base64":  testhttp.SamplePNGBase64,
 		}, aliceHdr)
 		if respB64.StatusCode != http.StatusCreated {
 			t.Fatalf("base64 upload status = %d, body = %s", respB64.StatusCode, string(rawB64))

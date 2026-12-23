@@ -6,56 +6,26 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
-	"image"
-	"image/color"
-	"image/png"
 	"io"
 	"log/slog"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"net/textproto"
+	"strings"
+	"testing"
+	"time"
+
 	contenthttp "odea/server/internal/adapters/httpapi/content"
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/adapters/postgres"
 	orchestrationapp "odea/server/internal/app/orchestration"
 	"odea/server/internal/domain"
+	"odea/server/internal/testhttp"
 	"odea/server/internal/testmessaging"
 	"odea/server/internal/testorchestration"
 	"odea/server/internal/testpg"
-	"strings"
-	"sync"
-	"testing"
-	"time"
 )
-
-type mutableTestClock struct {
-	mu  sync.Mutex
-	now time.Time
-}
-
-func (c *mutableTestClock) Now() time.Time {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.now
-}
-
-func (c *mutableTestClock) Advance(d time.Duration) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.now = c.now.Add(d)
-}
-
-func makeSamplePNGBytes(t *testing.T) []byte {
-	t.Helper()
-	img := image.NewRGBA(image.Rect(0, 0, 4, 4))
-	img.Set(0, 0, color.RGBA{R: 20, G: 120, B: 220, A: 255})
-	var buf bytes.Buffer
-	if err := png.Encode(&buf, img); err != nil {
-		t.Fatalf("encode png: %v", err)
-	}
-	return buf.Bytes()
-}
 
 func makeSampleWebPBytes() []byte {
 	webp := make([]byte, 30)
@@ -155,7 +125,7 @@ func TestPostCutoverNonRegIntegration(t *testing.T) {
 	ctx := context.Background()
 	pool := testpg.NewDatabase(t)
 
-	clk := &mutableTestClock{now: time.Date(2026, 12, 3, 10, 0, 0, 0, time.UTC)}
+	clk := &testhttp.MutableTestClock{Current: time.Date(2026, 12, 3, 10, 0, 0, 0, time.UTC)}
 	txMgr := postgres.NewTxManager(pool)
 	authRepo := postgres.NewAuthRepo(pool)
 	machRepo := postgres.NewMachineRepo(pool)
@@ -164,11 +134,11 @@ func TestPostCutoverNonRegIntegration(t *testing.T) {
 	contentRepo := postgres.NewContentRepo(pool)
 	orchRepo := postgres.NewOrchestrationRepo(pool)
 	ephemeral := postgres.NewEphemeralStore(pool, clk)
-	bus := &recordingEventBus{}
-	objects := newMemObjectStore()
+	bus := &testhttp.RecordingEventBus{}
+	objects := testhttp.NewMemObjectStore()
 
 	msgSvc := testmessaging.New(txMgr, msgRepo, authRepo, bus, clk)
-	contentSvc := newTestContentService(txMgr, contentRepo, objects, clk, domain.SecretKeyRing{})
+	contentSvc := testhttp.NewTestContentService(txMgr, contentRepo, objects, clk, domain.SecretKeyRing{})
 	orchSvc := testorchestration.New(txMgr, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
 
@@ -337,7 +307,7 @@ func TestPostCutoverNonRegIntegration(t *testing.T) {
 			wantMIME string
 			isImage  bool
 		}{
-			{filename: "diagram.png", data: makeSamplePNGBytes(t), wantMIME: "image/png", isImage: true},
+			{filename: "diagram.png", data: testhttp.MakeSamplePNGBytes(t), wantMIME: "image/png", isImage: true},
 			{filename: "preview.webp", data: makeSampleWebPBytes(), wantMIME: "image/webp", isImage: true},
 			{filename: "spec.pdf", data: makeSamplePDFBytes(), wantMIME: "application/pdf", isImage: false},
 		}

@@ -7,15 +7,17 @@ import (
 	"testing"
 
 	"odea/server/internal/domain"
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testserver"
 )
 
 func TestCommandUsageFromConnectorToAdmin(t *testing.T) {
-	h := setupW3Harness(t)
-	sid, code, _ := h.declareSession(t, "usage-worker")
+	h := testserver.SetupW3Harness(t)
+	sid, code, _ := h.DeclareSession(t, "usage-worker")
 
 	post := func(headers map[string]string, totals ...map[string]any) int {
 		t.Helper()
-		resp, _ := rtJSON(t, h.srv, http.MethodPost, "/api/v3/connector/usage", map[string]any{"totals": totals}, headers)
+		resp, _ := testhttp.RtJSON(t, h.Srv, http.MethodPost, "/api/v3/connector/usage", map[string]any{"totals": totals}, headers)
 		return resp.StatusCode
 	}
 	total := func(session int64, command, outcome, slug string, uses int) map[string]any {
@@ -26,7 +28,7 @@ func TestCommandUsageFromConnectorToAdmin(t *testing.T) {
 		t.Fatalf("anonymous report: %d", s)
 	}
 	for i := 0; i < 2; i++ { // two batches add up
-		if s := post(h.machHeaders,
+		if s := post(h.MachHeaders,
 			total(sid, "write", "ok", "", 3),
 			total(sid, "write", "error", "usage", 1),
 			total(sid, "write", "refused", "not_received", 4),
@@ -38,12 +40,12 @@ func TestCommandUsageFromConnectorToAdmin(t *testing.T) {
 	}
 
 	const path = "/api/v3/admin/telemetry/functional"
-	if resp, _ := rtJSON(t, h.srv, http.MethodGet, path, nil, h.sessionHeaders(code)); resp.StatusCode != http.StatusForbidden {
+	if resp, _ := testhttp.RtJSON(t, h.Srv, http.MethodGet, path, nil, h.SessionHeaders(code)); resp.StatusCode != http.StatusForbidden {
 		t.Fatalf("an agent must not read the usage: %d", resp.StatusCode)
 	}
 	read := func() domain.CommandUsageReport {
 		t.Helper()
-		resp, raw := rtJSON(t, h.srv, http.MethodGet, path, nil, h.opHeaders)
+		resp, raw := testhttp.RtJSON(t, h.Srv, http.MethodGet, path, nil, h.OpHeaders)
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("telemetry: %d %s", resp.StatusCode, raw)
 		}
@@ -70,7 +72,7 @@ func TestCommandUsageFromConnectorToAdmin(t *testing.T) {
 	}
 
 	// The window follows the clock: 10 days later, only the 30 days see them.
-	h.clk.now = h.clk.now.AddDate(0, 0, 10)
+	h.Clk.Current = h.Clk.Current.AddDate(0, 0, 10)
 	later := read()
 	if later.Window7d.Totals.Uses != 0 || later.Window30d.Totals.Uses != 18 {
 		t.Fatalf("windows %+v", later)

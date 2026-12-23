@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"odea/server/internal/testmessaging"
 	"testing"
 	"time"
 
@@ -17,15 +16,17 @@ import (
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/domain"
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testmessaging"
 	"odea/server/internal/testorchestration"
 	"odea/server/internal/testui"
 )
 
 func TestModelSelectionLevelsOverridesAndAuditPG17(t *testing.T) {
-	pool, bus := startConnectorTestPG(t)
+	pool, bus := testhttp.StartConnectorTestPG(t)
 	ctx := context.Background()
 
-	clk := &mutableClock{now: time.Date(2026, 12, 8, 2, 0, 0, 0, time.UTC)}
+	clk := &testhttp.MutableClock{Current: time.Date(2026, 12, 8, 2, 0, 0, 0, time.UTC)}
 	tx := postgres.NewTxManager(pool)
 	authRepo := postgres.NewAuthRepo(pool)
 	machRepo := postgres.NewMachineRepo(pool)
@@ -72,7 +73,7 @@ func TestModelSelectionLevelsOverridesAndAuditPG17(t *testing.T) {
 		RepoProposals:     machRepo,
 		AdminDetails:      machRepo,
 	})
-	sessSvc := newTestSessionService(tx, sessRepo, eph, clk, "test-levels")
+	sessSvc := testhttp.NewTestSessionService(tx, sessRepo, eph, clk, "test-levels")
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
@@ -102,7 +103,7 @@ func TestModelSelectionLevelsOverridesAndAuditPG17(t *testing.T) {
 	})
 
 	// 1. Setup owner user and enroll machine with claude-code + gemini.
-	setupResp, setupBody := rtJSON(t, srv, http.MethodPost, "/api/v3/ui/setup", map[string]any{
+	setupResp, setupBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/ui/setup", map[string]any{
 		"login":             "owner",
 		"email":             "owner@example.test",
 		"display_name":      "Owner",
@@ -133,7 +134,7 @@ func TestModelSelectionLevelsOverridesAndAuditPG17(t *testing.T) {
 	}
 
 	// Enroll machine and report installations + quotas.
-	enrResp, enrBody := rtJSON(t, srv, http.MethodPost, "/api/v3/enroll", map[string]any{
+	enrResp, enrBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/enroll", map[string]any{
 		"machine": "workstation-levels",
 		"account": "owner",
 		"kind":    "machine",
@@ -146,11 +147,11 @@ func TestModelSelectionLevelsOverridesAndAuditPG17(t *testing.T) {
 		DeviceCode string `json:"device_code"`
 	}
 	_ = json.Unmarshal(enrBody, &enrOut)
-	appResp, appBody := rtJSON(t, srv, http.MethodPost, "/api/v3/admin/enrollments/"+enrOut.UserCode+"/approve", map[string]any{}, opHeaders)
+	appResp, appBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/admin/enrollments/"+enrOut.UserCode+"/approve", map[string]any{}, opHeaders)
 	if appResp.StatusCode != http.StatusOK {
 		t.Fatalf("approve status=%d body=%s", appResp.StatusCode, string(appBody))
 	}
-	_, tokBody := rtJSON(t, srv, http.MethodPost, "/api/v3/enroll/token", map[string]any{
+	_, tokBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/enroll/token", map[string]any{
 		"device_code": enrOut.DeviceCode,
 	}, nil)
 	var tokOut struct {
@@ -159,7 +160,7 @@ func TestModelSelectionLevelsOverridesAndAuditPG17(t *testing.T) {
 	_ = json.Unmarshal(tokBody, &tokOut)
 	machHeaders := map[string]string{"X-Odea-Token": tokOut.Token}
 
-	instResp, instBody := rtJSON(t, srv, http.MethodPut, "/api/v3/connector/installations", map[string]any{
+	instResp, instBody := testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/connector/installations", map[string]any{
 		"installations": []map[string]any{
 			{
 				"tool":        "claude-code",
@@ -186,8 +187,8 @@ func TestModelSelectionLevelsOverridesAndAuditPG17(t *testing.T) {
 	}
 
 	u15, u40 := 15.0, 40.0
-	resetsAt := clk.now.Add(3 * time.Hour).UTC().Format(time.RFC3339)
-	qResp, qBody := rtJSON(t, srv, http.MethodPut, "/api/v3/connector/quotas", map[string]any{
+	resetsAt := clk.Current.Add(3 * time.Hour).UTC().Format(time.RFC3339)
+	qResp, qBody := testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/connector/quotas", map[string]any{
 		"quotas": []map[string]any{
 			{"provider": "anthropic", "account_key": "anthropic:levels-test", "scope": "", "window_name": "5h", "utilization": u15, "resets_at": resetsAt},
 			{"provider": "google", "account_key": "google:levels-test", "scope": "gemini", "window_name": "5h", "utilization": u40, "resets_at": resetsAt},
@@ -198,7 +199,7 @@ func TestModelSelectionLevelsOverridesAndAuditPG17(t *testing.T) {
 	}
 
 	// 2. GET /api/v3/ui/model-selection returns canonical slugs + candidates + tiers array.
-	msResp, msBody := rtJSON(t, srv, http.MethodGet, "/api/v3/ui/model-selection", nil, opHeaders)
+	msResp, msBody := testhttp.RtJSON(t, srv, http.MethodGet, "/api/v3/ui/model-selection", nil, opHeaders)
 	if msResp.StatusCode != http.StatusOK {
 		t.Fatalf("GET /ui/model-selection status=%d body=%s", msResp.StatusCode, string(msBody))
 	}
@@ -237,13 +238,13 @@ func TestModelSelectionLevelsOverridesAndAuditPG17(t *testing.T) {
 	}
 
 	// 3. PUT /api/v3/ui/model-selection/levels rejects an invalid level rank (422) and non-operator (403).
-	badResp, _ := rtJSON(t, srv, http.MethodPut, "/api/v3/ui/model-selection/levels", map[string]any{
+	badResp, _ := testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/ui/model-selection/levels", map[string]any{
 		"choices": []map[string]any{{"tool": "claude-code", "provider": "anthropic", "rank": 25, "model_id": "claude-haiku-5-5-high"}},
 	}, opHeaders)
 	if badResp.StatusCode != http.StatusUnprocessableEntity {
 		t.Fatalf("invalid rank status = %d, want 422", badResp.StatusCode)
 	}
-	forbResp, _ := rtJSON(t, srv, http.MethodPut, "/api/v3/ui/model-selection/levels", map[string]any{
+	forbResp, _ := testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/ui/model-selection/levels", map[string]any{
 		"choices": []map[string]any{{"tool": "claude-code", "provider": "anthropic", "rank": 20, "model_id": "claude-haiku-5-5-high"}},
 	}, machHeaders)
 	if forbResp.StatusCode != http.StatusForbidden {
@@ -251,7 +252,7 @@ func TestModelSelectionLevelsOverridesAndAuditPG17(t *testing.T) {
 	}
 
 	// 4. "No model" at standard for (claude-code, anthropic) -> the standard tier switches to gemini.
-	putResp, putBody := rtJSON(t, srv, http.MethodPut, "/api/v3/ui/model-selection/levels", map[string]any{
+	putResp, putBody := testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/ui/model-selection/levels", map[string]any{
 		"choices": []map[string]any{
 			{"tool": "claude-code", "provider": "anthropic", "rank": 20, "model_id": ""},
 		},
@@ -280,7 +281,7 @@ func TestModelSelectionLevelsOverridesAndAuditPG17(t *testing.T) {
 
 	// 5. Launch a session at --level standard -> must respect the choice (pick gemini)
 	// and record a row in arbitration_audit_log!
-	launchResp, launchBody := rtJSON(t, srv, http.MethodPost, "/api/v3/sessions/launch", map[string]any{
+	launchResp, launchBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions/launch", map[string]any{
 		"machine": "workstation-levels",
 		"level":   "standard",
 		"role":    "override-check",
@@ -306,7 +307,7 @@ func TestModelSelectionLevelsOverridesAndAuditPG17(t *testing.T) {
 	}
 
 	// 6. Restore the level (model_id: null) -> claude-haiku-5-5-high wins standard again.
-	resetResp, resetBody := rtJSON(t, srv, http.MethodPut, "/api/v3/ui/model-selection/levels", map[string]any{
+	resetResp, resetBody := testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/ui/model-selection/levels", map[string]any{
 		"choices": []map[string]any{
 			{"tool": "claude-code", "provider": "anthropic", "rank": 20, "model_id": nil},
 		},
@@ -325,10 +326,10 @@ func TestModelSelectionLevelsOverridesAndAuditPG17(t *testing.T) {
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO user_level_overrides (owner_user_id, tool, provider, model_id, rank, updated_at)
 		VALUES (1, 'gemini', 'google', 'gemini-4-hydrogen-medium', 0, $1)
-	`, clk.now); err != nil {
+	`, clk.Current); err != nil {
 		t.Fatalf("seed legacy rank-0 row: %v", err)
 	}
-	legacyResetResp, legacyResetBody := rtJSON(t, srv, http.MethodPut, "/api/v3/ui/model-selection/levels", map[string]any{
+	legacyResetResp, legacyResetBody := testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/ui/model-selection/levels", map[string]any{
 		"choices": []map[string]any{{"tool": "gemini", "provider": "google", "rank": 20, "model_id": nil}},
 	}, opHeaders)
 	if legacyResetResp.StatusCode != http.StatusOK {
@@ -344,7 +345,7 @@ func TestModelSelectionLevelsOverridesAndAuditPG17(t *testing.T) {
 
 	// 7. GET /api/v3/ui/model-selection/panel: operators only, the model really picked,
 	// the launches really started and the completed handoffs.
-	if resp, _ := rtJSON(t, srv, http.MethodGet, "/api/v3/ui/model-selection/panel", nil, machHeaders); resp.StatusCode != http.StatusForbidden {
+	if resp, _ := testhttp.RtJSON(t, srv, http.MethodGet, "/api/v3/ui/model-selection/panel", nil, machHeaders); resp.StatusCode != http.StatusForbidden {
 		t.Fatalf("machine token GET panel status = %d, want 403", resp.StatusCode)
 	}
 	var agentID, predID, succID, threadID int64
@@ -360,7 +361,7 @@ func TestModelSelectionLevelsOverridesAndAuditPG17(t *testing.T) {
 		if err := pool.QueryRow(ctx, `
 			INSERT INTO sessions (agent_id, code, adapter, wake_mode, role, model, reasoning, started_at, last_seen_at)
 			VALUES ($1, $2, 'claude', 'push', $3, 'claude-opus-5-5', $4, $5, $5) RETURNING id
-		`, agentID, code, role, effort, clk.now).Scan(&id); err != nil {
+		`, agentID, code, role, effort, clk.Current).Scan(&id); err != nil {
 			t.Fatalf("seed session %s: %v", code, err)
 		}
 		return id
@@ -384,7 +385,7 @@ func TestModelSelectionLevelsOverridesAndAuditPG17(t *testing.T) {
 		       parameters = parameters || '{"level_fallback": {"requested": "standard", "obtained": "expert"}}'
 		WHERE id = $2
 		RETURNING origin_thread_id
-	`, clk.now, launchActionID).Scan(&threadID); err != nil {
+	`, clk.Current, launchActionID).Scan(&threadID); err != nil {
 		t.Fatalf("complete launch: %v", err)
 	}
 	if _, err := pool.Exec(ctx, `
@@ -396,7 +397,7 @@ func TestModelSelectionLevelsOverridesAndAuditPG17(t *testing.T) {
 		INSERT INTO handoffs (session_id, agent_id, state, requester_kind, requester_handle, trigger_kind,
 		                      successor_session_id, handoff_note, requested_at, done_at)
 		VALUES ($1, $2, 'done', 'operator', 'operator@odea', 'auto', $3, 'sample note', $4, $4)
-	`, predID, agentID, succID, clk.now); err != nil {
+	`, predID, agentID, succID, clk.Current); err != nil {
 		t.Fatalf("seed handoff: %v", err)
 	}
 
@@ -432,7 +433,7 @@ func TestModelSelectionLevelsOverridesAndAuditPG17(t *testing.T) {
 			RequestedLevel string `json:"requested_level"`
 		} `json:"sessions"`
 	}
-	panelResp, panelBody := rtJSON(t, srv, http.MethodGet, "/api/v3/ui/model-selection/panel", nil, opHeaders)
+	panelResp, panelBody := testhttp.RtJSON(t, srv, http.MethodGet, "/api/v3/ui/model-selection/panel", nil, opHeaders)
 	if panelResp.StatusCode != http.StatusOK {
 		t.Fatalf("GET panel status=%d body=%s", panelResp.StatusCode, string(panelBody))
 	}
@@ -469,7 +470,7 @@ func TestModelSelectionLevelsOverridesAndAuditPG17(t *testing.T) {
 	// tier model (expert -> gemini-4-neon-high, never downgraded to standard),
 	// persists level in spawn action parameters, and refuses level + explicit model.
 	uiPath := fmt.Sprintf("/api/v3/ui/threads/%d/launch", threadID)
-	uiExpertResp, uiExpertBody := rtJSON(t, srv, http.MethodPost, uiPath, map[string]any{
+	uiExpertResp, uiExpertBody := testhttp.RtJSON(t, srv, http.MethodPost, uiPath, map[string]any{
 		"machine": "workstation-levels",
 		"tool":    "gemini",
 		"level":   "expert",
@@ -494,7 +495,7 @@ func TestModelSelectionLevelsOverridesAndAuditPG17(t *testing.T) {
 	if actLevel != "expert" || actModel != "gemini-4-neon-high" {
 		t.Fatalf("UI launch action params: level=%q model=%q, want expert / gemini-4-neon-high", actLevel, actModel)
 	}
-	uiConflictResp, uiConflictBody := rtJSON(t, srv, http.MethodPost, uiPath, map[string]any{
+	uiConflictResp, uiConflictBody := testhttp.RtJSON(t, srv, http.MethodPost, uiPath, map[string]any{
 		"machine": "workstation-levels",
 		"tool":    "gemini",
 		"level":   "expert",

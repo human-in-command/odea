@@ -6,6 +6,9 @@ import (
 	"net/http"
 	"testing"
 	"time"
+
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testserver"
 )
 
 // TestOverviewGuestVolumesIntegration checks that GET /api/v3/ui/overview gives a code
@@ -13,29 +16,29 @@ import (
 // (`messages`, `recent`, `threads`), so the Network view styles its line by activity
 // (agora#18); a silent guest keeps zero and no thread.
 func TestOverviewGuestVolumesIntegration(t *testing.T) {
-	h := setupW3Harness(t)
+	h := testserver.SetupW3Harness(t)
 	ctx := context.Background()
-	now := h.clk.Now()
+	now := h.Clk.Now()
 
 	exec := func(q string, args ...any) {
 		t.Helper()
-		if _, err := h.pool.Exec(ctx, q, args...); err != nil {
+		if _, err := h.Pool.Exec(ctx, q, args...); err != nil {
 			t.Fatalf("exec %q: %v", q, err)
 		}
 	}
 	newGuest := func(name string) int64 {
 		t.Helper()
 		var aid int64
-		if err := h.pool.QueryRow(ctx, `
+		if err := h.Pool.QueryRow(ctx, `
 			INSERT INTO agents (name, machine_id, agent_type, repo) VALUES ($1, $2, 'guest', 'gateway') RETURNING id`,
-			name, h.machineID).Scan(&aid); err != nil {
+			name, h.MachineID).Scan(&aid); err != nil {
 			t.Fatalf("insert guest agent %s: %v", name, err)
 		}
 		return aid
 	}
 
-	tBusy := h.openThread(t, "Guest busy thread", 0)
-	tQuiet := h.openThread(t, "Guest quiet thread", 0)
+	tBusy := h.OpenThread(t, "Guest busy thread", 0)
+	tQuiet := h.OpenThread(t, "Guest quiet thread", 0)
 	busy := newGuest("guest-busy")
 	quiet := newGuest("guest-quiet")
 	// The overview compares the expiry with the database's now(), not with the fake clock.
@@ -46,24 +49,24 @@ func TestOverviewGuestVolumesIntegration(t *testing.T) {
 		exec(`
 			INSERT INTO gateways (thread_id, agent_id, name, salt, code_hash, created_by, created_by_user_id, expires_at, activated_at)
 			VALUES ($1, $2, $3, 'salt', $4, 'test', $5, $6, $7)`,
-			g.thread, g.agent, g.name, "hash-"+g.name, h.ownerUserID, time.Now().Add(48*time.Hour), now.Add(-2*time.Hour))
+			g.thread, g.agent, g.name, "hash-"+g.name, h.OwnerUserID, time.Now().Add(48*time.Hour), now.Add(-2*time.Hour))
 	}
 	// the busy guest: 3 messages (kind 'message', as the gateway writes them) in the window,
 	// 1 of them in the last 10 minutes, plus one system line and one before the window
 	// (neither counts).
 	for _, at := range []time.Duration{-90 * time.Minute, -40 * time.Minute, -5 * time.Minute} {
 		exec(`INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, content, created_at)
-			VALUES ($1, $2, 'message', $3, 'guest note', $4)`, tBusy, h.ownerUserID, busy, now.Add(at))
+			VALUES ($1, $2, 'message', $3, 'guest note', $4)`, tBusy, h.OwnerUserID, busy, now.Add(at))
 	}
 	// a system line caused by the guest carries no author (messages CHECK: system <=> no
 	// author_agent): it must not count either.
 	exec(`INSERT INTO messages (thread_id, owner_user_id, kind, caused_by_agent, content, created_at)
-		VALUES ($1, $2, 'system', $3, 'system line', $4)`, tBusy, h.ownerUserID, busy, now.Add(-20*time.Minute))
+		VALUES ($1, $2, 'system', $3, 'system line', $4)`, tBusy, h.OwnerUserID, busy, now.Add(-20*time.Minute))
 	exec(`INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, content, created_at)
-		VALUES ($1, $2, 'message', $3, 'old note', $4)`, tBusy, h.ownerUserID, busy, now.Add(-5*time.Hour))
+		VALUES ($1, $2, 'message', $3, 'old note', $4)`, tBusy, h.OwnerUserID, busy, now.Add(-5*time.Hour))
 
-	resp, raw := rtJSON(t, h.srv, http.MethodGet, "/api/v3/ui/overview?window_h=3", nil, h.opHeaders)
-	mustStatus(t, resp, raw, http.StatusOK)
+	resp, raw := testhttp.RtJSON(t, h.Srv, http.MethodGet, "/api/v3/ui/overview?window_h=3", nil, h.OpHeaders)
+	testhttp.MustStatus(t, resp, raw, http.StatusOK)
 	var ov struct {
 		Window struct {
 			Guests []struct {

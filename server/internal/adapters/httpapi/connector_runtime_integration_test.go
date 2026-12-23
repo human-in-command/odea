@@ -3,19 +3,16 @@ package httpapi_test
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"odea/server/internal/testmessaging"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
 	"go.uber.org/goleak"
 
 	"odea/server/internal/adapters/httpapi"
@@ -25,71 +22,10 @@ import (
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testmessaging"
 	"odea/server/internal/testorchestration"
-	"odea/server/internal/testpg"
 )
-
-func startConnectorTestPG(t *testing.T) (*pgxpool.Pool, *postgres.EventBus) {
-	t.Helper()
-	pool := testpg.NewDatabase(t)
-	bus := postgres.NewEventBus(pool)
-	t.Cleanup(func() { _ = bus.Close() })
-	return pool, bus
-}
-
-type testClient struct {
-	t       *testing.T
-	baseURL string
-	http    *http.Client
-}
-
-func (c *testClient) doJSON(method, path string, headers map[string]string, body any) (int, map[string]any) {
-	c.t.Helper()
-	var reader io.Reader
-	if body != nil {
-		raw, err := json.Marshal(body)
-		if err != nil {
-			c.t.Fatalf("marshal request body: %v", err)
-		}
-		reader = bytes.NewReader(raw)
-	}
-	req, err := http.NewRequest(method, c.baseURL+path, reader)
-	if err != nil {
-		c.t.Fatalf("new request %s %s: %v", method, path, err)
-	}
-	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
-	}
-	for k, v := range headers {
-		req.Header.Set(k, v)
-	}
-	resp, err := c.http.Do(req)
-	if err != nil {
-		c.t.Fatalf("do %s %s: %v", method, path, err)
-	}
-	defer resp.Body.Close()
-	rawResp, err := io.ReadAll(resp.Body)
-	if err != nil {
-		c.t.Fatalf("read response %s %s: %v", method, path, err)
-	}
-	var out map[string]any
-	if len(bytes.TrimSpace(rawResp)) > 0 {
-		if err := json.Unmarshal(rawResp, &out); err != nil {
-			c.t.Fatalf("unmarshal %s %s (%d): %v\nbody=%s", method, path, resp.StatusCode, err, string(rawResp))
-		}
-	}
-	return resp.StatusCode, out
-}
-
-func (c *testClient) mustJSON(method, path string, headers map[string]string, body any, wantStatus int) map[string]any {
-	c.t.Helper()
-	code, out := c.doJSON(method, path, headers, body)
-	if code != wantStatus {
-		b, _ := json.Marshal(out)
-		c.t.Fatalf("%s %s: status=%d want=%d body=%s", method, path, code, wantStatus, string(b))
-	}
-	return out
-}
 
 func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 	t.Cleanup(func() {
@@ -100,7 +36,7 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 		)
 	})
 
-	pool, bus := startConnectorTestPG(t)
+	pool, bus := testhttp.StartConnectorTestPG(t)
 
 	clk := ports.RealClock{}
 	tx := postgres.NewTxManager(pool)
@@ -148,7 +84,7 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 		RepoProposals:     machRepo,
 		AdminDetails:      machRepo,
 	})
-	sessSvc := newTestSessionService(tx, sessRepo, eph, clk, "test-runtime")
+	sessSvc := testhttp.NewTestSessionService(tx, sessRepo, eph, clk, "test-runtime")
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
@@ -174,10 +110,10 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 		srv.Close()
 	})
 
-	client := &testClient{
-		t:       t,
-		baseURL: srv.URL,
-		http:    &http.Client{Timeout: 15 * time.Second},
+	client := &testhttp.TestClient{
+		T:       t,
+		BaseURL: srv.URL,
+		HTTP:    &http.Client{Timeout: 15 * time.Second},
 	}
 
 	// 1. Setup operator account and enroll a machine connector.
@@ -190,7 +126,7 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 	}`)))
 	setupReq.Header.Set("Content-Type", "application/json")
 	setupReq.Header.Set("X-Odea-Interface", "1")
-	setupResp, err := client.http.Do(setupReq)
+	setupResp, err := client.HTTP.Do(setupReq)
 	if err != nil {
 		t.Fatalf("setup request: %v", err)
 	}
@@ -208,7 +144,7 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 		t.Fatal("missing __Host-odea_interface cookie")
 	}
 
-	enr := client.mustJSON(http.MethodPost, "/api/v3/enroll", nil, map[string]any{
+	enr := client.MustJSON(http.MethodPost, "/api/v3/enroll", nil, map[string]any{
 		"machine": "workstation",
 		"account": "owner",
 		"kind":    "machine",
@@ -220,8 +156,8 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 		"Cookie":           opCookie,
 		"X-Odea-Interface": "1",
 	}
-	client.mustJSON(http.MethodPost, "/api/v3/admin/enrollments/"+userCode+"/approve", opHeaders, map[string]any{}, http.StatusOK)
-	tokResp := client.mustJSON(http.MethodPost, "/api/v3/enroll/token", nil, map[string]any{
+	client.MustJSON(http.MethodPost, "/api/v3/admin/enrollments/"+userCode+"/approve", opHeaders, map[string]any{}, http.StatusOK)
+	tokResp := client.MustJSON(http.MethodPost, "/api/v3/enroll/token", nil, map[string]any{
 		"device_code": deviceCode,
 	}, http.StatusOK)
 	machToken := tokResp["token"].(string)
@@ -237,7 +173,7 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 	}
 
 	// 2. Declare two sessions (sender & receiver).
-	s1Resp := client.mustJSON(http.MethodPost, "/api/v3/sessions", machHeaders, map[string]any{
+	s1Resp := client.MustJSON(http.MethodPost, "/api/v3/sessions", machHeaders, map[string]any{
 		"agent_type": "gemini",
 		"adapter":    "gemini",
 		"name":       "sender",
@@ -252,7 +188,7 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 		"X-Odea-Session": strconv.FormatInt(s1ID, 10),
 	}
 
-	s2Resp := client.mustJSON(http.MethodPost, "/api/v3/sessions", machHeaders, map[string]any{
+	s2Resp := client.MustJSON(http.MethodPost, "/api/v3/sessions", machHeaders, map[string]any{
 		"agent_type": "claude-code",
 		"adapter":    "claude-code",
 		"name":       "receiver",
@@ -268,7 +204,7 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 	}
 
 	// Create a thread with both sessions.
-	thResp := client.mustJSON(http.MethodPost, "/api/v3/threads", s1Headers, map[string]any{
+	thResp := client.MustJSON(http.MethodPost, "/api/v3/threads", s1Headers, map[string]any{
 		"subject":      "Connector delivery E2E",
 		"participants": []string{"receiver@workstation"},
 	}, http.StatusCreated)
@@ -277,7 +213,7 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 	// 3. Claim delivery for s2, test long-poll wakeup on new message, then ack and verify no redelivery!
 	t.Run("E2E_Wait_Wakeup_And_Ack", func(t *testing.T) {
 		// Polling before claiming rejects with not_claimed.
-		pre := client.mustJSON(http.MethodPost, "/api/v3/connector/wait", machHeaders, map[string]any{
+		pre := client.MustJSON(http.MethodPost, "/api/v3/connector/wait", machHeaders, map[string]any{
 			"wait": 0,
 			"sessions": []map[string]any{
 				{"session_id": s2ID, "listening": true, "state": "alive_idle"},
@@ -289,7 +225,7 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 		}
 
 		// Claim delivery.
-		claim := client.mustJSON(http.MethodPost, fmt.Sprintf("/api/v3/connector/sessions/%d/delivery", s2ID), machHeaders, map[string]any{
+		claim := client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/connector/sessions/%d/delivery", s2ID), machHeaders, map[string]any{
 			"deliverer": "connector",
 		}, http.StatusOK)
 		if claim["deliverer"] != "connector" {
@@ -297,7 +233,7 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 		}
 
 		// Drain and ack initial thread-open / invitation items so the next wait blocks until a new message arrives.
-		initPoll := client.mustJSON(http.MethodPost, "/api/v3/connector/wait", machHeaders, map[string]any{
+		initPoll := client.MustJSON(http.MethodPost, "/api/v3/connector/wait", machHeaders, map[string]any{
 			"wait": 0,
 			"sessions": []map[string]any{
 				{"session_id": s2ID, "listening": true, "state": "alive_idle"},
@@ -307,7 +243,7 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 			initItems := initPages[0].(map[string]any)["items"].([]any)
 			if len(initItems) > 0 {
 				lastCur := initItems[len(initItems)-1].(map[string]any)["cursor"].(string)
-				client.mustJSON(http.MethodPost, "/api/v3/connector/acks", machHeaders, map[string]any{
+				client.MustJSON(http.MethodPost, "/api/v3/connector/acks", machHeaders, map[string]any{
 					"acks": []map[string]any{{"session_id": s2ID, "up_to": lastCur}},
 				}, http.StatusOK)
 			}
@@ -322,7 +258,7 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 		waitCh := make(chan waitRes, 1)
 		go func() {
 			start := time.Now()
-			st, b := client.doJSON(http.MethodPost, "/api/v3/connector/wait", machHeaders, map[string]any{
+			st, b := client.DoJSON(http.MethodPost, "/api/v3/connector/wait", machHeaders, map[string]any{
 				"wait": 8,
 				"sessions": []map[string]any{
 					{"session_id": s2ID, "listening": true, "state": "alive_idle"},
@@ -333,7 +269,7 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 
 		// Give the long-poll a brief moment to subscribe on EventBus, then post a message from s1.
 		time.Sleep(150 * time.Millisecond)
-		posted := client.mustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), s1Headers, map[string]any{
+		posted := client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), s1Headers, map[string]any{
 			"content": "Hello receiver via real PG EventBus!",
 		}, http.StatusCreated)
 		postedMsgID := int64(posted["message"].(map[string]any)["id"].(float64))
@@ -370,7 +306,7 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 		}
 
 		// Ack the cursor.
-		ackResp := client.mustJSON(http.MethodPost, "/api/v3/connector/acks", machHeaders, map[string]any{
+		ackResp := client.MustJSON(http.MethodPost, "/api/v3/connector/acks", machHeaders, map[string]any{
 			"acks": []map[string]any{
 				{"session_id": s2ID, "up_to": deliveredCursor},
 			},
@@ -381,7 +317,7 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 		}
 
 		// Poll again with wait=0: message must NOT be redelivered!
-		afterAck := client.mustJSON(http.MethodPost, "/api/v3/connector/wait", machHeaders, map[string]any{
+		afterAck := client.MustJSON(http.MethodPost, "/api/v3/connector/wait", machHeaders, map[string]any{
 			"wait": 0,
 			"sessions": []map[string]any{
 				{"session_id": s2ID, "listening": true, "state": "alive_idle"},
@@ -392,7 +328,7 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 		}
 
 		// Test pending / delivered turn wait.
-		pend := client.mustJSON(http.MethodPost, fmt.Sprintf("/api/v3/connector/sessions/%d/pending", s2ID), machHeaders, map[string]any{
+		pend := client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/connector/sessions/%d/pending", s2ID), machHeaders, map[string]any{
 			"message_ids": []int64{postedMsgID},
 			"since":       time.Now().UTC().Format(time.RFC3339),
 		}, http.StatusOK)
@@ -400,13 +336,13 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 		if lineID <= 0 {
 			t.Fatalf("expected positive line_id, got %v", pend)
 		}
-		deliv := client.mustJSON(http.MethodPost, fmt.Sprintf("/api/v3/connector/sessions/%d/pending/%d/delivered", s2ID, lineID), machHeaders, map[string]any{}, http.StatusOK)
+		deliv := client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/connector/sessions/%d/pending/%d/delivered", s2ID, lineID), machHeaders, map[string]any{}, http.StatusOK)
 		if deliv["ok"] != true || deliv["placed"] != true {
 			t.Fatalf("unexpected pending delivered response: %v", deliv)
 		}
 
 		// Test served welcome persistence.
-		wel := client.mustJSON(http.MethodPut, fmt.Sprintf("/api/v3/connector/sessions/%d/welcome", s2ID), machHeaders, map[string]any{
+		wel := client.MustJSON(http.MethodPut, fmt.Sprintf("/api/v3/connector/sessions/%d/welcome", s2ID), machHeaders, map[string]any{
 			"tool":           "claude-code",
 			"source":         "startup",
 			"body":           "Welcome to Odea",
@@ -431,7 +367,7 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 		`, userID, s2ID); err != nil {
 			t.Fatalf("link session to tracked repository: %v", err)
 		}
-		ec1 := client.mustJSON(http.MethodPost, fmt.Sprintf("/api/v3/sessions/%d/repository-end-check", s2ID), machHeaders, map[string]any{
+		ec1 := client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/sessions/%d/repository-end-check", s2ID), machHeaders, map[string]any{
 			"merged_on_main": true,
 			"main_branch":    "main",
 			"commits_count":  2,
@@ -440,7 +376,7 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 		if ec1["ask"] != true || ec1["question"] == nil {
 			t.Fatalf("expected ask=true on first end-check, got %v", ec1)
 		}
-		ec2 := client.mustJSON(http.MethodPost, fmt.Sprintf("/api/v3/sessions/%d/repository-end-check", s2ID), machHeaders, map[string]any{
+		ec2 := client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/sessions/%d/repository-end-check", s2ID), machHeaders, map[string]any{
 			"merged_on_main": true,
 			"main_branch":    "main",
 			"commits_count":  2,
@@ -451,7 +387,7 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 		}
 
 		// Release delivery.
-		relCode, _ := client.doJSON(http.MethodDelete, fmt.Sprintf("/api/v3/connector/sessions/%d/delivery", s2ID), machHeaders, nil)
+		relCode, _ := client.DoJSON(http.MethodDelete, fmt.Sprintf("/api/v3/connector/sessions/%d/delivery", s2ID), machHeaders, nil)
 		if relCode != http.StatusNoContent {
 			t.Fatalf("release delivery status = %d, want 204", relCode)
 		}
@@ -459,18 +395,18 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 
 	// 4. Config, folders, choices, metrics + auto-successor, activity, tool-accounts, tool-connections.
 	t.Run("Config_Metrics_Accounts_Connections", func(t *testing.T) {
-		client.mustJSON(http.MethodPut, "/api/v3/connector/choices", machHeaders, map[string]any{
+		client.MustJSON(http.MethodPut, "/api/v3/connector/choices", machHeaders, map[string]any{
 			"tools":        map[string]string{"gemini": "confirmed", "claude-code": "confirmed"},
 			"roots":        map[string]string{"/workspace": "confirmed"},
 			"repositories": map[string]string{"/workspace/agora": "confirmed"},
 		}, http.StatusOK)
 
-		cfg := client.mustJSON(http.MethodGet, "/api/v3/connector/config", machHeaders, nil, http.StatusOK)
+		cfg := client.MustJSON(http.MethodGet, "/api/v3/connector/config", machHeaders, nil, http.StatusOK)
 		toolsMap := cfg["tools"].(map[string]any)
 		if toolsMap["gemini"] != "confirmed" {
 			t.Fatalf("expected gemini confirmed in config, got %v", cfg)
 		}
-		folders := client.mustJSON(http.MethodGet, "/api/v3/connector/folders", machHeaders, nil, http.StatusOK)
+		folders := client.MustJSON(http.MethodGet, "/api/v3/connector/folders", machHeaders, nil, http.StatusOK)
 		if len(folders["folders"].([]any)) == 0 {
 			t.Fatalf("expected non-empty machine folders, got %v", folders)
 		}
@@ -491,7 +427,7 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 		`, s1ID, machineID); err != nil {
 			t.Fatalf("seed spawn action for s1ID: %v", err)
 		}
-		met := client.mustJSON(http.MethodPut, "/api/v3/connector/sessions/metrics", machHeaders, map[string]any{
+		met := client.MustJSON(http.MethodPut, "/api/v3/connector/sessions/metrics", machHeaders, map[string]any{
 			"sessions": []map[string]any{
 				{
 					"session_id": s1ID,
@@ -513,7 +449,7 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 		}
 
 		// Push activity.
-		act := client.mustJSON(http.MethodPut, "/api/v3/connector/activity", machHeaders, map[string]any{
+		act := client.MustJSON(http.MethodPut, "/api/v3/connector/activity", machHeaders, map[string]any{
 			"sessions": []map[string]any{
 				{
 					"session_id": s1ID,
@@ -527,7 +463,7 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 		}
 
 		// Push tool accounts with quotas.
-		ta := client.mustJSON(http.MethodPut, "/api/v3/connector/tool-accounts", machHeaders, map[string]any{
+		ta := client.MustJSON(http.MethodPut, "/api/v3/connector/tool-accounts", machHeaders, map[string]any{
 			"tool_accounts": []map[string]any{
 				{
 					"provider":    "google",
@@ -547,7 +483,7 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 		}
 
 		// Push tool connections.
-		tc := client.mustJSON(http.MethodPut, "/api/v3/connector/tool-connections", machHeaders, map[string]any{
+		tc := client.MustJSON(http.MethodPut, "/api/v3/connector/tool-connections", machHeaders, map[string]any{
 			"tool_connections": []map[string]any{
 				{"tool": "gemini", "state": "connected", "reconnect": true},
 			},
@@ -560,7 +496,7 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 	// 5. Permissions long-poll & Reconnect long-poll.
 	t.Run("Permissions_And_Reconnect_LongPoll", func(t *testing.T) {
 		permID := "perm-test-1"
-		client.mustJSON(http.MethodPut, "/api/v3/connector/permissions", machHeaders, map[string]any{
+		client.MustJSON(http.MethodPut, "/api/v3/connector/permissions", machHeaders, map[string]any{
 			"session_id":   s1ID,
 			"request_id":   permID,
 			"type":         "tool",
@@ -577,11 +513,11 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 		}
 		ansCh := make(chan pollRes, 1)
 		go func() {
-			code, body := client.doJSON(http.MethodGet, "/api/v3/connector/permissions/"+permID+"/answer?wait=8", machHeaders, nil)
+			code, body := client.DoJSON(http.MethodGet, "/api/v3/connector/permissions/"+permID+"/answer?wait=8", machHeaders, nil)
 			ansCh <- pollRes{code: code, body: body}
 		}()
 		time.Sleep(150 * time.Millisecond)
-		client.mustJSON(http.MethodPost, "/api/v3/ui/permissions/"+permID+"/answer", opHeaders, map[string]any{
+		client.MustJSON(http.MethodPost, "/api/v3/ui/permissions/"+permID+"/answer", opHeaders, map[string]any{
 			"decision":     "allow",
 			"reason":       "approved in test",
 			"input_sha256": "abc123",
@@ -597,7 +533,7 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 		}
 
 		// Also test DELETE permission.
-		delCode, _ := client.doJSON(http.MethodDelete, "/api/v3/connector/permissions/"+permID+"?reason=expired", machHeaders, nil)
+		delCode, _ := client.DoJSON(http.MethodDelete, "/api/v3/connector/permissions/"+permID+"?reason=expired", machHeaders, nil)
 		if delCode != http.StatusNoContent {
 			t.Fatalf("delete permission status = %d, want 204", delCode)
 		}
@@ -605,11 +541,11 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 		// Reconnect long-poll.
 		rcCh := make(chan pollRes, 1)
 		go func() {
-			code, body := client.doJSON(http.MethodGet, "/api/v3/connector/reconnect?wait=8", machHeaders, nil)
+			code, body := client.DoJSON(http.MethodGet, "/api/v3/connector/reconnect?wait=8", machHeaders, nil)
 			rcCh <- pollRes{code: code, body: body}
 		}()
 		time.Sleep(150 * time.Millisecond)
-		started := client.mustJSON(http.MethodPost, "/api/v3/ui/reconnect", opHeaders, map[string]any{
+		started := client.MustJSON(http.MethodPost, "/api/v3/ui/reconnect", opHeaders, map[string]any{
 			"machine_id": machineID,
 			"tool":       "claude-code",
 		}, http.StatusCreated)
@@ -624,12 +560,12 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 		if flow["id"] != flowID || flow["step"] != "request" {
 			t.Fatalf("unexpected reconnect poll result: %v", rc)
 		}
-		client.mustJSON(http.MethodPost, "/api/v3/connector/reconnect/"+flowID, machHeaders, map[string]any{
+		client.MustJSON(http.MethodPost, "/api/v3/connector/reconnect/"+flowID, machHeaders, map[string]any{
 			"step":          "link",
 			"url":           "https://claude.ai/oauth/authorize",
 			"awaiting_code": false,
 		}, http.StatusOK)
-		doneFlow := client.mustJSON(http.MethodPost, "/api/v3/connector/reconnect/"+flowID, machHeaders, map[string]any{
+		doneFlow := client.MustJSON(http.MethodPost, "/api/v3/connector/reconnect/"+flowID, machHeaders, map[string]any{
 			"step":    "done",
 			"message": "reconnected",
 		}, http.StatusOK)
@@ -641,7 +577,7 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 	// 6. Critical agent CLI routes: role, effort, handoff-note, breadcrumbs, leave, remove, withdraw, take/release, action terminate.
 	t.Run("CLI_Routes", func(t *testing.T) {
 		// PATCH session (role).
-		patched := client.mustJSON(http.MethodPatch, fmt.Sprintf("/api/v3/sessions/%d", s1ID), s1Headers, map[string]any{
+		patched := client.MustJSON(http.MethodPatch, fmt.Sprintf("/api/v3/sessions/%d", s1ID), s1Headers, map[string]any{
 			"role": "Lead Builder",
 		}, http.StatusOK)
 		if patched["role"] != "Lead Builder" {
@@ -649,7 +585,7 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 		}
 
 		// POST session effort.
-		eff := client.mustJSON(http.MethodPost, fmt.Sprintf("/api/v3/sessions/%d/effort", s1ID), s1Headers, map[string]any{
+		eff := client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/sessions/%d/effort", s1ID), s1Headers, map[string]any{
 			"reasoning": "high",
 		}, http.StatusOK)
 		if eff["reasoning"] != "high" || int64(eff["action_id"].(float64)) <= 0 {
@@ -665,17 +601,17 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 		}
 		before := reasoningOf()
 		report := func(act map[string]any, state string) {
-			client.mustJSON(http.MethodPost, fmt.Sprintf("/api/v3/connector/actions/%d/result", int64(act["action_id"].(float64))), machHeaders,
+			client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/connector/actions/%d/result", int64(act["action_id"].(float64))), machHeaders,
 				map[string]any{"state": state}, http.StatusOK)
 		}
-		refused := client.mustJSON(http.MethodPost, fmt.Sprintf("/api/v3/sessions/%d/effort", s1ID), s1Headers, map[string]any{
+		refused := client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/sessions/%d/effort", s1ID), s1Headers, map[string]any{
 			"reasoning": "refused-level",
 		}, http.StatusOK)
 		report(refused, "rejected")
 		if got := reasoningOf(); got != before {
 			t.Fatalf("a refused effort must leave %q, got %q", before, got)
 		}
-		confirmed := client.mustJSON(http.MethodPost, fmt.Sprintf("/api/v3/sessions/%d/effort", s1ID), s1Headers, map[string]any{
+		confirmed := client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/sessions/%d/effort", s1ID), s1Headers, map[string]any{
 			"reasoning": "confirmed-level",
 		}, http.StatusOK)
 		if got := reasoningOf(); got != before {
@@ -687,7 +623,7 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 		}
 
 		// POST handoff-note (uses the auto-handoff triggered on s1 above!).
-		hn := client.mustJSON(http.MethodPost, fmt.Sprintf("/api/v3/sessions/%d/handoff-note", s1ID), s1Headers, map[string]any{
+		hn := client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/sessions/%d/handoff-note", s1ID), s1Headers, map[string]any{
 			"note": "Here is the complete handoff context for my successor.",
 		}, http.StatusOK)
 		if hn["handoff"].(map[string]any)["state"] != "launch" {
@@ -695,7 +631,7 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 		}
 
 		// POST breadcrumbs.
-		bc := client.mustJSON(http.MethodPost, "/api/v3/breadcrumbs", s1Headers, map[string]any{
+		bc := client.MustJSON(http.MethodPost, "/api/v3/breadcrumbs", s1Headers, map[string]any{
 			"to":        "receiver@workstation#" + s2Code,
 			"thread_id": threadID,
 			"line":      "Please check the latest update.",
@@ -705,12 +641,12 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 		}
 
 		// POST request + withdraw.
-		reqMsg := client.mustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/requests", threadID), s1Headers, map[string]any{
+		reqMsg := client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/requests", threadID), s1Headers, map[string]any{
 			"content":    "Please review this PR",
 			"recipients": []string{"receiver@workstation"},
 		}, http.StatusCreated)
 		reqMsgID := int64(reqMsg["message"].(map[string]any)["id"].(float64))
-		wd := client.mustJSON(http.MethodPost, fmt.Sprintf("/api/v3/requests/%d/withdraw", reqMsgID), s1Headers, map[string]any{
+		wd := client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/requests/%d/withdraw", reqMsgID), s1Headers, map[string]any{
 			"reason": "No longer needed",
 		}, http.StatusOK)
 		if int64(wd["request_id"].(float64)) != reqMsgID {
@@ -719,7 +655,7 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 
 		// Announcement take & release. A withdrawn request can no longer be
 		// taken, so the announcement is a fresh, open request.
-		annMsg := client.mustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/requests", threadID), s1Headers, map[string]any{
+		annMsg := client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/requests", threadID), s1Headers, map[string]any{
 			"content":    "Who can review this too?",
 			"recipients": []string{"receiver@workstation"},
 		}, http.StatusCreated)
@@ -727,32 +663,32 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 		if _, err := pool.Exec(context.Background(), `INSERT INTO announcements (message_id, team_id) VALUES ($1, $2)`, annMsgID, teamID); err != nil {
 			t.Fatalf("insert announcement: %v", err)
 		}
-		taken := client.mustJSON(http.MethodPost, fmt.Sprintf("/api/v3/requests/%d/take", annMsgID), s2Headers, map[string]any{}, http.StatusOK)
+		taken := client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/requests/%d/take", annMsgID), s2Headers, map[string]any{}, http.StatusOK)
 		if taken["announcement"].(map[string]any)["state"] != "taken" {
 			t.Fatalf("unexpected take response: %v", taken)
 		}
 		// Second take must conflict (409).
-		dupCode, _ := client.doJSON(http.MethodPost, fmt.Sprintf("/api/v3/requests/%d/take", annMsgID), s1Headers, map[string]any{})
+		dupCode, _ := client.DoJSON(http.MethodPost, fmt.Sprintf("/api/v3/requests/%d/take", annMsgID), s1Headers, map[string]any{})
 		if dupCode != http.StatusConflict {
 			t.Fatalf("expected 409 on duplicate take, got %d", dupCode)
 		}
-		rel := client.mustJSON(http.MethodPost, fmt.Sprintf("/api/v3/requests/%d/release", annMsgID), s2Headers, map[string]any{}, http.StatusOK)
+		rel := client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/requests/%d/release", annMsgID), s2Headers, map[string]any{}, http.StatusOK)
 		if rel["announcement"].(map[string]any)["state"] != "open" {
 			t.Fatalf("unexpected release response: %v", rel)
 		}
 
 		// Leave thread (s2 leaves), then invite s2 back and remove via participants/removal.
-		leave := client.mustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/leave", threadID), s2Headers, map[string]any{
+		leave := client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/leave", threadID), s2Headers, map[string]any{
 			"reason": "Done with my part",
 		}, http.StatusOK)
 		if leave["removed"] != "receiver@workstation" {
 			t.Fatalf("unexpected leave response: %v", leave)
 		}
-		client.mustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/participants", threadID), s1Headers, map[string]any{
+		client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/participants", threadID), s1Headers, map[string]any{
 			"reason": "why this test brings the participant in",
 			"agent":  "receiver@workstation",
 		}, http.StatusCreated)
-		rem := client.mustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/participants/removal", threadID), s1Headers, map[string]any{
+		rem := client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/participants/removal", threadID), s1Headers, map[string]any{
 			"agent": "receiver@workstation",
 		}, http.StatusOK)
 		if rem["removed"] != "receiver@workstation" {
@@ -760,14 +696,14 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 		}
 
 		// Launch action + POST /api/v3/actions/{action_id}/terminate.
-		launchResp := client.mustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/sessions", threadID), s1Headers, map[string]any{
+		launchResp := client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/sessions", threadID), s1Headers, map[string]any{
 			"machine": "workstation",
 			"tool":    "gemini",
 			"because": "test",
 			"role":    "helper",
 		}, http.StatusCreated)
 		launchActionID := int64(launchResp["action"].(map[string]any)["id"].(float64))
-		termResp := client.mustJSON(http.MethodPost, fmt.Sprintf("/api/v3/actions/%d/terminate", launchActionID), s1Headers, map[string]any{
+		termResp := client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/actions/%d/terminate", launchActionID), s1Headers, map[string]any{
 			"reason": "no longer needed",
 		}, http.StatusAccepted)
 		if int64(termResp["launch"].(float64)) != launchActionID {
@@ -775,7 +711,7 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 		}
 
 		// DELETE /api/v3/sessions/{id} closes session cleanly with session_left.
-		delSess := client.mustJSON(http.MethodDelete, fmt.Sprintf("/api/v3/sessions/%d", s2ID), s2Headers, map[string]any{
+		delSess := client.MustJSON(http.MethodDelete, fmt.Sprintf("/api/v3/sessions/%d", s2ID), s2Headers, map[string]any{
 			"reason": "detached",
 		}, http.StatusOK)
 		if delSess["end_reason"] != "session_left" || delSess["ended_at"] == nil {
@@ -789,7 +725,7 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 		ctx := context.Background()
 		// 7a. Agent session requesting rank-50 max model claude-fable-5-2 is refused
 		// with 409 human_approval_required without a cited approval; human operator is allowed.
-		fableCode, fableBody := client.doJSON(http.MethodPost, "/api/v3/sessions/launch", s1Headers, map[string]any{
+		fableCode, fableBody := client.DoJSON(http.MethodPost, "/api/v3/sessions/launch", s1Headers, map[string]any{
 			"machine": "workstation",
 			"tool":    "claude-code",
 			"model":   "claude-fable-5-2",
@@ -800,7 +736,7 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 		if fableCode != http.StatusConflict || fableBody["error"] != "human_approval_required" {
 			t.Fatalf("expected 409 human_approval_required for agent requesting claude-fable-5-2, got %d (%v)", fableCode, fableBody)
 		}
-		opFableCode, opFableBody := client.doJSON(http.MethodPost, "/api/v3/sessions/launch", opHeaders, map[string]any{
+		opFableCode, opFableBody := client.DoJSON(http.MethodPost, "/api/v3/sessions/launch", opHeaders, map[string]any{
 			"machine": "workstation",
 			"tool":    "claude-code",
 			"model":   "claude-fable-5-2",
@@ -812,7 +748,7 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 		}
 
 		// 7b. Connector action result accepts wire fields status/detail/data (and maps unsupported -> rejected).
-		launchRes := client.mustJSON(http.MethodPost, "/api/v3/sessions/launch", opHeaders, map[string]any{
+		launchRes := client.MustJSON(http.MethodPost, "/api/v3/sessions/launch", opHeaders, map[string]any{
 			"machine": "workstation",
 			"tool":    "claude-code",
 			"repo":    "agora",
@@ -829,7 +765,7 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 			t.Fatalf("expected connector launch params (repository/folder/instruction), got %v", params)
 		}
 
-		resWire := client.mustJSON(http.MethodPost, fmt.Sprintf("/api/v3/connector/actions/%d/result", actID), machHeaders, map[string]any{
+		resWire := client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/connector/actions/%d/result", actID), machHeaders, map[string]any{
 			"status": "done",
 			"detail": "job 77",
 			"data":   map[string]any{"job": "77", "via": "socket"},
@@ -840,7 +776,7 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 
 		// 7c. Out-of-credit accepts resumes_at alias.
 		resumesAt := time.Now().UTC().Add(3 * time.Hour).Format(time.RFC3339)
-		ooc := client.mustJSON(http.MethodPost, "/api/v3/connector/out-of-credit", machHeaders, map[string]any{
+		ooc := client.MustJSON(http.MethodPost, "/api/v3/connector/out-of-credit", machHeaders, map[string]any{
 			"provider":   "anthropic",
 			"window":     "5h",
 			"resumes_at": resumesAt,
@@ -851,7 +787,7 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 		}
 
 		// 7d. Installations accepts connector present/missing/models payload.
-		instResp := client.mustJSON(http.MethodPut, "/api/v3/connector/installations", machHeaders, map[string]any{
+		instResp := client.MustJSON(http.MethodPut, "/api/v3/connector/installations", machHeaders, map[string]any{
 			"installations": []map[string]any{
 				{
 					"tool":    "claude-code",
@@ -893,28 +829,28 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 		}
 
 		// Foreign operator cannot decide permission request.
-		client.mustJSON(http.MethodPut, "/api/v3/connector/permissions", machHeaders, map[string]any{
+		client.MustJSON(http.MethodPut, "/api/v3/connector/permissions", machHeaders, map[string]any{
 			"session_id": s1ID,
 			"request_id": "perm-iso-1",
 			"type":       "tool",
 			"tool":       "Bash",
 			"expires_on": time.Now().UTC().Add(2 * time.Minute).Format(time.RFC3339),
 		}, http.StatusOK)
-		permForbCode, _ := client.doJSON(http.MethodPost, "/api/v3/ui/permissions/perm-iso-1/answer", otherUIHeaders, map[string]any{
+		permForbCode, _ := client.DoJSON(http.MethodPost, "/api/v3/ui/permissions/perm-iso-1/answer", otherUIHeaders, map[string]any{
 			"decision": "allow",
 		})
 		if permForbCode != http.StatusNotFound {
 			t.Fatalf("expected 404 for foreign operator deciding permission, got %d", permForbCode)
 		}
 		// Clean up open permission.
-		client.mustJSON(http.MethodDelete, "/api/v3/connector/permissions/perm-iso-1?reason=cancelled", machHeaders, nil, http.StatusNoContent)
+		client.MustJSON(http.MethodDelete, "/api/v3/connector/permissions/perm-iso-1?reason=cancelled", machHeaders, nil, http.StatusNoContent)
 
 		// Foreign operator cannot start reconnect on another user's machine.
 		var machID int64
 		if err := pool.QueryRow(ctx, `SELECT id FROM machines WHERE name = 'workstation' LIMIT 1`).Scan(&machID); err != nil {
 			t.Fatalf("lookup workstation id: %v", err)
 		}
-		rcForbCode, _ := client.doJSON(http.MethodPost, "/api/v3/ui/reconnect", otherUIHeaders, map[string]any{
+		rcForbCode, _ := client.DoJSON(http.MethodPost, "/api/v3/ui/reconnect", otherUIHeaders, map[string]any{
 			"machine_id": machID,
 			"tool":       "claude-code",
 		})
@@ -926,12 +862,12 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 	// 8. Token rotation (last, since it rotates machToken).
 	t.Run("Token_Rotation", func(t *testing.T) {
 		ctx := context.Background()
-		noRot := client.mustJSON(http.MethodPost, "/api/v3/connector/rotation", machHeaders, map[string]any{}, http.StatusOK)
+		noRot := client.MustJSON(http.MethodPost, "/api/v3/connector/rotation", machHeaders, map[string]any{}, http.StatusOK)
 		if noRot["renewed"] != false {
 			t.Fatalf("expected renewed=false for fresh token, got %v", noRot)
 		}
 
-		rot := client.mustJSON(http.MethodPost, "/api/v3/connector/rotation", machHeaders, map[string]any{"force": true}, http.StatusOK)
+		rot := client.MustJSON(http.MethodPost, "/api/v3/connector/rotation", machHeaders, map[string]any{"force": true}, http.StatusOK)
 		if rot["renewed"] != true {
 			t.Fatalf("expected renewed=true on forced rotation, got %v", rot)
 		}
@@ -941,17 +877,17 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 		}
 
 		// During the rotation overlap grace window, both old and new tokens must succeed (200).
-		client.mustJSON(http.MethodGet, "/api/v3/connector/config", machHeaders, nil, http.StatusOK)
-		client.mustJSON(http.MethodGet, "/api/v3/connector/config", map[string]string{"X-Odea-Token": newToken}, nil, http.StatusOK)
+		client.MustJSON(http.MethodGet, "/api/v3/connector/config", machHeaders, nil, http.StatusOK)
+		client.MustJSON(http.MethodGet, "/api/v3/connector/config", map[string]string{"X-Odea-Token": newToken}, nil, http.StatusOK)
 
 		// Once the grace window has elapsed, the old rotated token must be rejected (401).
 		if _, err := pool.Exec(ctx, `UPDATE machine_tokens SET revoked_at = now() - interval '6 minutes' WHERE token_hash = $1`, shared.SHA256Hex(machToken)); err != nil {
 			t.Fatalf("age rotated token: %v", err)
 		}
-		oldCode, _ := client.doJSON(http.MethodGet, "/api/v3/connector/config", machHeaders, nil)
+		oldCode, _ := client.DoJSON(http.MethodGet, "/api/v3/connector/config", machHeaders, nil)
 		if oldCode != http.StatusUnauthorized {
 			t.Fatalf("expected 401 for expired rotated token, got %d", oldCode)
 		}
-		client.mustJSON(http.MethodGet, "/api/v3/connector/config", map[string]string{"X-Odea-Token": newToken}, nil, http.StatusOK)
+		client.MustJSON(http.MethodGet, "/api/v3/connector/config", map[string]string{"X-Odea-Token": newToken}, nil, http.StatusOK)
 	})
 }

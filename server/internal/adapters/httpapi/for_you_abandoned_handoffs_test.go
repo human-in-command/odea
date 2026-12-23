@@ -15,11 +15,12 @@ import (
 	authapp "odea/server/internal/app/auth"
 	"odea/server/internal/app/shared"
 	"odea/server/internal/ports"
+	"odea/server/internal/testhttp"
 	"odea/server/internal/testui"
 )
 
 func TestUIForYouAbandonedHandoffsFiltering(t *testing.T) {
-	pool := startParityPG(t)
+	pool := testhttp.StartParityPG(t)
 	ctx := context.Background()
 	now := time.Date(2026, 12, 7, 15, 0, 0, 0, time.UTC)
 	clk := ports.NewFakeClock(now)

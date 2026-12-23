@@ -8,8 +8,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"odea/server/internal/domain"
-	"odea/server/internal/testmessaging"
 	"strings"
 	"testing"
 	"time"
@@ -18,13 +16,16 @@ import (
 	"odea/server/internal/adapters/postgres"
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
+	"odea/server/internal/domain"
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testmessaging"
 	"odea/server/internal/testorchestration"
 )
 
 func TestEphemeralTaskWorkerLifecycleIntegration(t *testing.T) {
-	pool, bus := startConnectorTestPG(t)
+	pool, bus := testhttp.StartConnectorTestPG(t)
 
-	clk := &mutableClock{now: time.Date(2026, 12, 13, 16, 0, 0, 0, time.UTC)}
+	clk := &testhttp.MutableClock{Current: time.Date(2026, 12, 13, 16, 0, 0, 0, time.UTC)}
 	tx := postgres.NewTxManager(pool)
 	authRepo := postgres.NewAuthRepo(pool)
 	machRepo := postgres.NewMachineRepo(pool)
@@ -70,7 +71,7 @@ func TestEphemeralTaskWorkerLifecycleIntegration(t *testing.T) {
 		RepoProposals:     machRepo,
 		AdminDetails:      machRepo,
 	})
-	sessSvc := newTestSessionService(tx, sessRepo, eph, clk, "test-task-worker")
+	sessSvc := testhttp.NewTestSessionService(tx, sessRepo, eph, clk, "test-task-worker")
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
@@ -98,7 +99,7 @@ func TestEphemeralTaskWorkerLifecycleIntegration(t *testing.T) {
 	})
 
 	// Setup operator + enroll machine.
-	setupResp, setupBody := rtJSON(t, srv, http.MethodPost, "/api/v3/ui/setup", map[string]any{
+	setupResp, setupBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/ui/setup", map[string]any{
 		"login":             "operator",
 		"email":             "operator@example.test",
 		"display_name":      "Operator",
@@ -122,7 +123,7 @@ func TestEphemeralTaskWorkerLifecycleIntegration(t *testing.T) {
 		"X-Odea-Interface": "1",
 	}
 
-	enrResp, enrBody := rtJSON(t, srv, http.MethodPost, "/api/v3/enroll", map[string]any{
+	enrResp, enrBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/enroll", map[string]any{
 		"machine": "worker-host",
 		"account": "operator",
 		"kind":    "machine",
@@ -136,11 +137,11 @@ func TestEphemeralTaskWorkerLifecycleIntegration(t *testing.T) {
 	}
 	_ = json.Unmarshal(enrBody, &enrOut)
 
-	appResp, appBody := rtJSON(t, srv, http.MethodPost, "/api/v3/admin/enrollments/"+enrOut.UserCode+"/approve", map[string]any{}, uiHeaders)
+	appResp, appBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/admin/enrollments/"+enrOut.UserCode+"/approve", map[string]any{}, uiHeaders)
 	if appResp.StatusCode != http.StatusOK {
 		t.Fatalf("approve status=%d body=%s", appResp.StatusCode, string(appBody))
 	}
-	_, tokBody := rtJSON(t, srv, http.MethodPost, "/api/v3/enroll/token", map[string]any{
+	_, tokBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/enroll/token", map[string]any{
 		"device_code": enrOut.DeviceCode,
 	}, nil)
 	var tokOut struct {
@@ -149,7 +150,7 @@ func TestEphemeralTaskWorkerLifecycleIntegration(t *testing.T) {
 	_ = json.Unmarshal(tokBody, &tokOut)
 	machHeaders := map[string]string{"X-Odea-Token": tokOut.Token}
 
-	instResp, instBody := rtJSON(t, srv, http.MethodPut, "/api/v3/connector/installations", map[string]any{
+	instResp, instBody := testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/connector/installations", map[string]any{
 		"installations": []map[string]any{
 			{"tool": "gemini", "version": "1.0.0", "provider": "google", "account_key": "google:taskworker-test"},
 		},
@@ -159,7 +160,7 @@ func TestEphemeralTaskWorkerLifecycleIntegration(t *testing.T) {
 	}
 
 	// Declare a persistent parent agent session.
-	parentResp, parentBody := rtJSON(t, srv, http.MethodPost, "/api/v3/sessions", map[string]any{
+	parentResp, parentBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions", map[string]any{
 		"agent_type":  "claude-code",
 		"adapter":     "claude-code",
 		"name":        "coordinator",
@@ -194,7 +195,7 @@ func TestEphemeralTaskWorkerLifecycleIntegration(t *testing.T) {
 
 	// 1. Access control: UI endpoints reject output_schema with 403.
 	for _, uiPath := range []string{"/api/v3/ui/sessions/spawn", "/api/v3/ui/sessions/launch"} {
-		resp, body := rtJSON(t, srv, http.MethodPost, uiPath, map[string]any{
+		resp, body := testhttp.RtJSON(t, srv, http.MethodPost, uiPath, map[string]any{
 			"machine":       "worker-host",
 			"tool":          "gemini",
 			"role":          "ui-attempt",
@@ -207,7 +208,7 @@ func TestEphemeralTaskWorkerLifecycleIntegration(t *testing.T) {
 	}
 
 	// Non-session machine token on /api/v3/sessions/spawn with output_schema also returns 403.
-	machSpawnResp, machSpawnBody := rtJSON(t, srv, http.MethodPost, "/api/v3/sessions/spawn", map[string]any{
+	machSpawnResp, machSpawnBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions/spawn", map[string]any{
 		"machine":       "worker-host",
 		"tool":          "gemini",
 		"role":          "mach-attempt",
@@ -219,7 +220,7 @@ func TestEphemeralTaskWorkerLifecycleIntegration(t *testing.T) {
 	}
 
 	// Persistent session calling /api/v3/sessions/me/deliver returns 409 no_task_contract.
-	noContractResp, noContractBody := rtJSON(t, srv, http.MethodPost, "/api/v3/sessions/me/deliver", map[string]any{
+	noContractResp, noContractBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions/me/deliver", map[string]any{
 		"output": map[string]any{"verdict": "pass"},
 	}, parentHeaders)
 	if noContractResp.StatusCode != http.StatusConflict {
@@ -229,7 +230,7 @@ func TestEphemeralTaskWorkerLifecycleIntegration(t *testing.T) {
 	// 2. Parent opens an existing thread (#A), then spawns an ephemeral worker into a
 	// separate new_thread (#B) with origin_thread_id=#A so deliver without thread_id
 	// proves parameters.thread_id (#B) takes precedence over origin_thread_id (#A).
-	parentThreadResp, parentThreadBody := rtJSON(t, srv, http.MethodPost, "/api/v3/threads", map[string]any{
+	parentThreadResp, parentThreadBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/threads", map[string]any{
 		"subject":      "Parent origin thread #A",
 		"participants": []string{"coordinator@worker-host#" + parentOut.Code},
 	}, uiHeaders)
@@ -244,7 +245,7 @@ func TestEphemeralTaskWorkerLifecycleIntegration(t *testing.T) {
 		t.Fatalf("missing parent thread id: %s", string(parentThreadBody))
 	}
 
-	spawnResp, spawnBody := rtJSON(t, srv, http.MethodPost, "/api/v3/sessions/spawn", map[string]any{
+	spawnResp, spawnBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions/spawn", map[string]any{
 		"machine":          "worker-host",
 		"tool":             "gemini",
 		"because":          "bounded audit task",
@@ -272,7 +273,7 @@ func TestEphemeralTaskWorkerLifecycleIntegration(t *testing.T) {
 	}
 
 	// Declare worker session linked to spawn action_id.
-	workerResp, workerBody := rtJSON(t, srv, http.MethodPost, "/api/v3/sessions", map[string]any{
+	workerResp, workerBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions", map[string]any{
 		"agent_type":  "gemini",
 		"adapter":     "gemini",
 		"name":        "worker-gemini",
@@ -295,7 +296,7 @@ func TestEphemeralTaskWorkerLifecycleIntegration(t *testing.T) {
 	}
 
 	// 3. Verify welcome sheet replaces persistent listening with output_schema + odea deliver.
-	welResp, welBody := rtJSON(t, srv, http.MethodGet, fmt.Sprintf("/api/v3/sessions/%d/welcome?access=command", workerOut.SessionID), nil, workerHeaders)
+	welResp, welBody := testhttp.RtJSON(t, srv, http.MethodGet, fmt.Sprintf("/api/v3/sessions/%d/welcome?access=command", workerOut.SessionID), nil, workerHeaders)
 	if welResp.StatusCode != http.StatusOK {
 		t.Fatalf("welcome = %d %s", welResp.StatusCode, string(welBody))
 	}
@@ -310,7 +311,7 @@ func TestEphemeralTaskWorkerLifecycleIntegration(t *testing.T) {
 	}
 
 	// 4. Invalid delivery payload returns 409 Conflict (why + what_to_do) WITHOUT terminating session.
-	badResp, badBody := rtJSON(t, srv, http.MethodPost, "/api/v3/sessions/me/deliver", map[string]any{
+	badResp, badBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions/me/deliver", map[string]any{
 		"output": map[string]any{
 			"verdict": "maybe",
 			"files":   []any{"ok.go", 123},
@@ -342,7 +343,7 @@ func TestEphemeralTaskWorkerLifecycleIntegration(t *testing.T) {
 	}
 
 	// 5. Valid delivery returns 200 OK, posts machine-readable event_data in target thread, and triggers TerminateSession.
-	okResp, okBody := rtJSON(t, srv, http.MethodPost, "/api/v3/sessions/me/deliver", map[string]any{
+	okResp, okBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions/me/deliver", map[string]any{
 		"output": map[string]any{
 			"verdict": "pass",
 			"files":   []string{"server/internal/domain/task_contract.go"},
@@ -368,7 +369,7 @@ func TestEphemeralTaskWorkerLifecycleIntegration(t *testing.T) {
 	}
 
 	// Check message in target thread carries machine-readable event_data.
-	msgsResp, msgsBody := rtJSON(t, srv, http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages", spawnOut.ThreadID), nil, parentHeaders)
+	msgsResp, msgsBody := testhttp.RtJSON(t, srv, http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages", spawnOut.ThreadID), nil, parentHeaders)
 	if msgsResp.StatusCode != http.StatusOK {
 		t.Fatalf("list messages = %d %s", msgsResp.StatusCode, string(msgsBody))
 	}
@@ -394,7 +395,7 @@ func TestEphemeralTaskWorkerLifecycleIntegration(t *testing.T) {
 	}
 
 	// UI thread-session endpoint must also reject output_schema with 403.
-	uiThreadResp, uiThreadBody := rtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/sessions", spawnOut.ThreadID), map[string]any{
+	uiThreadResp, uiThreadBody := testhttp.RtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/sessions", spawnOut.ThreadID), map[string]any{
 		"machine":       "worker-host",
 		"tool":          "gemini",
 		"role":          "ui-thread-attempt",
@@ -405,7 +406,7 @@ func TestEphemeralTaskWorkerLifecycleIntegration(t *testing.T) {
 	}
 
 	// 6. Explicit blockage path: spawns a second ephemeral worker, delivers {"blocked": "..."} -> 200 + TerminateSession.
-	spawn2Resp, spawn2Body := rtJSON(t, srv, http.MethodPost, "/api/v3/sessions/spawn", map[string]any{
+	spawn2Resp, spawn2Body := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions/spawn", map[string]any{
 		"machine":       "worker-host",
 		"tool":          "gemini",
 		"because":       "blocked test",
@@ -422,7 +423,7 @@ func TestEphemeralTaskWorkerLifecycleIntegration(t *testing.T) {
 	}
 	_ = json.Unmarshal(spawn2Body, &spawn2Out)
 
-	w2Resp, w2Body := rtJSON(t, srv, http.MethodPost, "/api/v3/sessions", map[string]any{
+	w2Resp, w2Body := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions", map[string]any{
 		"agent_type":  "gemini",
 		"adapter":     "gemini",
 		"name":        "worker-gemini",
@@ -444,7 +445,7 @@ func TestEphemeralTaskWorkerLifecycleIntegration(t *testing.T) {
 		"X-Odea-Session": fmt.Sprintf("%d", w2Out.SessionID),
 	}
 
-	blkResp, blkBody := rtJSON(t, srv, http.MethodPost, "/api/v3/sessions/me/deliver", map[string]any{
+	blkResp, blkBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions/me/deliver", map[string]any{
 		"blocked": "Missing access to target repository.",
 	}, w2Headers)
 	if blkResp.StatusCode != http.StatusOK {

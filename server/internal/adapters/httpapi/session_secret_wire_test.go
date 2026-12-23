@@ -18,6 +18,7 @@ import (
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	authports "odea/server/internal/ports/auth"
+	"odea/server/internal/testhttp"
 	"odea/shared/apiv3"
 )
 
@@ -68,7 +69,7 @@ func newSecretWire(t *testing.T) secretWire {
 	clk := ports.NewFakeClock(time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC))
 	w := secretWire{metrics: httpx.NewMetrics(nil), logs: &bytes.Buffer{}, secret: secret}
 	w.handler = NewRouter(Dependencies{
-		Auth: authapp.NewService(noopTxManager{}, authapp.Stores{
+		Auth: authapp.NewService(testhttp.NoopTxManager{}, authapp.Stores{
 			Machines: secretWireMachines{},
 			SessionsLookup: secretWireSessions{session: domain.SessionDetail{MachineID: 3, Session: domain.Session{
 				ID: 72, Code: "guard", SecretHash: domain.HashSessionSecret(secret),

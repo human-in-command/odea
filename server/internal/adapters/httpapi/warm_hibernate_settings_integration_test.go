@@ -12,14 +12,15 @@ import (
 	"odea/server/internal/adapters/httpapi"
 	"odea/server/internal/adapters/postgres"
 	authapp "odea/server/internal/app/auth"
+	"odea/server/internal/testhttp"
 	"odea/server/internal/testui"
 )
 
 func TestWarmHibernateOperatorSettingsAPI_PG17(t *testing.T) {
-	pool, bus := startConnectorTestPG(t)
+	pool, bus := testhttp.StartConnectorTestPG(t)
 
 	baseNow := time.Date(2026, 12, 13, 18, 0, 0, 0, time.UTC)
-	clk := &mutableClock{now: baseNow}
+	clk := &testhttp.MutableClock{Current: baseNow}
 	tx := postgres.NewTxManager(pool)
 	authRepo := postgres.NewAuthRepo(pool)
 	machRepo := postgres.NewMachineRepo(pool)
@@ -63,7 +64,7 @@ func TestWarmHibernateOperatorSettingsAPI_PG17(t *testing.T) {
 		srv.Close()
 	})
 
-	setupResp, setupBody := rtJSON(t, srv, http.MethodPost, "/api/v3/ui/setup", map[string]any{
+	setupResp, setupBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/ui/setup", map[string]any{
 		"login":             "hib-settings-op",
 		"email":             "hib-settings@example.test",
 		"display_name":      "Hibernate Settings",
@@ -85,7 +86,7 @@ func TestWarmHibernateOperatorSettingsAPI_PG17(t *testing.T) {
 	}
 
 	// 1. Defaults on GET /api/v3/ui/settings/auto-handoff and GET /api/v3/ui/me.
-	getResp, getBody := rtJSON(t, srv, http.MethodGet, "/api/v3/ui/settings/auto-handoff", nil, opHeaders)
+	getResp, getBody := testhttp.RtJSON(t, srv, http.MethodGet, "/api/v3/ui/settings/auto-handoff", nil, opHeaders)
 	if getResp.StatusCode != http.StatusOK {
 		t.Fatalf("GET settings status=%d body=%s", getResp.StatusCode, string(getBody))
 	}
@@ -104,13 +105,13 @@ func TestWarmHibernateOperatorSettingsAPI_PG17(t *testing.T) {
 	}
 
 	// 2. Out-of-range values rejected with 422.
-	badIdleResp, _ := rtJSON(t, srv, http.MethodPut, "/api/v3/ui/settings/auto-handoff", map[string]any{
+	badIdleResp, _ := testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/ui/settings/auto-handoff", map[string]any{
 		"warm_hibernate_idle_minutes": 9,
 	}, opHeaders)
 	if badIdleResp.StatusCode != http.StatusUnprocessableEntity {
 		t.Fatalf("PUT idle_minutes=9 status=%d, want 422", badIdleResp.StatusCode)
 	}
-	badCtxResp, _ := rtJSON(t, srv, http.MethodPut, "/api/v3/ui/settings/auto-handoff", map[string]any{
+	badCtxResp, _ := testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/ui/settings/auto-handoff", map[string]any{
 		"warm_hibernate_context_min": 500001,
 	}, opHeaders)
 	if badCtxResp.StatusCode != http.StatusUnprocessableEntity {
@@ -118,7 +119,7 @@ func TestWarmHibernateOperatorSettingsAPI_PG17(t *testing.T) {
 	}
 
 	// 3. Valid update persists across both endpoints without altering active auto-handoff threshold.
-	putResp, putBody := rtJSON(t, srv, http.MethodPut, "/api/v3/ui/settings/auto-handoff", map[string]any{
+	putResp, putBody := testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/ui/settings/auto-handoff", map[string]any{
 		"warm_hibernate_enabled":           true,
 		"warm_hibernate_idle_minutes":      30,
 		"warm_hibernate_context_min":       75000,
@@ -139,7 +140,7 @@ func TestWarmHibernateOperatorSettingsAPI_PG17(t *testing.T) {
 		t.Fatalf("unexpected updated settings: %v", settings)
 	}
 
-	meResp, meBody := rtJSON(t, srv, http.MethodGet, "/api/v3/ui/me", nil, opHeaders)
+	meResp, meBody := testhttp.RtJSON(t, srv, http.MethodGet, "/api/v3/ui/me", nil, opHeaders)
 	if meResp.StatusCode != http.StatusOK {
 		t.Fatalf("GET /ui/me status=%d body=%s", meResp.StatusCode, string(meBody))
 	}
