@@ -162,10 +162,7 @@ func (s *Service) GiveLaunchConsent(ctx context.Context, actor domain.Actor, mac
 			"Include it again on the Machines page (Use), then give the consent.",
 		)
 	}
-	parameters, err := json.Marshal(struct {
-		MachineID int64  `json:"machine_id"`
-		Tool      string `json:"tool"`
-	}{machine.ID, target.row.Installation.Tool})
+	parameters, err := json.Marshal(apiv3.ConsentParameters{MachineID: machine.ID, Tool: target.row.Installation.Tool})
 	if err != nil {
 		return LaunchConsentGiven{}, fmt.Errorf("encode consent parameters: %w", err)
 	}

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"github.com/jackc/pgx/v5"
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 	"strings"
 	"time"
 )
@@ -91,7 +92,7 @@ func (r *OrchestrationRepo) GetActionOwnership(ctx context.Context, actionID int
 		LEFT JOIN sessions s ON s.id = a.target_session_id
 		LEFT JOIN agents ag ON ag.id = s.agent_id
 		LEFT JOIN machines ms ON ms.id = ag.machine_id
-		LEFT JOIN machines mp ON (a.parameters ? 'machine_id' AND mp.id = (a.parameters->>'machine_id')::bigint)
+		LEFT JOIN machines mp ON (a.parameters ? '`+apiv3.ParamMachineID+`' AND mp.id = (a.parameters->>'`+apiv3.ParamMachineID+`')::bigint)
 		LEFT JOIN tool_accounts ta ON ta.id = a.target_tool_account_id
 		WHERE a.id = $1
 	`, actionID).Scan(&machineID, &ownerUserID)
@@ -124,7 +125,7 @@ func (r *OrchestrationRepo) ClaimPendingActionsForMachine(ctx context.Context, m
 			  AND (
 			      i.machine_id = $1
 			      OR ag.machine_id = $1
-			      OR (a.parameters ? 'machine_id' AND (a.parameters->>'machine_id')::bigint = $1)
+			      OR (a.parameters ? '`+apiv3.ParamMachineID+`' AND (a.parameters->>'`+apiv3.ParamMachineID+`')::bigint = $1)
 			  )
 			ORDER BY a.requested_at ASC, a.id ASC
 			LIMIT $2
@@ -213,7 +214,7 @@ func (r *OrchestrationRepo) FindUnattachedSpawnActionBySessionKey(ctx context.Co
 		  AND a.result->>'session_key' = $2
 		  AND (
 		      i.machine_id = $1
-		      OR (a.parameters ? 'machine_id' AND (a.parameters->>'machine_id')::bigint = $1)
+		      OR (a.parameters ? '`+apiv3.ParamMachineID+`' AND (a.parameters->>'`+apiv3.ParamMachineID+`')::bigint = $1)
 		  )
 		ORDER BY a.id DESC
 		LIMIT 1
@@ -254,11 +255,11 @@ func (r *OrchestrationRepo) FindSpawnActionForSession(ctx context.Context, sessi
 		          length(btrim($3::text)) > 0
 		          AND (
 		              btrim(COALESCE(a.result->>'session_key', '')) = btrim($3::text)
-		              OR btrim(COALESCE(a.parameters->>'session_key', '')) = btrim($3::text)
+		              OR btrim(COALESCE(a.parameters->>'`+apiv3.ParamSessionKey+`', '')) = btrim($3::text)
 		          )
 		          AND (
 		              i.machine_id = $2::bigint
-		              OR (a.parameters ? 'machine_id' AND (a.parameters->>'machine_id') ~ '^[0-9]+$' AND (a.parameters->>'machine_id')::bigint = $2::bigint)
+		              OR (a.parameters ? '`+apiv3.ParamMachineID+`' AND (a.parameters->>'`+apiv3.ParamMachineID+`') ~ '^[0-9]+$' AND (a.parameters->>'`+apiv3.ParamMachineID+`')::bigint = $2::bigint)
 		          )
 		      )
 		      OR (
@@ -270,7 +271,7 @@ func (r *OrchestrationRepo) FindSpawnActionForSession(ctx context.Context, sessi
 		    WHEN btrim(COALESCE(a.result->>'session_id', '')) = ($1::bigint)::text THEN 0
 		    WHEN length(btrim($3::text)) > 0 AND (
 		        btrim(COALESCE(a.result->>'session_key', '')) = btrim($3::text)
-		        OR btrim(COALESCE(a.parameters->>'session_key', '')) = btrim($3::text)
+		        OR btrim(COALESCE(a.parameters->>'`+apiv3.ParamSessionKey+`', '')) = btrim($3::text)
 		    ) THEN 1
 		    ELSE 2
 		END, a.id DESC
@@ -310,14 +311,14 @@ func (r *OrchestrationRepo) FindAliveChainLaunch(ctx context.Context, requesterK
 		       a.requested_at, a.finished_at
 		FROM actions a
 		WHERE a.type = $7
-		  AND a.parameters->>'choice' = 'odea'
+		  AND a.parameters->>'`+apiv3.ParamChoice+`' = 'odea'
 		  AND a.requester_kind = $1
 		  AND COALESCE(a.requester_agent_id, 0) = COALESCE($2, 0)
 		  AND COALESCE(a.requester_session_id, 0) = COALESCE($3, 0)
-		  AND a.parameters ? 'thread_id'
-		  AND (a.parameters->>'thread_id') ~ '^[0-9]+$'
-		  AND (a.parameters->>'thread_id')::bigint = $4
-		  AND COALESCE(a.parameters->>'role', '') = $5
+		  AND a.parameters ? '`+apiv3.ParamThreadID+`'
+		  AND (a.parameters->>'`+apiv3.ParamThreadID+`') ~ '^[0-9]+$'
+		  AND (a.parameters->>'`+apiv3.ParamThreadID+`')::bigint = $4
+		  AND COALESCE(a.parameters->>'`+apiv3.ParamRole+`', '') = $5
 		  AND (
 		      (a.state IN ('requested', 'in_progress') AND a.requested_at > $6)
 		      OR (

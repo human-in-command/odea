@@ -32,9 +32,9 @@ func TestStaticCSPHeaders(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(staticDir, "index.html"), []byte("<!doctype html><html><body>UI</body></html>"), 0o600); err != nil {
 		t.Fatalf("write index.html: %v", err)
 	}
-	guestDir := filepath.Join(staticDir, "passerelle")
+	guestDir := filepath.Join(staticDir, "guest")
 	if err := os.MkdirAll(guestDir, 0o700); err != nil {
-		t.Fatalf("mkdir passerelle: %v", err)
+		t.Fatalf("mkdir guest: %v", err)
 	}
 	if err := os.WriteFile(filepath.Join(guestDir, "index.html"), []byte("<!doctype html><html><body>Guest</body></html>"), 0o600); err != nil {
 		t.Fatalf("write guest index.html: %v", err)

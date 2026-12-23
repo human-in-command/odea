@@ -34,9 +34,9 @@ func TestStaticSPARootsAndGuestSubpaths(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(staticDir, "index.html"), []byte("<html><body>SPA_INDEX</body></html>"), 0o600); err != nil {
 		t.Fatalf("write index.html: %v", err)
 	}
-	guestDir := filepath.Join(staticDir, "passerelle")
+	guestDir := filepath.Join(staticDir, "guest")
 	if err := os.MkdirAll(guestDir, 0o700); err != nil {
-		t.Fatalf("mkdir passerelle: %v", err)
+		t.Fatalf("mkdir guest: %v", err)
 	}
 	if err := os.WriteFile(filepath.Join(guestDir, "index.html"), []byte("<html><body>GUEST_SHELL</body></html>"), 0o600); err != nil {
 		t.Fatalf("write guest index.html: %v", err)
@@ -353,7 +353,7 @@ func TestRouteParityFixesIntegration(t *testing.T) {
 		}
 	})
 
-	// 2. Test POST /api/v3/ui/requests/{message_id}/take and /release.
+	// 2. Test POST /api/v3/requests/{message_id}/take and /release.
 	t.Run("UIAnnouncementTakeAndRelease", func(t *testing.T) {
 		var threadID, msgID int64
 		if err := pool.QueryRow(ctx, `
@@ -377,10 +377,10 @@ func TestRouteParityFixesIntegration(t *testing.T) {
 			t.Fatalf("insert announcement: %v", err)
 		}
 
-		// Take via UI operator route.
-		takeResp, takeOut := doReq(http.MethodPost, fmt.Sprintf("/api/v3/ui/requests/%d/take", msgID), nil, opCookie, nil)
+		// Take as the UI operator.
+		takeResp, takeOut := doReq(http.MethodPost, fmt.Sprintf("/api/v3/requests/%d/take", msgID), nil, opCookie, nil)
 		if takeResp.StatusCode != http.StatusOK {
-			t.Fatalf("UI take status=%d body=%v", takeResp.StatusCode, takeOut)
+			t.Fatalf("take status=%d body=%v", takeResp.StatusCode, takeOut)
 		}
 		ann, ok := takeOut["announcement"].(map[string]any)
 		if !ok {
@@ -391,15 +391,15 @@ func TestRouteParityFixesIntegration(t *testing.T) {
 		}
 
 		// Second take returns 409 Conflict.
-		dupResp, _ := doReq(http.MethodPost, fmt.Sprintf("/api/v3/ui/requests/%d/take", msgID), nil, opCookie, nil)
+		dupResp, _ := doReq(http.MethodPost, fmt.Sprintf("/api/v3/requests/%d/take", msgID), nil, opCookie, nil)
 		if dupResp.StatusCode != http.StatusConflict {
 			t.Fatalf("expected 409 on duplicate take, got %d", dupResp.StatusCode)
 		}
 
-		// Release via UI operator route.
-		relResp, relOut := doReq(http.MethodPost, fmt.Sprintf("/api/v3/ui/requests/%d/release", msgID), nil, opCookie, nil)
+		// Release as the UI operator.
+		relResp, relOut := doReq(http.MethodPost, fmt.Sprintf("/api/v3/requests/%d/release", msgID), nil, opCookie, nil)
 		if relResp.StatusCode != http.StatusOK {
-			t.Fatalf("UI release status=%d body=%v", relResp.StatusCode, relOut)
+			t.Fatalf("release status=%d body=%v", relResp.StatusCode, relOut)
 		}
 		relAnn, ok := relOut["announcement"].(map[string]any)
 		if !ok {

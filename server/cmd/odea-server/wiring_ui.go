@@ -35,7 +35,6 @@ func newUIService(clk ports.Clock, repos repositories) *uiapp.Service {
 		AvailabilitiesWrite:   repos.ui,
 		MachineLaunchScope:    repos.ui,
 		Questions:             repos.ui,
-		Announcements:         repos.ui,
 		QuestionReminders:     repos.ui,
 		AutoAnswers:           repos.ui,
 		AutoAnswerSettings:    repos.ui,

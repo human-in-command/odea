@@ -432,15 +432,14 @@ cas('the question in memory receives the withdrawal from its line', () => {
   assert.equal(sobre.removal_reason, null);
 });
 
-cas('a withdrawn announcement is phrased like a question', () => {
+cas('a withdrawn team request is phrased like a question', () => {
   const question = { id: 12560, kind: 'request', content: 'Chargement des maquettes',
     request: { announcement: { state: 'open' } }, created_at: '2026-10-12T09:00:00Z' };
   const retiree = evt('request_withdrawn', { actor: { name: 'emma@odea' }, reason: 'doublon', request_id: 12560 },
     { id: 12561 });
   const g = E.mergeEvents([question, retiree]);
   assert.equal(g.length, 1);
-  assert.equal(g[0].rendering.texte, 'Annonce retirée par Emma — doublon');
-  assert.equal(g[0].rendering.annonce, true);
+  assert.equal(g[0].rendering.texte, 'Question retirée par Emma — doublon');
 });
 
 cas('a message between two events closes the merge', () => {

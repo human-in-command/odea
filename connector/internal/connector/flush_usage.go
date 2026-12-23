@@ -24,15 +24,12 @@ const FlushUsageS = 4 * time.Second
 // flushTarget (pure): the session a terminate action names, as its key and
 // its server id (nil when the action does not carry one). ok false: the
 // action names no session (a terminate by job only), nothing to flush.
-func flushTarget(p ActionParameters) (key string, sid *int64, ok bool) {
-	key, _ = rawString(p.SessionKey)
+func flushTarget(p apiv3.TerminateParameters) (key string, sid *int64, ok bool) {
+	key = textOf(p.SessionKey)
 	if key == "" {
 		return "", nil, false
 	}
-	if n, found := rawInt64(p.SessionID); found {
-		sid = &n
-	}
-	return key, sid, true
+	return key, p.SessionID, true
 }
 
 // sessionIDOfKey (pure): the server id of the session held by `key`, among
@@ -124,18 +121,16 @@ func servedSessions(raw []byte, r any) []ServedSession {
 	return decodeConnectorSessions(raw, r)
 }
 
-func terminateTarget(p ActionParameters, oc *config.ToolConfig) contract.TerminateTarget {
-	job, _ := rawString(p.Job)
-	key, _ := rawString(p.SessionKey)
+func terminateTarget(p apiv3.TerminateParameters, oc *config.ToolConfig) contract.TerminateTarget {
 	var binary string
 	if oc != nil {
 		binary = oc.Binary
 	}
 	return contract.TerminateTarget{
-		Job:            job,
+		Job:            textOf(p.Job),
 		Binary:         binary,
-		SessionKey:     key,
-		WithoutSession: rawTruthy(p.WithoutSession),
+		SessionKey:     textOf(p.SessionKey),
+		WithoutSession: p.WithoutSession,
 		StopLeftovers:  stopsLeftovers(p),
 	}
 }
@@ -143,9 +138,8 @@ func terminateTarget(p ActionParameters, oc *config.ToolConfig) contract.Termina
 // stopsLeftovers (pure): does this end leave nobody to use what the session
 // left running? A handoff has its successor, and so does a hibernation, whose
 // wake-up launches one. A reason absent or unknown stops nothing.
-func stopsLeftovers(p ActionParameters) bool {
-	reason, _ := rawString(p.EndReason)
-	switch apiv3.SessionEndReason(reason) {
+func stopsLeftovers(p apiv3.TerminateParameters) bool {
+	switch apiv3.SessionEndReason(p.EndReason) {
 	case apiv3.SessionEndStopRequested, apiv3.SessionEndFailed:
 		return true
 	default:
@@ -156,7 +150,7 @@ func stopsLeftovers(p ActionParameters) bool {
 // terminateAfterFlush stops a spawned session's process once its final usage
 // has been said (#675): after Terminate the conversation is ended and the
 // periodic round will not say the last turn's tokens.
-func (c *Connector) terminateAfterFlush(name string, t contract.Terminates, p ActionParameters, oc *config.ToolConfig) (string, error) {
+func (c *Connector) terminateAfterFlush(name string, t contract.Terminates, p apiv3.TerminateParameters, oc *config.ToolConfig) (string, error) {
 	if key, sid, ok := flushTarget(p); ok {
 		c.FlushSessionUsage(name, key, sid)
 	}

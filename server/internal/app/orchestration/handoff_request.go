@@ -373,7 +373,7 @@ func (s *Service) launchRequestedHandoffNote(txCtx context.Context, actor domain
 	if err != nil {
 		return domain.Handoff{}, nil, nil, err
 	}
-	launch.setAccount(actionAccountOf(targetAccountID, resolvedProv, ownerAccounts))
+	PopulateActionAccountParams(&launch, targetAccountID, resolvedProv, ownerAccounts)
 	actParams, _ := json.Marshal(launch)
 	act, actErr := s.stores.Launches.CreateAction(txCtx, domain.Action{
 		Type:                 domain.ActionTypeSessionSpawn,

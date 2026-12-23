@@ -8,6 +8,7 @@ import (
 
 	uiports "odea/server/internal/ports/ui"
 	"odea/server/internal/reqcache"
+	"odea/shared/apiv3"
 )
 
 var _ uiports.UIThreadContextRepository = (*UIRepo)(nil)
@@ -137,7 +138,7 @@ func (r *UIRepo) ListOverviewSessionExtras(ctx context.Context, sessionIDs []int
 	}
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT s.id,
-		       jsonb_build_object('level', act.parameters->'level', 'rank', act.parameters->'rank'),
+		       jsonb_build_object('level', act.parameters->'`+apiv3.ParamLevel+`', 'rank', act.parameters->'`+apiv3.ParamRank+`'),
 		       `+sessionProjectColumnsSQL+`
 		FROM sessions s
 		`+sessionProjectJoinsSQL+`

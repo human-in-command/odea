@@ -6,11 +6,17 @@
  */
 
 import { tn, tp } from '../i18n/i18n-pure.js';
-import { formatDayMonth, formatHourMinute, formatWeekday, parisDayKey } from '../core/formats-pure.js';
 import { applyFilters, holdsWords } from '../core/filter-bar-pure.js';
 import { readKind, documentSign, whatsNewLabel, attachedThreadsBadge, attachedThreadsCount, attachedThreadsList } from './documents-pure.js';
 
-import { API_VIEWS, docExcerpt, docPreviewAttachmentIds, isAgentNote, isDraftDocument, isReading, modified, viewState } from './all-documents-basics-pure.js';
+import { API_VIEWS, countOf, docExcerpt, docPreviewAttachmentIds, fileable, integer, isAgentNote, isDraftDocument, isReading, modified, presentItems, text, viewState } from './all-documents-basics-pure.js';
+import { dayLabel, day, inPeriod, whenAt } from './all-documents-dates-pure.js';
+
+// The view's pure modules are re-exported from here, as before the split.
+export * from './all-documents-dates-pure.js';
+export * from './all-documents-keys-pure.js';
+export * from './all-documents-batch-pure.js';
+export { fileable } from './all-documents-basics-pure.js';
 
 /** @typedef {import('./all-documents-basics-pure.js').DocItem} DocItem */
 /** @typedef {import('./all-documents-basics-pure.js').ViewInput} ViewInput */
@@ -55,13 +61,6 @@ export function lineSign(item, kind) {
   return { libelle: tp('docs.state_ouvert'), classe: 'ouvert', aide: tp('dt.tip_open', { nom: name }) };
 }
 
-/**
- * What the human can file: not already filed, not archived.
- * @param {DocItem | null | undefined} item
- */
-export function fileable(item) {
-  return !!item && !item.archived_at && item.state !== 'filed';
-}
 
 /**
  * The author as read: the agent; the role of its session goes in the tooltip.
@@ -284,206 +283,26 @@ export function groupUp(items, group = 'fil', now = new Date()) {
   return out;
 }
 
-/**
- * "Tout ranger (3)": the fileable lines of a group; nothing for one alone, which has its own button.
- * @param {number} n
- * @returns {string}
- */
-export function fileAllLabel(n) { return n > 1 ? tp('docs.file_all', { n }) : ''; }
 
 // -- batch actions
 // -----------------------------------------------------------------------------
 
-/**
- * The actions of the batch bar, according to the chip and what is checked: `{cle, libelle,
- * danger?}`. File (what is not), Unfile (Filed), Mark new, It is a note / It is for me (not
- * a deck to decide: that one is always for the human), Archive for everyone… (confirmed;
- * Restore in Archived).
- * @param {string | null | undefined} view
- * @param {Array<DocItem | null | undefined> | null | undefined} chosenList
- */
-export function batchActions(view, chosenList) {
-  const xs = presentItems(chosenList);
-  if (!xs.length) return [];
-  if (view === 'archives') return [{ cle: 'restaurer', libelle: tp('dt.restore_all') }];
-  const out = [];
-  if (xs.some(fileable)) out.push({ cle: 'ranger', libelle: tp('docs.dismiss') });
-  if (xs.some((i) => i.state === 'filed')) out.push({ cle: 'deranger', libelle: tp('dt.put_back') });
-  out.push({ cle: 'nouveau', libelle: tp('dt.mark_new') });
-  const reclassifiable = xs.filter((i) => isReading(i.nature));
-  if (reclassifiable.some((i) => i.audience !== 'agents')) out.push({ cle: 'note', libelle: tp('dt.is_note') });
-  if (reclassifiable.some((i) => i.audience === 'agents')) out.push({ cle: 'pour_moi', libelle: tp('dt.is_for_me') });
-  out.push({ cle: 'archiver', libelle: tp('dt.archive_all_dots'), danger: true });
-  return out;
-}
 
-/**
- * The items concerned by an action (the others are left).
- * @param {string} key
- * @param {Array<DocItem | null | undefined> | null | undefined} chosenList
- * @returns {DocItem[]}
- */
-export function actionTargets(key, chosenList) {
-  const xs = presentItems(chosenList);
-  if (key === 'ranger') return xs.filter(fileable);
-  if (key === 'deranger') return xs.filter((i) => i.state === 'filed');
-  if (key === 'note') return xs.filter((i) => isReading(i.nature) && i.audience !== 'agents');
-  if (key === 'pour_moi') return xs.filter((i) => isReading(i.nature) && i.audience === 'agents');
-  if (key === 'archiver') return xs.filter((i) => !i.archived_at);
-  if (key === 'restaurer') return xs.filter((i) => i.archived_at);
-  return xs;
-}
 
-/**
- * The batch route of an action of the human's list; null for any other action.
- * @param {string} key
- * @returns {string | null}
- */
-export function batchPath(key) {
-  /** @type {Record<string, string>} */
-  const ACTIONS = { ranger: 'file', deranger: 'unfile', nouveau: 'new' };
-  const action = ACTIONS[key];
-  return action ? `/api/v3/ui/documents/${action}` : null;
-}
 
-/**
- * The request of an action: a single one for filing, unfiling and "new" (in batch); one per
- * document for the rest (`{methode, chemin, corps}`).
- * @param {string} key
- * @returns {ActionRequest[]}
- * @param {Array<DocItem | null | undefined> | null | undefined} targets
- */
-export function actionRequests(key, targets) {
-  const xs = presentItems(targets);
-  const ids = xs.map((i) => integer(i.id)).filter(Boolean);
-  if (!ids.length) return [];
-  const batch = batchPath(key);
-  if (batch) return [{ chemin: batch, corps: { ids } }];
-  return xs.filter((i) => integer(i.id) && integer(i.thread_id)).map((i) => {
-    const base = `/api/v3/ui/threads/${integer(i.thread_id)}/decks/${integer(i.id)}`;
-    if (key === 'note' || key === 'pour_moi') {
-      return { chemin: `${base}/audience`, corps: { audience: key === 'note' ? 'agents' : 'human' } };
-    }
-    if (key === 'archiver') return { chemin: `${base}/archive`, corps: undefined };
-    if (key === 'restaurer') return { chemin: `${base}/restore`, corps: undefined };
-    return null;
-  }).filter((r) => r !== null);
-}
 
-/**
- * The banner after an action: "6 rangés", "2 remis nouveaux"…
- * @param {string} key
- * @param {number} n
- * @returns {string}
- */
-export function doneItemLabel(key, n) {
-  /** @type {Record<string, string>} */
-  const m = { ranger: 'dt.done_filed', deranger: 'dt.done_unfiled', nouveau: 'dt.done_new',
-    note: 'dt.done_note', pour_moi: 'dt.done_for_me', archiver: 'dt.done_archived', restaurer: 'dt.done_restored' };
-  return m[key] ? tn(m[key], n) : '';
-}
 
-/**
- * The action that cancels, if it exists: filing is undone by deranger.
- * @param {string} key
- */
-export function cancellation(key) { return key === 'ranger' ? 'deranger' : null; }
 
-/**
- * The question before archiving for everyone.
- * @param {number} n
- * @returns {string}
- */
-export function archiveQuestion(n) {
-  return tn('dt.archive_confirm', n);
-}
 
-/** @param {number} n @returns {string} */
-export function checkedLabel(n) { return tn('dt.checked', n); }
 
 // -- selection and keyboard
 // --------------------------------------------------------------------
 
-/**
- * After filing by keyboard: the line that follows `courant` and remains, else the one that
- * precedes it; null if nothing is left.
- * @template T
- * @param {T[]} ids
- * @param {T} current
- * @param {T[]} departed
- * @returns {T | null}
- */
-export function nextAfter(ids, current, departed) {
-  /** @type {(id: T) => boolean} */
-  const remainder = (id) => !departed.includes(id);
-  const i = ids.indexOf(current);
-  if (i >= 0 && remainder(current)) return current;
-  if (i < 0) return ids.find(remainder) ?? null;
-  return ids.slice(i + 1).find(remainder) ?? ids.slice(0, i).reverse().find(remainder) ?? null;
-}
 
-/**
- * Shift+click: the ids between `de` and `a` (inclusive) in the displayed order.
- * @template T
- * @param {T[]} ids
- * @param {T} de
- * @param {T} a
- * @returns {T[]}
- */
-export function range(ids, de, a) {
-  const i = ids.indexOf(de);
-  const j = ids.indexOf(a);
-  if (i < 0 || j < 0) return j < 0 ? [] : [a];
-  const [lo, hi] = i <= j ? [i, j] : [j, i];
-  return ids.slice(lo, hi + 1);
-}
 
-/**
- * j / k: next or previous line; without a cursor, the first.
- * @template T
- * @param {T[]} ids
- * @param {T} current
- * @param {number} delta
- * @returns {T | null}
- */
-export function moveItem(ids, current, delta) {
-  if (!ids.length) return null;
-  const i = ids.indexOf(current);
-  if (i < 0) return delta < 0 ? ids[ids.length - 1] : ids[0];
-  return ids[Math.max(0, Math.min(ids.length - 1, i + delta))];
-}
 
-/**
- * The key of a shortcut, or null: nothing when typing in a field, nor with Ctrl, Alt or
- * Meta.
- * @param {{ key: string, ctrlKey?: boolean, metaKey?: boolean, altKey?: boolean, target?: unknown }} ev
- */
-export function shortcut(ev) {
-  if (!ev || ev.ctrlKey || ev.metaKey || ev.altKey) return null;
-  // The target of a key event is the element typed into: its fields are read here only.
-  const target = /** @type {{ tagName?: string, type?: string, isContentEditable?: boolean } | null | undefined} */ (ev.target);
-  const t = target && target.tagName;
-  if (t === 'INPUT' && target && target.type !== 'checkbox') return null;
-  if (t === 'TEXTAREA' || t === 'SELECT' || (target && target.isContentEditable)) return null;
-  return SHORTCUT_KEYS[ev.key] || null;
-}
 
-/**
- * The action of each shortcut key.
- * @type {Record<string, string>}
- */
-const SHORTCUT_KEYS = { j: 'bas', k: 'haut', x: 'cocher', e: 'ranger', Enter: 'ouvrir', Escape: 'vider' };
 
-/** The distance of a swipe to the left, in pixels. */
-export const SWIPE_PX = 80;
-/**
- * Swiping on a phone: to the left, decided and flat, files.
- * @param {number} dx
- * @param {number} dy
- */
-export function swiped(dx, dy) {
-  return dx <= -SWIPE_PX && Math.abs(dy) < Math.abs(dx) / 2;
-}
 
 /**
  * What a line shows and what makes it redraw (an in-place update only redoes what changed).
@@ -567,45 +386,9 @@ export function viewCount(accounts, view) {
   return Number.isInteger(n) ? String(n) : '';
 }
 
-/**
- * A positive whole number, given as a number or as a string of digits; null otherwise.
- * @param {unknown} n
- * @returns {number | null}
- */
-function integer(n) {
-  const v = typeof n === 'string' && /^\d+$/.test(n) ? Number(n) : n;
-  return typeof v === 'number' && Number.isInteger(v) && v > 0 ? v : null;
-}
 
-/**
- * A text field as read: its string, or '' when it is not one.
- * @param {unknown} v
- * @returns {string}
- */
-function text(v) {
-  return typeof v === 'string' ? v : '';
-}
 
-/**
- * The items of a list that exist: null entries are left out.
- * @param {Array<DocItem | null | undefined> | null | undefined} list
- * @returns {DocItem[]}
- */
-function presentItems(list) {
-  /** @type {DocItem[]} */
-  const out = [];
-  for (const i of list || []) if (i) out.push(i);
-  return out;
-}
 
-/**
- * A whole number taken from a count field; null when the field is not one.
- * @param {unknown} v
- * @returns {number | null}
- */
-function countOf(v) {
-  return typeof v === 'number' && Number.isInteger(v) ? v : null;
-}
 
 // -- the row, its dates and its filters, read from the basics
 
@@ -701,74 +484,4 @@ export function documentPath(item) {
   const id = integer(item && item.id);
   if (!thread || !id) return null;
   return `/threads/${thread}/doc/t${id}`;
-}
-/**
- * The instant of an ISO date, or null when it is not one.
- * @param {unknown} iso
- * @returns {Date | null}
- */
-function parseIso(iso) {
-  if (!iso) return null;
-  const d = new Date(String(iso).replace(/(\.\d{3})\d+/, '$1'));
-  return isNaN(d.getTime()) ? null : d;
-}
-/**
- * The reference instant: `now` when it is a date, else the current time.
- * @param {unknown} now
- * @returns {Date}
- */
-function ref(now) {
-  return now instanceof Date && !isNaN(now.getTime()) ? now : new Date();
-}
-/**
- * "09:04" the same day, otherwise "09/10 18:30", Paris time.
- * @param {unknown} iso
- * @param {Date} [now]
- * @returns {string}
- */
-export function whenAt(iso, now = new Date()) {
-  const d = parseIso(iso);
-  if (!d) return '—';
-  return parisDayKey(d) === parisDayKey(ref(now)) ? formatHourMinute(d) : `${formatDayMonth(d)} ${formatHourMinute(d)}`;
-}
-/**
- * The Paris day of an instant, "2026-10-30"; '' without a date.
- * @param {unknown} iso
- * @returns {string}
- */
-export function day(iso) {
-  const d = parseIso(iso);
-  return d ? parisDayKey(d) : '';
-}
-/**
- * The divider of a day: "Aujourd’hui", "Hier", otherwise "jeudi 28/10".
- * @param {string | null | undefined} key
- * @param {Date} [now]
- * @returns {string}
- */
-export function dayLabel(key, now = new Date()) {
-  if (!key) return tp('dt.no_date');
-  const r = ref(now);
-  if (key === parisDayKey(r)) return tp('docs.periode_jour');
-  if (key === parisDayKey(new Date(r.getTime() - 86400e3))) return tp('dt.yesterday');
-  const d = new Date(`${key}T12:00:00Z`);
-  const t = formatWeekday(d);
-  return t.charAt(0).toUpperCase() + t.slice(1);
-}
-/**
- * Does the activity fall within the period? `jour`: the Paris day; `7j`, `30j`: the last 24
- * h × N. Without a date: only "all".
- * @param {unknown} iso
- * @param {string | null | undefined} period
- * @param {Date} [now]
- * @returns {boolean}
- */
-export function inPeriod(iso, period, now = new Date()) {
-  if (!period) return true;
-  const d = parseIso(iso);
-  if (!d) return false;
-  const r = ref(now);
-  if (period === 'jour') return parisDayKey(d) === parisDayKey(r);
-  const n = period === '7j' ? 7 : period === '30j' ? 30 : null;
-  return n === null ? true : r.getTime() - d.getTime() <= n * 86400e3;
 }

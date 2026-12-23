@@ -58,26 +58,6 @@ func (s *Service) ListActiveOwnedMachineIDs(ctx context.Context, ownerUserID int
 	return s.stores.Machines.ListActiveOwnedMachineIDs(ctx, ownerUserID)
 }
 
-// SetToolAccountLaunchWeight validates and persists the launch share weight for an account's provider.
-func (s *Service) SetToolAccountLaunchWeight(ctx context.Context, actor domain.Actor, accountID int64, rawWeight string) (string, domain.LaunchWeight, error) {
-	userID, _, err := requireUIActor(actor)
-	if err != nil {
-		return "", "", err
-	}
-	weight, refusal := domain.ParseLaunchWeight(rawWeight)
-	if refusal != nil {
-		return "", "", refusal
-	}
-	provider, err := s.stores.Machines.SetToolAccountLaunchWeight(ctx, accountID, userID, weight, s.clock.Now().UTC())
-	if err != nil {
-		if errors.Is(err, domain.ErrNotFound) {
-			return "", "", domain.NotFound(apiv3.CodeNotFound, "Tool account not found.", "Verify account_id.")
-		}
-		return "", "", err
-	}
-	return provider, weight, nil
-}
-
 // ListUIReconnects returns recent reconnect streams owned by the authenticated operator.
 func (s *Service) ListUIReconnects(ctx context.Context, actor domain.Actor) ([]uiports.UIReconnectRow, error) {
 	userID, _, err := requireUIActor(actor)

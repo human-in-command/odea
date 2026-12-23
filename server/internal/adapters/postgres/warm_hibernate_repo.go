@@ -13,6 +13,7 @@ import (
 	"odea/server/internal/domain"
 	orchestrationports "odea/server/internal/ports/orchestration"
 	workerports "odea/server/internal/ports/worker"
+	"odea/shared/apiv3"
 )
 
 var (
@@ -57,7 +58,7 @@ const listWarmHibernateCandidatesSQL = `
 		                 )
 		                 AND (
 		                     li.machine_id = ag.machine_id
-		                     OR (la.parameters ? 'machine_id' AND (la.parameters->>'machine_id') ~ '^[0-9]+$' AND (la.parameters->>'machine_id')::bigint = ag.machine_id)
+		                     OR (la.parameters ? '` + apiv3.ParamMachineID + `' AND (la.parameters->>'` + apiv3.ParamMachineID + `') ~ '^[0-9]+$' AND (la.parameters->>'` + apiv3.ParamMachineID + `')::bigint = ag.machine_id)
 		                 )
 		           )
 		       END AS launched_by_agora,

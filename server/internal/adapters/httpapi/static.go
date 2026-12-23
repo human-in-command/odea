@@ -154,7 +154,7 @@ func spaIndexHandler(indexPath string) http.Handler {
 // registerGuestRoutes serves the guest gateway page (canonical /guest, /guest/
 // and legacy /passerelle, /passerelle/).
 func (rt *Router) registerGuestRoutes(absDir string) {
-	guestIndexPath := filepath.Join(absDir, "passerelle", "index.html")
+	guestIndexPath := filepath.Join(absDir, "guest", "index.html")
 	if _, err := os.Stat(guestIndexPath); err != nil {
 		return
 	}

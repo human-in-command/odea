@@ -13,25 +13,24 @@ import (
 )
 
 type ownerToolAccountRow struct {
-	ID                    int64               `json:"id"`
-	OwnerUserID           int64               `json:"owner_user_id"`
-	Provider              string              `json:"provider"`
-	Label                 string              `json:"label"`
-	Type                  string              `json:"type"`
-	BillingTier           domain.BillingTier  `json:"billing_tier"`
-	BillingTierOverride   domain.BillingTier  `json:"billing_tier_override"`
-	BillingTierOverrideAt *time.Time          `json:"billing_tier_override_at"`
-	PreferredTool         string              `json:"preferred_tool"`
-	Capabilities          json.RawMessage     `json:"capabilities"`
-	Key                   string              `json:"key"`
-	CreatedAt             time.Time           `json:"created_at"`
-	ManualOnly            bool                `json:"manual_only"`
-	Suspended             bool                `json:"suspended"`
-	Resumed               bool                `json:"resumed"`
-	ZDR                   domain.ZDRMark      `json:"zdr"`
-	Supervised            bool                `json:"supervised"`
-	AutoPickState         string              `json:"auto_pick_state"`
-	Weight                domain.LaunchWeight `json:"weight"`
+	ID                    int64              `json:"id"`
+	OwnerUserID           int64              `json:"owner_user_id"`
+	Provider              string             `json:"provider"`
+	Label                 string             `json:"label"`
+	Type                  string             `json:"type"`
+	BillingTier           domain.BillingTier `json:"billing_tier"`
+	BillingTierOverride   domain.BillingTier `json:"billing_tier_override"`
+	BillingTierOverrideAt *time.Time         `json:"billing_tier_override_at"`
+	PreferredTool         string             `json:"preferred_tool"`
+	Capabilities          json.RawMessage    `json:"capabilities"`
+	Key                   string             `json:"key"`
+	CreatedAt             time.Time          `json:"created_at"`
+	ManualOnly            bool               `json:"manual_only"`
+	Suspended             bool               `json:"suspended"`
+	Resumed               bool               `json:"resumed"`
+	ZDR                   domain.ZDRMark     `json:"zdr"`
+	Supervised            bool               `json:"supervised"`
+	AutoPickState         string             `json:"auto_pick_state"`
 }
 
 type ownerQuotaRow struct {
@@ -76,7 +75,7 @@ type ownerInstallationRow struct {
 
 // ownerToolAccountColumnsSQL (read through loadOwnerToolAccountDataSQL, and
 // extended by loadOwnerModelSelectionDataSQL) consolidates the owner reads of:
-//   - OrchestrationRepo.ListToolAccountsByOwner (tool_accounts + launch_weights + tool_account_choices)
+//   - OrchestrationRepo.ListToolAccountsByOwner (tool_accounts + tool_account_choices)
 //   - OrchestrationRepo.ListQuotasByOwner (quotas)
 //   - OrchestrationRepo.ListInstallationsByOwner (installations + machines m.retired_at IS NULL)
 //   - OrchestrationRepo.hydrateInstallationAccounts / ListInstallationAccountsByInstallationIDs (installation_accounts)
@@ -103,12 +102,9 @@ const ownerToolAccountColumnsSQL = `
 			'resumed', COALESCE(tas.state = 'excluded', FALSE),
 			'zdr', CASE tazdr.state WHEN 'confirmed' THEN 'yes' WHEN 'excluded' THEN 'no' ELSE '' END,
 			'supervised', COALESCE(tasup.state = 'confirmed', FALSE),
-			'auto_pick_state', COALESCE(taap.state, ''),
-			'weight', COALESCE(lw.weight, 'normal')
+			'auto_pick_state', COALESCE(taap.state, '')
 		) ORDER BY ta.id ASC)
 		FROM tool_accounts ta
-		LEFT JOIN launch_weights lw
-		       ON lw.owner_user_id = ta.owner_user_id AND lw.provider = lower(ta.provider)
 		LEFT JOIN tool_account_choices tac
 		       ON tac.tool_account_id = ta.id AND tac.kind = 'manual_only'
 		LEFT JOIN tool_account_choices tas
@@ -233,7 +229,6 @@ func decodeOwnerToolAccounts(raw []byte) ([]domain.ToolAccount, error) {
 			Resumed:               row.Resumed,
 			ZDR:                   row.ZDR,
 			Supervised:            row.Supervised,
-			Weight:                row.Weight,
 			BillingTier:           domain.NormalizeBillingTier(row.BillingTier, row.Type),
 			BillingTierOverride:   domain.BillingTier(strings.ToLower(strings.TrimSpace(string(row.BillingTierOverride)))),
 			BillingTierOverrideAt: utcTimePtr(row.BillingTierOverrideAt),

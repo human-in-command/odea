@@ -29,25 +29,8 @@ type launchedJob struct {
 	SessionKey string `json:"session_key"`
 }
 
-// sessionEffortParams asks a machine to change a session's reasoning effort.
-type sessionEffortParams struct {
-	MachineID  int64  `json:"machine_id"`
-	Reasoning  string `json:"reasoning"`
-	SessionID  int64  `json:"session_id"`
-	SessionKey string `json:"session_key"`
-	Tool       string `json:"tool"`
-}
-
-// agoraTerminateParams and agoraTerminateResult record a terminate gesture that
-// has no process to ask.
-type agoraTerminateParams struct {
-	Comment   string              `json:"comment,omitempty"`
-	EndReason string              `json:"end_reason"`
-	Mode      apiv3.TerminateMode `json:"mode"`
-	Reason    string              `json:"reason"`
-	SessionID int64               `json:"session_id"`
-}
-
+// agoraTerminateResult records the result of a terminate gesture that has no
+// process to ask.
 type agoraTerminateResult struct {
 	Detail string              `json:"detail"`
 	Mode   apiv3.TerminateMode `json:"mode"`

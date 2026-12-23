@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	sessionports "odea/server/internal/ports/session"
+	"odea/shared/apiv3"
 )
 
 var _ sessionports.SessionPulseRepository = (*SessionRepo)(nil)
@@ -244,7 +245,7 @@ func pulseOpenSessionsQuery() string {
 		       s.relaunch_of, s.spawn_action_id,
 		       COALESCE(sa.requester_kind, ''), sa.requester_session_id, COALESCE(sa.requester_handle, ''),
 		       COALESCE(
-		           CASE WHEN (sa.parameters->>'thread_id') ~ '^[0-9]+$' THEN (sa.parameters->>'thread_id')::bigint END,
+		           CASE WHEN (sa.parameters->>'` + apiv3.ParamThreadID + `') ~ '^[0-9]+$' THEN (sa.parameters->>'` + apiv3.ParamThreadID + `')::bigint END,
 		           CASE WHEN (sa.result->>'thread_id') ~ '^[0-9]+$' THEN (sa.result->>'thread_id')::bigint END,
 		           sa.origin_thread_id
 		       ) AS launch_thread_id
@@ -315,7 +316,7 @@ func pulseSessionAncestorsQuery() string {
 		       sa.requester_session_id,
 		       COALESCE(sa.requester_handle, ''),
 		       COALESCE(
-		           CASE WHEN (sa.parameters->>'thread_id') ~ '^[0-9]+$' THEN (sa.parameters->>'thread_id')::bigint END,
+		           CASE WHEN (sa.parameters->>'` + apiv3.ParamThreadID + `') ~ '^[0-9]+$' THEN (sa.parameters->>'` + apiv3.ParamThreadID + `')::bigint END,
 		           CASE WHEN (sa.result->>'thread_id') ~ '^[0-9]+$' THEN (sa.result->>'thread_id')::bigint END,
 		           sa.origin_thread_id
 		       ) AS launch_thread_id

@@ -509,12 +509,12 @@ test('the remark field speaks of a document for read-kind documents and of a dec
   assert.equal(isReadOnlyKind({ kind: 'read' }), true);
   assert.equal(isReadOnlyKind({ nature: 'decide' }), false);
   withLang('fr', () => {
-    assert.equal(answerLabels({ nature: 'read' }).placeholder, 'Remarque générale sur le document…');
-    assert.equal(answerLabels({ nature: 'decide' }).placeholder, 'Remarque générale sur l’assemblage…');
+    assert.equal(answerLabels({ nature: 'read' }).placeholder, 'Remarque sur le document…');
+    assert.equal(answerLabels({ nature: 'decide' }).placeholder, 'Remarque sur l’assemblage…');
   });
   withLang('en', () => {
-    assert.equal(answerLabels({ kind: 'read' }).placeholder, 'General remark on the document…');
-    assert.equal(answerLabels({ nature: 'decide' }).placeholder, 'General remark on the review deck…');
+    assert.equal(answerLabels({ kind: 'read' }).placeholder, 'Remark on the document…');
+    assert.equal(answerLabels({ nature: 'decide' }).placeholder, 'Remark on the review deck…');
   });
 });
 

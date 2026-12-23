@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 // levelChainRepo gives a session the launch it is said to have been given, and the
@@ -80,7 +81,7 @@ func TestHandoffKeepsTheLevelOfTheLaunch(t *testing.T) {
 	if first.Level != "expert" || rankOf(first) != domain.ExpertRank {
 		t.Fatalf("first relay: level %q, model %q (rank %d), want expert", first.Level, first.Model, rankOf(first))
 	}
-	launch := successorLaunchParams{Tool: first.Tool, Model: &first.Model}
+	launch := apiv3.SpawnParameters{Tool: first.Tool, Model: &first.Model}
 	applyHandoffOptionalParams(&launch, first, 0)
 	var next map[string]any
 	if raw, err := json.Marshal(launch); err != nil || json.Unmarshal(raw, &next) != nil {

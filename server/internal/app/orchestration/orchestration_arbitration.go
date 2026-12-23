@@ -186,11 +186,7 @@ func offersModel(models []domain.AvailableModel, tool, modelID string) bool {
 // HandoffLevelFallback returns the level fallback of a handoff, nil when its
 // successor gets the level asked for.
 func HandoffLevelFallback(h domain.Handoff) *domain.LevelFallback {
-	var params map[string]any
-	if len(h.Parameters) == 0 || json.Unmarshal(h.Parameters, &params) != nil {
-		return nil
-	}
-	return shared.LevelFallbackOf(params)
+	return shared.StoredLevelFallback(shared.ReadStoredObject(h.Parameters))
 }
 
 // toolDeclaresModels reports whether one of the installations declares a model catalog.

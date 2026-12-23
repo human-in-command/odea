@@ -3,13 +3,11 @@ package ui
 import (
 	"errors"
 	"net/http"
-	"strings"
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	uiapp "odea/server/internal/app/ui"
 	"odea/server/internal/domain"
-	"odea/shared/apiv3"
 )
 
 type questionAnswerJSON struct {
@@ -54,16 +52,6 @@ type questionRemindJSON struct {
 	RequestID int64  `json:"request_id"`
 	ThreadID  int64  `json:"thread_id"`
 	RemindAt  string `json:"remind_at"`
-}
-
-// RequestActionJSON is the response of POST /api/v3/ui/requests/{request_id}/{action}.
-type RequestActionJSON struct {
-	OK           bool                        `json:"ok"`
-	RequestID    int64                       `json:"request_id"`
-	ThreadID     int64                       `json:"thread_id"`
-	Taken        bool                        `json:"taken"`
-	Announcement *httpx.AnnouncementResponse `json:"announcement"`
-	TakeID       *int64                      `json:"take_id,omitempty"`
 }
 
 func (h *Handler) handleUIAnswerQuestion(w http.ResponseWriter, r *http.Request) {
@@ -171,58 +159,6 @@ func (h *Handler) handleUICloseQuestion(w http.ResponseWriter, r *http.Request) 
 		},
 		SystemMessageID: res.SystemMessageID,
 	})
-}
-
-func (h *Handler) handleUIRequestAction(w http.ResponseWriter, r *http.Request) {
-	actor, err := h.requireUIOperator(r)
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	reqID, err := httpx.ParsePositiveID(r.PathValue("request_id"), "request_id")
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	action := strings.ToLower(strings.TrimSpace(r.PathValue("action")))
-	if action != "take" && action != "release" {
-		httpx.WriteError(w, r, h.deps.Logger, domain.InvalidInput(apiv3.CodeInvalidField, "Unsupported request action.", "Use 'take' or 'release'."))
-		return
-	}
-	if h.deps.UI == nil {
-		httpx.WriteError(w, r, h.deps.Logger, errors.New("ui service not configured"))
-		return
-	}
-	humanAgentID, _, err := h.EnsureHumanAgent(r.Context(), actor)
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-
-	res, err := h.deps.UI.ActOnUIAnnouncement(r.Context(), actor, reqID, humanAgentID, action)
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-
-	var ann *httpx.AnnouncementResponse
-	if h.deps.BuildAnnouncementMap != nil {
-		if a, ok := h.deps.BuildAnnouncementMap(r.Context(), actor, []int64{reqID})[reqID]; ok {
-			ann = &a
-		}
-	}
-	payload := RequestActionJSON{
-		OK:           true,
-		RequestID:    res.RequestID,
-		ThreadID:     res.ThreadID,
-		Taken:        res.Taken,
-		Announcement: ann,
-	}
-	if res.Taken {
-		takeID := res.TakeID
-		payload.TakeID = &takeID
-	}
-	httpx.WriteJSON(w, http.StatusOK, payload)
 }
 
 // handleUIRemindQuestion sets a "Remind me" time on a question card for the signed-in person.

@@ -146,3 +146,51 @@ export function rememberedView(raw) {
   if (!stored || typeof stored !== 'object') return {};
   return { vue: stored.vue, groupe: stored.groupeChoisi };
 }
+
+/**
+ * What the human can file: not already filed, not archived.
+ * @param {DocItem | null | undefined} item
+ */
+export function fileable(item) {
+  return !!item && !item.archived_at && item.state !== 'filed';
+}
+
+/**
+ * A positive whole number, given as a number or as a string of digits; null otherwise.
+ * @param {unknown} n
+ * @returns {number | null}
+ */
+export function integer(n) {
+  const v = typeof n === 'string' && /^\d+$/.test(n) ? Number(n) : n;
+  return typeof v === 'number' && Number.isInteger(v) && v > 0 ? v : null;
+}
+
+/**
+ * A text field as read: its string, or '' when it is not one.
+ * @param {unknown} v
+ * @returns {string}
+ */
+export function text(v) {
+  return typeof v === 'string' ? v : '';
+}
+
+/**
+ * The items of a list that exist: null entries are left out.
+ * @param {Array<DocItem | null | undefined> | null | undefined} list
+ * @returns {DocItem[]}
+ */
+export function presentItems(list) {
+  /** @type {DocItem[]} */
+  const out = [];
+  for (const i of list || []) if (i) out.push(i);
+  return out;
+}
+
+/**
+ * A whole number taken from a count field; null when the field is not one.
+ * @param {unknown} v
+ * @returns {number | null}
+ */
+export function countOf(v) {
+  return typeof v === 'number' && Number.isInteger(v) ? v : null;
+}

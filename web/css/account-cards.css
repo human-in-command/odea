@@ -345,7 +345,6 @@
 #view-abonnements .sp-own .sp-link { text-decoration: underline; }
 #view-abonnements .sp-link:hover { color: var(--text); }
 #view-abonnements .cp.is-suspended .sp-levels { opacity: .55; }
-#view-abonnements .sp-weight { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 #view-abonnements .sp-tier { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 #view-abonnements .sp-seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 #view-abonnements .sp-seg button { min-height: 32px; padding: 0 16px; border: 0; border-right: 1px solid var(--line); background: transparent;

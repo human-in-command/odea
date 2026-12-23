@@ -191,7 +191,7 @@ func (r *SessionRepo) FindOpenTerminateAction(ctx context.Context, sessionID int
 		  AND state IN ('requested', 'in_progress')
 		  AND (
 		      target_session_id = $1
-		      OR (parameters ? 'session_id' AND (parameters->>'session_id') ~ '^[0-9]+$' AND (parameters->>'session_id')::bigint = $1)
+		      OR (parameters ? '`+apiv3.ParamSessionID+`' AND (parameters->>'`+apiv3.ParamSessionID+`') ~ '^[0-9]+$' AND (parameters->>'`+apiv3.ParamSessionID+`')::bigint = $1)
 		  )
 		ORDER BY id DESC
 		LIMIT 1

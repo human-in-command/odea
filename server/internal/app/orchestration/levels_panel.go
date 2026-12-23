@@ -59,7 +59,6 @@ type LevelsPanelAccount struct {
 	// BillingTier is the effective billing tier of the account ("local", "free",
 	// "paid"): the tier the ordered automatic choice sees.
 	BillingTier domain.BillingTier
-	Weight      domain.LaunchWeight
 	// Filling is nil without a reading.
 	Filling *float64
 	// Pace is the longest-window pace rounded to 2 decimals, nil without a reading.
@@ -314,7 +313,6 @@ func (b *arbitrationBoard) panelAccounts(history []domain.QuotaWindow) []LevelsP
 				Label:       acc.Label,
 				State:       state,
 				BillingTier: panelBillingTier(tiers, acc, prov),
-				Weight:      acc.Weight,
 				Filling:     shownFilling(b.accounts[prov].FillingFor(scopes)),
 				Pace:        shownPace(b.accounts[prov].PaceFor(scopes)),
 				History:     fillingHistory(prov, scopes, measures[prov], b.now),

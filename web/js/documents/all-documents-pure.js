@@ -58,8 +58,6 @@ export function unfiltered(e) {
 /**
  * Drops the choices no document carries any more (another chip, or the Work / Personal
  * filter).
- */
-/**
  * @param {ViewInput | null | undefined} e
  * @param {DocItem[]} items
  */

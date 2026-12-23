@@ -27,15 +27,6 @@ type stubUIQuestionsRepo struct {
 	closeResolved   bool
 	closeErr        error
 	gotCloseParams  uiports.CloseUIQuestionTxParams
-	target          uiports.UIAnnouncementActionTarget
-	targetErr       error
-	isMember        bool
-	isMemberErr     error
-	takeID          int64
-	alreadyTaken    bool
-	takeErr         error
-	released        bool
-	releaseErr      error
 }
 
 func (s *stubUIQuestionsRepo) GetUIQuestionForAction(context.Context, int64, int64) (uiports.UIQuestionActionRow, error) {
@@ -52,19 +43,6 @@ func (s *stubUIQuestionsRepo) CloseUIQuestionTx(_ context.Context, p uiports.Clo
 	s.gotCloseParams = p
 	return s.closeMsgID, s.closeResolved, s.closeErr
 }
-func (s *stubUIQuestionsRepo) GetUIAnnouncementActionTarget(context.Context, int64) (uiports.UIAnnouncementActionTarget, error) {
-	return s.target, s.targetErr
-}
-func (s *stubUIQuestionsRepo) IsUIAnnouncementTeamMember(context.Context, int64, int64) (bool, error) {
-	return s.isMember, s.isMemberErr
-}
-func (s *stubUIQuestionsRepo) TakeUIAnnouncement(context.Context, int64, int64, time.Time) (int64, bool, error) {
-	return s.takeID, s.alreadyTaken, s.takeErr
-}
-func (s *stubUIQuestionsRepo) ReleaseUIAnnouncement(context.Context, int64, int64, time.Time) (bool, error) {
-	return s.released, s.releaseErr
-}
-
 func assertUIQuestionErrCode(t *testing.T, err error, wantStatus int, wantCode apiv3.RefusalCode) {
 	t.Helper()
 	if err == nil {
@@ -188,52 +166,6 @@ func TestCloseUIQuestion(t *testing.T) {
 		if len(res.Reason) != 200 {
 			t.Fatalf("reason len = %d, want 200", len(res.Reason))
 		}
-	})
-}
-
-func TestActOnUIAnnouncement(t *testing.T) {
-	now := time.Date(2026, 5, 1, 12, 0, 0, 0, time.UTC)
-	actor := domain.Actor{UserID: 7}
-
-	t.Run("invalid action", func(t *testing.T) {
-		svc := NewService(Stores{Announcements: &stubUIQuestionsRepo{}}, ports.NewFakeClock(now), "test")
-		_, err := svc.ActOnUIAnnouncement(context.Background(), actor, 201, 42, "poke")
-		assertUIQuestionErrCode(t, err, 422, apiv3.CodeInvalidField)
-	})
-
-	t.Run("not found", func(t *testing.T) {
-		svc := NewService(Stores{Announcements: &stubUIQuestionsRepo{targetErr: domain.ErrNotFound}}, ports.NewFakeClock(now), "test")
-		_, err := svc.ActOnUIAnnouncement(context.Background(), actor, 201, 42, "take")
-		assertUIQuestionErrCode(t, err, 404, apiv3.CodeNotFound)
-	})
-
-	t.Run("non-member forbidden", func(t *testing.T) {
-		svc := NewService(Stores{Announcements: &stubUIQuestionsRepo{target: uiports.UIAnnouncementActionTarget{TeamID: 9, ThreadID: 101}, isMember: false}}, ports.NewFakeClock(now), "test")
-		_, err := svc.ActOnUIAnnouncement(context.Background(), actor, 201, 42, "take")
-		assertUIQuestionErrCode(t, err, 403, apiv3.CodeTeamAccess)
-	})
-
-	t.Run("platform admin bypass and take conflict", func(t *testing.T) {
-		repo := &stubUIQuestionsRepo{target: uiports.UIAnnouncementActionTarget{TeamID: 9, ThreadID: 101}, alreadyTaken: true}
-		svc := NewService(Stores{Announcements: repo}, ports.NewFakeClock(now), "test")
-		_, err := svc.ActOnUIAnnouncement(context.Background(), domain.Actor{UserID: 7, PlatformAdmin: true}, 201, 42, "take")
-		assertUIQuestionErrCode(t, err, 409, apiv3.CodeAlreadyTaken)
-	})
-
-	t.Run("take and release success and nothing to release", func(t *testing.T) {
-		repo := &stubUIQuestionsRepo{target: uiports.UIAnnouncementActionTarget{TeamID: 9, ThreadID: 101}, isMember: true, takeID: 55, released: true}
-		svc := NewService(Stores{Announcements: repo}, ports.NewFakeClock(now), "test")
-		res, err := svc.ActOnUIAnnouncement(context.Background(), actor, 201, 42, "TAKE")
-		if err != nil || !res.Taken || res.TakeID != 55 {
-			t.Fatalf("unexpected take result: %+v, err=%v", res, err)
-		}
-		res, err = svc.ActOnUIAnnouncement(context.Background(), actor, 201, 42, "release")
-		if err != nil || res.Taken {
-			t.Fatalf("unexpected release result: %+v, err=%v", res, err)
-		}
-		repo.released = false
-		_, err = svc.ActOnUIAnnouncement(context.Background(), actor, 201, 42, "release")
-		assertUIQuestionErrCode(t, err, 404, apiv3.CodeNotFound)
 	})
 }
 

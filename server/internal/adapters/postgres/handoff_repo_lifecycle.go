@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 func (r *OrchestrationRepo) SetAbandonedHandoffSuccessor(ctx context.Context, handoffID, successorSessionID int64) error {
@@ -423,7 +424,7 @@ func (r *OrchestrationRepo) ListAliveSpawnedSessions(ctx context.Context, sessio
 			JOIN sessions s ON s.id = l.sid
 			WHERE s.relaunch_of IS NOT NULL AND l.depth < 20
 		)
-		SELECT a.id, COALESCE(s.role, a.parameters->>'role', '') AS role,
+		SELECT a.id, COALESCE(s.role, a.parameters->>'`+apiv3.ParamRole+`', '') AS role,
 		       COALESCE(s.code, '') AS code,
 		       CASE
 		           WHEN s.id IS NULL THEN 'pending'
@@ -452,7 +453,7 @@ func (r *OrchestrationRepo) ListAliveSpawnedSessions(ctx context.Context, sessio
 		WHERE a.requester_session_id IN (SELECT sid FROM lineage)
 		  AND a.type = $2
 		  AND a.state IN ('requested', 'in_progress', 'done')
-		  AND (a.parameters->>'handoff_id' IS NULL OR a.parameters->>'handoff_id' = '')
+		  AND (a.parameters->>'`+apiv3.ParamHandoffID+`' IS NULL OR a.parameters->>'`+apiv3.ParamHandoffID+`' = '')
 		  AND (
 		      (s.id IS NOT NULL AND s.ended_at IS NULL)
 		      OR (s.id IS NULL AND a.state IN ('requested', 'in_progress'))

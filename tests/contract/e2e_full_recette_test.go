@@ -26,7 +26,7 @@ import (
 
 // TestE2EFullRecette executes a comprehensive end-to-end functional acceptance
 // suite against a live odea-server (--profile=solo --mode=all --auto-migrate)
-// backed by PostgreSQL 17, MinIO, Playwright (/passerelle), the real Go
+// backed by PostgreSQL 17, MinIO, Playwright (/guest), the real Go
 // connector daemon and a fake coding tool.
 //
 // Enable via ODEA_E2E_RECETTE=1 (or run ./run-e2e-recette.sh).
@@ -784,7 +784,7 @@ func TestE2EFullRecette(t *testing.T) {
 	})
 
 	// =========================================================================
-	// Scenario 5: Guest Gateways (/passerelle + Playwright)
+	// Scenario 5: Guest Gateways (/guest + Playwright)
 	// =========================================================================
 	t.Run("5_GuestGatewaysPlaywright", func(t *testing.T) {
 		agent := c.declareSession(t, "gemini", uniqueName("recette-gw-agent"), "odea", "gateway-tester")
@@ -825,7 +825,7 @@ func TestE2EFullRecette(t *testing.T) {
 		gwID := mustInt64(t, gwMap, "id")
 		gwCode := mustString(t, gwMap, "code")
 
-		// Run Playwright against /passerelle#<gwCode>.
+		// Run Playwright against /guest#<gwCode>.
 		guestReply := uniqueName("Guest reply from Playwright")
 		guestDocTitle := uniqueName("Guest Review Notes")
 		guestDocBody := "# Guest Review\nEverything looks clean."
@@ -841,14 +841,14 @@ func TestE2EFullRecette(t *testing.T) {
 		cmd.Env = append(os.Environ(), "NODE_PATH="+nodePath)
 		out, err := cmd.CombinedOutput()
 		if err != nil {
-			t.Fatalf("Playwright /passerelle script failed: %v\noutput:\n%s", err, string(out))
+			t.Fatalf("Playwright /guest script failed: %v\noutput:\n%s", err, string(out))
 		}
 		var pwRes struct {
 			OK         bool   `json:"ok"`
 			GuestToken string `json:"guest_token"`
 		}
 		if err := json.Unmarshal(bytes.TrimSpace(out), &pwRes); err != nil || !pwRes.OK {
-			t.Fatalf("Playwright /passerelle unexpected output: %v (%s)", err, string(out))
+			t.Fatalf("Playwright /guest unexpected output: %v (%s)", err, string(out))
 		}
 
 		// Verify guest reply and guest document are visible via API.

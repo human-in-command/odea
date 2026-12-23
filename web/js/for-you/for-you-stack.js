@@ -305,7 +305,9 @@ function cardTop(q) {
         text: `· ${q.thread_subject || `fil #${q.thread_id}`}`, onclick: () => navigate(`/threads/${q.thread_id}`) }),
       q.late ? h('span', { class: 'tag pt-late', text: tp('pt.late_tag') }) : null,
       forYouCorner(q, h('span', { class: 'pt-cage', dataset: { rid: String(q.request_id) }, text: shortAge(q) }))),
-    authorSmall(questionCardAuthor(q))];
+    authorSmall(questionCardAuthor(q)),
+    // The departure sits at the top, where it is read without scrolling a long card.
+    'deck' in q || !q.auto_departs_at ? null : departureLine(q)];
 }
 
 /**
@@ -438,9 +440,9 @@ function stackActions(q, zone) {
     'deck' in q ? null : remindAction(q, zone), // a reminder is kept on a request
     action('fil', t('pt.open_thread'), 'fil', () => navigate(`/threads/${q.thread_id}`)),
     action('suiv', t('pt.next_card'), 'suiv', () => push('suivante', zone), ptState.order.length < 2));
-  // A card about to be answered automatically shows when it leaves, and "I'll answer" takes it.
+  // A card about to be answered automatically shows when it leaves (at the top), and "I'll answer" takes it.
   if ('deck' in q || !q.auto_departs_at) return row;
-  return h('div', { class: 'pt-autos' }, departureLine(q), holdButton(q), row);
+  return h('div', { class: 'pt-autos' }, holdButton(q), row);
 }
 
 const REMIND_DELAYS = ['1h', '1d', '1w'];

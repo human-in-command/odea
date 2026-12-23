@@ -9,6 +9,7 @@ import (
 	"math"
 
 	"odea/connector/internal/contract"
+	"odea/shared/apiv3"
 )
 
 // ModeOutsideLaunch: the mode of a termination outside spawn, as written in
@@ -23,17 +24,13 @@ type outsideLaunchResultData struct {
 
 // EndFromParameters: the action's parameters, typed (zero: absent, null or
 // malformed).
-func EndFromParameters(p ActionParameters) contract.EndOutsideLaunch {
-	f := contract.EndOutsideLaunch{}
-	f.By, _ = rawString(p.Via)
-	f.SessionKey, _ = rawString(p.SessionKey)
-	f.Cwd, _ = rawString(p.Cwd)
-	f.Code, _ = rawString(p.Code)
-	if n, ok := rawInt(p.PID); ok && n > 0 && n <= math.MaxInt32 {
-		f.PID = n
+func EndFromParameters(p apiv3.TerminateParameters) contract.EndOutsideLaunch {
+	f := contract.EndOutsideLaunch{By: p.Via, SessionKey: textOf(p.SessionKey), Cwd: p.CWD, Code: p.Code}
+	if p.PID > 0 && p.PID <= math.MaxInt32 {
+		f.PID = p.PID
 	}
-	if n, ok := rawInt64(p.SessionID); ok {
-		f.SessionID = n
+	if p.SessionID != nil {
+		f.SessionID = *p.SessionID
 	}
 	return f
 }
@@ -42,10 +39,10 @@ func EndFromParameters(p ActionParameters) contract.EndOutsideLaunch {
 // odea/session.terminate entry, already "oui") and the tool must support
 // it; then the tool checks and stops. Done: the delivery of the session is
 // dropped.
-func (c *Connector) terminateOutsideLaunch(idStr string, p ActionParameters, name string, o contract.Tool, e contract.Yes) (*ActionResult, error) {
+func (c *Connector) terminateOutsideLaunch(idStr string, p apiv3.TerminateParameters, name string, o contract.Tool, e contract.Yes, via string) (*ActionResult, error) {
 	f := EndFromParameters(p)
 	if f.By != contract.ModeKey && f.By != contract.ModePID {
-		return result("rejected", "unlaunched termination: unknown \"via\" ("+rawStr(p.Via)+")"), nil
+		return result("rejected", "unlaunched termination: unknown \"via\" ("+via+")"), nil
 	}
 	t, ok := o.(contract.TerminatesOutsideLaunch)
 	if !ok || !e.HasMode(f.By) {

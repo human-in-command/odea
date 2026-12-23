@@ -226,12 +226,14 @@ func (s *Service) handoffSpawnActionTarget(
 	return s.resolveHandoffTargetAccount(ctx, sess, prep.Tool, prep.Model, prep.Provider)
 }
 
-func applyHandoffOptionalParams(p *successorLaunchParams, prep preparedHandoff, approvedBy int64) {
+func applyHandoffOptionalParams(p *apiv3.SpawnParameters, prep preparedHandoff, approvedBy int64) {
 	if prep.Model != "" {
 		p.Model = &prep.Model
 	}
 	p.Reasoning = prep.Reasoning
-	p.Level = prep.Level
+	if prep.Level != "" {
+		p.Level = &prep.Level
+	}
 	p.LevelFallback = prep.LevelFallback
 	p.Isolation = prep.Isolation
 	p.FallbackCredit = prep.FallbackCredit
@@ -239,7 +241,8 @@ func applyHandoffOptionalParams(p *successorLaunchParams, prep preparedHandoff, 
 		p.ApprovedBy = approvedBy
 	}
 	if prep.LaunchChoice == domain.ChoiceOdea {
-		p.Choice = domain.ChoiceOdea
+		choice := domain.ChoiceOdea
+		p.Choice = &choice
 	}
 }
 
@@ -317,23 +320,20 @@ func actionAccountOf(targetAccountID *int64, chosenProvider string, accounts []d
 	return out
 }
 
-// PopulateActionAccountParams attaches the resolved account metadata to a spawn
-// action's JSON parameters map.
+// PopulateActionAccountParams records the account a spawn action runs on.
 func PopulateActionAccountParams(
-	paramsMap map[string]any,
+	params *apiv3.SpawnParameters,
 	targetAccountID *int64,
 	chosenProvider string,
 	accounts []domain.ToolAccount,
 ) {
-	a := actionAccountOf(targetAccountID, chosenProvider, accounts)
-	for _, f := range [][2]string{{"provider", a.provider}, {"account_label", a.label}, {"account_key", a.key}, {"account_type", a.accountType}} {
-		if f[1] != "" {
-			paramsMap[f[0]] = f[1]
-		}
-	}
-	if a.id > 0 {
-		paramsMap["tool_account_id"] = a.id
-	}
+	setSpawnAccount(params, actionAccountOf(targetAccountID, chosenProvider, accounts))
+}
+
+func setSpawnAccount(p *apiv3.SpawnParameters, a actionAccount) {
+	p.Provider = a.provider
+	p.ToolAccountID = a.id
+	p.AccountLabel, p.AccountKey, p.AccountType = a.label, a.key, a.accountType
 }
 
 // ResolveFailoverTargetAccount resolves the target account for a credit-failover launch.

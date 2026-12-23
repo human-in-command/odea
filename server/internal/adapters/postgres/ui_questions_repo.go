@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -14,7 +13,6 @@ import (
 
 var (
 	_ uiports.UIQuestionsRepository      = (*UIRepo)(nil)
-	_ uiports.UIAnnouncementsRepository  = (*UIRepo)(nil)
 	_ uiports.QuestionReminderRepository = (*UIRepo)(nil)
 )
 
@@ -191,66 +189,6 @@ func (r *UIRepo) CloseUIQuestionTx(ctx context.Context, params uiports.CloseUIQu
 		return 0, false, fmt.Errorf("commit close ui question tx: %w", err)
 	}
 	return sysMsgID, false, nil
-}
-
-// GetUIAnnouncementActionTarget loads the team and thread metadata for an announcement request.
-func (r *UIRepo) GetUIAnnouncementActionTarget(ctx context.Context, requestID int64) (uiports.UIAnnouncementActionTarget, error) {
-	var target uiports.UIAnnouncementActionTarget
-	err := r.q(ctx).QueryRow(ctx, `
-		SELECT a.team_id, m.thread_id, t.owner_user_id
-		FROM announcements a
-		JOIN messages m ON m.id = a.message_id
-		JOIN threads t ON t.id = m.thread_id
-		WHERE a.message_id = $1
-	`, requestID).Scan(&target.TeamID, &target.ThreadID, &target.OwnerUserID)
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return uiports.UIAnnouncementActionTarget{}, domain.ErrNotFound
-		}
-		return uiports.UIAnnouncementActionTarget{}, fmt.Errorf("lookup announcement %d: %w", requestID, err)
-	}
-	return target, nil
-}
-
-// IsUIAnnouncementTeamMember checks whether userID is a non-guest member of teamID.
-func (r *UIRepo) IsUIAnnouncementTeamMember(ctx context.Context, teamID, userID int64) (bool, error) {
-	var isMember bool
-	if err := r.q(ctx).QueryRow(ctx, `
-		SELECT EXISTS(SELECT 1 FROM team_members tm JOIN teams team ON team.id = tm.team_id LEFT JOIN memberships mb ON mb.organization_id = team.organization_id AND mb.user_id = tm.user_id WHERE tm.team_id = $1 AND tm.user_id = $2 AND COALESCE(mb.role, 'member') <> 'guest')
-	`, teamID, userID).Scan(&isMember); err != nil {
-		return false, fmt.Errorf("check announcement team membership: %w", err)
-	}
-	return isMember, nil
-}
-
-// TakeUIAnnouncement records a take on an announcement request, returning alreadyTaken=true on unique conflict.
-func (r *UIRepo) TakeUIAnnouncement(ctx context.Context, requestID, agentID int64, takenAt time.Time) (int64, bool, error) {
-	var takeID int64
-	err := r.q(ctx).QueryRow(ctx, `
-		INSERT INTO announcement_takes (message_id, agent_id, taken_at)
-		VALUES ($1, $2, $3)
-		RETURNING id
-	`, requestID, agentID, takenAt).Scan(&takeID)
-	if err != nil {
-		if isUniqueViolation(err) {
-			return 0, true, nil
-		}
-		return 0, false, fmt.Errorf("take announcement %d: %w", requestID, err)
-	}
-	return takeID, false, nil
-}
-
-// ReleaseUIAnnouncement releases an active take on an announcement request.
-func (r *UIRepo) ReleaseUIAnnouncement(ctx context.Context, requestID, agentID int64, releasedAt time.Time) (bool, error) {
-	tag, err := r.q(ctx).Exec(ctx, `
-		UPDATE announcement_takes
-		SET released_at = $1, released_reason = 'released'
-		WHERE message_id = $2 AND agent_id = $3 AND released_at IS NULL
-	`, releasedAt, requestID, agentID)
-	if err != nil {
-		return false, fmt.Errorf("release announcement %d: %w", requestID, err)
-	}
-	return tag.RowsAffected() > 0, nil
 }
 
 // SetQuestionReminderTx upserts the person's reminder on a question and writes one
