@@ -2,7 +2,7 @@
 # Autonomous end-to-end functional acceptance runner for odea-server.
 # Spins up ephemeral PostgreSQL 17 + MinIO containers, builds odea-server and
 # the real Go connector binary, runs TestE2EFullRecette (API + Playwright
-# /passerelle + live connector daemon + real worker wakeups + a session run by a
+# /guest + live connector daemon + real worker wakeups + a session run by a
 # fake coding tool), audits logs for unexpected 4xx/5xx errors, and cleans up all
 # temporary resources. No model, no account: the tool is fake-tool/vibe.
 #

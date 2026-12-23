@@ -20,7 +20,7 @@ var staticGoldenFiles = []string{
 	"js/mod.mjs",
 	"vendor/agora-3d.vendor.js",
 	"fonts/a.woff2",
-	"passerelle/index.html",
+	"guest/index.html",
 	"pwa/icons/favicon-32.png",
 	"pwa/manifest.webmanifest",
 	"pwa/sw-removal.js",

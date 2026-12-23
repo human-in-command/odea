@@ -814,11 +814,11 @@ func TestStaticFileServingAndAPI404Preservation(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "pwa", "icons", "favicon-32.png"), []byte("png"), 0o600); err != nil {
 		t.Fatalf("write favicon-32.png: %v", err)
 	}
-	if err := os.MkdirAll(filepath.Join(dir, "passerelle"), 0o700); err != nil {
-		t.Fatalf("mkdir passerelle: %v", err)
+	if err := os.MkdirAll(filepath.Join(dir, "guest"), 0o700); err != nil {
+		t.Fatalf("mkdir guest: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "passerelle", "index.html"), []byte("<!doctype html><title>Guest</title>"), 0o600); err != nil {
-		t.Fatalf("write passerelle/index.html: %v", err)
+	if err := os.WriteFile(filepath.Join(dir, "guest", "index.html"), []byte("<!doctype html><title>Guest</title>"), 0o600); err != nil {
+		t.Fatalf("write guest/index.html: %v", err)
 	}
 
 	handler, _, cookieToken, _ := newUITestSetup(t, dir, 0)
