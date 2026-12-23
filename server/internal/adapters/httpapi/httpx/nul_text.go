@@ -17,7 +17,14 @@ import (
 // session of a machine in one batch, and gives up an action report on a 4xx.
 const connectorPrefix = "/api/v3/connector/"
 
-var rawMessageType = reflect.TypeOf(json.RawMessage(nil))
+// SealedText is a text stored encrypted, as bytes: it may hold any character, so the
+// check leaves it alone.
+type SealedText string
+
+var (
+	rawMessageType = reflect.TypeOf(json.RawMessage(nil))
+	sealedTextType = reflect.TypeOf(SealedText(""))
+)
 
 // checkNUL refuses the first text of the decoded body that holds a NUL character.
 func checkNUL(r *http.Request, dst any) error {
@@ -35,7 +42,7 @@ func checkNUL(r *http.Request, dst any) error {
 func findNUL(v reflect.Value, field string) (string, bool) {
 	switch v.Kind() {
 	case reflect.String:
-		return field, domain.HoldsNUL(v.String())
+		return field, v.Type() != sealedTextType && domain.HoldsNUL(v.String())
 	case reflect.Pointer, reflect.Interface:
 		if v.IsNil() {
 			return "", false
@@ -94,7 +101,9 @@ func rawHoldsNUL(raw []byte) bool {
 		return false
 	}
 	var v any
-	if err := json.Unmarshal(raw, &v); err != nil {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber() // a number too large for a float must not hide the text next to it
+	if err := dec.Decode(&v); err != nil {
 		return false // the route answers for a value it cannot read
 	}
 	_, found := findNUL(reflect.ValueOf(v), "")

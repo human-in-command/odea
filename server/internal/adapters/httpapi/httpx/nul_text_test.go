@@ -37,13 +37,14 @@ func nulRefusal(t *testing.T, path, body string) string {
 
 func TestDecodeJSONRefusesNULInTheFieldsItReads(t *testing.T) {
 	for body, field := range map[string]string{
-		`{"content":"a\u0000b"}`:                             "`content`",
-		`{"request":{"options":[{"label":"a\u0000"}]}}`:      "`request.options`",
-		`{"request":{"options":["a\u0000"]}}`:                "`request.options`",
-		`{"files":["ok","\u0000"]}`:                          "`files`",
-		`{"labels":{"k\u0000ey":"v"}}`:                       "`labels`",
-		`{"labels":{"secretkey":"\u0000"}}`:                  "`labels`",
-		`{"request":{"options":[{"deep\u0000":{"x":"y"}}]}}`: "`request.options`",
+		`{"content":"a\u0000b"}`:                                  "`content`",
+		`{"request":{"options":[{"label":"a\u0000"}]}}`:           "`request.options`",
+		`{"request":{"options":["a\u0000"]}}`:                     "`request.options`",
+		`{"files":["ok","\u0000"]}`:                               "`files`",
+		`{"labels":{"k\u0000ey":"v"}}`:                            "`labels`",
+		`{"labels":{"secretkey":"\u0000"}}`:                       "`labels`",
+		`{"request":{"options":[{"deep\u0000":{"x":"y"}}]}}`:      "`request.options`",
+		`{"request":{"options":[{"n":1e400,"label":"a\u0000"}]}}`: "`request.options`",
 	} {
 		why := nulRefusal(t, "/api/v3/threads", body)
 		if !strings.HasPrefix(why, field+" holds a NUL character") {
