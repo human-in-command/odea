@@ -82,6 +82,8 @@ const LABELS = {
     'adm.users_orgs': 'Users & organizations',
     'adm.machines': 'Machines & enrollments',
     'adm.telemetry': 'Telemetry & feedback',
+    'adm.telemetry_calls': '{n} calls',
+    'adm.telemetry_p95': 'p95 latency {ms} ms',
     'adm.health_version': 'Version',
     'adm.health_db': 'Database',
     'adm.health_sessions': 'Active sessions',
@@ -126,6 +128,8 @@ const LABELS = {
     'adm.users_orgs': 'Comptes et organisations',
     'adm.machines': 'Machines et enrôlements',
     'adm.telemetry': 'Télémétrie et retours',
+    'adm.telemetry_calls': '{n} appels',
+    'adm.telemetry_p95': 'latence p95 {ms} ms',
     'adm.health_version': 'Version',
     'adm.health_db': 'Base de données',
     'adm.health_sessions': 'Sessions actives',
@@ -427,7 +431,7 @@ export function functionalRows(telemetry) {
   const endpoints = telemetry && Array.isArray(telemetry.endpoints) ? telemetry.endpoints : [];
   return endpoints.map((e) => ({
     name: `${e.method} ${e.route}`,
-    summary: String(e.count),
-    detail: `${Math.round(e.p95_ms)} ms`,
+    summary: admT('adm.telemetry_calls', { n: e.count }),
+    detail: admT('adm.telemetry_p95', { ms: Math.round(e.p95_ms) }),
   }));
 }

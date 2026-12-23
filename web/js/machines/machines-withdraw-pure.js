@@ -84,16 +84,12 @@ export function mergeCandidates(source, activeMachines) {
 /**
  * @param {string} sourceName
  * @param {string} targetName
- * @param {{presences_transferred?: unknown, presences_archived?: unknown, sessions_ended?: unknown}} [res]
+ * @param {{sessions_ended?: unknown}} [res]
  * @returns {string}
  */
 export function mergeSummary(sourceName, targetName, res = {}) {
   const parts = [];
-  const transferred = Math.max(0, Math.floor(Number(res.presences_transferred) || 0));
-  const archived = Math.max(0, Math.floor(Number(res.presences_archived) || 0));
   const sessions = Math.max(0, Math.floor(Number(res.sessions_ended) || 0));
-  if (transferred > 0) parts.push(tn('machines.merge_presences_transferred', transferred));
-  if (archived > 0) parts.push(tn('machines.merge_presences_archived', archived));
   if (sessions > 0) parts.push(tn('machines.retire_sessions', sessions));
   const suffix = parts.length ? ` · ${parts.join(' · ')}` : '';
   return tp('machines.merge_done', { source: sourceName, target: targetName, detail: suffix });

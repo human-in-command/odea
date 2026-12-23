@@ -10,17 +10,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
+import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 
 const CONSOLE = await import(fileURLToPath(new URL('../../../web/js/admin/admin-console-pure.js', import.meta.url)));
 const MACHINES = await import(fileURLToPath(new URL('../../../web/js/machines/machines-withdraw-pure.js', import.meta.url)));
 const P = { functionalRows: CONSOLE.functionalRows, consoleMachine: MACHINES.consoleMachine, mergeNames: MACHINES.mergeNames };
 
 test('(a) the functional telemetry rows are read from `endpoints`, the name the server sends', () => {
-  const rows = P.functionalRows({
+  const answer = {
     server_time: '2026-12-23T10:00:00Z',
     endpoints: [{ route: '/api/v3/ui/x', method: 'GET', count: 12, ok_count: 10, err_4xx: 1, err_5xx: 1, p50_ms: 3, p95_ms: 41.6 }],
-  });
-  assert.deepEqual(rows, [{ name: 'GET /api/v3/ui/x', summary: '12', detail: '42 ms' }]);
+  };
+  setAppLanguage('en');
+  assert.deepEqual(P.functionalRows(answer), [{ name: 'GET /api/v3/ui/x', summary: '12 calls', detail: 'p95 latency 42 ms' }]);
+  setAppLanguage('fr');
+  assert.deepEqual(P.functionalRows(answer), [{ name: 'GET /api/v3/ui/x', summary: '12 appels', detail: 'latence p95 42 ms' }]);
 });
 
 test('(a) an answer without tracked endpoints gives no row, so the section is hidden', () => {
