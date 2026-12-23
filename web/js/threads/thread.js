@@ -416,6 +416,7 @@ export async function loadThread(id, keep) {
   clearTints(/** @type {Parameters<typeof clearTints>[0]} */ (/** @type {unknown} */ (t.tints)));
   trackingThread = null;
   await showThread(main, t, id, { keep: !!keep, tops, appScrolls, stale });
+  if (stale()) return;
   showUnreadThread(main, t.unread);
 }
 

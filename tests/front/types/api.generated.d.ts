@@ -3880,7 +3880,7 @@ export interface Apiv3UnmergeResponse {
 }
 
 /** Go: odea/shared/apiv3.UnreadPart */
-export type Apiv3UnreadPart = 'account_aliases' | 'account_choices' | 'account_usage' | 'agent_identities' | 'auto_handoff_count' | 'awaiting_human' | 'confirmed_roots' | 'cycle_volumes' | 'ended_sessions' | 'handoffs' | 'human_wakeup' | 'ignored_repositories' | 'installations' | 'last_messages' | 'launch_threads' | 'machine_choices' | 'machine_load' | 'machine_tokens' | 'measured_since' | 'merge_targets' | 'message_counts' | 'open_sessions' | 'project_index' | 'quota_history' | 'quotas' | 'repo_colors' | 'session_actions' | 'session_launches' | 'session_lineage' | 'session_threads' | 'subscriptions' | 'successor_presence' | 'takeovers' | 'thread_links' | 'thread_projects' | 'thread_sheet' | 'thread_subjects' | 'token_activity' | 'tool_accounts';
+export type Apiv3UnreadPart = 'account_aliases' | 'account_choices' | 'account_usage' | 'agent_identities' | 'auto_handoff_count' | 'awaiting_human' | 'confirmed_roots' | 'cycle_volumes' | 'ended_sessions' | 'handoffs' | 'human_wakeup' | 'ignored_repositories' | 'installations' | 'last_messages' | 'launch_threads' | 'machine_choices' | 'machine_load' | 'machine_tokens' | 'measured_since' | 'merge_targets' | 'message_counts' | 'open_sessions' | 'project_index' | 'quota_history' | 'quotas' | 'repo_colors' | 'session_actions' | 'session_launches' | 'session_lineage' | 'session_projects' | 'session_threads' | 'subscriptions' | 'successor_presence' | 'takeovers' | 'thread_links' | 'thread_projects' | 'thread_sheet' | 'thread_subjects' | 'token_activity' | 'tool_accounts';
 
 /** Go: odea/shared/apiv3.UpdateRequestStatusInner */
 export interface Apiv3UpdateRequestStatusInner {

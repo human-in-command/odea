@@ -25,6 +25,7 @@ const LABELS = Object.freeze(/** @type {Record<string, string>} */ ({
   handoffs: 'unread.handoffs',
   measured_since: 'unread.history',
   project_index: 'unread.projects',
+  session_projects: 'unread.projects',
   thread_projects: 'unread.projects',
   awaiting_human: 'unread.awaiting',
   human_wakeup: 'unread.wakeups',
@@ -32,7 +33,6 @@ const LABELS = Object.freeze(/** @type {Record<string, string>} */ ({
   successor_presence: 'unread.presence',
   auto_handoff_count: 'unread.auto_handoff',
 }));
-
 
 /**
  * The sentence naming what could not be read, or null when everything was.

@@ -251,11 +251,19 @@ func ThreadSpaceSet(projectSets []SpaceSet) SpaceSet {
 	}
 	keySets := make([][]string, 0, len(projectSets))
 	allSpaces := false
+	unreadable := false
 	for _, ps := range projectSets {
 		if ps.AllSpaces {
 			allSpaces = true
 		}
+		if ps.Unreadable {
+			unreadable = true
+		}
 		keySets = append(keySets, ps.Keys)
+	}
+	if unreadable && !allSpaces {
+		// a project that cannot be read may be the one that places the thread: hidden under a filter
+		return SpaceSet{Keys: []string{}, Unreadable: true}
 	}
 	return SpaceSet{
 		Keys:      UnionSpaceKeys(keySets),
@@ -335,6 +343,18 @@ func TeamSpaceVisible(threadSets, availabilitySets []SpaceSet, mode string) bool
 func ForeignSessionSpaceSet(affiliationSets []SpaceSet) SpaceSet {
 	if len(affiliationSets) == 0 {
 		return SpaceSet{Keys: []string{}}
+	}
+	// AllSpaces is visible under any filter; an unreadable affiliation is hidden under one, and
+	// it outweighs an unclassified affiliation, which would otherwise show the session.
+	for _, s := range affiliationSets {
+		if s.AllSpaces {
+			return SpaceSet{Keys: []string{}, AllSpaces: true}
+		}
+	}
+	for _, s := range affiliationSets {
+		if s.Unreadable {
+			return SpaceSet{Keys: []string{}, Unreadable: true}
+		}
 	}
 	seen := map[string]bool{}
 	for _, s := range affiliationSets {

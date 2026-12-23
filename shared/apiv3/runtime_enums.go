@@ -443,6 +443,7 @@ const (
 	UnreadPartRepoColors      UnreadPart = "repo_colors"
 	UnreadPartMessageCounts   UnreadPart = "message_counts"
 	UnreadPartSessionLaunches UnreadPart = "session_launches"
+	UnreadPartSessionProjects UnreadPart = "session_projects"
 	UnreadPartThreadSubjects  UnreadPart = "thread_subjects"
 	UnreadPartMeasuredSince   UnreadPart = "measured_since"
 	UnreadPartHandoffs        UnreadPart = "handoffs"

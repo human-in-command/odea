@@ -45,6 +45,7 @@ func (h *Handler) loadPulseSessionProjects(
 	ctx context.Context,
 	actor domain.Actor,
 	openSessionIDs []int64,
+	unread *sessionapp.UnreadParts,
 ) (map[int64]domain.SpaceSet, map[int64]domain.ProjectIndexRepo, domain.ProjectIndexRepo) {
 	sessSpaces := make(map[int64]domain.SpaceSet, len(openSessionIDs))
 	sessProjects := make(map[int64]domain.ProjectIndexRepo, len(openSessionIDs))
@@ -70,12 +71,12 @@ func (h *Handler) loadPulseSessionProjects(
 	}
 
 	idx, idxErr := h.deps.LoadProjectIndex(ctx, actor.UserID)
-	if idxErr != nil {
+	if !unread.Read(ctx, apiv3.UnreadPartProjectIndex, idxErr) {
 		return httpx.UnreadableSpaces(queryIDs), sessProjects, callerProject
 	}
 	rows, err := h.deps.ListSessionProjectRows(ctx, queryIDs)
-	if err != nil {
-		return sessSpaces, sessProjects, callerProject
+	if !unread.Read(ctx, apiv3.UnreadPartSessionProjects, err) {
+		return httpx.UnreadableSpaces(queryIDs), sessProjects, callerProject
 	}
 	for _, row := range rows {
 		if p, ok := httpx.ResolveSessionProject(actor.UserID, idx, row.Input, row.MachineOwner); ok {

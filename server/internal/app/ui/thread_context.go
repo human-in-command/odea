@@ -55,7 +55,8 @@ func (s *Service) LoadThreadContextsWith(ctx context.Context, userID int64, thre
 	unread := shared.NewUnreadParts(nil)
 	indexRead := unread.Read(ctx, apiv3.UnreadPartProjectIndex, idxErr)
 	rows, err := s.stores.ThreadContext.ListThreadSessionProjectRows(ctx, threadIDs)
-	if indexRead && unread.Read(ctx, apiv3.UnreadPartThreadProjects, err) {
+	rowsRead := indexRead && unread.Read(ctx, apiv3.UnreadPartThreadProjects, err)
+	if rowsRead {
 		for _, row := range rows {
 			if row.IsCurrent && !row.IsHuman {
 				hasCurrent[row.ThreadID] = true
@@ -89,7 +90,8 @@ func (s *Service) LoadThreadContextsWith(ctx context.Context, userID int64, thre
 
 	for _, tid := range threadIDs {
 		spaces, names := domain.DeriveThreadContext(currentProjects[tid], historyProjects[tid], hasCurrent[tid])
-		if !indexRead {
+		if !indexRead || !rowsRead {
+			// no rows read: unclassified would show the thread under any filter
 			spaces, names = domain.SpaceSet{Unreadable: true}, nil
 		}
 		out[tid] = ThreadContext{
