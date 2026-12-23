@@ -138,7 +138,8 @@ export function setG5() {
   graph.g5 = d;
   updateIslands();
   const centers = new Map(d.iles.map((i) => [i.repo, i]));
-  drawStreets(city ? cityStreets(entry.sessions, d.sessions, centers) : [], city ? cityBases(entry.sessions, d.sessions) : []);
+  drawStreets(city ? cityStreets(entry.sessions, d.sessions, centers) : [],
+    (seen) => (city ? cityBases(entry.sessions, d.sessions, seen) : []));
   // New data already restart the engine; otherwise the restart waits for the library to have
   // set up its simulation (restarting before made the frame fail).
   if (moves && !graph.donneesNeuves) {
