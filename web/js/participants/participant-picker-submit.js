@@ -65,10 +65,11 @@ function materializeDraftIfNeed(ctx) {
 /**
  * The text of a refused launch: what the interface knows to say, else the server's `why`.
  * @param {ApiFailure} err @param {LaunchBody} body
+ * @param {boolean} approveHere the line offers to approve and launch again
  * @returns {string}
  */
-function refusalText(err, body) {
-  return missingRefusal(err, body) || launchRefusalText(err, body) || (err.body && err.body.why) || '';
+function refusalText(err, body, approveHere) {
+  return missingRefusal(err, body) || launchRefusalText(err, body, approveHere) || (err.body && err.body.why) || '';
 }
 
 /**
@@ -109,9 +110,11 @@ async function launchInNewThread(threadId, launches) {
     } catch (e) {
       const err = /** @type {ApiFailure} */ (e);
       const ex = exhaustedRefusal(err);
+      const approval = approvalRequested(err);
       refused.push({
-        ...l.resume, approval: approvalRequested(err), exhausted: ex ? ex.why : null,
-        error: ex ? ex.why : refusalText(err, l.body)
+        ...l.resume, approval, exhausted: ex ? ex.why : null,
+        // The refused lines reopen in a window that can launch: it shows the button.
+        error: ex ? ex.why : refusalText(err, l.body, !!approval)
           || (err.status === 401 ? tp('cp.session_expired') : tp('cp.launch_refused')),
       });
     }
@@ -227,7 +230,7 @@ async function addLaunches(ctx, launches) {
       if (ex) { ctx.markExhausted(l.line, ex.why); refusal += 1; continue; }
       const a = approvalRequested(err);
       if (a) toApprove += 1; else refusal += 1;
-      ctx.mark(l.line, refusalText(err, l.body) || tp('cp.launch_refused'), a);
+      ctx.mark(l.line, refusalText(err, l.body, !!(a && ctx.opts.launch)) || tp('cp.launch_refused'), a);
     }
   }
   return { refusal, toApprove };
