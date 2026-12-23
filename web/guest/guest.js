@@ -414,7 +414,7 @@ $('guest-deposit').addEventListener('submit', async (ev) => {
     $('guest-deposit').hidden = true;
     applyView();
     $('guest-deposit-error').textContent = '';
-    // Written access reads nothing back: the confirmation is the only sign the document went in.
+    // Write-only access reads nothing back: the confirmation is the only sign the document went in.
     $('guest-status').textContent = tp('guest.deposit_sent');
     if (view.read) setThread(await call('GET', `/thread?after=${latest}`));
   } catch (e) {

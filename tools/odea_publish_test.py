@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.machinery
 import importlib.util
 import json
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -91,6 +92,45 @@ class OdeaPublishTest(unittest.TestCase):
                 pub.set_machines_version(dest, "0.4.0", ["Bad_Name"])
             with self.assertRaises(pub.Refusal):
                 pub.set_machines_version(dest, "0.4.1", ["host-a"])
+
+
+class BuildBinariesTest(unittest.TestCase):
+    def test_two_targets_each_get_their_own_binary_in_the_output_folder(self) -> None:
+        # Regression (#1743): the output folder and the binary shared a name, so the second
+        # target was written under the first binary's name.
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            source = root / "src"
+            (source / "connector").mkdir(parents=True)
+            (source / "connector" / "go.mod").write_text("module odea/connector\n", encoding="utf-8")
+            out = root / "out"
+            built = []
+
+            def fake_run(cmd, **kwargs):
+                built.append((cmd[cmd.index("-o") + 1], kwargs["env"]["GOOS"], kwargs["env"]["GOARCH"]))
+                Path(cmd[cmd.index("-o") + 1]).write_bytes(b"binary")
+                return subprocess.CompletedProcess(cmd, 0, "", "")
+
+            key = root / "k.pem"
+            key.write_text("", encoding="utf-8")
+            with mock.patch.object(pub, "check_private_key"), \
+                 mock.patch.object(pub, "public_raw", return_value=b"\x00" * 32), \
+                 mock.patch.object(pub.shutil, "which", return_value="/usr/bin/go"), \
+                 mock.patch.object(pub.subprocess, "run", side_effect=fake_run), \
+                 mock.patch.object(pub, "say"):
+                pub.build_binaries("0.1.0", key, source, out, ["linux-amd64", "darwin-arm64"])
+
+            self.assertEqual(
+                built,
+                [
+                    (str(out / "odea-linux-amd64"), "linux", "amd64"),
+                    (str(out / "odea-darwin-arm64"), "darwin", "arm64"),
+                ],
+            )
+            self.assertTrue((out / "odea-linux-amd64").is_file())
+            self.assertTrue((out / "odea-darwin-arm64").is_file())
 
 
 if __name__ == "__main__":

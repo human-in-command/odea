@@ -271,7 +271,7 @@ def ldflags(args) -> int:
 
 
 def build_binaries(version: str, key: Path, source: Path, out: Path,
-                        targets: list[str] | None = None) -> bytes:
+                   targets: list[str] | None = None) -> bytes:
     """Compile Go targets from `connector/` with the version and the Ed25519
     public key from `key` injected via `-ldflags`. Returns the raw key."""
     if not RE_VERSION.match(version):
@@ -292,15 +292,15 @@ def build_binaries(version: str, key: Path, source: Path, out: Path,
     env = dict(os.environ, CGO_ENABLED="0")
     for target in names:
         os_name, arch = target.split("-", 1)
-        out = out / file_of(target)
+        binary = out / file_of(target)
         p = subprocess.run(
-            ["go", "build", "-trimpath", "-ldflags", drapeaux, "-o", str(out), "./cmd/odea"],
+            ["go", "build", "-trimpath", "-ldflags", drapeaux, "-o", str(binary), "./cmd/odea"],
             cwd=str(connector_dir), env={**env, "GOOS": os_name, "GOARCH": arch},
             capture_output=True, text=True,
         )
         if p.returncode != 0:
             raise Refusal(f"go build {target} failed: {(p.stderr or p.stdout).strip()[:400]}")
-        say(f"  built {target:<14} {out.stat().st_size:>10} B  (key {key_id(brute)} injected)")
+        say(f"  built {target:<14} {binary.stat().st_size:>10} B  (key {key_id(brute)} injected)")
     return brute
 
 
