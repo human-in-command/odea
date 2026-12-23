@@ -10907,6 +10907,13 @@ paths:
             minimum: 1
             maximum: 24
             title: Window H
+        - name: until
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+            title: Until
       responses:
         '200':
           description: Successful response
@@ -46654,7 +46661,7 @@ components:
             - active
             - suspended
     UiMessageHistoryResponse:
-      description: MessageHistoryResponse is the payload of GET /api/v3/ui/message-history, messages oldest first. Truncated says older messages or less recently active threads of the period were left out.
+      description: 'MessageHistoryResponse is the payload of GET /api/v3/ui/message-history, messages oldest first. Truncated says older messages or less recently active threads of the period were left out: the older messages are read with until set to the time of the first one.'
       type: object
       required:
         - messages

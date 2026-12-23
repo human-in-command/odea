@@ -71,6 +71,19 @@ func TestUIMessageHistoryRightsPG17(t *testing.T) {
 		}
 	}
 
+	earlier := now.Add(-time.Hour).UTC().Format(time.RFC3339)
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodGet, "/api/v3/ui/message-history?until="+earlier, nil, h.OpHeaders)
+	testhttp.MustStatus(t, resp, raw, http.StatusOK)
+	out.Messages = nil
+	if err := json.Unmarshal(raw, &out); err != nil {
+		t.Fatalf("decode history until: %v", err)
+	}
+	for _, m := range out.Messages {
+		if m.ID == mineMessage {
+			t.Fatalf("message %d written after until is listed", m.ID)
+		}
+	}
+
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodGet, "/api/v3/ui/message-history?window_h=25", nil, h.OpHeaders)
 	if resp.StatusCode < 400 || resp.StatusCode >= 500 {
 		t.Fatalf("window_h=25: %d %s", resp.StatusCode, raw)

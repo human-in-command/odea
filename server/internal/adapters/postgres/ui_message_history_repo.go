@@ -8,11 +8,12 @@ import (
 	uiports "odea/server/internal/ports/ui"
 )
 
-// ListMessageHistory returns the latest limit non-system messages since since in the
+// ListMessageHistory returns the latest limit non-system messages from since to until,
+// until excluded, in the
 // threads userID sees, newest first. It reads no content. A reader is one of userID's own
 // sessions, alive when the message was written, whose thread receipt reaches it: like the
 // deliveries of the recent feed, another user's receipts are never read.
-func (r *UIRepo) ListMessageHistory(ctx context.Context, userID int64, since time.Time, limit int) ([]uiports.UIHistoryMessageRow, error) {
+func (r *UIRepo) ListMessageHistory(ctx context.Context, userID int64, since, until time.Time, limit int) ([]uiports.UIHistoryMessageRow, error) {
 	// The receipts are joined once for the whole period: thread_receipts has no index on
 	// thread_id, so a subquery per message would read it as many times as there are messages.
 	rows, err := r.q(ctx).Query(ctx, `
@@ -21,7 +22,7 @@ func (r *UIRepo) ListMessageHistory(ctx context.Context, userID int64, since tim
 			FROM messages msg
 			JOIN threads t ON t.id = msg.thread_id
 			WHERE msg.kind <> 'system' AND msg.deleted_at IS NULL AND msg.archived_at IS NULL
-			  AND msg.created_at >= $2
+			  AND msg.created_at >= $2 AND msg.created_at < $4
 			  AND t.state <> 'archived'
 			  AND `+uiUserSeesThreadSQL+`
 			ORDER BY msg.created_at DESC, msg.id DESC
@@ -50,7 +51,7 @@ func (r *UIRepo) ListMessageHistory(ctx context.Context, userID int64, since tim
 		LEFT JOIN machines am ON am.id = a.machine_id
 		LEFT JOIN sessions s ON s.id = p.author_session
 		ORDER BY p.created_at DESC, p.id DESC
-	`, userID, since, limit)
+	`, userID, since, limit, until)
 	if err != nil {
 		return nil, fmt.Errorf("list message history: %w", err)
 	}
@@ -72,17 +73,18 @@ func (r *UIRepo) ListMessageHistory(ctx context.Context, userID int64, since tim
 }
 
 // ListThreadSpans returns the non-archived threads userID sees that were open at any time
-// since since: open now, or closed after since.
-func (r *UIRepo) ListThreadSpans(ctx context.Context, userID int64, since time.Time, limit int) ([]uiports.UIThreadSpanRow, error) {
+// from since to until: opened before until, and open now or closed after since.
+func (r *UIRepo) ListThreadSpans(ctx context.Context, userID int64, since, until time.Time, limit int) ([]uiports.UIThreadSpanRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT t.id, t.created_at, t.closed_at
 		FROM threads t
 		WHERE t.state <> 'archived'
 		  AND (t.state = 'open' OR t.closed_at >= $2)
+		  AND t.created_at < $4
 		  AND `+uiUserSeesThreadSQL+`
 		ORDER BY t.last_activity_at DESC, t.id DESC
 		LIMIT $3
-	`, userID, since, limit)
+	`, userID, since, limit, until)
 	if err != nil {
 		return nil, fmt.Errorf("list thread spans: %w", err)
 	}

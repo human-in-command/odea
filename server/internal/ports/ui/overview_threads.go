@@ -146,8 +146,8 @@ type UIOverviewThreadsRepository interface {
 	ListOverviewThreads(ctx context.Context, userID int64, windowStart time.Time, allTime bool) ([]UIOverviewThreadRow, error)
 	ListOverviewThreadMessages(ctx context.Context, threadIDs []int64, windowStart time.Time) ([]UIOverviewThreadMessageRow, error)
 	ListOverviewThreadLast3(ctx context.Context, threadIDs []int64) ([]UIOverviewLast3Row, error)
-	ListMessageHistory(ctx context.Context, userID int64, since time.Time, limit int) ([]UIHistoryMessageRow, error)
-	ListThreadSpans(ctx context.Context, userID int64, since time.Time, limit int) ([]UIThreadSpanRow, error)
+	ListMessageHistory(ctx context.Context, userID int64, since, until time.Time, limit int) ([]UIHistoryMessageRow, error)
+	ListThreadSpans(ctx context.Context, userID int64, since, until time.Time, limit int) ([]UIThreadSpanRow, error)
 }
 
 // UIOverviewThreadMeta bundles, by thread ID, the per-thread overview reads that
