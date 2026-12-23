@@ -5098,6 +5098,11 @@ export interface ContentDeckRemarkListResponse {
   total: number;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/content.deckVerdictsResponse */
+export interface ContentDeckVerdictsResponse {
+  blocks: Apiv3BlockResponse[] | null;
+}
+
 /** Go: odea/server/internal/adapters/httpapi/content.destroyHumanSecretResponse */
 export interface ContentDestroyHumanSecretResponse {
   destroyed: boolean;
@@ -10855,6 +10860,7 @@ export interface Routes {
   'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/restore': Apiv3DeckResponse;
   'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/sections': Apiv3BlockResponse;
   'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/unpin': Apiv3DeckResponse;
+  'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/verdicts': ContentDeckVerdictsResponse;
   'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/visit': UiVisitDeckResponseJSON;
   'POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/archive': Apiv3DocumentResponse;
   'POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/erase': UiEraseDocumentJSON;

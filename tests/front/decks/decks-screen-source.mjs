@@ -22,6 +22,7 @@ export const DECK_SCREEN_MODULES = [
   'decks-screen-block-modal.js',
   'decks-screen-left.js',
   'decks-screen-draw.js',
+  'decks-screen-table.js',
 ];
 
 export const moduleSource = (name) => readFileSync(JS + name, 'utf8');

@@ -148,7 +148,7 @@ function shownPanel({ state, center, block }) {
   let id = state.current;
   if (state.mode === 'bureau') {
     const zone = center.getBoundingClientRect();
-    const cards = [.../** @type {NodeListOf<HTMLElement>} */ (center.querySelectorAll('.trv-card[data-bloc]'))].map((el) => {
+    const cards = [.../** @type {NodeListOf<HTMLElement>} */ (center.querySelectorAll('.trv-card[data-bloc], .trv-trow[data-bloc]'))].map((el) => {
       const r = el.getBoundingClientRect();
       return { id: Number(el.dataset.bloc), top: r.top - zone.top, bottom: r.bottom - zone.top };
     });
