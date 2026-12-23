@@ -49,7 +49,7 @@ fi
 
 if [ ! -f "$KEY" ]; then
   echo "odea-entrypoint: generating Ed25519 host-signing key in $KEY" >&2
-  python3 /app/tools/odea-publier --cle "$KEY" creer-cle >/dev/null
+  python3 /app/tools/odea-publish --key "$KEY" create-key >/dev/null
 fi
 
 should_publish() {
@@ -75,7 +75,7 @@ PY
 
 if should_publish; then
   echo "odea-entrypoint: publishing signed host connector binaries ($VER) into $POSTE_DIR" >&2
-  python3 /app/tools/odea-publier --cle "$KEY" --dest "$POSTE_DIR" publier "$VER" --depuis "$DIST_DIR"
+  python3 /app/tools/odea-publish --key "$KEY" --dest "$POSTE_DIR" publish "$VER" --from-dir "$DIST_DIR"
 fi
 
 export ODEA_BINARIES_DIR="$POSTE_DIR"

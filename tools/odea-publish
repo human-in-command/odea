@@ -1,0 +1,642 @@
+#!/usr/bin/env python3
+"""odea-publish — signs and publishes the Odea host connector binary.
+
+Copies built connector binaries (`odea-linux-amd64`, `odea-darwin-arm64`,
+`odea-windows-amd64.exe`…) into the published binaries directory
+(`ODEA_BINARIES_DIR`, default `~/.local/share/odea/poste`),
+recomputes their sha256 on the copy, signs each with Ed25519, verifies the
+signature, and writes the manifest. Odea serves them immediately without
+restarting (`GET /api/v3/onboarding/agora/versions`).
+
+    odea-publish create-key                  # once: create the private key (0600)
+    odea-publish public-key                  # public key to embed in the Go binary
+    odea-publish publish 0.1.0 --from-dir ~/artifacts/run-42 [--machines host1] [--partial]
+    odea-publish verify 0.1.0                # re-read and verify sha256 and signatures
+    odea-publish current 0.1.0               # switch back to an already published version
+    odea-publish machines 0.1.0 host1,host2  # update served `machines` allowlist without re-signing
+    odea-publish serve 0.1.0                 # serve the current version to all machines
+    odea-publish next                        # print next patch version from served manifest
+
+Layout:
+    <publies>/manifeste.json                 the current (served) version
+    <publies>/<version>/manifeste.json       manifest for that version
+    <publies>/<version>/odea-<os>-<arch>    its binaries (.exe on Windows)
+
+A published version is never overwritten: publish a new one instead.
+
+Signed payload per target (exact UTF-8 bytes):
+    "agora-poste\\n<version>\\n<target>\\n<hex sha256>\\n"
+The signature (64 bytes, base64) binds version, target, and digest. The
+manifest carries `cle`: the first 16 hex chars of the sha256 of the raw public
+key (32 bytes), so the binary selects the matching embedded key (it embeds two
+keys to allow key rotation without breaking connectors).
+
+Private key: `~/.config/odea-publication/ed25519.pem`, mode 0600 in a 0700
+directory outside the repo, never printed; refused if readable by others.
+Signing uses `openssl` (3.x: `pkeyutl -rawin`), Python stdlib for the rest
+— zero external dependencies.
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import hashlib
+import json
+import os
+import re
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+from typing import Any
+
+ICI = Path(__file__).resolve().parent
+SERVICE = ICI.parent
+KEY_DEFAULT = Path("~/.config/odea-publication/ed25519.pem").expanduser()
+PUBLISHED_DEFAULT = Path("~/.local/share/odea/poste").expanduser()
+# SubjectPublicKeyInfo DER of an Ed25519 key: this prefix followed by 32 bytes.
+DER_PUBLIC_PREFIX = bytes.fromhex("302a300506032b6570032100")
+
+# -- publication rules (inlined from legacy installation module) --------------------------
+
+SYSTEMS = ("linux", "darwin", "windows")
+ARCHITECTURES = ("amd64", "arm64")
+TARGETS = tuple(f"{s}-{a}" for s in SYSTEMS for a in ARCHITECTURES)
+# Semantic version, optionally with a prerelease suffix; used as a directory name.
+RE_VERSION = re.compile(r"^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}(-[0-9A-Za-z][0-9A-Za-z.]{0,30})?\Z")
+RE_SHA256 = re.compile(r"^[0-9a-f]{64}\Z")
+RE_MACHINE = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}\Z")
+SIGNED_HEADER = "agora-poste"
+MANIFEST_FORMAT = 1
+MANIFEST = "manifeste.json"
+
+
+class InvalidManifest(ValueError):
+    pass
+
+
+def file_of(target: str) -> str:
+    """Return the binary filename for a given os-arch target."""
+    return f"odea-{target}" + (".exe" if target.startswith("windows-") else "")
+
+
+def legacy_file_of(target: str) -> str:
+    """Return the pre-0.4.0 Agora binary filename accepted in archived manifests."""
+    return f"agora-{target}" + (".exe" if target.startswith("windows-") else "")
+
+
+def signed_message(version: str, target: str, sha256: str) -> bytes:
+    """Return the exact UTF-8 payload signed with Ed25519 for a target."""
+    return f"{SIGNED_HEADER}\n{version}\n{target}\n{sha256}\n".encode("utf-8")
+
+
+def key_id(public_key: bytes) -> str:
+    """Return the short identifier (first 16 hex chars of sha256) of a raw Ed25519 public key."""
+    return hashlib.sha256(public_key).hexdigest()[:16]
+
+
+def validate_manifest(m: Any) -> dict:
+    """Validate the shape of a publication manifest and return it, or raise InvalidManifest."""
+    if not isinstance(m, dict) or m.get("format") != MANIFEST_FORMAT:
+        raise InvalidManifest(f"format {MANIFEST_FORMAT} expected")
+    if not isinstance(m.get("version"), str) or not RE_VERSION.match(m["version"]):
+        raise InvalidManifest(f"unreadable version: {m.get('version')!r}")
+    if not isinstance(m.get("publie_le"), str) or not isinstance(m.get("cle"), str):
+        raise InvalidManifest("publie_le and cle are required")
+    public_key_text = m.get("cle_publique")
+    if public_key_text is not None:
+        if not isinstance(public_key_text, str) or not public_key_text.strip():
+            raise InvalidManifest("cle_publique: non-empty base64 expected")
+        try:
+            if len(base64.b64decode(public_key_text.strip(), validate=True)) != 32:
+                raise InvalidManifest("cle_publique: 32 bytes expected")
+        except InvalidManifest:
+            raise
+        except Exception:
+            raise InvalidManifest("cle_publique: invalid base64") from None
+    machines = m.get("machines")
+    if machines is not None and (not isinstance(machines, list) or not machines or not all(
+            isinstance(x, str) and RE_MACHINE.match(x) for x in machines)):
+        raise InvalidManifest("machines: expected a list of machine names, or omitted")
+    targets = m.get("cibles")
+    if not isinstance(targets, dict) or not targets:
+        raise InvalidManifest("cibles: at least one required")
+    for target, c in targets.items():
+        if target not in TARGETS:
+            raise InvalidManifest(f"unknown target: {target!r}")
+        if not isinstance(c, dict) or c.get("fichier") not in (file_of(target), legacy_file_of(target)) \
+                or not isinstance(c.get("sha256"), str) or not RE_SHA256.match(c["sha256"]) \
+                or isinstance(c.get("taille"), bool) or not isinstance(c.get("taille"), int) \
+                or c["taille"] <= 0 or not isinstance(c.get("signature"), str) \
+                or not c["signature"]:
+            raise InvalidManifest(f"target {target}: requires fichier, sha256, taille, signature")
+    return m
+
+
+class Refusal(Exception):
+    pass
+
+
+def say(msg: str) -> None:
+    print(msg, flush=True)
+
+
+# -- openssl ------------------------------------------------------------------------------
+
+def _openssl(*args: str, stdin: bytes = b"") -> bytes:
+    if shutil.which("openssl") is None:
+        raise Refusal("openssl not found (install openssl package)")
+    p = subprocess.run(["openssl", *args], input=stdin, capture_output=True)
+    if p.returncode != 0:
+        # openssl stderr: never contains key material, only diagnostic output.
+        raise Refusal(f"openssl {args[0]} failed: {p.stderr.decode(errors='replace').strip()[:300]}")
+    return p.stdout
+
+
+def check_private_key(key: Path) -> None:
+    if not key.is_file():
+        raise Refusal(f"private key not found: {key} (run odea-publish create-key)")
+    mode = stat.S_IMODE(key.stat().st_mode)
+    if mode & 0o077:
+        raise Refusal(f"{key} is readable by others (mode {mode:o}): chmod 600")
+
+
+def public_raw(key: Path) -> bytes:
+    der = _openssl("pkey", "-in", str(key), "-pubout", "-outform", "DER")
+    if len(der) != 44 or not der.startswith(DER_PUBLIC_PREFIX):
+        raise Refusal(f"{key} is not an ed25519 key")
+    return der[-32:]
+
+
+def pem_public(brute: bytes) -> str:
+    b64 = base64.b64encode(DER_PUBLIC_PREFIX + brute).decode()
+    return f"-----BEGIN PUBLIC KEY-----\n{b64}\n-----END PUBLIC KEY-----\n"
+
+
+def sign(key: Path, message: bytes, tmp: Path) -> str:
+    f = tmp / "message"
+    f.write_bytes(message)
+    sig = _openssl("pkeyutl", "-sign", "-inkey", str(key), "-rawin", "-in", str(f))
+    if len(sig) != 64:
+        raise Refusal("unexpected ed25519 signature (expected 64 bytes)")
+    return base64.b64encode(sig).decode()
+
+
+def check_signature(brute: bytes, message: bytes, signature_b64: str, tmp: Path) -> bool:
+    (tmp / "pub.pem").write_text(pem_public(brute))
+    (tmp / "message").write_bytes(message)
+    (tmp / "sig").write_bytes(base64.b64decode(signature_b64))
+    p = subprocess.run(["openssl", "pkeyutl", "-verify", "-pubin", "-inkey", str(tmp / "pub.pem"),
+                        "-rawin", "-in", str(tmp / "message"), "-sigfile", str(tmp / "sig")],
+                       capture_output=True)
+    return p.returncode == 0
+
+
+# -- files --------------------------------------------------------------------------------
+
+def sha256_of(file_path: Path) -> str:
+    h = hashlib.sha256()
+    with open(file_path, "rb") as f:
+        for bloc in iter(lambda: f.read(1 << 20), b""):
+            h.update(bloc)
+    return h.hexdigest()
+
+
+def write_atomic(file_path: Path, text: str) -> None:
+    tmp = file_path.with_name(f".{file_path.name}.{os.getpid()}")
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(text)
+        f.flush()
+        os.fsync(f.fileno())
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, file_path)
+
+
+def json_manifest(m: dict) -> str:
+    return json.dumps(m, ensure_ascii=False, indent=1) + "\n"
+
+
+# -- subcommands --------------------------------------------------------------------------
+
+def create_key(args) -> int:
+    key = Path(args.key).expanduser()
+    if key.exists():
+        raise Refusal(f"{key} already exists: never overwrite an existing signing key (machines already "
+                    "trust it). To rotate keys, create a new key at another path and embed it alongside "
+                    "the previous one.")
+    key.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        os.chmod(key.parent, 0o700)
+    except PermissionError:
+        pass  # bind-mounted volume root owned by another UID; key file itself is 0600
+    previous_umask = os.umask(0o077)
+    try:
+        _openssl("genpkey", "-algorithm", "ed25519", "-out", str(key))
+    finally:
+        os.umask(previous_umask)
+    os.chmod(key, 0o600)
+    brute = public_raw(key)
+    say(f"key created: {key} (0600)")
+    say(f"public key (base64, to embed): {base64.b64encode(brute).decode()}")
+    say(f"key id: {key_id(brute)}")
+    return 0
+
+
+def public_key_cmd(args) -> int:
+    key = Path(args.key).expanduser()
+    check_private_key(key)
+    brute = public_raw(key)
+    say(f"public key (base64, 32 raw bytes): {base64.b64encode(brute).decode()}")
+    say(f"key id: {key_id(brute)}")
+    return 0
+
+
+def ldflags_for_key(brute: bytes) -> str:
+    """Go `-ldflags` flag injecting the Ed25519 public key into the binary
+    for connectors already enrolled without `cle_publication` (TOFU)."""
+    b64 = base64.b64encode(brute).decode()
+    return f"-X odea/connector/internal/update.ExtraKeys={b64}"
+
+
+def ldflags(args) -> int:
+    key = Path(args.key).expanduser()
+    check_private_key(key)
+    brute = public_raw(key)
+    say(ldflags_for_key(brute))
+    return 0
+
+
+def build_binaries(version: str, key: Path, source: Path, out: Path,
+                   targets: list[str] | None = None) -> bytes:
+    """Compile Go targets from `connector/` with the version and the Ed25519
+    public key from `key` injected via `-ldflags`. Returns the raw key."""
+    if not RE_VERSION.match(version):
+        raise Refusal(f"unreadable version: {version!r} (ex. 0.1.0, 0.2.0-rc.1)")
+    check_private_key(key)
+    brute = public_raw(key)
+    connector_dir = source / "connector"
+    if not (connector_dir / "go.mod").is_file():
+        raise Refusal(f"no Go module in {connector_dir}")
+    if shutil.which("go") is None:
+        raise Refusal("go not found in PATH")
+    names = list(targets) if targets else list(TARGETS)
+    for c in names:
+        if c not in TARGETS:
+            raise Refusal(f"unknown target: {c!r}")
+    out.mkdir(parents=True, exist_ok=True)
+    drapeaux = f"-s -w -X odea/connector/internal/version.Version={version} {ldflags_for_key(brute)}"
+    env = dict(os.environ, CGO_ENABLED="0")
+    for target in names:
+        os_name, arch = target.split("-", 1)
+        binary = out / file_of(target)
+        p = subprocess.run(
+            ["go", "build", "-trimpath", "-ldflags", drapeaux, "-o", str(binary), "./cmd/odea"],
+            cwd=str(connector_dir), env={**env, "GOOS": os_name, "GOARCH": arch},
+            capture_output=True, text=True,
+        )
+        if p.returncode != 0:
+            raise Refusal(f"go build {target} failed: {(p.stderr or p.stdout).strip()[:400]}")
+        say(f"  built {target:<14} {binary.stat().st_size:>10} B  (key {key_id(brute)} injected)")
+    return brute
+
+
+def build_cmd(args) -> int:
+    key = Path(args.key).expanduser()
+    source = Path(args.source).expanduser()
+    out = Path(args.out).expanduser()
+    targets = [c.strip() for c in (args.targets or "").split(",") if c.strip()] or None
+    build_binaries(args.version, key, source, out, targets)
+    return 0
+
+
+def missing_targets(dest: Path, new_targets) -> list:
+    """Sorted list of targets in the served version that are missing from
+    `new_targets`. No served version (first release): nothing missing. An
+    unreadable served manifest raises Refusal so we never blindly publish over
+    a broken state (e.g. a Linux-only build dropping Windows binaries)."""
+    file_path = dest / MANIFEST
+    if not file_path.is_file():
+        return []
+    try:
+        served = json.loads(file_path.read_text(encoding="utf-8"))
+        targets = served["cibles"]
+        if not isinstance(targets, dict):
+            raise ValueError("cibles")
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        raise Refusal(f"unreadable served manifest ({file_path}): {e}") from e
+    return sorted(set(targets) - set(new_targets))
+
+
+def publish_cmd(args) -> int:
+    version = args.version
+    if not RE_VERSION.match(version):
+        raise Refusal(f"unreadable version: {version!r} (ex. 0.1.0, 0.2.0-rc.1)")
+    key = Path(args.key).expanduser()
+    check_private_key(key)
+    brute = public_raw(key)
+    tmp_build = None
+    if getattr(args, "build", False):
+        tmp_build = tempfile.TemporaryDirectory(prefix="odea-build-")
+        from_dir = Path(tmp_build.name)
+        targets = [c.strip() for c in (getattr(args, "targets", None) or "").split(",") if c.strip()] or None
+        build_binaries(version, key, Path(args.source).expanduser(), from_dir, targets)
+    elif args.from_dir:
+        from_dir = Path(args.from_dir).expanduser()
+        if not from_dir.is_dir():
+            raise Refusal(f"no such directory: {from_dir}")
+    else:
+        raise Refusal("specify --from-dir <directory> or --build")
+    try:
+        return _publish_from(args, version, key, brute, from_dir)
+    finally:
+        if tmp_build is not None:
+            tmp_build.cleanup()
+
+
+def _publish_from(args, version: str, key: Path, brute: bytes, from_dir: Path) -> int:
+    machines = [m.strip() for m in (args.machines or "").split(",") if m.strip()]
+    for m in machines:
+        if not RE_MACHINE.match(m):
+            raise Refusal(f"unreadable machine name: {m!r}")
+    found = {c: from_dir / file_of(c) for c in TARGETS if (from_dir / file_of(c)).is_file()}
+    if not found:
+        raise Refusal(f"no binaries in {from_dir} (expected: "
+                    f"{', '.join(file_of(c) for c in TARGETS)})")
+    dest = Path(args.dest).expanduser()
+    final = dest / version
+    if final.exists():
+        raise Refusal(f"{final} already exists: a published version is never overwritten, publish the next one")
+    manquantes = missing_targets(dest, found)
+    if manquantes:
+        detail = ", ".join(manquantes)
+        if not args.partial:
+            raise Refusal(f"target(s) from the served version missing from {from_dir}: {detail} — "
+                        "publish from a complete CI run, or use --partial to force it knowingly")
+        say(f"  warning: --partial, the served version will be missing {detail}")
+    dest.mkdir(parents=True, exist_ok=True)
+    staging = dest / f".{version}.{os.getpid()}"
+    staging.mkdir(mode=0o755)
+    try:
+        with tempfile.TemporaryDirectory(prefix="odea-publish-") as t:
+            tmp = Path(t)
+            targets = {}
+            for target, source in found.items():
+                copy = staging / file_of(target)
+                shutil.copyfile(source, copy)
+                os.chmod(copy, 0o644)
+                sha = sha256_of(copy)          # on the copy that will be served
+                msg = signed_message(version, target, sha)
+                sig = sign(key, msg, tmp)
+                if not check_signature(brute, msg, sig, tmp):
+                    raise Refusal(f"{target}: signature does not verify")
+                targets[target] = {"fichier": copy.name, "sha256": sha,
+                                 "taille": copy.stat().st_size, "signature": sig}
+                say(f"  {target:<14} {targets[target]['taille']:>10} B  sha256 {sha[:16]}...  signed")
+        m = {"format": MANIFEST_FORMAT, "version": version,
+             "publie_le": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+             "cle": key_id(brute),
+             "cle_publique": base64.b64encode(brute).decode(),
+             "cibles": targets}
+        if machines:
+            m["machines"] = machines
+        validate_manifest(m)
+        write_atomic(staging / MANIFEST, json_manifest(m))
+        os.replace(staging, final)
+    except BaseException:
+        shutil.rmtree(staging, ignore_errors=True)
+        raise
+    say(f"published: {final} ({len(targets)} target(s), key {m['cle']})")
+    if args.not_current:
+        say("current version unchanged (--not-current): run odea-publish current "
+             f"{version} to serve it")
+    else:
+        write_atomic(dest / MANIFEST, json_manifest(m))
+        say(f"current version: {version}"
+             + (f", first for {', '.join(machines)}" if machines else ""))
+    return 0
+
+
+def _manifest_of(dest: Path, version: str) -> dict:
+    if not RE_VERSION.match(version):
+        raise Refusal(f"unreadable version: {version!r}")
+    file_path = dest / version / MANIFEST
+    if not file_path.is_file():
+        raise Refusal(f"version {version} not published ({file_path})")
+    return validate_manifest(json.loads(file_path.read_text(encoding="utf-8")))
+
+
+def verify_cmd(args) -> int:
+    dest = Path(args.dest).expanduser()
+    m = _manifest_of(dest, args.version)
+    if args.public_key:
+        brute = base64.b64decode(args.public_key)
+    else:
+        key = Path(args.key).expanduser()
+        check_private_key(key)
+        brute = public_raw(key)
+    if len(brute) != 32:
+        raise Refusal("public key: expected 32 bytes")
+    failures = 0
+    if m["cle"] != key_id(brute):
+        say(f"key: manifest says {m['cle']}, given key is {key_id(brute)}")
+        failures += 1
+    with tempfile.TemporaryDirectory(prefix="odea-publish-") as t:
+        for target, c in m["cibles"].items():
+            f = dest / args.version / c["fichier"]
+            ok_sha = f.is_file() and f.stat().st_size == c["taille"] and sha256_of(f) == c["sha256"]
+            ok_sig = check_signature(brute, signed_message(m["version"], target, c["sha256"]),
+                                        c["signature"], Path(t))
+            say(f"  {target:<14} file {'ok' if ok_sha else 'DIFFERENT'}, "
+                 f"signature {'ok' if ok_sig else 'INVALID'}")
+            failures += (not ok_sha) + (not ok_sig)
+    say("verified" if not failures else f"{failures} failure(s)")
+    return 0 if not failures else 1
+
+
+def current_cmd(args) -> int:
+    dest = Path(args.dest).expanduser()
+    m = _manifest_of(dest, args.version)
+    write_atomic(dest / MANIFEST, json_manifest(m))
+    say(f"current version: {args.version}")
+    return 0
+
+
+def serve_version(dest: Path, version: str) -> str:
+    """Expose the served version to all machines by removing `machines` from
+    the served manifest. Signatures cover version, target, and sha256 only, so
+    no re-signing is needed. The version's archived manifest is untouched (a
+    published version is immutable). Returns "opened" or "unchanged" (nothing
+    written); refuses an unpublished version or one not currently served
+    (use `current` to switch versions)."""
+    published = _manifest_of(dest, version)
+    file_path = dest / MANIFEST
+    if not file_path.is_file():
+        raise Refusal(f"no served version ({file_path}): run `odea-publish current {version}` first")
+    served = validate_manifest(json.loads(file_path.read_text(encoding="utf-8")))
+    if served["version"] != version:
+        raise Refusal(f"served version is {served['version']}, not {version}: "
+                    f"run `odea-publish current {version}` first (serve does not switch versions)")
+    if "machines" not in served:
+        return "unchanged"
+    opened = {k: v for k, v in served.items() if k != "machines"}
+    write_atomic(file_path, json_manifest(validate_manifest(opened)))
+    return "opened"
+
+
+def serve_cmd(args) -> int:
+    dest = Path(args.dest).expanduser()
+    before = None
+    file_path = dest / MANIFEST
+    if file_path.is_file():
+        try:
+            before = json.loads(file_path.read_text(encoding="utf-8")).get("machines")
+        except (OSError, ValueError, AttributeError):
+            before = None
+    if serve_version(dest, args.version) == "unchanged":
+        say(f"{args.version} is already open to all machines: nothing written")
+        return 0
+    say(f"{args.version} open to all machines (was restricted to "
+         f"{', '.join(before) if before else 'a list'}): served manifest without `machines`, "
+         "signatures unchanged. Machines pick it up on their next hourly loop.")
+    return 0
+
+
+def set_machines_version(dest: Path, version: str, machines_list: list[str]) -> tuple[list[str] | None, list[str]]:
+    """Update only the `machines` allowlist of the served manifest for `version`.
+
+    Signatures cover version, target, and sha256 only, so no re-signing is
+    required. The archived `<version>/manifeste.json` is never modified.
+    Returns `(previous_machines, new_machines)`.
+    """
+    _manifest_of(dest, version)
+    cleaned: list[str] = []
+    for raw in machines_list:
+        name = raw.strip()
+        if not name:
+            continue
+        if not RE_MACHINE.match(name):
+            raise Refusal(f"invalid machine name: {name!r}")
+        if name not in cleaned:
+            cleaned.append(name)
+    if not cleaned:
+        raise Refusal(f"empty machine list: use `odea-publish serve {version}` to serve all machines")
+    file_path = dest / MANIFEST
+    if not file_path.is_file():
+        raise Refusal(f"no served version ({file_path}): run `odea-publish current {version}` first")
+    served = validate_manifest(json.loads(file_path.read_text(encoding="utf-8")))
+    if served["version"] != version:
+        raise Refusal(f"served version is {served['version']}, not {version}: "
+                    f"run `odea-publish current {version}` first")
+    before = served.get("machines")
+    updated = dict(served)
+    updated["machines"] = cleaned
+    write_atomic(file_path, json_manifest(validate_manifest(updated)))
+    return before, cleaned
+
+
+def machines_cmd(args) -> int:
+    dest = Path(args.dest).expanduser()
+    items = args.names.split(",")
+    before, after = set_machines_version(dest, args.version, items)
+    prev = ", ".join(before) if before else "all machines"
+    say(f"{args.version} machines updated ({prev} -> {', '.join(after)}): "
+         "served manifest updated, signatures unchanged.")
+    return 0
+
+
+def next_patch_version(version: str) -> str:
+    """Return major.minor.(patch+1) for a valid semantic version string."""
+    v = version.strip()
+    if not RE_VERSION.match(v):
+        raise Refusal(f"invalid version: {version!r} (expected e.g. 0.1.0)")
+    core = v.split("-", 1)[0]
+    major, minor, patch = (int(part) for part in core.split("."))
+    return f"{major}.{minor}.{patch + 1}"
+
+
+def next_version(dest: Path, from_version: str | None = None) -> str:
+    """Compute the next patch version from `--from` or from the served manifest
+    (`manifeste.json`, falling back to `manifest.json`) in `dest`."""
+    if from_version is not None:
+        return next_patch_version(from_version)
+    candidates = [dest / MANIFEST, dest / "manifest.json"]
+    manifest_path = next((c for c in candidates if c.is_file()), None)
+    if manifest_path is None:
+        raise Refusal(f"no manifest found in {dest} (checked {MANIFEST} and manifest.json)")
+    try:
+        data = json.loads(manifest_path.read_text(encoding="utf-8"))
+        current = data["version"]
+        if not isinstance(current, str):
+            raise ValueError("version must be a string")
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        raise Refusal(f"unreadable manifest ({manifest_path}): {e}") from e
+    return next_patch_version(current)
+
+
+def next_cmd(args) -> int:
+    dest = Path(args.dest).expanduser()
+    say(next_version(dest, args.from_version))
+    return 0
+
+
+def main(argv=None) -> int:
+    p = argparse.ArgumentParser(prog="odea-publish", description=__doc__.split("\n\n")[0],
+                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--key", default=str(KEY_DEFAULT), help=f"private key (default {KEY_DEFAULT})")
+    p.add_argument("--dest", default=str(PUBLISHED_DEFAULT),
+                   help=f"published binaries directory (default {PUBLISHED_DEFAULT}, "
+                        "ODEA_BINARIES_DIR)")
+    sp = p.add_subparsers(dest="geste", required=True)
+    sp.add_parser("create-key", help="create the ed25519 private key (refuses to replace an existing one)")
+    sp.add_parser("public-key", help="the public key, to embed in the binary")
+    sp.add_parser("ldflags", help="print the Go -X flag that injects the public key into the binary")
+    pb = sp.add_parser("build", help="build the Go binaries with the version and public key injected")
+    pb.add_argument("version")
+    pb.add_argument("--out", required=True, help="output directory for the binaries")
+    pb.add_argument("--source", default=str(SERVICE), help=f"repository root (default {SERVICE})")
+    pb.add_argument("--targets", help="comma-separated list of targets (default: all)")
+    pp = sp.add_parser("publish", help="sign and publish a version")
+    pp.add_argument("version")
+    pp.add_argument("--from-dir", help="directory with the binaries from the CI run")
+    pp.add_argument("--build", action="store_true",
+                    help="build the binaries from --source, injecting the public key")
+    pp.add_argument("--source", default=str(SERVICE), help=f"repository root for --build (default {SERVICE})")
+    pp.add_argument("--targets", help="comma-separated list of targets for --build (default: all)")
+    pp.add_argument("--machines", help="publish first for these machines (a,b)")
+    pp.add_argument("--not-current", action="store_true",
+                    help="store it without making it the served version")
+    pp.add_argument("--partial", action="store_true",
+                    help="force an incomplete publish (missing target(s) "
+                         "compared with the served version)")
+    pv = sp.add_parser("verify", help="re-read and verify the sha256 digests and signatures of a version")
+    pv.add_argument("version")
+    pv.add_argument("--public-key", help="base64 public key (otherwise: derived from --key)")
+    pc = sp.add_parser("current", help="make an already published version the served version")
+    pc.add_argument("version")
+    pm = sp.add_parser("machines", help="update the served `machines` allowlist for the current version without re-signing")
+    pm.add_argument("version")
+    pm.add_argument("names", help="comma-separated list of allowed machine names (e.g. host-a,host-b)")
+    po = sp.add_parser("serve", help="serve the current version to all machines "
+                                      "(remove the `machines` list from the served manifest)")
+    po.add_argument("version")
+    pn = sp.add_parser("next", help="print the next patch version from the served manifest")
+    pn.add_argument("--from", dest="from_version",
+                    help="base version to increment instead of reading the manifest")
+    args = p.parse_args(argv)
+    gestes = {"create-key": create_key, "public-key": public_key_cmd, "ldflags": ldflags,
+              "build": build_cmd, "publish": publish_cmd,
+              "verify": verify_cmd, "current": current_cmd, "machines": machines_cmd,
+              "serve": serve_cmd, "next": next_cmd}
+    try:
+        return gestes[args.geste](args)
+    except Refusal as e:
+        print(f"odea-publish : {e}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -136,7 +136,7 @@ export function panelGateway(t) {
       }
     } catch (e) { if (e.status !== 401) clear(status).appendChild(errorBox(e)); }
   };
-  const button = h('button', { class: 'chip passerelle', type: 'button', text: tp('pass.invite_btn'),
+  const button = h('button', { class: 'chip gateway-invite', type: 'button', text: tp('pass.invite_btn'),
     title: tp('pass.invite_tip') });
   button.addEventListener('click', () => {
     if (panel.hidden) { panel.hidden = false; clear(status); reread(); name.focus(); }
