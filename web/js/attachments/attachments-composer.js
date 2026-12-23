@@ -188,6 +188,19 @@ function wireComposerDrop(textZone, repoZone, append) {
 }
 
 /**
+ * What `attachmentsZone` hands its composer.
+ * @typedef {object} AttachmentsZone
+ * @property {HTMLElement} list
+ * @property {HTMLInputElement} input
+ * @property {HTMLButtonElement} button
+ * @property {(textZone: HTMLElement, repoZone: HTMLElement) => void} wire
+ * @property {(tid: number | string) => Promise<boolean>} send
+ * @property {(files: Iterable<File>, paste: boolean) => void} add
+ * @property {(entryOld: PendingFile | null, file: File, name?: string, isSketch?: boolean) => void} replaceOrAdd
+ * @property {() => number} count
+ */
+
+/**
  * The pending attachments of a composer: an "Attach" button (native selector: on mobile,
  * photo, camera or files), pasting a capture into the text area, dropping a file dragged
  * onto the composer. Each attachment shows (thumbnail or PDF, name, size) and can be removed
@@ -196,6 +209,7 @@ function wireComposerDrop(textZone, repoZone, append) {
  * @param {Element} status where the refusals and the progress show
  * @param {(() => void) | null} onChange
  * @param {{ pending?: PendingFile[], onEditImage?: (entry: PendingFile) => void }} [opts]
+ * @returns {AttachmentsZone}
  */
 export function attachmentsZone(status, onChange, opts) {
   // The waiting list comes from the caller (thread.js: one per thread, kept for the life of

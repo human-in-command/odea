@@ -9,7 +9,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"odea/server/internal/testmessaging"
 	"strings"
 	"sync"
 	"testing"
@@ -18,6 +17,8 @@ import (
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testmessaging"
 	"odea/server/internal/testpg"
 	"odea/server/internal/testui"
 )
@@ -48,9 +49,9 @@ func TestDeckFileDepositNoCarrierAndGrouping(t *testing.T) {
 	contentRepo := postgres.NewContentRepo(pool)
 	msgRepo := postgres.NewMessagingRepo(pool)
 	authRepo := postgres.NewAuthRepo(pool)
-	bus := &recordingEventBus{}
-	objects := newMemObjectStore()
-	contentSvc := newTestContentService(txMgr, contentRepo, objects, clk, domain.SecretKeyRing{})
+	bus := &testhttp.RecordingEventBus{}
+	objects := testhttp.NewMemObjectStore()
+	contentSvc := testhttp.NewTestContentService(txMgr, contentRepo, objects, clk, domain.SecretKeyRing{})
 	msgSvc := testmessaging.New(txMgr, msgRepo, authRepo, bus, clk)
 	uiSvc := testui.New(postgres.NewUIRepo(pool), clk, "test-deck-files")
 

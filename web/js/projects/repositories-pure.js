@@ -5,9 +5,25 @@
  * for the Repositories ("Dépôts") panel. Neither DOM nor network.
  */
 
+import { projectMachines } from './repositories-machines-pure.js';
+
+/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3ProjectView} ProjectView */
+/** @typedef {Partial<ProjectView>} Project what the helpers read of a project */
+/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3MachineOverview} Machine */
+/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3MachineRepository} MachineRepository */
+/** @typedef {MachineRepository & {machine: string, host: Machine}} SheetlessRepository */
+/** @typedef {{kind: string, referred_by: string[], score: number}} WhoHandlesMatch */
+/** @typedef {(key: string, vars?: Record<string, unknown>) => string} Translate */
+/** @typedef {(key: string, n: number) => string} TranslateCount */
+
 export const FILTERS = ['all', 'active', 'to_review', 'stale', 'archived'];
 
-/** Returns true if `repo` matches the selected filter chip. */
+/**
+ * Returns true if `repo` matches the selected filter chip.
+ * @param {Project | null | undefined} repo
+ * @param {string} filter
+ * @returns {boolean}
+ */
 export function matchesFilter(repo, filter) {
   if (!repo) return false;
   switch (filter) {
@@ -25,7 +41,10 @@ export function matchesFilter(repo, filter) {
   }
 }
 
-/** Activity score of a repository (top-level or nested under `activity`). */
+/**
+ * Activity score of a repository (top-level or nested under `activity`).
+ * @param {Project | null | undefined} repo
+ */
 export function repoActivityScore(repo) {
   if (!repo) return 0;
   if (typeof repo.activity_score === 'number') return repo.activity_score;
@@ -33,7 +52,12 @@ export function repoActivityScore(repo) {
   return 0;
 }
 
-/** Sorts repositories with active, highest-activity projects first. */
+/**
+ * Sorts repositories with active, highest-activity projects first.
+ * @template {Project} P
+ * @param {P[] | null | undefined} items
+ * @returns {P[]}
+ */
 export function sortRepositoriesByActivity(items) {
   return [...(items || [])].sort((a, b) => {
     const sa = a && a.status === 'active' ? 0 : 1;
@@ -49,10 +73,15 @@ export function sortRepositoriesByActivity(items) {
   });
 }
 
-/** Extracts active machine presences with online/offline status for a project card. */
+/**
+ * Extracts active machine presences with online/offline status for a project card.
+ * @param {Project | null | undefined} repo
+ * @param {Machine[] | null | undefined} machines
+ */
 export function cardMachines(repo, machines) {
   const byMachine = new Map((machines || []).map((host) => [host.machine, host]));
   const seen = new Set();
+  /** @type {{machine: string, online: boolean, path: string, role: string}[]} */
   const out = [];
   for (const p of (repo && repo.presences) || []) {
     if (!p || p.archived_at || !p.machine || seen.has(p.machine)) continue;
@@ -78,8 +107,8 @@ export function cardMachines(repo, machines) {
  * The machine signature of a project across the catalog: each machine it is on,
  * with its online state, sorted. Two projects with the same signature stand on the
  * same machines in the same state.
- * @param {Record<string, any>} project
- * @param {Array<Record<string, any>>} machines
+ * @param {Project} project
+ * @param {Machine[] | null | undefined} machines
  * @returns {string}
  */
 function machineSignature(project, machines) {
@@ -100,9 +129,9 @@ function machineSignature(project, machines) {
  * `projects` is the whole catalog (unfiltered); it defaults to the project alone.
  */
 /**
- * @param {Record<string, any>} project
- * @param {Array<Record<string, any>>} machines
- * @param {Array<Record<string, any>>} [projects]
+ * @param {Project} project
+ * @param {Machine[] | null | undefined} machines
+ * @param {Project[]} [projects]
  * @returns {Array<{kind: string, machine?: string, online?: boolean, path?: string}>}
  */
 export function cardMachineChips(project, machines, projects = [project]) {
@@ -115,9 +144,14 @@ export function cardMachineChips(project, machines, projects = [project]) {
   return hosts.map((host) => ({ kind: 'host', machine: host.machine, online: host.online, path: host.path }));
 }
 
-/** Builds compact localized activity counters for a project card. */
+/**
+ * Builds compact localized activity counters for a project card.
+ * @param {Project | null | undefined} repo
+ * @param {TranslateCount} tnFn
+ */
 export function formatActivitySummary(repo, tnFn) {
-  const act = (repo && repo.activity) || {};
+  const act = repo && repo.activity;
+  if (!act) return '';
   const parts = [];
   if (act.live_sessions > 0) parts.push(tnFn('repos.activity_live', act.live_sessions));
   else if (act.recent_sessions > 0) parts.push(tnFn('repos.activity_sessions', act.recent_sessions));
@@ -126,19 +160,26 @@ export function formatActivitySummary(repo, tnFn) {
   return parts.join(' · ');
 }
 
-/** Filters and searches repositories in memory (preserving activity priority). */
+/**
+ * Filters and searches repositories in memory (preserving activity priority).
+ * @template {Project} P
+ * @param {P[] | null | undefined} items
+ * @param {string} filter
+ * @param {string} query
+ * @returns {P[]}
+ */
 export function filterRepositories(items, filter, query) {
   const q = String(query || '').trim().toLowerCase();
   const filtered = (items || []).filter((r) => {
     if (!matchesFilter(r, filter)) return false;
     if (!q) return true;
-    const sh = r.sheet || {};
+    const sh = r.sheet;
     const hay = [
       r.display_name || '',
-      sh.title || '',
-      sh.mission || '',
-      sh.purpose || '',
-      sh.project_key || '',
+      (sh && sh.title) || '',
+      (sh && sh.mission) || '',
+      (sh && sh.purpose) || '',
+      (sh && sh.project_key) || '',
       ...(r.active_agents || []).map((a) => a.handle),
       ...(r.presences || []).filter((p) => !p.archived_at).map((p) => p.machine),
     ].join(' ').toLowerCase();
@@ -152,6 +193,12 @@ export function filterRepositories(items, filter, query) {
  * Projects matched by `who-handles` appear first in ranked order (`handles` >
  * `referred` > `out_of_scope`, activity-weighted), annotated with `_match`.
  * Remaining local matches (e.g. by machine name or agent handle) follow.
+ * @template {Project} P
+ * @param {P[] | null | undefined} items
+ * @param {Partial<import('../../../tests/front/types/api.generated.js').Apiv3WhoHandlesResponse> | null | undefined} whResponse
+ * @param {string} filter
+ * @param {string} query
+ * @returns {(P & {_match?: WhoHandlesMatch})[]}
  */
 export function mergeWhoHandlesResults(items, whResponse, filter, query) {
   const q = String(query || '').trim();
@@ -160,6 +207,7 @@ export function mergeWhoHandlesResults(items, whResponse, filter, query) {
   }
   const byId = new Map((items || []).map((r) => [r.id, r]));
   const seen = new Set();
+  /** @type {(P & {_match?: WhoHandlesMatch})[]} */
   const out = [];
   for (const hit of whResponse.results) {
     if (!hit) continue;
@@ -187,6 +235,8 @@ export function mergeWhoHandlesResults(items, whResponse, filter, query) {
 /**
  * Computes `{ initialRepo, initialMachine }` prefill for opening a new thread
  * directly on a project. Picks the first online machine when available.
+ * @param {Project | null | undefined} repo
+ * @param {Machine[] | null | undefined} machines
  */
 export function projectLaunchPrefill(repo, machines) {
   if (!repo) return { initialRepo: '', initialMachine: '' };
@@ -209,7 +259,7 @@ export function projectLaunchPrefill(repo, machines) {
 
 /**
  * Counts items per filter chip.
- * @param {Array<{status?: string}>|null|undefined} items
+ * @param {Project[] | null | undefined} items
  */
 export function filterCounts(items) {
   const list = items || [];
@@ -222,7 +272,10 @@ export function filterCounts(items) {
   };
 }
 
-/** Splits a multiline textarea into trimmed non-empty lines. */
+/**
+ * Splits a multiline textarea into trimmed non-empty lines.
+ * @param {string | null | undefined} text
+ */
 export function parseLines(text) {
   return String(text || '')
     .split(/\r?\n/)
@@ -230,12 +283,18 @@ export function parseLines(text) {
     .filter(Boolean);
 }
 
-/** Formats a list of strings as one line per item. */
+/**
+ * Formats a list of strings as one line per item.
+ * @param {string[] | null | undefined} items
+ */
 export function joinLines(items) {
   return (items || []).filter(Boolean).join('\n');
 }
 
-/** Parses `topic | target_display_name` lines into reference objects. */
+/**
+ * Parses `topic | target_display_name` lines into reference objects.
+ * @param {string | null | undefined} text
+ */
 export function parseReferenceLines(text) {
   return parseLines(text).map((line) => {
     const idx = line.indexOf('|');
@@ -248,7 +307,10 @@ export function parseReferenceLines(text) {
   }).filter((r) => r.topic || r.target_display_name);
 }
 
-/** Formats internal reference objects as `topic | target_display_name` lines. */
+/**
+ * Formats internal reference objects as `topic | target_display_name` lines.
+ * @param {Partial<import('../../../tests/front/types/api.generated.js').Apiv3ReferenceEntry>[] | null | undefined} refs
+ */
 export function formatReferenceLines(refs) {
   return (refs || []).map((r) => {
     const topic = String((r && r.topic) || '').trim();
@@ -257,21 +319,28 @@ export function formatReferenceLines(refs) {
   }).filter(Boolean).join('\n');
 }
 
-/** Returns the list of status badge descriptors `{ kind, tone }` for a repository. */
+/**
+ * Returns the list of status badge descriptors `{ kind, tone }` for a repository.
+ * @param {Project | null | undefined} repo
+ */
 export function repoBadges(repo) {
   if (!repo) return [];
+  /** @type {{kind: string, tone: string}[]} */
   const out = [];
   if (repo.status === 'archived') out.push({ kind: 'archived', tone: 'muted' });
   if (repo.current_version === 0) out.push({ kind: 'no_sheet', tone: 'warn' });
   if (repo.mark === 'to_review') out.push({ kind: 'to_review', tone: 'bad' });
   if (repo.mark === 'disputed') out.push({ kind: 'disputed', tone: 'bad' });
-  if (repo.stale && repo.current_version > 0 && repo.status === 'active') {
+  if (repo.stale && Number(repo.current_version) > 0 && repo.status === 'active') {
     out.push({ kind: 'stale', tone: 'warn' });
   }
   return out;
 }
 
-/** Short title shown in list cards (title if set, otherwise display name). */
+/**
+ * Short title shown in list cards (title if set, otherwise display name).
+ * @param {Project | null | undefined} repo
+ */
 export function cardHeading(repo) {
   if (!repo) return '';
   const title = repo.sheet && repo.sheet.title ? String(repo.sheet.title).trim() : '';
@@ -285,6 +354,7 @@ const HEADING_SEPARATORS = [' — ', ' – ', ' - ', ' : ', ': ', ' | '];
  * The short name of a project card: the sheet title up to its first tagline separator
  * ("Source Matrix — Data analysis platform" gives "Source Matrix"); the whole heading when
  * there is none. The description already says the rest; the full title goes in the tooltip.
+ * @param {Project | null | undefined} repo
  */
 export function cardShortHeading(repo) {
   const full = cardHeading(repo);
@@ -318,7 +388,11 @@ const KNOWN_PF_FIELDS = new Set([
   'out_of_scope',
 ]);
 
-/** Localizes a pre-flight field path such as `mission` or `out_of_scope[0]`. */
+/**
+ * Localizes a pre-flight field path such as `mission` or `out_of_scope[0]`.
+ * @param {string | null | undefined} field
+ * @param {Translate} tFn
+ */
 export function formatPreflightField(field, tFn) {
   const raw = String(field || '').trim();
   if (!raw) return '';
@@ -332,7 +406,11 @@ export function formatPreflightField(field, tFn) {
   return raw;
 }
 
-/** Localizes a structured pre-flight issue `{ field, kind, matched, message, suggestion }`. */
+/**
+ * Localizes a structured pre-flight issue `{ field, kind, matched, message, suggestion }`.
+ * @param {Partial<import('../../../tests/front/types/api.generated.js').Apiv3PreflightIssue> | null | undefined} issue
+ * @param {Translate} tFn
+ */
 export function formatPreflightIssue(issue, tFn) {
   if (!issue) return { field: '', message: '', suggestion: '' };
   const field = formatPreflightField(issue.field, tFn);
@@ -359,7 +437,12 @@ export function formatPreflightIssue(issue, tFn) {
   };
 }
 
-/** Localizes semicolon-separated server `mark_reason` messages in the active UI language. */
+/**
+ * Localizes semicolon-separated server `mark_reason` messages in the active UI language.
+ * @param {string | null | undefined} raw
+ * @param {Translate} tFn
+ * @param {TranslateCount} [tnFn]
+ */
 export function formatMarkReason(raw, tFn, tnFn) {
   const text = String(raw || '').trim();
   if (!text) return '';
@@ -386,117 +469,26 @@ export function formatMarkReason(raw, tFn, tnFn) {
     .join(' · ');
 }
 
-// -- projects and their machines
-// ----------------------------------------------------------------------------
-//
-// A project is on a machine through a declared presence (`presences[]`: the
-// machine and the local path). The tools of a machine declare repositories
-// (`GET /api/v3/machines`, `machines[].repositories[]`, each keyed by its local
-// path). The approval of a project on a machine is the box of the repository
-// its presence meets: the same folder, or one inside the other, as the server
-// decides which project a session belongs to. A declared repository that no
-// presence claims keeps a place of its own in the directory, without a sheet,
-// so that its approval has somewhere to live.
-
-const folder = (filePath) => String(filePath || '').trim().replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
-
 /**
- * `true` when the declared repository `d` (keyed by its path) and a presence
- * path are the same folder, or one is inside the other. Compared without case.
+ * The address of the sheet of the project `id`.
+ * @param {number | string | undefined} id
  */
-export function repositoryMeetsPresence(d, presencePath) {
-  const a = folder(d && (d.key || d.path));
-  const b = folder(presencePath);
-  if (!a || !b) return false;
-  return a === b || a.startsWith(b + '/') || b.startsWith(a + '/');
-}
-
-/** What tells a declared repository apart: its machine and its key. */
-export const sheetlessId = (machine, key) => `${machine}|${key}`;
-
-/**
- * Where each repository the machines declare stands in the directory.
- * `claimed`: `"machine|key"` -> the first project whose active presence it
- * meets. `sheetless`: the ones no project claims, each as served plus `machine`
- * and `host` (its machine, for the state of its connector), in the order of the
- * machines and of their repositories.
- */
-export function placeRepositories(projects, machines) {
-  const claimed = new Map();
-  const sheetless = [];
-  for (const host of machines || []) {
-    for (const d of host.repositories || []) {
-      const project = (projects || []).find((p) => (p.presences || []).some(
-        (x) => x.machine === host.machine && !x.archived_at && repositoryMeetsPresence(d, x.path)));
-      if (project) claimed.set(sheetlessId(host.machine, d.key), project);
-      else sheetless.push({ ...d, machine: host.machine, host });
-    }
-  }
-  return { claimed, sheetless };
-}
-
-/**
- * The machines of a project and, on each, the declared repositories its
- * presence meets (the deepest presence claims first: a project declared both at
- * the root of a folder and in a sub-folder shows each repository once). One
- * entry per presence, in the order served: `{machine, path, role, archived,
- * host, repositories}`. `host` is null when the machine declared nothing (or
- * is not connected): nothing to approve there.
- */
-export function projectMachines(project, machines) {
-  const presences = (project && project.presences) || [];
-  const byMachine = new Map((machines || []).map((host) => [host.machine, host]));
-  const shown = new Set();
-  const deepestFirst = presences.map((presence, rank) => ({ presence, rank }))
-    .sort((a, b) => folder(b.presence.path).length - folder(a.presence.path).length);
-  const entries = deepestFirst.map(({ presence, rank }) => {
-    const host = byMachine.get(presence.machine) || null;
-    const repositories = ((host && host.repositories) || []).filter((d) => {
-      const id = sheetlessId(presence.machine, d.key);
-      if (shown.has(id) || !repositoryMeetsPresence(d, presence.path)) return false;
-      shown.add(id);
-      return true;
-    });
-    const online = typeof presence.machine_online === 'boolean'
-      ? presence.machine_online
-      : Boolean(host && host.connector && host.connector.alive);
-    return { machine: presence.machine, path: presence.path, role: presence.role || '',
-      archived: !!presence.archived_at, online, measured: presence.measured || null, host, repositories, rank };
-  });
-  return entries.sort((a, b) => a.rank - b.rank).map(({ rank, ...entry }) => entry);
-}
-
-const MEASURED_CATEGORIES = [
-  'systemd_units',
-  'timers',
-  'k3s_namespaces',
-  'ports',
-  'domains',
-];
-
-/** Extracts non-empty measured presence rows `{ kind, values }` in display order. */
-export function measuredPresenceRows(measured) {
-  if (!measured || typeof measured !== 'object') return [];
-  const rows = [];
-  for (const kind of MEASURED_CATEGORIES) {
-    const vals = Array.isArray(measured[kind]) ? measured[kind].filter(Boolean) : [];
-    if (vals.length > 0) rows.push({ kind, values: vals });
-  }
-  return rows;
-}
-
-/** The address of the sheet of the project `id`. */
 export const projectPath = (id) => `/projects/${id}`;
 
-/** The address of a project a machine declares without a sheet. */
+/**
+ * The address of a project a machine declares without a sheet.
+ * @param {string} machine
+ * @param {string | null | undefined} key
+ */
 export function sheetlessPath(machine, key) {
-  return `/projects/sans-fiche/${encodeURIComponent(machine)}/${encodeURIComponent(key)}`;
+  return `/projects/sans-fiche/${encodeURIComponent(machine)}/${encodeURIComponent(/** @type {string} */ (key))}`; // encodes any value as its text
 }
 
 /**
  * What the address of the Projects screen asks to open: `{id}` (the sheet of a
  * project), `{machine, key}` (a project without a sheet), or null (the list
  * alone). `segments`: the segments after `projects`.
+ * @param {string[] | null | undefined} segments
  */
 export function projectsTarget(segments) {
   const parts = segments || [];
@@ -507,7 +499,11 @@ export function projectsTarget(segments) {
   return null;
 }
 
-/** Formats one before/after value from a repository sheet diff for compact display. */
+/**
+ * Formats one before/after value from a repository sheet diff for compact display.
+ * @param {unknown} val
+ * @param {string} [emptyLabel]
+ */
 export function formatDiffValue(val, emptyLabel = '(empty)') {
   if (val === null || val === undefined || val === '') return emptyLabel;
   if (Array.isArray(val)) {
@@ -524,7 +520,11 @@ export function formatDiffValue(val, emptyLabel = '(empty)') {
   return String(val);
 }
 
-/** Builds the localized summary line for a "For You" project sheet alert card. */
+/**
+ * Builds the localized summary line for a "For You" project sheet alert card.
+ * @param {Partial<import('../../../tests/front/types/api.generated.js').ForYouProjectAlertJSON> | null | undefined} alert
+ * @param {Translate} tFn
+ */
 export function formatProjectAlertSummary(alert, tFn) {
   if (!alert) return '';
   if (alert.kind === 'human_version_modified') {
@@ -548,14 +548,20 @@ export function formatProjectAlertSummary(alert, tFn) {
   });
 }
 
-/** Returns the active repository mandate object, or null when none is active. */
+/**
+ * Returns the active repository mandate object, or null when none is active.
+ * @param {Project | null | undefined} repo
+ */
 export function activeMandate(repo) {
   const m = repo && repo.mandate;
   if (!m || !m.active || !String(m.scope || '').trim()) return null;
   return m;
 }
 
-/** Returns previously revoked mandates from `mandate_history` (newest first). */
+/**
+ * Returns previously revoked mandates from `mandate_history` (newest first).
+ * @param {Project | null | undefined} repo
+ */
 export function revokedMandates(repo) {
   const list = (repo && Array.isArray(repo.mandate_history)) ? repo.mandate_history : [];
   return list.filter((m) => m && !m.active);

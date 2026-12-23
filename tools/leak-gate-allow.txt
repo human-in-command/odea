@@ -6,16 +6,12 @@
 # Synthetic RFC1918 LAN URL used to test host installer URL validation.
 connector/internal/installation/agora_skill_test.go	192.168.1.20
 
-# Synthetic RFC1918 LAN IPs used in HTTP passkey/LAN detection unit tests.
-server/internal/adapters/httpapi/auth_passkeys_regression_test.go	192.168.1.10
-server/internal/adapters/httpapi/auth_passkeys_regression_test.go	192.168.1.20
-
 # Synthetic RFC1918 LAN IPs used in isLAN() unit tests.
-server/internal/adapters/httpapi/opus_audit_o3_test.go	192.168.1.42
-server/internal/adapters/httpapi/opus_audit_o3_test.go	192.168.1.10
+server/internal/adapters/httpapi/messaging/origin_isolation_and_ownership_test.go	192.168.1.42
+server/internal/adapters/httpapi/messaging/origin_isolation_and_ownership_test.go	192.168.1.10
 
 # Synthetic RFC1918 LAN IP used in LAN login lockout bypass unit test.
-server/internal/adapters/httpapi/opus_audit_p2b_test.go	192.168.1.10
+server/internal/adapters/httpapi/auth/login_lockout_guest_and_enroll_refusals_test.go	192.168.1.10
 
 # Synthetic RFC1918 LAN IP used in HTTP security sealing unit test.
 server/internal/adapters/httpapi/security_sealing_test.go	192.168.1.42
@@ -24,7 +20,7 @@ server/internal/adapters/httpapi/security_sealing_test.go	192.168.1.42
 server/internal/adapters/httpapi/ui_foryou_parity_test.go	192.168.1.40
 
 # Synthetic RFC1918 LAN IP used in media gateway LAN detection unit test.
-server/internal/adapters/httpapi/wave5b_content_media_gateway_test.go	192.168.1.50
+server/internal/adapters/httpapi/content/thumbnail_cache_and_gateway_guards_test.go	192.168.1.50
 
 # Standard RFC1918 CIDR prefix constant for private LAN IP classification.
 server/internal/app/auth_service.go	192.168.0.0/16
@@ -34,26 +30,26 @@ server/internal/app/auth_service.go	10.0.0.0/8
 server/internal/app/auth_service.go	172.16.0.0/12
 
 # Synthetic RFC1918 and ULA addresses used in isLAN() unit tests.
-server/internal/adapters/httpapi/opus_audit_o3_test.go	10.1.2.3
-server/internal/adapters/httpapi/opus_audit_o3_test.go	172.16.0.5
-server/internal/adapters/httpapi/opus_audit_o3_test.go	fd12:3456:789a::1
-server/internal/adapters/httpapi/opus_audit_o3_test.go	10.0.0.1
+server/internal/adapters/httpapi/messaging/origin_isolation_and_ownership_test.go	10.1.2.3
+server/internal/adapters/httpapi/messaging/origin_isolation_and_ownership_test.go	172.16.0.5
+server/internal/adapters/httpapi/messaging/origin_isolation_and_ownership_test.go	fd12:3456:789a::1
+server/internal/adapters/httpapi/messaging/origin_isolation_and_ownership_test.go	10.0.0.1
 
 # Synthetic RFC1918 hosts used in project registration parity unit test.
-server/internal/adapters/httpapi/projects_parity_5b_test.go	10.0.0.12
-server/internal/adapters/httpapi/projects_parity_5b_test.go	10.0.0.99
+server/internal/adapters/httpapi/projects/forge_aliases_and_repository_keys_test.go	10.0.0.12
+server/internal/adapters/httpapi/projects/forge_aliases_and_repository_keys_test.go	10.0.0.99
 
 # Synthetic RFC1918 client IPs used in login new-IP detection unit tests.
-server/internal/adapters/httpapi/wave1_lot1b_auth_security_test.go	10.10.0.1
-server/internal/adapters/httpapi/wave1_lot1b_auth_security_test.go	10.10.0.2
+server/internal/adapters/httpapi/auth/auth_origin_and_approval_guards_test.go	10.10.0.1
+server/internal/adapters/httpapi/auth/auth_origin_and_approval_guards_test.go	10.10.0.2
 
 # Synthetic RFC1918 remote addresses used in gateway isolation unit tests.
-server/internal/adapters/httpapi/wave1_lot2c_gateway_isolation_test.go	10.0.0.1
-server/internal/adapters/httpapi/wave1_lot2c_gateway_isolation_test.go	10.0.0.2
-server/internal/adapters/httpapi/wave1_lot2c_gateway_isolation_test.go	10.0.0.3
+server/internal/adapters/httpapi/content/gateway_activation_and_visibility_test.go	10.0.0.1
+server/internal/adapters/httpapi/content/gateway_activation_and_visibility_test.go	10.0.0.2
+server/internal/adapters/httpapi/content/gateway_activation_and_visibility_test.go	10.0.0.3
 
 # Synthetic RFC1918 LAN address used in media gateway LAN detection unit test.
-server/internal/adapters/httpapi/wave5b_content_media_gateway_test.go	10.0.0.5
+server/internal/adapters/httpapi/content/thumbnail_cache_and_gateway_guards_test.go	10.0.0.5
 
 # Synthetic RFC1918 mission host in project repository unit test.
 server/internal/adapters/postgres/projects_repo_test.go	10.0.0.5

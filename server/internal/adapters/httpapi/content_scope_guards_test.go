@@ -7,23 +7,23 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	messagingapp "odea/server/internal/app/messaging"
-	messagingports "odea/server/internal/ports/messaging"
 	"slices"
 	"testing"
-
-	contentports "odea/server/internal/ports/content"
 	"time"
 
 	contenthttp "odea/server/internal/adapters/httpapi/content"
 	"odea/server/internal/adapters/httpapi/httpx"
 	authapp "odea/server/internal/app/auth"
 	contentapp "odea/server/internal/app/content"
+	messagingapp "odea/server/internal/app/messaging"
 	uiapp "odea/server/internal/app/ui"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	authports "odea/server/internal/ports/auth"
+	contentports "odea/server/internal/ports/content"
+	messagingports "odea/server/internal/ports/messaging"
 	uiports "odea/server/internal/ports/ui"
+	"odea/server/internal/testhttp"
 )
 
 type sseTargetsStubUIRepo struct {
@@ -44,7 +44,7 @@ func TestPublishUIEventSkipsTeamChannelWhenNil(t *testing.T) {
 	t.Parallel()
 	owner := int64(3)
 	clk := ports.NewFakeClock(time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC))
-	bus := newMemEventBus()
+	bus := testhttp.NewMemEventBus()
 
 	uiRepo := &sseTargetsStubUIRepo{ownerID: &owner, teamID: nil}
 	rt := &Router{deps: Dependencies{
@@ -271,8 +271,8 @@ func TestAuthMiddlewareSignedAttachmentDownloadRespectsExplicitHeaders(t *testin
 	clk := ports.NewFakeClock(time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC))
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	machRepo := &signedAttachmentStubMachRepo{}
-	fakeAuth := &fakeAuthRepo{}
-	authSvc := authapp.NewService(noopTxManager{}, authapp.Stores{
+	fakeAuth := &testhttp.FakeAuthRepo{}
+	authSvc := authapp.NewService(testhttp.NoopTxManager{}, authapp.Stores{
 		Sessions: fakeAuth,
 		Machines: machRepo,
 	}, clk)

@@ -8,6 +8,12 @@
  * Native ES module, no build tool; imported by repositories.js.
  */
 
+/** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
+/** @typedef {import('./repositories.js').RepositoriesCtx} Ctx */
+/** @typedef {import('./repositories-pure.js').ProjectView} ProjectView */
+/** @typedef {Reply<'GET /api/v3/ui/projects/{repo_id}/auto-answers'>} AutoAnswers */
+
+
 import { api, h } from '../core/core.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { figuresRows, thresholdLabel } from '../for-you/auto-answers-pure.js';
@@ -22,18 +28,18 @@ const READ_TTL_MS = 30000;
 /**
  * The last answer per project: `data` is the server's, `at` the read time in ms, `failed` a read
  * the server refused (the card then stays hidden).
- * @type {Map<number, { data: any, at: number, loading: boolean, failed: boolean }>}
+ * @type {Map<number, { data: AutoAnswers | null, at: number, loading: boolean, failed: boolean }>}
  */
 const reads = new Map();
 
 /**
  * Creates the automatic answer card renderer bound to the Projects controller.
- * @param {any} ctx the Projects controller (`render`, `setFeedback`)
+ * @param {Pick<Ctx, 'render' | 'setFeedback'>} ctx the Projects controller
  */
 export function createRepositoriesAutoAnswers(ctx) {
   /**
    * Reads the project's threshold and figures, then draws the screen again.
-   * @param {any} repo
+   * @param {ProjectView} repo
    */
   async function read(repo) {
     const entry = reads.get(repo.id) || { data: null, at: 0, loading: false, failed: false };
@@ -41,7 +47,7 @@ export function createRepositoriesAutoAnswers(ctx) {
     if (entry.loading) return;
     entry.loading = true;
     try {
-      entry.data = await api('GET', `/api/v3/ui/projects/${repo.id}/auto-answers`);
+      entry.data = await /** @type {Promise<Reply<'GET /api/v3/ui/projects/{repo_id}/auto-answers'>>} */ (api('GET', `/api/v3/ui/projects/${repo.id}/auto-answers`));
       entry.failed = false;
     } catch (e) {
       entry.failed = true;
@@ -55,7 +61,7 @@ export function createRepositoriesAutoAnswers(ctx) {
   /**
    * The label of a choice: "same" names the global threshold the project follows.
    * @param {string} choice
-   * @param {any} global the global setting of the server
+   * @param {AutoAnswers['global'] | null | undefined} global the global setting of the server
    * @returns {string}
    */
   function choiceLabel(choice, global) {
@@ -65,14 +71,14 @@ export function createRepositoriesAutoAnswers(ctx) {
 
   /**
    * Writes the chosen threshold. The card changes only when the server answers with it.
-   * @param {any} repo
+   * @param {ProjectView} repo
    * @param {string} choice
    */
   async function write(repo, choice) {
     const body = projectRequest(choice);
     if (!body) return;
     try {
-      const data = await api('PUT', `/api/v3/ui/projects/${repo.id}/auto-answers`, body);
+      const data = await /** @type {Promise<Reply<'PUT /api/v3/ui/projects/{repo_id}/auto-answers'>>} */ (api('PUT', `/api/v3/ui/projects/${repo.id}/auto-answers`, body));
       reads.set(repo.id, { data, at: Date.now(), loading: false, failed: false });
       ctx.setFeedback('', 'ok');
     } catch (e) {
@@ -83,7 +89,7 @@ export function createRepositoriesAutoAnswers(ctx) {
 
   /**
    * The sheet card: the choice of the threshold, then the figures of the project.
-   * @param {any} repo
+   * @param {ProjectView} repo
    * @returns {HTMLElement | null}
    */
   function renderAutoAnswerCard(repo) {

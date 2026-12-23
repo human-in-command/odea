@@ -16,7 +16,6 @@ import { askedRendering, classifyEvent, eventRendering, isBlockLine, isDocumentR
 import { payload } from '../events/events-shared-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { getCurrentUser } from '../shell/state.js';
-import { delivery, receivedBy } from '../wakeups/wakeups-pure.js';
 
 /** @typedef {import('../events/events-shared-pure.js').ThreadLine} ThreadLine */
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiHandoffNoteResponse} UiHandoffNoteResponse */
@@ -330,7 +329,6 @@ function discreetPillEl(p) {
           class: `doc-sign ${discreetSign.cls}`,
           text: discreetSign.texte }) : null,
         p.roundBadge,
-        receivedBy(m) ? h('span', { class: 'msg-sys-received', text: receivedBy(m), title: delivery(m) }) : null,
         p.link,
         payload(m).feedback && payload(m).detail ? p.detailButton : null,
         p.time)),

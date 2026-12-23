@@ -1,0 +1,530 @@
+package orchestration_test
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"testing"
+	"time"
+
+	"odea/server/internal/domain"
+	"odea/server/internal/testhttp"
+	"odea/server/internal/testserver"
+	"odea/shared/apiv3"
+)
+
+func TestWave1Lot1A_ZDRLaunchHandoffDepositMetrics(t *testing.T) {
+	h := testserver.SetupLot1APGHarness(t)
+	ctx := context.Background()
+
+	repos := []map[string]any{
+		{"name": "private-app", "path": "/home/dev/private-app", "source": "session"},
+		{"name": "public-oss", "path": "/home/dev/public-oss", "source": "session"},
+	}
+	resp, raw := testhttp.RtJSON(t, h.Srv, http.MethodPut, "/api/v3/connector/installations", map[string]any{
+		"installations": []map[string]any{
+			{"tool": "codex", "account_key": "openai:lot1a", "capabilities": map[string]any{"repositories": repos}},
+			{"tool": "claude-code", "account_key": "anthropic:lot1a", "capabilities": map[string]any{"repositories": repos}},
+		},
+	}, h.MachHeaders)
+	testhttp.AssertHTTPCode(t, resp, raw, http.StatusOK, "")
+
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPut, "/api/v3/connector/choices", map[string]any{
+		"repositories": map[string]string{
+			"/home/dev/private-app": "confirmed",
+			"/home/dev/public-oss":  "confirmed",
+		},
+	}, h.MachHeaders)
+	testhttp.AssertHTTPCode(t, resp, raw, http.StatusOK, "")
+
+	// Mark private-app as client_zdr=TRUE, public-oss as client_zdr=FALSE, and mark anthropic as ZDR (codex/openai left unmarked -> fail-closed).
+	var privRepoID, pubRepoID, anthAccID int64
+	if err := h.Pool.QueryRow(ctx, `
+		INSERT INTO repositories (owner_user_id, canonical_key, display_name, client_zdr, no_supervised)
+		VALUES ($1, 'private-app', 'private-app', TRUE, FALSE)
+		RETURNING id
+	`, h.OwnerUserID).Scan(&privRepoID); err != nil {
+		t.Fatalf("insert private-app repository: %v", err)
+	}
+	if err := h.Pool.QueryRow(ctx, `
+		INSERT INTO repositories (owner_user_id, canonical_key, display_name, client_zdr, no_supervised)
+		VALUES ($1, 'public-oss', 'public-oss', FALSE, FALSE)
+		RETURNING id
+	`, h.OwnerUserID).Scan(&pubRepoID); err != nil {
+		t.Fatalf("insert public-oss repository: %v", err)
+	}
+	if _, err := h.Pool.Exec(ctx, `
+		INSERT INTO repository_presences (repository_id, machine_id, path, updated_by)
+		VALUES ($1, $3, '/home/dev/private-app', 'owner'),
+		       ($2, $3, '/home/dev/public-oss', 'owner')
+	`, privRepoID, pubRepoID, h.MachineID); err != nil {
+		t.Fatalf("insert repository presences: %v", err)
+	}
+	// Mark the existing anthropic account (auto-created by PUT /connector/installations) as ZDR via the owner marks endpoint.
+	if err := h.Pool.QueryRow(ctx, `
+		SELECT id FROM tool_accounts WHERE owner_user_id = $1 AND provider = 'anthropic' ORDER BY id ASC LIMIT 1
+	`, h.OwnerUserID).Scan(&anthAccID); err != nil {
+		t.Fatalf("lookup anthropic tool account: %v", err)
+	}
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/ui/tool-accounts/%d/marks", anthAccID), map[string]any{
+		"zdr": "yes",
+	}, h.OpHeaders)
+	testhttp.AssertHTTPCode(t, resp, raw, http.StatusOK, "")
+
+	// Launch codex (unmarked) on private-app (client_zdr=true) -> 409 client_zdr_required.
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, "/api/v3/ui/sessions/launch", map[string]any{
+		"machine": "workstation", "tool": "codex", "repo": "private-app", "role": "worker",
+	}, h.OpHeaders)
+	testhttp.AssertHTTPCode(t, resp, raw, http.StatusConflict, apiv3.RefusalCode("client_zdr_required"))
+
+	// Launch codex on public-oss -> 201 Created.
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, "/api/v3/ui/sessions/launch", map[string]any{
+		"machine": "workstation", "tool": "codex", "repo": "public-oss", "role": "worker",
+	}, h.OpHeaders)
+	testhttp.AssertHTTPCode(t, resp, raw, http.StatusCreated, "")
+
+	// Launch claude-code (ZDR-marked anthropic) on private-app -> 201 Created.
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, "/api/v3/ui/sessions/launch", map[string]any{
+		"machine": "workstation", "tool": "claude-code", "repo": "private-app", "role": "worker",
+	}, h.OpHeaders)
+	testhttp.AssertHTTPCode(t, resp, raw, http.StatusCreated, "")
+
+	// Declare sessions for handoff + deposit + metrics ZDR checks.
+	privSID, _ := h.DeclareSession(t, "codex", "codex-priv", "private-app", "/home/dev/private-app", "priv")
+	pubSID, pubCode := h.DeclareSession(t, "codex", "codex-pub", "public-oss", "/home/dev/public-oss", "pub")
+
+	// RequestHandoff on private-app with codex -> 409 client_zdr_required.
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/ui/sessions/%d/handoffs", privSID), map[string]any{
+		"tool": "codex", "reason": "relay",
+	}, h.OpHeaders)
+	testhttp.AssertHTTPCode(t, resp, raw, http.StatusConflict, apiv3.RefusalCode("client_zdr_required"))
+
+	// RequestHandoff on public-oss with codex -> 201 Created.
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/ui/sessions/%d/handoffs", pubSID), map[string]any{
+		"tool": "codex", "reason": "relay",
+	}, h.OpHeaders)
+	testhttp.AssertHTTPCode(t, resp, raw, http.StatusCreated, "")
+
+	// Flip public-oss client_zdr to TRUE -> DepositHandoffNote must refuse 409 client_zdr_required.
+	if _, err := h.Pool.Exec(ctx, `
+		UPDATE repositories SET client_zdr = TRUE WHERE id = $1
+	`, pubRepoID); err != nil {
+		t.Fatalf("enable client_zdr on public-oss: %v", err)
+	}
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/sessions/%d/handoff-note", pubSID), map[string]any{
+		"note": "handing over work",
+	}, h.SessionHeaders(pubCode))
+	testhttp.AssertHTTPCode(t, resp, raw, http.StatusConflict, apiv3.RefusalCode("client_zdr_required"))
+
+	// Restore client_zdr = FALSE -> DepositHandoffNote succeeds.
+	if _, err := h.Pool.Exec(ctx, `
+		UPDATE repositories SET client_zdr = FALSE WHERE id = $1
+	`, pubRepoID); err != nil {
+		t.Fatalf("restore client_zdr on public-oss: %v", err)
+	}
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/sessions/%d/handoff-note", pubSID), map[string]any{
+		"note": "handing over work",
+	}, h.SessionHeaders(pubCode))
+	testhttp.AssertHTTPCode(t, resp, raw, http.StatusOK, "")
+
+	// Enable auto-successor on owner, exclude claude-code so only non-ZDR codex remains,
+	// and attach a spawn action to privSID: metrics crossing threshold must NOT trigger
+	// auto-handoff because codex is non-ZDR on private-app and no ZDR tool is available.
+	if _, err := h.Pool.Exec(ctx, `
+		INSERT INTO inventory_choices (machine_id, kind, key, state, decided_by)
+		VALUES ($1, 'tool', 'claude-code', 'excluded', 'owner')
+	`, h.MachineID); err != nil {
+		t.Fatalf("exclude claude-code tool: %v", err)
+	}
+	if _, err := h.Pool.Exec(ctx, `
+		UPDATE users SET auto_successor = TRUE, auto_successor_threshold = 200000 WHERE id = $1
+	`, h.OwnerUserID); err != nil {
+		t.Fatalf("enable auto successor: %v", err)
+	}
+	if _, err := h.Pool.Exec(ctx, `
+		INSERT INTO actions (type, target_session_id, requester_kind, requester_handle, depth, state, requested_at)
+		VALUES ('odea/host.session.spawn', $1, 'human', 'owner@odea', 1, 'done', $2)
+	`, privSID, h.Clk.Current); err != nil {
+		t.Fatalf("seed spawn action for privSID: %v", err)
+	}
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPut, "/api/v3/connector/sessions/metrics", map[string]any{
+		"sessions": []map[string]any{
+			{
+				"session_id": privSID,
+				"tool":       "codex",
+				"metrics": map[string]any{
+					"context_used": 250000,
+					"in_turn":      false,
+					"nature":       "fill",
+					"state":        "ok",
+				},
+			},
+		},
+	}, h.MachHeaders)
+	testhttp.AssertHTTPCode(t, resp, raw, http.StatusOK, "")
+	var mOut struct {
+		Sessions []struct {
+			SessionID            int64 `json:"session_id"`
+			Taken                bool  `json:"taken"`
+			AutoHandoffTriggered bool  `json:"auto_handoff_triggered"`
+		} `json:"sessions"`
+	}
+	_ = json.Unmarshal(raw, &mOut)
+	if len(mOut.Sessions) != 1 || !mOut.Sessions[0].Taken || mOut.Sessions[0].AutoHandoffTriggered {
+		t.Fatalf("expected metric taken with auto_handoff_triggered=false, got %s", string(raw))
+	}
+}
+
+func TestWave1Lot1A_LaunchAuthZGuards(t *testing.T) {
+	h := testserver.SetupLot1APGHarness(t)
+	ctx := context.Background()
+
+	resp, raw := testhttp.RtJSON(t, h.Srv, http.MethodPut, "/api/v3/connector/installations", map[string]any{
+		"installations": []map[string]any{
+			{
+				"tool":        "claude-code",
+				"account_key": "anthropic:lot1a-authz",
+				"capabilities": map[string]any{
+					"repositories": []map[string]any{
+						{"name": "locked-repo", "path": "/home/dev/locked-repo", "source": "session"},
+					},
+				},
+			},
+		},
+	}, h.MachHeaders)
+	testhttp.AssertHTTPCode(t, resp, raw, http.StatusOK, "")
+
+	memberSID, memberCode := h.DeclareSession(t, "claude-code", "member-a", "locked-repo", "/home/dev/locked-repo", "member")
+	_, outsiderCode := h.DeclareSession(t, "claude-code", "outsider-b", "locked-repo", "/home/dev/locked-repo", "outsider")
+	liaisonSID, liaisonCode := h.DeclareSession(t, "claude-code", "liaison-c", "locked-repo", "/home/dev/locked-repo", "liaison")
+
+	// Lookup team and mark liaisonSID as an active availability liaison.
+	var teamID, liaisonAgentID int64
+	if err := h.Pool.QueryRow(ctx, `SELECT id FROM teams LIMIT 1`).Scan(&teamID); err != nil {
+		t.Fatalf("lookup team: %v", err)
+	}
+	if err := h.Pool.QueryRow(ctx, `SELECT agent_id FROM sessions WHERE id = $1`, liaisonSID).Scan(&liaisonAgentID); err != nil {
+		t.Fatalf("lookup liaison agent: %v", err)
+	}
+	if _, err := h.Pool.Exec(ctx, `
+		INSERT INTO availabilities (agent_id, team_id, direction, granted_by, liaison_session_id)
+		VALUES ($1, $2, 'both', $3, $4)
+	`, liaisonAgentID, teamID, h.OwnerUserID, liaisonSID); err != nil {
+		t.Fatalf("insert availability: %v", err)
+	}
+
+	// Create a personal open thread with member-a, an archived thread, and a team thread.
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, "/api/v3/threads", map[string]any{
+		"subject":      "Personal thread",
+		"participants": []string{"member-a@workstation#" + memberCode},
+	}, h.OpHeaders)
+	testhttp.AssertHTTPCode(t, resp, raw, http.StatusCreated, "")
+	var thOut struct {
+		ID int64 `json:"id"`
+	}
+	_ = json.Unmarshal(raw, &thOut)
+	personalTID := thOut.ID
+
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, "/api/v3/threads", map[string]any{
+		"subject":      "Archived thread",
+		"participants": []string{"member-a@workstation#" + memberCode},
+	}, h.OpHeaders)
+	testhttp.AssertHTTPCode(t, resp, raw, http.StatusCreated, "")
+	_ = json.Unmarshal(raw, &thOut)
+	archivedTID := thOut.ID
+	if _, err := h.Pool.Exec(ctx, `UPDATE threads SET state = 'archived', archived_at = $2 WHERE id = $1`, archivedTID, h.Clk.Current); err != nil {
+		t.Fatalf("archive thread: %v", err)
+	}
+
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, "/api/v3/threads", map[string]any{
+		"subject":      "Team thread",
+		"team_id":      teamID,
+		"participants": []string{"liaison-c@workstation#" + liaisonCode},
+	}, h.OpHeaders)
+	testhttp.AssertHTTPCode(t, resp, raw, http.StatusCreated, "")
+	_ = json.Unmarshal(raw, &thOut)
+	teamTID := thOut.ID
+
+	// 1. Liaison session tries to launch -> 403 liaison_cannot_launch.
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, "/api/v3/sessions/launch", map[string]any{
+		"machine": "workstation", "tool": "claude-code", "role": "sub",
+	}, h.SessionHeaders(liaisonCode))
+	testhttp.AssertHTTPCode(t, resp, raw, http.StatusForbidden, domain.CodeLiaisonCannotLaunch)
+
+	// 2. Archived thread -> 409 thread_archived.
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/sessions", archivedTID), map[string]any{
+		"machine": "workstation", "tool": "claude-code", "role": "sub",
+	}, h.OpHeaders)
+	testhttp.AssertHTTPCode(t, resp, raw, http.StatusConflict, apiv3.CodeThreadArchived)
+
+	// 3. Team thread: an agent is refused, its owner launches from the interface.
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/sessions", teamTID), map[string]any{
+		"machine": "workstation", "tool": "claude-code", "role": "sub", "because": "test",
+	}, h.SessionHeaders(liaisonCode))
+	testhttp.AssertHTTPCode(t, resp, raw, http.StatusForbidden, domain.CodeLiaisonCannotLaunch)
+
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/launch", teamTID), map[string]any{
+		"machine": "workstation", "tool": "claude-code", "role": "sub", "brief": "words for the agent alone",
+	}, h.OpHeaders)
+	testhttp.AssertHTTPCode(t, resp, raw, http.StatusCreated, "")
+	var launched struct {
+		ActionID int64 `json:"action_id"`
+	}
+	_ = json.Unmarshal(raw, &launched)
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, "/api/v3/sessions", map[string]any{
+		"agent_type": "claude-code", "name": "team-worker", "repo": "locked-repo", "adapter": "claude-code", "wake_mode": "push",
+		"action_id": launched.ActionID,
+	}, h.MachHeaders)
+	testhttp.AssertHTTPCode(t, resp, raw, http.StatusOK, "")
+	var declared struct {
+		SessionID int64  `json:"session_id"`
+		Code      string `json:"code"`
+	}
+	_ = json.Unmarshal(raw, &declared)
+
+	// It reads the thread, where the team does not see its brief.
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodGet, fmt.Sprintf("/api/v3/threads/%d", teamTID), nil, h.SessionHeaders(declared.Code))
+	testhttp.AssertHTTPCode(t, resp, raw, http.StatusOK, "")
+	var briefs int
+	if err := h.Pool.QueryRow(ctx, `
+		SELECT count(*) FROM messages WHERE thread_id = $1 AND content LIKE '%words for the agent alone%'
+	`, teamTID).Scan(&briefs); err != nil || briefs != 0 {
+		t.Fatalf("brief in the team thread: %d (%v)", briefs, err)
+	}
+
+	// It launches nothing there. Elsewhere it does, like a session added to the thread, and
+	// the team thread says nothing of it.
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/participants", teamTID), map[string]any{
+		"reason":      "why this test brings the participant in",
+		"participant": "member-a@workstation#" + memberCode, "history": true,
+	}, h.OpHeaders)
+	if resp.StatusCode >= 300 {
+		t.Fatalf("add own session to the team thread: %d %s", resp.StatusCode, raw)
+	}
+	teamState := func() (out string) {
+		t.Helper()
+		if err := h.Pool.QueryRow(ctx, `
+			SELECT (SELECT count(*) FROM messages WHERE thread_id = $1) || ' messages, ' ||
+			       (SELECT count(*) FROM thread_participants WHERE thread_id = $1) || ' participants'
+		`, teamTID).Scan(&out); err != nil {
+			t.Fatalf("read team thread: %v", err)
+		}
+		return out
+	}
+	before := teamState()
+	for i, code := range []string{declared.Code, memberCode} {
+		resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/sessions", teamTID), map[string]any{
+			"machine": "workstation", "tool": "claude-code", "role": "sub", "because": "test",
+		}, h.SessionHeaders(code))
+		testhttp.AssertHTTPCode(t, resp, raw, http.StatusConflict, domain.CodeTeamThreadLaunch)
+
+		// One launch that fails, then one that comes in.
+		for _, outcome := range []string{"failed", "declared"} {
+			resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, "/api/v3/sessions/launch", map[string]any{
+				"machine": "workstation", "tool": "claude-code", "role": "sub", "because": "test",
+				"brief": "words for elsewhere", "origin_thread_id": teamTID,
+			}, h.SessionHeaders(code))
+			testhttp.AssertHTTPCode(t, resp, raw, http.StatusCreated, "")
+			_ = json.Unmarshal(raw, &launched)
+			if outcome == "failed" {
+				resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/connector/actions/%d/result", launched.ActionID), map[string]any{
+					"status": "failed", "detail": "boom on workstation",
+				}, h.MachHeaders)
+			} else {
+				resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, "/api/v3/sessions", map[string]any{
+					"agent_type": "claude-code", "name": fmt.Sprintf("elsewhere-%d", i), "repo": "locked-repo", "adapter": "claude-code", "wake_mode": "push",
+					"action_id": launched.ActionID,
+				}, h.MachHeaders)
+			}
+			testhttp.AssertHTTPCode(t, resp, raw, http.StatusOK, "")
+		}
+	}
+	if after := teamState(); after != before {
+		t.Fatalf("a launch elsewhere changed the team thread: %s, then %s", before, after)
+	}
+
+	// The owner is out of the team: refused too.
+	if _, err := h.Pool.Exec(ctx, `DELETE FROM team_members WHERE team_id = $1 AND user_id = $2`, teamID, h.OwnerUserID); err != nil {
+		t.Fatalf("leave team: %v", err)
+	}
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/sessions", teamTID), map[string]any{
+		"machine": "workstation", "tool": "claude-code", "role": "sub",
+	}, h.OpHeaders)
+	if resp.StatusCode != http.StatusForbidden && resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("launch by someone out of the team: %d %s", resp.StatusCode, raw)
+	}
+
+	// 4. Non-participant agent session -> 403 not_participant.
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/sessions", personalTID), map[string]any{
+		"machine": "workstation", "tool": "claude-code", "role": "sub",
+	}, h.SessionHeaders(outsiderCode))
+	if resp.StatusCode != http.StatusForbidden && resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("expected 403/404 for non-participant launch, got %d: %s", resp.StatusCode, string(raw))
+	}
+
+	// 5. Unapproved repository -> 409 repository_needs_approval for operator, 403 repository_not_approved for agent.
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/sessions", personalTID), map[string]any{
+		"machine": "workstation", "tool": "claude-code", "repo": "locked-repo", "role": "sub",
+	}, h.OpHeaders)
+	testhttp.AssertHTTPCode(t, resp, raw, http.StatusConflict, apiv3.CodeRepositoryNeedsApproval)
+
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/sessions", personalTID), map[string]any{
+		"machine": "workstation", "tool": "claude-code", "repo": "locked-repo", "role": "sub", "because": "test",
+	}, h.SessionHeaders(memberCode))
+	testhttp.AssertHTTPCode(t, resp, raw, http.StatusForbidden, apiv3.CodeRepositoryNotApproved)
+
+	// Confirm repo -> participant session succeeds (201 Created).
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPut, "/api/v3/connector/choices", map[string]any{
+		"repositories": map[string]string{"/home/dev/locked-repo": "confirmed"},
+	}, h.MachHeaders)
+	testhttp.AssertHTTPCode(t, resp, raw, http.StatusOK, "")
+
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/sessions", personalTID), map[string]any{
+		"machine": "workstation", "tool": "claude-code", "repo": "locked-repo", "role": "sub", "because": "test",
+	}, h.SessionHeaders(memberCode))
+	testhttp.AssertHTTPCode(t, resp, raw, http.StatusCreated, "")
+	_ = memberSID
+}
+
+func TestWave1Lot1A_TerminateAuthZAndAgoraSeul(t *testing.T) {
+	h := testserver.SetupLot1APGHarness(t)
+	ctx := context.Background()
+
+	coordSID, coordCode := h.DeclareSession(t, "claude-code", "coord", "app", "/home/dev/app", "coordinator")
+	workerSID, workerCode := h.DeclareSession(t, "claude-code", "worker", "app", "/home/dev/app", "worker")
+	_, outsiderCode := h.DeclareSession(t, "claude-code", "outsider", "app", "/home/dev/app", "outsider")
+	deadSID, deadCode := h.DeclareSession(t, "claude-code", "stale", "app", "/home/dev/app", "stale")
+
+	// Record that coordSID spawned workerSID.
+	if _, err := h.Pool.Exec(ctx, `
+		INSERT INTO actions (
+			type, target_session_id, requester_kind, requester_session_id, requester_handle,
+			depth, state, requested_at
+		) VALUES (
+			'odea/host.session.spawn', $1, 'agent', $2, 'coord@workstation',
+			1, 'done', $3
+		)
+	`, workerSID, coordSID, h.Clk.Current); err != nil {
+		t.Fatalf("seed spawn action: %v", err)
+	}
+
+	// Outsider cannot terminate worker or coordinator -> 403 not_launcher.
+	resp, raw := testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/sessions/%d/terminate", workerSID), map[string]any{
+		"reason": "unauthorized",
+	}, h.SessionHeaders(outsiderCode))
+	testhttp.AssertHTTPCode(t, resp, raw, http.StatusForbidden, domain.CodeNotLauncher)
+
+	// Worker cannot terminate coordinator -> 403 not_launcher.
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/sessions/%d/terminate", coordSID), map[string]any{
+		"reason": "mutiny",
+	}, h.SessionHeaders(workerCode))
+	testhttp.AssertHTTPCode(t, resp, raw, http.StatusForbidden, domain.CodeNotLauncher)
+
+	// Coordinator CAN terminate worker -> 202 Accepted (mode: process).
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/sessions/%d/terminate", workerSID), map[string]any{
+		"reason": "done",
+	}, h.SessionHeaders(coordCode))
+	testhttp.AssertHTTPCode(t, resp, raw, http.StatusAccepted, "")
+	var termOut struct {
+		Mode   string `json:"mode"`
+		Action struct {
+			State string `json:"state"`
+		} `json:"action"`
+	}
+	_ = json.Unmarshal(raw, &termOut)
+	if termOut.Mode != string(domain.TerminateModeProcess) || termOut.Action.State != domain.ActionStateRequested {
+		t.Fatalf("expected process/requested termination, got %s", string(raw))
+	}
+
+	// Dead-session agora_seul mode: put deadSID in an open thread and age last_seen_at by 30m.
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, "/api/v3/threads", map[string]any{
+		"subject":      "Dead session thread",
+		"participants": []string{"stale@workstation#" + deadCode},
+	}, h.OpHeaders)
+	testhttp.AssertHTTPCode(t, resp, raw, http.StatusCreated, "")
+	var thOut struct {
+		ID int64 `json:"id"`
+	}
+	_ = json.Unmarshal(raw, &thOut)
+	// Advance clock by 30 minutes so both session last_seen_at and ephemeral presence expire.
+	h.Clk.Current = h.Clk.Current.Add(30 * time.Minute)
+
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/ui/sessions/%d/terminate", deadSID), map[string]any{
+		"reason": "dead cleanup",
+	}, h.OpHeaders)
+	testhttp.AssertHTTPCode(t, resp, raw, http.StatusAccepted, "")
+	_ = json.Unmarshal(raw, &termOut)
+	if termOut.Mode != string(domain.TerminateModeAgoraOnly) || termOut.Action.State != domain.ActionStateDone {
+		t.Fatalf("expected agora_seul/done termination, got %s", string(raw))
+	}
+	var endedAt *time.Time
+	if err := h.Pool.QueryRow(ctx, `SELECT ended_at FROM sessions WHERE id = $1`, deadSID).Scan(&endedAt); err != nil || endedAt == nil {
+		t.Fatalf("expected dead session ended_at set, got err=%v endedAt=%v", err, endedAt)
+	}
+	var partCount int
+	if err := h.Pool.QueryRow(ctx, `SELECT COUNT(*) FROM thread_participants WHERE thread_id = $1 AND session_id = $2`, thOut.ID, deadSID).Scan(&partCount); err != nil || partCount != 0 {
+		t.Fatalf("expected dead session removed from open thread, got count=%d err=%v", partCount, err)
+	}
+}
+
+func TestWave1Lot1A_TurnWaitAuthZ(t *testing.T) {
+	h := testserver.SetupLot1APGHarness(t)
+
+	memberSID, memberCode := h.DeclareSession(t, "claude-code", "member", "app", "/home/dev/app", "member")
+	outsiderSID, _ := h.DeclareSession(t, "claude-code", "outsider", "app", "/home/dev/app", "outsider")
+
+	resp, raw := testhttp.RtJSON(t, h.Srv, http.MethodPost, "/api/v3/threads", map[string]any{
+		"subject":      "Turn wait thread",
+		"participants": []string{"member@workstation#" + memberCode},
+	}, h.OpHeaders)
+	testhttp.AssertHTTPCode(t, resp, raw, http.StatusCreated, "")
+	var thOut struct {
+		ID int64 `json:"id"`
+	}
+	_ = json.Unmarshal(raw, &thOut)
+
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", thOut.ID), map[string]any{
+		"content": "hello member",
+	}, h.OpHeaders)
+	testhttp.AssertHTTPCode(t, resp, raw, http.StatusCreated, "")
+	var msgOut struct {
+		ID        int64 `json:"id"`
+		MessageID int64 `json:"message_id"`
+		Message   struct {
+			ID int64 `json:"id"`
+		} `json:"message"`
+	}
+	_ = json.Unmarshal(raw, &msgOut)
+	mid := msgOut.ID
+	if mid == 0 {
+		mid = msgOut.MessageID
+	}
+	if mid == 0 {
+		mid = msgOut.Message.ID
+	}
+	if mid <= 0 {
+		t.Fatalf("create message returned no id: %s", string(raw))
+	}
+
+	// Outsider session cannot announce turn wait in thread it does not participate in -> 403 not_participant.
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/connector/sessions/%d/pending", outsiderSID), map[string]any{
+		"message_ids": []int64{mid},
+		"since":       h.Clk.Current.Format(time.RFC3339),
+	}, h.MachHeaders)
+	testhttp.AssertHTTPCode(t, resp, raw, http.StatusForbidden, apiv3.CodeNotParticipant)
+
+	// Participant session succeeds -> 200 OK with line_id > 0.
+	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/connector/sessions/%d/pending", memberSID), map[string]any{
+		"message_ids": []int64{mid},
+		"since":       h.Clk.Current.Format(time.RFC3339),
+	}, h.MachHeaders)
+	testhttp.AssertHTTPCode(t, resp, raw, http.StatusOK, "")
+	var pendOut struct {
+		LineID int64 `json:"line_id"`
+	}
+	_ = json.Unmarshal(raw, &pendOut)
+	if pendOut.LineID <= 0 {
+		t.Fatalf("expected positive line_id, got %s", string(raw))
+	}
+}

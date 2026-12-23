@@ -34,8 +34,10 @@ The end-to-end scenario (`tests/contract/run-e2e-recette.sh`: database, file sto
 |---|---|---|---|
 | **1. Domain unit tests** | `testing`, injected `Clock` | < 100 ms | Pure state machines, pre-flight rules, validation, pagination, crypto envelopes |
 | **2. Adapter & SQL tests** | `server/internal/testpg` (PostgreSQL 17 template database cloning) | 2–10 s | Real migrations, repository queries, FK/CHECK/unique constraints, `LISTEN/NOTIFY`, `UNLOGGED` TTL, S3 round-trips |
-| **3. HTTP integration tests** | `httptest.NewServer` + `server/internal/testpg` | 2–10 s | Full middleware chain, auth, `409` pre-flight contracts, SSE delivery, `-race` + `goleak` |
+| **3. HTTP integration tests** | `httptest.NewServer` + `server/internal/testpg`, shared harnesses in `server/internal/testserver` | 2–10 s | Full middleware chain, auth, `409` pre-flight contracts, SSE delivery, `-race` + `goleak` |
 | **4. Black-box conformance harness** | Contract test suite (shared against reference server & Go server) | 10–30 s | Wire-level parity against OpenAPI spec: status codes, JSON shapes, error codes, edge cases |
+
+The HTTP tests are in `adapters/httpapi/<domain>/` (UI: `ui/uiapitest/`); their shared helpers are in `server/internal/testhttp`, and in `server/internal/testserver` for those that start the router.
 
 ### Testing rules
 - **No mocks of SQL**: Test `adapters/postgres` against PostgreSQL 17 through `server/internal/testpg`, which clones a template database for isolated test data.
