@@ -137,11 +137,7 @@ func EnrollmentExchangeRefusal(enr Enrollment, now time.Time) *Refusal {
 			"Contact an operator if this was unexpected.",
 		)
 	case "delivered":
-		return Conflict(
-			apiv3.CodeCodeUsed,
-			"This enrollment token has already been delivered.",
-			"Use the previously issued token or start a new enrollment.",
-		)
+		return EnrollmentDeliveredRefusal()
 	default:
 		return Conflict(
 			apiv3.CodeInvalidGrant,
@@ -149,6 +145,15 @@ func EnrollmentExchangeRefusal(enr Enrollment, now time.Time) *Refusal {
 			"Start a new enrollment.",
 		)
 	}
+}
+
+// EnrollmentDeliveredRefusal refuses a second delivery of the same enrollment.
+func EnrollmentDeliveredRefusal() *Refusal {
+	return Conflict(
+		apiv3.CodeCodeUsed,
+		"This enrollment token has already been delivered.",
+		"Use the previously issued token or start a new enrollment.",
+	)
 }
 
 // EnrollmentExchangeMachineRefusal refuses to deliver a token to a known machine
