@@ -407,12 +407,10 @@ func TestE2EFullRecette(t *testing.T) {
 		}
 
 		// Nothing delivers the thread to this session: it reads before writing again.
-		catchUp := func() []any {
-			r := c.do(t, http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages", threadID),
+		catchUp := func() {
+			c.do(t, http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages", threadID),
 				c.authSession(agent.IDStr),
-			)
-			r.RequireStatus(t, http.StatusOK)
-			return extractListField(t, r.JSONMap(t), "items")
+			).RequireStatus(t, http.StatusOK)
 		}
 		catchUp()
 
@@ -443,9 +441,16 @@ func TestE2EFullRecette(t *testing.T) {
 		)
 		rCloseQ.RequireStatus(t, http.StatusOK)
 
-		// A reaction applies to another participant's message: the answer.
+		catchUp()
+
+		// A reaction applies to another participant's message: the human's
+		// answer. A read without a cursor returns only what is new, so name one.
+		rSince := c.do(t, http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages?after=%d", threadID, reqID),
+			c.authSession(agent.IDStr),
+		)
+		rSince.RequireStatus(t, http.StatusOK)
 		var answerID int64
-		for _, raw := range catchUp() {
+		for _, raw := range extractListField(t, rSince.JSONMap(t), "items") {
 			m := raw.(map[string]any)
 			if content, _ := m["content"].(string); strings.Contains(content, "Approved in recette") {
 				answerID = mustInt64(t, m, "id")
