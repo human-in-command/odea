@@ -126,11 +126,21 @@ function forLabel(p) {
 }
 
 /**
+ * The "To:" label of `forPicker`: the select, the refill of its targets, and `choose`, which
+ * sets and remembers a target and returns the value kept.
+ * @typedef {HTMLLabelElement & {
+ *   sel: HTMLSelectElement,
+ *   refill: (shares: Participant[]) => void,
+ *   choose: (value: string) => string }} ForPicker
+ */
+
+/**
  * The "To:" selector, shared by the For You card, the thread composer and the remark of a
  * document: a native select (the user dictates, no at sign to type), "all" by default,
  * targets loaded at the first click (or right away if the thread is already known), the
  * choice remembered per thread. Returns the `label`; the select is `label.sel`.
  * @param {Id} tid
+ * @returns {ForPicker}
  */
 export function forPicker(tid) {
   const forSel = h('select', { class: 'pt-for-sel',
