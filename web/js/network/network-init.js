@@ -328,7 +328,6 @@ export function initGraph(replay) {
   // places are computed; a node is not moved by hand.
   G.enableNodeDrag(!rendered().g5);
   graph.G = G;
-  if (rendered().simple) G.renderer().setPixelRatio(1);
 
   setupControls(G);
   buildToolbar((/** @type {string} */ name) => applyRendered(name, replay));

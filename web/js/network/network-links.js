@@ -294,8 +294,8 @@ export function linkWidth(l) {
   const outside = false; // width no longer moves on hover (it required a refresh: flicker)
   if (outside) return 0.3;
   // a hot line thickens (token --scene-trait-chaud: +35% at most on ink, more on pearl,
-  // where light does not carry); the library line is only the soft heart of the beam
-  // (filaments surround it, `updateBeams`): thinner, it thickens a bit when hot.
+  // where light does not carry); the library line stays thin,
+  // and thickens a bit when hot.
   const T = linkTemp(l);
   const w = (0.35 + 0.3 * Math.sqrt(Math.max(0, volume(l, l.msgs)))) * (1 + paletteScene().trait.chaud * T);
   return l === graph.hoverLink ? Math.min(2.6, w + 0.4) : Math.min(2.6, w);

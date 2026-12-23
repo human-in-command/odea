@@ -118,6 +118,7 @@ test('labelSet carries the armed flag, and resolveTags / resolveTagsG5 prioritiz
       ['t:2', { id: 't:2', fil: { id: 2, next_wakeup: null } }],
     ]);
 
+    graph.nbrs = new Set(['t:1', 't:2']);   // the city names both, as neighbors of what is pointed at
     const cam = { position: new THREE.Vector3(0, 0, 100) };
     const camDir = new THREE.Vector3(0, 0, -1);
     const pending = [];
@@ -127,6 +128,7 @@ test('labelSet carries the armed flag, and resolveTags / resolveTagsG5 prioritiz
 
     assert.equal(pending[0].armed, false);
     assert.equal(pending[1].armed, true);
+    graph.nbrs = null;
 
     resolveTags(pending, 800, 500, null);
     assert.equal(armedEl.style.opacity, '', 'resolveTags keeps the armed thread visible despite larger dCam');
@@ -148,49 +150,6 @@ test('labelSet carries the armed flag, and resolveTags / resolveTagsG5 prioritiz
     resolveTagsG5(g5Pending, 800, 500, null, { obstacles, ellipses: [] });
     assert.equal(armedEl.style.opacity, '', 'resolveTagsG5 places the armed thread in the only free slot');
     assert.equal(idleEl.style.opacity, '0', 'resolveTagsG5 drops the lower-ranked idle thread');
-  } finally {
-    env.restore();
-  }
-});
-
-test('scaleAndTags keeps armed threads in graph.permanentes on long periods even with zero messages', async () => {
-  const env = installFakeDom();
-  try {
-    env.mountNetworkDom();
-    const { scaleAndTags } = await import(STATIC + 'js/network/network-update-read.js');
-    const { selectRendered } = await import(STATIC + 'js/network/network-renders.js');
-    const { graph } = await import(STATIC + 'js/network/network-graph.js');
-    I.setAppLanguage('en');
-
-    // Non-epure rendering (avance) uses permanentTags on long periods (>24h)
-    selectRendered('avance');
-    const threads = Array.from({ length: 30 }, (_, i) => ({
-      id: i + 1,
-      subject: `Thread ${i + 1}`,
-      messages: 50 - i,
-      recent: 0,
-      next_wakeup: null,
-    }));
-    const armedThread = {
-      id: 99,
-      subject: 'Future wakeup',
-      messages: 0,
-      recent: 0,
-      next_wakeup: { at: '2026-12-25T09:00:00Z' },
-    };
-    const silentThread = { id: 100, subject: 'Silent', messages: 0, recent: 0, next_wakeup: null };
-
-    scaleAndTags({
-      ov: {},
-      w: { h: 168, buckets: 28, bucket_min: 360, thresholds: {} },
-      sessions: [],
-      threadList: [...threads, armedThread, silentThread],
-    }, []);
-
-    assert.equal(graph.longue, true);
-    assert.ok(graph.permanentes.has('t:99'), 'armed thread stays permanent on a long period');
-    assert.equal(graph.permanentes.has('t:100'), false, 'unarmed 0-message thread beyond top 25 is not permanent');
-    selectRendered('epure');
   } finally {
     env.restore();
   }

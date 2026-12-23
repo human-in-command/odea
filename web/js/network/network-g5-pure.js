@@ -92,7 +92,6 @@ export {
 
 export {
   insideEllipse,
-  vaultPoint,
   withSomeoneElse
 } from './network-g5-vault-pure.js';
 

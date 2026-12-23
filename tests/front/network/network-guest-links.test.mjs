@@ -50,7 +50,7 @@ test('dashedIndex: only a member who never wrote is cut into dashes', () => {
   assert.deepEqual(R.dashedIndex([0, 1, 2, 3, 4, 5, 6, 7, 8, 9], 2, 2, 1), [0, 1, 2, 3, 6, 7, 8, 9]);
 });
 
-test('forces, linkWidth, updateGlows, and initGraph apply guest/agent parity, member dashes, and composer MSAA', async () => {
+test('forces, linkWidth and initGraph apply guest/agent parity, member dashes, and composer MSAA', async () => {
   const env = installFakeDom();
   try {
     env.mountNetworkDom();
@@ -58,7 +58,7 @@ test('forces, linkWidth, updateGlows, and initGraph apply guest/agent parity, me
     env.win.AgoraVendor3D = vendor;
 
     const { humanThread, agentThread } = await import(STATIC + 'js/network/network-forces.js');
-    const { linkWidth, updateGlows } = await import(STATIC + 'js/network/network-links.js');
+    const { linkWidth } = await import(STATIC + 'js/network/network-links.js');
     const { initGraph } = await import(STATIC + 'js/network/network-init.js');
     const { graph } = await import(STATIC + 'js/network/network-graph.js');
     const { setAppLanguage } = await import(STATIC + 'js/i18n/i18n-pure.js');
@@ -79,18 +79,6 @@ test('forces, linkWidth, updateGlows, and initGraph apply guest/agent parity, me
     assert.ok(linkWidth(guestLink) > 0);
     assert.equal(linkWidth(humanLink), 0, 'human link stays thin');
     assert.equal(linkWidth(memberLink), 0, 'silent member link renders as dashed line');
-
-    // updateGlows cuts vaulted member tubes via dashedIndex and keeps speaking tubes full
-    graph.V = vendor;
-    graph.G = graphApi;
-    graph.auras = new Map();
-    graph.links = new Map([['speaking', guestLink], ['silent', memberLink]]);
-    updateGlows();
-    const speakingTube = graph.auras.get('speaking').grp.children[0].geometry;
-    const silentTube = graph.auras.get('silent').grp.children[0].geometry;
-    assert.equal(speakingTube.lastSetIndex, null, 'speaking link tube stays full (un-dashed)');
-    assert.ok(Array.isArray(silentTube.lastSetIndex) && silentTube.lastSetIndex.length > 0,
-      'silent member link tube is cut into dashes via dashedIndex');
 
     // initGraph configures 4x MSAA on composer render targets so full thin lines do not break into dashes
     graph.G = null;

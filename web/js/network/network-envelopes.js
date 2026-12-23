@@ -1,8 +1,7 @@
 /*
  * Odea v2 — the user's interface, network-envelopes.js:
- * the envelopes of the Network view's plain rendering: a ring around each repository, around
- * each team and around the organization, the forces that keep their members together, and the
- * names drawn on them. Owner of the envelope objects (`graph.depots`).
+ * the envelopes of the Network view: a ring around each team and around the organization, and
+ * the names drawn on them. Owner of the envelope objects (`graph.depots`).
  *
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
@@ -12,86 +11,23 @@ import { activeLayers } from './network-links.js';
 import { currentZone } from './network-zone.js';
 import { editorialSilverMat } from './network-metal.js';
 import { graph } from './network-graph.js';
-import { nodeRadius, radiusOf } from './network-sizes.js';
-import { nodeVisibleUnderLayers, organizationSummary, outsideRepo, teamGroups } from '../threads/share-pure.js';
-import { paletteScene, repoColor, repoSlot } from './network-palette.js';
+import { radiusOf } from './network-sizes.js';
+import { nodeVisibleUnderLayers, organizationSummary, teamGroups } from '../threads/share-pure.js';
+import { paletteScene } from './network-palette.js';
 import { rendered } from './network-renders.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
-import { visibleRepoName } from './network-pure.js';
-
-// -- repository envelopes --------------------------------------------
-//
-// The sessions of one repository are surrounded by a light sphere, in the scene (not in the
-// graph group: the library neither hovers nor grabs it, and its raycast is neutralized). A
-// repository with a single session also has its own: ring and name say the repository even
-// when there is nothing to group; its radius is the ball and the margin. Humans, threads and
-// sessions without repository are never grouped.
-export const FORCE_REPO = 0.04;       // pull toward the repository center, gentle (0.15 before)
-// In Plain, not this pull to center (it folded branches): `repoReminder`, as a crown.
-export const OFF_CENTER_REPO = 1.4;    // beyond this multiple of the median distance, the pull is
-                                // tripled
-// The gap between neighboring envelopes (2.5 per unit of overlap and alpha, bounded):
-// `DEPOTS_SEPARATION` of network-pure.js.
-const MARGIN_REPO = 14;         // air between the most eccentric ball and the envelope
-const RING_REPO = 0.4;       // outline opacity (no fill, to remain an outline)
-const ENVELOPE = { suivi: 110, fondu: 500 };   // ms: tracking of the displayed circle, fade of a
-                                                // new circle
-
-/**
- * The placed sessions of one repository, per repository: center (average) and nodes. A
- * single-session repository appears there too.
- */
-export function repoGroups(nodes) {
-  const by = new Map();
-  for (const n of nodes) {
-    const repo = n.sess && n.sess.repo;
-    if (outsideRepo(n)) continue;   // the liaison has its team ring
-    if (!repo || !Number.isFinite(n.x) || !Number.isFinite(n.y) || !Number.isFinite(n.z)) continue;
-    if (!by.has(repo)) by.set(repo, { repo, nodes: [], cx: 0, cy: 0, cz: 0 });
-    const g = by.get(repo);
-    g.nodes.push(n); g.cx += n.x; g.cy += n.y; g.cz += n.z;
-  }
-  for (const g of by.values()) {
-    g.cx /= g.nodes.length; g.cy /= g.nodes.length; g.cz /= g.nodes.length;
-  }
-  return by;
-}
-
-/**
- * A single rule: the circle of a repository surrounds all its sessions, in all renderings.
- * Center: the middle of the box enclosing their balls; radius: the ball farthest from this
- * center, plus the margin. Both vary continuously with positions (neither sort, quantile nor
- * nearest half: nothing flips from one frame to the next); display follows them smoothly
- * (`updateEnvelopes`). Sessions stay grouped by forces (`repoReminder`, `separerDepots`), not
- * by a circle that would leave some out.
- */
-export function repoEnvelope(g) {
-  let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
-  for (const n of g.nodes) {
-    const r = nodeRadius(n);
-    x0 = Math.min(x0, n.x - r); x1 = Math.max(x1, n.x + r);
-    y0 = Math.min(y0, n.y - r); y1 = Math.max(y1, n.y + r);
-    z0 = Math.min(z0, n.z - r); z1 = Math.max(z1, n.z + r);
-  }
-  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, cz = (z0 + z1) / 2;
-  let r = 0;
-  for (const n of g.nodes) r = Math.max(r, Math.hypot(n.x - cx, n.y - cy, n.z - cz) + nodeRadius(n));
-  return { cx, cy, cz, r: r + MARGIN_REPO };
-}
-
-/** The short name of a repository: the last segment of its path. */
-function repoName(repo) { return String(repo).split('/').filter(Boolean).pop() || String(repo); }
 
 // -- team rings -----------------------------------------------
 //
-// On the pattern of repository envelopes: an "Organization › Team" ring surrounds the
+// An "Organization › Team" ring surrounds the
 // liaison session and the open shared threads of the team (`share-pure.teamGroups`).
 // Color of the interface accent, outside the repository palette: a team ring does not blend
 // with a repository; thin double line where the repository has only one. Without an
 // availability, no ring: the user's scene does not change.
 const COLOR_TEAM = () => paletteScene().equipe;
-export const FORCE_TEAM = 0.08;      // pull toward the team center, gentler than that of the
-                                // repository
+const RING_REPO = 0.4;       // outline opacity (no fill, to remain an outline)
+const ENVELOPE = { suivi: 110, fondu: 500 };   // ms: tracking of the displayed circle, fade of a
+                                                // new circle
 const MARGIN_TEAM = 18;
 const MARGIN_ORG = 42;
 
@@ -117,61 +53,20 @@ function orgEnvelope(nodes) {
   return { cx, cy, cz, r: r + MARGIN_ORG };
 }
 
-/** Bounding sphere of a team: like that of a repository, threads included. */
+/** Bounding sphere of a team, threads included. */
 function teamEnvelope(g) {
   const d = g.nodes.map(n => Math.hypot(n.x - g.cx, n.y - g.cy, n.z - g.cz) + radiusOf(n)).sort((a, b) => a - b);
   const q3 = d[Math.min(d.length - 1, Math.floor(d.length * 0.75))];
   return { cx: g.cx, cy: g.cy, cz: g.cz, r: Math.min(d[d.length - 1], q3 * 1.5) + MARGIN_TEAM };
 }
 
-/**
- * The pull of sessions toward their repository, in Plain: a crown around the center of the
- * linked sessions of the repository (those with a thread over the period), not the exact
- * center: the pull to center folded the branches of the tree. A linked session is free
- * within `COHESION.rayon` of this center, brought back gently beyond (sessions of one
- * repository hold a bit tighter, its circle surrounds them all without covering the scene).
- * A session without link (the user asked they sit at the center of their repository, not at
- * the global center) is pulled more firmly, up to `ISOLEE.rayon`. Without a linked session
- * in its repository, it keeps the pull to the scene center (`organiser`). Sets `__ancree`.
- */
-const COHESION = { rayon: 55, force: 0.06 };
-const ISOLATED = { rayon: 45, force: 0.15 };
-export function repoReminder(g, alpha) {
-  const linked = g.nodes.filter((n) => n.__deg);
-  for (const n of g.nodes) n.__ancree = !n.__deg && linked.length > 0;
-  if (!linked.length) return;
-  let cx = 0, cy = 0, cz = 0;
-  for (const n of linked) { cx += n.x / linked.length; cy += n.y / linked.length; cz += n.z / linked.length; }
-  for (const n of g.nodes) {
-    const { rayon: radius, force } = n.__deg ? COHESION : ISOLATED;
-    const dx = cx - n.x, dy = cy - n.y, dz = cz - n.z;
-    const d = Math.hypot(dx, dy, dz);
-    if (d <= radius) continue;
-    const k = force * alpha * (d - radius) / d;
-    n.vx += dx * k; n.vy += dy * k; n.vz += dz * k;
-  }
-}
-
-/** The envelopes of the frame: repositories, teams, and organization halo. */
+/** The envelopes of the frame: teams, and organization halo. */
 export function envelopes() {
   // In G5 sharing mode, team quarters, satellite circles, and the outer organization ring
   // are drawn cleanly on the ground plane inside `updateIslands` instead of billboard rings.
   if (rendered().g5 && graph.g5 && graph.g5.b2) return [];
   const out = [];
   const layers = activeLayers(graph.dernierOv);
-  const colors = new Map();
-  for (const n of graph.nodes.values()) {
-    if (n.sess && n.sess.repo && !colors.has(n.sess.repo)) {
-      colors.set(n.sess.repo, repoColor(n.sess.color_slot, n.sess.color_hex));   // free color
-    }
-  }
-  // the repository is its island and plate (`updateIslands`); only teams keep their ring
-  const showRepos = !layers || nodeVisibleUnderLayers({ type: 'repo' }, layers);
-  if (!rendered().g5 && showRepos) for (const [repo, g] of repoGroups(graph.nodes.values())) {
-    // on a long period, the name only from 3 nodes.
-    out.push({ cle: `d:${repo}`, e: repoEnvelope(g), col: colors.get(repo) || repoSlot(null),
-               nom: repoName(repo), equipe: false, nomVu: visibleRepoName(g.nodes.length, graph.longue) });
-  }
   if (layers && nodeVisibleUnderLayers({ type: 'team' }, layers)) {
     for (const [id, g] of teamGroups(graph.nodes.values())) {
       out.push({ cle: `e:${id}`, e: teamEnvelope(g), col: COLOR_TEAM(), nom: g.label, equipe: true });
@@ -287,7 +182,7 @@ export function updateEnvelopes(cam, camDir, hPx, wL) {
     v.grp.quaternion.copy(cam.quaternion);
     // the name: at the top of the envelope seen from the camera
     top.set(0, 1, 0).applyQuaternion(cam.quaternion).multiplyScalar(e.r).add(v.grp.position);
-    const front = top.clone().sub(cam.position).dot(camDir) > 0 && x.nomVu !== false;
+    const front = top.clone().sub(cam.position).dot(camDir) > 0;
     v.el.classList.toggle('off', !front);
     if (front) {
       top.project(cam);

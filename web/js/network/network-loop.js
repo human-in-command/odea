@@ -13,7 +13,6 @@ import { HALO_K, REDUCED, colorsHuman } from './network-palette.js';
 import { LABEL_K, dressBands } from './network-bands.js';
 import { applySieve } from './network-filter-apply.js';
 import { backgroundJob, sessionSceneState, sessionSceneWorks } from './network-session-state.js';
-import { clearBeams, updateBeams } from './network-beams.js';
 import { createSceneLoop, fogDensity } from './network-pure.js';
 import { createWaves } from './network-waves.js';
 import { current } from '../shell/state.js';
@@ -30,7 +29,6 @@ import { linkMaterial, updateGlows } from './network-links.js';
 import { presenceHaloOpacity } from '../participants/human-presence-pure.js';
 import { rendered } from './network-renders.js';
 import { setColumn } from './network-g5.js';
-import { setTitlesIslets, updateTitlesIslets } from './network-islets.js';
 import { updateEnvelopes } from './network-envelopes.js';
 
 /**
@@ -151,7 +149,6 @@ function stepThreads(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH) {
     v.faces.scale.setScalar(v.base * kS);
     v.edges.scale.setScalar(v.base * kS);
     extrasScale(v, v.base * kS);
-    if (!REDUCED && !rendered().simple && !rendered().epure) v.edges.rotation.y += dt * 0.00022;
     if (rendered().anime && !REDUCED) rendered().anime(v, 'fil', t, dt);
     melt(v, t);
     if (v.clos && v.edges.material.dashSize !== undefined) {
@@ -270,12 +267,10 @@ export function startSceneLoop() {
     updateGlows();
     if (rendered().g5) resolveTagsG5(pending, wL, hPx * 2, hover, followIslands(cam, hPx, wL));
     else resolveTags(pending, wL, hPx * 2, hover);
-    if (graph.ilots) { updateTitlesIslets(); setTitlesIslets(cam, hPx, wL); }   // islands
 
     stepLinks(t);
 
-    if (rendered().epure) clearBeams(); else updateBeams(t);
-    drawElectrons(cam, hPx, tanH);
+    drawElectrons();
     sieveStreets();
     drawCityThreads(cam, hPx, tanH);
     },

@@ -4,7 +4,7 @@
  * name for their importers. Every symbol moved to the module that owns its concern, none
  * rewritten; this file only re-exports them. The dependency goes one way, bottom to top:
  * scene-state, arrival, electrons, strip, liveliness, long-periods, labels, framing,
- * identity, islets, curve, tree, link-style, then resumption, activity, ended, heat and
+ * identity, curve, tree, link-style, then resumption, activity, ended, heat and
  * texts.
  */
 export {
@@ -135,10 +135,6 @@ export {
   toolOf
 } from './network-identity-pure.js';
 
-export {
-  ISLETS,
-  layoutIslets
-} from './network-islets-pure.js';
 
 export {
   DAY_CURVE,
@@ -149,13 +145,6 @@ export {
   tokenSeries
 } from './network-curve-pure.js';
 
-export {
-  TREE,
-  sceneHierarchy,
-  treeLink,
-  treeMass,
-  treeStrength
-} from './network-tree-pure.js';
 
 export {
   dashedIndex,
