@@ -76,7 +76,7 @@ function screenContent(wL, earlyH) {
       w: (el && el.__w) || 60, h: (el && el.__h) || 16 });
   }
   // the ground island edges and the ruler count too
-  if (rendered().g5 && graph.g5) {
+  if (graph.g5) {
     const pts = [];
     for (const island of graph.g5.iles) {
       for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; pts.push([island.x + Math.cos(a) * island.R, 0, island.z + Math.sin(a) * island.R]); }
@@ -135,9 +135,7 @@ export function frameView(force, duration) {
   if (minX > maxX) return; // no node placed: nothing to frame
   // the target stays on the human's vertical axis, at the center of the crown: the view
   // turns around them; only its height is adjusted
-  const pivot = !!rendered().g5;
-  const center = pivot ? new V.THREE.Vector3(0, (minY + maxY) / 2, 0)
-    : new V.THREE.Vector3((minX + maxX) / 2, (minY + maxY) / 2, (minZ + maxZ) / 2);
+  const center = new V.THREE.Vector3(0, (minY + maxY) / 2, 0);
   const dir = cam.position.clone().sub(ctl.target).normalize();
   if (!Number.isFinite(dir.x) || !Number.isFinite(dir.y) || !Number.isFinite(dir.z)) {
     dir.set(0, 0.28, 1).normalize(); // camera already poisoned: the starting view
@@ -145,7 +143,7 @@ export function frameView(force, duration) {
   const forest = !!rendered().forest;
   // a change of view, the Reframe button and the first framing of the forest take its angle
   const g = /** @type {any} */ (graph);
-  if (pivot && (g.elevationDue || (forest && (force || !g.framed)))) {
+  if ((g.elevationDue || (forest && (force || !g.framed)))) {
     g.elevationDue = false;
     const e = (forest ? FOREST_ELEVATION : G5_CAMERA.elevation) * Math.PI / 180, flat = Math.hypot(dir.x, dir.z) || 1;
     dir.set(dir.x / flat * Math.cos(e), Math.sin(e), dir.z / flat * Math.cos(e));
@@ -153,7 +151,7 @@ export function frameView(force, duration) {
   const wL = (graph.host && graph.host.clientWidth) || 800, earlyH = (graph.host && graph.host.clientHeight) || 500;
   // When the right-hand sharing dock is visible in B2 mode, frame snugly on the org ring
   // inside the open canvas to its left so the constellation fills ~85-90% of the canvas.
-  const isB2 = Boolean(pivot && graph.g5 && graph.g5.b2);
+  const isB2 = Boolean(graph.g5 && graph.g5.b2);
   let dockW = 0;
   if (isB2) {
     const dockCard = document.querySelector('#view-reseau .ov-share-card');
@@ -179,21 +177,16 @@ export function frameView(force, duration) {
     const box = framingBox(els, wL, earlyH, names);
     // the human stays in the middle: the box, symmetric around them in width (or centered
     // in the open area left of the sharing dock when B2 is active).
-    if (pivot && box && !dockW && !forest) { const m = Math.max(wL / 2 - box.x0, box.x1 - wL / 2); box.x0 = wL / 2 - m; box.x1 = wL / 2 + m; }
+    if (box && !dockW && !forest) { const m = Math.max(wL / 2 - box.x0, box.x1 - wL / 2); box.x0 = wL / 2 - m; box.x1 = wL / 2 + m; }
     const { echelle: scale, dx, dy } = framingCorrection(box, effW, earlyH, targetFill, margins);
     // recenter: the content offset, brought back to the target plane
     const pxByUnite = (earlyH / 2) / (dist * tanH);
     right.setFromMatrixColumn(cam.matrixWorld, 0);
     top.setFromMatrixColumn(cam.matrixWorld, 1);
-    if (pivot && !dockW) {
-      center.y -= dy / pxByUnite / Math.max(0.2, top.y);
-      if (forest) center.addScaledVector(right, dx / pxByUnite);   // the scale is on one side only
-    }
-    else if (pivot && dockW) {
-      center.addScaledVector(right, dx / pxByUnite);
-      center.y -= dy / pxByUnite / Math.max(0.2, top.y);
-    } else center.addScaledVector(right, dx / pxByUnite).addScaledVector(top, -dy / pxByUnite);
-    if (Math.abs(scale - 1) < 0.01 && ((pivot && !dockW && !forest) || Math.abs(dx) < 2) && Math.abs(dy) < 2) break;
+    center.y -= dy / pxByUnite / Math.max(0.2, top.y);
+    // sideways only beside the dock, and in the forest, whose hour scale is on one side only
+    if (dockW || forest) center.addScaledVector(right, dx / pxByUnite);
+    if (Math.abs(scale - 1) < 0.01 && ((!dockW && !forest) || Math.abs(dx) < 2) && Math.abs(dy) < 2) break;
     // damped: labels do not grow with zoom, nor does the box
     dist *= 0.35 + 0.65 * scale;
   }
