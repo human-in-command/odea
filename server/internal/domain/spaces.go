@@ -53,6 +53,10 @@ type ProjectSpaceRef struct {
 type SpaceSet struct {
 	Keys      []string
 	AllSpaces bool
+	// Unreadable marks a set whose project could not be read: it is hidden under any space
+	// filter (an unreadable project never shows more than a readable one would), and visible
+	// when unfiltered. The read is named by its caller.
+	Unreadable bool
 }
 
 // ResolveNewProjectSpaces resolves the space assignment for a newly created
@@ -247,11 +251,19 @@ func ThreadSpaceSet(projectSets []SpaceSet) SpaceSet {
 	}
 	keySets := make([][]string, 0, len(projectSets))
 	allSpaces := false
+	unreadable := false
 	for _, ps := range projectSets {
 		if ps.AllSpaces {
 			allSpaces = true
 		}
+		if ps.Unreadable {
+			unreadable = true
+		}
 		keySets = append(keySets, ps.Keys)
+	}
+	if unreadable && !allSpaces {
+		// a project that cannot be read may be the one that places the thread: hidden under a filter
+		return SpaceSet{Keys: []string{}, Unreadable: true}
 	}
 	return SpaceSet{
 		Keys:      UnionSpaceKeys(keySets),
@@ -294,6 +306,10 @@ func SpaceVisible(keys []string, allSpaces bool, mode string) bool {
 
 // SpaceSetVisible reports whether set is visible under the given space filter mode.
 func SpaceSetVisible(set SpaceSet, mode string) bool {
+	if set.Unreadable {
+		m := strings.ToLower(strings.TrimSpace(mode))
+		return m == "" || m == SpaceKeyAll
+	}
 	return SpaceVisible(set.Keys, set.AllSpaces, mode)
 }
 
@@ -327,6 +343,18 @@ func TeamSpaceVisible(threadSets, availabilitySets []SpaceSet, mode string) bool
 func ForeignSessionSpaceSet(affiliationSets []SpaceSet) SpaceSet {
 	if len(affiliationSets) == 0 {
 		return SpaceSet{Keys: []string{}}
+	}
+	// AllSpaces is visible under any filter; an unreadable affiliation is hidden under one, and
+	// it outweighs an unclassified affiliation, which would otherwise show the session.
+	for _, s := range affiliationSets {
+		if s.AllSpaces {
+			return SpaceSet{Keys: []string{}, AllSpaces: true}
+		}
+	}
+	for _, s := range affiliationSets {
+		if s.Unreadable {
+			return SpaceSet{Keys: []string{}, Unreadable: true}
+		}
 	}
 	seen := map[string]bool{}
 	for _, s := range affiliationSets {

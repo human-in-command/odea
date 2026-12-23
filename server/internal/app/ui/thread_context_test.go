@@ -26,11 +26,11 @@ type stubUIThreadContextRepo struct {
 	overviewRowsErr error
 }
 
-func (s *stubUIThreadContextRepo) LoadProjectIndex(context.Context, int64) *domain.ProjectIndex {
+func (s *stubUIThreadContextRepo) LoadProjectIndex(context.Context, int64) (*domain.ProjectIndex, error) {
 	if s.index != nil {
-		return s.index
+		return s.index, nil
 	}
-	return domain.NewProjectIndex(nil, nil, nil, nil)
+	return domain.NewProjectIndex(nil, nil, nil, nil), nil
 }
 func (s *stubUIThreadContextRepo) ListThreadSessionProjectRows(context.Context, []int64) ([]uiports.ThreadSessionProjectRow, error) {
 	return s.threadRows, s.threadRowsErr
@@ -130,8 +130,9 @@ func TestUIThreadContextBestEffortOnErrorsAndSpaceExists(t *testing.T) {
 	if len(contexts) != 1 || contexts[1].AwaitsMe || contexts[1].MyWakeup || len(contexts[1].Spaces.Keys) != 0 {
 		t.Fatalf("expected empty best-effort context on repo errors, got %+v", contexts)
 	}
-	if spaces := svc.LoadOverviewSessionSpaces(context.Background(), 7, []int64{1}); len(spaces) != 0 {
-		t.Fatalf("expected empty session spaces on repo error, got %+v", spaces)
+	// a failed read hides the session under a space filter: its spaces are unreadable, not unclassified
+	if spaces := svc.LoadOverviewSessionSpaces(context.Background(), 7, []int64{1}); !spaces[1].Unreadable {
+		t.Fatalf("expected unreadable session spaces on repo error, got %+v", spaces)
 	}
 	if levels := svc.LoadOverviewRequestedLevels(context.Background(), []int64{1}); len(levels) != 0 {
 		t.Fatalf("expected empty requested levels on repo error, got %+v", levels)

@@ -13,10 +13,10 @@ import (
 // lookup on the link alone reads their projects as untagged.
 
 // LoadProjectIndex loads, once, what resolves sessions to the user's projects. Empty (no
-// match) without a database or on a read error.
-func (h *Handler) LoadProjectIndex(ctx context.Context, userID int64) *domain.ProjectIndex {
+// match) without a database; a failed read returns its error with an empty index.
+func (h *Handler) LoadProjectIndex(ctx context.Context, userID int64) (*domain.ProjectIndex, error) {
 	if h.deps.UI == nil || userID <= 0 {
-		return domain.NewProjectIndex(nil, nil, nil, nil)
+		return domain.NewProjectIndex(nil, nil, nil, nil), nil
 	}
 	return h.deps.UI.LoadProjectIndex(ctx, userID)
 }

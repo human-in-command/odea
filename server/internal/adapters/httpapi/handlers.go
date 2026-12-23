@@ -227,8 +227,8 @@ func (rt *Router) reads() *httpx.ReadModel {
 		rd.LoadContexts = func(ctx context.Context, userID int64, threadIDs []int64) map[int64]httpx.ThreadContext {
 			return uihttp.ThreadContextsFromApp(ui.LoadThreadContexts(ctx, userID, threadIDs))
 		}
-		rd.LoadContextsWith = func(ctx context.Context, userID int64, threadIDs []int64, idx *domain.ProjectIndex) map[int64]httpx.ThreadContext {
-			return uihttp.ThreadContextsFromApp(ui.LoadThreadContextsWith(ctx, userID, threadIDs, idx))
+		rd.LoadContextsWith = func(ctx context.Context, userID int64, threadIDs []int64, idx *domain.ProjectIndex, idxErr error) map[int64]httpx.ThreadContext {
+			return uihttp.ThreadContextsFromApp(ui.LoadThreadContextsWith(ctx, userID, threadIDs, idx, idxErr))
 		}
 	}
 	if rt.deps.Sessions != nil {
@@ -484,7 +484,7 @@ func (rt *Router) servedVersionForMachine(name string) string {
 func (rt *Router) loadAccountMarks(ctx context.Context, uid int64, all bool) (map[int64]uiports.AccountMarks, error) {
 	return rt.ui().LoadAccountMarks(ctx, uid, all)
 }
-func (rt *Router) loadProjectIndex(ctx context.Context, uid int64) *domain.ProjectIndex {
+func (rt *Router) loadProjectIndex(ctx context.Context, uid int64) (*domain.ProjectIndex, error) {
 	return rt.ui().LoadProjectIndex(ctx, uid)
 }
 func (rt *Router) loadSessionSpaces(ctx context.Context, uid int64, sids []int64) map[int64]domain.SpaceSet {

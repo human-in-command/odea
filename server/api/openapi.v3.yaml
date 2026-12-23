@@ -26927,12 +26927,14 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_index
               - quota_history
               - quotas
               - repo_colors
               - session_actions
               - session_launches
               - session_lineage
+              - session_projects
               - session_threads
               - subscriptions
               - successor_presence
@@ -27218,12 +27220,14 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_index
               - quota_history
               - quotas
               - repo_colors
               - session_actions
               - session_launches
               - session_lineage
+              - session_projects
               - session_threads
               - subscriptions
               - successor_presence
@@ -29186,12 +29190,14 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_index
               - quota_history
               - quotas
               - repo_colors
               - session_actions
               - session_launches
               - session_lineage
+              - session_projects
               - session_threads
               - subscriptions
               - successor_presence
@@ -32990,12 +32996,14 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_index
               - quota_history
               - quotas
               - repo_colors
               - session_actions
               - session_launches
               - session_lineage
+              - session_projects
               - session_threads
               - subscriptions
               - successor_presence
@@ -33245,12 +33253,14 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_index
               - quota_history
               - quotas
               - repo_colors
               - session_actions
               - session_launches
               - session_lineage
+              - session_projects
               - session_threads
               - subscriptions
               - successor_presence
@@ -33613,12 +33623,14 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_index
               - quota_history
               - quotas
               - repo_colors
               - session_actions
               - session_launches
               - session_lineage
+              - session_projects
               - session_threads
               - subscriptions
               - successor_presence
@@ -35283,12 +35295,14 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_index
               - quota_history
               - quotas
               - repo_colors
               - session_actions
               - session_launches
               - session_lineage
+              - session_projects
               - session_threads
               - subscriptions
               - successor_presence
@@ -38836,12 +38850,14 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_index
               - quota_history
               - quotas
               - repo_colors
               - session_actions
               - session_launches
               - session_lineage
+              - session_projects
               - session_threads
               - subscriptions
               - successor_presence
@@ -39689,12 +39705,14 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_index
               - quota_history
               - quotas
               - repo_colors
               - session_actions
               - session_launches
               - session_lineage
+              - session_projects
               - session_threads
               - subscriptions
               - successor_presence
@@ -41807,6 +41825,52 @@ components:
             $ref: '#/components/schemas/SessionCandidateSessionItem'
         thread_id:
           type: integer
+        unread:
+          description: Unread names the parts that could not be read. The list of codes can grow.
+          type: array
+          items:
+            type: string
+            enum:
+              - account_aliases
+              - account_choices
+              - account_usage
+              - agent_identities
+              - auto_handoff_count
+              - awaiting_human
+              - confirmed_roots
+              - cycle_volumes
+              - ended_sessions
+              - handoffs
+              - human_wakeup
+              - ignored_repositories
+              - installations
+              - last_messages
+              - launch_threads
+              - machine_choices
+              - machine_load
+              - machine_tokens
+              - measured_since
+              - merge_targets
+              - message_counts
+              - open_sessions
+              - project_index
+              - quota_history
+              - quotas
+              - repo_colors
+              - session_actions
+              - session_launches
+              - session_lineage
+              - session_projects
+              - session_threads
+              - subscriptions
+              - successor_presence
+              - takeovers
+              - thread_links
+              - thread_projects
+              - thread_sheet
+              - thread_subjects
+              - token_activity
+              - tool_accounts
     SessionCapabilitiesSummaryJSON:
       description: 'SessionCapabilitiesSummaryJSON is the capability summary of a participant: the declared keys, and the reason of each absent one. Both are always present, never null.'
       type: object
@@ -42499,12 +42563,14 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_index
               - quota_history
               - quotas
               - repo_colors
               - session_actions
               - session_launches
               - session_lineage
+              - session_projects
               - session_threads
               - subscriptions
               - successor_presence
@@ -42703,12 +42769,14 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_index
               - quota_history
               - quotas
               - repo_colors
               - session_actions
               - session_launches
               - session_lineage
+              - session_projects
               - session_threads
               - subscriptions
               - successor_presence
@@ -43184,12 +43252,14 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_index
               - quota_history
               - quotas
               - repo_colors
               - session_actions
               - session_launches
               - session_lineage
+              - session_projects
               - session_threads
               - subscriptions
               - successor_presence
@@ -43278,12 +43348,14 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_index
               - quota_history
               - quotas
               - repo_colors
               - session_actions
               - session_launches
               - session_lineage
+              - session_projects
               - session_threads
               - subscriptions
               - successor_presence
@@ -45098,12 +45170,14 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_index
               - quota_history
               - quotas
               - repo_colors
               - session_actions
               - session_launches
               - session_lineage
+              - session_projects
               - session_threads
               - subscriptions
               - successor_presence
@@ -48601,12 +48675,14 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_index
               - quota_history
               - quotas
               - repo_colors
               - session_actions
               - session_launches
               - session_lineage
+              - session_projects
               - session_threads
               - subscriptions
               - successor_presence
@@ -49630,12 +49706,14 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_index
               - quota_history
               - quotas
               - repo_colors
               - session_actions
               - session_launches
               - session_lineage
+              - session_projects
               - session_threads
               - subscriptions
               - successor_presence

@@ -16,15 +16,18 @@ type SessionProjectRow struct {
 type ForYouSpaces struct {
 	AllSpaces bool     `json:"all_spaces"`
 	Spaces    []string `json:"spaces"`
+	// unreadable keeps the Unreadable flag of the set for the space filter; it is not on the wire.
+	unreadable bool
 }
 
 func (s *ForYouSpaces) SetSpaces(set domain.SpaceSet) {
 	s.Spaces = NonNilStrings(set.Keys)
 	s.AllSpaces = set.AllSpaces
+	s.unreadable = set.Unreadable
 }
 
 func (s ForYouSpaces) SpaceSet() domain.SpaceSet {
-	return domain.SpaceSet{Keys: s.Spaces, AllSpaces: s.AllSpaces}
+	return domain.SpaceSet{Keys: s.Spaces, AllSpaces: s.AllSpaces, Unreadable: s.unreadable}
 }
 
 // ForYouThreadContext is the context of a thread card: its spaces, its
@@ -102,6 +105,16 @@ func KeepContextItems[T SpaceScoped](items []T, mode string) []T {
 	}
 	kept, _ := KeepVisibleCards(items, mode)
 	return kept
+}
+
+// UnreadableSpaces marks each id as unreadable: its project could not be read, so a space
+// filter hides it (see domain.SpaceSet.Unreadable).
+func UnreadableSpaces(ids []int64) map[int64]domain.SpaceSet {
+	out := make(map[int64]domain.SpaceSet, len(ids))
+	for _, id := range ids {
+		out[id] = domain.SpaceSet{Unreadable: true}
+	}
+	return out
 }
 
 // ResolveSessionProject resolves a session's project for userID; on another
