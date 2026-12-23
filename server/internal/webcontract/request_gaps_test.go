@@ -61,27 +61,33 @@ func TestRequestGapsOfTheRepository(t *testing.T) {
 	}
 }
 
-// TestDeclaredChoiceMatchesWhatIsRead keeps content's choiceBody, which only
-// documents a choice, on the keys of domain.DeckChoice, which reads it.
-func TestDeclaredChoiceMatchesWhatIsRead(t *testing.T) {
-	pkg, err := Load("../adapters/httpapi/content")
-	if err != nil {
-		t.Fatal(err)
+// TestDeclaredShapesMatchTheTypesTheyMirror keeps the shapes that only document
+// a type of another package on its keys.
+func TestDeclaredShapesMatchTheTypesTheyMirror(t *testing.T) {
+	cases := []struct{ area, declared, path, mirrored string }{
+		{"content", "choiceBody", "/internal/domain", "DeckChoice"},
+		{"orchestration", "launchConsentShape", "/shared/apiv3", "LaunchConsent"},
 	}
-	keys := func(p *types.Package, name string) []string {
+	keys := func(obj types.Object) []string {
 		var out []string
-		for _, f := range visibleFields(p.Scope().Lookup(name).Type().Underlying().(*types.Struct)) {
+		for _, f := range visibleFields(obj.Type().Underlying().(*types.Struct)) {
 			out = append(out, f.name)
 		}
 		return slices.Sorted(slices.Values(out))
 	}
-	for _, imported := range pkg.Types.Imports() {
-		if strings.HasSuffix(imported.Path(), "/internal/domain") {
-			if got, want := keys(pkg.Types, "choiceBody"), keys(imported, "DeckChoice"); !slices.Equal(got, want) {
-				t.Fatalf("choiceBody documents %v, domain.DeckChoice reads %v", got, want)
-			}
-			return
+	for _, c := range cases {
+		pkg, err := Load("../adapters/httpapi/" + c.area)
+		if err != nil {
+			t.Fatal(err)
+		}
+		i := slices.IndexFunc(pkg.Types.Imports(), func(p *types.Package) bool { return strings.HasSuffix(p.Path(), c.path) })
+		if i < 0 {
+			t.Fatalf("%s no longer imports %s", c.area, c.path)
+		}
+		got := keys(pkg.Types.Scope().Lookup(c.declared))
+		want := keys(pkg.Types.Imports()[i].Scope().Lookup(c.mirrored))
+		if !slices.Equal(got, want) {
+			t.Errorf("%s documents %v, %s holds %v", c.declared, got, c.mirrored, want)
 		}
 	}
-	t.Fatal("content no longer imports domain")
 }

@@ -5,6 +5,7 @@ var repositoryRequests = requestScope{
 	areas: map[string]bool{"content": true, "messaging": true, "session": true, "orchestration": true},
 	// Read by the handler, absent from the document. Only gets shorter.
 	undocumented: map[string]bool{
+		"PUT /api/v3/connector/quotas":                                                        true,
 		"PATCH /api/v3/threads/{thread_id}/decks/{document_id}":                               true,
 		"PATCH /api/v3/threads/{thread_id}/decks/{document_id}/threads/{target_thread_id}":    true,
 		"PATCH /api/v3/ui/threads/{thread_id}/blocks/{block_id}":                              true,
@@ -62,14 +63,6 @@ var repositoryRequests = requestScope{
 	// Decoded into a map: the declared type, checked against the keys read.
 	mapped: map[string]string{
 		"PATCH /api/v3/sessions/{session_id}": "sessionPatchBody",
-	},
-	later: map[string]bool{
-		"PUT /api/v3/connector/activity":         true,
-		"PUT /api/v3/connector/installations":    true,
-		"PUT /api/v3/connector/quotas":           true,
-		"PUT /api/v3/connector/sessions/metrics": true,
-		"PUT /api/v3/connector/tool-accounts":    true,
-		"PUT /api/v3/connector/tool-connections": true,
 	},
 	// Documented, read by no handler. Only gets shorter.
 	unread: map[string]string{

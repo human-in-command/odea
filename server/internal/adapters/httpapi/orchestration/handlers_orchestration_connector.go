@@ -93,28 +93,34 @@ func (h *Handler) handleConnectorFolders(w http.ResponseWriter, r *http.Request)
 	})
 }
 
+type sessionMetricsBody struct {
+	_           struct{} `api:"name=MetricIn"`
+	Model       string   `json:"model" api:"null,max=100"`
+	Reasoning   string   `json:"reasoning" api:"null,max=40"`
+	ContextUsed *int     `json:"context_used"`
+	ContextMax  *int     `json:"context_max"`
+	InTurn      *bool    `json:"in_turn"`
+	Nature      string   `json:"nature" api:"null,max=20"`
+	State       string   `json:"state" api:"null,max=10"`
+	Reason      string   `json:"reason" api:"null,max=300"`
+	MeasuredFor string   `json:"measured_for" api:"null,max=40"`
+}
+
 type connectorSessionMetricRequest struct {
-	SessionID    int64             `json:"session_id"`
-	Tool         string            `json:"tool"`
-	Version      string            `json:"version"`
-	Present      json.RawMessage   `json:"present"`
-	Missing      json.RawMessage   `json:"missing"`
-	MissingKinds map[string]string `json:"missing_kinds"`
-	Metrics      struct {
-		Model       string `json:"model"`
-		Reasoning   string `json:"reasoning"`
-		ContextUsed *int   `json:"context_used"`
-		ContextMax  *int   `json:"context_max"`
-		InTurn      *bool  `json:"in_turn"`
-		Nature      string `json:"nature"`
-		State       string `json:"state"`
-		Reason      string `json:"reason"`
-		MeasuredFor string `json:"measured_for"`
-	} `json:"metrics"`
+	_            struct{}           `api:"name=SessionMesureeIn"`
+	SessionID    int64              `json:"session_id" api:"required"`
+	Tool         string             `json:"tool" api:"null,max=40"`
+	Version      string             `json:"version" api:"null,max=40"`
+	Present      json.RawMessage    `json:"present" api:"type=@capabilityMap"`
+	Missing      json.RawMessage    `json:"missing" api:"type=@stringMap"`
+	MissingKinds map[string]string  `json:"missing_kinds" api:"hidden"`
+	Metrics      sessionMetricsBody `json:"metrics"`
+	_            *int               `api:"unread,name=contract"`
 }
 
 type connectorSessionsMetricsRequest struct {
-	Sessions []connectorSessionMetricRequest `json:"sessions"`
+	_        struct{}                        `api:"name=MachineMetricsIn"`
+	Sessions []connectorSessionMetricRequest `json:"sessions" api:"required,max=200"`
 }
 
 func (h *Handler) decodeRawObjectField(w http.ResponseWriter, r *http.Request, raw json.RawMessage, dst any) bool {
@@ -246,28 +252,33 @@ func (h *Handler) handleConnectorSessionsMetrics(w http.ResponseWriter, r *http.
 }
 
 type connectorActivityPermissionRequest struct {
-	Tool        string `json:"tool"`
-	ToolLegacy  string `json:"outil"`
-	Description string `json:"description"`
+	_           struct{} `api:"name=PermissionIn"`
+	Tool        string   `json:"tool" api:"null,max=200"`
+	ToolLegacy  string   `json:"outil" api:"hidden"`
+	Description string   `json:"description" api:"hidden"`
 }
 
 type connectorActivityStateRequest struct {
-	State  string `json:"state"`
-	Detail string `json:"detail"`
-	Since  string `json:"since"`
+	_      struct{} `api:"name=ActivityIn"`
+	State  string   `json:"state" api:"required,max=20"`
+	Detail string   `json:"detail" api:"null,max=40"`
+	Since  string   `json:"since" api:"null,max=40"`
 	// Permission names the tool a blocked session waits on. The
 	// English keys are canonical; the legacy `outil` key is accepted.
-	Permission *connectorActivityPermissionRequest `json:"permission"`
+
+	Permission *connectorActivityPermissionRequest `json:"permission" api:"title=-"`
 }
 
 type connectorActivitySessionRequest struct {
-	SessionID int64                          `json:"session_id"`
-	Activity  *connectorActivityStateRequest `json:"activity"`
-	Tokens    *apiv3.ActivityTokens          `json:"tokens"`
+	_         struct{}                       `api:"name=SessionActiviteIn"`
+	SessionID int64                          `json:"session_id" api:"required"`
+	Activity  *connectorActivityStateRequest `json:"activity" api:"title=-"`
+	Tokens    *apiv3.ActivityTokens          `json:"tokens" api:"title=-"`
 }
 
 type connectorActivityRequest struct {
-	Sessions []connectorActivitySessionRequest `json:"sessions"`
+	_        struct{}                          `api:"name=HostActivityIn"`
+	Sessions []connectorActivitySessionRequest `json:"sessions" api:"required,max=200"`
 }
 
 func connectorActivitySince(raw string) *time.Time {

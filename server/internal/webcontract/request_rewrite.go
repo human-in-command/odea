@@ -24,8 +24,6 @@ type requestScope struct {
 	unread map[string]string
 	// mapped routes decode into a map: the type named says what it holds.
 	mapped map[string]string
-	// later routes of an area in scope are not generated yet. Only gets shorter.
-	later map[string]bool
 }
 
 // applyRequests writes the requestBody of every route in scope from the type
@@ -42,10 +40,6 @@ func applyRequests(pathsNode *yaml.Node, routes []Route, b *requestBuilder, scop
 		method, path, _ := strings.Cut(r.Pattern, " ")
 		op := ops[opKey(method, path)]
 		if op == nil || method == "GET" {
-			continue
-		}
-		if scope.later[r.Pattern] {
-			listed[r.Pattern] = true
 			continue
 		}
 		label := r.Pattern + " (" + r.handler + ")"
@@ -79,7 +73,7 @@ func applyRequests(pathsNode *yaml.Node, routes []Route, b *requestBuilder, scop
 
 // staleEntries refuses a listed pattern that no route in scope has.
 func (b *requestBuilder) staleEntries(scope requestScope, listed map[string]bool) {
-	patterns := slices.Concat(slices.Collect(maps.Keys(scope.undocumented)), slices.Collect(maps.Keys(scope.unread)), slices.Collect(maps.Keys(scope.mapped)), slices.Collect(maps.Keys(scope.later)))
+	patterns := slices.Concat(slices.Collect(maps.Keys(scope.undocumented)), slices.Collect(maps.Keys(scope.unread)), slices.Collect(maps.Keys(scope.mapped)))
 	for _, pattern := range patterns {
 		if !listed[pattern] {
 			b.errs = append(b.errs, pattern+": listed, but no route in scope has this pattern")

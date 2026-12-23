@@ -55,13 +55,14 @@ func ParseMeasureState(raw string) (MeasureState, error) {
 // An older connector that does not know WithCacheWrite sends cache_write: 0;
 // the server accepts an explicit 0 as reported and treats an omitted field as unknown.
 type ActivityTokens struct {
-	Input               *int64 `json:"input"`
-	Output              *int64 `json:"output"`
-	CacheRead           *int64 `json:"cache_read"`
-	CacheWrite          *int64 `json:"cache_write,omitempty"`
-	CacheWrite5m        *int64 `json:"cache_write_5m,omitempty"`
-	CacheWrite1h        *int64 `json:"cache_write_1h,omitempty"`
-	PromptTokens        *int64 `json:"prompt_tokens,omitempty"`
-	PromptTokensPerCall *int64 `json:"prompt_tokens_per_call,omitempty"`
-	Requests            *int   `json:"requests,omitempty"`
+	_                   struct{} `api:"name=TokensIn"`
+	Input               *int64   `json:"input" api:"required,nonnull"`
+	Output              *int64   `json:"output" api:"required,nonnull"`
+	CacheRead           *int64   `json:"cache_read" api:"required,nonnull"`
+	CacheWrite          *int64   `json:"cache_write,omitempty" api:"required,nonnull"`
+	CacheWrite5m        *int64   `json:"cache_write_5m,omitempty"`
+	CacheWrite1h        *int64   `json:"cache_write_1h,omitempty"`
+	PromptTokens        *int64   `json:"prompt_tokens,omitempty" api:"hidden"`
+	PromptTokensPerCall *int64   `json:"prompt_tokens_per_call,omitempty"`
+	Requests            *int     `json:"requests,omitempty"`
 }
