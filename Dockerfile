@@ -80,11 +80,11 @@ WORKDIR /app
 COPY --from=server-builder /out/odea-server /usr/local/bin/odea-server
 COPY server/db/migrations /app/migrations
 COPY web /app/static
-COPY tools/odea-publier /app/tools/odea-publier
+COPY tools/odea-publish /app/tools/odea-publish
 COPY deploy/docker-entrypoint-go.sh /usr/local/bin/docker-entrypoint-go.sh
 COPY --from=connector-builder /out /opt/odea/poste-dist
 
-RUN chmod +x /usr/local/bin/docker-entrypoint-go.sh /app/tools/odea-publier && \
+RUN chmod +x /usr/local/bin/docker-entrypoint-go.sh /app/tools/odea-publish && \
     mkdir -p /data && \
     chown -R odea:odea /data /app /opt/odea/poste-dist
 

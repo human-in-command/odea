@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Unit tests for tools/odea-publier (machines allowlist, legacy manifest support, signed header)."""
+"""Unit tests for tools/odea-publish (machines allowlist, legacy manifest support, signed header)."""
 from __future__ import annotations
 
 import importlib.machinery
@@ -9,9 +9,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-PUBLIER_PATH = Path(__file__).resolve().parent / "odea-publier"
-LOADER = importlib.machinery.SourceFileLoader("odea_publier", str(PUBLIER_PATH))
-SPEC = importlib.util.spec_from_loader("odea_publier", LOADER)
+PUBLISH_PATH = Path(__file__).resolve().parent / "odea-publish"
+LOADER = importlib.machinery.SourceFileLoader("odea_publish", str(PUBLISH_PATH))
+SPEC = importlib.util.spec_from_loader("odea_publish", LOADER)
 assert SPEC is not None
 pub = importlib.util.module_from_spec(SPEC)
 LOADER.exec_module(pub)
@@ -37,7 +37,7 @@ def sample_manifest(version: str = "0.4.0", prefix: str = "odea", machines=None)
     return m
 
 
-class OdeaPublierTest(unittest.TestCase):
+class OdeaPublishTest(unittest.TestCase):
     def test_signed_header_stays_agora_poste(self) -> None:
         self.assertEqual(pub.SIGNED_HEADER, "agora-poste")
         self.assertEqual(
@@ -73,7 +73,7 @@ class OdeaPublierTest(unittest.TestCase):
             self.assertEqual(still_archived["machines"], ["host-a"])
 
             # Opening removes machines cleanly
-            self.assertEqual(pub.ouvrir_version(dest, "0.4.0"), "ouverte")
+            self.assertEqual(pub.serve_version(dest, "0.4.0"), "opened")
             opened = json.loads((dest / "manifeste.json").read_text(encoding="utf-8"))
             self.assertNotIn("machines", opened)
 
@@ -85,11 +85,11 @@ class OdeaPublierTest(unittest.TestCase):
             (vdir / "manifeste.json").write_text(json.dumps(sample_manifest("0.4.0")), encoding="utf-8")
             (dest / "manifeste.json").write_text(json.dumps(sample_manifest("0.4.0")), encoding="utf-8")
 
-            with self.assertRaises(pub.Refus):
+            with self.assertRaises(pub.Refusal):
                 pub.set_machines_version(dest, "0.4.0", ["", "  "])
-            with self.assertRaises(pub.Refus):
+            with self.assertRaises(pub.Refusal):
                 pub.set_machines_version(dest, "0.4.0", ["Bad_Name"])
-            with self.assertRaises(pub.Refus):
+            with self.assertRaises(pub.Refusal):
                 pub.set_machines_version(dest, "0.4.1", ["host-a"])
 
 
