@@ -221,7 +221,7 @@ export function buildHumans(R, B, M, telling) {
       links.push(o);
     }
     // Teammates connect to their open shared team threads inside the team ring.
-    const tmThreadIds = x.teamThreadIds || (teammateThreadsByHandle.has(x.handle) ? [...teammateThreadsByHandle.get(x.handle)] : []);
+    const tmThreadIds = x.teamThreadIds || (teammateThreadsByHandle.has(x.handle) ? [...(teammateThreadsByHandle.get(x.handle) || [])] : []);
     for (const tid of tmThreadIds) {
       const T = graph.nodes.get('t:' + tid);
       const lkey = `t${tid}|${key}`;

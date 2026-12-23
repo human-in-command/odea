@@ -15,17 +15,51 @@ import { highlight } from './network-pointer.js';
 import { radiusOf } from './network-sizes.js';
 import { rendered } from './network-renders.js';
 
-/** During a replay each line and thread take their volume up to the slice; returns `fadeAgain`. */
+/** @typedef {import('./network-update-nodes.js').Build} Build */
+/** @typedef {import('./network-update-read.js').ContextNote} ContextNote */
+/** @typedef {import('./network-view-state.js').NetworkOverview} NetworkOverview */
+/** @import {SceneNode, SceneLink} from '../../../tests/front/types/network-scene.js' */
+/**
+ * The scene graph typed for the rebuild (`RebuildGraph`, network-update-read.js): the same
+ * object as `graph` (network-graph.js), no copy; the double cast follows `sceneGraph()`
+ * (network-facts.js).
+ * @type {import('./network-update-read.js').RebuildGraph}
+ */
+const g = /** @type {import('./network-update-read.js').RebuildGraph} */ (/** @type {unknown} */ (graph));
+
+/**
+ * The nodes of a build as the replay volumes read them: `SceneNode`
+ * (tests/front/types/network-scene.js) with `__vol`, the volume up to the slice (written
+ * below). The build's own type (network-update-nodes.js) types `fil` as a boolean flag while
+ * its writer stores the thread record there, which `n.fil.series` reads; the cast goes
+ * through `unknown` for that field, the array is the same.
+ * @typedef {Array<SceneNode & { __vol?: number | null }>} VolumeNodes
+ */
+
+/**
+ * The lines of a build as the replay volumes read them: `SceneLink`
+ * (tests/front/types/network-scene.js) with the marks of the replay (written below and by
+ * network-update-nodes.js). Same double-cast reason as `VolumeNodes`.
+ * @typedef {Array<SceneLink & { series?: number[] | null, __vol?: number | null, __absent?: boolean }>} VolumeLinks
+ */
+
+/**
+ * During a replay each line and thread take their volume up to the slice; returns `fadeAgain`.
+ * @param {{ cut?: number | null }} R the read, with its replay slice (`cut`, network-update.js)
+ * @param {{ nodes: unknown[], links: unknown[] }} B the build (its arrays, cast to what the volumes read)
+ * @returns {boolean}
+ */
 export function applyReplayVolumes(R, B) {
   const { cut } = R;
-  const { nodes, links } = B;
+  const nodes = /** @type {VolumeNodes} */ (/** @type {unknown} */ (B.nodes));
+  const links = /** @type {VolumeLinks} */ (/** @type {unknown} */ (B.links));
   // during a replay, each line carrying its series, session or human, and each thread take
   // their volume up to the chosen slice; what has not spoken over the period dims. Session
   // states (listening, busy) stay those of now.
   const byNode = new Map();
   for (const l of links) {
     l.__vol = null; l.__absent = false;
-    if (cut === null || l.membre || !l.series) continue;
+    if (cut === null || cut === undefined || l.membre || !l.series) continue;
     l.__vol = volumeUpTo(l.series, cut);
     l.__absent = l.__vol === 0;
     byNode.set(l.source.id, (byNode.get(l.source.id) || 0) + l.__vol);
@@ -33,37 +67,42 @@ export function applyReplayVolumes(R, B) {
   let absents = 0;
   for (const n of nodes) {
     n.__vol = null; n.__absent = false;
-    if (cut !== null && n.fil && n.fil.series) n.__vol = volumeUpTo(n.fil.series, cut);
-    else if (cut !== null && byNode.has(n.id)) n.__vol = byNode.get(n.id);
+    if (cut !== null && cut !== undefined && n.fil && n.fil.series) n.__vol = volumeUpTo(n.fil.series, cut);
+    else if (cut !== null && cut !== undefined && byNode.has(n.id)) n.__vol = byNode.get(n.id);
     n.__absent = n.__vol === 0;
     if (n.__absent) absents += 1;
-    const v = graph.aviz.get(n.id) || graph.hviz.get(n.id) || graph.tviz.get(n.id);
+    const v = g.aviz.get(n.id) || g.hviz.get(n.id) || g.tviz.get(n.id);
     if (v) v.base = radiusOf(n);
   }
-  const fadeAgain = absents > 0 || graph.absents > 0;
-  graph.absents = absents;
+  const fadeAgain = absents > 0 || g.absents > 0;
+  g.absents = absents;
   return fadeAgain;
 }
 
-/** The departed: nodes, links, labels. */
+/**
+ * The departed: nodes, links, labels.
+ * @param {Build} B
+ */
 export function forgetDeparted(B) {
   const { nodes, lkeys } = B;
   // The departed: nodes, links, labels. Cleanup stays symmetric.
   const seenOnes = new Set(nodes.map((n) => n.id));
   // in the city a session that leaves fades where it stood, while its neighbors move up
-  const G = /** @type {any} */ (graph.G);
-  if (rendered().city && G) graph.aviz.forEach((/** @type {any} */ v, /** @type {string} */ key) => {
-    if (!seenOnes.has(key)) fadeInPlace(G.scene(), v.grp);
+  if (rendered().city && g.G) g.aviz.forEach((v, key) => {
+    if (!seenOnes.has(key)) fadeInPlace(g.G.scene(), v.grp);
   });
-  for (const key of Array.from(graph.nodes.keys())) if (!seenOnes.has(key)) graph.nodes.delete(key);
-  if (graph.hlNode && !graph.nodes.has(graph.hlNode.id)) highlight(null);
-  for (const lkey of Array.from(graph.links.keys())) if (!lkeys.has(lkey)) graph.links.delete(lkey);
-  for (const key of Array.from(graph.tviz.keys())) if (!seenOnes.has(key)) graph.tviz.delete(key);
-  for (const key of Array.from(graph.aviz.keys())) if (!seenOnes.has(key)) graph.aviz.delete(key);
-  for (const key of Array.from(graph.hviz.keys())) if (!seenOnes.has(key)) graph.hviz.delete(key);
+  for (const key of Array.from(g.nodes.keys())) if (!seenOnes.has(key)) g.nodes.delete(key);
+  if (g.hlNode && !g.nodes.has(g.hlNode.id)) highlight(null);
+  for (const lkey of Array.from(g.links.keys())) if (!lkeys.has(lkey)) g.links.delete(lkey);
+  for (const key of Array.from(g.tviz.keys())) if (!seenOnes.has(key)) g.tviz.delete(key);
+  for (const key of Array.from(g.aviz.keys())) if (!seenOnes.has(key)) g.aviz.delete(key);
+  for (const key of Array.from(g.hviz.keys())) if (!seenOnes.has(key)) g.hviz.delete(key);
 }
 
-/** The degree of each node (its links). */
+/**
+ * The degree of each node (its links).
+ * @param {Build} B
+ */
 export function countDegrees(B) {
   const { links } = B;
   // The degree of each node (its links): a session of no thread of the period is isolated:
@@ -71,7 +110,12 @@ export function countDegrees(B) {
   // everything (seen in production).
 }
 
-/** Restart the engine if the topology changed; returns the decision `d`. */
+/**
+ * Restart the engine if the topology changed; returns the decision `d`.
+ * @param {{ ov: NetworkOverview }} R the read
+ * @param {Build} B
+ * @param {ContextNote} C
+ */
 export function restartEngine(R, B, C) {
   const { ov } = R;
   const { nodes, links, sig, lkeys } = B;
@@ -84,30 +128,30 @@ export function restartEngine(R, B, C) {
   // A drag gesture in progress: the rebuild is deferred (objects recreated mid-gesture would
   // break its completion in the library); the gesture end replays it, without having
   // consumed the node signature or period change.
-  const d = decide(graph.decision, { signature: fingerprint, nodesSig, glissement: !!graph.dragging,
-    framed: graph.framed, periodChanged: resetLayout });
-  graph.decision = d.etat;
-  graph.differe = !d.reconstruire && !!graph.dragging && (fingerprint !== graph.sig || contextChanged);
-  graph.dernierOv = ov;
+  const d = decide(g.decision, { signature: fingerprint, nodesSig, glissement: !!g.dragging,
+    framed: !!g.framed, periodChanged: resetLayout });
+  g.decision = d.etat;
+  g.differe = !d.reconstruire && !!g.dragging && (fingerprint !== g.sig || contextChanged);
+  g.dernierOv = ov;
   if (d.reconstruire) {
-    graph.sig = fingerprint;
+    g.sig = fingerprint;
     // outside opening, period change and Islands, an arrival or departure only moves what
     // must move (`setArrival`).
-    const discreet = !d.periode && graph.framed && !!graph.idsConnus && !rendered().g5;
+    const discreet = !d.periode && g.framed && !!g.idsConnus && !rendered().g5;
     if (discreet) setArrival(nodes, links);
-    graph.lkeysConnus = new Set(lkeys);
+    g.lkeysConnus = new Set(lkeys);
     followNew(nodes);
-    graph.G.graphData({ nodes, links });
-    graph.donneesNeuves = true;   // the engine restarts by itself (`setG5`)
+    g.G.graphData({ nodes, links });
+    g.donneesNeuves = true;   // the engine restarts by itself (`setG5`)
     // Opening framing, only once: when the simulation (4 s cooldown) has finished spreading
     // the graph. Then nothing automatic outside period change: a newcomer out of frame
     // reframes alone (`verifyNew`), not at each arrival.
-    clearTimeout(graph.fitT);
-    if (!graph.framed) {
-      graph.fitT = setTimeout(() => {
-        if (graph.framed) return;
+    clearTimeout(g.fitT);
+    if (!g.framed) {
+      g.fitT = setTimeout(() => {
+        if (g.framed) return;
         frameView();
-        graph.cadrageProvisoire = true; // redone when the simulation stops
+        g.cadrageProvisoire = true; // redone when the simulation stops
       }, 3200);
     }
     // in the city the camera never moves on its own: only a change of period frames it again

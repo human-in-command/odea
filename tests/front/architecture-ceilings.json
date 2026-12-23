@@ -186,7 +186,7 @@
     "js/network/network-update-labels.js": 1,
     "js/network/network-update-nodes.js": 15,
     "js/network/network-update-read.js": 2,
-    "js/network/network-update.js": 2,
+    "js/network/network-update.js": 1,
     "js/network/network-view-state.js": 2,
     "js/network/network-viz.js": 16,
     "js/network/network.js": 16,
