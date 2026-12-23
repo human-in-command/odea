@@ -40,13 +40,12 @@ The commands below are for `docker-compose.yml`. Run them in a POSIX shell (Linu
 
 ### Back up
 
-The server is stopped while the volumes are copied.
+The backup folder is created in your home directory, outside the repository. The server is stopped, the volumes are archived, your own settings are copied and the archive is read back; a step that fails skips the ones after it. The last command starts the server again, whatever happened before.
 
 ```bash
-BACKUP="$HOME/odea-backup-$(date +%Y%m%d-%H%M%S)"    # outside the repository
+BACKUP="$HOME/odea-backup-$(date +%Y%m%d-%H%M%S)"
 (umask 077 && mkdir "$BACKUP")
 docker compose exec -T odea printenv ODEA_VERSION > "$BACKUP/version"
-# Stop, archive, copy your settings, check. A failed step skips the ones after it.
 docker compose stop --timeout 60 &&
 docker run --rm \
   -v agora_agora-secrets:/volumes/secrets:ro \
@@ -61,7 +60,6 @@ docker run --rm -v "$BACKUP":/backup:ro alpine:3.21 tar -tzf /backup/volumes.tar
 test -s "$BACKUP/version" &&
 echo "archive OK"
 
-# Start the server again, whatever happened above.
 docker compose up -d
 ```
 
@@ -78,10 +76,10 @@ This works on the same machine or on another one with the same processor archite
    cd odea
    ```
 
-2. Copy the backup folder to this machine. Put your settings back and name the version the backup was made with:
+2. Copy the backup folder to this machine. Set `BACKUP` to the absolute path of that folder, then put your settings back and name the version the backup was made with:
 
    ```bash
-   BACKUP="$HOME/odea-backup-YYYYMMDD-HHMMSS"    # the folder you copied, as an absolute path
+   BACKUP="$HOME/odea-backup-YYYYMMDD-HHMMSS"
    test -s "$BACKUP/version" &&
    { [ ! -f "$BACKUP/.env" ] || cp -p "$BACKUP/.env" .; } &&
    { [ ! -f "$BACKUP/docker-compose.override.yml" ] || cp -p "$BACKUP/docker-compose.override.yml" .; } &&
@@ -178,10 +176,10 @@ Replacing the key stops download links already issued from working (ask for a ne
 `docker-compose.yml` runs `ghcr.io/human-in-command/odea:latest`, the newest stable version, so pulling images can move you to a version you did not choose. Name the one you want in `.env`, next to `docker-compose.yml`:
 
 ```bash
-printf '\nODEA_IMAGE=ghcr.io/human-in-command/odea:1.2.0\n' >> .env    # the last line for a name wins
+printf '\nODEA_IMAGE=ghcr.io/human-in-command/odea:1.2.0\n' >> .env
 ```
 
-`1.2.0` stays on that exact version; `1.2` follows its fixes only. A variable of the same name set in your shell takes precedence over `.env`.
+When a name appears twice in `.env`, its last line wins. `1.2.0` stays on that exact version; `1.2` follows its fixes only. A variable of the same name set in your shell takes precedence over `.env`.
 
 ### Upgrade
 
