@@ -22,8 +22,47 @@ import { tn, tp } from '../i18n/i18n-pure.js';
 import { decimalMark } from '../core/formats-pure.js';
 import { TOOLS } from '../core/tools.js';
 
-const KNOWN_STATES = ['working', 'waiting', 'idle'];
+/** @typedef {import('../../../tests/front/types/api.generated.js').SessionActivityResponseJSON} ActivityResponse */
+/** @typedef {import('../../../tests/front/types/api.generated.js').SessionActivitySessionJSON} ActivitySessionJSON */
+/** @typedef {import('../../../tests/front/types/api.generated.js').SessionActivityView} ActivityView */
+/** @typedef {import('../../../tests/front/types/api.generated.js').SessionActivityLastHourJSON} LastHour */
+/** @typedef {import('../../../tests/front/types/api.generated.js').WorkingThreadStateJSON} WorkingThreadState */
+/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3ThreadListItem} ThreadListItem */
+/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3ThreadListParticipant} ThreadListParticipant */
 
+/** A session of the response, with the `machine` it runs on and its `handle` (`agent@machine`). */
+/** @typedef {ActivitySessionJSON & { machine: string | null, handle: string | null }} ActivitySession */
+
+/** A participant as the thread list serves it, plus the end markers the activity rules read
+ * (the list contract does not serve them today: such a participant is never ended here). */
+/** @typedef {ThreadListParticipant & { departed_at?: string | null, ended_at?: string | null,
+ *   session_ended_at?: string | null }} ThreadParticipant */
+
+/** A thread as the thread list serves it, plus the parent links and the background-job agents
+ * the activity rules read (not in the list contract today). */
+/** @typedef {Omit<ThreadListItem, 'participants'> & { participants?: ThreadParticipant[] | null,
+ *   parent_thread_id?: number | null, parent_id?: number | null,
+ *   background_job_agents?: string[] | null }} ThreadItem */
+
+/** The states an activity can be known with. */
+/** @typedef {'working' | 'waiting' | 'idle'} KnownState */
+
+/**
+ * What a session says: its state, label, detail, and the seconds since its state began
+ * (null when unknown).
+ * @typedef {{ state: KnownState, label: string, detail: string | null,
+ *   sinceS: number | null }} StateLine
+ */
+
+/** The working sessions and the waiting ones of the top bar, and whether an activity is known. */
+/** @typedef {{ working: ActivitySession[], waiting: ActivitySession[], known: boolean }} TopSummary */
+
+/** A thread's working state, as the activity read gives it: direct, or via a linked thread. */
+/** @typedef {{ direct: boolean, via: string | null, agents: string[] }} TransitiveEntry */
+
+const KNOWN_STATES = /** @type {string[]} */ (['working', 'waiting', 'idle']);
+
+/** @type {Record<KnownState, string>} */
 export const STATE_LABEL = {
   get working() { return tp('act.working_one'); },
   get waiting() { return tp('act.waiting'); },
@@ -32,29 +71,40 @@ export const STATE_LABEL = {
 
 // The connector's detail is a short technical word (`tour`, `commande`…), never content; a
 // word that is not listed here is displayed as is.
+/** @type {Record<string, string>} */
 const WORKING_DETAIL = { tour: 'act.det_turn', commande: 'act.det_cmd', outil: 'act.det_tool' };
+/** @type {Record<string, string>} */
 const WAITING_DETAIL = { 'dialog open': 'act.det_dialog', 'input needed': 'act.det_input',
   'sandbox request': 'act.det_sandbox' };
 
 /** The tool in plain words ("Cursor" for `cursor-agent`); unknown, as is. */
+/**
+ * @param {string | null | undefined} t
+ * @returns {string | null}
+ */
 export function shortTool(t) {
   if (!t) return null;
-  return (Object.hasOwn(TOOLS, t) && TOOLS[t] && TOOLS[t].name) || t;
+  const tools = /** @type {Record<string, { name?: string } | undefined>} */ (TOOLS);
+  return (Object.hasOwn(tools, t) && tools[t] && tools[t].name) || t;
 }
 
 /**
  * The known state of an activity (`working`, `waiting`, `idle`), or null (missing,
  * `unknown`, stale).
+ * @param {ActivityView | null | undefined} a
+ * @returns {KnownState | null}
  */
 export function knownState(a) {
   if (!a || a.stale) return null;
-  return KNOWN_STATES.includes(a.state) ? a.state : null;
+  return KNOWN_STATES.includes(a.state) ? /** @type {KnownState} */ (a.state) : null;
 }
 
 /**
  * The effective state of a session: its activity known from the connector, or `working` as
  * a fallback when the activity is `unknown`/missing but the session has a fresh turn in
  * progress (`in_turn === true`). Aligns Participants and Network with the top counter.
+ * @param {ActivitySession | null | undefined} s
+ * @returns {KnownState | null}
  */
 export function sessionActivityState(s) {
   if (!s) return null;
@@ -62,7 +112,12 @@ export function sessionActivityState(s) {
   return e || (s.in_turn === true ? 'working' : null);
 }
 
-/** The detail in words, according to the state; null without a detail. */
+/**
+ * The detail in words, according to the state; null without a detail.
+ * @param {string | null | undefined} state
+ * @param {string | null | undefined} detail
+ * @returns {string | null}
+ */
 export function detailText(state, detail) {
   if (!detail) return null;
   if (state === 'working') return WORKING_DETAIL[detail] ? tp(WORKING_DETAIL[detail]) : detail;
@@ -81,6 +136,8 @@ export const BACKGROUND_JOB_EN = 'background job';
 
 /**
  * True when an activity detail represents a background job (FR or EN).
+ * @param {unknown} detail
+ * @returns {boolean}
  */
 export function isBackgroundJobDetail(detail) {
   if (typeof detail !== 'string') return false;
@@ -89,7 +146,10 @@ export function isBackgroundJobDetail(detail) {
 }
 
 /**
- * The seconds elapsed since `depuis` (ISO), at `nowMs`; null without a readable date.
+ * The seconds elapsed since `since` (ISO), at `nowMs`; null without a readable date.
+ * @param {string | null | undefined} since
+ * @param {number} nowMs
+ * @returns {number | null}
  */
 export function secondsSince(since, nowMs) {
   const t = since ? Date.parse(since) : NaN;
@@ -98,6 +158,8 @@ export function secondsSince(since, nowMs) {
 
 /**
  * "45 s", "12 min", "3 h", "2 j" (the same scale as `span` of core.js).
+ * @param {number} s
+ * @returns {string}
  */
 export function duration(s) {
   const x = Math.max(0, Math.round(s));
@@ -110,18 +172,20 @@ export function duration(s) {
 }
 
 /**
- * What a session says: `{etat, libelle, detail, depuisS}` or null if its activity is not
- * known.
+ * What a session says: `{state, label, detail, sinceS}` or null if its activity is not known.
+ * @param {ActivitySession | null | undefined} s
+ * @param {number} nowMs
+ * @returns {StateLine | null}
  */
 export function stateLine(s, nowMs) {
   const a = s && s.activity;
   const state = knownState(a);
   if (state) {
-    return { etat: state, libelle: STATE_LABEL[state], detail: detailText(state, a.detail),
-      depuisS: secondsSince(a.since, nowMs) };
+    return { state, label: STATE_LABEL[state], detail: detailText(state, a && a.detail),
+      sinceS: secondsSince(a && a.since, nowMs) };
   }
   if (s && s.in_turn === true) {
-    return { etat: 'working', libelle: STATE_LABEL.working, detail: tp(WORKING_DETAIL.tour), depuisS: null };
+    return { state: 'working', label: STATE_LABEL.working, detail: tp(WORKING_DETAIL.tour), sinceS: null };
   }
   return null;
 }
@@ -129,16 +193,23 @@ export function stateLine(s, nowMs) {
 /**
  * "travaille · lance une commande · depuis 12 min"; without a known duration, without
  * "depuis". `withDuration` false: the state and the detail only.
+ * @param {StateLine | null | undefined} l
+ * @param {boolean} [withDuration]
+ * @returns {string | null}
  */
 export function stateText(l, withDuration = true) {
   if (!l) return null;
-  return [l.libelle, l.detail, withDuration && l.depuisS != null ? tp('act.for_dur', { d: duration(l.depuisS) }) : null]
+  return [l.label, l.detail, withDuration && l.sinceS != null ? tp('act.for_dur', { d: duration(l.sinceS) }) : null]
     .filter(Boolean).join(' · ');
 }
 
 const comma = decimalMark;
 
-/** "812", "9,4 k", "38 k", "9,9 M"; null without a value. */
+/**
+ * "812", "9,4 k", "38 k", "9,9 M"; null without a value.
+ * @param {number | null | undefined} n
+ * @returns {string | null}
+ */
 export function kTokens(n) {
   if (n == null || !Number.isFinite(n)) return null;
   const v = Math.max(0, Math.round(n));
@@ -151,13 +222,19 @@ export function kTokens(n) {
 
 /**
  * Output tokens of the last hour; null if the session measures none.
+ * @param {ActivitySession | null | undefined} s
+ * @returns {number | null}
  */
 export function tokensPerHour(s) {
   const d = s && s.last_hour;
   return d && Number.isFinite(d.output) ? d.output : null;
 }
 
-/** "38 k / h", "—" without a measure. */
+/**
+ * "38 k / h", "—" without a measure.
+ * @param {ActivitySession | null | undefined} s
+ * @returns {string}
+ */
 export function tokensPerHourText(s) {
   const k = kTokens(tokensPerHour(s));
   return k == null ? '—' : `${k} / h`;
@@ -166,6 +243,8 @@ export function tokensPerHourText(s) {
 /**
  * The hover of the tokens: all the counters of the hour, kept separate (they do not add up);
  * the server's reason without a measure.
+ * @param {ActivitySession | null | undefined} s
+ * @returns {string}
  */
 export function tokensTitle(s) {
   const d = s && s.last_hour;
@@ -173,6 +252,7 @@ export function tokensTitle(s) {
     const pq = s && s.why_not && s.why_not.tokens;
     return pq ? tp('act.tokens_unmeasured_why', { pq }) : tp('act.tokens_unmeasured');
   }
+  /** @type {string[]} */
   const l = [tp('act.tokens_out', { k: kTokens(d.output) }),
     tp('act.tokens_in', { k: kTokens(d.input) }), tp('act.tokens_cache_read', { k: kTokens(d.cache_read) }),
     tp('act.tokens_cache_write', { k: kTokens(d.cache_write) })];
@@ -183,6 +263,8 @@ export function tokensTitle(s) {
 
 /**
  * The share of the last hour spent working, between 0 and 1; null without a measure.
+ * @param {ActivitySession | null | undefined} s
+ * @returns {number | null}
  */
 export function timePart(s) {
   const d = s && s.last_hour;
@@ -193,8 +275,11 @@ export function timePart(s) {
 /**
  * The sessions of the response, flattened, each with its `machine` and its `handle`
  * (`agent@machine`, the one of a thread's participants).
+ * @param {ActivityResponse | null | undefined} data
+ * @returns {ActivitySession[]}
  */
 export function flatten(data) {
+  /** @type {ActivitySession[]} */
   const out = [];
   for (const p of (data && data.machines) || []) {
     for (const s of p.sessions || []) {
@@ -207,14 +292,20 @@ export function flatten(data) {
 /**
  * The index of the response: `parId` (session id → session) and `parHandle` (handle → its
  * sessions).
+ * @param {ActivityResponse | null | undefined} data
+ * @returns {{ parId: Map<number, ActivitySession>, parHandle: Map<string, ActivitySession[]> }}
  */
 export function indexItems(data) {
-  const byId = new Map(); const byHandle = new Map();
+  /** @type {Map<number, ActivitySession>} */
+  const byId = new Map();
+  /** @type {Map<string, ActivitySession[]>} */
+  const byHandle = new Map();
   for (const s of flatten(data)) {
     byId.set(s.id, s);
     if (s.handle) {
-      if (!byHandle.has(s.handle)) byHandle.set(s.handle, []);
-      byHandle.get(s.handle).push(s);
+      const list = byHandle.get(s.handle) || [];
+      list.push(s);
+      byHandle.set(s.handle, list);
     }
   }
   return { parId: byId, parHandle: byHandle };
@@ -224,6 +315,8 @@ export function indexItems(data) {
  * The state of a whole agent, from its sessions: `working` if one is working, else
  * `waiting` if one is waiting, else `idle` if all are known and inactive; null otherwise
  * (unknown).
+ * @param {ActivitySession[] | null | undefined} sessions
+ * @returns {KnownState | null}
  */
 export function agentState(sessions) {
   const states = (sessions || []).map((s) => sessionActivityState(s));
@@ -235,6 +328,8 @@ export function agentState(sessions) {
 /**
  * The session of an agent that carries its state: the first working one, else a waiting one,
  * else the first; null without a session.
+ * @param {ActivitySession[] | null | undefined} sessions
+ * @returns {ActivitySession | null}
  */
 export function carrierSession(sessions) {
   const l = sessions || [];
@@ -242,11 +337,17 @@ export function carrierSession(sessions) {
     || l.find((s) => sessionActivityState(s) === 'waiting') || l[0] || null;
 }
 
+/**
+ * @param {ActivitySession} s
+ * @returns {string}
+ */
 const nameOf = (s) => s.role || (s.repo && s.repo !== 'aucun' ? `${s.repo} · ${s.code}` : s.code) || s.agent || '—';
 
 /**
  * The name of a session in the activity: its role, else "repository · code" (the rule of
  * `displayName`, sessions-pure.js).
+ * @param {ActivitySession} s
+ * @returns {string}
  */
 export function activityName(s) { return nameOf(s); }
 
@@ -259,6 +360,9 @@ const WORKING_MESSAGE_S = 180;
  * The single rule of "working" (header, Sessions, Network): a turn in progress (`in_turn`,
  * said by the activity endpoint: connector `working` or a fresh "mid-turn" measure), or a
  * message written less than `WORKING_MESSAGE_S` ago (`last_message_at`).
+ * @param {{ in_turn?: boolean, last_message_at?: string | null } | null | undefined} s
+ * @param {number} nowMs
+ * @returns {boolean}
  */
 export function working(s, nowMs) {
   if (!s) return false;
@@ -269,6 +373,8 @@ export function working(s, nowMs) {
 
 /**
  * True only if a session is performing real active LLM work (not an idle background job).
+ * @param {ActivitySession | null | undefined} s
+ * @returns {boolean}
  */
 export function sessionWorking(s) {
   if (!s) return false;
@@ -278,6 +384,8 @@ export function sessionWorking(s) {
 /**
  * True if a session has a fresh background-job detail ("job de fond" / "background job")
  * while not actively performing LLM work.
+ * @param {ActivitySession | null | undefined} s
+ * @returns {boolean}
  */
 export function sessionBackgroundJob(s) {
   if (!s || sessionWorking(s)) return false;
@@ -286,227 +394,48 @@ export function sessionBackgroundJob(s) {
 }
 
 /**
- * Unlimited-depth cycle-safe walk over open threads and active agent participants:
- * returns a Map<threadId, { direct: boolean, via: string | null }> for every open thread
- * where at least one participant is currently busy (working or running a background job),
- * plus every thread reachable upward through explicit parent links (parent_thread_id,
- * parent_id, refers_to), however deep.
- *
- * The busy state never spreads sideways: two agents sharing an open thread without a human
- * do not light each other's threads unless an explicit parent link connects them.
- */
-export function transitiveWorkingThreads(threads, busySessionIds, busyHandles = new Set(), sessionNames = new Map()) {
-  const openThreads = (threads || []).filter((t) => t && t.state === 'open');
-  const threadsByAgent = new Map();
-  const threadById = new Map();
-
-  const isHuman = (p) => !!p && p.agent_type === 'human';
-  const agentKey = (p) => (p.session_id != null ? `s:${p.session_id}` : null);
-  const isActiveAgent = (p) => p && !isHuman(p) && p.session_id != null && !p.departed_at && !p.ended_at && !p.session_ended_at;
-  const parentOf = (t) => t.parent_thread_id ?? t.parent_id ?? t.refers_to ?? null;
-
-  for (const t of openThreads) {
-    threadById.set(t.id, t);
-    for (const p of (t.participants || [])) {
-      if (!isActiveAgent(p)) continue;
-      const k = agentKey(p);
-      if (!k) continue;
-      if (!threadsByAgent.has(k)) threadsByAgent.set(k, []);
-      threadsByAgent.get(k).push(t);
-    }
-  }
-
-  const result = new Map();
-  const merge = (tid, direct, sourceName) => {
-    const prev = result.get(tid);
-    if (!prev) {
-      result.set(tid, { direct, via: direct ? null : sourceName, agents: sourceName ? [sourceName] : [] });
-      return;
-    }
-    if (direct && !prev.direct) {
-      prev.direct = true;
-      prev.via = null;
-    }
-    if (sourceName && !prev.agents.includes(sourceName)) {
-      prev.agents.push(sourceName);
-    }
-  };
-  // Mark a thread and walk its explicit parent chain upward, cycle-safe; every ancestor
-  // is marked indirect.
-  const markWithParents = (t, direct, sourceName) => {
-    const seen = new Set();
-    let cur = t;
-    let curDirect = direct;
-    while (cur && !seen.has(cur.id)) {
-      seen.add(cur.id);
-      merge(cur.id, curDirect, sourceName);
-      const parentId = parentOf(cur);
-      cur = parentId != null && !seen.has(parentId) ? threadById.get(parentId) || null : null;
-      curDirect = false;
-    }
-  };
-
-  const visitedAgents = new Set();
-  const queue = [];
-
-  for (const sid of (busySessionIds || [])) {
-    const k = `s:${sid}`;
-    visitedAgents.add(k);
-    queue.push({ key: k, direct: true, sourceName: sessionNames.get(sid) || null });
-  }
-  for (const h of (busyHandles || [])) {
-    const k = `h:${h}`;
-    if (!visitedAgents.has(k)) {
-      visitedAgents.add(k);
-      queue.push({ key: k, direct: true, sourceName: h });
-    }
-  }
-
-  let head = 0;
-  while (head < queue.length) {
-    const { key, direct, sourceName } = queue[head++];
-    // Direct participation only: peers sharing the thread are never re-enqueued.
-    for (const t of (threadsByAgent.get(key) || [])) {
-      markWithParents(t, direct, sourceName);
-    }
-  }
-  return result;
-}
-
-/**
- * Parses server-computed `working_threads` from GET /api/v3/activity into a
- * Map<threadId, { direct: boolean, via: string | null, working_agents: string[] }>.
- * Returns null when the field is absent (e.g. legacy backend) so callers can fall back
- * cleanly to client-side transitive calculation.
- */
-export function parseServerWorkingThreads(data) {
-  if (!data || typeof data !== 'object' || !data.working_threads || typeof data.working_threads !== 'object') {
-    return null;
-  }
-  const out = new Map();
-  for (const [rawId, entry] of Object.entries(data.working_threads)) {
-    const tid = Number(rawId);
-    if (!Number.isInteger(tid) || tid <= 0 || !entry || !entry.has_working_agent) continue;
-    const agents = Array.isArray(entry.working_agents)
-      ? entry.working_agents.filter((x) => typeof x === 'string' && x.trim())
-      : [];
-    out.set(tid, {
-      direct: !!entry.direct,
-      via: typeof entry.via === 'string' && entry.via.trim() ? entry.via.trim() : null,
-      working_agents: agents,
-    });
-  }
-  return out;
-}
-
-/**
- * Parses server-computed `working_threads` from GET /api/v3/activity into a
- * Map<threadId, { background_job_agents: string[] }> for threads with an active
- * background job. Returns null when `working_threads` is absent.
- */
-export function parseServerBackgroundJobThreads(data) {
-  if (!data || typeof data !== 'object' || !data.working_threads || typeof data.working_threads !== 'object') {
-    return null;
-  }
-  const out = new Map();
-  for (const [rawId, entry] of Object.entries(data.working_threads)) {
-    const tid = Number(rawId);
-    if (!Number.isInteger(tid) || tid <= 0 || !entry || !entry.has_background_job) continue;
-    const agents = Array.isArray(entry.background_job_agents)
-      ? entry.background_job_agents.filter((x) => typeof x === 'string' && x.trim())
-      : [];
-    out.set(tid, { background_job_agents: agents });
-  }
-  return out;
-}
-
-/**
- * Accessible tooltip / aria-label for a thread background-job pulsing dots indicator.
- */
-export function backgroundJobLabel(info) {
-  const agents = Array.isArray(info && info.background_job_agents)
-    ? info.background_job_agents.filter((x) => typeof x === 'string' && x.trim())
-    : [];
-  if (agents.length) return tp('act.thread_bg_job_agents', { agents: agents.join(', ') });
-  return tp('act.thread_bg_job');
-}
-
-/**
- * Extracts normalized background-job info from a thread object served by
- * GET /api/v3/threads or GET /api/v3/ui/for-you.
- */
-export function threadBackgroundJobInfo(thread) {
-  if (!thread || !thread.has_background_job) {
-    return { active: false, background_job_agents: [], label: '' };
-  }
-  const agents = Array.isArray(thread.background_job_agents)
-    ? thread.background_job_agents.filter((x) => typeof x === 'string' && x.trim())
-    : [];
-  const info = { active: true, background_job_agents: agents };
-  return { ...info, label: backgroundJobLabel(info) };
-}
-
-/**
- * Accessible tooltip / aria-label for a thread spinning-diamond activity indicator.
- */
-export function workingDiamondLabel(info) {
-  if (!info) return tp('act.thread_working');
-  if (!info.direct && info.via) return tp('act.thread_working_via', { via: info.via });
-  const agents = Array.isArray(info.working_agents)
-    ? info.working_agents.filter((x) => typeof x === 'string' && x.trim())
-    : [];
-  if (agents.length) return tp('act.thread_working_agents', { agents: agents.join(', ') });
-  if (info.via) return tp('act.thread_working_via', { via: info.via });
-  return tp('act.thread_working');
-}
-
-/**
- * Extracts normalized working-agent info from a thread object served by
- * GET /api/v3/threads or GET /api/v3/ui/for-you.
- */
-export function threadWorkingInfo(thread) {
-  if (!thread || !thread.has_working_agent) {
-    return { active: false, direct: false, via: null, working_agents: [], label: '' };
-  }
-  const via = typeof thread.working_via === 'string' && thread.working_via.trim()
-    ? thread.working_via.trim()
-    : null;
-  const agents = Array.isArray(thread.working_agents)
-    ? thread.working_agents.filter((x) => typeof x === 'string' && x.trim())
-    : [];
-  const direct = !via;
-  const info = { active: true, direct, via, working_agents: agents };
-  return { ...info, label: workingDiamondLabel(info) };
-}
-
-/**
  * The ids of the working sessions (`working`), in the activity response.
+ * @param {ActivityResponse | null | undefined} data
+ * @param {number} nowMs
+ * @returns {Set<number>}
  */
 export function workingIds(data, nowMs) {
   return new Set(flatten(data).filter((s) => working(s, nowMs)).map((s) => s.id));
 }
 
 /**
- * The top bar: `{travail, attend}`: the working sessions (`working`) and those waiting
+ * The top bar: `{working, waiting, known}`: the working sessions (`working`) and those waiting
  * without working, the biggest consumer of the hour first, then the oldest in its state;
- * `connue`: at least one known activity.
+ * `known`: at least one known activity.
+ * @param {ActivityResponse | null | undefined} data
+ * @param {number} nowMs
+ * @returns {TopSummary}
  */
 export function topSummary(data, nowMs) {
   const l = flatten(data);
+  /** @param {ActivitySession} s */
   const since = (s) => secondsSince(s.activity && s.activity.since, nowMs) ?? -1;
+  /**
+   * @param {ActivitySession} a
+   * @param {ActivitySession} b
+   */
   const sortBy = (a, b) => (tokensPerHour(b) ?? -1) - (tokensPerHour(a) ?? -1)
     || since(b) - since(a) || nameOf(a).localeCompare(nameOf(b), 'fr');
   const deck = l.filter((s) => working(s, nowMs));
   return {
-    travail: deck.sort(sortBy),
-    attend: l.filter((s) => !deck.includes(s) && knownState(s.activity) === 'waiting').sort(sortBy),
-    connue: l.some((s) => knownState(s.activity) !== null || working(s, nowMs)),
+    working: deck.sort(sortBy),
+    waiting: l.filter((s) => !deck.includes(s) && knownState(s.activity) === 'waiting').sort(sortBy),
+    known: l.some((s) => knownState(s.activity) !== null || working(s, nowMs)),
   };
 }
 
-/** "3 travaillent · 1 attend"; the "attend" part is omitted when zero. */
+/**
+ * "3 travaillent · 1 attend"; the "attend" part is omitted when zero.
+ * @param {{ working: ActivitySession[], waiting: ActivitySession[] }} r
+ * @returns {string}
+ */
 export function topText(r) {
-  const n = r.travail.length; const m = r.attend.length;
+  const n = r.working.length; const m = r.waiting.length;
   const a = tn('act.top_working', n);
   return m ? `${a} · ${tp('act.top_waiting', { m })}` : a;
 }
@@ -514,9 +443,10 @@ export function topText(r) {
 /**
  * The "Au travail" column: the total tokens of the hour of `sessions` (null if none measures
  * any).
+ * @param {ActivitySession[] | null | undefined} sessions
+ * @returns {number | null}
  */
 export function totalTokensPerHour(sessions) {
   const v = (sessions || []).map(tokensPerHour).filter((x) => x != null);
   return v.length ? v.reduce((a, b) => a + b, 0) : null;
 }
-

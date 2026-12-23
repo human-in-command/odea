@@ -11,16 +11,16 @@ import { tn, tp } from '../i18n/i18n-pure.js';
  * A card of the "Invite" door, already labelled by the window (see `inviteCards`).
  * @typedef {object} InviteCard
  * @property {string} [ref]
- * @property {string} [titre]
- * @property {string | null} [sous]
- * @property {string | null} [depot]
- * @property {string | null} [outil]
+ * @property {string} [title]
+ * @property {string | null} [subtitle]
+ * @property {string | null} [repo]
+ * @property {string | null} [tool]
  * @property {string | null} [machine]
- * @property {boolean} [humain]
- * @property {boolean} [prete]
+ * @property {boolean} [human]
+ * @property {boolean} [ready]
  * @property {unknown} [session_id]
- * @property {string | boolean | null} [indisponible] the reason the card cannot be used, as a text (or a flag)
- * @property {string | null} [avertissement]
+ * @property {string | boolean | null} [unavailable] the reason the card cannot be used, as a text (or a flag)
+ * @property {string | null} [warning]
  */
 
 /**
@@ -91,7 +91,7 @@ const s = (base, n) => tn(base, n);
 /**
  * The name of an agent without its tool: "ops-control-zcode" reads "ops-control"
  * under the tool just chosen; the full address stays on hover.
- * @param {{name?: string, handle?: string, agent_type?: string}} c
+ * @param {{name?: string, handle?: string, agent_type?: string | null}} c
  * @returns {string}
  */
 export function agentName(c) {
@@ -112,7 +112,7 @@ export function foldCard(v) {
 
 /**
  * The cards of the "Invite" door, in four groups: live sessions, agents without an open
- * session (Odea spawns them on invitation), agents lent to the team (`prete`) and humans.
+ * session (Odea spawns them on invitation), agents lent to the team (`ready`) and humans.
  * `brutes`: already labelled cards (see `InviteCard`); within each group, by repository
  * (those without one last), then by title.
  * @param {InviteCard[] | null | undefined} rawOnes
@@ -125,18 +125,18 @@ export function inviteCards(rawOnes) {
    * @returns {number}
    */
   const sortBy = (a, b) => {
-    const da = a.depot ? 0 : 1;
-    const db = b.depot ? 0 : 1;
+    const da = a.repo ? 0 : 1;
+    const db = b.repo ? 0 : 1;
     if (da !== db) return da - db;
-    return String(a.depot).localeCompare(String(b.depot), 'fr', { sensitivity: 'base' })
-      || String(a.titre).localeCompare(String(b.titre), 'fr', { sensitivity: 'base' });
+    return String(a.repo).localeCompare(String(b.repo), 'fr', { sensitivity: 'base' })
+      || String(a.title).localeCompare(String(b.title), 'fr', { sensitivity: 'base' });
   };
   const l = (rawOnes || []).filter((x) => x && x.ref);
   return {
-    vivantes: l.filter((x) => !x.humain && x.session_id != null).sort(sortBy),
-    sans: l.filter((x) => !x.humain && !x.prete && x.session_id == null).sort(sortBy),
-    pretes: l.filter((x) => !x.humain && x.prete).sort(sortBy),
-    humains: l.filter((x) => x.humain).sort(sortBy),
+    vivantes: l.filter((x) => !x.human && x.session_id != null).sort(sortBy),
+    sans: l.filter((x) => !x.human && !x.ready && x.session_id == null).sort(sortBy),
+    pretes: l.filter((x) => !x.human && x.ready).sort(sortBy),
+    humains: l.filter((x) => x.human).sort(sortBy),
   };
 }
 
@@ -151,7 +151,7 @@ export function inviteCards(rawOnes) {
 export function filterCards(groups, query) {
   const q = foldCard(query).trim();
   /** @param {InviteCard} x */
-  const guard = (x) => !q || [x.titre, x.sous, x.depot, x.outil, x.machine]
+  const guard = (x) => !q || [x.title, x.subtitle, x.repo, x.tool, x.machine]
     .some((v) => foldCard(v).includes(q));
   const g = groups || {};
   /** @param {InviteCard[] | undefined} xs */
@@ -219,12 +219,13 @@ export function repoIndex(offers) {
 /**
  * The offers that cannot launch: their tool needs a known model (`requires_model`) and
  * neither the installation nor one of its accounts declares any.
- * @template {{requires_model?: boolean, models?: unknown[], accounts?: Array<{models?: unknown[]}>, machine?: string, tool?: string}} T
+ * @template {{requires_model?: boolean, models?: unknown[] | null, accounts?: Array<{models?: unknown[] | null}> | null,
+ *   machine?: string, tool?: string}} T
  * @param {T[] | null | undefined} offers
  * @returns {T[]}
  */
 export function offersWithoutModel(offers) {
-  /** @param {{models?: unknown[]} | null | undefined} x */
+  /** @param {{models?: unknown[] | null} | null | undefined} x */
   const some = (x) => !!(x && x.models && x.models.length);
   return (offers || []).filter((o) => o && o.requires_model && !some(o) && !(o.accounts || []).some(some));
 }
@@ -342,7 +343,7 @@ export function offeredTools({ outils: tools, indispos: unavailableOnes, machine
 }
 
 /**
- * The machine where to spawn `outil`, among `machines` (those of the chosen repository, or
+ * The machine where to spawn `tool`, among `machines` (those of the chosen repository, or
  * all): the current one if allowed and it spawns it, else the first one that spawns it;
  * failing that, the current one if allowed, else the first. `outils`: the Map of
  * `repoIndex`.
@@ -365,13 +366,13 @@ export function machineForTool(machineList, tools, tool, currentOne) {
 
 /**
  * The sentence of the "Spawn" door, saying what will happen: "A Claude Code session on
- * workstation, in web-portal, will enter the thread as « Batch reviewer »." `outil`: the
- * label; `dansFil`: "the thread" or "this thread". Without a repository or folder: null
+ * workstation, in web-portal, will enter the thread as « Batch reviewer »." `tool`: the
+ * label; `inThread`: "the thread" or "this thread". Without a repository or folder: null
  * (nothing to say yet); without a role, "…" marks the wait.
- * @param {{outil?: string, machine?: string | null, depot?: string | null, dossier?: string | null, role?: string | null, dansFil?: string | null}} input
+ * @param {{tool?: string, machine?: string | null, repo?: string | null, folder?: string | null, role?: string | null, inThread?: string | null}} input
  * @returns {string | null}
  */
-export function launchSentence({ outil: tool, machine: machineName, depot: repo, dossier: folder, role: roleName, dansFil: inThread }) {
+export function launchSentence({ tool: tool, machine: machineName, repo: repo, folder: folder, role: roleName, inThread: inThread }) {
   if (!repo && !folder) return null;
   const ou = folder ? tp('machines.launch_in_folder', { dossier: folder }) : tp('machines.launch_in_repo', { depot: repo });
   const name = String(roleName || '').trim() || '…';

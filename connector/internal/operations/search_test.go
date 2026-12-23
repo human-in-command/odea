@@ -222,3 +222,56 @@ func TestDecisionsEmptyPointsToSearch(t *testing.T) {
 		t.Errorf("sortie : %q, want %q", out.Text, want)
 	}
 }
+
+// An automatic answer whose long question cuts the excerpt before the wording:
+// the line says so itself, before the command that opens it.
+func TestSearchAutomaticAnswerSaysSoWhenTheExcerptIsCut(t *testing.T) {
+	fixedSearchClock(t)
+	g, _ := fakeOperations(searchReply(t, `{"results":[
+ {"kind":"decision","id":9,"thread_id":12,"thread_subject":"Release","at":"2026-12-22T10:00:00Z","excerpt":"Which storage layer should the search index use for the migration …","open":"odea show-request 9","automatic":true}
+],"joinable":[]}`), nil)
+	out, err := g.search(A{"in": grammar.Str("decisions")}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "22/12 11:00 decision \"Release\" (#12) · Which storage layer should the search index use for the migration … · " +
+		"Automatic answer (sent by Odea, not typed by the human) → odea show-request 9"
+	if out.Text != want {
+		t.Errorf("sortie\n got %q\nwant %q", out.Text, want)
+	}
+}
+
+// An excerpt that already shows the wording is not given it twice.
+func TestSearchAutomaticAnswerNotRepeatedWhenTheExcerptShowsIt(t *testing.T) {
+	fixedSearchClock(t)
+	g, _ := fakeOperations(searchReply(t, `{"results":[
+ {"kind":"decision","id":9,"thread_id":12,"thread_subject":"Release","at":"2026-12-22T10:00:00Z","excerpt":"Which storage? → Automatic answer (sent by Odea, not typed by the human): Keep the table","open":"odea show-request 9","automatic":true}
+],"joinable":[]}`), nil)
+	out, err := g.search(A{"in": grammar.Str("decisions")}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "22/12 11:00 decision \"Release\" (#12) · Which storage? → Automatic answer (sent by Odea, not typed by the human): Keep the table → odea show-request 9"
+	if out.Text != want {
+		t.Errorf("sortie\n got %q\nwant %q", out.Text, want)
+	}
+	if n := strings.Count(out.Text, automaticMark); n != 1 {
+		t.Errorf("the wording appears %d times, want once", n)
+	}
+}
+
+// A decision the person answered is written as before: no mention.
+func TestSearchPersonAnswerHasNoAutomaticMention(t *testing.T) {
+	fixedSearchClock(t)
+	g, _ := fakeOperations(searchReply(t, `{"results":[
+ {"kind":"decision","id":9,"thread_id":12,"thread_subject":"Release","at":"2026-12-22T10:00:00Z","excerpt":"Which storage? → Keep the table","open":"odea show-request 9"}
+],"joinable":[]}`), nil)
+	out, err := g.search(A{"in": grammar.Str("decisions")}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "22/12 11:00 decision \"Release\" (#12) · Which storage? → Keep the table → odea show-request 9"
+	if out.Text != want {
+		t.Errorf("sortie\n got %q\nwant %q", out.Text, want)
+	}
+}

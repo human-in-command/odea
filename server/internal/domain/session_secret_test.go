@@ -63,7 +63,9 @@ func TestJudgeSessionDeclaration(t *testing.T) {
 		"closed bound, previous w/o current": {in{none, closedBound, "", "old"}, SessionDeclarationCreateWithoutResume, apiv3.SessionSecretNone, ""},
 		"closed bound, none matches":         {in{none, closedBound, "new", "y"}, SessionDeclarationCreateWithoutResume, apiv3.SessionSecretAdopted, ""},
 		"closed bound, nothing sent":         {in{none, closedBound, "", ""}, SessionDeclarationCreateWithoutResume, apiv3.SessionSecretNone, ""},
-		"closed bound, current only":         {in{none, closedBound, "old", ""}, SessionDeclarationCreateWithoutResume, apiv3.SessionSecretAdopted, ""},
+		"closed bound, current only":         {in{none, closedBound, "old", ""}, SessionDeclarationCreateAndResume, apiv3.SessionSecretAdopted, ""},
+		"closed bound, current, other prior": {in{none, closedBound, "old", "y"}, SessionDeclarationCreateAndResume, apiv3.SessionSecretAdopted, ""},
+		"closed bound, wrong secret only":    {in{none, closedBound, "new", ""}, SessionDeclarationCreateWithoutResume, apiv3.SessionSecretAdopted, ""},
 	}
 	for name, c := range cases {
 		got := JudgeSessionDeclaration(c.in.open, c.in.resumable, c.in.current, c.in.previous)

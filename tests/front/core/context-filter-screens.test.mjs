@@ -26,8 +26,8 @@ test('activity: topSummary splits working and waiting sessions as served', () =>
   };
 
   const unfiltered = topSummary(payload, NOW);
-  assert.deepEqual(unfiltered.travail.map((s) => s.id).sort(), [1, 2]);
-  assert.deepEqual(unfiltered.attend.map((s) => s.id).sort(), [3, 4, 5]);
+  assert.deepEqual(unfiltered.working.map((s) => s.id).sort(), [1, 2]);
+  assert.deepEqual(unfiltered.waiting.map((s) => s.id).sort(), [3, 4, 5]);
 
 });
 

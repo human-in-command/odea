@@ -27,7 +27,7 @@ import { handoffBodyUI, handoffEffect, shortHandoffEffect, batchHandoffEffect, s
   handoffBatch, handoffResult, handoffNoteThreadsText } from './handoff-pure.js';
 import { addableThreads, oneToOneThread, refSession } from './session-actions-pure.js';
 import { forgetSessions, strip } from './session-actions-core.js';
-import { exhaustedRefusal } from '../participants/participant-picker-models.js';
+import { exhaustedRefusal } from '../participants/participant-picker-pure.js';
 
 /** @typedef {{ id: number, subject: string }} ThreadChoice */
 
@@ -421,10 +421,10 @@ export async function openThreadWith(s) {
   if (existing) { navigate(`/threads/${existing.id}`); return; }
   const ref = refSession(s) || s.handle;
   openNewThread({
-    sujetInitial: tp('gs.me_and', { nom: doSessionName(s) }),
-    depotInitial: s.repo && s.repo !== 'aucun' ? s.repo : '',
-    machineInitiale: s.machine || '',
-    porteInitiale: 'sessions',
-    lignes: ref ? [{ etat: 'existante', ref, c: s }] : null,
+    initialSubject: tp('gs.me_and', { nom: doSessionName(s) }),
+    initialRepo: s.repo && s.repo !== 'aucun' ? s.repo : '',
+    initialMachine: s.machine || '',
+    initialDoor: 'sessions',
+    lines: ref ? [{ state: 'existante', ref, c: s }] : null,
   });
 }

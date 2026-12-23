@@ -82,7 +82,7 @@ type failingPulseRepo struct {
 	openErr error
 }
 
-func (r failingPulseRepo) ListPulseOpenSessions(context.Context, []int64, bool, int64) ([]sessionports.PulseOpenSessionRow, error) {
+func (r failingPulseRepo) ListPulseOpenSessions(context.Context, []int64, bool, int64, int64) ([]sessionports.PulseOpenSessionRow, error) {
 	return r.openSessions, r.openErr
 }
 

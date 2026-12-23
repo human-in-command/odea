@@ -63,7 +63,7 @@ cas('connector details in words; an unknown word stays as is', () => {
 
 cas('state line: label, detail, since; without date, no since', () => {
   const l = A.stateLine(S(1, { activity: act('working', { detail: 'commande', since: ilYa(720) }) }), NOW);
-  assert.deepEqual(l, { etat: 'working', libelle: 'travaille', detail: 'lance une commande', depuisS: 720 });
+  assert.deepEqual(l, { state: 'working', label: 'travaille', detail: 'lance une commande', sinceS: 720 });
   assert.equal(A.stateText(l), 'travaille · lance une commande · depuis 12 min');
   assert.equal(A.stateText(l, false), 'travaille · lance une commande');
   const sansDate = A.stateLine(S(2, { activity: act('idle') }), NOW);
@@ -155,9 +155,9 @@ cas('top bar: who is working, who is waiting, highest consumer first', () => {
     S(4, { activity: act('waiting', { detail: 'sandbox request' }) }),
     S(5),
     S(6, { activity: act('unknown', { stale: true }) })), NOW);
-  assert.deepEqual(r.travail.map((s) => s.id), [2, 1, 3]);
-  assert.deepEqual(r.attend.map((s) => s.id), [4]);
-  assert.equal(r.connue, true);
+  assert.deepEqual(r.working.map((s) => s.id), [2, 1, 3]);
+  assert.deepEqual(r.waiting.map((s) => s.id), [4]);
+  assert.equal(r.known, true);
   assert.equal(A.topText(r), '3 travaillent · 1 attend');
 });
 
@@ -165,9 +165,9 @@ cas('top bar: waiting part omitted at zero; stale or unknown only, bar stays sil
   assert.equal(A.topText(A.topSummary(rep(S(1, { in_turn: true, activity: act('working') })), NOW)), '1 travaille');
   assert.equal(A.topText(A.topSummary(rep(S(1)), NOW)), '0 travaille');
   const vide = A.topSummary(rep(S(1, { activity: act('unknown', { stale: true }) }), S(2, { activity: null })), NOW);
-  assert.equal(vide.connue, false);
-  assert.deepEqual([vide.travail.length, vide.attend.length], [0, 0]);
-  assert.equal(A.topSummary(null, NOW).connue, false);
+  assert.equal(vide.known, false);
+  assert.deepEqual([vide.working.length, vide.waiting.length], [0, 0]);
+  assert.equal(A.topSummary(null, NOW).known, false);
 });
 
 

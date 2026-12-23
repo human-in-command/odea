@@ -107,12 +107,23 @@ func JudgeSessionDeclaration(open, resumable SessionDeclarationFound, current, p
 	case resumable.Exists && resumable.SecretHash == "":
 		return SessionDeclarationDecision{Action: SessionDeclarationCreateAndResume, Outcome: adopt}
 	case resumable.Exists:
-		if previous != "" && current != "" && hashesEqual(resumable.SecretHash, previous) {
+		if provesResumption(resumable.SecretHash, current, previous) {
 			return SessionDeclarationDecision{Action: SessionDeclarationCreateAndResume, Outcome: apiv3.SessionSecretAdopted}
 		}
 		return SessionDeclarationDecision{Action: SessionDeclarationCreateWithoutResume, Outcome: adopt}
 	}
 	return SessionDeclarationDecision{Action: SessionDeclarationCreate, Outcome: adopt}
+}
+
+// provesResumption reports whether a declaration proves it continues the closed
+// session bound to bound. A resumed session takes a secret, so current is
+// required; either current or previous may be the proof, as for an open session.
+// current is the bound one when the reply to the earlier declaration was lost.
+func provesResumption(bound, current, previous string) bool {
+	if current == "" {
+		return false
+	}
+	return hashesEqual(bound, current) || (previous != "" && hashesEqual(bound, previous))
 }
 
 func judgeOpenDeclaration(bound, current, previous string) SessionDeclarationDecision {

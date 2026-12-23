@@ -61,8 +61,8 @@ test('forYouBadgeCount includes pending_agent_invites when badge is absent or be
 
 test('forYouParts detects the newcomer guide changing and leaving', () => {
   const g = (state) => ({ guide: { steps: [{ id: 'connect', state }] } });
-  assert.notEqual(FY.forYouParts(g('current'), new Set()).haut, FY.forYouParts(g('done'), new Set()).haut);
-  assert.notEqual(FY.forYouParts(g('done'), new Set()).haut, FY.forYouParts({ guide: null }, new Set()).haut);
+  assert.notEqual(FY.forYouParts(g('current'), new Set()).top, FY.forYouParts(g('done'), new Set()).top);
+  assert.notEqual(FY.forYouParts(g('done'), new Set()).top, FY.forYouParts({ guide: null }, new Set()).top);
 });
 
 test('forYouParts detects changes in pending_agent_invites', () => {
@@ -76,8 +76,8 @@ test('forYouParts detects changes in pending_agent_invites', () => {
   };
   const p1 = FY.forYouParts(base, new Set());
   const p2 = FY.forYouParts(withInvite, new Set());
-  assert.notEqual(p1.haut, p2.haut);
-  assert.equal(p1.fils, p2.fils);
+  assert.notEqual(p1.top, p2.top);
+  assert.equal(p1.threads, p2.threads);
 });
 
 test('eventRendering and classifyEvent handle invite_pending in FR and EN with warn tone', () => {

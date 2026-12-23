@@ -16,10 +16,13 @@
  * @typedef {import('../../../tests/front/types/api.js').AdminConductTelemetry} AdminConductTelemetry
  * @typedef {import('../../../tests/front/types/api.js').ConductWindowReport} ConductWindowReport
  * @typedef {import('../../../tests/front/types/api.js').ConductTotals} ConductTotals
+ * @typedef {import('../../../tests/front/types/api.js').ConductRuleStats} ConductRuleStats
+ * @typedef {import('../../../tests/front/types/api.js').ConductAgentStats} ConductAgentStats
  */
 
 import { currentAppLanguage } from '../i18n/i18n-pure.js';
 
+/** @type {Record<string, Record<string, string>>} */
 const CONDUCT_LABELS = {
   en: {
     'cond.title': 'Discipline and guardrails',
@@ -126,12 +129,21 @@ export function conductRuleLabel(rule) {
 
 // -- strict allowlist sanitization -----------------------------------------------------------
 
+/** Untrusted input, read field by field and never trusted. @typedef {Record<string, unknown>} Loose */
+
+/** @param {unknown} v @returns {unknown[]} */
+const list = (v) => (Array.isArray(v) ? v : []);
+/** @param {unknown} v @returns {Loose} */
+const rec = (v) => (v && typeof v === 'object' ? /** @type {Loose} */ (v) : {});
+
+/** @param {unknown} v @returns {number} */
 function nonNegInt(v) {
   const n = Number(v);
   if (!Number.isFinite(n) || n < 0) return 0;
   return Math.floor(n);
 }
 
+/** @param {unknown} v @returns {number|null} */
 function nullableRate(v) {
   if (v === null || v === undefined) return null;
   const n = Number(v);
@@ -139,8 +151,9 @@ function nullableRate(v) {
   return n > 1 ? 1 : n;
 }
 
+/** @param {unknown} raw @returns {ConductTotals} */
 function sanitizeTotals(raw) {
-  const t = raw && typeof raw === 'object' ? raw : {};
+  const t = rec(raw);
   const reminded = nonNegInt(t.reminded);
   const followed = Math.min(nonNegInt(t.followed), reminded);
   const ignored = reminded - followed;
@@ -151,32 +164,30 @@ function sanitizeTotals(raw) {
   return { reminded, followed, ignored, blocked, follow_rate: rate };
 }
 
+/** @param {unknown} raw @returns {ConductRuleStats|null} */
 function sanitizeRuleRow(raw) {
   if (!raw || typeof raw !== 'object') return null;
-  const rule = String(raw.rule || '').trim();
+  const rule = String(rec(raw).rule || '').trim();
   if (!rule) return null;
-  const totals = sanitizeTotals(raw);
-  return { rule, ...totals };
+  return { rule, ...sanitizeTotals(raw) };
 }
 
+/** @param {unknown} raw @returns {ConductAgentStats|null} */
 function sanitizeAgentRow(raw) {
   if (!raw || typeof raw !== 'object') return null;
-  const agentId = nonNegInt(raw.agent_id);
-  const handle = String(raw.agent_handle || '').trim();
+  const r = rec(raw);
+  const agentId = nonNegInt(r.agent_id);
+  const handle = String(r.agent_handle || '').trim();
   if (!handle && agentId <= 0) return null;
-  const totals = sanitizeTotals(raw);
-  return { agent_id: agentId, agent_handle: handle || `#${agentId}`, ...totals };
+  return { agent_id: agentId, agent_handle: handle || `#${agentId}`, ...sanitizeTotals(raw) };
 }
 
+/** @param {unknown} raw @param {number} defaultDays @returns {ConductWindowReport} */
 function sanitizeWindow(raw, defaultDays) {
-  const w = raw && typeof raw === 'object' ? raw : {};
+  const w = rec(raw);
   const days = nonNegInt(w.days) || defaultDays;
-  const byRule = (Array.isArray(w.by_rule) ? w.by_rule : [])
-    .map(sanitizeRuleRow)
-    .filter(Boolean);
-  const byAgent = (Array.isArray(w.by_agent) ? w.by_agent : [])
-    .map(sanitizeAgentRow)
-    .filter(Boolean);
+  const byRule = list(w.by_rule).map(sanitizeRuleRow).filter((r) => r !== null);
+  const byAgent = list(w.by_agent).map(sanitizeAgentRow).filter((a) => a !== null);
   return {
     days,
     totals: sanitizeTotals(w.totals),
@@ -190,12 +201,13 @@ function sanitizeWindow(raw, defaultDays) {
  * Drops every unknown field so private content can never reach /admin.
  * Returns null when the payload does not carry a `conduct` object.
  */
-/** @param {object|null} payload @returns {AdminConductTelemetry|null} */
+/** @param {unknown} payload @returns {AdminConductTelemetry|null} */
 export function sanitizeConductTelemetry(payload) {
   if (!payload || typeof payload !== 'object') return null;
-  const src = payload.conduct && typeof payload.conduct === 'object'
-    ? payload.conduct
-    : (payload.window_7d || payload.window_30d ? payload : null);
+  const p = rec(payload);
+  const src = p.conduct && typeof p.conduct === 'object'
+    ? rec(p.conduct)
+    : (p.window_7d || p.window_30d ? p : null);
   if (!src || typeof src !== 'object') return null;
   return {
     window_7d: sanitizeWindow(src.window_7d, 7),
@@ -232,10 +244,60 @@ export function blockedTone(blocked) {
 }
 
 /**
+ * One rule row of the card.
+ * @typedef {object} ConductRuleView
+ * @property {string} rule
+ * @property {string} label
+ * @property {number} reminded
+ * @property {number} followed
+ * @property {number} ignored
+ * @property {number} blocked
+ * @property {string} rateText
+ * @property {string} rateTone
+ * @property {string} blockedTone
+ */
+
+/**
+ * One agent row of the card.
+ * @typedef {object} ConductAgentView
+ * @property {number} agent_id
+ * @property {string} handle
+ * @property {number} reminded
+ * @property {number} followed
+ * @property {number} ignored
+ * @property {number} blocked
+ * @property {string} rateText
+ * @property {string} rateTone
+ * @property {string} blockedTone
+ */
+
+/**
+ * One key figure of the card.
+ * @typedef {object} ConductKpi
+ * @property {string} key
+ * @property {string} label
+ * @property {string} value
+ * @property {string} tone
+ */
+
+/**
+ * The render model of the "Discipline and guardrails" card.
+ * @typedef {object} ConductCardModel
+ * @property {boolean} available
+ * @property {string} windowKey
+ * @property {number} days
+ * @property {boolean} empty
+ * @property {ConductKpi[]} kpis
+ * @property {ConductRuleView[]} rules
+ * @property {ConductAgentView[]} agents
+ * @property {number} extraAgentCount
+ */
+
+/**
  * Builds the compact render model for the "Discipline and guardrails" card
  * from a sanitized conduct telemetry object and active window ('7d' | '30d').
  */
-/** @param {AdminConductTelemetry|null} sanitized @param {string} [windowKey] @param {{maxAgents?: number}} [opts] @returns {object} */
+/** @param {AdminConductTelemetry|null} sanitized @param {string} [windowKey] @param {{maxAgents?: number}} [opts] @returns {ConductCardModel} */
 export function buildConductCardModel(sanitized, windowKey = '7d', { maxAgents = 8 } = {}) {
   const activeKey = windowKey === '30d' ? '30d' : '7d';
   if (!sanitized) {

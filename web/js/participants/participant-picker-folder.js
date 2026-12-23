@@ -5,6 +5,25 @@
  */
 
 /** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
+/** @typedef {import('./participant-picker.js').PickerContext} PickerContext */
+/** @typedef {import('./participant-picker-pure.js').LaunchOffer} LaunchOffer */
+/** @typedef {Error & { status?: number, body?: { why?: string } | null }} ApiFailure */
+
+/**
+ * A folder of the machine as browsed (`POST /api/v3/ui/machines/browse`). The generated type
+ * leaves the fields the machine sends as they are: typed here as the screen reads them.
+ * @typedef {Omit<Reply<'POST /api/v3/ui/machines/browse'>, 'path' | 'parent' | 'entries' | 'repository' | 'to_approve' | 'truncated'>
+ *   & { path?: string | null, parent?: string | null, repository?: boolean, to_approve?: boolean,
+ *   truncated?: boolean, entries: { name: string, path: string, repository?: boolean, to_approve?: boolean }[] }} FolderView
+ */
+
+/**
+ * What `createFolderBrowser` adds to the context.
+ * @typedef {object} FolderApi
+ * @property {() => void} openNav
+ * @property {(filePath: string | null | undefined, reread?: boolean) => Promise<void>} navigateFolder
+ */
+
 import { tp } from '../i18n/i18n-pure.js';
 import { api, clear, h } from '../core/core.js';
 import { machineForRepo } from '../machines/machines-pure.js';
@@ -31,7 +50,7 @@ function buildFolderBrowserDom() {
 
 /**
  * @param {ReturnType<typeof buildFolderBrowserDom>} dom
- * @param {Reply<'POST /api/v3/ui/machines/browse'>} view
+ * @param {FolderView} view
  * @param {{ roots?: string[] }} offer
  * @param {(path: string) => void} onOpen
  */
@@ -58,33 +77,40 @@ function renderFolderEntries(dom, view, offer, onOpen) {
   }
 }
 
+/**
+ * @param {PickerContext} ctx
+ * @returns {FolderApi}
+ */
 export function createFolderBrowser(ctx) {
   const { draft, created } = ctx;
   const dom = buildFolderBrowserDom();
   ctx.nav = dom.nav;
-  /** @type {Reply<'POST /api/v3/ui/machines/browse'> | null} */ let navView = null;
+  /** @type {FolderView | null} */ let navView = null;
 
   function openNav() {
     if (!draft.machine) draft.machine = machineForRepo(ctx.offers, '');
     ctx.ensureToolValid();
     dom.nav.hidden = false;
-    navigateFolder(navView && navView.path && draft.dossier ? navView.path : null);
+    navigateFolder(navView && navView.path && draft.folder ? navView.path : null);
   }
 
+  /** @type {FolderApi['navigateFolder']} */
   async function navigateFolder(filePath, reread) {
     const o = ctx.offerOf(draft);
     if (!o) return;
-    if (!filePath && (o.roots || []).length === 1) filePath = o.roots[0];
+    const roots = o.roots || [];
+    if (!filePath && roots.length === 1) filePath = roots[0];
     dom.statusNav.textContent = '';
     clear(dom.listNav).appendChild(h('div', { class: 'lc-nav-empty', text: tp('cp.reading_machine') }));
     dom.chooseNav.disabled = true;
     try {
-      navView = /** @type {Reply<'POST /api/v3/ui/machines/browse'>} */ (await api('POST', '/api/v3/ui/machines/browse', {
+      navView = /** @type {FolderView} */ (await api('POST', '/api/v3/ui/machines/browse', {
         machine: o.machine, tool: o.tool, path: filePath || null, reread: !!reread,
       }));
     } catch (e) {
       clear(dom.listNav);
-      if (e.status !== 401) dom.statusNav.textContent = (e.body && e.body.why) || tp('cp.no_answer');
+      const err = /** @type {ApiFailure} */ (e);
+      if (err.status !== 401) dom.statusNav.textContent = (err.body && err.body.why) || tp('cp.no_answer');
       return;
     }
     if (reread) await ctx.rereadOffers(true);
@@ -96,9 +122,9 @@ export function createFolderBrowser(ctx) {
   dom.closeNav.addEventListener('click', () => { dom.nav.hidden = true; ctx.updateSteps(); });
   dom.chooseNav.addEventListener('click', () => {
     if (!navView || !navView.path) return;
-    draft.dossier = { chemin: navView.path, to_approve: !!navView.to_approve, repository: !!navView.repository };
-    draft.depot = '';
-    draft.touche = true;
+    draft.folder = { path: navView.path, to_approve: !!navView.to_approve, repository: !!navView.repository };
+    draft.repo = '';
+    draft.touched = true;
     dom.nav.hidden = true;
     if (!created) ctx.choosePlaceOpen = false;
     ctx.paintAll();

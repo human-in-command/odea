@@ -33,29 +33,93 @@ const EXPLICIT_SOLE = /^\[\[(thread|msg|doc|card):(\d{1,12})(?:\/(\d{1,12}))?(?:
 // is not a reference), `thread` needs it under three digits (`thread 4005` is one).
 const PLAIN = /(?<![\w#/@.\-])(?:(msg|message|fil|thread)(?:\s+(#?)|(#))|(doc)\s?(#))(\d{1,12})(?![\w/%])(?!\s*(?:min|mins|minutes?|h|hr|hours?|s|sec|secs|seconds?|ms|of|on|out)\b)/gi;
 
-const PLAIN_KIND = { msg: 'msg', message: 'msg', fil: 'thread', thread: 'thread', doc: 'doc' };
+const PLAIN_KIND = /** @type {Record<string, string>} */ ({ msg: 'msg', message: 'msg', fil: 'thread', thread: 'thread', doc: 'doc' });
 
+/**
+ * A reference found in text, before the store decides what it shows.
+ * @typedef {object} RefHit
+ * @property {number} at
+ * @property {number} end
+ * @property {string} kind
+ * @property {number} id
+ * @property {number|null} threadId
+ * @property {string} customLabel
+ * @property {string} fallbackLabel
+ */
+
+/**
+ * An object the server resolved (a thread, a message, a document or a deck), as the response's
+ * `refs` gives it. Each field is read only by the kinds that carry it.
+ * @typedef {object} RefEntry
+ * @property {string} [title]
+ * @property {number} [thread_id]
+ * @property {string} [thread_title]
+ * @property {string} [author]
+ * @property {string} [created_at]
+ */
+
+/**
+ * The references store: resolved objects per bucket, and the IDs the server was asked about.
+ * @typedef {object} RefsStore
+ * @property {Map<string, RefEntry>} threads
+ * @property {Map<string, RefEntry>} messages
+ * @property {Map<string, RefEntry>} documents
+ * @property {Map<string, RefEntry>} decks
+ * @property {{threads: Set<string>, messages: Set<string>, documents: Set<string>}} checked
+ */
+
+/**
+ * The `refs` object of a response: each bucket maps an ID to its entry.
+ * @typedef {object} RefsResponse
+ * @property {Map<string, RefEntry>|Record<string, RefEntry>} [threads]
+ * @property {Map<string, RefEntry>|Record<string, RefEntry>} [messages]
+ * @property {Map<string, RefEntry>|Record<string, RefEntry>} [documents]
+ * @property {Map<string, RefEntry>|Record<string, RefEntry>} [decks]
+ */
+
+/**
+ * A reference the store resolved: its label, its path and its title, as `splitRefs` shows them.
+ * @typedef {object} ResolvedRef
+ * @property {string} kind
+ * @property {number} id
+ * @property {number|null} threadId
+ * @property {string} path
+ * @property {string} label
+ * @property {string} title
+ */
+
+/**
+ * A segment of text: plain, or a link to a resolved reference.
+ * @typedef {object} RefSegment
+ * @property {string} text
+ * @property {{kind: string, id: number, threadId: number|null, path: string, title: string}} [ref]
+ */
+
+/** @param {string} kind @returns {'threads'|'documents'|'messages'} */
 function bucketFor(kind) {
   if (kind === 'thread') return 'threads';
   if (kind === 'doc') return 'documents';
   return 'messages';
 }
 
+/** @param {RegExpMatchArray} m @returns {RefHit|null} */
 function parseExplicitMatch(m) {
   const kind = m[1].toLowerCase();
   const first = Number(m[2]);
   const hasSecond = m[3] != null;
-  const second = hasSecond ? Number(m[3]) : null;
   if (kind === 'thread' && hasSecond) return null;
   const threadId = hasSecond ? first : null;
-  const id = hasSecond ? second : first;
+  const id = hasSecond ? Number(m[3]) : first;
   if (id < 1 || (threadId != null && threadId < 1)) return null;
   const customLabel = m[4] ? m[4].trim() : '';
   const fallbackLabel = customLabel || (threadId != null ? `${kind} ${threadId}/${id}` : `${kind} ${id}`);
-  return { at: m.index, end: m.index + m[0].length, kind, id, threadId, customLabel, fallbackLabel };
+  const at = m.index ?? 0;
+  return { at, end: at + m[0].length, kind, id, threadId, customLabel, fallbackLabel };
 }
 
+/** @param {string} s @returns {RefHit[]} */
 function parseRefHits(s) {
+  /** @type {RefHit[]} */
   const hits = [];
   for (const m of s.matchAll(EXPLICIT)) {
     const hit = parseExplicitMatch(m);
@@ -63,7 +127,7 @@ function parseRefHits(s) {
   }
 
   for (const m of s.matchAll(PLAIN)) {
-    const at = m.index, end = at + m[0].length;
+    const at = m.index ?? 0, end = at + m[0].length;
     if (hits.some((x) => at < x.end && end > x.at)) continue;
     const word = (m[1] || m[4]).toLowerCase();
     const hash = Boolean(m[2] || m[3] || m[5]);
@@ -77,7 +141,7 @@ function parseRefHits(s) {
   return hits;
 }
 
-/** Creates an empty in-memory store of server-resolved references and checked IDs. */
+/** Creates an empty in-memory store of server-resolved references and checked IDs. @returns {RefsStore} */
 export function createRefsStore() {
   return {
     threads: new Map(),
@@ -93,10 +157,11 @@ export function createRefsStore() {
  * every candidate reference ID in those texts is recorded as server-checked so any ID
  * omitted by the server (unknown or inaccessible) renders as plain text.
  */
+/** @param {RefsStore|null} store @param {RefsResponse|null|undefined} incoming @param {string[]} [checkedTexts] @returns {RefsStore|null} */
 export function mergeRefs(store, incoming, checkedTexts = []) {
   if (!store) return store;
   if (incoming && typeof incoming === 'object') {
-    for (const bucket of ['threads', 'messages', 'documents', 'decks']) {
+    for (const bucket of /** @type {const} */ (['threads', 'messages', 'documents', 'decks'])) {
       const src = incoming[bucket];
       const dst = store[bucket];
       if (!src || !dst) continue;
@@ -118,6 +183,7 @@ export function mergeRefs(store, incoming, checkedTexts = []) {
   return store;
 }
 
+/** @param {Map<string, RefEntry>|Record<string, RefEntry>|null|undefined} bucket @param {number|string} id @returns {RefEntry|null} */
 function lookupEntry(bucket, id) {
   if (!bucket) return null;
   const key = String(id);
@@ -125,15 +191,15 @@ function lookupEntry(bucket, id) {
   return Object.prototype.hasOwnProperty.call(bucket, key) ? bucket[key] : null;
 }
 
+/** @param {RefsStore|null} store @param {string} kind @param {number|string} id @returns {boolean} */
 function isCheckedMissing(store, kind, id) {
   if (!store || !store.checked) return false;
   const set = store.checked[bucketFor(kind)];
   if (!set) return false;
-  const key = String(id);
-  return set instanceof Set ? set.has(key) : Boolean(set[key]);
+  return set.has(String(id));
 }
 
-/** Collapses whitespace and truncates a title cleanly with an ellipsis. */
+/** Collapses whitespace and truncates a title cleanly with an ellipsis. @param {unknown} str @param {number} [max] @returns {string} */
 function truncateRef(str, max) {
   const s = String(str || '').replace(/\s+/g, ' ').trim();
   if (!max || s.length <= max) return s;
@@ -141,11 +207,12 @@ function truncateRef(str, max) {
 }
 
 /** Formats a message timestamp as `HH:MM` (same local day as `now`) or `DD/MM HH:MM`. */
+/** @param {string|null|undefined} iso @param {Date|string|number} [now] @returns {string} */
 function formatRefTime(iso, now = new Date()) {
   if (!iso) return '';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
-  const pad = (n) => String(n).padStart(2, '0');
+  const pad = (/** @type {number} */ n) => String(n).padStart(2, '0');
   const hhmm = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
   const refNow = now instanceof Date ? now : new Date(now);
   if (!Number.isNaN(refNow.getTime())
@@ -161,6 +228,7 @@ function formatRefTime(iso, now = new Date()) {
  * The in-app path a reference leads to. Threads have a direct path; messages and documents
  * go directly to their thread-scoped address when `threadId` is known, or through `/go/`.
  */
+/** @param {string} kind @param {number|string} id @param {number|string|null} [threadId] @returns {string} */
 export function refPath(kind, id, threadId = null) {
   const k = String(kind).toLowerCase();
   if (k === 'thread') return `/threads/${id}`;
@@ -169,12 +237,14 @@ export function refPath(kind, id, threadId = null) {
 }
 
 /** The kind and id of a `/go/<kind>/<id>` path, or null. */
+/** @param {unknown} filePath @returns {{kind: string, id: number}|null} */
 export function parseGoPath(filePath) {
   const m = /^\/go\/(msg|doc)\/(\d{1,12})\/?$/.exec(String(filePath || ''));
   return m ? { kind: m[1], id: Number(m[2]) } : null;
 }
 
 /** Where a resolved object lives: its thread-side address. */
+/** @param {string} kind @param {number|string} id @param {number|string|null|undefined} threadId @returns {string} */
 export function resolvedPath(kind, id, threadId) {
   if (kind === 'legacy_doc') return `/threads/${threadId}/doc/d${id}`;
   if (kind === 'deck' || kind === 'doc') return `/threads/${threadId}/doc/t${id}`;
@@ -186,9 +256,18 @@ export function resolvedPath(kind, id, threadId) {
  * Examples (FR / EN):
  *  - thread:   `fil « Titre »` / `thread “Title”`
  *  - doc:      `document « Titre » dans « Fil »` / `document “Title” in “Thread”`
- *  - msg:      `message de louis, 21:54 dans « Titre »` / `message from louis at 21:54 in “Title”`
- *  - card:     `carte de louis dans « Titre »` / `card from louis in “Title”`
+ *  - msg:      `message de l'auteur, 21:54 dans « Titre »` / `message from the author at 21:54 in “Title”`
+ *  - card:     `carte de l'auteur dans « Titre »` / `card from the author in “Title”`
  */
+/**
+ * @typedef {object} RefLabelParts
+ * @property {number|string} [id]
+ * @property {string|null} [title]
+ * @property {string|null} [threadTitle]
+ * @property {string|null} [author]
+ * @property {string|null} [time]
+ */
+/** @param {string|null|undefined} kind @param {RefLabelParts} [parts] @returns {string} */
 export function formatRefLabel(kind, { id = 0, title = '', threadTitle = '', author = '', time = '' } = {}) {
   const k = String(kind || '').toLowerCase();
   const cleanTitle = String(title || '').trim();
@@ -229,6 +308,7 @@ export function formatRefLabel(kind, { id = 0, title = '', threadTitle = '', aut
 }
 
 /** The API read that resolves `kind`/`id` to its thread (access-checked server-side). */
+/** @param {string} kind @param {number|string} id @returns {string} */
 export function resolvePath(kind, id) {
   return kind === 'doc' ? `/api/v3/ui/decks/${id}/thread` : `/api/v3/ui/messages/${id}/thread`;
 }
@@ -240,6 +320,7 @@ export function resolvePath(kind, id) {
  *  - returns `{ kind, id, threadId: null, path, label, title: '' }` (fallback link without
  *    title, access checked on click) when never checked by the server.
  */
+/** @param {RefHit|null|undefined} ref @param {RefsStore|null} store @param {Date} [now] @returns {ResolvedRef|null} */
 function resolveRef(ref, store, now = new Date()) {
   if (!ref) return null;
   const customLabel = ref.customLabel ? String(ref.customLabel).trim() : '';
@@ -358,9 +439,11 @@ function resolveRef(ref, store, now = new Date()) {
  * server-checked missing references stay plain text; unchecked references fall back to
  * titleless links verified on click.
  */
+/** @param {unknown} input @param {RefsStore|null} [store] @param {Date} [now] @returns {RefSegment[]} */
 export function splitRefs(input, store = null, now = new Date()) {
   const s = String(input || '');
   const hits = parseRefHits(s);
+  /** @type {RefSegment[]} */
   const out = [];
   let last = 0;
   for (const x of hits) {
@@ -393,6 +476,7 @@ export function splitRefs(input, store = null, now = new Date()) {
  * multiple links, plain forms, issue numbers like `#416`) or when the reference cannot be
  * resolved (thread-mismatched or server-checked missing).
  */
+/** @param {unknown} content @param {RefsStore|null} [store] @param {Date} [now] @returns {RefSegment|null} */
 export function resolveInlineCodeRef(content, store = null, now = new Date()) {
   const s = String(content || '');
   const m = EXPLICIT_SOLE.exec(s);
@@ -414,6 +498,7 @@ export function resolveInlineCodeRef(content, store = null, now = new Date()) {
 }
 
 /** Replaces resolved references in `input` with their readable labels (plain text, no DOM). */
+/** @param {unknown} input @param {RefsStore|null} [store] @param {Date} [now] @returns {string} */
 export function renderRefText(input, store = null, now = new Date()) {
   return splitRefs(input, store, now).map((seg) => seg.text).join('');
 }

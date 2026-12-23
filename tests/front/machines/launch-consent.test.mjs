@@ -55,8 +55,8 @@ test('the machine held by a consent has its own line', () => {
 });
 
 test('"For You" is redrawn when a consent card or its request changes', () => {
-  const read = (request) => forYouParts({ launch_consents: [{ machine_id: 1, tool: 'claude-code', request }] }).haut;
-  assert.notEqual(read(undefined), forYouParts({}).haut);
+  const read = (request) => forYouParts({ launch_consents: [{ machine_id: 1, tool: 'claude-code', request }] }).top;
+  assert.notEqual(read(undefined), forYouParts({}).top);
   assert.notEqual(read(undefined), read({ state: 'pending' }));
 });
 

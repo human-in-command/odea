@@ -41,7 +41,7 @@ function setQuestionsThread(f) {
     const card = $(`.msg.request[data-mid="${q.request_id}"]`, f.box);
     if (!card || $('.pt-q-thread', card)) continue;
     card.classList.add('attend');
-    card.appendChild(ptQuestion(q, { dansLeFil: true, rows: '2',
+    card.appendChild(ptQuestion(q, { inThread: true, rows: '2',
       placeholder: q.options && q.options.length ? tr('pt.opt_placeholder') : tr('pt.free_placeholder') }));
   }
 }

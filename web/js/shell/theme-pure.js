@@ -9,8 +9,18 @@
 // @ts-check
 
 import { tp } from '../i18n/i18n-pure.js';
+/**
+ * The part of a Web Storage this module reads and writes (`localStorage` or a like object).
+ * @typedef {object} ThemeStorage
+ * @property {(key: string) => string | null} getItem
+ * @property {(key: string, value: string) => void} setItem
+ * @property {(key: string) => void} removeItem
+ */
+
 export const KEY = 'odea.theme';
+/** @type {string[]} */
 export const CHOICES = ['sombre', 'clair', 'systeme'];
+/** @type {Record<string, string>} */
 export const LABELS = {
   get sombre() { return tp('menu.theme_sombre'); },
   get clair() { return tp('menu.theme_clair'); },
@@ -19,9 +29,12 @@ export const LABELS = {
 
 export const PALETTE_KEY = 'odea.palette';
 export const DEFAULT_PALETTE = 'editorial';
+/** @type {string[]} */
 export const PALETTES = ['editorial', 'sideral', 'emeraude', 'forge', 'obsidienne', 'nocturne'];
 /** Palettes that define both dark and light tokens (all palettes support both modes). */
+/** @type {string[]} */
 export const DUAL_PALETTES = [...PALETTES];
+/** @type {Record<string, string>} */
 export const PALETTE_LABELS = {
   get sideral() { return tp('theme.pal_sideral'); },
   get emeraude() { return tp('theme.pal_emeraude'); },
@@ -33,7 +46,9 @@ export const PALETTE_LABELS = {
 
 export const STYLE_3D_KEY = 'odea.style3d';
 export const DEFAULT_STYLE_3D = 'g';
+/** @type {string[]} */
 export const STYLES_3D = ['g', 'i', 'j'];
+/** @type {Record<string, string>} */
 export const STYLE_3D_LABELS = {
   get g() { return tp('theme.pal_sideral'); },
   get i() { return tp('theme.st_hologram'); },
@@ -42,7 +57,9 @@ export const STYLE_3D_LABELS = {
 
 export const FLOOR_KEY = 'odea.sol';
 export const DEFAULT_FLOOR = 'aucun';
+/** @type {string[]} */
 export const FLOORS = ['radar', 'points', 'grille', 'aucun'];
+/** @type {Record<string, string>} */
 export const FLOOR_LABELS = {
   get radar() { return tp('theme.sol_radar'); },
   get points() { return tp('theme.sol_points'); },
@@ -51,14 +68,16 @@ export const FLOOR_LABELS = {
 };
 
 /** The stored choice: one of the three values; anything else means "system". */
+/** @param {unknown} v @returns {string} */
 export function normalizeChoice(v) {
-  return CHOICES.includes(v) ? v : 'systeme';
+  return typeof v === 'string' && CHOICES.includes(v) ? v : 'systeme';
 }
 
 /**
  * The applied theme: the manual choice wins; "system" follows the system preference
  * (`prefers-color-scheme: light`).
  */
+/** @param {unknown} choice @param {boolean} systemLight @returns {string} */
 export function effectiveTheme(choice, systemLight) {
   const c = normalizeChoice(choice);
   if (c !== 'systeme') return c;
@@ -69,6 +88,7 @@ export function effectiveTheme(choice, systemLight) {
  * The stored choice; "system" if nothing, or if storage is absent or refused (private
  * browsing, blocked cookies). Never throws.
  */
+/** @param {ThemeStorage|null|undefined} storage @returns {string} */
 export function readChoice(storage) {
   try { return normalizeChoice(storage ? storage.getItem(KEY) : null); } catch (e) { return 'systeme'; }
 }
@@ -77,8 +97,10 @@ export function readChoice(storage) {
  * Stores the choice ("system" erases the key). False if storage refuses: the theme applies
  * anyway, for this page.
  */
+/** @param {ThemeStorage|null} storage @param {unknown} choice @returns {boolean} */
 export function writeChoice(storage, choice) {
   try {
+    if (!storage) return false;
     const c = normalizeChoice(choice);
     if (c === 'systeme') storage.removeItem(KEY); else storage.setItem(KEY, c);
     return true;
@@ -86,23 +108,28 @@ export function writeChoice(storage, choice) {
 }
 
 /** The stored palette; anything else means Editorial (default). */
+/** @param {unknown} v @returns {string} */
 export function normalizePalette(v) {
-  return PALETTES.includes(v) ? v : DEFAULT_PALETTE;
+  return typeof v === 'string' && PALETTES.includes(v) ? v : DEFAULT_PALETTE;
 }
 
 /** Whether a palette defines its own light mode instead of being dark-only. */
+/** @param {unknown} v @returns {boolean} */
 export function supportsLightPalette(v) {
   return DUAL_PALETTES.includes(normalizePalette(v));
 }
 
 /** The stored palette; Editorial if absent or if storage refuses. */
+/** @param {ThemeStorage|null|undefined} storage @returns {string} */
 export function readPalette(storage) {
   try { return normalizePalette(storage ? storage.getItem(PALETTE_KEY) : null); } catch (e) { return DEFAULT_PALETTE; }
 }
 
 /** Stores the palette (Editorial erases the key). Never throws. */
+/** @param {ThemeStorage|null} storage @param {unknown} colorPalette @returns {boolean} */
 export function writePalette(storage, colorPalette) {
   try {
+    if (!storage) return false;
     const p = normalizePalette(colorPalette);
     if (p === DEFAULT_PALETTE) storage.removeItem(PALETTE_KEY); else storage.setItem(PALETTE_KEY, p);
     return true;
@@ -110,18 +137,22 @@ export function writePalette(storage, colorPalette) {
 }
 
 /** The stored 3D style (`g`, `i`, `j`); anything else means `g` (Sidereal). */
+/** @param {unknown} v @returns {string} */
 export function normalizeStyle3d(v) {
-  return STYLES_3D.includes(v) ? v : DEFAULT_STYLE_3D;
+  return typeof v === 'string' && STYLES_3D.includes(v) ? v : DEFAULT_STYLE_3D;
 }
 
 /** The stored 3D style; `g` if absent or if storage refuses. */
+/** @param {ThemeStorage|null|undefined} storage @returns {string} */
 export function readStyle3d(storage) {
   try { return normalizeStyle3d(storage ? storage.getItem(STYLE_3D_KEY) : null); } catch (e) { return DEFAULT_STYLE_3D; }
 }
 
 /** Stores the 3D style (`g` erases the key). Never throws. */
+/** @param {ThemeStorage|null} storage @param {unknown} style @returns {boolean} */
 export function writeStyle3d(storage, style) {
   try {
+    if (!storage) return false;
     const s = normalizeStyle3d(style);
     if (s === DEFAULT_STYLE_3D) storage.removeItem(STYLE_3D_KEY); else storage.setItem(STYLE_3D_KEY, s);
     return true;
@@ -131,18 +162,22 @@ export function writeStyle3d(storage, style) {
 /**
  * The stored 3D ground (`points`, `orbites`, `grille`, `aucun`); default `points`.
  */
+/** @param {unknown} v @returns {string} */
 export function normalizeFloor(v) {
-  return FLOORS.includes(v) ? v : DEFAULT_FLOOR;
+  return typeof v === 'string' && FLOORS.includes(v) ? v : DEFAULT_FLOOR;
 }
 
 /** The stored ground; default `points`. */
+/** @param {ThemeStorage|null|undefined} storage @returns {string} */
 export function readFloor(storage) {
   try { return normalizeFloor(storage ? storage.getItem(FLOOR_KEY) : null); } catch (e) { return DEFAULT_FLOOR; }
 }
 
 /** Stores the 3D ground (`aucun` erases the key). Never throws. */
+/** @param {ThemeStorage|null} storage @param {unknown} sol @returns {boolean} */
 export function writeFloor(storage, sol) {
   try {
+    if (!storage) return false;
     const s = normalizeFloor(sol);
     if (s === DEFAULT_FLOOR) storage.removeItem(FLOOR_KEY); else storage.setItem(FLOOR_KEY, s);
     return true;
@@ -224,6 +259,7 @@ export function writeFloor(storage, sol) {
  * (activations; notes bordered with warn). Otherwise the `base` theme computes its own task
  * and line colors, ignoring the background.
  */
+/** @param {Partial<Record<string, string>>} j @param {boolean} light @returns {MermaidConfig} */
 export function mermaidVariables(j, light) {
   /** @type {(k: string) => string} */
   const v = (k) => String(j[k] || '').trim();

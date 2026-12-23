@@ -23,40 +23,40 @@ function cas(nom, f) {
 // -- the selection state ("choose, then send") ----------------------------------
 
 cas('tapping an option selects it alone and names the button', () => {
-  assert.deepEqual(P.selectionState({ coches: [], touchee: 1 }),
-    { o: [1], libelle: 'Envoyer B' });
-  assert.deepEqual(P.selectionState({ coches: [1], touchee: 0 }),
-    { o: [0], libelle: 'Envoyer A' });
+  assert.deepEqual(P.selectionState({ checked: [], touched: 1 }),
+    { o: [1], label: 'Envoyer B' });
+  assert.deepEqual(P.selectionState({ checked: [1], touched: 0 }),
+    { o: [0], label: 'Envoyer A' });
 });
 
 cas('tapping another option changes the choice; tapping the same one clears it', () => {
-  assert.deepEqual(P.selectionState({ coches: [1], touchee: 2 }),
-    { o: [2], libelle: 'Envoyer C' });
-  assert.deepEqual(P.selectionState({ coches: [1], touchee: 1 }),
-    { o: [], libelle: 'Envoyer' });
+  assert.deepEqual(P.selectionState({ checked: [1], touched: 2 }),
+    { o: [2], label: 'Envoyer C' });
+  assert.deepEqual(P.selectionState({ checked: [1], touched: 1 }),
+    { o: [], label: 'Envoyer' });
 });
 
 cas('Escape clears everything, the button returns to "Envoyer"', () => {
-  assert.deepEqual(P.selectionState({ coches: [1], annuler: true }),
-    { o: [], libelle: 'Envoyer' });
+  assert.deepEqual(P.selectionState({ checked: [1], cancel: true }),
+    { o: [], label: 'Envoyer' });
 });
 
 cas('without a gesture, the draft selection is kept as is', () => {
-  assert.deepEqual(P.selectionState({ coches: [1] }), { o: [1], libelle: 'Envoyer B' });
-  assert.deepEqual(P.selectionState({}), { o: [], libelle: 'Envoyer' });
+  assert.deepEqual(P.selectionState({ checked: [1] }), { o: [1], label: 'Envoyer B' });
+  assert.deepEqual(P.selectionState({}), { o: [], label: 'Envoyer' });
 });
 
 cas('"several choices": tapping checks or unchecks, the button stays "Envoyer"', () => {
-  assert.deepEqual(P.selectionState({ coches: [], touchee: 0, multi: true }),
-    { o: [0], libelle: 'Envoyer' });
-  assert.deepEqual(P.selectionState({ coches: [0], touchee: 2, multi: true }),
-    { o: [0, 2], libelle: 'Envoyer' });
-  assert.deepEqual(P.selectionState({ coches: [0, 2], touchee: 0, multi: true }),
-    { o: [2], libelle: 'Envoyer' });
+  assert.deepEqual(P.selectionState({ checked: [], touched: 0, multi: true }),
+    { o: [0], label: 'Envoyer' });
+  assert.deepEqual(P.selectionState({ checked: [0], touched: 2, multi: true }),
+    { o: [0, 2], label: 'Envoyer' });
+  assert.deepEqual(P.selectionState({ checked: [0, 2], touched: 0, multi: true }),
+    { o: [2], label: 'Envoyer' });
 });
 
 cas('out-of-range indices are ignored', () => {
-  assert.deepEqual(P.selectionState({ coches: [1, -1, 9.5] }), { o: [1], libelle: 'Envoyer B' });
+  assert.deepEqual(P.selectionState({ checked: [1, -1, 9.5] }), { o: [1], label: 'Envoyer B' });
 });
 
 // -- the title of a question -----------------------------------------------------
@@ -67,21 +67,21 @@ const PROBLEME = 'Le problème : le lot du 08/10 a des écarts dans le mail 2 ; 
 
 cas('a finished sentence ("Le problème : …") is no longer a title', () => {
   assert.deepEqual(P.questionTitle(`${PROBLEME}\n\nla suite du corps`),
-    { titre: null, corps: `${PROBLEME}\n\nla suite du corps` });
-  assert.deepEqual(P.questionTitle(PROBLEME), { titre: null, corps: PROBLEME });
+    { title: null, body: `${PROBLEME}\n\nla suite du corps` });
+  assert.deepEqual(P.questionTitle(PROBLEME), { title: null, body: PROBLEME });
 });
 
 cas('a real first line stays a title', () => {
   const t = P.questionTitle('Terminer les sessions ?\n\n**Le problème** : quatre mécanismes.');
-  assert.equal(t.titre, 'Terminer les sessions ?');
-  assert.equal(t.corps, '**Le problème** : quatre mécanismes.');
-  assert.equal(P.questionTitle('Choix du fournisseur\ndétails').titre, 'Choix du fournisseur');
+  assert.equal(t.title, 'Terminer les sessions ?');
+  assert.equal(t.body, '**Le problème** : quatre mécanismes.');
+  assert.equal(P.questionTitle('Choix du fournisseur\ndétails').title, 'Choix du fournisseur');
 });
 
 cas('a finished sentence followed by a table: all in body, table rendered', () => {
   const t = P.questionTitle(`${PROBLEME}\n\n| a | b |\n|---|---|\n| 1 | 2 |`);
-  assert.equal(t.titre, null);
-  assert.match(t.corps, /\| a \| b \|/);
+  assert.equal(t.title, null);
+  assert.match(t.body, /\| a \| b \|/);
 });
 
 console.log(`${n - echecs}/${n} cas passent`);

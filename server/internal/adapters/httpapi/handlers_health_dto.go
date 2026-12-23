@@ -199,6 +199,10 @@ func (rt *Router) registerRoutes() {
 	if rt.deps.Orchestration != nil {
 		getOwnerCreditStates = rt.getOwnerCreditStates
 	}
+	var authorizeThreadRead func(ctx context.Context, actor domain.Actor, threadID int64) error
+	if rt.deps.Messaging != nil {
+		authorizeThreadRead = rt.deps.Messaging.AuthorizeThreadRead
+	}
 	// Before the session routes: session welcome/served-welcome use orchestrationHandler callbacks.
 	rt.registerOrchestrationRoutes()
 	// Before the session routes: they take a method value of the messaging handler.
@@ -218,6 +222,7 @@ func (rt *Router) registerRoutes() {
 		LoadProjectIndex:                  rt.loadProjectIndex,
 		LoadSessionSpaces:                 rt.loadSessionSpaces,
 		ListSessionProjectRows:            listSessionProjectRows,
+		AuthorizeThreadRead:               authorizeThreadRead,
 		FilterReadableThreadIDs:           filterReadable,
 		CanSpawnToolOnMachine:             rt.canSpawnToolOnMachine,
 		VisibleWorkingThreads:             rt.messagingHandler.VisibleWorkingThreadsJSON,

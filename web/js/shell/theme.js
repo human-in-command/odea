@@ -26,9 +26,16 @@ let choice = readChoice(storage());
 let colorPalette = readPalette(storage());
 let style3d = readStyle3d(storage());
 let floor = readFloor(storage());
+/** @type {HTMLElement[]} */
 const groups = [];
 
-/** The applied theme: `clair` or `sombre`. */
+/** The elements under `root` matching `sel`, typed as HTML elements. @param {ParentNode} root @param {string} sel @returns {HTMLElement[]} */
+function htmlAll(root, sel) { return /** @type {HTMLElement[]} */ ([...root.querySelectorAll(sel)]); }
+
+/** The closest HTML element matching `sel`, from `el` up. @param {EventTarget|null} el @param {string} sel @returns {HTMLElement|null} */
+function htmlClosest(el, sel) { return /** @type {HTMLElement|null} */ (/** @type {Element} */ (el).closest(sel)); }
+
+/** The applied theme: `clair` or `sombre`. @returns {string} */
 function currentTheme() {
   return document.documentElement.dataset.theme === 'clair' ? 'clair' : 'sombre';
 }
@@ -49,22 +56,22 @@ function apply() {
     meta.setAttribute('content', panel);  // all of them: the chosen theme and palette take
                                             // precedence over the system
   for (const g of groups) {
-    for (const b of g.querySelectorAll('[data-theme-choix]')) {
+    for (const b of htmlAll(g, '[data-theme-choix]')) {
       const on = b.dataset.themeChoix === choice;
       b.classList.toggle('on', on);
       b.setAttribute('aria-checked', on ? 'true' : 'false');
     }
-    for (const b of g.querySelectorAll('[data-palette-choix]')) {
+    for (const b of htmlAll(g, '[data-palette-choix]')) {
       const on = b.dataset.paletteChoix === colorPalette && (t === 'sombre' || supportsLightPalette(colorPalette));
       b.classList.toggle('on', on);
       b.setAttribute('aria-checked', on ? 'true' : 'false');
     }
-    for (const b of g.querySelectorAll('[data-style3d-choix]')) {
+    for (const b of htmlAll(g, '[data-style3d-choix]')) {
       const on = b.dataset.style3dChoix === style3d;
       b.classList.toggle('on', on);
       b.setAttribute('aria-checked', on ? 'true' : 'false');
     }
-    for (const b of g.querySelectorAll('[data-sol-choix]')) {
+    for (const b of htmlAll(g, '[data-sol-choix]')) {
       const on = b.dataset.solChoix === floor;
       b.classList.toggle('on', on);
       b.setAttribute('aria-checked', on ? 'true' : 'false');
@@ -76,6 +83,7 @@ function apply() {
 }
 
 /** The appearance choice (Dark, Light, System), applied and stored. */
+/** @param {unknown} c */
 function chooseTheme(c) {
   choice = normalizeChoice(c);
   writeChoice(storage(), choice);
@@ -86,6 +94,7 @@ function chooseTheme(c) {
  * The palette choice: switches to dark if the active theme was light and the palette is
  * dark-only, keeps the active theme for dual-mode palettes, stores and emits `odea:theme`.
  */
+/** @param {unknown} p */
 function choosePalette(p) {
   colorPalette = normalizePalette(p);
   writePalette(storage(), colorPalette);
@@ -97,6 +106,7 @@ function choosePalette(p) {
 }
 
 /** The 3D style choice of the Network view (`g`, `i`, `j`), applied live. */
+/** @param {unknown} s */
 function chooseStyle3d(s) {
   style3d = normalizeStyle3d(s);
   writeStyle3d(storage(), style3d);
@@ -104,12 +114,14 @@ function chooseStyle3d(s) {
 }
 
 /** The ground reference choice of the Network view (`points`, `orbites`, `grille`, `aucun`). */
+/** @param {unknown} s */
 function chooseFloor(s) {
   floor = normalizeFloor(s);
   writeFloor(storage(), floor);
   apply();
 }
 
+/** @type {Record<string, Array<[string, Record<string, string>]>>} */
 const THEME_ICONS = {
   sombre: [['path', { d: 'M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z' }]],
   clair: [['circle', { cx: '12', cy: '12', r: '4' }],
@@ -118,6 +130,7 @@ const THEME_ICONS = {
     ['path', { d: 'M8 21h8M12 17v4' }]],
 };
 
+/** @param {string} key */
 function themeIcon(key) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
@@ -135,11 +148,13 @@ function updateLabelsTheme() {
     g.setAttribute('aria-label', t('menu.appearance'));
     const title = g.querySelector('.menu-theme-t[data-i18n-theme="appearance"]');
     if (title) title.textContent = t('menu.appearance');
+    /** @param {HTMLElement} el @param {string|undefined} lbl */
     const setLbl = (el, lbl) => {
+      const text = lbl ?? '';
       if (el.childNodes && typeof el.childNodes[Symbol.iterator] === 'function') {
-        for (const n of el.childNodes) { if (n.nodeType === 3) { n.nodeValue = lbl; return; } }
+        for (const n of el.childNodes) { if (n.nodeType === 3) { n.nodeValue = text; return; } }
       }
-      el.textContent = lbl;
+      el.textContent = text;
     };
     for (const [k, key] of [['palette', 'theme.palette'], ['scene3d', 'theme.scene3d'], ['floor3d', 'theme.floor3d']]) {
       const el = g.querySelector(`.menu-theme-t[data-i18n-theme="${k}"]`);
@@ -147,10 +162,10 @@ function updateLabelsTheme() {
       const seg = g.querySelector(`.seg[data-i18n-seg="${k}"]`);
       if (seg) seg.setAttribute('aria-label', tp(key));
     }
-    for (const b of g.querySelectorAll('[data-theme-choix]')) setLbl(b, t('menu.theme_' + b.dataset.themeChoix) || LABELS[b.dataset.themeChoix]);
-    for (const b of g.querySelectorAll('[data-palette-choix]')) setLbl(b, PALETTE_LABELS[b.dataset.paletteChoix]);
-    for (const b of g.querySelectorAll('[data-style3d-choix]')) setLbl(b, STYLE_3D_LABELS[b.dataset.style3dChoix]);
-    for (const b of g.querySelectorAll('[data-sol-choix]')) setLbl(b, FLOOR_LABELS[b.dataset.solChoix]);
+    for (const b of htmlAll(g, '[data-theme-choix]')) setLbl(b, t('menu.theme_' + b.dataset.themeChoix) || LABELS[b.dataset.themeChoix || '']);
+    for (const b of htmlAll(g, '[data-palette-choix]')) setLbl(b, PALETTE_LABELS[b.dataset.paletteChoix || '']);
+    for (const b of htmlAll(g, '[data-style3d-choix]')) setLbl(b, STYLE_3D_LABELS[b.dataset.style3dChoix || '']);
+    for (const b of htmlAll(g, '[data-sol-choix]')) setLbl(b, FLOOR_LABELS[b.dataset.solChoix || '']);
   }
 }
 
@@ -176,21 +191,21 @@ export function themeGroup() {
     h('div', { class: 'seg seg-floor', role: 'group', dataset: { i18nSeg: 'floor3d' }, 'aria-label': tp('theme.floor3d') }, ...FLOORS.map((s) => h('button', {
       type: 'button', role: 'menuitemradio', dataset: { solChoix: s },
     }, FLOOR_LABELS[s]))));
-  g.addEventListener('click', (ev) => {
-    const bt = ev.target.closest('[data-theme-choix]');
+  g.addEventListener('click', (/** @type {MouseEvent} */ ev) => {
+    const bt = htmlClosest(ev.target, '[data-theme-choix]');
     if (bt) { ev.stopPropagation(); chooseTheme(bt.dataset.themeChoix); return; }
-    const bp = ev.target.closest('[data-palette-choix]');
+    const bp = htmlClosest(ev.target, '[data-palette-choix]');
     if (bp) { ev.stopPropagation(); choosePalette(bp.dataset.paletteChoix); return; }
-    const bs = ev.target.closest('[data-style3d-choix]');
+    const bs = htmlClosest(ev.target, '[data-style3d-choix]');
     if (bs) { ev.stopPropagation(); chooseStyle3d(bs.dataset.style3dChoix); return; }
-    const bsl = ev.target.closest('[data-sol-choix]');
+    const bsl = htmlClosest(ev.target, '[data-sol-choix]');
     if (bsl) { ev.stopPropagation(); chooseFloor(bsl.dataset.solChoix); }
   });
-  g.addEventListener('keydown', (ev) => {
+  g.addEventListener('keydown', (/** @type {KeyboardEvent} */ ev) => {
     if (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight') return;
-    const seg = document.activeElement && document.activeElement.closest('.seg');
+    const seg = htmlClosest(document.activeElement, '.seg');
     if (!seg || !g.contains(seg)) return;
-    const btns = [...seg.querySelectorAll('button')];
+    const btns = htmlAll(seg, 'button');
     const i = btns.indexOf(/** @type {HTMLButtonElement} */ (document.activeElement));
     if (i < 0) return;
     ev.preventDefault();
@@ -214,7 +229,7 @@ if (media) {
   const follow = () => { if (choice === 'systeme') apply(); };
   if (media.addEventListener) media.addEventListener('change', follow); else if (media.addListener) media.addListener(follow);
 }
-addEventListener('storage', (ev) => {
+addEventListener('storage', (/** @type {StorageEvent} */ ev) => {
   if (ev.key !== null && ev.key !== KEY && ev.key !== PALETTE_KEY && ev.key !== STYLE_3D_KEY && ev.key !== FLOOR_KEY) return;
   choice = readChoice(storage());
   colorPalette = readPalette(storage());

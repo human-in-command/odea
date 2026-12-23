@@ -181,13 +181,15 @@ export function parseChangeScope(/** @type {string | undefined | null} */ rawDat
  * - If a previously opened stream drops temporarily, calls `setSseConnected(false)`
  *   so full polling resumes while the browser's EventSource reconnects automatically.
  */
-export function createSseClient(/** @type {SseClientDeps} */ deps = {}) {
+/** @param {SseClientDeps} [deps] @returns {SseClient} */
+export function createSseClient(deps = {}) {
   const url = deps.url || DEFAULT_SSE_URL;
   const createEventSource = typeof deps.createEventSource === 'function' ? deps.createEventSource : null;
   const setSseConnected = typeof deps.setSseConnected === 'function' ? deps.setSseConnected : () => {};
   const dispatchChange = typeof deps.dispatchChange === 'function' ? deps.dispatchChange : () => {};
   const dispatchValues = typeof deps.dispatchValues === 'function' ? deps.dispatchValues : () => {};
 
+  /** @type {SseEventSourceLike|null} */
   let source = null;
   let everOpened = false;
   let connected = false;
@@ -201,6 +203,7 @@ export function createSseClient(/** @type {SseClientDeps} */ deps = {}) {
     }
   }
 
+  /** @param {{data?: string}|null|undefined} ev */
   function handleChange(ev) {
     markConnected();
     const data = ev && typeof ev.data === 'string' ? ev.data : '';
@@ -226,6 +229,7 @@ export function createSseClient(/** @type {SseClientDeps} */ deps = {}) {
 
   function start() {
     if (disabled || source || !createEventSource) return false;
+    /** @type {SseEventSourceLike|null} */
     let es;
     try {
       es = createEventSource(url);

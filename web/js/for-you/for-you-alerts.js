@@ -18,12 +18,14 @@ import { t } from '../i18n/i18n.js';
 import { doIcon, doQuestionAuthor, measuredSessionName, ptState } from './for-you-shared.js';
 import { factorText } from './for-you-governance.js';
 
+/** @typedef {import('./for-you-sections-pure.js').ForYouData} ForYouData */
+
 /**
  * Re-reads "For You" through the callback wired by for-you.js: this module never imports it.
- * @param {string} navigation
+ * @param {'geste'} navigation
  */
 function refreshForYou(navigation) {
-  return /** @type {any} */ (ptState.callbacks).refreshForYou(navigation);
+  return ptState.callbacks.refreshForYou(navigation);
 }
 
 // -- browser notifications -----------------------------------------------------------------
@@ -48,7 +50,7 @@ export function armNotification() {
 /**
  * A single silent notification for the batch of new questions (the tag replaces the previous
  * one); nothing without a granted permission.
- * @param {any[]} newEntries
+ * @param {ForYouData['questions']} newEntries
  */
 export function notifyQuestions(newEntries) {
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
@@ -66,20 +68,22 @@ export function notifyQuestions(newEntries) {
 /**
  * The alert pills of the former right column: a clickable pill each, the most useful action
  * on click, the detail in a tooltip.
- * @param {any} data
- * @param {any} alertsCtx
+ * @param {ForYouData} data
+ * @param {ForYouData['context_sessions']} alertsCtx
  */
 export function alertsPills(data, alertsCtx) {
-  /** @param {any} e */
+  /** @param {Parameters<typeof errorBox>[0] & {status?: number}} e */
   const error = (e) => {
     if (e.status === 401) return;
     const zone = $('#view-pourtoi .pt-erreur');
     if (zone) clear(zone).appendChild(errorBox(e));
   };
+  /** @type {HTMLElement[]} */
   const out = [];
   for (const l of data.new_logins || []) {
     const b = h('button', { class: 'pt-pill warn', type: 'button',
-      title: `${alertText(l)} — ${t('pt.new_login_tip')}` },
+      // Cast: LoginRow leaves out the nulls the wire carries, alertText reads them fine.
+      title: `${alertText(/** @type {import('../admin/logins-pure.js').LoginRow} */ (l))} — ${t('pt.new_login_tip')}` },
       doIcon('alerte'), t('pt.new_login'), h('span', { class: 'pt-pill-m', text: t('pt.thats_me') }));
     b.onclick = async () => {
       b.disabled = true;
@@ -124,7 +128,7 @@ export function alertsPills(data, alertsCtx) {
       title: tp('pt.ctx_over_tip', { nom: measuredSessionName(x), seuil: ALERT_THRESHOLD }),
       onclick: () => navigate('/sessions') },
       h('b', { text: measuredSessionName(x) }),
-      h('span', { class: 'pt-pill-m', text: tp('pt.ctx_pill', { pct: x.metrics.percent }) })));
+      h('span', { class: 'pt-pill-m', text: tp('pt.ctx_pill', { pct: 'percent' in x.metrics ? x.metrics.percent : undefined }) })));
   }
   return out;
 }

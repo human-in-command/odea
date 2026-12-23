@@ -10,45 +10,15 @@ import (
 var _ sessionports.SessionPulseRepository = (*SessionRepo)(nil)
 
 // ListPulseAgents returns non-retired agents visible to the actor ordered by handle.
-func (r *SessionRepo) ListPulseAgents(ctx context.Context, platformAdmin bool, userID int64) ([]sessionports.PulseAgentRow, error) {
+// A positive threadID keeps the agents that participate in that thread.
+func (r *SessionRepo) ListPulseAgents(ctx context.Context, platformAdmin bool, userID, threadID int64) ([]sessionports.PulseAgentRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	rows, err := q.Query(ctx, `
-		SELECT a.id, m.id, COALESCE(m.owner_user_id, 0),
-		       COALESCE(NULLIF(ou.display_name, ''), ou.login, ''),
-		       a.name, m.name, m.kind, a.agent_type,
-		       COALESCE(NULLIF(a.repo, ''), 'aucun'), a.created_at, a.last_seen_at,
-		       CASE WHEN a.agent_type = 'human' THEN a.name || '@odea' ELSE a.name || '@' || m.name END AS handle
-		FROM agents a
-		JOIN machines m ON m.id = a.machine_id
-		LEFT JOIN users ou ON ou.id = m.owner_user_id
-		WHERE m.retired_at IS NULL
-		  AND (
-		    $1::boolean
-		    OR m.owner_user_id = $2
-		    OR EXISTS (
-		      SELECT 1
-		      FROM sessions s
-		      JOIN thread_participants tp ON tp.session_id = s.id
-		      JOIN threads t ON t.id = tp.thread_id
-		      WHERE s.agent_id = a.id
-		        AND (s.ended_at IS NULL OR EXISTS (SELECT 1 FROM handoffs h WHERE h.session_id = s.id AND h.state IN ('hibernated', 'launch')))
-		        AND t.state = 'open'
-		        AND (
-		          t.owner_user_id = $2
-		          OR EXISTS (
-		            SELECT 1
-		            FROM team_members tm
-		            JOIN teams team ON team.id = tm.team_id
-		            LEFT JOIN memberships mb ON mb.organization_id = team.organization_id AND mb.user_id = tm.user_id
-		            WHERE tm.team_id = t.team_id
-		              AND tm.user_id = $2
-		              AND COALESCE(mb.role, 'member') <> 'guest'
-		          )
-		        )
-		    )
-		  )
-		ORDER BY handle ASC
-	`, platformAdmin, userID)
+	query, args := pulseAgentsQuery(), []any{platformAdmin, userID}
+	if threadID > 0 {
+		query += pulseAgentsOfThreadClause
+		args = append(args, threadID)
+	}
+	rows, err := q.Query(ctx, query+pulseAgentsOrder, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list pulse agents: %w", err)
 	}
@@ -153,13 +123,19 @@ func (r *SessionRepo) ListPulseEndedSessionPairs(ctx context.Context, agentIDs [
 }
 
 // ListPulseOpenSessions returns open sessions with deliverer, metric, and
-// spawn-action fields visible to the actor for the given agentIDs.
-func (r *SessionRepo) ListPulseOpenSessions(ctx context.Context, agentIDs []int64, platformAdmin bool, userID int64) ([]sessionports.PulseOpenSessionRow, error) {
+// spawn-action fields visible to the actor for the given agentIDs. A positive
+// threadID keeps the sessions of that thread's participants.
+func (r *SessionRepo) ListPulseOpenSessions(ctx context.Context, agentIDs []int64, platformAdmin bool, userID, threadID int64) ([]sessionports.PulseOpenSessionRow, error) {
 	if len(agentIDs) == 0 {
 		return nil, nil
 	}
 	q := QuerierFromContext(ctx, r.pool)
-	rows, err := q.Query(ctx, pulseOpenSessionsQuery(), agentIDs, platformAdmin, userID)
+	query, args := pulseOpenSessionsQuery(), []any{agentIDs, platformAdmin, userID}
+	if threadID > 0 {
+		query += pulseSessionsOfThreadClause
+		args = append(args, threadID)
+	}
+	rows, err := q.Query(ctx, query+pulseOpenSessionsOrder, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list pulse open sessions: %w", err)
 	}
@@ -312,9 +288,12 @@ func pulseOpenSessionsQuery() string {
 		        )
 		    )
 		  )
-		ORDER BY s.agent_id ASC, s.id ASC
 	`
 }
+
+const pulseOpenSessionsOrder = `
+		ORDER BY s.agent_id ASC, s.id ASC
+	`
 
 func pulseSessionAncestorsQuery() string {
 	return `
@@ -372,3 +351,62 @@ func pulseSessionAncestorsQuery() string {
 		ORDER BY s.id ASC
 	`
 }
+
+// pulseAgentsQuery builds the query text of ListPulseAgents, without its order.
+func pulseAgentsQuery() string {
+	return `
+		SELECT a.id, m.id, COALESCE(m.owner_user_id, 0),
+		       COALESCE(NULLIF(ou.display_name, ''), ou.login, ''),
+		       a.name, m.name, m.kind, a.agent_type,
+		       COALESCE(NULLIF(a.repo, ''), 'aucun'), a.created_at, a.last_seen_at,
+		       CASE WHEN a.agent_type = 'human' THEN a.name || '@odea' ELSE a.name || '@' || m.name END AS handle
+		FROM agents a
+		JOIN machines m ON m.id = a.machine_id
+		LEFT JOIN users ou ON ou.id = m.owner_user_id
+		WHERE m.retired_at IS NULL
+		  AND (
+		    $1::boolean
+		    OR m.owner_user_id = $2
+		    OR EXISTS (
+		      SELECT 1
+		      FROM sessions s
+		      JOIN thread_participants tp ON tp.session_id = s.id
+		      JOIN threads t ON t.id = tp.thread_id
+		      WHERE s.agent_id = a.id
+		        AND (s.ended_at IS NULL OR EXISTS (SELECT 1 FROM handoffs h WHERE h.session_id = s.id AND h.state IN ('hibernated', 'launch')))
+		        AND t.state = 'open'
+		        AND (
+		          t.owner_user_id = $2
+		          OR EXISTS (
+		            SELECT 1
+		            FROM team_members tm
+		            JOIN teams team ON team.id = tm.team_id
+		            LEFT JOIN memberships mb ON mb.organization_id = team.organization_id AND mb.user_id = tm.user_id
+		            WHERE tm.team_id = t.team_id
+		              AND tm.user_id = $2
+		              AND COALESCE(mb.role, 'member') <> 'guest'
+		          )
+		        )
+		    )
+		  )
+`
+}
+
+const (
+	pulseAgentsOrder = `
+		ORDER BY handle ASC
+	`
+	pulseAgentsOfThreadClause = `
+		  AND a.id IN (SELECT agent_id FROM thread_participants WHERE thread_id = $3)
+	`
+	// The sessions of the thread: the participating ones, and every session of an
+	// agent that participates without naming one.
+	pulseSessionsOfThreadClause = `
+		  AND EXISTS (
+		      SELECT 1 FROM thread_participants p
+		      WHERE p.thread_id = $4
+		        AND p.agent_id = s.agent_id
+		        AND (p.session_id IS NULL OR p.session_id = s.id)
+		  )
+	`
+)

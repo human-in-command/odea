@@ -65,6 +65,7 @@ import { tp } from '../i18n/i18n-pure.js';
  * @property {string|null} authenticatorAttachment
  *
  * @typedef {object} PasskeyFactor
+ * @property {number} [id] the factor's id (the routes of a passkey)
  * @property {string} kind
  * @property {string} created_at
  * @property {string|null} [last_used_at]

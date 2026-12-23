@@ -347,3 +347,20 @@ func TestRestartWithItsSecretTakesItsLaunch(t *testing.T) {
 		}
 	}
 }
+
+// The reply to the first declaration was lost and its session then closed: the
+// same conversation declares again with the same secret, and takes its launch.
+func TestDeclarationAfterALostReplyTakesItsLaunch(t *testing.T) {
+	t.Parallel()
+	for name, byAction := range map[string]bool{"by action": true, "by key": false} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			e := newProofEnv(t, proofHashA, apiv3.SessionEndHibernated)
+			res := e.declareSession(proofKey, actionRef(byAction), proofHashA, "")
+			if res.Outcome != "resumed" || res.SecretOutcome != apiv3.SessionSecretAdopted || len(res.Ignored) != 0 {
+				t.Fatalf("declaration = %s/%s, ignored %v", res.Outcome, res.SecretOutcome, res.Ignored)
+			}
+			e.wantTaken(res.Session.ID)
+		})
+	}
+}

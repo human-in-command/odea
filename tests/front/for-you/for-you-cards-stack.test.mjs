@@ -23,55 +23,55 @@ function cas(nom, f) {
 
 cas('a short first line followed by a body becomes the title', () => {
   const t = P.questionTitle('Terminer les sessions ?\n\n**Le problème** : quatre mécanismes.');
-  assert.equal(t.titre, 'Terminer les sessions ?');
-  assert.equal(t.corps, '**Le problème** : quatre mécanismes.');
+  assert.equal(t.title, 'Terminer les sessions ?');
+  assert.equal(t.body, '**Le problème** : quatre mécanismes.');
 });
 
 cas('a single-line question: title only, empty body', () => {
-  assert.deepEqual(P.questionTitle('  Comment j’enrôle le P52 ?  '), { titre: 'Comment j’enrôle le P52 ?', corps: '' });
+  assert.deepEqual(P.questionTitle('  Comment j’enrôle le P52 ?  '), { title: 'Comment j’enrôle le P52 ?', body: '' });
 });
 
 cas('the title is read as plain text (Markdown heading, bold)', () => {
-  assert.equal(P.questionTitle('## **Partage** : que vois-tu ?\nla suite').titre, 'Partage : que vois-tu ?');
+  assert.equal(P.questionTitle('## **Partage** : que vois-tu ?\nla suite').title, 'Partage : que vois-tu ?');
 });
 
 cas('a first line that is too long stays in the body', () => {
   const long = 'x'.repeat(P.TITLE_MAX + 1);
-  assert.deepEqual(P.questionTitle(`${long}\nsuite`), { titre: null, corps: `${long}\nsuite` });
+  assert.deepEqual(P.questionTitle(`${long}\nsuite`), { title: null, body: `${long}\nsuite` });
 });
 
 cas('a structural line does not make a title', () => {
   for (const s of ['- un\n- deux', '| a | b |\n|---|---|', '```\ncode\n```', '> citation\nsuite', '1. un\n2. deux']) {
-    assert.equal(P.questionTitle(s).titre, null, s);
+    assert.equal(P.questionTitle(s).title, null, s);
   }
 });
 
 cas('empty or missing content', () => {
-  assert.deepEqual(P.questionTitle(null), { titre: null, corps: '' });
+  assert.deepEqual(P.questionTitle(null), { title: null, body: '' });
 });
 
 // -- options -------------------------------------------------------------------
 
 cas('"choice — impact" splits on the em dash', () => {
   assert.deepEqual(P.splitOption('Oui, tout le plan — Sessions d’abord ; filet de 30 j'),
-    { titre: 'Oui, tout le plan', detail: 'Sessions d’abord ; filet de 30 j' });
+    { title: 'Oui, tout le plan', detail: 'Sessions d’abord ; filet de 30 j' });
 });
 
 cas('the en dash also splits; only the first split counts', () => {
-  assert.deepEqual(P.splitOption('Garder – b — c'), { titre: 'Garder', detail: 'b — c' });
+  assert.deepEqual(P.splitOption('Garder – b — c'), { title: 'Garder', detail: 'b — c' });
 });
 
 cas('a choice that is only a marker: the impact becomes the label', () => {
   assert.deepEqual(P.splitOption('A — figer = un état : lecture seule'),
-    { titre: 'figer = un état : lecture seule', detail: null });
-  assert.deepEqual(P.splitOption('2) — garder'), { titre: 'garder', detail: null });
-  assert.deepEqual(P.splitOption('Oui — tout'), { titre: 'Oui', detail: 'tout' });
+    { title: 'figer = un état : lecture seule', detail: null });
+  assert.deepEqual(P.splitOption('2) — garder'), { title: 'garder', detail: null });
+  assert.deepEqual(P.splitOption('Oui — tout'), { title: 'Oui', detail: 'tout' });
 });
 
 cas('without a dash surrounded by spaces, the text alone', () => {
-  assert.deepEqual(P.splitOption('Rien ne s’affiche'), { titre: 'Rien ne s’affiche', detail: null });
-  assert.deepEqual(P.splitOption('Wi-Fi—stable'), { titre: 'Wi-Fi—stable', detail: null });
-  assert.deepEqual(P.splitOption('Choix — '), { titre: 'Choix —', detail: null });
+  assert.deepEqual(P.splitOption('Rien ne s’affiche'), { title: 'Rien ne s’affiche', detail: null });
+  assert.deepEqual(P.splitOption('Wi-Fi—stable'), { title: 'Wi-Fi—stable', detail: null });
+  assert.deepEqual(P.splitOption('Choix — '), { title: 'Choix —', detail: null });
 });
 
 // -- the stack ---------------------------------------------------------------
@@ -84,13 +84,13 @@ const q = (id, ageMin) => ({ request_id: id,
 
 cas('oldest first, "later" at the end in gesture order', () => {
   const o = P.stackOrder([q(1, 5), q(2, 60), q(3, 30), q(4, 90)], [4, 2]);
-  assert.deepEqual(o.aTrancher.map((x) => x.request_id), [3, 1]);
-  assert.deepEqual(o.tard.map((x) => x.request_id), [4, 2]);
+  assert.deepEqual(o.toDecide.map((x) => x.request_id), [3, 1]);
+  assert.deepEqual(o.later.map((x) => x.request_id), [4, 2]);
 });
 
 cas('on equal age, smallest id first; missing timestamp goes first', () => {
   const o = P.stackOrder([q(7, 10), q(5, 10), { request_id: 9 }], []);
-  assert.deepEqual(o.aTrancher.map((x) => x.request_id), [9, 5, 7]);
+  assert.deepEqual(o.toDecide.map((x) => x.request_id), [9, 5, 7]);
 });
 
 cas('the top card stays as long as it remains to be decided', () => {
@@ -160,8 +160,8 @@ cas('initials', () => {
 });
 
 cas('the rest, as counts', () => {
-  assert.equal(P.remainderSummary({ documents: 1, fils: 16 }), '1 document modifié · 16 fils');
-  assert.equal(P.remainderSummary({ acces: 2, demandes: 1, sessions: 1, fils: 1 }),
+  assert.equal(P.remainderSummary({ documents: 1, threads: 16 }), '1 document modifié · 16 fils');
+  assert.equal(P.remainderSummary({ access: 2, requests: 1, sessions: 1, threads: 1 }),
     '2 alertes d’accès · 1 demande · 1 session à voir · 1 fil');
   assert.equal(P.remainderSummary({}), '');
 });
@@ -169,7 +169,7 @@ cas('the rest, as counts', () => {
 cas('a card back from a reminder goes to the front', () => {
   const q = (id, remindBack) => ({ request_id: id, created_at: `2026-01-0${id}T00:00:00Z`, remind_back: remindBack });
   const o = P.stackOrder([q(1), q(2), q(3, true)], []);
-  assert.deepEqual(o.aTrancher.map((x) => x.request_id), [3, 1, 2]);
+  assert.deepEqual(o.toDecide.map((x) => x.request_id), [3, 1, 2]);
 });
 
 console.log(`${n - echecs}/${n} cas passent`);

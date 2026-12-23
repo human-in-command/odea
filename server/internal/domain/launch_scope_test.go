@@ -1,6 +1,8 @@
 package domain
 
 import (
+	"os"
+	"strings"
 	"testing"
 
 	"odea/shared/apiv3"
@@ -63,5 +65,27 @@ func checkScope(t *testing.T, name string, ref *Refusal, want apiv3.RefusalCode)
 	}
 	if ref == nil || ref.Code != want || ref.Status != statusForbidden || ref.WhatToDo == "" {
 		t.Errorf("%s: %+v, want 403 %s saying what to do", name, ref, want)
+	}
+}
+
+// The refusal sends its reader to a setting of the interface: it names it with the
+// English labels the screen shows.
+func TestLaunchElsewhereRefusalNamesTheSettingAsTheScreenDoes(t *testing.T) {
+	raw, err := os.ReadFile("../../../web/js/i18n/i18n-machines-pure.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	whatToDo := launchElsewhereRefusal().WhatToDo
+	for _, key := range []string{"machines.tab_rights_folders", "machines.rights", "machines.right_launch"} {
+		// The English catalog comes after the French one: the last entry is the English label.
+		marker := "'" + key + "': '"
+		at := strings.LastIndex(string(raw), marker)
+		if at < 0 {
+			t.Fatalf("%s: not in the catalog", key)
+		}
+		label, _, _ := strings.Cut(string(raw)[at+len(marker):], "'")
+		if !strings.Contains(whatToDo, `"`+label+`"`) {
+			t.Errorf("%s: the refusal does not name %q: %s", key, label, whatToDo)
+		}
 	}
 }

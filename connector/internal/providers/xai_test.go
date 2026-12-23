@@ -300,15 +300,17 @@ func TestXAIAuthIdentifierEdgeCases(t *testing.T) {
 type fakePlan struct {
 	why string
 	q   *contract.Quotas
+	env []string
 }
 
 func (f fakePlan) Providers() []string                       { return []string{"xai"} }
 func (f fakePlan) PlanQuotasCondition() string               { return f.why }
+func (f fakePlan) PlanQuotasEnv() []string                   { return f.env }
 func (f fakePlan) ReadPlanQuotas() (*contract.Quotas, error) { return f.q, nil }
 
 func TestXAIReadsThePlanThroughTheTool(t *testing.T) {
 	x := &XAI{}
-	acc := contract.LocalAccount{}
+	acc := contract.LocalAccount{Conf: contract.AccountConf{IdentityKey: xaiKeyDigest("synthetic-key")}}
 	if x.ReadQuotasCondition(acc) == "" || x.ReadQuotasConditionCode(acc) != apiv3.QuotaReadReadFailed {
 		t.Fatal("without a plan reader the quota must be unknown with a reason")
 	}
@@ -322,11 +324,62 @@ func TestXAIReadsThePlanThroughTheTool(t *testing.T) {
 	}
 
 	want := &contract.Quotas{Plan: "Free"}
-	x.Plan = fakePlan{q: want}
+	x.Plan = fakePlan{q: want, env: []string{"XAI_API_KEY=synthetic-key"}}
 	if x.ReadQuotasCondition(acc) != "" || x.ReadQuotasConditionCode(acc) != "" {
 		t.Fatal("a ready plan reader must not report a condition")
 	}
 	if q, err := x.ReadQuotas(acc); err != nil || q != want {
 		t.Fatalf("quotas = %+v, %v", q, err)
+	}
+}
+
+func TestXAIPlanGoesOnlyToTheAccountGrokSignsInWith(t *testing.T) {
+	const (
+		login      = `{"access_token":"tok","user_id":"u1"}`
+		loginID    = "xai:account:u1"
+		otherLogin = `{"access_token":"tok","user_id":"u2"}`
+		key        = "synthetic-key"
+	)
+	keyID := xaiKeyDigest(key)
+	for name, tc := range map[string]struct {
+		auth    string // "" : no auth.json
+		env     []string
+		account string
+		read    bool
+	}{
+		"a single login":                      {login, nil, loginID, true},
+		"another login than the account":      {otherLogin, nil, loginID, false},
+		"a key file account beside a login":   {login, nil, keyID, false},
+		"the login wins over the environment": {login, []string{"XAI_API_KEY=" + key}, keyID, false},
+		"an environment key alone":            {"", []string{"XAI_API_KEY=" + key}, keyID, true},
+		"the Grok Build variable alone":       {"", []string{"GROK_CODE_XAI_API_KEY=" + key}, keyID, true},
+		"an empty login file and a key":       {"{}", []string{"XAI_API_KEY=" + key}, keyID, true},
+		"an unreadable login":                 {"not json", []string{"XAI_API_KEY=" + key}, keyID, false},
+		"a login without a stable identifier": {`{"access_token":"opaque"}`, nil, loginID, false},
+		"nothing to sign in with":             {"", nil, loginID, false},
+	} {
+		home := t.TempDir()
+		if tc.auth != "" {
+			if err := os.WriteFile(filepath.Join(home, "auth.json"), []byte(tc.auth), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		want := &contract.Quotas{Plan: "Free"}
+		x := &XAI{Plan: fakePlan{q: want, env: append([]string{"GROK_HOME=" + home}, tc.env...)}}
+		acc := contract.LocalAccount{Conf: contract.AccountConf{IdentityKey: tc.account}}
+		q, err := x.ReadQuotas(acc)
+		if tc.read {
+			if err != nil || q != want {
+				t.Errorf("%s: quotas = %+v, %v, want the period", name, q, err)
+			}
+			continue
+		}
+		why := x.ReadQuotasCondition(acc)
+		if err == nil || q != nil || why == "" {
+			t.Errorf("%s: quotas = %+v, %v, want none with a reason", name, q, err)
+		}
+		if strings.Contains(why, "xai:") {
+			t.Errorf("%s: the reason quotes an identifier: %s", name, why)
+		}
 	}
 }

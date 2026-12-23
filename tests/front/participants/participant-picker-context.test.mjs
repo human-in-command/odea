@@ -38,20 +38,20 @@ const NO_CANDIDATES = async () => ({ sessions: [], agents: [], equipe: [] });
 
 test('"+ Ajouter" on an open thread: the window opens with its model picker', () => {
   const win = participantsWindow({
-    mode: 'ajout', tid: 7, sujet: 'Sujet', dansFil: 'ce fil', equipe: false,
-    participantsFil: [], porteInitiale: 'lancer',
-    candidats: NO_CANDIDATES, lancement: NO_DATA, lancer: NO_DATA,
-    surLance: NO_DATA, apresLancers: NO_DATA,
+    mode: 'ajout', tid: 7, subject: 'Sujet', inThread: 'ce fil', team: false,
+    threadParticipants: [], initialDoor: 'lancer',
+    candidats: NO_CANDIDATES, readOffers: NO_DATA, launch: NO_DATA,
+    onLaunched: NO_DATA, afterLaunches: NO_DATA,
   });
-  assert.doesNotThrow(() => win.ouvrir());
+  assert.doesNotThrow(() => win.open());
 });
 
 test('"Nouveau fil": the window opens with its model picker', () => {
   const win = participantsWindow({
-    sujet: '', dansFil: '', equipe: false,
-    participantsFil: [], porteInitiale: 'lancer',
-    candidats: NO_CANDIDATES, lancement: NO_DATA, lancer: NO_DATA,
-    surLance: NO_DATA, apresLancers: NO_DATA,
+    subject: '', inThread: '', team: false,
+    threadParticipants: [], initialDoor: 'lancer',
+    candidats: NO_CANDIDATES, readOffers: NO_DATA, launch: NO_DATA,
+    onLaunched: NO_DATA, afterLaunches: NO_DATA,
   });
-  assert.doesNotThrow(() => win.ouvrir());
+  assert.doesNotThrow(() => win.open());
 });

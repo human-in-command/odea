@@ -67,25 +67,30 @@ const DEPTH = 16;   // handoff chain: guard against a cycle
 
 // -- color ---------------------------------------------------------------
 
+/** @param {number} c @returns {number} */
 const lin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+/** @param {number} c @returns {number} */
 const gam = (c) => (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055);
 
+/** @param {string} hex @returns {number[]} */
 function rgb(hex) {
   const v = parseInt(hex.slice(1), 16);
   return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
 }
 
+/** @param {string} hex @returns {number} */
 function luminance(hex) {
   const [r, g, b] = rgb(hex).map((x) => lin(x / 255));
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-/** WCAG contrast of two `#rrggbb` colors. */
+/** WCAG contrast of two `#rrggbb` colors. @param {string} a @param {string} b @returns {number} */
 export function contrast(a, b) {
   const x = luminance(a); const y = luminance(b);
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 }
 
+/** @param {string} hex @returns {number[]} */
 export function oklab(hex) {
   const [r, g, b] = rgb(hex).map((x) => lin(x / 255));
   const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
@@ -96,6 +101,7 @@ export function oklab(hex) {
     0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s];
 }
 
+/** @param {number} L @param {number} a @param {number} b @returns {number[]} */
 function toLinear(L, a, b) {
   const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
   const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
@@ -105,9 +111,11 @@ function toLinear(L, a, b) {
     -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s];
 }
 
+/** @param {number[]} v @returns {boolean} */
 const inGamut = (v) => v.every((x) => x >= -1e-4 && x <= 1 + 1e-4);
 
 /** `#rrggbb` from (L, chroma, hue); chroma decreases until it fits in sRGB. */
+/** @param {number} L @param {number} C @param {number} h @returns {string} */
 function hexDe(L, C, h) {
   let c = C;
   let v = toLinear(L, c * Math.cos(h), c * Math.sin(h));
@@ -120,22 +128,26 @@ function hexDe(L, C, h) {
 }
 
 /** The hue (OKLab angle, degrees) of a color. */
+/** @param {string} hex @returns {number} */
 export function tintOk(hex) {
   const [, a, b] = oklab(hex);
   return ((Math.atan2(b, a) * 180) / Math.PI + 360) % 360;
 }
 
 /** Perceptual gap (OKLab distance) between two colors. */
+/** @param {string} x @param {string} y @returns {number} */
 export function gap(x, y) {
   const p = oklab(x); const q = oklab(y);
   return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
 }
 
+/** @param {string} hex @param {string[]} backgrounds @param {number} [min] @returns {boolean} */
 const holds = (hex, backgrounds, min = CONTRAST_MIN) => backgrounds.every((f) => contrast(hex, f) >= min);
 /** Light backgrounds: contrast grows as the color darkens. */
+/** @param {string[]} backgrounds @returns {boolean} */
 const lightBackgrounds = (backgrounds) => backgrounds.every((f) => luminance(f) > 0.4);
 
-/** The color of the palette slot (modulo, like the Network view). */
+/** The color of the palette slot (modulo, like the Network view). @param {number} slot @param {string[]} [palette] @returns {string} */
 export function slotBase(slot, palette = SLOT_COLORS) {
   const list = Array.isArray(palette) && palette.length ? palette : SLOT_COLORS;
   const n = list.length;
@@ -145,6 +157,7 @@ export function slotBase(slot, palette = SLOT_COLORS) {
 /**
  * The free color of a repository as lowercase `#rrggbb`, or null if the value is not one.
  */
+/** @param {unknown} hex @returns {string|null} */
 export function freeColor(hex) {
   return typeof hex === 'string' && /^#[0-9a-f]{6}$/i.test(hex) ? hex.toLowerCase() : null;
 }
@@ -157,10 +170,10 @@ export function freeColor(hex) {
 /**
  * @param {{slot?: number|null, hex?: string|null}} [choice]
  * @param {string[]} [palette]
- * @returns {string|number|null}
+ * @returns {string|null}
  */
 export function repoBase({ slot, hex } = {}, palette = SLOT_COLORS) {
-  return freeColor(hex) || (Number.isInteger(slot) ? slotBase(slot, palette) : null);
+  return freeColor(hex) || (typeof slot === 'number' && Number.isInteger(slot) ? slotBase(slot, palette) : null);
 }
 
 /**
@@ -168,8 +181,9 @@ export function repoBase({ slot, hex } = {}, palette = SLOT_COLORS) {
  * on a dark background, from the smallest lightness that holds it to L_MAX; on a light one,
  * from L_FLOOR to the largest.
  */
+/** @param {number} C @param {number} h @param {string[]} backgrounds @param {number} margin @returns {[number, number]} */
 function range(C, h, backgrounds, margin) {
-  const ok = (L) => backgrounds.every((f) => contrast(hexDe(L, C, h), f) >= margin);
+  const ok = (/** @type {number} */ L) => backgrounds.every((f) => contrast(hexDe(L, C, h), f) >= margin);
   if (!lightBackgrounds(backgrounds)) {
     // minimal lightness that holds the margin on the worst background
     let lo = 0.3; let hi = L_MAX;
@@ -189,6 +203,16 @@ function range(C, h, backgrounds, margin) {
  * dark background, darkened to the minimum on a light one (lightened up to the floor if the
  * human chose it almost black). Returns `{couleur, L, C, h, lMin, lMax}`.
  */
+/**
+ * @typedef {object} Adjusted
+ * @property {string} couleur
+ * @property {number} L
+ * @property {number} C
+ * @property {number} h
+ * @property {number} lMin
+ * @property {number} lMax
+ */
+/** @param {string} base @param {string[]} backgrounds @param {number} min @param {number} margin @returns {Adjusted} */
 function adjust(base, backgrounds, min, margin) {
   const [L0, a, b] = oklab(base);
   const C = Math.hypot(a, b);
@@ -201,6 +225,7 @@ function adjust(base, backgrounds, min, margin) {
   return { couleur: hexDe(L, C, h), L, C, h, lMin, lMax };
 }
 
+/** @type {Map<string, string>} */
 const memoScene = new Map();
 
 /**
@@ -208,6 +233,7 @@ const memoScene = new Map();
  * correction as in threads, at 5:1 like the `--scene-depot-<slot>` tokens (whose light
  * variant is darkened likewise).
  */
+/** @param {unknown} hex @param {boolean} [light] @returns {string|null} */
 export function sceneTint(hex, light = false) {
   const base = freeColor(hex);
   if (!base) return null;
@@ -216,9 +242,20 @@ export function sceneTint(hex, light = false) {
     memoScene.set(key, adjust(base, light ? LIGHT_SCENE_BACKGROUNDS : DARK_SCENE_BACKGROUNDS,
       SCENE_CONTRAST, SCENE_MARGIN).couleur);
   }
-  return memoScene.get(key);
+  return memoScene.get(key) ?? null;
 }
 
+/**
+ * The shades taken so far on one base and one set of backgrounds.
+ * @typedef {object} ShadeState
+ * @property {string[]} couleurs
+ * @property {number} C
+ * @property {number} h
+ * @property {number[]} grille
+ * @property {number[]} loin
+ * @property {string[]} hex
+ */
+/** @type {Map<string, ShadeState>} */
 const shadeMemo = new Map();
 
 /**
@@ -227,8 +264,10 @@ const shadeMemo = new Map();
  * the closest one already taken): a repository counts thousands of sessions on the Sessions
  * screen, and recomputing these distances at each addition froze the page for seconds.
  */
+/** @param {string} base @param {number} n @param {string[]} backgrounds @returns {string[]} */
 function shadeSequence(base, n, backgrounds) {
   const key = `${base}|${backgrounds.join(',')}`;
+  /** @type {ShadeState|undefined} */
   let next = shadeMemo.get(key);
   if (!next) {
     const { couleur: color, L, C, h, lMin, lMax } = adjust(base, backgrounds, CONTRAST_MIN, MARGIN);
@@ -252,6 +291,7 @@ function shadeSequence(base, n, backgrounds) {
   return next.couleurs;
 }
 
+/** @param {ShadeState} next @param {string} color @param {number} L */
 function take(next, color, L) {
   next.couleurs.push(color);
   const { grille: grid, loin: far } = next;
@@ -264,21 +304,24 @@ function take(next, color, L) {
  * one by one, the lightness farthest from those already taken in the range holding the
  * contrast. Same hue, same chroma (reduced if the gamut requires). Deterministic.
  */
+/** @param {string} base @param {number} n @param {string[]} [backgrounds] @returns {string[]} */
 export function shades(base, n, backgrounds = BACKGROUNDS) {
   return shadeSequence(base, n, backgrounds).slice(0, n);
 }
 
 // -- the register of a thread ----------------------------------------------------
 
+/** @param {string|null|undefined} repo @returns {boolean} */
 const hasRepo = (repo) => !!repo && repo !== NO_REPO;
 
 /** `#rrggbb` of an HSL color (degrees, percentages). */
+/** @param {number} H @param {number} S @param {number} L @returns {string} */
 function hslHex(H, S, L) {
   const s = S / 100; const l = L / 100;
-  const k = (n) => (n + H / 30) % 12;
+  const k = (/** @type {number} */ n) => (n + H / 30) % 12;
   const a = s * Math.min(l, 1 - l);
-  const f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
-  return `#${[0, 8, 4].map((n) => Math.round(f(n) * 255).toString(16).padStart(2, '0')).join('')}`;
+  const f = (/** @type {number} */ n) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+  return `#${[0, 8, 4].map((/** @type {number} */ n) => Math.round(f(n) * 255).toString(16).padStart(2, '0')).join('')}`;
 }
 
 /**
@@ -304,15 +347,29 @@ export function sessionFold(i, backgrounds = BACKGROUNDS, palette = null) {
  * @param {string[] | (() => string[] | null) | null} [slotPalette]
  */
 export function createTints(fallbackFold, backgrounds = BACKGROUNDS, slotPalette = null) {
-  let slots = new Map(); let colors = new Map(); let readingsTaken = new Map();
-  let delivered = new Map(); let byRepo = new Map(); let nFold = 0;
+  /** @type {Map<string, number>} */
+  let slots = new Map();
+  /** @type {Map<string, string>} */
+  let colors = new Map();
+  /** @type {Map<string, {de?: string, repo?: string}>} */
+  let readingsTaken = new Map();
+  /** @type {Map<string, string>} */
+  let delivered = new Map();
+  /** @type {Map<string, number>} */
+  let byRepo = new Map();
+  let nFold = 0;
+  /** @type {string|null} */
   let lastPaletteKey = null;
 
+  /** @returns {string[]|null} */
   function resolvePalette() {
     const raw = typeof slotPalette === 'function' ? slotPalette() : slotPalette;
     return Array.isArray(raw) && raw.length ? raw : null;
   }
 
+  /**
+   * @param {{slots?: Record<string, number>, colors?: Record<string, string>, takeovers?: Record<string, {de?: string, repo?: string}>}|null|undefined} tints
+   */
   function putDown(tints) {
     const t = tints || {};
     slots = new Map(Object.entries(t.slots || {}));
@@ -322,6 +379,7 @@ export function createTints(fallbackFold, backgrounds = BACKGROUNDS, slotPalette
     lastPaletteKey = null;
   }
 
+  /** @param {string} code @param {string|null|undefined} repo @param {number} [depth] @returns {string} */
   function color(code, repo, depth = 0) {
     const pal = resolvePalette();
     const pKey = pal ? pal.join(',') : '';
@@ -329,13 +387,14 @@ export function createTints(fallbackFold, backgrounds = BACKGROUNDS, slotPalette
       delivered = new Map(); byRepo = new Map(); nFold = 0;
     }
     lastPaletteKey = pKey;
-    if (delivered.has(code)) return delivered.get(code);
+    const done = delivered.get(code);
+    if (done !== undefined) return done;
     const link = readingsTaken.get(code);
     let col;
-    const base = hasRepo(repo) ? repoBase({ slot: slots.get(repo), hex: colors.get(repo) }, pal || SLOT_COLORS) : null;
+    const base = repo && hasRepo(repo) ? repoBase({ slot: slots.get(repo), hex: colors.get(repo) }, pal || SLOT_COLORS) : null;
     if (link && link.de && link.de !== code && depth < DEPTH) {
       col = color(link.de, link.repo, depth + 1);
-    } else if (base) {
+    } else if (base && repo) {
       const taken = byRepo.get(repo) || 0;
       byRepo.set(repo, taken + 1);
       col = shadeSequence(base, taken + 1, backgrounds)[taken];

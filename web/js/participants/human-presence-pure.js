@@ -8,8 +8,8 @@
  * @typedef {object} HumanPresence
  * @property {string} [state]
  * @property {boolean} [online]
- * @property {number} [since_s]
- * @property {string} [last_seen_at]
+ * @property {number | null} [since_s]
+ * @property {string | null} [last_seen_at]
  */
 
 /**
@@ -46,9 +46,9 @@ const compactDuration = (s) => {
 };
 
 /** {etat, texte}: the sober presence line of a human teammate; null without presence data. */
-/** @param {HumanPresence|null|undefined} presence @returns {HumanPresenceLine|null} */
+/** @param {HumanPresence|string|null|undefined} presence @returns {HumanPresenceLine|null} */
 export function humanPresenceLine(presence) {
-  if (!presence || !presence.state) return null;
+  if (!presence || typeof presence === 'string' || !presence.state) return null;
   if (presence.state === 'online') return { etat: 'online', texte: tp('hp.online') };
   if (presence.state === 'recent') {
     return { etat: 'recent', texte: tp('hp.recent', { duree: compactDuration(presence.since_s) }) };
