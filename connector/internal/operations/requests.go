@@ -294,7 +294,8 @@ func (g *Operations) requested(a A, _ *string) (Output, error) {
 			body += " — "
 		}
 		body += rep.Body
-		lines = append(lines, "answer from "+Who(rep.AnsweredBy)+" "+HM(rep.AnsweredAt)+": "+OneLine(body, 400))
+		answerText := strings.Join(strings.FieldsFunc(body, pySpace), " ")
+		lines = append(lines, "answer from "+Who(rep.AnsweredBy)+" "+HM(rep.AnsweredAt)+": "+answerText)
 	}
 	if d.Removal != nil {
 		ret := d.Removal
