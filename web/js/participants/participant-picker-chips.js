@@ -70,7 +70,7 @@ function requestParts(/** @type {string} */ yesLabel) {
  * The approval given: records it, then launches again.
  * @param {PickerContext} ctx @param {Line} l @param {ReturnType<typeof requestParts>} parts
  */
-async function trustAndLaunch(ctx, l, { yes, no, state }) {
+async function approveAndLaunch(ctx, l, { yes, no, state }) {
   const { opts } = ctx;
   const a = l.approval;
   if (!a || !opts.launch) return;
@@ -105,11 +105,11 @@ async function trustAndLaunch(ctx, l, { yes, no, state }) {
 /** @param {PickerContext} ctx @param {Line} l */
 function approvalRequest(ctx, l) {
   const filePath = /** @type {HTMLElement} */ (h('div', { class: 'mono cp-dem-path' }));
-  const parts = requestParts(tp('cp.trust_launch'));
+  const parts = requestParts(tp('cp.approve_launch'));
   const { yes, no, state } = parts;
   const who = /** @type {HTMLElement} */ (h('div', { class: 'faint cp-dem-help' }));
-  const el = /** @type {HTMLElement} */ (h('div', { class: 'cp-request', role: 'group', 'aria-label': tp('cp.trust_ask') },
-    h('div', { class: 'cp-dem-q', text: tp('cp.trust_ask') }), filePath, who,
+  const el = /** @type {HTMLElement} */ (h('div', { class: 'cp-request', role: 'group', 'aria-label': tp('cp.approve_ask') },
+    h('div', { class: 'cp-dem-q', text: tp('cp.approve_ask') }), filePath, who,
     h('div', { class: 'ppl-add-act' }, no, yes), state));
   const update = () => {
     const a = l.approval;
@@ -126,7 +126,7 @@ function approvalRequest(ctx, l) {
     l.error = tp('cp.cancelled_untrusted');
     ctx.paintAll();
   });
-  yes.addEventListener('click', () => trustAndLaunch(ctx, l, parts));
+  yes.addEventListener('click', () => approveAndLaunch(ctx, l, parts));
   update();
   return el;
 }

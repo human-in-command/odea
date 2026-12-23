@@ -92,8 +92,8 @@ test('groups: under their root, declared first then by name, outside roots at th
 });
 
 test('409 depot_a_approuver recognized; any other refusal is not', () => {
-  const body = { error: 'repository_needs_approval', why: '…', what_to_do: '…', machine_id: 7, machine: 'poste-a',
-    tool: 'claude-code', repository: 'a', key: '/home/u/src/a', path: '/home/u/src/a' };
+  const body = { error: 'repository_needs_approval', why: '…', what_to_do: '…', details: { machine_id: 7, machine: 'poste-a',
+    tool: 'claude-code', repository: 'a', key: '/home/u/src/a', path: '/home/u/src/a' } };
   assert.deepEqual(P.approvalRequested({ status: 409, body }),
     { machine_id: 7, machine: 'poste-a', tool: 'claude-code', repository: 'a', key: '/home/u/src/a', path: '/home/u/src/a' });
   assert.equal(P.approvalRequested({ status: 403, body: { ...body, error: 'depot_non_approuve' } }), null);
