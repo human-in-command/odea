@@ -1,3 +1,4 @@
+// @ts-check
 /*
  * Odea — filter-bar-pure.js: the rules of the filter bar shared by the Usage, Documents and
  * Sessions screens (filter-bar.js draws it). Pure, tested by
