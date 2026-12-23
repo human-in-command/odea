@@ -369,16 +369,22 @@ test('serviceExposureSummary classifies measures and dangerous gaps', () => {
   assert.equal(safe.scope, 'lan');
 });
 
-test('publishedServices keeps only the own services still published', () => {
-  const own = { id: 1, own: true, state: 'published' };
-  const others = [
+test('servicesCard says a failed read, which is not the same as nothing published', () => {
+  assert.deepEqual(R.servicesCard(null), { unread: true, items: [] });
+});
+
+test('servicesCard shows no card when nothing is published', () => {
+  assert.equal(R.servicesCard([]), null);
+  assert.equal(R.servicesCard([
     { id: 2, own: true, state: 'draft' },
     { id: 3, own: true, state: 'withdrawn' },
     { id: 4, own: false, state: 'published' },
-  ];
-  assert.deepEqual(R.publishedServices([own, ...others]), [own]);
-  assert.deepEqual(R.publishedServices(others), []);
-  assert.deepEqual(R.publishedServices(null), []);
+  ]), null);
+});
+
+test('servicesCard shows the own published service', () => {
+  const own = { id: 1, own: true, state: 'published' };
+  assert.deepEqual(R.servicesCard([own, { id: 2, own: true, state: 'draft' }]), { unread: false, items: [own] });
 });
 
 test('activeMandate and revokedMandates classify active and historical repository mandates', () => {

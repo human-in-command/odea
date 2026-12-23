@@ -548,9 +548,18 @@ export function formatProjectAlertSummary(alert, tFn) {
   });
 }
 
-/** The services of the project the owner can still withdraw: their own, published. */
-export function publishedServices(items) {
-  return (Array.isArray(items) ? items : []).filter((s) => s.own !== false && s.state === 'published');
+/**
+ * What the services card of a project shows. `items` is null when they could not be read,
+ * which is not the same as none published: the card then says so. Null when there is no card.
+ * @param {Array<import('../../../tests/front/types/api.generated.js').ServiceItemJSON>|null|undefined} items
+ * @returns {{unread: boolean, items: Array<import('../../../tests/front/types/api.generated.js').OwnServiceJSON>}|null}
+ */
+export function servicesCard(items) {
+  if (items === null) return { unread: true, items: [] };
+  const published = (items || []).filter(
+    /** @returns {s is import('../../../tests/front/types/api.generated.js').OwnServiceJSON} */
+    (s) => s.own !== false && s.state === 'published');
+  return published.length ? { unread: false, items: published } : null;
 }
 
 /** Summarizes collector-measured exposure and audit status for a service card. */

@@ -89,7 +89,7 @@ export async function loadRepositories(opts) {
     [directory, machines, spacesRes] = await Promise.all([
       api('GET', '/api/v3/ui/projects', undefined, opts),
       api('GET', '/api/v3/machines', undefined, opts).catch(() => null),
-      api('GET', unfilteredPath('/api/v3/ui/spaces'), undefined, opts).catch(() => ({ items: [] })),
+      api('GET', unfilteredPath('/api/v3/ui/spaces'), undefined, opts).catch(() => null),
     ]);
   } catch (e) {
     clear(root);
@@ -142,7 +142,7 @@ async function refreshDetail(repoId, opts) {
         .catch(() => ({ items: [] })),
     ]);
     detail = repoData;
-    repoServices = (servicesData && servicesData.items) || [];
+    repoServices = servicesData ? servicesData.items || [] : null;
   } catch (e) {
     detail = null;
     repoServices = [];

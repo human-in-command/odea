@@ -11,7 +11,7 @@ import { tp } from '../i18n/i18n-pure.js';
 import {
   activeMandate,
   revokedMandates,
-  publishedServices,
+  servicesCard,
   serviceExposureSummary,
 } from './repositories-pure.js';
 import { formatDateShort, pill } from './repositories-shared.js';
@@ -172,8 +172,15 @@ export function createRepositoriesGovernance(ctx) {
 
   // Shown only while a service is published: nobody stays exposed without a way to stop it.
   function renderServicesCard(repo) {
-    const items = publishedServices(ctx.getRepoServices());
-    if (items.length === 0) return null;
+    const card = servicesCard(ctx.getRepoServices());
+    if (!card) return null;
+    if (card.unread) {
+      return h('section', { class: 'rp-card rp-services-card' },
+        h('div', { class: 'rp-card-head' }, h('h3', { text: tp('repos.services_title') })),
+        h('p', { class: 'rp-muted', role: 'status', text: tp('repos.services_unread') }),
+      );
+    }
+    const { items } = card;
     const rows = h('ul', { class: 'rp-bullets rp-services-list' }, ...items.map((svc) => {
       const exp = serviceExposureSummary(svc);
       const expPill = !exp.measured
