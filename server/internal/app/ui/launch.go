@@ -3,7 +3,6 @@ package ui
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	"odea/server/internal/domain"
 	uiports "odea/server/internal/ports/ui"
@@ -18,12 +17,11 @@ type LaunchOfferEntry struct {
 	AccountLabel    string
 }
 
-// LaunchOffersSnapshot aggregates inventory choices, suspended providers, and
-// eligible installation offers for an operator.
+// LaunchOffersSnapshot aggregates inventory choices and eligible
+// installation offers for an operator.
 type LaunchOffersSnapshot struct {
-	Choices            []uiports.LaunchInventoryChoice
-	SuspendedProviders map[string]bool
-	Offers             []LaunchOfferEntry
+	Choices []uiports.LaunchInventoryChoice
+	Offers  []LaunchOfferEntry
 	// Machines: every active machine with its connector activity, so the
 	// handler can name a connected machine that offers no launch (#1039).
 	Machines []uiports.LaunchMachineRow
@@ -31,7 +29,7 @@ type LaunchOffersSnapshot struct {
 	HasThread bool
 }
 
-// GetLaunchOffersSnapshot loads launch choices, filters suspended providers,
+// GetLaunchOffersSnapshot loads launch choices, filters suspended accounts,
 // and shares subscription models across the operator's active installations.
 func (s *Service) GetLaunchOffersSnapshot(ctx context.Context, userID int64) (LaunchOffersSnapshot, error) {
 	choices, err := s.stores.Launch.ListLaunchInventoryChoices(ctx, userID)
@@ -40,10 +38,11 @@ func (s *Service) GetLaunchOffersSnapshot(ctx context.Context, userID int64) (La
 		choices = nil
 	}
 
-	suspended, err := s.stores.Launch.ListSuspendedProviders(ctx, userID)
+	accounts, err := s.stores.Launch.ListSuspensionMarks(ctx, userID)
 	if err != nil {
-		return LaunchOffersSnapshot{}, fmt.Errorf("list suspended providers: %w", err)
+		return LaunchOffersSnapshot{}, fmt.Errorf("list suspension marks: %w", err)
 	}
+	suspensions := domain.ReadSuspensions(accounts)
 
 	rows, err := s.stores.Launch.ListLaunchInstallations(ctx, userID)
 	if err != nil {
@@ -60,7 +59,7 @@ func (s *Service) GetLaunchOffersSnapshot(ctx context.Context, userID int64) (La
 		if len(inst.Accounts) > 0 {
 			active := make([]domain.InstallationAccount, 0, len(inst.Accounts))
 			for _, ia := range inst.Accounts {
-				if !suspended[strings.ToLower(strings.TrimSpace(ia.Provider))] {
+				if !suspensions.Account(ia.ToolAccountID) {
 					active = append(active, ia)
 				}
 			}
@@ -68,7 +67,7 @@ func (s *Service) GetLaunchOffersSnapshot(ctx context.Context, userID int64) (La
 				continue
 			}
 			inst.Accounts = active
-		} else if isProviderSuspended(suspended, rows[i].AccountProvider, inst.Tool) {
+		} else if suspensions.Installation(inst, accounts) {
 			continue
 		}
 		offers = append(offers, LaunchOfferEntry{
@@ -89,21 +88,9 @@ func (s *Service) GetLaunchOffersSnapshot(ctx context.Context, userID int64) (La
 	}
 
 	return LaunchOffersSnapshot{
-		Choices:            choices,
-		SuspendedProviders: suspended,
-		Offers:             offers,
-		Machines:           machines,
-		HasThread:          hasThread,
+		Choices:   choices,
+		Offers:    offers,
+		Machines:  machines,
+		HasThread: hasThread,
 	}, nil
-}
-
-func isProviderSuspended(suspended map[string]bool, accProvider, tool string) bool {
-	if len(suspended) == 0 {
-		return false
-	}
-	prov := accProvider
-	if prov == "" {
-		prov = domain.ToolProvider(tool)
-	}
-	return suspended[prov]
 }

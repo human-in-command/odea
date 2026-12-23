@@ -6,7 +6,7 @@ import (
 	"odea/server/internal/domain"
 )
 
-func TestPickMachineBoundToolAccount(t *testing.T) {
+func TestPossibleRefusalAccountsOfAMachine(t *testing.T) {
 	orphanID := int64(10)
 	primaryID := int64(20)
 	secondaryID := int64(30)
@@ -24,9 +24,9 @@ func TestPickMachineBoundToolAccount(t *testing.T) {
 			{ID: 1, Tool: "opencode", ToolAccountID: &secondaryID},
 			{ID: 2, Tool: "grok", ToolAccountID: &primaryID},
 		}
-		got, ok := pickMachineBoundToolAccount(insts, accounts, "xai", "grok")
-		if !ok || got.ID != primaryID {
-			t.Fatalf("got (%+v, %v), want account %d", got, ok, primaryID)
+		got := domain.PossibleRefusalAccounts("xai", "grok", insts, accounts)
+		if len(got) != 1 || got[0].ID != primaryID {
+			t.Fatalf("got %+v, want account %d alone", got, primaryID)
 		}
 	})
 
@@ -41,9 +41,9 @@ func TestPickMachineBoundToolAccount(t *testing.T) {
 				},
 			},
 		}
-		got, ok := pickMachineBoundToolAccount(insts, accounts, "xai", "opencode")
-		if !ok || got.ID != primaryID {
-			t.Fatalf("got (%+v, %v), want account %d", got, ok, primaryID)
+		got := domain.PossibleRefusalAccounts("xai", "opencode", insts, accounts)
+		if len(got) != 1 || got[0].ID != primaryID {
+			t.Fatalf("got %+v, want account %d alone", got, primaryID)
 		}
 	})
 
@@ -52,9 +52,9 @@ func TestPickMachineBoundToolAccount(t *testing.T) {
 			{ID: 1, Tool: "claude-code", ToolAccountID: &otherProvID},
 			{ID: 2, Tool: "grok", ToolAccountID: &primaryID},
 		}
-		got, ok := pickMachineBoundToolAccount(insts, accounts, "xai", "")
-		if !ok || got.ID != primaryID {
-			t.Fatalf("got (%+v, %v), want account %d", got, ok, primaryID)
+		got := domain.PossibleRefusalAccounts("xai", "", insts, accounts)
+		if len(got) != 1 || got[0].ID != primaryID {
+			t.Fatalf("got %+v, want account %d alone", got, primaryID)
 		}
 	})
 
@@ -62,7 +62,7 @@ func TestPickMachineBoundToolAccount(t *testing.T) {
 		insts := []domain.Installation{
 			{ID: 1, Tool: "claude-code", ToolAccountID: &otherProvID},
 		}
-		if got, ok := pickMachineBoundToolAccount(insts, accounts, "xai", "grok"); ok {
+		if got := domain.PossibleRefusalAccounts("xai", "grok", insts, accounts); len(got) != 0 {
 			t.Fatalf("expected no match, got %+v", got)
 		}
 	})

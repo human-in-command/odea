@@ -40,7 +40,7 @@ type LaunchMachineRow struct {
 // installations required to build launch offers.
 type UILaunchRepository interface {
 	ListLaunchInventoryChoices(ctx context.Context, userID int64) ([]LaunchInventoryChoice, error)
-	ListSuspendedProviders(ctx context.Context, userID int64) (map[string]bool, error)
+	ListSuspensionMarks(ctx context.Context, userID int64) ([]domain.ToolAccount, error)
 	ListLaunchInstallations(ctx context.Context, userID int64) ([]LaunchInstallationRow, error)
 	ListLaunchMachines(ctx context.Context, userID int64) ([]LaunchMachineRow, error)
 	// UserHasAnyThread: the user owns or participates in at least one thread,

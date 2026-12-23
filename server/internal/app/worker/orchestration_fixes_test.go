@@ -50,10 +50,16 @@ func TestBuildQuotaAccountPreservesScopedSaturation(t *testing.T) {
 		{ID: 10, MachineID: 1, Tool: "gemini"},
 		{ID: 11, MachineID: 1, Tool: "claude-code"},
 	}
-	inst, model := pickFailoverTarget(arb, domain.ShippedModels(), qaMap, quotasByProv, nil, installations, nil, 1, "zai", "zcode", domain.BasicRank, domain.UnavailableCauseExhausted, nil, now)
+	inst, model := pickFailoverTarget(arb, domain.ShippedModels(), quotasByProv, nil, targetsLeaving("zai", nil, installations, nil, now), "zcode", domain.BasicRank, domain.UnavailableCauseExhausted, now)
 	if inst == nil || inst.Tool != "claude-code" || model.ID == "" {
 		t.Fatalf("expected failover to pick unsaturated claude-code instead of saturated gemini scope, got (%v, %q)", inst, model.ID)
 	}
+}
+
+// targetsLeaving is what may take a session of unknown account that leaves provider.
+func targetsLeaving(provider string, accounts []domain.ToolAccount, machine []domain.Installation, failures []domain.ProviderLaunchOutcome, now time.Time) domain.CreditTargets {
+	source := domain.SessionCreditAccount{Provider: provider, Basis: domain.CreditBasisProvider}
+	return domain.NewCreditTargets(accounts, machine, source, nil, domain.NewCreditBoard(accounts, nil, failures, now), now)
 }
 
 type fakeKVEphemeral struct {
@@ -145,14 +151,18 @@ func TestPickFailoverTargetCrossPairJudgesAccount(t *testing.T) {
 	// ZDR-marked account is the target — judged on accounts, not tool names.
 	client := domain.ProjectMarks{ClientZDR: true}
 	usableInsts := domain.InstallationsForProject(insts, accounts, client)
-	inst, model := pickFailoverTarget(arb.ForProject(client, accounts), catalog, nil, windows, nil, usableInsts, accounts, 1, "zai", "zcode", domain.StandardRank, domain.UnavailableCauseExhausted, nil, now)
+	inst, model := pickFailoverTarget(arb.ForProject(client, accounts), catalog, windows, nil, targetsLeaving("zai", accounts, usableInsts, nil, now), "zcode", domain.StandardRank, domain.UnavailableCauseExhausted, now)
 	if inst == nil || inst.Tool != "opencode" || model.Account != "anthropic" {
 		t.Fatalf("cross-pair failover target = (%v, %+v), want the opencode/anthropic pair", inst, model)
 	}
 
 	// A failing provider is the installation's account provider: Anthropic
 	// failing takes opencode (native OpenRouter) out of play.
-	inst, _ = pickFailoverTarget(arb, catalog, nil, windows, nil, insts, accounts, 1, "zai", "zcode", domain.StandardRank, domain.UnavailableCauseExhausted, map[string]time.Time{"anthropic": now}, now)
+	var failures []domain.ProviderLaunchOutcome
+	for i := 1; i <= domain.LaunchFailureThreshold; i++ {
+		failures = append(failures, domain.ProviderLaunchOutcome{Provider: "anthropic", FinishedAt: now.Add(-time.Duration(i) * time.Minute)})
+	}
+	inst, _ = pickFailoverTarget(arb, catalog, windows, nil, targetsLeaving("zai", accounts, insts, failures, now), "zcode", domain.StandardRank, domain.UnavailableCauseExhausted, now)
 	if inst == nil || inst.Tool == "opencode" {
 		t.Fatalf("failover target with Anthropic failing = %v, want claude-code on OpenRouter", inst)
 	}
@@ -170,7 +180,7 @@ func TestZDRPickFailoverTarget(t *testing.T) {
 	pick := func(clientZDR bool) *domain.Installation {
 		p := domain.ProjectMarks{ClientZDR: clientZDR}
 		usable := domain.InstallationsForProject(insts, nil, p)
-		inst, _ := pickFailoverTarget(arb.ForProject(p, nil), customCatalog, nil, windows, nil, usable, nil, 10, "anthropic", "claude-code", domain.StandardRank, domain.UnavailableCauseExhausted, nil, now)
+		inst, _ := pickFailoverTarget(arb.ForProject(p, nil), customCatalog, windows, nil, targetsLeaving("anthropic", nil, usable, nil, now), "claude-code", domain.StandardRank, domain.UnavailableCauseExhausted, now)
 		return inst
 	}
 	if inst := pick(true); inst != nil {

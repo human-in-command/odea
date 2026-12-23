@@ -253,10 +253,17 @@ func (s *Service) upsertConnectorToolAccountInTx(txCtx context.Context, actor do
 	if txErr != nil {
 		return connectorToolAccountUpsert{}, txErr
 	}
+	sharedLifted := false
+	if !it.Deferred && norm.errMsg == "" && readsAShare(it.Quotas) {
+		if acc, sharedLifted, txErr = s.liftSharedRefusals(txCtx, actor, acc, now, now); txErr != nil {
+			return connectorToolAccountUpsert{}, txErr
+		}
+	}
 	savedQuotas, lifted, txErr := s.persistToolAccountQuotas(txCtx, actor, it, acc, norm.errMsg, now)
 	if txErr != nil {
 		return connectorToolAccountUpsert{}, txErr
 	}
+	lifted = lifted || sharedLifted
 	updatedCaps := domain.MergeToolAccountDeclaration(acc.Capabilities, domain.ToolAccountDeclaration{
 		Machine:       actor.MachineName,
 		Key:           norm.key,

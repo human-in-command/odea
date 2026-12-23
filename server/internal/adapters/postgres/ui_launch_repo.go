@@ -39,33 +39,34 @@ func (r *UIRepo) ListLaunchInventoryChoices(ctx context.Context, userID int64) (
 	return choices, nil
 }
 
-// ListSuspendedProviders returns the lower-cased provider keys that are
-// confirmed suspended for userID.
-func (r *UIRepo) ListSuspendedProviders(ctx context.Context, userID int64) (map[string]bool, error) {
+// ListSuspensionMarks returns the accounts of userID with the suspension the human
+// decided for each, and nothing else of them.
+func (r *UIRepo) ListSuspensionMarks(ctx context.Context, userID int64) ([]domain.ToolAccount, error) {
 	rows, err := r.q(ctx).Query(ctx, `
-		SELECT DISTINCT lower(ta.provider)
+		SELECT ta.id, ta.provider,
+		       COALESCE(tac.state = 'confirmed', FALSE), COALESCE(tac.state = 'excluded', FALSE)
 		FROM tool_accounts ta
-		JOIN tool_account_choices tac
-		  ON tac.tool_account_id = ta.id AND tac.kind = 'suspended' AND tac.state = 'confirmed'
+		LEFT JOIN tool_account_choices tac
+		       ON tac.tool_account_id = ta.id AND tac.kind = 'suspended'
 		WHERE ta.owner_user_id = $1
 	`, userID)
 	if err != nil {
-		return nil, fmt.Errorf("query suspended providers: %w", err)
+		return nil, fmt.Errorf("query suspension marks: %w", err)
 	}
 	defer rows.Close()
 
-	suspended := make(map[string]bool)
+	var accounts []domain.ToolAccount
 	for rows.Next() {
-		var prov string
-		if err := rows.Scan(&prov); err != nil {
-			return nil, fmt.Errorf("scan suspended provider: %w", err)
+		var acc domain.ToolAccount
+		if err := rows.Scan(&acc.ID, &acc.Provider, &acc.Suspended, &acc.Resumed); err != nil {
+			return nil, fmt.Errorf("scan suspension mark: %w", err)
 		}
-		suspended[prov] = true
+		accounts = append(accounts, acc)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate suspended providers: %w", err)
+		return nil, fmt.Errorf("iterate suspension marks: %w", err)
 	}
-	return suspended, nil
+	return accounts, nil
 }
 
 // UserHasAnyThread reports whether the user owns a thread or participates

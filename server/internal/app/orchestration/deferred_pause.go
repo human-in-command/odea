@@ -56,6 +56,7 @@ type pendingPause struct {
 	machineID int64
 	accountID int64
 	act       domain.Action
+	sess      *domain.SessionDetail
 	reason    string
 	minUntil  *time.Time
 }
@@ -102,30 +103,39 @@ func (l *deferredList) successesOf(p *successLog) ([]pauseSuccess, bool) {
 // the entry is settled: written, or no longer wanted.
 func (s *Service) retryPause(ctx context.Context, key string, entry *deferredEntry) error {
 	p := entry.pause
-	acc, ok, err := s.resolveActionFreeAccount(ctx, p.ownerUserID, p.machineID, p.act)
-	if err != nil || !ok {
+	concerned, err := s.resolveActionAccounts(ctx, p.ownerUserID, p.machineID, p.act, p.sess)
+	if err != nil {
 		return err
 	}
-	// One pause per account: a newer one queued under it wins.
-	if own := accountPauseKey(acc.ID); own != key && s.deferred.newerThan(own, entry.failedAt) {
-		return nil
+	var failed error
+	for _, acc := range concerned.free() {
+		// Queued for one of the accounts of a shared pause: the others are written.
+		if concerned.shared && p.accountID != 0 && acc.ID != p.accountID {
+			continue
+		}
+		// One pause per account: a newer one queued under it wins.
+		if own := accountPauseKey(acc.ID); own != key && s.deferred.newerThan(own, entry.failedAt) {
+			continue
+		}
+		// Dated from this failure, it was written by an earlier retry.
+		if prev := domain.ReadAccountBackoff(acc.Capabilities); prev != nil && !prev.At.Before(entry.failedAt) {
+			continue
+		}
+		successes, overtaken := s.deferred.successesOf(&p.successLog)
+		if overtaken {
+			s.deferredLogger().Warn("retry given up",
+				slog.String("retry", key),
+				slog.String("error", tooManySuccesses),
+			)
+			return nil
+		}
+		succeeded, err := s.accountSucceeded(ctx, successes, acc.ID, concerned.shared)
+		if err == nil && !succeeded {
+			err = s.recordFreeAccountBackoffInTx(ctx, acc, concerned.shared, p.reason, p.minUntil, entry.failedAt)
+		}
+		failed = errors.Join(failed, err)
 	}
-	if prev := domain.ReadAccountBackoff(acc.Capabilities); prev != nil && prev.At.After(entry.failedAt) {
-		return nil
-	}
-	successes, overtaken := s.deferred.successesOf(&p.successLog)
-	if overtaken {
-		s.deferredLogger().Warn("retry given up",
-			slog.String("retry", key),
-			slog.String("error", tooManySuccesses),
-		)
-		return nil
-	}
-	succeeded, err := s.accountSucceeded(ctx, successes, acc.ID)
-	if err != nil || succeeded {
-		return err
-	}
-	return s.recordFreeAccountBackoffInTx(ctx, acc, p.reason, p.minUntil, entry.failedAt)
+	return failed
 }
 
 func (l *deferredList) newerThan(key string, failedAt time.Time) bool {
@@ -135,8 +145,9 @@ func (l *deferredList) newerThan(key string, failedAt time.Time) bool {
 	return e != nil && e.failedAt.After(failedAt)
 }
 
-// accountSucceeded reports whether one of the successes ran on the account.
-func (s *Service) accountSucceeded(ctx context.Context, successes []pauseSuccess, accountID int64) (bool, error) {
+// accountSucceeded reports whether one of the successes ran on the account. One that
+// does not say its account only answers a refusal that does not either.
+func (s *Service) accountSucceeded(ctx context.Context, successes []pauseSuccess, accountID int64, shared bool) (bool, error) {
 	for _, success := range successes {
 		act := success.act
 		if act == nil {
@@ -149,11 +160,11 @@ func (s *Service) accountSucceeded(ctx context.Context, successes []pauseSuccess
 			}
 			act = &found
 		}
-		acc, _, err := s.resolveActionFreeAccount(ctx, success.ownerUserID, success.machineID, *act)
+		ran, err := s.resolveActionAccounts(ctx, success.ownerUserID, success.machineID, *act, success.sess)
 		if err != nil {
 			return false, err
 		}
-		if acc.ID == accountID {
+		if (shared || !ran.shared) && ran.has(accountID) {
 			return true, nil
 		}
 	}

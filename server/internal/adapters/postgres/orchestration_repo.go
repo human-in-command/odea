@@ -157,6 +157,7 @@ func (r *OrchestrationRepo) ListToolAccountsByOwner(ctx context.Context, ownerUs
 		       ta.capabilities, ta.key, ta.created_at,
 		       COALESCE(tac.state = 'confirmed', FALSE) AS manual_only,
 		       COALESCE(tas.state = 'confirmed', FALSE) AS suspended,
+		       COALESCE(tas.state = 'excluded', FALSE) AS resumed,
 		       CASE tazdr.state WHEN 'confirmed' THEN 'yes' WHEN 'excluded' THEN 'no' ELSE '' END,
 		       COALESCE(tasup.state = 'confirmed', FALSE) AS supervised,
 		       COALESCE(taap.state, '') AS auto_pick_state,
@@ -193,7 +194,7 @@ func (r *OrchestrationRepo) ListToolAccountsByOwner(ctx context.Context, ownerUs
 		if err := rows.Scan(
 			&ta.ID, &ta.OwnerUserID, &ta.Provider, &ta.Label, &ta.Type,
 			&billingTier, &billingTierOverride, &ta.BillingTierOverrideAt, &ta.PreferredTool,
-			&ta.Capabilities, &ta.Key, &ta.CreatedAt, &ta.ManualOnly, &ta.Suspended, &ta.ZDR, &ta.Supervised, &autoPickState, &ta.Weight,
+			&ta.Capabilities, &ta.Key, &ta.CreatedAt, &ta.ManualOnly, &ta.Suspended, &ta.Resumed, &ta.ZDR, &ta.Supervised, &autoPickState, &ta.Weight,
 		); err != nil {
 			return nil, fmt.Errorf("scan tool account: %w", err)
 		}
@@ -223,6 +224,7 @@ func (r *OrchestrationRepo) GetToolAccountByOwnerAndProvider(ctx context.Context
 		       ta.capabilities, ta.key, ta.created_at,
 		       COALESCE(tac.state = 'confirmed', FALSE) AS manual_only,
 		       COALESCE(tas.state = 'confirmed', FALSE) AS suspended,
+		       COALESCE(tas.state = 'excluded', FALSE) AS resumed,
 		       CASE tazdr.state WHEN 'confirmed' THEN 'yes' WHEN 'excluded' THEN 'no' ELSE '' END,
 		       COALESCE(tasup.state = 'confirmed', FALSE) AS supervised,
 		       COALESCE(taap.state, '') AS auto_pick_state,
@@ -262,7 +264,7 @@ func (r *OrchestrationRepo) GetToolAccountByOwnerAndProvider(ctx context.Context
 	`, ownerUserID, provider).Scan(
 		&ta.ID, &ta.OwnerUserID, &ta.Provider, &ta.Label, &ta.Type,
 		&billingTier, &billingTierOverride, &ta.BillingTierOverrideAt, &ta.PreferredTool,
-		&ta.Capabilities, &ta.Key, &ta.CreatedAt, &ta.ManualOnly, &ta.Suspended, &ta.ZDR, &ta.Supervised, &autoPickState, &ta.Weight,
+		&ta.Capabilities, &ta.Key, &ta.CreatedAt, &ta.ManualOnly, &ta.Suspended, &ta.Resumed, &ta.ZDR, &ta.Supervised, &autoPickState, &ta.Weight,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -315,6 +317,9 @@ func (r *OrchestrationRepo) UpsertQuota(ctx context.Context, ownerUserID int64, 
 	}
 	if machine != nil {
 		out.Machine = *machine
+	}
+	if qw.Unattributed {
+		return out, nil
 	}
 
 	if _, err := q.Exec(ctx, `

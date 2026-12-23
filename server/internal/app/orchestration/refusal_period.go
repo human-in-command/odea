@@ -62,14 +62,19 @@ func (s *Service) settleRefusals(
 			if read[key] {
 				continue
 			}
-			w.Utilization, w.ResetsAt = nil, nil
-			w.MeasuredAt, w.Source, w.Reliability, w.Machine = now, "connector", reliability, actor.MachineName
-			if _, err := s.stores.Quotas.UpsertQuota(ctx, actor.UserID, w); err != nil {
+			if _, err := s.stores.Quotas.UpsertQuota(ctx, actor.UserID, clearedWindow(w, reliability, actor.MachineName, now)); err != nil {
 				return nil, false, err
 			}
 		}
 	}
 	return held, lifted, nil
+}
+
+// clearedWindow is w without the refusal it held.
+func clearedWindow(w domain.QuotaWindow, reliability, machine string, now time.Time) domain.QuotaWindow {
+	w.Utilization, w.ResetsAt = nil, nil
+	w.MeasuredAt, w.Source, w.Reliability, w.Machine = now, "connector", reliability, machine
+	return w
 }
 
 // liftPause removes the account pause of a refusal that predates the period.

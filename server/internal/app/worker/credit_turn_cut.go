@@ -64,7 +64,7 @@ func (s *Service) lineageTried(ctx context.Context, sess workerports.CreditSessi
 // the normal switch follows.
 func (s *Service) applyTurnCut(ctx context.Context, c creditBlockedSession, inputs *creditFailoverInputs, now time.Time) (bool, int, []pendingThreadEvent) {
 	scopes := domain.ScopesForModel(c.tool, c.sess.Model, c.provider)
-	windows := inputs.quotasByProv[c.provider]
+	windows := inputs.board.StateOf(c.account).Windows
 	limitOn := domain.CreditExhausted(windows, scopes, now) != nil
 	action, at := domain.DecideTurnCut(c.sess.TurnWaitUntil, limitOn, domain.TurnCutResetsAt(windows, scopes, now), now)
 	label := fmt.Sprintf("%s@%s#%s", c.sess.AgentName, c.sess.MachineName, c.sess.Code)

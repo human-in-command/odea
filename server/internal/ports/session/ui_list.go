@@ -94,11 +94,13 @@ type SessionOpenActionRow struct {
 // UIInstallationRow holds machine installation capabilities and linked account
 // provider used to assemble the UI sessions list in one batch read.
 type UIInstallationRow struct {
-	ID              int64
-	MachineID       int64
-	Tool            string
-	Capabilities    []byte
-	AccountProvider string
+	ID            int64
+	MachineID     int64
+	Tool          string
+	Capabilities  []byte
+	ToolAccountID *int64
+	// Accounts are the linked accounts, with the models each declares.
+	Accounts []domain.InstallationAccount
 }
 
 // SessionTakeoverRow links a successor session to the previous session it took over.

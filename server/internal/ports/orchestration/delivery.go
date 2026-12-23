@@ -15,7 +15,8 @@ type DeliverySessionCreditInput struct {
 	Adapter        string
 	AgentType      string
 	Model          string
-	LinkedProvider string
+	ToolAccountID  *int64
+	InstallationID *int64
 }
 
 // DeliveryProbe is one session of a delivery pass and the cursors it reads from.
@@ -44,7 +45,7 @@ type DeliveryRepository interface {
 // turn-failure blockage state.
 type DeliveryStateRepository interface {
 	GetDeliverySessionStates(ctx context.Context, sessionIDs []int64) (map[int64]domain.DeliverySessionState, error)
-	GetOwnerCreditAndSuspensionStates(ctx context.Context, ownerUserID int64, sessions []DeliverySessionCreditInput, instProvByMachineTool map[int64]map[string]string) (map[int64]domain.DeliverySessionState, error)
+	GetOwnerCreditAndSuspensionStates(ctx context.Context, ownerUserID int64, sessions []DeliverySessionCreditInput, installations []domain.Installation) (map[int64]domain.DeliverySessionState, error)
 	// SetTurnFailureBlockage records a failed turn on the session: author
 	// 'turn'. ClearTurnBlockage clears only a 'turn' state (no-op otherwise):
 	// only a turn that really succeeds lifts a turn failure.

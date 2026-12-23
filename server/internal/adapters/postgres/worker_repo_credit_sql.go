@@ -23,7 +23,7 @@ const listOpenCreditSessionsSQL = `
 		    WHERE h.successor_session_id IS NOT NULL
 		)
 		SELECT s.id, a.id, a.name, a.agent_type, m.id, m.name, m.owner_user_id,
-		       s.code, COALESCE(s.role, ''), s.adapter, s.tool_account_id, COALESCE(s.model, ''), COALESCE(s.reasoning, ''),
+		       s.code, COALESCE(s.role, ''), s.adapter, s.tool_account_id, s.installation_id, COALESCE(s.model, ''), COALESCE(s.reasoning, ''),
 		       COALESCE(a.repo, ''), COALESCE(s.cwd, ''), COALESCE(s.session_key, ''),
 		       s.started_at,
 		       own.at, waiting.since, waiting.thread_ids,

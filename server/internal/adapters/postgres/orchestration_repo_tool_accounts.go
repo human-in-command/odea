@@ -27,6 +27,7 @@ type ownerToolAccountRow struct {
 	CreatedAt             time.Time           `json:"created_at"`
 	ManualOnly            bool                `json:"manual_only"`
 	Suspended             bool                `json:"suspended"`
+	Resumed               bool                `json:"resumed"`
 	ZDR                   domain.ZDRMark      `json:"zdr"`
 	Supervised            bool                `json:"supervised"`
 	AutoPickState         string              `json:"auto_pick_state"`
@@ -99,6 +100,7 @@ const ownerToolAccountColumnsSQL = `
 			'created_at', ta.created_at,
 			'manual_only', COALESCE(tac.state = 'confirmed', FALSE),
 			'suspended', COALESCE(tas.state = 'confirmed', FALSE),
+			'resumed', COALESCE(tas.state = 'excluded', FALSE),
 			'zdr', CASE tazdr.state WHEN 'confirmed' THEN 'yes' WHEN 'excluded' THEN 'no' ELSE '' END,
 			'supervised', COALESCE(tasup.state = 'confirmed', FALSE),
 			'auto_pick_state', COALESCE(taap.state, ''),
@@ -228,6 +230,7 @@ func decodeOwnerToolAccounts(raw []byte) ([]domain.ToolAccount, error) {
 			Key:                   row.Key,
 			ManualOnly:            row.ManualOnly,
 			Suspended:             row.Suspended,
+			Resumed:               row.Resumed,
 			ZDR:                   row.ZDR,
 			Supervised:            row.Supervised,
 			Weight:                row.Weight,

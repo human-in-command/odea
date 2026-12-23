@@ -336,56 +336,6 @@ func PopulateActionAccountParams(
 	}
 }
 
-// CreditSessionProviderInput identifies an open session for provider resolution.
-type CreditSessionProviderInput struct {
-	ToolAccountID *int64
-	Model         string
-	MachineID     int64
-}
-
-// ResolveSessionCreditProvider returns the provider of an open session for
-// credit failover and reset wake-ups, preferring the session's own recorded
-// tool_account_id and model-derived account before falling back to the
-// installation's default provider.
-func ResolveSessionCreditProvider(
-	sess CreditSessionProviderInput,
-	tool string,
-	installations []domain.Installation,
-	accounts []domain.ToolAccount,
-	accountByID map[int64]domain.ToolAccount,
-) string {
-	if sess.ToolAccountID != nil && *sess.ToolAccountID > 0 {
-		if acc, ok := accountByID[*sess.ToolAccountID]; ok {
-			if prov := strings.ToLower(strings.TrimSpace(acc.Provider)); prov != "" {
-				return prov
-			}
-		}
-	}
-	if m := strings.TrimSpace(sess.Model); m != "" && !domain.IsToolOwnPick(m) {
-		for _, inst := range installations {
-			if inst.MachineID != sess.MachineID {
-				continue
-			}
-			if !strings.EqualFold(domain.NormalizeToolAlias(inst.Tool), domain.NormalizeToolAlias(tool)) {
-				continue
-			}
-			res := domain.ResolveLaunchAccount(domain.LaunchAccountInput{
-				Installation: inst,
-				ModelID:      m,
-				Accounts:     accounts,
-			})
-			if res.Provider != "" {
-				return res.Provider
-			}
-			break
-		}
-	}
-	if prov := domain.ToolInstallationsProviderOnMachine(tool, sess.MachineID, installations, accounts); prov != "" {
-		return prov
-	}
-	return domain.ProviderOfTool(tool)
-}
-
 // ResolveFailoverTargetAccount resolves the target account for a credit-failover launch.
 func ResolveFailoverTargetAccount(
 	targetInst domain.Installation,
