@@ -241,8 +241,8 @@ func TestForYouQueriesOnlyTheDecksTheScopeKeeps(t *testing.T) {
 }
 
 // A deck that waits for the human and asks a question is a decision, whatever its nature
-// and even with every choice set; without a question it keeps its usual place. The turns of
-// all the decks are read at once.
+// and even with every choice set; without a question it keeps its usual place. The turns are
+// read at once, and only for the decks that ask a question.
 func TestForYouListsAWaitingQuestionAsADeck(t *testing.T) {
 	question := "Which layout?"
 	asking := func(r *httpx.DeckInboxQueryRow) {
@@ -282,6 +282,9 @@ func TestForYouListsAWaitingQuestionAsADeck(t *testing.T) {
 	if bridge.waitReads != 1 {
 		t.Fatalf("turns read %d times, want one read for all the decks", bridge.waitReads)
 	}
+	if got := scopeTestSorted(bridge.waitIDs); !reflect.DeepEqual(got, []int64{1, 2}) {
+		t.Fatalf("turns read for %v, want only the decks with a question (1 and 2)", got)
+	}
 }
 
 // The Documents screen keeps every row: its scope is all.
@@ -318,6 +321,7 @@ type scopeTestBridge struct {
 	attachedIDs []int64
 	previewIDs  []int64
 	waitReads   int
+	waitIDs     []int64
 	waits       map[int64]domain.DeckWait
 }
 
@@ -369,7 +373,10 @@ func (b *scopeTestBridge) GetDeckBlocks(_ context.Context, _ domain.Actor, _, _ 
 	return nil, false
 }
 
-func (b *scopeTestBridge) DeckWaits(_ context.Context, _ []domain.Deck, _ map[int64]bool) (map[int64]domain.DeckWait, error) {
+func (b *scopeTestBridge) DeckWaits(_ context.Context, decks []domain.Deck, _ map[int64]bool) (map[int64]domain.DeckWait, error) {
 	b.waitReads++
+	for _, d := range decks {
+		b.waitIDs = append(b.waitIDs, d.ID)
+	}
 	return b.waits, nil
 }

@@ -135,8 +135,10 @@ func (it DeckInboxItem) DeckTurnValue() domain.DeckTurn { return it.turn }
 
 // asksHuman tells a deck that waits for the human with a question to show them.
 func (it DeckInboxItem) asksHuman() bool {
-	return it.turn == domain.DeckTurnHuman && it.row.Question != nil && *it.row.Question != ""
+	return it.turn == domain.DeckTurnHuman && it.hasQuestion()
 }
+
+func (it DeckInboxItem) hasQuestion() bool { return it.row.Question != nil && *it.row.Question != "" }
 
 // turnOrNone reads an item without a computed turn as waiting for nobody.
 func turnOrNone(t domain.DeckTurn) domain.DeckTurn {
