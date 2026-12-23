@@ -31,7 +31,11 @@ function g5Force() {
   return g5;
 }
 
-/** Set the forces of the force graph `G` (called once, at scene start). */
+/**
+ * Set the forces of the force graph `G` (called once, at scene start).
+ * @param {import('./network-style-3d.js').Lib3d} G the force graph, a library object without
+ * type declarations (`Lib3d`)
+ */
 export function installForces(G) {
   // The layout places every node: nothing pushes or pulls. The link force stays, without
   // strength: the library needs it to join the ends of the lines.
