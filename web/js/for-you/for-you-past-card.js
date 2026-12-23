@@ -9,15 +9,19 @@
 import { h, navigate } from '../core/core.js';
 import { refNodes, renderText } from '../messages/messages.js';
 import { tp, currentAppLanguage } from '../i18n/i18n-pure.js';
-import { formatDateTime } from '../core/formats-pure.js';
+import { formatDateTime, formatHourMinute } from '../core/formats-pure.js';
 import { questionTitle, splitOption } from './for-you-pure.js';
-import { answerWords, chosenOptions, settledBy } from './for-you-frieze-pure.js';
+import { answerWords, chosenOptions, isToday, settledBy } from './for-you-frieze-pure.js';
 import { t } from '../i18n/i18n.js';
 
 /** @typedef {import('./for-you-frieze-pure.js').HistoryItem} HistoryItem */
 
 /** @param {string} iso */
-export function whenText(iso) { return formatDateTime(new Date(iso), currentAppLanguage()); }
+export function whenText(iso) {
+  const at = new Date(iso);
+  const format = isToday(iso, new Date()) ? formatHourMinute : formatDateTime;
+  return format(at, currentAppLanguage());
+}
 
 /** @param {HistoryItem} item */
 function settledLine(item) {

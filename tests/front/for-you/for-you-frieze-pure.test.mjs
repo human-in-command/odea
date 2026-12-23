@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   NO_HISTORY, mergePage, settledBy, answerWords, friezeRows, emphasis, visibleWindow, anchorAt,
-  scrollFor, hoverDelay, arrowTarget, REST_MS, CROSSING_MS,
+  scrollFor, hoverDelay, arrowTarget, dayMark, pointerTravel, REST_MS, CROSSING_MS,
 } from '../../../web/js/for-you/for-you-frieze-pure.js';
 
 const item = (id, more = {}) => ({ request_id: id, thread_id: 1, thread_subject: 'S', content: `**Question ${id}?**`,
@@ -60,6 +60,20 @@ test('hovering waits, longer on the way to the card, never over a begun answer',
   assert.equal(hoverDelay({ pinned: false, drafting: false, dx: 9, dy: 1 }), CROSSING_MS);
   assert.equal(hoverDelay({ pinned: true, drafting: false, dx: 0, dy: 1 }), null);
   assert.equal(hoverDelay({ pinned: false, drafting: true, dx: 0, dy: 1 }), null);
+});
+
+test('a day is named only where it changes, and never today', () => {
+  const now = new Date(2026, 0, 3, 15);
+  const at = (/** @type {number} */ d) => new Date(2026, 0, d, 10).toISOString();
+  assert.equal(dayMark(at(3), '', now), null);
+  assert.equal(dayMark(at(2), '', now), 'yesterday');
+  assert.equal(dayMark(at(2), at(2), now), null);
+  assert.equal(dayMark(at(1), at(2), now), 'date');
+});
+
+test('the pointer moves in the frame of the list', () => {
+  const { at, dx, dy } = pointerTravel({ x: 10, y: 40 }, { clientX: 30, clientY: 145 }, 100);
+  assert.deepEqual([at, dx, dy], [{ x: 30, y: 45 }, 20, 5]);
 });
 
 test('the arrows step over headings', () => {

@@ -178,6 +178,30 @@ export function friezeRows(history, live, heading) {
     : []));
 }
 
+/** @param {Date} d the local day, as a number that orders */
+const dayOf = (d) => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+
+/**
+ * What a row says of its day, above the hour: nothing for today, nothing while the day is the
+ * one of the row above, else yesterday or the date.
+ * @param {string} at
+ * @param {string} above when the row above was, empty for the first of its group
+ * @param {Date} now
+ * @returns {'yesterday' | 'date' | null}
+ */
+export function dayMark(at, above, now) {
+  const day = dayOf(new Date(at));
+  if (day === dayOf(now) || (above && dayOf(new Date(above)) === day)) return null;
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  return day === dayOf(yesterday) ? 'yesterday' : 'date';
+}
+
+/**
+ * @param {string} at
+ * @param {Date} now
+ */
+export function isToday(at, now) { return dayOf(new Date(at)) === dayOf(now); }
+
 /**
  * How far a row is from the selected one, as four steps of emphasis.
  * @param {number} index
@@ -244,6 +268,18 @@ export function scrollFor(anchor, keys, heights) {
   let top = 0;
   for (let i = 0; i < at; i++) top += heights[i];
   return Math.max(0, top - anchor.delta);
+}
+
+/**
+ * Where the pointer is inside the list, and how far it moved since it was last seen; both in
+ * the list's own frame.
+ * @param {{ x: number, y: number }} last
+ * @param {{ clientX: number, clientY: number }} pointer
+ * @param {number} listTop the top of the list in the window
+ */
+export function pointerTravel(last, { clientX, clientY }, listTop) {
+  const at = { x: clientX, y: clientY - listTop };
+  return { at, dx: at.x - last.x, dy: at.y - last.y };
 }
 
 /**

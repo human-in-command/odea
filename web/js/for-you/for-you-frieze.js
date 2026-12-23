@@ -11,7 +11,7 @@
  * Native ES module, no build tool.
  */
 
-import { $, api, clear, h, sessionStyle } from '../core/core.js';
+import { $, api, clear, errorBox, h, sessionStyle } from '../core/core.js';
 import { rememberRefs } from '../messages/messages.js';
 import { currentAppLanguage, tp } from '../i18n/i18n-pure.js';
 import { optionConfidenceText } from '../messages/card-signals-pure.js';
@@ -20,9 +20,10 @@ import { bringBackLate, initials } from './for-you-pure.js';
 import { deckEntries, plainDecks } from './for-you-deck-pure.js';
 import { drawStack } from './for-you-stack.js';
 import { pastCard, whenText } from './for-you-past-card.js';
+import { formatDayMonth, formatHourMinute } from '../core/formats-pure.js';
 import {
   FRIEZE_QUERY, NO_HISTORY, mergePage, friezeRows, emphasis, visibleWindow, anchorAt, scrollFor,
-  hoverDelay, arrowTarget,
+  hoverDelay, arrowTarget, dayMark, pointerTravel,
 } from './for-you-frieze-pure.js';
 
 /** @typedef {import('./for-you-frieze-pure.js').Row} Row */
@@ -49,6 +50,7 @@ const view = {
   placed: false,
   drawn: '',     // the rows as last painted
   waitingSig: '', // the waiting set the history was last read for
+  failed: /** @type {Parameters<typeof errorBox>[0] | null} */ (null), // the last read of the history
 };
 
 const heights = () => view.rows.map((r) => view.measured.get(r.key) || (r.kind === 'head' ? HEAD_PX : ROW_PX));
@@ -72,13 +74,31 @@ async function read(side) {
     if (epoch !== view.epoch) return;
     rememberRefs(page.refs, (page.items || []).map((i) => i.content));
     view.history = mergePage(view.history, page, side);
+    view.failed = null;
+    showFailure();
     update();
   } catch (e) {
-    // what is already read stays; the next refresh of the screen asks again
+    if (epoch !== view.epoch || e.status === 401) return;
+    // what is already read stays, said to be incomplete; the next refresh asks again
+    view.failed = e;
+    view.waitingSig = '';
+    showFailure();
   } finally {
     view.reading = false;
     if (view.again) { view.again = false; read('first'); }
   }
+}
+
+/** A failed read is said above the list, with a way to ask again. */
+function showFailure() {
+  const layout = view.list && view.list.parentElement;
+  if (!layout) return;
+  const old = $('.pt-fr-failed', layout);
+  if (old) old.remove();
+  if (!view.failed) return;
+  layout.appendChild(h('div', { class: 'pt-fr-failed', role: 'status' },
+    h('b', { text: tp('frise.history_failed') }), errorBox(view.failed),
+    h('button', { class: 'btn small', type: 'button', text: tp('frise.retry'), onclick: () => read('first') })));
 }
 
 /** The filter changed, or the session ended: nothing read before stays. */
@@ -91,6 +111,7 @@ export function forgetFrieze() {
   view.placed = false;
   view.drawn = '';
   view.waitingSig = '';
+  view.failed = null;
   view.measured.clear();
   view.list = null;
 }
@@ -159,12 +180,23 @@ function rowNode(row, index) {
   const chosen = row.key === view.selected;
   return h('div', { class: `pt-fr-row ${row.kind} step-${emphasis(index, selectedIndex())}` + (row.by ? ` by-${row.by}` : ''),
     role: 'option', id: `pt-fr-${row.key}`, 'aria-selected': String(chosen), dataset: { key: row.key } },
-  h('time', { class: 'pt-fr-time', text: row.at ? whenText(row.at) : '' }),
+  timeNode(row, view.rows[index - 1]),
   h('span', { class: 'pt-fr-face', 'aria-hidden': 'true', text: initials(row.author || row.title),
     style: row.kind === 'system' ? '' : sessionStyle(row.code, row.repo) }),
   h('span', { class: 'pt-fr-text' },
     h('span', { class: 'pt-fr-q', text: row.title }),
     h('span', { class: 'pt-fr-meta' }, rowMeta(row))));
+}
+
+/** The hour of a row, with its day only where the day changes. @param {Row} row @param {Row | undefined} above */
+function timeNode(row, above) {
+  if (!row.at) return h('time', { class: 'pt-fr-time' });
+  const mark = dayMark(row.at, above ? above.at : '', new Date());
+  const at = new Date(row.at);
+  const lang = currentAppLanguage();
+  return h('time', { class: 'pt-fr-time', datetime: row.at },
+    mark && h('b', { text: mark === 'yesterday' ? tp('frise.yesterday') : formatDayMonth(at, lang) }),
+    formatHourMinute(at, lang));
 }
 
 /** Draws the rows in view, between two empty heights. */
@@ -232,8 +264,37 @@ function showConfidences(card) {
   const buttons = /** @type {HTMLElement[]} */ ([...card.querySelectorAll('.pt-copt')]);
   buttons.forEach((button, i) => {
     const text = optionConfidenceText(q.confidences, i, currentAppLanguage());
-    if (text) button.appendChild(h('span', { class: 'pt-fr-conf', title: tp('card.confidence_tip'), text }));
+    if (!text) return;
+    const bar = h('i', { style: `--sure:${Number(q.confidences && q.confidences[i]) || 0}%` });
+    button.appendChild(h('span', { class: 'pt-fr-conf', title: tp('card.confidence_tip') }, text, bar));
   });
+}
+
+/** Nothing to send: the pill is off. @param {HTMLElement} card */
+function syncSend(card) {
+  const send = /** @type {HTMLButtonElement | null} */ ($('.pt-reply .btn.primary', card));
+  const field = /** @type {HTMLTextAreaElement | null} */ ($('.pt-text', card));
+  if (send) send.disabled = !$('.pt-opt input:checked', card) && !(field && field.value.trim());
+}
+
+/**
+ * On the frieze the card asks less at once: "Send" waits for something to send, and the note
+ * of a closing shows at the first click on "close the question", which closes at the second.
+ * @param {HTMLElement} card
+ */
+function armCard(card) {
+  syncSend(card);
+  if (card.dataset.armed) return;
+  card.dataset.armed = '1';
+  for (const type of ['input', 'change']) card.addEventListener(type, () => syncSend(card));
+  card.addEventListener('click', (/** @type {MouseEvent} */ ev) => {
+    const close = /** @type {Element} */ (ev.target).closest('.pt-close');
+    if (!close || card.classList.contains('pt-fr-closing') || !card.closest('.pt-frise')) return;
+    ev.stopPropagation();
+    card.classList.add('pt-fr-closing');
+    const note = $('.pt-close-note', card);
+    if (note) note.focus();
+  }, true);
 }
 
 /** Says on the card since when it waits, and who waits. */
@@ -245,6 +306,7 @@ function cardState() {
   const old = $('.pt-fr-state', card);
   if (old) old.remove();
   showConfidences(card);
+  armCard(card);
   if (!row) return;
   const line = h('p', { class: 'pt-fr-state' },
     h('b', { text: tp(row.kind === 'later' ? 'frise.set_later' : 'frise.waiting') }),
@@ -350,10 +412,9 @@ const rowAt = (target) => {
 
 /** @param {PointerEvent} ev */
 function onMove(ev) {
-  const dx = ev.clientX - view.pointer.x;
-  const dy = ev.offsetY - view.pointer.y;
   const list = /** @type {HTMLElement} */ (view.list);
-  view.pointer = { x: ev.clientX, y: ev.clientY - list.getBoundingClientRect().top };
+  const { at, dx, dy } = pointerTravel(view.pointer, ev, list.getBoundingClientRect().top);
+  view.pointer = at;
   clearTimeout(view.timer);
   if (ev.pointerType !== 'mouse') return;
   const row = rowAt(ev.target);
@@ -418,6 +479,7 @@ export function mountFrieze(layout) {
   layout.classList.add('pt-frise');
   layout.prepend(list);
   list.scrollTop = scroll;
+  showFailure();
   view.drawn = '';
   update();
   view.waitingSig = waitingSignature();
