@@ -8,6 +8,7 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
+import { releaseLater } from './network-release.js';
 import { paletteScene } from './network-palette.js';
 import { forestPoints, hourMarks, leftReach } from './network-forest-lots-pure.js';
 import { fmtHM } from '../core/core.js';
@@ -152,7 +153,7 @@ export function free(/** @type {any} */ scene, /** @type {any} */ object) {
   for (const part of object.children?.length ? object.children : [object]) {
     part.geometry?.dispose();
     if (part.isSprite) part.material.map.dispose();   // the glow of the others is shared
-    part.material.dispose();
+    releaseLater(part.material);
   }
 }
 

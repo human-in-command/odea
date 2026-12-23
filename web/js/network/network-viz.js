@@ -8,6 +8,7 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
+import { releaseLater } from './network-release.js';
 import { $ } from '../core/core.js';
 import { FADE_MS, born } from './network-birth.js';
 import { REDUCED, STATE_THREAD, colorsHuman, colorsThread, paletteScene } from './network-palette.js';
@@ -77,7 +78,7 @@ export function redress(lines = true) {
     const fresh = agentViz(v.n);
     for (const c of [...grp.children]) {
       grp.remove(c);
-      if (c.material) c.material.dispose();
+      if (c.material) releaseLater(c.material);
     }
     for (const c of [...fresh.children]) grp.add(c);
     const w = graph.aviz.get(id);

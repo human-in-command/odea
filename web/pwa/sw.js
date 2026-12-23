@@ -326,6 +326,7 @@ const MODULES = [
   'network/network-plates.js',
   'network/network-pointer.js',
   'network/network-pure.js',
+  'network/network-release.js',
   'network/network-render-city.js',
   'network/network-render-holo.js',
   'network/network-render-kit.js',
