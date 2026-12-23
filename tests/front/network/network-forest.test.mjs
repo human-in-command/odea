@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { forestStem } from '../../../web/js/network/network-forest-pure.js';
+import { forestBranch, forestRise, forestStem } from '../../../web/js/network/network-forest-pure.js';
 
 const half = 30 * 60 * 1000, now = 100 * half + half;
 // four half hours, the last one ending now
@@ -43,5 +43,19 @@ test('a stem shows the last eight hours of a longer period', () => {
 test('neighbor segments share their width where they meet', () => {
   const stem = forestStem([0, 900, 1800, 0], NaN, at);
   for (let i = 1; i < stem.length; i++) assert.equal(stem[i].below, stem[i - 1].above);
+});
+
+test('the stem of an ended session stops where it ended, thinning', () => {
+  const stem = forestStem([900, 900, 0, 0], NaN, at, at, at - 2 * half);
+  assert.ok(stem.at(-1).to < 0.6);
+  assert.equal(stem.at(-1).above, 0);
+});
+
+test('a branch climbs from the launcher stem to where the stem it started begins', () => {
+  const launcher = forestStem([0, 0, 0, 0], NaN, at), child = forestStem([0, 0, 0, 0], 99 * half, at);
+  const rise = forestRise(4, at), climb = forestBranch(child, launcher, rise);
+  assert.equal(climb.to, child[0].from);
+  assert.ok(Math.abs(climb.to - climb.from - rise) < 1e-9 && rise > 0 && rise < 0.2);
+  assert.equal(forestBranch(launcher, child, rise), null, 'born at the ground: no branch');
 });
 

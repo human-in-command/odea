@@ -13,6 +13,7 @@ import { armedWakeup, longPeriod, permanentTags, replaySlice, sizeScale } from '
 import { collectB2SharingModel, nodeVisibleUnderLayers } from '../threads/share-pure.js';
 import { getWindowHours, keepPlaces, sceneWindow, threadLiveliness } from './network-view-state.js';
 import { replayCut, setCityTexts, temperature } from './network-timeline.js';
+import { FOREST_SHOWN_MS } from './network-forest-pure.js';
 import { markThen } from './network-city-places-pure.js';
 import { graph } from './network-graph.js';
 import { humKey, sessKey } from './network-facts.js';
@@ -62,7 +63,8 @@ export function readOverview(rawOv) {
   const ov = rawOv;
   // on 7 days and more, the scene draws the reduced period: a "N ended" ball per repository,
   // limited threads; 3 h and 24 h, the period as is (`network-pure.shrinkWindow`).
-  keepPlaces(!!rendered().city);
+  // the forest keeps the stems of those that ended in the hours it shows
+  keepPlaces(!!rendered().city, rendered().forest ? FOREST_SHOWN_MS : 0);
   const w = sceneWindow(ov.window);
   const slice = /** @type {any} */ (replaySlice(ov.window, replayCut(), Date.now()));
   markThen((w && w.sessions) || [], rendered().city && slice ? slice.finMs : null, Date.now());

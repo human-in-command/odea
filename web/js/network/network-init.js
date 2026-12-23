@@ -329,7 +329,7 @@ export function initGraph(replay) {
   if (rendered().simple) G.renderer().setPixelRatio(1);
 
   setupControls(G);
-  buildToolbar(applyRendered);
+  buildToolbar((/** @type {string} */ name) => applyRendered(name, replay));
   installThemeFollow();
   window.addEventListener('beforeunload', () => disposeEditorialPbr(graph.G));
   installResizeFollow(G, host, w0, h0);

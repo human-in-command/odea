@@ -13,7 +13,9 @@ export const FOREST_HEIGHT = 450;
 /** The seconds of work in a half hour from which a segment is lit. */
 const LIT_S = 300;
 /** The hours a stem shows: over a longer period, a half hour would be too thin to read. */
-const SHOWN_MS = 8 * 60 * 60 * 1000;
+export const FOREST_SHOWN_MS = 8 * 60 * 60 * 1000;
+/** How long a branch takes to reach the stem it starts. */
+const RISE_MS = 14 * 60 * 1000;
 
 /**
  * @typedef {{from: number, to: number, share: number, below: number, above: number,
@@ -22,6 +24,33 @@ const SHOWN_MS = 8 * 60 * 60 * 1000;
  *   is the part of the time worked, 0 to 1; `below` and `above` are that part at both ends,
  *   shared with the neighbors so that a stem has no steps.
  */
+
+/** The first instant of a series of `count` half hours ending with the one of `nowMs`. */
+const firstOf = (/** @type {number} */ count, /** @type {number} */ nowMs) =>
+  Math.floor(nowMs / HALF_MS) * HALF_MS - (count - 1) * HALF_MS;
+
+/**
+ * The height a branch climbs, as a fraction of the time shown.
+ *
+ * @param {number} count the half hours of the series @param {number} nowMs
+ */
+export function forestRise(count, nowMs) {
+  return RISE_MS / Math.min(FOREST_SHOWN_MS, nowMs - firstOf(Math.max(1, count), nowMs));
+}
+
+/**
+ * Where the branch from a launcher's stem to the stem it started climbs, or null when the
+ * birth is under the ground or the launcher was not there yet.
+ *
+ * @param {Segment[]} child @param {Segment[]} launcher @param {number} rise
+ * @returns {{from: number, to: number}|null}
+ */
+export function forestBranch(child, launcher, rise) {
+  if (!child.length || !launcher.length) return null;
+  const to = child[0].from, from = to - rise;
+  if (from <= 0 || from < launcher[0].from || from > launcher[launcher.length - 1].to) return null;
+  return { from, to };
+}
 
 /**
  * The segments of a stem, bottom first; half hours at rest that follow each other make one.
@@ -32,20 +61,21 @@ const SHOWN_MS = 8 * 60 * 60 * 1000;
  * @param {number} bornMs NaN when unknown
  * @param {number} nowMs
  * @param {number} [atMs] the instant shown at the top: a replayed one, else now
+ * @param {number} [endMs] when the session ended: its stem stops there, thinning
  * @returns {Segment[]}
  */
-export function forestStem(halfHours, bornMs, nowMs, atMs = nowMs) {
+export function forestStem(halfHours, bornMs, nowMs, atMs = nowMs, endMs = Infinity) {
   const series = halfHours || [];
   if (!series.length) return [];
-  const first = Math.floor(nowMs / HALF_MS) * HALF_MS - (series.length - 1) * HALF_MS;
-  const span = Math.min(SHOWN_MS, nowMs - first), ground = atMs - span;
+  const first = firstOf(series.length, nowMs);
+  const span = Math.min(FOREST_SHOWN_MS, nowMs - first), ground = atMs - span;
   const shares = series.map((s, i) => Math.min(1, s / Math.max(1, Math.min(HALF_MS, nowMs - first - i * HALF_MS) / 1000)));
   const worked = series.findIndex((s) => s > 0);
   let born = Number.isFinite(bornMs) ? bornMs : first;
   if (worked >= 0) born = Math.min(born, first + worked * HALF_MS);
   /** @type {Segment[]} */ const out = [];
   series.forEach((seconds, i) => {
-    const start = Math.max(first + i * HALF_MS, born, ground), end = Math.min(first + (i + 1) * HALF_MS, atMs);
+    const start = Math.max(first + i * HALF_MS, born, ground), end = Math.min(first + (i + 1) * HALF_MS, atMs, endMs);
     if (end <= start) return;
     const near = (/** @type {number} */ k) => shares[k] ?? shares[i];
     const share = (2 * shares[i] + near(i - 1) + near(i + 1)) / 4;
@@ -55,5 +85,6 @@ export function forestStem(halfHours, bornMs, nowMs, atMs = nowMs) {
     if (last && !lit && !share && !last.lit && !last.share) last.to = to;
     else out.push({ from, to, share, below, above, lit });
   });
+  if (endMs < atMs && out.length) out[out.length - 1].above = 0;
   return out;
 }

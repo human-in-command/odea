@@ -73,6 +73,44 @@ function draw(g, V, scene, kind, geometry, copies, make) {
   g.columnLots.set(kind, { sig, objects });
 }
 
+/** A soft round light, drawn once and kept. */
+function glowTexture(/** @type {any} */ g, /** @type {any} */ V) {
+  if (!g.geo.glow) {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 64;
+    const ink = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
+    const fade = ink.createRadialGradient(32, 32, 0, 32, 32, 32);
+    fade.addColorStop(0, 'rgba(255,255,255,1)');
+    fade.addColorStop(0.3, 'rgba(255,255,255,0.7)');
+    fade.addColorStop(1, 'rgba(255,255,255,0)');
+    ink.fillStyle = fade;
+    ink.fillRect(0, 0, 64, 64);
+    g.geo.glow = new V.THREE.CanvasTexture(canvas);
+  }
+  return g.geo.glow;
+}
+
+/**
+ * The lights on the stems of those at work, all drawn at once.
+ *
+ * @param {any} g @param {any} V @param {any} scene
+ * @param {{x: number, y: number, z: number, color: any}[]} lights
+ */
+function drawLights(g, V, scene, lights) {
+  const had = g.columnLots.get('lights');
+  if (had) discard(scene, had);
+  g.columnLots.delete('lights');
+  if (!lights.length) return;
+  const buffer = new V.THREE.BufferGeometry();
+  buffer.setAttribute('position', new V.THREE.BufferAttribute(new Float32Array(lights.flatMap((l) => [l.x, l.y, l.z])), 3));
+  buffer.setAttribute('color', new V.THREE.BufferAttribute(new Float32Array(lights.flatMap((l) => [l.color.r, l.color.g, l.color.b])), 3));
+  const points = new V.THREE.Points(buffer, new V.THREE.PointsMaterial({ size: 16, map: glowTexture(g, V),
+    vertexColors: true, transparent: true, depthWrite: false }));
+  points.raycast = () => {};
+  scene.add(points);
+  g.columnLots.set('lights', { objects: [points] });
+}
+
 /**
  * Each frame, once the columns are placed and painted: draws them in lots in the city, and takes
  * the lots away in another rendering.
@@ -99,7 +137,9 @@ export function drawColumnLots() {
     if (shaft && !forest) shafts.push(shaft);
     if (edge && !forest) edges.push(edge);
   }
-  const stems = forest ? forestCopies(columns, !g.columnLots.has('stems')) : [];
+  const grown = forest ? forestCopies(columns, !g.columnLots.has('stems')) : null;
+  const stems = grown ? grown.copies : forest ? null : [];
+  if (grown || !forest) drawLights(g, V, scene, grown ? grown.lights : []);
   if (stems) {
     // open and untextured: the column's gradient would ring every segment
     if (!g.geo.stem) {
