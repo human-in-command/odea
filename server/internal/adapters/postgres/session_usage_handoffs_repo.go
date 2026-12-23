@@ -17,7 +17,8 @@ func (r *SessionRepo) ListOwnerHandoffUsage(
 ) ([]sessionports.HandoffUsageRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
-		SELECT trigger_kind, state, COALESCE(end_mode, ''), requested_at, done_at
+		SELECT trigger_kind, state, COALESCE(end_mode, ''), requested_at, done_at,
+		       deposited_at, action_id IS NOT NULL
 		FROM handoffs
 		WHERE owner_user_id = $1
 		  AND requested_at >= $2
@@ -31,7 +32,8 @@ func (r *SessionRepo) ListOwnerHandoffUsage(
 	out := make([]sessionports.HandoffUsageRow, 0)
 	for rows.Next() {
 		var row sessionports.HandoffUsageRow
-		if err := rows.Scan(&row.TriggerKind, &row.State, &row.EndMode, &row.RequestedAt, &row.DoneAt); err != nil {
+		if err := rows.Scan(&row.TriggerKind, &row.State, &row.EndMode, &row.RequestedAt, &row.DoneAt,
+			&row.DepositedAt, &row.WakeAttempted); err != nil {
 			return nil, fmt.Errorf("scan owner handoff usage: %w", err)
 		}
 		row.RequestedAt = row.RequestedAt.UTC()
