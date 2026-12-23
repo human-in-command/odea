@@ -67,11 +67,7 @@
   "forbidden_imports": {},
   "french_identifiers": {},
   "httpapi_sql_calls": {},
-  "httpapi_untyped_maps": {
-    "server/internal/adapters/httpapi/httpx/system_events.go": 2,
-    "server/internal/adapters/httpapi/messaging/thread_event_masks.go": 4,
-    "server/internal/adapters/httpapi/messaging/thread_messages.go": 1
-  },
+  "httpapi_untyped_maps": {},
   "large_files": {},
   "legacy_parity_files": [],
   "max_function_lines": {
