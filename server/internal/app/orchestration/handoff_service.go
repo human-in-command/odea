@@ -84,8 +84,8 @@ type preparedHandoff struct {
 	ArbitratedUnavailable     string
 }
 
-// checkHandoffToolNotSuspended refuses a successor whose tool belongs to a
-// suspended provider (#121). The outgoing session itself is left running. A read
+// checkHandoffToolNotSuspended refuses a successor whose tool no account in play
+// serves (#121). The outgoing session itself is left running. A read
 // failure refuses too: suspension must never be skipped silently.
 func (s *Service) checkHandoffToolNotSuspended(ctx context.Context, sess domain.SessionDetail, tool string) error {
 	if sess.OwnerUserID <= 0 || strings.TrimSpace(tool) == "" {
@@ -95,7 +95,7 @@ func (s *Service) checkHandoffToolNotSuspended(ctx context.Context, sess domain.
 	if err != nil {
 		return domain.ReadFailed(fmt.Errorf("list tool accounts for owner %d: %w", sess.OwnerUserID, err))
 	}
-	if len(domain.SuspendedProviders(accounts)) == 0 {
+	if !domain.ReadSuspensions(accounts).Any() {
 		return nil
 	}
 	insts, err := s.stores.Installations.ListInstallationsByMachine(ctx, sess.MachineID)

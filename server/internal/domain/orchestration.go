@@ -61,9 +61,12 @@ type ToolAccount struct {
 	Capabilities []byte
 	Key          string
 	ManualOnly   bool
-	// Suspended takes the account out of play until the human resumes it: never
-	// chosen by arbitration nor by an explicit tool or model (#121).
+	// Suspended is the human's own mark on the account: out of play until they
+	// resume it, never chosen by arbitration nor by an explicit tool or model (#121).
+	// Resumed is the opposite mark. Neither: nothing was decided for this account,
+	// and it follows its provider (ReadSuspensions).
 	Suspended bool
+	Resumed   bool
 	// SwitchesSessionsSince dates a suspension that switches open sessions to
 	// another subscription (#176); nil when the account is not suspended, or was
 	// before that rule.
