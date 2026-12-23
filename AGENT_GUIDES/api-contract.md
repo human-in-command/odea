@@ -22,7 +22,8 @@ The server decides, the screen displays: their contract comes from the Go respon
   generated from the struct each handler decodes and its `api` tag (`apiui` for the screen routes,
   words in `request_tags.go`). The fields on which the document and the server differ are recorded in
   `server/internal/webcontract/testdata/request_gaps.txt`, which a test compares. A body a handler decodes into a map
-  is written from a declared struct, whose fields the generator compares with the keys read. Where a handler reads raw JSON or stores
+  is written from a declared struct, whose fields the generator compares with the keys read, unless the handler re-encodes
+  the map into that struct, whose fields a test of its package then holds to the accepted keys. Where a handler reads raw JSON or stores
   it whole, its documented form is a struct named by the `type=` or `items=` word of the tag.
 
 ## Generated Screen Types

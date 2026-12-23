@@ -2,9 +2,14 @@ package webcontract
 
 // repositoryRequests is the scope applied to the repository's own document.
 var repositoryRequests = requestScope{
-	areas: map[string]bool{"content": true, "messaging": true, "session": true, "orchestration": true},
+	areas: map[string]bool{"content": true, "messaging": true, "session": true, "orchestration": true, "machines": true, "projects": true},
 	// Read by the handler, absent from the document. Only gets shorter.
 	undocumented: map[string]bool{
+		"PATCH /api/v3/ui/spaces/{key}":                                                       true,
+		"POST /api/v3/ui/enroll/{user_code}/approve":                                          true,
+		"POST /api/v3/ui/spaces":                                                              true,
+		"PUT /api/v3/ui/projects/{repo_id}/spaces":                                            true,
+		"PUT /api/v3/ui/projects/{repo_id}/status":                                            true,
 		"PUT /api/v3/connector/quotas":                                                        true,
 		"PATCH /api/v3/threads/{thread_id}/decks/{document_id}":                               true,
 		"PATCH /api/v3/threads/{thread_id}/decks/{document_id}/threads/{target_thread_id}":    true,
@@ -63,6 +68,14 @@ var repositoryRequests = requestScope{
 	// Decoded into a map: the declared type, checked against the keys read.
 	mapped: map[string]string{
 		"PATCH /api/v3/sessions/{session_id}": "sessionPatchBody",
+	},
+	// Decoded into a map that is re-encoded into the declared type: a test of
+	// the handler package holds its fields to the list of accepted keys.
+	restated: map[string]string{
+		"PUT /api/v3/projects/{repo_id}/sheet":           "sheetWriteBody",
+		"PUT /api/v3/ui/projects/{repo_id}/sheet":        "sheetWriteBody",
+		"POST /api/v3/projects/{repo_id}/sheet/check":    "sheetWriteBody",
+		"POST /api/v3/ui/projects/{repo_id}/sheet/check": "sheetWriteBody",
 	},
 	// Documented, read by no handler. Only gets shorter.
 	unread: map[string]string{

@@ -11,9 +11,10 @@ import (
 )
 
 type proposeRepositoryRequestJSON struct {
-	Path    string `json:"path"`
-	Machine string `json:"machine,omitempty"`
-	Name    string `json:"name,omitempty"`
+	_       struct{} `api:"name=ProposeRepositoryIn"`
+	Path    string   `json:"path" api:"required,max=1024,min=1"`
+	Machine string   `json:"machine,omitempty" api:"null,max=63"`
+	Name    string   `json:"name,omitempty" api:"null,max=200"`
 }
 
 type proposeRepositoryResponseJSON = apiv3.ProposeRepositoryResponse

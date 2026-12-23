@@ -81,3 +81,23 @@ func TestRequestBodyDecodedIntoAMapMustReadTheDeclaredKeys(t *testing.T) {
 		}
 	}
 }
+
+func TestRequestBodyRestatedFromAMapIsWrittenWithoutReadingKeys(t *testing.T) {
+	scope := apiScope()
+	scope.restated = map[string]string{"PATCH /api/v3/things": "patchBody"}
+	out, err := rewriteRequests(t, mappedFixtureGo+"for range raw {\n}\n}\n", mappedFixtureSpec, scope)
+	if err != nil || !strings.Contains(string(out), "note:") {
+		t.Fatalf("err = %v, document:\n%s", err, out)
+	}
+}
+
+func TestRequestBodyWrittenInPlaceHoldsItsNestedStructsInPlace(t *testing.T) {
+	scope := apiScope()
+	scope.restated = map[string]string{"PATCH /api/v3/things": "listBody"}
+	nested := "}\ntype entry struct {\nName string `json:\"name\"`\n}\n" +
+		"type listBody struct {\n_ struct{} `api:\"inline\"`\nEntries []entry `json:\"entries\"`\n}\nvar _ = listBody{}\n"
+	out, err := rewriteRequests(t, mappedFixtureGo+nested, mappedFixtureSpec, scope)
+	if err != nil || !strings.Contains(string(out), "name:") || strings.Contains(string(out), "$ref") {
+		t.Fatalf("err = %v, document:\n%s", err, out)
+	}
+}

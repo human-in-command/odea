@@ -25,11 +25,7 @@ func (h *handler) handleWritePresence(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	machine := strings.TrimSpace(r.PathValue("machine"))
-	var body struct {
-		Path      string `json:"path"`
-		Role      string `json:"role"`
-		Confirmed bool   `json:"confirmed"`
-	}
+	var body presenceBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.logger, err)
 		return
@@ -53,15 +49,7 @@ func (h *handler) handleWriteMeasuredPresence(w http.ResponseWriter, r *http.Req
 		return
 	}
 	machine := strings.TrimSpace(r.PathValue("machine"))
-	var body struct {
-		SystemdUnits  []string `json:"systemd_units"`
-		Timers        []string `json:"timers"`
-		K3sNamespaces []string `json:"k3s_namespaces"`
-		Ports         []any    `json:"ports"`
-		Domains       []string `json:"domains"`
-		Path          string   `json:"path"`
-		MeasuredAt    string   `json:"measured_at"`
-	}
+	var body measuredPresenceBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.logger, err)
 		return
@@ -103,21 +91,7 @@ func (h *handler) handlePushDrifts(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	actor, _ := httpx.ActorFromContext(r.Context())
-	var body struct {
-		Machine string `json:"machine"`
-		Drifts  []struct {
-			RepositoryID *int64          `json:"repository_id"`
-			CanonicalKey string          `json:"canonical_key"`
-			DisplayName  string          `json:"display_name"`
-			Path         string          `json:"path"`
-			Kind         string          `json:"kind"`
-			Subject      string          `json:"subject"`
-			Fingerprint  string          `json:"fingerprint"`
-			Summary      string          `json:"summary"`
-			Details      json.RawMessage `json:"details"`
-			DetectedAt   string          `json:"detected_at"`
-		} `json:"drifts"`
-	}
+	var body driftsPushBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.logger, err)
 		return
@@ -191,10 +165,7 @@ func (h *handler) handleSetMandate(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
-	var body struct {
-		Scope      string `json:"scope"`
-		Exceptions string `json:"exceptions"`
-	}
+	var body repositoryMandateBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.logger, err)
 		return

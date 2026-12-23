@@ -198,16 +198,7 @@ func (h *handler) handleCreateProject(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	actor, _ := httpx.ActorFromContext(r.Context())
-	var body struct {
-		DisplayName string   `json:"display_name"`
-		Remote      string   `json:"remote"`
-		Path        string   `json:"path"`
-		Role        string   `json:"role"`
-		Machine     string   `json:"machine"`
-		Status      string   `json:"status"`
-		Spaces      []string `json:"spaces"`
-		AllSpaces   bool     `json:"all_spaces"`
-	}
+	var body repositoryCreateBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.logger, err)
 		return
@@ -356,10 +347,7 @@ func (h *handler) handleUpdateKeys(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
-	var body struct {
-		CanonicalKey string   `json:"canonical_key"`
-		KeyAliases   []string `json:"key_aliases"`
-	}
+	var body repositoryKeysBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.logger, err)
 		return
@@ -382,10 +370,7 @@ func (h *handler) handleSetProjectSpaces(w http.ResponseWriter, r *http.Request)
 		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
-	var body struct {
-		Spaces    []string `json:"spaces"`
-		AllSpaces bool     `json:"all_spaces"`
-	}
+	var body projectSpacesBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.logger, err)
 		return
@@ -408,9 +393,7 @@ func (h *handler) handleSetProjectStatus(w http.ResponseWriter, r *http.Request)
 		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
-	var body struct {
-		Status string `json:"status"`
-	}
+	var body projectStatusBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.logger, err)
 		return

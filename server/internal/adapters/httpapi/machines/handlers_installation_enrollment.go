@@ -92,10 +92,7 @@ func setNoStore(w http.ResponseWriter) {
 }
 
 func decodeAndHashInstallationCode(w http.ResponseWriter, r *http.Request) (codeHash, machine string, err error) {
-	var body struct {
-		Code    string `json:"code"`
-		Machine string `json:"machine"`
-	}
+	var body exchangeBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		return "", "", err
 	}
@@ -176,9 +173,7 @@ func (h *Handler) handleConnectorRevoke(w http.ResponseWriter, r *http.Request) 
 	if !ok {
 		return
 	}
-	var body struct {
-		Reason string `json:"reason"`
-	}
+	var body revocationBody
 	if r.Body != nil && r.ContentLength != 0 {
 		if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 			httpx.WriteError(w, r, h.deps.Logger, err)
