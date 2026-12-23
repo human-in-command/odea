@@ -76,3 +76,47 @@ func TestSearchResponseIsNeverNull(t *testing.T) {
 		t.Errorf("response = %s, err %v", raw, err)
 	}
 }
+
+func TestSearchResponseCarriesDecisionFieldsOnlyOnDecisions(t *testing.T) {
+	t.Parallel()
+	at := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+	card := domain.MemoryMatchFromDecision(domain.MemoryDecision{
+		Source: domain.MemoryDecisionSourceCard, ID: 9, ThreadID: 7, At: at,
+		Question: "Which storage?", Answer: "Keep the table — ok", Choice: "Keep the table", Words: "ok", Automatic: true,
+	})
+	register := domain.MemoryMatchFromDecision(domain.MemoryDecision{
+		Source: domain.MemoryDecisionSourceRegister, ID: 4, ThreadID: 7, At: at,
+		Answer: "Ship it", Choice: "Ship it",
+	})
+	raw, err := json.Marshal(searchResponse(domain.MemorySearchPage{
+		Matches: []domain.MemoryMatch{card, register, {Kind: domain.MemoryResultKindMessage, ID: 5, ThreadID: 7, At: at, Text: "bilan"}},
+	}, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const want = `{"results":[` +
+		`{"kind":"decision","id":9,"thread_id":7,"thread_subject":"","at":"2026-12-01T09:00:00Z","excerpt":"Which storage? → Keep the table — ok","open":"odea show-request 9","question":"Which storage?","answer":"Keep the table","answer_text":"ok","automatic":true},` +
+		`{"kind":"decision","id":4,"thread_id":7,"thread_subject":"","at":"2026-12-01T09:00:00Z","excerpt":"Ship it","open":"odea decisions 7","answer":"Ship it"},` +
+		`{"kind":"message","id":5,"thread_id":7,"thread_subject":"","at":"2026-12-01T09:00:00Z","excerpt":"bilan","open":"odea read 7 --since 4"}],` +
+		`"joinable":[]}`
+	if string(raw) != want {
+		t.Errorf("response = %s\nwant %s", raw, want)
+	}
+}
+
+// The rendering takes no actor: an agent and the person who reads the same
+// decision get the same automatic mark.
+func TestSearchResponseMarksAutomaticForEveryReader(t *testing.T) {
+	t.Parallel()
+	m := domain.MemoryMatchFromDecision(domain.MemoryDecision{
+		Source: domain.MemoryDecisionSourceCard, ID: 9, ThreadID: 7, At: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC),
+		Question: "Which storage?", Choice: "Keep the table", Automatic: true,
+	})
+	raw, err := json.Marshal(searchResponse(domain.MemorySearchPage{Matches: []domain.MemoryMatch{m}}, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(raw), `"automatic":true`) {
+		t.Errorf("an automatic decision must carry automatic:true for every reader: %s", raw)
+	}
+}

@@ -79,6 +79,10 @@ func searchResponse(page domain.MemorySearchPage, authors map[int64]string) apiv
 			Author:        authors[m.AuthorAgentID],
 			Excerpt:       m.Excerpt(page.Terms),
 			Open:          m.OpenCommand(),
+			Question:      m.DecisionFields.Question,
+			Answer:        m.DecisionFields.Answer,
+			AnswerText:    m.DecisionFields.AnswerText,
+			Automatic:     m.DecisionFields.Automatic,
 		})
 	}
 	for _, j := range page.Joinable {

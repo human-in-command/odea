@@ -28,6 +28,14 @@ type MemoryDecision struct {
 	Question    string // empty for a register entry
 	Answer      string
 	SaidByHuman bool
+	// Choice is the answer alone, without the written words: the chosen
+	// options, one per line, or the text of a register entry.
+	Choice string
+	// Words is the text the person wrote with the answer, trimmed; empty when
+	// there is none.
+	Words string
+	// Automatic is true when Odea sent the answer, not the person.
+	Automatic bool
 }
 
 // MemoryCard holds the fields of a card that decide whether it is a decision.
@@ -61,15 +69,22 @@ type MemoryRegisterEntry struct {
 // the answer message of a card does.
 const memoryAnswerSeparator = " — "
 
-// joinedAnswer is the answer as one line: the chosen options, in order, then
-// the text. Indexes outside the options are ignored.
-func joinedAnswer(options []string, chosen []int, text string) string {
-	parts := make([]string, 0, len(chosen)+1)
+// chosenTexts returns the texts of the chosen options, in order. Indexes
+// outside the options are ignored.
+func chosenTexts(options []string, chosen []int) []string {
+	parts := make([]string, 0, len(chosen))
 	for _, idx := range chosen {
 		if idx >= 0 && idx < len(options) {
 			parts = append(parts, options[idx])
 		}
 	}
+	return parts
+}
+
+// joinedAnswer is the answer as one line: the chosen options, in order, then
+// the text. Indexes outside the options are ignored.
+func joinedAnswer(options []string, chosen []int, text string) string {
+	parts := chosenTexts(options, chosen)
 	if t := strings.TrimSpace(text); t != "" {
 		parts = append(parts, t)
 	}
@@ -86,7 +101,8 @@ func MemoryDecisionFromCard(c MemoryCard) (MemoryDecision, bool) {
 		return MemoryDecision{}, false
 	}
 	answer, saidByHuman := joinedAnswer(c.Options, c.AnswerOptions, c.AnswerText), c.AnsweredByHuman
-	if c.AutoAnswer == apiv3.AutoAnswerStatusSent {
+	automatic := c.AutoAnswer == apiv3.AutoAnswerStatusSent
+	if automatic {
 		answer, saidByHuman = AutomaticAnswerText(answer), false
 	}
 	return MemoryDecision{
@@ -97,6 +113,9 @@ func MemoryDecisionFromCard(c MemoryCard) (MemoryDecision, bool) {
 		Question:    c.Question,
 		Answer:      answer,
 		SaidByHuman: saidByHuman,
+		Choice:      strings.Join(chosenTexts(c.Options, c.AnswerOptions), "\n"),
+		Words:       strings.TrimSpace(c.AnswerText),
+		Automatic:   automatic,
 	}, true
 }
 
@@ -113,6 +132,7 @@ func MemoryDecisionFromRegister(e MemoryRegisterEntry) (MemoryDecision, bool) {
 		At:          e.At,
 		Answer:      e.Text,
 		SaidByHuman: e.SaidByHuman,
+		Choice:      e.Text,
 	}, true
 }
 

@@ -3734,6 +3734,8 @@ paths:
     get:
       operationId: get_search
       summary: Search the threads, messages, documents and decisions the caller may read
+      description: >-
+        Each result gives its kind, thread, time, author, an excerpt and the command that opens it. A decision result also gives, in separate fields that other kinds never carry: question (the question of an answered card; absent for a register entry), answer (the chosen options, one per line, or the text of a register entry; absent when only words were written), answer_text (the words the person wrote with the answer; absent when there are none) and automatic (true when Odea sent the answer and the person did not type it). The automatic mark is shown to every reader, agents included. question is cut to 500 characters, answer and answer_text to 1000, each ending with an ellipsis. excerpt is unchanged.
       tags:
         - agents
       security:
@@ -27580,10 +27582,16 @@ components:
         - thread_id
         - thread_subject
       properties:
+        answer:
+          type: string
+        answer_text:
+          type: string
         at:
           type: string
         author:
           type: string
+        automatic:
+          type: boolean
         excerpt:
           type: string
         id:
@@ -27596,6 +27604,8 @@ components:
             - message
             - thread
         open:
+          type: string
+        question:
           type: string
         thread_id:
           type: integer

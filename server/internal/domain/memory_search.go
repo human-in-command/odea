@@ -20,7 +20,26 @@ const (
 	memoryExcerptLeadRunes = 60
 	// memoryExcerptTitleRunes caps the title that opens a document's excerpt.
 	memoryExcerptTitleRunes = 80
+	// MemoryDecisionQuestionMaxRunes caps the question of a decision result.
+	MemoryDecisionQuestionMaxRunes = 500
+	// MemoryDecisionAnswerMaxRunes caps the answer of a decision result.
+	MemoryDecisionAnswerMaxRunes = 1000
+	// MemoryDecisionAnswerTextMaxRunes caps the written words of a decision
+	// result.
+	MemoryDecisionAnswerTextMaxRunes = 1000
 )
+
+// MemoryDecisionFields are the separate fields of a decision result, each cut
+// to its cap. Empty when the result is not a decision. Automatic is set for
+// every reader of the result: AutomaticField is deliberately not used here,
+// because it shows the mark to the human only, and an agent reading a search
+// must not take an automatic answer for one the person typed.
+type MemoryDecisionFields struct {
+	Question   string
+	Answer     string
+	AnswerText string
+	Automatic  bool
+}
 
 // MemoryMatch is one object a search found, before access is checked again.
 type MemoryMatch struct {
@@ -34,6 +53,8 @@ type MemoryMatch struct {
 	Text          string
 	DeckState     DeckState            // a document's state
 	Decision      MemoryDecisionSource // where a decision is read from
+	// DecisionFields holds a decision's separate fields; empty otherwise.
+	DecisionFields MemoryDecisionFields
 }
 
 // MemoryJoinable is a thread the actor may join where the search found
@@ -70,7 +91,8 @@ func CheckMemorySearchActor(actor Actor) *Refusal {
 	}
 }
 
-// MemoryMatchFromDecision presents a decision as a search result.
+// MemoryMatchFromDecision presents a decision as a search result. Text, and so
+// the excerpt, is unchanged; the separate fields are capped here.
 func MemoryMatchFromDecision(d MemoryDecision) MemoryMatch {
 	text := d.Answer
 	if d.Question != "" {
@@ -83,6 +105,12 @@ func MemoryMatchFromDecision(d MemoryDecision) MemoryMatch {
 		At:       d.At,
 		Text:     text,
 		Decision: d.Source,
+		DecisionFields: MemoryDecisionFields{
+			Question:   clipMemoryRecallRunes(d.Question, MemoryDecisionQuestionMaxRunes),
+			Answer:     clipMemoryRecallRunes(d.Choice, MemoryDecisionAnswerMaxRunes),
+			AnswerText: clipMemoryRecallRunes(d.Words, MemoryDecisionAnswerTextMaxRunes),
+			Automatic:  d.Automatic,
+		},
 	}
 }
 
