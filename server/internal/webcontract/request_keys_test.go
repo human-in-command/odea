@@ -18,15 +18,20 @@ type patchBody struct {
 
 var _ = patchBody{}
 
-func decodeKeys(r *http.Request, dst *map[string]json.RawMessage, keys ...string) {
-	_ = json.NewDecoder(r.Body).Decode(dst)
-}
 func field(raw map[string]json.RawMessage, key, message string) { _ = raw[key] }
+func changed(raw map[string]json.RawMessage, key string) { key = key + "x"; _ = raw[key] }
+func anything(v any) {}
+func generic[T any](v T) {}
+
+type applier interface{ apply(map[string]json.RawMessage) }
+
+var injected applier
 func (rt *Router) routes() { rt.mux.HandleFunc("PATCH /api/v3/things", rt.patch) }
 func (rt *Router) patch(w http.ResponseWriter, r *http.Request) {
 	var raw map[string]json.RawMessage
-	decodeKeys(r, &raw, "role")
+	_ = json.NewDecoder(r.Body).Decode(&raw)
 	field(raw, "role", "Role must be a string.")
+	_ = len(raw)
 `
 
 const mappedFixtureSpec = `openapi: 3.1.0
@@ -49,7 +54,18 @@ func TestRequestBodyDecodedIntoAMapMustReadTheDeclaredKeys(t *testing.T) {
 		{"the declared keys", "_ = raw[\"note\"]\n}\n", ""},
 		{"a key read and not declared", "_ = raw[\"note\"]\n_ = raw[\"extra\"]\n}\n", "declares [note role]"},
 		{"a key declared and not read", "}\n", "declares [note role]"},
-		{"a map walked whole", "_ = raw[\"note\"]\nfor range raw {\n}\n}\n", "cannot be listed"},
+		{"a constant key of another shape", "_ = raw[\"note\"]\n_ = raw[\"extraKey\"]\n}\n", "declares [note role]"},
+		{"a map given to another package", "_ = json.Unmarshal(nil, raw)\n}\n", "cannot be listed"},
+		{"a map walked whole", "for range raw {\n}\n}\n", "cannot be listed"},
+		{"a map given to an interface", "injected.apply(raw)\n}\n", "cannot be listed"},
+		{"a map given to a function variable", "var f func(map[string]json.RawMessage)\nf(raw)\n}\n", "cannot be listed"},
+		{"a map given to a generic instance", "generic[map[string]json.RawMessage](raw)\n}\n", "cannot be listed"},
+		{"a map given as any", "anything(raw)\n}\n", "cannot be listed"},
+		{"a map kept elsewhere", "other := raw\n_ = other\n}\n", "cannot be listed"},
+		{"a key from a loop", "for _, k := range []string{\"note\"} {\n_ = raw[k]\n}\n}\n", "cannot be listed"},
+		{"a computed key", "k := \"no\"\nk += \"te\"\n_ = raw[k]\n}\n", "cannot be listed"},
+		{"a key the helper changes", "changed(raw, \"note\")\n}\n", "cannot be listed"},
+		{"a helper given a variable key", "k := \"note\"\nfield(raw, k, \"\")\n}\n", "cannot be listed"},
 	}
 	for _, c := range cases {
 		_, err := rewriteRequests(t, mappedFixtureGo+c.rest, mappedFixtureSpec, scope)
