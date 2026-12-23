@@ -71,7 +71,6 @@ func creditArbiter(arbiterCtx creditFailoverArbiterContext, inputs *creditFailov
 	}
 	arbiter.Suspended = domain.SuspendedProviders(accounts)
 	arbiter.Unknown = domain.UnknownFillings(accounts, inputs.quotas, now)
-	arbiter.Weights = domain.LaunchWeights(accounts)
 	arbiter.PreferredTools = domain.PreferredToolsOf(accounts)
 	arbiter.LastLaunch = arbiterCtx.lastLaunch
 	arbiter.AccountTiers = domain.BillingTiersOf(accounts)

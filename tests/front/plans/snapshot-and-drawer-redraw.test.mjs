@@ -439,8 +439,8 @@ test('subscriptions drawer renders all controls without touching sibling cards, 
           models: [{ id: 'claude-sonnet-5-5', provider: 'anthropic', libelle: 'Sonnet 5.5' }],
           choices: [],
           accounts: [
-            { id: 101, provider: 'anthropic', weight: 'normal' },
-            { id: 102, provider: 'google', weight: 'normal' },
+            { id: 101, provider: 'anthropic' },
+            { id: 102, provider: 'google' },
           ],
         }),
       };
@@ -468,7 +468,6 @@ test('subscriptions drawer renders all controls without touching sibling cards, 
     assert.ok(drawer.querySelector('.cp-tool-sel'), 'preferredToolSelector inside drawer');
     assert.ok(drawer.querySelector('.sp-tier'), 'billingTierChoice inside drawer');
     assert.ok(drawer.querySelector('.sp-levels'), 'levelModels inside drawer');
-    assert.ok(drawer.querySelector('.sp-weight'), 'weightChoice inside drawer');
     assert.ok(drawer.querySelector('.cp-marks'), 'accountMarks inside drawer');
     assert.ok(drawer.querySelector('.cpt-attaches'), 'attachment controls inside drawer');
     // Neighbor card stays intact inside the main pane, outside the drawer.

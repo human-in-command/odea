@@ -8,12 +8,10 @@ import (
 
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
-	"odea/server/internal/domain"
 )
 
-// TestLaunchWeightsMigration000040 upgrades a database in use: every subscription starts
-// at the normal weight, a weight set holds for the provider, and the migration can run
-// twice.
+// TestLaunchWeightsMigration000040 upgrades a database in use: no weight is set, a row
+// written holds, and the migration can run twice. The table is kept though no longer read.
 func TestLaunchWeightsMigration000040(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
@@ -44,28 +42,26 @@ func TestLaunchWeightsMigration000040(t *testing.T) {
 		t.Fatalf("read 000040: %v", err)
 	}
 
-	check := func(want map[string]domain.LaunchWeight) {
+	check := func(want map[string]string) {
 		t.Helper()
-		ofLaunches, err := postgres.NewOrchestrationRepo(pool).ListToolAccountsByOwner(ctx, userID)
-		if err != nil || len(ofLaunches) != 3 {
-			t.Fatalf("ListToolAccountsByOwner = (%v, %v), want three accounts", ofLaunches, err)
-		}
-		ofWorker, err := postgres.NewWorkerRepo(pool).ListOwnerToolAccounts(ctx, userID)
-		if err != nil || len(ofWorker) != 3 {
-			t.Fatalf("ListOwnerToolAccounts = (%v, %v), want three accounts", ofWorker, err)
-		}
-		for _, acc := range append(ofLaunches, ofWorker...) {
-			if acc.Weight != want[acc.Provider] {
-				t.Fatalf("weight of %s = %q, want %q", acc.Key, acc.Weight, want[acc.Provider])
+		for provider, w := range want {
+			var got string
+			if err := pool.QueryRow(ctx, `
+				SELECT COALESCE((SELECT weight FROM launch_weights WHERE owner_user_id = $1 AND provider = $2), 'normal')
+			`, userID, provider).Scan(&got); err != nil {
+				t.Fatalf("read the weight of %s: %v", provider, err)
+			}
+			if got != w {
+				t.Fatalf("weight of %s = %q, want %q", provider, got, w)
 			}
 		}
 	}
-	check(map[string]domain.LaunchWeight{"google": domain.WeightNormal, "anthropic": domain.WeightNormal})
+	check(map[string]string{"google": "normal", "anthropic": "normal"})
 	if _, err := pool.Exec(ctx, `INSERT INTO launch_weights (owner_user_id, provider, weight) VALUES ($1, 'google', 'more')`, userID); err != nil {
 		t.Fatalf("set a weight: %v", err)
 	}
 	if _, err := pool.Exec(ctx, string(body)); err != nil {
 		t.Fatalf("re-run 000040: %v", err)
 	}
-	check(map[string]domain.LaunchWeight{"google": domain.WeightMore, "anthropic": domain.WeightNormal})
+	check(map[string]string{"google": "more", "anthropic": "normal"})
 }

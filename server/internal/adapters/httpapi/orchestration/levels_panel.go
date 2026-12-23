@@ -194,8 +194,6 @@ type levelsPanelAccountJSON struct {
 	Order       *int                   `json:"order"`
 	State       domain.ToolAccountMode `json:"state"`
 	BillingTier domain.BillingTier     `json:"billing_tier"`
-	// How often the owner wants it picked against the others.
-	Weight domain.LaunchWeight `json:"weight"`
 	// How full its fullest window is, 0 to 100; null without a reading.
 	Filling *float64 `json:"filling"`
 	// Credit left to spend relative to time left before reset on its longest window (1 = on pace, >1 = room to spend, <1 = going too fast); null without a reading.
@@ -334,7 +332,6 @@ func levelsPanelAccountsJSON(view orchestrationapp.LevelsPanelView) []levelsPane
 			Order:        order,
 			State:        domain.ToolAccountMode(a.State),
 			BillingTier:  a.BillingTier,
-			Weight:       a.Weight,
 			Filling:      a.Filling,
 			Pace:         a.Pace,
 			Trend24h:     a.Trend24h,

@@ -77,7 +77,6 @@ func (s *Service) loadArbitrationBoardWithAccounts(ctx context.Context, ownerUse
 	}
 	b.arb.Suspended = domain.SuspendedProviders(accounts)
 	b.arb.Unknown = domain.UnknownFillings(accounts, quotas, b.now)
-	b.arb.Weights = domain.LaunchWeights(accounts)
 	b.arb.PreferredTools = domain.PreferredToolsOf(accounts)
 	if b.arb.LastLaunch, err = s.lastLaunchByProvider(ctx, ownerUserID); err != nil {
 		return nil, err

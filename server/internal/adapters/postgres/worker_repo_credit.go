@@ -84,11 +84,8 @@ func (r *WorkerRepo) ListOwnerToolAccounts(ctx context.Context, ownerUserID int6
 		       CASE WHEN tas.state = 'confirmed' AND tas.switches_sessions THEN tas.decided_at END,
 		       CASE tazdr.state WHEN 'confirmed' THEN 'yes' WHEN 'excluded' THEN 'no' ELSE '' END,
 		       COALESCE(tasup.state = 'confirmed', FALSE) AS supervised,
-		       COALESCE(taap.state, '') AS auto_pick_state,
-		       COALESCE(lw.weight, 'normal')
+		       COALESCE(taap.state, '') AS auto_pick_state
 		FROM tool_accounts ta
-		LEFT JOIN launch_weights lw
-		       ON lw.owner_user_id = ta.owner_user_id AND lw.provider = lower(ta.provider)
 		LEFT JOIN tool_account_choices tac
 		       ON tac.tool_account_id = ta.id AND tac.kind = 'manual_only'
 		LEFT JOIN tool_account_choices tas
@@ -118,7 +115,7 @@ func (r *WorkerRepo) ListOwnerToolAccounts(ctx context.Context, ownerUserID int6
 			&a.ID, &a.OwnerUserID, &a.Provider, &a.Label, &a.Type,
 			&billingTier, &billingTierOverride, &a.BillingTierOverrideAt, &a.PreferredTool,
 			&a.Capabilities, &a.Key, &a.CreatedAt, &a.ManualOnly, &a.Suspended, &a.Resumed,
-			&a.SwitchesSessionsSince, &a.ZDR, &a.Supervised, &autoPickState, &a.Weight,
+			&a.SwitchesSessionsSince, &a.ZDR, &a.Supervised, &autoPickState,
 		); err != nil {
 			return nil, fmt.Errorf("scan tool account: %w", err)
 		}

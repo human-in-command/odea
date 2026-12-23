@@ -361,8 +361,8 @@ test('Subscriptions renders "Quota not measured" for unmeasured accounts, warns 
           models: [],
           choices: [],
           accounts: [
-            { id: 201, provider: 'anthropic', weight: 'normal' },
-            { id: 202, provider: 'xai', weight: 'normal' },
+            { id: 201, provider: 'anthropic' },
+            { id: 202, provider: 'xai' },
           ],
         }),
       };
@@ -389,11 +389,6 @@ test('Subscriptions renders "Quota not measured" for unmeasured accounts, warns 
     assert.ok(failCard, 'failing account card rendered');
     assert.ok(failCard.querySelector('.sp-badge.is-warn'), 'failing read renders warning badge');
 
-    // Only measuredOne (201) and failingOne (203) are weighable; wait: failingOne has no
-    // weight in panel view, and unmeasuredOne has filling_known: false, so unmeasuredOne is
-    // excluded from weighable and measuredOne alone (< 2 weighable) renders no .sp-weight.
-    viewEl.querySelector('#sp-account-201').click();
-    assert.equal(viewEl.querySelector('.sp-weight'), null, 'unmeasured account does not make up a second weighable peer');
   } finally {
     setAppLanguage('fr');
     dom.restore();

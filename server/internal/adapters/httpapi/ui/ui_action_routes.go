@@ -50,7 +50,6 @@ func (h *Handler) registerActionRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v3/ui/tool-accounts/{account_id}/manual-only", h.handleUISetToolAccountManualOnly)
 	mux.HandleFunc("POST /api/v3/ui/tool-accounts/{account_id}/suspended", h.handleUISetToolAccountSuspended)
 	mux.HandleFunc("POST /api/v3/ui/tool-accounts/{account_id}/marks", h.HandleUISetToolAccountMarks)
-	mux.HandleFunc("POST /api/v3/ui/tool-accounts/{account_id}/weight", h.handleUISetToolAccountWeight)
 	mux.HandleFunc("POST /api/v3/ui/tool-accounts/{account_id}/auto-pick", h.handleUISetToolAccountAutoPick)
 	mux.HandleFunc("POST /api/v3/ui/tool-accounts/{account_id}/preferred-tool", h.handleUISetToolAccountPreferredTool)
 	mux.HandleFunc("POST /api/v3/ui/tool-accounts/{account_id}/billing-tier", h.handleUISetToolAccountBillingTier)

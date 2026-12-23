@@ -2,7 +2,7 @@
  * Odea v2 — subscriptions-drawer.js:
  * Progressive-disclosure side inspector drawer for the Subscriptions screen: opens on
  * clicking any subscription card without deforming neighboring cards. Carries arbitration
- * ("Auto | Manual | Suspended"), weight, primary & secondary quota pools, 7-day history,
+ * ("Auto | Manual | Suspended"), primary & secondary quota pools, 7-day history,
  * per-level model choices (#838), preferred tool, billing tier, ZDR/Supervised marks, local
  * attachments, connected machines, and a direct jump to Usage.
  *
@@ -124,7 +124,6 @@ const TILE_WINDOW = {
   '5h': 'machines.window_5h_cap', week: 'machines.week_cap', cycle: 'machines.cycle_cap',
   day: 'machines.window_day_cap', jour: 'machines.window_day_cap',
 };
-const WEIGHTS = ['less', 'normal', 'more'];
 const BILLING_TIER_OPTIONS = [
   { value: 'free', key: 'abonnements.tier_free' },
   { value: 'paid', key: 'abonnements.tier_paid' },
@@ -277,28 +276,6 @@ function arbitrationSelector(c, msg, onReload) {
     h('span', { class: 'sp-h', text: tp('abonnements.arb_aria', { account: '' }).replace(/\s+de\s*$/i, '').replace(/\s+of\s*$/i, '') }),
     h('div', { class: 'sp-arb' },
       h('div', { class: 'sp-seg', role: 'group', 'aria-label': tp('abonnements.arb_aria', { account: accountLabel }) }, buttons)));
-}
-
-/** @param {SubAccount} c @param {SubAccount[]} all @param {PanelView | null} view @param {HTMLElement} msg @param {() => Promise<void>} onReload */
-function weightChoice(c, all, view, msg, onReload) {
-  const account = view && (view.accounts || []).find((a) => a.id === c.id)
-    || view && (view.accounts || []).find((a) => a.provider === c.provider);
-  const weighable = all.filter((x) => !x.suspended && !x.manual_only && x.filling_known !== false);
-  if (!account || !account.weight || !weighable.includes(c)
-      || new Set(weighable.map((x) => x.id ?? x.provider)).size < 2) return null;
-  /** @type {HTMLButtonElement[]} */
-  const buttons = WEIGHTS.map((weight) => {
-    const on = account.weight === weight;
-    const b = h('button', { type: 'button', class: on ? 'on' : null, 'aria-pressed': String(on), text: tp(`abonnements.weight_${weight}`) });
-    b.addEventListener('click', () => on || action(buttons, msg, async () => {
-      await /** @type {Promise<Reply<'POST /api/v3/ui/tool-accounts/{account_id}/weight'>>} */ (api('POST', `/api/v3/ui/tool-accounts/${account.id}/weight`, { weight }));
-      refreshPlans();
-    }, onReload));
-    return b;
-  });
-  return h('div', { class: 'sp-weight' },
-    h('span', { class: 'sp-h', text: tp('abonnements.weight') }),
-    h('div', { class: 'sp-seg', role: 'group', 'aria-label': tp('abonnements.weight') }, buttons));
 }
 
 /** @param {SubAccount} c @param {SubAccount[]} all @param {HTMLElement} msg @param {() => Promise<void>} onReload */
@@ -573,8 +550,7 @@ export function renderAccountDrawer({ account: c, all, view, onClose, onReload }
     closeBtn),
   manualMsg,
   h('div', { class: 'sp-dr-controls' },
-    arbitrationSelector(c, manualMsg, onReload),
-    weightChoice(c, all, view, manualMsg, onReload)),
+    arbitrationSelector(c, manualMsg, onReload)),
   windowsSection(c, live),
   fillingHistoryBlock(c, view, live),
   h('div', { class: 'sp-dr-sec' },

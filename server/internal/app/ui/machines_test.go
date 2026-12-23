@@ -17,7 +17,6 @@ type stubUIMachinesRepo struct {
 	lookup    uiports.UIInstallMachineLookup
 	lookupErr error
 	createdBy string
-	weightErr error
 	noteErr   error
 	roleErr   error
 	ownedMach domain.Machine
@@ -36,12 +35,6 @@ func (s *stubUIMachinesRepo) GetOwnedMachine(context.Context, int64, int64) (dom
 }
 func (s *stubUIMachinesRepo) ListActiveOwnedMachineIDs(context.Context, int64) ([]int64, error) {
 	return []int64{1, 2}, nil
-}
-func (s *stubUIMachinesRepo) SetToolAccountLaunchWeight(context.Context, int64, int64, domain.LaunchWeight, time.Time) (string, error) {
-	if s.weightErr != nil {
-		return "", s.weightErr
-	}
-	return "anthropic", nil
 }
 func (s *stubUIMachinesRepo) EnsureReconnectTable(context.Context) error { return nil }
 func (s *stubUIMachinesRepo) ListUIReconnects(context.Context, int64) ([]uiports.UIReconnectRow, error) {
@@ -70,11 +63,10 @@ func TestUIMachinesAndSessions(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
 	repo := &stubUIMachinesRepo{
-		lookup:    uiports.UIInstallMachineLookup{ID: 42, IsOperator: true, Return: domain.MachineReturn{Name: "op"}},
-		weightErr: domain.ErrNotFound,
-		noteErr:   domain.ErrNotFound,
-		roleErr:   domain.ErrNotFound,
-		ownedErr:  domain.ErrNotFound,
+		lookup:   uiports.UIInstallMachineLookup{ID: 42, IsOperator: true, Return: domain.MachineReturn{Name: "op"}},
+		noteErr:  domain.ErrNotFound,
+		roleErr:  domain.ErrNotFound,
+		ownedErr: domain.ErrNotFound,
 	}
 	svc := NewService(Stores{Machines: repo, SessionMeta: repo, MachineActions: repo}, ports.NewFakeClock(now), "test")
 	alice := domain.Actor{Kind: domain.ActorOperator, UserID: 1, UserLogin: ""}
@@ -100,17 +92,6 @@ func TestUIMachinesAndSessions(t *testing.T) {
 		if !errors.As(err, &r) || r.HTTPStatus() != http.StatusNotFound {
 			t.Fatalf("unexpected refusal: %v", err)
 		}
-	}
-
-	if _, _, err := svc.SetToolAccountLaunchWeight(context.Background(), alice, 5, "invalid"); err == nil {
-		t.Fatal("expected invalid weight refusal")
-	}
-	if _, _, err := svc.SetToolAccountLaunchWeight(context.Background(), alice, 5, "normal"); err == nil {
-		t.Fatal("expected not found weight refusal")
-	}
-	repo.weightErr = nil
-	if prov, w, err := svc.SetToolAccountLaunchWeight(context.Background(), alice, 5, "normal"); err != nil || prov != "anthropic" || w == "" {
-		t.Fatalf("SetToolAccountLaunchWeight: prov=%q w=%q err=%v", prov, w, err)
 	}
 
 	if _, err := svc.GetUIHandoffNote(context.Background(), alice, 8); err == nil {

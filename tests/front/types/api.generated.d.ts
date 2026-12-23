@@ -6035,9 +6035,6 @@ export interface DomainLaunchFailedEvent {
 /** Go: odea/server/internal/domain.LaunchFailureState */
 export type DomainLaunchFailureState = 'failed' | 'rejected';
 
-/** Go: odea/server/internal/domain.LaunchWeight */
-export type DomainLaunchWeight = 'less' | 'more' | 'normal';
-
 /** Go: odea/server/internal/domain.LeftEvent */
 export interface DomainLeftEvent {
   actor: DomainEventActor;
@@ -7322,7 +7319,6 @@ export interface OrchestrationLevelsPanelAccountJSON {
   order: number | null;
   state: DomainToolAccountMode;
   billing_tier: Apiv3BillingTier;
-  weight: DomainLaunchWeight;
   filling: number | null;
   pace: number | null;
   trend_24h: number | null;
@@ -10407,13 +10403,6 @@ export interface UiToolAccountMarksResponse {
   zdr: DomainZDRMark;
 }
 
-/** Go: odea/server/internal/adapters/httpapi/ui.ToolAccountWeightResponse */
-export interface UiToolAccountWeightResponse {
-  account_id: number;
-  provider: string;
-  weight: DomainLaunchWeight;
-}
-
 /** Go: odea/server/internal/app/ui.UISelfDoc */
 export interface UiUISelfDoc {
   version: string;
@@ -10927,7 +10916,6 @@ export interface Routes {
   'POST /api/v3/ui/tool-accounts/{account_id}/marks': UiToolAccountMarksResponse;
   'POST /api/v3/ui/tool-accounts/{account_id}/preferred-tool': UiSetPreferredToolResponse;
   'POST /api/v3/ui/tool-accounts/{account_id}/suspended': UiSetSuspendedResponse;
-  'POST /api/v3/ui/tool-accounts/{account_id}/weight': UiToolAccountWeightResponse;
   'PUT /api/v3/connector/activity': Apiv3ConnectorActivityResponse;
   'PUT /api/v3/connector/choices': OrchestrationConnectorChoicesResponseJSON;
   'PUT /api/v3/connector/installations': Apiv3ConnectorInstallationsResponse;
