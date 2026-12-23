@@ -47,6 +47,7 @@ import { newcomerGuide } from '../threads/newcomer-guide.js';
 import { PROGRESS_CHECK, ptQuestion } from './for-you-questions.js';
 import { ptThreadsReplies } from './for-you-threads.js';
 import { afterStack, drawStack } from './for-you-stack.js';
+import { followPile, forgetFrieze, mountFrieze, refreshFrieze, WIDE } from './for-you-frieze.js';
 import { deckEntries, plainDecks } from './for-you-deck-pure.js';
 import {
   ptAlertsContext, updateForYouGauges, ptAssemblages, ptCompactions, ptDisconnections, ptHandoff,
@@ -127,6 +128,7 @@ function ptWithdrawnHere(rid, /** @type {number | string} */ doneKey = rid) {
 function ptUpdateOnPlace() {
   const el = $('#view-pourtoi');
   if (!ptData) return;
+  refreshFrieze();
   const fr = $('.pt-fresh', el);
   if (fr) {
     fr.classList.toggle('err', !!ptState.err);
@@ -258,6 +260,7 @@ export function forgetForYou() {
   ptState.readAt = null;
   ptState.sigRendered = null;
   ptState.threadsEls.clear();
+  forgetFrieze();
   clear($('#view-pourtoi'));
 }
 
@@ -412,6 +415,7 @@ function renderForYou(/** @type {boolean} */ navigation) {
     h('span', { class: 'pt-rest-chevron', 'aria-hidden': 'true', text: '›' })), steps);
   }
   ptThreadsReplies(bottom, data);
+  mountFrieze(/** @type {HTMLElement} */ (main.parentElement));
   if (here != null) scrolls.scrollTop = here;
   if (anchor) anchor();
 }
@@ -438,10 +442,14 @@ Object.assign(ptState.callbacks, {
   redrawThreads,
   ptQuestion,
   ptPost,
+  stackDrawn: followPile,
 });
+
+// Across the width that fits the frieze, the screen is drawn the other way.
+WIDE.addEventListener('change', () => { if (current === 'pourtoi' && ptData) renderForYou(true); });
 
 // The Work / Personal switches changed: the project alerts are read and filtered again.
 // A filter change brings the other context's questions at once: that read stays quiet.
-addEventListener('odea:context-filter', () => { ptState.first = true; ptState.stale = true; refreshForYou('geste'); });
+addEventListener('odea:context-filter', () => { forgetFrieze(); ptState.first = true; ptState.stale = true; refreshForYou('geste'); });
 addEventListener('odea:spaces-loaded', refreshForYouSpaceBadges);
 addEventListener('odea:lang', refreshForYouSpaceBadges);

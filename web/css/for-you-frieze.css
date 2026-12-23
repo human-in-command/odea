@@ -1,0 +1,107 @@
+/* The frieze of "For You" (#1668): on wide screens, the list of questions beside the card.
+   Everything is under `.pt-frise`, which the screen only sets when the width fits both. */
+
+#view-pourtoi:has(> .pt-frise) { max-width: none; }
+
+.pt-layout.pt-frise { display: grid; grid-template-columns: minmax(440px, 700px) minmax(0, 900px);
+  grid-template-rows: auto 1fr; column-gap: clamp(28px, 4vw, 70px); justify-content: center; align-items: start; }
+.pt-frise > .pt-fr-list { grid-column: 1; grid-row: 1 / span 2; }
+.pt-frise > .pt-main { grid-column: 2; grid-row: 1; max-width: none; margin: 0; }
+.pt-frise > .pt-bottom { grid-column: 2; grid-row: 2; min-width: 0; }
+
+/* what the list says already */
+.pt-frise .pt-then-q, .pt-frise .pt-then .pt-kicker, .pt-frise .pt-stacks, .pt-frise .pt-prog,
+.pt-frise .pt-ghost, .pt-frise .pt-hero .pt-ctx, .pt-frise .pt-rest { display: none; }
+
+.pt-frise .pt-h1 { font-family: var(--serif); font-size: 22px; font-weight: 400; letter-spacing: 0; }
+
+/* one line at the top: how many wait, the automatic answers, the time of the read */
+.pt-frise .pt-main { position: relative; }
+.pt-frise .pt-main > .aa { position: absolute; top: 3px; right: 120px; z-index: 3; margin: 0; }
+.pt-frise .pt-main > .aa .aa-btn { background: none; border-color: transparent; }
+
+/* -- the list ---------------------------------------------------------------- */
+.pt-fr-list { position: sticky; top: 0; height: calc(100dvh - 150px); min-height: 420px; overflow-y: auto;
+  overflow-anchor: none; scrollbar-width: thin; outline: none;
+  -webkit-mask-image: linear-gradient(transparent, var(--text) 28px, var(--text) calc(100% - 48px), transparent);
+  mask-image: linear-gradient(transparent, var(--text) 28px, var(--text) calc(100% - 48px), transparent); }
+.pt-fr-list:focus-visible { box-shadow: inset 2px 0 0 var(--accent); }
+
+.pt-fr-head { padding: 16px 0 6px 134px; font: italic 400 16px var(--serif); color: var(--muted); }
+
+.pt-fr-row { position: relative; display: grid; grid-template-columns: 66px 56px minmax(0, 1fr); align-items: center;
+  column-gap: 8px; min-height: 64px; padding: 8px 12px 8px 0; cursor: pointer; }
+/* the axis, on which the faces sit */
+.pt-fr-row::before { content: ''; position: absolute; left: 102px; top: 0; bottom: 0; width: 1px; background: var(--line); }
+.pt-fr-time { font: 11px var(--mono); color: var(--faint); text-align: right; }
+.pt-fr-face { position: relative; justify-self: center; display: grid; place-items: center; width: 30px; height: 30px;
+  border-radius: 50%; border: 1px solid var(--line); background: var(--bg); color: var(--text);
+  font: 650 10px var(--mono); outline: 6px solid var(--bg); }
+.pt-fr-row.past.by-auto .pt-fr-face, .pt-fr-row.system .pt-fr-face { border-style: dashed; border-color: var(--muted); }
+.pt-fr-row.past.by-you .pt-fr-face { border-color: var(--or-2); }
+.pt-fr-text { min-width: 0; }
+.pt-fr-q { display: block; font-family: var(--serif); line-height: 1.28; color: var(--text); overflow-wrap: anywhere; }
+.pt-fr-meta { display: block; margin-top: 3px; font-size: 12px; line-height: 1.4; color: var(--faint); overflow-wrap: anywhere; }
+.pt-fr-by.by-you { color: var(--or-2); }
+.pt-fr-by.by-auto { color: var(--muted); }
+
+/* the further from the question shown, the quieter: by size and ink, never by opacity */
+.pt-fr-row.step-1 .pt-fr-q { font-size: 19px; }
+.pt-fr-row.step-2 .pt-fr-q { font-size: 17px; color: var(--muted); }
+.pt-fr-row.step-3 .pt-fr-q { font-size: 15px; color: var(--faint); }
+.pt-fr-row:hover .pt-fr-q { color: var(--text-strong); }
+
+.pt-fr-row.step-0 { min-height: 132px; }
+.pt-fr-row.step-0 .pt-fr-q { font-size: 30px; line-height: 1.15; letter-spacing: -.012em; color: var(--text-strong); text-wrap: balance; }
+.pt-fr-row.step-0 .pt-fr-meta { margin-top: 9px; font-size: 13px; color: var(--muted); }
+.pt-fr-row.step-0 .pt-fr-time { color: var(--text); }
+.pt-fr-row.step-0 .pt-fr-face { width: 52px; height: 52px; font-size: 13px; border-color: var(--text-strong); }
+
+/* -- the card ---------------------------------------------------------------- */
+.pt-frise .pt-stack[hidden] { display: none; }
+.pt-layout.pt-frise .pt-card.above, .pt-layout.pt-frise .pt-card.pt-fr-past { padding: 30px 40px 26px; border: 0; border-radius: 18px;
+  background: color-mix(in srgb, var(--text) 4.5%, var(--bg)); box-shadow: none; }
+.pt-frise .pt-card::before, .pt-frise .pt-card::after { display: none; }
+.pt-layout.pt-frise .pt-card .pt-copts { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.pt-layout.pt-frise .pt-card .pt-copt { border-color: transparent; border-radius: 12px;
+  background: color-mix(in srgb, var(--text) 4%, transparent); }
+.pt-layout.pt-frise .pt-card .pt-copt.reco { background: color-mix(in srgb, var(--text) 10%, transparent); }
+.pt-layout.pt-frise .pt-card .pt-copt.chosen, .pt-layout.pt-frise .pt-card .pt-copt.checked { border-color: var(--or-2); }
+.pt-layout.pt-frise .pt-card .pt-copt-l { font-family: var(--serif); font-size: 17px; font-weight: 500; }
+.pt-fr-conf { margin-left: auto; padding-left: 14px; font: 12px var(--mono); color: var(--muted); white-space: nowrap; }
+.pt-layout.pt-frise .pt-card .pt-reply .btn.primary { border: 0; border-radius: 99px; font-weight: 650;
+  padding-inline: 28px; align-self: center; min-height: 44px; }
+.pt-layout.pt-frise .pt-card .pt-text, .pt-layout.pt-frise .pt-card .pt-close-note { border-color: transparent;
+  border-bottom-color: var(--line); background: transparent; border-radius: 0; }
+.pt-layout.pt-frise .pt-card .pt-qhead .chip { border-color: transparent; background: none; box-shadow: none; font-weight: 400; color: var(--faint); }
+
+/* the actions under the card, as one quiet line */
+.pt-frise .pt-actions { gap: 34px; }
+.pt-layout.pt-frise .pt-actions .pt-circle { display: none; }
+.pt-layout.pt-frise .pt-actions .pt-g { flex-direction: row; font-size: 13px; color: var(--muted); }
+.pt-layout.pt-frise .pt-actions .pt-g:hover { color: var(--text-strong); }
+.pt-layout.pt-frise .pt-actions .pt-g.suiv { color: var(--text-strong); font-weight: 600; }
+.pt-frise .pt-ctitle { font-family: var(--serif); font-size: clamp(27px, 2.1vw, 40px); font-weight: 400;
+  line-height: 1.14; letter-spacing: -.012em; text-wrap: balance; }
+.pt-fr-state { margin: 0; font-size: 13px; color: var(--muted); }
+.pt-fr-state b { color: var(--text); }
+.pt-fr-state.by-you b { color: var(--or-2); }
+
+.pt-fr-choices { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.pt-fr-choices li { display: flex; align-items: center; gap: 14px; padding: 13px 18px; border: 1px solid var(--line);
+  border-radius: 12px; color: var(--faint); }
+.pt-fr-choices li.chosen { color: var(--text-strong); border-color: var(--muted); }
+.pt-fr-choices li.chosen.by-you { border-color: var(--or-2); }
+.pt-fr-picked { margin-left: auto; font: italic 14px var(--serif); color: var(--muted); }
+.pt-fr-words { margin: 0; padding-left: 16px; border-left: 2px solid var(--line); color: var(--text); }
+.pt-fr-corrected { margin: 0; color: var(--text); }
+.pt-fr-open { align-self: flex-start; }
+
+.pt-fr-unpin { margin-left: auto; padding: 0; border: 0; background: none; color: var(--muted); font: 12px var(--sans);
+  text-decoration: underline; cursor: pointer; }
+
+.pt-fr-flash { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .pt-fr-row .pt-fr-face, .pt-fr-row .pt-fr-q { transition: width .2s, height .2s, font-size .2s, color .2s; }
+}

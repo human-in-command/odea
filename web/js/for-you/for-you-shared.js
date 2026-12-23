@@ -42,11 +42,13 @@ export const PHONE = window.matchMedia('(max-width: 640px)');
  * @property {(force: boolean) => void} redrawThreads
  * @property {typeof import('./for-you-questions.js').ptQuestion} ptQuestion
  * @property {typeof import('./for-you-post.js').ptPost} ptPost
+ * @property {() => void} stackDrawn the pile was redrawn
  */
 
 export const ptState = {
   current: /** @type {number | null} */ (null), // request_id of the top card
   order: /** @type {number[]} */ ([]), // request_ids to decide, in the order of the displayed pile
+  peek: /** @type {number | null} */ (null), // a question put later, shown while pointed at
   seq: 0,               // a more recent read cancels the rendering of the old one
   data: /** @type {ForYouData | null} */ (null), // last successful read
   readAt: /** @type {Date | null} */ (null), // when `data` was read
