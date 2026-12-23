@@ -389,7 +389,7 @@ func TestWorkerServiceIntegration(t *testing.T) {
 			INSERT INTO handoffs (
 				session_id, agent_id, state, requester_kind, requester_handle,
 				owner_user_id, handoff_note, action_id, requested_at, due_at, deposited_at
-			) VALUES ($1, $2, 'odea/host.session.spawn', 'operator', 'Odea', $3, 'handoff context', $4, $5, $6, $5)
+			) VALUES ($1, $2, 'launch', 'operator', 'Odea', $3, 'handoff context', $4, $5, $6, $5)
 			RETURNING id
 		`, fx.sessionID, fx.agentID, fx.userID, actionID, baseNow.Add(-20*time.Minute), baseNow.Add(10*time.Minute)).Scan(&handoffID); err != nil {
 			t.Fatalf("seed linked handoff: %v", err)
