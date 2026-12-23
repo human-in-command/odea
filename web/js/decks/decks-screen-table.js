@@ -6,8 +6,7 @@
  */
 
 import { h } from '../core/core.js';
-import { imageFrame } from '../attachments/attachments.js';
-import { blockCommentButtonState, classifyDeckAttachment, fileOf, remarksLabel, statusClass, verdictButtonTitle } from './decks-pure.js';
+import { blockCommentButtonState, remarksLabel, statusClass, verdictButtonTitle } from './decks-pure.js';
 import { recommendedKey } from './decks-answer-pure.js';
 import { followVerdicts, recommendedCounts, rowText } from './decks-table-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
@@ -16,17 +15,16 @@ import { ic } from './decks-screen-shared.js';
 /** @typedef {import('./decks-screen-shared.js').DeckBlock} DeckBlock */
 /** @typedef {import('./decks-screen-shared.js').DeckDeps} DeckDeps */
 /** @typedef {import('./decks-table-pure.js').TableGroup} TableGroup */
-/** @typedef {import('../attachments/attachments-types-pure.js').Attachment} Attachment */
 
 /**
- * @typedef {Pick<DeckDeps, 'state' | 'tid' | 'brs' | 'choose' | 'decide' | 'openBlockModal' | 'readOnlyReasonFor' | 'propositionsMark'> & {
+ * @typedef {Pick<DeckDeps, 'state' | 'brs' | 'choose' | 'decide' | 'openBlockModal' | 'readOnlyReasonFor' | 'propositionsMark'> & {
  *   decideMany: (verdicts: ReturnType<typeof followVerdicts>) => unknown,
  * }} TableContext
  */
 
 /** @param {TableContext} ctx @param {DeckBlock} b @param {TableGroup} group */
 function rowOf(ctx, b, group) {
-  const { state, tid, brs, choose, decide, openBlockModal, readOnlyReasonFor, propositionsMark } = ctx;
+  const { state, brs, choose, decide, openBlockModal, readOnlyReasonFor, propositionsMark } = ctx;
   const { title, line } = rowText(b);
   const roReason = readOnlyReasonFor(b);
   const advised = recommendedKey(b);
@@ -34,8 +32,6 @@ function rowOf(ctx, b, group) {
     h('span', { class: 'trv-trow-title', text: title }),
     line ? h('span', { class: 'trv-trow-line', text: line }) : null);
   open.addEventListener('click', () => { choose(b.id, false); openBlockModal(b.id); });
-  const image = b.type === 'attachment' && b.attachment && classifyDeckAttachment(b.attachment) === 'image'
-    ? h('span', { class: 'trv-trow-img' }, imageFrame(tid, /** @type {Attachment} */ (fileOf(b.attachment)), { size: 's' })) : null;
   const n = (b.remarks || []).length;
   const rqState = blockCommentButtonState({ readOnlyReason: roReason || undefined, remarkCount: n });
   const remark = h('button', { class: 'trv-rq', type: 'button', disabled: rqState.disabled, title: rqState.title, dataset: { f: `r${b.id}` },
@@ -57,7 +53,7 @@ function rowOf(ctx, b, group) {
     return h('td', { class: 'trv-tcell' }, x);
   });
   const row = h('tr', { class: `trv-trow${state.current === b.id ? ' foc' : ''}`, dataset: { bloc: b.id, f: `c${b.id}` }, tabindex: '-1' },
-    h('th', { class: 'trv-trow-h', scope: 'row' }, h('div', { class: 'trv-trow-box' }, image, open),
+    h('th', { class: 'trv-trow-h', scope: 'row' }, open,
       note ? h('div', { class: 'cmp-stat', role: 'alert', text: note }) : null),
     cells,
     h('td', { class: 'trv-trow-end' }, propositionsMark(b), remark));
@@ -101,9 +97,9 @@ function tableOf(ctx, rows, all, group) {
  * @param {TableContext} deps
  */
 export function createDeckTable({
-  state, tid, brs, choose, decide, decideMany, openBlockModal, readOnlyReasonFor, propositionsMark,
+  state, brs, choose, decide, decideMany, openBlockModal, readOnlyReasonFor, propositionsMark,
 }) {
-  const ctx = { state, tid, brs, choose, decide, decideMany, openBlockModal, readOnlyReasonFor, propositionsMark };
+  const ctx = { state, brs, choose, decide, decideMany, openBlockModal, readOnlyReasonFor, propositionsMark };
   const drawTable = (/** @type {DeckBlock[]} */ rows, /** @type {DeckBlock[]} */ all, /** @type {TableGroup} */ group) => tableOf(ctx, rows, all, group);
   return { drawTable };
 }

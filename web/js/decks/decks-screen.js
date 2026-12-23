@@ -203,7 +203,7 @@ export function mountWork(/** @type {HTMLElement} */ hostName, /** @type {MountO
     boardCols, center: dom.center, state, words, isNatureReading, seg, banner, draftBanner, laidOut, card: (...a) => card(...a), renderBlockModal, readOnlyReasonFor, brs, openBlockModal, focusInput: () => focusInput(), renderedText, draw, openSheet, renders, tid, canFile, moveDialog, canCorrect, correctDialog, propositionDialog, block, openWindow, closeWindow, canWrite, panelOf, decide: (...a) => decide(...a), sendRemark, drawTable: (...a) => drawTable(...a),
   });
   const { drawTable } = createDeckTable({
-    state, tid, brs, choose: (...a) => choose(...a), decide: (...a) => decide(...a), decideMany: (...a) => decideMany(...a), openBlockModal, readOnlyReasonFor, propositionsMark,
+    state, brs, choose: (...a) => choose(...a), decide: (...a) => decide(...a), decideMany: (...a) => decideMany(...a), openBlockModal, readOnlyReasonFor, propositionsMark,
   });
   const { blockBody, card, note, decision } = createDeckCard({
     sectionBody, renderedText, tid, state, videoWorkshop, renders, isNatureReading, pill, previousVerdictAndDiff, versionsButton, blockActions, openPassageDiscussion, choose: (...a) => choose(...a), brs, passageQuote, openBlockModal, draw, canWrite, pendingPassage, sendRemark, showRefusal, readOnlyReasonFor, grid, center: dom.center, openSheet, focusInput: () => focusInput(), decide: (...a) => decide(...a),

@@ -7,11 +7,8 @@
 .trv-table thead th { color: var(--faint); font-size: .85em; }
 .trv-table .trv-tcell { width: 8em; text-align: center; }
 .trv-trow.foc { outline: 2px solid var(--accent); outline-offset: -2px; }
-.trv-trow-box { display: flex; align-items: center; gap: 8px; }
-.trv-trow-img .attachment-frame { width: 56px; height: 40px; overflow: hidden; }
-.trv-trow-img .piece-img { width: 100%; height: 100%; object-fit: cover; }
 .trv-trow-h { width: 100%; max-width: 0; }
-.trv-trow-t { display: block; flex: 1; min-width: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; padding: 0; }
+.trv-trow-t { display: block; width: 100%; min-width: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; padding: 0; }
 .trv-trow-title, .trv-trow-line { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .trv-trow-line { color: var(--faint); font-size: .85em; }
 .trv-trow-end { width: 1%; white-space: nowrap; }
