@@ -138,7 +138,9 @@ func TestE2EFullRecette(t *testing.T) {
 			t.Fatalf("parse baseURL: %v", err)
 		}
 		rpID := u.Hostname()
-		origin := fmt.Sprintf("https://%s", u.Host)
+		// With neither a public address nor a relying party set, the server
+		// expects the origin of an HTTPS proxy on the default port.
+		origin := "https://" + rpID
 
 		rPKOpts := c.do(t, http.MethodPost, "/api/v3/ui/passkeys/options",
 			c.authOperator(t),
@@ -411,6 +413,14 @@ func TestE2EFullRecette(t *testing.T) {
 			t.Fatalf("POST /api/v3/ui/answer: status=%d body=%s", rAnswer.Status, string(rAnswer.Body))
 		}
 
+		// Nothing delivers the thread to this session: it reads before writing again.
+		catchUp := func() {
+			c.do(t, http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages", threadID),
+				c.authSession(agent.IDStr),
+			).RequireStatus(t, http.StatusOK)
+		}
+		catchUp()
+
 		// Create a second question specifically to verify POST /api/v3/ui/question/{id}/close.
 		rAsk2 := c.do(t, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/requests", threadID),
 			c.authSession(agent.IDStr),
@@ -437,6 +447,7 @@ func TestE2EFullRecette(t *testing.T) {
 			withJSON(t, map[string]any{"reason": "No longer needed"}),
 		)
 		rCloseQ.RequireStatus(t, http.StatusOK)
+		catchUp()
 
 		// Emoji reaction on last message.
 		rReact := c.do(t, http.MethodPut,
@@ -691,16 +702,9 @@ func TestE2EFullRecette(t *testing.T) {
 		if rDeck.Status != http.StatusOK && rDeck.Status != http.StatusCreated {
 			t.Fatalf("create deck: status=%d body=%s", rDeck.Status, string(rDeck.Body))
 		}
-		deckMap := rDeck.JSONMap(t)
-		deckID := extractIDField(t, deckMap, "deck")
-		verdictKey := "retenu"
-		if choices, ok := deckMap["choices"].([]any); ok && len(choices) > 0 {
-			if ch, ok := choices[0].(map[string]any); ok {
-				if k, ok := ch["key"].(string); ok && k != "" {
-					verdictKey = k
-				}
-			}
-		}
+		deckID := extractIDField(t, rDeck.JSONMap(t), "deck")
+		// Choices belong to each panel; a panel without any asks no decision.
+		verdictKey := "keep"
 
 		rBlock := c.do(t, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks/%d/blocks", threadID, deckID),
 			c.authSession(agent.IDStr),
@@ -708,6 +712,7 @@ func TestE2EFullRecette(t *testing.T) {
 				"kind":    "text",
 				"title":   "Database Migration Plan",
 				"content": "Zero-downtime PostgreSQL 17 migration verified.",
+				"choices": []string{"Keep", "Redo"},
 			}),
 		)
 		if rBlock.Status != http.StatusOK && rBlock.Status != http.StatusCreated {
@@ -1403,6 +1408,7 @@ func TestE2EFullRecette(t *testing.T) {
 
 		// 7e. Permissions: question -> long-poll -> UI answer -> wakeup.
 		permID := uniqueName("perm")
+		permDigest := fmt.Sprintf("%x", sha256.Sum256([]byte(`{"cmd":"echo ok"}`)))
 		c.do(t, http.MethodPut, "/api/v3/connector/permissions",
 			authConn(),
 			withJSON(t, map[string]any{
@@ -1411,7 +1417,7 @@ func TestE2EFullRecette(t *testing.T) {
 				"type":         "tool",
 				"tool":         "bash",
 				"input":        map[string]any{"cmd": "echo ok"},
-				"input_sha256": "deadbeef",
+				"input_sha256": permDigest,
 				"options":      []string{"allow", "deny"},
 			}),
 		).RequireStatus(t, http.StatusOK)
@@ -1426,7 +1432,7 @@ func TestE2EFullRecette(t *testing.T) {
 
 		c.do(t, http.MethodPost, fmt.Sprintf("/api/v3/ui/permissions/%s/answer", url.PathEscape(permID)),
 			c.authOperator(t),
-			withJSON(t, map[string]any{"decision": "allow"}),
+			withJSON(t, map[string]any{"decision": "allow", "input_sha256": permDigest}),
 		).RequireStatus(t, http.StatusOK)
 
 		rPermAns := <-permAnsCh
@@ -1436,11 +1442,22 @@ func TestE2EFullRecette(t *testing.T) {
 		}
 
 		// 7f. Reconnect flow.
+		var connMachineID int64
+		rMachines := c.do(t, http.MethodGet, "/api/v3/machines", c.authOperator(t))
+		rMachines.RequireStatus(t, http.StatusOK)
+		for _, raw := range extractListField(t, rMachines.JSONMap(t), "machines") {
+			if m, ok := raw.(map[string]any); ok && m["machine"] == connMachine {
+				connMachineID = mustInt64(t, m, "id")
+			}
+		}
+		if connMachineID == 0 {
+			t.Fatalf("machine %q not listed: %s", connMachine, string(rMachines.Body))
+		}
 		rStartReconn := c.do(t, http.MethodPost, "/api/v3/ui/reconnect",
 			c.authOperator(t),
 			withJSON(t, map[string]any{
-				"machine": connMachine,
-				"tool":    "gemini",
+				"machine_id": connMachineID,
+				"tool":       "gemini",
 			}),
 		)
 		if rStartReconn.Status != http.StatusOK && rStartReconn.Status != http.StatusCreated {
@@ -1504,7 +1521,6 @@ func TestE2EFullRecette(t *testing.T) {
 			authConnSess(sessIDStr),
 			withJSON(t, map[string]any{
 				"machine": connMachine,
-				"tool":    "gemini",
 				"role":    "restricted-spawn",
 				"level":   "max",
 			}),

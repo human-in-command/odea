@@ -62,7 +62,8 @@ func realToolLifecycle(t *testing.T, c *contractClient) {
 	repo := filepath.Join(root, "demo")
 	binDir := filepath.Join(home, "bin")
 	odeaDir := filepath.Join(home, ".odea")
-	for _, dir := range []string{repo, binDir, odeaDir} {
+	vibeDir := filepath.Join(home, ".vibe")
+	for _, dir := range []string{repo, binDir, odeaDir, vibeDir} {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			t.Fatalf("mkdir: %v", err)
 		}
@@ -77,6 +78,12 @@ func realToolLifecycle(t *testing.T, c *contractClient) {
 		if out, err := exec.Command("git", append([]string{"-C", repo}, args...)...).CombinedOutput(); err != nil {
 			t.Fatalf("git %v: %v\n%s", args, err, out)
 		}
+	}
+
+	// A vibe with no Mistral key is not launchable. This one is a placeholder:
+	// the proxy below keeps the connector from sending it anywhere.
+	if err := os.WriteFile(filepath.Join(vibeDir, ".env"), []byte("MISTRAL_API_KEY=placeholder\n"), 0o600); err != nil {
+		t.Fatalf("write the key of the fake tool: %v", err)
 	}
 
 	// Enrol the machine.
@@ -127,6 +134,9 @@ func realToolLifecycle(t *testing.T, c *contractClient) {
 		"ODEA_NO_DOCKER=1",
 		"ODEA_NO_STARTUP=1",
 		"ODEA_BROWSER=none",
+		// Nothing leaves the runner: loopback is never proxied, the rest dies.
+		"HTTPS_PROXY=http://127.0.0.1:9",
+		"HTTP_PROXY=http://127.0.0.1:9",
 	}
 	daemon.Stdout = logFile
 	daemon.Stderr = logFile
@@ -169,7 +179,8 @@ func realToolLifecycle(t *testing.T, c *contractClient) {
 				}
 			}
 			for _, i := range extractListField(t, m, "installations") {
-				if tool, _ := i.(map[string]any)["tool"].(string); tool == "vibe" {
+				im := i.(map[string]any)
+				if tool, _ := im["tool"].(string); tool == "vibe" && im["credential_missing"] != true {
 					return true
 				}
 			}
