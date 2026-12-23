@@ -157,6 +157,7 @@ const MODULES = [
   'for-you/for-you-alerts.js',
   'for-you/for-you-deck-pure.js',
   'for-you/for-you-deck.js',
+  'for-you/for-you-fit.js',
   'for-you/for-you-governance.js',
   'for-you/for-you-ops.js',
   'for-you/for-you-post.js',

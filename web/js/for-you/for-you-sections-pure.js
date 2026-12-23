@@ -148,6 +148,26 @@ export function bodyMode(phone, expanded, overflows) {
 }
 
 /**
+ * Whether the content of a box is taller than the box (a 2 px tolerance for rounding).
+ * @param {number} scrollHeight
+ * @param {number} clientHeight
+ */
+export function overflowsBox(scrollHeight, clientHeight) {
+  return scrollHeight > clientHeight + 2;
+}
+
+/**
+ * Whether the top card takes its height (`tall`) on the phone: its content overflows the
+ * screen. Never on desktop.
+ * @param {boolean} phone
+ * @param {number} scrollHeight
+ * @param {number} clientHeight
+ */
+export function cardIsTall(phone, scrollHeight, clientHeight) {
+  return phone && overflowsBox(scrollHeight, clientHeight);
+}
+
+/**
  * The title of "For You" when a tool is cut off on a machine (without a waiting decision).
  * @param {NonNullable<Payload['disconnections']>} deco
  */
