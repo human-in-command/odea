@@ -15,11 +15,15 @@ import (
 // is accepted.
 const requestTypeMethod = "OpenAPIRequestType"
 
+// requestExamplesMethod gives the examples of a body.
+const requestExamplesMethod = "OpenAPIExamples"
+
 // requestBuilder translates the Go types handlers decode into OpenAPI request
 // schemas.
 type requestBuilder struct {
 	pkg      *Package
 	declared func(fn *types.Func) (string, bool)
+	examples func(fn *types.Func) (string, bool)
 	comments *commentIndex
 	schemas  map[string]*yaml.Node
 	gaps     []string
@@ -39,6 +43,7 @@ func newRequestBuilder(pkg *Package) *requestBuilder {
 	return &requestBuilder{
 		pkg:      pkg,
 		declared: declaredShapesOf(pkg, requestTypeMethod),
+		examples: declaredShapesOf(pkg, requestExamplesMethod),
 		comments: newCommentIndex(pkg),
 		schemas:  map[string]*yaml.Node{},
 	}
@@ -121,6 +126,7 @@ func (b *requestBuilder) component(n *types.Named, st *types.Struct) *yaml.Node 
 		title = name
 	}
 	appendPair(node, "title", strNode(title))
+	b.addExamples(node, n)
 	if known && marshalNodeKey(before) != marshalNodeKey(node) {
 		b.fail("two different request schemas are named %s: rename one with name=", name)
 	}
@@ -243,4 +249,29 @@ func literalNode(text string, schema *yaml.Node) *yaml.Node {
 
 func appendPair(node *yaml.Node, key string, value *yaml.Node) {
 	node.Content = append(node.Content, strNode(key), value)
+}
+
+// addExamples writes the examples a body gives of itself, as a JSON array.
+func (b *requestBuilder) addExamples(node *yaml.Node, n *types.Named) {
+	for i := 0; i < n.NumMethods(); i++ {
+		if n.Method(i).Name() != requestExamplesMethod {
+			continue
+		}
+		text, ok := b.examples(n.Method(i))
+		var doc yaml.Node
+		if !ok || yaml.Unmarshal([]byte(text), &doc) != nil || len(doc.Content) != 1 {
+			b.fail("%s of %s must return a constant JSON array", requestExamplesMethod, n.Obj().Name())
+			return
+		}
+		blockStyle(doc.Content[0])
+		appendPair(node, "examples", doc.Content[0])
+	}
+}
+
+// blockStyle drops the JSON style of a parsed node.
+func blockStyle(node *yaml.Node) {
+	node.Style = 0
+	for _, child := range node.Content {
+		blockStyle(child)
+	}
 }

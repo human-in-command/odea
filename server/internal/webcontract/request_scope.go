@@ -2,7 +2,7 @@ package webcontract
 
 // repositoryRequests is the scope applied to the repository's own document.
 var repositoryRequests = requestScope{
-	areas: map[string]bool{"content": true, "messaging": true},
+	areas: map[string]bool{"content": true, "messaging": true, "session": true},
 	// Read by the handler, absent from the document. Only gets shorter.
 	undocumented: map[string]bool{
 		"PATCH /api/v3/threads/{thread_id}/decks/{document_id}":                               true,
@@ -47,6 +47,10 @@ var repositoryRequests = requestScope{
 		"POST /api/v3/ui/threads/{thread_id}/reopen":                                          true,
 		"POST /api/v3/ui/threads/{thread_id}/requests":                                        true,
 		"PUT /api/v3/ui/threads/{thread_id}/goal":                                             true,
+	},
+	// Decoded into a map: the declared type, checked against the keys read.
+	mapped: map[string]string{
+		"PATCH /api/v3/sessions/{session_id}": "sessionPatchBody",
 	},
 	// Documented, read by no handler. Only gets shorter.
 	unread: map[string]string{
