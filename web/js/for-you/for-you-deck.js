@@ -18,9 +18,13 @@ import { forYouCorner, threadBut } from './for-you-shared.js';
 /** @typedef {import('../decks/decks-blocks-pure.js').DeckBlock} DeckBlock */
 /** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3DeckDetailResponse} DeckDetail */
 
-/** @param {string} path */
-function openButton(path) {
-  return h('button', { class: 'btn primary pt-dk-open', type: 'button', text: tp('msg.open'), onclick: () => navigate(path) });
+/** The main action of the card: what it opens, said by the reading rule of the kind.
+ * @param {Deck} deck
+ * @param {string} path
+ */
+function openButton(deck, path) {
+  const key = deckKindKey(deck) === 'pt.deck_pill' ? 'msg.open_deck' : 'msg.open_doc';
+  return h('button', { class: 'btn primary pt-dk-open', type: 'button', text: tp(key), onclick: () => navigate(path) });
 }
 
 /**
@@ -104,5 +108,5 @@ export function deckCard(entry) {
     h('h2', { class: 'pt-ctitle', text: deck.question }),
     facts.el,
     deckCover(entry, path),
-    openButton(path));
+    openButton(deck, path));
 }
