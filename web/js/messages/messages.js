@@ -21,6 +21,9 @@ import { createMessageCardRenderer, deliveryEl,
 import { authorName, createEventPills } from './messages-events.js';
 import { createMarkdownEngine } from './messages-markdown.js';
 import { createMessageStream } from './messages-stream.js';
+import { adjustScale } from './messages-scale.js';
+
+export { adjustScale };
 
 /** @typedef {import('../events/events-shared-pure.js').ThreadLine} ThreadLine */
 /** @typedef {import('../core/refs-pure.js').RefsResponse} RefsResponse */
@@ -477,32 +480,6 @@ function wireLargeDiagram(block) {
     const attachment = { id: 'diagramme', name: tp('msg.diagram') };
     openImage('diagramme', attachment, () => Promise.resolve(url), { liste: [attachment], repondre: false });
   });
-}
-
-// -- scale reduction of wide blocks -------------------------------------------------------
-
-const SCALE_MIN = { tableau: 0.55, figure: 0.45 };
-
-/**
- * Shrinks the content of the wide block `el` (table, Mermaid SVG, formula) so it fits its
- * width, without going below its floor.
- * @param {HTMLElement} el
- */
-export function adjustScale(el) {
-  const table = el.classList.contains('table-wrap');
-  /** @type {HTMLElement | SVGElement | null} */
-  const target = table ? el.querySelector('table')
-    : el.classList.contains('mermaid-block') ? el.querySelector('svg')
-      // firstElementChild is typed Element; the target is used as an HTML or SVG element (style.zoom).
-      : el.classList.contains('math-block') ? /** @type {HTMLElement | null} */ (el.firstElementChild) : null;
-  if (!target) return;
-  const min = table ? SCALE_MIN.tableau : SCALE_MIN.figure;
-  target.style.zoom = '';
-  let z = 1;
-  for (let i = 0; i < 6 && el.scrollWidth > el.clientWidth + 1 && z > min; i++) {
-    z = Math.max(min, z * (el.clientWidth / el.scrollWidth) - 0.005);
-    target.style.zoom = String(z);
-  }
 }
 
 const PHONE = window.matchMedia('(max-width: 640px)');
