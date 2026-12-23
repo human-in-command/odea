@@ -171,6 +171,9 @@ type uiSessionsListResponse struct {
 	EndedSinceDays int                                `json:"ended_since_days"`
 	Active         bool                               `json:"active"`
 	AutoHandoff    *httpx.AutoHandoffSettingsResponse `json:"auto_handoff"`
+	// Unread names the parts that could not be read. The list of codes can grow:
+	// ignore one you do not know.
+	Unread []apiv3.UnreadPart `json:"unread,omitempty"`
 }
 
 // sessionPresenceFields extracts the presence-related fields of a session row.

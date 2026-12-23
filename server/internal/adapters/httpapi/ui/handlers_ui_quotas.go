@@ -226,10 +226,15 @@ func (h *Handler) handleUIQuotas(w http.ResponseWriter, r *http.Request) {
 	if h.deps.GetOwnerAccountUsageSummary != nil {
 		usageSummary = h.deps.GetOwnerAccountUsageSummary(r.Context(), actor.UserID, now)
 	}
+	var unread []apiv3.UnreadPart
+	if usageSummary.Unreadable {
+		unread = []apiv3.UnreadPart{apiv3.UnreadPartAccountUsage}
+	}
 	accounts := h.assembleQuotaAccounts(r.Context(), actor.UserID, now, accountsIn, dedupByAcc, dedupOrder, usageSummary)
 	httpx.WriteJSON(w, http.StatusOK, quotasResponse{
 		Now:          now.Format(time.RFC3339Nano),
 		ToolAccounts: accounts,
+		Unread:       unread,
 	})
 }
 

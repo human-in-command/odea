@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	sessionports "odea/server/internal/ports/session"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -36,6 +37,8 @@ type usageComputedView struct {
 	quotaEstimates []apiv3.UsagePaidQuotaEstimate
 	quotaShares    map[int64]float64
 	quotaMargins   map[int64]float64
+	// unread names the secondary reads that failed.
+	unread []apiv3.UnreadPart
 }
 
 func (h *Handler) requireUsageActor(r *http.Request) (domain.Actor, error) {
@@ -296,6 +299,7 @@ func (h *Handler) computeUsageView(
 		} else {
 			subDataOut = subData
 			view.snap = snap
+			view.unread = usageUnreadFor(actor, snap.Unread)
 			view.sessionSpaces, view.checkedSpaces = h.resolveInitialUsageSpaces(ctx, actor, snap.Sessions)
 			callerSpaces, callerKnown := view.sessionSpaces[actor.SessionID]
 
@@ -485,6 +489,7 @@ func (h *Handler) handleUsage(w http.ResponseWriter, r *http.Request) {
 		Rhythm:         view.screen.Rhythm,
 		Compare:        view.screen.Compare,
 		Sessions:       sessions,
+		Unread:         view.unread,
 	})
 	timer.Mark("write_json")
 }
@@ -503,6 +508,7 @@ func (h *Handler) attachUsageLineage(ctx context.Context, actor domain.Actor, co
 	}
 	data, err := h.deps.Sessions.GetUsageLineage(ctx, actor.UserID, ids)
 	if err != nil {
+		view.unread = h.noteUnread(ctx, view.unread, apiv3.UnreadPartSessionLineage, err)
 		return
 	}
 	visible := h.lineageVisibilityWithCache(ctx, actor.UserID, data, contextMode, view.sessionSpaces, view.checkedSpaces)
@@ -547,4 +553,20 @@ func (h *Handler) lineageVisibilityWithCache(
 	return func(id int64) bool {
 		return domain.SpaceSetVisible(knownSpaces[id], contextMode)
 	}
+}
+
+// usageUnreadFor drops the parts the caller never gets: an agent session is not
+// served the handoffs, so it is not told they could not be read.
+func usageUnreadFor(actor domain.Actor, parts []apiv3.UnreadPart) []apiv3.UnreadPart {
+	if actor.Kind != domain.ActorSession {
+		return parts
+	}
+	return slices.DeleteFunc(slices.Clone(parts), func(p apiv3.UnreadPart) bool { return p == apiv3.UnreadPartHandoffs })
+}
+
+// noteUnread adds a failed read of the handler to the parts of an answer.
+func (h *Handler) noteUnread(ctx context.Context, parts []apiv3.UnreadPart, part apiv3.UnreadPart, err error) []apiv3.UnreadPart {
+	unread := sessionapp.NewUnreadParts(h.deps.Logger)
+	unread.Read(ctx, part, err)
+	return append(parts, unread.List()...)
 }

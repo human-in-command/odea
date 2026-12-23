@@ -92,6 +92,7 @@ const MODULES = [
   'core/telemetry.js',
   'core/tints-pure.js',
   'core/tools.js',
+  'core/unread-pure.js',
   'decks/decks-anchors-pure.js',
   'decks/decks-answer-pure.js',
   'decks/decks-attachments-pure.js',

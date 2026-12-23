@@ -38,7 +38,7 @@ import { isUnmeasuredConnected, providerHasMeter, subscriptionAvailable } from '
  * @property {number|null} [retry_attempt]
  * @property {string|null} [retry_reason]
  * @property {{tokens?: number, sessions?: number, requests?: number}|null} [usage_24h]
- * @property {{tokens?: number, sessions?: number, requests?: number, daily?: number[]}|null} [usage_7d]
+ * @property {{tokens?: number, sessions?: number, requests?: number, daily?: number[], requests_measure?: string}|null} [usage_7d]
  */
 
 /**
@@ -377,6 +377,9 @@ export function sparklinePaths(values, width = 100, height = 22) {
 export function usageSparklineModel(c, view) {
   const u7 = c && c.usage_7d;
   if (u7 && typeof u7 === 'object') {
+    if (u7.requests_measure === 'unreadable') {
+      return { label: tp('abonnements.usage_7d_label'), summary: tp('unread.value'), idle: true, paths: null };
+    }
     const tokens = Number(u7.tokens) || 0;
     const sessions = Number(u7.sessions) || 0;
     const requests = Number(u7.requests) || 0;

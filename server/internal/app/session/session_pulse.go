@@ -2,8 +2,20 @@ package session
 
 import (
 	"context"
+	"fmt"
+	"log/slog"
+
+	"odea/server/internal/app/shared"
 	sessionports "odea/server/internal/ports/session"
+	"odea/shared/apiv3"
 )
+
+// UnreadParts records the failed secondary reads of one answer, for the handlers
+// that read after the snapshot.
+type UnreadParts = shared.UnreadParts
+
+// NewUnreadParts builds an empty record; a nil logger means slog.Default().
+func NewUnreadParts(logger *slog.Logger) *UnreadParts { return shared.NewUnreadParts(logger) }
 
 // PulseSnapshot aggregates the durable agent, thread-link, ended-session,
 // open-session, and launch-lineage rows required by the pulse endpoint.
@@ -17,11 +29,13 @@ type PulseSnapshot struct {
 	OpenSessionsByAgent map[int64][]sessionports.PulseOpenSessionRow
 	AllOpenSessionIDs   []int64
 	SessionAncestors    []sessionports.PulseSessionAncestorRow
+	// Unread names the secondary reads that failed.
+	Unread []apiv3.UnreadPart
 }
 
 // GetPulseSnapshot loads visible agents and batch-loads their thread links,
-// ended sessions, open sessions, and launch lineage using best-effort secondary
-// reads matching the legacy pulse handler.
+// ended sessions, open sessions, and launch lineage. A failed read of the agents
+// or of their open sessions is an error; any other failed read is named in Unread.
 func (s *Service) GetPulseSnapshot(ctx context.Context, platformAdmin bool, userID int64) (PulseSnapshot, error) {
 	agents, err := s.stores.Pulse.ListPulseAgents(ctx, platformAdmin, userID)
 	if err != nil {
@@ -38,7 +52,8 @@ func (s *Service) GetPulseSnapshot(ctx context.Context, platformAdmin bool, user
 	agentIDs, machineIDs := collectPulseAgentAndMachineIDs(agents)
 	snap.MachineIDs = machineIDs
 
-	if pairs, err := s.stores.Pulse.ListPulseAgentThreadPairs(ctx, agentIDs, platformAdmin, userID); err == nil && len(pairs) > 0 {
+	unread := shared.NewUnreadParts(nil)
+	if pairs, err := s.stores.Pulse.ListPulseAgentThreadPairs(ctx, agentIDs, platformAdmin, userID); unread.Read(ctx, apiv3.UnreadPartThreadLinks, err) && len(pairs) > 0 {
 		snap.ThreadPairs = pairs
 		snap.ThreadIDs = make([]int64, 0, len(pairs))
 		for _, p := range pairs {
@@ -46,7 +61,7 @@ func (s *Service) GetPulseSnapshot(ctx context.Context, platformAdmin bool, user
 		}
 	}
 
-	if pairs, err := s.stores.Pulse.ListPulseEndedSessionPairs(ctx, agentIDs, platformAdmin, userID); err == nil && len(pairs) > 0 {
+	if pairs, err := s.stores.Pulse.ListPulseEndedSessionPairs(ctx, agentIDs, platformAdmin, userID); unread.Read(ctx, apiv3.UnreadPartEndedSessions, err) && len(pairs) > 0 {
 		snap.EndedPairs = pairs
 		snap.EndedSessionIDs = make([]int64, 0, len(pairs))
 		for _, p := range pairs {
@@ -54,15 +69,20 @@ func (s *Service) GetPulseSnapshot(ctx context.Context, platformAdmin bool, user
 		}
 	}
 
-	if openRows, err := s.stores.Pulse.ListPulseOpenSessions(ctx, agentIDs, platformAdmin, userID); err == nil && len(openRows) > 0 {
+	openRows, err := s.stores.Pulse.ListPulseOpenSessions(ctx, agentIDs, platformAdmin, userID)
+	if err != nil {
+		return PulseSnapshot{}, fmt.Errorf("list open sessions: %w", err)
+	}
+	if len(openRows) > 0 {
 		snap.AllOpenSessionIDs = make([]int64, 0, len(openRows))
 		for _, row := range openRows {
 			snap.OpenSessionsByAgent[row.AgentID] = append(snap.OpenSessionsByAgent[row.AgentID], row)
 			snap.AllOpenSessionIDs = append(snap.AllOpenSessionIDs, row.SessionID)
 		}
-		snap.SessionAncestors = s.loadPulseSessionLineage(ctx, openRows, platformAdmin, userID)
+		snap.SessionAncestors = s.loadPulseSessionLineage(ctx, openRows, platformAdmin, userID, unread)
 	}
 
+	snap.Unread = unread.List()
 	return snap, nil
 }
 
@@ -79,6 +99,7 @@ func (s *Service) loadPulseSessionLineage(
 	openRows []sessionports.PulseOpenSessionRow,
 	platformAdmin bool,
 	userID int64,
+	unread *shared.UnreadParts,
 ) []sessionports.PulseSessionAncestorRow {
 	seedIDs := make([]int64, 0, len(openRows)*2)
 	seenSeed := make(map[int64]bool, len(openRows)*2)
@@ -98,7 +119,7 @@ func (s *Service) loadPulseSessionLineage(
 		return nil
 	}
 	ancestors, err := s.stores.Pulse.ListPulseSessionAncestors(ctx, seedIDs, platformAdmin, userID)
-	if err != nil || len(ancestors) == 0 {
+	if !unread.Read(ctx, apiv3.UnreadPartSessionLineage, err) || len(ancestors) == 0 {
 		return nil
 	}
 	loaded := make(map[int64]bool, len(ancestors))
@@ -113,7 +134,7 @@ func (s *Service) loadPulseSessionLineage(
 		}
 	}
 	if len(extraSeeds) > 0 {
-		if extra, err := s.stores.Pulse.ListPulseSessionAncestors(ctx, extraSeeds, platformAdmin, userID); err == nil {
+		if extra, err := s.stores.Pulse.ListPulseSessionAncestors(ctx, extraSeeds, platformAdmin, userID); unread.Read(ctx, apiv3.UnreadPartSessionLineage, err) {
 			ancestors = append(ancestors, extra...)
 		}
 	}

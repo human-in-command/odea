@@ -379,6 +379,7 @@ function windowsSection(c, live) {
     blocks.push(localStatusBlock(c));
   } else if (unmeasured) {
     const u24 = live.usage24h;
+    if (u24?.unreadable) blocks.push(h('div', { class: 'cp-unmeasured', text: tp('unread.value') }));
     const has24 = !!(u24 && ((u24.tokens || 0) > 0 || (u24.requests || 0) > 0));
     if (has24) {
       blocks.push(h('div', { class: 'sp-dr-unm-live' },

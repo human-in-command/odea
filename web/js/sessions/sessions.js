@@ -18,6 +18,7 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
+import { unreadSentence } from '../core/unread-pure.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { $, api, afterAction, appendAll, modelLabel, clear, errorBox, h, navigate, doSessionName,
   toolName } from '../core/core.js';
@@ -413,7 +414,8 @@ function render() {
   });
 
   drawSort(z, lines, !inOpen);
-  appendAll(clear(z.alert), last.data.active === false ? [tp('ss.actions_off')] : []);
+  const unread = unreadSentence(last.data.unread);
+  appendAll(clear(z.alert), [...(last.data.active === false ? [tp('ss.actions_off')] : []), ...(unread ? [unread] : [])]);
   appendAll(clear(z.body), [
     inHibernated ? tables.hibernatedTable(lines)
       : inTerminated ? tables.terminatedTable(lines)

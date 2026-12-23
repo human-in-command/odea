@@ -17,29 +17,29 @@ import (
 
 // quotaUsageSummary is the "usage_24h" bucket of an account.
 type quotaUsageSummary struct {
-	Tokens            int64              `json:"tokens"`
-	Input             int64              `json:"input"`
-	Output            int64              `json:"output"`
-	CacheRead         int64              `json:"cache_read"`
-	CacheWrite        int64              `json:"cache_write"`
-	CacheWriteMeasure apiv3.MeasureState `json:"cache_write_measure"`
-	Requests          int64              `json:"requests"`
-	RequestsMeasure   apiv3.MeasureState `json:"requests_measure"`
-	Sessions          int64              `json:"sessions"`
+	Tokens            int64                 `json:"tokens"`
+	Input             int64                 `json:"input"`
+	Output            int64                 `json:"output"`
+	CacheRead         int64                 `json:"cache_read"`
+	CacheWrite        int64                 `json:"cache_write"`
+	CacheWriteMeasure domain.UIMeasureState `json:"cache_write_measure"`
+	Requests          int64                 `json:"requests"`
+	RequestsMeasure   domain.UIMeasureState `json:"requests_measure"`
+	Sessions          int64                 `json:"sessions"`
 }
 
 // quotaUsage7d is the "usage_7d" bucket, with its trailing daily totals.
 type quotaUsage7d struct {
-	Tokens            int64              `json:"tokens"`
-	Input             int64              `json:"input"`
-	Output            int64              `json:"output"`
-	CacheRead         int64              `json:"cache_read"`
-	CacheWrite        int64              `json:"cache_write"`
-	CacheWriteMeasure apiv3.MeasureState `json:"cache_write_measure"`
-	Requests          int64              `json:"requests"`
-	RequestsMeasure   apiv3.MeasureState `json:"requests_measure"`
-	Sessions          int64              `json:"sessions"`
-	Daily             []int64            `json:"daily"`
+	Tokens            int64                 `json:"tokens"`
+	Input             int64                 `json:"input"`
+	Output            int64                 `json:"output"`
+	CacheRead         int64                 `json:"cache_read"`
+	CacheWrite        int64                 `json:"cache_write"`
+	CacheWriteMeasure domain.UIMeasureState `json:"cache_write_measure"`
+	Requests          int64                 `json:"requests"`
+	RequestsMeasure   domain.UIMeasureState `json:"requests_measure"`
+	Sessions          int64                 `json:"sessions"`
+	Daily             []int64               `json:"daily"`
 }
 
 // quotaWindowItem is one quota window row of an account.
@@ -92,6 +92,9 @@ type quotaAccountItem struct {
 type quotasResponse struct {
 	Now          string             `json:"now"`
 	ToolAccounts []quotaAccountItem `json:"tool_accounts"`
+	// Unread names the parts that could not be read. The list of codes can grow:
+	// ignore one you do not know.
+	Unread []apiv3.UnreadPart `json:"unread,omitempty"`
 }
 
 // quotasDegradedResponse is the payload served without a database: the three
@@ -256,9 +259,9 @@ func enrichQuotaAccountEntry(
 		Output:            sum.Last24h.Output,
 		CacheRead:         sum.Last24h.CacheRead,
 		CacheWrite:        sum.Last24h.CacheWrite,
-		CacheWriteMeasure: apiv3.MeasureStateOf(sum.Last24h.CacheWriteReported),
+		CacheWriteMeasure: domain.UIMeasureStateOf(!usageSummary.Unreadable, sum.Last24h.CacheWriteReported),
 		Requests:          sum.Last24h.Requests,
-		RequestsMeasure:   apiv3.MeasureStateOf(sum.Last24h.RequestsReported),
+		RequestsMeasure:   domain.UIMeasureStateOf(!usageSummary.Unreadable, sum.Last24h.RequestsReported),
 		Sessions:          sum.Last24h.Sessions,
 	}
 	daily := make([]int64, 7)
@@ -269,9 +272,9 @@ func enrichQuotaAccountEntry(
 		Output:            sum.Last7d.Output,
 		CacheRead:         sum.Last7d.CacheRead,
 		CacheWrite:        sum.Last7d.CacheWrite,
-		CacheWriteMeasure: apiv3.MeasureStateOf(sum.Last7d.CacheWriteReported),
+		CacheWriteMeasure: domain.UIMeasureStateOf(!usageSummary.Unreadable, sum.Last7d.CacheWriteReported),
 		Requests:          sum.Last7d.Requests,
-		RequestsMeasure:   apiv3.MeasureStateOf(sum.Last7d.RequestsReported),
+		RequestsMeasure:   domain.UIMeasureStateOf(!usageSummary.Unreadable, sum.Last7d.RequestsReported),
 		Sessions:          sum.Last7d.Sessions,
 		Daily:             daily,
 	}

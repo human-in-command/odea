@@ -41,4 +41,7 @@ type UsageModelsResponse struct {
 	UnknownShare int `json:"unknown_share"`
 	// MixedPlans counts finished launches left out because they crossed plans.
 	MixedPlans int `json:"mixed_plans"`
+	// Unread names the parts that could not be read. The list of codes can grow:
+	// ignore one you do not know.
+	Unread []UnreadPart `json:"unread,omitempty"`
 }

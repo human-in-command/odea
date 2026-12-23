@@ -6,6 +6,7 @@
 
 import { api, clear, h } from '../core/core.js';
 import { isAbortError } from '../core/core-pure.js';
+import { unreadSentence } from '../core/unread-pure.js';
 import { currentAppLanguage, normalizeLanguage } from '../i18n/i18n-pure.js';
 import { t as tr } from '../i18n/i18n.js';
 import { buildUsageModelsTable, buildUsageModelsUrl } from './usage-models-pure.js';
@@ -31,8 +32,10 @@ export function mountUsageModels(slot) {
     const body = table.rows.map((r) => h('tr', { class: r.tooFew ? 'um-few' : '' },
       ...[r.level, r.model, r.plan, r.launches, r.share, r.requests, r.duration, r.handoffs, r.ranOut, r.incidents]
         .map((text) => h('td', { text }))));
+    const unread = unreadSentence(data?.unread, lang);
     slot.appendChild(h('section', { class: 'ut-card' },
       h('h2', { class: 'ut-card-title', text: tr('usage.models_title') }),
+      unread ? h('div', { class: 'error-line', role: 'status', text: unread }) : null,
       body.length
         ? h('div', { class: 'um-scroll' }, h('table', { class: 'um-table' },
           h('thead', null, h('tr', null, ...COLUMNS.map((c) => h('th', { scope: 'col', text: tr(`usage.models_col_${c}`) })))),

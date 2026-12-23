@@ -436,3 +436,25 @@ const (
 	UnreadPartSuccessorPresence UnreadPart = "successor_presence"
 	UnreadPartAutoHandoffCount  UnreadPart = "auto_handoff_count"
 )
+
+// Unread parts of the session list, the pulse and the usage of sessions.
+const (
+	UnreadPartRepoColors      UnreadPart = "repo_colors"
+	UnreadPartMessageCounts   UnreadPart = "message_counts"
+	UnreadPartSessionLaunches UnreadPart = "session_launches"
+	UnreadPartThreadSubjects  UnreadPart = "thread_subjects"
+	UnreadPartMeasuredSince   UnreadPart = "measured_since"
+	UnreadPartHandoffs        UnreadPart = "handoffs"
+	UnreadPartQuotaHistory    UnreadPart = "quota_history"
+	UnreadPartSubscriptions   UnreadPart = "subscriptions"
+	UnreadPartCycleVolumes    UnreadPart = "cycle_volumes"
+	UnreadPartAccountUsage    UnreadPart = "account_usage"
+	UnreadPartSessionLineage  UnreadPart = "session_lineage"
+	UnreadPartSessionThreads  UnreadPart = "session_threads"
+	UnreadPartLastMessages    UnreadPart = "last_messages"
+	UnreadPartSessionActions  UnreadPart = "session_actions"
+	UnreadPartTakeovers       UnreadPart = "takeovers"
+	UnreadPartThreadLinks     UnreadPart = "thread_links"
+	UnreadPartEndedSessions   UnreadPart = "ended_sessions"
+	UnreadPartLaunchThreads   UnreadPart = "launch_threads"
+)

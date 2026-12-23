@@ -79,8 +79,12 @@ func (h *Handler) usageMinutesResponse(
 	// spaces) and a failed read gives none. An empty list is a successful read
 	// of a session without chain.
 	var step []apiv3.UsageLineageStep
+	unread := detail.Unread
 	if actor.Kind != domain.ActorSession {
-		if data, err := h.deps.Sessions.GetUsageLineage(r.Context(), actor.UserID, []int64{detail.Session.ID}); err == nil {
+		data, err := h.deps.Sessions.GetUsageLineage(r.Context(), actor.UserID, []int64{detail.Session.ID})
+		if err != nil {
+			unread = h.noteUnread(r.Context(), unread, apiv3.UnreadPartSessionLineage, err)
+		} else {
 			visible := h.lineageVisibility(r.Context(), actor.UserID, data, contextMode)
 			step = domain.BuildUsageLineage(detail.Session.ID, data.Edges, data.Sessions, visible)
 			if step == nil {
@@ -93,7 +97,7 @@ func (h *Handler) usageMinutesResponse(
 		SessionID: s.ID, Tool: s.Tool, Model: s.Model,
 		ThreadID: detail.ThreadID, ThreadSubject: detail.ThreadSubject,
 		From: from.Format(time.RFC3339Nano), To: to.Format(time.RFC3339Nano),
-		Totals: totals, Lineage: step, Minutes: minutes,
+		Totals: totals, Lineage: step, Minutes: minutes, Unread: unread,
 		Code: usageStrPtr(s.Code), Role: usageStrPtr(s.Role), AccountLabel: usageStrPtr(s.AccountLabel),
 	}
 	if s.BillingTier != "" {

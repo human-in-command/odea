@@ -1,6 +1,7 @@
 package session
 
 import (
+	"fmt"
 	"net/http"
 	"sort"
 	"strings"
@@ -73,6 +74,10 @@ func (h *Handler) handleUIUsageParity(w http.ResponseWriter, r *http.Request) {
 		IncludeMessageCounts: false,
 		IncludeLineage:       false,
 	}, timer)
+	if view.loadErr != nil {
+		httpx.WriteError(w, r, h.deps.Logger, view.loadErr)
+		return
+	}
 
 	acc := usageAccumulation{
 		sessionsOut: make([]uiUsageSessionItem, 0, len(view.screen.Sessions)),
@@ -139,6 +144,7 @@ func (h *Handler) handleUIUsageParity(w http.ResponseWriter, r *http.Request) {
 		QuotaEstimates:  view.quotaEstimates,
 		Rhythm:          &rhythmOut,
 		Compare:         &compareOut,
+		Unread:          view.unread,
 	})
 	timer.Mark("write_json")
 }
@@ -190,7 +196,11 @@ func (h *Handler) resolveUsageRange(r *http.Request, now time.Time) (since, unti
 	if rawWin == "all" {
 		var oldest *time.Time
 		if h.deps.Sessions != nil {
-			oldest = h.deps.Sessions.GetOldestActivityMinute(r.Context())
+			// The whole history starts there: without it the range is unknown.
+			oldest, err = h.deps.Sessions.GetOldestActivityMinute(r.Context())
+			if err != nil {
+				return time.Time{}, time.Time{}, domain.UsageWindow{}, false, fmt.Errorf("read the oldest activity minute: %w", err)
+			}
 		}
 		since, win = domain.BuildAllUsageWindow(oldest, now)
 		return since, until, win, false, nil

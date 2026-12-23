@@ -142,6 +142,9 @@ type uiUsageResponse struct {
 	ContextCost     *apiv3.UsageContextCostSummary      `json:"context_cost,omitempty"`
 	Rhythm          *apiv3.UsageRhythm                  `json:"rhythm,omitempty"`
 	Compare         *apiv3.UsageCompare                 `json:"compare,omitempty"`
+	// Unread names the parts that could not be read. The list of codes can grow:
+	// ignore one you do not know.
+	Unread []apiv3.UnreadPart `json:"unread,omitempty"`
 }
 
 // usageBillingTierPtr exposes a typed billing tier as a non-nil pointer, or nil when
