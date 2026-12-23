@@ -28,6 +28,10 @@ export const CROSSING_MS = 450;
  * @typedef {{ items: HistoryItem[], next: string | null, previous: string | null }} History
  */
 
+/** The requests an agent waits on against a clock: ahead of the approvals. */
+const EXPIRES = new Set(['sys-permissions', 'sys-disconnections']);
+/** More than a row can show: its end is cut by the screen. */
+const ROW_CHARS = 300;
 const HEAD_PX = 44;
 const ROW_PX = 64;
 const OPEN_PX = 132;
@@ -110,8 +114,8 @@ export function chosenOptions(item) {
 
 /** @param {string | null | undefined} content */
 export function rowTitle(content) {
-  const { title, body } = splitQuestion(content || '');
-  return title || body.split('\n')[0].replace(/[*_`#>]/g, '').trim();
+  const { title, body } = questionTitle(content || '');
+  return title || readableExcerpt(body).slice(0, ROW_CHARS);
 }
 
 /**
@@ -174,7 +178,7 @@ export function friezeRows(history, live, heading) {
   const groups = /** @type {const} */ ([
     ['past', past],
     // a permission or a lost machine stops an agent: it comes before the questions
-    ['waiting', [...live.system.filter((r) => r.urgent), ...present.filter((r) => r.kind === 'waiting'),
+    ['waiting', [...live.system.filter((r) => r.urgent).sort((a, b) => Number(EXPIRES.has(b.key)) - Number(EXPIRES.has(a.key))), ...present.filter((r) => r.kind === 'waiting'),
       ...live.system.filter((r) => !r.urgent)]],
     ['later', [...present.filter((r) => r.kind === 'later'), ...reminded]],
   ]);

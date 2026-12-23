@@ -120,20 +120,31 @@
 .pt-frise .pt-ctitle.pt-fr-long { font-size: clamp(22px, 1.5vw, 27px); line-height: 1.25; }
 
 /* -- the threads, without a box: name, last message on two lines, who and when -- */
-.pt-frise .pt-thread .pt-goal, .pt-frise .pt-thread .pt-corner { display: none; }
-.pt-frise .pt-thread .pt-fsubj { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pt-frise .pt-thread { position: relative; }
+.pt-frise .pt-thread .pt-goal, .pt-frise .pt-thread .pt-fage, .pt-frise .pt-thread .pt-waiting, .pt-frise .pt-thread .pt-x-older { display: none; }
+/* the name on one line, the dot of what is new and the pin beside it */
+.pt-frise .pt-thread .pt-fsub { flex-wrap: nowrap; height: 28px; overflow: hidden; }
+.pt-frise .pt-thread .pt-fsubj { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pt-frise .pt-thread .pt-fsub .nouveau { flex: none; box-sizing: border-box; width: 8px; height: 8px; min-width: 0; overflow: hidden; padding: 0;
+  border: 0; border-radius: 50%; background: var(--accent); box-shadow: none; font-size: 0; }
 .pt-frise .pt-thread .pt-x { display: flex; flex-direction: column; }
 .pt-frise .pt-thread .pt-xt { order: 1; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 .pt-frise .pt-thread .pt-xh { order: 2; margin-top: 6px; }
 .pt-frise .pt-thread .pt-x > :not(.pt-xt):not(.pt-xh) { order: 3; }
 .pt-fr-allthreads { margin-top: 18px; }
-/* the buttons come with the pointer or the keyboard; a touch screen always shows them */
+/* the buttons and the other badges come with the pointer or the keyboard, the buttons over the
+   foot of the thread so that nothing moves; a touch screen always shows them */
 @media (hover: hover) {
-  .pt-frise .pt-thread .pt-fact { opacity: 0; }
-  .pt-frise .pt-thread:hover .pt-fact, .pt-frise .pt-thread:focus-within .pt-fact { opacity: 1; }
+  .pt-frise .pt-thread:not(:hover):not(:focus-within) .pt-fsub > :not(.pt-fsubj):not(.nouveau):not(.tpin.on):not(.dz):not(.pt-bgjob-dots) { display: none; }
+  .pt-frise .pt-thread .pt-fact { position: absolute; left: 0; right: 0; bottom: 0; padding-top: 16px; background: var(--bg); opacity: 0; pointer-events: none; }
+  .pt-frise .pt-thread:hover .pt-fact, .pt-frise .pt-thread:focus-within .pt-fact { opacity: 1; pointer-events: auto; }
+  /* while writing, they take their own place under the field */
+  .pt-frise .pt-thread:has(.pt-write:not([hidden])) .pt-fact { position: static; opacity: 1; pointer-events: auto; }
 }
 
-:root #app .pt-layout.pt-frise .pt-threads { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; align-items: start; }
+:root #app .pt-layout.pt-frise .pt-threads { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 18px 28px;
+  align-items: stretch; }
+@media (min-width: 1700px) { :root #app .pt-layout.pt-frise .pt-threads { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 :root #app .pt-layout.pt-frise .card.pt-thread { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; transform: none; }
 :root #app .pt-layout.pt-frise .pt-thread .pt-fsub { border: 0; }
 :root #app .pt-layout.pt-frise .pt-thread::before, :root #app .pt-layout.pt-frise .pt-thread::after { display: none; }
@@ -152,7 +163,8 @@
 .pt-fr-corrected { margin: 0; color: var(--text); }
 .pt-fr-open { align-self: flex-start; }
 
-.pt-fr-urgent { align-self: flex-start; margin-bottom: 8px; padding: 6px 14px; border: 1px solid var(--warn); border-radius: 99px;
+.pt-fr-urgents { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.pt-fr-urgent { padding: 6px 14px; border: 1px solid var(--warn); border-radius: 99px;
   background: transparent; color: var(--text-strong); font: 600 13px var(--sans); cursor: pointer; }
 .section-title .pt-fr-unpin { text-transform: none; letter-spacing: 0; }
 .pt-fr-unpin { margin-left: auto; padding: 0; border: 0; background: none; color: var(--muted); font: 12px var(--sans);

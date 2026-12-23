@@ -344,17 +344,17 @@ function showSelected() {
 function showUrgent() {
   const main = $('#view-pourtoi .pt-main');
   if (!main) return;
-  for (const old of main.querySelectorAll('.pt-fr-urgent')) old.remove();
+  for (const old of main.querySelectorAll('.pt-fr-urgents')) old.remove();
   const chosen = view.rows[selectedIndex()];
   const host = $('.pt-fr-shown', main) || $('.pt-fr-past', main) || $('.pt-stack:not([hidden]) .pt-card.above', main);
-  if (!host || (chosen && chosen.urgent)) return;
-  const lines = view.rows.filter((r) => r.urgent).map((row) => {
+  if (!host) return;
+  const lines = view.rows.filter((r) => r.urgent && r !== chosen).map((row) => {
     const n = Number(row.author);
     const kind = row.key === 'sys-permissions' ? 'permission' : row.key === 'sys-disconnections' ? 'disconnection' : 'approval';
     return h('button', { class: 'pt-fr-urgent', type: 'button', onclick: () => select(row, 'click'),
       text: tp(`frise.waits_${kind}_${n === 1 ? 'one' : 'many'}`, { n }) });
   });
-  host.prepend(...lines);
+  if (lines.length) host.prepend(h('div', { class: 'pt-fr-urgents' }, lines));
 }
 
 /** A pinned card says so, and offers to follow the pointer again. */

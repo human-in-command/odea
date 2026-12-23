@@ -130,3 +130,20 @@ test('a question without a title is headed by its first sentence, never said twi
   assert.equal(body, 'It costs one seat.');
   assert.deepEqual(splitQuestion('- one\n- two'), { title: null, body: '- one\n- two' });
 });
+
+test('what expires with an agent waiting comes before the approvals', () => {
+  const system = (/** @type {string} */ key) => ({ key, kind: 'system', rid: null, title: key, author: '1', subject: '', at: '', urgent: true });
+  const rows = friezeRows({ items: [] }, {
+    waiting: [], later: [], done: new Set(),
+    system: [system('sys-unapproved_repositories'), system('sys-permissions'), system('sys-disconnections')],
+  }, (g) => g);
+  assert.deepEqual(rows.slice(1).map((r) => r.key), ['sys-permissions', 'sys-disconnections', 'sys-unapproved_repositories']);
+});
+
+test('a question without a title fills its row with what follows', () => {
+  const content = 'You are right, I had cut too much.\nThe **three** buttons are back.';
+  const rows = friezeRows({ items: [] }, {
+    waiting: [{ request_id: 1, content, created_at: '2026-01-01T00:00:00Z' }], later: [], done: new Set(), system: [],
+  }, (g) => g);
+  assert.equal(rows[1].title, 'You are right, I had cut too much. The three buttons are back.');
+});
