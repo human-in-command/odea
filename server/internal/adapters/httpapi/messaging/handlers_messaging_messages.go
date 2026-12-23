@@ -107,6 +107,12 @@ func (h *Handler) handlePostMessage(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		in.Content = string(raw)
+		if domain.HoldsNUL(in.Content) {
+			nulErr := domain.NULTextRefusal("content")
+			h.recordWriteRefusal(r.Context(), r, actor, threadID, nulErr)
+			httpx.WriteError(w, r, h.deps.Logger, nulErr)
+			return
+		}
 	} else {
 		var body struct {
 			Content string        `json:"content"`

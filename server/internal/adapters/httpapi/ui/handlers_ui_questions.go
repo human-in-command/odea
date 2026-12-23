@@ -132,7 +132,10 @@ func (h *Handler) handleUICloseQuestion(w http.ResponseWriter, r *http.Request) 
 		Comment string `json:"comment"`
 	}
 	if r.Body != nil && r.ContentLength != 0 {
-		_ = httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes)
+		if err := httpx.DecodeOptionalJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+			httpx.WriteError(w, r, h.deps.Logger, err)
+			return
+		}
 	}
 	if h.deps.UI == nil {
 		httpx.WriteError(w, r, h.deps.Logger, errors.New("ui service not configured"))

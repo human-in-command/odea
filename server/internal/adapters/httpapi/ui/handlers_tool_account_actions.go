@@ -174,7 +174,7 @@ func (h *Handler) handleUISetToolAccountBillingTier(w http.ResponseWriter, r *ht
 		return
 	}
 	var raw map[string]json.RawMessage
-	if err := httpx.DecodeJSON(w, r, &raw, httpx.DefaultMaxJSONBytes); err != nil {
+	if err := httpx.DecodeJSONKeys(w, r, &raw, httpx.DefaultMaxJSONBytes, "billing_tier_override", "billing_tier"); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}

@@ -118,8 +118,15 @@ func WriteError(w http.ResponseWriter, r *http.Request, logger *slog.Logger, err
 }
 
 // DecodeJSON reads and decodes a strict single JSON value from r.Body,
-// enforcing maxBytes and rejecting trailing tokens.
+// enforcing maxBytes, rejecting trailing tokens and texts holding a NUL character.
 func DecodeJSON(w http.ResponseWriter, r *http.Request, dst any, maxBytes int64) error {
+	if err := decodeJSON(w, r, dst, maxBytes); err != nil {
+		return err
+	}
+	return checkNUL(r, dst)
+}
+
+func decodeJSON(w http.ResponseWriter, r *http.Request, dst any, maxBytes int64) error {
 	if maxBytes <= 0 {
 		maxBytes = DefaultMaxJSONBytes
 	}
