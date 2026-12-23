@@ -9,39 +9,43 @@ import (
 	"testing"
 
 	"odea/server/internal/adapters/httpapi/httpx"
+	orchestrationapp "odea/server/internal/app/orchestration"
 	"odea/server/internal/domain"
 )
 
-// Each terminate route reads its own closing-comment field, through its handler: the public
-// route reads `reason`, the screens' route reads `comment`. The service receives what the
-// handler read, so a handler that reads the other field sends an empty reason and fails here.
+// Each terminate address reads its own closing-comment field, through the routes as they are
+// registered: the public address reads `reason`, the screens' address reads `comment`. The
+// service receives what the route read, so a route bound to the other handler, or a handler
+// that reads the other field, sends an empty reason and fails here.
 func TestTerminateRoutesReadTheirOwnField(t *testing.T) {
 	cases := map[string]struct {
-		handler func(*Handler, http.ResponseWriter, *http.Request)
-		body    string
-		want    string
+		path string
+		body string
+		want string
 	}{
-		"public reason":          {(*Handler).handleTerminateSession, `{"reason":"done"}`, "done"},
-		"public ignores comment": {(*Handler).handleTerminateSession, `{"comment":"typed"}`, ""},
-		"ui comment":             {(*Handler).handleUITerminateSession, `{"comment":"fin de tâche"}`, "fin de tâche"},
-		"ui ignores reason":      {(*Handler).handleUITerminateSession, `{"reason":"done"}`, ""},
+		"public reason":          {"/api/v3/sessions/42/terminate", `{"reason":"done"}`, "done"},
+		"public ignores comment": {"/api/v3/sessions/42/terminate", `{"comment":"typed"}`, ""},
+		"ui comment":             {"/api/v3/ui/sessions/42/terminate", `{"comment":"fin de tâche"}`, "fin de tâche"},
+		"ui ignores reason":      {"/api/v3/ui/sessions/42/terminate", `{"reason":"done"}`, ""},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			var got string
 			var sessionID int64
-			h := &Handler{deps: Deps{Logger: slog.Default()}}
+			// A non-nil service mounts the terminate routes; its TerminateSession is replaced below.
+			h := NewHandler(Deps{Logger: slog.Default(), Orchestration: &orchestrationapp.Service{}})
 			h.terminate = func(_ context.Context, _ domain.Actor, sid int64, reason string) (domain.Action, error) {
 				got, sessionID = reason, sid
 				return domain.Action{}, nil
 			}
-			req := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(tc.body))
+			mux := http.NewServeMux()
+			h.registerRoutes(mux)
+			req := httptest.NewRequest(http.MethodPost, tc.path, strings.NewReader(tc.body))
 			req.Header.Set("Content-Type", "application/json")
-			req.SetPathValue("session_id", "42")
 			req = req.WithContext(context.WithValue(req.Context(), httpx.ActorContextKey{},
 				domain.Actor{Kind: domain.ActorOperator, UserID: 7}))
 			rec := httptest.NewRecorder()
-			tc.handler(h, rec, req)
+			mux.ServeHTTP(rec, req)
 			if rec.Code >= 400 {
 				t.Fatalf("status %d: %s", rec.Code, rec.Body.String())
 			}

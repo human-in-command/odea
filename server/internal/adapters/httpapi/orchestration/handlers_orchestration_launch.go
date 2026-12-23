@@ -384,21 +384,22 @@ func (h *Handler) handleDeliverTask(w http.ResponseWriter, r *http.Request) {
 
 type terminateSessionResponseJSON = apiv3.TerminateSessionResponse
 
-// terminateBody is the body of a terminate. Each route reads one field only: `reason` on the
-// public route, `comment` (the closing comment the human types) on the screens' route.
-type terminateBody struct {
-	Reason  string `json:"reason"`
-	Comment string `json:"comment"`
-}
-
-// handleTerminateSession is the public terminate route: its closing comment is `reason`.
+// handleTerminateSession is the public terminate route: its body carries `reason`, the
+// closing comment, and no other field.
 func (h *Handler) handleTerminateSession(w http.ResponseWriter, r *http.Request) {
-	h.serveTerminate(w, r, func(b terminateBody) string { return b.Reason })
+	var body struct {
+		Reason string `json:"reason"`
+	}
+	h.serveTerminate(w, r, &body, func() string { return body.Reason })
 }
 
-// handleUITerminateSession is the screens' terminate route: its closing comment is `comment`.
+// handleUITerminateSession is the screens' terminate route: its body carries `comment`, the
+// closing comment the human types, and no other field.
 func (h *Handler) handleUITerminateSession(w http.ResponseWriter, r *http.Request) {
-	h.serveTerminate(w, r, func(b terminateBody) string { return b.Comment })
+	var body struct {
+		Comment string `json:"comment"`
+	}
+	h.serveTerminate(w, r, &body, func() string { return body.Comment })
 }
 
 // endSession ends the session: the orchestration service, unless a test replaces it.
@@ -409,19 +410,20 @@ func (h *Handler) endSession(ctx context.Context, actor domain.Actor, sessionID 
 	return h.deps.Orchestration.TerminateSession(ctx, actor, sessionID, reason)
 }
 
-func (h *Handler) serveTerminate(w http.ResponseWriter, r *http.Request, reasonOf func(terminateBody) string) {
+// serveTerminate decodes the route's body into body and ends the session with the reason that
+// reason returns from it.
+func (h *Handler) serveTerminate(w http.ResponseWriter, r *http.Request, body any, reason func() string) {
 	actor, _ := httpx.ActorFromContext(r.Context())
 	sessionID, err := h.ResolveSessionPathID(r.Context(), actor, r.PathValue("session_id"))
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body terminateBody
-	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+	if err := httpx.DecodeJSON(w, r, body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	act, err := h.endSession(r.Context(), actor, sessionID, reasonOf(body))
+	act, err := h.endSession(r.Context(), actor, sessionID, reason())
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
