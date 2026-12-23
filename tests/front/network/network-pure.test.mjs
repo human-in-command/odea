@@ -260,6 +260,15 @@ cas('reading: a failed read does not advance cursors', () => {
   assert.deepEqual(R.prepareReading(s, 5000).params, ['after=5', 'delivered_after=a']);
 });
 
+cas('reading: an empty reply is ignored and leaves the cursors as they were (#2080)', () => {
+  const s = R.createReading();
+  R.recordReading(s, { last_id: 5, delivered_at: 'a' }, 1000);
+  assert.doesNotThrow(() => R.recordReading(s, null, 2000));
+  assert.doesNotThrow(() => R.recordReading(s, undefined, 2000));
+  assert.deepEqual(R.prepareReading(s, 2500).params, ['after=5', 'delivered_after=a']);
+  assert.equal(s.derniere, 1000);
+});
+
 cas('startBase: just before the first replayed message, otherwise the last id', () => {
   assert.equal(R.startBase({ last_id: 90, items: [{ id: 80 }, { id: 85 }] }), 79);
   assert.equal(R.startBase({ last_id: 90, items: [] }), 90);
