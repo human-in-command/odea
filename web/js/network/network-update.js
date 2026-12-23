@@ -17,7 +17,6 @@ import { getSceneCtx, graph } from './network-graph.js';
 import { highlight } from './network-pointer.js';
 import { sessKey } from './network-facts.js';
 import { initGraph } from './network-init.js';
-import { pinHuman } from './network-render-switch.js';
 import { rendered } from './network-renders.js';
 import { resumeElectrons } from './network-electrons.js';
 import { sessionTag } from './network-tags.js';
@@ -87,7 +86,6 @@ export function updateGraph(rawOv) {
   buildSessions(R, B);
   buildThreads(R, B);
   buildHumans(R, B, M, telling);
-  pinHuman();   // in the "Plain" rendering, the user at the center
   buildMuteHumans(R, B);
   const fadeAgain = applyReplayVolumes(R, B);
   forgetDeparted(B);
