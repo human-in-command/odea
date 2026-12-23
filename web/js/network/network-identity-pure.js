@@ -17,6 +17,8 @@ import { ICONS, TOOLS } from '../core/tools.js';
  * The tool of a session, as the icon draws it: `claude` (Claude Code), `cursor` (Cursor),
  * `zcode` (ZCode), `codex` (Codex), `gemini` (Gemini), `opencode` (OpenCode), `vibe`
  * (Mistral Vibe), `grok` (Grok Build), or `autre`: the `icon` of the tool sheet.
+ * @param {string} agentKind
+ * @returns {string}
  */
 export function toolOf(agentKind) {
   const f = Object.hasOwn(TOOLS, agentKind) ? TOOLS[agentKind] : null;
@@ -28,6 +30,9 @@ export function toolOf(agentKind) {
  * `glm` (GLM Coding Plan: ZCode, or a GLM model), `groupe` (Cursor, team account), `openai`
  * (Codex: ChatGPT account or API key), `google` (Gemini: Google AI Ultra subscription),
  * `autre`.
+ * @param {string} agentKind
+ * @param {string|null} [model]
+ * @returns {string}
  */
 export function accountOf(agentKind, model) {
   if (/^glm/i.test(String(model || ''))) return 'glm';
@@ -35,7 +40,11 @@ export function accountOf(agentKind, model) {
   return (f && f.account) || ICONS[toolOf(agentKind)].account;
 }
 
-/** The machine of a session: the part after the last `@` of its handle. */
+/**
+ * The machine of a session: the part after the last `@` of its handle (`` without one or without a handle).
+ * @param {string|null|undefined} handle
+ * @returns {string}
+ */
 export function machineOf(handle) {
   const s = String(handle || '');
   const i = s.lastIndexOf('@');

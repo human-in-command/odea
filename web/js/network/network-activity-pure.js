@@ -9,6 +9,14 @@ import { tp } from '../i18n/i18n-pure.js';
 import { initials as baseInitials } from '../core/formats-pure.js';
 import { moment } from './network-strip-pure.js';
 
+/** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewThread} UiThread */
+/** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewLast3} UiLast3 */
+/**
+ * A line of a thread for one actor: a session (`code`) of `threads[].sessions`, or a human
+ * (`handle`) of `threads[].humans`; both carry the counters read here.
+ * @typedef {{ code?: string, handle?: string, series?: number[] | null, recent?: number, messages?: number }} Stroke
+ */
+
 // -- the activity monitor ------------------------------------------------------------
 //
 // Mockup chosen by the user: below 900 px, an activity monitor replaces the 3D scene. It
@@ -18,6 +26,10 @@ import { moment } from './network-strip-pure.js';
 /**
  * The messages of a session (`{code}`) or a human (`{handle}`) per slice: the sum of its
  * line series. null if none of its lines carries a series (nothing to draw).
+ * @param {UiThread[]|null|undefined} threadList the threads
+ * @param {number} buckets the slices of the period
+ * @param {{ code?: string, handle?: string }} who
+ * @returns {number[]|null}
  */
 export function actorSeries(threadList, buckets, who) {
   const out = new Array(Math.max(0, buckets | 0)).fill(0);
@@ -32,6 +44,11 @@ export function actorSeries(threadList, buckets, who) {
   return seen ? out : null;
 }
 
+/**
+ * @param {UiThread} t a thread
+ * @param {{ code?: string, handle?: string }} who
+ * @returns {Stroke[]}
+ */
 function strokesOf(t, who) {
   if (who.code) return (t.sessions || []).filter((p) => p.code === who.code);
   return (t.humans || []).filter((p) => p.handle === who.handle);
@@ -40,6 +57,9 @@ function strokesOf(t, who) {
 /**
  * The thread it writes in: the most recent messages, then over the period; null if it wrote
  * nowhere.
+ * @param {UiThread[]|null|undefined} threadList
+ * @param {{ code?: string, handle?: string }} who
+ * @returns {UiThread|null}
  */
 export function mainThread(threadList, who) {
   let best = null;
@@ -53,15 +73,23 @@ export function mainThread(threadList, who) {
   return best;
 }
 
-/** The index of the last slice that spoke, -1 otherwise. */
+/**
+ * The index of the last slice that spoke, -1 otherwise.
+ * @param {ArrayLike<unknown>|null|undefined} series
+ * @returns {number}
+ */
 export function lastSlice(series) {
-  for (let i = (series || []).length - 1; i >= 0; i--) if (series[i]) return i;
+  const slices = series || [];
+  for (let i = slices.length - 1; i >= 0; i--) if (slices[i]) return i;
   return -1;
 }
 
 /**
  * The order of "Who is working": who wrote in the last minutes (most first), then who is
  * mid-turn, then the last slice they spoke, then the period volume.
+ * @param {{ recents?: number, occupe?: boolean, derniere?: number|null, messages?: number }} a
+ * @param {{ recents?: number, occupe?: boolean, derniere?: number|null, messages?: number }} b
+ * @returns {number}
  */
 export function actorOrder(a, b) {
   return (b.recents || 0) - (a.recents || 0)
@@ -73,6 +101,9 @@ export function actorOrder(a, b) {
 /**
  * "Where it heats up": threads from hottest to coldest (`heatOf`), then by recent
  * messages and volume. Returns a copy.
+ * @param {UiThread[]|null|undefined} threadList
+ * @param {(t: UiThread) => number} heatOf
+ * @returns {UiThread[]}
  */
 export function classifyThreads(threadList, heatOf) {
   return (threadList || []).map((t) => ({ t, c: heatOf(t) || 0 }))
@@ -83,6 +114,8 @@ export function classifyThreads(threadList, heatOf) {
 
 /**
  * The notch of a heat (0 cold to 4 burning): the step of the `--scene-chaleur-0..4` ramp.
+ * @param {number} T the heat, 0 to 1
+ * @returns {number}
  */
 export function heatLevel(T) {
   if (!Number.isFinite(T)) return 0;
@@ -92,6 +125,9 @@ export function heatLevel(T) {
 /**
  * "Live": the last messages of all threads (their `last3`), most recent first, at most `n`:
  * `[{m, fil}]`.
+ * @param {UiThread[]|null|undefined} threadList
+ * @param {number} n
+ * @returns {Array<{ m: UiLast3, fil: UiThread }>}
  */
 export function live(threadList, n) {
   const seenOnes = new Set();
@@ -111,12 +147,18 @@ const STOP_WORDS = new Set(['de', 'du', 'des', 'la', 'le', 'les', 'l', 'd', 'et'
 /**
  * The initials of a name (the ring of "Who is working"): the first letter of the first two
  * words that count; a single word gives its first two letters.
+ * @param {string} name
+ * @returns {string}
  */
 export function initials(name) {
   return baseInitials(name, { stopWords: STOP_WORDS });
 }
 
-/** A short age, in seconds: "< 1 min", "4 min", "2 h", "3 j". */
+/**
+ * A short age, in seconds: "< 1 min", "4 min", "2 h", "3 j".
+ * @param {number|null|undefined} s seconds
+ * @returns {string}
+ */
 export function shortAge(s) {
   if (s === null || s === undefined || !Number.isFinite(s)) return '';
   if (s < 60) return '< 1 min';
@@ -125,11 +167,17 @@ export function shortAge(s) {
   return tp('net.age_days', { n: Math.round(s / 86400) });
 }
 
+/** @type {(x: number) => number} */
 const rounded = (x) => Math.round(x * 10) / 10;
 
 /**
  * The pulse path of a series (SVG `d`), at the scale `max` common to rows: from the base
  * (`hauteur - 1`) to the top (0); '' without slice.
+ * @param {number[]|null|undefined} series
+ * @param {number} max
+ * @param {number} width
+ * @param {number} height
+ * @returns {string}
  */
 export function pulsePath(series, max, width, height) {
   const s = series || [];
@@ -146,6 +194,8 @@ export function pulsePath(series, max, width, height) {
 /**
  * The slices marked under the histogram: the start, a third and two thirds of the period
  * (the end says "now").
+ * @param {number} buckets
+ * @returns {number[]}
  */
 export function axisMarkers(buckets) {
   if (buckets < 1) return [];
