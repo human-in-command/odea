@@ -435,7 +435,7 @@ func (h *Handler) LaunchInstruction(ctx context.Context, l LaunchActionInput) st
 // the standard instruction envelope, and assigns a slugified tool session name.
 func (h *Handler) ConnectorActionToJSON(ctx context.Context, a domain.Action) apiv3.Action {
 	out := ActionToJSON(a)
-	if a.Type != domain.ActionTypeSessionSpawn && a.Type != "launch" {
+	if a.Type != domain.ActionTypeSessionSpawn {
 		return out
 	}
 	params, ok := decodeJSONObjectMap(out.Parameters)

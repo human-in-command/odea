@@ -195,7 +195,7 @@ func (r *OrchestrationRepo) PostLaunchBriefMessage(
 		SELECT (a.parameters->>'brief_message_id')::bigint
 		FROM actions a
 		JOIN messages m ON m.id = (a.parameters->>'brief_message_id')::bigint
-		WHERE a.type IN ('odea/host.session.spawn', 'launch')
+		WHERE a.type = $5
 		  AND a.origin_thread_id = $1
 		  AND a.parameters ? 'brief_message_id'
 		  AND m.author_agent = $2
@@ -204,7 +204,7 @@ func (r *OrchestrationRepo) PostLaunchBriefMessage(
 		  AND m.deleted_at IS NULL
 		ORDER BY a.id ASC
 		LIMIT 1
-	`, threadID, authorAgentID, authorSessionID, brief).Scan(&existingMsgID)
+	`, threadID, authorAgentID, authorSessionID, brief, domain.ActionTypeSessionSpawn).Scan(&existingMsgID)
 	if dupErr == nil && existingMsgID > 0 {
 		return existingMsgID, nil
 	}
@@ -513,9 +513,9 @@ func (r *OrchestrationRepo) FailSpawnAction(ctx context.Context, actionID int64,
 		    result = COALESCE(result, '{}'::jsonb) || $2::jsonb,
 		    finished_at = $3
 		WHERE id = $1
-		  AND type IN ('odea/host.session.spawn', 'launch')
+		  AND type = $4
 		  AND state IN ('requested', 'in_progress', 'done')
-	`, actionID, result, now)
+	`, actionID, result, now, domain.ActionTypeSessionSpawn)
 	if err != nil {
 		return false, fmt.Errorf("fail spawn action %d: %w", actionID, err)
 	}

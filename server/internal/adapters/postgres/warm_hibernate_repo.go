@@ -31,7 +31,7 @@ const listWarmHibernateCandidatesSQL = `
 		           WHEN EXISTS (
 		               SELECT 1
 		               FROM actions la
-		               WHERE la.type IN ('odea/host.session.spawn', 'spawn')
+		               WHERE la.type = $1
 		                 AND la.state IN ('done', 'in_progress')
 		                 AND s.spawn_action_id IS NOT NULL
 		                 AND la.id = s.spawn_action_id
@@ -39,7 +39,7 @@ const listWarmHibernateCandidatesSQL = `
 		           WHEN EXISTS (
 		               SELECT 1
 		               FROM actions la
-		               WHERE la.type IN ('odea/host.session.spawn', 'spawn')
+		               WHERE la.type = $1
 		                 AND la.state IN ('done', 'in_progress')
 		                 AND la.target_session_id = s.id
 		           ) THEN TRUE
@@ -47,7 +47,7 @@ const listWarmHibernateCandidatesSQL = `
 		               SELECT 1
 		               FROM actions la
 		               LEFT JOIN installations li ON li.id = la.target_installation_id
-		               WHERE la.type IN ('odea/host.session.spawn', 'spawn')
+		               WHERE la.type = $1
 		                 AND la.state IN ('done', 'in_progress')
 		                 AND s.session_key IS NOT NULL
 		                 AND length(btrim(s.session_key)) > 0
@@ -72,7 +72,7 @@ const listWarmHibernateCandidatesSQL = `
 		       EXISTS (
 		           SELECT 1 FROM actions act
 		           WHERE act.target_session_id = s.id
-		             AND act.type IN ('odea/session.terminate', 'terminate')
+		             AND act.type = $2
 		             AND act.state IN ('requested', 'in_progress')
 		       ) AS has_pending_terminate,
 		       EXISTS (
@@ -144,7 +144,8 @@ const listWarmHibernateCandidatesSQL = `
 // metric snapshot for pure domain evaluation.
 func (r *WorkerRepo) ListWarmHibernateCandidates(ctx context.Context) ([]workerports.WarmHibernateCandidateRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	rows, err := q.Query(ctx, listWarmHibernateCandidatesSQL)
+	rows, err := q.Query(ctx, listWarmHibernateCandidatesSQL,
+		domain.ActionTypeSessionSpawn, domain.ActionTypeSessionTerminate)
 	if err != nil {
 		return nil, fmt.Errorf("list warm hibernate candidates: %w", err)
 	}

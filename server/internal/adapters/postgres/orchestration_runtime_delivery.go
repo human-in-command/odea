@@ -483,10 +483,10 @@ func (r *OrchestrationRepo) CompleteOpenCompactionsForSession(
 		    finished_at = $2,
 		    result = $3::jsonb
 		WHERE target_session_id = $1
-		  AND type IN ('odea/session.compact', 'compact', 'compacter')
+		  AND type = $4
 		  AND state IN ('requested', 'in_progress')
 		RETURNING id
-	`, sessionID, now, resJSON)
+	`, sessionID, now, resJSON, domain.ActionTypeSessionCompact)
 	if err != nil {
 		return nil, fmt.Errorf("complete open compactions for session %d: %w", sessionID, err)
 	}

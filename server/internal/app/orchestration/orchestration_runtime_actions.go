@@ -59,7 +59,7 @@ func (s *Service) loadTerminableLaunchAction(ctx context.Context, actor domain.A
 		}
 		return domain.Action{}, 0, err
 	}
-	if act.Type != domain.ActionTypeSessionSpawn && act.Type != "launch" {
+	if act.Type != domain.ActionTypeSessionSpawn {
 		return domain.Action{}, 0, domain.NotFound(
 			domain.CodeActionNotFound,
 			fmt.Sprintf("Action %d is not a launch action.", actionID),

@@ -32,7 +32,7 @@ const (
 
 // IsTerminateActionType reports whether an action type represents a session termination.
 func IsTerminateActionType(t string) bool {
-	return t == ActionTypeSessionTerminate || t == "terminate"
+	return t == ActionTypeSessionTerminate
 }
 
 // HandoffState enumerates durable handoff lifecycle states.

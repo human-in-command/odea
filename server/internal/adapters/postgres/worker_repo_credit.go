@@ -173,7 +173,7 @@ func (r *WorkerRepo) ListRecentProviderLaunchOutcomes(
 		LEFT JOIN installations i ON i.id = a.target_installation_id
 		LEFT JOIN machines m ON m.id = i.machine_id
 		LEFT JOIN tool_accounts ta ON ta.id = COALESCE(a.target_tool_account_id, i.tool_account_id)
-		WHERE a.type IN ('odea/host.session.spawn', 'launch')
+		WHERE a.type = $3
 		  AND a.state IN ('done', 'failed')
 		  AND COALESCE(a.finished_at, a.requested_at) >= $2
 		  AND COALESCE(a.parameters->>'credit_switch', '') <> 'true'
@@ -182,7 +182,7 @@ func (r *WorkerRepo) ListRecentProviderLaunchOutcomes(
 		      OR ta.owner_user_id = $1
 		  )
 		ORDER BY COALESCE(a.finished_at, a.requested_at) DESC, a.id DESC
-	`, ownerUserID, since)
+	`, ownerUserID, since, domain.ActionTypeSessionSpawn)
 	if err != nil {
 		return nil, fmt.Errorf("list recent provider launch outcomes for user %d: %w", ownerUserID, err)
 	}
@@ -299,7 +299,8 @@ func (r *WorkerRepo) CreditPauseNoticeAlreadyPosted(ctx context.Context, threadI
 
 func (r *WorkerRepo) ListOpenCreditSessions(ctx context.Context, ownerUserID int64, aliveCutoff time.Time) ([]workerports.CreditSession, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	rows, err := q.Query(ctx, listOpenCreditSessionsSQL, ownerUserID, aliveCutoff.UTC())
+	rows, err := q.Query(ctx, listOpenCreditSessionsSQL, ownerUserID, aliveCutoff.UTC(),
+		domain.ActionTypeSessionSpawn, domain.ActionTypeSessionTerminate)
 	if err != nil {
 		return nil, fmt.Errorf("list open credit sessions: %w", err)
 	}

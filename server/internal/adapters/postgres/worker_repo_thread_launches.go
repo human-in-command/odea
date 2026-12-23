@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"time"
+
+	"odea/server/internal/domain"
 )
 
 // CountLaterThreadLaunches counts the spawn/launch actions of one owner in a
@@ -22,14 +24,14 @@ func (r *WorkerRepo) CountLaterThreadLaunches(
 		SELECT count(*)
 		FROM actions a
 		JOIN threads t ON t.id = a.origin_thread_id
-		WHERE a.type IN ('odea/host.session.spawn', 'launch')
+		WHERE a.type = $6
 		  AND a.origin_thread_id = $2
 		  AND t.owner_user_id = $1
 		  AND btrim(a.parameters->>'role') = btrim($3)
 		  AND a.requested_at > $4
 		  AND a.id <> $5
 		  AND a.state NOT IN ('failed', 'cancelled')
-	`, ownerUserID, threadID, role, after, excludeActionID).Scan(&n)
+	`, ownerUserID, threadID, role, after, excludeActionID, domain.ActionTypeSessionSpawn).Scan(&n)
 	if err != nil {
 		return 0, fmt.Errorf("count later thread launches (owner %d, thread %d): %w", ownerUserID, threadID, err)
 	}

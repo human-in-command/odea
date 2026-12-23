@@ -14,7 +14,7 @@ import (
 )
 
 func isSpawnActionType(actionType string) bool {
-	return actionType == domain.ActionTypeSessionSpawn || actionType == "launch"
+	return actionType == domain.ActionTypeSessionSpawn
 }
 
 func IsSyntheticInstallation(inst domain.Installation) bool {
