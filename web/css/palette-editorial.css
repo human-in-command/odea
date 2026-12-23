@@ -82,8 +82,7 @@
 :root[data-palette="editorial"] .docs-r-file,
 :root[data-palette="editorial"] .trv-round-tab,
 :root[data-palette="editorial"] .trv-review-doc-rem,
-:root[data-palette="editorial"] .trv-review-finish,
-:root[data-palette="editorial"] .trv-review-more,
+:root[data-palette="editorial"] .trv-ans-send,
 :root[data-palette="editorial"] .thread-item { border-radius: 4px; }
 :root[data-palette="editorial"] .tab.on {
   background: transparent; border-color: transparent;
@@ -227,14 +226,12 @@
 :root[data-palette="editorial"] .tab.on,
 :root[data-palette="editorial"] .chip.on,
 :root[data-palette="editorial"] .pt-pill.on,
-:root[data-palette="editorial"] .btn.primary:not(.nf-button),
-:root[data-palette="editorial"] .trv-review-finish {
+:root[data-palette="editorial"] .btn.primary:not(.nf-button) {
   border: 1px solid var(--line); color: var(--text-strong); box-shadow: none;
   background: var(--metal-filet) bottom / 100% 1px no-repeat, var(--panel-2);
 }
 :root[data-palette="editorial"] .tab.on { border-color: transparent; background: var(--metal-filet) bottom / 100% 1px no-repeat; }
-:root[data-palette="editorial"] .btn.primary:not(.nf-button):hover,
-:root[data-palette="editorial"] .trv-review-finish:hover {
+:root[data-palette="editorial"] .btn.primary:not(.nf-button):hover {
   background: var(--metal-filet) bottom / 100% 2px no-repeat, var(--panel-2);
   border-color: var(--ligne-forte);
 }
@@ -344,7 +341,7 @@
 :root[data-theme="sombre"][data-palette="editorial"] #app :is(.btn, .chip, .pt-pill, .seg):not(.on):not(.primary):hover {
   border-color: var(--ed-btn-border-h);
 }
-:root[data-theme="sombre"][data-palette="editorial"] #app :is(.chip.on, .pt-pill.on, .btn.primary:not(.nf-button), .trv-review-finish) {
+:root[data-theme="sombre"][data-palette="editorial"] #app :is(.chip.on, .pt-pill.on, .btn.primary:not(.nf-button)) {
   border-color: var(--ed-btn-border-on);
   background: var(--metal-filet) bottom / 100% 1px no-repeat, var(--ed-btn-bg-on);
   box-shadow: var(--ed-btn-shadow-on);

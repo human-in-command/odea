@@ -87,8 +87,7 @@ import { REREAD_MS, BUREAU_WIDTH, ic, localStorage } from './decks-screen-shared
 /**
  * The mutable locals of the mount, shared by the parts of the screen.
  * @typedef {{
- *   threadState: string | null, reviewGenInput: HTMLInputElement | HTMLTextAreaElement | null,
- *   reviewMore: boolean, actionsSig: string, tracking: number, upToTargeted: number,
+ *   threadState: string | null, actionsSig: string, tracking: number, upToTargeted: number,
  * }} DeckLocal
  */
 
@@ -208,20 +207,20 @@ export function buildWorkDom(hostName, state, withoutBack, bar, topControls, dom
   const lineState = h('div', { class: 'trv-state faint', role: 'status' }, tp('common.loading'));
   const docBanner = h('div', { class: 'doc-archive-host' });
   const roundTabsEl = h('div', { class: 'trv-rounds', role: 'tablist', 'aria-label': tp('te.rounds_aria'), hidden: true });
-  const reviewBarEl = h('div', { class: 'trv-review-bar', role: 'region', 'aria-label': tp('te.review_bar_aria'), hidden: true });
+  const answerEl = h('section', { class: 'trv-answer', 'aria-label': tp('te.answer_aria'), hidden: true });
   const visitLine = h('p', { class: 'trv-whats-new', role: 'status', hidden: true });
   const backLine = h('div', { class: 'trv-since', role: 'status', hidden: true });
   const box = h('div', { class: 'trv-leave', hidden: true });
   const win = h('div', { class: 'trv-leave trv-fen', hidden: true });
   const bModal = h('div', { class: 'trv-bmodal-backdrop', role: 'dialog', 'aria-modal': 'true', hidden: true });
   const signal = h('div', { class: 'trv-signal', role: 'status', hidden: true });
-  clear(hostName).append(...[top, visitLine, docBanner, roundTabsEl, lineState, signal, backLine, body, mobile, reviewBarEl, sheet, box, win, bModal, cardFlow, entry].filter(Boolean));
+  clear(hostName).append(...[top, visitLine, docBanner, roundTabsEl, lineState, signal, backLine, h('div', { class: 'trv-main' }, body, mobile, answerEl), sheet, box, win, bModal, cardFlow, entry].filter(Boolean));
   hostName.classList.add('trv');
 
   return {
     pinB, left, center, veil, frameCenter, entry, tray, right, headRem, listRem, composition,
     cardFlow, selQ, bSel, selBar,
-    mProg, filterM, mSec, mSom, stack, actionsM, sheet, lineState, docBanner, roundTabsEl, reviewBarEl,
+    mProg, filterM, mSec, mSom, stack, actionsM, sheet, lineState, docBanner, roundTabsEl, answerEl,
     visitLine, backLine, box, win, bModal, signal,
   };
 }
@@ -250,7 +249,7 @@ export function bindSelectionBar(dom, state, actions) {
  *   updateHelp: () => void, setBanner: () => void, read: () => Promise<void>,
  *   announceVisit: () => Promise<void>, updateNext: () => Promise<void>,
  *   takeKey: (ev: KeyboardEvent) => boolean, onBackGesture: (ev: PopStateEvent) => void,
- *   stopUpload: () => void, destroyTop: () => void, destroyReviewMenu: () => void,
+ *   stopUpload: () => void, destroyTop: () => void,
  *   destroySheet: () => void, closeWindow: (restoreFocus?: boolean) => void,
  *   closeBlockModal: (restoreFocus?: boolean) => void, closeLeave: (restoreFocus?: boolean) => void,
  *   stopCardPassages: () => void,
@@ -266,7 +265,7 @@ export function bindSelectionBar(dom, state, actions) {
 export function startWorkSession(hostName, state, bar, deps) {
   const {
     setMode, placeTray, resize, updateHelp, setBanner, read, announceVisit, updateNext, takeKey,
-    onBackGesture, stopUpload, destroyTop, destroyReviewMenu, destroySheet,
+    onBackGesture, stopUpload, destroyTop, destroySheet,
     closeWindow, closeBlockModal, closeLeave, stopCardPassages,
   } = deps;
   setMode(state.mode);
@@ -300,7 +299,6 @@ export function startWorkSession(hostName, state, bar, deps) {
       stopUpload();
       removeEventListener('resize', resize);
       destroyTop();
-      destroyReviewMenu();
       destroySheet();
       closeWindow(false);
       closeBlockModal(false);

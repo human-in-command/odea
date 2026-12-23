@@ -13,6 +13,7 @@ import {
   stackBottom, summaryLabel, positionLabel, chipLabel, remarksLabel, statusLabel,
   onBlockLabel, choiceShortcut, blockCommentButtonState, verdictButtonTitle,
 } from './decks-pure.js';
+import { recommendedKey } from './decks-answer-pure.js';
 import { STATUS_ICON, MOBILE_BUTTONS, byDefault, ic, shortName } from './decks-screen-shared.js';
 import { choiceHolder } from './decks-screen-work.js';
 
@@ -179,8 +180,9 @@ function writtenChoices({ decide }, { b, ch, frozen, roReason }) {
     const mChoice = h('div', { class: `trv-choice-m${ch.length > 4 ? ' n3' : ''}`, role: 'group', 'aria-label': tp('te.decide_aria') },
       ch.map((c, i) => {
         const on = b.status === c.key;
-        const x = h('button', { class: `trv-choice-b st-${statusClass(c.key)}${on ? ' on' : ''}`, type: 'button', 'aria-pressed': String(on),
-          disabled: frozen, title: verdictButtonTitle({ choiceLabel: c.label, isActive: on, readOnlyReason: roReason }), dataset: { f: `o-st-${c.key}` } },
+        const reco = c.key === recommendedKey(b);
+        const x = h('button', { class: `trv-choice-b st-${statusClass(c.key)}${reco ? ' reco' : ''}${on ? ' on' : ''}`, type: 'button', 'aria-pressed': String(on),
+          disabled: frozen, title: verdictButtonTitle({ choiceLabel: reco ? tp('te.choice_recommended', { label: c.label }) : c.label, isActive: on, readOnlyReason: roReason }), dataset: { f: `o-st-${c.key}` } },
         h('kbd', { class: 'trv-dec-k', 'aria-hidden': 'true', text: choiceShortcut(c, i, ch) }), h('span', { text: c.label }));
         x.addEventListener('click', () => decide(b.id, c.key, true));
         return x;
@@ -212,9 +214,10 @@ function drawCardButtons(ctx, b, ch) {
     const label = (/** @type {string} */ st) => statusLabel(st, ch);
     const status = (/** @type {keyof typeof STATUS_ICON} */ st) => {
       const on = b.status === st;
-      return circle(`st-${st}${on ? ' on' : ''}`, ic(STATUS_ICON[st]), label(st), () => decide(b.id, st, true),
+      const reco = st === recommendedKey(b);
+      return circle(`st-${st}${reco ? ' reco' : ''}${on ? ' on' : ''}`, ic(STATUS_ICON[st]), label(st), () => decide(b.id, st, true),
         { 'aria-pressed': String(on), disabled: frozen,
-          title: verdictButtonTitle({ choiceLabel: label(st), isActive: on, readOnlyReason: roReason }) });
+          title: verdictButtonTitle({ choiceLabel: reco ? tp('te.choice_recommended', { label: label(st) }) : label(st), isActive: on, readOnlyReason: roReason }) });
     };
     const bLater = circle('tard', ic('tard'), tp('te.later_cap'), () => doLater(), { title: tp('te.later_tip') });
     // a short label under the round: "Draft" says a remark awaits sending
