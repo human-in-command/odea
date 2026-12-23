@@ -1,4 +1,4 @@
-package httpapi
+package machines_test
 
 import (
 	"encoding/json"

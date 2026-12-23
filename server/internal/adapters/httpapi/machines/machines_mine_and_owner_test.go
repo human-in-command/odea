@@ -1,4 +1,4 @@
-package httpapi_test
+package machines_test
 
 import (
 	"bytes"
