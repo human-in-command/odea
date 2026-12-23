@@ -66,7 +66,7 @@ func TestRateLimits(t *testing.T) {
 	if !day.RateLimited() {
 		t.Fatalf("daily: %+v", day)
 	}
-	if _, w, resumed, _, report := quotaReport(nil, day.RateLimited(), day.ErrMessage, now); !report || w != "jour" || !resumed.Equal(NextUTCMidnight(now)) {
+	if _, w, resumed, _, report := quotaReport(nil, day.RateLimited(), day.ErrMessage, now); !report || w != "day" || !resumed.Equal(NextUTCMidnight(now)) {
 		t.Fatalf("daily quotaReport: w=%q resumed=%v report=%v", w, resumed, report)
 	}
 
@@ -92,7 +92,7 @@ func TestRateLimits(t *testing.T) {
 	for _, r := range []Result{up, busy, day, quota429, credit429} {
 		turnspine.ReportQuota(&a.Core, conv, turnspine.Facts{RateLimited: r.RateLimited(), ErrMessage: r.ErrMessage})
 	}
-	wantReports := []string{FreeProvider + ":jour", FreeProvider + ":5h", FreeProvider + ":cycle"}
+	wantReports := []string{FreeProvider + ":day", FreeProvider + ":5h", FreeProvider + ":cycle"}
 	if !slices.Equal(reports, wantReports) {
 		t.Fatalf("ReportQuota calls = %v, want %v", reports, wantReports)
 	}

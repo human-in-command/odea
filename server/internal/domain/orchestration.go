@@ -32,7 +32,7 @@ const (
 
 // IsTerminateActionType reports whether an action type represents a session termination.
 func IsTerminateActionType(t string) bool {
-	return t == ActionTypeSessionTerminate || t == "terminate"
+	return t == ActionTypeSessionTerminate
 }
 
 // HandoffState enumerates durable handoff lifecycle states.
@@ -123,8 +123,10 @@ type QuotaWindow struct {
 	Unattributed bool
 }
 
-// NormalizeQuotaWindow maps legacy localized window names to canonical English names.
-func NormalizeQuotaWindow(window string) string {
+// ConnectorQuotaWindow is the name a quota window sent by a connector is kept
+// under. Released connectors still say "jour", "semaine" or "mois": this is the
+// one place that reads them. A window the server does not know passes as sent.
+func ConnectorQuotaWindow(window string) string {
 	trimmed := strings.TrimSpace(window)
 	switch strings.ToLower(trimmed) {
 	case "semaine":
@@ -135,20 +137,6 @@ func NormalizeQuotaWindow(window string) string {
 		return "month"
 	default:
 		return trimmed
-	}
-}
-
-// LegacyQuotaWindowAlias returns the legacy localized alias for a canonical window name, if any.
-func LegacyQuotaWindowAlias(canonical string) string {
-	switch strings.ToLower(strings.TrimSpace(canonical)) {
-	case "week":
-		return "semaine"
-	case "day":
-		return "jour"
-	case "month":
-		return "mois"
-	default:
-		return ""
 	}
 }
 

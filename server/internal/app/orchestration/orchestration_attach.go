@@ -68,9 +68,11 @@ func parseSpawnAttachParams(act domain.Action) (spawnAttachParams, int64, int64)
 	var availabilityID int64
 	if len(act.Parameters) > 0 {
 		_ = json.Unmarshal(act.Parameters, &params)
-		var rawParams map[string]any
-		if json.Unmarshal(act.Parameters, &rawParams) == nil {
-			availabilityID = parsePositiveInt64Value(rawParams["availability_id"])
+		var launched struct {
+			AvailabilityID float64 `json:"availability_id"`
+		}
+		if json.Unmarshal(act.Parameters, &launched) == nil {
+			availabilityID = parsePositiveInt64Value(launched.AvailabilityID)
 		}
 	}
 	var threadID int64
@@ -227,9 +229,11 @@ func buildSpawnJoinMessage(act domain.Action, sess domain.SessionDetail, params 
 	// #1007 B: a chain's start line says what was refused before ("started with
 	// openrouter; grok refused: quota exhausted").
 	if refusals := domain.RefusalsOfParams(act.Parameters); len(refusals) > 0 {
-		var raw map[string]any
-		_ = json.Unmarshal(act.Parameters, &raw)
-		provider, _ := raw["provider"].(string)
+		var launched struct {
+			Provider string `json:"provider"`
+		}
+		_ = json.Unmarshal(act.Parameters, &launched)
+		provider := launched.Provider
 		content += ", " + domain.FormatChainStart(provider, refusals)
 		joinEvent.Refusals = domain.ChainRefusalsOf(refusals)
 		joinEvent.Provider = strings.TrimSpace(provider)

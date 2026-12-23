@@ -204,7 +204,7 @@ func buildOverviewQuotas(rows []machinesports.OverviewQuotaRow) (map[int64][]ove
 		}
 		quotasByAccount[q.ToolAccountID] = append(quotasByAccount[q.ToolAccountID], overviewQuotaJSON{
 			Scope:       q.Scope,
-			Window:      httpx.NormalizeQuotaWindow(q.WindowName),
+			Window:      q.WindowName,
 			Utilization: q.Utilization,
 			Unit:        unit,
 			ResetsAt:    httpx.NullableTimeStr(q.ResetsAt),

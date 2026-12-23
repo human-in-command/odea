@@ -19,7 +19,7 @@ var errRead = errors.New("read failed")
 func unreadUsageRepo(now time.Time) *sessionUsageStubRepo {
 	spawn, thread, resets := int64(9), int64(42), now.Add(time.Hour)
 	return &sessionUsageStubRepo{
-		sessions: []sessionports.UsageSessionRow{{ID: 1, SpawnActionID: &spawn, SpawnActionType: "spawn", SpawnOriginThreadID: &thread}},
+		sessions: []sessionports.UsageSessionRow{{ID: 1, SpawnActionID: &spawn, SpawnActionType: domain.ActionTypeSessionSpawn, SpawnOriginThreadID: &thread}},
 		accounts: []sessionports.UsageAccountRow{{ID: 3, BillingTier: "paid"}},
 		quotaHistory: []domain.QuotaHistorySample{{
 			ToolAccountID: 3, Window: "5h", Utilization: 40, MeasuredAt: now.Add(-time.Minute), ResetsAt: &resets,

@@ -14,7 +14,7 @@ import (
 func (h *Handler) shareHandoffLines(ctx context.Context, viewerUserID int64, items []messageItemResponse) {
 	type line struct {
 		item *messageItemResponse
-		data map[string]any
+		data []byte
 	}
 	var lines []line
 	var ids []int64
@@ -22,8 +22,8 @@ func (h *Handler) shareHandoffLines(ctx context.Context, viewerUserID int64, ite
 		if items[i].Kind != domain.MessageKindSystem {
 			continue
 		}
-		var data map[string]any
-		if json.Unmarshal(items[i].EventData, &data) != nil || !domain.IsHandoffLine(data) {
+		data := items[i].EventData
+		if !domain.IsHandoffLine(data) {
 			continue
 		}
 		lines = append(lines, line{&items[i], data})

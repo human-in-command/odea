@@ -108,7 +108,7 @@ func groupPaidQuotaSeries(accounts map[int64]UsageAccountInput, history []QuotaH
 		if !ok || acc.Tier != apiv3.BillingTierPaid {
 			continue
 		}
-		id := quotaSeriesID{h.ToolAccountID, strings.ToLower(strings.TrimSpace(h.Scope)), NormalizeQuotaWindow(h.Window)}
+		id := quotaSeriesID{h.ToolAccountID, strings.ToLower(strings.TrimSpace(h.Scope)), h.Window}
 		series[id] = append(series[id], QuotaReading{At: h.MeasuredAt.UTC(), Utilization: h.Utilization, ResetsAt: h.ResetsAt})
 	}
 	ids := make([]quotaSeriesID, 0, len(series))

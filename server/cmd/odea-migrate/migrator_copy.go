@@ -76,7 +76,11 @@ func sqliteSelectQuery(spec tableSpec, sqTable string, sqCols map[string]bool) s
 		}
 		orderClause = fmt.Sprintf(` ORDER BY "%s" ASC`, idExpr)
 	}
-	return fmt.Sprintf(`SELECT * FROM "%s"%s`, sqTable, orderClause)
+	whereClause := ""
+	if spec.sqFilter != nil {
+		whereClause = " WHERE " + spec.sqFilter(sqTable, sqCols)
+	}
+	return fmt.Sprintf(`SELECT * FROM "%s"%s%s`, sqTable, whereClause, orderClause)
 }
 
 // convertSQLiteRow turns one scanned SQLite row into its PostgreSQL row.

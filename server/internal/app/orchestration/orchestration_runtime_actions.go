@@ -59,7 +59,7 @@ func (s *Service) loadTerminableLaunchAction(ctx context.Context, actor domain.A
 		}
 		return domain.Action{}, 0, err
 	}
-	if act.Type != domain.ActionTypeSessionSpawn && act.Type != "launch" {
+	if act.Type != domain.ActionTypeSessionSpawn {
 		return domain.Action{}, 0, domain.NotFound(
 			domain.CodeActionNotFound,
 			fmt.Sprintf("Action %d is not a launch action.", actionID),
@@ -88,19 +88,13 @@ func (s *Service) terminateLaunchedSessionIfDeclared(ctx context.Context, actor 
 	if len(act.Result) == 0 {
 		return domain.Action{}, 0, false, nil
 	}
-	var resMap map[string]any
-	if json.Unmarshal(act.Result, &resMap) != nil {
+	var result struct {
+		SessionID float64 `json:"session_id"`
+	}
+	if json.Unmarshal(act.Result, &result) != nil || int64(result.SessionID) <= 0 {
 		return domain.Action{}, 0, false, nil
 	}
-	rawSID, ok := resMap["session_id"]
-	if !ok {
-		return domain.Action{}, 0, false, nil
-	}
-	f, ok := rawSID.(float64)
-	if !ok || int64(f) <= 0 {
-		return domain.Action{}, 0, false, nil
-	}
-	sid := s.resolveActiveLineageTarget(ctx, int64(f))
+	sid := s.resolveActiveLineageTarget(ctx, int64(result.SessionID))
 	termAct, err := s.TerminateSession(ctx, actor, sid, reason)
 	return termAct, sid, true, err
 }
@@ -131,16 +125,16 @@ func (s *Service) checkLaunchTerminationLauncher(ctx context.Context, actor doma
 
 func launchTerminationParams(act domain.Action, machineID int64, reason string) (int64, []byte) {
 	machineID, toolName := launchTerminationMachineTool(act, machineID)
-	termParams := map[string]any{
-		"mode":             "launch",
-		"launch":           act.ID,
-		"launch_action_id": act.ID,
-		"machine_id":       machineID,
-		"tool":             toolName,
-		"reason":           strings.TrimSpace(reason),
-		"without_session":  true,
+	termParams := launchTerminateParams{
+		Launch:         act.ID,
+		LaunchActionID: act.ID,
+		MachineID:      machineID,
+		Mode:           "launch",
+		Reason:         strings.TrimSpace(reason),
+		Tool:           toolName,
+		WithoutSession: true,
 	}
-	addLaunchTerminationResultParams(termParams, act)
+	addLaunchTerminationResultParams(&termParams, act)
 	paramsJSON, _ := json.Marshal(termParams)
 	return machineID, paramsJSON
 }
@@ -149,38 +143,26 @@ func launchTerminationMachineTool(act domain.Action, machineID int64) (int64, st
 	if len(act.Parameters) == 0 {
 		return machineID, ""
 	}
-	var pMap map[string]any
-	if json.Unmarshal(act.Parameters, &pMap) != nil {
-		return machineID, ""
+	// Read field by field: a field of another type is left empty.
+	var launched struct {
+		MachineID float64 `json:"machine_id"`
+		Tool      string  `json:"tool"`
 	}
-	if machineID <= 0 {
-		if rawMID, ok := pMap["machine_id"]; ok {
-			if f, ok := rawMID.(float64); ok {
-				machineID = int64(f)
-			}
-		}
+	_ = json.Unmarshal(act.Parameters, &launched)
+	if machineID <= 0 && launched.MachineID != 0 {
+		machineID = int64(launched.MachineID)
 	}
-	toolName := ""
-	if rawTool, ok := pMap["tool"].(string); ok {
-		toolName = strings.TrimSpace(rawTool)
-	}
-	return machineID, toolName
+	return machineID, strings.TrimSpace(launched.Tool)
 }
 
-func addLaunchTerminationResultParams(termParams map[string]any, act domain.Action) {
+func addLaunchTerminationResultParams(termParams *launchTerminateParams, act domain.Action) {
 	if len(act.Result) == 0 {
 		return
 	}
-	var resMap map[string]any
-	if json.Unmarshal(act.Result, &resMap) != nil {
-		return
-	}
-	if job, _ := resMap["job"].(string); strings.TrimSpace(job) != "" {
-		termParams["job"] = strings.TrimSpace(job)
-	}
-	if sk, _ := resMap["session_key"].(string); strings.TrimSpace(sk) != "" {
-		termParams["session_key"] = strings.TrimSpace(sk)
-	}
+	var launched launchedJob
+	_ = json.Unmarshal(act.Result, &launched)
+	termParams.Job = strings.TrimSpace(launched.Job)
+	termParams.SessionKey = strings.TrimSpace(launched.SessionKey)
 }
 
 func (s *Service) queueLaunchTerminationAction(ctx context.Context, actor domain.Actor, act domain.Action, paramsJSON []byte, now time.Time) (domain.Action, error) {
@@ -321,12 +303,12 @@ func (s *Service) SetSessionEffort(ctx context.Context, actor domain.Actor, sess
 	}
 
 	now := s.clock.Now().UTC()
-	paramsJSON, _ := json.Marshal(map[string]any{
-		"machine_id":  sess.MachineID,
-		"session_id":  sess.ID,
-		"tool":        domain.InferSessionTool(sess.Adapter, sess.AgentType),
-		"session_key": sess.SessionKey,
-		"reasoning":   level,
+	paramsJSON, _ := json.Marshal(sessionEffortParams{
+		MachineID:  sess.MachineID,
+		Reasoning:  level,
+		SessionID:  sess.ID,
+		SessionKey: sess.SessionKey,
+		Tool:       domain.InferSessionTool(sess.Adapter, sess.AgentType),
 	})
 	var reqAgentID, reqSessionID *int64
 	if actor.AgentID > 0 {

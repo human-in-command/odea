@@ -300,23 +300,21 @@ func agoraOnlyTerminatePayloads(detail string, sessionID int64, comment string, 
 	if !endReason.IsWritten() {
 		return nil, nil, fmt.Errorf("agora_seul terminate payload: invalid end_reason %q", endReason)
 	}
-	agoraParams := map[string]any{
-		"mode":       domain.TerminateModeAgoraOnly,
-		"reason":     detail,
-		"session_id": sessionID,
-		"end_reason": string(endReason),
-	}
-	if trimmed := strings.TrimSpace(comment); trimmed != "" {
-		agoraParams["comment"] = trimmed
+	agoraParams := agoraTerminateParams{
+		Comment:   strings.TrimSpace(comment),
+		EndReason: string(endReason),
+		Mode:      domain.TerminateModeAgoraOnly,
+		Reason:    detail,
+		SessionID: sessionID,
 	}
 	agoraParamsJSON, err := json.Marshal(agoraParams)
 	if err != nil {
 		return nil, nil, fmt.Errorf("marshal agora_seul terminate parameters: %w", err)
 	}
-	agoraResultJSON, err := json.Marshal(map[string]any{
-		"status": "done",
-		"mode":   domain.TerminateModeAgoraOnly,
-		"detail": detail,
+	agoraResultJSON, err := json.Marshal(agoraTerminateResult{
+		Detail: detail,
+		Mode:   domain.TerminateModeAgoraOnly,
+		Status: "done",
 	})
 	if err != nil {
 		return nil, nil, fmt.Errorf("marshal agora_seul terminate result: %w", err)

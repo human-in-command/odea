@@ -61,15 +61,24 @@ func (r *OrchestrationRepo) PermissionWaitExistsForKey(ctx context.Context, sess
 	return exists, nil
 }
 
-func permissionWaitParams(key string, perm *domain.PermissionBlock) map[string]any {
-	p := map[string]any{"depuis": key}
+// permissionWaitRecord is the parameters of a waiting card: the wait it stands
+// for, and what the session waits on when it is known.
+type permissionWaitRecord struct {
+	Depuis      string `json:"depuis"`
+	Description string `json:"description,omitempty"`
+	Tool        string `json:"tool,omitempty"`
+}
+
+// permissionWaitDetail replaces what a waiting card says it waits on.
+type permissionWaitDetail struct {
+	Description string `json:"description"`
+	Tool        string `json:"tool"`
+}
+
+func permissionWaitParams(key string, perm *domain.PermissionBlock) permissionWaitRecord {
+	p := permissionWaitRecord{Depuis: key}
 	if perm != nil {
-		if perm.Tool != "" {
-			p["tool"] = perm.Tool
-		}
-		if perm.Description != "" {
-			p["description"] = perm.Description
-		}
+		p.Tool, p.Description = perm.Tool, perm.Description
 	}
 	return p
 }
@@ -97,7 +106,7 @@ func (r *OrchestrationRepo) SetPermissionWaitDescription(ctx context.Context, id
 		return nil
 	}
 	q := QuerierFromContext(ctx, r.pool)
-	raw, err := json.Marshal(map[string]any{"tool": perm.Tool, "description": perm.Description})
+	raw, err := json.Marshal(permissionWaitDetail{Description: perm.Description, Tool: perm.Tool})
 	if err != nil {
 		return err
 	}
@@ -111,7 +120,7 @@ func (r *OrchestrationRepo) SetPermissionWaitDescription(ctx context.Context, id
 	return nil
 }
 
-func (r *OrchestrationRepo) ClosePermissionWait(ctx context.Context, id int64, state string, result map[string]any, now time.Time) (bool, error) {
+func (r *OrchestrationRepo) ClosePermissionWait(ctx context.Context, id int64, state string, result domain.PermissionWaitResult, now time.Time) (bool, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	raw, err := json.Marshal(result)
 	if err != nil {

@@ -50,3 +50,53 @@ jobs:
               exit "$code"
               ;;
           esac
+
+  e2e-scenario:
+    name: End-to-End Scenario
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Check out
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: server/go.mod
+          cache: false
+
+      - name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+
+      # The guest page runs in the Chrome of the runner: no browser is downloaded.
+      - name: Install Playwright 1.66.1
+        run: npm install --ignore-scripts --no-save --prefix "$RUNNER_TEMP/playwright" playwright@1.66.1
+
+      # The logs of a public repository are public: the output is redacted as
+      # it is written. A step timeout, unlike a job timeout, keeps the logs.
+      - name: Run the end-to-end scenario
+        timeout-minutes: 12
+        shell: bash
+        run: |
+          NODE_PATH="$RUNNER_TEMP/playwright/node_modules" ODEA_E2E_LOG_DIR="$RUNNER_TEMP/e2e-raw" \
+            tests/contract/run-e2e-recette.sh 2>&1 | python3 -I tests/contract/redact_logs.py --filter
+
+      - name: Redact the server and connector logs
+        id: redact
+        if: failure()
+        run: python3 -I tests/contract/redact_logs.py "$RUNNER_TEMP/e2e-raw" "$RUNNER_TEMP/e2e-redacted"
+
+      # Nothing is sent unless the redaction step itself succeeded.
+      - name: Keep the redacted logs
+        if: failure() && steps.redact.outcome == 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: e2e-redacted-logs
+          path: ${{ runner.temp }}/e2e-redacted
+          retention-days: 7

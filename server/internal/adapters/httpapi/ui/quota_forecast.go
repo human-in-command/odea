@@ -103,7 +103,7 @@ func (h *Handler) loadQuotaSeries(ctx context.Context, userID int64, since time.
 		k := quotaSeriesKey{
 			accountID: row.ToolAccountID,
 			scope:     strings.ToLower(strings.TrimSpace(row.Scope)),
-			window:    httpx.NormalizeQuotaWindow(row.WindowName),
+			window:    row.WindowName,
 		}
 		s := out[k]
 		s.readings = append(s.readings, domain.QuotaReading{At: row.MeasuredAt.UTC(), Utilization: row.Utilization, ResetsAt: row.ResetsAt})

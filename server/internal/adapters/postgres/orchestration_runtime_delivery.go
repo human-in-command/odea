@@ -312,21 +312,17 @@ func (r *OrchestrationRepo) CompleteOpenCompactionsForSession(
 	now time.Time,
 ) ([]int64, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	resJSON, _ := json.Marshal(map[string]any{
-		"observed":       "metrics",
-		"context_before": contextBefore,
-		"context_after":  contextAfter,
-	})
+	resJSON, _ := json.Marshal(compactionResult{ContextAfter: contextAfter, ContextBefore: contextBefore, Observed: "metrics"})
 	rows, err := q.Query(ctx, `
 		UPDATE actions
 		SET state = 'done',
 		    finished_at = $2,
 		    result = $3::jsonb
 		WHERE target_session_id = $1
-		  AND type IN ('odea/session.compact', 'compact', 'compacter')
+		  AND type = $4
 		  AND state IN ('requested', 'in_progress')
 		RETURNING id
-	`, sessionID, now, resJSON)
+	`, sessionID, now, resJSON, domain.ActionTypeSessionCompact)
 	if err != nil {
 		return nil, fmt.Errorf("complete open compactions for session %d: %w", sessionID, err)
 	}

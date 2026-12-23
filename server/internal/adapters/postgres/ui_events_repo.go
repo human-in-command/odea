@@ -32,14 +32,14 @@ const SessionAncestorTeamsSQL = `
 			FROM actions act
 			WHERE act.target_session_id = a.session_id
 			  AND act.requester_session_id IS NOT NULL
-			  AND act.type IN ('odea/host.session.spawn', 'launch', 'spawn')
+			  AND act.type = $2
 			  AND act.state IN ('requested', 'in_progress', 'done')
 			UNION
 			SELECT act.requester_session_id AS parent_id
 			FROM actions act
 			WHERE (CASE WHEN (act.result->>'session_id') ~ '^[0-9]{1,18}$' THEN (act.result->>'session_id')::bigint END) = a.session_id
 			  AND act.requester_session_id IS NOT NULL
-			  AND act.type IN ('odea/host.session.spawn', 'launch', 'spawn')
+			  AND act.type = $2
 			  AND act.state IN ('requested', 'in_progress', 'done')
 			UNION
 			SELECT s.relaunch_of AS parent_id
@@ -107,7 +107,7 @@ func (r *UIRepo) ListThreadParticipantEventTargets(ctx context.Context, threadID
 
 // ListSessionAncestorTeamIDs lists the open team thread IDs associated with sessionIDs or their ancestors.
 func (r *UIRepo) ListSessionAncestorTeamIDs(ctx context.Context, sessionIDs []int64) ([]int64, error) {
-	rows, err := r.q(ctx).Query(ctx, SessionAncestorTeamsSQL, sessionIDs)
+	rows, err := r.q(ctx).Query(ctx, SessionAncestorTeamsSQL, sessionIDs, domain.ActionTypeSessionSpawn)
 	if err != nil {
 		return nil, err
 	}

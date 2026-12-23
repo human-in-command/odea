@@ -26,6 +26,8 @@ Do not run test suites locally; CI runs them on the pull request ([development-w
 | the public contract: `server/api/openapi.v3.yaml`, `connector/grammar/`, the `ODEA_*` settings of `odea-server`, or the check itself | `python3 tools/contract_break.py` and `python3 -m unittest tools/contract_break_test.py` (needs PyYAML; see [ADR 0002](../docs/adr/0002-frozen-public-contract-between-major-versions.md)) |
 | anything, before a push | `python3 tools/leak_gate.py check` |
 
+The end-to-end scenario (`tests/contract/run-e2e-recette.sh`: database, file store, server, connector and a fake coding tool) does not run on pull requests: `nightly.yml` runs it, and `release.yml` requires it before publishing a candidate tag.
+
 ## Server Test Pyramid
 
 | Layer | Tools | Speed | Scope |

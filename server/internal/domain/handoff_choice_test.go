@@ -36,7 +36,7 @@ func TestStoredChoiceNeedsArbitration(t *testing.T) {
 
 func TestChoiceOfMapAndHandoffLaunchChoice(t *testing.T) {
 	t.Parallel()
-	if ChoiceOfMap(map[string]any{"choice": "odea"}) != ChoiceOdea || ChoiceOfMap(map[string]any{}) != ChoiceRequester {
+	if ChoiceOf("odea") != ChoiceOdea || ChoiceOf("") != ChoiceRequester {
 		t.Fatal("choice must be odea only when stored as such")
 	}
 	if HandoffLaunchChoice(false) != ChoiceOdea || HandoffLaunchChoice(true) != ChoiceRequester {

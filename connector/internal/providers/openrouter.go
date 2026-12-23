@@ -5,7 +5,7 @@ package providers
 // (`limit`, `limit_remaining`) and the daily allowance of free requests
 // (`free_model_daily_requests: {used, limit, remaining}`), which OpenRouter
 // resets at midnight UTC. The account is a plain subscription for Odea: one
-// window, `jour`, used/limit of that allowance.
+// window, `day`, used/limit of that allowance.
 //
 // The key is read from a file, never from the configuration: the section's
 // `cle_fichier`, otherwise the `{file:…}` that OpenCode's own configuration
@@ -201,7 +201,7 @@ func fetchOpenRouterKey(key string) ([]byte, error) {
 	return b, nil
 }
 
-// OpenRouterQuotas (pure): the `jour` window of the free allowance — its use in
+// OpenRouterQuotas (pure): the `day` window of the free allowance — its use in
 // percent, back at the next midnight UTC.
 func OpenRouterQuotas(body []byte, now time.Time) (*contract.Quotas, error) {
 	var r struct {
@@ -220,5 +220,5 @@ func OpenRouterQuotas(body []byte, now time.Time) (*contract.Quotas, error) {
 	y, m, d := now.UTC().Date()
 	reset := time.Date(y, m, d+1, 0, 0, 0, 0, time.UTC).Format(time.RFC3339)
 	return &contract.Quotas{Reliability: contract.Observed,
-		Windows: []contract.Window{{Window: "jour", Utilization: u, ResetAt: reset}}}, nil
+		Windows: []contract.Window{{Window: "day", Utilization: u, ResetAt: reset}}}, nil
 }

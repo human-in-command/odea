@@ -191,16 +191,16 @@ func TestTransitiveThreadActivityInListAndForYouPG17(t *testing.T) {
 	// 1) sessParent1 -> sessChild1 (linked via target_session_id)
 	exec(`
 		INSERT INTO actions (type, target_session_id, requester_kind, requester_agent_id, requester_session_id, requester_handle, depth, state)
-		VALUES ('launch', $1, 'agent', $2, $3, 'orchestrator@worker-box', 1, 'done')
+		VALUES ('odea/host.session.spawn', $1, 'agent', $2, $3, 'orchestrator@worker-box', 1, 'done')
 	`, sessChild1, agentParent, sessParent1)
 	// 2) sessParent2 -> sessChild2 -> sessGrandchild (grandchild linked via result.session_id)
 	exec(`
 		INSERT INTO actions (type, target_session_id, requester_kind, requester_agent_id, requester_session_id, requester_handle, depth, state)
-		VALUES ('launch', $1, 'agent', $2, $3, 'orchestrator@worker-box', 1, 'done')
+		VALUES ('odea/host.session.spawn', $1, 'agent', $2, $3, 'orchestrator@worker-box', 1, 'done')
 	`, sessChild2, agentParent, sessParent2)
 	exec(`
 		INSERT INTO actions (type, target_session_id, requester_kind, requester_agent_id, requester_session_id, requester_handle, depth, state, result)
-		VALUES ('launch', $1, 'agent', $2, $3, 'builder@worker-box', 2, 'done', $4::jsonb)
+		VALUES ('odea/host.session.spawn', $1, 'agent', $2, $3, 'builder@worker-box', 2, 'done', $4::jsonb)
 	`, sessChild2, agentChild, sessChild2, fmt.Sprintf(`{"session_id": %d}`, sessGrandchild))
 
 	// Threads (all personal & open for operator)
@@ -585,7 +585,7 @@ func TestTransitiveWorkingNoSidewaysPG17(t *testing.T) {
 	// B spawned its worker: spawn chain workerB -> sessB.
 	exec(`
 		INSERT INTO actions (type, target_session_id, requester_kind, requester_agent_id, requester_session_id, requester_handle, depth, state)
-		VALUES ('launch', $1, 'agent', $2, $3, 'po-b@no-sideways-box', 1, 'done')
+		VALUES ('odea/host.session.spawn', $1, 'agent', $2, $3, 'po-b@no-sideways-box', 1, 'done')
 	`, sessWorkerB, agentB, sessB)
 
 	// Threads.

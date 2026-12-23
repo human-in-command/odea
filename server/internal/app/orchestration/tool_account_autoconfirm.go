@@ -32,7 +32,7 @@ func (s *Service) persistToolAccountQuotas(
 	}
 	saved = make([]domain.QuotaWindow, 0, len(it.Quotas))
 	for _, q := range it.Quotas {
-		win := domain.NormalizeQuotaWindow(q.Window)
+		win := q.Window
 		if win == "" {
 			continue
 		}

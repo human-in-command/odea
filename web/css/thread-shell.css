@@ -294,7 +294,7 @@
   /* Phone: the open thread takes the screen — the application bar fades
      away (the thread head carries the way back), the input is under the
      thumb. */
-  #app:has(#view-threads.on .threads-layout.detail) { padding-bottom: 0; }
+  #app:has(#view-threads.on .threads-layout.detail) { padding-bottom: 0; transition: none !important; }
   #app:has(#view-threads.on .threads-layout.detail) .top { display: none; }
   #view-threads.on:has(.threads-layout.detail) { height: 100%; padding: 0; }
   #view-threads.on .threads-layout.detail { height: 100%; }

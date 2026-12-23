@@ -252,7 +252,7 @@ func TestSharedHandoffLineKeepsTheKeysOfATypedRow(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, data := httpx.NormalizeSystemEvent("invited", mustMap(t, raw), "", "")
-	content, shared := domain.SharedHandoffLine(data)
+	content, shared := domain.SharedHandoffLine(httpx.RawJSONOrNull(data))
 	sharedRaw, err := json.Marshal(shared)
 	if err != nil {
 		t.Fatal(err)

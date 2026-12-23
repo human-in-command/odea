@@ -316,7 +316,7 @@ func QuotaDroppedBelowResume(prev, updated []QuotaWindow) bool {
 			wasExhausted[key{
 				accountID: w.ToolAccountID,
 				scope:     strings.ToLower(strings.TrimSpace(w.Scope)),
-				window:    NormalizeQuotaWindow(w.WindowName),
+				window:    w.WindowName,
 			}] = true
 		}
 	}
@@ -330,7 +330,7 @@ func QuotaDroppedBelowResume(prev, updated []QuotaWindow) bool {
 		k := key{
 			accountID: w.ToolAccountID,
 			scope:     strings.ToLower(strings.TrimSpace(w.Scope)),
-			window:    NormalizeQuotaWindow(w.WindowName),
+			window:    w.WindowName,
 		}
 		if wasExhausted[k] {
 			return true
