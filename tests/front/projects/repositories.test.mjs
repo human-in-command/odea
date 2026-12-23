@@ -369,8 +369,11 @@ test('serviceExposureSummary classifies measures and dangerous gaps', () => {
   assert.equal(safe.scope, 'lan');
 });
 
-test('servicesCard says a failed read, which is not the same as nothing published', () => {
-  assert.deepEqual(R.servicesCard(null), { unread: true, items: [] });
+test('servicesCard says a failed read, which is not the same as nothing published', async () => {
+  const unread = await R.readServices(Promise.reject(new Error('down')));
+  assert.equal(unread, null);
+  assert.deepEqual(R.servicesCard(unread), { unread: true, items: [] });
+  assert.deepEqual(await R.readServices(Promise.resolve({ items: null, count: 0 })), []);
 });
 
 test('servicesCard shows no card when nothing is published', () => {

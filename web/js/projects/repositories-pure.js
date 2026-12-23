@@ -549,6 +549,15 @@ export function formatProjectAlertSummary(alert, tFn) {
 }
 
 /**
+ * The services read from their request: null when it failed, never an empty list, so that
+ * the card can tell "not read" from "none published".
+ * @param {Promise<import('../../../tests/front/types/api.generated.js').ServicesPayload>} request
+ */
+export function readServices(request) {
+  return request.then((reply) => (reply && reply.items) || [], () => null);
+}
+
+/**
  * What the services card of a project shows. `items` is null when they could not be read,
  * which is not the same as none published: the card then says so. Null when there is no card.
  * @param {Array<import('../../../tests/front/types/api.generated.js').ServiceItemJSON>|null|undefined} items

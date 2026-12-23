@@ -28,6 +28,7 @@ import {
   projectLaunchPrefill,
   repoBadges,
   sheetlessId,
+  readServices,
 } from './repositories-pure.js';
 import { openNewThread } from '../participants/participants.js';
 import { badgeLabel, pill, renderHostChip, renderMandatePill } from './repositories-shared.js';
@@ -89,7 +90,7 @@ export async function loadRepositories(opts) {
     [directory, machines, spacesRes] = await Promise.all([
       api('GET', '/api/v3/ui/projects', undefined, opts),
       api('GET', '/api/v3/machines', undefined, opts).catch(() => null),
-      api('GET', unfilteredPath('/api/v3/ui/spaces'), undefined, opts).catch(() => null),
+      api('GET', unfilteredPath('/api/v3/ui/spaces'), undefined, opts).catch(() => ({ items: [] })),
     ]);
   } catch (e) {
     clear(root);
@@ -136,13 +137,12 @@ export async function loadRepositories(opts) {
 
 async function refreshDetail(repoId, opts) {
   try {
-    const [repoData, servicesData] = await Promise.all([
+    const [repoData, services] = await Promise.all([
       api('GET', unfilteredPath(`/api/v3/ui/projects/${repoId}`), undefined, opts),
-      api('GET', unfilteredPath(`/api/v3/ui/services?repository_id=${repoId}`), undefined, opts)
-        .catch(() => ({ items: [] })),
+      readServices(api('GET', unfilteredPath(`/api/v3/ui/services?repository_id=${repoId}`), undefined, opts)),
     ]);
     detail = repoData;
-    repoServices = servicesData ? servicesData.items || [] : null;
+    repoServices = services;
   } catch (e) {
     detail = null;
     repoServices = [];
