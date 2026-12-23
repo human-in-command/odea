@@ -14,7 +14,6 @@ import { graph } from './network-graph.js';
 import { radiusOf } from './network-sizes.js';
 import { nodeVisibleUnderLayers, organizationSummary, teamGroups } from '../threads/share-pure.js';
 import { paletteScene } from './network-palette.js';
-import { rendered } from './network-renders.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
 
 // -- team rings -----------------------------------------------
@@ -64,7 +63,7 @@ function teamEnvelope(g) {
 export function envelopes() {
   // In G5 sharing mode, team quarters, satellite circles, and the outer organization ring
   // are drawn cleanly on the ground plane inside `updateIslands` instead of billboard rings.
-  if (rendered().g5 && graph.g5 && graph.g5.b2) return [];
+  if (graph.g5 && graph.g5.b2) return [];
   const out = [];
   const layers = activeLayers(graph.dernierOv);
   if (layers && nodeVisibleUnderLayers({ type: 'team' }, layers)) {

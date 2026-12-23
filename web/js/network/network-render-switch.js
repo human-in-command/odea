@@ -9,7 +9,7 @@
 
 import { agentViz, threadViz, vizHuman } from './network-viz.js';
 import { graph } from './network-graph.js';
-import { linkColor, linkMaterial, linkWidth, updateGlows, libraryDraws } from './network-links.js';
+import { linkColor, linkMaterial, linkWidth, updateGlows } from './network-links.js';
 import { rendered, selectRendered } from './network-renders.js';
 import { resumeScene } from './network-bundle.js';
 import { sessionSceneState } from './network-session-state.js';
@@ -24,7 +24,7 @@ import { syncEditorialPbr } from './network-metal.js';
 export function applyRendered(name, /** @type {(() => void)=} */ reread) {
   const tall = !!rendered().forest;
   if (!selectRendered(name)) return;
-  setCityTexts(!!rendered().city);
+  setCityTexts(true);
   if (!graph.G) return;
   adjustGleam(setScene(graph.G, graph.V));
   graph.aviz.clear(); graph.hviz.clear(); graph.tviz.clear();
@@ -34,14 +34,14 @@ export function applyRendered(name, /** @type {(() => void)=} */ reread) {
   // textures on screen during a hot switch on `/reseau`! New wrappers force immediate
   // reconstruction of nodes and links at the current frame.
   graph.G.nodeThreeObject((n) => threeOf(n))
-    .linkVisibility((l) => libraryDraws(l))
+    .linkVisibility(false)
     .linkMaterial((l) => linkMaterial(l))
     .linkCurvature(0)
     .linkColor((l) => linkColor(l))
     .linkWidth((l) => linkWidth(l));
   graph.G.refresh();
   if (graph.G.d3ReheatSimulation) graph.G.d3ReheatSimulation();
-  if (rendered().g5) { graph.ilesSig = null; setG5(); }   // islands and plates in theme colors
+  graph.ilesSig = null; setG5();   // islands and plates in theme colors
   const R = rendered(), now = performance.now();
   for (const v of graph.aviz.values()) {
     if (v.n && v.n.sess) R.peindreSession(v, sessionSceneState(v.n), now);

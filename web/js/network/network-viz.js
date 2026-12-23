@@ -87,10 +87,8 @@ export function redress(lines = true) {
   if (!lines) return;
   graph.G.linkMaterial(linkMaterial);
   // width follows the thread tier (a thread becomes active without changing topology)
-  if (rendered().g5) {
-    const width = Array.from(graph.links.values(), linkWidth).join(',');
-    if (width !== graph.largeurs) { graph.largeurs = width; graph.G.linkWidth(linkWidth); }
-  }
+  const width = Array.from(graph.links.values(), linkWidth).join(',');
+  if (width !== graph.largeurs) { graph.largeurs = width; graph.G.linkWidth(linkWidth); }
 }
 
 /**

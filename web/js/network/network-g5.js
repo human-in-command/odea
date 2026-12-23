@@ -14,7 +14,7 @@ import { drawStreets } from './network-city-streets.js';
 import { stepHeights } from './network-step-pure.js';
 import { FOREST_HEIGHT } from './network-forest-pure.js';
 import { stemEnd } from './network-forest.js';
-import { G5_CAMERA, GLIDE_STEP_MS, pctOf, repoG5 } from './network-g5-facts.js';
+import { G5_CAMERA, GLIDE_STEP_MS, repoG5 } from './network-g5-facts.js';
 import { CITY_HEIGHT, CITY_WIDTHS, cityWorkShare } from './network-city-places-pure.js';
 import { G5, GLIDE, columnHead, layoutG5 } from './network-g5-pure.js';
 import { REDUCED } from './network-palette.js';
@@ -53,10 +53,10 @@ const graph = /** @type {SceneGraph} */ (sharedGraph);
  * In the city the threads lie on the ground.
  *
  * @template {{fils: Map<string, {y: number}>}} T
- * @param {boolean} city @param {T} layout
+ * @param {T} layout
  */
-function onTheGround(city, layout) {
-  if (city) for (const p of layout.fils.values()) p.y = THREAD_LIFT;
+function onTheGround(layout) {
+  for (const p of layout.fils.values()) p.y = THREAD_LIFT;
   return layout;
 }
 
@@ -77,10 +77,10 @@ export function liftSessions() {
  */
 export function setG5() {
   const G = graph.G;
-  if (!G || !rendered().g5) return;
+  if (!G) return;
   const { nodes } = G.graphData();
   const idOf = (/** @type {string} */ code) => { const e = graph.byCode && graph.byCode.get(code); return e ? e.node.id : null; };
-  const written = new Set(), city = !!rendered().city;
+  const written = new Set();
   for (const x of graph.humains || []) for (const p of x.threads || []) written.add(p.thread_id);
   const entry = /** @type {SceneEntry} */ ({ sessions: [], fils: [], humains: [] });
   const b2Model = graph.b2Model || null;
@@ -134,14 +134,14 @@ export function setG5() {
       });
     }
     else if (n.sess) {
-      const past = city && replayCut() !== null ? n.sess.__then : null;
+      const past = replayCut() !== null ? n.sess.__then : null;
       if (past?.works) n.__absent = false;   // at work: never dimmed for having written nothing
       entry.sessions.push({
         id: n.id, started: Date.parse(n.sess.started_at) || null, chain: n.sess.chain || null,
         repo: repoG5(n), travaille: past ? past.works : sessionWorks(n.sess),
         // in the city, a column is as tall as the work of the last hour, and stands by its launcher
         // in the forest a stem reaches the top, where the instant shown is, or stops where it ended
-      pct: rendered().forest ? stemEnd(n.sess) * 100 : past ? past.pct : city ? cityWorkShare(n.sess.work_half_hours, Date.now()) : pctOf(n.sess),
+      pct: rendered().forest ? stemEnd(n.sess) * 100 : past ? past.pct : cityWorkShare(n.sess.work_half_hours, Date.now()),
         code: n.sess.code, launcher: n.sess.live_launcher_code,
         isMine: n.sess.is_mine !== false,
         ownerName: n.sess.owner_display_name || null,
@@ -153,13 +153,12 @@ export function setG5() {
   const memory = inReplay ? null : graph.g5Memory;
   // the clock drives the glides; a replayed slice is always drawn afresh
   const now = Date.now(), glideMs = REDUCED ? 0 : GLIDE.ms;
-  const lay = (/** @type {Settings['memoire']} */ from, /** @type {number|undefined} */ at, tighten = false) => onTheGround(city, layoutG5(entry, /** @type {any} */ ({ elevation: G5_CAMERA.elevation, memoire: from, now: at, glideMs, tighten, city, ...(city ? cityMeasures() : {}) })));
+  const lay = (/** @type {Settings['memoire']} */ from, /** @type {number|undefined} */ at, tighten = false) => onTheGround(layoutG5(entry, /** @type {any} */ ({ elevation: G5_CAMERA.elevation, memoire: from, now: at, glideMs, tighten, city: true, ...cityMeasures() })));
   const d = lay(memory, inReplay ? undefined : now, !!graph.layersChanged);
   if (!inReplay) graph.g5Memory = d.memoire;
   scheduleGlide(d.gliding);
   // sessions left, or a layer changed: the view goes, in the same time, where the scene goes.
-  // In the city the camera never moves on its own.
-  const follow = d.tightens && !city;
+  // The camera never moves on its own.
   graph.layersChanged = false;
   let moves = false;
   for (const n of nodes) {
@@ -179,7 +178,7 @@ export function setG5() {
   graph.g5End = () => (d.gliding ? lay(d.memoire, now + GLIDE.ms) : d);
   updateIslands();
   const centers = new Map(d.iles.map((i) => [i.repo, i]));
-  const streets = city && !rendered().forest;   // the forest has branches, not streets
+  const streets = !rendered().forest;   // the forest has branches, not streets
   drawStreets(streets ? cityStreets(entry.sessions, d.sessions, centers) : [],
     (seen) => (streets ? cityBases(entry.sessions, d.sessions, seen) : []));
   // New data already restart the engine; otherwise the restart waits for the library to have
@@ -189,10 +188,6 @@ export function setG5() {
     graph.g5T = setTimeout(() => { if (graph.G) graph.G.d3ReheatSimulation(); }, 30);
   }
   graph.donneesNeuves = false;
-  if (follow && graph.framed && !graph.userMoved) {
-    if (!d.gliding) frameOn(d, REDUCED ? 0 : 400);
-    else frameOn(lay(d.memoire, now + GLIDE.ms), GLIDE.ms);
-  }
 }
 
 /** Frames the current layout, where its nodes are going. */
@@ -211,7 +206,7 @@ function scheduleGlide(gliding) {
   clearTimeout(graph.decayT);
   if (!gliding) return;
   graph.decayT = setTimeout(() => {
-    if (!graph.G || !rendered().g5 || current !== 'reseau') return;   // the next view read resumes
+    if (!graph.G || current !== 'reseau') return;   // the next view read resumes
     if (graph.dragging) { scheduleGlide(gliding); return; }
     setG5();
   }, GLIDE_STEP_MS);
@@ -240,7 +235,7 @@ function frameOn(d, ms) {
  * slide has not always finished); true if a restart was needed to place it.
  */
 export function finishG5() {
-  if (!rendered().g5 || !graph.G) return false;
+  if (!graph.G) return false;
   let remainder = false;
   for (const n of graph.nodes.values()) {
     const c = n.__g5;
@@ -260,18 +255,15 @@ export function finishG5() {
  */
 export function setColumn(v) {
   if (!v.colonne) return;
-  const on = !!rendered().g5;
-  v.colonne.visible = on; v.aretes.visible = on && (!v.unite || !!/** @type {any} */ (DA).gardeFut);
-  if (v.socle) v.socle.visible = on;
-  if (v.colArmature) { v.colArmature.base.visible = on; v.colArmature.cap.visible = on; }
-  if (v.unite) for (const o of v.unite.objets) if (!on) o.visible = false;
-  if (!on) return;
+  v.colonne.visible = true; v.aretes.visible = (!v.unite || !!/** @type {any} */ (DA).gardeFut);
+  if (v.socle) v.socle.visible = true;
+  if (v.colArmature) { v.colArmature.base.visible = true; v.colArmature.cap.visible = true; }
   const head = columnHead(0).ts * 0.42;
   const hc = Math.max(0.5, (Number.isFinite(v.n.y) ? v.n.y : 0) - head);
-  const w = rendered().city ? CITY_WIDTHS[v.n.__rank || 0] : 1;
+  const w = CITY_WIDTHS[v.n.__rank || 0];
   v.colonne.position.y = -head; v.colonne.scale.set(w, hc, w);
   v.aretes.position.y = -head; v.aretes.scale.set(w, hc, w);
-  if (v.socle) { v.socle.visible = on; v.socle.position.y = 0.3 - (Number.isFinite(v.n.y) ? v.n.y : 0); }
+  if (v.socle) { v.socle.position.y = 0.3 - (Number.isFinite(v.n.y) ? v.n.y : 0); }
   if (v.colArmature) {
     v.colArmature.base.position.y = 0.55 - (Number.isFinite(v.n.y) ? v.n.y : 0);
     v.colArmature.cap.position.y = -head;

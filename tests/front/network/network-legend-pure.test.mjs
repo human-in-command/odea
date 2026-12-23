@@ -13,9 +13,9 @@ const L = await import(new URL('../../../web/js/network/network-legend-pure.js',
 const { TEXTS } = await import(new URL('../../../web/js/i18n/i18n-network-pure.js', import.meta.url).href);
 const { threadsLegendKey, columnLegendKey } = L;
 
-const EPURE = { epure: true, g5: true, city: false };
-const VILLE = { epure: true, g5: true, city: true };
-const SANS_G5 = { epure: false, g5: false, city: false };
+const EPURE = { g5: true, city: false };
+const VILLE = { g5: true, city: true };
+const SANS_G5 = { g5: false, city: false };
 
 test('the Plain rendering keeps the thread text that says they float above the sessions', () => {
   assert.equal(threadsLegendKey(EPURE), 'net.lg_g5');
