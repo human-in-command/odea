@@ -2,7 +2,7 @@
 /*
  * Odea v2 — all-documents-groups-pure.js: the lines, grouping and labels of the
  * Documents-of-all-threads view: the sign and author of a card, grouping by thread / date /
- * author with copied-version merging, and the batch action labels. Pure: no DOM, no network.
+ * author with copied-version merging, the line's meta and tooltip. Pure: no DOM, no network.
  */
 
 import { tn, tp } from '../i18n/i18n-pure.js';
@@ -21,10 +21,6 @@ export { fileable } from './all-documents-basics-pure.js';
 /** @typedef {import('./all-documents-basics-pure.js').DocItem} DocItem */
 /** @typedef {import('./all-documents-basics-pure.js').ViewInput} ViewInput */
 /** @typedef {import('../core/filter-bar-pure.js').FilterDimension} FilterDimension */
-/**
- * One request of a batch action: its route and its body (`ids` in batch, `audience` for a note).
- * @typedef {{ chemin: string, corps?: { ids?: Array<number | null>, audience?: string } }} ActionRequest
- */
 /** @typedef {ReturnType<typeof line>} LineView */
 /**
  * A group of the list: its key, its title and sub-title, the thread it stands for, its sort
@@ -32,8 +28,6 @@ export { fileable } from './all-documents-basics-pure.js';
  * @typedef {{ cle: string, titre: string, sous: string, filId: number | null, jour?: string,
  *   rang?: number, items: DocItem[] }} GroupView
  */
-
-
 
 /**
  * The sign of a line: its label, its class and its tooltip.
@@ -60,7 +54,6 @@ export function lineSign(item, kind) {
   if (state === 'modified') return { libelle: tp('docs.state_modifie'), classe: 'modifie', aide: tp('dt.tip_mod', { nom: name }) };
   return { libelle: tp('docs.state_ouvert'), classe: 'ouvert', aide: tp('dt.tip_open', { nom: name }) };
 }
-
 
 /**
  * The author as read: the agent; the role of its session goes in the tooltip.
@@ -283,27 +276,6 @@ export function groupUp(items, group = 'fil', now = new Date()) {
   return out;
 }
 
-
-// -- batch actions
-// -----------------------------------------------------------------------------
-
-
-
-
-
-
-
-
-
-// -- selection and keyboard
-// --------------------------------------------------------------------
-
-
-
-
-
-
-
 /**
  * What a line shows and what makes it redraw (an in-place update only redoes what changed).
  * @param {LineView} l
@@ -385,10 +357,6 @@ export function viewCount(accounts, view) {
   const n = accounts && accounts[API_VIEWS[view]];
   return Number.isInteger(n) ? String(n) : '';
 }
-
-
-
-
 
 // -- the row, its dates and its filters, read from the basics
 
