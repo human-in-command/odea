@@ -82,6 +82,8 @@ func WelcomeMainCommands() string {
 	return strings.Join([]string{
 		"  odea threads — my open threads",
 		"  odea read <thread> — the last 10 messages of a thread",
+		"  odea recall <thread> — before working in a thread: its decisions and last messages; more: odea read",
+		"  odea search <words> — find past messages, documents and decisions",
 		"  odea doc <target> [<args>…] [+ text] — read, create, edit and deliver documents, panel by panel, each with its own choices or none",
 		"  odea file <target> [<args>…] — download, archive or restore a thread file",
 		"  odea open <subject>… [--with <address>…] [--goal <sentence>] [+ message] — open a thread (free, or --access invitation)",
