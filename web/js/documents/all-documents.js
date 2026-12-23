@@ -14,7 +14,7 @@
 import { tn, tp } from '../i18n/i18n-pure.js';
 import {
   UNDO_MS, GROUPS, PERIODS, VIEWS, lineHelp, cancellation, actionTargets, documentDims,
-  viewPath, viewCount, nextCursor, moveItem, viewState, groupOf, memoryOf, rememberedView, filterBy, fileAllLabel, activeFilter, batchActions, swiped,
+  viewPath, viewCount, nextCursor, moveItem, viewState, groupOf, filterBy, fileAllLabel, activeFilter, batchActions, swiped,
   groupUp, checkedLabel, doneItemLabel, emptyLabel, line, lineMeta,
   range as filed, archiveQuestion, shortcut, fileable, regroupCopiedVersions, actionRequests,
   unfiltered, pruneDocumentFilters, lineSignature, nextAfter, batchPath,
@@ -23,40 +23,52 @@ import { missedTick } from '../core/core-pure.js';
 import { buildDocumentCard, cardIcon } from './document-card.js';
 import { choiceChips, createFilterBar } from '../core/filter-bar.js';
 import { t } from '../i18n/i18n.js';
+import { el, fill, readMemory, writeMemory } from './all-documents-view.js';
 
-const MEMORY_KEY = 'odea.documents.vue';
+/**
+ * @typedef {import('./all-documents-basics-pure.js').DocItem} DocItem
+ * @typedef {import('./all-documents-basics-pure.js').ViewInput} ViewInput
+ * @typedef {ReturnType<typeof line>} LineView
+ * @typedef {{ items?: DocItem[] | null, has_more?: boolean, next_cursor?: unknown, counts?: Record<string, unknown> | null }} Page
+ * @typedef {{ cle: string, cibles: DocItem[] }} Confirmation
+ * @typedef {{ texte: string, annuler?: (() => void) | null, erreur?: boolean }} Banner
+ */
+
 const PAGES_MAX = 20;
 const LONG_PRESS_MS = 500;
 
-function el(tag, attrs, ...children) {
-  const node = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs || {})) {
-    if (v == null || v === false) continue;
-    if (k === 'class') node.className = v;
-    else if (k === 'text') node.textContent = v;
-    else if (v === true) node.setAttribute(k, '');
-    else node.setAttribute(k, String(v));
-  }
-  for (const c of children) {
-    if (c == null || c === false) continue;
-    node.appendChild(c instanceof Node ? c : document.createTextNode(String(c)));
-  }
-  return node;
+/**
+ * The five chips of the views: key, label and count, read at each draw.
+ * @param {Record<string, unknown> | null} accounts
+ * @returns {[string, string, string?][]}
+ */
+export function chipList(accounts) {
+  return VIEWS.map((v) => [v.cle, t('docs.vue_' + v.cle) || v.libelle, viewCount(accounts, v.cle)]);
 }
 
-/** Replaces the children of `node`; a missing child (null, false) is skipped. */
-function fill(node, ...children) {
-  node.replaceChildren(...children.filter((c) => c != null && c !== false));
+/**
+ * The state word of a line, translated; its raw sign when no word is known.
+ * @param {LineView | null | undefined} l
+ * @returns {string}
+ */
+function docSignTrad(l) {
+  if (!l || !l.signe) return '';
+  /** @type {Record<string, string>} */ const map = { nouveau: 'docs.state_nouveau', ouvert: 'docs.state_ouvert', fermé: 'docs.state_ferme',
+    modifié: 'docs.state_modifie', lu: 'docs.state_lu', rangé: 'docs.state_range', note: 'docs.state_note' };
+  if (map[l.signe]) return t(map[l.signe]);
+  const m = /^(\d+) à trancher$/.exec(l.signe);
+  if (m) return t('docs.state_a_trancher', { n: m[1] });
+  return l.signe;
 }
 
-// Chip and grouping the reader chose are found again from one visit to the next (this browser
-// only); what narrows the list is not: a forgotten filtered list would hide what is waiting.
-// The grouping is stored only when the reader chose one: the default one is not a choice.
-function readMemory() {
-  try { return rememberedView(localStorage.getItem(MEMORY_KEY)); } catch (e) { return {}; }
-}
-function writeMemory(e) {
-  try { localStorage.setItem(MEMORY_KEY, JSON.stringify(memoryOf(e))); } catch (err) { /* no memory */ }
+/**
+ * The "open" and "closed" words of a sub-title, translated.
+ * @param {string | undefined} under
+ * @returns {string | undefined}
+ */
+function tradUnderDoc(under) {
+  if (!under) return under;
+  return under.replace(/ · ouvert\b/, ` · ${t('docs.state_ouvert')}`).replace(/ · fermé\b/, ` · ${t('docs.state_ferme')}`);
 }
 
 /**
@@ -65,25 +77,25 @@ function writeMemory(e) {
  * `surComptes(counts)` receives the counts at each read (the tab badge). `maintenant`
  * freezes the clock (tests).
  * @param {Element} root
- * @param {{ lire?: Function, envoyer?: Function, surComptes?: Function, maintenant?: () => Date }} [opts]
+ * @param {{ lire: (chemin: string, opts?: unknown) => Promise<Page>, envoyer: (chemin: string, corps: unknown) => Promise<{ unknown?: unknown[] } | null | undefined>, surComptes?: (counts: Record<string, unknown>) => void, maintenant?: () => Date }} opts
  */
-export function mount(root, { lire: read, envoyer: send, surComptes: onAccounts, maintenant: now } = {}) {
+export function mount(root, { lire: read, envoyer: send, surComptes: onAccounts, maintenant: now }) {
   const clock = now || (() => new Date());
-  let e = viewState(readMemory());
-  let items = [];
-  let accounts = null;
+  /** @type {ReturnType<typeof viewState>} */ let e = viewState(readMemory());
+  /** @type {DocItem[]} */ let items = [];
+  /** @type {Record<string, unknown> | null} */ let accounts = null;
   let loadValue = false;
   let error = false;
   let generation = 0;
   const checkedList = new Set();
   const leaving = new Set(); // just filed: hidden before the reread
   const expandedSeries = new Set(); // unfolded historical series
-  let cursor = null;
-  let anchor = null;
-  let confirmation = null; // { cle, cibles }: "Archive for everyone…"
-  let banner = null; // { texte, annuler?, erreur? }
-  let bannerMinute = null;
-  const lines = new Map(); // id -> { sig, node }
+  /** @type {number | null} */ let cursor = null;
+  /** @type {number | null} */ let anchor = null;
+  /** @type {Confirmation | null} */ let confirmation = null; // { cle, cibles }: "Archive for everyone…"
+  /** @type {Banner | null} */ let banner = null; // { texte, annuler?, erreur? }
+  /** @type {ReturnType<typeof setTimeout> | null} */ let bannerMinute = null;
+  /** @type {Map<unknown, { sig: string, node: HTMLElement }>} */ const lines = new Map(); // id -> { sig, node }
 
   const column = el('div', { class: 'docs-all' });
   const head = el('div', { class: 'docs-tete' });
@@ -113,20 +125,20 @@ export function mount(root, { lire: read, envoyer: send, surComptes: onAccounts,
   // -- drawing ----------------------------------------------------------------------------
 
   /** Redraws a zone only when what it shows changed: a poll leaves the focus where it is. */
-  function redraw(zone, sig, build) {
+  function redraw(/** @type {HTMLElement} */ zone, /** @type {string} */ sig, /** @type {() => Array<Node | string | null | false | undefined>} */ build) {
     if (zone.dataset.sig === sig) return;
     zone.dataset.sig = sig;
     fill(zone, ...build());
   }
 
   function drawChips() {
-    const list = /** @type {[string, string, string?][]} */ (VIEWS.map((v) => [v.cle, t('docs.vue_' + v.cle) || v.libelle, viewCount(accounts, v.cle)]));
+    const list = chipList(accounts);
     redraw(chips, JSON.stringify([e.vue, list]), () => [
       choiceChips(list, e.vue, (vue) => choose({ ...e, vue }), tp('dt.aria_tabs'))]);
     // On a phone the chips scroll: the chosen one stays in sight.
-    const seg = chips.firstChild;
+    const seg = chips.firstElementChild;
     const on = seg && seg.querySelector('.on');
-    if (on && on.offsetLeft + on.offsetWidth > seg.clientWidth) seg.scrollLeft = on.offsetLeft;
+    if (seg && on instanceof HTMLElement && on.offsetLeft + on.offsetWidth > seg.clientWidth) seg.scrollLeft = on.offsetLeft;
   }
 
   function drawFilters() {
@@ -142,7 +154,7 @@ export function mount(root, { lire: read, envoyer: send, surComptes: onAccounts,
     bar.el.hidden = loadValue && !every.length && !activeFilter(e);
   }
 
-  function drawSort(n) {
+  function drawSort(/** @type {number} */ n) {
     sortEl.hidden = !n;
     if (!n) return;
     redraw(sortEl, JSON.stringify([n, groupOf(e), tp('dt.flt_group')]), () => [
@@ -172,22 +184,7 @@ export function mount(root, { lire: read, envoyer: send, surComptes: onAccounts,
       el('button', { class: 'chip ghost', type: 'button', 'data-decocher': '1', text: t('docs.uncheck') }));
   }
 
-function docSignTrad(l) {
-  if (!l || !l.signe) return '';
-  const map = { nouveau: 'docs.state_nouveau', ouvert: 'docs.state_ouvert', fermé: 'docs.state_ferme',
-    modifié: 'docs.state_modifie', lu: 'docs.state_lu', rangé: 'docs.state_range', note: 'docs.state_note' };
-  if (map[l.signe]) return t(map[l.signe]);
-  const m = /^(\d+) à trancher$/.exec(l.signe);
-  if (m) return t('docs.state_a_trancher', { n: m[1] });
-  return l.signe;
-}
-
-function tradUnderDoc(under) {
-  if (!under) return under;
-  return under.replace(/ · ouvert\b/, ` · ${t('docs.state_ouvert')}`).replace(/ · fermé\b/, ` · ${t('docs.state_ferme')}`);
-}
-
-  function lineNode(item, l, underCopy = false) {
+  function lineNode(/** @type {DocItem} */ item, /** @type {LineView} */ l, /** @type {boolean} */ underCopy = false) {
     const checked = checkedList.has(item.id);
     const slotEl = el('input', { type: 'checkbox', class: 'docs-r-case', 'aria-label': tp('dt.check_aria', { titre: l.titre }) });
     slotEl.checked = checked;
@@ -196,7 +193,7 @@ function tradUnderDoc(under) {
         cardIcon('check', 14), el('span', { class: 'docs-r-file-l', text: t('docs.dismiss') }))
       : el('span', { class: 'docs-r-file-empty' });
     return buildDocumentCard({
-      id: item.id,
+      id: Number(item.id),
       threadId: l.filId,
       title: l.titre,
       tooltip: lineHelp(l),
@@ -259,12 +256,12 @@ function tradUnderDoc(under) {
           el('span', { class: 'docs-g-n', text: String(g.items.length) }),
           everyOne ? el('button', { class: 'chip ghost docs-g-file', type: 'button', 'data-tout': g.cle, text: everyOne }) : null));
       const list = el('div', { class: 'docs-g-l', role: 'list' });
-      const renderItem = (item, underCopy = false) => {
+      const renderItem = (/** @type {DocItem} */ item, /** @type {boolean} */ underCopy = false) => {
         const l = line(item, moment);
         const progSig = l.progress ? `${l.progress.decided}/${l.progress.total}` : '';
         const sig = `${lineSignature(l, groupOf(e), checkedList.has(item.id), cursor === item.id)}|${l.versionMax || ''}|${l.round || ''}|${l.draft ? 1 : 0}|${progSig}|${underCopy ? 1 : 0}|${(l.previewIds || []).join(',')}|${l.excerpt || ''}`;
         const already = lines.get(item.id);
-        let node;
+        /** @type {HTMLElement} */ let node;
         if (already && already.sig === sig) node = already.node;
         else {
           node = lineNode(item, l, underCopy);
@@ -291,7 +288,7 @@ function tradUnderDoc(under) {
       return section;
     });
     for (const id of [...lines.keys()]) if (!views.has(id)) lines.delete(id);
-    const end = [];
+    /** @type {HTMLElement[]} */ const end = [];
     if (error) end.push(el('p', { class: 'docs-all-err', role: 'alert', text: t('docs.error') }));
     fill(body, ...groups, ...end);
   }
@@ -315,21 +312,21 @@ function tradUnderDoc(under) {
 
   // -- reading ----------------------------------------------------------------------------
 
-  async function load(opts, silent) {
+  async function load(/** @type {unknown} */ opts, /** @type {boolean | undefined} */ silent) {
     const g = ++generation;
     if (!silent) {
       loadValue = false;
       error = false;
       draw();
     }
-    const received = [];
-    let page;
-    let after = null;
+    /** @type {DocItem[]} */ const received = [];
+    /** @type {Page | undefined} */ let page;
+    /** @type {string | null} */ let after = null;
     try {
       for (let n = 0; n < PAGES_MAX; n++) {
         page = await read(viewPath(e.vue, after ? { after: after } : {}), opts);
         if (g !== generation) return;
-        if (Array.isArray(page && page.items)) received.push(...page.items);
+        if (page && Array.isArray(page.items)) received.push(...page.items);
         after = nextCursor(page);
         if (!after) break;
       }
@@ -355,14 +352,14 @@ function tradUnderDoc(under) {
 
   // -- actions ----------------------------------------------------------------------------
 
-  function announce(b) {
-    clearTimeout(bannerMinute);
+  function announce(/** @type {Banner | null} */ b) {
+    if (bannerMinute) clearTimeout(bannerMinute);
     banner = b;
     drawToast();
     if (b) bannerMinute = setTimeout(() => { banner = null; drawToast(); }, b.annuler ? UNDO_MS : UNDO_MS / 2);
   }
 
-  async function action(key, chosenList) {
+  async function action(/** @type {string} */ key, /** @type {Array<DocItem | null | undefined>} */ chosenList) {
     const targets = actionTargets(key, chosenList);
     if (!targets.length || !send) return;
     const requests = actionRequests(key, targets);
@@ -392,9 +389,9 @@ function tradUnderDoc(under) {
     await load(undefined, true);
   }
 
-  async function cancel(key, ids) {
+  async function cancel(/** @type {string} */ key, /** @type {unknown[]} */ ids) {
     announce(null);
-    try { await send(batchPath(key), { ids }); } catch (err) {
+    try { await send(String(batchPath(key)), { ids }); } catch (err) {
       announce({ texte: tp('dt.undo_failed'), erreur: true });
     }
     await load(undefined, true);
@@ -404,7 +401,7 @@ function tradUnderDoc(under) {
     return [...body.querySelectorAll('.docs-r[data-id]')].map((n) => Number(n.getAttribute('data-id')));
   }
 
-  function toggleChecked(id, withUpdate) {
+  function toggleChecked(/** @type {number} */ id, /** @type {boolean} */ withUpdate) {
     if (withUpdate && anchor != null) {
       const wants = !checkedList.has(id);
       for (const x of filed(shownOrder(), anchor, id)) (wants ? checkedList.add(x) : checkedList.delete(x));
@@ -415,14 +412,14 @@ function tradUnderDoc(under) {
     drawList();
   }
 
-  function setCursor(id) {
+  function setCursor(/** @type {number} */ id) {
     cursor = id;
     drawList();
     const n = body.querySelector(`.docs-r[data-id="${id}"]`);
     if (n && n.scrollIntoView) n.scrollIntoView({ block: 'nearest' });
   }
 
-  function choose(newItem) {
+  function choose(/** @type {ViewInput | null | undefined} */ newItem) {
     const before = e.vue;
     e = viewState(newItem);
     writeMemory(e);
@@ -440,13 +437,13 @@ function tradUnderDoc(under) {
 
   // -- events -----------------------------------------------------------------------------
 
-  column.addEventListener('click', (ev) => {
-    const t = ev.target;
-    const of = (s) => t.closest && t.closest(s);
+  column.addEventListener('click', (/** @type {MouseEvent} */ ev) => {
+    const target = ev.target instanceof Element ? ev.target : null;
+    const of = (/** @type {string} */ s) => (target ? target.closest(s) : null);
     const m = byId();
-    let b;
+    /** @type {Element | null} */ let b;
     if ((b = of('[data-serie]'))) {
-      const k = b.getAttribute('data-serie');
+      const k = String(b.getAttribute('data-serie'));
       if (expandedSeries.has(k)) expandedSeries.delete(k); else expandedSeries.add(k);
       return drawList();
     }
@@ -455,11 +452,11 @@ function tradUnderDoc(under) {
       return it && action('ranger', [it]);
     }
     if ((b = of('[data-tout]'))) {
-      const g = groupUp(visible(), groupOf(e), clock()).find((x) => x.cle === b.getAttribute('data-tout'));
+      const g = groupUp(visible(), groupOf(e), clock()).find((x) => x.cle === (b ? b.getAttribute('data-tout') : null));
       return g && action('ranger', g.items);
     }
     if ((b = of('[data-geste]'))) {
-      const key = b.getAttribute('data-geste');
+      const key = String(b.getAttribute('data-geste'));
       const chosenList = [...checkedList].map((id) => m.get(id)).filter(Boolean);
       if (key === 'archiver') {
         confirmation = { cle: key, cibles: actionTargets(key, chosenList) };
@@ -473,7 +470,7 @@ function tradUnderDoc(under) {
     if (of('[data-renoncer]')) { confirmation = null; return drawBatch(); }
     if (of('[data-decocher]')) { checkedList.clear(); drawBatch(); return drawList(); }
     if (of('.docs-toast-undo') && banner && banner.annuler) return banner.annuler();
-    if (t.classList && t.classList.contains('docs-g-case')) {
+    if (target && target.classList.contains('docs-g-case')) {
       const sec = of('.docs-g');
       const g = sec && groupUp(visible(), groupOf(e), clock()).find((x) => x.cle === sec.getAttribute('data-groupe'));
       if (!g) return;
@@ -482,7 +479,7 @@ function tradUnderDoc(under) {
       drawBatch();
       return drawList();
     }
-    if (t.classList && t.classList.contains('docs-r-case')) {
+    if (target && target.classList.contains('docs-r-case')) {
       const r = of('.docs-r');
       return r && toggleChecked(Number(r.getAttribute('data-id')), ev.shiftKey);
     }
@@ -500,7 +497,7 @@ function tradUnderDoc(under) {
     return column.isConnected && root.classList.contains('on') && !root.closest('[hidden]');
   }
 
-  document.addEventListener('keydown', (ev) => {
+  document.addEventListener('keydown', (/** @type {KeyboardEvent} */ ev) => {
     if (!active()) return;
     const k = shortcut(ev);
     if (!k) return;
@@ -521,21 +518,21 @@ function tradUnderDoc(under) {
     if (k === 'ranger') {
       ev.preventDefault();
       const chosenList = checkedList.size ? [...checkedList].map((id) => m.get(id)).filter(Boolean) : [m.get(cursor)];
-      cursor = nextAfter(ids, cursor, chosenList.filter(fileable).map((i) => i.id));
+      cursor = nextAfter(ids, cursor, chosenList.filter(/** @param {DocItem | undefined} i @returns {i is DocItem} */ (i) => fileable(i)).map((i) => Number(i.id)));
       return action('ranger', chosenList);
     }
-    if (k === 'ouvrir' && /** @type {Element} */ (ev.target).tagName !== 'A' && /** @type {Element} */ (ev.target).tagName !== 'BUTTON') {
+    if (k === 'ouvrir' && !['A', 'BUTTON'].includes(ev.target instanceof Element ? ev.target.tagName : '')) {
       const link = body.querySelector(`.docs-r[data-id="${cursor}"] a.docs-r-link`);
-      if (link) { ev.preventDefault(); link.click(); }
+      if (link instanceof HTMLElement) { ev.preventDefault(); link.click(); }
     }
   });
 
   // On a phone: swiping a line left files it, a long press checks it. Vertical scrolling
   // stays with the browser.
-  let finger = /** @type {{ r: HTMLElement, id: number, x: number, y: number, dx: number, dy: number, long: boolean, minute?: ReturnType<typeof setTimeout> }|null} */ (null);
-  body.addEventListener('touchstart', (ev) => {
-    const r = /** @type {HTMLElement|null} */ (ev.target instanceof Element ? ev.target.closest('.docs-r') : null);
-    if (!r || ev.touches.length !== 1) return;
+  /** @type {{ r: HTMLElement, id: number, x: number, y: number, dx: number, dy: number, long: boolean, minute?: ReturnType<typeof setTimeout> } | null} */ let finger = null;
+  body.addEventListener('touchstart', (/** @type {TouchEvent} */ ev) => {
+    const r = ev.target instanceof Element ? ev.target.closest('.docs-r') : null;
+    if (!(r instanceof HTMLElement) || ev.touches.length !== 1) return;
     const t = ev.touches[0];
     const id = Number(r.getAttribute('data-id'));
     finger = { r, id, x: t.clientX, y: t.clientY, dx: 0, dy: 0, long: false };
@@ -545,7 +542,7 @@ function tradUnderDoc(under) {
       toggleChecked(id, false);
     }, LONG_PRESS_MS);
   }, { passive: true });
-  body.addEventListener('touchmove', (ev) => {
+  body.addEventListener('touchmove', (/** @type {TouchEvent} */ ev) => {
     if (!finger) return;
     const t = ev.touches[0];
     finger.dx = t.clientX - finger.x;
@@ -555,7 +552,7 @@ function tradUnderDoc(under) {
       finger.r.classList.toggle('swipe', swiped(finger.dx, finger.dy));
     }
   }, { passive: true });
-  const release = (ev) => {
+  const release = (/** @type {Event} */ ev) => {
     if (!finger) return;
     clearTimeout(finger.minute);
     const d = finger;
@@ -573,5 +570,5 @@ function tradUnderDoc(under) {
 
   load();
   addEventListener('odea:context-filter', () => load(undefined, true));
-  return { relire: (opts) => load(opts, true) };
+  return { relire: (/** @type {unknown} */ opts) => load(opts, true) };
 }

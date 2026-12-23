@@ -100,12 +100,13 @@ export function hiddenLabel(who, whenAt) {
 
 /**
  * The attachments of the list, live and archived.
- * @param {import('./documents-names-pure.js').DocLine[] | null | undefined} items
+ * @template {{ archived_at?: unknown }} T
+ * @param {T[] | null | undefined} items
  */
 export function partitionAttachments(items) {
-  /** @type {import('./documents-names-pure.js').DocLine[]} */
+  /** @type {T[]} */
   const aliveOnes = [];
-  /** @type {import('./documents-names-pure.js').DocLine[]} */
+  /** @type {T[]} */
   const archivedOnes = [];
   for (const p of items || []) (p && p.archived_at ? archivedOnes : aliveOnes).push(p);
   return { vivantes: aliveOnes, archivees: archivedOnes };
