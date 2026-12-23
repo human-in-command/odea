@@ -80,6 +80,7 @@ type DeckInboxQueryRow struct {
 	DeckState           string
 	Round               int
 	ReadyAt             *time.Time
+	Question            *string
 	CreatedAt           time.Time
 	ArchivedAt          *time.Time
 	PinnedAt            *time.Time

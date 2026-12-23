@@ -154,6 +154,8 @@ const MODULES = [
   'for-you/auto-answers-pure.js',
   'for-you/auto-answers.js',
   'for-you/for-you-alerts.js',
+  'for-you/for-you-deck-pure.js',
+  'for-you/for-you-deck.js',
   'for-you/for-you-governance.js',
   'for-you/for-you-ops.js',
   'for-you/for-you-post.js',

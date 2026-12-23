@@ -14,7 +14,7 @@ import { doneForm } from './decks-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { documentFeedbackPath, pastLabel } from './decks-pure.js';
 import { pendingRemarkCount, roundAfterGesture } from './decks-round-pure.js';
-import { answerAction } from './decks-answer-pure.js';
+import { sendDeckAnswer } from './decks-answer-pure.js';
 import { IDENTITY_HUMAN, ic } from './decks-screen-shared.js';
 
 /** @typedef {import('./decks-screen-work.js').DeckState} DeckState */
@@ -284,13 +284,16 @@ function createExitActions({ tid, docId, state, back, signalDoc, brs, sendRemark
     /** @type {'send' | 'validate'} */
     let action;
     try {
-      const draft = brs.readDocument(docId).trim();
-      if (draft) {
-        await sendRemark(null, null, draft);
-        brs.keepDocument(docId, '');
-      }
-      action = answerAction({ remarks: pendingRemarkCount(roundDoc(state.doc)), draft, blocks: state.blocks });
-      await api('POST', documentFeedbackPath(tid, docId), { action });
+      action = await sendDeckAnswer({
+        draft: brs.readDocument(docId),
+        blocks: state.blocks,
+        postRemark: async (text) => {
+          await sendRemark(null, null, text);
+          brs.keepDocument(docId, '');
+        },
+        remarks: () => pendingRemarkCount(roundDoc(state.doc)),
+        postFeedback: (a) => api('POST', documentFeedbackPath(tid, docId), { action: a }),
+      });
     } catch (e) {
       state.busy = false;
       if (!state.unmounted) actionError(/** @type {Failure} */ (e));

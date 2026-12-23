@@ -8469,6 +8469,9 @@ export interface UiDeckInboxItemJSON {
   version_max: number;
   resuming: boolean;
   turn: Apiv3DeckTurn;
+  question: string | null;
+  decisions: number;
+  ready_at: string | null;
   preview_attachment_ids: number[] | null;
   excerpt: string;
   has_images: boolean;

@@ -113,3 +113,21 @@ export function panelInView(panels, current, height) {
   const read = panels.find((p) => p.bottom > height / 3 && p.top < height);
   return read ? read.id : current;
 }
+
+/**
+ * The one "Send" of a deck, the same from its screen and from "For You": the remark still in
+ * the field, then the feedback `answerAction` picks. A refusal stops there and is thrown.
+ * @param {{ draft: string, blocks?: readonly DeckBlock[] | null,
+ *   postRemark: (text: string) => Promise<unknown>,
+ *   remarks: () => number,
+ *   postFeedback: (action: 'send' | 'validate') => Promise<unknown> }} answer `remarks` is
+ *   read once the remark has left: the count of the round with it.
+ * @returns {Promise<'send' | 'validate'>}
+ */
+export async function sendDeckAnswer({ draft, blocks, postRemark, remarks, postFeedback }) {
+  const text = draft.trim();
+  if (text) await postRemark(text);
+  const action = answerAction({ remarks: remarks(), draft: text, blocks });
+  await postFeedback(action);
+  return action;
+}

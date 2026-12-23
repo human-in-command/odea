@@ -34,6 +34,7 @@
  */
 
 import { tp } from '../i18n/i18n-pure.js';
+import { plainDecks } from './for-you-deck-pure.js';
 import { initials } from '../core/formats-pure.js';
 import { displayName } from '../sessions/sessions-pure.js';
 import { externalAgentAddress, externalAgentDisplayName, isExternalAgent } from '../participants/agent-name-pure.js';
@@ -435,7 +436,7 @@ export function screenData(data, questions, threads) {
 export function waitingCounts(d, decisions) {
   const deco = d.disconnections || [];
   return { nq: decisions, nc: (d.compactions || []).length, not: (d.join_requests || []).length,
-    notAvailable: (d.decks || []).length, np: (d.permissions || []).length, deco, nd: deco.length,
+    notAvailable: plainDecks(d).length, np: (d.permissions || []).length, deco, nd: deco.length,
     npa: (d.project_alerts || []).length, npi: (d.pending_agent_invites || []).length,
     ngp: (d.gateway_proposals || []).length, nur: (d.unapproved_repositories || []).length,
     nlc: (d.launch_consents || []).length };
