@@ -31,14 +31,17 @@ function strOrNull(v) {
 }
 
 /**
- * The entries of a list that exist: null entries are left out.
- * @param {Array<DocLine | null | undefined> | null | undefined} list
+ * The entries of a list that are objects: null entries, and values that are not objects, are left out.
+ * @param {unknown[] | null | undefined} list
  * @returns {DocLine[]}
  */
 export function presentLines(list) {
   /** @type {DocLine[]} */
   const out = [];
-  for (const l of list || []) if (l) out.push(l);
+  for (const v of list || []) {
+    const l = recordOf(v);
+    if (l) out.push(l);
+  }
   return out;
 }
 

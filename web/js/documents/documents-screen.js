@@ -43,20 +43,39 @@ import { buildDocumentCard, cardIcon } from './document-card.js';
 import { mountWork } from '../decks/decks-screen.js';
 import { mountMarkdown, mountFiles } from './documents-screen-views.js';
 
-let layer = null;        // { tid, ref, racine, corps, titreDoc, fin, outils, travail, minuteur, avant }
-let promiseThread = null; // the read of the thread of the open layer (title, state, participants)
+/**
+ * @typedef {import('./documents-screen-views.js').DocLayer} DocLayer
+ * @typedef {import('./documents-screen-views.js').ViewsCtx} ViewsCtx
+ * @typedef {import('./documents-screen-views.js').ThreadRead} ThreadRead
+ * @typedef {import('./documents-names-pure.js').DocLine} DocLine
+ */
+
+/** @type {DocLayer | null} */ let layer = null;        // { tid, ref, racine, corps, titreDoc, fin, outils, travail, minuteur, avant }
+/** @type {Promise<ThreadRead> | null} */ let promiseThread = null; // the read of the thread of the open layer (title, state, participants)
+
+/** @param {unknown} v @returns {string | undefined} */
+function textOf(v) { return typeof v === 'string' ? v : undefined; }
+/** @param {unknown} v @returns {number | undefined} */
+function numberOf(v) { return typeof v === 'number' ? v : undefined; }
+/** @param {unknown} v @returns {number | null} */
+function versionOf(v) { return Number.isInteger(v) && typeof v === 'number' && v > 1 ? v : null; }
 
 /**
  * The thread of the layer, read once: breadcrumb title, state and participants (the input of
  * a remark follows the same condition as the thread composer). null if the read fails:
  * reading stays.
+ * @param {number} tid
+ * @returns {Promise<ThreadRead>}
  */
 function readThread(tid) {
   if (!promiseThread) promiseThread = api('GET', `/api/v3/threads/${tid}`).catch(() => null);
   return promiseThread;
 }
 
-/** Does the human take part in the thread (same rule as the thread sheet)? */
+/**
+ * Does the human take part in the thread (same rule as the thread sheet)?
+ * @param {ThreadRead | undefined} t
+ */
 function threadHuman(t) {
   if (!t) return false;
   if (t.scope === 'team') return !!t.me_participant;
@@ -69,9 +88,16 @@ function activeInput() {
   return !!(layer && a && layer.racine.contains(a) && a.matches('input, textarea, select'));
 }
 
-/** Closed/archived read-only banner with optional one-click reopen for Markdown documents. */
+/**
+ * Closed/archived read-only banner with optional one-click reopen for Markdown documents.
+ * @param {NonNullable<ThreadRead>} t
+ * @param {number} tid
+ * @param {HTMLElement} actionError
+ * @param {(t: NonNullable<ThreadRead>) => void} onReopened
+ */
 function renderReopenBanner(t, tid, actionError, onReopened) {
-  const tb = threadBannerState(t);
+  // A copy: the generated thread type is an interface, which the record type of threadBannerState does not take; the banner reads only the state.
+  const tb = threadBannerState({ ...t });
   if (!tb) return null;
   const reopenBtn = tb.canReopen
     ? h('button', { class: 'btn small primary trv-reopen-btn', type: 'button', text: tb.reopenLabel })
@@ -98,7 +124,7 @@ function renderReopenBanner(t, tid, actionError, onReopened) {
     reopenBtn);
 }
 
-const viewsCtx = {
+/** @type {ViewsCtx} */ const viewsCtx = {
   getLayer: () => layer,
   readThread,
   threadHuman,
@@ -114,7 +140,7 @@ const viewsCtx = {
  * thread `tid`: the address is set, the router (app.js) responds by mounting the layer. A
  * single path, from the rail as from the thread's system lines or the pill of a message.
  */
-export function openDocumentsScreen(tid, ref) {
+export function openDocumentsScreen(/** @type {number} */ tid, /** @type {string} */ ref) {
   if (!validRef(ref)) return;
   navigate(layerPath(tid, ref));
 }
@@ -125,8 +151,8 @@ export function openDocumentsScreen(tid, ref) {
  * router at each navigation, going and Back alike. Nothing if the requested layer is already
  * open.
  */
-export function updateLayerDocument(request) {
-  const d = request && request.ref ? request : null;
+export function updateLayerDocument(/** @type {{ tid?: number, ref?: unknown } | null | undefined} */ request) {
+  const d = request && request.ref ? { tid: Number(request.tid), ref: String(request.ref) } : null;
   if (layer && (!d || d.tid !== layer.tid || d.ref !== layer.ref)) unmount();
   if (!d || layer) return;
   mount(d);
@@ -134,7 +160,7 @@ export function updateLayerDocument(request) {
 
 // -- mounting --------------------------------------------------------------------------------
 
-function mount({ tid, ref }) {
+function mount(/** @type {{ tid: number, ref: string }} */ { tid, ref }) {
   const layout = $('#threads-layout');
   if (!layout) return;
   const main = $('#thread-main');
@@ -190,8 +216,8 @@ function mount({ tid, ref }) {
   else mountMarkdown(viewsCtx, Number(ref.slice(1)));
 }
 
-async function mountDocsThread(activeFilter = '', activeContentType = '') {
-  const { tid } = layer;
+async function mountDocsThread(/** @type {string} */ activeFilter = '', /** @type {string} */ activeContentType = '') {
+  if (!layer) return; const { tid } = layer;
   clear(layer.corps).append(h('div', { class: 'fich-body' },
     h('div', { class: 'faint', text: tp('de.loading_docs') })));
   let view;
@@ -212,8 +238,8 @@ async function mountDocsThread(activeFilter = '', activeContentType = '') {
       onclick: () => openDocumentsScreen(tid, 'files') }),
   );
   const allDocs = [...(cl.epingles || []), ...(cl.pourToi || []), ...(cl.ranges || []), ...(cl.notes || [])];
-  const matchesFilter = (l, flt) => {
-    const raw = (l && l.raw) || l;
+  const matchesFilter = (/** @type {DocLine} */ l, /** @type {string} */ flt) => {
+    const raw = recordOf(l.raw) || l;
     if (activeContentType && !matchesContentType(raw, activeContentType)) return false;
     if (!flt) return !isDraftDocument(raw) && !isAgentNote(raw) && !(raw && raw.archived_at);
     if (flt === 'to_decide') return !isDraftDocument(raw) && !isAgentNote(raw) && !(raw && raw.archived_at) && !isReading(raw && raw.nature);
@@ -223,8 +249,8 @@ async function mountDocsThread(activeFilter = '', activeContentType = '') {
     if (flt === 'archived') return !!(raw && raw.archived_at);
     return true;
   };
-  const renderCard = (l, group) => {
-    const raw = (l && l.raw) || l;
+  const renderCard = (/** @type {DocLine} */ l, /** @type {string} */ group) => {
+    const raw = recordOf(l.raw) || l;
     const decide = lineNature(l) === 'decide';
     const pinValue = group === 'epingle' || !!l.pinned_at;
     const isFiled = lineState(l)?.state === 'filed';
@@ -243,9 +269,9 @@ async function mountDocsThread(activeFilter = '', activeContentType = '') {
       head,
       group !== 'range' && (decide || count) ? lineAccount(l, count) : null,
       authorName(l.auteur),
-    ].filter(Boolean);
+    ].filter(/** @param {string | null | undefined} p @returns {p is string} */ (p) => Boolean(p));
     const timestamp = group === 'range' ? ''
-      : ((group === 'pour' || group === 'epingle') ? timeDateWhen(l.created_at) : when(l.created_at));
+      : ((group === 'pour' || group === 'epingle') ? timeDateWhen(textOf(l.created_at)) : when(textOf(l.created_at)));
     const baseTip = docLineHelp(l);
 
     let signLabel = '';
@@ -296,7 +322,7 @@ async function mountDocsThread(activeFilter = '', activeContentType = '') {
         title: tp('docs.detach_tip'),
         text: tp('docs.detach_btn'),
       });
-      detachBtn.addEventListener('click', async (ev) => {
+      detachBtn.addEventListener('click', async (/** @type {MouseEvent} */ ev) => {
         ev.stopPropagation();
         detachBtn.disabled = true;
         try {
@@ -318,7 +344,7 @@ async function mountDocsThread(activeFilter = '', activeContentType = '') {
         title: pinValue ? tp('docs.pin_on_tip') : tp('docs.pin_off_tip'),
         'aria-label': tp(pinValue ? 'docs.unpin_aria' : 'docs.pin_aria', { titre: l.titre }),
       }, pinIcon(pinValue, 13));
-      pinBtn.addEventListener('click', (ev) => { ev.stopPropagation(); togglePin(l); });
+      pinBtn.addEventListener('click', (/** @type {MouseEvent} */ ev) => { ev.stopPropagation(); togglePin(l); });
       actions.push(pinBtn);
     }
     if (group === 'pour' && file && l.genre === 'travail') {
@@ -328,17 +354,17 @@ async function mountDocsThread(activeFilter = '', activeContentType = '') {
         title: fileAwayHelp(l),
         'aria-label': tp(decide ? 'docs.file_no_reply_aria' : 'docs.file_aria', { titre: l.titre }),
       }, cardIcon('check', 14), h('span', { class: 'docs-r-file-l', text: tp('docs.dismiss') }));
-      fileBtn.addEventListener('click', (ev) => { ev.stopPropagation(); file([l]); });
+      fileBtn.addEventListener('click', (/** @type {MouseEvent} */ ev) => { ev.stopPropagation(); file([l]); });
       actions.push(fileBtn);
     }
 
-    const versionMax = Number.isInteger(raw && raw.version_max) && raw.version_max > 1 ? raw.version_max : null;
+    const versionMax = versionOf(raw.version_max);
     return buildDocumentCard({
-      id: l.id,
+      id: numberOf(l.id),
       threadId: tid,
-      title: l.titre,
+      title: textOf(l.titre),
       tooltip: fresh ? `${baseTip} — ${fresh}` : baseTip,
-      onOpen: () => openDocumentsScreen(tid, l.cle),
+      onOpen: () => openDocumentsScreen(tid, String(l.cle)),
       isNew: newItem,
       showDot: group === 'pour' || (group === 'epingle' && newItem),
       newAriaLabel: tp('docs.state_nouveau'),
@@ -390,7 +416,7 @@ async function mountDocsThread(activeFilter = '', activeContentType = '') {
         },
       });
     }));
-  const secBlock = (title, items, group) => {
+  const secBlock = (/** @type {string} */ title, /** @type {DocLine[] | undefined} */ items, /** @type {string} */ group) => {
     const filtered = (items || []).filter((l) => matchesFilter(l, activeFilter));
     return filtered.length
       ? h('section', { class: 'docs-thread-sec' },
@@ -398,7 +424,7 @@ async function mountDocsThread(activeFilter = '', activeContentType = '') {
         h('div', { class: 'docs-thread-list', role: 'list' }, filtered.map((l) => renderCard(l, group))))
       : null;
   };
-  let contentNodes;
+  /** @type {HTMLElement[]} */ let contentNodes;
   if (activeFilter === 'agent_notes') {
     const notes = allDocs.filter((l) => matchesFilter(l, 'agent_notes'));
     contentNodes = [notes.length
@@ -417,7 +443,7 @@ async function mountDocsThread(activeFilter = '', activeContentType = '') {
       secBlock(tp('de.sec_pinned'), cl.epingles, 'epingle'),
       secBlock(tp('de.sec_pending'), cl.pourToi, 'pour'),
       secBlock(tp('de.sec_filed'), cl.ranges, 'range'),
-    ].filter(Boolean);
+    ].filter(/** @param {HTMLElement | null} n @returns {n is HTMLElement} */ (n) => Boolean(n));
     contentNodes = sections.length ? sections : [h('div', { class: 'faint', text: tp('de.no_docs') })];
   }
   clear(layer.corps).append(h('div', { class: 'fich-body' },
@@ -445,19 +471,21 @@ function unmount() {
   if (main) { main.inert = false; main.removeAttribute('aria-hidden'); }
   // Focus returns to what had it (the card line, the system line); the element survived
   // under the layer.
-  if (c.avant && c.avant.isConnected && !c.avant.inert && typeof c.avant.focus === 'function') {
-    c.avant.focus({ preventScroll: true });
+  // The element focused before the layer opened: a page control, an HTML element in practice.
+  const avant = /** @type {HTMLElement | null} */ (c.avant);
+  if (avant && avant.isConnected && !avant.inert && typeof avant.focus === 'function') {
+    avant.focus({ preventScroll: true });
   }
 }
 
 // -- Escape: the breadcrumb arrow, on the keyboard --------------------------------------------
 
-function keyStroke(ev) {
+function keyStroke(/** @type {KeyboardEvent} */ ev) {
   if (!layer || ev.defaultPrevented) return; // the viewer has already taken the key
   if (document.documentElement.classList.contains('video-open')) return;
   if (layer.travail && layer.travail.touche(ev)) return; // the block screen decides
   if (ev.key !== 'Escape') return;
-  const input = ev.target && ev.target.closest && ev.target.closest('input, textarea, select');
+  const input = ev.target instanceof Element && ev.target.closest('input, textarea, select');
   if (input && layer.racine.contains(input)) return; // Escape in an input leaves it
   ev.preventDefault();
   navigate(threadPath(layer.tid));
@@ -465,8 +493,8 @@ function keyStroke(ev) {
 
 // -- a review deck: the block screen, without its header --------------------------------------
 
-function mountWorkLayer(docId) {
-  const { tid } = layer;
+function mountWorkLayer(/** @type {number} */ docId) {
+  if (!layer) return; const { tid } = layer;
   const hostName = h('div', { class: 'layer-work' });
   clear(layer.corps).append(hostName);
   // The block screen (decks/decks-screen.js): no second title. "Show", the filters and the
@@ -475,7 +503,8 @@ function mountWorkLayer(docId) {
   // updated by the screen after each decision, or "read" once the visit is recorded.
   readThread(tid).then((thread) => {
     if (!layer || layer.ref !== `t${docId}`) return;
-    layer.travail = mountWork(hostName, { tid, docId, fil: thread,
+    // The screen reads the state and the participants of the thread; its record type takes no nullable participants list.
+    layer.travail = mountWork(hostName, { tid, docId, fil: /** @type {{ state?: string, participants?: unknown[] } | null} */ (thread),
       sansRetour: true, barre: layer.outils, retour: () => (history.length > 1 ? history.back() : navigate(threadPath(tid))),
       surFil: (nextThread) => {
         if (!layer || layer.tid !== tid || !nextThread) return;
@@ -492,7 +521,7 @@ function mountWorkLayer(docId) {
         const np = documentProposals(d);
         clear(layer.fin).append(...[
           np ? h('span', { class: 'doc-sign prop', text: proposalsLabel(np), title: tp('de.props_tip') }) : null]
-          .filter(Boolean));
+          .filter(/** @param {HTMLElement | null} n @returns {n is HTMLElement} */ (n) => Boolean(n)));
       } });
   });
 }

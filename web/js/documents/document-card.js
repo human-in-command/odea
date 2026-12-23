@@ -13,6 +13,41 @@ import { svgIcon } from '../core/core.js';
 import { thumbnail } from '../attachments/attachments.js';
 import { documentVersionBadge } from '../decks/decks-pure.js';
 
+/**
+ * @typedef {{ decided: number, total: number, pct: number }} CardProgress
+ * @typedef {{ label: string, cls?: string, title?: string | null }} CardBadge
+ * @typedef {object} CardOptions
+ * @property {number | null} [id]
+ * @property {number | string | null} [threadId]
+ * @property {string} [title]
+ * @property {string} [tooltip]
+ * @property {string | null} [href]
+ * @property {((ev: Event) => void) | null} [onOpen]
+ * @property {boolean} [isNew]
+ * @property {boolean} [showDot]
+ * @property {string | null} [newAriaLabel]
+ * @property {boolean} [isSingleDoc]
+ * @property {boolean} [checked]
+ * @property {boolean} [cursor]
+ * @property {boolean} [pinned]
+ * @property {boolean} [filed]
+ * @property {boolean} [underCopy]
+ * @property {number | null} [versionMax]
+ * @property {number | null} [round]
+ * @property {boolean} [draft]
+ * @property {string} [signLabel]
+ * @property {string} [signClass]
+ * @property {CardBadge[]} [extraBadges]
+ * @property {string} [excerpt]
+ * @property {number[]} [previewIds]
+ * @property {string[]} [metaParts]
+ * @property {string} [whatsNew]
+ * @property {string} [timestamp]
+ * @property {CardProgress | null} [progress]
+ * @property {HTMLElement | null} [leading]
+ * @property {Array<HTMLElement | null | undefined>} [actions]
+ */
+
 const ICON_PATHS = {
   text: ['M4 1.5h5.5l3 3v10h-8.5z', 'M9.5 1.5v3h3', 'M6 8h4.5', 'M6 10.5h4.5'],
   blocks: ['M3.5 2.5h9v4h-9z', 'M3.5 9.5h9v4h-9z'],
@@ -21,12 +56,20 @@ const ICON_PATHS = {
 
 const MAX_STRIP_THUMBS = 4;
 
+/**
+ * Creates an element with its attributes and children; a null child is skipped.
+ * @param {string} tag
+ * @param {Record<string, unknown> | null | undefined} attrs
+ * @param {...unknown} children
+ * @returns {HTMLElement}
+ */
 function el(tag, attrs, ...children) {
   const node = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {
     if (v == null || v === false) continue;
-    if (k === 'class') node.className = v;
-    else if (k === 'text') node.textContent = v;
+    // className and textContent convert their value to text anyway: String() makes it explicit.
+    if (k === 'class') node.className = String(v);
+    else if (k === 'text') node.textContent = String(v);
     else if (v === true) node.setAttribute(k, '');
     else node.setAttribute(k, String(v));
   }
@@ -37,6 +80,11 @@ function el(tag, attrs, ...children) {
   return node;
 }
 
+/**
+ * The icon of a card, from the closed list of its paths.
+ * @param {keyof typeof ICON_PATHS} kind
+ * @param {number} [size]
+ */
 export function cardIcon(kind, size = 16) {
   return svgIcon(ICON_PATHS[kind] || ICON_PATHS.blocks, { viewBox: '0 0 16 16', size, strokeWidth: 1.25 });
 }
@@ -44,6 +92,10 @@ export function cardIcon(kind, size = 16) {
 /**
  * Builds the lead visual for a document card: a readable thumbnail when the document
  * carries preview images, or a clean document/deck icon otherwise.
+ * @param {number | string | null} threadId
+ * @param {number[]} previewIds
+ * @param {boolean} isSingleDoc
+ * @returns {HTMLElement}
  */
 function buildLeadVisual(threadId, previewIds, isSingleDoc) {
   if (previewIds.length && threadId) {
@@ -62,6 +114,9 @@ function buildLeadVisual(threadId, previewIds, isSingleDoc) {
 
 /**
  * Builds a thumbnail strip for multi-image documents (images after the lead thumbnail).
+ * @param {number | string | null} threadId
+ * @param {number[]} previewIds
+ * @returns {HTMLElement | null}
  */
 function buildThumbStrip(threadId, previewIds) {
   if (!threadId || previewIds.length <= 1) return null;
@@ -84,6 +139,8 @@ function buildThumbStrip(threadId, previewIds) {
 
 /**
  * Builds a compact progress indicator for `to_decide` documents.
+ * @param {CardProgress | null} progress
+ * @returns {HTMLElement | null}
  */
 function buildProgress(progress) {
   if (!progress) return null;
@@ -129,8 +186,12 @@ function buildProgress(progress) {
  * - progress: `{ decided, total, pct }` or null
  * - leading: optional leading DOM node (e.g. checkbox wrapper)
  * - actions: optional array of trailing action DOM nodes
+ * @param {CardOptions | null} [opts]
+ * @returns {HTMLElement}
  */
 export function buildDocumentCard(opts) {
+  /** @type {CardOptions} */
+  const o = opts || {};
   const {
     id = null,
     threadId = null,
@@ -161,7 +222,7 @@ export function buildDocumentCard(opts) {
     progress = null,
     leading = null,
     actions = [],
-  } = opts || {};
+  } = o;
 
   const classes = ['docs-r', 'doc-card'];
   if (isNew) classes.push('neuf');
@@ -217,6 +278,7 @@ export function buildDocumentCard(opts) {
       : null);
 
   const mainTag = href ? 'a' : (onOpen ? 'button' : 'span');
+  /** @type {Record<string, string | null>} */
   const mainAttrs = {
     class: `docs-r-link${mainTag === 'button' ? ' doc-card-open' : ''}`,
     title: tooltip || null,
@@ -235,7 +297,7 @@ export function buildDocumentCard(opts) {
   }
   node.appendChild(mainEl);
 
-  const validActions = (actions || []).filter(Boolean);
+  const validActions = (actions || []).filter((a) => a != null);
   if (validActions.length === 1) {
     node.appendChild(validActions[0]);
   } else if (validActions.length > 1) {

@@ -140,6 +140,7 @@ const MODULES = [
   'documents/all-documents-groups-pure.js',
   'documents/all-documents-keys-pure.js',
   'documents/all-documents-pure.js',
+  'documents/all-documents-view.js',
   'documents/all-documents.js',
   'documents/document-card.js',
   'documents/documents-erase-pure.js',

@@ -15,11 +15,12 @@ import (
 
 // uiPostMessageRequest is the body of a message posted from the interface.
 type uiPostMessageRequest struct {
-	ThreadID   int64   `json:"thread_id"`
-	Content    string  `json:"content"`
-	ViewingDoc *int64  `json:"viewing_doc"`
-	For        *string `json:"for"`
-	ReplyTo    *int64  `json:"reply_to"`
+	_          struct{} `api:"name=UiMessageBody"`
+	ThreadID   int64    `json:"thread_id" api:"required"`
+	Content    string   `json:"content" api:"required,min=1"`
+	ViewingDoc *int64   `json:"viewing_doc"`
+	For        *string  `json:"for" api:"max=200,min=1"`
+	ReplyTo    *int64   `json:"reply_to" api:"min=1.0"`
 }
 
 // uiPostedMessageAuthor is the author object of a message posted from the UI.

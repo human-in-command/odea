@@ -165,20 +165,12 @@ test('mergeCandidates and mergeSummary handle machine merges in FR and EN', () =
   assert.deepEqual(M.mergeCandidates({ id: 4, name: 'op', is_operator: true }, active), []);
 
   I.setAppLanguage('fr');
-  const fr = M.mergeSummary('old-laptop', 'laptop', {
-    presences_transferred: 1,
-    presences_archived: 2,
-    sessions_ended: 0,
-  });
-  assert.equal(fr, 'old-laptop fusionnée dans laptop · 1 présence transférée · 2 présences archivées');
+  const fr = M.mergeSummary('old-laptop', 'laptop', { sessions_ended: 0 });
+  assert.equal(fr, 'old-laptop fusionnée dans laptop');
 
   I.setAppLanguage('en');
-  const en = M.mergeSummary('old-laptop', 'laptop', {
-    presences_transferred: 1,
-    presences_archived: 2,
-    sessions_ended: 1,
-  });
-  assert.equal(en, 'old-laptop merged into laptop · 1 presence transferred · 2 presences archived · 1 session ended');
+  const en = M.mergeSummary('old-laptop', 'laptop', { sessions_ended: 1 });
+  assert.equal(en, 'old-laptop merged into laptop · 1 session ended');
   I.setAppLanguage('fr');
 });
 

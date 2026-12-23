@@ -15,6 +15,7 @@ import { mergeCandidates, mergeSummary, reasonCounter, refusalLabel,
 import { UNREAD_LABELS, unreadAt, unreadParts } from '../machines/machines-view-pure.js';
 import { enrollmentReminder } from '../for-you/for-you-pure.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
+import { consoleMachine, mergeNames } from '../machines/machines-withdraw-pure.js';
 
 export { loadLogins } from './admin-logins.js';
 
@@ -197,8 +198,8 @@ export function freshAnnouncement() {
 /** @typedef {import('../../../tests/front/types/api.generated.js').MachinesMachineRecordJSON} MachineRecord */
 // The casts of the calls below name the generated answer of their route (the Reply of the route's key) where
 // the path holds an id or a built query, which api() has no route key for. Where the console reads a field the
-// contract does not send (approve's replace, merge's source and target), the cast adds that field and the
-// call's comment says so: a discrepancy noted in thread #6448, not corrected here.
+// contract does not send (approve's replace), the cast adds that field and the call's comment says so: a
+// discrepancy noted in thread #6448, not corrected here.
 /** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
 
 /**
@@ -227,9 +228,8 @@ async function pageMachines(retired, opts) {
     // The query is built here, so api() has no route key for it: the answer type is named here.
     const page = await /** @type {Promise<Reply<'GET /api/v3/admin/machines'>>} */ (
       api('GET', `/api/v3/admin/machines?kind=machine&retired=${retired ? 'true' : 'false'}&limit=200${after}`, undefined, opts));
-    // The rows are read as the console's machine view (AdminMachine), as they always were: the contract's
-    // nullable fields (identities, merged_into, retired_at) are a discrepancy noted in thread #6448.
-    items.push(...(/** @type {AdminMachine[]} */ (page.items || [])));
+    // The rows are read as the console's machine view (AdminMachine): a null `identities` is an empty list.
+    items.push(...(/** @type {AdminMachine[]} */ ((page.items || []).map(consoleMachine))));
     unread = unreadParts(unread, page.unread);
     if (!page.has_more || !page.next_cursor) break;
     cursor = page.next_cursor;
@@ -294,13 +294,12 @@ function mergeControl(m, activeMachines, reload) {
     clear(msg);
     try {
       // The path holds the machine id, so api() has no route key for it: the answer type is named here.
-      // `source` and `target` are read from the answer as the console always did; the contract sends
-      // `machine` and `merged_into` instead (a discrepancy noted in thread #6448, not corrected here).
-      const r = await /** @type {Promise<Reply<'POST /api/v3/admin/machines/{id}/merge'> & {source?: string, target?: string}>} */ (
+      const r = await /** @type {Promise<Reply<'POST /api/v3/admin/machines/{id}/merge'>>} */ (
         api('POST', `/api/v3/admin/machines/${m.id}/merge`,
           { into_id: target.id, reason: reason.value.trim() }));
+      const names = mergeNames(r, m.name, target.name);
       announcement = {
-        text: mergeSummary(r.source || m.name, r.target || target.name, r),
+        text: mergeSummary(names.source, names.target, r),
         jusqua: Date.now() + 12000,
       };
       await reload();
