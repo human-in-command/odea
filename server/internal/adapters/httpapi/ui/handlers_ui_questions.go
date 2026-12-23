@@ -60,12 +60,7 @@ func (h *Handler) handleUIAnswerQuestion(w http.ResponseWriter, r *http.Request)
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		RequestID int64   `json:"request_id"`
-		Options   []int   `json:"options"`
-		Body      *string `json:"body"`
-		Text      *string `json:"text"`
-	}
+	var body answerBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -128,9 +123,7 @@ func (h *Handler) handleUICloseQuestion(w http.ResponseWriter, r *http.Request) 
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Comment string `json:"comment"`
-	}
+	var body uiQuestionCloseBody
 	if r.Body != nil && r.ContentLength != 0 {
 		if err := httpx.DecodeOptionalJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 			httpx.WriteError(w, r, h.deps.Logger, err)
@@ -171,10 +164,7 @@ func (h *Handler) handleUIRemindQuestion(w http.ResponseWriter, r *http.Request)
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		RequestID int64  `json:"request_id"`
-		Delay     string `json:"delay"`
-	}
+	var body remindQuestionBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return

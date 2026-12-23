@@ -26,9 +26,7 @@ func (h *Handler) handleUIGiveLaunchConsent(w http.ResponseWriter, r *http.Reque
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Tool string `json:"tool"`
-	}
+	var body giveLaunchConsentBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return

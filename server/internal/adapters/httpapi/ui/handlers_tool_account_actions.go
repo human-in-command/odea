@@ -29,11 +29,7 @@ func (h *Handler) handleUIAttachToolAccount(w http.ResponseWriter, r *http.Reque
 	if !ok {
 		return
 	}
-	var body struct {
-		To            int64 `json:"to"`
-		TargetID      int64 `json:"target_id"`
-		ToolAccountID int64 `json:"tool_account_id"`
-	}
+	var body attachBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -68,9 +64,7 @@ func (h *Handler) handleUIDetachToolAccount(w http.ResponseWriter, r *http.Reque
 	if !ok {
 		return
 	}
-	var body struct {
-		Machine string `json:"machine"`
-	}
+	var body detachBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -96,9 +90,7 @@ func (h *Handler) handleUISetToolAccountManualOnly(w http.ResponseWriter, r *htt
 	if !ok {
 		return
 	}
-	var body struct {
-		ManualOnly *bool `json:"manual_only"`
-	}
+	var body manualOnlyBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -119,9 +111,7 @@ func (h *Handler) handleUISetToolAccountAutoPick(w http.ResponseWriter, r *http.
 	if !ok {
 		return
 	}
-	var body struct {
-		AutoPick *bool `json:"auto_pick"`
-	}
+	var body setToolAccountAutoPickBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -142,10 +132,7 @@ func (h *Handler) handleUISetToolAccountPreferredTool(w http.ResponseWriter, r *
 	if !ok {
 		return
 	}
-	var body struct {
-		PreferredTool string `json:"preferred_tool"`
-		Tool          string `json:"tool"`
-	}
+	var body setToolAccountPreferredToolBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -232,9 +219,7 @@ func (h *Handler) handleUISetToolAccountSuspended(w http.ResponseWriter, r *http
 	if !ok {
 		return
 	}
-	var body struct {
-		Suspended *bool `json:"suspended"`
-	}
+	var body suspendedBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return

@@ -69,12 +69,7 @@ func (h *Handler) handleUICreateForgeAlias(w http.ResponseWriter, r *http.Reques
 	if !h.EnsureUIService(w, r) {
 		return
 	}
-	var body struct {
-		AliasHost     string `json:"alias_host"`
-		CanonicalHost string `json:"canonical_host"`
-		Alias         string `json:"alias"`
-		Canonical     string `json:"canonical"`
-	}
+	var body forgeAliasBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return

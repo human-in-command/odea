@@ -13,7 +13,8 @@ import (
 )
 
 type documentIDsBody struct {
-	IDs []int64 `json:"ids"`
+	_   struct{} `api:"name=IdsBody"`
+	IDs []int64  `json:"ids" api:"required,max=500,min=1"`
 }
 
 type fileRemarkPrep struct {

@@ -70,9 +70,7 @@ func (h *Handler) handleAdminRevokeMachine(w http.ResponseWriter, r *http.Reques
 	if !ok {
 		return
 	}
-	var body struct {
-		Reason string `json:"reason"`
-	}
+	var body reasonBody
 	if r.Body != nil && r.ContentLength != 0 {
 		if err := httpx.DecodeOptionalJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 			httpx.WriteError(w, r, h.deps.Logger, err)
@@ -100,9 +98,7 @@ func (h *Handler) handleAdminWithdrawMachine(w http.ResponseWriter, r *http.Requ
 	if !ok {
 		return
 	}
-	var body struct {
-		Reason string `json:"reason"`
-	}
+	var body reasonBody
 	if r.Body != nil && r.ContentLength != 0 {
 		if err := httpx.DecodeOptionalJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 			httpx.WriteError(w, r, h.deps.Logger, err)
@@ -130,10 +126,7 @@ func (h *Handler) handleAdminMergeMachine(w http.ResponseWriter, r *http.Request
 	if !ok {
 		return
 	}
-	var body struct {
-		IntoID int64  `json:"into_id"`
-		Reason string `json:"reason"`
-	}
+	var body mergeMachineBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -160,14 +153,7 @@ func (h *Handler) handleUISetMachineChoice(w http.ResponseWriter, r *http.Reques
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		MachineID     int64  `json:"machine_id"`
-		Kind          string `json:"kind"`
-		State         string `json:"state"`
-		Key           string `json:"key"`
-		ToolAccountID *int64 `json:"tool_account_id"`
-		Confirm       bool   `json:"confirm"`
-	}
+	var body choiceBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -206,11 +192,7 @@ func (h *Handler) handleUIRemoveGlobalMCPChoice(w http.ResponseWriter, r *http.R
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		MachineID int64  `json:"machine_id"`
-		Key       string `json:"key"`
-		Confirm   bool   `json:"confirm"`
-	}
+	var body removeChoiceBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -240,11 +222,7 @@ func (h *Handler) handleUIDismissMachineProject(w http.ResponseWriter, r *http.R
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		MachineID int64  `json:"machine_id"`
-		Key       string `json:"key"`
-		Ignored   *bool  `json:"ignored"`
-	}
+	var body ignoreRepositoryBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return

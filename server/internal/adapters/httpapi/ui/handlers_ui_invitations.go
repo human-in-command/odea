@@ -74,9 +74,7 @@ func (h *Handler) handleUIPreviewInvitation(w http.ResponseWriter, r *http.Reque
 	if !h.EnsureUIService(w, r) {
 		return
 	}
-	var body struct {
-		Code string `json:"code"`
-	}
+	var body peopleCodeBody
 	if err := decodeJSONBody(r, &body); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -103,14 +101,7 @@ func (h *Handler) handleUIAcceptInvitation(w http.ResponseWriter, r *http.Reques
 	if !h.EnsureUIService(w, r) {
 		return
 	}
-	var body struct {
-		Code          string  `json:"code"`
-		AsCurrentUser bool    `json:"as_current_user"`
-		Login         *string `json:"login"`
-		DisplayName   *string `json:"display_name"`
-		Email         *string `json:"email"`
-		PersonalCode  *string `json:"personal_code"`
-	}
+	var body acceptBody
 	if err := decodeJSONBody(r, &body); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -189,10 +180,7 @@ func (h *Handler) handleUIDecidePendingInvite(w http.ResponseWriter, r *http.Req
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Action    string `json:"action"`
-		Direction string `json:"direction"`
-	}
+	var body decidePendingInviteBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return

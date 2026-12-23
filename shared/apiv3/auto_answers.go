@@ -188,7 +188,8 @@ type AutoAnswerSettingsResponse struct {
 
 // AutoAnswerSettingsRequest changes the global threshold.
 type AutoAnswerSettingsRequest struct {
-	Threshold AutoAnswerThreshold `json:"threshold"`
+	_         struct{}            `api:"inline"`
+	Threshold AutoAnswerThreshold `json:"threshold" api:"required,type=string,enum=never|from_95|from_90|from_80,title=-"`
 }
 
 // AutoAnswerProjectSetting is a project's own threshold. A nil threshold means
@@ -249,8 +250,9 @@ type AutoAnswerCorrectionFacts struct {
 
 // AutoAnswerCorrectionRequest is the right answer: options, text, or both.
 type AutoAnswerCorrectionRequest struct {
-	Body    string `json:"body"`
-	Options []int  `json:"options"`
+	_       struct{} `api:"inline"`
+	Body    string   `json:"body" api:"title=-"`
+	Options []int    `json:"options" api:"title=-"`
 }
 
 // AutoAnswerCorrectionResponse confirms a correction.

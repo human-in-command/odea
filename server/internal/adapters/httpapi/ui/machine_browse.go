@@ -23,11 +23,12 @@ const (
 
 // machineBrowseRequest is the body of a folder browse call.
 type machineBrowseRequest struct {
-	Machine string  `json:"machine"`
-	Tool    string  `json:"tool"`
-	Path    *string `json:"path"`
-	Reread  bool    `json:"reread"`
-	WaitMS  int     `json:"wait_ms"`
+	_       struct{} `api:"name=UiBrowseBody"`
+	Machine string   `json:"machine" api:"required,max=63,min=1"`
+	Tool    string   `json:"tool" api:"required,max=40,min=1"`
+	Path    *string  `json:"path" api:"max=1024"`
+	Reread  bool     `json:"reread" api:"default=false"`
+	WaitMS  int      `json:"wait_ms" api:"hidden"`
 }
 
 // MachineBrowseResponse is a folder listing. The listing fields (path, parent,

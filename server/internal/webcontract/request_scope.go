@@ -5,9 +5,13 @@ const repositoryHandlers = "odea/server/internal/adapters/httpapi"
 
 // repositoryRequests is the scope applied to the repository's own document.
 var repositoryRequests = requestScope{
-	areas: map[string]bool{"content": true, "messaging": true, "session": true, "orchestration": true, "machines": true, "projects": true, "auth": true, "incidents": true, "httpapi": true},
+	areas: map[string]bool{"content": true, "messaging": true, "session": true, "orchestration": true, "machines": true, "projects": true, "auth": true, "incidents": true, "httpapi": true, "ui": true},
 	// Read by the handler, absent from the document. Only gets shorter.
 	undocumented: map[string]bool{
+		"POST /api/v3/ui/pending-invites/{invite_id}/decide":                                  true,
+		"POST /api/v3/ui/sessions/{session_id}/compact":                                       true,
+		"POST /api/v3/ui/tool-accounts/{account_id}/auto-pick":                                true,
+		"POST /api/v3/ui/tool-accounts/{account_id}/preferred-tool":                           true,
 		"POST /api/v3/connector/incidents":                                                    true,
 		"POST /api/v3/connector/usage":                                                        true,
 		"PATCH /api/v3/admin/feedback/{id}":                                                   true,
@@ -74,7 +78,9 @@ var repositoryRequests = requestScope{
 	},
 	// Decoded into a map: the declared type, checked against the keys read.
 	mapped: map[string]string{
-		"PATCH /api/v3/sessions/{session_id}": "sessionPatchBody",
+		"PATCH /api/v3/ui/availabilities/{availability_id}":       "availabilityEditBody",
+		"POST /api/v3/ui/tool-accounts/{account_id}/billing-tier": "billingTierBody",
+		"PATCH /api/v3/sessions/{session_id}":                     "sessionPatchBody",
 	},
 	// Decoded into a map that is re-encoded into the declared type: a test of
 	// the handler package holds its fields to the list of accepted keys.

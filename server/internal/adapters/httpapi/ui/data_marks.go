@@ -46,10 +46,7 @@ func (h *Handler) HandleUISetToolAccountMarks(w http.ResponseWriter, r *http.Req
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		ZDR        *string `json:"zdr"`
-		Supervised *bool   `json:"supervised"`
-	}
+	var body accountMarksBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return

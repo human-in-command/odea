@@ -15,10 +15,7 @@ func (h *Handler) handleUITerminateSessionsBatch(w http.ResponseWriter, r *http.
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Sessions []int64 `json:"sessions"`
-		Comment  string  `json:"comment"`
-	}
+	var body uiTerminateBatchBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -54,9 +51,7 @@ func (h *Handler) handleUIHandoffsBatch(w http.ResponseWriter, r *http.Request) 
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Sessions []int64 `json:"sessions"`
-	}
+	var body uiHandoffBatchBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return

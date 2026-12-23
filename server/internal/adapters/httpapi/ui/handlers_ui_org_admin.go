@@ -57,9 +57,7 @@ func (h *Handler) handleUICreateOrganization(w http.ResponseWriter, r *http.Requ
 	if !h.EnsureUIService(w, r) {
 		return
 	}
-	var body struct {
-		Name string `json:"name"`
-	}
+	var body nameBody
 	if err := decodeJSONBody(r, &body); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -90,9 +88,7 @@ func (h *Handler) handleUIRenameOrganization(w http.ResponseWriter, r *http.Requ
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Name string `json:"name"`
-	}
+	var body nameBody
 	if err := decodeJSONBody(r, &body); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -122,12 +118,7 @@ func (h *Handler) handleUICreateInvitation(w http.ResponseWriter, r *http.Reques
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Role   string  `json:"role"`
-		TeamID *int64  `json:"team_id"`
-		Label  *string `json:"label"`
-		Email  *string `json:"email"`
-	}
+	var body invitationBody
 	if err := decodeJSONBody(r, &body); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -200,9 +191,7 @@ func (h *Handler) handleUICreateTeam(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Name string `json:"name"`
-	}
+	var body nameBody
 	if err := decodeJSONBody(r, &body); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return

@@ -17,9 +17,7 @@ func (h *Handler) handleUICreateInstallationCode(w http.ResponseWriter, r *http.
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Machine string `json:"machine"`
-	}
+	var body installationInstallationBody
 	if r.Body != nil && r.ContentLength != 0 {
 		if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 			httpx.WriteError(w, r, h.deps.Logger, err)

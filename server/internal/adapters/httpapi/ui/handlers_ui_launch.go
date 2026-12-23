@@ -352,25 +352,7 @@ func (h *Handler) handleUILaunchInThread(w http.ResponseWriter, r *http.Request)
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Machine    string `json:"machine"`
-		Tool       string `json:"tool"`
-		Repository string `json:"repository"`
-		Folder     string `json:"folder"`
-		Role       string `json:"role"`
-		Brief      string `json:"brief"`
-		Model      string `json:"model"`
-		Level      string `json:"level"`
-		Reasoning  string `json:"reasoning"`
-		Effort     string `json:"effort"`
-		Isolation  string `json:"isolation"`
-		// ConfirmExhausted approves the launch on an exhausted or quota-paused
-		// subscription (409 account_exhausted otherwise, #912).
-		ConfirmExhausted bool `json:"confirm_exhausted"`
-		// ConfirmRunning approves the launch while a chain of this requester is
-		// still alive for the same thread and role (#1007 C).
-		ConfirmRunning bool `json:"confirm_running"`
-	}
+	var body uiLaunchBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return

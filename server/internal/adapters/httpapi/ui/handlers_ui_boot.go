@@ -141,9 +141,7 @@ func (h *Handler) handleSetDisplay(w http.ResponseWriter, r *http.Request) {
 	if !h.EnsureUIService(w, r) {
 		return
 	}
-	var body struct {
-		Display string `json:"display"`
-	}
+	var body displayBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return

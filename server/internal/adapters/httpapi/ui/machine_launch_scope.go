@@ -24,9 +24,7 @@ func (h *Handler) handleUISetMachineLaunchesElsewhere(w http.ResponseWriter, r *
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		LaunchesElsewhere *bool `json:"launches_elsewhere"`
-	}
+	var body launchesElsewhereBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
