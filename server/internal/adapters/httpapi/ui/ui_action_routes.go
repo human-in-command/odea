@@ -6,7 +6,6 @@ func (h *Handler) registerActionRoutes(mux *http.ServeMux) {
 	// Messaging & For You
 	h.registerMessagingRoutes(mux)
 	mux.HandleFunc("POST /api/v3/ui/question/{request_id}/close", h.handleUICloseQuestion)
-	mux.HandleFunc("POST /api/v3/ui/requests/{request_id}/{action}", h.handleUIRequestAction)
 	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/pin", h.handleUIPinThread)
 	mux.HandleFunc("PUT /api/v3/ui/threads/{thread_id}/pin", h.handleUISetThreadPin)
 	mux.HandleFunc("DELETE /api/v3/ui/threads/{thread_id}/pin", h.handleUIUnpinThread)

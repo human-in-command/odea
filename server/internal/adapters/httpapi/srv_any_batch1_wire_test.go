@@ -69,34 +69,6 @@ func TestSrvAnyBatch1WireParity(t *testing.T) {
 		}
 	})
 
-	t.Run("requestActionJSON nil and non-nil announcement", func(t *testing.T) {
-		gotNil, err := json.Marshal(uihttp.RequestActionJSON{OK: true, RequestID: 7, ThreadID: 3, Taken: false, Announcement: nil})
-		if err != nil {
-			t.Fatal(err)
-		}
-		wantNil := `{"ok":true,"request_id":7,"thread_id":3,"taken":false,"announcement":null}`
-		if string(gotNil) != wantNil {
-			t.Fatalf("got %s, want %s", gotNil, wantNil)
-		}
-
-		gotAnn, err := json.Marshal(uihttp.RequestActionJSON{
-			OK: true, RequestID: 7, ThreadID: 3, Taken: true,
-			Announcement: &httpx.AnnouncementResponse{
-				Mine: true, State: "taken", TakenAt: httpx.PtrOf("2026-12-19T10:00:00Z"),
-				TakenBy: httpx.AnnouncementTakenBySession{SessionID: httpx.PtrOf(int64(99))},
-				Team:    httpx.AnnouncementTeamJSON{ID: 2, Name: "Core"}, TeamID: 2,
-			},
-			TakeID: httpx.PtrOf(int64(11)),
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
-		wantAnn := `{"ok":true,"request_id":7,"thread_id":3,"taken":true,"announcement":{"mine":true,"state":"taken","taken_at":"2026-12-19T10:00:00Z","taken_by":{"session_id":99},"taken_by_agent":null,"taken_by_session":null,"team":{"id":2,"name":"Core"},"team_id":2},"take_id":11}`
-		if string(gotAnn) != wantAnn {
-			t.Fatalf("got %s, want %s", gotAnn, wantAnn)
-		}
-	})
-
 	t.Run("launchOffersResponseJSON empty unavailable", func(t *testing.T) {
 		got, err := json.Marshal(uihttp.LaunchOffersResponseJSON{
 			Active: true, Offers: []uihttp.LaunchOfferJSON{}, Unavailable: []uihttp.LaunchUnavailableOfferJSON{}, HasThread: false,

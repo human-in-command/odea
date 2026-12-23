@@ -11932,39 +11932,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-  /api/v3/ui/requests/{request_id}/{action}:
-    post:
-      operationId: post_ui_requests_request_id_action
-      summary: "Act on request (UI)"
-      tags:
-        - interface
-      security:
-        - InterfaceCookie: []
-        - MachineToken: []
-      parameters:
-        - name: request_id
-          in: path
-          required: true
-          schema:
-            type: integer
-        - name: action
-          in: path
-          required: true
-          schema:
-            type: string
-      responses:
-        '200':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/UiRequestActionJSON'
-        4XX:
-          description: Domain or validation refusal
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/selfdoc:
     get:
       operationId: get_ui_selfdoc
@@ -49026,30 +48993,6 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/UiReconnectItem'
-    UiRequestActionJSON:
-      description: RequestActionJSON is the response of POST /api/v3/ui/requests/{request_id}/{action}.
-      type: object
-      required:
-        - announcement
-        - ok
-        - request_id
-        - taken
-        - thread_id
-      properties:
-        announcement:
-          anyOf:
-            - $ref: '#/components/schemas/Apiv3Announcement'
-            - type: 'null'
-        ok:
-          type: boolean
-        request_id:
-          type: integer
-        take_id:
-          type: integer
-        taken:
-          type: boolean
-        thread_id:
-          type: integer
     UiSessionResponse:
       description: Fields follow the sorted JSON names, the order the former map encoder used.
       type: object

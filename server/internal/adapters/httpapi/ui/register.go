@@ -186,7 +186,6 @@ type Deps struct {
 	DecidePendingInvite             func(ctx context.Context, actor domain.Actor, inviteID int64, action, direction string) (PendingInviteDecideResult, error)
 	SetThreadGoal                   func(ctx context.Context, actor domain.Actor, threadID int64, goal string, admin bool) (httpx.ThreadGoalResultResponse, error)
 	ConfirmThreadGoal               func(ctx context.Context, actor domain.Actor, threadID int64, admin bool) (httpx.ThreadGoalResultResponse, error)
-	BuildAnnouncementMap            func(ctx context.Context, actor domain.Actor, requestIDs []int64) map[int64]httpx.AnnouncementResponse
 	LoadVisibleThread               func(ctx context.Context, userID, threadID int64) (ThreadMeta, error)
 	WakeHibernatedHandoffsForThread func(ctx context.Context, threadID int64) error
 	LaunchSession                   func(ctx context.Context, actor domain.Actor, in LaunchSessionInput) (LaunchSessionResult, error)

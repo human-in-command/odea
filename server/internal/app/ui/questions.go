@@ -42,14 +42,6 @@ type CloseUIQuestionResult struct {
 	SystemMessageID int64
 }
 
-// UIAnnouncementActionResult holds the outcome of taking or releasing an announcement.
-type UIAnnouncementActionResult struct {
-	RequestID int64
-	ThreadID  int64
-	TakeID    int64
-	Taken     bool
-}
-
 // AnswerUIQuestion validates and records a human operator's answer to a pending question.
 func (s *Service) AnswerUIQuestion(ctx context.Context, actor domain.Actor, in AnswerUIQuestionInput) (AnswerUIQuestionResult, error) {
 	if in.RequestID <= 0 {
@@ -188,62 +180,6 @@ func (s *Service) CloseUIQuestion(ctx context.Context, actor domain.Actor, reque
 		WithdrawnAt:     now,
 		WithdrawnBy:     humanHandle,
 		SystemMessageID: sysMsgID,
-	}, nil
-}
-
-// ActOnUIAnnouncement performs a "take" or "release" action on a team announcement request.
-func (s *Service) ActOnUIAnnouncement(ctx context.Context, actor domain.Actor, requestID, humanAgentID int64, action string) (UIAnnouncementActionResult, error) {
-	action = strings.ToLower(strings.TrimSpace(action))
-	if action != "take" && action != "release" {
-		return UIAnnouncementActionResult{}, domain.InvalidInput(apiv3.CodeInvalidField, "Unsupported request action.", "Use 'take' or 'release'.")
-	}
-
-	target, err := s.stores.Announcements.GetUIAnnouncementActionTarget(ctx, requestID)
-	if err != nil {
-		if errors.Is(err, domain.ErrNotFound) {
-			return UIAnnouncementActionResult{}, domain.NotFound(apiv3.CodeNotFound, "Announcement request not found.", "Verify request_id.")
-		}
-		return UIAnnouncementActionResult{}, fmt.Errorf("lookup announcement %d: %w", requestID, err)
-	}
-
-	if !actor.PlatformAdmin && (target.OwnerUserID == nil || *target.OwnerUserID != actor.UserID) {
-		isMember, err := s.stores.Announcements.IsUIAnnouncementTeamMember(ctx, target.TeamID, actor.UserID)
-		if err != nil {
-			return UIAnnouncementActionResult{}, fmt.Errorf("check team membership: %w", err)
-		}
-		if !isMember {
-			return UIAnnouncementActionResult{}, domain.Forbidden(apiv3.CodeTeamAccess, "You are not a member of the announcement's team.", "Join the team before acting on its announcements.")
-		}
-	}
-
-	now := s.clock.Now().UTC()
-	if action == "take" {
-		takeID, alreadyTaken, err := s.stores.Announcements.TakeUIAnnouncement(ctx, requestID, humanAgentID, now)
-		if err != nil {
-			return UIAnnouncementActionResult{}, err
-		}
-		if alreadyTaken {
-			return UIAnnouncementActionResult{}, domain.Conflict(apiv3.CodeAlreadyTaken, "This announcement has already been taken.", "Wait for it to be released.")
-		}
-		return UIAnnouncementActionResult{
-			RequestID: requestID,
-			ThreadID:  target.ThreadID,
-			TakeID:    takeID,
-			Taken:     true,
-		}, nil
-	}
-
-	released, err := s.stores.Announcements.ReleaseUIAnnouncement(ctx, requestID, humanAgentID, now)
-	if err != nil {
-		return UIAnnouncementActionResult{}, err
-	}
-	if !released {
-		return UIAnnouncementActionResult{}, domain.NotFound(apiv3.CodeNotFound, "No active take found for this user.", "Nothing to release.")
-	}
-	return UIAnnouncementActionResult{
-		RequestID: requestID,
-		ThreadID:  target.ThreadID,
-		Taken:     false,
 	}, nil
 }
 

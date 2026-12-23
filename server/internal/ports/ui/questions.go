@@ -45,27 +45,12 @@ type CloseUIQuestionTxParams struct {
 	Now               time.Time
 }
 
-// UIAnnouncementActionTarget holds the announcement's team and thread metadata.
-type UIAnnouncementActionTarget struct {
-	TeamID      int64
-	ThreadID    int64
-	OwnerUserID *int64
-}
-
 // UIQuestionsRepository provides persistence for UI question answers and closures.
 type UIQuestionsRepository interface {
 	GetUIQuestionForAction(ctx context.Context, userID, requestID int64) (UIQuestionActionRow, error)
 	ResolveHumanRecipientForRequest(ctx context.Context, userID, requestID int64) (int64, string, error)
 	AnswerUIQuestionTx(ctx context.Context, params AnswerUIQuestionTxParams) (int64, bool, error)
 	CloseUIQuestionTx(ctx context.Context, params CloseUIQuestionTxParams) (int64, bool, error)
-}
-
-// UIAnnouncementsRepository provides persistence for UI team announcement take/release actions.
-type UIAnnouncementsRepository interface {
-	GetUIAnnouncementActionTarget(ctx context.Context, requestID int64) (UIAnnouncementActionTarget, error)
-	IsUIAnnouncementTeamMember(ctx context.Context, teamID, userID int64) (bool, error)
-	TakeUIAnnouncement(ctx context.Context, requestID, agentID int64, takenAt time.Time) (int64, bool, error)
-	ReleaseUIAnnouncement(ctx context.Context, requestID, agentID int64, releasedAt time.Time) (bool, error)
 }
 
 // SetQuestionReminderParams holds the parameters for SetQuestionReminderTx.
