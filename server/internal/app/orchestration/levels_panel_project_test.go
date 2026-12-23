@@ -77,10 +77,10 @@ func launchOf(t *testing.T, svc *Service, repo *lot1aOrchRepo, rank int, marks d
 		}
 		return nil
 	}
-	if sel.model == "" {
+	if sel.Model == "" {
 		return nil
 	}
-	return &LevelsPanelChoice{Tool: sel.tool, Model: sel.model, Effort: sel.effort}
+	return &LevelsPanelChoice{Tool: sel.Tool, Model: sel.Model, Effort: sel.effort}
 }
 
 func TestLevelsPanelForAProjectGivesWhatALaunchThereGets(t *testing.T) {

@@ -52,11 +52,11 @@ func (s *Service) launchMatchExplicitToolAndProject(ctx context.Context, actor d
 				s.notifyLaunchRefusal(ctx, rc, sel, ref)
 				return launchProjectResult{}, ref
 			}
-			why := fmt.Sprintf("Tool %q is not served by machine %q (no available tools).", sel.tool, mach.Name)
+			why := fmt.Sprintf("Tool %q is not served by machine %q (no available tools).", sel.Tool, mach.Name)
 			whatToDo := fmt.Sprintf("Verify tool installations and exclusions on machine %q.", mach.Name)
 			if len(snap.availableTools) > 0 {
 				availList := strings.Join(snap.availableTools, ", ")
-				why = fmt.Sprintf("Tool %q is not served by machine %q (available: %s).", sel.tool, mach.Name, availList)
+				why = fmt.Sprintf("Tool %q is not served by machine %q (available: %s).", sel.Tool, mach.Name, availList)
 				whatToDo = fmt.Sprintf("Choose one of the available tools on %s: %s.", mach.Name, availList)
 			}
 			ref := domain.InvalidInput(
@@ -68,16 +68,16 @@ func (s *Service) launchMatchExplicitToolAndProject(ctx context.Context, actor d
 			s.notifyLaunchRefusal(ctx, rc, sel, ref)
 			return launchProjectResult{}, ref
 		}
-		sel.tool = matched.Tool
+		sel.Tool = matched.Tool
 		id := matched.ID
-		sel.targetInstID = &id
+		sel.InstallationID = &id
 	}
 	// Pre-resolve target repository/folder and ZDR requirement before
 	// arbitration or new-thread creation so refusals leave no orphan threads.
 	resolvedRepo := strings.TrimSpace(in.Repo)
 	resolvedCWD := strings.TrimSpace(in.CWD)
 	if resolvedCWD == "" && resolvedRepo != "" {
-		resolvedRepo, resolvedCWD = resolveLaunchRepository(resolvedRepo, snap.installations, sel.targetInstID, snap.choices)
+		resolvedRepo, resolvedCWD = resolveLaunchRepository(resolvedRepo, snap.installations, sel.InstallationID, snap.choices)
 	}
 	// The owner's data marks (#211): on a client project they decide alone.
 	project, err := s.launchProjectMarks(ctx, actor.UserID, mach.ID, resolvedRepo, resolvedCWD, snap.installations)
@@ -95,16 +95,16 @@ func (s *Service) launchMatchExplicitToolAndProject(ctx context.Context, actor d
 }
 
 func (s *Service) launchPickTargetInstallation(ctx context.Context, rc launchRefusalContext, ownerUserID int64, machineName string, project domain.ProjectMarks, snap launchMachineSnapshot, usableInstallations []domain.Installation, sel launchSelection) (launchSelection, error) {
-	if sel.targetInstID == nil {
+	if sel.InstallationID == nil {
 		for _, inst := range usableInstallations {
-			if sel.tool != "" && strings.EqualFold(inst.Tool, sel.tool) {
+			if sel.Tool != "" && strings.EqualFold(inst.Tool, sel.Tool) {
 				id := inst.ID
-				sel.targetInstID = &id
+				sel.InstallationID = &id
 				break
 			}
 		}
 	}
-	if sel.targetInstID == nil && len(usableInstallations) > 0 && sel.tool == "" {
+	if sel.InstallationID == nil && len(usableInstallations) > 0 && sel.Tool == "" {
 		quotas, err := s.stores.Quotas.ListQuotasByOwner(ctx, ownerUserID)
 		if err != nil {
 			return sel, err
@@ -120,8 +120,8 @@ func (s *Service) launchPickTargetInstallation(ctx context.Context, rc launchRef
 			return sel, ref
 		}
 		id := usableInstallations[pickIdx].ID
-		sel.targetInstID = &id
-		sel.tool = usableInstallations[pickIdx].Tool
+		sel.InstallationID = &id
+		sel.Tool = usableInstallations[pickIdx].Tool
 	}
 	return sel, nil
 }
@@ -129,18 +129,18 @@ func (s *Service) launchPickTargetInstallation(ctx context.Context, rc launchRef
 func (s *Service) launchValidateChosenTool(ctx context.Context, rc launchRefusalContext, machineName string, project domain.ProjectMarks, snap launchMachineSnapshot, sel launchSelection) error {
 	// Final word on the resolved tool, whichever path chose it (explicit, by model,
 	// arbitrated or picked): a suspended provider is never launched.
-	if sel.tool != "" {
-		if ref := domain.CheckToolNotSuspended(sel.tool, snap.available, snap.ownerAccounts); ref != nil {
+	if sel.Tool != "" {
+		if ref := domain.CheckToolNotSuspended(sel.Tool, snap.available, snap.ownerAccounts); ref != nil {
 			s.notifyLaunchRefusal(ctx, rc, sel, ref)
 			return ref
 		}
 	}
-	if sel.tool == "" && len(snap.available) > 0 && len(snap.unsuspended) == 0 {
+	if sel.Tool == "" && len(snap.available) > 0 && len(snap.unsuspended) == 0 {
 		ref := domain.AllAccountsSuspendedRefusal(machineName)
 		s.notifyLaunchRefusal(ctx, rc, sel, ref)
 		return ref
 	}
-	if sel.tool == "" {
+	if sel.Tool == "" {
 		ref := domain.InvalidInput(
 			apiv3.CodeInvalidField,
 			fmt.Sprintf("No spawnable tool could be selected on machine %q.", machineName),
@@ -150,7 +150,7 @@ func (s *Service) launchValidateChosenTool(ctx context.Context, rc launchRefusal
 		s.notifyLaunchRefusal(ctx, rc, sel, ref)
 		return ref
 	}
-	if ref := domain.CheckProjectTool(project, sel.tool, snap.available, snap.ownerAccounts); ref != nil {
+	if ref := domain.CheckProjectTool(project, sel.Tool, snap.available, snap.ownerAccounts); ref != nil {
 		s.notifyLaunchRefusal(ctx, rc, sel, ref)
 		return ref
 	}
@@ -172,8 +172,8 @@ func (s *Service) launchFinalizeSelection(ctx context.Context, actor domain.Acto
 	// models on refusal) and resolve the account from the installation's model
 	// lists, never from the tool's default account.
 	quad, err := s.resolveLaunchQuadruplet(
-		ctx, actor.UserID, mach.Name, snap.available, sel.targetInstID,
-		sel.tool, sel.model, sel.provider, snap.ownerAccounts,
+		ctx, actor.UserID, mach.Name, snap.available, sel.InstallationID,
+		sel.Tool, sel.Model, sel.Provider, snap.ownerAccounts,
 	)
 	if err != nil {
 		return launchFinalized{}, err
@@ -182,16 +182,16 @@ func (s *Service) launchFinalizeSelection(ctx context.Context, actor domain.Acto
 		s.notifyLaunchRefusal(ctx, rc, sel, quad.Refusal)
 		return launchFinalized{}, quad.Refusal
 	}
-	sel.targetInstID = quad.InstID
-	sel.targetAccountID = quad.AccountID
-	sel.model = quad.Model
-	sel.provider = quad.Provider
+	sel.InstallationID = quad.InstallationID
+	sel.AccountID = quad.AccountID
+	sel.Model = quad.Model
+	sel.Provider = quad.Provider
 	// Explicit launch on an exhausted or quota-paused subscription (#912):
 	// refused here, once the account and model are resolved, unless confirmed.
 	if err := s.checkLaunchNotExhausted(ctx, actor, in, rc, sel, snap); err != nil {
 		return launchFinalized{}, err
 	}
-	if ref := domain.CheckProjectModel(project, sel.tool, sel.model, snap.available, snap.ownerAccounts); ref != nil {
+	if ref := domain.CheckProjectModel(project, sel.Tool, sel.Model, snap.available, snap.ownerAccounts); ref != nil {
 		s.notifyLaunchRefusal(ctx, rc, sel, ref)
 		return launchFinalized{}, ref
 	}
@@ -203,10 +203,10 @@ func (s *Service) launchFinalizeSelection(ctx context.Context, actor domain.Acto
 	}
 	var levelFallback *domain.LevelFallback
 	if strings.TrimSpace(in.Level) != "" {
-		levelFallback = domain.NewLevelFallback(rank, sel.tool, sel.model, sel.effort, choices, legacy, sel.levelReason)
+		levelFallback = domain.NewLevelFallback(rank, sel.Tool, sel.Model, sel.effort, choices, legacy, sel.levelReason)
 	}
-	finalModelRank, unknownModel := guardedModelRank(sel.tool, sel.model, sel.effort,
-		findInstallationByIDOrTool(snap.available, sel.targetInstID, sel.tool), rank, choices, legacy)
+	finalModelRank, unknownModel := guardedModelRank(sel.Tool, sel.Model, sel.effort,
+		findInstallationByIDOrTool(snap.available, sel.InstallationID, sel.Tool), rank, choices, legacy)
 	approvedBy, permErr := s.checkMaxLevelApproval(ctx, actor, in.ApprovedBy, unknownModel, rank, finalModelRank)
 	if permErr != nil {
 		var permRef *domain.Refusal
@@ -216,22 +216,22 @@ func (s *Service) launchFinalizeSelection(ctx context.Context, actor domain.Acto
 		}
 		return launchFinalized{}, permErr
 	}
-	if isoRef := domain.CheckIsolationSupported(sel.tool, in.Isolation); isoRef != nil {
+	if isoRef := domain.CheckIsolationSupported(sel.Tool, in.Isolation); isoRef != nil {
 		s.notifyLaunchRefusal(ctx, rc, sel, isoRef)
 		return launchFinalized{}, isoRef
 	}
 	// Re-resolve repository with the finalized target installation, then
 	// enforce repository approval guards before any write.
 	if strings.TrimSpace(in.CWD) == "" && strings.TrimSpace(in.Repo) != "" {
-		resolvedRepo, resolvedCWD = resolveLaunchRepository(strings.TrimSpace(in.Repo), snap.installations, sel.targetInstID, snap.choices)
+		resolvedRepo, resolvedCWD = resolveLaunchRepository(strings.TrimSpace(in.Repo), snap.installations, sel.InstallationID, snap.choices)
 	}
 	warning, err := s.launchThreadWarning(ctx, actor.UserID, domain.ThreadSession{
-		ThreadID: in.ThreadID, MachineID: mach.ID, Tool: sel.tool, Model: sel.model, ClientZDR: project.ClientZDR,
+		ThreadID: in.ThreadID, MachineID: mach.ID, Tool: sel.Tool, Model: sel.Model, ClientZDR: project.ClientZDR,
 	})
 	if err != nil {
 		return launchFinalized{}, err
 	}
-	if errRef := checkRepositoryApproval(actor, mach.ID, mach.Name, sel.tool, resolvedRepo, resolvedCWD, snap.installations, snap.choices); errRef != nil {
+	if errRef := checkRepositoryApproval(actor, mach.ID, mach.Name, sel.Tool, resolvedRepo, resolvedCWD, snap.installations, snap.choices); errRef != nil {
 		s.notifyLaunchRefusal(ctx, rc, sel, errRef)
 		return launchFinalized{}, errRef
 	}
@@ -433,7 +433,7 @@ func (s *Service) createLaunchActionInTx(txCtx context.Context, input launchCrea
 	}
 	var briefMsgIDPtr *int64
 	if briefText != "" && input.threadID > 0 && !input.inTeamThread {
-		summary := formatLaunchBriefSummary(strings.TrimSpace(input.in.Role), input.sel.tool, input.mach.Name)
+		summary := formatLaunchBriefSummary(strings.TrimSpace(input.in.Role), input.sel.Tool, input.mach.Name)
 		mid, err := s.stores.Launches.PostLaunchBriefMessage(txCtx, input.threadID, input.ownerUserID, input.actor, briefText, summary, input.now)
 		if err != nil && !errors.Is(err, domain.ErrNotFound) {
 			return launchCreationResult{}, err
@@ -449,8 +449,8 @@ func (s *Service) createLaunchActionInTx(txCtx context.Context, input launchCrea
 	originThread, reqAgentID, reqSessionID, handle := launchActionRequesters(input)
 	createdAction, err := s.stores.Launches.CreateAction(txCtx, domain.Action{
 		Type:                 domain.ActionTypeSessionSpawn,
-		TargetInstallationID: input.sel.targetInstID,
-		TargetToolAccountID:  input.sel.targetAccountID,
+		TargetInstallationID: input.sel.InstallationID,
+		TargetToolAccountID:  input.sel.AccountID,
 		RequesterKind:        requesterKindOf(input.actor),
 		RequesterAgentID:     reqAgentID,
 		RequesterSessionID:   reqSessionID,
@@ -483,9 +483,9 @@ func buildLaunchActionParams(input launchCreationInput, briefText, instruction s
 			label = path.Base(normalizeSlashPath(input.resolvedCWD))
 		}
 		if label != "" {
-			spawnName = label + "-" + input.sel.tool
+			spawnName = label + "-" + input.sel.Tool
 		} else {
-			spawnName = input.sel.tool
+			spawnName = input.sel.Tool
 		}
 	}
 	level := strings.TrimSpace(input.in.Level)
@@ -495,8 +495,8 @@ func buildLaunchActionParams(input launchCreationInput, briefText, instruction s
 	params := apiv3.SpawnParameters{
 		MachineID:      &input.mach.ID,
 		Machine:        &input.mach.Name,
-		Tool:           input.sel.tool,
-		Model:          &input.sel.model,
+		Tool:           input.sel.Tool,
+		Model:          &input.sel.Model,
 		Level:          &level,
 		Rank:           &input.rank,
 		Role:           &spawnRole,
@@ -519,7 +519,7 @@ func buildLaunchActionParams(input launchCreationInput, briefText, instruction s
 		AttachedDocs:   attachedDocs,
 		TaskContract:   input.taskContract,
 	}
-	PopulateActionAccountParams(&params, input.sel.targetAccountID, input.sel.provider, input.ownerAccounts)
+	PopulateActionAccountParams(&params, input.sel.AccountID, input.sel.Provider, input.ownerAccounts)
 	if input.threadID > 0 {
 		params.ThreadID = &input.threadID
 	}

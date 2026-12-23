@@ -379,7 +379,7 @@ func (s *Service) launchCheckSomeToolAvailable(ctx context.Context, actorKind do
 }
 
 func (s *Service) launchArbitrateUnsetToolModel(ctx context.Context, actorKind domain.ActorKind, in LaunchSessionInput, rc launchRefusalContext, machineName string, ownerUserID int64, project domain.ProjectMarks, snap launchMachineSnapshot, usableInstallations []domain.Installation, rank int, sel launchSelection, exclude []domain.TriedAttempt) (int, launchSelection, error) {
-	if rank == 0 && sel.tool == "" && sel.model == "" {
+	if rank == 0 && sel.Tool == "" && sel.Model == "" {
 		rank = domain.StandardRank
 	}
 	if err := s.launchCheckSomeToolAvailable(ctx, actorKind, rc, machineName, snap, sel); err != nil {
@@ -390,12 +390,12 @@ func (s *Service) launchArbitrateUnsetToolModel(ctx context.Context, actorKind d
 	if sel.effort != "" {
 		sel.levelReason = "effort " + sel.effort + " was asked"
 	}
-	if sel.tool == "" && len(snap.unsuspended) > 0 && len(usableInstallations) == 0 {
+	if sel.Tool == "" && len(snap.unsuspended) > 0 && len(usableInstallations) == 0 {
 		ref := domain.NoToolForProject(project, machineName)
 		s.notifyLaunchRefusal(ctx, rc, sel, ref)
 		return rank, sel, ref
 	}
-	if sel.tool == "" && sel.model == "" && rank > 0 && len(snap.available) > 0 {
+	if sel.Tool == "" && sel.Model == "" && rank > 0 && len(snap.available) > 0 {
 		var choice *domain.ArbitrationChoice
 		var err error
 		if project.ClientZDR {
@@ -413,9 +413,9 @@ func (s *Service) launchArbitrateUnsetToolModel(ctx context.Context, actorKind d
 			return rank, sel, err
 		}
 		if choice != nil {
-			sel.tool = choice.Model.Tool
-			sel.model = choice.Model.ID
-			sel.provider = strings.ToLower(strings.TrimSpace(choice.Model.Account))
+			sel.Tool = choice.Model.Tool
+			sel.Model = choice.Model.ID
+			sel.Provider = strings.ToLower(strings.TrimSpace(choice.Model.Account))
 			if sel.effort == "" {
 				sel.effort = choice.Model.Effort
 			}
@@ -435,16 +435,16 @@ func (s *Service) launchArbitrateUnsetToolModel(ctx context.Context, actorKind d
 }
 
 func (s *Service) launchPickModelForChosenTool(ctx context.Context, rc launchRefusalContext, ownerUserID int64, project domain.ProjectMarks, snap launchMachineSnapshot, usableInstallations []domain.Installation, rank int, sel launchSelection) (launchSelection, error) {
-	if !project.ClientZDR && domain.IsToolOwnPick(sel.model) {
+	if !project.ClientZDR && domain.IsToolOwnPick(sel.Model) {
 		// "auto" and "default" leave the pick to the tool: Odea picks instead (a client
 		// project refuses them below, as it always did).
-		sel.model = ""
+		sel.Model = ""
 	}
-	if sel.model == "" && domain.NeedsZDRModel(project, sel.tool, sel.model, snap.available, snap.ownerAccounts) {
+	if sel.Model == "" && domain.NeedsZDRModel(project, sel.Tool, sel.Model, snap.available, snap.ownerAccounts) {
 		return s.launchPickZDRModel(ctx, rc, ownerUserID, project, snap, rank, sel)
 	}
-	if sel.model == "" {
-		if toolInsts := installationsOfTool(usableInstallations, sel.tool); toolDeclaresModels(toolInsts) {
+	if sel.Model == "" {
+		if toolInsts := installationsOfTool(usableInstallations, sel.Tool); toolDeclaresModels(toolInsts) {
 			return s.launchPickDeclaredToolModel(ctx, ownerUserID, project, toolInsts, rank, sel)
 		}
 	}
@@ -457,7 +457,7 @@ func (s *Service) launchPickZDRModel(ctx context.Context, rc launchRefusalContex
 		pickRank = domain.StandardRank
 	}
 	choice, err := s.pickForClient(ctx, clientPick{
-		OwnerUserID: ownerUserID, Rank: pickRank, Installations: installationsOfTool(snap.available, sel.tool),
+		OwnerUserID: ownerUserID, Rank: pickRank, Installations: installationsOfTool(snap.available, sel.Tool),
 		Kind: "spawn", Project: project, ToolNamed: true,
 	})
 	if ref := asRefusal(err); ref != nil {
@@ -467,9 +467,9 @@ func (s *Service) launchPickZDRModel(ctx context.Context, rc launchRefusalContex
 	if err != nil {
 		return sel, err
 	}
-	sel.model = choice.Model.ID
+	sel.Model = choice.Model.ID
 	if p := strings.ToLower(strings.TrimSpace(choice.Model.Account)); p != "" {
-		sel.provider = p
+		sel.Provider = p
 	}
 	if choice.Unavailable != "" {
 		sel.levelReason = choice.Unavailable
@@ -491,9 +491,9 @@ func (s *Service) launchPickDeclaredToolModel(ctx context.Context, ownerUserID i
 	// No model Odea may pick (none, or only a max one nobody asked for): the tool keeps
 	// its own choice, and the max-tier guardrail below judges it as before.
 	if choice != nil && (domain.MaxGuardRank(choice.Model, pickRank) < domain.MaxRank || pickRank >= domain.MaxRank) {
-		sel.model = choice.Model.ID
+		sel.Model = choice.Model.ID
 		if p := strings.ToLower(strings.TrimSpace(choice.Model.Account)); p != "" {
-			sel.provider = p
+			sel.Provider = p
 		}
 		if sel.effort == "" {
 			sel.effort = choice.Model.Effort

@@ -371,7 +371,7 @@ func (s *Service) prepareHandoffLaunch(
 		CurrentEffort:             inheritedReasoning,
 		LevelFallback:             levelFallback,
 		Project:                   project,
-		TargetInstID:              quad.InstID,
+		TargetInstID:              quad.InstallationID,
 		TargetAccountID:           quad.AccountID,
 		Provider:                  quad.Provider,
 		Depth:                     depth,

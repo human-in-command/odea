@@ -13,13 +13,9 @@ import (
 
 // launchSelection is the evolving tool and model choice of one launch.
 type launchSelection struct {
-	tool            string
-	model           string
-	provider        string
-	effort          string
-	levelReason     string
-	targetInstID    *int64
-	targetAccountID *int64
+	domain.LaunchTarget
+	effort      string
+	levelReason string
 }
 
 // launchRefusalContext carries the notify routing of a launch refusal.
@@ -38,7 +34,7 @@ func launchNotifyTarget(writable bool, threadID int64) int64 {
 }
 
 func (s *Service) notifyLaunchRefusal(ctx context.Context, rc launchRefusalContext, sel launchSelection, ref *domain.Refusal) {
-	s.notifySpawnRefusal(ctx, rc.notifyTarget, rc.originThreadID, rc.role, rc.machineName, sel.tool, sel.model, ref.Why, refusalReasonCode(ref), ref.LaunchDetails())
+	s.notifySpawnRefusal(ctx, rc.notifyTarget, rc.originThreadID, rc.role, rc.machineName, sel.Tool, sel.Model, ref.Why, refusalReasonCode(ref), ref.LaunchDetails())
 }
 
 // LaunchSession validates level permissions, optionally creates a new thread,
@@ -85,8 +81,8 @@ func (s *Service) LaunchSession(ctx context.Context, actor domain.Actor, in Laun
 	if in.Starter {
 		// Before any thread exists: a connector that does not declare the starter folder
 		// is refused here, in the interface's words, not by a late system line.
-		if inst := findInstallationByIDOrTool(snap.installations, sel.targetInstID, sel.tool); inst == nil || !domain.InstallationOffersStarter(inst.Capabilities) {
-			return LaunchSessionResult{}, domain.StarterUnavailableRefusal(mach.Name, sel.tool)
+		if inst := findInstallationByIDOrTool(snap.installations, sel.InstallationID, sel.Tool); inst == nil || !domain.InstallationOffersStarter(inst.Capabilities) {
+			return LaunchSessionResult{}, domain.StarterUnavailableRefusal(mach.Name, sel.Tool)
 		}
 	}
 	creation, err := s.launchCreateTargetThread(ctx, actor, in, actor.UserID, in.ThreadID)
@@ -114,8 +110,8 @@ func (s *Service) LaunchSession(ctx context.Context, actor domain.Actor, in Laun
 		Action:         result.action,
 		ThreadID:       creation.threadID,
 		BriefMessageID: result.briefMsgIDPtr,
-		ChosenTool:     sel.tool,
-		ChosenModel:    sel.model,
+		ChosenTool:     sel.Tool,
+		ChosenModel:    sel.Model,
 		ChosenEffort:   sel.effort,
 		Rank:           rank,
 		LevelFallback:  finalized.levelFallback,
@@ -260,7 +256,7 @@ func (s *Service) launchPrepareActor(ctx context.Context, actor domain.Actor, in
 		rawTool = ""
 	}
 	normalizedTool := domain.NormalizeToolAlias(rawTool)
-	sel := launchSelection{tool: normalizedTool, model: strings.TrimSpace(in.Model)}
+	sel := launchSelection{LaunchTarget: domain.LaunchTarget{Tool: normalizedTool, Model: strings.TrimSpace(in.Model)}}
 	return launchPrepared{
 		taskContract:   taskContract,
 		originThreadID: originThreadID,
@@ -417,17 +413,17 @@ func (s *Service) launchCheckRequest(ctx context.Context, actor domain.Actor, in
 		s.notifyLaunchRefusal(ctx, rc, prepared.sel, ref)
 		return 0, ref
 	}
-	if ref := domain.CheckLevelWithoutExplicitChoice(in.Level, prepared.rawTool, prepared.sel.model); ref != nil {
+	if ref := domain.CheckLevelWithoutExplicitChoice(in.Level, prepared.rawTool, prepared.sel.Model); ref != nil {
 		s.notifyLaunchRefusal(ctx, rc, prepared.sel, ref)
 		return 0, ref
 	}
-	if ref := domain.CheckModelRequiresTool(prepared.rawTool, prepared.sel.model); ref != nil {
+	if ref := domain.CheckModelRequiresTool(prepared.rawTool, prepared.sel.Model); ref != nil {
 		s.notifyLaunchRefusal(ctx, rc, prepared.sel, ref)
 		return 0, ref
 	}
 	// An agent's pre-flight: a plain 409 before anything is created or posted.
 	if ref := domain.CheckSpawnChoice(actor, in.AvailabilityID != nil && *in.AvailabilityID > 0,
-		in.Level, prepared.rawTool, prepared.sel.model, in.Reasoning, in.Because, in.ApprovedBy); ref != nil {
+		in.Level, prepared.rawTool, prepared.sel.Model, in.Reasoning, in.Because, in.ApprovedBy); ref != nil {
 		return 0, ref
 	}
 	// An explicit max level is refused before any arbitration; the model
