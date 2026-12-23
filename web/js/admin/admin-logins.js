@@ -81,7 +81,7 @@ async function loadMeans(zone, notice) {
   const say = (e) => { if (e.status !== 401) clear(msg).appendChild(errorBox(e)); };
   const passkeys = d.items.filter((f) => f.kind === 'passkey').length;
   const changed = () => loadMeans(zone, tp('admin.code_changed'));
-  const lines = d.items.map((f) => (f.kind === 'code' ? codeLine(f, changed, say) : averageLine(f, reload, say)));
+  const lines = d.items.map((f) => (f.kind === 'code' ? codeLine(f, changed) : averageLine(f, reload, say)));
   const knows = d.passkeys_available && window.PublicKeyCredential && navigator.credentials;
   clear(zone).appendChild(h('div', { class: 'card cx-means-card' },
     h('div', { class: 'pp-title' }, tp('admin.my_signins'),
@@ -94,7 +94,7 @@ async function loadMeans(zone, notice) {
 
 function codeField(id) {
   return h('input', { id, type: 'password', autocomplete: 'current-password', autocapitalize: 'none',
-    spellcheck: 'false', maxlength: '160', placeholder: tp('admin.your_code') });
+    spellcheck: 'false', placeholder: tp('admin.your_code') });
 }
 
 function averageLine(f, reload, say) {
@@ -138,9 +138,8 @@ function averageLine(f, reload, say) {
  * The personal code line and the form that changes it.
  * @param {import('./passkeys-pure.js').PasskeyFactor} f
  * @param {() => void} changed
- * @param {(e: any) => void} say
  */
-function codeLine(f, changed, say) {
+function codeLine(f, changed) {
   const x = factorLine(f, when);
   const strip = h('div', { class: 'pp-full cx-strip', hidden: true });
   const open = () => {
@@ -181,7 +180,8 @@ function codeLine(f, changed, say) {
         changed();
       } catch (e) {
         show();
-        say(e);
+        // Under the form that was refused; the next keystroke replaces it with the form's state.
+        if (/** @type {{status?: number}} */ (e).status !== 401) clear(state).appendChild(errorBox(e));
         current.input.focus();
       }
     });
