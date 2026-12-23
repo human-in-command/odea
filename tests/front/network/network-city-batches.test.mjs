@@ -1,0 +1,33 @@
+// the lots the city draws its columns in (network-city-batches-pure.js): one per opacity, the
+// color on each vertex, and nothing redrawn while nothing changes.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { lotsOf, lotsSignature } from '../../../web/js/network/network-city-batches-pure.js';
+
+const shape = [0, 0, 0, 1, -1, 0, 0, -1, 1], uv = [0, 0, 1, 0, 0, 1];
+const copy = (over) => ({ x: 10, y: 5, z: 20, w: 2, h: 4, color: { r: 1, g: 0, b: 0 }, opacity: 0.6, ...over });
+
+test('copies of one opacity make one lot, each at its place and in its color', () => {
+  const lots = lotsOf(shape, uv, [copy(), copy({ x: 100, color: { r: 0, g: 1, b: 0 }, opacity: 0.601 }),
+    copy({ opacity: 0.1 })]);
+  assert.equal(lots.length, 2);
+  const [bright] = lots;
+  assert.deepEqual([...bright.position.slice(0, 6)], [10, 5, 20, 12, 1, 20]);
+  assert.deepEqual([...bright.position.slice(9, 12)], [100, 5, 20]);
+  assert.deepEqual([...bright.color.slice(9, 12)], [0, 1, 0]);
+  assert.equal(bright.uv.length, 2 * uv.length);
+  assert.ok(Math.abs(bright.opacity - 0.6) < 1e-9);
+});
+
+test('a copy too faint to show is left out, and a shape without texture has none', () => {
+  assert.deepEqual(lotsOf(shape, uv, [copy({ opacity: 0.001 })]), []);
+  assert.equal(lotsOf(shape, null, [copy()])[0].uv, null);
+});
+
+test('the signature changes with what shows and not with what does not', () => {
+  const same = lotsSignature([copy()]);
+  assert.equal(lotsSignature([copy({ x: 10.001, opacity: 0.601 })]), same);
+  for (const over of [{ x: 11 }, { h: 5 }, { opacity: 0.3 }, { color: { r: 0, g: 0, b: 1 } }]) {
+    assert.notEqual(lotsSignature([copy(over)]), same);
+  }
+});

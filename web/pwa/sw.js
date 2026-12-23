@@ -232,6 +232,8 @@ const MODULES = [
   'network/network-birth.js',
   'network/network-bundle.js',
   'network/network-caption.js',
+  'network/network-city-batches-pure.js',
+  'network/network-city-batches.js',
   'network/network-city-heads.js',
   'network/network-city-pick.js',
   'network/network-city-places-pure.js',
