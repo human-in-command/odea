@@ -275,3 +275,20 @@ func TestSearchPersonAnswerHasNoAutomaticMention(t *testing.T) {
 		t.Errorf("sortie\n got %q\nwant %q", out.Text, want)
 	}
 }
+
+// `odea decisions` shows a decision said by the human in full: a long answer
+// whose end says the opposite of its start must reach the agent whole, not
+// clipped after the first wording (GH #2118).
+func TestDecisionsShowsHumanAnswerInFull(t *testing.T) {
+	fixedSearchClock(t)
+	longDecision := strings.Repeat("At first sight option A looks right. ", 10) +
+		"After sleeping on it, finally choose option B instead."
+	g, _ := fakeOperations(searchReply(t, `{"has_more":false,"items":[{"id":3,"created_at":"2026-12-22T10:00:00Z","author":null,"kind":"decision","said_by_human":true,"said_by":{"name":"Louis"},"text":"`+longDecision+`","thread_id":88}],"next_cursor":null,"total":1}`), nil)
+	out, err := g.decisions(A{"thread": grammar.Int64(88)}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.Text, "finally choose option B instead.") {
+		t.Errorf("decision clipped, tail missing from output:\n%s", out.Text)
+	}
+}
