@@ -164,6 +164,8 @@ func (s *Service) advanceValidAcksTx(ctx context.Context, valid []parsedConnecto
 	// Acquire session row locks in deterministic ascending session_id
 	// order within a single transaction to avoid deadlocks and cut
 	// transaction overhead for batched acknowledgements.
+	// The order protects one batch from another; the lock is FOR NO KEY UPDATE, so
+	// a row naming a session does not wait for it (see AdvanceDeliveryCursor).
 	sort.SliceStable(valid, func(i, j int) bool {
 		return valid[i].sessionID < valid[j].sessionID
 	})

@@ -306,6 +306,10 @@ EXPECTED = [
     ("GET", r"/api/v3/threads/\d+/sheets", 403, 0, 1),  # guest, sheets
     ("POST", r"/api/v3/threads/\d+/sessions", 409, 1, 1),  # max level without the human
     ("POST", r"/api/v3/threads/\d+/messages", 409, 1, 1),  # question before --confirm
+    # A guest page closed while its long wait is in flight: the browser context is torn down at the
+    # end of the Playwright run (499 client_closed_request). At most one per mode whose rights allow
+    # the wait (read_write, read_only, read_ask; write_only has no wait).
+    ("GET", r"/api/v3/gateway/wait", 499, 0, 3),
 ]
 
 counts = [0] * len(EXPECTED)

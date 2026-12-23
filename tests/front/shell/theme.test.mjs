@@ -152,10 +152,14 @@ cas('every stylesheet: no hardcoded color outside token blocks', () => {
   }
 });
 
-cas('every stylesheet: never color: var(--chart-*) on text', () => {
+cas('every stylesheet: never color: var(--chart-*) on text; the guest page hides with the hidden attribute', () => {
   for (const rel of ALL_CSS_FILES) {
     const cleaned = readFileSync(path.join(STATIC, rel), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
     assert.doesNotMatch(cleaned, /(?<![\w-])color\s*:\s*var\(--chart-/, `${rel}: must never use --chart-* on text color`);
+    // An author rule (#guest-compose textarea { display: block }) must not show a hidden area.
+    if (rel === 'guest/guest.css') {
+      assert.match(cleaned, /\[hidden\]\s*\{\s*display\s*:\s*none\s*!important\s*;?\s*\}/, 'guest/guest.css: [hidden] must be display: none !important');
+    }
   }
 });
 

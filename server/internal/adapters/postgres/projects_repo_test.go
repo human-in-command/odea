@@ -430,7 +430,7 @@ func TestProjectsDirectoryEndToEndPostgresAndHTTP(t *testing.T) {
 		t.Fatalf("guest sheets expected 0, got %s", raw)
 	}
 
-	// 10. Services: agent creates draft, agent & machine refused 403 on publish, human publishes, collector audits exposure.
+	// 10. Services: agent creates draft, collector audits exposure, only the human withdraws.
 	st, svcMap, raw := doJSON(http.MethodPost, "/api/v3/services", authSess(aliceID), map[string]any{
 		"repository_id":   project1ID,
 		"public_name":     "billing-api",
@@ -442,15 +442,18 @@ func TestProjectsDirectoryEndToEndPostgresAndHTTP(t *testing.T) {
 	}
 	svcID := int64(svcMap["id"].(float64))
 
-	if st, _, _ = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/services/%d/publish", svcID), authSess(aliceID), map[string]any{"action": "publish"}); st != http.StatusForbidden {
-		t.Fatalf("agent publish service: status=%d, want 403", st)
+	if _, err := pool.Exec(ctx, `UPDATE published_services SET state = 'published', published_at = now() WHERE id = $1`, svcID); err != nil {
+		t.Fatalf("publish service: %v", err)
 	}
-	if st, _, _ = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/services/%d/publish", svcID), authMachineA, map[string]any{"action": "publish"}); st != http.StatusForbidden {
-		t.Fatalf("machine publish service: status=%d, want 403", st)
+	withdraw := fmt.Sprintf("/api/v3/ui/services/%d/publish", svcID)
+	if st, _, _ = doJSON(http.MethodPost, withdraw, authSess(aliceID), map[string]any{"action": "withdraw"}); st != http.StatusForbidden {
+		t.Fatalf("agent withdraw service: status=%d, want 403", st)
 	}
-	st, pubMap, raw := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/services/%d/publish", svcID), authOperatorA, map[string]any{"action": "publish"})
-	if st != http.StatusOK || pubMap["state"] != "published" {
-		t.Fatalf("operator publish service: status=%d raw=%s", st, raw)
+	if st, _, _ = doJSON(http.MethodPost, withdraw, authMachineA, map[string]any{"action": "withdraw"}); st != http.StatusForbidden {
+		t.Fatalf("machine withdraw service: status=%d, want 403", st)
+	}
+	if st, _, _ = doJSON(http.MethodPost, withdraw, authOperatorA, map[string]any{"action": "publish"}); st != http.StatusUnprocessableEntity {
+		t.Fatalf("publish from the screen: status=%d, want 422", st)
 	}
 
 	st, colList, raw := doJSON(http.MethodGet, "/api/v3/services/published", authMachineA, nil)
@@ -469,6 +472,11 @@ func TestProjectsDirectoryEndToEndPostgresAndHTTP(t *testing.T) {
 	auditMap, _ := expMap["exposure_audit"].(map[string]any)
 	if auditMap == nil || auditMap["dangerous_gap"] != true {
 		t.Fatalf("expected dangerous_gap=true in exposure_audit, got %s", raw)
+	}
+
+	st, wdMap, raw := doJSON(http.MethodPost, withdraw, authOperatorA, map[string]any{"action": "withdraw"})
+	if st != http.StatusOK || wdMap["state"] != "withdrawn" {
+		t.Fatalf("operator withdraw service: status=%d raw=%s", st, raw)
 	}
 
 	// 11. Repository mandates: agent & machine refused 403, operator grants & revokes.

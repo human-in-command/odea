@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"odea/server/internal/domain"
 	workerports "odea/server/internal/ports/worker"
 )
 
@@ -21,10 +22,24 @@ var _ workerports.StuckSessionRepository = (*WorkerRepo)(nil)
 // Sessions whose delivery is held (HeldAt, Suspended, or CreditPaused) are also
 // excluded, per the same rule used by FetchUndeliveredItems. The lag never
 // starts before the session itself: a successor launched by a handoff is not
-// late on a message written before it existed.
+// late on a message written before it existed. A message written by the
+// session's handoff chain (the sessions it replaced through handoffs, walked
+// back at most domain.RelayLineageMaxDepth links) counts as the session's own
+// and never lags (#2187).
 func (r *WorkerRepo) ListMessageNotReceivedCandidates(ctx context.Context, now time.Time, maxOnlineAge time.Duration) ([]workerports.MessageNotReceivedCandidate, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
+		WITH RECURSIVE relay(session_id, member_session_id, depth) AS (
+		    SELECT s0.id, s0.id, 0
+		    FROM sessions s0
+		    WHERE s0.ended_at IS NULL
+		      AND s0.last_seen_at >= $1
+		    UNION ALL
+		    SELECT r.session_id, h.session_id, r.depth + 1
+		    FROM relay r
+		    JOIN handoffs h ON h.successor_session_id = r.member_session_id
+		    WHERE r.depth < $2
+		)
 		SELECT s.id, s.agent_id, COALESCE(s.code, ''), a.name, m.name,
 		       COALESCE(s.adapter, ''), a.agent_type, s.last_seen_at,
 		       tp.thread_id,
@@ -45,7 +60,10 @@ func (r *WorkerRepo) ListMessageNotReceivedCandidates(ctx context.Context, now t
 		     AND msg.kind <> 'system'
 		     AND msg.deleted_at IS NULL
 		     AND msg.archived_at IS NULL
-		     AND msg.author_session IS DISTINCT FROM s.id
+		     AND NOT EXISTS (
+		         SELECT 1 FROM relay rl
+		         WHERE rl.session_id = s.id
+		           AND rl.member_session_id = msg.author_session)
 		WHERE s.ended_at IS NULL
 		  AND a.agent_type <> 'human'
 		  AND m.retired_at IS NULL
@@ -64,7 +82,7 @@ func (r *WorkerRepo) ListMessageNotReceivedCandidates(ctx context.Context, now t
 		        AND wr.message_id > COALESCE(r.received_upto, 0))
 		GROUP BY s.id, a.id, m.name, tp.thread_id, s.inbox_msg_cursor
 		ORDER BY lagging_since ASC, s.id ASC, tp.thread_id ASC
-	`, now.Add(-maxOnlineAge))
+	`, now.Add(-maxOnlineAge), domain.RelayLineageMaxDepth)
 	if err != nil {
 		return nil, fmt.Errorf("list message not received candidates: %w", err)
 	}

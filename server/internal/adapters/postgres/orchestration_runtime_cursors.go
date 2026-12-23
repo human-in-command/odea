@@ -130,12 +130,15 @@ func (r *OrchestrationRepo) AdvanceDeliveryCursor(
 		prevMsg, prevBC int64
 		newMsg, newBC   int64
 	)
+	// NO KEY: an update of the cursors needs no more, and a plain FOR UPDATE would
+	// make every insert naming the session wait, which deadlocks a reaction with a
+	// batch of acknowledgements (#2188).
 	err := q.QueryRow(ctx, `
 		WITH prev AS (
 			SELECT id, agent_id, inbox_msg_cursor, inbox_bc_cursor
 			FROM sessions
 			WHERE id = $1
-			FOR UPDATE
+			FOR NO KEY UPDATE
 		)
 		UPDATE sessions s
 		SET inbox_msg_cursor = GREATEST(prev.inbox_msg_cursor, $2),

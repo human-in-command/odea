@@ -3835,6 +3835,7 @@ paths:
     get:
       operationId: get_services
       summary: Get services
+      deprecated: true
       tags:
         - agents
       security:
@@ -3877,6 +3878,7 @@ paths:
     post:
       operationId: post_services
       summary: Create or trigger services
+      deprecated: true
       tags:
         - agents
       security:
@@ -3909,6 +3911,7 @@ paths:
     get:
       operationId: get_services_published
       summary: Get services/published
+      deprecated: true
       tags:
         - agents
       security:
@@ -3930,6 +3933,7 @@ paths:
     put:
       operationId: put_services_service_id_exposure
       summary: Set or update services/<service_id>/exposure
+      deprecated: true
       tags:
         - agents
       security:
@@ -11994,40 +11998,10 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-    post:
-      operationId: post_ui_services
-      summary: Create or trigger services (UI)
-      tags:
-        - interface
-      x-odea-ui-mirror-of: /api/v3/services
-      security:
-        - InterfaceCookie: []
-        - MachineToken: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ServiceCreateIn'
-      responses:
-        '201':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                oneOf:
-                  - $ref: '#/components/schemas/ExternalServiceJSON'
-                  - $ref: '#/components/schemas/OwnServiceJSON'
-        4XX:
-          description: Domain or validation refusal
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/services/{service_id}/publish:
     post:
       operationId: post_ui_services_service_id_publish
-      summary: Create or trigger services/<service_id>/publish (UI)
+      summary: Withdraw a published service (UI)
       tags:
         - interface
       security:
@@ -20148,30 +20122,13 @@ components:
       properties:
         action:
           type: string
-          maxLength: 20
-          minLength: 1
+          enum:
+            - withdraw
           title: Action
-          default: publish
-        audience_kind:
-          anyOf:
-            - type: string
-              maxLength: 20
-            - type: 'null'
-          title: Audience Kind
-        audience_target:
-          anyOf:
-            - type: string
-              maxLength: 200
-            - type: 'null'
-          title: Audience Target
-        public_name:
-          anyOf:
-            - type: string
-              maxLength: 160
-            - type: 'null'
-          title: Public Name
       additionalProperties: false
       type: object
+      required:
+        - action
       title: ServicePublishIn
     SessionActiviteIn:
       properties:

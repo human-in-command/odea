@@ -118,18 +118,17 @@ func (s *Service) CreateServiceDraft(ctx context.Context, actor domain.Actor, in
 	})
 }
 
-// PublishService lets only the human operator publish, withdraw, or update audience of a service.
-func (s *Service) PublishService(ctx context.Context, actor domain.Actor, serviceID int64, in PublishServiceInput) (domain.PublishedService, error) {
+// WithdrawService lets only the human operator withdraw a published service.
+func (s *Service) WithdrawService(ctx context.Context, actor domain.Actor, serviceID int64, action string) (domain.PublishedService, error) {
 	if ref := domain.CheckHumanOperatorOnly(
 		actor,
 		apiv3.CodeNotOperator,
-		"Only the human operator through the interface can publish or withdraw a service.",
-		"Use the web interface to publish, change audience, or withdraw this service.",
+		"Only the human operator through the interface can withdraw a service.",
+		"Use the web interface to withdraw this service.",
 	); ref != nil {
 		return domain.PublishedService{}, ref
 	}
-	act, ref := domain.NormalizeServicePublishAction(in.Action)
-	if ref != nil {
+	if ref := domain.CheckServiceWithdrawAction(action); ref != nil {
 		return domain.PublishedService{}, ref
 	}
 	svc, err := s.stores.Services.GetPublishedService(ctx, serviceID)
@@ -140,45 +139,11 @@ func (s *Service) PublishService(ctx context.Context, actor domain.Actor, servic
 		return domain.PublishedService{}, err
 	}
 
-	pubName := svc.PublicName
-	if in.PublicName != nil {
-		pubName = *in.PublicName
-	}
-	desc := svc.Description
-	if in.Description != nil {
-		desc = *in.Description
-	}
-	audKind := svc.AudienceKind
-	if in.AudienceKind != nil {
-		audKind = *in.AudienceKind
-	}
-	audTarget := svc.AudienceTarget
-	if in.AudienceTarget != nil {
-		audTarget = *in.AudienceTarget
-	}
-	name, cleanDesc, kind, target, ref := domain.ValidateServiceFields(pubName, desc, audKind, audTarget)
-	if ref != nil {
-		return domain.PublishedService{}, ref
-	}
-
 	now := s.clock.Now().UTC()
-	svc.PublicName = name
-	svc.Description = cleanDesc
-	svc.AudienceKind = kind
-	svc.AudienceTarget = target
+	svc.State = "withdrawn"
 	svc.UpdatedAt = now
-	switch act {
-	case "publish":
-		svc.State = "published"
-		svc.PublishedAt = &now
-		svc.PublishedBy = domain.ActorAuthorLabel(actor)
-		svc.WithdrawnAt = nil
-		svc.WithdrawnBy = ""
-	case "withdraw":
-		svc.State = "withdrawn"
-		svc.WithdrawnAt = &now
-		svc.WithdrawnBy = domain.ActorAuthorLabel(actor)
-	}
+	svc.WithdrawnAt = &now
+	svc.WithdrawnBy = domain.ActorAuthorLabel(actor)
 	svc.ExposureAudit = domain.AuditServiceExposure(svc.Exposure, svc.AudienceKind, svc.AudienceTarget)
 	return s.stores.Services.UpdatePublishedServiceState(ctx, svc)
 }

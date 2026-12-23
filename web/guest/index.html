@@ -32,10 +32,12 @@
   <section id="guest-thread" hidden>
     <details class="guest-card guest-help">
       <summary data-i18n="guest.help">What you can do here</summary>
-      <p data-i18n="guest.help_text">Read this thread, write in it, add a document. Nothing else in Odea is open to you, and participants know you are a guest.</p>
+      <ul id="guest-can" class="guest-can"></ul>
+      <p class="guest-muted" data-i18n="guest.help_closing">Nothing else in Odea is open to you, and participants know you are a guest.</p>
       <p class="guest-muted" data-i18n="guest.help_agent">For an agent (curl, long polling):</p>
       <pre id="guest-help-agent"></pre>
     </details>
+    <p id="guest-notice" class="guest-muted" hidden></p>
     <details id="guest-docs" class="guest-card">
       <summary id="guest-docs-title" data-i18n="guest.documents">Documents</summary>
       <ul id="guest-docs-list"></ul>
@@ -60,15 +62,26 @@
     </div>
     <p id="guest-deposit-error" class="guest-error" role="alert"></p>
   </form>
+<form id="guest-question" class="guest-card" hidden>
+  <h2 data-i18n="guest.question_title">Question for the human participants</h2>
+  <label><span data-i18n="guest.question_label">Your question</span> <textarea id="guest-question-text" rows="3" required></textarea></label>
+  <div class="guest-actions">
+    <button id="guest-question-cancel" class="guest-btn" type="button" data-i18n="guest.cancel">Cancel</button>
+    <button class="guest-btn guest-primary" type="submit" data-i18n="guest.question_go">Ask</button>
+  </div>
+  <p id="guest-question-error" class="guest-error" role="alert"></p>
+</form>
 </main>
 
 <form id="guest-compose" hidden>
   <textarea id="guest-text" rows="2" placeholder="Write in the thread…" aria-label="Your message" data-i18n-ph="guest.compose_ph" data-i18n-aria="guest.compose_aria"></textarea>
   <div class="guest-actions">
     <button id="guest-open-deposit" class="guest-btn" type="button" title="Add a Markdown document" data-i18n="guest.document" data-i18n-title="guest.document_tip">Document</button>
+    <button id="guest-open-question" class="guest-btn" type="button" data-i18n="guest.question">Ask a question</button>
     <button id="guest-send" class="guest-btn guest-primary" type="submit" data-i18n="guest.send">Send</button>
   </div>
   <p id="guest-compose-error" class="guest-error" role="alert"></p>
 </form>
+
 </body>
 </html>

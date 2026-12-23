@@ -402,3 +402,26 @@ test('header selector reloads on odea:spaces-changed and Machines screen resolve
   assert.equal(calls.some((p) => p.startsWith('/api/v3/ui/spaces')), true, `calls=${JSON.stringify(calls)} listeners=${(sharedEventTarget.listeners['odea:spaces-changed'] || []).length}`);
   assert.equal(cf.currentContextFilter().mode, SPACE_ALL);
 });
+
+test('a project whose services cannot be read says so on its card, with no button', async () => {
+  const { elementsById, restore } = installFakeDom();
+  try {
+    globalThis.fetch = async (url) => {
+      if (url.includes('/api/v3/ui/services')) return jsonRes({ detail: 'down' }, 500);
+      if (url.includes('/api/v3/ui/projects/7')) return jsonRes({ id: 7, name: 'demo' });
+      if (url.includes('/api/v3/machines')) return jsonRes({ machines: [] });
+      return jsonRes({ items: [] });
+    };
+    const repos = await import('../../../web/js/projects/repositories.js');
+    repos.askProject({ id: 7 });
+    await repos.loadRepositories();
+    const [card] = findAll(elementsById.get('view-depots'), (n) => n.className.includes('rp-services-card'));
+    assert.ok(card, 'the services card is shown');
+    assert.equal(findAll(card, (n) => n.textContent === tp('repos.services_unread')).length, 1);
+    assert.equal(findAll(card, (n) => n.tagName === 'BUTTON').length, 0);
+    // The cards that read on their own finish before the fake DOM goes.
+    for (let i = 0; i < 5; i += 1) await tick();
+  } finally {
+    restore();
+  }
+});
