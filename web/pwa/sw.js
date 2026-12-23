@@ -229,6 +229,7 @@ const MODULES = [
   'machines/tool-sheet.js',
   'messages/card-signals-pure.js',
   'messages/messages-actions.js',
+  'messages/messages-card-parts.js',
   'messages/messages-card.js',
   'messages/messages-events.js',
   'messages/messages-markdown.js',

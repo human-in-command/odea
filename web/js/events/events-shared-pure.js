@@ -12,10 +12,15 @@ import { dateTime } from '../wakeups/wakeups-display-pure.js';
 import { providerName } from '../core/tools.js';
 
 /**
- * A thread line as the renderers read it: the server's message, with its `event` and `event_data`.
- * @typedef {import('../../../tests/front/types/api.generated.js').MessagingMessageItemResponse & {
- *   _mergedFiles?: import('../../../tests/front/types/api.generated.js').Apiv3MessagePageFile[],
- *   _mergedCarrierIds?: number[]}} ThreadLine
+ * A thread line as the renderers read it: the server's message, with its `event` and `event_data`
+ * read through the `EventPayload` view (the contract's kind union has no field in common with
+ * what the renderers read). `wakeup` is read by the delivery line but not declared by the
+ * contract (seen while typing). `_mergedFiles` and `_mergedCarrierIds` are the screen's own merges.
+ * @typedef {Omit<import('../../../tests/front/types/api.generated.js').MessagingMessageItemResponse, 'event_data'> & {
+ *   event_data?: EventPayload,
+ *   wakeup?: import('../wakeups/wakeups-pure.js').DeliveryInfo | null,
+ *   _mergedFiles?: import('../attachments/attachments-carrier-pure.js').FileEntry[],
+ *   _mergedCarrierIds?: (number | undefined)[]}} ThreadLine
  */
 
 /**

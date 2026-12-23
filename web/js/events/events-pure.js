@@ -51,9 +51,9 @@ export { awaitingDelivery, readableName };
 /** @typedef {import('./events-shared-pure.js').EventPayload} EventPayload */
 
 /**
- * A group of consecutive lines: `m` the representative (the anchor, the time), `membres` the
- * whole sequence, `rendu` its rendering (null: the normal message rendering).
- * @typedef {{m: ThreadLine, membres: ThreadLine[], rendu: EventRendering | null}} ThreadGroup
+ * A group of consecutive lines: `m` the representative (the anchor, the time), `members` the
+ * whole sequence, `rendering` its rendering (null: the normal message rendering).
+ * @typedef {{m: ThreadLine, members: ThreadLine[], rendering: EventRendering | null}} ThreadGroup
  */
 
 /**
@@ -61,7 +61,7 @@ export { awaitingDelivery, readableName };
  * build it: `regle` (a rule already decided it), `suiviFichiers` (its files are followed), and the
  * state of the document.
  * @typedef {{state?: string | null, regle?: boolean | null, suiviFichiers?: boolean | null,
- *   libelle?: string | null, nature?: string | null}} DocState
+ *   libelle?: string | null, nature?: string | null, classe?: string | null}} DocState
  */
 
 /** The renderer of each kind of event alone, by family of events. */
@@ -231,9 +231,9 @@ export function isDocumentRemarkLine(m) {
 
 /**
  * The messages of a page as groups to render: sequences that make a single thing together
- * (`rendu` non-null), the others as they are (`rendu` null: the normal message rendering).
- * Each group: `{m, membres, rendu}`: `m` is the representative (the anchor, the time),
- * `membres` the whole sequence. Pure, tested with real data from the database.
+ * (`rendering` non-null), the others as they are (`rendering` null: the normal message rendering).
+ * Each group: `{m, members, rendering}`: `m` is the representative (the anchor, the time),
+ * `members` the whole sequence. Pure, tested with real data from the database.
  */
 /** @param {ThreadLine[] | null | undefined} items @returns {ThreadGroup[]} */
 export function mergeEvents(items) {
@@ -242,11 +242,11 @@ export function mergeEvents(items) {
   for (const m of items || []) {
     const latest = out[out.length - 1];
     if (latest && groupAccepts(latest, m)) {
-      latest.membres.push(m);
-      latest.rendu = groupRendering(latest.membres);
+      latest.members.push(m);
+      latest.rendering = groupRendering(latest.members);
       continue;
     }
-    out.push({ m, membres: [m], rendu: eventRendering(m) });
+    out.push({ m, members: [m], rendering: eventRendering(m) });
   }
   return out;
 }
@@ -265,7 +265,7 @@ export function pageWithdrawals(groups) {
   const lines = new Map(); // request id -> id of the line that carries the withdrawal
   for (const g of groups || []) {
     const m = g && g.m;
-    if (m && m.event === 'request_withdrawn' && !(g.rendu && g.rendu.demande)) {
+    if (m && m.event === 'request_withdrawn' && !(g.rendering && g.rendering.demande)) {
       const d = payload(m);
       values.set(Number(d.request_id), { qui: readableName(actorName(d)), raison: d.reason || null });
       lines.set(Number(d.request_id), m.id);
@@ -275,7 +275,7 @@ export function pageWithdrawals(groups) {
   for (const g of groups || []) {
     const m = g && g.m;
     if (m && m.kind === 'request' && m.removed_at && lines.has(m.id)
-      && !(g.rendu && g.rendu.demande)) {
+      && !(g.rendering && g.rendering.demande)) {
       absorbed.add(lines.get(m.id));
     }
   }
@@ -321,11 +321,11 @@ export function answeredQuestion(question, answer) {
  */
 /** @param {ThreadGroup} group @param {ThreadLine} m @returns {boolean} */
 function groupAccepts(group, m) {
-  const firstOnes = group.membres;
+  const firstOnes = group.members;
   const first = firstOnes[0];
   const events = firstOnes.map((x) => x.event);
   if (!eventRendering(m)) return false; // a normal message closes any group
-  if (!group.rendu) {
+  if (!group.rendering) {
     return first.kind === 'request' && firstOnes.length === 1
       && m.event === 'request_withdrawn' && payload(m).request_id === first.id;
   }
