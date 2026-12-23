@@ -1,14 +1,14 @@
 // @ts-check
 /*
  * Odea v2 — for-you-deck-pure.js: the decks of "For You" that wait for the human with a
- * question: which ones they are, their place in the pile of decisions, what their card
- * offers, and what makes a card stale.
+ * question: which ones they are, their place in the pile of decisions, and what their card
+ * shows of the document it opens.
  *
  * Pure logic: neither DOM nor network.
  */
 
-import { isCard } from '../decks/decks-blocks-pure.js';
-import { blockChoices } from '../decks/decks-choices-pure.js';
+import { sections } from '../decks/decks-blocks-pure.js';
+import { isReading } from '../documents/all-documents-basics-pure.js';
 
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiDeckInboxItemJSON} Deck */
 /** @typedef {import('../decks/decks-blocks-pure.js').DeckBlock} DeckBlock */
@@ -26,24 +26,17 @@ import { blockChoices } from '../decks/decks-choices-pure.js';
  */
 export function asksHuman(d) { return d.turn === 'human' && !!(d.question || '').trim(); }
 
-/**
- * What "answered here" is remembered by: the delivery, so a next round shows again.
- * @param {Deck} d
- * @returns {string}
- */
-export function deckDoneKey(d) { return `d${d.id}@${d.ready_at || ''}`; }
-
 /** @param {object | null | undefined} read the "For You" read, or what a screen holds of it */
 const decksOf = (read) => /** @type {{ decks?: Deck[] | null }} */ (read || {}).decks || [];
 
 /**
- * The decks of the pile not answered here, as entries; their age is that of the delivery.
+ * The decks of the pile, as entries; their age is that of the delivery. The answer is given
+ * in the document, so the pile drops one only when the server no longer waits.
  * @param {object | null | undefined} read
- * @param {{ has(key: string): boolean }} [done]
  * @returns {DeckEntry[]}
  */
-export function deckEntries(read, done) {
-  return decksOf(read).filter((d) => asksHuman(d) && !(done && done.has(deckDoneKey(d))))
+export function deckEntries(read) {
+  return decksOf(read).filter(asksHuman)
     .map((d) => ({ request_id: -d.id, created_at: d.ready_at || d.created_at,
       thread_id: d.thread_id, thread_subject: d.thread_subject, deck: d }));
 }
@@ -56,24 +49,33 @@ export function deckEntries(read, done) {
 export function plainDecks(read) { return decksOf(read).filter((d) => !asksHuman(d)); }
 
 /**
- * A deck of one decision is answered on its card; several are answered in the document.
+ * The label of what the card opens: the reading rule of the documents lists, the same
+ * everywhere.
  * @param {Deck} d
- * @returns {'answer' | 'open'}
+ * @returns {string} an i18n key
  */
-export function deckCardMode(d) { return d.decisions === 1 ? 'answer' : 'open'; }
+export function deckKindKey(d) { return isReading(d.nature) ? 'docs.w_doc_Nom' : 'pt.deck_pill'; }
 
 /**
- * The panel that asks the decision of a deck of one, the same rule as the server's count.
- * @param {readonly DeckBlock[] | null | undefined} blocks
- * @returns {DeckBlock | null}
+ * The first image of the document, as the server announces it for its previews.
+ * @param {Deck} d
+ * @returns {number | null} an attachment id, or null when the document has none
  */
-export function decisionBlock(blocks) {
-  return (blocks || []).find((b) => isCard(b) && b.panel == null && blockChoices(b).length > 0) || null;
+export function deckCoverId(d) {
+  const ids = d.preview_attachment_ids;
+  return Array.isArray(ids) && Number.isInteger(ids[0]) && /** @type {number} */ (ids[0]) > 0
+    ? /** @type {number} */ (ids[0]) : null;
 }
 
 /**
- * What a card shows of its deck. A choice set on the card moves neither: the node stays,
- * with the text typed in it.
+ * How many boards the document lays its blocks on: one per group its headings open.
+ * @param {DeckBlock[] | null | undefined} blocks
+ * @returns {number}
+ */
+export function deckBoardCount(blocks) { return sections(blocks).length; }
+
+/**
+ * What a card shows of its deck: what may change its drawing without a new read.
  * @param {Deck} d
  * @returns {string}
  */
