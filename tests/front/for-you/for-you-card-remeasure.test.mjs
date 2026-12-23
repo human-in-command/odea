@@ -235,7 +235,15 @@ test('the top card is measured again when its content changes, and takes its hei
     // The card's height: its content, the refusal line included, read on the real node. The
     // box is 600 px; the content is 600 px until something grows it.
     const measured = { base: 600, extra: 0 };
-    Object.defineProperty(card, 'scrollHeight', { get: () => measured.base + measured.extra });
+    // The page scrolls. Reading the height of a card without `tall` shrinks it, and the browser
+    // clamps the page's scroll to the shorter page: the simulation does the same.
+    const page = dom.makeEl('main');
+    page.scrollTop = 240;
+    card.closest = () => page;
+    Object.defineProperty(card, 'scrollHeight', { get: () => {
+      if (!card.classList.contains('tall')) page.scrollTop = Math.min(page.scrollTop, 0);
+      return measured.base + measured.extra;
+    } });
     card.clientHeight = 600;
     const watcher = observers.at(-1);
     assert.ok(watcher, 'the scene of the card is watched');
@@ -252,6 +260,7 @@ test('the top card is measured again when its content changes, and takes its hei
     watcher.cb([]);
     flush();
     assert.equal(card.classList.contains('tall'), true, 'an overflowing card takes its height');
+    assert.equal(page.scrollTop, 240, 'the page keeps its scroll through the measure');
 
     // The refusal goes away: the card fits again and gives its height back.
     stat.textContent = '';
@@ -259,6 +268,7 @@ test('the top card is measured again when its content changes, and takes its hei
     watcher.cb([]);
     flush();
     assert.equal(card.classList.contains('tall'), false, 'a card that fits again is not tall');
+    assert.equal(page.scrollTop, 240, 'the page keeps its scroll when the card shrinks');
   } finally {
     const restore = (name, value) => {
       if (value === undefined) delete globalThis[name]; else globalThis[name] = value;

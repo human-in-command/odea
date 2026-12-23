@@ -49,14 +49,20 @@ function fitAbove(zone) {
   fitPending = false;
   const above = $('.pt-card.above', zone);
   if (!above) return;
+  // Taking `tall` off shrinks the card for a moment: the page (`main`) shortens, and the browser
+  // moves its scroll up. The position is kept and put back once the layout is settled.
+  const page = above.closest('main');
+  const scrolled = page ? page.scrollTop : 0;
   const tel = PHONE.matches;
   above.classList.remove('tall');
   above.classList.toggle('tall', cardIsTall(tel, above.scrollHeight, above.clientHeight));
   const c = $('.pt-cbody', above);
-  if (!c) return;
-  const expanded = ptState.expanded.has(Number(above.dataset.rid));
-  const mode = bodyMode(tel, expanded, overflowsBox(c.scrollHeight, c.clientHeight));
-  c.classList.toggle('entier', mode === 'entier');
-  const read = $('.pt-read', above);
-  if (read) read.hidden = mode === 'entier';
+  if (c) {
+    const expanded = ptState.expanded.has(Number(above.dataset.rid));
+    const mode = bodyMode(tel, expanded, overflowsBox(c.scrollHeight, c.clientHeight));
+    c.classList.toggle('entier', mode === 'entier');
+    const read = $('.pt-read', above);
+    if (read) read.hidden = mode === 'entier';
+  }
+  if (page) page.scrollTop = scrolled;
 }
