@@ -58,6 +58,7 @@ export const NS_SVG = 'http://www.w3.org/2000/svg';
  * @param {unknown} a
  */
 export function authorName(a) {
+  // The author arrives typed unknown; doSessionName reads the author fields the server sends.
   return doSessionName(/** @type {Parameters<typeof doSessionName>[0]} */ (a));
 }
 
@@ -193,6 +194,7 @@ function detailPanel(group, renderText) {
  * @param {ThreadLine} m
  */
 function deckView(m) {
+  // ThreadLine and the deck ThreadMessage disagree on `action` (text vs number), so the cast goes through unknown.
   return /** @type {import('../decks/decks-merge-pure.js').ThreadMessage} */ (/** @type {unknown} */ (m));
 }
 
@@ -266,6 +268,7 @@ function thumbStripEl(m, attIds) {
   const extra = ids.length - shown.length;
   const thumbs = shown.map((attId) => {
     const img = h('img', { class: 'msg-sys-thumb-img', alt: '', loading: 'lazy' });
+    // Attachment ids arrive typed unknown; thumbnail takes the numeric id the server sends.
     thumbnail(m.thread_id, /** @type {number} */ (attId), 's').then((url) => { img.src = url; }).catch(() => { img.remove(); });
     return h('span', { class: 'msg-sys-thumb' }, img);
   });
@@ -437,10 +440,12 @@ function addEvent(deps, box, m) {
     if (el) return el;
   }
   const msgsById = deps.getMsgsById();
+  // lastElementChild is typed Element; dataset is read, which only HTMLElement has.
   const last = /** @type {HTMLElement | null} */ (box.lastElementChild);
   const ids = last && last.matches('.msg-sys') && last.dataset.fus
     ? last.dataset.fus.split(',').map(Number) : null;
   const members = ids && ids.every((id) => msgsById.get(id))
+    // every() above checked that each id is in msgsById; the callback does not carry that narrowing.
     ? ids.map((id) => /** @type {ThreadLine} */ (msgsById.get(id))) : null;
   if (members && last) {
     const groups = mergeEvents([...members, m]);

@@ -44,6 +44,7 @@ function reactIcon() {
   const svg = document.createElementNS(NS_SVG, 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('aria-hidden', 'true');
+  // An array of [tag, attrs] literals infers as a union of arrays; the tuple type is asserted.
   for (const [tag, attrs] of /** @type {Array<[string, Record<string, string>]>} */ ([
     ['circle', { cx: '11', cy: '12.5', r: '7.5' }],
     ['path', { d: 'M8.3 14.6c1.4 1.5 4 1.5 5.4 0' }],
@@ -348,8 +349,10 @@ function positionPalette(palette, target, align) {
  * @param {HTMLElement} [anchor]
  */
 export function openPalette(m, anchor) {
+  // closest() returns Element | null; the message is used as an HTMLElement.
   const el = /** @type {HTMLElement | null} */ ((anchor && anchor.closest('.msg')) || elMessage(m.id));
   if (!el) return;
+  // querySelector returns Element; offsetParent is an HTMLElement property.
   const target = /** @type {HTMLElement | null} */ (anchor || el.querySelector(':scope > .msg-head .rx-add'));
   // Without hover (phones), the header button is hidden: the palette opens as on a long
   // press (fallback of the ⋯ menu).
@@ -476,6 +479,7 @@ export function longPress(el, m, text) {
   const cancel = () => { clearTimeout(timer); timer = null; };
   el.addEventListener('pointerdown', (ev) => {
     swallow = false;
+    // ev.target is EventTarget; closest() exists on Element only.
     if (ev.pointerType !== 'touch' || /** @type {Element} */ (ev.target).closest('a, button, input, textarea, .rx-palette')) return;
     departure = [ev.clientX, ev.clientY];
     cancel();
@@ -509,7 +513,9 @@ export function followReactions(box, card, byId) {
   /** @type {Map<number, string>} */
   const displayed = new Map();
   for (const rx of box.querySelectorAll('.msg[data-mid] > .rx')) {
+    // querySelectorAll gives Element; dataset is an HTMLElement property.
     const row = /** @type {HTMLElement} */ (rx);
+    // parentElement is typed nullable; a reaction row always sits inside its message, so null is dropped.
     displayed.set(Number(/** @type {HTMLElement} */ (row.parentElement).dataset.mid), row.dataset.sig || '');
   }
   for (const id of toRedraw(displayed, card)) {
@@ -522,6 +528,7 @@ export function followReactions(box, card, byId) {
   // A system pill has no reaction row; the ⏳ line takes its "delivered ✅" tag when the
   // session reacts to it.
   for (const el of box.querySelectorAll('.msg-sys.evt-waiting_turn[data-mid], .msg-sys.evt-attente_tour[data-mid]')) {
+    // querySelectorAll gives Element; dataset is an HTMLElement property.
     const id = Number(/** @type {HTMLElement} */ (el).dataset.mid);
     const m = byId.get(id);
     const text = el.querySelector('.msg-sys-x');

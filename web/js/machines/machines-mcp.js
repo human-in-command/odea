@@ -121,6 +121,7 @@ export function mcpAllowlist(machine, reload) {
   const host = machine.host;
   const list = globalMcpList(host);
   if (!list) return null;
+  // isMine reads only the optional `mine`; host has no such field, so the weak-type check needs the cast.
   const editable = !!(host && host.connector && isMine(/** @type {Parameters<typeof isMine>[0]} */ (host)));
   return h('div', { class: 'ml-roots-block' },
     h('h3', { class: 'ml-sub-heading', text: tp('machines.mcp_list_title') }),
