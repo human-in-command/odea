@@ -134,11 +134,11 @@ func (s *Service) recordFreeAccountBackoffInTx(
 // the launch's own transaction. A launch that lost it to another is refused; one
 // that confirmed the exhausted account does not take it.
 func (s *Service) claimLaunchTrialInTx(txCtx context.Context, input launchCreationInput) error {
-	if input.sel.targetAccountID == nil || input.in.ConfirmExhausted {
+	if input.sel.AccountID == nil || input.in.ConfirmExhausted {
 		return nil
 	}
 	for _, acc := range input.ownerAccounts {
-		if acc.ID != *input.sel.targetAccountID {
+		if acc.ID != *input.sel.AccountID {
 			continue
 		}
 		if domain.EffectiveAccountBillingTier(acc) != domain.BillingTierFree ||

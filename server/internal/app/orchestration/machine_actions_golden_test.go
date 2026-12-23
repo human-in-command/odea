@@ -19,7 +19,7 @@ func TestLaunchActionParamsGolden(t *testing.T) {
 		in: LaunchSessionInput{Level: " expert ", Role: " Builder ", Because: "why", Starter: true,
 			Isolation: "worktree", AvailabilityID: func() *int64 { v := int64(9); return &v }()},
 		mach:             domain.Machine{ID: 10, Name: "devbox"},
-		sel:              launchSelection{tool: "claude-code", model: "claude-sonnet-5-5", effort: "high", provider: "anthropic", targetAccountID: &account},
+		sel:              launchSelection{LaunchTarget: domain.LaunchTarget{Tool: "claude-code", Model: "claude-sonnet-5-5", Provider: "anthropic", AccountID: &account}, effort: "high"},
 		rank:             20,
 		levelFallback:    &domain.LevelFallback{Requested: "max", Obtained: "expert", Reason: "no credit"},
 		warning:          "careful",
@@ -33,7 +33,7 @@ func TestLaunchActionParamsGolden(t *testing.T) {
 		taskContract:     &domain.TaskContract{OutputSchema: domain.OutputSchema{Type: "object", Required: []string{"a"}}},
 		ownerAccounts:    []domain.ToolAccount{{ID: 7, Provider: "anthropic", Label: "Claude", Key: "key", Type: domain.AccountTypeSubscription}},
 	}
-	bare := launchCreationInput{sel: launchSelection{tool: "claude-code"}}
+	bare := launchCreationInput{sel: launchSelection{LaunchTarget: domain.LaunchTarget{Tool: "claude-code"}}}
 	for _, c := range []struct {
 		name, brief, instruction string
 		briefID                  *int64

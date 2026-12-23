@@ -12,11 +12,8 @@ import (
 )
 
 type quadrupletResolution struct {
-	InstID    *int64
-	AccountID *int64
-	Model     string
-	Provider  string
-	Refusal   *domain.Refusal
+	domain.LaunchTarget
+	Refusal *domain.Refusal
 }
 
 func needsAccountMarginInputs(inst domain.Installation, accounts []domain.ToolAccount) (needQuotas, needLocalActive bool) {
@@ -58,11 +55,11 @@ func (s *Service) resolveLaunchQuadruplet(
 	chosenTool, chosenModel, chosenProvider string,
 	ownerAccounts []domain.ToolAccount,
 ) (quadrupletResolution, error) {
-	res := quadrupletResolution{
-		InstID:   targetInstID,
-		Model:    strings.TrimSpace(chosenModel),
-		Provider: strings.ToLower(strings.TrimSpace(chosenProvider)),
-	}
+	res := quadrupletResolution{LaunchTarget: domain.LaunchTarget{
+		InstallationID: targetInstID,
+		Model:          strings.TrimSpace(chosenModel),
+		Provider:       strings.ToLower(strings.TrimSpace(chosenProvider)),
+	}}
 	targetInst := findInstallationByIDOrTool(availableInstallations, targetInstID, chosenTool)
 	if targetInst == nil {
 		return res, nil
@@ -72,7 +69,7 @@ func (s *Service) resolveLaunchQuadruplet(
 		inst.MachineName = machineName
 	}
 	id := inst.ID
-	res.InstID = &id
+	res.InstallationID = &id
 
 	if res.Model != "" && !domain.IsToolOwnPick(res.Model) && domain.InstallationDeclaresCatalog(inst) {
 		resolvedID, ok := domain.MatchInstallationModel(inst, res.Model)
@@ -146,10 +143,10 @@ func (s *Service) prepareHandoffQuadruplet(
 		if ref := domain.CheckModelRequiresTool("", reqModel); ref != nil {
 			return quadrupletResolution{Refusal: ref}, nil
 		}
-		return quadrupletResolution{Model: finalModel, Provider: preferredProvider}, nil
+		return quadrupletResolution{LaunchTarget: domain.LaunchTarget{Model: finalModel, Provider: preferredProvider}}, nil
 	}
 	if sess.OwnerUserID <= 0 || sess.MachineID <= 0 {
-		return quadrupletResolution{Model: finalModel, Provider: preferredProvider}, nil
+		return quadrupletResolution{LaunchTarget: domain.LaunchTarget{Model: finalModel, Provider: preferredProvider}}, nil
 	}
 	allInstallations := project.machine
 	if len(allInstallations) == 0 {
@@ -280,9 +277,9 @@ func (s *Service) resolveHandoffTargetAccount(
 		return nil, nil, "", nil, domain.ReadFailed(qErr)
 	}
 	if quad.Refusal != nil {
-		return quad.InstID, nil, strings.ToLower(strings.TrimSpace(provider)), accounts, nil
+		return quad.InstallationID, nil, strings.ToLower(strings.TrimSpace(provider)), accounts, nil
 	}
-	return quad.InstID, quad.AccountID, quad.Provider, accounts, nil
+	return quad.InstallationID, quad.AccountID, quad.Provider, accounts, nil
 }
 
 // actionAccount is the account metadata of a spawn action; an empty field is

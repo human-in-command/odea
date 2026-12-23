@@ -48,7 +48,6 @@ type MachineBrowseResponse struct {
 	Truncated  json.RawMessage `json:"truncated"`
 }
 
-// browseParams are the parameters the connector receives for a browse action.
 // browseTarget is the machine and installation a browse runs on.
 type browseTarget struct {
 	machineID int64

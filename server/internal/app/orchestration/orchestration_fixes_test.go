@@ -191,9 +191,9 @@ func TestNormalizeToolAliasAndSpawnFailureFormatting(t *testing.T) {
 // account) the interface writes its translated sentence from (#1039), and
 // never identifiers like machine_id/key.
 func TestFormatSpawnRefusalMessageCarriesRefusalDetails(t *testing.T) {
-	details := map[string]any{
-		"repository": "odea", "path": "/home/dev/odea", "machine_id": int64(7), "key": "/home/dev/odea",
-		"label": "Anthropic Pro", "resets_at": "2026-01-01T14:00:00Z",
+	details := apiv3.LaunchRefusalDetails{
+		Repository: new("odea"), Path: new("/home/dev/odea"), MachineID: new(int64(7)), Key: new("/home/dev/odea"),
+		Label: new("Anthropic Pro"), ResetsAt: new("2026-01-01T14:00:00Z"),
 	}
 	_, refusal := formatSpawnRefusalMessage("reviewer", "host-a", "opencode", "", "raw why",
 		"repository_needs_approval", details, 55, 55)
