@@ -25,6 +25,8 @@ CLAUDE.local.md
 # Local-only artifacts & private config
 odea.yaml
 annuaire.yaml
+.env
+docker-compose.override.yml
 .worktrees/
 go.work.sum
 /poste/
