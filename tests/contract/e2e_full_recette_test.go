@@ -1040,12 +1040,12 @@ func TestE2EFullRecette(t *testing.T) {
 
 		c.do(t, http.MethodPost, fmt.Sprintf("/api/v3/ui/services/%d/publish", svcID),
 			c.authSession(alice.IDStr),
-			withJSON(t, map[string]any{}),
+			withJSON(t, map[string]any{"action": "withdraw"}),
 		).RequireErrorEnvelope(t, http.StatusForbidden, "")
 
 		c.do(t, http.MethodPost, fmt.Sprintf("/api/v3/ui/services/%d/publish", svcID),
 			c.authOperator(t),
-			withJSON(t, map[string]any{}),
+			withJSON(t, map[string]any{"action": "withdraw"}),
 		).RequireStatus(t, http.StatusOK)
 
 		// Deposit mandate (agent 403, human 200).

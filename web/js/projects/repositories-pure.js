@@ -548,35 +548,6 @@ export function formatProjectAlertSummary(alert, tFn) {
   });
 }
 
-/** Pill tone for a published service state (`draft`, `published`, `withdrawn`). */
-export function serviceStateTone(state) {
-  if (state === 'published') return 'live';
-  if (state === 'withdrawn') return 'warn';
-  return 'muted';
-}
-
-/** Summarizes collector-measured exposure and audit status for a service card. */
-export function serviceExposureSummary(service) {
-  const exp = service && service.exposure;
-  if (!exp) {
-    return {
-      measured: false,
-      dangerous: false,
-      scope: '',
-      authRequired: false,
-      summary: '',
-    };
-  }
-  const audit = service.exposure_audit || null;
-  return {
-    measured: true,
-    dangerous: Boolean(audit && audit.dangerous_gap),
-    scope: String(exp.bind_scope || (exp.public ? 'public' : 'private')),
-    authRequired: Boolean(exp.auth_required),
-    summary: String((audit && audit.summary) || ''),
-  };
-}
-
 /** Returns the active repository mandate object, or null when none is active. */
 export function activeMandate(repo) {
   const m = repo && repo.mandate;
