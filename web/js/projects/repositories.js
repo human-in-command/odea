@@ -28,8 +28,8 @@ import {
   projectLaunchPrefill,
   repoBadges,
   sheetlessId,
-  readServices,
 } from './repositories-pure.js';
+import { readServices } from './repositories-services-pure.js';
 import { openNewThread } from '../participants/participants.js';
 import { badgeLabel, pill, renderHostChip, renderMandatePill } from './repositories-shared.js';
 import { createRepositoriesCatalog } from './repositories-catalog.js';
@@ -62,6 +62,7 @@ let whoHandlesQuery = '';     // topic last answered by GET /api/v3/projects/who
 let whoHandlesData = null;    // last { topic, results, hint } response
 let whoHandlesTimer = null;   // debounce timer handle
 let whoHandlesSeq = 0;        // monotonic request counter to ignore stale responses
+/** @type {import('../../../tests/front/types/api.generated.js').ServiceItemJSON[]|null} null: not read */
 let repoServices = [];        // last GET /api/v3/ui/services?repository_id={id}
 let showMandateForm = false;  // inline mandate grant/edit form open
 
@@ -139,7 +140,8 @@ async function refreshDetail(repoId, opts) {
   try {
     const [repoData, services] = await Promise.all([
       api('GET', unfilteredPath(`/api/v3/ui/projects/${repoId}`), undefined, opts),
-      readServices(api('GET', unfilteredPath(`/api/v3/ui/services?repository_id=${repoId}`), undefined, opts)),
+      readServices(/** @type {Promise<import('../../../tests/front/types/api.generated.js').ServicesPayload>} */ (
+        api('GET', unfilteredPath(`/api/v3/ui/services?repository_id=${repoId}`), undefined, opts))),
     ]);
     detail = repoData;
     repoServices = services;

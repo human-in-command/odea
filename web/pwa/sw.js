@@ -422,6 +422,7 @@ const MODULES = [
   'projects/repositories-forms.js',
   'projects/repositories-governance.js',
   'projects/repositories-pure.js',
+  'projects/repositories-services-pure.js',
   'projects/repositories-shared.js',
   'projects/repositories.js',
   'readers/readers-office.js',

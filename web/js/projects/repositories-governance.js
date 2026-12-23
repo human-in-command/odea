@@ -11,9 +11,8 @@ import { tp } from '../i18n/i18n-pure.js';
 import {
   activeMandate,
   revokedMandates,
-  servicesCard,
-  serviceExposureSummary,
 } from './repositories-pure.js';
+import { serviceExposureSummary, servicesCard } from './repositories-services-pure.js';
 import { formatDateShort, pill } from './repositories-shared.js';
 
 /**
