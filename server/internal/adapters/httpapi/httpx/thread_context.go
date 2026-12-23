@@ -65,12 +65,12 @@ func (rd *ReadModel) LoadThreadContexts(ctx context.Context, userID int64, threa
 }
 
 // LoadThreadContextsWith is loadThreadContexts with a project index the caller already built
-// for this request.
-func (rd *ReadModel) LoadThreadContextsWith(ctx context.Context, userID int64, threadIDs []int64, idx *domain.ProjectIndex) map[int64]ThreadContext {
+// for this request, and the error of its read.
+func (rd *ReadModel) LoadThreadContextsWith(ctx context.Context, userID int64, threadIDs []int64, idx *domain.ProjectIndex, idxErr error) map[int64]ThreadContext {
 	if rd.UI == nil || userID <= 0 || len(threadIDs) == 0 {
 		return make(map[int64]ThreadContext, len(threadIDs))
 	}
-	return rd.LoadContextsWith(ctx, userID, threadIDs, idx)
+	return rd.LoadContextsWith(ctx, userID, threadIDs, idx, idxErr)
 }
 
 // ContextModeParam reads the `context` query parameter of a list request: empty

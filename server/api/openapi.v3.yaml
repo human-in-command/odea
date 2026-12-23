@@ -26927,6 +26927,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_index
               - quota_history
               - quotas
               - repo_colors
@@ -27218,6 +27219,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_index
               - quota_history
               - quotas
               - repo_colors
@@ -29186,6 +29188,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_index
               - quota_history
               - quotas
               - repo_colors
@@ -32990,6 +32993,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_index
               - quota_history
               - quotas
               - repo_colors
@@ -33245,6 +33249,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_index
               - quota_history
               - quotas
               - repo_colors
@@ -33613,6 +33618,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_index
               - quota_history
               - quotas
               - repo_colors
@@ -35283,6 +35289,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_index
               - quota_history
               - quotas
               - repo_colors
@@ -38836,6 +38843,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_index
               - quota_history
               - quotas
               - repo_colors
@@ -39689,6 +39697,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_index
               - quota_history
               - quotas
               - repo_colors
@@ -42499,6 +42508,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_index
               - quota_history
               - quotas
               - repo_colors
@@ -42703,6 +42713,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_index
               - quota_history
               - quotas
               - repo_colors
@@ -43184,6 +43195,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_index
               - quota_history
               - quotas
               - repo_colors
@@ -43278,6 +43290,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_index
               - quota_history
               - quotas
               - repo_colors
@@ -45098,6 +45111,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_index
               - quota_history
               - quotas
               - repo_colors
@@ -48601,6 +48615,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_index
               - quota_history
               - quotas
               - repo_colors
@@ -49630,6 +49645,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_index
               - quota_history
               - quotas
               - repo_colors

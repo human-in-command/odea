@@ -139,7 +139,15 @@ func (h *Handler) uiSessionSpacesFromSnapshot(ctx context.Context, userID int64,
 	if h.deps.LoadProjectIndex == nil || userID <= 0 || len(rows) == 0 {
 		return make(map[int64]domain.SpaceSet)
 	}
-	idx := h.deps.LoadProjectIndex(ctx, userID)
+	idx, err := h.deps.LoadProjectIndex(ctx, userID)
+	if err != nil {
+		// an unreadable project index hides these sessions under a space filter
+		ids := make([]int64, 0, len(rows))
+		for _, sr := range rows {
+			ids = append(ids, sr.ID)
+		}
+		return httpx.UnreadableSpaces(ids)
+	}
 	projRows := make([]httpx.SessionProjectRow, 0, len(rows))
 	for _, sr := range rows {
 		projRows = append(projRows, httpx.SessionProjectRow{

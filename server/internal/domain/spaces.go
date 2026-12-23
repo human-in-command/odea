@@ -53,6 +53,10 @@ type ProjectSpaceRef struct {
 type SpaceSet struct {
 	Keys      []string
 	AllSpaces bool
+	// Unreadable marks a set whose project could not be read: it is hidden under any space
+	// filter (an unreadable project never shows more than a readable one would), and visible
+	// when unfiltered. The read is named by its caller.
+	Unreadable bool
 }
 
 // ResolveNewProjectSpaces resolves the space assignment for a newly created
@@ -294,6 +298,10 @@ func SpaceVisible(keys []string, allSpaces bool, mode string) bool {
 
 // SpaceSetVisible reports whether set is visible under the given space filter mode.
 func SpaceSetVisible(set SpaceSet, mode string) bool {
+	if set.Unreadable {
+		m := strings.ToLower(strings.TrimSpace(mode))
+		return m == "" || m == SpaceKeyAll
+	}
 	return SpaceVisible(set.Keys, set.AllSpaces, mode)
 }
 

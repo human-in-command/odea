@@ -250,8 +250,15 @@ func (h *Handler) resolveInitialUsageSpaces(
 		missingIDs = append(missingIDs, actor.SessionID)
 	}
 	if len(projRows) > 0 {
-		idx := h.deps.LoadProjectIndex(ctx, actor.UserID)
-		out = httpx.ResolveSessionSpacesFromRows(actor.UserID, idx, projRows)
+		idx, err := h.deps.LoadProjectIndex(ctx, actor.UserID)
+		if err != nil {
+			// an unreadable project index hides these sessions under a space filter
+			for sid, ss := range httpx.UnreadableSpaces(sessionIDsOf(projRows)) {
+				out[sid] = ss
+			}
+		} else {
+			out = httpx.ResolveSessionSpacesFromRows(actor.UserID, idx, projRows)
+		}
 	}
 	if len(missingIDs) > 0 {
 		for sid, ss := range h.deps.LoadSessionSpaces(ctx, actor.UserID, missingIDs) {
@@ -567,6 +574,15 @@ func usageUnreadFor(actor domain.Actor, parts []apiv3.UnreadPart) []apiv3.Unread
 }
 
 // noteUnread adds a failed read of the handler to the parts of an answer.
+// sessionIDsOf lists the session ids of rows, in order.
+func sessionIDsOf(rows []httpx.SessionProjectRow) []int64 {
+	ids := make([]int64, 0, len(rows))
+	for _, row := range rows {
+		ids = append(ids, row.SessionID)
+	}
+	return ids
+}
+
 func (h *Handler) noteUnread(ctx context.Context, parts []apiv3.UnreadPart, part apiv3.UnreadPart, err error) []apiv3.UnreadPart {
 	unread := sessionapp.NewUnreadParts(h.deps.Logger)
 	unread.Read(ctx, part, err)

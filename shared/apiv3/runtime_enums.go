@@ -435,6 +435,7 @@ const (
 	UnreadPartThreadSheet       UnreadPart = "thread_sheet"
 	UnreadPartSuccessorPresence UnreadPart = "successor_presence"
 	UnreadPartAutoHandoffCount  UnreadPart = "auto_handoff_count"
+	UnreadPartProjectIndex      UnreadPart = "project_index"
 )
 
 // Unread parts of the session list, the pulse and the usage of sessions.

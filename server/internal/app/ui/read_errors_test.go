@@ -29,7 +29,7 @@ func TestThreadContextsNameTheUnreadParts(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			svc := NewService(Stores{ThreadContext: &tc.repo}, nil, "test")
-			got := svc.LoadThreadContextsWith(context.Background(), 7, []int64{10}, domain.NewProjectIndex(nil, nil, nil, nil))
+			got := svc.LoadThreadContextsWith(context.Background(), 7, []int64{10}, domain.NewProjectIndex(nil, nil, nil, nil), nil)
 			if !slices.Equal(got[10].Unread, tc.want) {
 				t.Fatalf("unread = %v, want %v", got[10].Unread, tc.want)
 			}

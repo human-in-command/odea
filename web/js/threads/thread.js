@@ -12,6 +12,7 @@ import { $, $$, afterAction, api, clear, clearTints, errorBox, h, ifText,
   navigate } from '../core/core.js';
 import { createRereadGate, mergeScopes } from '../core/change-pure.js';
 import { createRaceTokens } from '../core/core-pure.js';
+import { unreadSentence } from '../core/unread-pure.js';
 import { applyThreadValues, concerns } from '../core/session-values-pure.js';
 import { anchorFromHash, oldestThreadMessageId, sameThreadAnchorAction } from '../core/anchor-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
@@ -415,6 +416,18 @@ export async function loadThread(id, keep) {
   clearTints(/** @type {Parameters<typeof clearTints>[0]} */ (/** @type {unknown} */ (t.tints)));
   trackingThread = null;
   await showThread(main, t, id, { keep: !!keep, tops, appScrolls, stale });
+  showUnreadThread(main, t.unread);
+}
+
+/**
+ * Names the parts of the thread that could not be read, in one line above the thread.
+ * @param {HTMLElement} main
+ * @param {readonly string[]|null|undefined} parts
+ */
+function showUnreadThread(main, parts) {
+  main.querySelector('.thread-unread')?.remove();
+  const text = unreadSentence(parts);
+  if (text) main.prepend(h('div', { class: 'error-line thread-unread', role: 'status', text }));
 }
 
 // The stream's rereads of the open thread are rate-limited like the other views; the scopes

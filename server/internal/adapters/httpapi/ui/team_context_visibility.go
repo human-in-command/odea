@@ -30,8 +30,8 @@ func (h *Handler) teamsVisibleUnder(ctx context.Context, userID int64, teamIDs [
 		threadsOf[ref.TeamID] = append(threadsOf[ref.TeamID], ref.ThreadID)
 		tids = append(tids, ref.ThreadID)
 	}
-	idx := h.LoadProjectIndex(ctx, userID)
-	contexts := h.reads().LoadThreadContextsWith(ctx, userID, tids, idx)
+	idx, idxErr := h.LoadProjectIndex(ctx, userID)
+	contexts := h.reads().LoadThreadContextsWith(ctx, userID, tids, idx, idxErr)
 
 	availOf := make(map[int64][]domain.SpaceSet)
 	avails, err := h.deps.UI.ListUserTeamAvailabilities(ctx, teamIDs, userID)
@@ -40,7 +40,10 @@ func (h *Handler) teamsVisibleUnder(ctx context.Context, userID int64, teamIDs [
 	}
 	for _, av := range avails {
 		var set domain.SpaceSet
-		if p, ok := idx.Resolve(domain.SessionProjectInput{AgentRepo: av.Repo, MachineID: av.MachineID}); ok {
+		if idxErr != nil {
+			// an unreadable project hides the team under a space filter, never shows it by default
+			set = domain.SpaceSet{Unreadable: true}
+		} else if p, ok := idx.Resolve(domain.SessionProjectInput{AgentRepo: av.Repo, MachineID: av.MachineID}); ok {
 			set = domain.SpaceSet{Keys: domain.UnionSpaceKeys([][]string{p.Spaces}), AllSpaces: p.AllSpaces}
 		}
 		availOf[av.TeamID] = append(availOf[av.TeamID], set)

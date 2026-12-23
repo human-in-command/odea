@@ -69,7 +69,10 @@ func (h *Handler) loadPulseSessionProjects(
 		return sessSpaces, sessProjects, callerProject
 	}
 
-	idx := h.deps.LoadProjectIndex(ctx, actor.UserID)
+	idx, idxErr := h.deps.LoadProjectIndex(ctx, actor.UserID)
+	if idxErr != nil {
+		return httpx.UnreadableSpaces(queryIDs), sessProjects, callerProject
+	}
 	rows, err := h.deps.ListSessionProjectRows(ctx, queryIDs)
 	if err != nil {
 		return sessSpaces, sessProjects, callerProject

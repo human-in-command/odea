@@ -38,7 +38,7 @@ import { threadWorkingInfo, threadBackgroundJobInfo } from '../activity/activity
  *   | 'disconnections' | 'documents' | 'enrollments' | 'factor_changes' | 'gateway_proposals'
  *   | 'join_requests' | 'launch_consents' | 'new_logins' | 'pending_agent_invites' | 'permissions' | 'project_alerts'
  *   | 'questions' | 'unapproved_repositories'} ListKey
- * @typedef {{[K in ListKey]: NonNullable<Payload[K]>} & Pick<Payload, 'badge' | 'short_code' | 'guide'>
+ * @typedef {{[K in ListKey]: NonNullable<Payload[K]>} & Pick<Payload, 'badge' | 'short_code' | 'guide' | 'unread'>
  *   & {all_questions: Question[], threads: ForYouThread[], code_to_set: string}} ForYouData
  */
 
