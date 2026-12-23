@@ -299,6 +299,7 @@ const MODULES = [
   'network/network-render-kit.js',
   'network/network-render-plain.js',
   'network/network-render-switch.js',
+  'network/network-rendering-choice.js',
   'network/network-renders.js',
   'network/network-resumption-pure.js',
   'network/network-scene-state-pure.js',
