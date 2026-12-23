@@ -272,8 +272,8 @@ cas('a document remark does not merge with its neighbors', () => {
   const b = evt('document_remark', { actor: { name: 'Emma' }, title: 'Autre', document_id: 13 }, { id: 13101 });
   const g = E.mergeEvents([a, b]);
   assert.equal(g.length, 2);
-  assert.equal(g[0].rendu.texte, 'Emma a écrit une remarque sur « Notes »');
-  assert.equal(g[1].rendu.texte, 'Emma a écrit une remarque sur « Autre »');
+  assert.equal(g[0].rendering.texte, 'Emma a écrit une remarque sur « Notes »');
+  assert.equal(g[1].rendering.texte, 'Emma a écrit une remarque sur « Autre »');
 });
 
 cas('wake: set, occurrence, stop — without the emoji', () => {
@@ -317,22 +317,22 @@ const ENTREE = evt('invited', { cause: 'launch', invitee: 'demo-ops-claude@host 
 cas('launch + launch_done + invited: "X a rejoint le fil — lancée par Y"', () => {
   const g = E.mergeEvents([LANCEMENT, LANCEMENT_FAIT, ENTREE]);
   assert.equal(g.length, 1);
-  assert.equal(g[0].rendu.texte, 'Expert UX a rejoint le fil — lancée par Emma');
+  assert.equal(g[0].rendering.texte, 'Expert UX a rejoint le fil — lancée par Emma');
   assert.equal(g[0].m.id, 12513);
-  assert.deepEqual(g[0].membres.map((m) => m.id), [12513, 12514, 12515]);
-  assert.equal(g[0].rendu.famille, 'arrivee');
+  assert.deepEqual(g[0].members.map((m) => m.id), [12513, 12514, 12515]);
+  assert.equal(g[0].rendering.famille, 'arrivee');
 });
 
 cas('launch + invited without launch_done: merging still holds', () => {
   const g = E.mergeEvents([LANCEMENT, ENTREE]);
   assert.equal(g.length, 1);
-  assert.equal(g[0].rendu.texte, 'Expert UX a rejoint le fil — lancée par Emma');
+  assert.equal(g[0].rendering.texte, 'Expert UX a rejoint le fil — lancée par Emma');
 });
 
 cas('invited alone says who joins, without the launch', () => {
   const g = E.mergeEvents([ENTREE]);
   assert.equal(g.length, 1);
-  assert.equal(g[0].rendu.texte, 'Expert UX a rejoint le fil');
+  assert.equal(g[0].rendering.texte, 'Expert UX a rejoint le fil');
 });
 
 cas('end_requested + end_done + removed: "X terminée par Y et sortie du fil"', () => {
@@ -342,21 +342,21 @@ cas('end_requested + end_done + removed: "X terminée par Y et sortie du fil"', 
   const retrait = evt('removed', { removed: 'demo-ops-cursor-agent@host#Lot 638', cause: 'system', auto: true }, { id: 12346 });
   const g = E.mergeEvents([finDemandee, finFaite, retrait]);
   assert.equal(g.length, 1);
-  assert.equal(g[0].rendu.texte, 'Lot 638 terminée par demo-ops-claude et sortie du fil');
+  assert.equal(g[0].rendering.texte, 'Lot 638 terminée par demo-ops-claude et sortie du fil');
   // Without the withdrawal, the end stays two readable lines.
   const g2 = E.mergeEvents([finDemandee, finFaite]);
   assert.equal(g2.length, 1);
-  assert.equal(g2[0].rendu.texte, 'Lot 638 terminée par demo-ops-claude');
+  assert.equal(g2[0].rendering.texte, 'Lot 638 terminée par demo-ops-claude');
   // A withdrawal by the system alone keeps its door sentence.
   const g3 = E.mergeEvents([retrait]);
-  assert.equal(g3[0].rendu.texte, 'Lot 638 a quitté le fil : session terminée');
+  assert.equal(g3[0].rendering.texte, 'Lot 638 a quitté le fil : session terminée');
 });
 
 cas('opened + goal: a single pill', () => {
   const g = E.mergeEvents([evt('opened', { actor: { name: 'Emma' }, par: 'humain' }, { id: 12511 }),
     evt('goal', { actor: { name: 'Emma' }, goal: 'Il faut qu’on continue d’affiner.', previous: null, par: 'agent' }, { id: 12512 })]);
   assert.equal(g.length, 1);
-  assert.equal(g[0].rendu.texte, 'Emma a ouvert le fil — but : « Il faut qu’on continue d’affiner. »');
+  assert.equal(g[0].rendering.texte, 'Emma a ouvert le fil — but : « Il faut qu’on continue d’affiner. »');
 });
 
 cas('withdrawn question: the card and its line form one reduced card', () => {
@@ -365,21 +365,21 @@ cas('withdrawn question: the card and its line form one reduced card', () => {
   const retiree = evt('request_withdrawn', { actor: { name: 'demo-ops-claude@host' }, reason: 'remplacée par l assemblage #146', request_id: 12537 }, { id: 12538 });
   const g = E.mergeEvents([question, retiree]);
   assert.equal(g.length, 1);
-  assert.equal(g[0].rendu.texte, 'Question retirée par demo-ops-claude — remplacée par l assemblage #146');
-  assert.equal(g[0].rendu.titre, 'Quota GLM à 92 % avec 3 lots restants');
+  assert.equal(g[0].rendering.texte, 'Question retirée par demo-ops-claude — remplacée par l assemblage #146');
+  assert.equal(g[0].rendering.titre, 'Quota GLM à 92 % avec 3 lots restants');
   // The card stays in place, reduced: the rendering carries it (pill removed).
-  assert.equal(g[0].rendu.demande.id, 12537);
-  assert.equal(g[0].rendu.quiRetire, 'demo-ops-claude');
-  assert.equal(g[0].rendu.raison, 'remplacée par l assemblage #146');
+  assert.equal(g[0].rendering.demande.id, 12537);
+  assert.equal(g[0].rendering.quiRetire, 'demo-ops-claude');
+  assert.equal(g[0].rendering.raison, 'remplacée par l assemblage #146');
   assert.equal(g[0].m.id, 12537);
 });
 
 cas('the withdrawal line alone: a pill, without the card', () => {
   const g = E.mergeEvents([evt('request_withdrawn',
     { actor: { name: 'Emma' }, reason: 'périmée', request_id: 9999 }, { id: 12538 })]);
-  assert.equal(g[0].rendu.texte, 'Question retirée par Emma — périmée');
-  assert.equal(g[0].rendu.titre, null);
-  assert.equal(g[0].rendu.demande, null);
+  assert.equal(g[0].rendering.texte, 'Question retirée par Emma — périmée');
+  assert.equal(g[0].rendering.titre, null);
+  assert.equal(g[0].rendering.demande, null);
 });
 
 cas('withdrawal read across a whole page: the card reads its line wherever it is', () => {
@@ -422,9 +422,9 @@ cas('the question in memory receives the withdrawal from its line', () => {
   assert.equal(question.retire_a, undefined); // the received question is not touched
   // the card + line group still forms: the rendered card reads who and the reason
   const g = E.mergeEvents([marque, retiree])[0];
-  assert.equal(g.rendu.demande.id, 12537);
-  assert.equal(g.rendu.quiRetire, 'demo-ops-claude');
-  assert.equal(g.rendu.raison, 'remplacée');
+  assert.equal(g.rendering.demande.id, 12537);
+  assert.equal(g.rendering.quiRetire, 'demo-ops-claude');
+  assert.equal(g.rendering.raison, 'remplacée');
   // without a reason in the line, the withdrawal stays complete
   const sobre = E.withdrawnQuestion(question, evt('request_withdrawn',
     { actor: { name: 'emma@odea' }, request_id: 12537 }, { id: 12539, created_at: '2026-10-12T11:00:00Z' }));
@@ -439,16 +439,16 @@ cas('a withdrawn announcement is phrased like a question', () => {
     { id: 12561 });
   const g = E.mergeEvents([question, retiree]);
   assert.equal(g.length, 1);
-  assert.equal(g[0].rendu.texte, 'Annonce retirée par Emma — doublon');
-  assert.equal(g[0].rendu.annonce, true);
+  assert.equal(g[0].rendering.texte, 'Annonce retirée par Emma — doublon');
+  assert.equal(g[0].rendering.annonce, true);
 });
 
 cas('a message between two events closes the merge', () => {
   const g = E.mergeEvents([LANCEMENT, { id: 20, kind: 'message', content: 'coucou' }, ENTREE]);
   assert.equal(g.length, 3);
-  assert.equal(g[0].rendu.texte, 'Emma a demandé une session « Expert UX »');
-  assert.equal(g[1].rendu, null);
-  assert.equal(g[2].rendu.texte, 'Expert UX a rejoint le fil');
+  assert.equal(g[0].rendering.texte, 'Emma a demandé une session « Expert UX »');
+  assert.equal(g[1].rendering, null);
+  assert.equal(g[2].rendering.texte, 'Expert UX a rejoint le fil');
 });
 
 cas('two launches in a row: two groups; the failure stays separate', () => {
@@ -459,9 +459,9 @@ cas('two launches in a row: two groups; the failure stays separate', () => {
   const echec = evt('launch_failed', { reason: 'sortie vide', action: 552, machine: 'host' }, { id: 12517 });
   const g2 = E.mergeEvents([LANCEMENT, LANCEMENT_FAIT, echec]);
   assert.equal(g2.length, 2);
-  assert.equal(g2[0].rendu.famille, 'arrivee');
-  assert.equal(g2[1].rendu.famille, 'echec');
-  assert.equal(g2[1].rendu.ton, 'warn');
+  assert.equal(g2[0].rendering.famille, 'arrivee');
+  assert.equal(g2[1].rendering.famille, 'echec');
+  assert.equal(g2[1].rendering.ton, 'warn');
 });
 
 cas('merging a page mixes events and normal messages', () => {
@@ -469,10 +469,10 @@ cas('merging a page mixes events and normal messages', () => {
     evt('goal', { actor: { name: 'Emma' }, goal: 'Affiner.', previous: null, par: 'agent' }, { id: 12516 })];
   const g = E.mergeEvents(page);
   assert.equal(g.length, 3);
-  assert.equal(g[0].rendu.texte, 'Expert UX a rejoint le fil — lancée par Emma');
-  assert.equal(g[1].rendu, null);
-  assert.equal(g[1].membres.length, 1);
-  assert.equal(g[2].rendu.texte, 'Emma a posé le but : « Affiner. »');
+  assert.equal(g[0].rendering.texte, 'Expert UX a rejoint le fil — lancée par Emma');
+  assert.equal(g[1].rendering, null);
+  assert.equal(g[1].members.length, 1);
+  assert.equal(g[2].rendering.texte, 'Emma a posé le but : « Affiner. »');
 });
 
 // -- a new version of a document ------------------------------

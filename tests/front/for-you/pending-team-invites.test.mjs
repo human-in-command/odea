@@ -364,7 +364,7 @@ test('UI modules decide pending-invites via API and render /for-you links in par
       },
       content: 'fallback',
     };
-    const pill = pills.pillEl({ m: invMsg, membres: [invMsg], rendu: EV.eventRendering(invMsg) });
+    const pill = pills.pillEl({ m: invMsg, members: [invMsg], rendering: EV.eventRendering(invMsg) });
     assert.ok(findAll(pill, (n) => n.tagName === 'A' && n.attrs.href === '/for-you').length >= 1);
   } finally {
     if (prevDoc === undefined) delete globalThis.document; else globalThis.document = prevDoc;

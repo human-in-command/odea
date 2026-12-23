@@ -22,6 +22,14 @@ import { authorName, createEventPills } from './messages-events.js';
 import { createMarkdownEngine } from './messages-markdown.js';
 import { createMessageStream } from './messages-stream.js';
 
+/** @typedef {import('../events/events-shared-pure.js').ThreadLine} ThreadLine */
+/** @typedef {import('../core/refs-pure.js').RefsResponse} RefsResponse */
+/** @typedef {import('./messages-card.js').CardMessage} CardMessage */
+/**
+ * A page of a thread's messages as the stream reads it: its items and its references.
+ * @typedef {{ items?: ThreadLine[] | null, refs?: RefsResponse | null }} MessagePage
+ */
+
 // -- message store & resolved references --------------------------------------------------
 
 /**
@@ -31,14 +39,22 @@ import { createMessageStream } from './messages-stream.js';
 export let msgsById = new Map();
 const resolvedRefs = createRefsStore();
 
-/** Merges server-resolved reference titles from an API response into the in-memory cache. */
+/**
+ * Merges server-resolved reference titles from an API response into the in-memory cache.
+ * @param {RefsResponse | null | undefined} refs
+ * @param {string[]} [checkedTexts]
+ */
 export function rememberRefs(refs, checkedTexts = []) {
   mergeRefs(resolvedRefs, refs, checkedTexts);
 }
 
-/** Merges `refs` and marks all message texts of a page as server-checked. */
+/**
+ * Merges `refs` and marks all message texts of a page as server-checked.
+ * @param {MessagePage | null | undefined} page
+ */
 export function rememberMessagePageRefs(page) {
   if (!page) return;
+  /** @type {string[]} */
   const texts = [];
   for (const m of page.items || []) {
     if (m && m.content) texts.push(m.content);
@@ -65,12 +81,15 @@ export function rememberMessagePageRefs(page) {
 
 const KATEX_JS = '/static/vendor/katex/katex.min.js';
 const KATEX_CSS = '/static/vendor/katex/katex.min.css';
+/** @type {Promise<void> | null} */
 let katexBundle = null;
+/** @type {WeakMap<Element, string>} */
 const katexPending = new WeakMap();
 
+/** @returns {Promise<void>} */
 function katexWhen() {
   if (katexBundle) return katexBundle;
-  katexBundle = new Promise((res, replay) => {
+  katexBundle = new Promise((/** @type {() => void} */ res, /** @type {(e: Error) => void} */ replay) => {
     let expected = 2;
     const received = () => { if (--expected === 0) res(); };
     const link = document.createElement('link');
@@ -93,6 +112,11 @@ function katexWhen() {
   return katexBundle;
 }
 
+/**
+ * A formula waiting for the KaTeX bundle: its carrier, rendered by `renderMaths`.
+ * @param {string} content
+ * @param {boolean} display
+ */
 function waitingInMaths(content, display) {
   renderMaths();
   const carrier = h(display ? 'div' : 'span', { dataset: { kmath: content } },
@@ -101,6 +125,7 @@ function waitingInMaths(content, display) {
   return carrier;
 }
 
+/** @type {Promise<unknown>} */
 let katexPass = Promise.resolve();
 /** Asynchronous serialized pass: renders all pending `[data-kmath]` carriers. */
 export function renderMaths() {
@@ -127,6 +152,12 @@ async function passMaths() {
   }
 }
 
+/**
+ * A formula drawn now, when the bundle is already loaded; else null.
+ * @param {string} content
+ * @param {boolean} display
+ * @returns {Node | null}
+ */
 function mathEl(content, display) {
   const k = /** @type {VendorWindow} */ (window).katex;
   if (!k || typeof k.renderToString !== 'function') return null;
@@ -135,8 +166,15 @@ function mathEl(content, display) {
     { class: display ? 'math-block' : 'math-inline' }, rendered);
 }
 
+/**
+ * The formula as a fragment: KaTeX markup with its inline styles moved to the CSSOM (CSP).
+ * @param {string} content
+ * @param {boolean} [display]
+ * @returns {DocumentFragment | null}
+ */
 function contentMath(content, display) {
   const k = /** @type {VendorWindow} */ (window).katex;
+  if (!k) return null;
   let html;
   try {
     html = k.renderToString(content,
@@ -149,7 +187,7 @@ function contentMath(content, display) {
   const tpl = document.createElement('template');
   tpl.innerHTML = html;
   for (const n of tpl.content.querySelectorAll('[data-kstyle]')) {
-    const decls = n.getAttribute('data-kstyle');
+    const decls = /** @type {string} */ (n.getAttribute('data-kstyle'));
     n.removeAttribute('data-kstyle');
     for (const decl of decls.split(';')) {
       const i = decl.indexOf(':');
@@ -161,29 +199,36 @@ function contentMath(content, display) {
 
 // -- Mermaid lazy loader & CSP-safe SVG renderer ------------------------------------------
 
+/** @returns {string} */
 const themeMermaid = () => (document.documentElement.dataset.theme === 'clair' ? 'clair' : 'sombre');
+/** @type {string | null} */
 let mermaidTheme = null;
+/** @type {Promise<MermaidApi> | null} */
 let mermaidScript = null;
+/** @type {Map<string, CSSStyleSheet>} */
 const sheetsMermaid = new Map();
+/** @type {Map<string, Set<string>>} */
 const classCssMermaid = new Map();
 
 function configMermaid() {
   const cs = getComputedStyle(document.documentElement);
+  /** @type {Record<string, string>} */
   const j = {};
   for (const k of MERMAID_TOKENS) j[k] = cs.getPropertyValue('--' + k).trim();
   mermaidTheme = themeMermaid();
   return mermaidVariables(j, mermaidTheme === 'clair');
 }
 
+/** @returns {Promise<MermaidApi>} */
 function mermaidWhen() {
   if (mermaidScript) return mermaidScript;
-  mermaidScript = new Promise((res, replay) => {
+  mermaidScript = new Promise((/** @type {(m: MermaidApi) => void} */ res, /** @type {(e: Error) => void} */ replay) => {
     const s = document.createElement('script');
     s.src = '/static/vendor/mermaid/mermaid.min.js';
     s.onload = () => {
       const m = /** @type {VendorWindow} */ (window).mermaid;
       if (m && typeof m.initialize === 'function' && typeof m.render === 'function') {
-        try { m.initialize(configMermaid()); res(m); return; } catch (e) { replay(e); }
+        try { m.initialize(configMermaid()); res(m); return; } catch (e) { replay(/** @type {Error} */ (e)); }
       }
       replay(new Error(tp('msg.err_mermaid_no_api')));
     };
@@ -194,6 +239,7 @@ function mermaidWhen() {
   return mermaidScript;
 }
 
+/** @param {string} code */
 function fingerprintMermaid(code) {
   let h1 = 5381, h2 = 52711;
   for (let i = 0; i < code.length; i++) {
@@ -207,13 +253,17 @@ function fingerprintMermaid(code) {
 /**
  * Temporarily redirects Mermaid's inline style writes and embedded `<style>` tags through
  * CSP-compliant CSSOM paths during a single render call, restoring prototypes right after.
+ * @param {string} id
  */
 function setGuardMermaid(id) {
+  /** @type {string[]} */
   const css = [];
+  /** @param {Element | null} el */
   const inSvgOfRendered = (el) => {
     const rac = el && el.closest ? el.closest('svg') : null;
     return !!(rac && rac.id === id);
   };
+  /** @param {HTMLStyleElement} st */
   const clearStyle = (st) => {
     if (st.textContent) css.push(st.textContent);
     st.textContent = '';
@@ -223,28 +273,28 @@ function setGuardMermaid(id) {
   const insNative = Node.prototype.insertBefore;
   const appNative = Node.prototype.appendChild;
   const parseNative = DOMParser.prototype.parseFromString;
-  Element.prototype.setAttribute = function (name, val) {
+  Element.prototype.setAttribute = function (/** @type {string} */ name, /** @type {string} */ val) {
     if (name === 'style') { /** @type {HTMLElement} */ (this).style.cssText = val == null ? '' : String(val); return; }
     return nativeSet.call(this, name, val);
   };
-  Element.prototype.setAttributeNS = function (ns, name, val) {
+  Element.prototype.setAttributeNS = function (/** @type {string | null} */ ns, /** @type {string} */ name, /** @type {string} */ val) {
     if (name === 'style') { /** @type {HTMLElement} */ (this).style.cssText = val == null ? '' : String(val); return; }
     return nsSetNative.call(this, ns, name, val);
   };
-  Node.prototype.insertBefore = function (n, ref) {
-    if (n && n.nodeType === 1 && n.tagName === 'STYLE' && inSvgOfRendered(this)) clearStyle(n);
+  Node.prototype.insertBefore = function (/** @type {Node} */ n, /** @type {Node | null} */ ref) {
+    if (n && n.nodeType === 1 && /** @type {Element} */ (n).tagName === 'STYLE' && inSvgOfRendered(/** @type {Element} */ (/** @type {unknown} */ (this)))) clearStyle(/** @type {HTMLStyleElement} */ (n));
     return insNative.call(this, n, ref);
   };
-  Node.prototype.appendChild = function (n) {
-    if (n && n.nodeType === 1 && n.tagName === 'STYLE' && inSvgOfRendered(this)) clearStyle(n);
+  Node.prototype.appendChild = function (/** @type {Node} */ n) {
+    if (n && n.nodeType === 1 && /** @type {Element} */ (n).tagName === 'STYLE' && inSvgOfRendered(/** @type {Element} */ (/** @type {unknown} */ (this)))) clearStyle(/** @type {HTMLStyleElement} */ (n));
     return appNative.call(this, n);
   };
-  DOMParser.prototype.parseFromString = function (txt, type) {
+  DOMParser.prototype.parseFromString = function (/** @type {string} */ txt, /** @type {DOMParserSupportedType} */ type) {
     const s = String(txt);
     if (!s.includes('style="')) return parseNative.call(this, s, type);
     const doc = parseNative.call(this, s.replace(/\sstyle="([^"]*)"/g, ' data-mstyle="$1"'), type);
     for (const n of doc.querySelectorAll('[data-mstyle]')) {
-      n.style.cssText = n.getAttribute('data-mstyle');
+      /** @type {HTMLElement} */ (n).style.cssText = /** @type {string} */ (n.getAttribute('data-mstyle'));
       n.removeAttribute('data-mstyle');
     }
     return doc;
@@ -261,12 +311,18 @@ function setGuardMermaid(id) {
   };
 }
 
+/**
+ * Adopts the Mermaid CSS of a diagram under a class of its own, once per distinct sheet.
+ * @param {string} css
+ * @param {string} renderedId
+ * @param {string} cssClass
+ */
 function adoptSheetMermaid(css, renderedId, cssClass) {
   if (!css.trim()) return;
   const reason = new RegExp('#' + renderedId + '(?![\\w-])', 'g');
   const rewritten = css.replace(reason, '.' + cssClass);
   if (!classCssMermaid.has(cssClass)) classCssMermaid.set(cssClass, new Set());
-  classCssMermaid.get(cssClass).add(rewritten);
+  /** @type {Set<string>} */ (classCssMermaid.get(cssClass)).add(rewritten);
   if (!sheetsMermaid.has(rewritten)) {
     const sheet = new CSSStyleSheet();
     sheet.replaceSync(rewritten);
@@ -275,6 +331,14 @@ function adoptSheetMermaid(css, renderedId, cssClass) {
   }
 }
 
+/**
+ * The SVG of a rendered diagram, checked and moved to the CSSOM, ready to be attached.
+ * @param {unknown} svg
+ * @param {string[]} guardCss
+ * @param {string} renderedId
+ * @param {string} cssClass
+ * @returns {SVGElement}
+ */
 function mermaidSvgEl(svg, guardCss, renderedId, cssClass) {
   if (!svg || typeof svg !== 'string' || !svg.trim()) throw new Error(tp('msg.err_mermaid_empty'));
   if (/<\s*\/?\s*script|javascript:|\son[a-z]+\s*=/i.test(svg))
@@ -295,7 +359,7 @@ function mermaidSvgEl(svg, guardCss, renderedId, cssClass) {
   const m = vb && /^(\S+)\s+(\S+)\s+(\S+)\s+(\S+)$/.exec(vb);
   if (m) root.style.setProperty('width', Number(m[3]) + 'px');
   for (const n of tpl.content.querySelectorAll('[data-mstyle]')) {
-    const decls = n.getAttribute('data-mstyle');
+    const decls = /** @type {string} */ (n.getAttribute('data-mstyle'));
     n.removeAttribute('data-mstyle');
     for (const decl of decls.split(';')) {
       const i = decl.indexOf(':');
@@ -305,6 +369,7 @@ function mermaidSvgEl(svg, guardCss, renderedId, cssClass) {
   return root;
 }
 
+/** @type {Promise<unknown>} */
 let mermaidPass = Promise.resolve();
 /** Asynchronous serialized pass: renders all pending `.mermaid-block` containers. */
 export function renderMermaid() {
@@ -313,11 +378,13 @@ export function renderMermaid() {
 }
 addEventListener('odea:theme', () => { renderMermaid(); });
 
+/** @param {HTMLElement} b */
 const aRender = (b) => !b.dataset.metat || (b.dataset.metat === 'rendu' && b.dataset.mtheme !== themeMermaid());
 
 async function passMermaid() {
-  const blocks = $$('.mermaid-block').filter(aRender);
+  const blocks = /** @type {HTMLElement[]} */ ($$('.mermaid-block')).filter(aRender);
   if (!blocks.length) return;
+  /** @type {MermaidApi} */
   let mermaid;
   try { mermaid = await mermaidWhen(); }
   catch (e) { return; }
@@ -327,7 +394,7 @@ async function passMermaid() {
   for (const block of blocks) {
     if (!aRender(block) || !block.isConnected) continue;
     block.dataset.metat = 'encours';
-    const theme = mermaidTheme;
+    const theme = /** @type {string} */ (mermaidTheme);
     const code = block.dataset.mcode || '';
     const name = fingerprintMermaid(code);
     const cssClass = 'mmd-' + name + '-' + theme, renderedId = 'mmd-' + name;
@@ -362,18 +429,19 @@ async function passMermaid() {
   }
 }
 
+/** @param {HTMLElement} block */
 function wireLargeDiagram(block) {
   if (block.dataset.mgrand || !block.closest('.msg-body')) return;
   block.dataset.mgrand = '1';
   block.setAttribute('title', tp('msg.diagram_zoom_tip'));
   block.addEventListener('click', (ev) => {
     if (typeof window !== 'undefined' && typeof window.getSelection === 'function'
-      && window.getSelection().toString().trim()) return;
-    const svg = block.querySelector(':scope > svg');
+      && window.getSelection()?.toString().trim()) return;
+    const svg = /** @type {SVGSVGElement | null} */ (block.querySelector(':scope > svg'));
     if (!svg) return;
     ev.stopPropagation();
     const vb = svg.viewBox && svg.viewBox.baseVal;
-    const copy = svg.cloneNode(true);
+    const copy = /** @type {SVGSVGElement} */ (svg.cloneNode(true));
     copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
     copy.style.removeProperty('width');
     copy.style.removeProperty('max-width');
@@ -381,7 +449,7 @@ function wireLargeDiagram(block) {
     copy.style.setProperty('background', getComputedStyle(block).backgroundColor);
     const cssClass = [...svg.classList].find((c) => classCssMermaid.has(c));
     const style = document.createElementNS('http://www.w3.org/2000/svg', 'style');
-    style.textContent = (cssClass ? [...classCssMermaid.get(cssClass)].join('\n') : '')
+    style.textContent = (cssClass ? [...(classCssMermaid.get(cssClass) || [])].join('\n') : '')
       + '\nforeignObject { overflow: visible; } foreignObject div, foreignObject span { white-space: nowrap; }';
     copy.insertBefore(style, copy.firstChild);
     const url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(copy));
@@ -397,12 +465,14 @@ const SCALE_MIN = { tableau: 0.55, figure: 0.45 };
 /**
  * Shrinks the content of the wide block `el` (table, Mermaid SVG, formula) so it fits its
  * width, without going below its floor.
+ * @param {HTMLElement} el
  */
 export function adjustScale(el) {
   const table = el.classList.contains('table-wrap');
+  /** @type {HTMLElement | SVGElement | null} */
   const target = table ? el.querySelector('table')
     : el.classList.contains('mermaid-block') ? el.querySelector('svg')
-      : el.classList.contains('math-block') ? el.firstElementChild : null;
+      : el.classList.contains('math-block') ? /** @type {HTMLElement | null} */ (el.firstElementChild) : null;
   if (!target) return;
   const min = table ? SCALE_MIN.tableau : SCALE_MIN.figure;
   target.style.zoom = '';
@@ -414,14 +484,15 @@ export function adjustScale(el) {
 }
 
 const PHONE = window.matchMedia('(max-width: 640px)');
+/** @type {ResizeObserver | null} */
 const wideBlocksObs = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver((entryList) => {
   for (const e of entryList) {
-    const el = e.target;
-    if (!el.isConnected) { wideBlocksObs.unobserve(el); continue; }
+    const el = /** @type {HTMLElement} */ (e.target);
+    if (!el.isConnected) { wideBlocksObs?.unobserve(el); continue; }
     if (el.clientWidth <= 0 || el.closest('.doc-body') || el.closest('#view-pourtoi')) continue;
     if (PHONE.matches) {
-      const target = el.classList.contains('table-wrap') ? el.querySelector('table')
-        : el.classList.contains('mermaid-block') ? el.querySelector('svg') : null;
+      const target = /** @type {HTMLElement | SVGElement | null} */ (el.classList.contains('table-wrap') ? el.querySelector('table')
+        : el.classList.contains('mermaid-block') ? el.querySelector('svg') : null);
       if (target) target.style.zoom = '';
     } else {
       adjustScale(el);
@@ -431,6 +502,7 @@ const wideBlocksObs = typeof ResizeObserver === 'undefined' ? null : new ResizeO
 
 // -- module wiring & preserved public exports ---------------------------------------------
 
+/** @param {Element} root */
 function renderLazyBlocks(root) {
   if (root.querySelector('.mermaid-block[data-mcode]')) renderMermaid();
   if (root.querySelector('[data-kmath]')) renderMaths();
@@ -449,14 +521,16 @@ const markdown = createMarkdownEngine({
 
 export const { renderText, renderInline, refNodes, refPlainText } = markdown;
 
+/** @type {ReturnType<typeof createMessageCardRenderer>} */
 let cardApi;
+/** @type {ReturnType<typeof createMessageStream>} */
 let streamApi;
 
 const actions = createMessageActions({
   getMsgsById: () => msgsById,
   authorName,
-  msgHead: (m, deleteBtn) => cardApi.msgHead(m, deleteBtn),
-  replyLine: (m, byId) => cardApi.replyLine(m, byId),
+  msgHead: (/** @type {CardMessage} */ m, /** @type {HTMLElement=} */ deleteBtn) => cardApi.msgHead(m, deleteBtn),
+  replyLine: (/** @type {CardMessage} */ m, /** @type {Map<number, CardMessage>} */ byId) => cardApi.replyLine(m, byId),
   refNodes,
   renderMessageEl: (m, byId, group, withdrawal) => cardApi.messageEl(m, byId, group, withdrawal),
   renderElementsOf: (items, byId) => streamApi.elementsOf(items, byId),

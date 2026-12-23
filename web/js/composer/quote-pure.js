@@ -25,9 +25,9 @@ export const QUOTABLE_SELECTOR = '.msg-body, .msg-flip-summary-text';
  * @property {string} [kind]
  * @property {boolean} [deleted]
  * @property {boolean} [hidden]
- * @property {string} [removed_at]
+ * @property {string | null} [removed_at]
  * @property {string} [content]
- * @property {{handle?: string, agent_type?: string, session_code?: string}|null} [author]
+ * @property {{handle?: string | null, agent_type?: string, session_code?: string | null}|null} [author]
  *
  * @typedef {object} QuickReplyBannerState
  * @property {number} message_id
