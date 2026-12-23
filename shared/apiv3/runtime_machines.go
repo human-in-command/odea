@@ -217,6 +217,10 @@ type MachineInstallation struct {
 	Level             int                         `json:"level"`
 	Deprecated        bool                        `json:"deprecated"`
 	MCP               *InstallationMCP            `json:"mcp,omitempty"`
+	// LaunchConsent is absent when it does not apply or cannot be told.
+	LaunchConsent *LaunchConsent `json:"launch_consent,omitempty"`
+	// ConsentRequest follows the owner's consent while it is still awaited.
+	ConsentRequest *LaunchConsentRequest `json:"consent_request,omitempty"`
 }
 
 // MachineRepository describes one repository entry on a machine in GET /api/v3/machines.
@@ -276,7 +280,10 @@ type MachineOverview struct {
 	Owner               *string                    `json:"owner,omitempty"`
 	LaunchesElsewhere   *bool                      `json:"launches_elsewhere,omitempty"`
 	Unread              []UnreadPart               `json:"unread,omitempty"`
-	Load                *MachineLoad               `json:"load,omitempty"`
+	// Scopes: the systemd scopes no living session owns, on the caller's own
+	// machines only.
+	Scopes *MachineScopes `json:"scopes,omitempty"`
+	Load   *MachineLoad   `json:"load,omitempty"`
 }
 
 // MachinesOverviewResponse is returned by GET /api/v3/machines.

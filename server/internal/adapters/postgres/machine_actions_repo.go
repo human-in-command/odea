@@ -213,17 +213,12 @@ func (r *UIRepo) listDetectedGlobalMCPs(ctx context.Context, machineID int64) ([
 // auditableGlobalMCPNames returns the global MCP names an installation declares,
 // only when it is present and its global scope is auditable.
 func auditableGlobalMCPNames(rawCaps []byte) []string {
-	var decl map[string]json.RawMessage
-	if len(rawCaps) == 0 || json.Unmarshal(rawCaps, &decl) != nil {
-		return nil
-	}
-	var st string
-	if rawSt, ok := decl["state"]; ok && json.Unmarshal(rawSt, &st) == nil && st == "absent" {
+	decl := domain.ReadCapabilities(rawCaps)
+	if decl.State == "absent" {
 		return nil
 	}
 	var mcp apiv3.InstallationMCP
-	rawMCP, ok := decl["mcp"]
-	if !ok || json.Unmarshal(rawMCP, &mcp) != nil {
+	if decl.MCP == nil || json.Unmarshal(decl.MCP, &mcp) != nil {
 		return nil
 	}
 	if norm := mcp.Normalized(); norm != nil && norm.GlobalScope == apiv3.GlobalMCPAuditable {

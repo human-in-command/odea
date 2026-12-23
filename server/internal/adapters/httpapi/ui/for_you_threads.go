@@ -62,6 +62,10 @@ type forYouExcerpt struct {
 	Excerpt           string  `json:"excerpt"`
 	External          bool    `json:"external,omitempty"`
 	PublicNameSource  *string `json:"public_name_source,omitempty"`
+	// Automatic and RequestID are set only for the signed-in person: the message is an
+	// automatic answer that left, and RequestID is its card (the correction's route key).
+	Automatic *bool  `json:"automatic,omitempty"`
+	RequestID *int64 `json:"request_id,omitempty"`
 }
 
 // forYouThreads lists the viewer's open threads, latest activity first, with

@@ -625,11 +625,11 @@ func TestLaunchAuthZGuards(t *testing.T) {
 	clk := &stubClock{now: now}
 	bus := &recordingEventBus{}
 
-	teamID := int64(42)
+	teamID, owner := int64(42), int64(1)
 	msgRepo := &lot1aMsgRepo{
 		threads: map[int64]domain.Thread{
-			10: {ID: 10, State: domain.ThreadStateOpen, Scope: domain.ThreadScopePersonal},
-			11: {ID: 11, State: domain.ThreadStateArchived, Scope: domain.ThreadScopePersonal},
+			10: {ID: 10, State: domain.ThreadStateOpen, Scope: domain.ThreadScopePersonal, OwnerUserID: &owner},
+			11: {ID: 11, State: domain.ThreadStateArchived, Scope: domain.ThreadScopePersonal, OwnerUserID: &owner},
 			12: {ID: 12, State: domain.ThreadStateOpen, Scope: domain.ThreadScopeTeam, TeamID: &teamID},
 		},
 		participants: map[[3]int64]bool{
@@ -816,9 +816,10 @@ func TestAnnounceTurnWaitAuthZ(t *testing.T) {
 	now := time.Date(2026, 12, 7, 15, 0, 0, 0, time.UTC)
 	clk := &stubClock{now: now}
 
+	owner := int64(1)
 	msgRepo := &lot1aMsgRepo{
 		threads: map[int64]domain.Thread{
-			77: {ID: 77, State: domain.ThreadStateOpen, Scope: domain.ThreadScopePersonal},
+			77: {ID: 77, State: domain.ThreadStateOpen, Scope: domain.ThreadScopePersonal, OwnerUserID: &owner},
 		},
 		messages: map[int64]domain.Message{
 			501: {ID: 501, ThreadID: 77},

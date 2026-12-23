@@ -18,21 +18,24 @@ import (
 // `allowed` is non-nil (including an empty slice `[]string{}`), only server
 // names are inspected (values are never read or returned): missing file returns
 // nil, while an unreadable file or any active (non-disabled) server outside
-// `allowed` returns a deterministic error naming the server(s) and file path.
+// `allowed` returns a GlobalRefusal naming the server(s) and file path.
 func CheckGlobalJSONFile(path string, allowed []string, keyPath ...string) error {
 	return CheckGlobalFiles([]GlobalFile{{Path: path, KeyPath: keyPath}}, allowed)
 }
 
 // GlobalRefusal: the audit of a tool's global MCP configuration refused it
 // (a server outside `allowed_global_mcps`, an unreadable or invalid file). The
-// refusal recurs unchanged until the file or the allowlist is edited, so it is
-// certain by type: delivery gives up on it instead of retrying.
+// machine owner lifts it by editing the file or the allowlist, and every
+// attempt reads both again: a delivery keeps its messages and tries later.
 type GlobalRefusal struct{ Reason string }
 
 func (e *GlobalRefusal) Error() string { return e.Reason }
 
-// Deterministic: contract.IsDeterministic.
-func (e *GlobalRefusal) Deterministic() bool { return true }
+// IsGlobalRefusal says whether err, or an error it wraps, is a GlobalRefusal.
+func IsGlobalRefusal(err error) bool {
+	var e *GlobalRefusal
+	return errors.As(err, &e)
+}
 
 func checkGlobalFile(f GlobalFile, allowed []string) error {
 	if allowed == nil || f.Path == "" || (len(f.KeyPath) == 0 && f.Names == nil) {

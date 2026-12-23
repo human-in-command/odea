@@ -137,8 +137,8 @@ func New(m contract.Machine, conf *config.ToolConfig, journal func(string)) *ZCo
 	z := &ZCode{machine: m, conf: conf, base: machine.Expand(base), mailboxes: ZCodeMailboxes(),
 		stateDir: stateDir, home: machine.PersonalFolder(), metrics: map[string]datedMetric{},
 		Journal: journal, holding: holding{byFolder: map[string]*heldEngine{},
-			offService: machine.OutsideService, activeScopes: machine.ActiveScopes,
-			scopes: machine.SystemScopes()}}
+			offService: machine.OutsideService,
+			scopes:     machine.SystemScopes()}}
 	z.loadLaunched()
 	z.loadPlan() // the suspension survives a restart
 	return z

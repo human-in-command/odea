@@ -6,6 +6,16 @@
 
 export const TEXTS = {
   fr: {
+    'consent.unprompted_actions': 'Sur cette machine, {outil} exécutera des commandes et modifiera des fichiers sans te demander. Cela vaut aussi quand tu l’utilises toi-même dans ce mode.',
+    'consent.accept': 'J’accepte pour cette machine',
+    'consent.pending': 'Consentement envoyé, en attente de la confirmation de {machine}.',
+    'consent.failed': '{machine} n’a pas pu enregistrer ton consentement',
+    'consent.failed_reason': '{machine} n’a pas pu enregistrer ton consentement : {raison}',
+    'consent.owner_only': '{outil} attend le consentement du propriétaire de cette machine.',
+    'consent.unknown': '{outil} attend un consentement que cette page ne sait pas décrire : recharge-la.',
+    'consent.title': 'Consentement à donner',
+    'consent.n_waiting_one': '{n} consentement attendu',
+    'consent.n_waiting_many': '{n} consentements attendus',
     'machines.missing_note': 'absent du disque à la dernière découverte — décocher le retire',
     'machines.missing_tip': 'Coché, mais absent du disque à la dernière découverte, effacé ou déplacé : Odea refuse d’y lancer une session. Ta case est gardée : il revient s’il réapparaît. Décocher le retire.',
     'machines.missing_repo_named': 'Le projet « {depot} »',
@@ -208,6 +218,16 @@ export const TEXTS = {
     'reconnect.prepare': 'Nouveau code',
   },
   en: {
+    'consent.unprompted_actions': 'On this machine, {outil} will run commands and change files without asking you. This also applies when you use it yourself in this mode.',
+    'consent.accept': 'I accept for this machine',
+    'consent.pending': 'Consent sent, waiting for {machine} to confirm it.',
+    'consent.failed': '{machine} could not record your consent',
+    'consent.failed_reason': '{machine} could not record your consent: {raison}',
+    'consent.owner_only': '{outil} is waiting for the consent of the owner of this machine.',
+    'consent.unknown': '{outil} is waiting for a consent this page cannot describe: reload it.',
+    'consent.title': 'Consent to give',
+    'consent.n_waiting_one': '{n} consent awaited',
+    'consent.n_waiting_many': '{n} consents awaited',
     'machines.missing_note': 'missing from disk at the last scan — unchecking removes it',
     'machines.missing_tip': 'Checked, but missing from disk at the last scan (deleted or moved): Odea refuses to launch a session there. Your checkbox is kept: it comes back if it reappears. Unchecking removes it.',
     'machines.missing_repo_named': 'Project “{depot}”',

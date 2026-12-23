@@ -55,11 +55,7 @@ func (s *Service) SendBreadcrumb(ctx context.Context, actor domain.Actor, in Sen
 		return SendBreadcrumbResult{}, err
 	}
 	if actor.Kind == domain.ActorSession && part == nil {
-		return SendBreadcrumbResult{}, domain.Forbidden(
-			apiv3.CodeNotParticipant,
-			fmt.Sprintf("You do not participate in thread %d.", th.ID),
-			"Join the thread before sending a breadcrumb referencing it.",
-		)
+		return SendBreadcrumbResult{}, s.outsideThreadError(ctx, actor, th)
 	}
 
 	ref := strings.TrimSpace(in.To)
@@ -226,11 +222,7 @@ func (s *Service) leaveThreadInTx(txCtx context.Context, actor domain.Actor, thr
 	}
 	leavingMode, leavingRows, remaining, agentStillPresent := leavingParticipantRows(allParts, ident)
 	if len(leavingRows) == 0 {
-		return result, domain.Forbidden(
-			apiv3.CodeNotParticipant,
-			fmt.Sprintf("You do not participate in thread %d.", threadID),
-			"Nothing to leave.",
-		)
+		return result, domain.RefuseNothingToLeave(threadID)
 	}
 	if len(remaining) == 0 {
 		return result, domain.Conflict(

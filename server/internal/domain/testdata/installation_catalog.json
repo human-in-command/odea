@@ -1,0 +1,48 @@
+[
+  {
+    "Declares": false,
+    "Available": [],
+    "IDs": null
+  },
+  {
+    "Declares": false,
+    "Available": [],
+    "IDs": null
+  },
+  {
+    "Declares": true,
+    "Available": [],
+    "IDs": null
+  },
+  {
+    "Declares": true,
+    "Available": [],
+    "IDs": null
+  },
+  {
+    "Declares": false,
+    "Available": [],
+    "IDs": null
+  },
+  {
+    "Declares": true,
+    "Available": [
+      "a",
+      "b"
+    ],
+    "IDs": [
+      "a",
+      "b"
+    ]
+  },
+  {
+    "Declares": false,
+    "Available": [],
+    "IDs": null
+  },
+  {
+    "Declares": false,
+    "Available": [],
+    "IDs": null
+  }
+]

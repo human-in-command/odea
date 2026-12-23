@@ -104,3 +104,51 @@ func TestCorrectAutoAnswerRefusedInAClosedThread(t *testing.T) {
 		t.Fatalf("got %v", err)
 	}
 }
+
+// correctionFactsStore is a card already answered: it has no open wait, so the
+// open facts are empty, and the settings are read for the signed-in person.
+type correctionFactsStore struct {
+	*autoAnswerStore
+	settingsFor int64
+}
+
+func (s *correctionFactsStore) LoadAutoAnswerFacts(context.Context, []int64) (map[int64]domain.AutoAnswerFacts, error) {
+	return map[int64]domain.AutoAnswerFacts{}, nil
+}
+
+func (s *correctionFactsStore) LoadAutoAnswerCorrectionFacts(_ context.Context, requestID int64, _ domain.AutoAnswerRecord) (apiv3.AutoAnswerCorrectionFacts, error) {
+	return apiv3.AutoAnswerCorrectionFacts{RequestID: requestID, Status: apiv3.AutoAnswerStatusSent}, nil
+}
+
+func (s *correctionFactsStore) LoadAutoAnswerSettings(_ context.Context, _, userID int64) (domain.AutoAnswerFacts, error) {
+	s.settingsFor = userID
+	projectID := int64(5)
+	project := domain.AutoAnswerSetting{Threshold: apiv3.AutoAnswerThresholdFrom80}
+	return domain.AutoAnswerFacts{
+		Global:    domain.AutoAnswerSetting{Threshold: apiv3.AutoAnswerThresholdFrom95},
+		ProjectID: &projectID,
+		Project:   &project,
+	}, nil
+}
+
+// A correction of an answer that already left still offers what governed it: the
+// settings come from the signed-in person and the card's project, not from the
+// card's open wait.
+func TestAutoAnswerCorrectionFactsOfASentAnswerKeepTheProject(t *testing.T) {
+	store := &correctionFactsStore{autoAnswerStore: &autoAnswerStore{status: apiv3.AutoAnswerStatusSent}}
+	svc := NewService(Stores{Questions: autoAnswerQuestions{state: "open"}, AutoAnswers: store},
+		ports.NewFakeClock(time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)), "test")
+	res, err := svc.AutoAnswerCorrectionFacts(context.Background(), domain.Actor{Kind: domain.ActorOperator, UserID: 7}, 9)
+	if err != nil {
+		t.Fatalf("facts: %v", err)
+	}
+	if store.settingsFor != 7 {
+		t.Fatalf("settings read for user %d, want the signed-in person 7", store.settingsFor)
+	}
+	if res.Threshold != apiv3.AutoAnswerThresholdFrom80 || res.ThresholdScope != apiv3.AutoAnswerScopeProject {
+		t.Fatalf("governing = (%q, %q), want the project's from_80", res.Threshold, res.ThresholdScope)
+	}
+	if res.ProjectID == nil || *res.ProjectID != 5 {
+		t.Fatalf("project = %v, want 5", res.ProjectID)
+	}
+}

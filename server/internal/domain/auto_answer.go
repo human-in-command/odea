@@ -82,14 +82,20 @@ type AutoAnswerThresholds struct {
 	Project *AutoAnswerSetting
 }
 
-func (t AutoAnswerThresholds) effective() AutoAnswerSetting {
+// governing returns the setting that decides a card, and the scope it comes from.
+func (t AutoAnswerThresholds) governing() (AutoAnswerSetting, apiv3.AutoAnswerScope) {
 	if t.Project != nil && t.Project.Threshold != "" {
-		return *t.Project
+		return *t.Project, apiv3.AutoAnswerScopeProject
 	}
 	if t.Global.Threshold == "" {
-		return AutoAnswerSetting{Threshold: apiv3.AutoAnswerThresholdNever, SetAt: t.Global.SetAt}
+		return AutoAnswerSetting{Threshold: apiv3.AutoAnswerThresholdNever, SetAt: t.Global.SetAt}, apiv3.AutoAnswerScopeGlobal
 	}
-	return t.Global
+	return t.Global, apiv3.AutoAnswerScopeGlobal
+}
+
+func (t AutoAnswerThresholds) effective() AutoAnswerSetting {
+	s, _ := t.governing()
+	return s
 }
 
 // AutoAnswerPlan is the answer of PlanAutoAnswer: the departure time, or the

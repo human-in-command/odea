@@ -9,7 +9,7 @@
  */
 
 import { $, $$, h, doSessionName, span, now } from '../core/core.js';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp, tn } from '../i18n/i18n-pure.js';
 import {
   ageMinute, cardHead, smallLine, forYouParts, disconnectionsTitle,
   unapprovedRepositoriesTitle, unapprovedRepositoriesHero,
@@ -290,13 +290,14 @@ export function excerptAuthor(e) {
  * The title of "For You": decisions first; without a decision, decks to decide, sessions to
  * compact; else "Nothing is waiting for you".
  */
-export function forYouTitle(nq, nc, not, notAvailable = 0, np = 0, deco = [], npa = 0, npi = 0, ngp = 0, nur = 0) {
+export function forYouTitle(nq, nc, not, notAvailable = 0, np = 0, deco = [], npa = 0, npi = 0, ngp = 0, nur = 0, nlc = 0) {
   if (npi) return npi === 1 ? t('pt.pending_invite_one') : t('pt.pending_invite_many', { n: npi });
   if (ngp) return ngp === 1 ? t('pt.gw_prop_one') : t('pt.gw_prop_many', { n: ngp });
   if (nur) return unapprovedRepositoriesTitle(nur);
   if (nq) return nq === 1 ? t('pt.one_decision') : t('pt.n_decisions', { n: nq });
   if (deco.length) return disconnectionsTitle(deco);
   if (np) return np === 1 ? t('pt.one_perm') : t('pt.n_perms', { n: np });
+  if (nlc) return tn('consent.n_waiting', nlc);
   if (notAvailable) return t('pt.n_decks', { n: notAvailable });
   if (npa) return t('pt.n_project_alerts', { n: npa });
   if (nc) return t('pt.n_compact', { n: nc });
@@ -322,13 +323,14 @@ function forYouContext() {
  * The sentence of the header line: who is waiting when a decision is there; with nothing to
  * decide, what the page is for; the things to type yourself already have their title.
  */
-export function heroSentence(nq, nc, not, notAvailable = 0, np = 0, deco = [], npa = 0, npi = 0, ngp = 0, nur = 0) {
+export function heroSentence(nq, nc, not, notAvailable = 0, np = 0, deco = [], npa = 0, npi = 0, ngp = 0, nur = 0, nlc = 0) {
   if (npi) return t('pt.hero_pending_invite');
   if (ngp) return t('pt.hero_gw_prop');
   if (nur) return unapprovedRepositoriesHero();
   if (nq) return forYouContext();
   if (deco.length) return t('pt.hero_deco');
   if (np) return t('pt.hero_perm');
+  if (nlc) return t('pt.hero_consent');
   if (notAvailable) return t('pt.hero_deck');
   if (npa) return t('pt.hero_project_alert');
   if (!nc && !not) return accessAlerts() ? t('pt.hero_alert') : t('pt.hero_empty');

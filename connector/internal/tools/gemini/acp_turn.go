@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"odea/connector/internal/contract"
+	"odea/connector/internal/mcpconf"
 )
 
 // noteACPContext: updates the context fill live on each `usage_update`
@@ -313,10 +314,8 @@ func (l *agentDelivery) acpStartFailed(c *conversation, err error) int {
 		return turnAbandon
 	}
 	a.journal("conversation %s: acp resume failed (%v)", l.key, contract.JournalCause(err.Error()))
-	if a.GaveUpOnDeterministic(l.key, false, err) {
-		return turnAbandon // certain MCP refusal, by type: the batch is dropped
-	}
-	if a.GaveUpOnModelGone(l.key, false, err.Error()) {
+	// An MCP refusal names servers and files: its words say nothing of the model.
+	if !mcpconf.IsGlobalRefusal(err) && a.GaveUpOnModelGone(l.key, false, err.Error()) {
 		return turnAbandon // model gone: the batch is dropped, not requeued
 	}
 	a.TurnFailed(l.key, false, err.Error())

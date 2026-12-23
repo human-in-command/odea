@@ -99,6 +99,10 @@ func (*Agent) Name() string      { return Tool }
 func (*Agent) ShortName() string { return Tool }
 func (*Agent) Label() string     { return Label }
 
+// SupportsParallelAccounts: contract.ParallelAccounts — pi runs several
+// accounts at once on one installation.
+func (*Agent) SupportsParallelAccounts() bool { return true }
+
 // TestedRange declares the inclusive SemVer range of Pi versions tested with
 // this adapter (1.10.0 was exercised live end to end).
 func (*Agent) TestedRange() toolcompat.VersionRange {

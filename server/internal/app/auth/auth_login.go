@@ -94,7 +94,7 @@ func (s *Service) Login(ctx context.Context, in LoginInput) (LoginResult, error)
 	if err != nil {
 		return LoginResult{}, fmt.Errorf("generate ui session token: %w", err)
 	}
-	expiresAt := now.Add(uiSessionTTL)
+	expiresAt := now.Add(domain.BrowserSessionTTL)
 	shortCode := isLegacyShortCode(in.Code)
 	if err := s.createLoginUISession(ctx, user, rawCookie, shortCode, remoteIP, origin, in.UserAgent, now, expiresAt); err != nil {
 		return LoginResult{}, err
@@ -447,7 +447,7 @@ func (s *Service) IssueUISession(ctx context.Context, user domain.User, remoteIP
 		return LoginResult{}, fmt.Errorf("generate ui session token: %w", err)
 	}
 	now := s.clock.Now().UTC()
-	expiresAt := now.Add(uiSessionTTL)
+	expiresAt := now.Add(domain.BrowserSessionTTL)
 	if method != "passkey" {
 		method = "code"
 	}

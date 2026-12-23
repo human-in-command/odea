@@ -413,7 +413,7 @@ func (s *Service) detachDeckInTx(ctx context.Context, actor domain.Actor, target
 	deckID, err := s.resolveDeckIDForThread(ctx, targetThreadID, rawDocID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
-			return DetachDeckResult{}, domain.NotFound(apiv3.CodeNotFound, "Document is not attached to this thread.", "Verify the thread and document IDs.")
+			return DetachDeckResult{}, s.refuseNotAttached(ctx, actor, targetPol)
 		}
 		return DetachDeckResult{}, err
 	}
@@ -435,7 +435,7 @@ func (s *Service) detachDeckInTx(ctx context.Context, actor domain.Actor, target
 	link, err := s.stores.DeckThreadLinks.GetDeckThreadLink(ctx, deckID, targetThreadID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
-			return DetachDeckResult{}, domain.NotFound(apiv3.CodeNotFound, "Document is not attached to this thread.", "Verify the thread and document IDs.")
+			return DetachDeckResult{}, s.refuseNotAttached(ctx, actor, targetPol)
 		}
 		return DetachDeckResult{}, err
 	}
@@ -474,4 +474,20 @@ func (s *Service) detachDeckInTx(ctx context.Context, actor domain.Actor, target
 		TargetThreadID: targetThreadID,
 		MessageID:      msgID,
 	}, nil
+}
+
+// refuseNotAttached answers a detach of a document the target thread does not
+// carry, once what the actor reaches of that thread is known.
+func (s *Service) refuseNotAttached(ctx context.Context, actor domain.Actor, target domain.ThreadDeckPolicy) error {
+	inScope, err := s.actorInThreadPolicyScope(ctx, actor, target)
+	if err != nil {
+		return err
+	}
+	inTarget := false
+	if actor.Kind == domain.ActorSession && actor.AgentID > 0 {
+		if inTarget, err = s.stores.Threads.IsThreadParticipant(ctx, target.ID, actor.AgentID); err != nil {
+			return err
+		}
+	}
+	return domain.RefuseNotAttached(actor, target, inScope, inTarget)
 }

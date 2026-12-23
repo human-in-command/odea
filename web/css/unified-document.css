@@ -174,7 +174,6 @@
 
 /* -- Read-only thread banner, stable footer bar, disabled comment bubbles & modal notice */
 .doc-archive.doc-thread-ro { border-color: rgba(var(--warn-rgb), .42); background: rgba(var(--warn-rgb), .08); }
-.trv-review-bar.is-readonly { justify-content: space-between; gap: 10px 14px; }
 .trv-review-ro-reason { font-size: 13px; font-weight: 500; color: var(--muted); }
 .trv-review-reopen,
 .trv-review-latest,

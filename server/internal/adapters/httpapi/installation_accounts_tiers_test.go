@@ -216,8 +216,9 @@ func TestInstallationAccountsTiersAndParallelGuardrailPG17(t *testing.T) {
 	refResp, refBody := rtJSON(t, srv, http.MethodPut, "/api/v3/connector/installations", map[string]any{
 		"installations": []map[string]any{
 			{
-				"tool":    "claude-code",
-				"version": "2.1.0",
+				"tool":              "claude-code",
+				"version":           "2.1.0",
+				"parallel_accounts": false,
 				"accounts": []map[string]any{
 					{
 						"provider":      "anthropic",
@@ -271,6 +272,42 @@ func TestInstallationAccountsTiersAndParallelGuardrailPG17(t *testing.T) {
 	}
 	if !strings.Contains(string(ptRefBody), "Claude Primary") {
 		t.Fatalf("409 response must name Claude Primary, got %s", string(ptRefBody))
+	}
+
+	// The same two claude-code accounts from a connector that does not send the
+	// parallel-accounts fact yet are accepted and kept: only a declared "no" refuses
+	// at declaration. The 409 above stays for a declared "no".
+	unknownResp, unknownBody := rtJSON(t, srv, http.MethodPut, "/api/v3/connector/installations", map[string]any{
+		"installations": []map[string]any{
+			{
+				"tool":    "claude-code",
+				"version": "2.1.0",
+				"accounts": []map[string]any{
+					{
+						"provider":      "anthropic",
+						"account_key":   "anthropic:primary",
+						"account_label": "Claude Primary",
+					},
+					{
+						"provider":      "anthropic",
+						"account_key":   "anthropic:secondary",
+						"account_label": "Claude Secondary",
+					},
+				},
+			},
+		},
+	}, machHeaders)
+	if unknownResp.StatusCode != http.StatusOK {
+		t.Fatalf("2 accounts on claude-code without the fact must be accepted, got %d body=%s", unknownResp.StatusCode, string(unknownBody))
+	}
+	var claudeCount int
+	if err := pool.QueryRow(ctx, `
+		SELECT COUNT(*)
+		FROM installation_accounts ia
+		JOIN installations i ON i.id = ia.installation_id
+		WHERE i.tool = 'claude-code'
+	`).Scan(&claudeCount); err != nil || claudeCount != 2 {
+		t.Fatalf("claude-code installation_accounts count=%d err=%v, want 2 kept", claudeCount, err)
 	}
 
 	// GET /api/v3/ui/tool-accounts exposes billing_tier, preferred_tool, auto_pick.

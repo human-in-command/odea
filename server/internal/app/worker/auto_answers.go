@@ -68,22 +68,21 @@ func (s *Service) RunAutoAnswerTick(ctx context.Context) (int, error) {
 	return len(sent), errors.Join(failures...)
 }
 
-// announceAutoAnswers publishes each answer and wakes the asking session. An
-// automatic answer is not the person speaking: it wakes only the session it
-// answers, never every session of the thread.
+// announceAutoAnswers publishes each answer and wakes the line of the asking
+// session: the session and the successors it relayed to, asleep or not. An
+// automatic answer is not the person speaking: it never wakes the other
+// sessions of the thread.
 func (s *Service) announceAutoAnswers(ctx context.Context, sent []domain.AutoAnswerSent) {
 	for _, a := range sent {
 		s.publishThreadEvents(ctx, []pendingThreadEvent{{
 			ThreadID: a.ThreadID,
 			Event:    domain.LiveMessagePosted{ThreadID: a.ThreadID, MessageID: a.ReplyMessageID},
 		}}, s.clock.Now().UTC())
-		if s.warmHibernate == nil {
+		if s.warmHibernate == nil || a.AuthorSessionID == nil {
 			continue
 		}
-		requestID := a.RequestID
-		msg := domain.Message{ID: a.ReplyMessageID, ThreadID: a.ThreadID, Content: a.Content, ReplyTo: &requestID}
-		if _, _, err := s.warmHibernate.WakeHibernatedHandoffsForMessage(ctx, a.ThreadID, nil, msg, a.AuthorSessionID, false); err != nil {
-			s.logger.Warn("wake hibernated handoffs on automatic answer failed",
+		if _, err := s.warmHibernate.WakeHibernatedLineOfSession(ctx, a.ThreadID, *a.AuthorSessionID); err != nil {
+			s.logger.Warn("wake hibernated line on automatic answer failed",
 				slog.Int64("thread_id", a.ThreadID),
 				slog.String("error", err.Error()),
 			)

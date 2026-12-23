@@ -86,19 +86,13 @@ func InstallationDeclaresCatalog(inst Installation) bool {
 			return true
 		}
 	}
-	if len(inst.Capabilities) == 0 {
-		return false
+	// Raw, as `"models": null` declares a catalog and an absent key does not.
+	var doc struct {
+		Models json.RawMessage `json:"models"`
 	}
-	var capDoc map[string]json.RawMessage
-	if json.Unmarshal(inst.Capabilities, &capDoc) != nil {
-		return false
-	}
-	raw, ok := capDoc["models"]
-	if !ok || len(raw) == 0 {
-		return false
-	}
+	apiv3.DecodeObject(inst.Capabilities, &doc)
 	var list []json.RawMessage
-	return json.Unmarshal(raw, &list) == nil
+	return len(doc.Models) > 0 && json.Unmarshal(doc.Models, &list) == nil
 }
 
 // installationAccountModelsComplete reports whether inst has bound accounts
@@ -119,7 +113,7 @@ func installationAccountModelsComplete(inst Installation) bool {
 	if !anyWithModels {
 		return false
 	}
-	return allWithModels && (len(inst.Accounts) > 1 || SupportsParallelAccounts(inst.Tool))
+	return allWithModels && ParallelAccountsOfInstallation(inst) == ParallelAccountsYes
 }
 
 // InstallationAvailableModels returns the concrete model identifiers declared

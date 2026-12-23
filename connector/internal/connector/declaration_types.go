@@ -61,6 +61,10 @@ type DeclarationInstallation struct {
 	TestedMinVersion *string            `json:"tested_min_version,omitempty"`
 	TestedMaxVersion *string            `json:"tested_max_version,omitempty"`
 	CompatStatus     apiv3.CompatStatus `json:"compat_status,omitempty"`
+
+	// ParallelAccounts: whether the tool runs several accounts at once on this
+	// machine. Always sent, so that an absent fact means an old connector.
+	ParallelAccounts *bool `json:"parallel_accounts,omitempty"`
 }
 
 // DeclarationBodyPayload is the typed body sent to PUT /api/v3/connector/installations.
@@ -76,6 +80,8 @@ type DeclarationBodyPayload struct {
 	// config.json, so Odea shows it next to its decisions. Absent when the key is
 	// absent (no audit from the file); `[]` when present and empty.
 	LocalAllowedGlobalMCPs *[]string `json:"local_allowed_global_mcps,omitempty"`
+	// Scopes: the systemd scopes no living session owns.
+	Scopes *apiv3.MachineScopes `json:"scopes,omitempty"`
 }
 
 // LaunchedData is the typed result data returned after launching a session.

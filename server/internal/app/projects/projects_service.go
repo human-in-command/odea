@@ -35,6 +35,7 @@ type Stores struct {
 	SpaceMutations    projectports.SpaceMutations
 	Views             projectports.Views
 	ViewLookups       projectports.ViewLookups
+	AutoAnswers       projectports.ProjectAutoAnswers
 }
 
 // Service implements all project directory, sheet, drift, service,

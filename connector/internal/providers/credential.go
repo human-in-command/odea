@@ -146,6 +146,9 @@ func openCodeSources(conf *config.AccountConfig, keyFile string, authPaths []str
 // openCodeKeyFile returns the key file OpenCode's configuration under home
 // names, as extract finds it in opencode.json or opencode.jsonc ("": none).
 func openCodeKeyFile(home string, extract func(string) string) string {
+	if home == "" {
+		return ""
+	}
 	for _, name := range []string{"opencode.json", "opencode.jsonc"} {
 		b, err := os.ReadFile(filepath.Join(home, ".config", "opencode", name))
 		if err != nil {

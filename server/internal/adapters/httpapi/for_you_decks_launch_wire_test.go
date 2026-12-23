@@ -15,10 +15,20 @@ import (
 // the typed launch offers, write the same JSON as the decoded maps they
 // replaced. The former values are produced the way the former helpers did.
 
+// formerRawMap is the round trip the former helper did: a value as an object of
+// raw messages.
+func formerRawMap(v any) map[string]json.RawMessage {
+	var out map[string]json.RawMessage
+	if b, err := json.Marshal(v); err == nil {
+		_ = json.Unmarshal(b, &out)
+	}
+	return out
+}
+
 func formerDeckInboxItemsToMaps(items []uihttp.DeckInboxItemJSON) []map[string]any {
 	out := make([]map[string]any, 0, len(items))
 	for _, item := range items {
-		m := rawMapToDecoded(httpx.AnyToRawMap(item))
+		m := rawMapToDecoded(formerRawMap(item))
 		if m != nil {
 			m["id"] = item.ID
 			m["thread_id"] = item.ThreadID
@@ -62,8 +72,12 @@ func TestLaunchOfferCapabilitiesAndModelsWire(t *testing.T) {
 		"extra":  json.RawMessage(`{"z":[1e3,2],"a":"<b>"}`),
 		"nul":    json.RawMessage(`null`),
 	}
-	formerModels := []any{"m1", "m2", rawMapToDecoded(httpx.AnyToRawMap(map[string]any{"id": "m3", "z": 1.5, "a": "<x>&", "n": nil}))}
-	assertSameWire(t, "models", formerModels, uihttp.ExtractLaunchOfferModels(caps))
+	stored, err := json.Marshal(caps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	formerModels := []any{"m1", "m2", rawMapToDecoded(formerRawMap(map[string]any{"id": "m3", "z": 1.5, "a": "<x>&", "n": nil}))}
+	assertSameWire(t, "models", formerModels, uihttp.ExtractLaunchOfferModels(domain.ReadCapabilities(stored).Models))
 	assertSameWire(t, "capabilities", rawMapToDecoded(caps), httpx.CanonicalRawMap(caps))
 	assertSameWire(t, "nil capabilities", rawMapToDecoded(nil), httpx.CanonicalRawMap(nil))
 	assertSameWire(t, "no models", []any{}, uihttp.ExtractLaunchOfferModels(nil))

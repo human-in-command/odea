@@ -11,6 +11,7 @@ import (
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	uiports "odea/server/internal/ports/ui"
+	"odea/shared/apiv3"
 )
 
 // LaunchOfferJSON is one launchable tool installation offer returned to the UI.
@@ -86,10 +87,15 @@ func (h *Handler) queryLaunchOffers(ctx context.Context, userID int64) ([]Launch
 
 	toolDecisions, excludedRepos, confirmedRepos := buildLaunchInventoryFilters(snap.Choices)
 	idx := h.LoadProjectIndex(ctx, userID)
+	awaitingConsent := make(map[string]bool)
 
 	for _, entry := range snap.Offers {
 		inst := entry.Installation
 		if st := toolDecisions[inst.MachineID].StateOf(inst.Tool); st == "excluded" || st == "detected" {
+			continue
+		}
+		if domain.InstallationAwaitsConsent(inst) {
+			awaitingConsent[inst.MachineName] = true
 			continue
 		}
 		var caps map[string]json.RawMessage
@@ -97,8 +103,9 @@ func (h *Handler) queryLaunchOffers(ctx context.Context, userID int64) ([]Launch
 			_ = json.Unmarshal(inst.Capabilities, &caps)
 		}
 
-		models := ExtractLaunchOfferModels(caps)
-		repos := ExtractLaunchOfferRepos(caps, confirmedRepos[inst.MachineID], excludedRepos[inst.MachineID])
+		declared := domain.ReadCapabilities(inst.Capabilities)
+		models := ExtractLaunchOfferModels(declared.Models)
+		repos := ExtractLaunchOfferRepos(declared.Repositories, confirmedRepos[inst.MachineID], excludedRepos[inst.MachineID])
 		attachLaunchRepoSpaces(repos, idx, inst.MachineID)
 
 		offer := LaunchOfferJSON{
@@ -123,12 +130,12 @@ func (h *Handler) queryLaunchOffers(ctx context.Context, userID int64) ([]Launch
 		}
 		offers = append(offers, offer)
 	}
-	return offers, launchMachinesWithoutOffer(snap.Machines, offers, h.deps.Clock.Now().UTC()), snap.HasThread, nil
+	return offers, launchMachinesWithoutOffer(snap.Machines, offers, awaitingConsent, h.deps.Clock.Now().UTC()), snap.HasThread, nil
 }
 
 // launchMachinesWithoutOffer names each connected machine that offers no
 // launch and what it still lacks (#1039), in machine order.
-func launchMachinesWithoutOffer(machines []uiports.LaunchMachineRow, offers []LaunchOfferJSON, now time.Time) []launchMachineBlockerJSON {
+func launchMachinesWithoutOffer(machines []uiports.LaunchMachineRow, offers []LaunchOfferJSON, awaitingConsent map[string]bool, now time.Time) []launchMachineBlockerJSON {
 	withOffer := make(map[string]bool, len(offers))
 	for _, o := range offers {
 		withOffer[o.Machine] = true
@@ -139,7 +146,7 @@ func launchMachinesWithoutOffer(machines []uiports.LaunchMachineRow, offers []La
 			continue
 		}
 		alive := domain.IsMachineOnline(domain.MachineLiveness{ConnectorSeenAt: m.LastActivityAt}, now, domain.MachineConnectorWindow, domain.MachineSessionWindow)
-		if reason := domain.LaunchMachineBlocker(alive, m.Installations, withOffer[m.Name]); reason != "" {
+		if reason := domain.LaunchMachineBlocker(alive, m.Installations, awaitingConsent[m.Name], withOffer[m.Name]); reason != "" {
 			out = append(out, launchMachineBlockerJSON{Machine: m.Name, ReasonCode: reason})
 		}
 	}
@@ -213,13 +220,9 @@ func (m launchModelJSON) MarshalJSON() ([]byte, error) {
 }
 
 // ExtractLaunchOfferModels reads declared models from installation capabilities.
-func ExtractLaunchOfferModels(caps map[string]json.RawMessage) []launchModelJSON {
+func ExtractLaunchOfferModels(declared []json.RawMessage) []launchModelJSON {
 	out := make([]launchModelJSON, 0)
-	if caps == nil {
-		return out
-	}
-	raw, _ := httpx.RawMessageList(caps, "models")
-	for _, item := range raw {
+	for _, item := range declared {
 		var s string
 		if json.Unmarshal(item, &s) == nil {
 			if t := strings.TrimSpace(s); t != "" {
@@ -227,19 +230,16 @@ func ExtractLaunchOfferModels(caps map[string]json.RawMessage) []launchModelJSON
 			}
 			continue
 		}
-		m := httpx.AnyToRawMap(item)
-		if m == nil {
-			continue
-		}
-		if httpx.StringFromRawMap(m, "id") != "" {
-			out = append(out, launchModelJSON{object: httpx.CanonicalRawMap(m)})
+		var model apiv3.StoredModel
+		if fields, ok := apiv3.DecodeObject(item, &model); ok && strings.TrimSpace(model.ID) != "" {
+			out = append(out, launchModelJSON{object: httpx.CanonicalRawMap(fields)})
 		}
 	}
 	return out
 }
 
 // ExtractLaunchOfferRepos reads declared and confirmed repositories from capabilities.
-func ExtractLaunchOfferRepos(caps map[string]json.RawMessage, confirmed []string, excluded map[string]bool) []launchRepoJSON {
+func ExtractLaunchOfferRepos(declared []json.RawMessage, confirmed []string, excluded map[string]bool) []launchRepoJSON {
 	seen := make(map[string]bool)
 	out := make([]launchRepoJSON, 0)
 	addRepo := func(name, path string) {
@@ -264,22 +264,13 @@ func ExtractLaunchOfferRepos(caps map[string]json.RawMessage, confirmed []string
 		}
 		out = append(out, launchRepoJSON{Name: name, Path: path})
 	}
-	if caps != nil {
-		raw, _ := httpx.RawMessageList(caps, "repositories")
-		for _, item := range raw {
-			var s string
-			if json.Unmarshal(item, &s) == nil {
-				addRepo(httpx.RepoBaseName(s), s)
-				continue
-			}
-			m := httpx.AnyToRawMap(item)
-			if m == nil {
-				continue
-			}
-			rPath := httpx.StringFromRawMap(m, "path")
-			rName := httpx.StringFromRawMap(m, "name")
-			addRepo(rName, rPath)
+	for _, item := range declared {
+		repo, text := apiv3.DecodeStoredRepository(item)
+		if text != "" {
+			addRepo(httpx.RepoBaseName(text), text)
+			continue
 		}
+		addRepo(repo.Name, repo.Path)
 	}
 	for _, p := range confirmed {
 		addRepo(httpx.RepoBaseName(p), p)

@@ -5,7 +5,7 @@
 # 2. Generates a persistent Ed25519 host-signing key (/data/ed25519.pem) if absent.
 # 3. Signs & publishes prebuilt Go host binaries into /data/poste/ on first boot and whenever
 #    the image's ODEA_VERSION is strictly newer than the published manifest (with downgrade guard).
-# 4. Execs /usr/local/bin/odea-server.
+# 4. Execs /usr/local/bin/odea-server with the arguments given to the container.
 set -eu
 
 DATA="${ODEA_DATA:-/data}"
@@ -79,4 +79,4 @@ if should_publish; then
 fi
 
 export ODEA_BINARIES_DIR="$POSTE_DIR"
-exec /usr/local/bin/odea-server
+exec /usr/local/bin/odea-server "$@"

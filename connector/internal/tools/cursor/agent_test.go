@@ -329,6 +329,8 @@ func TestUnknownModelOnStderrGivesUpAtOnce(t *testing.T) {
 	a.Trust = func(string) bool { return true }
 	a.Checked = func(string) bool { return true }
 	a.Journal = func(s string) { t.Log(s) }
+	// The end of a turn leaves jobs that journal: they end before the test does.
+	t.Cleanup(a.Jobs.Wait)
 	a.LaunchFile = nil // the test replaces Start with a fake turn
 	a.Start = func(_ []string, _ string, _ []string) (currentTurn, error) {
 		return newFakeTurn("", errors.New("exit status 1"), stderrLine+"\n"), nil

@@ -183,6 +183,7 @@ func (s *Service) prepareRequestedHandoff(ctx context.Context, actor domain.Acto
 		}
 	} else {
 		var prepErr error
+		in.ActorKind = actor.Kind
 		prep, prepErr = s.prepareHandoffLaunch(ctx, sess, in)
 		prep.LaunchChoice = domain.HandoffLaunchChoice(handoffNamesExplicitChoice(in))
 		if prepErr != nil {

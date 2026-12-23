@@ -188,17 +188,21 @@ type UIForYouLastVisibleRow struct {
 
 // UIForYouExcerptRow holds a recent non-system message excerpt of a thread.
 type UIForYouExcerptRow struct {
-	ThreadID    int64
-	AgentID     int64
-	OwnerUserID int64
-	Author      string
-	AgentName   string
-	AgentType   string
-	Repo        string
-	Excerpt     string
-	SessionCode *string
-	SessionRole *string
-	CreatedAt   time.Time
+	ThreadID int64
+	// MessageID is the message of the excerpt; AutoRequestID is the card of an
+	// automatic answer that left (0 for any other message).
+	MessageID     int64
+	AutoRequestID int64
+	AgentID       int64
+	OwnerUserID   int64
+	Author        string
+	AgentName     string
+	AgentType     string
+	Repo          string
+	Excerpt       string
+	SessionCode   *string
+	SessionRole   *string
+	CreatedAt     time.Time
 }
 
 // UIForYouOpenThreadRow holds an open thread row visible to the operator.
