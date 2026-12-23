@@ -245,6 +245,7 @@ const MODULES = [
   'messages/messages-card.js',
   'messages/messages-events.js',
   'messages/messages-markdown.js',
+  'messages/messages-scale.js',
   'messages/messages-stream.js',
   'messages/messages.js',
   'messages/mounting-pure.js',

@@ -21,6 +21,7 @@ const SENTENCES = { unprompted_actions: 'consent.unprompted_actions' };
  * @returns {{ sentence: string, status: string, failed: boolean, canGive: boolean }}
  */
 export function launchConsentView({ kind, request, machine, tool, mine }) {
+  // Object.hasOwn does not narrow kind to the SENTENCES keys; the index type is asserted here.
   const key = Object.hasOwn(SENTENCES, kind) ? SENTENCES[/** @type {keyof typeof SENTENCES} */ (kind)] : null;
   if (!mine) return { sentence: tp('consent.owner_only', { outil: tool }), status: '', failed: false, canGive: false };
   if (!key) return { sentence: tp('consent.unknown', { outil: tool }), status: '', failed: false, canGive: false };

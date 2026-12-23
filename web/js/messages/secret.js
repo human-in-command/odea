@@ -202,6 +202,7 @@ function openSecretRevealModal({ label, value, onClose }) {
   /** @type {ReturnType<typeof setTimeout> | undefined} */
   let copyTimer;
   let closed = false;
+  // activeElement is typed Element; it is kept as the return-focus target, which needs an HTMLElement.
   const beforeFocus = /** @type {HTMLElement|null} */ (document.activeElement);
 
   const titleEl = h('h2', { id: 'secret-modal-title', class: 'secret-modal-title' },
