@@ -103,3 +103,40 @@ func (r *UIRepo) ListThreadSpans(ctx context.Context, userID int64, since, until
 	}
 	return out, nil
 }
+
+// ListContextPoints returns, for each of userID's own sessions and each step of the grid
+// starting at from, the last prompt size measured before until. A step without a measure
+// has no row: an unknown size is never zero.
+func (r *UIRepo) ListContextPoints(ctx context.Context, userID int64, from, until time.Time, step time.Duration) ([]uiports.UIContextPointRow, error) {
+	rows, err := r.q(ctx).Query(ctx, `
+		SELECT s.id, s.code,
+		       FLOOR(EXTRACT(EPOCH FROM am.minute - $2::timestamptz) / $4::float8)::int AS slot,
+		       (ARRAY_AGG(am.prompt_tokens_per_call ORDER BY am.minute DESC))[1]
+		FROM activity_minutes am
+		JOIN sessions s ON s.id = am.session_id
+		JOIN agents a ON a.id = s.agent_id
+		JOIN machines m ON m.id = a.machine_id
+		WHERE m.owner_user_id = $1
+		  AND am.minute >= $2 AND am.minute < $3
+		  AND am.prompt_tokens_per_call > 0
+		GROUP BY s.id, s.code, slot
+		ORDER BY s.id, slot
+	`, userID, from, until, step.Seconds())
+	if err != nil {
+		return nil, fmt.Errorf("list context points: %w", err)
+	}
+	defer rows.Close()
+
+	var out []uiports.UIContextPointRow
+	for rows.Next() {
+		var p uiports.UIContextPointRow
+		if err := rows.Scan(&p.SessionID, &p.SessionCode, &p.Slot, &p.Tokens); err != nil {
+			return nil, fmt.Errorf("scan context point: %w", err)
+		}
+		out = append(out, p)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate context points: %w", err)
+	}
+	return out, nil
+}

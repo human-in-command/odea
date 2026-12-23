@@ -41,3 +41,23 @@ func TestMessageHistoryKeepsOnlyTheViewerCodes(t *testing.T) {
 		t.Fatalf("threads = %+v", out.Threads)
 	}
 }
+
+func TestHistoryContextGroupsTheMeasuredSteps(t *testing.T) {
+	t.Parallel()
+	from := time.Date(2026, 12, 23, 20, 0, 0, 0, time.UTC)
+	got := historyContextOf(from, []uiports.UIContextPointRow{
+		{SessionCode: "aaaa", Slot: 0, Tokens: 10},
+		{SessionCode: "aaaa", Slot: 3, Tokens: 4},
+		{SessionCode: "bbbb", Slot: 1, Tokens: 7},
+	})
+	want := []historySessionContext{
+		{SessionCode: "aaaa", Slots: []int{0, 3}, Tokens: []int64{10, 4}},
+		{SessionCode: "bbbb", Slots: []int{1}, Tokens: []int64{7}},
+	}
+	if got.StepS != 300 || got.Since != "2026-12-23T20:00:00Z" || !reflect.DeepEqual(got.Sessions, want) {
+		t.Fatalf("context = %+v, want the measured steps only, per session", got)
+	}
+	if empty := historyContextOf(from, nil); empty.Sessions == nil {
+		t.Fatal("sessions is null without a measure")
+	}
+}

@@ -23,6 +23,11 @@ func (s *Service) ListThreadSpans(ctx context.Context, userID int64, since, unti
 	return s.stores.OverviewThreads.ListThreadSpans(ctx, userID, since, until, limit)
 }
 
+// ListContextPoints returns the context measured by userID's own sessions from from to until.
+func (s *Service) ListContextPoints(ctx context.Context, userID int64, from, until time.Time, step time.Duration) ([]uiports.UIContextPointRow, error) {
+	return s.stores.OverviewThreads.ListContextPoints(ctx, userID, from, until, step)
+}
+
 // LoadOverviewThreadMeta returns the totals, participants, human members, next
 // wakeups and guest counts of threadIDs in one read.
 func (s *Service) LoadOverviewThreadMeta(ctx context.Context, threadIDs []int64) (uiports.UIOverviewThreadMeta, error) {
