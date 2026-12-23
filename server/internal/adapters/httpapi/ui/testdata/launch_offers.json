@@ -1,0 +1,199 @@
+[
+  {
+    "installation_id": 1,
+    "machine": "m",
+    "tool": "claude-code",
+    "version": "",
+    "capabilities": {
+      "models": [
+        " m1 ",
+        {
+          "a": "\u003cy\u003e",
+          "default": true,
+          "id": "m2",
+          "z": 1000,
+          "zdr": false
+        },
+        {
+          "id": "m3"
+        }
+      ],
+      "n": 1.5,
+      "note": {
+        "a": "\u003cx\u003e\u0026",
+        "z": 1
+      },
+      "repositories": [
+        {
+          "name": " app ",
+          "path": " /srv/app "
+        },
+        "/srv/text",
+        "",
+        null,
+        {
+          "name": "only-name"
+        },
+        {
+          "name": 3,
+          "path": "/srv/odd"
+        },
+        7
+      ],
+      "subscription": " s1 "
+    },
+    "models": [
+      "m1",
+      {
+        "a": "\u003cy\u003e",
+        "default": true,
+        "id": "m2",
+        "z": 1000,
+        "zdr": false
+      },
+      {
+        "id": "m3"
+      }
+    ],
+    "repositories": [
+      {
+        "name": "app",
+        "path": "/srv/app",
+        "spaces": [],
+        "all_spaces": false
+      },
+      {
+        "name": "text",
+        "path": "/srv/text",
+        "spaces": [],
+        "all_spaces": false
+      },
+      {
+        "name": "only-name",
+        "path": "only-name",
+        "spaces": [],
+        "all_spaces": false
+      },
+      {
+        "name": "odd",
+        "path": "/srv/odd",
+        "spaces": [],
+        "all_spaces": false
+      }
+    ],
+    "repository_details": [
+      {
+        "name": "app",
+        "path": "/srv/app",
+        "spaces": [],
+        "all_spaces": false
+      },
+      {
+        "name": "text",
+        "path": "/srv/text",
+        "spaces": [],
+        "all_spaces": false
+      },
+      {
+        "name": "only-name",
+        "path": "only-name",
+        "spaces": [],
+        "all_spaces": false
+      },
+      {
+        "name": "odd",
+        "path": "/srv/odd",
+        "spaces": [],
+        "all_spaces": false
+      }
+    ]
+  },
+  {
+    "installation_id": 2,
+    "machine": "m",
+    "tool": "claude-code",
+    "version": "",
+    "capabilities": {
+      "models": [
+        {
+          "id": "m3"
+        },
+        {
+          "a": "\u003cy\u003e",
+          "id": "m2",
+          "z": 1000,
+          "zdr": false
+        },
+        " m1 "
+      ],
+      "repositories": "none",
+      "subscription": "s1"
+    },
+    "models": [
+      {
+        "id": "m3"
+      },
+      {
+        "a": "\u003cy\u003e",
+        "id": "m2",
+        "z": 1000,
+        "zdr": false
+      },
+      "m1"
+    ],
+    "repositories": [],
+    "repository_details": []
+  },
+  {
+    "installation_id": 3,
+    "machine": "m",
+    "tool": "claude-code",
+    "version": "",
+    "capabilities": {
+      "models": null,
+      "repositories_detail": [
+        {
+          "path": "/srv/detail-not-offered"
+        }
+      ],
+      "subscription": 4
+    },
+    "models": [],
+    "repositories": [],
+    "repository_details": []
+  },
+  {
+    "installation_id": 4,
+    "machine": "m",
+    "tool": "claude-code",
+    "version": "",
+    "capabilities": {
+      "Models": [
+        "other case"
+      ]
+    },
+    "models": [],
+    "repositories": [],
+    "repository_details": []
+  },
+  {
+    "installation_id": 5,
+    "machine": "m",
+    "tool": "claude-code",
+    "version": "",
+    "capabilities": null,
+    "models": [],
+    "repositories": [],
+    "repository_details": []
+  },
+  {
+    "installation_id": 6,
+    "machine": "m",
+    "tool": "claude-code",
+    "version": "",
+    "capabilities": null,
+    "models": [],
+    "repositories": [],
+    "repository_details": []
+  }
+]

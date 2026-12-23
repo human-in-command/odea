@@ -14,6 +14,22 @@ type GatewayMessageRow struct {
 	Message   domain.GatewayMessage
 	Event     string
 	EventData map[string]any
+	// The stored references of the message; the service decides what the guest
+	// reads of them.
+	AuthorAgentID  int64
+	ViewingDoc     *int64
+	AttachmentName string
+	// ReplyTarget is the message replied to, nil when there is none or it is
+	// deleted, archived, or older than what the guest was given.
+	ReplyTarget *GatewayReplyTarget
+}
+
+// GatewayReplyTarget is what tells whether a guest reads a replied-to message.
+type GatewayReplyTarget struct {
+	ID        int64
+	Kind      string
+	Event     string
+	EventData map[string]any
 }
 
 // GatewayProposalRepository manages agent-requested gateway proposals.

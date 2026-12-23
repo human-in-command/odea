@@ -34,6 +34,7 @@ type Stores struct {
 	RepoColors            uiports.UIRepoColorsRepository
 	JoinRequestsWrite     uiports.UIJoinRequestsWriteRepository
 	Launch                uiports.UILaunchRepository
+	LaunchConsent         uiports.LaunchConsentRepository
 	Erase                 uiports.UIEraseRepository
 	Invitations           uiports.UIInvitationsRepository
 	OrgAdmin              uiports.UIOrgAdminRepository

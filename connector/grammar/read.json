@@ -542,6 +542,88 @@
       ],
       "text_name": "text",
       "example": "odea usage --window 24h --billing-tier paid --metric calls --group-by account --handoffs\nodea usage --window 24h --slice 07:20..09:20 --json\nodea usage --usage-session 7159 --minutes --from 08:50 --to 09:30"
+    },
+    {
+      "name": "search",
+      "family": "Read",
+      "summary": "search the messages, threads, documents and decisions you may read: one line per result, and the cursor of the next page",
+      "who": "a session or the interface; a machine without its session is refused, and only what the caller may read is searched",
+      "args": [
+        {
+          "name": "words",
+          "type": "string",
+          "help": "the words to find, all of them required (a path or a phrase of several words counts as one term); none only with --in decisions",
+          "optional": true,
+          "multiple": true
+        }
+      ],
+      "opts": [
+        {
+          "name": "in",
+          "flags": [
+            "--in"
+          ],
+          "type": "choice",
+          "choices": [
+            "threads",
+            "messages",
+            "documents",
+            "decisions"
+          ],
+          "value": "threads|messages|documents|decisions",
+          "help": "only this kind of object (default: all of them)"
+        },
+        {
+          "name": "thread",
+          "flags": [
+            "--thread"
+          ],
+          "type": "int",
+          "value": "n",
+          "help": "only in this thread"
+        },
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "type": "string",
+          "value": "name",
+          "help": "only in the threads of this project"
+        },
+        {
+          "name": "before",
+          "flags": [
+            "--before"
+          ],
+          "type": "string",
+          "value": "cursor",
+          "help": "the next page: the cursor the previous page printed"
+        },
+        {
+          "name": "count",
+          "flags": [
+            "-n"
+          ],
+          "type": "int",
+          "value": "count",
+          "help": "how many results at most"
+        }
+      ],
+      "example": "odea search migration --in messages\nodea search \"release notes\" --thread 12 -n 5\nodea search --in decisions --thread 12"
+    },
+    {
+      "name": "recall",
+      "family": "Read",
+      "summary": "the recall of a thread as served: its decisions, pinned documents and last messages, in a bounded text",
+      "args": [
+        {
+          "name": "thread",
+          "type": "int",
+          "help": "thread number"
+        }
+      ],
+      "example": "odea recall 12"
     }
   ]
 }

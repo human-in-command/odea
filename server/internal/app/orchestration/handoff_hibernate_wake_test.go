@@ -3,7 +3,9 @@ package orchestration
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"maps"
+	"slices"
 	"testing"
 	"time"
 
@@ -21,6 +23,8 @@ type hibernateWakeTestRepo struct {
 	overrides    []domain.UserLevelOverride
 	levelChoices []domain.LevelModelChoice
 	stageLines   []recordedStageLine
+	// successors maps a session to the successor it relayed to.
+	successors map[int64]int64
 }
 
 func (r *hibernateWakeTestRepo) ListUserLevelOverrides(context.Context, int64) ([]domain.UserLevelOverride, error) {
@@ -51,6 +55,29 @@ func (r *hibernateWakeTestRepo) ListHibernatedHandoffIDsForThread(_ context.Cont
 		}
 		ids = append(ids, h.ID)
 	}
+	return ids, nil
+}
+
+// ListHibernatedHandoffIDsForSessionLine follows successors from the session,
+// transitively, and returns the hibernated handoffs of that line (sorted).
+func (r *hibernateWakeTestRepo) ListHibernatedHandoffIDsForSessionLine(_ context.Context, _ int64, sessionID int64) ([]int64, error) {
+	line := map[int64]bool{sessionID: true}
+	for grew := true; grew; {
+		grew = false
+		for from, to := range r.successors {
+			if line[from] && !line[to] {
+				line[to] = true
+				grew = true
+			}
+		}
+	}
+	var ids []int64
+	for _, h := range r.handoffs {
+		if h.State == domain.HandoffStateHibernated && line[h.SessionID] {
+			ids = append(ids, h.ID)
+		}
+	}
+	slices.Sort(ids)
 	return ids, nil
 }
 
@@ -106,15 +133,16 @@ func (m rollbackTxManager) WithinTxOptions(ctx context.Context, _ ports.TxOption
 }
 
 type wakeTestHarness struct {
-	ctx     context.Context
-	now     time.Time
-	repo    *hibernateWakeTestRepo
-	sess    domain.SessionDetail
-	svc     *Service
-	anthID  int64
-	googID  int64
-	anthPct float64
-	googPct float64
+	ctx      context.Context
+	now      time.Time
+	repo     *hibernateWakeTestRepo
+	sess     domain.SessionDetail
+	sessions *lot1aSessionRepo
+	svc      *Service
+	anthID   int64
+	googID   int64
+	anthPct  float64
+	googPct  float64
 }
 
 func newWakeTestHarness(t *testing.T, model, reasoning string) *wakeTestHarness {
@@ -165,15 +193,16 @@ func newWakeTestHarness(t *testing.T, model, reasoning string) *wakeTestHarness 
 	stores.WarmHibernate = repo
 	svc := NewService(rollbackTxManager{repo: repo}, stores, machines, sessions, nil, &recordingEventBus{}, &stubClock{now: now})
 	return &wakeTestHarness{
-		ctx:     context.Background(),
-		now:     now,
-		repo:    repo,
-		sess:    sess,
-		svc:     svc,
-		anthID:  anthID,
-		googID:  googID,
-		anthPct: anthPct,
-		googPct: googPct,
+		ctx:      context.Background(),
+		now:      now,
+		repo:     repo,
+		sess:     sess,
+		sessions: sessions,
+		svc:      svc,
+		anthID:   anthID,
+		googID:   googID,
+		anthPct:  anthPct,
+		googPct:  googPct,
 	}
 }
 
@@ -412,5 +441,39 @@ func TestWarmHibernateWake_OldStoredHandoff(t *testing.T) {
 	if spawnBare["tool"] != "gemini" || spawnBare["model"] != "gemini-4-hydrogen-medium" || spawnBare["level"] != "standard" {
 		t.Fatalf("old stored handoff (bare) spawned = (%v, %v, %v), want (gemini, gemini-4-hydrogen-medium, standard)",
 			spawnBare["tool"], spawnBare["model"], spawnBare["level"])
+	}
+}
+
+func TestWakeHibernatedLineOfSession_RelayedSuccessorOnly(t *testing.T) {
+	// Session 601 asked a card and relayed to 602, which went to sleep. Session 603
+	// is another hibernated session of the same thread, outside that line.
+	h := newWakeTestHarness(t, "claude-sonnet-5-5", "medium")
+	h.setQuotas(85.0, 10.0)
+	h.repo.successors = map[int64]int64{601: 602}
+	for _, id := range []int64{602, 603} {
+		sess := h.sess
+		sess.ID, sess.AgentID, sess.Code = id, id+10, "s"+fmt.Sprint(id)
+		h.sessions.sessions[id] = sess
+	}
+	raw, err := json.Marshal(map[string]any{"tool": "claude-code", "model": "claude-sonnet-5-5", "level": "advanced", "depth": 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.repo.handoffs[602] = domain.Handoff{ID: 902, SessionID: 602, AgentID: 612, State: domain.HandoffStateHibernated,
+		RequesterKind: domain.RequesterKindOperator, RequesterHandle: "owner@odea", Parameters: raw,
+		HandoffNote: "Resume cleanly.", Reason: "warm hibernate", TriggerKind: domain.HandoffTriggerHibernate}
+	h.repo.handoffs[603] = domain.Handoff{ID: 903, SessionID: 603, AgentID: 613, State: domain.HandoffStateHibernated,
+		RequesterKind: domain.RequesterKindOperator, RequesterHandle: "owner@odea", Parameters: raw,
+		HandoffNote: "Resume cleanly.", Reason: "warm hibernate", TriggerKind: domain.HandoffTriggerHibernate}
+
+	woken, err := h.svc.WakeHibernatedLineOfSession(h.ctx, 77, 601)
+	if err != nil || woken != 1 {
+		t.Fatalf("WakeHibernatedLineOfSession = (%d, %v), want (1, nil)", woken, err)
+	}
+	if got := h.lastSpawnParams(t)["predecessor_session_id"]; got != float64(602) {
+		t.Fatalf("spawned from predecessor %v, want the relayed successor 602", got)
+	}
+	if got := h.repo.handoffs[603].State; got != domain.HandoffStateHibernated {
+		t.Fatalf("session 603 outside the line = %q, want still hibernated", got)
 	}
 }

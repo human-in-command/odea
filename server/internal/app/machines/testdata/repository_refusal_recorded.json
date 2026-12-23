@@ -1,0 +1,89 @@
+[
+  {
+    "repositories": [
+      {
+        "name": "app",
+        "path": "/srv/app",
+        "requested_at": "2026-12-20T12:00:00Z"
+      }
+    ]
+  },
+  {
+    "repositories": [
+      {
+        "name": "app",
+        "path": "/srv/app",
+        "requested_at": "2026-12-20T12:00:00Z"
+      }
+    ]
+  },
+  {
+    "repositories": [
+      {
+        "name": "app",
+        "path": "/srv/app",
+        "requested_at": "2026-12-20T12:00:00Z"
+      }
+    ]
+  },
+  {
+    "keep": {
+      "z": 1
+    },
+    "repositories": [
+      {
+        "name": "app",
+        "path": "/srv/app",
+        "requested_at": "2026-12-20T12:00:00Z"
+      }
+    ]
+  },
+  {
+    "repositories": [
+      {
+        "name": "app",
+        "path": "/srv/app",
+        "requested_at": "2026-12-20T12:00:00Z"
+      }
+    ],
+    "repositories_detail": [
+      {
+        "path": "/srv/app"
+      }
+    ]
+  },
+  {
+    "repositories": [
+      "/srv/app",
+      null,
+      {
+        "path": 3
+      },
+      {
+        "extra": 1.5,
+        "name": "kept",
+        "path": "/srv/app/",
+        "requested_at": "2026-12-20T12:00:00Z"
+      },
+      {
+        "path": "/srv/app"
+      }
+    ]
+  },
+  {
+    "models": [
+      "m"
+    ],
+    "repositories": [
+      {
+        "name": "other",
+        "path": "/srv/other"
+      },
+      {
+        "name": "app",
+        "path": "/srv/app",
+        "requested_at": "2026-12-20T12:00:00Z"
+      }
+    ]
+  }
+]

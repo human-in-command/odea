@@ -453,6 +453,9 @@ func (r *WorkerRepo) UpdateHandoffRescueLaunch(ctx context.Context, handoffID in
 }
 
 func (r *WorkerRepo) CreateWorkerAction(ctx context.Context, a domain.Action) (domain.Action, error) {
+	if err := domain.CheckGenericActionType(a.Type); err != nil {
+		return domain.Action{}, err
+	}
 	q := QuerierFromContext(ctx, r.pool)
 	var paramsArg any
 	if len(a.Parameters) > 0 {

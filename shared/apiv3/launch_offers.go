@@ -15,6 +15,9 @@ const (
 	LaunchMissingProjectNotApproved   LaunchMissingReason = "project_not_approved"
 	LaunchMissingProjectToolsExcluded LaunchMissingReason = "project_tools_excluded"
 	LaunchMissingIsolationUnsupported LaunchMissingReason = "isolation_unsupported"
+	// LaunchMissingToolConsentRequired is a tool that waits for the consent of
+	// the machine's owner.
+	LaunchMissingToolConsentRequired LaunchMissingReason = "tool_consent_required"
 	// LaunchMissingRefused is any other refusal of the launch; its why says it.
 	LaunchMissingRefused LaunchMissingReason = "refused"
 )
@@ -26,7 +29,7 @@ func AllLaunchMissingReasons() []LaunchMissingReason {
 		LaunchMissingToolNotOffered, LaunchMissingModelNotOffered,
 		LaunchMissingProjectAbsent, LaunchMissingProjectNotApproved,
 		LaunchMissingProjectToolsExcluded, LaunchMissingIsolationUnsupported,
-		LaunchMissingRefused,
+		LaunchMissingToolConsentRequired, LaunchMissingRefused,
 	}
 }
 

@@ -27,9 +27,9 @@
  * @typedef {object} PendingDecisionItem
  * @property {string} id
  * @property {string} kind
- * @property {number|null} [machineId]
- * @property {string} machine
- * @property {string} label
+ * @property {string | number | null} [machineId]
+ * @property {string | undefined} machine
+ * @property {string | undefined} label
  * @property {boolean} [enabled]
  * @property {import('../../../tests/front/types/api.js').MachineChoiceBody|null} [body]
  */
@@ -43,24 +43,18 @@
  * One tool cell of a machine drawer (`toolsOf(host)`).
  * @typedef {object} MachineToolCell
  * @property {string} outil
- * @property {string} etat
+ * @property {string} [etat]
  */
 
 /**
- * The machine host payload: repositories, sessions and tools of one machine.
- * @typedef {object} MachineHost
- * @property {MachineRepository[]} [repositories]
- * @property {Array.<object>} [sessions]
+ * The machine host payload: repositories, sessions and tools of one machine (the host of a
+ * board column).
+ * @typedef {import('./machines-board-pure.js').BoardHost} MachineHost
  */
 
 /**
- * One machine column of the list view.
- * @typedef {object} MachineColumn
- * @property {number} id
- * @property {string} name
- * @property {string} [owner]
- * @property {string} [health]
- * @property {MachineHost} [host]
+ * One machine column of the list view: a board column (`boardColumns` builds them).
+ * @typedef {import('./machines-board-pure.js').BoardColumn} MachineColumn
  */
 
 import { foldCard } from './machines-pure.js';
@@ -70,6 +64,9 @@ const MACHINE_TABS = ['tools', 'projects', 'rights', 'advanced'];
 
 /** Status filter keys for the machines toolbar. */
 const MACHINE_STATUS_FILTERS = ['all', 'live', 'away', 'pending'];
+
+/** Whether `value` is one of `list`'s entries (a type guard for the lists above). @template {string} T @param {readonly T[]} list @param {unknown} value @returns {value is T} */
+const isOneOf = (list, value) => list.some((entry) => entry === value);
 
 /** Number of machine rows revealed per page chunk. */
 export const MACHINES_PAGE_SIZE = 25;
@@ -81,13 +78,15 @@ export const MACHINES_PAGE_SIZE = 25;
  */
 /** @param {MachineListViewState|null|undefined} prev @param {Array.<string|number>|null} [ids] @returns {MachineListViewState} */
 export function mergeListViewState(prev, ids) {
+  /** @type {Partial<MachineListViewState>} */
   const p = prev && typeof prev === 'object' ? prev : {};
+  /** @param {string | number | null | undefined} id */
   const here = (id) => id != null && (ids == null || ids.some((x) => String(x) === String(id)));
-  const openTab = MACHINE_TABS.includes(p.openTab) ? p.openTab : 'tools';
-  const status = MACHINE_STATUS_FILTERS.includes(p.status) ? p.status : 'all';
-  const rawLimit = Number.isInteger(p.limit) && p.limit >= MACHINES_PAGE_SIZE ? p.limit : MACHINES_PAGE_SIZE;
+  const openTab = isOneOf(MACHINE_TABS, p.openTab) ? p.openTab : 'tools';
+  const status = isOneOf(MACHINE_STATUS_FILTERS, p.status) ? p.status : 'all';
+  const rawLimit = typeof p.limit === 'number' && Number.isInteger(p.limit) && p.limit >= MACHINES_PAGE_SIZE ? p.limit : MACHINES_PAGE_SIZE;
   return {
-    openMachine: here(p.openMachine) ? p.openMachine : null,
+    openMachine: here(p.openMachine) && p.openMachine != null ? p.openMachine : null,
     openTab,
     machineQuery: typeof p.machineQuery === 'string' ? p.machineQuery : '',
     projectQuery: typeof p.projectQuery === 'string' ? p.projectQuery : '',
@@ -102,7 +101,7 @@ export function mergeListViewState(prev, ids) {
  * Counts pending decisions per machine ID (excluding cross-machine enrollments).
  * Returns a Map<machineId, number>.
  */
-/** @param {PendingDecisionItem[]|null} pendingList @returns {Map.<number, number>} */
+/** @param {PendingDecisionItem[]|null} pendingList @returns {Map.<string | number, number>} */
 export function pendingCountByMachine(pendingList) {
   const counts = new Map();
   for (const x of pendingList || []) {
@@ -147,7 +146,7 @@ export function machineCounters(column, toolsOf) {
  */
 /**
  * @param {MachineColumn[]|null} columns
- * @param {Map.<number, number>|null} [pendingCounts]
+ * @param {Map.<string | number, number>|null} [pendingCounts]
  * @returns {{total: number, live: number, away: number, pending: number}}
  */
 export function statusFilterCounts(columns, pendingCounts) {
@@ -169,7 +168,7 @@ export function statusFilterCounts(columns, pendingCounts) {
  */
 /**
  * @param {MachineColumn[]|null} columns
- * @param {{query?: string, status?: string, pendingCounts?: Map.<number, number>|null, toolsOf?: ((host: MachineHost) => MachineToolCell[])|null}} [opts]
+ * @param {{query?: string, status?: string, pendingCounts?: Map.<string | number, number>|null, toolsOf?: ((host: MachineHost) => MachineToolCell[])|null}} [opts]
  * @returns {MachineColumn[]}
  */
 export function filterMachineColumns(columns, { query = '', status = 'all', pendingCounts = null, toolsOf = null } = {}) {
@@ -189,7 +188,7 @@ export function filterMachineColumns(columns, { query = '', status = 'all', pend
         }
       }
       for (const r of c.host.repositories || []) {
-        if (r) fields.push(r.name, r.path);
+        if (r) fields.push(r.name || '', r.path || '');
       }
     }
     return fields.filter(Boolean).some((v) => foldCard(v).includes(q));

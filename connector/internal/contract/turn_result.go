@@ -50,18 +50,6 @@ func (t *TurnReporter) ReportFailure(r TurnResult) {
 	t.failed(r)
 }
 
-// GaveUpOnDeterministic: a refusal certain by type (IsDeterministic) —
-// report the give-up (TurnGaveUp) and return true, so the caller drops the
-// batch instead of retrying it forever. False for any other error: the caller
-// keeps its own handling.
-func (t *TurnReporter) GaveUpOnDeterministic(key string, first bool, err error) bool {
-	if !IsDeterministic(err) {
-		return false
-	}
-	t.TurnGaveUp(key, first, err.Error())
-	return true
-}
-
 // GaveUpOnModelGone: the provider withdrew the model — report the give-up
 // (TurnGaveUp) and return true, so the caller drops the batch and never
 // retries (after a restart the unacked ids come back once). False for any

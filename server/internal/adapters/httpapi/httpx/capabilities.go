@@ -2,6 +2,7 @@ package httpx
 
 import (
 	"encoding/json"
+	"strings"
 	"time"
 
 	"odea/server/internal/domain"
@@ -47,22 +48,22 @@ func CodedAbsentCapabilityEntry(kind apiv3.CapabilityAbsenceKind, level string, 
 // BuildPresentCapabilityEntryFromRaw parses a present capability entry from raw declaration JSON.
 func BuildPresentCapabilityEntryFromRaw(key string, rawVal json.RawMessage) CapabilityEntryJSON {
 	entry := PresentCapabilityEntry(CapabilityLevel(key))
-	var vm map[string]json.RawMessage
-	if json.Unmarshal(rawVal, &vm) != nil || vm == nil {
+	var vm apiv3.StoredCapability
+	if _, ok := apiv3.DecodeObject(rawVal, &vm); !ok {
 		return entry
 	}
-	if via := StringFromRawMap(vm, "via"); via != "" {
+	if via := strings.TrimSpace(vm.Via); via != "" {
 		entry.Via = &via
 	}
-	if rel := NormalizeReliability(StringFromRawMap(vm, "reliability")); rel != "" {
+	if rel := NormalizeReliability(strings.TrimSpace(vm.Reliability)); rel != "" {
 		r := domain.QuotaReliability(rel)
 		entry.Reliability = &r
 	}
-	if prec := StringFromRawMap(vm, "precision"); prec != "" {
+	if prec := strings.TrimSpace(vm.Precision); prec != "" {
 		entry.Precision = &prec
 	}
-	if rawModes, ok := vm["modes"]; ok && string(rawModes) != "null" {
-		entry.Modes = rawModes
+	if len(vm.Modes) > 0 && string(vm.Modes) != "null" {
+		entry.Modes = vm.Modes
 	}
 	return entry
 }
@@ -82,13 +83,11 @@ func MissingCapabilityEntry(kind string, whyRaw json.RawMessage, level string) C
 	return entry
 }
 
-// ResolveMissingCapabilityKindFromRaw determines the absence kind of a missing capability.
-func ResolveMissingCapabilityKindFromRaw(key, reason string, missingKinds, missingCodes map[string]json.RawMessage) apiv3.CapabilityAbsenceKind {
-	var kind, code string
-	// A missing or non-text value says nothing.
-	_ = json.Unmarshal(missingKinds[key], &kind)
-	_ = json.Unmarshal(missingCodes[key], &code)
-	return absenceKind(reason, kind, code)
+// DeclaredAbsentEntry is the entry of a capability a stored document says is
+// absent.
+func DeclaredAbsentEntry(caps apiv3.Capabilities, key, level string) CapabilityEntryJSON {
+	kind := absenceKind(caps.MissingText(key), string(caps.MissingKinds[key]), string(caps.MissingCodes[key]))
+	return MissingCapabilityEntry(string(kind), caps.Missing[key], level)
 }
 
 func absenceKind(reason, kind, code string) apiv3.CapabilityAbsenceKind {
@@ -167,7 +166,7 @@ func declarationBlock(raw []byte) apiv3.Capabilities {
 // ExtractDeclarationMaps extracts the present and missing maps from raw declaration JSON.
 func ExtractDeclarationMaps(raw []byte) (present map[string]json.RawMessage, missing map[string]string) {
 	block := declarationBlock(raw)
-	return block.Present, block.Missing
+	return block.Present, block.MissingReasons()
 }
 
 // InferMissingCapabilityKind classifies a free-text absence reason.
@@ -185,7 +184,7 @@ func applyCapabilityScopeDeclaration(caps map[string]CapabilityEntryJSON, scope 
 		declaredKeys[k] = true
 		caps[k] = BuildPresentCapabilityEntryFromRaw(k, rawVal)
 	}
-	for k, reason := range block.Missing {
+	for k, reason := range block.MissingReasons() {
 		if !allowAnyScope && CapabilityLevel(k) != scope {
 			continue
 		}
@@ -199,12 +198,16 @@ func applyCapabilityScopeDeclaration(caps map[string]CapabilityEntryJSON, scope 
 // ExtractCapabilitiesDeclarationMeta extracts connector declaration metadata from session capabilities JSON.
 func ExtractCapabilitiesDeclarationMeta(sessionCaps []byte) (*CapabilityDeclarationJSON, *string) {
 	block := declarationBlock(sessionCaps)
-	if block.Tool == "" && block.Version == "" && block.DeclaredAt == "" && block.Present == nil && block.Missing == nil {
+	declaredAt := ""
+	if block.DeclaredAt != nil {
+		declaredAt = *block.DeclaredAt
+	}
+	if block.Tool == "" && block.Version == "" && declaredAt == "" && block.Present == nil && block.Missing == nil {
 		return nil, nil
 	}
 	return &CapabilityDeclarationJSON{
 		Contract:   block.Contract,
-		DeclaredAt: NullableStrPtr(block.DeclaredAt),
+		DeclaredAt: NullableStrPtr(declaredAt),
 		Tool:       NullableStrPtr(block.Tool),
 		Version:    NullableStrPtr(block.Version),
 	}, PtrOf("connector")

@@ -10,6 +10,7 @@ import (
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	machinesports "odea/server/internal/ports/machines"
+	"odea/shared/apiv3"
 )
 
 // AccountMarks is what an owner declares for one of their tool accounts.
@@ -35,6 +36,8 @@ type Deps struct {
 	LoadSessionSpaces  func(ctx context.Context, userID int64, sessionIDs []int64) map[int64]domain.SpaceSet
 	HasOrchestration   bool
 	MachineLoad        machinesports.MachineLoadRepository
+	// LoadLaunchConsentRequests follows the owner's consents, by installation.
+	LoadLaunchConsentRequests func(ctx context.Context, ownerUserID int64) (map[int64]*apiv3.LaunchConsentRequest, error)
 }
 
 // Handler serves machines and enrollment HTTP endpoints and retains the

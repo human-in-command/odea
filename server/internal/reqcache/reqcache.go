@@ -48,8 +48,9 @@ func (c *ProjectIndexes) Put(ownerID int64, v OwnerIndex) { c.byOwner[ownerID] =
 type sessionExtrasKey struct{}
 
 // SessionExtra is what the overview reads of a session besides its row: the
-// project fields it declares, its machine owner and the raw parameters of the
-// action that spawned it (nil when none).
+// project fields it declares, its machine owner and Parameters, a JSON object with
+// only the "level" and "rank" keys of the parameters of the action that spawned it
+// (both null when none).
 type SessionExtra struct {
 	Input        domain.SessionProjectInput
 	MachineOwner int64

@@ -222,6 +222,7 @@ type WarmHibernateOrchestrator interface {
 	RequestHandoff(ctx context.Context, actor domain.Actor, sessionID int64, in orchestrationapp.RequestHandoffInput) (domain.Handoff, error)
 	WakeHibernatedHandoffsForThread(ctx context.Context, threadID int64, excludeSessionID *int64) (int, error)
 	WakeHibernatedHandoffsForMessage(ctx context.Context, threadID int64, excludeSessionID *int64, msg domain.Message, replyParentSession *int64, humanAuthor bool) (int, []domain.SleepingSession, error)
+	WakeHibernatedLineOfSession(ctx context.Context, threadID, sessionID int64) (int, error)
 	GetDeliverySessionStates(ctx context.Context, sessionIDs []int64) (map[int64]domain.DeliverySessionState, error)
 	// EndSleepingSession ends a sleeping session on behalf of the
 	// end-without-thread loop. It reports false when a wake-up claimed the

@@ -1,0 +1,697 @@
+[
+  {
+    "id": 1,
+    "machine": "devbox",
+    "mine": true,
+    "kind": "machine",
+    "system": null,
+    "connector": {
+      "version": "1.2.3",
+      "fingerprint": "",
+      "contract": null,
+      "declared_at": "2026-12-20T11:00:00Z",
+      "seen_at": null,
+      "alive": false
+    },
+    "access_cut": false,
+    "capabilities": {
+      "odea/account.quota.read": {
+        "state": "no",
+        "kind": "unsupported",
+        "reason": "no meter",
+        "reason_code": null,
+        "level": "machine"
+      },
+      "odea/host.fs.browse": {
+        "state": "yes",
+        "kind": "yes",
+        "reason": null,
+        "reason_code": null,
+        "level": "machine",
+        "via": "walk",
+        "reliability": "observed",
+        "precision": "verified",
+        "modes": [
+          "a",
+          "b"
+        ]
+      },
+      "odea/host.models.list": {
+        "state": "yes",
+        "kind": "yes",
+        "reason": null,
+        "reason_code": null,
+        "level": "machine"
+      },
+      "odea/host.sessions.list": {
+        "state": "no",
+        "kind": "unsupported",
+        "reason": null,
+        "reason_code": null,
+        "level": "machine"
+      },
+      "odea/session.compact.trigger": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": null,
+        "level": "machine"
+      },
+      "odea/session.permission.answer": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": "",
+        "reason_code": null,
+        "level": "machine"
+      },
+      "odea/session.terminate": {
+        "state": "yes",
+        "kind": "yes",
+        "reason": null,
+        "reason_code": null,
+        "level": "machine"
+      }
+    },
+    "roots": [],
+    "inventory": {
+      "tools": [
+        {
+          "tool": "claude-code",
+          "state": "detected",
+          "installed": true,
+          "version": "2.0",
+          "source_version": null,
+          "family": "claude",
+          "level": 6,
+          "deprecated": false
+        },
+        {
+          "tool": "codex",
+          "state": "detected",
+          "installed": false,
+          "version": null,
+          "source_version": null,
+          "family": "codex",
+          "level": 0,
+          "deprecated": false
+        },
+        {
+          "tool": "gemini",
+          "state": "detected",
+          "installed": false,
+          "version": null,
+          "source_version": null,
+          "family": "gemini",
+          "level": 0,
+          "deprecated": false
+        }
+      ],
+      "roots": [
+        {
+          "path": "/srv/a",
+          "state": "detected",
+          "trust_new": false
+        },
+        {
+          "path": "/srv/b",
+          "state": "confirmed",
+          "trust_new": true
+        }
+      ],
+      "tool_accounts": [
+        {
+          "provider": "anthropic",
+          "label": "Max",
+          "state": "confirmed",
+          "stable_identifier": "id-1"
+        },
+        {
+          "provider": "openai",
+          "label": null,
+          "state": "detected",
+          "stable_identifier": null
+        }
+      ]
+    },
+    "installations": [
+      {
+        "id": 11,
+        "tool": "claude-code",
+        "version": null,
+        "state": "detected",
+        "tool_account_id": 5,
+        "capabilities": {
+          "odea/host.session.spawn": {
+            "state": "yes",
+            "kind": "yes",
+            "reason": null,
+            "reason_code": null,
+            "level": "installation",
+            "via": "cli",
+            "reliability": "declare"
+          },
+          "odea/session.context.read": {
+            "state": "no",
+            "kind": "unavailable",
+            "reason": null,
+            "reason_code": null,
+            "level": "session"
+          },
+          "odea/session.effort.set": {
+            "state": "no",
+            "kind": "not_applicable",
+            "reason": "not supported",
+            "reason_code": null,
+            "level": "installation"
+          },
+          "odea/session.terminate": {
+            "state": "yes",
+            "kind": "yes",
+            "reason": null,
+            "reason_code": null,
+            "level": "installation"
+          }
+        },
+        "declaration": {
+          "mcp": {
+            "project_mode": "injected",
+            "global_scope": "auditable",
+            "detected_global_mcps": [
+              "alpha",
+              "beta"
+            ]
+          },
+          "missing": {
+            "odea/session.effort.set": "not supported",
+            "odea/session.context.read": null
+          },
+          "missing_kinds": {
+            "odea/session.effort.set": "not_applicable"
+          },
+          "models": [
+            {
+              "id": "m1",
+              "default": true,
+              "window": 200000
+            },
+            {
+              "id": "m2",
+              "default": false
+            },
+            {
+              "id": "m3"
+            }
+          ],
+          "present": {
+            "odea/host.session.spawn": {
+              "via": "cli",
+              "reliability": "declare"
+            },
+            "odea/session.terminate": null
+          },
+          "provider_label": "Label",
+          "repositories": [
+            {
+              "name": "shadowed",
+              "path": "/srv/shadowed"
+            }
+          ],
+          "repositories_detail": [
+            {
+              "name": " app ",
+              "path": " /srv/app ",
+              "extra": 1
+            },
+            {
+              "path": "/srv/unnamed"
+            },
+            {
+              "name": "no path"
+            },
+            "/srv/a-string",
+            null
+          ],
+          "state": "confirmed"
+        },
+        "agora_model": null,
+        "model_descriptions": {
+          "m1": {
+            "rank": 0
+          },
+          "m2": {
+            "rank": 0
+          },
+          "m3": {
+            "rank": 0
+          }
+        },
+        "measured_at": null,
+        "tested_min_version": null,
+        "tested_max_version": null,
+        "compat_status": "",
+        "family": "claude",
+        "level": 6,
+        "deprecated": false,
+        "mcp": {
+          "project_mode": "injected",
+          "global_scope": "auditable",
+          "detected_global_mcps": [
+            "alpha",
+            "beta"
+          ]
+        }
+      },
+      {
+        "id": 12,
+        "tool": "codex",
+        "version": null,
+        "state": "absent",
+        "tool_account_id": null,
+        "capabilities": {},
+        "declaration": {
+          "mcp": {
+            "global_scope": "auditable",
+            "detected_global_mcps": [
+              "ghost"
+            ]
+          },
+          "repositories": [
+            {
+              "path": "/srv/hidden"
+            }
+          ],
+          "state": " absent "
+        },
+        "agora_model": null,
+        "model_descriptions": {},
+        "measured_at": null,
+        "tested_min_version": null,
+        "tested_max_version": null,
+        "compat_status": "",
+        "family": "codex",
+        "level": 0,
+        "deprecated": false
+      },
+      {
+        "id": 13,
+        "tool": "gemini",
+        "version": null,
+        "state": "detected",
+        "tool_account_id": null,
+        "capabilities": {},
+        "declaration": {
+          "mcp": 3,
+          "models": "all",
+          "repositories": [
+            {
+              "path": "/srv/not-read"
+            }
+          ],
+          "repositories_detail": []
+        },
+        "agora_model": null,
+        "model_descriptions": {},
+        "measured_at": null,
+        "tested_min_version": null,
+        "tested_max_version": null,
+        "compat_status": "",
+        "family": "gemini",
+        "level": 0,
+        "deprecated": false
+      },
+      {
+        "id": 14,
+        "tool": "opencode",
+        "version": null,
+        "state": "detected",
+        "tool_account_id": null,
+        "capabilities": {},
+        "declaration": {
+          "credential_missing": true,
+          "repositories": [
+            {
+              "path": "/srv/listed"
+            }
+          ],
+          "repositories_detail": null
+        },
+        "agora_model": null,
+        "model_descriptions": {},
+        "measured_at": null,
+        "tested_min_version": null,
+        "tested_max_version": null,
+        "compat_status": "",
+        "family": "opencode",
+        "level": 0,
+        "deprecated": false
+      },
+      {
+        "id": 15,
+        "tool": "cursor-agent",
+        "version": null,
+        "state": "detected",
+        "tool_account_id": null,
+        "capabilities": {},
+        "declaration": null,
+        "agora_model": null,
+        "model_descriptions": {},
+        "measured_at": null,
+        "tested_min_version": null,
+        "tested_max_version": null,
+        "compat_status": "",
+        "family": "cursor",
+        "level": 0,
+        "deprecated": false
+      }
+    ],
+    "sessions": [
+      {
+        "session_id": 21,
+        "code": "abcde",
+        "handle": "",
+        "agent_type": "claude-code",
+        "wake_mode": "",
+        "wakeup": {
+          "mode": "",
+          "source": "declaration",
+          "yes": false,
+          "reason": "no active push deliverer"
+        },
+        "waiting": null,
+        "vocabulary_version": 2,
+        "declaration": {
+          "contract": null,
+          "declared_at": "2026-12-20T11:00:00Z",
+          "tool": "claude-code",
+          "version": "2"
+        },
+        "source": "connector",
+        "capabilities": {
+          "odea/account.quota.read": {
+            "state": "yes",
+            "kind": "yes",
+            "reason": null,
+            "reason_code": null,
+            "level": "tool_account",
+            "via": "api"
+          },
+          "odea/host.fs.browse": {
+            "state": "no",
+            "kind": "unsupported",
+            "reason": "shadowed by present",
+            "reason_code": null,
+            "level": "machine"
+          },
+          "odea/host.models.list": {
+            "kind": "unavailable",
+            "level": "installation",
+            "reason": null,
+            "reason_code": "not_declared",
+            "state": "no"
+          },
+          "odea/host.session.spawn": {
+            "state": "yes",
+            "kind": "yes",
+            "reason": null,
+            "reason_code": null,
+            "level": "installation",
+            "via": "cli",
+            "reliability": "declare"
+          },
+          "odea/host.sessions.list": {
+            "kind": "unavailable",
+            "level": "installation",
+            "reason": null,
+            "reason_code": "not_declared",
+            "state": "no"
+          },
+          "odea/session.activity.read": {
+            "kind": "unavailable",
+            "level": "session",
+            "reason": null,
+            "reason_code": "not_declared",
+            "state": "no"
+          },
+          "odea/session.busy.read": {
+            "kind": "unavailable",
+            "level": "session",
+            "reason": null,
+            "reason_code": "not_declared",
+            "state": "no"
+          },
+          "odea/session.compact.trigger": {
+            "kind": "unavailable",
+            "level": "session",
+            "reason": null,
+            "reason_code": "not_declared",
+            "state": "no"
+          },
+          "odea/session.context.read": {
+            "state": "yes",
+            "kind": "yes",
+            "reason": null,
+            "reason_code": null,
+            "level": "session",
+            "via": "transcript"
+          },
+          "odea/session.effort.set": {
+            "state": "no",
+            "kind": "not_applicable",
+            "reason": "not supported",
+            "reason_code": null,
+            "level": "installation"
+          },
+          "odea/session.model.read": {
+            "kind": "unavailable",
+            "level": "session",
+            "reason": null,
+            "reason_code": "not_declared",
+            "state": "no"
+          },
+          "odea/session.permission.answer": {
+            "kind": "unavailable",
+            "level": "session",
+            "reason": null,
+            "reason_code": "not_declared",
+            "state": "no"
+          },
+          "odea/session.terminate": {
+            "state": "yes",
+            "kind": "yes",
+            "reason": null,
+            "reason_code": null,
+            "level": "installation"
+          },
+          "odea/session.tokens.read": {
+            "kind": "unavailable",
+            "level": "session",
+            "reason": null,
+            "reason_code": "not_declared",
+            "state": "no"
+          },
+          "odea/session.wake.push": {
+            "state": "no",
+            "kind": "unavailable",
+            "reason": "",
+            "reason_code": null,
+            "level": "session"
+          }
+        },
+        "metrics": null,
+        "role": null,
+        "repo": "",
+        "adapter": "",
+        "color_slot": 0,
+        "color_hex": null,
+        "name": "",
+        "machine": "devbox",
+        "state": "unreachable",
+        "presence": null,
+        "presence_note": null,
+        "presence_at": null,
+        "started_at": "2026-12-20T12:00:00Z",
+        "last_seen_at": "2026-12-20T12:00:00Z",
+        "tool_account_id": null,
+        "provider": null,
+        "account_label": null,
+        "model": null,
+        "shell": null
+      }
+    ],
+    "repositories": [
+      {
+        "key": "/srv/app",
+        "path": "/srv/app",
+        "name": "app",
+        "tools": [
+          "claude-code"
+        ],
+        "state": "detected",
+        "checked": false,
+        "under_root": null,
+        "declared": true,
+        "ignored": false,
+        "missing": false
+      },
+      {
+        "key": "/srv/listed",
+        "path": "/srv/listed",
+        "name": "listed",
+        "tools": [
+          "opencode"
+        ],
+        "state": "detected",
+        "checked": false,
+        "under_root": null,
+        "declared": true,
+        "ignored": false,
+        "missing": false
+      },
+      {
+        "key": "/srv/unnamed",
+        "path": "/srv/unnamed",
+        "name": "unnamed",
+        "tools": [
+          "claude-code"
+        ],
+        "state": "detected",
+        "checked": false,
+        "under_root": null,
+        "declared": true,
+        "ignored": false,
+        "missing": false
+      }
+    ],
+    "missing_repositories": 0,
+    "repositories_to_check": 3,
+    "to_confirm": 2,
+    "tool_accounts": [
+      5
+    ],
+    "global_mcps": [
+      {
+        "name": "alpha",
+        "tools": [
+          "claude-code"
+        ],
+        "state": "excluded",
+        "detected": true,
+        "allowed_by_file": true,
+        "effective_allowed": true,
+        "missing": false
+      },
+      {
+        "name": "beta",
+        "tools": [
+          "claude-code"
+        ],
+        "state": "detected",
+        "detected": true,
+        "allowed_by_file": false,
+        "effective_allowed": false,
+        "missing": false
+      },
+      {
+        "name": "file-only",
+        "tools": [],
+        "state": "detected",
+        "detected": false,
+        "allowed_by_file": true,
+        "effective_allowed": true,
+        "missing": true
+      }
+    ],
+    "global_mcp_policy": {
+      "server_audit": true,
+      "file_audit": true
+    },
+    "launches_elsewhere": false,
+    "scopes": {
+      "state": "ok",
+      "items": [
+        {
+          "name": "odea-x",
+          "kind": "leftover",
+          "memory_bytes": 5,
+          "processes": 2,
+          "main_process": "sh"
+        }
+      ]
+    }
+  },
+  {
+    "id": 2,
+    "machine": "bare",
+    "mine": true,
+    "kind": "machine",
+    "system": null,
+    "connector": null,
+    "access_cut": false,
+    "capabilities": {
+      "odea/host.fs.browse": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_connector_host",
+        "level": "machine"
+      }
+    },
+    "roots": [],
+    "inventory": null,
+    "installations": [],
+    "sessions": [],
+    "repositories": [],
+    "missing_repositories": 0,
+    "repositories_to_check": 0,
+    "to_confirm": 0,
+    "tool_accounts": [],
+    "global_mcp_policy": {
+      "server_audit": false,
+      "file_audit": false
+    },
+    "launches_elsewhere": false
+  },
+  {
+    "id": 3,
+    "machine": "empty",
+    "mine": true,
+    "kind": "machine",
+    "system": null,
+    "connector": {
+      "version": "",
+      "fingerprint": "",
+      "contract": null,
+      "declared_at": "",
+      "seen_at": null,
+      "alive": false
+    },
+    "access_cut": false,
+    "capabilities": {
+      "odea/host.fs.browse": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_connector_host",
+        "level": "machine"
+      }
+    },
+    "roots": [],
+    "inventory": {
+      "tools": [],
+      "roots": [],
+      "tool_accounts": []
+    },
+    "installations": [],
+    "sessions": [],
+    "repositories": [],
+    "missing_repositories": 0,
+    "repositories_to_check": 0,
+    "to_confirm": 0,
+    "tool_accounts": [],
+    "global_mcp_policy": {
+      "server_audit": false,
+      "file_audit": false
+    },
+    "launches_elsewhere": false
+  }
+]

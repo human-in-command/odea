@@ -71,16 +71,16 @@ func TestCapabilitiesMarkdownPublicRoute(t *testing.T) {
 }
 
 func TestExtractLaunchOfferModelsAndRepos(t *testing.T) {
-	caps := map[string]json.RawMessage{
-		"models":       json.RawMessage(`["claude-sonnet-4-6", {"id": "claude-opus-4-6", "label": "Opus", "default": true}]`),
-		"repositories": json.RawMessage(`[{"name": "agora", "path": "/home/dev/agora"}, {"name": "secret-repo", "path": "/home/dev/secret-repo"}]`),
-	}
-	models := uihttp.ExtractLaunchOfferModels(caps)
+	declared := domain.ReadCapabilities([]byte(`{
+		"models": ["claude-sonnet-4-6", {"id": "claude-opus-4-6", "label": "Opus", "default": true}],
+		"repositories": [{"name": "agora", "path": "/home/dev/agora"}, {"name": "secret-repo", "path": "/home/dev/secret-repo"}]
+	}`))
+	models := uihttp.ExtractLaunchOfferModels(declared.Models)
 	if len(models) != 2 {
 		t.Fatalf("expected 2 models, got %d (%v)", len(models), models)
 	}
 	excluded := map[string]bool{domain.RepoPathKey("/home/dev/secret-repo"): true}
-	repos := uihttp.ExtractLaunchOfferRepos(caps, []string{"/home/dev/extra-repo"}, excluded)
+	repos := uihttp.ExtractLaunchOfferRepos(declared.Repositories, []string{"/home/dev/extra-repo"}, excluded)
 	if len(repos) != 2 {
 		t.Fatalf("expected 2 non-excluded repos, got %d (%v)", len(repos), repos)
 	}

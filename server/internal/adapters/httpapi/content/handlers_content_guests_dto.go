@@ -37,7 +37,7 @@ func sanitizeGuestJSONHandle(authorKind, handle, author string) string {
 // a gateway event. in and up_to are always null.
 type GuestAccessResponse struct {
 	By        string          `json:"by"`
-	ExpiresOn json.RawMessage `json:"expires_on"` // stays raw until #1163 (typed `event_data`)
+	ExpiresOn json.RawMessage `json:"expires_on"` // forwarded from the stored event data
 	In        *string         `json:"in"`
 	Step      string          `json:"step"`
 	UpTo      *string         `json:"up_to"`
@@ -52,8 +52,10 @@ type guestMessageDocumentJSON struct {
 	Title string `json:"title,omitempty"`
 }
 
-// guestMessageResponse is one message of the guest view. attachment, document
-// and answer_to are null unless the message metadata fills them.
+// guestMessageResponse is one message of the guest view. attachment and document
+// name the file and the document of the message, answer_to the message replied
+// to; each is null when there is none the guest may read. mine is true when this
+// guest wrote the message.
 type GuestMessageResponse struct {
 	Access       *GuestAccessResponse          `json:"access"`
 	AnswerTo     *int64                        `json:"answer_to"`
@@ -65,6 +67,7 @@ type GuestMessageResponse struct {
 	Document     *guestMessageDocumentJSON     `json:"document"`
 	ID           int64                         `json:"id"`
 	Kind         domain.GuestMessageAuthorKind `json:"kind"`
+	Mine         bool                          `json:"mine"`
 	Type         domain.MessageKind            `json:"type"`
 }
 
@@ -107,7 +110,19 @@ func guestViewToJSON(v contentapp.GuestView) guestViewResponse {
 		if authorKind == "" {
 			authorKind = m.Kind
 		}
+		var attachment *guestMessageAttachmentJSON
+		if m.AttachmentName != "" {
+			attachment = &guestMessageAttachmentJSON{Name: m.AttachmentName}
+		}
+		var document *guestMessageDocumentJSON
+		if m.Document != nil {
+			document = &guestMessageDocumentJSON{ID: m.Document.ID, Title: m.Document.Title}
+		}
 		msgs = append(msgs, GuestMessageResponse{
+			AnswerTo:     m.ReplyTo,
+			Attachment:   attachment,
+			Document:     document,
+			Mine:         m.Mine,
 			ID:           m.ID,
 			Kind:         domain.GuestMessageAuthorKind(authorKind),
 			Type:         domain.MessageKind(m.Kind),

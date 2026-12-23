@@ -111,6 +111,7 @@ func (h *Handler) assembleMachinesOverview(ctx context.Context, actor domain.Act
 		machinesOut = append(machinesOut, h.buildMachineOverviewJSON(ctx, actor, contextMode, now, detail, idx, &machIdx))
 	}
 
+	h.applyLaunchConsentRequests(ctx, actor, machinesOut)
 	h.applyMachineSessionsSpaceFilter(ctx, actor.UserID, contextMode, machinesOut, snap.AllOpenSessionIDs)
 	return machinesOut, allToolAccounts
 }
@@ -246,12 +247,12 @@ func buildOverviewToolAccounts(now time.Time, snap machinesapp.MachinesOverviewS
 		if len(ta.Capabilities) > 0 {
 			_ = json.Unmarshal(ta.Capabilities, &decl)
 		}
-		provLabel := httpx.StringFromRawMap(decl, "provider_label")
+		stored := domain.ReadCapabilities(ta.Capabilities)
+		provLabel := strings.TrimSpace(stored.ProviderLabel)
 		if provLabel == "" {
 			provLabel = httpx.ProviderDisplayLabel(ta.Provider)
 		}
-		planVal := httpx.NullableStrPtr(httpx.StringFromRawMap(decl, "plan"))
-		stored := domain.ReadCapabilities(ta.Capabilities)
+		planVal := httpx.NullableStrPtr(strings.TrimSpace(stored.Plan))
 		quotaReadable := httpx.BuildQuotaReadableJSON(stored, latestMeasuredByAccount[ta.ID], now)
 		accMachines, mainVal := buildOverviewToolAccountMachines(ta, stored, idx, aliasMachinesByAccount[ta.ID])
 
@@ -388,41 +389,38 @@ func buildToolAccountMachineEntry(ta machinesports.OverviewToolAccountRow, mn st
 	return entry, st
 }
 
-// NormalizeInstallationDeclarationModels normalizes installation model declarations and computes ranks.
-func NormalizeInstallationDeclarationModels(declMap map[string]json.RawMessage, tool string) map[string]modelDescriptionJSON {
+// NormalizeInstallationDeclarationModels normalizes installation model
+// declarations and computes ranks. The normalized list is nil when no entry is
+// a model object with an identifier.
+func NormalizeInstallationDeclarationModels(declared []json.RawMessage, tool string) (json.RawMessage, map[string]modelDescriptionJSON) {
 	descs := make(map[string]modelDescriptionJSON)
-	if declMap == nil {
-		return descs
-	}
-	rawList, _ := httpx.RawMessageList(declMap, "models")
-	if len(rawList) == 0 {
-		return descs
-	}
-	normalized := make([]installationModelJSON, 0, len(rawList))
-	for _, item := range rawList {
-		var m map[string]json.RawMessage
-		if json.Unmarshal(item, &m) != nil || m == nil {
+	normalized := make([]installationModelJSON, 0, len(declared))
+	for _, item := range declared {
+		var m apiv3.StoredModel
+		if _, ok := apiv3.DecodeObject(item, &m); !ok {
 			continue
 		}
-		id := strings.TrimSpace(httpx.StringFromRawMap(m, "id"))
+		id := strings.TrimSpace(m.ID)
 		if id == "" {
 			continue
 		}
 		entry := installationModelJSON{ID: id}
 		var def bool
-		if rawDef, ok := m["default"]; ok && json.Unmarshal(rawDef, &def) == nil {
+		if m.Default != nil && json.Unmarshal(m.Default, &def) == nil {
 			entry.Default = &def
 		}
-		if w, ok := m["window"]; ok && string(w) != "null" {
-			entry.Window = w
+		if m.Window != nil && string(m.Window) != "null" {
+			entry.Window = m.Window
 		}
 		normalized = append(normalized, entry)
 		descs[id] = modelDescriptionJSON{Rank: domain.ModelRank(tool, id)}
 	}
-	if len(normalized) > 0 {
-		if b, err := json.Marshal(normalized); err == nil {
-			declMap["models"] = b
-		}
+	if len(normalized) == 0 {
+		return nil, descs
 	}
-	return descs
+	b, err := json.Marshal(normalized)
+	if err != nil {
+		return nil, descs
+	}
+	return b, descs
 }
