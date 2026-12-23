@@ -2,6 +2,7 @@ package domain
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 	"unicode"
@@ -272,18 +273,84 @@ func ResolveReaction(raw string) (string, bool) {
 }
 
 // ValidateEmoji resolves label shortcuts and verifies that the reaction is a
-// single valid Unicode emoji within schema bounds.
+// single valid Unicode emoji within schema bounds. A refused label is answered
+// with the closest known one, so the caller can correct itself in one step.
 func ValidateEmoji(raw string) (string, *Refusal) {
 	emoji, ok := ResolveReaction(raw)
 	if !ok {
+		whatToDo := "Provide a single Unicode emoji (for example 👍, 🙏, 🔥) or a label shortcut (for example agreed, bravo, merci)."
+		if closest := ClosestReactionLabel(raw); closest != "" {
+			whatToDo = fmt.Sprintf("Provide a single Unicode emoji (for example 👍, 🙏, 🔥), or the label %q — the closest known one.", closest)
+		}
 		return "", InvalidInput(
 			apiv3.CodeInvalidField,
 			fmt.Sprintf("Invalid reaction %q: expected a single Unicode emoji or known label shortcut.", strings.TrimSpace(raw)),
-			"Provide a single Unicode emoji (for example 👍, 🙏, 🔥) or a label shortcut (for example agreed, bravo, merci).",
+			whatToDo,
 			apiv3.FieldProblem{Name: "emoji", Problem: "must be a single Unicode emoji or known label shortcut"},
 		)
 	}
 	return emoji, nil
+}
+
+// ClosestReactionLabel returns the known reaction label — a palette key or an
+// alias — closest to a refused input, by edit distance between normalized
+// keys; ties go to the alphabetically first label. It returns "" when the
+// input is empty. The closest label is a suggestion, never an acceptance: two
+// labels are never guessed to mean the same thing.
+func ClosestReactionLabel(raw string) string {
+	key := normalizeReactionKey(raw)
+	if key == "" {
+		return ""
+	}
+	best, bestDist := "", 0
+	for _, label := range sortedReactionLabels() {
+		if dist := reactionLabelDistance(key, normalizeReactionKey(label)); best == "" || dist < bestDist {
+			best, bestDist = label, dist
+		}
+	}
+	return best
+}
+
+// reactionLabels lists every label a reaction answers to: the palette keys
+// and the aliases. sortedReactionLabels makes the closest one deterministic.
+func reactionLabels() []string {
+	out := make([]string, 0, len(reactionAliases))
+	for label := range reactionAliases {
+		out = append(out, label)
+	}
+	return out
+}
+
+func sortedReactionLabels() []string {
+	out := reactionLabels()
+	sort.Strings(out)
+	return out
+}
+
+// reactionLabelDistance is the Levenshtein distance between two normalized
+// labels, capped at a small bound: anything longer cannot be the closest.
+func reactionLabelDistance(a, b string) int {
+	ra, rb := []rune(a), []rune(b)
+	if len(ra) > len(rb) {
+		ra, rb = rb, ra
+	}
+	prev := make([]int, len(ra)+1)
+	curr := make([]int, len(ra)+1)
+	for j := range prev {
+		prev[j] = j
+	}
+	for i := 1; i <= len(rb); i++ {
+		curr[0] = i
+		for j := 1; j <= len(ra); j++ {
+			cost := 1
+			if rb[i-1] == ra[j-1] {
+				cost = 0
+			}
+			curr[j] = min(min(curr[j-1]+1, prev[j]+1), prev[j-1]+cost)
+		}
+		prev, curr = curr, prev
+	}
+	return prev[len(ra)]
 }
 
 // GroupReactions aggregates raw Reaction rows by emoji while preserving first-seen order.
