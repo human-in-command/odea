@@ -47,8 +47,9 @@ function nodeHits(g, on, cx, cy, margin) {
     const head = on(n.x, n.y, n.z);
     if (!head || !v) continue;
     if (n.fil) {
-      const miss = Math.hypot(cx - head.x, cy - head.y) - 7 * head.unit;
-      if (miss <= margin) hits.push({ node: n, kind: PICK.ring, miss: Math.max(0, miss), depth: head.depth });
+      // between two rings, the closest center
+      const d = Math.hypot(cx - head.x, cy - head.y);
+      if (d - 7 * head.unit <= margin) hits.push({ node: n, kind: PICK.ring, miss: d, depth: head.depth });
       continue;
     }
     const foot = on(n.x, 0, n.z) || head;

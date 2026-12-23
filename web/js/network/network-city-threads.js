@@ -7,19 +7,27 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
+import { CITY_WIDTHS } from './network-city-places-pure.js';
 import { CITY_CLOSE_PX } from './network-labels-pure.js';
-import { MESSAGE_LIFT, THREAD_LIFT, crossingThreads, groundLine, groundRing, leastWidth,
-  messageSpan, threadShown } from './network-city-threads-pure.js';
+import { G5 } from './network-g5-measures-pure.js';
+import { humanThread } from './network-forces.js';
+import { MESSAGE_LIFT, THREAD_LIFT, crossingThreads, groundLine, groundRing, fittedRadius,
+  leastWidth, messageSpan, threadShown } from './network-city-threads-pure.js';
 import { graph } from './network-graph.js';
 import { linkMaterial, linkWidth, livelinessOf } from './network-links.js';
 import { linkShown } from './network-sieve.js';
 import { livelinessState } from './network-pure.js';
-import { colorsThread, paletteScene } from './network-palette.js';
+import { colorsHuman, colorsThread, paletteScene } from './network-palette.js';
 import { rendered } from './network-renders.js';
 import { repoG5 } from './network-g5-facts.js';
 
 /** The radius of the ring of a thread, in scene units, and its least radius on screen. */
 const RING = 7, RING_PX = 4;
+/**
+ * The ring under a human; how long the foot of a column stays lit, and how near a message lights
+ * it: a message slows down as it lands, so only its very end counts.
+ */
+const HUMAN_RING = 11, ARRIVAL_MS = 900, ARRIVING = 0.01;
 
 /** @param {any} scene @param {any[]|null|undefined} meshes */
 function discard(scene, meshes) {
@@ -87,14 +95,28 @@ function lots(g, cam, hPx, tanH, pv) {
     const a = l.source, b = l.target;
     if (!g.cityShown.has(b.id) || !Number.isFinite(a.x) || !Number.isFinite(b.x) || linkShown(l) <= 0) continue;
     linkMaterial(l);   // leaves in `l.__mat` what a line wears now: hover, replay, filter
-    add(l.__mat.col, l.__mat.op, groundLine(a, b, Math.max(1, linkWidth(l), l.membre ? thin * 0.8 : thin), THREAD_LIFT, !!l.membre));
+    // on a light ground a faint gold reads grey
+    const gold = paletteScene().clair && humanThread(l) && !g.hlNode && !l.__absent;
+    add(l.__mat.col, gold ? Math.max(l.__mat.op, 0.85) : l.__mat.op, groundLine(a, b, Math.max(1, linkWidth(l), l.membre ? thin * 0.8 : thin), THREAD_LIFT, !!l.membre));
   }
+  // a human stands above the ground: a gold ring marks where their threads start from
+  for (const v of g.hviz.values()) {
+    if (Number.isFinite(v.n.x)) add(colorsHuman(v.n).a, v.dim ? 0.15 : 0.95, groundRing(v.n, HUMAN_RING, THREAD_LIFT));
+  }
+  for (const [id, until] of g.arrivals || []) {
+    const n = g.nodes.get(id), left = until - performance.now();
+    if (!n || left <= 0) { g.arrivals.delete(id); continue; }
+    const radius = G5.rayonColonne * CITY_WIDTHS[n.__rank || 0] * 2.2;
+    // by quarters, so that a fading ring is not redrawn at each frame
+    add(paletteScene().electron.tete, Math.ceil(left / ARRIVAL_MS * 4) / 4, groundRing(n, radius, MESSAGE_LIFT, 0.84));
+  }
+  const rings = [...g.tviz.values()].filter((v) => g.cityShown.has(v.n.id)).map((v) => v.n);
   for (const v of g.tviz.values()) {
     if (!g.cityShown.has(v.n.id) || !Number.isFinite(v.n.x)) continue;
     pv.set(v.n.x, v.n.y, v.n.z);
     const least = RING_PX * Math.max(1, pv.distanceTo(cam.position)) * tanH / hPx;
     const color = colorsThread(livelinessState(livelinessOf(v.n.fil))).aretes;
-    add(color, v.dim ? 0.15 : 0.95, groundRing(v.n, Math.max(RING, least), THREAD_LIFT));
+    add(color, v.dim ? 0.15 : 0.95, groundRing(v.n, fittedRadius(v.n, rings, Math.max(RING, least), RING / 2), THREAD_LIFT));
   }
   return [...out.values()];
 }
@@ -133,7 +155,7 @@ export function drawCityThreads(cam, hPx, tanH) {
 /**
  * The messages on their way, as lit pieces of their lines; their threads show meanwhile.
  *
- * @param {{lien: string, p: number, trainee: number[], invite?: boolean}[]} active
+ * @param {{lien: string, sens: string, p: number, trainee: number[], invite?: boolean}[]} active
  */
 export function drawCityMessages(active) {
   const g = /** @type {any} */ (graph), V = g.V, scene = g.G.scene();
@@ -146,6 +168,11 @@ export function drawCityMessages(active) {
     const a = l && l.source, b = l && l.target;
     if (!a || !b || !Number.isFinite(a.x) || !Number.isFinite(b.x) || linkShown(l) < 1) continue;
     g.passing.add(b.id);
+    // a delivery ends at the participant: the foot of their column lights up
+    if (x.sens === 'livraison' && x.p < ARRIVING) {
+      if (!g.arrivals) g.arrivals = new Map();
+      g.arrivals.set(a.id, performance.now() + ARRIVAL_MS);
+    }
     const [from, to] = messageSpan(x.p, x.trainee.length ? x.trainee[x.trainee.length - 1] : x.p);
     const at = (/** @type {number} */ q) => ({ x: a.x + (b.x - a.x) * q, z: a.z + (b.z - a.z) * q });
     const points = groundLine(at(from), at(to), 2 + 1.5 * linkWidth(l), MESSAGE_LIFT);
