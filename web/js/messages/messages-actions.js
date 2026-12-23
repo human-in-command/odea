@@ -447,6 +447,7 @@ async function hide(A, m, yes) {
  * @returns {string}
  */
 function hider(A, m) {
+  // m.author is either a handle record or a plain name, as the message carries it; both forms are read below.
   const author = /** @type {{ handle?: string } | string | null | undefined} */ (m.author);
   const authorHandle = author && typeof author === 'object'
     ? author.handle

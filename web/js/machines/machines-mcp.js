@@ -60,6 +60,7 @@ function allowlistRow(machineId, row, editable, reload) {
       asking.delete(id);
       await reload();
     } catch (caught) {
+      // A caught value is unknown under strict typing; the refusal status and body are read from it (a 409 asks for confirmation).
       const e = /** @type {{status?: number, body?: Record<string, unknown>}} */ (caught);
       const ask = e.status === 409 ? globalMcpConfirm(e.body, row.name, decision) : null;
       if (ask) {

@@ -88,6 +88,7 @@ export { action, repoLine, sectionIgnores, tagConnector };
 // ---------------------------------------------------------------------------------
 
 const VIEW_KEY = 'odea.machines.list.view';
+// matchMedia may be absent (some embedded environments): the fallback carries only matches, so the type is narrower than MediaQueryList.
 const PHONE = /** @type {{ matches: boolean, addEventListener?: MediaQueryList['addEventListener'] }} */ (
   globalThis.matchMedia ? globalThis.matchMedia('(max-width: 760px)') : { matches: false }
 );
@@ -136,6 +137,7 @@ let boardScroll = 0;
  * @returns {void}
  */
 export function askMachines(segments, shown) {
+  // toolsTarget returns a wider value than the two fields this screen reads: the tool and the compare flag.
   const next = /** @type {{ tool?: string, compare?: boolean } | null} */ (toolsTarget(segments));
   const from = target;
   if (JSON.stringify(next) === JSON.stringify(from)) return;

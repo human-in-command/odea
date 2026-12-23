@@ -28,6 +28,7 @@ export function launchConsentBlock(c, onGiven) {
         await onGiven();
       } catch (e) {
         button.disabled = false;
+        // A caught value is unknown under strict typing; the refusal status is read from it, and errorBox takes the error as it is.
         const err = /** @type {{status?: number}} */ (e);
         if (err.status !== 401) stat.appendChild(errorBox(e));
       }

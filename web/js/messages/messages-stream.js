@@ -62,6 +62,7 @@ function mountLeRest(box, mark, remainder, take, deps) {
     const beforeValue = win ? win.scrollHeight : 0;
     mark.after(...take(SLICE));
     if (win) {
+      // __stuck is a flag the scroll code sets on the window object; TypeScript does not declare it.
       win.scrollTop = /** @type {{ __stuck?: boolean }} */ (win).__stuck ? win.scrollHeight
         : topAfterAppend(top, beforeValue, win.scrollHeight);
     }
