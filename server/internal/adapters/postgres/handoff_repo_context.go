@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"odea/server/internal/domain"
@@ -10,7 +11,7 @@ import (
 // loadThreadOpenHumanCards returns the open decision cards (ask requests)
 // still awaiting a human answer on the thread, most recent first. It keeps
 // RequestsForMe/RequestsFromMe untouched: cards are a human-side summary.
-func loadThreadOpenHumanCards(ctx context.Context, q Querier, threadID, readsFrom int64) []domain.HandoffCardSummary {
+func loadThreadOpenHumanCards(ctx context.Context, q Querier, threadID, readsFrom int64) ([]domain.HandoffCardSummary, error) {
 	rows, err := q.Query(ctx, `
 		SELECT DISTINCT ON (m.id)
 		       m.id, m.content, m.created_at,
@@ -29,7 +30,7 @@ func loadThreadOpenHumanCards(ctx context.Context, q Querier, threadID, readsFro
 		LIMIT 10
 	`, threadID, readsFrom)
 	if err != nil {
-		return nil
+		return nil, fmt.Errorf("read cards of thread %d: %w", threadID, err)
 	}
 	defer rows.Close()
 
@@ -61,12 +62,15 @@ func loadThreadOpenHumanCards(ctx context.Context, q Querier, threadID, readsFro
 			PromptExcerpt: content,
 		})
 	}
-	return cards
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate cards of thread %d: %w", threadID, err)
+	}
+	return cards, nil
 }
 
 // loadThreadCorrectedCards returns the cards of the thread whose answer the
 // human corrected, most recent first.
-func loadThreadCorrectedCards(ctx context.Context, q Querier, threadID, readsFrom int64) []domain.HandoffCardSummary {
+func loadThreadCorrectedCards(ctx context.Context, q Querier, threadID, readsFrom int64) ([]domain.HandoffCardSummary, error) {
 	rows, err := q.Query(ctx, `
 		SELECT m.id, m.content, aa.corrected_at
 		FROM auto_answers aa
@@ -80,7 +84,7 @@ func loadThreadCorrectedCards(ctx context.Context, q Querier, threadID, readsFro
 		LIMIT 10
 	`, threadID, readsFrom)
 	if err != nil {
-		return nil
+		return nil, fmt.Errorf("read cards of thread %d: %w", threadID, err)
 	}
 	defer rows.Close()
 
@@ -98,5 +102,8 @@ func loadThreadCorrectedCards(ctx context.Context, q Querier, threadID, readsFro
 		}
 		cards = append(cards, card)
 	}
-	return cards
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate cards of thread %d: %w", threadID, err)
+	}
+	return cards, nil
 }

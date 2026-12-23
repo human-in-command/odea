@@ -41,7 +41,7 @@ func (s *Service) Login(ctx context.Context, in LoginInput) (LoginResult, error)
 		return LoginResult{}, domain.Forbidden(
 			apiv3.CodeCodeTooShort,
 			"Code too short for an external sign-in: set a personal code of at least 8 characters.",
-			"Sign in from the local network or reset your personal code on the server.",
+			"Sign in from the local network, then change your personal code under My sign-in methods.",
 		)
 	}
 	now := s.clock.Now().UTC()
@@ -96,7 +96,7 @@ func (s *Service) Login(ctx context.Context, in LoginInput) (LoginResult, error)
 	}
 	expiresAt := now.Add(domain.BrowserSessionTTL)
 	shortCode := isLegacyShortCode(in.Code)
-	if err := s.createLoginUISession(ctx, user, rawCookie, shortCode, remoteIP, origin, in.UserAgent, now, expiresAt); err != nil {
+	if err := s.createLoginUISession(ctx, user, factorData, rawCookie, shortCode, remoteIP, origin, in.UserAgent, now, expiresAt); err != nil {
 		return LoginResult{}, err
 	}
 	return LoginResult{
@@ -128,10 +128,22 @@ func (s *Service) loginFailureRefusal(ctx context.Context, keys []loginRateLimit
 			"Wait for the lockout period to expire before trying again.",
 		).WithRetryAfter(lockSec)
 	}
+	return wrongLoginOrCode()
+}
+
+func wrongLoginOrCode() *domain.Refusal {
 	return domain.Unauthorized(
 		apiv3.CodeWrongInterfaceCode,
 		"Invalid login or personal code.",
 		"Check your credentials and retry.",
+	)
+}
+
+func wrongCurrentCode() *domain.Refusal {
+	return domain.Forbidden(
+		apiv3.CodeWrongInterfaceCode,
+		"Wrong personal code.",
+		"Re-enter your personal access code and try again.",
 	)
 }
 
@@ -146,8 +158,15 @@ func (s *Service) lookupLoginUser(ctx context.Context, login string) (domain.Use
 	return s.stores.Users.GetUserByLogin(ctx, login)
 }
 
-func (s *Service) createLoginUISession(ctx context.Context, user domain.User, rawCookie string, shortCode bool, remoteIP, origin, userAgent string, now, expiresAt time.Time) error {
+func (s *Service) createLoginUISession(ctx context.Context, user domain.User, verified []byte, rawCookie string, shortCode bool, remoteIP, origin, userAgent string, now, expiresAt time.Time) error {
 	return s.tx.WithinTx(ctx, func(txCtx context.Context) error {
+		stored, err := s.codeStillStored(txCtx, user.ID, verified)
+		if err != nil {
+			return err
+		}
+		if !stored {
+			return wrongLoginOrCode()
+		}
 		if err := s.stores.Sessions.CreateUISession(txCtx, domain.UISession{
 			TokenHash: shared.SHA256Hex(rawCookie),
 			UserID:    user.ID,
@@ -367,6 +386,16 @@ func (s *Service) SessionState(ctx context.Context, cookieToken string) (authpor
 	return state, nil
 }
 
+// BrowserSessionEnded reports that the session behind cookieToken is gone or
+// expired, or its account no longer active. A lookup that fails says nothing.
+func (s *Service) BrowserSessionEnded(ctx context.Context, cookieToken string) bool {
+	sess, user, err := s.stores.Sessions.GetUISessionByTokenHash(ctx, shared.SHA256Hex(cookieToken))
+	if err != nil {
+		return errors.Is(err, domain.ErrNotFound)
+	}
+	return !sess.ExpiresAt.After(s.clock.Now().UTC()) || user.State != "active"
+}
+
 // Logout revokes the durable browser interface session associated with cookieToken.
 func (s *Service) Logout(ctx context.Context, cookieToken string) error {
 	trimmed := strings.TrimSpace(cookieToken)
@@ -380,20 +409,26 @@ func (s *Service) Logout(ctx context.Context, cookieToken string) error {
 // account gestures such as registering or withdrawing a passkey. It applies the
 // same off-LAN short-code refusal and IP/account lockout rules as UI sign-in.
 func (s *Service) VerifyUserCode(ctx context.Context, userID int64, login, code, remoteIP, userAgent string) error {
+	_, err := s.verifyUserCode(ctx, userID, login, code, remoteIP, userAgent)
+	return err
+}
+
+// verifyUserCode is VerifyUserCode, returning the factor the code was verified against.
+func (s *Service) verifyUserCode(ctx context.Context, userID int64, login, code, remoteIP, userAgent string) ([]byte, error) {
 	ip := strings.TrimSpace(remoteIP)
 	origin := ClassifyOrigin(ip)
 	if origin != "lan" && isLegacyShortCode(code) {
-		return domain.Forbidden(
+		return nil, domain.Forbidden(
 			apiv3.CodeCodeTooShort,
 			"Code too short for an external verification: set a personal code of at least 8 characters.",
-			"Perform this action from the local network or reset your personal code on the server.",
+			"From the local network, change your personal code under My sign-in methods.",
 		)
 	}
 
 	now := s.clock.Now().UTC()
 	limitKeys := loginRateLimitKeys(ip, strings.ToLower(strings.TrimSpace(login)), origin)
 	if remainingSec := s.checkLoginLocked(ctx, limitKeys, now); remainingSec > 0 {
-		return domain.NewRefusal(
+		return nil, domain.NewRefusal(
 			statusTooManyRequests,
 			apiv3.CodeLocked,
 			fmt.Sprintf("Too many failed attempts: code verification locked for %d s.", remainingSec),
@@ -404,32 +439,28 @@ func (s *Service) VerifyUserCode(ctx context.Context, userID int64, login, code,
 	factorData, err := s.stores.Sessions.GetCodeAuthFactor(ctx, userID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
-			return domain.Conflict(
+			return nil, domain.Conflict(
 				apiv3.CodeCodeNotSet,
 				"No personal code is configured for this account.",
 				"Set a personal access code first.",
 			)
 		}
-		return fmt.Errorf("load code factor: %w", err)
+		return nil, fmt.Errorf("load code factor: %w", err)
 	}
 	if !shared.VerifyPersonalCode(code, factorData) {
 		_ = s.stores.Sessions.RecordUILogin(ctx, &userID, false, ip, origin, userAgent, "code")
 		if lockSec := s.recordLoginFailure(ctx, limitKeys, now); lockSec > 0 {
-			return domain.NewRefusal(
+			return nil, domain.NewRefusal(
 				statusTooManyRequests,
 				apiv3.CodeLocked,
 				fmt.Sprintf("Wrong personal code. Too many failed attempts: locked for %d s.", lockSec),
 				"Wait for the lockout period to expire before trying again.",
 			).WithRetryAfter(lockSec)
 		}
-		return domain.Forbidden(
-			apiv3.CodeWrongInterfaceCode,
-			"Wrong personal code.",
-			"Re-enter your personal access code and try again.",
-		)
+		return nil, wrongCurrentCode()
 	}
 	s.clearLoginFailures(ctx, limitKeys)
-	return nil
+	return factorData, nil
 }
 
 // IssueUISession creates a new durable browser session cookie for an already

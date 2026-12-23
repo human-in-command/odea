@@ -357,6 +357,9 @@ type UsageResponse struct {
 	Rhythm         UsageRhythm                `json:"rhythm"`
 	Compare        UsageCompare               `json:"compare"`
 	Sessions       []UsageSessionItem         `json:"sessions"`
+	// Unread names the parts that could not be read. The list of codes can grow:
+	// ignore one you do not know.
+	Unread []UnreadPart `json:"unread,omitempty"`
 }
 
 // UsageSessionMinutesResponse is the wire payload for per-session minute-level detail,
@@ -376,4 +379,7 @@ type UsageSessionMinutesResponse struct {
 	Totals        UsageMeasureTotals       `json:"totals"`
 	Lineage       []UsageLineageStep       `json:"lineage"`
 	Minutes       []UsageSessionMinuteItem `json:"minutes"`
+	// Unread names the parts that could not be read. The list of codes can grow:
+	// ignore one you do not know.
+	Unread []UnreadPart `json:"unread,omitempty"`
 }

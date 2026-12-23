@@ -5,7 +5,9 @@ package postgres
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -69,8 +71,15 @@ func (r *OrchestrationRepo) BuildSessionThreadInventory(
 		loadInventoryActiveDocs(ctx, q, &inv, s.id, pinnedDeckIDs)
 		loadInventoryAttachments(ctx, q, &inv, s.id)
 		applyInventoryGoalStaleness(ctx, q, &inv, s, now)
-		inv.OpenCards = loadThreadOpenHumanCards(ctx, q, s.id, s.readsFrom)
-		inv.CorrectedCards = loadThreadCorrectedCards(ctx, q, s.id, s.readsFrom)
+		// A failed card read keeps the thread: the brief names what is missing.
+		var openErr, correctedErr error
+		inv.OpenCards, openErr = loadThreadOpenHumanCards(ctx, q, s.id, s.readsFrom)
+		inv.CorrectedCards, correctedErr = loadThreadCorrectedCards(ctx, q, s.id, s.readsFrom)
+		inv.OpenCardsUnread, inv.CorrectedCardsUnread = openErr != nil, correctedErr != nil
+		if err := errors.Join(openErr, correctedErr); err != nil {
+			slog.WarnContext(ctx, "handoff inventory: cards could not be read",
+				slog.Int64("session", sessionID), slog.String("error", err.Error()))
+		}
 		out = append(out, inv)
 	}
 	return domain.SortHandoffThreads(out), nil

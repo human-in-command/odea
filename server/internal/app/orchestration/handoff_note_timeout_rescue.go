@@ -139,6 +139,13 @@ func (s *Service) rescueHandoffSetup(
 		(!prep.ToolChanged || domain.ToolSupportsIsolation(prep.Tool)) {
 		prep.Isolation = strings.TrimSpace(iso)
 	}
+	consent, err := s.handoffConsentRefusal(ctx, domain.ActorOperator, sess, prep.Tool)
+	if err != nil {
+		return preparedHandoff{}, err
+	}
+	if consent != nil {
+		return preparedHandoff{}, consent
+	}
 	return prep, nil
 }
 
@@ -151,30 +158,18 @@ func (s *Service) rescueNoteExpiredInstruction(
 	prep preparedHandoff,
 	now time.Time,
 ) string {
-	loaded := loadHandoffContext(ctx, s.stores.HandoffInventory, sess.ID, sess.AgentID, now)
-	originalRole, originalBrief := s.resolveHandoffOriginalContext(ctx, sess)
 	requesterLabel := strings.TrimSpace(handoff.RequesterHandle)
 	if requesterLabel == "" {
 		requesterLabel = "Odea"
 	}
-	brief := domain.BuildSuccessorInstruction(domain.HandoffInstructionInput{
+	return s.loadHandoffContext(ctx, sess, now).Instruction(domain.HandoffInstructionInput{
 		Requester:      requesterLabel,
 		Automatic:      true,
 		OldSession:     sessionDisplayLabel(sess),
-		OriginalRole:   originalRole,
-		OriginalBrief:  originalBrief,
 		EmergencyCause: domain.UnavailableCauseNoteExpired,
-		Threads:        loaded.threads,
 		Choice:         prep.Choice,
-		Launched:       loaded.launched,
 		FallbackCredit: true,
 	})
-	if s.stores.Authz != nil {
-		if inTeam, err := s.stores.Authz.TakesPartInTeamThread(ctx, sess.ID); err == nil && inTeam {
-			brief = domain.TeamSessionNotice + "\n\n" + brief
-		}
-	}
-	return brief
 }
 
 // launchRescuedSuccessor creates the spawn action, links it and posts lines.

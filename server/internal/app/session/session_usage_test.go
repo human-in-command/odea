@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	sessionports "odea/server/internal/ports/session"
+	"odea/shared/apiv3"
+	"slices"
 	"testing"
 	"time"
 
@@ -31,6 +33,9 @@ type sessionUsageStubRepo struct {
 	accountSummary  sessionports.OwnerAccountUsageSummary
 	summaryErr      error
 	accounts        []sessionports.UsageAccountRow
+	handoffsErr     error
+	cyclesErr       error
+	minuteDetail    sessionports.SessionMinuteDetail
 
 	spawnCalled       bool
 	spawnQueryIDs     []int64
@@ -94,8 +99,11 @@ func (r *sessionUsageStubRepo) ListSessionMessageCounts(context.Context, []int64
 	return r.msgCounts, nil
 }
 
-func (r *sessionUsageStubRepo) ListOwnerAccountCycleVolumes(context.Context, int64, []sessionports.AccountCycleQuery) ([]domain.UsageCycleVolume, error) {
-	return nil, nil
+func (r *sessionUsageStubRepo) ListOwnerAccountCycleVolumes(_ context.Context, _ int64, q []sessionports.AccountCycleQuery) ([]domain.UsageCycleVolume, error) {
+	if r.cyclesErr != nil {
+		return nil, r.cyclesErr
+	}
+	return make([]domain.UsageCycleVolume, len(q)), nil
 }
 
 func (r *sessionUsageStubRepo) ListOwnerQuotaHistoryInRange(_ context.Context, _ int64, since, until time.Time) ([]domain.QuotaHistorySample, error) {
@@ -114,11 +122,11 @@ func (r *sessionUsageStubRepo) ListOwnerAccountUsageSummary(context.Context, int
 }
 
 func (r *sessionUsageStubRepo) ListOwnerHandoffUsage(context.Context, int64, time.Time, time.Time) ([]sessionports.HandoffUsageRow, error) {
-	return nil, nil
+	return nil, r.handoffsErr
 }
 
 func (r *sessionUsageStubRepo) GetSessionMinuteDetail(context.Context, int64, int64, time.Time, time.Time) (sessionports.SessionMinuteDetail, error) {
-	return sessionports.SessionMinuteDetail{}, nil
+	return r.minuteDetail, nil
 }
 
 func (r *sessionUsageStubRepo) ListOwnerLaunchChains(context.Context, int64, []int64) (sessionports.LaunchChains, error) {
@@ -226,6 +234,7 @@ func TestGetUIUsageSnapshotBestEffortSecondaryErrors(t *testing.T) {
 		repoColorsErr:   boom,
 		sessions:        []sessionports.UsageSessionRow{{ID: 11, Agent: "alice"}},
 		spawnActionsErr: boom,
+		handoffsErr:     boom,
 		subjectsErr:     boom,
 		oldestErr:       boom,
 		samplesErr:      boom,
@@ -238,7 +247,7 @@ func TestGetUIUsageSnapshotBestEffortSecondaryErrors(t *testing.T) {
 	now := time.Now().UTC()
 	snap, err := svc.GetUIUsageSnapshot(context.Background(), 7, now.Add(-24*time.Hour), now, domain.ParseUsageWindow("24h"))
 	if err != nil {
-		t.Fatalf("expected best-effort nil error, got %v", err)
+		t.Fatalf("a failed secondary read must not fail the answer, got %v", err)
 	}
 	if len(snap.Sessions) != 1 || snap.RepoSlots == nil || snap.Launches == nil || snap.ThreadSubjects == nil || snap.Samples == nil || snap.MessageCounts == nil {
 		t.Fatalf("expected initialized maps and session row, got %+v", snap)
@@ -246,9 +255,12 @@ func TestGetUIUsageSnapshotBestEffortSecondaryErrors(t *testing.T) {
 	if snap.MeasuredSince != nil {
 		t.Fatalf("expected nil MeasuredSince on error, got %v", snap.MeasuredSince)
 	}
-	sum := svc.GetOwnerAccountUsageSummary(context.Background(), 7, now)
-	if sum.ByAccount == nil || sum.ByProvider == nil {
-		t.Fatalf("expected initialized empty summary maps on error, got %+v", sum)
+	want := []apiv3.UnreadPart{
+		apiv3.UnreadPartRepoColors, apiv3.UnreadPartSessionLaunches, apiv3.UnreadPartMessageCounts,
+		apiv3.UnreadPartMeasuredSince, apiv3.UnreadPartHandoffs, apiv3.UnreadPartQuotaHistory,
+	}
+	if !slices.Equal(snap.Unread, want) {
+		t.Fatalf("Unread = %v, want %v", snap.Unread, want)
 	}
 }
 func (r *sessionUsageStubRepo) ListUsageCacheMinutes(context.Context, []int64, time.Time, time.Time) (map[int64][]domain.UsageCacheMinute, error) {

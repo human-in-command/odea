@@ -99,16 +99,20 @@ export function setG5() {
         fils: [...new Set(humThreads)],
       });
     }
-    else if (n.sess) entry.sessions.push({
-      id: n.id, started: Date.parse(n.sess.started_at) || null, chain: n.sess.chain || null,
-      repo: repoG5(n), travaille: sessionWorks(n.sess),
-      // in the city, a column is as tall as the work of the last hour, and stands by its launcher
-      pct: city ? cityWorkShare(n.sess.work_half_hours, Date.now()) : pctOf(n.sess),
-      code: n.sess.code, launcher: n.sess.live_launcher_code,
-      isMine: n.sess.is_mine !== false,
-      ownerName: n.sess.owner_display_name || null,
-      liaisonTeams: (n.sess.liaisons || n.sess.liaison || []).map((t) => t.id),
-    });
+    else if (n.sess) {
+      const past = city && replayCut() !== null ? n.sess.__then : null;
+      if (past?.works) n.__absent = false;   // at work: never dimmed for having written nothing
+      entry.sessions.push({
+        id: n.id, started: Date.parse(n.sess.started_at) || null, chain: n.sess.chain || null,
+        repo: repoG5(n), travaille: past ? past.works : sessionWorks(n.sess),
+        // in the city, a column is as tall as the work of the last hour, and stands by its launcher
+        pct: past ? past.pct : city ? cityWorkShare(n.sess.work_half_hours, Date.now()) : pctOf(n.sess),
+        code: n.sess.code, launcher: n.sess.live_launcher_code,
+        isMine: n.sess.is_mine !== false,
+        ownerName: n.sess.owner_display_name || null,
+        liaisonTeams: (n.sess.liaisons || n.sess.liaison || []).map((t) => t.id),
+      });
+    }
   }
   const inReplay = replayCut() !== null;
   const memory = inReplay ? null : graph.g5Memory;
@@ -138,7 +142,8 @@ export function setG5() {
   graph.g5 = d;
   updateIslands();
   const centers = new Map(d.iles.map((i) => [i.repo, i]));
-  drawStreets(city ? cityStreets(entry.sessions, d.sessions, centers) : [], city ? cityBases(entry.sessions, d.sessions) : []);
+  drawStreets(city ? cityStreets(entry.sessions, d.sessions, centers) : [],
+    (seen) => (city ? cityBases(entry.sessions, d.sessions, seen) : []));
   // New data already restart the engine; otherwise the restart waits for the library to have
   // set up its simulation (restarting before made the frame fail).
   if (moves && !graph.donneesNeuves) {

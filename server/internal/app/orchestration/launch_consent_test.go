@@ -3,7 +3,9 @@ package orchestration
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
+	"time"
 
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
@@ -63,6 +65,82 @@ func TestHandoffRefusesAToolAwaitingConsent(t *testing.T) {
 		}
 		if quad.Refusal == nil || quad.Refusal.Code != apiv3.CodeToolConsentRequired || !errors.Is(quad.Refusal, want) {
 			t.Fatalf("%s: refusal = %v, want %s %v", kind, quad.Refusal, apiv3.CodeToolConsentRequired, want)
+		}
+	}
+}
+
+// consentHandoffEnv is a session whose handoff waits for its note past the
+// deadline, on a tool that declares the given launch consent ("" for none).
+func consentHandoffEnv(state string) (*Service, *failingReads) {
+	svc, repo := failedReadEnv()
+	if state != "" {
+		repo.installations[0].Capabilities = []byte(`{"launch_consent":{"kind":"unprompted_actions","state":"` + state + `"},"models":["claude-sonnet-5-5"]}`)
+	}
+	due := time.Date(2026, 12, 14, 17, 0, 0, 0, time.UTC)
+	repo.handoffs = map[int64]domain.Handoff{501: {
+		ID: 7, SessionID: 501, State: domain.HandoffStateNote, TriggerKind: "manual", DueAt: &due,
+		Parameters: []byte(`{"tool":"claude-code","model":"claude-sonnet-5-5"}`),
+	}}
+	stores := svc.stores
+	stores.HandoffCore = &handoffByID{lot1aOrchRepo: repo.lot1aOrchRepo}
+	svc.stores = stores
+	return svc, repo
+}
+
+func depositNote(svc *Service, kind domain.ActorKind) error {
+	actor := domain.Actor{Kind: kind, UserID: 1}
+	if kind == domain.ActorSession {
+		actor.SessionID, actor.AgentID, actor.MachineID = 501, 11, 10
+	}
+	_, _, err := svc.DepositHandoffNote(context.Background(), actor, 501, "continue the work")
+	return err
+}
+
+// A deposit whose successor waits for the owner's consent is refused with its
+// reason and writes nothing (#2087).
+func TestHandoffDepositRefusesAToolAwaitingConsent(t *testing.T) {
+	cases := map[domain.ActorKind]error{domain.ActorOperator: domain.ErrConflict, domain.ActorSession: domain.ErrForbidden}
+	for kind, want := range cases {
+		svc, repo := consentHandoffEnv("required")
+		err := depositNote(svc, kind)
+		var ref *domain.Refusal
+		if !errors.As(err, &ref) || ref.Code != apiv3.CodeToolConsentRequired || !errors.Is(err, want) {
+			t.Fatalf("%s: err = %v, want %s %v", kind, err, apiv3.CodeToolConsentRequired, want)
+		}
+		if !strings.Contains(ref.WhatToDo, "stores nothing") {
+			t.Errorf("%s: what_to_do = %q, want it to say that nothing is stored", kind, ref.WhatToDo)
+		}
+		if h := repo.handoffs[501]; len(repo.createdActions) != 0 || h.State != domain.HandoffStateNote || h.HandoffNote != "" {
+			t.Errorf("%s: a refused deposit wrote: %+v %+v", kind, repo.createdActions, h)
+		}
+	}
+}
+
+// At the deadline, the emergency relaunch is refused by the same rule: no
+// launch, and a refusal that the sweeper does not retry (#2087).
+func TestExpiredHandoffRescueRefusesAToolAwaitingConsent(t *testing.T) {
+	svc, repo := consentHandoffEnv("required")
+	rescued, err := svc.RescueExpiredHandoff(context.Background(), 7)
+	var ref *domain.Refusal
+	if rescued || !errors.As(err, &ref) || ref.Code != apiv3.CodeToolConsentRequired || errors.Is(err, domain.ErrUnavailable) {
+		t.Fatalf("rescued=%v err=%v, want a %s refusal", rescued, err, apiv3.CodeToolConsentRequired)
+	}
+	if len(repo.createdActions) != 0 || repo.handoffs[501].State != domain.HandoffStateNote {
+		t.Fatalf("launched without the consent: %+v %+v", repo.createdActions, repo.handoffs[501])
+	}
+}
+
+// With the consent given, or none asked, both launch the successor.
+func TestHandoffDepositAndRescueLaunchWithoutAnAwaitedConsent(t *testing.T) {
+	for _, state := range []string{"given", ""} {
+		svc, repo := consentHandoffEnv(state)
+		if err := depositNote(svc, domain.ActorSession); err != nil || len(repo.createdActions) != 1 {
+			t.Errorf("deposit, consent %q: err=%v actions=%d, want one launch", state, err, len(repo.createdActions))
+		}
+		svc, repo = consentHandoffEnv(state)
+		rescued, err := svc.RescueExpiredHandoff(context.Background(), 7)
+		if err != nil || !rescued || len(repo.createdActions) != 1 {
+			t.Errorf("rescue, consent %q: rescued=%v err=%v actions=%d, want one launch", state, rescued, err, len(repo.createdActions))
 		}
 	}
 }

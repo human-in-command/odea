@@ -10,6 +10,7 @@
 import { CITY } from './network-render-city.js';
 import { HOLO } from './network-render-holo.js';
 import { PLAIN } from './network-render-plain.js';
+import { keepRendering, keptRendering } from './network-rendering-choice.js';
 import { backgroundTexture } from './network-textures.js';
 import { tp } from '../i18n/i18n-pure.js';
 
@@ -44,17 +45,18 @@ export const RENDERS = {
 
 // Plain is the default, and the city is offered beside it in the "Rendering" menu; the others
 // remain in RENDERS but nothing leads to them (neither menu nor a choice kept from a previous
-// visit).
+// visit, which only brings back an offered one).
 export const OFFERED_RENDERS = ['epure', 'city'];
-let nameRendered = OFFERED_RENDERS[0];
+let nameRendered = keptRendering(OFFERED_RENDERS);
 export function rendered() { return RENDERS[nameRendered] || RENDERS.avance; }
 
 /** The name of the chosen rendering. */
 export function renderedName() { return nameRendered; }
 
-/** Choose a rendering by name; false when the name is not in the table. */
+/** Choose a rendering by name and keep the choice; false when the name is not in the table. */
 export function selectRendered(name) {
   if (!RENDERS[name]) return false;
   nameRendered = name;
+  keepRendering(name);
   return true;
 }

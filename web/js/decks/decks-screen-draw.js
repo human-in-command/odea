@@ -73,7 +73,7 @@ function focusKeyOf(ctx) {
   if (!a || !renderedZones.some((z) => z.contains(a))) return null;
   const el = /** @type {HTMLElement|null} */ (a.closest('[data-f]'));
   if (!el) return null;
-  const c = /** @type {HTMLElement|null} */ (el.closest('.trv-card'));
+  const c = /** @type {HTMLElement|null} */ (el.closest('.trv-card, .trv-trow'));
   const txt = (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT') ? /** @type {HTMLTextAreaElement|HTMLInputElement} */ (el) : null;
   return {
     f: el.dataset.f,

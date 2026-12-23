@@ -52,7 +52,17 @@
  */
 
 /**
+ * True when a session's detail has something to show: rows, or a part that could not be read.
+ * @param {UsageSessionMinutesPayload | null | undefined} payload
+ * @returns {boolean}
+ */
+export function hasSessionDetail(payload) {
+  return Boolean(payload && (payload.minutes?.length || payload.lineage?.length || payload.unread?.length));
+}
+
+/**
  * @typedef {object} UsageSessionMinutesPayload
+ * @property {string[]} [unread]
  * @property {number} session_id
  * @property {string | null} [code]
  * @property {string | null} [role]

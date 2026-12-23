@@ -56,6 +56,7 @@ const (
 	CodeCodeUsed                RefusalCode = "code_used"
 	CodeCodeNotSet              RefusalCode = "code_not_set"
 	CodeCodeTooShort            RefusalCode = "code_too_short"
+	CodeCodeUnchanged           RefusalCode = "code_unchanged"
 	CodeMalformedCode           RefusalCode = "malformed_code"
 	CodeUnreadableCode          RefusalCode = "unreadable_code"
 	CodeUnknownCode             RefusalCode = "unknown_code"

@@ -2759,6 +2759,7 @@ export interface Apiv3PulseResponse {
   window_s: number;
   expire_after_h: number;
   sessions_by_type: Apiv3PulseSessionsByType;
+  unread?: Apiv3UnreadPart[];
 }
 
 /** Go: odea/shared/apiv3.PulseScope */
@@ -3858,7 +3859,7 @@ export interface Apiv3UnmergeResponse {
 }
 
 /** Go: odea/shared/apiv3.UnreadPart */
-export type Apiv3UnreadPart = 'account_aliases' | 'account_choices' | 'agent_identities' | 'auto_handoff_count' | 'awaiting_human' | 'confirmed_roots' | 'human_wakeup' | 'ignored_repositories' | 'installations' | 'machine_choices' | 'machine_load' | 'machine_tokens' | 'merge_targets' | 'open_sessions' | 'quotas' | 'successor_presence' | 'thread_projects' | 'thread_sheet' | 'token_activity' | 'tool_accounts';
+export type Apiv3UnreadPart = 'account_aliases' | 'account_choices' | 'account_usage' | 'agent_identities' | 'auto_handoff_count' | 'awaiting_human' | 'confirmed_roots' | 'cycle_volumes' | 'ended_sessions' | 'handoffs' | 'human_wakeup' | 'ignored_repositories' | 'installations' | 'last_messages' | 'launch_threads' | 'machine_choices' | 'machine_load' | 'machine_tokens' | 'measured_since' | 'merge_targets' | 'message_counts' | 'open_sessions' | 'quota_history' | 'quotas' | 'repo_colors' | 'session_actions' | 'session_launches' | 'session_lineage' | 'session_threads' | 'subscriptions' | 'successor_presence' | 'takeovers' | 'thread_links' | 'thread_projects' | 'thread_sheet' | 'thread_subjects' | 'token_activity' | 'tool_accounts';
 
 /** Go: odea/shared/apiv3.UpdateRequestStatusInner */
 export interface Apiv3UpdateRequestStatusInner {
@@ -4089,6 +4090,7 @@ export interface Apiv3UsageModelsResponse {
   unshared: Apiv3UsageModelRow[] | null;
   unknown_share: number;
   mixed_plans: number;
+  unread?: Apiv3UnreadPart[];
 }
 
 /** Go: odea/shared/apiv3.UsagePaidQuotaEstimate */
@@ -4155,6 +4157,7 @@ export interface Apiv3UsageResponse {
   rhythm: Apiv3UsageRhythm;
   compare: Apiv3UsageCompare;
   sessions: Apiv3UsageSessionItem[] | null;
+  unread?: Apiv3UnreadPart[];
 }
 
 /** Go: odea/shared/apiv3.UsageRhythm */
@@ -4249,6 +4252,7 @@ export interface Apiv3UsageSessionMinutesResponse {
   totals: Apiv3UsageMeasureTotals;
   lineage: Apiv3UsageLineageStep[] | null;
   minutes: Apiv3UsageSessionMinuteItem[] | null;
+  unread?: Apiv3UnreadPart[];
 }
 
 /** Go: odea/shared/apiv3.UsageSleepSummary */
@@ -4852,6 +4856,11 @@ export interface AuthTechnicalTelemetryJSON {
   db_ok: boolean;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/auth.uiCodeChangeResponseJSON */
+export interface AuthUiCodeChangeResponseJSON {
+  changed: boolean;
+}
+
 /** Go: odea/server/internal/adapters/httpapi/auth.uiLoginResponseJSON */
 export interface AuthUiLoginResponseJSON {
   user: AuthUiUserJSON;
@@ -5091,6 +5100,11 @@ export interface ContentDeckRemarkListResponse {
   next_cursor: string | null;
   refs?: Apiv3TextRefsResponse;
   total: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.deckVerdictsResponse */
+export interface ContentDeckVerdictsResponse {
+  blocks: Apiv3BlockResponse[] | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/content.destroyHumanSecretResponse */
@@ -6726,6 +6740,9 @@ export interface DomainToolCacheEfficiency {
 /** Go: odea/server/internal/domain.ToolConnectionState */
 export type DomainToolConnectionState = 'connected' | 'degraded' | 'disconnected' | 'unknown';
 
+/** Go: odea/server/internal/domain.UIMeasureState */
+export type DomainUIMeasureState = 'measured' | 'not_reported' | 'unreadable';
+
 /** Go: odea/server/internal/domain.UnansweredRequest */
 export interface DomainUnansweredRequest {
   recipients?: string[];
@@ -8016,6 +8033,7 @@ export interface SessionUiSessionsListResponse {
   ended_since_days: number;
   active: boolean;
   auto_handoff: AutoHandoffSettingsResponse | null;
+  unread?: Apiv3UnreadPart[];
 }
 
 /** Go: odea/server/internal/adapters/httpapi/session.uiUsageModelGroup */
@@ -8066,6 +8084,7 @@ export interface SessionUiUsageResponse {
   context_cost?: Apiv3UsageContextCostSummary;
   rhythm?: Apiv3UsageRhythm;
   compare?: Apiv3UsageCompare;
+  unread?: Apiv3UnreadPart[];
 }
 
 /** Go: odea/server/internal/adapters/httpapi/session.uiUsageSessionItem */
@@ -9912,9 +9931,9 @@ export interface UiQuotaUsage7d {
   output: number;
   cache_read: number;
   cache_write: number;
-  cache_write_measure: Apiv3MeasureState;
+  cache_write_measure: DomainUIMeasureState;
   requests: number;
-  requests_measure: Apiv3MeasureState;
+  requests_measure: DomainUIMeasureState;
   sessions: number;
   daily: number[] | null;
 }
@@ -9926,9 +9945,9 @@ export interface UiQuotaUsageSummary {
   output: number;
   cache_read: number;
   cache_write: number;
-  cache_write_measure: Apiv3MeasureState;
+  cache_write_measure: DomainUIMeasureState;
   requests: number;
-  requests_measure: Apiv3MeasureState;
+  requests_measure: DomainUIMeasureState;
   sessions: number;
 }
 
@@ -9967,6 +9986,7 @@ export interface UiQuotasForecastResponse {
 export interface UiQuotasResponse {
   now: string;
   tool_accounts: UiQuotaAccountItem[] | null;
+  unread?: Apiv3UnreadPart[];
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.recentDelivery */
@@ -10747,6 +10767,7 @@ export interface Routes {
   'POST /api/v3/threads/{thread_id}/secrets/{secret_id}/claim': ContentClaimSecretResponse;
   'POST /api/v3/threads/{thread_id}/sessions': Apiv3LaunchResult;
   'POST /api/v3/threads/{thread_id}/wakeups': Apiv3CreateWakeupResponse;
+  'POST /api/v3/ui/account/code': AuthUiCodeChangeResponseJSON;
   'POST /api/v3/ui/actions/{action_id}/close': UiCloseActionResponse | UiCloseActionSeenResponse;
   'POST /api/v3/ui/answer': UiQuestionAnswerJSON;
   'POST /api/v3/ui/auth-factors/alerts/{alert_id}/seen': AuthPasskeyAlertSeenJSON;
@@ -10849,6 +10870,7 @@ export interface Routes {
   'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/restore': Apiv3DeckResponse;
   'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/sections': Apiv3BlockResponse;
   'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/unpin': Apiv3DeckResponse;
+  'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/verdicts': ContentDeckVerdictsResponse;
   'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/visit': UiVisitDeckResponseJSON;
   'POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/archive': Apiv3DocumentResponse;
   'POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/erase': UiEraseDocumentJSON;

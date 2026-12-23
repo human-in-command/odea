@@ -9,6 +9,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"odea/server/internal/domain"
@@ -95,6 +96,10 @@ func WriteError(w http.ResponseWriter, r *http.Request, logger *slog.Logger, err
 		}
 		if actor, ok := ActorFromContext(reqCtx); ok && actor.IsAuthenticated() {
 			attrs = append(attrs, slog.String("actor_kind", string(actor.Kind)))
+		}
+		if isSessionSecretRefusal(envelope.Error) {
+			// The reference resolved to a session before its secret was judged.
+			attrs = append(attrs, slog.String("session_ref", strings.TrimSpace(r.Header.Get("X-Odea-Session"))))
 		}
 		if includeCause && err != nil {
 			attrs = append(attrs, slog.String("cause", err.Error()))

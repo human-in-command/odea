@@ -17,6 +17,7 @@ type sessionPulseStubRepo struct {
 	endedPairsErr   error
 	openSessions    []sessionports.PulseOpenSessionRow
 	openSessionsErr error
+	ancestorsErr    error
 
 	threadsCalled bool
 	endedCalled   bool
@@ -57,7 +58,7 @@ func (r *sessionPulseStubRepo) ListPulseOpenSessions(context.Context, []int64, b
 }
 
 func (r *sessionPulseStubRepo) ListPulseSessionAncestors(context.Context, []int64, bool, int64) ([]sessionports.PulseSessionAncestorRow, error) {
-	return nil, nil
+	return nil, r.ancestorsErr
 }
 
 func (r *sessionPulseStubRepo) ListPulseLaunchThreads(context.Context, []int64) ([]sessionports.PulseLaunchThreadRow, error) {
@@ -147,20 +148,30 @@ func TestGetPulseSnapshotBestEffortSecondaryReads(t *testing.T) {
 		agents: []sessionports.PulseAgentRow{
 			{ID: 1, MachineID: 10, OwnerUserID: 1, Name: "alice", Machine: "host-a", Handle: "alice@host-a", CreatedAt: now, LastSeenAt: now},
 		},
-		threadPairsErr:  errors.New("threads failed"),
-		endedPairsErr:   errors.New("ended failed"),
-		openSessionsErr: errors.New("open failed"),
+		threadPairsErr: errors.New("threads failed"),
+		endedPairsErr:  errors.New("ended failed"),
 	}
 	svc := NewService(nil, Stores{Pulse: repo}, nil, nil, "test")
 
 	snap, err := svc.GetPulseSnapshot(context.Background(), false, 1)
 	if err != nil {
-		t.Fatalf("expected best-effort nil error, got %v", err)
+		t.Fatalf("a failed secondary read must not fail the answer, got %v", err)
 	}
 	if len(snap.Agents) != 1 || len(snap.MachineIDs) != 1 {
 		t.Fatalf("expected agent and machine preserved, got agents=%d machines=%d", len(snap.Agents), len(snap.MachineIDs))
 	}
 	if len(snap.ThreadPairs) != 0 || len(snap.EndedPairs) != 0 || len(snap.AllOpenSessionIDs) != 0 {
 		t.Fatal("expected empty secondary slices on secondary errors")
+	}
+}
+
+func TestGetPulseSnapshotOpenSessionsErrorPropagates(t *testing.T) {
+	t.Parallel()
+	boom := errors.New("open failed")
+	repo := &sessionPulseStubRepo{agents: []sessionports.PulseAgentRow{{ID: 1}}, openSessionsErr: boom}
+	svc := NewService(nil, Stores{Pulse: repo}, nil, nil, "test")
+
+	if _, err := svc.GetPulseSnapshot(context.Background(), false, 1); !errors.Is(err, boom) {
+		t.Fatalf("err = %v", err)
 	}
 }

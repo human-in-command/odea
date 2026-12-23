@@ -591,7 +591,7 @@ func TestAuthServiceRefreshesSessionLastSeenDebouncedPostgres(t *testing.T) {
 		t.Fatalf("insert session: %v", err)
 	}
 
-	actor, err := authSvc.ResolveActor(ctx, authports.NewAuthCredentials(rawTok, code, "", false, "", "127.0.0.1", "test"))
+	actor, err := authSvc.ResolveActor(ctx, authports.NewAuthCredentials(rawTok, code, "", "", false, "", "127.0.0.1", "test"))
 	if err != nil {
 		t.Fatalf("ResolveActor: %v", err)
 	}

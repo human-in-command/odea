@@ -1,7 +1,7 @@
 /*
  * Odea v2 — the user's interface, network-city-streets.js:
- * the streets and bases of the city in the scene, redone when they move; a street that leaves
- * fades where it lay. Owner of those objects (`graph.streets`).
+ * the streets and bases of the city in the scene, redone when they move or the filter changes;
+ * a street that leaves fades where it lay. Owner of those objects (`graph.streets`).
  *
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
@@ -9,6 +9,7 @@
 import { FADE_MS } from './network-birth.js';
 import { graph } from './network-graph.js';
 import { paletteScene } from './network-palette.js';
+import { shownOf } from './network-sieve.js';
 
 /** What is left of a street or base while something is hovered, so that its threads show. */
 const HOVERED = 0.14;
@@ -110,22 +111,48 @@ function baseObjects(V, bases) {
   });
 }
 
+/** Whether the filter still shows a session: its street and base go with its column. */
+function seen(/** @type {string} */ id) { return shownOf(id) > 0.5; }
+
 /**
  * Draws the streets and bases of the city (see `cityStreets`, `cityBases`), empty lists taking
  * them away.
  *
  * @param {import('./network-city-streets-pure.js').Street[]} streets
- * @param {import('./network-city-streets-pure.js').Base[]} bases
+ * @param {(seen: (id: string) => boolean) => import('./network-city-streets-pure.js').Base[]} basesOf
  */
-export function drawStreets(streets, bases) {
+export function drawStreets(streets, basesOf) {
+  /** @type {any} */ (graph).streetsInput = { streets, basesOf };
+  redraw();
+}
+
+/**
+ * Each frame: redoes the streets and bases when the filter hides or brings back a session. The
+ * other renderings have none.
+ */
+export function sieveStreets() {
+  const g = /** @type {any} */ (graph), input = g.streetsInput;
+  if (!input?.streets.length) return;
+  const hidden = [...g.nodes.keys()].filter((id) => !seen(id)).join(',');
+  if (hidden === (g.streetsHidden || '')) return;
+  redraw();
+}
+
+/** Brings the scene to what the last streets and the filter ask. */
+function redraw() {
   const g = /** @type {any} */ (graph), V = g.V, scene = g.G && g.G.scene();
-  if (!scene) return;
-  const sig = [paletteScene().version, ...streets.map((s) => [s.id, s.repo, s.working, g.repoTints?.get(s.repo),
-    s.triangles.map(Math.round).join(',')].join(':')), ...bases.map((b) => [b.repo, b.filled, g.repoTints?.get(b.repo),
+  if (!scene || !g.streetsInput) return;
+  const { streets: all, basesOf } = g.streetsInput;
+  g.streetsHidden = [...g.nodes.keys()].filter((id) => !seen(id)).join(',');
+  const streets = all.filter((/** @type {any} */ s) => seen(s.id) && seen(s.from));
+  const bases = basesOf(seen);
+  const sig = [paletteScene().version, ...streets.map((/** @type {any} */ s) => [s.id, s.repo, s.working, g.repoTints?.get(s.repo),
+    s.triangles.map(Math.round).join(',')].join(':')), ...bases.map((/** @type {any} */ b) => [b.repo, b.filled, g.repoTints?.get(b.repo),
     b.lines.map(Math.round).join(',')].join(':'))].join('|');
   if (sig === (g.streetsSig || '')) return;
   g.streetsSig = sig;
-  const stays = new Set(streets.map((s) => s.id));
+  // what the filter hides goes with its column, without the fade of a departure
+  const stays = new Set(all.map((/** @type {any} */ s) => s.id));
   // leaving the city takes everything away at once
   if (streets.length) {
     for (const s of g.streetList || []) if (!stays.has(s.id)) {

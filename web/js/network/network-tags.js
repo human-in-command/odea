@@ -9,6 +9,7 @@
  */
 
 import { rendered } from './network-renders.js';
+import { replayCut } from './network-timeline.js';
 import { cityNamed, citySlot } from './network-labels-pure.js';
 import { $, appendAll, clear, doSessionName, h, sessionState } from '../core/core.js';
 import { DAY_CURVE, accountOf, armedWakeup, labelRankG5, lastActivity, machineOf } from './network-pure.js';
@@ -56,7 +57,8 @@ function namedInView(key, el, radius) {
   if (!rendered().city) return true;
   const g = /** @type {any} */ (graph), n = g.nodes.get(key);
   if (!n) return true;
-  el.classList.toggle('lead', n.__rank > 0);
+  // in a replay, a lead at rest is named discreetly: the bold names are those at work then
+  el.classList.toggle('lead', n.__rank > 0 && replayCut() === null);
   return cityNamed({ radius, thread: !!n.fil, working: !!n.sess && sessionWorks(n.sess), leads: n.__rank > 0,
     active: el.classList.contains('fil-actif'),
     picked: (g.hoverNode && g.hoverNode.id === key) || !!(g.nbrs && g.nbrs.has(key)) });
@@ -175,7 +177,7 @@ export function resolveTagsG5(pending, wL, hTotal, hover, islands) {
   const zone = currentZone(wL, hTotal);
   const capW = Math.max(40, wL - margin * 2 - 14);
   const city = !!rendered().city;
-  const rank = (p) => labelRankG5({ guard: p.garde, leads: p.leads, working: p.travaille, active: p.actif,
+  const rank = (p) => labelRankG5({ guard: p.garde, leads: p.leads && (replayCut() === null || p.travaille), working: p.travaille, active: p.actif,
     armed: p.armed, thread: p.fil });
   for (const p of pending) {
     if (p.el.classList.contains('carte')) p.el.classList.toggle('hovered', p.key === hover);
@@ -257,7 +259,8 @@ export function sessionTag(el, s) {
   const em = measureState(cm);   // failure said, cumulative total never a %
   const age = measureAge(cm);       // the label dates its figure
   const act = s.session_id != null ? activitySession(s.session_id) : null;
-  const working = !!act && knownState(act.activity) === 'working';
+  const working = s.__then && replayCut() !== null ? s.__then.works
+    : !!act && knownState(act.activity) === 'working';
   // a single card shape, at work as at rest; at rest it is greyed (`repos`), the state dot
   // says the rest.
   const sinceJob = working ? null : backgroundJob(s);

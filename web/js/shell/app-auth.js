@@ -12,7 +12,7 @@ import { appEl, registerLockHandler, setCurrent } from './state.js';
 import { forgetForYou } from '../for-you/for-you.js';
 import { applyLanguageDom, t } from '../i18n/i18n.js';
 import { tp } from '../i18n/i18n-pure.js';
-import { isPrefilled, suggestShortLogin } from '../admin/logins-pure.js';
+import { codeMatches, isPrefilled, suggestShortLogin } from '../admin/logins-pure.js';
 import { browserMessage, credentialJson, requestOptions } from '../admin/passkeys-pure.js';
 
 const LOGIN_KEY = 'odea.login';
@@ -291,7 +291,7 @@ function wireSetupForm(lk) {
     const code2 = sCode2?.value || '';
     if (!email || !email.includes('@')) { setSetupMsg(lk, t('setup.err_email'), true); sEmail?.focus(); return; }
     if (!login || login.length < 2) { setSetupMsg(lk, t('setup.err_login'), true); sLogin?.focus(); return; }
-    if (code.length < 8) { setSetupMsg(lk, t('setup.err_code_len'), true); sCode?.focus(); return; }
+    if (!codeMatches(code)) { setSetupMsg(lk, t('setup.err_code_len'), true); sCode?.focus(); return; }
     if (code !== code2) { setSetupMsg(lk, t('setup.err_code_match'), true); sCode2?.focus(); return; }
     lk.sending = true;
     if (lk.setupGo) lk.setupGo.disabled = true;

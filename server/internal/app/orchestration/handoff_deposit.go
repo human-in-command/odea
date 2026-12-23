@@ -414,6 +414,13 @@ func (s *Service) prepareHandoffDepositLaunch(ctx context.Context, actor domain.
 			prep.Isolation = strings.TrimSpace(iso)
 		}
 	}
+	consent, err := s.handoffConsentRefusal(ctx, actor.Kind, sess, prep.Tool)
+	if err != nil {
+		return preparedHandoff{}, err
+	}
+	if consent != nil {
+		return preparedHandoff{}, depositConsentRefusal(consent, actor.Kind)
+	}
 	return prep, nil
 }
 
@@ -444,8 +451,9 @@ func (s *Service) buildHandoffDepositParams(ctx context.Context, actor domain.Ac
 	if requesterLabel == "" {
 		requesterLabel = sess.Handle()
 	}
-	instruction := s.buildSuccessorInstruction(ctx, sess, requesterLabel, trimmed, prep.Choice, prep.FallbackCredit, now, false)
-	originalRole, originalBrief := s.resolveHandoffOriginalContext(ctx, sess)
+	loaded := s.loadHandoffContext(ctx, sess, now)
+	instruction := buildSuccessorInstruction(loaded, sess, requesterLabel, trimmed, prep.Choice, prep.FallbackCredit, false)
+	originalRole, originalBrief := loaded.OriginalRole, loaded.OriginalBrief
 	paramsMap := map[string]any{
 		"machine_id":             sess.MachineID,
 		"machine":                sess.MachineName,

@@ -121,4 +121,5 @@ type CreditHandoffContextRepository interface {
 	ResolveHandoffOriginalContext(ctx context.Context, sessionID int64) (string, string, error)
 	BuildSessionThreadInventory(ctx context.Context, sessionID, agentID int64, now time.Time) ([]domain.HandoffThreadInventory, error)
 	ListAliveSpawnedSessions(ctx context.Context, sessionID int64) ([]domain.HandoffLaunchedSession, error)
+	TakesPartInTeamThread(ctx context.Context, sessionID int64) (bool, error)
 }

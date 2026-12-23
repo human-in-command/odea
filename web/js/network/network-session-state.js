@@ -22,6 +22,7 @@ import { workingSynced } from './network-pure.js';
  * "working" counter), not the listening state: "busy" only says it is not listening.
  */
 export function sessionWorks(s) {
+  if (s && s.__then && replayCut() !== null) return s.__then.works;   // the city, in replay
   const a = s && s.session_id != null ? activitySession(s.session_id) : null;
   return !!a && sessionActivityState(a) === 'working';
 }
@@ -57,6 +58,8 @@ export function sessionSceneColor(s) {
 
 export function sessionSceneState(n) {
   const s = n && n.sess;
+  // at work at the replayed instant: its project's color, whatever it has become since
+  if (s && s.__then?.works && replayCut() !== null) return 'ecoute';
   if (s && (showsHibernatedBadge(s) || s.state === 'hibernated')) return 'hibernated';
   const st = sessionState(s);
   if (s && s.is_mine === false && graph.b2Model && s.state !== 'ended') {
@@ -66,6 +69,7 @@ export function sessionSceneState(n) {
 }
 
 export function sessionSceneWorks(n, nowMs) {
+  if (n && n.sess && n.sess.__then && replayCut() !== null) return n.sess.__then.works;
   if (n && n.sess && n.sess.is_mine === false && graph.b2Model && n.sess.state !== 'ended' && n.__inOpenSharedThread) {
     return true;
   }

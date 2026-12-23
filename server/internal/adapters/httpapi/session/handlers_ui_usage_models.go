@@ -55,6 +55,7 @@ func (h *Handler) handleUIUsageModels(w http.ResponseWriter, r *http.Request) {
 	in.Chain, in.Edges = chains.Sessions, chains.Edges
 
 	out := domain.BuildUsageModels(in)
+	out.Unread = view.unread
 	out.Since = filters.Since.Format(time.RFC3339Nano)
 	out.Until = filters.Until.Format(time.RFC3339Nano)
 	httpx.WriteJSON(w, http.StatusOK, out)

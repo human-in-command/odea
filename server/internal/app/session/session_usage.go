@@ -3,10 +3,12 @@ package session
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"odea/shared/apiv3"
 	"strings"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	sessionports "odea/server/internal/ports/session"
 )
@@ -37,6 +39,9 @@ type UIUsageSnapshot struct {
 	// meaningful when HandoffsLoaded: a failed read is unknown, not "none".
 	Handoffs       []sessionports.HandoffUsageRow
 	HandoffsLoaded bool
+	// Unread names the secondary reads that failed: their part of the snapshot
+	// is empty and says nothing about what is stored.
+	Unread []apiv3.UnreadPart
 }
 
 // UIUsageViewOptions controls which optional secondary reads GetUIUsageViewData performs.
@@ -48,7 +53,8 @@ type UIUsageViewOptions struct {
 
 // GetUIUsageSnapshot loads repository colors, usage sessions, spawn metadata,
 // origin thread subjects, minute-bucketed usage samples, non-system message
-// counts, and quota_history readings using best-effort reads.
+// counts, and quota_history readings. A failed read of the sessions is an error;
+// any other failed read is named in Unread.
 func (s *Service) GetUIUsageSnapshot(
 	ctx context.Context,
 	ownerUserID int64,
@@ -83,50 +89,63 @@ func (s *Service) GetUIUsageViewData(
 		MessageCounts:  make(map[int64]sessionports.SessionMessageCounts),
 	}
 
-	if rc, err := s.stores.Usage.ListOwnerRepoColors(ctx, ownerUserID); err == nil && rc != nil {
+	unread := shared.NewUnreadParts(nil)
+	if rc, err := s.stores.Usage.ListOwnerRepoColors(ctx, ownerUserID); unread.Read(ctx, apiv3.UnreadPartRepoColors, err) && rc != nil {
 		snap.RepoSlots = rc
 	}
 
-	if bundle, err := s.stores.UsageBatch.LoadUsageWindowBundle(ctx, ownerUserID, since, until, win.Step.Seconds(), int64(win.Bars()-1), opts.IncludeCacheMinutes); err == nil {
-		snap.Sessions = bundle.Sessions
-		if bundle.Samples != nil {
-			snap.Samples = bundle.Samples
-		}
-		if bundle.CacheMinutes != nil {
-			snap.CacheMinutes = bundle.CacheMinutes
-		}
-		if bundle.CostMinutes != nil {
-			snap.CostMinutes = bundle.CostMinutes
-		}
-		snap.SessionIDs = make([]int64, 0, len(bundle.Sessions))
-		for _, r := range bundle.Sessions {
-			snap.SessionIDs = append(snap.SessionIDs, r.ID)
-		}
+	if err := s.loadUsageWindow(ctx, &snap, ownerUserID, since, until, win, opts.IncludeCacheMinutes); err != nil {
+		return UIUsageSnapshot{}, nil, err
 	}
 
 	if len(snap.SessionIDs) > 0 {
-		s.populateUsageSessionMetadata(ctx, &snap)
+		s.populateUsageSessionMetadata(ctx, &snap, unread)
 		if opts.IncludeMessageCounts {
-			if msgs, err := s.stores.Usage.ListSessionMessageCounts(ctx, snap.SessionIDs, since, until); err == nil && msgs != nil {
+			if msgs, err := s.stores.Usage.ListSessionMessageCounts(ctx, snap.SessionIDs, since, until); unread.Read(ctx, apiv3.UnreadPartMessageCounts, err) && msgs != nil {
 				snap.MessageCounts = msgs
 			}
 		}
 	}
 
-	if oldest, err := s.stores.Usage.GetOldestActivityMinute(ctx); err == nil {
+	if oldest, err := s.stores.Usage.GetOldestActivityMinute(ctx); unread.Read(ctx, apiv3.UnreadPartMeasuredSince, err) {
 		snap.MeasuredSince = oldest
 	}
 
-	if hs, err := s.stores.Usage.ListOwnerHandoffUsage(ctx, ownerUserID, since, until); err == nil {
+	if hs, err := s.stores.Usage.ListOwnerHandoffUsage(ctx, ownerUserID, since, until); unread.Read(ctx, apiv3.UnreadPartHandoffs, err) {
 		snap.Handoffs = hs
 		snap.HandoffsLoaded = true
 	}
 
-	subData := s.loadUsageQuotaAndSubscriptions(ctx, ownerUserID, since, until, now, opts.IncludeSubscriptions, &snap)
+	subData := s.loadUsageQuotaAndSubscriptions(ctx, ownerUserID, since, until, now, opts.IncludeSubscriptions, &snap, unread)
+	snap.Unread = unread.List()
 	return snap, subData, nil
 }
 
-func (s *Service) populateUsageSessionMetadata(ctx context.Context, snap *UIUsageSnapshot) {
+// loadUsageWindow loads the sessions of the window and their minutes: the read
+// that carries the answer, so its failure is an error.
+func (s *Service) loadUsageWindow(ctx context.Context, snap *UIUsageSnapshot, ownerUserID int64, since, until time.Time, win domain.UsageWindow, cacheMinutes bool) error {
+	bundle, err := s.stores.UsageBatch.LoadUsageWindowBundle(ctx, ownerUserID, since, until, win.Step.Seconds(), int64(win.Bars()-1), cacheMinutes)
+	if err != nil {
+		return fmt.Errorf("load usage window: %w", err)
+	}
+	snap.Sessions = bundle.Sessions
+	if bundle.Samples != nil {
+		snap.Samples = bundle.Samples
+	}
+	if bundle.CacheMinutes != nil {
+		snap.CacheMinutes = bundle.CacheMinutes
+	}
+	if bundle.CostMinutes != nil {
+		snap.CostMinutes = bundle.CostMinutes
+	}
+	snap.SessionIDs = make([]int64, 0, len(bundle.Sessions))
+	for _, r := range bundle.Sessions {
+		snap.SessionIDs = append(snap.SessionIDs, r.ID)
+	}
+	return nil
+}
+
+func (s *Service) populateUsageSessionMetadata(ctx context.Context, snap *UIUsageSnapshot, unread *shared.UnreadParts) {
 	tidSet := make(map[int64]struct{})
 	var nullSpawnIDs []int64
 	for _, r := range snap.Sessions {
@@ -146,16 +165,16 @@ func (s *Service) populateUsageSessionMetadata(ctx context.Context, snap *UIUsag
 			tidSet[*r.SpawnOriginThreadID] = struct{}{}
 		}
 	}
-	s.loadNullSpawnLaunches(ctx, snap, nullSpawnIDs, tidSet)
-	s.loadUsageThreadSubjects(ctx, snap, tidSet)
+	s.loadNullSpawnLaunches(ctx, snap, nullSpawnIDs, tidSet, unread)
+	s.loadUsageThreadSubjects(ctx, snap, tidSet, unread)
 }
 
-func (s *Service) loadNullSpawnLaunches(ctx context.Context, snap *UIUsageSnapshot, nullSpawnIDs []int64, tidSet map[int64]struct{}) {
+func (s *Service) loadNullSpawnLaunches(ctx context.Context, snap *UIUsageSnapshot, nullSpawnIDs []int64, tidSet map[int64]struct{}, unread *shared.UnreadParts) {
 	if len(nullSpawnIDs) == 0 {
 		return
 	}
 	actions, err := s.stores.LaunchUsage.ListSessionSpawnActions(ctx, nullSpawnIDs)
-	if err != nil {
+	if !unread.Read(ctx, apiv3.UnreadPartSessionLaunches, err) {
 		return
 	}
 	fbLaunches, fbTIDs := parseUsageSpawnLaunches(actions)
@@ -167,7 +186,7 @@ func (s *Service) loadNullSpawnLaunches(ctx context.Context, snap *UIUsageSnapsh
 	}
 }
 
-func (s *Service) loadUsageThreadSubjects(ctx context.Context, snap *UIUsageSnapshot, tidSet map[int64]struct{}) {
+func (s *Service) loadUsageThreadSubjects(ctx context.Context, snap *UIUsageSnapshot, tidSet map[int64]struct{}, unread *shared.UnreadParts) {
 	if len(tidSet) == 0 {
 		return
 	}
@@ -175,7 +194,7 @@ func (s *Service) loadUsageThreadSubjects(ctx context.Context, snap *UIUsageSnap
 	for tid := range tidSet {
 		tids = append(tids, tid)
 	}
-	if subjs, err := s.stores.LaunchUsage.ListThreadSubjectsByIDs(ctx, tids); err == nil && subjs != nil {
+	if subjs, err := s.stores.LaunchUsage.ListThreadSubjectsByIDs(ctx, tids); unread.Read(ctx, apiv3.UnreadPartThreadSubjects, err) && subjs != nil {
 		snap.ThreadSubjects = subjs
 	}
 }
@@ -186,9 +205,10 @@ func (s *Service) loadUsageQuotaAndSubscriptions(
 	since, until, now time.Time,
 	includeSubscriptions bool,
 	snap *UIUsageSnapshot,
+	unread *shared.UnreadParts,
 ) *UsageSubscriptionsData {
 	if !includeSubscriptions {
-		if qh, err := s.stores.AccountUsage.ListOwnerQuotaHistoryInRange(ctx, ownerUserID, since, until); err == nil {
+		if qh, err := s.stores.AccountUsage.ListOwnerQuotaHistoryInRange(ctx, ownerUserID, since, until); unread.Read(ctx, apiv3.UnreadPartQuotaHistory, err) {
 			snap.QuotaHistory = qh
 		}
 		return nil
@@ -199,26 +219,27 @@ func (s *Service) loadUsageQuotaAndSubscriptions(
 	if quotaHistoryRangesOverlap(since, until, subSince, subUntil) {
 		qhSince, qhUntil := QuotaHistoryUnionRange(since, until, subSince, subUntil)
 		allQH, err := s.stores.AccountUsage.ListOwnerQuotaHistoryInRange(ctx, ownerUserID, qhSince, qhUntil)
-		if err != nil {
+		if !unread.Read(ctx, apiv3.UnreadPartQuotaHistory, err) {
+			unread.Read(ctx, apiv3.UnreadPartSubscriptions, err)
 			return nil
 		}
 		snap.QuotaHistory = FilterQuotaHistoryRange(allQH, since, until)
 		subQH = FilterQuotaHistoryRange(allQH, subSince, subUntil)
 	} else {
-		if qh, err := s.stores.AccountUsage.ListOwnerQuotaHistoryInRange(ctx, ownerUserID, since, until); err == nil {
+		if qh, err := s.stores.AccountUsage.ListOwnerQuotaHistoryInRange(ctx, ownerUserID, since, until); unread.Read(ctx, apiv3.UnreadPartQuotaHistory, err) {
 			snap.QuotaHistory = qh
 		}
 		qh, err := s.stores.AccountUsage.ListOwnerQuotaHistoryInRange(ctx, ownerUserID, subSince, subUntil)
-		if err != nil {
+		if !unread.Read(ctx, apiv3.UnreadPartSubscriptions, err) {
 			return nil
 		}
 		subQH = qh
 	}
 	accAndSum, err := s.stores.UsageBatch.LoadOwnerUsageAccountsAndSummary(ctx, ownerUserID, now)
-	if err != nil {
+	if !unread.Read(ctx, apiv3.UnreadPartSubscriptions, err) {
 		return nil
 	}
-	sub := s.buildUsageSubscriptionsData(ctx, ownerUserID, now, accAndSum.Accounts, accAndSum.Summary, subQH)
+	sub := s.buildUsageSubscriptionsData(ctx, ownerUserID, now, accAndSum.Accounts, accAndSum.Summary, subQH, unread)
 	return &sub
 }
 
@@ -257,12 +278,8 @@ func FilterQuotaHistoryRange(samples []domain.QuotaHistorySample, since, until t
 }
 
 // GetOldestActivityMinute returns the earliest recorded activity minute (nil when empty).
-func (s *Service) GetOldestActivityMinute(ctx context.Context) *time.Time {
-	oldest, err := s.stores.Usage.GetOldestActivityMinute(ctx)
-	if err != nil {
-		return nil
-	}
-	return oldest
+func (s *Service) GetOldestActivityMinute(ctx context.Context) (*time.Time, error) {
+	return s.stores.Usage.GetOldestActivityMinute(ctx)
 }
 
 // GetOwnerAccountUsageSummary loads trailing 24h and 7d real observed token
@@ -271,15 +288,8 @@ func (s *Service) GetOwnerAccountUsageSummary(
 	ctx context.Context,
 	ownerUserID int64,
 	now time.Time,
-) sessionports.OwnerAccountUsageSummary {
-	sum, err := s.stores.AccountUsage.ListOwnerAccountUsageSummary(ctx, ownerUserID, now)
-	if err != nil {
-		return sessionports.OwnerAccountUsageSummary{
-			ByAccount:  make(map[int64]sessionports.AccountUsageSummary),
-			ByProvider: make(map[string]sessionports.AccountUsageSummary),
-		}
-	}
-	return sum
+) (sessionports.OwnerAccountUsageSummary, error) {
+	return s.stores.AccountUsage.ListOwnerAccountUsageSummary(ctx, ownerUserID, now)
 }
 
 func formatUsageLauncher(requesterHandle string) string {
@@ -355,7 +365,7 @@ func (s *Service) GetUsageSubscriptionsData(ctx context.Context, ownerUserID int
 	if err != nil {
 		return UsageSubscriptionsData{}, err
 	}
-	return s.buildUsageSubscriptionsData(ctx, ownerUserID, now, accAndSum.Accounts, accAndSum.Summary, history), nil
+	return s.buildUsageSubscriptionsData(ctx, ownerUserID, now, accAndSum.Accounts, accAndSum.Summary, history, shared.NewUnreadParts(nil)), nil
 }
 
 func (s *Service) buildUsageSubscriptionsData(
@@ -365,6 +375,7 @@ func (s *Service) buildUsageSubscriptionsData(
 	rows []sessionports.UsageAccountRow,
 	summary sessionports.OwnerAccountUsageSummary,
 	history []domain.QuotaHistorySample,
+	unread *shared.UnreadParts,
 ) UsageSubscriptionsData {
 	accounts := make([]domain.UsageAccountInput, 0, len(rows))
 	for _, r := range rows {
@@ -392,7 +403,7 @@ func (s *Service) buildUsageSubscriptionsData(
 		}
 		accounts = append(accounts, in)
 	}
-	return UsageSubscriptionsData{Accounts: accounts, History: history, Volumes: s.usageCycleVolumes(ctx, ownerUserID, accounts, history, now)}
+	return UsageSubscriptionsData{Accounts: accounts, History: history, Volumes: s.usageCycleVolumes(ctx, ownerUserID, accounts, history, now, unread)}
 }
 
 // UsageLineageData is the handoff chains touching a set of sessions, in the
@@ -436,6 +447,7 @@ type UsageSessionMinutes struct {
 	ThreadSubject *string
 	Minutes       []domain.UsageMinuteInput
 	Events        []domain.UsageHandoffEventInput
+	Unread        []apiv3.UnreadPart
 }
 
 // GetUsageSessionMinutes loads the minute detail of one of the owner's sessions
@@ -468,22 +480,35 @@ func (s *Service) GetUsageSessionMinutes(ctx context.Context, ownerUserID, sessi
 			Kind: apiv3.UsageMinuteEventKind(e.Kind), At: e.At, HandoffID: e.HandoffID, TargetSessionID: e.TargetSessionID,
 		})
 	}
-	if actions, err := s.stores.LaunchUsage.ListSessionSpawnActions(ctx, []int64{sessionID}); err == nil {
-		launches, tids := parseUsageSpawnLaunches(actions)
-		if meta, ok := launches[sessionID]; ok && meta.ThreadID != nil {
-			out.ThreadID = meta.ThreadID
-			if subjects, err := s.stores.LaunchUsage.ListThreadSubjectsByIDs(ctx, tids); err == nil {
-				if subj, ok := subjects[*meta.ThreadID]; ok && subj != "" {
-					out.ThreadSubject = &subj
-				}
-			}
-		}
-	}
+	s.loadUsageMinutesThread(ctx, &out, sessionID)
 	return out, nil
 }
 
+// loadUsageMinutesThread adds the thread the session was launched from.
+func (s *Service) loadUsageMinutesThread(ctx context.Context, out *UsageSessionMinutes, sessionID int64) {
+	unread := shared.NewUnreadParts(nil)
+	defer func() { out.Unread = unread.List() }()
+	actions, err := s.stores.LaunchUsage.ListSessionSpawnActions(ctx, []int64{sessionID})
+	if !unread.Read(ctx, apiv3.UnreadPartSessionLaunches, err) {
+		return
+	}
+	launches, tids := parseUsageSpawnLaunches(actions)
+	meta, ok := launches[sessionID]
+	if !ok || meta.ThreadID == nil {
+		return
+	}
+	out.ThreadID = meta.ThreadID
+	subjects, err := s.stores.LaunchUsage.ListThreadSubjectsByIDs(ctx, tids)
+	if !unread.Read(ctx, apiv3.UnreadPartThreadSubjects, err) {
+		return
+	}
+	if subj, ok := subjects[*meta.ThreadID]; ok && subj != "" {
+		out.ThreadSubject = &subj
+	}
+}
+
 // usageCycleVolumes reads the volume of every readable quota cycle in one query.
-func (s *Service) usageCycleVolumes(ctx context.Context, ownerUserID int64, accounts []domain.UsageAccountInput, history []domain.QuotaHistorySample, now time.Time) map[domain.QuotaSeriesKey]domain.UsageCycleVolume {
+func (s *Service) usageCycleVolumes(ctx context.Context, ownerUserID int64, accounts []domain.UsageAccountInput, history []domain.QuotaHistorySample, now time.Time, unread *shared.UnreadParts) map[domain.QuotaSeriesKey]domain.UsageCycleVolume {
 	cycles := domain.PlanUsageQuotaCycles(accounts, history, now)
 	if len(cycles) == 0 {
 		return nil
@@ -493,7 +518,10 @@ func (s *Service) usageCycleVolumes(ctx context.Context, ownerUserID int64, acco
 		queries[i] = sessionports.AccountCycleQuery{AccountID: c.AccountID, From: c.From, To: c.To}
 	}
 	volumes, err := s.stores.AccountUsage.ListOwnerAccountCycleVolumes(ctx, ownerUserID, queries)
-	if err != nil || len(volumes) != len(cycles) {
+	if err == nil && len(volumes) != len(cycles) {
+		err = fmt.Errorf("read %d cycle volumes for %d cycles", len(volumes), len(cycles))
+	}
+	if !unread.Read(ctx, apiv3.UnreadPartCycleVolumes, err) {
 		return nil
 	}
 	out := make(map[domain.QuotaSeriesKey]domain.UsageCycleVolume, len(cycles))

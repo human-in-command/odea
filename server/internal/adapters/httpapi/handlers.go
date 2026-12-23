@@ -4,6 +4,8 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"odea/server/internal/app/shared"
+	"odea/shared/apiv3"
 	"time"
 
 	contenthttp "odea/server/internal/adapters/httpapi/content"
@@ -250,7 +252,7 @@ func authenticate(authSvc *authapp.Service, logger *slog.Logger) func(http.Handl
 }
 
 func serviceCredentials(c httpx.AuthCredentials) authports.AuthCredentials {
-	return authports.NewAuthCredentials(string(c.MachineToken), c.SessionRef, string(c.InterfaceCookie),
+	return authports.NewAuthCredentials(string(c.MachineToken), c.SessionRef, c.SessionSecret, string(c.InterfaceCookie),
 		c.HasInterfaceHdr, string(c.GatewayToken), c.RemoteIP, c.UserAgent)
 }
 
@@ -396,7 +398,11 @@ func (rt *Router) uiDeps() uihttp.Deps {
 	}
 	if rt.deps.Sessions != nil {
 		d.GetOwnerAccountUsageSummary = func(ctx context.Context, ownerUserID int64, now time.Time) httpx.OwnerAccountUsageSummary {
-			return toHTTPXUsageSummary(rt.deps.Sessions.GetOwnerAccountUsageSummary(ctx, ownerUserID, now))
+			sum, err := rt.deps.Sessions.GetOwnerAccountUsageSummary(ctx, ownerUserID, now)
+			if !shared.NewUnreadParts(rt.deps.Logger).Read(ctx, apiv3.UnreadPartAccountUsage, err) {
+				return httpx.OwnerAccountUsageSummary{Unreadable: true}
+			}
+			return toHTTPXUsageSummary(sum)
 		}
 	}
 	return d

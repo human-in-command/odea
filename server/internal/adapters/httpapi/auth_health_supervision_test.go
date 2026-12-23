@@ -58,6 +58,7 @@ func TestAuthHealthSupervisionParityPostgres(t *testing.T) {
 		Users:           authRepo,
 		Provisioning:    authRepo,
 		Sessions:        authRepo,
+		CodeChange:      authRepo,
 		EmailAuth:       authRepo,
 		Passkeys:        authRepo,
 		PasskeySecurity: authRepo,

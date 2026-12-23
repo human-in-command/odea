@@ -12,6 +12,7 @@ import { $ } from '../core/core.js';
 import { arrivalPlan, newIds, outOfFrame } from './network-pure.js';
 import { frameView, signalOutsideFrame } from './network-frame.js';
 import { graph } from './network-graph.js';
+import { rendered } from './network-renders.js';
 import { replayCut, temperatureSerie } from './network-timeline.js';
 
 /**
@@ -103,6 +104,8 @@ export function verifyNew() {
   }
   if (!pts.length) { if (!graph.nouveaux.size) signalOutsideFrame(false); return; }
   if (!outOfFrame(pts, 0.03)) { graph.nouveaux.clear(); signalOutsideFrame(false); return; }
+  // in the city the camera never moves on its own: the pill says someone is out of frame
+  if (rendered().city) { signalOutsideFrame(true); return; }
   if (!graph.userMoved) { signalOutsideFrame(false); frameView(false, 800); return; } // gently
   signalOutsideFrame(true);
 }

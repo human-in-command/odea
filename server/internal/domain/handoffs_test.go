@@ -131,7 +131,8 @@ func TestBuildSuccessorInstructionNormalAndEmergency(t *testing.T) {
 		"post one short sentence in #42, and only there",
 		"It was alone in some threads (#43).",
 		"## Fetch your context from Odea",
-		"`odea thread <thread>`",
+		"Before working in a thread: `odea recall <thread>`",
+		"`odea read <thread> -n <count>`",
 		"Handoff note:",
 	} {
 		if !strings.Contains(normal, want) {
@@ -615,5 +616,25 @@ func TestBuildSuccessorInstructionOpenDecisionCards(t *testing.T) {
 		if strings.Contains(got, "Choose the deployment strategy.") {
 			t.Errorf("card text copied (cause %q):\n%s", cause, got)
 		}
+	}
+}
+
+// The fetch section is read by every successor: its text is pinned here, and it
+// must stay within the size it had before `odea recall` replaced three commands.
+func TestSuccessorFetchLinesDoNotGrow(t *testing.T) {
+	got := strings.Join(successorFetchLines(), "\n")
+	want := "\n## Fetch your context from Odea (none of it is copied here)\n" +
+		"- `odea threads`: your threads; `odea requests`: what awaits you.\n" +
+		"- Before working in a thread: `odea recall <thread>` (first one now, others when you start there); " +
+		"not enough: `odea read <thread> -n <count>`.\n" +
+		"- Documents, pinned ones first: `odea doc <thread>`; attachments: `odea file <thread>`.\n" +
+		"- `odea whoami`: your spawned sessions still alive.\n" +
+		"Read what the work in front of you needs: a whole long thread fills your context."
+	if got != want {
+		t.Fatalf("fetch section changed:\n%s", got)
+	}
+	const sizeBeforeRecall = 505
+	if n := utf8.RuneCountInString(got); n > sizeBeforeRecall {
+		t.Fatalf("fetch section has %d runes; limit %d", n, sizeBeforeRecall)
 	}
 }

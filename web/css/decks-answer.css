@@ -24,6 +24,10 @@
 .trv[data-mode="bureau"] .trv-answer .trv-review-meta { display: flex; flex: 0 1 160px; }
 .trv[data-mode="mobile"] .trv-ans-text { flex-basis: 160px; height: 44px; resize: none; font-size: 16px; }
 .trv[data-mode="mobile"] .trv-ans-text:focus { height: 96px; }
+/* Phone: the column is the bottom of the screen, and the field grows on focus then shrinks back on
+   blur. Centred items would sink by half that change under the finger, so the "Send" button stays
+   on the bottom edge and the first tap is not lost to a button that moved. */
+.trv[data-mode="mobile"] .trv-answer { align-items: flex-end; }
 
 /* the recommendation only points: an accent edge, never the look of a choice made */
 .trv-dec button.reco, .trv-choice-b.reco, .trv-circle.reco .trv-circle-c { box-shadow: 0 0 0 1px rgba(var(--accent-rgb),.6); }

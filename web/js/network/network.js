@@ -26,6 +26,7 @@ import { recentMin, relayedText } from './network-facts.js';
 import { humLabel } from './network-names.js';
 import { resumeScene } from './network-bundle.js';
 import { highlight } from './network-pointer.js';
+import { keepHead } from './network-city-heads.js';
 import { oneProposeForOne } from './network-one-to-one.js';
 import { t as tr } from '../i18n/i18n.js';
 import { missedTick } from '../core/core-pure.js';
@@ -342,6 +343,7 @@ export function doOpenDrawer(what) {
 
 function doCloseDrawer() {
   ovThreadSel = null; ovSessSel = null; stripSheet = null;
+  keepHead(null);
   drawer = null;
   if (filteredWindow()) renderOvThreads(filteredWindow(), panelsCtx);
   syncDrawer();
@@ -365,6 +367,7 @@ function initView() {
 }
 
 export function openOvSheet(id) {
+  keepHead(null);
   ovThreadSel = id;
   ovSessSel = null; stripSheet = null;
   if (filteredWindow()) renderOvThreads(filteredWindow(), panelsCtx);
@@ -372,6 +375,7 @@ export function openOvSheet(id) {
 }
 
 function closeOvSheet() {
+  keepHead(null);
   ovThreadSel = null;
   ovSessSel = null; stripSheet = null;
   if (filteredWindow()) renderOvThreads(filteredWindow(), panelsCtx);
@@ -382,6 +386,7 @@ export function openOvSessionSheet(sid) {
   if (sid === null || sid === undefined) { closeOvSheet(); return; }
   if (ovSessSel !== sid) stripSheet = null;
   ovSessSel = sid;
+  keepHead(sid);
   ovThreadSel = null;
   if (filteredWindow()) renderOvThreads(filteredWindow(), panelsCtx);
   syncDrawer();

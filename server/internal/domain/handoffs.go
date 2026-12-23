@@ -146,6 +146,9 @@ type HandoffThreadInventory struct {
 	OpenCards      []HandoffCardSummary
 	// CorrectedCards are the cards whose answer the human corrected.
 	CorrectedCards []HandoffCardSummary
+	// OpenCardsUnread and CorrectedCardsUnread: the read of those cards failed.
+	OpenCardsUnread      bool
+	CorrectedCardsUnread bool
 }
 
 // HandoffCardSummary is one open decision card (ask) still waiting for a
@@ -192,6 +195,15 @@ type HandoffInstructionInput struct {
 	Launched       []HandoffLaunchedSession
 	FallbackCredit bool
 	Automatic      bool // a warm hibernation woken by a message: the brief names no requester
+	Unread         HandoffUnread
+}
+
+// HandoffUnread says which parts of the brief could not be read, so that the
+// brief names them instead of passing them off as absent.
+type HandoffUnread struct {
+	Threads  bool
+	Launched bool
+	Original bool // the original role and brief
 }
 
 // HandoffReturnStatus reports whether a completed handoff's successor has posted back.

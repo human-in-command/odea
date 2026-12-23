@@ -187,5 +187,10 @@ func (h *Handler) HandleUIEvents(w http.ResponseWriter, r *http.Request) {
 	if heartbeatInterval <= 0 {
 		heartbeatInterval = httpx.DefaultSSEHeartbeatInterval
 	}
-	httpx.RelaySSE(r.Context(), w, rc, sub.Events(), heartbeatInterval)
+	var ended func(context.Context) bool
+	if h.deps.BrowserSessionEnded != nil {
+		cookie := httpx.ReadInterfaceCookie(r)
+		ended = func(ctx context.Context) bool { return h.deps.BrowserSessionEnded(ctx, cookie) }
+	}
+	httpx.RelaySSE(r.Context(), w, rc, sub.Events(), heartbeatInterval, ended)
 }

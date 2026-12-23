@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -288,6 +289,12 @@ type requestHandoffCreation struct {
 	reqSessionID *int64
 	delayMin     int
 	ownerID      int64
+	// loaded is what the successor's brief is built from, for a note given
+	// with the request.
+	loaded shared.HandoffContext
+	// aidLines remind the outgoing session of its threads when it is asked
+	// for its note.
+	aidLines []string
 }
 
 // createRequestedHandoff creates the handoff and, when a note is supplied,
@@ -297,6 +304,12 @@ func (s *Service) createRequestedHandoff(ctx context.Context, actor domain.Actor
 	var launchAction *domain.Action
 	var notifiedNote bool
 	var stageLines []domain.HandoffTransferredThread
+	// Before the transaction: a failed secondary read would abort it.
+	if strings.TrimSpace(c.in.HandoffNote) != "" {
+		c.loaded = s.loadHandoffContext(ctx, c.sess, c.now)
+	} else {
+		c.aidLines = s.handoffMemoryAidLines(ctx, c.sess, c.now)
+	}
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		h, txErr := s.stores.HandoffCore.CreateHandoff(txCtx, domain.Handoff{
 			SessionID:          c.sess.ID,
@@ -368,8 +381,8 @@ func (s *Service) launchRequestedHandoffNote(txCtx context.Context, actor domain
 	if handoffName == "" {
 		handoffName = c.prep.Tool
 	}
-	instruction := s.buildSuccessorInstruction(txCtx, c.sess, c.handle, note, c.prep.Choice, c.prep.FallbackCredit, c.now, false)
-	originalRole, originalBrief := s.resolveHandoffOriginalContext(txCtx, c.sess)
+	instruction := buildSuccessorInstruction(c.loaded, c.sess, c.handle, note, c.prep.Choice, c.prep.FallbackCredit, false)
+	originalRole, originalBrief := c.loaded.OriginalRole, c.loaded.OriginalBrief
 	actParamsMap := map[string]any{
 		"machine_id":             c.sess.MachineID,
 		"machine":                c.sess.MachineName,
@@ -448,16 +461,28 @@ func (s *Service) notifyRequestedHandoffNote(txCtx context.Context, c requestHan
 	}
 	// Emit open-thread memory aid breadcrumbs so the outgoing session does not
 	// have to recall its threads from memory.
-	inv, invErr := s.stores.HandoffInventory.BuildSessionThreadInventory(txCtx, c.sess.ID, c.sess.AgentID, c.now)
-	if invErr != nil {
-		return 0, invErr
-	}
-	for _, aidLine := range domain.HandoffMemoryAidLines(inv) {
+	for _, aidLine := range c.aidLines {
 		if _, bErr := s.stores.HandoffRelay.InsertSessionBreadcrumb(txCtx, c.sess.AgentID, &sid, domain.BreadcrumbKindSignal, aidLine, c.now); bErr != nil {
 			return 0, bErr
 		}
 	}
 	return signalBCID, nil
+}
+
+// handoffMemoryAidLines reads the threads the outgoing session is reminded of.
+// The handoff never fails for them. Call it outside any transaction.
+func (s *Service) handoffMemoryAidLines(ctx context.Context, sess domain.SessionDetail, now time.Time) []string {
+	inv, err := s.stores.HandoffInventory.BuildSessionThreadInventory(ctx, sess.ID, sess.AgentID, now)
+	if err != nil {
+		logger := s.logger
+		if logger == nil {
+			logger = slog.Default()
+		}
+		logger.WarnContext(ctx, "threads of a handoff could not be read",
+			slog.Int64("session", sess.ID), slog.String("error", err.Error()))
+		return []string{domain.HandoffLineThreadsUnread}
+	}
+	return domain.HandoffMemoryAidLines(inv)
 }
 
 // publishRequestedHandoffResult publishes stage lines and wake notifications.

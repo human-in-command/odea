@@ -48,3 +48,10 @@ test('a lead stands on a base, filled while its team works', () => {
 test('a loop of launchers does not count for ever', () => {
   assert.equal(cityStreets([session('a', 'b', true), session('b', 'a')], places).length, 2);
 });
+
+test('a street names both its ends, and a lead filtered away has no base', () => {
+  assert.equal(cityStreets(TEAM, places).find((s) => s.id === 's:a').from, 's:lead');
+  const [base] = cityBases(TEAM, places, (id) => id !== 's:po');
+  assert.equal(base.lines.length, 6 * 6);
+  assert.deepEqual(cityBases(TEAM, places, () => false), []);
+});

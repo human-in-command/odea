@@ -1,0 +1,20 @@
+/* Panels that share their choices, as one table (decks-screen-table.js). */
+.trv-table-wrap { grid-column: 1 / -1; min-width: 0; overflow-x: auto; }
+.trv-table-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 0; }
+.trv-table-counts { color: var(--faint); }
+.trv-table { width: 100%; border-collapse: collapse; background: var(--panel); }
+.trv-table th, .trv-table td { border-bottom: 1px solid var(--line); padding: 4px 8px; text-align: left; vertical-align: middle; font-weight: 400; }
+.trv-table thead th { color: var(--faint); font-size: .85em; }
+.trv-table .trv-tcell { width: 8em; text-align: center; }
+.trv-trow.foc { outline: 2px solid var(--accent); outline-offset: -2px; }
+.trv-trow-h { width: 100%; max-width: 0; }
+.trv-trow-t { display: block; width: 100%; min-width: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; padding: 0; }
+.trv-trow-title, .trv-trow-line { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.trv-trow-line { color: var(--faint); font-size: .85em; }
+.trv-trow-end { width: 1%; white-space: nowrap; }
+.trv-cell { width: 100%; min-height: 32px; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--text); cursor: pointer; }
+.trv-cell:hover:not(:disabled) { border-color: var(--line); }
+.trv-cell:disabled { cursor: default; }
+.trv-cell.reco { border: 1px dashed var(--accent); }
+.trv-cell.on { border: 1px solid var(--accent); background: var(--panel-2); font-weight: 600; }
+.trv-cell-reco { margin-left: 6px; color: var(--accent); }

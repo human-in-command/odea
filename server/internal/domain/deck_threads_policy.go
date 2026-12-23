@@ -61,6 +61,9 @@ func CanDetachDeck(in DetachDeckInput) *Refusal {
 		)
 	}
 	if in.TargetIsOrigin || in.OriginThread.ID == in.TargetThread.ID {
+		if !reachesDetachTarget(in.Actor, in.TargetThread, in.ActorInTargetScope, in.ActorInTarget) {
+			return detachThreadNotFound()
+		}
 		return Conflict(
 			apiv3.CodeCannotDetachOrigin,
 			"Cannot detach a document from its origin thread.",
@@ -87,6 +90,28 @@ func CanDetachDeck(in DetachDeckInput) *Refusal {
 	}
 	return RefuseNotParticipant(in.TargetThread.outside(in.ActorInTargetScope),
 		NotFound(apiv3.CodeNotFound, "Thread not found.", "Verify the thread ID."))
+}
+
+// reachesDetachTarget reports whether the actor may be told what the target
+// thread carries.
+func reachesDetachTarget(actor Actor, target ThreadDeckPolicy, inScope, inTarget bool) bool {
+	if actor.Kind == ActorOperator || inTarget {
+		return inScope
+	}
+	return !target.outside(inScope).outOfReach()
+}
+
+func detachThreadNotFound() *Refusal {
+	return NotFound(apiv3.CodeNotFound, "Thread not found.", "Verify the thread ID.")
+}
+
+// RefuseNotAttached is the answer to a detach of a document the target thread
+// does not carry.
+func RefuseNotAttached(actor Actor, target ThreadDeckPolicy, inScope, inTarget bool) *Refusal {
+	if !reachesDetachTarget(actor, target, inScope, inTarget) {
+		return detachThreadNotFound()
+	}
+	return NotFound(apiv3.CodeNotFound, "Document is not attached to this thread.", "Verify the thread and document IDs.")
 }
 
 // EditAttachedDeckInput holds the pure authorization inputs for mutating a

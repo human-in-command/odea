@@ -1,0 +1,108 @@
+package shared
+
+import (
+	"context"
+	"log/slog"
+	"strings"
+	"time"
+
+	"odea/server/internal/domain"
+)
+
+// The reads a successor's brief is built from. Each one is secondary: a
+// handoff never fails for it.
+type (
+	handoffInventoryReader interface {
+		BuildSessionThreadInventory(ctx context.Context, sessionID, agentID int64, now time.Time) ([]domain.HandoffThreadInventory, error)
+		ListAliveSpawnedSessions(ctx context.Context, sessionID int64) ([]domain.HandoffLaunchedSession, error)
+	}
+	handoffOriginReader interface {
+		ResolveHandoffOriginalContext(ctx context.Context, sessionID int64) (string, string, error)
+	}
+	handoffTeamReader interface {
+		TakesPartInTeamThread(ctx context.Context, sessionID int64) (bool, error)
+	}
+)
+
+// HandoffSources are the stores of those reads; a nil one is not asked.
+type HandoffSources struct {
+	Inventory handoffInventoryReader
+	Origin    handoffOriginReader
+	Team      handoffTeamReader
+	Logger    *slog.Logger
+}
+
+// HandoffPredecessor is the session being taken over. Role and Brief are what
+// is kept when the original ones cannot be resolved.
+type HandoffPredecessor struct {
+	SessionID int64
+	AgentID   int64
+	Role      string
+	Brief     string
+}
+
+// HandoffContext is what was read about a predecessor.
+type HandoffContext struct {
+	OriginalRole  string
+	OriginalBrief string
+	threads       []domain.HandoffThreadInventory
+	launched      []domain.HandoffLaunchedSession
+	unread        domain.HandoffUnread
+	teamNotice    bool
+}
+
+// Load reads the context of a successor's brief. Call it outside any
+// transaction: PostgreSQL refuses every statement after a failed one.
+func (src HandoffSources) Load(ctx context.Context, p HandoffPredecessor, now time.Time) HandoffContext {
+	logger := src.Logger
+	if logger == nil {
+		logger = slog.Default()
+	}
+	failed := func(part string, err error) bool {
+		if err != nil {
+			logger.LogAttrs(ctx, slog.LevelWarn, "part of a handoff brief could not be read",
+				slog.Int64("session", p.SessionID), slog.String("part", part), slog.String("error", err.Error()))
+		}
+		return err != nil
+	}
+	c := HandoffContext{OriginalRole: strings.TrimSpace(p.Role), OriginalBrief: strings.TrimSpace(p.Brief)}
+	if src.Inventory != nil {
+		threads, err := src.Inventory.BuildSessionThreadInventory(ctx, p.SessionID, p.AgentID, now)
+		if c.unread.Threads = failed("threads", err); !c.unread.Threads {
+			c.threads = threads
+		}
+		launched, err := src.Inventory.ListAliveSpawnedSessions(ctx, p.SessionID)
+		if c.unread.Launched = failed("spawned_sessions", err); !c.unread.Launched {
+			c.launched = launched
+		}
+	}
+	if src.Origin != nil {
+		role, brief, err := src.Origin.ResolveHandoffOriginalContext(ctx, p.SessionID)
+		if c.unread.Original = failed("original_brief", err); !c.unread.Original {
+			if role = strings.TrimSpace(role); role != "" {
+				c.OriginalRole = role
+			}
+			if brief = strings.TrimSpace(brief); brief != "" {
+				c.OriginalBrief = brief
+			}
+		}
+	}
+	if src.Team != nil {
+		inTeam, err := src.Team.TakesPartInTeamThread(ctx, p.SessionID)
+		// Unknown counts as in a team: the warning costs less than its absence.
+		c.teamNotice = failed("team_threads", err) || inTeam
+	}
+	return c
+}
+
+// Instruction renders the successor's brief: in says who hands over to whom and
+// why, the context fills the rest.
+func (c HandoffContext) Instruction(in domain.HandoffInstructionInput) string {
+	in.OriginalRole, in.OriginalBrief = c.OriginalRole, c.OriginalBrief
+	in.Threads, in.Launched, in.Unread = c.threads, c.launched, c.unread
+	brief := domain.BuildSuccessorInstruction(in)
+	if c.teamNotice {
+		brief = domain.TeamSessionNotice + "\n\n" + brief
+	}
+	return brief
+}

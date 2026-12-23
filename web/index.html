@@ -52,6 +52,7 @@
 <link rel="stylesheet" href="/static/css/participants-modal.css">
 <link rel="stylesheet" href="/static/css/unified-document.css">
 <link rel="stylesheet" href="/static/css/decks-answer.css">
+<link rel="stylesheet" href="/static/css/decks-table.css">
 <link rel="stylesheet" href="/static/css/thread-right-column.css">
 <link rel="stylesheet" href="/static/css/thread-rail-docs.css">
 <link rel="stylesheet" href="/static/css/sketch.css">
@@ -111,7 +112,7 @@
            aria-label="Adresse e-mail (ou identifiant)" hidden>
     <input class="lock-login lock-code" id="lock-code" type="password" name="password"
            autocomplete="current-password" autocapitalize="none" autocorrect="off"
-           spellcheck="false" maxlength="160" placeholder="code" aria-label="Code d'accès">
+           spellcheck="false" placeholder="code" aria-label="Code d'accès">
     <p class="lock-msg" id="lock-msg" role="status" aria-live="polite"></p>
     <button class="btn primary lock-go" id="lock-go" type="submit">Entrer</button>
   </form>
@@ -129,10 +130,10 @@
     <input class="lock-login" id="setup-login" type="text" autocomplete="username"
            autocapitalize="none" spellcheck="false" maxlength="63" placeholder="Identifiant court (ex. emma)" aria-label="Identifiant court">
     <input class="lock-login lock-code" id="setup-code" type="password" autocomplete="new-password"
-           autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="160"
+           autocapitalize="none" autocorrect="off" spellcheck="false"
            placeholder="Code d'accès (8 caractères min.)" aria-label="Code d'accès">
     <input class="lock-login lock-code" id="setup-code2" type="password" autocomplete="new-password"
-           autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="160"
+           autocapitalize="none" autocorrect="off" spellcheck="false"
            placeholder="Confirmer le code d'accès" aria-label="Confirmer le code d'accès">
     <p class="lock-msg" id="setup-msg" role="status" aria-live="polite"></p>
     <button class="btn primary lock-go" id="setup-go" type="submit">Initialiser Odea</button>

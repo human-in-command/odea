@@ -62,6 +62,8 @@ export function fadeInPlace(scene, grp) {
     o.raycast = () => {};
     if (!o.material) return;
     o.material = o.material.clone();
+    // what was drawn in a lot (the city's columns) is drawn by the copy itself again
+    if (o.material.userData.lotted) o.material.visible = true;
     materials.push([o.material, o.material.opacity]);
   });
   scene.add(ghost);

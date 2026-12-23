@@ -134,7 +134,7 @@ export function formatAvgCallCost(usd, lang) {
 /** @param {UiUsageResponse|null|undefined} usage @returns {boolean} */
 export function hasUsageTopData(usage) {
   if (!usage) return false;
-  return Boolean(usage.headline || usage.subscriptions || usage.handoffs || usage.context_cost);
+  return Boolean(usage.headline || usage.subscriptions || usage.handoffs || usage.context_cost || usage.unread?.length);
 }
 
 /**
@@ -237,8 +237,9 @@ export function buildHeadlineModel(h, nowMs = Date.now(), lang = undefined, subs
  * @param {number} nowMs
  * @param {string|null|undefined} [lang]
  * @param {Apiv3UsagePaidQuotaEstimate[]} [quotaEstimates]
+ * @param {readonly string[]} [unread]
  */
-function buildPaidQuotaRow(w, nowMs, lang, quotaEstimates = []) {
+function buildPaidQuotaRow(w, nowMs, lang, quotaEstimates = [], unread = undefined) {
   const l = langOf(lang);
   const utilPct = w.utilization != null && Number.isFinite(w.utilization) ? Math.max(0, Math.min(100, w.utilization)) : null;
   const elapsedPct = w.elapsed_pct != null && Number.isFinite(w.elapsed_pct) ? Math.max(0, Math.min(100, w.elapsed_pct)) : null;
@@ -291,7 +292,7 @@ function buildPaidQuotaRow(w, nowMs, lang, quotaEstimates = []) {
     horizonSub = msg('usage_top.horizon_range', { from: earliest, to: latest }, l);
   }
 
-  let reserveMain = msg('usage_top.unknown', undefined, l);
+  let reserveMain = msg(unread?.includes('cycle_volumes') ? 'unread.value' : 'usage_top.unknown', undefined, l);
   let reserveSub = null;
   if (w.reserve) {
     const parts = [];
@@ -374,13 +375,14 @@ function buildActivityRow(a, tier, nowMs, lang) {
  * @param {string|null|undefined} [lang]
  * @param {boolean} [expanded]
  * @param {Apiv3UsagePaidQuotaEstimate[]} [quotaEstimates]
+ * @param {readonly string[]} [unread] the parts of the answer that could not be read
  */
-export function buildSubscriptionsModel(sub, nowMs = Date.now(), lang = undefined, expanded = false, quotaEstimates = []) {
+export function buildSubscriptionsModel(sub, nowMs = Date.now(), lang = undefined, expanded = false, quotaEstimates = [], unread = undefined) {
   if (!sub) return null;
   const l = langOf(lang);
   const from = formatShortDayTime(new Date(Date.parse(sub.since)), l);
   const to = formatShortDayTime(new Date(Date.parse(sub.until)), l);
-  const paid = (sub.paid || []).map((w) => buildPaidQuotaRow(w, nowMs, l, quotaEstimates));
+  const paid = (sub.paid || []).map((w) => buildPaidQuotaRow(w, nowMs, l, quotaEstimates, unread));
   const free = (sub.free || []).map((a) => buildActivityRow(a, 'free', nowMs, l));
   const local = (sub.local || []).map((a) => buildActivityRow(a, 'local', nowMs, l));
   const pressurePaid = paid.filter((r) => r.isPressure);

@@ -96,13 +96,14 @@ func (h *Handler) assemblePulseTrees(
 	projectFilter string,
 	snap sessionapp.PulseSnapshot,
 	built pulseBuiltState,
+	unread *sessionapp.UnreadParts,
 ) []apiv3.PulsePersonTree {
 	if len(snap.Agents) == 0 {
 		return []apiv3.PulsePersonTree{}
 	}
 
 	pubNames := h.resolvePulseForeignNames(ctx, actor.UserID, snap)
-	threadsByID := h.loadPulseLaunchThreads(ctx, actor, snap)
+	threadsByID := h.loadPulseLaunchThreads(ctx, actor, snap, unread)
 	launchers := buildPulseVisibleLaunchers(actor.UserID, snap, pubNames)
 
 	var sessions []domain.PulseTreeSessionInput
@@ -305,6 +306,7 @@ func (h *Handler) loadPulseLaunchThreads(
 	ctx context.Context,
 	actor domain.Actor,
 	snap sessionapp.PulseSnapshot,
+	unread *sessionapp.UnreadParts,
 ) map[int64]*apiv3.PulseLaunchThread {
 	out := make(map[int64]*apiv3.PulseLaunchThread)
 	if h.deps.FilterReadableThreadIDs == nil || h.deps.Sessions == nil {
@@ -332,7 +334,7 @@ func (h *Handler) loadPulseLaunchThreads(
 	}
 
 	readable, err := h.deps.FilterReadableThreadIDs(ctx, actor, 0, candidateTIDs)
-	if err != nil || len(readable) == 0 {
+	if !unread.Read(ctx, apiv3.UnreadPartLaunchThreads, err) || len(readable) == 0 {
 		return out
 	}
 	readableTIDs := make([]int64, 0, len(readable))
@@ -345,7 +347,7 @@ func (h *Handler) loadPulseLaunchThreads(
 		return out
 	}
 	rows, err := h.deps.Sessions.ListPulseLaunchThreads(ctx, readableTIDs)
-	if err != nil {
+	if !unread.Read(ctx, apiv3.UnreadPartLaunchThreads, err) {
 		return out
 	}
 	for _, r := range rows {

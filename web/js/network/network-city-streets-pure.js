@@ -29,7 +29,8 @@ const PIECES = 8, BEND = 0.035;
  * @typedef {{id: string, code?: string|null, launcher?: string|null, repo: string,
  *   travaille?: boolean}} Launched
  * @typedef {{x: number, z: number}} At
- * @typedef {{id: string, repo: string, working: boolean, width: number, triangles: number[]}} Street
+ * @typedef {{id: string, from: string, repo: string, working: boolean, width: number,
+ *   triangles: number[]}} Street
  * @typedef {{repo: string, filled: boolean, triangles: number[], lines: number[]}} Base
  */
 
@@ -100,22 +101,24 @@ export function cityStreets(sessions, places, centers = new Map()) {
     const n = count.get(s) || 0;
     const share = n ? STREET.working + STREET.more * (Math.sqrt(n) - 1) : leads.has(s) ? STREET.idleToLead : STREET.idle;
     const width = share * spacing;
-    return [{ id: s.id, repo: s.repo, working: n > 0, width,
+    return [{ id: s.id, from: by.id, repo: s.repo, working: n > 0, width,
       triangles: ribbon(from, to, centers.get(s.repo) || { x: 0, z: 0 }, width) }];
   });
 }
 
 /**
- * The bases of the leads, gathered by project and by whether someone of the team works.
+ * The bases of the leads, gathered by project and by whether someone of the team works; a lead
+ * not `seen` (filtered away) has none.
  * @param {Launched[]} sessions @param {Map<string, At & {rank?: number}>} places by session id
+ * @param {(id: string) => boolean} [seen]
  * @returns {Base[]}
  */
-export function cityBases(sessions, places) {
+export function cityBases(sessions, places, seen = () => true) {
   const lead = launchers(sessions), count = served(sessions, lead);
   /** @type {Map<string, Base>} */ const groups = new Map();
   for (const s of new Set(lead.values())) {
     const at = places.get(s.id), rank = at?.rank || 1;
-    if (!at) continue;
+    if (!at || !seen(s.id)) continue;
     const filled = (count.get(s) || 0) > 0, key = `${s.repo}|${filled}`;
     let g = groups.get(key);
     if (!g) groups.set(key, g = { repo: s.repo, filled, triangles: [], lines: [] });

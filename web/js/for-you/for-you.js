@@ -37,6 +37,7 @@ import {
   ageQuestion, shortAge, excerptAge, excerptAuthor,
   forYouTitle, heroSentence,
 } from './for-you-shared.js';
+import { awaitingClickCount } from '../machines/launch-consent-pure.js';
 import { ptPost } from './for-you-post.js';
 import { alertsPills, notifyQuestions } from './for-you-alerts.js';
 import { autoAnswersBar } from './auto-answers.js';
@@ -134,7 +135,8 @@ function ptUpdateOnPlace() {
     if (ptState.err) zoneErr.appendChild(errorBox(ptState.err));
   }
   const title = $('.pt-h1', el);
-  const { nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nlc } = waitingCounts(ptData, ptRemaining());
+  const { nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur } = waitingCounts(ptData, ptRemaining());
+  const nlc = awaitingClickCount(ptData.launch_consents || []);
   if (title) title.textContent = forYouTitle(nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nlc);
   const ctx = $('.pt-ctx', el);
   if (ctx) ctx.textContent = heroSentence(nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nlc);
@@ -323,8 +325,10 @@ function renderForYou(/** @type {boolean} */ navigation) {
   ptState.sigRendered = ptParts();
   // before the first read (a failed one), only the lists the screen iterates
   const data = ptData || /** @type {ForYouData} */ (/** @type {unknown} */ ({ questions: [], threads: [], badge: 0 }));
-  const { nq, nc, not, notAvailable, np, deco, nd, npa, npi, ngp, nur, nlc } = waitingCounts(data,
+  const { nq, nc, not, notAvailable, np, deco, nd, npa, npi, ngp, nur, nlc: nlcCards } = waitingCounts(data,
     data.questions.filter((q) => !ptState.done.has(q.request_id)).length);
+  // The title and the sentence count only the consents waiting for a click; the cards are all drawn.
+  const nlc = awaitingClickCount(data.launch_consents || []);
   const alerts = contextAlerts(data.context_sessions);
 
   const main = h('div', { class: 'pt-main' + (data.guide ? ' welcomed' : '') });
@@ -342,7 +346,7 @@ function renderForYou(/** @type {boolean} */ navigation) {
   const heroT = h('div', { class: 'pt-hero-t' },
     h('h1', { class: 'pt-h1', text: heroTitle }),
     h('p', { class: 'pt-ctx', text: heroLine }));
-  main.appendChild(h('div', { class: 'pt-hero' + (nq || nc || not || notAvailable || np || nd || npa || npi || ngp || nur || nlc ? '' : ' vide') }, heroT,
+  main.appendChild(h('div', { class: 'pt-hero' + (nq || nc || not || notAvailable || np || nd || npa || npi || ngp || nur || nlcCards ? '' : ' vide') }, heroT,
     h('span', { class: 'pt-fresh' + (ptState.err ? ' err' : '') },
       ptState.err ? null : h('span', { class: 'pt-empty-point', 'aria-hidden': 'true' }),
       ptState.err ? t('pt.refresh_failed')
@@ -352,7 +356,7 @@ function renderForYou(/** @type {boolean} */ navigation) {
   main.appendChild(h('div', { class: 'pt-erreur' }, ptState.err ? errorBox(ptState.err) : null));
 
   ptState.alertPills = alertsPills(data, alerts);
-  const fullEmpty = !nq && !nc && !not && !notAvailable && !np && !nd && !npa && !npi && !ngp && !nur && !nlc;
+  const fullEmpty = !nq && !nc && !not && !notAvailable && !np && !nd && !npa && !npi && !ngp && !nur && !nlcCards;
   ptState.alertsInHero = fullEmpty;
   const then = h('div', { class: 'pt-then' },
     h('span', { class: 'pt-kicker', text: t('pt.next') }),
@@ -371,7 +375,7 @@ function renderForYou(/** @type {boolean} */ navigation) {
   const steps = h('div', { class: 'pt-steps' });
   if (nd) steps.appendChild(ptDisconnections(deco));
   if (np) steps.appendChild(ptPermissions(data.permissions));
-  if (nlc) steps.appendChild(ptLaunchConsents(data.launch_consents || []));
+  if (nlcCards) steps.appendChild(ptLaunchConsents(data.launch_consents || []));
   if (npa) steps.appendChild(ptProjectAlerts(data.project_alerts));
   if (nc) steps.appendChild(ptCompactions(data.compactions));
   if (not) steps.appendChild(ptEntries(data.join_requests));
@@ -390,7 +394,7 @@ function renderForYou(/** @type {boolean} */ navigation) {
 
   const remainder = remainderSummary({
     access: (data.enrollments || []).length + (data.new_logins || []).length + (data.short_code ? 1 : 0)
-      + (data.factor_changes || []).length + nlc,
+      + (data.factor_changes || []).length + nlcCards,
     requests: not,
     sessions: nd + nc + (data.abandoned_handoffs || []).length + alerts.length });
   if (remainder && nq) {

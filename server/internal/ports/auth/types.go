@@ -11,6 +11,7 @@ import (
 type AuthCredentials struct {
 	MachineToken    domain.RedactedString
 	SessionRef      string
+	SessionSecret   domain.RedactedString
 	InterfaceCookie domain.RedactedString
 	HasInterfaceHdr bool
 	GatewayToken    domain.RedactedString
@@ -18,11 +19,13 @@ type AuthCredentials struct {
 	UserAgent       string
 }
 
-// NewAuthCredentials constructs AuthCredentials; the tokens are held redacted.
-func NewAuthCredentials(machineToken, sessionRef, interfaceCookie string, hasInterfaceHdr bool, gatewayToken, remoteIP, userAgent string) AuthCredentials {
+// NewAuthCredentials constructs AuthCredentials; the tokens and the session
+// secret are held redacted.
+func NewAuthCredentials(machineToken, sessionRef string, sessionSecret domain.RedactedString, interfaceCookie string, hasInterfaceHdr bool, gatewayToken, remoteIP, userAgent string) AuthCredentials {
 	return AuthCredentials{
 		MachineToken:    domain.RedactedString(machineToken),
 		SessionRef:      strings.TrimSpace(sessionRef),
+		SessionSecret:   sessionSecret,
 		InterfaceCookie: domain.RedactedString(interfaceCookie),
 		HasInterfaceHdr: hasInterfaceHdr,
 		GatewayToken:    domain.RedactedString(gatewayToken),
@@ -33,6 +36,9 @@ func NewAuthCredentials(machineToken, sessionRef, interfaceCookie string, hasInt
 
 // RawMachineToken returns the trimmed raw machine bearer token for verification.
 func (c AuthCredentials) RawMachineToken() string { return strings.TrimSpace(string(c.MachineToken)) }
+
+// RawSessionSecret returns the trimmed raw session secret for verification.
+func (c AuthCredentials) RawSessionSecret() string { return strings.TrimSpace(string(c.SessionSecret)) }
 
 // RawInterfaceToken returns the trimmed raw UI session cookie token for verification.
 func (c AuthCredentials) RawInterfaceToken() string {

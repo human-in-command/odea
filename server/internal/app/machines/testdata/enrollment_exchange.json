@@ -43,8 +43,8 @@
       "tx.begin",
       "GetMachineByOwnerAndName 2 devbox",
       "CreateMachine 2 devbox machine",
-      "CreateMachineToken machine=30 hash=64 via=enrollment enrollment=7",
       "MarkEnrollmentDelivered 7",
+      "CreateMachineToken machine=30 hash=64 via=enrollment enrollment=7",
       "tx.commit"
     ]
   },
@@ -149,8 +149,8 @@
       "tx.begin",
       "GetMachineByOwnerAndName 2 devbox",
       "CreateMachine 2 devbox machine",
-      "CreateMachineToken machine=30 hash=64 via=enrollment enrollment=7",
       "MarkEnrollmentDelivered 7",
+      "CreateMachineToken machine=30 hash=64 via=enrollment enrollment=7",
       "tx.commit"
     ]
   },
@@ -192,9 +192,9 @@
       "tx.begin",
       "GetMachineByOwnerAndName 2 devbox",
       "LockMachineReturn 20",
+      "MarkEnrollmentDelivered 7",
       "HasActiveMachineToken 20",
       "CreateMachineToken machine=20 hash=64 via=enrollment enrollment=7",
-      "MarkEnrollmentDelivered 7",
       "tx.commit"
     ]
   },
@@ -311,10 +311,10 @@
       "tx.begin",
       "GetMachineByOwnerAndName 2 devbox",
       "LockMachineReturn 20",
+      "MarkEnrollmentDelivered 7",
       "BringMachineBack 20",
       "HasActiveMachineToken 20",
       "CreateMachineToken machine=20 hash=64 via=enrollment enrollment=7",
-      "MarkEnrollmentDelivered 7",
       "tx.commit"
     ]
   },
@@ -329,6 +329,7 @@
       "tx.begin",
       "GetMachineByOwnerAndName 2 devbox",
       "LockMachineReturn 20",
+      "MarkEnrollmentDelivered 7",
       "BringMachineBack 20",
       "tx.rollback"
     ]
@@ -344,6 +345,7 @@
       "tx.begin",
       "GetMachineByOwnerAndName 2 devbox",
       "LockMachineReturn 20",
+      "MarkEnrollmentDelivered 7",
       "HasActiveMachineToken 20",
       "tx.rollback"
     ]
@@ -363,6 +365,7 @@
       "tx.begin",
       "GetMachineByOwnerAndName 2 devbox",
       "LockMachineReturn 20",
+      "MarkEnrollmentDelivered 7",
       "HasActiveMachineToken 20",
       "tx.rollback"
     ]
@@ -378,11 +381,11 @@
       "tx.begin",
       "GetMachineByOwnerAndName 2 devbox",
       "LockMachineReturn 20",
+      "MarkEnrollmentDelivered 7",
       "HasActiveMachineToken 20",
       "RevokeActiveMachineTokens 20 alice replaced",
       "EndMachineSessions 20 token_revoked",
       "CreateMachineToken machine=20 hash=64 via=enrollment enrollment=7",
-      "MarkEnrollmentDelivered 7",
       "tx.commit"
     ]
   },
@@ -397,6 +400,7 @@
       "tx.begin",
       "GetMachineByOwnerAndName 2 devbox",
       "LockMachineReturn 20",
+      "MarkEnrollmentDelivered 7",
       "HasActiveMachineToken 20",
       "RevokeActiveMachineTokens 20 alice replaced",
       "tx.rollback"
@@ -413,6 +417,7 @@
       "tx.begin",
       "GetMachineByOwnerAndName 2 devbox",
       "LockMachineReturn 20",
+      "MarkEnrollmentDelivered 7",
       "HasActiveMachineToken 20",
       "RevokeActiveMachineTokens 20 alice replaced",
       "EndMachineSessions 20 token_revoked",
@@ -430,6 +435,7 @@
       "tx.begin",
       "GetMachineByOwnerAndName 2 devbox",
       "CreateMachine 2 devbox machine",
+      "MarkEnrollmentDelivered 7",
       "CreateMachineToken machine=30 hash=64 via=enrollment enrollment=7",
       "tx.rollback"
     ]
@@ -445,7 +451,6 @@
       "tx.begin",
       "GetMachineByOwnerAndName 2 devbox",
       "CreateMachine 2 devbox machine",
-      "CreateMachineToken machine=30 hash=64 via=enrollment enrollment=7",
       "MarkEnrollmentDelivered 7",
       "tx.rollback"
     ]
@@ -461,8 +466,8 @@
       "tx.begin",
       "GetMachineByOwnerAndName 2 devbox",
       "CreateMachine 2 devbox machine",
-      "CreateMachineToken machine=30 hash=64 via=enrollment enrollment=7",
       "MarkEnrollmentDelivered 7",
+      "CreateMachineToken machine=30 hash=64 via=enrollment enrollment=7",
       "tx.commit"
     ]
   }

@@ -57,6 +57,7 @@ func newP2BTestEnv(t *testing.T) (*httptest.Server, *ports.FakeClock, func(strin
 		Users:           authRepo,
 		Provisioning:    authRepo,
 		Sessions:        authRepo,
+		CodeChange:      authRepo,
 		EmailAuth:       authRepo,
 		Passkeys:        authRepo,
 		PasskeySecurity: authRepo,

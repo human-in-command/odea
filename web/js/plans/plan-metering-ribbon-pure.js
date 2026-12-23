@@ -204,6 +204,7 @@ function sumUsageObj(accounts, field) {
     const u = c && c[field];
     if (!u || typeof u !== 'object') continue;
     found = true;
+    if (u.requests_measure === 'unreadable') return { unreadable: true };
     tokens += Number(u.tokens) || 0;
     input += Number(u.input) || 0;
     output += Number(u.output) || 0;

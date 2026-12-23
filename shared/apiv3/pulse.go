@@ -264,4 +264,7 @@ type PulseResponse struct {
 	WindowS        int                 `json:"window_s"`
 	ExpireAfterH   int                 `json:"expire_after_h"`
 	SessionsByType PulseSessionsByType `json:"sessions_by_type"`
+	// Unread names the parts that could not be read. The list of codes can grow:
+	// ignore one you do not know.
+	Unread []UnreadPart `json:"unread,omitempty"`
 }

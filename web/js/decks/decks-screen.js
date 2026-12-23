@@ -12,7 +12,8 @@
  * the buttons at the thumb decide.
  *
  * A text block starting with a Markdown title is a section heading, without buttons (until
- * sections exist). The status leaves with the version read: a 409 `version_perimee` rereads
+ * sections exist). Three panels or more in a row with the same choices are one table
+ * (decks-screen-table.js). The status leaves with the version read: a 409 `version_perimee` rereads
  * the block and says why, without losing anything (the remark in progress stays in its
  * input). Pure rules: decks-pure.js. Colors: Halo theme variables (odea.css).
  *
@@ -123,6 +124,7 @@ import { createDeckReview } from './decks-screen-review.js';
 import { createDeckAnswer } from './decks-screen-answer.js';
 import { createDeckRead } from './decks-screen-read.js';
 import { createDeckNav } from './decks-screen-nav.js';
+import { createDeckTable } from './decks-screen-table.js';
 
 /** @typedef {import('./decks-screen-work.js').DeckLocal} DeckLocal */
 
@@ -198,7 +200,10 @@ export function mountWork(/** @type {HTMLElement} */ hostName, /** @type {MountO
   });
   bindSelectionBar(dom, state, { showBar, commentPassage });
   const { drawCenter, header, chooseHeader, sectionAttachment, sectionBody, blockActions, propositionsMark, previousVerdictAndDiff, versionsButton, historyDialog, videoWorkshop } = createDeckCardHead({
-    boardCols, center: dom.center, state, words, isNatureReading, seg, banner, draftBanner, laidOut, card: (...a) => card(...a), renderBlockModal, readOnlyReasonFor, brs, openBlockModal, focusInput: () => focusInput(), renderedText, draw, openSheet, renders, tid, canFile, moveDialog, canCorrect, correctDialog, propositionDialog, block, openWindow, closeWindow, canWrite, panelOf, decide: (...a) => decide(...a), sendRemark,
+    boardCols, center: dom.center, state, words, isNatureReading, seg, banner, draftBanner, laidOut, card: (...a) => card(...a), renderBlockModal, readOnlyReasonFor, brs, openBlockModal, focusInput: () => focusInput(), renderedText, draw, openSheet, renders, tid, canFile, moveDialog, canCorrect, correctDialog, propositionDialog, block, openWindow, closeWindow, canWrite, panelOf, decide: (...a) => decide(...a), sendRemark, drawTable: (...a) => drawTable(...a),
+  });
+  const { drawTable } = createDeckTable({
+    state, brs, choose: (...a) => choose(...a), decide: (...a) => decide(...a), decideMany: (...a) => decideMany(...a), openBlockModal, readOnlyReasonFor, propositionsMark,
   });
   const { blockBody, card, note, decision } = createDeckCard({
     sectionBody, renderedText, tid, state, videoWorkshop, renders, isNatureReading, pill, previousVerdictAndDiff, versionsButton, blockActions, openPassageDiscussion, choose: (...a) => choose(...a), brs, passageQuote, openBlockModal, draw, canWrite, pendingPassage, sendRemark, showRefusal, readOnlyReasonFor, grid, center: dom.center, openSheet, focusInput: () => focusInput(), decide: (...a) => decide(...a),
@@ -206,8 +211,8 @@ export function mountWork(/** @type {HTMLElement} */ hostName, /** @type {MountO
   const { drawRemarks, focusInput } = createDeckRemarks({
     state, sheet: dom.sheet, openSheet, headRem: dom.headRem, listRem: dom.listRem, composition: dom.composition, right: dom.right, block, canWrite, words, blockLink, passageQuote, readingNote, blockChip, pendingPassage, brs, docId, draw, tid, read, sendRemark, showRefusal,
   });
-  const { doSignal, choose, go, turnCard, doLater, decide } = createDeckDecide({
-    signal: dom.signal, setCurrent, panelOf, draw, state, center: dom.center, ids, stack: dom.stack, block, canWrite, syncLiveDrafts, tid, words, read,
+  const { doSignal, choose, go, turnCard, doLater, decide, decideMany } = createDeckDecide({
+    signal: dom.signal, setCurrent, panelOf, draw, state, center: dom.center, ids, stack: dom.stack, block, canWrite, syncLiveDrafts, tid, docId, words, read,
   });
   const { drawAnswer } = createDeckAnswer({
     state, local, answerEl: dom.answerEl, center: dom.center, tid, docId, brs, isPastRound, canWrite, readOnlyReasonFor, openThread, reopenThread, read, archiveAction, listAction, choice, isNatureReading, words, block, choose, decide, exitPast,

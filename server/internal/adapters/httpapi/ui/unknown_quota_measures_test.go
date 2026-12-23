@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
-	"odea/shared/apiv3"
+	"odea/server/internal/domain"
 )
 
 func TestQuotaUsageSummaryKeepsUnknownApartFromZero(t *testing.T) {
@@ -22,10 +22,21 @@ func TestQuotaUsageSummaryKeepsUnknownApartFromZero(t *testing.T) {
 			},
 		},
 	}, now)
-	if qEntry.Usage24h.CacheWriteMeasure != apiv3.MeasureNotReported || qEntry.Usage24h.RequestsMeasure != apiv3.MeasureNotReported {
+	if qEntry.Usage24h.CacheWriteMeasure != domain.UIMeasureNotReported || qEntry.Usage24h.RequestsMeasure != domain.UIMeasureNotReported {
 		t.Fatalf("expected 24h not_reported, got %+v", qEntry.Usage24h)
 	}
-	if qEntry.Usage7d.CacheWriteMeasure != apiv3.MeasureMeasured || qEntry.Usage7d.RequestsMeasure != apiv3.MeasureMeasured {
+	if qEntry.Usage7d.CacheWriteMeasure != domain.UIMeasureMeasured || qEntry.Usage7d.RequestsMeasure != domain.UIMeasureMeasured {
 		t.Fatalf("expected 7d measured, got %+v", qEntry.Usage7d)
+	}
+
+	// A summary that could not be read is not "not reported".
+	enrichQuotaAccountEntry(qEntry, 1, "google", nil, httpx.OwnerAccountUsageSummary{Unreadable: true}, now)
+	for _, got := range []domain.UIMeasureState{
+		qEntry.Usage24h.CacheWriteMeasure, qEntry.Usage24h.RequestsMeasure,
+		qEntry.Usage7d.CacheWriteMeasure, qEntry.Usage7d.RequestsMeasure,
+	} {
+		if got != domain.UIMeasureUnreadable {
+			t.Fatalf("unread summary gives %q, want unreadable", got)
+		}
 	}
 }

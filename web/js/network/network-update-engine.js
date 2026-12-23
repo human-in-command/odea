@@ -116,7 +116,8 @@ export function restartEngine(R, B, C) {
         graph.cadrageProvisoire = true; // redone when the simulation stops
       }, 3200);
     }
-    if (d.recadrer && !discreet && !contextChanged) frameView(false, 400);
+    // in the city the camera never moves on its own: only a change of period frames it again
+    if (d.recadrer && !discreet && !contextChanged && (d.periode || !rendered().city)) frameView(false, 400);
   }
   return d;
 }

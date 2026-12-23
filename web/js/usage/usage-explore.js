@@ -21,9 +21,11 @@
 import { t as tr } from '../i18n/i18n.js';
 import { appendAll, clear, errorBox, h } from '../core/core.js';
 import { isAbortError } from '../core/core-pure.js';
+import { unreadSentence } from '../core/unread-pure.js';
 import { bindDialog } from '../core/dialog.js';
 import { measureRenderedInteraction } from '../core/telemetry.js';
 import {
+  hasSessionDetail,
   buildExploreApiUrl,
   buildExploreMinutesUrl,
   buildExploreUrlPath,
@@ -43,7 +45,7 @@ import {
   validateParisDateTimeRange,
 } from './usage-explore-view-pure.js';
 import { assignCompareColorSlots } from './usage-explore-chart-pure.js';
-import { planExplorerGesture, planUsageOpenRequests } from './usage-calls-pure.js';
+import { isUnfiltered24hFilter, planExplorerGesture, planUsageOpenRequests } from './usage-calls-pure.js';
 import { mountFilterBar } from './usage-explore-filter.js';
 import { renderComparePanel, renderRhythmPanel, syncCompareGroupByPills } from './usage-explore-rhythm.js';
 import { renderSessionsPanel } from './usage-explore-sessions.js';
@@ -187,7 +189,7 @@ async function loadSessionMinutes(st, sessionId) {
   try {
     const payload = await st.io.fetchMinutes(sessionId, st.filter, { signal: ac.signal });
     if (ac.signal.aborted || st.destroyed || !st.io.isActive()) return;
-    const hasData = Boolean(payload && ((payload.minutes && payload.minutes.length > 0) || (payload.lineage && payload.lineage.length > 0)));
+    const hasData = hasSessionDetail(payload);
     st.detailsById.set(sessionId, hasData ? { status: 'loaded', data: payload } : { status: 'unavailable', data: null });
   } catch (e) {
     if (ac.signal.aborted || isAbortError(e) || st.destroyed || !st.io.isActive()) return;
@@ -248,7 +250,10 @@ function renderExploreBody(st) {
   }
   const computedCompare = recomputeCompareForMetric(st.data.compare, st.filter.metric);
   const slots = assignCompareColorSlots(computedCompare && computedCompare.rows);
+  // The top of the screen says it for the unfiltered view only.
+  const unread = isUnfiltered24hFilter(st.filter) ? null : unreadSentence(st.data.unread);
   appendAll(clear(st.gridSlot), [
+    unread ? h('div', { class: 'error-line', role: 'status', text: unread }) : null,
     h('div', { class: 'ue-explore-grid' },
       renderRhythmPanel({
         rhythm: st.data.rhythm,

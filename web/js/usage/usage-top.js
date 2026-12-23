@@ -12,6 +12,7 @@
 /** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsagePaidQuotaEstimate} Apiv3UsagePaidQuotaEstimate */
 
 import { clear, h } from '../core/core.js';
+import { unreadSentence } from '../core/unread-pure.js';
 import { t as tr } from '../i18n/i18n.js';
 import { buildContextCostModel, buildHandoffsModel, buildHeadlineModel,
   buildSubscriptionsModel, hasUsageTopData } from './usage-top-pure.js';
@@ -268,7 +269,7 @@ export function renderUsageTop(container, usage, nowMs = Date.now()) {
   const u = /** @type {UiUsageResponse} */ (usage);
   container.hidden = false;
   const headlineEl = renderHeadlineCard(buildHeadlineModel(u.headline, nowMs, undefined, u.subscriptions));
-  const subsEl = renderSubscriptionsCard(buildSubscriptionsModel(u.subscriptions, nowMs, undefined, quotasExpanded, u.quota_estimates), u.subscriptions, nowMs, u.quota_estimates);
+  const subsEl = renderSubscriptionsCard(buildSubscriptionsModel(u.subscriptions, nowMs, undefined, quotasExpanded, u.quota_estimates, u.unread), u.subscriptions, nowMs, u.quota_estimates);
   const handoffsEl = renderHandoffsCard(buildHandoffsModel(u.handoffs));
   const ctxCostEl = renderContextCostCard(buildContextCostModel(u.context_cost));
 
@@ -279,5 +280,7 @@ export function renderUsageTop(container, usage, nowMs = Date.now()) {
     ? h('div', { class: `ut-split${subsEl && sideEl ? '' : ' is-single'}` }, subsEl, sideEl)
     : null;
 
-  clear(container).appendChild(h('div', { class: 'ut-wrap' }, headlineEl, splitEl));
+  const sentence = unreadSentence(u.unread);
+  const notice = sentence ? h('div', { class: 'error-line', role: 'status', text: sentence }) : null;
+  clear(container).appendChild(h('div', { class: 'ut-wrap' }, notice, headlineEl, splitEl));
 }

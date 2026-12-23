@@ -54,6 +54,7 @@ func BuildSuccessorInstruction(in HandoffInstructionInput) string {
 	lines = append(lines, successorFetchLines()...)
 	lines = append(lines, successorOpenCardLines(threads)...)
 	lines = append(lines, successorCorrectedCardLines(threads)...)
+	lines = append(lines, successorUnreadCardLines(threads)...)
 	if isEmergency {
 		lines = append(lines, successorEmergencyTail(in, cause)...)
 		return strings.Join(lines, "\n")
@@ -102,6 +103,15 @@ func successorOpeningLines(in HandoffInstructionInput, cites []string) ([]string
 	}
 	if len(cites) > 0 {
 		lines = append(lines, "Its threads at handoff: "+strings.Join(cites, ", ")+".")
+	}
+	if in.Unread.Threads {
+		lines = append(lines, "Its threads at handoff could not be read, nor what waits in them: "+
+			"list them with `odea threads`, and what awaits you with `odea requests`.")
+	}
+	if in.Unread.Launched {
+		lines = append(lines, fmt.Sprintf(
+			"The sessions it spawned could not be read: look for those started by %s with `odea pulse`.",
+			handoffName(in.OldSession, 120)))
 	}
 	if launchedLine := HandoffLineLaunched(in.Launched); launchedLine != "" {
 		lines = append(lines, launchedLine)
@@ -181,8 +191,8 @@ func successorFetchLines() []string {
 		"",
 		"## Fetch your context from Odea (none of it is copied here)",
 		"- `odea threads`: your threads; `odea requests`: what awaits you.",
-		"- For each thread you work on: `odea thread <thread>` (goal, participants, decisions), " +
-			"`odea read <thread> -n 10` (or `--since <m>`), `odea wakes <thread>`.",
+		"- Before working in a thread: `odea recall <thread>` (first one now, others when you start there); " +
+			"not enough: `odea read <thread> -n <count>`.",
 		"- Documents, pinned ones first: `odea doc <thread>`; attachments: `odea file <thread>`.",
 		"- `odea whoami`: your spawned sessions still alive.",
 		"Read what the work in front of you needs: a whole long thread fills your context.",
@@ -228,6 +238,46 @@ func successorOpenCardLines(threads []HandoffThreadInventory) []string {
 	}
 }
 
+// successorUnreadCardLines names the threads whose cards could not be read.
+func successorUnreadCardLines(threads []HandoffThreadInventory) []string {
+	var open, corrected []string
+	for _, f := range threads {
+		if f.OpenCardsUnread {
+			open = append(open, fmt.Sprintf("#%d", f.ID))
+		}
+		if f.CorrectedCardsUnread {
+			corrected = append(corrected, fmt.Sprintf("#%d", f.ID))
+		}
+	}
+	var lines []string
+	if len(open) > 0 {
+		lines = append(lines, "", "Questions still waiting for the human could not be read in "+
+			citeThreadIDs(open)+": check `odea read <thread>` before asking one.")
+	}
+	if len(corrected) > 0 {
+		lines = append(lines, "", "Answers the human corrected could not be read in "+
+			citeThreadIDs(corrected)+": read their latest messages with `odea read <thread>`.")
+	}
+	return lines
+}
+
+func citeThreadIDs(ids []string) string {
+	if len(ids) > HandoffThreadsMax {
+		return strings.Join(ids[:HandoffThreadsMax], ", ") + ", …"
+	}
+	return strings.Join(ids, ", ")
+}
+
+// successorOriginalUnreadLines stands for the original role and brief when
+// their read failed.
+func successorOriginalUnreadLines(in HandoffInstructionInput) []string {
+	if !in.Unread.Original {
+		return nil
+	}
+	return []string{"", "## Original role and brief",
+		"They could not be read, and what is shown of them here may not be the original: ask in the relevant thread."}
+}
+
 func successorEmergencyTail(in HandoffInstructionInput, cause UnavailableCause) []string {
 	lines := []string{
 		"",
@@ -239,6 +289,7 @@ func successorEmergencyTail(in HandoffInstructionInput, cause UnavailableCause) 
 			"(`git status`, `git diff`, `git log -n 5`) before acting.",
 		"- Do not redo work already committed or delivered on disk, and never guess a missing instruction — ask in the thread.",
 	}
+	lines = append(lines, successorOriginalUnreadLines(in)...)
 	if role := strings.TrimSpace(in.OriginalRole); role != "" {
 		lines = append(lines, "", "## Original role (verbatim)", role)
 	}
@@ -252,7 +303,7 @@ func successorEmergencyTail(in HandoffInstructionInput, cause UnavailableCause) 
 }
 
 func successorNormalTail(in HandoffInstructionInput) []string {
-	var lines []string
+	lines := successorOriginalUnreadLines(in)
 	if role := strings.TrimSpace(in.OriginalRole); role != "" {
 		lines = append(lines, "", "## Original role (verbatim)", role)
 	}

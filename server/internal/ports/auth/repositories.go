@@ -34,6 +34,16 @@ type Sessions interface {
 	RecordUILogin(ctx context.Context, userID *int64, ok bool, ip, origin, browser, method string) error
 }
 
+// CodeChange keeps browser sessions in step with the stored personal code.
+type CodeChange interface {
+	// LockCodeAuthFactor reads the stored code factor and holds it until the
+	// transaction ends.
+	LockCodeAuthFactor(ctx context.Context, userID int64) ([]byte, error)
+	// KeepOnlyUISession deletes every browser session of userID except the one
+	// with tokenHash, and clears its short-code mark.
+	KeepOnlyUISession(ctx context.Context, userID int64, tokenHash string) error
+}
+
 // EmailAuth provides case-insensitive user lookup by email address.
 type EmailAuth interface {
 	GetUserByEmail(ctx context.Context, email string) (domain.User, error)

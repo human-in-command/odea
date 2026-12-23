@@ -158,6 +158,7 @@ function restingGaugeBlock(c, primaryInfo, live) {
   }
   if (unmeasured) {
     const u24 = live.usage24h;
+    if (u24?.unreadable) return h('div', { class: 'cp-unmeasured sp-card-unm', text: tp('unread.value') });
     const has24 = !!(u24 && ((u24.tokens || 0) > 0 || (u24.requests || 0) > 0));
     if (has24) {
       return h('div', { class: 'sp-card-gauge is-activity' },
