@@ -371,7 +371,7 @@ func (s *Service) GetOwnerCreditAndSuspensionStates(
 	ctx context.Context,
 	ownerUserID int64,
 	sessions []orchestrationports.DeliverySessionCreditInput,
-	instProvByMachineTool map[int64]map[string]string,
+	installations []domain.Installation,
 ) (map[int64]domain.DeliverySessionState, error) {
-	return s.stores.DeliveryState.GetOwnerCreditAndSuspensionStates(ctx, ownerUserID, sessions, instProvByMachineTool)
+	return s.stores.DeliveryState.GetOwnerCreditAndSuspensionStates(ctx, ownerUserID, sessions, installations)
 }

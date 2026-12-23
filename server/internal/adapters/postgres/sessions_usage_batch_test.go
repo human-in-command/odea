@@ -219,18 +219,23 @@ func TestUISessionsAndCreditStateBoundsQueriesAndKeepsNullSpawn(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListUIInstallations: %v", err)
 	}
-	if len(installs) != 1 || installs[0].AccountProvider != "anthropic" {
+	if len(installs) != 1 || installs[0].ToolAccountID == nil || *installs[0].ToolAccountID != accID {
 		t.Fatalf("unexpected installations: %+v", installs)
 	}
 	creditInputs := make([]orchestrationports.DeliverySessionCreditInput, 0, len(rows))
 	for _, r := range rows {
 		creditInputs = append(creditInputs, orchestrationports.DeliverySessionCreditInput{
 			SessionID: r.ID, MachineID: r.MachineID, Adapter: r.Adapter,
-			AgentType: r.AgentType, Model: "claude-sonnet-5-5", LinkedProvider: r.AccountProvider,
+			AgentType: r.AgentType, Model: "claude-sonnet-5-5", ToolAccountID: r.ToolAccountID, InstallationID: r.InstallationID,
 		})
 	}
-	instProv := map[int64]map[string]string{machID: {"claude-code": "anthropic"}}
-	batchedStates, err := orchRepo.GetOwnerCreditAndSuspensionStates(c, userID, creditInputs, instProv)
+	installations := make([]domain.Installation, 0, len(installs))
+	for _, inst := range installs {
+		installations = append(installations, domain.Installation{
+			ID: inst.ID, MachineID: inst.MachineID, Tool: inst.Tool, ToolAccountID: inst.ToolAccountID, Accounts: inst.Accounts,
+		})
+	}
+	batchedStates, err := orchRepo.GetOwnerCreditAndSuspensionStates(c, userID, creditInputs, installations)
 	if err != nil {
 		t.Fatalf("GetOwnerCreditAndSuspensionStates: %v", err)
 	}

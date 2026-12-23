@@ -189,17 +189,17 @@ func (r *SessionRepo) ListSessionTakeoverSources(ctx context.Context, sessionIDs
 	return out, nil
 }
 
-// ListUIInstallations returns installation capabilities and linked account
-// providers for machineIDs in deterministic ID order.
+// ListUIInstallations returns installation capabilities and linked accounts
+// for machineIDs in deterministic ID order.
 func (r *SessionRepo) ListUIInstallations(ctx context.Context, machineIDs []int64) ([]sessionports.UIInstallationRow, error) {
 	if len(machineIDs) == 0 {
 		return nil, nil
 	}
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
-		SELECT i.id, i.machine_id, LOWER(i.tool), i.capabilities, COALESCE(LOWER(ta.provider), '')
+		SELECT i.id, i.machine_id, LOWER(i.tool), i.capabilities, i.tool_account_id,
+		       `+installationAccountLinksSQL+`
 		FROM installations i
-		LEFT JOIN tool_accounts ta ON ta.id = i.tool_account_id
 		WHERE i.machine_id = ANY($1::bigint[])
 		ORDER BY i.id ASC
 	`, machineIDs)
@@ -210,9 +210,15 @@ func (r *SessionRepo) ListUIInstallations(ctx context.Context, machineIDs []int6
 
 	var out []sessionports.UIInstallationRow
 	for rows.Next() {
-		var row sessionports.UIInstallationRow
-		if err := rows.Scan(&row.ID, &row.MachineID, &row.Tool, &row.Capabilities, &row.AccountProvider); err != nil {
+		var (
+			row   sessionports.UIInstallationRow
+			links []byte
+		)
+		if err := rows.Scan(&row.ID, &row.MachineID, &row.Tool, &row.Capabilities, &row.ToolAccountID, &links); err != nil {
 			return nil, fmt.Errorf("scan ui installation: %w", err)
+		}
+		if row.Accounts, err = decodeInstallationAccountLinks(links); err != nil {
+			return nil, fmt.Errorf("decode accounts of ui installation %d: %w", row.ID, err)
 		}
 		out = append(out, row)
 	}
