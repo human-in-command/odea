@@ -102,8 +102,12 @@ export function launchRefusalText(err, body) {
   if (!b) return null;
   const code = String(b.error || b.reason_code || '').trim();
   const sent = /** @type {Record<string, unknown>} */ (body || {});
+  // The server puts the facts of a refusal under `details`: one of them wins over what was sent.
+  const details = /** @type {Record<string, unknown>} */ (/** @type {import('../../../tests/front/types/api.generated.js').Apiv3LaunchRefusalDetails} */ (b.details || {}));
   const val = (/** @type {string[]} */ ...keys) => {
-    for (const k of keys) { if (b[k]) return String(b[k]); if (sent[k]) return String(sent[k]); }
+    for (const facts of [details, sent]) {
+      for (const k of keys) if (facts[k]) return String(facts[k]);
+    }
     return '';
   };
   if (code === 'repository_needs_approval' || code === 'repository_not_approved') {
@@ -116,7 +120,7 @@ export function launchRefusalText(err, body) {
     return tp(`ev.${code}`, { outil: val('tool'), machine: val('machine') });
   }
   if (code === 'account_exhausted') {
-    return exhaustedFailureText({ label: val('label', 'provider'), tool: val('tool'), resets_at: String(b.resets_at || '') });
+    return exhaustedFailureText({ label: val('label', 'provider'), tool: val('tool'), resets_at: String(details.resets_at || '') });
   }
   return null;
 }
