@@ -132,7 +132,7 @@ jobs:
 
           FRONTEND=$(match '^(web/|tests/front/|\.github/workflows/ci\.yml$)')
           CONNECTOR=$(match '^(connector/|shared/|go\.work(\.sum)?$|\.github/workflows/ci\.yml$)')
-          SERVER=$(match '^(server/|shared/|go\.work(\.sum)?$|^[^/]+$|\.github/workflows/ci\.yml$)')
+          SERVER=$(match '^(server/|shared/|connector/internal/connector/testdata/|go\.work(\.sum)?$|^[^/]+$|\.github/workflows/ci\.yml$)')
           DOCKER=$(match '^(Dockerfile$|deploy/docker-entrypoint-go\.sh$|deploy/docker-compose\.prod\.yml$|server/|connector/|shared/|go\.work(\.sum)?$|tools/odea-publier$|docker-compose\.yml$|tests/contract/upgrade_from_stable\.py$|\.github/workflows/ci\.yml$)')
           GO_HYGIENE=$(match '^(server/|connector/|shared/|go\.work(\.sum)?$|\.golangci\.yml$|server/internal/architecture_|tests/front/types/api\.generated\.d\.ts$|\.github/workflows/ci\.yml$)')
           COMPOSE=$(match '^(docker-compose\.yml$|deploy/docker-compose\.prod\.yml$|server/deploy/docker-compose\.(solo|cluster)\.yml$|Dockerfile$|deploy/docker-entrypoint-go\.sh$|\.github/workflows/ci\.yml$)')
