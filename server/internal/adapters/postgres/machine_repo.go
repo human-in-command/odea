@@ -383,15 +383,20 @@ func (r *MachineRepo) DenyEnrollment(ctx context.Context, id int64, decidedBy, n
 	`, id, now, decidedBy, note))
 }
 
+// MarkEnrollmentDelivered claims the delivery of an approved enrollment. It
+// returns domain.ErrNotFound when the enrollment is no longer approved.
 func (r *MachineRepo) MarkEnrollmentDelivered(ctx context.Context, id int64, now time.Time) error {
 	q := QuerierFromContext(ctx, r.pool)
-	_, err := q.Exec(ctx, `
+	tag, err := q.Exec(ctx, `
 		UPDATE enrollments
 		SET state = 'delivered', delivered_at = $2
-		WHERE id = $1
+		WHERE id = $1 AND state = 'approved'
 	`, id, now)
 	if err != nil {
 		return fmt.Errorf("mark enrollment %d delivered: %w", id, err)
+	}
+	if tag.RowsAffected() == 0 {
+		return domain.ErrNotFound
 	}
 	return nil
 }

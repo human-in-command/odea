@@ -46,6 +46,7 @@ import { currentAppLanguage } from '../i18n/i18n-pure.js';
  * @property {number} [active_sessions]
  * @property {number} [active_machines]
  * @property {number} [pending_enrollments]
+ * @property {string[]} [unknown_migrations]
  *
  * @typedef {object} AdminUser
  * @property {number} id
@@ -88,6 +89,8 @@ const LABELS = {
     'adm.health_pending': 'Pending enrollments',
     'adm.db_ok': 'reachable',
     'adm.db_ko': 'unreachable',
+    'adm.health_schema': 'Database schema',
+    'adm.schema_newer': 'newer than this server: {names}',
     'adm.none': '—',
     'adm.search_ph': 'Filter by login, name, machine…',
     'adm.sort_created': 'oldest first',
@@ -131,6 +134,8 @@ const LABELS = {
     'adm.health_pending': 'Enrôlements en attente',
     'adm.db_ok': 'joignable',
     'adm.db_ko': 'injoignable',
+    'adm.health_schema': 'Schéma de la base',
+    'adm.schema_newer': 'plus récent que ce serveur : {names}',
     'adm.none': '—',
     'adm.search_ph': 'Filtrer par identifiant, nom, machine…',
     'adm.sort_created': 'les plus anciens',
@@ -235,6 +240,13 @@ export function healthCards(system) {
   const s = system || {};
   /** @type {(v: number) => number} */
   const num = (v) => (Number.isFinite(v) ? v : 0);
+  const unknown = s.unknown_migrations || [];
+  const schema = unknown.length ? [{
+    key: 'schema',
+    label: admT('adm.health_schema'),
+    value: admT('adm.schema_newer', { names: unknown.join(', ') }),
+    tone: 'warn',
+  }] : [];
   return [
     {
       key: 'version',
@@ -248,6 +260,7 @@ export function healthCards(system) {
       value: s.db_ok === undefined ? admT('adm.none') : admT(s.db_ok ? 'adm.db_ok' : 'adm.db_ko'),
       tone: s.db_ok === undefined ? '' : (s.db_ok ? 'ok' : 'bad'),
     },
+    ...schema,
     {
       key: 'sessions',
       label: admT('adm.health_sessions'),
@@ -315,7 +328,7 @@ export function filterMachines(machines, { query = '', filter = 'all' } = {}) {
 // -- strict allowlist ------------------------------------------------------------------------
 
 const SYSTEM_FIELDS = ['version', 'commit', 'db_ok', 'active_sessions', 'active_machines',
-  'pending_enrollments'];
+  'pending_enrollments', 'unknown_migrations'];
 const USER_FIELDS = ['id', 'login', 'display_name', 'platform_admin', 'state',
   'machine_count', 'session_count', 'created_at'];
 const ORG_FIELDS = ['id', 'name', 'member_count', 'team_count'];

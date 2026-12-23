@@ -230,13 +230,22 @@ func (s *Service) requireThreadReadableSession(ctx context.Context, actor domain
 		return domain.ThreadSummary{}, domain.NotFound(apiv3.CodeNotFound, "Thread not found.", "Verify the thread ID.")
 	}
 	if !ok {
-		return domain.ThreadSummary{}, domain.Forbidden(
-			apiv3.CodeNotParticipant,
-			"You do not participate in this thread.",
-			"Join or be invited to the thread before reading its content.",
-		)
+		// The scope checks above already admitted the session.
+		return domain.ThreadSummary{}, refuseOutsideThread(thread, true)
 	}
 	return thread, nil
+}
+
+// refuseOutsideThread refuses a session that is not in the thread.
+func refuseOutsideThread(th domain.ThreadSummary, admitted bool) *domain.Refusal {
+	return domain.RefuseNotParticipant(domain.OutsideThread{
+		ID:             th.ID,
+		State:          th.State,
+		Scope:          th.Scope,
+		Access:         th.Access,
+		TeamVisibility: th.TeamVisibility,
+		Admitted:       admitted,
+	}, domain.NotFound(apiv3.CodeNotFound, "Thread not found.", "Verify the thread ID."))
 }
 
 // sessionHasTeamThreadScope reports whether the session actor holds team scope

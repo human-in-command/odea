@@ -16,7 +16,7 @@ export {
 export {
   HEADER_MAX, HEADING, accounts, asksDecision, cardTitle, commentedByHuman,
   doneForm, fileable, filteredView, guard, headerBody, headerTitle,
-  isCard, isContent, isHeader, isLiveSection, isSection, isToReview,
+  isCard, isContent, isHeader, isLiveSection, isSection, isToReview, isUntitledDiagram, outlineShown,
   leftToReview, lines, onlyNew, panelContents, phoneView, remarkAuthor,
   sections, withPanels
 } from './decks-blocks-pure.js';
@@ -61,8 +61,7 @@ export {
 } from './decks-remarks-pure.js';
 
 export {
-  blockCommentButtonState, isReadOnlyKind, readOnlyCause, readOnlyReason, reviewBarEndActions, reviewBarLabels,
-  reviewBarPrimaryLabel, threadBannerState, threadReopenPath, verdictButtonTitle
+  blockCommentButtonState, isReadOnlyKind, readOnlyCause, readOnlyReason, threadBannerState, threadReopenPath, verdictButtonTitle
 } from './decks-readonly-pure.js';
 
 export {

@@ -46,6 +46,8 @@ var agentNews = []AgentNews{
 	{25, "odea ask --confidence \"96|3\": each option's chance of being picked (one number per --option, option 1 strictly highest, sum at most 100). --stakes <value>: what answering commits (none, access, publication, spending, deletion, max_level, other; a lasting permission is other). Newer connector."},
 	{26, "odea doc new, add and edit take --recommend n, the number of the recommended choice as odea ask takes it; odea doc new and odea doc edit <thread> <deck> take --question \"…\" (newer connector). A deck delivered without them still goes; its answer shows the warning and the command to fix it."},
 	{27, "odea spawn without --machine now launches nothing and lists what each machine offers to this launch, with the command to rerun with --machine (exit code 2; newer connector)."},
+	{28, "odea search <words> [--in threads|messages|documents|decisions] [--thread n] [--before cursor] and odea recall <thread> (newer connector): find past messages, documents and decisions, and read a thread's recall, before rereading whole threads. Read odea help search."},
+	{29, "odea handoff-note is refused (tool_consent_required, nothing stored) while the successor's tool waits for the owner's consent: keep working, deposit again once given. None by the deadline: handoff abandoned, you stay."},
 }
 
 // AgentNewsCatalog returns a copy of every announcement, oldest first.

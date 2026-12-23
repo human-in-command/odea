@@ -142,7 +142,7 @@ func buildMachineOpenSessionItem(
 	}
 }
 
-func buildMachineCapabilitiesJSON(machDecl map[string]json.RawMessage) map[string]httpx.CapabilityEntryJSON {
+func buildMachineCapabilitiesJSON(machDecl *apiv3.Capabilities) map[string]httpx.CapabilityEntryJSON {
 	defaultCaps := map[string]httpx.CapabilityEntryJSON{
 		"odea/host.fs.browse": {
 			State:      domain.CapabilityAnswerNo,
@@ -154,22 +154,15 @@ func buildMachineCapabilitiesJSON(machDecl map[string]json.RawMessage) map[strin
 	if machDecl == nil {
 		return defaultCaps
 	}
-	pres := httpx.RawSubMap(machDecl, "present")
-	abs := httpx.RawSubMap(machDecl, "missing")
-	missingKinds := httpx.RawSubMap(machDecl, "missing_kinds")
-	missingCodes := httpx.RawSubMap(machDecl, "missing_codes")
 	mCaps := make(map[string]httpx.CapabilityEntryJSON)
-	for cid, rawVal := range pres {
+	for cid, rawVal := range machDecl.Present {
 		entry := httpx.BuildPresentCapabilityEntryFromRaw(cid, rawVal)
 		entry.Level = "machine"
 		mCaps[cid] = entry
 	}
-	for cid, whyRaw := range abs {
+	for cid := range machDecl.Missing {
 		if _, exists := mCaps[cid]; !exists {
-			var reason string
-			_ = json.Unmarshal(whyRaw, &reason)
-			kind := httpx.ResolveMissingCapabilityKindFromRaw(cid, reason, missingKinds, missingCodes)
-			mCaps[cid] = httpx.MissingCapabilityEntry(string(kind), whyRaw, "machine")
+			mCaps[cid] = httpx.DeclaredAbsentEntry(*machDecl, cid, "machine")
 		}
 	}
 	if len(mCaps) > 0 {
@@ -201,35 +194,28 @@ func (h *Handler) applyMachineSessionsSpaceFilter(
 
 func buildInventoryToolsJSON(
 	machineID int64,
-	invRaw map[string]json.RawMessage,
+	inv apiv3.StoredInventory,
 	instRes machineInstallationsResult,
 	idx *machinesOverviewIndexes,
 ) ([]inventoryToolJSON, int) {
 	invTools := make([]inventoryToolJSON, 0)
-	rawTools, okTools := httpx.RawMessageList(invRaw, "tools")
-	if !okTools {
-		return invTools, 0
-	}
 	confirmCount := 0
-	for _, item := range rawTools {
-		var tm map[string]json.RawMessage
-		if json.Unmarshal(item, &tm) != nil || tm == nil {
+	for _, item := range inv.Tools {
+		var tool apiv3.DeclaredTool
+		if _, ok := apiv3.DecodeObject(item, &tool); !ok {
 			continue
 		}
-		tName := httpx.StringFromRawMap(tm, "tool")
+		tName := strings.TrimSpace(tool.Tool)
 		st := idx.chosenState(machineID, "tool", tName)
-		var installed bool
-		// A missing or malformed value reads as not installed.
-		_ = json.Unmarshal(tm["installed"], &installed)
-		if st == "detected" && installed && !instRes.absentTools[tName] {
+		if st == "detected" && tool.Installed && !instRes.absentTools[tName] {
 			confirmCount++
 		}
 		invTools = append(invTools, inventoryToolJSON{
 			Tool:          tName,
 			State:         domain.ToolAccountState(st),
-			Installed:     installed,
-			Version:       httpx.DecodeJSONStringPtr(tm["version"]),
-			SourceVersion: httpx.DecodeJSONStringPtr(tm["source_version"]),
+			Installed:     tool.Installed,
+			Version:       tool.Version,
+			SourceVersion: tool.SourceVersion,
 			Family:        httpx.ToolFamilyName(tName),
 			Level:         instRes.instLevelByTool[tName],
 			Deprecated:    false,
@@ -240,21 +226,17 @@ func buildInventoryToolsJSON(
 
 func buildInventoryRootsJSON(
 	machineID int64,
-	invRaw map[string]json.RawMessage,
+	inv apiv3.StoredInventory,
 	idx *machinesOverviewIndexes,
 ) ([]inventoryRootJSON, int) {
 	invRoots := make([]inventoryRootJSON, 0)
-	rawRoots, okRoots := httpx.RawMessageList(invRaw, "roots")
-	if !okRoots {
-		return invRoots, 0
-	}
 	confirmCount := 0
-	for _, item := range rawRoots {
-		var rm map[string]json.RawMessage
-		if json.Unmarshal(item, &rm) != nil || rm == nil {
+	for _, item := range inv.Roots {
+		var root apiv3.DeclaredRoot
+		if _, ok := apiv3.DecodeObject(item, &root); !ok {
 			continue
 		}
-		rPath := httpx.StringFromRawMap(rm, "path")
+		rPath := strings.TrimSpace(root.Path)
 		st := idx.chosenState(machineID, "root", rPath)
 		if st == "detected" {
 			confirmCount++
@@ -268,27 +250,18 @@ func buildInventoryRootsJSON(
 	return invRoots, confirmCount
 }
 
-func buildInventoryAccountsJSON(invRaw map[string]json.RawMessage) []inventoryAccountJSON {
+func buildInventoryAccountsJSON(inv apiv3.StoredInventory) []inventoryAccountJSON {
 	invAccounts := make([]inventoryAccountJSON, 0)
-	// The connector declares `tool_accounts`; a document stored before migration
-	// 000080 may still hold the older `accounts` name.
-	rawAccs, okAccs := httpx.RawMessageList(invRaw, "tool_accounts")
-	if !okAccs {
-		rawAccs, okAccs = httpx.RawMessageList(invRaw, "accounts")
-	}
-	if !okAccs {
-		return invAccounts
-	}
-	for _, item := range rawAccs {
-		var am map[string]json.RawMessage
-		if json.Unmarshal(item, &am) != nil || am == nil {
+	for _, item := range inv.AccountEntries() {
+		var account apiv3.StoredAccount
+		if _, ok := apiv3.DecodeObject(item, &account); !ok {
 			continue
 		}
 		invAccounts = append(invAccounts, inventoryAccountJSON{
-			Provider:         httpx.StringFromRawMap(am, "provider"),
-			Label:            httpx.DecodeJSONStringPtr(am["label"]),
-			State:            domain.ToolAccountState(httpx.NormalizeInventoryState(httpx.StringFromRawMap(am, "state"))),
-			StableIdentifier: httpx.DecodeJSONStringPtr(am["stable_identifier"]),
+			Provider:         strings.TrimSpace(account.Provider),
+			Label:            account.Label,
+			State:            domain.ToolAccountState(httpx.NormalizeInventoryState(strings.TrimSpace(account.State))),
+			StableIdentifier: account.StableIdentifier,
 		})
 	}
 	return invAccounts

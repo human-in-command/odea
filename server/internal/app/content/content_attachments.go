@@ -11,6 +11,7 @@ import (
 
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
+	"odea/server/internal/ports"
 	"odea/shared/apiv3"
 )
 
@@ -50,120 +51,135 @@ func (s *Service) UploadAttachment(ctx context.Context, actor domain.Actor, thre
 	if err != nil {
 		return domain.Attachment{}, err
 	}
-	tooLarge := func() error {
-		return domain.NewRefusal(
-			413,
-			apiv3.CodeAttachmentTooLarge,
-			"Attachment exceeds the 100 MiB size limit.",
-			"Reduce the file size below 100 MiB and retry.",
-		)
-	}
-	var (
-		header   []byte
-		body     io.Reader
-		declared int64
-	)
-	if in.Body != nil {
-		if in.Size > apiv3.AttachmentMaxBytes {
-			return domain.Attachment{}, tooLarge()
-		}
-		peek := make([]byte, attachmentSniffBytes)
-		n, rerr := io.ReadFull(in.Body, peek)
-		if rerr != nil && !errors.Is(rerr, io.EOF) && !errors.Is(rerr, io.ErrUnexpectedEOF) {
-			return domain.Attachment{}, fmt.Errorf("read attachment header: %w", rerr)
-		}
-		header = peek[:n]
-		declared = in.Size
-		body = io.MultiReader(bytes.NewReader(header), in.Body)
-	} else {
-		header = in.Data
-		declared = int64(len(in.Data))
-		body = bytes.NewReader(in.Data)
-	}
-	if len(header) == 0 {
-		return domain.Attachment{}, domain.InvalidInput(
-			apiv3.CodeEmptyAttachment,
-			"Attachment body cannot be empty.",
-			"Provide non-empty file content.",
-		)
-	}
-	if declared > apiv3.AttachmentMaxBytes {
-		return domain.Attachment{}, domain.NewRefusal(
-			413,
-			apiv3.CodeAttachmentTooLarge,
-			"Attachment exceeds the 100 MiB size limit.",
-			"Reduce the file size below 100 MiB and retry.",
-		)
+	payload, err := readUploadPayload(in)
+	if err != nil {
+		return domain.Attachment{}, err
 	}
 	name, ref := domain.ValidateAttachmentName(in.Name)
 	if ref != nil {
 		return domain.Attachment{}, ref
 	}
 	// Never trust client-supplied Content-Type: detect strictly from magic bytes / UTF-8 text.
-	contentType := domain.DetectAttachmentContentType(header)
-
-	keyRand, err := shared.RandomHex(16)
+	contentType := domain.DetectAttachmentContentType(payload.header)
+	objectKey, err := newAttachmentObjectKey(threadID, name)
 	if err != nil {
 		return domain.Attachment{}, err
 	}
-	ext := strings.ToLower(path.Ext(name))
-	if len(ext) > 12 {
-		ext = ""
-	}
-	objectKey := fmt.Sprintf("threads/%d/%s%s", threadID, keyRand, ext)
-
-	// Upload binary payload to S3/MinIO outside the database transaction.
-	if in.Body != nil {
-		// Never store more than the ceiling, even when the declared size lies.
-		body = &ceilingReader{r: body, remaining: apiv3.AttachmentMaxBytes + 1}
-	}
-	meta, err := s.objects.Put(ctx, objectKey, contentType, declared, body)
+	meta, err := s.storeAttachmentObject(ctx, objectKey, contentType, payload)
 	if err != nil {
-		_ = s.objects.Delete(ctx, objectKey)
-		return domain.Attachment{}, fmt.Errorf("store attachment object: %w", err)
-	}
-	if meta.SizeBytes > apiv3.AttachmentMaxBytes {
-		_ = s.objects.Delete(ctx, objectKey)
-		return domain.Attachment{}, tooLarge()
+		return domain.Attachment{}, err
 	}
 
-	now := s.clock.Now().UTC()
-	var att domain.Attachment
-	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		var msgIDPtr *int64
-		if !in.SkipCarrierMessage {
-			carrierText := fmt.Sprintf("1 attachment: %s (%d B, %s)", name, meta.SizeBytes, contentType)
-			msgID, err := s.stores.ThreadMessages.AppendThreadMessage(
-				txCtx, thread, domain.MessageKindMessage, &agentID, sessionID, nil, nil, carrierText, nil, nil, nil, now,
-			)
-			if err != nil {
-				return err
-			}
-			msgIDPtr = &msgID
-		}
-		created, err := s.stores.Attachments.CreateAttachment(txCtx, domain.Attachment{
-			ThreadID:       threadID,
-			MessageID:      msgIDPtr,
-			Name:           name,
-			ContentType:    contentType,
-			SizeBytes:      meta.SizeBytes,
-			SHA256:         meta.SHA256,
-			ObjectKey:      meta.Key,
-			CreatedBy:      agentID,
-			CreatedSession: sessionID,
-		}, now)
-		if err != nil {
-			return err
-		}
-		att = created
-		return nil
-	})
+	att, err := s.recordAttachment(ctx, thread, domain.Attachment{
+		ThreadID:       threadID,
+		Name:           name,
+		ContentType:    contentType,
+		SizeBytes:      meta.SizeBytes,
+		SHA256:         meta.SHA256,
+		ObjectKey:      meta.Key,
+		CreatedBy:      agentID,
+		CreatedSession: sessionID,
+	}, in.SkipCarrierMessage)
 	if err != nil {
 		// Best-effort cleanup of orphaned S3 object on DB failure.
 		_ = s.objects.Delete(ctx, objectKey)
 		return domain.Attachment{}, err
 	}
 	return att, nil
+}
+
+// uploadPayload is an upload once its first bytes are known.
+type uploadPayload struct {
+	header   []byte
+	body     io.Reader
+	declared int64
+	streamed bool
+}
+
+// readUploadPayload reads the head of the content and refuses an empty or
+// declared too large upload.
+func readUploadPayload(in UploadAttachmentInput) (uploadPayload, error) {
+	payload := uploadPayload{header: in.Data, declared: int64(len(in.Data)), body: bytes.NewReader(in.Data)}
+	if in.Body != nil {
+		if in.Size > apiv3.AttachmentMaxBytes {
+			return uploadPayload{}, domain.AttachmentTooLargeRefusal()
+		}
+		peek := make([]byte, attachmentSniffBytes)
+		n, rerr := io.ReadFull(in.Body, peek)
+		if rerr != nil && !errors.Is(rerr, io.EOF) && !errors.Is(rerr, io.ErrUnexpectedEOF) {
+			return uploadPayload{}, fmt.Errorf("read attachment header: %w", rerr)
+		}
+		payload = uploadPayload{
+			header:   peek[:n],
+			declared: in.Size,
+			body:     io.MultiReader(bytes.NewReader(peek[:n]), in.Body),
+			streamed: true,
+		}
+	}
+	if refusal := domain.AttachmentPayloadRefusal(len(payload.header), payload.declared); refusal != nil {
+		return uploadPayload{}, refusal
+	}
+	return payload, nil
+}
+
+// newAttachmentObjectKey draws a key under the thread, keeping a short extension.
+func newAttachmentObjectKey(threadID int64, name string) (string, error) {
+	keyRand, err := shared.RandomHex(16)
+	if err != nil {
+		return "", err
+	}
+	ext := strings.ToLower(path.Ext(name))
+	if len(ext) > 12 {
+		ext = ""
+	}
+	return fmt.Sprintf("threads/%d/%s%s", threadID, keyRand, ext), nil
+}
+
+// storeAttachmentObject uploads the payload to S3/MinIO, outside the database
+// transaction, and removes what it refuses.
+func (s *Service) storeAttachmentObject(ctx context.Context, objectKey, contentType string, payload uploadPayload) (ports.ObjectMeta, error) {
+	body := payload.body
+	if payload.streamed {
+		// Never store more than the ceiling, even when the declared size lies.
+		body = &ceilingReader{r: body, remaining: apiv3.AttachmentMaxBytes + 1}
+	}
+	meta, err := s.objects.Put(ctx, objectKey, contentType, payload.declared, body)
+	if err != nil {
+		_ = s.objects.Delete(ctx, objectKey)
+		return ports.ObjectMeta{}, fmt.Errorf("store attachment object: %w", err)
+	}
+	if meta.SizeBytes > apiv3.AttachmentMaxBytes {
+		_ = s.objects.Delete(ctx, objectKey)
+		return ports.ObjectMeta{}, domain.AttachmentTooLargeRefusal()
+	}
+	return meta, nil
+}
+
+// recordAttachment writes the metadata, and the message that carries the file
+// unless it is skipped, in one transaction.
+func (s *Service) recordAttachment(ctx context.Context, thread domain.ThreadSummary, draft domain.Attachment, skipCarrier bool) (domain.Attachment, error) {
+	now := s.clock.Now().UTC()
+	var att domain.Attachment
+	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
+		if !skipCarrier {
+			carrierText := fmt.Sprintf("1 attachment: %s (%d B, %s)", draft.Name, draft.SizeBytes, draft.ContentType)
+			agentID := draft.CreatedBy
+			msgID, err := s.stores.ThreadMessages.AppendThreadMessage(
+				txCtx, thread, domain.MessageKindMessage, &agentID, draft.CreatedSession, nil, nil, carrierText, nil, nil, nil, now,
+			)
+			if err != nil {
+				return err
+			}
+			draft.MessageID = &msgID
+		}
+		created, err := s.stores.Attachments.CreateAttachment(txCtx, draft, now)
+		if err != nil {
+			return err
+		}
+		att = created
+		return nil
+	})
+	return att, err
 }
 
 // ListAttachments returns metadata for attachments in threadID.

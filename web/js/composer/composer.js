@@ -26,9 +26,18 @@ import { t as tr } from '../i18n/i18n.js';
 // server counts runes). No more `maxlength` on input areas: it cut a paste without warning.
 // A warning follows typing, and a send beyond it is refused with the text kept. The
 // concerned fields import the cap and the rule from message-length-pure.js.
-/** @param {HTMLTextAreaElement | HTMLInputElement} ta */
+/**
+ * The status line of a writing area: it follows typing on its own, and `refresh` brings it
+ * up to date when the value changes by code (draft, send, emoji).
+ * @typedef {HTMLDivElement & {refresh: () => void}} LengthWarning
+ */
+/**
+ * @param {HTMLTextAreaElement | HTMLInputElement} ta
+ * @returns {LengthWarning}
+ */
 export function lengthWarning(ta) {
-  const w = h('div', { class: 'cmp-too-many', role: 'status' });
+  const w = /** @type {LengthWarning} */ (/** @type {unknown} */ (
+    h('div', { class: 'cmp-too-many', role: 'status' })));
   const update = () => {
     const n = messageLength(ta.value);
     w.textContent = n > MESSAGE_MAX
@@ -36,7 +45,7 @@ export function lengthWarning(ta) {
       : '';
   };
   ta.addEventListener('input', update);
-  w.refresh = update; // to be called when the value changes by code (draft, send)
+  w.refresh = update;
   update();
   return w;
 }

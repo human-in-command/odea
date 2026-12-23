@@ -99,6 +99,7 @@ services:
       ODEA_S3_USE_SSL: "false"
       ODEA_SECRET_KEY: ${ODEA_SECRET_KEY:?Set ODEA_SECRET_KEY (64 hex chars, e.g. openssl rand -hex 32)}
       ODEA_SECRET_KEY_ID: ${ODEA_SECRET_KEY_ID:-v1}
+      ODEA_SECRET_FORMER_KEYS: ${ODEA_SECRET_FORMER_KEYS:-}
       ODEA_STATIC_DIR: /app/static
       ODEA_BINARIES_DIR: /data/poste
       ODEA_MODELS_DIR: ${ODEA_MODELS_DIR:-}

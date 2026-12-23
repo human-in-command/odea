@@ -1,0 +1,107 @@
+{
+  "already_withdrawn": {
+    "Status": 409,
+    "Code": "already_withdrawn",
+    "Why": "Question #31 is already withdrawn and can no longer be replaced.",
+    "WhatToDo": "Remove this ID from 'request.replaces' and resend the question.",
+    "Resource": "",
+    "ID": null,
+    "Fields": null,
+    "RetryAfterS": 0,
+    "Details": {
+      "request_id": 31
+    },
+    "Kind": {},
+    "Cause": null
+  },
+  "journal": {
+    "Status": 422,
+    "Code": "journal_refused",
+    "Why": "4 messages in a row without an answer: Odea is a channel, not a diary.",
+    "WhatToDo": "Wait for an answer from another participant before posting again; operational logs belong in the changelog or ticket.",
+    "Resource": "",
+    "ID": null,
+    "Fields": null,
+    "RetryAfterS": 0,
+    "Details": {
+      "refuse_at": 2,
+      "run": 4
+    },
+    "Kind": {},
+    "Cause": null
+  },
+  "not_received": {
+    "Status": 409,
+    "Code": "not_received",
+    "Why": "3 message(s) arrived in thread 9 that did not reach you; one does not write without having received (you are not a participant: no deliverer delivers this thread to you). Nothing is recorded.",
+    "WhatToDo": "Catch up: odea read 9 --since 39 (full text; this read counts as acknowledging \"received\"), then send the writing again.",
+    "Resource": "",
+    "ID": null,
+    "Fields": null,
+    "RetryAfterS": 0,
+    "Details": {
+      "missed": [
+        "#40 lead@odea: hello"
+      ],
+      "missed_total": 3,
+      "read": "/api/v3/threads/9/messages?after=39",
+      "thread_id": 9
+    },
+    "Kind": {},
+    "Cause": null
+  },
+  "question_already_open": {
+    "Status": 409,
+    "Code": "question_already_open",
+    "Why": "1 question(s) already open in thread 9 for this human: #31 (dev@m, 12:00): \"which \u003cone\u003e?\".",
+    "WhatToDo": "Judge whether your new question relates to the existing one (inspect: odea show-request 31). 1) If it replaces an obsolete one: resend with --replaces 31. 2) If it is another independent topic: resend with --additional. Also add --confirm after verifying that your question is 100% self-contained.",
+    "Resource": "",
+    "ID": null,
+    "Fields": null,
+    "RetryAfterS": 0,
+    "Details": {
+      "open_questions": [
+        {
+          "id": 31,
+          "author": "dev@m",
+          "summary": "",
+          "excerpt": "which \u003cone\u003e?",
+          "created_at": "2026-12-20T12:00:00Z"
+        }
+      ],
+      "thread_id": 9
+    },
+    "Kind": {},
+    "Cause": null
+  },
+  "self_contained": {
+    "Status": 409,
+    "Code": "self_contained_confirmation_required",
+    "Why": "Heads-up: the user may not currently be looking at the discussion thread — your question lands alone in \"For You\" (without your previous messages).",
+    "WhatToDo": "Are you sure your question is fully self-contained (problem, context, impact of each option, or exact text to validate included — without \"see above\")? If yes, re-run with --confirm (request.confirm: true). Otherwise, rewrite it so it stands on its own, then pass --confirm.",
+    "Resource": "",
+    "ID": null,
+    "Fields": null,
+    "RetryAfterS": 0,
+    "Details": {
+      "thread_id": 9
+    },
+    "Kind": {},
+    "Cause": null
+  },
+  "thread_not_operable": {
+    "Status": 403,
+    "Code": "thread_not_operable",
+    "Why": "Thread 9 is not yours: closing, renaming, setting the goal or reopening is reserved to its owner (personal thread) or to the members of its team (team thread).",
+    "WhatToDo": "Ask its owner or a member of its team.",
+    "Resource": "",
+    "ID": null,
+    "Fields": null,
+    "RetryAfterS": 0,
+    "Details": {
+      "thread_id": 9
+    },
+    "Kind": {},
+    "Cause": null
+  }
+}

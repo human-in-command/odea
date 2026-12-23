@@ -8,8 +8,8 @@ import (
 )
 
 func TestInstallationMCPFromDecl(t *testing.T) {
-	decl := map[string]json.RawMessage{
-		"mcp": json.RawMessage(`{"project_mode":"native","global_scope":"unauditable","detected_global_mcps":["x"]}`),
+	decl := &apiv3.Capabilities{
+		MCP: json.RawMessage(`{"project_mode":"native","global_scope":"unauditable","detected_global_mcps":["x"]}`),
 	}
 	got := installationMCPFromDecl(decl)
 	if got == nil || got.ProjectMode != apiv3.ProjectMCPNative || got.DetectedGlobalMCPs != nil {
@@ -18,7 +18,7 @@ func TestInstallationMCPFromDecl(t *testing.T) {
 	if installationMCPFromDecl(nil) != nil {
 		t.Fatal("absent")
 	}
-	decl["mcp"] = json.RawMessage(`{"project_mode":"zzz","global_scope":"isolated"}`)
+	decl.MCP = json.RawMessage(`{"project_mode":"zzz","global_scope":"isolated"}`)
 	if installationMCPFromDecl(decl) != nil {
 		t.Fatal("unknown mode is dropped")
 	}

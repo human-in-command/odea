@@ -389,8 +389,14 @@ func (s *Service) TakeThreadMandate(ctx context.Context, actor domain.Actor, thr
 		Now:            now,
 	}
 
+	// Built before the transaction, whose check cannot read the store.
+	outside, err := s.mandateOutsideRefusal(ctx, actor, threadID)
+	if err != nil {
+		return TakeThreadMandateResult{}, err
+	}
+
 	sysMsgID, err := s.stores.ThreadMandate.TakeThreadMandateTx(ctx, params, func(row messagingports.ThreadMandateLockRow) error {
-		return checkMandateAllowed(actor, threadID, row)
+		return checkMandateAllowed(outside, actor, threadID, row)
 	})
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
@@ -464,13 +470,19 @@ func validateMandateLineAndTime(rawLine, rawHumanSpokeAt string, now time.Time) 
 	return line, spokeAt, nil
 }
 
-func checkMandateAllowed(actor domain.Actor, threadID int64, row messagingports.ThreadMandateLockRow) error {
+// mandateOutsideRefusal is what the mandate answers a session that is not in
+// the thread.
+func (s *Service) mandateOutsideRefusal(ctx context.Context, actor domain.Actor, threadID int64) (*domain.Refusal, error) {
+	th, err := s.loadThreadForAuthorization(ctx, threadID)
+	if err != nil {
+		return nil, err
+	}
+	return s.RefuseOutsideThread(ctx, actor, th, threadNotFound(threadID))
+}
+
+func checkMandateAllowed(outside *domain.Refusal, actor domain.Actor, threadID int64, row messagingports.ThreadMandateLockRow) error {
 	if !row.IsParticipant {
-		return domain.Forbidden(
-			apiv3.CodeNotParticipant,
-			fmt.Sprintf("Only an active participant of thread %d can take its mandate.", threadID),
-			"Join the thread before taking the mandate.",
-		)
+		return outside
 	}
 	if row.State == domain.ThreadStateArchived {
 		return domain.Conflict(

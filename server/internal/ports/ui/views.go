@@ -59,6 +59,9 @@ type UIPendingRequest struct {
 	// card carries none. Stakes is the declared stakes code (messages.stakes), "" when none.
 	Confidences []int
 	Stakes      string
+	// ProjectName is the name of the card's project (after a merge, the surviving
+	// one) when the person owns it; "" otherwise.
+	ProjectName string
 }
 
 // UIProjectAlert represents an unresolved project sheet alert.

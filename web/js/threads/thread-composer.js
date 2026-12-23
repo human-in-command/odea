@@ -50,22 +50,13 @@ export { prepareAnswerImage };
 const composerWaiting = pendingAttachments();
 
 /**
- * The writing area, filled with the prefill left by another screen or the kept draft.
+ * The writing area, filled with the kept draft.
  * @param {ThreadDetail} t
  */
 function draftArea(t) {
   const ta = /** @type {HTMLTextAreaElement} */ (h('textarea', { class: 'cmp-text', rows: '1',
     'aria-label': tp('fil.message_aria') }));
-  let prefill = '';
-  try {
-    prefill = sessionStorage.getItem(`odea.prefill.${t.id}`) || '';
-    if (prefill) sessionStorage.removeItem(`odea.prefill.${t.id}`);
-  } catch (e) {}
-  ta.value = prefill || threadDraft(t.id);
-  if (prefill) {
-    keepThread(t.id, prefill);
-    requestAnimationFrame(() => { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); });
-  }
+  ta.value = threadDraft(t.id);
   const warning = lengthWarning(ta);
   const adjust = () => {
     if (!ta.isConnected) return;

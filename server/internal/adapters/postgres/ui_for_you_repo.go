@@ -127,7 +127,8 @@ func (r *UIRepo) loadForYouPendingRequests(ctx context.Context, userID int64) ([
 		       END,
 		       COALESCE(NULLIF(BTRIM(m.content), ''), NULLIF(BTRIM(m.summary), ''), ''),
 		       m.summary, m.options, m.recommended, m.created_at,
-		       rs.received_at, rs.started_at, rs.eta_minutes, qr.remind_at, m.confidences, m.stakes
+		       rs.received_at, rs.started_at, rs.eta_minutes, qr.remind_at, m.confidences, m.stakes,
+		       ps.display_name
 		FROM messages m
 		JOIN threads t ON t.id = m.thread_id
 		JOIN request_statuses rs ON rs.message_id = m.id
@@ -138,6 +139,8 @@ func (r *UIRepo) loadForYouPendingRequests(ctx context.Context, userID int64) ([
 		LEFT JOIN users au ON au.id = COALESCE(aa.user_id, am.owner_user_id)
 		LEFT JOIN sessions s ON s.id = m.author_session
 		LEFT JOIN gateways gw ON gw.agent_id = m.author_agent AND gw.thread_id = m.thread_id
+		LEFT JOIN repositories pj ON pj.id = m.project_id AND pj.owner_user_id = $1
+		LEFT JOIN repositories ps ON ps.id = COALESCE(pj.merged_into_id, pj.id)
 		WHERE m.kind IN ('request', 'demande')
 		  AND m.deleted_at IS NULL
 		  AND m.withdrawn_at IS NULL
@@ -168,6 +171,7 @@ func (r *UIRepo) loadForYouPendingRequests(ctx context.Context, userID int64) ([
 			isGuest     bool
 			confidences []byte
 			stakes      *string
+			projectName *string
 		)
 		if err := reqRows.Scan(
 			&item.MessageID, &item.ThreadID, &item.ThreadSubject, &teamID,
@@ -176,7 +180,7 @@ func (r *UIRepo) loadForYouPendingRequests(ctx context.Context, userID int64) ([
 			&item.Content, &summary, &item.Options,
 			&item.Recommended, &item.CreatedAt,
 			&item.ReceivedAt, &item.StartedAt, &item.ETAMinutes, &item.RemindAt,
-			&confidences, &stakes,
+			&confidences, &stakes, &projectName,
 		); err != nil {
 			return nil, nil, nil, fmt.Errorf("scan pending request: %w", err)
 		}
@@ -186,6 +190,7 @@ func (r *UIRepo) loadForYouPendingRequests(ctx context.Context, userID int64) ([
 		}
 		item.Confidences = confs
 		item.Stakes = derefText(stakes)
+		item.ProjectName = derefText(projectName)
 		item.Summary = derefText(summary)
 		item.AuthorAgentType = authorType
 		idx := len(items)

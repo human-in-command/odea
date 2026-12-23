@@ -26,7 +26,7 @@ import { choiceHolder } from './decks-screen-work.js';
  * @typedef {{
  *   state: DeckState, visible: () => DeckView, openBlockModal: (id: number) => void,
  *   draw: (force?: boolean) => void, hostName: HTMLElement, drawMenu: () => void,
- *   setReviewMore: (open: boolean) => void, openSheet: (open: boolean) => void,
+ *   openSheet: (open: boolean) => void,
  *   canEscapeUpload: () => boolean, closeRepo: () => void, quit: () => void, grid: () => boolean,
  *   gridGroups: () => number[][], viewsColumns: () => number,
  *   choose: (id: number, scroll: boolean) => void, openInList: (id: number) => void,
@@ -152,7 +152,7 @@ function createKeyboard(ctx) {
  * The layout mode and the size of the screen.
  * @param {KeysContext} ctx
  */
-function createLayout({ state, hostName, bar, placeTray, showBar, openSheet, setReviewMore, drawMenu, draw }) {
+function createLayout({ state, hostName, bar, placeTray, showBar, openSheet, drawMenu, draw }) {
   function setMode(/** @type {DeckState['mode']} */ mode) {
     state.mode = mode;
     hostName.dataset.mode = mode;
@@ -168,7 +168,6 @@ function createLayout({ state, hostName, bar, placeTray, showBar, openSheet, set
     showBar(null);
     state.remarksSig = '';
     openSheet(false);
-    setReviewMore(false);
     drawMenu();
     draw(true);
   }
@@ -181,13 +180,13 @@ function createLayout({ state, hostName, bar, placeTray, showBar, openSheet, set
  * @param {KeysContext} ctx
  */
 export function createDeckKeys({
-  state, visible, openBlockModal, draw, hostName, drawMenu, setReviewMore, openSheet, canEscapeUpload,
+  state, visible, openBlockModal, draw, hostName, drawMenu, openSheet, canEscapeUpload,
   closeRepo, quit, grid, gridGroups, viewsColumns, choose, openInList, block, isNatureReading, decide,
   doLater, go, setView, commentCurrentCardSelection, canWrite, drawRemarks, focusInput, bar, placeTray,
   showBar, tid, docId, signalDoc, drawActions, visitLine,
 }) {
   const ctx = {
-    state, visible, openBlockModal, draw, hostName, drawMenu, setReviewMore, openSheet, canEscapeUpload,
+    state, visible, openBlockModal, draw, hostName, drawMenu, openSheet, canEscapeUpload,
     closeRepo, quit, grid, gridGroups, viewsColumns, choose, openInList, block, isNatureReading, decide,
     doLater, go, setView, commentCurrentCardSelection, canWrite, drawRemarks, focusInput, bar, placeTray,
     showBar, tid, docId, signalDoc, drawActions, visitLine,

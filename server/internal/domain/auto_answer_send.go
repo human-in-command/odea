@@ -40,8 +40,10 @@ type AutoAnswerFacts struct {
 	// Held: the person took the card, or set a reminder on it.
 	Held   bool
 	Global AutoAnswerSetting
-	// Project is the setting of the card's project when the asked person owns
-	// it, or nil.
+	// ProjectID is the card's project, after a merge the surviving one, when the
+	// asked person owns it; nil otherwise.
+	ProjectID *int64
+	// Project is the setting of that project, or nil.
 	Project *AutoAnswerSetting
 
 	AuthorUserID    int64
@@ -89,6 +91,12 @@ func (f AutoAnswerFacts) card() AutoAnswerCard {
 		Confidences: f.Confidences, Stakes: f.Stakes, AuthorForeign: f.authorForeign(),
 		ThreadShared: f.threadShared(), HumanCount: f.humanCount(), Held: f.Held,
 	}
+}
+
+// Governing returns the threshold that decides the card, and the scope it comes
+// from: its project's own threshold when it has one, else the global one.
+func (f AutoAnswerFacts) Governing() (AutoAnswerSetting, apiv3.AutoAnswerScope) {
+	return f.thresholds().governing()
 }
 
 // thresholds reads the two settings. A project threshold that was removed still

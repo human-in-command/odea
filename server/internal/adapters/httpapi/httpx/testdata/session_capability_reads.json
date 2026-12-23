@@ -1,0 +1,739 @@
+{
+  "flat": {
+    "Present": {
+      "odea/session.activity.read": "bare"
+    },
+    "Missing": {
+      "odea/session.wake.push": "IDE_TURN"
+    },
+    "Summary": {
+      "no": {
+        "odea/account.quota.read": "not declared: no active connector",
+        "odea/host.fs.browse": "not declared: no active connector",
+        "odea/host.models.list": "not declared: no active connector",
+        "odea/host.session.spawn": "not declared: no active connector",
+        "odea/host.sessions.list": "not declared: no active connector",
+        "odea/session.busy.read": "not declared: no active connector",
+        "odea/session.compact.trigger": "not declared: no active connector",
+        "odea/session.context.read": "not declared: no active connector",
+        "odea/session.effort.set": "not declared: no active connector",
+        "odea/session.model.read": "not declared: no active connector",
+        "odea/session.permission.answer": "not declared: no active connector",
+        "odea/session.terminate": "not declared: no active connector",
+        "odea/session.tokens.read": "not declared: no active connector",
+        "odea/session.wake.push": "IDE_TURN"
+      },
+      "yes": [
+        "odea/session.activity.read"
+      ]
+    },
+    "Effective": {
+      "odea/account.quota.read": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_account_attached",
+        "level": "tool_account"
+      },
+      "odea/host.fs.browse": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "machine"
+      },
+      "odea/host.models.list": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "installation"
+      },
+      "odea/host.session.spawn": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "installation"
+      },
+      "odea/host.sessions.list": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "installation"
+      },
+      "odea/session.activity.read": {
+        "state": "yes",
+        "kind": "yes",
+        "reason": null,
+        "reason_code": null,
+        "level": "session"
+      },
+      "odea/session.busy.read": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "session"
+      },
+      "odea/session.compact.trigger": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "session"
+      },
+      "odea/session.context.read": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "session"
+      },
+      "odea/session.effort.set": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "installation"
+      },
+      "odea/session.model.read": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "session"
+      },
+      "odea/session.permission.answer": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "session"
+      },
+      "odea/session.terminate": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "installation"
+      },
+      "odea/session.tokens.read": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "session"
+      },
+      "odea/session.wake.push": {
+        "state": "no",
+        "kind": "unsupported",
+        "reason": "IDE_TURN",
+        "reason_code": null,
+        "level": "session"
+      }
+    },
+    "Declaration": {
+      "contract": null,
+      "declared_at": null,
+      "tool": null,
+      "version": null
+    },
+    "Source": "connector",
+    "Reliability": null,
+    "MissingPush": "IDE_TURN",
+    "DeclPresent": {
+      "odea/session.activity.read": "bare"
+    },
+    "DeclMissing": {
+      "odea/session.wake.push": "IDE_TURN"
+    },
+    "ModelWindows": null
+  },
+  "none": {
+    "Present": {},
+    "Missing": {},
+    "Summary": {
+      "no": {
+        "odea/account.quota.read": "not declared: no active connector",
+        "odea/host.fs.browse": "not declared: no active connector",
+        "odea/host.models.list": "not declared: no active connector",
+        "odea/host.session.spawn": "not declared: no active connector",
+        "odea/host.sessions.list": "not declared: no active connector",
+        "odea/session.activity.read": "not declared: no active connector",
+        "odea/session.busy.read": "not declared: no active connector",
+        "odea/session.compact.trigger": "not declared: no active connector",
+        "odea/session.context.read": "not declared: no active connector",
+        "odea/session.effort.set": "not declared: no active connector",
+        "odea/session.model.read": "not declared: no active connector",
+        "odea/session.permission.answer": "not declared: no active connector",
+        "odea/session.terminate": "not declared: no active connector",
+        "odea/session.tokens.read": "not declared: no active connector",
+        "odea/session.wake.push": "not declared: no active connector"
+      },
+      "yes": []
+    },
+    "Effective": {
+      "odea/account.quota.read": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_account_attached",
+        "level": "tool_account"
+      },
+      "odea/host.fs.browse": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "machine"
+      },
+      "odea/host.models.list": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "installation"
+      },
+      "odea/host.session.spawn": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "installation"
+      },
+      "odea/host.sessions.list": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "installation"
+      },
+      "odea/session.activity.read": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "session"
+      },
+      "odea/session.busy.read": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "session"
+      },
+      "odea/session.compact.trigger": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "session"
+      },
+      "odea/session.context.read": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "session"
+      },
+      "odea/session.effort.set": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "installation"
+      },
+      "odea/session.model.read": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "session"
+      },
+      "odea/session.permission.answer": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "session"
+      },
+      "odea/session.terminate": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "installation"
+      },
+      "odea/session.tokens.read": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "session"
+      },
+      "odea/session.wake.push": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "session"
+      }
+    },
+    "Declaration": null,
+    "Source": null,
+    "Reliability": null,
+    "MissingPush": "",
+    "DeclPresent": null,
+    "DeclMissing": null,
+    "ModelWindows": null
+  },
+  "odd": {
+    "Present": {},
+    "Missing": {},
+    "Summary": {
+      "no": {
+        "odea/account.quota.read": "not declared: no active connector",
+        "odea/host.fs.browse": "not declared: no active connector",
+        "odea/host.models.list": "not declared: no active connector",
+        "odea/host.session.spawn": "not declared: no active connector",
+        "odea/host.sessions.list": "not declared: no active connector",
+        "odea/session.activity.read": "not declared: no active connector",
+        "odea/session.busy.read": "not declared: no active connector",
+        "odea/session.compact.trigger": "not declared: no active connector",
+        "odea/session.context.read": "not declared: no active connector",
+        "odea/session.effort.set": "not declared: no active connector",
+        "odea/session.model.read": "not declared: no active connector",
+        "odea/session.permission.answer": "not declared: no active connector",
+        "odea/session.terminate": "not declared: no active connector",
+        "odea/session.tokens.read": "not declared: no active connector",
+        "odea/session.wake.push": "not declared: no active connector"
+      },
+      "yes": []
+    },
+    "Effective": {
+      "odea/account.quota.read": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_account_attached",
+        "level": "tool_account"
+      },
+      "odea/host.fs.browse": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "machine"
+      },
+      "odea/host.models.list": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "installation"
+      },
+      "odea/host.session.spawn": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "installation"
+      },
+      "odea/host.sessions.list": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "installation"
+      },
+      "odea/session.activity.read": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "session"
+      },
+      "odea/session.busy.read": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "session"
+      },
+      "odea/session.compact.trigger": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "session"
+      },
+      "odea/session.context.read": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "session"
+      },
+      "odea/session.effort.set": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "installation"
+      },
+      "odea/session.model.read": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "session"
+      },
+      "odea/session.permission.answer": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "session"
+      },
+      "odea/session.terminate": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "installation"
+      },
+      "odea/session.tokens.read": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "session"
+      },
+      "odea/session.wake.push": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "session"
+      }
+    },
+    "Declaration": null,
+    "Source": null,
+    "Reliability": null,
+    "MissingPush": "",
+    "DeclPresent": null,
+    "DeclMissing": null,
+    "ModelWindows": null
+  },
+  "root_and_host": {
+    "Present": {
+      "odea/session.activity.read": {
+        "reliability": " observed "
+      },
+      "odea/session.context.read": {
+        "via": " t ",
+        "reliability": "observe",
+        "precision": "p",
+        "modes": [
+          "a"
+        ]
+      },
+      "odea/session.effort.set": 3
+    },
+    "Missing": {
+      "odea/session.compact.trigger": "",
+      "odea/session.terminate": "no",
+      "odea/session.wake.pull": "later",
+      "odea/session.wake.push": ""
+    },
+    "Summary": {
+      "no": {
+        "odea/account.quota.read": "not declared: no active connector",
+        "odea/host.fs.browse": "not declared: no active connector",
+        "odea/host.models.list": "not declared: no active connector",
+        "odea/host.session.spawn": "not declared: no active connector",
+        "odea/host.sessions.list": "not declared: no active connector",
+        "odea/session.busy.read": "not declared: no active connector",
+        "odea/session.compact.trigger": "",
+        "odea/session.model.read": "not declared: no active connector",
+        "odea/session.permission.answer": "not declared: no active connector",
+        "odea/session.terminate": "no",
+        "odea/session.tokens.read": "not declared: no active connector",
+        "odea/session.wake.pull": "later",
+        "odea/session.wake.push": ""
+      },
+      "yes": [
+        "odea/session.activity.read",
+        "odea/session.context.read",
+        "odea/session.effort.set"
+      ]
+    },
+    "Effective": {
+      "odea/account.quota.read": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_account_attached",
+        "level": "tool_account"
+      },
+      "odea/host.fs.browse": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "machine"
+      },
+      "odea/host.models.list": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "installation"
+      },
+      "odea/host.session.spawn": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "installation"
+      },
+      "odea/host.sessions.list": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "installation"
+      },
+      "odea/session.activity.read": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "session"
+      },
+      "odea/session.busy.read": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "session"
+      },
+      "odea/session.compact.trigger": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "session"
+      },
+      "odea/session.context.read": {
+        "state": "yes",
+        "kind": "yes",
+        "reason": null,
+        "reason_code": null,
+        "level": "session",
+        "via": "host"
+      },
+      "odea/session.effort.set": {
+        "state": "yes",
+        "kind": "yes",
+        "reason": null,
+        "reason_code": null,
+        "level": "installation"
+      },
+      "odea/session.model.read": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "session"
+      },
+      "odea/session.permission.answer": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "session"
+      },
+      "odea/session.terminate": {
+        "state": "no",
+        "kind": "unsupported",
+        "reason": "no",
+        "reason_code": null,
+        "level": "installation"
+      },
+      "odea/session.tokens.read": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "session"
+      },
+      "odea/session.wake.push": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "session"
+      }
+    },
+    "Declaration": {
+      "contract": null,
+      "declared_at": null,
+      "tool": "claude-code",
+      "version": null
+    },
+    "Source": "connector",
+    "Reliability": "observed",
+    "MissingPush": "",
+    "DeclPresent": {
+      "odea/session.context.read": {
+        "via": "host"
+      },
+      "odea/session.effort.set": 3
+    },
+    "DeclMissing": {
+      "odea/session.terminate": "no"
+    },
+    "ModelWindows": null
+  },
+  "text": {
+    "Present": {},
+    "Missing": {},
+    "Summary": {
+      "no": {
+        "odea/account.quota.read": "not declared: no active connector",
+        "odea/host.fs.browse": "not declared: no active connector",
+        "odea/host.models.list": "not declared: no active connector",
+        "odea/host.session.spawn": "not declared: no active connector",
+        "odea/host.sessions.list": "not declared: no active connector",
+        "odea/session.activity.read": "not declared: no active connector",
+        "odea/session.busy.read": "not declared: no active connector",
+        "odea/session.compact.trigger": "not declared: no active connector",
+        "odea/session.context.read": "not declared: no active connector",
+        "odea/session.effort.set": "not declared: no active connector",
+        "odea/session.model.read": "not declared: no active connector",
+        "odea/session.permission.answer": "not declared: no active connector",
+        "odea/session.terminate": "not declared: no active connector",
+        "odea/session.tokens.read": "not declared: no active connector",
+        "odea/session.wake.push": "not declared: no active connector"
+      },
+      "yes": []
+    },
+    "Effective": {
+      "odea/account.quota.read": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_account_attached",
+        "level": "tool_account"
+      },
+      "odea/host.fs.browse": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "machine"
+      },
+      "odea/host.models.list": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "installation"
+      },
+      "odea/host.session.spawn": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "installation"
+      },
+      "odea/host.sessions.list": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "installation"
+      },
+      "odea/session.activity.read": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "session"
+      },
+      "odea/session.busy.read": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "session"
+      },
+      "odea/session.compact.trigger": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "session"
+      },
+      "odea/session.context.read": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "session"
+      },
+      "odea/session.effort.set": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "installation"
+      },
+      "odea/session.model.read": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "session"
+      },
+      "odea/session.permission.answer": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "session"
+      },
+      "odea/session.terminate": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "installation"
+      },
+      "odea/session.tokens.read": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "session"
+      },
+      "odea/session.wake.push": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "session"
+      }
+    },
+    "Declaration": null,
+    "Source": null,
+    "Reliability": null,
+    "MissingPush": "",
+    "DeclPresent": null,
+    "DeclMissing": null,
+    "ModelWindows": null
+  }
+}

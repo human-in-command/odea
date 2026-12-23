@@ -69,7 +69,7 @@ func TestSessionArrivalRepositoryAutoDiscoveryPostgres(t *testing.T) {
 	}, eph, clk, "test")
 
 	setupRes, err := authSvc.Setup(ctx, authapp.SetupInput{
-		Login:            "owner_auto",
+		Login:            "owner-auto",
 		Email:            "owner_auto@example.test",
 		DisplayName:      "Owner Auto",
 		OrganizationName: "OrgAuto",

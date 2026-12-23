@@ -13,7 +13,6 @@ const $ = (id) => document.getElementById(id);
 
 let token = read();
 let latest = 0;
-let myName = '';
 let inWaiting = false;
 
 function read() { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } }
@@ -112,7 +111,6 @@ function closed() {
 function setHeader(f) {
   delete $('pg-sujet').dataset.i18n;
   $('pg-sujet').textContent = f.subject || tp('guest.thread', { n: f.thread });
-  myName = f.name;
   $('pg-qui').textContent = tp('guest.you', { nom: f.name, quand: whenAt(f.expires_on) })
     + (f.closed ? tp('guest.read_only') : '');
   $('pg-aide-agent').textContent = f.help || '';
@@ -121,8 +119,7 @@ function setHeader(f) {
 }
 
 function messageEl(m) {
-  const me = m.kind === 'guest' && m.author.startsWith(myName);
-  const cls = ['pg-msg', m.type === 'system' ? 'system' : '', me ? 'mine' : ''].join(' ').trim();
+  const cls = ['pg-msg', m.type === 'system' ? 'system' : '', m.mine ? 'mine' : ''].join(' ').trim();
   return el('li', { class: cls, id: `m${m.id}` },
     el('div', { class: 'pg-msg-head' },
       el('b', { text: m.author }),

@@ -2,6 +2,11 @@ package domain
 
 import "regexp"
 
+// LineFields is the data of a system line walked whole: a session can be named
+// by a field of any event, nested at any depth, including an event this version
+// does not know, so no struct can hold its shape.
+type LineFields = map[string]any
+
 var sessionRef = regexp.MustCompile(`^[^\s#"]+@[^\s#"]+#([a-z0-9]{5})$`)
 
 // sessionFields are the fields of a system line that designate a session. Any
@@ -15,7 +20,7 @@ var sessionFields = map[string]bool{
 
 // AddSessionRefs records in refs, by reference handle#code, the code of every
 // session the data of a system line designates.
-func AddSessionRefs(refs map[string]string, data map[string]any) {
+func AddSessionRefs(refs map[string]string, data LineFields) {
 	mapSessionRefs(data, func(ref, code string) string {
 		refs[ref] = code
 		return ref
@@ -25,7 +30,7 @@ func AddSessionRefs(refs map[string]string, data map[string]any) {
 // NameSessions returns the data of a system line where a session designated
 // by its reference handle#code carries its name instead of its code. names is
 // keyed by reference; a session absent from it keeps its code.
-func NameSessions(data map[string]any, names map[string]string) map[string]any {
+func NameSessions(data LineFields, names map[string]string) LineFields {
 	return mapSessionRefs(data, func(ref, code string) string {
 		if name := names[ref]; name != "" {
 			return ref[:len(ref)-len(code)] + name
@@ -34,13 +39,13 @@ func NameSessions(data map[string]any, names map[string]string) map[string]any {
 	})
 }
 
-func mapSessionRefs(data map[string]any, replace func(ref, code string) string) map[string]any {
+func mapSessionRefs(data LineFields, replace func(ref, code string) string) LineFields {
 	return mapSessionRefsUnder(data, "", replace)
 }
 
 // mapSessionRefsUnder walks one object of the data; inside the typed shape of an
 // event, the actor's name designates a session as the top-level fields do.
-func mapSessionRefsUnder(data map[string]any, parent string, replace func(ref, code string) string) map[string]any {
+func mapSessionRefsUnder(data LineFields, parent string, replace func(ref, code string) string) LineFields {
 	var value func(v any) any
 	value = func(v any) any {
 		switch t := v.(type) {
@@ -57,10 +62,10 @@ func mapSessionRefsUnder(data map[string]any, parent string, replace func(ref, c
 		}
 		return v
 	}
-	out := make(map[string]any, len(data))
+	out := make(LineFields, len(data))
 	for k, v := range data {
 		switch nested := v.(type) {
-		case map[string]any:
+		case LineFields:
 			v = mapSessionRefsUnder(nested, k, replace)
 		default:
 			if sessionFields[k] || (parent == "actor" && k == "name") {

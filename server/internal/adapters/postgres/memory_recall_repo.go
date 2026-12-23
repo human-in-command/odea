@@ -120,7 +120,9 @@ func (r *MemoryRecallRepo) LatestMessages(
 ) ([]domain.MemoryRecallMessage, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
-		SELECT id, kind, created_at, COALESCE(author_agent, 0), COALESCE(summary, ''), content
+		SELECT id, kind, created_at, COALESCE(author_agent, 0),
+		       COALESCE((SELECT a.agent_type FROM agents a WHERE a.id = messages.author_agent), ''),
+		       COALESCE(summary, ''), content
 		FROM messages
 		WHERE thread_id = $1 AND id >= $2 AND kind <> 'system'
 		  AND deleted_at IS NULL AND archived_at IS NULL AND withdrawn_at IS NULL
@@ -134,7 +136,9 @@ func (r *MemoryRecallRepo) LatestMessages(
 	messages, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.MemoryRecallMessage, error) {
 		var m domain.MemoryRecallMessage
 		var author int64
-		err := row.Scan(&m.ID, &m.Kind, &m.At, &author, &m.Summary, &m.Content)
+		var agentType string
+		err := row.Scan(&m.ID, &m.Kind, &m.At, &author, &agentType, &m.Summary, &m.Content)
+		m.Human = domain.IsHumanAgentType(agentType)
 		authorIDs = append(authorIDs, author)
 		return m, err
 	})

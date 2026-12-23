@@ -36,19 +36,41 @@
 import { tp } from '../i18n/i18n-pure.js';
 
 const CODE_MIN = 8;
-export const CODE_MAX = 128;
+const CODE_MAX = 160;
+
+/** The text the server hashes: edges trimmed, composed accents (NFC). */
+/** @param {string} code @returns {string} */
+const normalizedCode = (code) => code.trim().normalize('NFC');
 
 /**
- * The rule of a new code, the same as the server's (`domain/connexion.code_conforme`): edges
- * trimmed, composed accents (NFC), 8 to 128 printable characters (the space is one; neither
- * tab nor newline). The server judges last.
+ * The rule of a new code, the same as the server's (`domain.ValidatePersonalCode`):
+ * 8 to 160 characters once normalized.
  */
 /** @param {unknown} code @returns {boolean} */
 export function codeMatches(code) {
   if (typeof code !== 'string') return false;
-  const c = code.trim().normalize('NFC');
-  const n = [...c].length;
-  return n >= CODE_MIN && n <= CODE_MAX && /^(?:[^\p{C}\p{Z}]| )*$/u.test(c);
+  const n = [...normalizedCode(code)].length;
+  return n >= CODE_MIN && n <= CODE_MAX;
+}
+
+/**
+ * Where the form that changes the personal code stands; only `ready` can be sent.
+ * @typedef {'no_current'|'no_new'|'length'|'same'|'no_confirm'|'differ'|'ready'} CodeChangeState
+ */
+
+/**
+ * @param {string} current
+ * @param {string} next
+ * @param {string} confirm
+ * @returns {CodeChangeState}
+ */
+export function codeChangeState(current, next, confirm) {
+  if (!current) return 'no_current';
+  if (!next) return 'no_new';
+  if (!codeMatches(next)) return 'length';
+  if (normalizedCode(next) === normalizedCode(current)) return 'same';
+  if (!confirm) return 'no_confirm';
+  return confirm === next ? 'ready' : 'differ';
 }
 
 /** @type {Array.<[RegExp, string]>} */

@@ -151,34 +151,51 @@ func (s *Service) persistRefusedRepoInInstallationCaps(
 	if err != nil || inst.ID == 0 {
 		return
 	}
-	caps := make(map[string]any)
+	// The document is rewritten whole: its other keys stay as they are.
+	caps := make(map[string]json.RawMessage)
 	if len(inst.Capabilities) > 0 {
 		_ = json.Unmarshal(inst.Capabilities, &caps)
 	}
-	repos, _ := caps["repositories"].([]any)
+	if caps == nil {
+		caps = make(map[string]json.RawMessage)
+	}
+	repos := domain.ReadCapabilities(inst.Capabilities).Repositories
 	found := false
 	nowStr := now.Format(time.RFC3339Nano)
 	for i, item := range repos {
-		m, ok := item.(map[string]any)
-		if !ok {
+		repo, _ := apiv3.DecodeStoredRepository(item)
+		if domain.CanonicalRepoPathKey(repo.Path) != key {
 			continue
 		}
-		p, _ := m["path"].(string)
-		if domain.CanonicalRepoPathKey(p) == key {
-			m["requested_at"] = nowStr
-			repos[i] = m
-			found = true
-			break
+		var entry map[string]json.RawMessage
+		if json.Unmarshal(item, &entry) != nil || entry == nil {
+			continue
 		}
+		stamp, err := json.Marshal(nowStr)
+		if err != nil {
+			return
+		}
+		entry["requested_at"] = stamp
+		updated, err := json.Marshal(entry)
+		if err != nil {
+			return
+		}
+		repos[i] = updated
+		found = true
+		break
 	}
 	if !found {
-		repos = append(repos, map[string]any{
-			"name":         repoName,
-			"path":         rawPath,
-			"requested_at": nowStr,
-		})
+		added, err := json.Marshal(apiv3.StoredRepositoryRefusal{Name: repoName, Path: rawPath, RequestedAt: nowStr})
+		if err != nil {
+			return
+		}
+		repos = append(repos, added)
 	}
-	caps["repositories"] = repos
+	listed, err := json.Marshal(repos)
+	if err != nil {
+		return
+	}
+	caps["repositories"] = listed
 	updatedRaw, mErr := json.Marshal(caps)
 	if mErr != nil {
 		return

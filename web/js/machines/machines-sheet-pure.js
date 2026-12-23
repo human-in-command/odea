@@ -7,6 +7,9 @@
 
 import { removedMachines } from './machines-withdraw-pure.js';
 
+/** A machine of the Machines directory, as `GET /api/v3/machines` serves it. @typedef {import('../../../tests/front/types/api.generated.js').Apiv3MachineOverview} DirectoryMachine */
+/** @typedef {import('./machines-withdraw-pure.js').MachineRecord} MachineRecord */
+
 // -- one screen for the machines
 // -----------------------------------------------------------------------
 //
@@ -16,9 +19,13 @@ import { removedMachines } from './machines-withdraw-pure.js';
 // ones). `machinesSheet` puts them together: one column per machine, the removed ones
 // at the foot. Tests: tests/front/machines/machines-screen.test.mjs.
 
-/** What the directory says makes a machine active: something declared, or a connector. */
+/**
+ * What the directory says makes a machine active: something declared, or a connector.
+ * @param {DirectoryMachine | null | undefined} p
+ * @returns {boolean}
+ */
 export function machineIsLively(p) {
-  return !!(p && (p.sessions.length || (p.installations || []).length
+  return !!(p && ((p.sessions || []).length || (p.installations || []).length
     || (p.tool_accounts || []).length || p.connector));
 }
 
@@ -32,14 +39,22 @@ export function machineIsLively(p) {
  * the removed ones stay out. `removed`: the removed machines
  * (`removedMachines`), which the screen shows at its foot. A machine with an unread part
  * (`p.unread`, or `unread` for every machine) is never filed as quiet.
+ * @param {DirectoryMachine[] | null | undefined} directory
+ * @param {MachineRecord[] | null | undefined} actives
+ * @param {MachineRecord[] | null | undefined} withRetired
+ * @param {readonly string[]} [unread]
  */
-export function machinesSheet(directory, actives, withRetired, /** @type {readonly string[]} */ unread = []) {
+export function machinesSheet(directory, actives, withRetired, unread = []) {
+  /** @type {Map<number, MachineRecord>} */
   const tokens = new Map((actives || [])
     .filter((m) => m && !m.is_operator && !m.retired_at).map((m) => [m.id, m]));
   const removed = removedMachines(withRetired);
   const retiredIds = new Set(removed.map((m) => m.id));
+  /** @type {{host: DirectoryMachine | null, token: MachineRecord | null, lively: boolean}[]} */
   const cards = [];
+  /** @type {string[]} */
   const quiet = [];
+  /** @type {Set<number>} */
   const seen = new Set();
   for (const p of directory || []) {
     if (!p || retiredIds.has(p.id)) continue;

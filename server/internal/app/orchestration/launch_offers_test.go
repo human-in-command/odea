@@ -44,6 +44,8 @@ func TestLaunchOfferAgreesWithTheLaunch(t *testing.T) {
 	}
 	excluded := domain.InventoryChoice{MachineID: 10, Kind: "tool", Key: "claude-code", State: "excluded"}
 	ok := approved("/home/dev/app")
+	waiting := `{"models":["claude-sonnet-5-5"],"repositories":[{"name":"app","path":"/home/dev/app"}],` +
+		`"launch_consent":{"kind":"unprompted_actions","state":"required"}}`
 
 	cases := []struct {
 		name    string
@@ -60,6 +62,11 @@ func TestLaunchOfferAgreesWithTheLaunch(t *testing.T) {
 			want: []apiv3.LaunchMissingReason{apiv3.LaunchMissingNoAgent}},
 		{name: "no accepted tool", caps: offerCaps, tool: "claude-code", choices: []domain.InventoryChoice{ok, excluded}, in: base, project: apiv3.LaunchProjectApproved,
 			want: []apiv3.LaunchMissingReason{apiv3.LaunchMissingNoAcceptedTool}},
+		{name: "consent required", caps: waiting, tool: "claude-code", choices: []domain.InventoryChoice{ok}, in: base, project: apiv3.LaunchProjectApproved,
+			want: []apiv3.LaunchMissingReason{apiv3.LaunchMissingToolConsentRequired}},
+		{name: "consent required for the tool asked", caps: waiting, tool: "claude-code", choices: []domain.InventoryChoice{ok},
+			in: imposed(func(*LaunchSessionInput) {}), project: apiv3.LaunchProjectApproved,
+			want: []apiv3.LaunchMissingReason{apiv3.LaunchMissingToolConsentRequired}},
 		{name: "tool not offered", caps: offerCaps, tool: "claude-code", choices: []domain.InventoryChoice{ok},
 			in: imposed(func(in *LaunchSessionInput) { in.Tool = "codex" }), project: apiv3.LaunchProjectApproved,
 			want: []apiv3.LaunchMissingReason{apiv3.LaunchMissingToolNotOffered}},

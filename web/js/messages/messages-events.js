@@ -272,7 +272,7 @@ export function createEventPills({ getMsgsById, renderText, renderMessageEl }) {
       if (question && card && (card.matches('.msg.retiree') || card.matches('.msg.request'))) {
         const g = mergeEvents([question, m])[0];
         const el = renderMessageEl(question, msgsById, null,
-          { qui: g.rendu.quiRetire, raison: g.rendu.raison });
+          { qui: g.rendu && g.rendu.quiRetire, raison: g.rendu && g.rendu.raison });
         card.replaceWith(el);
         return el;
       }

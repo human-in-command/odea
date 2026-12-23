@@ -9,6 +9,12 @@ import { tn, tp } from '../i18n/i18n-pure.js';
 import { QUOTA_ABSENT_CODES } from '../plans/plan-metering.js';
 import { filterOrphanAccounts, isLocalAccount, QUOTA_RELIABILITY_KEYS } from '../plans/account-quota-pure.js';
 
+/**
+ * A subscription account as the Subscriptions and Machines screens read it: its quota fields, and
+ * the owner's marks (ZDR, supervision) that the screens also read.
+ * @typedef {import('../plans/account-quota-pure.js').SubscriptionAccount & {zdr?: string | null, supervised?: boolean | null}} AccountRow
+ */
+
 export { isLocalAccount };
 
 /**
@@ -23,6 +29,7 @@ export { isLocalAccount };
  * Odea never picks by itself and that has nothing to show). The only subscription of its
  * owner always shows.
  */
+/** @param {AccountRow[]} accounts @returns {AccountRow[]} */
 export function shownAccounts(accounts) {
   // An account nothing connects stays here, where its owner acts on it (#942).
   const deduped = filterOrphanAccounts(accounts, { keepUnconnectedSiblings: true });
@@ -38,13 +45,18 @@ export function shownAccounts(accounts) {
  * measured: its card says "quota not measured", a neutral line. A measured account whose
  * reading fails keeps its warning (`quota_readable`).
  */
+/** @param {AccountRow | null | undefined} c @returns {boolean} */
 export function quotaUnmeasured(c) {
   return !!c && c.filling_known === false && (c.quotas || []).length === 0;
 }
 
 /** Whether a machine entry of an account reports a real read failure. */
+/**
+ * @param {{error_code?: string | null, error?: string | null} | null | undefined} m
+ * @returns {boolean}
+ */
 export function machineReadFailed(m) {
-  return !!m && !!(m.error_code || m.error) && !QUOTA_ABSENT_CODES.has(m.error_code);
+  return !!m && !!(m.error_code || m.error) && !QUOTA_ABSENT_CODES.has(m.error_code || '');
 }
 
 /**
@@ -52,11 +64,13 @@ export function machineReadFailed(m) {
  * lifts it: not said), supervised by a company or not. Each button carries the body it
  * posts to `/ui/tool-accounts/{id}/marks`.
  */
+/** @param {AccountRow | null | undefined} c */
 export function accountMarkToggles(c) {
   const account = c?.label || c?.provider_label || c?.provider || '';
   const zdr = c?.zdr === 'yes' ? 'yes' : 'no';
   const supervised = c?.supervised === true;
   const state = tp(`machines.zdr_mark_${zdr}`);
+  /** @param {boolean} on @returns {string} */
   const cssClass = (on) => (on ? 'cp-mark on' : 'cp-mark');
   return {
     zdrState: zdr,
@@ -89,11 +103,15 @@ export function accountMarkToggles(c) {
 // inventory, the reliability of a capability) and by the Subscriptions screen.
 
 /** The reliability of a measure, in words; an unknown value is shown as served. */
+/** @type {Record<string, string>} */
 const RELIABILITY = QUOTA_RELIABILITY_KEYS;
+/** @param {string} f @returns {string} */
 export const reliability = (f) => (RELIABILITY[f] ? tp(RELIABILITY[f]) : f);
 
 /** The state of an account on a machine (the owner's choice), in words. */
+/** @type {Record<string, string>} */
 const MACHINE_STATE = { detected: 'machines.inv_to_confirm', confirmed: 'machines.inv_confirmed', excluded: 'machines.inv_excluded' };
+/** @param {string} e @returns {string} */
 export const machineState = (e) => (MACHINE_STATE[e] ? tp(MACHINE_STATE[e]) : e);
 
 /**

@@ -4,7 +4,6 @@ package messaging
 
 import (
 	"context"
-	"fmt"
 
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
@@ -39,11 +38,7 @@ func (s *Service) AuthorizeThreadContent(ctx context.Context, actor domain.Actor
 	case part != nil:
 		access.ReadsFrom = part.ReadsFrom
 	case actor.Kind == domain.ActorSession:
-		return domain.Thread{}, none, domain.Forbidden(
-			apiv3.CodeNotParticipant,
-			fmt.Sprintf("You are not a participant of thread %d.", th.ID),
-			"Ask a participant to invite you or join the thread first.",
-		)
+		return domain.Thread{}, none, s.outsideThreadError(ctx, actor, th)
 	}
 	return th, access, nil
 }

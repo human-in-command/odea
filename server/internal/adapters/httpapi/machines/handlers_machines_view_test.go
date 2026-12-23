@@ -43,11 +43,7 @@ func TestCollectInstallationDeclPreservesMetadataAndKinds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var declRaw map[string]json.RawMessage
-	if err := json.Unmarshal(declBytes, &declRaw); err != nil {
-		t.Fatal(err)
-	}
-	lvl, out := collectInstallationDecl("claude-code", "confirmed", declRaw, map[string]*overviewRepoAccum{})
+	lvl, out := collectInstallationDecl("claude-code", "confirmed", domain.ReadCapabilitiesObject(declBytes), map[string]*overviewRepoAccum{})
 	if lvl != 2 {
 		t.Fatalf("lvl = %d, want 2", lvl)
 	}
@@ -140,9 +136,7 @@ func TestBuildMachineRepositories_DetectedProposalUnderTrustedRootAndBeyondDepth
 func TestBuildMachineGlobalMCPs_UnionAndAbsentTools(t *testing.T) {
 	t.Parallel()
 
-	machDecl := map[string]json.RawMessage{
-		"local_allowed_global_mcps": json.RawMessage(`["file-only","alpha"]`),
-	}
+	machDecl := domain.ReadCapabilitiesObject([]byte(`{"local_allowed_global_mcps":["file-only","alpha"]}`))
 	snap := machinesapp.MachinesOverviewSnapshot{
 		Machines: []machinesports.OverviewMachineRow{{ID: 1, Name: "devbox", Kind: "machine"}},
 		Choices: []machinesports.MachineInventoryChoiceRow{

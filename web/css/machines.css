@@ -69,3 +69,10 @@
 @media (prefers-reduced-motion: reduce) {
   .mb-disc, .mb-switch, .mb-switch::after { transition: none; }
 }
+
+/* The consent a tool waits for before its launch, on "For You" and in a machine's tools. */
+.lc-block { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 8px; min-width: 0; }
+.lc-sentence { margin: 0; line-height: 1.5; overflow-wrap: anywhere; }
+.lc-status { margin: 0; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.lc-status.err { color: var(--bad); }
+.lc-stat:empty { display: none; }

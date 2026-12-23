@@ -41,7 +41,7 @@ func (s *Service) Login(ctx context.Context, in LoginInput) (LoginResult, error)
 		return LoginResult{}, domain.Forbidden(
 			apiv3.CodeCodeTooShort,
 			"Code too short for an external sign-in: set a personal code of at least 8 characters.",
-			"Sign in from the local network or reset your personal code on the server.",
+			"Sign in from the local network, then change your personal code under My sign-in methods.",
 		)
 	}
 	now := s.clock.Now().UTC()
@@ -94,7 +94,7 @@ func (s *Service) Login(ctx context.Context, in LoginInput) (LoginResult, error)
 	if err != nil {
 		return LoginResult{}, fmt.Errorf("generate ui session token: %w", err)
 	}
-	expiresAt := now.Add(uiSessionTTL)
+	expiresAt := now.Add(domain.BrowserSessionTTL)
 	shortCode := isLegacyShortCode(in.Code)
 	if err := s.createLoginUISession(ctx, user, rawCookie, shortCode, remoteIP, origin, in.UserAgent, now, expiresAt); err != nil {
 		return LoginResult{}, err
@@ -386,7 +386,7 @@ func (s *Service) VerifyUserCode(ctx context.Context, userID int64, login, code,
 		return domain.Forbidden(
 			apiv3.CodeCodeTooShort,
 			"Code too short for an external verification: set a personal code of at least 8 characters.",
-			"Perform this action from the local network or reset your personal code on the server.",
+			"From the local network, change your personal code under My sign-in methods.",
 		)
 	}
 
@@ -447,7 +447,7 @@ func (s *Service) IssueUISession(ctx context.Context, user domain.User, remoteIP
 		return LoginResult{}, fmt.Errorf("generate ui session token: %w", err)
 	}
 	now := s.clock.Now().UTC()
-	expiresAt := now.Add(uiSessionTTL)
+	expiresAt := now.Add(domain.BrowserSessionTTL)
 	if method != "passkey" {
 		method = "code"
 	}

@@ -125,13 +125,7 @@ func (s *Service) loadAuthorizedThreadWithJoin(ctx context.Context, actor domain
 	// Team threads with team_visibility='participants' are strictly hidden from
 	// non-participating team members and non-participating liaisons (404 no enumeration).
 	// Rule 12 grants owners visibility only for admitted participations.
-	notFoundErr := func() error {
-		return domain.NotFound(
-			apiv3.CodeNotFound,
-			fmt.Sprintf("Thread %d was not found.", threadID),
-			"Verify the thread ID and retry.",
-		)
-	}
+	notFoundErr := func() error { return threadNotFound(threadID) }
 	if actor.Kind == domain.ActorSession {
 		part, err := s.authorizeSessionThread(ctx, actor, th, allowFreeJoin, notFoundErr)
 		if err != nil {
@@ -171,7 +165,7 @@ func (s *Service) authorizeSessionThread(ctx context.Context, actor domain.Actor
 	if !admitted {
 		return nil, notFoundErr()
 	}
-	return s.findSessionThreadParticipant(ctx, actor, th, allowFreeJoin, notFoundErr)
+	return s.findSessionThreadParticipant(ctx, actor, th, allowFreeJoin)
 }
 
 // sessionThreadAdmitted reports whether a session actor is admitted to a thread.
@@ -201,7 +195,7 @@ func (s *Service) sessionThreadAdmitted(ctx context.Context, actor domain.Actor,
 
 // findSessionThreadParticipant finds the session's participation, enforcing
 // participants-visibility and free-join access for non-participants.
-func (s *Service) findSessionThreadParticipant(ctx context.Context, actor domain.Actor, th domain.Thread, allowFreeJoin bool, notFoundErr func() error) (*domain.ThreadParticipant, error) {
+func (s *Service) findSessionThreadParticipant(ctx context.Context, actor domain.Actor, th domain.Thread, allowFreeJoin bool) (*domain.ThreadParticipant, error) {
 	var part *domain.ThreadParticipant
 	if actor.AgentID > 0 {
 		sid := actor.SessionID
@@ -213,17 +207,9 @@ func (s *Service) findSessionThreadParticipant(ctx context.Context, actor domain
 			part = &p
 		}
 	}
-	if part == nil {
-		if th.Scope == domain.ThreadScopeTeam && th.TeamVisibility == "participants" {
-			return nil, notFoundErr()
-		}
-		if !allowFreeJoin || th.Access != domain.ThreadAccessFree {
-			return nil, domain.Forbidden(
-				apiv3.CodeNotParticipant,
-				fmt.Sprintf("You are not a participant of thread %d.", th.ID),
-				"Ask a participant to invite you or join the thread first.",
-			)
-		}
+	participantsOnly := th.Scope == domain.ThreadScopeTeam && th.TeamVisibility == "participants"
+	if part == nil && (!allowFreeJoin || th.Access != domain.ThreadAccessFree || participantsOnly) {
+		return nil, s.outsideThreadError(ctx, actor, th)
 	}
 	return part, nil
 }
