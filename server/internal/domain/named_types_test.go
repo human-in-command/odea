@@ -212,6 +212,7 @@ func TestNamedTypesValid(t *testing.T) {
 		{"ThreadSheetState", ThreadSheetState("pending").Valid() && !ThreadSheetState("open").Valid()},
 		{"ThreadMarkKind", ThreadMarkKind("pin").Valid() && !ThreadMarkKind("star").Valid()},
 		{"AuthFactorKind", AuthFactorKind("passkey").Valid() && !AuthFactorKind("totp").Valid()},
+		{"AuthFactorAction", AuthFactorAction("changed").Valid() && !AuthFactorAction("retrait").Valid()},
 		{"InviteStatus", InviteStatus("waiting_for_session").Valid() && !InviteStatus("sent").Valid()},
 		{"AnnouncementWireState", AnnouncementWireState("open").Valid() && !AnnouncementWireState("active").Valid()},
 		{"GatewayPresenceState", GatewayPresenceState("silent").Valid() && !GatewayPresenceState("away").Valid()},

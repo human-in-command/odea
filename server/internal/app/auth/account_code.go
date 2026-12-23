@@ -25,6 +25,7 @@ type ChangeCodeInput struct {
 
 // ChangePersonalCode replaces the personal code of an account after verifying
 // the current one, then closes its other browser sessions. Passkeys are kept.
+// The security alert is written with the new code: no change without it.
 func (s *Service) ChangePersonalCode(ctx context.Context, in ChangeCodeInput) error {
 	verified, err := s.verifyUserCode(ctx, in.UserID, in.UserLogin, in.CurrentCode, in.RemoteIP, in.UserAgent)
 	if err != nil {
@@ -57,7 +58,11 @@ func (s *Service) ChangePersonalCode(ctx context.Context, in ChangeCodeInput) er
 		if err := s.stores.Sessions.UpsertCodeAuthFactor(txCtx, in.UserID, factor); err != nil {
 			return err
 		}
-		return s.stores.CodeChange.KeepOnlyUISession(txCtx, in.UserID, shared.SHA256Hex(in.CookieToken))
+		if err := s.stores.CodeChange.KeepOnlyUISession(txCtx, in.UserID, shared.SHA256Hex(in.CookieToken)); err != nil {
+			return err
+		}
+		return s.stores.PasskeySecurity.InsertAuthFactorAlert(txCtx, authFactorAlert(in.UserID, s.clock.Now().UTC(),
+			domain.AuthFactorActionChanged, domain.AuthFactorKindCode, in.RemoteIP, in.UserAgent))
 	})
 }
 

@@ -19,6 +19,8 @@ import { api, errorBox, h } from '../core/core.js';
 import { answering, browserSystem, canReconnect, canReturn, newcomer, reconnectSystem, windowsFile } from './machine-connect-pure.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
 
+/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3MachinesOverviewResponse} Apiv3MachinesOverviewResponse */
+
 /** @typedef {import('./machine-connect-pure.js').MachineRow} MachineRow */
 /** @typedef {import('./machine-connect-pure.js').WindowsFile} WindowsFile */
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiInstallationCodeResponse} UiInstallationCodeResponse */
@@ -85,6 +87,7 @@ async function prepare(view) {
   state.error = null;
   state.view = view;
   try {
+    /** @type {UiInstallationCodeResponse} */
     const data = await api('POST', '/api/v3/ui/installations',
       state.machine === null ? {} : { machine: state.machine });
     state.code = { data, end: Date.now() + data.expires_in * 1000 };
@@ -122,6 +125,7 @@ async function look(state) {
   looking = true;
   lookedAt = Date.now();
   try {
+    /** @type {Apiv3MachinesOverviewResponse} */
     const data = await api('GET', '/api/v3/machines', undefined, { delayMs: LOOK_TIMEOUT_MS });
     const came = state.machine === null ? newcomer(data.machines, state.before || [])
       : answering(data.machines).some((m) => m === state.machine);
