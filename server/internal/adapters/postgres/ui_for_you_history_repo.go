@@ -1,0 +1,123 @@
+package postgres
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	uiports "odea/server/internal/ports/ui"
+)
+
+var _ uiports.UIForYouHistoryRepository = (*UIRepo)(nil)
+
+// forYouHistoryWhereSQL selects, among the requests m of a thread t, those ever
+// addressed to the person $1 (through the agent ta) that they may still see. A
+// human agent always has a user_id (check on agents), so the branch of For You
+// for an unowned one is left out and ix_agents_user serves the person.
+const forYouHistoryWhereSQL = `
+	m.kind IN ('request', 'demande')
+	AND m.deleted_at IS NULL
+	AND ta.agent_type = 'human'
+	AND ta.user_id = $1
+	AND ` + uiUserSeesThreadSQL
+
+const forYouHistoryKeysSelectSQL = `
+	SELECT DISTINCT m.id, m.thread_id
+	FROM agents ta
+	JOIN request_statuses rs ON rs.agent_id = ta.id
+	JOIN messages m ON m.id = rs.message_id
+	JOIN threads t ON t.id = m.thread_id
+	WHERE ` + forYouHistoryWhereSQL
+
+const (
+	forYouHistoryOlderKeysSQL = forYouHistoryKeysSelectSQL + ` AND m.id < $2 ORDER BY m.id DESC LIMIT $3`
+	forYouHistoryNewerKeysSQL = forYouHistoryKeysSelectSQL + ` AND m.id > $2 ORDER BY m.id ASC LIMIT $3`
+)
+
+// forYouHistoryRowsSQL adds to the For You columns what became of the question.
+const forYouHistoryRowsSQL = `
+	SELECT DISTINCT ON (m.id) ` + forYouQuestionColumnsSQL + `,
+	       rs.done_at IS NULL AND m.withdrawn_at IS NULL AND t.state IN ('open', 'ouvert'),
+	       m.answer_options, m.answer_text, m.answered_at,
+	       COALESCE(NULLIF(hu.display_name, ''), hu.login, ''), m.withdrawn_at,
+	       COALESCE(auto.status, ''), auto.option, auto.sent_at, auto.corrected_at,
+	       COALESCE(correction.content, '')` + forYouQuestionJoinsSQL + `
+	LEFT JOIN agents ha ON ha.id = m.answered_by
+	LEFT JOIN machines hm ON hm.id = ha.machine_id
+	LEFT JOIN users hu ON hu.id = COALESCE(ha.user_id, hm.owner_user_id)
+	LEFT JOIN auto_answers auto ON auto.message_id = m.id
+	LEFT JOIN LATERAL (
+		SELECT c.content FROM messages c
+		WHERE c.reply_to = m.id AND c.thread_id = m.thread_id
+		  AND c.event = 'answer_corrected' AND c.deleted_at IS NULL
+		ORDER BY c.id DESC
+		LIMIT 1
+	) correction ON TRUE
+	WHERE m.id = ANY($2::bigint[]) AND ` + forYouHistoryWhereSQL + `
+	ORDER BY m.id DESC, (rs.done_at IS NULL) DESC, ta.id ASC`
+
+// ListForYouHistoryKeys implements uiports.UIForYouHistoryRepository.
+func (r *UIRepo) ListForYouHistoryKeys(ctx context.Context, userID, from int64, newer bool, limit int) ([]uiports.UIForYouHistoryKey, error) {
+	query := forYouHistoryOlderKeysSQL
+	if newer {
+		query = forYouHistoryNewerKeysSQL
+	}
+	rows, err := r.q(ctx).Query(ctx, query, userID, from, limit)
+	if err != nil {
+		return nil, fmt.Errorf("query question history: %w", err)
+	}
+	keys, err := pgx.CollectRows(rows, pgx.RowToStructByPos[uiports.UIForYouHistoryKey])
+	if err != nil {
+		return nil, fmt.Errorf("read question history: %w", err)
+	}
+	return keys, nil
+}
+
+// ListForYouHistoryRows implements uiports.UIForYouHistoryRepository.
+func (r *UIRepo) ListForYouHistoryRows(ctx context.Context, userID int64, requestIDs []int64, now time.Time) ([]uiports.UIForYouHistoryRow, error) {
+	rows, err := r.q(ctx).Query(ctx, forYouHistoryRowsSQL, userID, requestIDs)
+	if err != nil {
+		return nil, fmt.Errorf("query question history rows: %w", err)
+	}
+	defer rows.Close()
+
+	out := make([]uiports.UIForYouHistoryRow, 0, len(requestIDs))
+	questions := make([]uiports.UIPendingRequest, 0, len(requestIDs))
+	var foreignReqs []forYouPendingReqMeta
+	var foreignAgentIDs []int64
+	for rows.Next() {
+		var (
+			row        uiports.UIForYouHistoryRow
+			options    []byte
+			answerText *string
+		)
+		question, foreign, err := scanForYouQuestion(rows, userID,
+			&row.Waiting, &options, &answerText, &row.AnsweredAt, &row.AnsweredByName, &row.WithdrawnAt,
+			&row.AutoStatus, &row.AutoOption, &row.AutoSentAt, &row.AutoCorrectedAt, &row.CorrectionMessage)
+		if err != nil {
+			return nil, err
+		}
+		if row.AnswerOptions, err = decodeCardInts(options); err != nil {
+			return nil, fmt.Errorf("decode answer options of request %d: %w", question.MessageID, err)
+		}
+		row.AnswerText = derefText(answerText)
+		if foreign != nil {
+			foreign.idx = len(questions)
+			foreignReqs = append(foreignReqs, *foreign)
+			foreignAgentIDs = append(foreignAgentIDs, foreign.agentID)
+		}
+		questions = append(questions, question)
+		out = append(out, row)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate question history rows: %w", err)
+	}
+	rows.Close()
+	r.applyForYouPublicRequestNames(ctx, questions, foreignReqs, foreignAgentIDs, userID, now)
+	for i := range out {
+		out[i].UIPendingRequest = questions[i]
+	}
+	return out, nil
+}

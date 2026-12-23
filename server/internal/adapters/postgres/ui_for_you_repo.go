@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"odea/server/internal/domain"
 	uiports "odea/server/internal/ports/ui"
 )
@@ -100,10 +102,9 @@ type forYouPendingReqMeta struct {
 	ownerName string
 }
 
-func (r *UIRepo) loadForYouPendingRequests(ctx context.Context, userID int64) ([]uiports.UIPendingRequest, []forYouPendingReqMeta, []int64, error) {
-	items := make([]uiports.UIPendingRequest, 0)
-	reqRows, err := r.q(ctx).Query(ctx, `
-		SELECT DISTINCT ON (m.id)
+// forYouQuestionColumnsSQL and forYouQuestionJoinsSQL read a question as For
+// You shows it to the person $1; scanForYouQuestion reads the columns.
+const forYouQuestionColumnsSQL = `
 		       m.id, m.thread_id, t.subject, t.team_id,
 		       COALESCE(aa.id, 0), COALESCE(aa.agent_type, ''),
 		       COALESCE(aa.user_id, am.owner_user_id, 0),
@@ -128,7 +129,9 @@ func (r *UIRepo) loadForYouPendingRequests(ctx context.Context, userID int64) ([
 		       COALESCE(NULLIF(BTRIM(m.content), ''), NULLIF(BTRIM(m.summary), ''), ''),
 		       m.summary, m.options, m.recommended, m.created_at,
 		       rs.received_at, rs.started_at, rs.eta_minutes, qr.remind_at, m.confidences, m.stakes,
-		       ps.display_name
+		       ps.display_name`
+
+const forYouQuestionJoinsSQL = `
 		FROM messages m
 		JOIN threads t ON t.id = m.thread_id
 		JOIN request_statuses rs ON rs.message_id = m.id
@@ -141,6 +144,12 @@ func (r *UIRepo) loadForYouPendingRequests(ctx context.Context, userID int64) ([
 		LEFT JOIN gateways gw ON gw.agent_id = m.author_agent AND gw.thread_id = m.thread_id
 		LEFT JOIN repositories pj ON pj.id = m.project_id AND pj.owner_user_id = $1
 		LEFT JOIN repositories ps ON ps.id = COALESCE(pj.merged_into_id, pj.id)
+`
+
+func (r *UIRepo) loadForYouPendingRequests(ctx context.Context, userID int64) ([]uiports.UIPendingRequest, []forYouPendingReqMeta, []int64, error) {
+	items := make([]uiports.UIPendingRequest, 0)
+	reqRows, err := r.q(ctx).Query(ctx, `
+		SELECT DISTINCT ON (m.id) `+forYouQuestionColumnsSQL+forYouQuestionJoinsSQL+`
 		WHERE m.kind IN ('request', 'demande')
 		  AND m.deleted_at IS NULL
 		  AND m.withdrawn_at IS NULL
@@ -160,51 +169,16 @@ func (r *UIRepo) loadForYouPendingRequests(ctx context.Context, userID int64) ([
 	var foreignReqs []forYouPendingReqMeta
 	var foreignAgentIDs []int64
 	for reqRows.Next() {
-		var (
-			item        uiports.UIPendingRequest
-			summary     *string
-			teamID      *int64
-			authorID    int64
-			authorType  string
-			authorOwner int64
-			ownerName   string
-			isGuest     bool
-			confidences []byte
-			stakes      *string
-			projectName *string
-		)
-		if err := reqRows.Scan(
-			&item.MessageID, &item.ThreadID, &item.ThreadSubject, &teamID,
-			&authorID, &authorType, &authorOwner, &ownerName, &isGuest,
-			&item.AuthorHandle, &item.AuthorSessionCode, &item.AuthorSessionRole, &item.AuthorRepo,
-			&item.Content, &summary, &item.Options,
-			&item.Recommended, &item.CreatedAt,
-			&item.ReceivedAt, &item.StartedAt, &item.ETAMinutes, &item.RemindAt,
-			&confidences, &stakes, &projectName,
-		); err != nil {
-			return nil, nil, nil, fmt.Errorf("scan pending request: %w", err)
-		}
-		confs, err := decodeCardConfidences(confidences)
+		item, foreign, err := scanForYouQuestion(reqRows, userID)
 		if err != nil {
-			return nil, nil, nil, fmt.Errorf("decode confidences of request %d: %w", item.MessageID, err)
+			return nil, nil, nil, err
 		}
-		item.Confidences = confs
-		item.Stakes = derefText(stakes)
-		item.ProjectName = derefText(projectName)
-		item.Summary = derefText(summary)
-		item.AuthorAgentType = authorType
-		idx := len(items)
+		if foreign != nil {
+			foreign.idx = len(items)
+			foreignReqs = append(foreignReqs, *foreign)
+			foreignAgentIDs = append(foreignAgentIDs, foreign.agentID)
+		}
 		items = append(items, item)
-		if authorID > 0 && authorOwner > 0 && authorOwner != userID && !isGuest && !domain.IsHumanAgentType(authorType) && !domain.IsGuestAgentType(authorType) {
-			foreignReqs = append(foreignReqs, forYouPendingReqMeta{
-				idx:       idx,
-				agentID:   authorID,
-				teamID:    teamID,
-				agentType: authorType,
-				ownerName: ownerName,
-			})
-			foreignAgentIDs = append(foreignAgentIDs, authorID)
-		}
 	}
 	if err := reqRows.Err(); err != nil {
 		return nil, nil, nil, fmt.Errorf("iterate pending requests: %w", err)
@@ -213,9 +187,53 @@ func (r *UIRepo) loadForYouPendingRequests(ctx context.Context, userID int64) ([
 	return items, foreignReqs, foreignAgentIDs, nil
 }
 
-// decodeCardConfidences reads the messages.confidences JSON array; nil when the card
-// carries none (the column is NULL).
-func decodeCardConfidences(raw []byte) ([]int, error) {
+// scanForYouQuestion reads forYouQuestionColumnsSQL, then the columns of extra.
+// The meta is set when the author is another person's agent, whose name the
+// caller replaces with the public one.
+func scanForYouQuestion(row pgx.Rows, userID int64, extra ...any) (uiports.UIPendingRequest, *forYouPendingReqMeta, error) {
+	var (
+		item        uiports.UIPendingRequest
+		summary     *string
+		teamID      *int64
+		authorID    int64
+		authorType  string
+		authorOwner int64
+		ownerName   string
+		isGuest     bool
+		confidences []byte
+		stakes      *string
+		projectName *string
+	)
+	dest := []any{
+		&item.MessageID, &item.ThreadID, &item.ThreadSubject, &teamID,
+		&authorID, &authorType, &authorOwner, &ownerName, &isGuest,
+		&item.AuthorHandle, &item.AuthorSessionCode, &item.AuthorSessionRole, &item.AuthorRepo,
+		&item.Content, &summary, &item.Options,
+		&item.Recommended, &item.CreatedAt,
+		&item.ReceivedAt, &item.StartedAt, &item.ETAMinutes, &item.RemindAt,
+		&confidences, &stakes, &projectName,
+	}
+	if err := row.Scan(append(dest, extra...)...); err != nil {
+		return item, nil, fmt.Errorf("scan pending request: %w", err)
+	}
+	confs, err := decodeCardInts(confidences)
+	if err != nil {
+		return item, nil, fmt.Errorf("decode confidences of request %d: %w", item.MessageID, err)
+	}
+	item.Confidences = confs
+	item.Stakes = derefText(stakes)
+	item.ProjectName = derefText(projectName)
+	item.Summary = derefText(summary)
+	item.AuthorAgentType = authorType
+	if authorID > 0 && authorOwner > 0 && authorOwner != userID && !isGuest && !domain.IsHumanAgentType(authorType) && !domain.IsGuestAgentType(authorType) {
+		return item, &forYouPendingReqMeta{agentID: authorID, teamID: teamID, agentType: authorType, ownerName: ownerName}, nil
+	}
+	return item, nil, nil
+}
+
+// decodeCardInts reads a JSON array of integers of a card, such as its
+// confidences or its answer options; nil when the column is NULL.
+func decodeCardInts(raw []byte) ([]int, error) {
 	if len(raw) == 0 {
 		return nil, nil
 	}

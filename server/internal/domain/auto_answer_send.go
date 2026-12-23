@@ -139,16 +139,39 @@ func AutomaticAnswerBody(options []string, chosen []int, text string) string {
 	return AutomaticAnswerText(joinedAnswer(options, chosen, text))
 }
 
+// correctionRightOpen ends the sent answer and opens the right one in the
+// correction message.
+const correctionRightOpen = `" was sent automatically and is wrong. The right answer is: "`
+
+// correctionSteps closes the right answer and tells the agent what to do.
+var correctionSteps = strings.Join([]string{
+	`".`,
+	"1. Stop what you are doing on the basis of that answer.",
+	"2. Report what you have already done with it.",
+	"3. Undo only what is safe to undo.",
+	"4. Tell whoever you passed it to, naming the decisions to replace, if any.",
+}, "\n")
+
+// AutoAnswerCorrectionRight reads back the right answer written in a message of
+// AutoAnswerCorrectionText. Both answers are free text: it reports false when
+// the message is not of that shape or could be read in two ways.
+func AutoAnswerCorrectionRight(message string) (string, bool) {
+	if !strings.HasPrefix(message, "CORRECTION to question #") || strings.Count(message, correctionRightOpen) != 1 {
+		return "", false
+	}
+	_, rest, _ := strings.Cut(message, correctionRightOpen)
+	right, ok := strings.CutSuffix(rest, correctionSteps)
+	if !ok || right == "" {
+		return "", false
+	}
+	return right, true
+}
+
 // AutoAnswerCorrectionText is the message an agent receives when the person
 // corrects an automatic answer.
 func AutoAnswerCorrectionText(requestID int64, sent, right string) string {
-	return strings.Join([]string{
-		fmt.Sprintf("CORRECTION to question #%d. The answer \"%s\" was sent automatically and is wrong. The right answer is: \"%s\".", requestID, sent, right),
-		"1. Stop what you are doing on the basis of that answer.",
-		"2. Report what you have already done with it.",
-		"3. Undo only what is safe to undo.",
-		"4. Tell whoever you passed it to, naming the decisions to replace, if any.",
-	}, "\n")
+	return fmt.Sprintf("CORRECTION to question #%d. The answer \"", requestID) +
+		sent + correctionRightOpen + right + correctionSteps
 }
 
 // AutoAnswerCorrectionResult is the result line of a corrected request.

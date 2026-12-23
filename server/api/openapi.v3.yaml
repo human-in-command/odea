@@ -9536,6 +9536,65 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/for-you/history:
+    get:
+      operationId: get_ui_for_you_history
+      summary: Get the question history of for-you (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+        - MachineToken: []
+      parameters:
+        - name: after
+          in: query
+          required: false
+          description: 'The page of the questions older than this request_id (next_cursor). Only one of after, before and around.'
+          schema:
+            type: integer
+            minimum: 1
+        - name: before
+          in: query
+          required: false
+          description: 'The page of the questions newer than this request_id (previous_cursor).'
+          schema:
+            type: integer
+            minimum: 1
+        - name: around
+          in: query
+          required: false
+          description: 'The page that holds this request_id; 404 when it is not visible under the filter.'
+          schema:
+            type: integer
+            minimum: 1
+        - name: limit
+          in: query
+          required: false
+          description: 'Items in a page.'
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+        - name: context
+          in: query
+          required: false
+          description: 'Space filter, as on GET /api/v3/ui/for-you.'
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UiForYouHistoryPayloadJSON'
+        '4XX':
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/forge-aliases:
     get:
       operationId: get_ui_forge_aliases
@@ -44883,6 +44942,167 @@ components:
             - auto
             - hibernate
             - manual
+    UiForYouHistoryAutoJSON:
+      description: ForYouHistoryAutoJSON is the automatic answer of a question.
+      type: object
+      required:
+        - status
+      properties:
+        corrected_at:
+          type: string
+        correction:
+          description: Correction is the right answer the person gave.
+          type: string
+        option:
+          type: integer
+        sent_at:
+          type: string
+        status:
+          type: string
+          enum:
+            - corrected
+            - held
+            - sent
+    UiForYouHistoryItemJSON:
+      description: 'ForYouHistoryItemJSON is a question of the history: what For You shows of it, then what became of it.'
+      type: object
+      required:
+        - all_spaces
+        - author_handle
+        - author_repo
+        - author_session_code
+        - author_session_role
+        - content
+        - created_at
+        - late
+        - message_id
+        - options
+        - recommended
+        - request_id
+        - spaces
+        - summary
+        - thread_id
+        - thread_subject
+        - waiting
+      properties:
+        all_spaces:
+          type: boolean
+        answer_options:
+          type: array
+          items:
+            type: integer
+        answer_text:
+          type: string
+        answered_at:
+          type: string
+        answered_by_name:
+          description: AnsweredByName is absent on an automatic answer, which nobody gave.
+          type: string
+        author_agent_type:
+          type: string
+        author_external:
+          type: boolean
+        author_handle:
+          type: string
+        author_owner_display_name:
+          type: string
+        author_public_name_source:
+          type: string
+        author_ref:
+          type: string
+        author_repo:
+          type:
+            - string
+            - 'null'
+        author_session_code:
+          type:
+            - string
+            - 'null'
+        author_session_role:
+          type:
+            - string
+            - 'null'
+        auto:
+          $ref: '#/components/schemas/UiForYouHistoryAutoJSON'
+        auto_departs_at:
+          description: AutoDepartsAt is when the automatic answer leaves; absent when the card stays with the person.
+          type: string
+        confidences:
+          type: array
+          items:
+            type: integer
+        content:
+          type: string
+        created_at:
+          type: string
+        late:
+          type:
+            - string
+            - 'null'
+        message_id:
+          type: integer
+        options: {}
+        project_name:
+          type: string
+        recommended:
+          type:
+            - integer
+            - 'null'
+        remind_back:
+          type: boolean
+        request_id:
+          type: integer
+        spaces:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        stakes:
+          type: string
+          enum:
+            - access
+            - deletion
+            - max_level
+            - none
+            - other
+            - publication
+            - spending
+        summary:
+          type: string
+        thread_id:
+          type: integer
+        thread_subject:
+          type: string
+        waiting:
+          description: Waiting is true while For You still waits for the person on this question.
+          type: boolean
+        withdrawn_at:
+          type: string
+    UiForYouHistoryPayloadJSON:
+      description: ForYouHistoryPayloadJSON is the response of GET /api/v3/ui/for-you/history. Items are newest first. next_cursor is the after of the older page and previous_cursor the before of the newer one, each null only when nothing is left on that side; a page may hold fewer items than asked, even none, and still carry a cursor.
+      type: object
+      required:
+        - items
+        - next_cursor
+        - previous_cursor
+      properties:
+        items:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/UiForYouHistoryItemJSON'
+        next_cursor:
+          type:
+            - string
+            - 'null'
+        previous_cursor:
+          type:
+            - string
+            - 'null'
+        refs:
+          $ref: '#/components/schemas/Apiv3TextRefsResponse'
     UiForYouJoinRequestJSON:
       description: ForYouJoinRequestJSON is an unresolved entry request shown in For You. External, owner_display_name, and public_name_source are absent when unset; repository, session_code, and session_role serialize as null when unset.
       type: object
