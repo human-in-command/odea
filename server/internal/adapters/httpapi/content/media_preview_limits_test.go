@@ -1,4 +1,4 @@
-package httpapi
+package content_test
 
 import (
 	"archive/zip"
@@ -6,10 +6,10 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	contenthttp "odea/server/internal/adapters/httpapi/content"
 	"odea/server/internal/adapters/httpapi/httpx"
-	"time"
 )
 
 func zipFilesWith(t *testing.T, names ...string) []*zip.File {

@@ -1,4 +1,4 @@
-package httpapi_test
+package content_test
 
 import (
 	"bytes"

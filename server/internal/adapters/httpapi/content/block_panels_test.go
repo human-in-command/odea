@@ -1,4 +1,4 @@
-package httpapi_test
+package content_test
 
 import (
 	"context"
@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	contentapp "odea/server/internal/app/content"
-
 	"odea/server/internal/domain"
 )
 

@@ -1,4 +1,4 @@
-package httpapi
+package content_test
 
 import (
 	"encoding/json"
