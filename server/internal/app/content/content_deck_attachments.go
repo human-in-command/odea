@@ -20,6 +20,10 @@ type AttachDeckOptions struct {
 	AccessMode string
 	Confirm    bool
 	Audience   string
+	// OpeningForOthers is set only by the creation of a thread opened for others,
+	// which attaches its documents in its own transaction. The HTTP attach path
+	// builds its options field by field, so a request cannot set it.
+	OpeningForOthers bool
 }
 
 // AttachDeckResult summarizes a deck attachment into a target thread.
@@ -122,6 +126,9 @@ func (s *Service) AttachDeckInTx(txCtx context.Context, actor domain.Actor, targ
 		return AttachDeckResult{}, err
 	}
 	inOrigin, inAnyAttached, inTarget, isOriginCreator, err := s.attachDeckSessionFlags(txCtx, actor, targetThreadID, info)
+	// The opening right holds only for the agent that created the target thread, in the
+	// transaction that opens it: a flag from any other caller is ignored.
+	openingForOthers := opts.OpeningForOthers && actor.Kind == domain.ActorSession && actor.AgentID > 0 && targetPol.CreatedBy == actor.AgentID
 	if err != nil {
 		return AttachDeckResult{}, err
 	}
@@ -136,6 +143,7 @@ func (s *Service) AttachDeckInTx(txCtx context.Context, actor domain.Actor, targ
 		PromoteAudience:            requestedAudience,
 		ActorInOriginScope:         inOriginScope,
 		ActorInTargetScope:         inTargetScope,
+		OpeningForOthers:           openingForOthers,
 		ActorInOrigin:              inOrigin,
 		ActorInAnyAttached:         inAnyAttached,
 		ActorInTarget:              inTarget,

@@ -365,7 +365,12 @@ func (s *Service) attachCreateThreadDocuments(txCtx context.Context, actor domai
 			continue
 		}
 		seenDocs[docID] = struct{}{}
-		res, err := s.content.AttachDeckInTx(txCtx, actor, thread.ID, docID, contentapp.AttachDeckOptions{AccessMode: accessMode})
+		// Opened for others, the creator is not in the thread yet: the attachment
+		// is the opening's own, and no later attachment gets that right.
+		res, err := s.content.AttachDeckInTx(txCtx, actor, thread.ID, docID, contentapp.AttachDeckOptions{
+			AccessMode:       accessMode,
+			OpeningForOthers: in.WithoutMe,
+		})
 		if err != nil {
 			return 0, err
 		}
