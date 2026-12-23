@@ -24,7 +24,8 @@ import { tp } from '../i18n/i18n-pure.js';
 import { blockedText, POLL_DELAY_MS } from '../core/core-pure.js';
 import { sessionAnswerLine } from '../sessions/session-answer-pure.js';
 import { unfilteredPath } from '../core/context-filter-pure.js';
-import { notePulseClock, getCurrentUser } from '../shell/state.js';
+import { notePulseClock, getCurrentUser, threadId } from '../shell/state.js';
+import { keepListening, listeningFor } from './listening-pure.js';
 import { participantsWindow, openNewThread } from './participant-picker.js';
 import { teamCandidates } from '../core/layouts.js';
 import { strip, orphelinesStrip, handoffNoteStrip, handoffStrip, renameStrip, terminateStrip,
@@ -216,11 +217,12 @@ export function leaveStrip(t) {
 
 // -- participant listening -------------------------------------------------------------
 
-/** @type {Map<string, Listening> | null} by handle */
-let agentsListening = null;
+/** @type {import('./listening-pure.js').ThreadListening<Map<string, Listening>> | null} by handle */
+let listening = null;
 
 /** @param {string} handle @param {number | null} sessionId */
 function findAgentListening(handle, sessionId) {
+  const agentsListening = listeningFor(listening, threadId);
   if (!agentsListening) return null;
   const direct = agentsListening.get(handle);
   if (direct) return direct;
@@ -255,7 +257,7 @@ function listeningLine(handle, sessionId) {
  */
 export function updateMarksListening() {
   const card = $('.thread-people');
-  if (!card || !agentsListening) return;
+  if (!card || !listeningFor(listening, threadId)) return;
   $$('.ppl[data-h]', card).forEach((/** @type {HTMLElement} */ chip) => {
     const point = $('.lm', chip);
     if (!point) return;
@@ -275,8 +277,10 @@ export function updateMarksListening() {
 }
 
 export async function readListening() {
+  const asked = threadId;
+  if (asked == null) return;
   let pulse;
-  try { pulse = await all(unfilteredPath('/api/v3/pulse'), { delayMs: POLL_DELAY_MS }); } catch (e) { return; }
+  try { pulse = await all(unfilteredPath(`/api/v3/pulse?thread=${asked}`), { delayMs: POLL_DELAY_MS }); } catch (e) { return; }
   if (!pulse.complete) return;
   notePulseClock(pulse.page);
   const m = new Map();
@@ -284,6 +288,6 @@ export async function readListening() {
     m.set(a.handle, { state: a.state, last_seen_at: a.last_seen_at,
       sessions: new Map((a.sessions || []).map((/** @type {PulseSession} */ s) => [s.session_id, s])) });
   }
-  agentsListening = m;
+  listening = keepListening(listening, asked, threadId, m);
   updateMarksListening();
 }

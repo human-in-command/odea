@@ -36,8 +36,8 @@ type PulseSnapshot struct {
 // GetPulseSnapshot loads visible agents and batch-loads their thread links,
 // ended sessions, open sessions, and launch lineage. A failed read of the agents
 // or of their open sessions is an error; any other failed read is named in Unread.
-func (s *Service) GetPulseSnapshot(ctx context.Context, platformAdmin bool, userID int64) (PulseSnapshot, error) {
-	agents, err := s.stores.Pulse.ListPulseAgents(ctx, platformAdmin, userID)
+func (s *Service) GetPulseSnapshot(ctx context.Context, platformAdmin bool, userID, threadID int64) (PulseSnapshot, error) {
+	agents, err := s.stores.Pulse.ListPulseAgents(ctx, platformAdmin, userID, threadID)
 	if err != nil {
 		return PulseSnapshot{}, err
 	}
@@ -69,7 +69,7 @@ func (s *Service) GetPulseSnapshot(ctx context.Context, platformAdmin bool, user
 		}
 	}
 
-	openRows, err := s.stores.Pulse.ListPulseOpenSessions(ctx, agentIDs, platformAdmin, userID)
+	openRows, err := s.stores.Pulse.ListPulseOpenSessions(ctx, agentIDs, platformAdmin, userID, threadID)
 	if err != nil {
 		return PulseSnapshot{}, fmt.Errorf("list open sessions: %w", err)
 	}
