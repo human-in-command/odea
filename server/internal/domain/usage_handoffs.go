@@ -14,6 +14,11 @@ type UsageHandoffInput struct {
 	EndMode     string
 	RequestedAt time.Time
 	DoneAt      *time.Time
+	// DepositedAt is set once a sleep's note was deposited: the session slept.
+	DepositedAt *time.Time
+	// WakeAttempted is set once a launch action carried the wake: a wake was
+	// really tried, whatever its outcome.
+	WakeAttempted bool
 }
 
 // BuildUsageHandoffs counts handoffs over [since, until) by cause, with sleep
@@ -25,7 +30,9 @@ type UsageHandoffInput struct {
 // open ones are not counted yet. Its duration is request to done. Warm
 // hibernations (trigger hibernate) are not handoffs: hibernated counts every
 // one requested in the span, woken the ones that completed, wake_failed the
-// abandoned ones, closed the ones ended in closed mode.
+// wakes that were tried and abandoned, closed the ones ended in closed mode or
+// ended while asleep. A sleep abandoned before its note was deposited never
+// slept and no wake was tried: it counts as hibernated only.
 func BuildUsageHandoffs(rows []UsageHandoffInput, since, until time.Time) apiv3.UsageHandoffsSummary {
 	type acc struct {
 		succeeded, failed int
@@ -83,15 +90,23 @@ func BuildUsageHandoffs(rows []UsageHandoffInput, since, until time.Time) apiv3.
 	return out
 }
 
+// countSleep classifies one sleep by what happened to it, on fields only. A
+// sleep ended without a wake (the session was terminated while asleep) is not
+// a failed wake: it is closed.
 func countSleep(s *apiv3.UsageSleepSummary, r UsageHandoffInput) {
 	s.Hibernated++
+	closed := r.EndMode == "closed"
 	switch r.State {
 	case HandoffStateDone:
 		s.Woken++
 	case HandoffStateAbandoned:
-		s.WakeFailed++
+		if r.WakeAttempted {
+			s.WakeFailed++
+		} else if r.DepositedAt != nil {
+			closed = true
+		}
 	}
-	if r.EndMode == "closed" {
+	if closed {
 		s.Closed++
 	}
 }

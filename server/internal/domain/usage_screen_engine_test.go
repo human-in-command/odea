@@ -381,7 +381,7 @@ func TestBuildUsageHandoffsByCauseWithSleepApart(t *testing.T) {
 		{Trigger: HandoffTriggerManual, State: HandoffStateLaunch, RequestedAt: since.Add(3 * time.Hour)},             // open: not counted yet
 		{Trigger: HandoffTriggerManual, State: HandoffStateDone, RequestedAt: since.Add(-time.Hour), DoneAt: done(0)}, // before span
 		{Trigger: HandoffTriggerHibernate, State: HandoffStateDone, RequestedAt: since.Add(time.Hour)},
-		{Trigger: HandoffTriggerHibernate, State: HandoffStateAbandoned, RequestedAt: since.Add(time.Hour)},
+		{Trigger: HandoffTriggerHibernate, State: HandoffStateAbandoned, WakeAttempted: true, RequestedAt: since.Add(time.Hour)},
 		{Trigger: HandoffTriggerHibernate, State: HandoffStateHibernated, EndMode: "closed", RequestedAt: since.Add(time.Hour)},
 	}
 	got := BuildUsageHandoffs(rows, since, until)
@@ -403,6 +403,58 @@ func TestBuildUsageHandoffsByCauseWithSleepApart(t *testing.T) {
 	empty := BuildUsageHandoffs(nil, since, until)
 	if empty.MedianDurationS != nil || len(empty.ByCause) != 0 || empty.Succeeded != 0 {
 		t.Fatalf("empty = %+v, want no rows and a null median", empty)
+	}
+}
+
+// A session that slept, then was terminated before any wake: closed, not a
+// failed wake.
+func TestBuildUsageHandoffsSleepEndedAsleepIsClosedNotWakeFailed(t *testing.T) {
+	t.Parallel()
+
+	since := time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC)
+	until := since.Add(24 * time.Hour)
+	deposited := since.Add(time.Hour)
+	rows := []UsageHandoffInput{
+		{Trigger: HandoffTriggerHibernate, State: HandoffStateAbandoned, RequestedAt: since.Add(time.Hour), DepositedAt: &deposited},
+	}
+	got := BuildUsageHandoffs(rows, since, until)
+	if s := got.Sleep; s.Hibernated != 1 || s.WakeFailed != 0 || s.Woken != 0 || s.Closed != 1 {
+		t.Fatalf("sleep = %+v, want 1 hibernated, 0 wake_failed, 1 closed", s)
+	}
+	if got.Failed != 0 || len(got.ByCause) != 0 {
+		t.Fatalf("handoffs = failed %d, by_cause %+v, want none: a sleep is not a handoff", got.Failed, got.ByCause)
+	}
+}
+
+// A wake that was launched and abandoned is a failed wake, whatever its reason.
+func TestBuildUsageHandoffsAttemptedWakeAbandonedIsWakeFailed(t *testing.T) {
+	t.Parallel()
+
+	since := time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC)
+	until := since.Add(24 * time.Hour)
+	deposited := since.Add(time.Hour)
+	rows := []UsageHandoffInput{
+		{Trigger: HandoffTriggerHibernate, State: HandoffStateAbandoned, RequestedAt: since.Add(time.Hour), DepositedAt: &deposited, WakeAttempted: true},
+	}
+	got := BuildUsageHandoffs(rows, since, until)
+	if s := got.Sleep; s.Hibernated != 1 || s.WakeFailed != 1 || s.Woken != 0 || s.Closed != 0 {
+		t.Fatalf("sleep = %+v, want 1 hibernated, 1 wake_failed, 0 closed", s)
+	}
+}
+
+// A sleep abandoned before its note was deposited never slept and no wake was
+// tried: it is only requested, never a failed wake nor a closed session.
+func TestBuildUsageHandoffsSleepWithoutDepositedNoteCountsNowhereElse(t *testing.T) {
+	t.Parallel()
+
+	since := time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC)
+	until := since.Add(24 * time.Hour)
+	rows := []UsageHandoffInput{
+		{Trigger: HandoffTriggerHibernate, State: HandoffStateAbandoned, RequestedAt: since.Add(time.Hour)},
+	}
+	got := BuildUsageHandoffs(rows, since, until)
+	if s := got.Sleep; s.Hibernated != 1 || s.WakeFailed != 0 || s.Woken != 0 || s.Closed != 0 {
+		t.Fatalf("sleep = %+v, want 1 hibernated and nothing else", s)
 	}
 }
 
