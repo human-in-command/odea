@@ -12,6 +12,7 @@ import (
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
 	"odea/connector/internal/tools/turnspine"
+	"odea/shared/apiv3"
 )
 
 // StarterMode is the sub-capability of the launch the connector declares when it can prepare
@@ -206,20 +207,20 @@ func (c *Connector) withoutStarter(lines []machine.Row) []machine.Row {
 // A non-nil result is the answer to give instead of launching; path is empty when nothing
 // was found. fellBack says the requested folder had vanished and the declared repository
 // root was used instead.
-func (c *Connector) launchFolder(name string, e contract.State, p ActionParameters) (path string, fellBack bool, refusal *ActionResult, err error) {
-	if rawTruthy(p.Starter) {
+func (c *Connector) launchFolder(name string, e contract.State, p apiv3.SpawnParameters) (path string, fellBack bool, refusal *ActionResult, err error) {
+	if p.Starter {
 		path, refusal, err = c.starterLaunch(name, e, p)
 		return path, false, refusal, err
 	}
-	if rawTruthy(p.Folder) {
+	if textOf(p.Folder) != "" {
 		return c.allowedLaunchFolder(name, p)
 	}
 	path, refusal, err = c.declaredRepoPath(name, p)
 	return path, false, refusal, err
 }
 
-func (c *Connector) starterLaunch(name string, e contract.State, p ActionParameters) (string, *ActionResult, error) {
-	if rawTruthy(p.Folder) || rawTruthy(p.Repository) {
+func (c *Connector) starterLaunch(name string, e contract.State, p apiv3.SpawnParameters) (string, *ActionResult, error) {
+	if textOf(p.Folder) != "" || textOf(p.Repository) != "" {
 		return "", result("rejected", "starter folder: a launch names either the starter folder or a project, not both"), nil
 	}
 	if y, ok := e.(contract.Yes); !ok || !y.HasMode(StarterMode) {
@@ -238,8 +239,8 @@ func (c *Connector) starterLaunch(name string, e contract.State, p ActionParamet
 // allowedLaunchFolder resolves a launch that names a folder. When the folder has vanished
 // and a repository is declared for the tool, the launch falls back to the repository root
 // when the missing folder lies under it; fellBack then reports the fallback.
-func (c *Connector) allowedLaunchFolder(name string, p ActionParameters) (path string, fellBack bool, refusal *ActionResult, err error) {
-	if d, ok := rawString(p.Folder); ok {
+func (c *Connector) allowedLaunchFolder(name string, p apiv3.SpawnParameters) (path string, fellBack bool, refusal *ActionResult, err error) {
+	if d := textOf(p.Folder); d != "" {
 		if ch, ok := c.AllowedFolder(d); ok {
 			return ch, false, nil, nil
 		}
@@ -248,7 +249,7 @@ func (c *Connector) allowedLaunchFolder(name string, p ActionParameters) (path s
 		if filepath.IsAbs(d) && !machine.IsDir(d) {
 			// a worktree deleted before the successor still launches: from the
 			// declared repository root, when the missing folder was under it.
-			if rawTruthy(p.Repository) {
+			if textOf(p.Repository) != "" {
 				repoPath, res, repoErr := c.declaredRepoPath(name, p)
 				if repoErr == nil && repoPath != "" && res == nil {
 					if _, under := machine.UnderRoot(d, []string{repoPath}); under {
@@ -259,7 +260,7 @@ func (c *Connector) allowedLaunchFolder(name string, p ActionParameters) (path s
 			return "", false, result("rejected", "folder "+d+" missing on this machine (deleted?)"), nil
 		}
 	}
-	return "", false, result("rejected", "folder "+rawStr(p.Folder)+" outside allowed roots on this machine"), nil
+	return "", false, result("rejected", "folder "+textOf(p.Folder)+" outside allowed roots on this machine"), nil
 }
 
 // vanishedFolderNote is prepended to the successor's instruction when its launch fell
@@ -280,9 +281,10 @@ func launchInstruction(instruction string, fellBack bool) string {
 	return vanishedFolderNote + "\n\n" + instruction
 }
 
-func (c *Connector) declaredRepoPath(name string, p ActionParameters) (string, *ActionResult, error) {
-	path := c.repoPath(name, p.Repository)
-	if path != "" || !rawTruthy(p.Repository) || c.Rules() == nil {
+func (c *Connector) declaredRepoPath(name string, p apiv3.SpawnParameters) (string, *ActionResult, error) {
+	repo := textOf(p.Repository)
+	path := c.repoPath(name, repo)
+	if path != "" || repo == "" || c.Rules() == nil {
 		return path, nil, nil
 	}
 	if c.Reread(true) {
@@ -290,5 +292,5 @@ func (c *Connector) declaredRepoPath(name string, p ActionParameters) (string, *
 			return "", nil, err
 		}
 	}
-	return c.repoPath(name, p.Repository), nil, nil
+	return c.repoPath(name, repo), nil, nil
 }

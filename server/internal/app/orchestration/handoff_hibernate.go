@@ -300,14 +300,14 @@ func (s *Service) launchWokenSuccessor(
 		tid = handoffParams.ThreadID
 	}
 	if tid > 0 {
-		params.ThreadID = tid
+		params.ThreadID = &tid
 		originThreadID = &tid
 	}
 	targetInstID, targetAccountID, resolvedProv, ownerAccounts, err := s.handoffSpawnActionTarget(ctx, sess, prep)
 	if err != nil {
 		return domain.Action{}, domain.Handoff{}, nil, err
 	}
-	params.setAccount(actionAccountOf(targetAccountID, resolvedProv, ownerAccounts))
+	PopulateActionAccountParams(&params, targetAccountID, resolvedProv, ownerAccounts)
 	paramsJSON, _ := json.Marshal(params)
 
 	launchAction, err := s.stores.Launches.CreateAction(ctx, domain.Action{

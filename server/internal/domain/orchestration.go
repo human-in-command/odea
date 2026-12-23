@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"odea/shared/apiv3"
 )
 
 // Orchestration domain: tool accounts, installations, quota windows, actions,
@@ -22,10 +24,10 @@ const (
 
 // Canonical connector action type identifiers matching the connector capability vocabulary.
 const (
-	ActionTypeSessionSpawn      = "odea/host.session.spawn"
-	ActionTypeSessionTerminate  = "odea/session.terminate"
-	ActionTypeSessionEffortSet  = "odea/session.effort.set"
-	ActionTypeHostFSBrowse      = "odea/host.fs.browse"
+	ActionTypeSessionSpawn      = apiv3.ActionSessionSpawn
+	ActionTypeSessionTerminate  = apiv3.ActionSessionTerminate
+	ActionTypeSessionEffortSet  = apiv3.ActionSessionEffortSet
+	ActionTypeHostFSBrowse      = apiv3.ActionHostFSBrowse
 	ActionTypeSessionCompact    = "odea/session.compact"
 	ActionTypeSessionPermission = "odea/session.permission"
 )

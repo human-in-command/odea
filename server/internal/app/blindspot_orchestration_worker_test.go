@@ -304,22 +304,22 @@ func TestBuildTerminateActionParams_SpawnedAndOutsideLaunch(t *testing.T) {
 		if err != nil {
 			t.Fatalf("buildTerminateActionParams: %v", err)
 		}
-		if got["mode"] != "launch" {
-			t.Fatalf("expected mode=launch, got %v", got["mode"])
+		if got.Mode != "launch" {
+			t.Fatalf("expected mode=launch, got %v", got.Mode)
 		}
-		if got["end_reason"] != string(apiv3.SessionEndStopRequested) {
-			t.Fatalf("expected end_reason=stop_requested, got %v", got["end_reason"])
+		if got.EndReason != string(apiv3.SessionEndStopRequested) {
+			t.Fatalf("expected end_reason=stop_requested, got %v", got.EndReason)
 		}
-		if got["launch"] != int64(77) {
-			t.Fatalf("expected launch=77, got %v", got["launch"])
+		if got.Launch != 77 {
+			t.Fatalf("expected launch=77, got %v", got.Launch)
 		}
-		if got["job"] != "bg-abc123" {
-			t.Fatalf("expected job=bg-abc123, got %v", got["job"])
+		if got.Job == nil || *got.Job != "bg-abc123" {
+			t.Fatalf("expected job=bg-abc123, got %v", got.Job)
 		}
-		if got["session_key"] != "sk-from-spawn" {
-			t.Fatalf("expected fallback session_key, got %v", got["session_key"])
+		if got.SessionKey == nil || *got.SessionKey != "sk-from-spawn" {
+			t.Fatalf("expected fallback session_key, got %v", got.SessionKey)
 		}
-		if _, hasVia := got["via"]; hasVia {
+		if got.Via != "" {
 			t.Fatalf("did not expect via in launch mode: %v", got)
 		}
 	})
@@ -340,7 +340,7 @@ func TestBuildTerminateActionParams_SpawnedAndOutsideLaunch(t *testing.T) {
 		if err != nil {
 			t.Fatalf("buildTerminateActionParams: %v", err)
 		}
-		if got["mode"] != "launch" || got["job"] != "job-nested-9" || got["launch"] != int64(88) {
+		if got.Mode != "launch" || got.Job == nil || *got.Job != "job-nested-9" || got.Launch != 88 {
 			t.Fatalf("unexpected launch params for nested data.job: %v", got)
 		}
 	})
@@ -360,13 +360,13 @@ func TestBuildTerminateActionParams_SpawnedAndOutsideLaunch(t *testing.T) {
 		if err != nil {
 			t.Fatalf("buildTerminateActionParams: %v", err)
 		}
-		if got["mode"] != "outside_launch" {
-			t.Fatalf("expected mode=outside_launch, got %v", got["mode"])
+		if got.Mode != "outside_launch" {
+			t.Fatalf("expected mode=outside_launch, got %v", got.Mode)
 		}
-		if got["via"] != "key" {
-			t.Fatalf("expected via=key, got %v", got["via"])
+		if got.Via != "key" {
+			t.Fatalf("expected via=key, got %v", got.Via)
 		}
-		if got["pid"] != pid || got["cwd"] != "/home/dev/project" || got["code"] != "m12" {
+		if got.PID != pid || got.CWD != "/home/dev/project" || got.Code != "m12" {
 			t.Fatalf("missing outside_launch metadata: %v", got)
 		}
 	})
@@ -384,7 +384,7 @@ func TestBuildTerminateActionParams_SpawnedAndOutsideLaunch(t *testing.T) {
 		if err != nil {
 			t.Fatalf("buildTerminateActionParams: %v", err)
 		}
-		if got["mode"] != "outside_launch" || got["via"] != "pid" || got["pid"] != pid {
+		if got.Mode != "outside_launch" || got.Via != "pid" || got.PID != pid {
 			t.Fatalf("expected outside_launch via pid, got %v", got)
 		}
 	})

@@ -1,5 +1,7 @@
 package postgres
 
+import "odea/shared/apiv3"
+
 // The open-credit-sessions query of the worker repository, kept in its own file
 // so worker_repo_credit.go stays under the architecture gate's line cap.
 
@@ -69,7 +71,7 @@ const listOpenCreditSessionsSQL = `
 		        WHERE la.target_session_id = s.id
 		          AND la.type = $3
 		        ORDER BY la.id DESC LIMIT 1),
-		       COALESCE((SELECT la.parameters->>'brief' FROM actions la
+		       COALESCE((SELECT la.parameters->>'` + apiv3.ParamBrief + `' FROM actions la
 		        WHERE la.target_session_id = s.id
 		          AND la.type = $3
 		        ORDER BY la.id DESC LIMIT 1), ''),
@@ -80,7 +82,7 @@ const listOpenCreditSessionsSQL = `
 		           SELECT 1 FROM actions la
 		           WHERE la.target_session_id = s.id
 		             AND la.type = $3
-		             AND la.parameters->>'choice' = 'odea'
+		             AND la.parameters->>'` + apiv3.ParamChoice + `' = 'odea'
 		             AND (
 		                 (la.state IN ('requested', 'in_progress') AND la.requested_at > $2)
 		                 OR (

@@ -186,14 +186,14 @@ func (s *Service) launchRescuedSuccessor(
 	applyHandoffOptionalParams(&params, prep, handoffParams.ApprovedBy)
 	var originThreadID *int64
 	if tid := handoffParams.ThreadID; tid > 0 {
-		params.ThreadID = tid
+		params.ThreadID = &tid
 		originThreadID = &tid
 	}
 	targetInstID, targetAccountID, resolvedProv, ownerAccounts, err := s.handoffSpawnActionTarget(ctx, sess, prep)
 	if err != nil {
 		return domain.Action{}, domain.Handoff{}, nil, err
 	}
-	params.setAccount(actionAccountOf(targetAccountID, resolvedProv, ownerAccounts))
+	PopulateActionAccountParams(&params, targetAccountID, resolvedProv, ownerAccounts)
 	paramsJSON, _ := json.Marshal(params)
 
 	var launchAction domain.Action

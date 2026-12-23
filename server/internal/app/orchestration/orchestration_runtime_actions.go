@@ -125,13 +125,14 @@ func (s *Service) checkLaunchTerminationLauncher(ctx context.Context, actor doma
 
 func launchTerminationParams(act domain.Action, machineID int64, reason string) (int64, []byte) {
 	machineID, toolName := launchTerminationMachineTool(act, machineID)
-	termParams := launchTerminateParams{
+	reason = strings.TrimSpace(reason)
+	termParams := apiv3.TerminateParameters{
 		Launch:         act.ID,
 		LaunchActionID: act.ID,
-		MachineID:      machineID,
+		MachineID:      &machineID,
 		Mode:           "launch",
-		Reason:         strings.TrimSpace(reason),
-		Tool:           toolName,
+		Reason:         &reason,
+		Tool:           &toolName,
 		WithoutSession: true,
 	}
 	addLaunchTerminationResultParams(&termParams, act)
@@ -155,14 +156,18 @@ func launchTerminationMachineTool(act domain.Action, machineID int64) (int64, st
 	return machineID, strings.TrimSpace(launched.Tool)
 }
 
-func addLaunchTerminationResultParams(termParams *launchTerminateParams, act domain.Action) {
+func addLaunchTerminationResultParams(termParams *apiv3.TerminateParameters, act domain.Action) {
 	if len(act.Result) == 0 {
 		return
 	}
 	var launched launchedJob
 	_ = json.Unmarshal(act.Result, &launched)
-	termParams.Job = strings.TrimSpace(launched.Job)
-	termParams.SessionKey = strings.TrimSpace(launched.SessionKey)
+	if job := strings.TrimSpace(launched.Job); job != "" {
+		termParams.Job = &job
+	}
+	if key := strings.TrimSpace(launched.SessionKey); key != "" {
+		termParams.SessionKey = &key
+	}
 }
 
 func (s *Service) queueLaunchTerminationAction(ctx context.Context, actor domain.Actor, act domain.Action, paramsJSON []byte, now time.Time) (domain.Action, error) {
@@ -303,7 +308,7 @@ func (s *Service) SetSessionEffort(ctx context.Context, actor domain.Actor, sess
 	}
 
 	now := s.clock.Now().UTC()
-	paramsJSON, _ := json.Marshal(sessionEffortParams{
+	paramsJSON, _ := json.Marshal(apiv3.EffortParameters{
 		MachineID:  sess.MachineID,
 		Reasoning:  level,
 		SessionID:  sess.ID,

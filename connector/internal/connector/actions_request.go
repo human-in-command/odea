@@ -14,39 +14,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// ActionParameters holds the typed JSON fields decoded from an action's
-// parameters object, preserving tolerance for missing, null, or legacy-typed
-// scalar inputs.
-type ActionParameters struct {
-	Tool           json.RawMessage `json:"tool"`
-	Folder         json.RawMessage `json:"folder"`
-	Repository     json.RawMessage `json:"repository"`
-	Starter        json.RawMessage `json:"starter"`
-	Path           json.RawMessage `json:"path"`
-	Reread         json.RawMessage `json:"reread"`
-	Provider       json.RawMessage `json:"provider"`
-	AccountKey     json.RawMessage `json:"account_key"`
-	AccountType    json.RawMessage `json:"account_type"`
-	Model          json.RawMessage `json:"model"`
-	Mode           json.RawMessage `json:"mode"`
-	Name           json.RawMessage `json:"name"`
-	Instruction    json.RawMessage `json:"instruction"`
-	Role           json.RawMessage `json:"role"`
-	Reasoning      json.RawMessage `json:"reasoning"`
-	Isolation      json.RawMessage `json:"isolation"`
-	ThreadID       json.RawMessage `json:"thread_id"`
-	BriefMessageID json.RawMessage `json:"brief_message_id"`
-	SessionKey     json.RawMessage `json:"session_key"`
-	SessionID      json.RawMessage `json:"session_id"`
-	Job            json.RawMessage `json:"job"`
-	WithoutSession json.RawMessage `json:"without_session"`
-	Via            json.RawMessage `json:"via"`
-	PID            json.RawMessage `json:"pid"`
-	Cwd            json.RawMessage `json:"cwd"`
-	Code           json.RawMessage `json:"code"`
-	EndReason      json.RawMessage `json:"end_reason"`
-}
-
 // reLevel: a reasoning level ("max", "high", "xhigh"…).
 var reLevel = regexp.MustCompile(`^[A-Za-z0-9_-]{1,40}$`)
 
@@ -54,12 +21,8 @@ var reLevel = regexp.MustCompile(`^[A-Za-z0-9_-]{1,40}$`)
 // `reasoning`, set by Odea for a successor: that of the old one); "" —
 // absent, null or malformed —: the tool's default. The tool validates it
 // against what the model serves.
-func requestedReasoning(p ActionParameters) string {
-	v, ok := rawString(p.Reasoning)
-	if !ok {
-		return ""
-	}
-	v = strings.TrimSpace(v)
+func requestedReasoning(reasoning string) string {
+	v := strings.TrimSpace(reasoning)
 	if !reLevel.MatchString(v) || strings.HasPrefix(v, "-") {
 		return ""
 	}
@@ -69,8 +32,8 @@ func requestedReasoning(p ActionParameters) string {
 // requestedIsolation: the isolation requested at spawn (parameter
 // `isolation`, set by Odea) — "worktree" or "" (none: the default, absent,
 // null or malformed).
-func requestedIsolation(p ActionParameters) string {
-	if v, ok := rawString(p.Isolation); ok && strings.TrimSpace(v) == "worktree" {
+func requestedIsolation(isolation string) string {
+	if strings.TrimSpace(isolation) == "worktree" {
 		return "worktree"
 	}
 	return ""
@@ -78,9 +41,9 @@ func requestedIsolation(p ActionParameters) string {
 
 // positiveInt: a number (thread, message) of the parameters; 0: absent,
 // null or unreadable.
-func positiveInt(v json.RawMessage) int64 {
-	if n, ok := rawInt64(v); ok && n > 0 {
-		return n
+func positiveInt(n *int64) int64 {
+	if n != nil && *n > 0 {
+		return *n
 	}
 	return 0
 }
@@ -88,11 +51,11 @@ func positiveInt(v json.RawMessage) int64 {
 // ignoredMode: the `mode` parameter of a spawn coming from a server from
 // before modes were removed, for the log ("": absent, null or empty). It
 // never goes to the tool.
-func ignoredMode(p ActionParameters) string {
-	if rawIsNull(p.Mode) {
+func ignoredMode(mode json.RawMessage) string {
+	if rawIsNull(mode) {
 		return ""
 	}
-	if m, ok := rawString(p.Mode); ok {
+	if m, ok := rawString(mode); ok {
 		if m = strings.TrimSpace(m); m != "" {
 			return fmt.Sprintf("%q", contract.Truncate(m, 40))
 		}
@@ -189,7 +152,7 @@ func decodeTypedConnectorActions(raw []byte) (cfgVersion configVersion, hasCfgVe
 			idNum:  act.ID,
 			hasID:  act.ID > 0,
 			typ:    act.Type,
-			params: decodeActionParameters(act.Parameters),
+			params: act.Parameters,
 		}
 	}
 	return cfgVersion, hasCfgVersion, servedVersion, actions, true
@@ -233,7 +196,7 @@ func decodeConnectorActionsResponse(raw []byte, rep any) (cfgVersion configVersi
 			idNum:  idNum,
 			hasID:  hasID,
 			typ:    rawStr(a.Type),
-			params: decodeActionParameters(a.Parameters),
+			params: a.Parameters,
 		})
 	}
 	return cfgVersion, hasCfgVersion, servedVersion, actions
@@ -336,4 +299,12 @@ func (c *Connector) reportAction(id string, res *ActionResult) {
 		time.Sleep(pause)
 		pause = min(pause*2, 60*time.Second)
 	}
+}
+
+// textOf: an optional parameter, "" when absent.
+func textOf(v *string) string {
+	if v == nil {
+		return ""
+	}
+	return *v
 }

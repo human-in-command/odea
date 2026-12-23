@@ -153,10 +153,7 @@ func TestEndFromParametersTolerance(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			var params ActionParameters
-			if err := json.Unmarshal([]byte(tc.raw), &params); err != nil {
-				t.Fatal(err)
-			}
+			params, _ := apiv3.DecodeActionParameters[apiv3.TerminateParameters]([]byte(tc.raw))
 			got := EndFromParameters(params)
 			if got != tc.want {
 				t.Fatalf("EndFromParameters() = %+v, want %+v", got, tc.want)

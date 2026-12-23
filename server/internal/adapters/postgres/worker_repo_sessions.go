@@ -10,6 +10,7 @@ import (
 
 	"odea/server/internal/domain"
 	workerports "odea/server/internal/ports/worker"
+	"odea/shared/apiv3"
 )
 
 var (
@@ -190,7 +191,7 @@ func (r *WorkerRepo) ListSilentLaunches(ctx context.Context, olderThan, newerTha
 		        AND s.session_key = a.result->>'session_key'
 		        AND (
 		            (i.machine_id IS NOT NULL AND ag.machine_id = i.machine_id)
-		            OR (a.parameters ? 'machine_id' AND ag.machine_id = (a.parameters->>'machine_id')::bigint)
+		            OR (a.parameters ? '`+apiv3.ParamMachineID+`' AND ag.machine_id = (a.parameters->>'`+apiv3.ParamMachineID+`')::bigint)
 		        )
 		  )
 		ORDER BY a.id ASC
@@ -231,7 +232,7 @@ func (r *WorkerRepo) MarkSilentLaunchReported(ctx context.Context, actionID int6
 		        AND s.session_key = a.result->>'session_key'
 		        AND (
 		            (i.machine_id IS NOT NULL AND ag.machine_id = i.machine_id)
-		            OR (a.parameters ? 'machine_id' AND ag.machine_id = (a.parameters->>'machine_id')::bigint)
+		            OR (a.parameters ? '`+apiv3.ParamMachineID+`' AND ag.machine_id = (a.parameters->>'`+apiv3.ParamMachineID+`')::bigint)
 		        )
 		  )
 	`, patch, actionID)

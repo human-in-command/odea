@@ -75,10 +75,10 @@ const (
 	ConfigS              = 300 * time.Second
 	DefaultURL           = ""
 
-	CapLaunch    = "odea/host.session.spawn"
-	CapTerminate = "odea/session.terminate"
-	CapEffort    = "odea/session.effort.set"
-	CapBrowse    = "odea/host.fs.browse"
+	CapLaunch    = apiv3.ActionSessionSpawn
+	CapTerminate = apiv3.ActionSessionTerminate
+	CapEffort    = apiv3.ActionSessionEffortSet
+	CapBrowse    = apiv3.ActionHostFSBrowse
 	CapContext   = "odea/session.context.read"
 	CapModel     = "odea/session.model.read"
 	CapTurn      = "odea/session.busy.read"

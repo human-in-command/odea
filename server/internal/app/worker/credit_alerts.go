@@ -12,6 +12,7 @@ import (
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	workerports "odea/server/internal/ports/worker"
+	"odea/shared/apiv3"
 )
 
 type creditAlertKey struct {
@@ -398,7 +399,7 @@ func (s *Service) wakeCreditResetMachines(ctx context.Context, ownerID int64, in
 
 // buildCreditSwitchParams builds the spawn action parameters and rescue note
 // for a credit switch to the target installation/model.
-func (s *Service) buildCreditSwitchParams(ctx context.Context, c creditBlockedSession, targetInst *domain.Installation, target domain.AvailableModel, now time.Time) (map[string]any, string) {
+func (s *Service) buildCreditSwitchParams(ctx context.Context, c creditBlockedSession, targetInst *domain.Installation, target domain.AvailableModel, now time.Time) (apiv3.SpawnParameters, string) {
 	successorName := strings.TrimSpace(c.sess.Role)
 	if successorName == "" {
 		successorName = strings.TrimSpace(c.sess.AgentName)
@@ -415,33 +416,30 @@ func (s *Service) buildCreditSwitchParams(ctx context.Context, c creditBlockedSe
 		acceptedReasoning = target.Effort
 	}
 	note := s.buildRescueHandoffInstruction(ctx, c.sess, c.cause, targetInst.Tool, target.ID, acceptedReasoning, now)
-	paramsMap := map[string]any{
-		"machine_id":                    c.sess.MachineID,
-		"predecessor_id":                c.sess.SessionID,
-		"predecessor_session_id":        c.sess.SessionID,
-		"tool":                          targetInst.Tool,
-		"model":                         target.ID,
-		"instruction":                   note,
-		"role":                          c.sess.Role,
-		"name":                          successorName,
-		"from_provider":                 c.provider,
-		"unavailable_cause":             string(c.cause),
-		"rescue":                        true,
-		domain.HandoffParamCreditSwitch: true,
+	cause := string(c.cause)
+	params := apiv3.SpawnParameters{
+		MachineID:            &c.sess.MachineID,
+		PredecessorID:        &c.sess.SessionID,
+		PredecessorSessionID: &c.sess.SessionID,
+		Tool:                 targetInst.Tool,
+		Model:                &target.ID,
+		Instruction:          &note,
+		Role:                 &c.sess.Role,
+		Name:                 &successorName,
+		FromProvider:         &c.provider,
+		UnavailableCause:     &cause,
+		Rescue:               true,
+		CreditSwitch:         true,
+		Reasoning:            acceptedReasoning,
+		ThreadID:             c.sess.LaunchOriginThreadID,
 	}
-	if strings.TrimSpace(c.sess.CWD) != "" {
-		paramsMap["folder"] = strings.TrimSpace(c.sess.CWD)
+	if folder := strings.TrimSpace(c.sess.CWD); folder != "" {
+		params.Folder = &folder
 	} else if repoName := domain.SessionRepoName("", c.sess.Repo); repoName != "" {
-		paramsMap["repository"] = repoName
-	}
-	if acceptedReasoning != "" {
-		paramsMap["reasoning"] = acceptedReasoning
+		params.Repository = &repoName
 	}
 	if level := creditSwitchLevel(c); level != "" {
-		paramsMap["level"] = level
+		params.Level = &level
 	}
-	if c.sess.LaunchOriginThreadID != nil {
-		paramsMap["thread_id"] = *c.sess.LaunchOriginThreadID
-	}
-	return paramsMap, note
+	return params, note
 }

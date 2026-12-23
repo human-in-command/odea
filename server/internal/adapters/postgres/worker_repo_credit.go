@@ -11,6 +11,7 @@ import (
 
 	"odea/server/internal/domain"
 	workerports "odea/server/internal/ports/worker"
+	"odea/shared/apiv3"
 )
 
 var (
@@ -167,7 +168,7 @@ func (r *WorkerRepo) ListRecentProviderLaunchOutcomes(
 		SELECT COALESCE(NULLIF(lower(ta.provider), ''), ''),
 		       COALESCE(a.target_tool_account_id, 0),
 		       COALESCE(i.tool, ''),
-		       COALESCE(a.parameters->>'tool', ''),
+		       COALESCE(a.parameters->>'`+apiv3.ParamTool+`', ''),
 		       a.state,
 		       a.result,
 		       COALESCE(a.finished_at, a.requested_at)
@@ -178,7 +179,7 @@ func (r *WorkerRepo) ListRecentProviderLaunchOutcomes(
 		WHERE a.type = $3
 		  AND a.state IN ('done', 'failed')
 		  AND COALESCE(a.finished_at, a.requested_at) >= $2
-		  AND COALESCE(a.parameters->>'credit_switch', '') <> 'true'
+		  AND COALESCE(a.parameters->>'`+apiv3.ParamCreditSwitch+`', '') <> 'true'
 		  AND (
 		      (m.owner_user_id = $1 AND m.retired_at IS NULL)
 		      OR ta.owner_user_id = $1

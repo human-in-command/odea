@@ -10,6 +10,7 @@ import (
 
 	"odea/server/internal/domain"
 	workerports "odea/server/internal/ports/worker"
+	"odea/shared/apiv3"
 )
 
 var (
@@ -427,11 +428,11 @@ const pendingHandoffEndsSQL = `
 		                     length(btrim(COALESCE(s.session_key, ''))) > 0
 		                     AND (
 		                         btrim(COALESCE(la.result->>'session_key', '')) = btrim(s.session_key)
-		                         OR btrim(COALESCE(la.parameters->>'session_key', '')) = btrim(s.session_key)
+		                         OR btrim(COALESCE(la.parameters->>'` + apiv3.ParamSessionKey + `', '')) = btrim(s.session_key)
 		                     )
 		                     AND (
 		                         li.machine_id = a.machine_id
-		                         OR (la.parameters ? 'machine_id' AND (la.parameters->>'machine_id') ~ '^[0-9]+$' AND (la.parameters->>'machine_id')::bigint = a.machine_id)
+		                         OR (la.parameters ? '` + apiv3.ParamMachineID + `' AND (la.parameters->>'` + apiv3.ParamMachineID + `') ~ '^[0-9]+$' AND (la.parameters->>'` + apiv3.ParamMachineID + `')::bigint = a.machine_id)
 		                     )
 		                 )
 		                 OR (
@@ -455,11 +456,11 @@ const pendingHandoffEndsSQL = `
 		                  length(btrim(COALESCE(s.session_key, ''))) > 0
 		                  AND (
 		                      btrim(COALESCE(la.result->>'session_key', '')) = btrim(s.session_key)
-		                      OR btrim(COALESCE(la.parameters->>'session_key', '')) = btrim(s.session_key)
+		                      OR btrim(COALESCE(la.parameters->>'` + apiv3.ParamSessionKey + `', '')) = btrim(s.session_key)
 		                  )
 		                  AND (
 		                      li.machine_id = a.machine_id
-		                      OR (la.parameters ? 'machine_id' AND (la.parameters->>'machine_id') ~ '^[0-9]+$' AND (la.parameters->>'machine_id')::bigint = a.machine_id)
+		                      OR (la.parameters ? '` + apiv3.ParamMachineID + `' AND (la.parameters->>'` + apiv3.ParamMachineID + `') ~ '^[0-9]+$' AND (la.parameters->>'` + apiv3.ParamMachineID + `')::bigint = a.machine_id)
 		                  )
 		              )
 		              OR (
@@ -471,7 +472,7 @@ const pendingHandoffEndsSQL = `
 		            WHEN btrim(COALESCE(la.result->>'session_id', '')) = s.id::text THEN 0
 		            WHEN length(btrim(COALESCE(s.session_key, ''))) > 0 AND (
 		                btrim(COALESCE(la.result->>'session_key', '')) = btrim(s.session_key)
-		                OR btrim(COALESCE(la.parameters->>'session_key', '')) = btrim(s.session_key)
+		                OR btrim(COALESCE(la.parameters->>'` + apiv3.ParamSessionKey + `', '')) = btrim(s.session_key)
 		            ) THEN 1
 		            ELSE 2
 		        END, la.id DESC
