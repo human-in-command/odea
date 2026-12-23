@@ -27,7 +27,7 @@ import { hideTip, placeTip } from './network-tips.js';
 import { installForces } from './network-force-fields.js';
 import { noWebglMessage } from './network-bundle.js';
 import { releaseArrival, verifyNew } from './network-arrival.js';
-import { rendered, renderedName } from './network-renders.js';
+import { renderedName } from './network-renders.js';
 import { startSceneLoop } from './network-loop.js';
 import { updateCaption } from './network-caption.js';
 import { nextTap, pressTap, releaseIsTap } from './network-tap-pure.js';

@@ -1,8 +1,7 @@
 /*
  * Odea v2 — the user's interface, network-links.js:
  * the lines of the Network view: material, color, temperature, width of a session–thread
- * line, and what doubles it (a halo or a second arc). Owner of the glow objects of the links
- * (`graph.glows`, link materials).
+ * line. Owner of the link materials.
  *
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
@@ -16,7 +15,6 @@ import { hasActiveSharing } from '../threads/share-pure.js';
 import { humanThread } from './network-forces.js';
 import { colorTemp } from './network-render-kit.js';
 import { sessionWorks } from './network-session-state.js';
-import { volume } from './network-sizes.js';
 
 const da = /** @type {{ piste: string, trait: number, aura?: { k?: number, op?: number, jumeau?: number, coeur?: string } }} */ (DA);
 
@@ -34,7 +32,7 @@ function restedColor(l, state) {
 export function updateGlows() {}
 
 /**
- * The session -> thread link: grey blue, width by the volume of the pair, dimmed if the
+ * The session -> thread link: colored by the liveliness of its thread, dimmed if the
  * thread is off, dashed for a member without message (no more mute). A thin link (width 0)
  * renders as a `Line`: the only rendering carrying dashes. Materials are cached by (opacity,
  * state, hover): the library reassigns them at each update (`rhabiller`).
@@ -58,8 +56,8 @@ export function linkMaterial(l) {
   }
   if (l.__fondu !== undefined) op *= l.__fondu;   // a new line fades in
   if (l.__shown !== undefined) op *= l.__shown;   // the quick filter
-  // the color and opacity of the line, for its halo or second arc; in dark, the soul of the
-  // line may whiten (Forge style J)
+  // the color and opacity of the line, read by the lines on the ground (`drawCityThreads`);
+  // in dark, the material itself may whiten (Forge style J)
   l.__mat = { col, op };
   if (!l.membre && linkWidth(l) > 0 && paletteScene().additif
       && da.aura && da.aura.coeur && !graph.hlNode && !l.__absent) {
