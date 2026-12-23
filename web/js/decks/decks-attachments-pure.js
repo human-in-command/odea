@@ -335,7 +335,7 @@ export function isFilesLine(m) {
 
 /**
  * A handoff lifecycle line the server still advances in place (one line per handoff, stage
- * after stage): as long as it carries a transitional stage, the open thread rereads it. A
+ * after stage): while it carries a transitional stage, the open thread may reread it. A
  * completed takeover omits "stage", which stops the rereads.
  * @param {ThreadMessage | null | undefined} m a thread message
  * @returns {boolean}
@@ -347,21 +347,48 @@ export function isHandoffStageLine(m) {
   return stage === 'note_deposited' || stage === 'launch_requested';
 }
 
+/** How long a screen rereads a handoff line that stays at one stage. */
+const HANDOFF_REREAD_MS = 30 * 60 * 1000;
+
+/**
+ * Whether a handoff line still deserves a reread: for a bounded time since this screen first
+ * saw it at its current stage, so that an abandoned handoff is not reread for ever. A
+ * sleeping session is woken whenever a message comes: its line is always reread.
+ * @param {ThreadMessage} m a handoff line in a transitional stage
+ * @param {number} now
+ * @param {Map<number, { stage: string, since: number }>} seenStages updated here
+ * @returns {boolean}
+ */
+function awaitsHandoffStage(m, now, seenStages) {
+  const handoff = m.event_data?.handoff;
+  if (handoff?.hibernated) return true;
+  const stage = handoff?.stage || '';
+  let seen = seenStages.get(m.id);
+  if (!seen || seen.stage !== stage) {
+    seen = { stage, since: now };
+    seenStages.set(m.id, seen);
+  }
+  return now - seen.since <= HANDOFF_REREAD_MS;
+}
+
 /**
  * The grouped lines an addition can still rewrite in place (the server extends them for
  * `windowSeconds` seconds after their last addition, `pieces.regroupement_s`): the open thread
- * rereads them. A one-minute margin covers clock drift. Returns their ids.
+ * rereads them. A one-minute margin covers clock drift. Handoff lines in a transitional stage
+ * are reread too (awaitsHandoffStage). Returns their ids.
  * @param {ThreadMessage[] | null | undefined} messageList
  * @param {number} now
  * @param {number} [windowSeconds]
+ * @param {Map<number, { stage: string, since: number }>} [seenStages] kept by the screen from
+ *   one call to the next
  * @returns {number[]}
  */
-export function linesToReread(messageList, now, windowSeconds = 300) {
+export function linesToReread(messageList, now, windowSeconds = 300, seenStages = new Map()) {
   /** @type {number[]} */
   const out = [];
   for (const m of messageList || []) {
     if (isHandoffStageLine(m)) {
-      out.push(m.id);
+      if (awaitsHandoffStage(m, now, seenStages)) out.push(m.id);
       continue;
     }
     if (!isFilesLine(m)) continue;

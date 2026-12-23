@@ -16,7 +16,7 @@ import { commentedByHuman, withPanels } from './decks-blocks-pure.js';
 
 /**
  * The event of a thread message that a deck line carries (`document`, `deck`, `files`, …).
- * @typedef {{ deck?: unknown, files?: unknown, action?: string, archive_action?: unknown, pin_action?: unknown, document_id?: number | null, title?: string, last_at?: string, handoff?: { stage?: string } | null }} DeckEventData
+ * @typedef {{ deck?: unknown, files?: unknown, action?: string, archive_action?: unknown, pin_action?: unknown, document_id?: number | null, title?: string, last_at?: string, handoff?: { stage?: string, hibernated?: boolean } | null }} DeckEventData
  */
 
 /**
