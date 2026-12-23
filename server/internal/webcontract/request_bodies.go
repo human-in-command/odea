@@ -236,9 +236,9 @@ func (w *bodyWalker) knownUse(s *bodyScope, e ast.Expr, parent ast.Node, body bo
 	case *ast.IndexExpr, *ast.SliceExpr, *ast.RangeStmt, *ast.ExprStmt:
 		return body
 	case *ast.AssignStmt:
-		return w.keptInVariables(s, p.Lhs, e)
+		return w.keptInVariables(s, p.Lhs, e) && (body || slices.Contains(p.Lhs, e) || keepType(s, p.Lhs, p.Rhs, e))
 	case *ast.ValueSpec:
-		return true
+		return body || p.Type == nil || isRequest(s.pkg.Info.Types[p.Type].Type)
 	case *ast.CallExpr:
 		return w.knownCall(s, p, body)
 	}
@@ -255,6 +255,23 @@ func (w *bodyWalker) keptInVariables(s *bodyScope, left []ast.Expr, e ast.Expr) 
 		_, plain := l.(*ast.Ident)
 		return !plain && !w.isBody(s, l)
 	})
+}
+
+// keepType reports that the variable receiving the request e is one of requests.
+func keepType(s *bodyScope, left, right []ast.Expr, e ast.Expr) bool {
+	i := slices.Index(right, e)
+	if i < 0 || len(left) != len(right) {
+		return false
+	}
+	id, ok := left[i].(*ast.Ident)
+	if !ok {
+		return false
+	}
+	obj := s.pkg.Info.Defs[id]
+	if obj == nil {
+		obj = s.pkg.Info.Uses[id]
+	}
+	return id.Name == "_" || obj != nil && isRequest(obj.Type())
 }
 
 // knownCall reports a call that may receive the body or the request.
@@ -316,9 +333,14 @@ func (f *routeFinder) targets(callee types.Object) []callTarget {
 	}
 	var out []callTarget
 	for _, bound := range f.fieldFuncs[callee] {
-		if bound != callee {
-			out = append(out, f.targets(bound)...)
+		if bound == callee {
+			continue
 		}
+		reached := f.targets(bound)
+		if len(reached) == 0 {
+			return nil
+		}
+		out = append(out, reached...)
 	}
 	return out
 }
@@ -332,8 +354,10 @@ func (f *routeFinder) bindField(p *Package, field, value ast.Expr) {
 	if _, isFunc := obj.Type().Underlying().(*types.Signature); !isFunc {
 		return
 	}
-	if bound := f.object(p, value); bound != nil {
-		f.fieldFuncs[obj] = append(f.fieldFuncs[obj], bound)
+	// A nil object stands for a value the walker cannot open: a literal, the
+	// result of a call. It makes every call through the field fail.
+	if tv := p.Info.Types[value]; !tv.IsNil() {
+		f.fieldFuncs[obj] = append(f.fieldFuncs[obj], f.object(p, value))
 	}
 }
 

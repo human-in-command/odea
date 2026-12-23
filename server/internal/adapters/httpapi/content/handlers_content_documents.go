@@ -17,13 +17,7 @@ func (h *Handler) handleDepositDocument(w http.ResponseWriter, r *http.Request) 
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Title    string `json:"title"`
-		Content  string `json:"content"`
-		Audience string `json:"audience"`
-		Display  string `json:"display"`
-		Pinned   bool   `json:"pinned"`
-	}
+	var body depositBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -142,11 +136,7 @@ func (h *Handler) handleReplaceDocumentVersion(w http.ResponseWriter, r *http.Re
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Title   *string `json:"title"`
-		Content string  `json:"content"`
-		Pinned  *bool   `json:"pinned"`
-	}
+	var body versionBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return

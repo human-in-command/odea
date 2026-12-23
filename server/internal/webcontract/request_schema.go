@@ -25,9 +25,13 @@ type requestBuilder struct {
 	gaps     []string
 
 	// The route being described.
-	route  string
-	ui     bool
+	route   string
+	pattern string
+	ui      bool
+	// inline: the body is written in place, not as a component. bare: its
+	// properties carry no title and spell null as "nullable: true".
 	inline bool
+	bare   bool
 	errs   []string
 }
 
@@ -72,12 +76,15 @@ func isMarker(v *types.Var) bool {
 // is required and the schema of its JSON form.
 func (b *requestBuilder) body(route, path string, t types.Type) (required bool, schema *yaml.Node) {
 	b.route, b.ui = route, strings.HasPrefix(path, "/api/v3/ui/")
+	pattern, _, _ := strings.Cut(route, " (")
+	b.pattern = pattern
 	st, ok := t.Underlying().(*types.Struct)
 	if !ok {
 		return false, b.fail("decodes into %s, which is not a struct", t)
 	}
 	marker := b.marker(st)
 	b.inline = marker.has("inline")
+	b.bare = b.inline
 	named, isNamed := types.Unalias(t).(*types.Named)
 	switch {
 	case b.inline:
@@ -105,15 +112,15 @@ func (b *requestBuilder) component(n *types.Named, st *types.Struct) *yaml.Node 
 		return refNode(name) // being built: the type holds itself
 	}
 	b.schemas[name] = nil
+	outer := b.bare
+	b.bare = marker.has("plain")
 	node := b.object(st, marker)
+	b.bare = outer
 	title := marker.values["title"]
 	if title == "" {
 		title = name
 	}
 	appendPair(node, "title", strNode(title))
-	if desc := b.comments.typeDoc(n.Obj()); desc != "" {
-		prependDescription(node, desc)
-	}
 	if known && marshalNodeKey(before) != marshalNodeKey(node) {
 		b.fail("two different request schemas are named %s: rename one with name=", name)
 	}
@@ -133,7 +140,7 @@ func (b *requestBuilder) object(st *types.Struct, marker requestTag) *yaml.Node 
 	if len(required) > 0 {
 		appendPair(node, "required", sequenceNode(required...))
 	}
-	if len(props) == 0 {
+	if len(props) == 0 && b.inline {
 		node.Content = node.Content[2:]
 	}
 	return node
@@ -155,6 +162,8 @@ func (b *requestBuilder) properties(st *types.Struct, props, required *[]*yaml.N
 		tag := b.tag(st.Tag(i))
 		name := jsonName
 		switch {
+		case v.Name() == "_" && len(tag.values) == 0:
+			continue // described on the other surface only
 		case v.Name() == "_":
 			// Documented and never read: the blank field only describes it.
 			if name = tag.values["name"]; !tag.has("unread") || name == "" {
@@ -180,7 +189,7 @@ func (b *requestBuilder) properties(st *types.Struct, props, required *[]*yaml.N
 
 // gap records a field on which the document and the server differ.
 func (b *requestBuilder) gap(field, mark string) {
-	b.gaps = append(b.gaps, b.route+" | "+field+" | "+mark)
+	b.gaps = append(b.gaps, b.pattern+" | "+field+" | "+mark)
 }
 
 func (b *requestBuilder) property(v *types.Var, name string, tag requestTag) *yaml.Node {
@@ -194,12 +203,12 @@ func (b *requestBuilder) property(v *types.Var, name string, tag requestTag) *ya
 	_, isRef := mapLookup(value, "$ref")
 	node := value
 	switch {
-	case nullable && b.inline:
+	case nullable && b.bare:
 		appendPair(node, "nullable", boolNode(true))
 	case nullable:
 		node = mappingNode("anyOf", sequenceNode(value, nullTypeNode()))
 	}
-	if title := tag.values["title"]; title != "-" && !b.inline && (nullable || !isRef) {
+	if title := tag.values["title"]; title != "-" && !b.bare && (nullable || !isRef) {
 		if title == "" {
 			title = fieldTitle(name)
 		}

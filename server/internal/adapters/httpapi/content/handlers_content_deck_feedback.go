@@ -14,11 +14,7 @@ import (
 // decodeDeckFeedbackRequest reads the feedback body: the action ("send" or
 // "validate", their French spellings accepted) and the remark the round starts at.
 func decodeDeckFeedbackRequest(w http.ResponseWriter, r *http.Request) (string, *int64, error) {
-	var body struct {
-		Action           string `json:"action"`
-		SinceRemarkID    *int64 `json:"since_remark_id"`
-		LegacySinceRemID *int64 `json:"depuis_remarque_id"`
-	}
+	var body feedbackBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		return "", nil, err
 	}

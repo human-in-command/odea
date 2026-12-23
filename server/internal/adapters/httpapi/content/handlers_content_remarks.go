@@ -3,7 +3,6 @@ package content
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"net/http"
 	"strconv"
 	"strings"
@@ -108,10 +107,7 @@ func (h *Handler) handleAddDeckRemark(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Body string `json:"body"`
-		Text string `json:"text"`
-	}
+	var body deckRemarkBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -205,13 +201,7 @@ func (h *Handler) handleAddBlockRemark(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		Body          string          `json:"body"`
-		Anchor        json.RawMessage `json:"anchor"`
-		AnchorVersion *int            `json:"anchor_version"`
-		ReplyTo       *int64          `json:"reply_to"`
-		ReplyRef      *int64          `json:"reply_ref"`
-	}
+	var body blockRemarkBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return

@@ -277,6 +277,7 @@ type holder struct{ body io.Reader }
 type deps struct{ check, other func(*http.Request) }
 var wired = deps{check: header}
 var unbound deps
+var mixed = deps{check: header}
 func header(r *http.Request) { _ = r.PathValue("x") }
 func (*own) UnmarshalJSON([]byte) error { return nil }
 func (rt *Router) routes() { rt.mux.HandleFunc("POST /api/v3/things", rt.create) }
@@ -312,6 +313,10 @@ paths:
 		{"read as text", "raw, _ := io.ReadAll(r.Body)\n_ = string(raw)\n}\n", documented, "a text", nil},
 		{"request to a func variable", "later(r)\n}\n", documented, "cannot follow", nil},
 		{"request to an unbound field", "unbound.other(r)\n}\n", documented, "cannot follow", nil},
+		{"request to a field also holding a literal", "mixed.other = header\nmixed.other = func(*http.Request) {}\nmixed.other(r)\n}\n", documented, "cannot follow", nil},
+		{"request to a field also holding a variable", "unbound.other = header\nunbound.other = later\nunbound.other(r)\n}\n", documented, "cannot follow", nil},
+		{"request declared as any", "var x any = r\n_ = x\n}\n", documented, "cannot follow", nil},
+		{"request assigned to another type", "var x any\nx = r\n_ = x\n}\n", documented, "cannot follow", nil},
 		{"request to an interface", "injected.read(r)\n}\n", documented, "cannot follow", nil},
 		{"nothing decoded", "}\n", documented, "does not decode", nil},
 		{"undocumented", decode("struct{ A string }"), bare, "does not describe", nil},

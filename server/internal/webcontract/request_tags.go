@@ -21,7 +21,7 @@ var requestTagWords = map[string]bool{
 	"max": true, "min": true, "exclmin": true, "itemmax": true, "itemmin": true, "items": true, "type": true,
 	"enum": true, "default": true, "const": true, "format": true, "pattern": true, "title": true, "name": true,
 	// About a body or a nested object; name and title apply too.
-	"inline": false, "open": false, "optional": false, "nullable": false,
+	"inline": false, "plain": false, "open": false, "optional": false, "nullable": false,
 }
 
 func parseRequestTag(raw string, ui bool) (requestTag, error) {

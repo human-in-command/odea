@@ -89,17 +89,3 @@ type claimSecretResponse struct {
 	Note   *string `json:"note"`
 	Secret string  `json:"secret"`
 }
-
-// entrustSecretBody is the request that entrusts a secret. The secret itself is stored
-// encrypted; its note and label are texts.
-type entrustSecretBody struct {
-	Secret              httpx.SealedText `json:"secret"`
-	Value               httpx.SealedText `json:"value"`
-	Note                string           `json:"note"`
-	Label               string           `json:"label"`
-	ForHuman            bool             `json:"for_human"`
-	RecipientSessionIDs []int64          `json:"recipient_session_ids"`
-	TTLSeconds          int              `json:"ttl_seconds"`
-	TTLS                int              `json:"ttl_s"`
-	TTLMinutes          int              `json:"ttl_minutes"`
-}
