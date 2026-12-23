@@ -8,7 +8,7 @@
 import { h } from '../core/core.js';
 import { blockCommentButtonState, remarksLabel, statusClass, verdictButtonTitle } from './decks-pure.js';
 import { recommendedKey } from './decks-answer-pure.js';
-import { followVerdicts, recommendedCounts, rowText } from './decks-table-pure.js';
+import { diagramRanks, followVerdicts, recommendedCounts, rowText } from './decks-table-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { ic } from './decks-screen-shared.js';
 
@@ -22,10 +22,10 @@ import { ic } from './decks-screen-shared.js';
  * }} TableContext
  */
 
-/** @param {TableContext} ctx @param {DeckBlock} b @param {TableGroup} group */
-function rowOf(ctx, b, group) {
+/** @param {TableContext} ctx @param {DeckBlock} b @param {TableGroup} group @param {Map<number, number>} ranks */
+function rowOf(ctx, b, group, ranks) {
   const { state, brs, choose, decide, openBlockModal, readOnlyReasonFor, propositionsMark } = ctx;
-  const { title, line } = rowText(b);
+  const { title, line } = rowText(b, ranks.get(b.id));
   const roReason = readOnlyReasonFor(b);
   const advised = recommendedKey(b);
   const open = h('button', { class: 'trv-trow-t', type: 'button', title: tp('te.read_full'), dataset: { f: `t${b.id}` } },
@@ -72,6 +72,7 @@ function rowOf(ctx, b, group) {
  */
 function tableOf(ctx, rows, all, group) {
   const { state, readOnlyReasonFor, decideMany } = ctx;
+  const ranks = diagramRanks(state.blocks);
   const counts = recommendedCounts(all, group.choices);
   let head = null;
   if (counts.length) {
@@ -89,7 +90,7 @@ function tableOf(ctx, rows, all, group) {
         h('th', { scope: 'col', text: tp('te.table_panel') }),
         group.choices.map((c) => h('th', { class: 'trv-tcell', scope: 'col', text: c.label })),
         h('td', {}))),
-      h('tbody', {}, rows.map((b) => rowOf(ctx, b, group)))));
+      h('tbody', {}, rows.map((b) => rowOf(ctx, b, group, ranks)))));
 }
 
 /**
