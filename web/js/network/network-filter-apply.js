@@ -18,6 +18,7 @@ import { hideTip } from './network-tips.js';
 import { highlight } from './network-pointer.js';
 import { linkMaterial } from './network-links.js';
 import { linkShown, passes, sieve, veil } from './network-sieve.js';
+import { rendered } from './network-renders.js';
 import { repoG5 } from './network-g5-facts.js';
 import { updateIslands } from './network-islands.js';
 
@@ -31,7 +32,11 @@ export function applySieve(t) {
   const scheduled = scheduledThreads(graph.sceneThreads), seated = seatedCodes(scheduled);
   const kinds = new Map();
   for (const n of graph.nodes.values()) if (n.sess) kinds.set(n, filterKinds(n.sess, seated));
-  graph.filterBar.update(filterCounts([...kinds.values()]), replaying);
+  const counts = filterCounts([...kinds.values()]);
+  // in a replay the city counts those at work then, and shows no session before its birth
+  const then = replaying && !!rendered().city;
+  if (then) counts.working = [...kinds.keys()].filter((/** @type {any} */ n) => n.sess.__then?.works).length;
+  graph.filterBar.update(counts, replaying);
   if (chosen !== sieve.chosen || !active) {
     sieve.chosen = chosen;
     for (const m of [sieve.memory, sieve.seated, sieve.armed]) m.clear();
@@ -53,6 +58,10 @@ export function applySieve(t) {
     for (const l of graph.links.values()) links.push({ from: l.source.id, to: l.target.id, session: !!l.source.sess });
     for (const n of graph.nodes.values()) if (n.humain && !n.invite && !n.teammate) anchors.push(n.id);
     sieve.kept = keptNodes(held, links, anchors, heldSeated, heldArmed);
+  }
+  if (then) {
+    const born = [...graph.nodes.values()].filter((/** @type {any} */ n) => !n.sess?.__then?.unborn);
+    if (born.length < graph.nodes.size) sieve.kept = /** @type {any} */ (new Set(born.map((/** @type {any} */ n) => n.id)));
   }
   const decksSig = decks ? [...decks].sort().join('|') : 'all';
   if (decksSig !== sieve.decksSig) { sieve.decksSig = decksSig; sieve.decks = decks; updateIslands(); }

@@ -118,6 +118,18 @@ let workScene = '';
 /** @type {Record<string, any> | null} */
 let sceneOut = null;
 
+let placesKept = false;
+
+/**
+ * Whether the rendering keeps its places over the whole period: a replay then draws every
+ * session of the period at every instant, and only what they wear changes.
+ *
+ * @param {boolean} kept
+ */
+export function keepPlaces(kept) {
+  placesKept = kept;
+}
+
 /**
  * @param {Record<string, any> | null | undefined} w
  * @returns {Record<string, any> | null | undefined}
@@ -133,14 +145,16 @@ export function sceneWindow(w) {
       ))
       .map((/** @type {{ code: string }} */ s) => s.code),
   );
-  const key = [...inWork].sort().join(',');
+  const key = [placesKept, ...[...inWork].sort()].join(',');
   const cut = replayCut();
   if (w !== sceneSrc || cut !== cutScene || key !== workScene) {
     sceneSrc = /** @type {Record<string, any> | null} */ (w);
     cutScene = cut;
     workScene = key;
     const slice = /** @type {null | undefined} */ (/** @type {unknown} */ (replaySlice(w, cut, now())));
-    sceneOut = w ? shrinkWindow(withoutClosedThreads(withoutTerminated(w, slice), inWork, slice)) : /** @type {null | undefined} */ (w);
+    const start = /** @type {any} */ (replaySlice(w, 0, now()));
+    const present = placesKept && slice && start ? { debutMs: start.debutMs, finMs: now() } : slice;
+    sceneOut = w ? shrinkWindow(withoutClosedThreads(withoutTerminated(w, /** @type {any} */ (present)), inWork, slice)) : /** @type {null | undefined} */ (w);
   }
   return sceneOut;
 }

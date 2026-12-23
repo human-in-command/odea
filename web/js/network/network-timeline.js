@@ -22,6 +22,11 @@ let replayRun = null;   // replayed slice; null: live
 let reading = null;     // playback timer
 const timeline = {};    // its elements
 
+let cityTexts = false;
+
+/** The city replays the work too: its replay says so. */
+export function setCityTexts(/** @type {boolean} */ city) { cityTexts = city; }
+
 /** The replayed slice (null: live), read by the scene and panels. */
 export function replayCut() { return replayRun; }
 
@@ -126,7 +131,7 @@ export function renderTimeline(w, read, periodLabel) {
   timeline.rail.setAttribute('aria-valuemax', String(Math.max(0, w.buckets - 1)));
   const tokensLine = tokensTitle(tmax ? kTokens(tokens.reduce((a, b) => a + b, 0)) : '', read && read.tronquee);
   timeline.el.title = tp('net.timeline_tip', { periode: periodLabel(), tranche: sliceText(w) })
-    + (replayByStroke(w.threads)
+    + (cityTexts ? tp('net.timeline_tip_city') : replayByStroke(w.threads)
       ? tp('net.timeline_tip_edges')
       : tp('net.timeline_tip_threads'))
     + (tokensLine ? `\n${tokensLine}` : '');
@@ -150,7 +155,7 @@ function updateTimeline(w) {
   timeline.rail.setAttribute('aria-valuetext', label);
   timeline.note.hidden = replayRun === null;
   if (replayRun !== null) {
-    appendAll(clear(timeline.note), [h('b', { text: label }), replayByStroke(w.threads)
+    appendAll(clear(timeline.note), [h('b', { text: label }), cityTexts ? tp('net.replay_note_city') : replayByStroke(w.threads)
       ? tp('net.replay_note_edges')
       : tp('net.replay_note_threads')]);
   }
