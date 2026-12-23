@@ -13,6 +13,12 @@ const (
 	DefaultNotReceivedMaxOnlineAge = 5 * time.Minute
 	DefaultNotReceivedMinLag       = 5 * time.Minute
 
+	// RelayLineageMaxDepth bounds how many handoffs back a session's handoff
+	// chain counts as the session itself for the not-received alert (#2187):
+	// a message written by a session the successor replaced is never a
+	// missed delivery. The bound keeps the recursive lookup finite and cheap.
+	RelayLineageMaxDepth = 20
+
 	// ActivityStaleWindow and InTurnBusyWindow are the activity windows shared
 	// by the message screen and the not-received detector, so both sides apply
 	// exactly one busy rule and never diverge.
