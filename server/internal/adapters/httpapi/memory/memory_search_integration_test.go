@@ -1,4 +1,4 @@
-package httpapi_test
+package memory_test
 
 import (
 	"context"
