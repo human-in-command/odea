@@ -70,6 +70,8 @@ const MESSAGE_EVENTS = new Set(['message_created', 'message.created', 'request_c
   'thread_state_changed', 'participant_added', 'participant.left', 'participant.removed',
   'wakeup_scheduled', 'wakeup_withdrawn', 'wakeup.stopped']);
 
+const UNSEEN_BY_FOR_YOU = new Set(['reaction_changed', 'receipt.updated']);
+
 /** Session events that write no line in a thread. */
 const SESSION_EVENTS = new Set(['session.activity', 'session.presence', 'session.metrics']);
 
@@ -137,7 +139,10 @@ export function parseChangeScope(/** @type {string | undefined | null} */ rawDat
   const threadId = typeof rawId === 'number' && Number.isInteger(rawId) && rawId > 0 ? rawId : null;
   const families = eventFamilies(type, payload);
   /** @param {SseScope} scope @returns {SseScope} */
-  const withFamilies = (scope) => (families ? { ...scope, families } : scope);
+  const withFamilies = (scope) => {
+    const seen = UNSEEN_BY_FOR_YOU.has(type) ? { ...scope, pourtoi: false } : scope;
+    return families ? { ...seen, families } : seen;
+  };
 
   // A heartbeat brings its values with it: "For You", the thread list and the open thread
   // apply them instead of reading; the working marks and the other views still follow.
