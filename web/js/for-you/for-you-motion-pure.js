@@ -99,6 +99,21 @@ export function rowPose(d, { openRow, above, below, kind }) {
 }
 
 /**
+ * @param {(string | null | undefined)[]} colors one per question
+ * @param {number} p
+ */
+export function haloShares(colors, p) {
+  const low = Math.floor(p);
+  /** @type {Map<string, number>} */
+  const shares = new Map();
+  for (const [i, share] of [[low, 1 - (p - low)], [low + 1, p - low]]) {
+    const color = colors[i];
+    if (color && share > 0) shares.set(color, (shares.get(color) || 0) + share);
+  }
+  return shares;
+}
+
+/**
  * The contour and the cards are cut at the height the outline has at that instant.
  * @param {number} card height of the card
  * @param {number} shape height of the outline

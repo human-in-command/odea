@@ -77,3 +77,26 @@ export function morphShape(/** @type {HTMLElement} */ layer, /** @type {ShapeLay
   layer.querySelector('.pt-os-gold')?.setAttribute('d', gold);
   layer.querySelector('.pt-os-cast')?.setAttribute('height', String(height / 2));
 }
+
+/** @returns {Map<string, SVGElement>} one halo per colour, added to the drawn shape */
+export function haloLayers(/** @type {HTMLElement} */ layer, /** @type {Iterable<string>} */ colors) {
+  const gradient = layer.querySelector('#pt-os-halo');
+  const rect = layer.querySelector('.pt-os-halo');
+  /** @type {Map<string, SVGElement>} */
+  const layers = new Map();
+  if (!gradient || !rect) return layers;
+  let k = 0;
+  for (const color of colors) {
+    const own = /** @type {SVGElement} */ (gradient.cloneNode(true));
+    own.id = `pt-os-halo-${k++}`;
+    own.setAttribute('class', 'pt-os-tint');
+    own.setAttribute('style', tint(color));
+    for (const stop of own.children) stop.setAttribute('style', stop.getAttribute('style')?.replace('transparent', 'var(--project)') || '');
+    const face = /** @type {SVGElement} */ (rect.cloneNode(true));
+    face.setAttribute('fill', `url(#${own.id})`);
+    const group = el('g', {}, own, face);
+    rect.parentElement?.appendChild(group);
+    layers.set(color, group);
+  }
+  return layers;
+}

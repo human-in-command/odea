@@ -2,15 +2,21 @@
 // Plays the motion (#2359): every frame is computed at the start, nothing is measured during it.
 
 import { h } from '../core/core.js';
-import { morphShape } from './for-you-shape.js';
+import { haloLayers, morphShape } from './for-you-shape.js';
 import {
-  indexAt, rowPose, cardPose, cardCut, passPose, ease, plan, positionAfter, waitBeforeStart, wheelStart, wheelSteps,
+  indexAt, rowPose, cardPose, cardCut, haloShares, passPose, ease, plan, positionAfter, waitBeforeStart, wheelStart, wheelSteps,
 } from './for-you-motion-pure.js';
 
 /** @typedef {import('./for-you-frieze-pure.js').Row} Row */
 /** @typedef {import('./for-you-shape-pure.js').ShapeLayout} ShapeLayout */
 
 export const LIST_TOP = 112;
+
+/** The first paint of the cards is long: the clock starts once it is done. */
+const afterFirstPaint = (/** @type {Animation[]} */ played, /** @type {() => boolean} */ wanted) => {
+  for (const a of played) a.pause();
+  requestAnimationFrame(() => requestAnimationFrame(() => { if (wanted()) for (const a of played) a.play(); }));
+};
 
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -23,7 +29,6 @@ function rowStyle(d, g, kind) {
 
 const asked = (/** @type {Row[]} */ rows, /** @type {number[]} */ middles) => middles.filter((_, i) => rows[i].kind !== 'head');
 
-/** The reel of large rows, one tab height per question. */
 const reelAt = (/** @type {number[]} */ questions, /** @type {number} */ s, /** @type {number} */ step) =>
   `translate3d(0,${(-indexAt(questions, s) * step).toFixed(2)}px,0)`;
 
@@ -149,6 +154,20 @@ export function play({ layout, list, rows, middles, from, to, g, card, shape, gh
   }
   shape.style.transformOrigin = `${g.cardLeft}px ${g.axis}px`;
   const clock = animate(shape, (f) => ({ transform: group(f) }));
+  shape.classList.add('pt-fr-moving');
+  const loupe = /** @type {HTMLElement | null} */ (list.querySelector('.pt-fr-loupe'));
+  if (loupe) {
+    loupe.style.transformOrigin = `${g.cardLeft - g.listLeft}px 50%`;
+    animate(loupe, (f) => ({ transform: `scale(${(1700 / (1700 - f.z)).toFixed(4)})` }));
+  }
+  const colors = rows.filter((r) => r.kind !== 'head').map((r) => r.color);
+  const shares = frames.map((f) => haloShares(colors, indexAt(questions, f.s)));
+  const halos = haloLayers(shape, new Set(shares.flatMap((s) => [...s.keys()])));
+  const still = shape.querySelector('.pt-os-halo');
+  if (still) still.setAttribute('visibility', 'hidden');
+  for (const [color, layer] of halos) {
+    animate(layer, (f) => ({ opacity: shares[frames.indexOf(f)].get(color) || 0 }));
+  }
   if (card) animate(card, cardFrame(to, height));
   if (ghost) {
     layout.appendChild(ghost.card);
@@ -169,11 +188,15 @@ export function play({ layout, list, rows, middles, from, to, g, card, shape, gh
   }
   const me = run = { from, to: middles[to], moving, clock, end: () => {
     if (before !== height) morphShape(shape, g, height);
+    shape.classList.remove('pt-fr-moving');
+    still?.removeAttribute('visibility');
+    for (const layer of halos.values()) layer.remove();
     for (const a of played) a.cancel();
     for (const node of added) node.remove();
     done();
   } };
   clock.finished.then(() => { if (run === me) halt(); }, () => {});
+  afterFirstPaint(played, () => run === me);
   if (before === height) return;
   const slide = () => {
     if (run !== me) return;

@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  duration, tiltDeg, ease, centres, indexAt, rowPose, cardPose, cardCut, passPose, plan, positionAfter, waitBeforeStart, wheelStart,
+  duration, tiltDeg, ease, centres, indexAt, rowPose, cardPose, cardCut, haloShares, passPose, plan, positionAfter, waitBeforeStart, wheelStart,
   wheelSteps,
 } from '../../../web/js/for-you/for-you-motion-pure.js';
 
@@ -24,6 +24,14 @@ test('the position in the list gives the row, with its fraction', () => {
   assert.equal(indexAt(at, 102), 1.5);
   assert.deepEqual(centres([{ kind: 'past' }, { kind: 'past' }]), [32, 96]);
   assert.equal(indexAt(at, 999), 3);
+});
+
+test('the halo goes from one colour to the next as the list does', () => {
+  const colors = ['red', 'blue', 'blue', null];
+  assert.deepEqual([...haloShares(colors, 0)], [['red', 1]]);
+  assert.deepEqual([...haloShares(colors, 0.25)], [['red', 0.75], ['blue', 0.25]]);
+  assert.deepEqual([...haloShares(colors, 1.5)], [['blue', 1]]);
+  assert.deepEqual([...haloShares(colors, 2.5)], [['blue', 0.5]]);
 });
 
 test('a card is cut where the outline ends, on the side it slides to', () => {

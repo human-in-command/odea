@@ -4,8 +4,8 @@
 #view-pourtoi:has(> .pt-frise) { max-width: none; padding: 0; }
 .pt-frise { --list-left: 28px; --list-w: 416px; --card-left: 506px; --card-w: 700px; --zone: 660px; --axis: 350px; --answers-w: 326px;
   --text-margin: 28px; position: relative; display: block; padding-top: calc(var(--zone) + 40px); }
-.pt-fr-row, .pt-fr-chip, .pt-os, .pt-frise .pt-oc { --project: var(--tint-dark, var(--muted)); }
-[data-theme="clair"] :is(.pt-fr-row, .pt-fr-chip, .pt-os, .pt-frise .pt-oc) { --project: var(--tint-light, var(--muted)); }
+.pt-fr-row, .pt-fr-chip, .pt-os, .pt-os-tint, .pt-frise .pt-oc { --project: var(--tint-dark, var(--muted)); }
+[data-theme="clair"] :is(.pt-fr-row, .pt-fr-chip, .pt-os, .pt-os-tint, .pt-frise .pt-oc) { --project: var(--tint-light, var(--muted)); }
 .pt-frise > .pt-main { position: static; max-width: none; margin: 0; padding: 0 40px; }
 .pt-frise > .pt-bottom { max-width: 1200px; margin-inline: auto; padding: 0 40px; }
 .pt-frise .pt-then-q, .pt-frise .pt-then .pt-kicker, .pt-frise .pt-stacks, .pt-frise .pt-prog, .pt-frise .pt-ghost,
@@ -83,6 +83,7 @@
 .pt-os-cast { display: none; }
 [data-theme="clair"] .pt-os-face { filter: none; }
 [data-theme="clair"] .pt-os-cast { display: block; fill: var(--panel); filter: drop-shadow(0 18px 22px rgba(var(--shadow-rgb), .13)); }
+#view-pourtoi .pt-os.pt-fr-moving :is(.pt-os-face, .pt-os-cast) { filter: none; }
 .pt-os-halo { opacity: .12; }
 [data-theme="clair"] .pt-os-halo { opacity: .08; }
 .pt-os-gold { fill: none; stroke-width: 1.5; }
