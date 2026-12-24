@@ -30,7 +30,6 @@ test('too many at once: glass without the flash', () => {
   assert.deepEqual([m.glass, m.flash, m.turn], [true, 0, null]);
   assert.equal(crowdedSeconds([1000, 1200, 1300, 1400, 1500], 1600).size, 0);
   assert.deepEqual([...crowdedSeconds([1000, 1100, 1200, 1300, 1400, 1500, 2000], 2000)], [1]);
-  // caches long ended, or not yet, are not ending together now
   assert.equal(crowdedSeconds([1000, 1100, 1200, 1300, 1400, 1500], 60_000).size, 0);
 });
 
