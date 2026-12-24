@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   NO_HISTORY, mergePage, settledBy, settledByThread, threadNote, answerWords, friezeRows, emphasis, visibleWindow, anchorAt,
-  scrollFor, hoverDelay, arrowTarget, dayMark, pointerTravel, headlineCount, rowHeights, nearEdge, shownThreads, splitQuestion, distance, REST_MS, CROSSING_MS,
+  scrollFor, arrowTarget, dayMark, projectColor, openingKey, nextKey, waitingProjects, filterRows, headlineCount, rowHeights, nearEdge, shownThreads, splitQuestion, distance,
 } from '../../../web/js/for-you/for-you-frieze-pure.js';
 
 const item = (id, more = {}) => ({ request_id: id, thread_id: 1, thread_subject: 'S', content: `**Question ${id}?**`,
@@ -74,13 +74,6 @@ test('rows arriving above leave the anchored row in place', () => {
   assert.equal(scrollFor(anchor, ['a'], [50]), null);
 });
 
-test('hovering waits, longer on the way to the card, never over a begun answer', () => {
-  assert.equal(hoverDelay({ pinned: false, drafting: false, dx: 0, dy: 5 }), REST_MS);
-  assert.equal(hoverDelay({ pinned: false, drafting: false, dx: 9, dy: 1 }), CROSSING_MS);
-  assert.equal(hoverDelay({ pinned: true, drafting: false, dx: 0, dy: 1 }), null);
-  assert.equal(hoverDelay({ pinned: false, drafting: true, dx: 0, dy: 1 }), null);
-});
-
 test('a day is named only where it changes, and never today', () => {
   const now = new Date(2026, 0, 3, 15);
   const at = (/** @type {number} */ d) => new Date(2026, 0, d, 10).toISOString();
@@ -88,11 +81,6 @@ test('a day is named only where it changes, and never today', () => {
   assert.equal(dayMark(at(2), '', now), 'yesterday');
   assert.equal(dayMark(at(2), at(2), now), null);
   assert.equal(dayMark(at(1), at(2), now), 'date');
-});
-
-test('the pointer moves in the frame of the list', () => {
-  const { at, dx, dy } = pointerTravel({ x: 10, y: 40 }, { clientX: 30, clientY: 145 }, 100);
-  assert.deepEqual([at, dx, dy], [{ x: 30, y: 45 }, 20, 5]);
 });
 
 test('the headline counts what the tab counts', () => {
@@ -165,4 +153,37 @@ test('a question without a title fills its row with what follows', () => {
     waiting: [{ request_id: 1, content, created_at: '2026-01-01T00:00:00Z' }], later: [], done: new Set(), system: [],
   }, (g) => g);
   assert.equal(rows[1].title, 'You are right, I had cut too much. The three buttons are back.');
+});
+
+const row = (key, kind, project = '') => ({ key, kind, rid: kind === 'head' || kind === 'system' ? null : Number(key.slice(1)), project, color: null });
+
+test('a project keeps its color, and none is gold', () => {
+  assert.equal(projectColor(1, null), '#a3ec7f');
+  assert.equal(projectColor(1, '#336699'), '#336699');
+  assert.equal(projectColor(1, '#ffa500'), '#a3ec7f');
+  assert.equal(projectColor(undefined, undefined), null);
+});
+
+test('on arrival: a waiting permission, else the oldest waiting question', () => {
+  const rows = [row('h-waiting', 'head'), row('q9', 'waiting'), row('q4', 'waiting'), row('h-past', 'head'), row('q2', 'past')];
+  assert.equal(openingKey(rows), 'q4');
+  assert.equal(openingKey([row('sys-permissions', 'system'), ...rows]), 'sys-permissions');
+  assert.equal(openingKey([row('h-past', 'head'), row('q2', 'past')]), 'q2');
+  assert.equal(openingKey([]), null);
+});
+
+test('next goes up to the most recent, then back to the oldest', () => {
+  const rows = [row('q9', 'waiting'), row('q7', 'waiting'), row('q4', 'waiting'), row('q2', 'past')];
+  assert.equal(nextKey(rows, 'q4'), 'q7');
+  assert.equal(nextKey(rows, 'q9'), 'q4');
+  assert.equal(nextKey(rows, 'q2'), 'q4');
+  assert.equal(nextKey([row('q4', 'waiting')], 'q4'), null);
+});
+
+test('the filter shows the projects that wait, and keeps what stops an agent', () => {
+  const rows = [row('sys-permissions', 'system'), row('h-waiting', 'head'), row('q9', 'waiting', 'one'),
+    row('q7', 'waiting', 'two'), row('q4', 'waiting', 'two'), row('h-past', 'head'), row('q2', 'past', 'three')];
+  assert.deepEqual(waitingProjects(rows).map((p) => [p.name, p.count]), [['two', 2], ['one', 1]]);
+  assert.deepEqual(filterRows(rows, 'one').map((r) => r.key), ['sys-permissions', 'h-waiting', 'q9']);
+  assert.equal(filterRows(rows, null), rows);
 });

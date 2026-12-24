@@ -7,6 +7,7 @@
  * Pure logic: neither DOM nor network.
  */
 
+import { freeColor, nearGold, slotBase } from '../core/tints-pure.js';
 import { questionTitle, readableExcerpt } from './for-you-pure.js';
 
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiForYouHistoryItemJSON} HistoryItem */
@@ -16,11 +17,6 @@ import { questionTitle, readableExcerpt } from './for-you-pure.js';
 
 /** The layout needs this width for the list and the card to fit without cutting anything. */
 export const FRIEZE_QUERY = '(min-width: 1280px)';
-
-/** How long the pointer rests on a row before the card follows. */
-export const REST_MS = 220;
-/** Longer while the pointer travels toward the card. */
-export const CROSSING_MS = 450;
 
 /**
  * The part of the history read so far. `next` asks for older questions, `previous` for newer
@@ -130,6 +126,8 @@ export function chosenOptions(item) {
  * @property {boolean} [deck]
  * @property {boolean} [urgent] an agent is stopped until the human acts
  * @property {string} [target] where the card of a request of the system is, as a selector
+ * @property {string} [project]
+ * @property {string | null} [color] of the project
  */
 
 /** @param {string | null | undefined} content */
@@ -147,7 +145,8 @@ function questionRow(q, kind) {
   return { key: `q${q.request_id}`, kind, rid: q.request_id, title: rowTitle(q.content),
     author: q.author_session_role || q.author_repo || q.author_handle || '',
     subject: q.thread_subject || `#${q.thread_id}`, at: q.created_at,
-    code: q.author_session_code, repo: q.author_repo };
+    code: q.author_session_code, repo: q.author_repo,
+    project: q.project_name || q.author_repo || '', color: projectColor(q.color_slot, q.color_hex) };
 }
 
 /** @param {HistoryItem} item @returns {Row} */
@@ -373,36 +372,12 @@ export function scrollFor(anchor, keys, heights) {
 }
 
 /**
- * Where the pointer is inside the list, and how far it moved since it was last seen; both in
- * the list's own frame.
- * @param {{ x: number, y: number }} last
- * @param {{ clientX: number, clientY: number }} pointer
- * @param {number} listTop the top of the list in the window
- */
-export function pointerTravel(last, { clientX, clientY }, listTop) {
-  const at = { x: clientX, y: clientY - listTop };
-  return { at, dx: at.x - last.x, dy: at.y - last.y };
-}
-
-/**
  * @param {number} decisions the questions still waiting here
  * @param {number | null | undefined} badge what the server counts for the tab
  * @param {number} read the decisions of that same read
  */
 export function headlineCount(decisions, badge, read) {
   return decisions + Math.max(0, (Number(badge) || 0) - read);
-}
-
-/**
- * Whether pointing at a row may change the card, and after how long at rest; null when it may
- * not: the card is pinned, or an answer is begun on it. A move mostly to the right is a trip
- * to the card, which waits longer.
- * @param {{ pinned: boolean, drafting: boolean, dx: number, dy: number }} pointer
- * @returns {number | null}
- */
-export function hoverDelay({ pinned, drafting, dx, dy }) {
-  if (pinned || drafting) return null;
-  return dx > 0 && dx > Math.abs(dy) * 0.6 ? CROSSING_MS : REST_MS;
 }
 
 /**
@@ -416,4 +391,73 @@ export function arrowTarget(rows, from, step) {
     if (rows[i].kind !== 'head') return i;
   }
   return from;
+}
+
+/**
+ * The color of a project: its free color, else the one of its slot; never a gold one.
+ * @param {number | null | undefined} slot
+ * @param {string | null | undefined} hex
+ * @returns {string | null}
+ */
+export function projectColor(slot, hex) {
+  const free = freeColor(hex);
+  if (free && !nearGold(free)) return free;
+  return typeof slot === 'number' ? slotBase(slot) : null;
+}
+
+/** @param {Row} r */
+const asks = (r) => r.kind === 'waiting' && r.rid != null;
+
+/**
+ * The row open on arrival: a waiting permission, else the oldest waiting question.
+ * @param {Row[]} rows
+ * @returns {string | null}
+ */
+export function openingKey(rows) {
+  const row = rows.find((r) => r.key === 'sys-permissions')
+    || rows.filter(asks).at(-1)
+    || rows.find((r) => r.kind !== 'head');
+  return row ? row.key : null;
+}
+
+/**
+ * Where "Next" leads: the waiting question above, towards the most recent, then the oldest
+ * again; null when no other one waits.
+ * @param {Row[]} rows
+ * @param {string | null} selected
+ * @returns {string | null}
+ */
+export function nextKey(rows, selected) {
+  const at = rows.findIndex((r) => r.key === selected);
+  const above = rows.slice(0, Math.max(0, at)).filter(asks).at(-1);
+  const row = above || rows.filter((r) => asks(r) && r.key !== selected).at(-1);
+  return row ? row.key : null;
+}
+
+/**
+ * The projects with a waiting question, the busiest first.
+ * @param {Row[]} rows
+ * @returns {{ name: string, color: string | null, count: number }[]}
+ */
+export function waitingProjects(rows) {
+  /** @type {Map<string, { name: string, color: string | null, count: number }>} */
+  const found = new Map();
+  for (const r of rows.filter(asks)) {
+    if (!r.project) continue;
+    const entry = found.get(r.project) || { name: r.project, color: r.color || null, count: 0 };
+    entry.count++;
+    found.set(r.project, entry);
+  }
+  return [...found.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+}
+
+/**
+ * The rows of one project, the requests of the system kept; a heading left alone goes.
+ * @param {Row[]} rows
+ * @param {string | null} project
+ */
+export function filterRows(rows, project) {
+  if (!project) return rows;
+  const kept = rows.filter((r) => r.kind === 'head' || r.kind === 'system' || r.project === project);
+  return kept.filter((r, i) => r.kind !== 'head' || (kept[i + 1] && kept[i + 1].kind !== 'head'));
 }
