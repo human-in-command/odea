@@ -54,9 +54,9 @@ All settings can be supplied via environment variables; core runtime options als
 | `ODEA_S3_USE_SSL` | — | `false` | Enable TLS for S3 connections (`1`/`true`). |
 | `ODEA_SECRET_KEY` | — | *(ephemeral)* | 32-byte hex-encoded AEAD key for encrypting stored secrets. Generate with `openssl rand -hex 32`. |
 | `ODEA_SECRET_KEY_ID` | — | `v1` | Identifier of the active key, stored with each encrypted content. A new key needs a new identifier. |
-| `ODEA_SECRET_FORMER_KEYS` | — | *(empty)* | Replaced keys, for decryption only: `id:64hex[,id:64hex]`. See [replacing the key](../docs/guides/deployment.md#replace-the-key). |
+| `ODEA_SECRET_FORMER_KEYS` | — | *(empty)* | Replaced keys, for decryption only: `id:64hex[,id:64hex]`. See [replacing the key](../guides/deployment.md#replace-the-key). |
 | `ODEA_STATIC_DIR` | — | *(empty)* | Optional directory containing prebuilt frontend static assets when serving the web UI alongside `/api/v3/`. |
-| `ODEA_MODELS_DIR` | `--models-dir` | *(empty)* | Optional directory of the instance's own model files, read at startup over the shipped ones ([docs/reference/models.md](../docs/reference/models.md)). |
+| `ODEA_MODELS_DIR` | `--models-dir` | *(empty)* | Optional directory of the instance's own model files, read at startup over the shipped ones ([docs/reference/models.md](./models.md)). |
 
 ---
 
