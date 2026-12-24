@@ -1,7 +1,8 @@
 // @ts-check
 // Motion between two questions (#2359): the figures are the validated ones.
 
-export const ROW_PX = 64;
+export const ROW_PX = 58;
+export const PAST_PX = 64;
 export const HEAD_PX = 44;
 export const SETTLE_MS = 180;
 const FRAME_MS = 24;
@@ -60,7 +61,7 @@ export const ease = bezier(0.34, 0.02, 0.12, 1);
 export function centres(rows) {
   let y = 0;
   return rows.map((r) => {
-    const h = r.kind === 'head' ? HEAD_PX : ROW_PX;
+    const h = r.kind === 'head' ? HEAD_PX : r.kind === 'past' ? PAST_PX : ROW_PX;
     y += h;
     return y - h / 2;
   });

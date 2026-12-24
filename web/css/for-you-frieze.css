@@ -36,8 +36,8 @@
   overflow: hidden; outline: none; touch-action: pan-x; perspective: 1400px; perspective-origin: 72% calc(var(--axis) - 112px); }
 .pt-fr-list:focus-visible { box-shadow: inset 2px 0 0 var(--accent); }
 .pt-fr-head { box-sizing: border-box; position: absolute; left: 0; right: 0; top: calc(var(--axis) - 112px); margin-top: -22px; height: 44px; padding: 16px 0 0 82px; font: italic 400 15px var(--serif); color: var(--muted); }
-.pt-fr-row { box-sizing: border-box; position: absolute; left: 0; right: 0; top: calc(var(--axis) - 112px); margin-top: -32px; display: grid; grid-template-columns: 52px 30px minmax(0, 1fr); align-items: center;
-  height: 64px; padding-right: 12px; overflow: hidden; cursor: pointer; }
+.pt-fr-row { box-sizing: border-box; position: absolute; left: 0; right: 0; top: calc(var(--axis) - 112px); margin-top: -29px; display: grid; grid-template-columns: 52px 30px minmax(0, 1fr); align-items: center;
+  height: 58px; padding-right: 12px; overflow: hidden; cursor: pointer; }
 .pt-fr-time { font: 11px var(--mono); color: var(--faint); }
 .pt-fr-time b { display: block; font: italic 400 12px var(--serif); color: var(--muted); }
 .pt-fr-mark { position: relative; align-self: stretch; display: flex; align-items: center; }
@@ -51,6 +51,7 @@
 .pt-fr-q { margin-top: 3px; font-size: 13px; color: var(--muted); }
 .pt-fr-meta { font-size: 12px; color: var(--faint); }
 .pt-fr-meta:empty, .pt-fr-row:not(.past):not(.step-0) .pt-fr-meta { display: none; }
+.pt-fr-row.past:not(.step-0) { height: 64px; margin-top: -32px; }
 .pt-fr-row.past .pt-fr-who { font-size: 15px; color: var(--muted); }
 .pt-fr-row.past .pt-fr-q { margin-top: 1px; }
 .pt-fr-row.step-3 .pt-fr-who { color: var(--muted); }
@@ -124,6 +125,11 @@
 .pt-frise .pt-oc .pt-qtext :is(h1, h2, h3):first-child { margin-top: 0; }
 .pt-frise .pt-oc .pt-qtext :is(ul, ul ul) { list-style: '–  '; }
 .pt-frise .pt-oc .pt-qtext ul > li::marker { color: var(--muted); }
+.pt-fr-img { display: block; position: relative; height: 220px; }
+.pt-frise .pt-oc .pt-fr-img > img { width: 100%; height: 100%; margin: 0; object-fit: contain; }
+.pt-fr-img:not(.pt-fr-in) > img { visibility: hidden; }
+.pt-fr-img:not(.pt-fr-in)::before { content: attr(data-wait); position: absolute; inset: 0; display: grid; place-items: center;
+  border: 1px dashed var(--line); border-radius: 6px; font-size: 13px; color: var(--muted); }
 .pt-frise .pt-oc .pt-qtext blockquote { border-left-color: color-mix(in srgb, var(--text) 26%, transparent); }
 
 /* the choices, one under the other: letter, label over its detail, then the advice and its bar */

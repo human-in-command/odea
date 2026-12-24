@@ -110,6 +110,30 @@ function heading(/** @type {HTMLElement} */ card, /** @type {Row | undefined} */
   if (thread && thread.textContent?.startsWith('· ')) thread.textContent = thread.textContent.slice(2);
 }
 
+/** An image keeps its place and says it is loading, so nothing moves when it arrives. */
+function holdImages(/** @type {HTMLElement} */ card) {
+  for (const img of /** @type {HTMLImageElement[]} */ ([...card.querySelectorAll('.pt-cbody img.msg-img')])) {
+    if (img.parentElement?.classList.contains('pt-fr-img')) continue;
+    const box = h('span', { class: 'pt-fr-img', dataset: { wait: tp('frise.image_loading') } });
+    img.before(box);
+    box.appendChild(img);
+    img.loading = 'eager';
+    const arrived = () => box.classList.add('pt-fr-in');
+    if (img.complete) arrived(); else for (const name of ['load', 'error']) img.addEventListener(name, arrived, { once: true });
+  }
+}
+
+const warmed = new Set();
+
+/** Reads the images of a question in advance. @param {string} content */
+export function warmImages(content) {
+  if (!content.includes('![') || warmed.has(content)) return;
+  warmed.add(content);
+  for (const img of /** @type {HTMLImageElement[]} */ ([...h('div', null, renderText(content)).querySelectorAll('img')])) {
+    new Image().src = img.src;
+  }
+}
+
 /**
  * @param {HTMLElement} card
  * @param {Row | undefined} row
@@ -119,6 +143,7 @@ export function dressCard(card, row) {
   if (!card.classList.contains('pt-fr-past')) { showConfidences(card); armCard(card); }
   gestures(card);
   columns(card);
+  holdImages(card);
   heading(card, row);
   const close = $('.pt-close', card);
   if (close && close.textContent === t('pt.close_q')) close.textContent = tp('frise.close');

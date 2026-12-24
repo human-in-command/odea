@@ -19,9 +19,10 @@ test('the duration and the tilt grow with the square root of the jump', () => {
 
 test('the position in the list gives the row, with its fraction', () => {
   const at = centres([{ kind: 'head' }, ...rows(3)]);
-  assert.deepEqual(at, [22, 76, 140, 204]);
-  assert.equal(indexAt(at, 76), 1);
-  assert.equal(indexAt(at, 108), 1.5);
+  assert.deepEqual(at, [22, 73, 131, 189]);
+  assert.equal(indexAt(at, 73), 1);
+  assert.equal(indexAt(at, 102), 1.5);
+  assert.deepEqual(centres([{ kind: 'past' }, { kind: 'past' }]), [32, 96]);
   assert.equal(indexAt(at, 999), 3);
 });
 

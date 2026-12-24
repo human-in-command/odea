@@ -16,7 +16,7 @@ import { bringBackLate } from './for-you-pure.js';
 import { deckEntries, plainDecks } from './for-you-deck-pure.js';
 import { drawStack } from './for-you-stack.js';
 import { pastCard } from './for-you-past-card.js';
-import { dressCard, fitCard } from './for-you-card.js';
+import { dressCard, fitCard, warmImages } from './for-you-card.js';
 import { drawShape, measureShape, shapeNode, tint } from './for-you-shape.js';
 import { centres } from './for-you-motion-pure.js';
 import { halt, leaving, paintWheel, play, position, running, wheelCard, wheelList } from './for-you-motion.js';
@@ -345,6 +345,18 @@ function showSelected() {
   }
   if (read) offerNext(main);
   drawOpen();
+  for (const step of /** @type {const} */ ([-1, 1])) {
+    const at = selectedIndex();
+    prepare(view.rows[arrowTarget(view.rows, at, step)]);
+  }
+}
+
+/** @param {Row | undefined} row */
+function prepare(row) {
+  if (!row || row.rid == null) return;
+  const q = ptState.data?.questions.find((x) => x.request_id === row.rid)
+    || view.history.items.find((x) => x.request_id === row.rid);
+  if (q) warmImages(q.content);
 }
 
 /** A settled question keeps "Next" while another one waits. */
@@ -487,6 +499,7 @@ function onKey(ev) {
 function buildList() {
   const list = h('div', { class: 'pt-fr-list', role: 'listbox', tabindex: '0', 'aria-label': tp('frise.list_aria') });
   wheelList(list, (steps) => { move(steps); nearEnds(); });
+  list.addEventListener('pointerover', (/** @type {PointerEvent} */ ev) => prepare(rowAt(ev.target)));
   list.addEventListener('click', (/** @type {MouseEvent} */ ev) => {
     const row = rowAt(ev.target);
     if (row) openRow(row.key);
