@@ -17,7 +17,6 @@ import { buildColumnsMesh, chainsOf, columnStates, lifeAt, rgbOfHex } from './ne
 import { livesOf, periodStartOf } from './network-forest-model-pure.js';
 import { placesOfText, placesStep, placesToText, placingOf } from './network-forest-kept-places-pure.js';
 import { disposeColumns, makeColumns, setColumns, setInstant, setStates } from './network-forest-columns.js';
-import { lightProjectColor } from './network-view-colors-pure.js';
 import { activity } from './network-forest-activity.js';
 import { discussionModel, islandsOf, messagesStamp } from './network-forest-messages-pure.js';
 import { disposeMessages, frameMessages, makeMessages, setChoice, setHalos, setMessages } from './network-forest-messages.js';
@@ -410,11 +409,18 @@ function buildModel(v, nowMs) {
   for (const { chain } of columns) {
     for (const l of chain) {
       const hex = m.tints.get(l.sess.repo);
-      if (hex) colour.set(l.code, rgbOfHex((m.light && lightProjectColor(hex)) || hex));
+      if (hex) colour.set(l.code, rgbOfHex(hex));
     }
   }
   const from = periodStartOf(nowMs, v.first, BUILD_MS);
   v.colour = colour;
+  if (v.columnsView.light !== !!m.light) {
+    disposeColumns(v.columnsView);
+    v.scene.remove(v.columnsView.group);
+    v.columnsView = makeColumns(v.THREE, !!m.light);
+    v.scene.add(v.columnsView.group);
+    v.signature = '';
+  }
   const signature = `${nowMs}|${from}|${m.light ? 1 : 0}|${columns.map(({ chain, place }) => `${chain[0].code}@${place.x},${place.z}:${chain.map((l) =>
     `${l.code},${l.startMs},${l.endMs},${l.hibernatedMs},${l.wokenMs},${l.successorCode},${l.efforts.length},${l.context.length},${l.activity.length},${colour.get(l.code)},${l.levelFrom},${l.sess?.level}`).join('/')}`).join(';')}`;
   if (signature !== v.signature) {
@@ -449,7 +455,7 @@ function buildMessagesOf(v, input) {
   const islands = [];
   for (const isl of islandsOf(v.columns.map((/** @type {any} */ c) => ({ repo: c.chain[0].sess.repo, x: c.place.x, z: c.place.z })))) {
     const hex = m.tints.get(isl.repo);
-    const rgb = hex ? rgbOfHex((m.light && lightProjectColor(hex)) || hex) : null;
+    const rgb = hex ? rgbOfHex(hex) : null;
     if (rgb) islands.push({ ...isl, rgb });
   }
   setMessages(v.msg, { nowMs: input.minute, placeOf: (/** @type {string} */ root) => input.placed.get(root),

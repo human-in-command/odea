@@ -1,6 +1,7 @@
 // @ts-check
 
 import { STRIDE } from './network-forest-columns-pure.js';
+import { toLight } from './network-forest-messages.js';
 
 const VERTEX = `
 attribute vec2 aDir; attribute vec2 aNrm; attribute float aU; attribute float aFlat; attribute float aR;
@@ -140,7 +141,7 @@ function geometryOf(THREE, data, index) {
  * @param {any} THREE
  * @returns {any} the columns of the forest: one object per view, its materials made once
  */
-export function makeColumns(THREE) {
+export function makeColumns(THREE, light = false) {
   const shared = { uAt: { value: 0 }, uOff: { value: 0 }, uN: { value: 1 }, uFocus: { value: 0 }, tState: { value: textureOf(THREE, 1) } };
   const solid = new THREE.ShaderMaterial({ uniforms: { ...shared, uDist: { value: 1 }, uGlass: { value: 0 } },
     vertexShader: VERTEX, fragmentShader: SOLID, side: THREE.DoubleSide });
@@ -148,6 +149,11 @@ export function makeColumns(THREE) {
     vertexShader: VERTEX, fragmentShader: GLASS, side: THREE.DoubleSide, transparent: true, depthWrite: false });
   const glow = new THREE.ShaderMaterial({ uniforms: shared, vertexShader: GLOW_VERTEX, fragmentShader: GLOW_FRAG,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  if (light) {
+    toLight(solid, false, 0);
+    toLight(glass, false, 0);
+    toLight(glow, true, 0);
+  }
   const group = new THREE.Group();
   const meshes = [new THREE.Mesh(geometryOf(THREE, new Float32Array(STRIDE), new Uint32Array(0)), solid),
     new THREE.Mesh(geometryOf(THREE, new Float32Array(STRIDE), new Uint32Array(0)), glass),
@@ -159,7 +165,7 @@ export function makeColumns(THREE) {
     m.frustumCulled = false;
     group.add(m);
   }
-  return { THREE, group, shared, solid, glass, glow, meshes, count: 1 };
+  return { THREE, group, shared, solid, glass, glow, meshes, count: 1, light };
 }
 
 /**

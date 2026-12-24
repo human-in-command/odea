@@ -19,6 +19,9 @@ const KIND_CODE = {
   plain: 'al*=mix(1.0,0.3,uFocus);',
 };
 
+const GOLD_DECLARED = /uniform\s+float\s+[^;]*\buGold\b/;
+const MAIN = /void\s+main\s*\(\s*\)\s*\{/;
+const NORMAL_BLENDING = 1;
 const INK = `const vec3 PAPER=vec3(0.969,0.973,0.980); vec3 ink(vec3 c){ float v=max(max(c.r,max(c.g,c.b)),0.0001); vec3 n=c/v; vec3 d=pow(n,vec3(1.7)); float l=dot(d,vec3(0.3,0.59,0.11)); return d*min(1.0,0.36/l); }`;
 
 /**
@@ -29,11 +32,13 @@ const INK = `const vec3 PAPER=vec3(0.969,0.973,0.980); vec3 ink(vec3 c){ float v
  */
 export function toLight(material, additive, glowOrder) {
   const source = material.fragmentShader;
-  const declared = source.includes('uniform float uGold');
   if (!material.uniforms.uGold) material.uniforms.uGold = { value: 0 };
-  material.fragmentShader = (declared ? '' : 'uniform float uGold; ') + source.replace('void main(){', `${INK} void dark(){`) + (additive
-    ? ` void main(){ dark(); vec3 c=gl_FragColor.rgb; float v=clamp(max(c.r,max(c.g,c.b)),0.0,1.0); vec3 o=uGold>0.5?vec3(0.71,0.47,0.0):ink(c); gl_FragColor=vec4(o,clamp(gl_FragColor.a*v*${glowOrder === 9 ? '(ink(c).b<0.01?1.0:0.35)' : '1.25'},0.0,1.0)); }`
-    : ' void main(){ dark(); vec3 c=gl_FragColor.rgb; float v=clamp(max(c.r,max(c.g,c.b)),0.0,1.0); vec3 o=uGold>0.5?vec3(0.71,0.47,0.0):ink(c); gl_FragColor=vec4(mix(PAPER,o,pow(v,0.75)),gl_FragColor.a); }');
+  const body = source.replace(MAIN, `${INK} void dark(){`);
+  const gold = 'vec3 o=uGold>0.5?vec3(0.71,0.47,0.0):ink(c);';
+  material.fragmentShader = (GOLD_DECLARED.test(source) ? '' : 'uniform float uGold; ') + body + (additive
+    ? ` void main(){ dark(); vec3 c=gl_FragColor.rgb; float v=clamp(max(c.r,max(c.g,c.b)),0.0,1.0); ${gold} gl_FragColor=vec4(o,clamp(gl_FragColor.a*v*${glowOrder === 9 ? '(uGold>0.5?1.0:0.35)' : '1.25'},0.0,1.0)); }`
+    : ` void main(){ dark(); vec3 c=gl_FragColor.rgb; float v=clamp(max(c.r,max(c.g,c.b)),0.0,1.0); ${gold} gl_FragColor=vec4(mix(PAPER,o,pow(v,0.75)),gl_FragColor.a); }`);
+  material.blending = NORMAL_BLENDING;
   material.needsUpdate = true;
 }
 
