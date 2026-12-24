@@ -11,7 +11,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// ApproveEnrollmentOptions holds optional parameters for approving an enrollment.
 type ApproveEnrollmentOptions struct {
 	Machine string
 	Replace bool
@@ -58,8 +57,6 @@ func (s *EnrollmentService) ApproveEnrollmentWithOptions(ctx context.Context, ac
 	return updated, nil
 }
 
-// approvableEnrollment reads a still undecided enrollment and the machine name
-// its approval targets.
 func (s *EnrollmentService) approvableEnrollment(ctx context.Context, code, renamed string, now time.Time) (domain.Enrollment, string, error) {
 	enr, err := s.stores.Enrollments.GetEnrollmentByUserCode(ctx, code)
 	if err != nil {
@@ -86,7 +83,6 @@ func (s *EnrollmentService) approvableEnrollment(ctx context.Context, code, rena
 	return enr, target, nil
 }
 
-// checkEnrollmentApprover verifies the requested account is the approving actor's.
 func (s *EnrollmentService) checkEnrollmentApprover(ctx context.Context, actor domain.Actor, enr domain.Enrollment) error {
 	requested, refusal := domain.EnrollmentTargetAccount(enr)
 	if refusal != nil {

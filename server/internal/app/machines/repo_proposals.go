@@ -12,7 +12,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// ProposeRepositoryInput holds the parameters for POST /api/v3/projects/propose.
 type ProposeRepositoryInput struct {
 	Path    string
 	Machine string
@@ -20,7 +19,6 @@ type ProposeRepositoryInput struct {
 	Now     time.Time
 }
 
-// ProposeRepositoryResult holds the persisted outcome of a repository proposal.
 type ProposeRepositoryResult struct {
 	Status      domain.RepoProposalStatus
 	MachineID   int64

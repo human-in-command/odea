@@ -9,7 +9,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Stores groups the machine repositories used by Service.
 type Stores struct {
 	Machines          machinesports.Machines
 	Overview          machinesports.Overview
@@ -23,12 +22,10 @@ type Stores struct {
 	Logger *slog.Logger
 }
 
-// Service provides machine directory queries for agents and operators.
 type Service struct {
 	stores Stores
 }
 
-// NewService wires a machine Service with its repositories.
 func NewService(stores Stores) *Service {
 	return &Service{stores: stores}
 }
@@ -49,7 +46,6 @@ func (s *Service) ListMachines(ctx context.Context, actor domain.Actor, includeR
 	return s.stores.Machines.ListMachines(ctx, ownerFilter, includeRetired)
 }
 
-// ListAdminMachines returns the full machine inventory for platform operators.
 func (s *Service) ListAdminMachines(ctx context.Context, actor domain.Actor, includeRetired bool) ([]domain.Machine, error) {
 	if !actor.CanAdmin() {
 		return nil, domain.Forbidden(

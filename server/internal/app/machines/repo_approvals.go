@@ -14,7 +14,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// RepoApprovalRefusalInput carries the details of a repository_not_approved spawn refusal.
 type RepoApprovalRefusalInput struct {
 	ActorUserID    int64
 	ActorMachineID int64
@@ -25,7 +24,6 @@ type RepoApprovalRefusalInput struct {
 	Now            time.Time
 }
 
-// RepoApprovalRefusalResult describes whether a refusal was recorded and its resolved target.
 type RepoApprovalRefusalResult struct {
 	Recorded    bool
 	MachineID   int64
@@ -38,7 +36,6 @@ type RepoApprovalRefusalResult struct {
 	RequestedAt time.Time
 }
 
-// PendingRefusedRepo represents an in-memory refused repository awaiting approval.
 type PendingRefusedRepo struct {
 	MachineID   int64
 	Key         string
@@ -48,8 +45,6 @@ type PendingRefusedRepo struct {
 	RequestedAt time.Time
 }
 
-// StaleRefusedRepoKey identifies an in-memory refusal that is now confirmed, excluded,
-// covered by a trusted root, or ignored.
 type StaleRefusedRepoKey struct {
 	MachineID int64
 	Key       string
@@ -66,7 +61,6 @@ type UnapprovedRepoCandidate struct {
 	RequestedAt *time.Time
 }
 
-// UnapprovedReposResult holds the unapproved repository candidates and any stale in-memory keys.
 type UnapprovedReposResult struct {
 	Candidates       []UnapprovedRepoCandidate
 	StaleRefusedKeys []StaleRefusedRepoKey
