@@ -50,13 +50,13 @@ func (r *deckReviewStubRepo) UpsertDeckReadFiled(_ context.Context, _, _ int64, 
 	return nil
 }
 
-func (r *deckReviewStubRepo) SetDeckStateOnFeedbackSend(_ context.Context, _, _ int64, state string, _ time.Time) error {
+func (r *deckReviewStubRepo) SetDeckStateOnFeedbackSend(_ context.Context, _ int64, state string, _ time.Time) error {
 	r.markedSend = true
 	r.sendState = state
 	return nil
 }
 
-func (r *deckReviewStubRepo) SetDeckStateOnReviewExit(_ context.Context, _, _ int64, state string, _ time.Time) error {
+func (r *deckReviewStubRepo) SetDeckStateOnReviewExit(_ context.Context, _ int64, state string, _ time.Time) error {
 	r.markedExit = true
 	r.exitState = state
 	return nil
@@ -157,5 +157,51 @@ func TestSendDeckFeedbackAndFinalizeReviewExit(t *testing.T) {
 	}
 	if repo.markedExit || repo.filedComment != string(domain.DeckFeedbackCommentRead) || !repo.filedSignalled || repo.insertedCalls != 1 {
 		t.Fatalf("unexpected FinalizeDeckReviewExit state: markedExit=%v filed=%q sig=%v inserts=%d", repo.markedExit, repo.filedComment, repo.filedSignalled, repo.insertedCalls)
+	}
+}
+
+func TestDeckFeedbackClosesTheRoundFromAnAttachedThread(t *testing.T) {
+	cases := []struct {
+		name          string
+		isOrigin      bool
+		effectiveMode string
+		wantClosed    bool
+	}{
+		{"origin, editable", true, domain.DeckAccessModeEdit, true},
+		{"attached, editable", false, domain.DeckAccessModeEdit, true},
+		{"attached, read-only", false, domain.DeckAccessModeRead, false},
+	}
+	for _, c := range cases {
+		now := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
+		clk := ports.NewFakeClock(now)
+		repo := &deckReviewStubRepo{insertedMessageID: 405}
+		svc := NewService(&deckReviewStubTx{}, Stores{DeckReviews: repo}, nil, clk, domain.SecretKeyRing{})
+		ev := domain.DocumentEvent{Actor: domain.HumanEventActor("Louis"), Deck: true, DocumentID: 5, ThreadID: 11, Title: "Plan"}
+		deck := domain.Deck{ID: 5, ThreadID: 10, IsOrigin: c.isOrigin, Nature: string(domain.DeckNatureDecide), State: "ready", Round: 2}
+
+		if _, err := svc.SendDeckFeedback(context.Background(), 2, domain.ThreadSummary{ID: 11}, 11, deck, 7, "feedback", ev, c.effectiveMode); err != nil {
+			t.Fatalf("%s: unexpected SendDeckFeedback error: %v", c.name, err)
+		}
+		if repo.markedSend != c.wantClosed {
+			t.Fatalf("%s: round closed = %v, want %v", c.name, repo.markedSend, c.wantClosed)
+		}
+		if c.wantClosed && repo.sendState != "reviewed" {
+			t.Fatalf("%s: state = %q, want reviewed", c.name, repo.sendState)
+		}
+		if repo.insertedCalls != 1 {
+			t.Fatalf("%s: the answer is posted %d times, want once", c.name, repo.insertedCalls)
+		}
+
+		exitRepo := &deckReviewStubRepo{}
+		exitSvc := NewService(&deckReviewStubTx{}, Stores{DeckReviews: exitRepo}, nil, clk, domain.SecretKeyRing{})
+		if _, _, err := exitSvc.FinalizeDeckReviewExit(context.Background(), 2, domain.ThreadSummary{ID: 11}, deck, 7, "", ev, false, c.effectiveMode); err != nil {
+			t.Fatalf("%s: unexpected FinalizeDeckReviewExit error: %v", c.name, err)
+		}
+		if exitRepo.markedExit != c.wantClosed {
+			t.Fatalf("%s: review exit closed = %v, want %v", c.name, exitRepo.markedExit, c.wantClosed)
+		}
+		if c.wantClosed && exitRepo.exitState != "reviewed" {
+			t.Fatalf("%s: review exit state = %q, want reviewed", c.name, exitRepo.exitState)
+		}
 	}
 }
