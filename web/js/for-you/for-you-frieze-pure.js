@@ -469,6 +469,6 @@ export function waitingProjects(rows) {
  */
 export function filterRows(rows, project) {
   if (!project) return rows;
-  const kept = rows.filter((r) => r.kind === 'head' || r.kind === 'system' || r.project === project);
+  const kept = rows.filter((r) => r.kind === 'head' || r.kind === 'system' || r.deck || r.project === project);
   return kept.filter((r, i) => r.kind !== 'head' || (kept[i + 1] && kept[i + 1].kind !== 'head'));
 }

@@ -1,7 +1,7 @@
 // @ts-check
 
 import { clear, h } from '../core/core.js';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp, currentAppLanguage } from '../i18n/i18n-pure.js';
 import { tint } from './for-you-shape.js';
 
 /** @typedef {{ name: string, color: string | null, count: number }} Project */
@@ -16,7 +16,7 @@ import { tint } from './for-you-shape.js';
  */
 export function drawFilter(bar, projects, chosen, width, choose) {
   const fit = width < 450 ? 3 : 4;
-  const sig = JSON.stringify([projects, chosen, fit]);
+  const sig = JSON.stringify([projects, chosen, fit, currentAppLanguage()]);
   if (bar.dataset.sig === sig) return;
   bar.dataset.sig = sig;
   const chip = (/** @type {string | null} */ name, /** @type {string} */ label, /** @type {string | null} */ color, /** @type {number} */ count) => h('button', {

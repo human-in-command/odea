@@ -570,6 +570,7 @@ document.fonts?.addEventListener('loadingdone', () => drawOpen());
 
 window.addEventListener('resize', () => {
   const layout = view.list && view.list.parentElement;
+  view.sizes = null;
   if (WIDE.matches && layout && view.list?.isConnected) mountFrieze(layout);
 });
 

@@ -187,6 +187,7 @@ test('the filter shows the projects that wait, and keeps what stops an agent', (
   assert.deepEqual(waitingProjects(rows).map((p) => [p.name, p.count]), [['two', 2], ['one', 1]]);
   assert.deepEqual(filterRows(rows, 'one').map((r) => r.key), ['sys-permissions', 'h-waiting', 'q9']);
   assert.equal(filterRows(rows, null), rows);
+  assert.deepEqual(filterRows([{ key: 'd1', kind: 'waiting', rid: -1, deck: true }], 'one').map((r) => r.key), ['d1']);
 });
 
 test('coming back keeps a waiting question open and forgets a settled one', () => {
