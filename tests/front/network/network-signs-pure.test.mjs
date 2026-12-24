@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sessionSign } from '../../../web/js/network/network-signs-pure.js';
+import { sessionSign, signFactsOf } from '../../../web/js/network/network-signs-pure.js';
 
 const NOW = Date.parse('2026-12-24T12:00:00Z');
 const ago = (min) => new Date(NOW - min * 60_000).toISOString();
@@ -37,4 +37,44 @@ test('note needs a handoff waiting and a session at work; at rest it does not an
 test('working wins over warm and cold', () => {
   assert.equal(sessionSign({ working: true, lastCallAt: ago(1) }, 5, NOW), 'working');
   assert.equal(sessionSign({ working: true }, null, NOW), 'working');
+});
+
+const served = (over = {}) => ({
+  agent_type: 'claude_code', state: 'busy', hibernated: false, hibernated_at: null, handoff_note_chars: null,
+  waiting: null, started_at: '2026-12-24T10:00:00Z', ended_at: null, last_pulse_at: null, last_seen_at: ago(0),
+  messages: 3, recent: 1, handed_off: 0, chain: '', handoff_codes: null, spaces: null, all_spaces: false,
+  metrics: {
+    model: 'm', nature: 'session', state: 'measured', reason: null, context_used: 10, context_max: 100,
+    context_max_source: null, context_max_reliability: null, context_max_note: null, percent: 10,
+    in_turn_measured: null, in_turn: null, measured_at: ago(1), measured_for: ago(1), age_s: 60, stale: false, value_stale: false,
+  },
+  ...over,
+});
+
+test('a served session at work is never cold', () => {
+  assert.equal(sessionSign(signFactsOf(served(), true), 5, NOW), 'working');
+  assert.equal(sessionSign(signFactsOf(served({ state: 'listening', metrics: { ...served().metrics, measured_for: ago(30) } }), true), 5, NOW), 'working');
+});
+
+test('a served session at rest is warm or cold by its last call', () => {
+  assert.equal(sessionSign(signFactsOf(served(), false), 5, NOW), 'warm');
+  assert.equal(sessionSign(signFactsOf(served({ metrics: { ...served().metrics, measured_for: ago(5) } }), false), 5, NOW), 'cold');
+});
+
+test('a served hibernated session is hibernated, as the city draws it, whatever its state', () => {
+  assert.equal(sessionSign(signFactsOf(served({ state: 'hibernated', hibernated: true }), false), 5, NOW), 'hibernated');
+  assert.equal(sessionSign(signFactsOf(served({ state: 'will_not_answer', hibernated: true }), false), 5, NOW), 'hibernated');
+  assert.equal(sessionSign(signFactsOf(served({ state: 'hibernated', hibernated: false }), false), 5, NOW), 'hibernated');
+});
+
+test('a served session with a failed measure falls back to its measured_at, and none to cold', () => {
+  const failed = served({ metrics: { model: null, nature: 'session', state: 'failed', reason: 'x', measured_at: ago(1), context_used: null, context_max: null, percent: null } });
+  assert.equal(sessionSign(signFactsOf(failed, false), 5, NOW), 'warm');
+  assert.equal(sessionSign(signFactsOf(served({ metrics: null }), false), 5, NOW), 'cold');
+  assert.equal(sessionSign(signFactsOf(null, false), 5, NOW), 'cold');
+});
+
+test('a handoff never waits for its note in the served shape yet (#2393)', () => {
+  assert.equal(signFactsOf(served(), true).handoffAwaitingNote, false);
+  assert.equal(sessionSign(signFactsOf(served({ state: 'handoff_note' }), true), 5, NOW), 'working');
 });

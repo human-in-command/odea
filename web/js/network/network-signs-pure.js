@@ -1,5 +1,7 @@
 // @ts-check
 
+import { isHibernatedSession } from '../sessions/warm-hibernate-pure.js';
+
 /**
  * @typedef {'hibernated' | 'note' | 'working' | 'warm' | 'cold'} SessionSign
  */
@@ -26,4 +28,27 @@ export function sessionSign(session, lifetimeMin, now) {
   const last = Date.parse(s.lastCallAt || '');
   if (!Number.isFinite(lifetimeMin) || !(/** @type {number} */ (lifetimeMin) > 0) || Number.isNaN(last)) return 'cold';
   return now < last + /** @type {number} */ (lifetimeMin) * 60_000 ? 'warm' : 'cold';
+}
+
+/**
+ * @typedef {object} ServerSession
+ * @property {string} state
+ * @property {boolean} [hibernated]
+ * @property {{ measured_at?: string | null, measured_for?: string | null } | null} [metrics]
+ */
+
+/**
+ * @param {ServerSession | null | undefined} session
+ * @param {boolean} working
+ * @returns {SignFacts}
+ */
+export function signFactsOf(session, working) {
+  if (!session) return { working, hibernated: false, handoffAwaitingNote: false, lastCallAt: null };
+  const m = session.metrics;
+  return {
+    working,
+    hibernated: isHibernatedSession(session) || session.state === 'hibernated',
+    handoffAwaitingNote: false,
+    lastCallAt: m ? (m.measured_for || m.measured_at || null) : null,
+  };
 }
