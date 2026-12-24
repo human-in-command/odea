@@ -67,10 +67,10 @@ func TestReplyToFile(t *testing.T) {
 		return id
 	}
 	parent := message("three scenes")
-	first, second := file(parent, 0, "10-scene.png"), file(parent, 1, "11-scene.png")
-	file(parent, 2, "12-scene.png")
+	first, second := file(parent, 1, "10-scene.png"), file(parent, 2, "11-scene.png")
+	file(parent, 3, "12-scene.png")
 	other := message("one more")
-	foreign := file(other, 0, "other.png")
+	foreign := file(other, 1, "other.png")
 
 	operator := domain.Actor{Kind: domain.ActorOperator, UserID: userID, UserLogin: "reviewer", PlatformAdmin: true}
 	agent := domain.Actor{Kind: domain.ActorSession, UserID: userID, AgentID: agentID, SessionID: sessionID, SessionCode: "wrk01", AgentName: "worker", MachineName: "worker-box"}

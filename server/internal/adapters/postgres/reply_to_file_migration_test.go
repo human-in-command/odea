@@ -24,15 +24,23 @@ func TestReplyToFileMigration000091(t *testing.T) {
 		WITH u AS (
 			INSERT INTO users (login, display_name, email)
 			VALUES ('reply-owner', 'Reply Owner', 'reply-owner@example.test') RETURNING id
+		), mach AS (
+			INSERT INTO machines (owner_user_id, name, kind)
+			SELECT id, 'worker-box', 'machine' FROM u RETURNING id, owner_user_id
+		), ag AS (
+			INSERT INTO agents (machine_id, agent_type, name, repo)
+			SELECT id, 'codex', 'worker', 'odea' FROM mach RETURNING id
 		), th AS (
-			INSERT INTO threads (subject, scope, owner_user_id, state)
-			SELECT 'Before', 'personal', id, 'open' FROM u RETURNING id, owner_user_id
+			INSERT INTO threads (subject, scope, owner_user_id, created_by, state)
+			SELECT 'Before', 'personal', mach.owner_user_id, ag.id, 'open' FROM mach, ag
+			RETURNING id, owner_user_id, created_by
 		), parent AS (
-			INSERT INTO messages (thread_id, owner_user_id, kind, content)
-			SELECT id, owner_user_id, 'message', 'first' FROM th RETURNING id, thread_id, owner_user_id
+			INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, content)
+			SELECT id, owner_user_id, 'message', created_by, 'first' FROM th
+			RETURNING id, thread_id, owner_user_id, author_agent
 		)
-		INSERT INTO messages (thread_id, owner_user_id, kind, content, reply_to)
-		SELECT thread_id, owner_user_id, 'message', 'second', id FROM parent
+		INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, content, reply_to)
+		SELECT thread_id, owner_user_id, 'message', author_agent, 'second', id FROM parent
 	`); err != nil {
 		t.Fatalf("seed a reply: %v", err)
 	}
