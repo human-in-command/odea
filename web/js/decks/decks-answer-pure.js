@@ -57,16 +57,17 @@ function hasHumanRemark(b, inRound) {
  * @param {readonly DeckBlock[] | null | undefined} blocks
  * @param {readonly number[] | null | undefined} [roundRemarks] the ids of the remarks not
  *   sent yet; without it, every open remark of the human counts
- * @returns {{ block: DeckBlock, kind: 'choice' | 'remark' | 'empty', label: string }[]}
+ * @returns {{ block: DeckBlock, kind: 'choice' | 'remark' | 'empty', label: string, note: string }[]}
  */
 export function answerLines(blocks, roundRemarks) {
   const inRound = roundRemarks ? new Set(roundRemarks) : null;
   return choicePanels(blocks).map((block) => {
     const c = chosen(block);
-    if (c) return { block, kind: 'choice', label: c.label };
-    return hasHumanRemark(block, inRound)
-      ? { block, kind: 'remark', label: tp('te.answer_line_remark') }
-      : { block, kind: 'empty', label: tp('te.answer_line_empty') };
+    const remark = hasHumanRemark(block, inRound);
+    if (c) return { block, kind: 'choice', label: c.label, note: remark ? tp('te.answer_line_remark') : '' };
+    return remark
+      ? { block, kind: 'remark', label: tp('te.answer_line_remark'), note: '' }
+      : { block, kind: 'empty', label: tp('te.answer_line_empty'), note: '' };
   });
 }
 

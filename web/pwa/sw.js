@@ -550,6 +550,7 @@ const MODULES = [
   'usage/usage-top-pure.js',
   'usage/usage-top.js',
   'usage/usage.js',
+  'viewer/viewer-advice-pure.js',
   'viewer/viewer-deck-pane.js',
   'viewer/viewer-icons.js',
   'viewer/viewer-media.js',
