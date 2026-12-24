@@ -85,9 +85,9 @@ test('the larger the project, the fewer orders are tried around its crowns', () 
   assert.deepEqual([4, 20, 28, 40, 62, 200].map((n) => circuitSeating(n).orders), [200, 200, 102, 50, 24, 24]);
 });
 
-test('the ring of a track of two leaves the tower that covers most of it', () => {
-  const laidNet = { sig: 'a@0 b@1', tracks: [{ net: 'n', end: 'a', points: [{ x: 0, z: 0 }, { x: 200, z: 0 }] }], cells: [], pad: null };
-  const wide = [{ id: 'a', repo: 'p', x: 0, z: 0, r: 150 }, { id: 'b', repo: 'p', x: 200, z: 0, r: 12 }];
+test('the ring of a track of two reaches the one free stretch, beyond where the city looks', () => {
+  const laidNet = { sig: 'a@0 b@1', tracks: [{ net: 'n', end: 'a', points: [{ x: 0, z: 0 }, { x: 400, z: 0 }] }], cells: [], pad: null };
+  const wide = [{ id: 'a', repo: 'p', x: 0, z: 0, r: 360 }, { id: 'b', repo: 'p', x: 400, z: 0, r: 12 }];
   const at = pointAt(laidNet.tracks[0].points, clearSpot(laidNet, new Map([['n', laidNet]]), wide, 'me'));
-  assert.ok(at.x >= 150 + ROUND && at.x <= 200 - 12 - ROUND, `${at.x}`);
+  assert.ok(at.x >= 360 + ROUND && at.x <= 400 - 12 - ROUND, `${at.x}`);
 });
