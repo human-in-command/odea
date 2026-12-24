@@ -33,7 +33,7 @@ const section = (id, extra = {}) => ({ id, type: 'section', archived: false, hea
 
 cas('a live image-bearing section counts, in its place in block order', () => {
   const blocs = [image(1), section(2, { attachment: piece(200), caption: 'le contexte' }), texte(3), image(4)];
-  const l = T.documentImages(blocs);
+  const l = T.documentMedia(blocs);
   assert.deepEqual(l.map((x) => x.bloc), [1, 2, 4]);
   assert.equal(l[1].id, 200);
   assert.equal(V.imageTitle(l[1]), 'le contexte');
@@ -42,20 +42,37 @@ cas('a live image-bearing section counts, in its place in block order', () => {
 cas('an archived section, an archived block, a deleted file: excluded', () => {
   const blocs = [image(1), section(2, { archived: true, attachment: piece(200) }),
     image(3, { archived: true }), image(4, { attachment: piece(104, { deleted: true }) }), image(5)];
-  const l = T.documentImages(blocs);
+  const l = T.documentMedia(blocs);
   assert.deepEqual(l.map((x) => x.bloc), [1, 5]);
 });
 
 cas('a section without an image, a PDF: do not interrupt the sequence', () => {
   const blocs = [section(1), image(2),
     section(3, { attachment: { id: 300, name: 'r.pdf', type: 'application/pdf', deleted: false } }), image(4)];
-  const l = T.documentImages(blocs);
+  const l = T.documentMedia(blocs);
   assert.deepEqual(l.map((x) => x.bloc), [2, 4]);
+});
+
+cas('a video is in the sequence, at its place', () => {
+  const l = T.documentMedia([image(1), image(2, { attachment: piece(102, { type: 'video/mp4', name: 'v.mp4' }) }), image(3)]);
+  assert.deepEqual(l.map((x) => x.bloc), [1, 2, 3]);
+  assert.deepEqual(l.map((x) => V.isVideo(x)), [false, true, false]);
+});
+
+cas('a press on the video is the video\'s, around it the slideshow\'s', () => {
+  const on = (tag) => ({ closest: (sel) => (sel.split(',').map((x) => x.trim()).includes(tag) ? {} : null) });
+  assert.equal(V.pressIsForTheControl(on('video')), true);
+  assert.equal(V.pressIsForTheControl(on('button')), true);
+  assert.equal(V.pressIsForTheControl(on('div')), false);
+  assert.equal(V.pressIsForTheControl(null), false);
+  assert.equal(V.videoKeepsKey(on('video'), 'ArrowRight'), true);
+  assert.equal(V.videoKeepsKey(on('video'), 'Escape'), false);
+  assert.equal(V.videoKeepsKey(on('div'), 'ArrowRight'), false);
 });
 
 cas('previous / next neighbor follows this order, without wrapping', () => {
   const blocs = [image(1), section(2, { attachment: piece(200) }), texte(3), image(4, { archived: true }), image(5)];
-  const l = T.documentImages(blocs);
+  const l = T.documentMedia(blocs);
   const ids = l.map((x) => x.bloc); // [1, 2, 5]
   assert.deepEqual(ids, [1, 2, 5]);
   // from the section: next = 5, previous = 1
@@ -65,8 +82,8 @@ cas('previous / next neighbor follows this order, without wrapping', () => {
   assert.equal(V.neighbor(ids.indexOf(1), ids.length, -1), null);
   assert.equal(V.neighbor(ids.indexOf(5), ids.length, 1), null);
   // the rank of the clicked block (an attachment filed twice: we start from the block)
-  assert.equal(T.imageRank(l, 2), 1);
-  assert.equal(T.imageRank(l, 99), 0);
+  assert.equal(T.mediaRank(l, 2), 1);
+  assert.equal(T.mediaRank(l, 99), 0);
 });
 
 // -- the counter of a review deck ------------------------------------------------------------
@@ -132,12 +149,12 @@ cas('toggleZoom: from fitted enlarges, from any other zoom returns to fitted', (
 
 cas('title is caption, else section heading, never filename; counter only counts the document', () => {
   const blocs = [image(1, { caption: '' }), section(2, { attachment: piece(200), caption: '' }), image(3)];
-  const l = T.documentImages(blocs);
+  const l = T.documentMedia(blocs);
   assert.equal(l.length, 3);
   assert.equal(l[1].titre, 'S 2');
   assert.equal(V.imageTitle(l[1]), 'S 2');
   assert.equal(l[2].titre, 'légende 3');
-  assert.equal(T.imageRank(l, 3), 2);
+  assert.equal(T.mediaRank(l, 3), 2);
 });
 
 console.log(`\n${n - failures}/${n} cases OK`);

@@ -149,12 +149,12 @@ test('document viewer: its images only, in order, titled by caption', () => {
   const blocs = [bloc(1), { id: 2, type: 'text', content: 'x' }, bloc(3, { caption: null }),
     bloc(4, { attachment: { id: 104, name: 'r.pdf', type: 'application/pdf' } }),
     bloc(5, { attachment: { id: 105, name: 'f5.png', type: 'image/png', deleted: true } }), bloc(6, { attachment: { id: 101, name: 'f1.png', type: 'image/png' } })];
-  const imgs = T.documentImages(blocs);
+  const imgs = T.documentMedia(blocs);
   assert.deepEqual(imgs.map((x) => [x.bloc, x.id]), [[1, 101], [3, 103], [6, 101]]);
   assert.equal(V.imageTitle(imgs[0]), 'légende 1');
   assert.equal(V.imageTitle(imgs[1]), 'f3.png');
   // the same image filed twice: we start from the clicked block, not from the first
-  assert.equal(T.imageRank(imgs, 6), 2);
-  assert.equal(T.imageRank(imgs, 99), 0);
-  assert.equal(V.counter(T.imageRank(imgs, 6), imgs.length), '3 / 3');
+  assert.equal(T.mediaRank(imgs, 6), 2);
+  assert.equal(T.mediaRank(imgs, 99), 0);
+  assert.equal(V.counter(T.mediaRank(imgs, 6), imgs.length), '3 / 3');
 });

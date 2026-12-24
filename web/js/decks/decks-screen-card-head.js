@@ -8,8 +8,8 @@
 import { api, clear, errorBox, h, when } from '../core/core.js';
 import { bindMenu, fillMenuItems } from '../core/menu.js';
 import { authorName, renderInline, renderMermaid } from '../messages/messages.js';
-import { imageFrame, fileCard, thumbnail } from '../attachments/attachments.js';
-import { blockChoices, statusClass, headerBody, isHeader, isSection, isLiveSection, documentImages, remarksLabel, choiceShortcut, rows as rowList, laidOutRows, imageRank, headerTitle, keyStroke, fileOf, classifyDeckAttachment } from './decks-pure.js';
+import { imageFrame, fileCard, thumbnail, videoReader } from '../attachments/attachments.js';
+import { blockChoices, statusClass, headerBody, isHeader, isSection, isLiveSection, documentMedia, remarksLabel, choiceShortcut, rows as rowList, laidOutRows, mediaRank, headerTitle, keyStroke, fileOf, classifyDeckAttachment } from './decks-pure.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { blockLineDiff, versionsPath, proposalsLabel, versionLine, openOnesOf, recentVersions, responseVersions, versionHasAttachment } from './decks-pure.js';
 import { blockCommentButtonState, readingMarkers, readOffset } from './decks-pure.js';
@@ -211,8 +211,8 @@ function sectionAttachmentOf(ctx, b) {
       // place); the bar: the remark only, a section is not decided
       return h('div', { class: 'trv-section-img' },
         imageFrame(tid, /** @type {Attachment} */ (p), { size: 'm', viewer: () => {
-          const images = documentImages(state.blocks);
-          return { liste: images, index: imageRank(images, b.id), answerable: false, assemblage: videoWorkshop(b) };
+          const images = documentMedia(state.blocks);
+          return { liste: images, index: mediaRank(images, b.id), answerable: false, assemblage: videoWorkshop(b), player: (/** @type {import('../viewer/viewer-pure.js').ViewerImage} */ v) => videoReader(tid, /** @type {Attachment} */ (v)), miniature: (/** @type {number | string} */ id) => thumbnail(tid, id, 's') };
         } }), caption);
     }
     return h('div', { class: 'trv-section-file' },

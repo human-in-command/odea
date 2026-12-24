@@ -106,6 +106,37 @@ export function neighbor(i, n, direction) {
 }
 
 /**
+ * A video of the sequence: shown in its own reader, never loaded as an image.
+ * @param {{ type?: string | null } | null | undefined} p
+ * @returns {boolean}
+ */
+export function isVideo(p) {
+  return /^video\//.test((p && p.type) || '');
+}
+
+/** @param {{ closest?: (selector: string) => unknown } | null | undefined} target */
+const onVideo = (target) => !!(target && target.closest && target.closest('video'));
+
+/**
+ * A press on a button or on the video is theirs; anywhere else it is the stage's gesture.
+ * @param {{ closest?: (selector: string) => unknown } | null | undefined} target
+ * @returns {boolean}
+ */
+export function pressIsForTheControl(target) {
+  return !!(target && target.closest && target.closest('button, video'));
+}
+
+/**
+ * The arrows move inside a focused video, not to the next item.
+ * @param {{ closest?: (selector: string) => unknown } | null | undefined} target
+ * @param {string} key
+ * @returns {boolean}
+ */
+export function videoKeepsKey(target, key) {
+  return (key === 'ArrowLeft' || key === 'ArrowRight') && onVideo(target);
+}
+
+/**
  * "2 / 5"; nothing for a single image.
  * @param {number} i
  * @param {number} n
