@@ -67,6 +67,9 @@ function open(/** @type {any} */ THREE, /** @type {any} */ host, /** @type {any}
 /** A color of the page, kept as it is by the scene. */
 const inkOf = (/** @type {any} */ v, /** @type {any} */ css) => new v.THREE.Color().setStyle(css, 'srgb-linear');
 
+/** The same colour, stronger: what is at work stands out without paling. */
+const deep = (/** @type {any} */ color) => color.clone().offsetHSL(0, 0.15, -0.1);
+
 const nearer = (/** @type {any} */ v, /** @type {any} */ factor) => { v.zoom = Math.max(0.3, Math.min(1.4, v.zoom * factor)); };
 
 /** The wheel and one finger go through time, Ctrl and two fingers come nearer, a click opens. */
@@ -204,7 +207,7 @@ function buildColumns(/** @type {any} */ v, /** @type {any} */ p, /** @type {any
     const from = Math.max(c.born, now - REACH_MS), to = Math.min(c.end, now);
     if (to <= from) continue;
     const lit = worksAt(c, at, now), here = presence(c, at), { x, z } = p.places.get(c.id);
-    const color = lit ? hue.clone().lerp(white, 0.2) : hue.clone().multiplyScalar(0.7);
+    const color = lit ? deep(hue) : hue.clone().multiplyScalar(0.7);
     const level = (/** @type {any} */ t) => ({ when: seconds(t), r: radiusOf(contextAt(c, t, now)), color,
       alpha: (lit ? 0.92 - 0.3 * Math.max(0, (at - t) / REACH_MS) : 0.56 - 0.18 * Math.max(0, (at - t) / REACH_MS)) * here });
     const levels = [level(from)];
@@ -213,7 +216,7 @@ function buildColumns(/** @type {any} */ v, /** @type {any} */ p, /** @type {any
     addColumn(shape, x, z, levels);
     const ended = c.end <= now;
     addCap(shape, x, z, levels[levels.length - 1].r * (ended ? 1.25 : 1), seconds(to),
-      lit ? hue.clone().lerp(white, 0.55) : hue.clone().multiplyScalar(ended ? 0.95 : 0.85), (ended ? 0.85 : lit ? 0.95 : 0.7) * here);
+      lit ? hue.clone().lerp(white, 0.3) : hue.clone().multiplyScalar(ended ? 0.95 : 0.85), (ended ? 0.85 : lit ? 0.95 : 0.7) * here);
     addBirth(births, p, c, data, hue.clone().lerp(white, 0.2), 0.34 * here, 7);
   }
   swap(v, p, 'columns', shape, 'column');
@@ -267,7 +270,7 @@ function writeLabels(/** @type {any} */ v, /** @type {any} */ data) {
   [1, 2].forEach((i) => {
     if (!v.order[i]) return;
     const side = label(v, v.order[i].toUpperCase(), [0, 0, 0], `letter-spacing:.2em;font-weight:600;opacity:.85;color:${data.tints.get(v.order[i])}`);
-    side.style.left = i === 1 ? '8%' : '92%'; side.style.top = '110px';
+    standOver(v, data, v.order[i], side, level(data.at));
   });
   // the hours, newest first, each clear of the one above
   let last = -1e9;
@@ -283,6 +286,21 @@ function writeLabels(/** @type {any} */ v, /** @type {any} */ data) {
   }
   const sun = writeSun(v, data, p, level);
   writeNames(v, data, p, level(data.at), sun);
+}
+
+/** Puts the name of a project at the side above the middle of its columns. */
+function standOver(/** @type {any} */ v, /** @type {any} */ data, /** @type {any} */ repo, /** @type {any} */ el, /** @type {any} */ height) {
+  const p = v.projects.get(repo), w = v.root.clientWidth, hi = v.root.clientHeight;
+  const here = data.columns.filter((/** @type {any} */ c) => c.repo === repo && p.places.has(c.id) && !gone(c, data.now));
+  if (!here.length) return;
+  const tops = here.map((/** @type {any} */ c) => {
+    const q = p.places.get(c.id);
+    const s = new v.THREE.Vector3(q.x, height, q.z).multiply(p.group.scale).add(p.group.position).project(v.camera);
+    return [(s.x + 1) / 2 * w, (1 - s.y) / 2 * hi];
+  });
+  const xs = tops.map((/** @type {number[]} */ t) => t[0]), half = el.offsetWidth / 2 + 8;
+  el.style.left = `${Math.max(half, Math.min(w - half, (Math.min(...xs) + Math.max(...xs)) / 2))}px`;
+  el.style.top = `${Math.max(110, Math.min(...tops.map((/** @type {number[]} */ t) => t[1])) - 28)}px`;
 }
 
 /** The sun of the human beside the trunk, a little above the slice, and what they said going
@@ -327,7 +345,7 @@ function writeNames(/** @type {any} */ v, /** @type {any} */ data, /** @type {an
   const at = named.map((/** @type {any} */ c) => ({ c, s: on(p.places.get(c.id)) })).sort((/** @type {any} */ a, /** @type {any} */ b) => a.s[1] - b.s[1]);
   // above every column of the shape, not only the named ones
   const shape = data.columns.filter((/** @type {any} */ c) => c.repo === v.focus && p.places.has(c.id) && !gone(c, data.now));
-  const top = Math.max(230, Math.min(...shape.map((/** @type {any} */ c) => on(p.places.get(c.id))[1])) - 40);
+  const top = Math.max(96 + 20 * (named.length - 1), Math.min(...shape.map((/** @type {any} */ c) => on(p.places.get(c.id))[1])) - 30);
   // the sun and its name are taken already
   /** @type {{x: number, y: number, half: number}[]} */ const taken = [{ x: sun[0], y: sun[1], half: 30 }, { x: sun[0], y: sun[1] + 30, half: 40 }];
   for (const { c, s } of at) {
