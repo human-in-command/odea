@@ -557,4 +557,35 @@ func TestDeckUIActionsIntegration(t *testing.T) {
 			t.Fatalf("expected 422 for >200,000-char deck remark, got %d body=%s", recTooLongDeck.Code, recTooLongDeck.Body.String())
 		}
 	})
+
+	// 6. A deck sent with a remark and no choice reads "read", not "decided" (#2317).
+	recBare := call(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks", threadID), agentActor, map[string]any{
+		"title": "Remarks only",
+	})
+	if recBare.Code != http.StatusCreated {
+		t.Fatalf("create deck without choice: status=%d body=%s", recBare.Code, recBare.Body.String())
+	}
+	var bareResp map[string]any
+	_ = json.Unmarshal(recBare.Body.Bytes(), &bareResp)
+	bareID := int64(bareResp["id"].(float64))
+	recPanel := call(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks/%d/blocks", threadID, bareID), agentActor, map[string]any{
+		"type": "text", "content": "Which one?", "choices": []string{"One", "Two"},
+	})
+	if recPanel.Code != http.StatusCreated {
+		t.Fatalf("add panel: status=%d body=%s", recPanel.Code, recPanel.Body.String())
+	}
+	recNote := call(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/decks/%d/remarks", threadID, bareID), opActor, map[string]any{
+		"body": "Neither of them",
+	})
+	if recNote.Code != http.StatusCreated {
+		t.Fatalf("add deck remark: status=%d body=%s", recNote.Code, recNote.Body.String())
+	}
+	recBareSend := call(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/decks/%d/feedback", threadID, bareID), opActor, map[string]any{
+		"action": "send",
+	})
+	var bareSent map[string]any
+	_ = json.Unmarshal(recBareSend.Body.Bytes(), &bareSent)
+	if recBareSend.Code != http.StatusOK || bareSent["comment"] != "read" {
+		t.Fatalf("send without choice: status=%d body=%s", recBareSend.Code, recBareSend.Body.String())
+	}
 }
