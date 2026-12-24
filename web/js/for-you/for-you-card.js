@@ -9,6 +9,7 @@ import { sceneTint } from '../core/tints-pure.js';
 import { ptState } from './for-you-shared.js';
 import { splitQuestion } from './for-you-frieze-pure.js';
 import { bodySize, cardHeight, titleSize } from './for-you-shape-pure.js';
+import { imageSpan } from './for-you-images-pure.js';
 /** @typedef {import('./for-you-frieze-pure.js').Row} Row */
 /** @typedef {import('./for-you-shape-pure.js').ShapeLayout} ShapeLayout */
 
@@ -29,6 +30,19 @@ function headline(card) {
   body.before(h('h2', { class: 'pt-ctitle' }, refNodes(title)));
   if (rest) clear(body).append(...h('div', null, renderText(rest)).childNodes);
   else body.remove();
+}
+
+/** @param {HTMLElement} card */
+function arrangeImages(card) {
+  for (const img of /** @type {HTMLImageElement[]} */ ([...card.querySelectorAll('.pt-cbody img.msg-img')])) {
+    const group = img.parentElement;
+    img.dataset.span = imageSpan(group ? group.querySelectorAll(':scope > img.msg-img').length : 1);
+    if (img.dataset.arranged) continue;
+    img.dataset.arranged = '1';
+    const missing = () => img.replaceWith(h('span', { class: 'pt-img-missing', text: tp('pt.image_missing') }));
+    img.addEventListener('error', missing, { once: true });
+    if (img.complete && img.naturalWidth === 0) missing();
+  }
 }
 
 /** @param {HTMLElement} card */
@@ -140,6 +154,7 @@ export function warmImages(content) {
  */
 export function dressCard(card, row) {
   headline(card);
+  arrangeImages(card);
   if (!card.classList.contains('pt-fr-past')) { showConfidences(card); armCard(card); }
   gestures(card);
   columns(card);
