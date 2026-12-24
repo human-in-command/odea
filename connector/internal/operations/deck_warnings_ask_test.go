@@ -21,7 +21,7 @@ func TestWarningLinesNameOdeaAskForQuestionsWithoutFile(t *testing.T) {
 
 func TestWarningLinesNameOdeaDocReadyForAnsweredDraft(t *testing.T) {
 	lines := warningLines(nil, "42", "12", []apiv3.DeckWarning{
-		{Code: apiv3.DeckWarningAnsweredInDraft, Message: "The human has answered this version."},
+		{Code: apiv3.DeckWarningNextVersionInDraft, Message: "The human has answered this version."},
 	})
 	if len(lines) != 2 {
 		t.Fatalf("want the warning and one fix line, got %q", lines)

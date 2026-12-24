@@ -70,8 +70,8 @@ func DeckWarnings(d Deck) []DeckWarning {
 	if d.State == "draft" && d.Round > 1 && d.ReviewedAt != nil && d.ArchivedAt == nil &&
 		d.Audience != DeckAudienceAgents && d.Nature != string(DeckNatureRead) {
 		warnings = append(warnings, DeckWarning{
-			Code:    DeckWarningAnsweredInDraft,
-			Message: "The human has already answered this deck: this change is in its next version, a draft they do not see until you deliver it.",
+			Code:    DeckWarningNextVersionInDraft,
+			Message: "The human is done with this version of the deck: this change is in the next one, a draft they do not see until you deliver it.",
 		})
 	}
 	return warnings

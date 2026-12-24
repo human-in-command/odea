@@ -21,7 +21,7 @@ func warningLines(d *apiv3.DeckResponse, thread, docID string, warnings []apiv3.
 			if w.Code == apiv3.DeckWarningQuestionNotShown {
 				out = append(out, "  then: odea doc edit "+thread+" "+docID+" --question= removes the deck's question, and this warning")
 			}
-		case apiv3.DeckWarningAnsweredInDraft:
+		case apiv3.DeckWarningNextVersionInDraft:
 			out = append(out, "  once all your changes are in: odea doc ready "+thread+" "+docID)
 		case apiv3.DeckWarningNoPanelTitle:
 			out = append(out, untitledFixes(d, thread, docID)...)

@@ -921,6 +921,7 @@ export interface Apiv3DeckFileResponse {
   block: Apiv3BlockResponse;
   line?: Apiv3DeckFileLineResponse;
   round: number;
+  warnings: Apiv3DeckWarning[] | null;
 }
 
 /** Go: odea/shared/apiv3.DeckLifecycleResponse */
@@ -1108,7 +1109,7 @@ export interface Apiv3DeckWarning {
 }
 
 /** Go: odea/shared/apiv3.DeckWarningCode */
-export type Apiv3DeckWarningCode = 'answered_deck_in_draft' | 'deck_question_not_shown' | 'deck_without_question' | 'panels_without_recommended' | 'panels_without_title' | 'questions_without_file';
+export type Apiv3DeckWarningCode = 'deck_question_not_shown' | 'deck_without_question' | 'next_version_in_draft' | 'panels_without_recommended' | 'panels_without_title' | 'questions_without_file';
 
 /** Go: odea/shared/apiv3.DeckWrittenResponse */
 export interface Apiv3DeckWrittenResponse {
@@ -10876,11 +10877,11 @@ export interface Routes {
   'POST /api/v3/threads/{thread_id}/attachments': Apiv3AttachmentUploadResponse;
   'POST /api/v3/threads/{thread_id}/attachments/{attachment_id}/archive': Apiv3AttachmentArchiveResponse;
   'POST /api/v3/threads/{thread_id}/attachments/{attachment_id}/restore': Apiv3AttachmentArchiveResponse;
-  'POST /api/v3/threads/{thread_id}/blocks/{block_id}/archive': Apiv3BlockResponse;
-  'POST /api/v3/threads/{thread_id}/blocks/{block_id}/move': Apiv3BlockResponse;
+  'POST /api/v3/threads/{thread_id}/blocks/{block_id}/archive': Apiv3BlockEditedResponse;
+  'POST /api/v3/threads/{thread_id}/blocks/{block_id}/move': Apiv3BlockEditedResponse;
   'POST /api/v3/threads/{thread_id}/blocks/{block_id}/proposals': ContentBlockCorrectedResponse | ContentProposalCreateResponse;
   'POST /api/v3/threads/{thread_id}/blocks/{block_id}/remarks': Apiv3BlockRemarkCreatedResponse;
-  'POST /api/v3/threads/{thread_id}/blocks/{block_id}/restore': Apiv3BlockResponse;
+  'POST /api/v3/threads/{thread_id}/blocks/{block_id}/restore': Apiv3BlockEditedResponse;
   'POST /api/v3/threads/{thread_id}/blocks/{block_id}/status': Apiv3BlockChangedResponse;
   'POST /api/v3/threads/{thread_id}/blocks/{block_id}/verdict': Apiv3BlockChangedResponse;
   'POST /api/v3/threads/{thread_id}/close': Apiv3Thread;
@@ -11010,11 +11011,11 @@ export interface Routes {
   'POST /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}/archive': Apiv3AttachmentArchiveResponse;
   'POST /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}/erase': UiEraseAttachmentJSON;
   'POST /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}/restore': Apiv3AttachmentArchiveResponse;
-  'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/archive': Apiv3BlockResponse;
-  'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/move': Apiv3BlockResponse;
+  'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/archive': Apiv3BlockEditedResponse;
+  'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/move': Apiv3BlockEditedResponse;
   'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/proposals': ContentBlockCorrectedResponse | ContentProposalCreateResponse;
   'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/remarks': Apiv3BlockRemarkCreatedResponse;
-  'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/restore': Apiv3BlockResponse;
+  'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/restore': Apiv3BlockEditedResponse;
   'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status': Apiv3BlockChangedResponse;
   'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/verdict': Apiv3BlockChangedResponse;
   'POST /api/v3/ui/threads/{thread_id}/close': Apiv3Thread;

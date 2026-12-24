@@ -103,7 +103,7 @@ func TestDeckWarningCodeIsListed(t *testing.T) {
 	}
 }
 
-func TestDeckWarningAnsweredInDraftCases(t *testing.T) {
+func TestDeckWarningNextVersionInDraftCases(t *testing.T) {
 	answered := &testTime
 	cases := []struct {
 		name string
@@ -121,7 +121,7 @@ func TestDeckWarningAnsweredInDraftCases(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			got := warningsOf(c.deck, DeckWarningAnsweredInDraft)
+			got := warningsOf(c.deck, DeckWarningNextVersionInDraft)
 			if len(got) != c.want {
 				t.Fatalf("want %d warning(s), got %d: %+v", c.want, len(got), got)
 			}
