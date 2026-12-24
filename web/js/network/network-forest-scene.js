@@ -19,12 +19,12 @@ import { disposeColumns, makeColumns, setColumns, setInstant, setStates } from '
 import { lightProjectColor } from './network-view-colors-pure.js';
 import { activity } from './network-forest-activity.js';
 import { discussionModel, islandsOf, messagesStamp } from './network-forest-messages-pure.js';
-import { disposeMessages, frameMessages, makeMessages, setChoice, setMessages } from './network-forest-messages.js';
+import { disposeMessages, frameMessages, makeMessages, setChoice, setHalos, setMessages } from './network-forest-messages.js';
 import { disposeHeads, frameHeads, makeHeads } from './network-forest-heads.js';
 import { PLACE_EVERY_MS } from './network-forest-names-pure.js';
 import { candidatesOf, followNames, layoutNames, makeNames } from './network-forest-names.js';
 import { toolOf } from './network-identity-pure.js';
-import { headsAt, workingAt } from './network-forest-heads-pure.js';
+import { haloValues, headsAt, workingAt } from './network-forest-heads-pure.js';
 export { NAME_RETURN_WAIT_MS } from './network-view-names-pure.js';
 import { lives } from './network-forest-time.js';
 
@@ -514,6 +514,7 @@ function headsFrame(v, atMs, at, nowMs) {
   const heads = headsAt(v.columns, { atMs, at, works: workingAt(v.columns, atMs, nowMs),
     rgbOf: (/** @type {string} */ code) => v.colour.get(code) ?? null, toolOf });
   frameHeads(v.heads, heads, v.width, v.height);
+  if (v.msg) setHalos(v.msg, haloValues(heads));
 }
 
 /**

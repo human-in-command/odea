@@ -242,6 +242,7 @@ export function makeMessages(THREE, light) {
     nodes: part(quadGeometry(THREE, 1), mat.node, 6.6),
     present: part(quadGeometry(THREE, 1), mat.present, 9.4),
     glows: part(glowGeometry(THREE, GLOW_CAP), mat.glow, 9),
+    workGlows: part(glowGeometry(THREE, GLOW_CAP), mat.glow, 9),
     goldGlows: part(glowGeometry(THREE, 4), mat.goldGlow, 9),
   };
   parts.birthOver.visible = false;
@@ -504,6 +505,14 @@ function fillQuads(mesh, values, stride) {
   g.instanceCount = count;
   g.getAttribute('iA').needsUpdate = true;
   if (c) g.getAttribute('iC').needsUpdate = true;
+}
+
+/**
+ * @param {any} m
+ * @param {number[]} halos eight values per halo: its place and size, then its colour and alpha
+ */
+export function setHalos(m, halos) {
+  fillQuads(m.parts.workGlows, halos, 8);
 }
 
 /**

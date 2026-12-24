@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chainsOf } from '../../../web/js/network/network-forest-columns-pure.js';
-import { headsAt, workingAt } from '../../../web/js/network/network-forest-heads-pure.js';
+import { haloValues, headsAt, workingAt } from '../../../web/js/network/network-forest-heads-pure.js';
 
 const T0 = Date.UTC(2026, 11, 24, 8, 0);
 const H = 3600000;
@@ -32,4 +32,12 @@ test('a column without a session at the instant has no head', () => {
   const columns = [{ chain: chainsOf([life({ startMs: T0 + H, endMs: T0 + 2 * H })])[0], place: { x: 0, z: 0 } }];
   assert.deepEqual(workingAt(columns, T0, NOW), new Map());
   assert.deepEqual(headsAt(columns, { atMs: T0, at: 0, works: new Map(), rgbOf: () => [0, 0, 0], toolOf: (t) => t }), []);
+});
+
+test('a head at work has a halo above it in its colour, a head at rest has none', () => {
+  const heads = [
+    { tool: 'codex', x: 1, y: 2, z: 3, work: true, rgb: [0.1, 0.2, 0.3] },
+    { tool: 'codex', x: 4, y: 2, z: 5, work: false, rgb: [1, 1, 1] },
+  ];
+  assert.deepEqual(haloValues(heads), [1, 6, 3, 135, 0.1, 0.2, 0.3, 0.5]);
 });

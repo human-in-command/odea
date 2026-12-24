@@ -2,6 +2,10 @@
 
 import { columnAt, lifeAt, STATE } from './network-forest-columns-pure.js';
 
+const HALO_LIFT = 4;
+const HALO_SIZE = 50 + 85 * Math.sqrt(1);
+const HALO_ALPHA = 0.5;
+
 /**
  * @typedef {import('./network-forest-columns-pure.js').Life} Life
  * @typedef {{ chain: Life[], place: { x: number, z: number } }} HeadColumn
@@ -22,6 +26,14 @@ export function workingAt(columns, atMs, nowMs) {
     if (life) out.set(life.code, columnAt(column.chain, atMs, nowMs).state === STATE.working);
   }
   return out;
+}
+
+/**
+ * @param {Head[]} heads
+ * @returns {number[]} eight values per head at work: a halo above it, its size, its colour and its alpha
+ */
+export function haloValues(heads) {
+  return heads.filter((h) => h.work).flatMap((h) => [h.x, h.y + HALO_LIFT, h.z, HALO_SIZE, h.rgb[0], h.rgb[1], h.rgb[2], HALO_ALPHA]);
 }
 
 /**
