@@ -19,14 +19,12 @@ type ProjectIndexRepo struct {
 	NoSupervised bool
 }
 
-// ProjectIndexPresence is a declared, non-archived folder of a repository on a machine.
 type ProjectIndexPresence struct {
 	RepositoryID int64
 	MachineID    int64
 	Path         string
 }
 
-// SessionProjectInput is what a session says about where it works.
 type SessionProjectInput struct {
 	RepositoryID *int64 // the linked repository, often unset
 	Remote       string // git remote URL of the working copy

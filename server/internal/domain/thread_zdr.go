@@ -84,7 +84,6 @@ func (z ThreadZDR) inThread(threadID int64) (sessions []ThreadSession, client bo
 	return sessions, client
 }
 
-// Notices returns the lines the threads call for, one per thread and subscription.
 func (z ThreadZDR) Notices() []ThreadZDRNotice {
 	var out []ThreadZDRNotice
 	done := make(map[int64]bool)
@@ -118,7 +117,6 @@ func (z ThreadZDR) Notices() []ThreadZDRNotice {
 	return out
 }
 
-// Said reports whether a line already written in the thread makes this one needless.
 func (n ThreadZDRNotice) Said(written []ThreadZDRNotice) bool {
 	for _, w := range written {
 		if w.ThreadID == n.ThreadID && w.Subscription == n.Subscription && (w.Client || !n.Client) {
@@ -128,7 +126,6 @@ func (n ThreadZDRNotice) Said(written []ThreadZDRNotice) bool {
 	return false
 }
 
-// Line is the text agents read.
 func (n ThreadZDRNotice) Line() string {
 	if n.Client {
 		return fmt.Sprintf("%s is not ZDR, and runs a session that works for a client under ZDR: %s. The owner decides.", n.Label, strings.Join(n.Sessions, ", "))
@@ -136,7 +133,6 @@ func (n ThreadZDRNotice) Line() string {
 	return fmt.Sprintf("%s is not ZDR: talk freely, without the client's confidential data.", n.Label)
 }
 
-// Event is the thread event of the line.
 func (n ThreadZDRNotice) Event() InvitedEvent {
 	detail := &ZDRDetail{Client: n.Client, Label: n.Label, Subscription: n.Subscription}
 	if n.Client {
@@ -158,7 +154,6 @@ func IsQuietSystemEvent(event string, eventData []byte) bool {
 	return json.Unmarshal(eventData, &data) == nil && (data.By == ThreadZDREvent || data.Cause == ThreadZDREvent)
 }
 
-// WithoutLoneQuietItems holds back quiet lines while nothing else is to be delivered.
 func WithoutLoneQuietItems(items []DeliveryItem) []DeliveryItem {
 	for _, it := range items {
 		if !it.Quiet {

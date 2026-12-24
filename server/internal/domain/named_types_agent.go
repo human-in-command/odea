@@ -14,7 +14,6 @@ const (
 	AgentNatureApplication AgentNature = "application"
 )
 
-// AllAgentNatures returns every agent nature.
 func AllAgentNatures() []AgentNature {
 	return []AgentNature{
 		AgentNatureTool,
@@ -24,7 +23,6 @@ func AllAgentNatures() []AgentNature {
 	}
 }
 
-// Valid reports whether n is one of the closed list.
 func (n AgentNature) Valid() bool { return inList(n, AllAgentNatures()) }
 
 // AgentTypeNature returns the nature of an agents.agent_type value:

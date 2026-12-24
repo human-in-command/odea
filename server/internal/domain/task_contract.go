@@ -42,7 +42,6 @@ type TaskContract = apiv3.TaskContract
 // action DTOs use a single definition.
 type OutputSchema = apiv3.OutputSchema
 
-// TaskDeliveryPayload is the validated result of a POST /api/v3/sessions/me/deliver request.
 type TaskDeliveryPayload struct {
 	Status     TaskDeliveryStatus
 	Output     any
@@ -60,7 +59,6 @@ var supportedOutputSchemaTypes = map[string]bool{
 	"null":    true,
 }
 
-// HasJSONValue reports whether raw contains a non-empty, non-null JSON value.
 func HasJSONValue(raw []byte) bool {
 	trimmed := bytes.TrimSpace(raw)
 	return len(trimmed) > 0 && !bytes.Equal(trimmed, []byte("null"))
@@ -150,7 +148,6 @@ func ParseTaskContractFromOutputSchema(raw []byte) (TaskContract, *Refusal) {
 	return TaskContract{OutputSchema: schema}, nil
 }
 
-// ParseTaskContractJSON unmarshals a persisted sessions.task_contract JSONB value.
 func ParseTaskContractJSON(raw []byte) (TaskContract, error) {
 	trimmed := bytes.TrimSpace(raw)
 	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {

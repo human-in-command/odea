@@ -7,7 +7,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// UsageMinuteInput is one recorded activity minute of a session.
 type UsageMinuteInput struct {
 	Minute             time.Time
 	WorkingSeconds     int
@@ -21,7 +20,6 @@ type UsageMinuteInput struct {
 	RequestsReported   bool
 }
 
-// UsageHandoffEventInput is a handoff or sleep event of a session at a time.
 type UsageHandoffEventInput struct {
 	Kind            apiv3.UsageMinuteEventKind
 	At              time.Time

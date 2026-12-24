@@ -19,7 +19,6 @@ func DefaultAccountKey(provider string) string {
 	return strings.ToLower(strings.TrimSpace(provider)) + ":default"
 }
 
-// IsDefaultAccountKey reports whether key is the default key of provider.
 func IsDefaultAccountKey(provider, key string) bool {
 	return strings.EqualFold(strings.TrimSpace(key), DefaultAccountKey(provider))
 }

@@ -9,7 +9,6 @@ const (
 	ReminderDelayWeek = "1w"
 )
 
-// ReminderRank is where a question card stands for one person at a given time.
 type ReminderRank string
 
 const (
@@ -35,7 +34,6 @@ func ReminderDelayDuration(delay string) (time.Duration, bool) {
 	return 0, false
 }
 
-// ReminderRankAt computes the rank of a card from its reminder time.
 func ReminderRankAt(remindAt *time.Time, now time.Time) ReminderRank {
 	if remindAt == nil {
 		return ReminderRankNormal

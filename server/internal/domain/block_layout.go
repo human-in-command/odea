@@ -7,7 +7,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// MaxPanelsPerRow bounds how many panels stand side by side.
 const MaxPanelsPerRow = 3
 
 // DeckLaidOut reports whether the agent placed the panels of a deck itself: one of

@@ -81,7 +81,6 @@ func NormalizeMeasuredPresence(in MeasuredPresence) (MeasuredPresence, *Refusal)
 	}, nil
 }
 
-// NormalizeDriftItem validates and normalizes a collector drift entry.
 func NormalizeDriftItem(in DriftInput, defaultDetectedAt time.Time) (RepositoryDrift, *Refusal) {
 	kind := strings.ToLower(strings.TrimSpace(in.Kind))
 	if !validDriftKinds[kind] {
@@ -145,7 +144,6 @@ func NormalizeDriftItem(in DriftInput, defaultDetectedAt time.Time) (RepositoryD
 	}, nil
 }
 
-// EndOfSessionRepoView is the repository state needed by the end-of-session decision.
 type EndOfSessionRepoView struct {
 	ID             int64
 	DisplayName    string
@@ -153,7 +151,6 @@ type EndOfSessionRepoView struct {
 	CurrentVersion int
 }
 
-// EndOfSessionInput gathers the facts evaluated by EndOfSessionDecision.
 type EndOfSessionInput struct {
 	IsLiaison               bool
 	MergedOnMain            bool
@@ -164,7 +161,6 @@ type EndOfSessionInput struct {
 	CommandAccess           bool
 }
 
-// EndOfSessionDecision is the outcome of the end-of-session repository question.
 type EndOfSessionDecision struct {
 	Ask            bool
 	Reason         string

@@ -24,7 +24,6 @@ func UsageCreditCauses() []string {
 	return []string{string(UnavailableCauseExhausted), string(UnavailableCauseTurnCut)}
 }
 
-// UsageChainSession is the durable end state of one session of a handoff chain.
 type UsageChainSession struct {
 	ID        int64
 	StartedAt time.Time
@@ -47,7 +46,6 @@ type UsageChainEdge struct {
 	Trigger       HandoffTrigger
 }
 
-// UsagePlanWindow is the quota window the shares of one paid plan are measured on.
 type UsagePlanWindow struct {
 	Window       string
 	Scope        string
@@ -237,7 +235,6 @@ func usageChainTierVerdict(items map[int64]apiv3.UsageSessionItem, chain usageCh
 	return usageLaunchUnshared
 }
 
-// usagePaidLaunch sums the shares and margins of a chain that stayed on one plan.
 func usagePaidLaunch(in UsageModelsInput, items map[int64]apiv3.UsageSessionItem, chain usageChain, l usageLaunch, first apiv3.UsageSessionItem) (usageLaunch, usageLaunchVerdict) {
 	if first.ToolAccountID == nil {
 		return l, usageLaunchUnknownShare

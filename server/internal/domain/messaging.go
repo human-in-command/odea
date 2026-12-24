@@ -81,7 +81,6 @@ const (
 	PendingInviteStateCancelled      PendingInviteState = "cancelled"
 )
 
-// AllPendingInviteStates returns every pending team agent invite state.
 func AllPendingInviteStates() []PendingInviteState {
 	return []PendingInviteState{
 		PendingInviteStatePending,
@@ -92,7 +91,6 @@ func AllPendingInviteStates() []PendingInviteState {
 	}
 }
 
-// Valid reports whether s is in the closed PendingInviteState list.
 func (s PendingInviteState) Valid() bool { return inList(s, AllPendingInviteStates()) }
 
 const (
@@ -132,7 +130,6 @@ type PendingAgentInvite struct {
 	OwnerName         string
 }
 
-// Thread represents a conversation thread in Odea.
 type Thread struct {
 	ID             int64
 	Type           string
@@ -173,7 +170,6 @@ func (t Thread) PublishesToTeamChannel() bool {
 	return t.TeamID != nil && *t.TeamID > 0 && (t.TeamVisibility == "" || t.TeamVisibility == "team")
 }
 
-// ThreadParticipant represents an agent (and optional session) participating in a thread.
 type ThreadParticipant struct {
 	ID          int64
 	ThreadID    int64
@@ -192,7 +188,6 @@ type ThreadParticipant struct {
 	OwnerUserID int64
 }
 
-// Handle returns the canonical address for this participant.
 func (p ThreadParticipant) Handle() string {
 	if p.AgentName == "" {
 		return ""
@@ -206,7 +201,6 @@ func (p ThreadParticipant) Handle() string {
 	return p.AgentName + "@" + p.MachineName
 }
 
-// Ref returns the session-qualified address when a session code is bound.
 func (p ThreadParticipant) Ref() string {
 	h := p.Handle()
 	if h != "" && p.SessionCode != "" {
@@ -271,7 +265,6 @@ func participantBefore(a, b ThreadParticipant) bool {
 	return aSess < bSess
 }
 
-// ThreadDetail combines a Thread with its participants and resolved creator handle.
 type ThreadDetail struct {
 	Thread
 	Participants    []ThreadParticipant
@@ -279,7 +272,6 @@ type ThreadDetail struct {
 	ClosedByHandle  string
 }
 
-// ThreadFilter constrains thread listing queries with multi-tenant scope.
 type ThreadFilter struct {
 	OwnerUserID          int64
 	TeamIDs              []int64
@@ -293,7 +285,6 @@ type ThreadFilter struct {
 	PlatformAdmin        bool
 }
 
-// MessageFile describes one attachment carried by a message.
 type MessageFile struct {
 	ID          int64
 	Name        string
@@ -302,7 +293,6 @@ type MessageFile struct {
 	Archived    bool
 }
 
-// Message represents a message, request, or system event in a thread.
 type Message struct {
 	ID                int64
 	ThreadID          int64
@@ -408,7 +398,6 @@ type UnreceivedMessage struct {
 	AuthorMachine     string
 }
 
-// FormatLine formats an unreceived message as a compact single-line summary.
 func (u UnreceivedMessage) FormatLine() string {
 	return u.FormatLineForViewer(0)
 }
@@ -452,7 +441,6 @@ type RecipientTarget struct {
 	SessionID *int64
 }
 
-// AuthorHandle returns the canonical author handle, or empty for system messages.
 func (m Message) AuthorHandle() string {
 	if m.AuthorName == "" {
 		return ""
@@ -463,7 +451,6 @@ func (m Message) AuthorHandle() string {
 	return m.AuthorName + "@" + m.AuthorMachine
 }
 
-// MessageFilter constrains thread message pagination queries.
 type MessageFilter struct {
 	ThreadID      int64
 	ReadsFrom     int64
@@ -473,7 +460,6 @@ type MessageFilter struct {
 	BeforeID      int64
 }
 
-// MyRequestFilter constrains caller-scoped request listing queries.
 type MyRequestFilter struct {
 	AgentID       int64
 	SessionID     *int64
@@ -486,14 +472,12 @@ type MyRequestFilter struct {
 	BeforeID      int64
 }
 
-// MyRequestItem pairs a request message with its parent thread reference metadata.
 type MyRequestItem struct {
 	Message       Message
 	ThreadSubject string
 	ThreadType    string
 }
 
-// RequestStatus tracks one recipient's progress on a request message.
 type RequestStatus struct {
 	ID              int64
 	MessageID       int64
@@ -511,7 +495,6 @@ type RequestStatus struct {
 	Result          string
 }
 
-// State derives the canonical request state from durable timestamps.
 func (rs RequestStatus) State() string {
 	if rs.DoneAt != nil {
 		return RequestStateDone
@@ -522,7 +505,6 @@ func (rs RequestStatus) State() string {
 	return RequestStatePending
 }
 
-// RecipientHandle returns the canonical handle for the request recipient.
 func (rs RequestStatus) RecipientHandle() string {
 	if rs.AgentName == "" {
 		return ""
@@ -547,7 +529,6 @@ func TruncateRunes(s string, maxRunes int) string {
 	return string([]rune(s)[:maxRunes])
 }
 
-// ClampPageLimit normalizes pagination limits into the shared API v3 bounds.
 func ClampPageLimit(limit int) int {
 	if limit <= 0 {
 		return apiv3.PageLimitDefault

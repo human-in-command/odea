@@ -109,7 +109,6 @@ func FoldChains(precedent map[int64]int64, seen []int64) FoldResult {
 	}
 }
 
-// AccumulateCounts maps each counter key through keyFn and sums colliding values.
 func AccumulateCounts[K comparable](counter map[K]int, keyFn func(K) K) map[K]int {
 	out := make(map[K]int, len(counter))
 	for k, n := range counter {
@@ -119,7 +118,6 @@ func AccumulateCounts[K comparable](counter map[K]int, keyFn func(K) K) map[K]in
 	return out
 }
 
-// AccumulateSeries maps each series key through keyFn and adds colliding slices element-wise.
 func AccumulateSeries[K comparable](series map[K][]int, keyFn func(K) K) map[K][]int {
 	out := make(map[K][]int, len(series))
 	for k, s := range series {

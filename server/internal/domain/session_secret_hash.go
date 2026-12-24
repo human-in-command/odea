@@ -30,7 +30,6 @@ func (SessionSecretHash) String() string { return sessionSecretHashRedacted }
 // GoString implements fmt.GoStringer without the value.
 func (SessionSecretHash) GoString() string { return sessionSecretHashRedacted }
 
-// Format implements fmt.Formatter: every verb prints the placeholder.
 func (SessionSecretHash) Format(f fmt.State, _ rune) {
 	_, _ = io.WriteString(f, sessionSecretHashRedacted) // best-effort write to the printer
 }

@@ -9,7 +9,6 @@ import (
 
 // Project activity computation and repository search ranking.
 
-// ComputeProjectActivity computes the activity score for a repository from recent sessions and threads.
 func ComputeProjectActivity(rows []AgentActivityRow, threads []ProjectThreadActivity, now time.Time) ProjectActivity {
 	nowUTC := now.UTC()
 	cutoff := nowUTC.Add(-time.Duration(ProjectActiveWindowDays) * 24 * time.Hour)

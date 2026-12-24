@@ -18,7 +18,6 @@ type LaunchAccountInput struct {
 	Now               time.Time
 }
 
-// LaunchAccountResult is the outcome of resolving the account for a launch.
 type LaunchAccountResult struct {
 	AccountID       *int64
 	Provider        string

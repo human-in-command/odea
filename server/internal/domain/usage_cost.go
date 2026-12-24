@@ -188,7 +188,6 @@ func sessionAggregateWeight(in SessionWeightInput, pricing ModelPricingSpec, def
 	return w, unpriced, unsplit
 }
 
-// sessionMinutesWeight sums the per-minute weights of a session.
 func sessionMinutesWeight(in SessionWeightInput, pricing ModelPricingSpec, defaultTTL CacheWriteTTL, priced bool) (total, unpriced, unsplit float64) {
 	for _, m := range in.Minutes {
 		cw := int64(0)

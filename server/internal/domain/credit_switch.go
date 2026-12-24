@@ -70,7 +70,6 @@ const (
 	UnavailableCauseTurnCut        UnavailableCause = "turn_cut"
 )
 
-// Label returns the fixed factual cause shown in the emergency handoff brief.
 func (c UnavailableCause) Label() string {
 	switch c {
 	case UnavailableCauseSuspended:
@@ -390,7 +389,6 @@ func MessageAwaitsSession(waitingSince *time.Time, now time.Time) bool {
 	return waitingSince != nil && !waitingSince.After(now) && now.Sub(*waitingSince) <= CreditWaitingWindow
 }
 
-// CreditSwitchHistory is what already happened to a session on unavailability switch.
 type CreditSwitchHistory struct {
 	LaunchedByAgora bool
 	AlreadyRelayed  bool

@@ -14,7 +14,6 @@ import (
 
 // -- Key & remote normalization ----------------------------------------------
 
-// NormalizeForgeHost strips scheme, userinfo, port, and path from a forge host.
 func NormalizeForgeHost(raw string) string {
 	text := strings.TrimSpace(raw)
 	if text == "" {
@@ -45,7 +44,6 @@ func NormalizeForgeHost(raw string) string {
 	return strings.TrimRight(strings.ToLower(strings.TrimSpace(host)), ".")
 }
 
-// ResolveForgeHost applies user-defined forge host aliases with cycle protection.
 func ResolveForgeHost(host string, aliases map[string]string) string {
 	current := NormalizeForgeHost(host)
 	if current == "" || len(aliases) == 0 {
@@ -124,7 +122,6 @@ func FallbackRepoKey(machine, path string) string {
 	return fmt.Sprintf("local:%s:%s", m, p)
 }
 
-// NormalizeRepoSlug folds a repository name or path basename to a lowercase hyphenated slug.
 func NormalizeRepoSlug(text string) string {
 	base := strings.TrimRight(strings.TrimSpace(text), "/")
 	if idx := strings.LastIndex(base, "/"); idx >= 0 {

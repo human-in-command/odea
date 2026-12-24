@@ -262,7 +262,6 @@ func CountsAsBurstFollowUp(recent []ConductRecentMessage, author ConductAuthor, 
 	return now.Sub(last.CreatedAt).Seconds() >= float64(windowSec)
 }
 
-// ConductEventRecord describes a single content-free conduct event to persist.
 type ConductEventRecord struct {
 	At          time.Time
 	Rule        ConductRule
@@ -288,7 +287,6 @@ type WriteRefusalRecord struct {
 	UserAgent *string
 }
 
-// NormalizeWriteRefusalRecord enforces write_refusals column bounds safely.
 func NormalizeWriteRefusalRecord(rec WriteRefusalRecord) WriteRefusalRecord {
 	if rec.Operation == "" {
 		rec.Operation = "message"
@@ -327,7 +325,6 @@ func clipConductRunes(s string, max int) string {
 	return string(r[:max])
 }
 
-// ConductTotals holds aggregate conduct counts for a reporting window.
 type ConductTotals struct {
 	Reminded   int64    `json:"reminded"`
 	Followed   int64    `json:"followed"`
@@ -346,7 +343,6 @@ type ConductRuleStats struct {
 	FollowRate *float64 `json:"follow_rate"`
 }
 
-// ConductAgentStats holds per-agent counts and follow rate for a window.
 type ConductAgentStats struct {
 	AgentID     int64    `json:"agent_id"`
 	OwnerUserID int64    `json:"-"`
@@ -358,7 +354,6 @@ type ConductAgentStats struct {
 	FollowRate  *float64 `json:"follow_rate"`
 }
 
-// ConductWindowReport aggregates conduct stats over a single trailing window.
 type ConductWindowReport struct {
 	Days    int                 `json:"days"`
 	Totals  ConductTotals       `json:"totals"`

@@ -15,7 +15,6 @@ const (
 	ProjectStatusArchived = apiv3.ProjectStatusArchived
 )
 
-// DriftKind aliases apiv3.DriftKind.
 type DriftKind = apiv3.DriftKind
 
 // Drift kinds.
@@ -28,7 +27,6 @@ const (
 	DriftKindOther        = apiv3.DriftKindOther
 )
 
-// RepositoryAlertKind is the kind of a repository sheet review alert.
 type RepositoryAlertKind string
 
 // Repository alert kinds.
@@ -38,7 +36,6 @@ const (
 	RepositoryAlertKindConflictingEdits     RepositoryAlertKind = "conflicting_edits"
 )
 
-// AllRepositoryAlertKinds returns every repository alert kind.
 func AllRepositoryAlertKinds() []RepositoryAlertKind {
 	return []RepositoryAlertKind{
 		RepositoryAlertKindDisputeUnanswered,
@@ -47,10 +44,8 @@ func AllRepositoryAlertKinds() []RepositoryAlertKind {
 	}
 }
 
-// Valid reports whether k is one of the closed list.
 func (k RepositoryAlertKind) Valid() bool { return inList(k, AllRepositoryAlertKinds()) }
 
-// PreflightIssueKind aliases apiv3.PreflightIssueKind.
 type PreflightIssueKind = apiv3.PreflightIssueKind
 
 // Pre-flight issue kinds.
@@ -66,7 +61,6 @@ const (
 	PreflightIssueKindDomain          = apiv3.PreflightIssueKindDomain
 )
 
-// MachineKind aliases apiv3.MachineKind.
 type MachineKind = apiv3.MachineKind
 
 // Machine kinds.
@@ -75,10 +69,8 @@ const (
 	MachineKindApplication = apiv3.MachineKindApplication
 )
 
-// AllMachineKinds returns every machine kind.
 func AllMachineKinds() []MachineKind { return apiv3.AllMachineKinds() }
 
-// SheetAuthorKind aliases apiv3.SheetAuthorKind.
 type SheetAuthorKind = apiv3.SheetAuthorKind
 
 // Sheet author kinds.
@@ -88,7 +80,6 @@ const (
 	SheetAuthorKindImport = apiv3.SheetAuthorKindImport
 )
 
-// ThreadSheetState is the state of a repository sheet within a thread.
 type ThreadSheetState string
 
 // Thread sheet states.
@@ -99,7 +90,6 @@ const (
 	ThreadSheetStatePending     ThreadSheetState = "pending"
 )
 
-// AllThreadSheetStates returns every thread sheet state.
 func AllThreadSheetStates() []ThreadSheetState {
 	return []ThreadSheetState{
 		ThreadSheetStateNotShowable, ThreadSheetStateHidden,
@@ -107,7 +97,6 @@ func AllThreadSheetStates() []ThreadSheetState {
 	}
 }
 
-// Valid reports whether s is one of the closed list.
 func (s ThreadSheetState) Valid() bool { return inList(s, AllThreadSheetStates()) }
 
 // GatewayAllowedAction is an action name listed in a guest view's allowed list.
@@ -133,5 +122,4 @@ func AllGatewayAllowedActions() []GatewayAllowedAction {
 	}
 }
 
-// Valid reports whether a is one of the closed list.
 func (a GatewayAllowedAction) Valid() bool { return inList(a, AllGatewayAllowedActions()) }

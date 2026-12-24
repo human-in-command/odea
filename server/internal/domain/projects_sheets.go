@@ -28,7 +28,6 @@ func PreflightRefusal(issues []PreflightIssue) *Refusal {
 
 // -- Freshness, activity, ZDR & ranking --------------------------------------
 
-// IsSheetStale reports whether a repository sheet is absent or older than 30 days.
 func IsSheetStale(modifiedAt, verifiedAt *time.Time, now time.Time, currentVersion int) bool {
 	if currentVersion <= 0 {
 		return true
@@ -50,14 +49,12 @@ func IsSheetStale(modifiedAt, verifiedAt *time.Time, now time.Time, currentVersi
 	return now.UTC().Sub(*latest) > time.Duration(ProjectStaleDays)*24*time.Hour
 }
 
-// IsShowableOutside reports whether a repository sheet is clean and eligible for shared threads.
 func IsShowableOutside(currentVersion int, preflightOK bool, title, mark string) bool {
 	return currentVersion > 0 && preflightOK && strings.TrimSpace(title) != "" && mark != "to_review"
 }
 
 // -- Sheet diff, edit alerts & merge target selection ------------------------
 
-// ComputeSheetDiff returns the field-by-field diff between two sheet versions.
 func ComputeSheetDiff(before, after *RepositorySheetVersion) []SheetDiffEntry {
 	if before == nil || after == nil {
 		return nil
@@ -96,7 +93,6 @@ func ComputeSheetDiff(before, after *RepositorySheetVersion) []SheetDiffEntry {
 	return diffs
 }
 
-// diffReference is the comparable projection of a sheet reference used in diffs.
 type diffReference struct {
 	Topic             string `json:"topic"`
 	TargetDisplayName string `json:"target_display_name"`

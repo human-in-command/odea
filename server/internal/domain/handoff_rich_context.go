@@ -5,7 +5,6 @@ import (
 	"unicode/utf8"
 )
 
-// HandoffLineRequest builds a complete outgoing handoff checklist for a manual relay.
 func HandoffLineRequest(requester string, delayMin float64) string {
 	fixed := fmt.Sprintf(
 		": write for yourself after a memory wipe, re-read your latest messages first; "+
@@ -20,7 +19,6 @@ func HandoffLineRequest(requester string, delayMin float64) string {
 	return start + handoffName(requester, budget) + fixed
 }
 
-// HandoffAutoLineRequest builds the full outgoing checklist for a context-threshold handoff.
 func HandoffAutoLineRequest(contextUsed, threshold int, delayMin float64) string {
 	return fmt.Sprintf(
 		"Auto handoff: your context %s exceeds the %s threshold. "+
@@ -32,7 +30,6 @@ func HandoffAutoLineRequest(contextUsed, threshold int, delayMin float64) string
 	)
 }
 
-// HandoffHibernateLineRequest builds the full outgoing checklist for a warm hibernation.
 func HandoffHibernateLineRequest(delayMin float64) string {
 	return fmt.Sprintf(
 		"Automatic warm hibernation: idle session above context floor, put to sleep by Odea, not by a request from anyone. "+

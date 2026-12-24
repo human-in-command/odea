@@ -9,7 +9,6 @@ type DeclaredModelWindow struct {
 	Window int
 }
 
-// ResolvedWindow describes a resolved context window along with its provenance.
 type ResolvedWindow struct {
 	Value       *int
 	Source      string

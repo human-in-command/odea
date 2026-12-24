@@ -151,7 +151,6 @@ func isRefusalAt(refusals []SharedRefusal, at time.Time) bool {
 	return slices.ContainsFunc(refusals, func(r SharedRefusal) bool { return sameInstant(r.At, at) })
 }
 
-// sameInstant compares at the precision of the database.
 func sameInstant(a, b time.Time) bool { return a.UnixMicro() == b.UnixMicro() }
 
 func writeSharedRefusals(caps []byte, refusals []SharedRefusal) []byte {

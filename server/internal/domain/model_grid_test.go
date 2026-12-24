@@ -152,7 +152,6 @@ func TestCursorIsPickedByItself(t *testing.T) {
 	}
 }
 
-// instanceModels loads instance files for the time of a test.
 func instanceModels(t *testing.T, files map[string]string) ([]string, []error) {
 	t.Helper()
 	dir := fstest.MapFS{}

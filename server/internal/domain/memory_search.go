@@ -151,7 +151,6 @@ func SortMemoryMatches(ms []MemoryMatch) {
 	})
 }
 
-// OpenCommand returns the command that opens the match.
 func (m MemoryMatch) OpenCommand() string {
 	switch m.Kind {
 	case MemoryResultKindMessage:
@@ -168,7 +167,6 @@ func (m MemoryMatch) OpenCommand() string {
 	}
 }
 
-// JoinCommand returns the command that joins the thread.
 func (j MemoryJoinable) JoinCommand() string {
 	return fmt.Sprintf(`odea join %d "<why>"`, j.ThreadID)
 }
@@ -226,7 +224,6 @@ func findMemoryTerm(text []rune, terms []MemorySearchTerm) int {
 	return first
 }
 
-// indexMemoryWord returns where needle first starts a word of folded, or -1.
 func indexMemoryWord(folded []rune, needle string) int {
 	want, _ := foldMemoryRunes([]rune(needle))
 	if len(want) == 0 {

@@ -5,7 +5,6 @@ import (
 	"strings"
 )
 
-// unwokenNoticeMax is how many sleeping sessions a write notice names.
 const unwokenNoticeMax = 3
 
 // UnwokenNotice tells the agent who wrote a message which hibernated

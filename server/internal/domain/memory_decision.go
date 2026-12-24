@@ -9,7 +9,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// MemoryDecisionSource aliases apiv3.MemoryDecisionSource.
 type MemoryDecisionSource = apiv3.MemoryDecisionSource
 
 // Memory decision sources.
@@ -55,7 +54,6 @@ type MemoryCard struct {
 	AutoAnswer apiv3.AutoAnswerStatus
 }
 
-// MemoryRegisterEntry holds the fields of a register entry.
 type MemoryRegisterEntry struct {
 	ID          int64
 	ThreadID    int64

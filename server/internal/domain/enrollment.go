@@ -8,7 +8,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// EnrollmentRequest is a validated device-flow enrollment request.
 type EnrollmentRequest struct {
 	Machine string
 	Account string
@@ -64,7 +63,6 @@ func EnrollmentApprovalRefusal(enr Enrollment, now time.Time) *Refusal {
 	return nil
 }
 
-// EnrollmentTargetAccount returns the account the enrollment names.
 func EnrollmentTargetAccount(enr Enrollment) (string, *Refusal) {
 	account := strings.ToLower(strings.TrimSpace(enr.Account))
 	if account == "" {

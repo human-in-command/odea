@@ -2,7 +2,6 @@ package domain
 
 import "strings"
 
-// DocumentEvent records a document or deck lifecycle event.
 type DocumentEvent struct {
 	AccessMode          string                `json:"access_mode,omitempty"`
 	Action              DocumentAction        `json:"action,omitempty"`
@@ -38,7 +37,6 @@ type DocumentEvent struct {
 func (DocumentEvent) Kind() EventKind { return EventKindDocument }
 func (DocumentEvent) threadEvent()    {}
 
-// Required verifies that DocumentEvent has an actor name and a title.
 func (e DocumentEvent) Required() error {
 	if strings.TrimSpace(e.Actor.Name) == "" || strings.TrimSpace(e.Title) == "" {
 		return ErrIncompleteEvent
@@ -46,7 +44,6 @@ func (e DocumentEvent) Required() error {
 	return nil
 }
 
-// BlockStatusEvent records a decision status set on a review deck block.
 type BlockStatusEvent struct {
 	Actor      EventActor          `json:"actor"`
 	BlockID    int64               `json:"block_id,omitempty"`
@@ -61,7 +58,6 @@ type BlockStatusEvent struct {
 func (BlockStatusEvent) Kind() EventKind { return EventKindBlockStatus }
 func (BlockStatusEvent) threadEvent()    {}
 
-// Required verifies that BlockStatusEvent has an actor name and an excerpt.
 func (e BlockStatusEvent) Required() error {
 	if strings.TrimSpace(e.Actor.Name) == "" || strings.TrimSpace(e.Excerpt) == "" {
 		return ErrIncompleteEvent
@@ -69,7 +65,6 @@ func (e BlockStatusEvent) Required() error {
 	return nil
 }
 
-// BlockRemarkEvent records a remark added on a review deck block.
 type BlockRemarkEvent struct {
 	Actor      EventActor `json:"actor"`
 	BlockID    int64      `json:"block_id,omitempty"`
@@ -81,7 +76,6 @@ type BlockRemarkEvent struct {
 func (BlockRemarkEvent) Kind() EventKind { return EventKindBlockRemark }
 func (BlockRemarkEvent) threadEvent()    {}
 
-// Required verifies that BlockRemarkEvent has an actor name and an excerpt.
 func (e BlockRemarkEvent) Required() error {
 	if strings.TrimSpace(e.Actor.Name) == "" || strings.TrimSpace(e.Excerpt) == "" {
 		return ErrIncompleteEvent
@@ -89,7 +83,6 @@ func (e BlockRemarkEvent) Required() error {
 	return nil
 }
 
-// DocumentRemarkEvent records a remark added on a document as a whole.
 type DocumentRemarkEvent struct {
 	Actor      EventActor `json:"actor"`
 	DocumentID int64      `json:"document_id,omitempty"`
@@ -99,7 +92,6 @@ type DocumentRemarkEvent struct {
 func (DocumentRemarkEvent) Kind() EventKind { return EventKindDocumentRemark }
 func (DocumentRemarkEvent) threadEvent()    {}
 
-// Required verifies that DocumentRemarkEvent has an actor name and a title.
 func (e DocumentRemarkEvent) Required() error {
 	if strings.TrimSpace(e.Actor.Name) == "" || strings.TrimSpace(e.Title) == "" {
 		return ErrIncompleteEvent

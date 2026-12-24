@@ -11,7 +11,6 @@ import (
 
 const statusBadRequest = 400
 
-// RepoProposalStatus aliases apiv3.RepoProposalStatus.
 type RepoProposalStatus = apiv3.RepoProposalStatus
 
 // Repository proposal outcome statuses.
@@ -20,10 +19,8 @@ const (
 	RepoProposalStatusAlreadyConfirmed = apiv3.RepoProposalStatusAlreadyConfirmed
 )
 
-// AllRepoProposalStatuses returns every valid repository proposal status.
 func AllRepoProposalStatuses() []RepoProposalStatus { return apiv3.AllRepoProposalStatuses() }
 
-// RepoProposalState aliases apiv3.RepoProposalState.
 type RepoProposalState = apiv3.RepoProposalState
 
 // Repository proposal inventory states.
@@ -32,7 +29,6 @@ const (
 	RepoProposalStateConfirmed = apiv3.RepoProposalStateConfirmed
 )
 
-// AllRepoProposalStates returns every valid repository proposal state.
 func AllRepoProposalStates() []RepoProposalState { return apiv3.AllRepoProposalStates() }
 
 // ValidateProposeRepoActor enforces that only a personal agent session may
@@ -138,7 +134,6 @@ func ValidateProposedRepoName(rawName, canonicalKey string) (string, *string, *R
 	return trimmed, &trimmed, nil
 }
 
-// RepoProposalBaseName returns the base folder name of a canonical repository path key.
 func RepoProposalBaseName(canonicalKey string) string {
 	clean := strings.TrimRight(strings.ReplaceAll(strings.TrimSpace(canonicalKey), "\\", "/"), "/")
 	if clean == "" {

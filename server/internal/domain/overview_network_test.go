@@ -110,7 +110,6 @@ func TestFirstLauncherHeadNoneAlive(t *testing.T) {
 	}
 }
 
-// bySession groups work rows by session, as the caller indexes them.
 func bySession(rows ...WorkBucket) map[int64][]WorkBucket {
 	out := make(map[int64][]WorkBucket)
 	for _, w := range rows {

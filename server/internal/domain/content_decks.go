@@ -11,7 +11,6 @@ import (
 
 // Deck, block and gateway validation rules.
 
-// NormalizeBlockType maps wire block type aliases to canonical schema values.
 func NormalizeBlockType(raw string) (string, *Refusal) {
 	switch strings.ToLower(strings.TrimSpace(raw)) {
 	case "", "text", "texte":
@@ -30,7 +29,6 @@ func NormalizeBlockType(raw string) (string, *Refusal) {
 	}
 }
 
-// NormalizeAudience validates and normalizes deck/document audience values.
 func NormalizeAudience(raw string) (string, *Refusal) {
 	switch strings.ToLower(strings.TrimSpace(raw)) {
 	case "", "human":
@@ -47,7 +45,6 @@ func NormalizeAudience(raw string) (string, *Refusal) {
 	}
 }
 
-// DeckRoundSummary describes one review round in a deck's lifecycle.
 type DeckRoundSummary struct {
 	N          int
 	ReadyAt    *time.Time
@@ -220,7 +217,6 @@ func IsBlockDecided(status *string) bool {
 	return st != "" && st != "to_review" && st != "a_voir"
 }
 
-// ValidateGatewayName checks gateway display name bounds.
 func ValidateGatewayName(raw string) (string, *Refusal) {
 	name := strings.Join(strings.Fields(strings.TrimSpace(raw)), " ")
 	if len(name) < GatewayNameMinLen || len(name) > GatewayNameMaxLen {
@@ -234,7 +230,6 @@ func ValidateGatewayName(raw string) (string, *Refusal) {
 	return name, nil
 }
 
-// NormalizeGatewayCode strips whitespace and dashes and uppercases an activation code.
 func NormalizeGatewayCode(raw string) string {
 	cleaned := strings.ReplaceAll(strings.TrimSpace(raw), "-", "")
 	cleaned = strings.ReplaceAll(cleaned, " ", "")
@@ -290,7 +285,6 @@ type GatewayProposal struct {
 	DecidedAt        *time.Time
 }
 
-// NormalizedAction returns "create" when Action is empty or unrecognized.
 func (p GatewayProposal) NormalizedAction() string {
 	switch p.Action {
 	case GatewayProposalActionRearm, GatewayProposalActionExtend, GatewayProposalActionRevoke:
@@ -300,7 +294,6 @@ func (p GatewayProposal) NormalizedAction() string {
 	}
 }
 
-// DeckQuestionMaxLen is the longest question a deck can carry, in characters.
 const DeckQuestionMaxLen = 120
 
 // ValidateDeckQuestion checks the question of a deck: one line of 1 to

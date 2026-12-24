@@ -14,7 +14,6 @@ const (
 	ChoiceStateExcluded  = "excluded"
 )
 
-// DeclaredRepo represents a repository entry declared by a host installation.
 type DeclaredRepo struct {
 	Name      string
 	Path      string
@@ -42,7 +41,6 @@ func ZDRAllowedProviders(accounts []ToolAccount) map[string]bool {
 	return out
 }
 
-// SupervisedProviders are the providers a company supervises.
 func SupervisedProviders(accounts []ToolAccount) map[string]bool {
 	out := make(map[string]bool)
 	for _, acc := range accounts {
@@ -251,7 +249,6 @@ func DeclaredRepositoryPaths(installations []Installation, repo string) []string
 	return found
 }
 
-// lexicalPath resolves the "." and ".." segments of a host path, POSIX or Windows.
 func lexicalPath(raw string) string {
 	s := strings.TrimSpace(raw)
 	if s == "" {

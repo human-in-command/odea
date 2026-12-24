@@ -2,7 +2,6 @@ package domain
 
 import "strings"
 
-// GatewayEventDetail carries the fields specific to guest gateway lifecycle events.
 type GatewayEventDetail struct {
 	Deadline    string      `json:"deadline,omitempty"`
 	GatewayID   int64       `json:"gateway_id,omitempty"`
@@ -33,7 +32,6 @@ func (g *GatewayEventDetail) complete(actorName, guestName string, isJoined bool
 	}
 }
 
-// CreditExhaustedDetail carries the fields of a credit-exhausted alert on an invited event.
 type CreditExhaustedDetail struct {
 	ClientZDR     bool    `json:"client_zdr,omitempty"`
 	Machine       string  `json:"machine,omitempty"`
@@ -51,7 +49,6 @@ type CreditExhaustedDetail struct {
 	Window        string  `json:"window,omitempty"`
 }
 
-// CreditMovedDetail carries the fields of a credit-moved alert on an invited event.
 type CreditMovedDetail struct {
 	CreditReason string `json:"credit_reason,omitempty"`
 	Model        string `json:"model,omitempty"`
@@ -60,7 +57,6 @@ type CreditMovedDetail struct {
 	Tool         string `json:"tool,omitempty"`
 }
 
-// ZDRDetail carries the fields of a non-ZDR notice on an invited event.
 type ZDRDetail struct {
 	Client       bool     `json:"client,omitempty"`
 	Label        string   `json:"label"`
@@ -79,7 +75,6 @@ type WakeFailDetail struct {
 	Tool       string `json:"tool,omitempty"`
 }
 
-// HandoffDetail carries the fields of a handoff lifecycle line on an invited event.
 type HandoffDetail struct {
 	AccountSwitch        bool                 `json:"account_switch,omitempty"`
 	ActionID             int64                `json:"action_id,omitempty"`
@@ -140,7 +135,6 @@ type InvitedEvent struct {
 func (InvitedEvent) Kind() EventKind { return EventKindInvited }
 func (InvitedEvent) threadEvent()    {}
 
-// Required verifies that InvitedEvent has the fields required by its cause.
 func (e InvitedEvent) Required() error {
 	switch e.Cause {
 	case InviteCauseGateway:
@@ -183,7 +177,6 @@ func (e InvitedEvent) Required() error {
 	}
 }
 
-// JoinedEvent records a participant joining a thread.
 type JoinedEvent struct {
 	Action      int64               `json:"action,omitempty"`
 	Actor       EventActor          `json:"actor"`
@@ -205,7 +198,6 @@ type JoinedEvent struct {
 func (JoinedEvent) Kind() EventKind { return EventKindJoined }
 func (JoinedEvent) threadEvent()    {}
 
-// Required verifies that JoinedEvent has its required participant or gateway fields.
 func (e JoinedEvent) Required() error {
 	if e.Cause == JoinCauseGateway {
 		return e.Gateway.complete(e.Actor.Name, e.Participant, true)
@@ -216,7 +208,6 @@ func (e JoinedEvent) Required() error {
 	return nil
 }
 
-// RemovedEvent records a participant leaving or being removed from a thread.
 type RemovedEvent struct {
 	Actor            EventActor          `json:"actor"`
 	AgentID          int64               `json:"agent_id,omitempty"`
@@ -243,7 +234,6 @@ type RemovedEvent struct {
 func (RemovedEvent) Kind() EventKind { return EventKindRemoved }
 func (RemovedEvent) threadEvent()    {}
 
-// Required verifies that RemovedEvent has the fields required by its cause.
 func (e RemovedEvent) Required() error {
 	if e.Cause == RemoveCauseGateway {
 		return e.Gateway.complete(e.Actor.Name, e.Removed, false)
@@ -270,7 +260,6 @@ func (e RemovedEvent) Required() error {
 	}
 }
 
-// LeftWhoDetail carries the display and tint fields of a voluntary departure actor.
 type LeftWhoDetail struct {
 	Code      string `json:"code,omitempty"`
 	ColorHex  string `json:"color_hex,omitempty"`
@@ -281,7 +270,6 @@ type LeftWhoDetail struct {
 	Role      string `json:"role,omitempty"`
 }
 
-// LeftEvent records a participant leaving a thread voluntarily or automatically.
 type LeftEvent struct {
 	Actor            EventActor     `json:"actor,omitempty"`
 	AgentID          int64          `json:"agent_id,omitempty"`
@@ -299,7 +287,6 @@ type LeftEvent struct {
 func (LeftEvent) Kind() EventKind { return EventKindLeft }
 func (LeftEvent) threadEvent()    {}
 
-// Required verifies that LeftEvent is automatic or names who left.
 func (e LeftEvent) Required() error {
 	if e.Auto || strings.TrimSpace(e.Who) != "" ||
 		(e.WhoDetail != nil && (strings.TrimSpace(e.WhoDetail.Name) != "" || strings.TrimSpace(e.WhoDetail.Handle) != "")) {
@@ -322,7 +309,6 @@ type InvitePendingEvent struct {
 func (InvitePendingEvent) Kind() EventKind { return EventKindInvitePending }
 func (InvitePendingEvent) threadEvent()    {}
 
-// Required verifies that InvitePendingEvent identifies the invitation.
 func (e InvitePendingEvent) Required() error {
 	if e.InviteID > 0 || strings.TrimSpace(e.AgentName) != "" || strings.TrimSpace(e.RequesterHandle) != "" {
 		return nil
@@ -347,7 +333,6 @@ type InviteApprovedEvent struct {
 func (InviteApprovedEvent) Kind() EventKind { return EventKindInviteApproved }
 func (InviteApprovedEvent) threadEvent()    {}
 
-// Required verifies that InviteApprovedEvent identifies the approved invitation.
 func (e InviteApprovedEvent) Required() error {
 	if e.InviteID > 0 || strings.TrimSpace(e.AgentName) != "" {
 		return nil
@@ -377,7 +362,6 @@ func (e InviteRefusedEvent) Required() error {
 	return ErrIncompleteEvent
 }
 
-// GatewayProposalEvent records an agent proposal for a guest gateway action.
 type GatewayProposalEvent struct {
 	Action          GatewayProposalAction `json:"action,omitempty"`
 	DurationHours   int                   `json:"duration_h,omitempty"`
@@ -391,7 +375,6 @@ type GatewayProposalEvent struct {
 func (GatewayProposalEvent) Kind() EventKind { return EventKindGatewayProposal }
 func (GatewayProposalEvent) threadEvent()    {}
 
-// Required verifies that GatewayProposalEvent identifies the proposal.
 func (e GatewayProposalEvent) Required() error {
 	if e.ProposalID > 0 || strings.TrimSpace(e.Name) != "" {
 		return nil
@@ -399,7 +382,6 @@ func (e GatewayProposalEvent) Required() error {
 	return ErrIncompleteEvent
 }
 
-// GatewayProposalDecidedEvent records an operator decision on a gateway proposal.
 type GatewayProposalDecidedEvent struct {
 	Action     GatewayProposalAction `json:"action,omitempty"`
 	DecidedBy  string                `json:"decided_by,omitempty"`
@@ -422,7 +404,6 @@ func (e GatewayProposalDecidedEvent) Required() error {
 	return ErrIncompleteEvent
 }
 
-// requireSession checks that a detail exists and names its session.
 func requireSession(present bool, session func() string) error {
 	if !present || strings.TrimSpace(session()) == "" {
 		return ErrIncompleteEvent

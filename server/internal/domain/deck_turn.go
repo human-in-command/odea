@@ -42,13 +42,11 @@ func DeckTurnOf(in DeckTurnInput) DeckTurn {
 	return DeckTurnNone
 }
 
-// DeckWait is what a deck waits for: whose move it is, and how many decisions it asks.
 type DeckWait struct {
 	Turn      DeckTurn
 	Decisions int
 }
 
-// DeckDecisions counts the decisions a deck asks: its live panels that offer choices.
 func DeckDecisions(blocks []Block) int {
 	n := 0
 	for _, b := range blocks {
@@ -59,7 +57,6 @@ func DeckDecisions(blocks []Block) int {
 	return n
 }
 
-// DeckTurnInputOf reads the turn inputs from a deck loaded with its blocks and remarks.
 func DeckTurnInputOf(d Deck, filed bool) DeckTurnInput {
 	return DeckTurnInput{
 		State:        DeckState(d.State),

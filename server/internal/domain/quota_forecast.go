@@ -6,7 +6,6 @@ import (
 	"time"
 )
 
-// QuotaReading is one measure of a quota window: the share already used, in percent.
 type QuotaReading struct {
 	At          time.Time
 	Utilization float64
@@ -29,7 +28,6 @@ const (
 	QuotaUnknown = "unknown"
 )
 
-// QuotaForecastPoint is the expected use of a quota at a future time, with its margin.
 type QuotaForecastPoint struct {
 	At   time.Time
 	Low  float64
@@ -111,7 +109,6 @@ func (b quotaBurn) until(t time.Time) float64 {
 	return b.total[i-1] + (b.total[i]-b.total[i-1])*float64(t.Sub(b.at[i-1]))/float64(span)
 }
 
-// paces returns the recent and the usual pace at t, in points per hour.
 func (b quotaBurn) paces(t time.Time) (recent, usual float64) {
 	recent = (b.until(t) - b.until(t.Add(-quotaRecentSpan))) / quotaRecentSpan.Hours()
 	from := t.Add(-quotaUsualSpan)
@@ -130,7 +127,6 @@ func expectedBurn(recent, usual, hours float64) float64 {
 	return math.Max(0, burn)
 }
 
-// atRest tells whether nobody touched the quota for a day.
 func (b quotaBurn) atRest(t time.Time) bool {
 	from := t.Add(-quotaIdleSpan)
 	return !from.Before(b.at[0]) && b.until(from) == b.until(t)
@@ -244,7 +240,6 @@ func readingRounding(readings []QuotaReading) float64 {
 	return 0.5
 }
 
-// conclude draws the verdict from the courses; `covered` when they go up to the reset.
 func (f *QuotaForecast) conclude(covered bool) {
 	f.FullAt = crossing(f.Points, func(p QuotaForecastPoint) float64 { return p.Mid })
 	f.FullEarliest = crossing(f.Points, func(p QuotaForecastPoint) float64 { return p.High })
@@ -315,14 +310,12 @@ func crossing(points []QuotaForecastPoint, value func(QuotaForecastPoint) float6
 	return nil
 }
 
-// UsageWindow is a period of the usage screen and the width of its chart's bars.
 type UsageWindow struct {
 	Name string
 	Span time.Duration
 	Step time.Duration
 }
 
-// Bars returns how many bars cover the window.
 func (w UsageWindow) Bars() int { return int(w.Span / w.Step) }
 
 var usageWindows = []UsageWindow{
@@ -335,7 +328,6 @@ var usageWindows = []UsageWindow{
 	{Name: "90d", Span: 90 * 24 * time.Hour, Step: 24 * time.Hour},
 }
 
-// ParseUsageWindow returns a window by name; an unknown name reads as 24 hours.
 func ParseUsageWindow(name string) UsageWindow {
 	for _, w := range usageWindows {
 		if w.Name == name {
