@@ -143,7 +143,10 @@ function commentPassageOf(ctx, sel) {
   choose(sel.block, false);
   draw(true);
   const ta = /** @type {HTMLElement | null} */ (center.querySelector(`.trv-inline-ta[data-bloc="${sel.block}"]`));
-  if (ta) ta.focus({ preventScroll: true });
+  if (ta) {
+    ta.focus({ preventScroll: true });
+    (ta.closest('.trv-inline-box') || ta).scrollIntoView({ block: 'nearest' });
+  }
 }
 
 /**
@@ -151,6 +154,7 @@ function commentPassageOf(ctx, sel) {
  */
 function commentCurrentCardSelectionOf(ctx) {
   const { cardFlow, commentPassage } = ctx;
+  if (cardFlow.hidden) ctx.updateCardSelection();
   if (!ctx.cardSel || cardFlow.hidden) return false;
   commentPassage(ctx.cardSel);
   return true;
