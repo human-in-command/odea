@@ -9,6 +9,8 @@ import (
 // expected to recommend a choice on each of them.
 const DeckWarningPanelThreshold = 5
 
+const DeckWarningQuestionsThreshold = 4
+
 // DeckWarnings lists what a deck still lacks, to attach to a write response. A
 // warning never refuses a call. The human's screen does not show the deck's question:
 // each decision panel asks its own in its title. A deck with at least
@@ -17,8 +19,11 @@ const DeckWarningPanelThreshold = 5
 // for nothing: editing it would erase its answer.
 func DeckWarnings(d Deck) []DeckWarning {
 	warnings := []DeckWarning{}
-	panels, open, untitled, unrecommended := 0, 0, 0, 0
+	panels, open, untitled, unrecommended, files := 0, 0, 0, 0, 0
 	for _, b := range d.Blocks {
+		if b.Type == "attachment" && b.ArchivedAt == nil {
+			files++
+		}
 		if !BlockAsksDecision(b) || b.PanelID != nil {
 			continue
 		}
@@ -52,6 +57,14 @@ func DeckWarnings(d Deck) []DeckWarning {
 			Code: DeckWarningNoRecommendation,
 			Message: fmt.Sprintf("%d of the %d decision panels still to decide recommend no choice. Recommend one on each panel where you have a view.",
 				unrecommended, open),
+		})
+	}
+	if d.Audience != DeckAudienceAgents && d.Nature != string(DeckNatureRead) &&
+		open >= DeckWarningQuestionsThreshold && files == 0 {
+		warnings = append(warnings, DeckWarning{
+			Code: DeckWarningQuestionsWithoutFile,
+			Message: fmt.Sprintf("%d questions and no file: the human answers questions better one by one. "+
+				"Ask each question on its own card instead. Keep a deck to compare images, or to review a text part by part.", open),
 		})
 	}
 	return warnings
