@@ -81,7 +81,7 @@ type ContentActionsBridge interface {
 	RecordUIDeckVisit(ctx context.Context, userID, documentID int64, hasNews bool, now time.Time) (bool, error)
 	GetDeck(ctx context.Context, actor domain.Actor, threadID, deckID int64, archived bool) (domain.Deck, error)
 	LoadOperatorHumanAgentIDs(ctx context.Context, userID, primaryAgentID int64) []int64
-	LoadOpenHumanDeckRemarks(ctx context.Context, deckID, threadID int64, humanIDs []int64, sinceRemID *int64) ([]domain.BlockRemark, error)
+	DeckExit(ctx context.Context, actor domain.Actor, deck domain.Deck, threadID int64, humanIDs []int64) ([]domain.BlockRemark, bool, error)
 	BuildDeckReviewExitMessage(threadID int64, deck domain.Deck, whoName string, remarks []domain.BlockRemark) (string, domain.DocumentEvent, bool)
 	FileUIDocuments(ctx context.Context, userID int64, now time.Time, items []FileDocumentItem) (FileDocumentsResult, error)
 	TakeOutUIDocuments(ctx context.Context, userID int64, now time.Time, resetToNew bool, items []TakeOutDocumentItem) (TakeOutDocumentsResult, error)

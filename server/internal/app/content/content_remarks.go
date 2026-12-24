@@ -147,3 +147,17 @@ func (s *Service) DeckRoundRemarks(ctx context.Context, actor domain.Actor, deck
 	}
 	return domain.DeckRoundRemarks(open, since), nil
 }
+
+// DeckExit returns what filing deck from threadID has to tell, see domain.DeckExit.
+func (s *Service) DeckExit(ctx context.Context, actor domain.Actor, deck domain.Deck, threadID int64, humanAgentIDs []int64) ([]domain.BlockRemark, bool, error) {
+	open, err := s.LoadOpenHumanDeckRemarks(ctx, deck.ID, threadID, humanAgentIDs, nil)
+	if err != nil {
+		return nil, false, err
+	}
+	since, err := s.LastDeckFeedbackAt(ctx, actor, threadID, deck.ID)
+	if err != nil {
+		return nil, false, err
+	}
+	remarks, tells := domain.DeckExit(deck, open, humanAgentIDs, since)
+	return remarks, tells, nil
+}
