@@ -31,15 +31,17 @@ type lot1aOrchRepo struct {
 	orchestrationports.OrchestrationLevelRepository
 	orchestrationports.InstallationRepository
 
-	installations []domain.Installation
-	choices       []domain.InventoryChoice
-	toolAccounts  []domain.ToolAccount
-	quotas        []domain.QuotaWindow
-	liaisonIDs    map[int64]bool
-	postedThreads []int64
-	lineages      map[int64][]int64
-	termStates    map[int64]domain.SessionTerminationState
-	spawnActions  map[int64]domain.Action
+	installations    []domain.Installation
+	choices          []domain.InventoryChoice
+	toolAccounts     []domain.ToolAccount
+	quotas           []domain.QuotaWindow
+	lockedSessions   []int64
+	followedSessions []int64
+	liaisonIDs       map[int64]bool
+	postedThreads    []int64
+	lineages         map[int64][]int64
+	termStates       map[int64]domain.SessionTerminationState
+	spawnActions     map[int64]domain.Action
 	// aliveChainLaunch, when set, is the alive chain launch FindAliveChainLaunch
 	// returns (#1007 C tests).
 	aliveChainLaunch *domain.Action

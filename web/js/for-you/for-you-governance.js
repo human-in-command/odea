@@ -20,6 +20,8 @@ import {
 import { t } from '../i18n/i18n.js';
 import { getCurrentUser, isPlatformAdmin } from '../shell/state.js';
 import { formatDiffValue, formatPreflightField, formatProjectAlertSummary } from '../projects/repositories-pure.js';
+import { invitationMessage } from '../threads/gateway-pure.js';
+import { formatShortDateTime } from '../core/formats-pure.js';
 import {
   ptState, ptRemaining, updateForYouBadge, forYouSpaceBadge, forYouCorner,
   showForYouToast, authorHeader, authorSmall,
@@ -27,6 +29,9 @@ import {
 
 /** @typedef {import('./for-you-sections-pure.js').Payload} Payload */
 /** @typedef {import('./for-you-sections-pure.js').ForYouData} ForYouData */
+
+/** @param {string|null|undefined} iso */
+const whenAt = (iso) => { try { return formatShortDateTime(new Date(iso || '')); } catch (e) { return iso || ''; } };
 
 /**
  * The badge after a card left here: the server's next read confirms it.
@@ -444,7 +449,10 @@ export function ptGatewayProposals(list) {
         const res = await call('approve', {});
         done();
         const gw = (res && res.gateway) || /** @type {Partial<typeof res.gateway>} */ ({});
-        const text = gw.to_send || [gw.link, gw.code ? `Code: ${gw.code}` : ''].filter(Boolean).join('\n');
+        // The host copies a message in their own language, whatever the API's
+        // English `to_send` says: extend and revoke have nothing to send.
+        const text = (v.action === 'extend' || v.action === 'revoke') ? ''
+          : invitationMessage(gw, whenAt);
         let result;
         if ((v.action === 'extend' || v.action === 'revoke') && !text) {
           result = h('div', { class: 'pt-gwp-result' },

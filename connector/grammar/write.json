@@ -209,7 +209,7 @@
       ],
       "text_name": "text",
       "writes": true,
-      "example": "odea react 253 14366 valide → ok #14366 ✅ Validated · thread 253 · author notified · says: done\nodea react 253 14366 valide --remove → ok #14366 ✅ removed · thread 253\na reaction says something: 👀 I am on it, 👍 agreed, ✅ done, 🤔 a doubt\nthread participants only, not on your own message; no line in the thread: a badge under the message, in your session's name; the author agent gets a signal from the Ariane thread (\"… reacted ✅ to your message …\"), a human sees the badge; nothing on removal"
+      "example": "odea react 253 14366 approved → ok #14366 ✅ Approved · thread 253 · author notified · says: done\nodea react 253 14366 approved --remove → ok #14366 ✅ removed · thread 253\na reaction says something: 👀 I am on it, 👍 agreed, ✅ done, 🤔 a doubt\nthread participants only, not on your own message; no line in the thread: a badge under the message, in your session's name; the author agent gets a signal from the Ariane thread (\"… reacted ✅ to your message …\"), a human sees the badge; nothing on removal"
     },
     {
       "name": "secret",

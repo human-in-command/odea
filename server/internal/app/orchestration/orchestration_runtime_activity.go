@@ -309,17 +309,35 @@ func (s *Service) connectorActivityMinuteRecordsInTx(txCtx context.Context, w *c
 
 // followConnectorActivityPermissionsInTx follows each session's permission
 // dialog. It returns the requests closed and the sessions whose cards changed.
+// The sessions that may create a card are locked first, in ascending id order,
+// so two concurrent batches can never lock the same rows in opposite orders;
+// the answers keep the order in which the sessions were reported.
 func (s *Service) followConnectorActivityPermissionsInTx(txCtx context.Context, work []*connectorActivityWork, now time.Time) ([]closedPermissionRequest, []int64, error) {
+	lockIDs := make([]int64, 0, len(work))
+	locked := make(map[int64]bool, len(work))
+	for _, w := range work {
+		if w == nil || w.normState == "" || locked[w.it.SessionID] {
+			continue
+		}
+		if connectorActivityPermissionKey(w) == "" {
+			continue
+		}
+		locked[w.it.SessionID] = true
+		lockIDs = append(lockIDs, w.it.SessionID)
+	}
+	sort.Slice(lockIDs, func(i, j int) bool { return lockIDs[i] < lockIDs[j] })
+	for _, id := range lockIDs {
+		if err := s.stores.PermissionWaits.LockSessionRow(txCtx, id); err != nil {
+			return nil, nil, err
+		}
+	}
 	var closedReqs []closedPermissionRequest
 	var changedIDs []int64
 	for _, w := range work {
 		if w == nil || w.normState == "" {
 			continue
 		}
-		var perm *domain.PermissionBlock
-		if w.it.Permission != nil {
-			perm = domain.NewPermissionBlock(w.it.Permission.Tool, w.it.Permission.Description)
-		}
+		perm := connectorActivityPermissionBlock(w)
 		closed, changed, txErr := s.followPermissionWait(txCtx, w.it.SessionID, w.normState, strings.TrimSpace(w.it.Detail), w.it.Since, perm, now)
 		if txErr != nil {
 			return nil, nil, txErr
@@ -330,6 +348,20 @@ func (s *Service) followConnectorActivityPermissionsInTx(txCtx context.Context, 
 		}
 	}
 	return closedReqs, changedIDs, nil
+}
+
+func connectorActivityPermissionBlock(w *connectorActivityWork) *domain.PermissionBlock {
+	if w.it.Permission == nil {
+		return nil
+	}
+	return domain.NewPermissionBlock(w.it.Permission.Tool, w.it.Permission.Description)
+}
+
+// connectorActivityPermissionKey returns the permission-wait key of a report,
+// the same one syncPermissionWaitCards computes: only a report with a key may
+// create a card and needs its session row locked.
+func connectorActivityPermissionKey(w *connectorActivityWork) string {
+	return domain.PermissionBlockKey(w.normState, strings.TrimSpace(w.it.Detail), w.it.Since, connectorActivityPermissionBlock(w))
 }
 
 func (s *Service) applyConnectorActivityPresence(ctx context.Context, work []*connectorActivityWork, acks []ConnectorSessionAck, now time.Time) {

@@ -8,7 +8,7 @@ import { formatShortDateTime } from '../core/formats-pure.js';
 import {
   DEFAULT_DURATION, DEFAULT_PERMISSION, DURATIONS, PERMISSIONS,
   actionsList, stateLabel, datesLine, validName, normalizePermissions, permissionLabel,
-  partitionGateways,
+  partitionGateways, invitationMessage,
 } from './gateway-pure.js';
 
 /** @typedef {import('./thread-prefs.js').ThreadDetail} ThreadDetail */
@@ -40,11 +40,11 @@ function card(t, p, reread, status, chosenDuration) {
       h('span', { class: `pass-perm-tag pass-perm-${normalizePermissions(p.permissions)}`,
         text: permissionLabel(p.permissions) })),
     h('div', { class: 'pass-dates', text: datesLine(p, whenAt) }),
-    p.to_send ? h('div', { class: 'pass-sending' },
+    p.link ? h('div', { class: 'pass-sending' },
       h('div', { class: 'pass-k', text: tp('pass.send_to_guest') }),
-      h('pre', { class: 'pass-sending-t', text: p.to_send })) : null,
+      h('pre', { class: 'pass-sending-t', text: invitationMessage(p, whenAt) })) : null,
     h('div', { class: 'pass-act' },
-      g.includes('copier_envoi') ? labelCopyButton(tp('pass.copy_msg'), () => p.to_send, 'btn small primary') : null,
+      g.includes('copier_envoi') ? labelCopyButton(tp('pass.copy_msg'), () => invitationMessage(p, whenAt), 'btn small primary') : null,
       g.includes('copier_code') ? labelCopyButton(tp('pass.copy_code'), () => p.code) : null,
       g.includes('prolonger') ? h('button', { class: 'btn small', type: 'button', text: tp('pass.extend'),
         title: tp('pass.extend_tip'),

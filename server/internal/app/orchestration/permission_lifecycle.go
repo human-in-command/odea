@@ -70,13 +70,10 @@ func (s *Service) syncPermissionWaitCards(
 	perm *domain.PermissionBlock,
 	now time.Time,
 ) (changed bool, err error) {
+	// Only a report that may create a card needs to be serialized: the
+	// caller locks those session rows, in ascending id order, before
+	// following the batch (see followConnectorActivityPermissionsInTx).
 	key := domain.PermissionBlockKey(state, detail, since, perm)
-	if key != "" {
-		// Only a report that may create a card needs to be serialized.
-		if err := s.stores.PermissionWaits.LockSessionRow(ctx, sessionID); err != nil {
-			return false, err
-		}
-	}
 	open, err := s.stores.PermissionWaits.ListOpenPermissionWaits(ctx, sessionID)
 	if err != nil {
 		return false, err

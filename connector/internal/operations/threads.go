@@ -461,7 +461,11 @@ func (g *Operations) decisions(a A, _ *string) (Output, error) {
 			}
 			l += " (said by " + who + ")"
 		}
-		lines = append(lines, l+" : "+OneLine(d.Text, 300))
+		text := OneLine(d.Text, 300)
+		if d.SaidByHuman {
+			text = strings.Join(strings.FieldsFunc(d.Text, pySpace), " ")
+		}
+		lines = append(lines, l+" : "+text)
 	}
 	t := attached(lines)
 	if t == "" {
