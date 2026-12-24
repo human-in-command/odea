@@ -71,17 +71,20 @@ export function applyGlide(O, glide, now, ms) {
   return k;
 }
 
+/** @typedef {{x: number, z: number, R: number}} Circle */
+
 /**
  * Makes room for a bitten island: the other islands (the lightest elements) move apart, just
  * enough, so that the larger circle covers none of them; they keep clear of each other too.
  * Mutates `x` and `z` of `others`; returns the ones that moved.
- * @typedef {Record<string, any>} Circle `x`, `z`, `R`. Left open: `network-g5-sharing-pure.js` hands
- * over untyped records.
- * @param {Circle} bite @param {Circle[]} others @param {number} [gap] @param {number} [passes]
+ * @template T the rest of what each moved record carries (a display copy of an island)
+ * @param {T & Circle} bite @param {Array<T & Circle>} others @param {number} [gap] @param {number} [passes]
+ * @returns {Array<T & Circle>}
  */
 export function makeRoomForBite(bite, others, gap = 24, passes = 10) {
+  /** @type {Set<T & Circle>} */
   const moved = new Set();
-  const push = (/** @type {Circle} */ o, /** @type {number} */ fx, /** @type {number} */ fz,
+  const push = (/** @type {T & Circle} */ o, /** @type {number} */ fx, /** @type {number} */ fz,
     /** @type {number} */ d, /** @type {number} */ need) => {
     const ux = d > 1e-6 ? fx / d : 1, uz = d > 1e-6 ? fz / d : 0;
     o.x += ux * (need - d); o.z += uz * (need - d);
@@ -106,5 +109,5 @@ export function makeRoomForBite(bite, others, gap = 24, passes = 10) {
     }
     if (!any) break;
   }
-  return [...moved];
+  return /** @type {Array<T & Circle>} */ ([...moved]);
 }
