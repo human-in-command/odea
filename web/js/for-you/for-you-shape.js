@@ -1,0 +1,56 @@
+// @ts-check
+
+import { h } from '../core/core.js';
+import { outlinePaths } from './for-you-shape-pure.js';
+/** @typedef {import('./for-you-shape-pure.js').ShapeLayout} ShapeLayout */
+
+const SVG = 'http://www.w3.org/2000/svg';
+
+function el(/** @type {string} */ name, /** @type {Record<string, string | number>} */ attrs, /** @type {Element[]} */ ...children) {
+  const node = document.createElementNS(SVG, name);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+  node.append(...children);
+  return node;
+}
+
+const stop = (/** @type {number} */ offset, /** @type {string} */ color, opacity = 1) => el('stop', { offset,
+  style: `stop-color:${color};stop-opacity:${opacity}` });
+
+/** The layer under the chosen row and its card; `drawShape` fills it. */
+export function shapeNode() {
+  return h('div', { class: 'pt-os', 'aria-hidden': 'true' });
+}
+
+/**
+ * Draws the outline, the halo of the project and the gold lower edge.
+ * @param {HTMLElement} layer
+ * @param {ShapeLayout} layout
+ * @param {number} height of the card
+ * @param {string | null} color of the project
+ */
+export function drawShape(layer, layout, height, color) {
+  const key = `${layout.cardWidth}|${layout.zone}|${layout.cardLeft}|${height}|${color}`;
+  if (layer.dataset.key === key) return;
+  layer.dataset.key = key;
+  const { fill, gold, goldFrom, goldTo } = outlinePaths(layout, height);
+  const text = layout.cardLeft + layout.textMargin - 6;
+  const from = layout.listLeft + layout.listWidth + layout.gap * 0.3;
+  const halo = color || 'transparent';
+  const all = { x: 0, y: 0, width: layout.cardLeft + layout.cardWidth, height: layout.zone + 40 };
+  const svg = el('svg', { width: all.width, height: all.height },
+    el('defs', {},
+      el('clipPath', { id: 'pt-os-clip' }, el('path', { d: fill })),
+      el('radialGradient', { id: 'pt-os-halo', gradientUnits: 'userSpaceOnUse', cx: from, cy: layout.axis, r: 520,
+        gradientTransform: `translate(0 ${layout.axis}) scale(1 .48) translate(0 ${-layout.axis})` },
+      stop(0, halo), stop(0.4, halo, 0.6), stop(0.74, halo, 0.18), stop(1, halo, 0)),
+      el('linearGradient', { id: 'pt-os-fade', gradientUnits: 'userSpaceOnUse', x1: from, x2: text, y1: 0, y2: 0 },
+        stop(0, 'white'), stop(1, 'black')),
+      el('mask', { id: 'pt-os-mask', maskUnits: 'userSpaceOnUse', ...all }, el('rect', { ...all, fill: 'url(#pt-os-fade)' })),
+      el('linearGradient', { id: 'pt-os-gold', gradientUnits: 'userSpaceOnUse', x1: goldFrom, x2: goldTo, y1: 0, y2: 0 },
+        stop(0, 'var(--or-2)'), stop(0.55, 'var(--or-2)'), stop(1, 'var(--line)'))),
+    el('path', { d: fill, class: 'pt-os-face' }),
+    el('g', { 'clip-path': 'url(#pt-os-clip)' },
+      el('rect', { ...all, class: 'pt-os-halo', fill: 'url(#pt-os-halo)', mask: 'url(#pt-os-mask)' })),
+    el('path', { d: gold, class: 'pt-os-gold', stroke: 'url(#pt-os-gold)' }));
+  layer.replaceChildren(svg);
+}

@@ -281,7 +281,7 @@ test('"Send" follows the ticks of a decision card as they are made and undone', 
     const { ptState } = await import('../../../web/js/for-you/for-you-shared.js');
     const { ptQuestion } = await import('../../../web/js/for-you/for-you-questions.js');
     const { drawStack } = await import('../../../web/js/for-you/for-you-stack.js');
-    const { dressCard } = await import('../../../web/js/for-you/for-you-frieze-card.js');
+    const { armCard } = await import('../../../web/js/for-you/for-you-card.js');
 
     ptState.callbacks.ptQuestion = ptQuestion;
     ptState.callbacks.refreshForYou = () => {};
@@ -294,9 +294,8 @@ test('"Send" follows the ticks of a decision card as they are made and undone', 
     const zone = dom.makeEl('div');
     drawStack(zone);
     dom.document.querySelector = () => zone;
-    dressCard([]);
-
     const card = zone.querySelector('.pt-card');
+    armCard(card);
     const send = card.querySelector('.pt-reply .btn.primary');
     const [optA, optB] = [0, 1].map((i) => card.querySelector(`.pt-copt[data-i="${i}"]`));
     const several = card.querySelector('.pt-multi-b');

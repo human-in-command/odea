@@ -37,7 +37,6 @@ export function shapeLayout(width, height) {
   return {
     ...size, zone, axis: AXIS_OFFSET + zone / 2, cardLeft, cardWidth, narrow, angle,
     answersWidth: narrow ? 326 : 440,
-    intoCard: Math.ceil(size.overlap + CARD_RADIUS * Math.tan(angle / 2)),
   };
 }
 
@@ -66,34 +65,43 @@ export function titleSize({ narrow }, title, body) {
 const n = (/** @type {number} */ value) => +value.toFixed(2);
 
 /**
+ * The outline of the chosen row and its card, as one path from the top of the view, and the
+ * lower edge that carries the gold. A shorter card keeps the angle of the tallest one: its
+ * corner slides along the slope.
  * @param {ShapeLayout} layout
+ * @param {number} height of the card
  */
-export function slopePaths({ angle, gap, overlap, zone, rowHeight }) {
-  const run = gap + overlap;
-  const rise = (zone - rowHeight) / 2;
+export function outlinePaths(layout, height) {
+  const { angle, gap, overlap, zone, rowHeight, axis, listLeft, listWidth, cardLeft, cardWidth } = layout;
+  const left = listLeft - 12;
+  const x0 = listLeft + listWidth;
+  const right = cardLeft + cardWidth;
+  const rise = (height - rowHeight) / 2;
+  const run = gap + overlap - (zone - height) / 2 / Math.tan(angle);
+  const foot = ROW_RADIUS * Math.tan(angle / 2);
+  const corner = CARD_RADIUS * Math.tan(angle / 2);
   const cos = Math.cos(angle);
   const sin = Math.sin(angle);
-  const footTangent = ROW_RADIUS * Math.tan(angle / 2);
-  const cornerTangent = CARD_RADIUS * Math.tan(angle / 2);
-  const xAt = (/** @type {number} */ y) => n(run - (rise - y) / Math.tan(angle));
-  const cut = footTangent * sin;
-  const bend = `M0 0Q${n(footTangent)} 0 ${xAt(cut)} ${n(cut)}`;
-  const cornerStart = `${n(run - cornerTangent * cos)} ${n(rise - cornerTangent * sin)}`;
-  const cornerEnd = `Q${n(run)} ${n(rise)} ${n(run + cornerTangent)} ${n(rise)}`;
-  return {
-    cut, shift: cos / sin, end: run + cornerTangent,
-    foot: `${bend}L${xAt(cut + 2)} ${n(cut + 2)}`,
-    inside: `${bend}L${xAt(rise + 8)} ${n(rise + 8)}H-2V0Z`,
-    outside: `M${cornerStart}${cornerEnd}V${n(rise + 8)}H${n(run - cornerTangent - 30)}Z`,
-    corner: `M${xAt(-rise)} ${n(-rise)}L${cornerStart}${cornerEnd}`,
+  const bend = { x: foot + foot * cos, y: foot * sin };
+  const meet = { x: run - corner * cos, y: rise - corner * sin };
+  /** @param {number} side -1 above the row, 1 below */
+  const half = (side) => {
+    const edge = axis + side * rowHeight / 2;
+    const at = (/** @type {number} */ x, /** @type {number} */ y) => `${n(x0 + x)} ${n(edge + side * y)}`;
+    return { edge, end: n(x0 + run + corner), out: `Q${at(foot, 0)} ${at(bend.x, bend.y)}L${at(meet.x, meet.y)}Q${at(run, rise)} ${at(run + corner, rise)}`,
+      back: `Q${at(run, rise)} ${at(meet.x, meet.y)}L${at(bend.x, bend.y)}Q${at(foot, 0)} ${at(0, 0)}` };
   };
-}
-
-/**
- * @param {ShapeLayout} layout
- * @param {number} height
- */
-export function cornerOffset({ zone, angle }, height) {
-  const y = (zone - height) / 2;
-  return { x: n(-y / Math.tan(angle)), y: n(-y) };
+  const top = half(-1);
+  const low = half(1);
+  const y0 = axis - height / 2;
+  const y1 = axis + height / 2;
+  const r = CARD_RADIUS;
+  return {
+    fill: `M${n(left + ROW_RADIUS)} ${n(top.edge)}H${x0}${top.out}H${n(right - r)}Q${right} ${n(y0)} ${right} ${n(y0 + r)}`
+      + `V${n(y1 - r)}Q${right} ${n(y1)} ${n(right - r)} ${n(y1)}H${low.end}${low.back}H${n(left + ROW_RADIUS)}`
+      + `Q${left} ${n(low.edge)} ${left} ${n(low.edge - ROW_RADIUS)}V${n(top.edge + ROW_RADIUS)}Q${left} ${n(top.edge)} ${n(left + ROW_RADIUS)} ${n(top.edge)}Z`,
+    gold: `M${n(left + ROW_RADIUS)} ${n(low.edge)}H${x0}${low.out}H${n(right - r)}`,
+    goldFrom: x0,
+    goldTo: n(low.end + 190),
+  };
 }

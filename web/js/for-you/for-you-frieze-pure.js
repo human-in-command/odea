@@ -30,7 +30,7 @@ const EXPIRES = new Set(['sys-permissions', 'sys-disconnections']);
 const ROW_CHARS = 300;
 const HEAD_PX = 44;
 const ROW_PX = 64;
-const OPEN_PX = 132;
+const OPEN_PX = 96;
 
 /** @type {History} */
 export const NO_HISTORY = { items: [], next: null, previous: null };
@@ -284,9 +284,10 @@ export function visibleWindow(heights, scrollTop, viewport, overscan = 300) {
  * position is exact before anything is drawn.
  * @param {{ key: string, kind: string }[]} rows
  * @param {string | null} selected
+ * @param {number} [open]
  */
-export function rowHeights(rows, selected) {
-  return rows.map((r) => (r.kind === 'head' ? HEAD_PX : r.key === selected ? OPEN_PX : ROW_PX));
+export function rowHeights(rows, selected, open = OPEN_PX) {
+  return rows.map((r) => (r.kind === 'head' ? HEAD_PX : r.key === selected ? open : ROW_PX));
 }
 
 /** @param {number[]} heights @param {number} index where that row starts */

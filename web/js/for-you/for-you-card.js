@@ -1,0 +1,154 @@
+// @ts-check
+
+import { $, clear, h } from '../core/core.js';
+import { refNodes, renderText } from '../messages/messages.js';
+import { tp, currentAppLanguage } from '../i18n/i18n-pure.js';
+import { optionConfidenceText } from '../messages/card-signals-pure.js';
+import { ptState } from './for-you-shared.js';
+import { splitQuestion } from './for-you-frieze-pure.js';
+import { cardHeight, titleSize } from './for-you-shape-pure.js';
+import { whenText } from './for-you-past-card.js';
+/** @typedef {import('./for-you-frieze-pure.js').Row} Row */
+/** @typedef {import('./for-you-shape-pure.js').ShapeLayout} ShapeLayout */
+
+const MARGIN_LOW = 26;
+const SIDE_ABOVE_AXIS = 160;
+
+const question = (/** @type {HTMLElement} */ card) => ptState.data
+  && ptState.data.questions.find((x) => x.request_id === Number(card.dataset.rid));
+
+/**
+ * A question without a short title: its first sentence in large, the rest as running text.
+ * @param {HTMLElement} card
+ */
+function headline(card) {
+  const q = question(card);
+  const body = $('.pt-cbody', card);
+  if (!q || !body || $('.pt-ctitle', card)) return;
+  const { title, body: rest } = splitQuestion(q.content);
+  if (!title) return;
+  body.before(h('h2', { class: 'pt-ctitle' }, refNodes(title)));
+  if (rest) clear(body).append(...h('div', null, renderText(rest)).childNodes);
+  else body.remove();
+}
+
+/** @param {HTMLElement} card */
+function showConfidences(card) {
+  const q = question(card);
+  if (!q || $('.pt-fr-conf', card)) return;
+  const buttons = /** @type {HTMLElement[]} */ ([...card.querySelectorAll('.pt-copt')]);
+  buttons.forEach((button, i) => {
+    const text = optionConfidenceText(q.confidences, i, currentAppLanguage());
+    if (!text) return;
+    const bar = h('i', { style: `--sure:${Number(q.confidences && q.confidences[i]) || 0}%` });
+    button.appendChild(h('span', { class: 'pt-fr-conf', title: tp('card.confidence_tip') }, text, bar));
+  });
+}
+
+/** @param {HTMLElement} card */
+function syncSend(card) {
+  const send = /** @type {HTMLButtonElement | null} */ ($('.pt-reply .btn.primary', card));
+  const field = /** @type {HTMLTextAreaElement | null} */ ($('.pt-text', card));
+  const travelling = ptState.inFlight.has(Number(card.dataset.rid));
+  if (send) send.disabled = travelling || (!$('.pt-opt input:checked', card) && !(field && field.value.trim()));
+}
+
+/**
+ * "Send" waits for something to send, and the note of a closing shows at the first click on
+ * "close the question", which closes at the second.
+ * @param {HTMLElement} card
+ */
+export function armCard(card) {
+  syncSend(card);
+  if (card.dataset.armed) return;
+  card.dataset.armed = '1';
+  for (const type of ['input', 'change']) card.addEventListener(type, () => syncSend(card));
+  card.addEventListener('click', (/** @type {MouseEvent} */ ev) => {
+    const close = /** @type {Element} */ (ev.target).closest('.pt-close');
+    if (!close || card.classList.contains('pt-fr-closing') || !card.closest('.pt-frise')) return;
+    ev.stopPropagation();
+    card.classList.add('pt-fr-closing');
+    const note = $('.pt-close-note', card);
+    if (note) note.focus();
+  }, true);
+}
+
+/** What stands on the right: the answers, or what became of them. */
+const SIDE = '.pt-copts, .pt-free, .pt-fr-reply, .pt-fr-open, .pt-dk-open, .pt-qstat';
+
+/**
+ * Sorts the children of a card into its two columns.
+ * @param {HTMLElement} card
+ */
+function columns(card) {
+  if ($(':scope > .pt-oc-text', card)) return;
+  const text = h('div', { class: 'pt-oc-text' });
+  const side = h('div', { class: 'pt-oc-side' });
+  for (const child of /** @type {HTMLElement[]} */ ([...card.children])) {
+    if (child.classList.contains('pt-stamp')) continue;
+    (child.matches(SIDE) ? side : text).appendChild(child);
+  }
+  card.append(text, side);
+}
+
+/**
+ * The gestures of the pile card hang from the middle line, above the answers.
+ * @param {HTMLElement} card
+ */
+function gestures(card) {
+  const zone = card.closest('.pt-stack');
+  const row = zone && $(':scope > .pt-autos, :scope > .pt-actions', zone);
+  if (!row) return;
+  for (const old of card.querySelectorAll(':scope > .pt-autos, :scope > .pt-actions')) old.remove();
+  card.appendChild(row);
+}
+
+/**
+ * Since when the question waits, and who expects the answer.
+ * @param {HTMLElement} card
+ * @param {Row | undefined} row
+ */
+function stateLine(card, row) {
+  const old = $('.pt-fr-state', card);
+  if (card.classList.contains('pt-fr-past')) return;
+  if (old) old.remove();
+  const who = $('.pt-qaddr', card) || $('.pt-cwho', card);
+  if (!row || !who) return;
+  who.after(h('p', { class: 'pt-fr-state' },
+    h('b', { text: tp(row.kind === 'later' ? 'frise.set_later' : 'frise.waiting') }),
+    ` · ${tp('frise.since', { date: whenText(row.at) })} · ${tp('frise.expects_you', { name: row.author })}`));
+}
+
+/**
+ * @param {HTMLElement} card
+ * @param {Row | undefined} row
+ */
+export function dressCard(card, row) {
+  headline(card);
+  if (!card.classList.contains('pt-fr-past')) { showConfidences(card); armCard(card); }
+  gestures(card);
+  columns(card);
+  stateLine(card, row);
+}
+
+/**
+ * Gives a card, or the block of a request of the system, its height on the middle line.
+ * @param {HTMLElement} card
+ * @param {ShapeLayout} layout
+ * @returns {number}
+ */
+export function sizeCard(card, layout) {
+  const title = $('.pt-ctitle', card);
+  const body = $('.pt-cbody', card);
+  if (title) card.style.setProperty('--title-size', `${titleSize(layout, title.textContent || '', body ? body.textContent || '' : '')}px`);
+  card.classList.add('pt-oc', 'pt-oc-measure');
+  card.style.height = '';
+  const side = $(':scope > .pt-oc-side', card);
+  const text = $(':scope > .pt-oc-text', card);
+  const natural = Math.max(text ? text.scrollHeight + MARGIN_LOW : card.scrollHeight,
+    side ? 2 * (side.scrollHeight + MARGIN_LOW - SIDE_ABOVE_AXIS) : 0);
+  card.classList.remove('pt-oc-measure');
+  const height = cardHeight(layout, { natural, answers: card.querySelectorAll('.pt-copt').length });
+  card.style.height = `${height}px`;
+  return height;
+}

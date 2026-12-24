@@ -6,7 +6,9 @@
 
 export const TEXTS = {
   fr: {
-    'frise.unpin': 'Carte fixée · libérer',
+    'frise.filter_all': 'Tout',
+    'frise.filter_more': 'Plus',
+    'frise.outside_filter': 'Hors du filtre',
     'frise.group_past': 'Répondues',
     'frise.group_waiting': 'En attente',
     'frise.group_later': 'Plus tard',
@@ -277,7 +279,9 @@ export const TEXTS = {
     'pt.relance_context_text': 'Pas assez clair pour moi : repose-moi la question avec plus de contexte (le problème, ce que chaque choix change).',
   },
   en: {
-    'frise.unpin': 'Card pinned · release',
+    'frise.filter_all': 'All',
+    'frise.filter_more': 'More',
+    'frise.outside_filter': 'Outside the filter',
     'frise.group_past': 'Answered',
     'frise.group_waiting': 'Waiting',
     'frise.group_later': 'Later',

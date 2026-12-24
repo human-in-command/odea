@@ -107,11 +107,12 @@ test('the arrows step over headings', () => {
 test('rows have one height, the open one aside, and a heading is never the anchor', () => {
   const rows = [{ key: 'h-past', kind: 'head' }, { key: 'q1', kind: 'past' }, { key: 'q2', kind: 'past' }];
   const heights = rowHeights(rows, 'q2');
-  assert.deepEqual(heights, [44, 64, 132]);
+  assert.deepEqual(heights, [44, 64, 96]);
+  assert.deepEqual(rowHeights(rows, 'q2', 92), [44, 64, 92]);
   const anchor = anchorAt(rows.map((r) => r.key), heights, 0, 0);
   assert.deepEqual(anchor, { key: 'q1', delta: 44 });
   // a page arrives under the heading: what was read stays where it was
-  assert.equal(scrollFor(anchor, ['h-past', 'q8', 'q9', 'q1', 'q2'], [44, 64, 64, 64, 132]), 128);
+  assert.equal(scrollFor(anchor, ['h-past', 'q8', 'q9', 'q1', 'q2'], [44, 64, 64, 64, 96]), 128);
 });
 
 test('the next page is asked while the edge is near, at the very end too', () => {

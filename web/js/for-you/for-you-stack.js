@@ -500,7 +500,8 @@ function push(direction, zone) {
     writeLater(later(readLater(), rid));
     ptState.current = afterWithdrawal(ptState.order, rid);
   } else {
-    ptState.current = following(ptState.order, rid);
+    // beside the list the next one is above, towards the most recent
+    ptState.current = following(window.matchMedia(FRIEZE_QUERY).matches ? [...ptState.order].reverse() : ptState.order, rid);
   }
   exitCard($('.pt-card.above', zone), direction === 'tard' ? 'gauche' : 'haut', () => drawStack(zone));
 }
