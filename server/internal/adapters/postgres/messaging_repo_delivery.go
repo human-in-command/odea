@@ -248,8 +248,7 @@ func loadToolOutages(ctx context.Context, q Querier, machineIDs []int64, now tim
 		FROM tool_connections tc
 		JOIN machines m ON m.id = tc.machine_id
 		WHERE tc.machine_id = ANY($1::bigint[])
-		  AND tc.state = 'disconnected'
-	`, machineIDs)
+		  AND `+toolOutageSQL, machineIDs)
 	if oErr != nil {
 		return outages
 	}

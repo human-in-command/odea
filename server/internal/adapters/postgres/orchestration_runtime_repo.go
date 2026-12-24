@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"github.com/jackc/pgx/v5"
 	"odea/server/internal/domain"
+	"strings"
 	"time"
 )
 
@@ -384,6 +385,18 @@ func (r *OrchestrationRepo) MarkSessionEndPrompted(ctx context.Context, sessionI
 	return tag.RowsAffected() > 0, nil
 }
 
+// keepRaisedOutageSQL assigns the columns of a new report over the stored one, except
+// when the tool says "unknown" about a tool stored as disconnected: nothing is drawn from
+// "unknown" (connector contract), so the outage stays as it was.
+func keepRaisedOutageSQL(columns ...string) string {
+	sets := make([]string, 0, len(columns))
+	for _, c := range columns {
+		sets = append(sets, c+" = CASE WHEN EXCLUDED.state = 'unknown' AND tool_connections.state = 'disconnected'"+
+			" THEN tool_connections."+c+" ELSE EXCLUDED."+c+" END")
+	}
+	return strings.Join(sets, ", ")
+}
+
 func (r *OrchestrationRepo) UpsertToolConnection(ctx context.Context, tc domain.ToolConnection) (domain.ToolConnection, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var (
@@ -397,13 +410,7 @@ func (r *OrchestrationRepo) UpsertToolConnection(ctx context.Context, tc domain.
 		)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 		ON CONFLICT (machine_id, tool) DO UPDATE
-		SET state = EXCLUDED.state,
-		    since = EXCLUDED.since,
-		    expires_on = EXCLUDED.expires_on,
-		    reconnect = EXCLUDED.reconnect,
-		    reason = EXCLUDED.reason,
-		    source = EXCLUDED.source,
-		    pending = EXCLUDED.pending,
+		SET `+keepRaisedOutageSQL("state", "since", "expires_on", "reconnect", "reason", "source", "pending")+`,
 		    updated_at = EXCLUDED.updated_at
 		RETURNING machine_id, tool, state, since, expires_on, reconnect, reason, source, pending, updated_at
 	`, tc.MachineID, tc.Tool, tc.State, tc.Since, tc.ExpiresOn, tc.Reconnect,

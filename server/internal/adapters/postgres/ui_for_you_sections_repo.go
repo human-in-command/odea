@@ -28,7 +28,7 @@ func forYouSimpleSectionsQuery() string {
 			       '' AS s4, '' AS s5, '' AS s6
 			FROM tool_connections tc
 			JOIN machines m ON m.id = tc.machine_id
-			WHERE tc.state NOT IN ('connected', 'connecte', 'ok')
+			WHERE ` + toolOutageSQL + `
 			  AND m.owner_user_id = $1
 			ORDER BY COALESCE(tc.since, tc.updated_at) ASC, tc.machine_id ASC
 			LIMIT 50
