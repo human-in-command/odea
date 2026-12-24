@@ -56,9 +56,9 @@ func (s *Service) SendDeckFeedback(
 		if err := s.stores.DeckReviews.UpsertDeckReadSeen(txCtx, userID, deck.ID, now); err != nil {
 			return fmt.Errorf("mark deck read on send: %w", err)
 		}
-		if deck.IsOrigin && effectiveMode != domain.DeckAccessModeRead {
+		if effectiveMode != domain.DeckAccessModeRead {
 			_, next := domain.DeckReviewClose(deck.State, deck.Round)
-			if err := s.stores.DeckReviews.SetDeckStateOnFeedbackSend(txCtx, deck.ID, threadID, next, now); err != nil {
+			if err := s.stores.DeckReviews.SetDeckStateOnFeedbackSend(txCtx, deck.ID, next, now); err != nil {
 				return fmt.Errorf("close deck round on send: %w", err)
 			}
 		}
