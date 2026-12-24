@@ -22,6 +22,13 @@ const DRAFT = 'odea.visio.reply.';
 /** What could not be kept in the browser. @type {Map<string, string>} */
 const memory = new Map();
 
+// Both outlive the viewer: a send goes on, and may be refused, after its image was left or
+// the viewer closed.
+/** The sends on their way, by draft key. @type {Map<string, Promise<boolean>>} */
+const onTheWay = new Map();
+/** The refusals not yet answered by a new text, by draft key. @type {Map<string, HTMLElement>} */
+const refusals = new Map();
+
 /** @param {string} key */
 function readDraft(key) {
   try { return localStorage.getItem(DRAFT + key) || ''; } catch (e) { return memory.get(key) || ''; }
@@ -57,7 +64,6 @@ function keepDraft(key, text) {
  * @typedef {object} ReplyState
  * @property {ReplyOptions} opts
  * @property {boolean} asked the user opened the field
- * @property {boolean} sending
  * @property {HTMLElement} open "Reply on this image"
  * @property {HTMLTextAreaElement} input
  * @property {HTMLButtonElement} send
@@ -75,40 +81,57 @@ function target(S) {
 }
 
 /**
- * Shows the field or its button for the image shown: a started text opens its field.
+ * Shows the field or its button for the image shown: a started text or a refusal opens its
+ * field, and a send still on its way keeps "Send" off.
  * @param {ReplyState} S
  */
 function update(S) {
   const t = target(S);
   const draft = t ? readDraft(t.key) : '';
-  const shown = !!t && (S.asked || !!draft);
+  const refusal = t ? refusals.get(t.key) : undefined;
+  const sending = t ? onTheWay.get(t.key) : undefined;
+  const shown = !!t && (S.asked || !!draft || !!refusal);
   S.open.hidden = !t || shown;
   S.el.hidden = !shown;
   S.input.value = draft;
-  S.send.disabled = S.sending || !draft.trim();
+  S.send.disabled = !!sending || !draft.trim();
   clear(S.status);
+  if (sending) S.status.append(h('p', { class: 'video-reply-sent', text: tp('visio.reply_sending') }));
+  else if (refusal) S.status.append(refusal);
   S.opts.getRoot().classList.toggle('replying', shown);
+  if (t && sending) follow(S, t.key, sending);
+}
+
+/**
+ * Says how a send ended, if its image is still the one shown.
+ * @param {ReplyState} S
+ * @param {string} key
+ * @param {Promise<boolean>} sending
+ */
+async function follow(S, key, sending) {
+  const ok = await sending;
+  if (target(S)?.key !== key) return;
+  update(S);
+  if (ok) S.status.append(h('p', { class: 'video-reply-sent', text: tp('visio.reply_sent') }));
 }
 
 /** @param {ReplyState} S */
-async function sendReply(S) {
+function sendReply(S) {
   const t = target(S);
   const text = S.input.value.trim();
-  if (!t || !text || S.sending) return;
+  if (!t || !text || onTheWay.has(t.key)) return;
   const written = S.input.value;
-  S.sending = true;
-  S.asked = true;
-  S.send.disabled = true;
   const refusal = h('div');
-  const ok = await S.opts.send(S.opts.tid, t.p, text, refusal);
-  S.sending = false;
-  // A text typed during the send stays.
-  if (ok && readDraft(t.key) === written) keepDraft(t.key, '');
-  S.send.disabled = !S.input.value.trim();
-  if (target(S)?.key !== t.key) return;
-  S.input.value = readDraft(t.key);
-  S.send.disabled = !S.input.value.trim();
-  clear(S.status).append(ok ? h('p', { class: 'video-reply-sent', text: tp('visio.reply_sent') }) : refusal);
+  S.asked = true;
+  refusals.delete(t.key);
+  onTheWay.set(t.key, S.opts.send(S.opts.tid, t.p, text, refusal).then((ok) => {
+    onTheWay.delete(t.key);
+    // A text typed during the send stays.
+    if (!ok) refusals.set(t.key, refusal);
+    else if (readDraft(t.key) === written) keepDraft(t.key, '');
+    return ok;
+  }));
+  update(S);
 }
 
 /**
@@ -127,7 +150,7 @@ export function createReply(opts) {
   const el = h('div', { class: 'video-reply', hidden: true }, head,
     h('div', { class: 'video-reply-body' }, input, send, status));
   /** @type {ReplyState} */
-  const S = { opts, asked: false, sending: false, open, input, send, status, el };
+  const S = { opts, asked: false, open, input, send, status, el };
   const focus = () => { if (!el.hidden) input.focus(); };
   head.append(button('video-reply-x', 'fermer', tp('visio.reply_close'), () => {
     S.asked = false;
@@ -147,9 +170,13 @@ export function createReply(opts) {
   });
   input.addEventListener('input', () => {
     const t = target(S);
-    if (t) keepDraft(t.key, input.value);
-    send.disabled = S.sending || !input.value.trim();
-    clear(status);
+    if (t) {
+      keepDraft(t.key, input.value);
+      refusals.delete(t.key);
+    }
+    const sending = !!t && onTheWay.has(t.key);
+    send.disabled = sending || !input.value.trim();
+    if (!sending) clear(status);
   });
   input.addEventListener('keydown', (/** @type {KeyboardEvent} */ ev) => {
     if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); sendReply(S); }
