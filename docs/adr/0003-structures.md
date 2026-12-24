@@ -2,7 +2,7 @@
 
 - **Date**: 2026-12-22
 - **Status**: Accepted, before any code
-- **Builds on**: [ADR 0002](0002-frozen-public-contract-between-major-versions.md): the names below stay until the next major version
+- **Builds on**: [ADR 0002](0002-frozen-public-contract-between-major-versions.md): the public names of Details, point 7, stay until the next major version
 - **Details**: the rules of each decision (objects and properties, closed values, steps, refusals of each point) are in the Details section of [issue #393](https://github.com/human-in-command/odea/issues/393). They are numbered there as "Details, point N".
 
 ## Context
@@ -37,16 +37,16 @@ A person is a member of an organization and of a team, never of a structure. A s
 - **Objects.** A structure is made of seats, holds, doors and permanent threads. Each property has one owner and one rule that reads it; a key never changes, a name may. (Details, point 1)
 - **The top seat.** Exactly one seat turns to the owner. (Details, point 1)
 - **Seat state.** It is computed, never stored: empty, held, or reserved while a launch is under way. A session holds one seat at most. (Details, point 1)
-- **Inside and outside.** A session is inside a structure when it holds one of its seats or, going up its chain of launches, reaches one. The owner is neither inside nor outside; a participant of a thread is not inside. (Details, point 2)
+- **Inside and outside.** A session is inside a structure when it holds one of its seats or, going up its chain of launches, reaches one; the sessions a holder launched stay inside after a handoff or the end of their launcher. The owner is neither inside nor outside; a participant of a thread is not inside. (Details, point 2)
 - **A seat over time.** A seat is kept while its holder is open or while a handoff of that holder is under way; otherwise it is freed in the same transaction as the event. (Details, point 3)
-- **Permanent threads.** The holder of each seat a thread expects is in it. Odea never removes a participant, and never closes a permanent thread for being quiet. (Details, point 4)
+- **Permanent threads.** The holder of each seat a thread expects is in it. Whoever loses the seat without a successor leaves; Odea never removes the other participants, and never closes a permanent thread for being quiet. (Details, point 4)
 - **The owner's thread.** It is the permanent thread where the structure writes to its owner, and no guest ever enters it. (Details, point 4)
 - **A door in front of an empty seat.** The request goes to the first held seat above; if nobody is held up to the owner, the door says so. Nothing new is invented. (Details, point 5)
 - **One reminder rule.** A request received through a door follows the reminder of unanswered requests, with one gesture added: moving the request up to the first held seat above. One reminder per request and per recipient, ever. (Details, point 6)
-- **The request link.** It joins a request received through a door to the thread where the work is done; closing that thread first is refused until the request is answered. (Details, point 6)
+- **The request link.** It joins a request received through a door to the thread where the work is done; closing that thread before the answer is refused unless the closing is confirmed. (Details, point 6)
 - **Public names.** Each name is published by the step that needs it, and each refusal is a `409` with a way out. (Details, point 7)
 - **The chart.** A structure has a chart, which can be copied, and a life, which never is. Inside a chart, things point to each other by key, never by number. (Details, point 9)
-- **Figures.** They come from gestures made in Odea only, are computed when read, are never stored, and are shown to the owner. (Details, point 10)
+- **Figures.** They come from gestures made in Odea only, are computed when read, are never stored, and are shown to the owner only. (Details, point 10)
 - **Left out for now.** The items of Details, point 8, are not built; each has its reason there.
 
 ## Refused alternatives
