@@ -115,7 +115,7 @@ import { diagramName } from './decks-table-pure.js';
  * @property {(id: number) => void} correctDialog
  * @property {(id: number, key: string, later: boolean, mouse?: boolean) => unknown} decide
  * @property {(b: DeckBlock) => Node} decision
- * @property {(ev: null) => void} detachAction
+ * @property {(targetThread: number | null) => void} detachAction
  * @property {(force?: boolean) => void} draw
  * @property {() => void} drawActions
  * @property {() => void} drawBack

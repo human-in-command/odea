@@ -455,3 +455,6 @@
 .trv-m-choices.is-row > .trv-choice-b { flex: 1 1 auto; min-width: 44px; justify-content: center; padding: 6px 8px; gap: 0 6px; white-space: nowrap; }
 .trv-m-choices.is-row > .trv-choice-b.reco > span:not(.trv-advice) { flex: 0 1 auto; }
 .trv-m-choices.is-row > .trv-choice-b.reco > .trv-advice { flex: 0 0 auto; width: 100%; text-align: center; }
+.trv-menu-shared { display: flex; flex-direction: column; gap: 6px; }
+.trv-menu-shared-l { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
+.trv-menu-shared-l a { min-width: 0; overflow-wrap: anywhere; }
