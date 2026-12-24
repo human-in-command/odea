@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  frameOfPoints, pickNearest, PICK_RADIUS,
+  frameOfPoints, pickNearest, PICK_RADIUS, viewShown,
 } from '../../../web/js/network/network-forest-look-pure.js';
 
 test('a pixel picks the nearest point within its radius, or nothing', () => {
@@ -19,4 +19,10 @@ test('a frame centres the places and keeps the distance inside its limits', () =
   const wide = frameOfPoints([{ x: -20000, z: 0 }, { x: 20000, z: 0 }]);
   assert.equal(wide.x, 0);
   assert.equal(wide.d, 7000);
+});
+
+test('the view draws and takes keys only while it is in the document and shown', () => {
+  assert.equal(viewShown({ isConnected: true, offsetParent: {} }), true);
+  assert.equal(viewShown({ isConnected: true, offsetParent: null }), false, 'hidden with its screen');
+  assert.equal(viewShown({ isConnected: false, offsetParent: null }), false, 'detached from the page');
 });

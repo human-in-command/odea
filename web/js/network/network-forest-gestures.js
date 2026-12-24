@@ -3,7 +3,7 @@
 import { addZoom, dragTurn, slideBy, wheelZoom } from './network-forest-camera-pure.js';
 
 /**
- * @typedef {{ aim: (x: number, y: number) => any, height: () => number, pick: (x: number, y: number) => any, play: () => void, pinch: (ratio: number, x: number, y: number) => void }} CameraHooks
+ * @typedef {{ aim: (x: number, y: number) => any, height: () => number, pick: (x: number, y: number) => any, play: () => void, pinch: (ratio: number, x: number, y: number) => void, shown: () => boolean }} CameraHooks
  */
 
 /**
@@ -95,6 +95,7 @@ export function bindCamera(root, state, hooks) {
 
   /** @param {KeyboardEvent} ev */
   const onKey = (ev) => {
+    if (!hooks.shown()) return;
     if (ev.key === 'Escape') state.pick = null;
     const target = /** @type {HTMLElement} */ (ev.target);
     const typing = ['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes(target.tagName) || target.isContentEditable;

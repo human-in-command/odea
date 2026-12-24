@@ -36,3 +36,11 @@ export function frameOfPoints(points) {
     d: clamp(Math.hypot(spanX, spanZ) * FRAME_SPREAD, FRAME_MIN, DISTANCE.recentre),
   };
 }
+
+/**
+ * @param {{ isConnected: boolean, offsetParent: unknown }} root the view's element
+ * @returns {boolean} whether the view is in the document and shown: its drawing and its keys follow
+ */
+export function viewShown(root) {
+  return root.isConnected === true && root.offsetParent !== null;
+}

@@ -14,7 +14,7 @@ import { bindCamera } from './network-forest-gestures.js';
 import { REDUCED } from './network-palette.js';
 import { buildColumnsMesh, chainsOf, columnStates, rgbOfHex } from './network-forest-columns-pure.js';
 import { livesOf } from './network-forest-model-pure.js';
-import { keepPlaces, placesOfText, placesToText } from './network-forest-kept-places-pure.js';
+import { keepPlaces, placesOfText, placesToText, placingOf } from './network-forest-kept-places-pure.js';
 import { disposeColumns, makeColumns, setColumns, setInstant, setStates } from './network-forest-columns.js';
 import { lightProjectColor } from './network-view-colors-pure.js';
 import { activity } from './network-forest-activity.js';
@@ -270,6 +270,7 @@ function newView(THREE, host, fail) {
   v.model = null;
   v.built = -Infinity;
   v.places = placesOfText(localStorage.getItem(PLACES_KEY));
+  v.savedPlaces = placesToText(v.places);
   root.append(renderer.domElement, labels, sky, v.bar.el);
   v.unbind = bindCamera(root, v.state, {
     aim: (x, y) => pointAt(v, x, y),
@@ -353,9 +354,13 @@ function buildModel(v, nowMs) {
     const place = chain.map((l) => m.fallback.get(l.code)).find((p) => p);
     if (place) fallback.set(chain[0].code, place);
   }
-  const known = v.places.size;
-  v.places = keepPlaces(v.places, newcomers, fallback, GAP);
-  if (v.places.size !== known) localStorage.setItem(PLACES_KEY, placesToText(v.places));
+  const placing = placingOf(m.crown, m.lives);
+  if (placing.give) v.places = keepPlaces(v.places, newcomers, fallback, GAP);
+  const text = placesToText(v.places);
+  if (placing.save && text !== v.savedPlaces) {
+    localStorage.setItem(PLACES_KEY, text);
+    v.savedPlaces = text;
+  }
   const columns = chains.filter((chain) => v.places.has(chain[0].code)).map((chain) => ({ chain, place: v.places.get(chain[0].code) }));
   /** @type {Map<string, [number, number, number] | null>} */
   const colour = new Map();
