@@ -8,7 +8,7 @@
  */
 
 import { LENS_MS } from './network-forest-pure.js';
-import { REACH_MS } from './network-face-pure.js';
+import { AT_LOWEST, REACH_MS } from './network-face-pure.js';
 
 /** The height of the view, in scene units. */
 export const FACE_HEIGHT = 2500;
@@ -19,7 +19,10 @@ uniform float uAt, uNow, uReach, uLens, uHeight;
 varying vec3 vColor; varying float vAlpha, vEdge, vAge;
 float place(float t) { float q = (t - uAt) / uLens; return log(q + sqrt(q * q + 1.0)); }
 void main() {
-  float depth = (place(uNow) - place(when)) / (place(uNow) - place(uNow - uReach));
+  float span = place(uNow) - place(uNow - uReach);
+  float depth = (place(uNow) - place(when)) / span, at = (place(uNow) - place(uAt)) / span, to = min(at, ${AT_LOWEST});
+  // the instant looked at is kept in sight, as inSight() does
+  depth = depth <= at ? depth * to / max(at, 1e-6) : to + (depth - at) * (1.0 - to) / max(1.0 - at, 1e-4);
   vColor = tint; vAlpha = alpha; vEdge = edge; vAge = uAt - when;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position.x, position.y + uHeight * (1.0 - depth), position.z, 1.0);
 }`;

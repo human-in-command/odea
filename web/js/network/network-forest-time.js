@@ -61,7 +61,8 @@ export function noteForestMessages(/** @type {any[]} */ items) {
 export function readHistory(/** @type {number} */ at) {
   const now = Date.now();
   if (reading || performance.now() < retryAt) return;
-  const read = nextRead(held, at, now, FOREST_SHOWN_MS);
+  // an hour more than is shown, for the past under the farthest instant
+  const read = nextRead(held, at, now, FOREST_SHOWN_MS + 2 * 60 * 60 * 1000);
   if (!read) return;
   reading = true;
   const until = read.until === null ? '' : `&until=${new Date(read.until).toISOString()}`;

@@ -12,7 +12,7 @@ import { fmtHM } from '../core/core.js';
 import { lensDepth } from './network-forest-pure.js';
 import { REDUCED, paletteScene } from './network-palette.js';
 import { getSceneCtx } from './network-graph.js';
-import { GROUND, REACH_MS, byCode, columnsOf, contextAt, facePlaces, gone, lineageOf, presence, radiusOf, shownOfProject, sliceOf, talkOf,
+import { GROUND, REACH_MS, byCode, columnsOf, contextAt, facePlaces, gone, inSight, lineageOf, presence, reachOf, radiusOf, shownOfProject, sliceOf, talkOf,
   veilsOf, withContext, worksAt } from './network-face-pure.js';
 import { FACE_HEIGHT, addBranch, addCap, addColumn, addLine, addLink, emptyShape, faceMesh, faceUniforms, linkCurve } from './network-face-mesh.js';
 
@@ -31,6 +31,8 @@ const SUN = { x: GROUND * 1.25, z: GROUND * 0.5 };
 const HOURS_X = -GROUND - 260;
 /** The longest branch drawn for a birth, in scene units. */
 const BRANCH = 260;
+/** The foot of the view, left to the playback bar. */
+const FOOT = 72;
 const GLIDE_MS = 700, DROP_MS = 1400, NAMES = 5, SEG_MS = 5 * 60 * 1000;
 
 let view = /** @type {any} */ (null);
@@ -53,17 +55,24 @@ function open(/** @type {any} */ THREE, /** @type {any} */ host, /** @type {any}
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
   renderer.setClearColor(PAPER);
   const labels = h('div');
-  labels.style.cssText = 'position:absolute;inset:0;pointer-events:none;color:var(--face-text);font-size:13px';
+  labels.style.cssText = `position:absolute;inset:0 0 ${FOOT}px;pointer-events:none;`
+    + 'color:var(--face-text);font-size:13px';
   root.append(renderer.domElement, labels);
   host.append(root);
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36, 1, 10, 40000);
-  const v = { THREE, root, renderer, labels, scene, camera, uniforms: faceUniforms(), projects: new Map(), focus: '',
+  const v = { THREE, root, renderer, labels, stage: labels, scene, camera, uniforms: faceUniforms(), projects: new Map(), focus: '',
     order: [], theme: 0, sheet: '', zoom: 1, hover: '', glided: 0, drawn: '', size: '' };
   // closing the view releases its context too: only the loss of a view still on screen is one
   renderer.domElement.addEventListener('webglcontextlost', () => { if (view === v) fail(new Error('context lost')); });
   bindGestures(v, scroll);
   return v;
 }
+
+/** The height of an instant in the scene. */
+const heightOf = (/** @type {any} */ data, /** @type {any} */ ms) => {
+  const depth = (/** @type {number} */ t) => lensDepth(t, data.at, data.now, data.reach);
+  return FACE_HEIGHT * (1 - inSight(depth(ms), depth(data.at)));
+};
 
 /** A color of the page, kept as it is by the scene. */
 const inkOf = (/** @type {any} */ v, /** @type {any} */ css) => new v.THREE.Color().setStyle(css, 'srgb-linear');
@@ -131,9 +140,9 @@ function openSheet(/** @type {any} */ v, /** @type {any} */ id) {
 function columnUnder(/** @type {any} */ v, /** @type {any} */ ev) {
   const p = v.projects.get(v.focus), data = v.data;
   if (!p || !data) return '';
-  const box = v.root.getBoundingClientRect(), x = ev.clientX - box.left, y = ev.clientY - box.top;
+  const box = v.stage.getBoundingClientRect(), x = ev.clientX - box.left, y = ev.clientY - box.top;
   const on = (/** @type {any} */ q, /** @type {any} */ t) => {
-    const s = new v.THREE.Vector3(q.x, FACE_HEIGHT * (1 - lensDepth(t, data.at, data.now)), q.z).project(v.camera);
+    const s = new v.THREE.Vector3(q.x, heightOf(data, t), q.z).project(v.camera);
     return [(s.x + 1) / 2 * box.width, (1 - s.y) / 2 * box.height];
   };
   // a finger is wider than a pointer
@@ -141,7 +150,7 @@ function columnUnder(/** @type {any} */ v, /** @type {any} */ ev) {
   for (const c of data.columns) {
     const q = c.repo === v.focus && p.places.get(c.id);
     if (!q) continue;
-    const top = on(q, Math.min(c.end, data.now)), foot = on(q, Math.max(c.born, data.now - REACH_MS));
+    const top = on(q, Math.min(c.end, data.now)), foot = on(q, Math.max(c.born, data.now - data.reach));
     if (y < top[1] - 6 || y > foot[1] + 6) continue;
     const d = Math.abs(x - (top[0] + (foot[0] - top[0]) * (y - top[1]) / (foot[1] - top[1] || 1)));
     if (d < near) { near = d; found = c.id; }
@@ -156,7 +165,7 @@ function columnUnder(/** @type {any} */ v, /** @type {any} */ ev) {
 function addBirth(/** @type {any} */ shape, /** @type {any} */ p, /** @type {any} */ c, /** @type {any} */ data, /** @type {any} */ color, /** @type {any} */ alpha, /** @type {any} */ width, /** @type {any} */ whole) {
   const up = c.launcher && data.codes.get(c.launcher);
   const from = up && up.id !== c.id && p.places.get(up.id), to = p.places.get(c.id);
-  if (from && to && c.born > data.now - REACH_MS) {
+  if (from && to && c.born > data.now - data.reach) {
     const share = whole ? 1 : Math.min(1, BRANCH / (Math.hypot(from.x - to.x, from.z - to.z) || 1));
     const start = { x: to.x + (from.x - to.x) * share, z: to.z + (from.z - to.z) * share };
     addBranch(shape, start, to, (c.born - data.base) / 1000, color, alpha, width);
@@ -171,7 +180,7 @@ function buildLineage(/** @type {any} */ v, /** @type {any} */ p, /** @type {any
     const q = ids.has(c.id) && p.places.get(c.id);
     if (!q) continue;
     addBirth(births, p, c, data, color, 1, 9, true);
-    const from = Math.max(c.born, data.now - REACH_MS), to = Math.min(c.end, data.now);
+    const from = Math.max(c.born, data.now - data.reach), to = Math.min(c.end, data.now);
     const level = (/** @type {any} */ t) => ({ when: (t - data.base) / 1000, r: radiusOf(contextAt(c, t, data.now)) * 0.5, color, alpha: 0.8 });
     addColumn(shape, q.x, q.z, [level(from), level((from + to) / 2), level(to)]);
   }
@@ -205,7 +214,7 @@ function buildColumns(/** @type {any} */ v, /** @type {any} */ p, /** @type {any
   const hue = inkOf(v, tint), seconds = (/** @type {any} */ ms) => (ms - base) / 1000;
   const list = [...columns].sort((a, b) => p.places.get(a.id).z - p.places.get(b.id).z);
   for (const c of list) {
-    const from = Math.max(c.born, now - REACH_MS), to = Math.min(c.end, now);
+    const from = Math.max(c.born, now - data.reach), to = Math.min(c.end, now);
     if (to <= from) continue;
     const lit = worksAt(c, at, now), here = presence(c, at), { x, z } = p.places.get(c.id);
     const color = lit ? deep(hue) : hue.clone().lerp(paper, 0.3);
@@ -230,7 +239,7 @@ function buildLinks(/** @type {any} */ v, /** @type {any} */ p, /** @type {any} 
   p.gold = [];
   for (const link of veilsOf(data.messages.values(), data.codes, data.members)) {
     const to = p.places.get(link.to), from = link.from ? p.places.get(link.from) : null;
-    if (!to || (link.from && !from) || link.at < data.now - REACH_MS) continue;
+    if (!to || (link.from && !from) || link.at < data.now - data.reach) continue;
     const seed = (link.message % 9973) + link.to.length, wide = Math.min(30, 12 + 4 * Math.sqrt(link.count));
     const curve = linkCurve(from || SUN, to, seed, !link.from, wide);
     if (link.from) addLink(pale, curve, (link.at - data.base) / 1000, pc);
@@ -254,7 +263,7 @@ function buildSlice(/** @type {any} */ v, /** @type {any} */ p, /** @type {any} 
 
 /** A line of text at a point of the scene. */
 function label(/** @type {any} */ v, /** @type {any} */ text, /** @type {any} */ point, /** @type {any} */ style) {
-  const q = new v.THREE.Vector3(...point).project(v.camera), w = v.root.clientWidth, hi = v.root.clientHeight;
+  const q = new v.THREE.Vector3(...point).project(v.camera), w = v.stage.clientWidth, hi = v.stage.clientHeight;
   const el = h('span', {}, text);
   el.style.cssText = `position:absolute;left:${(q.x + 1) / 2 * w}px;top:${(1 - q.y) / 2 * hi}px;transform:translate(-50%,-50%);white-space:nowrap;text-shadow:0 0 6px var(--face-ground);${style || ''}`;
   v.labels.append(el);
@@ -263,7 +272,7 @@ function label(/** @type {any} */ v, /** @type {any} */ text, /** @type {any} */
 
 function writeLabels(/** @type {any} */ v, /** @type {any} */ data) {
   v.labels.replaceChildren();
-  const level = (/** @type {any} */ ms) => FACE_HEIGHT * (1 - lensDepth(ms, data.at, data.now));
+  const level = (/** @type {any} */ ms) => heightOf(data, ms);
   const p = v.projects.get(v.focus);
   if (!p) return;
   const title = label(v, v.focus.toUpperCase(), [0, 0, 0], `font-weight:700;font-size:28px;letter-spacing:.3em;color:${data.tints.get(v.focus)}`);
@@ -271,14 +280,14 @@ function writeLabels(/** @type {any} */ v, /** @type {any} */ data) {
   [1, 2].forEach((i) => {
     if (!v.order[i]) return;
     const side = label(v, v.order[i].toUpperCase(), [0, 0, 0], `letter-spacing:.2em;font-weight:600;opacity:.85;color:${data.tints.get(v.order[i])}`);
-    standOver(v, data, v.order[i], side, level(data.at));
+    standOver(v, data, v.order[i], side, level(data.now));
   });
   // the hours, newest first, each clear of the one above
   let last = -1e9;
-  const hi = v.root.clientHeight;
+  const hi = v.stage.clientHeight;
   const screen = (/** @type {any} */ ms) => (1 - new v.THREE.Vector3(HOURS_X, level(ms), 0).project(v.camera).y) / 2 * hi;
   const marks = [data.at];
-  for (let t = Math.floor(data.now / 1800000) * 1800000; t > data.now - REACH_MS; t -= 1800000) marks.push(t);
+  for (let t = Math.floor(data.now / 1800000) * 1800000; t > data.now - data.reach; t -= 1800000) marks.push(t);
   for (const t of marks.sort((a, b) => b - a)) {
     const y = screen(t);
     if (t !== data.at && (y - last < 26 || Math.abs(y - screen(data.at)) < 26)) continue;
@@ -291,7 +300,7 @@ function writeLabels(/** @type {any} */ v, /** @type {any} */ data) {
 
 /** Puts the name of a project at the side above the middle of its columns. */
 function standOver(/** @type {any} */ v, /** @type {any} */ data, /** @type {any} */ repo, /** @type {any} */ el, /** @type {any} */ height) {
-  const p = v.projects.get(repo), w = v.root.clientWidth, hi = v.root.clientHeight;
+  const p = v.projects.get(repo), w = v.stage.clientWidth, hi = v.stage.clientHeight;
   const here = data.columns.filter((/** @type {any} */ c) => c.repo === repo && p.places.has(c.id) && !gone(c, data.now));
   if (!here.length) return;
   const tops = here.map((/** @type {any} */ c) => {
@@ -307,7 +316,7 @@ function standOver(/** @type {any} */ v, /** @type {any} */ data, /** @type {any
 /** The sun of the human beside the trunk, a little above the slice, and what they said going
  * from it to whom they spoke to. Returns where it stands on screen. */
 function writeSun(/** @type {any} */ v, /** @type {any} */ data, /** @type {any} */ p, /** @type {any} */ level) {
-  const w = v.root.clientWidth, hi = v.root.clientHeight;
+  const w = v.stage.clientWidth, hi = v.stage.clientHeight;
   const on = (/** @type {any} */ x, /** @type {any} */ y, /** @type {any} */ z) => { const s = new v.THREE.Vector3(x, y, z).project(v.camera); return [(s.x + 1) / 2 * w, (1 - s.y) / 2 * hi]; };
   const sun = on(SUN.x, level(data.at) + 90, SUN.z);
   const svg = (/** @type {any} */ tag, /** @type {any} */ attributes) => {
@@ -336,7 +345,7 @@ function writeSun(/** @type {any} */ v, /** @type {any} */ data, /** @type {any}
 
 /** The names of those at work with the most in mind, each right above its column. */
 function writeNames(/** @type {any} */ v, /** @type {any} */ data, /** @type {any} */ p, /** @type {any} */ height, /** @type {any} */ sun) {
-  const w = v.root.clientWidth, hi = v.root.clientHeight;
+  const w = v.stage.clientWidth, hi = v.stage.clientHeight;
   const on = (/** @type {any} */ q) => { const s = new v.THREE.Vector3(q.x, height, q.z).project(v.camera); return [(s.x + 1) / 2 * w, (1 - s.y) / 2 * hi]; };
   const named = data.columns.filter((/** @type {any} */ c) => c.repo === v.focus && p.places.has(c.id) && worksAt(c, data.at, data.now))
     .sort((/** @type {any} */ a, /** @type {any} */ b) => contextAt(b, data.at, data.now) - contextAt(a, data.at, data.now)).slice(0, NAMES);
@@ -351,7 +360,7 @@ function writeNames(/** @type {any} */ v, /** @type {any} */ data, /** @type {an
   /** @type {{x: number, y: number, half: number}[]} */ const taken = [{ x: sun[0], y: sun[1], half: 30 }, { x: sun[0], y: sun[1] + 30, half: 40 }];
   for (const { c, s } of at) {
     const name = h('span', {}, c.name.slice(0, 28)), tie = h('div');
-    name.style.cssText = 'position:absolute;white-space:nowrap;color:var(--face-strong);text-shadow:0 0 6px var(--face-ground);z-index:1;transform:translate(-50%,-50%)';
+    name.style.cssText = 'position:absolute;white-space:nowrap;color:var(--face-strong);background:color-mix(in srgb,var(--face-ground) 80%,transparent);padding:0 5px;border-radius:4px;z-index:1;transform:translate(-50%,-50%)';
     v.labels.append(tie, name);
     const half = name.offsetWidth / 2 + 5;
     let y = top;
@@ -373,8 +382,8 @@ function writeDrops(/** @type {any} */ v, /** @type {any} */ data) {
     if (share < 0 || share >= 1) continue;
     any = true;
     const q = way.curve(share, 0.5), before = way.curve(Math.max(0, share - 0.08), 0.5);
-    const y = FACE_HEIGHT * (1 - lensDepth(way.at, data.at, data.now));
-    const project = (/** @type {any} */ s) => { const r = new v.THREE.Vector3(s[0], y + s[1], s[2]).project(v.camera); return [(r.x + 1) / 2 * v.root.clientWidth, (1 - r.y) / 2 * v.root.clientHeight]; };
+    const y = heightOf(data, way.at);
+    const project = (/** @type {any} */ s) => { const r = new v.THREE.Vector3(s[0], y + s[1], s[2]).project(v.camera); return [(r.x + 1) / 2 * v.stage.clientWidth, (1 - r.y) / 2 * v.stage.clientHeight]; };
     const head = project(q), tail = project(before), long = Math.max(12, Math.hypot(head[0] - tail[0], head[1] - tail[1]));
     const drop = h('i', { class: 'face-drop' });
     drop.style.cssText = `position:absolute;left:${head[0] - long}px;top:${head[1] - 3}px;width:${long}px;height:6px;border-radius:0 3px 3px 0;transform-origin:100% 50%;`
@@ -398,7 +407,7 @@ export function drawFace(input) {
   if (!view) readInks();
   const v = view || (view = open(input.THREE, input.host, input.scroll, input.fail));
   v.theme = theme;
-  const w = input.host.clientWidth, hi = input.host.clientHeight, size = `${w}x${hi}`;
+  const w = input.host.clientWidth, hi = Math.max(1, input.host.clientHeight - FOOT), size = `${w}x${hi}`;
   if (size !== v.size) {
     v.size = size;
     v.renderer.setSize(w, hi);
@@ -426,7 +435,7 @@ export function drawFace(input) {
     const order = [v.focus, n > 2 ? repos[(i + n - 1) % n] : null, n > 1 ? repos[(i + 1) % n] : null];
     if (order[0] !== v.order[0]) { v.was = v.order; v.glided = v.order.length ? performance.now() : 0; }
     v.order = order;
-    data = v.data = { ...input, columns, codes, ...talk, base };
+    data = v.data = { ...input, columns, codes, ...talk, base, reach: reachOf(input.at, input.now) };
     for (const [repo, p] of v.projects) p.group.visible = order.includes(repo);
     for (const repo of order.filter(Boolean)) {
       const p = projectOf(v, repo), here = shownOfProject(columns, repo, input.now);
@@ -434,11 +443,11 @@ export function drawFace(input) {
       if (placed !== p.placed) { p.placed = placed; p.places = facePlaces(here, talk.members, talk.said, input.now); }
       const hour = Math.floor(input.at / (30 * 60000));
       const measured = here.reduce((n, c) => n + (c.fine?.length || 0), 0);
-      const key = `${placed}|${measured}|${hour}|${Math.floor(input.now / 60000)}|${base}|${here.map((c) => (c.busy ? 1 : 0)).join('')}|${input.tints.get(repo)}`;
+      const key = `${placed}|${data.reach}|${measured}|${hour}|${Math.floor(input.now / 60000)}|${base}|${here.map((c) => (c.busy ? 1 : 0)).join('')}|${input.tints.get(repo)}`;
       if (key !== p.columns) { p.columns = key; buildColumns(v, p, here, data, input.tints.get(repo) || PLAIN); }
-      const links = `${placed}|${input.messages.size}|${base}`;
+      const links = `${placed}|${data.reach}|${input.messages.size}|${base}`;
       if (links !== p.links) { p.links = links; buildLinks(v, p, data); }
-      const lineage = `${placed}|${repo === v.focus ? v.hover : ''}|${base}`;
+      const lineage = `${placed}|${data.reach}|${repo === v.focus ? v.hover : ''}|${base}`;
       if (lineage !== p.lineage) { p.lineage = lineage; if (repo === v.focus) buildLineage(v, p, data, input.tints.get(repo) || PLAIN); }
       const slice = `${placed}|${atStep}|${input.messages.size}`;
       if (slice !== p.slice) { p.slice = slice; buildSlice(v, p, data); }
@@ -446,6 +455,7 @@ export function drawFace(input) {
   }
   if (!data) return;
   Object.assign(data, { at: input.at, now: input.now });
+  v.uniforms.uReach.value = data.reach / 1000;
   v.uniforms.uAt.value = (input.at - data.base) / 1000;
   v.uniforms.uNow.value = (input.now - data.base) / 1000;
   const ease = glide * glide * (3 - 2 * glide);
