@@ -46,4 +46,5 @@ html.forest-new-on #ov-frise { display: none; }
 @media (min-width: 1000px) and (max-width: 1299px) { html.forest-new-on #view-reseau .ov-stats { bottom: 92px; } }
 @media (min-width: 900px) and (max-width: 999px) { html.forest-new-on #view-reseau .ov-stats { bottom: 104px; } }
 .glegend .lg-forest[hidden] { display: none; }
-html.forest-new-on #view-reseau .glegend { bottom: 30px; }
+html.forest-new-on #view-reseau .glegend { bottom: 92px; }
+@media (min-width: 900px) and (max-width: 999px) { html.forest-new-on #view-reseau .glegend { bottom: 104px; } }
