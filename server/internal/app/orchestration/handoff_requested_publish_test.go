@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
+	orchestrationports "odea/server/internal/ports/orchestration"
 )
 
 func TestRequestedHandoffPublishesOnceToTheOwnerScreens(t *testing.T) {
@@ -51,4 +52,58 @@ func TestRequestedHandoffPublishesOnceToTheOwnerScreens(t *testing.T) {
 			}
 		}
 	})
+}
+
+func handoffRequestedEvents(bus *recordingEventBus) map[string]int {
+	counts := map[string]int{}
+	for _, ev := range bus.events {
+		if ev.Type == string(domain.LiveTypeHandoffRequested) {
+			counts[ev.Channel]++
+		}
+	}
+	return counts
+}
+
+func TestRequestedHandoffWithoutNoteReachesScreensAndMachine(t *testing.T) {
+	h := newWakeTestHarness(t, "claude-opus-5-5", "high")
+	bus := &recordingEventBus{}
+	h.svc.bus = bus
+	owner := domain.Actor{Kind: domain.ActorOperator, UserID: 1}
+
+	if _, err := h.svc.RequestHandoff(h.ctx, owner, h.sess.ID, RequestHandoffInput{Reason: "relay"}); err != nil {
+		t.Fatalf("RequestHandoff: %v", err)
+	}
+	got := handoffRequestedEvents(bus)
+	if got["user_1"] != 1 || got["machine_10"] != 1 || len(got) != 2 {
+		t.Fatalf("handoff.requested per channel = %v, want one on user_1 and one on machine_10", got)
+	}
+}
+
+type agoraLaunchedGuardRelay struct {
+	orchestrationports.HandoffRelayRepository
+}
+
+func (r agoraLaunchedGuardRelay) GetSessionAutoHandoffGuard(ctx context.Context, sessionID int64) (domain.AutoHandoffGuard, error) {
+	guard, err := r.HandoffRelayRepository.GetSessionAutoHandoffGuard(ctx, sessionID)
+	guard.LaunchedByAgora = true
+	return guard, err
+}
+
+func TestAutomaticHandoffPublishesOnceToTheOwnerScreens(t *testing.T) {
+	h := newWakeTestHarness(t, "claude-opus-5-5", "high")
+	bus := &recordingEventBus{}
+	h.svc.bus = bus
+	h.svc.stores.HandoffRelay = agoraLaunchedGuardRelay{HandoffRelayRepository: h.svc.stores.HandoffRelay}
+	actor := domain.Actor{Kind: domain.ActorOperator, UserID: 1}
+	used, max := 120000, 200000
+	it := ConnectorSessionMetricInput{SessionID: h.sess.ID, ContextUsed: &used, ContextMax: &max}
+	cfg := domain.UserAutoSuccessorConfig{Enabled: true, Threshold: 100000}
+
+	if !h.svc.maybeTriggerAutoHandoff(h.ctx, actor, it, "", "", cfg, h.now) {
+		t.Fatal("automatic handoff not triggered")
+	}
+	got := handoffRequestedEvents(bus)
+	if got["user_1"] != 1 {
+		t.Fatalf("handoff.requested on user_1 = %d, want exactly 1 (all: %v)", got["user_1"], got)
+	}
 }
