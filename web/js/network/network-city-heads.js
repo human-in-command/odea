@@ -10,11 +10,16 @@
 import { headLevel, headNear, zoomedIn } from './network-labels-pure.js';
 import { graph } from './network-graph.js';
 
-/** Whether the view is closer than its framing: heads and resting names show from there. */
-export function viewZoomedIn() {
+let zoomed = true;
+
+/** Reads once per image, for all nodes, whether the view is closer than its framing. */
+export function readZoom() {
   const g = /** @type {any} */ (graph);
-  return !g.G || zoomedIn(g.framedDistance, g.G.camera().position.distanceTo(g.G.controls().target));
+  zoomed = !g.G || zoomedIn(g.framedDistance, g.G.camera().position.distanceTo(g.G.controls().target));
 }
+
+/** Whether the view is closer than its framing: heads and resting names show from there. */
+export function viewZoomedIn() { return zoomed; }
 
 /**
  * The session whose sheet is open, which keeps its head; null when none is.
@@ -39,11 +44,13 @@ function ornaments(v) {
 }
 
 /**
- * Fades the ornaments of a column in or out; in another rendering, leaves them alone.
+ * Whether a column wears its ornaments at this image, even faintly: only then are they sized
+ * and dressed. Moves their fade on.
  *
- * @param {any} v @param {number} headPx its head, in px on screen @param {number} dt ms
+ * @param {any} v the objects of a session @param {number} headPx its head, in px on screen
+ * @param {number} dt ms
  */
-export function dressHead(v, headPx, dt) {
+export function wearsHead(v, headPx, dt) {
   const g = /** @type {any} */ (graph);
   const picked = g.hoverNode === v.n || g.hlNode === v.n
     || (g.sheetSession != null && v.n.sess?.session_id === g.sheetSession);
@@ -51,6 +58,18 @@ export function dressHead(v, headPx, dt) {
   const target = v.headNear || picked ? 1 : 0;
   // a column first seen is dressed as it should be, without a fade
   v.headLevel = v.headLevel === undefined ? target : headLevel(v.headLevel, target, dt);
+  return v.headLevel > 0;
+}
+
+/**
+ * Gives the ornaments of a column the presence `wearsHead` found; once hidden, they stay so.
+ *
+ * @param {any} v
+ */
+export function dressHead(v) {
+  const bare = v.headLevel === 0;
+  if (bare && v.headBare) return;
+  v.headBare = bare;
   for (const o of ornaments(v)) {
     const m = o && o.material;
     if (!m) continue;

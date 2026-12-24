@@ -14,6 +14,23 @@ import { paletteScene } from './network-palette.js';
 
 const view = /** @type {import('./network-style-3d.js').SceneGraph} */ (/** @type {unknown} */ (graph));   // see `SceneGraph`
 
+/** @type {{version: number, ink: (token: string) => string}|null} */
+let inks = null;
+
+/** The tokens of the page, read once per palette: each reading makes the page work out its styles. */
+function pageInks() {
+  const { version } = paletteScene();
+  if (inks?.version === version) return inks.ink;
+  const cs = getComputedStyle(document.documentElement);
+  /** @type {Map<string, string>} */ const read = new Map();
+  inks = { version, ink: (token) => {
+    let v = read.get(token);
+    if (v === undefined) read.set(token, v = cs.getPropertyValue(token).trim());
+    return v;
+  } };
+  return inks.ink;
+}
+
 /**
  * The plate of a repository: its name in capitals on a low one-line plate, edged in its
  * color; the number working as a green pill (nothing when nobody works).
@@ -21,11 +38,11 @@ const view = /** @type {import('./network-style-3d.js').SceneGraph} */ (/** @typ
  */
 export function plateTexture(name, col, deck) {
   const P = paletteScene();
-  const cs = getComputedStyle(document.documentElement);
+  const ink = pageInks();
   // the page tokens (background, "working" green); the scene background color as fallback
-  const background = cs.getPropertyValue('--bg').trim() || P.fond;
-  const alive = cs.getPropertyValue('--live').trim() || P.vif;
-  const mono = cs.getPropertyValue('--mono').trim() || 'monospace';
+  const background = ink('--bg') || P.fond;
+  const alive = ink('--live') || P.vif;
+  const mono = ink('--mono') || 'monospace';
   const px = 144, text = String(name).toUpperCase();   // twice thinner, same proportions
   const c = document.createElement('canvas');
   const g = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d'));   // a canvas made here: its 2D context exists
@@ -41,17 +58,17 @@ export function plateTexture(name, col, deck) {
     const cx = pad + wn + px * 0.25 + pr, cy = H / 2;
     g.beginPath(); g.arc(cx, cy, pr, 0, Math.PI * 2);
     if (P.editorial) {
-      g.fillStyle = cs.getPropertyValue('--panel-2').trim() || background;
+      g.fillStyle = ink('--panel-2') || background;
       g.fill();
       g.lineWidth = Math.max(4, px * 0.08);
-      g.strokeStyle = cs.getPropertyValue('--line').trim() || P.gris;
+      g.strokeStyle = ink('--line') || P.gris;
       g.stroke();
-      g.font = `700 ${px * 0.62}px ${cs.getPropertyValue('--sans').trim() || 'sans-serif'}`;
-      g.fillStyle = cs.getPropertyValue('--text').trim() || P.vif; g.textAlign = 'center';
+      g.font = `700 ${px * 0.62}px ${ink('--sans') || 'sans-serif'}`;
+      g.fillStyle = ink('--text') || P.vif; g.textAlign = 'center';
       g.fillText(String(deck), cx, cy + px * 0.04);
     } else {
       g.fillStyle = alive; g.fill();
-      g.font = `800 ${px * 0.62}px ${cs.getPropertyValue('--sans').trim() || 'sans-serif'}`;
+      g.font = `800 ${px * 0.62}px ${ink('--sans') || 'sans-serif'}`;
       g.fillStyle = background; g.textAlign = 'center';
       g.fillText(String(deck), cx, cy + px * 0.04);
     }

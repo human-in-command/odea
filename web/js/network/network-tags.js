@@ -36,7 +36,7 @@ import { withSomeoneElse } from './network-g5-pure.js';
 /** @import {NodeSession, SceneNode} from '../../../tests/front/types/network-scene.js' */
 /**
  * A label, with what its placement remembers on the element.
- * @typedef {HTMLElement & {__w?: number, __h?: number, __slot?: number, __on?: boolean,
+ * @typedef {HTMLElement & {__w?: number, __h?: number, __slot?: number, __on?: boolean, __off?: boolean, __look?: string,
  *   __at?: {x: number, b: number, box: Box}|null}} TagElement
  */
 /**
@@ -81,16 +81,21 @@ export function viewTag(id, hover) {
 /**
  * Only some are named until seen from close (`cityNamed`).
  *
- * @param {string} key @param {Element} el the label @param {number} radius of the node on screen
+ * @param {string} key @param {TagElement} el the label @param {number} radius of the node on screen
  */
 function namedInView(key, el, radius) {
   const g = graph, n = g.nodes.get(key);
   if (!n) return true;
   // in a replay, a lead at rest is named discreetly: the bold names are those at work then
   const rank = n.__rank || 0;   // 0 and none read the same
-  el.classList.toggle('lead', rank > 0 && replayCut() === null);
-  el.classList.toggle('afar', !viewZoomedIn() && !rendered().forest);
-  el.classList.toggle('golden', !rendered().forest && !!g.cityRings?.has(key));
+  const lead = rank > 0 && replayCut() === null, afar = !viewZoomedIn() && !rendered().forest;
+  const golden = !rendered().forest && !!g.cityRings?.has(key), look = `${lead}|${afar}|${golden}`;
+  if (el.__look !== look) {   // hundreds of labels at each image: touched only when they change
+    el.__look = look;
+    el.classList.toggle('lead', lead);
+    el.classList.toggle('afar', afar);
+    el.classList.toggle('golden', golden);
+  }
   // the framing alone is never close: a small day would name everything at the opening
   return cityNamed({ radius: viewZoomedIn() ? radius : 0, thread: !!n.fil, working: !!n.sess && sessionWorks(n.sess), leads: rendered().forest ? rank > 0 : !!n.__head && rank > 0, busy: rank > 0 || !!n.__busy,
     talking: !!g.cityTalking?.has(key),
@@ -105,12 +110,16 @@ function namedInView(key, el, radius) {
 export function labelSet(key, pv, cam, camDir, pxRadius, hPx, wL, seen, dCam, pending, hum) {
   const el = graph.labels.get(key);
   if (!el) return;
-  const front = pv.clone().sub(cam.position).dot(camDir) > 0;
-  if (!front || !seen || !passes(key) || (!hum && !namedInView(key, el, pxRadius))) { el.classList.add('off'); return; }
+  const at = cam.position;
+  const front = (pv.x - at.x) * camDir.x + (pv.y - at.y) * camDir.y + (pv.z - at.z) * camDir.z > 0;
+  if (!front || !seen || !passes(key) || (!hum && !namedInView(key, el, pxRadius))) {
+    if (!el.__off) { el.__off = true; el.classList.add('off'); }
+    return;
+  }
   pv.project(cam);
   const x = ((pv.x + 1) / 2) * wL;
   const y = ((1 - pv.y) / 2) * (hPx * 2) - pxRadius - 6;
-  el.classList.remove('off');
+  if (el.__off) { el.__off = false; el.classList.remove('off'); }
   // an armed wake-up keeps its clock and time ahead of idle labels when labels are
   // de-overlapped (`resolveTags`, `resolveTagsG5`).
   const nd = hum ? null : graph.nodes.get(key);

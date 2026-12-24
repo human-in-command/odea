@@ -807,6 +807,7 @@ export function createFakeVendor3D() {
     d3VelocityDecay() { return graphApi; },
     d3ReheatSimulation() { return graphApi; },
     enableNodeDrag() { return graphApi; },
+    enablePointerInteraction() { return graphApi; },
     graphData(data) {
       if (data !== undefined) { state.data = data; return graphApi; }
       return state.data || { nodes: [], links: [] };

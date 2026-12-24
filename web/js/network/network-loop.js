@@ -17,7 +17,7 @@ import { createSceneLoop, fogDensity } from './network-pure.js';
 import { createWaves } from './network-waves.js';
 import { current } from '../shell/state.js';
 import { drawCityThreads } from './network-city-threads.js';
-import { dressHead } from './network-city-heads.js';
+import { dressHead, readZoom, wearsHead } from './network-city-heads.js';
 import { HEAD_PX, headScale } from './network-labels-pure.js';
 import { drawColumnLots } from './network-city-batches.js';
 import { drawElectrons } from './network-electrons.js';
@@ -27,6 +27,7 @@ import { graph } from './network-graph.js';
 import { labelSet, resolveTags, resolveTagsG5, viewTag } from './network-tags.js';
 import { linkMaterial, updateGlows } from './network-links.js';
 import { presenceHaloOpacity } from '../participants/human-presence-pure.js';
+import { shownOf } from './network-sieve.js';
 import { rendered } from './network-renders.js';
 import { setColumn } from './network-g5.js';
 import { updateEnvelopes } from './network-envelopes.js';
@@ -80,6 +81,12 @@ const sg = /** @type {LoopGraph} */ (/** @type {unknown} */ (graph));
  */
 function stepAgents(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH) {
   for (const v of sg.aviz.values()) {
+    // not born yet at the replayed instant, or filtered out: nothing to dress, its name goes
+    if (v.veiled && shownOf(v.n.id) <= 0 && !rendered().forest) {
+      rest(v.grp, 'veiled');
+      labelSet(v.n.id, pv, cam, camDir, 0, hPx, wL, false, 1, pending);
+      continue;
+    }
     pv.set(v.n.x, v.n.y, v.n.z);
     const dN = Math.max(1, pv.distanceTo(cam.position));
     const pxByUnite = hPx / (dN * tanH);
@@ -95,7 +102,8 @@ function stepAgents(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH) {
       rest(v.grp, null);
       v.halo.scale.setScalar(v.base * kS * HALO_K);
       extrasScale(v, v.base * kS);
-      dressBands(v, v.base * kS, headPx);   // the bands carry the names, or their color from afar
+      // the bands carry the names, or their color from afar
+      if (wearsHead(v, headPx, dt)) dressBands(v, v.base * kS, headPx);
     }
     v.travaille = v.n.__lit = sessionSceneWorks(v.n, Date.now());
     v.jobDeFond = backgroundJob(v.n.sess) !== null;
@@ -110,7 +118,7 @@ function stepAgents(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH) {
     const anime = R.anime;
     if (anime && !REDUCED) anime(v, 'agent', t, dt);
     melt(v, t);
-    dressHead(v, headPx, dt);
+    dressHead(v);
     if (R.g5 && !R.city) setWaves(v, t);   // the streets hold the ground of the city
     // names always visible (role and repository, readable); on a long period, the main
     // ones only.
@@ -296,6 +304,7 @@ export function startSceneLoop() {
     /** @type {PendingTag[]} */
     const pending = [];
     applySieve(t);
+    readZoom();
 
     const waves = sg.waves || (sg.waves = createWaves(sg.V.THREE, sg.G.scene()));
     waves.begin();

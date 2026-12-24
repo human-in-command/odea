@@ -45,7 +45,8 @@ function discard(scene, meshes) {
 }
 
 /**
- * A mesh of flat triangles that neither hides nor catches the pointer.
+ * A mesh of flat triangles that neither hides nor catches the pointer. In one pass: a flat shape
+ * shows one face, and the library redoes the program of a material it draws in two.
  *
  * @param {any} V @param {number[]} points @param {any} color @param {number} opacity
  * @param {number} order
@@ -54,7 +55,7 @@ function flat(V, points, color, opacity, order) {
   const geometry = new V.THREE.BufferGeometry();
   geometry.setAttribute('position', new V.THREE.Float32BufferAttribute(points, 3));
   const mesh = new V.THREE.Mesh(geometry, new V.THREE.MeshBasicMaterial({ color, opacity,
-    transparent: true, depthWrite: false, side: V.THREE.DoubleSide }));
+    transparent: true, depthWrite: false, side: V.THREE.DoubleSide, forceSinglePass: true }));
   mesh.raycast = () => {};
   mesh.renderOrder = order;
   return mesh;

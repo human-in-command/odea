@@ -145,10 +145,12 @@ export function buildUnite(T, r, col, tex, shape, additive = true) {
   const tint = (/** @type {string} */ c) => { if (painted !== c) { painted = c; for (const x of tints) x.color.set(c); } };
 
   if (shape === 'fendu') {
+    // seen from both sides in one pass: a plane shows one face, and two passes redo its program
+    const flat = { side: T.DoubleSide, forceSinglePass: true };
     const ame = () => silent(new T.Mesh(G.fente, additive
-      ? M({ color: STYLE_3D_COLORS.fenduCore, opacity: 0.5, blending: blend, side: T.DoubleSide })
-      : m(M({ opacity: 0.5, blending: blend, side: T.DoubleSide }))));
-    const veil = () => silent(new T.Mesh(G.halo, m(M({ opacity: 0.1, blending: blend, side: T.DoubleSide, map: tex.fente }))));
+      ? M({ color: STYLE_3D_COLORS.fenduCore, opacity: 0.5, blending: blend, ...flat })
+      : m(M({ opacity: 0.5, blending: blend, ...flat }))));
+    const veil = () => silent(new T.Mesh(G.halo, m(M({ opacity: 0.1, blending: blend, ...flat, map: tex.fente }))));
     const a1 = ame(), a2 = ame(), v1 = veil(), v2 = veil();
     a2.rotation.y = v2.rotation.y = Math.PI / 2;
     const burst = gleam({}); tints.push(burst.material);
