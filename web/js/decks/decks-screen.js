@@ -116,7 +116,7 @@ import { createDeckLeft } from './decks-screen-left.js';
 import { createDeckDraw } from './decks-screen-draw.js';
 import { createDeckActions } from './decks-screen-actions.js';
 import { createDeckReview } from './decks-screen-review.js';
-import { createDeckAnswer } from './decks-screen-answer.js';
+import { createDeckAnswer, answerNumberOf } from './decks-screen-answer.js';
 import { createDeckRead } from './decks-screen-read.js';
 import { createDeckNav } from './decks-screen-nav.js';
 import { createDeckTable } from './decks-screen-table.js';
@@ -192,7 +192,7 @@ export function mountWork(/** @type {HTMLElement} */ hostName, /** @type {MountO
   // the remark sending and the text of a block body (for the passages of a card): decks-remark-send.js
   const { modeleTexte: textModel, montrerRefus: showRefusal, envoyerRemarque: sendRemark } = createRemarkSend({ state, tid, docId, block, read, words });
   const { drawMobile, openSheet, destroySheet, blockChip, showBlock, blockLink } = createDeckMobile({
-    state, center: dom.center, stack: dom.stack, sheet: dom.sheet, selBar: dom.selBar, mProg: dom.mProg, mSom: dom.mSom, mSec: dom.mSec, filterM: dom.filterM, actionsM: dom.actionsM, brs, block, panelOf, choice, words, canWrite, openView: (...a) => openView(...a), banner, draftBanner, readOnlyReasonFor, chooseHeader: (...a) => chooseHeader(...a), blockActions: (...a) => blockActions(...a), sectionAttachment: (...a) => sectionAttachment(...a), card: (...a) => card(...a), decide: (...a) => decide(...a), doLater: () => doLater(), readingNote, decidable, turnCard: (...a) => turnCard(...a), aShow, ids, visible, choose: (...a) => choose(...a), draw, drawRemarks: () => drawRemarks(), focusInput: () => focusInput(), syncBack,
+    state, center: dom.center, stack: dom.stack, sheet: dom.sheet, selBar: dom.selBar, mProg: dom.mProg, mSom: dom.mSom, mSec: dom.mSec, filterM: dom.filterM, actionsM: dom.actionsM, brs, answerNumber: () => answerNumberOf({ state, brs, docId }), block, panelOf, choice, words, canWrite, openView: (...a) => openView(...a), banner, draftBanner, readOnlyReasonFor, chooseHeader: (...a) => chooseHeader(...a), blockActions: (...a) => blockActions(...a), sectionAttachment: (...a) => sectionAttachment(...a), card: (...a) => card(...a), decide: (...a) => decide(...a), doLater: () => doLater(), readingNote, decidable, turnCard: (...a) => turnCard(...a), aShow, ids, visible, choose: (...a) => choose(...a), draw, drawRemarks: () => drawRemarks(), focusInput: () => focusInput(), syncBack,
   });
   const { commentPassage, commentCurrentCardSelection, openPassageDiscussion, passageQuote, pendingPassage, paintCardPassages, stopCardPassages } = createCardPassages({
     state, center: dom.center, stack: dom.stack, cardFlow: dom.cardFlow, selBar: dom.selBar, canWrite, block, readOnlyReasonFor, textModel, openSheet, choose: (...a) => choose(...a), draw, openBlockModal: (...a) => openBlockModal(...a), showBar: (...a) => showBar(...a),

@@ -14,6 +14,7 @@ import {
   onBlockLabel, choiceShortcut, blockCommentButtonState, verdictButtonTitle,
 } from './decks-pure.js';
 import { answerLines, recommendedKey, typedBlockIds } from './decks-answer-pure.js';
+import { choiceStep } from './decks-phone-pure.js';
 import { answerList } from './decks-screen-answer.js';
 import { STATUS_ICON, MOBILE_BUTTONS, byDefault, ic, shortName } from './decks-screen-shared.js';
 import { choiceHolder } from './decks-screen-work.js';
@@ -45,6 +46,7 @@ import { choiceHolder } from './decks-screen-work.js';
  *   aShow: () => ScreenBlock[], ids: () => number[], visible: () => DeckView,
  *   choose: (id: number, scroll: boolean) => void, draw: (force?: boolean) => void,
  *   drawRemarks: () => void, focusInput: () => void, syncBack: () => void,
+ *   answerNumber: () => number,
  * }} MobileContext
  */
 
@@ -193,66 +195,94 @@ function writtenChoices({ decide }, { b, ch, frozen, roReason }) {
 }
 
 /**
- * The buttons of the shown card, at the bottom of the screen.
+ * @param {{ actionsM: HTMLElement, stack: HTMLElement, row1: HTMLElement, mChoice: HTMLElement, rqB: HTMLElement, answers: HTMLElement }} o
+ */
+function fitChoices({ actionsM, stack, row1, mChoice, rqB, answers }) {
+  if (typeof actionsM.getBoundingClientRect !== 'function') return;
+  row1.classList.add('is-row');
+  mChoice.classList.add('is-row');
+  const rowFits = [...mChoice.querySelectorAll('.trv-choice-b')].every((/** @type {HTMLElement} */ x) => {
+    const label = [...x.children].find((c) => c.tagName === 'SPAN' && !c.classList.contains('trv-advice'));
+    return x.scrollWidth <= x.clientWidth + 1 && (!label || label.getClientRects().length <= 1);
+  });
+  if (!rowFits) {
+    row1.classList.remove('is-row');
+    mChoice.classList.remove('is-row');
+    mChoice.classList.add('is-stack');
+    answers.before(rqB);
+  }
+  const step = choiceStep({ rowFits, stackHeight: actionsM.getBoundingClientRect().height, screenHeight: window.innerHeight });
+  if (step !== 'end') return;
+  const card = stack.querySelector('.trv-one') || stack.lastElementChild;
+  if (card) card.appendChild(mChoice);
+  row1.remove();
+}
+
+/**
  * @param {PageContext} ctx
  * @param {ScreenBlock} b
  * @param {DeckChoice[]} ch
  */
-function drawCardButtons(ctx, b, ch) {
-  const { state, actionsM, brs, canWrite, readOnlyReasonFor, readingNote, decidable, turnCard, decide, doLater, openSheet } = ctx;
-    const n = (b.remarks || []).length;
-    const roReason = readOnlyReasonFor(b);
-    const rqState = blockCommentButtonState({ readOnlyReason: roReason, remarkCount: n });
-    const frozen = !!roReason || state.sending.has(b.id);
-    const circle = (
-      /** @type {string} */ cls, /** @type {Node} */ iconEl, /** @type {string} */ label,
-      /** @type {() => void} */ what, extra = {},
-    ) => {
-      const x = h('button', { class: `trv-circle ${cls}`, type: 'button', dataset: { f: `o-${cls.split(' ')[0]}` }, ...extra },
-        h('span', { class: 'trv-circle-c' }, iconEl), h('span', { class: 'trv-circle-l', text: label }));
-      x.addEventListener('click', what);
-      return x;
-    };
-    const label = (/** @type {string} */ st) => statusLabel(st, ch);
-    const status = (/** @type {keyof typeof STATUS_ICON} */ st) => {
-      const on = b.status === st;
-      const reco = st === recommendedKey(b);
-      const x = circle(`st-${st}${reco ? ' reco' : ''}${on ? ' on' : ''}`, ic(STATUS_ICON[st]), label(st), () => decide(b.id, st, true),
-        { 'aria-pressed': String(on), disabled: frozen,
-          title: verdictButtonTitle({ choiceLabel: reco ? tp('te.choice_recommended', { label: label(st) }) : label(st), isActive: on, readOnlyReason: roReason }) });
-      if (reco) x.appendChild(h('span', { class: 'trv-advice', text: tp('pt.recommended_badge') }));
-      return x;
-    };
-    const bLater = circle('tard', ic('tard'), tp('te.skip_cap'), () => doLater(), { title: tp('te.later_tip') });
-    // a short label under the round: "Draft" says a remark awaits sending
-    const rqB = circle(`rq${brs.has(b.id) ? ' brouillon' : ''}`, ic('bulle'), brs.has(b.id) ? tp('te.draft_cap') : n ? `${tp('docs.remarks_title')} ${n}` : tp('docs.remark_title'),
-      () => {
-        if (rqState.mode === 'disabled') return;
-        state.cardPassage = null;
-        state.target = b.id;
-        state.composerSig = '';
-        openSheet(true);
-      },
-      { disabled: rqState.disabled, title: rqState.title,
-        'aria-label': tp('te.write_block_aria', { id: b.id, rem: remarksLabel(n) }) + (brs.has(b.id) ? tp('te.a_draft_suffix') : '') });
-    const note = canWrite() ? null : h('div', { class: 'faint trv-dec-note', text: readingNote(b) });
-    // nothing to decide: a panel without choices, or a heading shown as a card
-    if (!decidable(b)) {
-      const bNext = circle('suivant', ic('suivant'), tp('te.next_cap'), () => turnCard(1));
-      clear(actionsM).append(...[h('div', { class: 'trv-circles deux' }, bNext, rqB), note].filter(Boolean));
-      return;
-    }
-    if (byDefault(ch)) {
-      clear(actionsM).append(...[
-        h('div', { class: 'trv-circles' }, bLater, MOBILE_BUTTONS.map(status), rqB, status('kept')),
-        note].filter(Boolean));
-      return;
-    }
-    // the choices set by the agent, written out (40 characters at most), above "Later" and
-    // the remark
-    const mChoice = writtenChoices(ctx, { b, ch, frozen, roReason });
-    // "Later" and the remark shrink to one low row, leaving the screen to the card
-    clear(actionsM).append(...[mChoice, h('div', { class: 'trv-circles deux low' }, bLater, rqB), note].filter(Boolean));
+export function drawCardButtons(ctx, b, ch) {
+  const { state, actionsM, brs, canWrite, readOnlyReasonFor, readingNote, decidable, turnCard, decide, draw, openSheet, stack, answerNumber } = ctx;
+  const n = (b.remarks || []).length;
+  const roReason = readOnlyReasonFor(b);
+  const rqState = blockCommentButtonState({ readOnlyReason: roReason, remarkCount: n });
+  const frozen = !!roReason || state.sending.has(b.id);
+  const circle = (
+    /** @type {string} */ cls, /** @type {Node} */ iconEl, /** @type {string} */ label,
+    /** @type {() => void} */ what, extra = {},
+  ) => {
+    const x = h('button', { class: `trv-circle ${cls}`, type: 'button', dataset: { f: `o-${cls.split(' ')[0]}` }, ...extra },
+      h('span', { class: 'trv-circle-c' }, iconEl), h('span', { class: 'trv-circle-l', text: label }));
+    x.addEventListener('click', what);
+    return x;
+  };
+  const label = (/** @type {string} */ st) => statusLabel(st, ch);
+  const status = (/** @type {keyof typeof STATUS_ICON} */ st) => {
+    const on = b.status === st;
+    const reco = st === recommendedKey(b);
+    const x = circle(`st-${st}${reco ? ' reco' : ''}${on ? ' on' : ''}`, ic(STATUS_ICON[st]), label(st), () => decide(b.id, st, true),
+      { 'aria-pressed': String(on), disabled: frozen,
+        title: verdictButtonTitle({ choiceLabel: reco ? tp('te.choice_recommended', { label: label(st) }) : label(st), isActive: on, readOnlyReason: roReason }) });
+    if (reco) x.appendChild(h('span', { class: 'trv-advice', text: tp('pt.recommended_badge') }));
+    return x;
+  };
+  const rqB = h('button', { class: `trv-m-rq${brs.has(b.id) ? ' brouillon' : ''}`, type: 'button', disabled: rqState.disabled, title: rqState.title,
+    dataset: { f: 'o-rq' },
+    'aria-label': tp('te.write_block_aria', { id: b.id, rem: remarksLabel(n) }) + (brs.has(b.id) ? tp('te.a_draft_suffix') : '') },
+  ic('bulle'), n ? String(n) : null, brs.has(b.id) ? h('i', { class: 'trv-rq-br', 'aria-hidden': 'true' }) : null);
+  rqB.addEventListener('click', () => {
+    if (rqState.mode === 'disabled') return;
+    state.cardPassage = null;
+    state.target = b.id;
+    state.composerSig = '';
+    openSheet(true);
+  });
+  const nav = (/** @type {number} */ dir, /** @type {string} */ icon, /** @type {string} */ title) => {
+    const x = h('button', { class: 'trv-m-nav', type: 'button', title, 'aria-label': title, dataset: { f: `o-nav${dir}` } }, ic(icon));
+    x.addEventListener('click', () => turnCard(dir));
+    return x;
+  };
+  const answers = h('button', { class: 'trv-m-answers', type: 'button', dataset: { f: 'o-answers' } },
+    `${tp('te.answer_yours')} · ${answerNumber()}`);
+  answers.addEventListener('click', () => { state.atEnd = true; draw(true); });
+  const row2 = (/** @type {Node[]} */ extra) => h('div', { class: 'trv-m-row2' }, nav(-1, 'retour', tp('te.prev_block_tip')), ...extra, answers, nav(1, 'suivant', tp('te.next_block_tip')));
+  const note = canWrite() ? null : h('div', { class: 'faint trv-dec-note', text: readingNote(b) });
+  if (!decidable(b)) {
+    clear(actionsM).append(...[row2([rqB]), note].filter(Boolean));
+    return;
+  }
+  if (byDefault(ch)) {
+    const row1 = h('div', { class: 'trv-circles' }, MOBILE_BUTTONS.map(status), status('kept'), rqB);
+    clear(actionsM).append(...[row1, row2([]), note].filter(Boolean));
+    return;
+  }
+  const mChoice = writtenChoices(ctx, { b, ch, frozen, roReason });
+  mChoice.classList.add('trv-m-choices');
+  const row1 = h('div', { class: 'trv-m-row1' }, mChoice, rqB);
+  clear(actionsM).append(...[row1, row2([]), note].filter(Boolean));
+  fitChoices({ actionsM, stack, row1, mChoice, rqB, answers });
 }
 
 /**

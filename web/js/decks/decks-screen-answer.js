@@ -111,6 +111,9 @@ function buildNodes({ tid, docId, brs }) {
  * What the answer on screen holds.
  * @param {AnswerContext} ctx
  */
+/**
+ * @param {Pick<AnswerContext, 'state' | 'brs' | 'docId'>} o
+ */
 function answerOf({ state, brs, docId }) {
   return {
     remarks: pendingRemarkCount(state.doc),
@@ -119,6 +122,12 @@ function answerOf({ state, brs, docId }) {
     blocks: state.blocks,
   };
 }
+
+/**
+ * @param {Pick<AnswerContext, 'state' | 'brs' | 'docId'>} o
+ * @returns {number}
+ */
+export function answerNumberOf(o) { return answerCount(answerOf(o)); }
 
 /**
  * "Send" and the line under it, which follow the field as it is typed.

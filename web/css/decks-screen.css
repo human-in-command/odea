@@ -439,3 +439,15 @@
   box-shadow: 0 -16px 40px rgba(var(--shadow-rgb),.4); }
 .trv[data-mode="mobile"] .trv-repo .btn { min-height: 44px; }
 .trv[data-mode="mobile"] .trv-repo-leg { min-height: 40px; font-size: 16px; }
+.trv-m-row1 { display: flex; align-items: stretch; gap: 6px; }
+.trv-m-row1 > .trv-m-choices { flex: 1 1 auto; min-width: 0; }
+.trv-m-choices.is-row { display: flex; gap: 6px; }
+.trv-m-choices.is-row > .trv-choice-b { flex: 1 1 0; min-width: 0; }
+.trv-m-choices.is-stack { display: flex; flex-direction: column; gap: 6px; }
+.trv-m-choices .trv-choice-b { min-height: 44px; }
+.trv-m-choices .trv-choice-b > span { overflow-wrap: normal; }
+.trv-m-row2 { display: flex; align-items: center; gap: 6px; }
+.trv-m-answers { flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px; background: none; color: var(--text); font: 600 13px var(--sans); cursor: pointer; }
+.trv-m-nav, .trv-m-rq { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 44px; min-height: 44px; padding: 0 8px; border: 1px solid var(--line); border-radius: 10px; background: none; color: var(--muted); cursor: pointer; }
+.trv-m-rq.brouillon { color: var(--accent-2); }
+.trv-m-nav:disabled, .trv-m-rq:disabled { opacity: .45; cursor: default; }
