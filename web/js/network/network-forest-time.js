@@ -8,8 +8,8 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { api } from '../core/core.js';
-import { getWindowHours } from './network-view-state.js';
+import { api, fmtHM } from '../core/core.js';
+import { formatShortDayTime } from '../core/formats-pure.js';
 import { FOREST_SHOWN_MS, FOREST_WINDOW_MS } from './network-forest-pure.js';
 import { HELD_MS, addContext, dropContext, heldAfter, retryDelay, nextRead, trimmed } from './network-forest-history-pure.js';
 import { backed, barPart, played } from './network-forest-time-pure.js';
@@ -34,6 +34,8 @@ let held = /** @type {import('./network-forest-history-pure.js').Span|null} */ (
 /** The instant looked at, or null for now; the clock it advances on while playing. */
 let viewed = /** @type {number|null} */ (null), playedAt = /** @type {number|null} */ (null), bound = false,
   barCut = /** @type {number|null|undefined} */ (undefined);
+/** Where the bar of the period starts, and whether the forest moved off what it was set to. */
+let first = 0, moved = false;
 
 /** Sends a message on its way along the ground. */
 function send(/** @type {any} */ m) {
@@ -100,7 +102,9 @@ export const flying = () => performance.now() < flyingUntil + 100;
 
 /** Looks `ms` further back (negative: forward). */
 function goBack(/** @type {number} */ ms) {
-  viewed = backed(viewed, Date.now(), ms, FOREST_SHOWN_MS);
+  const now = Date.now();
+  moved = true;
+  viewed = backed(viewed, now, ms, now - first);
 }
 
 /** Plays from the instant looked at, or pauses. */
@@ -112,15 +116,19 @@ function togglePlay() {
 
 /**
  * The instant to show, given the one of the bar of the period (`cut`, its slice or null, and
- * `sliceEnd`, when it ends): the bar takes over when it moves.
+ * `sliceEnd`, when it ends): the bar takes over when it moves. `since`, where the bar starts,
+ * is as far as one goes back.
  *
  * @param {number} now @param {number|null} cut @param {number|null} sliceEnd
+ * @param {number} since
  */
-export function lookedAt(now, cut, sliceEnd) {
+export function lookedAt(now, cut, sliceEnd, since) {
+  first = since;
   if (cut !== barCut) {
     barCut = cut;
     viewed = sliceEnd === null ? null : Math.min(sliceEnd, now);
     playedAt = null;
+    moved = false;
   }
   // once an image, however many ask
   if (playedAt !== null && viewed !== null && performance.now() - playedAt > 8) {
@@ -135,15 +143,25 @@ export function lookedAt(now, cut, sliceEnd) {
 
 let followed = false;
 
-/** The cursor of the bar stands at the instant looked at, while the bar itself shows now. */
+/**
+ * The cursor of the bar and the time over it stand at the instant looked at, once the forest
+ * has moved off the slice the bar was set to.
+ */
 export function followBar(/** @type {number} */ now, /** @type {number} */ at) {
-  if (barCut !== null || (viewed === null && !followed)) return;
+  if (!moved && (barCut !== null || (viewed === null && !followed))) return;
   followed = viewed !== null;
-  const part = `${barPart(now, at, getWindowHours() * 3600000) * 100}%`;
+  const part = `${barPart(now, at, now - first) * 100}%`;
   const cursor = /** @type {HTMLElement|null} */ (document.querySelector('#ov-frise .ov-f-cursor'));
   const trace = /** @type {HTMLElement|null} */ (document.querySelector('#ov-frise .ov-f-trace'));
+  const note = /** @type {HTMLElement|null} */ (document.querySelector('#ov-frise .ov-f-note'));
   if (cursor) cursor.style.left = part;
   if (trace) trace.style.width = part;
+  if (!note) return;
+  note.hidden = viewed === null;
+  // beyond a day, the hour alone would not say which one
+  const time = now - at < 24 * 3600000 ? fmtHM.format(new Date(at)) : formatShortDayTime(new Date(at));
+  if (note.textContent !== time) note.textContent = time;
+  note.style.left = part;
 }
 
 /** Whether the instant moves by itself. */
@@ -180,6 +198,7 @@ export function bindTime(canvas, shows) {
     if (!/** @type {Element} */ (ev.target).closest?.('.ov-f-end')) return;
     viewed = null;
     playedAt = null;
+    moved = false;
     document.querySelector('.ov-reading')?.classList.remove('on');
   }, true);
   // the play button of the bar: here time runs on, it does not jump from slice to slice
