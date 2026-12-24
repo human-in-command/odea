@@ -86,11 +86,12 @@ export function layoutNames(n, input, project) {
     if (!item) continue;
     const e = elementOf(n, p.id, item.kind, item.text);
     if (item.rgb) {
-      const css = `rgb(${item.rgb.map((c) => Math.round(c * 255)).join(', ')})`;
+      const css = `rgb(${item.rgb.map((/** @type {number} */ c) => Math.round(c * 255)).join(', ')})`;
       e.el.style.color = css;
       e.el.style.borderColor = css;
     }
     e.rel = { x: p.box.x - item.ax, y: p.box.y - item.ay };
+    e.pick = item.pick;
     e.anchor = { x: item.wx, y: item.wy, z: item.wz };
     e.seen = input.nowMs;
   }
@@ -159,7 +160,7 @@ export function candidatesOf(n, data, project) {
     const size = sizeOf(n, text, 'session');
     const id = `s${life.code}`;
     const chosen = data.chosen === col.chain[0].code;
-    sessions.push({ id, kind: 'session', text, ...size, dy: -30, more: true, chosen, wx: col.place.x, wy: at, wz: col.place.z,
+    sessions.push({ id, kind: 'session', text, ...size, dy: -30, more: true, chosen, pick: col.chain[0].code, wx: col.place.x, wy: at, wz: col.place.z,
       score: sessionScore({ distance: data.distance, dist: dist3(col.place.x, at, col.place.z), working, chosen }) });
   }
   sessions.sort((a, b) => b.score - a.score);
@@ -173,7 +174,7 @@ export function candidatesOf(n, data, project) {
     const dist = dist3(web.node.x, at, web.node.z);
     if (dist >= data.distance * 1.15) continue;
     const id = `t${t.thread}`;
-    threads.push({ id, kind: 'thread', text, ...size, dy: -9, more: false, chosen: data.chosen === `thread:${t.thread}`, wx: web.node.x, wy: at + web.h, wz: web.node.z,
+    threads.push({ id, kind: 'thread', text, ...size, dy: -9, more: false, chosen: data.chosen === `thread:${t.thread}`, pick: `thread:${t.thread}`, wx: web.node.x, wy: at + web.h, wz: web.node.z,
       score: threadScore({ distance: data.distance, dist, members: web.people.length, atMs: web.talkedMs, nowMs: data.atMs,
         chosen: data.chosen === `thread:${t.thread}`, on: !!n.els.get(id)?.shown }) });
   }
@@ -191,8 +192,25 @@ export function candidatesOf(n, data, project) {
       if (p.z > 1 || (data.distance < 4500 && q > data.distance * 1.5)) continue;
       const text = isl.repo;
       projects.push({ id: `p${isl.repo}`, kind: 'project', text, ...sizeOf(n, text, 'project'), dy: p.y < data.height + 60 ? Math.min(12, data.height - 78 - p.y) : 12,
-        more: false, chosen: false, wx, wy: at, wz, score: 0, rgb: isl.rgb ?? null });
+        more: false, chosen: false, pick: null, wx, wy: at, wz, score: 0, rgb: isl.rgb ?? null });
     }
   }
   return { inputs: [...threads, ...projects, ...sessions], reserved };
+}
+
+/**
+ * @param {any} n the names of the view
+ * @param {(x: number, y: number, z: number) => { x: number, y: number, z: number }} project the screen place and depth of a point
+ * @returns {{ id: string | null, x: number, y: number, w: number, h: number }[]} the boxes of the names on screen, with what a click on them picks
+ */
+export function nameBoxes(n, project) {
+  /** @type {{ id: string | null, x: number, y: number, w: number, h: number }[]} */
+  const boxes = [];
+  for (const e of n.els.values()) {
+    if (!e.shown || !e.anchor) continue;
+    const p = project(e.anchor.x, e.anchor.y, e.anchor.z);
+    if (p.z >= 1) continue;
+    boxes.push({ id: e.pick ?? null, x: p.x + e.rel.x, y: p.y + e.rel.y, w: e.el.offsetWidth, h: e.el.offsetHeight });
+  }
+  return boxes;
 }

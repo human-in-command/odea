@@ -1,5 +1,6 @@
 // @ts-check
 
+import { clamp } from './network-forest-camera-pure.js';
 import { talkingAt } from './network-forest-messages-pure.js';
 
 /**
@@ -13,8 +14,7 @@ import { talkingAt } from './network-forest-messages-pure.js';
  * @param {Choice} choice the discussion or the session chosen, or none
  * @param {Thread[]} threads the discussions, with the people who took part at each minute
  * @param {number} atMs the instant looked at
- * @returns {Links} the strength of each lineage linked to the choice at the instant (1 for the chosen ones, 0.6 for the
- *   participants of the recent discussions of a chosen session), and the discussions linked to it
+ * @returns {Links} the strength of each lineage linked to the choice at the instant, and the discussions linked to it
  */
 export function linksOf(choice, threads, atMs) {
   /** @type {Map<string, number>} */
@@ -39,6 +39,47 @@ export function linksOf(choice, threads, atMs) {
     }
   }
   return { people, threads: linked };
+}
+
+/**
+ * @param {{ x: number, z: number }[]} places the people and the nodes of a discussion up to the instant
+ * @param {number} at the height of the instant
+ * @param {number} startY the height of its first message
+ * @returns {{ x: number, y: number, z: number, d: number } | null} the view of a discussion, its top in the picture as the page frames it
+ */
+export function frameOfDiscussion(places, at, startY) {
+  const span = spanOf(places);
+  if (!span) return null;
+  const lo = Math.max(at - 2200, Math.min(at, startY));
+  const d = clamp(Math.max(span.size * 1.5, (at - lo) * 1.9), 1100, 7000);
+  return { x: span.x, y: Math.min(at - d * 0.12, (at + lo) / 2), z: span.z, d };
+}
+
+/**
+ * @param {{ x: number, z: number }[]} places the session and the sessions it is linked to by its launch
+ * @param {number} at the height of the instant
+ * @param {number} endY the height where the session ends, Infinity while it goes on
+ * @param {number} kinStartY the lowest height of its links, Infinity without any
+ * @returns {{ x: number, y: number, z: number, d: number } | null} the view of a session with its kin, as the page frames it
+ */
+export function frameOfSession(places, at, endY, kinStartY) {
+  const span = spanOf(places);
+  if (!span) return null;
+  const top = Math.min(at, endY);
+  const lo = Math.max(top - 1500, Math.min(top, kinStartY));
+  const d = clamp(Math.max(span.size * 1.5, (top - lo) * 2.1), 1300, 7000);
+  return { x: span.x, y: Math.min(top - d * 0.12, (top + lo) / 2), z: span.z, d };
+}
+
+/**
+ * @param {{ x: number, z: number }[]} places
+ * @returns {{ x: number, z: number, size: number } | null} the centre of the places and the size of their box
+ */
+function spanOf(places) {
+  if (places.length === 0) return null;
+  const xs = places.map((p) => p.x), zs = places.map((p) => p.z);
+  const minX = Math.min(...xs), maxX = Math.max(...xs), minZ = Math.min(...zs), maxZ = Math.max(...zs);
+  return { x: (minX + maxX) / 2, z: (minZ + maxZ) / 2, size: Math.hypot(maxX - minX, maxZ - minZ) };
 }
 
 /**

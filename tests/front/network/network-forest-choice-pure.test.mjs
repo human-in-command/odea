@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { linksOf } from '../../../web/js/network/network-forest-choice-pure.js';
+import { frameOfDiscussion, frameOfSession, linksOf } from '../../../web/js/network/network-forest-choice-pure.js';
 import { MINUTE_MS } from '../../../web/js/network/network-forest-messages-pure.js';
 
 const T0 = Date.UTC(2026, 11, 24, 10, 0);
@@ -36,4 +36,19 @@ test('a chosen session lights itself, and the participants of its recent discuss
   assert.equal(soon.people.get('d1'), 0.6);
   assert.equal(soon.people.get('b1'), 0.6);
   assert.deepEqual([...soon.threads].sort(), [1, 2]);
+});
+
+test('the view of a discussion holds its people and its top, and the session view stays on the session and its kin', () => {
+  const places = [{ x: 0, z: 0 }, { x: 300, z: 0 }];
+  const view = frameOfDiscussion(places, 1000, 900);
+  assert.equal(view.x, 150);
+  assert.equal(view.z, 0);
+  assert.ok(view.d >= 1100 && view.d <= 7000);
+  assert.ok(view.y <= 1000 - view.d * 0.12 + 1e-9);
+  assert.equal(frameOfDiscussion([], 1000, 900), null);
+  const alone = frameOfSession([{ x: 5, z: 5 }], 1000, Infinity, Infinity);
+  assert.equal(alone.d, 1300);
+  assert.equal(alone.x, 5);
+  const kin = frameOfSession([{ x: 0, z: 0 }, { x: 800, z: 0 }], 1000, Infinity, 100);
+  assert.ok(kin.d > 1300);
 });

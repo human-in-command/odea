@@ -6,7 +6,8 @@ import {
   approachInstant, bandShift, DISTANCE, easeToward, eyeOf, FLY_EASE_MS, flyStep, HOME, hourCandidates, hourStep, hourTicks,
   INSTANT_EASE_MS, levelOf, playedTo, rayToPlane, skyTarget, clamp, UNIT, zoomAround, zoomStep,
 } from './network-forest-camera-pure.js';
-import { frameOfPoints, pickNearest, PICK_RADIUS, viewShown } from './network-forest-look-pure.js';
+import { viewShown } from './network-forest-look-pure.js';
+import { frameOfChoice, pickAt, projectOf, screenOf } from './network-forest-picking.js';
 import { cacheLifetimeMinutes } from './network-signs-pure.js';
 import { hourLabel, zoneOffsetMs } from './network-forest-data-pure.js';
 import { createBar } from './network-forest-bar.js';
@@ -43,17 +44,6 @@ function groundColor() {
   return getComputedStyle(document.documentElement).getPropertyValue('--view-ground').trim() || 'black';
 }
 
-/**
- * @param {any} v
- * @param {number} x
- * @param {number} y
- * @param {number} z
- * @returns {{ x: number, y: number }} the screen place of a point, in pixels
- */
-function screenOf(v, x, y, z) {
-  const p = new v.THREE.Vector3(x, y, z).project(v.camera);
-  return { x: (p.x + 1) / 2 * v.width, y: (1 - p.y) / 2 * v.height };
-}
 
 /**
  * @param {any} v
@@ -160,15 +150,15 @@ function step(v, now) {
   }
   if ((s.pick ?? null) !== v.focus) {
     v.focus = s.pick ?? null;
-    const place = v.focus === null ? null : (v.shownPlaces ?? v.places).get(v.focus);
-    v.frameTo = place ? frameOfPoints([place]) : threadFrame(v, v.focus);
+    v.frameTo = v.focus === null ? null : frameOfChoice(v, v.focus);
   }
   if (v.frameTo) {
     const f = v.frameTo, ms = motionMs(REDUCED, FLY_EASE_MS);
     s.x = easeToward(s.x, f.x, dt, ms);
+    s.y = easeToward(s.y, f.y, dt, ms);
     s.z = easeToward(s.z, f.z, dt, ms);
     s.d = easeToward(s.d, f.d, dt, ms);
-    if (Math.abs(s.x - f.x) < 1 && Math.abs(s.z - f.z) < 1 && Math.abs(s.d - f.d) < 5) v.frameTo = null;
+    if (Math.abs(s.x - f.x) < 1 && Math.abs(s.y - f.y) < 1 && Math.abs(s.z - f.z) < 1 && Math.abs(s.d - f.d) < 5) v.frameTo = null;
   }
   const focusY = levelOf(s.at);
   if (s.zoomLeft !== 0) {
@@ -214,48 +204,6 @@ function placeCamera(v) {
   v.camera.updateMatrixWorld(true);
 }
 
-/**
- * @param {any} v
- * @param {number} x
- * @param {number} y
- * @returns {string | null} the lineage of the column nearest the pixel, within reach, or null
- */
-function pickColumn(v, x, y) {
-  const r = v.root.getBoundingClientRect();
-  const items = v.columns.map((/** @type {{ chain: any[], place: { x: number, z: number } }} */ column) =>
-    ({ id: column.chain[0].code, ...screenOf(v, column.place.x, levelOf(v.state.at), column.place.z) }));
-  return pickNearest(items, x - r.left, y - r.top, PICK_RADIUS);
-}
-
-/**
- * @param {any} v
- * @param {number} x
- * @param {number} y
- * @returns {string | null} the discussion whose node is nearest the pixel, within reach, as `thread:<id>`
- */
-function pickThread(v, x, y) {
-  if (!v.msg) return null;
-  const r = v.root.getBoundingClientRect(), at = levelOf(v.state.at);
-  const minute = Math.floor(Date.now() / MINUTE) * MINUTE, atMs = minute + v.state.at * MINUTE;
-  const items = [];
-  for (const t of v.msg.threads) {
-    const web = t.webs.find((/** @type {any} */ w) => atMs >= w.y0Ms && atMs < w.y1Ms);
-    if (web) items.push({ id: `thread:${t.thread}`, ...screenOf(v, web.node.x, at + web.h, web.node.z) });
-  }
-  return pickNearest(items, x - r.left, y - r.top, PICK_RADIUS);
-}
-
-/**
- * @param {any} v
- * @param {string | null} key the chosen object: a session's lineage, or `thread:<id>`
- * @returns {{ x: number, z: number, d: number } | null} the frame of a discussion chosen, null otherwise
- */
-function threadFrame(v, key) {
-  if (!key || !v.msg || !key.startsWith('thread:')) return null;
-  const id = Number(key.slice(7));
-  const t = v.msg.threads.find((/** @type {any} */ item) => item.thread === id);
-  return t ? frameOfPoints(t.curves.filter((/** @type {any} */ c) => c.node).map((/** @type {any} */ c) => c.node)) : null;
-}
 
 /**
  * @param {any} v
@@ -354,7 +302,7 @@ function newView(THREE, host, fail) {
   v.unbind = bindCamera(root, v.state, {
     aim: (x, y) => pointAt(v, x, y),
     height: () => v.height,
-    pick: (/** @type {number} */ x, /** @type {number} */ y) => pickColumn(v, x, y) ?? pickThread(v, x, y),
+    pick: (/** @type {number} */ x, /** @type {number} */ y) => pickAt(v, x, y),
     play: () => play(v, !v.state.play),
     pinch: (ratio, x, y) => {
       const s = v.state, focusY = levelOf(s.at);
@@ -501,6 +449,7 @@ function buildMessagesOf(v, input) {
     v.scene.add(v.msg.group);
   }
   const discussion = discussionModel({ messages: m.messages.values(), chains: input.chains, nowMs: input.minute, placeOf: (/** @type {string} */ root) => input.placed.get(root) });
+  v.births = discussion.births;
   /** @type {{ repo: string, x: number, z: number, R: number, rgb: [number, number, number] }[]} */
   const islands = [];
   for (const isl of islandsOf(v.columns.map((/** @type {any} */ c) => ({ repo: c.chain[0].sess.repo, x: c.place.x, z: c.place.z })))) {
@@ -539,10 +488,7 @@ function headsFrame(v, atMs, at, nowMs) {
  * @param {number} nowMs the present
  */
 function namesFrame(v, atMs, at, s, nowMs) {
-  const project = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ z) => {
-    const p = new v.THREE.Vector3(x, y, z).project(v.camera);
-    return { x: (p.x + 1) / 2 * v.width, y: (1 - p.y) / 2 * v.height, z: p.z };
-  };
+  const project = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ z) => projectOf(v, x, y, z);
   if (Date.now() - v.names.layAt >= PLACE_EVERY_MS) {
     const data = { atMs, at, camera: v.camera.position, distance: s.d, width: v.width, height: v.height, columns: v.columns,
       threads: v.msg ? v.msg.threads : [], subjects: v.model.threads, islands: v.msg ? v.msg.islands : [],
