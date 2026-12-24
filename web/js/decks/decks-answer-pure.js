@@ -1,8 +1,7 @@
 // @ts-check
 /*
  * Odea v2 — decks-answer-pure.js: the answer to a deck, read beside its content: the
- * human's answer panel by panel, the recommended choice of a panel, the one "Send", and where to
- * answer a deck attached read-only.
+ * human's answer panel by panel, the recommended choice, the one "Send" and the read-only case.
  *
  * Pure logic: neither DOM nor network.
  */
@@ -75,8 +74,7 @@ export function emptyChoices(blocks) { return choicePanels(blocks).filter((b) =>
 
 /**
 /**
- * The number on "Send": the choices made, the remarks of the round, the texts typed on the
- * panels, the draft.
+ * The number on "Send": choices made, remarks of the round, texts typed on panels, the draft.
  * @param {Answer} [answer]
  * @returns {number}
  */

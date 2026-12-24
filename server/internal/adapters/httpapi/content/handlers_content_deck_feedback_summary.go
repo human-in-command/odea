@@ -52,9 +52,8 @@ func choiceLabelFor(status string, choices []domain.DeckChoice) string {
 	return status
 }
 
-// BuildFeedbackSummaries writes what an answer carries: each choice made, the choices
-// left empty, the remarks. readOnly: the deck was read where its choices cannot be made,
-// so none is reported as left empty.
+// BuildFeedbackSummaries writes what an answer carries: the choices made, those left empty,
+// the remarks. readOnly: choices cannot be made where it was read, so none is reported empty.
 func BuildFeedbackSummaries(deck domain.Deck, blocks []domain.Block, remarks []domain.BlockRemark, readOnly bool) (shortSummary, detail string) {
 	liveBlocks := unarchivedBlocks(blocks)
 	byID := make(map[int64]domain.Block, len(liveBlocks))
