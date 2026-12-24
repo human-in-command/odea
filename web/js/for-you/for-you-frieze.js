@@ -18,12 +18,13 @@ import { drawStack } from './for-you-stack.js';
 import { pastCard } from './for-you-past-card.js';
 import { dressCard, sizeCard } from './for-you-card.js';
 import { drawShape, shapeNode } from './for-you-shape.js';
+import { drawFilter } from './for-you-filter.js';
 import { shapeLayout } from './for-you-shape-pure.js';
 import { t } from '../i18n/i18n.js';
 import { formatDayMonth, formatHourMinute } from '../core/formats-pure.js';
 import {
   FRIEZE_QUERY, NO_HISTORY, mergePage, friezeRows, emphasis, visibleWindow, anchorAt, rowHeights, topOf, nearEdge, scrollFor,
-  arrowTarget, dayMark, headlineCount, distance, openingKey, waitingProjects, filterRows,
+  arrowTarget, dayMark, headlineCount, distance, openingKey, nextKey, waitingProjects, filterRows,
 } from './for-you-frieze-pure.js';
 
 /** @typedef {import('./for-you-frieze-pure.js').Row} Row */
@@ -217,14 +218,16 @@ function rowMeta(row) {
 function rowNode(row, index) {
   if (row.kind === 'head') return h('div', { class: 'pt-fr-head', dataset: { key: row.key }, role: 'presentation', text: row.title });
   const chosen = row.key === view.selected;
+  // a request of the system says what it is, then how many
+  const named = row.kind !== 'system' && !!row.author;
   return h('div', { class: `pt-fr-row ${row.kind} step-${emphasis(index, selectedIndex())}` + (row.by ? ` by-${row.by}` : ''),
     style: `--away:${distance(index, selectedIndex())};--project:${row.color || 'var(--muted)'}`,
     role: 'option', id: `pt-fr-${row.key}`, 'aria-selected': String(chosen), dataset: { key: row.key } },
   timeNode(row, view.rows[index - 1]),
   h('span', { class: 'pt-fr-mark', 'aria-hidden': 'true' }, h('i', {})),
   h('span', { class: 'pt-fr-text' },
-    h('span', { class: 'pt-fr-who' }, row.author || row.title, row.project ? h('small', { text: row.project }) : null),
-    h('span', { class: 'pt-fr-q', text: row.author ? row.title : '' }),
+    h('span', { class: 'pt-fr-who' }, named ? row.author : row.title, row.project ? h('small', { text: row.project }) : null),
+    h('span', { class: 'pt-fr-q', text: named ? row.title : '' }),
     h('span', { class: 'pt-fr-meta' }, rowMeta(row))));
 }
 
@@ -326,24 +329,10 @@ function placeFirst() {
   slide(false);
 }
 
-/** The filter by project, under the title: what does not fit goes under "More". */
+/** The filter by project, under the title. */
 function drawHead() {
-  const bar = view.head;
-  if (!bar) return;
-  const projects = waitingProjects(buildRows());
-  const fit = geometry().listWidth < 450 ? 3 : 4;
-  const sig = JSON.stringify([projects, view.project, fit]);
-  if (bar.dataset.sig === sig) return;
-  bar.dataset.sig = sig;
-  const chip = (/** @type {string | null} */ name, /** @type {string} */ label, /** @type {string | null} */ color, /** @type {number} */ count) => h('button', {
-    class: 'pt-fr-chip', type: 'button', 'aria-pressed': String(view.project === name), style: `--project:${color || 'var(--muted)'}`,
-    onclick: () => { view.project = name; view.placed = false; update(); } },
-  name ? h('i', { 'aria-hidden': 'true' }) : null, label, name ? h('em', { text: String(count) }) : null);
-  const chips = projects.map((p) => chip(p.name, p.name, p.color, p.count));
-  clear(bar).append(...projects.length ? [chip(null, tp('frise.filter_all'), null, 0), ...chips.slice(0, fit)] : []);
-  if (chips.length > fit) {
-    bar.appendChild(h('details', { class: 'pt-fr-more' }, h('summary', { text: tp('frise.filter_more') }), h('div', {}, chips.slice(fit))));
-  }
+  if (view.head) drawFilter(view.head, waitingProjects(buildRows()), view.project, geometry().listWidth,
+    (name) => { view.project = name; view.placed = false; update(); });
 }
 
 // -- the card ---------------------------------------------------------------------------
@@ -363,6 +352,12 @@ function showSelected() {
   if (!main || !zone) return;
   const row = view.rows[selectedIndex()];
   const section = row && row.kind === 'system' ? sectionOf(row) : null;
+  if (row && row.rid != null && row.kind !== 'past' && ptState.current !== row.rid && ptState.order.includes(row.rid)) {
+    ptState.peek = null;
+    ptState.current = row.rid;
+    drawStack(zone);
+    return;
+  }
   for (const old of main.querySelectorAll('.pt-fr-shown')) if (old !== section) unshow(/** @type {HTMLElement} */ (old));
   if (section) section.classList.add('pt-fr-shown');
   const item = row && row.rid != null ? view.history.items.find((i) => i.request_id === row.rid) : null;
@@ -379,9 +374,22 @@ function showSelected() {
     card.dataset.sig = JSON.stringify(item);
     zone.before(card);
   }
+  if (read) offerNext(main);
   showUrgent();
   outsideFilter(main, row);
   drawOpen();
+}
+
+/** A settled question keeps "Next" while another one waits. */
+function offerNext(/** @type {HTMLElement} */ main) {
+  const card = $('.pt-fr-past', main);
+  if (!card) return;
+  for (const old of card.querySelectorAll(':scope > .pt-actions')) old.remove();
+  const key = nextKey(view.rows, view.selected);
+  if (key) {
+    card.appendChild(h('div', { class: 'pt-actions' },
+      h('button', { class: 'pt-g suiv', type: 'button', onclick: () => openRow(key) }, h('span', { text: t('pt.next_card') }))));
+  }
 }
 
 function unshow(/** @type {HTMLElement} */ node) {

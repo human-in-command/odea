@@ -85,7 +85,7 @@ function columns(card) {
   const text = h('div', { class: 'pt-oc-text' });
   const side = h('div', { class: 'pt-oc-side' });
   for (const child of /** @type {HTMLElement[]} */ ([...card.children])) {
-    if (child.classList.contains('pt-stamp')) continue;
+    if (child.matches('.pt-stamp, .pt-actions, .pt-autos')) continue;
     (child.matches(SIDE) ? side : text).appendChild(child);
   }
   card.append(text, side);

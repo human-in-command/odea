@@ -47,7 +47,7 @@ export function drawShape(layer, layout, height, color) {
         stop(0, 'white'), stop(1, 'black')),
       el('mask', { id: 'pt-os-mask', maskUnits: 'userSpaceOnUse', ...all }, el('rect', { ...all, fill: 'url(#pt-os-fade)' })),
       el('linearGradient', { id: 'pt-os-gold', gradientUnits: 'userSpaceOnUse', x1: goldFrom, x2: goldTo, y1: 0, y2: 0 },
-        stop(0, 'var(--or-2)'), stop(0.55, 'var(--or-2)'), stop(1, 'var(--line)'))),
+        stop(0, 'var(--or-2, var(--warn))'), stop(0.55, 'var(--or-2, var(--warn))'), stop(1, 'var(--line)'))),
     el('path', { d: fill, class: 'pt-os-face' }),
     el('g', { 'clip-path': 'url(#pt-os-clip)' },
       el('rect', { ...all, class: 'pt-os-halo', fill: 'url(#pt-os-halo)', mask: 'url(#pt-os-mask)' })),
