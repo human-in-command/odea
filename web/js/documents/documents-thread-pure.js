@@ -458,3 +458,26 @@ function documentStatusOf(l) {
   }
   return { regle: false, nature: natureKind };
 }
+
+/**
+ * The fields of a thread-document line that its pill signature reads: the ones
+ * `documentStatusOf` reads, through the state of the line and its nature.
+ * @typedef {{ archived_at?: unknown, state?: unknown, comment?: unknown,
+ *   to_review?: unknown, blocks?: unknown, audience?: unknown, genre?: unknown, nature?: unknown,
+ *   deck_state?: unknown, human_state?: { state?: unknown, comment?: unknown } | null }} ThreadDocSignatureInput
+ */
+
+/**
+ * The part of a thread-document line's signature that its status depends on, without its key
+ * (the caller adds the key). When it changes, the line's pill is read again. Every field
+ * `documentStatusOf` reads is in it (the test checks it), so a sent deck that stays unfiled
+ * redraws its card.
+ * @param {ThreadDocSignatureInput} l
+ * @returns {string}
+ */
+export function threadDocSignature(l) {
+  const e = l.state || (l.human_state && l.human_state.state) || '';
+  const c = l.comment || (l.human_state && l.human_state.comment) || '';
+  return [l.archived_at ? 1 : 0, e, c, l.to_review ?? '', l.blocks ?? '', l.audience || '',
+    l.genre || '', l.nature || '', l.deck_state || ''].join(':');
+}
