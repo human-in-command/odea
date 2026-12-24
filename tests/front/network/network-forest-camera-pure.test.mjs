@@ -122,6 +122,17 @@ test('the hours to write run from before the bar to the instant', () => {
   assert.equal(list.at(-1), 0);
 });
 
+test('the hours written on the left fall on the clock: at 18:01, 18:00 and then 17:30, never 18:01 nor 17:31', () => {
+  const now = Date.UTC(2026, 11, 24, 18, 1);
+  const list = hourCandidates(-840, 0, 30, now, 0);
+  assert.equal(list.at(-1), -1);
+  assert.equal(list.at(-2), -31);
+  for (const t of list) assert.equal((now + t * 60000) % (30 * 60000), 0);
+  const zoned = hourCandidates(-840, 0, 60, now, 3600000);
+  assert.equal(zoned.at(-1), -1);
+  for (const t of zoned) assert.equal((now + 3600000 + t * 60000) % 3600000, 0);
+});
+
 test('an hour that falls on the instant or on another is not written', () => {
   const screen = (minute) => 500 - minute;
   assert.deepEqual(hourTicks([-100, -60, -30, 0], screen, 500, 1000).map((t) => t.minute), [-100, -60, -30]);

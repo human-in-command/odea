@@ -1,7 +1,7 @@
 // @ts-check
 
 import { tp } from '../i18n/i18n-pure.js';
-import { barPart, hourLabel, isPast, keyMinute, minuteOfPart } from './network-forest-data-pure.js';
+import { barHourMarks, barPart, hourLabel, isPast, keyMinute, minuteOfPart, zoneOffsetMs } from './network-forest-data-pure.js';
 
 /**
  * @typedef {{ first: number, goal: number, at: number, playing: boolean, lang: string, nowMs: number }} BarModel
@@ -40,10 +40,12 @@ export function createBar(actions) {
   const fill = node('div', 'forest-new-fill');
   const thumb = node('div', 'forest-new-thumb');
   rail.append(node('div', 'forest-new-track'), fill, thumb);
+  const scale = node('div', 'forest-new-scale');
   const hour = node('span', 'forest-new-hour-text');
   const now = /** @type {HTMLButtonElement} */ (node('button', 'forest-new-now'));
   now.type = 'button';
-  el.append(play, rail, hour, now);
+  el.append(play, rail, scale, hour, now);
+  let scaleKey = '';
 
   /** @type {BarModel} */
   let model = { first: -840, goal: 0, at: 0, playing: false, lang: 'fr', nowMs: 0 };
@@ -81,11 +83,30 @@ export function createBar(actions) {
   now.addEventListener('click', () => actions.now());
 
   /** @param {BarModel} next */
+  const drawScale = (next) => {
+    scale.replaceChildren(...barHourMarks(next.first, next.nowMs, zoneOffsetMs(next.nowMs)).map((mark) => {
+      const tick = node('span', 'forest-new-tick');
+      tick.style.left = `${mark.part * 100}%`;
+      if (mark.label && mark.part <= 0.96) {
+        const text = node('span', 'forest-new-tick-text');
+        text.textContent = hourLabel(mark.minute, next.nowMs, next.lang);
+        tick.append(text);
+      }
+      return tick;
+    }));
+  };
+
+  /** @param {BarModel} next */
   const update = (next) => {
     model = next;
     const part = `${barPart(next.at, next.first) * 100}%`;
     thumb.style.left = part;
     fill.style.width = part;
+    const key = `${next.first}|${next.nowMs}|${next.lang}`;
+    if (key !== scaleKey) {
+      scaleKey = key;
+      drawScale(next);
+    }
     rail.setAttribute('aria-label', tp('net.forest_time'));
     rail.setAttribute('aria-valuemin', String(Math.round(next.first)));
     rail.setAttribute('aria-valuemax', '0');

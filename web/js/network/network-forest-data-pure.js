@@ -1,7 +1,7 @@
 // @ts-check
 
 import { formatHourMinute } from '../core/formats-pure.js';
-import { clamp } from './network-forest-camera-pure.js';
+import { clamp, mod } from './network-forest-camera-pure.js';
 
 export const FIRST_DEFAULT_MINUTES = -840;
 export const BAR_REACH_MINUTES = -43200;
@@ -36,6 +36,30 @@ export function barPart(minute, first) {
  */
 export function minuteOfPart(part, first) {
   return first * (1 - clamp(part, 0, 1));
+}
+
+/**
+ * @param {number} nowMs
+ * @returns {number} the offset of the zone from UTC at the instant, in milliseconds
+ */
+export function zoneOffsetMs(nowMs) {
+  return -new Date(nowMs).getTimezoneOffset() * 60000;
+}
+
+/**
+ * @param {number} first
+ * @param {number} nowMs
+ * @param {number} offsetMs
+ * @returns {{ minute: number, part: number, label: boolean }[]} the hours of the bar, each on a whole hour of the clock; the even ones carry a label
+ */
+export function barHourMarks(first, nowMs, offsetMs) {
+  const clock = Math.round((nowMs + offsetMs) / 60000);
+  const out = [];
+  for (let m = first + mod(-clock - first, 60); m <= 0; m += 60) {
+    const hour = Math.round((clock + m) / 60);
+    out.push({ minute: m, part: barPart(m, first), label: hour % 2 === 0 });
+  }
+  return out;
 }
 
 /**

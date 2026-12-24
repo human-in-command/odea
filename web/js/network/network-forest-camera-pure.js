@@ -231,12 +231,25 @@ export function hourStep(pxPerUnit) {
  * @param {number} first the earliest instant of the bar, in minutes
  * @param {number} at the instant shown
  * @param {number} step
- * @returns {number[]} the hours that may be written, in order
+ * @param {number} nowMs the present minute, in milliseconds
+ * @param {number} offsetMs the zone's offset from UTC, in milliseconds
+ * @returns {number[]} the hours that may be written, in order: each one on a whole step of the clock
  */
-export function hourCandidates(first, at, step) {
+export function hourCandidates(first, at, step, nowMs = 0, offsetMs = 0) {
+  const phase = mod(-Math.round((nowMs + offsetMs) / 60000), step);
+  const from = first - 720;
   const out = [];
-  for (let t = Math.ceil((first - 720) / step) * step; t <= at; t += step) out.push(t);
+  for (let t = from + mod(phase - from, step); t <= at; t += step) out.push(t);
   return out;
+}
+
+/**
+ * @param {number} value
+ * @param {number} step
+ * @returns {number} the value in [0, step)
+ */
+export function mod(value, step) {
+  return ((value % step) + step) % step;
 }
 
 /**

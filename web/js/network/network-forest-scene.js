@@ -8,7 +8,7 @@ import {
 } from './network-forest-camera-pure.js';
 import { frameOfPoints, pickNearest, PICK_RADIUS } from './network-forest-look-pure.js';
 import { cacheLifetimeMinutes } from './network-signs-pure.js';
-import { hourLabel } from './network-forest-data-pure.js';
+import { hourLabel, zoneOffsetMs } from './network-forest-data-pure.js';
 import { createBar } from './network-forest-bar.js';
 import { bindCamera } from './network-forest-gestures.js';
 import { REDUCED } from './network-palette.js';
@@ -90,7 +90,7 @@ function drawHours(v, now, focusY) {
   const pixels = Math.abs(screenOf(v, s.x, s.y, s.z).y - screenOf(v, s.x, s.y + 100, s.z).y) / 100;
   const step = hourStep(pixels);
   const nowY = screenOf(v, s.x, focusY, s.z).y;
-  const ticks = hourTicks(hourCandidates(v.first, s.at, step), (m) => screenOf(v, s.x, levelOf(m), s.z).y, nowY, v.height);
+  const ticks = hourTicks(hourCandidates(v.first, s.at, step, now, zoneOffsetMs(now)), (m) => screenOf(v, s.x, levelOf(m), s.z).y, nowY, v.height);
   const kept = new Set();
   for (const tick of ticks) {
     let el = v.ticks.get(tick.minute);

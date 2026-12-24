@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  barFirst, barPart, hourLabel, isPast, keyMinute, minuteOfPart,
+  barFirst, barHourMarks, barPart, hourLabel, isPast, keyMinute, minuteOfPart, zoneOffsetMs,
 } from '../../../web/js/network/network-forest-data-pure.js';
 import { formatHourMinute } from '../../../web/js/core/formats-pure.js';
 
@@ -45,4 +45,18 @@ test('the past starts a little before now', () => {
 test('the hour of an instant is written as the other screens write it', () => {
   assert.equal(hourLabel(-60, NOW, 'en'), formatHourMinute(new Date(NOW - 3600000), 'en'));
   assert.equal(hourLabel(0, NOW, 'fr'), formatHourMinute(new Date(NOW), 'fr'));
+});
+
+test('the hours of the bar are whole hours of the clock, the even ones carry a label', () => {
+  const now = Date.UTC(2026, 11, 24, 18, 1);
+  const marks = barHourMarks(-840, now, 0);
+  for (const mark of marks) assert.equal((now + mark.minute * 60000) % 3600000, 0);
+  assert.ok(marks[0].minute >= -840 && marks.at(-1).minute <= 0);
+  assert.equal(marks.find((mark) => mark.minute === -1).label, true);
+  assert.equal(marks.find((mark) => mark.minute === -61).label, false);
+  assert.equal(marks.find((mark) => mark.minute === -1).part, barPart(-1, -840));
+});
+
+test('the zone offset is read at the instant, in milliseconds', () => {
+  assert.equal(zoneOffsetMs(NOW), -new Date(NOW).getTimezoneOffset() * 60000);
 });
