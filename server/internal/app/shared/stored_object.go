@@ -31,7 +31,6 @@ func StoredPresent(raw json.RawMessage) bool {
 	return len(raw) > 0 && string(raw) != "null"
 }
 
-// String returns the first trimmed non-empty string found at any of keys.
 func (o StoredObject) String(keys ...string) string {
 	for _, k := range keys {
 		if v, _ := StoredValue[string](o[k]); strings.TrimSpace(v) != "" {
@@ -41,7 +40,6 @@ func (o StoredObject) String(keys ...string) string {
 	return ""
 }
 
-// List returns the first of keys that holds an array.
 func (o StoredObject) List(keys ...string) []json.RawMessage {
 	for _, k := range keys {
 		if v, ok := StoredValue[[]json.RawMessage](o[k]); ok {
