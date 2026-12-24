@@ -13,7 +13,6 @@ import (
 	workerports "odea/server/internal/ports/worker"
 )
 
-// failingRescueRepo fails the reads of a rescue brief.
 type failingRescueRepo struct{ failoverStubWorkerRepo }
 
 func (r *failingRescueRepo) BuildSessionThreadInventory(context.Context, int64, int64, time.Time) ([]domain.HandoffThreadInventory, error) {

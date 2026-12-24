@@ -81,7 +81,7 @@
   "server/internal/app/session": 120,
   "server/internal/app/shared": 97,
   "server/internal/app/ui": 405,
-  "server/internal/app/worker": 505,
+  "server/internal/app/worker": 373,
   "server/internal/dbtrace": 10,
   "server/internal/domain": 6608,
   "server/internal/domain/eventlegacy": 64,

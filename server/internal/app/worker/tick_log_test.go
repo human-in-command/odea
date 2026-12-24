@@ -12,7 +12,6 @@ import (
 	workerports "odea/server/internal/ports/worker"
 )
 
-// tickRecorder keeps the loop names and durations the worker reports to its metrics port.
 type tickRecorder struct {
 	loops     []string
 	durations []time.Duration
@@ -35,7 +34,6 @@ func newTickTestService(t *testing.T, buf *bytes.Buffer, clk *stubClock) (*Servi
 	return svc, rec
 }
 
-// tickTaking returns a tick that takes d on the clock and returns n effects and err.
 func tickTaking(clk *stubClock, d time.Duration, n int, err error) func(context.Context) (int, error) {
 	return func(context.Context) (int, error) {
 		clk.now = clk.now.Add(d)

@@ -1,8 +1,5 @@
 package worker
 
-// Where the credit failover sends a session: the arbiter it asks and the target it
-// takes. Which accounts may take the session is domain.CreditTargets.
-
 import (
 	"context"
 	"fmt"
@@ -14,8 +11,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// creditFailoverArbiterContext holds what the choice of a target reads once for all
-// the sessions of one evaluation.
 type creditFailoverArbiterContext struct {
 	lastLaunch          map[string]time.Time
 	lastSwitchByProv    map[string]time.Time
@@ -23,8 +18,6 @@ type creditFailoverArbiterContext struct {
 	activeByAccount     map[int64]int
 }
 
-// buildCreditFailoverArbiter reads the launches, open sessions and switches the
-// choice of a target depends on.
 func (s *Service) buildCreditFailoverArbiter(ctx context.Context, ownerID int64, inputs *creditFailoverInputs, now time.Time) (creditFailoverArbiterContext, error) {
 	// A suspended account is never a failover target.
 	// Nor is one whose tool waits for the consent of the machine's owner.
@@ -79,16 +72,12 @@ func creditArbiter(arbiterCtx creditFailoverArbiterContext, inputs *creditFailov
 	return arbiter
 }
 
-// creditSwitchTarget is where a session goes: the installation, the model, and the
-// accounts its launch may resolve to.
 type creditSwitchTarget struct {
 	installation *domain.Installation
 	model        domain.AvailableModel
 	accounts     []domain.ToolAccount
 }
 
-// selectCreditFailoverTarget finds the best failover target for a blocked
-// session when its switch history allows a switch; nil when there is none.
 func (s *Service) selectCreditFailoverTarget(ctx context.Context, c creditBlockedSession, inputs *creditFailoverInputs, arbiterCtx creditFailoverArbiterContext, switchHistory domain.CreditSwitchHistory, now time.Time) (*creditSwitchTarget, error) {
 	// Suspending is the human's own act: it always switches, regardless of
 	// auto_switch_on_unavailable. Exhausted credit and repeated launch
@@ -100,7 +89,6 @@ func (s *Service) selectCreditFailoverTarget(ctx context.Context, c creditBlocke
 	// every one of them is suspended there is no candidate, and resolving
 	// from the filtered ones alone would offer the whole grid (#732).
 	knownOnMachine := installationsOfMachine(inputs.installations, c.sess.MachineID)
-	// Find the best target of the same level on the same machine, respecting project marks.
 	var (
 		machChoices []domain.InventoryChoice
 		choicesRead bool
@@ -193,8 +181,6 @@ func pickFailoverTarget(
 	return instByTool[choice.Model.Tool], choice.Model
 }
 
-// installationRunsParallel reports whether the installation runs several accounts
-// at once (see domain.ParallelAccountsOfInstallation).
 func installationRunsParallel(inst *domain.Installation) bool {
 	return domain.ParallelAccountsOfInstallation(*inst) == domain.ParallelAccountsYes
 }

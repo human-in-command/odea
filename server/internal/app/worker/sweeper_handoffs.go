@@ -1,7 +1,5 @@
 package worker
 
-// Worker sweeper handoffs, invitations, availabilities and event publishing.
-
 import (
 	"context"
 	"encoding/json"
@@ -19,7 +17,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// SweepHandoffs runs the handoff sweep alone and reports how many handoffs it settled.
 func (s *Service) SweepHandoffs(ctx context.Context, now time.Time) (int, error) {
 	n, _, err := s.sweepHandoffs(ctx, now)
 	return n, err
@@ -61,7 +58,6 @@ func (s *Service) sweepHandoffNoteReminders(ctx context.Context) int {
 	return n
 }
 
-// abandonOverdueActiveHandoffs abandons overdue or broken active handoffs.
 func (s *Service) abandonOverdueActiveHandoffs(ctx context.Context, now time.Time) (int, error) {
 	activeHandoffs, err := s.stores.HandoffSweep.ListActiveHandoffs(ctx)
 	if err != nil {
@@ -143,8 +139,6 @@ func launchActionAbandonReason(h workerports.ActiveHandoff) string {
 	return fmt.Sprintf("Successor launch action%s ended in state %s: %s", id, h.ActionState, detail)
 }
 
-// launchActionDetail extracts the connector's "detail" or "error" text from a
-// stored action result. Empty on a missing, null or invalid payload.
 func launchActionDetail(result []byte) string {
 	// Free by nature: the connector's result, where "detail" or "error" may be
 	// missing or of any JSON type.
@@ -161,8 +155,6 @@ func launchActionDetail(result []byte) string {
 	return ""
 }
 
-// boundLaunchDetail shortens a detail over launchDetailMaxBytes, cutting on a
-// rune boundary and marking the cut so the reader knows text was dropped.
 func boundLaunchDetail(s string) string {
 	const mark = "…"
 	if len(s) <= launchDetailMaxBytes {
@@ -175,7 +167,6 @@ func boundLaunchDetail(s string) string {
 	return s[:cut] + mark
 }
 
-// abandonActiveHandoff abandons one active handoff in a transaction.
 func (s *Service) abandonActiveHandoff(ctx context.Context, h workerports.ActiveHandoff, reason string, silent bool, now time.Time) (bool, error) {
 	var abandoned bool
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
@@ -204,7 +195,6 @@ func (s *Service) abandonActiveHandoff(ctx context.Context, h workerports.Active
 	return abandoned, nil
 }
 
-// finishPendingHandoffEnds finishes pending gentle ends for completed handoffs.
 func (s *Service) finishPendingHandoffEnds(ctx context.Context, now time.Time) (int, []pendingMachineEvent, error) {
 	pendingEnds, err := s.stores.HandoffSweep.ListPendingHandoffEnds(ctx)
 	if err != nil {
@@ -271,8 +261,6 @@ func (s *Service) finishPendingHandoffEnd(ctx context.Context, pe workerports.Pe
 	return done, act, nil
 }
 
-// launchPendingHandoffEnd terminates a launched-by-Agora predecessor and
-// completes its pending gentle end as terminated.
 func (s *Service) launchPendingHandoffEnd(txCtx context.Context, pe workerports.PendingHandoffEnd, now time.Time, act *domain.Action, done *bool) error {
 	var (
 		parentActionID *int64
@@ -439,8 +427,6 @@ func (s *Service) sweepExpiredAvailabilities(ctx context.Context, now time.Time)
 	return count, events, nil
 }
 
-// --- EventBus Fan-Out Helpers ---
-
 func (s *Service) publishThreadEvents(ctx context.Context, events []pendingThreadEvent, at time.Time) {
 	if s.bus == nil || len(events) == 0 {
 		return
@@ -457,7 +443,6 @@ func (s *Service) publishThreadEvents(ctx context.Context, events []pendingThrea
 	}
 }
 
-// threadEventChannels returns the thread channel plus its audience channels.
 func (s *Service) threadEventChannels(ctx context.Context, threadID int64) []string {
 	channels := []string{fmt.Sprintf("thread_%d", threadID)}
 	aud, err := s.stores.ThreadOutputs.GetThreadAudience(ctx, threadID)
