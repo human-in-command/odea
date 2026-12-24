@@ -156,7 +156,8 @@ function buildLegend(explained, columnCaption, threadsLine) {
     // the threads: their text follows the rendering (`refreshLegendTexts`)
     threadsLine,
     graph.legendForest = h('div', { class: 'lg-l', hidden: true },
-      h('span', { text: tp('net.lg_forest') })),
+      h('span', { text: tp('net.lg_forest') }), ' ',
+      h('span', { text: tp('net.lg_forest_signs') })),
     h('div', { class: 'lg-l' },
       h('span', { text: tp('net.lg_heat_cold') }),
       h('span', { class: 'lg-chaleur', 'aria-hidden': 'true' }),
