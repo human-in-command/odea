@@ -31,12 +31,12 @@ cas('single-line quote', () => {
 
 cas('multi-line quote: single quote, single paragraph, without ">"', () => {
   assert.deepEqual(A('> première ligne\n> deuxième ligne\n> troisième'),
-    [{ type: 'quote', children: [p('première ligne deuxième ligne troisième')] }]);
+    [{ type: 'quote', children: [p('première ligne\ndeuxième ligne\ntroisième')] }]);
 });
 
 cas('">" without space and indentation up to three spaces', () => {
   assert.deepEqual(A('>collé\n   > indenté'),
-    [{ type: 'quote', children: [p('collé indenté')] }]);
+    [{ type: 'quote', children: [p('collé\nindenté')] }]);
 });
 
 cas('empty ">" line: separates two paragraphs inside a quote', () => {
@@ -46,7 +46,7 @@ cas('empty ">" line: separates two paragraphs inside a quote', () => {
 
 cas('nested quote "> >"', () => {
   assert.deepEqual(A('> externe\n> > interne\n> > suite'),
-    [{ type: 'quote', children: [p('externe'), { type: 'quote', children: [p('interne suite')] }] }]);
+    [{ type: 'quote', children: [p('externe'), { type: 'quote', children: [p('interne\nsuite')] }] }]);
 });
 
 cas('quote containing a list and a heading', () => {
@@ -58,7 +58,7 @@ cas('quote containing a list and a heading', () => {
 });
 
 cas('lazy continuation: a line without ">" after a quote line extends it', () => {
-  assert.deepEqual(A('> début\nsuite'), [{ type: 'quote', children: [p('début suite')] }]);
+  assert.deepEqual(A('> début\nsuite'), [{ type: 'quote', children: [p('début\nsuite')] }]);
 });
 
 cas('blank line: quote closes, next paragraph is separate', () => {

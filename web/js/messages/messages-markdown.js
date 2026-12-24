@@ -239,7 +239,7 @@ function blockEl(deps, b) {
     case 'heading': return h('h' + b.level, null, inline(deps, b.text || ''));
     case 'hr': return h('hr');
     case 'table': return tableEl(deps, b);
-    case 'quote': return h('blockquote', null, (b.children || []).map((c) => blockEl(deps, c)));
+    case 'quote': return h('blockquote', { class: 'md-quote' }, (b.children || []).map((c) => blockEl(deps, c)));
     case 'list': return listEl(deps, b);
     default: return h('p', null, inline(deps, b.text || ''));
   }

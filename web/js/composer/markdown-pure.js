@@ -8,8 +8,8 @@
 //   { type: 'table', head, aligns, rows }     GFM
 //   { type: 'quote', children }               `> ` on each line, recursive
 //   { type: 'list', ordered, start, items }   items: { text, children: [list] }
-// A single line break is not a line end (CommonMark): in a paragraph, a quote or a list
-// item, the next line extends the text as long as it does not open another block ("lazy"
+// A single line break is not a line end (CommonMark), except inside a quote (#2358): in a
+// paragraph or a list item, the next line extends the text as long as it does not open another block ("lazy"
 // continuation).
 
 /**
@@ -168,7 +168,7 @@ function opensBlock(lines, j) {
  * @param {string[]} lines
  * @returns {MarkdownBlock[]}
  */
-export function parseBlocks(lines) {
+export function parseBlocks(lines, lineBreak = ' ') {
   /** @type {MarkdownBlock[]} */
   const out = [];
   /** @type {string[]} */
@@ -178,7 +178,7 @@ export function parseBlocks(lines) {
   let followUpItem = false; // the previous line was an item or its continuation
   const flushParagraph = () => {
     if (!buf.length) return;
-    const text = buf.join(' ').trim();
+    const text = buf.join(lineBreak).trim();
     if (text) out.push({ type: 'para', text: text });
     buf = [];
   };
@@ -239,7 +239,7 @@ export function parseBlocks(lines) {
           || !previousEntry || !previousEntry.trim() || readTitle(previousEntry) || isSeparator(previousEntry)) break;
         inner.push(lines[k]);
       }
-      out.push({ type: 'quote', children: parseBlocks(inner) });
+      out.push({ type: 'quote', children: parseBlocks(inner, '\n') });
       j = k - 1;
       continue;
     }
@@ -248,7 +248,7 @@ export function parseBlocks(lines) {
     if (stack.length && followUpItem) {
       // Item text broken by hand: the line extends it.
       const latest = stack[stack.length - 1].last;
-      latest.text = (latest.text + ' ' + line.trim()).trim();
+      latest.text = (latest.text + lineBreak + line.trim()).trim();
       continue;
     }
     stack = [];

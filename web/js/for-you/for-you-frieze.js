@@ -414,7 +414,7 @@ function outsideFilter(host, row) {
   for (const old of document.querySelectorAll('#view-pourtoi .pt-fr-outside')) old.remove();
   if (!host || !row || !view.project || row.kind === 'system' || row.project === view.project) return;
   const line = h('p', { class: 'pt-fr-outside', role: 'status', text: tp('frise.outside_filter') });
-  const who = host.querySelector('.pt-oc-text > .pt-cwho');
+  const who = host.querySelector(':scope > .pt-cwho');
   if (who) who.after(line);
   else host.prepend(line);
 }
@@ -430,7 +430,7 @@ function showUrgent(/** @type {HTMLElement | null} */ host) {
     return h('button', { class: 'pt-fr-urgent', type: 'button', onclick: () => openRow(row.key),
       text: tp(`frise.waits_${kind}_${n === 1 ? 'one' : 'many'}`, { n }) });
   });
-  if (lines.length) (host.querySelector('.pt-oc-text') || host).prepend(h('div', { class: 'pt-fr-urgents' }, lines));
+  if (lines.length) host.prepend(h('div', { class: 'pt-fr-urgents' }, lines));
 }
 
 /**
