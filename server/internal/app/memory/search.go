@@ -10,7 +10,6 @@ import (
 	memoryports "odea/server/internal/ports/memory"
 )
 
-// Search finds threads, messages, documents and decisions an actor may read.
 type Search struct {
 	memory  *Service
 	scope   memoryports.ThreadScope
@@ -18,8 +17,6 @@ type Search struct {
 	timeout time.Duration
 }
 
-// NewSearch creates a Search that checks access and reads decisions through
-// memory, looks into the threads of scope and finds its results in store.
 func NewSearch(memory *Service, scope memoryports.ThreadScope, store memoryports.SearchStore) *Search {
 	return &Search{memory: memory, scope: scope, store: store, timeout: domain.MemorySearchTimeout}
 }
@@ -117,7 +114,6 @@ func (s *Search) candidates(ctx context.Context, actor domain.Actor, scope memor
 	return found, nil
 }
 
-// decisions returns the decisions found, each with the subject of its thread.
 func (s *Search) decisions(ctx context.Context, actor domain.Actor, query domain.MemorySearchQuery) ([]domain.MemoryMatch, error) {
 	if s.memory == nil || s.memory.decisions == nil {
 		return nil, errors.New("memory search has no decision source")

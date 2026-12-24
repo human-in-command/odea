@@ -9,7 +9,6 @@ import (
 	memoryports "odea/server/internal/ports/memory"
 )
 
-// decisionBatch is how many candidate records one read asks for.
 const decisionBatch = 200
 
 // Decisions reads the decisions of answered cards and of thread registers. It
@@ -21,12 +20,10 @@ type Decisions struct {
 
 var _ memoryports.DecisionSource = (*Decisions)(nil)
 
-// NewDecisions creates the decision source.
 func NewDecisions(access memoryports.ThreadAccess, records memoryports.DecisionRecords) *Decisions {
 	return &Decisions{access: access, records: records}
 }
 
-// ThreadDecisions returns the latest decisions of one thread.
 func (d *Decisions) ThreadDecisions(ctx context.Context, actor domain.Actor, threadID int64, limit int) ([]domain.MemoryDecision, error) {
 	if threadID <= 0 {
 		return []domain.MemoryDecision{}, nil
@@ -34,8 +31,7 @@ func (d *Decisions) ThreadDecisions(ctx context.Context, actor domain.Actor, thr
 	return d.collect(ctx, actor, decisionRequest{filter: memoryports.DecisionFilter{ThreadID: threadID}, limit: limit})
 }
 
-// ProjectDecisions returns the latest decisions of the calling session's
-// project taken outside threadID. A caller without a project has none.
+// A caller without a project has none.
 func (d *Decisions) ProjectDecisions(ctx context.Context, actor domain.Actor, threadID int64, limit int) ([]domain.MemoryDecision, error) {
 	return d.collect(ctx, actor, decisionRequest{
 		filter:     memoryports.DecisionFilter{ExcludeThreadID: threadID},
@@ -54,8 +50,6 @@ func (d *Decisions) SearchDecisions(ctx context.Context, actor domain.Actor, que
 	})
 }
 
-// decisionRequest is one read of the source: the candidates to look at and
-// what to keep of them.
 type decisionRequest struct {
 	filter     memoryports.DecisionFilter
 	limit      int
@@ -63,7 +57,6 @@ type decisionRequest struct {
 	ownProject bool   // keep only the caller's project
 }
 
-// decisionViewer holds what one read learns about its caller.
 type decisionViewer struct {
 	actor    domain.Actor
 	projects *domain.ProjectIndex
@@ -135,7 +128,6 @@ func (d *Decisions) viewer(ctx context.Context, actor domain.Actor) (*decisionVi
 	return v, nil
 }
 
-// read turns a record into the decision the viewer sees, if it sees one.
 func (d *Decisions) read(ctx context.Context, v *decisionViewer, req decisionRequest, r memoryports.DecisionRecord) (domain.MemoryDecision, bool, error) {
 	decision, facts, ok := decisionOf(r)
 	if !ok || (req.filter.Before != nil && !domain.MemoryDecisionBefore(decision, *req.filter.Before)) {
