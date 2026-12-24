@@ -306,10 +306,37 @@ test('"Your answers": the choice made, else a remark, else empty; a panel withou
     { id: 5, type: 'text', content: 'No choice', choices: [] },
   ];
   assert.deepEqual(answerLines(blocks).map((l) => [l.block.id, l.kind, l.label]),
-    [[1, 'choice', 'Keep it'], [2, 'remark', 'remark'], [3, 'remark', 'remark'], [4, 'empty', 'empty']]);
+    [[1, 'choice', 'Keep it'], [2, 'remark', 'comment'], [3, 'remark', 'comment'], [4, 'empty', 'empty']]);
   assert.deepEqual(answerLines(blocks, [11]).map((l) => l.kind), ['choice', 'empty', 'remark', 'empty'],
     'a remark already sent does not count');
   assert.equal(emptyChoices(blocks), 3);
+});
+
+test('"Your answers": a choice with a remark on the panel or on an image says "comment" after its name, in both languages', () => {
+  const remark = (id) => ({ id, body: 'x', author: { handle: 'h@o', agent_type: 'human' } });
+  const blocks = [
+    panel(1, 'kept'),
+    panel(2, 'kept', { remarks: [remark(10)] }),
+    panel(3, 'kept', { contents: [{ id: 30, type: 'attachment', remarks: [remark(11)] }] }),
+    panel(4, 'to_review', { contents: [{ id: 40, type: 'attachment', remarks: [remark(12)] }] }),
+  ];
+  const cases = (round) => answerLines(blocks, round).map((l) => [l.kind, l.label, l.note]);
+  setAppLanguage('en');
+  assert.deepEqual(cases(), [
+    ['choice', 'Keep it', ''],
+    ['choice', 'Keep it', 'comment'],
+    ['choice', 'Keep it', 'comment'],
+    ['remark', 'comment', ''],
+  ]);
+  assert.deepEqual(cases([10, 11]), [
+    ['choice', 'Keep it', ''],
+    ['choice', 'Keep it', 'comment'],
+    ['choice', 'Keep it', 'comment'],
+    ['empty', 'empty', ''],
+  ], 'a remark already sent does not count, with a choice either');
+  setAppLanguage('fr');
+  assert.deepEqual(answerLines(blocks.slice(1, 2)).map((l) => [l.label, l.note]), [['Keep it', 'commentaire']]);
+  setAppLanguage('en');
 });
 
 test('only a live panel whose verdict resumes the work is sent back', () => {

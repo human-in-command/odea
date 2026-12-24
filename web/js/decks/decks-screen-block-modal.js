@@ -41,7 +41,7 @@ function renderBlockModalRemarks(rs, pendingIds, passageQuote) {
         h('div', { class: 'trv-rs-h' },
           h('b', { text: authorName(a) }),
           h('span', { class: 'faint', text: when(r.created_at || r.at) }),
-          unsent ? h('span', { class: 'trv-draft-tag', text: `${tp('te.draft_tag')} · ${tp('te.goes_with_feedback')}` }) : null),
+          unsent ? h('span', { class: 'trv-draft-tag', text: tp('te.goes_with_answers') }) : null),
         passageQuote(r.anchor, 300),
         h('div', { class: 'msg-body trv-rs-b' }, renderText(r.body || '')));
     }) : [h('p', { class: 'faint trv-bmodal-empty', text: tp('te.no_block_remarks') })]);

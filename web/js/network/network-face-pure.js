@@ -311,3 +311,39 @@ export function lineageOf(columns, codes, id) {
   }
   return out;
 }
+
+export const ZOOM_NEAR = 0.3, ZOOM_FAR = 1;
+export const HALF_VIEW = Math.tan(18 * Math.PI / 180);
+
+/**
+ * @typedef {{zoom: number, x: number, y: number}} View the distance as a share of the opening one,
+ * @typedef {{distance: number, aspect: number, height: number, halfWidth: number, lookY: number}} Frame
+ */
+
+const halfSize = (/** @type {number} */ zoom, /** @type {Frame} */ frame) => {
+  const high = frame.distance * zoom * HALF_VIEW;
+  return { high, wide: high * frame.aspect };
+};
+
+/** Keeps the middle of the view on the forest, nearer its opening place the less it is zoomed in. @param {View} view @param {Frame} frame @returns {View} */
+function kept(view, frame) {
+  if (view.zoom >= ZOOM_FAR) return { zoom: ZOOM_FAR, x: 0, y: 0 };
+  const reach = ZOOM_FAR - view.zoom;
+  const across = frame.halfWidth * reach, low = -frame.lookY * reach, top = (frame.height - frame.lookY) * reach;
+  return { zoom: view.zoom, x: Math.max(-across, Math.min(across, view.x)), y: Math.max(low, Math.min(top, view.y)) };
+}
+
+/** The view after a zoom by `factor` (below 1 comes nearer), holding the point under the pointer. @param {View} view @param {number} factor @param {{x: number, y: number}} pointer @param {Frame} frame @returns {View} */
+export function zoomed(view, factor, pointer, frame) {
+  const zoom = Math.max(ZOOM_NEAR, Math.min(ZOOM_FAR, view.zoom * factor));
+  const shift = frame.distance * HALF_VIEW * (view.zoom - zoom);
+  return kept({ zoom, x: view.x + shift * pointer.x * frame.aspect, y: view.y + shift * pointer.y }, frame);
+}
+
+/** The view after a drag of `dx` and `dy` pixels: the forest follows the pointer. @param {View} view @param {{dx: number, dy: number, height: number}} drag @param {Frame} frame @returns {View} */
+export function slid(view, drag, frame) {
+  const unit = 2 * halfSize(view.zoom, frame).high / Math.max(1, drag.height);
+  // when the whole height fits, there is nothing to slide up or down
+  const dy = 2 * halfSize(view.zoom, frame).high >= frame.height ? 0 : drag.dy;
+  return kept({ zoom: view.zoom, x: view.x - drag.dx * unit, y: view.y + dy * unit }, frame);
+}

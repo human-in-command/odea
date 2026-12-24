@@ -22,6 +22,8 @@ type UIForYouHistoryRow struct {
 	AnsweredAt     *time.Time
 	AnsweredByName string
 	WithdrawnAt    *time.Time
+	WithdrawnBy    string
+	ThreadClosedAt *time.Time
 	// AutoStatus is empty when the question has no automatic answer.
 	AutoStatus      string
 	AutoOption      *int

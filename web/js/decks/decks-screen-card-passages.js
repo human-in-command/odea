@@ -9,6 +9,7 @@ import {
   isSection, remarksLabel, anchorOf, passageMarks, nodeSlice, selectionOffsets,
 } from './decks-pure.js';
 import { abbreviate } from './decks-screen-shared.js';
+import { onlyOpenField } from './decks-fields-pure.js';
 
 /** @typedef {import('./decks-screen-shared.js').DeckDeps} DeckDeps */
 /** @typedef {import('./decks-screen-shared.js').PassageSelection} PassageSelection */
@@ -138,7 +139,7 @@ function commentPassageOf(ctx, sel) {
     openSheet(true);
     return;
   }
-  state.openInputs.add(sel.block);
+  state.openInputs = onlyOpenField(sel.block);
   choose(sel.block, false);
   draw(true);
   const ta = /** @type {HTMLElement | null} */ (center.querySelector(`.trv-inline-ta[data-bloc="${sel.block}"]`));

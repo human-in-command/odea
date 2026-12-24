@@ -1,9 +1,9 @@
 /*
  * Odea v2 — the user's interface, network-forest-time.js:
- * the instant the forest looks at, and the messages it weaves. The wheel and a finger go back
- * in time, the bar of the period too, and play starts again from that instant. The messages of
- * the period come from the message history when the server has it, else from the last ones of
- * each thread; those seen arriving join them.
+ * the instant the forest looks at, and the messages it weaves. Only the bar of the period, its
+ * play button and "now" move in time: the wheel and the fingers over the forest zoom and slide the
+ * view instead. The messages of the period come from the message history when the server has it,
+ * else from the last ones of each thread; those seen arriving join them.
  *
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
@@ -18,8 +18,6 @@ import { backed, barPart, played } from './network-forest-time-pure.js';
 const FLIGHT_MS = 1400;
 /** How long after a failed read the history is asked again, and how much faster than the clock play goes. */
 const READ_MS = 30000, PLAY_RATE = 60;
-/** The pixels of the wheel or of a finger that go back the framed depth. */
-const DEPTH_PX = 900;
 
 /** @type {Map<number, any>} the messages, by id */
 export const messages = new Map();
@@ -90,12 +88,6 @@ export function readHistory(/** @type {number} */ at) {
 
 /** Whether the history could never be read. */
 export const historyFailed = () => failures > 0 && held === null;
-
-/** Moves the instant looked at by `ms` into the past (negative: forward). */
-export function scroll(/** @type {number} */ ms) {
-  playedAt = null;
-  goBack(ms);
-}
 
 /** Whether a message is on its way. */
 export const flying = () => performance.now() < flyingUntil + 100;
@@ -168,31 +160,13 @@ export function followBar(/** @type {number} */ now, /** @type {number} */ at) {
 export const playing = () => playedAt !== null;
 
 /**
- * The wheel, a finger and the play button move in time while the forest shows (`shows`).
+ * The play button and "now" of the bar move in time while the forest shows (`shows`).
  *
- * @param {HTMLElement} canvas @param {() => boolean} shows
+ * @param {() => boolean} shows
  */
-export function bindTime(canvas, shows) {
+export function bindTime(shows) {
   if (bound) return;
   bound = true;
-  const perPx = FOREST_WINDOW_MS / DEPTH_PX;
-  canvas.addEventListener('wheel', (ev) => {
-    if (!shows() || ev.ctrlKey) return;
-    ev.preventDefault();
-    ev.stopImmediatePropagation();
-    playedAt = null;
-    goBack(ev.deltaY * perPx);
-  }, { capture: true, passive: false });
-  let finger = /** @type {number|null} */ (null);
-  canvas.addEventListener('pointerdown', (ev) => { if (shows() && ev.pointerType === 'touch') finger = ev.clientY; }, true);
-  canvas.addEventListener('pointermove', (ev) => {
-    if (finger === null || ev.pointerType !== 'touch') return;
-    ev.stopImmediatePropagation();
-    playedAt = null;
-    goBack((finger - ev.clientY) * perPx);
-    finger = ev.clientY;
-  }, true);
-  for (const end of ['pointerup', 'pointercancel']) canvas.addEventListener(end, () => { finger = null; }, true);
   // "now" goes back to the head
   document.addEventListener('click', (ev) => {
     if (!/** @type {Element} */ (ev.target).closest?.('.ov-f-end')) return;

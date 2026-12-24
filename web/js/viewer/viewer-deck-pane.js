@@ -9,7 +9,9 @@
 
 import { tp } from '../i18n/i18n-pure.js';
 import { appendAll, clear, h, doSessionName, when } from '../core/core.js';
+import { recommendedKey } from '../decks/decks-answer-pure.js';
 import { blockContext, viewerChoiceShortcut } from './viewer-pure.js';
+import { panelAdvice, panelOfBlock, panelQuestion, remarkSubject } from './viewer-advice-pure.js';
 
 /**
  * @typedef {import('./viewer-pure.js').ViewerImage} ViewerImage
@@ -83,9 +85,12 @@ function recordPane(folded) {
  * @typedef {{
  *   opts: PaneOptions, tid: number | string, A: DeckAssembly, err: HTMLElement, remAccount: HTMLElement,
  *   remN: HTMLElement, input: HTMLTextAreaElement, choiceRow: HTMLElement, buttons: HTMLButtonElement[],
- *   choicesOfBlock: string | null, sendValue: boolean, sendButton: HTMLButtonElement,
+ *   stripButtons: HTMLButtonElement[], choicesOfBlock: string | null, sendValue: boolean, sendButton: HTMLButtonElement,
+ *   voQ: HTMLElement, voAdv: HTMLElement, qBlock: HTMLElement, remAbout: HTMLElement,
  *   voLeg: HTMLElement, voSection: HTMLElement, voHist: HTMLElement, voRemT: HTMLElement,
- *   voRem: HTMLElement, body: HTMLElement, foldValue: HTMLElement
+ *   voRem: HTMLElement, body: HTMLElement, foldValue: HTMLElement,
+ *   stripEl: HTMLElement, stripQ: HTMLElement, stripRow: HTMLElement, stripNote: HTMLButtonElement,
+ *   stripAnswer: HTMLButtonElement, stripAnswerText: HTMLElement, stripErr: HTMLElement, focusBack: HTMLElement | null
  * }} PaneState
  */
 
@@ -95,17 +100,20 @@ function recordPane(folded) {
  * @returns {PaneState}
  */
 function createPaneState(opts) {
-  const { tid, A, icons } = opts;
+  const { tid, A } = opts;
   const err = h('p', { class: 'video-err', role: 'alert', hidden: true });
   const remAccount = h('span', { class: 'video-rem-c' });
   const remN = h('span', { class: 'video-rem-n', 'aria-hidden': 'true', text: '0' });
   const input = /** @type {HTMLTextAreaElement} */ (h('textarea', { class: 'video-rem-i', rows: '3', autocomplete: 'off',
-    placeholder: tp('visio.remark_enter_ph'), 'aria-label': tp('visio.remark_aria'),
-    title: tp('visio.remark_tip') }));
+    placeholder: tp('visio.note_enter_ph'), 'aria-label': tp('visio.remark_aria'),
+    title: tp('visio.note_tip') }));
   const choiceRow = h('div', { class: 'video-choice', role: 'group', 'aria-label': tp('visio.decide_block_aria'), hidden: true });
   const sendButton = h('button', { class: 'btn primary video-rem-e', type: 'button',
-    disabled: true, title: tp('visio.send_remark_tip') },
-  icons.envoi(), h('span', { text: tp('pt.send') }));
+    disabled: true, title: tp('visio.note_btn_tip') }, h('span', { text: tp('visio.note_btn') }));
+  const voQ = h('p', { class: 'video-q', hidden: true });
+  const voAdv = h('p', { class: 'video-q-adv', hidden: true });
+  const qBlock = h('div', { class: 'video-q-block', hidden: true }, voQ, voAdv);
+  const remAbout = h('p', { class: 'video-rem-about' });
   // Content of the panel: caption, section, block history, remarks of the shown block
   const voLeg = h('p', { class: 'video-vo-leg' });
   const voSection = h('div', { class: 'video-vo-sec' });
@@ -115,13 +123,23 @@ function createPaneState(opts) {
   const body = h('div', { class: 'video-vo-body' }, voLeg, voSection, voHist, voRemT, voRem);
   const foldValue = h('button', { class: 'video-b visio-vo-replier', type: 'button',
     title: tp('visio.collapse_panel_tip') });
-  foldValue.appendChild(icons.suiv());
+  foldValue.appendChild(opts.icons.suiv());
   foldValue.appendChild(h('span', { class: 'video-b-t', text: tp('visio.collapse') }));
-  opts.paneButton.appendChild(icons.prec());
+  opts.paneButton.appendChild(opts.icons.prec());
   opts.paneButton.appendChild(h('span', { class: 'video-b-t', text: tp('visio.panel') }));
+  const stripQ = h('p', { class: 'video-deck-q', hidden: true });
+  const stripNote = h('button', { class: 'video-deck-note', type: 'button', title: tp('visio.comment_tip') },
+    h('span', { text: tp('visio.comment_btn') }));
+  const stripAnswerText = h('span', { text: tp('visio.answer_btn') });
+  const stripAnswer = h('button', { class: 'video-deck-answer', type: 'button', hidden: true }, stripAnswerText);
+  const stripErr = h('p', { class: 'video-err video-deck-err', role: 'alert', hidden: true });
+  const stripRow = h('div', { class: 'video-deck-ch', role: 'group', 'aria-label': tp('visio.decide_block_aria'), hidden: true });
+  const stripEl = h('div', { class: 'video-deck-strip' },
+    h('div', { class: 'video-deck-top' }, stripQ, stripAnswer, stripNote), stripRow, stripErr);
   return {
-    opts, tid, A, err, remAccount, remN, input, choiceRow, buttons: [], choicesOfBlock: null,
-    sendValue: false, sendButton, voLeg, voSection, voHist, voRemT, voRem, body, foldValue,
+    opts, tid, A, err, remAccount, remN, input, choiceRow, buttons: [], stripButtons: [], choicesOfBlock: null,
+    sendValue: false, sendButton, voQ, voAdv, qBlock, remAbout, voLeg, voSection, voHist, voRemT, voRem, body, foldValue,
+    stripEl, stripQ, stripRow, stripNote, stripAnswer, stripAnswerText, stripErr, focusBack: null,
   };
 }
 
@@ -129,7 +147,12 @@ function createPaneState(opts) {
  * @param {PaneState} S
  * @param {string} m
  */
-function say(S, m) { S.err.textContent = m || ''; S.err.hidden = !m; }
+function say(S, m) {
+  S.err.textContent = m || '';
+  S.err.hidden = !m;
+  S.stripErr.textContent = m || '';
+  S.stripErr.hidden = !m;
+}
 
 /**
  * @param {PaneState} S
@@ -154,20 +177,71 @@ function currentBlock(S) {
 /**
  * @param {PaneState} S
  * @param {string} bid
+ * @returns {{ question: string, advice: string, reco: string | null }}
+ */
+function deckOf(S, bid) {
+  const { blocs } = (S.A.contexte && S.A.contexte()) || { blocs: null };
+  const panel = panelOfBlock(Array.isArray(blocs) ? /** @type {*} */ (blocs) : null, bid);
+  return {
+    question: panelQuestion(panel),
+    advice: panelAdvice(panel),
+    reco: panel ? recommendedKey(/** @type {*} */ (panel)) : null,
+  };
+}
+
+/**
+ * @param {PaneState} S
+ * @param {DeckChoice} c
+ * @param {number} idx
+ * @param {DeckChoice[]} all
+ * @param {boolean} compact
+ * @returns {HTMLButtonElement}
+ */
+function choiceButton(S, c, idx, all, compact) {
+  const sc = viewerChoiceShortcut(c, idx, all);
+  const label = c.libelle;
+  const b = /** @type {HTMLButtonElement} */ (h('button', { class: `video-ch st-${c.classe || 'neutre'}`, type: 'button', dataset: { key: c.cle, label, sc },
+    'aria-pressed': 'false', title: `${label} (${sc})` },
+  compact ? null : h('kbd', { class: 'video-ch-k', 'aria-hidden': 'true', text: sc }),
+  h('span', { class: 'video-ch-l', text: label }),
+  h('span', { class: 'video-ch-reco', text: tp('pt.recommended_badge'), hidden: true })));
+  b.addEventListener('click', (ev) => { ev.stopPropagation(); decide(S, c.cle); });
+  return b;
+}
+
+/**
+ * @param {PaneState} S
+ * @param {string} bid
  */
 function drawChoices(S, bid) {
-  S.buttons = S.A.choix(bid).map((c, idx, all) => {
-    const sc = viewerChoiceShortcut(c, idx, all);
-    const b = /** @type {HTMLButtonElement} */ (h('button', { class: `video-ch st-${c.classe || 'neutre'}`, type: 'button', dataset: { cle: c.cle },
-      'aria-pressed': 'false', title: `${c.libelle} (${sc})` },
-    h('span', { text: c.libelle }),
-    h('kbd', { class: 'video-ch-k', 'aria-hidden': 'true', text: sc })));
-    b.addEventListener('click', (ev) => { ev.stopPropagation(); decide(S, c.cle); });
-    return b;
-  });
+  const list = S.A.choix(bid);
+  S.buttons = list.map((c, idx, all) => choiceButton(S, c, idx, all, false));
+  S.stripButtons = list.map((c, idx, all) => choiceButton(S, c, idx, all, true));
   clear(S.choiceRow).append(...S.buttons);
+  clear(S.stripRow).append(...S.stripButtons);
   S.choiceRow.hidden = !S.buttons.length;
+  S.stripRow.hidden = !S.stripButtons.length;
   S.choiceRow.classList.toggle('many', S.buttons.length > 3);
+  S.stripRow.classList.toggle('many', S.stripButtons.length > 3);
+}
+
+/**
+ * @param {PaneState} S
+ * @param {string | null} reco
+ */
+function markRecommended(S, reco) {
+  for (const b of [...S.buttons, ...S.stripButtons]) {
+    const label = b.dataset.label || '';
+    const sc = b.dataset.sc || '';
+    const on = !!reco && b.dataset.key === reco;
+    b.classList.toggle('reco', on);
+    const badge = b.querySelector('.video-ch-reco');
+    if (badge) /** @type {HTMLElement} */ (badge).hidden = !on;
+    b.title = on ? tp('te.choice_recommended', { label }) : `${label} (${sc})`;
+  }
+  const name = S.voQ.hidden ? '' : S.voQ.textContent || '';
+  S.choiceRow.setAttribute('aria-label', name || tp('visio.decide_block_aria'));
+  S.stripRow.setAttribute('aria-label', name || tp('visio.decide_block_aria'));
 }
 
 /**
@@ -175,18 +249,30 @@ function drawChoices(S, bid) {
  */
 function updateButtons(S) {
   const off = S.sendValue || !S.A.peutEcrire;
-  for (const b of S.buttons) b.disabled = off;
+  for (const b of [...S.buttons, ...S.stripButtons]) b.disabled = off;
+  S.stripAnswer.disabled = off;
   S.input.disabled = off;
   S.sendButton.disabled = off || !S.input.value.trim();
 }
 
 /**
- * Fills the caption, the section, the history and the remarks of the shown block.
  * @param {PaneState} S
+ * @param {{ question: string, advice: string }} deck
  */
-function content(S) {
+function content(S, deck) {
   const p = S.opts.getItem();
   const bid = currentBlock(S);
+  S.voQ.textContent = deck.question;
+  S.voQ.hidden = !deck.question;
+  S.voAdv.textContent = deck.advice;
+  S.voAdv.hidden = !deck.advice;
+  S.qBlock.hidden = !deck.question && !deck.advice;
+  S.stripQ.textContent = deck.question;
+  S.stripQ.hidden = !deck.question;
+  const subject = remarkSubject(/** @type {*} */ (p));
+  S.remAbout.textContent = !subject ? tp('visio.remark_about_block')
+    : subject.kind === 'caption' ? tp('visio.remark_about', { what: subject.text })
+      : tp('visio.remark_about_rank', { n: subject.n });
   const leg = (p.titre || '').trim();
   S.voLeg.textContent = leg || p.name || '';
   S.voLeg.classList.toggle('sans', !leg);
@@ -234,6 +320,21 @@ function content(S) {
 }
 
 /**
+ * @param {PaneState} S
+ */
+function layoutStrip(S) {
+  const root = S.opts.getRoot();
+  const row = S.stripRow;
+  S.stripEl.classList.remove('tall');
+  row.classList.remove('stack');
+  if (!row.hidden && row.scrollWidth > row.clientWidth + 1) row.classList.add('stack');
+  const screen = root ? root.clientHeight : 0;
+  const tall = !!screen && S.stripEl.offsetHeight > screen / 3;
+  S.stripEl.classList.toggle('tall', tall);
+  S.stripAnswer.hidden = !tall || S.stripButtons.length === 0;
+}
+
+/**
  * The state of the shown block (set status, remarks), reread after each action.
  * @param {PaneState} S
  */
@@ -242,15 +343,21 @@ function reread(S) {
   if (bid === null) return;
   const e = S.A.lire(bid);
   if (bid !== S.choicesOfBlock) { S.choicesOfBlock = bid; drawChoices(S, bid); }
-  for (const b of S.buttons) {
-    const on = e.statut === b.dataset.cle;
+  const deck = deckOf(S, bid);
+  for (const b of [...S.buttons, ...S.stripButtons]) {
+    const on = e.statut === b.dataset.key;
     b.classList.toggle('on', on);
     b.setAttribute('aria-pressed', String(on));
   }
+  const chosen = S.buttons.find((b) => b.classList.contains('on'));
+  S.stripAnswerText.textContent = chosen ? `${chosen.dataset.label} ✓` : tp('visio.answer_btn');
+  markRecommended(S, deck.reco);
   S.remAccount.textContent = S.A.libelleRemarques(e.remarques);
-  content(S);
+  content(S, deck);
   updateButtons(S);
   S.opts.updateStrip();
+  layoutStrip(S);
+  S.opts.measure();
 }
 
 /**
@@ -294,24 +401,43 @@ async function send(S) {
 }
 
 /**
- * Folds or unfolds the panel: the image takes back the panel width.
  * @param {PaneState} S
  * @param {boolean} folded
  * @param {boolean} [keep]
  */
 function fold(S, folded, keep = true) {
   const root = S.opts.getRoot();
-  if (root) root.classList.toggle('pane-folded', folded);
+  if (root) {
+    root.classList.toggle('pane-folded', folded);
+    if (folded) root.classList.remove('show-choices');
+  }
+  if (folded && S.focusBack) {
+    const back = S.focusBack;
+    S.focusBack = null;
+    back.focus();
+  }
   S.opts.paneButton.hidden = !folded;
   S.foldValue.setAttribute('aria-expanded', String(!folded));
   S.opts.paneButton.setAttribute('aria-expanded', String(!folded));
   if (keep) recordPane(folded);
+  if (folded) layoutStrip(S);
   S.opts.measure();
   if (!folded) inputHeight(S);
 }
 
 /**
- * Connects the composer, the fold buttons and the send button.
+ * @param {PaneState} S
+ * @param {boolean} withChoices
+ */
+function openSheet(S, withChoices) {
+  S.focusBack = withChoices ? S.stripAnswer : S.stripNote;
+  fold(S, false);
+  const root = S.opts.getRoot();
+  if (root) root.classList.toggle('show-choices', withChoices);
+  if (!withChoices) S.input.focus();
+}
+
+/**
  * @param {PaneState} S
  */
 function wirePane(S) {
@@ -333,20 +459,23 @@ function wirePane(S) {
   });
   foldValue.addEventListener('click', (ev) => { ev.stopPropagation(); fold(S, true); });
   opts.paneButton.addEventListener('click', (ev) => { ev.stopPropagation(); fold(S, false); });
+  S.stripNote.addEventListener('click', (ev) => { ev.stopPropagation(); openSheet(S, false); });
+  S.stripAnswer.addEventListener('click', (ev) => { ev.stopPropagation(); openSheet(S, true); });
 }
 
 /**
- * Builds the deck workshop panel mounted beside the image stage in `viewer.js`.
  * @param {PaneOptions} opts
- * @returns {{ el: HTMLElement, saisie: HTMLTextAreaElement, plier: (folded: boolean, keep?: boolean) => void,
+ * @returns {{ el: HTMLElement, strip: HTMLElement, saisie: HTMLTextAreaElement, plier: (folded: boolean, keep?: boolean) => void,
  *   hauteurSaisie: () => void, replie: () => boolean, maj: () => void, decider: (key: string) => void }}
  */
 export function createDeckPane(opts) {
   const S = createPaneState(opts);
   wirePane(S);
   const controls = h('div', { class: 'video-vo-controls' },
+    S.qBlock,
     S.choiceRow,
     S.err,
+    S.remAbout,
     S.input,
     h('div', { class: 'video-rem' },
       h('span', { class: 'video-rem-help' }, h('kbd', { text: tp('visio.key_enter') })),
@@ -356,9 +485,10 @@ export function createDeckPane(opts) {
     el: h('aside', { class: 'video-pane', 'aria-label': tp('visio.panel_aria') },
       h('div', { class: 'video-vo-head' }, h('span', { class: 'video-vo-title', text: tp('visio.this_block') }), S.foldValue),
       controls, S.body),
+    strip: S.stripEl,
     saisie: S.input,
     plier: (/** @type {boolean} */ folded, /** @type {boolean} */ keep) => fold(S, folded, keep),
-    hauteurSaisie: () => inputHeight(S),
+    hauteurSaisie: () => { inputHeight(S); layoutStrip(S); },
     replie: () => {
       const root = opts.getRoot();
       return !!root && root.classList.contains('pane-folded');
