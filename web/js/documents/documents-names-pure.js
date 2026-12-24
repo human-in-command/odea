@@ -118,7 +118,8 @@ export function lineNature(line) {
 
 /**
  * The sign of a document says what remains: to decide, "to decide · N" if N blocks remain to
- * see (`to_review`), "decided" at 0, "to decide" without the count (older server); to read,
+ * see (`to_review`), "decided" at 0, "to decide" without the count (older server), "sent" once the answer left
+ * (`deck_state` reviewed, line not filed); to read,
  * "read" once opened with nothing new since (`seen` carries `seen_at` and `news` of GET
  * /api/v3/ui/documents), "to read" otherwise. `aide` ends the line tooltip. The thread card,
  * the Documents view and the document screen all go through here. `genre` names what is read
@@ -144,12 +145,22 @@ export function documentSign(natureKind, toReview, seen, kind) {
     }
     return { libelle: tp('docs.sign_lire'), classe: 'lire', aide: tp('docs.sign_lire_tip', { nom: said }) };
   }
-  if (typeof toReview !== 'number' || !Number.isInteger(toReview) || toReview < 0) {
+  // The answer left: nothing is awaited from the human until the author delivers again. Filing
+  // without answering marks the deck reviewed too, so a filed line makes no such claim.
+  const human = seen && recordOf(seen.human_state);
+  const filed = !!seen && (seen.state || (human && human.state)) === 'filed';
+  const sent = !!seen && seen.deck_state === 'reviewed' && !filed;
+  const counted = typeof toReview === 'number' && Number.isInteger(toReview) && toReview >= 0;
+  if (!sent && !counted) {
     return { libelle: tp('docs.sign_trancher'), classe: 'trancher', aide: tp('docs.sign_trancher_tip', { nom: said }) };
   }
-  if (!toReview) return { libelle: tp('docs.sign_tranche'), classe: 'tranche', aide: tp('docs.sign_tranche_tip', { nom: said }) };
-  return { libelle: tp('docs.sign_n', { n: toReview }), classe: 'trancher',
-    aide: tn('docs.sign_n_tip', toReview, { nom: said }) };
+  if (sent || !toReview) {
+    const [word, tip] = sent ? ['docs.sign_sent', 'docs.sign_sent_tip'] : ['docs.sign_tranche', 'docs.sign_tranche_tip'];
+    return { libelle: tp(word), classe: 'tranche', aide: tp(tip, { nom: said }) };
+  }
+  const left = /** @type {number} */ (toReview);
+  return { libelle: tp('docs.sign_n', { n: left }), classe: 'trancher',
+    aide: tn('docs.sign_n_tip', left, { nom: said }) };
 }
 
 /**

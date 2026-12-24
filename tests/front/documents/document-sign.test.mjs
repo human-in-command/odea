@@ -119,5 +119,25 @@ cas('document screen: remaining count recomputed from blocks, including headings
   assert.equal(P.leftToReview(null, blocs), null);
 });
 
+cas('a sent answer reads "envoyé", whatever remains to see: nothing is awaited from the human', () => {
+  for (const x of [2, 0, undefined]) {
+    assert.deepEqual(D.documentSign('decide', x, { deck_state: 'reviewed' }),
+      { libelle: 'envoyé', classe: 'tranche', aide: 'assemblage envoyé à son auteur' }, String(x));
+  }
+  assert.equal(D.documentSign('decide', 2, { deck_state: 'ready' }).libelle, 'à trancher · 2');
+  assert.equal(D.sign({ genre: 'travail', nature: 'decide', blocks: 3, to_review: 2, deck_state: 'reviewed' }), 'envoyé');
+  assert.equal(D.documentSign('read', 0, { deck_state: 'reviewed', state: 'filed' }).libelle, 'lu');
+  // Filed without answering is reviewed too: a filed line never claims an answer left.
+  assert.equal(D.documentSign('decide', 2, { deck_state: 'reviewed', state: 'filed' }).libelle, 'à trancher · 2');
+  assert.equal(D.documentSign('decide', 2, { deck_state: 'reviewed', human_state: { state: 'filed' } }).libelle, 'à trancher · 2');
+});
+
+cas('the pill of a sent deck in the thread flow reads "envoyé" too', () => {
+  const pill = (deck) => D.threadLineDocumentStatus({ event: 'document', event_data: { document_id: 7, deck: true } },
+    D.indexThreadDocuments([{ genre: 'travail', id: 7, titre: 'Essai', nature: 'decide', blocks: 3, ...deck }]));
+  for (const to_review of [2, 0]) assert.equal(pill({ deck_state: 'reviewed', to_review }).libelle, 'envoyé', String(to_review));
+  assert.equal(pill({ deck_state: 'ready', to_review: 0 }).libelle, 'tranché');
+});
+
 console.log(`${n - echecs}/${n} cas`);
 process.exit(echecs ? 1 : 0);
