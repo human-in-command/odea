@@ -29,3 +29,29 @@ func ArrangeRecordedPanels(blocks []Block) {
 		}
 	}
 }
+
+func ServeCurrentVersions(recorded, current []Block, edited map[int64]bool) {
+	now := make(map[int64]Block, len(current))
+	for _, b := range current {
+		now[b.ID] = b
+	}
+	revised := make(map[int64]bool, len(recorded))
+	kept := make(map[int64]bool, len(recorded))
+	for _, b := range recorded {
+		kept[b.ID] = true
+		revised[b.ID] = revised[b.ID] || edited[b.ID]
+		if b.PanelID != nil && (edited[b.ID] || now[b.ID].ArchivedAt != nil) {
+			revised[*b.PanelID] = true
+		}
+	}
+	for _, b := range current {
+		if b.PanelID != nil && b.ArchivedAt == nil && !kept[b.ID] {
+			revised[*b.PanelID] = true
+		}
+	}
+	for i := range recorded {
+		if b := &recorded[i]; !revised[b.ID] {
+			b.Version = now[b.ID].Version
+		}
+	}
+}

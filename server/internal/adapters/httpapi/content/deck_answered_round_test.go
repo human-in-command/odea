@@ -17,6 +17,7 @@ func TestAnsweredDeckRoundNeverMoves(t *testing.T) {
 		e             *wave4aEnv
 		base, deck    string
 		first, second int64
+		more          int64
 		deckID        int64
 		author        domain.Actor
 	}
@@ -36,10 +37,10 @@ func TestAnsweredDeckRoundNeverMoves(t *testing.T) {
 		}
 		first := add(contentapp.AddBlockInput{Content: "One", Choices: domain.DefaultDeckChoices()})
 		second := add(contentapp.AddBlockInput{Content: "Two", Choices: domain.DefaultDeckChoices()})
-		add(contentapp.AddBlockInput{Content: "More on two", Panel: &second.ID})
+		more := add(contentapp.AddBlockInput{Content: "More on two", Panel: &second.ID})
 		a := answered{
 			e: e, base: fmt.Sprintf("/api/v3/ui/threads/%d", e.threadID),
-			deck: fmt.Sprintf("/decks/%d", deckID), first: first.ID, second: second.ID, deckID: deckID,
+			deck: fmt.Sprintf("/decks/%d", deckID), first: first.ID, second: second.ID, more: more.ID, deckID: deckID,
 			author: domain.Actor{Kind: domain.ActorSession, UserID: e.userID, AgentID: e.authorID, SessionID: e.newSess, AgentName: "author"},
 		}
 		block := fmt.Sprintf("/blocks/%d", second.ID)
@@ -215,6 +216,18 @@ func TestAnsweredDeckRoundNeverMoves(t *testing.T) {
 		}
 		if code := verdict(t, a); code != http.StatusConflict {
 			t.Fatalf("verdict on former choices: %d", code)
+		}
+	})
+	t.Run("the verdict is refused after an agent edited a content of the panel", func(t *testing.T) {
+		a := setup(t)
+		text := "More on two, rewritten"
+		if err := a.e.content.EditBlock(context.Background(), a.author, contentapp.EditBlockInput{
+			ThreadID: a.e.threadID, BlockID: a.more, Version: 1, Content: &text, AgentID: a.e.authorID, SessionID: &a.e.newSess,
+		}); err != nil {
+			t.Fatalf("edit the content: %v", err)
+		}
+		if code := verdict(t, a); code != http.StatusConflict {
+			t.Fatalf("verdict on an unseen content: %d", code)
 		}
 	})
 	t.Run("what the reader does after sending shows at once and stays in the round", func(t *testing.T) {

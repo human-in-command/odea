@@ -62,14 +62,17 @@ func recordedRoundBlocks(ctx context.Context, q Querier, rec *deckRoundRecord, c
 		byID[b.ID] = b
 	}
 	out := make([]domain.Block, 0, len(rec.panels))
+	edited := make(map[int64]bool, len(rec.panels))
 	for _, p := range rec.panels {
 		b, ok := byID[p.ID]
 		if !ok {
 			continue
 		}
-		if err := applyRecordedVersion(ctx, q, &b, p.Version); err != nil {
+		changed, err := applyRecordedVersion(ctx, q, &b, p.Version)
+		if err != nil {
 			return nil, err
 		}
+		edited[b.ID] = changed
 		b.Position = p.Position
 		b.Beside = p.Beside
 		b.PanelID = p.PanelID
@@ -78,11 +81,12 @@ func recordedRoundBlocks(ctx context.Context, q Querier, rec *deckRoundRecord, c
 		b.Choices = domain.BlockChoices(b.Type, b.Content, p.storedChoices(), rec.nature, deckChoices)
 		out = append(out, b)
 	}
+	domain.ServeCurrentVersions(out, current, edited)
 	domain.ArrangeRecordedPanels(out)
 	return out, nil
 }
 
-func applyRecordedVersion(ctx context.Context, q Querier, b *domain.Block, version int) error {
+func applyRecordedVersion(ctx context.Context, q Querier, b *domain.Block, version int) (bool, error) {
 	var (
 		content, caption, status *string
 		attID, attSize           *int64
@@ -102,14 +106,12 @@ func applyRecordedVersion(ctx context.Context, q Querier, b *domain.Block, versi
 		WHERE v.block_id = $1 AND v.version = $2
 	`, b.ID, version).Scan(&content, &attID, &caption, &status, &at, &attName, &attType, &attSize, &edited)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil
+		return false, nil
 	}
 	if err != nil {
-		return fmt.Errorf("load version %d of block %d: %w", version, b.ID, err)
+		return false, fmt.Errorf("load version %d of block %d: %w", version, b.ID, err)
 	}
-	if edited {
-		b.Version = version
-	}
+	b.Version = version
 	b.Content = content
 	b.AttachmentID = attID
 	b.Caption = caption
@@ -121,5 +123,5 @@ func applyRecordedVersion(ctx context.Context, q Querier, b *domain.Block, versi
 		columns.attID = attID
 	}
 	hydrateBlockAttachment(b, columns)
-	return nil
+	return edited, nil
 }
