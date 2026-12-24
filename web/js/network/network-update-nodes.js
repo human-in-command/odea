@@ -123,7 +123,7 @@ export function buildThreads(R, B) {
       lkeys.add(lkey);
       sig.push(lkey);
       let o = graph.links.get(lkey);
-      if (!o) { o = { __fondu: 0 }; graph.links.set(lkey, o); }   // fades in
+      if (!o) { o = {}; graph.links.set(lkey, o); }
       o.source = A;
       o.target = n;
       o.__tid = t.id;
@@ -131,7 +131,7 @@ export function buildThreads(R, B) {
       o.msgs = p.messages;
       o.recents = p.recent || 0;
       o.membre = false;
-      linkSerie(o, p.series, w);
+      linkSerie(o, p.series);
       links.push(o);
     }
     // Mute members: invited, not yet written in the period; linked dotted, without volume.
@@ -143,9 +143,9 @@ export function buildThreads(R, B) {
       lkeys.add(lkey);
       sig.push(lkey);
       let o = graph.links.get(lkey);
-      if (!o) { o = { __fondu: 0 }; graph.links.set(lkey, o); }   // fades in
+      if (!o) { o = {}; graph.links.set(lkey, o); }
       Object.assign(o, { source: A, target: n, __tid: t.id, __code: code, msgs: 0, recents: 0,
-        membre: true, series: null, __temp: null });
+        membre: true, series: null });
       links.push(o);
     }
   }
@@ -209,7 +209,7 @@ export function buildHumans(R, B, M, telling) {
       lkeys.add(lkey);
       sig.push(lkey);
       let o = graph.links.get(lkey);
-      if (!o) { o = { __fondu: 0 }; graph.links.set(lkey, o); }   // fades in
+      if (!o) { o = {}; graph.links.set(lkey, o); }
       o.source = n;
       o.target = T;
       o.__tid = p.thread_id;
@@ -217,7 +217,7 @@ export function buildHumans(R, B, M, telling) {
       o.msgs = p.messages;
       o.recents = 0;
       o.membre = false;
-      linkSerie(o, p.series || humanSerie.get(`${p.thread_id}|${x.handle}`), w);
+      linkSerie(o, p.series || humanSerie.get(`${p.thread_id}|${x.handle}`));
       links.push(o);
     }
     // Teammates connect to their open shared team threads inside the team ring.
@@ -229,9 +229,9 @@ export function buildHumans(R, B, M, telling) {
       lkeys.add(lkey);
       sig.push(lkey);
       let o = graph.links.get(lkey);
-      if (!o) { o = { __fondu: 0 }; graph.links.set(lkey, o); }
+      if (!o) { o = {}; graph.links.set(lkey, o); }
       Object.assign(o, { source: n, target: T, __tid: tid, __hum: x.handle, msgs: 0, recents: 0,
-        membre: true, series: null, __temp: null });
+        membre: true, series: null });
       links.push(o);
     }
     // the guest enters without having written yet: linked dotted to the thread their gateway
@@ -243,9 +243,9 @@ export function buildHumans(R, B, M, telling) {
         lkeys.add(lkey);
         sig.push(lkey);
         let o = graph.links.get(lkey);
-        if (!o) { o = { __fondu: 0 }; graph.links.set(lkey, o); }
+        if (!o) { o = {}; graph.links.set(lkey, o); }
         Object.assign(o, { source: n, target: T, __tid: x.thread_id, __hum: x.handle, msgs: 0, recents: 0,
-          membre: true, series: null, __temp: null });
+          membre: true, series: null });
         links.push(o);
       }
     }
@@ -271,9 +271,9 @@ export function buildMuteHumans(R, B) {
       lkeys.add(lkey);
       sig.push(lkey);
       let o = graph.links.get(lkey);
-      if (!o) { o = { __fondu: 0 }; graph.links.set(lkey, o); }   // fades in
+      if (!o) { o = {}; graph.links.set(lkey, o); }
       Object.assign(o, { source: H, target: T, __tid: t.id, __hum: hm.handle, msgs: 0, recents: 0,
-        membre: true, series: null, __temp: null });
+        membre: true, series: null });
       links.push(o);
     }
   }

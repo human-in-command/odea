@@ -14,7 +14,6 @@ import { $, navigate } from '../core/core.js';
 import { getSceneCtx, graph as sharedGraph } from './network-graph.js';
 import { hideTip, placeTip, showTipLink, showTipNode } from './network-tips.js';
 import { hoverNeighborhood } from '../threads/neighborhood-pure.js';
-import { linkMaterial } from './network-links.js';
 import { oneProposeForOne } from './network-one-to-one.js';
 
 /** @typedef {import('./network-style-3d.js').Lib3d} Lib3d */
@@ -23,7 +22,7 @@ import { oneProposeForOne } from './network-one-to-one.js';
  * What the pointer reads and writes in the scene state. `aviz`, `hviz` and `tviz` hold the 3D
  * objects of the nodes, from the untyped vendored bundle.
  * @typedef {{dragging?: boolean, hoverNode: SceneNode|null, hoverLink: SceneLink|null,
- *   hlNode?: SceneNode|null, hlLinks?: Set<unknown>|null, nbrs?: Set<string>|null,
+ *   hlNode?: SceneNode|null, nbrs?: Set<string>|null,
  *   nameRead?: ReturnType<typeof keptName>['read'], G: Lib3d, V: {THREE: Lib3d},
  *   host?: HTMLElement|null, nodes: Map<string, SceneNode>, links: Map<string, SceneLink>,
  *   aviz: Map<string, Lib3d>, hviz: Map<string, Lib3d>, tviz: Map<string, Lib3d>,
@@ -97,7 +96,6 @@ export function highlight(/** @type {SceneNode|null|undefined} */ n) {
   // (neighborhood-pure.js); a thread, as before.
   const see = n ? hoverNeighborhood(n.id, [...graph.links.values()]) : null;
   const counts = see ? see.noeuds : new Set();
-  graph.hlLinks = see ? see.liens : null;
   const dim = (/** @type {Lib3d} */ v) => { v.dim = (!!n && !counts.has(v.n.id)) || !!v.n.__absent; return v.dim; };
   // Sessions and humans: `breathe` repaints them each frame according to v.dim and the
   // chosen rendering.
@@ -111,10 +109,6 @@ export function highlight(/** @type {SceneNode|null|undefined} */ n) {
     v.edges.material.opacity = d ? Math.min(v.opE, 0.18) : v.opE;
   }
   graph.nbrs = n ? counts : null;
-  for (const l of graph.links.values()) {
-    const o = l.__lineObj;
-    if (o) o.material = linkMaterial(l);
-  }
   for (const [key, el] of graph.labels || []) {
     const nd = graph.nodes.get(key);
     el.classList.toggle('voisin', !!n && counts.has(key));
@@ -172,8 +166,4 @@ export function screenTarget(cx, cy, finger) {
   if (!graph.G || !graph.V || !graph.host) return null;
   const hit = cityTarget(cx, cy, finger);
   return hit?.node || (hit?.link && graph.nodes.get(hit.link.target.id)) || null;
-}
-
-export function onLinkClick(/** @type {SceneLink|null|undefined} */ l) {
-  if (l && l.__tid) getSceneCtx().openOvSheet(l.__tid); // the line gesture: the sheet, not opening
 }

@@ -1,31 +1,29 @@
 /*
  * Odea v2 — the user's interface, network-loop.js:
  * the frame loop of the Network scene: at each frame, node minimum sizes on screen, the quick
- * filter, waves, labels projected then placed, islands following the camera, envelopes, beams
+ * filter, labels projected then placed, islands following the camera, envelopes, beams
  * and electrons. Self-suspended outside the Network view or on a hidden tab (0 Hz at rest),
  * restarted by `resumeScene()`. Owner of `graph.boucle`.
  *
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { FADE_MS, melt } from './network-birth.js';
+import { melt } from './network-birth.js';
 import { HALO_K, REDUCED, colorsHuman } from './network-palette.js';
 import { LABEL_K, dressBands } from './network-bands.js';
 import { applySieve } from './network-filter-apply.js';
 import { backgroundJob, sessionSceneState, sessionSceneWorks } from './network-session-state.js';
 import { createSceneLoop, fogDensity } from './network-pure.js';
-import { createWaves } from './network-waves.js';
 import { current } from '../shell/state.js';
 import { drawCityThreads } from './network-city-threads.js';
 import { dressHead, readZoom, wearsHead } from './network-city-heads.js';
 import { HEAD_PX, headScale } from './network-labels-pure.js';
 import { drawColumnLots } from './network-city-batches.js';
 import { drawElectrons } from './network-electrons.js';
-import { extrasScale, setWaves } from './network-viz.js';
+import { extrasScale } from './network-viz.js';
 import { followIslands } from './network-follow.js';
 import { graph } from './network-graph.js';
 import { labelSet, resolveTags, resolveTagsG5, viewTag } from './network-tags.js';
-import { linkMaterial, updateGlows } from './network-links.js';
 import { presenceHaloOpacity } from '../participants/human-presence-pure.js';
 import { shownOf } from './network-sieve.js';
 import { rendered } from './network-renders.js';
@@ -42,13 +40,10 @@ import { updateEnvelopes } from './network-envelopes.js';
  */
 /**
  * The scene graph as the loop reads it: `SceneGraph` (network-facts.js) with the frame-loop
- * fields, written outside this file except `boucle` (`waves`: network-waves.js, `linkMats`:
- * network-links.js), and the viz maps read at their writer's shape. Same object as `graph`,
+ * fields, written outside this file except `boucle`, and the viz maps read at their writer's shape. Same object as `graph`,
  * no copy; the double cast follows `sceneGraph()` (network-facts.js).
  * @typedef {Omit<import('./network-facts.js').SceneGraph, 'aviz' | 'hviz' | 'tviz'> & {
  *   boucle: ReturnType<typeof import('./network-scene-state-pure.js').createSceneLoop> | null,
- *   waves?: { begin: () => void, end: (t: number) => void },
- *   linkMats?: Map<string, any> | null,
  *   aviz: Map<string, LoopViz>,
  *   hviz: Map<string, LoopViz>,
  *   tviz: Map<string, LoopViz>,
@@ -57,14 +52,6 @@ import { updateEnvelopes } from './network-envelopes.js';
 
 /** The scene graph typed for the loop (`LoopGraph`). @type {LoopGraph} */
 const sg = /** @type {LoopGraph} */ (/** @type {unknown} */ (graph));
-
-/**
- * A scene line with the marks of its fade and its dashes: `SceneLink` (network-facts.js)
- * leaves them out; their writers (network-update-nodes.js for the fade, network-update.js
- * for the dash distances) are outside this lot. All the marks are optional, so a
- * `SceneLink` is one of these.
- * @typedef {import('./network-facts.js').SceneLink & { __fondu?: number, __ne?: number, membre?: boolean }} SceneLine
- */
 
 /**
  * The agents: minimum size on screen, bands, paint, column, labels projected.
@@ -119,7 +106,6 @@ function stepAgents(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH) {
     if (anime && !REDUCED) anime(v, 'agent', t, dt);
     melt(v, t);
     dressHead(v);
-    if (R.g5 && !R.city) setWaves(v, t);   // the streets hold the ground of the city
     // names always visible (role and repository, readable); on a long period, the main
     // ones only.
     labelSet(v.n.id, pv, cam, camDir, headPx * LABEL_K, hPx, wL, viewTag(v.n.id, hover), dN, pending);
@@ -217,39 +203,6 @@ function stepThreads(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH) {
 }
 
 /**
- * The lines: hot ones beat gently, a new one fades in, dashed ones recompute their distances.
- * @param {number} t
- */
-function stepLinks(t) {
-  // Advanced mode: hot lines beat gently (materials shared by tier: all lines of one heat
-  // beat together).
-  if (rendered().anime && !REDUCED && sg.linkMats) {
-    const k = 0.75 + 0.45 * (0.5 + 0.5 * Math.sin(t / 650));
-    for (const m of sg.linkMats.values()) {
-      if (m.userData.chaud) m.opacity = Math.min(1, m.userData.base * k);
-    }
-  }
-
-  // A new line fades in (eight tiers, cached materials).
-  for (const l of /** @type {Iterable<SceneLine>} */ (sg.links.values())) {
-    if (l.__fondu === undefined) continue;
-    if (l.__ne === undefined) l.__ne = t;
-    const f = Math.min(1, Math.round(((t - l.__ne) / FADE_MS) * 8) / 8);
-    if (f === l.__fondu) continue;
-    l.__fondu = f >= 1 ? undefined : f;
-    if (l.__lineObj) l.__lineObj.material = linkMaterial(l);
-  }
-
-  // Dashed lines: their Line geometry lives in world coordinates, the library does not
-  // recompute the dash distance there.
-  for (const l of /** @type {Iterable<SceneLine>} */ (sg.links.values())) {
-    if (l.membre && l.__lineObj && l.__lineObj.computeLineDistances) {
-      l.__lineObj.computeLineDistances();
-    }
-  }
-}
-
-/**
  * Lets the objects of a hidden node rest: the library goes through their matrices at every
  * image, shown or not. They are redone only when `key` changes; `null`: back to usual.
  * @param {any} grp the three.js group of a node (a library object, built by network-viz.js)
@@ -306,12 +259,9 @@ export function startSceneLoop() {
     applySieve(t);
     readZoom();
 
-    const waves = sg.waves || (sg.waves = createWaves(sg.V.THREE, sg.G.scene()));
-    waves.begin();
     stepAgents(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH);
 
     drawColumnLots();
-    waves.end(t);
 
     stepHumans(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH);
 
@@ -321,11 +271,8 @@ export function startSceneLoop() {
     // once all visible labels are projected, reframe them within the visible frame and erase
     // overlapping ones (the closest to camera wins; the hovered label stays visible).
     updateEnvelopes(cam, camDir, hPx, wL);
-    updateGlows();
     if (rendered().g5) resolveTagsG5(pending, wL, hPx * 2, hover, followIslands(cam, hPx, wL));
     else resolveTags(pending, wL, hPx * 2, hover);
-
-    stepLinks(t);
 
     drawElectrons();
     drawCityThreads();

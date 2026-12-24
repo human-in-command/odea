@@ -2,7 +2,7 @@
  * Odea v2 — the user's interface, network-palette.js:
  * scene color palette read from `--scene-*` CSS tokens in `odea.css` (with Halo dark
  * fallbacks in `SCENE_FOLD`), repository/agent/human/guest/thread color resolvers, shared
- * scene constants (`SLOT_COLORS`, `HALO_K`, `STATE_THREAD`, `LINK_OP`, `REDUCED`), and
+ * scene constants (`SLOT_COLORS`, `HALO_K`, `STATE_THREAD`, `REDUCED`), and
  * integer formatting (`fmtNum`).
  *
  * Leaf module: never imports `network.js`, `network-scene.js` or sibling `network-*.js`
@@ -131,15 +131,6 @@ export function colorsThread(state, closed = false) {
   if (state === 'pause') return { aretes: f.pause, coeur: f.pause };
   return { aretes: f.eteint, coeur: f.eteint };
 }
-
-/**
- * Line opacity according to the thread state (tokens `--scene-trait-*`: fuller on pearl,
- * where a 55% line gets lost).
- */
-export const LINK_OP = {
-  get vif() { return paletteScene().trait.vif; },
-  get eteint() { return paletteScene().trait.eteint; },
-};
 
 /** @param {number} n */
 export function fmtNum(n) { return formatInteger(n); }
