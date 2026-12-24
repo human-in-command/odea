@@ -28,3 +28,25 @@ export function circuitHeight(tokens, hibernated) {
 export function tallestHeight(heights) {
   return heights.reduce((most, h) => Math.max(most, h), BLOCK_HEIGHT);
 }
+
+/** @typedef {{x: number, y: number, z: number}} Point */
+
+/**
+ * @param {Point} from
+ * @param {Point} aim of length 1
+ * @param {{x: number, z: number, r: number, h: number}} tower
+ * @returns {number|null}
+ */
+export function rayToTower(from, aim, { x, z, r, h }) {
+  const ox = from.x - x, oz = from.z - z;
+  const a = aim.x * aim.x + aim.z * aim.z, b = 2 * (ox * aim.x + oz * aim.z), c = ox * ox + oz * oz - r * r;
+  const met = [];
+  const inside = b * b - 4 * a * c;
+  if (a > 0 && inside >= 0) {
+    const t = (-b - Math.sqrt(inside)) / (2 * a), y = from.y + aim.y * t;
+    if (t > 0 && y >= 0 && y <= h) met.push(t);
+  }
+  const roof = aim.y ? (h - from.y) / aim.y : -1;
+  if (roof > 0 && Math.hypot(ox + aim.x * roof, oz + aim.z * roof) <= r) met.push(roof);
+  return met.length ? Math.min(...met) : null;
+}
