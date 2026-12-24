@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   activeThreads, archPoints, curvesOf, discussionModel, dosageGoal, dosageRaw, dosageStep, islandsOf, liveLink, nodesOf,
-  participantsAt, piecesOf, stillOn, talkingAt, websOf, legPoints,
+  participantsAt, piecesOf, stillOn, talkingAt, websOf, legPoints, messagesStamp,
 } from '../../../web/js/network/network-forest-messages-pure.js';
 
 const MIN = 60000;
@@ -202,4 +202,13 @@ test('the human links only the sessions that heard the human, live, through the 
   const reader = { messages: [{ thread: 2, at: T0 + MIN, code: null, human: true, readers: ['b1'] }], chains: lives, placeOf };
   assert.equal(discussionModel({ ...reader, nowMs: T0 + 2 * MIN }).humans[0].root, 'b1');
   assert.deepEqual(discussionModel({ ...reader, nowMs: T0 + 200 * MIN }).humans, []);
+});
+
+test('the stamp of the messages changes when a message is completed without changing their number', () => {
+  const arrived = [{ thread: 1, at: T0, code: 'a1', human: false, readers: [] }];
+  const completed = [{ thread: 1, at: T0, code: 'a1', human: false, readers: ['b1'] }];
+  const human = [{ thread: 1, at: T0, code: 'a1', human: true, readers: ['b1'] }];
+  assert.notEqual(messagesStamp(arrived), messagesStamp(completed));
+  assert.notEqual(messagesStamp(completed), messagesStamp(human));
+  assert.equal(messagesStamp(completed), messagesStamp([{ ...completed[0] }]));
 });

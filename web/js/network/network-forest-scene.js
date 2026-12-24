@@ -18,7 +18,7 @@ import { placesOfText, placesStep, placesToText, placingOf } from './network-for
 import { disposeColumns, makeColumns, setColumns, setInstant, setStates } from './network-forest-columns.js';
 import { lightProjectColor } from './network-view-colors-pure.js';
 import { activity } from './network-forest-activity.js';
-import { discussionModel, islandsOf } from './network-forest-messages-pure.js';
+import { discussionModel, islandsOf, messagesStamp } from './network-forest-messages-pure.js';
 import { disposeMessages, frameMessages, makeMessages, setChoice, setMessages } from './network-forest-messages.js';
 import { disposeHeads, frameHeads, makeHeads } from './network-forest-heads.js';
 import { PLACE_EVERY_MS } from './network-forest-names-pure.js';
@@ -477,7 +477,7 @@ function buildModel(v, nowMs) {
  */
 function buildMessagesOf(v, input) {
   const m = v.model;
-  const signature = `${input.minute}|${m.light ? 1 : 0}|${v.signature}|${m.messages.size}`;
+  const signature = `${input.minute}|${m.light ? 1 : 0}|${v.signature}|${messagesStamp(m.messages.values())}`;
   if (signature === v.messagesSignature) return;
   v.messagesSignature = signature;
   if (!v.msg || v.msg.light !== !!m.light) {

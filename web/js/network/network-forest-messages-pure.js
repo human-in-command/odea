@@ -120,6 +120,16 @@ export function nodesOf(curves, placeOf) {
 }
 
 /**
+ * @param {Iterable<Message>} messages
+ * @returns {string} what the discussions draw from each message: its minute, author, readers and human mark
+ */
+export function messagesStamp(messages) {
+  let out = '';
+  for (const m of messages) out += `${m.thread}:${m.at}:${m.code ?? ''}:${m.human ? 1 : 0}:${(m.readers || []).join(',')};`;
+  return out;
+}
+
+/**
  * @param {number} count the discussions that spoke in the eight hours before the instant
  * @returns {number} the strength the past is aimed at, from 1 (up to DOSE_LOW) to 0 (from DOSE_HIGH)
  */
