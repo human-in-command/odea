@@ -242,6 +242,8 @@
 .pt-fr-open { align-self: flex-start; }
 
 .pt-fr-urgents { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.pt-frise .pt-oc-text > .pt-fr-urgents { margin: 0; padding-top: 26px; }
+.pt-frise .pt-oc-text > .pt-fr-urgents + .pt-cwho { min-height: 48px; }
 .pt-fr-urgent { padding: 6px 14px; border: 1px solid var(--warn); border-radius: 99px;
   background: transparent; color: var(--text-strong); font: 600 13px var(--sans); cursor: pointer; }
 .pt-fr-failed { position: absolute; left: var(--list-left); top: 112px; width: var(--list-w); box-sizing: border-box; z-index: 4; display: flex; flex-wrap: wrap; align-items: center;

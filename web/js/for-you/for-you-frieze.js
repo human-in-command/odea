@@ -372,8 +372,6 @@ function showSelected() {
     zone.before(card);
   }
   if (read) offerNext(main);
-  showUrgent();
-  outsideFilter(main, row);
   drawOpen();
 }
 
@@ -403,28 +401,28 @@ function drawOpen() {
   const card = openCard();
   const row = view.rows[selectedIndex()];
   view.shape.hidden = !card || !row;
+  if (card && row && card.classList.contains('pt-card')) dressCard(card, row);
+  showUrgent(card);
+  outsideFilter(card, row);
   if (!card || !row) return;
-  if (card.classList.contains('pt-card')) dressCard(card, row);
   const g = geometry();
   drawShape(view.shape, g, fitCard(card, g), row.color || null);
 }
 
-/** @param {HTMLElement} main @param {Row | undefined} row */
-function outsideFilter(main, row) {
-  for (const old of main.querySelectorAll('.pt-fr-outside')) old.remove();
-  const host = openCard();
-  if (host && row && view.project && row.kind !== 'system' && row.project !== view.project) {
-    host.prepend(h('p', { class: 'pt-fr-outside', role: 'status', text: tp('frise.outside_filter') }));
-  }
+/** @param {HTMLElement | null} host @param {Row | undefined} row */
+function outsideFilter(host, row) {
+  for (const old of document.querySelectorAll('#view-pourtoi .pt-fr-outside')) old.remove();
+  if (!host || !row || !view.project || row.kind === 'system' || row.project === view.project) return;
+  const line = h('p', { class: 'pt-fr-outside', role: 'status', text: tp('frise.outside_filter') });
+  const who = host.querySelector('.pt-oc-text > .pt-cwho');
+  if (who) who.after(line);
+  else host.prepend(line);
 }
 
 /** The top line of the card says what stops an agent, when something else is being read. */
-function showUrgent() {
-  const main = $('#view-pourtoi .pt-main');
-  if (!main) return;
-  for (const old of main.querySelectorAll('.pt-fr-urgents')) old.remove();
+function showUrgent(/** @type {HTMLElement | null} */ host) {
+  for (const old of document.querySelectorAll('#view-pourtoi .pt-fr-urgents')) old.remove();
   const chosen = view.rows[selectedIndex()];
-  const host = openCard();
   if (!host) return;
   const lines = view.rows.filter((r) => r.urgent && r !== chosen).map((row) => {
     const n = Number(row.author);
@@ -432,7 +430,7 @@ function showUrgent() {
     return h('button', { class: 'pt-fr-urgent', type: 'button', onclick: () => openRow(row.key),
       text: tp(`frise.waits_${kind}_${n === 1 ? 'one' : 'many'}`, { n }) });
   });
-  if (lines.length) host.prepend(h('div', { class: 'pt-fr-urgents' }, lines));
+  if (lines.length) (host.querySelector('.pt-oc-text') || host).prepend(h('div', { class: 'pt-fr-urgents' }, lines));
 }
 
 /**
