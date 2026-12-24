@@ -18,6 +18,8 @@ import { current } from '../shell/state.js';
 import { drawCityThreads } from './network-city-threads.js';
 import { dressHead, readZoom, wearsHead } from './network-city-heads.js';
 import { HEAD_PX, headScale } from './network-labels-pure.js';
+import { resolveCircuitNames } from './network-circuit-names.js';
+import { stepCircuitCamera } from './network-circuit-camera.js';
 import { drawColumnLots } from './network-city-batches.js';
 import { drawElectrons } from './network-electrons.js';
 import { extrasScale } from './network-viz.js';
@@ -257,6 +259,7 @@ export function startSceneLoop() {
     /** @type {PendingTag[]} */
     const pending = [];
     applySieve(t);
+    stepCircuitCamera(dt);
     readZoom();
 
     stepAgents(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH);
@@ -271,7 +274,8 @@ export function startSceneLoop() {
     // once all visible labels are projected, reframe them within the visible frame and erase
     // overlapping ones (the closest to camera wins; the hovered label stays visible).
     updateEnvelopes(cam, camDir, hPx, wL);
-    if (rendered().g5) resolveTagsG5(pending, wL, hPx * 2, hover, followIslands(cam, hPx, wL));
+    if (rendered().circuit) resolveCircuitNames(pending, wL, hPx * 2, hover, followIslands(cam, hPx, wL).obstacles);
+    else if (rendered().g5) resolveTagsG5(pending, wL, hPx * 2, hover, followIslands(cam, hPx, wL));
     else resolveTags(pending, wL, hPx * 2, hover);
 
     drawElectrons();

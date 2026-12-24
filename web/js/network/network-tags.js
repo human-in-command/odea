@@ -88,7 +88,7 @@ function namedInView(key, el, radius) {
   if (!n) return true;
   // in a replay, a lead at rest is named discreetly: the bold names are those at work then
   const rank = n.__rank || 0;   // 0 and none read the same
-  const lead = rank > 0 && replayCut() === null, afar = !viewZoomedIn() && !rendered().forest;
+  const lead = rank > 0 && replayCut() === null, afar = !!rendered().circuit || (!viewZoomedIn() && !rendered().forest);
   const golden = !rendered().forest && !!(g.cityRings?.has(key) || g.cityGoldIds?.has(key)), look = `${lead}|${afar}|${golden}`;
   if (el.__look !== look) {   // hundreds of labels at each image: touched only when they change
     el.__look = look;
@@ -96,6 +96,7 @@ function namedInView(key, el, radius) {
     el.classList.toggle('afar', afar);
     el.classList.toggle('golden', golden);
   }
+  if (rendered().circuit) return true;
   // the framing alone is never close: a small day would name everything at the opening
   return cityNamed({ radius: viewZoomedIn() ? radius : 0, thread: !!n.fil, working: !!n.sess && sessionWorks(n.sess), leads: rendered().forest ? rank > 0 : !!n.__head && rank > 0, busy: rank > 0 || !!n.__busy,
     talking: !!g.cityTalking?.has(key),
