@@ -793,3 +793,77 @@ test('sendRemark in decks-remark-send and decks-screen-remarks preserves prior r
     restore();
   }
 });
+
+test('a panel with attached content has one comment button, and what is written on the content stays reachable', async () => {
+  const restore = installFakeDom(async () => ({ status: 200, body: {} }));
+  try {
+    const { createDeckCard } = await import('../../../web/js/decks/decks-screen-card.js');
+    setAppLanguage('en');
+    const brs = drafts(memoryStorage());
+    const opened = [];
+    const state = {
+      doc: { id: 7, nature: 'decide' }, blocks: [], mode: 'bureau', notes: new Map(), sending: new Set(),
+      openInputs: new Set(), current: 1, sectionHeader: null, target: null,
+    };
+    const card = createDeckCard({
+      sectionBody: () => null,
+      renderedText: () => globalThis.document.createElement('div'),
+      tid: 9,
+      state,
+      videoWorkshop: () => ({}),
+      renders: { take: (_k, fn) => fn() },
+      isNatureReading: () => false,
+      pill: () => globalThis.document.createElement('span'),
+      previousVerdictAndDiff: () => null,
+      versionsButton: () => null,
+      blockActions: () => null,
+      openPassageDiscussion: () => {},
+      choose: () => {},
+      brs,
+      passageQuote: () => null,
+      openBlockModal: () => {},
+      draw: () => {},
+      canWrite: () => true,
+      pendingPassage: () => null,
+      sendRemark: async () => ({}),
+      showRefusal: () => {},
+      readOnlyReasonFor: () => '',
+      grid: () => false,
+      center: globalThis.document.createElement('main'),
+      openSheet: () => opened.push(state.target),
+      focusInput: () => {},
+      decide: () => {},
+    }).card;
+    const remark = { id: 5, body: 'On the image', author: { handle: 'h@o', agent_type: 'human' } };
+    const content = { id: 2, panel: 1, type: 'text', content: 'Attached', version: 1, remarks: [remark] };
+    const panel = (extra = {}) => ({ id: 1, type: 'text', content: 'Title', version: 1, remarks: [], contents: [{ ...content, ...extra }] });
+    const count = (el, sel) => el.querySelectorAll(sel).length;
+
+    let el = card(panel());
+    assert.equal(count(el, '.trv-rq'), 1);
+    assert.equal(count(el.querySelector('.trv-meta'), '.trv-rq'), 1, 'on the signature line');
+    assert.equal(count(el, '.trv-dec'), 0, 'no row for the button alone');
+    assert.equal(count(el.querySelector('.trv-part'), '.trv-rs-r'), 1, 'the remark on the content shows');
+    assert.equal(count(el, 'textarea'), 0);
+
+    brs.keep(2, 'a draft on the image');
+    el = card(panel());
+    assert.equal(el.querySelector('.trv-part').querySelector('textarea').value, 'a draft on the image');
+
+    const choices = [{ key: 'kept', label: 'Kept' }, { key: 'discarded', label: 'Discarded' }];
+    el = card(panel({ choices }));
+    assert.equal(count(el.querySelector('.trv-part').querySelector('.trv-dec'), 'button'), 2, 'its choices, no comment button');
+    assert.equal(count(el, '.trv-rq'), 1);
+
+    // phone: the bottom bar holds the comment button, the draft line opens the sheet
+    state.mode = 'mobile';
+    el = card(panel());
+    assert.equal(count(el, '.trv-rq'), 0);
+    const lines = el.querySelector('.trv-part').querySelectorAll('.trv-rs-r');
+    assert.equal(lines.length, 2, 'remark and draft');
+    lines[1].click();
+    assert.deepEqual(opened, [2]);
+  } finally {
+    restore();
+  }
+});

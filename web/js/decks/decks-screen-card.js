@@ -12,7 +12,7 @@ import { rendered } from '../attachments/attachments-pure.js';
 import { blockChoices, asksDecision, statusClass, attachmentKey, remarkAuthor, headerBody, sendClears, followDraft, isSection, documentImages, remarksLabel, choiceShortcut, imageRank, blockSign, cardTitle, fileOf, classifyDeckAttachment } from './decks-pure.js';
 import { recommendedKey } from './decks-answer-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
-import { quoteTooLong, tooLongLabel, blockCommentButtonState, verdictButtonTitle } from './decks-pure.js';
+import { quoteTooLong, tooLongLabel, blockCommentButtonState, verdictButtonTitle, isContent } from './decks-pure.js';
 import { STATUS_ICON, IDENTITY_HUMAN, ic } from './decks-screen-shared.js';
 import { pendingRemarkIds } from './decks-round-pure.js';
 /** @typedef {import('../attachments/attachments-types-pure.js').Attachment} Attachment */
@@ -28,7 +28,7 @@ import { pendingRemarkIds } from './decks-round-pure.js';
 /**
  * What `createDeckCard` receives, and what its functions share.
  * @typedef {Pick<DeckDeps, 'sectionBody' | 'renderedText' | 'tid' | 'state' | 'videoWorkshop' | 'renders' | 'isNatureReading' | 'pill' | 'previousVerdictAndDiff' | 'versionsButton' | 'blockActions' | 'openPassageDiscussion' | 'choose' | 'brs' | 'passageQuote' | 'openBlockModal' | 'draw' | 'canWrite' | 'pendingPassage' | 'sendRemark' | 'showRefusal' | 'readOnlyReasonFor' | 'grid' | 'center' | 'openSheet' | 'focusInput' | 'decide'>} DeckCardArgs
- * @typedef {DeckCardArgs & Pick<DeckDeps, 'blockBody' | 'card' | 'note' | 'decision'> & { blockTag: (...args: Parameters<((a0: DeckBlock) => void)>) => ReturnType<typeof blockTagOf>,
+ * @typedef {DeckCardArgs & Pick<DeckDeps, 'blockBody' | 'card' | 'note' | 'decision'> & { remarkButton: (b: DeckBlock) => HTMLElement, blockTag: (...args: Parameters<((a0: DeckBlock) => void)>) => ReturnType<typeof blockTagOf>,
  *   part: (...args: Parameters<((a0: DeckBlock) => void)>) => ReturnType<typeof partOf>,
  *   underRemarks: (...args: Parameters<((a0: DeckBlock) => void)>) => ReturnType<typeof underRemarksOf>,
  *   inputUnderCard: (...args: Parameters<((a0: DeckBlock) => void)>) => ReturnType<typeof inputUnderCardOf> }} DeckCardCtx
@@ -171,9 +171,14 @@ function blockTagOf(ctx, b) {
  * @param {boolean} [asTile]
  */
 function cardOf(ctx, b, asTile = false) {
-  const { state, isNatureReading, previousVerdictAndDiff, versionsButton, blockActions, openPassageDiscussion, choose, blockBody, part, underRemarks, note, inputUnderCard, decision } = ctx;
+  const { state, isNatureReading, previousVerdictAndDiff, versionsButton, blockActions, openPassageDiscussion, choose, blockBody, part, underRemarks, note, inputUnderCard, decision, remarkButton } = ctx;
   const tileMode = asTile && b.type === 'attachment' && !b.contents && !isNatureReading() && state.mode === 'bureau';
   const decided = b.status && b.status !== 'to_review';
+  // without choices, the comment button sits on the signature line rather than alone on a
+  // row below it; on phones the bar at the bottom of the screen holds it
+  const undecided = !blockChoices(b).length;
+  const footer = [blockActions(b), undecided && state.mode !== 'mobile' ? remarkButton(b) : null].filter(Boolean);
+  const actions = footer.length > 1 ? h('span', { class: 'trv-header-g' }, footer) : footer[0] || null;
   const art = h('article', {
     class: `trv-card st-${statusClass(b.status || '')}${tileMode ? ' is-tile' : ''}${decided ? ' is-decided' : ''}${b.id === state.current && state.sectionHeader === null ? ' foc' : ''}${b.archived ? ' archive' : ''}`,
     dataset: { bloc: b.id, f: `c${b.id}` },
@@ -191,13 +196,13 @@ function cardOf(ctx, b, asTile = false) {
       blockBody(b),
       capRow,
       note(b),
-      decision(b),
+      undecided ? null : decision(b),
       underRemarks(b),
       inputUnderCard(b),
       h('div', { class: 'trv-meta trv-tile-meta' },
         h('span', {}, `${authorName(b.author)} · ${when(b.modified_at || b.created_at)} · `, versionsButton(b),
           b.archived ? ` · ${tp('core.palier_archive')}` : ''),
-        blockActions(b)),
+        actions),
     ].filter(Boolean));
   } else {
     art.append(...[
@@ -207,8 +212,8 @@ function cardOf(ctx, b, asTile = false) {
       underRemarks(b),
       ...(b.contents || []).map(part),
       h('div', { class: 'trv-meta' }, h('span', {}, `${authorName(b.author)} · ${when(b.modified_at || b.created_at)} · `, versionsButton(b),
-        b.archived ? ` · ${tp('core.palier_archive')}` : ''), blockActions(b)),
-      note(b), decision(b), inputUnderCard(b),
+        b.archived ? ` · ${tp('core.palier_archive')}` : ''), actions),
+      note(b), undecided ? null : decision(b), inputUnderCard(b),
     ].filter(Boolean));
   }
   art.addEventListener('click', (/** @type {MouseEvent} */ ev) => {
@@ -231,18 +236,20 @@ function cardOf(ctx, b, asTile = false) {
 }
 
 /**
- * A further content of a panel, inside the card of the block that opens it: its own
- * remarks, no decision.
+ * A further content of a panel, inside the card of the block that opens it, which holds
+ * the one comment button of the panel. What was written on the content itself stays under
+ * it, and its choices, if it carries any, stay with it.
  * @param {DeckCardCtx} ctx
  * @param {DeckBlock} b
  */
 function partOf(ctx, b) {
-  const { previousVerdictAndDiff, blockActions, blockBody, underRemarks, inputUnderCard, decision } = ctx;
+  const { previousVerdictAndDiff, blockActions, blockBody, underRemarks, inputUnderCard } = ctx;
+  const foot = [b.type === 'attachment' && b.caption ? h('div', { class: 'trv-leg' }, renderInline(b.caption)) : null,
+    blockActions(b), decisionOf(ctx, b, false)].filter(Boolean);
   return h('div', { class: `trv-part${b.archived ? ' archive' : ''}`, dataset: { bloc: b.id } }, ...[
     previousVerdictAndDiff(b),
     blockBody(b),
-    h('div', { class: 'trv-part-f' }, b.type === 'attachment' && b.caption ? h('div', { class: 'trv-leg' }, renderInline(b.caption)) : null,
-      blockActions(b), decision(b)),
+    foot.length ? h('div', { class: 'trv-part-f' }, foot) : null,
     underRemarks(b),
     inputUnderCard(b),
   ].filter(Boolean));
@@ -256,11 +263,14 @@ function partOf(ctx, b) {
  * @param {DeckBlock} b
  */
 function underRemarksOf(ctx, b) {
-  const { state, brs, passageQuote, openBlockModal, draw } = ctx;
-  if (state.mode !== 'bureau') return null;
+  const { state, brs, passageQuote, openBlockModal, draw, openSheet } = ctx;
+  const phone = state.mode === 'mobile';
+  // on phones, only a further content of a panel needs this: it has no button to reach
+  // what was written on it
+  if (state.mode !== 'bureau' && !(phone && isContent(b))) return null;
   const rs = b.remarks || [];
   const pendingIds = pendingRemarkIds(state.doc);
-  const hasDraft = brs.has(b.id) && !state.openInputs.has(b.id);
+  const hasDraft = brs.has(b.id) && (phone || !state.openInputs.has(b.id));
   if (!rs.length && !hasDraft) return null;
   const shown = rs.slice(-2);
   const hiddenCount = Math.max(0, rs.length - shown.length);
@@ -292,7 +302,17 @@ function underRemarksOf(ctx, b) {
     const d = h('button', { class: 'trv-rs-r humain draft-unsent', type: 'button', role: 'listitem' },
       h('span', { class: 'trv-rs-h' }, h('b', { text: 'Brouillon' }), h('span', { class: 'trv-draft-tag', text: 'partira avec vos retours' })),
       h('span', { class: 'trv-rs-c', text: brs.read(b.id).replace(/\s+/g, ' ').trim() }));
-    d.addEventListener('click', (/** @type {MouseEvent} */ ev) => { ev.stopPropagation(); state.openInputs.add(b.id); draw(true); });
+    d.addEventListener('click', (/** @type {MouseEvent} */ ev) => {
+      ev.stopPropagation();
+      if (phone) {
+        state.target = b.id;
+        state.composerSig = '';
+        openSheet(true);
+        return;
+      }
+      state.openInputs.add(b.id);
+      draw(true);
+    });
     items.push(d);
   }
   if (hiddenCount > 0) {
@@ -375,8 +395,8 @@ function inputUnderCardOf(ctx, b) {
  * @param {DeckCardCtx} ctx
  * @param {DeckBlock} b
  */
-function decisionOf(ctx, b) {
-  const { state, choose, brs, openBlockModal, draw, pendingPassage, readOnlyReasonFor, grid, center, openSheet, focusInput, decide } = ctx;
+function remarkButtonOf(ctx, b) {
+  const { state, choose, brs, openBlockModal, draw, pendingPassage, readOnlyReasonFor, grid, center, openSheet, focusInput } = ctx;
   const n = (b.remarks || []).length;
   const roReason = readOnlyReasonFor(b);
   const rqState = blockCommentButtonState({ readOnlyReason: roReason || undefined, remarkCount: n });
@@ -403,8 +423,22 @@ function decisionOf(ctx, b) {
     choose(b.id, false);
     if (state.mode === 'mobile') openSheet(true); else focusInput();
   });
-  // a panel without choices asks no decision: it can still be commented on
+  return rq;
+}
+
+/**
+ * @param {DeckCardCtx} ctx
+ * @param {DeckBlock} b
+ * @param {boolean} [comment] the comment button closes the row; a further content of a
+ *   panel has none
+ */
+function decisionOf(ctx, b, comment = true) {
+  const { state, choose, readOnlyReasonFor, decide, remarkButton } = ctx;
+  const roReason = readOnlyReasonFor(b);
   const ch = blockChoices(b);
+  if (!ch.length && !comment) return null;
+  const rq = comment ? remarkButton(b) : null;
+  // a panel without choices asks no decision: it can still be commented on
   if (!ch.length) return h('div', { class: 'trv-dec lire' }, rq);
   if (b.archived) return h('div', { class: 'trv-dec' }, h('span', { class: 'faint trv-dec-note', text: tp('te.archived_no_decide') }), rq);
   // the buttons are the choices of the panel; an agent's choice, neutral, carries its
@@ -448,9 +482,11 @@ export function createDeckCard({
   const note = (b) => noteOf(ctx, b);
   /** @type {DeckCardCtx['inputUnderCard']} */
   const inputUnderCard = (b) => inputUnderCardOf(ctx, b);
+  /** @type {DeckCardCtx['remarkButton']} */
+  const remarkButton = (b) => remarkButtonOf(ctx, b);
   /** @type {DeckDeps['decision']} */
-  const decision = (b) => decisionOf(ctx, b);
-  Object.assign(ctx, { blockBody, blockTag, card, part, underRemarks, note, inputUnderCard, decision });
+  const decision = (b) => /** @type {HTMLElement} */ (decisionOf(ctx, b));
+  Object.assign(ctx, { blockBody, blockTag, card, part, underRemarks, note, inputUnderCard, remarkButton, decision });
 
 
 
