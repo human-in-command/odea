@@ -16,8 +16,7 @@ import { filterKinds, networkFilter } from './network-filter.js';
 import { sceneGraph } from './network-facts.js';
 import { hideTip } from './network-tips.js';
 import { highlight } from './network-pointer.js';
-import { linkMaterial } from './network-links.js';
-import { linkShown, passes, sieve, veil } from './network-sieve.js';
+import { passes, sieve } from './network-sieve.js';
 import { rendered } from './network-renders.js';
 import { repoG5 } from './network-g5-facts.js';
 import { stemEnd } from './network-forest.js';
@@ -101,14 +100,6 @@ export function applySieve(t) {
     const next = fadeStep(from, target, dt, fade);
     if (next === 1) sieve.shown.delete(n.id); else sieve.shown.set(n.id, next);
     if (n.sess) sieve.repos.set(repoG5(n), Math.max(sieve.repos.get(repoG5(n)) || 0, next));
-  }
-  for (const l of sceneGraph().links.values()) {
-    const s = linkShown(l);
-    const o = l.__lineObj;
-    const step = s >= 1 ? undefined : Math.round(s * 8) / 8;
-    if (step !== l.__shown) { l.__shown = step; if (o) o.material = linkMaterial(l); }
-    // the library may have redone the line since
-    if (o && !!o.userData.veiled !== s <= 0) { o.userData.veiled = s <= 0; veil(o, s <= 0); }
   }
   for (const o of sceneGraph().iles || []) {
     if (o.il) {
