@@ -27,7 +27,7 @@ import { choiceHolder, screenBlock } from './decks-screen-work.js';
  * @typedef {{
  *   state: DeckState, backLine: HTMLElement, draw: (force?: boolean) => void, right: HTMLElement,
  *   sheet: HTMLElement, mSom: HTMLElement, help: HTMLElement,
- *   SHORTCUTS: Record<'trancher' | 'lire', (choices: DeckChoice[], grid: boolean) => string[][]>,
+ *   SHORTCUTS: Record<'trancher' | 'lire', (choices: DeckChoice[]) => string[][]>,
  *   tid: number, docId: number, onDocument: ((doc: object) => void) | null, visitLine: HTMLElement,
  *   hostName: HTMLElement, lineState: HTMLElement, drawRoundTabs: () => void,
  *   drawActions: () => void, drawAnswer: () => void,
@@ -109,18 +109,16 @@ function createNames({ state, right, sheet, mSom, help, SHORTCUTS }) {
   }
   // the choices set by the agent, the default ones otherwise
   const choice = () => documentChoices(state.doc);
-  // the grid stays accessible, and every document can switch Page / Board
-  const grid = () => false;
   let modeHelp = '';
   function updateHelp() {
     // those of the panel being read: without choices, nothing to decide from the keyboard
     const b = block(state.current);
     const ch = b ? blockChoices(choiceHolder(b)) : choice();
     const mode = !ch.length ? 'lire' : 'trancher';
-    const sig = `${mode}|${grid() ? 1 : 0}|${ch.map((c) => c.key).join(',')}`;
+    const sig = `${mode}|${ch.map((c) => c.key).join(',')}`;
     if (sig === modeHelp) return;
     modeHelp = sig;
-    clear(help).append(...SHORTCUTS[mode](ch, grid()).map((/** @type {string[]} */ [k, t]) => h('span', { class: k === tp('te.key_space') ? 'tard' : null },
+    clear(help).append(...SHORTCUTS[mode](ch).map((/** @type {string[]} */ [k, t]) => h('span', { class: k === tp('te.key_space') ? 'tard' : null },
       ...k.split(' ').map((x) => h('kbd', { text: x })), t)));
   }
   /**
@@ -128,7 +126,7 @@ function createNames({ state, right, sheet, mSom, help, SHORTCUTS }) {
    */
   const setCurrent = (/** @type {number} */ id) => { state.current = id; state.lastChosen = id; state.sectionHeader = null; };
 
-  return { block, panelOf, isNatureReading, modeDoc, laidOut, boardCols, words, setNames, choice, grid, updateHelp, setCurrent };
+  return { block, panelOf, isNatureReading, modeDoc, laidOut, boardCols, words, setNames, choice, updateHelp, setCurrent };
 }
 
 /**
@@ -340,6 +338,6 @@ export function createDeckRead({
     return readOnlyReasonFor(b);
   }
 
-  const { block, panelOf, isNatureReading, modeDoc, laidOut, boardCols, words, grid, updateHelp, setCurrent } = names;
-  return { visible, ids, aShow, drawBack, block, panelOf, isNatureReading, modeDoc, laidOut, boardCols, words, choice, grid, updateHelp, setCurrent, signalDoc, read, readingNote, setBanner };
+  const { block, panelOf, isNatureReading, modeDoc, laidOut, boardCols, words, updateHelp, setCurrent } = names;
+  return { visible, ids, aShow, drawBack, block, panelOf, isNatureReading, modeDoc, laidOut, boardCols, words, choice, updateHelp, setCurrent, signalDoc, read, readingNote, setBanner };
 }

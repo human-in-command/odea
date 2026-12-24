@@ -21,7 +21,7 @@ const HELPERS = new Set([...exportsOf(moduleSource('decks-screen-shared.js'))]);
 
 test('helpers of decks-screen-shared.js are imported wherever they are called', () => {
   assert.ok(HELPERS.has('localStorage'), 'the scan knows the localStorage helper');
-  const modules = [...DECK_SCREEN_MODULES, 'decks-screen-dialogs.js', 'decks-screen-grid.js', 'decks-screen-mobile.js',
+  const modules = [...DECK_SCREEN_MODULES, 'decks-screen-dialogs.js', 'decks-screen-mobile.js',
     'decks-screen-upload.js', 'decks-screen-card-passages.js'];
   for (const m of new Set(modules)) {
     const src = strip(moduleSource(m));

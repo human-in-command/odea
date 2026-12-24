@@ -509,7 +509,7 @@ test('draw() and decide() flush live inline/modal drafts via syncLiveDrafts and 
       renderedText: (_id, txt, cssClass) => globalThis.document.createElement('div', { className: cssClass }),
       tid: 9,
       state,
-      videoWorkshop: () => ({}),
+      mediaViewer: () => ({}),
       renders: { take: (_k, fn) => fn() },
       isNatureReading: () => false,
       pill: () => globalThis.document.createElement('span'),
@@ -810,7 +810,7 @@ test('a panel with attached content has one comment button, and what is written 
       renderedText: () => globalThis.document.createElement('div'),
       tid: 9,
       state,
-      videoWorkshop: () => ({}),
+      mediaViewer: () => ({}),
       // the image frame loads its file after the test: an empty frame stands for it
       renders: { take: () => globalThis.document.createElement('div') },
       isNatureReading: () => false,

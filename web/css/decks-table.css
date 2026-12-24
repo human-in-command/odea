@@ -11,6 +11,7 @@
 .trv-trow-t { display: block; width: 100%; min-width: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; padding: 0; }
 .trv-trow-title, .trv-trow-line { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .trv-trow-line { color: var(--faint); font-size: .85em; }
+.trv-trow-more { display: block; color: var(--accent); font-size: .8em; }
 .trv-trow-end { width: 1%; white-space: nowrap; }
 .trv-cell { width: 100%; min-height: 32px; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--text); cursor: pointer; }
 .trv-cell:hover:not(:disabled) { border-color: var(--line); }

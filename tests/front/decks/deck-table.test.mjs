@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { diagramRanks, followVerdicts, recommendedCounts, rowText, tableGroups, tableSegments } from '../../../web/js/decks/decks-table-pure.js';
+import { PREVIEW_MAX, textPreview } from '../../../web/js/decks/decks-pure.js';
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 
 const SORT = [{ key: 'now', label: 'Now' }, { key: 'later', label: 'Later' }];
@@ -79,9 +80,13 @@ test('following the recommendations fills the undecided rows only', () => {
 });
 
 test('a row says the title and the first line of its panel', () => {
-  assert.deepEqual(rowText(panel(1)), { title: 'Item 1', line: 'Why 1' });
-  assert.deepEqual(rowText({ id: 2, type: 'text', content: '**Bold** start\nsecond' }), { title: 'Bold start', line: 'second' });
-  assert.deepEqual(rowText({ id: 3, type: 'attachment', caption: 'Logo' }), { title: 'Logo', line: '' });
+  assert.deepEqual(rowText(panel(1)), { title: 'Item 1', line: 'Why 1', more: false });
+  assert.deepEqual(rowText({ id: 2, type: 'text', content: '**Bold** start\nsecond' }), { title: 'Bold start', line: 'second', more: false });
+  // a row that hides something offers to show it
+  assert.equal(rowText({ id: 3, type: 'text', content: 'Title\nfirst\nsecond' }).more, true);
+  assert.equal(rowText({ id: 4, type: 'text', content: `Title\n${'long '.repeat(30)}` }).more, true);
+  // one long paragraph is the title itself: it hides as much
+  assert.equal(rowText({ id: 5, type: 'text', content: 'long '.repeat(80) }).more, true);
 });
 
 test('an untitled diagram says its caption, else its rank in the deck, the same under a filter', () => {
@@ -96,4 +101,15 @@ test('an untitled diagram says its caption, else its rank in the deck, the same 
   const shown = deck.filter((b) => b.id !== 1 && b.id !== 3);
   assert.equal(rowText(shown[1], diagramRanks(deck).get(4)).title, 'Diagram 3');
   assert.equal(rowText(mermaid(9)).title, 'Diagram');
+});
+
+test('preview of a text block: its title, then the start of its text without Markdown', () => {
+  const a = textPreview({ id: 1, type: 'text', content: '## Contexte\n\nMesure **2026-10-09** sur `Demo`.\n\n| A | B |\n|---|---|\n| x | y |\n' });
+  assert.equal(a.title, 'Contexte');
+  assert.equal(a.excerpt, 'Mesure 2026-10-09 sur Demo. A B x y');
+  const long = textPreview({ id: 2, type: 'text', content: `Sans titre ${'mot '.repeat(200)}` });
+  assert.equal(long.title, null);
+  assert.ok(long.excerpt.length <= PREVIEW_MAX + 1);
+  assert.ok(long.excerpt.endsWith('…'));
+  assert.deepEqual(textPreview({ id: 3, type: 'text', content: '' }), { title: null, excerpt: '' });
 });

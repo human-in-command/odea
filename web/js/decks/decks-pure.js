@@ -29,7 +29,7 @@ export {
 
 export {
   ACK_MS, CAPTION_MAX, MOSAIC_MAX, addLabel, attachmentKey, attachmentKind,
-  classifyDeckAttachment, depositRefusal, documentMedia, fileDepositPath, fileOf, files,
+  classifyDeckAttachment, deckContents, depositRefusal, documentMedia, fileDepositPath, fileOf, files,
   mediaRank, isFilesLine, isHandoffStageLine, keptRenders, linesToReread, progression, readBlock,
   readOffset, readingGroups, readingLine, readingMarkers, readingMeta, readingTitle,
   refusalBeforeDeposit, textKey
@@ -65,10 +65,10 @@ export {
 } from './decks-readonly-pure.js';
 
 export {
-  BOARD_COLUMNS_KEY, PREVIEW_MAX, VIEW_KEY, accountLabel, blockDraftKey, currentBlock,
-  decideRestLabel, documentDraftKey, documentFeedbackPath, drafts, filterBanner,
-  focusAfterDecision, followDraft, gridColumns, gridNeighbor, hiddenDrafts, isTouch,
-  keepBoardColumns, keepView, keptBeforeFilter, keptView, laidOutRows,
+  BOARD_COLUMNS_KEY, PREVIEW_MAX, accountLabel, blockDraftKey, currentBlock,
+  documentDraftKey, documentFeedbackPath, drafts, filterBanner,
+  focusAfterDecision, followDraft, hiddenDrafts, isTouch,
+  keepBoardColumns, keptBeforeFilter, laidOutRows,
   leaveQuestion, maxDocumentVersion, rows, sendClears, stackBottom, summary,
   textPreview, visitOnOpen
 } from './decks-review-pure.js';

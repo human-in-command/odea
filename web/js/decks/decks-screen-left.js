@@ -33,7 +33,7 @@ import { diagramRanks } from './decks-table-pure.js';
 /**
  * @typedef {RowContext & {
  *   visible: () => DeckView, words: () => DeckWords, choose: (id: number, scroll: boolean) => void,
- *   grid: () => boolean, choice: () => DeckChoice[], pill: (status: string) => Node | null,
+ *   choice: () => DeckChoice[], pill: (status: string) => Node | null,
  * }} LeftContext
  */
 
@@ -125,18 +125,16 @@ function createContentsRows({ left, docId, state, showBlock, canFile, file, doSi
  * @param {LeftContext} ctx
  */
 export function createDeckLeft({
-  visible, hostName, left, docId, words, state, brs, choose, grid, choice, pill, showBlock, canFile, file,
+  visible, hostName, left, docId, words, state, brs, choose, choice, pill, showBlock, canFile, file,
   doSignal,
 }) {
   const ctx = {
-    visible, hostName, left, docId, words, state, brs, choose, grid, choice, pill, showBlock, canFile, file,
+    visible, hostName, left, docId, words, state, brs, choose, choice, pill, showBlock, canFile, file,
     doSignal,
   };
   const { draftMark, tocGroup, wireSwipe } = createContentsRows(ctx);
   function drawLeft() {
     hostName.classList.remove('read-alone');
-    // in grid, the summary goes at the head of thumbnails and the grid serves as contents
-    if (grid()) { clear(left); return; }
     left.hidden = false;
     const ch = choice();
     const b = summary(state.blocks, ch);
