@@ -134,7 +134,7 @@ func TestDecisionTallySummaryUnknownStatusesSorted(t *testing.T) {
 		text(4, "alpha"),
 		text(5, "mid"),
 	}
-	tally, lines := decisionTallySummary(blocks)
+	tally, lines, _ := decisionTallySummary(blocks)
 	wantTally := "1 oui, 1 non, 1 alpha, 1 mid, 1 zeta"
 	if tally != wantTally {
 		t.Errorf("tally = %q, want %q", tally, wantTally)

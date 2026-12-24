@@ -17,8 +17,7 @@ import { actorName, readableName } from './events-shared-pure.js';
 
 
 /**
- * What an answer holds, in the language of the interface; a line written before the counts
- * were sent says what the server wrote.
+ * What an answer holds; a line written before the counts were sent keeps the server's text.
  * @param {import('./events-shared-pure.js').EventPayload} d
  */
 function feedbackCounts(d) {
