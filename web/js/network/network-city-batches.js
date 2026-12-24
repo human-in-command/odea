@@ -175,7 +175,7 @@ function drawTowers(/** @type {any} */ g, /** @type {any} */ V, /** @type {any} 
       if (round) circuit.push({ ...tower(), glass: false, working: true, striped: false });
       else solid.push({ ...at, color: shaft.color, fill: 1, edge: 0.9, lift: 1 });
       glow.push({ x: at.x, y: 1.5, z: at.z, size: at.r * 2 + 37, flat: true, color: shaft.color, opacity: 0.6 });
-      glow.push({ x: at.x, y: Math.round(at.h / 3) * 3 + 2, z: at.z, size: at.r * 1.4 + 24, flat: false, color: shaft.color, opacity: light ? 0.3 : 0.42 });
+      if (!round) glow.push({ x: at.x, y: Math.round(at.h / 3) * 3 + 2, z: at.z, size: at.r * 1.4 + 24, flat: false, color: shaft.color, opacity: light ? 0.3 : 0.42 });
       continue;
     }
     // waiting on a warm cache: the tower of work, its lights still and nothing on the ground
