@@ -256,10 +256,21 @@ function putDown(V, animated) {
 }
 
 /**
+ * @param {ViewerState} V
+ */
+function bars(V) {
+  const top = /** @type {HTMLElement | null} */ (V.root.querySelector('.video-top'));
+  const bottom = /** @type {HTMLElement | null} */ (V.root.querySelector('.video-bottom'));
+  if (top) V.root.style.setProperty('--video-top-h', `${top.offsetHeight}px`);
+  if (bottom) V.root.style.setProperty('--video-bottom-h', `${bottom.offsetHeight}px`);
+}
+
+/**
  * Fits the image to the scene (its natural size, bounded by the margins) and reapplies the state.
  * @param {ViewerState} V
  */
 function measure(V) {
+  bars(V);
   V.view = { w: V.scene.clientWidth || 1, h: V.scene.clientHeight || 1 };
   V.size = sizeWithMargins(V.img.naturalWidth, V.img.naturalHeight, V.view.w, V.view.h, margins(mouse()));
   V.img.style.width = `${V.size.w}px`;
@@ -304,6 +315,7 @@ function show(V) {
   pendingWait.classList.remove('erreur');
   putDown(V, false);
   showMedia(V, p, () => measure(V));
+  bars(V);
 }
 
 /**

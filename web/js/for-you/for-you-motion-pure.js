@@ -1,14 +1,9 @@
 // @ts-check
-/*
- * The motion between two questions (#2359): one value, the position in the list, drives the
- * list, the card, the shape and the color. The figures are the validated ones: do not change
- * them without saying so.
- */
+// Motion between two questions (#2359): the figures are the validated ones.
 
 export const ROW_PX = 64;
 export const HEAD_PX = 44;
 export const SETTLE_MS = 180;
-/** The time between two computed frames, halved where the motion is fast. */
 const FRAME_MS = 24;
 
 const PERSPECTIVE_RADIUS = 1150;
@@ -35,7 +30,6 @@ export const tiltDeg = (n) => 1.6 + 1.1 * Math.sqrt(n);
 export const recoil = (n) => -14 - 13 * Math.sqrt(n);
 
 /**
- * A CSS cubic bezier as a function of time.
  * @param {number} x1
  * @param {number} y1
  * @param {number} x2
@@ -61,7 +55,6 @@ export function bezier(x1, y1, x2, y2) {
 export const ease = bezier(0.34, 0.02, 0.12, 1);
 
 /**
- * Where the middle of every row stands in the list, one under the other.
  * @param {{ kind: string }[]} rows
  */
 export function centres(rows) {
@@ -74,7 +67,6 @@ export function centres(rows) {
 }
 
 /**
- * The row, with its fraction, standing at position `s`.
  * @param {number[]} middles
  * @param {number} s
  */
@@ -86,10 +78,8 @@ export function indexAt(middles, s) {
 }
 
 /**
- * A row `d` pixels from the middle line, on the large cylinder behind the chosen question.
  * @param {number} d
  * @param {{ openRow: number, above: number, below: number, kind: string }} view `above` and
- *   `below` are the room between the middle line and the two ends of the list
  */
 export function rowPose(d, { openRow, above, below, kind }) {
   const push = (openRow - ROW_PX) / 2 + PUSH_MARGIN;
@@ -105,7 +95,6 @@ export function rowPose(d, { openRow, above, below, kind }) {
 }
 
 /**
- * The card of the question `u` rows away from the position: 0 is in place.
  * @param {number} u
  */
 export function cardPose(u) {
@@ -115,9 +104,7 @@ export function cardPose(u) {
 }
 
 /**
- * The title of a question only passed by on a long jump.
  * @param {{ i: number, p: number, from: number, to: number, height: number }} at indices,
- *   and the height of the card
  */
 export function passPose({ i, p, from, to, height }) {
   const u = i - p;
@@ -129,8 +116,6 @@ export function passPose({ i, p, from, to, height }) {
 }
 
 /**
- * The frames of a motion from position `from` to the row `to`: where the position is, how much
- * of the way is done, and the tilt and recoil of the card.
  * @param {number[]} middles
  * @param {number} from position
  * @param {number} to index
@@ -160,7 +145,6 @@ export function plan(middles, from, to) {
 }
 
 /**
- * Where a motion started at `from` stands `t` milliseconds later.
  * @param {number} from
  * @param {number} to
  * @param {number} t
@@ -171,7 +155,6 @@ export function positionAfter(from, to, t, moving) {
 }
 
 /**
- * How long a new start has to wait: quick notches add up, one start every 150 ms at most.
  * @param {number} now
  * @param {number} last start
  */
@@ -179,7 +162,6 @@ export const waitBeforeStart = (now, last) => Math.max(0, NOTCH_GAP_MS - (now - 
 
 /**
  * @typedef {{ time: number, dir: number, gathered: number, peak: number, low: number,
- *   coasting: boolean, stepped: number, count: number }} WheelState
  * @typedef {{ deltaY: number, deltaMode: number, wheelDeltaY?: number, time: number }} WheelInput
  */
 
@@ -187,9 +169,6 @@ export const waitBeforeStart = (now, last) => Math.max(0, NOTCH_GAP_MS - (now - 
 export const wheelStart = () => ({ time: -1e9, dir: 0, gathered: 0, peak: 0, low: 0, coasting: false, stepped: -1e9, count: 0 });
 
 /**
- * One wheel event over the list: how many questions it moves by. A notch of a mouse wheel
- * moves by one; a touchpad asks 30 px for the first, then 130 px or four times the last
- * delta, 90 ms apart, and its momentum is ignored.
  * @param {WheelState} before
  * @param {WheelInput} input
  * @returns {{ state: WheelState, steps: number }}

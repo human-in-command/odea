@@ -376,13 +376,21 @@ export function waitingProjects(rows) {
   return [...found.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 }
 
+export const REQUESTS = '\u0000requests';
+
+const isRequest = (/** @type {Row} */ r) => r.kind === 'system' && r.key.startsWith('sys-');
+
+/** @param {Row[]} rows */
+export const requestCount = (rows) => rows.filter(isRequest).reduce((sum, r) => sum + Number(r.author), 0);
+
 /**
- * The rows of one project, the requests of the system kept; a heading left alone goes.
+ * One project and the requests of the system, or those alone; a heading left alone goes.
  * @param {Row[]} rows
  * @param {string | null} project
  */
 export function filterRows(rows, project) {
   if (!project) return rows;
-  const kept = rows.filter((r) => r.kind === 'head' || r.kind === 'system' || r.deck || r.project === project);
+  const kept = rows.filter((r) => r.kind === 'head' || (project === REQUESTS ? isRequest(r)
+    : r.kind === 'system' || r.deck || r.project === project));
   return kept.filter((r, i) => r.kind !== 'head' || (kept[i + 1] && kept[i + 1].kind !== 'head'));
 }

@@ -1,8 +1,5 @@
 // @ts-check
-/*
- * Plays the motion between two questions (#2359). Only `transform` and `opacity` move, and
- * nothing of the page is measured while they do: every frame is computed at the start.
- */
+// Plays the motion (#2359): every frame is computed at the start, nothing is measured during it.
 
 import { h } from '../core/core.js';
 import { ghostShape } from './for-you-shape.js';
@@ -13,7 +10,6 @@ import {
 /** @typedef {import('./for-you-frieze-pure.js').Row} Row */
 /** @typedef {import('./for-you-shape-pure.js').ShapeLayout} ShapeLayout */
 
-/** Where the list starts, as the style sheet places it. */
 export const LIST_TOP = 112;
 
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -26,7 +22,6 @@ function rowStyle(d, g, kind) {
 }
 
 /**
- * Draws the rows around position `s`, and around `from` when a motion starts there.
  * @param {HTMLElement} list
  * @param {Row[]} rows
  * @param {number[]} middles
@@ -54,11 +49,9 @@ let run = null;
 
 export const running = () => !!run;
 
-/** Where the list stands while it moves. */
 export const position = () => (run
   ? positionAfter(run.from, run.to, Number(run.clock.currentTime) || 0, run.moving) : null);
 
-/** Ends a motion at once, on its row. */
 export function halt() {
   if (!run) return;
   const { end } = run;
@@ -67,7 +60,6 @@ export function halt() {
 }
 
 /**
- * What leaves: copies of the open card and of its shape, taken before the question changes.
  * @param {HTMLElement | null} card
  * @param {HTMLElement} shape
  */
@@ -84,12 +76,7 @@ export function leaving(card, shape) {
 }
 
 /**
- * Plays the way from position `from` to the row `to`.
  * @param {{
- *   layout: HTMLElement, list: HTMLElement, rows: Row[], middles: number[], from: number, to: number,
- *   g: ShapeLayout, card: HTMLElement | null, shape: HTMLElement,
- *   ghost: ReturnType<typeof leaving>, done: () => void,
- * }} way
  */
 export function play({ layout, list, rows, middles, from, to, g, card, shape, ghost, done }) {
   halt();
@@ -151,7 +138,6 @@ export function play({ layout, list, rows, middles, from, to, g, card, shape, gh
 }
 
 /**
- * The wheel and the touchpad over the list: they move by questions.
  * @param {HTMLElement} list
  * @param {(steps: number) => void} move
  */
@@ -183,8 +169,6 @@ export function wheelList(list, move) {
 }
 
 /**
- * The wheel over the card, title and margins included, scrolls its text and never changes the
- * question; over the answers, and on a card with nothing to scroll, the page moves.
  * @param {HTMLElement} layout
  */
 export function wheelCard(layout) {
@@ -204,7 +188,6 @@ export function wheelCard(layout) {
     const delta = ev.deltaMode === 1 ? ev.deltaY * 40 : ev.deltaY;
     const notch = ev.deltaMode === 1 || (Math.abs(ev.wheelDeltaY || 0) >= 120 && Math.abs(ev.wheelDeltaY || 0) % 120 === 0);
     if (!notch || calm()) { aimed = null; body.scrollTop += delta; return; }
-    // quick notches add to where the text is going, not to where it is
     aim = Math.max(0, Math.min(room, (aimed === body && ev.timeStamp - at < 600 ? aim : body.scrollTop) + delta));
     aimed = body;
     at = ev.timeStamp;

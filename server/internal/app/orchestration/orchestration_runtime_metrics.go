@@ -347,7 +347,7 @@ func (s *Service) maybeTriggerAutoHandoff(ctx context.Context, actor domain.Acto
 		s.recordAutoHandoffRefusal(ctx, it.SessionID, now)
 		return false
 	}
-	handoff, hErr := s.RequestHandoff(ctx, actor, it.SessionID, RequestHandoffInput{
+	_, hErr := s.RequestHandoff(ctx, actor, it.SessionID, RequestHandoffInput{
 		Reason:           fmt.Sprintf("Automatic handoff: context reached %d tokens (threshold %d).", ctxUsed, thresh),
 		TriggerKind:      "auto",
 		TriggerContext:   &ctxUsed,
@@ -359,7 +359,6 @@ func (s *Service) maybeTriggerAutoHandoff(ctx context.Context, actor domain.Acto
 			_ = s.ephemeral.SetKV(ctx, cooldownKey, []byte(now.Format(time.RFC3339)), time.Hour)
 		}
 		s.recordAutoHandoffOwnerTrigger(ctx, guard.OwnerUserID, now)
-		s.publishUIEvent(ctx, actor.UserID, domain.LiveHandoffRequested{HandoffID: handoff.ID, SessionID: it.SessionID})
 		return true
 	}
 	s.logAutoHandoffFailure(sess, ctxUsed, thresh, it.ContextMax, hErr)

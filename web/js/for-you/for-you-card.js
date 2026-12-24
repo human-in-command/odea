@@ -12,8 +12,6 @@ import { bodySize, cardHeight, titleSize } from './for-you-shape-pure.js';
 /** @typedef {import('./for-you-frieze-pure.js').Row} Row */
 /** @typedef {import('./for-you-shape-pure.js').ShapeLayout} ShapeLayout */
 
-const MARGIN_LOW = 26;
-const SIDE_ABOVE_AXIS = 160;
 
 const question = (/** @type {HTMLElement} */ card) => ptState.data
   && ptState.data.questions.find((x) => x.request_id === Number(card.dataset.rid));
@@ -86,7 +84,7 @@ function columns(card) {
   const text = h('div', { class: 'pt-oc-text' });
   const side = h('div', { class: 'pt-oc-side' });
   for (const child of /** @type {HTMLElement[]} */ ([...card.children])) {
-    if (child.matches('.pt-stamp, .pt-actions, .pt-autos')) continue;
+    if (child.matches('.pt-stamp, .pt-actions, .pt-autos, .pt-cwho, .pt-fr-state, .pt-fr-thread-closed, .pt-ctitle')) continue;
     (child.matches(SIDE) ? side : text).appendChild(child);
   }
   card.append(text, side);
@@ -140,10 +138,7 @@ function sizeCard(card, layout) {
   card.style.setProperty('--body-size', `${bodySize(layout, body ? body.textContent || '' : '')}px`);
   card.classList.add('pt-oc', 'pt-oc-measure');
   card.style.height = '';
-  const side = $(':scope > .pt-oc-side', card);
-  const text = $(':scope > .pt-oc-text', card);
-  const natural = Math.max(text ? text.scrollHeight + MARGIN_LOW : card.scrollHeight,
-    side ? 2 * (side.scrollHeight + MARGIN_LOW - SIDE_ABOVE_AXIS) : 0);
+  const natural = card.scrollHeight;
   card.classList.remove('pt-oc-measure');
   const height = cardHeight(layout, { natural, answers: card.querySelectorAll('.pt-copt').length });
   card.style.height = `${height}px`;
