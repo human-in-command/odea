@@ -74,6 +74,7 @@ type Stores struct {
 	OverviewSessions      uiports.UIOverviewSessionsRepository
 	OverviewActors        uiports.UIOverviewActorsRepository
 	OverviewThreads       uiports.UIOverviewThreadsRepository
+	HistoryLives          uiports.UIHistoryLivesRepository
 	OverviewThreadMembers uiports.UIOverviewThreadMembersRepository
 	OverviewSharing       uiports.UIOverviewSharingRepository
 	OverviewWork          uiports.UIOverviewWorkRepository
