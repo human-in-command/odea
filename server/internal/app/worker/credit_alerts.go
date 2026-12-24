@@ -1,7 +1,5 @@
 package worker
 
-// Worker credit alerts and reset wake-up claims.
-
 import (
 	"context"
 	"fmt"
@@ -94,8 +92,6 @@ func (s *Service) postCreditAlert(
 	return posted, events
 }
 
-// creditAlertContent builds the alert line, event data, dedupe reset key and
-// target threads for a credit alert.
 func creditAlertContent(c creditBlockedSession, heldThreadIDs []int64, now time.Time) (string, []byte, string, []int64, error) {
 	sess, provider, window, suspendedAt, project := c.sess, c.provider, c.window, c.suspendedAt, c.project
 	label := fmt.Sprintf("%s@%s#%s", sess.AgentName, sess.MachineName, sess.Code)
@@ -252,8 +248,6 @@ type creditFailoverInputs struct {
 	presences     map[int64]ports.SessionPresence
 }
 
-// sessionCredit names the tool a session runs and the account, or the provider,
-// its credit is judged on.
 func (in *creditFailoverInputs) sessionCredit(sess workerports.CreditSession) (string, domain.SessionCreditAccount) {
 	tool := domain.InferSessionTool(sess.Adapter, sess.AgentType)
 	facts := domain.CreditSession{
@@ -267,8 +261,6 @@ func (in *creditFailoverInputs) sessionCredit(sess workerports.CreditSession) (s
 	return tool, domain.ResolveSessionCreditAccount(facts, provider, in.installations, in.accounts)
 }
 
-// loadCreditFailoverInputs loads accounts, quotas, sessions and related
-// credit state for one owner, in evaluation order.
 func (s *Service) loadCreditFailoverInputs(ctx context.Context, ownerID int64, now time.Time) (*creditFailoverInputs, error) {
 	accounts, err := s.stores.CreditRead.ListOwnerToolAccounts(ctx, ownerID)
 	if err != nil || len(accounts) == 0 {
@@ -325,7 +317,6 @@ func (s *Service) loadCreditFailoverInputs(ctx context.Context, ownerID int64, n
 	}, nil
 }
 
-// loadCreditHeldMessages loads held messages since the earliest suspension.
 func (s *Service) loadCreditHeldMessages(ctx context.Context, ownerID int64, board domain.CreditBoard, now time.Time) (map[int64]workerports.HeldMessages, error) {
 	since := board.EarliestSuspension()
 	if since == nil {
@@ -337,7 +328,6 @@ func (s *Service) loadCreditHeldMessages(ctx context.Context, ownerID int64, boa
 	return s.stores.CreditRead.ListHeldMessages(ctx, ownerID, *since)
 }
 
-// creditSessionPresences fetches ephemeral presence for all open sessions.
 func (s *Service) creditSessionPresences(ctx context.Context, sessions []workerports.CreditSession) map[int64]ports.SessionPresence {
 	presences := make(map[int64]ports.SessionPresence)
 	if s.ephemeral == nil {
@@ -397,8 +387,6 @@ func (s *Service) wakeCreditResetMachines(ctx context.Context, ownerID int64, in
 	return effects, machineEvents
 }
 
-// buildCreditSwitchParams builds the spawn action parameters and rescue note
-// for a credit switch to the target installation/model.
 func (s *Service) buildCreditSwitchParams(ctx context.Context, c creditBlockedSession, targetInst *domain.Installation, target domain.AvailableModel, now time.Time) (apiv3.SpawnParameters, string) {
 	successorName := strings.TrimSpace(c.sess.Role)
 	if successorName == "" {

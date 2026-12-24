@@ -32,7 +32,6 @@ type LevelsPanelHandoff struct {
 	SessionID  *int64
 }
 
-// LevelsPanelSession is one open session, to say who works at which level.
 type LevelsPanelSession struct {
 	ID             int64
 	Code           string

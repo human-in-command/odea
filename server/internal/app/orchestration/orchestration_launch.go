@@ -11,7 +11,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// launchSelection is the evolving tool and model choice of one launch.
 type launchSelection struct {
 	domain.LaunchTarget
 	effort      string

@@ -229,7 +229,6 @@ func TestReportTurnFailureChainStopsWhenEveryCandidateIsTried(t *testing.T) {
 	}
 }
 
-// chainFixture carries the world a chain test runs in.
 type chainFixture struct {
 	installations []domain.Installation
 	accounts      []domain.ToolAccount

@@ -47,7 +47,6 @@ func RefuseNothingToLeave(threadID int64) *Refusal {
 	)
 }
 
-// notParticipantRemedy names the commands that get a session into the thread.
 func notParticipantRemedy(t OutsideThread) string {
 	invitation := t.Access == ThreadAccessInvitation
 	switch {

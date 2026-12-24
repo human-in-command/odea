@@ -1,7 +1,5 @@
 package worker
 
-// Worker credit failover tick and owner credit evaluation.
-
 import (
 	"context"
 	"encoding/json"
@@ -97,7 +95,6 @@ func (s *Service) evaluateOwnerCreditFailover(
 	return effects, threadEvents, machineEvents, nil
 }
 
-// creditSessionOutcome is what handling one blocked session produced.
 type creditSessionOutcome struct {
 	effects       int
 	threadEvents  []pendingThreadEvent
@@ -209,7 +206,6 @@ func (s *Service) handleCreditBlockedSession(
 	return out
 }
 
-// creditBlockedSession is a session stopped by an unavailable subscription.
 type creditBlockedSession struct {
 	sess           workerports.CreditSession
 	tool           string
@@ -219,17 +215,13 @@ type creditBlockedSession struct {
 	window         domain.QuotaWindow // exhausted, when cause == UnavailableCauseExhausted
 	suspendedAt    *time.Time
 	handoffWaiting bool
-	// project holds the data marks of the session's project.
-	project domain.ProjectMarks
+	project        domain.ProjectMarks
 	// turnCut: a usage limit cut the session's last turn; tried: the accounts its
 	// lineage left in the last day, no target for it.
 	turnCut bool
 	tried   []domain.TriedAttempt
 }
 
-// collectCreditBlockedSessions collects the sessions stopped by an unavailable
-// subscription (exhausted credit, human suspension, or repeated launch
-// failures) while something awaits them, waiting handoffs first.
 func (s *Service) collectCreditBlockedSessions(ctx context.Context, ownerID int64, inputs *creditFailoverInputs, now time.Time) []creditBlockedSession {
 	var blocked []creditBlockedSession
 	for _, sess := range inputs.sessions {
@@ -241,8 +233,6 @@ func (s *Service) collectCreditBlockedSessions(ctx context.Context, ownerID int6
 	return blocked
 }
 
-// classifyCreditBlockedSession reports whether one open session is blocked by
-// an unavailable subscription while something awaits it.
 func (s *Service) classifyCreditBlockedSession(ctx context.Context, sess workerports.CreditSession, ownerID int64, inputs *creditFailoverInputs, now time.Time) (creditBlockedSession, bool) {
 	tool, account := inputs.sessionCredit(sess)
 	if account.Provider == "" {
@@ -347,7 +337,6 @@ func creditSwitchLevel(c creditBlockedSession) string {
 	return domain.LaunchLevelKept(c.tool, c.sess.Model, c.sess.Reasoning, c.sess.LaunchParams)
 }
 
-// executeCreditSwitch creates the emergency handoff and successor spawn action.
 func (s *Service) executeCreditSwitch(ctx context.Context, ownerID int64, c creditBlockedSession, chosen creditSwitchTarget, now time.Time, inputs *creditFailoverInputs, arbiterCtx creditFailoverArbiterContext) (domain.Action, error) {
 	targetInst, target := chosen.installation, chosen.model
 	spawn, note := s.buildCreditSwitchParams(ctx, c, targetInst, target, now)

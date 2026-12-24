@@ -92,7 +92,6 @@ func (s *Service) noteFreeAccountSuccess(success pauseSuccess) {
 	}
 }
 
-// successesOf copies what was recorded on a pending entry.
 func (l *deferredList) successesOf(p *successLog) ([]pauseSuccess, bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()

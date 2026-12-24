@@ -8,7 +8,6 @@ import (
 	"testing"
 )
 
-// gridSetting is a model at one setting, as a shipped file gives it.
 type gridSetting struct {
 	file, model, setting, level string
 }

@@ -196,7 +196,7 @@ func (g *Operations) docStateAction(act string, rest []string) (Output, error) {
 		if err != nil {
 			return Output{}, err
 		}
-		var r apiv3.BlockResponse
+		var r apiv3.BlockEditedResponse
 		raw, err := g.sendTyped("POST", "/api/v3/threads/"+thread+"/blocks/"+blockID+"/"+act, versionRequest{Version: ver}, &r)
 		if err != nil {
 			return Output{}, err
@@ -208,7 +208,8 @@ func (g *Operations) docStateAction(act string, rest []string) (Output, error) {
 		if act == "restore" {
 			done = "restored"
 		}
-		return Output{Text: "ok doc #" + deckID + "." + pos + " " + done + " (v" + strconv.Itoa(r.Version) + ") · thread " + thread, Raw: raw}, nil
+		out := "ok doc #" + deckID + "." + pos + " " + done + " (v" + strconv.Itoa(r.Version) + ") · thread " + thread
+		return Output{Text: appendWarnings(out, warningLines(nil, thread, deckID, r.Warnings)), Raw: raw}, nil
 	}
 
 	var r apiv3.DeckResponse

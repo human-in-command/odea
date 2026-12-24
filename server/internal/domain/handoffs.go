@@ -88,7 +88,6 @@ const (
 	HandoffReturnSilent   = "silent"
 )
 
-// HandoffRequestSummary describes an open request on a handed-over thread.
 type HandoffRequestSummary struct {
 	ID        int64
 	From      string
@@ -96,7 +95,6 @@ type HandoffRequestSummary struct {
 	WaitingOn []string
 }
 
-// HandoffWakeupSummary describes an active scheduled wake-up on a thread.
 type HandoffWakeupSummary struct {
 	Number   int
 	NextFire string
@@ -104,7 +102,6 @@ type HandoffWakeupSummary struct {
 	Text     string
 }
 
-// HandoffDocSummary describes a pinned or active document/deck on a thread.
 type HandoffDocSummary struct {
 	ID        int64
 	Kind      string // "doc", "note", or "deck"
@@ -182,7 +179,6 @@ type HandoffChoice struct {
 	Fallback *LevelFallback
 }
 
-// HandoffInstructionInput holds all inputs needed to render the successor's initial prompt.
 type HandoffInstructionInput struct {
 	Requester      string
 	OldSession     string
@@ -206,7 +202,6 @@ type HandoffUnread struct {
 	Original bool // the original role and brief
 }
 
-// HandoffReturnStatus reports whether a completed handoff's successor has posted back.
 type HandoffReturnStatus struct {
 	State      string     `json:"state"`
 	ReturnedAt *time.Time `json:"returned_at,omitempty"`

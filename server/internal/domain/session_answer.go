@@ -41,7 +41,6 @@ type SessionAnswer struct {
 	Until  *time.Time
 }
 
-// WillAnswer reports whether an answer can still come from the session.
 func (a SessionAnswer) WillAnswer() bool { return a.State != SessionStateWillNotAnswer }
 
 // DecideSessionAnswer decides, for one open session, whether it will answer for

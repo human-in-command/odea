@@ -7,7 +7,6 @@ import (
 	contentports "odea/server/internal/ports/content"
 )
 
-// UIDeckNews summarizes unread block and remark activity on a deck for a user.
 type UIDeckNews struct {
 	Added    int
 	Modified int
@@ -38,7 +37,6 @@ func (s *Service) ListHumanSelfAgentIDs(ctx context.Context, userID int64) (map[
 	return s.stores.UIDocReads.ListHumanSelfAgentIDs(ctx, userID)
 }
 
-// ListDeckInboxRows returns visible deck inbox rows with normalized nature, audience, and access mode.
 func (s *Service) ListDeckInboxRows(
 	ctx context.Context,
 	userID int64,
@@ -159,7 +157,6 @@ func accumulateDeckRemarkNews(
 	}
 }
 
-// LoadDeckNewsBulk aggregates unread block additions, modifications, and remarks per deck.
 func (s *Service) LoadDeckNewsBulk(
 	ctx context.Context,
 	userID int64,
@@ -192,7 +189,6 @@ func (s *Service) LoadDeckNewsBulk(
 	return out, nil
 }
 
-// ListDeckPreviewBlocks returns non-archived blocks ordered for building deck previews.
 func (s *Service) ListDeckPreviewBlocks(ctx context.Context, deckIDs []int64) ([]contentports.DeckPreviewBlockRow, error) {
 	if len(deckIDs) == 0 {
 		return nil, nil
@@ -200,7 +196,6 @@ func (s *Service) ListDeckPreviewBlocks(ctx context.Context, deckIDs []int64) ([
 	return s.stores.UIDocReads.ListDeckPreviewBlocks(ctx, deckIDs)
 }
 
-// ListAttachmentParentDecks returns the first parent deck for each attachment ID.
 func (s *Service) ListAttachmentParentDecks(ctx context.Context, attachmentIDs []int64) (map[int64]contentports.AttachmentDeckInfo, error) {
 	if len(attachmentIDs) == 0 {
 		return map[int64]contentports.AttachmentDeckInfo{}, nil

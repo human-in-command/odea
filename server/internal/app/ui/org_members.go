@@ -17,7 +17,6 @@ type UIRemoveTeamMemberResult struct {
 	ThreadsLeft []int64
 }
 
-// UIOrgDepartureResult holds the departing member's login and withdrawn thread IDs.
 type UIOrgDepartureResult struct {
 	Login       string
 	ThreadsLeft []int64
@@ -40,7 +39,6 @@ func (s *Service) AddTeamMember(ctx context.Context, actorUserID, teamID int64, 
 	return member.Login, nil
 }
 
-// RemoveTeamMember removes a member from a team, revoking team-scoped availabilities and participations.
 func (s *Service) RemoveTeamMember(ctx context.Context, actorUserID, teamID int64, rawLogin string) (UIRemoveTeamMemberResult, error) {
 	team, err := s.requireTeamOrgManager(ctx, actorUserID, teamID)
 	if err != nil {
@@ -67,12 +65,10 @@ func (s *Service) RemoveTeamMember(ctx context.Context, actorUserID, teamID int6
 	}, nil
 }
 
-// LeaveOrganization removes the calling user from an organization.
 func (s *Service) LeaveOrganization(ctx context.Context, actorUserID, orgID int64) (UIOrgDepartureResult, error) {
 	return s.orgDeparture(ctx, actorUserID, orgID, "")
 }
 
-// RemoveOrgMember removes a target member from an organization on behalf of an organization manager.
 func (s *Service) RemoveOrgMember(ctx context.Context, actorUserID, orgID int64, rawLogin string) (UIOrgDepartureResult, error) {
 	return s.orgDeparture(ctx, actorUserID, orgID, strings.TrimSpace(rawLogin))
 }
@@ -124,7 +120,6 @@ func (s *Service) orgDeparture(ctx context.Context, actorUserID, orgID int64, ta
 	}, nil
 }
 
-// SetOrgAccountState enables or suspends an organization-scoped user account.
 func (s *Service) SetOrgAccountState(ctx context.Context, actorUserID, orgID int64, rawLogin, targetState string) (string, error) {
 	loginParam := strings.ToLower(strings.TrimSpace(rawLogin))
 	rights, err := s.stores.OrgAdmin.GetOrgRights(ctx, actorUserID, orgID)

@@ -7,7 +7,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// UsageHandoffInput is one handoff reduced to what the usage screen counts.
 type UsageHandoffInput struct {
 	Trigger     HandoffTrigger
 	State       HandoffState

@@ -420,9 +420,10 @@ type DeckFileLineResponse struct {
 
 // DeckFileResponse is POST /api/v3/threads/{thread_id}/decks/{document_id}/files.
 type DeckFileResponse struct {
-	Block BlockResponse         `json:"block"`
-	Line  *DeckFileLineResponse `json:"line,omitempty"`
-	Round int                   `json:"round"`
+	Block    BlockResponse         `json:"block"`
+	Line     *DeckFileLineResponse `json:"line,omitempty"`
+	Round    int                   `json:"round"`
+	Warnings []DeckWarning         `json:"warnings"`
 }
 
 // AttachmentResponse is the wire shape of one attachment, shared by the upload,

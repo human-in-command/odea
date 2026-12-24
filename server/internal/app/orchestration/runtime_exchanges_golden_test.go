@@ -68,7 +68,6 @@ func TestSessionCapabilitiesGolden(t *testing.T) {
 	}
 }
 
-// auditRecorder keeps the details of each audit line written.
 type auditRecorder struct {
 	orchestrationports.PermissionRepository
 	details []string

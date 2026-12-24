@@ -35,10 +35,8 @@ const (
 	MaxIncidentLimit        = 200
 )
 
-// IncidentKind is the closed list of connector/hook/session incident kinds.
 type IncidentKind string
 
-// AllIncidentKinds returns every incident kind.
 func AllIncidentKinds() []IncidentKind {
 	return []IncidentKind{
 		IncidentKindShimError,
@@ -53,10 +51,8 @@ func AllIncidentKinds() []IncidentKind {
 	}
 }
 
-// Valid reports whether k is one of the closed list.
 func (k IncidentKind) Valid() bool { return inList(k, AllIncidentKinds()) }
 
-// ConnectorIncident represents a single connector, hook, or stuck-session telemetry event.
 type ConnectorIncident struct {
 	ID          int64           `json:"id"`
 	Kind        IncidentKind    `json:"kind"`
@@ -72,7 +68,6 @@ type ConnectorIncident struct {
 	CreatedAt   time.Time       `json:"created_at"`
 }
 
-// IncidentFilter defines query parameters for listing connector incidents.
 type IncidentFilter struct {
 	Since       *time.Time
 	Kind        string
@@ -134,7 +129,6 @@ func NormalizeIncidentSeverity(raw string) string {
 	}
 }
 
-// NormalizeStuckReason maps a stuck-session trigger reason into a bounded label value.
 func NormalizeStuckReason(raw string) string {
 	switch strings.ToLower(strings.TrimSpace(raw)) {
 	case StuckReasonBusyTimeout:
@@ -197,7 +191,6 @@ func TruncateIncidentDetails(raw json.RawMessage) json.RawMessage {
 	return wrapped
 }
 
-// NormalizeIncidentLimit clamps a requested page limit into [1, MaxIncidentLimit].
 func NormalizeIncidentLimit(limit int) int {
 	if limit <= 0 {
 		return DefaultIncidentLimit

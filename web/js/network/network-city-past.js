@@ -11,6 +11,7 @@ import { currentContextFilter } from '../core/context-filter.js';
 import { contextMode } from '../core/context-filter-pure.js';
 import { TOOLS } from '../core/tools.js';
 import { blockOf, callsOf, lastCall, pastRead } from './network-city-past-pure.js';
+import { cacheLifetimeMinutes } from './network-signs-pure.js';
 import { cacheWarmth } from './network-city-rise-pure.js';
 import { retryDelay } from './network-forest-history-pure.js';
 
@@ -22,7 +23,7 @@ let mode = '', reading = false, failures = 0, retryAt = 0;
 /** Reads the block the instant calls for, if any; one read at a time. */
 function readPast(/** @type {number} */ at) {
   if (reading || performance.now() < retryAt) return;
-  const longest = Math.max(0, ...Object.values(TOOLS).map((t) => t.promptCache?.lifetime_minutes || 0));
+  const longest = Math.max(0, ...Object.keys(TOOLS).map((k) => cacheLifetimeMinutes(k) || 0));
   const read = longest ? pastRead(blocks.get(blockOf(at)), at, Date.now(), longest) : null;
   if (!read) return;
   reading = true;
@@ -46,5 +47,5 @@ export function pastWarmth(sess, at) {
   readPast(at);
   const calls = blocks.get(blockOf(at))?.calls;
   const last = calls ? lastCall(calls, [sess.code, ...(sess.handoff_codes || [])], at) : null;
-  return last === null ? 0 : cacheWarmth(new Date(last).toISOString(), TOOLS[sess.agent_type]?.promptCache?.lifetime_minutes, at);
+  return last === null ? 0 : cacheWarmth(new Date(last).toISOString(), cacheLifetimeMinutes(sess.agent_type), at);
 }

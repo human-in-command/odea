@@ -24,9 +24,9 @@ func TestDeckFileJSONWireShape(t *testing.T) {
 		in   deckFileResponse
 		want string
 	}{
-		"no_line":  {deckFileToJSON(block, 2, 0, false), `{"block":` + string(rawBlock) + `,"round":2}`},
-		"new_line": {deckFileToJSON(block, 2, 9, false), `{"block":` + string(rawBlock) + `,"line":{"grouped":false,"id":9},"round":2}`},
-		"grouped":  {deckFileToJSON(block, 2, 9, true), `{"block":` + string(rawBlock) + `,"line":{"grouped":true,"id":9},"round":2}`},
+		"no_line":  {deckFileToJSON(block, 2, 0, false), `{"block":` + string(rawBlock) + `,"round":2,"warnings":[]}`},
+		"new_line": {deckFileToJSON(block, 2, 9, false), `{"block":` + string(rawBlock) + `,"line":{"grouped":false,"id":9},"round":2,"warnings":[]}`},
+		"grouped":  {deckFileToJSON(block, 2, 9, true), `{"block":` + string(rawBlock) + `,"line":{"grouped":true,"id":9},"round":2,"warnings":[]}`},
 	}
 	for name, c := range cases {
 		raw, err := json.Marshal(c.in)

@@ -30,19 +30,16 @@ func WithProjectIndexes(ctx context.Context) context.Context {
 	return context.WithValue(ctx, projectIndexesKey{}, &ProjectIndexes{byOwner: map[int64]OwnerIndex{}})
 }
 
-// ProjectIndexesFrom returns the cache attached to ctx, or nil.
 func ProjectIndexesFrom(ctx context.Context) *ProjectIndexes {
 	c, _ := ctx.Value(projectIndexesKey{}).(*ProjectIndexes)
 	return c
 }
 
-// Get returns the cached index of an owner.
 func (c *ProjectIndexes) Get(ownerID int64) (OwnerIndex, bool) {
 	v, ok := c.byOwner[ownerID]
 	return v, ok
 }
 
-// Put caches the index of an owner.
 func (c *ProjectIndexes) Put(ownerID int64, v OwnerIndex) { c.byOwner[ownerID] = v }
 
 type sessionExtrasKey struct{}
@@ -70,17 +67,14 @@ func WithSessionExtras(ctx context.Context) context.Context {
 	return context.WithValue(ctx, sessionExtrasKey{}, &SessionExtras{bySession: map[int64]SessionExtra{}})
 }
 
-// SessionExtrasFrom returns the cache attached to ctx, or nil.
 func SessionExtrasFrom(ctx context.Context) *SessionExtras {
 	c, _ := ctx.Value(sessionExtrasKey{}).(*SessionExtras)
 	return c
 }
 
-// Get returns the cached extras of a session.
 func (c *SessionExtras) Get(sessionID int64) (SessionExtra, bool) {
 	v, ok := c.bySession[sessionID]
 	return v, ok
 }
 
-// Put caches the extras of a session.
 func (c *SessionExtras) Put(sessionID int64, v SessionExtra) { c.bySession[sessionID] = v }

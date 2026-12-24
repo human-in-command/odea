@@ -96,7 +96,6 @@ func TestServiceIngestAndRecordOnce(t *testing.T) {
 		t.Fatalf("metrics calls = %d, want 1", metrics.calls)
 	}
 
-	// Empty session code is skipped by RecordOnceForSession.
 	if rec, ok, err := svc.RecordOnceForSession(context.Background(), actor, domain.ConnectorIncident{Kind: domain.IncidentKindConfigDrift}); err != nil || ok || rec != nil {
 		t.Fatalf("empty session code RecordOnce = (%v, %v, %v), want (nil, false, nil)", rec, ok, err)
 	}
@@ -115,7 +114,6 @@ func TestServiceIngestAndRecordOnce(t *testing.T) {
 		t.Fatalf("duplicate RecordOnce = (%v, %v), want (false, nil)", ok, err)
 	}
 
-	// List trims filter fields.
 	if _, err := svc.List(context.Background(), domain.IncidentFilter{
 		Kind:        "  shim_error ",
 		Severity:    " error ",

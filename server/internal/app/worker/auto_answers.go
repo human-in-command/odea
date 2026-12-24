@@ -9,7 +9,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// autoAnswerBatchLimit bounds the cards one tick reads.
 const autoAnswerBatchLimit = 500
 
 // RunAutoAnswerTick sends the automatic answer of every card whose departure

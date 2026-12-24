@@ -9,7 +9,6 @@ import (
 // Per-section renderers of the welcome sheet: birth, gaps, stale repositories
 // and external thread sharing.
 
-// renderWelcomeBirthLaunched renders the origin line of a spawned session.
 func renderWelcomeBirthLaunched(b WelcomeBirth, role string, cmd bool, sid int64) string {
 	signer := b.Signer
 	if signer == "" {

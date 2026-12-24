@@ -103,7 +103,6 @@ func decodeNonThreadEvent(canonical EventKind, raw json.RawMessage, content, cau
 	}
 }
 
-// EncodeThreadEvent validates ev and encodes it as its canonical EventKind and JSON payload.
 func EncodeThreadEvent(ev ThreadEvent) (EventKind, []byte, error) {
 	if ev == nil || !ev.Kind().Valid() {
 		return "", nil, ErrUnknownEventKind

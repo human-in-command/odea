@@ -47,17 +47,14 @@ func (RedactedString) LogValue() slog.Value {
 	return slog.StringValue("[REDACTED]")
 }
 
-// String prevents accidental credential exposure via fmt formatting.
 func (RedactedString) String() string {
 	return "[REDACTED]"
 }
 
-// Format implements fmt.Formatter: every verb prints the placeholder.
 func (r RedactedString) Format(f fmt.State, _ rune) {
 	_, _ = io.WriteString(f, r.String()) // best-effort write to the printer
 }
 
-// ActorKind identifies the authentication class of an incoming request.
 type ActorKind = apiv3.ActorKind
 
 const (
@@ -68,7 +65,6 @@ const (
 	ActorGateway   = apiv3.ActorGateway
 )
 
-// Actor represents the authenticated principal resolved at the HTTP boundary.
 type Actor struct {
 	Kind ActorKind
 
@@ -93,7 +89,6 @@ type Actor struct {
 	GatewayThreadID int64
 }
 
-// IsAuthenticated reports whether the actor holds a verified credential.
 func (a Actor) IsAuthenticated() bool {
 	return a.Kind != "" && a.Kind != ActorAnonymous
 }
@@ -104,7 +99,6 @@ func (a Actor) CanAdmin() bool {
 	return a.Kind == ActorOperator && a.PlatformAdmin
 }
 
-// Handle returns the canonical address of the actor when applicable.
 func (a Actor) Handle() string {
 	switch a.Kind {
 	case ActorSession:
@@ -121,7 +115,6 @@ func (a Actor) Handle() string {
 	return ""
 }
 
-// ActorAuthorLabel returns the canonical display author label for an actor.
 func ActorAuthorLabel(actor Actor) string {
 	if h := actor.Handle(); h != "" {
 		return h
@@ -146,7 +139,6 @@ type User struct {
 	CreatedAt     time.Time
 }
 
-// Organization is a tenant grouping users and teams.
 type Organization struct {
 	ID        int64
 	Name      string
@@ -154,7 +146,6 @@ type Organization struct {
 	CreatedAt time.Time
 }
 
-// Team is a collaboration group inside an organization.
 type Team struct {
 	ID             int64
 	OrganizationID int64
@@ -172,7 +163,6 @@ type UISession struct {
 	ExpiresAt time.Time
 }
 
-// Machine represents an enrolled host or application connecting to Odea.
 type Machine struct {
 	ID          int64
 	OwnerUserID int64
@@ -190,7 +180,6 @@ type Machine struct {
 	ActiveSession     int
 }
 
-// Enrollment represents a pending or resolved machine device-flow enrollment.
 type Enrollment struct {
 	ID              int64
 	OwnerUserID     *int64
@@ -229,7 +218,6 @@ type MachineToken struct {
 	UsesCount     int64
 }
 
-// Agent represents a named agent identity scoped to a machine.
 type Agent struct {
 	ID         int64
 	MachineID  int64
@@ -241,7 +229,6 @@ type Agent struct {
 	LastSeenAt time.Time
 }
 
-// Session represents a live or ended agent session attached to an agent.
 type Session struct {
 	ID             int64
 	AgentID        int64
@@ -270,7 +257,6 @@ type Session struct {
 	SecretHash SessionSecretHash `json:"-"`
 }
 
-// SessionDetail joins a Session with its parent Agent and Machine metadata.
 type SessionDetail struct {
 	Session
 	AgentName   string
@@ -282,19 +268,16 @@ type SessionDetail struct {
 	Hibernated  bool
 }
 
-// Handle returns the canonical agent@machine handle for this session.
 func (s SessionDetail) Handle() string {
 	return s.AgentName + "@" + s.MachineName
 }
 
-// SessionFilter constrains active session listing queries.
 type SessionFilter struct {
 	MachineID   int64
 	OwnerUserID int64
 	Limit       int
 }
 
-// Gateway represents an external guest access credential scoped to a thread.
 type Gateway struct {
 	ID          int64
 	ThreadID    int64
@@ -312,7 +295,6 @@ const (
 	PersonalCodeMaxLength = 160
 )
 
-// BrowserSessionTTL is how long a browser interface session stays open.
 const BrowserSessionTTL = 30 * 24 * time.Hour
 
 // ValidateLogin returns the canonical form of a user login: 2 to 63 lowercase
@@ -368,7 +350,6 @@ func ValidatePersonalCode(normalized string) *Refusal {
 	return nil
 }
 
-// ValidateMachineName checks that a machine name satisfies schema constraints.
 func ValidateMachineName(raw string) (string, *Refusal) {
 	name := strings.TrimSpace(raw)
 	if len(name) < 1 || len(name) > 63 {
@@ -400,7 +381,6 @@ func OperatorEntryNotEnrollable() *Refusal {
 	)
 }
 
-// NormalizeUserCode strips separators and uppercases a 6-character enrollment code.
 func NormalizeUserCode(raw string) string {
 	cleaned := strings.ReplaceAll(strings.TrimSpace(raw), "-", "")
 	cleaned = strings.ReplaceAll(cleaned, " ", "")

@@ -134,7 +134,6 @@ func readLineAgents(data []byte) (lineAgents, bool) {
 	return line, json.Unmarshal(data, &value) == nil && value == nil
 }
 
-// lineActor is the actor a typed line nests under `actor`.
 type lineActor struct {
 	Name json.RawMessage `json:"name"`
 }
@@ -185,7 +184,6 @@ var servedLineFields = map[string][]string{
 	"retire": {"removed"},
 }
 
-// ServedLineFields lists the served fields a stored field of a line is read as.
 func ServedLineFields(field string) []string { return servedLineFields[field] }
 
 // lineName reads a field that names an agent: ok is false unless it is a text.
@@ -464,7 +462,6 @@ func replaceBareAgentName(text, name, replacement string) string {
 	return b.String()
 }
 
-// sessionCodeLen is the length of a session code.
 const sessionCodeLen = 5
 
 // sessionCodeSuffixLen returns the length of the "#code" at the start of s, or

@@ -64,7 +64,6 @@ func (s *Service) RejectBlockProposal(
 	return s.stores.Proposals.RejectBlockProposal(ctx, proposalID, actorAgentID, actorSessionID, s.clock.Now().UTC(), reason)
 }
 
-// WithdrawBlockProposal withdraws an open proposal authored by actorAgentID.
 func (s *Service) WithdrawBlockProposal(
 	ctx context.Context,
 	threadID, proposalID, actorAgentID int64,

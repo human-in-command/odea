@@ -26,7 +26,6 @@ type ToolAccountDeclaration struct {
 	MissingCodes  map[string]string
 }
 
-// storedDeclaringMachine is the machine entry a declaration writes.
 type storedDeclaringMachine struct {
 	Key       string   `json:"key"`
 	Tools     []string `json:"tools"`

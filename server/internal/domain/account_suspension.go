@@ -17,7 +17,6 @@ import (
 // mark at all: it follows its provider, or connecting the tool again would undo the
 // suspension. An account the human resumed has its own mark and follows nothing.
 
-// Suspensions answers whether an account is suspended.
 type Suspensions struct {
 	accounts map[int64]bool
 	// providers have at least one account marked as suspended.
@@ -42,10 +41,8 @@ func (s Suspensions) covers(acc ToolAccount) bool {
 	return acc.Suspended || (!acc.Resumed && s.providers[canonicalProvider(acc.Provider)])
 }
 
-// Any reports whether an account is suspended.
 func (s Suspensions) Any() bool { return len(s.providers) > 0 }
 
-// Account reports whether an account is suspended.
 func (s Suspensions) Account(id int64) bool { return s.accounts[id] }
 
 // Provider reports whether a use of the provider whose account is unknown counts
@@ -130,7 +127,6 @@ func InstallationProvider(inst Installation, accounts []ToolAccount) string {
 	return ToolProvider(inst.Tool)
 }
 
-// ToolProvider is the provider of a tool name or alias, lower-cased ("" if unknown).
 func ToolProvider(tool string) string {
 	return strings.ToLower(ProviderOfTool(NormalizeToolAlias(strings.TrimSpace(tool))))
 }
@@ -345,7 +341,6 @@ func AllAccountsSuspendedRefusal(machine string) *Refusal {
 	)
 }
 
-// SessionTool is the tool a session runs, from its adapter or agent type ("" if unknown).
 func SessionTool(adapter, agentType string) string {
 	for _, raw := range []string{adapter, agentType} {
 		v := strings.ToLower(strings.TrimSpace(raw))
@@ -374,7 +369,6 @@ func SessionTool(adapter, agentType string) string {
 	return ""
 }
 
-// InferSessionTool infers the canonical tool slug from an adapter or agent type.
 func InferSessionTool(adapter, agentType string) string {
 	return SessionTool(adapter, agentType)
 }

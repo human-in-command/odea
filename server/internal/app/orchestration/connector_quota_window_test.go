@@ -8,7 +8,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// windowRecorder keeps the window names the service writes.
 type windowRecorder struct {
 	*lot1aOrchRepo
 	written []string

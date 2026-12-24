@@ -13,7 +13,6 @@ import (
 
 const maxEraseReasonRunes = 500
 
-// EraseDocumentOutput summarizes the result of permanently erasing a document.
 type EraseDocumentOutput struct {
 	ID              int64
 	ThreadID        int64
@@ -33,7 +32,6 @@ type PreparedAttachmentErase struct {
 	Reason       string
 }
 
-// ValidateEraseReason trims and validates the mandatory reason for permanent erasure.
 func (s *Service) ValidateEraseReason(raw string) (string, error) {
 	reason := strings.TrimSpace(raw)
 	if reason == "" {
@@ -82,7 +80,6 @@ func (s *Service) VerifyParticipatingHumanForErase(ctx context.Context, actor do
 	return agentID, signer, nil
 }
 
-// EraseDocument permanently erases a document and its backing deck from a thread.
 func (s *Service) EraseDocument(ctx context.Context, actor domain.Actor, th domain.ThreadSummary, docID int64, rawReason string) (EraseDocumentOutput, error) {
 	reason, err := s.ValidateEraseReason(rawReason)
 	if err != nil {
@@ -151,7 +148,6 @@ func (s *Service) PrepareAttachmentErase(ctx context.Context, actor domain.Actor
 	}, nil
 }
 
-// CompleteAttachmentErase marks the attachment archived and erases its carrier message in PostgreSQL.
 func (s *Service) CompleteAttachmentErase(ctx context.Context, prep PreparedAttachmentErase) error {
 	return s.stores.Erase.MarkAttachmentErasedTx(ctx, uiports.MarkAttachmentErasedParams{
 		ThreadID:     prep.ThreadID,

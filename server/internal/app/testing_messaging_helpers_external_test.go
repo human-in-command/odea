@@ -6,7 +6,6 @@ import (
 	messagingports "odea/server/internal/ports/messaging"
 )
 
-// newTestMessagingService wires messagingapp.Service with every messaging port implemented by repo.
 func newTestMessagingService(tx ports.TxManager, repo any, auth messagingports.UserLookup, bus ports.EventBus, clk ports.Clock) *messagingapp.Service {
 	var stores messagingapp.Stores
 	if repo != nil {

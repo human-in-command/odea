@@ -14,13 +14,11 @@ import (
 // would read as a thread with nothing to show.
 var errRecallNotWired = errors.New("memory recall: a source is missing")
 
-// WithRecall gives the service what a recall reads, and returns it.
 func (s *Service) WithRecall(content memoryports.ThreadContent, records memoryports.RecallSource) *Service {
 	s.content, s.records = content, records
 	return s
 }
 
-// Recall returns the bounded recall of one thread the actor may read.
 func (s *Service) Recall(ctx context.Context, actor domain.Actor, threadID int64) (apiv3.MemoryRecallResponse, error) {
 	var out apiv3.MemoryRecallResponse
 	if s == nil || s.content == nil {

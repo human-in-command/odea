@@ -16,7 +16,6 @@ func newerInstallation(machine int64, tool string, models ...string) Installatio
 	return Installation{ID: machine, MachineID: machine, Tool: tool, Capabilities: []byte(`{"models":[` + list + `]}`)}
 }
 
-// servingModels is what a launch reads: the models of the installations under the choices.
 func servingModels(insts []Installation, choices ...LevelModelChoice) []AvailableModel {
 	return ApplyLevelChoices(ModelsFor(insts), choices, nil)
 }

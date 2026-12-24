@@ -116,7 +116,6 @@ func threadProjectsOf(rows []uiports.ThreadSessionProjectRow, userID int64, idx 
 	return current, history, hasCurrent
 }
 
-// UserSpaceExists reports whether key is an existing space owned by userID.
 func (s *Service) UserSpaceExists(ctx context.Context, userID int64, key string) (bool, error) {
 	if s == nil || s.stores.ThreadContext == nil || userID <= 0 {
 		return false, nil

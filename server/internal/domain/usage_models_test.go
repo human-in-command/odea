@@ -9,7 +9,6 @@ import (
 
 var usageModelsStart = time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC)
 
-// usageModelsFixture adds finished launches of one session each.
 type usageModelsFixture struct{ in UsageModelsInput }
 
 func newUsageModelsFixture() *usageModelsFixture {

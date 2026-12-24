@@ -15,7 +15,7 @@ type deckFileLineResponse = apiv3.DeckFileLineResponse
 type deckFileResponse = apiv3.DeckFileResponse
 
 func deckFileToJSON(block BlockResponse, round int, msgID int64, grouped bool) deckFileResponse {
-	resp := deckFileResponse{Block: block, Round: round}
+	resp := deckFileResponse{Block: block, Round: round, Warnings: []domain.DeckWarning{}}
 	if msgID > 0 {
 		resp.Line = &deckFileLineResponse{Grouped: grouped, ID: msgID}
 	}
@@ -127,5 +127,12 @@ func (h *Handler) handleDepositDeckFile(w http.ResponseWriter, r *http.Request) 
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusCreated, deckFileToJSON(blkJSON, placed.Round, placed.MsgID, placed.Grouped))
+	warnings, err := h.deckWarnings(r.Context(), actor, threadID, blkJSON.DeckID)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	resp := deckFileToJSON(blkJSON, placed.Round, placed.MsgID, placed.Grouped)
+	resp.Warnings = warnings
+	httpx.WriteJSON(w, http.StatusCreated, resp)
 }

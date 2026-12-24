@@ -12,9 +12,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// -- Project CRUD, search & who-handles --------------------------------------
-
-// projectListState holds every owner-scoped read ListProjects needs.
 type projectListState struct {
 	now       time.Time
 	repos     []domain.Repository
@@ -29,7 +26,6 @@ type projectListState struct {
 	liveness  map[int64]domain.MachineLiveness
 }
 
-// loadProjectListState runs the owner-scoped reads of the project list in one pass.
 func (s *Service) loadProjectListState(ctx context.Context, ownerUserID int64, now time.Time) (projectListState, error) {
 	st := projectListState{now: now}
 	var err error
@@ -67,7 +63,6 @@ func (s *Service) loadProjectListState(ctx context.Context, ownerUserID int64, n
 	return st, nil
 }
 
-// scoredProject is one list entry with its query and activity ranking scores.
 type scoredProject struct {
 	score int
 	rel   int
@@ -128,7 +123,6 @@ func (s *Service) scoreProjectItem(st projectListState, r domain.Repository, que
 	}, true
 }
 
-// rankProjectView returns the sort keys of one list entry.
 func rankProjectView(v ProjectView) (status int, act int, last int64) {
 	if v.Repository.Status == "active" {
 		status = 0
@@ -168,7 +162,6 @@ func lessScoredProject(hasQuery bool, a, b scoredProject) bool {
 	return strings.ToLower(a.view.Repository.DisplayName) < strings.ToLower(b.view.Repository.DisplayName)
 }
 
-// ListProjects lists the owner's repositories, filtered by optional query and status.
 func (s *Service) ListProjects(ctx context.Context, actor domain.Actor, query, status string) (ProjectListView, error) {
 	liaison, err := s.isLiaison(ctx, actor)
 	if err != nil {
@@ -211,8 +204,6 @@ func (s *Service) ListProjects(ctx context.Context, actor domain.Actor, query, s
 	}, nil
 }
 
-// validateCreateProjectInput normalizes and validates the display name and
-// status of a project creation request.
 func validateCreateProjectInput(in CreateProjectInput) (displayName, status string, err error) {
 	displayName = strings.TrimSpace(in.DisplayName)
 	if displayName == "" || len(displayName) > domain.ProjectDisplayNameMax {
@@ -343,7 +334,6 @@ func (s *Service) applyCreateProjectSpaces(ctx context.Context, ownerUserID, rep
 	return nil
 }
 
-// CreateProject creates a new repository in the owner's directory (and optional machine presence).
 func (s *Service) CreateProject(ctx context.Context, actor domain.Actor, in CreateProjectInput) (ProjectView, error) {
 	liaison, err := s.isLiaison(ctx, actor)
 	if err != nil {
@@ -389,7 +379,6 @@ func (s *Service) CreateProject(ctx context.Context, actor domain.Actor, in Crea
 	return s.hydrateSingle(ctx, created, true)
 }
 
-// GetProject returns a single project view in the owner's universe.
 func (s *Service) GetProject(ctx context.Context, actor domain.Actor, repoID int64) (ProjectView, error) {
 	repo, liaison, err := s.loadOwnerRepo(ctx, actor, repoID)
 	if err != nil {
@@ -406,7 +395,6 @@ func (s *Service) GetProject(ctx context.Context, actor domain.Actor, repoID int
 	return view, nil
 }
 
-// GetProjectByName looks up an owner's project by display_name.
 func (s *Service) GetProjectByName(ctx context.Context, actor domain.Actor, name string) (ProjectView, error) {
 	liaison, err := s.isLiaison(ctx, actor)
 	if err != nil {
@@ -433,7 +421,6 @@ func (s *Service) GetProjectByName(ctx context.Context, actor domain.Actor, name
 	return view, nil
 }
 
-// WhoHandles ranks active projects in the owner's universe for a topic.
 func (s *Service) WhoHandles(ctx context.Context, actor domain.Actor, topic string) (domain.WhoHandlesResponse, error) {
 	listed, err := s.ListProjects(ctx, actor, "", "")
 	if err != nil {
@@ -468,7 +455,6 @@ func (s *Service) WhoHandles(ctx context.Context, actor domain.Actor, topic stri
 	return res, nil
 }
 
-// summaryState holds the owner-scoped reads of the projects summary.
 type summaryState struct {
 	now       time.Time
 	repos     []domain.Repository

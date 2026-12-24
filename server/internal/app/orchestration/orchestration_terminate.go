@@ -13,7 +13,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// TerminateSession queues a terminate action for an open session and wakes its machine connector.
 func (s *Service) TerminateSession(ctx context.Context, actor domain.Actor, sessionID int64, reason string) (domain.Action, error) {
 	return s.terminateSessionWithReason(ctx, actor, sessionID, reason, apiv3.SessionEndStopRequested)
 }
@@ -509,7 +508,6 @@ func (s *Service) queueTerminateActionInTx(txCtx context.Context, actor domain.A
 	return created, nil
 }
 
-// ListUIHandoffs returns the handoffs of the actor, platform administrator included.
 func (s *Service) ListUIHandoffs(ctx context.Context, actor domain.Actor, includeSeen bool, limit int) ([]domain.Handoff, error) {
 	if actor.Kind != domain.ActorOperator && !actor.CanAdmin() {
 		return nil, domain.Forbidden(
@@ -521,7 +519,6 @@ func (s *Service) ListUIHandoffs(ctx context.Context, actor domain.Actor, includ
 	return s.stores.HandoffCore.ListHandoffsByOwner(ctx, actor.UserID, includeSeen, limit)
 }
 
-// MarkHandoffSeen marks a handoff as acknowledged in the UI.
 func (s *Service) MarkHandoffSeen(ctx context.Context, actor domain.Actor, handoffID int64) (domain.Handoff, error) {
 	if actor.Kind != domain.ActorOperator && !actor.CanAdmin() {
 		return domain.Handoff{}, domain.Forbidden(

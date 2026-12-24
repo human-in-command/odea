@@ -15,7 +15,6 @@ import (
 
 // --- Input / Result DTOs ---
 
-// DepositDocumentInput carries parameters for creating a Markdown document.
 type DepositDocumentInput struct {
 	Title    string
 	Content  string
@@ -24,14 +23,12 @@ type DepositDocumentInput struct {
 	Pinned   bool
 }
 
-// ReplaceDocumentInput carries parameters for depositing a new document version.
 type ReplaceDocumentInput struct {
 	Title   *string
 	Content string
 	Pinned  *bool
 }
 
-// ReplaceDocumentResult returns the updated document and whether it changed.
 type ReplaceDocumentResult struct {
 	Document  domain.Document
 	Unchanged bool
@@ -88,7 +85,6 @@ func (s *Service) PinDocument(ctx context.Context, deckID, threadID int64, pinne
 	})
 }
 
-// DepositDocument creates a new Markdown document (v1) in threadID.
 func (s *Service) DepositDocument(ctx context.Context, actor domain.Actor, threadID int64, in DepositDocumentInput) (domain.Document, error) {
 	thread, err := s.requireThreadWritableSession(ctx, actor, threadID)
 	if err != nil {
@@ -149,7 +145,6 @@ func (s *Service) DepositDocument(ctx context.Context, actor domain.Actor, threa
 	return doc, nil
 }
 
-// ReplaceDocumentVersion creates the next version of an existing document.
 func (s *Service) ReplaceDocumentVersion(ctx context.Context, actor domain.Actor, threadID, docID int64, in ReplaceDocumentInput) (ReplaceDocumentResult, error) {
 	thread, err := s.requireThreadWritableSession(ctx, actor, threadID)
 	if err != nil {
@@ -186,7 +181,7 @@ func (s *Service) ReplaceDocumentVersion(ctx context.Context, actor domain.Actor
 			res = ReplaceDocumentResult{Document: cur, Unchanged: true}
 			return nil
 		}
-		updated, err := s.stores.Documents.UpdateDocumentVersion(txCtx, threadID, docID, title, content, in.Pinned, agentID, &sessID, actor.Handle(), now)
+		updated, err := s.writeDocumentVersion(txCtx, cur, threadID, title, content, in.Pinned, agentID, sessID, actor.Handle(), now)
 		if err != nil {
 			return err
 		}
@@ -207,7 +202,21 @@ func (s *Service) ReplaceDocumentVersion(ctx context.Context, actor domain.Actor
 	return res, nil
 }
 
-// replaceDocumentCurrent loads the document to version and checks its editability.
+func (s *Service) writeDocumentVersion(ctx context.Context, cur domain.Document, threadID int64, title, content string, pinned *bool, agentID, sessionID int64, label string, now time.Time) (domain.Document, error) {
+	opened := false
+	if cur.DeckID != nil && (title != cur.Title || content != cur.Content) {
+		var err error
+		if opened, err = s.stores.DeckLifecycle.OpenNextRoundIfReviewed(ctx, *cur.DeckID); err != nil {
+			return domain.Document{}, err
+		}
+	}
+	updated, err := s.stores.Documents.UpdateDocumentVersion(ctx, threadID, cur.ID, title, content, pinned, agentID, &sessionID, label, now)
+	if err != nil || !opened {
+		return updated, err
+	}
+	return updated, s.stores.DeckLifecycle.RedeliverDeck(ctx, *cur.DeckID, agentID, &sessionID, now)
+}
+
 func (s *Service) replaceDocumentCurrent(ctx context.Context, actor domain.Actor, threadID, docID int64, in ReplaceDocumentInput) (domain.Document, error) {
 	cur, err := s.stores.Documents.GetDocument(ctx, threadID, docID)
 	if err != nil {
@@ -233,7 +242,6 @@ func (s *Service) replaceDocumentCurrent(ctx context.Context, actor domain.Actor
 	return cur, nil
 }
 
-// appendDocumentVersionMessage records the system line of a published version.
 func (s *Service) appendDocumentVersionMessage(ctx context.Context, thread domain.ThreadSummary, actor domain.Actor, agentID, sessID int64, updated domain.Document, now time.Time) (int64, error) {
 	dID := updated.ID
 	msgText := fmt.Sprintf("%s updated %q (v%d)", actor.Handle(), updated.Title, updated.Version)
@@ -253,7 +261,6 @@ func (s *Service) appendDocumentVersionMessage(ctx context.Context, thread domai
 	)
 }
 
-// ListDocuments returns all visible documents in threadID.
 func (s *Service) ListDocuments(ctx context.Context, actor domain.Actor, threadID int64, includeArchived bool, limit int) ([]domain.Document, error) {
 	if _, err := s.requireThreadReadable(ctx, actor, threadID); err != nil {
 		return nil, err
@@ -261,7 +268,6 @@ func (s *Service) ListDocuments(ctx context.Context, actor domain.Actor, threadI
 	return s.stores.Documents.ListDocuments(ctx, threadID, includeArchived, clampLimit(limit))
 }
 
-// GetDocument returns a single document with its full Markdown content.
 func (s *Service) GetDocument(ctx context.Context, actor domain.Actor, threadID, docID int64) (domain.Document, error) {
 	if _, err := s.requireThreadReadable(ctx, actor, threadID); err != nil {
 		return domain.Document{}, err

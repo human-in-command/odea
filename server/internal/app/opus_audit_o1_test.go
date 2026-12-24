@@ -202,7 +202,6 @@ func TestHandoffFullLifecyclePostgres(t *testing.T) {
 	}, nil, clk, "test")
 	sessSvc.SetSpawnAttacher(orchSvc)
 
-	// Seed user, machine, agent, predecessor session, and two threads (one open, one closed).
 	var userID, machineID, agentID, predSessionID, openThreadID, closedThreadID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO users (login, email, display_name, state, platform_admin, created_at)
@@ -321,7 +320,6 @@ func TestHandoffFullLifecyclePostgres(t *testing.T) {
 	}
 	succID := declRes.Session.ID
 
-	// Verify handoff state='done', successor_session_id, done_at, wait_ends_at.
 	finalHandoff, err := orchRepo.GetHandoffByID(ctx, handoff.ID)
 	if err != nil {
 		t.Fatalf("GetHandoffByID: %v", err)
@@ -342,7 +340,6 @@ func TestHandoffFullLifecyclePostgres(t *testing.T) {
 		t.Fatalf("expected due_at to be NULL once done")
 	}
 
-	// Verify launch action is now attached to successor, NOT predecessor.
 	attachedAct, err := orchRepo.GetActionByID(ctx, launchAct.ID)
 	if err != nil {
 		t.Fatalf("GetActionByID: %v", err)
@@ -354,7 +351,6 @@ func TestHandoffFullLifecyclePostgres(t *testing.T) {
 		t.Fatalf("FindSpawnActionForSession(predecessor) returned %d after attach, want ErrNotFound", found.ID)
 	}
 
-	// Verify open thread transferred to successor and removed from predecessor; closed thread NOT transferred.
 	var succOpenCount, predOpenCount, succClosedCount int
 	_ = pool.QueryRow(ctx, `SELECT count(*) FROM thread_participants WHERE thread_id = $1 AND session_id = $2`, openThreadID, succID).Scan(&succOpenCount)
 	_ = pool.QueryRow(ctx, `SELECT count(*) FROM thread_participants WHERE thread_id = $1 AND session_id = $2`, openThreadID, predSessionID).Scan(&predOpenCount)
@@ -363,12 +359,10 @@ func TestHandoffFullLifecyclePostgres(t *testing.T) {
 		t.Fatalf("thread transfer counts: succOpen=%d predOpen=%d succClosed=%d (want 1, 0, 0)", succOpenCount, predOpenCount, succClosedCount)
 	}
 
-	// Verify role transferred from predecessor to successor.
 	if declRes.Session.Role != "lead" {
 		t.Fatalf("successor role = %q, want lead", declRes.Session.Role)
 	}
 
-	// Verify ListPendingHandoffEnds sees the completed handoff.
 	pendingEnds, err := workerRepo.ListPendingHandoffEnds(ctx)
 	if err != nil {
 		t.Fatalf("ListPendingHandoffEnds: %v", err)
@@ -401,7 +395,6 @@ func TestHandoffFullLifecyclePostgres(t *testing.T) {
 		t.Fatalf("expected auto-handoff refused for already-relayed session, got %+v", acks)
 	}
 
-	// Insert an abandoned handoff 10 minutes ago on successor session -> must refuse due to DB cooldown.
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO handoffs (session_id, agent_id, state, requester_kind, requester_handle, owner_user_id, requested_at, abandoned_at, trigger_kind)
 		VALUES ($1, $2, 'abandoned', 'operator', 'Odea', $3, $4, $4, 'auto')
@@ -475,7 +468,6 @@ func TestWithoutThreadWarnedAtSeparateFromEndPromptAtPostgres(t *testing.T) {
 	`, threadID, agentID, sessionID, t0); err != nil {
 		t.Fatalf("insert participant: %v", err)
 	}
-	// Mark session as spawned by Odea so ListThreadlessSessions selects it.
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO actions (type, target_session_id, requester_kind, requester_handle, origin_thread_id, depth, state, requested_at)
 		VALUES ('odea/host.session.spawn', $1, 'operator', 'Odea', $2, 1, 'done', $3)
@@ -483,7 +475,6 @@ func TestWithoutThreadWarnedAtSeparateFromEndPromptAtPostgres(t *testing.T) {
 		t.Fatalf("insert spawn action: %v", err)
 	}
 
-	// Mark end_prompt_at via repository end-prompt flow.
 	endPromptTime := t0.Add(-5 * time.Minute)
 	marked, err := orchRepo.MarkSessionEndPrompted(ctx, sessionID, endPromptTime)
 	if err != nil || !marked {

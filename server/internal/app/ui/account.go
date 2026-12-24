@@ -9,7 +9,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// GetUIDocument loads a visible document detail row for the authenticated UI operator.
 func (s *Service) GetUIDocument(ctx context.Context, actor domain.Actor, docID int64) (uiports.UIDocumentDetailRow, error) {
 	userID, _, err := requireUIActor(actor)
 	if err != nil {
@@ -25,7 +24,6 @@ func (s *Service) GetUIDocument(ctx context.Context, actor domain.Actor, docID i
 	return row, nil
 }
 
-// ListAuthFactors lists the authenticated operator's auth factors.
 func (s *Service) ListAuthFactors(ctx context.Context, actor domain.Actor) ([]uiports.UIAuthFactorRow, error) {
 	userID, _, err := requireUIActor(actor)
 	if err != nil {
@@ -34,7 +32,6 @@ func (s *Service) ListAuthFactors(ctx context.Context, actor domain.Actor) ([]ui
 	return s.stores.Account.ListAuthFactors(ctx, userID)
 }
 
-// ListAdminEnrollments returns active enrollments for platform administrators.
 func (s *Service) ListAdminEnrollments(ctx context.Context, actor domain.Actor, stateFilter string, limit int) ([]domain.Enrollment, error) {
 	if _, isAdmin, err := requireUIActor(actor); err != nil {
 		return nil, err
@@ -49,7 +46,6 @@ func (s *Service) ListAdminEnrollments(ctx context.Context, actor domain.Actor, 
 	return s.stores.Account.ListAdminEnrollments(ctx, stateFilter, limit, now)
 }
 
-// ListUILogins returns recent UI sign-in records for the caller (or all users when platform admin).
 func (s *Service) ListUILogins(ctx context.Context, actor domain.Actor, limit int) ([]uiports.UILoginRow, error) {
 	userID, isAdmin, err := requireUIActor(actor)
 	if err != nil {
@@ -58,7 +54,6 @@ func (s *Service) ListUILogins(ctx context.Context, actor domain.Actor, limit in
 	return s.stores.Account.ListUILogins(ctx, isAdmin, userID, limit)
 }
 
-// MarkUILoginSeen marks one of the authenticated operator's login records as seen.
 func (s *Service) MarkUILoginSeen(ctx context.Context, actor domain.Actor, loginID int64) error {
 	userID, _, err := requireUIActor(actor)
 	if err != nil {
@@ -74,7 +69,6 @@ func (s *Service) MarkUILoginSeen(ctx context.Context, actor domain.Actor, login
 	return nil
 }
 
-// ListUIMachineChoices lists persisted inventory decisions for the operator's non-retired machines.
 func (s *Service) ListUIMachineChoices(ctx context.Context, actor domain.Actor) ([]uiports.UIMachineChoiceRow, error) {
 	userID, _, err := requireUIActor(actor)
 	if err != nil {

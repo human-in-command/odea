@@ -14,7 +14,6 @@ func (s *Service) GetThreadEventTargets(ctx context.Context, threadID int64) (*i
 	return s.stores.Events.GetThreadEventTargets(ctx, threadID)
 }
 
-// ListThreadParticipantEventTargets returns distinct machine and user IDs participating in threadID.
 func (s *Service) ListThreadParticipantEventTargets(ctx context.Context, threadID int64) ([]uiports.UIThreadParticipantEventTarget, error) {
 	if threadID <= 0 {
 		return nil, nil
@@ -22,7 +21,6 @@ func (s *Service) ListThreadParticipantEventTargets(ctx context.Context, threadI
 	return s.stores.Events.ListThreadParticipantEventTargets(ctx, threadID)
 }
 
-// ListSessionAncestorTeamIDs returns the open team thread IDs associated with sessionIDs or their ancestors.
 func (s *Service) ListSessionAncestorTeamIDs(ctx context.Context, sessionIDs []int64) ([]int64, error) {
 	if len(sessionIDs) == 0 {
 		return nil, nil

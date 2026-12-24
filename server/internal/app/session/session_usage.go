@@ -13,16 +13,12 @@ import (
 	sessionports "odea/server/internal/ports/session"
 )
 
-// SessionLaunchMeta holds the parsed launcher handle, origin thread ID, and
-// raw launch parameters from a session's spawn action.
 type SessionLaunchMeta struct {
 	Launcher      string
 	ThreadID      *int64
 	ParametersRaw []byte
 }
 
-// UIUsageSnapshot aggregates the durable state required by the UI usage
-// endpoint for a [since, until) range.
 type UIUsageSnapshot struct {
 	RepoSlots      map[string]int
 	Sessions       []sessionports.UsageSessionRow
@@ -44,7 +40,6 @@ type UIUsageSnapshot struct {
 	Unread []apiv3.UnreadPart
 }
 
-// UIUsageViewOptions controls which optional secondary reads GetUIUsageViewData performs.
 type UIUsageViewOptions struct {
 	IncludeSubscriptions bool
 	IncludeCacheMinutes  bool
@@ -249,8 +244,6 @@ func quotaHistoryRangesOverlap(aSince, aUntil, bSince, bUntil time.Time) bool {
 	return !aUntil.Before(bSince) && !bUntil.Before(aSince)
 }
 
-// QuotaHistoryUnionRange returns the smallest [from, to] interval covering
-// both [since, until] and [subSince, subUntil].
 func QuotaHistoryUnionRange(since, until, subSince, subUntil time.Time) (time.Time, time.Time) {
 	from, to := since, until
 	if subSince.Before(from) {
@@ -282,8 +275,6 @@ func (s *Service) GetOldestActivityMinute(ctx context.Context) (*time.Time, erro
 	return s.stores.Usage.GetOldestActivityMinute(ctx)
 }
 
-// GetOwnerAccountUsageSummary loads trailing 24h and 7d real observed token
-// usage per tool account and provider for the Subscriptions screen and ribbon.
 func (s *Service) GetOwnerAccountUsageSummary(
 	ctx context.Context,
 	ownerUserID int64,
@@ -338,9 +329,6 @@ func parseUsageSpawnLaunches(actions []sessionports.SessionSpawnActionRow) (map[
 	return launches, tids
 }
 
-// UsageSubscriptionsData is what the subscriptions block of the usage screen
-// reads: the owner's accounts with their 24h and 7d activity, and the quota
-// history long enough for a forecast.
 type UsageSubscriptionsData struct {
 	Accounts []domain.UsageAccountInput
 	History  []domain.QuotaHistorySample
@@ -406,8 +394,6 @@ func (s *Service) buildUsageSubscriptionsData(
 	return UsageSubscriptionsData{Accounts: accounts, History: history, Volumes: s.usageCycleVolumes(ctx, ownerUserID, accounts, history, now, unread)}
 }
 
-// UsageLineageData is the handoff chains touching a set of sessions, in the
-// domain shape the usage screen builds lineages from.
 type UsageLineageData struct {
 	Edges    []domain.UsageLineageEdge
 	Sessions []domain.UsageLineageSession
@@ -439,7 +425,6 @@ func (s *Service) GetUsageLineage(ctx context.Context, ownerUserID int64, sessio
 	return out, nil
 }
 
-// UsageSessionMinutes is the minute detail of one session in domain shape.
 type UsageSessionMinutes struct {
 	Found         bool
 	Session       domain.UsageLineageSession
@@ -450,8 +435,6 @@ type UsageSessionMinutes struct {
 	Unread        []apiv3.UnreadPart
 }
 
-// GetUsageSessionMinutes loads the minute detail of one of the owner's sessions
-// over [from, to), with the thread it was launched from when known.
 func (s *Service) GetUsageSessionMinutes(ctx context.Context, ownerUserID, sessionID int64, from, to time.Time) (UsageSessionMinutes, error) {
 	raw, err := s.stores.Usage.GetSessionMinuteDetail(ctx, ownerUserID, sessionID, from, to)
 	if err != nil || !raw.Found {
@@ -484,7 +467,6 @@ func (s *Service) GetUsageSessionMinutes(ctx context.Context, ownerUserID, sessi
 	return out, nil
 }
 
-// loadUsageMinutesThread adds the thread the session was launched from.
 func (s *Service) loadUsageMinutesThread(ctx context.Context, out *UsageSessionMinutes, sessionID int64) {
 	unread := shared.NewUnreadParts(nil)
 	defer func() { out.Unread = unread.List() }()
@@ -507,7 +489,6 @@ func (s *Service) loadUsageMinutesThread(ctx context.Context, out *UsageSessionM
 	}
 }
 
-// usageCycleVolumes reads the volume of every readable quota cycle in one query.
 func (s *Service) usageCycleVolumes(ctx context.Context, ownerUserID int64, accounts []domain.UsageAccountInput, history []domain.QuotaHistorySample, now time.Time, unread *shared.UnreadParts) map[domain.QuotaSeriesKey]domain.UsageCycleVolume {
 	cycles := domain.PlanUsageQuotaCycles(accounts, history, now)
 	if len(cycles) == 0 {

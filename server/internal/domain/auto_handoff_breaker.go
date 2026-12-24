@@ -124,7 +124,6 @@ func HandoffAlertThreads(openThreads []int64, originThreadID int64) []int64 {
 	return openThreads
 }
 
-// AutoHandoffBreakerLabel names a suspended session, with its role if it has one.
 func AutoHandoffBreakerLabel(agent, machine, code string, role *string) string {
 	label := fmt.Sprintf("%s@%s#%s", agent, machine, code)
 	if role != nil && *role != "" {

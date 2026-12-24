@@ -20,7 +20,6 @@ type pendingReport struct {
 	in    OutOfCreditInput
 }
 
-// reportKey names a report: a connector sending it again replaces it.
 func reportKey(actor domain.Actor, in OutOfCreditInput) string {
 	source := strings.ToLower(strings.TrimSpace(in.Provider))
 	if source == "" {

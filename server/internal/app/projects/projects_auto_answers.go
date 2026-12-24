@@ -49,7 +49,6 @@ func (s *Service) SetAutoAnswerProjectThreshold(ctx context.Context, actor domai
 	return s.autoAnswerProjectView(ctx, repo)
 }
 
-// autoAnswerProjectView reads what the owner of a project sees of its threshold.
 func (s *Service) autoAnswerProjectView(ctx context.Context, repo domain.Repository) (apiv3.AutoAnswerProjectSettingsResponse, error) {
 	out := apiv3.AutoAnswerProjectSettingsResponse{Figures: []apiv3.AutoAnswerFigures{}}
 	global, err := s.stores.AutoAnswers.GetGlobalAutoAnswerSetting(ctx, repo.OwnerUserID)

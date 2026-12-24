@@ -21,7 +21,6 @@ const (
 	UserCodeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 )
 
-// RequestEnrollmentInput holds parameters for POST /api/v3/enroll.
 type RequestEnrollmentInput struct {
 	Machine     string
 	Account     string
@@ -29,14 +28,12 @@ type RequestEnrollmentInput struct {
 	RequestedIP string
 }
 
-// RequestEnrollmentResult is returned to the enrolling machine.
 type RequestEnrollmentResult struct {
 	Enrollment domain.Enrollment
 	DeviceCode string
 	ExpiresIn  int
 }
 
-// ExchangeTokenResult is returned once an approved enrollment exchanges its device code.
 type ExchangeTokenResult struct {
 	Token    string
 	Machine  string
@@ -44,7 +41,6 @@ type ExchangeTokenResult struct {
 	Replaced bool
 }
 
-// EnrollmentStores groups the machine and enrollment repositories used by EnrollmentService.
 type EnrollmentStores struct {
 	Machines           machinesports.Machines
 	Tokens             machinesports.Tokens
@@ -57,7 +53,6 @@ type EnrollmentStores struct {
 	InstallationTokens machinesports.InstallationTokens
 }
 
-// EnrollmentService manages the machine device-flow enrollment lifecycle.
 type EnrollmentService struct {
 	tx     ports.TxManager
 	auth   machinesports.UserLookup
@@ -65,7 +60,6 @@ type EnrollmentService struct {
 	clock  ports.Clock
 }
 
-// NewEnrollmentService wires an EnrollmentService with its required ports.
 func NewEnrollmentService(
 	tx ports.TxManager,
 	auth machinesports.UserLookup,
@@ -118,7 +112,6 @@ func (s *EnrollmentService) RequestEnrollment(ctx context.Context, in RequestEnr
 	}, nil
 }
 
-// enrollmentAccount resolves the account an enrollment request targets.
 func (s *EnrollmentService) enrollmentAccount(ctx context.Context, account string) (domain.User, error) {
 	user, err := s.auth.GetUserByLogin(ctx, account)
 	if err == nil {
@@ -157,7 +150,6 @@ func (s *EnrollmentService) createEnrollment(ctx context.Context, enr domain.Enr
 	return created, nil
 }
 
-// GetEnrollmentByCode fetches an enrollment by its 6-character user code.
 func (s *EnrollmentService) GetEnrollmentByCode(ctx context.Context, rawCode string) (domain.Enrollment, error) {
 	code := domain.NormalizeUserCode(rawCode)
 	if len(code) != 6 {
@@ -181,7 +173,6 @@ func (s *EnrollmentService) GetEnrollmentByCode(ctx context.Context, rawCode str
 	return enr, nil
 }
 
-// DenyEnrollment marks a pending enrollment as rejected by an operator.
 func (s *EnrollmentService) DenyEnrollment(ctx context.Context, actor domain.Actor, rawCode, reason string) (domain.Enrollment, error) {
 	if !actor.CanAdmin() {
 		return domain.Enrollment{}, domain.Forbidden(

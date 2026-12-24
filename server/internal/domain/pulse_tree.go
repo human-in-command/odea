@@ -48,7 +48,6 @@ type PulseTreeAncestorInput struct {
 	LaunchThread          *apiv3.PulseLaunchThread
 }
 
-// PulseTreeInput holds all inputs needed by BuildPulseTrees.
 type PulseTreeInput struct {
 	CallerUserID     int64
 	Scope            PulseScope

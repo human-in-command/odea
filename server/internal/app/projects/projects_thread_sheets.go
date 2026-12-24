@@ -14,10 +14,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// -- Thread sheet isolation --------------------------------------------------
-
-// presentSheet is one repository of the thread sheet list with whether every
-// participant that added it is an agent.
 type presentSheet struct {
 	repo            domain.Repository
 	allAddedByAgent bool
@@ -42,8 +38,6 @@ func threadThirdPartyFlags(scope projectports.ThreadScopeInfo, participants []pr
 	return hasThirdParty, agentOpenedGW
 }
 
-// collectPresentSheets matches each agent participant of the owner to its
-// repository, keeping first-seen order and the agent-added flag.
 func (s *Service) collectPresentSheets(ctx context.Context, actor domain.Actor, participants []projectports.ThreadParticipantRepoInfo, forgeMap map[string]string, ownerRepos []domain.Repository, presMap map[int64][]domain.RepositoryPresence) ([]int64, map[int64]*presentSheet, error) {
 	var order []int64
 	present := make(map[int64]*presentSheet)
@@ -127,7 +121,6 @@ func (s *Service) threadSheetItem(ctx context.Context, rid int64, entry *present
 	}, true
 }
 
-// ListThreadSheets lists the directory sheets visible to the caller in one thread.
 func (s *Service) ListThreadSheets(ctx context.Context, actor domain.Actor, threadID int64, isOperatorUI bool) (ThreadSheetsView, error) {
 	// Guests and unauthenticated actors NEVER receive any directory sheet, and must not
 	// be able to probe thread existence across the instance.
@@ -240,8 +233,6 @@ func (s *Service) SetThreadSheetVisibility(ctx context.Context, actor domain.Act
 	})
 }
 
-// participantRepoBySession resolves the repository from the participant's
-// explicit session repository id or remote.
 func (s *Service) participantRepoBySession(ctx context.Context, p projectports.ThreadParticipantRepoInfo, ownerID int64, forgeMap map[string]string) (*domain.Repository, error) {
 	if p.SessionRepoID != nil {
 		repo, err := s.stores.Repositories.GetRepository(ctx, *p.SessionRepoID)
@@ -263,8 +254,6 @@ func (s *Service) participantRepoBySession(ctx context.Context, p projectports.T
 	return nil, nil
 }
 
-// participantRepoByPaths resolves the repository from the participant's
-// working directories, first by recorded presence path then by agent identity.
 func (s *Service) participantRepoByPaths(ctx context.Context, p projectports.ThreadParticipantRepoInfo, ownerID int64, ownerRepos []domain.Repository, presMap map[int64][]domain.RepositoryPresence) (*domain.Repository, error) {
 	var cwds []string
 	for _, c := range []string{p.SessionRepoRoot, p.SessionCWD} {
@@ -296,8 +285,6 @@ func (s *Service) participantRepoByPaths(ctx context.Context, p projectports.Thr
 	return nil, nil
 }
 
-// ResolveRepoForParticipant matches one thread participant to a repository of
-// the owner, by session repository, remote, presence path, then agent identity.
 func (s *Service) ResolveRepoForParticipant(ctx context.Context, p projectports.ThreadParticipantRepoInfo, ownerID int64, forgeMap map[string]string, ownerRepos []domain.Repository, presMap map[int64][]domain.RepositoryPresence) (*domain.Repository, error) {
 	repo, err := s.participantRepoBySession(ctx, p, ownerID, forgeMap)
 	if err != nil || repo != nil {

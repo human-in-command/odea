@@ -34,7 +34,6 @@ const (
 	EndWithoutThreadActiveWindow = 10 * time.Minute
 )
 
-// AccountCreditState represents the credit pressure classification of an account scope.
 type AccountCreditState string
 
 const (
@@ -43,7 +42,6 @@ const (
 	CreditStateWall       AccountCreditState = "wall"
 )
 
-// AllAccountCreditStates returns every valid account credit pressure state.
 func AllAccountCreditStates() []AccountCreditState {
 	return []AccountCreditState{CreditStateOK, CreditStatePreventive, CreditStateWall}
 }
@@ -86,7 +84,6 @@ func (a QuotaAccount) matchedScopes(applicable []string) []QuotaAccount {
 	return nil
 }
 
-// IsSaturated reports whether any active window has reached the 100% ceiling.
 func (a QuotaAccount) IsSaturated() bool {
 	if len(a.Scopes) > 0 && len(a.Quotas) == 0 {
 		for _, sub := range a.Scopes {
@@ -104,7 +101,6 @@ func (a QuotaAccount) IsSaturated() bool {
 	return false
 }
 
-// IsSaturatedFor reports whether any applicable quota scope is saturated.
 func (a QuotaAccount) IsSaturatedFor(applicable []string) bool {
 	if len(a.Scopes) == 0 {
 		return a.IsSaturated()
@@ -117,7 +113,6 @@ func (a QuotaAccount) IsSaturatedFor(applicable []string) bool {
 	return false
 }
 
-// PreventiveThreshold5h computes the dynamic preventive threshold on the 5h window.
 func PreventiveThreshold5h(provider string, activeSessions, idleSessions int, base, floor float64) float64 {
 	if base <= 0 {
 		base = PreventiveThreshold5hBase
@@ -203,7 +198,6 @@ func windowOrder(name string) int {
 	}
 }
 
-// EvaluateAccountState classifies an account's active quota windows into ok, preventive, or wall.
 func EvaluateAccountState(
 	windows []QuotaWindow,
 	now time.Time,

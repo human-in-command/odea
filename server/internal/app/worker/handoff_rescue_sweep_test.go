@@ -13,7 +13,6 @@ import (
 	workerports "odea/server/internal/ports/worker"
 )
 
-// fakeExpiredHandoffRescuer records rescue attempts and replays a fixed outcome.
 type fakeExpiredHandoffRescuer struct {
 	calls   []int64
 	rescued bool
@@ -25,7 +24,6 @@ func (f *fakeExpiredHandoffRescuer) RescueExpiredHandoff(_ context.Context, hand
 	return f.rescued, f.err
 }
 
-// rescueSweepRepo extends stubWorkerRepo with active-handoff sweeping fixtures.
 type rescueSweepRepo struct {
 	*stubWorkerRepo
 	active  []workerports.ActiveHandoff

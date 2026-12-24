@@ -164,7 +164,6 @@ func ChainBusyRefusal(act Action, role string) *Refusal {
 	)
 }
 
-// ParamsToolModel reads the resolved tool and model of an action's parameters.
 func ParamsToolModel(params []byte) (string, string) {
 	p := readChainParams(params)
 	return rawValue[string](p.Tool), rawValue[string](p.Model)
@@ -175,7 +174,6 @@ func ParamsToolModel(params []byte) (string, string) {
 // it may be tried. An empty model excludes the whole account.
 type TriedAttempt = apiv3.LaunchTriedAttempt
 
-// TriedOfParams reads the accumulated tried list from action parameters.
 func TriedOfParams(params []byte) []TriedAttempt {
 	var out []TriedAttempt
 	for _, raw := range rawValue[[]json.RawMessage](readChainParams(params).Tried) {
@@ -298,12 +296,10 @@ func filterInstallationAccounts(ias []InstallationAccount, dropAcc map[int64]boo
 	return out
 }
 
-// modelKey normalizes a model id for comparison (lowercase, bare, dots to dashes).
 func modelKey(modelID string) string {
 	return strings.ReplaceAll(CanonicalModelID(BareModelID(modelID)), ".", "-")
 }
 
-// filterDeclaredModels removes the dropped model ids from a JSON array of strings.
 func filterDeclaredModels(raw []byte, drop map[string]bool) []byte {
 	var list []string
 	if err := json.Unmarshal(raw, &list); err != nil {
@@ -386,7 +382,6 @@ func modelServableOnMachine(m AvailableModel, installations []Installation, accB
 	return false
 }
 
-// declaresModel reports whether a JSON array of model ids contains modelID.
 func declaresModel(raw []byte, modelID string) bool {
 	var list []string
 	if err := json.Unmarshal(raw, &list); err != nil {

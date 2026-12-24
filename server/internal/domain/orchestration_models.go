@@ -97,12 +97,10 @@ func ResolveSessionLevel(tool, modelID, effort string, choices []LevelModelChoic
 	return LevelRoles[LevelOfRank(entry.Rank)]
 }
 
-// NormalizeToolAlias maps common CLI tool aliases to their canonical Odea tool name.
 func NormalizeToolAlias(raw string) string {
 	return ActiveModelCatalog().NormalizeToolAlias(raw)
 }
 
-// ProviderOfTool resolves the provider name for a known CLI tool.
 func ProviderOfTool(tool string) string {
 	return ActiveModelCatalog().ProviderOfTool(tool)
 }
@@ -120,7 +118,6 @@ func OfferModelAllowed(provider, modelID string) bool {
 	return ActiveModelCatalog().OfferModelAllowed(provider, modelID)
 }
 
-// CautionFactor returns the provider caution multiplier tied to quota polling cadence.
 func CautionFactor(provider string) float64 {
 	return ActiveModelCatalog().CautionFactor(provider)
 }
@@ -142,7 +139,6 @@ func ScopesForModel(tool, modelID, provider string) []string {
 	return ActiveModelCatalog().ScopesForModel(tool, modelID, provider)
 }
 
-// ClassifyInFlightSession classifies an open session as "active", "idle", or "dormant".
 func ClassifyInFlightSession(inTurn bool, activityState string, startedAt, lastMessageAt *time.Time, now time.Time) string {
 	if inTurn || strings.EqualFold(strings.TrimSpace(activityState), "working") || strings.EqualFold(strings.TrimSpace(activityState), "travaille") {
 		return "active"

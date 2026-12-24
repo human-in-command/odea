@@ -9,7 +9,6 @@ import (
 // line of the grid: the grid names no model of it that no machine declares yet, and a
 // line naming a model outright keeps a newer one out until the owner chooses it.
 
-// NewerModel says that a newer model of the family serving a level is declared and unused.
 type NewerModel struct {
 	Tool     string
 	Provider string
@@ -28,7 +27,6 @@ type NewerModel struct {
 	Price *NewerModelPrice
 }
 
-// NewerModelPrice is what the catalog says of the newer model itself.
 type NewerModelPrice struct {
 	InputPerM     float64
 	OutputPerM    float64
@@ -146,7 +144,6 @@ func declaredByMachine(insts []Installation, accounts []ToolAccount) []machineMo
 	return out
 }
 
-// of reports whether a declaration is one of the line's tool and provider.
 func (m machineModel) of(l modelLine) bool {
 	return m.tool == l.model.Tool && (m.provider == "" || strings.EqualFold(m.provider, l.model.Account))
 }
@@ -180,7 +177,6 @@ func (l modelLine) newestDeclared(declared []machineModel, version []int) (strin
 	return newest, ids
 }
 
-// machines counts those declaring a newer id, and those declaring it or the used one.
 func (l modelLine) machines(declared []machineModel, used string, newer map[string]bool) (with, total int) {
 	has, either := make(map[int64]bool), make(map[int64]bool)
 	for _, d := range declared {

@@ -27,7 +27,6 @@ type Reaction struct {
 	CreatedAt   time.Time
 }
 
-// ActorHandle returns the canonical handle of the reacting actor.
 func (r Reaction) ActorHandle() string {
 	if r.AgentName == "" {
 		return ""
@@ -38,13 +37,11 @@ func (r Reaction) ActorHandle() string {
 	return r.AgentName + "@" + r.MachineName
 }
 
-// ReactionWho identifies a single reactor for UI tooltips.
 type ReactionWho struct {
 	Name string
 	Me   bool
 }
 
-// ReactionGroup aggregates reactions by emoji for API responses.
 type ReactionGroup struct {
 	Emoji  string
 	Count  int
@@ -147,14 +144,12 @@ func IsSingleEmoji(s string) bool {
 	return isJoinedEmojiSequence(runes)
 }
 
-// isRegionalFlag reports a pair of Regional Indicator Symbols (a country flag).
 func isRegionalFlag(runes []rune) bool {
 	return len(runes) == 2 &&
 		runes[0] >= 0x1F1E6 && runes[0] <= 0x1F1FF &&
 		runes[1] >= 0x1F1E6 && runes[1] <= 0x1F1FF
 }
 
-// isKeycapSequence reports a keycap emoji (#️⃣, *️⃣, 0️⃣..9️⃣).
 func isKeycapSequence(runes []rune) bool {
 	if (len(runes) != 2 && len(runes) != 3) || runes[len(runes)-1] != 0x20E3 {
 		return false

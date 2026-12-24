@@ -58,7 +58,6 @@ func UndecidedBlockStatus(choices []DeckChoice) *string {
 	return &st
 }
 
-// ChoiceResumes reports whether a verdict sends the block back to its author.
 func ChoiceResumes(status string, choices []DeckChoice) bool {
 	key := NormalizeDeckChoiceKey(status)
 	if key == "to_redo" {

@@ -31,7 +31,6 @@ func (s *Service) resolveTargetInScope(ctx context.Context, actor domain.Actor, 
 	return s.attachListeningLiaisonToTarget(ctx, target, teamID)
 }
 
-// resolvePublicAgentRefTarget resolves an agent:<id> participant reference.
 func (s *Service) resolvePublicAgentRefTarget(ctx context.Context, raw, base string, threadID int64) (resolvedTarget, bool, error) {
 	agentID, ok := domain.ParsePublicAgentRef(base)
 	if !ok {
@@ -77,7 +76,6 @@ func (s *Service) resolvePublicAgentRefTarget(ctx context.Context, raw, base str
 	}, true, nil
 }
 
-// resolveDispoTarget resolves a dispo:<n> team availability reference.
 func (s *Service) resolveDispoTarget(ctx context.Context, raw, base string, teamID *int64) (resolvedTarget, bool, error) {
 	if !strings.HasPrefix(strings.ToLower(base), "dispo:") {
 		return resolvedTarget{}, false, nil
@@ -196,7 +194,6 @@ func (s *Service) resolveTarget(ctx context.Context, actor domain.Actor, raw str
 	}, nil
 }
 
-// resolveTargetBySessionCode resolves a target addressed by session code.
 func (s *Service) resolveTargetBySessionCode(ctx context.Context, actor domain.Actor, parsed domain.AgentTarget) (resolvedTarget, error) {
 	sess, err := s.stores.AgentResolution.ResolveSessionByCode(ctx, actor.UserID, parsed.SessionCode)
 	if err != nil {
@@ -310,7 +307,6 @@ func (s *Service) resolveAgentLiveSessionTarget(ctx context.Context, actor domai
 	return resolvedTarget{}, false, nil
 }
 
-// formatSessionList renders sessions as handle#code "role", comma separated.
 func formatSessionList(list []domain.SessionDetail) string {
 	parts := make([]string, 0, len(list))
 	for _, d := range list {
@@ -353,7 +349,6 @@ func (s *Service) verifyRefersToVisible(ctx context.Context, actor domain.Actor,
 	}
 }
 
-// refersToVisibleInPersonalThread checks visibility of a personal thread.
 func (s *Service) refersToVisibleInPersonalThread(ctx context.Context, actor domain.Actor, creator resolvedActorIdentity, refTh domain.Thread, isPart bool, notFoundErr error) error {
 	if refTh.OwnerUserID != nil && *refTh.OwnerUserID == actor.UserID {
 		return nil
@@ -377,7 +372,6 @@ func (s *Service) refersToVisibleInPersonalThread(ctx context.Context, actor dom
 	return notFoundErr
 }
 
-// refersToVisibleInParticipantsTeamThread checks a participants-visible team thread.
 func (s *Service) refersToVisibleInParticipantsTeamThread(ctx context.Context, actor domain.Actor, refTh domain.Thread, isPart bool, notFoundErr error) error {
 	if actor.Kind == domain.ActorSession {
 		if isPart {
@@ -396,7 +390,6 @@ func (s *Service) refersToVisibleInParticipantsTeamThread(ctx context.Context, a
 	return notFoundErr
 }
 
-// refersToVisibleInOpenTeamThread checks an open team thread reference.
 func (s *Service) refersToVisibleInOpenTeamThread(ctx context.Context, actor domain.Actor, creator resolvedActorIdentity, refTh domain.Thread, isPart bool, notFoundErr error) error {
 	if isPart {
 		return nil

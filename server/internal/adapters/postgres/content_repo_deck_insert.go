@@ -72,8 +72,8 @@ func (r *ContentRepo) InsertSectionBlock(ctx context.Context, deckID, originThre
 	q := QuerierFromContext(ctx, r.pool)
 	var blockID int64
 	if err := q.QueryRow(ctx, `
-		INSERT INTO blocks (deck_id, thread_id, position, type, content, status, version, created_by, created_at, owner_agent, updated_by, updated_at)
-		VALUES ($1, $2, $3, 'section', $4, NULL, 1, $5, $6, $5, $5, $6)
+		INSERT INTO blocks (deck_id, thread_id, position, type, content, status, version, created_by, created_at, owner_agent, updated_by, updated_at, round)
+		VALUES ($1, $2, $3, 'section', $4, NULL, 1, $5, $6, $5, $5, $6, (SELECT round FROM decks WHERE id = $1))
 		RETURNING id
 	`, deckID, originThreadID, pos, content, humanAgentID, now).Scan(&blockID); err != nil {
 		return 0, fmt.Errorf("insert section block: %w", err)
@@ -84,8 +84,9 @@ func (r *ContentRepo) InsertSectionBlock(ctx context.Context, deckID, originThre
 func (r *ContentRepo) InsertSectionBlockVersion(ctx context.Context, blockID int64, content string, pos int, humanAgentID int64, now time.Time) error {
 	q := QuerierFromContext(ctx, r.pool)
 	if _, err := q.Exec(ctx, `
-		INSERT INTO block_versions (block_id, version, operation, content, position, archived, status, by_agent, at)
-		VALUES ($1, 1, 'add', $2, $3, FALSE, NULL, $4, $5)
+		INSERT INTO block_versions (block_id, version, operation, content, position, archived, status, by_agent, at, round)
+		VALUES ($1, 1, 'add', $2, $3, FALSE, NULL, $4, $5,
+			(SELECT d.round FROM blocks b JOIN decks d ON d.id = b.deck_id WHERE b.id = $1))
 	`, blockID, content, pos, humanAgentID, now); err != nil {
 		return fmt.Errorf("insert section version: %w", err)
 	}

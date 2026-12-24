@@ -81,7 +81,6 @@ func ParseMachineLoadBatch(now time.Time, minutes []apiv3.MachineLoadMinute) ([]
 	return out, nil
 }
 
-// machineLoadSample checks the figures of one minute and copies them.
 func machineLoadSample(i int, at time.Time, m apiv3.MachineLoadMinute) (MachineLoadSample, error) {
 	if m.CPUPercent != nil && !apiv3.ValidMachineLoadPercent(*m.CPUPercent) {
 		return MachineLoadSample{}, machineLoadPercentRefusal(i, "cpu_percent")

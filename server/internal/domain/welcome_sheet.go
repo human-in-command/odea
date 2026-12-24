@@ -77,7 +77,6 @@ func WelcomeSheetRules() []string {
 	}
 }
 
-// WelcomeMainCommands returns the canonical main commands block for `?access=command`.
 func WelcomeMainCommands() string {
 	return strings.Join([]string{
 		"  odea threads — my open threads",
@@ -123,7 +122,6 @@ func WelcomeToolLabel(agentType string) string {
 	return agentType
 }
 
-// UnderPowerShell reports whether the session writes from PowerShell.
 func UnderPowerShell(osName, shell string) bool {
 	if trimmed := strings.TrimSpace(shell); trimmed != "" {
 		norm := strings.ReplaceAll(trimmed, "\\", "/")

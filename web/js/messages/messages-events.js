@@ -9,8 +9,8 @@
 import { $$, api, clear, doSessionName, errorBox, h, timeDateWhen, when } from '../core/core.js';
 import { thumbnail } from '../attachments/attachments.js';
 import { isDeckLine } from '../decks/decks-pure.js';
-import { indexThreadDocuments, isArchiveLine, isDepositLine, isPinLine, threadLineDocumentStatus,
-  threadLineSign } from '../documents/documents-pure.js';
+import { indexThreadDocuments, isArchiveLine, isDepositLine, isPinLine, threadDocSignature,
+  threadLineDocumentStatus, threadLineSign } from '../documents/documents-pure.js';
 import { classifyEvent, eventRendering, isBlockLine, isDocumentRemarkLine,
   isPendingInviteForCurrentUser, mergeEvents, withdrawnQuestion } from '../events/events-pure.js';
 import { payload } from '../events/events-shared-pure.js';
@@ -98,11 +98,7 @@ function eventIcon(family) {
  * @param {ThreadDocLineView[] | null | undefined} lines
  */
 function threadDocsSignature(lines) {
-  return (lines || []).map((l) => {
-    const e = l && (l.state || (l.human_state && l.human_state.state) || '');
-    const c = l && (l.comment || (l.human_state && l.human_state.comment) || '');
-    return `${l.cle}:${l.archived_at ? 1 : 0}:${e}:${c}:${l.to_review ?? ''}:${l.blocks ?? ''}:${l.audience || ''}`;
-  }).join('|');
+  return (lines || []).map((l) => `${l.cle}:${threadDocSignature(l)}`).join('|');
 }
 
 /**

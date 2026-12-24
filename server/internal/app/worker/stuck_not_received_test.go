@@ -20,7 +20,6 @@ type notReceivedAlertLine struct {
 	Body      string
 }
 
-// fakeNotReceivedWorkerRepo extends the stuck fake with receipt-lag fixtures.
 type fakeNotReceivedWorkerRepo struct {
 	fakeStuckWorkerRepo
 	candidates  []workerports.MessageNotReceivedCandidate

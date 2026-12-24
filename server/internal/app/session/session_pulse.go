@@ -17,8 +17,6 @@ type UnreadParts = shared.UnreadParts
 // NewUnreadParts builds an empty record; a nil logger means slog.Default().
 func NewUnreadParts(logger *slog.Logger) *UnreadParts { return shared.NewUnreadParts(logger) }
 
-// PulseSnapshot aggregates the durable agent, thread-link, ended-session,
-// open-session, and launch-lineage rows required by the pulse endpoint.
 type PulseSnapshot struct {
 	Agents              []sessionports.PulseAgentRow
 	MachineIDs          []int64
@@ -29,8 +27,7 @@ type PulseSnapshot struct {
 	OpenSessionsByAgent map[int64][]sessionports.PulseOpenSessionRow
 	AllOpenSessionIDs   []int64
 	SessionAncestors    []sessionports.PulseSessionAncestorRow
-	// Unread names the secondary reads that failed.
-	Unread []apiv3.UnreadPart
+	Unread              []apiv3.UnreadPart
 }
 
 // GetPulseSnapshot loads visible agents and batch-loads their thread links,
@@ -86,7 +83,6 @@ func (s *Service) GetPulseSnapshot(ctx context.Context, platformAdmin bool, user
 	return snap, nil
 }
 
-// ListPulseLaunchThreads loads id, subject, and goal for pre-filtered readable thread IDs.
 func (s *Service) ListPulseLaunchThreads(ctx context.Context, threadIDs []int64) ([]sessionports.PulseLaunchThreadRow, error) {
 	if len(threadIDs) == 0 {
 		return nil, nil

@@ -14,7 +14,6 @@ import (
 // expired login) takes nothing out: a read failure must not stop the launches. A
 // reading that gives a reset and no share used leaves the filling unknown.
 
-// readProviders are those whose filling a connector knows how to read.
 var readProviders = map[string]bool{
 	"anthropic":  true,
 	"google":     true,

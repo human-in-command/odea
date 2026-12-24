@@ -52,7 +52,6 @@ func (s *Service) completeHandoffInAttachTx(
 	return false, 0, nil, nil
 }
 
-// resolveAttachHandoff resolves the handoff by param ID first, then by action.
 func (s *Service) resolveAttachHandoff(txCtx context.Context, act domain.Action, paramHandoffID int64) (domain.Handoff, bool) {
 	if paramHandoffID > 0 {
 		if h, hErr := s.stores.HandoffCore.GetHandoffByID(txCtx, paramHandoffID); hErr == nil {
@@ -65,7 +64,6 @@ func (s *Service) resolveAttachHandoff(txCtx context.Context, act domain.Action,
 	return domain.Handoff{}, false
 }
 
-// attachPredecessor resolves the predecessor session and its display label.
 func (s *Service) attachPredecessor(txCtx context.Context, handoff domain.Handoff) (domain.SessionDetail, bool, string) {
 	predLabel := fmt.Sprintf("session #%d", handoff.SessionID)
 	var oldSess domain.SessionDetail
@@ -117,7 +115,6 @@ func (s *Service) checkHandoffAttachmentGuard(txCtx context.Context, handoff dom
 	return true, nil
 }
 
-// completeAttachedHandoff completes the handoff attachment for a successor.
 func (s *Service) completeAttachedHandoff(txCtx context.Context, handoff domain.Handoff, oldSess domain.SessionDetail, sess domain.SessionDetail, predLabel string, now time.Time) (bool, []domain.HandoffTransferredThread, error) {
 	succLabel := fmt.Sprintf("%s#%s", sess.Handle(), sess.Code)
 	relayContent := domain.HandoffLineContent(predLabel, succLabel)
@@ -138,7 +135,6 @@ func (s *Service) completeAttachedHandoff(txCtx context.Context, handoff domain.
 	return done, transferredThreads, nil
 }
 
-// noteLateSuccessorOnAbandoned links the successor to an abandoned handoff.
 func (s *Service) noteLateSuccessorOnAbandoned(txCtx context.Context, handoff domain.Handoff, sess domain.SessionDetail, predLabel string, now time.Time) error {
 	if err := s.stores.HandoffRelay.SetAbandonedHandoffSuccessor(txCtx, handoff.ID, sess.ID); err != nil {
 		return err
@@ -414,7 +410,6 @@ func (s *Service) prepareHandoffDepositLaunch(ctx context.Context, actor domain.
 	return prep, nil
 }
 
-// handoffDepositLaunchParams holds the built deposit launch parameters.
 type handoffDepositLaunchParams struct {
 	paramsJSON      []byte
 	originThreadID  *int64
@@ -425,7 +420,6 @@ type handoffDepositLaunchParams struct {
 	reqSessionID    *int64
 }
 
-// buildHandoffDepositParams builds the spawn action parameters for a deposit.
 func (s *Service) buildHandoffDepositParams(ctx context.Context, actor domain.Actor, sess domain.SessionDetail, handoff domain.Handoff, prep preparedHandoff, handoffParams handoffParameters, trimmed string, now time.Time) (handoffDepositLaunchParams, error) {
 	requesterLabel := strings.TrimSpace(handoff.RequesterHandle)
 	if requesterLabel == "" {
@@ -557,7 +551,6 @@ func (s *Service) rearbitrateSetAsideChoice(ctx context.Context, sess domain.Ses
 	return true, nil
 }
 
-// predecessorEnded reports whether the handoff's predecessor session has ended.
 func (s *Service) predecessorEnded(txCtx context.Context, handoff domain.Handoff) bool {
 	ended := false
 	if s.sessions != nil {

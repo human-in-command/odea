@@ -20,10 +20,8 @@ const (
 	SessionStateNoSession     = apiv3.SessionStateNoSession
 )
 
-// AllSessionStates returns every session state.
 func AllSessionStates() []SessionState { return apiv3.AllSessionStates() }
 
-// PulseScope aliases apiv3.PulseScope so domain and httpapi share the closed list.
 type PulseScope = apiv3.PulseScope
 
 // Pulse scopes.
@@ -33,7 +31,6 @@ const (
 	PulseScopeAll     = apiv3.PulseScopeAll
 )
 
-// AllPulseScopes returns every pulse scope mode.
 func AllPulseScopes() []PulseScope { return apiv3.AllPulseScopes() }
 
 // AuditActorKind is who did what in the audit log (audit_log.actor_kind). It is
@@ -48,12 +45,10 @@ const (
 	AuditActorSystem  = "system"
 )
 
-// AllAuditActorKinds returns every audit actor kind.
 func AllAuditActorKinds() []AuditActorKind {
 	return []AuditActorKind{AuditActorUser, AuditActorAgent, AuditActorService, AuditActorSystem}
 }
 
-// Valid reports whether k is one of the closed list.
 func (k AuditActorKind) Valid() bool { return inList(k, AllAuditActorKinds()) }
 
 // EnrollRepoState aliases apiv3.EnrollRepoState so domain and httpapi share the
@@ -68,7 +63,6 @@ const (
 	EnrollRepoStateRetired = apiv3.EnrollRepoStateRetired
 )
 
-// AllEnrollRepoStates returns every enrollment repository state.
 func AllEnrollRepoStates() []EnrollRepoState { return apiv3.AllEnrollRepoStates() }
 
 // ToolAccountState aliases apiv3.ToolAccountState so domain, httpapi, and
@@ -83,10 +77,8 @@ const (
 	ToolAccountStateAbsent    = apiv3.ToolAccountStateAbsent
 )
 
-// AllToolAccountStates returns every tool account state.
 func AllToolAccountStates() []ToolAccountState { return apiv3.AllToolAccountStates() }
 
-// ToolAccountMode is the operational mode of a tool account.
 type ToolAccountMode string
 
 // Tool account modes.
@@ -96,7 +88,6 @@ const (
 	ToolAccountModeManualOnly ToolAccountMode = "manual_only"
 )
 
-// AllToolAccountModes returns every tool account mode.
 func AllToolAccountModes() []ToolAccountMode {
 	return []ToolAccountMode{
 		ToolAccountModeActive,
@@ -105,7 +96,6 @@ func AllToolAccountModes() []ToolAccountMode {
 	}
 }
 
-// Valid reports whether m is one of the closed list.
 func (m ToolAccountMode) Valid() bool { return inList(m, AllToolAccountModes()) }
 
 // CapabilityAnswerState aliases apiv3.CapabilityAnswerState so domain, httpapi,
@@ -118,10 +108,8 @@ const (
 	CapabilityAnswerNo  = apiv3.CapabilityAnswerNo
 )
 
-// AllCapabilityAnswerStates returns every capability answer state.
 func AllCapabilityAnswerStates() []CapabilityAnswerState { return apiv3.AllCapabilityAnswerStates() }
 
-// ConnectorHealthState is the connection health state of a machine connector.
 type ConnectorHealthState string
 
 // Connector health states.
@@ -132,7 +120,6 @@ const (
 	ConnectorHealthDegraded     ConnectorHealthState = "degraded"
 )
 
-// AllConnectorHealthStates returns every connector health state.
 func AllConnectorHealthStates() []ConnectorHealthState {
 	return []ConnectorHealthState{
 		ConnectorHealthConnected,
@@ -142,10 +129,8 @@ func AllConnectorHealthStates() []ConnectorHealthState {
 	}
 }
 
-// Valid reports whether s is one of the closed list.
 func (s ConnectorHealthState) Valid() bool { return inList(s, AllConnectorHealthStates()) }
 
-// EnrollmentState is the lifecycle state of a machine/application enrollment.
 type EnrollmentState string
 
 // Enrollment states.
@@ -157,7 +142,6 @@ const (
 	EnrollmentStateExpired   EnrollmentState = "expired"
 )
 
-// AllEnrollmentStates returns every enrollment state.
 func AllEnrollmentStates() []EnrollmentState {
 	return []EnrollmentState{
 		EnrollmentStatePending,
@@ -168,10 +152,8 @@ func AllEnrollmentStates() []EnrollmentState {
 	}
 }
 
-// Valid reports whether s is one of the closed list.
 func (s EnrollmentState) Valid() bool { return inList(s, AllEnrollmentStates()) }
 
-// StarterState is the availability state of a session starter.
 type StarterState string
 
 // Starter states.
@@ -180,12 +162,10 @@ const (
 	StarterStateUnavailable StarterState = "unavailable"
 )
 
-// AllStarterStates returns every starter state.
 func AllStarterStates() []StarterState {
 	return []StarterState{StarterStateReady, StarterStateUnavailable}
 }
 
-// Valid reports whether s is one of the closed list.
 func (s StarterState) Valid() bool { return inList(s, AllStarterStates()) }
 
 // PresenceState aliases apiv3.PresenceState so domain and httpapi share the
@@ -228,7 +208,6 @@ const (
 	UsageWindowCustom = apiv3.UsageWindowCustom
 )
 
-// AllUsageWindowNames returns every usage window name.
 func AllUsageWindowNames() []UsageWindowName {
 	return apiv3.AllUsageWindowNames()
 }
@@ -287,7 +266,6 @@ const (
 	CapabilityLevelMachine      = apiv3.CapabilityLevelMachine
 )
 
-// AllCapabilityLevels returns every capability level.
 func AllCapabilityLevels() []CapabilityLevel { return apiv3.AllCapabilityLevels() }
 
 // ToolAccountType aliases apiv3.ToolAccountType so domain, httpapi, and
@@ -353,7 +331,6 @@ const (
 	SessionOutcomeResumed  = apiv3.SessionOutcomeResumed
 )
 
-// AvailabilityDirection is the direction of an agent's team availability.
 type AvailabilityDirection string
 
 // Availability directions.
@@ -363,15 +340,12 @@ const (
 	AvailabilityDirectionBoth   AvailabilityDirection = "both"
 )
 
-// AllAvailabilityDirections returns every availability direction.
 func AllAvailabilityDirections() []AvailabilityDirection {
 	return []AvailabilityDirection{AvailabilityDirectionListen, AvailabilityDirectionOpen, AvailabilityDirectionBoth}
 }
 
-// Valid reports whether d is one of the closed list.
 func (d AvailabilityDirection) Valid() bool { return inList(d, AllAvailabilityDirections()) }
 
-// AvailabilityActivityRole is the role of an agent in an availability activity item.
 type AvailabilityActivityRole string
 
 // Availability activity roles.
@@ -380,12 +354,10 @@ const (
 	AvailabilityActivityRoleTaker     AvailabilityActivityRole = "taker"
 )
 
-// AllAvailabilityActivityRoles returns every availability activity role.
 func AllAvailabilityActivityRoles() []AvailabilityActivityRole {
 	return []AvailabilityActivityRole{AvailabilityActivityRoleAnnouncer, AvailabilityActivityRoleTaker}
 }
 
-// Valid reports whether r is one of the closed list.
 func (r AvailabilityActivityRole) Valid() bool { return inList(r, AllAvailabilityActivityRoles()) }
 
 // SessionAnswerReason is why a session will not answer for now (#895).
@@ -397,15 +369,12 @@ const (
 	SessionAnswerReasonSubscriptionPaused    SessionAnswerReason = AnswerReasonSubscriptionPaused
 )
 
-// AllSessionAnswerReasons returns every session answer reason.
 func AllSessionAnswerReasons() []SessionAnswerReason {
 	return []SessionAnswerReason{SessionAnswerReasonSubscriptionSuspended, SessionAnswerReasonSubscriptionPaused}
 }
 
-// Valid reports whether r is one of the closed list.
 func (r SessionAnswerReason) Valid() bool { return inList(r, AllSessionAnswerReasons()) }
 
-// CapabilityScope is the scope of a capability definition in the catalog.
 type CapabilityScope string
 
 // Capability scopes.
@@ -416,7 +385,6 @@ const (
 	CapabilityScopeSession      CapabilityScope = "session"
 )
 
-// AllCapabilityScopes returns every capability scope.
 func AllCapabilityScopes() []CapabilityScope {
 	return []CapabilityScope{
 		CapabilityScopeAccount,
@@ -426,7 +394,6 @@ func AllCapabilityScopes() []CapabilityScope {
 	}
 }
 
-// Valid reports whether s is one of the closed list.
 func (s CapabilityScope) Valid() bool { return inList(s, AllCapabilityScopes()) }
 
 // CapabilityEntryKind aliases apiv3.CapabilityEntryKind so domain, httpapi,
@@ -454,7 +421,6 @@ const (
 	EffortLevelMax    EffortLevel = "max"
 )
 
-// AllEffortLevels returns every effort level.
 func AllEffortLevels() []EffortLevel {
 	return []EffortLevel{
 		EffortLevelLow, EffortLevelMedium, EffortLevelHigh,
@@ -462,5 +428,4 @@ func AllEffortLevels() []EffortLevel {
 	}
 }
 
-// Valid reports whether e is one of the closed list.
 func (e EffortLevel) Valid() bool { return inList(e, AllEffortLevels()) }

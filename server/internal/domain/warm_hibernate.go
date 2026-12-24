@@ -37,7 +37,6 @@ type WarmHibernateSettings struct {
 	FallbackTokens   *int64
 }
 
-// DefaultWarmHibernateSettings returns the conservative defaults (disabled).
 func DefaultWarmHibernateSettings() WarmHibernateSettings {
 	return WarmHibernateSettings{
 		Enabled:     WarmHibernateDefaultEnabled,
@@ -46,7 +45,6 @@ func DefaultWarmHibernateSettings() WarmHibernateSettings {
 	}
 }
 
-// EffectiveIdleMinutes returns IdleMinutes or the default when unset.
 func (s WarmHibernateSettings) EffectiveIdleMinutes() int {
 	if s.IdleMinutes <= 0 {
 		return WarmHibernateDefaultIdleMinutes
@@ -54,7 +52,6 @@ func (s WarmHibernateSettings) EffectiveIdleMinutes() int {
 	return s.IdleMinutes
 }
 
-// EffectiveContextMin returns ContextMin or the default when unset.
 func (s WarmHibernateSettings) EffectiveContextMin() int {
 	if s.ContextMin <= 0 {
 		return WarmHibernateDefaultContextMin

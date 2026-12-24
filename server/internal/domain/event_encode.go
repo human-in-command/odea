@@ -15,17 +15,14 @@ func EncodeEventFields(ev ThreadEvent) (event string, data []byte, err error) {
 	return string(kind), raw, nil
 }
 
-// AgentEventActor is an agent or session named by its handle.
 func AgentEventActor(name string) EventActor {
 	return EventActor{Kind: EventActorAgent, Name: strings.TrimSpace(name)}
 }
 
-// HumanEventActor is a person named by their display name.
 func HumanEventActor(name string) EventActor {
 	return EventActor{Kind: EventActorHuman, Name: strings.TrimSpace(name)}
 }
 
-// SystemEventActorName is how a line names Odea itself.
 const SystemEventActorName = "Odea"
 
 // SystemEventActor is Odea itself acting without a person or an agent.
@@ -45,7 +42,6 @@ func EventActorOf(actor Actor, name string) EventActor {
 	return AgentEventActor(name)
 }
 
-// WakeCadenceLabel describes how often a wake-up fires, for its thread line.
 func WakeCadenceLabel(intervalSeconds *int, days string) string {
 	if intervalSeconds != nil && *intervalSeconds > 0 {
 		if *intervalSeconds%3600 == 0 {

@@ -1,7 +1,5 @@
 package worker
 
-// Worker sweeper tick: permissions, freshness, idle sessions and orphan actions.
-
 import (
 	"context"
 	"encoding/json"
@@ -16,12 +14,6 @@ import (
 	workerports "odea/server/internal/ports/worker"
 )
 
-// --- 8. Periodic Sweeper ---
-
-// RunSweeperTick executes one full periodic sweeper pass:
-// thread freshness, idle session expiry, orphan action expiry, handoff
-// timeouts and gentle ends, pending invitation expiry, availability expiry,
-// and retention purges.
 func (s *Service) RunSweeperTick(ctx context.Context) (int, error) {
 	var (
 		effects          int
@@ -141,8 +133,6 @@ func (s *Service) purgeExpiredState(ctx context.Context) {
 	}
 }
 
-// runSweeperRetention purges expired records and archives old unattached
-// attachments, returning the archived-attachment effect count.
 func (s *Service) runSweeperRetention(ctx context.Context, now time.Time) (int, error) {
 	actCutoff := now.AddDate(0, 0, -s.cfg.ActivityRetentionDays)
 	authCutoff := now.AddDate(0, 0, -s.cfg.AuthRetentionDays)
@@ -175,8 +165,6 @@ func (s *Service) runSweeperRetention(ctx context.Context, now time.Time) (int, 
 	return 0, nil
 }
 
-// sweepPermissions closes the permission wait cards of ended sessions and the
-// open permission requests whose session ended or whose deadline passed.
 func (s *Service) sweepPermissions(ctx context.Context, now time.Time) (int, []workerports.SweptPermissionRequest, error) {
 	var (
 		count int
@@ -212,7 +200,6 @@ func (s *Service) publishSweptPermissions(ctx context.Context, swept []workerpor
 	}
 }
 
-// SweepThreadFreshness closes stale open threads and archives old closed threads.
 func (s *Service) SweepThreadFreshness(ctx context.Context, now time.Time) (int, error) {
 	n, _, err := s.sweepThreadFreshness(ctx, now)
 	return n, err
@@ -369,7 +356,6 @@ func (s *Service) sweepOrphanActions(ctx context.Context, now time.Time) (int, [
 	return count, events, nil
 }
 
-// expiredActionResult is the result stored on an action that expired.
 type expiredActionResult struct {
 	Detail        string `json:"detail"`
 	Expired       bool   `json:"expired"`
@@ -377,8 +363,6 @@ type expiredActionResult struct {
 	Status        string `json:"status"`
 }
 
-// orphanActionExpiryReason returns the expiry reason for an orphan action
-// past its requested/in-progress timeout, or "" when not expired.
 func (s *Service) orphanActionExpiryReason(act workerports.OrphanAction, now time.Time) string {
 	switch act.State {
 	case domain.ActionStateRequested:
@@ -393,7 +377,6 @@ func (s *Service) orphanActionExpiryReason(act workerports.OrphanAction, now tim
 	return ""
 }
 
-// failOrphanAction fails one orphan action and posts its failure side effects.
 func (s *Service) failOrphanAction(ctx context.Context, act workerports.OrphanAction, reason string, resPayload []byte, now time.Time) (bool, error) {
 	var failed bool
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
@@ -416,7 +399,6 @@ func (s *Service) failOrphanAction(ctx context.Context, act workerports.OrphanAc
 	return failed, nil
 }
 
-// settleOrphanLaunch reports a failed orphan launch and abandons its handoff.
 func (s *Service) settleOrphanLaunch(ctx context.Context, act workerports.OrphanAction, reason string, now time.Time) error {
 	if act.OriginThreadID != nil {
 		failEvent, evData, err := domain.EncodeEventFields(domain.LaunchFailedEvent{
@@ -434,7 +416,6 @@ func (s *Service) settleOrphanLaunch(ctx context.Context, act workerports.Orphan
 	return err
 }
 
-// settleOrphanTerminate marks the handoff end failed and reports the failed termination.
 func (s *Service) settleOrphanTerminate(ctx context.Context, act workerports.OrphanAction, reason string, now time.Time) error {
 	if err := s.stores.HandoffActionSweep.MarkHandoffEndFailedByAction(ctx, act.ID); err != nil {
 		return err
@@ -466,7 +447,6 @@ func fallbackMachine(name string) string {
 	return name
 }
 
-// RunStuckSessionsTick evaluates stuck-agent conditions under an advisory lock.
 func (s *Service) RunStuckSessionsTick(ctx context.Context) (int, error) {
 	if s == nil || s.stuck == nil {
 		return 0, nil

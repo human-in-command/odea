@@ -7,7 +7,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// UIPeopleMember describes one organization member on the People screen.
 type UIPeopleMember struct {
 	Login       string
 	DisplayName string
@@ -18,7 +17,6 @@ type UIPeopleMember struct {
 	IsMe        bool
 }
 
-// UIPeopleTeam describes one organization team with its context tags and member logins.
 type UIPeopleTeam struct {
 	ID          int64
 	Name        string
@@ -29,7 +27,6 @@ type UIPeopleTeam struct {
 	CreatedAt   time.Time
 }
 
-// UIPeopleInvitation describes an invitation with computed lifecycle state and anonymized actors.
 type UIPeopleInvitation struct {
 	ID        int64
 	TeamID    *int64
@@ -46,7 +43,6 @@ type UIPeopleInvitation struct {
 	UsedBy    *string
 }
 
-// UIPeopleFormer describes a former organization member.
 type UIPeopleFormer struct {
 	Login       string
 	DisplayName string
@@ -55,7 +51,6 @@ type UIPeopleFormer struct {
 	Elsewhere   bool
 }
 
-// UIPeopleOrgEntry describes an organization row (member org or admin summary).
 type UIPeopleOrgEntry struct {
 	IsOwnSummary bool
 	ID           int64
@@ -186,7 +181,6 @@ func (s *Service) buildPeopleOrgInvitations(ctx context.Context, orgID int64, lo
 	return invitations, former, suspended, nil
 }
 
-// ListPeopleOrganizations builds the People view organizations list for the caller.
 func (s *Service) ListPeopleOrganizations(ctx context.Context, actor domain.Actor) ([]UIPeopleOrgEntry, error) {
 	userID, isAdmin, err := requireUIActor(actor)
 	if err != nil {

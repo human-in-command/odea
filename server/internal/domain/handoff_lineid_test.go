@@ -5,7 +5,6 @@ import (
 	"testing"
 )
 
-// TestHandoffLineID verifies extraction of the handoff id from raw event data.
 func TestHandoffLineID(t *testing.T) {
 	cases := []struct {
 		name string
@@ -32,7 +31,6 @@ func TestHandoffLineID(t *testing.T) {
 	}
 }
 
-// TestHandoffLineIDFromJSON parses raw JSON and extracts handoff_id.
 func TestHandoffLineIDFromJSON(t *testing.T) {
 	cases := []struct {
 		name string

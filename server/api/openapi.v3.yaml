@@ -5327,7 +5327,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Apiv3BlockResponse'
+                $ref: '#/components/schemas/Apiv3BlockEditedResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -5368,7 +5368,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Apiv3BlockResponse'
+                $ref: '#/components/schemas/Apiv3BlockEditedResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -5540,7 +5540,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Apiv3BlockResponse'
+                $ref: '#/components/schemas/Apiv3BlockEditedResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -13480,7 +13480,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Apiv3BlockResponse'
+                $ref: '#/components/schemas/Apiv3BlockEditedResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -13522,7 +13522,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Apiv3BlockResponse'
+                $ref: '#/components/schemas/Apiv3BlockEditedResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -13655,7 +13655,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Apiv3BlockResponse'
+                $ref: '#/components/schemas/Apiv3BlockEditedResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -24153,6 +24153,7 @@ components:
       required:
         - block
         - round
+        - warnings
       properties:
         block:
           $ref: '#/components/schemas/Apiv3BlockResponse'
@@ -24160,6 +24161,12 @@ components:
           $ref: '#/components/schemas/Apiv3DeckFileLineResponse'
         round:
           type: integer
+        warnings:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3DeckWarning'
     Apiv3DeckLifecycleResponse:
       type: object
       required:
@@ -24795,6 +24802,7 @@ components:
           enum:
             - deck_question_not_shown
             - deck_without_question
+            - next_version_in_draft
             - panels_without_recommended
             - panels_without_title
             - questions_without_file
