@@ -278,8 +278,7 @@ function createExitActions({ tid, docId, state, back, signalDoc, brs, sendRemark
   /**
    * Sends the general remark (if any), then the feedback. `answerAction` picks which:
    * `send` wakes the agent, the deck not filed (its next round shows in it); `validate`
-   * settles and files it (#123). Once the server has confirmed, the deck closes and the
-   * reader goes back where they came from; a failure keeps it open with its answer.
+   * settles and files it (#123), then the deck closes.
    */
   async function exitPast() {
     if (state.busy || state.sending.size) return;
@@ -392,10 +391,7 @@ export function createDeckActions({
   const { detachAction, actionError, archiveAction, togglePin } = createDocumentActions({ ...ctx, drawActions });
   const { setHuman, listAction, reclassify, updateNext, goNext, confirmArchiver } = createListActions({ ...ctx, drawActions, actionError, archiveAction });
   const exitPast = createExitActions({ ...ctx, drawActions, actionError, setHuman });
-  /**
-   * Filing without answering: never loses nor sends an answer by surprise. Once the filing is
-   * confirmed, the deck closes like after a send.
-   */
+  /** Filing without answering: never loses nor sends an answer by surprise. */
   async function fileUnanswered(/** @type {boolean} */ unsent) {
     if (!unsent) { if (await listAction('file')) back(); return; }
     showConfirmDialog(box, tp('te.file_unsent_q'), tp('te.file_unsent_d'),

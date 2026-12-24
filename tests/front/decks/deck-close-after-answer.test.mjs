@@ -1,10 +1,3 @@
-// The deck closes once the server has confirmed its answer or its filing (#2449), and stays open
-// with its error when the server refuses. The actions run against a small fake DOM and a
-// stubbed fetch: no browser.
-//
-// COMMAND (from the repository root):
-//   TZ=UTC node --test tests/front/decks/deck-close-after-answer.test.mjs
-
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -59,7 +52,6 @@ class FakeNode {
   contains() { return false; }
 }
 
-/** Installs the globals the deck modules touch; returns the function that restores them. */
 function installFakeDom(fetchHandler) {
   const store = new Map();
   const storage = {
@@ -130,10 +122,6 @@ function installFakeDom(fetchHandler) {
 const CHOICES = [{ key: 'kept', label: 'Keep it' }, { key: 'to_redo', label: 'Redo it', resume: true }];
 const panel = (id, status) => ({ id, type: 'text', content: 'A', status, choices: CHOICES });
 
-/**
- * Runs `use` with the actions of a deck, `back` counted, every write recorded. `refuse` is the
- * status the server answers to a write: 200 confirms it.
- */
 async function withDeck(refuse, use) {
   setAppLanguage('en');
   const posts = [];
@@ -161,7 +149,7 @@ async function withDeck(refuse, use) {
       next: null,
     };
     const lineState = new FakeNode(1, 'div');
-    lineState.hidden = true; // the error line of the screen starts hidden
+    lineState.hidden = true;
     const actions = createDeckActions({
       tid: 42,
       docId: 5,
