@@ -13,7 +13,7 @@ import { forestEnd, forestSpan } from './network-forest-pure.js';
 import { endOf, forestLots } from './network-forest-lots-pure.js';
 import { shownOf } from './network-sieve.js';
 import { replayCut } from './network-timeline.js';
-import { replaySlice } from './network-pure.js';
+import { replaySlice, sinceWindow } from './network-pure.js';
 import { paletteScene } from './network-palette.js';
 import { graph } from './network-graph.js';
 import { rendered } from './network-renders.js';
@@ -68,7 +68,7 @@ export function faceFrame(/** @type {any[]} */ columns) {
   if (!window_ || !g.host) return;
   const now = Date.now(), cut = replayCut();
   const slice = /** @type {any} */ (cut === null ? null : replaySlice(window_, cut, now));
-  const at = lookedAt(now, cut, slice ? slice.finMs : null);
+  const at = lookedAt(now, cut, slice ? slice.finMs : null, sinceWindow(window_, now));
   const canvas = g.G?.renderer?.().domElement;
   // bound for good on a canvas the city shares: they act in the forest alone
   if (canvas) bindTime(canvas, () => !!rendered().forest && faceOn());

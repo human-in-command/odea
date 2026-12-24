@@ -22,3 +22,11 @@ test('the cursor of the bar stands at the instant looked at', () => {
   assert.equal(barPart(now, now - 9 * HOUR, 4 * HOUR), 0);
 });
 
+
+test('beyond eight hours, a turn goes further back or forward, as far as the bar', () => {
+  const at = now - 12 * HOUR, turn = HOUR / 4;
+  assert.equal(backed(at, now, turn, 24 * HOUR), at - turn);
+  assert.equal(backed(at, now, -turn, 24 * HOUR), at + turn);
+  assert.equal(backed(at, now, 20 * HOUR, 24 * HOUR), now - 24 * HOUR);
+  assert.equal(backed(at, now, turn, 8 * HOUR), at, 'beyond the reach, a turn to the past never comes forward');
+});

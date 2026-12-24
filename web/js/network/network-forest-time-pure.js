@@ -11,12 +11,13 @@
 const HEAD_MS = 2000;
 
 /**
- * `ms` further back (negative: forward), never past now nor further than `reach`.
+ * `ms` further back (negative: forward), never past now nor further than `reach`: an instant
+ * already beyond it, as time goes by, is not pulled back.
  *
  * @param {number|null} viewed @param {number} now @param {number} ms @param {number} reach
  */
 export function backed(viewed, now, ms, reach) {
-  const at = Math.max(now - reach, (viewed ?? now) - ms);
+  const from = viewed ?? now, at = Math.max(Math.min(now - reach, from), from - ms);
   return at > now - HEAD_MS ? null : at;
 }
 
