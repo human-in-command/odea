@@ -154,6 +154,7 @@ func (g *Operations) depositPanels(thread, docID string, p panelDeposit) (deposi
 		}
 		d.raw = raw
 		note(br.Round)
+		d.setWarnings(br.Warnings)
 		d.labels = append(d.labels, "section \""+OneLine(p.section, 60)+"\"")
 	}
 	opening := "" // the block that opens the panel, once there
@@ -215,6 +216,7 @@ func (g *Operations) depositPanels(thread, docID string, p panelDeposit) (deposi
 			continue
 		}
 		note(o.Round)
+		d.setWarnings(o.Warnings)
 		if o.Block.ID > 0 {
 			d.labels = append(d.labels, remember(&o.Block, "")+" ("+f.name+")")
 			if fileChoices != nil {

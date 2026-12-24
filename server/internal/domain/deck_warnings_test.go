@@ -102,3 +102,32 @@ func TestDeckWarningCodeIsListed(t *testing.T) {
 		t.Fatal("the new code must be in AllDeckWarningCodes")
 	}
 }
+
+func TestDeckWarningNextVersionInDraftCases(t *testing.T) {
+	answered := &testTime
+	cases := []struct {
+		name string
+		deck Deck
+		want int
+	}{
+		{"a change after an answer leaves the version in draft", Deck{State: "draft", Round: 2, ReviewedAt: answered, Audience: "human"}, 1},
+		{"a first draft is not answered", Deck{State: "draft", Round: 1, ReviewedAt: answered, Audience: "human"}, 0},
+		{"a draft with no answer is not shown", Deck{State: "draft", Round: 2, Audience: "human"}, 0},
+		{"a delivered version is not in draft", Deck{State: "ready", Round: 2, ReviewedAt: answered, Audience: "human"}, 0},
+		{"a reviewed version is not in draft", Deck{State: "reviewed", Round: 2, ReviewedAt: answered, Audience: "human"}, 0},
+		{"a deck for agents never shows it", Deck{State: "draft", Round: 2, ReviewedAt: answered, Audience: "agents"}, 0},
+		{"a document to read shows it too", Deck{State: "draft", Round: 2, ReviewedAt: answered, Audience: "human", Nature: string(DeckNatureRead)}, 1},
+		{"an archived deck does not show it", Deck{State: "draft", Round: 2, ReviewedAt: answered, Audience: "human", ArchivedAt: &testTime}, 0},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got := warningsOf(c.deck, DeckWarningNextVersionInDraft)
+			if len(got) != c.want {
+				t.Fatalf("want %d warning(s), got %d: %+v", c.want, len(got), got)
+			}
+			if c.want == 1 && !strings.Contains(got[0].Message, "a draft they do not see until you deliver it.") {
+				t.Errorf("the message must say how to deliver it: %q", got[0].Message)
+			}
+		})
+	}
+}

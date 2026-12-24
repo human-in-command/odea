@@ -368,6 +368,7 @@ const (
 	DeckWarningQuestionNotShown     = apiv3.DeckWarningQuestionNotShown
 	DeckWarningNoPanelTitle         = apiv3.DeckWarningNoPanelTitle
 	DeckWarningQuestionsWithoutFile = apiv3.DeckWarningQuestionsWithoutFile
+	DeckWarningNextVersionInDraft   = apiv3.DeckWarningNextVersionInDraft
 )
 
 type HumanReadState = apiv3.HumanReadState
