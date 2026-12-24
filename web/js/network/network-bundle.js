@@ -11,6 +11,7 @@ import { $, h } from '../core/core.js';
 import { current } from '../shell/state.js';
 import { graph } from './network-graph.js';
 import { tp } from '../i18n/i18n-pure.js';
+import { sceneRests } from './network-forest-rest-pure.js';
 
 // The 3D bundle, lazy: "For You" is the home, 3D a secondary tab; the vendor (~1.6 MB, one
 // week of server cache) only arrives at the first opening of the view. Injection of a
@@ -46,19 +47,40 @@ export function whenBundle3d(cb) {
   loadBundle3d();
 }
 
+/** @typedef {{ wanted: () => boolean, sync: (on: boolean) => void }} ForestNewHook */
+/** @type {ForestNewHook} */
+let forestNew = { wanted: () => false, sync: () => {} };
+
+/** @param {ForestNewHook} hook */
+export function bindForestNew(hook) { forestNew = hook; }
+
+export function forestNewHolds() { return forestNew.wanted(); }
+
+export function restScene() {
+  if (graph.boucle) graph.boucle.arreter();
+  if (graph.G) graph.G.pauseAnimation();
+}
+
 export function resumeScene() {
+  const onForest = forestNew.wanted();
+  if (sceneRests({ onNetwork: current === 'reseau', hidden: document.hidden, forestNew: onForest })) {
+    restScene();
+    forestNew.sync(onForest);
+    return;
+  }
+  forestNew.sync(false);
   if (graph.G) graph.G.resumeAnimation();
   if (graph.boucle) graph.boucle.reveiller();
 }
 
 export function pauseScene() {
-  if (graph.boucle) graph.boucle.arreter();
-  if (graph.G) graph.G.pauseAnimation();
+  restScene();
+  forestNew.sync(false);
 }
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
-    if (graph.boucle) graph.boucle.arreter();
+    pauseScene();
   } else if (current === 'reseau') {
     resumeScene();
   }

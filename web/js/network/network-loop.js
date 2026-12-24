@@ -25,6 +25,7 @@ import { drawElectrons } from './network-electrons.js';
 import { extrasScale } from './network-viz.js';
 import { followIslands } from './network-follow.js';
 import { graph } from './network-graph.js';
+import { forestNewHolds } from './network-bundle.js';
 import { labelSet, resolveTags, resolveTagsG5, viewTag } from './network-tags.js';
 import { presenceHaloOpacity } from '../participants/human-presence-pure.js';
 import { shownOf } from './network-sieve.js';
@@ -240,7 +241,7 @@ export function startSceneLoop() {
     planifier: requestAnimationFrame,
     annuler: typeof cancelAnimationFrame === 'function' ? cancelAnimationFrame : undefined,
     horlogeMs: () => performance.now(),
-    doitTourner: () => current === 'reseau' && !document.hidden && !!sg.G,
+    doitTourner: () => current === 'reseau' && !document.hidden && !!sg.G && !forestNewHolds(),
     pas(t, dt) {
     const cam = sg.G.camera();
     // the mist clears when the camera steps back: zooming out to see everything no longer
