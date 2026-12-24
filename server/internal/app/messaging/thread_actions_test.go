@@ -17,6 +17,8 @@ type stubThreadActionsRepo struct {
 	renameErr   error
 	renamedTo   string
 	sysMsgID    int64
+	sysContent  string
+	sysData     []byte
 	accessInfo  messagingports.ThreadAccessInfo
 	accessErr   error
 	updatedAcc  string
@@ -34,7 +36,8 @@ func (s *stubThreadActionsRepo) RenameThreadSubject(_ context.Context, _ int64, 
 	s.renamedTo = subject
 	return nil
 }
-func (s *stubThreadActionsRepo) InsertThreadParitySystemMessage(context.Context, domain.ThreadSummary, string, string, []byte, time.Time) int64 {
+func (s *stubThreadActionsRepo) InsertThreadParitySystemMessage(_ context.Context, _ domain.ThreadSummary, content, _ string, data []byte, _ time.Time) int64 {
+	s.sysContent, s.sysData = content, data
 	return s.sysMsgID
 }
 func (s *stubThreadActionsRepo) GetThreadAccessInfo(context.Context, int64) (messagingports.ThreadAccessInfo, error) {

@@ -72,8 +72,12 @@ func (s *Service) RenameThreadParity(
 		if evErr != nil {
 			return RenameThreadParityResult{}, fmt.Errorf("encode rename event: %w", evErr)
 		}
+		content := fmt.Sprintf("Thread renamed to %q.", subj)
+		if th.TeamID == nil && actor.Handle() != "" {
+			content = fmt.Sprintf("Thread renamed to %q by %s.", subj, actor.Handle())
+		}
 		sysMsgID := s.stores.ThreadMetadataActions.InsertThreadParitySystemMessage(
-			ctx, th, fmt.Sprintf("Thread renamed to %q.", subj), renameEvent, eventData, s.clock.Now().UTC(),
+			ctx, th, content, renameEvent, eventData, s.clock.Now().UTC(),
 		)
 		res.Renamed = true
 		res.SystemMessageID = &sysMsgID
