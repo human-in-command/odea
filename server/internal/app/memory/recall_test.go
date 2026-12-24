@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 
 	"odea/server/internal/domain"
@@ -27,12 +28,14 @@ func (f fakeContent) AuthorizeThreadContent(_ context.Context, _ domain.Actor, t
 
 // fakeRecallRecords remembers the reading points it was asked with.
 type fakeRecallRecords struct {
-	ids       []int64
-	pinned    []domain.MemoryPinnedDocument
-	messages  []domain.MemoryRecallMessage
-	readsFrom []int64
-	calls     int
-	err       error
+	ids         []int64
+	pinned      []domain.MemoryPinnedDocument
+	messages    []domain.MemoryRecallMessage
+	readsFrom   []int64
+	noteDeposit *time.Time
+	noteCalls   []int64
+	calls       int
+	err         error
 }
 
 func (f *fakeRecallRecords) OpenCards(_ context.Context, _, readsFrom int64) ([]int64, error) {
@@ -56,6 +59,14 @@ func (f *fakeRecallRecords) LatestMessages(_ context.Context, _, _, readsFrom in
 	f.calls++
 	f.readsFrom = append(f.readsFrom, readsFrom)
 	return f.messages, f.err
+}
+
+func (f *fakeRecallRecords) SuccessorNoteDeposit(_ context.Context, sessionID int64) (*time.Time, error) {
+	f.noteCalls = append(f.noteCalls, sessionID)
+	if f.err != nil {
+		return nil, f.err
+	}
+	return f.noteDeposit, nil
 }
 
 // fakeRecallDecisions answers the recall reads; the embedded source covers the rest
@@ -136,5 +147,85 @@ func TestRecallNeverPassesAFailureOffAsEmpty(t *testing.T) {
 		if got, err := svc.Recall(context.Background(), domain.Actor{}, 7); err == nil || got.Text != "" {
 			t.Errorf("%s: (%q, %v), want an error and no text", name, got.Text, err)
 		}
+	}
+}
+
+// A session that took over another reads, in its recall, which thread
+// decisions came after its handoff note; a caller that is not such a session
+// reads no such line and the note deposit is not even asked for (#2116).
+func TestRecallTellsASuccessorTheDecisionsSinceItsNote(t *testing.T) {
+	t.Parallel()
+	noteAt := time.Date(2026, 12, 22, 8, 0, 0, 0, time.UTC)
+	decisions := fakeRecallDecisions{list: []domain.MemoryDecision{
+		{Source: domain.MemoryDecisionSourceCard, ID: 1, At: noteAt.Add(-48 * time.Hour), Answer: "old"},
+		{Source: domain.MemoryDecisionSourceCard, ID: 2, At: noteAt.Add(2 * time.Hour), Answer: "new 2"},
+		{Source: domain.MemoryDecisionSourceRegister, ID: 3, At: noteAt.Add(30 * time.Hour), Answer: "new 3"},
+	}}
+	for name, tc := range map[string]struct {
+		actor   domain.Actor
+		records *fakeRecallRecords
+		want    string
+	}{
+		"successor session": {
+			actor:   domain.Actor{Kind: domain.ActorSession, SessionID: 55},
+			records: &fakeRecallRecords{noteDeposit: &noteAt},
+			want:    "Since the handoff note: 2 new decisions (#3, #2)",
+		},
+		"session without a note": {
+			actor:   domain.Actor{Kind: domain.ActorSession, SessionID: 55},
+			records: &fakeRecallRecords{},
+			want:    "",
+		},
+	} {
+		svc := NewService(nil, decisions).WithRecall(fakeContent{}, tc.records)
+		got, err := svc.Recall(context.Background(), tc.actor, 7)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(got.Text, "Since the handoff note") != (tc.want != "") {
+			t.Errorf("%s: since-note line in recall, want %q;\n%s", name, tc.want, got.Text)
+		}
+		if tc.want != "" && !strings.Contains(got.Text, tc.want) {
+			t.Errorf("%s: want line %q in:\n%s", name, tc.want, got.Text)
+		}
+		if !slices.Equal(tc.records.noteCalls, []int64{55}) {
+			t.Errorf("%s: note deposit asked for %v, want [55]", name, tc.records.noteCalls)
+		}
+	}
+	// A caller that is not a session never triggers the note read.
+	records := &fakeRecallRecords{noteDeposit: &noteAt}
+	svc := NewService(nil, decisions).WithRecall(fakeContent{}, records)
+	got, err := svc.Recall(context.Background(), domain.Actor{Kind: domain.ActorOperator, UserID: 1}, 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(got.Text, "Since the handoff note") {
+		t.Errorf("a human reads a since-note line:\n%s", got.Text)
+	}
+	if len(records.noteCalls) != 0 {
+		t.Errorf("note deposit asked for %v, want none", records.noteCalls)
+	}
+}
+
+// A successor whose every readable decision predates its note reads no line,
+// and a failing note read fails the recall rather than passing for empty.
+func TestRecallNoteEdgeCases(t *testing.T) {
+	t.Parallel()
+	noteAt := time.Date(2026, 12, 22, 8, 0, 0, 0, time.UTC)
+	old := fakeRecallDecisions{list: []domain.MemoryDecision{
+		{Source: domain.MemoryDecisionSourceCard, ID: 1, At: noteAt.Add(-24 * time.Hour), Answer: "old"},
+	}}
+	svc := NewService(nil, old).WithRecall(fakeContent{}, &fakeRecallRecords{noteDeposit: &noteAt})
+	got, err := svc.Recall(context.Background(), domain.Actor{Kind: domain.ActorSession, SessionID: 55}, 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(got.Text, "Since the handoff note") {
+		t.Errorf("no decision since the note, yet a line:\n%s", got.Text)
+	}
+	boom := errors.New("storage down")
+	svc = NewService(nil, fakeRecallDecisions{}).WithRecall(fakeContent{}, &fakeRecallRecords{err: boom})
+	if got, err := svc.Recall(context.Background(), domain.Actor{Kind: domain.ActorSession, SessionID: 55}, 7); err == nil || got.Text != "" {
+		t.Errorf("failing note read: (%q, %v), want an error and no text", got.Text, err)
 	}
 }

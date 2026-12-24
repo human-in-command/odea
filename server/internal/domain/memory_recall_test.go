@@ -273,6 +273,94 @@ func TestClipMemoryRecallRunesNeverSplitsARune(t *testing.T) {
 	}
 }
 
+// The since-note line lists exactly the decisions answered strictly after
+// the deposit — the exact instants are compared, so of two decisions of the
+// deposit day only the one after the note is listed — and shows none when the
+// note postdates them all or when the caller took over from no one (#2116).
+func TestMemoryRecallDecisionsSinceTheHandoffNote(t *testing.T) {
+	t.Parallel()
+	noteAt := time.Date(2026, 12, 22, 8, 0, 0, 0, time.UTC)
+	base := []MemoryDecision{
+		{Source: MemoryDecisionSourceCard, ID: 1, At: noteAt.Add(-72 * time.Hour), Answer: "before"},
+		{Source: MemoryDecisionSourceCard, ID: 2, At: noteAt.Add(-2 * time.Hour), Answer: "same day, before the note"},
+		{Source: MemoryDecisionSourceCard, ID: 3, At: noteAt.Add(2 * time.Hour), Answer: "same day, after the note"},
+		{Source: MemoryDecisionSourceRegister, ID: 4, At: noteAt.Add(30 * time.Hour), Answer: "day after"},
+	}
+	for name, tc := range map[string]struct {
+		note *time.Time
+		want string
+	}{
+		"exact instant, same day splits": {&noteAt, "Since the handoff note: 2 new decisions (#4, #3)"},
+		"note of an earlier day":         {ptrOf(noteAt.Add(-96 * time.Hour)), "Since the handoff note: 4 new decisions (#4, #3, #2, #1)"},
+		"note after every decision":      {ptrOf(noteAt.Add(96 * time.Hour)), ""},
+		"no handover":                    {nil, ""},
+	} {
+		r := RenderMemoryRecall(MemoryRecallInput{ThreadDecisions: base, NoteSince: tc.note})
+		if strings.Contains(r.Text, "Since the handoff note") != (tc.want != "") {
+			t.Errorf("%s: since-note line, want %q in:\n%s", name, tc.want, r.Text)
+		}
+		if tc.want != "" && !strings.Contains(r.Text, tc.want) {
+			t.Errorf("%s: want %q in:\n%s", name, tc.want, r.Text)
+		}
+	}
+}
+
+// The since-note line must not push the last human decision out of the
+// block: as a title entry it lets the fitting shorten that long line
+// instead of dropping it and everything after it (#2116 review).
+func TestMemoryRecallSinceNoteKeepsTheLastHumanDecision(t *testing.T) {
+	t.Parallel()
+	noteAt := time.Date(2026, 12, 22, 8, 0, 0, 0, time.UTC)
+	answer := strings.Repeat("yes but ", 400) + "never publish"
+	r := RenderMemoryRecall(MemoryRecallInput{
+		ThreadDecisions: []MemoryDecision{
+			{Source: MemoryDecisionSourceCard, ID: 1, At: noteAt.Add(-time.Hour), Answer: "before"},
+			{Source: MemoryDecisionSourceCard, ID: 2, At: noteAt.Add(time.Hour), Answer: answer, SaidByHuman: true},
+		},
+		NoteSince: &noteAt,
+	})
+	if !strings.Contains(r.Text, "Since the handoff note: 1 new decision (#2)") {
+		t.Fatalf("singular since-note line missing:\n%s", r.Text)
+	}
+	if !strings.Contains(r.Text, "never publish"+memoryRecallIncomplete+"odea show-request 2 --json") {
+		t.Fatalf("the last human decision must stay, shortened with its warning:\n%s", r.Text)
+	}
+}
+
+// The count is a floor when the caller reads fewer decisions than exist, and
+// the singular gets no plural s.
+func TestMemoryRecallSinceNoteCountsAtLeastWhenClipped(t *testing.T) {
+	t.Parallel()
+	noteAt := memoryRecallT0
+	var ds []MemoryDecision
+	for i := int64(1); i <= MemoryRecallThreadDecisions+2; i++ {
+		ds = append(ds, MemoryDecision{Source: MemoryDecisionSourceCard, ID: i, At: noteAt.Add(time.Duration(i) * time.Hour), Answer: "yes"})
+	}
+	r := RenderMemoryRecall(MemoryRecallInput{ThreadDecisions: ds, NoteSince: &noteAt})
+	if !strings.Contains(r.Text, fmt.Sprintf("Since the handoff note: at least %d new decisions", MemoryRecallThreadDecisions)) {
+		t.Fatalf("the count must say at least the limit when more decisions exist:\n%s", r.Text)
+	}
+}
+
+// The since-note line rides inside the existing thread-decisions budget: a
+// huge recall that shows it still fits the cap and reports the cut.
+func TestMemoryRecallSinceNoteStaysUnderTheCap(t *testing.T) {
+	t.Parallel()
+	huge := strings.Repeat("Lorem ipsum é漢🙂\n\t", 60_000)
+	noteAt := ptrOf(memoryRecallT0)
+	in := memoryRecallHugeInput(huge)
+	in.NoteSince = noteAt
+	r := RenderMemoryRecall(in)
+	memoryRecallRunes(t, r)
+	if !strings.Contains(r.Text, "Since the handoff note") {
+		t.Fatalf("since-note line dropped from:\n%s", r.Text[:400])
+	}
+	if !slices.Contains(r.Cut, MemoryRecallBlockThreadDecisions) {
+		t.Errorf("cut = %v, want the thread decisions reported as cut", r.Cut)
+	}
+}
+
+func ptrOf[T any](v T) *T { return &v }
 func TestKeepHeadAndTailKeepsTheStartAndTheEnd(t *testing.T) {
 	t.Parallel()
 	text := "oui " + strings.Repeat("blabla ", 200) + "non"

@@ -5,7 +5,9 @@ package postgres
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -156,6 +158,24 @@ func (r *MemoryRecallRepo) LatestMessages(
 		}
 	}
 	return messages, nil
+}
+
+// SuccessorNoteDeposit returns the deposit time of the handoff note the
+// session took over from, or nil when it took over from none.
+func (r *MemoryRecallRepo) SuccessorNoteDeposit(ctx context.Context, sessionID int64) (*time.Time, error) {
+	var at *time.Time
+	err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
+		SELECT deposited_at FROM handoffs
+		WHERE successor_session_id = $1 AND deposited_at IS NOT NULL
+		ORDER BY id DESC LIMIT 1
+	`, sessionID).Scan(&at)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read handoff note deposit of successor %d: %w", sessionID, err)
+	}
+	return at, nil
 }
 
 // recallAuthorNames names each author as the viewer may read it: the agent of

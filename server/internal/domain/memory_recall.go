@@ -58,6 +58,8 @@ const (
 	memoryRecallAuthorRunes   = 60
 	memoryRecallStateRunes    = 40
 	memoryRecallMinClipRunes  = 16
+	// Rune cap of the decision refs of the since-handoff-note line.
+	memoryRecallSinceRefsRunes = 120
 )
 
 // MemoryRecallThread is the head of the recalled thread.
@@ -92,12 +94,15 @@ type MemoryRecallMessage struct {
 }
 
 // MemoryRecallInput is what a recall is made of; the lists need no order.
+// NoteSince, when set, is the deposit time of the handoff note the calling
+// session took over from: the thread decisions say which ones it predates.
 type MemoryRecallInput struct {
 	Thread           MemoryRecallThread
 	ThreadDecisions  []MemoryDecision
 	ProjectDecisions []MemoryDecision
 	Pinned           []MemoryPinnedDocument
 	Messages         []MemoryRecallMessage
+	NoteSince        *time.Time
 }
 
 // MemoryRecall is a rendered recall: Text never exceeds MemoryRecallMaxRunes,
@@ -124,9 +129,9 @@ func RenderMemoryRecall(in MemoryRecallInput) MemoryRecall {
 	threadID := in.Thread.ID
 	header := renderMemoryRecallHeader(in.Thread, memoryRecallHeaderBudget)
 	threadDecisions := renderMemoryRecallDecisions("Decisions in this thread, most recent first:",
-		in.ThreadDecisions, MemoryRecallThreadDecisions, false, memoryRecallThreadDecisionsBudget)
+		in.ThreadDecisions, MemoryRecallThreadDecisions, false, memoryRecallThreadDecisionsBudget, in.NoteSince)
 	projectDecisions := renderMemoryRecallDecisions("Decisions of the same project in other threads:",
-		in.ProjectDecisions, MemoryRecallProjectDecisions, true, memoryRecallProjectDecisionsBudget)
+		in.ProjectDecisions, MemoryRecallProjectDecisions, true, memoryRecallProjectDecisionsBudget, nil)
 	pinned := renderMemoryRecallPinned(in.Pinned, memoryRecallPinnedBudget)
 	spare := memoryRecallHeaderBudget - header.runes +
 		memoryRecallThreadDecisionsBudget - threadDecisions.runes +
@@ -189,7 +194,7 @@ func renderMemoryRecallHeader(th MemoryRecallThread, budget int) memoryRecallPar
 	return p
 }
 
-func renderMemoryRecallDecisions(title string, decisions []MemoryDecision, limit int, withThread bool, budget int) memoryRecallPart {
+func renderMemoryRecallDecisions(title string, decisions []MemoryDecision, limit int, withThread bool, budget int, noteSince *time.Time) memoryRecallPart {
 	if len(decisions) == 0 {
 		return fitMemoryRecallLines([]string{title + " none."}, budget)
 	}
@@ -199,12 +204,47 @@ func renderMemoryRecallDecisions(title string, decisions []MemoryDecision, limit
 	f.cut = len(ds) > limit
 	ds = ds[:min(len(ds), limit)]
 	entries := []memoryRecallEntry{{line: title, title: true}}
+	if since := memoryRecallSinceNoteLine(ds, noteSince, len(decisions) > limit, &f); since != "" {
+		// A title entry, like the heading above it: fitMemoryRecallEntries
+		// only shortens a long human line that still follows a title run,
+		// so a plain entry here would let the fitting drop that line and
+		// every one after it.
+		entries = append(entries, memoryRecallEntry{line: since, title: true})
+	}
 	for _, d := range ds {
 		entries = append(entries, memoryRecallDecisionEntry(d, withThread, &f))
 	}
 	p := fitMemoryRecallEntries(entries, budget, &f)
 	p.cut = p.cut || f.cut
 	return p
+}
+
+// memoryRecallSinceNoteLine renders the line that tells a successor what its
+// handoff note cannot know: the decisions answered strictly after the note
+// was deposited — the exact instants are compared, so a decision taken
+// minutes before the deposit is not listed even on the same day. Two
+// decisions are never guessed to share a subject. When more decisions exist
+// than the caller reads, the count is only a floor and says so. It returns ""
+// when there is nothing to say.
+func memoryRecallSinceNoteLine(decisions []MemoryDecision, noteSince *time.Time, atLeast bool, f *memoryRecallFields) string {
+	if noteSince == nil {
+		return ""
+	}
+	ids := make([]int64, 0, len(decisions))
+	for _, d := range decisions {
+		if d.At.After(*noteSince) {
+			ids = append(ids, d.ID)
+		}
+	}
+	if len(ids) == 0 {
+		return ""
+	}
+	floor := ""
+	if atLeast {
+		floor = "at least "
+	}
+	return fmt.Sprintf("Since the handoff note: %s%d new decision%s (%s)",
+		floor, len(ids), pluralS(len(ids)), memoryRecallRefs(ids, memoryRecallSinceRefsRunes, f))
 }
 
 func memoryRecallDecisionEntry(d MemoryDecision, withThread bool, f *memoryRecallFields) memoryRecallEntry {

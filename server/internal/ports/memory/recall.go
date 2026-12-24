@@ -2,6 +2,7 @@ package memory
 
 import (
 	"context"
+	"time"
 
 	"odea/server/internal/domain"
 )
@@ -29,4 +30,7 @@ type RecallSource interface {
 	// system, hidden, deleted or withdrawn ones. Authors are named as
 	// viewerUserID may read them.
 	LatestMessages(ctx context.Context, viewerUserID, threadID, readsFrom int64, limit int) ([]domain.MemoryRecallMessage, error)
+	// SuccessorNoteDeposit returns the deposit time of the handoff note the
+	// session took over from, or nil when it took over from none.
+	SuccessorNoteDeposit(ctx context.Context, sessionID int64) (*time.Time, error)
 }
