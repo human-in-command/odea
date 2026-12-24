@@ -18,7 +18,7 @@ export const FOREST_SCALE_ROOM = 420;
 const LIT_S = 300;
 /** The hours a stem shows: over a longer period, a half hour would be too thin to read. */
 export const FOREST_SHOWN_MS = 8 * 60 * 60 * 1000;
-/** The time a wheel turn of the framed depth goes through, and where play starts from. */
+/** How far back play starts from, when it is pressed with the bar at now. */
 export const FOREST_WINDOW_MS = 20 * 60 * 1000;
 /** How wide the lens is: about this long around the instant looked at is shown large. */
 export const LENS_MS = 40 * 60 * 1000;
