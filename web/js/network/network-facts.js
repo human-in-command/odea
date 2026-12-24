@@ -75,14 +75,11 @@ import { tn } from '../i18n/i18n-pure.js';
 
 /**
  * A line of the scene (`graph.links`, keyed `t<thread>|<node>`): the thread it belongs to, its
- * two ends, and the marks of its drawing. `__lineObj` is the three.js line (a library object,
- * owned by network-links.js).
+ * two ends and the thread it belongs to.
  * @typedef {object} SceneLink
  * @property {SceneNode} source
  * @property {SceneNode} target
  * @property {number} [__tid] the thread id
- * @property {number} [__shown] the step of its fade
- * @property {any} [__lineObj] the three.js line
  */
 
 /**

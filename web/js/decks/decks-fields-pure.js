@@ -33,6 +33,15 @@ export function passageAfterOpening(passage, id, draft) {
 }
 
 /**
+ * @param {'bureau' | 'mobile'} mode
+ * @param {number} id
+ * @returns {{ f: string } | null}
+ */
+export function focusOfChosenPanel(mode, id) {
+  return mode === 'bureau' ? { f: `c${id}` } : null;
+}
+
+/**
  * @param {{ mode: string, id: number | null, archived: boolean }} o
  * @returns {'sheet' | 'field' | 'side'}
  */

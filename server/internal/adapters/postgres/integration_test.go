@@ -210,15 +210,22 @@ func TestPostgresIntegration(t *testing.T) {
 		}
 
 		// Force-terminate the dedicated LISTEN backend to verify automatic reconnect.
-		_, err = pool.Exec(ctx, `
-			SELECT pg_terminate_backend(pid)
-			FROM pg_stat_activity
-			WHERE datname = current_database()
-			  AND pid <> pg_backend_pid()
-			  AND query LIKE 'LISTEN %' OR state = 'idle'
-		`)
+		var cut int
+		err = pool.QueryRow(ctx, `
+			WITH cut AS (
+				SELECT pg_terminate_backend(pid) AS done
+				FROM pg_stat_activity
+				WHERE datname = current_database()
+				  AND pid <> pg_backend_pid()
+				  AND (query LIKE 'LISTEN %' OR query LIKE 'UNLISTEN %')
+			)
+			SELECT count(*) FROM cut WHERE done
+		`).Scan(&cut)
 		if err != nil {
 			t.Fatalf("terminate listener backend: %v", err)
+		}
+		if cut != 1 {
+			t.Fatalf("expected exactly one listener connection to be cut, got %d", cut)
 		}
 
 		// Wake-ups sent meanwhile are lost: the subscription ends, so that its

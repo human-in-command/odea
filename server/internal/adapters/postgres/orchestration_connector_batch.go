@@ -13,8 +13,6 @@ import (
 
 var _ orchestrationports.ConnectorBatchRepository = (*OrchestrationRepo)(nil)
 
-// GetConnectorSessionGuards loads machine, ended state and last context_used for
-// many sessions in one query.
 func (r *OrchestrationRepo) GetConnectorSessionGuards(ctx context.Context, sessionIDs []int64) (map[int64]orchestrationports.ConnectorSessionGuard, error) {
 	out := make(map[int64]orchestrationports.ConnectorSessionGuard, len(sessionIDs))
 	if len(sessionIDs) == 0 {
@@ -131,8 +129,7 @@ func buildSessionMetricsOnConflict() string {
 	`
 }
 
-// UpsertSessionMetricsBatch applies the UpsertSessionMetrics semantics to every
-// record with one upsert and one sessions update. Session IDs must be distinct.
+// UpsertSessionMetricsBatch: session IDs must be distinct, one upsert cannot touch a row twice.
 func (r *OrchestrationRepo) UpsertSessionMetricsBatch(ctx context.Context, recs []domain.SessionMetricRecord) error {
 	if len(recs) == 0 {
 		return nil
@@ -222,8 +219,7 @@ func (r *OrchestrationRepo) UpsertSessionMetricsBatch(ctx context.Context, recs 
 	return nil
 }
 
-// UpsertActivityMinutesBatch accumulates every record into activity_minutes with
-// one statement. Records must have distinct (session_id, minute) pairs.
+// UpsertActivityMinutesBatch: records must have distinct (session_id, minute) pairs, one statement cannot touch a row twice.
 func (r *OrchestrationRepo) UpsertActivityMinutesBatch(ctx context.Context, recs []domain.ActivityMinuteRecord) error {
 	if len(recs) == 0 {
 		return nil

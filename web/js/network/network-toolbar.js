@@ -150,8 +150,6 @@ function buildLegend(explained, columnCaption, threadsLine) {
       h('span', { class: 'lg p', text: '◆' }), h('span', null, `${tp('ss.paused')} `, graph.legendPause), '  ',
       h('span', { class: 'lg e', text: '◆' }), h('span', { text: tp('net.th_idle') })),
     h('div', { class: 'lg-l' },
-      h('span', { text: tp('net.lg_waves') })),
-    h('div', { class: 'lg-l' },
       h('span', { text: tp('net.lg_liveliness') })),
     h('div', { class: 'lg-l' },
       h('span', { text: tp('net.lg_dashed') })),

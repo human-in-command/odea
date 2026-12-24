@@ -13,6 +13,7 @@ import { blockChoices, statusClass, headerBody, isHeader, isSection, isCard, isC
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { blockLineDiff, versionsPath, proposalsLabel, versionLine, openOnesOf, recentVersions, responseVersions, versionHasAttachment } from './decks-pure.js';
 import { blockCommentButtonState, readingMarkers, readOffset } from './decks-pure.js';
+import { remarkFromFullScreen } from './decks-remarks-pure.js';
 import { ic, windowName, nameIt } from './decks-screen-shared.js';
 import { tableGroups, tableSegments } from './decks-table-pure.js';
 /** @typedef {import('../attachments/attachments-types-pure.js').Attachment} Attachment */
@@ -428,7 +429,7 @@ function fullScreenOf(ctx, b) {
  * @param {DeckBlock} b
  */
 function videoWorkshopOf(ctx, b) {
-  const { state, tid, block, canWrite, panelOf, decide, sendRemark } = ctx;
+  const { state, tid, block, canWrite, panelOf, decide, sendRemark, draw } = ctx;
   if (!canWrite()) return null;
   return {
     choix: (/** @type {number} */ id) => blockChoices(block(panelOf(id))).map((c, i, all) => (
@@ -438,7 +439,7 @@ function videoWorkshopOf(ctx, b) {
     lire: (/** @type {number} */ id) => { const x = block(id); const p = block(panelOf(id)); return { statut: p ? p.status : null, remarques: x ? (x.remarks || []).length : 0 }; },
     note: (/** @type {number} */ id) => state.notes.get(panelOf(id)) || null,
     decider: (/** @type {number} */ id, /** @type {string} */ key) => decide(panelOf(id), key, false),
-    remarquer: (/** @type {number} */ id, /** @type {string} */ t) => sendRemark(id, null, t),
+    remarquer: remarkFromFullScreen(sendRemark, draw),
     touche: (/** @type {string} */ k, /** @type {number} */ id) => keyStroke(k, blockChoices(block(panelOf(id)))),
     classeDe: statusClass,
     miniature: (/** @type {number} */ id) => thumbnail(tid, id, 's'),

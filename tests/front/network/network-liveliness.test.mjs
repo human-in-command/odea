@@ -20,14 +20,14 @@ function serie(ages) {
   for (const a of ages) s[Math.min(35, Math.floor((180 - a) / 5))] += 1;
   return s;
 }
-/** A live thread: its liveliness, its state, the hue of its lines. */
+/** A live thread: its liveliness and its state. */
 function fil(ages) {
   const s = serie(ages);
   const derniere = ages.length ? Math.min(...ages) : null;
   const chaleur = R.liveHeat(s, W3, NOW, TAU, {});
   const rec = R.recency(derniere, 10, 60);
   const V = R.liveliness(rec, chaleur);
-  return { chaleur, rec, V, etat: R.livelinessState(V), trait: R.strokeTint(V, null) };
+  return { chaleur, rec, V, etat: R.livelinessState(V) };
 }
 /** `k` messages spread evenly from `de` to `a` minutes. */
 const rafale = (k, de, a) => Array.from({ length: k }, (_, i) => de + ((a - de) * i) / (k - 1));
@@ -38,7 +38,6 @@ cas('67 messages in the hour, last one 16 min ago — active, bright lines', () 
   assert.equal(R.livelinessState(f.rec), 'pause');
   assert.ok(f.chaleur > 0.9, `chaleur ${f.chaleur}`);
   assert.equal(f.etat, 'actif');
-  assert.equal(R.livelinessState(f.trait), f.etat, 'le trait et le losange au même palier');
 });
 
 cas('a burst finished 70 min ago: recency is zero, heat alone holds it, at the same tier', () => {
@@ -46,7 +45,6 @@ cas('a burst finished 70 min ago: recency is zero, heat alone holds it, at the s
   assert.equal(f.rec, 0);
   assert.equal(f.V, f.chaleur);
   assert.equal(f.etat, 'pause', `V ${f.V}`);
-  assert.equal(f.trait, f.V);
   // one hour later, it has gone out
   const g = fil(rafale(67, 130, 175));
   assert.equal(g.etat, 'eteint', `V ${g.V}`);
@@ -57,8 +55,6 @@ cas('a single fresh message: active, and its lines as bright as its diamond', ()
   assert.ok(f.chaleur < 0.4, `chaleur ${f.chaleur}`);   // the former line, almost cold
   assert.ok(f.rec > 0.9);
   assert.equal(f.etat, 'actif');
-  assert.equal(f.trait, f.V);
-  assert.equal(R.livelinessState(f.trait), 'actif');
 });
 
 cas('an extinct thread: a message 2 h 30 ago, or none', () => {
@@ -119,17 +115,6 @@ cas('liveliness: max of the two, clamped to [0, 1]', () => {
   assert.equal(R.liveliness(null, undefined), 0);
   assert.equal(R.liveliness(1.4, 0), 1);
   assert.equal(R.liveliness(NaN, 0.5), 0.5, 'une mesure absente ne compte pas');
-});
-
-cas('in replay, a line carrying its series keeps its heat, capped by thread liveliness', () => {
-  assert.equal(R.strokeTint(0.4, 0.9), 0.4);
-  assert.equal(R.strokeTint(0.8, 0.1), 0.1);
-  assert.equal(R.strokeTint(0.5, null), 0.5);
-  assert.equal(R.strokeTint(0.5, undefined), 0.5);
-  // never brighter than its diamond
-  for (const V of [0, 0.15, 0.3, 0.7, 1]) {
-    for (const p of [0, 0.5, 1]) assert.ok(R.strokeTint(V, p) <= V);
-  }
 });
 
 cas('recency in replay: age of last spoken slice up to the cut', () => {

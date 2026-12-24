@@ -301,18 +301,6 @@ export function temperature(t, w) {
 }
 
 /**
- * The heat of one series (a line's), live or at the replayed slice.
- * @param {number[] | null | undefined} series
- * @param {ReadWindow | null | undefined} w
- * @returns {number}
- */
-export function temperatureSerie(series, w) {
-  if (!series || !w || !w.bucket_min) return 0;
-  if (replayRun !== null) return heatAt(series, replayRun, w.bucket_min, TEMP_TAU_MIN);
-  return liveHeat(series, w, now(), TEMP_TAU_MIN);
-}
-
-/**
  * The liveliness of a thread: its recency (live, or at the replayed slice) and its heat.
  * @param {Partial<UiThread> | null | undefined} t
  * @param {ReadWindow | null | undefined} w
