@@ -188,7 +188,7 @@ func (s *Service) resolveHumanRecipient(ctx context.Context, userID, requestID i
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return 0, "", domain.Forbidden(
-				apiv3.RefusalCode("not_recipient"),
+				apiv3.CodeNotRecipient,
 				fmt.Sprintf("Request %d is not addressed to the signed-in user.", requestID),
 				"Agent requests are handled by the targeted agent.",
 			).WithDetails(map[string]any{"request_id": requestID})

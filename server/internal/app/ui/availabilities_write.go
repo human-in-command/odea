@@ -102,7 +102,7 @@ func (s *Service) CreateAvailability(ctx context.Context, in CreateAvailabilityI
 		return CreateAvailabilityResult{}, err
 	}
 	if exists {
-		return CreateAvailabilityResult{}, domain.Conflict(apiv3.RefusalCode("availability_exists"), "This agent is already available to the selected team.", "Edit the existing availability instead.")
+		return CreateAvailabilityResult{}, domain.Conflict(apiv3.CodeAvailabilityExists, "This agent is already available to the selected team.", "Edit the existing availability instead.")
 	}
 	mode, liaisonSessionID, launchPrep, err := s.resolveCreateLiaison(ctx, in, agent.ID, direction, expiresAt)
 	if err != nil {
@@ -359,7 +359,7 @@ func (s *Service) resolveDesignatedLiaisonSession(ctx context.Context, agentID i
 		return 0, err
 	}
 	if conflict {
-		return 0, domain.Conflict(apiv3.RefusalCode("already_liaison"), fmt.Sprintf("Session %q already holds another availability.", matchedCode), "Designate another session or launch a new liaison.")
+		return 0, domain.Conflict(apiv3.CodeAlreadyLiaison, fmt.Sprintf("Session %q already holds another availability.", matchedCode), "Designate another session or launch a new liaison.")
 	}
 	return matchedID, nil
 }

@@ -190,7 +190,7 @@ func (s *Service) EraseMessage(ctx context.Context, actor domain.Actor, th domai
 			)
 		case errors.Is(err, domain.ErrConflict):
 			return uiports.EraseMessageResult{}, domain.Conflict(
-				apiv3.RefusalCode("system_line"),
+				apiv3.CodeSystemLine,
 				"System lines cannot be erased.",
 				"Only authored messages can be erased.",
 			)
