@@ -49,3 +49,19 @@ func TestDoRawRefusesNULAndPassesLiteralEscape(t *testing.T) {
 		t.Fatalf("literal escape mangled in the sent body: %q", f.body)
 	}
 }
+
+// A NUL body on a /api/v3/connector/ path is sent to the server: the server
+// exempts these paths, and a NUL in a session must not lose the whole lot.
+func TestDoRawSendsNULBodyOnConnectorPath(t *testing.T) {
+	c := New("http://odea.invalid:7820/", "jeton-de-test")
+	f := &nulCapture{}
+	c.Http = &http.Client{Transport: f}
+
+	_, _, err := c.DoRaw("POST", "/api/v3/connector/sessions", pyjson.O("session_id", "s\x00"), "")
+	if err != nil {
+		t.Fatalf("connector-path NUL body refused: %v", err)
+	}
+	if !strings.Contains(f.body, `"session_id":"s\u0000"`) {
+		t.Fatalf("connector-path NUL body not sent: %q", f.body)
+	}
+}
