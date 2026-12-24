@@ -40,6 +40,8 @@ func (r *pulseEndedRepo) ListPulseEndedSessionPairs(context.Context, []int64, bo
 // activityRepo answers the reads of the activity views with one owned session.
 type activityRepo struct {
 	sessionports.SessionActivityRepository
+	// minute is the one minute of activity the history holds, on the clock of the test.
+	minute time.Time
 }
 
 func (r *activityRepo) ListVisibleActivitySessions(context.Context, bool, int64, string) ([]sessionports.ActivitySessionRow, error) {
@@ -52,7 +54,7 @@ func (r *activityRepo) SumSessionActivityMinutesSince(context.Context, []int64, 
 	return nil, nil
 }
 func (r *activityRepo) ListActivityHistoryMinutes(context.Context, time.Time, time.Time, int64, string) ([]sessionports.ActivityMinuteRow, error) {
-	return []sessionports.ActivityMinuteRow{{SessionID: 11, Minute: time.Now()}}, nil
+	return []sessionports.ActivityMinuteRow{{SessionID: 11, Minute: r.minute}}, nil
 }
 
 // failingSpaces marks every session unreadable and names the failed read.
@@ -77,7 +79,7 @@ func wantProjectIndex(t *testing.T, parts []apiv3.UnreadPart) {
 // passing the hidden rows off as absent.
 func TestSessionResponsesNameAnUnreadProjectIndex(t *testing.T) {
 	clk := ports.NewFakeClock(time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC))
-	activity := sessionapp.NewService(nil, sessionapp.Stores{Activity: &activityRepo{}}, nil, clk, "test")
+	activity := sessionapp.NewService(nil, sessionapp.Stores{Activity: &activityRepo{minute: clk.Now().Add(-time.Minute)}}, nil, clk, "test")
 
 	t.Run("activity", func(t *testing.T) {
 		h := NewHandler(Deps{Clock: clk, DBReady: true, Sessions: activity, LoadSessionSpaces: failingSpaces, Reads: &httpx.ReadModel{Clock: clk}})
