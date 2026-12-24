@@ -1,0 +1,42 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { freeNear, keepPlaces, placesOfText, placesToText } from '../../../web/js/network/network-forest-kept-places-pure.js';
+
+const GAP = 100;
+
+test('a place once given does not move when a newcomer arrives', () => {
+  const kept = new Map([['a', { x: 0, z: 0 }], ['b', { x: 300, z: 0 }]]);
+  const out = keepPlaces(kept, [{ id: 'c', launcherId: null }], new Map([['c', { x: 900, z: 900 }]]), GAP);
+  assert.deepEqual(out.get('a'), { x: 0, z: 0 });
+  assert.deepEqual(out.get('b'), { x: 300, z: 0 });
+  assert.deepEqual(out.get('c'), { x: 900, z: 900 });
+});
+
+test('a newcomer takes a free place near the one that launched it', () => {
+  const kept = new Map([['a', { x: 0, z: 0 }]]);
+  const out = keepPlaces(kept, [{ id: 'b', launcherId: 'a' }], new Map(), GAP);
+  const b = out.get('b');
+  assert.ok(b);
+  assert.ok(Math.hypot(b.x, b.z) >= GAP - 1e-9 && Math.hypot(b.x, b.z) <= 8 * GAP + 1e-9);
+});
+
+test('no free place near the launcher leaves the newcomer out, nothing is guessed', () => {
+  const kept = new Map([['a', { x: 0, z: 0 }]]);
+  const out = keepPlaces(kept, [{ id: 'z', launcherId: 'missing' }], new Map(), GAP);
+  assert.equal(out.has('z'), false);
+});
+
+test('free places are found in rings, nearest first', () => {
+  const placed = new Map([['a', { x: 0, z: 0 }]]);
+  const at = freeNear({ x: 0, z: 0 }, placed, GAP);
+  assert.ok(at);
+  assert.ok(Math.abs(Math.hypot(at.x, at.z) - GAP) < 1e-9);
+});
+
+test('places survive a text round trip, an unreadable text gives none', () => {
+  const places = new Map([['a', { x: 1.5, z: -2 }]]);
+  assert.deepEqual([...placesOfText(placesToText(places))], [...places]);
+  assert.equal(placesOfText('not json').size, 0);
+  assert.equal(placesOfText(null).size, 0);
+  assert.equal(placesOfText('[["x", "nope", 1]]').size, 0);
+});

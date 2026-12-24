@@ -10,9 +10,23 @@ import { hourLabel } from './network-forest-data-pure.js';
 import { createBar } from './network-forest-bar.js';
 import { bindCamera } from './network-forest-gestures.js';
 import { REDUCED } from './network-palette.js';
+import { TOOLS } from '../core/tools.js';
+import { chainsOf } from './network-forest-columns-pure.js';
+import { livesOf } from './network-forest-model-pure.js';
+import { keepPlaces, placesOfText, placesToText } from './network-forest-kept-places-pure.js';
+import { drawColumns, clearColumns, heightOf } from './network-forest-columns.js';
+import { drawArches } from './network-forest-messages.js';
+import { clearNames, drawNames } from './network-forest-names.js';
+import { activity } from './network-forest-activity.js';
+import { lives, messages as messagesOf } from './network-forest-time.js';
 
 /** @type {any} */
 let view = null;
+
+const PLACES_KEY = 'odea_forest_new_places';
+const GAP = 90;
+const RESIDE_MS = 500;
+const NAME_MS = 110;
 
 /** @returns {string} */
 function groundColor() {
@@ -133,6 +147,14 @@ function step(v, now) {
     if (Math.abs(px) > 1e-6) s.y += shift * v.height / px;
   }
   placeCamera(v);
+  if (v.model && now - v.built >= RESIDE_MS) {
+    v.built = now;
+    buildModel(v, Date.now());
+  }
+  if (now - v.named >= NAME_MS) {
+    v.named = now;
+    placeNameLabels(v, Date.now());
+  }
   v.renderer.render(v.scene, v.camera);
   drawHours(v, Date.now(), levelOf(s.at));
   v.bar.update({ first: v.first, goal: s.goal, at: s.at, playing: s.play, lang: currentAppLanguage(), nowMs: Date.now() });
@@ -191,7 +213,17 @@ function newView(THREE, host, fail) {
     play: () => play(v, !v.state.play),
     now: () => { play(v, false); setGoal(v, 0); },
   });
-  root.append(renderer.domElement, labels, sky, v.bar.el);
+  v.columns = new THREE.Group();
+  v.arches = new THREE.Group();
+  v.scene.add(v.columns, v.arches);
+  v.names = document.createElement('div');
+  v.names.className = 'forest-new-names';
+  v.model = null;
+  v.built = -Infinity;
+  v.named = -Infinity;
+  v.alive = [];
+  v.places = placesOfText(localStorage.getItem(PLACES_KEY));
+  root.append(renderer.domElement, labels, sky, v.bar.el, v.names);
   v.unbind = bindCamera(root, v.state, {
     aim: (x, y) => pointAt(v, x, y),
     height: () => v.height,
@@ -227,7 +259,7 @@ function tick(v, now) {
 }
 
 /**
- * @param {{ THREE: any, host: HTMLElement, first: number, fail: (error: unknown) => void }} input
+ * @param {{ THREE: any, host: HTMLElement, first: number, fail: (error: unknown) => void, model?: any }} input
  * @returns {boolean}
  */
 export function frameForestNew(input) {
@@ -242,7 +274,54 @@ export function frameForestNew(input) {
     document.documentElement.classList.add('forest-new-on');
   }
   view.first = input.first;
+  view.model = input.model || null;
   return true;
+}
+
+/**
+ * @param {any} v
+ * @param {number} nowMs
+ */
+function buildModel(v, nowMs) {
+  const m = v.model;
+  /** @type {Map<string, any>} */
+  const sorted = new Map();
+  const readers = {
+    contextOf: (/** @type {string} */ code) => {
+      if (!sorted.has(code)) sorted.set(code, [...(m.contexts.get(code) || new Map())].sort((a, b) => a[0] - b[0]));
+      return sorted.get(code);
+    },
+    activityOf: (/** @type {number} */ id) => activity.get(id) || [],
+    lifetimeOf: (/** @type {string} */ type) => TOOLS[type]?.promptCache?.lifetime_minutes ?? null,
+    worksOf: (/** @type {string} */ code) => m.works.get(code) === true,
+  };
+  const all = livesOf(m.sessions, lives, readers);
+  const chains = chainsOf(all);
+  v.alive = all.filter((l) => l.endMs > nowMs);
+  const known = v.places.size;
+  v.places = keepPlaces(v.places, all.map((l) => ({ id: l.code, launcherId: l.sess.live_launcher_code || null })), m.fallback, GAP);
+  if (v.places.size !== known) localStorage.setItem(PLACES_KEY, placesToText(v.places));
+  drawColumns(v.THREE, v.columns, { chains, nowMs, from: nowMs + v.first * 60000, places: v.places, tints: m.tints, light: m.light, ground: groundColor() });
+  drawArches(v.THREE, v.arches, { messages: [...messagesOf.values()], nowMs, places: v.places,
+    heightOf: (/** @type {number} */ t) => heightOf(t, nowMs),
+    color: getComputedStyle(document.documentElement).getPropertyValue('--view-discussion').trim() });
+}
+
+/**
+ * @param {any} v
+ * @param {number} nowMs
+ */
+function placeNameLabels(v, nowMs) {
+  const m = v.model;
+  const items = [];
+  for (const l of v.alive) {
+    const place = v.places.get(l.code);
+    const handle = l.sess.agent_handle;
+    if (!place || !handle) continue;
+    const p = screenOf(v, place.x, heightOf(nowMs, nowMs) + 40, place.z);
+    items.push({ id: l.code, text: String(handle), x: p.x, y: p.y, rank: l.startMs, color: m.tints.get(l.sess.repo) || null, light: m.light });
+  }
+  drawNames(v.names, items, nowMs);
 }
 
 export function closeForestNew() {
@@ -251,6 +330,10 @@ export function closeForestNew() {
   view = null;
   cancelAnimationFrame(v.frame);
   v.unbind();
+  clearNames();
+  clearColumns(v.columns);
+  clearColumns(v.arches);
+  v.names.remove();
   v.renderer.dispose();
   v.renderer.forceContextLoss();
   v.root.remove();

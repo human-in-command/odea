@@ -15,3 +15,5 @@ html.forest-new-on #ov-frise { display: none; }
 .forest-new-play, .forest-new-now, .forest-new-sky { font: inherit; color: var(--text); background: transparent; border: 1px solid var(--muted); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
 .forest-new-play.on { border-color: var(--accent); }
 .forest-new-bar:not(.past) .forest-new-now { display: none; }
+.forest-new-names { position: absolute; inset: 0; pointer-events: none; }
+.forest-new-name { position: absolute; transform: translateY(-100%); font-size: 12px; line-height: 18px; padding: 0 4px; border-radius: 4px; white-space: nowrap; background: var(--view-name-bg); color: var(--view-name-text); border: 1px solid var(--view-name-border); }

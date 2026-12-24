@@ -9,6 +9,8 @@
 
 import { closeFace, drawFace } from './network-face.js';
 import { bindTime, followBar, historyFailed, contexts, lookedAt, messages, opened, readHistory } from './network-forest-time.js';
+import { readActivity } from './network-forest-activity.js';
+import { sessionSceneWorks } from './network-session-state.js';
 import { forestEnd, forestSpan } from './network-forest-pure.js';
 import { endOf, forestLots } from './network-forest-lots-pure.js';
 import { shownOf } from './network-sieve.js';
@@ -78,13 +80,21 @@ const fail = (/** @type {unknown} */ error) => {
 export function faceFrame(/** @type {any[]} */ columns) {
   const g = /** @type {any} */ (graph), window_ = period();
   if (!window_ || !g.host) return;
-  if (newOn() && frameForestNew({ THREE: g.V.THREE, host: g.host, first: barFirst(sinceWindow(window_, Date.now()), Date.now()), fail: failNew })) return;
   const now = Date.now(), cut = replayCut();
   const slice = /** @type {any} */ (cut === null ? null : replaySlice(window_, cut, now));
   const at = lookedAt(now, cut, slice ? slice.finMs : null, sinceWindow(window_, now));
   bindTime(() => !!rendered().forest && faceOn());
   readHistory(at);
   followBar(now, at);
+  if (newOn()) {
+    readActivity(now);
+    const works = new Map(columns.filter((v) => v.n.sess?.code).map((v) => [v.n.sess.code, sessionSceneWorks(v.n, now) === true]));
+    const fallback = new Map(columns.filter((v) => v.n.sess?.code && Number.isFinite(v.n.x)).map((v) => [v.n.sess.code, { x: v.n.x, z: v.n.z }]));
+    const tints = new Map();
+    for (const v of columns) if (v.n.sess?.repo) tints.set(v.n.sess.repo, `#${tint(v).getHexString()}`);
+    const model = { sessions: window_.sessions || [], works, fallback, tints, contexts, messages, light: paletteScene().clair };
+    if (frameForestNew({ THREE: g.V.THREE, host: g.host, first: barFirst(sinceWindow(window_, now), now), fail: failNew, model })) return;
+  }
   const tints = new Map();
   for (const v of columns) if (v.n.sess?.repo) tints.set(v.n.sess.repo, `#${tint(v).getHexString()}`);
   const human = [...(g.hviz?.values() || [])].map((v) => v.n).find((n) => !n.invite && !n.teammate);
