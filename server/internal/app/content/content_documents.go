@@ -219,8 +219,7 @@ func (s *Service) writeDocumentVersion(ctx context.Context, cur domain.Document,
 	if err != nil || !opened {
 		return updated, err
 	}
-	_, _, _, err = s.stores.DeckLifecycle.MarkDeckReady(ctx, threadID, *cur.DeckID, agentID, &sessionID, now)
-	return updated, err
+	return updated, s.stores.DeckLifecycle.RedeliverDeck(ctx, *cur.DeckID, agentID, &sessionID, now)
 }
 
 // replaceDocumentCurrent loads the document to version and checks its editability.

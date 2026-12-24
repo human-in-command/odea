@@ -25,7 +25,10 @@ func (r *ContentRepo) MarkDeckReady(ctx context.Context, threadID, deckID int64,
 	if err := requireLiveBlocks(ctx, q, deckID); err != nil {
 		return domain.Deck{}, 0, 0, err
 	}
-	if err := setDeckReady(ctx, q, deckID, byAgent, bySession, now); err != nil {
+	if err := r.RedeliverDeck(ctx, deckID, byAgent, bySession, now); err != nil {
+		return domain.Deck{}, 0, 0, err
+	}
+	if err := clearDeckFiling(ctx, q, deckID); err != nil {
 		return domain.Deck{}, 0, 0, err
 	}
 	return r.deckWithCounts(ctx, q, threadID, deckID)
@@ -74,17 +77,20 @@ func requireLiveBlocks(ctx context.Context, q Querier, deckID int64) error {
 	return nil
 }
 
-func setDeckReady(ctx context.Context, q Querier, deckID, byAgent int64, bySession *int64, now time.Time) error {
-	if _, err := q.Exec(ctx, `
+func (r *ContentRepo) RedeliverDeck(ctx context.Context, deckID, byAgent int64, bySession *int64, now time.Time) error {
+	if _, err := QuerierFromContext(ctx, r.pool).Exec(ctx, `
 		UPDATE decks
 		SET state = 'ready', ready_at = $1, ready_by = $2, ready_session = $3
 		WHERE id = $4
 	`, now, byAgent, bySession, deckID); err != nil {
 		return fmt.Errorf("mark deck %d ready: %w", deckID, err)
 	}
+	return nil
+}
 
-	// Clear any prior filed or dismissed read state so every human reader sees
-	// the newly delivered round back in their inbox.
+// Clear any prior filed or dismissed read state so every human reader sees
+// the newly delivered round back in their inbox.
+func clearDeckFiling(ctx context.Context, q Querier, deckID int64) error {
 	if _, err := q.Exec(ctx, `
 		UPDATE deck_reads
 		SET filed_at = NULL, filed_comment = NULL, dismissed_at = NULL

@@ -349,7 +349,7 @@ func (r *ContentRepo) LoadBlockEditRow(ctx context.Context, blockID int64) (cont
 		LEFT JOIN agents ua ON ua.id = b.updated_by
 		LEFT JOIN machines um ON um.id = ua.machine_id
 		WHERE b.id = $1
-		FOR UPDATE OF b, d
+		FOR UPDATE OF d, b
 	`, blockID).Scan(
 		&e.DeckState, &e.DeckRound, &e.DeckNature,
 		&e.BlockType, &e.Version, &e.Position, &e.Archived, &e.DeckArchived,

@@ -20,9 +20,9 @@ func (r *answeredLifecycleStub) OpenNextRoundIfReviewed(context.Context, int64) 
 	return r.answered, nil
 }
 
-func (r *answeredLifecycleStub) MarkDeckReady(context.Context, int64, int64, int64, *int64, time.Time) (domain.Deck, int, int, error) {
+func (r *answeredLifecycleStub) RedeliverDeck(context.Context, int64, int64, *int64, time.Time) error {
 	r.redelivered++
-	return domain.Deck{}, 0, 0, nil
+	return nil
 }
 
 type documentWriteStub struct {

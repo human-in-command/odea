@@ -312,7 +312,7 @@ func (r *ContentRepo) GetDeckForRound(ctx context.Context, threadID, deckID int6
 		if record.nature == "decide" && len(deck.Choices) == 0 {
 			deck.Choices = domain.DefaultDeckChoices()
 		}
-		if deck.Blocks, err = recordedRoundBlocks(ctx, q, record, current, deck.Choices, targetRound); err != nil {
+		if deck.Blocks, err = recordedRoundBlocks(ctx, q, record, current, deck.Choices); err != nil {
 			return domain.Deck{}, nil, err
 		}
 		deck.Title, deck.Question, deck.Nature = record.title, record.question, record.nature

@@ -56,7 +56,7 @@ func loadDeckRoundRecord(ctx context.Context, q Querier, deckID int64, round int
 	return &rec, nil
 }
 
-func recordedRoundBlocks(ctx context.Context, q Querier, rec *deckRoundRecord, current []domain.Block, deckChoices []domain.DeckChoice, round int) ([]domain.Block, error) {
+func recordedRoundBlocks(ctx context.Context, q Querier, rec *deckRoundRecord, current []domain.Block, deckChoices []domain.DeckChoice) ([]domain.Block, error) {
 	byID := make(map[int64]domain.Block, len(current))
 	for _, b := range current {
 		byID[b.ID] = b
@@ -67,7 +67,7 @@ func recordedRoundBlocks(ctx context.Context, q Querier, rec *deckRoundRecord, c
 		if !ok {
 			continue
 		}
-		if err := applyRecordedVersion(ctx, q, &b, p.Version, round); err != nil {
+		if err := applyRecordedVersion(ctx, q, &b, p.Version); err != nil {
 			return nil, err
 		}
 		b.Position = p.Position
@@ -82,45 +82,34 @@ func recordedRoundBlocks(ctx context.Context, q Querier, rec *deckRoundRecord, c
 	return out, nil
 }
 
-func applyRecordedVersion(ctx context.Context, q Querier, b *domain.Block, version, round int) error {
+func applyRecordedVersion(ctx context.Context, q Querier, b *domain.Block, version int) error {
 	var (
 		content, caption, status *string
 		attID, attSize           *int64
 		attName, attType         *string
 		at                       time.Time
-		latest                   int
+		edited                   bool
 	)
 	err := q.QueryRow(ctx, `
-		SELECT same.version, v.content, v.attachment_id, v.caption,
-		       CASE WHEN later.id IS NULL THEN v.status ELSE later.status END,
-		       COALESCE(later.at, v.at), att.name, att.content_type, att.size_bytes
+		SELECT v.content, v.attachment_id, v.caption, v.status, v.at,
+		       att.name, att.content_type, att.size_bytes,
+		       EXISTS (
+		           SELECT 1 FROM block_versions e
+		           WHERE e.block_id = v.block_id AND e.version > v.version AND e.operation = 'edit'
+		       )
 		FROM block_versions v
 		LEFT JOIN attachments att ON att.id = v.attachment_id
-		CROSS JOIN LATERAL (
-			SELECT MAX(s.version) AS version
-			FROM block_versions s
-			WHERE s.block_id = v.block_id AND s.version >= v.version
-			  AND (s.version = v.version OR s.round <= $3)
-			  AND (s.content, s.attachment_id, s.caption) IS NOT DISTINCT FROM (v.content, v.attachment_id, v.caption)
-		) same
-		LEFT JOIN LATERAL (
-			SELECT l.id, l.status, l.at
-			FROM block_versions l
-			JOIN agents a ON a.id = l.by_agent
-			WHERE l.block_id = v.block_id AND l.version > v.version AND l.round <= $3
-			  AND l.operation = 'status' AND a.agent_type = 'human'
-			ORDER BY l.version DESC
-			LIMIT 1
-		) later ON TRUE
 		WHERE v.block_id = $1 AND v.version = $2
-	`, b.ID, version, round).Scan(&latest, &content, &attID, &caption, &status, &at, &attName, &attType, &attSize)
+	`, b.ID, version).Scan(&content, &attID, &caption, &status, &at, &attName, &attType, &attSize, &edited)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
 	if err != nil {
 		return fmt.Errorf("load version %d of block %d: %w", version, b.ID, err)
 	}
-	b.Version = latest
+	if edited {
+		b.Version = version
+	}
 	b.Content = content
 	b.AttachmentID = attID
 	b.Caption = caption

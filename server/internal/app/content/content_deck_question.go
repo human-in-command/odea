@@ -31,7 +31,7 @@ func (s *Service) SetDeckQuestion(ctx context.Context, actor domain.Actor, threa
 			return err
 		}
 		if !sameQuestion(cur.Question, question) {
-			if _, err := s.stores.DeckLifecycle.OpenNextRoundIfReviewed(txCtx, resolved); err != nil {
+			if err := s.openRoundForAuthor(txCtx, actor, resolved); err != nil {
 				return err
 			}
 		}

@@ -22,7 +22,7 @@ func (s *Service) ToggleBlockArchive(ctx context.Context, actor domain.Actor, th
 		if err != nil {
 			return err
 		}
-		if _, err := s.stores.DeckLifecycle.OpenNextRoundIfReviewed(txCtx, deckID); err != nil {
+		if err := s.openRoundForAuthor(txCtx, actor, deckID); err != nil {
 			return err
 		}
 		st, err := s.stores.BlockArchives.LoadBlockArchiveState(txCtx, blockID)
@@ -41,6 +41,14 @@ func (s *Service) ToggleBlockArchive(ctx context.Context, actor domain.Actor, th
 		return err
 	}
 	return s.RefreshDeckNature(ctx, deckID)
+}
+
+func (s *Service) openRoundForAuthor(ctx context.Context, actor domain.Actor, deckID int64) error {
+	if actor.Kind == domain.ActorOperator {
+		return nil
+	}
+	_, err := s.stores.DeckLifecycle.OpenNextRoundIfReviewed(ctx, deckID)
+	return err
 }
 
 // checkBlockArchive refuses an archive or restore the locked state does not allow.
