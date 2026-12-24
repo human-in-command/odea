@@ -34,15 +34,15 @@ void main() {
   gl_FragColor = vec4(mix(vColor, vec3(1.0), 0.16 * line * step(0.5, vAlpha)), clamp(vAlpha + 0.16 * line, 0.0, 1.0) * later * uDim);
 }`;
 
-// a message is a clean stroke: full near the lens, then a fine pale line, then nothing
+// a message is a clean stroke: full near the lens, then a fine pale line down the period
 const LINK = `
 uniform float uDim;
 varying vec3 vColor; varying float vAlpha, vEdge, vAge;
 void main() {
   float age = abs(vAge), near = 1.0 - smoothstep(600.0, 2100.0, age), px = fwidth(vEdge);
-  float wide = max(0.7 * px, 0.5 * near);
+  float wide = max(px, 0.5 * near);
   float inside = 1.0 - smoothstep(wide - 0.5 * px, wide + 0.5 * px, abs(vEdge - 0.5));
-  float a = mix(0.2, 0.9, near) * (1.0 - smoothstep(4500.0, 8100.0, age)) * (vAge < 0.0 ? 0.45 : 1.0) * uDim * vAlpha;
+  float a = mix(0.48, 0.9, near) * (1.0 - 0.4 * smoothstep(4500.0, 28800.0, age)) * (vAge < 0.0 ? 0.45 : 1.0) * uDim * vAlpha;
   if (a * inside < 0.005) discard;
   gl_FragColor = vec4(vColor, a * inside);
 }`;

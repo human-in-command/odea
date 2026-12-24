@@ -4,19 +4,22 @@ import { HELD_MS, heldAfter, nextRead, trimmed, retryDelay } from '../../../web/
 
 const H = 3600000, now = 100 * H, reach = 8 * H;
 
-test('the screen opens on the last hours, then reads nothing while they are enough', () => {
+test('the screen opens on the last hours, then reads back until the whole period is held', () => {
   assert.deepEqual(nextRead(null, now, now, reach), { until: null, hours: 2 });
-  assert.equal(nextRead({ from: now - 2 * H, to: now }, now, now, reach), null);
+  assert.deepEqual(nextRead({ from: now - 2 * H, to: now }, now, now, reach), { until: now - 2 * H, hours: 2 });
+  assert.equal(nextRead({ from: now - reach, to: now }, now, now, reach), null);
+  // the oldest hour slides out as time passes: no read for it
+  assert.equal(nextRead({ from: now - reach, to: now }, now + 20000, now + 20000, reach), null);
 });
 
-test('going back, the earlier slice is read a little before it is needed, never past the reach', () => {
+test('the earlier slices are read never past the reach', () => {
   const held = { from: now - 2 * H, to: now };
   assert.deepEqual(nextRead(held, now - 1.5 * H, now, reach), { until: held.from, hours: 2 });
   assert.equal(nextRead({ from: now - reach, to: now - 6 * H }, now - 7.5 * H, now - 6 * H, 2 * H), null);
 });
 
 test('the present is read again once stale, and a jump far off starts a new span', () => {
-  assert.deepEqual(nextRead({ from: now - 2 * H, to: now - 60000 }, now, now, reach), { until: null, hours: 1 });
+  assert.deepEqual(nextRead({ from: now - reach, to: now - 60000 }, now, now, reach), { until: null, hours: 1 });
   assert.deepEqual(nextRead({ from: now - 2 * H, to: now }, now - 5 * H, now, reach), { until: now - 4 * H, hours: 2 });
 });
 
@@ -28,8 +31,8 @@ test('a read cut short is held from where to resume; reads that touch join, othe
 });
 
 test('what lies far from the instant looked at is let go', () => {
-  assert.deepEqual(trimmed({ from: now - 8 * H, to: now }, now - 4 * H), { from: now - 4 * H - HELD_MS, to: now - 4 * H + HELD_MS });
-  assert.equal(trimmed({ from: now - H, to: now }, now - 8 * H), null);
+  assert.deepEqual(trimmed({ from: now - 9 * H, to: now }, now), { from: now - HELD_MS, to: now });
+  assert.equal(trimmed({ from: now - H, to: now }, now - 9 * H), null);
 });
 
 test('after failed reads the next one waits longer each time, ten minutes at most', () => {
