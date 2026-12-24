@@ -6,7 +6,7 @@
 
 export const TEXTS = {
   fr: {
-    'frise.filter_all': 'Tout', 'frise.close': 'Clore',
+    'frise.filter_all': 'Tout', 'frise.filter_requests': 'Demandes', 'frise.close': 'Clore',
     'frise.filter_more': 'Plus',
     'frise.outside_filter': 'Hors du filtre',
     'frise.group_past': 'Répondues',
@@ -28,12 +28,6 @@ export const TEXTS = {
     'frise.past_aria': 'Question tranchée',
     'frise.yesterday': 'hier',
     'frise.all_threads': 'Tous tes fils',
-    'frise.waits_approval_one': '1 approbation attend',
-    'frise.waits_approval_many': '{n} approbations attendent',
-    'frise.waits_permission_one': '1 autorisation attend',
-    'frise.waits_permission_many': '{n} autorisations attendent',
-    'frise.waits_disconnection_one': '1 machine déconnectée attend',
-    'frise.waits_disconnection_many': '{n} machines déconnectées attendent',
     'frise.sys_count': '{n} à traiter',
     'frise.history_failed': 'L’historique n’a pas pu être lu',
     'frise.retry': 'Réessayer',
@@ -275,7 +269,7 @@ export const TEXTS = {
     'pt.relance_context_text': 'Pas assez clair pour moi : repose-moi la question avec plus de contexte (le problème, ce que chaque choix change).',
   },
   en: {
-    'frise.filter_all': 'All', 'frise.close': 'Close',
+    'frise.filter_all': 'All', 'frise.filter_requests': 'Requests', 'frise.close': 'Close',
     'frise.filter_more': 'More',
     'frise.outside_filter': 'Outside the filter',
     'frise.group_past': 'Answered',
@@ -297,12 +291,6 @@ export const TEXTS = {
     'frise.past_aria': 'Settled question',
     'frise.yesterday': 'yesterday',
     'frise.all_threads': 'All your threads',
-    'frise.waits_approval_one': '1 approval is waiting',
-    'frise.waits_approval_many': '{n} approvals are waiting',
-    'frise.waits_permission_one': '1 permission is waiting',
-    'frise.waits_permission_many': '{n} permissions are waiting',
-    'frise.waits_disconnection_one': '1 disconnected machine is waiting',
-    'frise.waits_disconnection_many': '{n} disconnected machines are waiting',
     'frise.sys_count': '{n} to handle',
     'frise.history_failed': 'The history could not be read',
     'frise.retry': 'Try again',

@@ -23,7 +23,7 @@ import { t } from '../i18n/i18n.js';
 import { formatDayMonth, formatHourMinute } from '../core/formats-pure.js';
 import {
   FRIEZE_QUERY, NO_HISTORY, mergePage, friezeRows, emphasis, visibleWindow, anchorAt, rowHeights, topOf, nearEdge, scrollFor,
-  arrowTarget, dayMark, headlineCount, distance, openingKey, waitingKey, nextKey, waitingProjects, filterRows,
+  arrowTarget, dayMark, headlineCount, distance, openingKey, waitingKey, nextKey, waitingProjects, filterRows, REQUESTS, requestCount,
 } from './for-you-frieze-pure.js';
 
 /** @typedef {import('./for-you-frieze-pure.js').Row} Row */
@@ -138,7 +138,7 @@ export function wholeTitle(usual, decisions) {
 
 /** The filter changed, or the session ended: nothing read before stays, on screen either. */
 export function forgetFrieze() {
-  for (const node of document.querySelectorAll('#view-pourtoi :is(.pt-fr-list, .pt-fr-head-bar, .pt-os, .pt-fr-past, .pt-fr-urgents, .pt-fr-failed)')) node.remove();
+  for (const node of document.querySelectorAll('#view-pourtoi :is(.pt-fr-list, .pt-fr-head-bar, .pt-os, .pt-fr-past, .pt-fr-failed)')) node.remove();
   view.epoch++;
   view.history = NO_HISTORY;
   view.rows = [];
@@ -292,7 +292,9 @@ function ensureSelected() {
 /** The rows of the chosen project; the open one stays while an answer is begun on it. */
 function shownRows() {
   const all = buildRows();
-  if (view.project && !all.some((r) => r.kind === 'waiting' && r.project === view.project)) view.project = null;
+  const gone = view.project === REQUESTS ? !requestCount(all)
+    : !all.some((r) => r.kind === 'waiting' && r.project === view.project);
+  if (view.project && gone) view.project = null;
   const rows = filterRows(all, view.project);
   const kept = !rows.some((r) => r.key === view.selected) && drafting() && all.find((r) => r.key === view.selected);
   return kept ? [kept, ...rows] : rows;
@@ -328,7 +330,8 @@ function placeFirst() {
 
 /** The filter by project, under the title. */
 function drawHead() {
-  if (view.head) drawFilter(view.head, waitingProjects(buildRows()), view.project, geometry().listWidth,
+  const rows = buildRows();
+  if (view.head) drawFilter(view.head, requestCount(rows), waitingProjects(rows), view.project, geometry().listWidth,
     (name) => { view.project = name; view.placed = false; update(); });
 }
 
@@ -402,7 +405,6 @@ function drawOpen() {
   const row = view.rows[selectedIndex()];
   view.shape.hidden = !card || !row;
   if (card && row && card.classList.contains('pt-card')) dressCard(card, row);
-  showUrgent(card);
   outsideFilter(card, row);
   if (!card || !row) return;
   const g = geometry();
@@ -417,20 +419,6 @@ function outsideFilter(host, row) {
   const who = host.querySelector(':scope > .pt-cwho');
   if (who) who.after(line);
   else host.prepend(line);
-}
-
-/** The top line of the card says what stops an agent, when something else is being read. */
-function showUrgent(/** @type {HTMLElement | null} */ host) {
-  for (const old of document.querySelectorAll('#view-pourtoi .pt-fr-urgents')) old.remove();
-  const chosen = view.rows[selectedIndex()];
-  if (!host) return;
-  const lines = view.rows.filter((r) => r.urgent && r !== chosen).map((row) => {
-    const n = Number(row.author);
-    const kind = row.key === 'sys-permissions' ? 'permission' : row.key === 'sys-disconnections' ? 'disconnection' : 'approval';
-    return h('button', { class: 'pt-fr-urgent', type: 'button', onclick: () => openRow(row.key),
-      text: tp(`frise.waits_${kind}_${n === 1 ? 'one' : 'many'}`, { n }) });
-  });
-  if (lines.length) host.prepend(h('div', { class: 'pt-fr-urgents' }, lines));
 }
 
 /**

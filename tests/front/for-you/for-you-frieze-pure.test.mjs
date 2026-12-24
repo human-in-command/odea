@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   NO_HISTORY, mergePage, settledBy, settledByThread, threadNote, answerWords, friezeRows, emphasis, visibleWindow, anchorAt,
-  scrollFor, arrowTarget, dayMark, projectColor, openingKey, waitingKey, nextKey, waitingProjects, filterRows, headlineCount, rowHeights, nearEdge, shownThreads, splitQuestion, distance,
+  scrollFor, arrowTarget, dayMark, projectColor, openingKey, waitingKey, nextKey, waitingProjects, filterRows, REQUESTS, requestCount, headlineCount, rowHeights, nearEdge, shownThreads, splitQuestion, distance,
 } from '../../../web/js/for-you/for-you-frieze-pure.js';
 
 const item = (id, more = {}) => ({ request_id: id, thread_id: 1, thread_subject: 'S', content: `**Question ${id}?**`,
@@ -187,6 +187,8 @@ test('the filter shows the projects that wait, and keeps what stops an agent', (
   assert.deepEqual(waitingProjects(rows).map((p) => [p.name, p.count]), [['two', 2], ['one', 1]]);
   assert.deepEqual(filterRows(rows, 'one').map((r) => r.key), ['sys-permissions', 'h-waiting', 'q9']);
   assert.equal(filterRows(rows, null), rows);
+  assert.deepEqual(filterRows([...rows, { key: 'doc-1', kind: 'system' }], REQUESTS).map((r) => r.key), ['sys-permissions']);
+  assert.equal(requestCount([{ key: 'sys-permissions', kind: 'system', author: '2' }, { key: 'sys-join_requests', kind: 'system', author: '3' }, { key: 'doc-1', kind: 'system', author: 'S' }]), 5);
   assert.deepEqual(filterRows([{ key: 'd1', kind: 'waiting', rid: -1, deck: true }], 'one').map((r) => r.key), ['d1']);
 });
 
