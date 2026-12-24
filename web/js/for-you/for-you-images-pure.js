@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * @param {number} count
  * @returns {'full' | 'half'}
