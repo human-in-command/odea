@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { byCode, columnsOf, facePlaces, lineageOf, presence, radiusOf, veilsOf, worksAt } from '../../../web/js/network/network-face-pure.js';
+import { byCode, columnsOf, contextAt, facePlaces, lineageOf, presence, radiusOf, veilsOf, withContext, worksAt } from '../../../web/js/network/network-face-pure.js';
 
 const H = 3600000, now = Date.parse('2026-01-02T12:00:00Z');
 const iso = (ms) => new Date(ms).toISOString();
@@ -46,4 +46,13 @@ test('those long ended stand behind the shape of the others', () => {
   const at = facePlaces(columns, new Map(), new Map(), now);
   const front = ['lead', 'dev', 'aid'].map((id) => at.get(id).z);
   assert.ok(at.get('old').z < Math.min(...front));
+});
+
+test('the finer measures give the thickness, the half hours before the first of them', () => {
+  const column = { context: [50000], codes: ['a', 'b'] };
+  const [c] = withContext([column], new Map([['a', new Map([[2000, 120000]])], ['b', new Map([[1000, 80000], [3000, 200000]])]]));
+  assert.equal(contextAt(c, 500, 3000), 50000);
+  assert.equal(contextAt(c, 1500, 3000), 80000);
+  assert.equal(contextAt(c, 2500, 3000), 120000);
+  assert.equal(contextAt(c, 9000, 9000), 200000);
 });

@@ -11,7 +11,7 @@
 import { api } from '../core/core.js';
 import { getWindowHours } from './network-view-state.js';
 import { FOREST_SHOWN_MS, FOREST_WINDOW_MS } from './network-forest-pure.js';
-import { HELD_MS, heldAfter, retryDelay, nextRead, trimmed } from './network-forest-history-pure.js';
+import { HELD_MS, addContext, dropContext, heldAfter, retryDelay, nextRead, trimmed } from './network-forest-history-pure.js';
 import { backed, barPart, played } from './network-forest-time-pure.js';
 
 /** How long a message takes to its readers. */
@@ -23,6 +23,8 @@ const DEPTH_PX = 900;
 
 /** @type {Map<number, any>} the messages, by id */
 export const messages = new Map();
+/** @type {import('./network-forest-history-pure.js').Contexts} the context measured every few minutes */
+export const contexts = new Map();
 /** @type {Map<number, {opened: number, closed: number}>} when each thread was open */
 export const opened = new Map();
 let reading = false, retryAt = 0, failures = 0, flyingUntil = 0;
@@ -63,7 +65,7 @@ export function readHistory(/** @type {number} */ at) {
   if (!read) return;
   reading = true;
   const until = read.until === null ? '' : `&until=${new Date(read.until).toISOString()}`;
-  api('GET', `/api/v3/ui/message-history?window_h=${read.hours}${until}`).then((r) => {
+  api('GET', `/api/v3/ui/message-history?window_h=${read.hours}${until}&with_context=true`).then((r) => {
     /** @type {import('../../../tests/front/types/api.generated.js').Reply<'GET /api/v3/ui/message-history'>} */
     const reply = r;
     for (const m of reply.messages || []) {
@@ -74,6 +76,8 @@ export function readHistory(/** @type {number} */ at) {
     for (const t of reply.threads || []) {
       opened.set(t.thread_id, { opened: Date.parse(t.opened_at), closed: t.closed_at ? Date.parse(t.closed_at) : Infinity });
     }
+    addContext(contexts, reply.context);
+    dropContext(contexts, at - HELD_MS);
     failures = 0;
     held = trimmed(heldAfter(held, { since: Date.parse(reply.since), until: Date.parse(reply.until),
       nextUntil: reply.next_until ? Date.parse(reply.next_until) : null }), at);

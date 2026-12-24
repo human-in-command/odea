@@ -8,7 +8,7 @@
  */
 
 import { closeFace, drawFace } from './network-face.js';
-import { bindTime, followBar, historyFailed, lookedAt, messages, opened, readHistory, scroll } from './network-forest-time.js';
+import { bindTime, followBar, historyFailed, contexts, lookedAt, messages, opened, readHistory, scroll } from './network-forest-time.js';
 import { forestEnd, forestSpan } from './network-forest-pure.js';
 import { endOf, forestLots } from './network-forest-lots-pure.js';
 import { shownOf } from './network-sieve.js';
@@ -80,7 +80,7 @@ export function faceFrame(/** @type {any[]} */ columns) {
   const human = [...(g.hviz?.values() || [])].map((v) => v.n).find((n) => !n.invite && !n.teammate);
   try {
     drawFace({ fail, THREE: g.V.THREE, host: g.host, at, now, sessions: window_.sessions || [], threads: g.sceneThreads || [],
-    messages, opened, tints, human: human?.label || '',
+    messages, opened, contexts, tints, human: human?.label || '',
     stamp: `${window_.sessions?.length}|${tints.size}`, scroll });
   } catch (error) {
     fail(error);
