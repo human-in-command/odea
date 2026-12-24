@@ -48,6 +48,19 @@ This document explains how Odea is structured across its three components — **
 
 ---
 
+### 1.4 Deployment Profiles
+
+Odea runs in two profiles, with the same `app/` and `domain/` code, chosen at startup by configuration:
+
+| Part | Solo (one server) | Cluster (several servers) |
+|---|---|---|
+| Database | PostgreSQL 16 or 17 | PostgreSQL 16 or 17 |
+| `EventBus` | PostgreSQL `LISTEN` / `NOTIFY`, on a dedicated connection | Valkey Pub/Sub |
+| `EphemeralStore` | PostgreSQL `UNLOGGED` tables, with a periodic TTL sweep | Valkey (hashes, keys with `EX`, `SET NX PX` locks) |
+| `ObjectStore` | S3-compatible storage (MinIO) | S3-compatible storage (MinIO, AWS S3, Garage, R2) |
+
+An `EventBus` event is a hint, never the state itself: a waiter subscribes first, then reads the durable state, and reads it again when the events channel closes.
+
 ## 2. Core Engineering Principles
 
 ### 2.1 Deterministic Pre-flight over Long Prompts (`409` + `--confirm`)

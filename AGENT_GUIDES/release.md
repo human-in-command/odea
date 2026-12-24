@@ -49,7 +49,7 @@ A version is a tag `vX.Y.Z` placed by the PO on a green `main`. Agents never tag
 1. The PO checks that CI is green on the tip of `main` and the leak gate is clean.
 2. The PO tags that commit `v<version>` and pushes the tag.
 3. The tag triggers `.github/workflows/release.yml`: it cross-compiles the six connector targets, smoke-tests them natively on Linux, macOS and Windows, generates release notes and `changelog.json` from merged PRs since the previous tag, publishes a GitHub Release with `SHA256SUMS` and `changelog.json`, and pushes a multi-arch image to GHCR after a boot test.
-4. Upgrade instances as described in [deployment](deployment.md#upgrading-an-instance).
+4. Upgrade instances as described in [deployment](../docs/guides/deployment.md#upgrading).
 
 A published tag or release is never moved or rewritten: fix forward with a new patch version.
 

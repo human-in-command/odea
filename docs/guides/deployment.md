@@ -23,7 +23,7 @@ If the server must be reachable over the public internet, put a reverse proxy (C
 - Whoever administers the server can read its database: stored content is not encrypted at rest (see [limitations](../reference/limitations.md) and [SECURITY.md](../../.github/SECURITY.md)), so the server administrator is trusted with the content. Run Odea on a machine you control, and treat the admin account accordingly.
 - **One instance per machine with `docker-compose.yml`**: its volume names are fixed to `agora_agora-*` on purpose (renaming them would orphan existing installations), so two instances on the same machine would share the same volumes.
 - The threat model, known limitations and how to report vulnerabilities are in [SECURITY.md](../../.github/SECURITY.md).
-- Operational details (upgrade, backups, logs) are in [AGENT_GUIDES/deployment.md](../../AGENT_GUIDES/deployment.md).
+- What an AI agent may do on an instance, and the checks after an upgrade, are in [AGENT_GUIDES/deployment.md](../../AGENT_GUIDES/deployment.md).
 
 ## Backup and restore
 
@@ -189,6 +189,27 @@ The old key is then the generated one: `docker compose exec odea sh -c 'cat /sec
 
 Replacing the key stops download links already issued from working (ask for a new one) and hides the code of a pending gateway: it still activates, create a new one if the code was lost.
 
+## Settings to check
+
+- `ODEA_TIMEZONE` is the IANA name of your time zone, such as `America/Montreal` (default `UTC`). The server reads wake-up times and weekdays, and writes local times, in that zone. Every server of a cluster must share it. An unknown name stops the startup.
+- Every setting is an `ODEA_*` environment variable. The reference list is `server/cmd/odea-server/main.go`.
+
+## Without Docker
+
+Build the server and run it with your own PostgreSQL 17 and S3-compatible storage:
+
+```bash
+cd server && CGO_ENABLED=0 go build -trimpath -o ../dist/odea-server ./cmd/odea-server
+ODEA_DATABASE_URL=postgres://odea:<password>@<db-host>:5432/odea \
+ODEA_S3_ENDPOINT=<s3-host>:9000 ODEA_S3_ACCESS_KEY=... ODEA_S3_SECRET_KEY=... \
+ODEA_SECRET_KEY=<64 hex> ODEA_STATIC_DIR=<checkout>/web ODEA_BINARIES_DIR=<binaries dir> \
+ODEA_LISTEN_ADDR=127.0.0.1:8080 ODEA_AUTO_MIGRATE=true ./dist/odea-server
+```
+
+- `odea-migrate` (`server/cmd/odea-migrate`) applies the migrations explicitly when `ODEA_AUTO_MIGRATE` is off.
+- Run the server under your service manager (a systemd unit, a container runtime) with a restart policy.
+- The connector binaries served to workstations live in `ODEA_BINARIES_DIR`. Publish them with `tools/odea-publish`.
+
 ## Upgrading
 
 ### Stay on a version
@@ -205,7 +226,7 @@ When a name appears twice in `.env`, its last line wins. `1.2.0` stays on that e
 
 1. Read the [changelog](../../CHANGELOG.md) from your version up.
 2. [Back up](#back-up).
-3. Update the checkout and name the new version, then start it. Database migrations run at startup.
+3. Update the checkout and name the new version, then start it. Database migrations run at startup, each in one transaction: a failed migration leaves the schema unchanged.
 
    ```bash
    git pull &&
