@@ -123,6 +123,57 @@ export function tieOf(slot, height, radius = 0) {
   return { side, length: slot === 6 ? length + height + 2 : length };
 }
 
+/** The room an ordinary name keeps from the others, in px: names in a heap read as none. */
+export const NAME_AIR = { x: 12, y: 9 };
+
+/** A screen rectangle. @typedef {{g: number, d: number, h2: number, b: number}} ScreenBox */
+
+/**
+ * Whether two boxes touch, or come closer than `air`.
+ *
+ * @param {ScreenBox} a @param {ScreenBox} b @param {{x: number, y: number}} [air]
+ */
+export function boxesMeet(a, b, air = { x: 0, y: 0 }) {
+  return !(a.d + air.x < b.g || a.g - air.x > b.d || a.b + air.y < b.h2 || a.h2 - air.y > b.b);
+}
+
+/**
+ * The room a name asks for: none for one that must be read (a lead, a session at work), and
+ * half of it for one already on screen, so that it does not blink as the view moves.
+ *
+ * @param {{first: boolean, shown: boolean}} name
+ */
+export function airOf({ first, shown }) {
+  if (first) return { x: 0, y: 0 };
+  return shown ? { x: NAME_AIR.x / 2, y: NAME_AIR.y / 2 } : NAME_AIR;
+}
+
+/**
+ * Where the stem of a name lies on screen (`tieOf`), for the name in `box`.
+ *
+ * @param {ScreenBox} box @param {{side: string, length: number}} tie
+ * @returns {ScreenBox}
+ */
+export function stemBox(box, { side, length }) {
+  const x = (box.g + box.d) / 2, y = (box.h2 + box.b) / 2;
+  if (side === 'down') return { g: x, d: x, h2: box.b, b: box.b + length };
+  if (side === 'up') return { g: x, d: x, h2: box.h2 - length, b: box.h2 };
+  return side === 'left' ? { g: box.g - length, d: box.g, h2: y, b: y } : { g: box.d, d: box.d + length, h2: y, b: y };
+}
+
+/**
+ * What a tower keeps free of the names of others, on screen: all of it when it is at work,
+ * its top when it rests; a name there would read as its own.
+ *
+ * @param {{x: number, y: number}} head @param {{x: number, y: number}} foot
+ * @param {number} half its half width, in px @param {boolean} works
+ * @returns {ScreenBox}
+ */
+export function towerBox(head, foot, half, works) {
+  const bottom = works ? foot.y : Math.min(foot.y, head.y + half);
+  return { g: Math.min(head.x, foot.x) - half, d: Math.max(head.x, foot.x) + half, h2: head.y - half, b: bottom };
+}
+
 /**
  * How far a box must move to stand within `left`..`right` and `top`..`bottom`.
  *

@@ -9,9 +9,9 @@
  */
 
 import { replayCut } from './network-timeline.js';
-import { TIE_PX, cityNamed, citySlot, shiftInside, stepAside, tieOf } from './network-labels-pure.js';
+import { TIE_PX, airOf, boxesMeet, cityNamed, citySlot, shiftInside, stemBox, stepAside, tieOf } from './network-labels-pure.js';
 import { viewZoomedIn } from './network-city-heads.js';
-import { workingTowers } from './network-city-pick.js';
+import { towerBoxes } from './network-city-pick.js';
 import { rendered } from './network-renders.js';
 import { $, appendAll, clear, doSessionName, h, sessionState } from '../core/core.js';
 import { DAY_CURVE, accountOf, armedWakeup, labelRankG5, lastActivity, machineOf } from './network-pure.js';
@@ -45,7 +45,7 @@ import { withSomeoneElse } from './network-g5-pure.js';
  * @typedef {{el: TagElement, key: string, x: number, y: number, dCam: number, hum: boolean,
  *   armed: boolean, nx: number, ny: number, r: number,
  *   w: number, h: number, sess: boolean, fil: boolean, level: number,
- *   leads: boolean, repo: string|null, garde: boolean, travaille: boolean, actif: boolean}} PendingTag
+ *   leads: boolean, first: boolean, repo: string|null, garde: boolean, travaille: boolean, actif: boolean}} PendingTag
  */
 /**
  * What the labels read in the scene state.
@@ -187,21 +187,39 @@ export function resolveTags(pending, wL, hTotal, hover) {
 }
 
 /**
- * Where a name goes in the city: a free place; failing that a lead, whose name matters most,
- * may cover the head of a column, on its own island if it can.
+ * Where a name goes: a place that is its own, free of the other names, of their stems, of the
+ * towers of others and of the golden rings; failing that a session at work may cover a tower,
+ * and a lead, whose name matters most, the head of a column, on its own island if it can.
  *
- * @typedef {{g: number, d: number, h2: number, b: number, tete?: string}} Box
+ * `owner`: the node a box belongs to, whose own name may lie there.
+ *
+ * @typedef {{g: number, d: number, h2: number, b: number, owner?: string}} Box
  * @typedef {{obstacles: Box[], ellipses: Parameters<typeof withSomeoneElse>[1]}} Islands
  * @param {PendingTag} p the label @param {Box[]} cands @param {(q: Box) => boolean} free
- * @param {(q: Box) => boolean} within @param {Box[]} placed @param {Islands} islands
+ * @param {(q: Box) => boolean} within @param {Box[]} placed
+ * @param {Box[]|null} towers none in the forest, where a free place is enough
+ * @param {Islands} islands
  */
-function placeInCity(p, cands, free, within, placed, islands) {
-  const clear = (/** @type {Box} */ q) => within(q) && !placed.some((o) => !o.tete
-    && !(q.d < o.g || q.g > o.d || q.b < o.h2 || q.h2 > o.b));
-  const rules = [(/** @type {number} */ i) => free(cands[i])];
+function placeInCity(p, cands, free, within, placed, towers, islands) {
+  const { first } = p, air = airOf({ first, shown: !!p.el.__on });
+  const own = (/** @type {number} */ i) => {
+    const q = cands[i];
+    if (!free(q)) return false;
+    if (!towers) return true;
+    if (towers.some((o) => o.owner !== p.key && boxesMeet(q, o))) return false;
+    // the stem of a corner or of a row higher stops short of the column or runs past others
+    if (p.sess && i > 3 && !first) return false;
+    const stem = p.sess ? stemBox(q, tieOf(i, p.h, p.r)) : null;
+    // the plates come first in `placed`: a name may stand right against one
+    const plates = islands.obstacles.length;
+    return !placed.some((o, k) => !o.owner
+      && (boxesMeet(q, o, k < plates ? undefined : air) || (stem && boxesMeet(stem, o))));
+  };
+  const rules = [own];
+  if (first) rules.push((i) => free(cands[i]));
   if (p.leads) {
-    rules.push((/** @type {number} */ i) => clear(cands[i]) && !withSomeoneElse(cands[i], islands.ellipses, p.repo),
-      (/** @type {number} */ i) => clear(cands[i]));
+    const clear = (/** @type {Box} */ q) => within(q) && !placed.some((o) => !o.owner && boxesMeet(q, o));
+    rules.push((i) => clear(cands[i]) && !withSomeoneElse(cands[i], islands.ellipses, p.repo), (i) => clear(cands[i]));
   }
   const i = citySlot(cands.length, p.el.__slot, rules);
   p.el.__slot = i;
@@ -238,7 +256,9 @@ export function resolveTagsG5(pending, wL, hTotal, hover, islands) {
     p.leads = p.level > 0 || (!rendered().forest && !!graph.cityRings?.has(p.key));
     p.repo = p.sess ? repoG5(n) : null;
     p.garde = p.hum || p.key === hover;
-    p.travaille = p.sess && !p.el.classList.contains('repos');
+    const works = p.sess && !p.el.classList.contains('repos');
+    p.travaille = works;
+    p.first = p.leads || works;
     p.actif = p.fil && p.el.classList.contains('fil-actif');
   }
   // at equal rank, a name already on screen is served before one that would appear
@@ -250,11 +270,9 @@ export function resolveTagsG5(pending, wL, hTotal, hover, islands) {
     || shown(b) - shown(a) || a.dCam - b.dCam);
   const placed = islands.obstacles.slice();
   // the heads of working sessions: nothing is written on them
-  for (const p of pending) if (p.sess && p.travaille) placed.push({ g: p.nx - p.r, d: p.nx + p.r, h2: p.ny - p.r, b: p.ny + p.r, tete: p.key });
-  // a thread is never named over a tower at work
-  const towers = rendered().forest ? [] : workingTowers(wL, hTotal);
-  const onTower = (/** @type {Box} */ bx) => towers.some((q) => !(bx.d < q.g || bx.g > q.d || bx.b < q.h2 || bx.h2 > q.b));
-  const keyStroke = (/** @type {Box} */ bx, /** @type {string} */ self) => placed.some((q) => q.tete !== self && !(bx.d < q.g || bx.g > q.d || bx.b < q.h2 || bx.h2 > q.b));
+  for (const p of pending) if (p.sess && p.travaille) placed.push({ g: p.nx - p.r, d: p.nx + p.r, h2: p.ny - p.r, b: p.ny + p.r, owner: p.key });
+  const towers = rendered().forest ? null : towerBoxes(wL, hTotal);
+  const keyStroke = (/** @type {Box} */ bx, /** @type {string} */ self) => placed.some((q) => q.owner !== self && boxesMeet(bx, q));
   const within = (/** @type {Box} */ bx) => bx.g >= margin && bx.d <= wL - margin && bx.h2 >= zone.haut + margin && bx.b <= hTotal - zone.bas - margin;
   const box = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ hh) => ({ g: x - w / 2, d: x + w / 2, h2: y - hh, b: y });
   const positioned = (/** @type {PendingTag} */ p, /** @type {number} */ w) => {
@@ -267,7 +285,7 @@ export function resolveTagsG5(pending, wL, hTotal, hover, islands) {
       box(nx, ny - e - hh - 2, w, hh)];
   };
   for (const p of order) {
-    const free = (/** @type {Box} */ bx, /** @type {boolean} */ island) => within(bx) && !keyStroke(bx, p.key) && !(island && graph.cityShown?.has(p.key) && onTower(bx)) && !(island && p.sess && withSomeoneElse(bx, islands.ellipses, p.repo));
+    const free = (/** @type {Box} */ bx, /** @type {boolean} */ island) => within(bx) && !keyStroke(bx, p.key) && !(island && p.sess && withSomeoneElse(bx, islands.ellipses, p.repo));
     let bx = null;
     // the card of the name under the pointer opens where that name was read
     const read = p.key === hover && !p.hum ? p.el.__at : null;
@@ -280,7 +298,7 @@ export function resolveTagsG5(pending, wL, hTotal, hover, islands) {
       if (p.hum) bx = stepAside(bx, (/** @type {Box} */ q) => free(q, false));
     } else {
       // no two names ever lie on each other
-      bx = placeInCity(p, positioned(p, p.w), (/** @type {Box} */ q) => free(q, true), within, placed, islands);
+      bx = placeInCity(p, positioned(p, p.w), (/** @type {Box} */ q) => free(q, true), within, placed, towers, islands);
     }
     // the hovered card does not become the name it opened from
     if (!read) p.el.__on = !!bx;
@@ -289,9 +307,12 @@ export function resolveTagsG5(pending, wL, hTotal, hover, islands) {
       const tie = tieOf(/** @type {number} */ (p.el.__slot), p.h, p.r);
       p.el.dataset.tie = tie.side;
       p.el.style.setProperty('--tie', `${tie.length}px`);
+      if (towers) placed.push({ owner: p.key, ...stemBox(bx, tie) });
     } else delete p.el.dataset.tie;
     // the stem stands outside the label, which clips its own content otherwise
     p.el.style.overflow = p.el.dataset.tie ? 'visible' : 'hidden';
+    // a name leaves at once: fading out, it would lie under the one that takes its place
+    p.el.style.transition = bx ? 'opacity .12s' : 'none';
     if (!bx) { p.el.style.opacity = '0'; continue; }
     p.el.style.opacity = '';
     if (p.key !== hover || p.hum) placed.push(bx);
