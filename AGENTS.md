@@ -10,7 +10,7 @@ The principles behind the code are the 14 [axioms](AGENT_GUIDES/axioms.md): read
 
 1. **English-only public code and docs**: identifiers, comments, error slugs, commit messages and docs are in English; French is limited to `*.fr.md` docs and UI i18n catalogs. → [interface-texts](AGENT_GUIDES/interface-texts.md)
 2. **Public contract frozen between major versions**: in the HTTP API (outside `/ui/` and `/connector/`), the `odea` command and the installation settings, add freely but never rename, remove or change a meaning before the next major version, and never keep two names for one thing; a security fix is the only exception ([ADR 0002](docs/adr/0002-frozen-public-contract-between-major-versions.md)). Everything internal is renamed everywhere in the same change. → [release](AGENT_GUIDES/release.md)
-3. **Pure domain and pure UI logic**: server business rules in `server/internal/domain/` (zero SQL, zero HTTP); non-trivial UI calculations in DOM-free `web/js/*-pure.js` tested with `node --test`. Every feature starts by naming its objects, who owns each property and its closed list of values; never a special case by tool, provider or model name. → [code-map](AGENT_GUIDES/code-map.md)
+3. **Pure domain and pure UI logic**: server business rules in `server/internal/domain/` (zero SQL, zero HTTP); non-trivial UI calculations in DOM-free `web/js/**/*-pure.js` tested with `node --test`. Every feature starts by naming its objects, who owns each property and its closed list of values; never a special case by tool, provider or model name. → [code-map](AGENT_GUIDES/code-map.md)
 4. **Deterministic `409` pre-flight guardrails**: protect human attention and high-impact actions with a `409 Conflict` (`why` + `what_to_do` + explicit confirmation flag), never with prompt reminders or regex heuristics. → [agent-texts](AGENT_GUIDES/agent-texts.md)
 5. **Strict ground truth**: no optimistic UI state; a session is active only when the host connector confirms real execution; historical records are never silently destroyed. → [axioms](AGENT_GUIDES/axioms.md)
 6. **Zero-bundler `web/`**: no bundler, `node_modules` or build step; every new ES module registered in `web/pwa/sw.js`; every color a CSS token passing `tests/front/shell/theme.test.mjs` (WCAG `>= 4.5:1`, light and dark). → [screens](AGENT_GUIDES/screens.md)
@@ -18,6 +18,8 @@ The principles behind the code are the 14 [axioms](AGENT_GUIDES/axioms.md): read
 8. **Nothing private in Git or in public text**: no credentials, personal names, LAN IPs, internal hostnames or private tracker IDs; `python3 tools/leak_gate.py check` passes before every push. → [development-workflow](AGENT_GUIDES/development-workflow.md)
 9. **No unfixed weakness in public**: a vulnerability is reported and discussed through a private GitHub security advisory, never in an issue, PR, commit message or discussion before the fix ships. → [security](AGENT_GUIDES/security.md)
 10. **Host-specific state stays out of Git**: machine paths, hosts, deployment notes and operator preferences go in `AGENT.local.md`. → [AGENT_GUIDES/AGENT.local.example.md](AGENT_GUIDES/AGENT.local.example.md)
+11. **An issue's origin says what to check, not who is right**: first confirm the problem in the current code, and ask before changing the product's logic when nothing says the maintainer accepted it. → [issues](AGENT_GUIDES/issues.md)
+12. **One place per information**: [docs/README.md](docs/README.md) says where each kind of document goes and what is kept up to date. An agent guide states rules and where to look. It names code only inside a rule or a step, never to describe it.
 
 ## Autonomy & Maintenance
 
@@ -63,6 +65,7 @@ Before a task, pick the guides that apply and read them first.
 
 | Document | Contents |
 |---|---|
+| [docs/README.md](docs/README.md) | Where each kind of document goes, and what is kept up to date |
 | [docs/reference/architecture.md](docs/reference/architecture.md) | Components, package layers, engineering principles, per-screen behavior |
 | [docs/guides/odea-engineering.md](docs/guides/odea-engineering.md) | Field-validated orchestration patterns (French: [`.fr.md`](docs/guides/odea-engineering.fr.md)) |
 | [docs/reference/themes.md](docs/reference/themes.md) | CSS design tokens and theme validation (French: [`.fr.md`](docs/reference/themes.fr.md)) |
