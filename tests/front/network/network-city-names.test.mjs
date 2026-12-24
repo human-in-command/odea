@@ -2,7 +2,7 @@
 // close every session and the active threads, and always what the pointer picks.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CITY_CLOSE_PX, HEAD_PX, cityNamed, citySlot, headLevel, headNear, headScale, zoomedIn, TIE_PX, shiftInside, stepAside, tieOf, labelRankG5, platesLift } from '../../../web/js/network/network-labels-pure.js';
+import { CITY_CLOSE_PX, HEAD_PX, NAME_AIR, airOf, boxesMeet, stemBox, towerBox, cityNamed, citySlot, headLevel, headNear, headScale, zoomedIn, TIE_PX, shiftInside, stepAside, tieOf, labelRankG5, platesLift } from '../../../web/js/network/network-labels-pure.js';
 
 const far = CITY_CLOSE_PX - 1;
 
@@ -90,4 +90,31 @@ test('a label on a taken place steps under or over it', () => {
   assert.equal(stepAside(box, (q) => q.h2 < 100).h2, 78);
   assert.equal(stepAside(box, () => false), box);
   assert.equal(stepAside(box, (q) => q.g !== 0).g, 14);
+});
+
+test('names keep their distance: an ordinary one asks for room, a lead for none', () => {
+  const a = { g: 0, d: 100, h2: 0, b: 20 }, beside = { g: 100 + NAME_AIR.x / 2 + 2, d: 220, h2: 0, b: 20 };
+  assert.equal(boxesMeet(a, beside), false);
+  assert.equal(boxesMeet(a, beside, airOf({ first: false, shown: false })), true);
+  // one already written holds with less, so that it does not blink at the edge
+  assert.equal(boxesMeet(a, beside, airOf({ first: false, shown: true })), false);
+  assert.equal(boxesMeet(a, { ...beside, h2: 21, b: 41, g: 0 }, airOf({ first: true, shown: false })), false);
+  assert.equal(boxesMeet(a, { g: 50, d: 60, h2: 10, b: 12 }), true);
+});
+
+test('the stem of a name runs from its side to its column, and is as real as the name', () => {
+  const box = { g: 0, d: 100, h2: 50, b: 70 };
+  assert.deepEqual(stemBox(box, tieOf(0, 20)), { g: 50, d: 50, h2: 70, b: 70 + TIE_PX });
+  assert.deepEqual(stemBox(box, tieOf(1, 20)), { g: -TIE_PX, d: 0, h2: 60, b: 60 });
+  assert.deepEqual(stemBox(box, tieOf(2, 20)), { g: 100, d: 100 + TIE_PX, h2: 60, b: 60 });
+  assert.deepEqual(stemBox(box, tieOf(3, 20)), { g: 50, d: 50, h2: 50 - TIE_PX, b: 50 });
+  assert.equal(boxesMeet(stemBox(box, tieOf(6, 20)), { g: 20, d: 90, h2: 75, b: 90 }), true);
+});
+
+test('a tower at work keeps all its height free of the names of others, one at rest its top', () => {
+  const head = { x: 100, y: 200 }, foot = { x: 104, y: 400 };
+  assert.deepEqual(towerBox(head, foot, 10, true), { g: 90, d: 114, h2: 190, b: 400 });
+  assert.deepEqual(towerBox(head, foot, 10, false), { g: 90, d: 114, h2: 190, b: 210 });
+  // a flat one ends at its foot
+  assert.equal(towerBox(head, { x: 100, y: 205 }, 10, false).b, 205);
 });

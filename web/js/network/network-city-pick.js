@@ -14,6 +14,7 @@ import { ROUND } from './network-city-tracks-pure.js';
 import { PICK, distanceToSegment, firstHit } from './network-city-threads-pure.js';
 import { G5 } from './network-g5-measures-pure.js';
 import { graph } from './network-graph.js';
+import { towerBox } from './network-labels-pure.js';
 import { passes } from './network-sieve.js';
 
 /**
@@ -71,20 +72,28 @@ function nodeHits(g, on, cx, cy, margin) {
 }
 
 /**
- * What the towers at work cover on screen, from foot to top: no name of a thread goes there.
+ * What each tower (`towerBox`) and each golden ring keeps free of the names of others on
+ * screen, with the node it belongs to.
  * @param {number} width @param {number} height of the view, in px
  */
-export function workingTowers(width, height) {
-  /** @type {{g: number, d: number, h2: number, b: number}[]} */ const out = [];
+export function towerBoxes(width, height) {
+  /** @type {(import('./network-labels-pure.js').ScreenBox & {owner: string})[]} */ const out = [];
   const g = /** @type {any} */ (graph);
   if (!g.G) return out;
   const on = projector(g, /** @type {any} */ ({ left: 0, top: 0, width, height }));
   for (const { n } of g.aviz.values()) {
-    if (!n.__lit || !Number.isFinite(n.x) || !passes(n.id)) continue;
+    if (!Number.isFinite(n.x) || !passes(n.id)) continue;
     const head = on(n.x, n.y, n.z), foot = on(n.x, 0, n.z);
     if (!head || !foot) continue;
-    const half = G5.rayonColonne * CITY_WIDTHS[n.__rank || 0] * foot.unit;
-    out.push({ g: Math.min(head.x, foot.x) - half, d: Math.max(head.x, foot.x) + half, h2: head.y - half, b: foot.y });
+    const half = G5.rayonColonne * (n.__width || cityWidth(0)) * foot.unit;
+    out.push({ owner: n.id, ...towerBox(head, foot, half, !!n.__lit) });
+  }
+  for (const id of g.cityRings?.keys() || []) {
+    const n = g.nodes.get(id), at = n && passes(id) && Number.isFinite(n.x) ? on(n.x, n.y, n.z) : null;
+    if (!at) continue;
+    const wide = RING.wrote * at.unit;
+    // seen from the side, a ring is flatter than wide
+    out.push({ owner: id, g: at.x - wide, d: at.x + wide, h2: at.y - wide / 2, b: at.y + wide / 2 });
   }
   return out;
 }
