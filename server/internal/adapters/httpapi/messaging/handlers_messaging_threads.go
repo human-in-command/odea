@@ -242,6 +242,7 @@ func (h *Handler) handleListThreads(w http.ResponseWriter, r *http.Request) {
 	var page messagingapp.ThreadPage
 	var contexts map[int64]httpx.ThreadContext
 	var total *int
+	unread := messagingapp.NewUnreadParts(h.deps.Logger)
 	if contextMode == domain.SpaceKeyAll {
 		page, err = h.deps.Messaging.ListThreads(r.Context(), actor, in)
 		total = &page.Total
@@ -249,14 +250,14 @@ func (h *Handler) handleListThreads(w http.ResponseWriter, r *http.Request) {
 		// Filtered: the exact total needs the context of every thread the list covers, so it
 		// is computed once per read of the list, on its first page (no cursor); later pages
 		// leave it null and the client keeps the first page's.
-		page, contexts, total, err = h.listThreadsForContext(r.Context(), actor, in, contextMode, afterID, beforeID)
+		page, contexts, total, err = h.listThreadsForContext(r.Context(), actor, in, contextMode, afterID, beforeID, unread)
 	}
 	timer.Mark("list_threads")
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	items := h.buildThreadListItemsJSON(r.Context(), actor, page.Items, contexts)
+	items := h.buildThreadListItemsJSON(r.Context(), actor, page.Items, contexts, unread)
 	timer.Mark("build_items")
 	httpx.WriteJSON(w, http.StatusOK, listThreadsPayload{
 		Items:      items,
@@ -267,6 +268,7 @@ func (h *Handler) handleListThreads(w http.ResponseWriter, r *http.Request) {
 			ThreadActiveMin: 10,
 			ThreadIdleMin:   60,
 		},
+		Unread: unread.List(),
 	})
 }
 
@@ -285,7 +287,7 @@ func (h *Handler) handleGetThread(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, h.buildThreadDetailJSON(r.Context(), actor, detail))
 }
 
-func (h *Handler) listThreadsForContext(ctx context.Context, actor domain.Actor, in messagingapp.ListThreadsInput, contextMode string, afterID, beforeID int64) (messagingapp.ThreadPage, map[int64]httpx.ThreadContext, *int, error) {
+func (h *Handler) listThreadsForContext(ctx context.Context, actor domain.Actor, in messagingapp.ListThreadsInput, contextMode string, afterID, beforeID int64, unread *messagingapp.UnreadParts) (messagingapp.ThreadPage, map[int64]httpx.ThreadContext, *int, error) {
 	var known map[int64]httpx.ThreadContext
 	var total *int
 	if afterID == 0 && beforeID == 0 {
@@ -296,13 +298,16 @@ func (h *Handler) listThreadsForContext(ctx context.Context, actor domain.Actor,
 		known = h.reads().LoadThreadContexts(ctx, actor.UserID, ids)
 		visible := 0
 		for _, id := range ids {
+			// The total read every thread the filter covers: a part that could not be
+			// read hides its threads here, past the page the scan below reaches.
+			unread.Add(known[id].Unread...)
 			if domain.SpaceSetVisible(known[id].Spaces, contextMode) {
 				visible++
 			}
 		}
 		total = &visible
 	}
-	page, contexts, err := h.listThreadsInContext(ctx, actor, in, contextMode, known)
+	page, contexts, err := h.listThreadsInContext(ctx, actor, in, contextMode, known, unread)
 	if err != nil {
 		return messagingapp.ThreadPage{}, nil, nil, err
 	}

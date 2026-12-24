@@ -26,8 +26,9 @@ const threadContextScanPagesMax = 25
 // request's cursor until `limit` visible threads are found or the list ends, and returns
 // the cursor of the last thread it consumed. It also returns the derived contexts of the
 // threads it keeps, so they are not loaded twice. `known` holds contexts already derived
-// for the list (first page); a thread missing from it is derived here.
-func (h *Handler) listThreadsInContext(ctx context.Context, actor domain.Actor, in messagingapp.ListThreadsInput, mode string, known map[int64]httpx.ThreadContext) (messagingapp.ThreadPage, map[int64]httpx.ThreadContext, error) {
+// for the list (first page); a thread missing from it is derived here. Every context read
+// on the way — kept or hidden by the filter — names its unread parts in `unread`.
+func (h *Handler) listThreadsInContext(ctx context.Context, actor domain.Actor, in messagingapp.ListThreadsInput, mode string, known map[int64]httpx.ThreadContext, unread *messagingapp.UnreadParts) (messagingapp.ThreadPage, map[int64]httpx.ThreadContext, error) {
 	limit := domain.ClampPageLimit(in.Limit)
 	in.Limit = limit
 	out := messagingapp.ThreadPage{Items: make([]domain.ThreadDetail, 0, limit)}
@@ -43,6 +44,7 @@ func (h *Handler) listThreadsInContext(ctx context.Context, actor domain.Actor, 
 			if !ok {
 				c = pageContexts[th.ID]
 			}
+			unread.Add(c.Unread...)
 			if !domain.SpaceSetVisible(c.Spaces, mode) {
 				continue
 			}

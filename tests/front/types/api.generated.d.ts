@@ -3725,6 +3725,7 @@ export interface Apiv3ThreadListResponse {
   has_more: boolean;
   next_cursor: string | null;
   thresholds: Apiv3ThreadThresholds;
+  unread?: Apiv3UnreadPart[];
 }
 
 /** Go: odea/shared/apiv3.ThreadMandate */

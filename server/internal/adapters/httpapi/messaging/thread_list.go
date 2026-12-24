@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
+	messagingapp "odea/server/internal/app/messaging"
 	"odea/server/internal/domain"
 )
 
@@ -65,8 +66,8 @@ type threadListBuilder struct {
 
 // buildThreadListItemsJSON renders a page of the thread list. `contexts` holds the threads'
 // derived work/personal contexts when the caller already loaded them (context filter); nil
-// loads them here.
-func (h *Handler) buildThreadListItemsJSON(ctx context.Context, actor domain.Actor, items []domain.ThreadDetail, contexts map[int64]httpx.ThreadContext) []threadListItemResponse {
+// loads them here. The contexts' unread parts are merged into `unread`.
+func (h *Handler) buildThreadListItemsJSON(ctx context.Context, actor domain.Actor, items []domain.ThreadDetail, contexts map[int64]httpx.ThreadContext, unread *messagingapp.UnreadParts) []threadListItemResponse {
 	timer := httpx.StageTimerFromContext(ctx)
 	out := make([]threadListItemResponse, 0, len(items))
 	if len(items) == 0 {
@@ -95,6 +96,9 @@ func (h *Handler) buildThreadListItemsJSON(ctx context.Context, actor domain.Act
 	timer.Mark("per_thread_data")
 	if contexts == nil {
 		contexts = h.reads().LoadThreadContexts(ctx, actor.UserID, ids.threads)
+	}
+	for _, th := range items {
+		unread.Add(contexts[th.ID].Unread...)
 	}
 	timer.Mark("contexts")
 	for i, th := range items {
