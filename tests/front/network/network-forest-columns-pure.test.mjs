@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  buildColumnsMesh, CAP_FAN, chainsOf, columnAt, columnStates, FORCE, levelOfLife, heightOf, lifeAt, piecesOf, rgbOfHex, sidesOf, STATE, STRIDE,
+  buildColumnsMesh, CAP_FAN, chainsOf, columnAt, columnStates, FORCE, levelOfLife, heightOf, lifeAt, piecesOf, rgbOfHex, sidesOf, SIDE_WIDTH,
+  STATE, STRIDE, widthFactor,
   stampedActivity, stateOfLife, widthAt, widthOf, WIDTH_MIN, SAMPLE_MS,
 } from '../../../web/js/network/network-forest-columns-pure.js';
 import { GROUND_Y } from '../../../web/js/network/network-forest-camera-pure.js';
@@ -261,4 +262,28 @@ test('the sides of the live top come from the stretch at the displayed hour, not
   const now = columnStates([{ chain }], NOW, NOW, () => [1, 0, 0]);
   assert.equal(before[2], 0, 'round before the change of effort');
   assert.equal(now[2], 8, 'eight sides from the change of effort on');
+});
+
+test('a polygon is drawn wider by its sides, the factor applied once after the clamp, on the stretches and on the live top', () => {
+  assert.equal(widthFactor(null), 1);
+  assert.equal(widthFactor('standard'), 1.3);
+  assert.equal(widthFactor('advanced'), 1.12);
+  assert.equal(widthFactor('expert'), 1.03);
+  assert.equal(widthFactor('max'), 1);
+  assert.deepEqual(SIDE_WIDTH, { 3: 1.3, 4: 1.12, 6: 1.03, 8: 1 });
+  const chain = chainsOf([life({
+    endMs: Infinity, levelFrom: T0, sess: { state: 'busy', level: 'standard' }, working: true,
+    activity: [[NOW - 600000, 3]], context: [[T0, 900000]],
+  })])[0];
+  const pieces = piecesOf(chain, T0, NOW, NOW);
+  assert.ok(pieces.length > 0);
+  for (const p of pieces) {
+    assert.ok(Math.abs(p.w0 - widthOf(300000) * 1.3) < 1e-9, 'clamp first, then the factor, once');
+    assert.ok(Math.abs(p.w1 - widthOf(300000) * 1.3) < 1e-9);
+  }
+  const standard = columnStates([{ chain }], NOW, NOW, () => null);
+  assert.ok(Math.abs(standard[1] - widthAt(chain, NOW) * 1.3) < 1e-4, 'the live top takes the factor of its stretch');
+  const round = chainsOf([life({ endMs: Infinity, context: [[T0, 900000]], working: true, activity: [[NOW - 600000, 3]] })])[0];
+  assert.equal(columnStates([{ chain: round }], NOW, NOW, () => null)[1], widthAt(round, NOW));
+  assert.equal(piecesOf(round, T0, NOW, NOW)[0].w0, widthOf(300000));
 });

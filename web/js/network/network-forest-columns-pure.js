@@ -17,6 +17,8 @@ export const GLOW_AHEAD_MS = 30 * 60000;
 export const GLOW_WIDTH = 20;
 export const ROUND_SIDES = 16;
 export const CAP_FAN = 48;
+/** @type {Readonly<Record<number, number>>} */
+export const SIDE_WIDTH = Object.freeze({ 3: 1.3, 4: 1.12, 6: 1.03, 8: 1 });
 export const STRIDE = 19;
 export const FORCE = Object.freeze({ work: 0, short: 1, long: 2, hibernated: 3, plain: 4 });
 export const STATE = Object.freeze({ working: 0, warm: 1, cold: 2, hibernated: 3, ended: 4, unborn: 5 });
@@ -345,12 +347,13 @@ export function piecesOf(chain, fromMs, toMs, nowMs) {
     if (cell) {
       const life = lifeAt(chain, t) || endedBefore(chain, t);
       const last = pieces[pieces.length - 1];
+      const factor = widthFactor(cell.level);
       if (life && last && last.toMs === t && last.kind === cell.kind && last.force === cell.force && last.code === cell.code
         && last.level === cell.level) {
         last.toMs = stop;
-        last.w1 = widthOfLife(life, stop);
+        last.w1 = widthOfLife(life, stop) * factor;
       } else if (life) {
-        pieces.push({ ...cell, fromMs: t, toMs: stop, w0: widthOfLife(life, t), w1: widthOfLife(life, stop) });
+        pieces.push({ ...cell, fromMs: t, toMs: stop, w0: widthOfLife(life, t) * factor, w1: widthOfLife(life, stop) * factor });
       }
     }
     t = stop;
@@ -372,7 +375,7 @@ export function columnStates(columns, atMs, nowMs, rgbOf) {
     const { state, top } = columnAt(column.chain, atMs, nowMs);
     const cell = cellAt(column.chain, atMs, nowMs);
     out[i * 4] = state;
-    out[i * 4 + 1] = top;
+    out[i * 4 + 1] = top * widthFactor(cell ? cell.level : null);
     out[i * 4 + 2] = levelSides(cell ? cell.level : null);
     const rgb = (cell && rgbOf(cell.code)) || GREY;
     out[(n + i) * 4] = rgb[0];
@@ -411,6 +414,14 @@ export function rgbOfHex(hex) {
  */
 export function sidesOf(piece) {
   return levelSides(piece.level) || ROUND_SIDES;
+}
+
+/**
+ * @param {string | null} level
+ * @returns {number} the factor of the radius for the sides of the level: a polygon is drawn wider so that its flats reach as far as a round one
+ */
+export function widthFactor(level) {
+  return SIDE_WIDTH[levelSides(level)] ?? 1;
 }
 
 /**
