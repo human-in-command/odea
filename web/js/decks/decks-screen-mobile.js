@@ -6,7 +6,7 @@
 
 import { clear, h } from '../core/core.js';
 import { bindDialog } from '../core/dialog.js';
-import { renderText } from '../messages/messages.js';
+import { renderText, renderMermaid } from '../messages/messages.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import {
   summary, blockChoices, statusClass, headerBody, isHeader, isSection, isTouch, swiped,
@@ -330,6 +330,8 @@ function createPage(ctx) {
     stack.appendChild(c);
     stack.scrollTop = sameCard ? pScroll : 0;
     setTimeout(() => { delete stack.dataset.sens; }, 250);
+    // a diagram in the card is drawn as on the desktop: the same pass as the other screens
+    renderMermaid();
     drawCardButtons(ctx, b, ch);
   }
 

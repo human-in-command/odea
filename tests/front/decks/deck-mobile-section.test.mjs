@@ -86,3 +86,38 @@ test('a card drawn on a phone shows the title of its section', () => {
   assert.match(page.mSec.textContent, /Delivery/);
   assert.equal(page.stack.children.length, 1);
 });
+
+test('a card drawn on a phone asks for its diagrams to be drawn (#2337)', async () => {
+  const blocks = [{ id: 1, type: 'text', content: '```mermaid\ngraph TD; A-->B\n```', status: 'to_review', version: 1 }];
+  const view = filteredView(blocks, 'tout', DEFAULT_CHOICE);
+  const state = { blocks, current: 1, later: new Set(), sending: new Set(), atEnd: false, mode: 'mobile' };
+  const el = () => new FakeElement('div');
+  const page = { stack: el(), sheet: el(), mProg: el(), mSom: el(), mSec: el(), filterM: el(), actionsM: el(), mToggle: el() };
+  const seen = [];
+  const realQuerySelectorAll = document.querySelectorAll;
+  document.querySelectorAll = (sel) => { seen.push(sel); return []; };
+  try {
+    const { drawMobile } = createDeckMobile({
+      ...page, state, center: el(), selBar: el(),
+      brs: { has: () => false },
+      block: (id) => blocks.find((b) => b.id === id) || null,
+      choice: () => DEFAULT_CHOICE,
+      words: () => ({}),
+      canWrite: () => true,
+      grid: () => false,
+      banner: () => null,
+      draftBanner: () => null,
+      readOnlyReasonFor: () => '',
+      blockActions: () => null,
+      sectionAttachment: () => null,
+      card: () => el(),
+      decidable: () => true,
+    });
+    drawMobile(view);
+    // renderMermaid runs its pass asynchronously: wait for the queued microtasks
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.ok(seen.includes('.mermaid-block'), 'the phone page must ask for the diagrams to be drawn');
+  } finally {
+    document.querySelectorAll = realQuerySelectorAll;
+  }
+});
