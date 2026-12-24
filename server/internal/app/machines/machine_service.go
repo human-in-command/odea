@@ -30,7 +30,6 @@ func NewService(stores Stores) *Service {
 	return &Service{stores: stores}
 }
 
-// ListMachines returns active machines visible to the authenticated actor.
 func (s *Service) ListMachines(ctx context.Context, actor domain.Actor, includeRetired bool) ([]domain.Machine, error) {
 	if !actor.IsAuthenticated() {
 		return nil, domain.Unauthorized(

@@ -21,7 +21,6 @@ const (
 	UserCodeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 )
 
-// RequestEnrollmentInput holds parameters for POST /api/v3/enroll.
 type RequestEnrollmentInput struct {
 	Machine     string
 	Account     string
