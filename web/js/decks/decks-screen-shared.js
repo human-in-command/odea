@@ -78,7 +78,6 @@ import { diagramName } from './decks-table-pure.js';
  * @property {HTMLElement} mProg
  * @property {HTMLElement} mSec
  * @property {HTMLElement} mSom
- * @property {HTMLElement} mToggle
  * @property {HTMLElement} menu
  * @property {HTMLElement} onTitle
  * @property {HTMLElement} answerEl
@@ -92,7 +91,6 @@ import { diagramName } from './decks-table-pure.js';
  * @property {HTMLElement} sizeBar
  * @property {HTMLElement} stack
  * @property {HTMLElement} title
- * @property {HTMLElement} toggle
  * @property {ReturnType<typeof import('../core/menu.js').bindMenu>} menuCtrl
  * @property {() => DeckBlock[]} aShow
  * @property {(e: import('./decks-screen-work.js').Failure) => void} actionError
@@ -129,7 +127,6 @@ import { diagramName } from './decks-table-pure.js';
  * @property {() => unknown} exitPast
  * @property {() => void} focusInput
  * @property {() => void} goNext
- * @property {() => boolean} grid
  * @property {(b: DeckBlock, s?: DeckSection | null) => HTMLElement} header
  * @property {() => boolean} isNatureReading
  * @property {() => boolean} isPastRound
@@ -177,7 +174,8 @@ import { diagramName } from './decks-table-pure.js';
  * @property {() => unknown} togglePin
  * @property {() => void} updateHelp
  * @property {(b: DeckBlock) => Node} versionsButton
- * @property {(b: DeckBlock) => object | null} videoWorkshop
+ * @property {(b: DeckBlock) => Record<string, unknown>} mediaViewer
+ * @property {(b: DeckBlock, size: 'm' | 'l') => HTMLElement} content
  * @property {() => DeckView} visible
  * @property {() => DeckWords} words
  */
@@ -198,7 +196,6 @@ const TRACES = {
   pli: ['M5 6.5l3 3 3-3'], section: ['M3 4h10', 'M3 8h7', 'M3 12h7'],
   crayon: ['M10.5 2.8l2.7 2.7L6 12.7H3.3V10z', 'M9 4.3l2.7 2.7'], proposition: ['M5 2.5v6', 'M2 5.5h6', 'M8.5 12.5h5.5'],
   liste: ['M6 4h7.5', 'M6 8h7.5', 'M6 12h7.5', 'M2.6 4h.01', 'M2.6 8h.01', 'M2.6 12h.01'],
-  grille: ['M2.5 2.5h4.3v4.3H2.5z', 'M9.2 2.5h4.3v4.3H9.2z', 'M2.5 9.2h4.3v4.3H2.5z', 'M9.2 9.2h4.3v4.3H9.2z'],
   commenter: ['M3 3.5h10v7H7l-3 2.5v-2.5H3z', 'M8 5.2v3.6', 'M6.2 7h3.6'],
   doc: ['M4.5 2h5l2.5 2.5V14h-7.5z', 'M9.5 2v2.5H12', 'M6.5 8h3.5', 'M6.5 10.5h3.5'],
   terminal: ['M2.5 3.5h11v9h-11z', 'M5 6.5l1.8 1.5L5 9.5', 'M8.5 10h2.5'],

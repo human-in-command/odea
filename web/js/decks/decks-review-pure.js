@@ -476,61 +476,6 @@ export function isTouch(dx, dy, threshold = 10) {
   return Math.hypot(dx || 0, dy || 0) < threshold;
 }
 
-// -- the grid of a document to decide -------------
-
-/** The key the view is kept under in storage (kept as it is: it is data of the user's browser). */
-export const VIEW_KEY = 'odea.trv.vue';
-
-/**
- * The view chosen last time (List or Grid); list by default.
- * @param {DraftStorage} storage
- * @returns {string}
- */
-export function keptView(storage) {
-  try { return storage && storage.getItem(VIEW_KEY) === 'grille' ? 'grille' : 'liste'; } catch (e) { return 'liste'; }
-}
-
-/**
- * @param {DraftStorage} storage
- * @param {string} view
- */
-export function keepView(storage, view) {
-  try { if (storage) storage.setItem(VIEW_KEY, view === 'grille' ? 'grille' : 'liste'); } catch (e) { /* storage refused: the view lives for the life of the page */ }
-}
-
-/**
- * @param {string} mode
- * @returns {number}
- */
-export function gridColumns(mode) { return mode === 'mobile' ? 2 : 3; }
-
-/**
- * The neighboring thumbnail of `id` by an arrow: left and right in order, up and down from
- * one row to another, same column (the last of a shorter row). `groups`: the thumbnail ids
- * of each section, which starts a row. null at the edge.
- * @template T
- * @param {T[][] | null | undefined} groups
- * @param {T} id
- * @param {string} keyName
- * @param {number} columns
- * @returns {T | null}
- */
-export function gridNeighbor(groups, id, keyName, columns) {
-  /** @type {T[][]} */
-  const ranks = [];
-  for (const g of groups || []) for (let i = 0; i < g.length; i += columns) ranks.push(g.slice(i, i + columns));
-  const flat = ranks.flat();
-  if (!flat.length || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(keyName)) return null;
-  const r = ranks.findIndex((x) => x.includes(id));
-  if (r < 0) return flat[0];
-  if (keyName === 'ArrowLeft' || keyName === 'ArrowRight') {
-    const j = flat.indexOf(id) + (keyName === 'ArrowRight' ? 1 : -1);
-    return j >= 0 && j < flat.length ? flat[j] : null;
-  }
-  const target = ranks[r + (keyName === 'ArrowDown' ? 1 : -1)];
-  if (!target) return null;
-  return target[Math.min(ranks[r].indexOf(id), target.length - 1)];
-}
 
 export const PREVIEW_MAX = 220;
 
@@ -557,14 +502,4 @@ export function textPreview(b) {
     .trim();
   if (t.length > PREVIEW_MAX) t = `${t.slice(0, PREVIEW_MAX).trimEnd()}…`;
   return { title, excerpt: t };
-}
-
-/**
- * The action of the grid footer on phones: switch to cards, on what remains to see.
- * @param {number} n
- * @returns {string}
- */
-export function decideRestLabel(n) {
-  if (!n) return tp('trv.grid_review_cards');
-  return n === 1 ? tp('trv.grid_decide_one') : tp('trv.grid_decide_many', { n });
 }

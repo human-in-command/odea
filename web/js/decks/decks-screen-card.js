@@ -7,9 +7,7 @@
 
 import { clear, h, when } from '../core/core.js';
 import { authorName, renderInline, renderMermaid } from '../messages/messages.js';
-import { imageFrame, fileCard, videoReader, audioReader, thumbnail } from '../attachments/attachments.js';
-import { rendered } from '../attachments/attachments-pure.js';
-import { blockChoices, asksDecision, statusClass, attachmentKey, remarkAuthor, headerBody, sendClears, followDraft, isSection, documentMedia, remarksLabel, choiceShortcut, mediaRank, blockSign, cardTitle, fileOf, classifyDeckAttachment } from './decks-pure.js';
+import { blockChoices, asksDecision, statusClass, attachmentKey, remarkAuthor, headerBody, sendClears, followDraft, isSection, remarksLabel, choiceShortcut, blockSign, cardTitle, classifyDeckAttachment } from './decks-pure.js';
 import { recommendedKey } from './decks-answer-pure.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { quoteTooLong, tooLongLabel, blockCommentButtonState, verdictButtonTitle, isContent } from './decks-pure.js';
@@ -27,7 +25,7 @@ import { pendingRemarkIds } from './decks-round-pure.js';
 
 /**
  * What `createDeckCard` receives, and what its functions share.
- * @typedef {Pick<DeckDeps, 'sectionBody' | 'renderedText' | 'tid' | 'state' | 'videoWorkshop' | 'renders' | 'isNatureReading' | 'pill' | 'previousVerdictAndDiff' | 'versionsButton' | 'blockActions' | 'openPassageDiscussion' | 'choose' | 'brs' | 'passageQuote' | 'openBlockModal' | 'draw' | 'canWrite' | 'pendingPassage' | 'sendRemark' | 'showRefusal' | 'readOnlyReasonFor' | 'grid' | 'center' | 'openSheet' | 'focusInput' | 'decide'>} DeckCardArgs
+ * @typedef {Pick<DeckDeps, 'sectionBody' | 'renderedText' | 'state' | 'content' | 'renders' | 'isNatureReading' | 'pill' | 'previousVerdictAndDiff' | 'versionsButton' | 'blockActions' | 'openPassageDiscussion' | 'choose' | 'brs' | 'passageQuote' | 'openBlockModal' | 'draw' | 'canWrite' | 'pendingPassage' | 'sendRemark' | 'showRefusal' | 'readOnlyReasonFor' | 'center' | 'openSheet' | 'focusInput' | 'decide'>} DeckCardArgs
  * @typedef {DeckCardArgs & Pick<DeckDeps, 'blockBody' | 'card' | 'note' | 'decision'> & { remarkButton: (b: DeckBlock) => HTMLElement, blockTag: (...args: Parameters<((a0: DeckBlock) => void)>) => ReturnType<typeof blockTagOf>,
  *   part: (...args: Parameters<((a0: DeckBlock) => void)>) => ReturnType<typeof partOf>,
  *   underRemarks: (...args: Parameters<((a0: DeckBlock) => void)>) => ReturnType<typeof underRemarksOf>,
@@ -39,104 +37,12 @@ import { pendingRemarkIds } from './decks-round-pure.js';
  * @param {DeckBlock} b
  */
 function blockBodyOf(ctx, b) {
-  const { sectionBody, renderedText, tid, state, videoWorkshop, renders, blockTag, card } = ctx;
+  const { sectionBody, renderedText, state, content, renders, blockTag, card } = ctx;
   if (isSection(b)) return sectionBody(b);
   if (b.type === 'attachment') {
-    // an attachment block carries its file; the empty object only guards a malformed one
-    const p = /** @type {import('./decks-blocks-pure.js').DeckAttachment} */ (b.attachment || {});
-    const kind = classifyDeckAttachment(p);
-    const attachment = fileOf(p);
-    const attUrl = p.id ? `/api/v3/threads/${tid}/attachments/${p.id}` : '';
-    const sizeStr = p.size ? (p.size < 1024 ? `${p.size} B` : p.size < 1048576 ? `${(p.size / 1024).toFixed(1)} KB` : `${(p.size / 1048576).toFixed(1)} MB`) : '';
-    const triggerDownload = (/** @type {Event} */ ev) => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      if (!attUrl) return;
-      fetch(attUrl, { credentials: 'same-origin', headers: { 'X-Odea-Interface': '1' } })
-        .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
-        .then((blob) => {
-          const u = URL.createObjectURL(blob);
-          const a = h('a', { href: u, download: p.name || 'file' });
-          document.body.appendChild(a);
-          a.click();
-          a.remove();
-          setTimeout(() => URL.revokeObjectURL(u), 5000);
-        })
-        .catch(() => {});
-    };
-    const attHeader = (/** @type {string} */ badge) => h('div', { class: 'trv-att-head' },
-      h('span', { class: 'trv-num', text: `#${b.id}` }),
-      h('span', { class: 'trv-att-name', text: p.name || 'File' }),
-      badge ? h('span', { class: 'trv-att-badge', text: badge }) : null,
-      sizeStr ? h('span', { class: 'trv-att-size', text: sizeStr }) : null,
-      attUrl ? h('button', { class: 'trv-att-dl', type: 'button', title: p.name || 'Download', onclick: triggerDownload, text: '↓' }) : null);
-    const sheet = () => (p.deleted || !attUrl
-      ? h('div', { class: 'trv-sheet-card faint', text: p.deleted ? tp('te.file_deleted') : (p.name || 'Fichier') })
-      : h('div', { class: 'trv-att-card' }, attHeader('')));
-    const buildAttachmentNode = () => {
-      if (kind === 'image') {
-        // One click opens one thing: the image full screen, over the images of this document
-        // only (with the remarks and the choices of the block beside it, `videoWorkshop`).
-        const wrap = h('div', { class: 'trv-img' },
-          imageFrame(tid, /** @type {Attachment} */ (attachment), { size: state.mode === 'bureau' ? 'l' : 'm', viewer: () => {
-            const images = documentMedia(state.blocks);
-            return { liste: images, index: mediaRank(images, b.id), answerable: false, assemblage: videoWorkshop(b), player: (/** @type {import('../viewer/viewer-pure.js').ViewerImage} */ v) => videoReader(tid, /** @type {Attachment} */ (v)), miniature: (/** @type {number | string} */ id) => thumbnail(tid, id, 's') };
-          } }),
-          h('span', { class: 'trv-num', text: `#${b.id}` }));
-        return wrap;
-      }
-      if (kind === 'markdown' || kind === 'text' || kind === 'html') {
-        const bodyBox = h('div', { class: 'trv-att-body faint', text: '…' });
-        const card = h('div', { class: `trv-att-card trv-att-${kind}` },
-          attHeader(kind === 'html' ? 'HTML' : kind === 'markdown' ? 'Markdown' : 'Text'),
-          bodyBox);
-        if (attUrl) {
-          fetch(attUrl, { credentials: 'same-origin', headers: { 'X-Odea-Interface': '1' } })
-            .then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status)))))
-            .then((txt) => {
-              bodyBox.classList.remove('faint');
-              if (kind === 'markdown') {
-                clear(bodyBox).appendChild(renderedText(b.id, txt, 'msg-body trv-md'));
-                renderMermaid();
-              } else if (kind === 'html') {
-                const iframe = h('iframe', {
-                  class: 'trv-html-frame',
-                  sandbox: 'allow-scripts',
-                  referrerpolicy: 'no-referrer',
-                  title: p.name || 'HTML preview',
-                });
-                iframe.srcdoc = txt;
-                clear(bodyBox).appendChild(iframe);
-              } else {
-                const pre = h('pre', { class: 'trv-code-att' }, h('code', { text: txt.length > 60000 ? `${txt.slice(0, 60000)}\n…` : txt }));
-                clear(bodyBox).appendChild(pre);
-              }
-            })
-            .catch(() => { bodyBox.textContent = p.name || 'Unable to load attachment'; });
-        }
-        return card;
-      }
-      if (kind === 'video' && attUrl) {
-        return h('div', { class: 'trv-att-card trv-att-video' },
-          attHeader('Video'),
-          videoReader(tid, /** @type {Attachment} */ (attachment)));
-      }
-      if (kind === 'audio' && attUrl) {
-        return h('div', { class: 'trv-att-card trv-att-audio' },
-          attHeader('Audio'),
-          audioReader(tid, /** @type {Attachment} */ (attachment)));
-      }
-      if (!p.deleted && rendered(attachment)) {
-        return h('div', { class: 'trv-file' }, fileCard(tid, /** @type {Attachment} */ (attachment), {
-          sheet: () => h('div', { class: 'trv-img' }, sheet(), h('span', { class: 'trv-num', text: `#${b.id}` })),
-          num: b.id, caption: b.caption || undefined,
-        }));
-      }
-      return h('div', { class: 'trv-img' }, sheet(), h('span', { class: 'trv-num', text: `#${b.id}` }));
-    };
     // the frame (and the error replacing it) stays; the status tag changes
     // `take` returns what the builder made: here, always an element
-    const frame = /** @type {HTMLElement} */ (renders.take(attachmentKey(b), buildAttachmentNode));
+    const frame = /** @type {HTMLElement} */ (renders.take(attachmentKey(b), () => content(b, state.mode === 'bureau' ? 'l' : 'm')));
     const st = frame.querySelector(':scope > .trv-st');
     if (st) st.remove();
     const tag = blockTag(b);
@@ -401,7 +307,7 @@ function inputUnderCardOf(ctx, b) {
  * @param {DeckBlock} b
  */
 function remarkButtonOf(ctx, b) {
-  const { state, choose, brs, openBlockModal, draw, pendingPassage, readOnlyReasonFor, grid, center, openSheet, focusInput } = ctx;
+  const { state, choose, brs, openBlockModal, draw, pendingPassage, readOnlyReasonFor, center, openSheet, focusInput } = ctx;
   const n = (b.remarks || []).length;
   const roReason = readOnlyReasonFor(b);
   const rqState = blockCommentButtonState({ readOnlyReason: roReason || undefined, remarkCount: n });
@@ -415,7 +321,7 @@ function remarkButtonOf(ctx, b) {
       return;
     }
     if (pendingPassage(b.id)) state.cardPassage = null;
-    if (state.mode === 'bureau' && !grid()) {
+    if (state.mode === 'bureau') {
       state.openInputs.add(b.id);
       choose(b.id, false);
       draw(true);
@@ -470,10 +376,10 @@ function decisionOf(ctx, b, comment = true) {
  * @param {DeckCardArgs} deps
  */
 export function createDeckCard({
-  sectionBody, renderedText, tid, state, videoWorkshop, renders, isNatureReading, pill, previousVerdictAndDiff, versionsButton, blockActions, openPassageDiscussion, choose, brs, passageQuote, openBlockModal, draw, canWrite, pendingPassage, sendRemark, showRefusal, readOnlyReasonFor, grid, center, openSheet, focusInput, decide,
+  sectionBody, renderedText, state, content, renders, isNatureReading, pill, previousVerdictAndDiff, versionsButton, blockActions, openPassageDiscussion, choose, brs, passageQuote, openBlockModal, draw, canWrite, pendingPassage, sendRemark, showRefusal, readOnlyReasonFor, center, openSheet, focusInput, decide,
 }) {
   // the methods join just below
-  const ctx = /** @type {DeckCardCtx} */ ({ sectionBody, renderedText, tid, state, videoWorkshop, renders, isNatureReading, pill, previousVerdictAndDiff, versionsButton, blockActions, openPassageDiscussion, choose, brs, passageQuote, openBlockModal, draw, canWrite, pendingPassage, sendRemark, showRefusal, readOnlyReasonFor, grid, center, openSheet, focusInput, decide });
+  const ctx = /** @type {DeckCardCtx} */ ({ sectionBody, renderedText, state, content, renders, isNatureReading, pill, previousVerdictAndDiff, versionsButton, blockActions, openPassageDiscussion, choose, brs, passageQuote, openBlockModal, draw, canWrite, pendingPassage, sendRemark, showRefusal, readOnlyReasonFor, center, openSheet, focusInput, decide });
   /** @type {DeckDeps['blockBody']} */
   const blockBody = (b) => blockBodyOf(ctx, b);
   /** @type {DeckCardCtx['blockTag']} */

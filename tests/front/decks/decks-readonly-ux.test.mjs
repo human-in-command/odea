@@ -678,7 +678,7 @@ test('deck and document screens wire reopen banner, read-only footer, and modal 
       renderedText: () => globalThis.document.createElement('div'),
       tid: 42,
       state,
-      videoWorkshop: () => ({}),
+      mediaViewer: () => ({}),
       renders: { take: (_k, fn) => fn() },
       isNatureReading: () => false,
       pill: () => globalThis.document.createElement('span'),

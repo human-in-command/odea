@@ -10,7 +10,6 @@ import { whatsNewLabel } from '../documents/documents-pure.js';
 import { recordVisitDocument } from '../documents/documents-rail-store.js';
 import { blockChoices, visitOnOpen, keyStroke } from './decks-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
-import { gridNeighbor } from './decks-pure.js';
 import { BUREAU_WIDTH } from './decks-screen-shared.js';
 import { choiceHolder } from './decks-screen-work.js';
 
@@ -27,12 +26,11 @@ import { choiceHolder } from './decks-screen-work.js';
  *   state: DeckState, visible: () => DeckView, openBlockModal: (id: number) => void,
  *   draw: (force?: boolean) => void, hostName: HTMLElement, drawMenu: () => void,
  *   openSheet: (open: boolean) => void,
- *   canEscapeUpload: () => boolean, closeRepo: () => void, quit: () => void, grid: () => boolean,
- *   gridGroups: () => number[][], viewsColumns: () => number,
- *   choose: (id: number, scroll: boolean) => void, openInList: (id: number) => void,
+ *   canEscapeUpload: () => boolean, closeRepo: () => void, quit: () => void,
+ *   choose: (id: number, scroll: boolean) => void,
  *   block: (id: number | null) => ScreenBlock | null, isNatureReading: () => boolean,
  *   decide: (id: number, clicked: string, advance: boolean) => void, doLater: () => void,
- *   go: (direction: number) => void, setView: (view: string, byHand?: boolean) => void,
+ *   go: (direction: number) => void,
  *   commentCurrentCardSelection: () => boolean, canWrite: () => boolean, drawRemarks: () => void,
  *   focusInput: () => void, bar: HTMLElement | null, placeTray: () => void,
  *   showBar: (selection: null) => void, tid: number, docId: number, signalDoc: () => void,
@@ -63,28 +61,6 @@ function takeModalKey({ state, visible, openBlockModal }, ev) {
 }
 
 /**
- * The grid: arrows follow rows, Enter opens the block in the list.
- * @param {KeysContext} ctx
- * @param {KeyboardEvent} ev
- * @returns {boolean} true if the key is taken.
- */
-function takeGridKey({ state, grid, gridGroups, viewsColumns, choose, openInList }, ev) {
-  if (grid() && /^Arrow(Left|Right|Up|Down)$/.test(ev.key)) {
-    ev.preventDefault();
-    const id = gridNeighbor(gridGroups(), /** @type {number} */ (state.current), ev.key, viewsColumns());
-    if (id !== null) { state.focus = { f: `c${id}` }; choose(id, true); }
-    return true;
-  }
-  if (grid() && ev.key === 'Enter' && !typedIn(ev, 'button, a')) {
-    if (state.current === null) return false;
-    ev.preventDefault();
-    openInList(state.current);
-    return true;
-  }
-  return false;
-}
-
-/**
  * The remark key: on the selected passage, else on the chosen block.
  * @param {KeysContext} ctx
  */
@@ -109,7 +85,7 @@ function takeRemarkKey({ state, commentCurrentCardSelection, canWrite, block, op
  * @returns {boolean} true if the key is taken.
  */
 function takeShortcut(ctx, ev) {
-  const { state, block, isNatureReading, decide, doLater, go, setView, grid } = ctx;
+  const { state, block, isNatureReading, decide, doLater, go } = ctx;
   const g = keyStroke(ev.key, blockChoices(choiceHolder(block(state.current))));
   if (!g) return false;
   if (ev.key === ' ' && typedIn(ev, 'button')) return false;
@@ -119,7 +95,6 @@ function takeShortcut(ctx, ev) {
   if (g.status && state.current !== null) decide(state.current, g.status, true);
   else if (g.later) doLater();
   else if (g.move) go(g.move);
-  else if (g.view && !isNatureReading()) setView(grid() ? tp('te.sc_list') : tp('te.sc_grid'), true);
   else if (g.remark) takeRemarkKey(ctx);
   return true;
 }
@@ -143,7 +118,7 @@ function createKeyboard(ctx) {
     if (ev.key === 'Escape') { ev.preventDefault(); quit(); return true; }
     if (ev.ctrlKey || ev.metaKey || ev.altKey) return false;
     if (input) return false;
-    return takeGridKey(ctx, ev) || takeShortcut(ctx, ev);
+    return takeShortcut(ctx, ev);
   }
   return takeKey;
 }
@@ -181,14 +156,14 @@ function createLayout({ state, hostName, bar, placeTray, showBar, openSheet, dra
  */
 export function createDeckKeys({
   state, visible, openBlockModal, draw, hostName, drawMenu, openSheet, canEscapeUpload,
-  closeRepo, quit, grid, gridGroups, viewsColumns, choose, openInList, block, isNatureReading, decide,
-  doLater, go, setView, commentCurrentCardSelection, canWrite, drawRemarks, focusInput, bar, placeTray,
+  closeRepo, quit, choose, block, isNatureReading, decide,
+  doLater, go, commentCurrentCardSelection, canWrite, drawRemarks, focusInput, bar, placeTray,
   showBar, tid, docId, signalDoc, drawActions, visitLine,
 }) {
   const ctx = {
     state, visible, openBlockModal, draw, hostName, drawMenu, openSheet, canEscapeUpload,
-    closeRepo, quit, grid, gridGroups, viewsColumns, choose, openInList, block, isNatureReading, decide,
-    doLater, go, setView, commentCurrentCardSelection, canWrite, drawRemarks, focusInput, bar, placeTray,
+    closeRepo, quit, choose, block, isNatureReading, decide,
+    doLater, go, commentCurrentCardSelection, canWrite, drawRemarks, focusInput, bar, placeTray,
     showBar, tid, docId, signalDoc, drawActions, visitLine,
   };
   const takeKey = createKeyboard(ctx);

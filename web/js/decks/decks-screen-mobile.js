@@ -31,10 +31,10 @@ import { choiceHolder } from './decks-screen-work.js';
  * @typedef {{
  *   state: DeckState, center: HTMLElement, stack: HTMLElement, sheet: HTMLElement,
  *   selBar: HTMLElement, mProg: HTMLElement, mSom: HTMLElement, mSec: HTMLElement,
- *   filterM: HTMLElement, actionsM: HTMLElement, mToggle: HTMLElement, brs: DeckDrafts,
+ *   filterM: HTMLElement, actionsM: HTMLElement, brs: DeckDrafts,
  *   block: (id: number | null) => ScreenBlock | null, panelOf: (id: number) => number,
  *   choice: () => DeckChoice[], words: () => DeckWords, canWrite: () => boolean,
- *   grid: () => boolean, openView: (view: string) => void, drawMobileGrid: (view: DeckView) => void,
+ *   openView: (view: string) => void,
  *   banner: (view: DeckView) => Node | null, draftBanner: (view: DeckView) => Node | null,
  *   readOnlyReasonFor: (block?: ScreenBlock | null) => string,
  *   chooseHeader: (id: number) => void, blockActions: (block: ScreenBlock) => Node | null,
@@ -95,7 +95,7 @@ function withdrawDecision(/** @type {Element} */ c) { const d = c.querySelector(
  * The finger: the card follows it, then turns or comes back.
  * @param {MobileContext} ctx
  */
-function followFinger({ stack, state, grid, turnCard }) {
+function followFinger({ stack, state, turnCard }) {
   let departure = /** @type {{ x: number, y: number, id: number, bouge: boolean } | null} */ (null);
   // a table or a code block wider than the card keeps the finger to scroll sideways
   const wide = (/** @type {Element} */ el) => {
@@ -105,7 +105,7 @@ function followFinger({ stack, state, grid, turnCard }) {
     return false;
   };
   stack.addEventListener('pointerdown', (ev) => {
-    if (grid() || ev.pointerType === 'mouse' || state.mode !== 'mobile') return;
+    if (ev.pointerType === 'mouse' || state.mode !== 'mobile') return;
     // the image (viewer button) lets the gesture go: a simple tap enlarges it, a swipe
     // turns
     const target = /** @type {Element} */ (ev.target);
@@ -261,8 +261,8 @@ function drawCardButtons(ctx, b, ch) {
  */
 function createPage(ctx) {
   const {
-    state, stack, mProg, mSom, mSec, filterM, actionsM, mToggle, block, choice, words, grid,
-    drawMobileGrid, banner, draftBanner, card, aShow, ids, choose, draw,
+    state, stack, mProg, mSom, mSec, filterM, actionsM, block, choice, words,
+    banner, draftBanner, card, aShow, ids, choose, draw,
   } = ctx;
 
   /**
@@ -298,7 +298,6 @@ function createPage(ctx) {
   }
 
   function drawMobile(/** @type {DeckView} */ v) {
-    if (grid()) { drawMobileGrid(v); return; }
     mSom.hidden = true;
     const list = v.cards.map((b) => b.id);
     const b = block(state.current);
@@ -312,7 +311,7 @@ function createPage(ctx) {
       h('span', { text: b ? tp('te.block_pos', { pos: positionLabel(list, b.id) }) : tn('docs.blocks', list.length) }),
       ...(toDecide ? [h('div', { class: 'trv-prog', role: 'img', 'aria-label': tn('trv.blocks_decided_of', bi.decided, { total: bi.total }) },
         bi.parts.map((p) => h('i', { class: p.cssClass, style: `width:${p.pct}%` }))),
-      h('span', { text: later ? tp('te.n_later', { n: later }) : tp('te.bilan_decided', { b: summaryLabel(bi) }) })] : []), mToggle);
+      h('span', { text: later ? tp('te.n_later', { n: later }) : tp('te.bilan_decided', { b: summaryLabel(bi) }) })] : []));
     const ban = banner(v);
     const banBr = draftBanner(v);
     clear(filterM);
