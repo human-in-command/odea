@@ -5741,6 +5741,8 @@ export interface DomainDocumentEvent {
   round?: number;
   summary?: string;
   thread_id?: number;
+  tally?: DomainEventTally[];
+  remarks?: number;
   title: string;
   updates?: number;
   version?: number;
@@ -5798,6 +5800,13 @@ export interface DomainEventActor {
 
 /** Go: odea/server/internal/domain.EventActorKind */
 export type DomainEventActorKind = 'agent' | 'gateway' | 'human' | 'system';
+
+/** Go: odea/server/internal/domain.EventTally */
+export interface DomainEventTally {
+  key: string;
+  label: string;
+  count: number;
+}
 
 /** Go: odea/server/internal/domain.ForYouItemState */
 export type DomainForYouItemState = 'filed' | 'modified' | 'new' | 'open';

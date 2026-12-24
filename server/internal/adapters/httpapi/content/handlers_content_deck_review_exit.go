@@ -43,6 +43,8 @@ func BuildDeckReviewExitMessage(threadID int64, deck domain.Deck, whoName string
 		// the round "I'm done" closes: the round history dates it there (#136, #1915)
 		Round:    closedRound(deck),
 		Summary:  shortSummary,
+		Tally:    eventTally(deck),
+		Remarks:  len(remarks),
 		ThreadID: threadID,
 		Title:    deck.Title,
 	}

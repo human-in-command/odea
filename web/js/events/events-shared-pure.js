@@ -86,6 +86,8 @@ import { providerName } from '../core/tools.js';
  * @property {import('../../../tests/front/types/api.generated.js').DomainDocumentPinAction} [pin_action]
  * @property {number} [round]
  * @property {string} [summary]
+ * @property {number} [remarks]
+ * @property {{ key: string, label: string, count: number }[]} [tally]
  * @property {number} [updates]
  * @property {number} [version]
  * @property {string} [session]

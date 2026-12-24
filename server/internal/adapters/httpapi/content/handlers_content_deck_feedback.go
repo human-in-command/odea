@@ -145,6 +145,8 @@ func buildDeckFeedbackMessage(threadID int64, deck domain.Deck, whoName string, 
 		// #1915: a draft above round 1 closes the previous round)
 		Round:    closedRound(deck),
 		Summary:  shortSummary,
+		Tally:    eventTally(deck),
+		Remarks:  len(remarks),
 		ThreadID: threadID,
 		Title:    deck.Title,
 	}

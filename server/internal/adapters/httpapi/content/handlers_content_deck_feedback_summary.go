@@ -56,13 +56,9 @@ func choiceLabelFor(status string, choices []domain.DeckChoice) string {
 // left empty, the remarks. readOnly: the deck was read where its choices cannot be made,
 // so none is reported as left empty.
 func BuildFeedbackSummaries(deck domain.Deck, blocks []domain.Block, remarks []domain.BlockRemark, readOnly bool) (shortSummary, detail string) {
-	liveBlocks := make([]domain.Block, 0, len(blocks))
-	byID := make(map[int64]domain.Block, len(blocks))
-	for _, b := range blocks {
-		if b.ArchivedAt != nil {
-			continue
-		}
-		liveBlocks = append(liveBlocks, b)
+	liveBlocks := unarchivedBlocks(blocks)
+	byID := make(map[int64]domain.Block, len(liveBlocks))
+	for _, b := range liveBlocks {
 		byID[b.ID] = b
 	}
 
@@ -70,7 +66,7 @@ func BuildFeedbackSummaries(deck domain.Deck, blocks []domain.Block, remarks []d
 	detailLines := make([]string, 0, 16)
 
 	if deck.Nature == "decide" {
-		if tally, lines := decisionTallySummary(liveBlocks); tally != "" {
+		if tally, lines, _ := decisionTallySummary(liveBlocks); tally != "" {
 			shortParts = append(shortParts, tally)
 			detailLines = append(detailLines, lines...)
 		}
@@ -91,7 +87,7 @@ func BuildFeedbackSummaries(deck domain.Deck, blocks []domain.Block, remarks []d
 // decisionTallySummary counts the decisions taken on the live panels, by choice. It
 // returns the tally ("2 yes, 1 no") and one line per question, or an empty tally when
 // no panel has a decision yet.
-func decisionTallySummary(liveBlocks []domain.Block) (string, []string) {
+func decisionTallySummary(liveBlocks []domain.Block) (string, []string, []domain.EventTally) {
 	choices := domain.DeckChoicesOf(liveBlocks)
 	counts := make(map[string]int)
 	var lines []string
@@ -108,7 +104,7 @@ func decisionTallySummary(liveBlocks []domain.Block) (string, []string) {
 		lines = append(lines, fmt.Sprintf("  - `#%d` %q: %s", b.ID, blockExcerptText(b, 44), label))
 	}
 	if len(counts) == 0 {
-		return "", nil
+		return "", nil, nil
 	}
 	order := make([]string, 0, len(counts))
 	seen := make(map[string]bool, len(counts))
@@ -129,11 +125,14 @@ func decisionTallySummary(liveBlocks []domain.Block) (string, []string) {
 	sort.Strings(unknown)
 	order = append(order, unknown...)
 	tallyParts := make([]string, 0, len(order))
+	entries := make([]domain.EventTally, 0, len(order))
 	for _, k := range order {
-		tallyParts = append(tallyParts, fmt.Sprintf("%d %s", counts[k], strings.ToLower(choiceLabelFor(k, choices))))
+		label := choiceLabelFor(k, choices)
+		entries = append(entries, domain.EventTally{Key: k, Label: label, Count: counts[k]})
+		tallyParts = append(tallyParts, fmt.Sprintf("%d %s", counts[k], strings.ToLower(label)))
 	}
 	tally := strings.Join(tallyParts, ", ")
-	return tally, append([]string{"- **Decisions**: " + tally}, lines...)
+	return tally, append([]string{"- **Decisions**: " + tally}, lines...), entries
 }
 
 // leftEmptyLines tells the author which panels the human left without a choice and
@@ -162,6 +161,24 @@ func leftEmptyLines(liveBlocks []domain.Block) []string {
 		lines = append(lines, "- Left empty: "+strings.Join(open, ", ")+". Ask again, unless a remark answers it.")
 	}
 	return lines
+}
+
+func eventTally(deck domain.Deck) []domain.EventTally {
+	if deck.Nature != "decide" {
+		return nil
+	}
+	_, _, entries := decisionTallySummary(unarchivedBlocks(deck.Blocks))
+	return entries
+}
+
+func unarchivedBlocks(blocks []domain.Block) []domain.Block {
+	live := make([]domain.Block, 0, len(blocks))
+	for _, b := range blocks {
+		if b.ArchivedAt == nil {
+			live = append(live, b)
+		}
+	}
+	return live
 }
 
 func remarkCountLabel(n int) string {

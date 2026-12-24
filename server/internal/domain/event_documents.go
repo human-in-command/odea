@@ -29,9 +29,17 @@ type DocumentEvent struct {
 	Round               int                   `json:"round,omitempty"`
 	Summary             string                `json:"summary,omitempty"`
 	ThreadID            int64                 `json:"thread_id,omitempty"`
+	Tally               []EventTally          `json:"tally,omitempty"`
+	Remarks             int                   `json:"remarks,omitempty"`
 	Title               string                `json:"title"`
 	Updates             int                   `json:"updates,omitempty"`
 	Version             *int                  `json:"version,omitempty"`
+}
+
+type EventTally struct {
+	Key   string `json:"key"`
+	Label string `json:"label"`
+	Count int    `json:"count"`
 }
 
 func (DocumentEvent) Kind() EventKind { return EventKindDocument }
