@@ -77,6 +77,7 @@ export function pastCard(item) {
       h('button', { class: 'pt-cfil', type: 'button', text: `· ${item.thread_subject || `#${item.thread_id}`}`,
         onclick: () => navigate(`/threads/${item.thread_id}`) })),
     settledLine(item),
+    item.thread_closed_at ? h('p', { class: 'pt-fr-thread-closed', text: tp('frise.thread_closed', { date: whenText(item.thread_closed_at) }) }) : null,
     title ? h('h2', { class: 'pt-ctitle' + (title.length > 140 ? ' pt-fr-long' : '') }, refNodes(title)) : null,
     body ? h('div', { class: 'pt-cbody pt-qtext deplie' }, renderText(body)) : null,
     choices(item),

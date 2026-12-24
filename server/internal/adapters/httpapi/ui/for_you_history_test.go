@@ -142,3 +142,59 @@ func TestForYouHistorySpaceFilterRefusesAnUnreadableThread(t *testing.T) {
 		t.Fatalf("got %v, %v, want only thread 1", got, err)
 	}
 }
+
+func TestForYouHistoryTellsWhoClosedAQuestion(t *testing.T) {
+	now := time.Date(2026, 1, 2, 4, 0, 0, 0, time.UTC)
+	at := now.Add(-time.Minute)
+	const stamp = `"2026-01-02T03:59:00Z"`
+	cases := map[string]struct {
+		row  func(r *uiports.UIForYouHistoryRow)
+		want map[string]string
+	}{
+		"closed by its reader": {func(r *uiports.UIForYouHistoryRow) {
+			r.WithdrawnAt, r.WithdrawnBy = &at, string(apiv3.QuestionCloserReader)
+		}, map[string]string{"withdrawn_at": stamp, "withdrawn_by": `"reader"`}},
+		"withdrawn by its author": {func(r *uiports.UIForYouHistoryRow) {
+			r.WithdrawnAt, r.WithdrawnBy = &at, string(apiv3.QuestionCloserAuthor)
+		}, map[string]string{"withdrawn_at": stamp, "withdrawn_by": `"author"`}},
+		"closed before the closer was recorded": {func(r *uiports.UIForYouHistoryRow) {
+			r.WithdrawnAt = &at
+		}, map[string]string{"withdrawn_at": stamp, "withdrawn_by": ""}},
+		"thread closed": {func(r *uiports.UIForYouHistoryRow) {
+			r.ThreadClosedAt = &at
+		}, map[string]string{"thread_closed_at": stamp, "withdrawn_by": ""}},
+	}
+	for name, tc := range cases {
+		row := historyRow()
+		tc.row(&row)
+		raw, err := json.Marshal(ForYouHistoryItemOf(row, now))
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		var got map[string]json.RawMessage
+		if err := json.Unmarshal(raw, &got); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		// A key left out of the response is absent from got: its value is empty.
+		for _, key := range []string{"withdrawn_at", "withdrawn_by", "thread_closed_at"} {
+			if string(got[key]) != tc.want[key] {
+				t.Errorf("%s: %s = %s, want %s", name, key, got[key], tc.want[key])
+			}
+		}
+	}
+}
+
+func TestQuestionCloserOfReadsTheRecordedAgent(t *testing.T) {
+	if got := domain.QuestionCloserOf(5, 5, 9); got != apiv3.QuestionCloserReader {
+		t.Errorf("closed by the reader: %q", got)
+	}
+	if got := domain.QuestionCloserOf(9, 5, 9); got != apiv3.QuestionCloserAuthor {
+		t.Errorf("withdrawn by the author: %q", got)
+	}
+	if got := domain.QuestionCloserOf(0, 5, 9); got != "" {
+		t.Errorf("nothing recorded: %q", got)
+	}
+	if got := domain.QuestionCloserOf(7, 5, 9); got != "" {
+		t.Errorf("another agent: %q", got)
+	}
+}

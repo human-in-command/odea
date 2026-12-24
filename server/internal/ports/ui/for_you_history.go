@@ -22,6 +22,10 @@ type UIForYouHistoryRow struct {
 	AnsweredAt     *time.Time
 	AnsweredByName string
 	WithdrawnAt    *time.Time
+	// WithdrawnBy is who withdrew the question: "reader" or "author", empty when nothing recorded it.
+	WithdrawnBy string
+	// ThreadClosedAt is when the thread of the question was closed; nil while it is open.
+	ThreadClosedAt *time.Time
 	// AutoStatus is empty when the question has no automatic answer.
 	AutoStatus      string
 	AutoOption      *int

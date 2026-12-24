@@ -44,8 +44,13 @@ type ForYouHistoryItemJSON struct {
 	AnsweredByName string                 `json:"answered_by_name,omitempty"`
 	Auto           *ForYouHistoryAutoJSON `json:"auto,omitempty"`
 	// Waiting is true while For You still waits for the person on this question.
-	Waiting     bool    `json:"waiting"`
-	WithdrawnAt *string `json:"withdrawn_at,omitempty"`
+	Waiting bool `json:"waiting"`
+	// WithdrawnAt is when the question was withdrawn or closed; WithdrawnBy tells by whom,
+	// absent for a question withdrawn before that was recorded.
+	WithdrawnAt *string              `json:"withdrawn_at,omitempty"`
+	WithdrawnBy apiv3.QuestionCloser `json:"withdrawn_by,omitempty"`
+	// ThreadClosedAt is when the thread closed: the question can no longer be answered.
+	ThreadClosedAt *string `json:"thread_closed_at,omitempty"`
 }
 
 // ForYouHistoryAutoJSON is the automatic answer of a question.
@@ -84,6 +89,8 @@ func ForYouHistoryItemOf(row uiports.UIForYouHistoryRow, now time.Time) ForYouHi
 		AnsweredByName:     row.AnsweredByName,
 		Waiting:            row.Waiting,
 		WithdrawnAt:        historyTime(row.WithdrawnAt),
+		WithdrawnBy:        apiv3.QuestionCloser(row.WithdrawnBy),
+		ThreadClosedAt:     historyTime(row.ThreadClosedAt),
 	}
 	if !row.Waiting {
 		out.Late, out.RemindBack = nil, false

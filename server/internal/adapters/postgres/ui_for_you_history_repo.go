@@ -7,6 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"odea/server/internal/domain"
 	uiports "odea/server/internal/ports/ui"
 )
 
@@ -42,6 +43,7 @@ const forYouHistoryRowsSQL = `
 	       rs.done_at IS NULL AND m.withdrawn_at IS NULL AND t.state IN ('open', 'ouvert'),
 	       m.answer_options, m.answer_text, m.answered_at,
 	       COALESCE(NULLIF(hu.display_name, ''), hu.login, ''), m.withdrawn_at,
+	       COALESCE(m.withdrawn_by, 0), ta.id, COALESCE(m.author_agent, 0), t.closed_at,
 	       COALESCE(auto.status, ''), auto.option, auto.sent_at, auto.corrected_at,
 	       COALESCE(correction.content, '')` + forYouQuestionJoinsSQL + `
 	LEFT JOIN agents ha ON ha.id = m.answered_by
@@ -89,16 +91,19 @@ func (r *UIRepo) ListForYouHistoryRows(ctx context.Context, userID int64, reques
 	var foreignAgentIDs []int64
 	for rows.Next() {
 		var (
-			row        uiports.UIForYouHistoryRow
-			options    []byte
-			answerText *string
+			row                         uiports.UIForYouHistoryRow
+			options                     []byte
+			answerText                  *string
+			withdrawnBy, reader, author int64
 		)
 		question, foreign, err := scanForYouQuestion(rows, userID,
 			&row.Waiting, &options, &answerText, &row.AnsweredAt, &row.AnsweredByName, &row.WithdrawnAt,
+			&withdrawnBy, &reader, &author, &row.ThreadClosedAt,
 			&row.AutoStatus, &row.AutoOption, &row.AutoSentAt, &row.AutoCorrectedAt, &row.CorrectionMessage)
 		if err != nil {
 			return nil, err
 		}
+		row.WithdrawnBy = string(domain.QuestionCloserOf(withdrawnBy, reader, author))
 		if row.AnswerOptions, err = decodeCardInts(options); err != nil {
 			return nil, fmt.Errorf("decode answer options of request %d: %w", question.MessageID, err)
 		}

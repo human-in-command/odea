@@ -60,15 +60,17 @@ export function mergePage(history, page, side) {
 
 /**
  * Who settled a question that waits no more: the person, the automatic answer, its author by
- * withdrawing it, or nobody.
+ * withdrawing it, the person by closing it unanswered, or nobody recorded (an older question).
  * @param {HistoryItem} item
- * @returns {'you' | 'other' | 'auto' | 'withdrawn' | 'closed'}
+ * @returns {'you' | 'other' | 'auto' | 'withdrawn' | 'closed_by_you' | 'closed'}
  */
 export function settledBy(item) {
   // an automatic answer held by the person is their own answer
   if (item.auto && item.auto.status !== 'held' && !item.answered_by_name) return 'auto';
   if (item.answered_at) return item.answered_by_name ? 'you' : 'other';
-  return item.withdrawn_at ? 'withdrawn' : 'closed';
+  if (item.withdrawn_by === 'author') return 'withdrawn';
+  if (item.withdrawn_by === 'reader') return 'closed_by_you';
+  return 'closed';
 }
 
 /**

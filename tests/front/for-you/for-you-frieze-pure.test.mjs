@@ -25,7 +25,9 @@ test('who settled a question', () => {
   assert.equal(settledBy(item(1, { answered_at: 't', answered_by_name: 'Alex' })), 'you');
   assert.equal(settledBy(item(1, { answered_at: 't', auto: { status: 'sent' } })), 'auto');
   assert.equal(settledBy(item(1, { answered_at: 't', answered_by_name: 'Alex', auto: { status: 'held' } })), 'you');
-  assert.equal(settledBy(item(1, { withdrawn_at: 't' })), 'withdrawn');
+  assert.equal(settledBy(item(1, { withdrawn_at: 't', withdrawn_by: 'author' })), 'withdrawn');
+  assert.equal(settledBy(item(1, { withdrawn_at: 't', withdrawn_by: 'reader' })), 'closed_by_you');
+  assert.equal(settledBy(item(1, { withdrawn_at: 't' })), 'closed', 'an older question tells no closer');
   assert.equal(settledBy(item(1)), 'closed');
   assert.equal(answerWords(item(1, { answer_options: [1], answer_text: 'later' })), 'No · later');
 });

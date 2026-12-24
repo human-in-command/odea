@@ -45403,6 +45403,9 @@ components:
             - spending
         summary:
           type: string
+        thread_closed_at:
+          description: 'ThreadClosedAt is when the thread closed: the question can no longer be answered.'
+          type: string
         thread_id:
           type: integer
         thread_subject:
@@ -45411,7 +45414,13 @@ components:
           description: Waiting is true while For You still waits for the person on this question.
           type: boolean
         withdrawn_at:
+          description: WithdrawnAt is when the question was withdrawn or closed; WithdrawnBy tells by whom, absent for a question withdrawn before that was recorded.
           type: string
+        withdrawn_by:
+          type: string
+          enum:
+            - author
+            - reader
     UiForYouHistoryPayloadJSON:
       description: ForYouHistoryPayloadJSON is the response of GET /api/v3/ui/for-you/history. Items are newest first. next_cursor is the after of the older page and previous_cursor the before of the newer one, each null only when nothing is left on that side; a page may hold fewer items than asked, even none, and still carry a cursor.
       type: object
