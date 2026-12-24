@@ -223,8 +223,9 @@ func (r *ContentRepo) ApplyBlockCorrection(ctx context.Context, w contentports.B
 func (r *ContentRepo) InsertCorrectionBlockVersion(ctx context.Context, v contentports.BlockCorrectionVersion) error {
 	q := QuerierFromContext(ctx, r.pool)
 	if _, err := q.Exec(ctx, `
-		INSERT INTO block_versions (block_id, version, operation, content, attachment_id, caption, position, archived, status, proposal_id, by_agent, at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+		INSERT INTO block_versions (block_id, version, operation, content, attachment_id, caption, position, archived, status, proposal_id, by_agent, at, round)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12,
+			(SELECT d.round FROM blocks b JOIN decks d ON d.id = b.deck_id WHERE b.id = $1))
 	`, v.BlockID, v.Version, v.Operation, v.Content, v.AttachmentID, v.Caption, v.Position, v.Archived, v.Status, v.ProposalID, v.HumanAgentID, v.At); err != nil {
 		return fmt.Errorf("insert correction block version: %w", err)
 	}
@@ -293,8 +294,9 @@ func (r *ContentRepo) ApplyAcceptedProposalToBlock(ctx context.Context, w conten
 func (r *ContentRepo) InsertAcceptedProposalVersion(ctx context.Context, w contentports.AcceptedBlockWrite, t contentports.ProposalAcceptTarget, proposalID int64) error {
 	q := QuerierFromContext(ctx, r.pool)
 	if _, err := q.Exec(ctx, `
-		INSERT INTO block_versions (block_id, version, operation, content, attachment_id, caption, position, archived, status, proposal_id, by_agent, by_session, at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+		INSERT INTO block_versions (block_id, version, operation, content, attachment_id, caption, position, archived, status, proposal_id, by_agent, by_session, at, round)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13,
+			(SELECT d.round FROM blocks b JOIN decks d ON d.id = b.deck_id WHERE b.id = $1))
 	`, w.BlockID, w.Version, t.Operation, w.Content, t.BlockAttach, w.Caption, t.BlockPos, t.Operation == "archive", w.Status, proposalID, w.ActorAgentID, w.SessionID, w.At); err != nil {
 		return fmt.Errorf("insert accepted proposal version: %w", err)
 	}

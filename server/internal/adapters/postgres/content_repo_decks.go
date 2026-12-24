@@ -298,17 +298,32 @@ func (r *ContentRepo) GetDeckForRound(ctx context.Context, threadID, deckID int6
 	q := QuerierFromContext(ctx, r.pool)
 	rounds := deckRoundSummaries(ctx, q, deck, deckID)
 
+	var record *deckRoundRecord
+	if targetRound < deck.Round {
+		if record, err = loadDeckRoundRecord(ctx, q, deckID, targetRound); err != nil {
+			return domain.Deck{}, nil, err
+		}
+	}
+	if record != nil {
+		current, err := r.listDeckBlocks(ctx, threadID, deckID, true)
+		if err != nil {
+			return domain.Deck{}, nil, err
+		}
+		if deck.Blocks, err = recordedRoundBlocks(ctx, q, record, current, deck.Choices, targetRound); err != nil {
+			return domain.Deck{}, nil, err
+		}
+		deck.Title, deck.Question = record.title, record.question
+	}
+
 	filteredBlocks := make([]domain.Block, 0, len(deck.Blocks))
 	for _, b := range deck.Blocks {
-		blkRound := b.Round
-		if blkRound <= 0 {
-			blkRound = 1
-		}
-		if blkRound > targetRound {
-			continue
-		}
-		if targetRound < deck.Round {
-			rewriteBlockForRound(ctx, q, &b, targetRound)
+		if record == nil {
+			if max(b.Round, 1) > targetRound {
+				continue
+			}
+			if targetRound < deck.Round {
+				rewriteBlockForRound(ctx, q, &b, targetRound)
+			}
 		}
 		remFiltered := make([]domain.BlockRemark, 0, len(b.Remarks))
 		for _, rm := range b.Remarks {
