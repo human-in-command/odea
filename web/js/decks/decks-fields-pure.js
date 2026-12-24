@@ -33,6 +33,15 @@ export function passageAfterOpening(passage, id, draft) {
 }
 
 /**
+ * @param {{ mode: string, id: number | null, archived: boolean }} o
+ * @returns {'sheet' | 'field' | 'side'}
+ */
+export function remarkKeyTarget({ mode, id, archived }) {
+  if (mode === 'mobile') return 'sheet';
+  return id == null || archived ? 'side' : 'field';
+}
+
+/**
  * @param {CommentedBlock} c
  * @returns {'image' | 'file'}
  */

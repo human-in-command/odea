@@ -59,6 +59,7 @@ type UIOverviewSessionRow struct {
 	HibernatedAt     *time.Time
 	// HandoffNoteChars is the length of the note a hibernated session left.
 	HandoffNoteChars *int
+	HandoffState     string
 	// SpawnParentCode is the code of the session whose spawn action created this one.
 	SpawnParentCode *string
 }

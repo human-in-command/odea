@@ -208,7 +208,7 @@ curl -fsS http://127.0.0.1:7820/healthz   # the port depends on the file
 ## Settings to check
 
 - `ODEA_TIMEZONE` is the IANA name of your time zone, such as `America/Montreal` (default `UTC`). The server reads wake-up times and weekdays, and writes local times, in that zone. Every server of a cluster must share it. An unknown name stops the startup.
-- Every setting is an `ODEA_*` environment variable. The reference list is `server/cmd/odea-server/main.go`.
+- Every setting is an `ODEA_*` environment variable. The reference list is the settings table of the [server reference](../reference/server.md).
 
 ## Without Docker
 
