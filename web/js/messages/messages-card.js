@@ -14,6 +14,7 @@ import { working } from '../activity/activity.js';
 import { isExternalAgent, shouldAppendOwner } from '../participants/agent-name-pure.js';
 import { attachmentEl } from '../attachments/attachments.js';
 import { displayOf, isStandaloneCarrier, messageFiles, noCarrierText } from '../attachments/attachments-pure.js';
+import { replyFileEl } from './reply-file.js';
 import { carriesHide } from '../documents/documents-pure.js';
 import { eventRendering } from '../events/events-pure.js';
 import { readableExcerpt } from '../for-you/for-you-pure.js';
@@ -147,12 +148,14 @@ function msgHead(m, deleteBtn) {
  */
 function replyLine(m, byId) {
   // reply_to is optional in the response type; the caller renders this line only when it is set.
-  const t = byId.get(/** @type {number} */ (m.reply_to));
-  if (!t) return h('div', { class: 'msg-reply' }, tp('msg.reply_to_n', { n: m.reply_to }));
+  const parentId = /** @type {number} */ (m.reply_to);
+  const file = m.reply_to_file ? replyFileEl(m.thread_id, parentId, m.reply_to_file) : null;
+  const t = byId.get(parentId);
+  if (!t) return h('div', { class: 'msg-reply' }, tp('msg.reply_to_n', { n: m.reply_to }), file);
   const ex = readableExcerpt(t.content);
   return h('div', { class: 'msg-reply', title: `#${m.reply_to}` }, tp('msg.reply_to'),
     h('strong', { text: authorName(t.author) }), tp('msg.colon'),
-    h('span', { class: 'msg-reply-x', text: ex.length > 140 ? ex.slice(0, 139) + '…' : ex }));
+    h('span', { class: 'msg-reply-x', text: ex.length > 140 ? ex.slice(0, 139) + '…' : ex }), file);
 }
 
 /**

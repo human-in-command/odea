@@ -133,7 +133,7 @@ export function evidenceEl(e) {
  */
 function imageRecord(m, f) {
   // `auteur` is the key the viewer reads (viewer-register.js): not renamed here.
-  return { ...f, message_id: m.id, auteur: m.author, created_at: m.created_at };
+  return { ...f, message_id: f.message_id || m.id, auteur: m.author, created_at: m.created_at };
 }
 
 /**

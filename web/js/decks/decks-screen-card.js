@@ -80,7 +80,7 @@ function blockBodyOf(ctx, b) {
         const wrap = h('div', { class: 'trv-img' },
           imageFrame(tid, /** @type {Attachment} */ (attachment), { size: state.mode === 'bureau' ? 'l' : 'm', viewer: () => {
             const images = documentImages(state.blocks);
-            return { liste: images, index: imageRank(images, b.id), repondre: false, assemblage: videoWorkshop(b) };
+            return { liste: images, index: imageRank(images, b.id), answerable: false, assemblage: videoWorkshop(b) };
           } }),
           h('span', { class: 'trv-num', text: `#${b.id}` }));
         return wrap;

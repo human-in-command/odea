@@ -383,6 +383,7 @@ func (s *Service) createPostMessageRecord(txCtx context.Context, actor domain.Ac
 		Summary:          summary,
 		ReplyTo:          replyTo,
 		ReplyToDefaulted: replyToDefaulted,
+		ReplyToFile:      in.ReplyToFile,
 		ForAgent:         in.ForAgent,
 		ForSession:       in.ForSession,
 		ViewingDoc:       in.ViewingDoc,

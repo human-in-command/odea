@@ -7,6 +7,7 @@ import (
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	uiports "odea/server/internal/ports/ui"
+	"odea/shared/apiv3"
 )
 
 // forYouThreadJSON is an open thread of the viewer in For You. Fields follow
@@ -61,7 +62,10 @@ type forYouExcerpt struct {
 	CreatedAt         string  `json:"created_at"`
 	Excerpt           string  `json:"excerpt"`
 	External          bool    `json:"external,omitempty"`
-	PublicNameSource  *string `json:"public_name_source,omitempty"`
+	// ReplyTo and ReplyToFile are set when the message answers a file the viewer sees.
+	ReplyTo          *int64           `json:"reply_to,omitempty"`
+	ReplyToFile      *apiv3.ReplyFile `json:"reply_to_file,omitempty"`
+	PublicNameSource *string          `json:"public_name_source,omitempty"`
 	// Automatic and RequestID are set only for the signed-in person: the message is an
 	// automatic answer that left, and RequestID is its card (the correction's route key).
 	Automatic *bool  `json:"automatic,omitempty"`

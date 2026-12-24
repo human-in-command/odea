@@ -478,7 +478,7 @@ function wireLargeDiagram(block) {
     copy.insertBefore(style, copy.firstChild);
     const url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(copy));
     const attachment = { id: 'diagramme', name: tp('msg.diagram') };
-    openImage('diagramme', attachment, () => Promise.resolve(url), { liste: [attachment], repondre: false });
+    openImage('diagramme', attachment, () => Promise.resolve(url), { liste: [attachment], answerable: false });
   });
 }
 

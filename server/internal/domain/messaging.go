@@ -304,23 +304,25 @@ type MessageFile struct {
 
 // Message represents a message, request, or system event in a thread.
 type Message struct {
-	ID                   int64
-	ThreadID             int64
-	OwnerUserID          *int64
-	TeamID               *int64
-	Kind                 string
-	AuthorAgent          *int64
-	AuthorSession        *int64
-	AuthorName           string
-	AuthorDisplayName    string
-	AuthorMachine        string
-	AuthorCode           string
-	CausedByAgent        *int64
-	CausedBySession      *int64
-	Content              string
-	Summary              string
-	ReplyTo              *int64
-	ReplyToDefaulted     bool
+	ID                int64
+	ThreadID          int64
+	OwnerUserID       *int64
+	TeamID            *int64
+	Kind              string
+	AuthorAgent       *int64
+	AuthorSession     *int64
+	AuthorName        string
+	AuthorDisplayName string
+	AuthorMachine     string
+	AuthorCode        string
+	CausedByAgent     *int64
+	CausedBySession   *int64
+	Content           string
+	Summary           string
+	ReplyTo           *int64
+	ReplyToDefaulted  bool
+	// ReplyToFile is the file of ReplyTo this message answers; written only, reads go through SeenReplyFile.
+	ReplyToFile          *int64
 	Event                string
 	EventData            []byte
 	Display              string

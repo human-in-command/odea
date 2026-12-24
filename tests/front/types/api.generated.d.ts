@@ -1269,6 +1269,7 @@ export interface Apiv3DeliveryMessage {
   files?: Apiv3MessageFile[];
   request?: Apiv3DeliveryRequest;
   reply_to?: number;
+  reply_to_file?: Apiv3ReplyFile;
   answered_request?: boolean;
 }
 
@@ -3041,6 +3042,15 @@ export interface Apiv3RemoveParticipantResponse {
   thread_id: number;
   removed: string;
   system_message_id: number;
+}
+
+/** Go: odea/shared/apiv3.ReplyFile */
+export interface Apiv3ReplyFile {
+  id: number;
+  name: string;
+  content_type: string;
+  rank: number;
+  total: number;
 }
 
 /** Go: odea/shared/apiv3.RepoMachineSummary */
@@ -7101,6 +7111,7 @@ export interface MessagingMessageItemResponse {
   removed_at: string | null;
   reply_to: number | null;
   reply_to_defaulted: boolean;
+  reply_to_file?: Apiv3ReplyFile;
   request: Apiv3MessagePageRequest | null;
   secret?: MessagingMessageSecretResponse;
   secret_like: string[] | null;
@@ -7277,6 +7288,7 @@ export interface MessagingUiPostedMessage {
   reply_to: number | null;
   viewing_doc: number | null;
   created_at: string;
+  reply_to_file?: Apiv3ReplyFile;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/messaging.uiPostedMessageAuthor */
@@ -8695,6 +8707,8 @@ export interface UiForYouExcerpt {
   created_at: string;
   excerpt: string;
   external?: boolean;
+  reply_to?: number;
+  reply_to_file?: Apiv3ReplyFile;
   public_name_source?: string;
   automatic?: boolean;
   request_id?: number;

@@ -389,7 +389,7 @@ export function attachmentAuthor(attachment) {
 /** How many files of a folder show before "… N others". */
 
 export {
-  SEEN_FILES, readCarrier, isAgentSketchLine, noCarrierText, displayOf, lineKind, lineHead, lineLabel, singleAttachment, isDeckCarrierBubble, GROUP_GAP_MS, CARRIER_MERGE_WINDOW_MS, normalizeMessageFile, messageFiles, isHumanAuthor, isCarrierMessage, canMergeCarrierIntoText, groupHumanCarriers, isStandaloneCarrier, continuationOf, readDisplay, carrierSummary, pendingAttachments,
+  SEEN_FILES, readCarrier, isAgentSketchLine, noCarrierText, displayOf, lineKind, lineHead, lineLabel, singleAttachment, isDeckCarrierBubble, GROUP_GAP_MS, CARRIER_MERGE_WINDOW_MS, normalizeMessageFile, messageFiles, filesHeldBy, isHumanAuthor, isCarrierMessage, canMergeCarrierIntoText, groupHumanCarriers, isStandaloneCarrier, continuationOf, readDisplay, carrierSummary, pendingAttachments,
 } from './attachments-carrier-pure.js';
 
 export { GENERIC, TYPES, rendered } from './attachments-types-pure.js';

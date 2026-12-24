@@ -43,6 +43,7 @@ type messageItemResponse struct {
 	RemovedAt        *string                      `json:"removed_at"`
 	ReplyTo          *int64                       `json:"reply_to"`
 	ReplyToDefaulted bool                         `json:"reply_to_defaulted"`
+	ReplyToFile      *apiv3.ReplyFile             `json:"reply_to_file,omitempty"`
 	Request          *messageRequestResponse      `json:"request"`
 	Secret           *messageSecretResponse       `json:"secret,omitempty"`
 	SecretLike       []string                     `json:"secret_like"`

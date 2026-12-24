@@ -17,7 +17,7 @@ import { GENERIC, rendered } from './attachments-types-pure.js';
 /**
  * A file as a message carries it, whichever of its fields: an entry of `files` or the older
  * `attachment`.
- * @typedef {Partial<PageFile> & Partial<Attachment>} FileEntry
+ * @typedef {Partial<PageFile> & Partial<Attachment> & { message_id?: number | null }} FileEntry
  */
 /**
  * A message of a thread as these rules read it: the server's, plus what the screen adds.
@@ -153,6 +153,15 @@ export const GROUP_GAP_MS = 10 * 60 * 1000;
 /** Window within which a human carrier message merges into the following text message. */
 export const CARRIER_MERGE_WINDOW_MS = 90 * 1000;
 
+/**
+ * The files of `m`, each keeping the message that holds it through a merge: a reply to one
+ * of them answers that message.
+ * @param {ThreadMessage} m
+ */
+export function filesHeldBy(m) {
+  return messageFiles(m).map((f) => ({ message_id: m.id, ...f }));
+}
+
 /** @param {ThreadMessage | null | undefined} m */
 function authorKey(m) {
   const a = (m && m.author) || undefined;
@@ -174,6 +183,7 @@ export function normalizeMessageFile(f) {
     archived: !!f.archived,
     in_deck: !!f.in_deck,
     deck_id: f.deck_id != null ? f.deck_id : null,
+    ...(f.message_id ? { message_id: f.message_id } : {}),
   };
 }
 
@@ -277,8 +287,8 @@ export function groupHumanCarriers(items, windowMs = CARRIER_MERGE_WINDOW_MS) {
       const nextMsg = j < list.length ? list[j] : null;
       if (nextMsg && canMergeCarrierIntoText(batch[batch.length - 1], nextMsg, windowMs)) {
         const mergedFiles = [];
-        for (const c of batch) mergedFiles.push(...messageFiles(c));
-        mergedFiles.push(...messageFiles(nextMsg));
+        for (const c of batch) mergedFiles.push(...filesHeldBy(c));
+        mergedFiles.push(...filesHeldBy(nextMsg));
         out.push({
           ...nextMsg,
           _mergedFiles: mergedFiles,

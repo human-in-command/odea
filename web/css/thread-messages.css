@@ -417,3 +417,14 @@ button.msg-sys-pill { cursor: pointer; }
 @media (pointer: coarse) {
   .msg-del-confirm .msg-del-cause { font-size: 16px; }
 }
+
+/* The file a reply answers: a small picture or its name, under the reply line and in For you. */
+.reply-file-row { display: flex; align-items: center; gap: 8px; margin-top: 4px; min-width: 0; }
+.reply-file { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; min-height: 40px;
+  padding: 3px 10px 3px 3px; background: var(--panel); border: 1px solid var(--line);
+  border-radius: 8px; color: var(--muted); font: 13px/1.3 var(--sans); cursor: pointer; }
+.reply-file:hover, .reply-file:focus-visible { color: var(--text); border-color: var(--edging); }
+.reply-file-img { width: 40px; height: 32px; object-fit: cover; border-radius: 5px; flex: none; }
+.reply-file-n { white-space: nowrap; padding-left: 4px; }
+.reply-file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.reply-file-status:empty { display: none; }

@@ -212,7 +212,7 @@ function sectionAttachmentOf(ctx, b) {
       return h('div', { class: 'trv-section-img' },
         imageFrame(tid, /** @type {Attachment} */ (p), { size: 'm', viewer: () => {
           const images = documentImages(state.blocks);
-          return { liste: images, index: imageRank(images, b.id), repondre: false, assemblage: videoWorkshop(b) };
+          return { liste: images, index: imageRank(images, b.id), answerable: false, assemblage: videoWorkshop(b) };
         } }), caption);
     }
     return h('div', { class: 'trv-section-file' },

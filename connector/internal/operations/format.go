@@ -19,6 +19,8 @@ import (
 	_ "time/tzdata" // Paris time everywhere, Windows included
 	"unicode"
 
+	"odea/connector/internal/delivery"
+
 	"odea/connector/internal/api"
 	"odea/connector/internal/pyjson"
 	"odea/shared/apiv3"
@@ -301,7 +303,7 @@ func MessageWithLegacy(m apiv3.MessagePageItem, forMe bool, legacyRequestText st
 	}
 	var extra []string
 	if m.ReplyTo != nil && *m.ReplyTo != 0 && !m.ReplyToDefaulted {
-		extra = append(extra, "reply to #"+strconv.FormatInt(*m.ReplyTo, 10))
+		extra = append(extra, "reply to #"+strconv.FormatInt(*m.ReplyTo, 10)+delivery.ReplyFileLabel(m.ReplyToFile))
 	}
 	if m.Kind == apiv3.MessageKindRequest {
 		extra = append(extra, "request")

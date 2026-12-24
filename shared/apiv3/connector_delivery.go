@@ -229,6 +229,7 @@ type DeliveryMessage struct {
 	Files           []MessageFile     `json:"files,omitempty"`
 	Request         *DeliveryRequest  `json:"request,omitempty"`
 	ReplyTo         *int64            `json:"reply_to,omitempty"`
+	ReplyToFile     *ReplyFile        `json:"reply_to_file,omitempty"`
 	AnsweredRequest *bool             `json:"answered_request,omitempty"`
 }
 

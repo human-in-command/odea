@@ -113,6 +113,7 @@ func normalizeDeliveryMessage(cursor string, mo *apiv3.DeliveryMessage) (Message
 		System:          system,
 		AuthorType:      authorType,
 		ReplyTo:         replyTo,
+		ReplyFile:       mo.ReplyToFile,
 		AnsweredRequest: answered,
 	}, true
 }
@@ -218,6 +219,17 @@ func parseFilesRaw(raw json.RawMessage) []MessageFile {
 		})
 	}
 	return out
+}
+
+func parseReplyFileRaw(raw json.RawMessage) *apiv3.ReplyFile {
+	if isJSONNullOrEmpty(raw) {
+		return nil
+	}
+	var f apiv3.ReplyFile
+	if json.Unmarshal(raw, &f) != nil {
+		return nil
+	}
+	return &f
 }
 
 // Normalize follows `normaliser`: a mailbox element (Odea's shape) → the
@@ -344,6 +356,7 @@ func normalizeMessageRaw(item map[string]json.RawMessage, cur json.RawMessage) (
 		System:          kindStr == "system" || !jsonTruthy(mo["author"]),
 		AuthorType:      jsonPyStrOr(author["agent_type"], ""),
 		ReplyTo:         replyTo,
+		ReplyFile:       parseReplyFileRaw(mo["reply_to_file"]),
 		AnsweredRequest: jsonTruthy(mo["answered_request"]),
 	}, nil
 }

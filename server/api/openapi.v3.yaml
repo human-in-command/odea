@@ -20979,6 +20979,12 @@ components:
               minimum: 1.0
             - type: 'null'
           title: Reply To
+        reply_to_file:
+          anyOf:
+            - type: integer
+              minimum: 1.0
+            - type: 'null'
+          title: Reply To File
       additionalProperties: false
       type: object
       required:
@@ -25224,6 +25230,8 @@ components:
             - system
         reply_to:
           type: integer
+        reply_to_file:
+          $ref: '#/components/schemas/Apiv3ReplyFile'
         request:
           $ref: '#/components/schemas/Apiv3DeliveryRequest'
         thread:
@@ -30036,6 +30044,25 @@ components:
         system_message_id:
           type: integer
         thread_id:
+          type: integer
+    Apiv3ReplyFile:
+      type: object
+      required:
+        - content_type
+        - id
+        - name
+        - rank
+        - total
+      properties:
+        content_type:
+          type: string
+        id:
+          type: integer
+        name:
+          type: string
+        rank:
+          type: integer
+        total:
           type: integer
     Apiv3RepoMachineSummary:
       type: object
@@ -39291,6 +39318,8 @@ components:
             - 'null'
         reply_to_defaulted:
           type: boolean
+        reply_to_file:
+          $ref: '#/components/schemas/Apiv3ReplyFile'
         request:
           anyOf:
             - $ref: '#/components/schemas/Apiv3MessagePageRequest'
@@ -40006,6 +40035,8 @@ components:
           type:
             - integer
             - 'null'
+        reply_to_file:
+          $ref: '#/components/schemas/Apiv3ReplyFile'
         thread_id:
           type: integer
         viewing_doc:
@@ -45066,6 +45097,11 @@ components:
           type: boolean
         public_name_source:
           type: string
+        reply_to:
+          description: ReplyTo and ReplyToFile are set when the message answers a file the viewer sees.
+          type: integer
+        reply_to_file:
+          $ref: '#/components/schemas/Apiv3ReplyFile'
         request_id:
           type: integer
     UiForYouFactorChangeJSON:

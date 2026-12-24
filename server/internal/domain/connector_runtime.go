@@ -229,6 +229,7 @@ type DeliveryItem struct {
 	IsRequest              bool
 	RequestForMe           bool
 	ReplyTo                int64
+	ReplyFile              *ReplyFile
 	AnsweredRequest        bool
 	BreadcrumbKind         string
 	// Quiet items wait for another one before they are delivered (IsQuietSystemEvent).

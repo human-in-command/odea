@@ -17,6 +17,7 @@ package delivery
 
 import (
 	"fmt"
+	"odea/shared/apiv3"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -83,6 +84,8 @@ type Message struct {
 	// ReplyTo: explicit parent message ID when the message replies to another
 	// message (0 for plain free messages).
 	ReplyTo int64
+	// ReplyFile: the file of that message the reply answers, nil for none.
+	ReplyFile *apiv3.ReplyFile
 	// AnsweredRequest: true when ReplyTo points to a question card whose
 	// request has been answered.
 	AnsweredRequest bool
@@ -166,6 +169,19 @@ func ReplyLine(replyTo int64, answeredRequest bool) string {
 		line += " (card answered)"
 	}
 	return line
+}
+
+// ReplyFileLabel names the file a reply answers, after the reply marker:
+// ` · image 2/5 "11-scene.png" (#12084)`, or "" for none.
+func ReplyFileLabel(f *apiv3.ReplyFile) string {
+	if f == nil || f.ID <= 0 {
+		return ""
+	}
+	kind := "file"
+	if strings.HasPrefix(f.ContentType, "image/") {
+		kind = "image"
+	}
+	return fmt.Sprintf(" · %s %d/%d \"%s\" (#%d)", kind, f.Rank, f.Total, strings.Join(strings.Fields(f.Name), " "), f.ID)
 }
 
 // UnderPowerShell (like `systeme.sous_powershell` on the Odea side): is the
@@ -272,7 +288,7 @@ func FormatFor(m Message, topic, footer bool, access string, powershell bool) st
 		}
 	}
 	return "[Odea " + where + " · msg " + m.ID + "] " + sender +
-		ExternalLine(m.External) + LineFor(m.For) + requested + ReplyLine(m.ReplyTo, m.AnsweredRequest) +
+		ExternalLine(m.External) + LineFor(m.For) + requested + ReplyLine(m.ReplyTo, m.AnsweredRequest) + ReplyFileLabel(m.ReplyFile) +
 		withFiles(m, access) + response
 }
 

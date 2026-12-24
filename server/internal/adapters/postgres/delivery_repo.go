@@ -144,6 +144,9 @@ func (r *OrchestrationRepo) FetchUndeliveredItems(
 	if err := r.attachDeliveryFiles(ctx, msgItems); err != nil {
 		return nil, err
 	}
+	if err := r.attachDeliveryReplyFiles(ctx, st, msgItems); err != nil {
+		return nil, err
+	}
 	bcItems, err := fetchUndeliveredBreadcrumbs(ctx, q, st, afterBCID, limit)
 	if err != nil {
 		return nil, err
@@ -328,6 +331,26 @@ func (r *OrchestrationRepo) attachDeliveryFiles(ctx context.Context, items []dom
 			if !f.Archived {
 				items[i].Files = append(items[i].Files, f)
 			}
+		}
+	}
+	return nil
+}
+
+// attachDeliveryReplyFiles sets the file each delivered reply answers.
+func (r *OrchestrationRepo) attachDeliveryReplyFiles(ctx context.Context, st domain.DeliverySessionState, items []domain.DeliveryItem) error {
+	var ids []int64
+	for _, it := range items {
+		if it.ReplyTo > 0 {
+			ids = append(ids, it.MessageID)
+		}
+	}
+	files, err := NewMessagingRepo(r.pool).ListSeenReplyFiles(ctx, ids, st.AgentID, st.SessionID)
+	if err != nil {
+		return err
+	}
+	for i := range items {
+		if f, ok := files[items[i].MessageID]; ok && items[i].Kind == "message" {
+			items[i].ReplyFile = &f
 		}
 	}
 	return nil

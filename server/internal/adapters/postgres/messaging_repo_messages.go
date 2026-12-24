@@ -60,7 +60,7 @@ func (r *MessagingRepo) CreateMessage(ctx context.Context, m domain.Message) (do
 			content, summary, reply_to, reply_to_defaulted,
 			for_agent, for_session, viewing_doc,
 			event, event_data, display, options, recommended, created_at,
-			confidences, stakes, project_id
+			confidences, stakes, project_id, reply_to_attachment_id
 		)
 		VALUES (
 			$1, $2, $3, $4,
@@ -69,7 +69,8 @@ func (r *MessagingRepo) CreateMessage(ctx context.Context, m domain.Message) (do
 			$13, $14, $15,
 			$16, $17, $18, $19, $20, $21,
 			$22, $23,
-			CASE WHEN $24::boolean THEN (SELECT s.repository_id FROM sessions s WHERE s.id = $6) END
+			CASE WHEN $24::boolean THEN (SELECT s.repository_id FROM sessions s WHERE s.id = $6) END,
+			$25
 		)
 		RETURNING id
 	`, m.ThreadID, m.OwnerUserID, m.TeamID, m.Kind,
@@ -78,6 +79,7 @@ func (r *MessagingRepo) CreateMessage(ctx context.Context, m domain.Message) (do
 		m.ForAgent, m.ForSession, m.ViewingDoc,
 		eventParam, eventData, displayParam, optionsParam, m.Recommended, m.CreatedAt,
 		confidencesParam, stakesParam, m.ProjectFromSession,
+		m.ReplyToFile,
 	).Scan(&id)
 	if err != nil {
 		return domain.Message{}, fmt.Errorf("insert message in thread %d: %w", m.ThreadID, err)

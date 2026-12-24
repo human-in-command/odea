@@ -182,10 +182,10 @@ func (r *UIRepo) ListForYouThreadExcerpts(ctx context.Context, threadIDs []int64
 		       COALESCE(a.user_id, mach.owner_user_id, 0),
 		       s.code, s.role, a.agent_type, `+uiSessionRepoSQLExpr("'aucun'")+`,
 		       COALESCE(NULLIF(m.summary, ''), LEFT(m.content, 160)),
-		       m.created_at, m.id, COALESCE(aa.message_id, 0)
+		       m.created_at, m.id, COALESCE(aa.message_id, 0), COALESCE(m.reply_to, 0)
 		FROM unnest($1::bigint[]) AS t(tid)
 		JOIN LATERAL (
-		    SELECT id, author_agent, author_session, summary, content, created_at
+		    SELECT id, author_agent, author_session, summary, content, created_at, reply_to
 		    FROM messages
 		    WHERE thread_id = t.tid AND kind != 'system' AND deleted_at IS NULL AND archived_at IS NULL
 		    ORDER BY id DESC
@@ -209,11 +209,15 @@ func (r *UIRepo) ListForYouThreadExcerpts(ctx context.Context, threadIDs []int64
 		if rows.Scan(
 			&row.ThreadID, &row.Author, &row.AgentID, &row.AgentName, &row.OwnerUserID,
 			&row.SessionCode, &row.SessionRole, &row.AgentType, &row.Repo, &row.Excerpt, &row.CreatedAt,
-			&row.MessageID, &row.AutoRequestID,
+			&row.MessageID, &row.AutoRequestID, &row.ReplyTo,
 		) != nil {
 			continue
 		}
 		list = append(list, row)
+	}
+	rows.Close()
+	if err := r.setExcerptReplyFiles(ctx, list); err != nil {
+		return nil, err
 	}
 	return list, nil
 }
@@ -262,4 +266,24 @@ func (r *UIRepo) ListForYouOpenThreads(ctx context.Context, userID int64) ([]uip
 		}
 	}
 	return list, nil
+}
+
+// setExcerptReplyFiles sets the file each excerpted reply answers.
+func (r *UIRepo) setExcerptReplyFiles(ctx context.Context, list []uiports.UIForYouExcerptRow) error {
+	var ids []int64
+	for _, row := range list {
+		if row.ReplyTo > 0 {
+			ids = append(ids, row.MessageID)
+		}
+	}
+	files, err := NewMessagingRepo(r.pool).ListSeenReplyFiles(ctx, ids, 0, 0)
+	if err != nil {
+		return err
+	}
+	for i := range list {
+		if f, ok := files[list[i].MessageID]; ok {
+			list[i].ReplyFile = &f
+		}
+	}
+	return nil
 }
