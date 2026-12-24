@@ -23,6 +23,37 @@ export function pendingRemarkCount(doc) {
 }
 
 /**
+ * @param {number | null | undefined} before
+ * @param {number | null | undefined} after
+ * @returns {boolean}
+ */
+export function roundChanged(before, after) {
+  return before !== null && before !== undefined && after !== null && after !== undefined && before !== after;
+}
+
+/**
+ * @param {boolean} parkedAgain
+ * @param {number | null | undefined} seen
+ * @param {number | null | undefined} now
+ * @param {boolean} ok
+ * @returns {'hold' | 'remount' | 'reveal'}
+ */
+export function returnAfterRead(parkedAgain, seen, now, ok) {
+  if (parkedAgain) return 'hold';
+  if (!ok) return 'remount';
+  return roundChanged(seen, now) ? 'remount' : 'reveal';
+}
+
+/**
+ * @param {boolean | undefined} parked
+ * @param {boolean | undefined} revealing
+ * @returns {boolean}
+ */
+export function layerKeysLive(parked, revealing) {
+  return !parked && !revealing;
+}
+
+/**
  * The deck once the server has accepted a remark: the remark is the newest one, so it is in
  * the round. A remark already listed is not counted twice.
  * @template {RoundDoc} T

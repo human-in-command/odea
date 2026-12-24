@@ -245,7 +245,7 @@ export function bindSelectionBar(dom, state, actions) {
  * What the session starts, listens to and tears down.
  * @typedef {{
  *   setMode: (mode: DeckState['mode']) => void, placeTray: () => void, resize: () => void,
- *   updateHelp: () => void, setBanner: () => void, read: () => Promise<void>,
+ *   updateHelp: () => void, setBanner: () => void, read: () => Promise<boolean>,
  *   announceVisit: () => Promise<void>, updateNext: () => Promise<void>,
  *   takeKey: (ev: KeyboardEvent) => boolean, onBackGesture: (ev: PopStateEvent) => void,
  *   stopUpload: () => void, destroyTop: () => void,

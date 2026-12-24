@@ -225,9 +225,10 @@ export function mountWork(/** @type {HTMLElement} */ hostName, /** @type {MountO
     state, visible, openBlockModal, draw, hostName, drawMenu, openSheet, canEscapeUpload, closeRepo, quit, choose, block, isNatureReading, decide, doLater, go, commentCurrentCardSelection, canWrite, drawRemarks, focusInput, openInlineField, bar, placeTray, showBar, tid, docId, signalDoc, drawActions, visitLine: dom.visitLine,
   });
 
-  return startWorkSession(hostName, state, bar, {
+  const session = startWorkSession(hostName, state, bar, {
     setMode, placeTray, resize, updateHelp, setBanner, read, announceVisit, updateNext, takeKey,
     onBackGesture, stopUpload, destroyTop, destroySheet,
     closeWindow, closeBlockModal, closeLeave, stopCardPassages,
   });
+  return { ...session, refresh: () => read(), round: () => (state.doc ? state.doc.round : null) };
 }

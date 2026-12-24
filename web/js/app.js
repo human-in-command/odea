@@ -40,7 +40,7 @@ import { initAuth } from './shell/app-auth.js';
 import { initChrome } from './shell/app-chrome.js';
 import { routeOfScreen, viewForPathHead } from './shell/screens-pure.js';
 import { followNetworkActivity, hasNetworkGraph, loadScreen, refreshBadgeDocuments,
-  setProjectsTarget, syncAdminRole, syncNetworkScene, syncThreadsDocsLayer } from './shell/screens.js';
+  setProjectsTarget, syncAdminRole, syncNetworkScene, syncThreadsDocsLayer, parkThreadsDocsLayer } from './shell/screens.js';
 import './composer/composer.js';
 import './participants/participants.js';
 import './messages/messages.js';
@@ -147,6 +147,7 @@ function route(ready) {
   const layerRef = view === 'threads' && openId !== null ? refFromPath(shares) : null;
   setDocRef(layerRef && /^d\d+$/.test(layerRef) ? { fil: openId, doc: Number(layerRef.slice(1)) } : null);
   if (view === 'threads') syncThreadsDocsLayer(openId !== null ? { tid: openId, ref: layerRef } : null);
+  else parkThreadsDocsLayer();
   syncNetworkScene(view);
   if (view === 'threads' && wasThreads) return openThread(true);
   loadScreen(view, true, undefined, ready);

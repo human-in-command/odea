@@ -46,7 +46,7 @@ import { screenBlock } from './decks-screen-work.js';
  *   state: DeckState, tid: number, docId: number, win: HTMLElement, canWrite: () => boolean,
  *   canFile: () => boolean, canCorrect: (block: ScreenBlock) => boolean,
  *   block: (id: number) => ScreenBlock | null, words: () => DeckWords,
- *   draw: (force?: boolean) => void, read: () => Promise<void>, showBlock: (id: number) => void,
+ *   draw: (force?: boolean) => void, read: () => Promise<boolean>, showBlock: (id: number) => void,
  *   doSignal: (message: string, tone?: string) => void,
  * }} DialogsContext
  */

@@ -63,7 +63,7 @@ const roundDoc = (d) => /** @type {import('./decks-round-pure.js').RoundDoc | nu
 
 /**
  * @typedef {{
- *   tid: number, docId: number, state: DeckState, back: () => void, read: () => Promise<void>,
+ *   tid: number, docId: number, state: DeckState, back: () => void, read: () => Promise<boolean>,
  *   words: () => DeckWords, lineState: HTMLElement, setBanner: () => void, signalDoc: () => void,
  *   draw: (force?: boolean) => void, drawMenu: () => void, local: DeckLocal, brs: DeckDrafts,
  *   sendRemark: (block: number | null, anchor: null, body: string) => Promise<unknown>,
@@ -186,24 +186,25 @@ function createListActions({
   /**
    * An action on the human's list, for this document alone (POST /api/v3/ui/documents/…):
    * `file` (the author will learn "read": the page is open), `unfile` (Put back in my
-   * list), `new`.
+   * list), `new`. Resolves to whether the server confirmed the change.
    */
   async function listAction(/** @type {'file' | 'unfile' | 'new'} */ action) {
-    if (state.busy) return;
+    if (state.busy) return false;
     state.busy = true;
     try {
       await api('POST', listPath(action), { ids: [docId] });
     } catch (e) {
       state.busy = false;
       if (!state.unmounted) actionError(/** @type {Failure} */ (e));
-      return;
+      return false;
     }
     state.busy = false;
-    if (state.unmounted) return;
+    if (state.unmounted) return false;
     state.menu = false;
     drawMenu();
     setHuman(action === 'file' ? { state: 'filed', comment: 'read' } : { state: action === 'new' ? 'new' : 'open' });
     if (action === 'file') updateNext();
+    return true;
   }
 
   /**
@@ -273,11 +274,11 @@ function createListActions({
  * Answering the document: one "Send".
  * @param {LinkedContext & { setHuman: (change: HumanLine) => void }} ctx
  */
-function createExitActions({ tid, docId, state, draw, signalDoc, brs, sendRemark, actionError, setHuman }) {
+function createExitActions({ tid, docId, state, back, signalDoc, brs, sendRemark, actionError, setHuman }) {
   /**
    * Sends the general remark (if any), then the feedback. `answerAction` picks which:
    * `send` wakes the agent, the deck not filed (its next round shows in it); `validate`
-   * settles and files it (#123). Either way the screen stays and says the answer left.
+   * settles and files it (#123), then the deck closes.
    */
   async function exitPast() {
     if (state.busy || state.sending.size) return;
@@ -309,7 +310,7 @@ function createExitActions({ tid, docId, state, draw, signalDoc, brs, sendRemark
     state.silentChoices = 0;
     state.feedbackSent = true;
     if (sent.action === 'validate') setHuman({ state: 'filed', comment: sent.comment });
-    draw(true);
+    back();
   }
 
   return exitPast;
@@ -391,8 +392,8 @@ export function createDeckActions({
   const { setHuman, listAction, reclassify, updateNext, goNext, confirmArchiver } = createListActions({ ...ctx, drawActions, actionError, archiveAction });
   const exitPast = createExitActions({ ...ctx, drawActions, actionError, setHuman });
   /** Filing without answering: never loses nor sends an answer by surprise. */
-  function fileUnanswered(/** @type {boolean} */ unsent) {
-    if (!unsent) { listAction('file'); return; }
+  async function fileUnanswered(/** @type {boolean} */ unsent) {
+    if (!unsent) { if (await listAction('file')) back(); return; }
     showConfirmDialog(box, tp('te.file_unsent_q'), tp('te.file_unsent_d'),
       /** @type {HTMLButtonElement} */ (h('button', { class: 'btn primary sends-agent', type: 'button', text: tp('te.answer_mine') })),
       () => { exitPast(); });
