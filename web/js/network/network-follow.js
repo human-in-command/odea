@@ -2,7 +2,7 @@
  * Odea v2 — the user's interface, network-follow.js:
  * what the islands of the Network islands layout do at each frame: the foot of the ruler for
  * this camera, each plate on the edge of its island facing the camera, titles and names laid
- * without overlap. Stateless: reads `graph`.
+ * without overlap. Owner of where the name of each team stood last; else reads `graph`.
  *
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
@@ -12,7 +12,8 @@ import { PLATE_MIN_PX } from './network-g5-facts.js';
 import { currentZone } from './network-zone.js';
 import { sceneGraph } from './network-facts.js';
 import { rendered } from './network-renders.js';
-import { platesLift, shiftInside } from './network-labels-pure.js';
+import { TEAM_SPOTS, boxesMeet, citySlot, platesLift, shiftInside } from './network-labels-pure.js';
+import { towerBoxes } from './network-city-pick.js';
 
 /** A screen rectangle: left `g`, right `d`, top `h2`, bottom `b`. @typedef {{ g: number, d: number, h2: number, b: number }} Rect */
 /** An island's ellipse on screen, for the labels. @typedef {{ repo: string, cx: number, cy: number, rx: number, ry: number }} Ellipse */
@@ -47,6 +48,52 @@ export function ruleFooter(cam) {
     for (const n of sceneGraph().nodes.values()) if (n.invite && n.__g5) m = Math.max(m, 70 - (n.__g5.x * right.x + n.__g5.z * right.z));
   }
   return { x: -right.x * (m + 14), z: -right.z * (m + 14), dx: right.x, dz: right.z };
+}
+
+/** Where each team's name stood at the last image, by quarter: it stays there while it can. @type {Map<unknown, number>} */
+const teamSpots = new Map();
+
+/**
+ * The names of the teams, readable from afar, each along the outer arc of its quarter. They follow
+ * the rule of the other names: on a free place, off the towers and the plates, or not at all.
+ * @param {{ obstacles: Rect[] }} out what is taken; the names placed are added
+ * @param {(v: any) => { x: number, y: number, z: number }} screen projects a point, in place
+ * @param {any} screenTop the top of the screen, in the scene
+ * @param {number} rightEdge where the panel on the right starts, in px
+ * @param {{ haut: number, bas: number }} zone what the bars take
+ * @param {number} hPx half the height of the view
+ * @param {Rect[]} towers
+ */
+function placeTeams(out, screen, screenTop, rightEdge, zone, hPx, towers) {
+  const V = sceneGraph().V, p = new V.THREE.Vector3();
+  for (const b of sceneGraph().b2Badges || []) {
+    if (!b.sprite.visible) continue;
+    const q = b.sprite.userData.quarter, far = q.rOut + 14;
+    const spots = TEAM_SPOTS.map((share) => {
+      const a = q.aStart + (q.aEnd - q.aStart) * share, x = Math.cos(a) * far, z = Math.sin(a) * far;
+      const at = screen(p.set(x, 2, z)), top = screen(p.set(x, 2, z).addScaledVector(screenTop, b.h));
+      const h0 = Math.abs(at.y - top.y), k = h0 > 0 && h0 < PLATE_MIN_PX ? PLATE_MIN_PX / h0 : 1;
+      const hp = h0 * k, wp = hp * b.w / b.h, side = 0.5 - 0.5 * Math.cos(a);
+      // a name that leaves the frame a little is pushed back inside, whole
+      const { dx } = shiftInside({ g: at.x - wp * side, d: at.x + wp * (1 - side), h2: 0, b: 0 }, 4, rightEdge - 4, 0, 0);
+      const center = side - dx / wp;
+      return { x, z, k, center, ahead: at.z <= 1 && Math.abs(dx) < wp,
+        rect: { g: at.x - wp * center, d: at.x + wp * (1 - center), h2: at.y - hp / 2, b: at.y + hp / 2 } };
+    });
+    const i = citySlot(spots.length, teamSpots.get(q.id), [(/** @type {number} */ n) => {
+      const { ahead, rect } = spots[n];
+      return ahead && rect.h2 >= zone.haut + 4 && rect.b <= hPx * 2 - zone.bas - 4
+        && !out.obstacles.some((o) => boxesMeet(rect, o)) && !towers.some((o) => boxesMeet(rect, o));
+    }]);
+    teamSpots.set(q.id, i);
+    b.sprite.material.visible = i >= 0;
+    if (i < 0) continue;
+    const { x, z, k, center, rect } = spots[i];
+    b.sprite.position.set(x, 2, z);
+    b.sprite.scale.set(b.w * k, b.h * k, 1);
+    b.sprite.center.x = center;
+    out.obstacles.push(rect);
+  }
 }
 
 /**
@@ -112,22 +159,7 @@ export function followIslands(cam, hPx, wL) {
       rightEdge = r.left - frame.left;
     }
   }
-  // Scale B2 team quarter badges so they stay readable from afar.
-  for (const b of sceneGraph().b2Badges || []) {
-    if (!b.sprite.visible) continue;
-    const pb = screen(p.copy(b.sprite.position));
-    const ph = screen(q.copy(b.sprite.position).addScaledVector(screenTop, b.h));
-    const h0 = Math.abs(pb.y - ph.y), k = h0 > 0 && h0 < PLATE_MIN_PX ? PLATE_MIN_PX / h0 : 1;
-    b.sprite.scale.set(b.w * k, b.h * k, 1);
-    if (pb.z <= 1) {
-      const hp = h0 * k, wp = hp * b.w / b.h;
-      // a team name keeps whole: pushed back inside the frame when it would leave it
-      const a = b.sprite.userData.quarter.aMid;
-      const { dx } = shiftInside({ g: pb.x - wp * (0.5 - 0.5 * Math.cos(a)), d: pb.x + wp * (0.5 + 0.5 * Math.cos(a)), h2: 0, b: 0 }, 4, rightEdge - 4, 0, 0);
-      b.sprite.center.x = 0.5 - 0.5 * Math.cos(a) - dx / wp;
-      out.obstacles.push({ g: pb.x - wp * b.sprite.center.x, d: pb.x + wp * (1 - b.sprite.center.x), h2: pb.y - hp / 2, b: pb.y + hp / 2 });
-    }
-  }
+  placeTeams(out, screen, screenTop, rightEdge, currentZone(wL, hPx * 2), hPx, rendered().forest ? [] : towerBoxes(wL, hPx * 2));
   // Position B2 organization title at the back/top of the outer org dotted ring.
   const b2 = sceneGraph().g5 && sceneGraph().g5.b2;
   const orgEl = sceneGraph().b2OrgEl;

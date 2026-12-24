@@ -86,19 +86,19 @@ export function cityNamed({ picked = false, thread = false, working = false, lea
 }
 
 /**
- * How far up each plate goes so that none lies on another: the lowest on screen, nearest the
- * viewer, keeps its place.
+ * How far up each plate goes so that none lies on another or right against it: the lowest on
+ * screen, nearest the viewer, keeps its place.
  *
  * @param {{g: number, d: number, h2: number, b: number}[]} plates screen rectangles
  * @returns {number[]} px, in the order given
  */
-export function platesLift(plates, gap = 2) {
+export function platesLift(plates, gap = 8) {
   const lifts = plates.map(() => 0);
   /** @type {{g: number, d: number, h2: number, b: number}[]} */ const placed = [];
   for (const i of plates.map((_, k) => k).sort((a, b) => plates[b].b - plates[a].b)) {
     const r = plates[i];
     let lift = 0, over;
-    while ((over = placed.find((o) => !(r.d <= o.g || r.g >= o.d || r.b - lift <= o.h2 || r.h2 - lift >= o.b)))) {
+    while ((over = placed.find((o) => !(r.d <= o.g || r.g >= o.d || r.b - lift <= o.h2 - gap + 0.01 || r.h2 - lift >= o.b + gap - 0.01)))) {
       lift = r.b - over.h2 + gap;
     }
     lifts[i] = lift;
@@ -106,6 +106,12 @@ export function platesLift(plates, gap = 2) {
   }
   return lifts;
 }
+
+/**
+ * Where the name of a team may stand along the outer arc of its quarter, as shares of it: the
+ * middle first, then further and further on both sides.
+ */
+export const TEAM_SPOTS = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.1, 0.9];
 
 /** The stem that ties a name to its column, in px: the gap a session name keeps from its head. */
 export const TIE_PX = 12;

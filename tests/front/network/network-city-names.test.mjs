@@ -2,7 +2,7 @@
 // close every session and the active threads, and always what the pointer picks.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CITY_CLOSE_PX, HEAD_PX, NAME_AIR, airOf, boxesMeet, stemBox, towerBox, cityNamed, citySlot, headLevel, headNear, headScale, zoomedIn, TIE_PX, shiftInside, stepAside, tieOf, labelRankG5, platesLift } from '../../../web/js/network/network-labels-pure.js';
+import { TEAM_SPOTS, CITY_CLOSE_PX, HEAD_PX, NAME_AIR, airOf, boxesMeet, stemBox, towerBox, cityNamed, citySlot, headLevel, headNear, headScale, zoomedIn, TIE_PX, shiftInside, stepAside, tieOf, labelRankG5, platesLift } from '../../../web/js/network/network-labels-pure.js';
 
 const far = CITY_CLOSE_PX - 1;
 
@@ -44,6 +44,15 @@ test('a plate goes up over the one it would lie on, and the nearest keeps its pl
   assert.equal(lifts[1], 0);
   const rects = plates.map((r, i) => ({ h2: r.h2 - lifts[i], b: r.b - lifts[i] })).sort((a, b) => a.b - b.b);
   for (let i = 1; i < rects.length; i++) assert.ok(rects[i - 1].b <= rects[i].h2);
+  // two plates one over the other keep some air, and it is not taken twice
+  const [up, down] = platesLift([at(20, 79), at(0, 100)]);
+  assert.deepEqual([Math.round(up), down], [7, 0]);
+  assert.deepEqual(platesLift([at(20, 72), at(0, 100)]), [0, 0]);
+});
+
+test('the name of a team tries the middle of its arc, then both sides, and never the very ends', () => {
+  assert.equal(TEAM_SPOTS[0], 0.5);
+  assert.ok(TEAM_SPOTS.every((share, i) => share > 0 && share < 1 && (!i || Math.abs(share - 0.5) >= Math.abs(TEAM_SPOTS[i - 1] - 0.5) - 1e-9)));
 });
 
 test('the ornaments of a head come from close, leave a little further, and fade', () => {
