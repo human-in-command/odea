@@ -1,12 +1,27 @@
-# Issues: What Becomes One, Level, Splitting and Assignment
+# Issues: Writing and Taking
 
-How work is written down on GitHub. An issue is public: the [publication gate](development-workflow.md#publication-gate) applies to its text.
+How work is written down and taken on GitHub. An issue is public: the [publication gate](development-workflow.md#publication-gate) applies to its text.
+
+## Writing an issue
 
 - **What becomes an issue**: a confirmed bug, or an enhancement, initiative or study the maintainer has approved. Ideas are not issues: outside ideas go to GitHub Discussions (Ideas); ideas from agents or watchers go to the product owner, who puts each one to the maintainer before anything is published. A study carries the `study` label and opens no branch or pull request until it is decided.
+- `Who raised this?`: who noticed it first, a person or an agent, never a name. In doubt, `An agent`.
+- Separate what was asked from your own idea, and what you reproduced from what you suppose.
+- If the change alters the product's logic, say so in one line, and whether the maintainer accepted it.
 - **Every issue carries its level**, set by the PO when it is created: `level:basic` (one precise place, little context), `level:standard` (well-defined work that follows an existing example), `level:advanced` (design choices, or access, data and the connector), `level:expert` (architecture, or a design not settled yet). The session that takes it is launched at that level.
 - **Split for parallel work**: one issue, one developer, files that no other open issue touches. When several issues share a file or a function, a small issue handles the shared part first and frees the others. Write what remains as "Blocked by #N" in the issue.
 - **Issues follow the organization's forms**: a new issue reproduces the `###` headings of one of the org forms (`human-in-command/.github`: Bug report, Feature or task, Epic). The `issue-template` workflow enforces it on opened and edited issues: a non-conforming issue gets the `needs-template` label and one comment listing its missing sections; bots and epics are exempt, `Task`-typed and `study`-labeled issues follow the Feature form.
 - **Odea stays generic**: no feature specific to code hosting (branches, pull requests, checks, per-project owner roles). Such workflows are built by users with threads, wake-ups and agents.
-- **Assigning issues**: before starting an issue, check that nobody is assigned to it and that no pull request already handles it, then assign it to the project account (agents share it, so the PO keeps track of which agent is on which issue). Release it if the work stops. An issue assigned to someone outside the team is never touched. An outside request to take a free issue is answered by assigning it right away, for 14 days; taking an issue back from someone after that needs the maintainer's agreement.
-- **Simple issues left aside are offered to contributors**: an issue that is not handled right away gets a label when it is created, by level. Basic (one precise place, little context): `good first issue`. Standard (doable from outside with some context): `help wanted`. Above that, urgent, or touching security, access or data: no label, the team keeps it. Never create an issue only to have a beginner task; what can be done now is done now. A labeled issue stands on its own: the problem, the files to look at, the expected result and how to check it. Before the team takes a labeled issue itself, check that nobody outside has opened a pull request or said they are on it, then remove the label; if someone is on it, leave it to them.
+- **Labels for simple issues left aside**: an issue that is not handled right away gets a label when it is created, by level. Basic (one precise place, little context): `good first issue`. Standard (doable from outside with some context): `help wanted`. Above that, urgent, or touching security, access or data: no label, the team keeps it. Never create an issue only to have a beginner task; what can be done now is done now. A labeled issue stands on its own: the problem, the files to look at, the expected result and how to check it.
 - An issue that enters the product board is added explicitly: `gh issue create … --project Odea`. Nothing joins it automatically.
+
+## Taking an issue
+
+- **Assigning issues**: before starting an issue, check that nobody is assigned to it and that no pull request already handles it, then assign it to the project account (agents share it, so the PO keeps track of which agent is on which issue). Release it if the work stops. An issue assigned to someone outside the team is never touched. An outside request to take a free issue is answered by assigning it right away, for 14 days; taking an issue back from someone after that needs the maintainer's agreement.
+- Never close, delay or trust an issue because of its origin alone.
+- First confirm that the problem or the need still exists in the current code. If it does not, say so in the issue, with what you saw.
+- Raised by an agent: the finding may be right, but nobody may have confirmed that the need is real.
+- Raised by a person: the need is real, but the cause and the solution written around it may be the author's guess.
+- A small fix that restores the documented behavior needs no question.
+- If the change alters the product's logic or what users see, and nothing says the maintainer accepted it, ask whoever gave you the task, or in the issue: what changes, and what you recommend. Until you have an answer, leave that part out and say so in the pull request.
+- **Labeled issues**: before the team takes a labeled issue itself, check that nobody outside has opened a pull request or said they are on it, then remove the label; if someone is on it, leave it to them.

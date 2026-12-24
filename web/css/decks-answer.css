@@ -19,6 +19,8 @@
 .trv-ans-line:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .trv-ans-name { min-width: 0; overflow-wrap: anywhere; }
 .trv-ans-value { flex: none; max-width: 45%; text-align: right; font-weight: 650; overflow-wrap: anywhere; }
+.trv-ans-label { min-width: 0; overflow-wrap: anywhere; }
+.trv-ans-note { flex: none; white-space: nowrap; }
 .trv-ans-line.is-empty .trv-ans-value { font-weight: 400; font-style: italic; color: var(--muted); }
 .trv-ans-file { border: 0; background: none; padding: 4px 0; min-height: 32px; color: var(--text); font: inherit;
   font-size: 13px; text-decoration: underline; cursor: pointer; }
@@ -46,7 +48,9 @@
 
 /* the recommendation only points: written beside the choice, never the look of a choice made */
 .trv-advice { font-family: var(--serif); font-style: italic; font-weight: 600; font-size: 12.5px; color: var(--accent); white-space: nowrap; }
-.trv-choice-b .trv-advice { flex: 0 0 100%; }
+.trv-choice-b .trv-advice { flex: 0 0 100%; order: 1; }
+.trv-choice-b.reco { flex-wrap: wrap; }
+.trv-choice-b.reco > span:not(.trv-advice) { flex: 1 1 0; }
 
 @media (min-width: 1200px) {
   .trv-main { flex-direction: row; }

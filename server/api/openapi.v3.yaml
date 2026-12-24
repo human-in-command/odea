@@ -10921,6 +10921,13 @@ paths:
             type: boolean
             default: false
             title: With Context
+        - name: with_lives
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: false
+            title: With Lives
       responses:
         '200':
           description: Successful response
@@ -45403,6 +45410,8 @@ components:
             - spending
         summary:
           type: string
+        thread_closed_at:
+          type: string
         thread_id:
           type: integer
         thread_subject:
@@ -45412,6 +45421,11 @@ components:
           type: boolean
         withdrawn_at:
           type: string
+        withdrawn_by:
+          type: string
+          enum:
+            - author
+            - reader
     UiForYouHistoryPayloadJSON:
       description: ForYouHistoryPayloadJSON is the response of GET /api/v3/ui/for-you/history. Items are newest first. next_cursor is the after of the older page and previous_cursor the before of the newer one, each null only when nothing is left on that side; a page may hold fewer items than asked, even none, and still carry a cursor.
       type: object
@@ -46134,6 +46148,73 @@ components:
           type: string
         step_s:
           type: integer
+    UiHistoryEffort:
+      type: object
+      required:
+        - at
+        - effort
+      properties:
+        at:
+          type: string
+        effort:
+          type: string
+    UiHistoryLife:
+      type: object
+      required:
+        - efforts
+        - ended_at
+        - hibernated_at
+        - session_code
+        - started_at
+        - succession
+        - successor_code
+        - woken_at
+      properties:
+        efforts:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/UiHistoryEffort'
+        ended_at:
+          type:
+            - string
+            - 'null'
+        hibernated_at:
+          type:
+            - string
+            - 'null'
+        session_code:
+          type: string
+        started_at:
+          type: string
+        succession:
+          type:
+            - string
+            - 'null'
+          enum:
+            - handoff
+            - hibernation
+            - null
+        successor_code:
+          type:
+            - string
+            - 'null'
+        woken_at:
+          type:
+            - string
+            - 'null'
+    UiHistoryLives:
+      type: object
+      required:
+        - sessions
+      properties:
+        sessions:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/UiHistoryLife'
     UiHistoryMessage:
       type: object
       required:
@@ -46980,10 +47061,11 @@ components:
             - active
             - suspended
     UiMessageHistoryResponse:
-      description: 'MessageHistoryResponse is the payload of GET /api/v3/ui/message-history, messages oldest first. Truncated says older messages or less recently active threads of the period were left out. NextUntil is set when older messages were: they are read with until set to it, even when the context filter left this answer empty. Context is null unless asked for.'
+      description: 'MessageHistoryResponse is the payload of GET /api/v3/ui/message-history, messages oldest first. Truncated says older messages or less recently active threads of the period were left out. NextUntil is set when older messages were: they are read with until set to it, even when the context filter left this answer empty. Context and Lives are null unless asked for.'
       type: object
       required:
         - context
+        - lives
         - messages
         - next_until
         - since
@@ -46994,6 +47076,10 @@ components:
         context:
           anyOf:
             - $ref: '#/components/schemas/UiHistoryContext'
+            - type: 'null'
+        lives:
+          anyOf:
+            - $ref: '#/components/schemas/UiHistoryLives'
             - type: 'null'
         messages:
           type:

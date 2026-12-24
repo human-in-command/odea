@@ -11,7 +11,7 @@ import (
 // ListMessageHistory returns the latest limit non-system messages from since to until,
 // until excluded, in the
 // threads userID sees, newest first. It reads no content. A reader is one of userID's own
-// sessions, alive when the message was written, whose thread receipt reaches it: like the
+// sessions, alive when the message was written and not joined later, whose receipt reaches it: like the
 // deliveries of the recent feed, another user's receipts are never read.
 func (r *UIRepo) ListMessageHistory(ctx context.Context, userID int64, since, until time.Time, limit int) ([]uiports.UIHistoryMessageRow, error) {
 	// The receipts are joined once for the whole period: thread_receipts has no index on
@@ -39,6 +39,11 @@ func (r *UIRepo) ListMessageHistory(ctx context.Context, userID int64, since, un
 			  AND rs.started_at <= p.created_at
 			  AND (rs.ended_at IS NULL OR rs.ended_at >= p.created_at)
 			  AND rs.id IS DISTINCT FROM p.author_session
+			  AND NOT EXISTS (
+				SELECT 1 FROM thread_participants tp
+				WHERE tp.thread_id = p.thread_id AND tp.agent_id = rs.agent_id
+				  AND tp.session_id = rs.id AND tp.joined_at > p.created_at
+			  )
 			GROUP BY p.id
 		)
 		SELECT p.id, p.thread_id, p.created_at, COALESCE(s.code, ''),

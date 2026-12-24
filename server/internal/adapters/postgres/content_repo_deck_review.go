@@ -106,18 +106,18 @@ func (r *ContentRepo) ListOperatorHumanAgentIDs(ctx context.Context, userID int6
 	return ids, nil
 }
 
-func (r *ContentRepo) SetDeckStateOnFeedbackSend(ctx context.Context, deckID, threadID int64, state string, now time.Time) error {
+func (r *ContentRepo) SetDeckStateOnFeedbackSend(ctx context.Context, deckID int64, state string, now time.Time) error {
 	q := QuerierFromContext(ctx, r.pool)
 	_, err := q.Exec(ctx, `
-		UPDATE decks SET state = $1, reviewed_at = $2 WHERE id = $3 AND thread_id = $4
-	`, state, now, deckID, threadID)
+		UPDATE decks SET state = $1, reviewed_at = $2 WHERE id = $3
+	`, state, now, deckID)
 	return err
 }
 
-func (r *ContentRepo) SetDeckStateOnReviewExit(ctx context.Context, deckID, threadID int64, state string, now time.Time) error {
+func (r *ContentRepo) SetDeckStateOnReviewExit(ctx context.Context, deckID int64, state string, now time.Time) error {
 	q := QuerierFromContext(ctx, r.pool)
 	_, err := q.Exec(ctx, `
-		UPDATE decks SET state = $1, reviewed_at = $2 WHERE id = $3 AND thread_id = $4
-	`, state, now, deckID, threadID)
+		UPDATE decks SET state = $1, reviewed_at = $2 WHERE id = $3
+	`, state, now, deckID)
 	return err
 }

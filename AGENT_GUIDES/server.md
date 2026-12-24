@@ -1,76 +1,50 @@
 # Server: Layers, HTTP, Errors and Concurrency
 
-Conventions for the Go server (`server/`), applying the [axioms](axioms.md). SQL and migrations are in [database.md](database.md), the response contract in [api-contract.md](api-contract.md), logs and metrics in [observability.md](observability.md), tests in [testing.md](testing.md).
+Conventions for the Go server (`server/`), applying the [axioms](axioms.md). SQL and migrations are in [database.md](database.md), the response contract in [api-contract.md](api-contract.md), logs and metrics in [observability.md](observability.md), tests in [testing.md](testing.md). The layers and their roles are described in [architecture](../docs/reference/architecture.md).
 
 ## Layers: Pragmatic Hexagonal and Lightweight CQRS
 
-The server separates pure business logic from I/O through four layers under `server/internal/`:
-
-```text
-server/
-├── cmd/odea-server/        # Composition root (CLI flags, wiring, graceful shutdown)
-├── api/                     # OpenAPI contract and generated wire DTOs
-├── db/
-│   ├── migrations/          # Numbered PostgreSQL DDL (goose / golang-migrate style)
-├── docs/
-│   └── architecture-ports.md
-└── internal/
-    ├── domain/              # Pure business types, invariants, state machines (zero I/O)
-    ├── ports/               # Go interfaces owned by the application core (+ clock)
-    ├── app/                 # Cohesive structs organized by capability
-    │   └── shared/          # Helpers several capabilities use
-    └── adapters/
-        ├── httpapi/         # net/http handlers, middleware, SSE/WebSocket streaming
-        │   └── httpx/       # Shared HTTP primitives and read models (never imports app/)
-        ├── machinereturn/   # Shared SQL for machine leave/return within caller transactions
-        ├── postgres/        # pgx/v5 repositories, TxManager, Solo LISTEN/NOTIFY & UNLOGGED
-        ├── s3/              # S3-compatible (MinIO / S3) ObjectStore implementation
-        └── valkey/          # Cluster EventBus (Pub/Sub) + EphemeralStore (TTL hashes/locks)
-```
-
 ### Dependency rules
-- **`domain/`**: Standard library only. No `context.Context`, no `pgx`, no `net/http`, no `time.Now()` (receive `time.Time` as an argument). Every state transition and pre-flight guardrail lives here as a pure function.
-- **`ports/`**: Interfaces only plus small value types shared across adapters (`TxManager`, `EventBus`, `PresenceStore`, `RateLimitStore`, `KVStore`, `LockStore`, `ObjectStore`, `Clock`, and aggregate repositories). No implementation imports.
-- **`app/`**: Depends only on `domain/` and `ports/`. Never imports `adapters/*` or `pgx`. Organize cohesive structs by capability and repositories by aggregate. Keep files at or below 600 lines, functions at or below 120 lines, and interfaces at or below 6 methods. New `httpapi/` handlers contain no SQL, and new `app/` code contains no `.(ports.` type assertions. Existing code above those limits is capped and must only go down.
-- **`adapters/`**: Implement `ports/` and translate external protocols (HTTP, SQL, Valkey, S3) into `domain/` types.
-- **`cmd/odea-server/`**: The only place that wires concrete adapters to `app/` services.
+- **`domain/`**: standard library only. No `context.Context`, no `pgx`, no `net/http`, no `time.Now()` (receive `time.Time` as an argument). Every state transition and pre-flight guardrail lives here as a pure function.
+- **`ports/`**: interfaces only, plus small value types shared across adapters. No implementation imports.
+- **`app/`**: depends only on `domain/` and `ports/`. Never imports `adapters/*` or `pgx`. Organize cohesive structs by capability and repositories by aggregate. Keep files at or below 600 lines, functions at or below 120 lines, and interfaces at or below 6 methods. New `httpapi/` handlers contain no SQL, and new `app/` code contains no `.(ports.` type assertion. Existing code above those limits is capped and must only go down.
+- **`adapters/`**: implement `ports/` and translate external protocols (HTTP, SQL, Valkey, S3) into `domain/` types. `httpx/` never imports `app/`.
+- **`cmd/odea-server/`**: the only place that wires concrete adapters to `app/` services.
+
+### Types
+- **No `any` and no `map[string]any`**, except a named and justified exception such as JSON that is free by nature (`json.RawMessage`). A closed list of values is a named type of `domain/`.
 
 ## HTTP Layer (`net/http`, Standard Library)
 
-We use the standard library `net/http` enhanced routing (`METHOD /path/{param}`) with **no web framework** (no Gin, Echo, Fiber, or Chi):
+No web framework (no Gin, Echo, Fiber or Chi). The standard library's enhanced routing (`METHOD /path/{param}`) is used with explicit method and path registration, so that `http.ServeMux` answers 404 and 405 itself.
 
-- **Explicit method & path registration**: `mux.Handle("POST /api/v3/threads/{thread_id}/messages", ...)` — let `http.ServeMux` handle 404 and 405 automatically.
-- **Thin handlers**: A handler parses/validates path params and JSON body, extracts the authenticated principal from `r.Context()`, calls one `app` command or query, and encodes the response. Zero SQL and zero business rules in handlers.
-- **Middleware composition**: Plain `func(http.Handler) http.Handler` chain in a deterministic order: `Recover` -> `RequestID` -> `AccessLog` -> `Metrics` -> `Auth` -> `RateLimit` -> handler.
-- **Strict JSON decoding**: Use `http.MaxBytesReader` on every request body, decode with `json.NewDecoder` (check for trailing tokens), and return structured RFC-style error envelopes matching the OpenAPI contract (including `409 Conflict` pre-flight payloads with `code`, `why`, and `what_to_do`).
-- **Timeouts**: Always set `ReadHeaderTimeout`, `IdleTimeout`, and per-route write deadlines (exempting long-lived SSE / long-poll endpoints via `http.ResponseController`).
+- **Thin handlers**: a handler parses and validates path params and the JSON body, extracts the authenticated principal from `r.Context()`, calls one `app` command or query, and encodes the response. Zero SQL and zero business rules in handlers.
+- **Middleware order is fixed**: `Recover` -> `RequestID` -> `AccessLog` -> `Metrics` -> `Auth` -> `RateLimit` -> handler. Plain `func(http.Handler) http.Handler` only.
+- **Strict JSON decoding**: `http.MaxBytesReader` on every request body, `json.NewDecoder`, and a check for trailing tokens. Errors use the envelope of the OpenAPI contract, including `409 Conflict` pre-flight payloads with `code`, `why` and `what_to_do`.
+- **Timeouts**: always set `ReadHeaderTimeout` and `IdleTimeout`, and a write deadline per route. Long-lived SSE and long-poll endpoints are exempted with `http.ResponseController`.
 
 ## Error Handling: Each Error Is Handled Once
 
-Every error is handled **exactly once**: either logged/recorded at the boundary OR wrapped and returned to the caller — **never both**.
+Every error is handled **exactly once**: either logged or recorded at the boundary, or wrapped and returned to the caller. **Never both.**
 
-1. **Domain sentinel errors**: Define typed or sentinel errors in `internal/domain/errors.go` (`ErrNotFound`, `ErrForbidden`, `ErrConflict`, `ErrPreFlightRequired`, `ErrInvalidInput`, `ErrRateLimited`).
-2. **Wrapping with context**: At intermediate layers (`app/`, `adapters/postgres`), wrap with `fmt.Errorf("create message in thread %d: %w", threadID, err)` so `errors.Is` / `errors.As` work at the boundary. Never `slog.Error` and return the same error.
-3. **Boundary translation**: `adapters/httpapi` maps domain errors to HTTP status codes and logs **once**:
-   - `4xx` client/domain errors: `slog.Info` or `slog.Warn` (never `Error`), no stack trace.
-   - `5xx` unexpected errors: `slog.Error` with request ID, route, actor, and wrapped cause; return a generic message to the client without leaking internals.
-4. **No silent drops**: Ignored errors (`_ = ...`) are forbidden except on best-effort `Close()` of read-only bodies, and must be justified in a short comment.
+1. **Domain sentinel errors** are defined in `domain/errors.go`.
+2. **Wrapping with context**: intermediate layers (`app/`, `adapters/postgres`) wrap with `%w` and a short description of the operation, so that `errors.Is` and `errors.As` work at the boundary. Never `slog.Error` and return the same error.
+3. **Boundary translation**: `adapters/httpapi` maps domain errors to HTTP status codes and logs once. A `4xx` is logged at `Info` or `Warn`, never `Error`, with no stack trace. A `5xx` is logged at `Error` with the request ID, route, actor and wrapped cause, and the client gets a generic message that leaks no internals.
+4. **No silent drops**: `_ = ...` is forbidden, except on a best-effort `Close()` of a read-only body, with a short comment saying why.
 
 ## Context, Concurrency and Zero Orphan Goroutines
 
-- **`context.Context` first**: Every I/O method takes `ctx context.Context` as its first parameter. Never store a `context.Context` in a struct.
-- **Structured concurrency**: Every goroutine must have a clear owner and a bounded lifetime tied to a cancellable `ctx` or `errgroup.Group` / `sync.WaitGroup`. Fire-and-forget `go func()` without a shutdown join path is forbidden.
-- **Graceful shutdown**: `cmd/odea-server` listens for `SIGINT`/`SIGTERM`, cancels the root context, drains HTTP servers with a bounded timeout, stops background workers (wakeup scheduler, ephemeral sweeper, `EventBus` subscribers), and closes pools in reverse dependency order.
-- **Mandatory race & leak gates**:
-  - All unit and integration tests run in CI with `go test -race ./...` (do not run test suites locally; see [development-workflow](development-workflow.md)).
-  - Packages that spawn goroutines include `goleak.VerifyTestMain(m)` (`go.uber.org/goleak`) so any leaked goroutine fails CI immediately.
+- **`context.Context` first**: every I/O method takes `ctx` as its first parameter. Never store a `context.Context` in a struct.
+- **Structured concurrency**: every goroutine has a clear owner and a bounded lifetime, tied to a cancellable `ctx` or to an `errgroup.Group` or `sync.WaitGroup`. A fire-and-forget `go func()` with no shutdown join path is forbidden.
+- **Graceful shutdown**: `cmd/odea-server` listens for `SIGINT` and `SIGTERM`, cancels the root context, drains the HTTP servers with a bounded timeout, stops the background workers and subscribers, and closes the pools in reverse dependency order.
+- **Race and leak gates**: tests run with `go test -race`. A package that spawns goroutines has a `goleak.VerifyTestMain(m)` in its tests, so that a leaked goroutine fails CI.
 
 ## Definition of Done for Any Server Change
 
 Before opening a review or merging a batch:
 1. `go vet ./...` passes with zero warnings.
-2. `go test -race ./...` passes (including `goleak` checks).
+2. `go test -race ./...` passes, goleak checks included.
 3. `golangci-lint` passes on the diff.
-4. The Go architecture gate (`server/internal/architecture_test.go`) passes: `cd server && go test -count=1 ./internal`.
+4. The Go architecture gate passes: `cd server && go test -count=1 ./internal` (`server/internal/architecture_test.go`).
 5. `python3 tools/leak_gate.py check` passes.
-6. Any new HTTP route or payload change is reflected in `server/api/` OpenAPI specs and covered by the conformance harness.
+6. Any new HTTP route or payload change is reflected in `server/api/openapi.v3.yaml` and covered by the conformance harness.

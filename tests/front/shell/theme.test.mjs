@@ -907,8 +907,10 @@ cas('thread-shell.css lifts max-width on wide Markdown blocks while keeping 76ch
   );
   assert.match(
     css,
-    /\.msg:not\(\.mine\):has\(\.mermaid-block,\s*\.table-wrap,\s*\.code-block,\s*pre,\s*\.math-block\)\s*>\s*\.msg-body\s*>\s*:not\(\.mermaid-block,\s*\.table-wrap,\s*\.code-block,\s*pre,\s*\.math-block,\s*\.scroll-frame\)\s*\{[^}]*max-width:\s*76ch\s*;/s,
+    /\.msg:not\(\.mine\):has\(\.mermaid-block,\s*\.table-wrap,\s*\.code-block,\s*pre,\s*\.math-block\)\s*>\s*\.msg-body\s*>\s*:is\(p,\s*ul,\s*ol,\s*blockquote,\s*h1,\s*h2,\s*h3,\s*h4,\s*h5,\s*h6,\s*hr\)\s*\{[^}]*max-width:\s*76ch\s*;/s,
   );
+  assert.doesNotMatch(css, /:has\([^{},]*\)[^{},]*>\s*:not\(/,
+    'a :has() rule ending on any element restyles the whole page at every insertion');
 });
 
 // The contrast table, for the report: node tests/front/shell/theme.test.mjs --rapport

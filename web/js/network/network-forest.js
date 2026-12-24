@@ -8,7 +8,7 @@
  */
 
 import { closeFace, drawFace } from './network-face.js';
-import { bindTime, followBar, historyFailed, contexts, lookedAt, messages, opened, readHistory, scroll } from './network-forest-time.js';
+import { bindTime, followBar, historyFailed, contexts, lookedAt, messages, opened, readHistory } from './network-forest-time.js';
 import { forestEnd, forestSpan } from './network-forest-pure.js';
 import { endOf, forestLots } from './network-forest-lots-pure.js';
 import { shownOf } from './network-sieve.js';
@@ -69,9 +69,7 @@ export function faceFrame(/** @type {any[]} */ columns) {
   const now = Date.now(), cut = replayCut();
   const slice = /** @type {any} */ (cut === null ? null : replaySlice(window_, cut, now));
   const at = lookedAt(now, cut, slice ? slice.finMs : null, sinceWindow(window_, now));
-  const canvas = g.G?.renderer?.().domElement;
-  // bound for good on a canvas the city shares: they act in the forest alone
-  if (canvas) bindTime(canvas, () => !!rendered().forest && faceOn());
+  bindTime(() => !!rendered().forest && faceOn());
   readHistory(at);
   followBar(now, at);
   const tints = new Map();
@@ -80,7 +78,7 @@ export function faceFrame(/** @type {any[]} */ columns) {
   try {
     drawFace({ fail, THREE: g.V.THREE, host: g.host, at, now, sessions: window_.sessions || [], threads: g.sceneThreads || [],
     messages, opened, contexts, tints, human: human?.label || '',
-    stamp: `${window_.sessions?.length}|${tints.size}`, scroll });
+    stamp: `${window_.sessions?.length}|${tints.size}` });
   } catch (error) {
     fail(error);
   }

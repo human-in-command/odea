@@ -1,7 +1,7 @@
 /*
  * Odea v2 — the user's interface, network-face.js:
  * the face view of the forest of time, a trial: one project stands before the viewer, the next
- * ones wait at the sides; its columns go down into the past through a lens the wheel moves.
+ * ones wait at the sides; its columns go down into the past through a lens on the instant the bar sets.
  * Drawn on its own canvas over the scene of the graph. Owner of that canvas and its labels.
  *
  * Native ES module, no build tool; entry point and loading rules: app.js.
@@ -13,7 +13,7 @@ import { lensDepth } from './network-forest-pure.js';
 import { REDUCED, paletteScene } from './network-palette.js';
 import { getSceneCtx } from './network-graph.js';
 import { GROUND, REACH_MS, behindPlaces, byCode, columnsOf, contextAt, facePlaces, gone, inSight, lineageOf, presence, reachOf, radiusOf, shapeOf, shownOfProject, sliceOf, talkOf,
-  veilsOf, withContext, worksAt } from './network-face-pure.js';
+  veilsOf, withContext, worksAt, slid, zoomed } from './network-face-pure.js';
 import { FACE_HEIGHT, addBranch, addCap, addColumn, addLine, addLink, emptyShape, faceMesh, faceUniforms, linkCurve } from './network-face-mesh.js';
 
 /** The inks of the view, the `--face-*` tokens: read when it opens, and again with each theme. */
@@ -34,6 +34,8 @@ const BRANCH = 260;
 /** The foot of the view, left to the playback bar. */
 const FOOT = 72;
 const GLIDE_MS = 700, DROP_MS = 1400, NAMES = 5, SEG_MS = 5 * 60 * 1000;
+const LOOK_Y = FACE_HEIGHT * 0.62, SIDE = STANDS[2].x + GROUND;
+const distanceOf = (/** @type {number} */ aspect) => 5500 * Math.max(1, 1.7 / Math.max(0.5, aspect));
 
 let view = /** @type {any} */ (null);
 
@@ -48,7 +50,7 @@ export function closeFace() {
   closed.root.remove();
 }
 
-function open(/** @type {any} */ THREE, /** @type {any} */ host, /** @type {any} */ scroll, /** @type {any} */ fail) {
+function open(/** @type {any} */ THREE, /** @type {any} */ host, /** @type {any} */ fail) {
   const root = h('div', { class: 'face-view' });
   root.style.cssText = 'position:absolute;inset:0;z-index:5;background:var(--face-ground);overflow:hidden;touch-action:none';
   const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -61,10 +63,10 @@ function open(/** @type {any} */ THREE, /** @type {any} */ host, /** @type {any}
   host.append(root);
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36, 1, 10, 40000);
   const v = { THREE, root, renderer, labels, stage: labels, scene, camera, uniforms: faceUniforms(), projects: new Map(), focus: '',
-    order: [], theme: 0, sheet: '', zoom: 1, hover: '', glided: 0, drawn: '', size: '' };
+    order: [], theme: 0, sheet: '', view: { zoom: 1, x: 0, y: 0 }, hover: '', glided: 0, drawn: '', size: '' };
   // closing the view releases its context too: only the loss of a view still on screen is one
   renderer.domElement.addEventListener('webglcontextlost', () => { if (view === v) fail(new Error('context lost')); });
-  bindGestures(v, scroll);
+  bindGestures(v);
   return v;
 }
 
@@ -80,17 +82,30 @@ const inkOf = (/** @type {any} */ v, /** @type {any} */ css) => new v.THREE.Colo
 /** The same colour, stronger: what is at work stands out without paling. */
 const deep = (/** @type {any} */ color) => color.clone().offsetHSL(0, 0.15, -0.1);
 
-const nearer = (/** @type {any} */ v, /** @type {any} */ factor) => { v.zoom = Math.max(0.3, Math.min(1.4, v.zoom * factor)); };
+const local = (/** @type {any} */ v, /** @type {number} */ x, /** @type {number} */ y) => {
+  const box = v.stage.getBoundingClientRect();
+  return { x: x - box.left, y: y - box.top };
+};
 
-/** The wheel and one finger go through time, Ctrl and two fingers come nearer, a click opens. */
-function bindGestures(/** @type {any} */ v, /** @type {any} */ scroll) {
+const frameOf = (/** @type {any} */ v) => ({ distance: distanceOf(v.camera.aspect), aspect: v.camera.aspect,
+  height: FACE_HEIGHT, halfWidth: SIDE, lookY: LOOK_Y });
+
+function zoomAt(/** @type {any} */ v, /** @type {number} */ factor, /** @type {number} */ x, /** @type {number} */ y) {
+  const at = local(v, x, y), w = v.stage.clientWidth, hi = v.stage.clientHeight;
+  v.view = zoomed(v.view, factor, { x: at.x / w * 2 - 1, y: 1 - at.y / hi * 2 }, frameOf(v));
+}
+
+function slideBy(/** @type {any} */ v, /** @type {number} */ dx, /** @type {number} */ dy) {
+  v.view = slid(v.view, { dx, dy, height: v.stage.clientHeight }, frameOf(v));
+}
+
+function bindGestures(/** @type {any} */ v) {
   const root = v.root, fingers = new Map();
   let moved = false, spread = 0;
   const apart = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
   root.addEventListener('wheel', (/** @type {any} */ ev) => {
     ev.preventDefault(); ev.stopPropagation();
-    if (ev.ctrlKey) nearer(v, Math.exp(ev.deltaY / 600));
-    else scroll(ev.deltaY * 8000);
+    zoomAt(v, Math.exp(ev.deltaY / 600), ev.clientX, ev.clientY);
   }, { passive: false });
   root.addEventListener('pointerdown', (/** @type {any} */ ev) => {
     ev.stopPropagation();
@@ -109,10 +124,10 @@ function bindGestures(/** @type {any} */ v, /** @type {any} */ scroll) {
     moved = true;
     fingers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
     if (fingers.size > 1) {
-      const now = apart();
-      if (now > 0 && spread > 0) nearer(v, spread / now);
+      const now = apart(), [a, b] = [...fingers.values()];
+      if (now > 0 && spread > 0) zoomAt(v, spread / now, (a.x + b.x) / 2, (a.y + b.y) / 2);
       spread = now;
-    } else scroll((last.y - ev.clientY) * 8000);
+    } else slideBy(v, ev.clientX - last.x, ev.clientY - last.y);
   });
   for (const end of ['pointerup', 'pointercancel', 'pointerleave']) {
     root.addEventListener(end, (/** @type {any} */ ev) => { fingers.delete(ev.pointerId); });
@@ -122,8 +137,10 @@ function bindGestures(/** @type {any} */ v, /** @type {any} */ scroll) {
     if (moved) return;
     const id = columnUnder(v, ev), box = root.getBoundingClientRect(), share = (ev.clientX - box.left) / box.width;
     if (id) openSheet(v, id);
-    else if (share < 0.17 && v.order[1]) v.focus = v.order[1];
-    else if (share > 0.83 && v.order[2]) v.focus = v.order[2];
+    else {
+      const next = share < 0.17 ? v.order[1] : share > 0.83 ? v.order[2] : null;
+      if (next) { v.focus = next; v.view = { zoom: 1, x: 0, y: 0 }; }
+    }
   });
 }
 
@@ -401,13 +418,13 @@ function writeDrops(/** @type {any} */ v, /** @type {any} */ data) {
  * @param {{THREE: any, host: HTMLElement, at: number, now: number, sessions: any[], threads: any[],
  *   messages: Map<number, any>, opened: Map<number, any>, contexts: Map<string, Map<number, number>>,
  *   tints: Map<string, string>,
- *   human: string, stamp: string, scroll: (ms: number) => void, fail: (error: unknown) => void}} input
+ *   human: string, stamp: string, fail: (error: unknown) => void}} input
  */
 export function drawFace(input) {
   const theme = paletteScene().version;
   if (view && (view.root.parentNode !== input.host || view.theme !== theme)) closeFace();
   if (!view) readInks();
-  const v = view || (view = open(input.THREE, input.host, input.scroll, input.fail));
+  const v = view || (view = open(input.THREE, input.host, input.fail));
   v.theme = theme;
   const w = input.host.clientWidth, hi = Math.max(1, input.host.clientHeight - FOOT), size = `${w}x${hi}`;
   if (size !== v.size) {
@@ -419,7 +436,7 @@ export function drawFace(input) {
   const base = Math.floor(input.now / 3600000) * 3600000 - REACH_MS, atStep = Math.floor(input.at / 30000);
   // with reduced motion, nothing glides nor flies
   const glide = REDUCED ? 1 : Math.min(1, (performance.now() - v.glided) / GLIDE_MS);
-  const signature = `${size}|${v.zoom}|${v.hover}|${atStep}|${Math.floor(input.now / 30000)}|${input.stamp}|${input.messages.size}|${v.focus}`;
+  const signature = `${size}|${v.view.zoom}|${v.view.x}|${v.view.y}|${v.hover}|${atStep}|${Math.floor(input.now / 30000)}|${input.stamp}|${input.messages.size}|${v.focus}`;
   const moving = glide < 1 || !REDUCED && [...input.messages.values()].some((m) => performance.now() - (m.sentAt ?? -1e9) < DROP_MS + 100);
   if (signature === v.drawn && !moving) return;
   const rebuild = signature !== v.drawn;
@@ -487,12 +504,12 @@ export function drawFace(input) {
     p.group.visible = ease < 1;
   });
   // the view dips at the present, for the slice to open, and straightens going back
-  const dip = Math.max(0.5, 1 - (input.now - input.at) / (6 * 3600000)), far = Math.max(1, 1.7 / Math.max(0.5, v.camera.aspect));
-  // far enough to hold the whole height, as one sees a project from a distance
-  const away = 5500 * far * v.zoom, middle = FACE_HEIGHT * 0.54;
-  v.camera.position.set(0, middle + away * (0.1 + 0.2 * dip), away);
+  const dip = Math.max(0.5, 1 - (input.now - input.at) / (6 * 3600000));
+  // the camera keeps its line of sight as the view zooms and slides: its middle is where the view stands
+  const { x, y, zoom } = v.view, away = distanceOf(v.camera.aspect) * zoom;
+  v.camera.position.set(x, LOOK_Y + y + away * (0.1 + 0.2 * dip) - FACE_HEIGHT * 0.08 * zoom, away);
   // the forest sits low on the screen: the names stand above it
-  v.camera.lookAt(0, middle + FACE_HEIGHT * 0.08, 0);
+  v.camera.lookAt(x, LOOK_Y + y, 0);
   v.camera.updateMatrixWorld();
   v.renderer.render(v.scene, v.camera);
   writeLabels(v, data);

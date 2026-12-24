@@ -4,99 +4,48 @@ How the `web/` interface is built and the checks that keep it lean. Colors and s
 
 ## Zero-Bundler Architecture
 
-- **Native ES modules**: `web/js/**/*.js` served directly; no bundler, no `node_modules`, no build step.
-- **Entry point**: `<script type="module" src="/static/js/app.js">` in `web/index.html`.
-  `web/js/theme-boot.js` is the one classic script: it runs synchronously in `<head>` before
-  first render to set theme attributes, and watches the start (a module not loaded reloads the
-  page once, then shows the failure of `#boot`). It is the only `web/js/**/*.js` loaded by `index.html`
-  besides the module entry point; every other file must be imported by another module.
-- **Service Worker** (`web/pwa/sw.js`): caches the static shell (page, `odea.css`, `css/*.css`,
-  `js/**/*.js`) via a closed `MODULES` array: one relative POSIX path per line under `web/js/`,
-  sorted (guardrail 1 checks the order, so two additions rarely touch the same line).
-  **Parity rule**: `MODULES` === exact set of `web/js/**/*.js` (0 missing, 0 ghost, 0 dups).
-  Adding a module means one line in `sw.js`; the typecheck configurations need no change.
-- **CSS links**: `web/index.html` lists every `<link href="/static/css/...">` after `odea.css`;
-  the set must match `web/css/*.css` exactly (0 orphan sheet, 0 broken link, 0 dups).
-- **Imports**: only relative specifiers (`./`, `../`, `/static/`); no bare npm specifier; every
-  literal specifier must resolve to an existing file. Template-literal dynamic imports are for
-  vendored libraries only (`readers-shared.js` loads the frozen PDF reader) and carry no specifier.
-- **No dead module**: every `web/js/**/*.js` is referenced by `index.html` (entry point,
-  `theme-boot.js`) or imported by another `web/js/**/*.js`.
+- **Native ES modules**: `web/js/**/*.js` is served as it is; no bundler, no `node_modules`, no build step.
+- **One classic script**: `web/js/theme-boot.js` runs synchronously in `<head>` to set the theme before first render. Every other `web/js/**/*.js` file must be imported by another module, besides the entry point `web/js/app.js`.
+- **New module, one line in `sw.js`**: the service worker caches the static shell from a closed `MODULES` array in `web/pwa/sw.js`. Add the module's path there, one path per line, in sorted order. Its set must equal `web/js/**/*.js` exactly: no missing, no ghost, no duplicate.
+- **New style sheet, one `<link>`**: link each `web/css/*.css` from `web/index.html` after `odea.css`; the link order is the cascade order. The set of links must match the sheets exactly.
+- **Imports**: only relative specifiers (`./`, `../`, `/static/`). No bare npm specifier. Every literal specifier resolves to an existing file. Template-literal dynamic imports are for vendored libraries only.
+- **No dead module**: every `web/js/**/*.js` is referenced by `index.html` or imported by another module.
 
-All of the above is guarded by `tests/front/architecture.test.mjs` (zero dependency, `node:test`).
+These rules are guarded by `tests/front/architecture.test.mjs`, which needs no dependency.
 
 ## Pure-Logic vs DOM Boundary (`*-pure.js`)
 
-- **Non-trivial UI calculations** (sorting, filtering, layout, formatting, 3D math, WCAG tokens)
-  go in `web/js/**/*-pure.js` — **zero DOM, zero browser globals**, unit-testable in milliseconds.
-- **DOM modules** (any other `web/js/**/*.js`) only render and wire events; they import their pure
-  counterpart and contain no calculation worth testing.
-- **Guardrail**: after stripping comments (`//`, block comments) and string literals (single,
-  double, backtick including interpolations), **zero access** to browser globals (`document.`,
-  `window.`, `localStorage.`, `sessionStorage.`, `navigator.`, `HTMLElement`,
-  `MutationObserver`, `ResizeObserver`, `IntersectionObserver`) in any `*-pure.js`. A data
-  property spelled alike (e.g. `overview.window.threads`) is not the browser global.
-- **Imports from `*-pure.js`**: only `*-pure.js` modules, plus the frozen allow-list
-  `['core/tools.js', 'plans/plan-metering.js']` — the single source of truth (SSOT)
-  for shared helpers.
+- **Non-trivial UI calculations** (sorting, filtering, layout, formatting, 3D math, WCAG tokens) go in `web/js/**/*-pure.js`, with **zero DOM and zero browser globals**, so they are unit-testable in milliseconds.
+- **DOM modules** (any other `web/js/**/*.js`) only render and wire events. They import their pure counterpart and hold no calculation worth testing.
+- **Guardrail**: after stripping comments and string literals, a `*-pure.js` file has no access to `document.`, `window.`, `localStorage.`, `sessionStorage.`, `navigator.`, `HTMLElement`, `MutationObserver`, `ResizeObserver` or `IntersectionObserver`. A data property spelled alike is not the browser global.
+- **Imports from a `*-pure.js`**: only other `*-pure.js` modules and the frozen allow-list of the architecture test, the single place for shared helpers.
 
 ## JSDoc Typecheck
 
-- `*-pure.js`: `tests/front/tsconfig.check.json` selects them by the pattern `web/js/**/*-pure.js`; ES2022 lib only (no DOM), zero errors, `// @ts-check` on line 1.
-- Display modules (every other `web/js/**/*.js`): `tests/front/tsconfig.screens.json` selects `web/js/**/*.js` minus the pure ones (`exclude`); DOM lib. Errors are being
-  driven to zero: `python3 tools/screens_typecheck.py check` compares each file with its ceiling in
-  its own line 1 (`// typecheck-ceiling: N`, absent = 0). A file over its ceiling fails; a file under it
-  fails too until its ceiling is lowered in the same change. Never raise a ceiling, never use `@ts-nocheck`.
-  Fix with JSDoc annotations or casts only; a real defect goes in a separate PR.
-- Strict check (`noImplicitAny` + `strictNullChecks`): `python3 tools/screens_typecheck.py check` also runs
-  both `tsconfig.check.json` and `tsconfig.screens.json` with `--noImplicitAny --strictNullChecks` against
-  `tests/front/screens-strict-ceilings.json` (absent = 0). Any new `web/js/**/*.js` module must have 0 strict
-  errors, and existing ceilings can only go down (`python3 tools/screens_typecheck.py write-strict` is only
-  for lowering ceilings after fixing errors).
+- `*-pure.js` files: zero errors, `// @ts-check` on line 1, ES2022 library only (no DOM).
+- Display modules: errors are driven to zero by ceilings. `python3 tools/screens_typecheck.py check` compares each file with its `// typecheck-ceiling: N` on line 1 (absent means 0). A file over its ceiling fails, and a file under it fails too until its ceiling is lowered in the same change.
+- Strict check (`noImplicitAny`, `strictNullChecks`): the same command also runs it against `tests/front/screens-strict-ceilings.json`. A new module has zero strict errors. `write-strict` only lowers ceilings after errors are fixed.
+- **Never raise a ceiling, never use `@ts-nocheck`, never use `any`.** Fix with JSDoc annotations or casts. A real defect goes in a separate PR.
 
-## SSOT Shared Helpers
+## Shared Helpers
 
-- `web/js/core/tools.js` (shared utilities), `web/js/plans/plan-metering.js` (plan metering): the only non-`*-pure.js` modules a `*-pure.js` may import.
-- `web/js/plans/account-quota-pure.js`: single source of truth for account/quota rules (see #561).
-- All i18n tokens in `web/js/i18n/i18n-pure.js`; UI/date formatting in `web/js/core/formats-pure.js`.
-  Never copy a helper into a screen module — import the SSOT module.
+- Never copy a helper into a screen module: import the shared module. All i18n tokens are in `web/js/i18n/i18n-pure.js`, UI and date formatting in `web/js/core/formats-pure.js`.
+- The account and quota rules have one source of truth, `web/js/plans/account-quota-pure.js` (see #561): never copy them.
 
-## Refresh Without Losing Focus/Filters + `odea:lang` + Pagination
+## Refresh Without Losing Focus or Filters
 
-- Polling/SSE refresh (`app.js`) reuses DOM nodes: scroll, focus, open menus and active filters
-  survive a refresh. Never rebuild a subtree the user is interacting with.
-- Language changes emit the `odea:lang` event; pure formatters in `formats-pure.js` re-render
-  affected nodes without a full reload.
-- Pagination cursors and screen filters are preserved across refresh (screen-scoped storage keys).
+- Polling and SSE refresh reuse DOM nodes: scroll, focus, open menus and active filters survive a refresh. **Never rebuild a subtree the user is interacting with.**
+- A language change emits `odea:lang`; formatters re-render the affected nodes without a reload.
+- Pagination cursors and screen filters are kept across refresh, under screen-scoped storage keys.
 
-## HTML / XSS Hygiene
+## HTML and XSS Hygiene
 
-- No inline event handlers (`on*=`), no inline `style=` in `index.html`; the CSP allows no inline
-  script either. Wire everything from modules.
-- `.innerHTML` / `.outerHTML` / `.insertAdjacentHTML` may never exceed (after stripping comments
-  and strings) `web/js/messages/messages.js`: 2 — 0 allowed everywhere else.
-  Shrinking passes; prefer `textContent` and explicit DOM nodes.
+- **No inline event handler (`on*=`) and no inline `style=` in `index.html`**. The CSP allows no inline script either: wire everything from modules.
+- `.innerHTML`, `.outerHTML` and `.insertAdjacentHTML` are allowed only in the module and the count the architecture test sets. The count may only go down; prefer `textContent` and explicit DOM nodes.
 
-## Size Ratchet Guardrails (`tests/front/architecture.test.mjs`)
+## Size Caps (`tests/front/architecture.test.mjs`)
 
-- **New JS module** at most **600 lines** (`web/js/i18n/i18n-pure.js`, the bilingual catalogue, is exempt).
-- **New CSS sheet** at most **500 lines**; `web/odea.css` at most 2452 lines (growth-frozen).
-- **Pre-existing over-cap files** may count **at most** their frozen count in the sorted tables
-  (currently 12 JS files > 600 excluding `i18n-pure.js`; 0 CSS sheets > 500).
-  Shrinking below the frozen count passes CI as-is; growing past it fails.
-- Line counts use `split(/\r?\n/)` semantics matching Python `splitlines()` — no off-by-one on
-  the final newline.
-- **Lowering a cap**: refactor the file to at or below the new threshold (extract a
-  `*-pure.js`, split the sheet), then lower its entry in the frozen table in the same PR.
-  Raising a frozen entry is never the fix: split the file instead.
-
-## Checklist Before PR
-
-- [ ] `MODULES` in `sw.js` matches `web/js/**/*.js` exactly, one path per line, sorted; every module referenced
-- [ ] `<link>` list in `index.html` matches `web/css/*.css` exactly
-- [ ] All imports relative and resolvable; no bare specifier; no dead module
-- [ ] `*-pure.js` imports only `*-pure.js` or the 3 allow-listed modules; zero browser globals after strip
-- [ ] No `on*=` or `style=` in `index.html`; innerHTML-family counts unchanged
-- [ ] Every file counts at most its cap (600/500) or its frozen count; shrinking passes, growing fails
-- [ ] `node --check tests/front/architecture.test.mjs` passes
-- [ ] `git diff --check` clean; `python3 tools/leak_gate.py check` passes
+- **New JS module**: at most **600 lines**. The bilingual catalogue `i18n-pure.js` is exempt.
+- **New CSS sheet**: at most **500 lines**. `web/odea.css` is growth-frozen at **2452 lines**: do not append screen rules there.
+- **Pre-existing files over the cap** may count at most their frozen count in the test's tables. Shrinking passes; growing fails. Raising a frozen entry is never the fix: split the file instead.
+- **Lowering a cap**: refactor the file below the new threshold (extract a `*-pure.js`, split the sheet), then lower its entry in the same PR.
