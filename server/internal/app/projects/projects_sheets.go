@@ -10,8 +10,6 @@ import (
 	"time"
 )
 
-// -- Sheet pre-flight, write, verify, dispute, versions & restore ------------
-
 // CheckSheet runs the anti-leak pre-flight check without persisting.
 func (s *Service) CheckSheet(ctx context.Context, actor domain.Actor, repoID int64, in SheetWriteInput) ([]domain.PreflightIssue, error) {
 	repo, _, err := s.loadOwnerRepo(ctx, actor, repoID)
@@ -86,7 +84,6 @@ func (s *Service) remoteKeyChange(ctx context.Context, repo domain.Repository, i
 	return normKey, domain.NextDisplayNameCandidatesForRemoteChange(repo.DisplayName, repo.CanonicalKey, normKey), nil
 }
 
-// sheetAuthor derives the author kind and identifiers of a sheet write.
 func sheetAuthor(actor domain.Actor) (kind string, agentID, sessionID *int64) {
 	kind = "agent"
 	if actor.Kind == domain.ActorOperator {
@@ -298,7 +295,6 @@ func (s *Service) WriteSheet(ctx context.Context, actor domain.Actor, repoID int
 	return s.hydrateSingle(ctx, updated, true)
 }
 
-// VerifySheet marks a repository sheet as verified and resolves open drifts.
 func (s *Service) VerifySheet(ctx context.Context, actor domain.Actor, repoID int64) (ProjectView, error) {
 	repo, _, err := s.loadOwnerRepo(ctx, actor, repoID)
 	if err != nil {
@@ -371,7 +367,6 @@ func (s *Service) DisputeSheet(ctx context.Context, actor domain.Actor, repoID i
 	return s.hydrateSingle(ctx, updated, true)
 }
 
-// ListVersions lists all sheet versions of a repository.
 func (s *Service) ListVersions(ctx context.Context, actor domain.Actor, repoID int64) ([]domain.RepositorySheetVersion, error) {
 	repo, _, err := s.loadOwnerRepo(ctx, actor, repoID)
 	if err != nil {
@@ -380,7 +375,6 @@ func (s *Service) ListVersions(ctx context.Context, actor domain.Actor, repoID i
 	return s.stores.Sheets.ListSheetVersions(ctx, repo.ID)
 }
 
-// GetVersion returns one sheet version of a repository.
 func (s *Service) GetVersion(ctx context.Context, actor domain.Actor, repoID int64, version int) (domain.RepositorySheetVersion, error) {
 	repo, _, err := s.loadOwnerRepo(ctx, actor, repoID)
 	if err != nil {

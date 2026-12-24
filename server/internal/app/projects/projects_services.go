@@ -10,8 +10,6 @@ import (
 	"time"
 )
 
-// -- Published services ------------------------------------------------------
-
 // liaisonPublishedServices lists the published services visible to one liaison
 // session through its team and link audiences.
 func (s *Service) liaisonPublishedServices(ctx context.Context, sessionID int64, now time.Time) ([]domain.PublishedService, error) {
@@ -30,7 +28,6 @@ func (s *Service) liaisonPublishedServices(ctx context.Context, sessionID int64,
 	return out, nil
 }
 
-// teamAudienceTargets lists the id and name audience targets of the owner's teams.
 func (s *Service) teamAudienceTargets(ctx context.Context, ownerUserID int64) ([]string, error) {
 	teams, err := s.stores.ServiceAudiences.ListUserTeams(ctx, ownerUserID)
 	if err != nil {
@@ -46,7 +43,6 @@ func (s *Service) teamAudienceTargets(ctx context.Context, ownerUserID int64) ([
 	return targets, nil
 }
 
-// ListServices lists the owner's services (draft, published, withdrawn).
 func (s *Service) ListServices(ctx context.Context, actor domain.Actor, repoID *int64, state string) ([]domain.PublishedService, error) {
 	state = strings.ToLower(strings.TrimSpace(state))
 	if state != "" && !domain.ValidServiceStates[state] {
@@ -95,7 +91,6 @@ func (s *Service) ListServices(ctx context.Context, actor domain.Actor, repoID *
 	return out, nil
 }
 
-// CreateServiceDraft creates a new service in draft state.
 func (s *Service) CreateServiceDraft(ctx context.Context, actor domain.Actor, in CreateServiceInput) (domain.PublishedService, error) {
 	repo, _, err := s.loadOwnerRepo(ctx, actor, in.RepositoryID)
 	if err != nil {
@@ -148,7 +143,6 @@ func (s *Service) WithdrawService(ctx context.Context, actor domain.Actor, servi
 	return s.stores.Services.UpdatePublishedServiceState(ctx, svc)
 }
 
-// ListPublishedServicesForCollector returns published services for the machine exposure collector.
 func (s *Service) ListPublishedServicesForCollector(ctx context.Context, actor domain.Actor) ([]domain.PublishedService, error) {
 	if ref := domain.CheckCollectorOnly(actor); ref != nil {
 		return nil, ref
@@ -159,7 +153,6 @@ func (s *Service) ListPublishedServicesForCollector(ctx context.Context, actor d
 	return s.stores.Services.ListPublishedServices(ctx, actor.UserID, nil, "published")
 }
 
-// WriteServiceExposure records collector-measured exposure and updates the exposure audit.
 func (s *Service) WriteServiceExposure(ctx context.Context, actor domain.Actor, serviceID int64, in ServiceExposureInput) (domain.PublishedService, error) {
 	if ref := domain.CheckCollectorOnly(actor); ref != nil {
 		return domain.PublishedService{}, ref

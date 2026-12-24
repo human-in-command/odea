@@ -225,9 +225,6 @@ func (s *Service) ResolveAlert(ctx context.Context, actor domain.Actor, alertID 
 	return resolved, err
 }
 
-// -- Reversible merges -------------------------------------------------------
-
-// DeclareSame merges two duplicate repositories in the owner's universe reversibly.
 func (s *Service) DeclareSame(ctx context.Context, actor domain.Actor, firstID, secondID int64) (MergeResult, error) {
 	if firstID == secondID {
 		return MergeResult{}, domain.InvalidInput(apiv3.CodeInvalidField, "Cannot merge a repository with itself.", "Provide two distinct repository IDs.")
@@ -292,7 +289,6 @@ func (s *Service) DeclareSame(ctx context.Context, actor domain.Actor, firstID, 
 	return MergeResult{Merge: merge, Target: tView, Source: sView}, nil
 }
 
-// UnmergeProject reverses the latest merge of a previously merged repository.
 func (s *Service) UnmergeProject(ctx context.Context, actor domain.Actor, repoID int64) (MergeResult, error) {
 	repo, _, err := s.loadOwnerRepo(ctx, actor, repoID)
 	if err != nil {
@@ -340,8 +336,6 @@ func (s *Service) UnmergeProject(ctx context.Context, actor domain.Actor, repoID
 	return MergeResult{Merge: merge, Target: tView, Source: sView}, nil
 }
 
-// -- Repository mandates (human operator only) -------------------------------
-
 // SetMandate grants or replaces a repository mandate (human operator only).
 func (s *Service) SetMandate(ctx context.Context, actor domain.Actor, repoID int64, scope, exceptions string) (ProjectView, error) {
 	if ref := domain.CheckHumanOperatorOnly(
@@ -377,7 +371,6 @@ func (s *Service) SetMandate(ctx context.Context, actor domain.Actor, repoID int
 	return s.hydrateSingle(ctx, repo, true)
 }
 
-// RevokeMandate revokes the active repository mandate (human operator only).
 func (s *Service) RevokeMandate(ctx context.Context, actor domain.Actor, repoID int64) (ProjectView, error) {
 	if ref := domain.CheckHumanOperatorOnly(
 		actor,
