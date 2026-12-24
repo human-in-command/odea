@@ -40,8 +40,8 @@ test('the waves appear with their session', () => {
 });
 
 test('the waves clear the foot of their column and stop short of the next one', () => {
-  assert.ok(W.WAVES.first > G5.rayonColonne * 1.28 + W.WAVES.step, 'the collar is not one more wave');
-  assert.ok(W.waveReach(1.5) < G5.airSession + G5.rayonColonne, 'the neighbouring column');
+  assert.ok(W.WAVES.first > G5.columnRadius * 1.28 + W.WAVES.step, 'the collar is not one more wave');
+  assert.ok(W.waveReach(1.5) < G5.sessionGap + G5.columnRadius, 'the neighbouring column');
 });
 
 test('the drawing comes from the theme, within bounds', () => {

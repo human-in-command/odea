@@ -112,7 +112,7 @@ function drawQuarters(c, b2, showTeams) {
       if (q.name) {
         const badgeCol = P.vif;
         const { t, W, H, px } = quarterPlate(q.name, badgeCol);
-        const kp = (G5.plaque * 0.92) / px;
+        const kp = (G5.plateFont * 0.92) / px;
         const badge = neutral(new V.THREE.Sprite(new V.THREE.SpriteMaterial({
           map: t, transparent: true, depthTest: false, depthWrite: false,
         })));

@@ -63,7 +63,7 @@ function nodeHits(g, on, cx, cy, margin) {
       continue;
     }
     const foot = on(n.x, 0, n.z) || head;
-    const half = G5.rayonColonne * (rendered().forest ? CITY_WIDTHS[n.__rank || 0] : n.__width || cityWidth(0)) * head.unit;
+    const half = G5.columnRadius * (rendered().forest ? CITY_WIDTHS[n.__rank || 0] : n.__width || cityWidth(0)) * head.unit;
     const miss = Math.min(distanceToSegment(cx, cy, foot.x, foot.y, head.x, head.y) - half,
       Math.hypot(cx - head.x, cy - head.y) - v.sph.scale.x * head.unit);
     if (miss <= margin) hits.push({ node: n, kind: PICK.column, miss: Math.max(0, miss), depth: head.depth });
@@ -85,7 +85,7 @@ export function towerBoxes(width, height) {
     if (!Number.isFinite(n.x) || !passes(n.id)) continue;
     const head = on(n.x, n.y, n.z), foot = on(n.x, 0, n.z);
     if (!head || !foot) continue;
-    const half = G5.rayonColonne * (n.__width || cityWidth(0)) * foot.unit;
+    const half = G5.columnRadius * (n.__width || cityWidth(0)) * foot.unit;
     out.push({ owner: n.id, ...towerBox(head, foot, half, !!n.__lit) });
   }
   for (const id of g.cityRings?.keys() || []) {

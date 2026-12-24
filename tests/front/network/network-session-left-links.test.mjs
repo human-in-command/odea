@@ -66,25 +66,25 @@ test('G5 layout: a thread whose speaker left stays anchored near its former spea
 
   const toG5Entry = (threads) => ({
     sessions: [
-      { id: 's:a0', repo: 'alpha', travaille: false, pct: 20 },
-      { id: 's:b0', repo: 'beta', travaille: false, pct: 20 },
+      { id: 's:a0', repo: 'alpha', working: false, pct: 20 },
+      { id: 's:b0', repo: 'beta', working: false, pct: 20 },
     ],
-    fils: threads.map((t) => ({
+    threads: threads.map((t) => ({
       id: `t:${t.id}`,
       msgs: t.messages,
-      membres: [...t.sessions.map((p) => `s:${p.code}`), ...t.members.map((c) => `s:${c}`)],
-      humain: false,
+      members: [...t.sessions.map((p) => `s:${p.code}`), ...t.members.map((c) => `s:${c}`)],
+      human: false,
     })),
-    humains: [{ id: 'h' }],
+    humans: [{ id: 'h' }],
   });
 
   const before = G.layoutG5(toG5Entry(threadsBefore));
   const after = G.layoutG5(toG5Entry(threadsAfterLeave));
 
-  assert.deepEqual(after.fils.get('t:1'), before.fils.get('t:1'),
+  assert.deepEqual(after.threads.get('t:1'), before.threads.get('t:1'),
     'thread position must not shift when its speaker leaves');
   // Must NOT be at the "human alone" fallback (0, 24).
-  const pos = after.fils.get('t:1');
+  const pos = after.threads.get('t:1');
   assert.ok(Math.hypot(pos.x - 0, pos.z - 24) > 5,
     `thread jumped near human-alone fallback: (${pos.x}, ${pos.z})`);
   // And no link is drawn live for thread 1.

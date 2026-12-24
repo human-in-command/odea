@@ -81,18 +81,18 @@ function screenContent(wL, earlyH) {
   // the ground island edges and the ruler count too
   if (graph.g5) {
     const pts = [];
-    for (const island of graph.g5.iles) {
+    for (const island of graph.g5.islands) {
       for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; pts.push([island.x + Math.cos(a) * island.R, 0, island.z + Math.sin(a) * island.R]); }
     }
     if (graph.g5.b2 && !city) {
       const rOrg = graph.g5.b2.orgR;
       for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; pts.push([Math.cos(a) * rOrg, 0, Math.sin(a) * rOrg]); }
     }
-    const R = graph.g5.regle, footer = ruleFooter(cam);
+    const R = graph.g5.rule, footer = ruleFooter(cam);
     if (city) { /* no ruler drawn, no organization ring counted */ } else if (graph.g5.b2) {
-      pts.push([footer.x - footer.dx * 16, 0, footer.z - footer.dz * 16], [footer.x, R.socle + R.hmax * 1.12, footer.z]);
+      pts.push([footer.x - footer.dx * 16, 0, footer.z - footer.dz * 16], [footer.x, R.base + R.hmax * 1.12, footer.z]);
     } else {
-      pts.push([footer.x - footer.dx * 40, 0, footer.z - footer.dz * 40], [footer.x, R.socle + R.hmax * 1.25, footer.z]);
+      pts.push([footer.x - footer.dx * 40, 0, footer.z - footer.dz * 40], [footer.x, R.base + R.hmax * 1.25, footer.z]);
     }
     for (const [x, y, z] of pts) {
       p.set(x, y, z);

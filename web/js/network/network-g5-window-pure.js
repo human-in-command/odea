@@ -20,10 +20,10 @@ export function g5Model(entry, settings) {
   /** @type {import('./network-g5-measures-pure.js').Settings} */
   const r = { ...G5, ...settings };
   const b2Active = Boolean(entry && entry.sharing);
-  const mem = r.memoire && r.memoire.iles && r.memoire.sessions ? r.memoire : null;
+  const mem = r.memory && r.memory.islands && r.memory.sessions ? r.memory : null;
   const allSessions = (entry.sessions || []).map((s) => ({
     id: s.id, started: s.started ?? null, chain: s.chain || null,
-    repo: s.repo || NO_REPOSITORY, travaille: !!s.travaille, pct: s.pct,
+    repo: s.repo || NO_REPOSITORY, working: !!s.working, pct: s.pct,
     isMine: s.isMine !== false, ownerName: s.ownerName || null,
     lentTeam: lentTeamOf(s, entry.sharing, b2Active),
     code: s.code || null, launcher: s.launcher || null,
@@ -35,15 +35,15 @@ export function g5Model(entry, settings) {
   const byId = new Map(allSessions.map((n) => [n.id, n]));
   const ownById = new Map(sessions.map((n) => [n.id, n]));
   // in id order: the separation of the threads does not depend on the order of the read
-  const threads = [...(entry.fils || [])].sort((a, b) => cmp(a.id, b.id)).map((f) => {
+  const threads = [...(entry.threads || [])].sort((a, b) => cmp(a.id, b.id)).map((f) => {
     // `filter(Boolean)` leaves the sessions found
-    const allPs = /** @type {Session[]} */ ([...new Set(f.membres || [])].map((id) => byId.get(id)).filter(Boolean));
+    const allPs = /** @type {Session[]} */ ([...new Set(f.members || [])].map((id) => byId.get(id)).filter(Boolean));
     const ownPs = b2Active ? allPs.filter((p) => ownById.has(p.id)) : allPs;
     // only someone else's sessions share a thread: mine lent to a team are on no island, yet
     // they remain mine
     const extPs = b2Active ? allPs.filter((p) => !p.isMine) : [];
     return {
-      id: f.id, msgs: f.msgs || 0, humain: !!f.humain,
+      id: f.id, msgs: f.msgs || 0, human: !!f.human,
       shared: Boolean(f.shared || extPs.length > 0),
       teamId: f.teamId ?? null,
       ps: ownPs,   // on my islands: they arrange them

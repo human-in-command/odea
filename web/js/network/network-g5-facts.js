@@ -28,7 +28,7 @@ import { paletteScene, repoColor } from './network-palette.js';
  * allowed (from vertical), never under the ground. It turns around the human's axis
  * (`cadrer`).
  */
-export const G5_CAMERA = { fov: 18, elevation: G5.elevation, polaireMin: 0.25, polaireMax: 1.53 };
+export const G5_CAMERA = { fov: 18, elevation: G5.elevation, polarMin: 0.25, polarMax: 1.53 };
 /**
  * The minimal height of a repository plate on screen, in px: an island at the back of the
  * crown keeps a name readable from afar.

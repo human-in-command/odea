@@ -29,7 +29,7 @@ test('the one who leads stands in the middle, each team around its own lead', ()
 test('two sessions never share a spot, and who works changes nothing', () => {
   const { m } = planCity(project()), all = [...at(m).values()];
   for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) assert.ok(far(all[i], all[j]) > 30);
-  assert.deepEqual(at(planCity(project().map((s, i) => ({ ...s, travaille: i % 2 === 0 }))).m), at(m));
+  assert.deepEqual(at(planCity(project().map((s, i) => ({ ...s, working: i % 2 === 0 }))).m), at(m));
 });
 
 test('a seat is kept while the page is open: newcomers and departures move no one', () => {

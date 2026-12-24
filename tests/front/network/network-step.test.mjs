@@ -37,7 +37,7 @@ test('the bar rests after a while and several images without a step', () => {
 });
 
 test('while the bar moves a session takes its height and keeps its place', () => {
-  const measures = { ...G5, hauteurMax: 100 };
+  const measures = { ...G5, maxHeight: 100 };
   const session = { n: { sess: { then: 50 }, __g5: { x: 1, y: 0, z: 2 }, x: 1, y: 0, z: 2, fy: 0 },
     grp: { position: { y: 0 } } };
   const other = { n: { sess: null, fy: 0, y: 7 }, grp: { position: { y: 7 } } };

@@ -153,8 +153,8 @@ function setupControls(G) {
   // Clamped angles: one passes neither above the graph nor below: the view stays readable,
   // one does not get lost. G5: turn freely around, from nearly vertical to ground level,
   // never below.
-  controls.minPolarAngle = G5_CAMERA.polaireMin;
-  controls.maxPolarAngle = G5_CAMERA.polaireMax;
+  controls.minPolarAngle = G5_CAMERA.polarMin;
+  controls.maxPolarAngle = G5_CAMERA.polarMax;
   controls.enableDamping = true; controls.dampingFactor = 0.12;   // the orbit is damped
   graph.interacting = false;
   controls.addEventListener('start', () => {
@@ -181,7 +181,7 @@ function installThemeFollow() {
     delete graph.geoCol;
     if (graph.geo && graph.geo.socle && graph.V) {
       graph.geo.socle.dispose();
-      graph.geo.socle = new graph.V.THREE.PlaneGeometry(G5.rayonColonne * 2 * /** @type {any} */ (DA).socle, G5.rayonColonne * 2 * /** @type {any} */ (DA).socle).rotateX(-Math.PI / 2);
+      graph.geo.socle = new graph.V.THREE.PlaneGeometry(G5.columnRadius * 2 * /** @type {any} */ (DA).socle, G5.columnRadius * 2 * /** @type {any} */ (DA).socle).rotateX(-Math.PI / 2);
     }
     if (graph.linkMats) { for (const m of graph.linkMats.values()) m.dispose(); graph.linkMats.clear(); }
     if (graph.depots && graph.G) {

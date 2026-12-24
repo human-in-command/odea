@@ -27,14 +27,14 @@ test('solo mode: collectB2SharingModel returns null and layoutG5 omits b2', () =
 
   const d = G.layoutG5({
     sessions: [
-      { id: 's:a', repo: 'app', travaille: true, pct: 40 },
-      { id: 's:b', repo: 'api', travaille: false, pct: 25 },
+      { id: 's:a', repo: 'app', working: true, pct: 40 },
+      { id: 's:b', repo: 'api', working: false, pct: 25 },
     ],
-    fils: [{ id: 't:1', msgs: 5, membres: ['s:a', 's:b'], humain: false }],
-    humains: [{ id: 'h:me', invite: false }],
+    threads: [{ id: 't:1', msgs: 5, members: ['s:a', 's:b'], human: false }],
+    humans: [{ id: 'h:me', invite: false }],
   });
   assert.equal(d.b2, undefined);
-  assert.equal(d.iles.length, 2);
+  assert.equal(d.islands.length, 2);
 });
 
 test('collectB2SharingModel deduplicates multi-team members and detects standalone cross-team peers', () => {
@@ -126,39 +126,39 @@ test('layoutG5 B2 mode: excludes external sessions from islands, places satellit
 
   const d = G.layoutG5({
     sessions: [
-      { id: 's:my1', repo: 'billing', travaille: true, pct: 55, isMine: true },
-      { id: 's:my2', repo: 'web', travaille: false, pct: 30, isMine: true },
-      { id: 's:ext1', repo: G.NO_REPOSITORY, travaille: true, pct: 40, isMine: false, ownerName: 'Peer A' },
-      { id: 's:ext2', repo: G.NO_REPOSITORY, travaille: false, pct: 20, isMine: false, ownerName: 'Peer A' },
-      { id: 's:ext3', repo: G.NO_REPOSITORY, travaille: true, pct: 35, isMine: false, ownerName: 'Cross Peer' },
+      { id: 's:my1', repo: 'billing', working: true, pct: 55, isMine: true },
+      { id: 's:my2', repo: 'web', working: false, pct: 30, isMine: true },
+      { id: 's:ext1', repo: G.NO_REPOSITORY, working: true, pct: 40, isMine: false, ownerName: 'Peer A' },
+      { id: 's:ext2', repo: G.NO_REPOSITORY, working: false, pct: 20, isMine: false, ownerName: 'Peer A' },
+      { id: 's:ext3', repo: G.NO_REPOSITORY, working: true, pct: 35, isMine: false, ownerName: 'Cross Peer' },
     ],
-    fils: [
-      { id: 't:1', msgs: 6, membres: ['s:my1', 's:my2'], humain: false, shared: false },
-      { id: 't:2', msgs: 8, membres: ['s:my1', 's:ext1', 's:ext2'], humain: true, shared: true, teamId: 2 },
-      { id: 't:3', msgs: 4, membres: ['s:my2', 's:ext3'], humain: false, shared: true, teamId: null },
-      { id: 't:4', msgs: 3, membres: ['s:my1'], humain: true, shared: false },
+    threads: [
+      { id: 't:1', msgs: 6, members: ['s:my1', 's:my2'], human: false, shared: false },
+      { id: 't:2', msgs: 8, members: ['s:my1', 's:ext1', 's:ext2'], human: true, shared: true, teamId: 2 },
+      { id: 't:3', msgs: 4, members: ['s:my2', 's:ext3'], human: false, shared: true, teamId: null },
+      { id: 't:4', msgs: 3, members: ['s:my1'], human: true, shared: false },
     ],
-    humains: [
+    humans: [
       { id: 'h:me', invite: false, teammate: false },
       { id: 'h:teammate-2', invite: false, teammate: true, peerName: 'Peer A' },
       { id: 'h:teammate-3', invite: false, teammate: true, peerName: 'Peer B' },
       { id: 'h:teammate-4', invite: false, teammate: true, peerName: 'Peer C' },
       { id: 'h:peer-cross', invite: false, teammate: true, peerName: 'Cross Peer' },
-      { id: 'h:guest-1', invite: true, teammate: false, fils: ['t:4'] },
+      { id: 'h:guest-1', invite: true, teammate: false, threads: ['t:4'] },
     ],
     sharing,
   });
 
   assert.ok(d.b2);
   // Rule 3: ZERO NO_REPOSITORY island for external sessions.
-  assert.deepEqual(d.iles.map((il) => il.repo).sort(), ['billing', 'web']);
-  assert.equal(d.iles.some((il) => il.repo === G.NO_REPOSITORY), false);
+  assert.deepEqual(d.islands.map((il) => il.repo).sort(), ['billing', 'web']);
+  assert.equal(d.islands.some((il) => il.repo === G.NO_REPOSITORY), false);
 
   // Rule 1: Me at the center, my islands inside myCircleR.
-  const me = d.humains.get('h:me');
+  const me = d.humans.get('h:me');
   assert.equal(me.x, 0);
   assert.equal(me.z, 0);
-  for (const il of d.iles) {
+  for (const il of d.islands) {
     assert.ok(Math.hypot(il.x, il.z) + il.R < d.b2.myCircleR);
   }
 
@@ -170,7 +170,7 @@ test('layoutG5 B2 mode: excludes external sessions from islands, places satellit
   assert.equal(satB.agentCount, 0);
   assert.equal(satX.standalone, true);
 
-  const pA = d.humains.get('h:teammate-2');
+  const pA = d.humans.get('h:teammate-2');
   assert.ok(Math.hypot(pA.x - satA.x, pA.z - satA.z) < 1e-6);
   for (const sid of ['s:ext1', 's:ext2']) {
     const sp = d.sessions.get(sid);
@@ -180,7 +180,7 @@ test('layoutG5 B2 mode: excludes external sessions from islands, places satellit
   assert.ok(Math.hypot(spX.x - satX.x, spX.z - satX.z) < satX.r);
 
   // Rule 4: Shared thread diamond perched near myCircleR along vector toward Peer A's satellite circle.
-  const th2 = d.fils.get('t:2');
+  const th2 = d.threads.get('t:2');
   const th2Dist = Math.hypot(th2.x, th2.z);
   assert.ok(th2Dist > d.b2.myCircleR - 25 && th2Dist < d.b2.myCircleR + 45);
   assert.ok(angularDistance(Math.atan2(th2.z, th2.x), satA.angle) < 0.35);
@@ -194,7 +194,7 @@ test('layoutG5 B2 mode: excludes external sessions from islands, places satellit
   assert.ok(angularDistance(q0.aMid, q1.aMid) > minCenterSep + 0.15);
 
   // Rule 7: External guest sits strictly OUTSIDE orgR.
-  const guest = d.humains.get('h:guest-1');
+  const guest = d.humans.get('h:guest-1');
   assert.ok(Math.hypot(guest.x, guest.z) > d.b2.orgR + 30);
 });
 

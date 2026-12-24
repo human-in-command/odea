@@ -27,10 +27,10 @@ export function buildGeometries(V) {
     ring: new V.THREE.TorusGeometry(1.55, 0.045, 8, 64),
     // the shaft of a session column, of height 1, top at origin (the y scale gives the
     // height); the ring of a thread the human writes in.
-    colonne: new V.THREE.CylinderGeometry(G5.rayonColonne, G5.rayonColonne, 1, 6).translate(0, -0.5, 0),
+    colonne: new V.THREE.CylinderGeometry(G5.columnRadius, G5.columnRadius, 1, 6).translate(0, -0.5, 0),
     anneauFil: new V.THREE.TorusGeometry(1, 0.05, 6, 48),
     // the base of a column, a flat square (its texture draws the ring)
-    socle: new V.THREE.PlaneGeometry(G5.rayonColonne * 2 * DA.socle, G5.rayonColonne * 2 * DA.socle).rotateX(-Math.PI / 2),
+    socle: new V.THREE.PlaneGeometry(G5.columnRadius * 2 * DA.socle, G5.columnRadius * 2 * DA.socle).rotateX(-Math.PI / 2),
     // The orbit of a listening session (Aura rendering).
     orbite: new V.THREE.TorusGeometry(1, 0.018, 6, 96),
     // Hologram rendering: structure of a session, mesh of a human.
@@ -40,8 +40,8 @@ export function buildGeometries(V) {
     sphMetal: new V.THREE.SphereGeometry(0.85, 32, 24),
     ringMetal: new V.THREE.TorusGeometry(1.48, 0.088, 16, 72),
     meridianMetal: new V.THREE.TorusGeometry(1.2, 0.04, 12, 64),
-    colCollar: new V.THREE.TorusGeometry(G5.rayonColonne * 1.28, 0.24, 10, 32).rotateX(-Math.PI / 2),
-    colCap: new V.THREE.TorusGeometry(G5.rayonColonne * 1.08, 0.2, 10, 32).rotateX(-Math.PI / 2),
+    colCollar: new V.THREE.TorusGeometry(G5.columnRadius * 1.28, 0.24, 10, 32).rotateX(-Math.PI / 2),
+    colCap: new V.THREE.TorusGeometry(G5.columnRadius * 1.08, 0.2, 10, 32).rotateX(-Math.PI / 2),
   };
   view.octaEdges = new V.THREE.EdgesGeometry(view.geo.octa);
   view.geo.colonneAretes = new V.THREE.EdgesGeometry(view.geo.colonne);

@@ -68,30 +68,30 @@ test('teammate and team quarter sharing threads with a repo at angle alpha are p
 
   const d = G.layoutG5({
     sessions: [
-      { id: 's:r1', repo: 'repo-east', travaille: true, pct: 50, isMine: true },
-      { id: 's:r2', repo: 'repo-west', travaille: false, pct: 40, isMine: true },
-      { id: 's:r3', repo: 'repo-south', travaille: true, pct: 35, isMine: true },
-      { id: 's:ext1', repo: G.NO_REPOSITORY, travaille: true, pct: 45, isMine: false, ownerName: 'Peer One' },
-      { id: 's:ext3', repo: G.NO_REPOSITORY, travaille: false, pct: 30, isMine: false, ownerName: 'Solo Partner' },
+      { id: 's:r1', repo: 'repo-east', working: true, pct: 50, isMine: true },
+      { id: 's:r2', repo: 'repo-west', working: false, pct: 40, isMine: true },
+      { id: 's:r3', repo: 'repo-south', working: true, pct: 35, isMine: true },
+      { id: 's:ext1', repo: G.NO_REPOSITORY, working: true, pct: 45, isMine: false, ownerName: 'Peer One' },
+      { id: 's:ext3', repo: G.NO_REPOSITORY, working: false, pct: 30, isMine: false, ownerName: 'Solo Partner' },
     ],
-    fils: [
-      { id: 't:1', msgs: 10, membres: ['s:r1', 's:ext1'], humain: false, shared: true, teamId: 10 },
-      // Human-only teammate (no external session) linked via humains[].fils on repo-west.
-      { id: 't:2', msgs: 8, membres: ['s:r2'], humain: true, shared: true, teamId: 20 },
+    threads: [
+      { id: 't:1', msgs: 10, members: ['s:r1', 's:ext1'], human: false, shared: true, teamId: 10 },
+      // Human-only teammate (no external session) linked via humans[].threads on repo-west.
+      { id: 't:2', msgs: 8, members: ['s:r2'], human: true, shared: true, teamId: 20 },
       // Standalone partner sharing with repo-south.
-      { id: 't:3', msgs: 6, membres: ['s:r3', 's:ext3'], humain: false, shared: true, teamId: null },
+      { id: 't:3', msgs: 6, members: ['s:r3', 's:ext3'], human: false, shared: true, teamId: null },
     ],
-    humains: [
+    humans: [
       { id: 'h:me', invite: false, teammate: false },
       { id: 'h:peer-1', invite: false, teammate: true, peerName: 'Peer One' },
-      { id: 'h:peer-2', invite: false, teammate: true, peerName: 'Peer Two', fils: ['t:2'] },
+      { id: 'h:peer-2', invite: false, teammate: true, peerName: 'Peer Two', threads: ['t:2'] },
       { id: 'h:peer-solo', invite: false, teammate: true, peerName: 'Solo Partner' },
     ],
     sharing,
   });
 
   const repoAngle = (name) => {
-    const il = d.iles.find((i) => i.repo === name);
+    const il = d.islands.find((i) => i.repo === name);
     return Math.atan2(il.z, il.x);
   };
   const ang1 = repoAngle('repo-east');
@@ -135,18 +135,18 @@ test('multiple teams sharing the same repo separate cleanly without overlap whil
 
   const d = G.layoutG5({
     sessions: [
-      { id: 's:hot', repo: 'hot-repo', travaille: true, pct: 60, isMine: true },
-      { id: 's:cold', repo: 'cold-repo', travaille: false, pct: 20, isMine: true },
-      { id: 's:ea', repo: G.NO_REPOSITORY, travaille: true, pct: 40, isMine: false, ownerName: 'Member A' },
-      { id: 's:eb', repo: G.NO_REPOSITORY, travaille: true, pct: 40, isMine: false, ownerName: 'Member B' },
-      { id: 's:ec', repo: G.NO_REPOSITORY, travaille: true, pct: 40, isMine: false, ownerName: 'Member C' },
+      { id: 's:hot', repo: 'hot-repo', working: true, pct: 60, isMine: true },
+      { id: 's:cold', repo: 'cold-repo', working: false, pct: 20, isMine: true },
+      { id: 's:ea', repo: G.NO_REPOSITORY, working: true, pct: 40, isMine: false, ownerName: 'Member A' },
+      { id: 's:eb', repo: G.NO_REPOSITORY, working: true, pct: 40, isMine: false, ownerName: 'Member B' },
+      { id: 's:ec', repo: G.NO_REPOSITORY, working: true, pct: 40, isMine: false, ownerName: 'Member C' },
     ],
-    fils: [
-      { id: 't:a', msgs: 5, membres: ['s:hot', 's:ea'], humain: false, shared: true, teamId: 1 },
-      { id: 't:b', msgs: 5, membres: ['s:hot', 's:eb'], humain: false, shared: true, teamId: 2 },
-      { id: 't:c', msgs: 5, membres: ['s:hot', 's:ec'], humain: false, shared: true, teamId: 3 },
+    threads: [
+      { id: 't:a', msgs: 5, members: ['s:hot', 's:ea'], human: false, shared: true, teamId: 1 },
+      { id: 't:b', msgs: 5, members: ['s:hot', 's:eb'], human: false, shared: true, teamId: 2 },
+      { id: 't:c', msgs: 5, members: ['s:hot', 's:ec'], human: false, shared: true, teamId: 3 },
     ],
-    humains: [
+    humans: [
       { id: 'h:me', invite: false, teammate: false },
       { id: 'h:p-a', invite: false, teammate: true, peerName: 'Member A' },
       { id: 'h:p-b', invite: false, teammate: true, peerName: 'Member B' },
@@ -155,7 +155,7 @@ test('multiple teams sharing the same repo separate cleanly without overlap whil
     sharing,
   });
 
-  const hotIsland = d.iles.find((i) => i.repo === 'hot-repo');
+  const hotIsland = d.islands.find((i) => i.repo === 'hot-repo');
   const alpha = Math.atan2(hotIsland.z, hotIsland.x);
 
   // Combined circular mean of the 3 quarters sits right on alpha.
@@ -196,35 +196,35 @@ test('external guests stay strictly outside orgR and orient at the barycenter of
 
   const d = G.layoutG5({
     sessions: [
-      { id: 's:a', repo: 'alpha-repo', travaille: true, pct: 50, isMine: true },
-      { id: 's:b', repo: 'beta-repo', travaille: false, pct: 35, isMine: true },
-      { id: 's:c', repo: 'gamma-repo', travaille: true, pct: 45, isMine: true },
-      { id: 's:ext', repo: G.NO_REPOSITORY, travaille: true, pct: 30, isMine: false, ownerName: 'Core Member' },
+      { id: 's:a', repo: 'alpha-repo', working: true, pct: 50, isMine: true },
+      { id: 's:b', repo: 'beta-repo', working: false, pct: 35, isMine: true },
+      { id: 's:c', repo: 'gamma-repo', working: true, pct: 45, isMine: true },
+      { id: 's:ext', repo: G.NO_REPOSITORY, working: true, pct: 30, isMine: false, ownerName: 'Core Member' },
     ],
-    fils: [
-      { id: 't:shared', msgs: 5, membres: ['s:a', 's:ext'], humain: false, shared: true, teamId: 1 },
-      { id: 't:beta', msgs: 4, membres: ['s:b'], humain: true, shared: false },
-      { id: 't:gamma', msgs: 4, membres: ['s:c'], humain: true, shared: false },
+    threads: [
+      { id: 't:shared', msgs: 5, members: ['s:a', 's:ext'], human: false, shared: true, teamId: 1 },
+      { id: 't:beta', msgs: 4, members: ['s:b'], human: true, shared: false },
+      { id: 't:gamma', msgs: 4, members: ['s:c'], human: true, shared: false },
     ],
-    humains: [
+    humans: [
       { id: 'h:me', invite: false, teammate: false },
       { id: 'h:p-1', invite: false, teammate: true, peerName: 'Core Member' },
       // Three guests on beta-repo, plus one guest on gamma-repo.
-      { id: 'h:guest-b1', invite: true, teammate: false, fils: ['t:beta'] },
-      { id: 'h:guest-b2', invite: true, teammate: false, fils: ['t:beta'] },
-      { id: 'h:guest-b3', invite: true, teammate: false, fils: ['t:beta'] },
-      { id: 'h:guest-g1', invite: true, teammate: false, fils: ['t:gamma'] },
+      { id: 'h:guest-b1', invite: true, teammate: false, threads: ['t:beta'] },
+      { id: 'h:guest-b2', invite: true, teammate: false, threads: ['t:beta'] },
+      { id: 'h:guest-b3', invite: true, teammate: false, threads: ['t:beta'] },
+      { id: 'h:guest-g1', invite: true, teammate: false, threads: ['t:gamma'] },
     ],
     sharing,
   });
 
-  const betaIsland = d.iles.find((i) => i.repo === 'beta-repo');
-  const gammaIsland = d.iles.find((i) => i.repo === 'gamma-repo');
+  const betaIsland = d.islands.find((i) => i.repo === 'beta-repo');
+  const gammaIsland = d.islands.find((i) => i.repo === 'gamma-repo');
   const beta = Math.atan2(betaIsland.z, betaIsland.x);
   const gamma = Math.atan2(gammaIsland.z, gammaIsland.x);
 
   const guestIds = ['h:guest-b1', 'h:guest-b2', 'h:guest-b3', 'h:guest-g1'];
-  const guestPos = guestIds.map((id) => ({ id, ...d.humains.get(id) }));
+  const guestPos = guestIds.map((id) => ({ id, ...d.humans.get(id) }));
 
   // Every guest sits strictly OUTSIDE orgR.
   for (const g of guestPos) {
@@ -233,13 +233,13 @@ test('external guests stay strictly outside orgR and orient at the barycenter of
   }
 
   // Single guest on gamma-repo is oriented right near gamma.
-  const gGamma = d.humains.get('h:guest-g1');
+  const gGamma = d.humans.get('h:guest-g1');
   const gGammaAng = Math.atan2(gGamma.z, gGamma.x);
   assert.ok(angularDistance(gGammaAng, gamma) < 0.25, `guest-g1=${gGammaAng.toFixed(2)} vs gamma=${gamma.toFixed(2)}`);
 
   // Three guests on beta-repo cluster around beta and never overlap.
   const betaGuestAngs = ['h:guest-b1', 'h:guest-b2', 'h:guest-b3'].map((id) => {
-    const p = d.humains.get(id);
+    const p = d.humans.get(id);
     return Math.atan2(p.z, p.x);
   });
   const betaClusterMean = G.circularMeanAngle(betaGuestAngs);
@@ -257,27 +257,27 @@ test('external guests stay strictly outside orgR and orient at the barycenter of
 function guestScene(sharing) {
   return {
     sessions: [
-      { id: 's:a', repo: 'alpha-repo', travaille: true, pct: 50 },
-      { id: 's:b', repo: 'beta-repo', travaille: false, pct: 35 },
-      { id: 's:c', repo: 'gamma-repo', travaille: true, pct: 45 },
+      { id: 's:a', repo: 'alpha-repo', working: true, pct: 50 },
+      { id: 's:b', repo: 'beta-repo', working: false, pct: 35 },
+      { id: 's:c', repo: 'gamma-repo', working: true, pct: 45 },
     ],
-    fils: [
-      { id: 't:beta', msgs: 4, membres: ['s:b'], humain: true },
-      { id: 't:wide', msgs: 2, membres: ['s:a', 's:c'], humain: true },
-      { id: 't:talk', msgs: 3, membres: [], humain: true },
+    threads: [
+      { id: 't:beta', msgs: 4, members: ['s:b'], human: true },
+      { id: 't:wide', msgs: 2, members: ['s:a', 's:c'], human: true },
+      { id: 't:talk', msgs: 3, members: [], human: true },
     ],
-    humains: [
+    humans: [
       { id: 'h:me', invite: false, teammate: false },
-      { id: 'h:guest-1', invite: true, teammate: false, fils: ['t:beta'] },
-      { id: 'h:guest-2', invite: true, teammate: false, fils: ['t:beta'] },
-      { id: 'h:guest-3', invite: true, teammate: false, fils: ['t:talk'] },
-      { id: 'h:guest-4', invite: true, teammate: false, fils: [] },
+      { id: 'h:guest-1', invite: true, teammate: false, threads: ['t:beta'] },
+      { id: 'h:guest-2', invite: true, teammate: false, threads: ['t:beta'] },
+      { id: 'h:guest-3', invite: true, teammate: false, threads: ['t:talk'] },
+      { id: 'h:guest-4', invite: true, teammate: false, threads: [] },
     ],
     ...(sharing ? { sharing } : {}),
   };
 }
 const GUEST_IDS = ['h:guest-1', 'h:guest-2', 'h:guest-3', 'h:guest-4'];
-const guestPositions = (d) => GUEST_IDS.map((id) => d.humains.get(id));
+const guestPositions = (d) => GUEST_IDS.map((id) => d.humans.get(id));
 
 test('without a team ring, guests sit at the edge of the islands, whether teams are absent or hidden', () => {
   const absent = G.layoutG5(guestScene(null));
@@ -290,8 +290,8 @@ test('without a team ring, guests sit at the edge of the islands, whether teams 
   assert.deepEqual(guestPositions(hidden), guestPositions(absent));
 
   // The ring: just outside the circle of my islands.
-  const ringR = shown.b2.myCircleR + G.G5.margeInvites;
-  for (const i of absent.iles) assert.ok(Math.hypot(i.x, i.z) + i.R < ringR);
+  const ringR = shown.b2.myCircleR + G.G5.guestMargin;
+  for (const i of absent.islands) assert.ok(Math.hypot(i.x, i.z) + i.R < ringR);
   const angles = guestPositions(absent).map((p) => {
     assert.ok(Math.abs(Math.hypot(p.x, p.z) - ringR) < 1e-6, `guest at ${Math.hypot(p.x, p.z)}, ring ${ringR}`);
     return Math.atan2(p.z, p.x);
@@ -300,7 +300,7 @@ test('without a team ring, guests sit at the edge of the islands, whether teams 
     for (let j = i + 1; j < angles.length; j++) assert.ok(angularDistance(angles[i], angles[j]) >= 0.24);
   }
   // Towards the island of their thread.
-  const beta = absent.iles.find((i) => i.repo === 'beta-repo');
+  const beta = absent.islands.find((i) => i.repo === 'beta-repo');
   const pair = G.circularMeanAngle(angles.slice(0, 2));
   // the guest of the thread without session, in front of the human, may push them aside a little
   assert.ok(angularDistance(pair, Math.atan2(beta.z, beta.x)) < 0.45);
@@ -311,13 +311,13 @@ test('without a team ring, guests sit at the edge of the islands, whether teams 
 
 test('without a team ring, guests do not drift from one refresh to the next', () => {
   const first = G.layoutG5(guestScene(null), { now: 1000 });
-  let memoire = first.memoire;
+  let memory = first.memory;
   for (let k = 1; k <= 5; k++) {
     const input = guestScene(null);
-    input.humains.reverse();
-    for (const f of input.fils) f.msgs += k * 7;   // messages resize the threads
-    const d = G.layoutG5(input, { memoire, now: 1000 + k * 20000 });
-    memoire = d.memoire;
+    input.humans.reverse();
+    for (const f of input.threads) f.msgs += k * 7;   // messages resize the threads
+    const d = G.layoutG5(input, { memory, now: 1000 + k * 20000 });
+    memory = d.memory;
     guestPositions(d).forEach((p, i) => {
       const q = guestPositions(first)[i];
       assert.ok(Math.hypot(p.x - q.x, p.z - q.z) < 1e-6, `${GUEST_IDS[i]} drifts at refresh ${k}`);
@@ -329,15 +329,15 @@ test('without a team ring, guests do not drift from one refresh to the next', ()
 test('solo view (no teams, no guests) remains 100% unchanged and omits b2', () => {
   const input = {
     sessions: [
-      { id: 's:1', repo: 'app', travaille: true, pct: 50 },
-      { id: 's:2', repo: 'api', travaille: false, pct: 30 },
+      { id: 's:1', repo: 'app', working: true, pct: 50 },
+      { id: 's:2', repo: 'api', working: false, pct: 30 },
     ],
-    fils: [{ id: 't:1', msgs: 4, membres: ['s:1', 's:2'], humain: false }],
-    humains: [{ id: 'h:me', invite: false }],
+    threads: [{ id: 't:1', msgs: 4, members: ['s:1', 's:2'], human: false }],
+    humans: [{ id: 'h:me', invite: false }],
   };
   const d1 = G.layoutG5(input);
   const d2 = G.layoutG5(input);
   assert.equal(d1.b2, undefined);
   assert.deepEqual([...d1.sessions], [...d2.sessions]);
-  assert.deepEqual(d1.iles, d2.iles);
+  assert.deepEqual(d1.islands, d2.islands);
 });

@@ -113,7 +113,7 @@ const BASE = {
     gleam.material.blending = mix(V);
     // the unit of the active 3D style (split G, leaves I, cage J)
     const P = paletteScene();
-    const unit = makeUnite(V.THREE, G5.rayonColonne, col, { fut: textureFut(), lueur: gleamTexture(),
+    const unit = makeUnite(V.THREE, G5.columnRadius, col, { fut: textureFut(), lueur: gleamTexture(),
       fente: stripTexture('fente', 64, 4, drawHaloSlot), couronne: icon('couronne', drawCrown) }, P.additif);
     // In Editorial, add brushed silver structural collar and capital rings to the column
     // while keeping the shaft and head vivid in the repository color.

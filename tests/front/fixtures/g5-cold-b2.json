@@ -1,1 +1,455 @@
-{"name":"cold-b2","glideMs":900,"steps":[{"entry":{"sessions":[{"id":"s:alpha#01","code":"alpha1","repo":"alpha","travaille":false,"pct":19},{"id":"s:alpha#02","code":"alpha2","repo":"alpha","travaille":false,"pct":26},{"id":"s:alpha#03","code":"alpha3","repo":"alpha","travaille":true,"pct":33},{"id":"s:lent#01","code":"lent01","repo":"alpha","travaille":false,"pct":20,"liaisonTeams":[7]},{"id":"s:delta#01","code":"delta1","repo":"delta","travaille":false,"pct":19},{"id":"s:delta#02","code":"delta2","repo":"delta","travaille":false,"pct":26},{"id":"s:ext#01","code":"ext01","repo":"other","travaille":false,"pct":30,"isMine":false,"ownerName":"peer-de"},{"id":"s:ext#02","code":"ext02","repo":"other","travaille":true,"pct":55,"isMine":false,"ownerName":"peer-de"}],"fils":[{"id":"t:01","membres":["s:alpha#01","s:delta#01"],"msgs":9,"humain":true},{"id":"t:02","membres":["s:alpha#01","s:ext#01"],"msgs":6,"humain":false,"teamId":7},{"id":"t:03","membres":["s:lent#01","s:delta#02"],"msgs":4,"humain":true,"teamId":7,"shared":true}],"humains":[{"id":"h:un"},{"id":"h:peer","teammate":true,"peerName":"peer-de","fils":["t:02"]},{"id":"h:inv","invite":true,"fils":["t:01","t:03"]}],"sharing":{"organization":{"name":"Org"},"teams":[{"id":7,"name":"Core","peers":[{"handle":"peer-de","name":"Peer De"}]}],"standalonePeers":[]}},"settings":{"format":1.7777777777777777,"now":1000000},"expected":{"b2":{"myCircleR":76,"orgR":264,"organization":{"name":"Org"},"quarters":[{"aEnd":-1.7432263719328382,"aMid":-2.268226371932838,"aStart":-2.793226371932838,"id":7,"name":"Core","rIn":90,"rOut":242}],"rIn":90,"rOut":242,"satR":62,"satellites":[{"agentCount":0,"angle":-2.268226371932838,"handle":"peer-de","id":"h:peer-de","name":"Peer De","orbitR":166,"r":62,"standalone":false,"teamId":7,"x":-106.61349204572362,"z":-127.23821483271614}],"twoTiers":false},"etage":70,"etages":{"depot":70,"entre":100,"humain":130},"fils":{"__map":[["t:01",{"r":10.2,"x":-12.916230193426241,"y":130,"z":33.259155750583915}],["t:02",{"r":8.915476066494083,"x":-67.54868391709387,"y":100,"z":-58.20891887113652}],["t:03",{"r":7.866666666666666,"x":-45.48730764945648,"y":100,"z":-76.69424866234564}]]},"gliding":false,"humains":{"__map":[["h:un",{"x":0,"y":164,"z":0}],["h:peer",{"x":-106.61349204572362,"y":164,"z":-127.23821483271614}],["h:inv",{"x":-26.730840258453963,"y":164,"z":308.84536936641456}]]},"iles":[{"R":73.44799936077337,"membres":["s:alpha#01","s:alpha#02","s:alpha#03"],"n":3,"repo":"alpha","travail":1,"x":-34.2165086524281,"z":-40.83580225358321},{"R":59.97004035405327,"membres":["s:delta#01","s:delta#02"],"n":2,"repo":"delta","travail":0,"x":69.45421961969824,"z":82.89036169286871}],"memoire":{"circle":76,"glide":null,"iles":{"__map":[["alpha",{"R":73.44799936077337,"fade":1,"ids":"s:alpha#01 s:alpha#02 s:alpha#03","x":-34.19726707125439,"z":-40.81283832667187}],["delta",{"R":59.97004035405327,"fade":1,"ids":"s:delta#01 s:delta#02","x":0,"z":0}]]},"sessions":{"__map":[["s:alpha#01",{"lx":-45.53947804476802,"lz":6.493353772016754,"repo":"alpha"}],["s:alpha#02",{"lx":37.68810624660217,"lz":-45.89429326044378,"repo":"alpha"}],["s:alpha#03",{"lx":0,"lz":0,"repo":"alpha"}],["s:delta#01",{"lx":-45.53947804476802,"lz":6.493353772016754,"repo":"delta"}],["s:delta#02",{"lx":0,"lz":0,"repo":"delta"}]]},"shown":{"__map":[["alpha",{"x":-34.2165086524281,"z":-40.83580225358321}],["delta",{"x":69.45421961969824,"z":82.89036169286871}]]}},"regle":{"hmax":120,"socle":4,"x":-288,"z":17.542861640845757},"sessions":{"__map":[["s:alpha#01",{"h":26.8,"x":-49.7472019617827,"y":34.99,"z":-22.86540396371762}],["s:alpha#02",{"h":35.2,"x":0.1893486130394173,"y":43.39,"z":-54.29799218319394}],["s:alpha#03",{"h":43.6,"x":-22.423515134921885,"y":51.79,"z":-26.761416226927672}],["s:delta#01",{"h":26.8,"x":23.91474157493022,"y":34.99,"z":89.38371546488546}],["s:delta#02",{"h":35.2,"x":69.45421961969824,"y":43.39,"z":82.89036169286871}],["s:ext#01",{"h":40,"x":-131.3252995529933,"y":48.19,"z":-106.53207637757077}],["s:ext#02",{"h":70,"x":-81.90168453845394,"y":78.19,"z":-147.9443532878615}],["s:lent#01",{"h":28,"x":-69.59548920494674,"y":36.19,"z":-83.05896033354983}]]},"tightens":false}}]}
+{
+  "name": "cold-b2",
+  "glideMs": 900,
+  "steps": [
+    {
+      "entry": {
+        "sessions": [
+          {
+            "id": "s:alpha#01",
+            "code": "alpha1",
+            "repo": "alpha",
+            "working": false,
+            "pct": 19
+          },
+          {
+            "id": "s:alpha#02",
+            "code": "alpha2",
+            "repo": "alpha",
+            "working": false,
+            "pct": 26
+          },
+          {
+            "id": "s:alpha#03",
+            "code": "alpha3",
+            "repo": "alpha",
+            "working": true,
+            "pct": 33
+          },
+          {
+            "id": "s:lent#01",
+            "code": "lent01",
+            "repo": "alpha",
+            "working": false,
+            "pct": 20,
+            "liaisonTeams": [
+              7
+            ]
+          },
+          {
+            "id": "s:delta#01",
+            "code": "delta1",
+            "repo": "delta",
+            "working": false,
+            "pct": 19
+          },
+          {
+            "id": "s:delta#02",
+            "code": "delta2",
+            "repo": "delta",
+            "working": false,
+            "pct": 26
+          },
+          {
+            "id": "s:ext#01",
+            "code": "ext01",
+            "repo": "other",
+            "working": false,
+            "pct": 30,
+            "isMine": false,
+            "ownerName": "peer-de"
+          },
+          {
+            "id": "s:ext#02",
+            "code": "ext02",
+            "repo": "other",
+            "working": true,
+            "pct": 55,
+            "isMine": false,
+            "ownerName": "peer-de"
+          }
+        ],
+        "threads": [
+          {
+            "id": "t:01",
+            "members": [
+              "s:alpha#01",
+              "s:delta#01"
+            ],
+            "msgs": 9,
+            "human": true
+          },
+          {
+            "id": "t:02",
+            "members": [
+              "s:alpha#01",
+              "s:ext#01"
+            ],
+            "msgs": 6,
+            "human": false,
+            "teamId": 7
+          },
+          {
+            "id": "t:03",
+            "members": [
+              "s:lent#01",
+              "s:delta#02"
+            ],
+            "msgs": 4,
+            "human": true,
+            "teamId": 7,
+            "shared": true
+          }
+        ],
+        "humans": [
+          {
+            "id": "h:un"
+          },
+          {
+            "id": "h:peer",
+            "teammate": true,
+            "peerName": "peer-de",
+            "threads": [
+              "t:02"
+            ]
+          },
+          {
+            "id": "h:inv",
+            "invite": true,
+            "threads": [
+              "t:01",
+              "t:03"
+            ]
+          }
+        ],
+        "sharing": {
+          "organization": {
+            "name": "Org"
+          },
+          "teams": [
+            {
+              "id": 7,
+              "name": "Core",
+              "peers": [
+                {
+                  "handle": "peer-de",
+                  "name": "Peer De"
+                }
+              ]
+            }
+          ],
+          "standalonePeers": []
+        }
+      },
+      "settings": {
+        "format": 1.7777777777777777,
+        "now": 1000000
+      },
+      "expected": {
+        "b2": {
+          "myCircleR": 76,
+          "orgR": 264,
+          "organization": {
+            "name": "Org"
+          },
+          "quarters": [
+            {
+              "aEnd": -1.7432263719328382,
+              "aMid": -2.268226371932838,
+              "aStart": -2.793226371932838,
+              "id": 7,
+              "name": "Core",
+              "rIn": 90,
+              "rOut": 242
+            }
+          ],
+          "rIn": 90,
+          "rOut": 242,
+          "satR": 62,
+          "satellites": [
+            {
+              "agentCount": 0,
+              "angle": -2.268226371932838,
+              "handle": "peer-de",
+              "id": "h:peer-de",
+              "name": "Peer De",
+              "orbitR": 166,
+              "r": 62,
+              "standalone": false,
+              "teamId": 7,
+              "x": -106.61349204572362,
+              "z": -127.23821483271614
+            }
+          ],
+          "twoTiers": false
+        },
+        "floor": 70,
+        "floors": {
+          "repository": 70,
+          "across": 100,
+          "human": 130
+        },
+        "threads": {
+          "__map": [
+            [
+              "t:01",
+              {
+                "r": 10.2,
+                "x": -12.916230193426241,
+                "y": 130,
+                "z": 33.259155750583915
+              }
+            ],
+            [
+              "t:02",
+              {
+                "r": 8.915476066494083,
+                "x": -67.54868391709387,
+                "y": 100,
+                "z": -58.20891887113652
+              }
+            ],
+            [
+              "t:03",
+              {
+                "r": 7.866666666666666,
+                "x": -45.48730764945648,
+                "y": 100,
+                "z": -76.69424866234564
+              }
+            ]
+          ]
+        },
+        "gliding": false,
+        "humans": {
+          "__map": [
+            [
+              "h:un",
+              {
+                "x": 0,
+                "y": 164,
+                "z": 0
+              }
+            ],
+            [
+              "h:peer",
+              {
+                "x": -106.61349204572362,
+                "y": 164,
+                "z": -127.23821483271614
+              }
+            ],
+            [
+              "h:inv",
+              {
+                "x": -26.730840258453963,
+                "y": 164,
+                "z": 308.84536936641456
+              }
+            ]
+          ]
+        },
+        "islands": [
+          {
+            "R": 73.44799936077337,
+            "members": [
+              "s:alpha#01",
+              "s:alpha#02",
+              "s:alpha#03"
+            ],
+            "n": 3,
+            "repo": "alpha",
+            "working": 1,
+            "x": -34.2165086524281,
+            "z": -40.83580225358321
+          },
+          {
+            "R": 59.97004035405327,
+            "members": [
+              "s:delta#01",
+              "s:delta#02"
+            ],
+            "n": 2,
+            "repo": "delta",
+            "working": 0,
+            "x": 69.45421961969824,
+            "z": 82.89036169286871
+          }
+        ],
+        "memory": {
+          "circle": 76,
+          "glide": null,
+          "islands": {
+            "__map": [
+              [
+                "alpha",
+                {
+                  "R": 73.44799936077337,
+                  "fade": 1,
+                  "ids": "s:alpha#01 s:alpha#02 s:alpha#03",
+                  "x": -34.19726707125439,
+                  "z": -40.81283832667187
+                }
+              ],
+              [
+                "delta",
+                {
+                  "R": 59.97004035405327,
+                  "fade": 1,
+                  "ids": "s:delta#01 s:delta#02",
+                  "x": 0,
+                  "z": 0
+                }
+              ]
+            ]
+          },
+          "sessions": {
+            "__map": [
+              [
+                "s:alpha#01",
+                {
+                  "lx": -45.53947804476802,
+                  "lz": 6.493353772016754,
+                  "repo": "alpha"
+                }
+              ],
+              [
+                "s:alpha#02",
+                {
+                  "lx": 37.68810624660217,
+                  "lz": -45.89429326044378,
+                  "repo": "alpha"
+                }
+              ],
+              [
+                "s:alpha#03",
+                {
+                  "lx": 0,
+                  "lz": 0,
+                  "repo": "alpha"
+                }
+              ],
+              [
+                "s:delta#01",
+                {
+                  "lx": -45.53947804476802,
+                  "lz": 6.493353772016754,
+                  "repo": "delta"
+                }
+              ],
+              [
+                "s:delta#02",
+                {
+                  "lx": 0,
+                  "lz": 0,
+                  "repo": "delta"
+                }
+              ]
+            ]
+          },
+          "shown": {
+            "__map": [
+              [
+                "alpha",
+                {
+                  "x": -34.2165086524281,
+                  "z": -40.83580225358321
+                }
+              ],
+              [
+                "delta",
+                {
+                  "x": 69.45421961969824,
+                  "z": 82.89036169286871
+                }
+              ]
+            ]
+          }
+        },
+        "rule": {
+          "hmax": 120,
+          "base": 4,
+          "x": -288,
+          "z": 17.542861640845757
+        },
+        "sessions": {
+          "__map": [
+            [
+              "s:alpha#01",
+              {
+                "h": 26.8,
+                "x": -49.7472019617827,
+                "y": 34.99,
+                "z": -22.86540396371762
+              }
+            ],
+            [
+              "s:alpha#02",
+              {
+                "h": 35.2,
+                "x": 0.1893486130394173,
+                "y": 43.39,
+                "z": -54.29799218319394
+              }
+            ],
+            [
+              "s:alpha#03",
+              {
+                "h": 43.6,
+                "x": -22.423515134921885,
+                "y": 51.79,
+                "z": -26.761416226927672
+              }
+            ],
+            [
+              "s:delta#01",
+              {
+                "h": 26.8,
+                "x": 23.91474157493022,
+                "y": 34.99,
+                "z": 89.38371546488546
+              }
+            ],
+            [
+              "s:delta#02",
+              {
+                "h": 35.2,
+                "x": 69.45421961969824,
+                "y": 43.39,
+                "z": 82.89036169286871
+              }
+            ],
+            [
+              "s:ext#01",
+              {
+                "h": 40,
+                "x": -131.3252995529933,
+                "y": 48.19,
+                "z": -106.53207637757077
+              }
+            ],
+            [
+              "s:ext#02",
+              {
+                "h": 70,
+                "x": -81.90168453845394,
+                "y": 78.19,
+                "z": -147.9443532878615
+              }
+            ],
+            [
+              "s:lent#01",
+              {
+                "h": 28,
+                "x": -69.59548920494674,
+                "y": 36.19,
+                "z": -83.05896033354983
+              }
+            ]
+          ]
+        },
+        "tightens": false
+      }
+    }
+  ]
+}

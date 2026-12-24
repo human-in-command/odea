@@ -116,7 +116,7 @@ import { tn } from '../i18n/i18n-pure.js';
  * @property {Array<{ sprite: any, w: number, h: number }>} b2Badges the badges of the shared model (network-perimeter.js; reset in network-islands.js). `sprite`: a three.js sprite, a library object.
  * @property {{ grp: any, els: any[], x: number, z: number } | null | undefined} regleG5 the G5 rule (network-islands.js). `grp`: a three.js group, a library object; `els`: its three.js elements.
  * @property {Array<Island>} iles the islands (network-islands.js, network-perimeter.js)
- * @property {any} g5 the G5 plates and layout (network-g5.js): the record of layoutG5 in network-g5-layout-pure.js, open (it gains `gliding`, `memoire`, `b2`…).
+ * @property {any} g5 the G5 plates and layout (network-g5.js): the record of layoutG5 in network-g5-layout-pure.js, open (it gains `gliding`, `memory`, `b2`…).
  * @property {Map<string, VizEntry & Record<string, any>>} aviz the session visuals, by ball key (network-viz.js). Each kind adds its own fields (`sph`, `halo`, `faces`, `ring`…, listed where network-viz.js sets them), so the record stays open.
  * @property {Map<string, VizEntry & Record<string, any>>} hviz the human visuals, by human key (network-viz.js). Same open fields as `aviz`.
  * @property {Map<string, VizEntry & Record<string, any>>} tviz the thread visuals, by diamond key `t:<id>` (network-viz.js). Same open fields as `aviz`.

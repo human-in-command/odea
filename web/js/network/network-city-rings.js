@@ -18,7 +18,7 @@ import { releaseLater } from './network-release.js';
 import { shownOf } from './network-sieve.js';
 
 /** How high the human stands, and the rings below: both over the tallest tower. */
-export const SUN_HEIGHT = G5.socle + CITY_HEIGHT + 150, RING_HEIGHT = G5.socle + CITY_HEIGHT + 45;
+export const SUN_HEIGHT = G5.base + CITY_HEIGHT + 150, RING_HEIGHT = G5.base + CITY_HEIGHT + 45;
 /** The width of an arch and a wire against that of a track of as many (`trackWidth`), and the least a message takes. */
 const PART = { arch: 0.6, wire: 0.34 }, DROP_LEAST = 2.6;
 /**

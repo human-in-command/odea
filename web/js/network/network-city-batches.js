@@ -135,7 +135,7 @@ function drawTowers(/** @type {any} */ g, /** @type {any} */ V, /** @type {any} 
       now, start: Math.abs(shaft.x * 0.013 + shaft.z * 0.029) % 1, still });
     rises.set(v.n.id, up);
     if (s) heads.set(v.n.id, { sess: s, x: shaft.x, z: shaft.z, h: up.h });
-    const at = { x: shaft.x, z: shaft.z, r: G5.rayonColonne * shaft.w * WIDER, h: up.h, run: up.run };
+    const at = { x: shaft.x, z: shaft.z, r: G5.columnRadius * shaft.w * WIDER, h: up.h, run: up.run };
     if (lit) {
       solid.push({ ...at, color: shaft.color, fill: 1, edge: 0.9, lift: 1 });
       glow.push({ x: at.x, y: 1.5, z: at.z, size: at.r * 2 + 37, flat: true, color: shaft.color, opacity: 0.6 });
@@ -206,7 +206,7 @@ export function drawColumnLots() {
   if (grown || !forest || face) drawForestMarks(g, V, scene, grown);
   // closed, unlike the stems: a flat head seen from above is a disc, not a tube
   if (!g.geo.head) {
-    g.geo.head = new V.THREE.CylinderGeometry(G5.rayonColonne, G5.rayonColonne, 1, 8, 1).translate(0, -0.5, 0);
+    g.geo.head = new V.THREE.CylinderGeometry(G5.columnRadius, G5.columnRadius, 1, 8, 1).translate(0, -0.5, 0);
   }
   const heads = grown ? grown.heads : forest && !face ? null : [];
   if (heads) {
@@ -216,7 +216,7 @@ export function drawColumnLots() {
   if (stems) {
     // open and untextured: the column's gradient would ring every segment
     if (!g.geo.stem) {
-      g.geo.stem = new V.THREE.CylinderGeometry(G5.rayonColonne, G5.rayonColonne, 1, 6, 1, true).translate(0, -0.5, 0);
+      g.geo.stem = new V.THREE.CylinderGeometry(G5.columnRadius, G5.columnRadius, 1, 6, 1, true).translate(0, -0.5, 0);
     }
     draw(g, V, scene, 'stems', g.geo.stem, stems, {
       object: (/** @type {any} */ buffer, /** @type {any} */ look) => new V.THREE.Mesh(buffer, new V.THREE.MeshBasicMaterial(look)) });

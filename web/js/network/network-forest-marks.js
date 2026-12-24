@@ -91,7 +91,7 @@ function feetOf(/** @type {any} */ g, /** @type {any} */ V, /** @type {any[]} */
 
 /** The lights under the teams (`groveLights`), lying on the ground. */
 function groveOf(/** @type {any} */ g, /** @type {any} */ V, /** @type {Set<string>} */ alive) {
-  return feetOf(g, V, groveLights(g.g5?.iles || [], alive).map((l) => ({ x: l.x, z: l.z, size: l.r * GROVE_SPREAD,
+  return feetOf(g, V, groveLights(g.g5?.islands || [], alive).map((l) => ({ x: l.x, z: l.z, size: l.r * GROVE_SPREAD,
     strength: l.strength, color: new V.THREE.Color(g.repoTints?.get(l.repo) || paletteScene().gris) })));
 }
 
@@ -103,7 +103,7 @@ function rightOf(/** @type {any} */ cam) {
 
 /** The points the framing of the forest holds, seen from the camera (`forestPoints`). */
 export function framePoints(/** @type {any} */ g, /** @type {any} */ cam, /** @type {number} */ height) {
-  return forestPoints(g.g5?.iles || [], rightOf(cam), height);
+  return forestPoints(g.g5?.islands || [], rightOf(cam), height);
 }
 
 /** The texts already written, by what they show: a step of the bar changes one of them. */
@@ -171,7 +171,7 @@ function scaleOf(/** @type {any} */ V, /** @type {{full: number, at: number, spa
 export function turnScale(/** @type {any} */ g) {
   const group = g.columnLots?.get('scale')?.objects[0];
   if (!group) return;
-  const right = rightOf(g.G.camera()), far = leftReach(g.g5?.iles || [], right) + SCALE_GAP;
+  const right = rightOf(g.G.camera()), far = leftReach(g.g5?.islands || [], right) + SCALE_GAP;
   group.position.set(-right.x * far, 0, -right.z * far);
   group.rotation.y = Math.atan2(-right.z, right.x);
 }

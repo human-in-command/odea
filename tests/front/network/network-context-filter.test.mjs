@@ -20,31 +20,31 @@ test('G5 regression: resetting memory on context filter switch leaves zero ghost
   const now = 1_700_000_000_000;
   const bothLayout = G5.layoutG5({
     sessions: [
-      { id: 's:w1', code: 'w1', repo: 'work-repo', travaille: false, pct: 30 },
-      { id: 's:p1', code: 'p1', repo: 'personal-repo', travaille: false, pct: 40 },
+      { id: 's:w1', code: 'w1', repo: 'work-repo', working: false, pct: 30 },
+      { id: 's:p1', code: 'p1', repo: 'personal-repo', working: false, pct: 40 },
     ],
-    fils: [],
-    humains: [{ id: 'h:op@odea' }],
+    threads: [],
+    humans: [{ id: 'h:op@odea' }],
   }, { format: 16 / 9, now });
-  assert.deepEqual(bothLayout.iles.map((i) => i.repo).sort(), ['personal-repo', 'work-repo']);
+  assert.deepEqual(bothLayout.islands.map((i) => i.repo).sort(), ['personal-repo', 'work-repo']);
 
   // Keeping organic memory turns removed repos into ghost islands (expected for natural departures).
   const withMemory = G5.layoutG5({
-    sessions: [{ id: 's:w1', code: 'w1', repo: 'work-repo', travaille: false, pct: 30 }],
-    fils: [],
-    humains: [{ id: 'h:op@odea' }],
-  }, { format: 16 / 9, memoire: bothLayout.memoire, now: now + 1000 });
-  assert.equal(withMemory.iles.some((i) => i.repo === 'personal-repo' && i.n === 0), true,
+    sessions: [{ id: 's:w1', code: 'w1', repo: 'work-repo', working: false, pct: 30 }],
+    threads: [],
+    humans: [{ id: 'h:op@odea' }],
+  }, { format: 16 / 9, memory: bothLayout.memory, now: now + 1000 });
+  assert.equal(withMemory.islands.some((i) => i.repo === 'personal-repo' && i.n === 0), true,
     'organic decay keeps a ghost island when memory is preserved');
 
   // Clearing memory on a context filter switch removes filtered islands immediately.
   const afterFilterSwitch = G5.layoutG5({
-    sessions: [{ id: 's:w1', code: 'w1', repo: 'work-repo', travaille: false, pct: 30 }],
-    fils: [],
-    humains: [{ id: 'h:op@odea' }],
-  }, { format: 16 / 9, memoire: null, now: now + 1000 });
-  assert.deepEqual(afterFilterSwitch.iles.map((i) => i.repo), ['work-repo']);
-  assert.equal(afterFilterSwitch.iles.every((i) => i.n > 0 && i.fade === undefined), true);
+    sessions: [{ id: 's:w1', code: 'w1', repo: 'work-repo', working: false, pct: 30 }],
+    threads: [],
+    humans: [{ id: 'h:op@odea' }],
+  }, { format: 16 / 9, memory: null, now: now + 1000 });
+  assert.deepEqual(afterFilterSwitch.islands.map((i) => i.repo), ['work-repo']);
+  assert.equal(afterFilterSwitch.islands.every((i) => i.n > 0 && i.fade === undefined), true);
 });
 
 test('tokensCacheKey and matchingTokensRead keep the token strip aligned with the active mode', () => {

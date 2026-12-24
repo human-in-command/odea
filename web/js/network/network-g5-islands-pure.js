@@ -26,10 +26,10 @@ export function setGuests(guests, posFrom, posH, nHumans, r = G5) {
   let freeOnes = 0;
   for (const x of guests) {
     // `filter(Boolean)` leaves the places found
-    const ps = /** @type {ThreadPlace[]} */ ((x.fils || []).map((id) => posFrom.get(id)).filter(Boolean));
+    const ps = /** @type {ThreadPlace[]} */ ((x.threads || []).map((id) => posFrom.get(id)).filter(Boolean));
     if (!ps.length) {
       const edge = ((nHumans - 1) / 2) * 40 + 40;
-      posH.set(x.id, { x: (freeOnes % 2 ? -1 : 1) * (edge + Math.floor(freeOnes / 2) * 40), y: r.hautHumain, z: 0 });
+      posH.set(x.id, { x: (freeOnes % 2 ? -1 : 1) * (edge + Math.floor(freeOnes / 2) * 40), y: r.humanHeight, z: 0 });
       freeOnes++;
       continue;
     }
@@ -42,12 +42,12 @@ export function setGuests(guests, posFrom, posH, nHumans, r = G5) {
     // outward (away from the center, where the human is); at the center: forward
     const d = Math.hypot(g.cx, g.cz);
     const ux = d > 1e-6 ? g.cx / d : 0, uz = d > 1e-6 ? g.cz / d : 1;
-    const pas = g.rf + 14;
+    const step = g.rf + 14;
     g.xs.forEach((x, i) => {
       const a = (i - (g.xs.length - 1) / 2) * 0.6;   // a fan around the axis
       const ca = Math.cos(a), sa = Math.sin(a);
       const vx = ux * ca - uz * sa, vz = ux * sa + uz * ca;
-      posH.set(x.id, { x: g.cx + vx * pas, y: r.hautHumain, z: g.cz + vz * pas });
+      posH.set(x.id, { x: g.cx + vx * step, y: r.humanHeight, z: g.cz + vz * step });
     });
   }
 }
@@ -73,5 +73,5 @@ export function g5SessionPositions(O, r) {
  */
 export function g5CircleOf(islands, lentShares, r) {
   const there = islands.filter((island) => !island.ghost), home = there.filter((island) => !lentShares.has(island.repo));
-  return Math.max(60, extentOf(home.length ? home : there)) + r.margeCercle;
+  return Math.max(60, extentOf(home.length ? home : there)) + r.circleMargin;
 }

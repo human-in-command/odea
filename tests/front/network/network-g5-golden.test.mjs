@@ -3,7 +3,7 @@
 // recaptured when the crown began to order its islands around the human (network-g5-around-pure.js). Every branch is
 // covered — the cold crown, the cold B2 perimeter, the anchored second run, an island lost
 // (ghost, shrink, glide at start/mid/end), an island arriving, a tightened ring — and each
-// chain feeds the previous run's memoire back, like the view does between two ticks.
+// chain feeds the previous run's memory back, like the view does between two ticks.
 //
 // The comparison is bit-exact: layoutG5 is deterministic (its clock is a setting), so the
 // same operations in the same order give the same floats. A moved pixel is a different
@@ -38,11 +38,11 @@ assert.ok(files.length >= 6, `expected the g5 fixtures, found ${files.length}`);
 for (const f of files) {
   const fx = JSON.parse(readFileSync(DIR + f, 'utf8'));
   test(`layoutG5 keeps the drawn positions to the pixel (${fx.name})`, () => {
-    let memoire = null;
+    let memory = null;
     fx.steps.forEach((step, i) => {
-      const out = layoutG5(step.entry, memoire ? { ...step.settings, memoire } : step.settings);
+      const out = layoutG5(step.entry, memory ? { ...step.settings, memory } : step.settings);
       assert.deepEqual(canon(out), step.expected, `step ${i + 1} of ${fx.name} moved`);
-      memoire = out.memoire;
+      memory = out.memory;
     });
   });
 }

@@ -63,9 +63,9 @@ export function layoutB2Perimeter(myCircleR, sharing, extSessions = [], targets 
   }
   const maxAgents = Math.max(0, ...extCountByOwner.values());
   const r = { ...G5, ...((targets && targets.r) || {}) };
-  const satR = r.rayonPersonne + Math.min(6, maxAgents) * r.rayonAgent;
-  const rIn = myCircleR + r.margeQuartier;
-  const baseOrbitR = rIn + satR + r.margePersonne;
+  const satR = r.personRadius + Math.min(6, maxAgents) * r.agentRadius;
+  const rIn = myCircleR + r.quarterMargin;
+  const baseOrbitR = rIn + satR + r.personMargin;
 
   const { teamSpecs, standaloneArc, standaloneSpecs } = perimeterSpecs(teams, standalonePeers, teamAngles, peerAngles, satR, rIn, baseOrbitR);
 
@@ -74,8 +74,8 @@ export function layoutB2Perimeter(myCircleR, sharing, extSessions = [], targets 
   const rTier2 = needsTwoTiers ? rTier1 + satR * 2 + 20 : baseOrbitR;
   // nobody around: the last circle is mine
   const alone = !teams.length && !standalonePeers.length && !(extSessions || []).length;
-  const rOut = alone ? myCircleR : (needsTwoTiers ? rTier2 : baseOrbitR) + satR + r.margePersonne;
-  const orgR = sharing && sharing.organization ? rOut + r.margeOrganisation : rOut;
+  const rOut = alone ? myCircleR : (needsTwoTiers ? rTier2 : baseOrbitR) + satR + r.personMargin;
+  const orgR = sharing && sharing.organization ? rOut + r.organizationMargin : rOut;
 
   const arc = { satR, rTier1, rTier2, needsTwoTiers, extCountByOwner };
   const quarters = [];
