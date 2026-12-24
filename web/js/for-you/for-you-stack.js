@@ -347,7 +347,7 @@ function decisionCard(q, zone) {
   function putDown(state, mainTaken) {
     slots(form).forEach((b, i) => {
       const on = state.o.includes(i);
-      if (b.checked !== on) { b.checked = on; b.dispatchEvent(new Event('change')); }
+      if (b.checked !== on) { b.checked = on; b.dispatchEvent(new Event('change', { bubbles: true })); }
     });
     redraw();
     if (mainTaken && cardForm.field) cardForm.field.focus();
@@ -365,7 +365,7 @@ function decisionCard(q, zone) {
     if (yes) ptState.multi.add(rid);
     else {
       ptState.multi.delete(rid);
-      for (const b of slots(form)) if (b.checked) { b.checked = false; b.dispatchEvent(new Event('change')); }
+      for (const b of slots(form)) if (b.checked) { b.checked = false; b.dispatchEvent(new Event('change', { bubbles: true })); }
     }
     if (multiB) {
       multiB.textContent = yes ? t('pt.single') : t('pt.multi');
