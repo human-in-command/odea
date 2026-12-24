@@ -111,12 +111,13 @@ func (d *depositedPanels) setWarnings(w []apiv3.DeckWarning) {
 	}
 }
 
-// questionLine: the first line of what the human will see, the question or its absence.
+// questionLine: the question kept on the document, said as not shown to the human;
+// "" when the document has none.
 func questionLine(d *apiv3.DeckResponse) string {
 	if d.Question == nil || strings.TrimSpace(*d.Question) == "" {
-		return "no question"
+		return ""
 	}
-	return "Question: \"" + OneLine(*d.Question, deckQuestionMax) + "\""
+	return "Question (kept, not shown to the human): \"" + OneLine(*d.Question, deckQuestionMax) + "\""
 }
 
 // choiceListFor: the choices of a panel as --choices takes them, the recommended one marked.

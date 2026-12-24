@@ -70,30 +70,48 @@ func TestChoiceListMarksTheRecommendedChoice(t *testing.T) {
 	}
 }
 
-func TestQuestionLineSaysWhenThereIsNone(t *testing.T) {
+func TestQuestionLineSaysTheQuestionIsNotShown(t *testing.T) {
 	d := &apiv3.DeckResponse{}
-	if got := questionLine(d); got != "no question" {
+	if got := questionLine(d); got != "" {
 		t.Errorf("no question: %q", got)
 	}
 	blank := "   "
 	d.Question = &blank
-	if got := questionLine(d); got != "no question" {
+	if got := questionLine(d); got != "" {
 		t.Errorf("blank question: %q", got)
 	}
 	q := "Which theme ships?"
 	d.Question = &q
-	if got := questionLine(d); got != `Question: "Which theme ships?"` {
+	if got := questionLine(d); got != `Question (kept, not shown to the human): "Which theme ships?"` {
 		t.Errorf("question: %q", got)
 	}
 }
 
 func TestWarningLinesNameTheCommandThatFixesThem(t *testing.T) {
 	lines := warningLines(nil, "42", "12", []apiv3.DeckWarning{
-		{Code: apiv3.DeckWarningNoQuestion, Message: "This deck asks for decisions but has no question."},
+		{Code: apiv3.DeckWarningQuestionNotShown, Message: "The question is not shown."},
 	})
-	if len(lines) != 2 || lines[0] != "warning: This deck asks for decisions but has no question." ||
-		lines[1] != `  fix: odea doc edit 42 12 --question "…"` {
+	if len(lines) != 2 || lines[0] != "warning: The question is not shown." ||
+		!strings.HasPrefix(lines[1], "  fix: odea doc edit 42 12.<n>, ") {
 		t.Errorf("question warning: %q", lines)
+	}
+}
+
+func TestUntitledPanelsAreFixedByTheKindOfTheirBlock(t *testing.T) {
+	titled := imagePanel(1, 1, "a.png", "Keep it?", keepRedoResp())
+	image := imagePanel(2, 2, "b.png", "", keepRedoResp())
+	body := "Body"
+	text := apiv3.BlockResponse{ID: 3, Position: 3, Type: apiv3.BlockTypeText, Content: &body, Choices: keepRedoResp()}
+	blocks := []apiv3.BlockResponse{titled, image, text}
+	got := untitledFixes(&apiv3.DeckResponse{ID: 12, Blocks: &blocks}, "42", "12")
+	if len(got) != 2 {
+		t.Fatalf("fixes: %q", got)
+	}
+	if got[0] != `  fix: odea doc edit 42 12.2 --caption "<its question>"` {
+		t.Errorf("file panel: %q", got[0])
+	}
+	if !strings.HasPrefix(got[1], "  fix: odea doc edit 42 12.3, its text starting with") {
+		t.Errorf("text panel: %q", got[1])
 	}
 }
 

@@ -95,10 +95,11 @@ func TestDeckWarnings(t *testing.T) {
 	choices := []DeckChoice{{Key: "a", Label: "A"}, {Key: "b", Label: "B"}}
 	rec := 1
 	question := "Which one?"
+	titled, plain, caption := "## Keep it?\n\nBody", "Body\n## not at the head", "Keep it?"
 	panels := func(n, withRec int) []Block {
 		out := make([]Block, 0, n)
 		for i := 0; i < n; i++ {
-			b := Block{ID: int64(i + 1), Choices: choices}
+			b := Block{ID: int64(i + 1), Type: "text", Content: &titled, Choices: choices}
 			if i < withRec {
 				b.Recommended = &rec
 			}
@@ -112,11 +113,17 @@ func TestDeckWarnings(t *testing.T) {
 		want []DeckWarningCode
 	}{
 		{"empty deck", Deck{}, nil},
-		{"choices without question", Deck{Blocks: panels(1, 0)}, []DeckWarningCode{DeckWarningNoQuestion}},
-		{"question and few panels", Deck{Question: &question, Blocks: panels(4, 0)}, nil},
-		{"five panels none recommended", Deck{Question: &question, Blocks: panels(5, 0)}, []DeckWarningCode{DeckWarningNoRecommendation}},
-		{"five panels all recommended", Deck{Question: &question, Blocks: panels(5, 5)}, nil},
-		{"both", Deck{Blocks: panels(6, 2)}, []DeckWarningCode{DeckWarningNoQuestion, DeckWarningNoRecommendation}},
+		{"no question, titled panels", Deck{Blocks: panels(1, 0)}, nil},
+		{"question kept but not shown", Deck{Question: &question, Blocks: panels(4, 0)}, []DeckWarningCode{DeckWarningQuestionNotShown}},
+		{"five panels none recommended", Deck{Blocks: panels(5, 0)}, []DeckWarningCode{DeckWarningNoRecommendation}},
+		{"five panels all recommended", Deck{Blocks: panels(5, 5)}, nil},
+		{"text without a heading at its head", Deck{Blocks: []Block{{ID: 1, Type: "text", Content: &plain, Choices: choices}}},
+			[]DeckWarningCode{DeckWarningNoPanelTitle}},
+		{"file with a caption", Deck{Blocks: []Block{{ID: 1, Type: "attachment", Caption: &caption, Choices: choices}}}, nil},
+		{"file without a caption", Deck{Blocks: []Block{{ID: 1, Type: "attachment", Choices: choices}}},
+			[]DeckWarningCode{DeckWarningNoPanelTitle}},
+		{"all three", Deck{Question: &question, Blocks: append(panels(5, 2), Block{ID: 9, Type: "attachment", Choices: choices})},
+			[]DeckWarningCode{DeckWarningQuestionNotShown, DeckWarningNoPanelTitle, DeckWarningNoRecommendation}},
 		{"read-only deck", Deck{Blocks: []Block{{ID: 1}}}, nil},
 	}
 	for _, c := range cases {
@@ -133,7 +140,7 @@ func TestDeckWarnings(t *testing.T) {
 			}
 		}
 	}
-	w := DeckWarnings(Deck{Question: &question, Blocks: panels(6, 2)})
+	w := DeckWarnings(Deck{Blocks: panels(6, 2)})
 	if len(w) != 1 || !strings.Contains(w[0].Message, "4 of the 6") {
 		t.Errorf("the warning must say how many panels miss a recommendation: %v", w)
 	}

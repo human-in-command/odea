@@ -1,19 +1,23 @@
 package domain
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
 
 // DeckWarningPanelThreshold is the number of decision panels from which a deck is
 // expected to recommend a choice on each of them.
 const DeckWarningPanelThreshold = 5
 
 // DeckWarnings lists what a deck still lacks, to attach to a write response. A
-// warning never refuses a call. A deck says what it asks once it offers choices, and
-// a deck with at least DeckWarningPanelThreshold decision panels recommends a choice
-// on each: one warning, which counts the panels still to decide that miss one. A panel
-// already decided is never asked for one: editing it would erase its answer.
+// warning never refuses a call. The human's screen does not show the deck's question:
+// each decision panel asks its own in its title. A deck with at least
+// DeckWarningPanelThreshold decision panels also recommends a choice on each. Each
+// warning comes once and counts the panels it is about. A panel already decided is asked
+// for nothing: editing it would erase its answer.
 func DeckWarnings(d Deck) []DeckWarning {
 	warnings := []DeckWarning{}
-	panels, open, missing := 0, 0, 0
+	panels, open, untitled, unrecommended := 0, 0, 0, 0
 	for _, b := range d.Blocks {
 		if !BlockAsksDecision(b) || b.PanelID != nil {
 			continue
@@ -23,22 +27,45 @@ func DeckWarnings(d Deck) []DeckWarning {
 			continue
 		}
 		open++
+		if !panelHasTitle(b) {
+			untitled++
+		}
 		if b.Recommended == nil {
-			missing++
+			unrecommended++
 		}
 	}
-	if panels > 0 && (d.Question == nil || *d.Question == "") {
+	if d.Question != nil && *d.Question != "" {
 		warnings = append(warnings, DeckWarning{
-			Code:    DeckWarningNoQuestion,
-			Message: "This deck asks for decisions but has no question. Add one line that says what the human is asked.",
+			Code:    DeckWarningQuestionNotShown,
+			Message: "The human's screen no longer shows the deck's question. It is kept; put it in the title of a panel still to decide.",
 		})
 	}
-	if panels >= DeckWarningPanelThreshold && missing > 0 {
+	if untitled > 0 {
+		warnings = append(warnings, DeckWarning{
+			Code: DeckWarningNoPanelTitle,
+			Message: fmt.Sprintf("%d of the %d decision panels still to decide have no title. Give each one a title that asks its question.",
+				untitled, open),
+		})
+	}
+	if panels >= DeckWarningPanelThreshold && unrecommended > 0 {
 		warnings = append(warnings, DeckWarning{
 			Code: DeckWarningNoRecommendation,
 			Message: fmt.Sprintf("%d of the %d decision panels still to decide recommend no choice. Recommend one on each panel where you have a view.",
-				missing, open),
+				unrecommended, open),
 		})
 	}
 	return warnings
+}
+
+// panelHasTitle reports whether the block that opens a panel names it: the caption of
+// a file, or a heading at the head of its text. What the title says is not judged.
+func panelHasTitle(b Block) bool {
+	if b.Type == "attachment" {
+		return b.Caption != nil && strings.TrimSpace(*b.Caption) != ""
+	}
+	if b.Content == nil {
+		return false
+	}
+	head, _, _ := strings.Cut(strings.TrimLeft(strings.ReplaceAll(*b.Content, "\r", "\n"), " \t\n"), "\n")
+	return headerHeadingPattern.MatchString(head)
 }

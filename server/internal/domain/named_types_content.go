@@ -417,6 +417,8 @@ type DeckWarningCode = apiv3.DeckWarningCode
 const (
 	DeckWarningNoQuestion       = apiv3.DeckWarningNoQuestion
 	DeckWarningNoRecommendation = apiv3.DeckWarningNoRecommendation
+	DeckWarningQuestionNotShown = apiv3.DeckWarningQuestionNotShown
+	DeckWarningNoPanelTitle     = apiv3.DeckWarningNoPanelTitle
 )
 
 // HumanReadState aliases apiv3.HumanReadState.
