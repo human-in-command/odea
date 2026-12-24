@@ -114,15 +114,17 @@ test('zooming back out to the opening distance brings the view back to where it 
 
 test('when the whole height fits, nothing slides up or down, and nothing slides at the opening', () => {
   assert.deepEqual(slid({ zoom: 1, x: 0, y: 0 }, { dx: 100, dy: 100, height: 1000 }, frame), { zoom: 1, x: 0, y: 0 });
-  // a zoom that holds the whole height keeps it still too
-  assert.equal(zoomed({ zoom: 1, x: 0, y: 0 }, 0.9, { x: 0, y: 0.9 }, frame).y, 0);
+  // a zoom still comes toward the pointer: the top of the forest stays where it was
+  const top = { x: 0, y: (frame.height - frame.lookY) / (frame.distance * HALF_VIEW) };
+  const near = zoomed({ zoom: 1, x: 0, y: 0 }, 0.5, top, frame);
+  assert.ok(Math.abs(under(near, top).y - under({ zoom: 1, x: 0, y: 0 }, top).y) < 1e-6);
 });
 
-test('a slide follows the pointer, and stops at the edges of the forest', () => {
+test('a slide follows the pointer, and keeps the middle of the view on the forest', () => {
   const view = { zoom: 0.5, x: 0, y: 0 }, high = frame.distance * 0.5 * HALF_VIEW;
   const down = slid(view, { dx: 0, dy: 10, height: 1000 }, frame);
   assert.ok(Math.abs(down.y - 2 * high / 1000 * 10) < 1e-9, 'a drag down brings the upper part into sight');
   const far = slid({ zoom: 0.3, x: 0, y: 0 }, { dx: -1e5, dy: 1e5, height: 1000 }, frame);
-  assert.ok(Math.abs(far.x - (frame.halfWidth - frame.distance * 0.3 * HALF_VIEW * frame.aspect)) < 1e-6, 'the sides stop at the edge of the forest');
-  assert.ok(Math.abs(far.y - (frame.height - frame.distance * 0.3 * HALF_VIEW - frame.lookY)) < 1e-6, 'the top stops at the top of the forest');
+  assert.equal(far.x, frame.halfWidth, 'the middle stops at the side of the forest');
+  assert.equal(far.y, frame.height - frame.lookY, 'the middle stops at the top of the forest');
 });

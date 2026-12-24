@@ -339,19 +339,15 @@ const halfSize = (/** @type {number} */ zoom, /** @type {Frame} */ frame) => {
 };
 
 /**
- * Keeps a view where the forest stays on screen: the edges of the view do not go past the edges
- * of the forest, unless the opening already did; when the whole height fits, it does not slide
- * up or down; back at the opening distance, it stands where it opened.
+ * Keeps the middle of the view on the forest, so that it stays on screen and a zoom can hold any
+ * of its points in place; back at the opening distance, the view stands where it opened.
  *
  * @param {View} view @param {Frame} frame
  * @returns {View}
  */
 function kept(view, frame) {
   if (view.zoom >= ZOOM_FAR) return { zoom: ZOOM_FAR, x: 0, y: 0 };
-  const { high, wide } = halfSize(view.zoom, frame);
-  const across = Math.max(0, frame.halfWidth - wide);
-  const fits = 2 * high >= frame.height;
-  const low = fits ? 0 : Math.min(0, high - frame.lookY), top = fits ? 0 : Math.max(0, frame.height - high - frame.lookY);
+  const across = frame.halfWidth, low = -frame.lookY, top = frame.height - frame.lookY;
   return { zoom: view.zoom, x: Math.max(-across, Math.min(across, view.x)), y: Math.max(low, Math.min(top, view.y)) };
 }
 
@@ -383,5 +379,7 @@ export function zoomed(view, factor, pointer, frame) {
  */
 export function slid(view, drag, frame) {
   const unit = 2 * halfSize(view.zoom, frame).high / Math.max(1, drag.height);
-  return kept({ zoom: view.zoom, x: view.x - drag.dx * unit, y: view.y + drag.dy * unit }, frame);
+  // when the whole height fits, there is nothing to slide up or down
+  const dy = 2 * halfSize(view.zoom, frame).high >= frame.height ? 0 : drag.dy;
+  return kept({ zoom: view.zoom, x: view.x - drag.dx * unit, y: view.y + dy * unit }, frame);
 }

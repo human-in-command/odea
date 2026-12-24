@@ -149,8 +149,11 @@ function bindGestures(/** @type {any} */ v) {
     if (moved) return;
     const id = columnUnder(v, ev), box = root.getBoundingClientRect(), share = (ev.clientX - box.left) / box.width;
     if (id) openSheet(v, id);
-    else if (share < 0.17 && v.order[1]) v.focus = v.order[1];
-    else if (share > 0.83 && v.order[2]) v.focus = v.order[2];
+    else {
+      const next = share < 0.17 ? v.order[1] : share > 0.83 ? v.order[2] : null;
+      // the project brought in front is seen from the start
+      if (next) { v.focus = next; v.view = { zoom: 1, x: 0, y: 0 }; }
+    }
   });
 }
 
