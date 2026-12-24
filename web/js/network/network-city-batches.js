@@ -10,8 +10,12 @@
 
 import { lotsOf, lotsSignature } from './network-city-batches-pure.js';
 import { CITY_HEIGHT } from './network-city-places-pure.js';
+import { BLOCK_HEIGHT } from './network-circuit-size-pure.js';
+import { CIRCUIT_LEVELS, circuitTowers, moveCircuitTowers } from './network-circuit-towers.js';
+import { lightProjectColor } from './network-view-colors-pure.js';
+import { sessionLevelInfo } from '../participants/model-pure.js';
 import { pastWarmth } from './network-city-past.js';
-import { cacheWarmth, outputRate, rise } from './network-city-rise-pure.js';
+import { CITY_FLOOR, cacheWarmth, outputRate, rise } from './network-city-rise-pure.js';
 import { cacheLifetimeMinutes } from './network-signs-pure.js';
 import { births, clearLineage, drawLine, drawSparks } from './network-city-lineage.js';
 import { isHibernatedSession } from '../sessions/warm-hibernate-pure.js';
@@ -87,11 +91,12 @@ function draw(g, V, scene, kind, geometry, copies, make) {
 
 /** The kinds of lots the city draws, and how much wider than its shaft a tower is. */
 const TOWERS = ['solid', 'fading', 'outline', 'glow'], WIDER = 1.1;
+const CIRCUIT_TOWERS = CIRCUIT_LEVELS.flatMap((level) => [`circuit-${level}`, `circuit-${level}-glass`]);
 /** The reach of the light of the human. */
 const SUN = 75;
 
 function clearTowers(/** @type {any} */ g, /** @type {any} */ scene) {
-  for (const kind of TOWERS) {
+  for (const kind of [...TOWERS, ...CIRCUIT_TOWERS]) {
     if (g.columnLots.has(kind)) discard(scene, g.columnLots.get(kind));
     g.columnLots.delete(kind);
   }
@@ -111,9 +116,36 @@ function raise(/** @type {any[]} */ objects, /** @type {any[]} */ items, /** @ty
   }
 }
 
+function projectColor(/** @type {any} */ V, /** @type {any} */ color, /** @type {boolean} */ light) {
+  const own = new V.THREE.Color(color);
+  const darker = light ? lightProjectColor(`#${own.getHexString()}`) : null;
+  return darker ? new V.THREE.Color(darker) : own;
+}
+
+function drawCircuit(/** @type {any} */ g, /** @type {any} */ V, /** @type {any} */ scene, /** @type {any[]} */ towers) {
+  const P = paletteScene();
+  const paper = getComputedStyle(document.documentElement).getPropertyValue('--view-ground').trim();
+  for (const kind of CIRCUIT_TOWERS) {
+    const items = towers.filter((s) => kind === `circuit-${s.level}${s.glass ? '-glass' : ''}`);
+    const sig = P.version + items.map((s) => `${s.x.toFixed(1)},${s.z.toFixed(1)},${s.r.toFixed(1)},${s.color.getHex()},${+s.working}${+s.striped}${+s.dimmed}`).join('|');
+    const had = g.columnLots.get(kind);
+    let objects = had?.objects;
+    if (had?.sig !== sig) {
+      if (had) discard(scene, had);
+      objects = items.length ? [circuitTowers(V.THREE, items, { glass: items[0].glass, light: P.clair, paper })] : [];
+      for (const o of objects) scene.add(o);
+      g.columnLots.set(kind, { sig, objects });
+    }
+    for (const o of objects) moveCircuitTowers(o, items, !REDUCED && replayCut() === null);
+  }
+}
+
 /** The towers of the city and the light at their foot, redone when what they show changed. */
 function drawTowers(/** @type {any} */ g, /** @type {any} */ V, /** @type {any} */ scene, /** @type {any[]} */ columns) {
   const P = paletteScene(), light = P.clair, rest = new V.THREE.Color(P.repos);
+  const round = !!rendered().circuit;
+  if (g.roundTowers !== round) { g.towerRises = undefined; clearTowers(g, scene); g.roundTowers = round; }
+  /** @type {any[]} */ const circuit = [];
   /** @type {any[]} */ const solid = [];
   /** @type {any[]} */ const fading = [];
   /** @type {any[]} */ const outline = [];
@@ -133,12 +165,15 @@ function drawTowers(/** @type {any} */ g, /** @type {any} */ V, /** @type {any} 
     // a session being born waits in the ground for its spark, then comes out of it
     const had = g.towerRises?.get(v.n.id), waits = unborn.has(v.n.id);
     const up = rise(had, { read: waits ? 0 : shaft.h, rate: outputRate(g.courbes?.get(s?.session_id)),
-      now, start: Math.abs(shaft.x * 0.013 + shaft.z * 0.029) % 1, still });
+      now, start: Math.abs(shaft.x * 0.013 + shaft.z * 0.029) % 1, still, floor: round ? BLOCK_HEIGHT : CITY_FLOOR });
     rises.set(v.n.id, up);
     if (s) heads.set(v.n.id, { sess: s, x: shaft.x, z: shaft.z, h: up.h });
-    const at = { x: shaft.x, z: shaft.z, r: G5.columnRadius * shaft.w * WIDER, h: up.h, run: up.run };
+    const at = { x: shaft.x, z: shaft.z, r: G5.columnRadius * shaft.w * (round ? 1 : WIDER), h: up.h, run: up.run };
+    const tower = () => ({ ...at, level: sessionLevelInfo(s)?.key || 'basic', dimmed: !!v.dim,
+      color: projectColor(V, g.repoTints?.get(repoG5(v.n)) || shaft.color, light) });
     if (lit) {
-      solid.push({ ...at, color: shaft.color, fill: 1, edge: 0.9, lift: 1 });
+      if (round) circuit.push({ ...tower(), glass: false, working: true, striped: false });
+      else solid.push({ ...at, color: shaft.color, fill: 1, edge: 0.9, lift: 1 });
       glow.push({ x: at.x, y: 1.5, z: at.z, size: at.r * 2 + 37, flat: true, color: shaft.color, opacity: 0.6 });
       glow.push({ x: at.x, y: Math.round(at.h / 3) * 3 + 2, z: at.z, size: at.r * 1.4 + 24, flat: false, color: shaft.color, opacity: light ? 0.3 : 0.42 });
       continue;
@@ -146,6 +181,10 @@ function drawTowers(/** @type {any} */ g, /** @type {any} */ V, /** @type {any} 
     // waiting on a warm cache: the tower of work, its lights still and nothing on the ground
     const warm = !s || asleep || v.dim ? 0 : then !== null ? pastWarmth(s, then)
       : cacheWarmth(s.metrics?.measured_for || s.metrics?.measured_at, cacheLifetimeMinutes(s.agent_type), Date.now());
+    if (round) {
+      circuit.push({ ...tower(), glass: warm <= 0, working: false, striped: asleep });
+      continue;
+    }
     // the column at rest wears the grey of rest: a lit tower wears its project
     const own = warm > 0 ? new V.THREE.Color(g.repoTints?.get(repoG5(v.n)) || shaft.color) : shaft.color;
     if (warm >= 1) solid.push({ ...at, color: own, fill: 1, edge: 0.7, lift: 0.3, warm: true });
@@ -163,6 +202,7 @@ function drawTowers(/** @type {any} */ g, /** @type {any} */ V, /** @type {any} 
     glow.push({ x: v.n.x, y: v.n.y, z: v.n.z, size: SUN, flat: false, color: new V.THREE.Color(colorsHuman(v.n).de), opacity: (v.dim ? 0.15 : 0.9) * (light ? 0.6 : 1) });
   }
   g.towerRises = rises;
+  if (round) drawCircuit(g, V, scene, circuit);
   drawLine(V, scene, heads);
   drawSparks(V, scene, now);
   const make = { solid: () => towers(V.THREE, solid, true, light), fading: () => towers(V.THREE, fading, false, light, true),

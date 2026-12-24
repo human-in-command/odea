@@ -1,18 +1,18 @@
 /*
  * Odea v2 — the user's interface, network-renders.js:
  * the table of renderings of the Network scene and the chosen one. Owner of the chosen
- * rendering name; closed list of values = `RENDERS` keys (`city`, `forest`), all
- * offered to the user (`OFFERED_RENDERS`).
+ * rendering name; closed list of values = `RENDERS` keys (`city`, `circuit`, `forest`);
+ * the user is offered `OFFERED_RENDERS`.
  *
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { CITY, FOREST } from './network-render-views.js';
-import { keepRendering, keptRendering } from './network-rendering-choice.js';
+import { CIRCUIT, CITY, FOREST } from './network-render-views.js';
+import { circuitOffered, keepRendering, keptRendering } from './network-rendering-choice.js';
 import { tp } from '../i18n/i18n-pure.js';
 
 /**
- * A rendering of the table: both renderings extend the same base (`network-render-views.js`),
+ * A rendering of the table: every rendering extends the same base (`network-render-views.js`),
  * the forest alone adds `forest`. The signatures below stay widened until
  * `network-render-views.js` is typed (#1758) and agrees with its callers: the base declares
  * `fil`, `peindreHumain` and `peindreSession` with fewer parameters than the scene passes
@@ -29,6 +29,7 @@ import { tp } from '../i18n/i18n-pure.js';
  *   anime?: any,
  *   agent: (n: unknown, r: number, col: string) => ReturnType<(typeof import('./network-render-views.js').CITY)['agent']> & {socle?: unknown},
  *   forest?: boolean,
+ *   circuit?: boolean,
  * }} RenderDef
  */
 
@@ -37,9 +38,10 @@ import { tp } from '../i18n/i18n-pure.js';
 /** @type {Record<string, RenderDef>} */
 export const RENDERS = {
   city: CITY,
+  circuit: CIRCUIT,
   forest: FOREST,
 };
-export const OFFERED_RENDERS = ['city', 'forest'];
+export const OFFERED_RENDERS = circuitOffered() ? ['city', 'circuit', 'forest'] : ['city', 'forest'];
 let nameRendered = keptRendering(OFFERED_RENDERS);
 export function rendered() { return RENDERS[nameRendered] || RENDERS.city; }
 

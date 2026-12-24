@@ -105,20 +105,29 @@ export function citySleepShare(/** @type {number|null|undefined} */ noteChars) {
 }
 
 /**
- * The height, in %, a column had at a past instant: the last context known by then. Null when
- * none is, or when the screen was not given the past contexts.
+ * The last context known by a past instant, or null.
  * @param {(number|null)[]|null|undefined} halfHours oldest first, ending with the half hour of `nowMs`
  * @param {number} nowMs @param {number} atMs
  */
-export function cityContextAt(halfHours, nowMs, atMs) {
+export function contextTokensAt(halfHours, nowMs, atMs) {
   if (!halfHours) return null;
   const half = HALF_HOUR * 1000;
   const back = Math.max(0, Math.floor(nowMs / half) - Math.floor((atMs - 1) / half));
   for (let i = halfHours.length - 1 - back; i >= 0; i--) {
     const tokens = halfHours[i];
-    if (tokens != null) return cityContextShare(tokens);
+    if (tokens != null) return tokens;
   }
   return null;
+}
+
+/**
+ * That context as the height of a column, in %.
+ * @param {(number|null)[]|null|undefined} halfHours oldest first, ending with the half hour of `nowMs`
+ * @param {number} nowMs @param {number} atMs
+ */
+export function cityContextAt(halfHours, nowMs, atMs) {
+  const tokens = contextTokensAt(halfHours, nowMs, atMs);
+  return tokens === null ? null : cityContextShare(tokens);
 }
 
 /** The seconds of work in a half hour from which a replayed session counts as working then. */
@@ -148,7 +157,7 @@ export function markThen(sessions, atMs, nowMs) {
   for (const s of sessions) {
     if (atMs === null) { delete s.__then; continue; }
     const then = cityWorkAt(s.work_half_hours, nowMs, atMs);
-    s.__then = { ...then, context: cityContextAt(s.context_half_hours, nowMs, atMs), unborn: Date.parse(s.started_at) >= atMs && !then.pct && !then.works };
+    s.__then = { ...then, context: cityContextAt(s.context_half_hours, nowMs, atMs), tokens: contextTokensAt(s.context_half_hours, nowMs, atMs), unborn: Date.parse(s.started_at) >= atMs && !then.pct && !then.works };
   }
 }
 

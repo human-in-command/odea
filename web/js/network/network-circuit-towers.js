@@ -1,0 +1,157 @@
+// @ts-check
+
+import { BLOCK_HEIGHT } from './network-circuit-size-pure.js';
+import { levelSection } from './network-level-shape-pure.js';
+import { CITY_PAUSE } from './network-city-rise-pure.js';
+
+/** @typedef {import('./network-style-3d.js').Lib3d} Lib3d */
+
+/**
+ * @typedef {{x: number, z: number, r: number, h: number, run: number, level: string,
+ *   color: {r: number, g: number, b: number}, working: boolean, striped: boolean, dimmed: boolean}} CircuitTower
+ */
+
+export const CIRCUIT_LEVELS = ['basic', 'standard', 'advanced', 'expert', 'max'];
+
+/** @param {string} level */
+function outlineOf(level) {
+  return levelSection(level).points.filter((_, i) => i % 2 === 0).map((p) => [-p.y, p.x]);
+}
+
+/** @param {Lib3d} T @param {string} level */
+function towerShape(T, level) {
+  const loop = outlineOf(level), n = loop.length;
+  /** @type {number[]} */ const position = [], normal = [], cap = [], hollow = [], index = [];
+  const out = loop.map((_, i) => {
+    const a = loop[(i + n - 1) % n], b = loop[(i + 1) % n], u = b[0] - a[0], v = b[1] - a[1], l = Math.hypot(u, v) || 1;
+    return [v / l, -u / l];
+  });
+  const far = Math.max(...loop.map(([x, z]) => Math.hypot(x, z)));
+  for (let i = 0; i <= n; i++) {
+    const [x, z] = loop[i % n], [a, b] = out[i % n], h = Math.hypot(x, z) / far;
+    for (const y of [0, 1]) {
+      position.push(x, y, z);
+      normal.push(a, 0, b);
+      cap.push(0);
+      hollow.push(h);
+    }
+  }
+  for (let i = 0; i < n; i++) {
+    const a = i * 2;
+    index.push(a, a + 1, a + 2, a + 2, a + 1, a + 3);
+  }
+  const center = position.length / 3;
+  position.push(0, 1, 0);
+  normal.push(0, 1, 0);
+  cap.push(1);
+  hollow.push(1);
+  for (let i = 0; i <= n; i++) {
+    const [x, z] = loop[i % n];
+    position.push(x, 1, z);
+    normal.push(0, 1, 0);
+    cap.push(2);
+    hollow.push(1);
+  }
+  for (let i = 0; i < n; i++) index.push(center, center + 2 + i, center + 1 + i);
+  const g = new T.InstancedBufferGeometry();
+  g.setAttribute('position', new T.Float32BufferAttribute(position, 3));
+  g.setAttribute('normal', new T.Float32BufferAttribute(normal, 3));
+  g.setAttribute('cap', new T.Float32BufferAttribute(cap, 1));
+  g.setAttribute('hol', new T.Float32BufferAttribute(hollow, 1));
+  g.setIndex(index);
+  return g;
+}
+
+const VERTEX = `attribute vec4 iPlace; attribute vec3 iColor; attribute vec4 iRun, iState; attribute float cap, hol;
+  varying vec3 vC, vN, vV; varying vec4 vR, vS; varying float vCap, vHol, vY, vH; varying vec2 vP;
+  void main(){ vC=iColor; vR=iRun; vS=iState; vCap=cap; vHol=hol; vN=normal; vH=iPlace.w; vY=position.y*vH; vP=position.xz;
+    vec3 p=vec3(position.x*iPlace.z,vY,position.z*iPlace.z)+vec3(iPlace.x,0.0,iPlace.y); vV=cameraPosition-p;
+    gl_Position=projectionMatrix*viewMatrix*vec4(p,1.0); if(vH<0.05) gl_Position=vec4(2.0,2.0,2.0,1.0); }`;
+
+const HEAD = `uniform float uLight; uniform vec3 uPaper;
+  varying vec3 vC, vN, vV; varying vec4 vR, vS; varying float vCap, vHol, vY, vH; varying vec2 vP;
+  const float FL=${BLOCK_HEIGHT.toFixed(1)};
+  float ln(float d, float w){ return 1.0-smoothstep(w-0.6,w+0.6,d); }
+  void main(){ vec3 n=normalize(vN), v=normalize(vV); bool roof=vCap>0.5; float up=vY/max(vH,0.01), fy=max(fwidth(vY),1e-4), face=abs(dot(n,v));
+    float shade=roof?1.0:0.42+0.58*max(0.0,dot(n,normalize(vec3(-0.80,0.0,0.60)))); shade*=roof?1.0:mix(0.62,1.0,smoothstep(0.62,0.98,vHol));
+    float rim=roof?ln((vCap-1.0>0.0?(2.0-vCap)/max(fwidth(vCap),1e-5):99.0),1.2):0.0;
+    float foot=roof?0.0:ln(vY/fy,1.1), turn=roof?0.0:smoothstep(0.34,0.12,face), y=vY/FL, count=max(1.0,ceil(vH/FL-0.01)), k=min(floor(y),count-1.0), joint=roof?0.0:ln(min(fract(y),1.0-fract(y))/max(fwidth(y),1e-5),0.8)*(1.0-smoothstep(0.12,0.4,fwidth(y))); if(vY<0.3||vH-vY<0.3) joint=0.0;
+    vec3 white=vec3(1.0), col;`;
+
+const GLASS = `
+    float e=max(max(rim,foot),max(turn*0.9,roof?0.0:joint*0.22)), a=mix(uLight>0.5?0.13:0.10,uLight>0.5?0.95:0.85,e);
+    vec3 line=uLight>0.5?mix(vC,vec3(0.25,0.28,0.33),0.35):mix(vC,white,0.35); col=mix(uLight>0.5?vC:vC*0.55,line,e);
+    { float f=vS.x*0.92*(1.0-e); col=mix(col,uLight>0.5?mix(vC,white,0.72):white,f); a=mix(a,1.0,vS.x*0.8); }
+    float sx=(roof?(vP.x+vP.y)*3.2:atan(vP.y,vP.x)*2.4+vY*0.55), st=smoothstep(0.32,0.32+fwidth(sx)*1.5+0.02,abs(fract(sx)-0.5)*2.0-0.18);
+    if(vS.y>0.01){ float q=vS.y*st; a=max(a,q*(uLight>0.5?0.62:0.50)); col=mix(col,uLight>0.5?vC:mix(vC,white,0.12),q*(1.0-e)); }
+    col=mix(col,uPaper,vS.z*0.80); a*=1.0-0.6*vS.z;`;
+
+const SOLID = `
+    float work=vR.z; vec3 base=uLight>0.5?vC*(0.60+0.40*shade)*(0.94+0.12*up):vC*shade*(0.60+0.40*up);
+    vec3 rest=uLight>0.5?mix(base,uPaper,0.14):base*0.62; vec3 lit=uLight>0.5?base:mix(base*1.18,white,0.04+0.12*up*up); if(roof&&uLight<0.5) lit=mix(vC,white,0.22);
+    float lev=vR.x, d=(vR.y>0.0?lev-y:y-lev), here=work*step(0.0,lev)*step(abs(k-floor(lev)),0.5)*(roof?0.0:1.0), trail=roof?0.0:exp(-max(0.0,d)*0.55)*step(0.0,d), ahead=d<0.0?1.0:0.0;
+    lit*=1.0-0.24*ahead*(roof?0.0:1.0); lit=mix(lit,white,(uLight>0.5?0.22:0.30)*trail);
+    col=mix(rest,lit,work); col*=1.0-(uLight>0.5?0.30:0.34)*joint;
+    col=mix(col,white,here*(uLight>0.5?0.80:0.74)*(0.80+0.20*shade)); if(roof){ float t=work*step(count-1.0,floor(lev))*step(floor(lev),count-0.5); col=mix(col,white,t*(uLight>0.5?0.22:0.50)); }
+    col=mix(col,white,(roof?0.0:1.0)*step(k,0.5)*vR.w*(uLight>0.5?0.75:0.8));
+    col=mix(col,uLight>0.5?mix(vC,white,0.72):white,vS.x*0.92);
+    float e=max(rim,max(foot*0.7,turn*(uLight>0.5?0.75:0.0))); vec3 edge=uLight>0.5?vC*0.52:mix(vC,white,0.45);
+    col=mix(col,edge,e*(uLight>0.5?0.9:0.55)*(uLight>0.5?1.0:max(0.45,work))); float a=1.0;
+    col=mix(col,uPaper,vS.z*0.80);`;
+
+/** @param {boolean} glass */
+const fragment = (glass) => `${HEAD}${glass ? GLASS : SOLID}
+    gl_FragColor=vec4(col,a);
+    #include <colorspace_fragment>
+  }`;
+
+/** @param {Lib3d} T @param {Lib3d} g @param {string} name @param {number[]} values @param {number} size */
+function each(T, g, name, values, size) {
+  const attribute = new T.InstancedBufferAttribute(new Float32Array(values), size);
+  attribute.setUsage(T.DynamicDrawUsage);
+  g.setAttribute(name, attribute);
+}
+
+/**
+ * @param {Lib3d} T
+ * @param {CircuitTower[]} items all of the same level
+ * @param {{glass: boolean, light: boolean, paper: string}} look
+ * @returns {Lib3d}
+ */
+export function circuitTowers(T, items, { glass, light, paper }) {
+  const g = towerShape(T, items[0].level);
+  each(T, g, 'iPlace', items.flatMap((s) => [s.x, s.z, s.r, s.h]), 4);
+  each(T, g, 'iColor', items.flatMap((s) => [s.color.r, s.color.g, s.color.b]), 3);
+  each(T, g, 'iRun', items.flatMap((s) => [-9, 1, s.working ? 1 : 0, 0]), 4);
+  each(T, g, 'iState', items.flatMap((s) => [0, s.striped ? 1 : 0, s.dimmed ? 1 : 0, 0]), 4);
+  g.instanceCount = items.length;
+  const mesh = new T.Mesh(g, new T.ShaderMaterial({
+    uniforms: { uLight: { value: light ? 1 : 0 }, uPaper: { value: new T.Color(paper) } },
+    vertexShader: VERTEX, fragmentShader: fragment(glass),
+    transparent: glass, depthWrite: !glass, side: glass ? T.DoubleSide : T.FrontSide,
+  }));
+  mesh.frustumCulled = false;
+  mesh.renderOrder = glass ? 6 : 3;
+  mesh.raycast = () => {};
+  return mesh;
+}
+
+/**
+ * @param {Lib3d} mesh
+ * @param {CircuitTower[]} items those the mesh was made of, in the same order
+ * @param {boolean} moves
+ */
+export function moveCircuitTowers(mesh, items, moves) {
+  const place = mesh.geometry.attributes.iPlace, run = mesh.geometry.attributes.iRun;
+  items.forEach((s, i) => {
+    if (Math.abs(place.array[i * 4 + 3] - s.h) >= 0.02) {
+      place.array[i * 4 + 3] = s.h;
+      place.needsUpdate = true;
+    }
+    const floors = Math.max(1, Math.ceil(s.h / BLOCK_HEIGHT - 0.01));
+    const level = !s.working ? -9 : moves ? s.run * (floors + CITY_PAUSE) : floors - 1;
+    if (Math.abs(run.array[i * 4] - level) < 0.001) return;
+    run.array[i * 4] = level;
+    run.needsUpdate = true;
+  });
+}

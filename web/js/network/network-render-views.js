@@ -256,6 +256,16 @@ export const CITY = {
   },
 };
 
+export const CIRCUIT = {
+  ...CITY,
+  get nom() { return tp('net.rend_circuit'); },
+  circuit: true,
+  /** @param {any} G @param {any} V */
+  scene(G, V) {
+    return { ...BASE.scene(G, V), straight: true };
+  },
+};
+
 /** The forest of time: the city's places, each column a stem whose height is time. */
 export const FOREST = {
   ...CITY,

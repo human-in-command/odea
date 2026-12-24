@@ -21,6 +21,10 @@ export function keptRendering(offered) {
   return offered[0];
 }
 
+export function circuitOffered() {
+  try { return localStorage.getItem('odea_circuit_new') === '1'; } catch { return false; }
+}
+
 /** @param {string} name */
 export function keepRendering(name) {
   try { localStorage.setItem(STORE, name); } catch { /* same */ }

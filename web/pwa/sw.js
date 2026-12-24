@@ -274,6 +274,8 @@ const MODULES = [
   'network/network-birth.js',
   'network/network-bundle.js',
   'network/network-caption.js',
+  'network/network-circuit-size-pure.js',
+  'network/network-circuit-towers.js',
   'network/network-city-bases-pure.js',
   'network/network-city-batches-pure.js',
   'network/network-city-batches.js',
