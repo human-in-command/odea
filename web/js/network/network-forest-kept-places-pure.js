@@ -6,6 +6,7 @@
  */
 
 const RINGS = 8;
+const ORIGIN = { x: 0, z: 0 };
 const SPOKES = 12;
 
 /**
@@ -41,7 +42,7 @@ export function freeNear(near, placed, gap) {
  * @param {Newcomer[]} newcomers the sessions without a place, in order of arrival
  * @param {Map<string, Place>} fallback the places the crown gives, used without a launcher
  * @param {number} gap
- * @returns {Map<string, Place>} the kept places, with the newcomers placed
+ * @returns {Map<string, Place>} the kept places, with every newcomer placed: near its launcher, else at the crown's place, else near the origin
  */
 export function keepPlaces(kept, newcomers, fallback, gap) {
   /** @type {Map<string, Place>} */
@@ -49,7 +50,7 @@ export function keepPlaces(kept, newcomers, fallback, gap) {
   for (const n of newcomers) {
     if (out.has(n.id)) continue;
     const launcher = n.launcherId ? out.get(n.launcherId) : undefined;
-    const place = launcher ? freeNear(launcher, out, gap) : fallback.get(n.id) || null;
+    const place = (launcher && freeNear(launcher, out, gap)) || fallback.get(n.id) || freeNear(ORIGIN, out, gap);
     if (place) out.set(n.id, place);
   }
   return out;

@@ -1,22 +1,30 @@
 // @ts-check
 
 import { levelSides } from './network-level-shape-pure.js';
+import { sessionSign, signFactsOf } from './network-signs-pure.js';
+import { GROUND_Y, UNIT } from './network-forest-camera-pure.js';
 
 export const WIDTH_MIN = 4.5;
 export const WIDTH_SPAN = 41;
 export const WIDTH_REF_K = 300;
 export const WIDTH_EXPONENT = 0.62;
-export const PAST_LOW = 0.46;
-export const PAST_DECAY_MIN = 1000;
-export const ENDED_DIM = 0.35;
+export const THREAD_WIDTH = 5;
 export const LAYER_STEP_MS = 10 * 60000;
 export const ACTIVITY_REACH_MS = 7 * 24 * 3600000;
 export const SAMPLE_MS = 5 * 60000;
-export const STRIPE_PITCH = 16;
+export const REST_SHORT_MS = 60 * 60000;
+export const GLOW_AHEAD_MS = 30 * 60000;
+export const GLOW_WIDTH = 20;
+export const ROUND_SIDES = 16;
+export const STRIDE = 17;
+export const FORCE = Object.freeze({ work: 0, short: 1, long: 2, hibernated: 3, plain: 4 });
+export const STATE = Object.freeze({ working: 0, warm: 1, cold: 2, hibernated: 3, ended: 4, unborn: 5 });
+
+const SIGN_STATE = /** @type {Record<string, number>} */ ({ working: 0, note: 0, warm: 1, cold: 2, hibernated: 3 });
 
 /**
  * @typedef {[number, number]} Stamped
- * @typedef {{ at: number, level: string | null }} Effort
+ * @typedef {{ at: number, effort: string | null }} Effort
  * @typedef {object} Life
  * @property {string} code
  * @property {number} startMs
@@ -25,7 +33,7 @@ export const STRIPE_PITCH = 16;
  * @property {number | null} wokenMs
  * @property {string | null} successorCode
  * @property {string | null} succession
- * @property {Effort[]} efforts sorted by time
+ * @property {Effort[]} efforts the changes of effort, sorted by time: not the level
  * @property {Stamped[]} context
  * @property {Stamped[]} activity
  * @property {any} sess the overview session, for its present sign
@@ -35,15 +43,56 @@ export const STRIPE_PITCH = 16;
  * @typedef {object} Piece
  * @property {number} fromMs
  * @property {number} toMs
- * @property {number} width
- * @property {number} sides
- * @property {string | null} level
+ * @property {number} w0 the radius at the bottom
+ * @property {number} w1 the radius at the top
  * @property {'live' | 'thread' | 'step'} kind
- * @property {'work' | 'rest' | null} layer
- * @property {number} factor
- * @property {boolean} ended
+ * @property {number} force the passed force: FORCE values
+ * @property {string | null} level the level of the stretch: null when the data gives none
  * @property {string} code
  */
+
+class Sink {
+  /**
+   * @param {Float32ArrayConstructor | Uint32ArrayConstructor} Type
+   * @param {number} size
+   */
+  constructor(Type, size) {
+    this.data = new Type(size);
+    this.n = 0;
+  }
+
+  /** @param {number} extra the values to come */
+  reserve(extra) {
+    if (this.n + extra <= this.data.length) return;
+    const next = new /** @type {any} */ (this.data.constructor)(Math.max(this.data.length * 2, this.n + extra));
+    next.set(this.data.subarray(0, this.n));
+    this.data = next;
+  }
+
+  /** @param {number} value */
+  put(value) {
+    this.data[this.n++] = value;
+  }
+
+  /** @returns {any} the values written, in a buffer of their own size */
+  done() {
+    return this.data.slice(0, this.n);
+  }
+}
+
+/**
+ * @param {Stamped[]} series
+ * @param {number} at
+ * @returns {number} the index of the last entry at or before the instant, -1 when none
+ */
+function indexAtOrBefore(series, at) {
+  let lo = 0, hi = series.length - 1, found = -1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (series[mid][0] <= at) { found = mid; lo = mid + 1; } else hi = mid - 1;
+  }
+  return found;
+}
 
 /**
  * @param {Stamped[]} series
@@ -51,21 +100,26 @@ export const STRIPE_PITCH = 16;
  * @returns {number | null} the last value at or before the instant
  */
 function lastAtOrBefore(series, at) {
-  let lo = 0, hi = series.length - 1, found = -1;
-  while (lo <= hi) {
-    const mid = (lo + hi) >> 1;
-    if (series[mid][0] <= at) { found = mid; lo = mid + 1; } else hi = mid - 1;
-  }
-  return found < 0 ? null : series[found][1];
+  const i = indexAtOrBefore(series, at);
+  return i < 0 ? null : series[i][1];
 }
 
 /**
  * @param {number | null | undefined} tokens
- * @returns {number} the width of a column, in points: the least when the context is unknown
+ * @returns {number} the radius of a column, in points: the least when the context is unknown
  */
 export function widthOf(tokens) {
   if (tokens == null || !(tokens >= 0)) return WIDTH_MIN;
-  return WIDTH_MIN + WIDTH_SPAN * (tokens / 1000 / WIDTH_REF_K) ** WIDTH_EXPONENT;
+  return WIDTH_MIN + WIDTH_SPAN * Math.min(1, tokens / 1000 / WIDTH_REF_K) ** WIDTH_EXPONENT;
+}
+
+/**
+ * @param {number} t
+ * @param {number} nowMs
+ * @returns {number} the height of an instant: the same origin as the hour line, 8 hours ago on the ground
+ */
+export function heightOf(t, nowMs) {
+  return ((t - nowMs) / 60000) * UNIT + GROUND_Y;
 }
 
 /**
@@ -109,18 +163,19 @@ export function lifeAt(chain, at) {
 }
 
 /**
- * @param {number} ageMin minutes since the instant looked at
- * @returns {number} the strength of the past: 1 at the instant, lower further back
+ * @param {Life} life
+ * @param {number} at
+ * @returns {boolean} whether the session is hibernated at the instant
  */
-export function pastFactor(ageMin) {
-  return PAST_LOW + (1 - PAST_LOW) * Math.exp(-Math.max(0, ageMin) / PAST_DECAY_MIN);
+function hibernatedAt(life, at) {
+  return life.hibernatedMs !== null && at >= life.hibernatedMs && (life.wokenMs === null || at < life.wokenMs);
 }
 
 /**
  * @param {Life} life
  * @param {number} at
  * @param {number} nowMs
- * @returns {'work' | 'rest' | null} the layer of a slice of the past, null beyond the reach
+ * @returns {'work' | 'rest' | null} the layer of the slice of the past, null beyond the reach
  */
 export function layerAt(life, at, nowMs) {
   if (nowMs - at > ACTIVITY_REACH_MS) return null;
@@ -130,61 +185,100 @@ export function layerAt(life, at, nowMs) {
 }
 
 /**
- * @param {Life} life
+ * @param {Stamped[]} series
  * @param {number} at
- * @param {number} nowMs
- * @returns {Piece} the piece of a life alive at the instant
+ * @returns {number | null} the start of the last slice of work at or before the instant
  */
-function livePiece(life, at, nowMs) {
-  const hibernated = life.hibernatedMs !== null && at >= life.hibernatedMs && (life.wokenMs === null || at < life.wokenMs);
-  const effort = lastEffort(life.efforts, at);
-  return {
-    fromMs: at, toMs: at, width: widthOf(lastAtOrBefore(life.context, at)), sides: levelSides(effort), level: effort,
-    kind: hibernated ? 'thread' : 'live', layer: layerAt(life, at, nowMs), factor: pastFactor((nowMs - at) / 60000),
-    ended: life.endMs <= nowMs, code: life.code,
-  };
+function lastWorkAt(series, at) {
+  for (let i = indexAtOrBefore(series, at); i >= 0; i--) if (series[i][1] > 0) return series[i][0];
+  return null;
 }
 
 /**
- * @param {Effort[]} efforts sorted by time
+ * @param {Life} life
  * @param {number} at
- * @returns {string | null} the level in force at the instant
+ * @param {number} nowMs
+ * @returns {number} the passed force of the session at the instant
  */
-function lastEffort(efforts, at) {
-  let level = null;
-  for (const e of efforts) {
-    if (e.at > at) break;
-    level = e.level;
-  }
-  return level;
+function forceAt(life, at, nowMs) {
+  if (hibernatedAt(life, at)) return FORCE.hibernated;
+  const layer = layerAt(life, at, nowMs);
+  if (layer === null) return FORCE.plain;
+  if (layer === 'work') return FORCE.work;
+  const last = lastWorkAt(life.activity, at);
+  return last !== null && at - last < REST_SHORT_MS ? FORCE.short : FORCE.long;
+}
+
+/**
+ * @param {Life} life
+ * @param {number} at
+ * @param {number} nowMs
+ * @returns {number} the state of the session at the instant, a STATE value
+ */
+export function stateOfLife(life, at, nowMs) {
+  if (at >= nowMs) return SIGN_STATE[presentSignOf(life, nowMs)] ?? STATE.cold;
+  if (hibernatedAt(life, at)) return STATE.hibernated;
+  const last = lastWorkAt(life.activity, at);
+  const sign = sessionSign({
+    hibernated: false,
+    working: layerAt(life, at, nowMs) === 'work',
+    handoffAwaitingNote: false,
+    lastCallAt: last === null ? null : new Date(last).toISOString(),
+  }, life.lifetimeMin, at);
+  return SIGN_STATE[sign] ?? STATE.cold;
+}
+
+/**
+ * @param {Life} life
+ * @param {number} nowMs
+ * @returns {'hibernated' | 'working' | 'note' | 'warm' | 'cold'} the sign of the session now
+ */
+export function presentSignOf(life, nowMs) {
+  return sessionSign(signFactsOf(life.sess, life.working), life.lifetimeMin, nowMs);
+}
+
+/**
+ * @param {Life[]} chain
+ * @param {number} at
+ * @returns {number} the radius of the column at the instant
+ */
+export function widthAt(chain, at) {
+  const life = lifeAt(chain, at);
+  return life ? widthOf(lastAtOrBefore(life.context, at)) : WIDTH_MIN;
 }
 
 /**
  * @param {Life[]} chain
  * @param {number} at
  * @param {number} nowMs
- * @returns {Piece | null} the piece of the gap that follows the last life ended before the instant
+ * @returns {{ state: number, top: number }} the state of the column at the instant and the radius of its top
  */
-function gapPiece(chain, at, nowMs) {
+export function columnAt(chain, at, nowMs) {
+  const life = lifeAt(chain, at);
+  if (life) return { state: stateOfLife(life, at, nowMs), top: widthAt(chain, at) };
+  if (chain[0].startMs > at) return { state: STATE.unborn, top: WIDTH_MIN };
+  if (chain[chain.length - 1].endMs <= at) return { state: STATE.ended, top: WIDTH_MIN };
+  return { state: STATE.cold, top: WIDTH_MIN };
+}
+
+/**
+ * @param {Life[]} chain
+ * @param {number} at
+ * @param {number} nowMs
+ * @returns {Omit<Piece, 'fromMs' | 'toMs' | 'w0' | 'w1'> | null} what the chain draws at the instant
+ */
+export function cellAt(chain, at, nowMs) {
+  const life = lifeAt(chain, at);
+  if (life) {
+    const hibernated = hibernatedAt(life, at);
+    return { kind: hibernated ? 'thread' : 'live', force: forceAt(life, at, nowMs), level: null, code: life.code };
+  }
   let before = null;
   for (const l of chain) if (l.endMs <= at) before = l;
   if (!before || before === chain[chain.length - 1]) return null;
   return {
-    fromMs: at, toMs: at, width: WIDTH_MIN, sides: 0, level: null, kind: before.succession === 'hibernation' ? 'thread' : 'step',
-    layer: null, factor: pastFactor((nowMs - at) / 60000), ended: false, code: before.code,
+    kind: before.succession === 'hibernation' ? 'thread' : 'step', force: FORCE.plain, level: null, code: before.code,
   };
-}
-
-/**
- * @param {Life[]} chain
- * @param {number} at
- * @param {number} nowMs
- * @returns {Piece | null} what the chain draws at the instant
- */
-export function cellAt(chain, at, nowMs) {
-  const life = lifeAt(chain, at);
-  if (life) return livePiece(life, at, nowMs);
-  return gapPiece(chain, at, nowMs);
 }
 
 /**
@@ -192,7 +286,7 @@ export function cellAt(chain, at, nowMs) {
  * @param {number} fromMs
  * @param {number} toMs
  * @param {number} nowMs
- * @returns {Piece[]} the pieces of the column over the span, merged while they stay alike
+ * @returns {Piece[]} the pieces of the column over the span, merged while the passed state stays alike
  */
 export function piecesOf(chain, fromMs, toMs, nowMs) {
   /** @type {Piece[]} */
@@ -200,31 +294,32 @@ export function piecesOf(chain, fromMs, toMs, nowMs) {
   for (let t = fromMs; t < toMs; t += SAMPLE_MS) {
     const cell = cellAt(chain, t, nowMs);
     if (!cell) continue;
+    const end = t + SAMPLE_MS;
     const last = pieces[pieces.length - 1];
-    if (last && last.toMs === t && last.kind === cell.kind && last.sides === cell.sides && last.level === cell.level && last.code === cell.code
-      && last.layer === cell.layer && Math.abs(last.width - cell.width) < 0.01) {
-      last.toMs = t + SAMPLE_MS;
+    if (last && last.toMs === t && last.kind === cell.kind && last.force === cell.force && last.code === cell.code) {
+      last.toMs = end;
+      last.w1 = widthAt(chain, end - 1);
     } else {
-      pieces.push({ ...cell, fromMs: t, toMs: t + SAMPLE_MS });
+      pieces.push({ ...cell, fromMs: t, toMs: end, w0: widthAt(chain, t), w1: widthAt(chain, end - 1) });
     }
   }
   return pieces;
 }
 
 /**
- * @param {Piece} piece
- * @returns {number} the strength of the piece: a finished session is dimmed further
+ * @param {{ chain: Life[] }[]} columns
+ * @param {number} atMs
+ * @param {number} nowMs
+ * @returns {Float32Array} per column, four values: its state, the radius of its top at the instant, and two spare
  */
-export function strengthOf(piece) {
-  return piece.factor * (piece.ended ? ENDED_DIM : 1);
-}
-
-/**
- * @param {number} heightUnits
- * @returns {number} how many stripes a hibernation shows over that height
- */
-export function stripeCount(heightUnits) {
-  return Math.max(0, Math.floor(heightUnits / STRIPE_PITCH));
+export function columnStates(columns, atMs, nowMs) {
+  const out = new Float32Array(Math.max(1, columns.length) * 4);
+  columns.forEach((column, i) => {
+    const { state, top } = columnAt(column.chain, atMs, nowMs);
+    out[i * 4] = state;
+    out[i * 4 + 1] = top;
+  });
+  return out;
 }
 
 /**
@@ -236,4 +331,178 @@ export function stampedActivity(slices) {
     .map((s) => /** @type {Stamped} */ ([Date.parse(s.start), s.output]))
     .filter((p) => Number.isFinite(p[0]))
     .sort((a, b) => a[0] - b[0]);
+}
+
+/**
+ * @param {string} hex
+ * @returns {[number, number, number] | null} the colour as displayed, each channel from 0 to 1
+ */
+export function rgbOfHex(hex) {
+  const v = /^#([0-9a-f]{6})$/i.exec(hex || '');
+  if (!v) return null;
+  const n = parseInt(v[1], 16);
+  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+}
+
+/**
+ * @param {Piece} piece
+ * @returns {number} the number of sides of the stretch: round when its level gives none
+ */
+export function sidesOf(piece) {
+  return levelSides(piece.level) || ROUND_SIDES;
+}
+
+/**
+ * @typedef {{ chain: Life[], place: { x: number, z: number } }} ColumnInput
+ * @typedef {{ nowMs: number, from: number, rgbOf: (code: string) => [number, number, number] | null }} MeshInput
+ * @typedef {{ vertices: Float32Array, indices: Uint32Array, glow: Float32Array, glowIndices: Uint32Array }} ColumnsMesh
+ */
+
+/**
+ * @param {ColumnInput[]} columns the columns, in the order their states are read
+ * @param {MeshInput} input
+ * @returns {ColumnsMesh} the corners of the columns, their closed tops and joints, and the glow of the columns of work
+ */
+export function buildColumnsMesh(columns, input) {
+  const verts = new Sink(Float32Array, 1 << 16), index = new Sink(Uint32Array, 1 << 15);
+  const glow = new Sink(Float32Array, 1 << 12), glowIndex = new Sink(Uint32Array, 1 << 10);
+  columns.forEach((column, c) => {
+    const { chain, place } = column;
+    /** @type {{ piece: Piece, rgb: [number, number, number] }[]} */
+    const pieces = [];
+    for (const piece of piecesOf(chain, Math.max(chain[0].startMs, input.from), chainEnd(chain, input.nowMs), input.nowMs)) {
+      const rgb = input.rgbOf(piece.code);
+      if (rgb) pieces.push({ piece, rgb });
+    }
+    if (pieces.length === 0) return;
+    let lastRgb = pieces[0].rgb, maxW = 0;
+    pieces.forEach(({ piece, rgb }, i) => {
+      const thin = piece.kind === 'thread' ? 1 : 0;
+      const joint = i > 0 && pieces[i - 1].piece.kind !== piece.kind;
+      pushPrism(verts, index, piece, place, rgb, c, input.nowMs);
+      if (joint) pushDisc(verts, index, place, heightOf(piece.fromMs, input.nowMs), piece.w0, rgb, c, piece, thin);
+      maxW = Math.max(maxW, piece.w0, piece.w1);
+      lastRgb = rgb;
+    });
+    const last = pieces[pieces.length - 1].piece;
+    pushDisc(verts, index, place, 0, 0, lastRgb, c, last, 0, true);
+    const top = Math.min(Math.max(...chain.map((l) => l.endMs)), input.nowMs + GLOW_AHEAD_MS);
+    pushGlow(glow, glowIndex, place, heightOf(Math.max(chain[0].startMs, input.from), input.nowMs),
+      heightOf(top, input.nowMs), maxW + GLOW_WIDTH, lastRgb, c);
+  });
+  return { vertices: verts.done(), indices: index.done(), glow: glow.done(), glowIndices: glowIndex.done() };
+}
+
+/**
+ * @param {Life[]} chain
+ * @param {number} nowMs
+ * @returns {number} the end of the chain, or one sample past the build instant when it is still alive
+ */
+function chainEnd(chain, nowMs) {
+  return Math.min(Math.max(...chain.map((l) => l.endMs)), nowMs + SAMPLE_MS);
+}
+
+/**
+ * @param {Sink} out
+ * @param {number} x
+ * @param {number} y
+ * @param {number} z
+ * @param {number} dx
+ * @param {number} dz
+ * @param {number} nx
+ * @param {number} nz
+ * @param {number} u
+ * @param {number} flat
+ * @param {number} r
+ * @param {number[]} rgb
+ * @param {number} c
+ * @param {number} force
+ * @param {number} handoff
+ * @param {number} thin
+ */
+function pushVertex(out, x, y, z, dx, dz, nx, nz, u, flat, r, rgb, c, force, handoff, thin) {
+  out.reserve(STRIDE);
+  out.put(x); out.put(y); out.put(z); out.put(dx); out.put(dz); out.put(nx); out.put(nz); out.put(u); out.put(flat);
+  out.put(r); out.put(rgb[0]); out.put(rgb[1]); out.put(rgb[2]); out.put(c); out.put(force); out.put(handoff); out.put(thin);
+}
+
+/**
+ * @param {Sink} index
+ * @param {number} a
+ * @param {number} b
+ * @param {number} d
+ */
+function triangle(index, a, b, d) {
+  index.reserve(3);
+  index.put(a); index.put(b); index.put(d);
+}
+
+/**
+ * @param {Sink} verts
+ * @param {Sink} index
+ * @param {Piece} piece
+ * @param {{ x: number, z: number }} place
+ * @param {number[]} rgb
+ * @param {number} c
+ * @param {number} nowMs
+ */
+function pushPrism(verts, index, piece, place, rgb, c, nowMs) {
+  const n = sidesOf(piece), flat = n !== ROUND_SIDES ? 1 : 0;
+  const y0 = heightOf(piece.fromMs, nowMs), y1 = heightOf(piece.toMs, nowMs);
+  const thin = piece.kind === 'thread' ? 1 : 0, handoff = piece.kind === 'step' ? 1 : 0;
+  const corner = (/** @type {number} */ k) => (2 * Math.PI * k) / n;
+  for (let i = 0; i < n; i++) {
+    const a = corner(i), b = corner(i + 1), mid = (a + b) / 2;
+    const base = verts.n / STRIDE;
+    const na = flat ? Math.cos(mid) : Math.cos(a), nza = flat ? Math.sin(mid) : Math.sin(a);
+    const nb = flat ? Math.cos(mid) : Math.cos(b), nzb = flat ? Math.sin(mid) : Math.sin(b);
+    const ua = flat ? 0 : 0.5, ub = flat ? 1 : 0.5;
+    pushVertex(verts, place.x, y0, place.z, Math.cos(a), Math.sin(a), na, nza, ua, flat, piece.w0, rgb, c, piece.force, handoff, thin);
+    pushVertex(verts, place.x, y0, place.z, Math.cos(b), Math.sin(b), nb, nzb, ub, flat, piece.w0, rgb, c, piece.force, handoff, thin);
+    pushVertex(verts, place.x, y1, place.z, Math.cos(b), Math.sin(b), nb, nzb, ub, flat, piece.w1, rgb, c, piece.force, handoff, thin);
+    pushVertex(verts, place.x, y1, place.z, Math.cos(a), Math.sin(a), na, nza, ua, flat, piece.w1, rgb, c, piece.force, handoff, thin);
+    triangle(index, base, base + 1, base + 2);
+    triangle(index, base, base + 2, base + 3);
+  }
+}
+
+/**
+ * @param {Sink} verts
+ * @param {Sink} index
+ * @param {{ x: number, z: number }} place
+ * @param {number} y
+ * @param {number} radius
+ * @param {number[]} rgb
+ * @param {number} c
+ * @param {Piece} piece
+ * @param {number} thin
+ * @param {boolean} [cut] the closed top of the column: its radius and height are read at the instant
+ */
+function pushDisc(verts, index, place, y, radius, rgb, c, piece, thin, cut = false) {
+  const n = ROUND_SIDES, base = verts.n / STRIDE;
+  const u = cut ? -1 : 0.5;
+  pushVertex(verts, place.x, y, place.z, 0, 0, 0, 0, u, 0, radius, rgb, c, piece.force, 0, thin);
+  for (let k = 0; k < n; k++) {
+    const a = (2 * Math.PI * k) / n;
+    pushVertex(verts, place.x, y, place.z, Math.cos(a), Math.sin(a), 0, 0, u, 0, radius, rgb, c, piece.force, 0, thin);
+  }
+  for (let k = 0; k < n; k++) triangle(index, base, base + 1 + k, base + 1 + ((k + 1) % n));
+}
+
+/**
+ * @param {Sink} glow
+ * @param {Sink} glowIndex
+ * @param {{ x: number, z: number }} place
+ * @param {number} y0
+ * @param {number} y1
+ * @param {number} radius
+ * @param {number[]} rgb
+ * @param {number} c
+ */
+function pushGlow(glow, glowIndex, place, y0, y1, radius, rgb, c) {
+  const base = glow.n / STRIDE;
+  const corners = [[-1, 0], [1, 0], [1, 1], [-1, 1]];
+  for (const [side, t] of corners) pushVertex(glow, place.x, y0, place.z, side, 0, t, 0, y1, 0, radius, rgb, c, 0, 0, 0);
+  triangle(glowIndex, base, base + 1, base + 2);
+  triangle(glowIndex, base, base + 2, base + 3);
 }

@@ -4,17 +4,19 @@ import { currentAppLanguage, tp } from '../i18n/i18n-pure.js';
 import { motionMs, ZOOM_EASE_MS } from './network-view-gestures-pure.js';
 import {
   approachInstant, bandShift, DISTANCE, easeToward, eyeOf, FLY_EASE_MS, flyStep, HOME, hourCandidates, hourStep, hourTicks,
-  INSTANT_EASE_MS, levelOf, playedTo, rayToPlane, skyTarget, clamp, zoomAround, zoomStep,
+  INSTANT_EASE_MS, levelOf, playedTo, rayToPlane, skyTarget, clamp, UNIT, zoomAround, zoomStep,
 } from './network-forest-camera-pure.js';
+import { frameOfPoints, pickNearest, PICK_RADIUS } from './network-forest-look-pure.js';
 import { cacheLifetimeMinutes } from './network-signs-pure.js';
 import { hourLabel } from './network-forest-data-pure.js';
 import { createBar } from './network-forest-bar.js';
 import { bindCamera } from './network-forest-gestures.js';
 import { REDUCED } from './network-palette.js';
-import { chainsOf } from './network-forest-columns-pure.js';
+import { buildColumnsMesh, chainsOf, columnStates, rgbOfHex } from './network-forest-columns-pure.js';
 import { livesOf } from './network-forest-model-pure.js';
 import { keepPlaces, placesOfText, placesToText } from './network-forest-kept-places-pure.js';
-import { drawColumns, clearColumns, heightOf, presentSignOf } from './network-forest-columns.js';
+import { disposeColumns, makeColumns, setColumns, setInstant, setStates } from './network-forest-columns.js';
+import { lightProjectColor } from './network-view-colors-pure.js';
 import { activity } from './network-forest-activity.js';
 export { NAME_RETURN_WAIT_MS } from './network-view-names-pure.js';
 import { lives } from './network-forest-time.js';
@@ -22,9 +24,11 @@ import { lives } from './network-forest-time.js';
 /** @type {any} */
 let view = null;
 
-const PLACES_KEY = 'odea_forest_new_places';
+const PLACES_KEY = 'odea_forest_new_lineages';
 const GAP = 90;
 const RESIDE_MS = 500;
+const MINUTE = 60000;
+const BUILD_MS = 5 * MINUTE;
 
 /** @returns {string} */
 function groundColor() {
@@ -106,6 +110,23 @@ function drawHours(v, now, focusY) {
     el.remove();
     v.ticks.delete(minute);
   }
+  const text = `${hourLabel(Math.round(s.at), now, lang)} —`;
+  if (v.instantEl.textContent !== text) v.instantEl.textContent = text;
+  v.instantEl.style.top = `${nowY}px`;
+}
+
+/**
+ * @param {any} v
+ * @param {number} minute the present minute, in milliseconds
+ */
+function updateInstant(v, minute) {
+  const s = v.state;
+  setInstant(v.columnsView, levelOf(s.at), s.d, ((v.builtAt - minute) / MINUTE) * UNIT);
+  const seconds = Math.round(s.at * 60);
+  const key = `${seconds}|${minute}|${v.columnsEpoch}`;
+  if (key === v.statesKey) return;
+  v.statesKey = key;
+  setStates(v.columnsView, columnStates(v.columns, minute + seconds * 1000, minute));
 }
 
 /**
@@ -127,6 +148,18 @@ function step(v, now) {
     Object.assign(s, next.camera);
     if (next.arrived) s.fly = null;
   }
+  if ((s.pick ?? null) !== v.focus) {
+    v.focus = s.pick ?? null;
+    const place = v.focus === null ? null : v.places.get(v.focus);
+    v.frameTo = place ? frameOfPoints([place]) : null;
+  }
+  if (v.frameTo) {
+    const f = v.frameTo, ms = motionMs(REDUCED, FLY_EASE_MS);
+    s.x = easeToward(s.x, f.x, dt, ms);
+    s.z = easeToward(s.z, f.z, dt, ms);
+    s.d = easeToward(s.d, f.d, dt, ms);
+    if (Math.abs(s.x - f.x) < 1 && Math.abs(s.z - f.z) < 1 && Math.abs(s.d - f.d) < 5) v.frameTo = null;
+  }
   const focusY = levelOf(s.at);
   if (s.zoomLeft !== 0) {
     const z = zoomStep(s.d, s.zoomLeft, dt, motionMs(REDUCED, ZOOM_EASE_MS));
@@ -145,13 +178,15 @@ function step(v, now) {
     if (Math.abs(px) > 1e-6) s.y += shift * v.height / px;
   }
   placeCamera(v);
+  const minute = Math.floor(Date.now() / MINUTE) * MINUTE;
   if (v.model && now - v.built >= RESIDE_MS) {
     v.built = now;
-    buildModel(v, Date.now());
+    buildModel(v, Math.floor(Date.now() / BUILD_MS) * BUILD_MS);
   }
+  updateInstant(v, minute);
   v.renderer.render(v.scene, v.camera);
-  drawHours(v, Date.now(), levelOf(s.at));
-  v.bar.update({ first: v.first, goal: s.goal, at: s.at, playing: s.play, lang: currentAppLanguage(), nowMs: Date.now() });
+  drawHours(v, minute, levelOf(s.at));
+  v.bar.update({ first: v.first, goal: s.goal, at: s.at, playing: s.play, lang: currentAppLanguage(), nowMs: minute });
 }
 
 /**
@@ -162,6 +197,19 @@ function placeCamera(v) {
   v.camera.position.set(e.x, e.y, e.z);
   v.camera.lookAt(v.state.x, v.state.y, v.state.z);
   v.camera.updateMatrixWorld(true);
+}
+
+/**
+ * @param {any} v
+ * @param {number} x
+ * @param {number} y
+ * @returns {string | null} the lineage of the column nearest the pixel, within reach, or null
+ */
+function pickColumn(v, x, y) {
+  const r = v.root.getBoundingClientRect();
+  const items = v.columns.map((/** @type {{ chain: any[], place: { x: number, z: number } }} */ column) =>
+    ({ id: column.chain[0].code, ...screenOf(v, column.place.x, levelOf(v.state.at), column.place.z) }));
+  return pickNearest(items, x - r.left, y - r.top, PICK_RADIUS);
 }
 
 /**
@@ -199,7 +247,7 @@ function newView(THREE, host, fail) {
   /** @type {any} */
   const v = {
     THREE, root, renderer, labels, sky, scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(36, 1, 8, 30000),
-    state: { ...HOME, at: 0, goal: 0, play: false, fly: null, zoomLeft: 0, zoomPivot: null, zoomAt: { x: 0, y: 0 }, pick: null },
+    state: { ...HOME, at: 0, goal: 0, play: false, fly: null, zoomLeft: 0, zoomPivot: null, pick: null },
     first: -840, ticks: new Map(), frame: 0, last: 0, size: '', width: 1, height: 1, fail, unbind: () => {},
   };
   v.bar = createBar({
@@ -207,8 +255,18 @@ function newView(THREE, host, fail) {
     play: () => play(v, !v.state.play),
     now: () => { play(v, false); setGoal(v, 0); },
   });
-  v.columns = new THREE.Group();
-  v.scene.add(v.columns);
+  v.columnsView = makeColumns(THREE);
+  v.scene.add(v.columnsView.group);
+  v.columns = [];
+  v.builtAt = Math.floor(Date.now() / BUILD_MS) * BUILD_MS;
+  v.focus = null;
+  v.frameTo = null;
+  v.signature = '';
+  v.columnsEpoch = 0;
+  v.statesKey = '';
+  v.instantEl = document.createElement('span');
+  v.instantEl.className = 'forest-new-instant';
+  labels.append(v.instantEl);
   v.model = null;
   v.built = -Infinity;
   v.places = placesOfText(localStorage.getItem(PLACES_KEY));
@@ -216,7 +274,7 @@ function newView(THREE, host, fail) {
   v.unbind = bindCamera(root, v.state, {
     aim: (x, y) => pointAt(v, x, y),
     height: () => v.height,
-    pick: () => null,
+    pick: (/** @type {number} */ x, /** @type {number} */ y) => pickColumn(v, x, y),
     play: () => play(v, !v.state.play),
     pinch: (ratio, x, y) => {
       const s = v.state, focusY = levelOf(s.at);
@@ -269,9 +327,10 @@ export function frameForestNew(input) {
 
 /**
  * @param {any} v
- * @param {number} nowMs
+ * @param {number} nowMs the instant the geometry is built for: five-minute steps, see updateInstant
  */
 function buildModel(v, nowMs) {
+  v.builtAt = nowMs;
   const m = v.model;
   /** @type {Map<string, any>} */
   const sorted = new Map();
@@ -284,12 +343,38 @@ function buildModel(v, nowMs) {
     lifetimeOf: (/** @type {string} */ type) => cacheLifetimeMinutes(type),
     worksOf: (/** @type {string} */ code) => m.works.get(code) === true,
   };
-  const all = livesOf(m.sessions, lives, readers);
-  const chains = chainsOf(all);
+  const chains = chainsOf(livesOf(m.sessions, lives, readers));
+  const lineageOf = new Map();
+  for (const chain of chains) for (const l of chain) lineageOf.set(l.code, chain[0].code);
+  const newcomers = chains.map((chain) => ({ id: chain[0].code, launcherId: lineageOf.get(chain[0].sess.live_launcher_code) ?? null }));
+  /** @type {Map<string, { x: number, z: number }>} */
+  const fallback = new Map();
+  for (const chain of chains) {
+    const place = chain.map((l) => m.fallback.get(l.code)).find((p) => p);
+    if (place) fallback.set(chain[0].code, place);
+  }
   const known = v.places.size;
-  v.places = keepPlaces(v.places, all.map((l) => ({ id: l.code, launcherId: l.sess.live_launcher_code || null })), m.fallback, GAP);
+  v.places = keepPlaces(v.places, newcomers, fallback, GAP);
   if (v.places.size !== known) localStorage.setItem(PLACES_KEY, placesToText(v.places));
-  drawColumns(v.THREE, v.columns, { chains, nowMs, from: nowMs + v.first * 60000, places: v.places, tints: m.tints, light: m.light, ground: groundColor() });
+  const columns = chains.filter((chain) => v.places.has(chain[0].code)).map((chain) => ({ chain, place: v.places.get(chain[0].code) }));
+  /** @type {Map<string, [number, number, number] | null>} */
+  const colour = new Map();
+  for (const { chain } of columns) {
+    for (const l of chain) {
+      const hex = m.tints.get(l.sess.repo);
+      if (hex) colour.set(l.code, rgbOfHex((m.light && lightProjectColor(hex)) || hex));
+    }
+  }
+  const signature = `${nowMs}|${m.light ? 1 : 0}|${columns.map(({ chain, place }) => `${chain[0].code}@${place.x},${place.z}:${chain.map((l) =>
+    `${l.code},${l.startMs},${l.endMs},${l.hibernatedMs},${l.wokenMs},${l.successorCode},${l.efforts.length},${l.context.length},${l.activity.length},${colour.get(l.code)}`).join('/')}`).join(';')}`;
+  if (signature !== v.signature) {
+    v.signature = signature;
+    const mesh = buildColumnsMesh(columns, { nowMs, from: nowMs + v.first * MINUTE, rgbOf: (code) => colour.get(code) ?? null });
+    setColumns(v.columnsView, mesh, columns.length);
+    v.columnsEpoch += 1;
+    v.statesKey = '';
+  }
+  v.columns = columns;
 }
 
 export function closeForestNew() {
@@ -298,8 +383,7 @@ export function closeForestNew() {
   view = null;
   cancelAnimationFrame(v.frame);
   v.unbind();
-  clearNames();
-  clearColumns(v.columns);
+  disposeColumns(v.columnsView);
   v.renderer.dispose();
   v.renderer.forceContextLoss();
   v.root.remove();

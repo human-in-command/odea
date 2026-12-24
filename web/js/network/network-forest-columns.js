@@ -1,198 +1,212 @@
 // @ts-check
 
-import { levelSides } from './network-level-shape-pure.js';
-import { lightProjectColor } from './network-view-colors-pure.js';
-import { sessionSign, signFactsOf } from './network-signs-pure.js';
-import { GLASS_BASE, sideShade, STRIPE_OPACITY } from './network-forest-look-pure.js';
-import { piecesOf, strengthOf, stripeCount, STRIPE_PITCH } from './network-forest-columns-pure.js';
-import { UNIT } from './network-forest-camera-pure.js';
-import { chainsOf } from './network-forest-columns-pure.js';
+import { STRIDE } from './network-forest-columns-pure.js';
 
-const ROUND_SIDES = 24;
-const LAYER_FACTOR = { work: 1, rest: 0.55 };
-const UNKNOWN_LAYER = 0.4;
+const VERTEX = `
+attribute vec2 aDir; attribute vec2 aNrm; attribute float aU; attribute float aFlat; attribute float aR;
+attribute vec3 aCol; attribute vec4 aMeta;
+uniform float uAt; uniform float uOff; uniform float uN; uniform float uGlass; uniform sampler2D tState;
+varying vec3 vC; varying float vS, vE, vU, vF, vH, vT, vY, vZ, vSt, vFlat;
+void main() {
+  vec4 s = texture2D(tState, vec2((aMeta.x + 0.5) / uN, 0.5));
+  float st = floor(s.r + 0.5);
+  float cap = step(aU, -0.5);
+  bool glass = st > 1.5 && st < 3.5;
+  float keep = ((uGlass > 0.5) == glass) ? 1.0 : 0.0;
+  if (st > 4.5 || (cap > 0.5 && st > 3.5)) keep = 0.0;
+  float y = cap > 0.5 ? uAt : min(position.y + uOff, uAt);
+  float thin = aMeta.w;
+  float r = cap > 0.5 ? s.g : ((thin > 0.5 && abs(st - 3.0) > 0.5) ? 5.0 : aR);
+  vec3 p = vec3(position.x + aDir.x * r, y, position.z + aDir.y * r);
+  vec3 n3 = vec3(aNrm.x, 0.0, aNrm.y);
+  vec3 nv = length(n3) > 0.0 ? normalize(mat3(viewMatrix) * n3) : normalize(mat3(viewMatrix) * vec3(0.0, 1.0, 0.0));
+  vec4 v = viewMatrix * vec4(p, 1.0);
+  vS = 0.30 + 0.70 * max(0.0, dot(nv, normalize(vec3(-0.62, 0.25, 0.72))));
+  vE = abs(dot(nv, normalize(-v.xyz)));
+  vC = aCol; vU = aU; vF = aMeta.y; vH = aMeta.z; vT = thin; vY = p.y; vZ = -v.z; vSt = st; vFlat = aFlat;
+  gl_Position = keep > 0.5 ? projectionMatrix * v : vec4(2.0, 2.0, 2.0, 1.0);
+}`;
 
-/** @type {Map<number, { x: number, y: number }[]>} */
-const outlines = new Map();
+const SOLID = `
+uniform float uAt; uniform float uDist;
+varying vec3 vC; varying float vS, vE, vU, vF, vH, vT, vY, vZ, vSt, vFlat;
+void main() {
+  float p = vSt, h = vF;
+  float m = h < 0.5 ? 1.0 : h < 1.5 ? 0.5 : h < 2.5 ? 0.25 : h < 3.5 ? 0.13 : 0.6;
+  float q = p < 0.5 ? 1.12 : p < 1.5 ? 0.86 : p < 2.5 ? 0.55 : p < 3.5 ? 0.52 : 0.35;
+  vec3 rest = mix(vC, vec3(0.761, 0.749, 0.722), 0.28);
+  vec3 hue = (p < 1.5 || p > 3.5) ? vC : rest;
+  vec3 rim = p < 0.5 ? mix(vC, vec3(1.0), 0.62) : p < 1.5 ? vC * 0.72 : p < 2.5 ? hue * 0.62 : p < 3.5 ? hue * 0.58 : hue * 0.60;
+  float e = vFlat > 0.5 ? 1.0 - smoothstep(0.4, 1.7, min(vU, 1.0 - vU) / max(fwidth(vU), 1e-5)) : 1.0 - smoothstep(0.12, 0.55, vE);
+  float far = mix(0.46, 1.0, exp(-max(uAt - vY, 0.0) / 1000.0));
+  float fog = mix(1.0, 0.45, smoothstep(1.0, 1.75, vZ / uDist));
+  vec3 c = hue * vS * m * q;
+  if (h < 0.5) c += hue * 0.10 * q;
+  c = mix(c, rim * (p < 0.5 ? 0.62 + 0.38 * m : 0.45 + 0.55 * m), e * (p < 0.5 ? 0.95 : 0.8));
+  if (vT > 0.5 && (p < 2.5 || p > 3.5)) c = mix(vC, vec3(1.0), 0.10) * 0.74 * mix(0.75, 1.0, far);
+  if (vH > 0.5) c = mix(hue, vec3(1.0), 0.6) * q;
+  gl_FragColor = vec4(c * fog * far, 1.0);
+}`;
+
+const GLASS = `
+uniform float uAt; uniform float uDist;
+varying vec3 vC; varying float vS, vE, vU, vF, vH, vT, vY, vZ, vSt, vFlat;
+void main() {
+  float p = vSt;
+  vec3 rest = mix(vC, vec3(0.761, 0.749, 0.722), 0.28);
+  vec3 hue = (p < 1.5 || p > 3.5) ? vC : rest;
+  float e = vFlat > 0.5 ? 1.0 - smoothstep(0.4, 1.7, min(vU, 1.0 - vU) / max(fwidth(vU), 1e-5)) : 1.0 - smoothstep(0.12, 0.55, vE);
+  float thin = vFlat > 0.5 ? 1.0 - smoothstep(0.06, 0.30, fwidth(vU)) : 1.0;
+  float far = mix(0.46, 1.0, exp(-max(uAt - vY, 0.0) / 1000.0));
+  float fog = mix(1.0, 0.45, smoothstep(1.0, 1.75, vZ / uDist));
+  float z = vY / 16.0, w = fwidth(z);
+  float s = p > 2.5 ? (1.0 - smoothstep(0.20, 0.20 + w, abs(fract(z) - 0.5))) * (1.0 - smoothstep(0.3, 0.9, w)) : 0.0;
+  float a = min(0.60, (0.12 + 0.30 * s) * (0.6 + 0.6 * vS) + 0.42 * e * thin);
+  gl_FragColor = vec4(mix(hue, mix(hue, vec3(1.0), 0.25), e), a * fog * far);
+}`;
+
+const GLOW_VERTEX = `
+attribute vec2 aDir; attribute vec2 aNrm; attribute float aU; attribute float aFlat; attribute float aR;
+attribute vec3 aCol; attribute vec4 aMeta;
+uniform float uAt; uniform float uOff; uniform float uN; uniform sampler2D tState;
+varying vec3 vC; varying float vX, vY;
+void main() {
+  vec4 s = texture2D(tState, vec2((aMeta.x + 0.5) / uN, 0.5));
+  float top = min(uAt, aU + uOff);
+  float y = mix(position.y + uOff, top, aNrm.x);
+  vec3 w = vec3(position.x, y, position.z);
+  vec3 d = normalize(cross(vec3(0.0, 1.0, 0.0), cameraPosition - w));
+  w += d * aDir.x * aR;
+  vX = aDir.x; vY = w.y; vC = aCol;
+  bool on = floor(s.r + 0.5) < 0.5 && top > position.y + uOff;
+  gl_Position = on ? projectionMatrix * viewMatrix * vec4(w, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
+}`;
+
+const GLOW_FRAG = `
+uniform float uAt;
+varying vec3 vC; varying float vX, vY;
+void main() {
+  float k = 1.0 - abs(vX);
+  float a = k * k * 0.42 * mix(1.0, 0.55, smoothstep(0.0, 3300.0, uAt - vY));
+  gl_FragColor = vec4(mix(vC, vec3(1.0), 0.15), a);
+}`;
 
 /**
- * @param {import('./network-forest-columns-pure.js').Life} life
- * @param {number} nowMs
- * @returns {'hibernated' | 'working' | 'note' | 'warm' | 'cold'}
+ * @param {any} THREE
+ * @param {number} count
+ * @returns {any} a texture with one texel per column: its state, the radius of its top
  */
-export function presentSignOf(life, nowMs) {
-  return sessionSign(signFactsOf(life.sess, life.working), life.lifetimeMin, nowMs);
-}
-
-/**
- * @param {any} group
- */
-export function clearColumns(group) {
-  for (const child of [...group.children]) {
-    child.geometry?.dispose();
-    child.material?.dispose();
-    group.remove(child);
-  }
-}
-
-/**
- * @param {number} t
- * @param {number} nowMs
- * @returns {number} the height of an instant, the present at zero
- */
-export const heightOf = (t, nowMs) => ((t - nowMs) / 60000) * UNIT;
-
-/**
- * @param {string | null} level
- * @returns {{ x: number, y: number }[]} the flat sides of a level, round when it has none; computed once per count
- */
-function outlineOf(level) {
-  const n = levelSides(level) || ROUND_SIDES;
-  let outline = outlines.get(n);
-  if (!outline) {
-    outline = [];
-    for (let i = 0; i < n; i++) {
-      const a = (2 * Math.PI * i) / n;
-      outline.push({ x: Math.cos(a), y: Math.sin(a) });
-    }
-    outlines.set(n, outline);
-  }
-  return outline;
+function textureOf(THREE, count) {
+  const t = new THREE.DataTexture(new Float32Array(4 * count), count, 1, THREE.RGBAFormat, THREE.FloatType);
+  t.minFilter = THREE.NearestFilter;
+  t.magFilter = THREE.NearestFilter;
+  t.needsUpdate = true;
+  return t;
 }
 
 /**
  * @param {any} THREE
- * @param {string} hex
- * @param {boolean} light
- * @param {number} k strength, 1 at full
- * @param {any} ground the ground color
- * @returns {any} the color of a piece
+ * @param {Float32Array} data the corners, STRIDE values each
+ * @param {Uint32Array} index
+ * @returns {any} the geometry of the corners
  */
-function colorOf(THREE, hex, light, k, ground) {
-  const base = (light ? lightProjectColor(hex) : null) || hex;
-  return new THREE.Color(base).lerp(ground, 1 - Math.max(0, Math.min(1, k)));
-}
-
-/**
- * @returns {{ pos: number[], col: number[] }} an empty batch of corners and colors
- */
-const batch = () => ({ pos: /** @type {number[]} */ ([]), col: /** @type {number[]} */ ([]) });
-
-/**
- * @param {{ pos: number[], col: number[] }} out the batch the sides are added to
- * @param {{ x: number, z: number }} place
- * @param {{ x: number, y: number }[]} outline
- * @param {number} r
- * @param {number} y0
- * @param {number} y1
- * @param {any} color the color of the column, lit per side when shaded
- * @param {boolean} shaded whether the sides take the light
- */
-function appendPrism(out, place, outline, r, y0, y1, color, shaded) {
-  const n = outline.length;
-  const put = (/** @type {{ x: number, y: number }} */ p, /** @type {number} */ y, /** @type {number} */ s) => {
-    out.pos.push(place.x + p.x * r, y, place.z + p.y * r);
-    out.col.push(color.r * s, color.g * s, color.b * s);
-  };
-  for (let i = 0; i < n; i++) {
-    const p = outline[i], q = outline[(i + 1) % n], s = shaded ? sideShade(p, q) : 1;
-    put(p, y0, s); put(q, y0, s); put(q, y1, s);
-    put(p, y0, s); put(q, y1, s); put(p, y1, s);
-  }
-}
-
-/**
- * @param {{ pos: number[], col: number[] }} out the batch the rings are added to
- * @param {{ x: number, z: number }} place
- * @param {{ x: number, y: number }[]} outline
- * @param {number} r
- * @param {number} y0
- * @param {number} y1
- * @param {any} color
- */
-function appendStripes(out, place, outline, r, y0, y1, color) {
-  const count = stripeCount(y1 - y0);
-  const n = outline.length;
-  for (let s = 1; s <= count; s++) {
-    const y = y0 + s * STRIPE_PITCH;
-    for (let i = 0; i < n; i++) {
-      for (const c of [outline[i], outline[(i + 1) % n]]) {
-        out.pos.push(place.x + c.x * r, y, place.z + c.y * r);
-        out.col.push(color.r, color.g, color.b);
-      }
-    }
-  }
+function geometryOf(THREE, data, index) {
+  const g = new THREE.BufferGeometry();
+  const buf = new THREE.InterleavedBuffer(data, STRIDE);
+  g.setAttribute('position', new THREE.InterleavedBufferAttribute(buf, 3, 0));
+  g.setAttribute('aDir', new THREE.InterleavedBufferAttribute(buf, 2, 3));
+  g.setAttribute('aNrm', new THREE.InterleavedBufferAttribute(buf, 2, 5));
+  g.setAttribute('aU', new THREE.InterleavedBufferAttribute(buf, 1, 7));
+  g.setAttribute('aFlat', new THREE.InterleavedBufferAttribute(buf, 1, 8));
+  g.setAttribute('aR', new THREE.InterleavedBufferAttribute(buf, 1, 9));
+  g.setAttribute('aCol', new THREE.InterleavedBufferAttribute(buf, 3, 10));
+  g.setAttribute('aMeta', new THREE.InterleavedBufferAttribute(buf, 4, 13));
+  g.setIndex(new THREE.BufferAttribute(index, 1));
+  return g;
 }
 
 /**
  * @param {any} THREE
- * @param {any} group
- * @param {{ pos: number[], col: number[] }} out
- * @param {any} material
- * @param {number} order the pass the mesh is drawn in
+ * @returns {any} the columns of the forest: one object per view, its materials made once
  */
-function addMesh(THREE, group, out, material, order) {
-  if (out.pos.length === 0) return;
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(out.pos), 3));
-  geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(out.col), 3));
-  const object = new THREE.Mesh(geometry, material);
-  object.renderOrder = order;
-  group.add(object);
-}
-
-/**
- * @param {any} THREE
- * @param {any} group
- * @param {{ pos: number[], col: number[] }} out
- */
-function addRings(THREE, group, out) {
-  if (out.pos.length === 0) return;
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(out.pos), 3));
-  geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(out.col), 3));
-  group.add(new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: STRIPE_OPACITY })));
-}
-
-/**
- * @param {any} THREE
- * @param {any} group
- * @param {{ chains: import('./network-forest-columns-pure.js').Life[][], nowMs: number, from: number,
- *   places: Map<string, { x: number, z: number }>, tints: Map<string, string>, light: boolean, ground: string }} input
- */
-export function drawColumns(THREE, group, input) {
-  clearColumns(group);
-  const ground = new THREE.Color(input.ground);
-  const endedSolid = batch(), liveSolid = batch(), glass = batch(), rings = batch();
-  for (const chain of input.chains) {
-    const place = input.places.get(chain[0].code);
-    if (!place) continue;
-    const present = chain.find((l) => l.startMs <= input.nowMs && l.endMs > input.nowMs) || null;
-    const sign = present ? presentSignOf(present, input.nowMs) : null;
-    const last = Math.min(Math.max(...chain.map((l) => l.endMs)), input.nowMs);
-    for (const piece of piecesOf(chain, Math.max(chain[0].startMs, input.from), last, input.nowMs)) {
-      const life = chain.find((l) => l.code === piece.code);
-      const hex = life ? input.tints.get(life.sess.repo) : undefined;
-      if (!hex) continue;
-      const layer = piece.layer ? LAYER_FACTOR[piece.layer] : UNKNOWN_LAYER;
-      const k = strengthOf(piece) * layer;
-      const color = colorOf(THREE, hex, input.light, k, ground);
-      const outline = outlineOf(piece.kind === 'thread' ? null : piece.level);
-      const r = piece.width / 2;
-      const y0 = heightOf(piece.fromMs, input.nowMs), y1 = heightOf(piece.toMs, input.nowMs);
-      const isGlass = present !== null && piece.code === present.code && piece.kind === 'live'
-        && (sign === 'cold' || sign === 'hibernated');
-      if (isGlass) {
-        appendPrism(glass, place, outline, r, y0, y1, color, false);
-        if (sign === 'hibernated') appendStripes(rings, place, outline, r, y0, y1, color);
-      } else {
-        appendPrism(piece.ended ? endedSolid : liveSolid, place, outline, r, y0, y1, color, true);
-      }
-    }
+export function makeColumns(THREE) {
+  const shared = { uAt: { value: 0 }, uOff: { value: 0 }, uN: { value: 1 }, tState: { value: textureOf(THREE, 1) } };
+  const solid = new THREE.ShaderMaterial({ uniforms: { ...shared, uDist: { value: 1 }, uGlass: { value: 0 } },
+    vertexShader: VERTEX, fragmentShader: SOLID, side: THREE.DoubleSide });
+  const glass = new THREE.ShaderMaterial({ uniforms: { ...shared, uDist: { value: 1 }, uGlass: { value: 1 } },
+    vertexShader: VERTEX, fragmentShader: GLASS, side: THREE.DoubleSide, transparent: true, depthWrite: false });
+  const glow = new THREE.ShaderMaterial({ uniforms: shared, vertexShader: GLOW_VERTEX, fragmentShader: GLOW_FRAG,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  const group = new THREE.Group();
+  const meshes = [new THREE.Mesh(geometryOf(THREE, new Float32Array(STRIDE), new Uint32Array(0)), solid),
+    new THREE.Mesh(geometryOf(THREE, new Float32Array(STRIDE), new Uint32Array(0)), glass),
+    new THREE.Mesh(geometryOf(THREE, new Float32Array(STRIDE), new Uint32Array(0)), glow)];
+  meshes[0].renderOrder = 1;
+  meshes[1].renderOrder = 2;
+  meshes[2].renderOrder = 0.5;
+  for (const m of meshes) {
+    m.frustumCulled = false;
+    group.add(m);
   }
-  const solid = () => new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
-  addMesh(THREE, group, endedSolid, solid(), 0);
-  addMesh(THREE, group, liveSolid, solid(), 1);
-  addMesh(THREE, group, glass, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: GLASS_BASE, depthWrite: false, side: THREE.DoubleSide }), 2);
-  addRings(THREE, group, rings);
+  return { THREE, group, shared, solid, glass, glow, meshes, count: 1 };
+}
+
+/**
+ * @param {any} c the columns of the view
+ * @param {{ vertices: Float32Array, indices: Uint32Array, glow: Float32Array, glowIndices: Uint32Array }} mesh
+ * @param {number} count the columns, in the order of their states
+ */
+export function setColumns(c, mesh, count) {
+  const { THREE } = c;
+  const n = Math.max(1, count);
+  if (n !== c.count) {
+    c.shared.tState.value.dispose();
+    c.shared.tState.value = textureOf(THREE, n);
+    c.shared.uN.value = n;
+    c.count = n;
+  }
+  const [solid, glass, glow] = c.meshes;
+  solid.geometry.dispose();
+  glow.geometry.dispose();
+  solid.geometry = geometryOf(THREE, mesh.vertices, mesh.indices);
+  glass.geometry = solid.geometry;
+  glow.geometry = geometryOf(THREE, mesh.glow, mesh.glowIndices);
+  solid.visible = glass.visible = mesh.vertices.length > 0;
+  glow.visible = mesh.glow.length > 0;
+}
+
+/**
+ * @param {any} c
+ * @param {Float32Array} states four values per column, see columnStates
+ */
+export function setStates(c, states) {
+  const data = c.shared.tState.value.image.data;
+  if (data.length !== states.length) return;
+  data.set(states);
+  c.shared.tState.value.needsUpdate = true;
+}
+
+/**
+ * @param {any} c
+ * @param {number} uAt the height of the instant looked at
+ * @param {number} uDist the distance of the camera
+ * @param {number} uOff the height between the build's present and the present now
+ */
+export function setInstant(c, uAt, uDist, uOff) {
+  c.shared.uAt.value = uAt;
+  c.shared.uOff.value = uOff;
+  c.solid.uniforms.uDist.value = uDist;
+  c.glass.uniforms.uDist.value = uDist;
+}
+
+/**
+ * @param {any} c
+ */
+export function disposeColumns(c) {
+  for (const m of c.meshes) m.geometry.dispose();
+  c.solid.dispose();
+  c.glass.dispose();
+  c.glow.dispose();
+  c.shared.tState.value.dispose();
+  c.group.clear();
 }

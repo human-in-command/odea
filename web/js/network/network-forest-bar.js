@@ -93,7 +93,10 @@ export function createBar(actions) {
     const text = hourLabel(next.at, next.nowMs, next.lang);
     rail.setAttribute('aria-valuetext', text);
     put(hour, text);
-    put(play, tp(next.playing ? 'net.forest_pause' : 'net.forest_play'));
+    const label = tp(next.playing ? 'net.forest_pause' : 'net.forest_play');
+    put(play, next.playing ? '❚❚' : '▶');
+    play.setAttribute('aria-label', label);
+    play.title = label;
     play.classList.toggle('on', next.playing);
     put(now, tp('net.forest_now'));
     el.classList.toggle('past', isPast(next.at));

@@ -20,10 +20,12 @@ test('a newcomer takes a free place near the one that launched it', () => {
   assert.ok(Math.hypot(b.x, b.z) >= GAP - 1e-9 && Math.hypot(b.x, b.z) <= 8 * GAP + 1e-9);
 });
 
-test('no free place near the launcher leaves the newcomer out, nothing is guessed', () => {
+test('a newcomer without a launcher or a crown place still gets a free place: every living column is drawn', () => {
   const kept = new Map([['a', { x: 0, z: 0 }]]);
   const out = keepPlaces(kept, [{ id: 'z', launcherId: 'missing' }], new Map(), GAP);
-  assert.equal(out.has('z'), false);
+  const z = out.get('z');
+  assert.ok(z);
+  assert.ok(Math.hypot(z.x, z.z) >= GAP - 1e-9);
 });
 
 test('free places are found in rings, nearest first', () => {

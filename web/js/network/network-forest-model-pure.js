@@ -35,7 +35,7 @@ export function lifeOf(sess, record, readers) {
   if (startMs === null) return null;
   const endMs = timeOf(record ? record.ended_at : sess.ended_at) ?? Infinity;
   const efforts = (record?.efforts || [])
-    .map((e) => ({ at: /** @type {number} */ (timeOf(e.at)), level: e.effort || null }))
+    .map((e) => ({ at: /** @type {number} */ (timeOf(e.at)), effort: e.effort || null }))
     .filter((e) => Number.isFinite(e.at))
     .sort((a, b) => a.at - b.at);
   return {

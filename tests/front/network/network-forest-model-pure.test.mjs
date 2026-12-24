@@ -28,7 +28,7 @@ test('the history gives the successor, the hibernation and the efforts in time o
   assert.equal(life?.successorCode, 'b');
   assert.equal(life?.succession, 'handoff');
   assert.equal(life?.endMs, Date.UTC(2026, 11, 24, 9));
-  assert.deepEqual(life?.efforts.map((e) => e.level), ['standard', 'max']);
+  assert.deepEqual(life?.efforts.map((e) => e.effort), ['standard', 'max']);
 });
 
 test('guests and other users are not drawn', () => {
