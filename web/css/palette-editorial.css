@@ -98,6 +98,7 @@
   background: transparent; color: var(--text); border: 1px solid var(--line);
   box-shadow: none;
 }
+:root[data-palette="editorial"] #app .trv[data-mode="mobile"] .trv-answer .trv-ans-send:not(:disabled) { background-color: var(--panel); }
 :root[data-palette="editorial"] .pt-threadshead .pt-nf-btn {
   width: auto; margin-left: auto;
 }

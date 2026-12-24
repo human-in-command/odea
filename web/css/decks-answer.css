@@ -83,6 +83,6 @@
 .trv[data-mode="mobile"] .trv-answer .trv-ans-close { display: inline-flex; align-self: flex-end; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
 .trv[data-mode="mobile"] .trv-answer .trv-ans-line { min-height: 44px; box-sizing: border-box; }
 .trv[data-mode="mobile"] .trv-answer { scroll-padding-bottom: 64px; }
-.trv[data-mode="mobile"] .trv-answer .trv-ans-close { order: -2; margin-bottom: -44px; z-index: 1; }
+.trv[data-mode="mobile"] .trv-answer .trv-ans-close { order: -2; }
 .trv[data-mode="mobile"] .trv-answer .trv-ans-send:not(:disabled) { position: sticky; bottom: 0; z-index: 1; }
 .trv[data-mode="mobile"] .trv-answer .trv-ans-line { align-items: center; }
