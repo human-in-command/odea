@@ -248,11 +248,10 @@ func (h *Handler) resolveInitialUsageSpaces(
 		checked[actor.SessionID] = true
 		missingIDs = append(missingIDs, actor.SessionID)
 	}
-	var unread []apiv3.UnreadPart
+	unread := sessionapp.NewUnreadParts(h.deps.Logger)
 	if len(projRows) > 0 {
 		idx, err := h.deps.LoadProjectIndex(ctx, actor.UserID)
-		readUnread := sessionapp.NewUnreadParts(h.deps.Logger)
-		if readUnread.Read(ctx, apiv3.UnreadPartProjectIndex, err) {
+		if unread.Read(ctx, apiv3.UnreadPartProjectIndex, err) {
 			out = httpx.ResolveSessionSpacesFromRows(actor.UserID, idx, projRows)
 		} else {
 			// an unreadable project index hides these sessions under a space filter
@@ -260,16 +259,15 @@ func (h *Handler) resolveInitialUsageSpaces(
 				out[sid] = ss
 			}
 		}
-		unread = readUnread.List()
 	}
 	if len(missingIDs) > 0 {
 		missing, missingUnread := h.deps.LoadSessionSpaces(ctx, actor.UserID, missingIDs)
-		unread = append(unread, missingUnread...)
+		unread.Add(missingUnread...)
 		for sid, ss := range missing {
 			out[sid] = ss
 		}
 	}
-	return out, checked, unread
+	return out, checked, unread.List()
 }
 
 type usageViewOptions struct {
@@ -528,7 +526,9 @@ func (h *Handler) attachUsageLineage(ctx context.Context, actor domain.Actor, co
 	}
 	lineageUnread := sessionapp.NewUnreadParts(h.deps.Logger)
 	visible := h.lineageVisibilityWithCache(ctx, actor.UserID, data, contextMode, view.sessionSpaces, view.checkedSpaces, lineageUnread)
-	view.unread = append(view.unread, lineageUnread.List()...)
+	// the same failed read may already be named: each part is kept once
+	lineageUnread.Add(view.unread...)
+	view.unread = lineageUnread.List()
 	for i := range view.screen.Sessions {
 		item := &view.screen.Sessions[i].Item
 		if steps := domain.BuildUsageLineage(item.ID, data.Edges, data.Sessions, visible); steps != nil {

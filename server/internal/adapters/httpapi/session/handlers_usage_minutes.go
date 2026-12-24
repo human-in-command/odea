@@ -87,7 +87,9 @@ func (h *Handler) usageMinutesResponse(
 		} else {
 			visibleUnread := sessionapp.NewUnreadParts(h.deps.Logger)
 			visible := h.lineageVisibility(r.Context(), actor.UserID, data, contextMode, visibleUnread)
-			unread = append(unread, visibleUnread.List()...)
+			// the same failed read may already be named: each part is kept once
+			visibleUnread.Add(unread...)
+			unread = visibleUnread.List()
 			step = domain.BuildUsageLineage(detail.Session.ID, data.Edges, data.Sessions, visible)
 			if step == nil {
 				step = []apiv3.UsageLineageStep{}

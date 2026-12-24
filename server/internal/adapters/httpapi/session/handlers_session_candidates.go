@@ -78,13 +78,16 @@ func (h *Handler) handleUICandidatesParity(w http.ResponseWriter, r *http.Reques
 	}
 	now := h.deps.Clock.Now().UTC()
 	sessionsOut, sessUnread := h.buildCandidateSessionItems(r.Context(), actor.UserID, threadID, now)
-	agentsOut, unread := h.buildCandidateAgentItems(r.Context(), actor.UserID, threadID)
-	unread = append(unread, sessUnread...)
+	agentsOut, agentsUnread := h.buildCandidateAgentItems(r.Context(), actor.UserID, threadID)
+	// agents and sessions read the same project index: one failed read is named once
+	unread := sessionapp.NewUnreadParts(h.deps.Logger)
+	unread.Add(agentsUnread...)
+	unread.Add(sessUnread...)
 	httpx.WriteJSON(w, http.StatusOK, candidatesResponse{
 		Agents:   httpx.KeepContextItems(agentsOut, contextMode),
 		Sessions: httpx.KeepContextItems(sessionsOut, contextMode),
 		ThreadID: threadID,
-		Unread:   unread,
+		Unread:   unread.List(),
 	})
 }
 

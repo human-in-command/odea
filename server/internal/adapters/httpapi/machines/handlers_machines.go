@@ -82,7 +82,11 @@ func (h *Handler) handleMachinesParity(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		machinesOut, allToolAccounts, readUnread = h.assembleMachinesOverview(r.Context(), actor, contextMode, now, snap, marksByAccount)
-		unread = append(snap.Unread, readUnread...)
+		// the snapshot and the overview read the same parts: each failed read is named once
+		merged := machinesapp.NewUnreadParts(h.deps.Logger)
+		merged.Add(snap.Unread...)
+		merged.Add(readUnread...)
+		unread = merged.List()
 		loads, loadFailed := h.machinesLoad(r.Context(), now, snap)
 		for i := range machinesOut {
 			machinesOut[i].Load = loads[machinesOut[i].ID]
