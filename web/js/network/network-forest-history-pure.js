@@ -1,8 +1,8 @@
 // @ts-check
 /*
  * Odea v2 — network-forest-history-pure.js: which slice of the message history to read next.
- * The screen holds one unbroken span around the instant looked at: it reads further a little
- * before it needs to, and forgets what lies far from it.
+ * The screen holds one unbroken span, the whole period it shows: it reads it slice by slice,
+ * newest first, and forgets what lies out of it.
  *
  * Pure logic: neither DOM nor network.
  */
@@ -10,10 +10,11 @@
 const HOUR = 60 * 60 * 1000;
 /** The hours of one read. */
 const SLICE_H = 2;
-/** How close to an end of the span held the instant may come before the next read. */
+/** How close to the newer end of the span held the instant may come before the next read,
+ * and how much of the oldest part of the period may be missing without one. */
 const AHEAD = HOUR;
 /** How far from the instant looked at a message is still held. */
-export const HELD_MS = 3 * HOUR;
+export const HELD_MS = 8 * HOUR;
 /** How old the newest read may get while the present is looked at. */
 const STALE_MS = 30 * 1000;
 
@@ -33,7 +34,7 @@ export function nextRead(held, at, now, reach) {
   if (!held || at < held.from || at > held.to + AHEAD) {
     return { until: at >= now - AHEAD ? null : at + AHEAD, hours: SLICE_H };
   }
-  if (at - held.from < AHEAD && held.from > now - reach) return { until: held.from, hours: SLICE_H };
+  if (held.from > now - reach + AHEAD) return { until: held.from, hours: SLICE_H };
   if (now - held.to > STALE_MS && at >= held.to - AHEAD) {
     return { until: now - held.to < AHEAD ? null : held.to + SLICE_H * HOUR, hours: now - held.to < AHEAD ? 1 : SLICE_H };
   }

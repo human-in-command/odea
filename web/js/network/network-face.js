@@ -24,7 +24,7 @@ function readInks() {
   [GOLD, PALE, OPEN, PLAIN, SUN_CORE] = ['gold', 'link', 'open', 'project', 'sun'].map(ink);
 }
 /** Where the three projects on screen stand: before, left, right. */
-const STANDS = [{ x: 0, z: 0, dim: 1, scale: 1 }, { x: -2300, z: -2300, dim: 0.34, scale: 0.8 }, { x: 2300, z: -2300, dim: 0.34, scale: 0.8 }];
+const STANDS = [{ x: 0, z: 0, dim: 1, scale: 1 }, { x: -2150, z: -1600, dim: 0.75, scale: 0.85 }, { x: 2150, z: -1600, dim: 0.75, scale: 0.85 }];
 /** The sun of the human stands before the columns. */
 const SUN = { x: GROUND * 1.25, z: GROUND * 0.5 };
 /** The hours stand left of the project. */
@@ -63,6 +63,9 @@ function open(/** @type {any} */ THREE, /** @type {any} */ host, /** @type {any}
   bindGestures(v, scroll);
   return v;
 }
+
+/** A color of the page, kept as it is by the scene. */
+const inkOf = (/** @type {any} */ v, /** @type {any} */ css) => new v.THREE.Color().setStyle(css, 'srgb-linear');
 
 const nearer = (/** @type {any} */ v, /** @type {any} */ factor) => { v.zoom = Math.max(0.3, Math.min(1.4, v.zoom * factor)); };
 
@@ -158,7 +161,7 @@ function addBirth(/** @type {any} */ shape, /** @type {any} */ p, /** @type {any
 
 /** The lineage of the column under the pointer, lit. */
 function buildLineage(/** @type {any} */ v, /** @type {any} */ p, /** @type {any} */ data, /** @type {any} */ tint) {
-  const shape = emptyShape(), births = emptyShape(), color = new v.THREE.Color(tint).lerp(new v.THREE.Color(1, 1, 1), 0.7);
+  const shape = emptyShape(), births = emptyShape(), color = inkOf(v, tint).lerp(new v.THREE.Color(1, 1, 1), 0.7);
   const ids = v.hover ? lineageOf(data.columns, data.codes, v.hover) : new Set();
   for (const c of data.columns) {
     const q = ids.has(c.id) && p.places.get(c.id);
@@ -195,30 +198,30 @@ function swap(/** @type {any} */ v, /** @type {any} */ p, /** @type {any} */ nam
 
 function buildColumns(/** @type {any} */ v, /** @type {any} */ p, /** @type {any} */ columns, /** @type {any} */ data, /** @type {any} */ tint) {
   const shape = emptyShape(), births = emptyShape(), { at, now, base } = data, white = new v.THREE.Color(1, 1, 1);
-  const hue = new v.THREE.Color(tint), seconds = (/** @type {any} */ ms) => (ms - base) / 1000;
+  const hue = inkOf(v, tint), seconds = (/** @type {any} */ ms) => (ms - base) / 1000;
   const list = [...columns].sort((a, b) => p.places.get(a.id).z - p.places.get(b.id).z);
   for (const c of list) {
     const from = Math.max(c.born, now - REACH_MS), to = Math.min(c.end, now);
     if (to <= from) continue;
     const lit = worksAt(c, at, now), here = presence(c, at), { x, z } = p.places.get(c.id);
-    const color = lit ? hue.clone().lerp(white, 0.18) : hue.clone().multiplyScalar(0.55);
+    const color = lit ? hue.clone().lerp(white, 0.2) : hue.clone().multiplyScalar(0.7);
     const level = (/** @type {any} */ t) => ({ when: seconds(t), r: radiusOf(contextAt(c, t, now)), color,
-      alpha: (lit ? 0.86 - 0.3 * Math.max(0, (at - t) / REACH_MS) : 0.34 - 0.14 * Math.max(0, (at - t) / REACH_MS)) * here });
+      alpha: (lit ? 0.92 - 0.3 * Math.max(0, (at - t) / REACH_MS) : 0.56 - 0.18 * Math.max(0, (at - t) / REACH_MS)) * here });
     const levels = [level(from)];
     for (let t = (Math.floor(from / SEG_MS) + 1) * SEG_MS; t < to; t += SEG_MS) levels.push(level(t));
     levels.push(level(to));
     addColumn(shape, x, z, levels);
     const ended = c.end <= now;
     addCap(shape, x, z, levels[levels.length - 1].r * (ended ? 1.25 : 1), seconds(to),
-      lit ? hue.clone().lerp(white, 0.55) : hue.clone().multiplyScalar(ended ? 0.8 : 0.7), (ended ? 0.8 : lit ? 0.95 : 0.5) * here);
-    addBirth(births, p, c, data, hue.clone().lerp(white, 0.35), 0.24 * here, 6);
+      lit ? hue.clone().lerp(white, 0.55) : hue.clone().multiplyScalar(ended ? 0.95 : 0.85), (ended ? 0.85 : lit ? 0.95 : 0.7) * here);
+    addBirth(births, p, c, data, hue.clone().lerp(white, 0.2), 0.34 * here, 7);
   }
   swap(v, p, 'columns', shape, 'column');
   swap(v, p, 'births', births, 'branch');
 }
 
 function buildLinks(/** @type {any} */ v, /** @type {any} */ p, /** @type {any} */ data) {
-  const pale = emptyShape(), pc = new v.THREE.Color(PALE);
+  const pale = emptyShape(), pc = inkOf(v, PALE);
   p.curves = new Map();
   p.gold = [];
   for (const link of veilsOf(data.messages.values(), data.codes, data.members)) {
@@ -234,7 +237,7 @@ function buildLinks(/** @type {any} */ v, /** @type {any} */ p, /** @type {any} 
 }
 
 function buildSlice(/** @type {any} */ v, /** @type {any} */ p, /** @type {any} */ data) {
-  const shape = emptyShape(), open = new v.THREE.Color(OPEN), gold = new v.THREE.Color().setStyle(GOLD, 'srgb-linear'), when = (data.at - data.base) / 1000;
+  const shape = emptyShape(), open = inkOf(v, OPEN), gold = inkOf(v, GOLD), when = (data.at - data.base) / 1000;
   for (const t of sliceOf(data.members, data.opened, data.messages.values(), data.at)) {
     const points = t.ids.map((id) => p.places.get(id)).filter(Boolean);
     if (!points.length || (points.length < 2 && !t.human)) continue;
@@ -263,7 +266,7 @@ function writeLabels(/** @type {any} */ v, /** @type {any} */ data) {
   title.style.left = '50%'; title.style.top = '66px';
   [1, 2].forEach((i) => {
     if (!v.order[i]) return;
-    const side = label(v, v.order[i].toUpperCase(), [0, 0, 0], `letter-spacing:.2em;font-weight:600;opacity:.6;color:${data.tints.get(v.order[i])}`);
+    const side = label(v, v.order[i].toUpperCase(), [0, 0, 0], `letter-spacing:.2em;font-weight:600;opacity:.85;color:${data.tints.get(v.order[i])}`);
     side.style.left = i === 1 ? '8%' : '92%'; side.style.top = '110px';
   });
   // the hours, newest first, each clear of the one above
@@ -297,8 +300,7 @@ function writeSun(/** @type {any} */ v, /** @type {any} */ data, /** @type {any}
   // the page refuses a style written as an attribute
   layer.style.cssText = 'position:absolute;inset:0';
   for (const said of p.gold || []) {
-    const age = Math.abs(data.at - said.at) / 1000, faded = Math.max(0, Math.min(1, (8100 - age) / 3600));
-    if (!faded) continue;
+    const age = Math.abs(data.at - said.at) / 1000, faded = Math.max(0.3, Math.min(1, (8100 - age) / 3600));
     const near = Math.max(0, Math.min(1, (2100 - age) / 1500)), end = on(said.to.x, level(said.at), said.to.z);
     layer.append(svg('path', { d: `M${sun[0]} ${sun[1]}Q${(sun[0] + end[0]) / 2} ${Math.max(sun[1], end[1]) + 26} ${end[0]} ${end[1]}`,
       fill: 'none', stroke: GOLD, 'stroke-width': 1 + 2 * near, opacity: (0.25 + 0.65 * near) * faded * (said.at > data.at ? 0.4 : 1) }));
