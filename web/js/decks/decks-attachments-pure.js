@@ -8,7 +8,7 @@
 
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { GENERIC, SIZE_MAX, readableSize, refusalBeforeSend } from '../attachments/attachments-pure.js';
-import { HEADING, headerTitle, isSection, lines } from './decks-blocks-pure.js';
+import { HEADING, headerTitle, isSection, isCard, isContent, cardTitle, lines } from './decks-blocks-pure.js';
 import { isDeckLine } from './decks-merge-pure.js';
 
 /** @typedef {import('./decks-blocks-pure.js').DeckBlock} DeckBlock */
@@ -121,18 +121,35 @@ export function deckContents(blocks) {
 }
 
 
+/** The type a player needs for a video stored as a generic file. */
+const VIDEO_TYPE = 'video/mp4';
+
 /**
- * The images and videos of a document, in the deck order (passed whole, the document blocks, not
- * those of the active filter); the same image filed in two blocks is there twice. Each carries
- * its caption (`title`, the viewer title) and its block.
- * @param {DeckBlock[] | null | undefined} blocks
- * @returns {DeckImage[]}
+ * A slide of the full screen: a panel, a further content of a panel, or the file of a section.
+ * `rank` and `total` count the panels as the page does (null for a section).
+ * @typedef {DeckImage & { kind: ContentKind | 'written', block: DeckBlock, rank: number | null, total: number }} DeckSlide
  */
-export function documentMedia(blocks) {
-  // the title shown is the caption, else the heading of a section, never the file name
-  return deckContents(blocks).filter((c) => c.kind === 'image' || c.kind === 'video').map(({ block: b, file }) => ({
-    ...fileOf(file), titre: b.caption || (isSection(b) ? headerTitle(b) || null : null),
-    auteur: b.author, created_at: b.modified_at || b.created_at, bloc: b.id }));
+
+/**
+ * The full-screen sequence, in the deck order (all the blocks of the deck, not those of the
+ * active filter): every panel with each of its contents, and every file of a section.
+ * @param {DeckBlock[] | null | undefined} blocks
+ * @returns {DeckSlide[]}
+ */
+export function deckSlides(blocks) {
+  const all = (blocks || []).filter((b) => b && !b.archived);
+  const ranks = new Map(all.filter(isCard).map((b, i) => [b.id, i + 1]));
+  const files = new Map(deckContents(all).map((c) => [c.block.id, c]));
+  return all.filter((b) => isCard(b) || isContent(b) || files.has(b.id)).map((b) => {
+    const c = files.get(b.id);
+    const kind = c ? c.kind : 'written';
+    const file = c ? fileOf(c.file) : { id: `b${b.id}`, name: `#${b.id}`, type: '', size: 0 };
+    // the title shown is the caption, else the heading, never the file name
+    const title = b.caption || (isSection(b) ? headerTitle(b) : c ? null : cardTitle(b)) || null;
+    return { ...file, ...(kind === 'video' && !/^video\//.test(file.type || '') ? { type: VIDEO_TYPE } : null),
+      titre: title, auteur: b.author, created_at: b.modified_at || b.created_at, bloc: b.id, kind, block: b,
+      rank: ranks.get(/** @type {number} */ (isContent(b) ? b.panel : b.id)) ?? null, total: ranks.size };
+  });
 }
 
 
@@ -171,18 +188,6 @@ export function readingGroups(blocks) {
     else out.push({ kind: g, blocks: [b] });
   }
   return out.map((x) => (x.blocks.length > 1 ? x : { kind: null, blocks: x.blocks }));
-}
-
-
-/**
- * The rank of the image or video of block `blockId` in `documentMedia`; 0 if not there.
- * @param {DeckImage[] | null | undefined} images
- * @param {number} blockId
- * @returns {number}
- */
-export function mediaRank(images, blockId) {
-  const i = (images || []).findIndex((x) => x.bloc === blockId);
-  return i < 0 ? 0 : i;
 }
 
 

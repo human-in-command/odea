@@ -38,6 +38,10 @@ class Check(NamedTuple):
 TOOL_NAMES = Check(
     "tool name guard", "python3 tools/tool_name_guard.py check", ".",
     "declare the capability instead of naming a tool, provider or model (AGENT_GUIDES/axioms.md, axiom 3)")
+COMMENT_CEILINGS = Check(
+    "comment ceilings", "python3 tools/comment_guard.py check", ".",
+    "keep only what a tool reads, or a reason in three lines citing its issue (AGENT_GUIDES/development-workflow.md)")
+CODE_SUFFIXES = (".go", ".js", ".mjs", ".ts", ".css", ".py")
 GO_GATE = Check(
     "Go architecture and file length", "go test -count=1 ./internal", "server",
     "split or move the code each failure names; never raise a baseline")
@@ -67,6 +71,8 @@ def select_checks(changed: list[str]) -> list[Check]:
     web = any(p.startswith(("web/", "tests/front/")) for p in changed)
 
     checks = [TOOL_NAMES]
+    if any(p.endswith(CODE_SUFFIXES) for p in changed):
+        checks.append(COMMENT_CEILINGS)
     if go:
         checks.append(GO_GATE)
     if web:
