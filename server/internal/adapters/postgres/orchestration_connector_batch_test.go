@@ -17,10 +17,6 @@ import (
 	"odea/server/internal/testorchestration"
 )
 
-// TestConnectorBatchWritesMatchPerSessionWrites checks that a 50-session metrics
-// and activity batch (one transaction, set-based statements) produces the same
-// rows as the per-session statements, and that sessions that are not the calling
-// machine's are refused and never written.
 func TestConnectorBatchWritesMatchPerSessionWrites(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx := context.Background()
@@ -60,7 +56,6 @@ func TestConnectorBatchWritesMatchPerSessionWrites(t *testing.T) {
 	}
 	actor := domain.Actor{Kind: domain.ActorMachine, UserID: owner.ID, MachineID: mach.ID, MachineName: mach.Name}
 
-	// Session codes are 5 characters from an alphabet without 0 or 1.
 	const codeAlphabet = "abcdefghjkmnpqrstuvwxyz"
 	codeSeq := 0
 	nextCode := func() string {
@@ -124,7 +119,6 @@ func TestConnectorBatchWritesMatchPerSessionWrites(t *testing.T) {
 	}
 
 	for round := 1; round <= 2; round++ {
-		// Control: the same inputs through the per-session statement.
 		measuredAt := now
 		for i := 0; i < n; i++ {
 			in := input(i, round)
@@ -141,7 +135,6 @@ func TestConnectorBatchWritesMatchPerSessionWrites(t *testing.T) {
 			}
 		}
 
-		// Batch: 50 sessions plus a foreign, an ended and an unknown one.
 		items := make([]orchestrationapp.ConnectorSessionMetricInput, 0, n+3)
 		for i := 0; i < n; i++ {
 			in := input(i, round)
@@ -190,7 +183,6 @@ func TestConnectorBatchWritesMatchPerSessionWrites(t *testing.T) {
 		}
 	}
 
-	// Activity: token totals and minute rows for a mixed batch.
 	in1, out1, req1 := int64(500), int64(120), 4
 	items := make([]orchestrationapp.ConnectorActivityInput, 0, n+1)
 	for i := 0; i < n; i++ {
@@ -241,7 +233,6 @@ func TestConnectorBatchWritesMatchPerSessionWrites(t *testing.T) {
 	}
 }
 
-// metricsRow renders every written column of one session so two sessions can be compared.
 func metricsRow(t *testing.T, pool *pgxpool.Pool, id int64) string {
 	t.Helper()
 	var row string
