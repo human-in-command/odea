@@ -10,6 +10,7 @@
 
 import { families, setRanks } from './network-city-places-pure.js';
 import { crownPlan } from './network-city-seating-pure.js';
+import { CIRCUIT_GROUNDS, CIRCUIT_SEATING, circuitSpread } from './network-circuit-tracks-pure.js';
 import { G5 } from './network-g5-measures-pure.js';
 import { drawn, placeOrder, sessionSpacing } from './network-places-pure.js';
 
@@ -37,11 +38,12 @@ const nameOf = (n) => n.chain || n.id;
  * The one choice of places: from the sessions of a project, who launched whom and the threads
  * they share, a place for each and the radius of the ground.
  * @param {Citizen[]} m oldest first @param {Map<Citizen, Citizen>} parent @param {Net[]} nets
- * @param {number} spacing between two sessions
+ * @param {number} spacing between two sessions @param {number} apart the room of a crown, in spacings
+ * @param {{crossing?: number, orders?: number}} [search]
  * @returns {{seats: Map<Citizen, At>, size: number}}
  */
-function firstSeats(m, parent, nets, spacing) {
-  const { at, R } = crownPlan(m.map((n) => n.id), new Map([...parent].map(([n, lead]) => [n.id, lead.id])), nets, spacing * ROOM);
+function firstSeats(m, parent, nets, spacing, apart, search) {
+  const { at, R } = crownPlan(m.map((n) => n.id), new Map([...parent].map(([n, lead]) => [n.id, lead.id])), nets, spacing * apart, search);
   // a small project keeps a ground wide enough for its plate
   return { seats: new Map(m.map((n) => [n, /** @type {At} */ (at.get(n.id))])), size: Math.max(R, spacing * WIDE * Math.sqrt(m.length)) };
 }
@@ -61,22 +63,22 @@ function freeSpot(/** @type {At[]} */ taken, /** @type {At} */ at, /** @type {nu
  * Gives each session of a project its place (`lx`, `lz`) and its rank. Returns the sessions,
  * oldest chain first, the radius of the ground and what to keep for the next time.
  * @template {Citizen} T
- * @param {T[]} members @param {typeof G5 & {nets?: Net[]}} [r] `nets`: the threads they share
+ * @param {T[]} members @param {typeof G5 & {nets?: Net[], circuit?: boolean}} [r] `nets`: the threads they share
  * @param {Ground} [kept]
  */
 export function planCity(members, r = G5, kept) {
-  const m = placeOrder(members), spacing = sessionSpacing(r);
+  const m = placeOrder(members), spacing = sessionSpacing(r), apart = r.circuit ? circuitSpread(m.length) : ROOM;
   const { turns, parent } = families(m);
   setRanks(m, parent);
   let size = kept?.size || 0;
   /** @type {Ground['seats']} */ const seats = new Map(kept?.seats);
   const put = (/** @type {Citizen} */ n, /** @type {At} */ at) => seats.set(nameOf(n), { x: at.x, z: at.z, team: nameOf(n), tree: nameOf(n) });
   if (!seats.size) {
-    const first = firstSeats(m, parent, r.nets || [], spacing);
+    const first = firstSeats(m, parent, r.nets || [], spacing, apart, r.circuit ? CIRCUIT_SEATING : undefined);
     size = first.size;
     for (const [n, at] of first.seats) put(n, at);
   }
-  const present = new Set(m.map(nameOf)), least = spacing * APART;
+  const present = new Set(m.map(nameOf)), least = spacing * APART * apart / ROOM;
   for (const n of turns) {
     if (seats.has(nameOf(n))) continue;
     const lead = parent.get(n), at = (lead && seats.get(nameOf(lead))) || { x: 0, z: 0 }, from = drawn(nameOf(n)) * TAU;
@@ -96,7 +98,7 @@ export function planCity(members, r = G5, kept) {
   const first = [...m].sort((a, b) => (b.rank || 0) - (a.rank || 0)
     || Math.hypot(a.lx || 0, a.lz || 0) - Math.hypot(b.lx || 0, b.lz || 0))[0];
   if (first) first.head = true;
-  return { m, R: size, kept: /** @type {Ground} */ ({ size, seats }) };
+  return { m, R: size, usual: size * ROOM / apart, kept: /** @type {Ground} */ ({ size, seats }) };
 }
 
 /** How much wider than deep the city spreads, so that it fills a screen. */
@@ -112,9 +114,10 @@ const FREE = [{ x: 0, z: 0, R: 45 }, { x: 0, z: -150, R: 60 }, { x: 0, z: -290, 
  * nearest room left. Those already `held` do not move.
  * @param {{repo: string, R: number, x: number, z: number}[]} grounds @param {number} air between two
  * @param {Map<string, At>} held
+ * @param {typeof FREE} [free] what stays empty
  */
-export function placeGrounds(grounds, air, held) {
-  /** @type {{x: number, z: number, R: number}[]} */ const placed = FREE.map((f) => ({ ...f, R: f.R - air / 2 }));
+export function placeGrounds(grounds, air, held, free = FREE) {
+  /** @type {{x: number, z: number, R: number}[]} */ const placed = free.map((f) => ({ ...f, R: f.R - air / 2 }));
   const order = [...grounds].sort((a, b) => b.R - a.R || (a.repo < b.repo ? -1 : 1));
   for (const g of order) {
     const at = held.get(g.repo);
@@ -141,4 +144,30 @@ export function placeGrounds(grounds, air, held) {
     }
     placed.push(g);
   });
+}
+
+/**
+ * @param {{repo: string, R: number, usual?: number, x: number, z: number}[]} grounds `usual`: its radius in the city
+ * @param {number} air @param {Map<string, At>} held
+ */
+export function placeCircuitGrounds(grounds, air, held) {
+  const { clear, behind, plate } = CIRCUIT_GROUNDS;
+  const usual = grounds.map((g) => ({ repo: g.repo, R: g.usual || g.R, x: 0, z: 0 }));
+  placeGrounds(usual, air, new Map());
+  const before = new Map(usual.map((g) => [g.repo, g]));
+  /** @type {{x: number, z: number, R: number}[]} */
+  const placed = [{ x: 0, z: -40, R: clear - air / 2 }, { x: 0, z: -280, R: behind }, { x: 0, z: -480, R: behind }];
+  for (const g of [...grounds].sort((a, b) => b.R - a.R || (a.repo < b.repo ? -1 : 1))) {
+    const kept = held.get(g.repo), side = /** @type {At} */ (before.get(g.repo)), wide = Math.max(g.R, plate);
+    if (kept) { g.x = kept.x; g.z = kept.z; placed.push({ x: g.x, z: g.z, R: wide }); continue; }
+    let least = Infinity;
+    for (let k = -20; k <= 20; k++) {
+      const a = Math.atan2(side.z, side.x) + k * 0.045, ux = Math.cos(a), uz = Math.sin(a);
+      let d = 0;
+      while (placed.some((p) => Math.hypot(ux * d - p.x, uz * d - p.z) < p.R + wide + air)) d += 6;
+      const cost = Math.hypot(ux * d, SPREAD * uz * d) + Math.abs(k) * 22;
+      if (cost < least) { least = cost; g.x = ux * d; g.z = uz * d; }
+    }
+    placed.push({ x: g.x, z: g.z, R: wide });
+  }
 }

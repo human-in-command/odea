@@ -12,6 +12,7 @@ import { THREAD_LIFT } from './network-city-threads-pure.js';
 import { footOf } from './network-city-bases-pure.js';
 import { sunHeight, theHuman } from './network-city-rings.js';
 import { askBoard, standOf, threadNets } from './network-city-threads.js';
+import { CIRCUIT_HUMAN } from './network-circuit-tracks-pure.js';
 import { stepHeights } from './network-step-pure.js';
 import { FOREST_HEIGHT } from './network-forest-pure.js';
 import { stemEnd } from './network-forest.js';
@@ -68,8 +69,8 @@ import { updateIslands } from './network-islands.js';
  * of the 3D library read here; it has no types of its own
  * @typedef {Omit<typeof sharedGraph, 'G'> & {G: ForceGraph|null,
  *   humans?: Array<{threads?: Array<{thread_id?: number|null}>}>, b2Model?: Sharing|null,
- *   circuitTallest?: number, g5Memory?: Layout['memory']|null, seats?: Partial<Record<'city'|'forest', Layout['seats']>>, g5?: Layout, g5End?: () => Layout, layersChanged?: boolean,
- *   pastSeats?: {from?: Layout['seats'], city?: Layout['seats'], forest?: Layout['seats']},
+ *   circuitTallest?: number, g5Memory?: Layout['memory']|null, seats?: Partial<Record<'city'|'circuit'|'forest', Layout['seats']>>, g5?: Layout, g5End?: () => Layout, layersChanged?: boolean,
+ *   pastSeats?: {from?: Layout['seats'], city?: Layout['seats'], circuit?: Layout['seats'], forest?: Layout['seats']},
  *   donneesNeuves?: boolean, g5T?: ReturnType<typeof setTimeout>, decayT?: ReturnType<typeof setTimeout>,
  *   dragging?: boolean, framed?: boolean, userMoved?: boolean, elevationDue?: boolean,
  *   rawOv?: import('./network-view-state.js').NetworkOverview|null}} SceneGraph
@@ -89,7 +90,7 @@ function onTheGround(layout) {
   const { threads, humans } = layout, city = !rendered().forest;
   for (const [id, p] of threads) Object.assign(p, (city && standOf(id)) || { y: THREAD_LIFT });
   const sun = city && humans.get(theHuman()?.id);
-  if (sun) sun.y = sunHeight();
+  if (sun) Object.assign(sun, rendered().circuit ? { x: 0, y: CIRCUIT_HUMAN, z: 0 } : { y: sunHeight() });
   return layout;
 }
 
@@ -130,7 +131,7 @@ function entryOf(/** @type {{id: string, sess: SceneSession}} */ n) {
  * The seats a replay reads: those of now, and those it gave to sessions ended since, so that a
  * session stands at the same place from one instant to the next.
  */
-function pastSeats(/** @type {'city'|'forest'} */ view) {
+function pastSeats(/** @type {'city'|'circuit'|'forest'} */ view) {
   const past = graph.pastSeats;
   return past?.[view] && past.from === graph.seats?.[view] ? past : graph.seats;
 }
@@ -267,11 +268,11 @@ export function setG5() {
     }
   }
   entry.unseen = unseenSessions(new Set(entry.sessions.map((s) => s.id)));
-  const inReplay = replayCut() !== null, view = rendered().forest ? 'forest' : 'city';   // each view has its own places
+  const inReplay = replayCut() !== null, view = rendered().forest ? 'forest' : rendered().circuit ? 'circuit' : 'city';   // each view has its own places
   const memory = inReplay ? null : graph.g5Memory;
   // the clock drives the glides; a replayed slice is always drawn afresh
   const now = Date.now(), glideMs = REDUCED ? 0 : GLIDE.ms, { nets } = threadNets();
-  const lay = (/** @type {Settings['memory']} */ from, /** @type {number|undefined} */ at, tighten = false) => onTheGround(layoutG5(entry, { elevation: G5_CAMERA.elevation, memory: from, now: at, glideMs, tighten, city: true, plan: !rendered().forest, seats: (inReplay ? pastSeats(view) : graph.seats)?.[view], nets, ...cityMeasures(tallest) }));
+  const lay = (/** @type {Settings['memory']} */ from, /** @type {number|undefined} */ at, tighten = false) => onTheGround(layoutG5(entry, { elevation: G5_CAMERA.elevation, memory: from, now: at, glideMs, tighten, city: true, plan: !rendered().forest, circuit: !!rendered().circuit, seats: (inReplay ? pastSeats(view) : graph.seats)?.[view], nets, ...cityMeasures(tallest) }));
   const d = lay(memory, inReplay ? undefined : now, !!graph.layersChanged);
   if (!inReplay) graph.g5Memory = d.memory;
   // kept while the page is open (a new period starts afresh, `applyReset`); a replay writes

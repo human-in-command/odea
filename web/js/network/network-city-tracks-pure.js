@@ -42,7 +42,7 @@ const GOLDEN = Math.PI * (3 - Math.sqrt(5));
  * @typedef {At & {id: string, repo: string, r: number}} Tower
  * @typedef {At & {repo: string, R: number}} Plot
  * @typedef {{id: string, ends: string[]}} Net a thread and those who take part in it
- * @typedef {{net: string, end: string, points: At[]}} Track from `end` to the other end or the pad
+ * @typedef {{net: string, end: string, points: At[], drawn?: At[]}} Track from `end` to the other end or the pad
  * @typedef {{sig: string, tracks: Track[], cells: At[][], pad: At|null, spot?: number}} Laid what is kept of a net from one board
  *   to the next; `spot`: where the round of a thread of two stands, as a share of its track
  * @typedef {Map<string, Laid>} Board by net
@@ -112,9 +112,9 @@ function boardGrid(towers, plots) {
 /**
  * The search of the cheapest way over a grid. Nearly all the time of a board is spent here: the
  * loop reads plain arrays and makes no object.
- * @param {ReturnType<typeof boardGrid>} grid
+ * @param {ReturnType<typeof boardGrid>} grid @param {number} [trunk] what a step costs on a cell of its own net
  */
-function wayFinder({ W, H, tower, plot, used, near }) {
+function wayFinder({ W, H, tower, plot, used, near }, trunk = 0) {
   const states = W * H * 8, cost = new Float32Array(states), from = new Int32Array(states), stamp = new Int32Array(states), closed = new Int32Array(states);
   const heap = new Heap(), DX = Int32Array.from(DIRS, (d) => d[0]), DZ = Int32Array.from(DIRS, (d) => d[1]);
   let turn = 0;
@@ -131,6 +131,7 @@ function wayFinder({ W, H, tower, plot, used, near }) {
     let step = length;
     if (over) return step;
     const u = used[n];
+    if (trunk && u === net) return step * trunk;
     if (tower[n]) step += COST.tower;
     if (u && u !== net) step += COST.taken;
     else if (!u && near[n]) step *= 1 + COST.beside;
@@ -233,26 +234,34 @@ function queueOf(towers, nets) {
     .sort((a, b) => long(a.ends) - long(b.ends) || (a.id < b.id ? -1 : 1));
 }
 
+/** The corners of a track, its first and last points on the exact ends. @param {number[]} cells @param {At} a @param {At} b @param {(cell: number) => At} at */
+function cornersOf(cells, a, b, at) {
+  const points = [a];
+  for (let i = 1; i < cells.length - 1; i++) if (cells[i] - cells[i - 1] !== cells[i + 1] - cells[i]) points.push(at(cells[i]));
+  points.push(b);
+  return points;
+}
+
+/** @param {number[]} cells @param {Set<number>} had */
+function trunkFrom(cells, had) {
+  let from = cells.length - 1;
+  while (from > 0 && had.has(cells[from - 1]) && had.has(cells[from])) from--;
+  return from;
+}
+
 /**
  * The router of a city: gives each net its tracks, a few at a time (`lay`), so that a frame never
  * waits for the whole.
  * @param {Tower[]} towers @param {Plot[]} plots @param {Net[]} nets @param {Board} [kept] the last
  *   board: a net whose ends have not moved keeps its tracks
+ * @param {{trunk?: number, human?: string}} [how] `human`: their id among the towers, when they stand on the ground
  */
-export function trackRouter(towers, plots, nets, kept = new Map()) {
-  const grid = boardGrid(towers, plots), way = wayFinder(grid), { cellOf, at, plot, used, near } = grid, claim = claims(grid);
+export function trackRouter(towers, plots, nets, kept = new Map(), { trunk = 0, human } = {}) {
+  const grid = boardGrid(towers, plots), way = wayFinder(grid, trunk), { cellOf, at, plot, used, near } = grid, claim = claims(grid);
   const towerOf = new Map(towers.map((t, i) => [t.id, i + 1])), plotOf = new Map(plots.map((p, i) => [p.repo, i + 1]));
   /** @type {Board} */ const board = new Map();
   const queue = queueOf(towers, nets), netOf = new Map(queue.map((n, i) => [n.id, i + 1]));
   const underOf = (/** @type {Tower} */ t) => towerOf.get(t.id) || -1;
-
-  /** The corners of a track, its first and last points on the exact ends. */
-  function corners(/** @type {number[]} */ cells, /** @type {At} */ a, /** @type {At} */ b) {
-    const points = [a];
-    for (let i = 1; i < cells.length - 1; i++) if (cells[i] - cells[i - 1] !== cells[i + 1] - cells[i]) points.push(at(cells[i]));
-    points.push(b);
-    return points;
-  }
 
   /** Free spots for the pad of a thread, the nearest to the middle of its ends first. */
   function padsOf(/** @type {Tower[]} */ ends, /** @type {number} */ most) {
@@ -284,7 +293,9 @@ export function trackRouter(towers, plots, nets, kept = new Map()) {
       const on = new Set([plotOf.get(a.repo) || 0, pad ? plot[cellOf(pad)] : plotOf.get(n.ends[1].repo) || 0]);
       const cells = way(cellOf(a), cellOf(b), net, pad ? new Set([underOf(a)]) : ends, on);
       claim.track(cells, net, ends);
-      laid.tracks.push({ net: n.id, end: a.id, points: corners(cells, a, b) });
+      const joins = trunk && pad ? trunkFrom(cells, new Set(laid.cells.flat().map(cellOf))) : cells.length - 1;
+      laid.tracks.push({ net: n.id, end: a.id, points: cornersOf(cells, a, b, at),
+        ...(joins < cells.length - 1 && { drawn: cornersOf(cells.slice(0, joins + 1), a, at(cells[joins]), at) }) });
       laid.cells.push(cells.map(at));
     }
     return laid;
@@ -315,7 +326,7 @@ export function trackRouter(towers, plots, nets, kept = new Map()) {
       yield laid;
     }
   }
-  const price = (/** @type {Laid} */ laid) => laid.tracks.reduce((sum, t) => sum + lengthOf(t.points) / STEP + (t.points.length - 2) * COST.turn, 0);
+  const price = (/** @type {Laid} */ laid) => laid.tracks.reduce((sum, t) => sum + lengthOf(t.drawn || t.points) / STEP + (t.points.length - 2) * COST.turn, 0);
   const set = (/** @type {string} */ id, /** @type {Laid} */ laid) => { board.set(id, laid); hold(laid, /** @type {number} */ (netOf.get(id))); };
 
   /** The rounds that have no place yet find their room among the tracks. True once all have. */
@@ -324,7 +335,7 @@ export function trackRouter(towers, plots, nets, kept = new Map()) {
       const laid = /** @type {Laid} */ (board.get(id));
       if (laid.pad || laid.spot !== undefined) continue;
       if (enough()) return false;
-      laid.spot = clearSpot(laid, board, towers);
+      laid.spot = clearSpot(laid, board, towers, human);
     }
     return true;
   }
@@ -361,8 +372,9 @@ export function trackRouter(towers, plots, nets, kept = new Map()) {
  * The clearest place for the round of a thread of two along its track, as a share of its length:
  * away from towers, from other tracks and rounds, not behind a tower, rather near the middle.
  * @param {Laid} laid @param {Board} board @param {Tower[]} towers
+ * @param {string} [human] a thread with them stands near the session, and no two rounds overlap
  */
-export function clearSpot(laid, board, towers) {
+export function clearSpot(laid, board, towers, human) {
   const [{ points }] = laid.tracks;
   // only what stands around this track counts
   const far = SPOT.room + 2 * ROUND, xs = points.map((p) => p.x), zs = points.map((p) => p.z);
@@ -376,17 +388,24 @@ export function clearSpot(laid, board, towers) {
     if (hub && around(hub, hub)) rounds.push(hub);
     for (const t of o.tracks) for (let i = 1; i < t.points.length; i++) if (around(t.points[i - 1], t.points[i])) lines.push([t.points[i - 1], t.points[i]]);
   }
-  let best = 0.5, most = -Infinity;
+  const mine = human !== undefined && laid.sig.split(' ').some((s) => s.startsWith(`${human}@`));
+  const want = !mine ? 0.5 : laid.tracks[0].end === human ? 0.82 : 0.18;
+  let best = want, most = -Infinity;
   for (let k = 0; k <= SPOT.tries; k++) {
-    const share = SPOT.from + (SPOT.to - SPOT.from) * k / SPOT.tries, p = pointAt(points, share);
+    const share = Math.min(SPOT.from, want - 0.1) + (Math.max(SPOT.to, want + 0.1) - Math.min(SPOT.from, want - 0.1)) * k / SPOT.tries, p = pointAt(points, share);
     let room = SPOT.room, hidden = 0;
     for (const t of towers) {
       room = Math.min(room, Math.hypot(t.x - p.x, t.z - p.z) - t.r - ROUND);
       if (Math.abs(t.x - p.x) < t.r && t.z > p.z && t.z - p.z < SPOT.behind) hidden = 1;
     }
-    for (const q of rounds) room = Math.min(room, Math.hypot(q.x - p.x, q.z - p.z) - 2 * ROUND);
+    let over = 0;
+    for (const q of rounds) {
+      const between = Math.hypot(q.x - p.x, q.z - p.z) - 2 * ROUND;
+      room = Math.min(room, between);
+      if (human !== undefined && between < 0) over = 1;
+    }
     for (const [a, b] of lines) room = Math.min(room, distanceToSegment(p.x, p.z, a.x, a.z, b.x, b.z) - ROUND);
-    const score = room - hidden * SPOT.room - Math.abs(share - 0.5) * 8;
+    const score = room - hidden * SPOT.room - over * 1000 - Math.abs(share - want) * (mine ? 60 : 8);
     if (score > most) { most = score; best = share; }
   }
   return best;

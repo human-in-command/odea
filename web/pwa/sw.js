@@ -279,6 +279,8 @@ const MODULES = [
   'network/network-circuit-motion-pure.js',
   'network/network-circuit-size-pure.js',
   'network/network-circuit-towers.js',
+  'network/network-circuit-tracks-pure.js',
+  'network/network-circuit-tracks.js',
   'network/network-city-bases-pure.js',
   'network/network-city-batches-pure.js',
   'network/network-city-batches.js',

@@ -9,7 +9,7 @@
  * The shapes the G5 modules hand to each other.
  *
  * @typedef {typeof G5} Measures
- * @typedef {Measures & {city?: boolean, plan?: boolean, memory?: Memory|null, now?: number|null, tighten?: boolean,
+ * @typedef {Measures & {city?: boolean, plan?: boolean, circuit?: boolean, memory?: Memory|null, now?: number|null, tighten?: boolean,
  *   glideMs?: number|null, seats?: Map<string, import('./network-city-places-pure.js').Ground>,
  *   nets?: import('./network-city-seating-pure.js').Net[]}} Settings
  *
