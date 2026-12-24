@@ -64,5 +64,5 @@ Anything that leaves the machine — a push, a pull request, an issue, a comment
 - **One concern per commit**: no unrelated refactor or formatting churn in the same diff.
 - **Docs move with behavior**: an endpoint, CLI flag, migration or boundary change updates [architecture.md](../docs/reference/architecture.md) and any affected guide in the same change.
 - **Fix gates at the root**: never silence a failing test, `go vet` warning, contrast check or leak-gate finding.
-- **Comments explain why**, not what the code already says.
+- **Comments only where a tool reads them or a reason the code cannot show.** Not counted: `//go:` and `//nolint` directives, `// @ts-check`, JSDoc type lines (their sentence goes), generated headers, licence notices, and a reason of three lines at most that cites its issue (`#123`); consecutive `//` lines are one comment. Any other comment says why, not what. `tools/comment_guard.py` refuses a directory above its ceiling; a cleanup lot lowers the ceiling of the directories it cleans, and `tools/comment_proof.py` proves that it changed no code.
 - **The main chain is watched**: Odea is built with Odea. A change to message delivery, session launch, handoffs or sign-in follows [the main chain](deployment.md#the-main-chain).
