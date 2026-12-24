@@ -254,8 +254,6 @@ html.video-open, html.video-open body { overflow: hidden; overscroll-behavior: n
 /* a file card drawn here opens its reader over the viewer */
 .video-open .lct-veil { z-index: 110; }
 
-/* the question and the advice of the panel, above its choices: one under the other, each
-   choice on the full width of the panel, its number key kept (viewer-deck-pane.js) */
 .video-q-block { display: flex; flex-direction: column; gap: 4px; }
 .video-q-block[hidden] { display: none; }
 .video-q { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
@@ -268,23 +266,20 @@ html.video-open, html.video-open body { overflow: hidden; overscroll-behavior: n
 .video-pane .video-ch { width: 100%; justify-content: flex-start; }
 .video-ch-l { min-width: 0; overflow-wrap: anywhere; }
 .video-ch-l, .video-deck-ch .video-ch-l { white-space: normal; }
-/* the recommended choice: the mark of the page (a star and its word), its name says so */
-.video-ch-reco { font-size: 11.5px; font-weight: 600; color: var(--accent); white-space: nowrap; }
+.video-ch-reco { font-family: var(--serif); font-style: italic; font-weight: 600; font-size: 12.5px; color: var(--accent); white-space: nowrap; }
 .video-ch-reco[hidden] { display: none; }
-.video-ch.reco { border-style: dashed; }
-
-/* the strip under the image of a review deck: shown on a phone only; the panel stays for the
-   remark and the choices of the sheet */
 .video-deck-strip { display: none; }
 @media (max-width: 899px) {
   .video-view.workshop .video-deck-strip { display: flex; flex: none; flex-direction: column; gap: 6px;
     padding: 8px max(10px, env(safe-area-inset-right)) 8px max(10px, env(safe-area-inset-left));
     border-top: 1px solid var(--line); background: var(--panel); }
-  /* the panel button goes away on a phone: the strip replaces it */
   .video-view.workshop .video-vo-open { display: none !important; }
-  /* the choices of the sheet wait for the answer button of the strip */
   .video-view.workshop:not(.show-choices) .video-vo-controls > .video-choice { display: none; }
   .video-view.workshop .video-vo-controls { padding: 12px 14px; }
+  .video-view.workshop .video-top { position: static; }
+  .video-view.workshop:not(.pane-folded) .video-deck-strip,
+  .video-view.workshop:not(.pane-folded) .video-strip { display: none; }
+  .video-view.workshop .video-rem-help { display: none; }
 }
 .video-deck-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .video-deck-q { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 14px; font-weight: 600; line-height: 1.35;
@@ -295,10 +290,12 @@ html.video-open, html.video-open body { overflow: hidden; overscroll-behavior: n
   min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px;
   background: var(--panel-2); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
 .video-deck-answer { border-color: var(--accent); }
+.video-deck-note { margin-left: auto; background: transparent; color: var(--muted); }
+.video-deck-ch .video-ch { border-color: var(--ligne-forte); color: var(--text); }
+.video-deck-err { flex: none; }
 .video-deck-answer[hidden] { display: none; }
 .video-deck-note:focus-visible, .video-deck-answer:focus-visible, .video-deck-ch .video-ch:focus-visible {
   outline: 2px solid var(--accent); outline-offset: 2px; }
-/* the choices side by side (flex, nowrap); when a name does not fit, the row stacks (JS) */
 .video-deck-ch { display: flex; flex-wrap: nowrap; gap: 6px; min-width: 0; }
 .video-deck-ch[hidden] { display: none; }
 .video-deck-ch.stack { flex-direction: column; }

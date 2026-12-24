@@ -1,9 +1,3 @@
-// Pure unit tests: the full-screen panel of a review deck — the panel that holds the image
-// shown, its question and its advice, and what a remark is about.
-//
-// COMMAND (from the repository root):
-//   node tests/front/viewer/viewer-advice.test.mjs
-
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 

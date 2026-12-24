@@ -1,11 +1,8 @@
 /*
  * Odea v2 — viewer-deck-pane.js:
- * Review-deck side panel inside the full-screen image viewer: the question and the advice of
- * the panel, its choices (the recommended one marked as on the page), the subject of the remark,
- * the remark composer with draft persistence, the block history and remarks, and the panel
- * collapse/expand toggle. On a phone there is no panel button: a strip at the bottom holds the
- * question, the choices and the comment button, and the panel only opens for the remark or the
- * choices.
+ * Review-deck side panel inside the full-screen image viewer: caption, section context,
+ * block history, remarks list, choice buttons, multi-line remark composer with draft
+ * persistence, and panel collapse/expand toggle.
  *
  * Native ES module, no build tool; leaf module imported by `viewer.js`.
  */
@@ -93,7 +90,7 @@ function recordPane(folded) {
  *   voLeg: HTMLElement, voSection: HTMLElement, voHist: HTMLElement, voRemT: HTMLElement,
  *   voRem: HTMLElement, body: HTMLElement, foldValue: HTMLElement,
  *   stripEl: HTMLElement, stripQ: HTMLElement, stripRow: HTMLElement, stripNote: HTMLButtonElement,
- *   stripAnswer: HTMLButtonElement
+ *   stripAnswer: HTMLButtonElement, stripAnswerText: HTMLElement, stripErr: HTMLElement, focusBack: HTMLElement | null
  * }} PaneState
  */
 
@@ -108,12 +105,11 @@ function createPaneState(opts) {
   const remAccount = h('span', { class: 'video-rem-c' });
   const remN = h('span', { class: 'video-rem-n', 'aria-hidden': 'true', text: '0' });
   const input = /** @type {HTMLTextAreaElement} */ (h('textarea', { class: 'video-rem-i', rows: '3', autocomplete: 'off',
-    placeholder: tp('visio.remark_enter_ph'), 'aria-label': tp('visio.remark_aria'),
-    title: tp('visio.remark_tip') }));
+    placeholder: tp('visio.note_enter_ph'), 'aria-label': tp('visio.remark_aria'),
+    title: tp('visio.note_tip') }));
   const choiceRow = h('div', { class: 'video-choice', role: 'group', 'aria-label': tp('visio.decide_block_aria'), hidden: true });
   const sendButton = h('button', { class: 'btn primary video-rem-e', type: 'button',
-    disabled: true, title: tp('visio.send_remark_tip') }, h('span', { text: tp('visio.note_btn') }));
-  // the question and the advice of the panel, above its choices (in the panel and on the strip)
+    disabled: true, title: tp('visio.note_btn_tip') }, h('span', { text: tp('visio.note_btn') }));
   const voQ = h('p', { class: 'video-q', hidden: true });
   const voAdv = h('p', { class: 'video-q-adv', hidden: true });
   const qBlock = h('div', { class: 'video-q-block', hidden: true }, voQ, voAdv);
@@ -131,20 +127,19 @@ function createPaneState(opts) {
   foldValue.appendChild(h('span', { class: 'video-b-t', text: tp('visio.collapse') }));
   opts.paneButton.appendChild(opts.icons.prec());
   opts.paneButton.appendChild(h('span', { class: 'video-b-t', text: tp('visio.panel') }));
-  // the phone strip: the question, the comment button, the choices, and the answer button that
-  // stands in for the choices when the strip would take a third of the screen
   const stripQ = h('p', { class: 'video-deck-q', hidden: true });
   const stripNote = h('button', { class: 'video-deck-note', type: 'button', title: tp('visio.comment_tip') },
     h('span', { text: tp('visio.comment_btn') }));
-  const stripAnswer = h('button', { class: 'video-deck-answer', type: 'button', hidden: true },
-    h('span', { text: tp('visio.answer_btn') }));
+  const stripAnswerText = h('span', { text: tp('visio.answer_btn') });
+  const stripAnswer = h('button', { class: 'video-deck-answer', type: 'button', hidden: true }, stripAnswerText);
+  const stripErr = h('p', { class: 'video-err video-deck-err', role: 'alert', hidden: true });
   const stripRow = h('div', { class: 'video-deck-ch', role: 'group', 'aria-label': tp('visio.decide_block_aria'), hidden: true });
   const stripEl = h('div', { class: 'video-deck-strip' },
-    h('div', { class: 'video-deck-top' }, stripQ, stripAnswer, stripNote), stripRow);
+    h('div', { class: 'video-deck-top' }, stripQ, stripAnswer, stripNote), stripRow, stripErr);
   return {
     opts, tid, A, err, remAccount, remN, input, choiceRow, buttons: [], stripButtons: [], choicesOfBlock: null,
     sendValue: false, sendButton, voQ, voAdv, qBlock, remAbout, voLeg, voSection, voHist, voRemT, voRem, body, foldValue,
-    stripEl, stripQ, stripRow, stripNote, stripAnswer,
+    stripEl, stripQ, stripRow, stripNote, stripAnswer, stripAnswerText, stripErr, focusBack: null,
   };
 }
 
@@ -152,7 +147,12 @@ function createPaneState(opts) {
  * @param {PaneState} S
  * @param {string} m
  */
-function say(S, m) { S.err.textContent = m || ''; S.err.hidden = !m; }
+function say(S, m) {
+  S.err.textContent = m || '';
+  S.err.hidden = !m;
+  S.stripErr.textContent = m || '';
+  S.stripErr.hidden = !m;
+}
 
 /**
  * @param {PaneState} S
@@ -175,8 +175,6 @@ function currentBlock(S) {
 }
 
 /**
- * What the panel says of the block shown: the panel holding it (its question, its advice, its
- * recommended choice). Empty when the assembly does not give the deck.
  * @param {PaneState} S
  * @param {string} bid
  * @returns {{ question: string, advice: string, reco: string | null }}
@@ -192,8 +190,6 @@ function deckOf(S, bid) {
 }
 
 /**
- * One choice button, in the panel (with its number key) or on the strip (without it). The
- * recommended one carries the mark of the page; `markRecommended` keeps it up to date.
  * @param {PaneState} S
  * @param {DeckChoice} c
  * @param {number} idx
@@ -206,15 +202,14 @@ function choiceButton(S, c, idx, all, compact) {
   const label = c.libelle;
   const b = /** @type {HTMLButtonElement} */ (h('button', { class: `video-ch st-${c.classe || 'neutre'}`, type: 'button', dataset: { key: c.cle, label, sc },
     'aria-pressed': 'false', title: `${label} (${sc})` },
-  h('span', { class: 'video-ch-l', text: label }),
   compact ? null : h('kbd', { class: 'video-ch-k', 'aria-hidden': 'true', text: sc }),
+  h('span', { class: 'video-ch-l', text: label }),
   h('span', { class: 'video-ch-reco', text: tp('pt.recommended_badge'), hidden: true })));
   b.addEventListener('click', (ev) => { ev.stopPropagation(); decide(S, c.cle); });
   return b;
 }
 
 /**
- * Draws the choices of the block (panel and strip), when the block changes.
  * @param {PaneState} S
  * @param {string} bid
  */
@@ -231,7 +226,6 @@ function drawChoices(S, bid) {
 }
 
 /**
- * The recommended choice carries its mark and its name says so (as on the page); the others not.
  * @param {PaneState} S
  * @param {string | null} reco
  */
@@ -245,7 +239,6 @@ function markRecommended(S, reco) {
     if (badge) /** @type {HTMLElement} */ (badge).hidden = !on;
     b.title = on ? tp('te.choice_recommended', { label }) : `${label} (${sc})`;
   }
-  // the group of choices is named by the question of its panel
   const name = S.voQ.hidden ? '' : S.voQ.textContent || '';
   S.choiceRow.setAttribute('aria-label', name || tp('visio.decide_block_aria'));
   S.stripRow.setAttribute('aria-label', name || tp('visio.decide_block_aria'));
@@ -263,8 +256,6 @@ function updateButtons(S) {
 }
 
 /**
- * Fills the question, the advice, the caption, the subject of the remark, the section, the
- * history and the remarks of the shown block.
  * @param {PaneState} S
  * @param {{ question: string, advice: string }} deck
  */
@@ -329,10 +320,6 @@ function content(S, deck) {
 }
 
 /**
- * On a phone the strip takes what it needs: when it would take more than a third of the
- * screen, its choices give way to one answer button, which opens them. The row of choices
- * stacks, one under the other, when its names do not fit side by side. Both are measured from
- * the unfolded strip, so the decision does not flap.
  * @param {PaneState} S
  */
 function layoutStrip(S) {
@@ -362,6 +349,8 @@ function reread(S) {
     b.classList.toggle('on', on);
     b.setAttribute('aria-pressed', String(on));
   }
+  const chosen = S.buttons.find((b) => b.dataset.key === e.statut);
+  S.stripAnswerText.textContent = chosen ? `${chosen.dataset.label} ✓` : tp('visio.answer_btn');
   markRecommended(S, deck.reco);
   S.remAccount.textContent = S.A.libelleRemarques(e.remarques);
   content(S, deck);
@@ -412,8 +401,6 @@ async function send(S) {
 }
 
 /**
- * Folds or unfolds the panel: the image takes back the panel width. Folding also closes the
- * choices that the phone strip had opened in the sheet.
  * @param {PaneState} S
  * @param {boolean} folded
  * @param {boolean} [keep]
@@ -424,6 +411,11 @@ function fold(S, folded, keep = true) {
     root.classList.toggle('pane-folded', folded);
     if (folded) root.classList.remove('show-choices');
   }
+  if (folded && S.focusBack) {
+    const back = S.focusBack;
+    S.focusBack = null;
+    back.focus();
+  }
   S.opts.paneButton.hidden = !folded;
   S.foldValue.setAttribute('aria-expanded', String(!folded));
   S.opts.paneButton.setAttribute('aria-expanded', String(!folded));
@@ -433,18 +425,18 @@ function fold(S, folded, keep = true) {
 }
 
 /**
- * Opens the sheet of the panel on its remark, or on its choices (phone strip).
  * @param {PaneState} S
  * @param {boolean} withChoices
  */
 function openSheet(S, withChoices) {
+  S.focusBack = withChoices ? S.stripAnswer : S.stripNote;
   fold(S, false);
   const root = S.opts.getRoot();
   if (root) root.classList.toggle('show-choices', withChoices);
+  if (!withChoices) S.input.focus();
 }
 
 /**
- * Connects the composer, the fold buttons, the strip and the send button.
  * @param {PaneState} S
  */
 function wirePane(S) {
@@ -471,8 +463,6 @@ function wirePane(S) {
 }
 
 /**
- * Builds the deck workshop panel mounted beside the image stage in `viewer.js`, and the strip
- * mounted under the image on a phone.
  * @param {PaneOptions} opts
  * @returns {{ el: HTMLElement, strip: HTMLElement, saisie: HTMLTextAreaElement, plier: (folded: boolean, keep?: boolean) => void,
  *   hauteurSaisie: () => void, replie: () => boolean, maj: () => void, decider: (key: string) => void }}
