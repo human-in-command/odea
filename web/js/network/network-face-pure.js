@@ -88,7 +88,8 @@ export function contextAt(c, ms, now) {
       const mid = (low + high + 1) >> 1;
       if (c.fine[mid][0] <= ms) low = mid; else high = mid - 1;
     }
-    return c.fine[low][1];
+    // a measure older than a half hour may stand before a hole in what was read
+    if (ms - c.fine[low][0] <= HALF_MS) return c.fine[low][1];
   }
   if (c.context.length === 1) return c.context[0] || 0;
   for (let i = Math.min(c.context.length - 1, slot(c.context.length, ms, now)); i >= 0; i--) {

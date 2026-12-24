@@ -52,8 +52,7 @@ let drawn = '', looked = 0, seenAt = 0;
  * The face view of the forest, over the stems. Set `odea_forest_old` in the browser's storage
  * to see the stems alone again.
  */
-// in a light theme the stems stay: the face view is drawn on black
-export const faceOn = () => !broken && !historyFailed() && !paletteScene().clair && localStorage.getItem('odea_forest_old') !== '1';
+export const faceOn = () => !broken && !historyFailed() && localStorage.getItem('odea_forest_old') !== '1';
 
 /** Set when the face view could not start or lost its context: the stems then stay. */
 let broken = false;

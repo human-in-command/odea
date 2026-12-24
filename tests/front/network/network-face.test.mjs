@@ -55,4 +55,5 @@ test('the finer measures give the thickness, the half hours before the first of 
   assert.equal(contextAt(c, 1500, 3000), 80000);
   assert.equal(contextAt(c, 2500, 3000), 120000);
   assert.equal(contextAt(c, 9000, 9000), 200000);
+  assert.equal(contextAt(c, 3000 + H, 3000 + H), 50000);
 });
