@@ -550,7 +550,7 @@ export function mountFrieze(layout, arriving = false) {
   const head = view.head || (view.head = h('div', { class: 'pt-fr-head-bar' }));
   const scroll = view.scroll;
   layout.classList.add('pt-frise');
-  const g = measure();
+  const g = arriving ? measure() : geometry();
   if (arriving) view.selected = waitingKey(view.rows, view.selected);
   for (const [name, value] of Object.entries({ '--list-left': g.listLeft, '--list-w': g.listWidth, '--card-left': g.cardLeft,
     '--card-w': g.cardWidth, '--zone': g.zone, '--axis': g.axis, '--answers-w': g.answersWidth, '--text-margin': g.textMargin })) {
