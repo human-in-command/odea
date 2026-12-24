@@ -120,14 +120,15 @@ export function createTimeline(ctx) {
   timeline.tokens = h('div', { class: 'ov-tokens', 'aria-hidden': 'true', hidden: true });
   timeline.trace = h('i', { class: 'ov-f-trace' });
   timeline.curseur = h('s', { class: 'ov-f-cursor' });
+  // the time looked at, over the cursor; what a replay shows is said on hover
+  timeline.note = h('div', { class: 'ov-f-note', hidden: true, onpointerdown: (/** @type {Event} */ ev) => ev.stopPropagation() });
   timeline.rail = h('div', { class: 'ov-rail', role: 'slider', tabindex: '0',
     'aria-label': tp('net.replay_instant'), 'aria-valuemin': '0' },
-    timeline.barres, timeline.tokens, timeline.trace, timeline.curseur);
+    timeline.barres, timeline.tokens, timeline.trace, timeline.curseur, timeline.note);
   timeline.fin = h('button', { class: 'ov-f-end', type: 'button', text: tr('net.now'),
     title: tp('net.back_live'), onclick: () => { stopReading(ctx); setReplay(null, ctx); } });
-  timeline.note = h('div', { class: 'ov-f-note', hidden: true });
   timeline.el = h('div', { class: 'ov-timeline', id: 'ov-frise', role: 'group', 'aria-label': tp('net.timeline_aria') },
-    timeline.note, timeline.bouton, timeline.debut, timeline.rail, timeline.fin);
+    timeline.bouton, timeline.debut, timeline.rail, timeline.fin);
 
   // one step per image at most, and none when the slice stays
   let asked = 0, waiting = false;
@@ -220,9 +221,11 @@ function updateTimeline(w) {
   timeline.rail.setAttribute('aria-valuetext', label);
   timeline.note.hidden = replayRun === null;
   if (replayRun !== null) {
-    appendAll(clear(timeline.note), [h('b', { text: label }), cityTexts ? tp('net.replay_note_city') : replayByStroke(w.threads)
+    timeline.note.textContent = label;
+    timeline.note.style.left = `${part * 100}%`;
+    timeline.note.title = cityTexts ? tp('net.replay_note_city') : replayByStroke(w.threads)
       ? tp('net.replay_note_edges')
-      : tp('net.replay_note_threads')]);
+      : tp('net.replay_note_threads');
   }
   timeline.bouton.classList.toggle('on', reading !== null);
   timeline.bouton.setAttribute('aria-label', reading !== null ? tp('net.pause_replay') : tp('net.replay_period'));
