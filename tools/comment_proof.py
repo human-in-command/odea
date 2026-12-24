@@ -178,10 +178,21 @@ def compare_scans(lang: str, path: str, before: Scan, after: Scan) -> list[str]:
     return problems
 
 
-def changed_files(base: str) -> list[str]:
-    listed = subprocess.run(["git", "-C", str(ROOT), "diff", "--name-only", "--diff-filter=M",
+def changed_files(base: str) -> list[tuple[str, str]]:
+    """(status, path) of each changed code file. Renames are listed as a deletion and an
+    addition: a renamed file that also changed is never compared as if it were a rename."""
+    listed = subprocess.run(["git", "-C", str(ROOT), "diff", "--name-status", "-z", "--no-renames",
                              base, "--"], capture_output=True, text=True, check=True).stdout
-    return [path for path in listed.splitlines() if comment_guard.is_scanned(path)]
+    fields = listed.split("\0")
+    return [(status, path) for status, path in zip(fields[0::2], fields[1::2])
+            if comment_guard.is_scanned(path)]
+
+
+def structural_problems(changes: list[tuple[str, str]]) -> list[str]:
+    """A cleanup changes existing files only: an added, deleted or otherwise retyped code file
+    has no before and after to compare, so nothing is proven about it."""
+    return [f"{path}: {status} on a code file, not a comment-only change: the proof cannot "
+            "hold for it" for status, path in changes if status != "M"]
 
 
 def base_text(base: str, path: str) -> str | None:
@@ -191,18 +202,21 @@ def base_text(base: str, path: str) -> str | None:
 
 
 def check(base: str) -> int:
-    files = changed_files(base)
+    changes = changed_files(base)
+    if not changes:
+        print("no changed code file: nothing to prove")
+        return 0
+    problems: list[str] = structural_problems(changes)
     pairs = []
-    for path in files:
+    for status, path in changes:
+        if status != "M":
+            continue
         before = base_text(base, path)
         target = ROOT / path
-        if before is None or not target.exists():
+        if before is None or not target.is_file():
+            problems.append(f"{path}: modified, but not present at both ends")
             continue
         pairs.append((path, before, target.read_bytes().decode("utf-8")))
-    if not pairs:
-        print("no changed code file present at both ends: nothing to prove")
-        return 0
-    problems: list[str] = []
     by_language: dict[str, list[tuple[str, str, str]]] = {}
     for item in pairs:
         by_language.setdefault(comment_guard.language_of(item[0]), []).append(item)

@@ -7,8 +7,8 @@ Not counted, because a tool reads them or they are not prose: directives (`//go:
 which keep their type and name), the headers of generated files, licence notices, and lines
 without text. Vendored code, released migrations and generated files are not scanned.
 
-tools/comment_ceilings.json holds one count per directory. A count must equal its ceiling: a new
-comment line fails, and a removed one fails until the ceiling is lowered in the same change
+tools/comment_ceilings.json holds one count per directory. A count above its ceiling fails. A count
+below it passes with a note: the cleanup lowers the ceiling in the same change
 (`python3 tools/comment_guard.py write`). tools/no_bypass.py refuses a ceiling that goes up.
 
 Python docstrings are not counted: they are runtime values (`__doc__`), not comments.
@@ -410,7 +410,7 @@ def tracked_files(root: pathlib.Path = ROOT) -> dict[str, str]:
                             check=True).stdout.decode("utf-8")
     files = {}
     for path in filter(None, listed.split("\0")):
-        if is_scanned(path):
+        if is_scanned(path) and (root / path).is_file():
             files[path] = (root / path).read_text(encoding="utf-8", errors="replace")
     return files
 

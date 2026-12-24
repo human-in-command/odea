@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -205,6 +206,20 @@ class CeilingTests(unittest.TestCase):
             "root.go": "// four\n",
         })
         self.assertEqual(counts, {"web/js": 2, "web/js/sub": 1, ".": 1})
+
+
+class TrackedFilesTests(unittest.TestCase):
+    def test_a_tracked_file_deleted_from_the_working_tree_is_skipped(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            git = ["git", "-C", str(root)]
+            subprocess.run([*git, "init", "-q"], check=True)
+            (root / "gone.py").write_text("# note\nx = 1\n", encoding="utf-8")
+            (root / "kept.py").write_text("# note\n", encoding="utf-8")
+            subprocess.run([*git, "add", "-A"], check=True)
+            (root / "gone.py").unlink()
+            files = comment_guard.tracked_files(root)
+        self.assertEqual(list(files), ["kept.py"])
 
 
 if __name__ == "__main__":

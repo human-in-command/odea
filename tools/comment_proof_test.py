@@ -6,9 +6,14 @@ cleanup pull request, not here.
 
 from __future__ import annotations
 
+import contextlib
+import io
 from pathlib import Path
+import subprocess
 import sys
+import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import comment_proof  # noqa: E402
@@ -96,6 +101,66 @@ class CssProofTests(unittest.TestCase):
         before = comment_proof.scan_css("a { color: red; } /* note */\n")
         after = comment_proof.scan_css("a { color: red; }\n")
         self.assertEqual(comment_proof.compare_scans("css", "web/css/a.css", before, after), [])
+
+
+class ChangedFilesTests(unittest.TestCase):
+    """A real git repository in a temporary folder, with the proof pointed at it."""
+
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        self.root = Path(self.folder.name)
+        self.git("init", "-q")
+        self.write("a.py", "x = 1  # note\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "base")
+        patcher = mock.patch.object(comment_proof, "ROOT", self.root)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def git(self, *args):
+        return subprocess.run(["git", "-C", str(self.root), "-c", "user.name=test",
+                               "-c", "user.email=test@example.invalid", *args],
+                              check=True, capture_output=True, text=True).stdout
+
+    def write(self, path, text):
+        (self.root / path).write_text(text, encoding="utf-8")
+
+    def proof(self):
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            return comment_proof.check("HEAD")
+
+    def test_a_modified_code_file_is_compared(self):
+        self.write("a.py", "x = 1\n")
+        self.git("add", "-A")
+        self.assertEqual(self.proof(), 0)
+
+    def test_a_renamed_and_changed_file_is_not_a_rename(self):
+        self.git("mv", "a.py", "b.py")
+        self.write("b.py", "x = 2\n")
+        self.git("add", "-A")
+        self.assertEqual(comment_proof.changed_files("HEAD"), [("D", "a.py"), ("A", "b.py")])
+        self.assertEqual(self.proof(), 1)
+
+    def test_an_added_code_file_fails(self):
+        self.write("new.py", "y = 1\n")
+        self.git("add", "-A")
+        self.assertEqual(self.proof(), 1)
+
+    def test_a_deleted_code_file_fails(self):
+        self.git("rm", "-q", "a.py")
+        self.assertEqual(self.proof(), 1)
+
+    def test_a_renamed_file_without_change_fails(self):
+        self.git("mv", "a.py", "b.py")
+        self.git("add", "-A")
+        self.assertEqual(self.proof(), 1)
+
+    def test_a_non_code_change_is_not_a_code_change(self):
+        self.write("notes.md", "text\n")
+        self.git("add", "-A")
+        self.assertEqual(comment_proof.changed_files("HEAD"), [])
+        self.assertEqual(self.proof(), 0)
 
 
 if __name__ == "__main__":
