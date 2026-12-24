@@ -89,7 +89,7 @@
   overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
 .pt-oc-side > * { flex: none; }
 :root #app #view-pourtoi .pt-layout.pt-frise .pt-oc > .pt-actions, :root #app #view-pourtoi .pt-layout.pt-frise .pt-oc > .pt-autos {
-  position: absolute; right: var(--text-margin); width: var(--answers-w); top: calc(50% - 226px); min-height: 58px; }
+  position: absolute; right: var(--text-margin); width: var(--answers-w); top: calc(50% - 226px); min-height: 58px; gap: 4px; }
 .pt-frise .pt-oc .pt-cwho { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px; }
 .pt-frise .pt-oc .pt-cwho::before { content: ''; order: -2; align-self: center; width: 9px; height: 9px; transform: rotate(45deg);
   background: var(--project, var(--muted)); }

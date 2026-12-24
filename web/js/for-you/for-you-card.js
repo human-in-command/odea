@@ -149,7 +149,7 @@ function sizeCard(card, layout) {
  * @param {ShapeLayout} layout
  */
 export function fitCard(card, layout) {
-  const holds = `${card.textContent}|${card.childElementCount}|${layout.cardWidth}|${layout.zone}`;
+  const holds = `${card.textContent}|${card.childElementCount}|${layout.cardWidth}|${layout.zone}|${document.fonts?.status}`;
   if (card.dataset.holds !== holds) {
     card.dataset.holds = holds;
     card.dataset.height = String(sizeCard(card, layout));

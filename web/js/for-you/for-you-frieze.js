@@ -566,6 +566,8 @@ export function mountFrieze(layout, arriving = false) {
   read('first');
 }
 
+document.fonts?.addEventListener('loadingdone', () => drawOpen());
+
 window.addEventListener('resize', () => {
   const layout = view.list && view.list.parentElement;
   if (WIDE.matches && layout && view.list?.isConnected) mountFrieze(layout);
