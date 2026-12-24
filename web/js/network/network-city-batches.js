@@ -10,6 +10,7 @@
 
 import { lotsOf, lotsSignature } from './network-city-batches-pure.js';
 import { CITY_HEIGHT } from './network-city-places-pure.js';
+import { pastWarmth } from './network-city-past.js';
 import { cacheWarmth, outputRate, rise } from './network-city-rise-pure.js';
 import { TOOLS } from '../core/tools.js';
 import { births, clearLineage, drawLine, drawSparks } from './network-city-lineage.js';
@@ -24,7 +25,9 @@ import { G5 } from './network-g5-measures-pure.js';
 import { drawForestMarks, forgetTexts, free, turnScale } from './network-forest-marks.js';
 import { graph } from './network-graph.js';
 import { rendered } from './network-renders.js';
+import { replaySlice } from './network-pure.js';
 import { replayCut } from './network-timeline.js';
+import { filteredWindow } from './network-view-state.js';
 
 /**
  * What a column object wears now, or null when it shows nothing.
@@ -117,6 +120,8 @@ function drawTowers(/** @type {any} */ g, /** @type {any} */ V, /** @type {any} 
   const now = performance.now() / 1000, still = REDUCED || replayCut() !== null;
   /** @type {Map<string, import('./network-city-rise-pure.js').Rise>} */ const rises = new Map();
   readCurves();   // the tokens of the last hour, reread once a minute
+  const slice = /** @type {any} */ (replayCut() === null ? null : replaySlice(filteredWindow(), replayCut(), Date.now()));
+  const then = slice ? Math.min(slice.finMs, Date.now()) : null;   // the replayed instant
   const stand = columns.filter((c) => c.shaft && c.v.n.sess).map((c) => ({ id: c.v.n.id, sess: c.v.n.sess, x: c.shaft.x, z: c.shaft.z }));
   const unborn = births(g, stand, now);
   /** @type {Map<string, {sess: any, x: number, z: number, h: number}>} */ const heads = new Map();
@@ -138,7 +143,7 @@ function drawTowers(/** @type {any} */ g, /** @type {any} */ V, /** @type {any} 
       continue;
     }
     // waiting on a warm cache: the tower of work, its lights still and nothing on the ground
-    const warm = !s || asleep || v.dim || replayCut() !== null ? 0
+    const warm = !s || asleep || v.dim ? 0 : then !== null ? pastWarmth(s, then)
       : cacheWarmth(s.metrics?.measured_for || s.metrics?.measured_at, TOOLS[s.agent_type]?.promptCache?.lifetime_minutes, Date.now());
     // the column at rest wears the grey of rest: a lit tower wears its project
     const own = warm > 0 ? new V.THREE.Color(g.repoTints?.get(repoG5(v.n)) || shaft.color) : shaft.color;

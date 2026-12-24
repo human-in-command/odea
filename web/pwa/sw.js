@@ -277,6 +277,8 @@ const MODULES = [
   'network/network-city-heads.js',
   'network/network-city-lineage-pure.js',
   'network/network-city-lineage.js',
+  'network/network-city-past-pure.js',
+  'network/network-city-past.js',
   'network/network-city-pick.js',
   'network/network-city-places-pure.js',
   'network/network-city-plan-pure.js',
