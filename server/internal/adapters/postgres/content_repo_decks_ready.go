@@ -16,11 +16,13 @@ import (
 
 func (r *ContentRepo) MarkDeckReady(ctx context.Context, threadID, deckID int64, byAgent int64, bySession *int64, now time.Time) (domain.Deck, int, int, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	round, err := lockDeckForReady(ctx, q, threadID, deckID)
-	if err != nil {
+	if err := lockDeckForReady(ctx, q, threadID, deckID); err != nil {
 		return domain.Deck{}, 0, 0, err
 	}
-	if err := requireRoundBlocks(ctx, q, deckID, round); err != nil {
+	if _, err := r.OpenNextRoundIfReviewed(ctx, deckID); err != nil {
+		return domain.Deck{}, 0, 0, err
+	}
+	if err := requireLiveBlocks(ctx, q, deckID); err != nil {
 		return domain.Deck{}, 0, 0, err
 	}
 	if err := setDeckReady(ctx, q, deckID, byAgent, bySession, now); err != nil {
@@ -29,57 +31,40 @@ func (r *ContentRepo) MarkDeckReady(ctx context.Context, threadID, deckID int64,
 	return r.deckWithCounts(ctx, q, threadID, deckID)
 }
 
-// lockDeckForReady locks the deck and returns its current round.
-func lockDeckForReady(ctx context.Context, q Querier, threadID, deckID int64) (int, error) {
-	var (
-		state      string
-		round      int
-		archivedAt *time.Time
-	)
+// lockDeckForReady locks the deck and refuses an archived one.
+func lockDeckForReady(ctx context.Context, q Querier, threadID, deckID int64) error {
+	var archivedAt *time.Time
 	err := q.QueryRow(ctx, `
-		SELECT d.state, d.round, d.archived_at
+		SELECT d.archived_at
 		FROM decks d
 		JOIN deck_threads dt ON dt.deck_id = d.id AND dt.thread_id = $2
 		WHERE d.id = $1
 		FOR UPDATE OF d
-	`, deckID, threadID).Scan(&state, &round, &archivedAt)
+	`, deckID, threadID).Scan(&archivedAt)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return 0, domain.ErrNotFound
+			return domain.ErrNotFound
 		}
-		return 0, fmt.Errorf("lock deck %d for ready: %w", deckID, err)
+		return fmt.Errorf("lock deck %d for ready: %w", deckID, err)
 	}
 	if archivedAt != nil {
-		return 0, domain.Conflict(
+		return domain.Conflict(
 			apiv3.CodeDocumentArchived,
 			"Cannot mark an archived document ready.",
 			"Restore the document first.",
 		)
 	}
-	if round <= 0 {
-		round = 1
-	}
-	return round, nil
+	return nil
 }
 
-func requireRoundBlocks(ctx context.Context, q Querier, deckID int64, round int) error {
-	var roundBlockCount int
+func requireLiveBlocks(ctx context.Context, q Querier, deckID int64) error {
+	var liveCount int
 	if err := q.QueryRow(ctx, `
-		SELECT COUNT(*)
-		FROM blocks b
-		WHERE b.deck_id = $1
-		  AND b.archived_at IS NULL
-		  AND (
-			b.round = $2
-			OR EXISTS (
-				SELECT 1 FROM block_versions bv
-				WHERE bv.block_id = b.id AND bv.round = $2
-			)
-		  )
-	`, deckID, round).Scan(&roundBlockCount); err != nil {
-		return fmt.Errorf("count current round blocks for deck %d: %w", deckID, err)
+		SELECT COUNT(*) FROM blocks WHERE deck_id = $1 AND archived_at IS NULL
+	`, deckID).Scan(&liveCount); err != nil {
+		return fmt.Errorf("count live blocks of deck %d: %w", deckID, err)
 	}
-	if roundBlockCount == 0 {
+	if liveCount == 0 {
 		return domain.InvalidInput(
 			apiv3.CodeEmptyRound,
 			"This round has no active blocks to submit for review.",

@@ -309,10 +309,13 @@ func (r *ContentRepo) GetDeckForRound(ctx context.Context, threadID, deckID int6
 		if err != nil {
 			return domain.Deck{}, nil, err
 		}
+		if record.nature == "decide" && len(deck.Choices) == 0 {
+			deck.Choices = domain.DefaultDeckChoices()
+		}
 		if deck.Blocks, err = recordedRoundBlocks(ctx, q, record, current, deck.Choices, targetRound); err != nil {
 			return domain.Deck{}, nil, err
 		}
-		deck.Title, deck.Question = record.title, record.question
+		deck.Title, deck.Question, deck.Nature = record.title, record.question, record.nature
 	}
 
 	filteredBlocks := make([]domain.Block, 0, len(deck.Blocks))
@@ -348,6 +351,17 @@ func (r *ContentRepo) GetDeckForRound(ctx context.Context, threadID, deckID int6
 	}
 	deck.GlobalRemarks = globalFiltered
 	return deck, rounds, nil
+}
+
+func (r *ContentRepo) OpenNextRoundIfReviewed(ctx context.Context, deckID int64) (bool, error) {
+	q := QuerierFromContext(ctx, r.pool)
+	tag, err := q.Exec(ctx, `
+		UPDATE decks SET round = round + 1, state = 'draft' WHERE id = $1 AND state = 'reviewed'
+	`, deckID)
+	if err != nil {
+		return false, fmt.Errorf("open the next round of deck %d: %w", deckID, err)
+	}
+	return tag.RowsAffected() > 0, nil
 }
 
 func (r *ContentRepo) AdvanceDeckToNextRound(ctx context.Context, deckID int64) (int, error) {

@@ -186,7 +186,7 @@ func (s *Service) ReplaceDocumentVersion(ctx context.Context, actor domain.Actor
 			res = ReplaceDocumentResult{Document: cur, Unchanged: true}
 			return nil
 		}
-		updated, err := s.stores.Documents.UpdateDocumentVersion(txCtx, threadID, docID, title, content, in.Pinned, agentID, &sessID, actor.Handle(), now)
+		updated, err := s.writeDocumentVersion(txCtx, cur, threadID, title, content, in.Pinned, agentID, sessID, actor.Handle(), now)
 		if err != nil {
 			return err
 		}
@@ -205,6 +205,22 @@ func (s *Service) ReplaceDocumentVersion(ctx context.Context, actor domain.Actor
 		return ReplaceDocumentResult{}, err
 	}
 	return res, nil
+}
+
+func (s *Service) writeDocumentVersion(ctx context.Context, cur domain.Document, threadID int64, title, content string, pinned *bool, agentID, sessionID int64, label string, now time.Time) (domain.Document, error) {
+	opened := false
+	if cur.DeckID != nil && (title != cur.Title || content != cur.Content) {
+		var err error
+		if opened, err = s.stores.DeckLifecycle.OpenNextRoundIfReviewed(ctx, *cur.DeckID); err != nil {
+			return domain.Document{}, err
+		}
+	}
+	updated, err := s.stores.Documents.UpdateDocumentVersion(ctx, threadID, cur.ID, title, content, pinned, agentID, &sessionID, label, now)
+	if err != nil || !opened {
+		return updated, err
+	}
+	_, _, _, err = s.stores.DeckLifecycle.MarkDeckReady(ctx, threadID, *cur.DeckID, agentID, &sessionID, now)
+	return updated, err
 }
 
 // replaceDocumentCurrent loads the document to version and checks its editability.

@@ -21,7 +21,7 @@ func TestDeckRoundRecordsMigration000092(t *testing.T) {
 	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000092_")); err != nil {
 		t.Fatalf("migrate pre-000092: %v", err)
 	}
-	var userID, machineID, agentID, humanID, threadID, olderID, olderBlock int64
+	var userID, machineID, agentID, humanID, threadID, olderID, olderBlock, sentID, sentBlock int64
 	seed := func(dest *int64, query string, args ...any) {
 		t.Helper()
 		if err := pool.QueryRow(ctx, query, args...).Scan(dest); err != nil {
@@ -46,6 +46,11 @@ func TestDeckRoundRecordsMigration000092(t *testing.T) {
 		exec(`INSERT INTO block_versions (block_id, version, round, operation, content, position, archived, by_agent)
 			VALUES ($1, $2, $2, 'edit', $3, 1, FALSE, $4)`, olderBlock, round+1, body, agentID)
 	}
+	seed(&sentID, `INSERT INTO decks (thread_id, title, owner_agent, nature, state) VALUES ($1, 'Sent before', $2, 'read', 'reviewed') RETURNING id`, threadID, agentID)
+	seed(&sentBlock, `INSERT INTO blocks (deck_id, thread_id, position, round, type, content, version, created_by, owner_agent, updated_by, created_at, updated_at)
+		VALUES ($1, $2, 1, 1, 'text', 'Answered', 1, $3, $3, $3, now(), now()) RETURNING id`, sentID, threadID, agentID)
+	exec(`INSERT INTO block_versions (block_id, version, round, operation, content, position, archived, by_agent)
+		VALUES ($1, 1, 1, 'add', 'Answered', 1, FALSE, $2)`, sentBlock, agentID)
 
 	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
 		t.Fatalf("migrate 000092: %v", err)
@@ -70,6 +75,14 @@ func TestDeckRoundRecordsMigration000092(t *testing.T) {
 	older := read(olderID, 1)
 	if len(older.Blocks) != 1 || *older.Blocks[0].Content != "First" || older.Title != "Older" {
 		t.Fatalf("a round closed before the upgrade reads as before: %+v", older.Blocks)
+	}
+	if opened, err := repo.OpenNextRoundIfReviewed(ctx, sentID); err != nil || !opened {
+		t.Fatalf("open the round after one answered before the upgrade: %v, %v", opened, err)
+	}
+	exec(`UPDATE blocks SET archived_at = now(), archived_by = $2 WHERE id = $1`, sentBlock, agentID)
+	exec(`UPDATE decks SET title = 'Renamed' WHERE id = $1`, sentID)
+	if sent := read(sentID, 1); sent.Title != "Sent before" || len(sent.Blocks) != 1 {
+		t.Fatalf("a round answered before the upgrade is recorded when the next one opens: %q, %d panels", sent.Title, len(sent.Blocks))
 	}
 
 	question := "Which colour?"

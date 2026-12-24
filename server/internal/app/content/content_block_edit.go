@@ -73,6 +73,9 @@ func (s *Service) EditBlock(ctx context.Context, actor domain.Actor, in EditBloc
 			}
 		}
 		if in.Beside != nil {
+			if _, err := s.stores.DeckLifecycle.OpenNextRoundIfReviewed(txCtx, deckID); err != nil {
+				return err
+			}
 			if err := s.placeBlock(txCtx, actor, in.ThreadID, deckID, in.BlockID, row.BlockType, *in.Beside); err != nil {
 				return err
 			}

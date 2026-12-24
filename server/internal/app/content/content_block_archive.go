@@ -22,6 +22,9 @@ func (s *Service) ToggleBlockArchive(ctx context.Context, actor domain.Actor, th
 		if err != nil {
 			return err
 		}
+		if _, err := s.stores.DeckLifecycle.OpenNextRoundIfReviewed(txCtx, deckID); err != nil {
+			return err
+		}
 		st, err := s.stores.BlockArchives.LoadBlockArchiveState(txCtx, blockID)
 		if err != nil {
 			return mapBlockNotFound(err)

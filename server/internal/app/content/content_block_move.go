@@ -39,6 +39,9 @@ func (s *Service) MoveBlock(
 		if err := s.checkLockedDeckEditableInThread(txCtx, actor, lock); err != nil {
 			return err
 		}
+		if _, err := s.stores.DeckLifecycle.OpenNextRoundIfReviewed(txCtx, lock.DeckID); err != nil {
+			return err
+		}
 		target, err := s.stores.BlockMoves.LoadBlockForMove(txCtx, blockID)
 		if err != nil {
 			if errors.Is(err, domain.ErrNotFound) {

@@ -30,12 +30,24 @@ func (s *Service) SetDeckQuestion(ctx context.Context, actor domain.Actor, threa
 		if err := s.checkDeckEditableInThreadTx(txCtx, actor, threadID, resolved, false); err != nil {
 			return err
 		}
+		if !sameQuestion(cur.Question, question) {
+			if _, err := s.stores.DeckLifecycle.OpenNextRoundIfReviewed(txCtx, resolved); err != nil {
+				return err
+			}
+		}
 		return s.stores.DeckMetadata.SetDeckQuestion(txCtx, resolved, question)
 	})
 	if err != nil {
 		return domain.Deck{}, err
 	}
 	return s.GetDeck(ctx, actor, threadID, resolved, false)
+}
+
+func sameQuestion(a, b *string) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
 }
 
 // DeckWaits says whose move each deck waits for and how many decisions it asks, for many
