@@ -313,23 +313,19 @@ export function lineageOf(columns, codes, id) {
 }
 
 /*
- * The view of the forest: a zoom and a slide. The wheel and a pinch zoom toward the point under
- * the pointer; one finger or a drag slides the view, once it is zoomed in. Neither moves the
- * instant looked at.
+ * The view of the forest: a zoom toward the point under the pointer, a slide once zoomed in;
+ * neither moves the instant looked at.
  */
 
-/** How near the view may come, and how far it goes: the distance at opening is the farthest. */
+/** How near the view may come; the distance at opening is the farthest. */
 export const ZOOM_NEAR = 0.3, ZOOM_FAR = 1;
-/** Half the height the camera sees, per unit of distance: the field of view is 36 degrees. */
+/** Half the height the camera sees, per unit of distance: a field of view of 36 degrees. */
 export const HALF_VIEW = Math.tan(18 * Math.PI / 180);
 
 /**
- * @typedef {{zoom: number, x: number, y: number}} View the distance as a share of the one at
- *   opening, and where the middle of the view stands from where it opens, in scene units
+ * @typedef {{zoom: number, x: number, y: number}} View the distance as a share of the opening one,
+ *   and the middle of the view from where it opens, in scene units
  * @typedef {{distance: number, aspect: number, height: number, halfWidth: number, lookY: number}} Frame
- *   the distance at opening, the width over the height of the view, the height of the forest,
- *   how far the forest reaches to each side of its middle, and the height the middle stands at
- *   when the view opens
  */
 
 /** The half sizes of the view at a zoom, in scene units at the depth of its middle. */
@@ -338,45 +334,23 @@ const halfSize = (/** @type {number} */ zoom, /** @type {Frame} */ frame) => {
   return { high, wide: high * frame.aspect };
 };
 
-/**
- * Keeps the middle of the view on the forest, so that it stays on screen and a zoom can hold any
- * of its points in place; back at the opening distance, the view stands where it opened.
- *
- * @param {View} view @param {Frame} frame
- * @returns {View}
- */
+/** Keeps the middle of the view on the forest, nearer its opening place the less it is zoomed in. @param {View} view @param {Frame} frame @returns {View} */
 function kept(view, frame) {
   if (view.zoom >= ZOOM_FAR) return { zoom: ZOOM_FAR, x: 0, y: 0 };
-  const across = frame.halfWidth, low = -frame.lookY, top = frame.height - frame.lookY;
+  const reach = ZOOM_FAR - view.zoom;
+  const across = frame.halfWidth * reach, low = -frame.lookY * reach, top = (frame.height - frame.lookY) * reach;
   return { zoom: view.zoom, x: Math.max(-across, Math.min(across, view.x)), y: Math.max(low, Math.min(top, view.y)) };
 }
 
-/**
- * The view after a zoom by `factor` (below 1 comes nearer), holding the point under the pointer
- * in place as far as the limits allow.
- *
- * @param {View} view @param {number} factor the new distance as a share of the current one
- * @param {{x: number, y: number}} pointer where the pointer stands, from -1 to 1 from the middle of
- *   the view, up positive
- * @param {Frame} frame
- * @returns {View}
- */
+/** The view after a zoom by `factor` (below 1 comes nearer), holding the point under the pointer. @param {View} view @param {number} factor @param {{x: number, y: number}} pointer @param {Frame} frame @returns {View} */
 export function zoomed(view, factor, pointer, frame) {
   const zoom = Math.max(ZOOM_NEAR, Math.min(ZOOM_FAR, view.zoom * factor));
-  // the point under the pointer is at the depth of the middle: the middle moves toward it by the change of distance
+  // the middle moves toward the pointer by the change of distance
   const shift = frame.distance * HALF_VIEW * (view.zoom - zoom);
   return kept({ zoom, x: view.x + shift * pointer.x * frame.aspect, y: view.y + shift * pointer.y }, frame);
 }
 
-/**
- * The view after a drag of `dx` and `dy` pixels: the forest follows the pointer, so a drag down
- * brings what is above into sight.
- *
- * @param {View} view @param {{dx: number, dy: number, height: number}} drag the pixels, and the height
- *   of the view in pixels
- * @param {Frame} frame
- * @returns {View}
- */
+/** The view after a drag of `dx` and `dy` pixels: the forest follows the pointer. @param {View} view @param {{dx: number, dy: number, height: number}} drag @param {Frame} frame @returns {View} */
 export function slid(view, drag, frame) {
   const unit = 2 * halfSize(view.zoom, frame).high / Math.max(1, drag.height);
   // when the whole height fits, there is nothing to slide up or down

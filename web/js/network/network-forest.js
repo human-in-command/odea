@@ -69,7 +69,6 @@ export function faceFrame(/** @type {any[]} */ columns) {
   const now = Date.now(), cut = replayCut();
   const slice = /** @type {any} */ (cut === null ? null : replaySlice(window_, cut, now));
   const at = lookedAt(now, cut, slice ? slice.finMs : null, sinceWindow(window_, now));
-  // bound for good: the play button and "now" act in the forest alone
   bindTime(() => !!rendered().forest && faceOn());
   readHistory(at);
   followBar(now, at);
