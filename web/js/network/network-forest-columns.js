@@ -8,7 +8,8 @@ attribute vec3 aCol; attribute vec4 aMeta; attribute vec2 aBase;
 uniform float uAt; uniform float uOff; uniform float uN; uniform float uGlass; uniform sampler2D tState;
 varying vec3 vC; varying float vS, vE, vU, vF, vH, vT, vY, vZ, vSt, vFlat;
 void main() {
-  vec4 s = texture2D(tState, vec2((aMeta.x + 0.5) / uN, 0.5));
+  vec4 s = texture2D(tState, vec2((aMeta.x + 0.5) / uN, 0.25));
+  vec4 q = texture2D(tState, vec2((aMeta.x + 0.5) / uN, 0.75));
   float st = floor(s.r + 0.5);
   float cap = step(aU, -0.5);
   bool glass = st > 1.5 && st < 3.5;
@@ -27,7 +28,7 @@ void main() {
   vec4 v = viewMatrix * vec4(p, 1.0);
   vS = 0.30 + 0.70 * max(0.0, dot(nv, normalize(vec3(-0.62, 0.25, 0.72))));
   vE = abs(dot(nv, normalize(-v.xyz)));
-  vC = aCol; vU = aU; vF = aMeta.y; vH = aMeta.z; vT = thin; vY = p.y; vZ = -v.z; vSt = st; vFlat = aFlat;
+  vC = cap > 0.5 ? q.rgb : aCol; vU = aU; vF = cap > 0.5 ? q.a : aMeta.y; vH = aMeta.z; vT = thin; vY = p.y; vZ = -v.z; vSt = st; vFlat = aFlat;
   gl_Position = keep > 0.5 ? projectionMatrix * v : vec4(2.0, 2.0, 2.0, 1.0);
 }`;
 
@@ -75,7 +76,7 @@ attribute vec3 aCol; attribute vec4 aMeta;
 uniform float uAt; uniform float uOff; uniform float uN; uniform sampler2D tState;
 varying vec3 vC; varying float vX, vY;
 void main() {
-  vec4 s = texture2D(tState, vec2((aMeta.x + 0.5) / uN, 0.5));
+  vec4 s = texture2D(tState, vec2((aMeta.x + 0.5) / uN, 0.25));
   float top = min(uAt, aU + uOff);
   float y = mix(position.y + uOff, top, aNrm.x);
   vec3 w = vec3(position.x, y, position.z);
@@ -98,10 +99,10 @@ void main() {
 /**
  * @param {any} THREE
  * @param {number} count
- * @returns {any} a texture with one texel per column: its state, the radius of its top
+ * @returns {any} a texture of two rows, one texel per column: the state and the radius of the top, then the colour and the force at the instant
  */
 function textureOf(THREE, count) {
-  const t = new THREE.DataTexture(new Float32Array(4 * count), count, 1, THREE.RGBAFormat, THREE.FloatType);
+  const t = new THREE.DataTexture(new Float32Array(8 * count), count, 2, THREE.RGBAFormat, THREE.FloatType);
   t.minFilter = THREE.NearestFilter;
   t.magFilter = THREE.NearestFilter;
   t.needsUpdate = true;
@@ -182,7 +183,7 @@ export function setColumns(c, mesh, count) {
 
 /**
  * @param {any} c
- * @param {Float32Array} states four values per column, see columnStates
+ * @param {Float32Array} states two rows of four values per column, see columnStates
  */
 export function setStates(c, states) {
   const data = c.shared.tState.value.image.data;

@@ -133,12 +133,26 @@ test('the colour is kept as displayed, not converted to linear light', () => {
   assert.equal(rgbOfHex('orange'), null);
 });
 
-test('the states of the columns fill four values each, read by the shader', () => {
+test('the states of the columns: two rows of four values per column, read by the shader', () => {
   const chain = chainsOf([life({ endMs: T0 + H })])[0];
-  const states = columnStates([{ chain }], T0 + 2 * H, NOW);
-  assert.equal(states.length, 4);
+  const states = columnStates([{ chain }], T0 + 2 * H, NOW, () => null);
+  assert.equal(states.length, 8);
   assert.equal(states[0], STATE.ended);
-  assert.equal(columnStates([], NOW, NOW).length, 4);
+  assert.equal(columnStates([], NOW, NOW, () => null).length, 8);
+});
+
+test('the cap of a column takes the colour and the force of the stretch at the displayed hour, not of the last one', () => {
+  const chain = chainsOf([life({ endMs: T0 + 2 * H, levelFrom: T0 })])[0];
+  const colours = { a: [0.1, 0.2, 0.3] };
+  const states = columnStates([{ chain }], T0 + H, NOW, (code) => colours[code] ?? null);
+  const n = 1;
+  assert.deepEqual([...states.slice((n + 0) * 4, (n + 0) * 4 + 4)].map((v) => Math.round(v * 10) / 10), [0.1, 0.2, 0.3, FORCE.long]);
+});
+
+test('a column whose instant has no stretch takes the grey and the plain force', () => {
+  const chain = chainsOf([life({ endMs: T0 + H })])[0];
+  const states = columnStates([{ chain }], T0 + 2 * H, NOW, () => [1, 0, 0]);
+  assert.deepEqual([...states.slice(4, 8)], [0.5, 0.5, 0.5, FORCE.plain]);
 });
 
 test('the level of a stretch is the level the session has now, from its last change of effort on', () => {

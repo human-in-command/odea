@@ -13,7 +13,7 @@ import { createBar } from './network-forest-bar.js';
 import { bindCamera } from './network-forest-gestures.js';
 import { REDUCED } from './network-palette.js';
 import { buildColumnsMesh, chainsOf, columnStates, rgbOfHex } from './network-forest-columns-pure.js';
-import { livesOf } from './network-forest-model-pure.js';
+import { livesOf, periodStartOf } from './network-forest-model-pure.js';
 import { keepPlaces, placesOfText, placesToText, placingOf } from './network-forest-kept-places-pure.js';
 import { disposeColumns, makeColumns, setColumns, setInstant, setStates } from './network-forest-columns.js';
 import { lightProjectColor } from './network-view-colors-pure.js';
@@ -126,7 +126,7 @@ function updateInstant(v, minute) {
   const key = `${seconds}|${minute}|${v.columnsEpoch}`;
   if (key === v.statesKey) return;
   v.statesKey = key;
-  setStates(v.columnsView, columnStates(v.columns, minute + seconds * 1000, minute));
+  setStates(v.columnsView, columnStates(v.columns, minute + seconds * 1000, minute, (code) => v.colour.get(code) ?? null));
 }
 
 /**
@@ -258,6 +258,7 @@ function newView(THREE, host, fail) {
   v.columnsView = makeColumns(THREE);
   v.scene.add(v.columnsView.group);
   v.columns = [];
+  v.colour = new Map();
   v.builtAt = Math.floor(Date.now() / BUILD_MS) * BUILD_MS;
   v.focus = null;
   v.frameTo = null;
@@ -385,11 +386,13 @@ function buildModel(v, nowMs) {
       if (hex) colour.set(l.code, rgbOfHex((m.light && lightProjectColor(hex)) || hex));
     }
   }
-  const signature = `${nowMs}|${m.light ? 1 : 0}|${columns.map(({ chain, place }) => `${chain[0].code}@${place.x},${place.z}:${chain.map((l) =>
+  const from = periodStartOf(nowMs, v.first, BUILD_MS);
+  v.colour = colour;
+  const signature = `${nowMs}|${from}|${m.light ? 1 : 0}|${columns.map(({ chain, place }) => `${chain[0].code}@${place.x},${place.z}:${chain.map((l) =>
     `${l.code},${l.startMs},${l.endMs},${l.hibernatedMs},${l.wokenMs},${l.successorCode},${l.efforts.length},${l.context.length},${l.activity.length},${colour.get(l.code)},${l.levelFrom},${l.sess?.level}`).join('/')}`).join(';')}`;
   if (signature !== v.signature) {
     v.signature = signature;
-    const mesh = buildColumnsMesh(columns, { nowMs, from: nowMs + v.first * MINUTE, rgbOf: (code) => colour.get(code) ?? null });
+    const mesh = buildColumnsMesh(columns, { nowMs, from, rgbOf: (code) => colour.get(code) ?? null });
     setColumns(v.columnsView, mesh, columns.length);
     v.columnsEpoch += 1;
     v.statesKey = '';

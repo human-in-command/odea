@@ -61,7 +61,7 @@ test('the state of each column is read by the shader, one texel per column, and 
   const columns = lineage();
   setColumns(view, buildColumnsMesh(columns, { nowMs: NOW, from: NOW - 840 * 60000, rgbOf: () => [1, 1, 1] }), columns.length);
   assert.equal(view.shared.tState.value.image.width, 1);
-  setStates(view, columnStates(columns, NOW, NOW));
+  setStates(view, columnStates(columns, NOW, NOW, () => null));
   assert.equal(view.shared.tState.value.image.data[0], 0);
   setInstant(view, 2640, 5700, -5.5);
   assert.equal(view.shared.uAt.value, 2640);

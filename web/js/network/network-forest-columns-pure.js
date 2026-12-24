@@ -21,6 +21,7 @@ export const FORCE = Object.freeze({ work: 0, short: 1, long: 2, hibernated: 3, 
 export const STATE = Object.freeze({ working: 0, warm: 1, cold: 2, hibernated: 3, ended: 4, unborn: 5 });
 
 const SIGN_STATE = /** @type {Record<string, number>} */ ({ working: 0, note: 0, warm: 1, cold: 2, hibernated: 3 });
+const GREY = [0.5, 0.5, 0.5];
 
 /**
  * @typedef {[number, number]} Stamped
@@ -360,14 +361,22 @@ export function piecesOf(chain, fromMs, toMs, nowMs) {
  * @param {{ chain: Life[] }[]} columns
  * @param {number} atMs
  * @param {number} nowMs
- * @returns {Float32Array} per column, four values: its state, the radius of its top at the instant, and two spare
+ * @param {(code: string) => [number, number, number] | null} rgbOf the colour of a stretch, by its session code
+ * @returns {Float32Array} two rows of four values per column: the state and the radius of the top at the instant, then the colour and the force of the stretch at the instant
  */
-export function columnStates(columns, atMs, nowMs) {
-  const out = new Float32Array(Math.max(1, columns.length) * 4);
+export function columnStates(columns, atMs, nowMs, rgbOf) {
+  const n = Math.max(1, columns.length);
+  const out = new Float32Array(n * 8);
   columns.forEach((column, i) => {
     const { state, top } = columnAt(column.chain, atMs, nowMs);
     out[i * 4] = state;
     out[i * 4 + 1] = top;
+    const cell = cellAt(column.chain, atMs, nowMs);
+    const rgb = (cell && rgbOf(cell.code)) || GREY;
+    out[(n + i) * 4] = rgb[0];
+    out[(n + i) * 4 + 1] = rgb[1];
+    out[(n + i) * 4 + 2] = rgb[2];
+    out[(n + i) * 4 + 3] = cell ? cell.force : FORCE.plain;
   });
   return out;
 }
