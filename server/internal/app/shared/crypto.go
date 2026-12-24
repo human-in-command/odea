@@ -34,18 +34,15 @@ type storedCodeHash struct {
 	Hash string `json:"hash"`
 }
 
-// NormalizePersonalCode trims whitespace and normalizes Unicode to NFC.
 func NormalizePersonalCode(code string) string {
 	return norm.NFC.String(strings.TrimSpace(code))
 }
 
-// SHA256Hex returns the lowercase hex-encoded SHA-256 digest of value.
 func SHA256Hex(value string) string {
 	sum := sha256.Sum256([]byte(value))
 	return hex.EncodeToString(sum[:])
 }
 
-// RandomHex returns nBytes of cryptographic random data encoded as lowercase hex.
 func RandomHex(nBytes int) (string, error) {
 	buf := make([]byte, nBytes)
 	if _, err := rand.Read(buf); err != nil {
@@ -54,7 +51,6 @@ func RandomHex(nBytes int) (string, error) {
 	return hex.EncodeToString(buf), nil
 }
 
-// RandomFromAlphabet generates a random string of length drawn from alphabet.
 func RandomFromAlphabet(alphabet string, length int) (string, error) {
 	max := big.NewInt(int64(len(alphabet)))
 	out := make([]byte, length)
@@ -68,7 +64,6 @@ func RandomFromAlphabet(alphabet string, length int) (string, error) {
 	return string(out), nil
 }
 
-// HashPersonalCode hashes a human personal code using the canonical scrypt JSON format.
 func HashPersonalCode(code string) ([]byte, error) {
 	normalized := NormalizePersonalCode(code)
 	salt := make([]byte, 16)
@@ -91,7 +86,6 @@ func HashPersonalCode(code string) ([]byte, error) {
 	return raw, nil
 }
 
-// VerifyPersonalCode checks code against a stored scrypt JSON payload.
 func VerifyPersonalCode(code string, stored []byte) bool {
 	var payload storedCodeHash
 	if err := json.Unmarshal(stored, &payload); err != nil {
