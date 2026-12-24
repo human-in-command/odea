@@ -179,6 +179,7 @@ const MODULES = [
   'for-you/for-you-questions.js',
   'for-you/for-you-sections-pure.js',
   'for-you/for-you-shared.js',
+  'for-you/for-you-shape-pure.js',
   'for-you/for-you-stack.js',
   'for-you/for-you-threads.js',
   'for-you/for-you.js',
