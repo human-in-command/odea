@@ -11,7 +11,7 @@ import { imageFrame, fileCard, videoReader, audioReader } from '../attachments/a
 import { rendered } from '../attachments/attachments-pure.js';
 import { blockChoices, asksDecision, statusClass, attachmentKey, remarkAuthor, headerBody, sendClears, followDraft, isSection, documentImages, remarksLabel, choiceShortcut, imageRank, blockSign, cardTitle, fileOf, classifyDeckAttachment } from './decks-pure.js';
 import { recommendedKey } from './decks-answer-pure.js';
-import { tp } from '../i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.js';
 import { quoteTooLong, tooLongLabel, blockCommentButtonState, verdictButtonTitle, isContent } from './decks-pure.js';
 import { STATUS_ICON, IDENTITY_HUMAN, ic } from './decks-screen-shared.js';
 import { pendingRemarkIds } from './decks-round-pure.js';
@@ -238,17 +238,22 @@ function cardOf(ctx, b, asTile = false) {
 /**
  * A further content of a panel, inside the card of the block that opens it, which holds
  * the one comment button of the panel. What was written on the content itself stays under
- * it, and its choices, if it carries any, stay with it.
+ * it, and its choices, if it carries any, stay with it. Under an image with neither caption
+ * nor choices, the actions would sit alone on a row: they go on the image's corner.
  * @param {DeckCardCtx} ctx
  * @param {DeckBlock} b
  */
 function partOf(ctx, b) {
   const { previousVerdictAndDiff, blockActions, blockBody, underRemarks, inputUnderCard } = ctx;
-  const foot = [b.type === 'attachment' && b.caption ? h('div', { class: 'trv-leg' }, renderInline(b.caption)) : null,
-    blockActions(b), decisionOf(ctx, b, false)].filter(Boolean);
+  const caption = b.type === 'attachment' && b.caption ? h('div', { class: 'trv-leg' }, renderInline(b.caption)) : null;
+  const actions = blockActions(b);
+  const choices = decisionOf(ctx, b, false);
+  const cornered = !caption && !choices && actions && b.type === 'attachment' && !!b.attachment
+    && classifyDeckAttachment(b.attachment) === 'image';
+  const foot = [caption, cornered ? null : actions, choices].filter(Boolean);
   return h('div', { class: `trv-part${b.archived ? ' archive' : ''}`, dataset: { bloc: b.id } }, ...[
     previousVerdictAndDiff(b),
-    blockBody(b),
+    cornered ? h('div', { class: 'trv-part-img' }, blockBody(b), actions) : blockBody(b),
     foot.length ? h('div', { class: 'trv-part-f' }, foot) : null,
     underRemarks(b),
     inputUnderCard(b),
@@ -258,7 +263,7 @@ function partOf(ctx, b) {
 /**
  * Under each block on desktop: fixed-height remark area showing at most the last 2 remarks
  * (clamped to 2 lines each), plus "+ N autres" opening the block modal. Unsent human remarks
- * and local drafts carry a gold left border ("brouillon · partira avec vos retours").
+ * and local drafts carry a gold left border.
  * @param {DeckCardCtx} ctx
  * @param {DeckBlock} b
  */
@@ -282,13 +287,13 @@ function underRemarksOf(ctx, b) {
       class: `trv-rs-r${human ? ' humain' : ''}${unsent ? ' draft-unsent' : ''}`,
       type: 'button',
       role: 'listitem',
-      title: 'Ouvrir la discussion complète',
+      title: tp('te.open_discussion'),
       dataset: { f: `rs${r.id}` },
     },
     h('span', { class: 'trv-rs-h' },
       h('b', { text: authorName(a) }),
       h('span', { class: 'faint', text: when(r.created_at || r.at) }),
-      unsent ? h('span', { class: 'trv-draft-tag', text: 'brouillon' }) : null),
+      unsent ? h('span', { class: 'trv-draft-tag', text: tp('te.draft_tag') }) : null),
     passageQuote(r.anchor, 80, 'trv-rs-q'),
     h('span', { class: 'trv-rs-c', text: String(r.body || '').replace(/\s+/g, ' ').trim() }));
     x.addEventListener('click', (/** @type {MouseEvent} */ ev) => {
@@ -300,7 +305,7 @@ function underRemarksOf(ctx, b) {
   });
   if (hasDraft) {
     const d = h('button', { class: 'trv-rs-r humain draft-unsent', type: 'button', role: 'listitem' },
-      h('span', { class: 'trv-rs-h' }, h('b', { text: 'Brouillon' }), h('span', { class: 'trv-draft-tag', text: 'partira avec vos retours' })),
+      h('span', { class: 'trv-rs-h' }, h('b', { text: tp('te.draft_cap') }), h('span', { class: 'trv-draft-tag', text: tp('te.goes_with_feedback') })),
       h('span', { class: 'trv-rs-c', text: brs.read(b.id).replace(/\s+/g, ' ').trim() }));
     d.addEventListener('click', (/** @type {MouseEvent} */ ev) => {
       ev.stopPropagation();
@@ -316,7 +321,7 @@ function underRemarksOf(ctx, b) {
     items.push(d);
   }
   if (hiddenCount > 0) {
-    const more = h('button', { class: 'trv-rs-more', type: 'button', text: `+ ${hiddenCount} autre${hiddenCount > 1 ? 's' : ''}` });
+    const more = h('button', { class: 'trv-rs-more', type: 'button', text: tn('te.more_remarks', hiddenCount) });
     more.addEventListener('click', (/** @type {MouseEvent} */ ev) => { ev.stopPropagation(); openBlockModal(b.id); });
     items.push(more);
   }

@@ -153,6 +153,11 @@
 .trv-part.archive { opacity: .6; }
 .trv-part-f { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .trv-part-f > .trv-leg { flex: 1; min-width: 0; }
+/* the actions of an image without caption, on its corner; the status tag moves below */
+.trv-part-img { position: relative; }
+.trv-part-img > .trv-gb { position: absolute; top: 8px; right: 8px; }
+.trv-part-img .trv-menu3-b, .trv-part-img .trv-prop { min-width: 40px; min-height: 40px; background: var(--panel); border-color: var(--line); }
+.trv-part-img .trv-img > .trv-st { top: auto; bottom: 8px; }
 .trv[data-mode="bureau"] .trv-part-f .trv-dec button { min-height: 32px; }
 .trv[data-mode="bureau"] .trv-row .trv-card:has(> .trv-part) .trv-img .piece-img { max-height: min(48dvh, 480px); }
 /* panels the agent placed side by side; they stack when too narrow to read */

@@ -811,12 +811,17 @@ test('a panel with attached content has one comment button, and what is written 
       tid: 9,
       state,
       videoWorkshop: () => ({}),
-      renders: { take: (_k, fn) => fn() },
+      // the image frame loads its file after the test: an empty frame stands for it
+      renders: { take: () => globalThis.document.createElement('div') },
       isNatureReading: () => false,
       pill: () => globalThis.document.createElement('span'),
       previousVerdictAndDiff: () => null,
       versionsButton: () => null,
-      blockActions: () => null,
+      blockActions: () => {
+        const actions = globalThis.document.createElement('span');
+        actions.className = 'trv-gb';
+        return actions;
+      },
       openPassageDiscussion: () => {},
       choose: () => {},
       brs,
@@ -854,6 +859,22 @@ test('a panel with attached content has one comment button, and what is written 
     el = card(panel({ choices }));
     assert.equal(count(el.querySelector('.trv-part').querySelector('.trv-dec'), 'button'), 2, 'its choices, no comment button');
     assert.equal(count(el, '.trv-rq'), 1);
+
+    // under an image with neither caption nor choices, the actions go on its corner
+    const image = { type: 'attachment', attachment: { id: 'a', name: 'mockup.png', type: 'image/png' } };
+    el = card(panel(image));
+    assert.equal(count(el.querySelector('.trv-part-img'), '.trv-gb'), 1);
+    assert.equal(count(el.querySelector('.trv-part'), '.trv-part-f'), 0, 'no row under the image');
+    el = card(panel({ ...image, caption: 'Mockup' }));
+    assert.equal(count(el.querySelector('.trv-part-f'), '.trv-gb'), 1);
+    assert.equal(count(el, '.trv-part-img'), 0);
+
+    // the labels under a block follow the interface language
+    el = card(panel({ remarks: [remark, { ...remark, id: 6 }, { ...remark, id: 7 }] }));
+    const under = el.querySelector('.trv-part');
+    assert.equal(under.querySelector('.trv-rs-more').textContent, '+ 1 more');
+    assert.equal(under.querySelector('.trv-rs-r').getAttribute('title'), 'Open the full discussion');
+    assert.match(under.textContent, /Draft.*goes with your feedback/);
 
     // phone: the bottom bar holds the comment button, the draft line opens the sheet
     state.mode = 'mobile';
