@@ -45,7 +45,8 @@ function discard(scene, meshes) {
 }
 
 /**
- * A mesh of flat triangles that neither hides nor catches the pointer.
+ * A mesh of flat triangles that neither hides nor catches the pointer. In one pass: a flat shape
+ * shows one face, and the library redoes the program of a material it draws in two.
  *
  * @param {any} V @param {number[]} points @param {any} color @param {number} opacity
  * @param {number} order
@@ -54,7 +55,7 @@ function flat(V, points, color, opacity, order) {
   const geometry = new V.THREE.BufferGeometry();
   geometry.setAttribute('position', new V.THREE.Float32BufferAttribute(points, 3));
   const mesh = new V.THREE.Mesh(geometry, new V.THREE.MeshBasicMaterial({ color, opacity,
-    transparent: true, depthWrite: false, side: V.THREE.DoubleSide }));
+    transparent: true, depthWrite: false, side: V.THREE.DoubleSide, forceSinglePass: true }));
   mesh.raycast = () => {};
   mesh.renderOrder = order;
   return mesh;
@@ -131,11 +132,14 @@ function writers(/** @type {any} */ g, /** @type {string} */ id) {
 /** The worker that lays the tracks, or null where there is none: they are then laid between two frames. */
 function laborer(/** @type {any} */ g) {
   if (g.cityWorker === undefined) {
-    g.cityWorker = tracksWorker((asked, board) => {
+    g.cityWorker = tracksWorker((asked, board, draft) => {
+      if (draft) { if (asked === g.cityBoardAsked) { takeBoard(g, board); g.cityDraft = asked; } return; }
       g.cityLaying = false;
       remember(asked, board);
-      if (asked === g.cityBoardAsked) takeBoard(g, board);
-      else sendWaiting(g);
+      // a draft on screen gives way to its board, even late: the next one keeps its tracks from it
+      if (asked === g.cityBoardAsked || asked === g.cityDraft) takeBoard(g, board);
+      if (asked === g.cityBoardAsked) g.cityWaiting = null;   // asked again meanwhile
+      sendWaiting(g);
     }, () => { g.cityWorker = null; g.cityLaying = false; g.cityBoardAsked = ''; });
   }
   return g.cityWorker;
@@ -155,6 +159,7 @@ function advanceBoard(/** @type {any} */ g) {
 /** The new board takes the place of the last. */
 function takeBoard(/** @type {any} */ g, /** @type {import('./network-city-tracks-pure.js').Board} */ board) {
   g.cityBoard = board;
+  g.cityDraft = null;
   g.cityStamp++;
   g.cityHubs = new Map();
   g.cityWays = new Map();
@@ -266,7 +271,7 @@ export function drawCityThreads() {
     discard(scene, g.cityLines);
     discard(scene, g.cityMessages);
     // the board goes with its rounds: back in the city, it is found again among the boards kept
-    g.cityLines = g.cityMessages = g.cityShown = g.cityHubs = g.cityWays = g.cityBoard = g.cityRouter = null;
+    g.cityLines = g.cityMessages = g.cityShown = g.cityHubs = g.cityWays = g.cityBoard = g.cityRouter = g.cityDraft = null;
     g.cityLinesSig = g.cityBoardAsked = '';
     clearRings(scene);
     for (const v of g.tviz.values()) v.edges.visible = true;

@@ -27,6 +27,23 @@ export const FADE_MS = 600;
 /** A material of a copy made for a leaving node: it can be cloned and disposed. @typedef {FadeMaterial & { clone: () => OwnedMaterial, dispose: () => void }} OwnedMaterial */
 
 /**
+ * The library works out where every object of the scene stands at each image, shown or not. Most
+ * objects of a node are hidden (drawn in lots, or kept for close by): they skip it while they
+ * are, and take their place again at the image that shows them.
+ *
+ * @param {any} grp the objects of the node (three.js group, a library object)
+ */
+export function restWhileHidden(grp) {
+  grp.traverse((/** @type {any} */ o) => {
+    if (o === grp || o.children.length || !o.matrixAutoUpdate) return;
+    const usual = o.updateMatrixWorld;
+    o.updateMatrixWorld = function (/** @type {boolean} */ force) {
+      if (o.visible && o.material?.visible !== false) usual.call(o, force);
+    };
+  });
+}
+
+/**
  * @template {object} V
  * @param {V} v the node's viz entry (the caller's record: `grp` and `ne` are set here)
  * @param {any} grp the objects of the node (three.js group, a library object)
@@ -34,6 +51,7 @@ export const FADE_MS = 600;
  */
 export function born(v, grp) {
   Object.assign(v, { grp, ne: null });
+  restWhileHidden(grp);
   grp.visible = false;
   return v;
 }
@@ -51,7 +69,7 @@ export function melt(v, t) {
   if (v.ne === null) { v.ne = t; v.grp.visible = true; }
   const birth = v.ne === undefined ? 1 : Math.min(1, (t - v.ne) / FADE_MS);
   if (birth >= 1) v.ne = undefined;
-  if (!!v.veiled !== shown <= 0) { v.veiled = shown <= 0; veil(v.grp, v.veiled); }
+  if (!!v.veiled !== shown <= 0) { v.veiled = shown <= 0; veil(v.grp, v.veiled); v.grp.visible = !v.veiled; }
   v.faded = shown < 1;
   if (v.veiled) return;
   const f = birth * shown;

@@ -24,7 +24,6 @@ import { replayCut } from './network-timeline.js';
 import { activeLayers } from './network-links.js';
 import { nodeVisibleUnderLayers } from '../threads/share-pure.js';
 import { current } from '../shell/state.js';
-import { dressThread } from './network-viz.js';
 import { frameView } from './network-frame.js';
 import { graph as sharedGraph } from './network-graph.js';
 import { rendered } from './network-renders.js';
@@ -288,7 +287,6 @@ export function setG5() {
       moves = true;
     } else if (Math.abs((n.fx ?? 0) - p.x) + Math.abs((n.fy ?? 0) - p.y) + Math.abs((n.fz ?? 0) - p.z) > 0.05) moves = true;   // this branch runs only when the pins are finite (the guard above)
   }
-  for (const v of graph.tviz.values()) dressThread(v);   // the ring of threads the human writes in
   graph.g5 = d;
   // where the glide ends, for a framing asked while it runs
   graph.g5End = () => (d.gliding ? lay(d.memoire, now + GLIDE.ms) : d);

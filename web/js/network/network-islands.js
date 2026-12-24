@@ -91,7 +91,7 @@ function drawIsland(c, island, tints, k) {
   const disk = shapes ? null : neutral(new V.THREE.Mesh(new V.THREE.CircleGeometry(island.R, 128),
     basic({ color: floorTint, opacity: Math.min(1, da.disqueIle[ti] * fill * k), map: islandTexture('verre') })));
   const edge = shapes ? null : neutral(new V.THREE.Mesh(new V.THREE.RingGeometry(island.R - da.bordIle[ti], island.R, 160),
-    basic({ color: col, opacity: island.travail ? 0.95 : 0.5, side: V.THREE.DoubleSide })));
+    basic({ color: col, opacity: island.travail ? 0.95 : 0.5, side: V.THREE.DoubleSide, forceSinglePass: true })));
   if (edge) { edge.rotation.x = -Math.PI / 2; edge.position.set(island.x, 0.4, island.z); edge.renderOrder = -1; }
   if (disk) { disk.rotation.x = -Math.PI / 2; disk.position.set(island.x, 0.2, island.z); disk.renderOrder = -2; }
   // In Editorial, crown every repository platform with a brushed silver 3D metallic outer rim

@@ -48,15 +48,20 @@ const GOLDEN = Math.PI * (3 - Math.sqrt(5));
  * @typedef {Map<string, Laid>} Board by net
  */
 
-/** The binary heap of the search: cells by estimated cost. */
+/** The binary heap of the search: cells by estimated cost. Emptied, not made again, at each search. */
 class Heap {
-  /** @type {number[]} */ keys = [];
-  /** @type {number[]} */ costs = [];
-  get size() { return this.keys.length; }
+  keys = new Int32Array(4096);
+  costs = new Float64Array(4096);
+  size = 0;
   /** @param {number} key @param {number} cost */
   push(key, cost) {
+    if (this.size === this.keys.length) {
+      const { keys, costs } = this;
+      this.keys = new Int32Array(this.size * 2); this.keys.set(keys);
+      this.costs = new Float64Array(this.size * 2); this.costs.set(costs);
+    }
     const { keys, costs } = this;
-    let i = keys.length;
+    let i = this.size++;
     while (i > 0) {
       const up = (i - 1) >> 1;
       if (costs[up] <= cost) break;
@@ -65,17 +70,14 @@ class Heap {
     keys[i] = key; costs[i] = cost;
   }
   pop() {
-    const { keys, costs } = this, top = keys[0];
-    const key = /** @type {number} */ (keys.pop()), cost = /** @type {number} */ (costs.pop()), n = keys.length;
-    if (n) {
-      let i = 0;
-      for (let k = 1; k < n; k = 2 * i + 1) {
-        if (k + 1 < n && costs[k + 1] < costs[k]) k++;
-        if (costs[k] >= cost) break;
-        keys[i] = keys[k]; costs[i] = costs[k]; i = k;
-      }
-      keys[i] = key; costs[i] = cost;
+    const { keys, costs } = this, top = keys[0], n = --this.size, key = keys[n], cost = costs[n];
+    let i = 0;
+    for (let k = 1; k < n; k = 2 * i + 1) {
+      if (k + 1 < n && costs[k + 1] < costs[k]) k++;
+      if (costs[k] >= cost) break;
+      keys[i] = keys[k]; costs[i] = costs[k]; i = k;
     }
+    keys[i] = key; costs[i] = cost;
     return top;
   }
 }
@@ -108,63 +110,78 @@ function boardGrid(towers, plots) {
 }
 
 /**
- * The search of the cheapest way over a grid.
+ * The search of the cheapest way over a grid. Nearly all the time of a board is spent here: the
+ * loop reads plain arrays and makes no object.
  * @param {ReturnType<typeof boardGrid>} grid
  */
 function wayFinder({ W, H, tower, plot, used, near }) {
   const states = W * H * 8, cost = new Float32Array(states), from = new Int32Array(states), stamp = new Int32Array(states), closed = new Int32Array(states);
+  const heap = new Heap(), DX = Int32Array.from(DIRS, (d) => d[0]), DZ = Int32Array.from(DIRS, (d) => d[1]);
   let turn = 0;
+
+  /** The cells of the way that ends in a state, from its start. */
+  function cellsTo(/** @type {number} */ s) {
+    const cells = [];
+    for (let q = s; q >= 0; q = from[q]) if (cells[cells.length - 1] !== q >> 3) cells.push(q >> 3);
+    return cells.reverse();
+  }
+
+  /** What a step of the way costs, into the cell `n`, before what the ground adds. */
+  function stepOver(/** @type {number} */ n, /** @type {number} */ net, /** @type {number} */ length, /** @type {boolean} */ over, /** @type {number} */ aside, /** @type {number} */ ahead) {
+    let step = length;
+    if (over) return step;
+    const u = used[n];
+    if (tower[n]) step += COST.tower;
+    if (u && u !== net) step += COST.taken;
+    else if (!u && near[n]) step *= 1 + COST.beside;
+    // two diagonals cross between four cells without sharing one
+    if (aside >= 0) {
+      const p = used[aside];
+      if (p && p === used[ahead] && p !== net) step += COST.cut;
+    }
+    return step;
+  }
 
   /**
    * The cheapest way from a cell to another. @param {number} a @param {number} b
    * @param {number} net from 1 @param {Set<number>} under the towers of its ends
    * @param {Set<number>} on the grounds of its ends
    */
-  function way(a, b, net, under, on) {
+  return function way(a, b, net, under, on) {
     turn++;
-    const bx = b % W, bz = Math.floor(b / W), heap = new Heap();
-    const left = (/** @type {number} */ c) => {
-      const dx = Math.abs(c % W - bx), dz = Math.abs(Math.floor(c / W) - bz);
+    const bx = b % W, bz = Math.floor(b / W), [t1 = -1, t2 = -1] = under, [g1 = -1, g2 = -1] = on;
+    const many = under.size > 2;
+    const left = (/** @type {number} */ i, /** @type {number} */ j) => {
+      const dx = Math.abs(i - bx), dz = Math.abs(j - bz);
       return (Math.max(dx, dz) + 0.414 * Math.min(dx, dz)) * LEFT;
     };
-    for (let d = 0; d < 8; d++) { const s = a * 8 + d; stamp[s] = turn; cost[s] = 0; from[s] = -1; heap.push(s, left(a)); }
+    heap.size = 0;
+    for (let d = 0; d < 8; d++) { const s = a * 8 + d; stamp[s] = turn; cost[s] = 0; from[s] = -1; heap.push(s, left(a % W, Math.floor(a / W))); }
     while (heap.size) {
       const s = heap.pop();
       if (closed[s] === turn) continue;
       closed[s] = turn;
       const c = s >> 3, d = s & 7;
-      if (c === b) {
-        const cells = [];
-        for (let q = s; q >= 0; q = from[q]) if (cells[cells.length - 1] !== q >> 3) cells.push(q >> 3);
-        return cells.reverse();
-      }
-      const i = c % W, j = Math.floor(c / W);
+      if (c === b) return cellsTo(s);
+      const i = c % W, j = (c - i) / W, so = cost[s];
       for (let k = -2; k <= 2; k++) {
-        const e = (d + k + 8) & 7, [dx, dz] = DIRS[e], ni = i + dx, nj = j + dz;
+        const e = (d + k + 8) & 7, dx = DX[e], dz = DZ[e], ni = i + dx, nj = j + dz;
         if (ni < 0 || nj < 0 || ni >= W || nj >= H) continue;
-        const n = nj * W + ni, t = tower[n], g = plot[n], u = used[n];
-        let step = dx && dz ? 1.414 : 1;
-        if (k) step += Math.abs(k) === 1 ? COST.turn : COST.sharp;
-        if (!t || !under.has(t)) {
-          if (t) step += COST.tower;
-          if (u && u !== net) step += COST.taken;
-          else if (!u && near[n]) step *= 1 + COST.beside;
-          // two diagonals cross between four cells without sharing one
-          if (dx && dz) {
-            const p = used[j * W + ni], q = used[nj * W + i];
-            if (p && p === q && p !== net) step += COST.cut;
-          }
-        }
-        if (g && !on.has(g)) step += COST.foreign;
-        const m = n * 8 + e, total = cost[s] + step;
+        const n = nj * W + ni, m = n * 8 + e;
+        if (closed[m] === turn && cost[m] <= so) continue;   // no step is free
+        const t = tower[n], g = plot[n], slant = dx !== 0 && dz !== 0;
+        const own = t !== 0 && (t === t1 || t === t2 || (many && under.has(t)));
+        const length = (slant ? 1.414 : 1) + (k === 0 ? 0 : k === 1 || k === -1 ? COST.turn : COST.sharp);
+        let step = stepOver(n, net, length, own, slant ? j * W + ni : -1, nj * W + i);
+        if (g !== 0 && g !== g1 && g !== g2) step += COST.foreign;
+        const total = so + step;
         if (stamp[m] === turn && cost[m] <= total) continue;
         stamp[m] = turn; cost[m] = total; from[m] = s;
-        heap.push(m, total + left(n));
+        heap.push(m, total + left(ni, nj));
       }
     }
     return [a, b];
-  }
-  return way;
+  };
 }
 
 /**
@@ -301,29 +318,41 @@ export function trackRouter(towers, plots, nets, kept = new Map()) {
   const price = (/** @type {Laid} */ laid) => laid.tracks.reduce((sum, t) => sum + lengthOf(t.points) / STEP + (t.points.length - 2) * COST.turn, 0);
   const set = (/** @type {string} */ id, /** @type {Laid} */ laid) => { board.set(id, laid); hold(laid, /** @type {number} */ (netOf.get(id))); };
 
-  let next = 1;
+  /** The rounds that have no place yet find their room among the tracks. True once all have. */
+  function round(/** @type {() => boolean} */ enough) {
+    for (const { id } of queue) {
+      const laid = /** @type {Laid} */ (board.get(id));
+      if (laid.pad || laid.spot !== undefined) continue;
+      if (enough()) return false;
+      laid.spot = clearSpot(laid, board, towers);
+    }
+    return true;
+  }
+
+  let next = 1, drafted = false;
   /** @type {(() => boolean)|null} */ let reroute = null;
   return {
     board,
+    /** How many nets this board lays: the others keep their tracks. */
+    fresh: fresh.length,
+    /** Whether every net has its tracks and its round: what crosses is still to be laid again. */
+    get drafted() { return drafted; },
     /** Lays tracks until `enough` says so. @param {() => boolean} [enough] whether all are laid */
     lay(enough = () => false) {
-      const n = queue.length;
-      for (; next <= n && !enough(); next++) {
+      for (; next <= queue.length; next++) {
+        if (enough()) return false;
         const { id } = queue[next - 1];
         if (!board.has(id)) board.set(id, connect(next, pads.get(id) || null));
       }
-      // then those that cross are laid again
-      if (next === n + 1 && fresh.length) {
+      if (!drafted && !round(enough)) return false;
+      drafted = true;
+      // then those that cross are laid again, and only their rounds move
+      if (fresh.length) {
         if (enough()) return false;
         reroute ||= rerouter(board, towers, fresh, { again, set, price });
         while (!reroute()) if (enough()) return false;
       }
-      // once every track is there, the rounds find their room among them
-      for (; next > n && next <= 2 * n && !enough(); next++) {
-        const laid = /** @type {Laid} */ (board.get(queue[next - n - 1].id));
-        if (!laid.pad && laid.spot === undefined) laid.spot = clearSpot(laid, board, towers);
-      }
-      return next > 2 * n;
+      return round(enough);
     },
   };
 }

@@ -57,6 +57,18 @@ test('a track keeps its bed while its ends stay, and moves with them', () => {
   assert.notEqual(moved.get('t2'), first.get('t2'));
 });
 
+test('a draft has every track and round, and the board that follows is the one laid at once', () => {
+  const nets = [{ id: 't1', ends: ['a', 'b'] }, { id: 't2', ends: ['a', 'c', 'd'] }, { id: 't3', ends: ['b', 'c'] }, { id: 't4', ends: ['a', 'far'] }];
+  const router = trackRouter(TOWERS, PLOTS, nets);
+  assert.equal(router.fresh, 4);
+  assert.equal(router.lay(() => router.drafted), false);
+  assert.deepEqual([...router.board.keys()].sort(), ['t1', 't2', 't3', 't4']);
+  for (const laid of router.board.values()) assert.ok(laid.pad || laid.spot !== undefined);
+  assert.equal(router.lay(), true);
+  assert.deepEqual([...router.board].sort(), [...laidAll(nets)].sort());
+  assert.equal(trackRouter(TOWERS, PLOTS, nets, router.board).fresh, 0);
+});
+
 test('tracks are laid a few at a time', () => {
   const r = trackRouter(TOWERS, PLOTS, [{ id: 't1', ends: ['a', 'b'] }, { id: 't2', ends: ['a', 'c'] }]);
   let calls = 0;

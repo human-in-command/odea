@@ -82,7 +82,7 @@ function drawQuarters(c, b2, showTeams) {
       wGeo.setAttribute('position', new V.THREE.Float32BufferAttribute(verts, 3));
       const wedge = neutral(new V.THREE.Mesh(
         wGeo,
-        basic({ color: alaCol, opacity: P.clair ? 0.06 : 0.015, side: V.THREE.DoubleSide }),
+        basic({ color: alaCol, opacity: P.clair ? 0.06 : 0.015, side: V.THREE.DoubleSide, forceSinglePass: true }),
       ));
       wedge.renderOrder = -3;
       wedge.userData.quarter = q;

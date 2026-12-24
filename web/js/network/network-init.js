@@ -324,6 +324,9 @@ export function initGraph(replay) {
   placeCamera(G);
   // places are computed; a node is not moved by hand.
   G.enableNodeDrag(false);
+  // what lies under the pointer is found on screen (`cityHover`): the library casts no ray
+  // through the thousands of objects of the scene, twenty times a second, for nothing.
+  G.enablePointerInteraction(false);
   graph.G = G;
 
   setupControls(G);

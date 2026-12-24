@@ -114,7 +114,7 @@ export function drawRings(scene, read) {
   g.cityGold = [...lots].map(([opacity, points]) => {
     const geometry = new T.BufferGeometry();
     geometry.setAttribute('position', new T.Float32BufferAttribute(points, 3));
-    const mesh = new T.Mesh(geometry, new T.MeshBasicMaterial({ color: colorsHuman(human).a, opacity, transparent: true, depthWrite: false, side: T.DoubleSide }));
+    const mesh = new T.Mesh(geometry, new T.MeshBasicMaterial({ color: colorsHuman(human).a, opacity, transparent: true, depthWrite: false, side: T.DoubleSide, forceSinglePass: true }));
     mesh.raycast = () => {};
     mesh.frustumCulled = false;
     mesh.renderOrder = 4;
