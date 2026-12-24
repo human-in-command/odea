@@ -28,7 +28,7 @@ export const opened = new Map();
 /** @type {Map<string, any>} the life of each session of the history, by session code, when the new view asks for them */
 export const lives = new Map();
 /** @returns {boolean} whether the new view asks for the lives */
-export const livesWanted = () => localStorage.getItem('odea_forest_new') === '1';
+export const livesWanted = () => localStorage.getItem('odea_forest_new') !== '0';
 /** @type {'none' | 'ok' | 'failed'} whether the lives have answered, or the read failed before any answer */
 let livesState = 'none';
 /** @returns {'none' | 'ok' | 'failed'} the state of the lives read */

@@ -67,7 +67,7 @@ export const faceOn = () => newOn() || (!broken && !historyFailed() && localStor
 
 let newBroken = false;
 
-export const newOn = () => localStorage.getItem('odea_forest_new') === '1' && !newBroken;
+export const newOn = () => localStorage.getItem('odea_forest_new') !== '0' && !newBroken;
 
 const failNew = (/** @type {unknown} */ error) => {
   newBroken = true;
