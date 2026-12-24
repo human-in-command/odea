@@ -44,7 +44,6 @@ import { getHumanHandle, keepThread } from './thread-prefs.js';
  * @property {string} content
  * @property {string} forTarget
  * @property {number|null} replyTo
- * @property {number|null} [replyFile]
  * @property {HTMLElement} el the message shown before the server answers
  */
 
@@ -160,7 +159,7 @@ function markFailed(out) {
  */
 async function runSend(out) {
   const res = await ptPost(out.ctx.t.id, out.content, null, null, out.forTarget, out.replyTo,
-    (e) => refuseLength(out, e), out.replyFile);
+    (e) => refuseLength(out, e));
   if (res) {
     confirmSent(out, res);
     return true;
@@ -174,10 +173,10 @@ async function runSend(out) {
  * touching the writing area. `keepPosition`: a passage reply does not jump to the bottom.
  * @param {SendContext} ctx
  * @param {string} content
- * @param {{btn: HTMLButtonElement|null, keepDraft: boolean, replyTo?: number|null, replyFile?: number|null, keepPosition?: boolean}} options
+ * @param {{btn: HTMLButtonElement|null, keepDraft: boolean, replyTo?: number|null, keepPosition?: boolean}} options
  * @returns {Promise<boolean>}
  */
-export async function postFromComposer(ctx, content, { btn, keepDraft, replyTo = null, replyFile = null, keepPosition = false }) {
+export async function postFromComposer(ctx, content, { btn, keepDraft, replyTo = null, keepPosition = false }) {
   const { t, status, warning, target } = ctx;
   // Over the server cap: refuse before clearing the composer or posting a local message,
   // with the text kept and the limit named (message-length-pure.js). The server remains
@@ -192,7 +191,7 @@ export async function postFromComposer(ctx, content, { btn, keepDraft, replyTo =
   const f = trackedThread && trackedThread.id === t.id ? trackedThread : null;
   if (!f || !f.box || !f.box.isConnected) {
     if (btn) btn.disabled = true;
-    const ok = await ptPost(t.id, content, status, null, shortcutFor(target.value), replyTo, null, replyFile);
+    const ok = await ptPost(t.id, content, status, null, shortcutFor(target.value), replyTo);
     if (btn) btn.disabled = false;
     if (ok && !keepDraft) emptyComposer(ctx);
     return !!ok;
@@ -227,5 +226,5 @@ export async function postFromComposer(ctx, content, { btn, keepDraft, replyTo =
   if (keepPosition && !f.stream.__stuck) f.stream.__questionRepliedAt = Date.now();
   else ctx.goAtBottom(f.stream, true);
 
-  return runSend({ ctx, f, content, forTarget, replyTo, replyFile, el });
+  return runSend({ ctx, f, content, forTarget, replyTo, el });
 }

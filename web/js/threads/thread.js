@@ -22,7 +22,7 @@ import { peopleCard, readListening, updateParticipantGauge } from '../participan
 import { readHumanSecretsThread, setHumanSecretsThread, threadSecretsZone } from '../messages/secret.js';
 import { threadId } from '../shell/state.js';
 import { readPermissionsThread, setPermissionsThread, threadPermissionsZone } from './thread-permission.js';
-import { compose, prepareAnswerImage } from './thread-composer.js';
+import { compose } from './thread-composer.js';
 import { emptyRail, fillHead, fillRail, headActions } from './thread-head.js';
 import { createThreadLive } from './thread-live.js';
 import { backButton } from './thread-panels.js';
@@ -70,7 +70,6 @@ export {
   markRead,
   newPill,
   pin,
-  prepareAnswerImage,
   scopePill,
   sectionHeader,
   setHuman,

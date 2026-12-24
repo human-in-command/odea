@@ -22,10 +22,9 @@ import { zoneSecret } from '../messages/secret.js';
 import { clearDraftAfter, rowSignature, shortcutRow } from '../composer/shortcuts-pure.js';
 import { sketchZone } from '../composer/sketch.js';
 import { ic, keepThread, threadDraft } from './thread-prefs.js';
-import { prepareAnswerImage, replyBanner } from './thread-quote.js';
+import { replyBanner } from './thread-quote.js';
 import { postFromComposer } from './thread-send.js';
 
-export { prepareAnswerImage };
 
 /** @typedef {import('./thread-prefs.js').ThreadDetail} ThreadDetail */
 /** @typedef {import('./thread-send.js').SendContext} SendContext */
@@ -194,7 +193,7 @@ function wireSend(ctx, send, { sketch, attachments }, reply) {
     if (c) {
       const r = reply.current();
       const content = r && r.citation != null ? withQuote(r.citation, c) : c;
-      postFromComposer(ctx, content, { btn: send, keepDraft: false, replyTo: r && r.message_id, replyFile: r && r.file_id,
+      postFromComposer(ctx, content, { btn: send, keepDraft: false, replyTo: r && r.message_id,
         keepPosition: !!(r && r.citation != null) }).then((ok) => {
         if (ok && r) reply.drop();
       });

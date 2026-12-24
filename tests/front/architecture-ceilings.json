@@ -259,7 +259,7 @@
     "js/threads/thread-panels.js": 2,
     "js/threads/thread-permission.js": 2,
     "js/threads/thread-prefs.js": 5,
-    "js/threads/thread-quote.js": 8,
+    "js/threads/thread-quote.js": 4,
     "js/threads/thread-rail.js": 1,
     "js/threads/thread-refresh.js": 1,
     "js/usage/usage-explore-sessions.js": 6,

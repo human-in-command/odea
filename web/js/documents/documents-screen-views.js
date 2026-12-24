@@ -23,7 +23,7 @@ import { loadRemarks, setAffordanceScroll, composeRemark, suppression, downloadM
 import { imageFrame, icon, pinIcon, audioReader, textReader, download, zoneVideo } from '../attachments/attachments.js';
 import { detectAttachmentReader } from '../readers/readers-pure.js';
 import { inlineReaderCard } from '../readers/readers.js';
-import { divertAnswer, recordImages } from '../viewer/viewer.js';
+import { recordImages } from '../viewer/viewer.js';
 import { authorName, eraseWindow, menuPoints, rememberRefs, renderText, renderMermaid } from '../messages/messages.js';
 import { readableSize } from '../attachments/attachments-pure.js';
 
@@ -312,23 +312,6 @@ export async function mountFiles(ctx, back) {
     h('div', { class: 'fich-head' }, account, filter), backLine,
     shown.length ? h('div', { class: 'fich-grid' }, shown.map((p) => fileCard(ctx, tid, p, batch)))
       : h('div', { class: 'faint', text: empty })));
-  // "Reply on this image" (viewer): the remark on a file remains the reply to its
-  // carrier message. Return to the thread, whose composer prepares the reply (thread.js,
-  // event "odea:reponse-image").
-  divertAnswer((t, attachment) => {
-    const live = ctx.getLayer();
-    if (!live || live.tid !== t) return;
-    navigate(threadPath(t));
-    let attempts = 20; // the thread sheet may still be loading
-    const tryValue = () => {
-      if ($(`.composer[data-fil="${t}"]`)) {
-        dispatchEvent(new CustomEvent('odea:reponse-image', { detail: { tid: t, piece: attachment } }));
-        return;
-      }
-      if (attempts-- > 0) setTimeout(tryValue, 100);
-    };
-    setTimeout(tryValue, 60);
-  });
 }
 
 /**

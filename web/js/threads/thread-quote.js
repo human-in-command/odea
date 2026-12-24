@@ -1,6 +1,6 @@
 /*
  * Odea v2 — thread-quote.js:
- * What the composer of a thread replies to: an image, a quoted passage or a message. The
+ * What the composer of a thread replies to: a quoted passage or a message. The
  * pending reply per thread, its banner above the writing area, the "quote" button on a text
  * selection, and the events that prepare a reply.
  *
@@ -8,6 +8,7 @@
  */
 
 import { $$, clear, h } from '../core/core.js';
+import { ptPost } from '../for-you/for-you-post.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { authorName } from '../messages/messages.js';
 import { excerpt, passageOf, QUOTABLE_SELECTOR, quickReplyState } from '../composer/quote-pure.js';
@@ -20,8 +21,6 @@ import { onAnswer } from '../viewer/viewer.js';
  * The reply pending in one composer.
  * @typedef {object} PendingReply
  * @property {number} message_id
- * @property {number|null} [file_id] the file of that message replied to
- * @property {string|null} [nom] the image replied to
  * @property {Passage} [citation] the quoted passage
  * @property {string|null} [author]
  * @property {string|null} [preview]
@@ -58,20 +57,9 @@ function showReply(tid, author) {
   if (ta) ta.focus({ preventScroll: true });
 }
 
-/**
- * Prepares the reply to a message carrying `attachment` in the composer of thread `tid`.
- * @param {number|string} tid
- * @param {import('../viewer/viewer-pure.js').ViewerImage} attachment
- */
-export function prepareAnswerImage(tid, attachment) {
-  // The viewer hands over the thread id it was given: a number, as every thread id here.
-  const threadId = /** @type {number} */ (tid);
-  // Answered from the viewer: the image is one of a message, so its message id and name are set.
-  pendingReplies.set(threadId, { message_id: /** @type {number} */ (attachment.message_id), nom: /** @type {string} */ (attachment.name),
-    file_id: Number(attachment.id) });
-  showReply(threadId);
-}
-onAnswer(prepareAnswerImage);
+// "Reply on this image" (viewer): posted as a reply to the message that carries the image.
+onAnswer(async (tid, image, text, status) => !!await ptPost(Number(tid), text, status, null, null,
+  image.message_id, null, Number(image.id)));
 
 /**
  * @param {number} tid
@@ -196,10 +184,6 @@ document.addEventListener('selectionchange', followSelection);
 addEventListener('scroll', () => { if (quoteButton && !quoteButton.hidden) placeButtonQuote(); },
   { capture: true, passive: true });
 addEventListener('resize', followSelection);
-addEventListener('odea:reponse-image', (ev) => {
-  const { tid, piece: attachment } = /** @type {CustomEvent} */ (ev).detail || {};
-  if (tid && attachment) prepareAnswerImage(tid, attachment);
-});
 addEventListener('odea:repondre-message', (ev) => {
   const { tid, message } = /** @type {CustomEvent} */ (ev).detail || {};
   if (tid && message) prepareReplyMessage(tid, message);
@@ -214,7 +198,6 @@ function replyText(r) {
     return h('span', { class: 'cmp-answer-t cmp-quote', title: passageOf(r.citation) },
       tp('fil.reply_to_n', { n: r.message_id }), h('q', { text: excerpt(r.citation) }));
   }
-  if (r.nom != null) return h('span', { class: 'cmp-answer-t' }, tp('fil.reply_to_image'), h('strong', { text: r.nom }));
   return h('span', { class: 'cmp-answer-t cmp-quote', title: r.preview || `#${r.message_id}` },
     tp('fil.reply_to_agent', { nom: r.author || `#${r.message_id}`, n: r.message_id }),
     r.preview ? h('span', { class: 'cmp-reply-preview', text: ` — ${r.preview}` }) : null);
@@ -234,9 +217,7 @@ export function replyBanner(tid, ta) {
     el.hidden = !r;
     if (!r) return;
     const withdraw = h('button', { class: 'cmp-attachment-x', type: 'button', text: '×',
-      'aria-label': r.citation != null ? tp('fil.stop_quoting')
-        : r.nom != null ? tp('fil.stop_replying_image')
-          : tp('fil.stop_replying_message'),
+      'aria-label': r.citation != null ? tp('fil.stop_quoting') : tp('fil.stop_replying_message'),
       title: tp('fil.remove_btn') });
     withdraw.addEventListener('click', () => { pendingReplies.delete(tid); update(); ta.focus(); });
     el.append(replyText(r), withdraw);

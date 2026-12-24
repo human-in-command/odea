@@ -32,7 +32,6 @@ import {
 import { loadViewDocsThread } from './documents-rail-store.js';
 import { setAffordanceScroll } from './documents-remarks.js';
 import { pinIcon } from '../attachments/attachments.js';
-import { divertAnswer } from '../viewer/viewer.js';
 import { authorName } from '../messages/messages.js';
 import { proposalsLabel, documentProposals, threadBannerState, threadReopenPath } from '../decks/decks-pure.js';
 import {
@@ -511,7 +510,6 @@ function unmount() {
   promiseThread = null;
   if (c.minuteur) c.minuteur();
   if (c.travail) c.travail.demonter();
-  divertAnswer(null);
   document.removeEventListener('keydown', keyStroke);
   c.racine.remove();
   const layout = $('#threads-layout');
