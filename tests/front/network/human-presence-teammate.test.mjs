@@ -72,23 +72,23 @@ test('a human-only teammate is oriented next to their shared thread', () => {
   const angularDistance = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
   const d = G.layoutG5({
     sessions: [
-      { id: 's:r1', repo: 'repo-east', travaille: true, pct: 50, isMine: true },
-      { id: 's:r2', repo: 'repo-west', travaille: true, pct: 40, isMine: true },
+      { id: 's:r1', repo: 'repo-east', working: true, pct: 50, isMine: true },
+      { id: 's:r2', repo: 'repo-west', working: true, pct: 40, isMine: true },
     ],
-    fils: [
-      { id: 't:1', msgs: 10, membres: ['s:r1'], humain: false, shared: true, teamId: 10 },
-      { id: 't:2', msgs: 8, membres: ['s:r2'], humain: true, shared: true, teamId: 20 },
+    threads: [
+      { id: 't:1', msgs: 10, members: ['s:r1'], human: false, shared: true, teamId: 10 },
+      { id: 't:2', msgs: 8, members: ['s:r2'], human: true, shared: true, teamId: 20 },
     ],
-    humains: [
+    humans: [
       { id: 'h:me', invite: false, teammate: false },
-      { id: 'h:peer-2', invite: false, teammate: true, peerName: 'Peer Two', fils: ['t:2'] },
+      { id: 'h:peer-2', invite: false, teammate: true, peerName: 'Peer Two', threads: ['t:2'] },
     ],
     sharing: { teams: [
       { id: 10, name: 'A', peers: [] },
       { id: 20, name: 'B', peers: [{ handle: 'peer-2', name: 'Peer Two', hasMachine: false }] },
     ], standalonePeers: [], organization: { name: 'Org' } },
   });
-  const il = d.iles.find((i) => i.repo === 'repo-west');
+  const il = d.islands.find((i) => i.repo === 'repo-west');
   const sat = d.b2.satellites.find((s) => s.name === 'Peer Two');
   assert.ok(angularDistance(sat.angle, Math.atan2(il.z, il.x)) < 0.45);
 });
@@ -162,24 +162,24 @@ test('collectTeammates, showTipNode, and peopleCard wire teammate thread links a
 
 test('main human, teammates and external guests share the exact same elevation', () => {
   const base = {
-    sessions: [{ id: 's:r1', repo: 'repo-east', travaille: true, pct: 50, isMine: true }],
-    fils: [{ id: 't:1', msgs: 10, membres: ['s:r1'], humain: true, shared: true, teamId: 10 }],
+    sessions: [{ id: 's:r1', repo: 'repo-east', working: true, pct: 50, isMine: true }],
+    threads: [{ id: 't:1', msgs: 10, members: ['s:r1'], human: true, shared: true, teamId: 10 }],
   };
-  const humains = [
+  const humans = [
     { id: 'h:me', invite: false, teammate: false },
-    { id: 'h:peer-2', invite: false, teammate: true, peerName: 'Peer Two', fils: ['t:1'] },
-    { id: 'h:guest', invite: true, teammate: false, fils: ['t:1'] },
-    { id: 'h:free', invite: true, teammate: false, fils: [] },
+    { id: 'h:peer-2', invite: false, teammate: true, peerName: 'Peer Two', threads: ['t:1'] },
+    { id: 'h:guest', invite: true, teammate: false, threads: ['t:1'] },
+    { id: 'h:free', invite: true, teammate: false, threads: [] },
   ];
   const sharing = { teams: [{ id: 10, name: 'A', peers: [{ handle: 'peer-2', name: 'Peer Two', hasMachine: false }] }],
     standalonePeers: [], organization: { name: 'Org' } };
-  for (const entry of [{ ...base, humains, sharing }, { ...base, humains }]) {
+  for (const entry of [{ ...base, humans, sharing }, { ...base, humans }]) {
     const d = G.layoutG5(entry);
-    const me = d.humains.get('h:me');
+    const me = d.humans.get('h:me');
     for (const id of ['h:peer-2', 'h:guest', 'h:free']) {
-      const p = d.humains.get(id);
+      const p = d.humans.get(id);
       if (p) assert.equal(p.y, me.y, `${id} elevation`);
     }
-    assert.equal(d.humains.get('h:guest').y, G.G5.hautHumain);
+    assert.equal(d.humans.get('h:guest').y, G.G5.humanHeight);
   }
 });

@@ -8,4 +8,4 @@
 import { G5 } from './network-g5-measures-pure.js';
 
 /** The radius of a tower and the little air around it: what the tracks go around and start from. */
-export const footOf = (/** @type {number} */ width) => G5.rayonColonne * width * 1.2;
+export const footOf = (/** @type {number} */ width) => G5.columnRadius * width * 1.2;

@@ -34,7 +34,7 @@ export function ruleFooter(cam) {
   if (right.lengthSq() < 1e-9) right.set(1, 0, 0);
   right.normalize();
   let m = 0;
-  for (const island of (sceneGraph().g5 && sceneGraph().g5.iles) || []) m = Math.max(m, island.R - (island.x * right.x + island.z * right.z));
+  for (const island of (sceneGraph().g5 && sceneGraph().g5.islands) || []) m = Math.max(m, island.R - (island.x * right.x + island.z * right.z));
   const b2 = sceneGraph().g5 && sceneGraph().g5.b2;
   if (b2) {
     m = Math.max(m, b2.orgR + 24);

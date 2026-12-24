@@ -243,7 +243,7 @@ export function buildUnite(T, r, col, tex, shape, additive = true) {
 export function buildIsland(T, island, col, tex, da, additive = true) {
   const shape = da.ile;
   if (!shape) return null;
-  const ti = island.travail ? 0 : 1, R = island.R;
+  const ti = island.working ? 0 : 1, R = island.R;
   const blend = additive ? T.AdditiveBlending : T.NormalBlending;
   const M = (/** @type {object} */ o) => new T.MeshBasicMaterial({ transparent: true, depthWrite: false, color: col, ...o });
   const flat = (/** @type {Lib3d} */ g, /** @type {number} */ y, /** @type {object} */ o, order = -1, spins = 0) => {
@@ -257,10 +257,10 @@ export function buildIsland(T, island, col, tex, da, additive = true) {
     x.position.set(island.x, y, island.z); x.rotation.y = spins; x.renderOrder = -2;
     return x;
   };
-  const vivid = island.travail ? 0.95 : 0.55;
+  const vivid = island.working ? 0.95 : 0.55;
   if (shape === 'barriere') {
     const h = 11;
-    const wall = side(R, R, h, h / 2, 96, { opacity: island.travail ? 0.55 : 0.3, map: tex('tranche'), blending: blend });
+    const wall = side(R, R, h, h / 2, 96, { opacity: island.working ? 0.55 : 0.3, map: tex('tranche'), blending: blend });
     wall.rotation.x = Math.PI;
     return [
       flat(new T.CircleGeometry(R, 96), 0.2, { opacity: da.disqueIle[ti], map: tex('verre'), blending: blend }, -2),
@@ -272,8 +272,8 @@ export function buildIsland(T, island, col, tex, da, additive = true) {
   if (shape === 'forge') {
     const ep = 9, Rb = R * 0.92;
     return [
-      flat(new T.PlaneGeometry(R * 3.6, R * 3.6), -ep - 0.3, { opacity: island.travail ? 0.95 : 0.45, map: tex('lueur'), blending: blend }, -4),
-      flat(new T.RingGeometry(Rb - 2.2, Rb, 128, 1), -ep + 0.1, { opacity: island.travail ? 1 : 0.6, side: T.DoubleSide, blending: blend }, -3),
+      flat(new T.PlaneGeometry(R * 3.6, R * 3.6), -ep - 0.3, { opacity: island.working ? 0.95 : 0.45, map: tex('lueur'), blending: blend }, -4),
+      flat(new T.RingGeometry(Rb - 2.2, Rb, 128, 1), -ep + 0.1, { opacity: island.working ? 1 : 0.6, side: T.DoubleSide, blending: blend }, -3),
       side(R, Rb, ep, -ep / 2, 64, { color: STYLE_3D_COLORS.forgeSide, opacity: 0.96 }),
       flat(new T.CircleGeometry(R, 96), 0.2, { color: STYLE_3D_COLORS.forgeTop, opacity: 0.94 }, -2),
       flat(new T.RingGeometry(R - da.bordIle[ti], R, 160, 1), 0.4, { opacity: vivid, side: T.DoubleSide }),

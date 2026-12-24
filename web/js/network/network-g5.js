@@ -57,17 +57,17 @@ import { updateIslands } from './network-islands.js';
  *   unborn?: boolean}})|null} [sess]
  * @property {boolean} [invite] @property {boolean} [teammate]
  * @property {string} [peerName]
- * @property {boolean} [__humainEcrit] @property {boolean} [__absent] @property {boolean} [__head] @property {boolean} [__busy]
+ * @property {boolean} [__humanWrote] @property {boolean} [__absent] @property {boolean} [__head] @property {boolean} [__busy]
  * @property {number} [__rank] @property {number} [__width]
  * @property {{x: number, y: number, z: number}} [__g5]
- * @typedef {{sessions: Array<EntrySession & {repo: string}>, fils: EntryThread[], humains: EntryHuman[],
+ * @typedef {{sessions: Array<EntrySession & {repo: string}>, threads: EntryThread[], humans: EntryHuman[],
  *   sharing?: Sharing|null, unseen?: EntrySession[]}} SceneEntry
  * @typedef {ReturnType<typeof layoutG5>} Layout
  * @typedef {{graphData: () => {nodes: GNode[]}, d3ReheatSimulation: () => void}} ForceGraph the part
  * of the 3D library read here; it has no types of its own
  * @typedef {Omit<typeof sharedGraph, 'G'> & {G: ForceGraph|null,
- *   humains?: Array<{threads?: Array<{thread_id?: number|null}>}>, b2Model?: Sharing|null,
- *   g5Memory?: Layout['memoire']|null, seats?: Partial<Record<'city'|'forest', Layout['seats']>>, g5?: Layout, g5End?: () => Layout, layersChanged?: boolean,
+ *   humans?: Array<{threads?: Array<{thread_id?: number|null}>}>, b2Model?: Sharing|null,
+ *   g5Memory?: Layout['memory']|null, seats?: Partial<Record<'city'|'forest', Layout['seats']>>, g5?: Layout, g5End?: () => Layout, layersChanged?: boolean,
  *   pastSeats?: {from?: Layout['seats'], city?: Layout['seats'], forest?: Layout['seats']},
  *   donneesNeuves?: boolean, g5T?: ReturnType<typeof setTimeout>, decayT?: ReturnType<typeof setTimeout>,
  *   dragging?: boolean, framed?: boolean, userMoved?: boolean, elevationDue?: boolean,
@@ -81,19 +81,19 @@ const graph = /** @type {SceneGraph} */ (sharedGraph);
  * In the city the threads lie on the ground or hang on their golden ring, and the human stands
  * over the tallest tower.
  *
- * @template {{fils: Map<string, {y: number}>, humains: Map<string, {y: number}>}} T
+ * @template {{threads: Map<string, {y: number}>, humans: Map<string, {y: number}>}} T
  * @param {T} layout
  */
 function onTheGround(layout) {
-  const { fils, humains } = layout, city = !rendered().forest;
-  for (const [id, p] of fils) Object.assign(p, (city && standOf(id)) || { y: THREAD_LIFT });
-  const sun = city && humains.get(theHuman()?.id);
+  const { threads, humans } = layout, city = !rendered().forest;
+  for (const [id, p] of threads) Object.assign(p, (city && standOf(id)) || { y: THREAD_LIFT });
+  const sun = city && humans.get(theHuman()?.id);
   if (sun) sun.y = SUN_HEIGHT;
   return layout;
 }
 
 /** The height of the rendering in use: columns in the city, stems in the forest. */
-const cityMeasures = () => ({ hauteurMax: rendered().forest ? FOREST_HEIGHT : CITY_HEIGHT });
+const cityMeasures = () => ({ maxHeight: rendered().forest ? FOREST_HEIGHT : CITY_HEIGHT });
 
 /** While the time bar moves: the heights of the slice shown, nothing laid out again. */
 export function liftSessions() {
@@ -160,7 +160,7 @@ function drawGround(/** @type {SceneEntry['sessions']} */ sessions, /** @type {L
   askBoard(sessions.flatMap((s) => {
     const at = end.sessions.get(s.id);
     return at ? [{ id: s.id, repo: s.repo, x: at.x, z: at.z, r: footOf(cityWidth(threadsOf.get(s.id) || 0)) }] : [];
-  }), end.iles);
+  }), end.islands);
 }
 
 /**
@@ -200,10 +200,10 @@ export function setG5() {
   const idOf = (/** @type {string} */ code) => { const e = graph.byCode && graph.byCode.get(code); return e ? e.node.id : null; };
   /** @type {Set<number>} */
   const written = new Set();
-  for (const x of graph.humains || []) for (const p of x.threads || []) {
+  for (const x of graph.humans || []) for (const p of x.threads || []) {
     if (p.thread_id != null) written.add(p.thread_id);   // a thread nobody owns counts for none
   }
-  const entry = /** @type {SceneEntry} */ ({ sessions: [], fils: [], humains: [] });
+  const entry = /** @type {SceneEntry} */ ({ sessions: [], threads: [], humans: [] });
   const b2Model = graph.b2Model || null;
   if (b2Model) {
     // what a layer hides takes no room either: the scene tightens, and the view with it
@@ -214,30 +214,30 @@ export function setG5() {
   }
   for (const n of nodes) {
     if (n.fil) {
-      n.__humainEcrit = written.has(n.fil.id);
+      n.__humanWrote = written.has(n.fil.id);
       const members = [...(n.fil.sessions || []).map((/** @type {{code: string}} */ p) => idOf(p.code)), ...(n.fil.members || []).map(idOf)];
       // the human takes part (writes there or is a member): the thread goes up to the top
       // floor
-      const human = n.__humainEcrit || !!((n.fil.humans || []).length || (n.fil.human_members || []).length);
+      const human = n.__humanWrote || !!((n.fil.humans || []).length || (n.fil.human_members || []).length);
       const sh = n.fil.sharing || n.fil.partage;
       const teamId = n.fil.team_id ?? (sh && sh.team && sh.team.id) ?? null;
-      entry.fils.push({
+      entry.threads.push({
         id: n.id,
         msgs: n.fil.messages || 0,
-        membres: members.filter(Boolean),
-        humain: human,
+        members: members.filter(Boolean),
+        human,
         shared: Boolean(sh || teamId != null),
         teamId,
       });
     } else if (n.humain) {
-      entry.humains.push({
+      entry.humans.push({
         id: n.id,
         invite: Boolean(n.invite),
         teammate: Boolean(n.teammate),
         peerName: n.peerName || n.humain.display_name || n.humain.name || null,
         // guests sit on a ring in the direction of their threads (beyond the teams when shown);
         // teammates pass their thread links so compass orientation can align human-only peers.
-        fils: humanThreads(n.humain, Boolean(n.invite), Boolean(n.teammate)),
+        threads: humanThreads(n.humain, Boolean(n.invite), Boolean(n.teammate)),
       });
     }
     else if (n.sess) {
@@ -245,7 +245,7 @@ export function setG5() {
       const past = replayCut() !== null ? s.__then : null;
       if (past?.works) n.__absent = false;   // at work: never dimmed for having written nothing
       entry.sessions.push({
-        ...entryOf({ id: n.id, sess: s }), travaille: past ? past.works : sessionWorks(s),
+        ...entryOf({ id: n.id, sess: s }), working: past ? past.works : sessionWorks(s),
         // in the city, a column is as tall as the context of the session, and stands by its launcher
         // in the forest a stem reaches the top, where the instant shown is, or stops where it ended
       pct: rendered().forest ? stemEnd(s) * 100 : past ? past.context ?? past.pct : towerShare(s),
@@ -258,9 +258,9 @@ export function setG5() {
   const memory = inReplay ? null : graph.g5Memory;
   // the clock drives the glides; a replayed slice is always drawn afresh
   const now = Date.now(), glideMs = REDUCED ? 0 : GLIDE.ms, { nets } = threadNets();
-  const lay = (/** @type {Settings['memoire']} */ from, /** @type {number|undefined} */ at, tighten = false) => onTheGround(layoutG5(entry, { elevation: G5_CAMERA.elevation, memoire: from, now: at, glideMs, tighten, city: true, plan: !rendered().forest, seats: (inReplay ? pastSeats(view) : graph.seats)?.[view], nets, ...cityMeasures() }));
+  const lay = (/** @type {Settings['memory']} */ from, /** @type {number|undefined} */ at, tighten = false) => onTheGround(layoutG5(entry, { elevation: G5_CAMERA.elevation, memory: from, now: at, glideMs, tighten, city: true, plan: !rendered().forest, seats: (inReplay ? pastSeats(view) : graph.seats)?.[view], nets, ...cityMeasures() }));
   const d = lay(memory, inReplay ? undefined : now, !!graph.layersChanged);
-  if (!inReplay) graph.g5Memory = d.memoire;
+  if (!inReplay) graph.g5Memory = d.memory;
   // kept while the page is open (a new period starts afresh, `applyReset`); a replay writes
   // nothing, so that "now" is found again as it was
   if (!inReplay) graph.seats = { ...graph.seats, [view]: d.seats };
@@ -272,14 +272,14 @@ export function setG5() {
   let moves = false;
   const spoken = writtenCounts(nodes.flatMap(({ fil }) => fil || []), idOf);
   for (const n of nodes) {
-    const p = d.sessions.get(n.id) || d.fils.get(n.id) || d.humains.get(n.id);
+    const p = d.sessions.get(n.id) || d.threads.get(n.id) || d.humans.get(n.id);
     if (!p) continue;
     n.__g5 = { x: p.x, y: p.y, z: p.z };
     const seat = d.sessions.get(n.id);
     n.__rank = seat?.rank;
     n.__width = cityWidth(spoken.get(n.id) || 0);
     n.__head = !!seat?.head;
-    n.__busy = !!seat && (rendered().forest || !n.sess ? seat.h >= G5.socle + CITY_HEIGHT * BUSY
+    n.__busy = !!seat && (rendered().forest || !n.sess ? seat.h >= G5.base + CITY_HEIGHT * BUSY
       : cityWorkShare(n.sess.work_half_hours, Date.now()) >= BUSY * 100);
     if (!Number.isFinite(n.fx) || !Number.isFinite(n.fy) || !Number.isFinite(n.fz)) {
       n.x = n.fx = p.x; n.y = n.fy = p.y; n.z = n.fz = p.z;
@@ -289,7 +289,7 @@ export function setG5() {
   }
   graph.g5 = d;
   // where the glide ends, for a framing asked while it runs
-  graph.g5End = () => (d.gliding ? lay(d.memoire, now + GLIDE.ms) : d);
+  graph.g5End = () => (d.gliding ? lay(d.memory, now + GLIDE.ms) : d);
   updateIslands();
   drawGround(entry.sessions, d, graph.g5End, spoken);
   // New data already restart the engine; otherwise the restart waits for the library to have
@@ -329,7 +329,7 @@ function scheduleGlide(gliding) {
 function frameOn(d, ms) {
   const was = graph.g5, places = [];
   for (const n of graph.nodes.values()) {
-    const p = d.sessions.get(n.id) || d.fils.get(n.id) || d.humains.get(n.id);
+    const p = d.sessions.get(n.id) || d.threads.get(n.id) || d.humans.get(n.id);
     if (!p) continue;
     places.push([n, n.x, n.y, n.z, n.__g5]);
     n.x = p.x; n.y = p.y; n.z = p.z; n.__g5 = { x: p.x, y: p.y, z: p.z };
@@ -393,7 +393,7 @@ export function setColumn(v) {
     v.colArmature.cap.position.y = -head;
   }
   if (v.unite) {
-    const R = graph.g5 && graph.g5.regle;
-    v.unite.poser(Number.isFinite(v.n.y) ? v.n.y : 0, head, R ? R.socle + R.hmax : hc, performance.now(), !!v.travaille && !REDUCED);
+    const R = graph.g5 && graph.g5.rule;
+    v.unite.poser(Number.isFinite(v.n.y) ? v.n.y : 0, head, R ? R.base + R.hmax : hc, performance.now(), !!v.travaille && !REDUCED);
   }
 }

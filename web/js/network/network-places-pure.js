@@ -18,14 +18,14 @@ const PULL = 0.994;
 
 /**
  * @typedef {typeof G5} Measures
- * @typedef {{id: string, started?: number|null, chain?: string|null, travaille?: boolean, lx?: number, lz?: number}} Seated
+ * @typedef {{id: string, started?: number|null, chain?: string|null, working?: boolean, lx?: number, lz?: number}} Seated
  * @typedef {{repo: string, R: number, x?: number, z?: number}} Island
  * @typedef {{repo: string, R: number, x: number, z: number}} Placed
  */
 
 /** The distance between two neighboring sessions of a project: the same for 3 sessions or 400. */
 /** @param {Measures} [r] */
-export function sessionSpacing(r = G5) { return footprint(NOMINAL_PCT) * 2.2 + r.airSession; }
+export function sessionSpacing(r = G5) { return footprint(NOMINAL_PCT) * 2.2 + r.sessionGap; }
 
 /**
  * Who chooses first: the oldest chain. The heir of a handoff keeps the start of its chain, so
@@ -149,7 +149,7 @@ function middle(set) {
 
 /**
  * Sets `x`, `z` on each project: each starts on its own side, then all are drawn towards the
- * center, the same gap (`ecartIles`) kept between neighbors, and the whole is centered on the
+ * center, the same gap (`islandGap`) kept between neighbors, and the whole is centered on the
  * human. A project whose sessions are partly lent to a team (`lent`: name -> share) straddles
  * the circle around the others.
  * @param {Island[]} islands @param {Measures} [r] @param {Map<string, number>} [lent]
@@ -157,17 +157,17 @@ function middle(set) {
 export function placeProjects(islands, r = G5, lent = new Map()) {
   const all = /** @type {Placed[]} */ ([...islands]).sort((a, b) => b.R - a.R || cmp(a.repo, b.repo));
   const home = all.filter((p) => !lent.has(p.repo));
-  const reach = Math.sqrt(home.reduce((a, p) => a + (p.R + r.ecartIles / 2) ** 2, 0));
+  const reach = Math.sqrt(home.reduce((a, p) => a + (p.R + r.islandGap / 2) ** 2, 0));
   for (const p of home) {
     const angle = projectAngle(p.repo);
     p.x = Math.cos(angle) * reach; p.z = Math.sin(angle) * reach;
   }
-  apart(home, r.ecartIles, 200);
+  apart(home, r.islandGap, 200);
   for (let t = 0; t < ROUNDS; t++) {
     for (const p of home) { p.x *= PULL; p.z *= PULL; }
-    apart(home, r.ecartIles, 3);
+    apart(home, r.islandGap, 3);
   }
-  apart(home, r.ecartIles, 400);
+  apart(home, r.islandGap, 400);
   const c = middle(home);
   // `+ 0`: never -0 at the center
   for (const p of home) { p.x = p.x - c.x + 0; p.z = p.z - c.z + 0; }

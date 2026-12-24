@@ -10,12 +10,12 @@ function rng(seed) {
  */
 export function scene({ seed, repos, maxSessions = 5, own = 2, shared = 3, humanShare = 0.5, humans = 1 }) {
   const rand = rng(seed);
-  const sessions = [], fils = [], byRepo = [];
+  const sessions = [], threads = [], byRepo = [];
   for (let i = 0; i < repos; i++) {
     const n = 1 + Math.floor(rand() * maxSessions), ids = [];
     for (let k = 0; k < n; k++) {
       const code = `r${i}s${k}`;
-      sessions.push({ id: `s:${code}`, code, repo: `repo-${String(i).padStart(2, '0')}`, travaille: rand() < 0.3, pct: Math.floor(10 + rand() * 80) });
+      sessions.push({ id: `s:${code}`, code, repo: `repo-${String(i).padStart(2, '0')}`, working: rand() < 0.3, pct: Math.floor(10 + rand() * 80) });
       ids.push(`s:${code}`);
     }
     byRepo.push(ids);
@@ -23,17 +23,17 @@ export function scene({ seed, repos, maxSessions = 5, own = 2, shared = 3, human
   let t = 0;
   const pick = (ids, k) => [...ids].sort(() => rand() - 0.5).slice(0, Math.min(k, ids.length));
   for (const ids of byRepo) {
-    for (let k = 0; k < own; k++) fils.push({ id: `t:${++t}`, msgs: 3 + Math.floor(rand() * 40), membres: pick(ids, 1 + Math.floor(rand() * 3)), humain: rand() < humanShare });
+    for (let k = 0; k < own; k++) threads.push({ id: `t:${++t}`, msgs: 3 + Math.floor(rand() * 40), members: pick(ids, 1 + Math.floor(rand() * 3)), human: rand() < humanShare });
   }
   for (let k = 0; k < shared && repos > 1; k++) {
     const a = Math.floor(rand() * repos), span = 1 + Math.floor(rand() * 2);
     const ms = [];
     for (let j = 0; j <= span; j++) ms.push(...pick(byRepo[(a + j * (1 + Math.floor(rand() * 2))) % repos], 1));
-    fils.push({ id: `t:${++t}`, msgs: 3 + Math.floor(rand() * 40), membres: [...new Set(ms)], humain: rand() < humanShare });
+    threads.push({ id: `t:${++t}`, msgs: 3 + Math.floor(rand() * 40), members: [...new Set(ms)], human: rand() < humanShare });
   }
   const hs = [];
   for (let i = 0; i < humans; i++) hs.push({ id: `h:p${i}` });
-  return { sessions, fils, humains: hs };
+  return { sessions, threads, humans: hs };
 }
 
 export const CONFIGS = {

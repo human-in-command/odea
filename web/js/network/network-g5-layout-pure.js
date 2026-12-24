@@ -18,17 +18,17 @@ import { apart, placeProjects, seatProject } from './network-places-pure.js';
 
 /**
  * The G5 layout.
- *  input: { sessions: [{ id, repo, travaille, pct, started?, chain?, isMine?, ownerName? }], fils: [{ id, msgs,
- *  membres: [session id], humain: bool, shared?: bool, teamId?: number }], humains: [{ id,
+ *  input: { sessions: [{ id, repo, working, pct, started?, chain?, isMine?, ownerName? }], threads: [{ id, msgs,
+ *  members: [session id], human: bool, shared?: bool, teamId?: number }], humans: [{ id,
  *  invite?, teammate?, peerName? }], sharing?: { teams, standalonePeers, organization } }
- *  returns: { sessions: Map(id -> {x, y, z, h}), fils: Map(id -> {x, y, z, r}), humains:
- *  Map(id -> {x, y, z}), iles: [{repo, x, z, R, n, travail}], regle: {x, z, hmax, socle},
- *  `seats`: what `Settings.seats` takes the next time; `iles[].groves`: the teams on each ground
- *  etage, etages: {humain, depot, entre}, b2?: { myCircleR, rIn, rOut, orgR, satR, quarters,
+ *  returns: { sessions: Map(id -> {x, y, z, h}), threads: Map(id -> {x, y, z, r}), humans:
+ *  Map(id -> {x, y, z}), islands: [{repo, x, z, R, n, working}], rule: {x, z, hmax, base},
+ *  `seats`: what `Settings.seats` takes the next time; `islands[].groves`: the teams on each ground
+ *  floor, floors: {human, repository, across}, b2?: { myCircleR, rIn, rOut, orgR, satR, quarters,
  *  satellites, organization } }
- *  (`etage`: the bottom floor)
+ *  (`floor`: the bottom floor)
  *  Where sessions and repositories stand depends only on those present (`network-places-pure.js`).
- *  With a `memoire` and a clock (`settings.now`, in ms) what changes glides (see `GLIDE`): the
+ *  With a `memory` and a clock (`settings.now`, in ms) what changes glides (see `GLIDE`): the
  *  result then says `gliding` (lay out again soon) and `tightens` (sessions just left, the
  *  scene closes up), and an emptied island is listed with `n: 0` and its `fade`.
  */
@@ -77,11 +77,11 @@ function g5Targets(m, unseen) {
     sizes.set(repo, seated.length);
     const shown = new Set(drawn.map((n) => n.id));
     const here = seated.filter((n) => shown.has(n.id));
-    O.push({ repo, m: here, R, x: 0, z: 0, travail: here.filter((n) => n.travaille).length, groves });
+    O.push({ repo, m: here, R, x: 0, z: 0, working: here.filter((n) => n.working).length, groves });
   }
   O.sort((a, b) => cmp(a.repo, b.repo));
   // the plan of the city places every ground itself, but for those lent to a team
-  if (!r.plan || lentShares.size) placeProjects(O, r.city ? { ...r, ecartIles: r.plan ? PLAN_AIR : CITY_AIR } : r, lentShares);
+  if (!r.plan || lentShares.size) placeProjects(O, r.city ? { ...r, islandGap: r.plan ? PLAN_AIR : CITY_AIR } : r, lentShares);
   if (r.city) {
     if (r.plan) placeGrounds(O.filter((i) => !lentShares.has(i.repo)), PLAN_AIR, groundsHeld(seats));
     else frontRow(O, sizes, lentShares);
@@ -147,7 +147,7 @@ const sameRecords = (/** @type {Map<string, object>} */ a, /** @type {Map<string
 
 /**
  * The targets, reached by a glide from where the previous run left things; an emptied island
- * fades where it was. The memoire never decides a place, only where a movement starts from.
+ * fades where it was. The memory never decides a place, only where a movement starts from.
  * @param {Model} m @param {Island[]} O @param {(islands: Island[]) => number} circleOf
  */
 function g5Glided(m, O, circleOf) {
@@ -155,17 +155,17 @@ function g5Glided(m, O, circleOf) {
   if (!mem || now === null) return { O, glide: null, glided: 1, tightens: false };
   const here = new Set(O.map((island) => island.repo));
   /** @type {Island[]} */
-  const ghosts = [...mem.iles].filter(([repo]) => !here.has(repo)).map(([repo, was]) => ({
-    repo, m: [], x: was.x, z: was.z, R: was.R, travail: 0, ghost: true, fade: was.fade ?? 1,
+  const ghosts = [...mem.islands].filter(([repo]) => !here.has(repo)).map(([repo, was]) => ({
+    repo, m: [], x: was.x, z: was.z, R: was.R, working: 0, ghost: true, fade: was.fade ?? 1,
   }));
   const all = [...O, ...ghosts];
   const to = { ...placesOf(all.map((i) => (i.ghost ? { ...i, fade: 0 } : i))), circle: circleOf(O) };
   let glide = mem.glide, tightens = false;
   if (!glide || !sameRecords(glide.to.islands, to.islands) || !sameRecords(glide.to.sessions, to.sessions)) {
-    glide = planGlide({ islands: mem.iles, sessions: mem.sessions, circle: mem.circle, shown: mem.shown },
+    glide = planGlide({ islands: mem.islands, sessions: mem.sessions, circle: mem.circle, shown: mem.shown },
       to, now, lentShares.size > 0);   // what a straddling island pushes aside is only known once shown
     const seats = O.reduce((a, i) => a + i.m.length, 0);
-    const before = [...mem.iles.values()].reduce((a, i) => a + (i.ids ? i.ids.split(' ').length : 0), 0);
+    const before = [...mem.islands.values()].reduce((a, i) => a + (i.ids ? i.ids.split(' ').length : 0), 0);
     tightens = !!glide && (before > seats || !!r.tighten);
   }
   if (!glide) return { O, glide: null, glided: 1, tightens };
@@ -211,7 +211,7 @@ function g5ThreadPlacement(m, b2, satByName, quarterById) {
   for (const { ux, uz, fs } of spots.values()) lineUp(fs, ux, uz, r);
   const posFrom = new Map(threads.map((f) => [f.id, {
     x: f.x,
-    y: b2 && f.shared ? floors.entre : floors[threadFloor(f.humain, new Set(f.mine.map((p) => p.repo)).size)],
+    y: b2 && f.shared ? floors.across : floors[threadFloor(f.human, new Set(f.mine.map((p) => p.repo)).size)],
     z: f.z,
     r: f.r,
   }]));
@@ -237,13 +237,13 @@ function g5BridgeAngle(f, b2, satByName, quarterById) {
 }
 
 /**
- * Spreads the threads of one spot along `(ux, uz)`, `ecartFils` of air between two, around the spot.
+ * Spreads the threads of one spot along `(ux, uz)`, `threadGap` of air between two, around the spot.
  * @param {PlacedThread[]} fs @param {number} ux @param {number} uz @param {Measures} r
  */
 function lineUp(fs, ux, uz, r) {
   if (fs.length < 2) return;
   let at = 0;
-  const along = fs.map((f, i) => { at += i ? fs[i - 1].r + f.r + r.ecartFils : 0; return at; });
+  const along = fs.map((f, i) => { at += i ? fs[i - 1].r + f.r + r.threadGap : 0; return at; });
   fs.forEach((f, i) => { f.x += ux * (along[i] - at / 2); f.z += uz * (along[i] - at / 2); });
 }
 
@@ -263,20 +263,20 @@ function g5Guests(m, b2, satByName, satById, myCircleR, posFrom, islandByRepo) {
   const threads = /** @type {PlacedThread[]} */ (m.threads);   // placed by the thread floor
   const entry = m.entry;
   // the human, at the center of the crown, under the thread floor (several: side by side)
-  const hums = entry.humains || [];
+  const hums = entry.humans || [];
   const posH = new Map();
   // gateway guests, at the same level (placed lower, once threads are placed: on a ring, in
   // the direction of their threads).
   const truthy = hums.filter((x) => !x.invite && !x.teammate);
   const guests = hums.filter((x) => x.invite && !x.teammate);
   const peers = hums.filter((x) => x.teammate);
-  truthy.forEach((x, i) => posH.set(x.id, { x: (i - (truthy.length - 1) / 2) * 40, y: r.hautHumain, z: 0 }));
+  truthy.forEach((x, i) => posH.set(x.id, { x: (i - (truthy.length - 1) / 2) * 40, y: r.humanHeight, z: 0 }));
   if (b2) {
     // Each teammate / cross-team peer sits at the center of their own satellite circle,
     // at the same elevation as the main human node (even without agents or machines).
     for (const p of peers) {
       const sat = satById.get(p.id) || satByName.get(normKey(p.peerName)) || satByName.get(normKey(p.id.replace(/^h:/, '')));
-      if (sat) posH.set(p.id, { x: sat.x, y: r.hautHumain, z: sat.z });
+      if (sat) posH.set(p.id, { x: sat.x, y: r.humanHeight, z: sat.z });
     }
   }
 
@@ -284,13 +284,13 @@ function g5Guests(m, b2, satByName, satById, myCircleR, posFrom, islandByRepo) {
     // External guests sit strictly OUTSIDE the outer organization dotted ring, oriented at
     // the circular barycenter of the repos/threads they participate in, with clean minimum
     // angular separation so multiple guests on the same repo never overlap.
-    const guestR = b2.orgR + r.margeInvites;
+    const guestR = b2.orgR + r.guestMargin;
     const guestMinSep = Math.max(0.26, 2 * Math.asin(Math.min(0.5, 64 / guestR)));
     const threadById = new Map(threads.map((f) => [f.id, f]));
     const guestSlots = guests.map((g) => {
       /** @type {Array<number|null>} */
       const angs = [];
-      for (const tid of g.fils || []) {
+      for (const tid of g.threads || []) {
         const f = threadById.get(tid);
         const la = g5ThreadAngle(f, islandByRepo);
         if (Number.isFinite(la)) {
@@ -310,7 +310,7 @@ function g5Guests(m, b2, satByName, satById, myCircleR, posFrom, islandByRepo) {
     });
     const resolvedGuests = resolveCompassSlots(guestSlots, guestMinSep, 0.58);
     for (const rg of resolvedGuests) {
-      posH.set(rg.id, { x: Math.cos(rg.center) * guestR, y: r.hautHumain, z: Math.sin(rg.center) * guestR });
+      posH.set(rg.id, { x: Math.cos(rg.center) * guestR, y: r.humanHeight, z: Math.sin(rg.center) * guestR });
     }
   } else {
     // No team ring shown: guests sit at the edge of the islands, where the team quarters would
@@ -318,13 +318,13 @@ function g5Guests(m, b2, satByName, satById, myCircleR, posFrom, islandByRepo) {
     // view must stay readable from afar.
     // The direction comes from the sessions, not from the threads: those shift with their
     // size, so with each message. Sorted: the order of the read does not move anyone.
-    const guestR = myCircleR + r.margeInvites;
+    const guestR = myCircleR + r.guestMargin;
     const guestMinSep = Math.max(0.26, 2 * Math.asin(Math.min(0.5, 64 / guestR)));
     const threadById = new Map(threads.map((f) => [f.id, f]));
     const guestSlots = [...guests].sort((a, b) => cmp(a.id, b.id)).map((g) => {
       /** @type {Array<number|null>} */
       const angs = [];
-      for (const tid of g.fils || []) {
+      for (const tid of g.threads || []) {
         const f = threadById.get(tid);
         if (!f) continue;
         // a thread without session is in front of the human
@@ -334,7 +334,7 @@ function g5Guests(m, b2, satByName, satById, myCircleR, posFrom, islandByRepo) {
       return { id: g.id, span: 0, target: circularMeanAngle(angs) };
     });
     for (const rg of resolveCompassSlots(guestSlots, guestMinSep, 0.58)) {
-      posH.set(rg.id, { x: Math.cos(rg.center) * guestR, y: r.hautHumain, z: Math.sin(rg.center) * guestR });
+      posH.set(rg.id, { x: Math.cos(rg.center) * guestR, y: r.humanHeight, z: Math.sin(rg.center) * guestR });
     }
     // Without sharing, teammates gravitate near their threads.
     if (!b2) setGuests(peers, posFrom, posH, truthy.length, r);
@@ -343,14 +343,14 @@ function g5Guests(m, b2, satByName, satById, myCircleR, posFrom, islandByRepo) {
 }
 
 /**
- * The memoire the next run glides from: where each island and session stood, the glide in
+ * The memory the next run glides from: where each island and session stood, the glide in
  * flight and the circle drawn.
  * @param {Model} m @param {Island[]} O @param {Glide|null} glide @param {number} myCircleR
  * @param {Perimeter['displayIslands']} displayIslands
  */
 function g5Memory(m, O, glide, myCircleR, displayIslands) {
   return {
-    iles: new Map(O.map((island) => [island.repo, { x: island.x, z: island.z, R: island.R,
+    islands: new Map(O.map((island) => [island.repo, { x: island.x, z: island.z, R: island.R,
       ids: membership(island), fade: island.fade ?? 1 }])),
     glide, circle: myCircleR, shown: new Map(displayIslands.map((d) => [d.island.repo, { x: d.x, z: d.z }])),
     // seated by `g5Targets`
@@ -381,13 +381,13 @@ export function layoutG5(entry, settings = G5) {
   const rule = {
     x: (b2 ? -b2.orgR - 24 : (xs.length ? Math.min(...xs) : 0) - 14),
     z: zs.length ? (Math.min(...zs) + Math.max(...zs)) / 2 : 0,
-    hmax: r.hauteurMax, socle: r.socle,
+    hmax: r.maxHeight, base: r.base,
   };
   const memory = g5Memory(m, O, glide, myCircleR, displayIslands);
   return {
-    sessions: posS, fils: posFrom, humains: posH, regle: rule, etage: r.etage, etages: floors, memoire: memory,
-    iles: displayIslands.map(({ island, x, z }) => ({ repo: island.repo, x, z, R: island.R, n: island.m.length, travail: island.travail,
-      membres: island.m.map((/** @type {SeatedSession} */ n) => n.id), ...(island.groves ? { groves: island.groves } : {}), ...(island.ghost ? { fade: island.fade } : {}) })),
+    sessions: posS, threads: posFrom, humans: posH, rule: rule, floor: r.floor, floors: floors, memory: memory,
+    islands: displayIslands.map(({ island, x, z }) => ({ repo: island.repo, x, z, R: island.R, n: island.m.length, working: island.working,
+      members: island.m.map((/** @type {SeatedSession} */ n) => n.id), ...(island.groves ? { groves: island.groves } : {}), ...(island.ghost ? { fade: island.fade } : {}) })),
     gliding: !!glide, tightens, ...(r.city ? { seats } : {}),
     ...(b2 ? { b2 } : {}),
   };

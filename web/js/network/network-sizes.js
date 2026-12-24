@@ -34,7 +34,7 @@ const view = /** @type {import('./network-style-3d.js').SceneGraph} */ (/** @typ
  */
 export function nodeRadius(n) {
   // the column head has a fixed size: height says context
-  return G5.rayonColonne;
+  return G5.columnRadius;
 }
 
 /**

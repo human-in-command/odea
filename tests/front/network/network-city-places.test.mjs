@@ -23,7 +23,7 @@ const moved = (a, b) => [...a.at.keys()].filter((c) => b.at.has(c)
 
 test('the order of the read, the activity and the context move nobody', () => {
   const shuffled = PROJECT.map((_, i) => PROJECT[(i * 7) % PROJECT.length])
-    .map((s, i) => ({ ...s, travaille: i % 2 === 0, pct: (i * 31) % 100 }));
+    .map((s, i) => ({ ...s, working: i % 2 === 0, pct: (i * 31) % 100 }));
   assert.deepEqual(seat(shuffled), seat(PROJECT));
 });
 
@@ -37,7 +37,7 @@ test('every session has a place, and no two columns touch', () => {
       assert.ok(Math.hypot(p.x, p.z) <= R + 1e-6);
       for (const q of places.slice(i + 1)) nearest = Math.min(nearest, Math.hypot(p.x - q.x, p.z - q.z));
     });
-    assert.ok(nearest > G5.rayonColonne * 2 * CITY_WIDTHS[2] + 10, `two sessions ${nearest} apart`);
+    assert.ok(nearest > G5.columnRadius * 2 * CITY_WIDTHS[2] + 10, `two sessions ${nearest} apart`);
   }
 });
 

@@ -23,7 +23,7 @@ import { layoutB2Perimeter, lentByTeam, lentPlaces, lentPlan, normKey } from './
  * @typedef {import('./network-g5-perimeter-pure.js').Satellite} Satellite
  * A session the perimeter places: the placement itself writes where it stands.
  * @typedef {Session & {x?: number, z?: number}} PlacedSession
- * A display copy of an island: what a bite or a push aside moves, so the memoire stays anchored
+ * A display copy of an island: what a bite or a push aside moves, so the memory stays anchored
  * across refreshes.
  * @typedef {{island: Island, x: number, z: number, R: number, ghost: boolean}} DisplayIsland
  * @typedef {Map<string, {x: number, y: number, z: number, h: number}>} PosMap
@@ -41,11 +41,11 @@ function g5PerimeterTargets(m, islandByRepo) {
   // Compute circular barycenter target angles for each peer and team from shared threads.
   /** @type {Map<string, string[]>} */
   const teammatePeersByThread = new Map();
-  for (const h of entry.humains || []) {
-    if (!h || !h.teammate || !Array.isArray(h.fils)) continue;
+  for (const h of entry.humans || []) {
+    if (!h || !h.teammate || !Array.isArray(h.threads)) continue;
     const pk = normKey(h.peerName || (h.id ? String(h.id).replace(/^h:/, '') : ''));
     if (!pk) continue;
-    for (const tid of h.fils) {
+    for (const tid of h.threads) {
       if (!teammatePeersByThread.has(tid)) teammatePeersByThread.set(tid, []);
       /** @type {string[]} */ (teammatePeersByThread.get(tid)).push(pk);
     }
@@ -247,7 +247,7 @@ function g5BiteLentIslands(lentSessions, displayIslands, displayByRepo, quarterB
       g5PlaceColumn(posS, r, n, plan.lent.x + plan.t.x * off, plan.lent.z + plan.t.z * off);
     });
     const others = displayIslands.filter((d) => d !== target && !d.ghost);
-    for (const d of makeRoomForBite(target, others, r.ecartIles)) {
+    for (const d of makeRoomForBite(target, others, r.islandGap)) {
       for (const n of d.island.m) g5PlaceColumn(posS, r, n, d.x + n.lx, d.z + n.lz);
     }
   }
@@ -302,7 +302,7 @@ function g5PlaceUnmatched(unmatchedExt, b2, r, posS) {
 
 /**
  * The perimeter drawn when a sharing exists: the radius of my circle, the display copies of the
- * islands (a lent agent's bite and a pushed neighbor move only those, so the memoire stays
+ * islands (a lent agent's bite and a pushed neighbor move only those, so the memory stays
  * anchored across refreshes), the team quarters, the satellite circles and the outer ring —
  * and on them the lent agents, the sessions of others, and what a straddling island pushes
  * aside, glide included.
@@ -319,7 +319,7 @@ export function g5Perimeter(m, O, posS, islandByRepo, circleOf, glide, glided) {
   const { r, b2Active, extSessions, lentSessions } = m;
   const entry = m.entry;
   // Display positions derived from the stored base positions of O: lent-agent bites and neighbor
-  // displacements mutate only these display copies so `memory.iles` stays anchored across refreshes.
+  // displacements mutate only these display copies so `memory.islands` stays anchored across refreshes.
   /** @type {DisplayIsland[]} */
   const displayIslands = O.map((island) => ({ island, x: island.x, z: island.z, R: island.R, ghost: !!island.ghost }));
   const displayByRepo = new Map(displayIslands.map((d) => [d.island.repo, d]));

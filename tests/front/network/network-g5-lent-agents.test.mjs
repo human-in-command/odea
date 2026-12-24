@@ -92,19 +92,19 @@ test('layoutG5: repeated refreshes with a lending island and displaced neighbors
   };
   const entry = {
     sessions: [
-      { id: 's:a1', repo: 'alpha', travaille: true, pct: 45, isMine: true },
-      { id: 's:a2', repo: 'alpha', travaille: false, pct: 30, isMine: true },
-      { id: 's:a3', repo: 'alpha', travaille: true, pct: 50, isMine: true, liaisonTeams: [2] },
-      { id: 's:b1', repo: 'beta', travaille: true, pct: 40, isMine: true },
-      { id: 's:c1', repo: 'gamma', travaille: false, pct: 35, isMine: true },
-      { id: 's:d1', repo: 'delta', travaille: false, pct: 25, isMine: true },
-      { id: 's:ext1', repo: 'ext', travaille: false, pct: 30, isMine: false, ownerName: 'Peer A' },
+      { id: 's:a1', repo: 'alpha', working: true, pct: 45, isMine: true },
+      { id: 's:a2', repo: 'alpha', working: false, pct: 30, isMine: true },
+      { id: 's:a3', repo: 'alpha', working: true, pct: 50, isMine: true, liaisonTeams: [2] },
+      { id: 's:b1', repo: 'beta', working: true, pct: 40, isMine: true },
+      { id: 's:c1', repo: 'gamma', working: false, pct: 35, isMine: true },
+      { id: 's:d1', repo: 'delta', working: false, pct: 25, isMine: true },
+      { id: 's:ext1', repo: 'ext', working: false, pct: 30, isMine: false, ownerName: 'Peer A' },
     ],
-    fils: [
-      { id: 't:1', msgs: 5, membres: ['s:a1', 's:b1'], humain: true, shared: false },
-      { id: 't:2', msgs: 4, membres: ['s:a3', 's:ext1'], humain: true, shared: true, teamId: 2 },
+    threads: [
+      { id: 't:1', msgs: 5, members: ['s:a1', 's:b1'], human: true, shared: false },
+      { id: 't:2', msgs: 4, members: ['s:a3', 's:ext1'], human: true, shared: true, teamId: 2 },
     ],
-    humains: [
+    humans: [
       { id: 'h:me', invite: false, teammate: false },
       { id: 'h:peer-a', invite: false, teammate: true, peerName: 'Peer A' },
       { id: 'h:peer-b', invite: false, teammate: true, peerName: 'Peer B' },
@@ -118,12 +118,12 @@ test('layoutG5: repeated refreshes with a lending island and displaced neighbors
   // Run N refreshes feeding each pass's memory into the next; positions must be idempotent.
   let cur = first;
   for (let i = 1; i <= 6; i++) {
-    cur = layoutG5(entry, { format: 16 / 9, memoire: cur.memoire, now: t0 + i * 20_000 });
+    cur = layoutG5(entry, { format: 16 / 9, memory: cur.memory, now: t0 + i * 20_000 });
     assert.ok(Math.abs(cur.b2.myCircleR - first.b2.myCircleR) < 1e-9, `myCircleR drifted on pass ${i}`);
     assert.ok(Math.abs(cur.b2.rIn - first.b2.rIn) < 1e-9, `rIn drifted on pass ${i}`);
     assert.ok(Math.abs(cur.b2.orgR - first.b2.orgR) < 1e-9, `orgR drifted on pass ${i}`);
-    for (const il0 of first.iles) {
-      const ilN = cur.iles.find((x) => x.repo === il0.repo);
+    for (const il0 of first.islands) {
+      const ilN = cur.islands.find((x) => x.repo === il0.repo);
       assert.ok(Math.hypot(ilN.x - il0.x, ilN.z - il0.z) < 1e-9, `island ${il0.repo} drifted on pass ${i}`);
     }
     for (const [id, p0] of first.sessions) {
@@ -136,14 +136,14 @@ test('layoutG5: repeated refreshes with a lending island and displaced neighbors
 // One thread at a time: nothing else spreads it away from its sessions.
 const withThread = (thread) => layoutG5({
   sessions: [
-    { id: 's:a1', repo: 'alpha', travaille: true, pct: 45, isMine: true },
-    { id: 's:a2', repo: 'alpha', travaille: false, pct: 30, isMine: true },
-    { id: 's:a3', repo: 'alpha', travaille: true, pct: 50, isMine: true, liaisonTeams: [2] },
-    { id: 's:b1', repo: 'beta', travaille: true, pct: 40, isMine: true },
-    { id: 's:ext1', repo: 'ext', travaille: false, pct: 30, isMine: false, ownerName: 'Peer A' },
+    { id: 's:a1', repo: 'alpha', working: true, pct: 45, isMine: true },
+    { id: 's:a2', repo: 'alpha', working: false, pct: 30, isMine: true },
+    { id: 's:a3', repo: 'alpha', working: true, pct: 50, isMine: true, liaisonTeams: [2] },
+    { id: 's:b1', repo: 'beta', working: true, pct: 40, isMine: true },
+    { id: 's:ext1', repo: 'ext', working: false, pct: 30, isMine: false, ownerName: 'Peer A' },
   ],
-  fils: [{ id: 't:1', msgs: 5, humain: false, shared: false, teamId: null, ...thread }],
-  humains: [{ id: 'h:me', invite: false, teammate: false }],
+  threads: [{ id: 't:1', msgs: 5, human: false, shared: false, teamId: null, ...thread }],
+  humans: [{ id: 'h:me', invite: false, teammate: false }],
   sharing: {
     teams: [{ id: 2, name: 'Studio', peers: [{ handle: 'peer-a', name: 'Peer A', hasMachine: true }] }],
     standalonePeers: [],
@@ -152,7 +152,7 @@ const withThread = (thread) => layoutG5({
 }, { format: 16 / 9 });
 
 const atCenterOf = (d, ids) => {
-  const f = d.fils.get('t:1'), ps = ids.map((id) => d.sessions.get(id));
+  const f = d.threads.get('t:1'), ps = ids.map((id) => d.sessions.get(id));
   const mean = (k) => ps.reduce((a, p) => a + p[k], 0) / ps.length;
   assert.ok(Math.hypot(f.x - mean('x'), f.z - mean('z')) < 1e-6, `${ids}: (${f.x}, ${f.z})`);
   return f;
@@ -160,21 +160,21 @@ const atCenterOf = (d, ids) => {
 
 test('layoutG5: a private thread one of whose agents is lent to a team stays above its sessions', () => {
   // all of one repository, lent agent included: on its island, at the lowest floor
-  for (const membres of [['s:a1', 's:a2', 's:a3'], ['s:a3']]) {
-    const d = withThread({ membres });
-    const f = atCenterOf(d, membres), island = d.iles.find((i) => i.repo === 'alpha');
-    assert.equal(f.y, d.etages.depot);
+  for (const members of [['s:a1', 's:a2', 's:a3'], ['s:a3']]) {
+    const d = withThread({ members });
+    const f = atCenterOf(d, members), island = d.islands.find((i) => i.repo === 'alpha');
+    assert.equal(f.y, d.floors.repository);
     assert.ok(Math.hypot(f.x - island.x, f.z - island.z) < island.R);
   }
   // the lent agent and another repository: between the two
-  const d = withThread({ membres: ['s:a3', 's:b1'] });
-  assert.equal(atCenterOf(d, ['s:a3', 's:b1']).y, d.etages.entre);
+  const d = withThread({ members: ['s:a3', 's:b1'] });
+  assert.equal(atCenterOf(d, ['s:a3', 's:b1']).y, d.floors.across);
 });
 
 test('layoutG5: a shared thread, or one with someone else\'s agent, keeps its place on the circle', () => {
-  for (const thread of [{ membres: ['s:a1', 's:a3'], shared: true, teamId: 2 }, { membres: ['s:a3', 's:ext1'] }]) {
-    const d = withThread(thread), f = d.fils.get('t:1');
+  for (const thread of [{ members: ['s:a1', 's:a3'], shared: true, teamId: 2 }, { members: ['s:a3', 's:ext1'] }]) {
+    const d = withThread(thread), f = d.threads.get('t:1');
     assert.ok(Math.abs(Math.hypot(f.x, f.z) - (d.b2.myCircleR + 12)) < 1e-6);
-    assert.equal(f.y, d.etages.entre);
+    assert.equal(f.y, d.floors.across);
   }
 });
