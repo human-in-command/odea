@@ -21,6 +21,9 @@ import { graph } from './network-graph.js';
 import { rendered } from './network-renders.js';
 import { closeForestNew, frameForestNew } from './network-forest-scene.js';
 import { barFirst } from './network-forest-data-pure.js';
+import { resumeScene, restScene, bindForestNew } from './network-bundle.js';
+import { FEED_MS, forestNewWanted } from './network-forest-rest-pure.js';
+import { current } from '../shell/state.js';
 
 /** The project colors of the stems, kept from one frame to the next. */
 const tints = new Map();
@@ -64,7 +67,8 @@ export const newOn = () => localStorage.getItem('odea_forest_new') === '1' && !n
 
 const failNew = (/** @type {unknown} */ error) => {
   newBroken = true;
-  closeForestNew();
+  syncForestNew(false);
+  resumeScene();
   console.warn('forest: the new view stopped', error);
 };
 
@@ -78,6 +82,7 @@ const fail = (/** @type {unknown} */ error) => {
 
 /** Each frame: gives the face view what it shows. */
 export function faceFrame(/** @type {any[]} */ columns) {
+  if (newOn()) return;
   const g = /** @type {any} */ (graph), window_ = period();
   if (!window_ || !g.host) return;
   const now = Date.now(), cut = replayCut();
@@ -86,17 +91,6 @@ export function faceFrame(/** @type {any[]} */ columns) {
   bindTime(() => !!rendered().forest && faceOn());
   readHistory(at);
   followBar(now, at);
-  if (newOn()) {
-    readActivity(now);
-    const works = new Map(columns.filter((v) => v.n.sess?.code).map((v) => [v.n.sess.code, sessionSceneWorks(v.n, now) === true]));
-    const fallback = new Map(columns.filter((v) => v.n.sess?.code && Number.isFinite(v.n.x)).map((v) => [v.n.sess.code, { x: v.n.x, z: v.n.z }]));
-    const tints = new Map();
-    for (const v of columns) if (v.n.sess?.repo) tints.set(v.n.sess.repo, `#${tint(v).getHexString()}`);
-    const threads = new Map((g.sceneThreads || []).map((/** @type {any} */ t) => [String(t.thread_id ?? t.id), t.subject]));
-    const model = { sessions: window_.sessions || [], works, fallback, tints, contexts, messages, threads, light: paletteScene().clair,
-      crown: fallback.size > 0, lives: livesAnswer() };
-    if (frameForestNew({ THREE: g.V.THREE, host: g.host, first: barFirst(sinceWindow(window_, now), now), fail: failNew, model })) return;
-  }
   const tints = new Map();
   for (const v of columns) if (v.n.sess?.repo) tints.set(v.n.sess.repo, `#${tint(v).getHexString()}`);
   const human = [...(g.hviz?.values() || [])].map((v) => v.n).find((n) => !n.invite && !n.teammate);
@@ -108,6 +102,53 @@ export function faceFrame(/** @type {any[]} */ columns) {
     fail(error);
   }
 }
+
+function forestNewWantedNow() {
+  return forestNewWanted({
+    onNetwork: current === 'reseau', hidden: document.hidden,
+    phone: window.matchMedia('(max-width: 899px)').matches,
+    forestRendering: !!rendered().forest, enabled: newOn(),
+  });
+}
+
+export function feedForestNew() {
+  if (!newOn()) return;
+  restScene();
+  const g = /** @type {any} */ (graph), window_ = period();
+  if (!window_ || !g.host || !g.V || !g.aviz) return;
+  const now = Date.now(), cut = replayCut();
+  const slice = /** @type {any} */ (cut === null ? null : replaySlice(window_, cut, now));
+  const at = lookedAt(now, cut, slice ? slice.finMs : null, sinceWindow(window_, now));
+  bindTime(() => !!rendered().forest && faceOn());
+  readHistory(at);
+  followBar(now, at);
+  readActivity(now);
+  const columns = [...g.aviz.values()].filter((v) => v.sph && v.n);
+  const works = new Map(columns.filter((v) => v.n.sess?.code).map((v) => [v.n.sess.code, sessionSceneWorks(v.n, now) === true]));
+  const placed = (/** @type {any} */ n) => (n.__g5 && Number.isFinite(n.__g5.x) ? n.__g5 : n);
+  const fallback = new Map(columns.filter((v) => v.n.sess?.code && Number.isFinite(placed(v.n).x)).map((v) => [v.n.sess.code, { x: placed(v.n).x, z: placed(v.n).z }]));
+  const tints = new Map();
+  for (const v of columns) if (v.n.sess?.repo) tints.set(v.n.sess.repo, `#${new g.V.THREE.Color().set(String(v.sph.userData.col)).getHexString()}`);
+  const threads = new Map((g.sceneThreads || []).map((/** @type {any} */ t) => [String(t.thread_id ?? t.id), t.subject]));
+  const model = { sessions: window_.sessions || [], works, fallback, tints, contexts, messages, threads, light: paletteScene().clair,
+    crown: fallback.size > 0, lives: livesAnswer() };
+  frameForestNew({ THREE: g.V.THREE, host: g.host, first: barFirst(sinceWindow(window_, now), now), fail: failNew, model });
+}
+
+let feedT = 0;
+
+/** @param {boolean} on */
+export function syncForestNew(on) {
+  if (!on) {
+    if (feedT) { clearInterval(feedT); feedT = 0; }
+    closeForestNew();
+    return;
+  }
+  feedForestNew();
+  if (!feedT && newOn()) feedT = setInterval(feedForestNew, FEED_MS);
+}
+
+bindForestNew({ wanted: forestNewWantedNow, sync: syncForestNew });
 
 /**
  * The copies of the stems and the places of the lights, or null when they have not changed

@@ -46,19 +46,39 @@ export function whenBundle3d(cb) {
   loadBundle3d();
 }
 
+/** @typedef {{ wanted: () => boolean, sync: (on: boolean) => void }} ForestNewHook */
+/** @type {ForestNewHook} */
+let forestNew = { wanted: () => false, sync: () => {} };
+
+/** @param {ForestNewHook} hook */
+export function bindForestNew(hook) { forestNew = hook; }
+
+export function forestNewHolds() { return forestNew.wanted(); }
+
+export function restScene() {
+  if (graph.boucle) graph.boucle.arreter();
+  if (graph.G) graph.G.pauseAnimation();
+}
+
 export function resumeScene() {
+  if (forestNew.wanted()) {
+    restScene();
+    forestNew.sync(true);
+    return;
+  }
+  forestNew.sync(false);
   if (graph.G) graph.G.resumeAnimation();
   if (graph.boucle) graph.boucle.reveiller();
 }
 
 export function pauseScene() {
-  if (graph.boucle) graph.boucle.arreter();
-  if (graph.G) graph.G.pauseAnimation();
+  restScene();
+  forestNew.sync(false);
 }
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
-    if (graph.boucle) graph.boucle.arreter();
+    pauseScene();
   } else if (current === 'reseau') {
     resumeScene();
   }
