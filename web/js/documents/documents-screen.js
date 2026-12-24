@@ -40,6 +40,7 @@ import {
 } from './all-documents-pure.js';
 import { buildDocumentCard, cardIcon } from './document-card.js';
 import { mountWork } from '../decks/decks-screen.js';
+import { layerKeysLive } from '../decks/decks-round-pure.js';
 import { reshowLayer } from './documents-layer-return.js';
 import { mountMarkdown, mountFiles } from './documents-screen-views.js';
 
@@ -169,7 +170,7 @@ export function parkLayer() {
 
 function returnToLayer() {
   const c = /** @type {DocLayer} */ (layer); c.parked = false; document.addEventListener('keydown', keyStroke);
-  if (c.work) reshowLayer(c, c.seen, () => layer === c, () => { unmount(); mount({ tid: c.tid, ref: c.ref }); });
+  if (c.work) { c.revealing = true; reshowLayer(c, c.seen, () => layer === c, () => { unmount(); mount({ tid: c.tid, ref: c.ref }); }); }
 }
 
 // -- mounting --------------------------------------------------------------------------------
@@ -545,6 +546,7 @@ function unmount() {
 
 function keyStroke(/** @type {KeyboardEvent} */ ev) {
   if (!layer || ev.defaultPrevented) return; // the viewer has already taken the key
+  if (!layerKeysLive(layer.parked, layer.revealing)) return;
   if (document.documentElement.classList.contains('video-open')) return;
   if (layer.work && layer.work.touche(ev)) return; // the block screen decides
   if (ev.key !== 'Escape') return;

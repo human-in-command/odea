@@ -45,6 +45,15 @@ export function returnAfterRead(parkedAgain, seen, now, ok) {
 }
 
 /**
+ * @param {boolean | undefined} parked
+ * @param {boolean | undefined} revealing
+ * @returns {boolean}
+ */
+export function layerKeysLive(parked, revealing) {
+  return !parked && !revealing;
+}
+
+/**
  * The deck once the server has accepted a remark: the remark is the newest one, so it is in
  * the round. A remark already listed is not counted twice.
  * @template {RoundDoc} T

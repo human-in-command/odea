@@ -1,12 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — the user's interface, documents-layer-return.js: the return to a deck layer that
- * stayed mounted while the reader was on another view. The layer is hidden while its deck is
- * read again; a loading line shows when that is slow; it is mounted again when its round
- * moved, when the read failed, or when it did not answer in time.
- *
- * Native ES module, no build tool; entry point and loading rules: documents-screen.js.
- */
 
 import { h } from '../core/core.js';
 import { tp } from '../i18n/i18n-pure.js';
@@ -25,7 +17,7 @@ export function reshowLayer(layer, seen, isCurrent, remount) {
   const { work, body } = layer;
   body.style.visibility = 'hidden';
   const loading = h('p', { class: 'faint', role: 'status', text: tp('common.loading'), hidden: true });
-  layer.racine.appendChild(loading);
+  layer.racine.insertBefore(loading, body);
   let settled = false;
   const slow = setTimeout(() => { loading.hidden = false; }, SLOW_MS);
   const limit = setTimeout(() => finish(false), LIMIT_MS);
@@ -37,6 +29,7 @@ export function reshowLayer(layer, seen, isCurrent, remount) {
     clearTimeout(limit);
     loading.remove();
     if (!isCurrent()) return;
+    layer.revealing = false;
     const next = returnAfterRead(!!layer.parked, seen, work.round(), ok);
     if (next === 'remount') remount();
     else if (next === 'reveal') { layer.seen = null; body.style.visibility = ''; }

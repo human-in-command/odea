@@ -48,6 +48,7 @@ import { readableSize } from '../attachments/attachments-pure.js';
  * @property {HTMLElement} outils
  * @property {{ touche: (ev: Event) => boolean, demonter: () => void, refresh: () => Promise<boolean>, round: () => number | null } | null} work
  * @property {boolean} [parked]
+ * @property {boolean} [revealing]
  * @property {number | null} seen
  * @property {HTMLElement} body
  * @property {(() => void) | null} minuteur
