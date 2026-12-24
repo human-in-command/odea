@@ -45410,6 +45410,8 @@ components:
             - spending
         summary:
           type: string
+        thread_closed_at:
+          type: string
         thread_id:
           type: integer
         thread_subject:
@@ -45419,6 +45421,11 @@ components:
           type: boolean
         withdrawn_at:
           type: string
+        withdrawn_by:
+          type: string
+          enum:
+            - author
+            - reader
     UiForYouHistoryPayloadJSON:
       description: ForYouHistoryPayloadJSON is the response of GET /api/v3/ui/for-you/history. Items are newest first. next_cursor is the after of the older page and previous_cursor the before of the newer one, each null only when nothing is left on that side; a page may hold fewer items than asked, even none, and still carry a cursor.
       type: object

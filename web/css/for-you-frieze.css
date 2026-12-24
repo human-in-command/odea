@@ -181,6 +181,7 @@
 :root #app .pt-layout.pt-frise .pt-thread::before, :root #app .pt-layout.pt-frise .pt-thread::after { display: none; }
 
 .pt-fr-state { margin: 0; font-size: 13px; color: var(--muted); }
+.pt-fr-thread-closed { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
 .pt-fr-state b { color: var(--text); }
 .pt-fr-state.by-you b { color: var(--or-2); }
 
