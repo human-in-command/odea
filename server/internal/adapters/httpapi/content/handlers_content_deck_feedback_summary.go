@@ -71,6 +71,7 @@ func BuildFeedbackSummaries(deck domain.Deck, blocks []domain.Block, remarks []d
 			shortParts = append(shortParts, tally)
 			detailLines = append(detailLines, lines...)
 		}
+		detailLines = append(detailLines, leftEmptyLines(liveBlocks, remarks, byID)...)
 	}
 	if len(remarks) > 0 {
 		shortParts = append(shortParts, remarkCountLabel(len(remarks)))
@@ -142,6 +143,43 @@ func decisionTallySummary(liveBlocks []domain.Block) (string, []string) {
 		lines = append(lines, fmt.Sprintf("  - **%s** (%d): %s%s", choiceLabelFor(k, choices), len(xs), strings.Join(shown, ", "), suffix))
 	}
 	return tally, lines
+}
+
+// leftEmptyLines tells the author which panels the human left without a choice and
+// without a remark, and what to do with them: one line for the panels where the author
+// recommended a choice, one for the others.
+func leftEmptyLines(liveBlocks []domain.Block, remarks []domain.BlockRemark, byID map[int64]domain.Block) []string {
+	remarked := make(map[int64]bool, len(remarks))
+	for _, rm := range remarks {
+		if rm.BlockID == nil {
+			continue
+		}
+		if b, ok := byID[*rm.BlockID]; ok {
+			remarked[domain.PanelOf(b)] = true
+		}
+	}
+	var recommended, open []string
+	for _, b := range liveBlocks {
+		if b.Type == "section" || b.PanelID != nil || !domain.BlockAsksDecision(b) ||
+			domain.IsBlockDecided(b.Status) || remarked[b.ID] {
+			continue
+		}
+		part := fmt.Sprintf("`#%d` %q", b.ID, blockExcerptText(b, 44))
+		if r := b.Recommended; r != nil && *r >= 1 && *r <= len(b.Choices) {
+			recommended = append(recommended, fmt.Sprintf("%s (you recommended %q)", part, b.Choices[*r-1].Label))
+		} else {
+			open = append(open, part)
+		}
+	}
+	var lines []string
+	if len(recommended) > 0 {
+		lines = append(lines, "- Left empty: "+strings.Join(recommended, ", ")+
+			". Follow your recommendation and say so; ask again if it cannot be undone or if a remark says otherwise.")
+	}
+	if len(open) > 0 {
+		lines = append(lines, "- Left empty: "+strings.Join(open, ", ")+". Ask again.")
+	}
+	return lines
 }
 
 func remarkCountLabel(n int) string {

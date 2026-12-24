@@ -99,9 +99,9 @@ func feedbackSummaryCases() map[string]feedbackSummaryCase {
 func TestBuildFeedbackSummaries(t *testing.T) {
 	want := map[string][2]string{
 		"decide_and_remarks": {"1 oui, 1 non · 2 remarks", "- **Decisions**: 1 oui, 1 non\n  - **Oui** (1): `#1` (Alpha)\n  - **Non** (1): `#2` (Beta)\n- **Remarks (2)**:\n  - On `#1` · Alpha (`odea block read 20 1`): Une\n  - Global: Deux"},
-		"decide_excerpts":    {"1 oui, 2 non, 1 plus tard", "- **Decisions**: 1 oui, 2 non, 1 plus tard\n  - **Oui** (1): `#41` (très long très long très long très long trè…)\n  - **Non** (2): `#30` (Légende de la pièce), `#31` (plan.pdf)\n  - **Plus tard** (1): `#33` (block #33)"},
-		"decide_many":        {"11 oui, 1 custom", "- **Decisions**: 11 oui, 1 custom\n  - **Oui** (11): `#1` (Point 1), `#2` (Point 2), `#3` (Point 3), `#4` (Point 4), `#5` (Point 5), `#6` (Point 6), `#7` (Point 7), `#8` (Point 8) +3\n  - **custom** (1): `#20` (Autre)"},
-		"decide_tally":       {"2 oui, 1 non", "- **Decisions**: 2 oui, 1 non\n  - **Oui** (2): `#1` (Alpha), `#3` (Gamma)\n  - **Non** (1): `#2` (Beta)"},
+		"decide_excerpts":    {"1 oui, 2 non, 1 plus tard", "- **Decisions**: 1 oui, 2 non, 1 plus tard\n  - **Oui** (1): `#41` (très long très long très long très long trè…)\n  - **Non** (2): `#30` (Légende de la pièce), `#31` (plan.pdf)\n  - **Plus tard** (1): `#33` (block #33)\n- Left empty: `#32` \"block #32\". Ask again."},
+		"decide_many":        {"11 oui, 1 custom", "- **Decisions**: 11 oui, 1 custom\n  - **Oui** (11): `#1` (Point 1), `#2` (Point 2), `#3` (Point 3), `#4` (Point 4), `#5` (Point 5), `#6` (Point 6), `#7` (Point 7), `#8` (Point 8) +3\n  - **custom** (1): `#20` (Autre)\n- Left empty: `#21` \"En attente\", `#22` \"Ancien statut\". Ask again."},
+		"decide_tally":       {"2 oui, 1 non", "- **Decisions**: 2 oui, 1 non\n  - **Oui** (2): `#1` (Alpha), `#3` (Gamma)\n  - **Non** (1): `#2` (Beta)\n- Left empty: `#4` \"Delta\". Ask again."},
 		"empty":              {"", ""},
 		"many_remarks":       {"27 remarks", "- **Remarks (27)**:\n  - Global: Remarque numéro 1 avec espaces\n  - Global: Remarque numéro 2 avec espaces\n  - Global: Remarque numéro 3 avec espaces\n  - Global: Remarque numéro 4 avec espaces\n  - Global: Remarque numéro 5 avec espaces\n  - Global: Remarque numéro 6 avec espaces\n  - Global: Remarque numéro 7 avec espaces\n  - Global: Remarque numéro 8 avec espaces\n  - Global: Remarque numéro 9 avec espaces\n  - Global: Remarque numéro 10 avec espaces\n  - Global: Remarque numéro 11 avec espaces\n  - Global: Remarque numéro 12 avec espaces\n  - Global: Remarque numéro 13 avec espaces\n  - Global: Remarque numéro 14 avec espaces\n  - Global: Remarque numéro 15 avec espaces\n  - Global: Remarque numéro 16 avec espaces\n  - Global: Remarque numéro 17 avec espaces\n  - Global: Remarque numéro 18 avec espaces\n  - Global: Remarque numéro 19 avec espaces\n  - Global: Remarque numéro 20 avec espaces\n  - Global: Remarque numéro 21 avec espaces\n  - Global: Remarque numéro 22 avec espaces\n  - Global: Remarque numéro 23 avec espaces\n  - Global: Remarque numéro 24 avec espaces\n  - Global: Remarque numéro 25 avec espaces\n  - *… and 2 more remark(s) in the document.*"},
 		"one_remark":         {"1 remark", "- **Remarks (1)**:\n  - Global: Seule"},
@@ -149,5 +149,41 @@ func TestDecisionTallySummaryUnknownStatusesSorted(t *testing.T) {
 	}
 	if !slices.Equal(lines, wantLines) {
 		t.Errorf("lines = %q, want %q", lines, wantLines)
+	}
+}
+
+// A decision deck sent with panels left empty tells the author which ones, and what to
+// do with each: follow its own recommendation, or ask again. A panel that has a choice
+// or a remark of this round, a panel without choices and a content of a panel are not empty.
+func TestFeedbackSummaryNamesThePanelsLeftEmpty(t *testing.T) {
+	choices := []domain.DeckChoice{{Key: "keep", Label: "Keep"}, {Key: "drop", Label: "Drop"}}
+	str := func(s string) *string { return &s }
+	ref := func(v int64) *int64 { return &v }
+	second := 2
+	panel := func(id int64, title string, recommended *int, status *string) domain.Block {
+		return domain.Block{ID: id, Type: "text", Content: str("## " + title), Choices: choices, Recommended: recommended, Status: status}
+	}
+	blocks := []domain.Block{
+		panel(1, "Theme?", &second, str("to_review")),
+		panel(2, "Font?", nil, nil),
+		panel(3, "Logo?", &second, str("keep")),
+		panel(4, "Icon?", &second, str("to_review")),
+		{ID: 5, Type: "text", Content: str("a content of panel 4"), PanelID: ref(4)},
+		{ID: 6, Type: "text", Content: str("no choices")},
+	}
+	remarks := []domain.BlockRemark{{ID: 1, BlockID: ref(5), Body: "Not this one"}}
+
+	_, detail := BuildFeedbackSummaries(domain.Deck{ID: 5, ThreadID: 20, Nature: "decide"}, blocks, remarks)
+
+	for _, want := range []string{
+		"\n- Left empty: `#1` \"Theme?\" (you recommended \"Drop\"). Follow your recommendation and say so; ask again if it cannot be undone or if a remark says otherwise.\n",
+		"\n- Left empty: `#2` \"Font?\". Ask again.\n",
+	} {
+		if !strings.Contains(detail, want) {
+			t.Errorf("missing %q in:\n%s", want, detail)
+		}
+	}
+	if n := strings.Count(detail, "Left empty"); n != 2 {
+		t.Errorf("%d lines of panels left empty, want 2:\n%s", n, detail)
 	}
 }
