@@ -258,6 +258,14 @@ func (h *Handler) handleListDecks(w http.ResponseWriter, r *http.Request) {
 		turns[dk.ID] = turn
 	}
 	items := deckListRows(list, humanName, blockStatsByDeck, remarkCountsByDeck, humanStatesByDeck, previewsByDeck, turns, h.deps.DBReady)
+	answered, err := h.deps.Content.AnsweredDecks(r.Context(), deckIDs)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	for i := range items {
+		items[i].Answered = answered[items[i].ID]
+	}
 	httpx.WriteJSON(w, http.StatusOK, deckListResponse{
 		Items:      items,
 		Total:      len(items),
@@ -307,6 +315,12 @@ func (h *Handler) handleGetDeck(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 	out.Rounds = &roundsOut
+	answered, err := h.deps.Content.AnsweredDecks(r.Context(), []int64{deck.ID})
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	out.Answered = servedRound == 0 && answered[deck.ID]
 	humanName := h.deps.LookupHumanDisplayName(r.Context(), actor.UserID)
 	detail, err := h.buildDeckDetail(r, actor, threadID, deck, out, humanName)
 	if err != nil {

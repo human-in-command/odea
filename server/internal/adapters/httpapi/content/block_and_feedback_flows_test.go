@@ -458,8 +458,7 @@ func TestWave4ATargetedBreadcrumbsOnVerdictRemarkAudienceAndFeedback(t *testing.
 		t.Fatalf("breadcrumb count after audience = %d, want %d", got, before+1)
 	}
 
-	// Filing a decide deck with remarks never sent carries them, with the tally, to the owner
-	// and block authors (once per agent).
+	// Filing with unsent remarks carries them and the tally, once per agent.
 	before = len(e.breadcrumbsFor(t, e.authorID))
 	code, body = e.do(t, http.MethodPost, "/api/v3/ui/documents/file", map[string]any{"ids": []int64{deckID}})
 	if code != http.StatusOK {
@@ -510,8 +509,7 @@ func (e *wave4aEnv) deckFiledFor(t *testing.T, deckID int64) bool {
 	return filed
 }
 
-// #123, #2405: a send keeps the deck open for the human, even one filed before, and the
-// former "validate" of a screen left open is a send; only filing files it.
+// #123, #2405: only filing files a deck; "validate" is read as a send.
 func TestWave4AFeedbackSendKeepsDeckOpenOnlyFilingFiles(t *testing.T) {
 	e := newWave4aEnv(t)
 	ctx := context.Background()

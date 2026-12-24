@@ -1,7 +1,8 @@
 // @ts-check
 /*
  * Odea v2 — decks-answer-pure.js: the answer to a deck, read beside its content: the
- * human's answer panel by panel, the recommended choice of a panel, and what one "Send" does.
+ * human's answer panel by panel, the recommended choice of a panel, the one "Send", and where to
+ * answer a deck attached read-only.
  *
  * Pure logic: neither DOM nor network.
  */
@@ -9,6 +10,7 @@
 import { isCard } from './decks-blocks-pure.js';
 import { blockChoices, STATUS_API_NAMES } from './decks-choices-pure.js';
 import { isReadOnlyKind } from './decks-readonly-pure.js';
+import { isEffectiveReadOnly } from '../documents/documents-paths-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
 
 /** @typedef {import('./decks-blocks-pure.js').DeckBlock} DeckBlock */
@@ -20,16 +22,6 @@ import { tp } from '../i18n/i18n-pure.js';
 /**
  * @typedef {{ id: number, text: string }} TypedText
  */
-
-/**
- * The verdict of this panel sends it back to its author, the same rule as the server's.
- * @param {DeckBlock} b
- * @returns {boolean}
- */
-export function sendsBack(b) {
-  if (!isCard(b) || !b.status) return false;
-  return blockChoices(b).some((c) => c.key === b.status && c.resumes);
-}
 
 /**
  * The panels that ask a choice.
@@ -82,17 +74,9 @@ export function answerLines(blocks, roundRemarks, typedIds) {
 export function emptyChoices(blocks) { return choicePanels(blocks).filter((b) => !chosen(b)).length; }
 
 /**
- * The one action of "Send": every choice made, no remark and no panel sent back settles and
- * files the deck (`validate`); anything else, an empty choice included, returns it to the
- * agent (`send`).
- * @param {Answer} answer
- * @returns {'send' | 'validate'}
- */
-export function answerAction({ remarks = 0, draft = '', typed = 0, blocks = [] }) {
-  return remarks > 0 || typed > 0 || draft.trim() || emptyChoices(blocks) > 0 || (blocks || []).some(sendsBack) ? 'send' : 'validate';
-}
-
 /**
+ * The number on "Send": the choices made, the remarks of the round, the texts typed on the
+ * panels, the draft.
  * @param {Answer} [answer]
  * @returns {number}
  */
@@ -173,32 +157,48 @@ export function answerLabels(doc) {
 }
 
 /**
- * The line under "Send", which says what it will do.
- * @param {'send' | 'validate'} action
- * @param {{ kind?: string, archived_at?: string | null } | null | undefined} doc
+ * The deck is attached read-only here: its choices are made in its origin thread.
+ * @param {import('../documents/documents-names-pure.js').DocLine | null | undefined} doc
+ * @returns {boolean}
  */
-export function answerOutcome(action, doc) {
-  if (action === 'send') return tp('te.answer_back');
-  return tp(isReadOnlyKind(doc) ? 'te.answer_file_doc' : 'te.answer_file_deck');
+export function choicesElsewhere(doc) { return isEffectiveReadOnly(doc); }
+
+/**
+ * Where to answer a deck attached read-only: a link into the origin thread when the server
+ * says the reader can answer there, else the sentence alone, naming no thread.
+ * @param {(import('../documents/documents-names-pure.js').DocLine & { id?: unknown, origin_answerable?: boolean }) | null | undefined} doc
+ * @returns {{ href: string | null, text: string } | null}
+ */
+export function answerElsewhere(doc) {
+  if (!doc || !choicesElsewhere(doc)) return null;
+  return doc.origin_answerable
+    ? { href: `/threads/${Number(doc.origin_thread_id)}/doc/t${Number(doc.id)}`, text: tp('te.answer_origin') }
+    : { href: null, text: tp('te.answer_ro_here') };
 }
 
 /**
- * screen or after a reload, does not post it twice.
+/**
+ * What is said once a remark left a deck attached read-only.
+ * @param {readonly DeckBlock[] | null | undefined} blocks
+ */
+export function sentElsewhere(blocks) {
+  return emptyChoices(blocks) > 0 ? `${tp('te.answer_remark_sent')} ${tp('te.answer_still_waits')}` : tp('te.answer_remark_sent');
+}
+
+/**
+ * The one "Send" of a deck: the texts typed on the panels, the remark still in the field,
+ * then the feedback. A refusal stops there and is thrown. A draft is forgotten as soon as
+ * its remark is recorded, so that a retry, even after a reload, does not post it twice.
  * @param {{ drafts: { read(id: number): string, keep(id: number, v: string): void,
  *   readDocument(id: number): string, keepDocument(id: number, v: string): void },
  *   documentId: number, blocks?: readonly DeckBlock[] | null,
  *   postPanelRemark: (blockId: number, text: string, anchor?: unknown) => Promise<unknown>,
  *   anchorOf?: (blockId: number) => unknown,
  *   postRemark: (text: string) => Promise<unknown>,
- *   remarks: () => number,
- *   postFeedback: (action: 'send' | 'validate') => Promise<unknown> }} answer `remarks` is
- *   read once the remarks have left: the count of the round with them.
- * @returns {Promise<{ action: 'send' | 'validate', comment: string }>} `comment` is how the
- *   server reads the answered deck.
+ *   postFeedback: () => Promise<unknown> }} answer
  */
-export async function sendDeckAnswer({ drafts, documentId, blocks, postPanelRemark, postRemark, remarks, postFeedback, anchorOf = () => null }) {
-  const typed = typedAnswers(blocks, (id) => drafts.read(id));
-  for (const { id, text } of typed) {
+export async function sendDeckAnswer({ drafts, documentId, blocks, postPanelRemark, postRemark, postFeedback, anchorOf = () => null }) {
+  for (const { id, text } of typedAnswers(blocks, (id) => drafts.read(id))) {
     await postPanelRemark(id, text, anchorOf(id));
     if (drafts.read(id).trim() === text) drafts.keep(id, '');
   }
@@ -208,7 +208,5 @@ export async function sendDeckAnswer({ drafts, documentId, blocks, postPanelRema
     // what was typed while the remark left stays
     if (drafts.readDocument(documentId).trim() === text) drafts.keepDocument(documentId, '');
   }
-  const action = answerAction({ remarks: remarks(), draft: text, typed: typed.length, blocks });
-  const recorded = /** @type {{ comment?: string } | undefined} */ (await postFeedback(action));
-  return { action, comment: recorded?.comment || 'read' };
+  await postFeedback();
 }

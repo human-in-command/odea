@@ -33,6 +33,9 @@
 .trv-ans-send { min-height: 44px; border-radius: 999px; padding: 0 22px; }
 .trv-ans-discuss { font-size: 13px; color: var(--accent); }
 .trv-ans-discuss:hover { text-decoration: underline; }
+.trv-ans-origin { margin: 0; font-size: 13px; }
+a.trv-ans-origin { color: var(--accent); }
+a.trv-ans-origin:hover { text-decoration: underline; }
 .trv-answer .trv-review-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
 .trv-answer .trv-review-ro-reason { font-size: 13px; color: var(--muted); }
 .trv[data-mode="mobile"] .trv-ans-text { flex-basis: 160px; height: 44px; resize: none; font-size: 16px; }
@@ -86,3 +89,6 @@
 .trv[data-mode="mobile"] .trv-answer .trv-ans-close { order: -2; }
 .trv[data-mode="mobile"] .trv-answer .trv-ans-send:not(:disabled) { position: sticky; bottom: 0; z-index: 1; }
 .trv[data-mode="mobile"] .trv-answer .trv-ans-line { align-items: center; }
+.trv-choices-ro { margin: 0; padding-left: 18px; flex: 1 1 100%; }
+.trv-choices-ro li.on { font-weight: 600; }
+.trv-choices-ro .trv-advice { margin-left: 6px; }

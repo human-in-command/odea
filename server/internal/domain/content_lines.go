@@ -257,8 +257,6 @@ func LineDeckDone(who string, deckID int64, title string, threadID int64, subjec
 	return BreadcrumbLine(before(shortenRunes(title, spot)), threadID, subject, after)
 }
 
-// LineDeckFiledUnanswered is the breadcrumb line for the human filing a deck whose
-// questions they did not answer; open counts the choices left.
 func LineDeckFiledUnanswered(who string, deckID int64, title string, threadID int64, subject string, open int) string {
 	left := ""
 	switch {

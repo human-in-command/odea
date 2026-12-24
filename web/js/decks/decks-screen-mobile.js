@@ -13,10 +13,10 @@ import {
   stackBottom, summaryLabel, positionLabel, chipLabel, remarksLabel, statusLabel,
   onBlockLabel, choiceShortcut, blockCommentButtonState, verdictButtonTitle,
 } from './decks-pure.js';
-import { answerLines, recommendedKey, typedBlockIds } from './decks-answer-pure.js';
+import { answerElsewhere, answerLines, choicesElsewhere, recommendedKey, typedBlockIds } from './decks-answer-pure.js';
 import { choiceStep } from './decks-phone-pure.js';
-import { answerList } from './decks-screen-answer.js';
-import { STATUS_ICON, MOBILE_BUTTONS, byDefault, ic, shortName } from './decks-screen-shared.js';
+import { answerList, whereToAnswer } from './decks-screen-answer.js';
+import { STATUS_ICON, MOBILE_BUTTONS, byDefault, ic, shortName, readableChoices } from './decks-screen-shared.js';
 import { choiceHolder } from './decks-screen-work.js';
 
 /** @typedef {import('./decks-screen-work.js').DeckState} DeckState */
@@ -322,9 +322,10 @@ export function drawCardButtons(ctx, b, ch) {
   });
   const { row: row2, answers } = arrowRow({ turnCard, openAnswers, answersLabel, atEnd: false });
   const note = canWrite() ? null : h('div', { class: 'faint trv-dec-note', text: readingNote(b) });
-  if (!decidable(b)) {
+  const elsewhere = choicesElsewhere(state.doc);
+  if (!decidable(b) || elsewhere) {
     answers.before(rqB);
-    clear(actionsM).append(...[row2, note].filter(Boolean));
+    clear(actionsM).append(...[elsewhere && decidable(b) ? readableChoices(b) : null, row2, note].filter(Boolean));
     return;
   }
   if (byDefault(ch)) {
@@ -361,6 +362,12 @@ function createPage(ctx) {
     const takeBack = h('button', { class: 'btn trv-end-b', type: 'button', text: tp('te.review_start'), dataset: { f: 'fin' } });
     takeBack.addEventListener('click', () => { state.atEnd = false; const l = ids(); if (l.length) review(l[0]); else draw(true); });
     // a deck that asks choices ends on the human's answers
+    const where = answerElsewhere(state.doc);
+    if (where) {
+      stack.appendChild(h('div', { class: 'trv-end' }, whereToAnswer(where), takeBack));
+      clear(actionsM).append(endRow());
+      return;
+    }
     const lines = answerLines(state.blocks, state.doc && state.doc.pending_remark_ids, typedBlockIds(state.blocks, (id) => brs.read(id)));
     if (lines.length) {
       stack.appendChild(h('div', { class: 'trv-end' }, answerList(lines, review), takeBack));

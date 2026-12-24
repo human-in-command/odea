@@ -262,6 +262,7 @@ type DeckRoundResponse struct {
 // DeckResponse is the deck wire shape. Blocks stay the block object's own payload,
 // so they are only present when the reader asked for them.
 type DeckResponse struct {
+	Answered               bool                     `json:"answered,omitempty"`
 	ID                     int64                    `json:"id"`
 	ThreadID               int64                    `json:"thread_id"`
 	OriginThreadID         int64                    `json:"origin_thread_id"`

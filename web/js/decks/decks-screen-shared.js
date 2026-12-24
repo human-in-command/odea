@@ -8,6 +8,9 @@ import { localStorage, pageDrafts } from './decks-page-drafts.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { isSection, isLiveSection, isUntitledDiagram, headerTitle, readingTitle, cardTitle } from './decks-pure.js';
 import { diagramName } from './decks-table-pure.js';
+import { h } from '../core/core.js';
+import { blockChoices } from './decks-choices-pure.js';
+import { recommendedKey } from './decks-answer-pure.js';
 
 /**
  * @typedef {import('./decks-blocks-pure.js').DeckBlock} DeckBlock
@@ -269,4 +272,16 @@ export function readDataUrl(f) {
     r.onerror = () => ko(r.error);
     r.readAsDataURL(f);
   });
+}
+
+/**
+ * The choices of a panel written out, without buttons, where the deck is read-only.
+ * @param {DeckBlock} b
+ */
+export function readableChoices(b) {
+  const advised = recommendedKey(b);
+  return h('ul', { class: 'trv-choices-ro', 'aria-label': tp('te.decide_aria') },
+    blockChoices(/** @type {Parameters<typeof blockChoices>[0]} */ (b)).map((c) => h('li', { class: b.status === c.key ? 'on' : '' },
+      h('span', { text: c.label }),
+      c.key === advised ? h('span', { class: 'trv-advice', text: tp('pt.recommended_badge') }) : null)));
 }

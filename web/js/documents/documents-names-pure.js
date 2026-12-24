@@ -106,7 +106,7 @@ export function lineNature(line) {
 export function documentSign(natureKind, toReview, seen, kind) {
   const name = (kind === 'document' || kind === 'assemblage') ? kind : natureKind === 'decide' ? 'assemblage' : 'document';
   const said = tp(`docs.kind_${name}`);
-  if (natureKind !== 'decide') {
+  if (natureKind !== 'decide' && !seen?.answered) {
     // Opening no longer files; "read" once the human has filed it (`state` of GET
     // /api/v3/ui/documents, `human_state` of a read document). An older server, without a
     // state: the visit, as before.
@@ -118,11 +118,11 @@ export function documentSign(natureKind, toReview, seen, kind) {
     }
     return { libelle: tp('docs.sign_lire'), classe: 'lire', aide: tp('docs.sign_lire_tip', { nom: said }) };
   }
-  // The answer left: nothing is awaited from the human until the author delivers again. Filing
-  // without answering marks the deck reviewed too, so a filed line makes no such claim.
+  // The answer left: nothing is awaited from the human until the author delivers again. A
+  // filed line says so only when the server records an answer.
   const human = seen && recordOf(seen.human_state);
   const filed = !!seen && (seen.state || (human && human.state)) === 'filed';
-  const sent = !!seen && seen.deck_state === 'reviewed' && !filed;
+  const sent = !!seen && (!!seen.answered || (seen.deck_state === 'reviewed' && !filed));
   const counted = typeof toReview === 'number' && Number.isInteger(toReview) && toReview >= 0;
   if (!sent && !counted) {
     return { libelle: tp('docs.sign_trancher'), classe: 'trancher', aide: tp('docs.sign_trancher_tip', { nom: said }) };

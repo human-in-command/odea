@@ -5,6 +5,7 @@
  * Native ES module, no build tool; entry point and loading rules: decks-screen.js.
  */
 
+import { choicesElsewhere } from './decks-answer-pure.js';
 import { api } from '../core/core.js';
 import { authorName } from '../messages/messages.js';
 import { archivedDocumentMessage } from '../documents/documents-pure.js';
@@ -157,7 +158,7 @@ export function createDeckDecide({
     /** @type {number} */ id, /** @type {string} */ clicked, /** @type {boolean} */ advance, mouse = false,
   ) {
     const b = block(id);
-    if (!b || b.archived || !canWrite() || state.sending.has(id)) return;
+    if (!b || b.archived || !canWrite() || choicesElsewhere(state.doc) || state.sending.has(id)) return;
     const status = clickStatus(b.status, clicked);
     if (!status) return;
     const before = ids();
@@ -215,7 +216,7 @@ export function createDeckDecide({
    * sent to the author before "Send".
    */
   async function decideMany(/** @type {{ block_id: number, status: string, version: number | undefined }[]} */ verdicts) {
-    if (!verdicts.length || !canWrite() || verdicts.some((v) => state.sending.has(v.block_id))) return;
+    if (!verdicts.length || !canWrite() || choicesElsewhere(state.doc) || verdicts.some((v) => state.sending.has(v.block_id))) return;
     syncLiveDrafts();
     for (const v of verdicts) { state.sending.add(v.block_id); state.notes.delete(v.block_id); }
     draw();

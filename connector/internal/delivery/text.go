@@ -57,22 +57,21 @@ type MessageFile struct {
 // Message: a normalized mailbox element (`normaliser`). Missing fields are ""
 // (and nil for Request, For, External, Files).
 type Message struct {
-	Kind      string
-	Cursor    string
-	ID        string
-	Thread    string
-	Subject   string
-	Author    string
-	Code      string
-	Role      string
-	Content   string
-	CreatedAt string
-	Request   *MessageRequest
-	For       *MessagePurpose
-	External  *MessageExternal
-	Files     []MessageFile
-	System    bool
-	// CarriesAnswer: a system line that holds what a human answered on a deck.
+	Kind           string
+	Cursor         string
+	ID             string
+	Thread         string
+	Subject        string
+	Author         string
+	Code           string
+	Role           string
+	Content        string
+	CreatedAt      string
+	Request        *MessageRequest
+	For            *MessagePurpose
+	External       *MessageExternal
+	Files          []MessageFile
+	System         bool
 	CarriesAnswer  bool
 	BreadcrumbKind string
 	// AuthorType: the author's `agent_type` ("human", "guest"…); empty when
@@ -199,7 +198,6 @@ func UnderPowerShell(goos, shell string) bool {
 // welcome sheet say the same).
 const NoReply = "No answer expected — end your turn with the single word \"Done.\""
 
-// answerFooter: the last line of a system line that carries an answer.
 func answerFooter(thread, access string, powershell bool) string {
 	how := "POST /api/v3/threads/" + thread + "/messages"
 	switch {

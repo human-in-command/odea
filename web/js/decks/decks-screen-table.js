@@ -7,7 +7,7 @@
 
 import { h } from '../core/core.js';
 import { blockCommentButtonState, remarksLabel, statusClass, verdictButtonTitle } from './decks-pure.js';
-import { recommendedKey } from './decks-answer-pure.js';
+import { choicesElsewhere, recommendedKey } from './decks-answer-pure.js';
 import { diagramRanks, followVerdicts, recommendedCounts, rowText } from './decks-table-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { ic } from './decks-screen-shared.js';
@@ -28,6 +28,7 @@ function rowOf(ctx, b, group, ranks) {
   const { title, line, more } = rowText(b, ranks.get(b.id));
   const roReason = readOnlyReasonFor(b);
   const advised = recommendedKey(b);
+  const elsewhere = choicesElsewhere(state.doc);
   const open = h('button', { class: 'trv-trow-t', type: 'button', title: tp('te.read_full'), dataset: { f: `t${b.id}` } },
     h('span', { class: 'trv-trow-title', text: title }),
     line ? h('span', { class: 'trv-trow-line', text: line }) : null,
@@ -41,6 +42,10 @@ function rowOf(ctx, b, group, ranks) {
   remark.addEventListener('click', () => { choose(b.id, false); openBlockModal(b.id); });
   const note = state.notes.get(b.id);
   const cells = group.choices.map((c) => {
+    if (elsewhere) {
+      return h('td', { class: 'trv-tcell' }, h('span', { class: 'trv-cell-mark', role: 'img', 'aria-label': `${title} : ${c.label}`, text: b.status === c.key ? '●' : '○' }),
+        c.key === advised ? h('span', { class: 'trv-cell-reco', title: tp('te.choice_recommended', { label: c.label }), text: '★' }) : null);
+    }
     const on = b.status === c.key;
     const reco = c.key === advised;
     const label = reco ? tp('te.choice_recommended', { label: c.label }) : c.label;
@@ -76,7 +81,7 @@ function tableOf(ctx, rows, all, group) {
   const ranks = diagramRanks(state.blocks);
   const counts = recommendedCounts(all, group.choices);
   let head = null;
-  if (counts.length) {
+  if (counts.length && !choicesElsewhere(state.doc)) {
     const verdicts = followVerdicts(rows.filter((b) => !readOnlyReasonFor(b)));
     const follow = h('button', { class: 'btn small trv-follow', type: 'button', text: tp('te.follow_reco'),
       disabled: !verdicts.length || verdicts.some((v) => state.sending.has(v.block_id)), dataset: { f: `follow${group.ids[0]}` } });

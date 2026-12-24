@@ -438,12 +438,12 @@ func (s *Service) WarnDeckEnd(ctx context.Context, actor domain.Actor, threadID,
 		return nil, err
 	}
 	tally := domain.DeckDoneTally(deck)
-	answered, err := s.stores.Decks.DeckAnswered(ctx, deck.ID)
+	answered, err := s.stores.Decks.AnsweredDecks(ctx, []int64{deck.ID})
 	if err != nil {
 		return nil, err
 	}
 	line := func(who, subject string, at int64) string {
-		if deck.Nature == "decide" && !answered {
+		if deck.Nature == "decide" && !answered[deck.ID] {
 			return domain.LineDeckFiledUnanswered(who, deck.ID, deck.Title, at, subject, domain.OpenChoices(deck.Blocks))
 		}
 		return domain.LineDeckDone(who, deck.ID, deck.Title, at, subject, tally)
@@ -515,4 +515,8 @@ func (c *ceilingReader) Read(p []byte) (int, error) {
 	n, err := c.r.Read(p)
 	c.remaining -= int64(n)
 	return n, err
+}
+
+func (s *Service) AnsweredDecks(ctx context.Context, deckIDs []int64) (map[int64]bool, error) {
+	return s.stores.Decks.AnsweredDecks(ctx, deckIDs)
 }

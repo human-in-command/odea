@@ -860,6 +860,8 @@ export interface Apiv3DeckDetachResponse {
 
 /** Go: odea/shared/apiv3.DeckDetailResponse */
 export interface Apiv3DeckDetailResponse {
+  origin_answerable?: boolean;
+  answered?: boolean;
   id: number;
   thread_id: number;
   origin_thread_id: number;
@@ -926,6 +928,7 @@ export interface Apiv3DeckFileResponse {
 
 /** Go: odea/shared/apiv3.DeckLifecycleResponse */
 export interface Apiv3DeckLifecycleResponse {
+  answered?: boolean;
   id: number;
   thread_id: number;
   origin_thread_id: number;
@@ -964,6 +967,7 @@ export interface Apiv3DeckLifecycleResponse {
 
 /** Go: odea/shared/apiv3.DeckListItemResponse */
 export interface Apiv3DeckListItemResponse {
+  answered?: boolean;
   id: number;
   thread_id: number;
   origin_thread_id: number;
@@ -1032,6 +1036,7 @@ export interface Apiv3DeckReadyResponse {
 
 /** Go: odea/shared/apiv3.DeckResponse */
 export interface Apiv3DeckResponse {
+  answered?: boolean;
   id: number;
   thread_id: number;
   origin_thread_id: number;
@@ -1113,6 +1118,7 @@ export type Apiv3DeckWarningCode = 'deck_question_not_shown' | 'deck_without_que
 
 /** Go: odea/shared/apiv3.DeckWrittenResponse */
 export interface Apiv3DeckWrittenResponse {
+  answered?: boolean;
   id: number;
   thread_id: number;
   origin_thread_id: number;
@@ -1272,6 +1278,7 @@ export interface Apiv3DeliveryMessage {
   reply_to?: number;
   reply_to_file?: Apiv3ReplyFile;
   answered_request?: boolean;
+  carries_answer?: boolean;
 }
 
 /** Go: odea/shared/apiv3.DeliveryRequest */
@@ -8489,6 +8496,7 @@ export interface UiDeckInboxItemJSON {
   nature: Apiv3DeckNature;
   audience: DomainDeckAudience;
   deck_state: string;
+  answered?: boolean;
   round: number;
   to_review: number;
   blocks: number;
