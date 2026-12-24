@@ -138,7 +138,7 @@ function inline(deps, s, withoutLink) {
   // Bold before italic: `**x**` must not be eaten as two `*x*`. Italic only recognizes the
   // asterisk, never the underscore, which ate snake_case identifiers. Bold and italic can
   // contain inline code, even with an asterisk inside (**`parcourir`**).
-  const re = /(`[^`\n]+`|\*\*(?:[^*`\n]|`[^`\n]*`|`(?![^`\n]*`))+\*\*|\*(?:[^*`\n]|`[^`\n]*`|`(?![^`\n]*`))+\*|\$[^$\n]+\$|!?\[[^[\]\n]+\]\((?:[^()\s]|\([^()\s]*\))+\))/g;
+  const re = /(`[^`]+`|\*\*(?:[^*`]|`[^`]*`|`(?![^`]*`))+\*\*|\*(?:[^*`]|`[^`]*`|`(?![^`]*`))+\*|\$[^$]+\$|!?\[[^[\]]+\]\((?:[^()\s]|\([^()\s]*\))+\))/g;
   let last = 0, m;
   while ((m = re.exec(s))) {
     const tok = m[0];

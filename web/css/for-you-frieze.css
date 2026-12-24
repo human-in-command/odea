@@ -89,7 +89,7 @@
   padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; animation: none; }
 .pt-frise .pt-card::before, .pt-frise .pt-card::after { display: none; }
 :root #app #view-pourtoi .pt-layout.pt-frise .pt-oc:has(> .pt-oc-text) { display: grid; grid-template-columns: minmax(0, 1fr) var(--answers-w);
-  grid-template-rows: repeat(5, auto) minmax(0, 1fr); align-content: start; gap: 0; padding: 0 var(--text-margin) 26px; }
+  grid-template-rows: repeat(5, auto) minmax(0, 1fr); align-content: start; gap: 0; padding: 0 var(--text-margin) 16px; }
 .pt-frise .pt-oc > .pt-cwho { grid-area: 1 / 1; }
 .pt-frise .pt-oc > .pt-fr-state { grid-area: 2 / 1 / auto / -1; }
 .pt-frise .pt-oc > .pt-fr-thread-closed { grid-area: 3 / 1 / auto / -1; }
@@ -104,26 +104,27 @@
   mask-image: linear-gradient(transparent, var(--text) var(--fade-top), var(--text) calc(100% - var(--fade-bottom)), transparent); }
 :root #app #view-pourtoi .pt-layout.pt-frise .pt-oc .pt-cbody.pt-more-below { --fade-bottom: 60px; }
 :root #app #view-pourtoi .pt-layout.pt-frise .pt-oc .pt-cbody.pt-scrolled { --fade-top: 28px; }
-.pt-oc-side { grid-area: 6 / 2; min-height: 0; margin: 0 -8px; padding: 0 8px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+.pt-oc-side { grid-area: 6 / 2; min-height: 0; margin: -10px -8px 0; padding: 0 8px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
 .pt-oc-side > * { flex: none; }
 :root #app #view-pourtoi .pt-layout.pt-frise .pt-oc > .pt-actions, :root #app #view-pourtoi .pt-layout.pt-frise .pt-oc > .pt-autos {
   grid-area: 1 / 2; align-self: center; min-width: 0; }
 :root #app #view-pourtoi .pt-layout.pt-frise .pt-oc > .pt-autos { gap: 4px; }
-.pt-frise .pt-oc .pt-cwho { display: flex; flex-wrap: wrap; align-items: baseline; align-content: center; min-height: 66px; gap: 12px; }
-.pt-frise .pt-oc .pt-cwho::before { content: ''; order: -2; align-self: center; width: 9px; height: 9px; transform: rotate(45deg);
+.pt-frise .pt-oc .pt-cwho { display: flex; align-items: center; flex-wrap: nowrap; min-height: 58px; gap: 12px; padding-right: 16px; }
+.pt-frise .pt-oc .pt-cwho::before { content: ''; order: -2; align-self: center; width: 9px; height: 9px; flex: none; transform: rotate(45deg);
   background: var(--project, var(--muted)); }
 .pt-frise .pt-oc .pt-av { display: none; }
 .pt-frise .pt-oc .pt-cfil { order: -1; flex: 0 1 auto; padding: 0; font: 500 17px var(--serif); color: var(--text-strong); }
 .pt-frise .pt-oc .pt-cwho :is(.pt-cage, .pt-corner) { margin-left: 0; }
 .pt-frise .pt-oc .pt-corner > :last-child { order: -1; }
-.pt-frise .pt-oc .pt-cname { font-weight: 400; font-size: 13px; color: var(--muted); }
+.pt-frise .pt-oc .pt-cname { flex: 0 1000 auto; min-width: 7ch; max-width: none; font-weight: 400; font-size: 13px; color: var(--muted); }
 .pt-frise .pt-ctitle { margin: var(--title-top, 4px) 0 12px; font-family: var(--serif); font-size: var(--title-size, 31px); font-weight: 400;
-  line-height: 1.15; letter-spacing: -.012em; color: var(--text-strong); text-wrap: balance; }
+  font-variation-settings: "opsz" 72; line-height: 1.15; letter-spacing: -.014em; color: var(--text-strong); text-wrap: balance; }
 .pt-frise .pt-oc .pt-qhead { flex-wrap: nowrap; }
-.pt-frise .pt-oc .pt-qtext :is(h1, h2, h3) { margin: 14px 0 6px; font: 400 17px/1.35 var(--serif); color: var(--text-strong); }
+.pt-frise .pt-oc .pt-qtext :is(h1, h2, h3) { margin: 14px 0 6px; font: 500 18px/1.35 var(--serif); font-variation-settings: "opsz" 30; color: var(--text-strong); }
 .pt-frise .pt-oc .pt-qtext :is(h1, h2, h3):first-child { margin-top: 0; }
 .pt-frise .pt-oc .pt-qtext :is(ul, ul ul) { list-style: '–  '; }
 .pt-frise .pt-oc .pt-qtext ul > li::marker { color: var(--muted); }
+.pt-frise .pt-oc .pt-qtext blockquote { border-left-color: color-mix(in srgb, var(--text) 26%, transparent); }
 
 /* the choices, one under the other: letter, label over its detail, then the advice and its bar */
 :root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; margin: 0 -8px 8px; }
