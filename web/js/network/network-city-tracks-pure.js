@@ -33,7 +33,7 @@ export const ROUND = 11;
  * Where a round looks for room along a track of two: the shares of its length it stays between,
  * the room it wants around, and how far a tower hides what lies behind it, seen from the front.
  */
-const SPOT = { from: 0.12, to: 0.88, tries: 24, room: 26, behind: 170, bite: 1.6 };
+const SPOT = { from: 0.12, to: 0.88, tries: 24, room: 26, behind: 170, bite: 2.7 };
 const DIRS = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
 const GOLDEN = Math.PI * (3 - Math.sqrt(5));
 

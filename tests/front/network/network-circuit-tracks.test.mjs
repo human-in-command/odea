@@ -116,5 +116,5 @@ test('a ring rather touches another ring than go under a tower', () => {
   const mine = track('a', 400), other = { ...track('a', 1), pad: { x: 374, z: 0 } };
   const wide = [{ id: 'a', repo: 'p', x: 0, z: 0, r: 360 }, { id: 'b', repo: 'p', x: 400, z: 0, r: 12 }];
   const at = pointAt(mine.tracks[0].points, clearSpot(mine, new Map([['n', mine], ['o', other]]), wide, 'me'));
-  assert.ok(at.x >= 360 + ROUND - 1.6 && at.x <= 388 - ROUND + 1.6, `${at.x}`);
+  assert.ok(at.x >= 360 + ROUND - 2.7 && at.x <= 388 - ROUND + 2.7, `${at.x}`);
 });
