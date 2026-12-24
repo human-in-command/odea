@@ -1,6 +1,7 @@
 package operations
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -91,8 +92,9 @@ func TestWarningLinesNameTheCommandThatFixesThem(t *testing.T) {
 	lines := warningLines(nil, "42", "12", []apiv3.DeckWarning{
 		{Code: apiv3.DeckWarningQuestionNotShown, Message: "The question is not shown."},
 	})
-	if len(lines) != 2 || lines[0] != "warning: The question is not shown." ||
-		!strings.HasPrefix(lines[1], "  fix: odea doc edit 42 12.<n>, ") {
+	if len(lines) != 3 || lines[0] != "warning: The question is not shown." ||
+		!strings.HasPrefix(lines[1], "  fix: odea doc edit 42 12.<n>, ") ||
+		!strings.HasPrefix(lines[2], `  then: odea doc edit 42 12 --question "" removes `) {
 		t.Errorf("question warning: %q", lines)
 	}
 }
@@ -146,5 +148,18 @@ func TestCheckQuestionEditStandsAlone(t *testing.T) {
 		if err := checkQuestionEdit(req); err == nil {
 			t.Errorf("--question %s: accepted", name)
 		}
+	}
+}
+
+func TestEmptyQuestionOnEditRemovesIt(t *testing.T) {
+	q, err := editedQuestionArg(A{"question": grammar.Str(" ")})
+	if err != nil || q == nil || *q != "" {
+		t.Fatalf("edit: got %v, %v; want an empty question", q, err)
+	}
+	if _, err := questionArg(A{"question": grammar.Str("")}); err == nil {
+		t.Error("doc new takes no empty question")
+	}
+	if body, _ := json.Marshal(deckQuestionRequest{Question: nonEmpty(*q)}); string(body) != `{"question":null}` {
+		t.Errorf("body = %s", body)
 	}
 }

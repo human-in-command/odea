@@ -29,6 +29,15 @@ func questionArg(a A) (*string, error) {
 	return &q, nil
 }
 
+// editedQuestionArg is --question on doc edit, where an empty value removes the
+// deck's question: it is returned as "".
+func editedQuestionArg(a A) (*string, error) {
+	if a.Any("question") != nil && strings.TrimSpace(a.String("question")) == "" {
+		return new(string), nil
+	}
+	return questionArg(a)
+}
+
 // checkRecommend refuses a --recommend the panel cannot take: without choices, or
 // out of their range. `again` is the command to retry, without its options.
 func checkRecommend(n *int64, choices []docChoice, again string) error {
@@ -74,18 +83,23 @@ func checkDocQuestionOptions(act string, a A) error {
 	return nil
 }
 
+// deckQuestionRequest: a null question removes it.
 type deckQuestionRequest struct {
-	Question string `json:"question"`
+	Question any `json:"question"`
 }
 
-// docEditQuestion sets the question of a document: odea doc edit <thread> <n> --question "…".
+// docEditQuestion sets the question of a document, or removes it when empty:
+// odea doc edit <thread> <n> --question "…".
 func (g *Operations) docEditQuestion(thread, deckID, question string) (Output, error) {
 	var r apiv3.DeckWrittenResponse
-	raw, err := g.sendTyped("PATCH", "/api/v3/threads/"+thread+"/decks/"+deckID, deckQuestionRequest{Question: question}, &r)
+	raw, err := g.sendTyped("PATCH", "/api/v3/threads/"+thread+"/decks/"+deckID, deckQuestionRequest{Question: nonEmpty(question)}, &r)
 	if err != nil {
 		return Output{}, err
 	}
 	line := "ok doc #" + deckID + " question set · thread " + thread
+	if question == "" {
+		line = "ok doc #" + deckID + " question removed · thread " + thread
+	}
 	return Output{Text: g.seenWith(line, thread, deckID, false, r.Warnings), Raw: raw}, nil
 }
 

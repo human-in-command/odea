@@ -104,7 +104,7 @@
           "type": "string",
           "value": "text",
           "max": 120,
-          "help": "a question kept on the document and read back by agents, not shown to the human (ask it in the title of a panel), one line, 120 characters at most; with new: the deck's question at creation; with edit <thread> <deck>: the deck's question, alone in the call"
+          "help": "a question kept on the document and read back by agents, not shown to the human (ask it in the title of a panel), one line, 120 characters at most; with new: the deck's question at creation; with edit <thread> <deck>: the deck's question, alone in the call, \"\" removes it"
         },
         {
           "name": "each",
