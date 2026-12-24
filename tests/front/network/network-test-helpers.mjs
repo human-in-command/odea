@@ -263,6 +263,11 @@ export function installFakeDom({ fetchHandler, computedStyle, mediaMatches } = {
         this.parentNode.insertBefore(item instanceof FakeNode ? item : new FakeTextNode(String(item)), this);
       }
     }
+    after(...items) {
+      if (!this.parentNode) return;
+      const next = this.parentNode.childNodes[this.parentNode.childNodes.indexOf(this) + 1];
+      for (const item of items) this.parentNode.insertBefore(item, next || null);
+    }
     replaceChildren(...items) {
       for (const c of this.childNodes) c.parentNode = null;
       this.childNodes = [];
@@ -574,6 +579,7 @@ export function createFakeVendor3D() {
       return this;
     }
     project() { return this; }
+    unproject() { return this; }
   }
   class Color {
     constructor(v = 0xffffff) { this.value = v; this.r = 1; this.g = 1; this.b = 1; }
