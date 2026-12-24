@@ -33,19 +33,6 @@ function headline(card) {
 }
 
 /** @param {HTMLElement} card */
-function arrangeImages(card) {
-  for (const img of /** @type {HTMLImageElement[]} */ ([...card.querySelectorAll('.pt-cbody img.msg-img')])) {
-    const group = img.parentElement;
-    img.dataset.span = imageSpan(group ? group.querySelectorAll(':scope > img.msg-img').length : 1);
-    if (img.dataset.arranged) continue;
-    img.dataset.arranged = '1';
-    const missing = () => img.replaceWith(h('span', { class: 'pt-img-missing', text: tp('pt.image_missing') }));
-    img.addEventListener('error', missing, { once: true });
-    if (img.complete && img.naturalWidth === 0) missing();
-  }
-}
-
-/** @param {HTMLElement} card */
 function showConfidences(card) {
   const q = question(card);
   if (!q || $('.pt-fr-conf', card)) return;
@@ -154,7 +141,15 @@ export function warmImages(content) {
  */
 export function dressCard(card, row) {
   headline(card);
-  arrangeImages(card);
+  for (const img of /** @type {HTMLImageElement[]} */ ([...card.querySelectorAll('.pt-cbody img.msg-img')])) {
+    const group = img.parentElement;
+    img.dataset.span = imageSpan(group ? group.querySelectorAll(':scope > img.msg-img').length : 1);
+    if (img.dataset.arranged) continue;
+    img.dataset.arranged = '1';
+    const missing = () => img.replaceWith(h('span', { class: 'pt-img-missing', text: tp('pt.image_missing') }));
+    img.addEventListener('error', missing, { once: true });
+    if (img.complete && img.naturalWidth === 0) missing();
+  }
   if (!card.classList.contains('pt-fr-past')) { showConfidences(card); armCard(card); }
   gestures(card);
   columns(card);
