@@ -332,6 +332,8 @@ const MODULES = [
   'network/network-forest-look-pure.js',
   'network/network-forest-lots-pure.js',
   'network/network-forest-marks.js',
+  'network/network-forest-messages-pure.js',
+  'network/network-forest-messages.js',
   'network/network-forest-model-pure.js',
   'network/network-forest-places-pure.js',
   'network/network-forest-pure.js',

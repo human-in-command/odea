@@ -12,12 +12,14 @@ import { hourLabel, zoneOffsetMs } from './network-forest-data-pure.js';
 import { createBar } from './network-forest-bar.js';
 import { bindCamera } from './network-forest-gestures.js';
 import { REDUCED } from './network-palette.js';
-import { buildColumnsMesh, chainsOf, columnStates, rgbOfHex } from './network-forest-columns-pure.js';
+import { buildColumnsMesh, chainsOf, columnStates, lifeAt, rgbOfHex } from './network-forest-columns-pure.js';
 import { livesOf, periodStartOf } from './network-forest-model-pure.js';
 import { placesOfText, placesStep, placesToText, placingOf } from './network-forest-kept-places-pure.js';
 import { disposeColumns, makeColumns, setColumns, setInstant, setStates } from './network-forest-columns.js';
 import { lightProjectColor } from './network-view-colors-pure.js';
 import { activity } from './network-forest-activity.js';
+import { discussionModel, islandsOf } from './network-forest-messages-pure.js';
+import { disposeMessages, frameMessages, makeMessages, setMessages } from './network-forest-messages.js';
 export { NAME_RETURN_WAIT_MS } from './network-view-names-pure.js';
 import { lives } from './network-forest-time.js';
 
@@ -184,6 +186,8 @@ function step(v, now) {
     buildModel(v, Math.floor(Date.now() / BUILD_MS) * BUILD_MS);
   }
   updateInstant(v, minute);
+  if (v.msg) frameMessages(v.msg, { atMs: minute + s.at * MINUTE, at: levelOf(s.at), dist: s.d, width: v.width, height: v.height,
+    focus: 0, dt, works: worksByRepo(v, minute + s.at * MINUTE) });
   v.renderer.render(v.scene, v.camera);
   drawHours(v, minute, levelOf(s.at));
   v.bar.update({ first: v.first, goal: s.goal, at: s.at, playing: s.play, lang: currentAppLanguage(), nowMs: minute });
@@ -404,6 +408,48 @@ function buildModel(v, nowMs) {
     v.statesKey = '';
   }
   v.columns = columns;
+  buildMessagesOf(v, { chains, colour, placed: step.shown, minute: Math.floor(Date.now() / MINUTE) * MINUTE });
+}
+
+/**
+ * @param {any} v
+ * @param {{ chains: any[][], colour: Map<string, [number, number, number] | null>, placed: Map<string, { x: number, z: number }>, minute: number }} input
+ */
+function buildMessagesOf(v, input) {
+  const m = v.model;
+  const signature = `${input.minute}|${m.light ? 1 : 0}|${v.signature}|${m.messages.size}`;
+  if (signature === v.messagesSignature) return;
+  v.messagesSignature = signature;
+  if (!v.msg || v.msg.light !== !!m.light) {
+    if (v.msg) disposeMessages(v.msg);
+    v.msg = makeMessages(v.THREE, !!m.light);
+    v.scene.add(v.msg.group);
+  }
+  const discussion = discussionModel({ messages: m.messages.values(), chains: input.chains, placeOf: (/** @type {string} */ root) => input.placed.get(root) });
+  /** @type {{ repo: string, x: number, z: number, R: number, rgb: [number, number, number] }[]} */
+  const islands = [];
+  for (const isl of islandsOf(v.columns.map((/** @type {any} */ c) => ({ repo: c.chain[0].sess.repo, x: c.place.x, z: c.place.z })))) {
+    const hex = m.tints.get(isl.repo);
+    const rgb = hex ? rgbOfHex((m.light && lightProjectColor(hex)) || hex) : null;
+    if (rgb) islands.push({ ...isl, rgb });
+  }
+  setMessages(v.msg, { nowMs: input.minute, placeOf: (/** @type {string} */ root) => input.placed.get(root),
+    rgbOf: (/** @type {string} */ root) => input.colour.get(root) ?? null, threads: discussion.threads, births: discussion.births,
+    humans: discussion.humans, islands });
+}
+
+/**
+ * @param {any} v
+ * @param {number} atMs
+ * @returns {Map<string, number>} the sessions at work in each project at the instant
+ */
+function worksByRepo(v, atMs) {
+  const out = new Map();
+  for (const c of v.columns) {
+    const life = lifeAt(c.chain, atMs);
+    if (life && v.model.works.get(life.code) === true) out.set(c.chain[0].sess.repo, (out.get(c.chain[0].sess.repo) || 0) + 1);
+  }
+  return out;
 }
 
 export function closeForestNew() {
@@ -413,6 +459,7 @@ export function closeForestNew() {
   cancelAnimationFrame(v.frame);
   v.unbind();
   disposeColumns(v.columnsView);
+  if (v.msg) disposeMessages(v.msg);
   v.renderer.dispose();
   v.renderer.forceContextLoss();
   v.root.remove();
