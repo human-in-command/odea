@@ -34,10 +34,10 @@ export function nextRead(held, at, now, reach) {
   if (!held || at < held.from || at > held.to + AHEAD) {
     return { until: at >= now - AHEAD ? null : at + AHEAD, hours: SLICE_H };
   }
-  if (held.from > now - reach + AHEAD) return { until: held.from, hours: SLICE_H };
   if (now - held.to > STALE_MS && at >= held.to - AHEAD) {
     return { until: now - held.to < AHEAD ? null : held.to + SLICE_H * HOUR, hours: now - held.to < AHEAD ? 1 : SLICE_H };
   }
+  if (held.from > now - reach + AHEAD) return { until: held.from, hours: SLICE_H };
   return null;
 }
 
@@ -64,6 +64,33 @@ export function trimmed(held, at) {
   if (!held) return null;
   const from = Math.max(held.from, at - HELD_MS), to = Math.min(held.to, at + HELD_MS);
   return from < to ? { from, to } : null;
+}
+
+/** @typedef {Map<string, Map<number, number>>} Contexts tokens by instant, by session code */
+
+/**
+ * Adds the context a read carries, if any, to what is held.
+ *
+ * @param {Contexts} into
+ * @param {{since: string, step_s: number, sessions: {session_code: string, slots: number[]|null,
+ *   tokens: number[]|null}[]|null}|null|undefined} context
+ */
+export function addContext(into, context) {
+  if (!context) return;
+  const since = Date.parse(context.since);
+  for (const s of context.sessions || []) {
+    const series = into.get(s.session_code) || new Map();
+    (s.slots || []).forEach((slot, i) => series.set(since + slot * context.step_s * 1000, (s.tokens || [])[i] || 0));
+    into.set(s.session_code, series);
+  }
+}
+
+/** Forgets the context measured before an instant. @param {Contexts} contexts @param {number} from */
+export function dropContext(contexts, from) {
+  for (const [code, series] of contexts) {
+    for (const at of series.keys()) if (at < from) series.delete(at);
+    if (!series.size) contexts.delete(code);
+  }
 }
 
 /** How long to wait before reading again after `failures` failed reads in a row: longer each

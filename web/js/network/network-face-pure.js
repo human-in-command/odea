@@ -27,7 +27,8 @@ const GONE_MS = HOUR;
 /**
  * @typedef {{id: string, repo: string, codes: string[], code: string, name: string, born: number,
  *   end: number, launcher: string|null, busy: boolean, work: (number|null)[],
- *   context: (number|null)[]}} Column `end` is Infinity while it lives
+ *   context: (number|null)[], fine?: [number, number][]}} Column `end` is Infinity while it lives;
+ *   `fine` the context measured every few minutes, oldest first, as `[instant, tokens]`
  * @typedef {{id: number, thread: number, code: string|null, readers?: string[]|null,
  *   at: number, human?: boolean, sentAt?: number}} Message
  * @typedef {{id: string, from: string|null, to: string, at: number, message: number, count: number}} Veil
@@ -58,6 +59,19 @@ export function columnsOf(sessions) {
   return [...out.values()];
 }
 
+/**
+ * Gives each column the finer measures of its sessions, when the history carries them.
+ *
+ * @param {Column[]} columns @param {Map<string, Map<number, number>>} contexts by session code
+ */
+export function withContext(columns, contexts) {
+  for (const c of columns) {
+    const points = c.codes.flatMap((code) => [...contexts.get(code) || []]);
+    if (points.length) c.fine = points.sort((a, b) => a[0] - b[0]);
+  }
+  return columns;
+}
+
 /** The column of each session code. @param {Column[]} columns */
 export const byCode = (columns) => new Map(columns.flatMap((c) => c.codes.map((code) => /** @type {[string, Column]} */ ([code, c]))));
 
@@ -67,6 +81,16 @@ const slot = (/** @type {number} */ length, /** @type {number} */ ms, /** @type 
 
 /** The last context known at an instant, in tokens. @param {Column} c @param {number} ms @param {number} now */
 export function contextAt(c, ms, now) {
+  // before the first measure held, the half hours tell
+  if (c.fine && c.fine[0][0] <= ms) {
+    let low = 0, high = c.fine.length - 1;
+    while (low < high) {
+      const mid = (low + high + 1) >> 1;
+      if (c.fine[mid][0] <= ms) low = mid; else high = mid - 1;
+    }
+    // a measure older than a half hour may stand before a hole in what was read
+    if (ms - c.fine[low][0] <= HALF_MS) return c.fine[low][1];
+  }
   if (c.context.length === 1) return c.context[0] || 0;
   for (let i = Math.min(c.context.length - 1, slot(c.context.length, ms, now)); i >= 0; i--) {
     const v = c.context[i];

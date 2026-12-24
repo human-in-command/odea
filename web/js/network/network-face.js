@@ -13,15 +13,15 @@ import { lensDepth } from './network-forest-pure.js';
 import { REDUCED, paletteScene } from './network-palette.js';
 import { getSceneCtx } from './network-graph.js';
 import { GROUND, REACH_MS, byCode, columnsOf, contextAt, facePlaces, gone, lineageOf, presence, radiusOf, shownOfProject, sliceOf, talkOf,
-  veilsOf, worksAt } from './network-face-pure.js';
+  veilsOf, withContext, worksAt } from './network-face-pure.js';
 import { FACE_HEIGHT, addBranch, addCap, addColumn, addLine, addLink, emptyShape, faceMesh, faceUniforms, linkCurve } from './network-face-mesh.js';
 
 /** The inks of the view, the `--face-*` tokens: read when it opens, and again with each theme. */
-let GOLD = '', PALE = '', OPEN = '', PLAIN = '', SUN_CORE = '';
+let GOLD = '', PALE = '', OPEN = '', PLAIN = '', SUN_CORE = '', PAPER = '', STRONG = '';
 function readInks() {
   const css = getComputedStyle(document.documentElement);
   const ink = (/** @type {string} */ name) => css.getPropertyValue(`--face-${name}`).trim();
-  [GOLD, PALE, OPEN, PLAIN, SUN_CORE] = ['gold', 'link', 'open', 'project', 'sun'].map(ink);
+  [GOLD, PALE, OPEN, PLAIN, SUN_CORE, PAPER, STRONG] = ['gold', 'link', 'open', 'project', 'sun', 'ground', 'strong'].map(ink);
 }
 /** Where the three projects on screen stand: before, left, right. */
 const STANDS = [{ x: 0, z: 0, dim: 1, scale: 1 }, { x: -2150, z: -1600, dim: 0.75, scale: 0.85 }, { x: 2150, z: -1600, dim: 0.75, scale: 0.85 }];
@@ -31,7 +31,7 @@ const SUN = { x: GROUND * 1.25, z: GROUND * 0.5 };
 const HOURS_X = -GROUND - 260;
 /** The longest branch drawn for a birth, in scene units. */
 const BRANCH = 260;
-const GLIDE_MS = 700, DROP_MS = 1400, NAMES = 5, SEG_MS = 10 * 60 * 1000;
+const GLIDE_MS = 700, DROP_MS = 1400, NAMES = 5, SEG_MS = 5 * 60 * 1000;
 
 let view = /** @type {any} */ (null);
 
@@ -51,6 +51,7 @@ function open(/** @type {any} */ THREE, /** @type {any} */ host, /** @type {any}
   root.style.cssText = 'position:absolute;inset:0;z-index:5;background:var(--face-ground);overflow:hidden;touch-action:none';
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+  renderer.setClearColor(PAPER);
   const labels = h('div');
   labels.style.cssText = 'position:absolute;inset:0;pointer-events:none;color:var(--face-text);font-size:13px';
   root.append(renderer.domElement, labels);
@@ -164,7 +165,7 @@ function addBirth(/** @type {any} */ shape, /** @type {any} */ p, /** @type {any
 
 /** The lineage of the column under the pointer, lit. */
 function buildLineage(/** @type {any} */ v, /** @type {any} */ p, /** @type {any} */ data, /** @type {any} */ tint) {
-  const shape = emptyShape(), births = emptyShape(), color = inkOf(v, tint).lerp(new v.THREE.Color(1, 1, 1), 0.7);
+  const shape = emptyShape(), births = emptyShape(), color = inkOf(v, tint).lerp(inkOf(v, STRONG), 0.7);
   const ids = v.hover ? lineageOf(data.columns, data.codes, v.hover) : new Set();
   for (const c of data.columns) {
     const q = ids.has(c.id) && p.places.get(c.id);
@@ -200,14 +201,14 @@ function swap(/** @type {any} */ v, /** @type {any} */ p, /** @type {any} */ nam
 }
 
 function buildColumns(/** @type {any} */ v, /** @type {any} */ p, /** @type {any} */ columns, /** @type {any} */ data, /** @type {any} */ tint) {
-  const shape = emptyShape(), births = emptyShape(), { at, now, base } = data, white = new v.THREE.Color(1, 1, 1);
+  const shape = emptyShape(), births = emptyShape(), { at, now, base } = data, strong = inkOf(v, STRONG), paper = inkOf(v, PAPER);
   const hue = inkOf(v, tint), seconds = (/** @type {any} */ ms) => (ms - base) / 1000;
   const list = [...columns].sort((a, b) => p.places.get(a.id).z - p.places.get(b.id).z);
   for (const c of list) {
     const from = Math.max(c.born, now - REACH_MS), to = Math.min(c.end, now);
     if (to <= from) continue;
     const lit = worksAt(c, at, now), here = presence(c, at), { x, z } = p.places.get(c.id);
-    const color = lit ? deep(hue) : hue.clone().multiplyScalar(0.7);
+    const color = lit ? deep(hue) : hue.clone().lerp(paper, 0.3);
     const level = (/** @type {any} */ t) => ({ when: seconds(t), r: radiusOf(contextAt(c, t, now)), color,
       alpha: (lit ? 0.92 - 0.3 * Math.max(0, (at - t) / REACH_MS) : 0.56 - 0.18 * Math.max(0, (at - t) / REACH_MS)) * here });
     const levels = [level(from)];
@@ -216,8 +217,8 @@ function buildColumns(/** @type {any} */ v, /** @type {any} */ p, /** @type {any
     addColumn(shape, x, z, levels);
     const ended = c.end <= now;
     addCap(shape, x, z, levels[levels.length - 1].r * (ended ? 1.25 : 1), seconds(to),
-      lit ? hue.clone().lerp(white, 0.3) : hue.clone().multiplyScalar(ended ? 0.95 : 0.85), (ended ? 0.85 : lit ? 0.95 : 0.7) * here);
-    addBirth(births, p, c, data, hue.clone().lerp(white, 0.2), 0.34 * here, 7);
+      lit ? hue.clone().lerp(strong, 0.3) : hue.clone().lerp(paper, ended ? 0.05 : 0.15), (ended ? 0.85 : lit ? 0.95 : 0.7) * here);
+    addBirth(births, p, c, data, hue.clone().lerp(strong, 0.2), 0.34 * here, 7);
   }
   swap(v, p, 'columns', shape, 'column');
   swap(v, p, 'births', births, 'branch');
@@ -387,7 +388,8 @@ function writeDrops(/** @type {any} */ v, /** @type {any} */ data) {
  * Each frame: shows the face view of this instant, opening it if needed.
  *
  * @param {{THREE: any, host: HTMLElement, at: number, now: number, sessions: any[], threads: any[],
- *   messages: Map<number, any>, opened: Map<number, any>, tints: Map<string, string>,
+ *   messages: Map<number, any>, opened: Map<number, any>, contexts: Map<string, Map<number, number>>,
+ *   tints: Map<string, string>,
  *   human: string, stamp: string, scroll: (ms: number) => void, fail: (error: unknown) => void}} input
  */
 export function drawFace(input) {
@@ -414,7 +416,7 @@ export function drawFace(input) {
 
   let data = v.data;
   if (rebuild) {
-    const columns = columnsOf(input.sessions), codes = byCode(columns);
+    const columns = withContext(columnsOf(input.sessions), input.contexts), codes = byCode(columns);
     const talk = talkOf(input.threads, input.messages.values(), codes);
     const busy = new Map();
     for (const c of columns) if (shownOfProject([c], c.repo, input.now).length) busy.set(c.repo, (busy.get(c.repo) || 0) + (c.busy ? 100 : 1));
@@ -431,7 +433,8 @@ export function drawFace(input) {
       const placed = here.map((c) => `${c.id}${gone(c, input.now) ? '-' : ''}`).join();
       if (placed !== p.placed) { p.placed = placed; p.places = facePlaces(here, talk.members, talk.said, input.now); }
       const hour = Math.floor(input.at / (30 * 60000));
-      const key = `${placed}|${hour}|${Math.floor(input.now / 60000)}|${base}|${here.map((c) => (c.busy ? 1 : 0)).join('')}|${input.tints.get(repo)}`;
+      const measured = here.reduce((n, c) => n + (c.fine?.length || 0), 0);
+      const key = `${placed}|${measured}|${hour}|${Math.floor(input.now / 60000)}|${base}|${here.map((c) => (c.busy ? 1 : 0)).join('')}|${input.tints.get(repo)}`;
       if (key !== p.columns) { p.columns = key; buildColumns(v, p, here, data, input.tints.get(repo) || PLAIN); }
       const links = `${placed}|${input.messages.size}|${base}`;
       if (links !== p.links) { p.links = links; buildLinks(v, p, data); }

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { HELD_MS, heldAfter, nextRead, trimmed, retryDelay } from '../../../web/js/network/network-forest-history-pure.js';
+import { HELD_MS, addContext, dropContext, heldAfter, nextRead, trimmed, retryDelay } from '../../../web/js/network/network-forest-history-pure.js';
 
 const H = 3600000, now = 100 * H, reach = 8 * H;
 
@@ -33,6 +33,21 @@ test('a read cut short is held from where to resume; reads that touch join, othe
 test('what lies far from the instant looked at is let go', () => {
   assert.deepEqual(trimmed({ from: now - 9 * H, to: now }, now), { from: now - HELD_MS, to: now });
   assert.equal(trimmed({ from: now - H, to: now }, now - 9 * H), null);
+});
+
+test('the present is caught up before older slices', () => {
+  assert.deepEqual(nextRead({ from: now - 2 * H, to: now - 60000 }, now, now, reach), { until: null, hours: 1 });
+});
+
+test('the context of the reads is added by session and instant, then let go', () => {
+  const into = new Map(), since = new Date(now).toISOString();
+  addContext(into, null);
+  addContext(into, { since, step_s: 300, sessions: [{ session_code: 'a', slots: [0, 2], tokens: [10, 30] }] });
+  assert.deepEqual([...into.get('a')], [[now, 10], [now + 600000, 30]]);
+  dropContext(into, now + 1);
+  assert.deepEqual([...into.get('a')], [[now + 600000, 30]]);
+  dropContext(into, now + H);
+  assert.equal(into.size, 0);
 });
 
 test('after failed reads the next one waits longer each time, ten minutes at most', () => {
