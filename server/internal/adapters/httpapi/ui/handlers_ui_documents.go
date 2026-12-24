@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
+	uiapp "odea/server/internal/app/ui"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -257,6 +258,7 @@ func (h *Handler) filterDeckItemsByContext(
 	allItems []DeckInboxItem,
 	contextMode string,
 	threadFilter *int64,
+	unread *uiapp.UnreadParts,
 ) ([]DeckInboxItem, map[int64]httpx.ThreadContext) {
 	// The work/personal context filter: a document carries the derived context of its thread
 	// and leaves the list, its counts and its total when that context is the other one. A read
@@ -274,6 +276,12 @@ func (h *Handler) filterDeckItemsByContext(
 		}
 	}
 	contexts := h.reads().LoadThreadContexts(ctx, userID, threadIDs)
+	// Every thread the filter reads names the parts it could not read, kept or hidden:
+	// a failed read hides its documents under a space filter instead of passing them off
+	// as absent from that space.
+	for _, it := range allItems {
+		unread.Add(contexts[it.row.ThreadID].Unread...)
+	}
 	kept := allItems[:0]
 	for _, it := range allItems {
 		if domain.SpaceSetVisible(contexts[it.row.ThreadID].Spaces, contextMode) {
@@ -288,7 +296,11 @@ type DeckInboxPageJSON struct {
 	Total      int                 `json:"total"`
 	HasMore    bool                `json:"has_more"`
 	NextCursor *string             `json:"next_cursor"`
-	Counts     deckViewCountsJSON  `json:"counts"`
+	// Unread names the parts of the document threads' contexts that could not be read: an
+	// unreadable one hides its documents under a space filter instead of passing them off as
+	// absent from that space. The list of codes can grow.
+	Unread []apiv3.UnreadPart `json:"unread,omitempty"`
+	Counts deckViewCountsJSON `json:"counts"`
 }
 
 func (h *Handler) renderDeckInboxPage(
@@ -298,6 +310,7 @@ func (h *Handler) renderDeckInboxPage(
 	contexts map[int64]httpx.ThreadContext,
 	params listDocumentsQuery,
 	now time.Time,
+	unread *uiapp.UnreadParts,
 ) (DeckInboxPageJSON, error) {
 	counts := countDeckViews(allItems)
 	filtered := make([]DeckInboxItem, 0, len(allItems))
@@ -342,6 +355,11 @@ func (h *Handler) renderDeckInboxPage(
 		}
 		contexts = h.reads().LoadThreadContexts(ctx, userID, pageThreadIDs)
 	}
+	// Name the parts of the page's thread contexts that could not be read, whether the
+	// contexts came from the context filter or were loaded here for the page.
+	for _, it := range pageSlice {
+		unread.Add(contexts[it.row.ThreadID].Unread...)
+	}
 
 	outItems := make([]DeckInboxItemJSON, 0, len(pageSlice))
 	for _, it := range pageSlice {
@@ -365,6 +383,7 @@ func (h *Handler) renderDeckInboxPage(
 		HasMore:    hasMore,
 		NextCursor: nextCursor,
 		Counts:     counts.toJSON(),
+		Unread:     unread.List(),
 	}, nil
 }
 
@@ -397,8 +416,9 @@ func (h *Handler) HandleUIListDocumentsParity(w http.ResponseWriter, r *http.Req
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	filteredByContext, contexts := h.filterDeckItemsByContext(r.Context(), actor.UserID, allItems, params.contextMode, params.threadFilter)
-	payload, err := h.renderDeckInboxPage(r.Context(), actor.UserID, filteredByContext, contexts, params, now)
+	unread := uiapp.NewUnreadParts(h.deps.Logger)
+	filteredByContext, contexts := h.filterDeckItemsByContext(r.Context(), actor.UserID, allItems, params.contextMode, params.threadFilter, unread)
+	payload, err := h.renderDeckInboxPage(r.Context(), actor.UserID, filteredByContext, contexts, params, now, unread)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return

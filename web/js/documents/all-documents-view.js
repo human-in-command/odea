@@ -12,7 +12,7 @@ import { memoryOf, rememberedView } from './all-documents-pure.js';
  * @typedef {import('./all-documents-basics-pure.js').DocItem} DocItem
  * @typedef {import('./all-documents-basics-pure.js').ViewInput} ViewInput
  * @typedef {ReturnType<typeof import('./all-documents-pure.js').line>} LineView
- * @typedef {{ items?: DocItem[] | null, has_more?: boolean, next_cursor?: unknown, counts?: Record<string, unknown> | null }} Page
+ * @typedef {{ items?: DocItem[] | null, has_more?: boolean, next_cursor?: unknown, counts?: Record<string, unknown> | null, unread?: unknown[] }} Page
  * @typedef {{ cle: string, cibles: DocItem[] }} Confirmation
  * @typedef {{ texte: string, annuler?: (() => void) | null, erreur?: boolean }} Banner
  * @typedef {{ lire: (chemin: string, opts?: unknown) => Promise<Page>, envoyer: (chemin: string, corps: unknown) => Promise<{ unknown?: unknown[] } | null | undefined>, surComptes?: (counts: Record<string, unknown>) => void, maintenant?: () => Date }} MountOptions
@@ -38,6 +38,9 @@ import { memoryOf, rememberedView } from './all-documents-pure.js';
  * @property {Banner | null} banner
  * @property {ReturnType<typeof setTimeout> | null} bannerMinute
  * @property {Map<unknown, { sig: string, node: HTMLElement }>} lines
+ * @property {any[]} listUnread
+ * @property {string | null} lastUnreadText
+ * @property {HTMLElement | null} unreadLine
  * @property {HTMLElement} column
  * @property {HTMLElement} head
  * @property {HTMLElement} chips
