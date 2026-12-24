@@ -7,7 +7,6 @@
 import { isCard, isContent, isToReview, cardTitle, isUntitledDiagram, lines } from './decks-blocks-pure.js';
 import { blockChoices } from './decks-choices-pure.js';
 import { textPreview, laidOutRows } from './decks-review-pure.js';
-import { classifyDeckAttachment } from './decks-attachments-pure.js';
 import { recommendedKey } from './decks-answer-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
 
@@ -21,22 +20,23 @@ import { tp } from '../i18n/i18n-pure.js';
  */
 export const TABLE_MIN = 3;
 
+/** Beyond this many characters, a row does not show the whole of its second line. */
+const ROW_LINE_MAX = 80;
+
 /** @param {DeckBlock} b @returns {DeckChoice[]} */
 const choicesOf = (b) => blockChoices(/** @type {Parameters<typeof blockChoices>[0]} */ (b));
 
-/** @param {DeckBlock} b an image block, or a text with a Markdown image */
-const showsImage = (b) => (b.type === 'attachment'
-  ? classifyDeckAttachment(b.attachment) === 'image'
-  : /!\[[^\]]*\]\(/.test(String(b.content || '')));
+/** @param {DeckBlock} b a panel that carries a file, or a text with a Markdown image */
+const showsMedia = (b) => b.type === 'attachment' || /!\[[^\]]*\]\(/.test(String(b.content || ''));
 
 /**
- * The panels a row cannot say: those that show an image, stand in a side-by-side row (its
+ * The panels a row cannot say: those that show a file or an image, stand in a side-by-side row (its
  * first one included) or hold several contents.
  * @param {DeckBlock[]} blocks
  * @returns {Set<number>}
  */
 function keptAsCards(blocks) {
-  const out = new Set(blocks.filter(showsImage).map((b) => b.id));
+  const out = new Set(blocks.filter(showsMedia).map((b) => b.id));
   for (const row of laidOutRows(blocks, blocks)) {
     if (row.length > 1) for (const b of row) out.add(b.id);
   }
@@ -128,22 +128,18 @@ export function diagramName(rank) {
  * caption when it has one, else its rank in the deck ({@link diagramRanks}).
  * @param {DeckBlock} b
  * @param {number} [rank] the diagram's rank in the deck, when it is an untitled diagram
- * @returns {{ title: string, line: string }}
+ * @returns {{ title: string, line: string, more: boolean }}
  */
 export function rowText(b, rank) {
-  if (b.type === 'attachment') {
-    const name = b.caption || (b.attachment && b.attachment.name) || `#${b.id}`;
-    return { title: String(name), line: '' };
-  }
   const l = lines(b).filter((x) => x.trim());
   if (isUntitledDiagram(b)) {
     const caption = String(/** @type {{ caption?: unknown }} */ (b).caption || '').trim();
-    if (caption) return { title: caption, line: '' };
-    return { title: diagramName(rank), line: '' };
+    if (caption) return { title: caption, line: '', more: false };
+    return { title: diagramName(rank), line: '', more: false };
   }
-  const title = cardTitle(b);
-  if (title) return { title, line: plain(l[1] || '') };
-  return { title: plain(l[0] || '') || `#${b.id}`, line: plain(l[1] || '') };
+  const line = plain(l[1] || '');
+  const title = cardTitle(b) || plain(l[0] || '') || `#${b.id}`;
+  return { title, line, more: l.length > 2 || Math.max(title.length, line.length) > ROW_LINE_MAX };
 }
 
 /**

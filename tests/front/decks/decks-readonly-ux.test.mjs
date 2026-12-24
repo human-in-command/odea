@@ -678,7 +678,7 @@ test('deck and document screens wire reopen banner, read-only footer, and modal 
       renderedText: () => globalThis.document.createElement('div'),
       tid: 42,
       state,
-      videoWorkshop: () => ({}),
+      mediaViewer: () => ({}),
       renders: { take: (_k, fn) => fn() },
       isNatureReading: () => false,
       pill: () => globalThis.document.createElement('span'),
@@ -755,7 +755,7 @@ test('deck and document screens wire reopen banner, read-only footer, and modal 
     assert.equal(modalRo.querySelector('span').textContent, 'Thread closed — read-only.');
     assert.ok(modalRo.querySelector('button'));
     const titles = bModal.querySelector('.trv-bmodal-nav').querySelectorAll('button').map((x) => x.getAttribute('title') || x.title);
-    assert.deepEqual(titles, ['Previous block (←)', 'Next block (→)', 'Close (Esc)']);
+    assert.deepEqual(titles, ['Previous block (←)', 'Next block (→)', 'Full screen', 'Close (Esc)']);
     modalApi.openBlockModal(1);
     assert.equal(bModal.querySelector('.trv-bmodal-empty').textContent, 'No remarks on this block.');
     modalApi.closeBlockModal(false);

@@ -25,12 +25,13 @@ import { ic } from './decks-screen-shared.js';
 /** @param {TableContext} ctx @param {DeckBlock} b @param {TableGroup} group @param {Map<number, number>} ranks */
 function rowOf(ctx, b, group, ranks) {
   const { state, brs, choose, decide, openBlockModal, readOnlyReasonFor, propositionsMark } = ctx;
-  const { title, line } = rowText(b, ranks.get(b.id));
+  const { title, line, more } = rowText(b, ranks.get(b.id));
   const roReason = readOnlyReasonFor(b);
   const advised = recommendedKey(b);
   const open = h('button', { class: 'trv-trow-t', type: 'button', title: tp('te.read_full'), dataset: { f: `t${b.id}` } },
     h('span', { class: 'trv-trow-title', text: title }),
-    line ? h('span', { class: 'trv-trow-line', text: line }) : null);
+    line ? h('span', { class: 'trv-trow-line', text: line }) : null,
+    more ? h('span', { class: 'trv-trow-more', text: tp('te.read_full') }) : null);
   open.addEventListener('click', () => { choose(b.id, false); openBlockModal(b.id); });
   const n = (b.remarks || []).length;
   const rqState = blockCommentButtonState({ readOnlyReason: roReason || undefined, remarkCount: n });

@@ -19,7 +19,7 @@ import { ic, localStorage } from './decks-screen-shared.js';
 /**
  * @typedef {{
  *   quit: () => void, state: DeckState, drawMenu: () => void, draw: (force?: boolean) => void,
- *   setView: (view: string, byHand?: boolean) => void, hostName: HTMLElement,
+ *   hostName: HTMLElement,
  * }} TopContext
  */
 
@@ -28,7 +28,7 @@ import { ic, localStorage } from './decks-screen-shared.js';
  * @param {TopContext} ctx
  */
 export function createDeckTop({
-  quit, state, drawMenu, draw, setView, hostName,
+  quit, state, drawMenu, draw, hostName,
 }) {
   // -- the top
   const backB = h('button', { class: 'docv-b trv-retour', type: 'button', 'aria-label': tp('te.back_list'),
@@ -55,9 +55,8 @@ export function createDeckTop({
   const help = h('div', { class: 'trv-help', hidden: true, role: 'dialog', 'aria-label': tp('te.shortcuts') });
   // decision shortcuts follow the document choices
   const SHORTCUTS = {
-    trancher: (/** @type {DeckChoice[]} */ ch, /** @type {boolean} */ g) => [...ch.map((c, i) => [choiceShortcut(c, i, ch), c.label.toLowerCase()]),
-      ...(g ? [['← → ↑ ↓', tp('te.sc_move')], ['⏎', tp('te.sc_open_list')]] : [[tp('te.key_space'), tp('te.sc_later')], ['J K', tp('te.sc_next_prev')]]),
-      ['C', tp('te.sc_remark')], ['G', g ? tp('te.sc_list') : tp('te.sc_grid')]],
+    trancher: (/** @type {DeckChoice[]} */ ch) => [...ch.map((c, i) => [choiceShortcut(c, i, ch), c.label.toLowerCase()]),
+      [tp('te.key_space'), tp('te.sc_later')], ['J K', tp('te.sc_next_prev')], ['C', tp('te.sc_remark')]],
     lire: () => [['J K', tp('te.sc_next_prev')], ['C', tp('te.sc_remark')]],
   };
   const helpCtrl = bindDialog({
@@ -77,23 +76,6 @@ export function createDeckTop({
   // answering" for a deck to decide (the first large when everything is decided, discreet
   // while some remain), "It's for me" for a note. "I'm done" disappears (drawActions).
   const docActions = h('div', { class: 'trv-gdoc', role: 'group', 'aria-label': tp('te.actions_aria') });
-  // unified toggle Board mode / Grid + Diff button
-  const viewB = (
-    /** @type {string} */ view, /** @type {string} */ icon, /** @type {string} */ label,
-    /** @type {string | null} */ keyKey = null,
-  ) => {
-    const b = h('button', { class: 'trv-toggle-b', type: 'button', dataset: { vue: view }, title: keyKey ? `${label} (${keyKey})` : label, 'aria-label': label },
-      icon ? ic(icon) : null, h('span', { class: 'trv-toggle-l', text: label }), keyKey ? h('kbd', { text: keyKey }) : null);
-    b.addEventListener('click', () => setView(view, true));
-    return b;
-  };
-  const doToggle = (/** @type {string} */ cssClass) => h('div', { class: `trv-toggle ${cssClass}`, role: 'group', 'aria-label': tp('te.mode_aria'), hidden: true },
-    // the icon is a TRACES key ('liste', 'grille'), never a translated label: the French
-    // words coincide, the English ones do not exist as icons.
-    viewB('planche', 'liste', tp('te.mode_board')),
-    viewB(tp('te.sc_grid'), 'grille', tp('te.mode_grid'), 'G'));
-  const toggle = doToggle('barre');
-  const mToggle = doToggle('mobile');
   const colsBar = h('div', { class: 'trv-toggle trv-cols-bar', role: 'group', 'aria-label': tp('te.cols_aria'), hidden: true },
     ...[1, 2, 3].map((n) => {
       const b = h('button', { class: 'trv-toggle-b trv-col-b', type: 'button', dataset: { cols: String(n) },
@@ -130,5 +112,5 @@ export function createDeckTop({
     draw(true);
   });
 
-  return { backB, onTitle, title, segG, seg, bMenu, menu, menuCtrl, help, helpCtrl, SHORTCUTS, closeHelp, destroyTop, corner, docActions, toggle, mToggle, colsBar, sizeBar, bDiff };
+  return { backB, onTitle, title, segG, seg, bMenu, menu, menuCtrl, help, helpCtrl, SHORTCUTS, closeHelp, destroyTop, corner, docActions, colsBar, sizeBar, bDiff };
 }

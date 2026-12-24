@@ -23,9 +23,13 @@ class SelectionTest(unittest.TestCase):
     def test_docs_only_runs_the_tool_name_guard(self):
         self.assertEqual(names(["AGENT_GUIDES/testing.md"]), ["tool name guard"])
 
+    def test_code_change_runs_the_comment_ceilings(self):
+        self.assertEqual(names(["tools/comment_guard.py"]), ["tool name guard", "comment ceilings"])
+
     def test_one_go_module(self):
         self.assertEqual(names(["connector/cmd/x.go"]), [
-            "tool name guard", "Go architecture and file length", "golangci-lint (connector)"])
+            "tool name guard", "comment ceilings", "Go architecture and file length",
+            "golangci-lint (connector)"])
 
     def test_shared_and_lint_config_lint_every_module(self):
         for path in ("shared/x.go", ".golangci.yml", "go.work"):
@@ -35,7 +39,7 @@ class SelectionTest(unittest.TestCase):
     def test_screens(self):
         for path in ("web/js/a.js", "tests/front/a.test.mjs"):
             self.assertEqual(names([path]), [
-                "tool name guard", "screen architecture and file length",
+                "tool name guard", "comment ceilings", "screen architecture and file length",
                 "pure module typing", "screen typing"], path)
 
 
@@ -104,11 +108,11 @@ class RunTest(unittest.TestCase):
 
     def test_pushed_head_is_checked(self):
         code, _, ran = self.run_with([HEAD])
-        self.assertEqual((code, len(ran)), (0, 1))
+        self.assertEqual((code, len(ran)), (0, 2))  # the tool name guard and the comment ceilings
 
     def test_by_hand_checks_a_dirty_folder(self):
         _, _, ran = self.run_with(None, status=" M web/x.js")
-        self.assertEqual(len(ran), 1)
+        self.assertEqual(len(ran), 2)  # the tool name guard and the comment ceilings
 
     def test_no_main_to_compare_with(self):
         code, said, ran = self.run_with([HEAD], base=None)

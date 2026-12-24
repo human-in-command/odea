@@ -25,6 +25,7 @@ CI runs these on the pull request ([development-workflow](development-workflow.m
 | a route or a response field of `/api/v3` | `cd server && go run ./cmd/odea-webcontract -openapi api/openapi.v3.yaml -write-openapi`, add a hand-written `summary` for any newly inserted route, and commit `server/api/openapi.v3.yaml` (see [api-contract](api-contract.md)) |
 | the public contract: `server/api/openapi.v3.yaml`, `connector/grammar/`, the `ODEA_*` settings of `odea-server`, or the check itself | `python3 tools/contract_break.py` and `python3 -m unittest tools/contract_break_test.py` (needs PyYAML; see [ADR 0002](../docs/adr/0002-frozen-public-contract-between-major-versions.md)) |
 | `AGENTS.md`, `AGENT_GUIDES/`, `docs/`, `.github/` | `python3 -m unittest tools/docs_paths_test.py` (every path a guide names exists; every link reaches its target) |
+| comments in any code file (`.go`, `.js`, `.mjs`, `.ts`, `.css`, `.py`), `tools/comment_*` | `python3 -m unittest tools/comment_guard_test.py tools/comment_proof_test.py` and `python3 tools/comment_guard.py check`; a cleanup also shows `python3 tools/comment_proof.py check --base origin/main` (Go and Node needed, not run in CI) |
 | anything, before a push | `python3 tools/leak_gate.py check` |
 
 The end-to-end scenario (`tests/contract/run-e2e-recette.sh`) does not run on pull requests: the nightly workflow runs it, and the release workflow requires it before publishing a candidate tag.

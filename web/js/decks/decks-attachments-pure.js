@@ -8,7 +8,7 @@
 
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { GENERIC, SIZE_MAX, readableSize, refusalBeforeSend } from '../attachments/attachments-pure.js';
-import { HEADING, headerTitle, isSection, lines } from './decks-blocks-pure.js';
+import { HEADING, headerTitle, isSection, isCard, isContent, cardTitle, lines } from './decks-blocks-pure.js';
 import { isDeckLine } from './decks-merge-pure.js';
 
 /** @typedef {import('./decks-blocks-pure.js').DeckBlock} DeckBlock */
@@ -76,11 +76,18 @@ export function fileOf(a) {
 }
 
 
+/** What a deck can do with a file: the closed list the renderers are keyed by. */
+/** @typedef {'deleted' | 'image' | 'video' | 'audio' | 'html' | 'markdown' | 'text' | 'file'} ContentKind */
+
+/** The media a generically stored file is drawn as, by its extension. */
+const BY_EXTENSION = /** @type {const} */ ([
+  ['image', /\.(?:png|jpe?g|gif|webp)$/], ['video', /\.(?:mp4|m4v|mov|webm)$/], ['audio', /\.(?:mp3|wav|m4a|m4b|ogg|oga|opus|flac)$/],
+]);
+
 /**
- * Classifies a review-deck attachment block into its inline renderer kind:
- * 'deleted' | 'image' | 'video' | 'audio' | 'html' | 'markdown' | 'text' | 'file'.
+ * The kind of the file of a block. A generic stored type says nothing: the extension decides.
  * @param {DeckAttachment | null | undefined} a
- * @returns {string}
+ * @returns {ContentKind}
  */
 export function classifyDeckAttachment(a) {
   if (!a || a.deleted) return 'deleted';
@@ -89,6 +96,8 @@ export function classifyDeckAttachment(a) {
   if (type.startsWith('image/')) return 'image';
   if (type.startsWith('video/')) return 'video';
   if (type.startsWith('audio/')) return 'audio';
+  const media = !type || type === GENERIC ? BY_EXTENSION.find(([, ext]) => ext.test(name)) : undefined;
+  if (media) return media[0];
   if (type === 'text/html' || /\.(?:html|htm)$/.test(name)) return 'html';
   if (type === 'text/markdown' || /\.(?:md|markdown)$/.test(name)) return 'markdown';
   if (type.startsWith('text/') || type === 'application/json'
@@ -98,25 +107,49 @@ export function classifyDeckAttachment(a) {
 
 
 /**
- * The images and videos of a document, in the order of the given blocks, the deck order (passed whole,
- * the document blocks, not those of the active filter): one per live image or video block whose file
- * is not deleted (the same image filed in two blocks is there twice), and one per live
- * section carrying one, at its place. Each carries its caption (`title`, the viewer
- * title) and its block.
+ * The files a deck shows, in the order of the given blocks: one per live file block and one per
+ * live section carrying one, at its place; a deleted file keeps its place. Every display reads
+ * this list and `classifyDeckAttachment`.
  * @param {DeckBlock[] | null | undefined} blocks
- * @returns {DeckImage[]}
+ * @returns {{ block: DeckBlock, file: DeckAttachment, kind: ContentKind }[]}
  */
-export function documentMedia(blocks) {
-  /** @type {DeckImage[]} */
-  const out = [];
-  for (const b of blocks || []) {
-    const p = b && (b.type === 'attachment' || isSection(b)) && !b.archived ? b.attachment : null;
-    if (!p || p.deleted || !/^(image|video)\//.test(p.type || '')) continue;
-    // the title shown is the caption, else the heading of a section, never the file name
-    out.push({ ...fileOf(p), titre: b.caption || (isSection(b) ? headerTitle(b) || null : null),
-      auteur: b.author, created_at: b.modified_at || b.created_at, bloc: b.id });
-  }
-  return out;
+export function deckContents(blocks) {
+  return (blocks || []).flatMap((block) => {
+    const file = block && (block.type === 'attachment' || isSection(block)) && !block.archived ? block.attachment : null;
+    return file ? [{ block, file, kind: classifyDeckAttachment(file) }] : [];
+  });
+}
+
+
+/** The type a player needs for a video stored as a generic file. */
+const VIDEO_TYPE = 'video/mp4';
+
+/**
+ * A slide of the full screen: a panel, a further content of a panel, or the file of a section.
+ * `rank` and `total` count the panels as the page does (null for a section).
+ * @typedef {DeckImage & { kind: ContentKind | 'written', block: DeckBlock, rank: number | null, total: number }} DeckSlide
+ */
+
+/**
+ * The full-screen sequence, in the deck order (all the blocks of the deck, not those of the
+ * active filter): every panel with each of its contents, and every file of a section.
+ * @param {DeckBlock[] | null | undefined} blocks
+ * @returns {DeckSlide[]}
+ */
+export function deckSlides(blocks) {
+  const all = (blocks || []).filter((b) => b && !b.archived);
+  const ranks = new Map(all.filter(isCard).map((b, i) => [b.id, i + 1]));
+  const files = new Map(deckContents(all).map((c) => [c.block.id, c]));
+  return all.filter((b) => isCard(b) || isContent(b) || files.has(b.id)).map((b) => {
+    const c = files.get(b.id);
+    const kind = c ? c.kind : 'written';
+    const file = c ? fileOf(c.file) : { id: `b${b.id}`, name: `#${b.id}`, type: '', size: 0 };
+    // the title shown is the caption, else the heading, never the file name
+    const title = b.caption || (isSection(b) ? headerTitle(b) : c ? null : cardTitle(b)) || null;
+    return { ...file, ...(kind === 'video' && !/^video\//.test(file.type || '') ? { type: VIDEO_TYPE } : null),
+      titre: title, auteur: b.author, created_at: b.modified_at || b.created_at, bloc: b.id, kind, block: b,
+      rank: ranks.get(/** @type {number} */ (isContent(b) ? b.panel : b.id)) ?? null, total: ranks.size };
+  });
 }
 
 
@@ -155,18 +188,6 @@ export function readingGroups(blocks) {
     else out.push({ kind: g, blocks: [b] });
   }
   return out.map((x) => (x.blocks.length > 1 ? x : { kind: null, blocks: x.blocks }));
-}
-
-
-/**
- * The rank of the image or video of block `blockId` in `documentMedia`; 0 if not there.
- * @param {DeckImage[] | null | undefined} images
- * @param {number} blockId
- * @returns {number}
- */
-export function mediaRank(images, blockId) {
-  const i = (images || []).findIndex((x) => x.bloc === blockId);
-  return i < 0 ? 0 : i;
 }
 
 

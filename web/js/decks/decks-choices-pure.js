@@ -253,7 +253,6 @@ export function keyStroke(key, choice = DEFAULT_CHOICE) {
     case 'j': case 'ArrowDown': return { move: 1 };
     case 'k': case 'ArrowUp': return { move: -1 };
     case 'c': return { remark: true };
-    case 'g': return { view: true };
     default: return null;
   }
 }

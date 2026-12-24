@@ -18,6 +18,7 @@ export const DECK_SCREEN_MODULES = [
   'decks-screen-decide.js',
   'decks-screen-remarks.js',
   'decks-screen-card.js',
+  'decks-screen-content.js',
   'decks-screen-card-head.js',
   'decks-screen-block-modal.js',
   'decks-screen-left.js',

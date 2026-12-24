@@ -7,7 +7,7 @@
 import { clear, h } from '../core/core.js';
 import { registerPoll } from '../core/poll.js';
 import { ACCEPT, readableSize, SIZE_MAX } from '../attachments/attachments-pure.js';
-import { blockChoices, isHeader, fileable, proposable, keptView, readOnlyCause, readOnlyReason } from './decks-pure.js';
+import { blockChoices, isHeader, fileable, proposable, readOnlyCause, readOnlyReason } from './decks-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { REREAD_MS, BUREAU_WIDTH, ic, localStorage } from './decks-screen-shared.js';
 
@@ -71,7 +71,7 @@ import { REREAD_MS, BUREAU_WIDTH, ic, localStorage } from './decks-screen-shared
  *   composerSig: string, listCount: number, atEnd: boolean, focus: FocusRequest | null, leaveOpen: boolean,
  *   target: number | null, remarks: ScreenRemark[], remarksError: unknown, helpOpen: boolean, lastRead: unknown,
  *   replies: Set<number>, windowOpen: boolean, dragged: { id: number, section: boolean } | null,
- *   sinceFeedback: boolean | null, openRemarks: Set<number>, view: string,
+ *   sinceFeedback: boolean | null, openRemarks: Set<number>,
  *   marginThreads: unknown[], passage: unknown, newPassage: unknown, selection: PassageSelection | null,
  *   sheetView: string, cardPassage: PassageSelection | null, reply: unknown,
  *   replyTexts: Map<unknown, unknown>, titles: unknown[], readTitle: unknown, unfolded: Set<unknown>,
@@ -120,7 +120,6 @@ export function createWorkState() {
     sinceFeedback: null,
     // the remarks unfolded under their block (their ids)
     openRemarks: new Set(),
-    view: keptView(localStorage()),
     // the margin cards (threads), the chosen card (passage), the input of a new passage
     // (neuve), the current selection, what the phone sheet shows, replies
     marginThreads: [], passage: null, newPassage: null, selection: null, sheetView: 'tout',
