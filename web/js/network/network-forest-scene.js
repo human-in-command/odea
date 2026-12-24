@@ -6,7 +6,7 @@ import {
   approachInstant, bandMove, bandShift, DISTANCE, easeToFrame, eyeOf, FLY_EASE_MS, flyStep, HOME, hourCandidates, hourStep, hourTicks,
   INSTANT_EASE_MS, levelOf, playedTo, rayToPlane, skyTarget, clamp, UNIT, zoomAround, zoomStep,
 } from './network-forest-camera-pure.js';
-import { viewShown } from './network-forest-look-pure.js';
+import { focusStep, viewShown } from './network-forest-look-pure.js';
 import { frameOfChoice, pickAt, projectOf, screenOf } from './network-forest-picking.js';
 import { cacheLifetimeMinutes } from './network-signs-pure.js';
 import { hourLabel, zoneOffsetMs } from './network-forest-data-pure.js';
@@ -180,7 +180,7 @@ function step(v, now) {
   }
   updateInstant(v, minute);
   if (v.msg) frameMessages(v.msg, { atMs: minute + s.at * MINUTE, at: levelOf(s.at), dist: s.d, width: v.width, height: v.height,
-    focus: v.fk, dt, works: worksByRepo(v, minute + s.at * MINUTE, minute), linked: linksAt(v, minute + s.at * MINUTE).threads });
+    focus: v.fk, dt, reduced: REDUCED, works: worksByRepo(v, minute + s.at * MINUTE, minute), linked: linksAt(v, minute + s.at * MINUTE).threads });
   headsFrame(v, minute + s.at * MINUTE, levelOf(s.at), minute);
   focusFrame(v, dt, s.pick ?? null);
   namesFrame(v, minute + s.at * MINUTE, levelOf(s.at), s, minute);
@@ -207,7 +207,7 @@ function placeCamera(v) {
  */
 function focusFrame(v, dt, pick) {
   const target = pick ? 1 : 0;
-  v.fk = Math.min(1, Math.max(0, v.fk + Math.sign(target - v.fk) * Math.min(dt, 50) / 240));
+  v.fk = focusStep(v.fk, target, dt, REDUCED);
   const choice = pick === null ? null : pick.startsWith('thread:') ? { thread: Number(pick.slice(7)), root: null } : { thread: null, root: pick };
   const key = pick === null ? '' : pick;
   if (key !== v.choiceKey) {

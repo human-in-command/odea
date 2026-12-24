@@ -414,7 +414,7 @@ function farSegments(points, extra, dist) {
 
 /**
  * @param {any} m
- * @param {{ atMs: number, at: number, dist: number, width: number, height: number, focus: number, dt: number,
+ * @param {{ atMs: number, at: number, dist: number, width: number, height: number, focus: number, dt: number, reduced: boolean,
  *   works: Map<string, number>, linked: Set<number> }} f the instant looked at, in minutes and in the scene's height, the view, and the discussions linked to the choice
  */
 export function frameMessages(m, f) {
@@ -427,7 +427,7 @@ export function frameMessages(m, f) {
   u.uFresh.value = 0.40 + 0.5 * smooth((2900 - f.dist) / 1500);
   const goal = dosageGoal(m.goal, dosageRaw(activeThreads(m.curves, f.atMs)));
   m.goal = goal;
-  m.dose = m.dose === null ? goal : dosageStep(m.dose, goal, f.dt);
+  m.dose = m.dose === null || f.reduced ? goal : dosageStep(m.dose, goal, f.dt);
   u.uDose.value = m.dose;
   m.parts.birthOver.visible = f.focus > 0;
   frameRings(m, f.works);

@@ -7,6 +7,18 @@ export const FRAME_SPREAD = 1.8;
 export const PICK_RADIUS = 14;
 
 /**
+ * @param {number} fk the focus now, from 0 to 1
+ * @param {number} target 1 while a choice is made, else 0
+ * @param {number} dt the time of the frame, in milliseconds
+ * @param {boolean} reduced whether less motion is asked: the focus then jumps to its target
+ * @returns {number} the focus of the frame
+ */
+export function focusStep(fk, target, dt, reduced) {
+  if (reduced) return target;
+  return Math.min(1, Math.max(0, fk + Math.sign(target - fk) * Math.min(dt, 50) / 240));
+}
+
+/**
  * @param {{ id: string, x: number, y: number }[]} points
  * @param {number} x
  * @param {number} y
