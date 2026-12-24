@@ -1,6 +1,7 @@
 // @ts-check
 
 import { isHibernatedSession } from '../sessions/warm-hibernate-pure.js';
+import { TOOLS } from '../core/tools.js';
 
 /**
  * @typedef {'hibernated' | 'note' | 'working' | 'warm' | 'cold'} SessionSign
@@ -51,4 +52,13 @@ export function signFactsOf(session, working) {
     handoffAwaitingNote: false,
     lastCallAt: m ? (m.measured_for || m.measured_at || null) : null,
   };
+}
+
+/**
+ * @param {string | null | undefined} agentType
+ * @returns {number | null}
+ */
+export function cacheLifetimeMinutes(agentType) {
+  const m = agentType != null ? TOOLS[agentType]?.promptCache?.lifetime_minutes : undefined;
+  return typeof m === 'number' ? m : null;
 }

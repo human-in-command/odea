@@ -12,7 +12,7 @@ import { lotsOf, lotsSignature } from './network-city-batches-pure.js';
 import { CITY_HEIGHT } from './network-city-places-pure.js';
 import { pastWarmth } from './network-city-past.js';
 import { cacheWarmth, outputRate, rise } from './network-city-rise-pure.js';
-import { TOOLS } from '../core/tools.js';
+import { cacheLifetimeMinutes } from './network-signs-pure.js';
 import { births, clearLineage, drawLine, drawSparks } from './network-city-lineage.js';
 import { isHibernatedSession } from '../sessions/warm-hibernate-pure.js';
 import { readCurves } from './network-curves.js';
@@ -145,7 +145,7 @@ function drawTowers(/** @type {any} */ g, /** @type {any} */ V, /** @type {any} 
     }
     // waiting on a warm cache: the tower of work, its lights still and nothing on the ground
     const warm = !s || asleep || v.dim ? 0 : then !== null ? pastWarmth(s, then)
-      : cacheWarmth(s.metrics?.measured_for || s.metrics?.measured_at, TOOLS[s.agent_type]?.promptCache?.lifetime_minutes, Date.now());
+      : cacheWarmth(s.metrics?.measured_for || s.metrics?.measured_at, cacheLifetimeMinutes(s.agent_type), Date.now());
     // the column at rest wears the grey of rest: a lit tower wears its project
     const own = warm > 0 ? new V.THREE.Color(g.repoTints?.get(repoG5(v.n)) || shaft.color) : shaft.color;
     if (warm >= 1) solid.push({ ...at, color: own, fill: 1, edge: 0.7, lift: 0.3, warm: true });
