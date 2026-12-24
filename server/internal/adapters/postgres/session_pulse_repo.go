@@ -231,6 +231,8 @@ func (r *SessionRepo) ListPulseLaunchThreads(ctx context.Context, threadIDs []in
 	return out, nil
 }
 
+const pulseHandoffStatesSQL = `'handoff_note', 'launch', 'hibernated'`
+
 // pulseOpenSessionsQuery builds the query text of ListPulseOpenSessions. What
 // exists is listed: a sleeping session keeps its place (#1020).
 func pulseOpenSessionsQuery() string {
@@ -241,7 +243,7 @@ func pulseOpenSessionsQuery() string {
 		       s.pid, s.cwd, s.delivery_blocked, s.delivery_blocked_at, s.model,
 		       s.tool_account_id, COALESCE(ta.provider, ''), COALESCE(ta.label, ''),
 		       sm.context_used, sm.context_max, sm.nature, sm.metric_state, sm.metric_reason, sm.measured_at, sm.measured_for,
-		       hh.state IS NOT NULL AS hibernated, COALESCE(hh.state, '') AS handoff_state,
+		       hh.state IS NOT NULL AS hibernated, COALESCE(hn.state, '') AS handoff_state,
 		       s.relaunch_of, s.spawn_action_id,
 		       COALESCE(sa.requester_kind, ''), sa.requester_session_id, COALESCE(sa.requester_handle, ''),
 		       COALESCE(
@@ -264,6 +266,14 @@ func pulseOpenSessionsQuery() string {
 			ORDER BY h.id DESC
 			LIMIT 1
 		) hh ON TRUE
+		LEFT JOIN LATERAL (
+			SELECT h.state
+			FROM handoffs h
+			WHERE h.session_id = s.id
+			  AND h.state IN (` + pulseHandoffStatesSQL + `)
+			ORDER BY h.id DESC
+			LIMIT 1
+		) hn ON TRUE
 		WHERE s.agent_id = ANY($1::bigint[])
 		  AND (s.ended_at IS NULL OR hh.state IS NOT NULL)
 		  AND (
