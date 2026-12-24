@@ -199,3 +199,28 @@ func TestDeckDecisionsCountsLiveChoicePanels(t *testing.T) {
 		t.Fatalf("decisions: want 2, got %d", got)
 	}
 }
+
+func TestDeckWarningsNeverAskARecommendationOfADecidedPanel(t *testing.T) {
+	choices := []DeckChoice{{Key: "a", Label: "A"}, {Key: "b", Label: "B"}}
+	question, open, kept := "Which one?", "to_review", "a"
+	for _, state := range []DeckState{DeckStateDraft, DeckStateReady, DeckStateReviewed} {
+		d := Deck{State: string(state), Question: &question}
+		for i := 0; i < DeckWarningPanelThreshold; i++ {
+			status := &open
+			if i < 2 {
+				status = &kept
+			}
+			d.Blocks = append(d.Blocks, Block{ID: int64(i + 1), Choices: choices, Status: status})
+		}
+		got := DeckWarnings(d)
+		if len(got) != 1 || !strings.HasPrefix(got[0].Message, "3 of the 3 decision panels still to decide ") {
+			t.Errorf("%s: %v", state, got)
+		}
+		for i := range d.Blocks {
+			d.Blocks[i].Status = &kept
+		}
+		if got := DeckWarnings(d); len(got) != 0 {
+			t.Errorf("%s, all decided: %v", state, got)
+		}
+	}
+}
