@@ -12,7 +12,7 @@ import { fmtHM } from '../core/core.js';
 import { lensDepth } from './network-forest-pure.js';
 import { REDUCED, paletteScene } from './network-palette.js';
 import { getSceneCtx } from './network-graph.js';
-import { GROUND, REACH_MS, byCode, columnsOf, contextAt, facePlaces, gone, inSight, lineageOf, presence, reachOf, radiusOf, shownOfProject, sliceOf, talkOf,
+import { GROUND, REACH_MS, behindPlaces, byCode, columnsOf, contextAt, facePlaces, gone, inSight, lineageOf, presence, reachOf, radiusOf, shapeOf, shownOfProject, sliceOf, talkOf,
   veilsOf, withContext, worksAt } from './network-face-pure.js';
 import { FACE_HEIGHT, addBranch, addCap, addColumn, addLine, addLink, emptyShape, faceMesh, faceUniforms, linkCurve } from './network-face-mesh.js';
 
@@ -281,6 +281,7 @@ function writeLabels(/** @type {any} */ v, /** @type {any} */ data) {
     if (!v.order[i]) return;
     const side = label(v, v.order[i].toUpperCase(), [0, 0, 0], `letter-spacing:.2em;font-weight:600;opacity:.85;color:${data.tints.get(v.order[i])}`);
     standOver(v, data, v.order[i], side, level(data.now));
+    side.style.opacity = String(0.85 * (REDUCED ? 1 : Math.min(1, (performance.now() - v.glided) / GLIDE_MS)));
   });
   // the hours, newest first, each clear of the one above
   let last = -1e9;
@@ -301,7 +302,8 @@ function writeLabels(/** @type {any} */ v, /** @type {any} */ data) {
 /** Puts the name of a project at the side above the middle of its columns. */
 function standOver(/** @type {any} */ v, /** @type {any} */ data, /** @type {any} */ repo, /** @type {any} */ el, /** @type {any} */ height) {
   const p = v.projects.get(repo), w = v.stage.clientWidth, hi = v.stage.clientHeight;
-  const here = data.columns.filter((/** @type {any} */ c) => c.repo === repo && p.places.has(c.id) && !gone(c, data.now));
+  const all = data.columns.filter((/** @type {any} */ c) => c.repo === repo && p.places.has(c.id));
+  const present = all.filter((/** @type {any} */ c) => !gone(c, data.now)), here = present.length ? present : all;
   if (!here.length) return;
   const tops = here.map((/** @type {any} */ c) => {
     const q = p.places.get(c.id);
@@ -427,20 +429,28 @@ export function drawFace(input) {
   if (rebuild) {
     const columns = withContext(columnsOf(input.sessions), input.contexts), codes = byCode(columns);
     const talk = talkOf(input.threads, input.messages.values(), codes);
-    const busy = new Map();
-    for (const c of columns) if (shownOfProject([c], c.repo, input.now).length) busy.set(c.repo, (busy.get(c.repo) || 0) + (c.busy ? 100 : 1));
+    const busy = new Map(), reach = reachOf(input.at, input.now);
+    for (const c of columns) if (shownOfProject([c], c.repo, input.now, reach).length) busy.set(c.repo, (busy.get(c.repo) || 0) + (c.busy ? 100 : 1));
     const repos = [...busy.keys()].filter(Boolean).sort((a, b) => busy.get(b) - busy.get(a));
     if (!busy.has(v.focus)) v.focus = repos[0] || '';
     const i = repos.indexOf(v.focus), n = repos.length;
-    const order = [v.focus, n > 2 ? repos[(i + n - 1) % n] : null, n > 1 ? repos[(i + 1) % n] : null];
-    if (order[0] !== v.order[0]) { v.was = v.order; v.glided = v.order.length ? performance.now() : 0; }
+    let order = [v.focus, n > 2 ? repos[(i + n - 1) % n] : null, n > 1 ? repos[(i + 1) % n] : null];
+    const back = input.now - input.at > 60000;
+    if (back && v.order[0] === v.focus && v.order.every((/** @type {any} */ r, /** @type {number} */ k) => (r ? busy.has(r) : !order[k]))) order = v.order;
+    if (order.join() !== v.order.join()) { v.was = v.order; v.glided = v.order.length ? performance.now() : 0; }
     v.order = order;
-    data = v.data = { ...input, columns, codes, ...talk, base, reach: reachOf(input.at, input.now) };
-    for (const [repo, p] of v.projects) p.group.visible = order.includes(repo);
+    data = v.data = { ...input, columns, codes, ...talk, base, reach };
+    for (const [repo, p] of v.projects) p.group.visible = order.includes(repo) || v.was?.includes(repo);
     for (const repo of order.filter(Boolean)) {
-      const p = projectOf(v, repo), here = shownOfProject(columns, repo, input.now);
+      const p = projectOf(v, repo), here = shownOfProject(columns, repo, input.now, reach);
       const placed = here.map((c) => `${c.id}${gone(c, input.now) ? '-' : ''}`).join();
-      if (placed !== p.placed) { p.placed = placed; p.places = facePlaces(here, talk.members, talk.said, input.now); }
+      const shape = shapeOf(columns, repo, input.now), seats = shape.map((c) => c.id).join();
+      // the shape is seated again only when it changes; the others take their places behind it
+      if (seats !== p.seats) { p.seats = seats; p.shape = facePlaces(shape, talk.members, talk.said, input.now); }
+      if (placed !== p.placed) {
+        p.placed = placed;
+        p.places = new Map([...behindPlaces(here.filter((c) => !p.shape.has(c.id))), ...p.shape]);
+      }
       const hour = Math.floor(input.at / (30 * 60000));
       const measured = here.reduce((n, c) => n + (c.fine?.length || 0), 0);
       const key = `${placed}|${data.reach}|${measured}|${hour}|${Math.floor(input.now / 60000)}|${base}|${here.map((c) => (c.busy ? 1 : 0)).join('')}|${input.tints.get(repo)}`;
@@ -462,11 +472,19 @@ export function drawFace(input) {
   v.order.forEach((/** @type {any} */ repo, /** @type {any} */ slot) => {
     const p = repo && v.projects.get(repo);
     if (!p) return;
-    const to = STANDS[slot], from = STANDS[v.was?.indexOf(repo) ?? -1] || { ...to, x: to.x * 2 };
+    // a newcomer slides in with a turn of the ring, and fades in where the ring stays
+    const to = STANDS[slot], from = STANDS[v.was?.indexOf(repo) ?? -1] || (v.was?.[0] === v.order[0] ? { ...to, dim: 0 } : { ...to, x: to.x * 2 });
     const mix = (/** @type {'x'|'z'|'dim'|'scale'} */ key) => from[key] + (to[key] - from[key]) * ease;
     p.group.position.set(mix('x'), 0, mix('z'));
     p.group.scale.set(mix('scale'), 1, mix('scale'));
     p.dim.value = mix('dim');
+  });
+  // one that left fades where it stood
+  (v.was || []).forEach((/** @type {any} */ repo, /** @type {any} */ slot) => {
+    const p = repo && !v.order.includes(repo) && v.projects.get(repo);
+    if (!p) return;
+    p.dim.value = STANDS[slot].dim * (1 - ease);
+    p.group.visible = ease < 1;
   });
   // the view dips at the present, for the slice to open, and straightens going back
   const dip = Math.max(0.5, 1 - (input.now - input.at) / (6 * 3600000)), far = Math.max(1, 1.7 / Math.max(0.5, v.camera.aspect));
