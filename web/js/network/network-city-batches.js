@@ -12,7 +12,9 @@ import { lotsOf, lotsSignature } from './network-city-batches-pure.js';
 import { CITY_HEIGHT } from './network-city-places-pure.js';
 import { BLOCK_HEIGHT } from './network-circuit-size-pure.js';
 import { CIRCUIT_LEVELS, circuitTowers, moveCircuitTowers } from './network-circuit-towers.js';
-import { lightProjectColor } from './network-view-colors-pure.js';
+import { lightSessionColor } from './network-view-colors-pure.js';
+import { EDITORIAL_DARK_SLOTS } from './network-palette-pure.js';
+import { SLOT_COLORS } from '../core/tints-pure.js';
 import { sessionLevelInfo } from '../participants/model-pure.js';
 import { pastWarmth } from './network-city-past.js';
 import { CITY_FLOOR, cacheWarmth, outputRate, rise } from './network-city-rise-pure.js';
@@ -24,6 +26,7 @@ import { closeFace } from './network-face.js';
 import { closeForestNew } from './network-forest-scene.js';
 import { faceFrame, faceOn, forestCopies } from './network-forest.js';
 import { repoG5 } from './network-g5-facts.js';
+import { NO_REPOSITORY } from './network-g5-measures-pure.js';
 import { glows, towers } from './network-city-towers.js';
 import { REDUCED, colorsHuman, paletteScene } from './network-palette.js';
 import { G5 } from './network-g5-measures-pure.js';
@@ -116,10 +119,8 @@ function raise(/** @type {any[]} */ objects, /** @type {any[]} */ items, /** @ty
   }
 }
 
-function projectColor(/** @type {any} */ V, /** @type {any} */ color, /** @type {boolean} */ light) {
-  const own = new V.THREE.Color(color);
-  const darker = light ? lightProjectColor(`#${own.getHexString()}`) : null;
-  return darker ? new V.THREE.Color(darker) : own;
+function projectColor(/** @type {any} */ V, /** @type {any} */ sess, /** @type {any} */ themed, /** @type {string[]|null} */ slots) {
+  return new V.THREE.Color((slots && sess && lightSessionColor(sess, slots)) || themed);
 }
 
 function drawCircuit(/** @type {any} */ g, /** @type {any} */ V, /** @type {any} */ scene, /** @type {any[]} */ towers) {
@@ -144,6 +145,7 @@ function drawCircuit(/** @type {any} */ g, /** @type {any} */ V, /** @type {any}
 function drawTowers(/** @type {any} */ g, /** @type {any} */ V, /** @type {any} */ scene, /** @type {any[]} */ columns) {
   const P = paletteScene(), light = P.clair, rest = new V.THREE.Color(P.repos);
   const round = !!rendered().circuit;
+  const slots = !(round && light) ? null : P.editorial ? EDITORIAL_DARK_SLOTS : SLOT_COLORS;
   if (g.roundTowers !== round) { g.towerRises = undefined; clearTowers(g, scene); g.roundTowers = round; }
   /** @type {any[]} */ const circuit = [];
   /** @type {any[]} */ const solid = [];
@@ -170,7 +172,7 @@ function drawTowers(/** @type {any} */ g, /** @type {any} */ V, /** @type {any} 
     if (s) heads.set(v.n.id, { sess: s, x: shaft.x, z: shaft.z, h: up.h });
     const at = { x: shaft.x, z: shaft.z, r: G5.columnRadius * shaft.w * (round ? 1 : WIDER), h: up.h, run: up.run };
     const tower = () => ({ ...at, level: sessionLevelInfo(s)?.key || 'basic', dimmed: !!v.dim,
-      color: projectColor(V, g.repoTints?.get(repoG5(v.n)) || shaft.color, light) });
+      color: projectColor(V, repoG5(v.n) === NO_REPOSITORY ? null : v.n.sess, g.repoTints?.get(repoG5(v.n)) || shaft.color, slots) });
     if (lit) {
       if (round) circuit.push({ ...tower(), glass: false, working: true, striped: false });
       else solid.push({ ...at, color: shaft.color, fill: 1, edge: 0.9, lift: 1 });

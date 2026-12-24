@@ -35,6 +35,9 @@ export const SCENE_FOLD = Object.freeze({
   'compte-openai': '#e07ad8', 'compte-google': '#4fd1a5',
 });
 
+export const EDITORIAL_DARK_SLOTS = ['#6fb6ff', '#b79bff', '#ff8fbf', '#70d08f', '#4fd3e6', '#a9b9d6', '#add76a',
+  '#548fee', '#8f7bfc', '#ee70cc', '#fd7f84', '#3cb2a7', '#a4e7d1', '#d48bf0'];
+
 /**
  * Builds the resolved scene palette object from a `--scene-*` reader, a `--muted` reader,
  * and theme flags. Pure counterpart of `paletteScene()` in `network-palette.js`.

@@ -52,6 +52,29 @@ function paintSprites(v, state) {
   if (lintel) lintel.material.opacity = plinth.material.opacity;
 }
 
+/** @param {any} v @param {string} state @param {boolean} bare no light at the head */
+function paintSession(v, state, bare) {
+  paintSprites(v, state);
+  paintColumn(v, state, bare);
+  // the sparkle (sign and reflections) follows the head state
+  const burst = v.extras && v.extras[4] && v.extras[4].obj;
+  if (burst) burst.material.opacity = v.dim ? 0.08 : state === 'hibernated' ? 0.55
+    : sessionEnded(v) ? 0.3 : state === 'injoignable' ? 0.8 : 0.95;
+  if (v.colArmature) {
+    const off = state === 'injoignable';
+    const op = v.dim ? 0.08 : state === 'hibernated' ? 0.52 : sessionEnded(v) ? 0.32 : off ? 0.6 : v.travaille ? 0.96 : 0.78;
+    v.colArmature.base.material.opacity = op;
+    v.colArmature.cap.material.opacity = op;
+  }
+}
+
+/** @param {any} v @param {string} state @param {boolean} bare */
+function paintCity(v, state, bare) {
+  paintSession(v, state, bare);
+  // at rest the shaft leaves only its outline
+  if (v.colonne && !v.travaille && !v.dim) v.colonne.material.opacity = 0.05;
+}
+
 // What both renderings draw: a session is a column, a thread a diamond, the user a disc or a
 // metal sphere at the center. `g5`: the places are computed by the layout, not simulated.
 const BASE = {
@@ -134,20 +157,7 @@ const BASE = {
       ...(lintel ? [{ obj: lintel, k: 1.15 }] : [])] };
   },
   /** @param {any} v @param {string} state */
-  peindreSession(v, state) {
-    paintSprites(v, state);
-    paintColumn(v, state);
-    // the sparkle (sign and reflections) follows the head state
-    const burst = v.extras && v.extras[4] && v.extras[4].obj;
-    if (burst) burst.material.opacity = v.dim ? 0.08 : state === 'hibernated' ? 0.55
-      : sessionEnded(v) ? 0.3 : state === 'injoignable' ? 0.8 : 0.95;
-    if (v.colArmature) {
-      const off = state === 'injoignable';
-      const op = v.dim ? 0.08 : state === 'hibernated' ? 0.52 : sessionEnded(v) ? 0.32 : off ? 0.6 : v.travaille ? 0.96 : 0.78;
-      v.colArmature.base.material.opacity = op;
-      v.colArmature.cap.material.opacity = op;
-    }
-  },
+  peindreSession(v, state) { paintSession(v, state, false); },
   /** @param {any} n @param {number} r */
   humain(n, r) {
     const V = /** @type {any} */ (graph.V), geo = /** @type {any} */ (graph.geo);
@@ -249,17 +259,15 @@ export const CITY = {
   get nom() { return tp('net.rend_city'); },
   city: true,
   /** @param {any} v the objects of a session @param {string} state */
-  peindreSession(v, state) {
-    BASE.peindreSession(v, state);
-    // at rest the shaft leaves only its outline
-    if (v.colonne && !v.travaille && !v.dim) v.colonne.material.opacity = 0.05;
-  },
+  peindreSession(v, state) { paintCity(v, state, false); },
 };
 
 export const CIRCUIT = {
   ...CITY,
   get nom() { return tp('net.rend_circuit'); },
   circuit: true,
+  /** @param {any} v @param {string} state */
+  peindreSession(v, state) { paintCity(v, state, true); },
   /** @param {any} G @param {any} V */
   scene(G, V) {
     return { ...BASE.scene(G, V), straight: true };
