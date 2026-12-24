@@ -110,9 +110,11 @@ function closeBlockModalOf(ctx, restoreFocus = true) {
     ctx.blockModalCtrl.close({ restoreFocus });
     return;
   }
+  const wasOpen = state.modalBlock != null;
   state.modalBlock = null;
   bModal.hidden = true;
   clear(bModal);
+  if (wasOpen) ctx.draw(true);
 }
 
 /**
@@ -161,7 +163,7 @@ function renderBlockModalOf(ctx) {
     const ta = h('textarea', { class: 'trv-inline-ta', rows: '2', placeholder: tp('te.inline_ph', { id: b.id }),
       dataset: { bloc: String(b.id), f: `mta${b.id}` } });
     ta.value = brs.read(b.id);
-    followDraft(ta, (text) => brs.keep(b.id, text));
+    followDraft(ta, (text) => brs.type(b.id, text));
     const err = h('div', { class: 'cmp-stat', role: 'alert' });
     const ok = h('button', { class: 'btn small primary', type: 'button', text: tp('te.note_on_n', { id: b.id }) });
     ok.addEventListener('click', async () => {
@@ -213,6 +215,7 @@ function renderBlockModalOf(ctx) {
     state.modalBlock = null;
     ctx.blockModalCtrl = null;
     clear(bModal);
+    ctx.draw(true);
   });
   renderMermaid();
 }

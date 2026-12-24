@@ -152,7 +152,7 @@
   "web/js/attachments": 357,
   "web/js/composer": 281,
   "web/js/core": 1077,
-  "web/js/decks": 1202,
+  "web/js/decks": 1196,
   "web/js/documents": 574,
   "web/js/events": 220,
   "web/js/for-you": 820,
@@ -170,7 +170,7 @@
   "web/js/subscriptions": 84,
   "web/js/threads": 680,
   "web/js/usage": 216,
-  "web/js/viewer": 190,
+  "web/js/viewer": 188,
   "web/js/wakeups": 168,
   "web/pwa": 92
 }

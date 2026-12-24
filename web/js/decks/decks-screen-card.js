@@ -265,7 +265,11 @@ function inputUnderCardOf(ctx, b) {
     'aria-label': tp('te.inline_aria', { id: b.id }),
     dataset: { bloc: String(b.id), f: `ta${b.id}` } });
   ta.value = brs.read(b.id);
-  followDraft(ta, (text) => brs.keep(b.id, text));
+  followDraft(ta, (text) => {
+    brs.type(b.id, text);
+    const p = pendingPassage(b.id);
+    if (p && text) state.typedAnchors.set(b.id, p.anchor);
+  });
   const err = h('div', { class: 'cmp-stat', role: 'alert' });
   const close = h('button', { class: 'btn small', type: 'button', text: tp('common.close') });
   const ok = h('button', { class: 'btn small primary', type: 'button', text: tp('te.note_btn') });

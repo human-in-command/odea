@@ -98,6 +98,7 @@
 
 import { createRemarkSend } from './decks-remark-send.js';
 import { pageDrafts } from './decks-screen-shared.js';
+import { watchedDrafts } from './decks-review-pure.js';
 import { createWorkState, createWorkGuards, buildWorkDom, bindSelectionBar, startWorkSession } from './decks-screen-work.js';
 import { createUploadTray } from './decks-screen-upload.js';
 import { createDeckDialogs } from './decks-screen-dialogs.js';
@@ -146,7 +147,13 @@ export function mountWork(/** @type {HTMLElement} */ hostName, /** @type {MountO
   // the mutable locals shared by the functions below
   const local = /** @type {DeckLocal} */ ({ threadState: thread && thread.state ? thread.state : null, actionsSig: '', tracking: 0, upToTargeted: 0 });
   const { openThread, isPastRound, canWrite, readOnlyCauseFor, readOnlyReasonFor, canFile, canCorrect, decidable } = createWorkGuards(state, local);
-  const brs = pageDrafts();
+  let refreshSend = () => {};
+  let refreshAnswer = () => {};
+  const brs = watchedDrafts(pageDrafts(), (id, changed, typed) => {
+    state.typedAnchors.delete(id);
+    refreshSend();
+    if (typed) refreshAnswer(); else if (changed) draw();
+  });
 
   const { backB, onTitle, title, segG, seg, bMenu, menu, menuCtrl, help, helpCtrl, SHORTCUTS, closeHelp, destroyTop, corner, docActions, colsBar, sizeBar, bDiff } = createDeckTop({
     quit: () => quit(), state, drawMenu: () => drawMenu(), draw: (...a) => draw(...a), hostName,
@@ -218,9 +225,11 @@ export function mountWork(/** @type {HTMLElement} */ hostName, /** @type {MountO
   const { doSignal, choose, go, turnCard, doLater, decide, decideMany } = createDeckDecide({
     signal: dom.signal, setCurrent, panelOf, draw, state, center: dom.center, ids, stack: dom.stack, block, canWrite, syncLiveDrafts, tid, docId, words, read,
   });
-  const { drawAnswer } = createDeckAnswer({
+  const { drawAnswer, drawSendNow } = createDeckAnswer({
     state, local, answerEl: dom.answerEl, tid, docId, brs, isPastRound, canWrite, readOnlyReasonFor, openThread, reopenThread, read, archiveAction, listAction, isNatureReading, exitPast, showBlock: (id) => showBlock(id), fileUnanswered,
   });
+  refreshSend = drawSendNow;
+  refreshAnswer = drawAnswer;
   const { takeKey, setMode, resize, announceVisit } = createDeckKeys({
     state, visible, openBlockModal, draw, hostName, drawMenu, openSheet, canEscapeUpload, closeRepo, quit, choose, block, isNatureReading, decide, doLater, go, commentCurrentCardSelection, canWrite, drawRemarks, focusInput, openInlineField, bar, placeTray, showBar, tid, docId, signalDoc, drawActions, visitLine: dom.visitLine,
   });

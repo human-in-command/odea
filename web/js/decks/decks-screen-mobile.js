@@ -13,7 +13,7 @@ import {
   stackBottom, summaryLabel, positionLabel, chipLabel, remarksLabel, statusLabel,
   onBlockLabel, choiceShortcut, blockCommentButtonState, verdictButtonTitle,
 } from './decks-pure.js';
-import { answerLines, recommendedKey } from './decks-answer-pure.js';
+import { answerLines, recommendedKey, typedBlockIds } from './decks-answer-pure.js';
 import { answerList } from './decks-screen-answer.js';
 import { STATUS_ICON, MOBILE_BUTTONS, byDefault, ic, shortName } from './decks-screen-shared.js';
 import { choiceHolder } from './decks-screen-work.js';
@@ -262,7 +262,7 @@ function drawCardButtons(ctx, b, ch) {
 function createPage(ctx) {
   const {
     state, stack, mProg, mSom, mSec, filterM, actionsM, block, choice, words,
-    banner, draftBanner, card, aShow, ids, choose, draw,
+    banner, draftBanner, card, aShow, ids, choose, draw, brs,
   } = ctx;
 
   /**
@@ -276,7 +276,7 @@ function createPage(ctx) {
     const takeBack = h('button', { class: 'btn trv-end-b', type: 'button', text: tp('te.review_start'), dataset: { f: 'fin' } });
     takeBack.addEventListener('click', () => { state.atEnd = false; const l = ids(); if (l.length) review(l[0]); else draw(true); });
     // a deck that asks choices ends on the human's answers
-    const lines = answerLines(state.blocks, state.doc && state.doc.pending_remark_ids);
+    const lines = answerLines(state.blocks, state.doc && state.doc.pending_remark_ids, typedBlockIds(state.blocks, (id) => brs.read(id)));
     if (lines.length) {
       stack.appendChild(h('div', { class: 'trv-end' }, answerList(lines, review), takeBack));
       clear(actionsM);

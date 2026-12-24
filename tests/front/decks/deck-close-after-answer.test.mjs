@@ -163,7 +163,7 @@ async function withDeck(refuse, use) {
       draw: () => {},
       drawMenu: () => {},
       local: {},
-      brs: { readDocument: () => draft, keepDocument: (_id, v) => { draft = v; }, garderDocument: (_id, v) => { draft = v; } },
+      brs: { read: () => '', keep: () => {}, readDocument: () => draft, keepDocument: (_id, v) => { draft = v; } },
       sendRemark: async () => {},
       afterBack: (then) => then(),
       box: new FakeNode(1, 'div'),

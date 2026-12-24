@@ -14,9 +14,11 @@ import { tp } from '../i18n/i18n-pure.js';
 /** @typedef {import('./decks-blocks-pure.js').DeckBlock} DeckBlock */
 
 /**
- * What an answer carries: the remarks of the round the server already holds, the remark
- * still in the field, and the panels with their verdicts.
- * @typedef {{ remarks?: number, draft?: string, blocks?: readonly DeckBlock[] | null }} Answer
+ * @typedef {{ remarks?: number, draft?: string, typed?: number, blocks?: readonly DeckBlock[] | null }} Answer
+ */
+
+/**
+ * @typedef {{ id: number, text: string }} TypedText
  */
 
 /**
@@ -57,13 +59,15 @@ function hasHumanRemark(b, inRound) {
  * @param {readonly DeckBlock[] | null | undefined} blocks
  * @param {readonly number[] | null | undefined} [roundRemarks] the ids of the remarks not
  *   sent yet; without it, every open remark of the human counts
+ * @param {readonly number[] | null | undefined} [typedIds]
  * @returns {{ block: DeckBlock, kind: 'choice' | 'remark' | 'empty', label: string, note: string }[]}
  */
-export function answerLines(blocks, roundRemarks) {
+export function answerLines(blocks, roundRemarks, typedIds) {
   const inRound = roundRemarks ? new Set(roundRemarks) : null;
+  const typed = new Set(typedIds || []);
   return choicePanels(blocks).map((block) => {
     const c = chosen(block);
-    const remark = hasHumanRemark(block, inRound);
+    const remark = hasHumanRemark(block, inRound) || [block, ...(block.contents || [])].some((part) => typed.has(Number(part.id)));
     if (c) return { block, kind: 'choice', label: c.label, note: remark ? tp('te.answer_line_remark') : '' };
     return remark
       ? { block, kind: 'remark', label: tp('te.answer_line_remark'), note: '' }
@@ -84,17 +88,57 @@ export function emptyChoices(blocks) { return choicePanels(blocks).filter((b) =>
  * @param {Answer} answer
  * @returns {'send' | 'validate'}
  */
-export function answerAction({ remarks = 0, draft = '', blocks = [] }) {
-  return remarks > 0 || draft.trim() || emptyChoices(blocks) > 0 || (blocks || []).some(sendsBack) ? 'send' : 'validate';
+export function answerAction({ remarks = 0, draft = '', typed = 0, blocks = [] }) {
+  return remarks > 0 || typed > 0 || draft.trim() || emptyChoices(blocks) > 0 || (blocks || []).some(sendsBack) ? 'send' : 'validate';
 }
 
 /**
- * The number on "Send": the choices made, the remarks of the round, the draft.
  * @param {Answer} [answer]
  * @returns {number}
  */
-export function answerCount({ remarks = 0, draft = '', blocks = [] } = {}) {
-  return choicePanels(blocks).filter(chosen).length + remarks + (draft.trim() ? 1 : 0);
+export function answerCount({ remarks = 0, draft = '', typed = 0, blocks = [] } = {}) {
+  return choicePanels(blocks).filter(chosen).length + remarks + typed + (draft.trim() ? 1 : 0);
+}
+
+/**
+ * @param {readonly DeckBlock[] | null | undefined} blocks
+ * @param {(id: number) => string} draftOf
+ * @returns {TypedText[]}
+ */
+export function typedAnswers(blocks, draftOf) {
+  return (blocks || []).flatMap((b) => {
+    const text = b.archived ? '' : draftOf(Number(b.id)).trim();
+    return text ? [{ id: Number(b.id), text }] : [];
+  });
+}
+
+/**
+ * @param {any} cardPassage
+ * @param {number} blockId
+ * @returns {any}
+ */
+export function passageLeft(cardPassage, blockId) {
+  return cardPassage && cardPassage.block === blockId ? null : cardPassage;
+}
+
+/**
+ * @param {any} cardPassage
+ * @param {number} blockId
+ * @param {unknown} kept
+ * @returns {unknown}
+ */
+export function anchorToSend(cardPassage, blockId, kept) {
+  if (cardPassage && cardPassage.block === blockId) return cardPassage.anchor || null;
+  return kept || null;
+}
+
+/**
+ * @param {readonly DeckBlock[] | null | undefined} blocks
+ * @param {(id: number) => string} draftOf
+ * @returns {number[]}
+ */
+export function typedBlockIds(blocks, draftOf) {
+  return typedAnswers(blocks, draftOf).map((t) => t.id);
 }
 
 /**
@@ -139,27 +183,32 @@ export function answerOutcome(action, doc) {
 }
 
 /**
- * The one "Send" of a deck, the same from its screen and from "For You": the remark still in
- * the field, then the feedback `answerAction` picks. A refusal stops there and is thrown.
- * The draft is forgotten as soon as the remark is recorded, so that a retry, from either
  * screen or after a reload, does not post it twice.
- * @param {{ drafts: { readDocument(id: number): string, keepDocument(id: number, v: string): void },
+ * @param {{ drafts: { read(id: number): string, keep(id: number, v: string): void,
+ *   readDocument(id: number): string, keepDocument(id: number, v: string): void },
  *   documentId: number, blocks?: readonly DeckBlock[] | null,
+ *   postPanelRemark: (blockId: number, text: string, anchor?: unknown) => Promise<unknown>,
+ *   anchorOf?: (blockId: number) => unknown,
  *   postRemark: (text: string) => Promise<unknown>,
  *   remarks: () => number,
  *   postFeedback: (action: 'send' | 'validate') => Promise<unknown> }} answer `remarks` is
- *   read once the remark has left: the count of the round with it.
+ *   read once the remarks have left: the count of the round with them.
  * @returns {Promise<{ action: 'send' | 'validate', comment: string }>} `comment` is how the
  *   server reads the answered deck.
  */
-export async function sendDeckAnswer({ drafts, documentId, blocks, postRemark, remarks, postFeedback }) {
+export async function sendDeckAnswer({ drafts, documentId, blocks, postPanelRemark, postRemark, remarks, postFeedback, anchorOf = () => null }) {
+  const typed = typedAnswers(blocks, (id) => drafts.read(id));
+  for (const { id, text } of typed) {
+    await postPanelRemark(id, text, anchorOf(id));
+    if (drafts.read(id).trim() === text) drafts.keep(id, '');
+  }
   const text = drafts.readDocument(documentId).trim();
   if (text) {
     await postRemark(text);
     // what was typed while the remark left stays
     if (drafts.readDocument(documentId).trim() === text) drafts.keepDocument(documentId, '');
   }
-  const action = answerAction({ remarks: remarks(), draft: text, blocks });
+  const action = answerAction({ remarks: remarks(), draft: text, typed: typed.length, blocks });
   const recorded = /** @type {{ comment?: string } | undefined} */ (await postFeedback(action));
   return { action, comment: recorded?.comment || 'read' };
 }

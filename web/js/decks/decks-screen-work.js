@@ -14,7 +14,7 @@ import { REREAD_MS, BUREAU_WIDTH, ic, localStorage } from './decks-screen-shared
 /** @typedef {import('./decks-blocks-pure.js').DeckBlock} DeckBlock */
 /** @typedef {import('./decks-remarks-pure.js').DeckRemark} DeckRemark */
 /** @typedef {import('./decks-anchors-pure.js').Anchor} Anchor */
-/** @typedef {ReturnType<typeof import('./decks-pure.js').drafts>} DeckDrafts */
+/** @typedef {ReturnType<typeof import('./decks-pure.js').drafts> & { type: (id: number, v: unknown) => void }} DeckDrafts */
 /** @typedef {ReturnType<typeof import('../documents/documents-pure.js').wordsOf>} DeckWords */
 
 /**
@@ -79,6 +79,7 @@ import { REREAD_MS, BUREAU_WIDTH, ic, localStorage } from './decks-screen-shared
  *   next: ListedDocument | null, busy: boolean, archiveAsked: boolean, forcedMode: string | null,
  *   boardColumnCount: number | null, imgSize: 's' | 'm' | 'l', hideDiff: boolean,
  *   silentChoices: number, feedbackSent: boolean, openInputs: Set<number>, modalBlock: number | null,
+ *   typedAnchors: Map<number, unknown>,
  *   selectedRound: number | null, latestRound: number,
  *   allRounds: NonNullable<DeckDetail['rounds']>, seenAt?: string,
  * }} DeckState
@@ -113,7 +114,7 @@ function keptImageSize() {
 export function createWorkState() {
   return {
     doc: null, blocks: [], filter: 'tout', archives: false, current: null, lastChosen: null, later: new Set(),
-    notes: new Map(), sending: new Set(), sig: '', mode: innerWidth >= BUREAU_WIDTH ? 'bureau' : 'mobile', sectionHeader: null,
+    typedAnchors: new Map(), notes: new Map(), sending: new Set(), sig: '', mode: innerWidth >= BUREAU_WIDTH ? 'bureau' : 'mobile', sectionHeader: null,
     unmounted: false, sheetOpen: false, menu: false, remarksSig: '', composerSig: '', listCount: 0, atEnd: false, focus: null, leaveOpen: false,
     target: null, remarks: [], remarksError: null, helpOpen: false, lastRead: null, replies: new Set(), windowOpen: false, dragged: null,
     // only show what is new since the sent feedback (null: not decided yet)

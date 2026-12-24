@@ -40,6 +40,8 @@ import { panelAdvice, panelOfBlock, panelQuestion, remarkSubject } from './viewe
  *   note: (bid: string) => string | null,
  *   decider: (bid: string, key: string) => Promise<unknown>,
  *   remarquer: (bid: string, text: string) => Promise<unknown>,
+ *   draft?: { read: (bid: string) => string, keep: (bid: string, text: string) => void },
+ *   leave?: () => void,
  *   peutEcrire: boolean,
  *   classeDe?: (status: string) => string,
  *   miniature?: (id: number | string) => unknown,
@@ -58,10 +60,6 @@ import { panelAdvice, panelOfBlock, panelQuestion, remarkSubject } from './viewe
  * }} PaneOptions
  */
 
-// A remark begun on the image of a block survives closing the view (Escape closes it with
-// one press): it comes back at the next opening, for the life of the page.
-/** @type {Map<string, string>} */
-const remDrafts = new Map();
 
 // The panel of a deck image, folded or not, from one opening to the next.
 const KEY_PANE = 'odea.visio.volet';
@@ -388,7 +386,7 @@ async function send(S) {
   updateButtons(S);
   try {
     await S.A.remarquer(bid, t);
-    remDrafts.delete(`${S.tid}|${bid}`);
+    if (S.A.draft) S.A.draft.keep(bid, '');
     S.input.value = '';
     S.remN.textContent = '0';
     inputHeight(S);
@@ -445,11 +443,7 @@ function wirePane(S) {
   sendButton.addEventListener('click', (ev) => { ev.stopPropagation(); send(S); });
   input.addEventListener('input', () => {
     const bid = currentBlock(S);
-    if (bid !== null) {
-      const key = `${S.tid}|${bid}`;
-      if (input.value) remDrafts.set(key, input.value);
-      else remDrafts.delete(key);
-    }
+    if (bid !== null && S.A.draft) S.A.draft.keep(bid, input.value);
     S.remN.textContent = String(input.value.length);
     inputHeight(S);
     updateButtons(S);
@@ -495,7 +489,7 @@ export function createDeckPane(opts) {
     },
     maj() {
       const bid = currentBlock(S);
-      S.input.value = bid !== null ? (remDrafts.get(`${S.tid}|${bid}`) || '') : '';
+      S.input.value = bid !== null && S.A.draft ? S.A.draft.read(bid) : '';
       S.remN.textContent = String(S.input.value.length);
       inputHeight(S);
       say(S, '');
