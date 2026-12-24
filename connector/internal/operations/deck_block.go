@@ -370,7 +370,6 @@ func (g *Operations) blockFile(a A, choices []docChoice) (Output, error) {
 	t := "ok block #" + bID + " v" + bVer + " · file #" + pID + " " +
 		pName + " · " + readableSize(size) + " · deck #" + bDocID +
 		" · position " + bPos + " · thread " + thread
-	t = appendWarnings(t, warningLines(nil, thread, bDocID, o.Warnings))
 	if o.Line != nil && o.Line.ID > 0 {
 		t += " (thread line #" + strconv.FormatInt(o.Line.ID, 10)
 		if o.Line.Grouped {
@@ -378,6 +377,7 @@ func (g *Operations) blockFile(a A, choices []docChoice) (Output, error) {
 		}
 		t += ")"
 	}
+	t = appendWarnings(t, warningLines(nil, thread, bDocID, o.Warnings))
 	return Output{Text: t, Raw: raw}, nil
 }
 
