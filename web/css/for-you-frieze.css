@@ -274,3 +274,5 @@
   top: var(--axis); translate: 0 -50%; pointer-events: none; opacity: 0; font: 400 24px var(--serif); color: var(--text-strong); }
 .pt-fr-pass b, .pt-fr-pass small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 400; }
 .pt-fr-pass small { font: 12.5px var(--sans); color: var(--muted); }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt.chosen.by-auto { border-color: var(--muted); }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt.chosen.by-auto .pt-k { color: var(--muted); }

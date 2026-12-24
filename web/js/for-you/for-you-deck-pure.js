@@ -7,10 +7,12 @@
  * Pure logic: neither DOM nor network.
  */
 
-import { sections } from '../decks/decks-blocks-pure.js';
+import { asksDecision, sections } from '../decks/decks-blocks-pure.js';
 import { isReading } from '../documents/all-documents-basics-pure.js';
 
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiDeckInboxItemJSON} Deck */
+
+export const DECK_PANELS_SHOWN = 12;
 /** @typedef {import('../decks/decks-blocks-pure.js').DeckBlock} DeckBlock */
 
 /**
@@ -73,6 +75,17 @@ export function deckCoverId(d) {
  * @returns {number}
  */
 export function deckBoardCount(blocks) { return sections(blocks).length; }
+
+/**
+ * @param {DeckBlock[] | null | undefined} blocks
+ * @returns {{ panels: { title: string, choices: number }[], more: number }}
+ */
+export function deckPanels(blocks) {
+  const all = sections(blocks).map((s) => ({ title: s.title, choices: s.blocks.filter(asksDecision).length }));
+  return all.length > DECK_PANELS_SHOWN
+    ? { panels: all.slice(0, DECK_PANELS_SHOWN), more: all.length - DECK_PANELS_SHOWN }
+    : { panels: all, more: 0 };
+}
 
 /**
  * What a card shows of its deck: what may change its drawing without a new read.

@@ -54,11 +54,12 @@ function choices(item) {
   const chosen = new Set(chosenOptions(item));
   return h('div', { class: 'pt-copts' }, options.map((option, i) => {
     const d = splitOption(option);
-    return h('div', { class: 'pt-copt' + (chosen.has(i) ? ` chosen by-${settledBy(item)}` : '') },
-      h('span', { class: 'pt-k', text: String.fromCharCode(65 + i) }),
+    const picked = chosen.has(i);
+    return h('div', { class: 'pt-copt' + (picked ? ` chosen by-${settledBy(item)}` : '') },
+      h('span', { class: 'pt-k', text: picked ? '✓' : String.fromCharCode(65 + i) }),
       h('span', { class: 'pt-copt-t' }, h('span', { class: 'pt-copt-l' }, refNodes(d.title, true)),
         d.detail ? h('span', { class: 'pt-copt-d' }, refNodes(d.detail, true)) : null),
-      chosen.has(i) ? h('span', { class: 'pt-fr-picked', text: tp('frise.picked') }) : null);
+      picked ? h('span', { class: 'pt-fr-picked', text: tp('frise.picked') }) : null);
   }));
 }
 
