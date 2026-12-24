@@ -95,7 +95,6 @@ function eventIcon(family) {
 
 /**
  * The signature of the thread documents: when it changes, the document pills are re-read.
- * Each line's part is `threadDocSignature`, which covers every field the status rule reads.
  * @param {ThreadDocLineView[] | null | undefined} lines
  */
 function threadDocsSignature(lines) {

@@ -1,10 +1,3 @@
-// The signature of a thread's document lines decides when their pills are read again (#2451).
-// Any field that changes the status a line shows must change the signature too: a deck sent
-// without being filed moves its state and nothing else, so the card was never read again.
-//
-// COMMAND (from the repository root):
-//   TZ=UTC node --test tests/front/documents/thread-doc-signature.test.mjs
-
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -16,22 +9,19 @@ const deck = (over = {}) => ({
   human_state: null, round: 1, owner: 'a', created_at: '2026-12-20T10:00:00Z', ...over,
 });
 
-/** The status a thread shows for a line, as a comparable string. */
 function statusOf(line) {
   const index = indexThreadDocuments([line]);
   const m = { event: 'document', event_data: { document_id: line.id, deck: true } };
   return JSON.stringify(threadLineDocumentStatus(m, index));
 }
 
-// Values a field may take on a real line; a field whose change moves the status must be in
-// the signature, whichever of these values shows it.
 const VALUES = [null, 0, 1, 'agents', 'human', 'read', 'decide', 'texte', 'reviewed', 'ready', 'filed', 'new', 'open', 'decided', { state: 'filed', comment: 'read' }];
 const FIELDS = ['archived_at', 'audience', 'blocks', 'comment', 'deck_state', 'genre', 'human_state', 'nature', 'state', 'to_review', 'round', 'seen_at', 'filed_at', 'pinned_at', 'version_max', 'remarks'];
 
 test('a deck sent without being filed changes its signature, so its card is read again', () => {
   const ready = deck();
   const sent = deck({ deck_state: 'reviewed' });
-  assert.notEqual(statusOf(sent), statusOf(ready), 'the sent deck shows another status');
+  assert.notEqual(statusOf(sent), statusOf(ready));
   assert.notEqual(threadDocSignature(sent), threadDocSignature(ready));
 });
 
