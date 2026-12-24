@@ -60,7 +60,7 @@ type historySessionContext struct {
 // MessageHistoryResponse is the payload of GET /api/v3/ui/message-history, messages oldest
 // first. Truncated says older messages or less recently active threads of the period were
 // left out. NextUntil is set when older messages were: they are read with until set to it,
-// even when the context filter left this answer empty. Context is null unless asked for.
+// even when the context filter left this answer empty. Context and Lives are null unless asked for.
 type MessageHistoryResponse struct {
 	Since     string           `json:"since"`
 	Until     string           `json:"until"`
@@ -69,6 +69,7 @@ type MessageHistoryResponse struct {
 	Messages  []historyMessage `json:"messages"`
 	Threads   []historyThread  `json:"threads"`
 	Context   *historyContext  `json:"context"`
+	Lives     *historyLives    `json:"lives"`
 	// Unread names the parts that could not be read. The list of codes can grow.
 	Unread []apiv3.UnreadPart `json:"unread,omitempty"`
 }
@@ -110,6 +111,9 @@ func (h *Handler) handleUIMessageHistory(w http.ResponseWriter, r *http.Request)
 	payload, err := h.buildMessageHistory(r.Context(), actor, windowH, until, contextMode, unread)
 	if err == nil && httpx.QueryBool(r, "with_context") {
 		payload.Context, err = h.buildHistoryContext(r.Context(), actor.UserID, until.Add(-time.Duration(windowH)*time.Hour), until, contextMode, unread)
+	}
+	if err == nil && httpx.QueryBool(r, "with_lives") {
+		payload.Lives, err = h.buildHistoryLives(r.Context(), actor.UserID, until.Add(-time.Duration(windowH)*time.Hour), until, contextMode, unread)
 	}
 	payload.Unread = unread.List()
 	if err != nil {
