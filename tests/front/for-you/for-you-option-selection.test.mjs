@@ -54,6 +54,10 @@ function makeFakeDom() {
   const createTextNode = (t) => Object.assign(new FakeNode(), { nodeType: 3, textContent: String(t) });
   function matchesSimple(el, part) {
     let rest = part;
+    if (rest.endsWith(':checked')) {
+      if (!el.checked) return false;
+      rest = rest.slice(0, -':checked'.length);
+    }
     const attrMatches = [...rest.matchAll(/\[([^=\]]+)="([^"]*)"\]/g)];
     for (const m of attrMatches) {
       const key = m[1];
@@ -124,8 +128,11 @@ function makeFakeDom() {
       el._listeners.get(type).push(fn);
     };
     el.removeEventListener = () => {};
+    // An event reaches the ancestors only when it bubbles, as in a browser.
     el.dispatchEvent = (ev) => {
-      for (const fn of el._listeners.get(ev.type) || []) fn(ev);
+      for (let n = el; n; n = ev.bubbles ? n.parentNode : null) {
+        for (const fn of n._listeners?.get(ev.type) || []) fn(ev);
+      }
       return true;
     };
     el.click = () => {
@@ -152,22 +159,8 @@ function makeFakeDom() {
   };
 }
 
-test('optionButtonState computes chosen/checked classes, key text, and aria-pressed', () => {
-  assert.deepEqual(
-    optionButtonState({ checked: false, multi: false, index: 0, recommended: true }),
-    { chosen: false, checked: false, keyText: 'A', ariaPressed: 'false', titleKey: 'pt.opt_tip_reco' },
-  );
-  assert.deepEqual(
-    optionButtonState({ checked: true, multi: false, index: 1, recommended: false }),
-    { chosen: true, checked: false, keyText: '✓', ariaPressed: 'true', titleKey: 'pt.opt_tip_single' },
-  );
-  assert.deepEqual(
-    optionButtonState({ checked: true, multi: true, index: 1, recommended: true }),
-    { chosen: false, checked: true, keyText: 'B', ariaPressed: 'true', titleKey: 'pt.opt_tip_multi' },
-  );
-});
-
-test('drawStack option click swaps single-choice key to check and back, and preserves letters in multi mode', async () => {
+/** Puts a fake DOM in the globals; `restore` puts the former ones back. */
+function installDom() {
   const dom = makeFakeDom();
   const prevDoc = globalThis.document;
   const prevWin = globalThis.window;
@@ -190,6 +183,37 @@ test('drawStack option click swaps single-choice key to check and back, and pres
   globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
   if (!globalThis.Event) globalThis.Event = class { constructor(type) { this.type = type; } };
   globalThis.requestAnimationFrame = () => 0;
+
+  const restore = () => {
+    if (prevDoc === undefined) delete globalThis.document; else globalThis.document = prevDoc;
+    if (prevWin === undefined) delete globalThis.window; else globalThis.window = prevWin;
+    if (prevNode === undefined) delete globalThis.Node; else globalThis.Node = prevNode;
+    if (prevAdd === undefined) delete globalThis.addEventListener; else globalThis.addEventListener = prevAdd;
+    if (prevLocalStorage === undefined) delete globalThis.localStorage; else globalThis.localStorage = prevLocalStorage;
+    if (prevMatchMedia === undefined) delete globalThis.matchMedia; else globalThis.matchMedia = prevMatchMedia;
+    if (prevEvent === undefined) delete globalThis.Event; else globalThis.Event = prevEvent;
+    if (prevRaf === undefined) delete globalThis.requestAnimationFrame; else globalThis.requestAnimationFrame = prevRaf;
+  };
+  return { dom, restore };
+}
+
+test('optionButtonState computes chosen/checked classes, key text, and aria-pressed', () => {
+  assert.deepEqual(
+    optionButtonState({ checked: false, multi: false, index: 0, recommended: true }),
+    { chosen: false, checked: false, keyText: 'A', ariaPressed: 'false', titleKey: 'pt.opt_tip_reco' },
+  );
+  assert.deepEqual(
+    optionButtonState({ checked: true, multi: false, index: 1, recommended: false }),
+    { chosen: true, checked: false, keyText: '✓', ariaPressed: 'true', titleKey: 'pt.opt_tip_single' },
+  );
+  assert.deepEqual(
+    optionButtonState({ checked: true, multi: true, index: 1, recommended: true }),
+    { chosen: false, checked: true, keyText: 'B', ariaPressed: 'true', titleKey: 'pt.opt_tip_multi' },
+  );
+});
+
+test('drawStack option click swaps single-choice key to check and back, and preserves letters in multi mode', async () => {
+  const { dom, restore } = installDom();
 
   try {
     const { ptState } = await import('../../../web/js/for-you/for-you-shared.js');
@@ -247,13 +271,55 @@ test('drawStack option click swaps single-choice key to check and back, and pres
     assert.equal(optA.getAttribute('aria-pressed'), 'true');
     assert.equal(optA.querySelector('.pt-k').textContent, 'A');
   } finally {
-    if (prevDoc === undefined) delete globalThis.document; else globalThis.document = prevDoc;
-    if (prevWin === undefined) delete globalThis.window; else globalThis.window = prevWin;
-    if (prevNode === undefined) delete globalThis.Node; else globalThis.Node = prevNode;
-    if (prevAdd === undefined) delete globalThis.addEventListener; else globalThis.addEventListener = prevAdd;
-    if (prevLocalStorage === undefined) delete globalThis.localStorage; else globalThis.localStorage = prevLocalStorage;
-    if (prevMatchMedia === undefined) delete globalThis.matchMedia; else globalThis.matchMedia = prevMatchMedia;
-    if (prevEvent === undefined) delete globalThis.Event; else globalThis.Event = prevEvent;
-    if (prevRaf === undefined) delete globalThis.requestAnimationFrame; else globalThis.requestAnimationFrame = prevRaf;
+    restore();
+  }
+});
+
+test('"Send" follows the ticks of a decision card as they are made and undone', async () => {
+  const { dom, restore } = installDom();
+  try {
+    const { ptState } = await import('../../../web/js/for-you/for-you-shared.js');
+    const { ptQuestion } = await import('../../../web/js/for-you/for-you-questions.js');
+    const { drawStack } = await import('../../../web/js/for-you/for-you-stack.js');
+    const { dressCard } = await import('../../../web/js/for-you/for-you-frieze-card.js');
+
+    ptState.callbacks.ptQuestion = ptQuestion;
+    ptState.callbacks.refreshForYou = () => {};
+    ptState.done.clear();
+    ptState.multi.clear();
+    ptState.current = null;
+    ptState.data = { questions: [{ request_id: 702, thread_id: 10, thread_subject: 'Test', author_handle: 'writer@demo',
+      content: 'Pick an option', options: ['Option A', 'Option B'], created_at: '2026-12-04T05:00:00Z' }] };
+
+    const zone = dom.makeEl('div');
+    drawStack(zone);
+    dom.document.querySelector = () => zone;
+    dressCard([]);
+
+    const card = zone.querySelector('.pt-card');
+    const send = card.querySelector('.pt-reply .btn.primary');
+    const [optA, optB] = [0, 1].map((i) => card.querySelector(`.pt-copt[data-i="${i}"]`));
+    const several = card.querySelector('.pt-multi-b');
+    assert.equal(send.disabled, true, 'nothing to send yet');
+
+    optB.click();
+    assert.equal(send.disabled, false, 'one choice made');
+    optB.click();
+    assert.equal(send.disabled, true, 'the choice taken back');
+
+    optA.click();
+    card.dispatchEvent({ type: 'keydown', key: 'Escape', preventDefault: () => {}, stopPropagation: () => {} });
+    assert.equal(send.disabled, true, 'the choice cancelled with Escape');
+
+    several.click();
+    optA.click();
+    optB.click();
+    assert.equal(send.disabled, false, 'two choices made');
+    optA.click();
+    assert.equal(send.disabled, false, 'one choice left');
+    several.click();
+    assert.equal(send.disabled, true, 'leaving several choices unticks everything');
+  } finally {
+    restore();
   }
 });
