@@ -165,10 +165,10 @@ export function buildUnite(T, r, col, tex, shape, additive = true) {
       },
       peindre(c, working, dim, off, bare) {
         tint(c);
-        const isActive = !!(working && !off);
+        const isActive = !!(working && !off && !bare);
         for (const o of [a1, a2]) { o.visible = isActive; o.material.opacity = dim ? 0.08 : 1; }
         for (const o of [v1, v2]) { o.visible = isActive; o.material.opacity = dim ? 0.04 : 0.8; }
-        burst.visible = isActive && !dim && !bare; burst.material.opacity = 0.7;
+        burst.visible = isActive && !dim; burst.material.opacity = 0.7;
       },
     };
   }
@@ -195,7 +195,8 @@ export function buildUnite(T, r, col, tex, shape, additive = true) {
       },
       peindre(c, working, dim, off, bare) {
         tint(c);
-        const isActive = !!(working && !off);
+        const isActive = !!(working && !off && !bare);
+        rings.visible = veil.visible = !bare;
         rings.material.opacity = dim ? 0.06 : off ? 0.18 : working ? 1 : 0.5;
         veil.material.opacity = dim ? 0.01 : off ? 0.02 : working ? 0.26 : 0.05;
         axis.visible = isActive; axis.material.opacity = dim ? 0.08 : 1;
@@ -223,11 +224,12 @@ export function buildUnite(T, r, col, tex, shape, additive = true) {
       },
       peindre(c, working, dim, off, bare) {
         tint(c);
-        const isActive = !!(working && !off);
+        const isActive = !!(working && !off && !bare);
+        intEdges.visible = !bare;
         intEdges.material.opacity = dim ? 0.05 : off ? 0.16 : working ? 0.95 : 0.42;
         ame.visible = isActive; ame.material.opacity = dim ? 0.08 : 0.92;
         halo.visible = isActive; halo.material.opacity = dim ? 0.04 : 0.55;
-        burst.visible = isActive && !dim && !bare; burst.material.opacity = 0.7;
+        burst.visible = isActive && !dim; burst.material.opacity = 0.7;
       },
     };
   }

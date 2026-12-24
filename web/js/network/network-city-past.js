@@ -36,16 +36,21 @@ function readPast(/** @type {number} */ at) {
   }).catch(() => { retryAt = performance.now() + retryDelay(++failures); }).finally(() => { reading = false; });
 }
 
+export function pastLastCall(/** @type {any} */ sess, /** @type {number} */ at) {
+  const now = contextMode(currentContextFilter());
+  if (now !== mode) { blocks.clear(); mode = now; }
+  readPast(at);
+  const calls = blocks.get(blockOf(at))?.calls;
+  const last = calls ? lastCall(calls, [sess.code, ...(sess.handoff_codes || [])], at) : null;
+  return last === null ? null : new Date(last).toISOString();
+}
+
 /**
  * The warmth of the cache of a session at a replayed instant, from 1 to 0; 0 until it is read.
  *
  * @param {any} sess @param {number} at
  */
 export function pastWarmth(sess, at) {
-  const now = contextMode(currentContextFilter());
-  if (now !== mode) { blocks.clear(); mode = now; }
-  readPast(at);
-  const calls = blocks.get(blockOf(at))?.calls;
-  const last = calls ? lastCall(calls, [sess.code, ...(sess.handoff_codes || [])], at) : null;
-  return last === null ? 0 : cacheWarmth(new Date(last).toISOString(), cacheLifetimeMinutes(sess.agent_type), at);
+  const last = pastLastCall(sess, at);
+  return last === null ? 0 : cacheWarmth(last, cacheLifetimeMinutes(sess.agent_type), at);
 }

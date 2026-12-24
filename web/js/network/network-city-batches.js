@@ -10,14 +10,13 @@
 
 import { lotsOf, lotsSignature } from './network-city-batches-pure.js';
 import { CITY_HEIGHT } from './network-city-places-pure.js';
-import { BLOCK_HEIGHT } from './network-circuit-size-pure.js';
 import { CIRCUIT_LEVELS, circuitTowers, moveCircuitTowers } from './network-circuit-towers.js';
 import { lightSessionColor } from './network-view-colors-pure.js';
 import { EDITORIAL_DARK_SLOTS } from './network-palette-pure.js';
 import { SLOT_COLORS } from '../core/tints-pure.js';
-import { sessionLevelInfo } from '../participants/model-pure.js';
 import { pastWarmth } from './network-city-past.js';
-import { CITY_FLOOR, cacheWarmth, outputRate, rise } from './network-city-rise-pure.js';
+import { liveCircuit } from './network-circuit-life.js';
+import { cacheWarmth, outputRate, rise } from './network-city-rise-pure.js';
 import { cacheLifetimeMinutes } from './network-signs-pure.js';
 import { births, clearLineage, drawLine, drawSparks } from './network-city-lineage.js';
 import { isHibernatedSession } from '../sessions/warm-hibernate-pure.js';
@@ -128,7 +127,7 @@ function drawCircuit(/** @type {any} */ g, /** @type {any} */ V, /** @type {any}
   const paper = getComputedStyle(document.documentElement).getPropertyValue('--view-ground').trim();
   for (const kind of CIRCUIT_TOWERS) {
     const items = towers.filter((s) => kind === `circuit-${s.level}${s.glass ? '-glass' : ''}`);
-    const sig = P.version + items.map((s) => `${s.x.toFixed(1)},${s.z.toFixed(1)},${s.r.toFixed(1)},${s.color.getHex()},${+s.working}${+s.striped}${+s.dimmed}`).join('|');
+    const sig = P.version + items.map((s) => `${s.x.toFixed(1)},${s.z.toFixed(1)},${s.r.toFixed(1)},${s.color.getHex()}`).join('|');
     const had = g.columnLots.get(kind);
     let objects = had?.objects;
     if (had?.sig !== sig) {
@@ -137,7 +136,7 @@ function drawCircuit(/** @type {any} */ g, /** @type {any} */ V, /** @type {any}
       for (const o of objects) scene.add(o);
       g.columnLots.set(kind, { sig, objects });
     }
-    for (const o of objects) moveCircuitTowers(o, items, !REDUCED && replayCut() === null);
+    for (const o of objects) moveCircuitTowers(o, items);
   }
 }
 
@@ -160,33 +159,36 @@ function drawTowers(/** @type {any} */ g, /** @type {any} */ V, /** @type {any} 
   const stand = columns.filter((c) => c.shaft && c.v.n.sess).map((c) => ({ id: c.v.n.id, sess: c.v.n.sess, x: c.shaft.x, z: c.shaft.z }));
   const unborn = births(g, stand, now);
   /** @type {Map<string, {sess: any, x: number, z: number, h: number}>} */ const heads = new Map();
-  for (const { v, shaft, edge } of columns) {
+  const colorOf = (/** @type {any} */ v, /** @type {any} */ shaft) =>
+    projectColor(V, repoG5(v.n) === NO_REPOSITORY ? null : v.n.sess, g.repoTints?.get(repoG5(v.n)) || shaft.color, slots);
+  if (round) {
+    const lived = liveCircuit(g, columns, { then, still: REDUCED || replayCut() !== null, light, V, unborn, colorOf });
+    circuit.push(...lived.towers);
+    glow.push(...lived.glows);
+    for (const { v, shaft } of columns) {
+      if (shaft && v.n.sess) heads.set(v.n.id, { sess: v.n.sess, x: shaft.x, z: shaft.z, h: v.n.y });
+    }
+  } else g.circuitLife = undefined;
+  for (const { v, shaft, edge } of round ? [] : columns) {
     if (!shaft || !edge) continue;
     const lit = v.n.__lit && !v.dim && shaft.opacity > 0.8, lead = (v.n.__rank || 0) > 0;
     const s = v.n.sess, asleep = !!s && replayCut() === null && (isHibernatedSession(s) || s.state === 'hibernated');
     // a session being born waits in the ground for its spark, then comes out of it
     const had = g.towerRises?.get(v.n.id), waits = unborn.has(v.n.id);
     const up = rise(had, { read: waits ? 0 : shaft.h, rate: outputRate(g.courbes?.get(s?.session_id)),
-      now, start: Math.abs(shaft.x * 0.013 + shaft.z * 0.029) % 1, still, floor: round ? BLOCK_HEIGHT : CITY_FLOOR });
+      now, start: Math.abs(shaft.x * 0.013 + shaft.z * 0.029) % 1, still });
     rises.set(v.n.id, up);
     if (s) heads.set(v.n.id, { sess: s, x: shaft.x, z: shaft.z, h: up.h });
-    const at = { x: shaft.x, z: shaft.z, r: G5.columnRadius * shaft.w * (round ? 1 : WIDER), h: up.h, run: up.run };
-    const tower = () => ({ ...at, level: sessionLevelInfo(s)?.key || 'basic', dimmed: !!v.dim,
-      color: projectColor(V, repoG5(v.n) === NO_REPOSITORY ? null : v.n.sess, g.repoTints?.get(repoG5(v.n)) || shaft.color, slots) });
+    const at = { x: shaft.x, z: shaft.z, r: G5.columnRadius * shaft.w * WIDER, h: up.h, run: up.run };
     if (lit) {
-      if (round) circuit.push({ ...tower(), glass: false, working: true, striped: false });
-      else solid.push({ ...at, color: shaft.color, fill: 1, edge: 0.9, lift: 1 });
+      solid.push({ ...at, color: shaft.color, fill: 1, edge: 0.9, lift: 1 });
       glow.push({ x: at.x, y: 1.5, z: at.z, size: at.r * 2 + 37, flat: true, color: shaft.color, opacity: 0.6 });
-      if (!round) glow.push({ x: at.x, y: Math.round(at.h / 3) * 3 + 2, z: at.z, size: at.r * 1.4 + 24, flat: false, color: shaft.color, opacity: light ? 0.3 : 0.42 });
+      glow.push({ x: at.x, y: Math.round(at.h / 3) * 3 + 2, z: at.z, size: at.r * 1.4 + 24, flat: false, color: shaft.color, opacity: light ? 0.3 : 0.42 });
       continue;
     }
     // waiting on a warm cache: the tower of work, its lights still and nothing on the ground
     const warm = !s || asleep || v.dim ? 0 : then !== null ? pastWarmth(s, then)
       : cacheWarmth(s.metrics?.measured_for || s.metrics?.measured_at, cacheLifetimeMinutes(s.agent_type), Date.now());
-    if (round) {
-      circuit.push({ ...tower(), glass: warm <= 0, working: false, striped: asleep });
-      continue;
-    }
     // the column at rest wears the grey of rest: a lit tower wears its project
     const own = warm > 0 ? new V.THREE.Color(g.repoTints?.get(repoG5(v.n)) || shaft.color) : shaft.color;
     if (warm >= 1) solid.push({ ...at, color: own, fill: 1, edge: 0.7, lift: 0.3, warm: true });
