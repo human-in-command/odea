@@ -71,7 +71,7 @@ func TestThreadDetailJSONWireShape(t *testing.T) {
 	next := at.Add(time.Hour)
 	iv, cnt := 600, 2
 	reason := "done"
-	rw := messagingports.RawThreadWakeup{Number: 3, ThreadID: 7, SetByAgentID: 12, SetByOwnerID: 2, Body: "b", State: "active", Days: "mon", SetBy: "x@m9", SetByName: "x", SetByType: "codex", SetByOwnerName: "Zed", SetBySess: "k1", FirstAt: at, EndsAt: ends, SetAt: at, IntervalSec: &iv, LastDeliveredCount: &cnt, NextAt: &next, LastAt: &at, FireCount: 4, EndReason: &reason}
+	rw := messagingports.RawThreadWakeup{Number: 3, ThreadID: 7, SetByAgentID: 12, SetByOwnerID: 2, Body: "b", State: "active", Days: "mon", SetByName: "x", SetByMachine: "m9", SetByType: "codex", SetByOwnerName: "Zed", SetBySess: "k1", FirstAt: at, EndsAt: ends, SetAt: at, IntervalSec: &iv, LastDeliveredCount: &cnt, NextAt: &next, LastAt: &at, FireCount: 4, EndReason: &reason}
 	wakeAgents := map[int64]httpx.AgentIdentityRow{12: {PublicName: "Pub", PublicNameSource: "agent", OwnerUserID: 2}}
 	got["wake_foreign"] = rawWakeupToJSON(rw, 1, now, wakeAgents, nil, nil)
 	got["wake_own"] = rawWakeupToJSON(rw, 2, now, wakeAgents, nil, nil)

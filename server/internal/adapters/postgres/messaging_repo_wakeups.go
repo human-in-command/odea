@@ -102,7 +102,7 @@ func (r *MessagingRepo) fillWakeupWithdrawnBy(ctx context.Context, threadID int6
 		return nil
 	}
 	rows, err := q.Query(ctx, `
-		SELECT (m.event_data->>'number')::int, a.id, a.name, COALESCE(mach.name, '')
+		SELECT (m.event_data->>'number')::int, a.id, a.name, COALESCE(mach.name, ''), COALESCE(a.agent_type, '')
 		FROM messages m
 		JOIN agents a ON a.id = m.caused_by_agent
 		LEFT JOIN machines mach ON mach.id = a.machine_id
@@ -125,8 +125,8 @@ func (r *MessagingRepo) fillWakeupWithdrawnBy(ctx context.Context, threadID int6
 	for rows.Next() {
 		var number int
 		var agentID int64
-		var name, machine string
-		if err := rows.Scan(&number, &agentID, &name, &machine); err != nil {
+		var name, machine, agentType string
+		if err := rows.Scan(&number, &agentID, &name, &machine, &agentType); err != nil {
 			return fmt.Errorf("scan wakeup withdrawal: %w", err)
 		}
 		idx, ok := byNumber[number]
@@ -137,6 +137,7 @@ func (r *MessagingRepo) fillWakeupWithdrawnBy(ctx context.Context, threadID int6
 		items[idx].WithdrawnByAgent = agentID
 		items[idx].WithdrawnByName = name
 		items[idx].WithdrawnByMachine = machine
+		items[idx].WithdrawnByType = agentType
 	}
 	if err := rows.Err(); err != nil {
 		return fmt.Errorf("iterate wakeup withdrawals: %w", err)

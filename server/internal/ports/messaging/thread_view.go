@@ -33,8 +33,8 @@ type RawThreadWakeup struct {
 	Body               string
 	State              string
 	Days               string
-	SetBy              string
 	SetByName          string
+	SetByMachine       string
 	SetByType          string
 	SetByOwnerName     string
 	SetBySess          string

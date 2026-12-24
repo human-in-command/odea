@@ -500,7 +500,7 @@ const wakeupSelect = `
 	       wk.interval_seconds, COALESCE(wk.days, ''), wk.ends_at, wk.next_fire_at,
 	       wk.fire_count, wk.last_fired_at, wk.last_message_id, wk.last_delivered_count,
 	       wk.set_by_agent, wk.set_by_session, a.name, m.name,
-	       wk.set_at, wk.state, COALESCE(wk.end_reason, ''), wk.finished_at
+	       COALESCE(a.agent_type, ''), wk.set_at, wk.state, COALESCE(wk.end_reason, ''), wk.finished_at
 	FROM wakeups wk
 	JOIN agents a ON a.id = wk.set_by_agent
 	JOIN machines m ON m.id = a.machine_id
@@ -513,7 +513,7 @@ func scanWakeup(row rowScanner) (domain.Wakeup, error) {
 		&w.IntervalSeconds, &w.Days, &w.EndsAt, &w.NextFireAt,
 		&w.FireCount, &w.LastFiredAt, &w.LastMessageID, &w.LastDeliveredCount,
 		&w.SetByAgent, &w.SetBySession, &w.SetByName, &w.SetByMachine,
-		&w.SetAt, &w.State, &w.EndReason, &w.FinishedAt,
+		&w.SetByType, &w.SetAt, &w.State, &w.EndReason, &w.FinishedAt,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {

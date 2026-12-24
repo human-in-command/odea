@@ -51,7 +51,7 @@ func (h *Handler) loadThreadWakeups(ctx context.Context, actor domain.Actor, thr
 // rawWakeupToJSON renders a wakeup for the viewer: the name of a foreign agent
 // that set it is replaced by its public one, and its session is hidden.
 func rawWakeupToJSON(rw messagingports.RawThreadWakeup, viewerUserID int64, now time.Time, agentsMap map[int64]httpx.AgentIdentityRow, pubNames map[int64]domain.PublicAgentName, loc *time.Location) threadWakeupResponse {
-	setBy := rw.SetBy
+	setBy := domain.AgentHandle(rw.SetByName, rw.SetByMachine, rw.SetByType)
 	setBySess := rw.SetBySess
 	if hidesWakeupAgent(viewerUserID, rw.SetByOwnerID, rw.SetByType) {
 		if ident, ok := agentsMap[rw.SetByAgentID]; ok {

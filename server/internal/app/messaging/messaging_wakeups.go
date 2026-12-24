@@ -173,6 +173,7 @@ func (s *Service) ListWakeups(ctx context.Context, actor domain.Actor, threadID 
 			items[i].WithdrawnByAgent = 0
 			items[i].WithdrawnByName = ""
 			items[i].WithdrawnByMachine = ""
+			items[i].WithdrawnByType = ""
 		}
 	}
 	return items, nil
