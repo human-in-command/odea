@@ -1,6 +1,6 @@
 // @ts-check
 
-import { showsHibernatedBadge } from '../sessions/warm-hibernate-pure.js';
+import { isHibernatedSession } from '../sessions/warm-hibernate-pure.js';
 
 /**
  * @typedef {'hibernated' | 'note' | 'working' | 'warm' | 'cold'} SessionSign
@@ -47,7 +47,7 @@ export function signFactsOf(session, working) {
   const m = session.metrics;
   return {
     working,
-    hibernated: showsHibernatedBadge(session),
+    hibernated: isHibernatedSession(session) || session.state === 'hibernated',
     handoffAwaitingNote: false,
     lastCallAt: m ? (m.measured_for || m.measured_at || null) : null,
   };
