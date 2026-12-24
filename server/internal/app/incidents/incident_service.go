@@ -140,7 +140,6 @@ func (s *Service) emitIncidentTelemetry(inc domain.ConnectorIncident) {
 	}
 }
 
-// List returns recent connector incidents matching filter ordered by created_at DESC.
 func (s *Service) List(ctx context.Context, filter domain.IncidentFilter) ([]domain.ConnectorIncident, error) {
 	filter.Limit = domain.NormalizeIncidentLimit(filter.Limit)
 	filter.Kind = strings.TrimSpace(filter.Kind)
