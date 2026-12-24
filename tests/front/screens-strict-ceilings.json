@@ -7,12 +7,10 @@
   "network/network-electrons.js": 17,
   "network/network-frame.js": 38,
   "network/network-framing-pure.js": 20,
-  "network/network-init.js": 59,
+  "network/network-init.js": 56,
   "network/network-islands.js": 48,
-  "network/network-link-style-pure.js": 16,
-  "network/network-links.js": 23,
+  "network/network-link-style-pure.js": 2,
+  "network/network-links.js": 2,
   "network/network-one-to-one.js": 9,
-  "network/network-viz.js": 20,
-  "network/network-waves-pure.js": 2,
-  "network/network-waves.js": 24
+  "network/network-viz.js": 13
 }

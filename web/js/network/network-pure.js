@@ -91,7 +91,6 @@ export {
   livelinessState,
   recency,
   recencyAt,
-  strokeTint,
   threadDressing,
   tierAge
 } from './network-liveliness-pure.js';
@@ -147,9 +146,6 @@ export {
 
 
 export {
-  dashedIndex,
-  g5LinkOpacity,
-  g5LinkWidth,
   threadLineKind
 } from './network-link-style-pure.js';
 

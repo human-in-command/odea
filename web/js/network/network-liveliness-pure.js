@@ -91,19 +91,6 @@ export function recencyAt(series, cut, bucketMin, activeMin = 10, pauseMinimum =
 }
 
 /**
- * The color of a line: live, the liveliness of its thread; in replay, a line carrying its
- * series keeps its own heat, capped by the liveliness of its thread (`propre` null: it has
- * none, takes the thread's).
- * @param {number|null|undefined} Vthread the liveliness of the thread
- * @param {number|null|undefined} own the line's own heat, in replay
- * @returns {number}
- */
-export function strokeTint(Vthread, own) {
-  const v = Vthread || 0;
-  return own === null || own === undefined ? v : Math.min(own, v);
-}
-
-/**
  * The dress of the diamond according to its liveliness: its state (the threshold, which
  * gives color and target radius), the sparkle of its edges (`opE`, from 0.7 to 1) and its
  * fill (`opF`, from 0 to 0.16; none once off). Same bounds as before at both ends,

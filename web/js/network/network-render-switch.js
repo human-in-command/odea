@@ -9,7 +9,6 @@
 
 import { agentViz, threadViz, vizHuman } from './network-viz.js';
 import { graph } from './network-graph.js';
-import { linkColor, linkMaterial, linkWidth, updateGlows } from './network-links.js';
 import { rendered, selectRendered } from './network-renders.js';
 import { resumeScene } from './network-bundle.js';
 import { sessionSceneState } from './network-session-state.js';
@@ -19,12 +18,10 @@ import { syncEditorialPbr } from './network-metal.js';
 
 /**
  * `graph` as this module reads it: the drawing fields of `SceneGraph`, plus the fields the
- * render switch resets or reads: the link material cache (`linkMats`, network-links.js),
- * the signature of the last drawn islands (`ilesSig`, network-islands.js), the decor objects
- * of the current rendering (`decor`, set in `setScene` below) and the bloom pass (`bloom`,
- * network-init.js).
+ * render switch resets or reads: the signature of the last drawn islands (`ilesSig`,
+ * network-islands.js), the decor objects of the current rendering (`decor`, set in `setScene`
+ * below) and the bloom pass (`bloom`, network-init.js).
  * @typedef {import('./network-style-3d.js').SceneGraph & {
- *   linkMats?: Map<string, import('./network-style-3d.js').Lib3d>,
  *   ilesSig?: string|null,
  *   decor?: import('./network-style-3d.js').Lib3d[],
  *   bloom?: {enabled: boolean, strength: number, radius: number, threshold: number},
@@ -51,17 +48,13 @@ export function applyRendered(/** @type {string} */ name, /** @type {(() => void
   if (!graph.G) return;
   adjustGleam(setScene(view.G, view.V));
   graph.aviz.clear(); graph.hviz.clear(); graph.tviz.clear();
-  if (view.linkMats) view.linkMats.clear();
   // Kapsule ignores `nodeThreeObject(threeOf)` if the function reference is identical
   // (`state.nodeThreeObject === threeOf`), leaving old Three.js objects with destroyed
   // textures on screen during a hot switch on `/reseau`! New wrappers force immediate
   // reconstruction of nodes and links at the current frame.
   view.G.nodeThreeObject((/** @type {import('./network-facts.js').SceneNode} */ n) => threeOf(n))
     .linkVisibility(false)
-    .linkMaterial((/** @type {import('./network-facts.js').SceneLink} */ l) => linkMaterial(l))
-    .linkCurvature(0)
-    .linkColor((/** @type {import('./network-facts.js').SceneLink} */ l) => linkColor(l))
-    .linkWidth((/** @type {import('./network-facts.js').SceneLink} */ l) => linkWidth(l));
+    .linkCurvature(0);
   view.G.refresh();
   if (view.G.d3ReheatSimulation) view.G.d3ReheatSimulation();
   view.ilesSig = null; setG5();   // islands and plates in theme colors
@@ -70,7 +63,6 @@ export function applyRendered(/** @type {string} */ name, /** @type {(() => void
     if (v.n && v.n.sess) R.peindreSession(v, sessionSceneState(v.n), now);
     setColumn(v);
   }
-  updateGlows();
   // the forest is far taller than the other views: frame once on the way in and out
   if (tall !== !!rendered().forest) {
     // which sessions are drawn depends on the view too

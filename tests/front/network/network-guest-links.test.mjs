@@ -28,57 +28,17 @@ test('threadLineKind: a guest line is an agent line; only a human keeps the huma
   assert.equal(R.threadLineKind('s:a', 't:1'), null, 'ids before the library resolves them');
 });
 
-test('g5LinkWidth: the agents rule, by the liveliness of the thread', () => {
-  const W = (o) => R.g5LinkWidth({ kind: 'agent', active: false, working: false, hovered: false, ...o });
-  assert.equal(W({ active: true }), 1.0);
-  assert.equal(W({ active: true, working: true }), 1.5);
-  assert.equal(W({}), 0.9, 'at rest');
-  assert.equal(W({ active: true, hovered: true }), 1.5, 'hovered: +0.5');
-  assert.equal(R.g5LinkWidth({ kind: 'human', active: true, hovered: true }), 0,
-    'the human line stays the thin one');
-});
-
-test('g5LinkOpacity: at rest a line steps back, it never vanishes', () => {
-  for (const kind of ['human', 'agent']) for (const dark of [true, false]) for (const member of [true, false]) {
-    const [on, pause, off] = ['actif', 'pause', 'eteint'].map((state) => R.g5LinkOpacity({ kind, state, member, dark }));
-    assert.ok(off >= 0.3, `${kind} ${dark} ${member}: ${off}`);
-    assert.ok(on > pause && pause >= off, `${kind} ${dark} ${member}: ${on} ${pause} ${off}`);
-  }
-});
-
-test('dashedIndex: only a member who never wrote is cut into dashes', () => {
-  assert.deepEqual(R.dashedIndex([0, 1, 2, 3, 4, 5, 6, 7, 8, 9], 2, 2, 1), [0, 1, 2, 3, 6, 7, 8, 9]);
-});
-
-test('forces, linkWidth and initGraph apply guest/agent parity, member dashes, and composer MSAA', async () => {
+test('initGraph configures composer MSAA', async () => {
   const env = installFakeDom();
   try {
     env.mountNetworkDom();
-    const { vendor, graphApi, state } = createFakeVendor3D();
+    const { vendor, state } = createFakeVendor3D();
     env.win.AgoraVendor3D = vendor;
 
-    const { humanThread, agentThread } = await import(STATIC + 'js/network/network-forces.js');
-    const { linkWidth } = await import(STATIC + 'js/network/network-links.js');
     const { initGraph } = await import(STATIC + 'js/network/network-init.js');
     const { graph } = await import(STATIC + 'js/network/network-graph.js');
     const { setAppLanguage } = await import(STATIC + 'js/i18n/i18n-pure.js');
     setAppLanguage('en');
-
-    const guestLink = { source: { ...guest, x: 0, y: 0, z: 0 }, target: { ...thread, x: 40, y: 0, z: 0 }, membre: false };
-    const sessionLink = { source: { ...session, x: 0, y: 0, z: 10 }, target: { ...thread, x: 40, y: 0, z: 0 }, membre: false };
-    const humanLink = { source: { ...human, x: 0, y: 0, z: -10 }, target: { ...thread, x: 40, y: 0, z: 0 }, membre: false };
-    const memberLink = { source: { ...guest, x: 0, y: 0, z: 20 }, target: { ...thread, x: 40, y: 0, z: 0 }, membre: true };
-
-    assert.equal(humanThread(humanLink), true);
-    assert.equal(agentThread(humanLink), false);
-    assert.equal(humanThread(guestLink), false);
-    assert.equal(agentThread(guestLink), true, 'guest link follows agent rule');
-    assert.equal(agentThread(sessionLink), true);
-
-    assert.equal(linkWidth(guestLink), linkWidth(sessionLink), 'guest link width matches agent link width');
-    assert.ok(linkWidth(guestLink) > 0);
-    assert.equal(linkWidth(humanLink), 0, 'human link stays thin');
-    assert.equal(linkWidth(memberLink), 0, 'silent member link renders as dashed line');
 
     // initGraph configures 4x MSAA on composer render targets so full thin lines do not break into dashes
     graph.G = null;
