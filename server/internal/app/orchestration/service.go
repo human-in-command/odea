@@ -17,7 +17,6 @@ import (
 	orchestrationports "odea/server/internal/ports/orchestration"
 )
 
-// Stores groups the orchestration persistence contracts used by Service.
 type Stores struct {
 	ToolAccounts        orchestrationports.ToolAccountRepository
 	Quotas              orchestrationports.QuotaArbitrationRepository
@@ -110,7 +109,6 @@ func (s *Service) SetContentService(c *contentapp.Service) {
 	s.content = c
 }
 
-// SetEphemeralStore attaches an optional EphemeralStore for live session presence updates.
 func (s *Service) SetEphemeralStore(ephemeral livenessStore) {
 	s.ephemeral = ephemeral
 }
@@ -133,12 +131,10 @@ func (s *Service) SetIncidentService(incidents *incidentsapp.Service) {
 	s.incidents = incidents
 }
 
-// SetLogger attaches an optional structured logger for best-effort telemetry warnings.
 func (s *Service) SetLogger(logger *slog.Logger) {
 	s.logger = logger
 }
 
-// GetSessionPresences returns live ephemeral presence snapshots for the given session IDs.
 func (s *Service) GetSessionPresences(ctx context.Context, sessionIDs []int64) map[int64]ports.SessionPresence {
 	if s.ephemeral == nil || len(sessionIDs) == 0 {
 		return nil
@@ -150,7 +146,6 @@ func (s *Service) GetSessionPresences(ctx context.Context, sessionIDs []int64) m
 	return pm
 }
 
-// NewService wires a Service with its required ports.
 func NewService(
 	tx ports.TxManager,
 	stores Stores,
@@ -175,7 +170,6 @@ func NewService(
 	}
 }
 
-// NewThreadSpec carries optional new-thread fields for POST /api/v3/sessions/launch.
 type NewThreadSpec struct {
 	Subject      string
 	Goal         string
@@ -184,7 +178,6 @@ type NewThreadSpec struct {
 	TeamID       *int64
 }
 
-// LaunchSessionInput holds parameters for launching a new agent session.
 type LaunchSessionInput struct {
 	ThreadID       int64
 	OriginThreadID int64
@@ -226,7 +219,6 @@ type LaunchSessionInput struct {
 	OutputSchema json.RawMessage
 }
 
-// LaunchSessionResult holds the created launch action and optional newly opened thread.
 type LaunchSessionResult struct {
 	Action         domain.Action
 	ThreadID       int64
@@ -243,7 +235,6 @@ type LaunchSessionResult struct {
 	TaskContract *domain.TaskContract
 }
 
-// ActionResultInput holds a connector's execution result for an action.
 type ActionResultInput struct {
 	State string
 	// Result is free by nature: each action type and connector version reports its own keys.
@@ -252,7 +243,6 @@ type ActionResultInput struct {
 	Error  string
 }
 
-// ConnectorWaitResult holds the payload returned by POST /api/v3/connector/wait.
 type ConnectorWaitResult struct {
 	Actions    []domain.Action
 	Woken      bool
@@ -275,7 +265,6 @@ type InstallationAccountInput struct {
 	Warm           *bool
 }
 
-// InstallationItemInput describes a single installed tool reported by a connector.
 type InstallationItemInput struct {
 	Tool             string
 	Version          string
@@ -290,7 +279,6 @@ type InstallationItemInput struct {
 	CompatStatus     string
 }
 
-// QuotaItemInput describes a single quota window reading reported by a connector.
 type QuotaItemInput struct {
 	Provider     string
 	AccountKey   string
@@ -304,7 +292,6 @@ type QuotaItemInput struct {
 	Reliability  string
 }
 
-// OutOfCreditInput holds a connector's out-of-credit / live 429 report.
 type OutOfCreditInput struct {
 	Provider  string
 	Tool      string
@@ -315,7 +302,6 @@ type OutOfCreditInput struct {
 	Detail    string
 }
 
-// OutOfCreditResult summarizes the server's handling of an out-of-credit report.
 type OutOfCreditResult struct {
 	Recorded          bool
 	Provider          string
@@ -332,7 +318,6 @@ type ScopeFillingView struct {
 	Saturated bool
 }
 
-// ModelSelectionLevelView summarizes the arbiter's choice for one level.
 type ModelSelectionLevelView struct {
 	Rank        int
 	Slug        string
@@ -358,7 +343,6 @@ type ToolAccountView struct {
 	State          domain.AccountCreditState
 }
 
-// ModelSelectionView is the response model for GET /api/v3/ui/model-selection.
 type ModelSelectionView struct {
 	AutoSwitchOnUnavailable bool
 	Accounts                []ToolAccountView
@@ -368,12 +352,10 @@ type ModelSelectionView struct {
 	EvaluatedAt time.Time
 }
 
-// ActionChannel returns the event bus channel for machine action notifications.
 func ActionChannel(machineID int64) string {
 	return fmt.Sprintf("actions_machine_%d", machineID)
 }
 
-// ConnectorChannel returns the event bus channel for machine connector wake notifications.
 func ConnectorChannel(machineID int64) string {
 	return fmt.Sprintf("connector_machine_%d", machineID)
 }

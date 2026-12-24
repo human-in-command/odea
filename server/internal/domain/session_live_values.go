@@ -37,7 +37,6 @@ func declaredModelsFor(byTool []byte, agentType string) []DeclaredModelWindow {
 	return nil
 }
 
-// LiveSessionValueOf builds the values the screens apply in place for one session.
 func LiveSessionValueOf(now time.Time, m SessionMeasure, inTurn *bool) LiveSessionValue {
 	return LiveSessionValue{
 		CompactionRequested: m.CompactionRequested,

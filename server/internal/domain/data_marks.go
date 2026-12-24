@@ -75,12 +75,10 @@ func ParseProjectKind(raw string) (ProjectKind, bool) {
 	return "", false
 }
 
-// Marks returns what a project of this kind requires of subscriptions.
 func (k ProjectKind) Marks() ProjectMarks {
 	return ProjectMarks{ClientZDR: k == ProjectKindClientZDR, NoSupervised: k == ProjectKindNoSupervised}
 }
 
-// Marks returns what the project requires of subscriptions.
 func (r ProjectIndexRepo) Marks() ProjectMarks {
 	name := strings.TrimSpace(r.DisplayName)
 	if name == "" {
@@ -342,7 +340,6 @@ func NoCreditForProject(p ProjectMarks, provider string, w QuotaWindow) *Refusal
 	)
 }
 
-// ClientZDRWaits completes the alert of a session out of credit on a client project.
 const ClientZDRWaits = "Its project works for a client under zero data retention: Odea moves it to no subscription that is not marked as ZDR. Wait for the credit, or mark another subscription as ZDR in Subscriptions."
 
 // -- models a tool declares as not ZDR ---------------------------------------

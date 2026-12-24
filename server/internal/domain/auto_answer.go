@@ -9,7 +9,6 @@ import (
 // AutoAnswerDelay is how long a card waits before its automatic answer leaves.
 const AutoAnswerDelay = 2 * time.Minute
 
-// autoAnswerMinConfidence is the confidence of option 1 each threshold asks for.
 var autoAnswerMinConfidence = map[apiv3.AutoAnswerThreshold]int{
 	apiv3.AutoAnswerThresholdFrom95: 95,
 	apiv3.AutoAnswerThresholdFrom90: 90,
@@ -68,7 +67,6 @@ type AutoAnswerCard struct {
 	Held bool
 }
 
-// AutoAnswerSetting is a threshold with the time of its last change.
 type AutoAnswerSetting struct {
 	Threshold apiv3.AutoAnswerThreshold
 	SetAt     time.Time
@@ -105,7 +103,6 @@ type AutoAnswerPlan struct {
 	Reason   apiv3.AutoAnswerReason
 }
 
-// Answered reports whether the card is planned for an automatic answer.
 func (p AutoAnswerPlan) Answered() bool { return p.Reason == "" }
 
 // PlanAutoAnswer decides whether a card is answered automatically. Reasons are

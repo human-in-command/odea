@@ -14,14 +14,12 @@ import (
 	"odea/shared/apiv3"
 )
 
-// VerifyInstallationCodeResult describes the current eligibility of an installation code.
 type VerifyInstallationCodeResult struct {
 	State      domain.EnrollRepoState
 	Linked     string
 	MergedInto string
 }
 
-// EnrollInstallationResult is returned when an installation code is exchanged for a machine token.
 type EnrollInstallationResult struct {
 	Token    string
 	Machine  string
@@ -29,7 +27,6 @@ type EnrollInstallationResult struct {
 	Replaced bool
 }
 
-// ConnectorSelfRevokeResult summarizes the outcome of a connector self-revocation request.
 type ConnectorSelfRevokeResult struct {
 	Revoked       bool
 	Machine       string
@@ -85,8 +82,6 @@ func generateEnrollmentMachineToken() (rawToken, tokenHash string, err error) {
 	return rawToken, tokenHash, nil
 }
 
-// VerifyInstallationCode checks whether a hashed installation code is valid and
-// reports the state of its linked or requested machine name.
 func (s *EnrollmentService) VerifyInstallationCode(ctx context.Context, codeHash, rawMachine string) (VerifyInstallationCodeResult, error) {
 	now := s.clock.Now().UTC()
 	rec, err := s.stores.Codes.GetInstallationCodeByHash(ctx, codeHash)
@@ -153,7 +148,6 @@ func (s *EnrollmentService) verifyOwnerMachineState(ctx context.Context, ownerUs
 	return VerifyInstallationCodeResult{State: domain.EnrollRepoStateFree}, nil
 }
 
-// EnrollInstallation exchanges a valid installation code for a fresh machine token.
 func (s *EnrollmentService) EnrollInstallation(ctx context.Context, codeHash, rawMachine, clientIP string) (EnrollInstallationResult, error) {
 	now := s.clock.Now().UTC()
 	var result EnrollInstallationResult
@@ -295,8 +289,6 @@ func (s *EnrollmentService) resolveUnboundEnrollMachine(ctx context.Context, own
 	return existing.ID, machineName, nil
 }
 
-// RevokeConnectorSelf revokes all active tokens and ends open sessions for the
-// calling connector machine.
 func (s *EnrollmentService) RevokeConnectorSelf(ctx context.Context, actor domain.Actor, rawReason string) (ConnectorSelfRevokeResult, error) {
 	info, err := s.stores.Installed.GetMachineKindAndInterface(ctx, actor.MachineID)
 	if err != nil {

@@ -154,7 +154,6 @@ func TestPutConnectorSessionMetricsConfigDriftPostgres(t *testing.T) {
 		t.Fatalf("expected duplicate RecordOnceForSession to return inserted=false")
 	}
 
-	// Assert esc session: exactly 1 critical incident with action_id and requested/applied details.
 	escIncidents, err := incSvc.List(ctx, domain.IncidentFilter{
 		Kind:        domain.IncidentKindConfigDrift,
 		SessionCode: sessEscCode,
@@ -182,7 +181,6 @@ func TestPutConnectorSessionMetricsConfigDriftPostgres(t *testing.T) {
 		t.Errorf("unexpected esc details: %+v (want action_id=%d, medium->max)", escDetails, actEscID)
 	}
 
-	// Assert delayed session: exactly 1 warning incident with action_id.
 	delayedIncidents, err := incSvc.List(ctx, domain.IncidentFilter{
 		Kind:        domain.IncidentKindConfigDrift,
 		SessionCode: sessDelayedCode,
@@ -206,7 +204,6 @@ func TestPutConnectorSessionMetricsConfigDriftPostgres(t *testing.T) {
 		t.Errorf("delayed action_id = %d, want %d", delayedDetails.ActionID, actDelayedID)
 	}
 
-	// Assert zero incidents for normalized model, effort-suffix model, and manual session.
 	for _, tc := range []struct {
 		name string
 		code string

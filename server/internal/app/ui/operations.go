@@ -15,7 +15,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// StartReconnectResult describes a newly opened reconnect stream.
 type StartReconnectResult struct {
 	ID        string
 	Tool      string
@@ -23,7 +22,6 @@ type StartReconnectResult struct {
 	ExpiresAt time.Time
 }
 
-// CompactActionResult describes an existing or newly created session compaction action.
 type CompactActionResult struct {
 	ID          int64
 	Type        string
@@ -37,7 +35,6 @@ type CompactActionResult struct {
 	Created     bool
 }
 
-// ListThreadPermissionsSnapshot returns open permission requests and active session IDs for a thread.
 func (s *Service) ListThreadPermissionsSnapshot(ctx context.Context, actor domain.Actor, threadID int64) ([]uiports.ThreadPermissionRow, map[int64]struct{}, error) {
 	userID, _, err := requireUIActor(actor)
 	if err != nil {
@@ -55,7 +52,6 @@ func (s *Service) ListThreadPermissionsSnapshot(ctx context.Context, actor domai
 	return rows, inThread, nil
 }
 
-// EnsureReconnectTable ensures the reconnect_streams table and expected columns exist.
 func (s *Service) EnsureReconnectTable(ctx context.Context) error {
 	return s.stores.ReconnectStreams.EnsureReconnectTable(ctx)
 }
@@ -105,7 +101,6 @@ func (s *Service) StartReconnect(ctx context.Context, actor domain.Actor, machin
 	}, nil
 }
 
-// GetReconnect returns the current state of an owned reconnect stream.
 func (s *Service) GetReconnect(ctx context.Context, actor domain.Actor, streamID string) (uiports.ReconnectStreamView, error) {
 	userID, _, err := requireUIActor(actor)
 	if err != nil {

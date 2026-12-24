@@ -89,7 +89,6 @@ func guestTestService(repo *guestDocsRepo) *Service {
 	return NewService(nil, Stores{Documents: repo, Decks: repo}, nil, nil, domain.SecretKeyRing{})
 }
 
-// guestTestList is what the guest's list shows, as numbers.
 func guestTestList(t *testing.T, s *Service, gw domain.GatewayRecord, repo *guestDocsRepo) map[int64]domain.Document {
 	t.Helper()
 	var rows []domain.Document

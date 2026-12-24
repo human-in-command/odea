@@ -11,7 +11,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// BrowseTarget is the machine and installation a folder browse runs on.
 type BrowseTarget struct {
 	Machine      uiports.UIBrowseMachine
 	Installation uiports.UIBrowseInstallation
@@ -47,17 +46,14 @@ func (s *Service) FindBrowseTarget(ctx context.Context, actor domain.Actor, mach
 	return t, err
 }
 
-// CreateBrowseAction records the browse action of the target installation.
 func (s *Service) CreateBrowseAction(ctx context.Context, installationID int64, requesterHandle string, parameters []byte, now time.Time) (int64, error) {
 	return s.stores.Browse.CreateBrowseAction(ctx, installationID, requesterHandle, domain.ActionTypeHostFSBrowse, parameters, now)
 }
 
-// GetBrowseActionState returns the state and result of a browse action.
 func (s *Service) GetBrowseActionState(ctx context.Context, actionID int64) (string, []byte, error) {
 	return s.stores.Browse.GetBrowseActionState(ctx, actionID)
 }
 
-// CancelRequestedBrowseAction cancels a browse action nobody took yet.
 func (s *Service) CancelRequestedBrowseAction(ctx context.Context, actionID int64, result []byte, now time.Time) error {
 	return s.stores.Browse.CancelRequestedBrowseAction(ctx, actionID, result, now)
 }

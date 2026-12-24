@@ -34,7 +34,6 @@ type turnFailureRepo struct {
 	projIndex  *domain.ProjectIndex
 }
 
-// LoadMarkedProjects serves the fixture's project index, when it has one.
 func (r *turnFailureRepo) LoadMarkedProjects(_ context.Context, _ int64) (*domain.ProjectIndex, error) {
 	return r.projIndex, nil
 }
@@ -44,13 +43,11 @@ type turnBlockage struct {
 	cause     string
 }
 
-// SetTurnFailureBlockage records the 'turn'-authored state on the session.
 func (r *turnFailureRepo) SetTurnFailureBlockage(_ context.Context, sessionID int64, cause, _ string, _ time.Time) error {
 	r.blockage = append(r.blockage, turnBlockage{sessionID, cause})
 	return nil
 }
 
-// ClearTurnBlockage records a success report's clearing.
 func (r *turnFailureRepo) ClearTurnBlockage(_ context.Context, sessionID int64) error {
 	r.cleared = append(r.cleared, sessionID)
 	return nil

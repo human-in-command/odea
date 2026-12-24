@@ -14,7 +14,6 @@ import (
 // no project yet. It is read from the installation's declaration, never inferred from a name.
 const StarterMode = "starter"
 
-// StarterLaunchRequest is what a launch that asks for the starter folder says about itself.
 type StarterLaunchRequest struct {
 	// FromInterface: asked by the person through the interface, not by an agent session.
 	FromInterface bool

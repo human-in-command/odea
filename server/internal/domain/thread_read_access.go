@@ -1,6 +1,5 @@
 package domain
 
-// ThreadReadLevel is how far an actor may read a thread.
 type ThreadReadLevel string
 
 // Thread read levels. Free is never read as participant, nor the reverse.
@@ -15,12 +14,10 @@ const (
 	ThreadReadNone ThreadReadLevel = "none"
 )
 
-// AllThreadReadLevels returns every thread read level.
 func AllThreadReadLevels() []ThreadReadLevel {
 	return []ThreadReadLevel{ThreadReadParticipant, ThreadReadFree, ThreadReadNone}
 }
 
-// Valid reports whether l is one of the closed list.
 func (l ThreadReadLevel) Valid() bool {
 	switch l {
 	case ThreadReadParticipant, ThreadReadFree, ThreadReadNone:
@@ -42,12 +39,10 @@ func NoThreadReadAccess() ThreadReadAccess {
 	return ThreadReadAccess{Level: ThreadReadNone}
 }
 
-// ReadsContent reports whether the actor may read the thread's content.
 func (a ThreadReadAccess) ReadsContent() bool {
 	return a.Level == ThreadReadParticipant
 }
 
-// CanReadMessage reports whether the actor may read the message messageID.
 func (a ThreadReadAccess) CanReadMessage(messageID int64) bool {
 	return a.ReadsContent() && messageID >= a.ReadsFrom
 }

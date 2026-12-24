@@ -39,13 +39,11 @@ func IsWindowsStylePath(p string) bool {
 	return strings.Contains(p, `\`)
 }
 
-// SameRepoPath reports whether a and b name the same folder under RepoPathKey.
 func SameRepoPath(a, b string) bool {
 	ka := RepoPathKey(a)
 	return ka != "" && ka == RepoPathKey(b)
 }
 
-// isPathChoiceKind reports whether an inventory choice kind is keyed by a path.
 func isPathChoiceKind(kind string) bool {
 	switch normalizeZDRChoiceKind(kind) {
 	case ChoiceKindRepository, ChoiceKindRoot, ChoiceKindTrustedRoot:

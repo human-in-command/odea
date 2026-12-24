@@ -10,7 +10,6 @@ import (
 
 const maxForgeAliasHostLen = 255
 
-// ListUIForgeAliases returns the forge host aliases owned by the signed-in UI operator.
 func (s *Service) ListUIForgeAliases(ctx context.Context, actor domain.Actor) ([]domain.ForgeAliasRow, error) {
 	userID, _, err := requireUIActor(actor)
 	if err != nil {
@@ -19,7 +18,6 @@ func (s *Service) ListUIForgeAliases(ctx context.Context, actor domain.Actor) ([
 	return s.stores.ForgeAliases.ListUIForgeAliases(ctx, userID)
 }
 
-// UpsertUIForgeAlias validates and persists a forge host alias for the signed-in UI operator.
 func (s *Service) UpsertUIForgeAlias(ctx context.Context, actor domain.Actor, rawAlias, rawCanonical string) (domain.ForgeAliasRow, error) {
 	userID, _, err := requireUIActor(actor)
 	if err != nil {
@@ -51,7 +49,6 @@ func (s *Service) UpsertUIForgeAlias(ctx context.Context, actor domain.Actor, ra
 	}, nil
 }
 
-// DeleteUIForgeAlias removes an operator-owned forge host alias or returns ErrNotFound.
 func (s *Service) DeleteUIForgeAlias(ctx context.Context, actor domain.Actor, aliasID int64) error {
 	userID, _, err := requireUIActor(actor)
 	if err != nil {

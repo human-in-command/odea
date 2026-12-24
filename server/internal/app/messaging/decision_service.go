@@ -13,7 +13,6 @@ import (
 
 const statusUnprocessableEntity = 422
 
-// CreateDecisionParityInput carries validated decision fields for CreateDecisionParity.
 type CreateDecisionParityInput struct {
 	ThreadID       int64
 	Text           string
@@ -24,7 +23,6 @@ type CreateDecisionParityInput struct {
 	ActorSessionID *int64
 }
 
-// CreateDecisionParityResult holds the created decision ID, timestamp, and resolved speaker.
 type CreateDecisionParityResult struct {
 	ID          int64
 	CreatedAt   time.Time

@@ -2,8 +2,6 @@ package shared
 
 import "odea/server/internal/domain"
 
-// StoredLevelFallback reads the level fallback recorded in launch or handoff
-// parameters, nil when there is none.
 func StoredLevelFallback(params StoredObject) *domain.LevelFallback {
 	raw, ok := StoredValue[StoredObject](params["level_fallback"])
 	if !ok {

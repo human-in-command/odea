@@ -12,7 +12,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// CreateWakeup schedules a durable reminder on a thread.
 func (s *Service) CreateWakeup(ctx context.Context, actor domain.Actor, in CreateWakeupInput) (CreateWakeupResult, error) {
 	if !actor.IsAuthenticated() {
 		return CreateWakeupResult{}, domain.ErrUnauthorized
@@ -130,7 +129,6 @@ func wakeupSetContent(th domain.Thread, wk domain.Wakeup, handle string) string 
 	return content
 }
 
-// postWakeupSetLine writes the system line that says a wakeup was scheduled.
 func (s *Service) postWakeupSetLine(txCtx context.Context, th domain.Thread, actor domain.Actor, ident resolvedActorIdentity, wk domain.Wakeup, body string, now time.Time) (domain.Message, error) {
 	wakeEvent, wakeData, err := domain.EncodeEventFields(domain.WakeEvent{
 		Actor:      domain.EventActorOf(actor, ident.handle),
@@ -158,7 +156,6 @@ func (s *Service) postWakeupSetLine(txCtx context.Context, th domain.Thread, act
 	})
 }
 
-// ListWakeups returns active (or all) wakeups on a thread.
 func (s *Service) ListWakeups(ctx context.Context, actor domain.Actor, threadID int64, includeAll bool) ([]domain.Wakeup, error) {
 	th, _, err := s.loadAuthorizedThread(ctx, actor, threadID, false)
 	if err != nil {
@@ -179,7 +176,6 @@ func (s *Service) ListWakeups(ctx context.Context, actor domain.Actor, threadID 
 	return items, nil
 }
 
-// DeleteWakeup withdraws an active wakeup by its thread-local number.
 func (s *Service) DeleteWakeup(ctx context.Context, actor domain.Actor, threadID int64, number int) (DeleteWakeupResult, error) {
 	if !actor.IsAuthenticated() {
 		return DeleteWakeupResult{}, domain.ErrUnauthorized

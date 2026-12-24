@@ -23,7 +23,6 @@ const (
 	MemorySearchScopeDecisions = apiv3.MemorySearchScopeDecisions
 )
 
-// MemoryResultKind aliases apiv3.MemoryResultKind.
 type MemoryResultKind = apiv3.MemoryResultKind
 
 // Memory result kinds.
@@ -53,7 +52,6 @@ const (
 	MemorySearchLimitMax     = 20
 )
 
-// MemorySearchInput is a memory search as the caller typed it.
 type MemorySearchInput struct {
 	Text     string
 	Scope    string
@@ -87,7 +85,6 @@ type MemoryCursor struct {
 	ID   int64
 }
 
-// MemorySearchQuery is a validated memory search: every term is required.
 type MemorySearchQuery struct {
 	Terms    []MemorySearchTerm
 	Scope    MemorySearchScope // empty: every kind
@@ -195,7 +192,6 @@ func parseMemorySearchTerms(text string) (terms []MemorySearchTerm, tooMany bool
 	return terms, false
 }
 
-// tooLong reports a term with more words than its kind allows.
 func (t MemorySearchTerm) tooLong() bool {
 	if t.Literal != "" {
 		return len(t.Words) > MemorySearchMaxLiteralWords
@@ -203,7 +199,6 @@ func (t MemorySearchTerm) tooLong() bool {
 	return len(t.Words) > MemorySearchMaxTerms
 }
 
-// memorySearchFreeTerms makes the terms of an unquoted text.
 func memorySearchFreeTerms(text string) []MemorySearchTerm {
 	terms := []MemorySearchTerm{}
 	for _, group := range strings.Fields(text) {
@@ -278,7 +273,6 @@ func isMemorySearchQuote(r rune) bool {
 	}
 }
 
-// memorySearchWords lowercases text and returns its words.
 func memorySearchWords(text string) []string {
 	return strings.FieldsFunc(strings.ToLower(text), func(r rune) bool {
 		return !unicode.IsLetter(r) && !unicode.IsDigit(r) && !unicode.IsMark(r)
@@ -295,7 +289,6 @@ func memorySearchWord(w string) MemorySearchTerm {
 	}
 }
 
-// memorySearchPhrase makes quoted text an exact term.
 func memorySearchPhrase(text string) MemorySearchTerm {
 	t := memorySearchExactTerm(memorySearchWords(text))
 	t.Literal = memorySearchLiteral(text)
@@ -319,12 +312,10 @@ func cutMemorySearchWord(w string) (string, bool) {
 	return string([]rune(w)[:MemorySearchMaxWordRunes]), true
 }
 
-// Encode writes the cursor as "<kind>:<id>:<unix milliseconds>".
 func (c MemoryCursor) Encode() string {
 	return fmt.Sprintf("%s:%d:%d", c.Kind, c.ID, c.At.UnixMilli())
 }
 
-// ParseMemoryCursor reads a cursor written by Encode.
 func ParseMemoryCursor(raw string) (MemoryCursor, bool) {
 	parts := strings.Split(raw, ":")
 	if len(parts) != 3 {

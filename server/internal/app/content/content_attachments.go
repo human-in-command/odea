@@ -17,7 +17,6 @@ import (
 
 // Attachment upload, metadata and object access.
 
-// UploadAttachmentInput carries parameters for uploading a binary attachment.
 type UploadAttachmentInput struct {
 	Name        string
 	ContentType string
@@ -32,7 +31,6 @@ type UploadAttachmentInput struct {
 	SkipCarrierMessage bool
 }
 
-// Close frees the streaming source of the upload, if any.
 func (in UploadAttachmentInput) Close() {
 	if in.Release != nil {
 		in.Release()
@@ -122,7 +120,6 @@ func readUploadPayload(in UploadAttachmentInput) (uploadPayload, error) {
 	return payload, nil
 }
 
-// newAttachmentObjectKey draws a key under the thread, keeping a short extension.
 func newAttachmentObjectKey(threadID int64, name string) (string, error) {
 	keyRand, err := shared.RandomHex(16)
 	if err != nil {
@@ -182,7 +179,6 @@ func (s *Service) recordAttachment(ctx context.Context, thread domain.ThreadSumm
 	return att, err
 }
 
-// ListAttachments returns metadata for attachments in threadID.
 func (s *Service) ListAttachments(ctx context.Context, actor domain.Actor, threadID int64, includeArchived bool, limit int) ([]domain.Attachment, error) {
 	if _, err := s.requireThreadReadable(ctx, actor, threadID); err != nil {
 		return nil, err
@@ -219,7 +215,6 @@ func (s *Service) GetAttachmentMetadataByToken(ctx context.Context, threadID, at
 	return att, nil
 }
 
-// OpenAttachmentObject opens the object stream for a previously resolved attachment.
 func (s *Service) OpenAttachmentObject(ctx context.Context, att domain.Attachment) (io.ReadCloser, error) {
 	if s.objects == nil {
 		return nil, fmt.Errorf("object store is not configured")
@@ -234,7 +229,6 @@ func (s *Service) OpenAttachmentObject(ctx context.Context, att domain.Attachmen
 	return rc, nil
 }
 
-// DownloadAttachment returns the attachment metadata and an open stream from ObjectStore.
 func (s *Service) DownloadAttachment(ctx context.Context, actor domain.Actor, threadID, attID int64) (domain.Attachment, io.ReadCloser, error) {
 	if s.objects == nil {
 		return domain.Attachment{}, nil, fmt.Errorf("object store is not configured")

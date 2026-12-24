@@ -78,7 +78,6 @@ type InstallationAccount struct {
 	MeasuredAt     *time.Time
 }
 
-// IsValidAccountType reports whether t is a valid tool_accounts.type value.
 func IsValidAccountType(t string) bool {
 	switch strings.ToLower(strings.TrimSpace(t)) {
 	case AccountTypeSubscription, AccountTypeAPI, AccountTypeLocal:
@@ -88,7 +87,6 @@ func IsValidAccountType(t string) bool {
 	}
 }
 
-// IsValidBillingTier reports whether t is a valid tool_accounts.billing_tier value.
 func IsValidBillingTier(t string) bool {
 	switch BillingTier(strings.ToLower(strings.TrimSpace(t))) {
 	case BillingTierLocal, BillingTierFree, BillingTierPaid:
@@ -364,7 +362,6 @@ func LocalAccountHasCapacity(ia InstallationAccount, activeSessions int) (bool, 
 	return true, ""
 }
 
-// CountActiveSessionsByAccount counts open sessions per tool_account_id.
 func CountActiveSessionsByAccount(sessions []ArbitrationSession) map[int64]int {
 	counts := make(map[int64]int)
 	for _, s := range sessions {

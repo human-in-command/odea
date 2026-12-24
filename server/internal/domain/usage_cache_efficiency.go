@@ -72,7 +72,6 @@ type CacheMinuteMark struct {
 	Kind   UsageMinuteEventKind
 }
 
-// ToolCacheEfficiency aggregates per-tool session results with session counts.
 type ToolCacheEfficiency struct {
 	Tool                  string         `json:"tool"`
 	Provider              string         `json:"provider"`
@@ -101,7 +100,6 @@ type ToolCacheEfficiencyInput struct {
 	Efficiency *SessionCacheEfficiency
 }
 
-// coldReloadCandidate is one post-pause minute kept for the cold-reload test.
 type coldReloadCandidate struct {
 	Minute      time.Time
 	Active      bool

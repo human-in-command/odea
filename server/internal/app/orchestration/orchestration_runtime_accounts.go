@@ -14,7 +14,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// ConnectorToolAccountQuotaInput holds a single quota window inside PUT /api/v3/connector/tool-accounts.
 type ConnectorToolAccountQuotaInput struct {
 	Scope       string
 	Window      string
@@ -24,7 +23,6 @@ type ConnectorToolAccountQuotaInput struct {
 	StartsAt *time.Time
 }
 
-// ConnectorToolAccountInput holds a single tool account report from PUT /api/v3/connector/tool-accounts.
 type ConnectorToolAccountInput struct {
 	Provider      string
 	ProviderLabel string
@@ -47,7 +45,6 @@ type ConnectorToolAccountInput struct {
 	Quotas        []ConnectorToolAccountQuotaInput
 }
 
-// ConnectorToolAccountResult holds the server response for one tool account entry.
 type ConnectorToolAccountResult struct {
 	ID         int64
 	Provider   string
@@ -157,7 +154,6 @@ func translateConnectorQuotaWindows(items []ConnectorToolAccountInput) {
 	}
 }
 
-// PutConnectorToolAccounts persists tool accounts, quotas, and quota history, returning shared-cadence next_read_at slots.
 func (s *Service) PutConnectorToolAccounts(
 	ctx context.Context,
 	actor domain.Actor,
@@ -383,7 +379,6 @@ func (s *Service) wakeCreditResumed(ctx context.Context, ownerUserID int64, now 
 	}
 }
 
-// ConnectorToolConnectionInput holds one tool connectivity entry from PUT /api/v3/connector/tool-connections.
 type ConnectorToolConnectionInput struct {
 	Tool      string
 	State     string
@@ -395,7 +390,6 @@ type ConnectorToolConnectionInput struct {
 	Pending   *int
 }
 
-// PutConnectorToolConnections persists live tool connection states in PostgreSQL.
 func (s *Service) PutConnectorToolConnections(
 	ctx context.Context,
 	actor domain.Actor,

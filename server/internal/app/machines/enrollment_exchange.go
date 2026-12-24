@@ -12,7 +12,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// ExchangeToken exchanges an approved device_code for a freshly minted machine token.
 func (s *EnrollmentService) ExchangeToken(ctx context.Context, deviceCode string) (ExchangeTokenResult, error) {
 	deviceCode = strings.TrimSpace(deviceCode)
 	if deviceCode == "" {
@@ -83,8 +82,6 @@ func (s *EnrollmentService) exchangeableEnrollment(ctx context.Context, deviceCo
 	return enr, nil
 }
 
-// enrolledMachine returns the machine the token is for, creating it when unknown.
-// replaced reports that an active token was revoked to make room.
 func (s *EnrollmentService) enrolledMachine(ctx context.Context, enr domain.Enrollment, now time.Time) (machine domain.Machine, replaced bool, err error) {
 	ownerID := *enr.OwnerUserID
 	machine, err = s.stores.Machines.GetMachineByOwnerAndName(ctx, ownerID, enr.MachineName)
@@ -106,7 +103,6 @@ func (s *EnrollmentService) enrolledMachine(ctx context.Context, enr domain.Enro
 	return machine, replaced, err
 }
 
-// reuseMachine prepares an already known machine for its new token.
 func (s *EnrollmentService) reuseMachine(ctx context.Context, machine domain.Machine, enr domain.Enrollment, now time.Time) (bool, error) {
 	if refusal := domain.EnrollmentExchangeMachineRefusal(machine, enr.Kind); refusal != nil {
 		return false, refusal

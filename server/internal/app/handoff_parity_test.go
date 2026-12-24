@@ -30,7 +30,6 @@ func TestHandoffRequestAndDepositEnrichedPromptPostgres(t *testing.T) {
 	clk := &p2aFakeClock{now: now}
 	orchSvc := testorchestration.New(txMgr, orchRepo, machRepo, sessRepo, nil, nil, clk)
 
-	// Record a previous spawn action with worktree isolation on claude-code.
 	prevParams, _ := json.Marshal(map[string]any{
 		"tool":      "claude-code",
 		"model":     "claude-opus-5-5",
@@ -45,7 +44,6 @@ func TestHandoffRequestAndDepositEnrichedPromptPostgres(t *testing.T) {
 		t.Fatalf("seed previous spawn action: %v", err)
 	}
 
-	// Ensure claude-code installation exists on machine.
 	inst, err := orchRepo.UpsertInstallation(ctx, domain.Installation{
 		MachineID: machineID,
 		Tool:      "claude-code",
@@ -55,7 +53,6 @@ func TestHandoffRequestAndDepositEnrichedPromptPostgres(t *testing.T) {
 		t.Fatalf("upsert installation: %v", err)
 	}
 
-	// Seed an alive child session spawned by sessAID.
 	childParams, _ := json.Marshal(map[string]any{"role": "sub-worker"})
 	var childActionID int64
 	if err := pool.QueryRow(ctx, `
@@ -68,7 +65,6 @@ func TestHandoffRequestAndDepositEnrichedPromptPostgres(t *testing.T) {
 		t.Fatalf("seed child spawn action: %v", err)
 	}
 
-	// Seed an open thread with goal, participants, open request, active wakeup, pinned doc, active doc, and 4 messages.
 	var threadID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO threads (subject, goal, owner_user_id, scope, access, created_by, created_session, last_activity_at)
@@ -136,7 +132,6 @@ func TestHandoffRequestAndDepositEnrichedPromptPostgres(t *testing.T) {
 		t.Fatalf("insert active document: %v", err)
 	}
 
-	// Ensure claude-code installation exists on machine.
 	if _, err := orchRepo.UpsertInstallation(ctx, domain.Installation{
 		MachineID: machineID,
 		Tool:      "claude-code",
@@ -292,7 +287,6 @@ func TestHandoffLevelArbitrationAndCrossToolPurgePostgres(t *testing.T) {
 	clk := &p2aFakeClock{now: now}
 	orchSvc := testorchestration.New(txMgr, orchRepo, machRepo, sessRepo, nil, nil, clk)
 
-	// Mark session as running claude-opus-5-5 with max effort and worktree isolation.
 	if _, err := pool.Exec(ctx, `UPDATE sessions SET model = 'claude-opus-5-5', reasoning = 'max' WHERE id = $1`, sessAID); err != nil {
 		t.Fatalf("update session model/reasoning: %v", err)
 	}
@@ -304,7 +298,6 @@ func TestHandoffLevelArbitrationAndCrossToolPurgePostgres(t *testing.T) {
 		t.Fatalf("seed prev spawn: %v", err)
 	}
 
-	// Register anthropic (saturated 95%) and google (low 10%) accounts + installations.
 	accAnth, err := orchRepo.UpsertToolAccount(ctx, domain.ToolAccount{OwnerUserID: userID, Provider: "anthropic", Label: "Anth", Type: "subscription", Key: "anth-" + suffix, CreatedAt: now})
 	if err != nil {
 		t.Fatalf("upsert anthropic account: %v", err)
@@ -355,7 +348,6 @@ func TestHandoffLevelArbitrationAndCrossToolPurgePostgres(t *testing.T) {
 		t.Fatalf("cross-tool incompatible reasoning 'max' should be purged, got %q", rsn)
 	}
 
-	// Verify emergency rescue prompt was placed on the launch action.
 	if h.ActionID == nil {
 		t.Fatal("expected immediate launch action_id")
 	}
@@ -385,11 +377,9 @@ func TestHandoffFullTransferAttachmentGuardFinishAndReturnCooldownPostgres(t *te
 	clk := &p2aFakeClock{now: now}
 	orchSvc := testorchestration.New(txMgr, orchRepo, machRepo, sessRepo, nil, nil, clk)
 
-	// Attach an in-memory ephemeral store so we can test mid-turn gentle end + FinishHandoffIfIdle.
 	eph := &handoffTestEphemeral{presences: map[int64]ports.SessionPresence{}}
 	orchSvc.SetEphemeralStore(eph)
 
-	// Mark sessAID as spawned by Odea so _finish_old terminates it (or defers when in-turn).
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO actions (type, target_session_id, requester_kind, requester_handle, depth, state, parameters, result, requested_at)
 		VALUES ('odea/host.session.spawn', $1, 'human', 'owner', 1, 'done', '{}'::jsonb, '{"job":"job-old"}'::jsonb, $2)
@@ -397,7 +387,6 @@ func TestHandoffFullTransferAttachmentGuardFinishAndReturnCooldownPostgres(t *te
 		t.Fatalf("seed old spawn action: %v", err)
 	}
 
-	// Create team + availability + announcement + take for sessAID.
 	var orgID, teamID int64
 	if err := pool.QueryRow(ctx, `INSERT INTO organizations (name) VALUES ($1) RETURNING id`, "org-"+suffix).Scan(&orgID); err != nil {
 		t.Fatalf("insert org: %v", err)
@@ -414,7 +403,6 @@ func TestHandoffFullTransferAttachmentGuardFinishAndReturnCooldownPostgres(t *te
 		t.Fatalf("insert availability: %v", err)
 	}
 
-	// Open thread owned & mandated by sessAID with a directed message, a request_status, an unread breadcrumb, and an announcement_take.
 	var threadID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO threads (subject, owner_user_id, scope, access, created_by, created_session, mandate_mode, mandate_holder, mandate_session, last_activity_at)
@@ -542,7 +530,6 @@ func TestHandoffFullTransferAttachmentGuardFinishAndReturnCooldownPostgres(t *te
 	}
 	succDetail, _ := sessRepo.GetSessionByID(ctx, succSess.ID)
 
-	// Mark predecessor as mid-turn to verify gentle end deferral.
 	inTurnTrue := true
 	eph.presences[sessAID] = ports.SessionPresence{SessionID: sessAID, InTurn: &inTurnTrue}
 
@@ -561,7 +548,6 @@ func TestHandoffFullTransferAttachmentGuardFinishAndReturnCooldownPostgres(t *te
 		t.Fatalf("AttachDeclaredSession hGood: %v", err)
 	}
 
-	// Verify all 7 entity transfers!
 	var gotReqSess, gotBCSess, gotCreatedSess, gotMandateSess, gotForSess, gotLiaisonSess, gotTakeSess int64
 	_ = pool.QueryRow(ctx, `SELECT session_id FROM request_statuses WHERE message_id = $1`, reqMsgID).Scan(&gotReqSess)
 	_ = pool.QueryRow(ctx, `SELECT to_session FROM breadcrumbs WHERE id = $1`, unreadBCID).Scan(&gotBCSess)
@@ -596,7 +582,6 @@ func TestHandoffFullTransferAttachmentGuardFinishAndReturnCooldownPostgres(t *te
 		t.Fatalf("FinishHandoffIfIdle while in-turn = (%v, %v), want (false, nil)", finished, err)
 	}
 
-	// Once idle, FinishHandoffIfIdle queues terminate action and sets end_mode = terminated.
 	inTurnFalse := false
 	eph.presences[sessAID] = ports.SessionPresence{SessionID: sessAID, InTurn: &inTurnFalse}
 	finished, err = orchSvc.FinishHandoffIfIdle(ctx, sessAID)
@@ -608,7 +593,6 @@ func TestHandoffFullTransferAttachmentGuardFinishAndReturnCooldownPostgres(t *te
 		t.Fatalf("expected end_mode=terminated with end_action_id, got (%q, %v)", hEnded.EndMode, hEnded.EndActionID)
 	}
 
-	// Verify silent ("muette") tracking before successor posts.
 	clk.now = now.Add(12 * time.Minute)
 	retSt, err := orchSvc.GetHandoffReturnStatus(ctx, hGood.ID, 10)
 	if err != nil || retSt == nil || retSt.State != domain.HandoffReturnSilent {

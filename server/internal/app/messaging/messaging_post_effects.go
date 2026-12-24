@@ -17,7 +17,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// validatePostAnnouncement validates an announcement post and its liaison.
 func (s *Service) validatePostAnnouncement(txCtx context.Context, th domain.Thread, author resolvedActorIdentity, in PostMessageInput) error {
 	if len(in.RequestRecipients) > 0 {
 		return domain.InvalidInput(
@@ -71,7 +70,6 @@ func (s *Service) validatePostAnnouncement(txCtx context.Context, th domain.Thre
 	return nil
 }
 
-// validatePostRequestOptions validates request options and recommended index.
 func validatePostRequestOptions(in PostMessageInput) ([]byte, *int, error) {
 	if in.Recommended != nil && len(in.Options) == 0 {
 		return nil, nil, domain.InvalidInput(
@@ -206,7 +204,6 @@ func (s *Service) validatePostQuestionPreflights(txCtx context.Context, actor do
 		WithDetail("open_questions", openQuestions)
 }
 
-// validatePostReplacedQuestions checks every replaced request in the thread.
 func (s *Service) validatePostReplacedQuestions(txCtx context.Context, th domain.Thread, in PostMessageInput) error {
 	for _, oldID := range in.Replaces {
 		if oldID <= 0 {
@@ -370,7 +367,6 @@ func (s *Service) checkPostBlindWrite(txCtx context.Context, actor domain.Actor,
 		WithDetail("read", fmt.Sprintf("/api/v3/threads/%d/messages?after=%d", th.ID, after))
 }
 
-// createPostMessageRecord creates the message and its immediate side effects.
 func (s *Service) createPostMessageRecord(txCtx context.Context, actor domain.Actor, th domain.Thread, author resolvedActorIdentity, kind, content, summary string, replyTo *int64, replyToDefaulted bool, optionsJSON []byte, recommended *int, card domain.CardConfidence, in PostMessageInput, recipients []resolvedTarget, now time.Time) (domain.Message, error) {
 	msg, err := s.stores.MessageWrites.CreateMessage(txCtx, domain.Message{
 		ThreadID:         th.ID,
@@ -429,7 +425,6 @@ func (s *Service) createPostMessageRecord(txCtx context.Context, actor domain.Ac
 	return msg, nil
 }
 
-// applyPostMessageReplaces withdraws the requests replaced by a new post.
 func (s *Service) applyPostMessageReplaces(txCtx context.Context, actor domain.Actor, th domain.Thread, author resolvedActorIdentity, msgID int64, in PostMessageInput, now time.Time) error {
 	if len(in.Replaces) == 0 {
 		return nil
@@ -470,7 +465,6 @@ func (s *Service) applyPostMessageReplaces(txCtx context.Context, actor domain.A
 	return nil
 }
 
-// postRecipientsStatus computes the reachability status of a post's recipients.
 func (s *Service) postRecipientsStatus(txCtx context.Context, author resolvedActorIdentity, recipients []resolvedTarget, parts []domain.ThreadParticipant, now time.Time) []domain.RecipientStatus {
 	var reachTargets []domain.RecipientTarget
 	if len(recipients) > 0 {
@@ -508,7 +502,6 @@ func (s *Service) postRecipientsStatus(txCtx context.Context, author resolvedAct
 	return statuses
 }
 
-// announcementAudience merges team listening-liaison machines into the audience.
 func (s *Service) announcementAudience(txCtx context.Context, in PostMessageInput, th domain.Thread, notifyMach []int64) ([]int64, error) {
 	if !in.Announcement || th.TeamID == nil || *th.TeamID <= 0 || s.stores.Announcements == nil {
 		return notifyMach, nil

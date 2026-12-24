@@ -88,7 +88,6 @@ func (r lineActions) GetActionByID(ctx context.Context, id int64) (domain.Action
 	return r.ActionRepository.GetActionByID(ctx, id)
 }
 
-// lineStore keeps the data of the lines a handoff posts.
 type lineStore struct {
 	*hibernateWakeTestRepo
 	lines [][]byte
@@ -133,7 +132,6 @@ func newLineReadsHarness(t *testing.T, broken string) (*wakeTestHarness, *lineSt
 	return h, store
 }
 
-// seedLineHandoff stores a handoff another session asked for.
 func seedLineHandoff(t *testing.T, h *wakeTestHarness, state, trigger string) domain.Handoff {
 	t.Helper()
 	raw, err := json.Marshal(map[string]any{"tool": "claude-code", "model": "claude-opus-5-5"})

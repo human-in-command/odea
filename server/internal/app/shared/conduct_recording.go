@@ -12,7 +12,6 @@ import (
 
 const conductRecordTimeout = 2 * time.Second
 
-// PostConductCapture carries the evaluated post-message conduct state for async recording.
 type PostConductCapture struct {
 	Evaluated            bool
 	AgentID              int64
@@ -50,7 +49,6 @@ func detachedConductContext(ctx context.Context) (context.Context, context.Cance
 	return context.WithTimeout(context.WithoutCancel(ctx), conductRecordTimeout)
 }
 
-// OptionalPositiveInt64 returns a heap pointer to v when v > 0, or nil otherwise.
 func OptionalPositiveInt64(v int64) *int64 {
 	if v <= 0 {
 		return nil
@@ -59,7 +57,6 @@ func OptionalPositiveInt64(v int64) *int64 {
 	return &cp
 }
 
-// ResolveOwnerID returns preferred when non-nil and positive, otherwise fallback.
 func ResolveOwnerID(preferred *int64, fallback int64) *int64 {
 	if preferred != nil && *preferred > 0 {
 		cp := *preferred
@@ -68,7 +65,6 @@ func ResolveOwnerID(preferred *int64, fallback int64) *int64 {
 	return OptionalPositiveInt64(fallback)
 }
 
-// RecordConductGuardrailBlock records a blocked session action triggered by a conduct guardrail.
 func RecordConductGuardrailBlock(
 	ctx context.Context,
 	repo ports.ConductRepository,
@@ -116,7 +112,6 @@ func joinConductRules(rules []domain.ConductRule) string {
 	return strings.Join(names, ",")
 }
 
-// followedRules are the earlier reminders this post shows were followed.
 func (c PostConductCapture) followedRules() []domain.ConductRule {
 	if c.SessionID == nil || *c.SessionID <= 0 || c.ThreadID <= 0 {
 		return nil
@@ -137,7 +132,6 @@ func (c PostConductCapture) followedRules() []domain.ConductRule {
 	return rules
 }
 
-// reminderMeta is what the event of the winning rule records about the post.
 func (c PostConductCapture) reminderMeta() domain.ConductMeta {
 	switch c.WinnerRule {
 	case domain.ConductRuleTooLong:
@@ -156,7 +150,6 @@ func (c PostConductCapture) reminderMeta() domain.ConductMeta {
 	}
 }
 
-// RecordPostMessageConduct persists conduct reminders and follow-up resolutions after a post.
 func RecordPostMessageConduct(
 	ctx context.Context,
 	repo ports.ConductRepository,
@@ -217,7 +210,6 @@ func RecordPostMessageConduct(
 	}
 }
 
-// RecordGoalConduct records volatile-goal reminders or resolves prior goal reminders.
 func RecordGoalConduct(
 	ctx context.Context,
 	repo ports.ConductRepository,
@@ -298,7 +290,6 @@ func RecordGoalConduct(
 	}
 }
 
-// RecordHandoffNoteConduct records missing handoff note sections or resolves prior reminders.
 func RecordHandoffNoteConduct(
 	ctx context.Context,
 	repo ports.ConductRepository,

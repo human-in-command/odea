@@ -24,15 +24,12 @@ const (
 	GuideTodo    GuideStepState = "todo"
 )
 
-// AllGuideStepStates returns every guide step state.
 func AllGuideStepStates() []GuideStepState {
 	return []GuideStepState{GuideDone, GuideCurrent, GuideTodo}
 }
 
-// Valid reports whether s is one of the closed list.
 func (s GuideStepState) Valid() bool { return inList(s, AllGuideStepStates()) }
 
-// GuideAgentState is the state of a tool found on a machine, as the guide offers it.
 type GuideAgentState string
 
 // Guide agent states.
@@ -43,12 +40,10 @@ const (
 	GuideToolFound GuideAgentState = "found"
 )
 
-// AllGuideAgentStates returns every guide agent state.
 func AllGuideAgentStates() []GuideAgentState {
 	return []GuideAgentState{GuideToolReady, GuideToolFound}
 }
 
-// Valid reports whether s is one of the closed list.
 func (s GuideAgentState) Valid() bool { return inList(s, AllGuideAgentStates()) }
 
 // NewcomerTool is a tool installed on a machine of the person, with the owner's decision
@@ -80,7 +75,6 @@ func (t NewcomerTool) cannotSpawn() bool {
 	return kind == apiv3.CapabilityUnsupported
 }
 
-// NewcomerMachine is a machine of the person and its tools.
 type NewcomerMachine struct {
 	ID    int64
 	Name  string
@@ -98,13 +92,11 @@ type NewcomerFacts struct {
 	AgentReplied bool
 }
 
-// GuideStep is one step and its state.
 type GuideStep struct {
 	ID    string         `json:"id"`
 	State GuideStepState `json:"state"`
 }
 
-// GuideAgent is a tool found on one of the person's machines.
 type GuideAgent struct {
 	MachineID int64           `json:"machine_id"`
 	Machine   string          `json:"machine"`
@@ -114,7 +106,6 @@ type GuideAgent struct {
 	State     GuideAgentState `json:"state"`
 }
 
-// GuideTool is a tool to install, from the catalog.
 type GuideTool struct {
 	Tool    string            `json:"tool"`
 	Name    string            `json:"name"`
@@ -122,7 +113,6 @@ type GuideTool struct {
 	DocURL  string            `json:"doc_url"`
 }
 
-// GuideTarget is the agent the first question goes to.
 type GuideTarget struct {
 	Machine string `json:"machine"`
 	Tool    string `json:"tool"`

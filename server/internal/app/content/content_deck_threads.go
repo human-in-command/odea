@@ -82,7 +82,6 @@ func (s *Service) ListDeckThreads(ctx context.Context, actor domain.Actor, threa
 	return filterDeckThreadsForActor(actor, threadID, curLink.IsOrigin, links, readable), nil
 }
 
-// SetDeckAccessModeResult summarizes changing an attached thread's access mode.
 type SetDeckAccessModeResult struct {
 	DeckID              int64
 	Title               string
@@ -294,7 +293,6 @@ func (s *Service) checkDeckEditableInThreadTx(ctx context.Context, actor domain.
 	return nil
 }
 
-// ThreadHasActiveGateway reports whether threadID currently has an active guest gateway.
 func (s *Service) ThreadHasActiveGateway(ctx context.Context, threadID int64) (bool, error) {
 	pol, err := s.stores.DeckThreadPolicies.GetThreadDeckPolicy(ctx, threadID, s.clock.Now().UTC())
 	if err != nil {
@@ -306,7 +304,6 @@ func (s *Service) ThreadHasActiveGateway(ctx context.Context, threadID int64) (b
 	return pol.HasActiveGateway, nil
 }
 
-// ListVisibleDeckThreadsBulk returns visible thread attachments for each deck ID.
 func (s *Service) ListVisibleDeckThreadsBulk(ctx context.Context, userID int64, deckIDs []int64) (map[int64][]domain.DeckThreadLink, error) {
 	return s.stores.DeckThreadLinks.ListVisibleDeckThreadsBulk(ctx, userID, deckIDs)
 }

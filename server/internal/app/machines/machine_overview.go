@@ -10,7 +10,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// MachineOverviewDetail holds the per-machine projections for GET /api/v3/machines.
 type MachineOverviewDetail struct {
 	Machine        machinesports.OverviewMachineRow
 	ConfirmedRoots []string
@@ -20,7 +19,6 @@ type MachineOverviewDetail struct {
 	Unread         []apiv3.UnreadPart
 }
 
-// MachinesOverviewSnapshot bundles all read projections needed by GET /api/v3/machines.
 type MachinesOverviewSnapshot struct {
 	Machines          []machinesports.OverviewMachineRow
 	Choices           []machinesports.MachineInventoryChoiceRow

@@ -201,7 +201,6 @@ func HandoffLevelFallback(h domain.Handoff) *domain.LevelFallback {
 	return shared.StoredLevelFallback(shared.ReadStoredObject(h.Parameters))
 }
 
-// toolDeclaresModels reports whether one of the installations declares a model catalog.
 func toolDeclaresModels(insts []domain.Installation) bool {
 	for _, inst := range insts {
 		if len(domain.ExtractDeclaredModelIDs(inst.Capabilities)) > 0 {

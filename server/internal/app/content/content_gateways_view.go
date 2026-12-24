@@ -14,7 +14,6 @@ import (
 
 // Guest gateway view building: documents, guest lines and author hygiene.
 
-// GuestView holds the isolated thread projection returned to a guest gateway.
 type GuestView struct {
 	Gateway   domain.GatewayRecord
 	Thread    domain.ThreadSummary
@@ -26,7 +25,6 @@ type GuestView struct {
 	MoreRemaining bool
 }
 
-// GetGatewayDocument reads a single document belonging strictly to the gateway's thread.
 func (s *Service) GetGatewayDocument(ctx context.Context, actor domain.Actor, number int64) (domain.Document, error) {
 	gw, err := s.requireGatewayActor(ctx, actor)
 	if err != nil {
@@ -123,7 +121,6 @@ func (s *Service) gatewayDocumentDeckState(ctx context.Context, gw domain.Gatewa
 	return deck.State, true, nil
 }
 
-// DepositGatewayDocument allows a guest to deposit a Markdown document in their assigned thread.
 func (s *Service) DepositGatewayDocument(ctx context.Context, actor domain.Actor, titleRaw, contentRaw string) (domain.Document, error) {
 	gw, err := s.requireGatewayActor(ctx, actor)
 	if err != nil {
@@ -404,7 +401,6 @@ func (s *Service) addGuestReferences(
 	return nil
 }
 
-// otherGuestNames lists the names of the thread's other guests.
 func (s *Service) otherGuestNames(ctx context.Context, gw domain.GatewayRecord) (map[string]struct{}, error) {
 	all, err := s.stores.GatewayRuntime.ListGateways(ctx, gw.ThreadID)
 	if err != nil {

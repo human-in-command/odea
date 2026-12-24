@@ -11,7 +11,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// MoveBlockInput carries parameters for repositioning a block inside a deck.
 type MoveBlockInput struct {
 	Version    int
 	After      *int64

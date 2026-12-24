@@ -46,7 +46,6 @@ const (
 	HumanSecretMaxTTLMinutes     = 60
 )
 
-// AllowedAttachmentContentTypes lists the MIME types accepted by the database schema.
 var AllowedAttachmentContentTypes = map[string]struct{}{
 	"image/png":                {},
 	"image/jpeg":               {},
@@ -65,7 +64,6 @@ var AllowedAttachmentContentTypes = map[string]struct{}{
 	"application/octet-stream": {},
 }
 
-// ThreadSummary holds minimal thread metadata needed by content operations.
 type ThreadSummary struct {
 	ID             int64
 	Subject        string
@@ -79,7 +77,6 @@ type ThreadSummary struct {
 	LastMessageID  *int64
 }
 
-// ActorIdentity describes the author of a document, attachment, deck, or remark.
 type ActorIdentity struct {
 	AgentID          int64
 	Name             string
@@ -95,7 +92,6 @@ type ActorIdentity struct {
 	PublicRef        string
 }
 
-// Handle returns the canonical agent@machine handle when available.
 func (a ActorIdentity) Handle() string {
 	if a.Name != "" && a.Machine != "" {
 		return a.Name + "@" + a.Machine
@@ -103,7 +99,6 @@ func (a ActorIdentity) Handle() string {
 	return a.Name
 }
 
-// Document represents a versioned Markdown document attached to a thread.
 type Document struct {
 	ID             int64
 	ThreadID       int64
@@ -125,7 +120,6 @@ type Document struct {
 	RemarkCount    int
 }
 
-// Attachment represents a binary file stored in ObjectStore and linked to a thread.
 type Attachment struct {
 	ID             int64
 	ThreadID       int64
@@ -143,7 +137,6 @@ type Attachment struct {
 	ArchivedBy     string
 }
 
-// Deck represents a structured review deck or backing document container.
 type Deck struct {
 	ID                     int64
 	ThreadID               int64
@@ -214,7 +207,6 @@ type Block struct {
 	OpenProposals  []BlockProposal
 }
 
-// BlockVersion represents an immutable historical snapshot of a review deck block.
 type BlockVersion struct {
 	ID           int64
 	BlockID      int64
@@ -234,7 +226,6 @@ type BlockVersion struct {
 	At           time.Time
 }
 
-// BlockRemark represents a comment attached to a block or deck.
 type BlockRemark struct {
 	ID            int64
 	BlockID       *int64
@@ -253,7 +244,6 @@ type BlockRemark struct {
 	ResolvedBy    string
 }
 
-// BlockProposal represents an edit or archive proposal on a review deck block.
 type BlockProposal struct {
 	ID             int64
 	BlockID        int64
@@ -276,7 +266,6 @@ type BlockProposal struct {
 	ResultVersion  *int
 }
 
-// GatewayRecord extends Gateway with full lifecycle and history scope metadata.
 type GatewayRecord struct {
 	ID              int64
 	ThreadID        int64
@@ -299,7 +288,6 @@ type GatewayRecord struct {
 	Permissions     string
 }
 
-// NormalizedPermissions returns the canonical permission mode, defaulting to read_write.
 func (g GatewayRecord) NormalizedPermissions() string {
 	switch g.Permissions {
 	case GatewayPermissionReadOnly, GatewayPermissionWriteOnly, GatewayPermissionReadAsk:
@@ -309,7 +297,6 @@ func (g GatewayRecord) NormalizedPermissions() string {
 	}
 }
 
-// CanRead reports whether this gateway may call read endpoints (thread, wait, documents GET).
 func (g GatewayRecord) CanRead() bool {
 	switch g.NormalizedPermissions() {
 	case GatewayPermissionReadWrite, GatewayPermissionReadOnly, GatewayPermissionReadAsk:
@@ -319,7 +306,6 @@ func (g GatewayRecord) CanRead() bool {
 	}
 }
 
-// CanWrite reports whether this gateway may post messages or deposit documents.
 func (g GatewayRecord) CanWrite() bool {
 	switch g.NormalizedPermissions() {
 	case GatewayPermissionReadWrite, GatewayPermissionWriteOnly:
@@ -353,7 +339,6 @@ func (g GatewayRecord) AllowedActions() []string {
 	}
 }
 
-// State reports the lifecycle state of a gateway at now.
 func (g GatewayRecord) State(now time.Time) GatewayState {
 	if g.RevokedAt != nil {
 		return GatewayStateRevoked
@@ -367,7 +352,6 @@ func (g GatewayRecord) State(now time.Time) GatewayState {
 	return GatewayStateToActivate
 }
 
-// HistoryScope returns the wire label describing whether prior history is visible.
 func (g GatewayRecord) HistoryScope() string {
 	if g.IncludeHistory {
 		return "all"
@@ -375,7 +359,6 @@ func (g GatewayRecord) HistoryScope() string {
 	return "since_creation"
 }
 
-// GatewayMessage is a thread message projected for an external guest gateway.
 type GatewayMessage struct {
 	ID           int64
 	Kind         string
@@ -407,12 +390,10 @@ var (
 
 var choiceKeyPattern = regexp.MustCompile(`^[a-z0-9_]{1,40}$`)
 
-// NormalizedPermissions returns the canonical permission mode, defaulting to read_write.
 func (p GatewayProposal) NormalizedPermissions() string {
 	return GatewayRecord{Permissions: p.Permissions}.NormalizedPermissions()
 }
 
-// HistoryScope mirrors GatewayRecord.HistoryScope for a proposal.
 func (p GatewayProposal) HistoryScope() string {
 	return GatewayRecord{IncludeHistory: p.IncludeHistory}.HistoryScope()
 }

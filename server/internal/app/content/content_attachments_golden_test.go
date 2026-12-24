@@ -23,7 +23,6 @@ import (
 
 var uploadKeyRandom = regexp.MustCompile(`[0-9a-f]{32}`)
 
-// uploadGoldenFake logs every call an upload makes, in order.
 type uploadGoldenFake struct {
 	contentports.ThreadScopeRepository
 	contentports.ThreadAgentRepository

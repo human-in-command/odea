@@ -272,7 +272,6 @@ func IsFreeFailureTriggeringBackoff(errText string) bool {
 	return false
 }
 
-// SanitizeBackoffReason trims, flattens whitespace, and bounds a backoff reason.
 func SanitizeBackoffReason(raw string) string {
 	s := strings.Join(strings.Fields(strings.TrimSpace(raw)), " ")
 	if s == "" {

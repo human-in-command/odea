@@ -8,7 +8,6 @@ import (
 	memoryports "odea/server/internal/ports/memory"
 )
 
-// Service serves the memory of threads: search, decisions and recall.
 type Service struct {
 	access    memoryports.ThreadAccess
 	decisions memoryports.DecisionSource
@@ -16,8 +15,6 @@ type Service struct {
 	records   memoryports.RecallSource
 }
 
-// NewService creates a Service reading thread access from access and
-// decisions from decisions.
 func NewService(access memoryports.ThreadAccess, decisions memoryports.DecisionSource) *Service {
 	return &Service{access: access, decisions: decisions}
 }

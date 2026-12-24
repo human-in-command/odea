@@ -12,7 +12,6 @@ func (s *Service) ListAnnouncementsForMessages(ctx context.Context, msgIDs []int
 	return s.stores.ThreadView.ListAnnouncementsForMessages(ctx, msgIDs)
 }
 
-// LookupThreadTeams returns team and organization metadata for the given team IDs.
 func (s *Service) LookupThreadTeams(ctx context.Context, teamIDs []int64) (map[int64]messagingports.ThreadTeamMeta, error) {
 	return s.stores.ThreadView.LookupThreadTeams(ctx, teamIDs)
 }
@@ -40,7 +39,6 @@ func (s *Service) ListThreadSessionNames(ctx context.Context, threadID int64, re
 	return names, nil
 }
 
-// ListThreadWakeupsRaw returns the raw wakeup rows of threadID with setter metadata.
 func (s *Service) ListThreadWakeupsRaw(ctx context.Context, threadID int64) ([]messagingports.RawThreadWakeup, error) {
 	return s.stores.ThreadView.ListThreadWakeupsRaw(ctx, threadID)
 }

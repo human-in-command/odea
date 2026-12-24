@@ -15,7 +15,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// RequestHandoffInput holds parameters for initiating a session handoff.
 type RequestHandoffInput struct {
 	Reason       string
 	DelayMinutes int

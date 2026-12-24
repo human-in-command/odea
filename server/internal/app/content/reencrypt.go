@@ -12,7 +12,6 @@ import (
 // reencryptBatchSize bounds the rows one transaction locks and rewrites.
 const reencryptBatchSize = 100
 
-// ReencryptReport counts what one re-encryption pass found and did.
 type ReencryptReport struct {
 	Resealed   int // moved to the active key
 	Current    int // already under the active key
@@ -20,14 +19,12 @@ type ReencryptReport struct {
 	Gone       int // erased while the pass was looking at them
 }
 
-// Reencryptor moves every stored encrypted content to the active key.
 type Reencryptor struct {
 	tx    ports.TxManager
 	store contentports.SecretReencryptionStore
 	ring  domain.SecretKeyRing
 }
 
-// NewReencryptor wires the pass.
 func NewReencryptor(tx ports.TxManager, store contentports.SecretReencryptionStore, ring domain.SecretKeyRing) *Reencryptor {
 	return &Reencryptor{tx: tx, store: store, ring: ring}
 }

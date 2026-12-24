@@ -12,20 +12,17 @@ import (
 	"odea/shared/apiv3"
 )
 
-// RenameThreadParityResult holds the outcome of a parity thread rename.
 type RenameThreadParityResult struct {
 	Goal            string
 	Renamed         bool
 	SystemMessageID *int64
 }
 
-// ThreadAccessParityResult holds the outcome of a parity thread access change.
 type ThreadAccessParityResult struct {
 	Access  domain.ThreadAccess
 	Changed bool
 }
 
-// MessageHideResult holds the outcome of hiding or unhiding a message.
 type MessageHideResult struct {
 	Changed bool
 	Target  messagingports.MessageHideTarget
@@ -85,7 +82,6 @@ func (s *Service) RenameThreadParity(
 	return res, nil
 }
 
-// NormalizeThreadAccessMode maps accepted spellings to a closed domain.ThreadAccess value.
 func NormalizeThreadAccessMode(raw string) (string, error) {
 	acc := strings.TrimSpace(strings.ToLower(raw))
 	if acc == "open" || acc == "libre" {
@@ -101,7 +97,6 @@ func NormalizeThreadAccessMode(raw string) (string, error) {
 	return acc, nil
 }
 
-// SetThreadAccessParity validates thread access permissions and updates threads.access.
 func (s *Service) SetThreadAccessParity(
 	ctx context.Context,
 	actor domain.Actor,

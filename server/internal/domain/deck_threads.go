@@ -13,7 +13,6 @@ const (
 	DeckAccessModeRead = "read"
 )
 
-// DeckThreadLink describes one thread attachment of a review deck / document.
 type DeckThreadLink struct {
 	DeckID            int64
 	ThreadID          int64
@@ -215,7 +214,6 @@ func attachDeckScopeRefusal(in AttachDeckInput) *Refusal {
 	return nil
 }
 
-// attachDeckTargetRefusal requires a session to be in the target thread.
 func attachDeckTargetRefusal(in AttachDeckInput) *Refusal {
 	if in.Actor.Kind == ActorOperator || in.ActorInTarget || in.OpeningForOthers {
 		return nil

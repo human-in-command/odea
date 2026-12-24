@@ -84,7 +84,6 @@ func BuildAllUsageWindow(oldest *time.Time, now time.Time) (time.Time, UsageWind
 	return since, win
 }
 
-// QuotaHistorySample is one chronological utilization reading for a tool account.
 type QuotaHistorySample struct {
 	ToolAccountID int64
 	Provider      string
@@ -337,7 +336,6 @@ func ResolveUsageSessionProvider(accountProvider, agentType, adapter string) str
 	return ProviderOfTool(adapter)
 }
 
-// Round2 rounds v to two decimal places.
 func Round2(v float64) float64 {
 	return math.Round(v*100) / 100
 }

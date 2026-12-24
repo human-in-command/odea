@@ -15,10 +15,8 @@ import (
 
 const uiAvailabilityRefPref = "dispo:"
 
-// PublicAgentNameBatchResolver resolves public agent names for a batch of foreign agent IDs.
 type PublicAgentNameBatchResolver func(ctx context.Context, agentIDs []int64) map[int64]domain.PublicAgentName
 
-// UIAvailabilityLiaison represents the optional liaison session attached to an availability.
 type UIAvailabilityLiaison struct {
 	SessionID int64
 	Code      *string
@@ -26,7 +24,6 @@ type UIAvailabilityLiaison struct {
 	Open      bool
 }
 
-// UIAvailabilityItem represents a formatted availability view returned to UI callers.
 type UIAvailabilityItem struct {
 	ID          int64
 	AgentID     int64
@@ -43,21 +40,18 @@ type UIAvailabilityItem struct {
 	Liaison     *UIAvailabilityLiaison
 }
 
-// UIAvailabilityTeamView identifies the team and organization for an availability or team-agents response.
 type UIAvailabilityTeamView struct {
 	ID           int64
 	Name         string
 	Organization string
 }
 
-// UIActivityParty represents an author or taker in an availability activity item.
 type UIActivityParty struct {
 	Name             string
 	Owner            *string
 	PublicNameSource string
 }
 
-// UIAvailabilityActivityItem represents one announcement activity entry for an availability.
 type UIAvailabilityActivityItem struct {
 	MessageID int64
 	Role      string
@@ -70,14 +64,12 @@ type UIAvailabilityActivityItem struct {
 	ThreadID  int64
 }
 
-// UIAvailabilityActivityResult holds the team metadata and sorted activity items for an availability.
 type UIAvailabilityActivityResult struct {
 	AvailabilityID int64
 	Team           UIAvailabilityTeamView
 	Items          []UIAvailabilityActivityItem
 }
 
-// UITeamAgentItem represents an active team agent entry returned by ListTeamAgents.
 type UITeamAgentItem struct {
 	Ref              string
 	Name             string
@@ -92,7 +84,6 @@ type UITeamAgentItem struct {
 	PublicNameSource string
 }
 
-// UITeamAgentsResult holds the team metadata and active agent items for ListTeamAgents.
 type UITeamAgentsResult struct {
 	Team  UIAvailabilityTeamView
 	Items []UITeamAgentItem
@@ -135,7 +126,6 @@ func buildUIAvailabilityItem(row uiports.UIAvailabilityRow, now time.Time) UIAva
 	}
 }
 
-// GetAvailabilityView loads a single availability view for userID at the given timestamp.
 func (s *Service) GetAvailabilityView(ctx context.Context, userID, availabilityID int64, now time.Time) (UIAvailabilityItem, error) {
 	row, err := s.stores.AvailabilitiesRead.GetAvailabilityByID(ctx, userID, availabilityID)
 	if err != nil {
@@ -151,7 +141,6 @@ func (s *Service) GetAvailabilityView(ctx context.Context, userID, availabilityI
 	return buildUIAvailabilityItem(row, now), nil
 }
 
-// ListAvailabilities lists all non-revoked availabilities visible to userID.
 func (s *Service) ListAvailabilities(ctx context.Context, userID int64) ([]UIAvailabilityItem, error) {
 	now := s.clock.Now().UTC()
 	rows, err := s.stores.AvailabilitiesRead.ListAvailabilitiesByUser(ctx, userID)
@@ -165,7 +154,6 @@ func (s *Service) ListAvailabilities(ctx context.Context, userID int64) ([]UIAva
 	return items, nil
 }
 
-// GetAvailabilityActivity returns team announcement activity relevant to availabilityID.
 func (s *Service) GetAvailabilityActivity(
 	ctx context.Context,
 	userID, availabilityID int64,
@@ -346,7 +334,6 @@ func buildAvailabilityActivityItem(
 	}, true
 }
 
-// ListTeamAgents lists active agent availabilities for a team accessible to userID.
 func (s *Service) ListTeamAgents(
 	ctx context.Context,
 	userID, teamID int64,

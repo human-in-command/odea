@@ -9,7 +9,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// AdminMachineDetails is what the admin machine inventory adds to its machines.
 type AdminMachineDetails struct {
 	Tokens     []machinesports.AdminMachineTokenRow
 	MergedInto map[int64]string

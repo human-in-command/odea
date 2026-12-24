@@ -2,7 +2,6 @@ package domain
 
 import "odea/shared/apiv3"
 
-// ChoiceKind is the kind of a machine configuration choice.
 type ChoiceKind string
 
 // Choice kinds.
@@ -16,7 +15,6 @@ const (
 	ChoiceKindTrustedRoot   ChoiceKind = "trusted_root"
 )
 
-// AllChoiceKinds returns every choice kind.
 func AllChoiceKinds() []ChoiceKind {
 	return []ChoiceKind{
 		ChoiceKindGlobalMCP,
@@ -29,7 +27,6 @@ func AllChoiceKinds() []ChoiceKind {
 	}
 }
 
-// Valid reports whether k is one of the closed list.
 func (k ChoiceKind) Valid() bool { return inList(k, AllChoiceKinds()) }
 
 // ChoiceState aliases apiv3.ChoiceState so domain, httpapi, and connector
@@ -47,7 +44,6 @@ const (
 	ConnectorAckUnknown        = apiv3.ConnectorAckUnknown
 )
 
-// AllConnectorAckCodes returns every connector acknowledgment rejection code.
 func AllConnectorAckCodes() []ConnectorAckCode { return apiv3.AllConnectorAckCodes() }
 
 // DeliveryAckCode aliases apiv3.DeliveryAckCode so domain, app, and httpapi
@@ -62,7 +58,6 @@ const (
 	DeliveryAckUnknown       = apiv3.DeliveryAckUnknown
 )
 
-// AllDeliveryAckCodes returns every delivery acknowledgment rejection code.
 func AllDeliveryAckCodes() []DeliveryAckCode { return apiv3.AllDeliveryAckCodes() }
 
 // WaitRejectedCode aliases apiv3.WaitRejectedCode so domain, app, and httpapi
@@ -77,7 +72,6 @@ const (
 	WaitRejectedUnknown       = apiv3.WaitRejectedUnknown
 )
 
-// AllWaitRejectedCodes returns every wait rejection code.
 func AllWaitRejectedCodes() []WaitRejectedCode { return apiv3.AllWaitRejectedCodes() }
 
 // PermissionDecision aliases apiv3.PermissionDecision so domain, httpapi, and
@@ -99,7 +93,6 @@ const (
 	DelivererConnector = apiv3.DelivererConnector
 )
 
-// HealthStatus is the overall status reported by GET /api/v3/health.
 type HealthStatus string
 
 // Health statuses.
@@ -108,12 +101,10 @@ const (
 	HealthStatusDegraded HealthStatus = "degraded"
 )
 
-// AllHealthStatuses returns every health status.
 func AllHealthStatuses() []HealthStatus {
 	return []HealthStatus{HealthStatusOK, HealthStatusDegraded}
 }
 
-// Valid reports whether s is one of the closed list.
 func (s HealthStatus) Valid() bool { return inList(s, AllHealthStatuses()) }
 
 // LaunchModelSource aliases apiv3.LaunchModelSource so domain, httpapi, and
@@ -155,12 +146,10 @@ const (
 	CognitiveLevelMax      = apiv3.CognitiveLevelMax
 )
 
-// AllCognitiveLevels returns every cognitive level.
 func AllCognitiveLevels() []CognitiveLevel {
 	return apiv3.AllCognitiveLevels()
 }
 
-// SessionEndMode is how ending a session from the sessions list would proceed.
 type SessionEndMode string
 
 // Session end modes.
@@ -170,14 +159,12 @@ const (
 	SessionEndModeProcess  SessionEndMode = "process"
 )
 
-// AllSessionEndModes returns every session end mode.
 func AllSessionEndModes() []SessionEndMode {
 	return []SessionEndMode{
 		SessionEndModeNone, SessionEndModeOdeaOnly, SessionEndModeProcess,
 	}
 }
 
-// Valid reports whether m is one of the closed list.
 func (m SessionEndMode) Valid() bool { return inList(m, AllSessionEndModes()) }
 
 // SessionEndReasonCode is why a session can or cannot end from the sessions list.
@@ -192,7 +179,6 @@ const (
 	SessionEndReasonProcessNotWakeable SessionEndReasonCode = "process_not_wakeable"
 )
 
-// AllSessionEndReasonCodes returns every session end reason code.
 func AllSessionEndReasonCodes() []SessionEndReasonCode {
 	return []SessionEndReasonCode{
 		SessionEndReasonSessionEnded, SessionEndReasonSessionAsleep,
@@ -201,7 +187,6 @@ func AllSessionEndReasonCodes() []SessionEndReasonCode {
 	}
 }
 
-// Valid reports whether c is one of the closed list.
 func (c SessionEndReasonCode) Valid() bool { return inList(c, AllSessionEndReasonCodes()) }
 
 // InstallationAccountStatus aliases apiv3.InstallationAccountStatus so domain,
@@ -248,7 +233,6 @@ const (
 	ToolConnectionStateDegraded     ToolConnectionState = "degraded"
 )
 
-// AllToolConnectionStates returns every tool connection state.
 func AllToolConnectionStates() []ToolConnectionState {
 	return []ToolConnectionState{
 		ToolConnectionStateConnected,
@@ -258,7 +242,6 @@ func AllToolConnectionStates() []ToolConnectionState {
 	}
 }
 
-// Valid reports whether s is one of the closed list.
 func (s ToolConnectionState) Valid() bool { return inList(s, AllToolConnectionStates()) }
 
 // EnrollmentKind aliases apiv3.EnrollmentKind so domain and httpapi share the
@@ -283,7 +266,6 @@ const (
 	AgentFeedbackStatusWontfix  = apiv3.AgentFeedbackStatusWontfix
 )
 
-// ArbitrationKind is the trigger kind of an automatic model arbitration entry.
 type ArbitrationKind string
 
 // Arbitration kinds.
@@ -293,7 +275,6 @@ const (
 	ArbitrationKindRelaunch ArbitrationKind = "relaunch"
 )
 
-// AllArbitrationKinds returns every arbitration kind.
 func AllArbitrationKinds() []ArbitrationKind {
 	return []ArbitrationKind{
 		ArbitrationKindSpawn,
@@ -302,10 +283,8 @@ func AllArbitrationKinds() []ArbitrationKind {
 	}
 }
 
-// Valid reports whether k is one of the closed list.
 func (k ArbitrationKind) Valid() bool { return inList(k, AllArbitrationKinds()) }
 
-// NetworkLinkKind is the edge kind in the UI network graph.
 type NetworkLinkKind string
 
 // Network link kinds.
@@ -314,7 +293,6 @@ const (
 	NetworkLinkKindParticipates NetworkLinkKind = "participates"
 )
 
-// AllNetworkLinkKinds returns every network link kind.
 func AllNetworkLinkKinds() []NetworkLinkKind {
 	return []NetworkLinkKind{
 		NetworkLinkKindRuns,
@@ -322,5 +300,4 @@ func AllNetworkLinkKinds() []NetworkLinkKind {
 	}
 }
 
-// Valid reports whether k is one of the closed list.
 func (k NetworkLinkKind) Valid() bool { return inList(k, AllNetworkLinkKinds()) }

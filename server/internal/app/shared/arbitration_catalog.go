@@ -187,12 +187,10 @@ func offerAllowedForAccounts(localProvs map[string]bool, provider, modelID strin
 	return domain.OfferModelAllowed(provider, modelID)
 }
 
-// ResolveArbitrableModels returns the arbitrable models offered by installations.
 func ResolveArbitrableModels(installations []domain.Installation) []domain.AvailableModel {
 	return ResolveArbitrableModelsWithChoices(installations, nil, nil)
 }
 
-// ResolveArbitrableModelsWithChoices resolves arbitrable models applying level choices and overrides.
 func ResolveArbitrableModelsWithChoices(installations []domain.Installation, choices []domain.LevelModelChoice, legacy []domain.UserLevelOverride) []domain.AvailableModel {
 	return ResolveArbitrableModelsForAccounts(installations, nil, choices, legacy)
 }

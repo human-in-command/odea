@@ -52,7 +52,6 @@ func twoAccountScenario(now time.Time) (*failoverStubWorkerRepo, *failoverStubEp
 	return repo, eph
 }
 
-// withZai adds another tool, on a subscription of another provider with room.
 func withZai(repo *failoverStubWorkerRepo) {
 	zai := creditAccountZai
 	repo.installations[1] = append(repo.installations[1], domain.Installation{
@@ -181,7 +180,6 @@ func resumedEvents(bus *failoverStubBus) int {
 	return n
 }
 
-// resetAccountA leaves account A with an exhausted window that reset a minute ago.
 func resetAccountA(repo *failoverStubWorkerRepo, now time.Time) {
 	resetAt := now.Add(-time.Minute)
 	setUsed(repo, creditAccountA, 100)

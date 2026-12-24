@@ -2,13 +2,10 @@ package domain
 
 // Unified model catalog value types and closed lists.
 
-// CatalogSchemaVersion is the current schema version required in catalog JSON files.
 const CatalogSchemaVersion = 1
 
-// MaxCatalogModelWindow bounds positive context windows accepted by the catalog.
 const MaxCatalogModelWindow = 100_000_000
 
-// CatalogReliability classifies the provenance confidence of a model context window.
 type CatalogReliability string
 
 const (
@@ -17,7 +14,6 @@ const (
 	CatalogReliabilityAssumed  CatalogReliability = "assumed"
 )
 
-// AllCatalogReliabilities lists every valid CatalogReliability value.
 func AllCatalogReliabilities() []CatalogReliability {
 	return []CatalogReliability{
 		CatalogReliabilityOfficial,
@@ -26,7 +22,6 @@ func AllCatalogReliabilities() []CatalogReliability {
 	}
 }
 
-// Valid reports whether r belongs to the closed CatalogReliability list.
 func (r CatalogReliability) Valid() bool { return inList(r, AllCatalogReliabilities()) }
 
 // CacheWriteTTL identifies how cache creation tokens are billed when not split.
@@ -38,7 +33,6 @@ const (
 	CacheWriteTTL1h   CacheWriteTTL = "1h"
 )
 
-// AllCacheWriteTTLs lists every valid CacheWriteTTL value.
 func AllCacheWriteTTLs() []CacheWriteTTL {
 	return []CacheWriteTTL{
 		CacheWriteTTLNone,
@@ -47,7 +41,6 @@ func AllCacheWriteTTLs() []CacheWriteTTL {
 	}
 }
 
-// Valid reports whether t belongs to the closed CacheWriteTTL list.
 func (t CacheWriteTTL) Valid() bool { return inList(t, AllCacheWriteTTLs()) }
 
 // PromptCacheSetter identifies who decides how long a prompt cache lives.
@@ -58,7 +51,6 @@ const (
 	PromptCacheSetByProvider PromptCacheSetter = "provider"
 )
 
-// AllPromptCacheSetters lists every valid PromptCacheSetter value.
 func AllPromptCacheSetters() []PromptCacheSetter {
 	return []PromptCacheSetter{
 		PromptCacheSetByClient,
@@ -66,7 +58,6 @@ func AllPromptCacheSetters() []PromptCacheSetter {
 	}
 }
 
-// Valid reports whether s belongs to the closed PromptCacheSetter list.
 func (s PromptCacheSetter) Valid() bool { return inList(s, AllPromptCacheSetters()) }
 
 // PromptCacheSpec declares how a tool's prompt cache expires. It informs
@@ -78,7 +69,6 @@ type PromptCacheSpec struct {
 	Source          string            `json:"source,omitempty"`
 }
 
-// OfferPolicyMode defines how a provider filters host-offered model identifiers.
 type OfferPolicyMode string
 
 const (
@@ -89,7 +79,6 @@ const (
 	OfferPolicyRequireEndpointPrefix OfferPolicyMode = "require_endpoint_prefix"
 )
 
-// AllOfferPolicyModes lists every valid OfferPolicyMode value.
 func AllOfferPolicyModes() []OfferPolicyMode {
 	return []OfferPolicyMode{
 		OfferPolicyAny,
@@ -100,7 +89,6 @@ func AllOfferPolicyModes() []OfferPolicyMode {
 	}
 }
 
-// Valid reports whether m belongs to the closed OfferPolicyMode list.
 func (m OfferPolicyMode) Valid() bool { return inList(m, AllOfferPolicyModes()) }
 
 // MetricNature identifies whether a tool reports fill-level or cumulative context tokens.
@@ -111,7 +99,6 @@ const (
 	MetricNatureCumulative MetricNature = "cumulative"
 )
 
-// AllMetricNatures lists every valid MetricNature value.
 func AllMetricNatures() []MetricNature {
 	return []MetricNature{
 		MetricNatureFill,
@@ -119,7 +106,6 @@ func AllMetricNatures() []MetricNature {
 	}
 }
 
-// Valid reports whether n belongs to the closed MetricNature list.
 func (n MetricNature) Valid() bool { return inList(n, AllMetricNatures()) }
 
 // MaxGuardPolicy controls how GuardModelRank treats unlisted models of a provider.
@@ -130,7 +116,6 @@ const (
 	MaxGuardFailClosed MaxGuardPolicy = "fail_closed_max"
 )
 
-// AllMaxGuardPolicies lists every valid MaxGuardPolicy value.
 func AllMaxGuardPolicies() []MaxGuardPolicy {
 	return []MaxGuardPolicy{
 		MaxGuardNormal,
@@ -138,10 +123,8 @@ func AllMaxGuardPolicies() []MaxGuardPolicy {
 	}
 }
 
-// Valid reports whether p belongs to the closed MaxGuardPolicy list.
 func (p MaxGuardPolicy) Valid() bool { return inList(p, AllMaxGuardPolicies()) }
 
-// CatalogQuotaWindow defines a provider's primary quota window and default uncertainty.
 type CatalogQuotaWindow struct {
 	Window                string `json:"window"`
 	Scope                 string `json:"scope,omitempty"`
@@ -157,7 +140,6 @@ type CatalogOfferPolicy struct {
 	Whitelist      []string        `json:"whitelist,omitempty"`
 }
 
-// ProviderSpec holds metadata and policies owned by an AI provider.
 type ProviderSpec struct {
 	DisplayName   string  `json:"display_name"`
 	CautionFactor float64 `json:"caution_factor,omitempty"`
@@ -180,7 +162,6 @@ type ProviderSpec struct {
 	Disabled               bool                `json:"disabled,omitempty"`
 }
 
-// ToolSpec holds metadata and server-side defaults owned by a CLI or IDE tool.
 type ToolSpec struct {
 	DisplayName               string           `json:"display_name"`
 	Family                    string           `json:"family,omitempty"`
@@ -205,7 +186,6 @@ type ToolSpec struct {
 	Disabled                  bool             `json:"disabled,omitempty"`
 }
 
-// ContextWindowSpec holds a model or family context window and its provenance.
 type ContextWindowSpec struct {
 	Tokens      int                `json:"tokens"`
 	Reliability CatalogReliability `json:"reliability"`
@@ -241,7 +221,6 @@ type ModelFamilySpec struct {
 	Disabled          bool               `json:"disabled,omitempty"`
 }
 
-// ModelSpec defines canonical metadata, window, and pricing for a concrete model ID.
 type ModelSpec struct {
 	Provider       string             `json:"provider"`
 	Family         string             `json:"family,omitempty"`

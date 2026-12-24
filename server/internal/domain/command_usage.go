@@ -92,7 +92,6 @@ func CommandUsageSince(now time.Time, days int) time.Time {
 	return time.Date(y, m, d-days+1, 0, 0, 0, 0, time.UTC)
 }
 
-// CommandUsageCount is a stored total of a window, for one command.
 type CommandUsageCount struct {
 	Command string
 	Outcome string
@@ -101,7 +100,6 @@ type CommandUsageCount struct {
 	Uses    int64
 }
 
-// CommandAgentCount is a stored total of a window, for one agent.
 type CommandAgentCount struct {
 	AgentID     int64
 	OwnerUserID int64
@@ -162,7 +160,6 @@ type CommandStats struct {
 	P95MS        *int                 `json:"p95_ms"`
 }
 
-// CommandAgentStats is one agent over a window.
 type CommandAgentStats struct {
 	AgentID     int64  `json:"agent_id"`
 	OwnerUserID int64  `json:"-"`
@@ -170,7 +167,6 @@ type CommandAgentStats struct {
 	CommandUsageTotals
 }
 
-// CommandUsageWindow is the use of the odea command over a window.
 type CommandUsageWindow struct {
 	Days      int                 `json:"days"`
 	Totals    CommandUsageTotals  `json:"totals"`
@@ -243,7 +239,6 @@ func commandUsageReasons(byCause map[usageCause]int64) []CommandUsageReason {
 	return out
 }
 
-// commandTally accumulates the stored totals of one command.
 type commandTally struct {
 	totals    CommandUsageTotals
 	errors    map[string]int64

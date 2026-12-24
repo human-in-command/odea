@@ -15,7 +15,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// CreateThread opens a new conversation thread with its initial participants.
 func (s *Service) CreateThread(ctx context.Context, actor domain.Actor, in CreateThreadInput) (domain.ThreadDetail, error) {
 	if !actor.IsAuthenticated() {
 		return domain.ThreadDetail{}, domain.ErrUnauthorized
@@ -56,7 +55,6 @@ func (s *Service) CreateThread(ctx context.Context, actor domain.Actor, in Creat
 	return s.buildThreadDetail(ctx, created, participants)
 }
 
-// validateCreateThreadInput validates subject, goal and initial access.
 func validateCreateThreadInput(in CreateThreadInput) (string, string, string, error) {
 	subject, ref := domain.ValidateThreadSubject(in.Subject)
 	if ref != nil {
@@ -168,7 +166,6 @@ func (s *Service) createThreadInTx(ctx context.Context, actor domain.Actor, in C
 	return createdOut.thread, createdOut.participants, createdOut.notifyMach, createdOut.notifyUsers, createdOut.creatorAgentID, createdOut.creatorSessionID, nil
 }
 
-// finishCreateThreadInTx attaches documents and seeds the creator receipt.
 func (s *Service) finishCreateThreadInTx(txCtx context.Context, actor domain.Actor, thread domain.Thread, creator resolvedActorIdentity, sysMsg domain.Message, in CreateThreadInput, now time.Time) (domain.Thread, error) {
 	lastDocMsgID, err := s.attachCreateThreadDocuments(txCtx, actor, thread, in)
 	if err != nil {
@@ -194,7 +191,6 @@ func (s *Service) finishCreateThreadInTx(txCtx context.Context, actor domain.Act
 	return thread, nil
 }
 
-// resolveCreatedThreadScope resolves the tenant scope of a new thread.
 func (s *Service) resolveCreatedThreadScope(txCtx context.Context, actor domain.Actor, in CreateThreadInput, creator resolvedActorIdentity) (string, *int64, *int64, error) {
 	if in.TeamID != nil && *in.TeamID > 0 {
 		isMember, err := s.stores.TeamMembership.IsTeamMember(txCtx, *in.TeamID, actor.UserID)
@@ -310,7 +306,6 @@ func (s *Service) addCreateThreadParticipants(txCtx context.Context, thread doma
 	return nil
 }
 
-// openCreateThreadSystemMessage posts the thread-opened system message.
 func (s *Service) openCreateThreadSystemMessage(txCtx context.Context, thread domain.Thread, creator resolvedActorIdentity, now time.Time, outside bool) (domain.Message, error) {
 	event, eventData, err := domain.EncodeEventFields(domain.OpenedEvent{Actor: domain.AgentEventActor(creator.handle), Outside: outside})
 	if err != nil {
@@ -381,7 +376,6 @@ func (s *Service) attachCreateThreadDocuments(txCtx context.Context, actor domai
 	return lastMsgID, nil
 }
 
-// threadListFilter builds the repository filter of the thread list for the actor.
 func (s *Service) threadListFilter(ctx context.Context, actor domain.Actor, in ListThreadsInput) (domain.ThreadFilter, error) {
 	if !actor.IsAuthenticated() {
 		return domain.ThreadFilter{}, domain.ErrUnauthorized
@@ -431,7 +425,6 @@ func (s *Service) ListThreadIDs(ctx context.Context, actor domain.Actor, in List
 	return s.stores.ThreadQueries.ListThreadIDs(ctx, filter)
 }
 
-// ListThreads lists threads visible to the authenticated actor.
 func (s *Service) ListThreads(ctx context.Context, actor domain.Actor, in ListThreadsInput) (ThreadPage, error) {
 	filter, err := s.threadListFilter(ctx, actor, in)
 	if err != nil {
@@ -463,7 +456,6 @@ func (s *Service) ListThreads(ctx context.Context, actor domain.Actor, in ListTh
 	}, nil
 }
 
-// buildThreadListItems builds detail items with participants and handles.
 func (s *Service) buildThreadListItems(ctx context.Context, threads []domain.Thread) ([]domain.ThreadDetail, error) {
 	items := make([]domain.ThreadDetail, 0, len(threads))
 	if len(threads) == 0 {

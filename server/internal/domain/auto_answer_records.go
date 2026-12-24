@@ -16,7 +16,6 @@ type AutoAnswerSend struct {
 	EventData []byte
 }
 
-// AutoAnswerSent is an automatic answer that left.
 type AutoAnswerSent struct {
 	RequestID       int64
 	ThreadID        int64
@@ -25,7 +24,6 @@ type AutoAnswerSent struct {
 	AuthorSessionID *int64
 }
 
-// AutoAnswerRecord is the automatic answer of a card, as a correction reads it.
 type AutoAnswerRecord struct {
 	Status          apiv3.AutoAnswerStatus
 	Option          int
@@ -34,7 +32,6 @@ type AutoAnswerRecord struct {
 	AuthorSessionID *int64
 }
 
-// CitedMessage is what a decision reads of the message it cites.
 type CitedMessage struct {
 	ThreadID  int64
 	Automatic bool

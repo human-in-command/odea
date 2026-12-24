@@ -10,8 +10,6 @@ import (
 	sessionports "odea/server/internal/ports/session"
 )
 
-// ActivitySnapshot aggregates the durable state required by the live
-// activity endpoint.
 type ActivitySnapshot struct {
 	Sessions      []sessionports.ActivitySessionRow
 	SessionIDs    []int64
@@ -19,7 +17,6 @@ type ActivitySnapshot struct {
 	LastHourBySID map[int64]sessionports.ActivityHourSummary
 }
 
-// ActivityHistorySlice holds one aggregated time-step bucket for a session.
 type ActivityHistorySlice struct {
 	Index              int
 	WorkingSeconds     int
@@ -32,7 +29,6 @@ type ActivityHistorySlice struct {
 	RequestsReported   bool
 }
 
-// ActivityHistorySession holds a session's metadata and sorted activity slices.
 type ActivityHistorySession struct {
 	ID      int64
 	Code    string

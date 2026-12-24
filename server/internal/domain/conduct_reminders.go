@@ -115,7 +115,6 @@ func SecondsForBurst(recent []ConductRecentMessage, author ConductAuthor, now ti
 	return &since
 }
 
-// JournalReminder returns a journal conduct reminder when run reaches threshold.
 func JournalReminder(run, threshold int) *ConductReminder {
 	if threshold > 0 && run >= threshold {
 		return &ConductReminder{
@@ -328,14 +327,12 @@ func IsSilentSystemEvent(event string, eventData []byte) bool {
 	}
 }
 
-// silentText is the string held by raw, "" for any other value.
 func silentText(raw json.RawMessage) string {
 	var s string
 	_ = json.Unmarshal(raw, &s)
 	return s
 }
 
-// silentFlag reports whether raw holds true.
 func silentFlag(raw json.RawMessage) bool {
 	var b bool
 	return json.Unmarshal(raw, &b) == nil && b

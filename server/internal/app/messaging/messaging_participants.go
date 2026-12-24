@@ -357,7 +357,6 @@ func (s *Service) tryCreateOfflineInvite(txCtx context.Context, actor domain.Act
 	return true, nil
 }
 
-// finalizeDirectInvite adds the target directly and completes the result.
 func (s *Service) finalizeDirectInvite(txCtx context.Context, th domain.Thread, target resolvedTarget, inviter resolvedActorIdentity, readsFrom int64, reason string, now time.Time, result *inviteTxResult) error {
 	p, wasAdded, updatedThread, err := s.addInviteParticipant(txCtx, th, target, inviter, readsFrom, reason, now)
 	if err != nil {
@@ -443,7 +442,6 @@ func (s *Service) addInviteParticipant(txCtx context.Context, th domain.Thread, 
 	return p, wasAdded, th, nil
 }
 
-// inviteParticipantResult publishes follow-ups and builds the result.
 func (s *Service) inviteParticipantResult(ctx context.Context, actor domain.Actor, in InviteParticipantInput, result inviteTxResult, now time.Time) (InviteParticipantResult, error) {
 	if result.pendingInvite != nil {
 		if result.pendingNew {

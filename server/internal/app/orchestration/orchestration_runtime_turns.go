@@ -13,13 +13,11 @@ import (
 	"odea/shared/apiv3"
 )
 
-// ConnectorAckInput represents one session cursor acknowledgement.
 type ConnectorAckInput struct {
 	SessionID int64
 	UpTo      string
 }
 
-// ConnectorAckResult reports whether one cursor acknowledgement was accepted.
 type ConnectorAckResult struct {
 	SessionID int64
 	Taken     bool
@@ -28,7 +26,6 @@ type ConnectorAckResult struct {
 	Cause     string
 }
 
-// AckConnectorDelivery monotonically advances delivery cursors and thread receipts in PostgreSQL.
 func (s *Service) AckConnectorDelivery(
 	ctx context.Context,
 	actor domain.Actor,
@@ -220,7 +217,6 @@ func (s *Service) publishReceiptUpdated(ctx context.Context, actor domain.Actor,
 	}
 }
 
-// AnnounceTurnWait records held messages while a session is busy and posts a silent waiting_turn line.
 func (s *Service) AnnounceTurnWait(
 	ctx context.Context,
 	actor domain.Actor,
@@ -398,7 +394,6 @@ func (s *Service) createAnnounceTurnWaitInTx(txCtx context.Context, sess domain.
 	return createdMsg.ID, nil
 }
 
-// MarkTurnWaitDelivered marks a turn-wait notice delivered and adds a checkmark reaction from the session.
 func (s *Service) MarkTurnWaitDelivered(ctx context.Context, actor domain.Actor, sessionID, lineID int64) (bool, error) {
 	if actor.Kind != domain.ActorMachine || actor.MachineID <= 0 {
 		return false, domain.Forbidden(
@@ -469,7 +464,6 @@ func (s *Service) MarkTurnWaitDelivered(ctx context.Context, actor domain.Actor,
 	return placed, nil
 }
 
-// ServedWelcomeInput holds the payload for PUT /api/v3/connector/sessions/{session_id}/welcome.
 type ServedWelcomeInput struct {
 	Tool          string
 	Source        string
@@ -481,7 +475,6 @@ type ServedWelcomeInput struct {
 	Short         bool
 }
 
-// SaveServedWelcome persists the rendered welcome sheet delivered to a session.
 func (s *Service) SaveServedWelcome(ctx context.Context, actor domain.Actor, sessionID int64, in ServedWelcomeInput) (domain.ServedWelcome, error) {
 	if actor.Kind != domain.ActorMachine || actor.MachineID <= 0 {
 		return domain.ServedWelcome{}, domain.Forbidden(

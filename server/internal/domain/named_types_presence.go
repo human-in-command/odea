@@ -13,7 +13,6 @@ const (
 	ActivityStateUnknown ActivityState = "unknown"
 )
 
-// AllActivityStates returns every activity state.
 func AllActivityStates() []ActivityState {
 	return []ActivityState{
 		ActivityStateWorking, ActivityStateWaiting,
@@ -21,7 +20,6 @@ func AllActivityStates() []ActivityState {
 	}
 }
 
-// Valid reports whether s is one of the closed list.
 func (s ActivityState) Valid() bool { return inList(s, AllActivityStates()) }
 
 // HumanPresenceState is the self-declared presence of a signed-in human in the
@@ -42,5 +40,4 @@ func AllHumanPresenceStates() []HumanPresenceState {
 	}
 }
 
-// Valid reports whether s is one of the closed list.
 func (s HumanPresenceState) Valid() bool { return inList(s, AllHumanPresenceStates()) }

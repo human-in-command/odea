@@ -36,7 +36,6 @@ func EntryBaseURL(publicURL string, requestSecure bool, requestHost string) stri
 	return scheme + "://" + host
 }
 
-// PublicOrigin returns the normalized origin of a configured public address.
 func PublicOrigin(raw string) (string, bool) {
 	raw = strings.TrimRight(strings.TrimSpace(raw), "/")
 	if raw == "" {

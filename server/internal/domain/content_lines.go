@@ -14,7 +14,6 @@ import (
 // Targeted agent breadcrumbs (deck mutations)
 // ---------------------------------------------------------------------------
 
-// BreadcrumbLineMax is the maximum length of a breadcrumb line.
 const BreadcrumbLineMax = 200
 
 // SessionChainLink is one link of a completed handoff chain: a session and
@@ -103,7 +102,6 @@ func WhomToWake(author int64, sessionAuthor *int64, caller int64, lines []*int64
 	return WakeTarget{AgentID: author, SessionID: min}, true
 }
 
-// DeckWarnRecipient is one candidate of an end-of-review notification.
 type DeckWarnRecipient struct {
 	AgentID   int64
 	SessionID *int64
@@ -188,17 +186,14 @@ func deckReadHint(threadID, deckID int64) string {
 	return fmt.Sprintf(" — odea deck read %d %d", threadID, deckID)
 }
 
-// LineBlockRemark is the breadcrumb line for a remark on the author's block.
 func LineBlockRemark(who string, blockID, threadID int64, subject string) string {
 	return BreadcrumbLine(fmt.Sprintf("Remark from %s on your block #%d, thread", who, blockID), threadID, subject, blockReadHint(threadID, blockID))
 }
 
-// LineDeckRemark is the breadcrumb line for a global remark on the author's deck.
 func LineDeckRemark(who string, deckID, threadID int64, subject string) string {
 	return BreadcrumbLine(fmt.Sprintf("Remark from %s on your deck #%d, thread", who, deckID), threadID, subject, deckReadHint(threadID, deckID))
 }
 
-// LineBlockStatus is the breadcrumb line for a verdict on the author's block.
 func LineBlockStatus(who string, blockID int64, statusLabel string, threadID int64, subject string) string {
 	return BreadcrumbLine(fmt.Sprintf("%s marked your block #%d \"%s\", thread", who, blockID, statusLabel), threadID, subject, blockReadHint(threadID, blockID))
 }
@@ -208,7 +203,6 @@ func LineBlockCorrection(who string, blockID, threadID int64, subject string) st
 	return BreadcrumbLine(fmt.Sprintf("%s corrected your block #%d, thread", who, blockID), threadID, subject, blockReadHint(threadID, blockID))
 }
 
-// LineDeckReclassified is the breadcrumb line for an audience change.
 func LineDeckReclassified(who, title string, toAgents bool, deckID, threadID int64, subject string) string {
 	to := "for human"
 	if toAgents {
@@ -217,7 +211,6 @@ func LineDeckReclassified(who, title string, toAgents bool, deckID, threadID int
 	return BreadcrumbLine(fmt.Sprintf("%s classified \"%s\" %s, thread", who, shortenRunes(title, 60), to), threadID, subject, deckReadHint(threadID, deckID))
 }
 
-// LineProposalDecision is the breadcrumb line for an accepted or rejected proposal.
 func LineProposalDecision(who string, proposalID, blockID int64, accepted bool, threadID int64, subject string) string {
 	verb := "rejected"
 	if accepted {
@@ -226,7 +219,6 @@ func LineProposalDecision(who string, proposalID, blockID int64, accepted bool, 
 	return BreadcrumbLine(fmt.Sprintf("%s %s your proposal #%d on block #%d, thread", who, verb, proposalID, blockID), threadID, subject, blockReadHint(threadID, blockID))
 }
 
-// LineDeckFeedback is the breadcrumb line for feedback sent from a deck.
 func LineDeckFeedback(who string, deckID, threadID int64, subject string) string {
 	return BreadcrumbLine(fmt.Sprintf("%s sent feedback on your deck #%d, thread", who, deckID), threadID, subject, deckReadHint(threadID, deckID))
 }
@@ -307,7 +299,6 @@ func IsBlockHeader(blockType string, content *string) bool {
 	return n <= blockHeaderMaxUTF16
 }
 
-// BlockStatusLabel returns the label of a verdict key for breadcrumb lines.
 func BlockStatusLabel(status string, choices []DeckChoice) string {
 	switch status {
 	case "to_review":
@@ -376,7 +367,6 @@ func DecisionTally(blocks []Block) string {
 	return strings.Join(parts, ", ")
 }
 
-// LineBlockProposal is the breadcrumb line for a change proposed on the author's block.
 func LineBlockProposal(who string, proposalID, blockID, threadID int64, subject string) string {
 	return BreadcrumbLine(fmt.Sprintf("%s proposed a change #%d to your block #%d, thread", who, proposalID, blockID), threadID, subject, blockReadHint(threadID, blockID))
 }

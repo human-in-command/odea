@@ -23,7 +23,6 @@ type launchTerminateParams struct {
 	WithoutSession bool   `json:"without_session"`
 }
 
-// launchedJob is what a launch result says of the process it started.
 type launchedJob struct {
 	Job        string `json:"job"`
 	SessionKey string `json:"session_key"`
@@ -49,7 +48,6 @@ type permissionRefusedDetails struct {
 	Tool            string `json:"tool"`
 }
 
-// permissionAnsweredDetails records the answer to a permission request.
 type permissionAnsweredDetails struct {
 	Decision        string `json:"decision"`
 	InputSHA256     string `json:"input_sha256"`

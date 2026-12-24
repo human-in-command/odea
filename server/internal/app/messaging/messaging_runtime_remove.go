@@ -10,7 +10,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// RemoveParticipantResult summarizes removing a participant from a thread.
 type RemoveParticipantResult struct {
 	ThreadID        int64
 	RemovedAgentID  int64
@@ -18,7 +17,6 @@ type RemoveParticipantResult struct {
 	SystemMessageID int64
 }
 
-// RemoveParticipant removes a target participant from an open thread and posts a system notice.
 func (s *Service) RemoveParticipant(ctx context.Context, actor domain.Actor, threadID int64, targetRef string) (RemoveParticipantResult, error) {
 	th, err := s.loadRemovableThread(ctx, actor, threadID)
 	if err != nil {

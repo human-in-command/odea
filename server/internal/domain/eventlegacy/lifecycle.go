@@ -2,7 +2,6 @@ package eventlegacy
 
 import "strings"
 
-// ParseOpenedLine parses spawn opens and "with/for participant list" opens.
 func ParseOpenedLine(s string) (actor string, launch, outside bool, withList string, ok bool) {
 	rest, k := CutLitAny(s, "Thread opened by", "Fil ouvert par")
 	if !k {
@@ -36,7 +35,6 @@ func ParseOpenedLine(s string) (actor string, launch, outside bool, withList str
 	return actor, false, kw == "for" || kw == "pour", withList, true
 }
 
-// ParseGoalLine parses the full thread-goal prose (EN and FR).
 func ParseGoalLine(s string) (actor, goal, previous string, ok bool) {
 	rest, k := CutLitAny(s, "Thread goal", "But du fil")
 	if !k {
@@ -120,7 +118,6 @@ func ParseClosedLine(s string) (actor, conclusion string, ok bool) {
 	return r, conclusion, true
 }
 
-// ParseClosedShortLine parses "X closed the thread" (EN) and its FR twin.
 func ParseClosedShortLine(s string) (string, bool) {
 	s = strings.TrimSuffix(TrimProse(s), ".")
 	for _, tok := range []string{"closed the thread", "a fermé le fil"} {
@@ -133,7 +130,6 @@ func ParseClosedShortLine(s string) (string, bool) {
 	return "", false
 }
 
-// ParseClosedColdDays extracts the inactivity day count from a cold-close line.
 func ParseClosedColdDays(s string) (string, bool) {
 	pairs := [][2]string{{"no message for", "d"}, {"aucun message depuis", "j"}}
 	for _, p := range pairs {
@@ -148,7 +144,6 @@ func ParseClosedColdDays(s string) (string, bool) {
 	return "", false
 }
 
-// ParseReopenedLine parses the reopen prose (EN and FR).
 func ParseReopenedLine(s string) (actor, reason string, ok bool) {
 	if r, k := CutLit(s, "Thread reopened by"); k {
 		return ParseActorColonRest(r)
@@ -162,7 +157,6 @@ func ParseReopenedLine(s string) (actor, reason string, ok bool) {
 	return "", "", false
 }
 
-// ParseRenamedThreadLine parses the thread-rename prose (EN and FR).
 func ParseRenamedThreadLine(s string) (actor, oldTitle, newTitle string, ok bool) {
 	rest, k := CutLitAny(s, "Thread renamed by", "Fil renommé par")
 	if !k {
@@ -192,7 +186,6 @@ func ParseRenamedThreadLine(s string) (actor, oldTitle, newTitle string, ok bool
 	return actor, oldTitle, newTitle, true
 }
 
-// ParseRenamedSessionLine parses the session-role rename prose (EN and FR).
 func ParseRenamedSessionLine(s string) (session, role, actor string, ok bool) {
 	left, rest, k := CutTokenAny(s, "renamed", "renommée", "renommé")
 	if !k || !strings.HasPrefix(rest, "\"") && !strings.HasPrefix(rest, "«") {
@@ -223,7 +216,6 @@ func ParseRenamedSessionLine(s string) (session, role, actor string, ok bool) {
 	return left, role, TrimProse(r), true
 }
 
-// ParseJoinedLine parses "X joined the thread" (EN) and its FR twin.
 func ParseJoinedLine(s string) (string, bool) {
 	s = strings.TrimSuffix(TrimProse(s), ".")
 	for _, tok := range []string{"joined the thread", "a rejoint le fil"} {
@@ -236,7 +228,6 @@ func ParseJoinedLine(s string) (string, bool) {
 	return "", false
 }
 
-// ParseInvitedByLine parses the invite prose (EN and FR), dropping optional suffixes.
 func ParseInvitedByLine(s string) (invitee, inviter string, ok bool) {
 	invitee, rest, k := CutTokenAny(s, "invited by", "invitée par", "invité par")
 	if !k {
@@ -259,7 +250,6 @@ func ParseInvitedByLine(s string) (invitee, inviter string, ok bool) {
 	return invitee, inviter, true
 }
 
-// ParseInvitedSpawnLine parses the spawned-session join prose.
 func ParseInvitedSpawnLine(s string) (invitee, inviter string, ok bool) {
 	invitee, rest, k := CutToken(s, "joined:")
 	if !k {
@@ -277,7 +267,6 @@ func ParseInvitedSpawnLine(s string) (invitee, inviter string, ok bool) {
 	return invitee, inviter, true
 }
 
-// ParseInvitedAccLine parses the pending-invitation join prose.
 func ParseInvitedAccLine(s string) (invitee, inviter string, ok bool) {
 	invitee, rest, k := CutToken(s, "joined:")
 	if !k {
@@ -315,7 +304,6 @@ func ParseInvitedExpLine(s string) (invitee, inviter string, ok bool) {
 	return invitee, TrimProse(inviter), true
 }
 
-// ParseLeftLine parses the thread-departure prose (EN and FR).
 func ParseLeftLine(s string) (actor, reason string, ok bool) {
 	s = strings.TrimSuffix(TrimProse(s), ".")
 	actor, right, k := CutTokenAny(s, "left the thread", "a quitté le fil")
@@ -347,7 +335,6 @@ func ParseLeftLine(s string) (actor, reason string, ok bool) {
 	return actor, strings.TrimSuffix(reason, "."), true
 }
 
-// ParseRemovedGoLine parses "X removed Y from the thread".
 func ParseRemovedGoLine(s string) (actor, removed string, ok bool) {
 	s = strings.TrimSuffix(TrimProse(s), ".")
 	actor, rest, k := CutToken(s, "removed")
@@ -364,7 +351,6 @@ func ParseRemovedGoLine(s string) (actor, removed string, ok bool) {
 	return "", "", false
 }
 
-// ParseRemovedForeignLine parses the removed-from-thread prose (EN and FR).
 func ParseRemovedForeignLine(s string) (removed, actor string, ok bool) {
 	removed, rest, k := CutTokenAny(s, "removed from thread by", "retirée du fil par", "retiré du fil par")
 	if !k {
@@ -390,7 +376,6 @@ func ParseRemovedForeignLine(s string) (removed, actor string, ok bool) {
 	return removed, actor, true
 }
 
-// ParseRemovedSysLine parses the session-ended departure prose.
 func ParseRemovedSysLine(s string) (string, bool) {
 	removed, rest, k := CutToken(s, "left the thread:")
 	if !k {
@@ -402,7 +387,6 @@ func ParseRemovedSysLine(s string) (string, bool) {
 	return "", false
 }
 
-// ParseGatewaySoonSpan extracts the delay of an expiring guest gateway.
 func ParseGatewaySoonSpan(s string) (string, bool) {
 	i := strings.Index(s, "expires in")
 	if i < 0 {
@@ -425,7 +409,6 @@ func ParseGatewaySoonSpan(s string) (string, bool) {
 	return rest[:end], true
 }
 
-// ParseLaunchReqLine parses the spawn-request prose (EN and FR).
 func ParseLaunchReqLine(s string) (actor, role string, ok bool) {
 	rest, k := CutLitAny(s, "Spawn requested by", "Lancement demandé par")
 	if !k {
@@ -451,7 +434,6 @@ func ParseLaunchReqLine(s string) (actor, role string, ok bool) {
 	return "", "", false
 }
 
-// ParseLaunchDoneMachine parses the spawn-done prose (EN and FR).
 func ParseLaunchDoneMachine(s string) (string, bool) {
 	rest, k := CutLitAny(s, "Session spawned on", "Session lancée sur")
 	if !k {
@@ -501,7 +483,6 @@ func ParseLaunchFailLine(s string) (machine, reason string, ok bool) {
 	return machine, reason, true
 }
 
-// ParseEndReqLine parses the termination-request prose.
 func ParseEndReqLine(s string) (actor, session string, ok bool) {
 	rest, k := CutLit(s, "Termination requested by")
 	if !k {
@@ -522,7 +503,6 @@ func ParseEndReqLine(s string) (actor, session string, ok bool) {
 	return actor, session, true
 }
 
-// ParseEndDoneSession parses the termination-done prose.
 func ParseEndDoneSession(s string) (string, bool) {
 	rest, k := CutLit(s, "Session")
 	if !k {

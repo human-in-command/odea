@@ -202,7 +202,6 @@ func (t *CreditTargets) AccountsFor(inst Installation, provider string) []ToolAc
 	return out
 }
 
-// linkedAccountIDs are the accounts an installation names, its own one included.
 func linkedAccountIDs(inst Installation) []int64 {
 	out := make([]int64, 0, len(inst.Accounts)+1)
 	for _, ia := range inst.Accounts {

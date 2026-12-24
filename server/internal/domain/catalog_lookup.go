@@ -21,7 +21,6 @@ const (
 
 // Pure lookup methods over an immutable ModelCatalog snapshot.
 
-// Provider returns the ProviderSpec for provider (case-insensitive).
 func (c *ModelCatalog) Provider(name string) (ProviderSpec, bool) {
 	if c == nil {
 		return ProviderSpec{}, false
@@ -30,7 +29,6 @@ func (c *ModelCatalog) Provider(name string) (ProviderSpec, bool) {
 	return spec, ok
 }
 
-// KnownProvider reports whether provider exists in the active catalog.
 func (c *ModelCatalog) KnownProvider(name string) bool {
 	_, ok := c.Provider(name)
 	return ok
@@ -74,7 +72,6 @@ func (c *ModelCatalog) QuotaReadInterval(provider string, usage5h *float64) time
 	return time.Duration(p.QuotaReadIntervalS) * time.Second
 }
 
-// QuotaReadInterval returns the polling cadence for provider from the active catalog.
 func QuotaReadInterval(provider string, usage5h *float64) time.Duration {
 	return ActiveModelCatalog().QuotaReadInterval(provider, usage5h)
 }
@@ -98,7 +95,6 @@ func (c *ModelCatalog) PrimaryQuotaWindow(provider string) (CatalogQuotaWindow, 
 	return *p.PrimaryQuotaWindow, true
 }
 
-// NormalizeToolAlias maps a tool name or alias to its canonical tool identifier.
 func (c *ModelCatalog) NormalizeToolAlias(raw string) string {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" || c == nil {
@@ -110,7 +106,6 @@ func (c *ModelCatalog) NormalizeToolAlias(raw string) string {
 	return trimmed
 }
 
-// Tool returns the ToolSpec for a canonical tool name or alias.
 func (c *ModelCatalog) Tool(name string) (ToolSpec, bool) {
 	if c == nil {
 		return ToolSpec{}, false
@@ -149,7 +144,6 @@ func (c *ModelCatalog) ToolAliases(tool string) []string {
 	return out
 }
 
-// ToolAliases returns all lookup keys for tool from the active catalog.
 func ToolAliases(tool string) []string {
 	return ActiveModelCatalog().ToolAliases(tool)
 }
@@ -167,7 +161,6 @@ func (c *ModelCatalog) ToolEngine(tool string) string {
 	return t
 }
 
-// ToolEngine returns the usage-screen engine slug for tool from the active catalog.
 func ToolEngine(tool string) string {
 	return ActiveModelCatalog().ToolEngine(tool)
 }
@@ -185,7 +178,6 @@ func (c *ModelCatalog) ToolFamily(tool string) string {
 	return t
 }
 
-// ToolFamily returns the family slug for tool from the active catalog.
 func ToolFamily(tool string) string {
 	return ActiveModelCatalog().ToolFamily(tool)
 }
@@ -203,7 +195,6 @@ func (c *ModelCatalog) ToolAgentSlug(tool string) string {
 	return trimmed
 }
 
-// ToolAgentSlug returns the declared derived-agent slug for tool from the active catalog.
 func ToolAgentSlug(tool string) string {
 	return ActiveModelCatalog().ToolAgentSlug(tool)
 }
@@ -230,7 +221,6 @@ func NormalizeMetricNature(raw, agentType string) MetricNature {
 	}
 }
 
-// ProviderOfTool returns the native provider slug of tool (alias-aware).
 func (c *ModelCatalog) ProviderOfTool(tool string) string {
 	if t, ok := c.Tool(tool); ok {
 		return t.NativeProvider
@@ -250,13 +240,11 @@ func (c *ModelCatalog) ToolDisplayName(tool string) string {
 	return "the tool"
 }
 
-// ToolSupportsIsolation reports whether tool supports worktree spawn isolation.
 func (c *ModelCatalog) ToolSupportsIsolation(tool string) bool {
 	t, ok := c.Tool(tool)
 	return ok && t.SupportsWorktreeIsolation
 }
 
-// ToolAcceptsReasoning reports whether reasoning is accepted by tool.
 func (c *ModelCatalog) ToolAcceptsReasoning(tool, reasoning string) bool {
 	r := strings.TrimSpace(reasoning)
 	if r == "" {
@@ -328,7 +316,6 @@ func (c *ModelCatalog) CanonicalModelID(modelID string) string {
 	return s
 }
 
-// Model looks up a concrete model by canonical ID or alias (case-insensitive).
 func (c *ModelCatalog) Model(modelID string) (string, ModelSpec, bool) {
 	if c == nil {
 		return "", ModelSpec{}, false

@@ -30,7 +30,6 @@ type PausedWakeup struct {
 	NextFireAt      time.Time
 }
 
-// WakeupResumeActionKind describes how an overdue wake-up is adjusted on pause exit.
 type WakeupResumeActionKind string
 
 const (

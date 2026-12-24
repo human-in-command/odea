@@ -36,7 +36,6 @@ func (s *claimStore) BringMachineBack(ctx context.Context, id int64, now time.Ti
 	return s.enrollGoldenFake.BringMachineBack(ctx, id, now)
 }
 
-// claimService serves one approved enrollment onto an already known machine.
 func claimService() (*EnrollmentService, *claimStore) {
 	owner, granted := int64(2), goldenNow
 	fake := &enrollGoldenFake{

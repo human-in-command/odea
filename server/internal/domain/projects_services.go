@@ -34,7 +34,6 @@ func ProjectShowableSheet(v *RepositorySheetVersion) ShowableSheet {
 	}
 }
 
-// ComputeThreadSheetState computes a sheet's visibility state in a thread.
 func ComputeThreadSheetState(showableOutside bool, explicitState string, needsHumanApproval bool) string {
 	if !showableOutside {
 		return "not_showable"
@@ -51,7 +50,6 @@ func ComputeThreadSheetState(showableOutside bool, explicitState string, needsHu
 	return "approved"
 }
 
-// NormalizeThreadSheetAction maps an operator visibility action to "approved" or "hidden".
 func NormalizeThreadSheetAction(action string) (string, *Refusal) {
 	switch strings.ToLower(strings.TrimSpace(action)) {
 	case "approve", "show":
@@ -75,7 +73,6 @@ var (
 	validBindScopes    = map[string]bool{"public": true, "lan": true, "loopback": true, "private": true, "unknown": true}
 )
 
-// ValidateServiceFields validates and normalizes published service fields.
 func ValidateServiceFields(publicName, description, audienceKind, audienceTarget string) (string, string, string, string, *Refusal) {
 	name := strings.TrimSpace(publicName)
 	desc := strings.TrimSpace(description)
@@ -124,7 +121,6 @@ func CheckServiceWithdrawAction(action string) *Refusal {
 	)
 }
 
-// NormalizeExposurePayload validates and normalizes collector-measured service exposure.
 func NormalizeExposurePayload(in ServiceExposure) (ServiceExposure, *Refusal) {
 	scope := strings.ToLower(strings.TrimSpace(in.BindScope))
 	if scope == "" {
@@ -175,7 +171,6 @@ func NormalizeExposurePayload(in ServiceExposure) (ServiceExposure, *Refusal) {
 	}, nil
 }
 
-// AuditServiceExposure checks measured exposure against declared audience.
 func AuditServiceExposure(exp *ServiceExposure, audienceKind, audienceTarget string) *ServiceExposureAudit {
 	if exp == nil {
 		return nil
@@ -203,7 +198,6 @@ func AuditServiceExposure(exp *ServiceExposure, audienceKind, audienceTarget str
 
 // -- Repository mandates -----------------------------------------------------
 
-// ValidateMandateFields validates a repository mandate scope and exceptions.
 func ValidateMandateFields(scope, exceptions string) (string, string, *Refusal) {
 	cleanScope := strings.TrimSpace(scope)
 	cleanExc := strings.TrimSpace(exceptions)

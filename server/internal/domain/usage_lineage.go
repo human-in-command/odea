@@ -7,7 +7,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// UsageLineageEdge is one completed handoff from a session to its successor.
 type UsageLineageEdge struct {
 	PredecessorID int64
 	SuccessorID   int64
@@ -16,7 +15,6 @@ type UsageLineageEdge struct {
 	DoneAt        time.Time
 }
 
-// UsageLineageSession is a session of a chain as the steps show it.
 type UsageLineageSession struct {
 	ID           int64
 	Code         string

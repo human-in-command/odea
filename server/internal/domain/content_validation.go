@@ -13,7 +13,6 @@ import (
 
 // Document, section and attachment validation, with content-type detection.
 
-// DeckChoice defines one verdict option on a review deck.
 type DeckChoice struct {
 	Key    string `json:"key"`
 	Label  string `json:"label"`
@@ -100,7 +99,6 @@ func normalizeLegacyChoiceKey(key string) string {
 	}
 }
 
-// DefaultDeckChoices returns the canonical verdict options for a review deck.
 func DefaultDeckChoices() []DeckChoice {
 	return []DeckChoice{
 		{Key: "kept", Label: "Garder", Resume: false},
@@ -109,7 +107,6 @@ func DefaultDeckChoices() []DeckChoice {
 	}
 }
 
-// BlockAttachment carries the hydrated attachment metadata attached to a deck block.
 type BlockAttachment struct {
 	ID          int64
 	Name        string
@@ -137,7 +134,6 @@ func SplitSectionContent(content string) (string, *string) {
 	return title, &desc
 }
 
-// ValidateDocumentTitle collapses whitespace and enforces title bounds.
 func ValidateDocumentTitle(raw string) (string, *Refusal) {
 	title := strings.Join(strings.Fields(strings.TrimSpace(raw)), " ")
 	if len(title) < DocumentTitleMinLen || len(title) > DocumentTitleMaxLen {
@@ -151,7 +147,6 @@ func ValidateDocumentTitle(raw string) (string, *Refusal) {
 	return title, nil
 }
 
-// ValidateDocumentContent enforces Markdown document content bounds.
 func ValidateDocumentContent(raw string) (string, *Refusal) {
 	if strings.TrimSpace(raw) == "" {
 		return "", InvalidInput(
@@ -222,7 +217,6 @@ func ValidateSectionContent(raw string) (string, *Refusal) {
 	return raw, nil
 }
 
-// ValidateAttachmentName sanitizes a filename and enforces length bounds.
 func ValidateAttachmentName(raw string) (string, *Refusal) {
 	name := strings.TrimSpace(raw)
 	name = strings.ReplaceAll(name, "\\", "/")

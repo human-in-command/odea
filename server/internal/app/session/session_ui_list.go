@@ -11,7 +11,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// UISessionsActionRef describes an open session action (compaction, end, or effort).
 type UISessionsActionRef struct {
 	ID          int64
 	State       string
@@ -19,15 +18,12 @@ type UISessionsActionRef struct {
 	Level       string
 }
 
-// UISessionsTakeoverRef describes the predecessor session for a handoff successor.
 type UISessionsTakeoverRef struct {
 	ID   int64
 	Code string
 	Name string
 }
 
-// UISessionsSnapshot aggregates durable sessions and best-effort secondary
-// metadata needed by the UI sessions list endpoint.
 type UISessionsSnapshot struct {
 	Sessions              []sessionports.UISessionListRow
 	SessionIDs            []int64
@@ -41,13 +37,9 @@ type UISessionsSnapshot struct {
 	TakeoverOfBySess      map[int64]UISessionsTakeoverRef
 	SpawnedByAgora        map[int64]bool
 	RequestedLevels       map[int64]string
-	// Unread names the secondary reads that failed.
-	Unread []apiv3.UnreadPart
+	Unread                []apiv3.UnreadPart
 }
 
-// GetUISessionsSnapshot loads visible sessions for ownerUserID and batch-loads
-// thread participations, last messages, open actions, installations, and
-// takeover/spawn lineage.
 func (s *Service) GetUISessionsSnapshot(ctx context.Context, ownerUserID int64) (UISessionsSnapshot, error) {
 	rows, err := s.stores.UIList.ListUISessions(ctx, ownerUserID)
 	if err != nil {
