@@ -16,10 +16,9 @@ import { bringBackLate } from './for-you-pure.js';
 import { deckEntries, plainDecks } from './for-you-deck-pure.js';
 import { drawStack } from './for-you-stack.js';
 import { pastCard } from './for-you-past-card.js';
-import { dressCard, sizeCard } from './for-you-card.js';
-import { drawShape, shapeNode } from './for-you-shape.js';
+import { dressCard, fitCard } from './for-you-card.js';
+import { drawShape, measureShape, shapeNode } from './for-you-shape.js';
 import { drawFilter } from './for-you-filter.js';
-import { shapeLayout } from './for-you-shape-pure.js';
 import { t } from '../i18n/i18n.js';
 import { formatDayMonth, formatHourMinute } from '../core/formats-pure.js';
 import {
@@ -44,6 +43,7 @@ const view = {
   list: /** @type {HTMLElement | null} */ (null),
   head: /** @type {HTMLElement | null} */ (null),
   shape: shapeNode(),
+  sizes: /** @type {import('./for-you-shape-pure.js').ShapeLayout | null} */ (null),
   reading: false,
   again: false,
   epoch: 0,
@@ -54,13 +54,13 @@ const view = {
   failed: /** @type {Parameters<typeof errorBox>[0] | null} */ (null), // the last read of the history
 };
 
-const geometry = () => shapeLayout(document.documentElement.clientWidth, window.innerHeight - headerHeight());
-const headerHeight = () => Math.round($('#view-pourtoi')?.closest('main')?.getBoundingClientRect().top || 0);
+/** Where the list starts, as the style sheet places it. */
+const LIST_TOP = 112;
+/** Measured when the screen is mounted or resized: reading the page at each row would lay it out. */
+const geometry = () => view.sizes || measure();
+const measure = () => (view.sizes = measureShape());
 /** Where the chosen row starts under the top of the list. */
-const line = () => {
-  const g = geometry();
-  return Math.max(0, g.axis - g.rowHeight / 2 - (view.list ? view.list.offsetTop : 0));
-};
+const line = () => Math.max(0, geometry().axis - geometry().rowHeight / 2 - LIST_TOP);
 const heights = () => rowHeights(view.rows, view.selected, geometry().rowHeight);
 const keys = () => view.rows.map((r) => r.key);
 const selectedIndex = () => view.rows.findIndex((r) => r.key === view.selected);
@@ -248,7 +248,7 @@ function paint() {
   if (!list) return;
   const hs = heights();
   const at = line();
-  const height = list.clientHeight || window.innerHeight;
+  const height = geometry().zone - 72;
   const win = visibleWindow(hs, list.scrollTop - at, height);
   clear(list);
   list.appendChild(h('div', { class: 'pt-fr-space', style: `height:${at + win.above}px` }));
@@ -409,7 +409,7 @@ function drawOpen() {
   if (!card || !row) return;
   if (card.classList.contains('pt-card')) dressCard(card, row);
   const g = geometry();
-  drawShape(view.shape, g, sizeCard(card, g), row.color || null);
+  drawShape(view.shape, g, fitCard(card, g), row.color || null);
 }
 
 /** @param {HTMLElement} main @param {Row | undefined} row */
@@ -552,8 +552,8 @@ export function mountFrieze(layout, arriving = false) {
   const list = view.list || (view.list = buildList());
   const head = view.head || (view.head = h('div', { class: 'pt-fr-head-bar' }));
   const scroll = view.scroll;
-  const g = geometry();
   layout.classList.add('pt-frise');
+  const g = measure();
   for (const [name, value] of Object.entries({ '--list-left': g.listLeft, '--list-w': g.listWidth, '--card-left': g.cardLeft,
     '--card-w': g.cardWidth, '--zone': g.zone, '--axis': g.axis, '--answers-w': g.answersWidth, '--text-margin': g.textMargin })) {
     layout.style.setProperty(name, `${value}px`);

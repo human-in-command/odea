@@ -137,7 +137,7 @@ export function dressCard(card, row) {
  * @param {ShapeLayout} layout
  * @returns {number}
  */
-export function sizeCard(card, layout) {
+function sizeCard(card, layout) {
   const title = $('.pt-ctitle', card);
   const body = $('.pt-cbody', card);
   if (title) card.style.setProperty('--title-size', `${titleSize(layout, title.textContent || '', body ? body.textContent || '' : '')}px`);
@@ -151,4 +151,20 @@ export function sizeCard(card, layout) {
   const height = cardHeight(layout, { natural, answers: card.querySelectorAll('.pt-copt').length });
   card.style.height = `${height}px`;
   return height;
+}
+
+/**
+ * The height of the open card: measured again only when what it holds or its width changed.
+ * @param {HTMLElement} card
+ * @param {ShapeLayout} layout
+ */
+export function fitCard(card, layout) {
+  const holds = `${card.textContent}|${card.childElementCount}|${layout.cardWidth}|${layout.zone}`;
+  if (card.dataset.holds !== holds) {
+    card.dataset.holds = holds;
+    card.dataset.height = String(sizeCard(card, layout));
+  }
+  card.classList.add('pt-oc');
+  card.style.height = `${card.dataset.height}px`;
+  return Number(card.dataset.height);
 }
