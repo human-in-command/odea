@@ -477,7 +477,7 @@ function remindAction(q, zone) {
         }
         const rid = q.request_id;
         writeLater(bringBackLate(readLater(), rid)); // back from the reminder, it goes first, not last
-        ptState.current = afterWithdrawal(ptState.order, rid);
+        ptState.current = afterWithdrawal(nextOrder(), rid);
         if (ptState.data && ptState.data.questions) {
           ptState.data.questions = ptState.data.questions.filter((x) => x.request_id !== rid);
         }
@@ -486,6 +486,8 @@ function remindAction(q, zone) {
   wrap.append(main, menu, err);
   return wrap;
 }
+
+const nextOrder = () => (window.matchMedia(FRIEZE_QUERY).matches ? [...ptState.order].reverse() : ptState.order);
 
 /**
  * "Later" or "Next" on the top card: it leaves (to the left, upward), the next one comes up.
@@ -498,10 +500,9 @@ function push(direction, zone) {
   ptState.peek = null;
   if (direction === 'tard') {
     writeLater(later(readLater(), rid));
-    ptState.current = afterWithdrawal(ptState.order, rid);
+    ptState.current = afterWithdrawal(nextOrder(), rid);
   } else {
-    // beside the list the next one is above, towards the most recent
-    ptState.current = following(window.matchMedia(FRIEZE_QUERY).matches ? [...ptState.order].reverse() : ptState.order, rid);
+    ptState.current = following(nextOrder(), rid);
   }
   exitCard($('.pt-card.above', zone), direction === 'tard' ? 'gauche' : 'haut', () => drawStack(zone));
 }
@@ -532,7 +533,7 @@ export function afterStack(rid) {
   const zone = $('#view-pourtoi .pt-stack');
   if (!zone) return;
   const aboveWas = ptState.current === rid;
-  if (aboveWas) ptState.current = afterWithdrawal(ptState.order, rid);
+  if (aboveWas) ptState.current = afterWithdrawal(nextOrder(), rid);
   const next = () => { if (zone.isConnected) { drawStack(zone); ptState.callbacks.ptUpdateOnPlace(); } };
   const card = $(`.pt-card.above[data-rid="${rid}"]`, zone);
   if (card && aboveWas) setTimeout(() => exitCard(card, 'haut', next), 450);

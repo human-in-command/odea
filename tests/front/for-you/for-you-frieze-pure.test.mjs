@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   NO_HISTORY, mergePage, settledBy, settledByThread, threadNote, answerWords, friezeRows, emphasis, visibleWindow, anchorAt,
-  scrollFor, arrowTarget, dayMark, projectColor, openingKey, nextKey, waitingProjects, filterRows, headlineCount, rowHeights, nearEdge, shownThreads, splitQuestion, distance,
+  scrollFor, arrowTarget, dayMark, projectColor, openingKey, waitingKey, nextKey, waitingProjects, filterRows, headlineCount, rowHeights, nearEdge, shownThreads, splitQuestion, distance,
 } from '../../../web/js/for-you/for-you-frieze-pure.js';
 
 const item = (id, more = {}) => ({ request_id: id, thread_id: 1, thread_subject: 'S', content: `**Question ${id}?**`,
@@ -187,4 +187,12 @@ test('the filter shows the projects that wait, and keeps what stops an agent', (
   assert.deepEqual(waitingProjects(rows).map((p) => [p.name, p.count]), [['two', 2], ['one', 1]]);
   assert.deepEqual(filterRows(rows, 'one').map((r) => r.key), ['sys-permissions', 'h-waiting', 'q9']);
   assert.equal(filterRows(rows, null), rows);
+});
+
+test('coming back keeps a waiting question open and forgets a settled one', () => {
+  const rows = [{ key: 'q2', kind: 'waiting', rid: 2 }, { key: 'q1', kind: 'auto', rid: 1 }, { key: 'sys-permissions', kind: 'system' }];
+  assert.equal(waitingKey(rows, 'q2'), 'q2');
+  assert.equal(waitingKey(rows, 'sys-permissions'), 'sys-permissions');
+  assert.equal(waitingKey(rows, 'q1'), null);
+  assert.equal(waitingKey(rows, 'q9'), null);
 });

@@ -23,7 +23,7 @@ import { t } from '../i18n/i18n.js';
 import { formatDayMonth, formatHourMinute } from '../core/formats-pure.js';
 import {
   FRIEZE_QUERY, NO_HISTORY, mergePage, friezeRows, emphasis, visibleWindow, anchorAt, rowHeights, topOf, nearEdge, scrollFor,
-  arrowTarget, dayMark, headlineCount, distance, openingKey, nextKey, waitingProjects, filterRows,
+  arrowTarget, dayMark, headlineCount, distance, openingKey, waitingKey, nextKey, waitingProjects, filterRows,
 } from './for-you-frieze-pure.js';
 
 /** @typedef {import('./for-you-frieze-pure.js').Row} Row */
@@ -551,6 +551,7 @@ export function mountFrieze(layout, arriving = false) {
   const scroll = view.scroll;
   layout.classList.add('pt-frise');
   const g = measure();
+  if (arriving) view.selected = waitingKey(view.rows, view.selected);
   for (const [name, value] of Object.entries({ '--list-left': g.listLeft, '--list-w': g.listWidth, '--card-left': g.cardLeft,
     '--card-w': g.cardWidth, '--zone': g.zone, '--axis': g.axis, '--answers-w': g.answersWidth, '--text-margin': g.textMargin })) {
     layout.style.setProperty(name, `${value}px`);

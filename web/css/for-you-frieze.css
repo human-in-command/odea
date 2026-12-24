@@ -138,6 +138,7 @@
 .pt-layout.pt-frise .pt-actions .pt-g { flex-direction: row; font-size: 13px; color: var(--muted); }
 .pt-layout.pt-frise .pt-actions .pt-g:hover { color: var(--text-strong); }
 .pt-layout.pt-frise .pt-actions .pt-g.suiv { margin-left: auto; color: var(--text-strong); font-weight: 600; }
+.pt-layout.pt-frise .pt-actions .pt-g.suiv:disabled { display: none; }
 
 /* -- the requests of the system: one at a time, where the card is -------------- */
 .pt-frise .pt-steps > :not(.pt-fr-shown), .pt-frise .pt-sides > :not(.pt-fr-shown),

@@ -422,6 +422,16 @@ export function openingKey(rows) {
 }
 
 /**
+ * Coming back to the screen forgets a settled question that was left open (#2358).
+ * @param {Row[]} rows
+ * @param {string | null} selected
+ */
+export function waitingKey(rows, selected) {
+  const row = rows.find((r) => r.key === selected);
+  return row && (asks(row) || row.kind === 'system') ? selected : null;
+}
+
+/**
  * Where "Next" leads: the waiting question above, towards the most recent, then the oldest
  * again; null when no other one waits.
  * @param {Row[]} rows
