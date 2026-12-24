@@ -43,7 +43,7 @@ export function liveCircuit(g, columns, { then, still, light, V, unborn, colorOf
   life.drawn = now;
   if (still || then !== null) life.opening = null;
   if (life.opening !== null) {
-    life.opening += Math.min(dt, 0.1);
+    life.opening += dt;
     if (life.opening > OPENING_S) life.opening = null;
   }
   const stand = columns.filter((c) => c.shaft && c.v.n.sess).map((c) => ({ ...c, ...signOf(c.v, then) }));
