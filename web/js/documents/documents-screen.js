@@ -428,6 +428,7 @@ function threadContent(ctx, allDocs, activeFilter, matchesFilter) {
     const sections = [
       secBlock(tp('de.sec_pinned'), cl.epingles, 'epingle'),
       secBlock(tp('de.sec_pending'), cl.pourToi, 'pour'),
+      secBlock(tp('de.sec_sent'), cl.sent, 'pour'),
       secBlock(tp('de.sec_filed'), cl.ranges, 'range'),
     ].filter(/** @param {HTMLElement | null} n @returns {n is HTMLElement} */ (n) => Boolean(n));
     contentNodes = sections.length ? sections : [h('div', { class: 'faint', text: tp('de.no_docs') })];
@@ -456,7 +457,7 @@ async function mountDocsThread(/** @type {string} */ activeFilter = '', /** @typ
     h('button', { class: 'btn small', type: 'button', text: tp('de.see_attachments'),
       onclick: () => openDocumentsScreen(tid, 'files') }),
   );
-  const allDocs = [...(cl.epingles || []), ...(cl.pourToi || []), ...(cl.ranges || []), ...(cl.notes || [])];
+  const allDocs = [...(cl.epingles || []), ...(cl.pourToi || []), ...(cl.sent || []), ...(cl.ranges || []), ...(cl.notes || [])];
   /** @type {DocsCardCtx} */
   const ctx = {
     tid,

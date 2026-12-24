@@ -28,7 +28,7 @@ import { authorName, refreshPillsDocuments } from '../messages/messages.js';
  *   created_at?: string, seen_at?: string | null, state?: string | null,
  *   comment?: string | null, filed_at?: string | null, audience?: string | null,
  *   pinned_at?: string | null, pinned_by?: string | null, archived_at?: string | null,
- *   auteur?: unknown, author?: unknown, news?: unknown, deck_id?: number | null, question?: string | null }} DocLine
+ *   auteur?: unknown, author?: unknown, news?: unknown, deck_id?: number | null }} DocLine
  * @typedef {{ items?: DocLine[], total?: number }} DocList
  * @typedef {{ items?: Array<Record<string, unknown>>, total?: number }} AttachmentList
  * @typedef {HTMLElement & { __tid?: number, __docs?: DocList, __pieces?: AttachmentList | null,
@@ -380,7 +380,6 @@ function documentLine(tid, l, summary, group = 'pour', file = null, togglePin = 
     h('span', { class: 'doc-l-t' }, h('b', { text: l.titre }),
       (group === 'pour' || group === 'epingle') && decide ? h('span', { class: `doc-sign ${signClass(l)}`, text: sign(l) }) : null,
       modifiedPillInTitle ? h('span', { class: 'doc-sign modifie', text: tp('docs.state_modifie'), title: fresh }) : null),
-    l.question ? h('span', { class: 'doc-l-q', text: l.question }) : null,
     h('span', { class: 'doc-l-m' },
       modifiedTagInMeta ? h('span', { class: 'doc-l-mod', text: tp('docs.state_modifie'), title: fresh }) : null,
       h('span', { class: 'doc-l-m-txt', text: account }),

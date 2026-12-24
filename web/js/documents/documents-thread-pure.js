@@ -69,7 +69,7 @@ export function merge(documents, attachments, decks) {
   }
   for (const d of presentLines(decks)) {
     /** @type {import('./documents-names-pure.js').DocLine} */
-    const line = { genre: 'travail', cle: `t${d.id}`, id: d.id, titre: d.title, question: d.question || null,
+    const line = { genre: 'travail', cle: `t${d.id}`, id: d.id, titre: d.title,
       auteur: d.owner, created_at: d.modified_at || d.created_at, blocks: d.block_count || 0,
       archived_at: d.archived_at || null, archived_by: d.archived_by || null,
       pinned_at: d.pinned_at || null, pinned_by: d.pinned_by || null };
@@ -203,7 +203,9 @@ export function threadLineSign(m) {
  * sorted by pin date, never swept by "File all" even once read or filed), `pourToi` (for the
  * human, neither filed nor pinned: to read and to decide), `notes` (between agents, neither
  * filed nor pinned), `ranges` (filed by them or automatically, and those archived for
- * everyone); `nouveaux`: the never opened of `pourToi`.
+ * everyone); `nouveaux`: the never opened of `pourToi`. A deck whose answer left waits for
+ * nothing from the human: it is in none of the groups until the author delivers again, and
+ * stays listed in all the thread's documents.
  * @param {import('./documents-names-pure.js').DocLine[] | null | undefined} lines
  */
 export function classifyCard(lines) {
@@ -211,6 +213,8 @@ export function classifyCard(lines) {
   const pins = [];
   /** @type {import('./documents-names-pure.js').DocLine[]} */
   const forYou = [];
+  /** @type {import('./documents-names-pure.js').DocLine[]} */
+  const sent = [];
   /** @type {import('./documents-names-pure.js').DocLine[]} */
   const notes = [];
   /** @type {import('./documents-names-pure.js').DocLine[]} */
@@ -221,10 +225,10 @@ export function classifyCard(lines) {
     const e = lineState(l);
     if (l.archived_at || (e && e.state === 'filed')) filedOnes.push(l);
     else if (isNote(l)) notes.push(l);
-    else forYou.push(l);
+    else (l.genre === 'travail' && l.deck_state === 'reviewed' ? sent : forYou).push(l);
   }
   pins.sort((a, b) => String(a.pinned_at).localeCompare(String(b.pinned_at)) || (Number(a.id) - Number(b.id)));
-  return { epingles: pins, pourToi: forYou, notes, ranges: filedOnes, nouveaux: forYou.filter(isNew).length };
+  return { epingles: pins, pourToi: forYou, notes, ranges: filedOnes, sent, nouveaux: forYou.filter(isNew).length };
 }
 
 /** @type {Record<string, string>} */
@@ -318,7 +322,7 @@ export function cardSignature(lines) {
   return (lines || []).map((l) => {
     /** @type {{state?: string, comment?: string|null, filed_at?: string|null}} */
     const e = lineState(l) || {};
-    return `${l.cle}:${l.titre}:${l.question || ''}:${l.nature || ''}:${l.audience || ''}:${l.to_review ?? ''}:${e.state || ''}:${e.comment || ''}:`
+    return `${l.cle}:${l.titre}:${l.nature || ''}:${l.audience || ''}:${l.to_review ?? ''}:${e.state || ''}:${e.comment || ''}:`
       + `${e.filed_at || ''}:${l.seen_at ? 1 : 0}:${l.regard || ''}:${l.archived_at || ''}:${l.pinned_at || ''}`;
   }).join('|');
 }
@@ -426,8 +430,7 @@ export function threadLineDocumentStatus(m, index) {
   }
   if (!l && d.title) l = index.byTitle.get(d.title) || null;
   if (!l) return index.complet ? { regle: true, libelle: tp('docs.st_deleted'), classe: 'archive' } : null;
-  const status = documentStatusOf(l);
-  return l.question ? { ...status, question: l.question } : status;
+  return documentStatusOf(l);
 }
 
 /**

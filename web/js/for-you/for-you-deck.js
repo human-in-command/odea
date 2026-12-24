@@ -1,6 +1,6 @@
 /*
  * Odea v2 — the user's interface, for-you-deck.js:
- * the card of a deck in the "For You" pile: its question, what the document is and holds,
+ * the card of a deck in the "For You" pile: its title, what the document is and holds,
  * and its first image; the answer is given in the document, which "Open" shows.
  *
  * Imports `for-you-shared.js`; never imports `for-you.js` or sibling `for-you-*.js` DOM modules.
@@ -82,7 +82,7 @@ async function loadBoards(entry, tell) {
 
 /**
  * A deck as a card of the pile: who delivered it, since when, in which thread, and its
- * question; then what the document is and holds, its first image, and "Open". It leaves the
+ * title; then what the document is and holds, its first image, and "Open". It leaves the
  * pile once the server has the answer, given in the document.
  * @param {DeckEntry} entry
  */
@@ -95,7 +95,7 @@ export function deckCard(entry) {
   loadBoards(entry, facts.setBoards);
   // an image makes the card taller than the pile's frame: it takes its height and scrolls
   const tall = deckCoverId(deck) ? ' tall' : '';
-  return h('article', { class: `pt-card above pt-dk${tall}`, dataset: { rid: String(entry.request_id) }, 'aria-label': deck.question },
+  return h('article', { class: `pt-card above pt-dk${tall}`, dataset: { rid: String(entry.request_id) }, 'aria-label': deck.title },
     h('div', { class: 'pt-stamp tard', 'aria-hidden': 'true', text: tp('pt.later') }),
     h('div', { class: 'pt-stamp suiv', 'aria-hidden': 'true', text: tp('pt.next_card') }),
     h('div', { class: 'pt-stamp ok', 'aria-hidden': 'true', text: tp('pt.stamp_sent') }),
@@ -105,7 +105,7 @@ export function deckCard(entry) {
       h('button', { class: 'pt-cfil', type: 'button', title: threadBut(tid),
         text: `· ${deck.thread_subject || `#${tid}`}`, onclick: () => navigate(`/threads/${tid}`) }),
       forYouCorner(deck, h('span', { class: 'pt-cage', text: ago(entry.created_at) }))),
-    h('h2', { class: 'pt-ctitle', text: deck.question }),
+    h('h2', { class: 'pt-ctitle', text: deck.title }),
     facts.el,
     deckCover(entry, path),
     openButton(deck, path));

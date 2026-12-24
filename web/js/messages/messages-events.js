@@ -11,7 +11,7 @@ import { thumbnail } from '../attachments/attachments.js';
 import { isDeckLine } from '../decks/decks-pure.js';
 import { indexThreadDocuments, isArchiveLine, isDepositLine, isPinLine, threadLineDocumentStatus,
   threadLineSign } from '../documents/documents-pure.js';
-import { askedRendering, classifyEvent, eventRendering, isBlockLine, isDocumentRemarkLine,
+import { classifyEvent, eventRendering, isBlockLine, isDocumentRemarkLine,
   isPendingInviteForCurrentUser, mergeEvents, withdrawnQuestion } from '../events/events-pure.js';
 import { payload } from '../events/events-shared-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
@@ -101,7 +101,7 @@ function threadDocsSignature(lines) {
   return (lines || []).map((l) => {
     const e = l && (l.state || (l.human_state && l.human_state.state) || '');
     const c = l && (l.comment || (l.human_state && l.human_state.comment) || '');
-    return `${l.cle}:${l.question || ''}:${l.archived_at ? 1 : 0}:${e}:${c}:${l.to_review ?? ''}:${l.blocks ?? ''}:${l.audience || ''}`;
+    return `${l.cle}:${l.archived_at ? 1 : 0}:${e}:${c}:${l.to_review ?? ''}:${l.blocks ?? ''}:${l.audience || ''}`;
   }).join('|');
 }
 
@@ -111,9 +111,8 @@ function threadDocsSignature(lines) {
  */
 function pillStatusKey(docState) {
   if (!docState) return 'actif';
-  if (docState.regle) return `regle:${docState.libelle}:${docState.question || ''}`;
+  if (docState.regle) return `regle:${docState.libelle}`;
   if (docState.suiviFichiers) return 'discret:fichiers';
-  if (docState.question) return `question:${docState.question}:${docState.nature || ''}`;
   return `actif:${docState.nature || ''}`;
 }
 
@@ -349,7 +348,7 @@ function pillEl(deps, group) {
   const m = group.m;
   const docState = pillDocumentState(deps, m);
   // A pill is drawn for a line that has a rendering: a system line always does.
-  const r = askedRendering(/** @type {EventRendering} */ (group.rendering || eventRendering(m)), m, docState);
+  const r = /** @type {EventRendering} */ (group.rendering || eventRendering(m));
   const cls = `msg-sys fam-${r.famille}` + (r.ton ? ` ton-${r.ton}` : '')
     + (m.event ? ` evt-${m.event}` : '');
   /** @type {Record<string, string>} */

@@ -419,10 +419,10 @@ function questionPill(q, zone, isLater) {
     const above = $('.pt-card.above', zone);
     if (above) above.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   };
-  const title = 'deck' in q ? q.deck.question : questionTitle(q.content).title;
+  const title = 'deck' in q ? q.deck.title : questionTitle(q.content).title;
   const cleanTitle = title ? refPlainText(title) : '';
   const meta = deck ? tp('pt.deck_pill') : n ? tn('pt.n_options', n) : tp('pt.your_opinion_lc');
-  // a deck's pill says what it asks, a question's names its thread
+  // a deck's pill says its title, a question's names its thread
   return h('button', { class: 'pt-pill' + (isLater ? ' tard' : ''), type: 'button', onclick: put,
     title: (isLater ? tp('pt.put_back_pile') : tp('pt.put_on_top'))
       + (cleanTitle ? ` — ${cleanTitle}` : '') },

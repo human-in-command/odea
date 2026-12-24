@@ -412,21 +412,6 @@ export function isDraftFilePill(m, docState = null) {
 }
 
 /**
- * The quiet line of a delivered deck: its question instead of "delivered «title»", when it
- * asks one. Any other line stays as rendered.
- * @template {{ qui?: string | null, texte: string }} R
- * @param {R} rendered
- * @param {ThreadLine | null | undefined} m
- * @param {DocState | null} [docState]
- * @returns {R}
- */
-export function askedRendering(rendered, m, docState = null) {
-  const question = docState && docState.question;
-  if (!question || !m || m.event !== 'document' || payload(m).action !== 'ready') return rendered;
-  return { ...rendered, texte: rendered.qui ? `${rendered.qui} · ${question}` : question };
-}
-
-/**
  * The line of an event: level, who, what, and for a document ready for review its nature, round
  * and attachments.
  * @typedef {object} EventLevel
@@ -463,13 +448,11 @@ export function classifyEvent(m, docState = null) {
         : (Array.isArray(d.attachments)
           ? d.attachments.filter((id) => Number.isInteger(Number(id)) && Number(id) > 0).map(Number)
           : []);
-      // a deck that asks a question says it, instead of "delivered «title»"
-      const question = (docState && docState.question) || null;
       return {
         niveau: 'action',
         qui: who,
-        action: question || tp('ev.action_ready_doc'),
-        sousTitre: question ? null : title,
+        action: tp('ev.action_ready_doc'),
+        sousTitre: title,
         nature,
         round,
         attachmentIds,
