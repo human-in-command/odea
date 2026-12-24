@@ -193,7 +193,8 @@ function buildViewer(V) {
     !V.workshop && typeof download === 'function'
       ? button('video-dl', 'telecharger', tp('de.download'), () => download(list[V.i]), tp('de.download')) : null,
     V.reply && V.reply.open);
-  const column = h('div', { class: 'video-col' }, top, scene, V.stripEl, bottom);
+  // on a phone the deck strip (question, choices, comment) sits under the image, above the thumbnails
+  const column = h('div', { class: 'video-col' }, top, scene, V.workshop ? V.workshop.strip : null, V.stripEl, bottom);
   V.root = h('div', { class: `video-view${V.workshop ? ' workshop' : ''}`, role: 'dialog', 'aria-modal': 'true',
     'aria-label': V.workshop ? tp('visio.deck_img_aria') : tp('visio.img_aria') },
   column, V.workshop && V.workshop.el, V.reply && V.reply.el);

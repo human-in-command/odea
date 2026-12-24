@@ -70,7 +70,8 @@ export function answerList(lines, pick) {
     lines.map((l) => {
       const x = h('button', { class: `trv-ans-line is-${l.kind}`, type: 'button', dataset: { bloc: String(l.block.id) } },
         h('span', { class: 'trv-ans-name', text: shortName(l.block) }),
-        h('span', { class: 'trv-ans-value', text: l.label }));
+        h('span', { class: 'trv-ans-value' }, h('span', { class: 'trv-ans-label', text: l.label }),
+          l.note ? h('span', { class: 'trv-ans-note', text: `\u00a0·\u00a0${l.note}` }) : null));
       x.addEventListener('click', () => pick(l.block.id));
       return x;
     }));

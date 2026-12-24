@@ -1108,7 +1108,7 @@ export interface Apiv3DeckWarning {
 }
 
 /** Go: odea/shared/apiv3.DeckWarningCode */
-export type Apiv3DeckWarningCode = 'deck_question_not_shown' | 'deck_without_question' | 'panels_without_recommended' | 'panels_without_title';
+export type Apiv3DeckWarningCode = 'deck_question_not_shown' | 'deck_without_question' | 'panels_without_recommended' | 'panels_without_title' | 'questions_without_file';
 
 /** Go: odea/shared/apiv3.DeckWrittenResponse */
 export interface Apiv3DeckWrittenResponse {
@@ -2880,6 +2880,9 @@ export interface Apiv3PutPermissionResponse {
 export interface Apiv3PutToolAccountsResponse {
   tool_accounts: Apiv3ToolAccountSaved[] | null;
 }
+
+/** Go: odea/shared/apiv3.QuestionCloser */
+export type Apiv3QuestionCloser = 'author' | 'reader';
 
 /** Go: odea/shared/apiv3.QuotaEstimateState */
 export type Apiv3QuotaEstimateState = 'insufficient_gauge' | 'measured' | 'no_session_measures';
@@ -6729,6 +6732,9 @@ export interface DomainSessionCacheEfficiency {
 /** Go: odea/server/internal/domain.SessionEndMode */
 export type DomainSessionEndMode = 'none' | 'odea_only' | 'process';
 
+/** Go: odea/server/internal/domain.SessionSuccession */
+export type DomainSessionSuccession = 'handoff' | 'hibernation';
+
 /** Go: odea/server/internal/domain.ShowableSheet */
 export interface DomainShowableSheet {
   title: string;
@@ -8807,6 +8813,8 @@ export interface UiForYouHistoryItemJSON {
   auto?: UiForYouHistoryAutoJSON;
   waiting: boolean;
   withdrawn_at?: string;
+  withdrawn_by?: Apiv3QuestionCloser;
+  thread_closed_at?: string;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.ForYouHistoryPayloadJSON */
@@ -9011,6 +9019,29 @@ export interface UiHistoryContext {
   since: string;
   step_s: number;
   sessions: UiHistorySessionContext[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.historyEffort */
+export interface UiHistoryEffort {
+  at: string;
+  effort: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.historyLife */
+export interface UiHistoryLife {
+  session_code: string;
+  started_at: string;
+  ended_at: string | null;
+  successor_code: string | null;
+  succession: DomainSessionSuccession | null;
+  hibernated_at: string | null;
+  woken_at: string | null;
+  efforts: UiHistoryEffort[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.historyLives */
+export interface UiHistoryLives {
+  sessions: UiHistoryLife[] | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.historyMessage */
@@ -9348,6 +9379,7 @@ export interface UiMessageHistoryResponse {
   messages: UiHistoryMessage[] | null;
   threads: UiHistoryThread[] | null;
   context: UiHistoryContext | null;
+  lives: UiHistoryLives | null;
   unread?: Apiv3UnreadPart[];
 }
 
@@ -9632,6 +9664,7 @@ export interface UiOverviewSession {
   work_half_hours: number[] | null;
   context_half_hours: (number | null)[] | null;
   handoff_note_chars: number | null;
+  handoff?: Apiv3PulseHandoffState;
   delivery_blocked: string | null;
   waiting: boolean | null;
   started_at: string;

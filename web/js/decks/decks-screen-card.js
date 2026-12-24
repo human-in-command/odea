@@ -13,6 +13,7 @@ import { tn, tp } from '../i18n/i18n-pure.js';
 import { quoteTooLong, tooLongLabel, blockCommentButtonState, verdictButtonTitle, isContent } from './decks-pure.js';
 import { STATUS_ICON, IDENTITY_HUMAN, ic } from './decks-screen-shared.js';
 import { pendingRemarkIds } from './decks-round-pure.js';
+import { onlyOpenField, passageAfterOpening, partRank, partCommentName } from './decks-fields-pure.js';
 /** @typedef {import('../attachments/attachments-types-pure.js').Attachment} Attachment */
 // A deck file is read as an attachment by the shared renderers: its id is a string until it is saved,
 // and its name, type and size are optional (DeckFile, decks-attachments-pure.js). The casts below only
@@ -26,8 +27,8 @@ import { pendingRemarkIds } from './decks-round-pure.js';
 /**
  * What `createDeckCard` receives, and what its functions share.
  * @typedef {Pick<DeckDeps, 'sectionBody' | 'renderedText' | 'state' | 'content' | 'renders' | 'isNatureReading' | 'pill' | 'previousVerdictAndDiff' | 'versionsButton' | 'blockActions' | 'openPassageDiscussion' | 'choose' | 'brs' | 'passageQuote' | 'openBlockModal' | 'draw' | 'canWrite' | 'pendingPassage' | 'sendRemark' | 'showRefusal' | 'readOnlyReasonFor' | 'center' | 'openSheet' | 'focusInput' | 'decide'>} DeckCardArgs
- * @typedef {DeckCardArgs & Pick<DeckDeps, 'blockBody' | 'card' | 'note' | 'decision'> & { remarkButton: (b: DeckBlock) => HTMLElement, blockTag: (...args: Parameters<((a0: DeckBlock) => void)>) => ReturnType<typeof blockTagOf>,
- *   part: (...args: Parameters<((a0: DeckBlock) => void)>) => ReturnType<typeof partOf>,
+ * @typedef {DeckCardArgs & Pick<DeckDeps, 'blockBody' | 'card' | 'note' | 'decision'> & { remarkButton: (b: DeckBlock, name?: string | null) => HTMLElement, blockTag: (...args: Parameters<((a0: DeckBlock) => void)>) => ReturnType<typeof blockTagOf>,
+ *   part: (b: DeckBlock, rank: import('./decks-fields-pure.js').PartRank) => ReturnType<typeof partOf>,
  *   underRemarks: (...args: Parameters<((a0: DeckBlock) => void)>) => ReturnType<typeof underRemarksOf>,
  *   inputUnderCard: (...args: Parameters<((a0: DeckBlock) => void)>) => ReturnType<typeof inputUnderCardOf> }} DeckCardCtx
  */
@@ -116,7 +117,7 @@ function cardOf(ctx, b, asTile = false) {
       blockBody(b),
       b.type === 'attachment' && b.caption ? h('div', { class: 'trv-leg' }, renderInline(b.caption)) : null,
       underRemarks(b),
-      ...(b.contents || []).map(part),
+      ...(b.contents || []).map((c, i, all) => part(c, partRank(all, i))),
       h('div', { class: 'trv-meta' }, h('span', {}, `${authorName(b.author)} · ${when(b.modified_at || b.created_at)} · `, versionsButton(b),
         b.archived ? ` · ${tp('core.palier_archive')}` : ''), actions),
       note(b), undecided ? null : decision(b), inputUnderCard(b),
@@ -143,23 +144,24 @@ function cardOf(ctx, b, asTile = false) {
 
 /**
  * A further content of a panel, inside the card of the block that opens it, which holds
- * the one comment button of the panel. What was written on the content itself stays under
- * it, and its choices, if it carries any, stay with it. Under an image with neither caption
- * nor choices, the actions would sit alone on a row: they go on the image's corner.
+ * the one comment button of the panel.
  * @param {DeckCardCtx} ctx
  * @param {DeckBlock} b
+ * @param {import('./decks-fields-pure.js').PartRank} rank its place among the images or files of its panel
  */
-function partOf(ctx, b) {
-  const { previousVerdictAndDiff, blockActions, blockBody, underRemarks, inputUnderCard } = ctx;
+function partOf(ctx, b, rank) {
+  const { previousVerdictAndDiff, blockActions, blockBody, underRemarks, inputUnderCard, remarkButton } = ctx;
+  const name = partCommentName(b, rank);
   const caption = b.type === 'attachment' && b.caption ? h('div', { class: 'trv-leg' }, renderInline(b.caption)) : null;
   const actions = blockActions(b);
-  const choices = decisionOf(ctx, b, false);
-  const cornered = !caption && !choices && actions && b.type === 'attachment' && !!b.attachment
+  const choices = blockChoices(b).length ? decisionOf(ctx, b, true, name) : null;
+  const rq = choices ? null : remarkButton(b, name);
+  const cornered = !caption && !choices && b.type === 'attachment' && !!b.attachment
     && classifyDeckAttachment(b.attachment) === 'image';
-  const foot = [caption, cornered ? null : actions, choices].filter(Boolean);
+  const foot = [caption, cornered ? null : rq, cornered ? null : actions, choices].filter(Boolean);
   return h('div', { class: `trv-part${b.archived ? ' archive' : ''}`, dataset: { bloc: b.id } }, ...[
     previousVerdictAndDiff(b),
-    cornered ? h('div', { class: 'trv-part-img' }, blockBody(b), actions) : blockBody(b),
+    cornered ? h('div', { class: 'trv-part-img' }, blockBody(b), h('span', { class: 'trv-gb' }, rq, actions)) : blockBody(b),
     foot.length ? h('div', { class: 'trv-part-f' }, foot) : null,
     underRemarks(b),
     inputUnderCard(b),
@@ -174,7 +176,7 @@ function partOf(ctx, b) {
  * @param {DeckBlock} b
  */
 function underRemarksOf(ctx, b) {
-  const { state, brs, passageQuote, openBlockModal, draw, openSheet } = ctx;
+  const { state, brs, passageQuote, openBlockModal, draw, openSheet, center } = ctx;
   const phone = state.mode === 'mobile';
   // on phones, only a further content of a panel needs this: it has no button to reach
   // what was written on it
@@ -199,7 +201,7 @@ function underRemarksOf(ctx, b) {
     h('span', { class: 'trv-rs-h' },
       h('b', { text: authorName(a) }),
       h('span', { class: 'faint', text: when(r.created_at || r.at) }),
-      unsent ? h('span', { class: 'trv-draft-tag', text: tp('te.draft_tag') }) : null),
+      unsent ? h('span', { class: 'trv-draft-tag', text: tp('te.goes_with_answers') }) : null),
     passageQuote(r.anchor, 80, 'trv-rs-q'),
     h('span', { class: 'trv-rs-c', text: String(r.body || '').replace(/\s+/g, ' ').trim() }));
     x.addEventListener('click', (/** @type {MouseEvent} */ ev) => {
@@ -211,7 +213,7 @@ function underRemarksOf(ctx, b) {
   });
   if (hasDraft) {
     const d = h('button', { class: 'trv-rs-r humain draft-unsent', type: 'button', role: 'listitem' },
-      h('span', { class: 'trv-rs-h' }, h('b', { text: tp('te.draft_cap') }), h('span', { class: 'trv-draft-tag', text: tp('te.goes_with_feedback') })),
+      h('span', { class: 'trv-rs-h' }, h('b', { text: tp('te.draft_cap') }), h('span', { class: 'trv-draft-tag', text: tp('te.not_noted_yet') })),
       h('span', { class: 'trv-rs-c', text: brs.read(b.id).replace(/\s+/g, ' ').trim() }));
     d.addEventListener('click', (/** @type {MouseEvent} */ ev) => {
       ev.stopPropagation();
@@ -221,8 +223,10 @@ function underRemarksOf(ctx, b) {
         openSheet(true);
         return;
       }
-      state.openInputs.add(b.id);
+      openFieldOf(state, brs, b.id);
       draw(true);
+      const ta = /** @type {HTMLElement | null} */ (center.querySelector(`.trv-inline-ta[data-bloc="${b.id}"]`));
+      if (ta) ta.focus({ preventScroll: true });
     });
     items.push(d);
   }
@@ -252,11 +256,10 @@ function noteOf(ctx, b) {
  * @param {DeckBlock} b
  */
 function inputUnderCardOf(ctx, b) {
-  const { state, brs, passageQuote, draw, canWrite, pendingPassage, sendRemark, showRefusal } = ctx;
+  const { state, brs, passageQuote, draw, canWrite, pendingPassage, sendRemark, showRefusal, center } = ctx;
   if (state.mode !== 'bureau' || b.archived || !canWrite()) return null;
   const passage = pendingPassage(b.id);
-  const open = state.openInputs.has(b.id) || brs.has(b.id) || !!passage;
-  if (!open) return null;
+  if (!state.openInputs.has(b.id)) return null;
   const ta = h('textarea', { class: 'trv-inline-ta', rows: '2',
     placeholder: tp('te.inline_ph', { id: b.id }),
     'aria-label': tp('te.inline_aria', { id: b.id }),
@@ -265,7 +268,7 @@ function inputUnderCardOf(ctx, b) {
   followDraft(ta, (text) => brs.keep(b.id, text));
   const err = h('div', { class: 'cmp-stat', role: 'alert' });
   const close = h('button', { class: 'btn small', type: 'button', text: tp('common.close') });
-  const ok = h('button', { class: 'btn small primary', type: 'button', text: tp('te.note_on_n', { id: b.id }) });
+  const ok = h('button', { class: 'btn small primary', type: 'button', text: tp('te.note_btn') });
   close.addEventListener('click', (/** @type {MouseEvent} */ ev) => {
     ev.stopPropagation();
     state.openInputs.delete(b.id);
@@ -291,7 +294,11 @@ function inputUnderCardOf(ctx, b) {
   });
   ta.addEventListener('keydown', (/** @type {KeyboardEvent} */ ev) => {
     if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); ok.click(); }
-    if (ev.key === 'Escape' && !ta.value.trim()) { ev.preventDefault(); ev.stopPropagation(); close.click(); }
+    if (ev.key === 'Escape' && !ta.value.trim()) {
+      ev.preventDefault(); ev.stopPropagation(); close.click();
+      const rq = /** @type {HTMLElement | null} */ (center.querySelector(`[data-f="r${b.id}"]`));
+      if (rq) rq.focus();
+    }
   });
   const tooLong = passage && quoteTooLong(passage.anchor)
     ? h('p', { class: 'trv-pc-too-many', role: 'alert', text: tooLongLabel() }) : null;
@@ -303,16 +310,28 @@ function inputUnderCardOf(ctx, b) {
 }
 
 /**
+ * @param {DeckDeps['state']} state
+ * @param {DeckDeps['brs']} brs
+ * @param {number} id
+ */
+export function openFieldOf(state, brs, id) {
+  const passage = state.cardPassage;
+  state.openInputs = onlyOpenField(id);
+  state.cardPassage = passage ? passageAfterOpening(passage, id, brs.read(passage.block)) : null;
+}
+
+/**
  * @param {DeckCardCtx} ctx
  * @param {DeckBlock} b
+ * @param {string | null} [name]
  */
-function remarkButtonOf(ctx, b) {
+function remarkButtonOf(ctx, b, name = null) {
   const { state, choose, brs, openBlockModal, draw, pendingPassage, readOnlyReasonFor, center, openSheet, focusInput } = ctx;
   const n = (b.remarks || []).length;
   const roReason = readOnlyReasonFor(b);
   const rqState = blockCommentButtonState({ readOnlyReason: roReason || undefined, remarkCount: n });
   const rq = h('button', { class: 'trv-rq', type: 'button', disabled: rqState.disabled, title: rqState.title, dataset: { f: `r${b.id}` },
-    'aria-label': tp('te.write_block_aria', { id: b.id, rem: remarksLabel(n) }) + (brs.has(b.id) ? tp('te.a_draft_suffix') : '') },
+    'aria-label': (name || tp('te.write_block_aria', { id: b.id, rem: remarksLabel(n) })) + (brs.has(b.id) ? tp('te.a_draft_suffix') : '') },
   ic('bulle'), n ? String(n) : null, brs.has(b.id) ? h('i', { class: 'trv-rq-br', 'aria-hidden': 'true' }) : null);
   rq.addEventListener('click', () => {
     if (rqState.mode === 'disabled') return;
@@ -322,7 +341,7 @@ function remarkButtonOf(ctx, b) {
     }
     if (pendingPassage(b.id)) state.cardPassage = null;
     if (state.mode === 'bureau') {
-      state.openInputs.add(b.id);
+      openFieldOf(state, brs, b.id);
       choose(b.id, false);
       draw(true);
       const ta = /** @type {HTMLElement | null} */ (center.querySelector(`.trv-inline-ta[data-bloc="${b.id}"]`));
@@ -340,15 +359,15 @@ function remarkButtonOf(ctx, b) {
 /**
  * @param {DeckCardCtx} ctx
  * @param {DeckBlock} b
- * @param {boolean} [comment] the comment button closes the row; a further content of a
- *   panel has none
+ * @param {boolean} [comment] the comment button closes the row
+ * @param {string | null} [name] the accessible name of that comment button, when it is not the panel's
  */
-function decisionOf(ctx, b, comment = true) {
+function decisionOf(ctx, b, comment = true, name = null) {
   const { state, choose, readOnlyReasonFor, decide, remarkButton } = ctx;
   const roReason = readOnlyReasonFor(b);
   const ch = blockChoices(b);
   if (!ch.length && !comment) return null;
-  const rq = comment ? remarkButton(b) : null;
+  const rq = comment ? remarkButton(b, name) : null;
   // a panel without choices asks no decision: it can still be commented on
   if (!ch.length) return h('div', { class: 'trv-dec lire' }, rq);
   if (b.archived) return h('div', { class: 'trv-dec' }, h('span', { class: 'faint trv-dec-note', text: tp('te.archived_no_decide') }), rq);
@@ -387,7 +406,7 @@ export function createDeckCard({
   /** @type {Forwarded} */
   const card = (b, asTile) => cardOf(ctx, b, asTile);
   /** @type {DeckCardCtx['part']} */
-  const part = (b) => partOf(ctx, b);
+  const part = (b, rank) => partOf(ctx, b, rank);
   /** @type {DeckCardCtx['underRemarks']} */
   const underRemarks = (b) => underRemarksOf(ctx, b);
   /** @type {DeckDeps['note']} */
@@ -395,7 +414,7 @@ export function createDeckCard({
   /** @type {DeckCardCtx['inputUnderCard']} */
   const inputUnderCard = (b) => inputUnderCardOf(ctx, b);
   /** @type {DeckCardCtx['remarkButton']} */
-  const remarkButton = (b) => remarkButtonOf(ctx, b);
+  const remarkButton = (b, name) => remarkButtonOf(ctx, b, name);
   /** @type {DeckDeps['decision']} */
   const decision = (b) => /** @type {HTMLElement} */ (decisionOf(ctx, b));
   Object.assign(ctx, { blockBody, blockTag, card, part, underRemarks, note, inputUnderCard, remarkButton, decision });
