@@ -2881,6 +2881,9 @@ export interface Apiv3PutToolAccountsResponse {
   tool_accounts: Apiv3ToolAccountSaved[] | null;
 }
 
+/** Go: odea/shared/apiv3.QuestionCloser */
+export type Apiv3QuestionCloser = 'author' | 'reader';
+
 /** Go: odea/shared/apiv3.QuotaEstimateState */
 export type Apiv3QuotaEstimateState = 'insufficient_gauge' | 'measured' | 'no_session_measures';
 
@@ -8807,6 +8810,8 @@ export interface UiForYouHistoryItemJSON {
   auto?: UiForYouHistoryAutoJSON;
   waiting: boolean;
   withdrawn_at?: string;
+  withdrawn_by?: Apiv3QuestionCloser;
+  thread_closed_at?: string;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.ForYouHistoryPayloadJSON */
