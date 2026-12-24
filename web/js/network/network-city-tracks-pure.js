@@ -338,9 +338,10 @@ export function trackRouter(towers, plots, nets, kept = new Map(), { trunk = 0, 
       if (enough()) return false;
       laid.spot = clearSpot(laid, board, towers, human);
     }
-    return true;
+    return human === undefined || part(board, towers, human, moved, enough);
   }
 
+  /** @type {Set<Laid>} */ const moved = new Set();
   let next = 1, drafted = false;
   /** @type {(() => boolean)|null} */ let reroute = null;
   return {
@@ -369,6 +370,24 @@ export function trackRouter(towers, plots, nets, kept = new Map(), { trunk = 0, 
   };
 }
 
+const hubOf = (/** @type {Laid} */ o) => o.pad || (o.spot === undefined ? null : pointAt(o.tracks[0].points, o.spot));
+
+/**
+ * @param {Board} board @param {Tower[]} towers @param {string} human
+ * @param {Set<Laid>} moved @param {() => boolean} enough
+ */
+function part(board, towers, human, moved, enough) {
+  for (const laid of board.values()) {
+    const at = hubOf(laid);
+    if (laid.pad || !at || moved.has(laid)) continue;
+    if (![...board.values()].some((o) => { const q = o === laid ? null : hubOf(o); return !!q && Math.hypot(q.x - at.x, q.z - at.z) < 2 * ROUND - 1; })) continue;
+    if (enough()) return false;
+    moved.add(laid);
+    laid.spot = clearSpot(laid, board, towers, human);
+  }
+  return true;
+}
+
 /**
  * The clearest place for the round of a thread of two along its track, as a share of its length:
  * away from towers, from other tracks and rounds, not behind a tower, rather near the middle.
@@ -385,11 +404,12 @@ export function clearSpot(laid, board, towers, human) {
   /** @type {[At, At][]} */ const lines = [];
   for (const o of board.values()) {
     if (o === laid) continue;
-    const hub = o.pad || (o.spot === undefined ? null : pointAt(o.tracks[0].points, o.spot));
+    const hub = hubOf(o);
     if (hub && around(hub, hub)) rounds.push(hub);
     for (const t of o.tracks) for (let i = 1; i < t.points.length; i++) if (around(t.points[i - 1], t.points[i])) lines.push([t.points[i - 1], t.points[i]]);
   }
   const mine = human !== undefined && laid.sig.split(' ').some((s) => s.startsWith(`${human}@`));
+  const me = towers.find((t) => t.id === human);
   const want = !mine ? 0.5 : laid.tracks[0].end === human ? 0.82 : 0.18;
   let best = want, most = -Infinity;
   const from = Math.min(SPOT.from, want - 0.1), span = Math.max(SPOT.to, want + 0.1) - from;
@@ -404,7 +424,7 @@ export function clearSpot(laid, board, towers, human) {
       if (human !== undefined) under = Math.max(under, -clear);
       if (Math.abs(t.x - p.x) < t.r && t.z > p.z && t.z - p.z < SPOT.behind) hidden = 1;
     }
-    let over = 0;
+    let over = me && !mine && Math.hypot(me.x - p.x, me.z - p.z) < ROOM.human ? 1 : 0;
     for (const q of rounds) {
       const between = Math.hypot(q.x - p.x, q.z - p.z) - 2 * ROUND;
       room = Math.min(room, between);

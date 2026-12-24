@@ -118,3 +118,32 @@ test('a ring rather touches another ring than go under a tower', () => {
   const at = pointAt(mine.tracks[0].points, clearSpot(mine, new Map([['n', mine], ['o', other]]), wide, 'me'));
   assert.ok(at.x >= 360 + ROUND - 2.7 && at.x <= 388 - ROUND + 2.7, `${at.x}`);
 });
+
+test('a ring left under another by the first pass moves off it', () => {
+  const at = (id, x, z, r) => ({ id, repo: 'p', x, z, r });
+  const spots = [at('a', 130, 0, 12), at('b', 270, 0, 12), at('c', 200, -150, 130), at('d', 200, 150, 130)];
+  const kept = (id, ...ends) => [id, { sig: ends.map((t) => `${t.id}@${t.x},${t.z}`).join(' '), cells: [[]], pad: null,
+    tracks: [{ net: id, end: ends[0].id, points: ends.map(({ x, z }) => ({ x, z })) }] }];
+  const short = kept('n', spots[0], spots[1]);
+  short[1].spot = 0.5;
+  const router = trackRouter(spots, [{ repo: 'p', x: 200, z: 0, R: 400 }], [{ id: 'n', ends: ['a', 'b'] }, { id: 'o', ends: ['c', 'd'] }],
+    new Map([short, kept('o', spots[2], spots[3])]), { human: 'me' });
+  router.lay();
+  const [p, q] = [...router.board.values()].map((l) => pointAt(l.tracks[0].points, l.spot));
+  assert.ok(Math.hypot(p.x - q.x, p.z - q.z) >= 2 * ROUND - 1, `${p.x},${p.z} on ${q.x},${q.z}`);
+});
+
+test('a ring of a thread without the human stays off their circle', () => {
+  const laidNet = { sig: 'a@-100,0 b@100,0', tracks: [{ net: 'n', end: 'a', points: [{ x: -100, z: 0 }, { x: 100, z: 0 }] }], cells: [], pad: null };
+  const towers = [{ id: 'a', repo: 'p', x: -100, z: 0, r: 8 }, { id: 'b', repo: 'p', x: 100, z: 0, r: 8 }, { id: 'me', repo: '', x: 0, z: 0, r: CIRCUIT_HUMAN }];
+  const at = pointAt(laidNet.tracks[0].points, clearSpot(laidNet, new Map([['n', laidNet]]), towers, 'me'));
+  assert.ok(Math.hypot(at.x, at.z) >= 70, `${at.x}`);
+});
+
+test('a ring rather bites a tower by a hair than touch another ring', () => {
+  const laidNet = { sig: 'a@0 c@600', tracks: [{ net: 'n', end: 'a', points: [{ x: 0, z: 0 }, { x: 600, z: 0 }] }], cells: [], pad: null };
+  const towers = [{ id: 'a', repo: 'p', x: 0, z: 0, r: 360 }, { id: 'b', repo: 'p', x: 400, z: 0, r: 22.4 }, { id: 'c', repo: 'p', x: 600, z: 0, r: 149.6 }];
+  const other = { ...laidNet, pad: { x: 437, z: 0 } };
+  const at = pointAt(laidNet.tracks[0].points, clearSpot(laidNet, new Map([['n', laidNet], ['o', other]]), towers, 'me'));
+  assert.ok(at.x < 400, `${at.x}`);
+});
