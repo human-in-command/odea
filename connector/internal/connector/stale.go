@@ -21,7 +21,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// StaleDeclarationEntry is an outdated file in an installation declaration.
 type StaleDeclarationEntry = apiv3.DeclaredStaleFile
 
 // StaleServiceEntry is a stale file reported by the service `tools` signal for `odea state`.

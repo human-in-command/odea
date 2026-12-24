@@ -162,7 +162,6 @@ func (c *Connector) starterStore() *starterStore {
 	return c.starter
 }
 
-// EnsureStarter returns the real path of the starter folder, preparing it if needed.
 func (c *Connector) EnsureStarter() (string, error) {
 	s := c.starterStore()
 	if s == nil {

@@ -57,7 +57,6 @@ type PermissionRequest struct {
 	Signal *PermissionSignalPayload `json:"signal"`
 }
 
-// PermissionAnswerFields holds the answer fields forwarded to the hook shim.
 type PermissionAnswerFields struct {
 	Decision    any
 	Reason      any
