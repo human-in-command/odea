@@ -444,7 +444,7 @@ function buildMessagesOf(v, input) {
   v.messagesSignature = signature;
   if (!v.msg || v.msg.light !== !!m.light) {
     if (v.msg) disposeMessages(v.msg);
-    v.msg = makeMessages(v.THREE, !!m.light);
+    v.msg = makeMessages(v.THREE, !!m.light, scenePalette());
     v.msg.choice = v.currentChoice || null;
     v.scene.add(v.msg.group);
   }
@@ -463,6 +463,15 @@ function buildMessagesOf(v, input) {
 }
 
 /**
+ * @returns {{ wax: number[], gold: number[], mint: number[], dark: number[] }} the colours of the scene, read from its tokens
+ */
+function scenePalette() {
+  const style = getComputedStyle(document.documentElement);
+  const rgb = (/** @type {string} */ name) => rgbOfHex(style.getPropertyValue(name).trim()) ?? [0, 0, 0];
+  return { wax: rgb('--view-scene-trace'), gold: rgb('--view-scene-gold'), mint: rgb('--view-scene-mint'), dark: rgb('--view-scene-dark') };
+}
+
+/**
  * @param {any} v
  * @param {number} atMs
  * @param {number} at the height of the instant
@@ -471,7 +480,7 @@ function buildMessagesOf(v, input) {
 function headsFrame(v, atMs, at, nowMs) {
   if (!v.heads || v.heads.light !== !!v.model.light) {
     if (v.heads) disposeHeads(v.heads);
-    v.heads = makeHeads(v.THREE, !!v.model.light);
+    v.heads = makeHeads(v.THREE, !!v.model.light, scenePalette());
     v.scene.add(v.heads.group);
   }
   const heads = headsAt(v.columns, { atMs, at, works: workingAt(v.columns, atMs, nowMs), lit: linksAt(v, atMs).people,

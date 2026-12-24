@@ -17,6 +17,10 @@
   --view-project-name-bg: rgba(3, 5, 11, 0.82);
   --view-hour-bg: rgba(3, 5, 11, 0.6);
   --view-human-label-text: #1a1200;
+  --view-scene-trace: #b3f5eb;
+  --view-scene-gold: #ffcc5c;
+  --view-scene-mint: #a8fadb;
+  --view-scene-dark: #05060d;
   --view-human-label-bg: #ffcc5c;
   --view-message-text: #ffffff;
   --view-message-human-text: #fff0c4;

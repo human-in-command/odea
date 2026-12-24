@@ -41,10 +41,11 @@ function discOf(tool) {
 /**
  * @param {any} THREE
  * @param {boolean} light
+ * @param {{ dark: number[] }} palette the colours of the scene, read from its tokens
  * @returns {any} the heads of the columns: one disc with the sign of the tool each, drawn over the scene
  */
-export function makeHeads(THREE, light) {
-  return { THREE, light, group: new THREE.Group(), uniforms: { uRes: { value: new THREE.Vector2() }, uFocus: { value: 0 } },
+export function makeHeads(THREE, light, palette) {
+  return { THREE, light, group: new THREE.Group(), uniforms: { uRes: { value: new THREE.Vector2() }, uFocus: { value: 0 }, uDark: { value: palette.dark } },
     textures: new Map(), byTool: new Map() };
 }
 
@@ -69,7 +70,7 @@ function entryOf(h, tool) {
     vertexShader: `attribute vec4 iA,iC; uniform vec2 uRes; varying vec2 vP; varying vec4 vC; varying float vW;
   void main(){ vP=position.xy; vC=iC; vW=step(0.0,iA.w); vec4 v=viewMatrix*vec4(iA.xyz,1.0); float px=projectionMatrix[1][1]*uRes.y*0.5/-v.z, r=clamp(abs(iA.w)*px, vW>0.5?7.5:4.0, vW>0.5?18.0:12.0);
   vec4 c=projectionMatrix*v; c.xy+=(position.xy*r+vec2(0.0,r*0.9))/(uRes*0.5)*c.w; c.z-=0.0006*c.w; if(v.z>-9.0) c=vec4(2,2,2,1); gl_Position=c; }`,
-    fragmentShader: `uniform sampler2D tx; uniform float uFocus; varying vec2 vP; varying vec4 vC; varying float vW; void main(){ vec4 t=texture2D(tx,vP*0.5+0.5); if(t.a<0.05) discard; vec3 c=mix(vec3(0.02,0.025,0.05),mix(vC.rgb,vec3(1.0),0.12),t.r/max(t.a,0.01)); c=mix(c,vec3(1.0),t.g); gl_FragColor=vec4(c*(vW>0.5?1.0:0.50),t.a*(vW>0.5?1.0:0.85)*mix(1.0,mix(0.22,1.0,vC.a),uFocus)); }` });
+    fragmentShader: `uniform sampler2D tx; uniform float uFocus; uniform vec3 uDark; varying vec2 vP; varying vec4 vC; varying float vW; void main(){ vec4 t=texture2D(tx,vP*0.5+0.5); if(t.a<0.05) discard; vec3 c=mix(uDark,mix(vC.rgb,vec3(1.0),0.12),t.r/max(t.a,0.01)); c=mix(c,vec3(1.0),t.g); gl_FragColor=vec4(c*(vW>0.5?1.0:0.50),t.a*(vW>0.5?1.0:0.85)*mix(1.0,mix(0.22,1.0,vC.a),uFocus)); }` });
   if (h.light) toLight(material, false, 9.5);
   const capacity = 16;
   const geometry = geometryOf(THREE, capacity);

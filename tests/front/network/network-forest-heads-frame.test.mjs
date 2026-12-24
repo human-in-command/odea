@@ -32,7 +32,7 @@ const THREE = {
 const head = (/** @type {number} */ i) => ({ tool: 'codex', x: i, y: 0, z: 0, work: false, rgb: [1, 0, 0] });
 
 test('a tool with more heads than its draw call holds gets a new geometry that carries them all', () => {
-  const h = makeHeads(THREE, false);
+  const h = makeHeads(THREE, false, { dark: [0, 0, 0] });
   h.textures.set('codex', {});
   frameHeads(h, Array.from({ length: 16 }, (_, i) => head(i)), 100, 100);
   const entry = h.byTool.get('codex');

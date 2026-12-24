@@ -6,7 +6,6 @@ import {
   piecesOf, talkingAt, TALK_MIN, WEB_SEGMENTS,
 } from './network-forest-messages-pure.js';
 
-const WAX = [0.70, 0.96, 0.92], GOLD = [1, 0.8, 0.36], MINT = [0.66, 0.98, 0.86];
 const BIRTH_RISE = 40, DYN_CAP = 1200, GLOW_CAP = 600;
 const HUM = [HUMAN_POINT.x, HUMAN_POINT.y, HUMAN_POINT.z];
 
@@ -204,9 +203,10 @@ function glowGeometry(THREE, capacity) {
 /**
  * @param {any} THREE
  * @param {boolean} light
+ * @param {{ wax: number[], gold: number[], mint: number[] }} palette the colours of the scene, read from its tokens
  * @returns {any} the messages of the forest: their lines, nodes, arches and lights, drawn in one group
  */
-export function makeMessages(THREE, light) {
+export function makeMessages(THREE, light, palette) {
   const uniforms = { uAt: { value: 0 }, uFocus: { value: 0 }, uRes: { value: new THREE.Vector2() }, uDist: { value: 5700 },
     uFresh: { value: 1 }, uMax: { value: 3 }, uNear: { value: 1 }, uDose: { value: 0 } };
   const mat = {
@@ -246,7 +246,7 @@ export function makeMessages(THREE, light) {
     goldGlows: part(glowGeometry(THREE, 4), mat.goldGlow, 9),
   };
   parts.birthOver.visible = false;
-  return { THREE, group, uniforms, light, mat, parts, dose: null, goal: null, humans: [], threads: [], curves: [], ringIsland: [],
+  return { THREE, group, uniforms, light, mat, parts, palette, dose: null, goal: null, humans: [], threads: [], curves: [], ringIsland: [],
     islandRepos: [] };
 }
 
@@ -298,7 +298,7 @@ export function setMessages(m, model) {
         const s = model.placeOf(root);
         if (!s) continue;
         const me = root === c.author;
-        legs.push(...farSegments(legPoints(s, y, q), { c: WAX, w: me ? 4.4 : 2.9, kind: 3, t: y, o: me ? 0.78 : 0.42, thread: t.thread, root },
+        legs.push(...farSegments(legPoints(s, y, q), { c: m.palette.wax, w: me ? 4.4 : 2.9, kind: 3, t: y, o: me ? 0.78 : 0.42, thread: t.thread, root },
           Math.hypot(s.x - q[0], s.z - q[2])));
       }
     }
@@ -306,21 +306,21 @@ export function setMessages(m, model) {
       const y0 = Y(w.y0Ms), y1 = Y(w.y1Ms), far = Y(w.talkedMs);
       for (const root of w.people) {
         const s = model.placeOf(root);
-        if (s) webs.push(...segments(archPoints(s, w.node, w.h), { c: MINT, o: 0.8, w: 3.4, kind: y1, t: y0, far, thread: t.thread, root }));
+        if (s) webs.push(...segments(archPoints(s, w.node, w.h), { c: m.palette.mint, o: 0.8, w: 3.4, kind: y1, t: y0, far, thread: t.thread, root }));
       }
     }
   }
   for (const h of model.humans) {
     const y = Y(h.atMs), q = [h.node.x, y, h.node.z], a = [HUM[0], y, HUM[2]];
     const at = (/** @type {number} */ k) => [a[0] + (q[0] - a[0]) * k, y, a[2] + (q[2] - a[2]) * k];
-    gold.push(...farSegments(bezierCurve(a, at(0.33), at(0.67), q, WEB_SEGMENTS), { c: GOLD, w: 4.4, kind: 5, t: y, o: 0.78, root: h.root },
+    gold.push(...farSegments(bezierCurve(a, at(0.33), at(0.67), q, WEB_SEGMENTS), { c: m.palette.gold, w: 4.4, kind: 5, t: y, o: 0.78, root: h.root },
       Math.hypot(q[0] - a[0], q[2] - a[2])));
-    gold.push(...farSegments(legPoints(h.place, y, q), { c: GOLD, w: 4.4, kind: 5, t: y, o: 0.78, root: h.root },
+    gold.push(...farSegments(legPoints(h.place, y, q), { c: m.palette.gold, w: 4.4, kind: 5, t: y, o: 0.78, root: h.root },
       Math.hypot(h.place.x - q[0], h.place.z - q[2])));
   }
   if (model.humans.length > 0) {
     for (let y = Y(model.nowMs - 1200 * MINUTE_MS); y < GROUND_Y; y += 60) {
-      gold.push({ a: [HUM[0], y, HUM[2]], b: [HUM[0], y + 60, HUM[2]], c: GOLD, w: 6, kind: 5, t: y, o: 0.5 });
+      gold.push({ a: [HUM[0], y, HUM[2]], b: [HUM[0], y + 60, HUM[2]], c: m.palette.gold, w: 6, kind: 5, t: y, o: 0.5 });
     }
   }
   model.islands.forEach((isl, idx) => {
@@ -468,7 +468,7 @@ function frameNow(m, f) {
     m.presentThreads.push(t.thread);
     const talking = talkingAt(web.talkedMs, f.atMs);
     present.push(web.node.x, top, web.node.z, (talking ? 1 : -1) * (7 + 1.4 * Math.min(6, web.people.length)));
-    if (talking) glows.push(web.node.x, top, web.node.z, 34, ...MINT, 0.6);
+    if (talking) glows.push(web.node.x, top, web.node.z, 34, ...m.palette.mint, 0.6);
   }
   fillQuads(m.parts.present, present, 4);
   const presentLit = m.parts.present.geometry.getAttribute('iL');
@@ -481,9 +481,9 @@ function frameNow(m, f) {
     seen.add(h.root);
     const s = h.place;
     dyn.push(...segments(bezierCurve([HUM[0], hy, HUM[2]], [s.x / 2, hy + 30, (HUM[2] + s.z) / 2], [s.x, f.at + 260, s.z], [s.x, f.at + 6, s.z], 18),
-      { c: GOLD, o: 0.75, w: 5, kind: 2, t: 0 }));
+      { c: m.palette.gold, o: 0.75, w: 5, kind: 2, t: 0 }));
   }
-  if (dyn.length > 0) goldGlows.push(HUM[0], hy, HUM[2], 210, ...GOLD, 0.9, HUM[0], hy, HUM[2], 60, 1, 0.93, 0.7, 1);
+  if (dyn.length > 0) goldGlows.push(HUM[0], hy, HUM[2], 210, ...m.palette.gold, 0.9, HUM[0], hy, HUM[2], 60, 1, 0.93, 0.7, 1);
   fillQuads(m.parts.goldGlows, goldGlows, 8);
   fillLines(m.parts.dyn.geometry, dyn);
 }
