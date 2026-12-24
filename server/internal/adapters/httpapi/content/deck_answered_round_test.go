@@ -41,7 +41,7 @@ func TestAnsweredDeckRoundNeverMoves(t *testing.T) {
 		a := answered{
 			e: e, base: fmt.Sprintf("/api/v3/ui/threads/%d", e.threadID),
 			deck: fmt.Sprintf("/decks/%d", deckID), first: first.ID, second: second.ID, more: more.ID, deckID: deckID,
-			author: domain.Actor{Kind: domain.ActorSession, UserID: e.userID, AgentID: e.authorID, SessionID: e.newSess, AgentName: "author"},
+			author: domain.Actor{Kind: domain.ActorSession, UserID: e.userID, AgentID: e.authorID, SessionID: e.newSess, AgentName: "author", MachineName: "laptop"},
 		}
 		block := fmt.Sprintf("/blocks/%d", second.ID)
 		for _, call := range []struct {
