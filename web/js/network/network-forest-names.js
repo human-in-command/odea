@@ -3,6 +3,7 @@
 import { doSessionName } from '../core/core.js';
 import { lifeAt } from './network-forest-columns-pure.js';
 import { PROJECT_DISTANCE, placeNames, sessionScore, threadScore, threadText } from './network-forest-names-pure.js';
+import { HUMAN_POINT } from './network-forest-messages-pure.js';
 
 const ELEMENT_KEEP_MS = 4000;
 
@@ -84,6 +85,11 @@ export function layoutNames(n, input, project) {
     const item = byId.get(p.id);
     if (!item) continue;
     const e = elementOf(n, p.id, item.kind, item.text);
+    if (item.rgb) {
+      const css = `rgb(${item.rgb.map((c) => Math.round(c * 255)).join(', ')})`;
+      e.el.style.color = css;
+      e.el.style.borderColor = css;
+    }
     e.rel = { x: p.box.x - item.ax, y: p.box.y - item.ay };
     e.anchor = { x: item.wx, y: item.wy, z: item.wz };
     e.seen = input.nowMs;
@@ -125,7 +131,7 @@ export function followNames(n, project) {
  * @param {any} n the names of the view
  * @param {{ atMs: number, at: number, camera: { x: number, y: number, z: number }, distance: number, width: number, height: number,
  *   columns: { chain: any[], place: { x: number, z: number } }[], threads: any[], subjects: Map<string, string>,
- *   islands: { repo: string, x: number, z: number, R: number }[], works: Map<string, boolean>, chosen: string | null,
+ *   islands: { repo: string, x: number, z: number, R: number, rgb?: [number, number, number] }[], works: Map<string, boolean>, chosen: string | null,
  *   links: { people: Map<string, number>, threads: Set<number> } }} data
  * @param {(x: number, y: number, z: number) => { x: number, y: number, z: number }} project
  * @returns {{ inputs: any[], reserved: { x: number, y: number, w: number, h: number }[] }} the candidates by rank and the boxes kept free
@@ -137,6 +143,8 @@ export function candidatesOf(n, data, project) {
   const reserved = [];
   /** @type {any[]} */
   const sessions = [];
+  const light = project(HUMAN_POINT.x, at + HUMAN_POINT.y, HUMAN_POINT.z);
+  if (light.z < 1) reserved.push({ x: light.x - 14, y: light.y - 14, w: 28, h: 28 });
   /** @type {Set<string>} */
   const linkedRepos = new Set();
   for (const col of data.columns) {
@@ -183,7 +191,7 @@ export function candidatesOf(n, data, project) {
       if (p.z > 1 || (data.distance < 4500 && q > data.distance * 1.5)) continue;
       const text = isl.repo;
       projects.push({ id: `p${isl.repo}`, kind: 'project', text, ...sizeOf(n, text, 'project'), dy: p.y < data.height + 60 ? Math.min(12, data.height - 78 - p.y) : 12,
-        more: false, chosen: false, wx, wy: at, wz, score: 0 });
+        more: false, chosen: false, wx, wy: at, wz, score: 0, rgb: isl.rgb ?? null });
     }
   }
   return { inputs: [...threads, ...projects, ...sessions], reserved };

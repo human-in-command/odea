@@ -15,6 +15,7 @@
   --view-human-name-bg: rgba(38, 28, 6, 0.94);
   --view-human-name-border: #ffcc5c;
   --view-project-name-bg: rgba(3, 5, 11, 0.82);
+  --view-hour-bg: rgba(3, 5, 11, 0.6);
   --view-human-label-text: #1a1200;
   --view-human-label-bg: #ffcc5c;
   --view-message-text: #ffffff;
@@ -41,6 +42,7 @@
   --view-human-name-bg: #fff4d9;
   --view-human-name-border: #b57800;
   --view-project-name-bg: #ffffff;
+  --view-hour-bg: rgba(255, 255, 255, 0.6);
   --view-human-label-text: #101418;
   --view-human-label-bg: #b57800;
   --view-message-text: #101418;
