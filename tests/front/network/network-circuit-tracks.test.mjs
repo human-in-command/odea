@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { circuitSpread, circuitTrackWidth, trackHeat, trackOpacity, CIRCUIT_GROUNDS, CIRCUIT_HUMAN, CIRCUIT_ROUTING } from '../../../web/js/network/network-circuit-tracks-pure.js';
-import { ROUND, lengthOf, trackRouter, waysOf } from '../../../web/js/network/network-city-tracks-pure.js';
+import { circuitSeating, circuitShownTracks, circuitSpread, circuitTrackWidth, trackHeat, trackOpacity, CIRCUIT_GROUNDS, CIRCUIT_HUMAN, CIRCUIT_ROUTING } from '../../../web/js/network/network-circuit-tracks-pure.js';
+import { ROUND, clearSpot, lengthOf, pointAt, trackRouter, waysOf } from '../../../web/js/network/network-city-tracks-pure.js';
 import { placeCircuitGrounds } from '../../../web/js/network/network-city-plan-pure.js';
 
 test('a track is as wide as those who take part, up to a most', () => {
@@ -27,8 +27,17 @@ const nets = [{ id: 't1', ends: ['a1', 'a2'] }, { id: 't2', ends: ['a1', 'a2', '
 const laid = (how) => { const router = trackRouter(towers, plots, nets, new Map(), how); router.lay(); return router.board; };
 const circuit = { ...CIRCUIT_ROUTING, human: 'me' };
 
-test('without settings the board is the one of the city, to the unit', () => {
-  assert.deepEqual(laid(undefined), laid({}));
+const cityBoard = [
+  ['t1', [['a1', 80, 2]]],
+  ['t2', [['a1', 53, 3], ['a2', 71, 3], ['a3', 74, 3], ['a4', 79, 3]]],
+  ['t4', [['a2', 252, 3]]],
+  ['t3', [['b1', 47, 3], ['b3', 84, 3], ['b2', 105, 3], ['me', 264, 3]]],
+  ['t5', [['b1', 266, 5]]],
+  ['t6', [['a3', 517, 3]]],
+];
+
+test('without settings the board is the one the city laid before the Circuit had any', () => {
+  assert.deepEqual([...laid(undefined)].map(([id, l]) => [id, l.tracks.map((t) => [t.end, Math.round(lengthOf(t.points)), t.points.length])]), cityBoard);
   assert.ok([...laid(undefined).values()].every((l) => l.tracks.every((t) => !t.drawn)));
 });
 
@@ -63,4 +72,22 @@ test('the grounds leave the human an empty circle, do not overlap, and a held on
     assert.ok(Math.hypot(g.x, g.z + 40) >= CIRCUIT_GROUNDS.clear + g.R, g.repo);
     for (const o of grounds.slice(i + 1)) assert.ok(Math.hypot(g.x - o.x, g.z - o.z) >= g.R + o.R, `${g.repo} ${o.repo}`);
   }
+});
+
+test('a hidden participant leaves the others their whole way, not a branch off a trunk no one draws', () => {
+  const tracks = [{ end: 'a', drawn: undefined }, { end: 'b', drawn: 'to the trunk' }, { end: 'c', drawn: 'to the trunk' }];
+  const shown = (hidden) => circuitShownTracks(tracks, ['a', 'b', 'c'], (e) => e !== hidden).map((s) => [s.track.end, s.trunk]);
+  assert.deepEqual(shown(null), [['a', undefined], ['b', 'to the trunk'], ['c', 'to the trunk']]);
+  assert.deepEqual(shown('a'), [['b', undefined], ['c', undefined]]);
+});
+
+test('the larger the project, the fewer orders are tried around its crowns', () => {
+  assert.deepEqual([4, 20, 28, 40, 62, 200].map((n) => circuitSeating(n).orders), [200, 200, 102, 50, 24, 24]);
+});
+
+test('the ring of a track of two leaves the tower that covers most of it', () => {
+  const laidNet = { sig: 'a@0 b@1', tracks: [{ net: 'n', end: 'a', points: [{ x: 0, z: 0 }, { x: 200, z: 0 }] }], cells: [], pad: null };
+  const wide = [{ id: 'a', repo: 'p', x: 0, z: 0, r: 150 }, { id: 'b', repo: 'p', x: 200, z: 0, r: 12 }];
+  const at = pointAt(laidNet.tracks[0].points, clearSpot(laidNet, new Map([['n', laidNet]]), wide, 'me'));
+  assert.ok(at.x >= 150 + ROUND && at.x <= 200 - 12 - ROUND, `${at.x}`);
 });

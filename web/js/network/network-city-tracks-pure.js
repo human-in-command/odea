@@ -21,7 +21,7 @@ export const STEP = 11;
  */
 const COST = { turn: 0.6, sharp: 9, taken: 14, cut: 40, beside: -0.3, tower: 7, foreign: 25 };
 /** The room around the towers and the city, in scene units, and how far a pad looks for its own. */
-const ROOM = { tower: 5, edge: 120, pad: 16 };
+const ROOM = { tower: 5, edge: 120, pad: 16, human: 70 };
 /** What the way left is taken to cost for each step: a little more than it does, the search goes straighter and twice as fast. */
 const LEFT = 1.15;
 const PAD_TRIES = 400;
@@ -270,6 +270,7 @@ export function trackRouter(towers, plots, nets, kept = new Map(), { trunk = 0, 
     for (let k = 0; k < PAD_TRIES && out.length < most; k++) {
       const r = STEP * Math.sqrt(k), c = cellOf({ x: x + Math.cos(k * GOLDEN) * r, z: z + Math.sin(k * GOLDEN) * r }), p = at(c);
       if (used[c] || near[c] || towers.some((t) => Math.hypot(t.x - p.x, t.z - p.z) < t.r + ROOM.pad)) continue;
+      if (human !== undefined && Math.hypot(p.x, p.z) < ROOM.human) continue;
       if (out.every((o) => Math.hypot(o.x - p.x, o.z - p.z) > PADS.apart)) out.push(p);
     }
     return out.length ? out : [at(cellOf({ x, z }))];
@@ -391,11 +392,16 @@ export function clearSpot(laid, board, towers, human) {
   const mine = human !== undefined && laid.sig.split(' ').some((s) => s.startsWith(`${human}@`));
   const want = !mine ? 0.5 : laid.tracks[0].end === human ? 0.82 : 0.18;
   let best = want, most = -Infinity;
-  for (let k = 0; k <= SPOT.tries; k++) {
-    const share = Math.min(SPOT.from, want - 0.1) + (Math.max(SPOT.to, want + 0.1) - Math.min(SPOT.from, want - 0.1)) * k / SPOT.tries, p = pointAt(points, share);
-    let room = SPOT.room, hidden = 0;
+  const from = Math.min(SPOT.from, want - 0.1), span = Math.max(SPOT.to, want + 0.1) - from;
+  const shares = Array.from({ length: SPOT.tries + 1 }, (_, k) => from + span * k / SPOT.tries);
+  if (human !== undefined) for (let k = 0; k <= 4 * SPOT.tries; k++) shares.push(k / (4 * SPOT.tries));
+  for (const share of shares) {
+    const p = pointAt(points, share);
+    let room = SPOT.room, hidden = 0, under = 0;
     for (const t of towers) {
-      room = Math.min(room, Math.hypot(t.x - p.x, t.z - p.z) - t.r - ROUND);
+      const clear = Math.hypot(t.x - p.x, t.z - p.z) - t.r - ROUND;
+      room = Math.min(room, clear);
+      if (human !== undefined) under = Math.max(under, -clear);
       if (Math.abs(t.x - p.x) < t.r && t.z > p.z && t.z - p.z < SPOT.behind) hidden = 1;
     }
     let over = 0;
@@ -405,7 +411,7 @@ export function clearSpot(laid, board, towers, human) {
       if (human !== undefined && between < 0) over = 1;
     }
     for (const [a, b] of lines) room = Math.min(room, distanceToSegment(p.x, p.z, a.x, a.z, b.x, b.z) - ROUND);
-    const score = room - hidden * SPOT.room - over * 1000 - Math.abs(share - want) * (mine ? 60 : 8);
+    const score = room - hidden * SPOT.room - over * 5000 - (under > 0 ? 2000 + under * 100 : 0) - Math.abs(share - want) * (mine ? 60 : 8);
     if (score > most) { most = score; best = share; }
   }
   return best;

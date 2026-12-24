@@ -10,7 +10,7 @@
 
 import { families, setRanks } from './network-city-places-pure.js';
 import { crownPlan } from './network-city-seating-pure.js';
-import { CIRCUIT_GROUNDS, CIRCUIT_SEATING, circuitSpread } from './network-circuit-tracks-pure.js';
+import { CIRCUIT_GROUNDS, circuitSeating, circuitSpread } from './network-circuit-tracks-pure.js';
 import { G5 } from './network-g5-measures-pure.js';
 import { drawn, placeOrder, sessionSpacing } from './network-places-pure.js';
 
@@ -74,7 +74,7 @@ export function planCity(members, r = G5, kept) {
   /** @type {Ground['seats']} */ const seats = new Map(kept?.seats);
   const put = (/** @type {Citizen} */ n, /** @type {At} */ at) => seats.set(nameOf(n), { x: at.x, z: at.z, team: nameOf(n), tree: nameOf(n) });
   if (!seats.size) {
-    const first = firstSeats(m, parent, r.nets || [], spacing, apart, r.circuit ? CIRCUIT_SEATING : undefined);
+    const first = firstSeats(m, parent, r.nets || [], spacing, apart, r.circuit ? circuitSeating(m.length) : undefined);
     size = first.size;
     for (const [n, at] of first.seats) put(n, at);
   }

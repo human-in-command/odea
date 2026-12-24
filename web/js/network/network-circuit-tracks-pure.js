@@ -1,7 +1,8 @@
 // @ts-check
 
 export const CIRCUIT_ROUTING = { trunk: 0.35, rounds: 4 };
-export const CIRCUIT_SEATING = { crossing: 150, orders: 200 };
+/** @param {number} count of sessions in the project */
+export const circuitSeating = (count) => ({ crossing: 150, orders: count <= 20 ? 200 : Math.round(Math.max(24, 80000 / (count * count))) });
 export const CIRCUIT_GROUNDS = { clear: 210, behind: 130, plate: 105 };
 export const CIRCUIT_HUMAN = 19;
 
@@ -16,3 +17,12 @@ export const trackHeat = (messages) => Math.round(Math.min(1, Math.sqrt(Math.max
 
 /** @param {number} heat @param {boolean} human a thread of the human's @param {boolean} light */
 export const trackOpacity = (heat, human, light) => ((human ? 0.6 : 0.34) + (human ? 0.4 : 0.58) * heat) * (light ? 0.95 : 0.85);
+
+/**
+ * @param {import('./network-city-tracks-pure.js').Track[]} tracks @param {Iterable<string>} ends of the thread
+ * @param {(id: string) => boolean} seen
+ */
+export function circuitShownTracks(tracks, ends, seen) {
+  const cut = [...ends].some((e) => !seen(e));
+  return tracks.filter((t) => seen(t.end)).map((track) => ({ track, trunk: cut ? undefined : track.drawn }));
+}
