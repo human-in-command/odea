@@ -18,7 +18,6 @@ const (
 	levelsPanelRows = 40
 )
 
-// LevelsPanelChoice is the model a level gives right now.
 type LevelsPanelChoice struct {
 	Tool     string
 	Model    string
@@ -82,7 +81,6 @@ type LevelsPanelNextLaunch struct {
 	Provider string
 }
 
-// LevelsPanelView is the response model of GET /api/v3/ui/model-selection/panel.
 type LevelsPanelView struct {
 	Levels   []LevelsPanelLevel
 	Accounts []LevelsPanelAccount
@@ -185,7 +183,6 @@ func (b *arbitrationBoard) usualBoard(rank int) *arbitrationBoard {
 	return &noProject
 }
 
-// panelLevel says what a level gives right now.
 func (b *arbitrationBoard) panelLevel(rank int) LevelsPanelLevel {
 	selected, reason := b.automaticPick(rank)
 	out := LevelsPanelLevel{Rank: rank}

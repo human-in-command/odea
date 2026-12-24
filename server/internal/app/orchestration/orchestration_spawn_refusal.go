@@ -134,7 +134,6 @@ type connectorFailure struct {
 	ReasonCode string
 }
 
-// readConnectorFailure reads each text alone: another type reads as absent.
 func readConnectorFailure(payload actionResultPayload) connectorFailure {
 	text := func(key string) string {
 		v, _ := payload[key].(string)

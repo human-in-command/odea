@@ -12,7 +12,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// DeliverTaskInput holds the payload submitted to POST /api/v3/sessions/me/deliver.
 type DeliverTaskInput struct {
 	ThreadID int64
 	Output   json.RawMessage
@@ -20,7 +19,6 @@ type DeliverTaskInput struct {
 	Summary  string
 }
 
-// DeliverTaskResult holds the posted delivery message and immediate termination action.
 type DeliverTaskResult struct {
 	Status      domain.TaskDeliveryStatus
 	ThreadID    int64

@@ -51,7 +51,6 @@ func (s *Service) buildUIToolAccountsState(ctx context.Context, ownerUserID int6
 	}
 }
 
-// GetUIModelSelection builds the arbitration preview for GET /api/v3/ui/model-selection.
 func (s *Service) GetUIModelSelection(ctx context.Context, actor domain.Actor) (ModelSelectionView, error) {
 	if err := requireUIModelSelectionOperator(actor); err != nil {
 		return ModelSelectionView{}, err
@@ -77,7 +76,6 @@ func (s *Service) GetUIModelSelection(ctx context.Context, actor domain.Actor) (
 	}, nil
 }
 
-// modelSelectionSessionCounts counts active and warm-idle sessions per provider.
 func (s *Service) modelSelectionSessionCounts(ctx context.Context, ownerUserID int64, installations []domain.Installation, accounts []domain.ToolAccount, now time.Time) (map[string]int, map[string]int) {
 	activeByProv := make(map[string]int)
 	idleByProv := make(map[string]int)
@@ -266,7 +264,6 @@ func (s *Service) ListUserLevelModelChoicesByOwners(ctx context.Context, ownerUs
 	return s.stores.Levels.ListUserLevelModelChoicesByOwners(ctx, ownerUserIDs)
 }
 
-// ListUIToolAccounts returns tool accounts with their quotas and installations for GET /api/v3/ui/tool-accounts.
 func (s *Service) ListUIToolAccounts(ctx context.Context, actor domain.Actor) ([]ToolAccountView, error) {
 	if err := requireUIModelSelectionOperator(actor); err != nil {
 		return nil, err

@@ -16,7 +16,6 @@ import (
 // Warm hibernation: the setup a sleeping session keeps and the launch of its
 // wake-up. Which handoffs wake is in handoff_wake.go.
 
-// spawnSetup is what a session's last launch says of how it runs.
 type spawnSetup struct {
 	Isolation string `json:"isolation"`
 	Model     string `json:"model"`

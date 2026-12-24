@@ -13,12 +13,10 @@ func (s *Service) FindActiveOwnedMachineIDByName(ctx context.Context, ownerUserI
 	return id, err == nil
 }
 
-// ListSessionPathCandidates lists the sessions a code or an active role may designate.
 func (s *Service) ListSessionPathCandidates(ctx context.Context, canAdmin bool, ownerUserID int64, code, handle string) ([]orchestrationports.SessionPathCandidateRow, error) {
 	return s.stores.Routing.ListSessionPathCandidates(ctx, canAdmin, ownerUserID, code, handle)
 }
 
-// UpdateMachineDeclaration records the capabilities (and the system, when given) a machine declares.
 func (s *Service) UpdateMachineDeclaration(ctx context.Context, machineID int64, capabilities, system []byte) error {
 	return s.stores.Routing.UpdateMachineDeclaration(ctx, machineID, capabilities, system)
 }

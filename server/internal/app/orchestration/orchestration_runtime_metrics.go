@@ -15,7 +15,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// ConnectorSessionMetricInput holds one session's metrics from PUT /api/v3/connector/sessions/metrics.
 type ConnectorSessionMetricInput struct {
 	SessionID    int64
 	Tool         string
@@ -44,7 +43,6 @@ type ConnectorSessionAck struct {
 	ObservedCompactions  []int64
 }
 
-// PutConnectorSessionMetrics persists session metrics and triggers automatic handoffs when threshold is crossed.
 func (s *Service) PutConnectorSessionMetrics(
 	ctx context.Context,
 	actor domain.Actor,

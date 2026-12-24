@@ -15,7 +15,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// WaitConnectorDelivery implements real event-driven long-polling for connector session delivery.
 func (s *Service) WaitConnectorDelivery(
 	ctx context.Context,
 	actor domain.Actor,

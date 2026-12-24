@@ -14,7 +14,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// ConnectorActionsResult is the outcome of one GET /api/v3/connector/actions poll.
 type ConnectorActionsResult struct {
 	Actions []domain.Action
 	// ConfigVersion is the version of the polling machine's own configuration
@@ -105,7 +104,6 @@ func (s *Service) pollMachineActions(ctx context.Context, actor domain.Actor) (C
 	return res, nil
 }
 
-// WaitConnectorEvents implements event-driven long-polling for POST /api/v3/connector/wait.
 func (s *Service) WaitConnectorEvents(ctx context.Context, actor domain.Actor, wait time.Duration) (ConnectorWaitResult, error) {
 	if actor.Kind != domain.ActorMachine || actor.MachineID <= 0 {
 		return ConnectorWaitResult{}, domain.Forbidden(
@@ -175,7 +173,6 @@ func (s *Service) WaitConnectorEvents(ctx context.Context, actor domain.Actor, w
 	}
 }
 
-// ReportActionResult records the outcome of a connector action.
 func (s *Service) ReportActionResult(ctx context.Context, actor domain.Actor, actionID int64, in ActionResultInput) (domain.Action, error) {
 	if actor.Kind != domain.ActorMachine && !actor.CanAdmin() {
 		return domain.Action{}, domain.Forbidden(

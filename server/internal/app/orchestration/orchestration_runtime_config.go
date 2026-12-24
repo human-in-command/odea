@@ -14,7 +14,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// ConnectorConfigView holds the durable configuration returned by GET /api/v3/connector/config.
 type ConnectorConfigView struct {
 	Machine       string
 	Account       string
@@ -29,7 +28,6 @@ type ConnectorConfigView struct {
 	Installations []domain.Installation
 }
 
-// GetConnectorConfig reads real inventory choices, folders, and installations from PostgreSQL.
 func (s *Service) GetConnectorConfig(ctx context.Context, actor domain.Actor) (ConnectorConfigView, error) {
 	if actor.Kind != domain.ActorMachine || actor.MachineID <= 0 {
 		return ConnectorConfigView{}, domain.Forbidden(
@@ -169,7 +167,6 @@ func mergeConfirmedRepositoryFolders(sessionFolders []string, choices []domain.I
 	return out
 }
 
-// ConnectorChoicesInput holds installer choices pushed via PUT /api/v3/connector/choices.
 type ConnectorChoicesInput struct {
 	Tools        map[string]string
 	Roots        map[string]string
@@ -178,7 +175,6 @@ type ConnectorChoicesInput struct {
 	TrustedRoots map[string]string
 }
 
-// PutConnectorChoices persists machine inventory choices into inventory_choices.
 func (s *Service) PutConnectorChoices(ctx context.Context, actor domain.Actor, in ConnectorChoicesInput) (ConnectorConfigView, error) {
 	if actor.Kind != domain.ActorMachine || actor.MachineID <= 0 {
 		return ConnectorConfigView{}, domain.Forbidden(
@@ -286,7 +282,6 @@ func (s *Service) NotifyMachineConfigChanged(ctx context.Context, machineID int6
 	s.publishMachineWake(ctx, machineID, domain.LiveConfigUpdated{MachineID: machineID})
 }
 
-// RepositoryEndCheckInput holds the payload for POST /api/v3/sessions/{session_id}/repository-end-check.
 type RepositoryEndCheckInput struct {
 	MergedOnMain  bool
 	MainBranch    string
@@ -294,7 +289,6 @@ type RepositoryEndCheckInput struct {
 	CommandAccess bool
 }
 
-// RepositoryEndCheckResult holds the response for POST /api/v3/sessions/{session_id}/repository-end-check.
 type RepositoryEndCheckResult struct {
 	Ask            bool
 	Reason         string
@@ -379,7 +373,6 @@ func (s *Service) RepositoryEndCheck(
 	}, nil
 }
 
-// endCheckAuthorLabel returns the label under which an actor's sheet verifications are recorded.
 func endCheckAuthorLabel(actor domain.Actor) string {
 	return domain.ActorAuthorLabel(actor)
 }
