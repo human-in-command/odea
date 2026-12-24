@@ -26,6 +26,7 @@ import { candidatesOf, followNames, layoutNames, makeNames } from './network-for
 import { toolOf } from './network-identity-pure.js';
 import { haloValues, headsAt, workingAt } from './network-forest-heads-pure.js';
 import { linksOf } from './network-forest-choice-pure.js';
+import { lightNameColor } from './network-view-colors-pure.js';
 export { NAME_RETURN_WAIT_MS } from './network-view-names-pure.js';
 import { lives } from './network-forest-time.js';
 
@@ -345,6 +346,14 @@ function tick(v, now) {
   }
 }
 
+/** @param {[number, number, number] | null | undefined} rgb @param {boolean} light */
+function nameRgbOf(rgb, light) {
+  if (!light || !rgb) return rgb;
+  const hex = `#${rgb.map((c) => Math.round(c * 255).toString(16).padStart(2, '0')).join('')}`;
+  const lightHex = lightNameColor(hex);
+  return (lightHex && rgbOfHex(lightHex)) || rgb;
+}
+
 /** @param {HTMLElement} el @param {string | null} key */
 function setNote(el, key) {
   el.hidden = !key;
@@ -385,6 +394,11 @@ export function frameForestNew(input) {
   }
   view.first = input.first;
   view.model = input.model || null;
+  const light = !!input.model?.light;
+  if (view.clearLight !== light) {
+    view.clearLight = light;
+    view.renderer.setClearColor(new view.THREE.Color(groundColor()), 1);
+  }
   setNote(view.note, input.model?.note ?? null);
   if (!view.running) startLoop(view);
   return true;
@@ -529,7 +543,7 @@ function namesFrame(v, atMs, at, s, nowMs) {
   const project = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ z) => projectOf(v, x, y, z);
   if (Date.now() - v.names.layAt >= PLACE_EVERY_MS) {
     const data = { atMs, at, camera: v.camera.position, distance: s.d, width: v.width, height: v.height, columns: v.columns,
-      threads: v.msg ? v.msg.threads : [], subjects: v.model.threads, islands: v.msg ? v.msg.islands : [],
+      threads: v.msg ? v.msg.threads : [], subjects: v.model.threads, islands: v.msg ? v.msg.islands.map((/** @type {any} */ i) => ({ ...i, rgb: nameRgbOf(i.rgb, v.model.light) })) : [],
       works: workingAt(v.columns, atMs, nowMs), chosen: s.pick ?? null, links: linksAt(v, atMs), chrome: chromeBoxes(v) };
     const cand = candidatesOf(v.names, data, project);
     layoutNames(v.names, { inputs: cand.inputs, reserved: cand.reserved, width: v.width, height: v.height, distance: s.d,
