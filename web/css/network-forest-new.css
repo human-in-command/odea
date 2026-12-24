@@ -25,3 +25,8 @@ html.forest-new-on #ov-frise { display: none; }
 .forest-new-now { color: var(--forest-bar-now-text); background: var(--forest-bar-now-bg); }
 .forest-new-play.on { border-color: var(--accent); }
 .forest-new-bar:not(.past) .forest-new-now { display: none; }
+.forest-new-names { position: absolute; inset: 0; pointer-events: none; z-index: 6; }
+.forest-new-name { position: absolute; left: 0; top: 0; box-sizing: border-box; padding: 2px 8px; border: 1px solid var(--view-name-border); border-radius: 6px; background: var(--view-name-bg); color: var(--view-name-text); font-size: 12px; line-height: 16px; white-space: nowrap; opacity: 0; transition: opacity 160ms linear; }
+.forest-new-name.on { opacity: 1; }
+.forest-new-name-thread { background: var(--view-discussion-name-bg); border-color: var(--view-discussion-name-border); color: var(--view-discussion-name-text); }
+.forest-new-name-project { border-color: transparent; background: var(--view-project-name-bg); font-weight: 600; letter-spacing: .5px; text-transform: uppercase; }

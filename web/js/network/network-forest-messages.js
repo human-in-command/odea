@@ -28,7 +28,7 @@ const INK = `const vec3 PAPER=vec3(0.969,0.973,0.980); vec3 ink(vec3 c){ float v
  * @param {number} glowOrder
  * @returns {void} the light theme: an ink laid on the paper instead of a light added to the ground
  */
-function toLight(material, additive, glowOrder) {
+export function toLight(material, additive, glowOrder) {
   const source = material.fragmentShader;
   const declared = source.includes('uniform float uGold');
   if (!material.uniforms.uGold) material.uniforms.uGold = { value: 0 };
@@ -287,7 +287,7 @@ export function setMessages(m, model) {
     const y0 = Y(b.startMs), y1 = y0 + BIRTH_RISE;
     const A = [from.x, y0, from.z], B = [to.x, y1, to.z];
     const q = (/** @type {number} */ k, /** @type {number} */ f) => [A[0] + (B[0] - A[0]) * k, y0 + (y1 - y0) * f, A[2] + (B[2] - A[2]) * k];
-    births.push(...segments(bezierCurve(A, q(0.45, 0.33), q(0.98, 0.55), B, 12), { c: rgb, o: 0.2, w: 4, kind: 0, t: y0 }));
+    births.push(...segments(bezierCurve(A, q(0.45, 0.33), q(0.98, 0.55), B, 12), { c: rgb, o: 0.2, w: 4, kind: 0, t: y0, root: b.child, launcher: b.launcher }));
   }
   for (const t of model.threads) {
     for (const c of t.curves) {
@@ -297,7 +297,7 @@ export function setMessages(m, model) {
         const s = model.placeOf(root);
         if (!s) continue;
         const me = root === c.author;
-        legs.push(...farSegments(legPoints(s, y, q), { c: WAX, w: me ? 4.4 : 2.9, kind: 3, t: y, o: me ? 0.78 : 0.42 },
+        legs.push(...farSegments(legPoints(s, y, q), { c: WAX, w: me ? 4.4 : 2.9, kind: 3, t: y, o: me ? 0.78 : 0.42, thread: t.thread, root },
           Math.hypot(s.x - q[0], s.z - q[2])));
       }
     }
@@ -305,16 +305,16 @@ export function setMessages(m, model) {
       const y0 = Y(w.y0Ms), y1 = Y(w.y1Ms), far = Y(w.talkedMs);
       for (const root of w.people) {
         const s = model.placeOf(root);
-        if (s) webs.push(...segments(archPoints(s, w.node, w.h), { c: MINT, o: 0.8, w: 3.4, kind: y1, t: y0, far }));
+        if (s) webs.push(...segments(archPoints(s, w.node, w.h), { c: MINT, o: 0.8, w: 3.4, kind: y1, t: y0, far, thread: t.thread, root }));
       }
     }
   }
   for (const h of model.humans) {
     const y = Y(h.atMs), q = [h.node.x, y, h.node.z], a = [HUM[0], y, HUM[2]];
     const at = (/** @type {number} */ k) => [a[0] + (q[0] - a[0]) * k, y, a[2] + (q[2] - a[2]) * k];
-    gold.push(...farSegments(bezierCurve(a, at(0.33), at(0.67), q, WEB_SEGMENTS), { c: GOLD, w: 4.4, kind: 5, t: y, o: 0.78 },
+    gold.push(...farSegments(bezierCurve(a, at(0.33), at(0.67), q, WEB_SEGMENTS), { c: GOLD, w: 4.4, kind: 5, t: y, o: 0.78, root: h.root },
       Math.hypot(q[0] - a[0], q[2] - a[2])));
-    gold.push(...farSegments(legPoints(h.place, y, q), { c: GOLD, w: 4.4, kind: 5, t: y, o: 0.78 },
+    gold.push(...farSegments(legPoints(h.place, y, q), { c: GOLD, w: 4.4, kind: 5, t: y, o: 0.78, root: h.root },
       Math.hypot(h.place.x - q[0], h.place.z - q[2])));
   }
   if (model.humans.length > 0) {
@@ -333,11 +333,14 @@ export function setMessages(m, model) {
   for (const t of model.threads) {
     for (const c of t.curves) if (c.node) nodes.push(c.node.x, Y(c.atMs), c.node.z, Y(c.atMs));
   }
+  m.lines = { births, legs, gold, webs };
+  m.nodeThreads = model.threads.flatMap((/** @type {any} */ t) => t.curves.filter((/** @type {any} */ c) => c.node).map(() => t.thread));
   m.ringIsland = rings.map((r) => r.isl);
   m.humans = model.humans;
   m.threads = model.threads;
   m.curves = model.threads.flatMap((/** @type {any} */ t) => t.curves);
   m.islandRepos = model.islands.map((/** @type {any} */ i) => i.repo);
+  m.islands = model.islands;
   swapGeometry(m, 'births', lineGeometry(THREE, births, null));
   m.parts.birthOver.geometry = m.parts.births.geometry;
   swapGeometry(m, 'legs', lineGeometry(THREE, legs, null));
@@ -346,6 +349,43 @@ export function setMessages(m, model) {
   swapGeometry(m, 'rings', lineGeometry(THREE, rings, null));
   swapGeometry(m, 'nodes', nodeGeometry(THREE, nodes));
   swapGeometry(m, 'present', quadGeometry(THREE, Math.max(1, model.threads.length)));
+  m.presentThreads = [];
+  applyChoice(m);
+}
+
+/**
+ * @param {any} m
+ * @param {{ thread: number | null, root: string | null }} choice the discussion or the session chosen
+ */
+export function setChoice(m, choice) {
+  m.choice = choice;
+  applyChoice(m);
+}
+
+/**
+ * @param {any} m
+ * @param {number} thread
+ * @returns {number} 1 when the discussion is the one chosen, else 0
+ */
+function litOf(m, thread) {
+  return m.choice && m.choice.thread !== null && thread === m.choice.thread ? 1 : 0;
+}
+
+/**
+ * @param {any} m
+ */
+function applyChoice(m) {
+  const c = m.choice || { thread: null, root: null };
+  const lit = (/** @type {any} */ s) => (c.thread !== null && s.thread === c.thread) || (c.root !== null && (s.root === c.root || s.launcher === c.root)) ? 1 : 0;
+  for (const key of ['births', 'legs', 'gold', 'webs']) {
+    const g = m.parts[key].geometry;
+    const arr = g.userData.arrays.iM;
+    m.lines[key].forEach((/** @type {any} */ s, /** @type {number} */ i) => { arr[i * 4 + 1] = lit(s); });
+    g.getAttribute('iM').needsUpdate = true;
+  }
+  const nodes = m.parts.nodes.geometry.getAttribute('iL');
+  m.nodeThreads.forEach((/** @type {number} */ t, /** @type {number} */ i) => { nodes.array[i] = litOf(m, t); });
+  nodes.needsUpdate = true;
 }
 
 /**
@@ -419,15 +459,20 @@ function frameRings(m, works) {
  */
 function frameNow(m, f) {
   const present = [], glows = [];
+  m.presentThreads = [];
   for (const t of m.threads) {
     const web = t.webs.find((/** @type {any} */ w) => f.atMs >= w.y0Ms && f.atMs < w.y1Ms);
     if (!web) continue;
     const top = f.at + web.h;
+    m.presentThreads.push(t.thread);
     const talking = talkingAt(web.talkedMs, f.atMs);
     present.push(web.node.x, top, web.node.z, (talking ? 1 : -1) * (7 + 1.4 * Math.min(6, web.people.length)));
     if (talking) glows.push(web.node.x, top, web.node.z, 34, ...MINT, 0.6);
   }
   fillQuads(m.parts.present, present, 4);
+  const presentLit = m.parts.present.geometry.getAttribute('iL');
+  m.presentThreads.forEach((/** @type {number} */ t, /** @type {number} */ i) => { presentLit.array[i] = litOf(m, t); });
+  presentLit.needsUpdate = true;
   fillQuads(m.parts.glows, glows, 8);
   const hy = f.at + HUM[1], goldGlows = [], dyn = [], seen = new Set();
   for (const h of m.humans) {

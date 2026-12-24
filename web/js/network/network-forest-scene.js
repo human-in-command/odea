@@ -19,7 +19,11 @@ import { disposeColumns, makeColumns, setColumns, setInstant, setStates } from '
 import { lightProjectColor } from './network-view-colors-pure.js';
 import { activity } from './network-forest-activity.js';
 import { discussionModel, islandsOf } from './network-forest-messages-pure.js';
-import { disposeMessages, frameMessages, makeMessages, setMessages } from './network-forest-messages.js';
+import { disposeMessages, frameMessages, makeMessages, setChoice, setMessages } from './network-forest-messages.js';
+import { disposeHeads, frameHeads, makeHeads } from './network-forest-heads.js';
+import { PLACE_EVERY_MS } from './network-forest-names-pure.js';
+import { candidatesOf, followNames, layoutNames, makeNames } from './network-forest-names.js';
+import { toolOf } from './network-identity-pure.js';
 export { NAME_RETURN_WAIT_MS } from './network-view-names-pure.js';
 import { lives } from './network-forest-time.js';
 
@@ -153,7 +157,7 @@ function step(v, now) {
   if ((s.pick ?? null) !== v.focus) {
     v.focus = s.pick ?? null;
     const place = v.focus === null ? null : (v.shownPlaces ?? v.places).get(v.focus);
-    v.frameTo = place ? frameOfPoints([place]) : null;
+    v.frameTo = place ? frameOfPoints([place]) : threadFrame(v, v.focus);
   }
   if (v.frameTo) {
     const f = v.frameTo, ms = motionMs(REDUCED, FLY_EASE_MS);
@@ -187,7 +191,10 @@ function step(v, now) {
   }
   updateInstant(v, minute);
   if (v.msg) frameMessages(v.msg, { atMs: minute + s.at * MINUTE, at: levelOf(s.at), dist: s.d, width: v.width, height: v.height,
-    focus: 0, dt, works: worksByRepo(v, minute + s.at * MINUTE) });
+    focus: v.fk, dt, works: worksByRepo(v, minute + s.at * MINUTE) });
+  headsFrame(v, minute + s.at * MINUTE, levelOf(s.at));
+  focusFrame(v, dt, s.pick ?? null);
+  namesFrame(v, minute + s.at * MINUTE, levelOf(s.at), s);
   v.renderer.render(v.scene, v.camera);
   drawHours(v, minute, levelOf(s.at));
   v.bar.update({ first: v.first, goal: s.goal, at: s.at, playing: s.play, lang: currentAppLanguage(), nowMs: minute });
@@ -214,6 +221,53 @@ function pickColumn(v, x, y) {
   const items = v.columns.map((/** @type {{ chain: any[], place: { x: number, z: number } }} */ column) =>
     ({ id: column.chain[0].code, ...screenOf(v, column.place.x, levelOf(v.state.at), column.place.z) }));
   return pickNearest(items, x - r.left, y - r.top, PICK_RADIUS);
+}
+
+/**
+ * @param {any} v
+ * @param {number} x
+ * @param {number} y
+ * @returns {string | null} the discussion whose node is nearest the pixel, within reach, as `thread:<id>`
+ */
+function pickThread(v, x, y) {
+  if (!v.msg) return null;
+  const r = v.root.getBoundingClientRect(), at = levelOf(v.state.at);
+  const minute = Math.floor(Date.now() / MINUTE) * MINUTE, atMs = minute + v.state.at * MINUTE;
+  const items = [];
+  for (const t of v.msg.threads) {
+    const web = t.webs.find((/** @type {any} */ w) => atMs >= w.y0Ms && atMs < w.y1Ms);
+    if (web) items.push({ id: `thread:${t.thread}`, ...screenOf(v, web.node.x, at + web.h, web.node.z) });
+  }
+  return pickNearest(items, x - r.left, y - r.top, PICK_RADIUS);
+}
+
+/**
+ * @param {any} v
+ * @param {string | null} key the chosen object: a session's lineage, or `thread:<id>`
+ * @returns {{ x: number, z: number, d: number } | null} the frame of a discussion chosen, null otherwise
+ */
+function threadFrame(v, key) {
+  if (!key || !v.msg || !key.startsWith('thread:')) return null;
+  const id = Number(key.slice(7));
+  const t = v.msg.threads.find((/** @type {any} */ item) => item.thread === id);
+  return t ? frameOfPoints(t.curves.filter((/** @type {any} */ c) => c.node).map((/** @type {any} */ c) => c.node)) : null;
+}
+
+/**
+ * @param {any} v
+ * @param {number} dt
+ * @param {string | null} pick the chosen object
+ */
+function focusFrame(v, dt, pick) {
+  const target = pick ? 1 : 0;
+  v.fk = Math.min(1, Math.max(0, v.fk + Math.sign(target - v.fk) * Math.min(dt, 50) / 240));
+  const choice = pick === null ? null : pick.startsWith('thread:') ? { thread: Number(pick.slice(7)), root: null } : { thread: null, root: pick };
+  const key = pick === null ? '' : pick;
+  if (key !== v.choiceKey) {
+    v.choiceKey = key;
+    v.currentChoice = choice;
+    if (v.msg) setChoice(v.msg, choice ?? { thread: null, root: null });
+  }
 }
 
 /**
@@ -276,11 +330,16 @@ function newView(THREE, host, fail) {
   v.built = -Infinity;
   v.places = placesOfText(localStorage.getItem(PLACES_KEY));
   v.savedPlaces = placesToText(v.places);
+  v.names = makeNames(root);
+  v.fk = 0;
+  v.currentChoice = null;
+  v.choiceKey = null;
+  v.heads = null;
   root.append(renderer.domElement, labels, sky, v.bar.el);
   v.unbind = bindCamera(root, v.state, {
     aim: (x, y) => pointAt(v, x, y),
     height: () => v.height,
-    pick: (/** @type {number} */ x, /** @type {number} */ y) => pickColumn(v, x, y),
+    pick: (/** @type {number} */ x, /** @type {number} */ y) => pickColumn(v, x, y) ?? pickThread(v, x, y),
     play: () => play(v, !v.state.play),
     pinch: (ratio, x, y) => {
       const s = v.state, focusY = levelOf(s.at);
@@ -423,6 +482,7 @@ function buildMessagesOf(v, input) {
   if (!v.msg || v.msg.light !== !!m.light) {
     if (v.msg) disposeMessages(v.msg);
     v.msg = makeMessages(v.THREE, !!m.light);
+    v.msg.choice = v.currentChoice || null;
     v.scene.add(v.msg.group);
   }
   const discussion = discussionModel({ messages: m.messages.values(), chains: input.chains, placeOf: (/** @type {string} */ root) => input.placed.get(root) });
@@ -436,6 +496,47 @@ function buildMessagesOf(v, input) {
   setMessages(v.msg, { nowMs: input.minute, placeOf: (/** @type {string} */ root) => input.placed.get(root),
     rgbOf: (/** @type {string} */ root) => input.colour.get(root) ?? null, threads: discussion.threads, births: discussion.births,
     humans: discussion.humans, islands });
+}
+
+/**
+ * @param {any} v
+ * @param {number} atMs
+ * @param {number} at the height of the instant
+ */
+function headsFrame(v, atMs, at) {
+  if (!v.heads || v.heads.light !== !!v.model.light) {
+    if (v.heads) disposeHeads(v.heads);
+    v.heads = makeHeads(v.THREE, !!v.model.light);
+    v.scene.add(v.heads.group);
+  }
+  const heads = [];
+  for (const c of v.columns) {
+    const life = lifeAt(c.chain, atMs);
+    const rgb = life && v.colour.get(life.code);
+    if (life && rgb) heads.push({ tool: toolOf(life.sess.agent_type), x: c.place.x, y: at + 2, z: c.place.z, work: v.model.works.get(life.code) === true, rgb });
+  }
+  frameHeads(v.heads, heads, v.width, v.height);
+}
+
+/**
+ * @param {any} v
+ * @param {number} atMs
+ * @param {number} at
+ * @param {any} s the state of the view
+ */
+function namesFrame(v, atMs, at, s) {
+  const project = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ z) => {
+    const p = new v.THREE.Vector3(x, y, z).project(v.camera);
+    return { x: (p.x + 1) / 2 * v.width, y: (1 - p.y) / 2 * v.height, z: p.z };
+  };
+  if (Date.now() - v.names.layAt >= PLACE_EVERY_MS) {
+    const data = { atMs, at, camera: v.camera.position, distance: s.d, width: v.width, height: v.height, columns: v.columns,
+      threads: v.msg ? v.msg.threads : [], subjects: v.model.threads, islands: v.msg ? v.msg.islands : [], works: v.model.works, chosen: s.pick ?? null };
+    const cand = candidatesOf(v.names, data, project);
+    layoutNames(v.names, { inputs: cand.inputs, reserved: cand.reserved, width: v.width, height: v.height, distance: s.d,
+      nowMs: Date.now() }, project);
+  }
+  followNames(v.names, project);
 }
 
 /**
@@ -460,6 +561,8 @@ export function closeForestNew() {
   v.unbind();
   disposeColumns(v.columnsView);
   if (v.msg) disposeMessages(v.msg);
+  if (v.heads) disposeHeads(v.heads);
+  v.names.layer.remove();
   v.renderer.dispose();
   v.renderer.forceContextLoss();
   v.root.remove();
