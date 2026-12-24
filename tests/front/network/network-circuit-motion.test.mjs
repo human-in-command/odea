@@ -63,6 +63,20 @@ test('note there: down to one block, then glass with stripes', () => {
   assert.deepEqual([m.at, m.glass, m.stripe, m.white, m.phase], [block, true, 1, 0, null]);
 });
 
+test('note, rest, then hibernation: the white of the bottom floor fades, it does not cut', () => {
+  const m = run(settled('working', 105, block), 0.1);
+  retarget(m, 'note', 105, o);
+  run(m, 4);
+  retarget(m, 'warm', 105, o);
+  run(m, 0.2);
+  assert.ok(m.white > 0.6 && m.white < 0.8, `${m.white}`);
+  retarget(m, 'hibernated', 105, o);
+  run(m, 0.2);
+  assert.ok(m.white > 0.3 && m.white < 0.5 && m.phase === 'down', `${m.white}`);
+  run(m, 0.5);
+  assert.equal(m.white, 0);
+});
+
 test('waking: the reverse of the glass, the tower grows back in about two seconds', () => {
   const m = settled('hibernated', 105, block);
   retarget(m, 'working', 105, o);

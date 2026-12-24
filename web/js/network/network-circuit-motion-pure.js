@@ -4,7 +4,7 @@
 
 /** @typedef {{sign: SessionSign, at: number, full: number, run: number, way: 1|-1, white: number, flash: number, stripe: number, glass: boolean, turn: {to: boolean, t: number}|null, phase: 'down'|'up'|null, from: number, t: number}} Motion a tower: `at` the height shown, `full` the one of its context, `t` the seconds since its sign or movement began */
 
-const NOTE_PASSES = 14, TURN_S = 0.7, DOWN_S = 2.6, UP_S = 1.8, WHITEN_S = 4, STRIPE_S = 0.7;
+const NOTE_PASSES = 14, TURN_S = 0.7, DOWN_S = 2.6, UP_S = 1.8, WHITEN_S = 4, STRIPE_S = 0.7, FADE_S = 0.7;
 const FLASHES = 5;
 
 const unit = (/** @type {number} */ x) => Math.max(0, Math.min(1, x));
@@ -57,6 +57,7 @@ export function retarget(m, sign, full, { block, pause, flash = true }) {
 /** @param {Motion} m changed in place @param {number} dt seconds @param {{rate: number, block: number}} o `rate`: tokens a minute */
 export function step(m, dt, { rate, block }) {
   m.t += dt;
+  if (m.sign !== 'note') m.white = Math.max(0, m.white - dt / FADE_S);
   if (m.turn) {
     m.turn.t += dt / TURN_S;
     m.flash = Math.sin(Math.PI * unit(m.turn.t));
@@ -66,7 +67,6 @@ export function step(m, dt, { rate, block }) {
   if (m.phase === 'down') {
     const p = unit(m.t / DOWN_S);
     m.at = m.from + (block - m.from) * smooth(p);
-    m.white = Math.min(m.white, 1 - p);
     if (p >= 1) { m.phase = null; turnTo(m, true, true); }
     return;
   }
@@ -78,7 +78,7 @@ export function step(m, dt, { rate, block }) {
   const to = m.sign === 'hibernated' ? block : m.full;
   m.at = Math.abs(to - m.at) < 0.05 ? to : m.at + (to - m.at) * unit(dt * 3);
   m.stripe = m.sign === 'hibernated' ? Math.min(1, m.stripe + dt / STRIPE_S) : 0;
-  m.white = m.sign === 'note' ? Math.max(m.white, unit(m.t / WHITEN_S)) : 0;
+  if (m.sign === 'note') m.white = Math.max(m.white, unit(m.t / WHITEN_S));
   if (m.turn) return;
   if (m.sign === 'working') m.run = (m.run + dt * bandPasses(rate) / 60) % 1;
   if (m.sign === 'note') m.run = (m.run + dt * NOTE_PASSES / 60) % 1;
