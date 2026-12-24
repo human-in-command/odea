@@ -240,40 +240,49 @@ func TestForYouQueriesOnlyTheDecksTheScopeKeeps(t *testing.T) {
 	}
 }
 
-// A deck that waits for the human and asks a question is a decision, whatever its nature
-// and even with every choice set; without a question it keeps its usual place. The turns are
-// read at once, and only for the decks that ask a question.
-func TestForYouListsAWaitingQuestionAsADeck(t *testing.T) {
+// A deck that waits for the human is a decision, with or without a question, and stays one
+// with every choice set until its answer is sent. A document to read never is. The turns
+// are read at once, for all the decks.
+func TestForYouListsEveryWaitingDeckAsADeck(t *testing.T) {
 	question := "Which layout?"
-	asking := func(r *httpx.DeckInboxQueryRow) {
-		r.Question = &question
+	ready := func(r *httpx.DeckInboxQueryRow) {
+		r.DeckState = "ready"
 		r.ReadyAt = scopeTestTime(-time.Hour)
 	}
 	bridge := &scopeTestBridge{
-		fx: scopeTestFixtureSet{rows: []httpx.DeckInboxQueryRow{
-			scopeTestRow(1, "read", asking),
-			scopeTestRow(2, "decide", asking),
-			scopeTestRow(3, "read", nil),
-		}},
+		fx: scopeTestFixtureSet{
+			rows: []httpx.DeckInboxQueryRow{
+				scopeTestRow(1, "decide", ready), // no question, choices to make
+				scopeTestRow(2, "decide", ready), // every choice set, nothing sent
+				scopeTestRow(3, "decide", func(r *httpx.DeckInboxQueryRow) { r.DeckState = "reviewed" }), // sent
+				scopeTestRow(4, "read", ready), // document to read
+				scopeTestRow(5, "read", func(r *httpx.DeckInboxQueryRow) {
+					ready(r)
+					r.Question = &question
+				}),
+			},
+			toReview: map[int64]int{1: 2},
+		},
 		waits: map[int64]domain.DeckWait{
-			1: {Turn: domain.DeckTurnHuman, Decisions: 1},
+			1: {Turn: domain.DeckTurnHuman, Decisions: 2},
 			2: {Turn: domain.DeckTurnHuman, Decisions: 3},
-			3: {Turn: domain.DeckTurnHuman, Decisions: 1},
+			4: {Turn: domain.DeckTurnNone},
+			5: {Turn: domain.DeckTurnHuman, Decisions: 1},
 		},
 	}
 	h := NewHandler(Deps{Content: bridge})
 
 	docs, decks := h.loadForYouDocumentsAndDecks(context.Background(), 7, scopeTestNow)
 
-	if got := scopeTestSorted(scopeTestJSONIDs(decks)); !reflect.DeepEqual(got, []int64{1, 2}) {
-		t.Fatalf("decks: want 1 and 2, got %v", got)
+	if got := scopeTestSorted(scopeTestJSONIDs(decks)); !reflect.DeepEqual(got, []int64{1, 2, 5}) {
+		t.Fatalf("decks: want 1, 2 and 5, got %v", got)
 	}
-	if got := scopeTestJSONIDs(docs); !reflect.DeepEqual(got, []int64{3}) {
-		t.Fatalf("documents: want 3, got %v", got)
+	if got := scopeTestJSONIDs(docs); !reflect.DeepEqual(got, []int64{4}) {
+		t.Fatalf("documents: want 4, got %v", got)
 	}
 	for _, d := range decks {
-		if d.Question == nil || *d.Question != question || d.Turn != domain.DeckTurnHuman || d.ReadyAt == nil {
-			t.Fatalf("deck %d: question, turn and delivery date expected, got %+v", d.ID, d)
+		if d.Turn != domain.DeckTurnHuman || d.ReadyAt == nil {
+			t.Fatalf("deck %d: turn and delivery date expected, got %+v", d.ID, d)
 		}
 		if want := bridge.waits[d.ID].Decisions; d.Decisions != want {
 			t.Fatalf("deck %d: decisions want %d, got %d", d.ID, want, d.Decisions)
@@ -282,8 +291,8 @@ func TestForYouListsAWaitingQuestionAsADeck(t *testing.T) {
 	if bridge.waitReads != 1 {
 		t.Fatalf("turns read %d times, want one read for all the decks", bridge.waitReads)
 	}
-	if got := scopeTestSorted(bridge.waitIDs); !reflect.DeepEqual(got, []int64{1, 2}) {
-		t.Fatalf("turns read for %v, want only the decks with a question (1 and 2)", got)
+	if got := scopeTestSorted(bridge.waitIDs); !reflect.DeepEqual(got, []int64{1, 2, 4, 5}) {
+		t.Fatalf("turns read for %v, want every deck the store returns (1, 2, 4 and 5)", got)
 	}
 }
 

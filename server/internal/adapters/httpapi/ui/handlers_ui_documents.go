@@ -134,7 +134,7 @@ func (h *Handler) LoadDeckInboxItems(
 
 	items := assembleDeckInboxItems(deckRows, toReviewByDeck, newsByDeck, attachedByDeck, now)
 	// One bulk read for all the decks, never one per deck.
-	waits, err := h.loadDeckWaitsBulk(ctx, items, scope)
+	waits, err := h.loadDeckWaitsBulk(ctx, items)
 	if err != nil {
 		return nil, err
 	}
@@ -147,16 +147,11 @@ func (h *Handler) LoadDeckInboxItems(
 
 // loadDeckWaitsBulk says what each deck waits for, in one read of all of them. The
 // filed flag is the computed state: a deck re-delivered after filing is no longer filed.
-// For you only needs the decks that ask a question (its query budget is fixed): the others
-// are not read and keep the "none" default.
-func (h *Handler) loadDeckWaitsBulk(ctx context.Context, items []DeckInboxItem, scope domain.DeckInboxScope) (map[int64]domain.DeckWait, error) {
+func (h *Handler) loadDeckWaitsBulk(ctx context.Context, items []DeckInboxItem) (map[int64]domain.DeckWait, error) {
 	decks := make([]domain.Deck, 0, len(items))
 	filed := make(map[int64]bool, len(items))
 	for _, it := range items {
 		r := it.row
-		if scope == domain.DeckInboxScopeForYou && !it.hasQuestion() {
-			continue
-		}
 		decks = append(decks, domain.Deck{ID: r.ID, State: r.DeckState, Round: r.Round, Audience: r.Audience, ArchivedAt: r.ArchivedAt})
 		filed[r.ID] = it.state == "filed"
 	}
@@ -441,8 +436,8 @@ func selectForYouDeckItems(items []DeckInboxItem) ([]DeckInboxItem, []DeckInboxI
 		if it.state == "filed" || it.row.DeckState == "reviewed" {
 			continue
 		}
-		// A deck that asks its question is a decision: it stays until the answer is sent,
-		// even with every choice already set.
+		// A deck that waits for the human stays until the answer is sent, even with every
+		// choice already set.
 		if it.asksHuman() {
 			if len(deckItems) < forYouDecksMax {
 				deckItems = append(deckItems, it)
