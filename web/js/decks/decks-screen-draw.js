@@ -9,6 +9,7 @@ import { clear, h } from '../core/core.js';
 import { authorName, renderText } from '../messages/messages.js';
 import { readableSize, SIZE_MAX } from '../attachments/attachments-pure.js';
 import { pageCategory, isAttachedDocument } from '../documents/documents-pure.js';
+import { attachedThreadsList } from '../documents/documents-paths-pure.js';
 import { filterBanner, currentBlock, hiddenDrafts, statusClass, textKey, accounts, panelContents, filtersOf, usefulFilters, keptBeforeFilter, keptRenders, leftToReview } from './decks-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { openOnesOf } from './decks-pure.js';
@@ -299,7 +300,29 @@ function drawMenuOf(ctx) {
   const section = canFile() ? h('button', { class: 'chip trv-arch', type: 'button', role: 'menuitem', text: tp('te.add_section_dots'),
     title: tp('te.add_section_tip') }) : null;
   if (section) section.addEventListener('click', () => { state.menu = false; drawMenu(); sectionDialog(); });
-  clear(menu).append(...[...menuActions(), mFilters, section, addition, archiver, arch].filter(Boolean));
+  clear(menu).append(...[...menuActions(), sharedInMenu(state, drawMenu, detachAction), mFilters, section, addition, archiver, arch].filter(Boolean));
+}
+
+/**
+ * On a phone, the threads the document is shared in, with their links and Detach (the banner of a computer).
+ * @param {import('./decks-screen-work.js').DeckState} state
+ * @param {() => void} drawMenu
+ * @param {(targetThread: number | null) => unknown} detachAction
+ */
+function sharedInMenu(state, drawMenu, detachAction) {
+  const shared = state.mode === 'mobile' && state.doc ? attachedThreadsList(state.doc) : [];
+  if (!shared.length) return null;
+  return h('div', { class: 'trv-menu-shared' },
+    h('span', { class: 'trv-seg-l', text: tp('docs.shared_in_label') }),
+    ...shared.map((link) => {
+      const subj = link.thread_subject ? ` ${link.thread_subject}` : '';
+      const ro = link.access_mode === 'read' ? ` (${tp('docs.attached_readonly')})` : '';
+      const detach = h('button', { class: 'chip trv-arch', type: 'button', role: 'menuitem', text: tp('docs.detach_btn'),
+        title: tp('docs.detach_target_tip', { id: link.thread_id }) });
+      detach.addEventListener('click', () => { state.menu = false; drawMenu(); detachAction(Number(link.thread_id)); });
+      return h('div', { class: 'trv-menu-shared-l' },
+        h('a', { href: `/threads/${link.thread_id}`, text: `#${link.thread_id}${subj}${ro}` }), detach);
+    }));
 }
 
 /**

@@ -69,3 +69,20 @@
 /* a deck with no outline, and the hidden discussion, leave their columns to the content */
 .trv[data-mode="bureau"].no-toc .trv-body { grid-template-columns: minmax(0, 1fr); }
 .trv[data-mode="bureau"].board-multi:not(.no-toc) .trv-body { grid-template-columns: var(--trv-nav-w) minmax(0, 1fr); }
+/* on a phone the answers are a sheet from the bottom, opened by "Your answers" (#2404) */
+.trv[data-mode="mobile"] .trv-answer { position: fixed; left: 0; right: 0; bottom: 0; z-index: 95; max-height: 78dvh; overflow-y: auto;
+  display: flex; flex-direction: column; align-items: stretch; gap: 12px; margin: 0; padding: 14px 14px max(14px, env(safe-area-inset-bottom));
+  border: 1px solid var(--line); border-width: 1px 0 0; border-radius: 18px 18px 0 0; background: var(--panel);
+  box-shadow: 0 -16px 40px rgba(var(--shadow-rgb),.4); }
+.trv[data-mode="mobile"] .trv-answer[hidden] { display: none; }
+.trv-ans-close { display: none; }
+.trv[data-mode="mobile"] .trv-answer { flex-wrap: nowrap; }
+.trv[data-mode="mobile"] .trv-answer > * { flex: none; }
+.trv[data-mode="mobile"] .trv-answer > .trv-ans-slot { display: block; order: -1; }
+.trv[data-mode="mobile"] .trv-answer > .trv-ans-text { height: 72px; }
+.trv[data-mode="mobile"] .trv-answer .trv-ans-close { display: inline-flex; align-self: flex-end; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
+.trv[data-mode="mobile"] .trv-answer .trv-ans-line { min-height: 44px; box-sizing: border-box; }
+.trv[data-mode="mobile"] .trv-answer { scroll-padding-bottom: 64px; }
+.trv[data-mode="mobile"] .trv-answer .trv-ans-close { order: -2; }
+.trv[data-mode="mobile"] .trv-answer .trv-ans-send:not(:disabled) { position: sticky; bottom: 0; z-index: 1; }
+.trv[data-mode="mobile"] .trv-answer .trv-ans-line { align-items: center; }

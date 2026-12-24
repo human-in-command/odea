@@ -137,9 +137,14 @@ function createLayout({ state, hostName, bar, placeTray, showBar, openSheet, dra
     if (bar) bar.dataset.mode = mode;
   }
 
+  let width = innerWidth;
   function resize() {
     const mode = innerWidth >= BUREAU_WIDTH ? 'bureau' : 'mobile';
-    if (mode === state.mode) return;
+    if (mode === state.mode) {
+      if (mode === 'mobile' && innerWidth !== width) { width = innerWidth; draw(true); }
+      return;
+    }
+    width = innerWidth;
     setMode(mode);
     placeTray();
     // the input of a passage and the selection do not pass from one mode to the other

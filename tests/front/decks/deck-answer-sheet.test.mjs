@@ -1,0 +1,121 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+class FakeElement {
+  constructor(tag = '') {
+    this.tag = tag;
+    this.children = [];
+    this.dataset = {};
+    this.attributes = {};
+    this.listeners = {};
+    this.style = { setProperty() {}, removeProperty() {} };
+    this.classList = { add() {}, remove() {}, toggle() {}, contains: () => false };
+    this.hidden = false;
+    this.ownText = '';
+  }
+  get textContent() { return this.ownText + this.children.map((c) => c.textContent).join(''); }
+  set textContent(v) { this.ownText = String(v); this.children = []; }
+  get firstChild() { return this.children[0] || null; }
+  append(...nodes) {
+    this.children.push(...nodes.map((n) => (n instanceof FakeElement ? n : Object.assign(new FakeElement('#text'), { ownText: String(n) }))));
+  }
+  appendChild(node) { this.append(node); return node; }
+  removeChild(node) { this.children = this.children.filter((c) => c !== node); return node; }
+  replaceChildren(...nodes) { this.children = []; this.ownText = ''; this.append(...nodes); }
+  setAttribute(name, value) { this.attributes[name] = String(value); }
+  getAttribute(name) { return this.attributes[name] ?? null; }
+  removeAttribute(name) { delete this.attributes[name]; }
+  addEventListener(type, fn) { (this.listeners[type] ||= []).push(fn); }
+  removeEventListener() {}
+  fire(type) { for (const fn of this.listeners[type] || []) fn({ type, target: this, preventDefault() {}, stopPropagation() {} }); }
+  querySelector() { return null; }
+  querySelectorAll() { return []; }
+  focus() {}
+  contains() { return false; }
+  before() {}
+}
+
+globalThis.Node = FakeElement;
+globalThis.document = {
+  body: new FakeElement('body'),
+  documentElement: new FakeElement('html'),
+  activeElement: null,
+  createElement: (tag) => new FakeElement(tag),
+  createElementNS: (_, tag) => new FakeElement(tag),
+  createTextNode: (text) => Object.assign(new FakeElement('#text'), { ownText: String(text) }),
+  querySelector: () => null,
+  querySelectorAll: () => [],
+  addEventListener() {},
+  removeEventListener() {},
+};
+globalThis.window = globalThis;
+globalThis.innerWidth = 390;
+globalThis.addEventListener = () => {};
+globalThis.removeEventListener = () => {};
+globalThis.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+
+const { createDeckMobile } = await import('../../../web/js/decks/decks-screen-mobile.js');
+const { filteredView, DEFAULT_CHOICE } = await import('../../../web/js/decks/decks-pure.js');
+
+function findByF(node, f) {
+  if (node.dataset && node.dataset.f === f) return node;
+  for (const c of node.children) {
+    const hit = findByF(c, f);
+    if (hit) return hit;
+  }
+  return null;
+}
+
+function mount(count) {
+  const blocks = [{ id: 2, type: 'text', content: 'A card.', status: 'to_review', version: 1 }];
+  const state = { blocks, current: 2, later: new Set(), sending: new Set(), atEnd: false, mode: 'mobile' };
+  const el = () => new FakeElement('div');
+  const page = { stack: el(), sheet: el(), mProg: el(), mSom: el(), mSec: el(), filterM: el(), actionsM: el(), mToggle: el() };
+  const answerEl = el();
+  const { drawMobile, closeAnswers } = createDeckMobile({
+    ...page, state, center: el(), selBar: el(), answerEl,
+    brs: { has: () => false },
+    block: (id) => blocks.find((b) => b.id === id) || null,
+    choice: () => DEFAULT_CHOICE,
+    words: () => ({}),
+    canWrite: () => true,
+    grid: () => false,
+    banner: () => null,
+    draftBanner: () => null,
+    readOnlyReasonFor: () => '',
+    blockActions: () => null,
+    sectionAttachment: () => null,
+    card: () => el(),
+    decidable: () => true,
+    answersLabel: () => `Vos réponses · ${count.value}`,
+    syncBack: () => {},
+    draw: () => {},
+    drawRemarks: () => {},
+    focusInput: () => {},
+  });
+  drawMobile(filteredView(blocks, 'tout', DEFAULT_CHOICE));
+  const answersButton = findByF(page.actionsM, 'o-answers');
+  page.actionsM.querySelector = (sel) => (sel === '[data-f="o-answers"]' ? answersButton : null);
+  return { answerEl, answersButton, closeAnswers };
+}
+
+test('"Your answers" on a phone shows the count left after a general remark typed in the sheet', () => {
+  const count = { value: 0 };
+  const { answersButton, closeAnswers } = mount(count);
+  assert.ok(answersButton, 'the phone page draws the "Your answers" button');
+  answersButton.fire('click');
+  count.value = 1;
+  closeAnswers();
+  assert.equal(answersButton.textContent, 'Vos réponses · 1');
+});
+
+test('the answer column is a dialog only while the phone sheet is open', () => {
+  const { answerEl, answersButton, closeAnswers } = mount({ value: 0 });
+  assert.equal(answerEl.attributes.role, undefined);
+  assert.equal(answerEl.attributes['aria-label'], undefined);
+  answersButton.fire('click');
+  assert.equal(answerEl.attributes.role, 'dialog');
+  closeAnswers();
+  assert.equal(answerEl.attributes.role, undefined);
+  assert.equal(answerEl.attributes['aria-label'], undefined);
+});

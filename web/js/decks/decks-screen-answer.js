@@ -20,7 +20,7 @@ import { shortName } from './decks-screen-shared.js';
 
 /**
  * What `createDeckAnswer` receives.
- * @typedef {Pick<DeckDeps, 'state' | 'answerEl' | 'tid' | 'docId' | 'brs' | 'isPastRound' | 'canWrite' | 'readOnlyReasonFor' | 'openThread' | 'reopenThread' | 'read' | 'archiveAction' | 'listAction' | 'isNatureReading' | 'exitPast'> & { local: DeckDeps['local'], showBlock: (id: number) => void, fileUnanswered: (unsent: boolean) => void }} AnswerContext
+ * @typedef {Pick<DeckDeps, 'state' | 'answerEl' | 'tid' | 'docId' | 'brs' | 'isPastRound' | 'canWrite' | 'readOnlyReasonFor' | 'openThread' | 'reopenThread' | 'read' | 'archiveAction' | 'listAction' | 'isNatureReading' | 'exitPast'> & { local: DeckDeps['local'], showBlock: (id: number) => void, fileUnanswered: (unsent: boolean) => void, closeAnswers: () => void }} AnswerContext
  */
 
 /**
@@ -102,14 +102,15 @@ function buildNodes({ tid, docId, brs }) {
   const outcome = h('p', { class: 'trv-ans-outcome faint', role: 'status' });
   const file = h('button', { class: 'trv-ans-file', type: 'button', text: tp('te.file_no_reply'), title: tp('te.file_no_reply_tip') });
   const discuss = h('a', { class: 'trv-ans-discuss', href: `/threads/${tid}`, text: tp('te.answer_discuss') });
-  return { sentHead, field, list, send, outcome, file, discuss };
+  const close = h('button', { class: 'btn small trv-ans-close', type: 'button', text: tp('common.close') });
+  return { sentHead, field, list, send, outcome, file, discuss, close };
 }
 
 /** @typedef {ReturnType<typeof buildNodes>} AnswerNodes */
 
 /**
  * What the answer on screen holds.
- * @param {AnswerContext} ctx
+ * @param {Pick<AnswerContext, 'state' | 'brs' | 'docId'>} o
  */
 function answerOf({ state, brs, docId }) {
   return {
@@ -153,9 +154,9 @@ function drawSend(ctx, { field, send, outcome }) {
  */
 function drawAnswerOf(ctx, nodes) {
   const { state, answerEl, canWrite, readOnlyReasonFor, isNatureReading, brs, docId, showBlock } = ctx;
-  const { sentHead, field, list, send, outcome, file, discuss } = nodes;
+  const { sentHead, field, list, send, outcome, file, discuss, close } = nodes;
   const d = state.doc;
-  answerEl.hidden = !d;
+  answerEl.hidden = !d || (state.mode === 'mobile' && !state.answersOpen);
   if (!d) return;
   const readOnly = !canWrite();
   answerEl.classList.toggle('is-readonly', readOnly);
@@ -163,11 +164,12 @@ function drawAnswerOf(ctx, nodes) {
     const actions = readOnlyActions(ctx);
     clear(answerEl);
     appendAll(answerEl, [
+      close,
       h('div', { class: 'trv-review-ro-reason', role: 'status', text: readOnlyReasonFor(null) }),
       actions.length ? h('div', { class: 'trv-review-actions' }, ...actions) : null]);
     return;
   }
-  if (field.parentNode !== answerEl) clear(answerEl).append(sentHead, field, list, send, outcome, file, discuss);
+  if (field.parentNode !== answerEl) clear(answerEl).append(close, sentHead, field, list, send, outcome, file, discuss);
   const sent = answerSent(state);
   answerEl.classList.toggle('is-sent', sent);
   sentHead.hidden = !sent;
@@ -191,16 +193,26 @@ function drawAnswerOf(ctx, nodes) {
 }
 
 /**
+ * The label of "Your answers" on a phone: "Sent" once sent, else the number on "Send".
+ * @param {Pick<AnswerContext, 'state' | 'brs' | 'docId'>} o
+ * @returns {string}
+ */
+export function answersLabelOf(o) {
+  return answerSent(o.state) ? tp('te.answer_sent') : `${tp('te.answer_yours')} · ${answerCount(answerOf(o))}`;
+}
+
+/**
  * the answer column of the deck screen: the remark on the whole deck, "Your answers", one
  * "Send" and filing without answering.
  * @param {AnswerContext} deps
  */
 export function createDeckAnswer({
-  state, local, answerEl, tid, docId, brs, isPastRound, canWrite, readOnlyReasonFor, openThread, reopenThread, read, archiveAction, listAction, isNatureReading, exitPast, showBlock, fileUnanswered,
+  state, local, answerEl, tid, docId, brs, isPastRound, canWrite, readOnlyReasonFor, openThread, reopenThread, read, archiveAction, listAction, isNatureReading, exitPast, showBlock, fileUnanswered, closeAnswers,
 }) {
-  const ctx = /** @type {AnswerContext} */ ({ state, local, answerEl, tid, docId, brs, isPastRound, canWrite, readOnlyReasonFor, openThread, reopenThread, read, archiveAction, listAction, isNatureReading, exitPast, showBlock, fileUnanswered });
+  const ctx = /** @type {AnswerContext} */ ({ state, local, answerEl, tid, docId, brs, isPastRound, canWrite, readOnlyReasonFor, openThread, reopenThread, read, archiveAction, listAction, isNatureReading, exitPast, showBlock: (/** @type {number} */ id) => { closeAnswers(); showBlock(id); }, fileUnanswered });
   const nodes = buildNodes(ctx);
   const drawAnswer = () => drawAnswerOf(ctx, nodes);
+  nodes.close.addEventListener('click', () => closeAnswers());
 
   async function sendAnswer() {
     if (nodes.send.disabled) return;

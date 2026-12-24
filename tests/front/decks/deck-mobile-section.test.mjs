@@ -78,6 +78,7 @@ test('a card drawn on a phone shows the title of its section', () => {
     sectionAttachment: () => null,
     card: () => el(),
     decidable: () => true,
+    answersLabel: () => "",
   });
 
   drawMobile(view);
@@ -112,6 +113,7 @@ test('a card drawn on a phone asks for its diagrams to be drawn (#2337)', async 
       sectionAttachment: () => null,
       card: () => el(),
       decidable: () => true,
+      answersLabel: () => "",
     });
     drawMobile(view);
     // renderMermaid runs its pass asynchronously: wait for the queued microtasks

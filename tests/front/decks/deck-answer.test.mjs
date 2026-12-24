@@ -383,7 +383,7 @@ test('the column lists the answers, keeps the field across rereads, sends, then 
       blocks: [panel(1, 'to_review'), panel(2, 'to_review')], sending: new Set(), busy: false, silentChoices: 0,
     };
     const answer = createDeckAnswer({
-      state, local: { threadState: 'open' }, answerEl, tid: 42, docId: 5,
+      state, local: { threadState: 'open' }, answerEl, closeAnswers: () => {}, tid: 42, docId: 5,
       brs: { read: () => '', keep: () => {}, readDocument: () => draft, keepDocument: (_id, v) => { draft = v; } },
       isPastRound: () => false, canWrite: () => true, readOnlyReasonFor: () => '', openThread: () => true,
       reopenThread: () => {}, read: () => {}, archiveAction: () => {}, listAction: () => {},

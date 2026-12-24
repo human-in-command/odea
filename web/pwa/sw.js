@@ -104,6 +104,7 @@ const MODULES = [
   'decks/decks-filing-pure.js',
   'decks/decks-merge-pure.js',
   'decks/decks-page-drafts.js',
+  'decks/decks-phone-pure.js',
   'decks/decks-proposals-pure.js',
   'decks/decks-pure.js',
   'decks/decks-readonly-pure.js',
