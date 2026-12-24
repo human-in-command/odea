@@ -9,7 +9,7 @@ const HALO_ALPHA = 0.5;
 /**
  * @typedef {import('./network-forest-columns-pure.js').Life} Life
  * @typedef {{ chain: Life[], place: { x: number, z: number } }} HeadColumn
- * @typedef {{ tool: string, x: number, y: number, z: number, work: boolean, rgb: [number, number, number] }} Head
+ * @typedef {{ tool: string, x: number, y: number, z: number, work: boolean, rgb: [number, number, number], lit: number }} Head
  */
 
 /**
@@ -38,7 +38,7 @@ export function haloValues(heads) {
 
 /**
  * @param {HeadColumn[]} columns
- * @param {{ atMs: number, at: number, works: Map<string, boolean>, rgbOf: (code: string) => [number, number, number] | null, toolOf: (agentType: string) => string }} input
+ * @param {{ atMs: number, at: number, works: Map<string, boolean>, lit: Map<string, number>, rgbOf: (code: string) => [number, number, number] | null, toolOf: (agentType: string) => string }} input
  * @returns {Head[]} the heads of the columns with a session at the instant, at the height of the instant
  */
 export function headsAt(columns, input) {
@@ -49,7 +49,7 @@ export function headsAt(columns, input) {
     const rgb = life ? input.rgbOf(life.code) : null;
     if (!life || !rgb) continue;
     out.push({ tool: input.toolOf(life.sess.agent_type), x: column.place.x, y: input.at + 2, z: column.place.z,
-      work: input.works.get(life.code) === true, rgb });
+      work: input.works.get(life.code) === true, rgb, lit: input.lit.get(column.chain[0].code) ?? 0 });
   }
   return out;
 }

@@ -111,7 +111,7 @@ export function disposeHeads(h) {
 
 /**
  * @param {any} h
- * @param {{ tool: string, x: number, y: number, z: number, work: boolean, rgb: [number, number, number] }[]} heads
+ * @param {{ tool: string, x: number, y: number, z: number, work: boolean, rgb: [number, number, number], lit: number }[]} heads
  * @param {number} width
  * @param {number} height
  */
@@ -136,7 +136,7 @@ export function frameHeads(h, heads, width, height) {
     const a = e.geometry.getAttribute('iA').array, c = e.geometry.getAttribute('iC').array;
     list.forEach((head, i) => {
       a.set([head.x, head.y, head.z, head.work ? 24 : -13], i * 4);
-      c.set([head.rgb[0], head.rgb[1], head.rgb[2], 0], i * 4);
+      c.set([head.rgb[0], head.rgb[1], head.rgb[2], head.lit], i * 4);
     });
     e.geometry.getAttribute('iA').needsUpdate = true;
     e.geometry.getAttribute('iC').needsUpdate = true;

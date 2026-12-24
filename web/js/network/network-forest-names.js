@@ -125,7 +125,8 @@ export function followNames(n, project) {
  * @param {any} n the names of the view
  * @param {{ atMs: number, at: number, camera: { x: number, y: number, z: number }, distance: number, width: number, height: number,
  *   columns: { chain: any[], place: { x: number, z: number } }[], threads: any[], subjects: Map<string, string>,
- *   islands: { repo: string, x: number, z: number, R: number }[], works: Map<string, boolean>, chosen: string | null }} data
+ *   islands: { repo: string, x: number, z: number, R: number }[], works: Map<string, boolean>, chosen: string | null,
+ *   links: { people: Map<string, number>, threads: Set<number> } }} data
  * @param {(x: number, y: number, z: number) => { x: number, y: number, z: number }} project
  * @returns {{ inputs: any[], reserved: { x: number, y: number, w: number, h: number }[] }} the candidates by rank and the boxes kept free
  */
@@ -136,9 +137,13 @@ export function candidatesOf(n, data, project) {
   const reserved = [];
   /** @type {any[]} */
   const sessions = [];
+  /** @type {Set<string>} */
+  const linkedRepos = new Set();
   for (const col of data.columns) {
     const life = lifeAt(col.chain, data.atMs);
     if (!life) continue;
+    if (data.chosen !== null && !data.links.people.has(col.chain[0].code)) continue;
+    if (data.links.people.has(col.chain[0].code)) linkedRepos.add(col.chain[0].sess.repo);
     const working = data.works.get(life.code) === true;
     const p = project(col.place.x, at, col.place.z);
     if (working && p.z < 1) reserved.push({ x: p.x - 9, y: p.y - 24, w: 18, h: 25 });
@@ -154,6 +159,7 @@ export function candidatesOf(n, data, project) {
   const threads = [];
   for (const t of data.threads) for (const web of t.webs) {
     if (!(data.atMs >= web.y0Ms && data.atMs < web.y1Ms)) continue;
+    if (data.chosen !== null && !data.links.threads.has(t.thread)) continue;
     const text = threadText(data.subjects.get(String(t.thread)) ?? '');
     const size = sizeOf(n, text, 'thread');
     const dist = dist3(web.node.x, at, web.node.z);
@@ -168,6 +174,7 @@ export function candidatesOf(n, data, project) {
   const projects = [];
   if (data.distance > PROJECT_DISTANCE) {
     for (const isl of data.islands) {
+      if (data.chosen !== null && !linkedRepos.has(isl.repo)) continue;
       const dx = c.x - isl.x, dz = c.z - isl.z, q = Math.hypot(dx, dz);
       if (q <= 0) continue;
       const r = isl.R + 46;

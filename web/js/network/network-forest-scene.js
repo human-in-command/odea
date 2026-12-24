@@ -25,6 +25,7 @@ import { PLACE_EVERY_MS } from './network-forest-names-pure.js';
 import { candidatesOf, followNames, layoutNames, makeNames } from './network-forest-names.js';
 import { toolOf } from './network-identity-pure.js';
 import { haloValues, headsAt, workingAt } from './network-forest-heads-pure.js';
+import { linksOf } from './network-forest-choice-pure.js';
 export { NAME_RETURN_WAIT_MS } from './network-view-names-pure.js';
 import { lives } from './network-forest-time.js';
 
@@ -130,10 +131,12 @@ function updateInstant(v, minute) {
   const s = v.state;
   setInstant(v.columnsView, levelOf(s.at), s.d, ((v.builtAt - minute) / MINUTE) * UNIT);
   const seconds = Math.round(s.at * 60);
-  const key = `${seconds}|${minute}|${v.columnsEpoch}`;
+  const key = `${seconds}|${minute}|${v.columnsEpoch}|${v.choiceKey}`;
   if (key === v.statesKey) return;
   v.statesKey = key;
-  setStates(v.columnsView, columnStates(v.columns, minute + seconds * 1000, minute, (code) => v.colour.get(code) ?? null));
+  const links = linksAt(v, minute + seconds * 1000);
+  setStates(v.columnsView, columnStates(v.columns, minute + seconds * 1000, minute, (code) => v.colour.get(code) ?? null,
+    (root) => links.people.get(root) ?? 0));
 }
 
 /**
@@ -269,6 +272,17 @@ function focusFrame(v, dt, pick) {
     v.currentChoice = choice;
     if (v.msg) setChoice(v.msg, choice ?? { thread: null, root: null });
   }
+  if (v.columnsView) v.columnsView.shared.uFocus.value = v.fk;
+  if (v.heads) v.heads.uniforms.uFocus.value = v.fk;
+}
+
+/**
+ * @param {any} v
+ * @param {number} atMs the instant looked at
+ * @returns {import('./network-forest-choice-pure.js').Links} the links of the choice at the instant
+ */
+function linksAt(v, atMs) {
+  return linksOf(v.currentChoice || { thread: null, root: null }, v.msg ? v.msg.threads : [], atMs);
 }
 
 /**
@@ -511,7 +525,7 @@ function headsFrame(v, atMs, at, nowMs) {
     v.heads = makeHeads(v.THREE, !!v.model.light);
     v.scene.add(v.heads.group);
   }
-  const heads = headsAt(v.columns, { atMs, at, works: workingAt(v.columns, atMs, nowMs),
+  const heads = headsAt(v.columns, { atMs, at, works: workingAt(v.columns, atMs, nowMs), lit: linksAt(v, atMs).people,
     rgbOf: (/** @type {string} */ code) => v.colour.get(code) ?? null, toolOf });
   frameHeads(v.heads, heads, v.width, v.height);
   if (v.msg) setHalos(v.msg, haloValues(heads));
@@ -532,7 +546,7 @@ function namesFrame(v, atMs, at, s, nowMs) {
   if (Date.now() - v.names.layAt >= PLACE_EVERY_MS) {
     const data = { atMs, at, camera: v.camera.position, distance: s.d, width: v.width, height: v.height, columns: v.columns,
       threads: v.msg ? v.msg.threads : [], subjects: v.model.threads, islands: v.msg ? v.msg.islands : [],
-      works: workingAt(v.columns, atMs, nowMs), chosen: s.pick ?? null };
+      works: workingAt(v.columns, atMs, nowMs), chosen: s.pick ?? null, links: linksAt(v, atMs) };
     const cand = candidatesOf(v.names, data, project);
     layoutNames(v.names, { inputs: cand.inputs, reserved: cand.reserved, width: v.width, height: v.height, distance: s.d,
       nowMs: Date.now() }, project);
