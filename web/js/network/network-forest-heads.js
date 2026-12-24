@@ -5,6 +5,7 @@ import { toLight } from './network-forest-messages.js';
 
 const SIZE = 64;
 const HALF = SIZE / 2;
+const SIGN_SCALE = 0.52;
 
 /**
  * @param {string} tool
@@ -16,7 +17,12 @@ function discOf(tool) {
   canvas.height = SIZE;
   const g = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
   g.fillStyle = '#ffffff';
+  g.save();
+  g.translate(HALF, HALF);
+  g.scale(SIGN_SCALE, SIGN_SCALE);
+  g.translate(-HALF, -HALF);
   icosaSign(g, tool, HALF);
+  g.restore();
   const mask = g.getImageData(0, 0, SIZE, SIZE).data;
   const out = new Uint8Array(SIZE * SIZE * 4);
   for (let y = 0; y < SIZE; y++) {
@@ -24,7 +30,7 @@ function discOf(tool) {
       const dx = (x + 0.5) / HALF - 1, dy = (y + 0.5) / HALF - 1, d = Math.hypot(dx, dy);
       const i = (y * SIZE + x) * 4;
       out[i] = d > 0.72 && d < 0.91 ? 255 : 0;
-      out[i + 1] = mask[i + 3];
+      out[i + 1] = mask[((SIZE - 1 - y) * SIZE + x) * 4 + 3];
       out[i + 2] = 0;
       out[i + 3] = d < 0.91 ? 255 : 0;
     }
