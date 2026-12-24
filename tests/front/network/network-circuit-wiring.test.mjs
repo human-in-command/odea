@@ -153,3 +153,8 @@ test('names are chosen at a pace, and a label is measured when what it says chan
   assert.equal(reads, settled);
   assert.deepEqual(pending.map((p) => p.el.style.opacity), ['', '']);
 });
+
+test('a tower takes no more corners than its lobes need, so that 189 of them stay light', async () => {
+  const { outlineOf, CIRCUIT_LEVELS } = await load('network/network-circuit-towers.js');
+  for (const level of CIRCUIT_LEVELS) assert.equal(outlineOf(level).length, 72, level);
+});

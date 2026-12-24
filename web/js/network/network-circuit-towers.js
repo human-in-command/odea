@@ -12,10 +12,11 @@ import { levelSection } from './network-level-shape-pure.js';
  */
 
 export const CIRCUIT_LEVELS = ['basic', 'standard', 'advanced', 'expert', 'max'];
+const OUTLINE_STEP = 5;
 
 /** @param {string} level */
-function outlineOf(level) {
-  return levelSection(level).points.filter((_, i) => i % 2 === 0).map((p) => [-p.y, p.x]);
+export function outlineOf(level) {
+  return levelSection(level).points.filter((_, i) => i % OUTLINE_STEP === 0).map((p) => [-p.y, p.x]);
 }
 
 /** @param {Lib3d} T @param {string} level */
