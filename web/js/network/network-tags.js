@@ -50,7 +50,7 @@ import { withSomeoneElse } from './network-g5-pure.js';
 /**
  * What the labels read in the scene state.
  * @typedef {{permanentes: Set<string>|null, nbrs?: Set<string>|null, hoverNode: SceneNode|null,
- *   nodes: Map<string, SceneNode>, labels: Map<string, TagElement>, cityTalking?: Set<string>, cityRings?: Map<string, unknown>, cityShown?: Set<string>,
+ *   nodes: Map<string, SceneNode>, labels: Map<string, TagElement>, cityTalking?: Set<string>, cityRings?: Map<string, unknown>, cityGoldIds?: Set<string>|null, cityShown?: Set<string>,
  *   courbes?: Map<number, number[]>|null,
  *   courbesJour?: {series: Map<number, number[]>, debutMs: number}|null}} TagsGraph
  */
@@ -89,7 +89,7 @@ function namedInView(key, el, radius) {
   // in a replay, a lead at rest is named discreetly: the bold names are those at work then
   const rank = n.__rank || 0;   // 0 and none read the same
   const lead = rank > 0 && replayCut() === null, afar = !viewZoomedIn() && !rendered().forest;
-  const golden = !rendered().forest && !!g.cityRings?.has(key), look = `${lead}|${afar}|${golden}`;
+  const golden = !rendered().forest && !!(g.cityRings?.has(key) || g.cityGoldIds?.has(key)), look = `${lead}|${afar}|${golden}`;
   if (el.__look !== look) {   // hundreds of labels at each image: touched only when they change
     el.__look = look;
     el.classList.toggle('lead', lead);
@@ -262,7 +262,7 @@ export function resolveTagsG5(pending, wL, hTotal, hover, islands) {
     p.sess = !!(n && n.sess); p.fil = !!(n && n.fil);
     p.level = p.sess ? n?.__rank || 0 : 0;
     // a thread of the human hangs over the towers: its name comes with those of the leads
-    p.leads = p.level > 0 || (!rendered().forest && !!graph.cityRings?.has(p.key));
+    p.leads = p.level > 0 || (!rendered().forest && !!(graph.cityRings?.has(p.key) || graph.cityGoldIds?.has(p.key)));
     p.repo = p.sess ? repoG5(n) : null;
     p.garde = p.hum || p.key === hover;
     const works = p.sess && !p.el.classList.contains('repos');

@@ -207,7 +207,7 @@ function drawTowers(/** @type {any} */ g, /** @type {any} */ V, /** @type {any} 
   }
   g.towerRises = rises;
   if (round) drawCircuit(g, V, scene, circuit);
-  drawLine(V, scene, heads);
+  drawLine(V, scene, round ? new Map() : heads);
   drawSparks(V, scene, now);
   const make = { solid: () => towers(V.THREE, solid, true, light), fading: () => towers(V.THREE, fading, false, light, true),
     outline: () => towers(V.THREE, outline, false, light),

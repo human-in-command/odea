@@ -1,0 +1,149 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { G5 } from '../../../web/js/network/network-g5-measures-pure.js';
+import { circuitSeating, circuitShownTracks, circuitSpread, circuitTrackWidth, trackHeat, trackOpacity, CIRCUIT_GROUNDS, CIRCUIT_HUMAN, CIRCUIT_ROUTING } from '../../../web/js/network/network-circuit-tracks-pure.js';
+import { ROUND, clearSpot, lengthOf, pointAt, trackRouter, waysOf } from '../../../web/js/network/network-city-tracks-pure.js';
+import { placeCircuitGrounds, planCity } from '../../../web/js/network/network-city-plan-pure.js';
+
+test('a track is as wide as those who take part, up to a most', () => {
+  assert.deepEqual([2, 3, 5, 20].map((n) => Math.round(circuitTrackWidth(n) * 10) / 10), [3, 5.2, 9.6, 10.2]);
+});
+
+test('brightness rises with the messages of the last hour, in five steps, the human brighter', () => {
+  assert.deepEqual([0, 1, 8, 30, 500].map(trackHeat), [0, 0.2, 0.6, 1, 1]);
+  assert.equal(Math.round(trackOpacity(0, false, false) * 1000) / 1000, 0.289);
+  assert.equal(Math.round(trackOpacity(1, false, true) * 1000) / 1000, 0.874);
+  assert.equal(Math.round(trackOpacity(1, true, true) * 100) / 100, 0.95);
+});
+
+test('the room between two sessions shrinks from 30 to 60 sessions', () => {
+  assert.deepEqual([1, 30, 45, 60, 200].map((n) => Math.round(circuitSpread(n) * 1000) / 1000), [1.5, 1.5, 1.225, 0.95, 0.95]);
+});
+
+const plots = [{ repo: 'a', x: -260, z: 120, R: 150 }, { repo: 'b', x: 260, z: 120, R: 150 }];
+const towers = [['a1', -300, 80], ['a2', -220, 80], ['a3', -260, 190], ['a4', -340, 150], ['b1', 220, 90], ['b2', 300, 160], ['b3', 250, 200]]
+  .map(([id, x, z]) => ({ id, x, z, r: 12, repo: id[0] })).concat({ id: 'me', x: 0, z: 0, r: CIRCUIT_HUMAN, repo: '' });
+const nets = [{ id: 't1', ends: ['a1', 'a2'] }, { id: 't2', ends: ['a1', 'a2', 'a3', 'a4'] }, { id: 't3', ends: ['b1', 'b2', 'b3', 'me'] },
+  { id: 't4', ends: ['a2', 'me'] }, { id: 't5', ends: ['b1', 'me'] }, { id: 't6', ends: ['a3', 'b3'] }];
+const laid = (how) => { const router = trackRouter(towers, plots, nets, new Map(), how); router.lay(); return router.board; };
+const circuit = { ...CIRCUIT_ROUTING, human: 'me' };
+
+const cityBoard = [
+  ['t1', [['a1', 80, 2]]],
+  ['t2', [['a1', 53, 3], ['a2', 71, 3], ['a3', 74, 3], ['a4', 79, 3]]],
+  ['t4', [['a2', 252, 3]]],
+  ['t3', [['b1', 47, 3], ['b3', 84, 3], ['b2', 105, 3], ['me', 264, 3]]],
+  ['t5', [['b1', 266, 5]]],
+  ['t6', [['a3', 517, 3]]],
+];
+
+test('without settings the board is the one the city laid before the Circuit had any', () => {
+  assert.deepEqual([...laid(undefined)].map(([id, l]) => [id, l.tracks.map((t) => [t.end, Math.round(lengthOf(t.points)), t.points.length])]), cityBoard);
+  assert.ok([...laid(undefined).values()].every((l) => l.tracks.every((t) => !t.drawn)));
+});
+
+test('tracks of a thread join in a trunk, and a message still has the whole way', () => {
+  const board = laid(circuit), joined = [...board.values()].flatMap((l) => l.tracks.filter((t) => t.drawn).map((t) => [l, t]));
+  assert.ok(joined.length > 0);
+  for (const [l, t] of joined) {
+    assert.ok(lengthOf(t.drawn) < lengthOf(t.points));
+    const way = waysOf(l, l.sig.split(' ').map((s) => s.slice(0, s.lastIndexOf('@')))).ways.get(t.end);
+    assert.deepEqual(way.at(-1), l.pad);
+  }
+});
+
+test('no two rings overlap, none is under a tower, and a ring of the human stands near the session', () => {
+  const board = laid(circuit);
+  const hubs = [...board].map(([id, l]) => [id, waysOf(l, l.sig.split(' ').map((s) => s.slice(0, s.lastIndexOf('@')))).hub]);
+  for (const [i, [a, p]] of hubs.entries()) {
+    for (const [b, q] of hubs.slice(i + 1)) assert.ok(Math.hypot(p.x - q.x, p.z - q.z) >= 2 * ROUND - 1, `${a} and ${b}`);
+    for (const t of towers) assert.ok(Math.hypot(p.x - t.x, p.z - t.z) > t.r, `${a} under ${t.id}`);
+  }
+  for (const [id, session] of [['t4', 'a2'], ['t5', 'b1']]) {
+    const hub = hubs.find(([k]) => k === id)[1], s = towers.find((t) => t.id === session);
+    assert.ok(Math.hypot(hub.x - s.x, hub.z - s.z) < Math.hypot(hub.x, hub.z), id);
+  }
+});
+
+test('the grounds leave the human an empty circle, do not overlap, and a held one stays', () => {
+  const grounds = [['a', 180], ['b', 120], ['c', 60], ['d', 40]].map(([repo, R]) => ({ repo, R, usual: R * 0.6, x: 0, z: 0 }));
+  placeCircuitGrounds(grounds, 45, new Map([['d', { x: 900, z: 900 }]]));
+  assert.deepEqual([grounds[3].x, grounds[3].z], [900, 900]);
+  for (const [i, g] of grounds.entries()) {
+    assert.ok(Math.hypot(g.x, g.z + 40) >= CIRCUIT_GROUNDS.clear + g.R, g.repo);
+    for (const o of grounds.slice(i + 1)) assert.ok(Math.hypot(g.x - o.x, g.z - o.z) >= g.R + o.R, `${g.repo} ${o.repo}`);
+  }
+});
+
+test('a hidden participant leaves the others their whole way, not a branch off a trunk no one draws', () => {
+  const tracks = [{ end: 'a', drawn: undefined }, { end: 'b', drawn: 'to the trunk' }, { end: 'c', drawn: 'to the trunk' }];
+  const shown = (hidden) => circuitShownTracks(tracks, ['a', 'b', 'c'], (e) => e !== hidden).map((s) => [s.track.end, s.trunk]);
+  assert.deepEqual(shown(null), [['a', undefined], ['b', 'to the trunk'], ['c', 'to the trunk']]);
+  assert.deepEqual(shown('a'), [['b', undefined], ['c', undefined]]);
+});
+
+test('the more sessions stand in crowns, the fewer orders are tried around them', () => {
+  assert.deepEqual([4, 20, 28, 40, 62, 200].map((n) => circuitSeating(n).orders), [200, 200, 102, 50, 24, 24]);
+});
+
+test('the ring of a track of two reaches the one free stretch, beyond where the city looks', () => {
+  const laidNet = { sig: 'a@0 b@1', tracks: [{ net: 'n', end: 'a', points: [{ x: 0, z: 0 }, { x: 400, z: 0 }] }], cells: [], pad: null };
+  const wide = [{ id: 'a', repo: 'p', x: 0, z: 0, r: 360 }, { id: 'b', repo: 'p', x: 400, z: 0, r: 12 }];
+  const at = pointAt(laidNet.tracks[0].points, clearSpot(laidNet, new Map([['n', laidNet]]), wide, 'me'));
+  assert.ok(at.x >= 360 + ROUND && at.x <= 400 - 12 - ROUND, `${at.x}`);
+});
+
+test('a project of sixty where nobody launched anybody crosses no more than in the city', () => {
+  let seed = 3; const rnd = (n) => { seed = (seed * 48271) % 2147483647; return seed % n; };
+  const members = Array.from({ length: 60 }, (_, i) => ({ id: `s${i}`, started: 1000 + i, repo: 'p', code: `c${i}`, launcher: null, isMine: true }));
+  const threads = Array.from({ length: 30 }, (_, k) => { const who = new Set(); while (who.size < (k % 4 ? 2 : 4)) who.add(`s${rnd(60)}`); return { id: `t${k}`, ends: [...who] }; });
+  const crossings = (circuit) => {
+    const at = new Map(planCity(members.map((m) => ({ ...m })), { ...G5, nets: threads, circuit }).m.map((n) => [n.id, { x: n.lx, z: n.lz }]));
+    const lines = threads.flatMap(({ ends }, k) => {
+      const p = ends.map((e) => at.get(e)), mid = { x: p.reduce((s, q) => s + q.x, 0) / p.length, z: p.reduce((s, q) => s + q.z, 0) / p.length };
+      return p.length === 2 ? [[p[0], p[1], k]] : p.map((q) => [q, mid, k]);
+    });
+    const side = (a, b, c) => Math.sign((b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x));
+    return lines.reduce((sum, [a, b, k], i) => sum + lines.slice(i + 1).filter(([c, d, o]) => o !== k
+      && side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0).length, 0);
+  };
+  const circuit = crossings(true), city = crossings(false);
+  assert.ok(circuit <= city, `${circuit} against ${city}`);
+});
+
+test('a ring rather touches another ring than go under a tower', () => {
+  const track = (end, x1) => ({ sig: 'a@0 b@1', tracks: [{ net: 'n', end, points: [{ x: 0, z: 0 }, { x: x1, z: 0 }] }], cells: [], pad: null });
+  const mine = track('a', 400), other = { ...track('a', 1), pad: { x: 374, z: 0 } };
+  const wide = [{ id: 'a', repo: 'p', x: 0, z: 0, r: 360 }, { id: 'b', repo: 'p', x: 400, z: 0, r: 12 }];
+  const at = pointAt(mine.tracks[0].points, clearSpot(mine, new Map([['n', mine], ['o', other]]), wide, 'me'));
+  assert.ok(at.x >= 360 + ROUND - 2.7 && at.x <= 388 - ROUND + 2.7, `${at.x}`);
+});
+
+test('a ring left under another by the first pass moves off it', () => {
+  const at = (id, x, z, r) => ({ id, repo: 'p', x, z, r });
+  const spots = [at('a', 130, 0, 12), at('b', 270, 0, 12), at('c', 200, -150, 130), at('d', 200, 150, 130)];
+  const kept = (id, ...ends) => [id, { sig: ends.map((t) => `${t.id}@${t.x},${t.z}`).join(' '), cells: [[]], pad: null,
+    tracks: [{ net: id, end: ends[0].id, points: ends.map(({ x, z }) => ({ x, z })) }] }];
+  const short = kept('n', spots[0], spots[1]);
+  short[1].spot = 0.5;
+  const router = trackRouter(spots, [{ repo: 'p', x: 200, z: 0, R: 400 }], [{ id: 'n', ends: ['a', 'b'] }, { id: 'o', ends: ['c', 'd'] }],
+    new Map([short, kept('o', spots[2], spots[3])]), { human: 'me' });
+  router.lay();
+  const [p, q] = [...router.board.values()].map((l) => pointAt(l.tracks[0].points, l.spot));
+  assert.ok(Math.hypot(p.x - q.x, p.z - q.z) >= 2 * ROUND - 1, `${p.x},${p.z} on ${q.x},${q.z}`);
+});
+
+test('a ring of a thread without the human stays off their circle', () => {
+  const laidNet = { sig: 'a@-100,0 b@100,0', tracks: [{ net: 'n', end: 'a', points: [{ x: -100, z: 0 }, { x: 100, z: 0 }] }], cells: [], pad: null };
+  const towers = [{ id: 'a', repo: 'p', x: -100, z: 0, r: 8 }, { id: 'b', repo: 'p', x: 100, z: 0, r: 8 }, { id: 'me', repo: '', x: 0, z: 0, r: CIRCUIT_HUMAN }];
+  const at = pointAt(laidNet.tracks[0].points, clearSpot(laidNet, new Map([['n', laidNet]]), towers, 'me'));
+  assert.ok(Math.hypot(at.x, at.z) >= 70, `${at.x}`);
+});
+
+test('a ring rather bites a tower by a hair than touch another ring', () => {
+  const laidNet = { sig: 'a@0 c@600', tracks: [{ net: 'n', end: 'a', points: [{ x: 0, z: 0 }, { x: 600, z: 0 }] }], cells: [], pad: null };
+  const towers = [{ id: 'a', repo: 'p', x: 0, z: 0, r: 360 }, { id: 'b', repo: 'p', x: 400, z: 0, r: 22.4 }, { id: 'c', repo: 'p', x: 600, z: 0, r: 149.6 }];
+  const other = { ...laidNet, pad: { x: 437, z: 0 } };
+  const at = pointAt(laidNet.tracks[0].points, clearSpot(laidNet, new Map([['n', laidNet], ['o', other]]), towers, 'me'));
+  assert.ok(at.x < 400, `${at.x}`);
+});

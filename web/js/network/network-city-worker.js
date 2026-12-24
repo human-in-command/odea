@@ -30,7 +30,7 @@ const DRAFT = 30;
 const scope = /** @type {any} */ (globalThis);
 if (scope.WorkerGlobalScope && scope instanceof scope.WorkerGlobalScope) {
   scope.addEventListener('message', (/** @type {MessageEvent} */ { data }) => {
-    const router = trackRouter(data.towers, data.plots, data.nets, data.kept);
+    const router = trackRouter(data.towers, data.plots, data.nets, data.kept, data.how);
     if (router.fresh >= DRAFT && !router.lay(() => router.drafted)) scope.postMessage({ asked: data.asked, board: router.board, draft: true });
     router.lay();
     scope.postMessage({ asked: data.asked, board: router.board, draft: false });

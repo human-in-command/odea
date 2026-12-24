@@ -10,7 +10,9 @@
  */
 
 import { releaseLater } from './network-release.js';
-import { askRings, clearRings, drawRings, goldWay, hungAt } from './network-city-rings.js';
+import { askRings, clearRings, drawRings, goldWay, hungAt, theHuman } from './network-city-rings.js';
+import { circuitTracks, reveal } from './network-circuit-tracks.js';
+import { CIRCUIT_HUMAN, CIRCUIT_ROUTING, circuitTrackWidth } from './network-circuit-tracks-pure.js';
 import { groundTint } from './network-city-towers.js';
 import { dropOf } from './network-city-drop-pure.js';
 import { MESSAGE_LIFT, THREAD_LIFT, groundRing, thereAt } from './network-city-threads-pure.js';
@@ -71,18 +73,22 @@ function flat(V, points, color, opacity, order) {
 export function askBoard(towers, plots) {
   const g = /** @type {any} */ (graph);
   g.cityStamp = (g.cityStamp || 0) + 1;
+  const round = !!rendered().circuit, me = round ? theHuman() : null;
+  if (me) towers = [...towers, { id: me.id, repo: '', x: 0, z: 0, r: CIRCUIT_HUMAN }];
+  const how = me ? { ...CIRCUIT_ROUTING, human: me.id } : {};
+  if (g.cityBoardRound !== round) { g.cityBoardRound = round; g.cityBoard = g.cityHubs = g.cityWays = null; }
   const { nets, hung } = threadNets();
   askRings(hung.map((n) => ({ ...n, wrote: writers(g, n.id) })), towers);
-  const sig = JSON.stringify([towers.map((t) => [t.id, Math.round(t.x), Math.round(t.z), t.r]), nets]);
+  const sig = JSON.stringify([towers.map((t) => [t.id, Math.round(t.x), Math.round(t.z), t.r]), nets, how]);
   if (sig === g.cityBoardAsked) return;
   g.cityBoardAsked = sig;
   g.cityRouter = null;
   const known = boards.get(sig);   // an instant seen before is found again at once
   if (known) { takeBoard(g, known); return; }
   if (!towers.length) return;
-  g.cityWaiting = { asked: sig, towers, plots, nets };
+  g.cityWaiting = { asked: sig, towers, plots, nets, how };
   if (laborer(g)) sendWaiting(g);
-  else g.cityRouter = trackRouter(towers, plots, nets, g.cityBoard || new Map());
+  else g.cityRouter = trackRouter(towers, plots, nets, g.cityBoard || new Map(), how);
 }
 
 /** The boards of the last instants asked, the oldest first. @type {Map<string, any>} */
@@ -116,6 +122,9 @@ export function threadNets() {
     else if (source.humain && !source.invite && !source.teammate) gold.add(target.id);
   }
   const all = [...ends].map(([id, who]) => ({ id, ends: who }));
+  const me = rendered().circuit ? theHuman() : null;
+  g.cityGoldIds = me ? gold : null;
+  if (me) return { nets: all.map((n) => (gold.has(n.id) ? { ...n, ends: [...n.ends, me.id] } : n)), hung: [] };
   return { nets: all.filter((n) => !gold.has(n.id)), hung: all.filter((n) => gold.has(n.id)) };
 }
 
@@ -243,7 +252,7 @@ function goldLook(/** @type {any} */ g, /** @type {string} */ id) {
 function talking(/** @type {any} */ g) {
   if (replayCut() !== null) return new Set();
   const said = [...(g.cityBoard || new Map()).keys()].map((id) => ({ id, n: threadOf(g, id)?.recent || 0 })).filter((t) => t.n > 0);
-  const golden = [...(g.cityRings || new Map()).keys()].filter((id) => goldLook(g, id).look !== 'silent');
+  const golden = [...(g.cityGoldIds || (g.cityRings || new Map()).keys())].filter((id) => goldLook(g, id).look !== 'silent');
   return new Set([...golden, ...said.sort((a, b) => b.n - a.n || (a.id < b.id ? -1 : 1)).slice(0, NAMED).map((t) => t.id)]);
 }
 
@@ -279,6 +288,7 @@ export function drawCityThreads() {
   }
   advanceBoard(g);
   standOnHubs(g);
+  reveal.value = g.circuitLife?.reach ?? 1e5;
   for (const v of g.tviz.values()) v.edges.visible = false;   // the round stands for the diamond
   g.cityShown = new Set([...(g.cityBoard || new Map()).keys(), ...(g.cityRings || new Map()).keys()]);
   if (!g.netEnds) readNets(g);
@@ -291,7 +301,9 @@ export function drawCityThreads() {
   g.cityTalking = talking(g);
   discard(scene, g.cityLines);
   // the silent first: what is alive lies over it
-  g.cityLines = lots(g, V).sort((a, b) => a.opacity - b.opacity).map((d, i) => flat(V, d.points, d.color, d.opacity, 1 + i * 0.001));
+  g.cityLines = rendered().circuit ? circuitTracks(g, V, { forward: (id) => forward(g, id),
+    said: (id) => hourMessages(threadOf(g, id), filteredWindow(), replayCut()) })
+    : lots(g, V).sort((a, b) => a.opacity - b.opacity).map((d, i) => flat(V, d.points, d.color, d.opacity, 1 + i * 0.001));
   for (const m of g.cityLines) scene.add(m);
 }
 
@@ -322,7 +334,8 @@ export function drawCityMessages(active) {
     if (!l || linkShown(l) < 1) continue;
     const id = l.target.id, ground = g.cityWays?.get(`${id}|${l.source.id}`), gold = ground ? null : goldWay(l.source, id);
     const way = ground ? ground.map((/** @type {{x: number, z: number}} */ p) => ({ x: p.x, y: MESSAGE_LIFT, z: p.z })) : gold?.way || [];
-    const width = ground ? Math.max(DROP_LEAST, trackWidth(g.netEnds?.get(id)?.size || 0)) : gold?.width || 0;
+    const who = (g.netEnds?.get(id)?.size || 0) + (g.cityGoldIds?.has(id) ? 1 : 0);
+    const width = ground ? Math.max(DROP_LEAST, rendered().circuit ? circuitTrackWidth(who) : trackWidth(who)) : gold?.width || 0;
     if (gold) g.cityCarried.add(`${id}|${l.source.id}`);
     const made = dropOf(way, x.p, x.sens === 'livraison' ? -1 : 1, width, !ground);
     if (made) g.cityMessages.push(faded(V, made.shade, message.shade, 5), faded(V, made.drop, message.heart, 5.5));

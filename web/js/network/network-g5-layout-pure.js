@@ -5,7 +5,7 @@
  * Pure logic: neither DOM nor network.
  */
 
-import { placeGrounds, planCity } from './network-city-plan-pure.js';
+import { placeCircuitGrounds, placeGrounds, planCity } from './network-city-plan-pure.js';
 import { seatCity } from './network-city-places-pure.js';
 import { circularMeanAngle, g5PointAngle, g5ThreadAngle, resolveCompassSlots } from './network-g5-angles-pure.js';
 import { GLIDE, applyGlide, membership, placesOf, planGlide } from './network-g5-glide-pure.js';
@@ -48,7 +48,7 @@ import { apart, placeProjects, seatProject } from './network-places-pure.js';
  * @typedef {ReturnType<typeof g5Perimeter>} Perimeter
  * @typedef {Map<string, {x: number, y: number, z: number, r?: number}>} ThreadPlaces
  * @param {Settings} r @param {string} repo @param {Session[]} members
- * @returns {{m: SeatedSession[], R: number, groves?: Island['groves'], kept?: Ground}}
+ * @returns {{m: SeatedSession[], R: number, usual?: number, groves?: Island['groves'], kept?: Ground}}
  */
 function seatIn(r, repo, members) {
   // the seating writes `lx`, `lz` on every member; `x`, `z` follow from `g5SessionPositions`
@@ -72,18 +72,18 @@ function g5Targets(m, unseen) {
   for (const repo of repos) {
     const drawn = byRepository.get(repo) || [];
     const members = r.city && !r.plan ? [...drawn, .../** @type {Session[]} */ (unseen.filter((n) => n.repo === repo))] : drawn;
-    const { m: seated, R, groves, kept } = seatIn(r, repo, members);
+    const { m: seated, R, usual, groves, kept } = seatIn(r, repo, members);
     if (kept) seats.set(repo, { ...kept, at: r.seats?.get(repo)?.at });
     sizes.set(repo, seated.length);
     const shown = new Set(drawn.map((n) => n.id));
     const here = seated.filter((n) => shown.has(n.id));
-    O.push({ repo, m: here, R, x: 0, z: 0, working: here.filter((n) => n.working).length, groves });
+    O.push({ repo, m: here, R, ...(usual && { usual }), x: 0, z: 0, working: here.filter((n) => n.working).length, groves });
   }
   O.sort((a, b) => cmp(a.repo, b.repo));
   // the plan of the city places every ground itself, but for those lent to a team
   if (!r.plan || lentShares.size) placeProjects(O, r.city ? { ...r, islandGap: r.plan ? PLAN_AIR : CITY_AIR } : r, lentShares);
   if (r.city) {
-    if (r.plan) placeGrounds(O.filter((i) => !lentShares.has(i.repo)), PLAN_AIR, groundsHeld(seats));
+    if (r.plan) (r.circuit ? placeCircuitGrounds : placeGrounds)(O.filter((i) => !lentShares.has(i.repo)), PLAN_AIR, groundsHeld(seats));
     else frontRow(O, sizes, lentShares);
     holdSpots(O, seats, lentShares);
   }

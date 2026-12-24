@@ -28,7 +28,7 @@ function draws(seed = 7) {
  * two is a star around the middle of its sessions.
  * @param {Map<string, At>} at @param {Net[]} nets
  */
-function linesOf(at, nets) {
+function linesOf(at, nets, crossing = CROSSING) {
   const ids = [...at.keys()], index = new Map(ids.map((id, i) => [id, i]));
   const px = Float64Array.from(ids, (id) => /** @type {At} */ (at.get(id)).x), pz = Float64Array.from(ids, (id) => /** @type {At} */ (at.get(id)).z);
   /** @type {number[][]} */ const members = [];
@@ -81,7 +81,7 @@ function linesOf(at, nets) {
         const x0 = Math.min(ax[s], bx[s]), x1 = Math.max(ax[s], bx[s]), z0 = Math.min(az[s], bz[s]), z1 = Math.max(az[s], bz[s]);
         for (let t = 0; t < n; t++) {
           if (left[t] > x1 || right[t] < x0 || low[t] > z1 || high[t] < z0 || mark[netOf[t]] === stamp) continue;
-          if (cross(s, t)) sum += CROSSING;
+          if (cross(s, t)) sum += crossing;
         }
       }
     }
@@ -157,9 +157,10 @@ function pack(/** @type {{r: number, x: number, z: number}[]} */ discs) {
  * The plan of a project as crowns.
  * @param {string[]} who oldest first @param {Map<string, string>} parent the launcher of each
  * @param {Net[]} nets @param {number} room between two sessions
+ * @param {{crossing?: number, orders?: number}} [search] what a crossing weighs, and the orders tried per session
  * @returns {{at: Map<string, At>, R: number}} around its middle, and how far it reaches
  */
-export function crownPlan(who, parent, nets, room) {
+export function crownPlan(who, parent, nets, room, search = {}) {
   const branch = new Map(who.map((id) => [id, /** @type {Branch} */ ({ id, kids: [], R: 0, step: 0, half: [], wide: 0 })]));
   /** @type {Branch[]} */ const roots = [];
   for (const [id, b] of branch) {
@@ -180,14 +181,15 @@ export function crownPlan(who, parent, nets, room) {
     return at;
   };
   const inside = nets.map((n) => ({ ...n, ends: n.ends.filter((e) => branch.has(e)) })).filter((n) => n.ends.length > 1);
-  if (inside.length && who.length > 3) order(discs, [...branch.values()], place(), inside);
+  if (inside.length && who.length > 3) order(discs, [...branch.values()], place(), inside, search);
   const at = place(), R = Math.max(room * 0.6, ...[...at.values()].map((p) => Math.hypot(p.x, p.z) + room * 0.45));
   return { at, R };
 }
 
 /** Looks for the order around each crown, and the turn of each, that keep those who talk close. */
-function order(/** @type {Disc[]} */ discs, /** @type {Branch[]} */ all, /** @type {Map<string, At>} */ at, /** @type {Net[]} */ nets) {
-  const next = draws(), lines = linesOf(at, nets), rounds = ORDERS * all.length;
+function order(/** @type {Disc[]} */ discs, /** @type {Branch[]} */ all, /** @type {Map<string, At>} */ at, /** @type {Net[]} */ nets,
+  /** @type {{crossing?: number, orders?: number}} */ { crossing, orders = ORDERS }) {
+  const next = draws(), lines = linesOf(at, nets, crossing), rounds = orders * all.length;
   const indexOf = (/** @type {string} */ id) => /** @type {number} */ (lines.index.get(id));
   /** @type {(b: Branch) => string[]} */ const below = (b) => [b.id, ...b.kids.flatMap(below)];
   const touched = (/** @type {Disc[]} */ of) => [...new Set(of.flatMap((d) => below(d.b)).flatMap((id) => lines.netsOf[indexOf(id)]))];
