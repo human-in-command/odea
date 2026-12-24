@@ -107,7 +107,6 @@ func FilePresent(path string) bool {
 	return err == nil && !fi.IsDir()
 }
 
-// IsSymlink reports whether path is a symbolic link.
 func IsSymlink(path string) bool {
 	fi, err := os.Lstat(path)
 	return err == nil && fi.Mode()&os.ModeSymlink != 0
