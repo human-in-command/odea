@@ -20,13 +20,12 @@ test('a step keeps the scene only between two instants of the replay of one read
 test('a step updates the work of the sessions, the heat of threads and of their lines', () => {
   const half = 30 * 60 * 1000, now = 10 * half;
   const sessions = [{ work_half_hours: [1800, 0, 0, 0], started_at: new Date(0).toISOString() }];
-  const threads = [{ id: 1 }], links = [{ series: [1] }, { series: null, __temp: 7 }];
-  const heat = { thread: () => 2, live: () => 3, series: () => 4 };
-  stepValues({ sessions, threads, links }, now, now, heat);
+  const threads = [{ id: 1 }];
+  const heat = { thread: () => 2, live: () => 3 };
+  stepValues({ sessions, threads }, now, now, heat);
   const busy = sessions[0].__then;
   assert.deepEqual(threads[0], { id: 1, __temp: 2, __viv: 3 });
-  assert.deepEqual(links.map((l) => l.__temp), [4, 7]);
-  stepValues({ sessions, threads, links }, now - 3 * half, now, heat);
+  stepValues({ sessions, threads }, now - 3 * half, now, heat);
   assert.notDeepEqual(sessions[0].__then, busy, 'the height follows the instant shown');
 });
 

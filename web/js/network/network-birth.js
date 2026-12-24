@@ -13,7 +13,7 @@ import { shownOf, veil } from './network-sieve.js';
 //
 // A new object comes out of its factory with the default opacities of its materials (sprites
 // at 1); painting (`breathe`) only passes at the next frame. So it is hidden until its first
-// painting, then fades in (`FADE_MS`), and so do its lines (`linkMaterial`, `l.__fondu`).
+// painting, then fades in (`FADE_MS`).
 export const FADE_MS = 600;
 
 /** @typedef {import('./network-facts.js').SceneNode} SceneNode */
