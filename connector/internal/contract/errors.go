@@ -15,10 +15,8 @@ type ErrNotSupported struct{ What string }
 
 func (e *ErrNotSupported) Error() string { return e.What + ": not supported on this platform" }
 
-// NotSupported builds an ErrNotSupported.
 func NotSupported(what string) error { return &ErrNotSupported{What: what} }
 
-// IsNotSupported says whether err comes from an unported primitive.
 func IsNotSupported(err error) bool {
 	var e *ErrNotSupported
 	return errors.As(err, &e)
