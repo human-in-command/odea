@@ -6,9 +6,6 @@ import {
   approachInstant, bandShift, DISTANCE, easeToward, eyeOf, FLY_EASE_MS, flyStep, HOME, hourCandidates, hourStep, hourTicks,
   INSTANT_EASE_MS, levelOf, playedTo, rayToPlane, skyTarget, clamp, zoomAround, zoomStep,
 } from './network-forest-camera-pure.js';
-import { frameOfPoints, pickNearest, PICK_RADIUS } from './network-forest-look-pure.js';
-import { activeCount, dosageRaw, nextDosage } from './network-forest-messages-pure.js';
-import { lightProjectColor } from './network-view-colors-pure.js';
 import { cacheLifetimeMinutes } from './network-signs-pure.js';
 import { hourLabel } from './network-forest-data-pure.js';
 import { createBar } from './network-forest-bar.js';
@@ -18,11 +15,9 @@ import { chainsOf } from './network-forest-columns-pure.js';
 import { livesOf } from './network-forest-model-pure.js';
 import { keepPlaces, placesOfText, placesToText } from './network-forest-kept-places-pure.js';
 import { drawColumns, clearColumns, heightOf, presentSignOf } from './network-forest-columns.js';
-import { drawMessages } from './network-forest-messages.js';
-import { clearHeads, drawHeads, sizeHeads } from './network-forest-heads.js';
-import { clearNames, drawNames } from './network-forest-names.js';
 import { activity } from './network-forest-activity.js';
-import { lives, messages as messagesOf } from './network-forest-time.js';
+export { NAME_RETURN_WAIT_MS } from './network-view-names-pure.js';
+import { lives } from './network-forest-time.js';
 
 /** @type {any} */
 let view = null;
@@ -30,8 +25,6 @@ let view = null;
 const PLACES_KEY = 'odea_forest_new_places';
 const GAP = 90;
 const RESIDE_MS = 500;
-const NAME_MS = 110;
-const DOSE_EASE_MS = 1500;
 
 /** @returns {string} */
 function groundColor() {
@@ -123,19 +116,6 @@ function step(v, now) {
   const s = v.state;
   const dt = v.last ? now - v.last : 16;
   v.last = now;
-  if ((s.pick ?? null) !== v.focus) {
-    v.focus = s.pick ?? null;
-    v.built = -Infinity;
-    if (!v.focus) v.frameTo = null;
-  }
-  if (v.frameTo) {
-    const f = v.frameTo, ms = motionMs(REDUCED, FLY_EASE_MS);
-    s.x = easeToward(s.x, f.x, dt, ms);
-    s.z = easeToward(s.z, f.z, dt, ms);
-    s.d = easeToward(s.d, f.d, dt, ms);
-    if (Math.abs(s.x - f.x) < 1 && Math.abs(s.z - f.z) < 1 && Math.abs(s.d - f.d) < 5) v.frameTo = null;
-  }
-  v.doseNow = easeToward(v.doseNow, v.doseTarget ?? 0, dt, motionMs(REDUCED, DOSE_EASE_MS));
   if (s.play) {
     s.goal = playedTo(s.goal, dt);
     if (s.goal === 0) s.play = false;
@@ -169,11 +149,6 @@ function step(v, now) {
     v.built = now;
     buildModel(v, Date.now());
   }
-  if (now - v.named >= NAME_MS) {
-    v.named = now;
-    placeNameLabels(v, Date.now());
-  }
-  sizeHeads(v.THREE, v.heads, v.camera, v.height);
   v.renderer.render(v.scene, v.camera);
   drawHours(v, Date.now(), levelOf(s.at));
   v.bar.update({ first: v.first, goal: s.goal, at: s.at, playing: s.play, lang: currentAppLanguage(), nowMs: Date.now() });
@@ -233,30 +208,15 @@ function newView(THREE, host, fail) {
     now: () => { play(v, false); setGoal(v, 0); },
   });
   v.columns = new THREE.Group();
-  v.arches = new THREE.Group();
-  v.heads = new THREE.Group();
-  v.scene.add(v.columns, v.arches, v.heads);
-  v.focus = null;
-  v.frameFor = null;
-  v.frameTo = null;
-  v.doseTarget = null;
-  v.doseNow = 0;
-  v.anchors = new Map();
-  v.people = new Map();
-  v.headItems = [];
-  v.threadNames = new Map();
-  v.names = document.createElement('div');
-  v.names.className = 'forest-new-names';
+  v.scene.add(v.columns);
   v.model = null;
   v.built = -Infinity;
-  v.named = -Infinity;
-  v.alive = [];
   v.places = placesOfText(localStorage.getItem(PLACES_KEY));
-  root.append(renderer.domElement, labels, sky, v.bar.el, v.names);
+  root.append(renderer.domElement, labels, sky, v.bar.el);
   v.unbind = bindCamera(root, v.state, {
     aim: (x, y) => pointAt(v, x, y),
     height: () => v.height,
-    pick: (/** @type {number} */ x, /** @type {number} */ y) => pickThread(v, x, y),
+    pick: () => null,
     play: () => play(v, !v.state.play),
     pinch: (ratio, x, y) => {
       const s = v.state, focusY = levelOf(s.at);
@@ -326,99 +286,10 @@ function buildModel(v, nowMs) {
   };
   const all = livesOf(m.sessions, lives, readers);
   const chains = chainsOf(all);
-  v.alive = all.filter((l) => l.endMs > nowMs);
   const known = v.places.size;
   v.places = keepPlaces(v.places, all.map((l) => ({ id: l.code, launcherId: l.sess.live_launcher_code || null })), m.fallback, GAP);
   if (v.places.size !== known) localStorage.setItem(PLACES_KEY, placesToText(v.places));
   drawColumns(v.THREE, v.columns, { chains, nowMs, from: nowMs + v.first * 60000, places: v.places, tints: m.tints, light: m.light, ground: groundColor() });
-  const css = (/** @type {string} */ name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-  const spans = new Map(all.map((l) => [l.code, { startMs: l.startMs, endMs: l.endMs }]));
-  const messages = [...messagesOf.values()];
-  v.doseTarget = nextDosage(v.doseTarget, dosageRaw(activeCount(messages, nowMs)));
-  const drawn = drawMessages(v.THREE, v.arches, { messages, nowMs, places: v.places,
-    spanOf: (/** @type {string} */ c) => spans.get(c), heightOf: (/** @type {number} */ t) => heightOf(t, nowMs),
-    ground: groundColor(), discussion: css('--view-discussion'), human: css('--view-human'), dose: v.doseNow, focus: v.focus });
-  v.anchors = drawn.anchors;
-  v.people = drawn.people;
-  if (v.focus !== v.frameFor) {
-    v.frameFor = v.focus;
-    v.frameTo = v.focus === null ? null : frameOfPoints(v.people.get(v.focus) || []);
-  }
-  v.threadNames = m.threads || new Map();
-  v.headItems = headsOf(chains, nowMs, m, v.places);
-  drawHeads(v.THREE, v.heads, { items: v.headItems, y: heightOf(nowMs, nowMs), fill: css('--view-icon-socle-bg'), sign: css('--view-icon-sign') });
-}
-
-/**
- * @param {any[][]} chains the chains of lives
- * @param {number} nowMs
- * @param {any} m the model of the view
- * @param {Map<string, { x: number, z: number }>} places the place of each chain
- * @returns {any[]} the heads of the sessions alive: where each stands, its tool, its project ring and whether it works
- */
-function headsOf(chains, nowMs, m, places) {
-  const items = [];
-  for (const chain of chains) {
-    const place = places.get(chain[0].code) || null;
-    const present = chain.find((l) => l.startMs <= nowMs && l.endMs > nowMs);
-    if (!present) continue;
-    const hex = m.tints.get(present.sess.repo);
-    if (!hex) continue;
-    const sign = presentSignOf(present, nowMs);
-    items.push({ x: place?.x, z: place?.z, tool: String(present.sess.agent_type || ''), ring: (m.light && lightProjectColor(hex)) || hex,
-      working: sign === 'working' || sign === 'note', repo: present.sess.repo });
-  }
-  return items;
-}
-
-/**
- * @param {any} v
- * @param {number} x
- * @param {number} y
- * @returns {string | null} the discussion whose node is under the pixel, or null
- */
-function pickThread(v, x, y) {
-  const r = v.root.getBoundingClientRect();
-  const items = [...v.anchors].map(([id, a]) => ({ id, ...screenOf(v, a.x, a.y, a.z) }));
-  return pickNearest(items, x - r.left, y - r.top, PICK_RADIUS);
-}
-
-/**
- * @param {any} v
- * @param {number} nowMs
- */
-function placeNameLabels(v, nowMs) {
-  const m = v.model;
-  /** @type {any[]} */
-  const items = [];
-  for (const l of v.alive) {
-    const place = v.places.get(l.code);
-    const handle = l.sess.agent_handle;
-    if (!place || !handle) continue;
-    const p = screenOf(v, place.x, heightOf(nowMs, nowMs) + 40, place.z);
-    items.push({ id: `s:${l.code}`, kind: 'session', chosen: false, text: String(handle), x: p.x, y: p.y, rank: l.startMs,
-      color: m.tints.get(l.sess.repo) || null, light: m.light });
-  }
-  for (const [key, a] of v.anchors) {
-    const subject = v.threadNames.get(key);
-    if (!subject) continue;
-    const p = screenOf(v, a.x, a.y + 30, a.z);
-    const text = subject.length > 34 ? `${subject.slice(0, 33)}…` : subject;
-    items.push({ id: `t:${key}`, kind: 'thread', chosen: key === v.focus, text, x: p.x, y: p.y,
-      rank: -(v.people.get(key) || []).length, color: null, light: m.light });
-  }
-  /** @type {Map<string, { x: number, z: number, n: number }>} */
-  const byRepo = new Map();
-  for (const h of v.headItems) {
-    const g = byRepo.get(h.repo) || { x: 0, z: 0, n: 0 };
-    byRepo.set(h.repo, { x: g.x + h.x, z: g.z + h.z, n: g.n + 1 });
-  }
-  for (const [repo, g] of byRepo) {
-    const p = screenOf(v, g.x / g.n, heightOf(nowMs, nowMs) + 260, g.z / g.n);
-    items.push({ id: `p:${repo}`, kind: 'project', chosen: false, text: repo, x: p.x, y: p.y, rank: 0,
-      color: m.tints.get(repo) || null, light: m.light });
-  }
-  drawNames(v.names, items, nowMs);
 }
 
 export function closeForestNew() {
@@ -429,9 +300,6 @@ export function closeForestNew() {
   v.unbind();
   clearNames();
   clearColumns(v.columns);
-  clearColumns(v.arches);
-  clearHeads(v.heads);
-  v.names.remove();
   v.renderer.dispose();
   v.renderer.forceContextLoss();
   v.root.remove();
