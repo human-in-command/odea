@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sessionSign, signFactsOf } from '../../../web/js/network/network-signs-pure.js';
+import { cacheLifetimeMinutes, sessionSign, signFactsOf } from '../../../web/js/network/network-signs-pure.js';
+import { TOOLS } from '../../../web/js/core/tools.js';
 
 const NOW = Date.parse('2026-12-24T12:00:00Z');
 const ago = (min) => new Date(NOW - min * 60_000).toISOString();
@@ -77,4 +78,16 @@ test('a served session with a failed measure falls back to its measured_at, and 
 test('a handoff never waits for its note in the served shape yet (#2393)', () => {
   assert.equal(signFactsOf(served(), true).handoffAwaitingNote, false);
   assert.equal(sessionSign(signFactsOf(served({ state: 'handoff_note' }), true), 5, NOW), 'working');
+});
+
+test('the cache lifetime is read in one place, from the catalog entry of the tool', () => {
+  TOOLS.test_tool = { promptCache: { lifetime_minutes: 5 } };
+  try {
+    assert.equal(cacheLifetimeMinutes('test_tool'), 5);
+    assert.equal(cacheLifetimeMinutes('unknown_tool'), null);
+    assert.equal(cacheLifetimeMinutes(null), null);
+    assert.equal(sessionSign(signFactsOf(served({ agent_type: 'test_tool', metrics: { ...served().metrics, measured_for: ago(4) } }), false), cacheLifetimeMinutes('test_tool'), NOW), 'warm');
+  } finally {
+    delete TOOLS.test_tool;
+  }
 });
