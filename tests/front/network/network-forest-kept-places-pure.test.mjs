@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { freeNear, keepPlaces, placesOfText, placesToText, placingOf } from '../../../web/js/network/network-forest-kept-places-pure.js';
+import {
+  freeNear, keepPlaces, placesOfText, placesStep, placesToText, placingOf,
+} from '../../../web/js/network/network-forest-kept-places-pure.js';
 
 const GAP = 100;
 
@@ -64,4 +66,27 @@ test('no place is given before the crown and the lives have answered, and none i
   assert.deepEqual(placingOf(false, 'ok'), { give: false, save: true });
   assert.deepEqual(placingOf(true, 'failed'), { give: true, save: false }, 'placed in memory after a failed read');
   assert.deepEqual(placingOf(true, 'ok'), { give: true, save: true });
+});
+
+test('a failed read draws the places it gives but keeps none: the next read that works saves the same places, and only those', () => {
+  const kept = new Map([['a', { x: 0, z: 0 }]]);
+  const newcomers = [{ id: 'b', launcherId: 'a' }];
+  const fallback = new Map([['b', { x: 900, z: 0 }]]);
+  const failed = placesStep(kept, placingOf(true, 'failed'), newcomers, fallback, GAP);
+  assert.ok(failed.shown.has('b'), 'drawn during the failure');
+  assert.equal(failed.kept, kept, 'nothing kept during the failure');
+  assert.equal(placesToText(failed.kept), placesToText(kept));
+  const ok = placesStep(failed.kept, placingOf(true, 'ok'), newcomers, fallback, GAP);
+  assert.equal(placesToText(ok.kept), placesToText(failed.shown), 'saved: the places given with the lives');
+  assert.ok(ok.kept.has('b'));
+});
+
+test('without a crown or without lives, the kept places are drawn as they are', () => {
+  const kept = new Map([['a', { x: 0, z: 0 }]]);
+  const none = placesStep(kept, placingOf(true, 'none'), [{ id: 'b', launcherId: null }], new Map(), GAP);
+  assert.equal(none.shown, kept);
+  assert.equal(none.kept, kept);
+  const noCrown = placesStep(kept, placingOf(false, 'ok'), [{ id: 'b', launcherId: null }], new Map(), GAP);
+  assert.equal(noCrown.shown, kept);
+  assert.equal(noCrown.kept, kept);
 });

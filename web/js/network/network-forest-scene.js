@@ -14,7 +14,7 @@ import { bindCamera } from './network-forest-gestures.js';
 import { REDUCED } from './network-palette.js';
 import { buildColumnsMesh, chainsOf, columnStates, rgbOfHex } from './network-forest-columns-pure.js';
 import { livesOf, periodStartOf } from './network-forest-model-pure.js';
-import { keepPlaces, placesOfText, placesToText, placingOf } from './network-forest-kept-places-pure.js';
+import { placesOfText, placesStep, placesToText, placingOf } from './network-forest-kept-places-pure.js';
 import { disposeColumns, makeColumns, setColumns, setInstant, setStates } from './network-forest-columns.js';
 import { lightProjectColor } from './network-view-colors-pure.js';
 import { activity } from './network-forest-activity.js';
@@ -150,7 +150,7 @@ function step(v, now) {
   }
   if ((s.pick ?? null) !== v.focus) {
     v.focus = s.pick ?? null;
-    const place = v.focus === null ? null : v.places.get(v.focus);
+    const place = v.focus === null ? null : (v.shownPlaces ?? v.places).get(v.focus);
     v.frameTo = place ? frameOfPoints([place]) : null;
   }
   if (v.frameTo) {
@@ -371,13 +371,19 @@ function buildModel(v, nowMs) {
     if (place) fallback.set(chain[0].code, place);
   }
   const placing = placingOf(m.crown, m.lives);
-  if (placing.give) v.places = keepPlaces(v.places, newcomers, fallback, GAP);
+  const step = placesStep(v.places, placing, newcomers, fallback, GAP);
+  v.places = step.kept;
+  v.shownPlaces = step.shown;
   const text = placesToText(v.places);
   if (placing.save && text !== v.savedPlaces) {
     localStorage.setItem(PLACES_KEY, text);
     v.savedPlaces = text;
   }
-  const columns = chains.filter((chain) => v.places.has(chain[0].code)).map((chain) => ({ chain, place: v.places.get(chain[0].code) }));
+  const columns = [];
+  for (const chain of chains) {
+    const place = step.shown.get(chain[0].code);
+    if (place) columns.push({ chain, place });
+  }
   /** @type {Map<string, [number, number, number] | null>} */
   const colour = new Map();
   for (const { chain } of columns) {

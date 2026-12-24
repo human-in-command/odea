@@ -69,6 +69,19 @@ export function keepPlaces(kept, newcomers, fallback, gap) {
 }
 
 /**
+ * @param {Map<string, Place>} kept the places kept so far, the only ones saved
+ * @param {{ give: boolean, save: boolean }} placing what the lives read allows, see placingOf
+ * @param {Newcomer[]} newcomers
+ * @param {Map<string, Place>} fallback
+ * @param {number} gap
+ * @returns {{ shown: Map<string, Place>, kept: Map<string, Place> }} the places drawn now, and the places kept: the drawn ones once the lives have answered, else the ones before
+ */
+export function placesStep(kept, placing, newcomers, fallback, gap) {
+  const shown = placing.give ? keepPlaces(kept, newcomers, fallback, gap) : kept;
+  return { shown, kept: placing.save ? shown : kept };
+}
+
+/**
  * @param {boolean} crown whether the crown has given its places
  * @param {'none' | 'ok' | 'failed'} lives the answer of the lives read
  * @returns {{ give: boolean, save: boolean }} whether places may be given now, and whether they may be saved
