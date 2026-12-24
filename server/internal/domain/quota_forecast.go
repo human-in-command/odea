@@ -6,6 +6,7 @@ import (
 	"time"
 )
 
+// QuotaReading is one measure of a quota window: the share already used, in percent.
 type QuotaReading struct {
 	At          time.Time
 	Utilization float64
@@ -109,6 +110,7 @@ func (b quotaBurn) until(t time.Time) float64 {
 	return b.total[i-1] + (b.total[i]-b.total[i-1])*float64(t.Sub(b.at[i-1]))/float64(span)
 }
 
+// paces returns the recent and the usual pace at t, in points per hour.
 func (b quotaBurn) paces(t time.Time) (recent, usual float64) {
 	recent = (b.until(t) - b.until(t.Add(-quotaRecentSpan))) / quotaRecentSpan.Hours()
 	from := t.Add(-quotaUsualSpan)

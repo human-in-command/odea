@@ -198,6 +198,7 @@ type PromptTierSpec struct {
 	Multiplier  float64 `json:"multiplier"`
 }
 
+// ModelPricingSpec holds per-million USD prices, cache ratios, and prompt-size tiers.
 type ModelPricingSpec struct {
 	InputPerM            float64          `json:"input_per_m"`
 	OutputPerM           float64          `json:"output_per_m"`

@@ -2,6 +2,7 @@ package eventlegacy
 
 import "strings"
 
+// ParseDocActorFiles parses `X added N files to "T"` and its French twin.
 func ParseDocActorFiles(s string) (actor, count, title string, ok bool) {
 	left, rest, k := CutTokenAny(s, "added", "a ajouté")
 	if !k {
@@ -29,6 +30,7 @@ func ParseDocActorFiles(s string) (actor, count, title string, ok bool) {
 	return left, count, title, true
 }
 
+// ParseDocActorUpdated parses `X updated "T" (vN)` and its French twin.
 func ParseDocActorUpdated(s string) (actor, title, ver string, ok bool) {
 	left, rest, k := CutTokenAny(s, "updated", "a mis à jour")
 	if !k {
@@ -48,6 +50,7 @@ func ParseDocActorUpdated(s string) (actor, title, ver string, ok bool) {
 	return left, title, t[2 : len(t)-1], true
 }
 
+// ParseDocActorTitled parses `X <verb> "T"` (EN) and `X <verb> «T»` (FR) for single-title document verbs.
 func ParseDocActorTitled(s string, verbs ...string) (string, string, bool) {
 	for _, verb := range verbs {
 		if left, rest, k := CutToken(s, verb); k {
@@ -83,6 +86,7 @@ func ParseDocFeedback(s string) (actor, title, summary string, ok bool) {
 	return left, title, summary, true
 }
 
+// ParseDocHeadTitledBy parses `Head "T" <verb> by X` shapes and returns the matched verb.
 func ParseDocHeadTitledBy(s string, heads, verbs []string) (title, actor, verb string, ok bool) {
 	rest := ""
 	for _, h := range heads {
