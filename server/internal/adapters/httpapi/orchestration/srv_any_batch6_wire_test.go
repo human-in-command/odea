@@ -85,7 +85,7 @@ func TestSrvAnyBatch6WireParity(t *testing.T) {
 				Name: "dev",
 			}},
 			EvaluatedAt: ts,
-		}, func(*int64) bool { return true })
+		}, func(*int64) bool { return true }, nil)
 		if panel.Levels[0].Candidates[0].RetryAt != nil || panel.Levels[0].Candidates[0].RetryReason != nil {
 			t.Fatalf("unexpected candidate retry fields: %+v", panel.Levels[0].Candidates[0])
 		}

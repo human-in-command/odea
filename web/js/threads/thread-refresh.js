@@ -25,6 +25,7 @@ import { codesSessions, decisionsSig, factsSig, threadParticipantsSig, threadStr
  * @typedef {object} RefreshScreen
  * @property {(id: number, keep?: boolean) => unknown} loadThread
  * @property {() => void} syncOpenThreadTags
+ * @property {(parts: readonly string[]|null|undefined) => void} syncUnread
  */
 
 /**
@@ -186,6 +187,8 @@ export function refreshThread(f, t, afterOneAction, screen) {
   refreshWakeups(f, t);
   refreshPeople(f, t, afterOneAction);
   refreshRecords(f, t);
+  // The live refresh keeps the unread line of the full load up to date.
+  screen.syncUnread(t.unread);
   if (f.struct !== threadStruct(t, iTakePart(t))) {
     if (!afterOneAction && busy($('#view-threads'))) return;
     screen.loadThread(f.id, true);

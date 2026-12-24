@@ -3,7 +3,6 @@ package machines
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"strings"
 	"sync"
 	"time"
@@ -197,10 +196,12 @@ func (h *Handler) recordAndPublishRepoApprovalRequested(
 // LoadForYouUnapprovedRepositories returns unapproved repositories across all
 // non-retired machines owned by ownerUserID, excluding repositories that are
 // confirmed, excluded, under a confirmed trusted_root, or in ignored_repositories.
-func (h *Handler) LoadForYouUnapprovedRepositories(ctx context.Context, ownerUserID int64) []ForYouUnapprovedRepoJSON {
+// An unreadable project index hides every repository under a space filter and is
+// named in the returned parts.
+func (h *Handler) LoadForYouUnapprovedRepositories(ctx context.Context, ownerUserID int64) ([]ForYouUnapprovedRepoJSON, []apiv3.UnreadPart) {
 	out := make([]ForYouUnapprovedRepoJSON, 0)
 	if h.deps.Machines == nil || ownerUserID <= 0 {
-		return out
+		return out, nil
 	}
 
 	res := h.deps.Machines.ListUnapprovedRepositories(ctx, ownerUserID, h.refusedRepos.listAll())
@@ -208,12 +209,13 @@ func (h *Handler) LoadForYouUnapprovedRepositories(ctx context.Context, ownerUse
 		h.refusedRepos.remove(k.MachineID, k.Key)
 	}
 	if len(res.Candidates) == 0 {
-		return out
+		return out, nil
 	}
 
+	unread := machinesapp.NewUnreadParts(h.deps.Logger)
 	projIdx, idxErr := h.deps.LoadProjectIndex(ctx, ownerUserID)
-	if idxErr != nil {
-		slog.WarnContext(ctx, "project index could not be read for the repositories to approve", "error", idxErr)
+	if !unread.Read(ctx, apiv3.UnreadPartProjectIndex, idxErr) {
+		projIdx = nil
 	}
 	for _, c := range res.Candidates {
 		spaceSet := domain.SpaceSet{Keys: []string{}}
@@ -231,7 +233,7 @@ func (h *Handler) LoadForYouUnapprovedRepositories(ctx context.Context, ownerUse
 		}
 		out = append(out, unapprovedRepoToJSON(c, spaceSet))
 	}
-	return out
+	return out, unread.List()
 }
 
 func unapprovedRepoToJSON(c machinesapp.UnapprovedRepoCandidate, spaceSet domain.SpaceSet) ForYouUnapprovedRepoJSON {

@@ -9,6 +9,7 @@ import (
 	orchestrationapp "odea/server/internal/app/orchestration"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/shared/apiv3"
 )
 
 // LaunchActionInput carries the spawn-action metadata needed to reconstruct
@@ -32,7 +33,7 @@ type Deps struct {
 	VerifyThreadLaunchAccess       func(ctx context.Context, actor domain.Actor, threadID int64) error
 	RecordRepoApprovalRefusal      func(ctx context.Context, actor domain.Actor, machine, tool, repo, cwd string, err error)
 	IsNewcomerGuideActive          func(ctx context.Context, actor domain.Actor) bool
-	LoadSessionSpaces              func(ctx context.Context, userID int64, sessionIDs []int64) map[int64]domain.SpaceSet
+	LoadSessionSpaces              func(ctx context.Context, userID int64, sessionIDs []int64) (map[int64]domain.SpaceSet, []apiv3.UnreadPart)
 	PublishSessionTeamUIEventAsync func(ctx context.Context, sessionIDs []int64, live domain.LiveEvent)
 	PublishedPublicKey             func() string
 	ServedVersionForMachine        func(machineName string) string

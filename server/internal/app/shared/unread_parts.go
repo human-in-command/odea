@@ -37,6 +37,15 @@ func (u *UnreadParts) Read(ctx context.Context, part apiv3.UnreadPart, err error
 	return false
 }
 
+// Add merges parts read elsewhere into this record, once each.
+func (u *UnreadParts) Add(parts ...apiv3.UnreadPart) {
+	for _, part := range parts {
+		if !slices.Contains(u.parts, part) {
+			u.parts = append(u.parts, part)
+		}
+	}
+}
+
 // List returns the parts that could not be read, nil when all were.
 func (u *UnreadParts) List() []apiv3.UnreadPart {
 	return u.parts

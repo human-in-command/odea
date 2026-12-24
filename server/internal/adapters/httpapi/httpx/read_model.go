@@ -6,6 +6,7 @@ import (
 
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/shared/apiv3"
 )
 
 // AgentIdentityRaw holds raw database fields for an agent identity row.
@@ -98,7 +99,7 @@ type viewSource interface {
 	ListPersistedUserActivity(ctx context.Context, userIDs []int64) (map[int64]time.Time, error)
 	ListLastHumanMessages(ctx context.Context, viewerUserID int64, userIDs []int64, threadID int64) (map[int64]time.Time, error)
 	TeamContexts() ports.TeamContextRepository
-	LoadOverviewSessionSpaces(ctx context.Context, userID int64, sessionIDs []int64) map[int64]domain.SpaceSet
+	LoadOverviewSessionSpaces(ctx context.Context, userID int64, sessionIDs []int64) (map[int64]domain.SpaceSet, []apiv3.UnreadPart)
 	LoadOverviewSessionProjects(ctx context.Context, userID int64, sessionIDs []int64) map[int64]domain.ProjectIndexRepo
 	LoadOverviewRequestedLevels(ctx context.Context, sessionIDs []int64) map[int64]string
 	UserSpaceExists(ctx context.Context, userID int64, key string) (bool, error)

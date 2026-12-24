@@ -11,6 +11,7 @@ import (
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	uiports "odea/server/internal/ports/ui"
+	"odea/shared/apiv3"
 )
 
 const (
@@ -29,6 +30,8 @@ type recentResponse struct {
 	LastID      int64            `json:"last_id"`
 	Messages    []recentItem     `json:"messages"`
 	ServerTime  string           `json:"server_time"`
+	// Unread names the parts that could not be read. The list of codes can grow.
+	Unread []apiv3.UnreadPart `json:"unread,omitempty"`
 }
 
 // recentItem is one new message. A foreign author shows under a public name,

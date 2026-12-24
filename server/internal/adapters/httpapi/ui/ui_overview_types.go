@@ -5,6 +5,7 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 // Typed payload of GET /api/v3/ui/overview (the Network view). It replaces the
@@ -23,6 +24,8 @@ type OverviewResponse struct {
 	Organizations []overviewOrg     `json:"organizations"`
 	Teams         []overviewTeam    `json:"teams"`
 	WindowS       int               `json:"window_s"`
+	// Unread names the parts that could not be read. The list of codes can grow.
+	Unread []apiv3.UnreadPart `json:"unread,omitempty"`
 }
 
 // overviewWindow is the `window` block: the timeline and the four lists.

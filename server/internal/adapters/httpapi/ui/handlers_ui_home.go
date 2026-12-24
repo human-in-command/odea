@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	uiapp "odea/server/internal/app/ui"
 	"strconv"
 	"strings"
 	"time"
@@ -120,9 +121,14 @@ func (h *Handler) handleUIForYou(w http.ResponseWriter, r *http.Request) {
 	payload := h.BuildUIForYouJSON(r.Context(), actor, data)
 	timer.Mark("build_json")
 	unapprovedRepos := make([]httpx.ForYouUnapprovedRepoJSON, 0)
+	unread := uiapp.NewUnreadParts(h.deps.Logger)
+	unread.Add(payload.Unread...)
 	if h.deps.LoadForYouUnapprovedRepositories != nil {
-		unapprovedRepos = h.deps.LoadForYouUnapprovedRepositories(r.Context(), actor.UserID)
+		repos, reposUnread := h.deps.LoadForYouUnapprovedRepositories(r.Context(), actor.UserID)
+		unapprovedRepos = repos
+		unread.Add(reposUnread...)
 	}
+	payload.Unread = unread.List()
 	timer.Mark("unapproved_repos")
 	payload.UnapprovedRepositories = unapprovedRepos
 	payload.Badge += len(payload.UnapprovedRepositories)
@@ -162,10 +168,15 @@ func (h *Handler) handleUIOverview(w http.ResponseWriter, r *http.Request) {
 	windowHours := windowH
 	timer.Describe("window_h", windowHours)
 	payload := h.buildUIOverviewJSON(r.Context(), actor, windowH)
+	unread := uiapp.NewUnreadParts(h.deps.Logger)
+	unread.Add(payload.Unread...)
 	var teamVisible map[int64]bool
 	if contextMode != domain.SpaceKeyAll {
-		teamVisible = h.teamsVisibleUnder(r.Context(), actor.UserID, overviewTeamIDs(&payload), contextMode)
+		var teamsUnread []apiv3.UnreadPart
+		teamVisible, teamsUnread = h.teamsVisibleUnder(r.Context(), actor.UserID, overviewTeamIDs(&payload), contextMode)
+		unread.Add(teamsUnread...)
 	}
+	payload.Unread = unread.List()
 	filterOverviewByContext(&payload, contextMode, teamVisible)
 	timer.Mark("assemble")
 	httpx.WriteJSON(w, http.StatusOK, payload)

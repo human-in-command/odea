@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	uiapp "odea/server/internal/app/ui"
 	"sort"
 	"time"
 
@@ -70,7 +71,7 @@ func (h *Handler) loadOverviewHumans(ctx context.Context, actor domain.Actor, wi
 	return humansOut
 }
 
-func (h *Handler) loadOverviewGuestsSharing(ctx context.Context, actor domain.Actor, now, windowStart, recentCutoff time.Time, availData overviewSharingData, sharedThreadsByTeam map[int64][]overviewSharedThreadSummary, sessionsOut []OverviewSession, threadsOut []overviewThread, timer *httpx.StageTimer) (guestsOut []overviewGuest, sharingSummary overviewSharing, orgsOut []overviewOrg, teamsOut []overviewTeam) {
+func (h *Handler) loadOverviewGuestsSharing(ctx context.Context, actor domain.Actor, now, windowStart, recentCutoff time.Time, availData overviewSharingData, sharedThreadsByTeam map[int64][]overviewSharedThreadSummary, sessionsOut []OverviewSession, threadsOut []overviewThread, timer *httpx.StageTimer, unread *uiapp.UnreadParts) (guestsOut []overviewGuest, sharingSummary overviewSharing, orgsOut []overviewOrg, teamsOut []overviewTeam) {
 	// Load active guests.
 	if h.deps.UI != nil {
 		if rows, err := h.deps.UI.ListOverviewActiveGuests(ctx, actor.UserID); err == nil {
@@ -99,7 +100,7 @@ func (h *Handler) loadOverviewGuestsSharing(ctx context.Context, actor domain.Ac
 	h.addGuestVolumes(ctx, guestsOut, windowStart, recentCutoff)
 
 	sharingSummary, orgsOut, teamsOut = h.loadOverviewSharingSummary(ctx, actor.UserID, availData, sharedThreadsByTeam)
-	h.addOverviewContexts(ctx, actor.UserID, sessionsOut, threadsOut)
+	h.addOverviewContexts(ctx, actor.UserID, sessionsOut, threadsOut, unread)
 	timer.Mark("guests_sharing")
 	return guestsOut, sharingSummary, orgsOut, teamsOut
 }
@@ -452,19 +453,22 @@ func threadExternalLines(acc *overviewThreadAcc) []overviewExternal {
 // foreign session its context derived from the threads it takes part in (a team's own tags play
 // no part), and each thread its context (`context_tags`, `context_projects`, `awaits_me`,
 // `my_wakeup`).
-func (h *Handler) addOverviewContexts(ctx context.Context, userID int64, sessions []OverviewSession, threads []overviewThread) {
-	contexts, threadIDsByCode := h.addOverviewThreadContexts(ctx, userID, threads)
-	h.addOverviewSessionContexts(ctx, userID, sessions, contexts, threadIDsByCode)
+func (h *Handler) addOverviewContexts(ctx context.Context, userID int64, sessions []OverviewSession, threads []overviewThread, unread *uiapp.UnreadParts) {
+	contexts, threadIDsByCode := h.addOverviewThreadContexts(ctx, userID, threads, unread)
+	h.addOverviewSessionContexts(ctx, userID, sessions, contexts, threadIDsByCode, unread)
 }
 
 // addOverviewThreadContexts derives each thread's context and indexes the threads by the
 // codes of their session lines and members.
-func (h *Handler) addOverviewThreadContexts(ctx context.Context, userID int64, threads []overviewThread) (map[int64]httpx.ThreadContext, map[string][]int64) {
+func (h *Handler) addOverviewThreadContexts(ctx context.Context, userID int64, threads []overviewThread, unread *uiapp.UnreadParts) (map[int64]httpx.ThreadContext, map[string][]int64) {
 	threadIDs := make([]int64, 0, len(threads))
 	for _, t := range threads {
 		threadIDs = append(threadIDs, t.ID)
 	}
 	contexts := h.reads().LoadThreadContexts(ctx, userID, threadIDs)
+	for _, c := range contexts {
+		unread.Add(c.Unread...)
+	}
 	threadIDsByCode := make(map[string][]int64)
 	for i := range threads {
 		t := &threads[i]
@@ -488,13 +492,14 @@ func (h *Handler) addOverviewThreadContexts(ctx context.Context, userID int64, t
 
 // addOverviewSessionContexts attaches each session's derived `spaces`: the user's own project
 // for their own sessions, the union of the threads' contexts for a foreign session.
-func (h *Handler) addOverviewSessionContexts(ctx context.Context, userID int64, sessions []OverviewSession, contexts map[int64]httpx.ThreadContext, threadIDsByCode map[string][]int64) {
+func (h *Handler) addOverviewSessionContexts(ctx context.Context, userID int64, sessions []OverviewSession, contexts map[int64]httpx.ThreadContext, threadIDsByCode map[string][]int64, unread *uiapp.UnreadParts) {
 	sessionIDs := make([]int64, 0, len(sessions))
 	for _, s := range sessions {
 		sessionIDs = append(sessionIDs, s.SessionID)
 		sessionIDs = append(sessionIDs, s.handoffSessionIDs...)
 	}
-	spacesBySession := h.reads().LoadOverviewSessionSpaces(ctx, userID, sessionIDs)
+	spacesBySession, spacesUnread := h.reads().LoadOverviewSessionSpaces(ctx, userID, sessionIDs)
+	unread.Add(spacesUnread...)
 	for i := range sessions {
 		s := &sessions[i]
 		if !s.IsMine {

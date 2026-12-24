@@ -240,6 +240,7 @@ const { followQuestions, followThread } = createThreadLive({
   getTrackingThread: () => trackingThread,
   loadThread: (/** @type {number} */ id, /** @type {boolean} */ keep) => loadThread(id, keep),
   syncOpenThreadTags,
+  syncUnread: (/** @type {readonly string[]|null|undefined} */ parts) => showUnreadThread($('#thread-main'), parts),
   goAtBottom,
   signalFresh,
   skipA,
@@ -426,8 +427,16 @@ export async function loadThread(id, keep) {
  * @param {readonly string[]|null|undefined} parts
  */
 function showUnreadThread(main, parts) {
-  main.querySelector('.thread-unread')?.remove();
   const text = unreadSentence(parts);
+  const line = /** @type {HTMLElement|null} */ (main.querySelector('.thread-unread'));
+  if (line) {
+    // rewritten only when the text changes: a screen reader must not hear it again
+    if (line.textContent !== text) {
+      if (text) line.textContent = text;
+      else line.remove();
+    }
+    return;
+  }
   if (text) main.prepend(h('div', { class: 'error-line thread-unread', role: 'status', text }));
 }
 

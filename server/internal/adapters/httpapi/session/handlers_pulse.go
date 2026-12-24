@@ -144,7 +144,7 @@ func (h *Handler) assemblePulseItems(ctx context.Context, actor domain.Actor, co
 
 	declaredModels := h.reads().LoadInstallationDeclaredModels(ctx, snap.MachineIDs)
 	thCountByAgent := h.countPulseAgentThreads(ctx, actor.UserID, contextMode, snap)
-	endedCountByAgent := h.countPulseEndedSessions(ctx, actor.UserID, contextMode, snap)
+	endedCountByAgent := h.countPulseEndedSessions(ctx, actor.UserID, contextMode, snap, unread)
 
 	var presences map[int64]ports.SessionPresence
 	if h.deps.HasOrchestration && len(snap.AllOpenSessionIDs) > 0 {
@@ -239,7 +239,9 @@ func (h *Handler) countPulseAgentThreads(ctx context.Context, userID int64, cont
 	return counts
 }
 
-func (h *Handler) countPulseEndedSessions(ctx context.Context, userID int64, contextMode string, snap sessionapp.PulseSnapshot) map[int64]int {
+// countPulseEndedSessions counts each agent's ended sessions of the visible context; a
+// failed space read hides them under a filter and is named in unread.
+func (h *Handler) countPulseEndedSessions(ctx context.Context, userID int64, contextMode string, snap sessionapp.PulseSnapshot, unread *sessionapp.UnreadParts) map[int64]int {
 	counts := make(map[int64]int, len(snap.Agents))
 	if len(snap.EndedPairs) == 0 {
 		return counts
@@ -247,7 +249,9 @@ func (h *Handler) countPulseEndedSessions(ctx context.Context, userID int64, con
 	// The Work / Personal filter: only the ended sessions of the visible context count.
 	var sspaces map[int64]domain.SpaceSet
 	if contextMode != domain.SpaceKeyAll {
-		sspaces = h.deps.LoadSessionSpaces(ctx, userID, snap.EndedSessionIDs)
+		spaces, endedUnread := h.deps.LoadSessionSpaces(ctx, userID, snap.EndedSessionIDs)
+		sspaces = spaces
+		unread.Add(endedUnread...)
 	}
 	for _, pr := range snap.EndedPairs {
 		if sspaces == nil || domain.SpaceSetVisible(sspaces[pr.SessionID], contextMode) {

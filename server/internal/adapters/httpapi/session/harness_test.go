@@ -9,11 +9,12 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 // noSessionSpaces stands for a router without a project index.
-func noSessionSpaces(context.Context, int64, []int64) map[int64]domain.SpaceSet {
-	return map[int64]domain.SpaceSet{}
+func noSessionSpaces(context.Context, int64, []int64) (map[int64]domain.SpaceSet, []apiv3.UnreadPart) {
+	return map[int64]domain.SpaceSet{}, nil
 }
 
 // allForeignSessionsVisible stands for a router without thread links.

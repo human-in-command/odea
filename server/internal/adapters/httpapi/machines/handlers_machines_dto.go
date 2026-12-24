@@ -31,7 +31,10 @@ func setSessionItemSpaces(item *machineSessionItemJSON, set domain.SpaceSet) {
 	item.AllSpaces = &all
 }
 
-func keepContextSessions(items []machineSessionItemJSON, mode string) []machineSessionItemJSON {
+// keepContextSessions drops the sessions outside the selected space. The sets come from
+// the space read, whose Unreadable flag never reaches the wire: a session whose project
+// could not be read is hidden under a filter here.
+func keepContextSessions(items []machineSessionItemJSON, mode string, spaces map[int64]domain.SpaceSet) []machineSessionItemJSON {
 	if mode == "" || mode == domain.SpaceKeyAll {
 		return items
 	}
@@ -40,6 +43,9 @@ func keepContextSessions(items []machineSessionItemJSON, mode string) []machineS
 		set := domain.SpaceSet{AllSpaces: it.AllSpaces != nil && *it.AllSpaces}
 		if it.Spaces != nil {
 			set.Keys = *it.Spaces
+		}
+		if s, ok := spaces[it.SessionID]; ok {
+			set = s
 		}
 		if domain.SpaceSetVisible(set, mode) {
 			kept = append(kept, it)

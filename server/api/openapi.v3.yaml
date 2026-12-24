@@ -40430,6 +40430,52 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/OrchestrationLevelsPanelSessionJSON'
+        unread:
+          description: Unread names the parts that could not be read. The list of codes can grow.
+          type: array
+          items:
+            type: string
+            enum:
+              - account_aliases
+              - account_choices
+              - account_usage
+              - agent_identities
+              - auto_handoff_count
+              - awaiting_human
+              - confirmed_roots
+              - cycle_volumes
+              - ended_sessions
+              - handoffs
+              - human_wakeup
+              - ignored_repositories
+              - installations
+              - last_messages
+              - launch_threads
+              - machine_choices
+              - machine_load
+              - machine_tokens
+              - measured_since
+              - merge_targets
+              - message_counts
+              - open_sessions
+              - project_index
+              - quota_history
+              - quotas
+              - repo_colors
+              - session_actions
+              - session_launches
+              - session_lineage
+              - session_projects
+              - session_threads
+              - subscriptions
+              - successor_presence
+              - takeovers
+              - thread_links
+              - thread_projects
+              - thread_sheet
+              - thread_subjects
+              - token_activity
+              - tool_accounts
     OrchestrationLevelsPanelLaunchJSON:
       type: object
       required:
@@ -41520,6 +41566,52 @@ components:
           type: string
         step_min:
           type: integer
+        unread:
+          description: Unread names the parts that could not be read. The list of codes can grow.
+          type: array
+          items:
+            type: string
+            enum:
+              - account_aliases
+              - account_choices
+              - account_usage
+              - agent_identities
+              - auto_handoff_count
+              - awaiting_human
+              - confirmed_roots
+              - cycle_volumes
+              - ended_sessions
+              - handoffs
+              - human_wakeup
+              - ignored_repositories
+              - installations
+              - last_messages
+              - launch_threads
+              - machine_choices
+              - machine_load
+              - machine_tokens
+              - measured_since
+              - merge_targets
+              - message_counts
+              - open_sessions
+              - project_index
+              - quota_history
+              - quotas
+              - repo_colors
+              - session_actions
+              - session_launches
+              - session_lineage
+              - session_projects
+              - session_threads
+              - subscriptions
+              - successor_presence
+              - takeovers
+              - thread_links
+              - thread_projects
+              - thread_sheet
+              - thread_subjects
+              - token_activity
+              - tool_accounts
     SessionActivityHistorySessionJSON:
       type: object
       required:
@@ -41659,6 +41751,52 @@ components:
             $ref: '#/components/schemas/SessionActivityMachineJSON'
         now:
           type: string
+        unread:
+          description: Unread names the parts that could not be read. The list of codes can grow.
+          type: array
+          items:
+            type: string
+            enum:
+              - account_aliases
+              - account_choices
+              - account_usage
+              - agent_identities
+              - auto_handoff_count
+              - awaiting_human
+              - confirmed_roots
+              - cycle_volumes
+              - ended_sessions
+              - handoffs
+              - human_wakeup
+              - ignored_repositories
+              - installations
+              - last_messages
+              - launch_threads
+              - machine_choices
+              - machine_load
+              - machine_tokens
+              - measured_since
+              - merge_targets
+              - message_counts
+              - open_sessions
+              - project_index
+              - quota_history
+              - quotas
+              - repo_colors
+              - session_actions
+              - session_launches
+              - session_lineage
+              - session_projects
+              - session_threads
+              - subscriptions
+              - successor_presence
+              - takeovers
+              - thread_links
+              - thread_projects
+              - thread_sheet
+              - thread_subjects
+              - token_activity
+              - tool_accounts
         working_threads:
           type:
             - object
@@ -46743,6 +46881,52 @@ components:
             $ref: '#/components/schemas/UiHistoryThread'
         truncated:
           type: boolean
+        unread:
+          description: Unread names the parts that could not be read. The list of codes can grow.
+          type: array
+          items:
+            type: string
+            enum:
+              - account_aliases
+              - account_choices
+              - account_usage
+              - agent_identities
+              - auto_handoff_count
+              - awaiting_human
+              - confirmed_roots
+              - cycle_volumes
+              - ended_sessions
+              - handoffs
+              - human_wakeup
+              - ignored_repositories
+              - installations
+              - last_messages
+              - launch_threads
+              - machine_choices
+              - machine_load
+              - machine_tokens
+              - measured_since
+              - merge_targets
+              - message_counts
+              - open_sessions
+              - project_index
+              - quota_history
+              - quotas
+              - repo_colors
+              - session_actions
+              - session_launches
+              - session_lineage
+              - session_projects
+              - session_threads
+              - subscriptions
+              - successor_presence
+              - takeovers
+              - thread_links
+              - thread_projects
+              - thread_sheet
+              - thread_subjects
+              - token_activity
+              - tool_accounts
         until:
           type: string
     UiMessageThreadResponse:
@@ -47354,6 +47538,52 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/UiOverviewTeam'
+        unread:
+          description: Unread names the parts that could not be read. The list of codes can grow.
+          type: array
+          items:
+            type: string
+            enum:
+              - account_aliases
+              - account_choices
+              - account_usage
+              - agent_identities
+              - auto_handoff_count
+              - awaiting_human
+              - confirmed_roots
+              - cycle_volumes
+              - ended_sessions
+              - handoffs
+              - human_wakeup
+              - ignored_repositories
+              - installations
+              - last_messages
+              - launch_threads
+              - machine_choices
+              - machine_load
+              - machine_tokens
+              - measured_since
+              - merge_targets
+              - message_counts
+              - open_sessions
+              - project_index
+              - quota_history
+              - quotas
+              - repo_colors
+              - session_actions
+              - session_launches
+              - session_lineage
+              - session_projects
+              - session_threads
+              - subscriptions
+              - successor_presence
+              - takeovers
+              - thread_links
+              - thread_projects
+              - thread_sheet
+              - thread_subjects
+              - token_activity
+              - tool_accounts
         window:
           $ref: '#/components/schemas/UiOverviewWindow'
         window_s:
@@ -48384,6 +48614,52 @@ components:
             - 'null'
           items:
             type: string
+        unread:
+          description: Unread names the parts that could not be read. The list of codes can grow.
+          type: array
+          items:
+            type: string
+            enum:
+              - account_aliases
+              - account_choices
+              - account_usage
+              - agent_identities
+              - auto_handoff_count
+              - awaiting_human
+              - confirmed_roots
+              - cycle_volumes
+              - ended_sessions
+              - handoffs
+              - human_wakeup
+              - ignored_repositories
+              - installations
+              - last_messages
+              - launch_threads
+              - machine_choices
+              - machine_load
+              - machine_tokens
+              - measured_since
+              - merge_targets
+              - message_counts
+              - open_sessions
+              - project_index
+              - quota_history
+              - quotas
+              - repo_colors
+              - session_actions
+              - session_launches
+              - session_lineage
+              - session_projects
+              - session_threads
+              - subscriptions
+              - successor_presence
+              - takeovers
+              - thread_links
+              - thread_projects
+              - thread_sheet
+              - thread_subjects
+              - token_activity
+              - tool_accounts
     UiPeopleTeam:
       description: peopleTeam is one team of a People organization.
       type: object
@@ -49216,6 +49492,52 @@ components:
             $ref: '#/components/schemas/UiRecentItem'
         server_time:
           type: string
+        unread:
+          description: Unread names the parts that could not be read. The list of codes can grow.
+          type: array
+          items:
+            type: string
+            enum:
+              - account_aliases
+              - account_choices
+              - account_usage
+              - agent_identities
+              - auto_handoff_count
+              - awaiting_human
+              - confirmed_roots
+              - cycle_volumes
+              - ended_sessions
+              - handoffs
+              - human_wakeup
+              - ignored_repositories
+              - installations
+              - last_messages
+              - launch_threads
+              - machine_choices
+              - machine_load
+              - machine_tokens
+              - measured_since
+              - merge_targets
+              - message_counts
+              - open_sessions
+              - project_index
+              - quota_history
+              - quotas
+              - repo_colors
+              - session_actions
+              - session_launches
+              - session_lineage
+              - session_projects
+              - session_threads
+              - subscriptions
+              - successor_presence
+              - takeovers
+              - thread_links
+              - thread_projects
+              - thread_sheet
+              - thread_subjects
+              - token_activity
+              - tool_accounts
     UiReconnectCancelJSON:
       type: object
       required:
@@ -49643,6 +49965,52 @@ components:
             $ref: '#/components/schemas/UiSilentThreadJSON'
         threshold_min:
           type: integer
+        unread:
+          description: Unread names the parts that could not be read. The list of codes can grow.
+          type: array
+          items:
+            type: string
+            enum:
+              - account_aliases
+              - account_choices
+              - account_usage
+              - agent_identities
+              - auto_handoff_count
+              - awaiting_human
+              - confirmed_roots
+              - cycle_volumes
+              - ended_sessions
+              - handoffs
+              - human_wakeup
+              - ignored_repositories
+              - installations
+              - last_messages
+              - launch_threads
+              - machine_choices
+              - machine_load
+              - machine_tokens
+              - measured_since
+              - merge_targets
+              - message_counts
+              - open_sessions
+              - project_index
+              - quota_history
+              - quotas
+              - repo_colors
+              - session_actions
+              - session_launches
+              - session_lineage
+              - session_projects
+              - session_threads
+              - subscriptions
+              - successor_presence
+              - takeovers
+              - thread_links
+              - thread_projects
+              - thread_sheet
+              - thread_subjects
+              - token_activity
+              - tool_accounts
     UiSilentThreadJSON:
       description: silentThreadJSON is a thread and its silent sessions.
       type: object

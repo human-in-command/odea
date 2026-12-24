@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"net/http"
+	uiapp "odea/server/internal/app/ui"
 	"slices"
 	"time"
 
@@ -68,6 +69,8 @@ type MessageHistoryResponse struct {
 	Messages  []historyMessage `json:"messages"`
 	Threads   []historyThread  `json:"threads"`
 	Context   *historyContext  `json:"context"`
+	// Unread names the parts that could not be read. The list of codes can grow.
+	Unread []apiv3.UnreadPart `json:"unread,omitempty"`
 }
 
 func (h *Handler) handleUIMessageHistory(w http.ResponseWriter, r *http.Request) {
@@ -103,10 +106,12 @@ func (h *Handler) handleUIMessageHistory(w http.ResponseWriter, r *http.Request)
 	if !h.EnsureUIService(w, r) {
 		return
 	}
-	payload, err := h.buildMessageHistory(r.Context(), actor, windowH, until, contextMode)
+	unread := uiapp.NewUnreadParts(h.deps.Logger)
+	payload, err := h.buildMessageHistory(r.Context(), actor, windowH, until, contextMode, unread)
 	if err == nil && httpx.QueryBool(r, "with_context") {
-		payload.Context, err = h.buildHistoryContext(r.Context(), actor.UserID, until.Add(-time.Duration(windowH)*time.Hour), until, contextMode)
+		payload.Context, err = h.buildHistoryContext(r.Context(), actor.UserID, until.Add(-time.Duration(windowH)*time.Hour), until, contextMode, unread)
 	}
+	payload.Unread = unread.List()
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -132,7 +137,7 @@ func (h *Handler) historyUntil(r *http.Request) (time.Time, error) {
 	return until.UTC(), nil
 }
 
-func (h *Handler) buildMessageHistory(ctx context.Context, actor domain.Actor, windowH int, until time.Time, contextMode string) (MessageHistoryResponse, error) {
+func (h *Handler) buildMessageHistory(ctx context.Context, actor domain.Actor, windowH int, until time.Time, contextMode string, unread *uiapp.UnreadParts) (MessageHistoryResponse, error) {
 	since := until.Add(-time.Duration(windowH) * time.Hour)
 	// One row past the limit tells whether the period holds more.
 	messages, err := h.deps.UI.ListMessageHistory(ctx, actor.UserID, since, until, messageHistoryLimit+1)
@@ -152,7 +157,7 @@ func (h *Handler) buildMessageHistory(ctx context.Context, actor domain.Actor, w
 	}
 	spans = spans[:min(len(spans), messageHistorySpans)]
 	if contextMode != "" && contextMode != domain.SpaceKeyAll {
-		messages, spans = h.filterHistoryByContext(ctx, actor.UserID, messages, spans, contextMode)
+		messages, spans = h.filterHistoryByContext(ctx, actor.UserID, messages, spans, contextMode, unread)
 	}
 	out := messageHistoryOf(actor.UserID, messages, spans)
 	out.Since, out.Until = since.Format(time.RFC3339Nano), until.Format(time.RFC3339Nano)
@@ -162,7 +167,7 @@ func (h *Handler) buildMessageHistory(ctx context.Context, actor domain.Actor, w
 
 // buildHistoryContext reads the context of the period. The grid starts on a whole step, so
 // that slices of the period share it.
-func (h *Handler) buildHistoryContext(ctx context.Context, userID int64, since, until time.Time, contextMode string) (*historyContext, error) {
+func (h *Handler) buildHistoryContext(ctx context.Context, userID int64, since, until time.Time, contextMode string, unread *uiapp.UnreadParts) (*historyContext, error) {
 	from := since.Truncate(messageHistoryStep)
 	points, err := h.deps.UI.ListContextPoints(ctx, userID, from, until, messageHistoryStep)
 	if err != nil {
@@ -173,7 +178,8 @@ func (h *Handler) buildHistoryContext(ctx context.Context, userID int64, since, 
 		for _, p := range points {
 			ids = append(ids, p.SessionID)
 		}
-		spaces := h.LoadSessionSpaces(ctx, userID, slices.Compact(ids))
+		spaces, spacesUnread := h.LoadSessionSpaces(ctx, userID, slices.Compact(ids))
+		unread.Add(spacesUnread...)
 		points = slices.DeleteFunc(points, func(p uiports.UIContextPointRow) bool {
 			return !domain.SpaceSetVisible(spaces[p.SessionID], contextMode)
 		})
@@ -198,8 +204,10 @@ func historyContextOf(from time.Time, points []uiports.UIContextPointRow) *histo
 	return out
 }
 
-// filterHistoryByContext drops the messages and threads of the other context.
-func (h *Handler) filterHistoryByContext(ctx context.Context, userID int64, messages []uiports.UIHistoryMessageRow, spans []uiports.UIThreadSpanRow, mode string) ([]uiports.UIHistoryMessageRow, []uiports.UIThreadSpanRow) {
+// filterHistoryByContext drops the messages and threads of the other context. The
+// contexts' unread parts are named: a thread that could not be read leaves with its
+// messages, and the answer says so.
+func (h *Handler) filterHistoryByContext(ctx context.Context, userID int64, messages []uiports.UIHistoryMessageRow, spans []uiports.UIThreadSpanRow, mode string, unread *uiapp.UnreadParts) ([]uiports.UIHistoryMessageRow, []uiports.UIThreadSpanRow) {
 	ids := make([]int64, 0, len(spans))
 	for _, s := range spans {
 		ids = append(ids, s.ThreadID)
@@ -209,6 +217,9 @@ func (h *Handler) filterHistoryByContext(ctx context.Context, userID int64, mess
 	}
 	slices.Sort(ids)
 	contexts := h.reads().LoadThreadContexts(ctx, userID, slices.Compact(ids))
+	for _, c := range contexts {
+		unread.Add(c.Unread...)
+	}
 	hidden := func(threadID int64) bool {
 		return !domain.SpaceSetVisible(contexts[threadID].Spaces, mode)
 	}

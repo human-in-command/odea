@@ -3,6 +3,7 @@ package orchestration
 import (
 	"context"
 	"net/http"
+	"odea/shared/apiv3"
 	"reflect"
 	"testing"
 
@@ -14,7 +15,7 @@ func completeCallbacks() Deps {
 		VerifyThreadLaunchAccess:       func(context.Context, domain.Actor, int64) error { return nil },
 		RecordRepoApprovalRefusal:      func(context.Context, domain.Actor, string, string, string, string, error) {},
 		IsNewcomerGuideActive:          func(context.Context, domain.Actor) bool { return false },
-		LoadSessionSpaces:              func(context.Context, int64, []int64) map[int64]domain.SpaceSet { return nil },
+		LoadSessionSpaces:              func(context.Context, int64, []int64) (map[int64]domain.SpaceSet, []apiv3.UnreadPart) { return nil, nil },
 		PublishSessionTeamUIEventAsync: func(context.Context, []int64, domain.LiveEvent) {},
 		PublishedPublicKey:             func() string { return "" },
 		ServedVersionForMachine:        func(string) string { return "" },

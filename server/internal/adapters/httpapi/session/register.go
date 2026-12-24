@@ -41,7 +41,7 @@ type Deps struct {
 	LaunchInstruction                 func(ctx context.Context, launch sessionports.WelcomeLaunchAction) string
 	ResolveSessionPathID              func(ctx context.Context, actor domain.Actor, raw string) (int64, error)
 	LoadProjectIndex                  func(ctx context.Context, userID int64) (*domain.ProjectIndex, error)
-	LoadSessionSpaces                 func(ctx context.Context, userID int64, sessionIDs []int64) map[int64]domain.SpaceSet
+	LoadSessionSpaces                 func(ctx context.Context, userID int64, sessionIDs []int64) (map[int64]domain.SpaceSet, []apiv3.UnreadPart)
 	AuthorizeThreadRead               func(ctx context.Context, actor domain.Actor, threadID int64) error
 	ListSessionProjectRows            func(ctx context.Context, sessionIDs []int64) ([]httpx.SessionProjectRow, error)
 	FilterReadableThreadIDs           func(ctx context.Context, actor domain.Actor, minID int64, threadIDs []int64) (map[int64]bool, error)

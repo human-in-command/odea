@@ -8,6 +8,7 @@ import (
 	"odea/server/internal/adapters/httpapi/httpx"
 	uiapp "odea/server/internal/app/ui"
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 func (h *Handler) handleUIPeople(w http.ResponseWriter, r *http.Request) {
@@ -23,6 +24,7 @@ func (h *Handler) handleUIPeople(w http.ResponseWriter, r *http.Request) {
 	}
 	orgs := make([]peopleOrgEntry, 0)
 	var mePayload *peopleMe
+	var payloadUnread []apiv3.UnreadPart
 	if h.deps.UI != nil {
 		if profile, err := h.deps.UI.GetMe(r.Context(), actor); err == nil {
 			mePayload = &peopleMe{
@@ -42,7 +44,9 @@ func (h *Handler) handleUIPeople(w http.ResponseWriter, r *http.Request) {
 		}
 		// The Work / Personal filter: teams follow their threads and availabilities.
 		if contextMode != domain.SpaceKeyAll {
-			filterPeopleByContext(orgs, h.teamsVisibleUnder(r.Context(), actor.UserID, peopleTeamIDs(orgs), contextMode))
+			teamVisible, teamsUnread := h.teamsVisibleUnder(r.Context(), actor.UserID, peopleTeamIDs(orgs), contextMode)
+			filterPeopleByContext(orgs, teamVisible)
+			payloadUnread = teamsUnread
 		}
 	}
 	httpx.WriteJSON(w, http.StatusOK, peopleResponse{
@@ -50,6 +54,7 @@ func (h *Handler) handleUIPeople(w http.ResponseWriter, r *http.Request) {
 		PlatformAdmin: actor.CanAdmin(),
 		Roles:         []string{"owner", "admin", "member", "guest"},
 		Organizations: orgs,
+		Unread:        payloadUnread,
 	})
 }
 

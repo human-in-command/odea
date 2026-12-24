@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	uiapp "odea/server/internal/app/ui"
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
@@ -120,6 +121,7 @@ func (h *Handler) buildUIOverviewJSON(ctx context.Context, actor domain.Actor, w
 	}
 	const silentDeadMin = 30
 	timer := httpx.StageTimerFromContext(ctx)
+	unread := uiapp.NewUnreadParts(h.deps.Logger)
 	now := h.deps.Clock.Now().UTC()
 	recentCutoff := now.Add(-10 * time.Minute)
 	presenceCut := now.Add(-time.Duration(silentDeadMin) * time.Minute)
@@ -173,12 +175,13 @@ func (h *Handler) buildUIOverviewJSON(ctx context.Context, actor domain.Actor, w
 		humansOut = h.loadOverviewHumans(ctx, actor, windowStart, recentCutoff, timer)
 		timer.Mark("humans")
 
-		guestsOut, sharingSummary, orgsOut, teamsOut = h.loadOverviewGuestsSharing(ctx, actor, now, windowStart, recentCutoff, availData, sharedThreadsByTeam, sessionsOut, threadsOut, timer)
+		guestsOut, sharingSummary, orgsOut, teamsOut = h.loadOverviewGuestsSharing(ctx, actor, now, windowStart, recentCutoff, availData, sharedThreadsByTeam, sessionsOut, threadsOut, timer, unread)
 		timer.Mark("guests_sharing")
 
 	}
 
 	return OverviewResponse{
+		Unread: unread.List(),
 		Window: overviewWindow{
 			H:         windowH,
 			BucketMin: bucketMin,

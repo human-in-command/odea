@@ -3,7 +3,6 @@ package machines
 import (
 	"context"
 	"encoding/json"
-	"log/slog"
 	"sort"
 	"strings"
 	"time"
@@ -41,6 +40,7 @@ func (h *Handler) buildMachineOverviewJSON(
 	detail machinesapp.MachineOverviewDetail,
 	idx *machinesOverviewIndexes,
 	machIdx **domain.ProjectIndex,
+	unread *machinesapp.UnreadParts,
 ) machineOverviewJSON {
 	mr := detail.Machine
 	machDecl := domain.ReadCapabilitiesObject(mr.Capabilities)
@@ -55,7 +55,7 @@ func (h *Handler) buildMachineOverviewJSON(
 	accessCut := detail.TokenActivity.AccessCut
 	instRes.maxMeasuredAt = httpx.NewestTime(instRes.maxMeasuredAt, detail.TokenActivity.LastUsedAt)
 
-	reposOut, reposToCheck, missingRepos := h.buildMachineRepositories(ctx, actor.UserID, mr.ID, contextMode, instRes.reposByKey, idx, machIdx)
+	reposOut, reposToCheck, missingRepos := h.buildMachineRepositories(ctx, actor.UserID, mr.ID, contextMode, instRes.reposByKey, idx, machIdx, unread)
 	connectorObj, inventoryObj, toConfirmCount := buildMachineConnectorAndInventory(
 		mr.ID, mr.Name, machDecl, accessCut, instRes.maxMeasuredAt, now, instRes, idx,
 	)
@@ -280,6 +280,7 @@ func (h *Handler) buildMachineRepositories(
 	reposByKey map[string]*overviewRepoAccum,
 	idx *machinesOverviewIndexes,
 	machIdx **domain.ProjectIndex,
+	unread *machinesapp.UnreadParts,
 ) ([]machineRepositoryJSON, int, int) {
 	repoKeys := make([]string, 0, len(reposByKey))
 	for k := range reposByKey {
@@ -299,7 +300,7 @@ func (h *Handler) buildMachineRepositories(
 		acc := reposByKey[key]
 		// The Work / Personal filter: a repository of the other context's project is
 		// absent, and counts nowhere (to check, missing).
-		if !h.isMachineRepoVisibleInContext(ctx, userID, machineID, contextMode, acc, machIdx) {
+		if !h.isMachineRepoVisibleInContext(ctx, userID, machineID, contextMode, acc, machIdx, unread) {
 			continue
 		}
 		tList := sortedMapKeys(acc.tools)
@@ -338,15 +339,15 @@ func (h *Handler) isMachineRepoVisibleInContext(
 	contextMode string,
 	acc *overviewRepoAccum,
 	machIdx **domain.ProjectIndex,
+	unread *machinesapp.UnreadParts,
 ) bool {
 	if contextMode == domain.SpaceKeyAll {
 		return true
 	}
 	if *machIdx == nil {
 		idx, err := h.deps.LoadProjectIndex(ctx, userID)
-		if err != nil {
+		if !unread.Read(ctx, apiv3.UnreadPartProjectIndex, err) {
 			// an unreadable project index hides the repository under a space filter
-			slog.WarnContext(ctx, "project index could not be read for the machine overview", "error", err)
 			return false
 		}
 		*machIdx = idx

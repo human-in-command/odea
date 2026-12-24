@@ -77,23 +77,27 @@ func (h *Handler) handleUICandidatesParity(w http.ResponseWriter, r *http.Reques
 		}
 	}
 	now := h.deps.Clock.Now().UTC()
-	sessionsOut := h.buildCandidateSessionItems(r.Context(), actor.UserID, threadID, now)
-	agentsOut, unread := h.buildCandidateAgentItems(r.Context(), actor.UserID, threadID)
+	sessionsOut, sessUnread := h.buildCandidateSessionItems(r.Context(), actor.UserID, threadID, now)
+	agentsOut, agentsUnread := h.buildCandidateAgentItems(r.Context(), actor.UserID, threadID)
+	// agents and sessions read the same project index: one failed read is named once
+	unread := sessionapp.NewUnreadParts(h.deps.Logger)
+	unread.Add(agentsUnread...)
+	unread.Add(sessUnread...)
 	httpx.WriteJSON(w, http.StatusOK, candidatesResponse{
 		Agents:   httpx.KeepContextItems(agentsOut, contextMode),
 		Sessions: httpx.KeepContextItems(sessionsOut, contextMode),
 		ThreadID: threadID,
-		Unread:   unread,
+		Unread:   unread.List(),
 	})
 }
 
-func (h *Handler) buildCandidateSessionItems(ctx context.Context, ownerUserID, threadID int64, now time.Time) []candidateSessionItem {
+func (h *Handler) buildCandidateSessionItems(ctx context.Context, ownerUserID, threadID int64, now time.Time) ([]candidateSessionItem, []apiv3.UnreadPart) {
 	if h.deps.Sessions == nil {
-		return make([]candidateSessionItem, 0)
+		return make([]candidateSessionItem, 0), nil
 	}
 	rows, err := h.deps.Sessions.ListCandidateOpenSessions(ctx, ownerUserID, threadID)
 	if err != nil {
-		return make([]candidateSessionItem, 0)
+		return make([]candidateSessionItem, 0), nil
 	}
 	sessionsOut := make([]candidateSessionItem, 0, len(rows))
 	sessionIDs := make([]int64, 0, len(rows))
@@ -121,13 +125,15 @@ func (h *Handler) buildCandidateSessionItems(ctx context.Context, ownerUserID, t
 			WarningCode: warningCode,
 		})
 	}
+	var unread []apiv3.UnreadPart
 	if len(sessionIDs) > 0 {
-		sessSpaces := h.deps.LoadSessionSpaces(ctx, ownerUserID, sessionIDs)
+		sessSpaces, sessUnread := h.deps.LoadSessionSpaces(ctx, ownerUserID, sessionIDs)
+		unread = sessUnread
 		for i := range sessionsOut {
 			sessionsOut[i].SetSpaces(sessSpaces[sessionsOut[i].SessionID])
 		}
 	}
-	return sessionsOut
+	return sessionsOut, unread
 }
 
 func (h *Handler) buildCandidateAgentItems(ctx context.Context, ownerUserID, threadID int64) ([]candidateAgentItem, []apiv3.UnreadPart) {
