@@ -15,12 +15,13 @@ const leftAt = {};
 
 /**
  * @param {HTMLElement} layer
- * @param {{ id: string, text: string, x: number, y: number, rank: number, color: string | null, light: boolean }[]} items
+ * @param {{ id: string, kind: 'session' | 'thread' | 'project', chosen: boolean, text: string, x: number, y: number,
+ *   rank: number, color: string | null, light: boolean }[]} items
  * @param {number} nowMs
  */
 export function drawNames(layer, items, nowMs) {
   const boxes = items.map((it) => ({
-    id: it.id, kind: /** @type {'session'} */ ('session'), rank: it.rank, chosen: false,
+    id: it.id, kind: it.kind, rank: it.rank, chosen: it.chosen,
     box: { x: it.x, y: it.y, w: it.text.length * CHAR_PX + PAD_PX, h: LINE_PX },
   }));
   const prepared = preparedNames(boxes, leftAt);
@@ -30,14 +31,14 @@ export function drawNames(layer, items, nowMs) {
     let el = labels.get(it.id);
     if (!el) {
       el = document.createElement('span');
-      el.className = 'forest-new-name';
+      el.className = `forest-new-name forest-new-name-${it.kind}`;
       layer.append(el);
       labels.set(it.id, el);
     }
     if (el.textContent !== it.text) el.textContent = it.text;
     el.style.left = `${it.x}px`;
     el.style.top = `${it.y}px`;
-    el.style.color = (it.color && (it.light ? lightNameColor(it.color) : it.color)) || '';
+    el.style.color = it.kind === 'thread' ? '' : (it.color && (it.light ? lightNameColor(it.color) : it.color)) || '';
     el.hidden = false;
   }
   for (const [id, el] of labels) {

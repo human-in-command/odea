@@ -3,6 +3,7 @@
 import { levelSection } from './network-level-shape-pure.js';
 import { lightProjectColor } from './network-view-colors-pure.js';
 import { sessionSign, signFactsOf } from './network-signs-pure.js';
+import { GLASS_BASE, sideShade, STRIPE_OPACITY } from './network-forest-look-pure.js';
 import { piecesOf, strengthOf, stripeCount, STRIPE_PITCH } from './network-forest-columns-pure.js';
 import { UNIT } from './network-forest-camera-pure.js';
 import { chainsOf } from './network-forest-columns-pure.js';
@@ -16,7 +17,7 @@ const UNKNOWN_LAYER = 0.4;
  * @param {number} nowMs
  * @returns {'hibernated' | 'working' | 'note' | 'warm' | 'cold'}
  */
-function presentSignOf(life, nowMs) {
+export function presentSignOf(life, nowMs) {
   return sessionSign(signFactsOf(life.sess, life.working), life.lifetimeMin, nowMs);
 }
 
@@ -68,35 +69,45 @@ function colorOf(THREE, hex, light, k, ground) {
  * @param {number} r
  * @param {number} y0
  * @param {number} y1
- * @returns {Float32Array}
+ * @param {any} color the color of the column, lit per side when shaded
+ * @param {boolean} shaded whether the sides take the light
+ * @returns {{ pos: Float32Array, col: Float32Array }} the corners of the sides and their colors
  */
-function prism(place, outline, r, y0, y1) {
+function prism(place, outline, r, y0, y1, color, shaded) {
   const n = outline.length;
-  const a = new Float32Array(n * 18);
+  const pos = new Float32Array(n * 18), col = new Float32Array(n * 18);
   let k = 0;
-  const put = (/** @type {{ x: number, y: number }} */ p, /** @type {number} */ y) => {
-    a[k++] = place.x + p.x * r;
-    a[k++] = y;
-    a[k++] = place.z + p.y * r;
+  const put = (/** @type {{ x: number, y: number }} */ p, /** @type {number} */ y, /** @type {number} */ s) => {
+    pos[k] = place.x + p.x * r;
+    pos[k + 1] = y;
+    pos[k + 2] = place.z + p.y * r;
+    col[k] = color.r * s;
+    col[k + 1] = color.g * s;
+    col[k + 2] = color.b * s;
+    k += 3;
   };
   for (let i = 0; i < n; i++) {
-    const p = outline[i], q = outline[(i + 1) % n];
-    put(p, y0); put(q, y0); put(q, y1);
-    put(p, y0); put(q, y1); put(p, y1);
+    const p = outline[i], q = outline[(i + 1) % n], s = shaded ? sideShade(p, q) : 1;
+    put(p, y0, s); put(q, y0, s); put(q, y1, s);
+    put(p, y0, s); put(q, y1, s); put(p, y1, s);
   }
-  return a;
+  return { pos, col };
 }
 
 /**
  * @param {any} THREE
  * @param {any} group
- * @param {Float32Array} positions
+ * @param {{ pos: Float32Array, col: Float32Array }} mesh
  * @param {any} material
+ * @param {number} order the pass the mesh is drawn in
  */
-function addMesh(THREE, group, positions, material) {
+function addMesh(THREE, group, mesh, material, order) {
   const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  group.add(new THREE.Mesh(geometry, material));
+  geometry.setAttribute('position', new THREE.BufferAttribute(mesh.pos, 3));
+  geometry.setAttribute('color', new THREE.BufferAttribute(mesh.col, 3));
+  const object = new THREE.Mesh(geometry, material);
+  object.renderOrder = order;
+  group.add(object);
 }
 
 /**
@@ -124,7 +135,7 @@ function stripes(THREE, group, place, outline, r, y0, y1, color) {
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  group.add(new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.3 })));
+  group.add(new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ color, transparent: true, opacity: STRIPE_OPACITY })));
 }
 
 /**
@@ -154,10 +165,12 @@ export function drawColumns(THREE, group, input) {
       const glass = present !== null && piece.code === present.code && piece.kind === 'live'
         && ['cold', 'hibernated'].includes(presentSignOf(present, input.nowMs));
       if (glass) {
-        addMesh(THREE, group, prism(place, outline, r, y0, y1), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide }));
+        addMesh(THREE, group, prism(place, outline, r, y0, y1, color, false),
+          new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: GLASS_BASE, depthWrite: false, side: THREE.DoubleSide }), 2);
         if (presentSignOf(present, input.nowMs) === 'hibernated') stripes(THREE, group, place, outline, r, y0, y1, color);
       } else {
-        addMesh(THREE, group, prism(place, outline, r, y0, y1), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }));
+        addMesh(THREE, group, prism(place, outline, r, y0, y1, color, true),
+          new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), piece.ended ? 0 : 1);
       }
     }
   }

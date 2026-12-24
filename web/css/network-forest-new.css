@@ -17,3 +17,5 @@ html.forest-new-on #ov-frise { display: none; }
 .forest-new-bar:not(.past) .forest-new-now { display: none; }
 .forest-new-names { position: absolute; inset: 0; pointer-events: none; }
 .forest-new-name { position: absolute; transform: translateY(-100%); font-size: 12px; line-height: 18px; padding: 0 4px; border-radius: 4px; white-space: nowrap; background: var(--view-name-bg); color: var(--view-name-text); border: 1px solid var(--view-name-border); }
+.forest-new-name-thread { background: var(--view-discussion-name-bg); color: var(--view-discussion-name-text); border-color: var(--view-discussion-name-border); }
+.forest-new-name-project { background: var(--view-project-name-bg); border-color: transparent; font-weight: 600; }

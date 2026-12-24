@@ -92,7 +92,8 @@ export function faceFrame(/** @type {any[]} */ columns) {
     const fallback = new Map(columns.filter((v) => v.n.sess?.code && Number.isFinite(v.n.x)).map((v) => [v.n.sess.code, { x: v.n.x, z: v.n.z }]));
     const tints = new Map();
     for (const v of columns) if (v.n.sess?.repo) tints.set(v.n.sess.repo, `#${tint(v).getHexString()}`);
-    const model = { sessions: window_.sessions || [], works, fallback, tints, contexts, messages, light: paletteScene().clair };
+    const threads = new Map((g.sceneThreads || []).map((/** @type {any} */ t) => [String(t.thread_id ?? t.id), t.subject]));
+    const model = { sessions: window_.sessions || [], works, fallback, tints, contexts, messages, threads, light: paletteScene().clair };
     if (frameForestNew({ THREE: g.V.THREE, host: g.host, first: barFirst(sinceWindow(window_, now), now), fail: failNew, model })) return;
   }
   const tints = new Map();
