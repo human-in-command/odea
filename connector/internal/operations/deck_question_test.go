@@ -102,7 +102,10 @@ func TestUnrecommendedPanelsAreTheDecisionPanelsWithoutOne(t *testing.T) {
 	recommended := imagePanel(1, 1, "a.png", "", keepRedoResp())
 	recommended.Recommended = &one
 	missing := imagePanel(2, 2, "b.png", "", keepRedoResp())
-	blocks := []apiv3.BlockResponse{recommended, missing}
+	decided := imagePanel(3, 3, "c.png", "", keepRedoResp())
+	verdict, open := "keep", "to_review"
+	decided.Status, missing.Status = &verdict, &open
+	blocks := []apiv3.BlockResponse{recommended, missing, decided}
 	d := &apiv3.DeckResponse{ID: 12, Blocks: &blocks}
 	got := unrecommendedPanels(d)
 	if len(got) != 1 || !strings.HasPrefix(got[0], "12.") || got[0] == "12.1" {

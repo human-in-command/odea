@@ -19,7 +19,7 @@ func warningLines(d *apiv3.DeckResponse, thread, docID string, warnings []apiv3.
 			out = append(out, "  fix: odea doc edit "+thread+" "+docID+" --question \"…\"")
 		case apiv3.DeckWarningNoRecommendation:
 			if d == nil {
-				out = append(out, "  fix: odea doc edit "+thread+" "+docID+".<n> --recommend <n>, the panel's number from odea doc "+thread+" "+docID)
+				out = append(out, "  fix: odea doc edit "+thread+" "+docID+".<n> --recommend <n>, the number of a panel still to decide from odea doc "+thread+" "+docID)
 				continue
 			}
 			for _, target := range unrecommendedPanels(d) {
@@ -30,8 +30,8 @@ func warningLines(d *apiv3.DeckResponse, thread, docID string, warnings []apiv3.
 	return out
 }
 
-// unrecommendedPanels: the number of each decision panel that has no recommended
-// choice, as odea doc edit takes it (<deck>.<block>).
+// unrecommendedPanels: the number of each panel still to decide that has no
+// recommended choice, as odea doc edit takes it (<deck>.<block>).
 func unrecommendedPanels(d *apiv3.DeckResponse) []string {
 	docID := strconv.FormatInt(d.ID, 10)
 	var out []string
@@ -39,12 +39,19 @@ func unrecommendedPanels(d *apiv3.DeckResponse) []string {
 	for i := range blocks {
 		b := &blocks[i]
 		if b.Archived || b.Type == apiv3.BlockTypeSection || b.HeadingOnly || b.Panel != nil ||
-			len(b.Choices) == 0 || b.Recommended != nil {
+			len(b.Choices) == 0 || b.Recommended != nil || panelDecided(b) {
 			continue
 		}
 		out = append(out, docID+"."+blockNumber(b, i))
 	}
 	return out
+}
+
+// panelDecided: the server's rule for a panel that holds a verdict; editing it would
+// ask its decision again.
+func panelDecided(b *apiv3.BlockResponse) bool {
+	st := strings.ToLower(strings.TrimSpace(derefStr(b.Status)))
+	return st != "" && st != "to_review" && st != "a_voir"
 }
 
 // appendWarnings adds the warning lines under what the human will see, if any.
