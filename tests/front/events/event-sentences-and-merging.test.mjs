@@ -286,9 +286,9 @@ cas('wake: set, occurrence, stop — without the emoji', () => {
   assert.equal(phrase('wake', { actor: { name: 'web-portal-claude@host' }, what: 'stop', number: 3, reason: 'withdrawn' }),
     'Réveil 3 retiré par web-portal-claude');
   assert.equal(phrase('wake', { what: 'stop', number: 3, reason: 'withdrawn' }),
-    'Réveil 3 arrêté : withdrawn');
+    'Réveil 3 retiré');
   assert.equal(phrase('wake', { actor: { kind: 'system', name: 'Odea' }, what: 'stop', number: 3, reason: 'withdrawn' }),
-    'Réveil 3 arrêté : withdrawn');
+    'Réveil 3 retiré');
 });
 
 cas('request_withdrawn / question_closed / mandate', () => {
