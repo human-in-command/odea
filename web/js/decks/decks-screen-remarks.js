@@ -125,6 +125,8 @@ function drawCompositionOf(ctx) {
     if (onBlock) {
       const before = brs.has(b.id);
       brs.keep(b.id, text);
+      const p = pendingPassage(b.id);
+      if (p && text) state.typedAnchors.set(b.id, p.anchor);
       if (before !== brs.has(b.id)) draw();
     } else brs.keepDocument(docId, text);
   });

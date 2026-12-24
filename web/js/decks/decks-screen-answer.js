@@ -10,7 +10,7 @@
 
 import { appendAll, clear, h, when } from '../core/core.js';
 import { threadBannerState } from './decks-pure.js';
-import { answerAction, answerCount, answerLabels, answerLines, answerOutcome, choicePanels, unsentAnswer } from './decks-answer-pure.js';
+import { answerAction, answerCount, answerLabels, answerLines, answerOutcome, choicePanels, typedAnswers, typedBlockIds, unsentAnswer } from './decks-answer-pure.js';
 import { pendingRemarkCount } from './decks-round-pure.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { shortName } from './decks-screen-shared.js';
@@ -112,7 +112,12 @@ function buildNodes({ tid, docId, brs }) {
  * @param {AnswerContext} ctx
  */
 function answerOf({ state, brs, docId }) {
-  return { remarks: pendingRemarkCount(state.doc), draft: brs.readDocument(docId), blocks: state.blocks };
+  return {
+    remarks: pendingRemarkCount(state.doc),
+    draft: brs.readDocument(docId),
+    typed: typedAnswers(state.blocks, (id) => brs.read(id)).length,
+    blocks: state.blocks,
+  };
 }
 
 /**
@@ -121,7 +126,7 @@ function answerOf({ state, brs, docId }) {
  * @param {AnswerNodes} nodes
  */
 function drawSend(ctx, { field, send, outcome }) {
-  const { state } = ctx;
+  const { state, brs } = ctx;
   const d = state.doc;
   if (!d) return;
   const answer = answerOf(ctx);
@@ -131,10 +136,11 @@ function drawSend(ctx, { field, send, outcome }) {
   const label = tp(sent ? 'te.answer_add' : asks ? 'te.answer_mine' : 'te.answer_send');
   send.textContent = n ? `${label} · ${n}` : label;
   // a deck that asks choices has nothing to send while none is made and no remark is written
-  const nothing = sent ? !answer.draft.trim() && !answer.remarks : asks && !n;
+  const nothing = sent ? !answer.draft.trim() && !answer.remarks && !answer.typed : asks && !n;
   send.disabled = state.busy || state.sending.size > 0 || nothing;
   // a panel left without a choice but remarked on says so by its remark
-  const empty = answerLines(state.blocks, d.pending_remark_ids).filter((l) => l.kind === 'empty').length;
+  const typedIds = typedBlockIds(state.blocks, (id) => brs.read(id));
+  const empty = answerLines(state.blocks, d.pending_remark_ids, typedIds).filter((l) => l.kind === 'empty').length;
   const line = sent || nothing ? '' : empty ? tn('te.answer_empty_note', empty) : answerOutcome(answerAction(answer), d);
   send.title = line;
   outcome.textContent = line;
@@ -176,7 +182,8 @@ function drawAnswerOf(ctx, nodes) {
   const labels = answerLabels(d);
   field.placeholder = sent ? tp('te.answer_add_ph') : labels.placeholder;
   field.setAttribute('aria-label', sent ? tp('te.answer_add_ph') : labels.ariaLabel);
-  const lines = answerLines(state.blocks, sent ? null : d.pending_remark_ids);
+  const typedIds = typedBlockIds(state.blocks, (id) => brs.read(id));
+  const lines = answerLines(state.blocks, sent ? null : d.pending_remark_ids, typedIds);
   clear(list);
   if (lines.length) list.append(answerList(lines, showBlock));
   file.hidden = sent || !!d.archived_at || !!(state.human && state.human.state === 'filed');
@@ -211,5 +218,6 @@ export function createDeckAnswer({
     if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); sendAnswer(); }
   });
 
-  return { drawAnswer };
+  const drawSendNow = () => drawSend(ctx, nodes);
+  return { drawAnswer, drawSendNow };
 }

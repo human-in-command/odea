@@ -552,6 +552,7 @@ function keyStroke(V, ev) {
 function cleanupViewer(V, after) {
   if (open !== V.root) return;
   open = null;
+  if (V.A && V.A.leave) V.A.leave();
   V.currentItem += 1;
   dropVideo(V);
   window.removeEventListener('popstate', V.onBack, true);

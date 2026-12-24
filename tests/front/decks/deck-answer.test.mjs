@@ -384,7 +384,7 @@ test('the column lists the answers, keeps the field across rereads, sends, then 
     };
     const answer = createDeckAnswer({
       state, local: { threadState: 'open' }, answerEl, tid: 42, docId: 5,
-      brs: { readDocument: () => draft, keepDocument: (_id, v) => { draft = v; } },
+      brs: { read: () => '', keep: () => {}, readDocument: () => draft, keepDocument: (_id, v) => { draft = v; } },
       isPastRound: () => false, canWrite: () => true, readOnlyReasonFor: () => '', openThread: () => true,
       reopenThread: () => {}, read: () => {}, archiveAction: () => {}, listAction: () => {},
       isNatureReading: () => false, showBlock: (id) => { shown = id; }, fileUnanswered: (unsent) => filing.push(unsent),

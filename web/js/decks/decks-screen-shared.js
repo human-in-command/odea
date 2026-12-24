@@ -18,7 +18,7 @@ import { diagramName } from './decks-table-pure.js';
  * @typedef {import('./decks-anchors-pure.js').RenderedText} RenderedText
  * @typedef {import('../../../tests/front/types/api.generated.js').Apiv3DeckDetailResponse} DeckDoc
  * @typedef {ReturnType<typeof import('../documents/documents-pure.js').wordsOf>} DeckWords
- * @typedef {ReturnType<typeof pageDrafts>} Drafts
+ * @typedef {ReturnType<typeof pageDrafts> & { type: (id: number, v: unknown) => void }} Drafts
  */
 
 /**

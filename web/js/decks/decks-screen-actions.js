@@ -6,6 +6,7 @@
  */
 
 import { api, clear, errorBox, h, navigate } from '../core/core.js';
+import { formatApiError } from '../core/core-pure.js';
 import { openDialog } from '../core/dialog.js';
 import { pageCategory, archivePath, audiencePath, pinPath, detachPath, listPath, archivedDocumentMessage, nextInList } from '../documents/documents-pure.js';
 import { recordPinDocument, recordStateDocument } from '../documents/documents-rail-store.js';
@@ -14,8 +15,8 @@ import { doneForm } from './decks-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { documentFeedbackPath, pastLabel } from './decks-pure.js';
 import { pendingRemarkCount, roundAfterGesture } from './decks-round-pure.js';
-import { sendDeckAnswer } from './decks-answer-pure.js';
-import { IDENTITY_HUMAN, ic } from './decks-screen-shared.js';
+import { anchorToSend, passageLeft, sendDeckAnswer } from './decks-answer-pure.js';
+import { IDENTITY_HUMAN, ic, shortName } from './decks-screen-shared.js';
 
 /** @typedef {import('./decks-screen-work.js').DeckState} DeckState */
 /** @typedef {import('./decks-screen-work.js').DeckLocal} DeckLocal */
@@ -274,12 +275,25 @@ function createListActions({
  * Answering the document: one "Send".
  * @param {LinkedContext & { setHuman: (change: HumanLine) => void }} ctx
  */
-function createExitActions({ tid, docId, state, back, signalDoc, brs, sendRemark, actionError, setHuman }) {
+function createExitActions({ tid, docId, state, back, draw, signalDoc, brs, sendRemark, actionError, setHuman }) {
   /**
    * Sends the general remark (if any), then the feedback. `answerAction` picks which:
    * `send` wakes the agent, the deck not filed (its next round shows in it); `validate`
    * settles and files it (#123), then the deck closes.
    */
+  async function sendPanelRemark(/** @type {number} */ id, /** @type {string} */ text, /** @type {any} */ anchor = null) {
+    try {
+      await sendRemark(id, anchor, text);
+      state.cardPassage = passageLeft(state.cardPassage, id);
+    } catch (e) {
+      const panel = state.blocks.find((b) => b.id === id);
+      const why = formatApiError(/** @type {Failure} */ (e)).why;
+      throw Object.assign(new Error(why), {
+        body: { why: tp('te.answer_panel_refused', { panel: panel ? shortName(panel) : `#${id}`, why }) },
+      });
+    }
+  }
+
   async function exitPast() {
     if (state.busy || state.sending.size) return;
     state.busy = true;
@@ -290,13 +304,15 @@ function createExitActions({ tid, docId, state, back, signalDoc, brs, sendRemark
         drafts: brs,
         documentId: docId,
         blocks: state.blocks,
+        postPanelRemark: sendPanelRemark,
+        anchorOf: (/** @type {number} */ id) => anchorToSend(state.cardPassage, id, state.typedAnchors.get(id)),
         postRemark: (text) => sendRemark(null, null, text),
         remarks: () => pendingRemarkCount(roundDoc(state.doc)),
         postFeedback: (a) => api('POST', documentFeedbackPath(tid, docId), { action: a }),
       });
     } catch (e) {
       state.busy = false;
-      if (!state.unmounted) actionError(/** @type {Failure} */ (e));
+      if (!state.unmounted) { draw(true); actionError(/** @type {Failure} */ (e)); }
       return;
     }
     state.busy = false;

@@ -220,6 +220,20 @@ export const blockDraftKey = (id) => `odea.remb.${id}`;
 export const documentDraftKey = (id) => `odea.remd.${id}`;
 
 /**
+ * @template {{ keep(id: number, v: unknown): void, has(id: number): boolean }} T
+ * @param {T} store
+ * @param {(id: number, changed: boolean, typed: boolean) => void} onKeep
+ * @returns {T & { type: (id: number, v: unknown) => void }}
+ */
+export function watchedDrafts(store, onKeep) {
+  return {
+    ...store,
+    keep(id, v) { const had = store.has(id); store.keep(id, v); onKeep(id, had !== store.has(id), false); },
+    type(/** @type {number} */ id, /** @type {unknown} */ v) { store.keep(id, v); onKeep(id, false, true); },
+  };
+}
+
+/**
  * Remark drafts, one per block: in memory first, copied into `storage` (localStorage) to
  * survive reload. A missing or raising storage (private browsing, blocked data) leaves
  * memory alone, without error. An empty draft erases it (after sending).

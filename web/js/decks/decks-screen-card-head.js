@@ -429,9 +429,14 @@ function fullScreenOf(ctx, b) {
  * @param {DeckBlock} b
  */
 function videoWorkshopOf(ctx, b) {
-  const { state, tid, block, canWrite, panelOf, decide, sendRemark, draw } = ctx;
+  const { state, tid, block, canWrite, panelOf, decide, sendRemark, draw, brs } = ctx;
   if (!canWrite()) return null;
   return {
+    draft: {
+      read: (/** @type {number} */ id) => brs.read(Number(id)),
+      keep: (/** @type {number} */ id, /** @type {string} */ t) => brs.type(Number(id), t),
+    },
+    leave: () => draw(true),
     choix: (/** @type {number} */ id) => blockChoices(block(panelOf(id))).map((c, i, all) => (
       { cle: c.key, libelle: c.label, raccourci: choiceShortcut(c, i, all), classe: statusClass(c.key) })),
     peutEcrire: canWrite(),
