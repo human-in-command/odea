@@ -970,7 +970,3 @@ if (process.argv.includes('--rapport')) {
 
 console.log(`${n - echecs}/${n} cas verts`);
 process.exit(echecs ? 1 : 0);
-
-test('where to answer a read-only deck stays on screen when the column of answers is hidden', () => {
-  assert.match(CSS, /\.trv-ans-slot\.has-origin \{ display: block;/);
-});
