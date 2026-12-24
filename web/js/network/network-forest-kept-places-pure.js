@@ -19,6 +19,17 @@ function distance(at, other) {
 }
 
 /**
+ * @param {Place} at
+ * @param {Map<string, Place>} placed
+ * @param {number} gap
+ * @returns {boolean} whether every place given is at least the gap away
+ */
+function clearOf(at, placed, gap) {
+  for (const p of placed.values()) if (distance(at, p) < gap) return false;
+  return true;
+}
+
+/**
  * @param {Place} near
  * @param {Map<string, Place>} placed
  * @param {number} gap the least distance between two places
@@ -29,9 +40,7 @@ export function freeNear(near, placed, gap) {
     for (let spoke = 0; spoke < SPOKES; spoke++) {
       const a = (2 * Math.PI * spoke) / SPOKES;
       const at = { x: near.x + Math.cos(a) * gap * ring, z: near.z + Math.sin(a) * gap * ring };
-      let clear = true;
-      for (const p of placed.values()) if (distance(at, p) < gap) { clear = false; break; }
-      if (clear) return at;
+      if (clearOf(at, placed, gap)) return at;
     }
   }
   return null;
@@ -42,7 +51,7 @@ export function freeNear(near, placed, gap) {
  * @param {Newcomer[]} newcomers the sessions without a place, in order of arrival
  * @param {Map<string, Place>} fallback the places the crown gives, used without a launcher
  * @param {number} gap
- * @returns {Map<string, Place>} the kept places, with every newcomer placed: near its launcher, else at the crown's place, else near the origin
+ * @returns {Map<string, Place>} the kept places, with every newcomer placed: near its launcher, else at the crown's place when it is free, else the free place nearest to it, else near the origin
  */
 export function keepPlaces(kept, newcomers, fallback, gap) {
   /** @type {Map<string, Place>} */
@@ -50,7 +59,10 @@ export function keepPlaces(kept, newcomers, fallback, gap) {
   for (const n of newcomers) {
     if (out.has(n.id)) continue;
     const launcher = n.launcherId ? out.get(n.launcherId) : undefined;
-    const place = (launcher && freeNear(launcher, out, gap)) || fallback.get(n.id) || freeNear(ORIGIN, out, gap);
+    const crown = fallback.get(n.id);
+    const place = (launcher && freeNear(launcher, out, gap))
+      || (crown && (clearOf(crown, out, gap) ? crown : freeNear(crown, out, gap)))
+      || freeNear(ORIGIN, out, gap);
     if (place) out.set(n.id, place);
   }
   return out;

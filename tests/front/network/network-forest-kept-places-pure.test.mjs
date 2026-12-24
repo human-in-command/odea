@@ -35,6 +35,21 @@ test('free places are found in rings, nearest first', () => {
   assert.ok(Math.abs(Math.hypot(at.x, at.z) - GAP) < 1e-9);
 });
 
+test('a crown place taken by another column is not given: the free place nearest to it is', () => {
+  const kept = new Map([['a', { x: 0, z: 0 }]]);
+  const out = keepPlaces(kept, [{ id: 'c', launcherId: null }], new Map([['c', { x: 30, z: 0 }]]), GAP);
+  const c = out.get('c');
+  assert.ok(c);
+  for (const [id, p] of out) if (id !== 'c') assert.ok(Math.hypot(c.x - p.x, c.z - p.z) >= GAP - 1e-9);
+  assert.deepEqual(keepPlaces(kept, [{ id: 'c', launcherId: null }], new Map([['c', { x: 30, z: 0 }]]), GAP).get('c'), c);
+});
+
+test('a crown place that is free is given as it is', () => {
+  const kept = new Map([['a', { x: 0, z: 0 }]]);
+  const out = keepPlaces(kept, [{ id: 'c', launcherId: null }], new Map([['c', { x: 0, z: 300 }]]), GAP);
+  assert.deepEqual(out.get('c'), { x: 0, z: 300 });
+});
+
 test('places survive a text round trip, an unreadable text gives none', () => {
   const places = new Map([['a', { x: 1.5, z: -2 }]]);
   assert.deepEqual([...placesOfText(placesToText(places))], [...places]);
