@@ -1,5 +1,5 @@
-// The answer to a deck (#1674): one "Send" whose action follows the remarks and the panels
-// sent back, the question beside the content, the recommended choice marked.
+// The answer to a deck (#1674, #2307): one "Send" whose action follows the remarks, the panels
+// sent back and those left empty, "Your answers" beside the content, filing without answering.
 //
 // COMMAND (from the repository root):
 //   node --test tests/front/decks/deck-answer.test.mjs
@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 import {
-  answerAction, answerCount, answerQuestion, panelInView, recommendedKey, sendsBack, unsentAnswer,
+  answerAction, answerCount, answerLines, emptyChoices, recommendedKey, sendsBack, unsentAnswer,
 } from '../../../web/js/decks/decks-answer-pure.js';
 import { isUntitledDiagram, outlineShown } from '../../../web/js/decks/decks-blocks-pure.js';
 
@@ -278,19 +278,38 @@ function installFakeDom() {
   };
 }
 
-test('one Send: a remark or a panel sent back returns to the agent, otherwise the deck is filed', () => {
-  const kept = [panel(1, 'kept'), panel(2, 'to_review')];
+test('one Send: a remark, a panel sent back or left empty returns to the agent, otherwise the deck is filed', () => {
+  const kept = [panel(1, 'kept'), panel(2, 'kept')];
   const redone = [panel(1, 'kept'), panel(2, 'to_redo')];
+  const half = [panel(1, 'kept'), panel(2, 'to_review')];
   for (const [remarks, draft, blocks, action] of [
     [0, '', [], 'validate'],
     [0, '', kept, 'validate'],
     [0, '   ', kept, 'validate'],
+    [0, '', half, 'send'],
     [1, '', kept, 'send'],
     [0, 'why this one?', kept, 'send'],
     [0, '', redone, 'send'],
     [2, 'and this', redone, 'send'],
     [1, '', [], 'send'],
   ]) assert.equal(answerAction({ remarks, draft, blocks }), action, JSON.stringify([remarks, draft, blocks]));
+});
+
+test('"Your answers": the choice made, else a remark, else empty; a panel without choices is left out', () => {
+  setAppLanguage('en');
+  const remark = (id, agent_type = 'human') => ({ id, body: 'x', author: { handle: 'h@o', agent_type } });
+  const blocks = [
+    panel(1, 'kept'),
+    panel(2, 'to_review', { remarks: [remark(10)] }),
+    panel(3, 'to_review', { contents: [{ id: 30, type: 'attachment', remarks: [remark(11)] }] }),
+    panel(4, 'to_review', { remarks: [remark(12, 'ai'), { ...remark(13), resolved_at: '2026-12-01T10:00:00Z' }] }),
+    { id: 5, type: 'text', content: 'No choice', choices: [] },
+  ];
+  assert.deepEqual(answerLines(blocks).map((l) => [l.block.id, l.kind, l.label]),
+    [[1, 'choice', 'Keep it'], [2, 'remark', 'remark'], [3, 'remark', 'remark'], [4, 'empty', 'empty']]);
+  assert.deepEqual(answerLines(blocks, [11]).map((l) => l.kind), ['choice', 'empty', 'remark', 'empty'],
+    'a remark already sent does not count');
+  assert.equal(emptyChoices(blocks), 3);
 });
 
 test('only a live panel whose verdict resumes the work is sent back', () => {
@@ -300,11 +319,9 @@ test('only a live panel whose verdict resumes the work is sent back', () => {
   assert.equal(sendsBack(panel(1, 'to_redo', { panel: 9 })), false);
 });
 
-test('count, question, recommended choice and what is still unsent', () => {
-  assert.equal(answerCount({ verdicts: 2, remarks: 1, draft: 'x' }), 4);
+test('count, recommended choice and what is still unsent', () => {
+  assert.equal(answerCount({ blocks: [panel(1, 'kept'), panel(2, 'to_redo'), panel(3, 'to_review')], remarks: 1, draft: 'x' }), 4);
   assert.equal(answerCount(), 0);
-  assert.equal(answerQuestion({ question: 'Which one?', title: 'T' }), 'Which one?');
-  assert.equal(answerQuestion({ question: null, title: 'T' }), 'T');
   assert.equal(recommendedKey(panel(1, 'to_review', { recommended: 2 })), 'to_redo');
   assert.equal(recommendedKey(panel(1, 'to_review', { recommended: null })), null);
   assert.equal(recommendedKey(panel(1, 'to_review', { recommended: 3 })), null);
@@ -323,66 +340,94 @@ test('no outline up to 5 panels, and an untitled diagram is named', () => {
   assert.equal(isUntitledDiagram({ type: 'text', content: '## Flow\n```mermaid\nx\n```' }), false);
 });
 
-test('the column follows the panel being read', () => {
-  const cards = [{ id: 1, top: -500, bottom: -10 }, { id: 2, top: 0, bottom: 600 }, { id: 3, top: 620, bottom: 900 }];
-  assert.equal(panelInView(cards, 1, 800), 2);
-  assert.equal(panelInView(cards, 3, 700), 2);
-  assert.equal(panelInView(cards, 3, 800), 3);
-  assert.equal(panelInView(cards, 1, 0), 1);
-});
-
-test('the column shows the question and one Send, keeps the field across rereads, and follows the remark', async () => {
+test('the column lists the answers, keeps the field across rereads, sends, then says the answer left', async () => {
   const restore = installFakeDom();
   try {
     const { createDeckAnswer } = await import('../../../web/js/decks/decks-screen-answer.js');
     setAppLanguage('en');
     let draft = '';
     let sent = 0;
+    let shown = 0;
+    const filing = [];
     const answerEl = globalThis.document.createElement('section');
-    const center = globalThis.document.createElement('main');
-    center.getBoundingClientRect = () => ({ top: 0, height: 800 });
     globalThis.document.body.appendChild(answerEl);
-    const b = panel(1, 'kept', { recommended: 2 });
     const state = {
       doc: { id: 5, nature: 'decide', title: 'Deck', question: 'Which one?', state: 'ready', pending_remarks: 0 },
-      blocks: [b], remarks: [], mode: 'bureau', current: 1, sectionHeader: null, sending: new Set(), busy: false, silentChoices: 0,
+      blocks: [panel(1, 'to_review'), panel(2, 'to_review')], sending: new Set(), busy: false, silentChoices: 0,
     };
     const answer = createDeckAnswer({
-      state, local: { threadState: 'open' }, answerEl, center, tid: 42, docId: 5,
+      state, local: { threadState: 'open' }, answerEl, tid: 42, docId: 5,
       brs: { readDocument: () => draft, keepDocument: (_id, v) => { draft = v; } },
       isPastRound: () => false, canWrite: () => true, readOnlyReasonFor: () => '', openThread: () => true,
       reopenThread: () => {}, read: () => {}, archiveAction: () => {}, listAction: () => {},
-      choice: () => CHOICES, isNatureReading: () => false, words: () => ({ Nom: 'Deck' }),
-      block: () => b, choose: () => {}, decide: () => {}, exitPast: async () => { sent += 1; },
+      isNatureReading: () => false, showBlock: (id) => { shown = id; }, fileUnanswered: (unsent) => filing.push(unsent),
+      exitPast: async () => { sent += 1; state.doc = { ...state.doc, state: 'reviewed', pending_remarks: 0 }; state.feedbackSent = true; },
     });
+    const one = (sel) => answerEl.querySelector(sel);
 
     answer.drawAnswer();
-    assert.equal(answerEl.querySelector('.trv-ans-q').textContent, 'Which one?');
+    assert.ok(!answerEl.textContent.includes('Which one?'), 'the deck question is gone');
     assert.equal(answerEl.querySelectorAll('.sends-agent').length, 1);
-    assert.equal(answerEl.querySelector('.trv-ans-discuss').getAttribute('href'), '/threads/42');
-    const choices = answerEl.querySelectorAll('.trv-ans-choice');
-    assert.deepEqual(choices.map((c) => c.classList.contains('reco')), [false, true]);
-    assert.deepEqual(choices.map((c) => c.classList.contains('mine')), [true, false]);
-    const send = answerEl.querySelector('.trv-ans-send');
-    const outcome = answerEl.querySelector('.trv-ans-outcome');
-    assert.equal(send.textContent, 'Send');
-    assert.equal(outcome.textContent, 'Settled: the deck will be filed away');
+    assert.equal(one('.trv-ans-discuss').getAttribute('href'), '/threads/42');
+    const send = one('.trv-ans-send');
+    const outcome = one('.trv-ans-outcome');
+    assert.equal(send.textContent, 'Send my answers');
+    assert.equal(send.disabled, true, 'nothing chosen, nothing written');
+    one('.trv-ans-file').click();
 
-    const field = answerEl.querySelector('.trv-ans-text');
+    state.blocks = [panel(1, 'kept'), panel(2, 'to_review')];
+    answer.drawAnswer();
+    assert.equal(send.textContent, 'Send my answers · 1');
+    assert.equal(send.disabled, false);
+    assert.equal(outcome.textContent, '1 choice left empty: the agent will know');
+    assert.deepEqual(answerEl.querySelectorAll('.trv-ans-value').map((x) => x.textContent), ['Keep it', 'empty']);
+    answerEl.querySelectorAll('.trv-ans-line')[1].click();
+    assert.equal(shown, 2);
+    one('.trv-ans-file').click();
+    assert.deepEqual(filing, [false, true]);
+    state.blocks = [panel(1, 'kept'), panel(2, 'to_review', { remarks: [{ id: 9, body: 'x', author: { handle: 'h@o', agent_type: 'human' } }] })];
+    state.doc = { ...state.doc, pending_remarks: 1, pending_remark_ids: [9] };
+    answer.drawAnswer();
+    assert.equal(outcome.textContent, 'Goes back to the agent', 'a remarked panel is not told as empty');
+    state.blocks = [panel(1, 'kept'), panel(2, 'to_review')];
+    state.doc = { ...state.doc, pending_remarks: 0, pending_remark_ids: [] };
+    answer.drawAnswer();
+
+    const field = one('.trv-ans-text');
     field.value = 'why?';
     field.dispatchEvent({ type: 'input' });
     assert.equal(draft, 'why?');
-    assert.equal(send.textContent, 'Send · 1');
-    assert.equal(outcome.textContent, 'Goes back to the agent');
+    assert.equal(send.textContent, 'Send my answers · 2');
     assert.equal(field.classList.contains('mine'), true);
-
-    state.doc = { ...state.doc, pending_remarks: 2 };
     answer.drawAnswer();
-    assert.equal(answerEl.querySelector('.trv-ans-text'), field, 'the field is not rebuilt');
-    assert.equal(send.textContent, 'Send · 3');
+    assert.equal(one('.trv-ans-text'), field, 'the field is not rebuilt');
 
+    draft = '';
     send.click();
     assert.equal(sent, 1);
+    await new Promise((r) => setTimeout(r, 0));
+    assert.match(one('.trv-ans-sent').textContent, /^SentThe agent has it/);
+    assert.equal(send.textContent, 'Send the addition');
+    assert.equal(send.disabled, true);
+    assert.equal(one('.trv-ans-file').hidden, true);
+    field.value = 'one more thing';
+    field.dispatchEvent({ type: 'input' });
+    assert.equal(send.disabled, false);
+    field.value = '';
+    field.dispatchEvent({ type: 'input' });
+    state.doc = { ...state.doc, pending_remarks: 1, pending_remark_ids: [11] };
+    answer.drawAnswer();
+    assert.equal(send.disabled, false, 'a remark written on a panel after the send can leave');
+
+    // after a reload, a deck settled by its choices still says the answer left
+    state.doc = { ...state.doc, pending_remarks: 0, pending_remark_ids: [] };
+    state.feedbackSent = false;
+    state.human = { state: 'filed', comment: 'decided' };
+    answer.drawAnswer();
+    assert.equal(answerEl.classList.contains('is-sent'), true);
+    state.human = { state: 'filed', comment: 'read' };
+    answer.drawAnswer();
+    assert.equal(answerEl.classList.contains('is-sent'), false, 'filed without answering claims nothing');
   } finally {
     restore();
   }

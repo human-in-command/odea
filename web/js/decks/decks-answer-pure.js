@@ -1,8 +1,7 @@
 // @ts-check
 /*
  * Odea v2 — decks-answer-pure.js: the answer to a deck, read beside its content: the
- * question, the recommended choice of a panel, what one "Send" does, and which panel the
- * column shows while the deck scrolls.
+ * human's answer panel by panel, the recommended choice of a panel, and what one "Send" does.
  *
  * Pure logic: neither DOM nor network.
  */
@@ -31,22 +30,70 @@ export function sendsBack(b) {
 }
 
 /**
- * The one action of "Send": a remark or a panel sent back returns the deck to the agent
- * (`send`); otherwise it is settled and filed (`validate`).
+ * The panels that ask a choice.
+ * @param {readonly DeckBlock[] | null | undefined} blocks
+ * @returns {DeckBlock[]}
+ */
+export function choicePanels(blocks) {
+  return (blocks || []).filter((b) => isCard(b) && blockChoices(b).length > 0);
+}
+
+/** @param {DeckBlock} b the choice made on this panel, or undefined while it is left empty */
+const chosen = (b) => blockChoices(b).find((c) => c.key === b.status);
+
+/**
+ * @param {DeckBlock} b
+ * @param {ReadonlySet<number> | null} inRound the remarks that count; all of them when null
+ */
+function hasHumanRemark(b, inRound) {
+  return [b, ...(b.contents || [])].some((part) => (part.remarks || []).some((r) => !r.resolved_at
+    && (!inRound || inRound.has(Number(r.id)))
+    && /** @type {import('./decks-blocks-pure.js').RemarkAuthor | undefined} */ (r.author)?.agent_type === 'human'));
+}
+
+/**
+ * "Your answers": one line per panel with a choice, saying the choice made, else that a
+ * remark stands on it, else that it is left empty.
+ * @param {readonly DeckBlock[] | null | undefined} blocks
+ * @param {readonly number[] | null | undefined} [roundRemarks] the ids of the remarks not
+ *   sent yet; without it, every open remark of the human counts
+ * @returns {{ block: DeckBlock, kind: 'choice' | 'remark' | 'empty', label: string }[]}
+ */
+export function answerLines(blocks, roundRemarks) {
+  const inRound = roundRemarks ? new Set(roundRemarks) : null;
+  return choicePanels(blocks).map((block) => {
+    const c = chosen(block);
+    if (c) return { block, kind: 'choice', label: c.label };
+    return hasHumanRemark(block, inRound)
+      ? { block, kind: 'remark', label: tp('te.answer_line_remark') }
+      : { block, kind: 'empty', label: tp('te.answer_line_empty') };
+  });
+}
+
+/**
+ * The panels whose choice is left empty.
+ * @param {readonly DeckBlock[] | null | undefined} blocks
+ */
+export function emptyChoices(blocks) { return choicePanels(blocks).filter((b) => !chosen(b)).length; }
+
+/**
+ * The one action of "Send": every choice made, no remark and no panel sent back settles and
+ * files the deck (`validate`); anything else, an empty choice included, returns it to the
+ * agent (`send`).
  * @param {Answer} answer
  * @returns {'send' | 'validate'}
  */
 export function answerAction({ remarks = 0, draft = '', blocks = [] }) {
-  return remarks > 0 || draft.trim() || (blocks || []).some(sendsBack) ? 'send' : 'validate';
+  return remarks > 0 || draft.trim() || emptyChoices(blocks) > 0 || (blocks || []).some(sendsBack) ? 'send' : 'validate';
 }
 
 /**
- * The number on "Send": the verdicts of this visit, the remarks of the round, the draft.
- * @param {{ verdicts?: number, remarks?: number, draft?: string }} [parts]
+ * The number on "Send": the choices made, the remarks of the round, the draft.
+ * @param {Answer} [answer]
  * @returns {number}
  */
-export function answerCount({ verdicts = 0, remarks = 0, draft = '' } = {}) {
-  return verdicts + remarks + (draft.trim() ? 1 : 0);
+export function answerCount({ remarks = 0, draft = '', blocks = [] } = {}) {
+  return choicePanels(blocks).filter(chosen).length + remarks + (draft.trim() ? 1 : 0);
 }
 
 /**
@@ -56,13 +103,6 @@ export function answerCount({ verdicts = 0, remarks = 0, draft = '' } = {}) {
  * @returns {boolean}
  */
 export function unsentAnswer(doc, verdicts = 0) { return !!doc && (doc.state !== 'reviewed' || verdicts > 0); }
-
-/**
- * What the column asks: the deck's question, else its title.
- * @param {{ question?: string | null, title?: string } | null | undefined} doc
- * @returns {string}
- */
-export function answerQuestion(doc) { return (doc && (doc.question || '').trim()) || (doc && doc.title) || ''; }
 
 /**
  * The key of the choice the author recommends (`recommended` is the 1-based rank among the
@@ -95,23 +135,6 @@ export function answerLabels(doc) {
 export function answerOutcome(action, doc) {
   if (action === 'send') return tp('te.answer_back');
   return tp(isReadOnlyKind(doc) ? 'te.answer_file_doc' : 'te.answer_file_deck');
-}
-
-/**
- * The panel the column shows: the chosen one while enough of it is in view, else the first
- * one at the reading line (a third of the zone); the chosen one failing that.
- * @param {readonly { id: number, top: number, bottom: number }[]} panels in order, relative to the zone's top
- * @param {number | null} current
- * @param {number} height of the zone
- * @returns {number | null}
- */
-export function panelInView(panels, current, height) {
-  if (!(height > 0)) return current;
-  const chosen = panels.find((p) => p.id === current);
-  if (chosen && Math.min(chosen.bottom, height) - Math.max(chosen.top, 0)
-    >= Math.min((chosen.bottom - chosen.top) / 2, height / 3)) return current;
-  const read = panels.find((p) => p.bottom > height / 3 && p.top < height);
-  return read ? read.id : current;
 }
 
 /**

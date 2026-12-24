@@ -331,9 +331,6 @@ function menuActionsOf(ctx) {
     bEp.setAttribute('aria-pressed', String(ep));
     out.push(bEp);
   }
-  if (!filed) {
-    out.push(item(tp('te.file_no_reply'), tp('te.file_no_reply_tip'), () => listAction('file')));
-  }
   if (tel && cat === 'pour_toi' && !filed && state.next) {
     out.push(item(tp('te.next_btn'), tp('te.next_tip', { titre: state.next.title }), goNext));
   }
