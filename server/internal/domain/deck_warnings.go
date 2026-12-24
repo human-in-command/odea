@@ -67,6 +67,13 @@ func DeckWarnings(d Deck) []DeckWarning {
 				"Ask each question on its own card instead. Keep a deck to compare images, or to review a text part by part.", open),
 		})
 	}
+	if d.State == "draft" && d.Round > 1 && d.ReviewedAt != nil && d.ArchivedAt == nil &&
+		d.Audience != DeckAudienceAgents && d.Nature != string(DeckNatureRead) {
+		warnings = append(warnings, DeckWarning{
+			Code:    DeckWarningAnsweredInDraft,
+			Message: "The human has already answered this deck: this change is in its next version, a draft they do not see until you deliver it.",
+		})
+	}
 	return warnings
 }
 

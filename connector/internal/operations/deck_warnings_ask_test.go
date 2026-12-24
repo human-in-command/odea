@@ -18,3 +18,15 @@ func TestWarningLinesNameOdeaAskForQuestionsWithoutFile(t *testing.T) {
 		t.Fatalf("the fix must name odea ask on the thread: %q", lines[1])
 	}
 }
+
+func TestWarningLinesNameOdeaDocReadyForAnsweredDraft(t *testing.T) {
+	lines := warningLines(nil, "42", "12", []apiv3.DeckWarning{
+		{Code: apiv3.DeckWarningAnsweredInDraft, Message: "The human has answered this version."},
+	})
+	if len(lines) != 2 {
+		t.Fatalf("want the warning and one fix line, got %q", lines)
+	}
+	if lines[1] != "  once all your changes are in: odea doc ready 42 12" {
+		t.Fatalf("the fix must name odea doc ready on the deck: %q", lines[1])
+	}
+}

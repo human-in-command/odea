@@ -420,6 +420,7 @@ const (
 	DeckWarningQuestionNotShown     = apiv3.DeckWarningQuestionNotShown
 	DeckWarningNoPanelTitle         = apiv3.DeckWarningNoPanelTitle
 	DeckWarningQuestionsWithoutFile = apiv3.DeckWarningQuestionsWithoutFile
+	DeckWarningAnsweredInDraft      = apiv3.DeckWarningAnsweredInDraft
 )
 
 // HumanReadState aliases apiv3.HumanReadState.
