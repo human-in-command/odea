@@ -33,7 +33,7 @@ export const ROUND = 11;
  * Where a round looks for room along a track of two: the shares of its length it stays between,
  * the room it wants around, and how far a tower hides what lies behind it, seen from the front.
  */
-const SPOT = { from: 0.12, to: 0.88, tries: 24, room: 26, behind: 170 };
+const SPOT = { from: 0.12, to: 0.88, tries: 24, room: 26, behind: 170, bite: 1.6 };
 const DIRS = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
 const GOLDEN = Math.PI * (3 - Math.sqrt(5));
 
@@ -411,7 +411,7 @@ export function clearSpot(laid, board, towers, human) {
       if (human !== undefined && between < 0) over = 1;
     }
     for (const [a, b] of lines) room = Math.min(room, distanceToSegment(p.x, p.z, a.x, a.z, b.x, b.z) - ROUND);
-    const score = room - hidden * SPOT.room - over * 5000 - (under > 0 ? 2000 + under * 100 : 0) - Math.abs(share - want) * (mine ? 60 : 8);
+    const score = room - hidden * SPOT.room - over * 5000 - (under > 0 ? (under > SPOT.bite ? 6000 : 2000) + under * 100 : 0) - Math.abs(share - want) * (mine ? 60 : 8);
     if (score > most) { most = score; best = share; }
   }
   return best;

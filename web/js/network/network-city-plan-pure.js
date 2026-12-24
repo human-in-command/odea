@@ -74,7 +74,7 @@ export function planCity(members, r = G5, kept) {
   /** @type {Ground['seats']} */ const seats = new Map(kept?.seats);
   const put = (/** @type {Citizen} */ n, /** @type {At} */ at) => seats.set(nameOf(n), { x: at.x, z: at.z, team: nameOf(n), tree: nameOf(n) });
   if (!seats.size) {
-    const first = firstSeats(m, parent, r.nets || [], spacing, apart, r.circuit ? circuitSeating(m.length) : undefined);
+    const first = firstSeats(m, parent, r.nets || [], spacing, apart, r.circuit ? circuitSeating(parent.size) : undefined);
     size = first.size;
     for (const [n, at] of first.seats) put(n, at);
   }

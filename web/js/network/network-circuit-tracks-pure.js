@@ -1,8 +1,8 @@
 // @ts-check
 
 export const CIRCUIT_ROUTING = { trunk: 0.35, rounds: 4 };
-/** @param {number} count of sessions in the project */
-export const circuitSeating = (count) => ({ crossing: 150, orders: count <= 20 ? 200 : Math.round(Math.max(24, 80000 / (count * count))) });
+/** @param {number} launched sessions of the project standing in the crown of another */
+export const circuitSeating = (launched) => ({ crossing: 150, orders: launched <= 20 ? 200 : Math.round(Math.max(24, 80000 / (launched * launched))) });
 export const CIRCUIT_GROUNDS = { clear: 210, behind: 130, plate: 105 };
 export const CIRCUIT_HUMAN = 19;
 
