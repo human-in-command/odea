@@ -120,10 +120,12 @@ test('two fingers slide what is looked at, as they zoom', () => {
   assert.ok(Math.hypot(controls.target.x, controls.target.z) > 1);
 });
 
-test('a phone keeps the scene in the Circuit only', async () => {
+test('a phone keeps the scene, except in the former City', async () => {
   const { sceneHidden } = await load('network/network-bundle.js');
   const { selectRendered } = await load('network/network-renders.js');
   env.setMedia((q) => q === '(max-width: 899px)');
+  assert.equal(sceneHidden(), false);
+  selectRendered('forest');
   assert.equal(sceneHidden(), false);
   selectRendered('city');
   assert.equal(sceneHidden(), true);

@@ -20,11 +20,11 @@ import { sceneRests } from './network-forest-rest-pure.js';
 export let bundle3d = 'absent';            // absent -> chargement -> pret | echec
 const bundle3dWaits = [];
 
-export const sceneHidden = () => window.matchMedia('(max-width: 899px)').matches && !rendered().circuit;
+export const sceneHidden = () => window.matchMedia('(max-width: 899px)').matches && !rendered().circuit && !rendered().forest;
 
 export function loadBundle3d() {
   if (bundle3d !== 'absent') return;
-  // on phones, outside the Circuit, the activity monitor replaces the scene; the bundle only arrives if the
+  // on phones, in the former City, the activity monitor replaces the scene; the bundle only arrives if the
   // screen switches to desktop format.
   if (sceneHidden()) return;
   bundle3d = 'chargement';
