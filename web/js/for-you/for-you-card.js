@@ -7,7 +7,6 @@ import { optionConfidenceText } from '../messages/card-signals-pure.js';
 import { ptState } from './for-you-shared.js';
 import { splitQuestion } from './for-you-frieze-pure.js';
 import { cardHeight, titleSize } from './for-you-shape-pure.js';
-import { whenText } from './for-you-past-card.js';
 /** @typedef {import('./for-you-frieze-pure.js').Row} Row */
 /** @typedef {import('./for-you-shape-pure.js').ShapeLayout} ShapeLayout */
 
@@ -103,20 +102,11 @@ function gestures(card) {
   card.appendChild(row);
 }
 
-/**
- * Since when the question waits, and who expects the answer.
- * @param {HTMLElement} card
- * @param {Row | undefined} row
- */
-function stateLine(card, row) {
-  const old = $('.pt-fr-state', card);
-  if (card.classList.contains('pt-fr-past')) return;
-  if (old) old.remove();
-  const who = $('.pt-qaddr', card) || $('.pt-cwho', card);
-  if (!row || !who) return;
-  who.after(h('p', { class: 'pt-fr-state' },
-    h('b', { text: tp(row.kind === 'later' ? 'frise.set_later' : 'frise.waiting') }),
-    ` · ${tp('frise.since', { date: whenText(row.at) })} · ${tp('frise.expects_you', { name: row.author })}`));
+/** The thread heads the card, after the diamond of its project. */
+function heading(/** @type {HTMLElement} */ card, /** @type {Row | undefined} */ row) {
+  card.style.setProperty('--project', row?.color || 'var(--muted)');
+  const thread = $('.pt-cfil', card);
+  if (thread && thread.textContent?.startsWith('· ')) thread.textContent = thread.textContent.slice(2);
 }
 
 /**
@@ -128,7 +118,7 @@ export function dressCard(card, row) {
   if (!card.classList.contains('pt-fr-past')) { showConfidences(card); armCard(card); }
   gestures(card);
   columns(card);
-  stateLine(card, row);
+  heading(card, row);
 }
 
 /**

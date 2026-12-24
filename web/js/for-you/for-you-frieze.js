@@ -223,7 +223,7 @@ function rowNode(row, index) {
   timeNode(row, view.rows[index - 1]),
   h('span', { class: 'pt-fr-mark', 'aria-hidden': 'true' }, h('i', {})),
   h('span', { class: 'pt-fr-text' },
-    h('span', { class: 'pt-fr-who' }, named ? row.author : row.title, row.project ? h('small', { text: row.project }) : null),
+    h('span', { class: 'pt-fr-who' }, named ? row.subject : row.title, named ? h('small', { text: row.author }) : null),
     h('span', { class: 'pt-fr-q', text: named ? row.title : '' }),
     h('span', { class: 'pt-fr-meta' }, rowMeta(row))));
 }
@@ -245,7 +245,7 @@ function paint() {
   if (!list) return;
   const hs = heights();
   const at = line();
-  const height = geometry().zone - 72;
+  const height = geometry().zone - 112;
   const win = visibleWindow(hs, list.scrollTop - at, height);
   clear(list);
   list.appendChild(h('div', { class: 'pt-fr-space', style: `height:${at + win.above}px` }));

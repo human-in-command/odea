@@ -32,7 +32,7 @@
 
 /* -- the list ---------------------------------------------------------------- */
 .pt-fr-list { position: absolute; z-index: 1; left: var(--list-left); width: var(--list-w); top: 112px;
-  height: calc(var(--zone) - 72px); overflow-y: auto; overflow-anchor: none; scrollbar-width: none; outline: none;
+  height: calc(var(--zone) - 112px); overflow-y: auto; overflow-anchor: none; scrollbar-width: none; outline: none;
   -webkit-mask-image: linear-gradient(transparent, var(--text) 40px, var(--text) calc(100% - 80px), transparent);
   mask-image: linear-gradient(transparent, var(--text) 40px, var(--text) calc(100% - 80px), transparent); }
 .pt-fr-list:focus-visible { box-shadow: inset 2px 0 0 var(--accent); }
@@ -90,6 +90,12 @@
 .pt-oc-side > * { flex: none; }
 :root #app #view-pourtoi .pt-layout.pt-frise .pt-oc > .pt-actions, :root #app #view-pourtoi .pt-layout.pt-frise .pt-oc > .pt-autos {
   position: absolute; right: var(--text-margin); width: var(--answers-w); top: calc(50% - 226px); min-height: 58px; }
+.pt-frise .pt-oc .pt-cwho { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px; }
+.pt-frise .pt-oc .pt-cwho::before { content: ''; order: -2; align-self: center; width: 9px; height: 9px; transform: rotate(45deg);
+  background: var(--project, var(--muted)); }
+.pt-frise .pt-oc .pt-av { display: none; }
+.pt-frise .pt-oc .pt-cfil { order: -1; padding: 0; font: 500 17px var(--serif); color: var(--text-strong); }
+.pt-frise .pt-oc .pt-cname { font-weight: 400; font-size: 13px; color: var(--muted); }
 .pt-frise .pt-ctitle { margin: 6px 0 12px; font-family: var(--serif); font-size: var(--title-size, 31px); font-weight: 400;
   line-height: 1.15; letter-spacing: -.012em; color: var(--text-strong); text-wrap: balance; }
 .pt-frise .pt-oc .pt-qhead { flex-wrap: wrap; }
@@ -124,10 +130,10 @@
 :root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-qhead .chip, :root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-qhead .pt-multi-b,
 :root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-qhead .pt-close { min-height: 28px; padding: 0; border: 0; background: none;
   box-shadow: none; font-weight: 400; font-size: 12px; color: var(--muted); }
-:root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-qhead { gap: 16px; order: 4; }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-qhead { gap: 8px; order: 4; white-space: nowrap; }
 
 /* the gestures above the answers, as one quiet line */
-.pt-frise .pt-actions { justify-content: flex-start; align-items: center; gap: 20px; }
+.pt-frise .pt-actions { justify-content: flex-start; align-items: center; gap: 12px; white-space: nowrap; }
 .pt-layout.pt-frise .pt-actions .pt-circle { display: none; }
 .pt-layout.pt-frise .pt-actions .pt-g { flex-direction: row; font-size: 13px; color: var(--muted); }
 .pt-layout.pt-frise .pt-actions .pt-g:hover { color: var(--text-strong); }
