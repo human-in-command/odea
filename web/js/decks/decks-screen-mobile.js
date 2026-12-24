@@ -53,9 +53,9 @@ import { choiceHolder } from './decks-screen-work.js';
 /**
  * The answers of a phone: the column of a computer, as a sheet from the bottom (#2404). Escape,
  * a touch outside and the back gesture close it; the focus goes back to its button.
- * @param {{ answerEl: HTMLElement, actionsM: HTMLElement, state: DeckState, syncBack: () => void, draw: (force?: boolean) => void }} ctx
+ * @param {{ answerEl: HTMLElement, actionsM: HTMLElement, state: DeckState, syncBack: () => void, draw: (force?: boolean) => void, answersLabel: () => string }} ctx
  */
-function createAnswerSheet({ answerEl, actionsM, state, syncBack, draw }) {
+function createAnswerSheet({ answerEl, actionsM, state, syncBack, draw, answersLabel }) {
   const ctrl = bindDialog({
     panel: answerEl,
     label: tp('te.answer_aria'),
@@ -69,7 +69,10 @@ function createAnswerSheet({ answerEl, actionsM, state, syncBack, draw }) {
       state.sheetOpen = false;
       syncBack();
       const again = /** @type {HTMLElement | null} */ (actionsM.querySelector('[data-f="o-answers"]'));
-      if (again) again.focus({ preventScroll: true });
+      if (again) {
+        again.textContent = answersLabel();
+        again.focus({ preventScroll: true });
+      }
     },
   });
   return {
