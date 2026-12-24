@@ -34,12 +34,20 @@ RETURNS VOID AS $$
            ), '[]'::jsonb)
     ON CONFLICT (deck_id, round) DO UPDATE
     SET title = EXCLUDED.title, question = EXCLUDED.question, nature = EXCLUDED.nature,
-        panels = EXCLUDED.panels, recorded_at = now()
+        panels = EXCLUDED.panels || COALESCE((
+            SELECT jsonb_agg(kept.panel)
+            FROM jsonb_array_elements(deck_rounds.panels) AS kept (panel)
+            WHERE NOT EXISTS (
+                SELECT 1 FROM jsonb_array_elements(EXCLUDED.panels) AS live (panel)
+                WHERE live.panel -> 'id' = kept.panel -> 'id'
+            )
+        ), '[]'::jsonb),
+        recorded_at = now()
     WHERE overwrite;
 $$ LANGUAGE sql;
 
 -- An answered round is recorded as answered, and recorded again only if it is
--- delivered and answered anew. A round left behind without a record is recorded as
+-- delivered and answered anew: a panel archived in between stays recorded. A round left behind without a record is recorded as
 -- it stands, before the change that opens the next one is written.
 CREATE OR REPLACE FUNCTION fn_decks_record_round()
 RETURNS TRIGGER AS $$

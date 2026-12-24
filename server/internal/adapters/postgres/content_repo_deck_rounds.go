@@ -88,15 +88,23 @@ func applyRecordedVersion(ctx context.Context, q Querier, b *domain.Block, versi
 		attID, attSize           *int64
 		attName, attType         *string
 		at                       time.Time
+		latest                   int
 	)
 	err := q.QueryRow(ctx, `
-		SELECT v.content, v.attachment_id, v.caption,
+		SELECT same.version, v.content, v.attachment_id, v.caption,
 		       CASE WHEN later.id IS NULL THEN v.status ELSE later.status END,
-		       v.at, att.name, att.content_type, att.size_bytes
+		       COALESCE(later.at, v.at), att.name, att.content_type, att.size_bytes
 		FROM block_versions v
 		LEFT JOIN attachments att ON att.id = v.attachment_id
+		CROSS JOIN LATERAL (
+			SELECT MAX(s.version) AS version
+			FROM block_versions s
+			WHERE s.block_id = v.block_id AND s.version >= v.version
+			  AND (s.version = v.version OR s.round <= $3)
+			  AND (s.content, s.attachment_id, s.caption) IS NOT DISTINCT FROM (v.content, v.attachment_id, v.caption)
+		) same
 		LEFT JOIN LATERAL (
-			SELECT l.id, l.status
+			SELECT l.id, l.status, l.at
 			FROM block_versions l
 			JOIN agents a ON a.id = l.by_agent
 			WHERE l.block_id = v.block_id AND l.version > v.version AND l.round <= $3
@@ -105,14 +113,14 @@ func applyRecordedVersion(ctx context.Context, q Querier, b *domain.Block, versi
 			LIMIT 1
 		) later ON TRUE
 		WHERE v.block_id = $1 AND v.version = $2
-	`, b.ID, version, round).Scan(&content, &attID, &caption, &status, &at, &attName, &attType, &attSize)
+	`, b.ID, version, round).Scan(&latest, &content, &attID, &caption, &status, &at, &attName, &attType, &attSize)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
 	if err != nil {
 		return fmt.Errorf("load version %d of block %d: %w", version, b.ID, err)
 	}
-	b.Version = version
+	b.Version = latest
 	b.Content = content
 	b.AttachmentID = attID
 	b.Caption = caption

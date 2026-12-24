@@ -125,7 +125,17 @@ func TestDeckRoundRecordsMigration000092(t *testing.T) {
 		}
 		return out
 	}
+	blue := "blue"
+	if _, err := repo.UpdateBlockStatus(ctx, threadID, second.ID, &blue, 0, humanID, nil, time.Now()); err != nil {
+		t.Fatalf("change the answer: %v", err)
+	}
 	want := view(read(deck.ID, 1))
+
+	exec(`UPDATE blocks SET archived_at = now(), archived_by = $2 WHERE id = $1`, second.ID, agentID)
+	exec(`UPDATE decks SET state = 'ready' WHERE id = $1`, deck.ID)
+	if err := repo.SetDeckStateOnFeedbackSend(ctx, deck.ID, "reviewed", time.Now()); err != nil {
+		t.Fatalf("send again: %v", err)
+	}
 
 	if err := repo.AdvanceDeckRoundOnBlockEdit(ctx, deck.ID, 2); err != nil {
 		t.Fatalf("advance: %v", err)
@@ -141,7 +151,6 @@ func TestDeckRoundRecordsMigration000092(t *testing.T) {
 	if err := repo.InsertBlockEditVersion(ctx, update, 2, 1, false); err != nil {
 		t.Fatalf("edit version: %v", err)
 	}
-	exec(`UPDATE blocks SET archived_at = now(), archived_by = $2 WHERE id = $1`, second.ID, agentID)
 	exec(`UPDATE blocks SET position = position + 1, beside = TRUE WHERE deck_id = $1`, deck.ID)
 	exec(`UPDATE decks SET title = 'Shapes', question = 'Which shape?' WHERE id = $1`, deck.ID)
 
