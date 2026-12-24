@@ -108,7 +108,7 @@ import { createDeckKeys } from './decks-screen-keys.js';
 import { createDeckDecide } from './decks-screen-decide.js';
 import { createDeckRemarks } from './decks-screen-remarks.js';
 import { createDeckContent } from './decks-screen-content.js';
-import { createDeckCard } from './decks-screen-card.js';
+import { createDeckCard, openFieldOf } from './decks-screen-card.js';
 import { createDeckCardHead } from './decks-screen-card-head.js';
 import { createDeckBlockModal } from './decks-screen-block-modal.js';
 import { createDeckLeft } from './decks-screen-left.js';
@@ -203,6 +203,14 @@ export function mountWork(/** @type {HTMLElement} */ hostName, /** @type {MountO
   const { blockBody, card, note, decision } = createDeckCard({
     sectionBody, renderedText, state, content, renders, isNatureReading, pill, previousVerdictAndDiff, versionsButton, blockActions, openPassageDiscussion, choose: (...a) => choose(...a), brs, passageQuote, openBlockModal, draw, canWrite, pendingPassage, sendRemark, showRefusal, readOnlyReasonFor, center: dom.center, openSheet, focusInput: () => focusInput(), decide: (...a) => decide(...a),
   });
+  function openInlineField(/** @type {number} */ id) {
+    openFieldOf(state, brs, id);
+    draw(true);
+    const ta = /** @type {HTMLElement | null} */ (dom.center.querySelector(`.trv-inline-ta[data-bloc="${id}"]`));
+    if (!ta) { state.openInputs.delete(id); draw(true); return false; }
+    ta.focus({ preventScroll: true });
+    return true;
+  }
   const { drawRemarks, focusInput } = createDeckRemarks({
     state, sheet: dom.sheet, openSheet, headRem: dom.headRem, listRem: dom.listRem, composition: dom.composition, right: dom.right, block, canWrite, words, blockLink, passageQuote, readingNote, blockChip, pendingPassage, brs, docId, draw, tid, read, sendRemark, showRefusal,
   });
@@ -213,7 +221,7 @@ export function mountWork(/** @type {HTMLElement} */ hostName, /** @type {MountO
     state, local, answerEl: dom.answerEl, tid, docId, brs, isPastRound, canWrite, readOnlyReasonFor, openThread, reopenThread, read, archiveAction, listAction, isNatureReading, exitPast, showBlock: (id) => showBlock(id), fileUnanswered,
   });
   const { takeKey, setMode, resize, announceVisit } = createDeckKeys({
-    state, visible, openBlockModal, draw, hostName, drawMenu, openSheet, canEscapeUpload, closeRepo, quit, choose, block, isNatureReading, decide, doLater, go, commentCurrentCardSelection, canWrite, drawRemarks, focusInput, bar, placeTray, showBar, tid, docId, signalDoc, drawActions, visitLine: dom.visitLine,
+    state, visible, openBlockModal, draw, hostName, drawMenu, openSheet, canEscapeUpload, closeRepo, quit, choose, block, isNatureReading, decide, doLater, go, commentCurrentCardSelection, canWrite, drawRemarks, focusInput, openInlineField, bar, placeTray, showBar, tid, docId, signalDoc, drawActions, visitLine: dom.visitLine,
   });
 
   return startWorkSession(hostName, state, bar, {
