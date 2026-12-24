@@ -206,12 +206,15 @@ export function ptParts() {
 export function updateForYouBadge(n) {
   const count = Math.max(0, Number(n) || 0);
   $$('[data-qt-badge]').forEach((b) => {
-    b.textContent = String(count);
-    b.hidden = count === 0;
-    b.removeAttribute('title');
-    if (count) b.setAttribute('aria-label', String(count)); else b.removeAttribute('aria-label');
+    // nothing is written twice: every write restyles the page, however long it is
+    if (b.textContent !== String(count)) b.textContent = String(count);
+    if (b.hidden !== (count === 0)) b.hidden = count === 0;
+    if (b.hasAttribute('title')) b.removeAttribute('title');
+    if (!count) { if (b.hasAttribute('aria-label')) b.removeAttribute('aria-label'); }
+    else if (b.getAttribute('aria-label') !== String(count)) b.setAttribute('aria-label', String(count));
   });
-  document.title = count ? tp('pt.doc_title', { n: count }) : 'Odea';
+  const pageTitle = count ? tp('pt.doc_title', { n: count }) : 'Odea';
+  if (document.title !== pageTitle) document.title = pageTitle;
 }
 
 const NS_SVG = 'http://www.w3.org/2000/svg';

@@ -154,8 +154,10 @@
 #thread-main .thread-stream .msg:not(.mine):has(.mermaid-block, .table-wrap, .code-block, pre, .math-block) {
   max-width: none;
 }
+/* the children named one by one: ending a `:has()` rule on any element (`> :not(…)`) makes
+   the browser restyle the whole page at every insertion, on every screen */
 #thread-main .thread-stream .msg:not(.mine):has(.mermaid-block, .table-wrap, .code-block, pre, .math-block) > .msg-head,
-#thread-main .thread-stream .msg:not(.mine):has(.mermaid-block, .table-wrap, .code-block, pre, .math-block) > .msg-body > :not(.mermaid-block, .table-wrap, .code-block, pre, .math-block, .scroll-frame) {
+#thread-main .thread-stream .msg:not(.mine):has(.mermaid-block, .table-wrap, .code-block, pre, .math-block) > .msg-body > :is(p, ul, ol, blockquote, h1, h2, h3, h4, h5, h6, hr) {
   max-width: 76ch;
 }
 #thread-main .thread-stream .msg.mine:has(.mermaid-block, .table-wrap, .code-block, pre, .math-block) {

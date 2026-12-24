@@ -132,20 +132,20 @@ function ptUpdateOnPlace() {
   const fr = $('.pt-fresh', el);
   if (fr) {
     fr.classList.toggle('err', !!ptState.err);
-    fr.textContent = ptState.err ? t('pt.refresh_failed') : t('pt.up_to_date', { heure: fmtHM.format(ptState.readAt || new Date()) });
+    write(fr, ptState.err ? t('pt.refresh_failed') : t('pt.up_to_date', { heure: fmtHM.format(ptState.readAt || new Date()) }));
   }
   const zoneErr = $('.pt-erreur', el);
   if (zoneErr) {
-    clear(zoneErr);
-    if (ptState.err) zoneErr.appendChild(errorBox(ptState.err));
+    if (ptState.err) clear(zoneErr).appendChild(errorBox(ptState.err));
+    else if (zoneErr.firstChild) clear(zoneErr);
   }
   const title = $('.pt-h1', el);
   const { nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur } = waitingCounts(ptData,
     ptRemaining() + deckEntries(ptData).length);
   const nlc = awaitingClickCount(ptData.launch_consents || []);
-  if (title) title.textContent = wholeTitle(forYouTitle(nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nlc), nq);
+  if (title) write(title, wholeTitle(forYouTitle(nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nlc), nq));
   const ctx = $('.pt-ctx', el);
-  if (ctx) ctx.textContent = heroSentence(nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nlc);
+  if (ctx) write(ctx, heroSentence(nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nlc));
   for (const inv of ptData.pending_agent_invites || []) {
     const a = $(`.pt-pinv-card[data-inv-id="${inv.id}"] .pt-pinv-age`, el);
     if (a) a.textContent = ago(inv.created_at);
@@ -158,18 +158,25 @@ function ptUpdateOnPlace() {
   }
   for (const q of ptData.questions) {
     const m = $(`.pt-q[data-rid="${q.request_id}"] .pt-qmeta`, el);
-    if (m) m.textContent = ageQuestion(q);
-    for (const a of $$(`.pt-cage[data-rid="${q.request_id}"]`, el)) a.textContent = shortAge(q);
+    if (m) write(m, ageQuestion(q));
+    for (const a of $$(`.pt-cage[data-rid="${q.request_id}"]`, el)) write(a, shortAge(q));
   }
+  // one pass over the cards: a lookup per thread grows with the square of their number
+  const cards = new Map($$('.pt-thread[data-tid]', el).map((c) => [c.dataset.tid, c]));
   for (const f of ptData.threads) {
-    const c = $(`.pt-thread[data-tid="${f.thread_id}"]`, el);
+    const c = cards.get(String(f.thread_id));
     if (!c) continue;
     const a = $('.pt-fage', c);
-    if (a) a.textContent = (f.followed ? tp('pt.followed_prefix') : '') + ago(f.last_activity_at);
+    if (a) write(a, (f.followed ? tp('pt.followed_prefix') : '') + ago(f.last_activity_at));
     const latest = (f.excerpts || [])[0];
     const x = $('.pt-xh', c);
-    if (x && latest) x.textContent = doSessionName(excerptAuthor(latest)) + excerptAge(latest);
+    if (x && latest) write(x, doSessionName(excerptAuthor(latest)) + excerptAge(latest));
   }
+}
+
+/** Writes a text only when it differs: the page is not laid out again for the same words. */
+function write(/** @type {HTMLElement} */ node, /** @type {string} */ text) {
+  if (node.textContent !== text) node.textContent = text;
 }
 
 // the press is followed on the view, the release everywhere (the finger may leave); the
@@ -242,7 +249,7 @@ export async function refreshForYou(navigation, options, ready) {
   if (current !== 'pourtoi') return;
   const shares = ptParts();
   if (navigation !== true && ptState.sigRendered !== null && shares.top === ptState.sigRendered.top) {
-    if (shares.threads !== ptState.sigRendered.threads) redrawThreads(false);
+    if (shares.threads !== ptState.sigRendered.threads) redrawThreads(false, shares.threads);
     ptUpdateOnPlace();
     return;
   }
@@ -269,16 +276,16 @@ export function forgetForYou() {
  * the threads alone, under the decisions: the card is not touched. `force`: an action on the
  * threads themselves (unfold, section).
  * @param {boolean} force
+ * @param {string} [signature] of the threads drawn, when the caller has just computed it
  */
-function redrawThreads(force) {
+function redrawThreads(force, signature) {
   const bottom = $('#view-pourtoi .pt-bottom');
   if (!bottom || !ptData) return;
   if (!force && ptBusy(null, bottom)) return;
   const el = $('#view-pourtoi');
   const anchor = anchorScroll(el, el.closest('main'));
-  clear(bottom);
   ptThreadsReplies(bottom, ptData);
-  if (ptState.sigRendered !== null) ptState.sigRendered.threads = ptParts().threads;
+  if (ptState.sigRendered !== null) ptState.sigRendered.threads = signature ?? ptParts().threads;
   if (anchor) anchor();
 }
 
