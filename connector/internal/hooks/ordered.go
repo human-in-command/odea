@@ -50,7 +50,6 @@ func (o *Object) Keys() []string {
 	return out
 }
 
-// Len returns the number of fields in the object.
 func (o *Object) Len() int {
 	if o == nil {
 		return 0
@@ -58,7 +57,6 @@ func (o *Object) Len() int {
 	return len(o.fields)
 }
 
-// Has reports whether key k is present in the object.
 func (o *Object) Has(k string) bool {
 	if o == nil {
 		return false
@@ -84,7 +82,6 @@ func (o *Object) Get(k string) (*Node, bool) {
 	return nil, false
 }
 
-// Set updates key k in place if present, or appends it at the end.
 func (o *Object) Set(k string, v *Node) {
 	if v == nil {
 		v = rawNode([]byte("null"))
