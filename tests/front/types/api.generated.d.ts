@@ -9632,6 +9632,7 @@ export interface UiOverviewSession {
   work_half_hours: number[] | null;
   context_half_hours: (number | null)[] | null;
   handoff_note_chars: number | null;
+  handoff?: Apiv3PulseHandoffState;
   delivery_blocked: string | null;
   waiting: boolean | null;
   started_at: string;
