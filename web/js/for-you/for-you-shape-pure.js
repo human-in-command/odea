@@ -7,6 +7,7 @@ const SIZES = {
 };
 export const ROW_RADIUS = 38;
 export const CARD_RADIUS = 32;
+const OUTER_RADIUS = 12;
 const AROUND_ZONE = 133;
 const AXIS_OFFSET = 20;
 
@@ -62,6 +63,15 @@ export function titleSize({ narrow }, title, body) {
   return narrow ? 27 : 31;
 }
 
+/**
+ * @param {ShapeLayout} layout
+ * @param {string} body
+ */
+export function bodySize({ rowHeight }, body) {
+  if (body.length > 170) return 15;
+  return rowHeight === SIZES.large.rowHeight ? 17.5 : 16;
+}
+
 const n = (/** @type {number} */ value) => +value.toFixed(2);
 
 /**
@@ -95,12 +105,12 @@ export function outlinePaths(layout, height) {
   const low = half(1);
   const y0 = axis - height / 2;
   const y1 = axis + height / 2;
-  const r = CARD_RADIUS;
+  const r = OUTER_RADIUS;
   return {
-    fill: `M${n(left + ROW_RADIUS)} ${n(top.edge)}H${x0}${top.out}H${n(right - r)}Q${right} ${n(y0)} ${right} ${n(y0 + r)}`
-      + `V${n(y1 - r)}Q${right} ${n(y1)} ${n(right - r)} ${n(y1)}H${low.end}${low.back}H${n(left + ROW_RADIUS)}`
-      + `Q${left} ${n(low.edge)} ${left} ${n(low.edge - ROW_RADIUS)}V${n(top.edge + ROW_RADIUS)}Q${left} ${n(top.edge)} ${n(left + ROW_RADIUS)} ${n(top.edge)}Z`,
-    gold: `M${n(left + ROW_RADIUS)} ${n(low.edge)}H${x0}${low.out}H${n(right - r)}`,
+    fill: `M${n(left + OUTER_RADIUS)} ${n(top.edge)}H${x0}${top.out}H${n(right - r)}Q${right} ${n(y0)} ${right} ${n(y0 + r)}`
+      + `V${n(y1 - r)}Q${right} ${n(y1)} ${n(right - r)} ${n(y1)}H${low.end}${low.back}H${n(left + OUTER_RADIUS)}`
+      + `Q${left} ${n(low.edge)} ${left} ${n(low.edge - OUTER_RADIUS)}V${n(top.edge + OUTER_RADIUS)}Q${left} ${n(top.edge)} ${n(left + OUTER_RADIUS)} ${n(top.edge)}Z`,
+    gold: `M${n(left + OUTER_RADIUS)} ${n(low.edge)}H${x0}${low.out}H${n(right - r)}`,
     goldFrom: x0,
     goldTo: n(low.end + 190),
   };

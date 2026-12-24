@@ -17,7 +17,7 @@ import { deckEntries, plainDecks } from './for-you-deck-pure.js';
 import { drawStack } from './for-you-stack.js';
 import { pastCard } from './for-you-past-card.js';
 import { dressCard, fitCard } from './for-you-card.js';
-import { drawShape, measureShape, shapeNode } from './for-you-shape.js';
+import { drawShape, measureShape, shapeNode, tint } from './for-you-shape.js';
 import { drawFilter } from './for-you-filter.js';
 import { t } from '../i18n/i18n.js';
 import { formatDayMonth, formatHourMinute } from '../core/formats-pure.js';
@@ -205,7 +205,7 @@ function rowMeta(row) {
   if (row.kind === 'past') {
     const who = row.by === 'you' ? tp('frise.you') : row.by === 'auto' ? tp('frise.auto') : null;
     return [who && h('b', { class: `pt-fr-by by-${row.by}`, text: who }),
-      who ? ' · ' : null, row.answer || tp(row.by === 'you' || row.by === 'other' ? 'frise.answered' : `frise.by_${row.by}`), ` · ${row.author}`];
+      who ? ' · ' : null, row.answer || tp(row.by === 'you' || row.by === 'other' ? 'frise.answered' : `frise.by_${row.by}`)];
   }
   return [row.kind === 'later' && tp('frise.later_mark'), row.deck && tp('frise.deck_mark'),
     row.rid != null && ptReadDraft(row.rid) && tp('frise.draft_mark')].filter(Boolean).join(' · ');
@@ -218,7 +218,7 @@ function rowNode(row, index) {
   // a request of the system says what it is, then how many
   const named = row.kind !== 'system' && !!row.author;
   return h('div', { class: `pt-fr-row ${row.kind} step-${emphasis(index, selectedIndex())}` + (row.by ? ` by-${row.by}` : ''),
-    style: `--away:${distance(index, selectedIndex())};--project:${row.color || 'var(--muted)'}`,
+    style: `--away:${distance(index, selectedIndex())};${tint(row.color)}`,
     role: 'option', id: `pt-fr-${row.key}`, 'aria-selected': String(chosen), dataset: { key: row.key } },
   timeNode(row, view.rows[index - 1]),
   h('span', { class: 'pt-fr-mark', 'aria-hidden': 'true' }, h('i', {})),

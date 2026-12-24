@@ -3,10 +3,12 @@
 import { $, clear, h } from '../core/core.js';
 import { refNodes, renderText } from '../messages/messages.js';
 import { tp, currentAppLanguage } from '../i18n/i18n-pure.js';
+import { t } from '../i18n/i18n.js';
 import { optionConfidenceText } from '../messages/card-signals-pure.js';
+import { sceneTint } from '../core/tints-pure.js';
 import { ptState } from './for-you-shared.js';
 import { splitQuestion } from './for-you-frieze-pure.js';
-import { cardHeight, titleSize } from './for-you-shape-pure.js';
+import { bodySize, cardHeight, titleSize } from './for-you-shape-pure.js';
 /** @typedef {import('./for-you-frieze-pure.js').Row} Row */
 /** @typedef {import('./for-you-shape-pure.js').ShapeLayout} ShapeLayout */
 
@@ -104,7 +106,8 @@ function gestures(card) {
 
 /** The thread heads the card, after the diamond of its project. */
 function heading(/** @type {HTMLElement} */ card, /** @type {Row | undefined} */ row) {
-  card.style.setProperty('--project', row?.color || 'var(--muted)');
+  card.style.setProperty('--tint-dark', row?.color || 'var(--muted)');
+  card.style.setProperty('--tint-light', (row?.color && sceneTint(row.color, true)) || 'var(--muted)');
   const thread = $('.pt-cfil', card);
   if (thread && thread.textContent?.startsWith('· ')) thread.textContent = thread.textContent.slice(2);
 }
@@ -119,6 +122,8 @@ export function dressCard(card, row) {
   gestures(card);
   columns(card);
   heading(card, row);
+  const close = $('.pt-close', card);
+  if (close && close.textContent === t('pt.close_q')) close.textContent = tp('frise.close');
 }
 
 /**
@@ -131,6 +136,7 @@ function sizeCard(card, layout) {
   const title = $('.pt-ctitle', card);
   const body = $('.pt-cbody', card);
   if (title) card.style.setProperty('--title-size', `${titleSize(layout, title.textContent || '', body ? body.textContent || '' : '')}px`);
+  card.style.setProperty('--body-size', `${bodySize(layout, body ? body.textContent || '' : '')}px`);
   card.classList.add('pt-oc', 'pt-oc-measure');
   card.style.height = '';
   const side = $(':scope > .pt-oc-side', card);

@@ -1,6 +1,7 @@
 // @ts-check
 
-import { $, h } from '../core/core.js';
+import { h } from '../core/core.js';
+import { sceneTint } from '../core/tints-pure.js';
 import { outlinePaths, shapeLayout } from './for-you-shape-pure.js';
 /** @typedef {import('./for-you-shape-pure.js').ShapeLayout} ShapeLayout */
 
@@ -17,9 +18,11 @@ const stop = (/** @type {number} */ offset, /** @type {string} */ color, opacity
   style: `stop-color:${color};stop-opacity:${opacity}` });
 
 export function measureShape() {
-  const header = $('#view-pourtoi')?.closest('main')?.getBoundingClientRect().top || 0;
-  return shapeLayout(document.documentElement.clientWidth, window.innerHeight - Math.round(header));
+  return shapeLayout(document.documentElement.clientWidth, window.innerHeight);
 }
+
+export const tint = (/** @type {string | null | undefined} */ color) => (color
+  ? `--tint-dark:${color};--tint-light:${sceneTint(color, true) || color}` : '');
 
 export function shapeNode() {
   return h('div', { class: 'pt-os', 'aria-hidden': 'true' });
@@ -36,10 +39,11 @@ export function drawShape(layer, layout, height, color) {
   const key = `${layout.cardWidth}|${layout.zone}|${layout.cardLeft}|${height}|${color}`;
   if (layer.dataset.key === key) return;
   layer.dataset.key = key;
+  layer.style.cssText = tint(color);
   const { fill, gold, goldFrom, goldTo } = outlinePaths(layout, height);
   const text = layout.cardLeft + layout.textMargin - 6;
   const from = layout.listLeft + layout.listWidth + layout.gap * 0.3;
-  const halo = color || 'transparent';
+  const halo = color ? 'var(--project)' : 'transparent';
   const all = { x: 0, y: 0, width: layout.cardLeft + layout.cardWidth, height: layout.zone + 40 };
   const svg = el('svg', { width: all.width, height: all.height },
     el('defs', {},

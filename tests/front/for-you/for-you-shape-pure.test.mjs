@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  ROW_RADIUS, cardHeight, outlinePaths, shapeLayout, slopeAngle, titleSize,
+  ROW_RADIUS, cardHeight, outlinePaths, shapeLayout, slopeAngle, bodySize, titleSize,
 } from '../../../web/js/for-you/for-you-shape-pure.js';
 
 const degrees = (a) => (a * 180) / Math.PI;
@@ -72,4 +72,10 @@ test('a shorter card meets its edge sooner, on the same slope', () => {
   const end = (height) => outlinePaths(layout, height).goldTo;
   const slid = end(layout.zone) - end(layout.zone - 200);
   assert.ok(Math.abs(slid - 100 / Math.tan(layout.angle)) < 0.02, String(slid));
+});
+
+test('a short question reads larger, more so on the widest screens', () => {
+  assert.equal(bodySize(shapeLayout(1880, 937), 'Court.'), 17.5);
+  assert.equal(bodySize(shapeLayout(1440, 900), 'Court.'), 16);
+  assert.equal(bodySize(shapeLayout(1440, 900), 'x'.repeat(171)), 15);
 });

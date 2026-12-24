@@ -2,6 +2,7 @@
 
 import { clear, h } from '../core/core.js';
 import { tp } from '../i18n/i18n-pure.js';
+import { tint } from './for-you-shape.js';
 
 /** @typedef {{ name: string, color: string | null, count: number }} Project */
 
@@ -19,7 +20,7 @@ export function drawFilter(bar, projects, chosen, width, choose) {
   if (bar.dataset.sig === sig) return;
   bar.dataset.sig = sig;
   const chip = (/** @type {string | null} */ name, /** @type {string} */ label, /** @type {string | null} */ color, /** @type {number} */ count) => h('button', {
-    class: 'pt-fr-chip', type: 'button', 'aria-pressed': String(chosen === name), style: `--project:${color || 'var(--muted)'}`,
+    class: 'pt-fr-chip', type: 'button', 'aria-pressed': String(chosen === name), style: tint(color),
     onclick: () => choose(name) },
   name ? h('i', { 'aria-hidden': 'true' }) : null, label, name ? h('em', { text: String(count) }) : null);
   const chips = projects.map((p) => chip(p.name, p.name, p.color, p.count));
