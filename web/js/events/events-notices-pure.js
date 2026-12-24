@@ -37,6 +37,45 @@ export function scheduledWakeupRendering(m) {
     texte: tp('ev.wakeup_scheduled', { n: sm[1], quand: when }) };
 }
 
+/** The stop codes of a wake-up, and the text that says each. */
+/** @type {Record<string, string>} */
+const STOP_REASONS = {
+  thread_closed: 'ev.wakeup_reason_thread_closed',
+  thread_archived: 'ev.wakeup_reason_thread_archived',
+  missing_recipient: 'ev.wakeup_reason_missing_recipient',
+};
+
+const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+
+/**
+ * How often a wake-up rings, from the code of its line: `once`, `every 2h`, `every 5m` or
+ * `days 1,3` (1 = Monday). Any other value is shown as it is.
+ * @param {string | undefined} code
+ */
+function cadenceText(code) {
+  if (code === 'once') return tp('ev.wakeup_once');
+  const every = /^every (\d+)([hm])$/.exec(code || '');
+  if (every) return tp(every[2] === 'h' ? 'ev.wakeup_every_h' : 'ev.wakeup_every_m', { n: every[1] });
+  const days = /^days ([1-7](?:,[1-7])*)$/.exec(code || '');
+  if (days) return days[1].split(',').map((n) => tp(`rev.day_short_${WEEKDAYS[Number(n) - 1]}`)).join(', ');
+  return code;
+}
+
+/**
+ * The line of a stopped wake-up. A team thread names nobody for a withdrawal.
+ * @param {EventDataOf<'wake'>} d
+ */
+function stopText(d) {
+  // The system actor stands for no one in particular: it is not a withdrawer.
+  const who = d.actor?.kind === 'system' ? '' : actorName(d);
+  if (d.reason === 'withdrawn') {
+    return who ? tp('ev.wakeup_withdrawn_by', { n: d.number, qui: readableName(who) })
+      : tp('ev.wakeup_withdrawn', { n: d.number });
+  }
+  const key = d.reason && Object.hasOwn(STOP_REASONS, d.reason) ? STOP_REASONS[d.reason] : null;
+  return tp('ev.wakeup_stopped', { n: d.number, raison: key ? tp(key) : d.reason });
+}
+
 /** The renderers of this family, keyed by event kind. */
 export const NOTICE_RENDERERS = {
   /** @param {EventDataOf<'wake'>} d @param {ThreadLine} first */
@@ -47,15 +86,10 @@ export const NOTICE_RENDERERS = {
     }
     if (d.what === 'set') {
       return { famille: 'reveil', ton: null, qui: null,
-        texte: tp('ev.wakeup_set', { n: d.number, qui: readableName(actorName(d)), texte: d.text, cadence: d.cadence }) };
+        texte: tp('ev.wakeup_set', { n: d.number, qui: readableName(actorName(d)), texte: d.text, cadence: cadenceText(d.cadence) }) };
     }
     if (d.what === 'stop') {
-      // The system actor stands for no one in particular: it is not a withdrawer.
-      const who = d.actor?.kind === 'system' ? '' : actorName(d);
-      const text = d.reason === 'withdrawn' && who
-        ? tp('ev.wakeup_withdrawn_by', { n: d.number, qui: readableName(who) })
-        : tp('ev.wakeup_stopped', { n: d.number, raison: d.reason });
-      return { famille: 'reveil', ton: null, qui: null, texte: text };
+      return { famille: 'reveil', ton: null, qui: null, texte: stopText(d) };
     }
     return { famille: 'reveil', ton: null, qui: null, texte: tp('ev.wakeup', { n: d.number, texte: d.text }) };
   },

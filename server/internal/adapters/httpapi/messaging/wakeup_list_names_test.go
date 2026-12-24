@@ -20,7 +20,8 @@ func TestWakeupListNamesAgentsLikeTheThreadPage(t *testing.T) {
 	}{
 		{"own agent", "a", "m1", "claude", viewer, "a@m1"},
 		{"colleague agent", "x", "m9", "codex", 2, "Pub"},
-		{"human", "h", "odea", "human", 2, "h@odea"},
+		{"own human", "h", "m2", "human", viewer, "h@odea"},
+		{"human seen by a colleague", "h", "m2", "human", 2, "h@odea"},
 		{"guest", "g", "gateway", "guest", 0, "g@gateway"},
 	}
 	for _, c := range cases {
@@ -28,9 +29,10 @@ func TestWakeupListNamesAgentsLikeTheThreadPage(t *testing.T) {
 		list := wakeupListItem(domain.Wakeup{
 			SetByAgent: 12, SetByName: c.name, SetByMachine: c.machine,
 			WithdrawnByAgent: 12, WithdrawnByName: c.name, WithdrawnByMachine: c.machine,
+			SetByType: c.agentType, WithdrawnByType: c.agentType,
 		}, viewer, now, agents, nil)
 		page := rawWakeupToJSON(messagingports.RawThreadWakeup{
-			SetByAgentID: 12, SetByOwnerID: c.ownerID, SetByType: c.agentType, SetBy: c.name + "@" + c.machine,
+			SetByAgentID: 12, SetByOwnerID: c.ownerID, SetByType: c.agentType, SetByName: c.name, SetByMachine: c.machine,
 		}, viewer, now, agents, nil, nil)
 		for field, got := range map[string]*string{"set_by": list.SetBy, "withdrawn_by": list.WithdrawnBy, "page set_by": page.SetBy} {
 			if got == nil || *got != c.want {

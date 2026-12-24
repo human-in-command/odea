@@ -84,8 +84,8 @@
   "en": "Automatic handoffs suspended after 3 failed attempts"
  },
  "wake stopped on close": {
-  "fr": "Réveil 2 arrêté : thread_closed",
-  "en": "Wake-up #2 stopped: thread_closed"
+  "fr": "Réveil 2 arrêté : fil fermé",
+  "en": "Wake-up #2 stopped: thread closed"
  },
  "wake withdrawn": {
   "fr": "Réveil 2 retiré par A",
@@ -96,7 +96,7 @@
   "en": "Wake-up #1: check"
  },
  "wake set": {
-  "fr": "Réveil 1 posé par A : check — once",
+  "fr": "Réveil 1 posé par A : check — une fois",
   "en": "Wake-up #1 set by A: check — once"
  },
  "wake turn cut resume": {

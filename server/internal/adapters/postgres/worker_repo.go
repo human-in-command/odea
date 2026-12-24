@@ -259,7 +259,7 @@ func (r *WorkerRepo) ListWakeupsOnClosedThreads(ctx context.Context) ([]workerpo
 		SELECT w.id, w.thread_id, w.number, w.body, w.first_fire_at,
 		       w.interval_seconds, COALESCE(w.days, ''), w.ends_at, w.next_fire_at,
 		       w.fire_count, w.set_by_agent, w.set_by_session,
-		       a.name || '@' || m.name,
+		       a.name, m.name, COALESCE(a.agent_type, ''),
 		       t.state, t.scope, t.owner_user_id, t.team_id
 		FROM wakeups w
 		JOIN threads t ON t.id = w.thread_id
@@ -284,7 +284,7 @@ func (r *WorkerRepo) ClaimDueWakeups(ctx context.Context, now time.Time, limit i
 		SELECT w.id, w.thread_id, w.number, w.body, w.first_fire_at,
 		       w.interval_seconds, COALESCE(w.days, ''), w.ends_at, w.next_fire_at,
 		       w.fire_count, w.set_by_agent, w.set_by_session,
-		       a.name || '@' || m.name,
+		       a.name, m.name, COALESCE(a.agent_type, ''),
 		       t.state, t.scope, t.owner_user_id, t.team_id
 		FROM wakeups w
 		JOIN threads t ON t.id = w.thread_id
@@ -309,15 +309,17 @@ func scanWorkerWakeupRows(rows pgx.Rows) ([]workerports.WakeupRow, error) {
 	var out []workerports.WakeupRow
 	for rows.Next() {
 		var w workerports.WakeupRow
+		var name, machine, agentType string
 		if err := rows.Scan(
 			&w.ID, &w.ThreadID, &w.Number, &w.Body, &w.FirstFireAt,
 			&w.IntervalSeconds, &w.Days, &w.EndsAt, &w.NextFireAt,
 			&w.FireCount, &w.SetByAgent, &w.SetBySession,
-			&w.SetByHandle, &w.ThreadState, &w.ThreadScope,
+			&name, &machine, &agentType, &w.ThreadState, &w.ThreadScope,
 			&w.ThreadOwnerID, &w.ThreadTeamID,
 		); err != nil {
 			return nil, fmt.Errorf("scan wakeup row: %w", err)
 		}
+		w.SetByHandle = domain.AgentHandle(name, machine, agentType)
 		out = append(out, w)
 	}
 	return out, rows.Err()

@@ -30,12 +30,14 @@ type Wakeup struct {
 	SetBySession       *int64
 	SetByName          string
 	SetByMachine       string
-	// WithdrawnByAgent, WithdrawnByName and WithdrawnByMachine name who withdrew this wake-up,
+	SetByType          string
+	// The WithdrawnBy fields name who withdrew this wake-up,
 	// read from the withdrawal line of the thread; empty when it was not
 	// withdrawn, or when that line predates the recorded author.
 	WithdrawnByAgent   int64
 	WithdrawnByName    string
 	WithdrawnByMachine string
+	WithdrawnByType    string
 	SetAt              time.Time
 	State              string
 	EndReason          string
@@ -44,17 +46,22 @@ type Wakeup struct {
 
 // SetByHandle returns the canonical handle of the agent that scheduled this wakeup.
 func (w Wakeup) SetByHandle() string {
-	return namedHandle(w.SetByName, w.SetByMachine)
+	return AgentHandle(w.SetByName, w.SetByMachine, w.SetByType)
 }
 
 // WithdrawnByHandle returns the canonical handle of who withdrew this wakeup.
 func (w Wakeup) WithdrawnByHandle() string {
-	return namedHandle(w.WithdrawnByName, w.WithdrawnByMachine)
+	return AgentHandle(w.WithdrawnByName, w.WithdrawnByMachine, w.WithdrawnByType)
 }
 
-func namedHandle(name, machine string) string {
+// AgentHandle writes the name a wake-up list gives an agent: a human carries
+// the human address, whatever machine the agent is recorded on.
+func AgentHandle(name, machine, agentType string) string {
 	if name == "" {
 		return ""
+	}
+	if IsHumanAgentType(agentType) {
+		return FormatHumanHandle(name)
 	}
 	if machine == "" {
 		return name

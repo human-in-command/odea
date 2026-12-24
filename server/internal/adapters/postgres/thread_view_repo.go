@@ -105,12 +105,8 @@ func (r *MessagingRepo) ListThreadWakeupsRaw(ctx context.Context, threadID int64
 			       w.interval_seconds, COALESCE(w.days, ''), w.ends_at, w.next_fire_at, w.fire_count,
 			       w.last_fired_at, w.last_delivered_count, w.set_at, w.end_reason, w.finished_at,
 			       COALESCE(a.id, 0),
-			       CASE
-			         WHEN a.id IS NULL THEN ''
-			         WHEN a.agent_type = 'human' THEN a.name || '@odea'
-			         ELSE a.name || '@' || m.name
-			       END,
 			       COALESCE(a.name, ''),
+			       COALESCE(m.name, ''),
 			       COALESCE(a.agent_type, ''),
 			       COALESCE(a.user_id, m.owner_user_id, 0),
 			       COALESCE(NULLIF(ou.display_name, ''), ou.login, ''),
@@ -134,7 +130,7 @@ func (r *MessagingRepo) ListThreadWakeupsRaw(ctx context.Context, threadID int64
 			&rw.Number, &rw.ThreadID, &rw.Body, &rw.State, &rw.FirstAt,
 			&rw.IntervalSec, &rw.Days, &rw.EndsAt, &rw.NextAt, &rw.FireCount,
 			&rw.LastAt, &rw.LastDeliveredCount, &rw.SetAt, &rw.EndReason, &rw.FinishedAt,
-			&rw.SetByAgentID, &rw.SetBy, &rw.SetByName, &rw.SetByType, &rw.SetByOwnerID, &rw.SetByOwnerName, &rw.SetBySess,
+			&rw.SetByAgentID, &rw.SetByName, &rw.SetByMachine, &rw.SetByType, &rw.SetByOwnerID, &rw.SetByOwnerName, &rw.SetBySess,
 		); err != nil {
 			continue
 		}
