@@ -8,7 +8,9 @@
  */
 
 import { closeFace, drawFace } from './network-face.js';
-import { bindTime, followBar, historyFailed, contexts, lookedAt, messages, opened, readHistory } from './network-forest-time.js';
+import { bindTime, followBar, historyFailed, contexts, livesAnswer, lookedAt, messages, opened, readHistory } from './network-forest-time.js';
+import { readActivity } from './network-forest-activity.js';
+import { sessionSceneWorks } from './network-session-state.js';
 import { forestEnd, forestSpan } from './network-forest-pure.js';
 import { endOf, forestLots } from './network-forest-lots-pure.js';
 import { shownOf } from './network-sieve.js';
@@ -17,6 +19,8 @@ import { replaySlice, sinceWindow } from './network-pure.js';
 import { paletteScene } from './network-palette.js';
 import { graph } from './network-graph.js';
 import { rendered } from './network-renders.js';
+import { closeForestNew, frameForestNew } from './network-forest-scene.js';
+import { barFirst } from './network-forest-data-pure.js';
 
 /** The project colors of the stems, kept from one frame to the next. */
 const tints = new Map();
@@ -52,7 +56,17 @@ let drawn = '', looked = 0, seenAt = 0;
  * The face view of the forest, over the stems. Set `odea_forest_old` in the browser's storage
  * to see the stems alone again.
  */
-export const faceOn = () => !broken && !historyFailed() && localStorage.getItem('odea_forest_old') !== '1';
+export const faceOn = () => newOn() || (!broken && !historyFailed() && localStorage.getItem('odea_forest_old') !== '1');
+
+let newBroken = false;
+
+export const newOn = () => localStorage.getItem('odea_forest_new') === '1' && !newBroken;
+
+const failNew = (/** @type {unknown} */ error) => {
+  newBroken = true;
+  closeForestNew();
+  console.warn('forest: the new view stopped', error);
+};
 
 /** Set when the face view could not start or lost its context: the stems then stay. */
 let broken = false;
@@ -72,6 +86,17 @@ export function faceFrame(/** @type {any[]} */ columns) {
   bindTime(() => !!rendered().forest && faceOn());
   readHistory(at);
   followBar(now, at);
+  if (newOn()) {
+    readActivity(now);
+    const works = new Map(columns.filter((v) => v.n.sess?.code).map((v) => [v.n.sess.code, sessionSceneWorks(v.n, now) === true]));
+    const fallback = new Map(columns.filter((v) => v.n.sess?.code && Number.isFinite(v.n.x)).map((v) => [v.n.sess.code, { x: v.n.x, z: v.n.z }]));
+    const tints = new Map();
+    for (const v of columns) if (v.n.sess?.repo) tints.set(v.n.sess.repo, `#${tint(v).getHexString()}`);
+    const threads = new Map((g.sceneThreads || []).map((/** @type {any} */ t) => [String(t.thread_id ?? t.id), t.subject]));
+    const model = { sessions: window_.sessions || [], works, fallback, tints, contexts, messages, threads, light: paletteScene().clair,
+      crown: fallback.size > 0, lives: livesAnswer() };
+    if (frameForestNew({ THREE: g.V.THREE, host: g.host, first: barFirst(sinceWindow(window_, now), now), fail: failNew, model })) return;
+  }
   const tints = new Map();
   for (const v of columns) if (v.n.sess?.repo) tints.set(v.n.sess.repo, `#${tint(v).getHexString()}`);
   const human = [...(g.hviz?.values() || [])].map((v) => v.n).find((n) => !n.invite && !n.teammate);

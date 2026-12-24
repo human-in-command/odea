@@ -1,0 +1,51 @@
+:root {
+  --view-ground: #000000;
+  --view-human: #ffcc5c;
+  --view-human-globe: #ffcc5c;
+  --view-discussion: #a8fadb;
+  --view-name-text: #f2f4fb;
+  --view-name-bg: rgba(6, 8, 16, 0.88);
+  --view-name-border: rgba(255, 255, 255, 0.28);
+  --view-name-rest-text: #a3abc6;
+  --view-name-rest-border: rgba(255, 255, 255, 0.14);
+  --view-discussion-name-text: #d8fff2;
+  --view-discussion-name-bg: rgba(9, 38, 34, 0.94);
+  --view-discussion-name-border: #8fe6cb;
+  --view-human-name-text: #ffe9b8;
+  --view-human-name-bg: rgba(38, 28, 6, 0.94);
+  --view-human-name-border: #ffcc5c;
+  --view-project-name-bg: rgba(3, 5, 11, 0.82);
+  --view-human-label-text: #1a1200;
+  --view-human-label-bg: #ffcc5c;
+  --view-message-text: #ffffff;
+  --view-message-human-text: #fff0c4;
+  --view-icon-socle-bg: #06080c;
+  --view-icon-socle-border: #e6eaf5;
+  --view-icon-sign: #ffffff;
+}
+
+[data-theme="clair"] {
+  --view-ground: #f7f8fa;
+  --view-human: #b57800;
+  --view-human-globe: #d09a1c;
+  --view-discussion: #386e58;
+  --view-name-text: #101418;
+  --view-name-bg: #ffffff;
+  --view-name-border: #aab0bd;
+  --view-name-rest-text: #565e70;
+  --view-name-rest-border: #d3d8e1;
+  --view-discussion-name-text: #12463b;
+  --view-discussion-name-bg: #e2f5ef;
+  --view-discussion-name-border: #2f7d6c;
+  --view-human-name-text: #5a3c00;
+  --view-human-name-bg: #fff4d9;
+  --view-human-name-border: #b57800;
+  --view-project-name-bg: #ffffff;
+  --view-human-label-text: #101418;
+  --view-human-label-bg: #b57800;
+  --view-message-text: #101418;
+  --view-message-human-text: #7a4f00;
+  --view-icon-socle-bg: #ffffff;
+  --view-icon-socle-border: #3c4454;
+  --view-icon-sign: #101418;
+}
