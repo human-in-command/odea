@@ -20,6 +20,7 @@ import {
   unfiltered, pruneDocumentFilters, lineSignature, batchPath,
 } from './all-documents-pure.js';
 import { missedTick } from '../core/core-pure.js';
+import { resetUnread, unreadLineFor } from './all-documents-unread.js';
 import { buildDocumentCard, cardIcon } from './document-card.js';
 import { choiceChips, createFilterBar } from '../core/filter-bar.js';
 import { t } from '../i18n/i18n.js';
@@ -110,6 +111,7 @@ function createView(root, opts) {
     checkedList: new Set(), leaving: new Set(), expandedSeries: new Set(),
     cursor: null, anchor: null, confirmation: null, banner: null, bannerMinute: null,
     lines: new Map(), column, head, chips, bar, sortEl, batch, body, toast, finger: null,
+    listUnread: [], lastUnreadText: null, unreadLine: null,
   };
   head.append(el('h1', { class: 'pt-h1 docs-all-h', text: t('docs.title') }), chips, bar.el, sortEl);
   column.append(head, batch, body, toast);
@@ -234,16 +236,20 @@ function lineNode(v, item, l, underCopy) {
  */
 function drawList(v) {
   const moment = v.clock();
+  // Name what could not be read: a failed read hides documents under a space filter, and the
+  // list says so instead of passing the hidden documents off as absent. The line is only
+  // rewritten when its text changes, so a screen reader is not disturbed on every redraw.
+  const unreadLine = unreadLineFor(v);
   if (!v.loadValue && !v.error) {
     drawSort(v, 0);
-    fill(v.body, el('p', { class: 'docs-all-empty', text: t('docs.loading') }));
+    fill(v.body, unreadLine, el('p', { class: 'docs-all-empty', text: t('docs.loading') }));
     v.lines.clear();
     return;
   }
   const xs = visible(v);
   drawSort(v, xs.length);
   if (!xs.length) {
-    fill(v.body,
+    fill(v.body, unreadLine,
       v.error ? el('p', { class: 'docs-all-err', role: 'alert', text: t('docs.error') })
         : el('p', { class: 'docs-all-empty', text: emptyLabel(v.e.vue, activeFilter(v.e)) }));
     v.lines.clear();
@@ -302,7 +308,7 @@ function drawList(v) {
   for (const id of [...v.lines.keys()]) if (!views.has(id)) v.lines.delete(id);
   /** @type {HTMLElement[]} */ const end = [];
   if (v.error) end.push(el('p', { class: 'docs-all-err', role: 'alert', text: t('docs.error') }));
-  fill(v.body, ...groups, ...end);
+  fill(v.body, unreadLine, ...groups, ...end);
 }
 
 /** The toast: the last action's result, with its "Cancel" while it can be undone. @param {View} v */
@@ -333,12 +339,14 @@ function draw(v) {
  */
 async function load(v, opts, silent) {
   const g = ++v.generation;
+  if (!silent) resetUnread(v);
   if (!silent) {
     v.loadValue = false;
     v.error = false;
     draw(v);
   }
   /** @type {DocItem[]} */ const received = [];
+  /** @type {any[]} */ const unread = [];
   /** @type {Page | undefined} */ let page;
   /** @type {string | null} */ let after = null;
   try {
@@ -346,6 +354,10 @@ async function load(v, opts, silent) {
       page = await v.read(viewPath(v.e.vue, after ? { after: after } : {}), opts);
       if (g !== v.generation) return;
       if (page && Array.isArray(page.items)) received.push(...page.items);
+      const pageUnread = page && page.unread;
+      if (Array.isArray(pageUnread)) {
+        for (const part of pageUnread) if (!unread.includes(part)) unread.push(part);
+      }
       after = nextCursor(page);
       if (!after) break;
     }
@@ -357,6 +369,8 @@ async function load(v, opts, silent) {
     draw(v);
     return;
   }
+  if (g !== v.generation) return;
+  v.listUnread = unread;
   v.items = received;
   v.accounts = (page && page.counts) || v.accounts;
   v.loadValue = true;

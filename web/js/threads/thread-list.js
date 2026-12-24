@@ -58,6 +58,10 @@ let searchText = '';                     // the filter field: kept across the 20
 let lastRead = { total: 0, complete: true };  // the last read: its total, and whether it is whole
 /** @type {any[]} */
 let listUnread = [];                         // the unread parts of the last read, named above the list
+/** @type {string|null} */
+let lastUnreadText = null;                    // so the line is only rewritten when its text changes
+/** @type {HTMLElement|null} */
+let unreadLineNode = null;
 
 $('#thread-filters').addEventListener('click', (/** @type {Event & {target: HTMLElement}} */ ev) => {
   const c = /** @type {HTMLElement|null} */ (ev.target.closest('.chip'));
@@ -326,7 +330,11 @@ function drawList(list, items, total, complete) {
  */
 function unreadListLine() {
   const text = unreadSentence(listUnread);
-  return text ? h('div', { class: 'error-line thread-list-unread', role: 'status', text }) : null;
+  if (text !== lastUnreadText) {
+    lastUnreadText = text;
+    unreadLineNode = text ? h('div', { class: 'error-line thread-list-unread', role: 'status', text }) : null;
+  }
+  return unreadLineNode;
 }
 
 /**

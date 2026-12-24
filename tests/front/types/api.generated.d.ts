@@ -8509,6 +8509,7 @@ export interface UiDeckInboxPageJSON {
   total: number;
   has_more: boolean;
   next_cursor: string | null;
+  unread?: Apiv3UnreadPart[];
   counts: UiDeckViewCountsJSON;
 }
 

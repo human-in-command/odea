@@ -129,6 +129,7 @@ func TestThreadListNamesAnUnreadProjectIndex(t *testing.T) {
 		items int
 	}{
 		{"space filter", "/api/v3/threads?context=work", 0},
+		{"later page", "/api/v3/threads?context=work&after=99", 0},
 		{"no filter", "/api/v3/threads", 1},
 	}
 	for _, c := range cases {
