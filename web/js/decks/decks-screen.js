@@ -209,6 +209,7 @@ export function mountWork(/** @type {HTMLElement} */ hostName, /** @type {MountO
     const ta = /** @type {HTMLElement | null} */ (dom.center.querySelector(`.trv-inline-ta[data-bloc="${id}"]`));
     if (!ta) { state.openInputs.delete(id); draw(true); return false; }
     ta.focus({ preventScroll: true });
+    (ta.closest('.trv-inline-box') || ta).scrollIntoView({ block: 'nearest' });
     return true;
   }
   const { drawRemarks, focusInput } = createDeckRemarks({
