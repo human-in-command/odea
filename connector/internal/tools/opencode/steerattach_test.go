@@ -152,14 +152,18 @@ func TestUnconfirmedHandGoesBackAtTheEndOfTheTurn(t *testing.T) {
 	a := newTestAgent()
 	a.Convs["k"] = &conversation{}
 	q := turnspine.NewQueue[*conversation](a, "k")
-	q.SetAfterFunc(func(time.Duration, func()) *time.Timer { return nil })
+	landed := afterLanded(q)
 	a.Queues.Keep("k", q)
 	a.PrepareTurn = func(string, []turnspine.Entry) (turnspine.TurnPrep[*conversation], int, bool) {
 		return turnspine.TurnPrep[*conversation]{}, turnspine.TurnWaiting, false
 	}
 	_ = q.Deliver("hello", &contract.DeliveryMessage{ID: "5"})
+	awaitLanded(t, landed)
 	_, hand := q.TakeInTurn(time.Hour)
-	if hand == "" || q.Pending() != 0 {
+	if hand == "" {
+		t.Fatal("the message is not handed: the launch had not given it back to the queue")
+	}
+	if q.Pending() != 0 {
 		t.Fatalf("the message is handed: hand=%q pending=%d", hand, q.Pending())
 	}
 	a.finishSteers("k", "tk", turnspine.Hands{Steered: map[string][]string{hand: {"5"}}}, `{"type":"odea_entered_done"}`)
@@ -175,6 +179,27 @@ func must(t *testing.T, err error) {
 	}
 }
 
+func afterLanded(q *turnspine.Queue[*conversation]) <-chan struct{} {
+	landed := make(chan struct{}, 1)
+	q.SetAfterFunc(func(time.Duration, func()) *time.Timer {
+		select {
+		case landed <- struct{}{}:
+		default:
+		}
+		return nil
+	})
+	return landed
+}
+
+func awaitLanded(t *testing.T, landed <-chan struct{}) {
+	t.Helper()
+	select {
+	case <-landed:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the launch never gave the message back to the queue")
+	}
+}
+
 // A hand first seen in the final record of the turn is entered: acknowledged, nothing goes
 // back to the queue (the message is not handed over a second time).
 func TestHandSeenOnlyInTheFinalRecordIsEntered(t *testing.T) {
@@ -182,13 +207,17 @@ func TestHandSeenOnlyInTheFinalRecordIsEntered(t *testing.T) {
 	a := newTestAgent()
 	a.Convs["k"] = &conversation{}
 	q := turnspine.NewQueue[*conversation](a, "k")
-	q.SetAfterFunc(func(time.Duration, func()) *time.Timer { return nil })
+	landed := afterLanded(q)
 	a.Queues.Keep("k", q)
 	a.PrepareTurn = func(string, []turnspine.Entry) (turnspine.TurnPrep[*conversation], int, bool) {
 		return turnspine.TurnPrep[*conversation]{}, turnspine.TurnWaiting, false
 	}
 	_ = q.Deliver("hello", &contract.DeliveryMessage{ID: "5"})
+	awaitLanded(t, landed)
 	_, hand := q.TakeInTurn(time.Hour)
+	if hand == "" {
+		t.Fatal("the message is not handed: the launch had not given it back to the queue")
+	}
 	msgs := []sessionMessage{{ID: messageIDFor(hand), Role: "user", Text: turnspine.HandMarker(hand, []string{"5"}) + "\n\nhello"}, {ID: "msg_z", Role: "assistant", ParentID: messageIDFor(hand), Done: true}}
 	out := strings.Join(enteredLines("ses_x", msgs), "\n") + "\n" + `{"type":"odea_entered_done"}`
 	a.finishSteers("k", "tk", turnspine.Hands{Steered: map[string][]string{hand: {"5"}}}, out)
