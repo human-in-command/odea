@@ -81,7 +81,6 @@ func (r *createWithoutMeRepo) CreateBreadcrumb(_ context.Context, b domain.Bread
 	return b, nil
 }
 
-// createReceipts counts the receipts written, the other receipt methods unused.
 type createReceipts struct {
 	messagingports.ReceiptRepository
 	repo *createWithoutMeRepo
@@ -100,7 +99,6 @@ func (r *createWithoutMeRepo) GetAgentHandle(context.Context, int64) (string, er
 	return "a@m", nil
 }
 
-// serviceFor returns a service whose ports are the create stub.
 func serviceFor(repo *createWithoutMeRepo, now time.Time) *Service {
 	return NewService(stubInlineTx{}, Stores{
 		AgentResolution:       repo,

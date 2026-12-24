@@ -10,20 +10,17 @@ import (
 	"odea/shared/apiv3"
 )
 
-// SendBreadcrumbInput holds parameters for POST /api/v3/breadcrumbs.
 type SendBreadcrumbInput struct {
 	To       string
 	ThreadID int64
 	Line     string
 }
 
-// SendBreadcrumbResult holds the created breadcrumb and resolved target handle.
 type SendBreadcrumbResult struct {
 	Breadcrumb domain.Breadcrumb
 	ToHandle   string
 }
 
-// SendBreadcrumb posts a personal signal breadcrumb targeting another agent/session and wakes its machine.
 func (s *Service) SendBreadcrumb(ctx context.Context, actor domain.Actor, in SendBreadcrumbInput) (SendBreadcrumbResult, error) {
 	if actor.Kind != domain.ActorSession && actor.Kind != domain.ActorOperator {
 		return SendBreadcrumbResult{}, domain.Forbidden(
@@ -124,7 +121,6 @@ func (s *Service) SendBreadcrumb(ctx context.Context, actor domain.Actor, in Sen
 	}, nil
 }
 
-// LeaveThreadResult summarizes a session or operator leaving a thread.
 type LeaveThreadResult struct {
 	ThreadID        int64
 	RemovedHandle   string

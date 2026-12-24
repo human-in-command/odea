@@ -13,7 +13,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// PostMessage writes a plain message or a request (with recipient statuses) to a thread.
 func (s *Service) PostMessage(ctx context.Context, actor domain.Actor, in PostMessageInput) (domain.Message, error) {
 	if !actor.IsAuthenticated() {
 		return domain.Message{}, domain.ErrUnauthorized
@@ -49,7 +48,6 @@ func (s *Service) PostMessage(ctx context.Context, actor domain.Actor, in PostMe
 	return created, nil
 }
 
-// validatePostMessageFiles validates attachment IDs carried by a message.
 func validatePostMessageFiles(files []int64) error {
 	if len(files) > 20 {
 		return domain.InvalidInput(
@@ -213,7 +211,6 @@ func (s *Service) addPostAuthorParticipant(txCtx context.Context, th domain.Thre
 	return err
 }
 
-// finalizePostMessage applies replaces, activity, reachability and audience.
 func (s *Service) finalizePostMessage(txCtx context.Context, actor domain.Actor, th domain.Thread, author resolvedActorIdentity, msg domain.Message, in PostMessageInput, recipients []resolvedTarget, conductReminders []domain.ConductReminder, pendingDelivery []string, pendingDeliveryTotal int, conductCapture *shared.PostConductCapture, now time.Time) (domain.Message, []int64, []int64, error) {
 	if err := s.applyPostMessageReplaces(txCtx, actor, th, author, msg.ID, in, now); err != nil {
 		return msg, nil, nil, err
@@ -240,7 +237,6 @@ func (s *Service) finalizePostMessage(txCtx context.Context, actor domain.Actor,
 	return msg, notifyMach, notifyUsers, nil
 }
 
-// loadPostMessageThread loads the authorized thread and the posting author.
 func (s *Service) loadPostMessageThread(txCtx context.Context, actor domain.Actor, threadID int64, now time.Time) (domain.Thread, *domain.ThreadParticipant, resolvedActorIdentity, error) {
 	th, part, err := s.loadAuthorizedThread(txCtx, actor, threadID, true)
 	if err != nil {
@@ -267,7 +263,6 @@ func (s *Service) loadPostMessageThread(txCtx context.Context, actor domain.Acto
 	return th, part, author, nil
 }
 
-// resolvePostReplyTo resolves the explicit or defaulted reply parent.
 func (s *Service) resolvePostReplyTo(txCtx context.Context, th domain.Thread, author resolvedActorIdentity, readsFrom int64, in PostMessageInput) (*int64, bool, error) {
 	if in.ReplyToSet {
 		if in.ReplyTo == nil {
@@ -308,7 +303,6 @@ func postReplyToNotFound(replyToID, threadID int64) error {
 	)
 }
 
-// validatePostReplyTo checks that a reply parent is readable in the thread.
 func (s *Service) validatePostReplyTo(txCtx context.Context, th domain.Thread, readsFrom, replyToID int64) error {
 	parent, err := s.stores.MessageReads.GetMessage(txCtx, replyToID)
 	if err != nil || parent.ThreadID != th.ID || replyToID < readsFrom {
@@ -317,7 +311,6 @@ func (s *Service) validatePostReplyTo(txCtx context.Context, th domain.Thread, r
 	return nil
 }
 
-// resolvePostRecipients resolves the message kind and request recipients.
 func (s *Service) resolvePostRecipients(txCtx context.Context, actor domain.Actor, th domain.Thread, author resolvedActorIdentity, in PostMessageInput, now time.Time) (string, []resolvedTarget, error) {
 	isReq := in.IsRequest || len(in.RequestRecipients) > 0 || in.Question || in.Announcement || len(in.Options) > 0 || in.Recommended != nil
 	if in.Announcement {
@@ -363,7 +356,6 @@ func (l *lazyPostParts) load(txCtx context.Context) ([]domain.ThreadParticipant,
 	return parts, nil
 }
 
-// resolveNamedPostRecipients resolves explicit request recipients.
 func (s *Service) resolveNamedPostRecipients(txCtx context.Context, actor domain.Actor, th domain.Thread, in PostMessageInput, now time.Time, loader *lazyPostParts) ([]resolvedTarget, error) {
 	recipients := make([]resolvedTarget, 0, len(in.RequestRecipients))
 	seen := make(map[string]struct{}, len(in.RequestRecipients))
@@ -529,7 +521,6 @@ func (s *Service) resolveQuestionPostRecipient(txCtx context.Context, th domain.
 	}}, nil
 }
 
-// resolveAllPostRecipients resolves a recipient-less request to all other participants.
 func (s *Service) resolveAllPostRecipients(txCtx context.Context, th domain.Thread, author resolvedActorIdentity, loader *lazyPostParts) ([]resolvedTarget, error) {
 	parts, err := loader.load(txCtx)
 	if err != nil {

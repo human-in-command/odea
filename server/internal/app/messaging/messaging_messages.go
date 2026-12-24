@@ -14,7 +14,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// ListMessages reads paginated messages from a thread and updates the caller's read receipt.
 func (s *Service) ListMessages(ctx context.Context, actor domain.Actor, in ListMessagesInput) (MessagePage, error) {
 	thread, part, err := s.loadAuthorizedThread(ctx, actor, in.ThreadID, false)
 	if err != nil {
@@ -54,7 +53,6 @@ func (s *Service) ListMessages(ctx context.Context, actor domain.Actor, in ListM
 	}, nil
 }
 
-// trimMessagePage trims an over-limit page, returning whether more remains.
 func trimMessagePage(msgs []domain.Message, limit int, beforeID int64) ([]domain.Message, bool) {
 	if len(msgs) <= limit {
 		return msgs, false
@@ -65,7 +63,6 @@ func trimMessagePage(msgs []domain.Message, limit int, beforeID int64) ([]domain
 	return msgs[:limit], true
 }
 
-// listMessagesNextCursor computes the pagination cursor of a message page.
 func listMessagesNextCursor(msgs []domain.Message, hasMore bool, beforeID int64) string {
 	if !hasMore || len(msgs) == 0 {
 		return ""
@@ -127,7 +124,6 @@ func (s *Service) recordListMessagesReceipt(ctx context.Context, actor domain.Ac
 	return receivedUpto, nil
 }
 
-// ListThreadRequests lists request messages in a thread filtered by state ("open" or "all").
 func (s *Service) ListThreadRequests(ctx context.Context, actor domain.Actor, threadID int64, state string, limit int, afterID, beforeID int64) (MessagePage, error) {
 	thread, part, err := s.loadAuthorizedThread(ctx, actor, threadID, false)
 	if err != nil {
@@ -170,7 +166,6 @@ func (s *Service) ListThreadRequests(ctx context.Context, actor domain.Actor, th
 	}, nil
 }
 
-// MyRequestPage is a paginated slice of requests targeting the caller.
 type MyRequestPage struct {
 	Items      []domain.MyRequestItem
 	Total      int
@@ -269,7 +264,6 @@ func (s *Service) ListMyRequests(ctx context.Context, actor domain.Actor, state 
 	}, nil
 }
 
-// UpdateRequestStatus transitions the caller's request status to in_progress or done.
 func (s *Service) UpdateRequestStatus(ctx context.Context, actor domain.Actor, in UpdateRequestStatusInput) (UpdateRequestStatusResult, error) {
 	if !actor.IsAuthenticated() {
 		return UpdateRequestStatusResult{}, domain.ErrUnauthorized

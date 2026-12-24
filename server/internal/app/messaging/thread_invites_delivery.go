@@ -11,7 +11,6 @@ func (s *Service) ListPendingAgentInvites(ctx context.Context, threadID int64) (
 	return s.stores.ThreadInvites.ListPendingAgentInvites(ctx, threadID)
 }
 
-// ListPendingInvitations returns pending offline invitations for threadID.
 func (s *Service) ListPendingInvitations(ctx context.Context, threadID int64) ([]messagingports.RawInvitation, error) {
 	return s.stores.ThreadInvites.ListPendingInvitations(ctx, threadID)
 }

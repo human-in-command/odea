@@ -12,7 +12,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// automaticMessageID is the message the stub knows as an automatic answer.
 const automaticMessageID = int64(77)
 
 type stubDecisionRepo struct {

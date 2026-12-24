@@ -12,7 +12,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// EntryReasonLimit bounds the reason kept with a join or an invite.
 const EntryReasonLimit = 200
 
 // joinEntryReason checks the caller of a join and returns the reason it gives:
@@ -59,7 +58,6 @@ func lineSessionID(sessionID *int64) int64 {
 	return *sessionID
 }
 
-// entryReasonNote is the tail a sentence adds when a reason is known.
 func entryReasonNote(reason string) string {
 	if reason == "" {
 		return ""
@@ -67,7 +65,6 @@ func entryReasonNote(reason string) string {
 	return ": " + reason
 }
 
-// entryReasonTail is the same tail for a sentence that already carries a colon.
 func entryReasonTail(reason string) string {
 	if reason == "" {
 		return ""

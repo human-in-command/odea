@@ -14,7 +14,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// CreateJoinRequestResult holds the outcome of a join request submission.
 type CreateJoinRequestResult struct {
 	ID        int64
 	ThreadID  int64
@@ -25,7 +24,6 @@ type CreateJoinRequestResult struct {
 	CreatedAt time.Time
 }
 
-// RejectJoinRequestResult holds the outcome of rejecting a pending join request.
 type RejectJoinRequestResult struct {
 	ThreadID   int64
 	RejectedID int64
@@ -227,7 +225,6 @@ func (s *Service) notifyJoinRequestCreator(
 	return "breadcrumb", warned
 }
 
-// RejectJoinRequest rejects a pending join request for threadID and notifies the requester.
 func (s *Service) RejectJoinRequest(ctx context.Context, actor domain.Actor, threadID int64, rawTarget, rawReason string) (RejectJoinRequestResult, error) {
 	if _, err := s.GetThread(ctx, actor, threadID); err != nil {
 		return RejectJoinRequestResult{}, err
@@ -347,7 +344,6 @@ func entryRequestMatchesTarget(pr messagingports.PendingEntryRequestRow, targetL
 		strings.ToLower(pr.AgentName) == targetLower
 }
 
-// TakeThreadMandate transfers the floating thread mandate to the calling session.
 func (s *Service) TakeThreadMandate(ctx context.Context, actor domain.Actor, threadID int64, rawHumanSpokeAt, rawLine string) (TakeThreadMandateResult, error) {
 	if actor.Kind != domain.ActorSession || actor.SessionID <= 0 || actor.AgentID <= 0 {
 		return TakeThreadMandateResult{}, domain.Forbidden(
