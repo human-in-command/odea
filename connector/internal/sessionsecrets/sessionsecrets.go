@@ -194,7 +194,6 @@ func (s *Store) BySession(session int64) (Entry, bool, error) {
 	return Entry{}, false, nil
 }
 
-// Touch records that a session was used now. An unknown session is ignored.
 func (s *Store) Touch(session int64) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
