@@ -81,3 +81,4 @@
 .trv[data-mode="mobile"] .trv-answer > .trv-ans-slot { display: block; order: -1; }
 .trv[data-mode="mobile"] .trv-answer > .trv-ans-text { height: 72px; }
 .trv[data-mode="mobile"] .trv-answer .trv-ans-close { display: inline-flex; align-self: flex-end; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
+.trv[data-mode="mobile"] .trv-answer .trv-ans-line { min-height: 44px; box-sizing: border-box; }
