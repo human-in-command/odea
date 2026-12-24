@@ -18,6 +18,7 @@ import { isHidden, fileUnderAnnouncement } from './one-to-one-thread-pure.js';
 import { classifyThreads, brandOf } from './thread-sections-pure.js';
 import { filterThreads, normalizeQuery } from './thread-filter-pure.js';
 import { missedTick } from '../core/core-pure.js';
+import { unreadSentence } from '../core/unread-pure.js';
 import { t as tr } from '../i18n/i18n.js';
 import { listClock } from '../wakeups/wakeups-display.js';
 import { threadHasWorking, threadHasBackgroundJob, threadBackgroundJobState, setKnownThreads } from '../activity/activity.js';
@@ -55,6 +56,8 @@ let threadThresholds = null;                // diamond notches (body.thresholds)
 let itemsLast = [];                      // the loaded list, as the server sent it (scope applied)
 let searchText = '';                     // the filter field: kept across the 20 s refresh
 let lastRead = { total: 0, complete: true };  // the last read: its total, and whether it is whole
+/** @type {any[]} */
+let listUnread = [];                         // the unread parts of the last read, named above the list
 
 $('#thread-filters').addEventListener('click', (/** @type {Event & {target: HTMLElement}} */ ev) => {
   const c = /** @type {HTMLElement|null} */ (ev.target.closest('.chip'));
@@ -255,6 +258,8 @@ async function loadThreadList(opts) {
   let items = [];
   let total = 0;
   let complete = true;
+  /** @type {any[]} */
+  const unread = [];
   try {
     for (const path of threadFilterPaths()) {
       const r = await all(path, opts);
@@ -262,6 +267,7 @@ async function loadThreadList(opts) {
       total += r.total != null ? r.total : r.items.length;
       complete = complete && r.complete;
       if (r.page && r.page.thresholds) threadThresholds = r.page.thresholds;
+      for (const part of r.unread || []) if (!unread.includes(part)) unread.push(part);
     }
   } catch (e) {
     if (missedTick(e)) return; // a missed tick: the list stays, the next one starts again
@@ -270,6 +276,7 @@ async function loadThreadList(opts) {
   }
   // Started before an action, this read would render the previous state.
   if (seq !== seqList) return;
+  listUnread = unread;
   items.sort((a, b) => String(b.last_activity_at || '').localeCompare(String(a.last_activity_at || ''))
     || b.id - a.id);
   // Reread after an action, the column keeps its scroll height (it redraws in one block,
@@ -300,6 +307,8 @@ function drawList(list, items, total, complete) {
   items = byScope(items, scopeFilter);
   itemsLast = items;
   if (!items.length) {
+    const line = unreadListLine();
+    if (line) list.appendChild(line);
     /** @type {Record<string, string>} */
     const msg = { ouverts: tp('threads.none_open'), clos: tp('threads.none_closed'), tous: tp('threads.none') };
     list.appendChild(h('div', { class: 'empty', text: msg[threadFilter] || tp('threads.none') }));
@@ -307,6 +316,17 @@ function drawList(list, items, total, complete) {
   }
   setKnownThreads(items);
   paintList(list);
+}
+
+/**
+ * The line naming the parts of the last read that could not be read, or nothing when
+ * everything was: a failed read hides threads under a space filter, and the list says so
+ * instead of passing the hidden threads off as absent.
+ * @returns {HTMLElement|null}
+ */
+function unreadListLine() {
+  const text = unreadSentence(listUnread);
+  return text ? h('div', { class: 'error-line thread-list-unread', role: 'status', text }) : null;
 }
 
 /**
@@ -320,6 +340,8 @@ function paintList(list) {
   $('#threads-count').textContent = searchActive()
     ? tp('threads.count_match', { n: kept.length, total: itemsLast.length })
     : tn('threads.count', lastRead.total);
+  const line = unreadListLine();
+  if (line) list.appendChild(line);
   if (!lastRead.complete) {
     list.appendChild(h('div', { class: 'faint',
       text: tp('fl.truncated') }));

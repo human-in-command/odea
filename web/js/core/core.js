@@ -342,13 +342,15 @@ export function afterAction(key, reread) {
 /**
  * All pages of a paginated list (10 at most: lists are short). `opts`: the options of `api`
  * (`{delayMs}`, the timeout of a poll). `total` is the first page's; null when the server
- * gave none.
+ * gave none. `unread` is the union of the pages' `unread` parts, each once.
  * @param {string} path
  * @param {import('./core-pure.js').ReadOptions} [opts]
  */
 export async function all(path, opts) {
   /** @type {any[]} */ // the items of any list route: typed by the caller's folder
   const items = [];
+  /** @type {any[]} */ // unread parts of any list route, merged once per code
+  const unread = [];
   /** @type {string | null} */
   let cursor = null;
   /** @type {number | null} */
@@ -360,10 +362,13 @@ export async function all(path, opts) {
                            (cursor ? '&after=' + encodeURIComponent(cursor) : ''), undefined, opts);
     if (i === 0 && typeof page.total === 'number') total = page.total;
     items.push(...page.items);
-    if (!page.has_more || !page.next_cursor) return { items, page, total, complete: true };
+    if (Array.isArray(page.unread)) {
+      for (const part of page.unread) if (!unread.includes(part)) unread.push(part);
+    }
+    if (!page.has_more || !page.next_cursor) return { items, page, total, complete: true, unread };
     cursor = page.next_cursor;
   }
-  return { items, page: null, total, complete: false };
+  return { items, page: null, total, complete: false, unread };
 }
 
 /**

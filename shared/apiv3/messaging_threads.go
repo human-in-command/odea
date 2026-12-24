@@ -213,6 +213,10 @@ type ThreadListResponse struct {
 	HasMore    bool             `json:"has_more"`
 	NextCursor *string          `json:"next_cursor"`
 	Thresholds ThreadThresholds `json:"thresholds"`
+	// Unread names the parts of the thread contexts that could not be read: an
+	// unreadable one hides its threads under a space filter instead of passing
+	// them off as absent from that space. The list of codes can grow.
+	Unread []UnreadPart `json:"unread,omitempty"`
 }
 
 // PendingParticipant identifies the target participant of a pending owner-approval invite.
