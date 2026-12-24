@@ -56,7 +56,6 @@ func (s *Service) ListForgeAliasesByOwner(ctx context.Context, ownerUserID int64
 	return s.stores.ViewLookups.ListForgeAliasesByOwner(ctx, ownerUserID)
 }
 
-// ListProjectMachines returns non-retired machines with their liveness evaluated at the current time.
 func (s *Service) ListProjectMachines(ctx context.Context, platformAdmin bool, ownerUserID int64) ([]ProjectMachineItem, error) {
 	rows, err := s.stores.ViewLookups.ListProjectMachines(ctx, platformAdmin, ownerUserID)
 	if err != nil {

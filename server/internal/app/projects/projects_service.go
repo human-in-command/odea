@@ -454,7 +454,6 @@ func (s *Service) ForgeAliasMap(ctx context.Context, ownerUserID int64) (map[str
 	return out, nil
 }
 
-// resolveActiveRepository follows merge links (up to 5 hops) to the active repository.
 func (s *Service) resolveActiveRepository(ctx context.Context, repo domain.Repository) (domain.Repository, error) {
 	seen := 0
 	for repo.MergedIntoID != nil && seen < 5 {

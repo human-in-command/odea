@@ -341,7 +341,6 @@ func (s *Service) VerifySheet(ctx context.Context, actor domain.Actor, repoID in
 	return s.hydrateSingle(ctx, updated, true)
 }
 
-// DisputeSheet marks a repository sheet as disputed with a mandatory reason.
 func (s *Service) DisputeSheet(ctx context.Context, actor domain.Actor, repoID int64, reason string) (ProjectView, error) {
 	repo, _, err := s.loadOwnerRepo(ctx, actor, repoID)
 	if err != nil {
