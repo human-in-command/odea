@@ -265,7 +265,7 @@ export const CITY = {
 
 export const CIRCUIT = {
   ...CITY,
-  get nom() { return tp('net.rend_circuit'); },
+  get nom() { return tp('net.rend_city'); },
   circuit: true,
   /** @param {any} v @param {string} state */
   peindreSession(v, state) { paintCity(v, state, true); },

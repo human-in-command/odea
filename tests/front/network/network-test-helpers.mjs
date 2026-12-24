@@ -639,6 +639,7 @@ export function createFakeVendor3D() {
   class LineBasicMaterial extends Material {}
   class LineDashedMaterial extends Material {}
   class SpriteMaterial extends Material {}
+  class ShaderMaterial extends Material {}
   class CanvasTexture {
     constructor(canvas) { this.canvas = canvas; this.disposed = false; }
     dispose() { this.disposed = true; }
@@ -719,6 +720,7 @@ export function createFakeVendor3D() {
     QuadraticBezierCurve3: Curve,
     LineCurve3: Curve,
     MeshBasicMaterial,
+    ShaderMaterial,
     MeshStandardMaterial,
     LineBasicMaterial,
     LineDashedMaterial,
