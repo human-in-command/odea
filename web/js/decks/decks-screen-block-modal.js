@@ -24,7 +24,7 @@ import { pendingRemarkIds } from './decks-round-pure.js';
 
 /**
  * What `createDeckBlockModal` receives, and what its functions share.
- * @typedef {Pick<DeckDeps, 'state' | 'stack' | 'openSheet' | 'actionsM' | 'selBar' | 'selQ' | 'bModal' | 'block' | 'visible' | 'tid' | 'content' | 'renders' | 'blockBody' | 'passageQuote' | 'canWrite' | 'brs' | 'sendRemark' | 'draw' | 'showRefusal' | 'readOnlyReasonFor' | 'readOnlyCauseFor' | 'reopenThread' | 'decision' | 'panelOf'>} DeckBlockModalArgs
+ * @typedef {Pick<DeckDeps, 'state' | 'stack' | 'openSheet' | 'actionsM' | 'selBar' | 'selQ' | 'bModal' | 'block' | 'visible' | 'tid' | 'content' | 'renders' | 'fullScreen' | 'blockBody' | 'passageQuote' | 'canWrite' | 'brs' | 'sendRemark' | 'draw' | 'showRefusal' | 'readOnlyReasonFor' | 'readOnlyCauseFor' | 'reopenThread' | 'decision' | 'panelOf'>} DeckBlockModalArgs
  * @typedef {DeckBlockModalArgs & Pick<DeckDeps, 'showBar' | 'renderBlockModal' | 'openBlockModal'> & { blockModalCtrl: ReturnType<typeof openDialog> | null,
  *   openView: (...args: Parameters<((a0: string) => void)>) => ReturnType<typeof openViewOf>,
  *   closeBlockModal: (...args: Parameters<((restoreFocus?: boolean) => void)>) => ReturnType<typeof closeBlockModalOf> }} DeckBlockModalCtx
@@ -119,7 +119,7 @@ function closeBlockModalOf(ctx, restoreFocus = true) {
  * @param {DeckBlockModalCtx} ctx
  */
 function renderBlockModalOf(ctx) {
-  const { state, bModal, block, visible, content, renders, blockBody, passageQuote, canWrite, brs, sendRemark, draw, showRefusal, readOnlyReasonFor, readOnlyCauseFor, reopenThread, decision, panelOf, closeBlockModal, openBlockModal, renderBlockModal } = ctx;
+  const { state, bModal, block, visible, content, fullScreen, renders, blockBody, passageQuote, canWrite, brs, sendRemark, draw, showRefusal, readOnlyReasonFor, readOnlyCauseFor, reopenThread, decision, panelOf, closeBlockModal, openBlockModal, renderBlockModal } = ctx;
   const id = state.modalBlock;
   if (id === null) { closeBlockModal(); return; }
   const b = block(id);
@@ -137,12 +137,15 @@ function renderBlockModalOf(ctx) {
   btnClose.addEventListener('click', () => closeBlockModal());
 
   const capTitle = (b.caption || (b.attachment && b.attachment.name) || shortName(b) || `#${b.id}`).trim();
+  const btnFull = h('button', { class: 'btn small', type: 'button', title: tp('te.full_screen'), 'aria-label': tp('te.full_screen'), text: '⤢' });
+  btnFull.addEventListener('click', () => fullScreen(b));
+
   const mHead = h('div', { class: 'trv-bmodal-head' },
     h('div', { class: 'trv-bmodal-title' },
       h('span', { class: 'trv-num', text: `#${b.id}` }),
       h('strong', { text: capTitle }),
       idx >= 0 ? h('span', { class: 'faint', text: `(${idx + 1} / ${cards.length})` }) : null),
-    h('div', { class: 'trv-bmodal-nav' }, btnPrev, btnNext, btnClose));
+    h('div', { class: 'trv-bmodal-nav' }, btnPrev, btnNext, b.archived ? null : btnFull, btnClose));
 
   // Large block preview: every content of the panel, drawn as on the page
   const mediaEl = h('div', { class: 'trv-bmodal-body' }, panelContents(b).map((c) => h('div', {},
@@ -229,10 +232,10 @@ function openBlockModalOf(ctx, id) {
  * @param {DeckBlockModalArgs} deps
  */
 export function createDeckBlockModal({
-  state, stack, openSheet, actionsM, selBar, selQ, bModal, block, visible, tid, content, renders, blockBody, passageQuote, canWrite, brs, sendRemark, draw, showRefusal, readOnlyReasonFor, readOnlyCauseFor, reopenThread, decision, panelOf,
+  state, stack, openSheet, actionsM, selBar, selQ, bModal, block, visible, tid, content, fullScreen, renders, blockBody, passageQuote, canWrite, brs, sendRemark, draw, showRefusal, readOnlyReasonFor, readOnlyCauseFor, reopenThread, decision, panelOf,
 }) {
   // the methods join just below
-  const ctx = /** @type {DeckBlockModalCtx} */ ({ state, stack, openSheet, actionsM, selBar, selQ, bModal, block, visible, tid, content, renders, blockBody, passageQuote, canWrite, brs, sendRemark, draw, showRefusal, readOnlyReasonFor, readOnlyCauseFor, reopenThread, decision, panelOf, blockModalCtrl: null });
+  const ctx = /** @type {DeckBlockModalCtx} */ ({ state, stack, openSheet, actionsM, selBar, selQ, bModal, block, visible, tid, content, fullScreen, renders, blockBody, passageQuote, canWrite, brs, sendRemark, draw, showRefusal, readOnlyReasonFor, readOnlyCauseFor, reopenThread, decision, panelOf, blockModalCtrl: null });
   /** @type {Forwarded} */
   const openView = (view) => openViewOf(ctx, view);
   /** @type {DeckDeps['showBar']} */

@@ -16,7 +16,8 @@ import { tp } from '../i18n/i18n-pure.js';
  * are kept as they are.
  * @typedef {{
  *   id: number | string, type?: string, created_at?: string, name?: string, titre?: string, auteur?: unknown,
- *   bloc?: string | null, message_id?: number | null, [key: string]: unknown
+ *   bloc?: string | null, message_id?: number | null, render?: () => unknown,
+ *   rank?: number | null, total?: number, [key: string]: unknown
  * }} ViewerImage
  */
 
@@ -115,7 +116,7 @@ export function isVideo(p) {
 }
 
 /** @param {{ closest?: (selector: string) => unknown } | null | undefined} target */
-const onVideo = (target) => !!(target && target.closest && target.closest('video'));
+const onVideo = (target) => !!(target && target.closest && target.closest('video, audio'));
 
 /**
  * A press on a button or on the video is theirs; anywhere else it is the stage's gesture.
@@ -123,7 +124,7 @@ const onVideo = (target) => !!(target && target.closest && target.closest('video
  * @returns {boolean}
  */
 export function pressIsForTheControl(target) {
-  return !!(target && target.closest && target.closest('button, video'));
+  return !!(target && target.closest && target.closest('button, video, .video-doc'));
 }
 
 /**

@@ -175,7 +175,8 @@ import { diagramName } from './decks-table-pure.js';
  * @property {() => void} updateHelp
  * @property {(b: DeckBlock) => Node} versionsButton
  * @property {(b: DeckBlock) => Record<string, unknown>} mediaViewer
- * @property {(b: DeckBlock, size: 'm' | 'l') => HTMLElement} content
+ * @property {(b: DeckBlock, size: 'm' | 'l', write?: DeckDeps['renderedText']) => HTMLElement} content
+ * @property {(b: DeckBlock) => void} fullScreen
  * @property {() => DeckView} visible
  * @property {() => DeckWords} words
  */
@@ -193,6 +194,7 @@ const TRACES = {
   retour: ['M10 3L5 8l5 5'], suivant: ['M6 3l5 5-5 5'], points: ['M3.5 8h.01', 'M8 8h.01', 'M12.5 8h.01'],
   ajout: ['M8 10.5V2.5', 'M4.8 5.7L8 2.5l3.2 3.2', 'M2.5 10.5v3h11v-3'],
   deplacer: ['M8 2.5v11', 'M5.2 5.2L8 2.5l2.8 2.7', 'M5.2 10.8L8 13.5l2.8-2.7'],
+  agrandir: ['M9.5 2.5h4v4', 'M13.5 2.5l-4.5 4.5', 'M6.5 13.5h-4v-4', 'M2.5 13.5L7 9'],
   pli: ['M5 6.5l3 3 3-3'], section: ['M3 4h10', 'M3 8h7', 'M3 12h7'],
   crayon: ['M10.5 2.8l2.7 2.7L6 12.7H3.3V10z', 'M9 4.3l2.7 2.7'], proposition: ['M5 2.5v6', 'M2 5.5h6', 'M8.5 12.5h5.5'],
   liste: ['M6 4h7.5', 'M6 8h7.5', 'M6 12h7.5', 'M2.6 4h.01', 'M2.6 8h.01', 'M2.6 12h.01'],

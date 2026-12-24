@@ -26,6 +26,7 @@ import { tp } from '../i18n/i18n-pure.js';
  * @property {DeckAttachment} p
  * @property {Attachment} attachment
  * @property {'m' | 'l'} size
+ * @property {ContentContext['renderedText']} write
  */
 
 /** @param {DeckBlock} b */
@@ -55,14 +56,14 @@ function image({ ctx, b, attachment, size }) {
  * @param {'markdown' | 'html' | 'text'} kind
  */
 function readInCard(s, kind) {
-  const { ctx, b, p } = s;
+  const { ctx, b, p, write } = s;
   const bodyBox = h('div', { class: 'trv-att-body faint', text: '…' });
   fetch(`/api/v3/threads/${ctx.tid}/attachments/${p.id}`, { credentials: 'same-origin', headers: { 'X-Odea-Interface': '1' } })
     .then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status)))))
     .then((txt) => {
       bodyBox.classList.remove('faint');
       if (kind === 'markdown') {
-        clear(bodyBox).appendChild(ctx.renderedText(b.id, txt, 'msg-body trv-md'));
+        clear(bodyBox).appendChild(write(b.id, txt, 'msg-body trv-md'));
         renderMermaid();
       } else if (kind === 'html') {
         const iframe = h('iframe', { class: 'trv-html-frame', sandbox: 'allow-scripts', referrerpolicy: 'no-referrer',
@@ -103,15 +104,17 @@ const RENDERERS = {
 /**
  * The file of a block, drawn: the same in every display. `size`: the image thumbnail.
  * @param {ContentContext} ctx
- * @returns {{ content: (b: DeckBlock, size: 'm' | 'l') => HTMLElement }}
+ * `write`: how a Markdown file is written; a display beside the page gives its own, so as not
+ * to take the page's kept element.
+ * @returns {{ content: (b: DeckBlock, size: 'm' | 'l', write?: ContentContext['renderedText']) => HTMLElement }}
  */
 export function createDeckContent({ tid, renderedText, mediaViewer }) {
   const ctx = { tid, renderedText, mediaViewer };
-  const content = (/** @type {DeckBlock} */ b, /** @type {'m' | 'l'} */ size) => {
+  const content = (/** @type {DeckBlock} */ b, /** @type {'m' | 'l'} */ size, write = renderedText) => {
     // an attachment block carries its file; the empty object only guards a malformed one
     const p = /** @type {DeckAttachment} */ (b.attachment || {});
     const attachment = /** @type {Attachment} */ (fileOf(p));
-    return RENDERERS[b.attachment ? classifyDeckAttachment(p) : 'deleted']({ ctx, b, p, attachment, size });
+    return RENDERERS[b.attachment ? classifyDeckAttachment(p) : 'deleted']({ ctx, b, p, attachment, size, write });
   };
   return { content };
 }
