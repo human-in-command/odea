@@ -24797,6 +24797,7 @@ components:
             - deck_without_question
             - panels_without_recommended
             - panels_without_title
+            - questions_without_file
         message:
           type: string
     Apiv3DeckWrittenResponse:
@@ -47915,6 +47916,8 @@ components:
             - 'null'
         handed_off:
           type: integer
+        handoff:
+          $ref: '#/components/schemas/Apiv3PulseHandoffState'
         handoff_codes:
           type:
             - array

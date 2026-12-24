@@ -115,9 +115,9 @@ func TestDeckWarnings(t *testing.T) {
 	}{
 		{"empty deck", Deck{}, nil},
 		{"no question, titled panels", Deck{Blocks: panels(1, 0)}, nil},
-		{"question kept but not shown", Deck{Question: &question, Blocks: panels(4, 0)}, []DeckWarningCode{DeckWarningQuestionNotShown}},
-		{"five panels none recommended", Deck{Blocks: panels(5, 0)}, []DeckWarningCode{DeckWarningNoRecommendation}},
-		{"five panels all recommended", Deck{Blocks: panels(5, 5)}, nil},
+		{"question kept but not shown", Deck{Question: &question, Blocks: panels(4, 0)}, []DeckWarningCode{DeckWarningQuestionNotShown, DeckWarningQuestionsWithoutFile}},
+		{"five panels none recommended", Deck{Blocks: panels(5, 0)}, []DeckWarningCode{DeckWarningNoRecommendation, DeckWarningQuestionsWithoutFile}},
+		{"five panels all recommended", Deck{Blocks: panels(5, 5)}, []DeckWarningCode{DeckWarningQuestionsWithoutFile}},
 		{"text without a heading at its head", Deck{Blocks: []Block{{ID: 1, Type: "text", Content: &plain, Choices: choices}}},
 			[]DeckWarningCode{DeckWarningNoPanelTitle}},
 		{"file with a caption", Deck{Blocks: []Block{{ID: 1, Type: "attachment", Caption: &caption, Choices: choices}}}, nil},
@@ -142,7 +142,7 @@ func TestDeckWarnings(t *testing.T) {
 			}
 		}
 	}
-	w := DeckWarnings(Deck{Blocks: panels(6, 2)})
+	w := warningsOf(Deck{Blocks: panels(6, 2)}, DeckWarningNoRecommendation)
 	if len(w) != 1 || !strings.Contains(w[0].Message, "4 of the 6") {
 		t.Errorf("the warning must say how many panels miss a recommendation: %v", w)
 	}

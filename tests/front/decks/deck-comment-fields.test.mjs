@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { onlyOpenField, passageAfterOpening, partRank, partCommentName } from '../../../web/js/decks/decks-fields-pure.js';
+import { onlyOpenField, passageAfterOpening, partRank, partCommentName, remarkKeyTarget } from '../../../web/js/decks/decks-fields-pure.js';
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 
 const IMAGE = { type: 'image/png', name: 'a.png' };
@@ -38,4 +38,11 @@ test('partCommentName quotes the caption, else gives the rank, and closes with t
   assert.equal(partCommentName(file, { kind: 'file', rank: 1, total: 2 }), 'Comment on file 1 of 2: no remarks');
   setAppLanguage('fr');
   assert.equal(partCommentName(bare, { kind: 'image', rank: 2, total: 3 }), 'Commenter image 2 sur 3 : aucune remarque');
+});
+
+test('the remark key opens the field of the chosen block on a computer, the sheet on a phone, the side column otherwise', () => {
+  assert.equal(remarkKeyTarget({ mode: 'bureau', id: 12, archived: false }), 'field');
+  assert.equal(remarkKeyTarget({ mode: 'bureau', id: 12, archived: true }), 'side');
+  assert.equal(remarkKeyTarget({ mode: 'bureau', id: null, archived: false }), 'side');
+  assert.equal(remarkKeyTarget({ mode: 'mobile', id: 12, archived: false }), 'sheet');
 });

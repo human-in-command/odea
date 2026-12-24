@@ -23,6 +23,8 @@ func warningLines(d *apiv3.DeckResponse, thread, docID string, warnings []apiv3.
 			}
 		case apiv3.DeckWarningNoPanelTitle:
 			out = append(out, untitledFixes(d, thread, docID)...)
+		case apiv3.DeckWarningQuestionsWithoutFile:
+			out = append(out, "  instead: odea ask "+thread+" --to <person> --option \"…\" for each question, one card each (odea help ask)")
 		case apiv3.DeckWarningNoRecommendation:
 			if d == nil {
 				out = append(out, "  fix: odea doc edit "+thread+" "+docID+".<n> --recommend <n>, the number of a panel still to decide from odea doc "+thread+" "+docID)
