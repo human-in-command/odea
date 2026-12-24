@@ -3,7 +3,7 @@
 import { GROUND_Y, UNIT } from './network-forest-camera-pure.js';
 import {
   activeThreads, archPoints, bezierCurve, dosageGoal, dosageRaw, dosageStep, HUMAN_POINT, legPoints, liveLink, MINUTE_MS,
-  piecesOf, talkingAt, TALK_MIN, WEB_SEGMENTS,
+  piecesOf, talkingAt, WEB_SEGMENTS,
 } from './network-forest-messages-pure.js';
 
 const BIRTH_RISE = 40, DYN_CAP = 1200, GLOW_CAP = 600;
