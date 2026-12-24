@@ -72,6 +72,7 @@ type docNotifyEnv struct {
 	content   *contentapp.Service
 	bus       *docNotifyTestBus
 	now       time.Time
+	clk       *ports.FakeClock
 	cookie    string
 	userID    int64
 	machineID int64
@@ -160,7 +161,7 @@ func newDocNotifyEnv(t *testing.T) *docNotifyEnv {
 		Projects: projectsSvc, UI: uiSvc,
 	})
 
-	e := &docNotifyEnv{pool: pool, router: router, content: contentSvc, bus: bus, now: now}
+	e := &docNotifyEnv{pool: pool, router: router, content: contentSvc, bus: bus, now: now, clk: clk}
 	must := func(what string, err error) {
 		t.Helper()
 		if err != nil {
@@ -489,6 +490,103 @@ func TestDocReviewNotify_DocumentsFileWithAndWithoutRemark(t *testing.T) {
 	if evs := e.bus.take(); !hasBusEvent(evs, wantMachineCh, "breadcrumb") {
 		t.Fatalf("expected breadcrumb event on %q after documents/file without remarks, got %+v", wantMachineCh, evs)
 	}
+}
+
+// sendWithRemark seeds a read deck, writes body on it and sends the answer, a minute apart
+// each: filing takes what is newer than the send.
+func (e *docNotifyEnv) sendWithRemark(t *testing.T, title, body string) (int64, string) {
+	t.Helper()
+	deckID := e.seedDeck(t, e.threadID, title, "read", "human")
+	e.seedBlock(t, e.threadID, deckID, "Draft body", nil)
+	path := fmt.Sprintf("/api/v3/ui/threads/%d/decks/%d", e.threadID, deckID)
+	e.clk.Advance(time.Minute)
+	if code, out := e.do(t, http.MethodPost, path+"/remarks", map[string]any{"body": body}); code != http.StatusCreated {
+		t.Fatalf("add remark status=%d body=%v", code, out)
+	}
+	e.clk.Advance(time.Minute)
+	if code, out := e.do(t, http.MethodPost, path+"/feedback", map[string]any{"action": "send"}); code != http.StatusOK || out["message_id"] == nil {
+		t.Fatalf("send status=%d body=%v", code, out)
+	}
+	e.clk.Advance(time.Minute)
+	return deckID, path
+}
+
+func (e *docNotifyEnv) threadMessages(t *testing.T) int {
+	t.Helper()
+	var n int
+	if err := e.pool.QueryRow(context.Background(), `SELECT COUNT(*) FROM messages WHERE thread_id = $1`, e.threadID).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+// TestDocReviewNotify_FilingAfterSend covers both ways of filing a deck whose answer left:
+// nothing new says nothing, a remark written since travels alone.
+func TestDocReviewNotify_FilingAfterSend(t *testing.T) {
+	e := newDocNotifyEnv(t)
+	wantThreadCh := fmt.Sprintf("thread_%d", e.threadID)
+	wantMachineCh := fmt.Sprintf("machine_%d", e.machineID)
+	filed := func(deckID int64) {
+		t.Helper()
+		var filedAt, signalledAt *time.Time
+		if err := e.pool.QueryRow(context.Background(), `SELECT filed_at, signalled_at FROM deck_reads WHERE user_id = $1 AND deck_id = $2`,
+			e.userID, deckID).Scan(&filedAt, &signalledAt); err != nil || filedAt == nil || signalledAt == nil {
+			t.Fatalf("deck %d must be filed, with nothing left to signal: filed=%v signalled=%v err=%v", deckID, filedAt, signalledAt, err)
+		}
+	}
+	silent := func(step string, messages, crumbs int) {
+		t.Helper()
+		if got := e.threadMessages(t); got != messages {
+			t.Fatalf("%s: thread messages %d -> %d, want none", step, messages, got)
+		}
+		if got := len(e.breadcrumbsFor(t, e.authorID)); got != crumbs {
+			t.Fatalf("%s: breadcrumbs %d -> %d, want none", step, crumbs, got)
+		}
+		evs := e.bus.take()
+		if hasBusEvent(evs, wantThreadCh, "message_created") || hasBusEvent(evs, wantMachineCh, "breadcrumb") {
+			t.Fatalf("%s: want no wake-up, got %+v", step, evs)
+		}
+	}
+
+	listed, _ := e.sendWithRemark(t, "Filed from the list", "Sent once, then filed.")
+	e.bus.take()
+	messages, crumbs := e.threadMessages(t), len(e.breadcrumbsFor(t, e.authorID))
+	if code, out := e.do(t, http.MethodPost, "/api/v3/ui/documents/file", map[string]any{"ids": []int64{listed}}); code != http.StatusOK {
+		t.Fatalf("file status=%d body=%v", code, out)
+	}
+	silent("documents/file", messages, crumbs)
+	filed(listed)
+
+	done, path := e.sendWithRemark(t, "Filed by done", "Sent once, then done.")
+	e.bus.take()
+	messages, crumbs = e.threadMessages(t), len(e.breadcrumbsFor(t, e.authorID))
+	code, out := e.do(t, http.MethodPost, path+"/archive", map[string]any{"done": true})
+	if code != http.StatusOK {
+		t.Fatalf("archive done status=%d body=%v", code, out)
+	}
+	if woken, _ := out["woken"].([]any); len(woken) != 0 {
+		t.Fatalf("archive done woken = %v, want none", out["woken"])
+	}
+	silent("archive done", messages, crumbs)
+	filed(done)
+
+	more, path := e.sendWithRemark(t, "Filed with more", "Already sent.")
+	if code, out := e.do(t, http.MethodPost, path+"/remarks", map[string]any{"body": "Written after the send."}); code != http.StatusCreated {
+		t.Fatalf("add second remark status=%d body=%v", code, out)
+	}
+	e.clk.Advance(time.Minute)
+	messages = e.threadMessages(t)
+	if code, out := e.do(t, http.MethodPost, "/api/v3/ui/documents/file", map[string]any{"ids": []int64{more}}); code != http.StatusOK {
+		t.Fatalf("file status=%d body=%v", code, out)
+	}
+	var last string
+	if err := e.pool.QueryRow(context.Background(), `SELECT content FROM messages WHERE thread_id = $1 ORDER BY id DESC LIMIT 1`, e.threadID).Scan(&last); err != nil {
+		t.Fatal(err)
+	}
+	if e.threadMessages(t) != messages+1 || !strings.Contains(last, "Written after the send.") || strings.Contains(last, "Already sent.") {
+		t.Fatalf("want one message carrying the new remark alone, got %q", last)
+	}
+	filed(more)
 }
 
 func TestDocReviewNotify_MultiThreadNotifiesOriginAuthor(t *testing.T) {
