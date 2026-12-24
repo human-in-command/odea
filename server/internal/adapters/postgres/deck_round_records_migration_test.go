@@ -37,7 +37,7 @@ func TestDeckRoundRecordsMigration000092(t *testing.T) {
 	seed(&userID, `INSERT INTO users (login, display_name, email) VALUES ('owner', 'Owner', 'owner@example.test') RETURNING id`)
 	seed(&machineID, `INSERT INTO machines (owner_user_id, name, kind) VALUES ($1, 'box', 'machine') RETURNING id`, userID)
 	seed(&agentID, `INSERT INTO agents (machine_id, agent_type, name, repo) VALUES ($1, 'claude-code', 'author', 'demo') RETURNING id`, machineID)
-	seed(&humanID, `INSERT INTO agents (machine_id, agent_type, name, repo) VALUES ($1, 'human', 'owner', '') RETURNING id`, machineID)
+	seed(&humanID, `INSERT INTO agents (machine_id, agent_type, name, repo, user_id) VALUES ($1, 'human', 'owner', '', $2) RETURNING id`, machineID, userID)
 	seed(&threadID, `INSERT INTO threads (subject, owner_user_id, created_by, scope) VALUES ('Decks', $1, $2, 'personal') RETURNING id`, userID, agentID)
 	seed(&olderID, `INSERT INTO decks (thread_id, title, owner_agent, nature, round) VALUES ($1, 'Older', $2, 'read', 3) RETURNING id`, threadID, agentID)
 	seed(&olderBlock, `INSERT INTO blocks (deck_id, thread_id, position, round, type, content, version, created_by, owner_agent, updated_by, created_at, updated_at)
