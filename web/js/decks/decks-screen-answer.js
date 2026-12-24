@@ -120,7 +120,7 @@ function answerOf({ state, brs, docId }) {
     remarks: pendingRemarkCount(state.doc),
     draft: brs.readDocument(docId),
     typed: typedAnswers(state.blocks, (id) => brs.read(id)).length,
-    blocks: state.blocks,
+    blocks: answerElsewhere(state.doc) ? [] : state.blocks,
   };
 }
 

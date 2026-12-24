@@ -66,9 +66,9 @@ function findByF(node, f) {
   return null;
 }
 
-function mount(count) {
-  const blocks = [{ id: 2, type: 'text', content: 'A card.', status: 'to_review', version: 1 }];
-  const state = { blocks, current: 2, later: new Set(), sending: new Set(), atEnd: false, mode: 'mobile' };
+function mount(count, doc = null) {
+  const blocks = [{ id: 2, type: 'text', content: 'A card.', status: 'to_review', version: 1, choices: [{ key: 'kept', label: 'Keep' }, { key: 'to_redo', label: 'Redo' }] }];
+  const state = { blocks, current: 2, later: new Set(), sending: new Set(), atEnd: false, mode: 'mobile', doc };
   const el = () => new FakeElement('div');
   const page = { stack: el(), sheet: el(), mProg: el(), mSom: el(), mSec: el(), filterM: el(), actionsM: el(), mToggle: el() };
   const answerEl = el();
@@ -96,7 +96,7 @@ function mount(count) {
   drawMobile(filteredView(blocks, 'tout', DEFAULT_CHOICE));
   const answersButton = findByF(page.actionsM, 'o-answers');
   page.actionsM.querySelector = (sel) => (sel === '[data-f="o-answers"]' ? answersButton : null);
-  return { answerEl, answersButton, closeAnswers };
+  return { answerEl, answersButton, closeAnswers, actionsM: page.actionsM };
 }
 
 test('"Your answers" on a phone shows the count left after a general remark typed in the sheet', () => {
@@ -118,4 +118,13 @@ test('the answer column is a dialog only while the phone sheet is open', () => {
   closeAnswers();
   assert.equal(answerEl.attributes.role, undefined);
   assert.equal(answerEl.attributes['aria-label'], undefined);
+});
+
+test('a deck attached read-only offers no choice button on a phone, and keeps the arrows and "Your answers"', () => {
+  const own = mount({ value: 0 }).actionsM;
+  assert.ok(findByF(own, 'o-st-kept'), 'its own deck offers the choices');
+  const ro = mount({ value: 0 }, { is_origin: false, origin_thread_id: 7, access_mode: 'read' });
+  assert.equal(findByF(ro.actionsM, 'o-st-kept'), null);
+  assert.ok(ro.answersButton);
+  assert.ok(findByF(ro.actionsM, 'o-nav1'));
 });
