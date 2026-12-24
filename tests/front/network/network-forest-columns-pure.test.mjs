@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  buildColumnsMesh, chainsOf, columnAt, columnStates, FORCE, heightOf, lifeAt, piecesOf, rgbOfHex, sidesOf, STATE, STRIDE,
+  buildColumnsMesh, chainsOf, columnAt, columnStates, FORCE, levelOfLife, heightOf, lifeAt, piecesOf, rgbOfHex, sidesOf, STATE, STRIDE,
   stampedActivity, stateOfLife, widthAt, widthOf, WIDTH_MIN, SAMPLE_MS,
 } from '../../../web/js/network/network-forest-columns-pure.js';
 import { GROUND_Y } from '../../../web/js/network/network-forest-camera-pure.js';
@@ -139,6 +139,26 @@ test('the states of the columns fill four values each, read by the shader', () =
   assert.equal(states.length, 4);
   assert.equal(states[0], STATE.ended);
   assert.equal(columnStates([], NOW, NOW).length, 4);
+});
+
+test('the level of a stretch is the level the session has now, from its last change of effort on', () => {
+  const sess = { state: 'busy', level: 'max' };
+  const dated = life({ sess, levelFrom: T0 + H });
+  assert.equal(levelOfLife(dated, T0 + H - 1), null, 'round before the last change of effort');
+  assert.equal(levelOfLife(dated, T0 + H), 'max');
+  assert.equal(levelOfLife(life({ sess, levelFrom: null }), NOW), null, 'round without a history');
+  assert.equal(levelOfLife(life({ sess: { state: 'busy' }, levelFrom: T0 }), NOW), null, 'round without a level');
+});
+
+test('a stretch is cut where its level starts, and the level gives the sides of the column', () => {
+  const chain = chainsOf([life({ endMs: T0 + H, levelFrom: T0 + 20 * 60000, sess: { state: 'busy', level: 'standard' } })])[0];
+  const pieces = piecesOf(chain, T0, T0 + H, NOW);
+  assert.equal(pieces.length, 2);
+  assert.equal(pieces[0].level, null);
+  assert.equal(pieces[1].level, 'standard');
+  assert.equal(pieces[1].fromMs, T0 + 20 * 60000);
+  assert.equal(sidesOf(pieces[1]), 3);
+  assert.equal(sidesOf(pieces[0]), 16);
 });
 
 test('a column reads its width from the context at the instant, and the least without one', () => {

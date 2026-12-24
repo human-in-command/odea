@@ -39,3 +39,13 @@ test('guests and other users are not drawn', () => {
   ], new Map(), READERS);
   assert.deepEqual(lives.map((l) => l.code), ['mine']);
 });
+
+test('the current level holds from the last change of effort, from the start when the effort never changed, round without a history', () => {
+  const sess = { code: 'a', session_id: 1, started_at: '2026-12-24T08:00:00Z', state: 'busy', level: 'expert' };
+  const changed = { started_at: '2026-12-24T08:00:00Z', ended_at: null, efforts: [{ at: '2026-12-24T08:10:00Z', effort: 'high' }, { at: '2026-12-24T08:30:00Z', effort: 'max' }] };
+  const still = { started_at: '2026-12-24T08:00:00Z', ended_at: null, efforts: [] };
+  assert.equal(lifeOf(sess, changed, READERS)?.levelFrom, Date.UTC(2026, 11, 24, 8, 30));
+  assert.equal(lifeOf(sess, still, READERS)?.levelFrom, Date.UTC(2026, 11, 24, 8));
+  assert.equal(lifeOf(sess, undefined, READERS)?.levelFrom, null);
+});
+

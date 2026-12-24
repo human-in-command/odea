@@ -29,6 +29,7 @@ const SIGN_STATE = /** @type {Record<string, number>} */ ({ working: 0, note: 0,
  * @property {string} code
  * @property {number} startMs
  * @property {number} endMs Infinity while the life goes on
+ * @property {number | null} levelFrom the instant the current level holds from: the last change of effort, the start when none; null without a history
  * @property {number | null} hibernatedMs
  * @property {number | null} wokenMs
  * @property {string | null} successorCode
@@ -262,6 +263,16 @@ export function columnAt(chain, at, nowMs) {
 }
 
 /**
+ * @param {Life} life
+ * @param {number} at
+ * @returns {string | null} the level the session has now, from its last change of effort on; null before, and without a history
+ */
+export function levelOfLife(life, at) {
+  if (life.levelFrom == null || at < life.levelFrom) return null;
+  return life.sess?.level ?? null;
+}
+
+/**
  * @param {Life[]} chain
  * @param {number} at
  * @param {number} nowMs
@@ -271,12 +282,12 @@ export function cellAt(chain, at, nowMs) {
   const life = lifeAt(chain, at);
   if (life) {
     const hibernated = hibernatedAt(life, at);
-    return { kind: hibernated ? 'thread' : 'live', force: forceAt(life, at, nowMs), level: null, code: life.code };
+    return { kind: hibernated ? 'thread' : 'live', force: forceAt(life, at, nowMs), level: levelOfLife(life, at), code: life.code };
   }
   const before = endedBefore(chain, at);
   if (!before || before === chain[chain.length - 1]) return null;
   return {
-    kind: before.succession === 'hibernation' ? 'thread' : 'step', force: FORCE.plain, level: null, code: before.code,
+    kind: before.succession === 'hibernation' ? 'thread' : 'step', force: FORCE.plain, level: levelOfLife(before, at), code: before.code,
   };
 }
 
@@ -301,6 +312,7 @@ function nextChange(chain, at) {
   for (const l of chain) {
     if (l.startMs > at) next = Math.min(next, l.startMs);
     if (l.endMs > at) next = Math.min(next, l.endMs);
+    if (l.levelFrom != null && l.levelFrom > at) next = Math.min(next, l.levelFrom);
   }
   return next;
 }
@@ -331,7 +343,8 @@ export function piecesOf(chain, fromMs, toMs, nowMs) {
     if (cell) {
       const life = lifeAt(chain, t) || endedBefore(chain, t);
       const last = pieces[pieces.length - 1];
-      if (life && last && last.toMs === t && last.kind === cell.kind && last.force === cell.force && last.code === cell.code) {
+      if (life && last && last.toMs === t && last.kind === cell.kind && last.force === cell.force && last.code === cell.code
+        && last.level === cell.level) {
         last.toMs = stop;
         last.w1 = widthOfLife(life, stop);
       } else if (life) {

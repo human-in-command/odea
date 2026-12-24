@@ -38,10 +38,12 @@ export function lifeOf(sess, record, readers) {
     .map((e) => ({ at: /** @type {number} */ (timeOf(e.at)), effort: e.effort || null }))
     .filter((e) => Number.isFinite(e.at))
     .sort((a, b) => a.at - b.at);
+  const last = efforts.length ? efforts[efforts.length - 1].at : startMs;
   return {
     code: sess.code,
     startMs,
     endMs,
+    levelFrom: record ? Math.max(startMs, last) : null,
     hibernatedMs: timeOf(record?.hibernated_at),
     wokenMs: timeOf(record?.woken_at),
     successorCode: record?.successor_code || null,
