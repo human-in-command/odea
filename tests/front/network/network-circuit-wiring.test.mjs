@@ -14,6 +14,7 @@ const { setCurrent } = await load('shell/state.js');
 const { graph } = await load('network/network-graph.js');
 const { stepCircuitCamera } = await load('network/network-circuit-camera.js');
 const { resolveCircuitNames } = await load('network/network-circuit-names.js');
+const { activateNode, onNodeHover } = await load('network/network-pointer.js');
 
 const V = createFakeVendor3D();
 const T = V.THREE || V;
@@ -25,7 +26,7 @@ function scene() {
   const host = env.doc.querySelector('#scene');
   host.getBoundingClientRect = () => ({ left: 0, top: 0, right: 800, bottom: 500, width: 800, height: 500 });
   Object.assign(graph, {
-    V: { THREE: T }, host, hlNode: null, circuitCamera: null, nbrs: new Set(), aviz: new Map(), netEnds: new Map(), nodes: new Map(),
+    V: { THREE: T }, host, hlNode: null, circuitChoice: null, hoverNode: null, links: new Map(), hviz: new Map(), tviz: new Map(), labels: new Map(), circuitCamera: null, nbrs: new Set(), aviz: new Map(), netEnds: new Map(), nodes: new Map(),
     G: { camera: () => camera, controls: () => controls, cameraPosition: (at, to, ms) => flights.push({ at, to, ms }) },
   });
   return { flights, controls, host };
@@ -37,7 +38,7 @@ test('the camera of the Circuit stays enabled, flies to a choice and halts at a 
   const { flights, controls, host } = scene();
   stepCircuitCamera(16);
   assert.deepEqual([controls.enabled, controls.enableRotate, controls.enableZoom, controls.enablePan], [true, false, false, false]);
-  graph.hlNode = session;
+  activateNode(session, false, null);
   stepCircuitCamera(16);
   assert.equal(flights.length, 1);
   assert.equal(flights[0].to.z, 40);
@@ -51,21 +52,42 @@ test('the camera of the Circuit stays enabled, flies to a choice and halts at a 
   }
 });
 
+test('a hover moves nothing, and leaves the choice alone', () => {
+  const { flights } = scene();
+  stepCircuitCamera(16);
+  onNodeHover(session);
+  stepCircuitCamera(16);
+  assert.equal(flights.length, 0);
+  onNodeHover(null);
+  activateNode(session, false, null);
+  stepCircuitCamera(16);
+  for (const over of [{ ...session, id: 's:two' }, null]) {
+    onNodeHover(over);
+    stepCircuitCamera(16);
+    assert.equal(graph.circuitChoice, session);
+    assert.equal(graph.hlNode, session);
+  }
+  assert.equal(flights.length, 1);
+});
+
 test('Escape closes the open sheet first, and releases the choice next', () => {
   scene();
   setCurrent('reseau');
   stepCircuitCamera(16);
-  graph.hlNode = session;
   const drawer = env.doc.querySelector('#ov-drawer');
   const escape = () => {
     const ev = { type: 'keydown', key: 'Escape', defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
     env.doc.dispatchEvent(ev);
   };
+  activateNode(session, false, null);
   drawer.hidden = false;
   escape();
   assert.equal(drawer.hidden, true);
-  assert.equal(graph.hlNode, session);
+  assert.equal(graph.circuitChoice, session);
   escape();
+  assert.equal(graph.circuitChoice, session);
+  escape();
+  assert.equal(graph.circuitChoice, null);
   assert.equal(graph.hlNode, null);
 });
 
@@ -74,7 +96,6 @@ test('a thread without a ring is not named, and the name of the human leaves wit
   const named = (key, node, extra = {}) => {
     const el = env.doc.createElement('div');
     graph.nodes.set(key, { id: key, ...node });
-    graph.hlNode = null;
     resolveCircuitNames([{ key, el, nx: 400, ny: 250, y: 250, ...extra }], 800, 500, key, []);
     return el.style.opacity !== '0';
   };

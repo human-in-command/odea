@@ -63,7 +63,7 @@ function place(g, at, target) {
 
 /** @param {any} g */
 function install(g) {
-  const state = g.circuitCamera = { left: 0, pivot: null, x: 0, y: 0, chosen: g.hlNode?.id ?? null };
+  const state = g.circuitCamera = { left: 0, pivot: null, x: 0, y: 0, chosen: g.circuitChoice?.id ?? null };
   const host = g.host, fingers = new Map();
   let start = { x: 0, y: 0 }, dragged = false, spread = 0;
   const zoom = (/** @type {number} */ x, /** @type {number} */ y, /** @type {(left: number) => number} */ add) => {
@@ -119,7 +119,7 @@ function install(g) {
   addEventListener('pointerup', lift, true);
   addEventListener('pointercancel', lift, true);
   document.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Escape' && !ev.defaultPrevented && current === 'reseau' && rendered().circuit && g.hlNode) activateNode(null, false, null);
+    if (ev.key === 'Escape' && !ev.defaultPrevented && current === 'reseau' && rendered().circuit && g.circuitChoice) activateNode(null, false, null);
   });
   return state;
 }
@@ -134,10 +134,10 @@ export function stepCircuitCamera(dt) {
     controls.maxPolarAngle = on ? (90 - CIRCUIT_EL_MIN) * Math.PI / 180 : G5_CAMERA.polarMax;
   }
   if (!on) return;
-  const state = g.circuitCamera || install(g), chosen = g.hlNode?.id ?? null;
+  const state = g.circuitCamera || install(g), chosen = g.circuitChoice?.id ?? null;
   if (chosen !== state.chosen) {
     state.chosen = chosen;
-    if (chosen) { state.left = 0; flyTo(g, g.hlNode); }
+    if (chosen) { state.left = 0; flyTo(g, g.circuitChoice); }
   }
   if (!state.left) return;
   const log = zoomPlayed(state.left, dt, REDUCED);

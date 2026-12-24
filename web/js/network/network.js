@@ -25,7 +25,7 @@ import {
 import { recentMin, relayedText } from './network-facts.js';
 import { humLabel } from './network-names.js';
 import { resumeScene } from './network-bundle.js';
-import { highlight, onNodeHover } from './network-pointer.js';
+import { hoverHighlight, onNodeHover } from './network-pointer.js';
 import { keepHead } from './network-city-heads.js';
 import { oneProposeForOne } from './network-one-to-one.js';
 import { t as tr } from '../i18n/i18n.js';
@@ -447,18 +447,18 @@ export function openOvSessionSheet(/** @type {number|null|undefined} */ sid) {
 
 function hlSession(/** @type {string|null} */ code) {
   if (!graph.G) return;
-  highlight((code && graph.byCode && graph.byCode.get(code)) ? graph.byCode.get(code)?.node || null : null);
+  hoverHighlight((code && graph.byCode && graph.byCode.get(code)) ? graph.byCode.get(code)?.node || null : null);
 }
 
 function humanHl(/** @type {string|null} */ handle) {
   if (!graph.G) return;
   const e = handle && graph.byHum ? graph.byHum.get(handle) : null;
-  highlight(e ? e.node || null : null);
+  hoverHighlight(e ? e.node || null : null);
 }
 
 function hlThread(/** @type {number|null} */ id) {
   if (!graph.G) return;
-  highlight(id !== null && id !== undefined ? graph.nodes.get('t:' + id) : null);
+  hoverHighlight(id !== null && id !== undefined ? graph.nodes.get('t:' + id) : null);
 }
 
 export function hlRow(/** @type {SceneNode|null|undefined} */ node) {
