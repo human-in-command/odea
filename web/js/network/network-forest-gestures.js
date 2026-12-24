@@ -51,6 +51,7 @@ export function bindCamera(root, state, hooks) {
 
   /** @param {PointerEvent} ev */
   const onDown = (ev) => {
+    if (/** @type {HTMLElement} */ (ev.target).closest('button, .forest-new-bar')) return;
     state.fly = null;
     if (ev.pointerType === 'touch') {
       pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
