@@ -409,30 +409,17 @@ function threadsCards(threads) {
   return out;
 }
 
-/**
- * Makes `wanted` the children of `parent`, moving only what is out of place: a card that did
- * not change is neither detached nor laid out again. The focus survives a move.
- * @param {Element} parent
- * @param {(Node | undefined)[]} wanted
- */
-function place(parent, wanted) {
+// only what is out of place moves: a detached card is laid out again
+function place(/** @type {Element} */ parent, /** @type {(Node | undefined)[]} */ wanted) {
   const nodes = /** @type {Node[]} */ (wanted.filter(Boolean));
-  const focused = /** @type {HTMLElement | null} */ (document.activeElement);
   const keep = new Set(nodes);
   for (const node of [...parent.childNodes]) if (!keep.has(node)) parent.removeChild(node);
   nodes.forEach((node, i) => {
     if (parent.childNodes[i] !== node) parent.insertBefore(node, parent.childNodes[i] || null);
   });
-  if (focused && focused !== document.activeElement && focused.isConnected) focused.focus({ preventScroll: true });
 }
 
-/**
- * The grid of the section `key`: the one already drawn when there is one.
- * @param {HTMLElement} bottom
- * @param {string} key
- * @param {(HTMLElement | undefined)[]} cards
- */
-function grid(bottom, key, cards) {
+function grid(/** @type {HTMLElement} */ bottom, /** @type {string} */ key, /** @type {(HTMLElement | undefined)[]} */ cards) {
   const drawn = [...bottom.children].find((c) => /** @type {HTMLElement} */ (c).dataset?.grid === key);
   const box = drawn || h('div', { class: 'pt-threads', dataset: { grid: key } });
   place(box, cards);
@@ -448,6 +435,13 @@ function grid(bottom, key, cards) {
  * @param {Pick<ForYouData, 'threads'>} data
  */
 export function ptThreadsReplies(bottom, data) {
+  // read once for the whole list: a card may move to a section drawn later
+  const focused = /** @type {HTMLElement | null} */ (document.activeElement);
+  drawThreads(bottom, data);
+  if (focused && focused !== document.activeElement && focused.isConnected) focused.focus({ preventScroll: true });
+}
+
+function drawThreads(/** @type {HTMLElement} */ bottom, /** @type {ForYouData} */ data) {
   const newOnes = data.threads.filter((f) => unreadThread(f.thread_id, f)).length;
   /** @type {Node[]} */
   const parts = [];
