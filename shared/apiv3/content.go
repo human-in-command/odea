@@ -332,6 +332,7 @@ type DeckFeedbackLookup struct {
 // DeckDetailResponse is one deck read, with the aggregates only the detail screen
 // asks for. Feedback and refs stay absent when there is nothing to report.
 type DeckDetailResponse struct {
+	OriginAnswerable bool `json:"origin_answerable,omitempty"`
 	DeckResponse
 	ModifiedAt    string              `json:"modified_at"`
 	GlobalRemarks []RemarkResponse    `json:"global_remarks"`

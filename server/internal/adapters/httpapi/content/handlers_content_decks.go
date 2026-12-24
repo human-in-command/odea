@@ -364,12 +364,13 @@ func (h *Handler) buildDeckDetail(r *http.Request, actor domain.Actor, threadID 
 	}
 
 	detail := deckDetailResponse{
-		DeckResponse:  out,
-		ModifiedAt:    modAt.UTC().Format(time.RFC3339Nano),
-		GlobalRemarks: globalRemarks,
-		OpenProposals: openPropsTotal,
-		ToReview:      domain.AwaitedDecisions(deck.Blocks),
-		HumanState:    h.lookupDeckHumanState(r.Context(), actor.UserID, deck.ID, humanName),
+		DeckResponse:     out,
+		OriginAnswerable: h.originAnswerable(r, actor, deck),
+		ModifiedAt:       modAt.UTC().Format(time.RFC3339Nano),
+		GlobalRemarks:    globalRemarks,
+		OpenProposals:    openPropsTotal,
+		ToReview:         domain.AwaitedDecisions(deck.Blocks),
+		HumanState:       h.lookupDeckHumanState(r.Context(), actor.UserID, deck.ID, humanName),
 	}
 	if fb := h.lookupDeckFeedback(r.Context(), actor, threadID, deck.ID, deck.Nature); fb != nil {
 		detail.Feedback = fb
