@@ -30,9 +30,10 @@ type Wakeup struct {
 	SetBySession       *int64
 	SetByName          string
 	SetByMachine       string
-	// WithdrawnByName and WithdrawnByMachine name who withdrew this wake-up,
+	// WithdrawnByAgent, WithdrawnByName and WithdrawnByMachine name who withdrew this wake-up,
 	// read from the withdrawal line of the thread; empty when it was not
 	// withdrawn, or when that line predates the recorded author.
+	WithdrawnByAgent   int64
 	WithdrawnByName    string
 	WithdrawnByMachine string
 	SetAt              time.Time

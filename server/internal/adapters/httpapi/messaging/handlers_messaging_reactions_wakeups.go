@@ -209,9 +209,14 @@ func (h *Handler) handleListWakeups(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now := h.deps.Clock.Now().UTC()
+	agentIDs := make([]int64, 0, 2*len(list))
+	for _, wk := range list {
+		agentIDs = append(agentIDs, wk.SetByAgent, wk.WithdrawnByAgent)
+	}
+	agentsMap, _ := h.reads().LookupAgentIdentities(r.Context(), actor.UserID, httpx.DedupePositiveIDsHTTP(agentIDs), nil)
 	items := make([]wakeupJSON, 0, len(list))
 	for _, wk := range list {
-		items = append(items, wakeupToJSON(wk, now, h.deps.Location))
+		items = append(items, wakeupListItem(wk, actor.UserID, now, agentsMap, h.deps.Location))
 	}
 	httpx.WriteJSON(w, http.StatusOK, listWakeupsPayload{
 		ThreadID: threadID,

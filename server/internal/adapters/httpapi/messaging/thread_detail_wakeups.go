@@ -9,10 +9,10 @@ import (
 	messagingports "odea/server/internal/ports/messaging"
 )
 
-// hidesWakeupSetter tells whether the one who set the wakeup is a foreign agent
-// whose name the viewer must not see.
-func hidesWakeupSetter(rw messagingports.RawThreadWakeup, viewerUserID int64) bool {
-	return httpx.IsForeignOwner(viewerUserID, rw.SetByOwnerID) && !domain.IsHumanAgentType(rw.SetByType) && !domain.IsGuestAgentType(rw.SetByType)
+// hidesWakeupAgent tells whether an agent a wakeup names, the one that set it or
+// withdrew it, is a foreign agent whose name the viewer must not see.
+func hidesWakeupAgent(viewerUserID, ownerUserID int64, agentType string) bool {
+	return httpx.IsForeignOwner(viewerUserID, ownerUserID) && !domain.IsHumanAgentType(agentType) && !domain.IsGuestAgentType(agentType)
 }
 
 // loadThreadWakeups loads the wakeups of a thread, split into the active ones
@@ -30,7 +30,7 @@ func (h *Handler) loadThreadWakeups(ctx context.Context, actor domain.Actor, thr
 	nowWake := h.deps.Clock.Now().UTC()
 	var foreignWakeAgentIDs []int64
 	for _, rw := range rawWakes {
-		if rw.SetByAgentID > 0 && hidesWakeupSetter(rw, actor.UserID) {
+		if rw.SetByAgentID > 0 && hidesWakeupAgent(actor.UserID, rw.SetByOwnerID, rw.SetByType) {
 			if _, ok := agentsMap[rw.SetByAgentID]; !ok {
 				foreignWakeAgentIDs = append(foreignWakeAgentIDs, rw.SetByAgentID)
 			}
@@ -53,7 +53,7 @@ func (h *Handler) loadThreadWakeups(ctx context.Context, actor domain.Actor, thr
 func rawWakeupToJSON(rw messagingports.RawThreadWakeup, viewerUserID int64, now time.Time, agentsMap map[int64]httpx.AgentIdentityRow, pubNames map[int64]domain.PublicAgentName, loc *time.Location) threadWakeupResponse {
 	setBy := rw.SetBy
 	setBySess := rw.SetBySess
-	if hidesWakeupSetter(rw, viewerUserID) {
+	if hidesWakeupAgent(viewerUserID, rw.SetByOwnerID, rw.SetByType) {
 		if ident, ok := agentsMap[rw.SetByAgentID]; ok {
 			setBy = ident.PublicNameForForeign()
 		} else if pn, ok := pubNames[rw.SetByAgentID]; ok {
@@ -98,4 +98,25 @@ func rawWakeupToJSON(rw messagingports.RawThreadWakeup, viewerUserID int64, now 
 		ThreadID:           rw.ThreadID,
 		Times:              rw.FireCount,
 	}
+}
+
+// wakeupListNameForViewer renders a name of the wakeup list by the rule of the
+// thread page. An agent whose identity was not read is not named.
+func wakeupListNameForViewer(name string, agentID, viewerUserID int64, agentsMap map[int64]httpx.AgentIdentityRow) *string {
+	ident, ok := agentsMap[agentID]
+	if !ok {
+		return nil
+	}
+	if name != "" && hidesWakeupAgent(viewerUserID, ident.OwnerUserID, ident.AgentType) {
+		name = ident.PublicNameForForeign()
+	}
+	return httpx.NullableStrPtr(name)
+}
+
+// wakeupListItem renders one wakeup of the list for the viewer.
+func wakeupListItem(w domain.Wakeup, viewerUserID int64, now time.Time, agentsMap map[int64]httpx.AgentIdentityRow, loc *time.Location) wakeupJSON {
+	item := wakeupToJSON(w, now, loc)
+	item.SetBy = wakeupListNameForViewer(w.SetByHandle(), w.SetByAgent, viewerUserID, agentsMap)
+	item.WithdrawnBy = wakeupListNameForViewer(w.WithdrawnByHandle(), w.WithdrawnByAgent, viewerUserID, agentsMap)
+	return item
 }

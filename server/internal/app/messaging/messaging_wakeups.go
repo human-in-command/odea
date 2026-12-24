@@ -162,6 +162,7 @@ func (s *Service) ListWakeups(ctx context.Context, actor domain.Actor, threadID 
 	}
 	if th.TeamID != nil {
 		for i := range items {
+			items[i].WithdrawnByAgent = 0
 			items[i].WithdrawnByName = ""
 			items[i].WithdrawnByMachine = ""
 		}
