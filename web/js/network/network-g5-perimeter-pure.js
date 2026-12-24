@@ -13,8 +13,15 @@ import { G5, cmp } from './network-g5-measures-pure.js';
  * @typedef {import('./network-g5-measures-pure.js').Team} Team
  * @typedef {import('./network-g5-measures-pure.js').Peer} Peer
  * @typedef {import('./network-g5-measures-pure.js').Measures} Measures
- * @typedef {Record<string, any>} Loose a quarter, a satellite or an island. Left open:
- * `network-g5-sharing-pure.js` hands these over untyped.
+ * @typedef {import('./network-g5-measures-pure.js').Session} Session
+ * A team quarter of the B2 perimeter, as `layoutB2Perimeter` builds it.
+ * @typedef {{id: number, name?: string, aStart: number, aEnd: number, aMid: number, rIn: number, rOut: number}} Quarter
+ * A peer's satellite circle: where it sits, and the team its peers share (`teamId` null for a
+ * standalone peer).
+ * @typedef {{id: string, handle?: string, name?: string, teamId: number|null, standalone: boolean,
+ *   angle: number, orbitR: number, x: number, z: number, r: number, agentCount: number}} Satellite
+ * The B2 perimeter `layoutB2Perimeter` returns.
+ * @typedef {ReturnType<typeof layoutB2Perimeter>} B2
  */
 
 /** @param {string|null|undefined} raw */
@@ -39,7 +46,7 @@ export function normKey(raw) {
  * @param {number} myCircleR
  * @param {Sharing | null | undefined} sharing
  * @param {Array<{ownerName?: string|null}>} [extSessions]
- * @param {{ teamAngles?: Map<*, number>, peerAngles?: Map<string, number>, r?: Partial<typeof G5> } | null} [targets]
+ * @param {{ teamAngles?: Map<number|null, number>, peerAngles?: Map<string, number>, r?: Partial<typeof G5> } | null} [targets]
  */
 export function layoutB2Perimeter(myCircleR, sharing, extSessions = [], targets = null) {
   // an array found under `sharing` means `sharing` is there
@@ -140,7 +147,7 @@ function peerTargetAngle(peerAngles, p) {
  *
  * @param {Team[]} teams
  * @param {Peer[]} standalonePeers
- * @param {Map<*, number> | null} teamAngles
+ * @param {Map<number|null, number> | null} teamAngles
  * @param {Map<string, number> | null} peerAngles
  * @param {number} satR
  * @param {number} rIn
@@ -273,10 +280,11 @@ function perimeterNeedsTwoTiers(teamSpecs, satR, baseOrbitR) {
 /**
  * @param {ArcPlan} arc
  * @param {Peer} p
- * @param {*} teamId
+ * @param {number|null} teamId
  * @param {boolean} standalone
  * @param {number} angle
  * @param {number} orbitR
+ * @returns {Satellite}
  */
 function satelliteAt(arc, p, teamId, standalone, angle, orbitR) {
   return {
@@ -299,9 +307,9 @@ function satelliteAt(arc, p, teamId, standalone, angle, orbitR) {
  * @param {Peer[]} peers
  * @param {number} aStart
  * @param {number} aEnd
- * @param {*} teamId
+ * @param {number|null} teamId
  * @param {boolean} standalone
- * @returns {Array<ReturnType<typeof satelliteAt>>}
+ * @returns {Array<Satellite>}
  */
 function placeArc(arc, peers, aStart, aEnd, teamId, standalone) {
   const { satR, rTier1, rTier2, needsTwoTiers } = arc;
@@ -361,13 +369,17 @@ export function lentTeamOf(s, sharing, b2Active) {
 
 /**
  * Groups lent sessions by team id, in a stable order (by session id).
- * @param {Loose[]} list
+ * @template {Session} S
+ * @param {S[]} list
+ * @returns {Map<number|null, S[]>}
  */
 export function lentByTeam(list) {
+  /** @type {Map<number|null, S[]>} */
   const by = new Map();
   for (const s of [...list].sort((a, b) => cmp(a.id, b.id))) {
-    if (!by.has(s.lentTeam)) by.set(s.lentTeam, []);
-    by.get(s.lentTeam).push(s);
+    let group = by.get(s.lentTeam);
+    if (!group) { group = []; by.set(s.lentTeam, group); }
+    group.push(s);
   }
   return by;
 }
@@ -375,7 +387,7 @@ export function lentByTeam(list) {
 /**
  * Places for `n` lent agents inside a team quarter: side by side on an arc, centered on the
  * middle of the wedge, just outside its inner edge (before the satellites of the team).
- * @param {Loose} q @param {number} n
+ * @param {Quarter} q @param {number} n
  */
 export function lentPlaces(q, n) {
   const radius = q.rIn + 13;
@@ -397,7 +409,8 @@ export function lentPlaces(q, n) {
  * lent ones in the part inside. `island`: {R}; `quarter`: {rIn, aMid}.
  * Returns the new center, the gathering point and scale of the home agents (their layout around
  * the old center, shrunk), the center of the lent group and the unit vectors (radial, tangent).
- * @param {Loose} island @param {Loose} quarter @param {number} homeCount @param {number} lentCount
+ * @param {{R: number}} island @param {{rIn: number, aMid: number}} quarter
+ * @param {number} homeCount @param {number} lentCount
  */
 export function lentPlan(island, quarter, homeCount, lentCount) {
   const R = island.R;

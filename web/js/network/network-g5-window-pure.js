@@ -74,3 +74,8 @@ export function g5Model(entry, settings) {
   return { entry, r, b2Active, mem, sessions, extSessions, lentSessions, threads,
     byRepository, lentTeams, lentShares, now };
 }
+
+/**
+ * The normalized window every step of the G5 layout reads: what `g5Model` returns.
+ * @typedef {ReturnType<typeof g5Model>} Model
+ */

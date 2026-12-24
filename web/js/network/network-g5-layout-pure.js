@@ -224,12 +224,16 @@ function g5ThreadPlacement(m, b2, satByName, quarterById) {
  * @param {Perimeter['satByName']} satByName @param {Perimeter['quarterById']} quarterById
  */
 function g5BridgeAngle(f, b2, satByName, quarterById) {
-  const sats = [...new Set(f.extPs.map((p) => satByName.get(normKey(p.ownerName))).filter(Boolean))];
+  const sats = [...new Set(f.extPs.flatMap((p) => {
+    const sat = satByName.get(normKey(p.ownerName));
+    return sat ? [sat] : [];
+  }))];
   if (!sats.length && f.teamId != null) sats.push(...b2.satellites.filter((sat) => sat.teamId === f.teamId));
   if (sats.length) {
     return Math.atan2(sats.reduce((a, s) => a + s.z, 0) / sats.length, sats.reduce((a, s) => a + s.x, 0) / sats.length);
   }
-  return f.teamId != null && quarterById.has(f.teamId) ? quarterById.get(f.teamId).aMid : 0;
+  const q = f.teamId != null ? quarterById.get(f.teamId) : null;
+  return q ? q.aMid : 0;
 }
 
 /**

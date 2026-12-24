@@ -146,7 +146,7 @@
     "js/network/network-g5-perimeter-pure.js": 5,
     "js/network/network-g5-sharing-pure.js": 3,
     "js/network/network-g5-window-pure.js": 10,
-    "js/network/network-g5.js": 50,
+    "js/network/network-g5.js": 46,
     "js/network/network-geometries.js": 10,
     "js/network/network-graph.js": 1,
     "js/network/network-heat-pure.js": 1,
