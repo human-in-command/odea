@@ -6,6 +6,11 @@
 
 export const TEXTS = {
   fr: {
+    'net.sign_working': 'travaille',
+    'net.sign_note': 'écrit sa passation',
+    'net.sign_warm': 'au repos',
+    'net.sign_cold': 'au repos, cache froid',
+    'net.sign_hibernated': 'en hibernation',
     'network.sessions': 'Sessions',
     'network.drawer_title': 'Sessions — qui est là et écoute',
     'network.drawer_empty': 'Ouvrir le volet charge la table.',
@@ -251,6 +256,11 @@ export const TEXTS = {
     'net.guest_muet': 'muet',
   },
   en: {
+    'net.sign_working': 'working',
+    'net.sign_note': 'writing its handoff',
+    'net.sign_warm': 'at rest',
+    'net.sign_cold': 'at rest, cold cache',
+    'net.sign_hibernated': 'hibernated',
     'network.sessions': 'Sessions',
     'network.drawer_title': 'Sessions — active & listening',
     'network.drawer_empty': 'Open the drawer to load the table.',
