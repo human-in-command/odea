@@ -354,6 +354,7 @@ func normalizeMessageRaw(item map[string]json.RawMessage, cur json.RawMessage) (
 		External:        parseExternalRaw(mo["external"]),
 		Files:           parseFilesRaw(mo["files"]),
 		System:          kindStr == "system" || !jsonTruthy(mo["author"]),
+		CarriesAnswer:   jsonTruthy(mo["carries_answer"]),
 		AuthorType:      jsonPyStrOr(author["agent_type"], ""),
 		ReplyTo:         replyTo,
 		ReplyFile:       parseReplyFileRaw(mo["reply_to_file"]),
