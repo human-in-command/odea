@@ -53,8 +53,13 @@ func TestUIMessageHistoryLivesPG17(t *testing.T) {
 	theirs := one(`INSERT INTO agents (machine_id, agent_type, name, repo) VALUES ($1, 'codex', 'their-bot', 'repo') RETURNING id`, machine)
 
 	session := func(agent int64, code string, started time.Time, ended *time.Time) int64 {
-		return one(`INSERT INTO sessions (agent_id, code, role, adapter, wake_mode, started_at, last_seen_at, ended_at)
-			VALUES ($1, $2, 'worker', 'claude', 'push', $3, $3, $4) RETURNING id`, agent, code, started, ended)
+		var reason *string
+		if ended != nil {
+			detached := "detached"
+			reason = &detached
+		}
+		return one(`INSERT INTO sessions (agent_id, code, role, adapter, wake_mode, started_at, last_seen_at, ended_at, end_reason)
+			VALUES ($1, $2, 'worker', 'claude', 'push', $3, $3, $4, $5) RETURNING id`, agent, code, started, ended, reason)
 	}
 	end := ago(time.Hour)
 	old := ago(30 * time.Hour)
@@ -67,8 +72,8 @@ func TestUIMessageHistoryLivesPG17(t *testing.T) {
 
 	handoff := func(from, agent int64, state, trigger string, successor *int64, deposited, done *time.Time) {
 		exec(`INSERT INTO handoffs (session_id, agent_id, state, requester_kind, requester_handle, trigger_kind,
-			successor_session_id, deposited_at, done_at)
-			VALUES ($1, $2, $3, 'agent', 'life-bot', $4, $5, $6, $7)`, from, agent, state, trigger, successor, deposited, done)
+			successor_session_id, deposited_at, done_at, handoff_note)
+			VALUES ($1, $2, $3, 'agent', 'life-bot', $4, $5, $6, $7, 'note')`, from, agent, state, trigger, successor, deposited, done)
 	}
 	deposited := ago(2 * time.Hour)
 	handoff(handed, mine, "done", "auto", &next, &deposited, &end)

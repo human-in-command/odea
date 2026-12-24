@@ -409,6 +409,22 @@ function threadsCards(threads) {
   return out;
 }
 
+function place(/** @type {Element} */ parent, /** @type {(Node | undefined)[]} */ wanted) {
+  const nodes = /** @type {Node[]} */ (wanted.filter(Boolean));
+  const keep = new Set(nodes);
+  for (const node of [...parent.childNodes]) if (!keep.has(node)) parent.removeChild(node);
+  nodes.forEach((node, i) => {
+    if (parent.childNodes[i] !== node) parent.insertBefore(node, parent.childNodes[i] || null);
+  });
+}
+
+function grid(/** @type {HTMLElement} */ bottom, /** @type {string} */ key, /** @type {(HTMLElement | undefined)[]} */ cards) {
+  const drawn = [...bottom.children].find((c) => /** @type {HTMLElement} */ (c).dataset?.grid === key);
+  const box = drawn || h('div', { class: 'pt-threads', dataset: { grid: key } });
+  place(box, cards);
+  return box;
+}
+
 /**
  * Threads under the decisions; "Your threads" is only a section title now, with its count:
  * the former header folded the whole list in one click and left an empty screen. Groups
@@ -418,8 +434,16 @@ function threadsCards(threads) {
  * @param {Pick<ForYouData, 'threads'>} data
  */
 export function ptThreadsReplies(bottom, data) {
+  const focused = /** @type {HTMLElement | null} */ (document.activeElement);
+  drawThreads(bottom, data);
+  if (focused && focused !== document.activeElement && focused.isConnected) focused.focus({ preventScroll: true });
+}
+
+function drawThreads(/** @type {HTMLElement} */ bottom, /** @type {Pick<ForYouData, 'threads'>} */ data) {
   const newOnes = data.threads.filter((f) => unreadThread(f.thread_id, f)).length;
-  bottom.appendChild(h('div', { class: 'pt-threadshead titre' },
+  /** @type {Node[]} */
+  const parts = [];
+  parts.push(h('div', { class: 'pt-threadshead titre' },
     h('span', { class: 'pt-filstete-t', text: t('pt.your_threads') }),
     h('span', { class: 'sub', text: tn('threads.count', data.threads.length) }),
     newOnes ? h('span', { class: 'pt-filsnv', text: tn('pt.threads_new', newOnes) }) : null,
@@ -431,7 +455,8 @@ export function ptThreadsReplies(bottom, data) {
     })));
   const cards = threadsCards(data.threads);
   if (!data.threads.length) {
-    bottom.appendChild(h('div', { class: 'empty', text: tp('pt.no_thread') }));
+    parts.push(h('div', { class: 'empty', text: tp('pt.no_thread') }));
+    place(bottom, parts);
     return;
   }
   const sections = classifyThreads(data.threads, { nowMs: now(), takesPart: (/** @type {ForYouThread} */ f) => forYouThreadTakesPart(f),
@@ -440,19 +465,19 @@ export function ptThreadsReplies(bottom, data) {
   if (window.matchMedia(FRIEZE_QUERY).matches) {
     const few = shownThreads(/** @type {ForYouThread[]} */ (data.threads), (/** @type {ForYouThread} */ f) => brandOf(f) === 'epingle',
       (/** @type {ForYouThread} */ f) => forYouThreadTakesPart(f));
-    bottom.appendChild(h('div', { class: 'pt-threads' }, few.map((f) => cards.get(f.thread_id))));
-    bottom.appendChild(h('button', { class: 'link pt-fr-allthreads', type: 'button', text: tp('frise.all_threads'),
-      onclick: () => navigate('/threads') }));
+    parts.push(grid(bottom, 'few', few.map((f) => cards.get(f.thread_id))),
+      h('button', { class: 'link pt-fr-allthreads', type: 'button', text: tp('frise.all_threads'),
+        onclick: () => navigate('/threads') }));
+    place(bottom, parts);
     return;
   }
   // the same arrangement as the thread column (drawSections): a thread the user does not
   // take part in, followed or between agents, goes under "Between agents"
   for (const s of sections) {
-    bottom.appendChild(sectionHeader(s, 'pourtoi', () => ptState.callbacks.redrawThreads(true)));
+    parts.push(sectionHeader(s, 'pourtoi', () => ptState.callbacks.redrawThreads(true)));
     if (foldedSection(s, 'pourtoi')) continue;
-    const grid = h('div', { class: 'pt-threads' });
     // every classified thread has its card
-    for (const f of /** @type {ForYouThread[]} */ (s.items)) grid.appendChild(cards.get(f.thread_id));
-    bottom.appendChild(grid);
+    parts.push(grid(bottom, s.key, /** @type {ForYouThread[]} */ (s.items).map((f) => cards.get(f.thread_id))));
   }
+  place(bottom, parts);
 }

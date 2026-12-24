@@ -9,6 +9,7 @@ import {
   isSection, remarksLabel, anchorOf, passageMarks, nodeSlice, selectionOffsets,
 } from './decks-pure.js';
 import { abbreviate } from './decks-screen-shared.js';
+import { onlyOpenField } from './decks-fields-pure.js';
 
 /** @typedef {import('./decks-screen-shared.js').DeckDeps} DeckDeps */
 /** @typedef {import('./decks-screen-shared.js').PassageSelection} PassageSelection */
@@ -138,11 +139,14 @@ function commentPassageOf(ctx, sel) {
     openSheet(true);
     return;
   }
-  state.openInputs.add(sel.block);
+  state.openInputs = onlyOpenField(sel.block);
   choose(sel.block, false);
   draw(true);
   const ta = /** @type {HTMLElement | null} */ (center.querySelector(`.trv-inline-ta[data-bloc="${sel.block}"]`));
-  if (ta) ta.focus({ preventScroll: true });
+  if (ta) {
+    ta.focus({ preventScroll: true });
+    (ta.closest('.trv-inline-box') || ta).scrollIntoView({ block: 'nearest' });
+  }
 }
 
 /**
@@ -150,6 +154,7 @@ function commentPassageOf(ctx, sel) {
  */
 function commentCurrentCardSelectionOf(ctx) {
   const { cardFlow, commentPassage } = ctx;
+  if (cardFlow.hidden) ctx.updateCardSelection();
   if (!ctx.cardSel || cardFlow.hidden) return false;
   commentPassage(ctx.cardSel);
   return true;

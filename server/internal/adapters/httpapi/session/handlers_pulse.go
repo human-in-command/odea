@@ -436,14 +436,14 @@ func buildPulseSessionJSON(pr sessionports.PulseOpenSessionRow, sctx pulseSessio
 		Spaces:          httpx.NonNilStrings(sctx.sessSpaces[pr.SessionID].Keys),
 		AllSpaces:       sctx.sessSpaces[pr.SessionID].AllSpaces,
 	}
+	handoffState := pr.HandoffState
+	if pr.Hibernated && handoffState == "" {
+		handoffState = "hibernated"
+	}
+	out.Handoff = domain.PulseHandoffOf(domain.HandoffState(handoffState))
 	if pr.Hibernated {
-		handoffState := pr.HandoffState
-		if handoffState == "" {
-			handoffState = "hibernated"
-		}
 		hibernated := true
 		out.Hibernated = &hibernated
-		out.Handoff = &pulseHandoffStateJSON{State: domain.HandoffState(handoffState)}
 	}
 	applyPulseOwnedQuadruplet(&out, sctx.isOwned, "", pr.ToolAccountID, pr.AccountProvider, pr.AccountLabel, pr.Model)
 	return out, liveState

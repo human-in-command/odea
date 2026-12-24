@@ -193,7 +193,8 @@ function buildViewer(V) {
     !V.workshop && typeof download === 'function'
       ? button('video-dl', 'telecharger', tp('de.download'), () => download(list[V.i]), tp('de.download')) : null,
     V.reply && V.reply.open);
-  const column = h('div', { class: 'video-col' }, top, scene, V.stripEl, bottom);
+  // on a phone the deck strip (question, choices, comment) sits under the image, above the thumbnails
+  const column = h('div', { class: 'video-col' }, top, scene, V.workshop ? V.workshop.strip : null, V.stripEl, bottom);
   V.root = h('div', { class: `video-view${V.workshop ? ' workshop' : ''}`, role: 'dialog', 'aria-modal': 'true',
     'aria-label': V.workshop ? tp('visio.deck_img_aria') : tp('visio.img_aria') },
   column, V.workshop && V.workshop.el, V.reply && V.reply.el);
@@ -255,10 +256,21 @@ function putDown(V, animated) {
 }
 
 /**
+ * @param {ViewerState} V
+ */
+function bars(V) {
+  const top = /** @type {HTMLElement | null} */ (V.root.querySelector('.video-top'));
+  const bottom = /** @type {HTMLElement | null} */ (V.root.querySelector('.video-bottom'));
+  if (top) V.root.style.setProperty('--video-top-h', `${top.offsetHeight}px`);
+  if (bottom) V.root.style.setProperty('--video-bottom-h', `${bottom.offsetHeight}px`);
+}
+
+/**
  * Fits the image to the scene (its natural size, bounded by the margins) and reapplies the state.
  * @param {ViewerState} V
  */
 function measure(V) {
+  bars(V);
   V.view = { w: V.scene.clientWidth || 1, h: V.scene.clientHeight || 1 };
   V.size = sizeWithMargins(V.img.naturalWidth, V.img.naturalHeight, V.view.w, V.view.h, margins(mouse()));
   V.img.style.width = `${V.size.w}px`;
@@ -303,6 +315,7 @@ function show(V) {
   pendingWait.classList.remove('erreur');
   putDown(V, false);
   showMedia(V, p, () => measure(V));
+  bars(V);
 }
 
 /**

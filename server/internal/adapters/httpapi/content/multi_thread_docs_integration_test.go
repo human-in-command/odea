@@ -773,8 +773,8 @@ func TestMultiThreadDocumentsIntegration(t *testing.T) {
 	if err := pool.QueryRow(ctx, `SELECT state FROM decks WHERE id = $1`, deckAID).Scan(&deckAState); err != nil {
 		t.Fatalf("query deckA state: %v", err)
 	}
-	if deckAState == "reviewed" {
-		t.Fatalf("attached-thread feedback must not overwrite origin deck state to reviewed")
+	if deckAState != "reviewed" {
+		t.Fatalf("feedback sent from an editable attached thread must close the origin deck round: state=%q, want reviewed", deckAState)
 	}
 
 	// -------------------------------------------------------------------------

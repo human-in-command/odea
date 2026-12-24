@@ -134,6 +134,16 @@ test('a presence change names its session; a card change still rereads', () => {
   }
 });
 
+test('a read position or a reaction starts no read of For You; what it can show does', () => {
+  const forYou = (type, payload = { thread_id: 3 }) => parseChangeScope(JSON.stringify({ type, payload })).pourtoi;
+  for (const type of ['receipt.updated', 'reaction_changed']) assert.equal(forYou(type), false, type);
+  assert.equal(forYou('receipt.updated', { machine_id: 2 }), false);
+  for (const type of ['message.created', 'message_created', 'request_created', 'request_status_changed',
+    'request.withdrawn', 'wakeup_scheduled', 'thread_state_changed', 'permission.requested', 'deck.filed']) {
+    assert.equal(forYou(type), true, type);
+  }
+});
+
 test('createSseClient hands a heartbeat\'s values over', () => {
   const es = makeFakeEventSource();
   const values = [];

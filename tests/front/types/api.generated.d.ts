@@ -1108,7 +1108,7 @@ export interface Apiv3DeckWarning {
 }
 
 /** Go: odea/shared/apiv3.DeckWarningCode */
-export type Apiv3DeckWarningCode = 'deck_question_not_shown' | 'deck_without_question' | 'panels_without_recommended' | 'panels_without_title';
+export type Apiv3DeckWarningCode = 'deck_question_not_shown' | 'deck_without_question' | 'panels_without_recommended' | 'panels_without_title' | 'questions_without_file';
 
 /** Go: odea/shared/apiv3.DeckWrittenResponse */
 export interface Apiv3DeckWrittenResponse {
@@ -2880,6 +2880,9 @@ export interface Apiv3PutPermissionResponse {
 export interface Apiv3PutToolAccountsResponse {
   tool_accounts: Apiv3ToolAccountSaved[] | null;
 }
+
+/** Go: odea/shared/apiv3.QuestionCloser */
+export type Apiv3QuestionCloser = 'author' | 'reader';
 
 /** Go: odea/shared/apiv3.QuotaEstimateState */
 export type Apiv3QuotaEstimateState = 'insufficient_gauge' | 'measured' | 'no_session_measures';
@@ -8810,6 +8813,8 @@ export interface UiForYouHistoryItemJSON {
   auto?: UiForYouHistoryAutoJSON;
   waiting: boolean;
   withdrawn_at?: string;
+  withdrawn_by?: Apiv3QuestionCloser;
+  thread_closed_at?: string;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.ForYouHistoryPayloadJSON */
@@ -9659,6 +9664,7 @@ export interface UiOverviewSession {
   work_half_hours: number[] | null;
   context_half_hours: (number | null)[] | null;
   handoff_note_chars: number | null;
+  handoff?: Apiv3PulseHandoffState;
   delivery_blocked: string | null;
   waiting: boolean | null;
   started_at: string;
