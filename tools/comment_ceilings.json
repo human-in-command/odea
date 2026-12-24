@@ -97,7 +97,7 @@
   "server/internal/ports/session": 132,
   "server/internal/ports/ui": 336,
   "server/internal/ports/worker": 87,
-  "server/internal/reqcache": 23,
+  "server/internal/reqcache": 17,
   "server/internal/testattach": 15,
   "server/internal/testgolden": 6,
   "server/internal/testhttp": 13,
