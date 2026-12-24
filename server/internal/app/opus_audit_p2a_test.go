@@ -35,7 +35,6 @@ func TestHandoffForwardCursorsAndSpawnBriefDeliveryPostgres(t *testing.T) {
 	txMgr := postgres.NewTxManager(pool)
 	clk := &p2aFakeClock{now: now}
 
-	// Create open thread 1 with two historical messages from agent B, plus a breadcrumb.
 	var thread1ID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO threads (subject, owner_user_id, scope, access, created_by, created_session, last_activity_at)
@@ -87,7 +86,6 @@ func TestHandoffForwardCursorsAndSpawnBriefDeliveryPostgres(t *testing.T) {
 		t.Fatalf("set predecessor cursors: %v", err)
 	}
 
-	// Create successor session via SessionRepo.CreateSession and verify initial cursors are initialized to max(id).
 	succSess, err := sessRepo.CreateSession(ctx, domain.Session{
 		AgentID:    agentAID,
 		Code:       "s" + suffix[:4],
@@ -109,7 +107,6 @@ func TestHandoffForwardCursorsAndSpawnBriefDeliveryPostgres(t *testing.T) {
 		t.Fatalf("initial cursors = (%d, %d), want >= (%d, %d)", initMsgCur, initBCCur, msg2ID, bc1ID)
 	}
 
-	// Create a handoff in 'launch' state and complete handoff attachment.
 	due := now.Add(10 * time.Minute)
 	h, err := orchRepo.CreateHandoff(ctx, domain.Handoff{
 		SessionID:       sessAID,
@@ -127,7 +124,6 @@ func TestHandoffForwardCursorsAndSpawnBriefDeliveryPostgres(t *testing.T) {
 		t.Fatalf("CreateHandoff: %v", err)
 	}
 
-	// Force successor cursor lower than predecessor to prove CompleteHandoffAttachment forwards GREATEST.
 	if _, err := pool.Exec(ctx, `UPDATE sessions SET inbox_msg_cursor = 0, inbox_bc_cursor = 0 WHERE id = $1`, succSess.ID); err != nil {
 		t.Fatalf("reset successor cursors: %v", err)
 	}
@@ -331,7 +327,6 @@ func TestSpawnActionLookupAndPendingHandoffEndsPostgres(t *testing.T) {
 	workerRepo := postgres.NewWorkerRepo(pool)
 	orchRepo := postgres.NewOrchestrationRepo(pool)
 
-	// Insert a handoff spawn action with target_session_id = predecessor, but result.session_id = successor.
 	var crossActionID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO actions (
@@ -412,7 +407,6 @@ func TestSpawnActionLookupAndPendingHandoffEndsPostgres(t *testing.T) {
 		t.Fatalf("FindSpawnActionForSession(migr2) = (%d, %v), want %d", got2.ID, err, migrAct2ID)
 	}
 
-	// Verify ListPendingHandoffEnds reports launched_by_agora accurately for all three cases.
 	for _, sid := range []int64{sessPredID, sessMigr1ID, sessMigr2ID} {
 		if _, err := pool.Exec(ctx, `
 			INSERT INTO handoffs (
@@ -458,7 +452,6 @@ func TestAutoHandoffGuardsPostgres(t *testing.T) {
 		t.Fatalf("enable auto_successor: %v", err)
 	}
 
-	// Create a second Odea-launched session on the same machine.
 	var sessLaunched2ID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO sessions (agent_id, code, role, session_key, adapter, wake_mode, pid, cwd)
@@ -468,7 +461,6 @@ func TestAutoHandoffGuardsPostgres(t *testing.T) {
 		t.Fatalf("insert launched session 2: %v", err)
 	}
 
-	// Seed spawn actions ONLY for sessLaunched1ID and sessLaunched2ID (NOT for sessManualID).
 	for _, sid := range []int64{sessLaunched1ID, sessLaunched2ID} {
 		if _, err := pool.Exec(ctx, `
 			INSERT INTO actions (
@@ -534,7 +526,6 @@ func TestAutoHandoffGuardsPostgres(t *testing.T) {
 		t.Fatalf("expected global 1/min rate limit to block second session, got %+v", acks2Blocked)
 	}
 
-	// After 65s (> 1 min), second session is allowed to trigger.
 	clk.Advance(65 * time.Second)
 	acks2Allowed, err := orchSvc.PutConnectorSessionMetrics(ctx, machActor, []orchestrationapp.ConnectorSessionMetricInput{
 		{SessionID: sessLaunched2ID, ContextUsed: &highCtx, ContextMax: &maxCtx, Nature: "fill", MetricState: "ok"},
@@ -556,7 +547,6 @@ func TestAutoHandoffGuardsPostgres(t *testing.T) {
 	if ok, err := workerRepo.AbandonHandoff(ctx, firstHandoffID, "expired 1", clk.Now()); err != nil || !ok {
 		t.Fatalf("AbandonHandoff #1: ok=%v err=%v", ok, err)
 	}
-	// Create and abandon a 2nd handoff on sessLaunched1ID.
 	due2 := clk.Now().Add(5 * time.Minute)
 	h2, err := orchRepo.CreateHandoff(ctx, domain.Handoff{
 		SessionID:       sessLaunched1ID,
@@ -608,7 +598,6 @@ func TestDeliverySnapshotHorizonPostgres(t *testing.T) {
 		t.Fatalf("add participant: %v", err)
 	}
 
-	// Start txOpen and insert msgEarly (lower ID) WITHOUT committing yet.
 	txOpen, err := pool.Begin(ctx)
 	if err != nil {
 		t.Fatalf("begin txOpen: %v", err)
@@ -624,7 +613,6 @@ func TestDeliverySnapshotHorizonPostgres(t *testing.T) {
 		t.Fatalf("insert msgEarly in txOpen: %v", err)
 	}
 
-	// Commit msgLate (higher ID) on another connection while txOpen is still open.
 	var msgLateID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, author_session, content, created_at)
@@ -655,7 +643,6 @@ func TestDeliverySnapshotHorizonPostgres(t *testing.T) {
 		}
 	}
 
-	// Commit txOpen; now BOTH msgEarly and msgLate are below the snapshot horizon and delivered in ID order.
 	if err := txOpen.Commit(ctx); err != nil {
 		t.Fatalf("commit txOpen: %v", err)
 	}
@@ -679,7 +666,6 @@ func TestDeliverySnapshotHorizonPostgres(t *testing.T) {
 		t.Fatalf("expected both msgEarly (%d) and msgLate (%d) after commit, got %+v", msgEarlyID, msgLateID, itemsAfterCommit)
 	}
 
-	// Acknowledge up to msgLateID; subsequent fetch must return 0 items.
 	if _, _, err := orchRepo.AdvanceDeliveryCursor(ctx, sessBID, msgLateID, 0, "push", now.Add(time.Second)); err != nil {
 		t.Fatalf("AdvanceDeliveryCursor: %v", err)
 	}

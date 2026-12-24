@@ -115,7 +115,6 @@ func TestFetchUndeliveredItemsOutOfOrderCommitSafety(t *testing.T) {
 		}
 	}
 
-	// Insert msgA (lower ID) in thread 1 and msgB (higher ID) in thread 2.
 	var msgAID, msgBID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, author_session, content, created_at)
@@ -156,7 +155,6 @@ func TestFetchUndeliveredItemsOutOfOrderCommitSafety(t *testing.T) {
 		t.Fatalf("link files: %v", err)
 	}
 
-	// Insert two breadcrumbs so bcA < bcB; mark bcB received and leave bcA unreceived.
 	var bcAID, bcBID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO breadcrumbs (to_agent, to_session, thread_id, kind, line, from_agent, created_at)
@@ -237,7 +235,6 @@ func TestFetchUndeliveredItemsOutOfOrderCommitSafety(t *testing.T) {
 		t.Fatalf("did not expect already-acked bcB (%d) to be re-delivered", bcBID)
 	}
 
-	// Ack at the same cursor (msgBID, bcBID): thread 1 receipt and bcA received_at are recorded.
 	newMsg, newBC, err := repo.AdvanceDeliveryCursor(ctx, sessBID, msgBID, bcBID, "push", now.Add(time.Second))
 	if err != nil {
 		t.Fatalf("AdvanceDeliveryCursor: %v", err)
@@ -246,7 +243,6 @@ func TestFetchUndeliveredItemsOutOfOrderCommitSafety(t *testing.T) {
 		t.Fatalf("cursor = (%d, %d), want (%d, %d)", newMsg, newBC, msgBID, bcBID)
 	}
 
-	// Second fetch: neither msgA nor bcA may be returned again.
 	items2, err := repo.FetchUndeliveredItems(ctx, st, msgBID, bcBID, 50)
 	if err != nil {
 		t.Fatalf("FetchUndeliveredItems second call: %v", err)
@@ -307,7 +303,6 @@ func TestNonParticipantSessionCannotReadThreadOrLeaveReceipt(t *testing.T) {
 		_, err = svc.ListMessages(ctx, actorB, messagingapp.ListMessagesInput{ThreadID: th.ID, Limit: 20})
 		assertForbiddenNotParticipant(t, "ListMessages/"+access, err)
 
-		// Verify zero receipts were left for session B.
 		var receiptCount int
 		if err := pool.QueryRow(ctx, `
 			SELECT COUNT(*) FROM thread_receipts WHERE session_id = $1 AND thread_id = $2
@@ -464,7 +459,6 @@ func TestColdCloseExemptionsAndClosedThreadSystemMessageGuard(t *testing.T) {
 	assertState(thAnnouncement, domain.ThreadStateOpen)
 	assertState(thWakeup, domain.ThreadStateOpen)
 
-	// Verify closed_cold system message was inserted on thPlain.
 	var coldMsgCount int
 	if err := pool.QueryRow(ctx, `
 		SELECT COUNT(*) FROM messages WHERE thread_id = $1 AND event = 'closed_cold'
@@ -539,7 +533,6 @@ func TestUpdateHandoffRescueLaunchAtomicConflictGuard(t *testing.T) {
 		t.Fatalf("first UpdateHandoffRescueLaunch = false, want true")
 	}
 
-	// Second concurrent worker sees rowsAffected == 0 -> returns false.
 	ok2, err := workerRepo.UpdateHandoffRescueLaunch(ctx, handoffID, "rescue note 2", act2.ID, now.Add(time.Second))
 	if err != nil {
 		t.Fatalf("second UpdateHandoffRescueLaunch: %v", err)
@@ -548,7 +541,6 @@ func TestUpdateHandoffRescueLaunchAtomicConflictGuard(t *testing.T) {
 		t.Fatalf("second UpdateHandoffRescueLaunch = true, want false")
 	}
 
-	// Verify handoff still points to act1.
 	var storedActionID int64
 	var storedState string
 	if err := pool.QueryRow(ctx, `

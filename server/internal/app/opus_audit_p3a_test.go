@@ -31,7 +31,6 @@ func TestReadsFromPreservesHistoryWhileReceiptsPreventReplayPostgres(t *testing.
 	clk := &p2aFakeClock{now: now}
 	msgSvc := newTestMessagingService(txMgr, msgRepo, nil, nil, clk)
 
-	// Open thread with two historical messages from agent B.
 	var threadID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO threads (subject, owner_user_id, scope, access, created_by, created_session, last_activity_at)
@@ -341,7 +340,6 @@ func TestAvailabilityLiaisonAttachedOnDeclareSessionPostgres(t *testing.T) {
 		t.Fatalf("insert availability: %v", err)
 	}
 
-	// Create a spawn action referencing parameters.availability_id.
 	sessionKey := "sk-liaison-" + suffix
 	var actionID int64
 	if err := pool.QueryRow(ctx, `
@@ -439,7 +437,6 @@ func TestAvailabilityLiaisonAttachedOnDeclareSessionPostgres(t *testing.T) {
 		t.Fatalf("active liaison_session_id was overwritten: got %v, want %d", liaisonSessID, res.Session.ID)
 	}
 
-	// Once the first liaison session ends, a new spawn attaches as the replacement liaison.
 	if _, err := pool.Exec(ctx, `UPDATE sessions SET ended_at = $2, end_reason = 'detached' WHERE id = $1`, res.Session.ID, now.Add(time.Minute)); err != nil {
 		t.Fatalf("end first liaison session: %v", err)
 	}

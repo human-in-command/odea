@@ -218,7 +218,6 @@ func TestWarmHibernateLifecycleAndAtomicWakePG17(t *testing.T) {
 		t.Fatalf("spawn actions after hibernate deposit = %d, want 0", spawnCountAfterDeposit)
 	}
 
-	// Simulate source session closing after terminate.
 	if _, err := pool.Exec(ctx, `UPDATE sessions SET ended_at = $1, end_reason = 'detached' WHERE id = $2`, baseNow, sess1ID); err != nil {
 		t.Fatalf("end sess1: %v", err)
 	}
