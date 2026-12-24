@@ -449,8 +449,9 @@ function documentStatusOf(l) {
   if (l.genre === 'travail' && !l.blocks) {
     return { regle: true, vide: true, libelle: tp('docs.st_empty'), classe: 'range', nature: natureKind };
   }
-  if (natureKind === 'decide' && Number(l.blocks) > 0 && l.to_review === 0) {
-    return { regle: true, libelle: tp('docs.sign_tranche'), classe: 'tranche', nature: natureKind };
+  const sent = l.deck_state === 'reviewed';
+  if (natureKind === 'decide' && Number(l.blocks) > 0 && (sent || l.to_review === 0)) {
+    return { regle: true, libelle: tp(sent ? 'docs.sign_sent' : 'docs.sign_tranche'), classe: 'tranche', nature: natureKind };
   }
   return { regle: false, nature: natureKind };
 }
