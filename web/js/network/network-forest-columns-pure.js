@@ -16,6 +16,7 @@ export const REST_SHORT_MS = 60 * 60000;
 export const GLOW_AHEAD_MS = 30 * 60000;
 export const GLOW_WIDTH = 20;
 export const ROUND_SIDES = 16;
+export const CAP_FAN = 48;
 export const STRIDE = 19;
 export const FORCE = Object.freeze({ work: 0, short: 1, long: 2, hibernated: 3, plain: 4 });
 export const STATE = Object.freeze({ working: 0, warm: 1, cold: 2, hibernated: 3, ended: 4, unborn: 5 });
@@ -369,9 +370,10 @@ export function columnStates(columns, atMs, nowMs, rgbOf) {
   const out = new Float32Array(n * 8);
   columns.forEach((column, i) => {
     const { state, top } = columnAt(column.chain, atMs, nowMs);
+    const cell = cellAt(column.chain, atMs, nowMs);
     out[i * 4] = state;
     out[i * 4 + 1] = top;
-    const cell = cellAt(column.chain, atMs, nowMs);
+    out[i * 4 + 2] = levelSides(cell ? cell.level : null);
     const rgb = (cell && rgbOf(cell.code)) || GREY;
     out[(n + i) * 4] = rgb[0];
     out[(n + i) * 4 + 1] = rgb[1];
@@ -440,13 +442,13 @@ export function buildColumnsMesh(columns, input) {
       const capped = endsLife(chain, piece);
       const joint = i > 0 && pieces[i - 1].piece.kind !== piece.kind && !endsLife(chain, pieces[i - 1].piece);
       pushPrism(verts, index, piece, place, rgb, c, input.nowMs);
-      if (capped) pushDisc(verts, index, place, heightOf(piece.toMs, input.nowMs), piece.w1, rgb, c, piece, thin);
-      if (joint) pushDisc(verts, index, place, heightOf(piece.fromMs, input.nowMs), piece.w0, rgb, c, piece, thin);
+      if (capped) pushDisc(verts, index, place, heightOf(piece.toMs, input.nowMs), piece.w1, rgb, c, piece, thin, sidesOf(piece));
+      if (joint) pushDisc(verts, index, place, heightOf(piece.fromMs, input.nowMs), piece.w0, rgb, c, piece, thin, sidesOf(piece));
       maxW = Math.max(maxW, piece.w0, piece.w1);
       lastRgb = rgb;
     });
     const last = pieces[pieces.length - 1].piece;
-    pushDisc(verts, index, place, 0, 0, lastRgb, c, last, 0, true);
+    pushDisc(verts, index, place, 0, 0, lastRgb, c, last, 0, CAP_FAN, true);
     const top = Math.min(Math.max(...chain.map((l) => l.endMs)), input.nowMs + GLOW_AHEAD_MS);
     pushGlow(glow, glowIndex, place, heightOf(Math.max(chain[0].startMs, input.from), input.nowMs),
       heightOf(top, input.nowMs), maxW + GLOW_WIDTH, lastRgb, c);
@@ -549,10 +551,11 @@ function pushPrism(verts, index, piece, place, rgb, c, nowMs) {
  * @param {number} c
  * @param {Piece} piece
  * @param {number} thin
+ * @param {number} sides the corners of the disc, at the same angles as the sides of the stretch
  * @param {boolean} [cut] the closed top of the column: its radius and height are read at the instant
  */
-function pushDisc(verts, index, place, y, radius, rgb, c, piece, thin, cut = false) {
-  const n = ROUND_SIDES, base = verts.n / STRIDE;
+function pushDisc(verts, index, place, y, radius, rgb, c, piece, thin, sides, cut = false) {
+  const n = sides, base = verts.n / STRIDE;
   const u = cut ? -1 : 0.5;
   pushVertex(verts, place.x, y, place.z, 0, 0, 0, 0, u, 0, radius, rgb, c, piece.force, 0, thin, y, radius);
   for (let k = 0; k < n; k++) {

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  buildColumnsMesh, chainsOf, columnAt, columnStates, FORCE, levelOfLife, heightOf, lifeAt, piecesOf, rgbOfHex, sidesOf, STATE, STRIDE,
+  buildColumnsMesh, CAP_FAN, chainsOf, columnAt, columnStates, FORCE, levelOfLife, heightOf, lifeAt, piecesOf, rgbOfHex, sidesOf, STATE, STRIDE,
   stampedActivity, stateOfLife, widthAt, widthOf, WIDTH_MIN, SAMPLE_MS,
 } from '../../../web/js/network/network-forest-columns-pure.js';
 import { GROUND_Y } from '../../../web/js/network/network-forest-camera-pure.js';
@@ -228,4 +228,37 @@ test('each corner of a stretch carries the bottom it starts from, for the shader
     assert.ok(mesh.vertices[i + 17] <= mesh.vertices[i + 1]);
     assert.ok(mesh.vertices[i + 18] >= WIDTH_MIN);
   }
+});
+
+test('a closed top and a joint are polygons of the sides of their stretch, and the live top is a fan that the shader shapes', () => {
+  const end = T0 + H;
+  const chain = chainsOf([life({ endMs: end, levelFrom: T0, sess: { state: 'busy', level: 'standard' }, context: [[T0, 300000]] })])[0];
+  const mesh = buildColumnsMesh([{ chain, place: { x: 0, z: 0 } }], { nowMs: NOW, from: T0, rgbOf: () => [1, 0, 0] });
+  const y = heightOf(end, NOW);
+  const ring = [];
+  for (let i = 0; i + STRIDE <= mesh.vertices.length; i += STRIDE) {
+    if (mesh.vertices[i + 1] === y && mesh.vertices[i + 7] === 0.5 && (mesh.vertices[i + 3] !== 0 || mesh.vertices[i + 4] !== 0)) {
+      ring.push([mesh.vertices[i + 3], mesh.vertices[i + 4]]);
+    }
+  }
+  assert.equal(ring.length, 3);
+  for (let k = 0; k < 3; k++) {
+    const a = (2 * Math.PI * k) / 3;
+    assert.ok(ring.some(([x, z]) => Math.abs(x - Math.cos(a)) < 1e-6 && Math.abs(z - Math.sin(a)) < 1e-6), `corner ${k}`);
+  }
+  const caps = [];
+  for (let i = 0; i + STRIDE <= mesh.vertices.length; i += STRIDE) if (mesh.vertices[i + 7] === -1) caps.push(i);
+  assert.equal(caps.length, CAP_FAN + 1, 'the live top: a centre and a fan of CAP_FAN corners');
+  assert.equal(CAP_FAN % 3, 0);
+  assert.equal(CAP_FAN % 4, 0);
+  assert.equal(CAP_FAN % 6, 0);
+  assert.equal(CAP_FAN % 8, 0);
+});
+
+test('the sides of the live top come from the stretch at the displayed hour, not from the last one', () => {
+  const chain = chainsOf([life({ endMs: Infinity, levelFrom: T0 + H, sess: { state: 'busy', level: 'max' }, working: true, activity: [[NOW - 600000, 3]], context: [[T0, 300000]] })])[0];
+  const before = columnStates([{ chain }], T0 + 30 * 60000, NOW, () => [1, 0, 0]);
+  const now = columnStates([{ chain }], NOW, NOW, () => [1, 0, 0]);
+  assert.equal(before[2], 0, 'round before the change of effort');
+  assert.equal(now[2], 8, 'eight sides from the change of effort on');
 });

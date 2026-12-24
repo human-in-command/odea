@@ -21,7 +21,10 @@ void main() {
   float y = cap > 0.5 ? uAt : min(topY, uAt);
   float cut = spanY > 0.0 ? mix(aBase.y, aR, share) : aR;
   float thin = aMeta.w;
-  float r = cap > 0.5 ? s.g : ((thin > 0.5 && abs(st - 3.0) > 0.5) ? 5.0 : cut);
+  float seg = 6.2831853 / max(s.b, 3.0);
+  float ang = length(aDir) > 0.0 ? atan(aDir.y, aDir.x) : 0.0;
+  float fan = s.b > 2.5 ? cos(3.1415927 / max(s.b, 3.0)) / cos(ang - (floor(ang / seg) + 0.5) * seg) : 1.0;
+  float r = cap > 0.5 ? s.g * fan : ((thin > 0.5 && abs(st - 3.0) > 0.5) ? 5.0 : cut);
   vec3 p = vec3(position.x + aDir.x * r, y, position.z + aDir.y * r);
   vec3 n3 = vec3(aNrm.x, 0.0, aNrm.y);
   vec3 nv = length(n3) > 0.0 ? normalize(mat3(viewMatrix) * n3) : normalize(mat3(viewMatrix) * vec3(0.0, 1.0, 0.0));
@@ -99,7 +102,7 @@ void main() {
 /**
  * @param {any} THREE
  * @param {number} count
- * @returns {any} a texture of two rows, one texel per column: the state and the radius of the top, then the colour and the force at the instant
+ * @returns {any} a texture of two rows, one texel per column: the state, the radius and the sides of the top, then the colour and the force at the instant
  */
 function textureOf(THREE, count) {
   const t = new THREE.DataTexture(new Float32Array(8 * count), count, 2, THREE.RGBAFormat, THREE.FloatType);
