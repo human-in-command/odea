@@ -11,6 +11,7 @@ import { $, h } from '../core/core.js';
 import { current } from '../shell/state.js';
 import { graph } from './network-graph.js';
 import { tp } from '../i18n/i18n-pure.js';
+import { sceneRests } from './network-forest-rest-pure.js';
 
 // The 3D bundle, lazy: "For You" is the home, 3D a secondary tab; the vendor (~1.6 MB, one
 // week of server cache) only arrives at the first opening of the view. Injection of a
@@ -61,9 +62,10 @@ export function restScene() {
 }
 
 export function resumeScene() {
-  if (forestNew.wanted()) {
+  const onForest = forestNew.wanted();
+  if (sceneRests({ onNetwork: current === 'reseau', hidden: document.hidden, forestNew: onForest })) {
     restScene();
-    forestNew.sync(true);
+    forestNew.sync(onForest);
     return;
   }
   forestNew.sync(false);

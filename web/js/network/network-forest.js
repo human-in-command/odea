@@ -67,7 +67,7 @@ export const newOn = () => localStorage.getItem('odea_forest_new') === '1' && !n
 
 const failNew = (/** @type {unknown} */ error) => {
   newBroken = true;
-  syncForestNew(false);
+  closeForestNew();
   resumeScene();
   console.warn('forest: the new view stopped', error);
 };
@@ -112,7 +112,7 @@ function forestNewWantedNow() {
 }
 
 export function feedForestNew() {
-  if (!newOn()) return;
+  if (!forestNewWantedNow()) { stopFeed(); return; }
   restScene();
   const g = /** @type {any} */ (graph), window_ = period();
   if (!window_ || !g.host || !g.V || !g.aviz) return;
@@ -137,15 +137,19 @@ export function feedForestNew() {
 
 let feedT = 0;
 
+function stopFeed() {
+  if (feedT) { clearInterval(feedT); feedT = 0; }
+}
+
 /** @param {boolean} on */
 export function syncForestNew(on) {
+  stopFeed();
   if (!on) {
-    if (feedT) { clearInterval(feedT); feedT = 0; }
-    closeForestNew();
+    if (!rendered().forest) closeForestNew();
     return;
   }
   feedForestNew();
-  if (!feedT && newOn()) feedT = setInterval(feedForestNew, FEED_MS);
+  if (newOn()) feedT = setInterval(feedForestNew, FEED_MS);
 }
 
 bindForestNew({ wanted: forestNewWantedNow, sync: syncForestNew });
