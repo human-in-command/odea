@@ -405,6 +405,23 @@
     }
   },
   {
+    "name": "wake withdrawn",
+    "content": "Wakeup #2 withdrawn by a@m.",
+    "row": {
+      "content": "Wakeup #2 withdrawn by a@m.",
+      "event": "wake",
+      "event_data": {
+        "actor": {
+          "kind": "agent",
+          "name": "a@m"
+        },
+        "number": 2,
+        "reason": "withdrawn",
+        "what": "stop"
+      }
+    }
+  },
+  {
     "name": "wake occurrence",
     "content": "Wake-up #1 (set by a@m): check",
     "row": {

@@ -33905,6 +33905,7 @@ components:
         - state
         - thread_id
         - times
+        - withdrawn_by
       properties:
         body:
           type: string
@@ -33987,6 +33988,10 @@ components:
           type: integer
         times:
           type: integer
+        withdrawn_by:
+          type:
+            - string
+            - 'null'
     Apiv3WelcomeAskHuman:
       type: object
       required:

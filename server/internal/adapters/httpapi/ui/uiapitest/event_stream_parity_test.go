@@ -280,8 +280,13 @@ func TestNormalizeSystemEventLifecycleAndParticipants(t *testing.T) {
 		}
 
 		evW, dW := httpx.NormalizeSystemEvent("wake", nil, "Wakeup #3 withdrawn.", "operator@odea")
-		if evW != "wake" || dW["what"] != "stop" || dW["number"] != float64(3) || dW["reason"] != "withdrawn" {
+		if evW != "wake" || dW["what"] != "stop" || dW["number"] != float64(3) || dW["reason"] != "withdrawn" || actorName(dW) != "operator@odea" {
 			t.Fatalf("wake withdrawn got (%q, %#v)", evW, dW)
+		}
+
+		evW2, dW2 := httpx.NormalizeSystemEvent("wake", nil, "Wakeup #4 withdrawn by op@a.", "")
+		if evW2 != "wake" || dW2["what"] != "stop" || dW2["number"] != float64(4) || dW2["reason"] != "withdrawn" || actorName(dW2) != "op@a" {
+			t.Fatalf("wake withdrawn by got (%q, %#v)", evW2, dW2)
 		}
 
 		evB, dB := httpx.NormalizeSystemEvent("block_status", nil, `operator@odea marked "Intro paragraph": Kept (block 1 of "Spec")`, "")

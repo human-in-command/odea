@@ -30,6 +30,11 @@ type Wakeup struct {
 	SetBySession       *int64
 	SetByName          string
 	SetByMachine       string
+	// WithdrawnByName and WithdrawnByMachine name who withdrew this wake-up,
+	// read from the withdrawal line of the thread; empty when it was not
+	// withdrawn, or when that line predates the recorded author.
+	WithdrawnByName    string
+	WithdrawnByMachine string
 	SetAt              time.Time
 	State              string
 	EndReason          string
@@ -38,13 +43,22 @@ type Wakeup struct {
 
 // SetByHandle returns the canonical handle of the agent that scheduled this wakeup.
 func (w Wakeup) SetByHandle() string {
-	if w.SetByName == "" {
+	return namedHandle(w.SetByName, w.SetByMachine)
+}
+
+// WithdrawnByHandle returns the canonical handle of who withdrew this wakeup.
+func (w Wakeup) WithdrawnByHandle() string {
+	return namedHandle(w.WithdrawnByName, w.WithdrawnByMachine)
+}
+
+func namedHandle(name, machine string) string {
+	if name == "" {
 		return ""
 	}
-	if w.SetByMachine == "" {
-		return w.SetByName
+	if machine == "" {
+		return name
 	}
-	return w.SetByName + "@" + w.SetByMachine
+	return name + "@" + machine
 }
 
 // ValidateWakeupBody checks that a wakeup reminder body satisfies schema bounds.

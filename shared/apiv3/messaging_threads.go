@@ -375,6 +375,7 @@ type Wakeup struct {
 	LastFiredAt     *string     `json:"last_fired_at"`
 	LastAtTime      *string     `json:"last_at_time"`
 	SetBy           *string     `json:"set_by"`
+	WithdrawnBy     *string     `json:"withdrawn_by"`
 	SetAt           string      `json:"set_at"`
 	SetOn           string      `json:"set_on"`
 	State           WakeupState `json:"state"`

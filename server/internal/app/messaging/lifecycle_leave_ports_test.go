@@ -46,6 +46,8 @@ type stubLifecycleLeaveRepo struct {
 	stoppedWakeups   []int
 	stoppedThreadID  int64
 	stoppedReason    string
+	listedWakeups    []domain.Wakeup
+	withdrawnWakeup  domain.Wakeup
 	transferredTo    int64
 	transferredSess  *int64
 	mandateClearedID int64
@@ -91,6 +93,12 @@ func (r *stubLifecycleLeaveRepo) StopActiveWakeupsForThread(_ context.Context, t
 	r.stoppedThreadID = threadID
 	r.stoppedReason = reason
 	return r.stoppedWakeups, nil
+}
+func (r *stubLifecycleLeaveRepo) WithdrawWakeup(_ context.Context, threadID int64, number int, reason string, _ time.Time) (domain.Wakeup, error) {
+	return r.withdrawnWakeup, nil
+}
+func (r *stubLifecycleLeaveRepo) ListWakeups(_ context.Context, threadID int64, includeAll bool) ([]domain.Wakeup, error) {
+	return r.listedWakeups, nil
 }
 func (r *stubLifecycleLeaveRepo) CreateMessage(_ context.Context, m domain.Message) (domain.Message, error) {
 	r.nextMsgID++

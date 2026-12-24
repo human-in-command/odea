@@ -87,6 +87,10 @@
   "fr": "Réveil 2 arrêté : thread_closed",
   "en": "Wake-up #2 stopped: thread_closed"
  },
+ "wake withdrawn": {
+  "fr": "Réveil 2 retiré par A",
+  "en": "Wake-up #2 withdrawn by A"
+ },
  "wake occurrence": {
   "fr": "Réveil 1 : check",
   "en": "Wake-up #1: check"

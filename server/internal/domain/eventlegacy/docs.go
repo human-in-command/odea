@@ -379,21 +379,28 @@ func ParseWakeStopLine(s string) (n, reason string, ok bool) {
 	return n, reason, true
 }
 
-// ParseWakeWithdrawnLine parses the wake-withdrawn prose.
-func ParseWakeWithdrawnLine(s string) (string, bool) {
+// ParseWakeWithdrawnLine parses the wake-withdrawn prose: the former form
+// without an author and the current form naming who withdrew the wake-up.
+func ParseWakeWithdrawnLine(s string) (n, actor string, ok bool) {
 	rest, k := CutLit(s, "Wakeup #")
 	if !k {
-		return "", false
+		return "", "", false
 	}
-	n, rest, k := ParseDigits(rest)
+	n, rest, k = ParseDigits(rest)
 	if !k {
-		return "", false
+		return "", "", false
 	}
 	r := TrimProse(rest)
-	if r != "withdrawn" && r != "withdrawn." {
-		return "", false
+	if r == "withdrawn" || r == "withdrawn." {
+		return n, "", true
 	}
-	return n, true
+	if strings.HasPrefix(r, "withdrawn by ") {
+		actor = TrimProse(strings.TrimSuffix(TrimProse(r[len("withdrawn by "):]), "."))
+		if actor != "" {
+			return n, actor, true
+		}
+	}
+	return "", "", false
 }
 
 // ParseWakeOccLine parses the wake-occurrence prose.
