@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AT_LOWEST, behindPlaces, shapeOf, shownOfProject, inSight, reachOf, byCode, columnsOf, contextAt, facePlaces, lineageOf, presence, radiusOf, veilsOf, withContext, worksAt } from '../../../web/js/network/network-face-pure.js';
+import { AT_LOWEST, HALF_VIEW, ZOOM_FAR, ZOOM_NEAR, behindPlaces, shapeOf, shownOfProject, inSight, reachOf, byCode, columnsOf, contextAt, facePlaces, lineageOf, presence, radiusOf, slid, veilsOf, withContext, worksAt, zoomed } from '../../../web/js/network/network-face-pure.js';
 
 const H = 3600000, now = Date.parse('2026-01-02T12:00:00Z');
 const iso = (ms) => new Date(ms).toISOString();
@@ -84,4 +84,45 @@ test('no column moves as one looks further back', () => {
   assert.deepEqual(shapeOf([...far, alive], 'a', now), [alive]);
   assert.deepEqual(shapeOf(far, 'a', now).map((c) => c.id), ['b', 'c']);
   assert.deepEqual(shapeOf([far[0]], 'a', now).map((c) => c.id), ['d']);
+});
+
+// the view: the forest is 2500 high, the middle of the view opens 1550 up it, the view is 1.5 wide for 1 high
+const frame = { distance: 5500, aspect: 1.5, height: 2500, halfWidth: 3000, lookY: 1550 };
+/** The scene point under a place of the view, at the depth of its middle. */
+const under = (/** @type {{zoom: number, x: number, y: number}} */ view, /** @type {{x: number, y: number}} */ p) => ({
+  x: view.x + frame.distance * view.zoom * p.x * frame.aspect * HALF_VIEW,
+  y: view.y + frame.distance * view.zoom * p.y * HALF_VIEW,
+});
+
+test('a zoom holds the point under the pointer in place', () => {
+  const before = { zoom: 0.5, x: 0, y: 0 }, p = { x: 0.2, y: 0.1 }, after = zoomed(before, 0.8, p, frame);
+  assert.ok(Math.abs(after.zoom - 0.4) < 1e-9);
+  const [a, b] = [under(before, p), under(after, p)];
+  assert.ok(Math.abs(a.x - b.x) < 1e-6 && Math.abs(a.y - b.y) < 1e-6);
+});
+
+test('the distance stays between the nearest and the opening one', () => {
+  assert.equal(zoomed({ zoom: 1, x: 0, y: 0 }, 0.01, { x: 0, y: 0 }, frame).zoom, ZOOM_NEAR);
+  assert.equal(zoomed({ zoom: ZOOM_NEAR, x: 0, y: 0 }, 0.01, { x: 0, y: 0 }, frame).zoom, ZOOM_NEAR);
+  assert.equal(zoomed({ zoom: 0.5, x: 0, y: 0 }, 10, { x: 0, y: 0 }, frame).zoom, ZOOM_FAR);
+});
+
+test('zooming back out to the opening distance brings the view back to where it opened', () => {
+  const view = zoomed({ zoom: 0.5, x: 0, y: 0 }, 0.5, { x: 0.2, y: 0.1 }, frame);
+  assert.deepEqual(zoomed(view, 10, { x: -0.5, y: 0.5 }, frame), { zoom: ZOOM_FAR, x: 0, y: 0 });
+});
+
+test('when the whole height fits, nothing slides up or down, and nothing slides at the opening', () => {
+  assert.deepEqual(slid({ zoom: 1, x: 0, y: 0 }, { dx: 100, dy: 100, height: 1000 }, frame), { zoom: 1, x: 0, y: 0 });
+  // a zoom that holds the whole height keeps it still too
+  assert.equal(zoomed({ zoom: 1, x: 0, y: 0 }, 0.9, { x: 0, y: 0.9 }, frame).y, 0);
+});
+
+test('a slide follows the pointer, and stops at the edges of the forest', () => {
+  const view = { zoom: 0.5, x: 0, y: 0 }, high = frame.distance * 0.5 * HALF_VIEW;
+  const down = slid(view, { dx: 0, dy: 10, height: 1000 }, frame);
+  assert.ok(Math.abs(down.y - 2 * high / 1000 * 10) < 1e-9, 'a drag down brings the upper part into sight');
+  const far = slid({ zoom: 0.3, x: 0, y: 0 }, { dx: -1e5, dy: 1e5, height: 1000 }, frame);
+  assert.ok(Math.abs(far.x - (frame.halfWidth - frame.distance * 0.3 * HALF_VIEW * frame.aspect)) < 1e-6, 'the sides stop at the edge of the forest');
+  assert.ok(Math.abs(far.y - (frame.height - frame.distance * 0.3 * HALF_VIEW - frame.lookY)) < 1e-6, 'the top stops at the top of the forest');
 });
