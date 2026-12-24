@@ -73,6 +73,7 @@
 .pt-os svg { display: block; overflow: visible; }
 .pt-os-face { fill: var(--panel); stroke: var(--line); stroke-width: 1;
   filter: drop-shadow(0 14px 24px rgba(var(--shadow-rgb), .32)); }
+[data-theme="clair"] .pt-os-face { filter: drop-shadow(0 12px 22px rgba(var(--shadow-rgb), .1)); }
 .pt-os-halo { opacity: .12; }
 [data-theme="clair"] .pt-os-halo { opacity: .08; }
 .pt-os-gold { fill: none; stroke-width: 1.5; }
@@ -93,7 +94,8 @@
   top: calc(50% - 160px); bottom: 26px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
 .pt-oc-side > * { flex: none; }
 :root #app #view-pourtoi .pt-layout.pt-frise .pt-oc > .pt-actions, :root #app #view-pourtoi .pt-layout.pt-frise .pt-oc > .pt-autos {
-  position: absolute; right: var(--text-margin); width: var(--answers-w); top: calc(50% - 226px); min-height: 66px; gap: 4px; }
+  position: absolute; right: var(--text-margin); width: var(--answers-w); top: calc(50% - 226px); min-height: 66px; }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-oc > .pt-autos { gap: 4px; }
 .pt-frise .pt-oc .pt-cwho { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px; }
 .pt-frise .pt-oc .pt-cwho::before { content: ''; order: -2; align-self: center; width: 9px; height: 9px; transform: rotate(45deg);
   background: var(--project, var(--muted)); }
@@ -109,8 +111,10 @@
 /* the choices, one under the other: letter, label over its detail, then the advice and its bar */
 :root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; margin: 0 -8px 8px; }
 :root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: center; column-gap: 8px;
-  padding: 13px 7px; border: 1px solid transparent; border-bottom-color: var(--line); border-radius: 0; box-shadow: none; background: none; }
-:root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt:last-child { border-bottom-color: transparent; }
+  padding: 13px 7px; border: 1px solid transparent; border-radius: 0; box-shadow: none;
+  background: linear-gradient(var(--line), var(--line)) 50% 100% / calc(100% - 14px) 1px no-repeat; }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt:last-child { background: none; }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt:not(.reco) .pt-copt-t { grid-row: 1 / span 2; align-self: start; }
 :root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt.chosen, :root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt.checked {
   border-color: var(--or-2, var(--warn)); border-radius: 8px; }
 :root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt .pt-k { border: 0; background: transparent; color: var(--faint); box-shadow: none; }
