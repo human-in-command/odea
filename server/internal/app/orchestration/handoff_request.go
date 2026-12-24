@@ -448,6 +448,7 @@ func (s *Service) handoffMemoryAidLines(ctx context.Context, sess domain.Session
 }
 
 func (s *Service) publishRequestedHandoffResult(ctx context.Context, sess domain.SessionDetail, created domain.Handoff, launchAction *domain.Action, stageLines []domain.HandoffTransferredThread, notifiedNote bool, now time.Time) {
+	s.publishUIEvent(ctx, sess.OwnerUserID, domain.LiveHandoffRequested{HandoffID: created.ID, SessionID: sess.ID})
 	if launchAction != nil {
 		s.publishHandoffStageLines(ctx, created.ID, stageLines, now)
 		s.publishMachineWake(ctx, sess.MachineID, domain.LiveActionRequested{

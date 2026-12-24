@@ -1,7 +1,7 @@
 /*
  * Odea v2 — the user's interface, network-viz.js:
  * the three.js groups of the nodes of the Network view: a session ball, a human, a thread
- * diamond, their look signature, their waves, and dressing them again in place on each view
+ * diamond, their look signature, and dressing them again in place on each view
  * read. Owner of the viz maps (`graph.aviz`, `graph.hviz`, `graph.tviz`); closed list of node
  * kinds = session, human, thread.
  *
@@ -10,17 +10,15 @@
 
 import { releaseLater } from './network-release.js';
 import { $ } from '../core/core.js';
-import { FADE_MS, born } from './network-birth.js';
-import { REDUCED, STATE_THREAD, colorsHuman, colorsThread, paletteScene } from './network-palette.js';
+import { born } from './network-birth.js';
+import { STATE_THREAD, colorsHuman, colorsThread, paletteScene } from './network-palette.js';
 import { accountOf, machineOf, threadDressing, toolOf } from './network-pure.js';
 import { editorialMetalConfig } from './network-metal.js';
 import { graph } from './network-graph.js';
 import { isB2SharedThread, nodeRadius, radiusHuman, threadRadius } from './network-sizes.js';
-import { linkMaterial, linkWidth, livelinessOf } from './network-links.js';
+import { livelinessOf } from './network-links.js';
 import { rendered, renderedName } from './network-renders.js';
-import { sessionSceneColor, sessionSceneState } from './network-session-state.js';
-import { shownOf } from './network-sieve.js';
-import { waveCount, wavePhase, waveStrength, waveUndulates } from './network-waves-pure.js';
+import { sessionSceneColor } from './network-session-state.js';
 
 /** Scaling of the extra objects of a rendering (`extras`). */
 export function extrasScale(v, s) {
@@ -40,17 +38,6 @@ export function agentViz(n) {
   return o.grp;
 }
 
-/** The waves at the foot of a session, 0 to 4: its level. They undulate while it works. */
-export function setWaves(v, t) {
-  const shown = shownOf(v.n.id);
-  if (shown <= 0) return;
-  const working = !!v.travaille;
-  graph.waves.add(v.n.x, v.n.z, waveCount(v.n.sess), waveStrength({
-    working, dimmed: !!v.dim, unreachable: sessionSceneState(v.n) === 'injoignable',
-    birth: shown * (v.ne === undefined ? 1 : (t - v.ne) / FADE_MS),   // `melt` has just run
-  }), waveUndulates(working, REDUCED), wavePhase(v.n.id));
-}
-
 /**
  * What `rendu().agent` freezes when making a session: its color, tool, account, machine
  * (any change: `rhabiller` redoes it).
@@ -65,11 +52,9 @@ function agentLook(n) {
  * Updating the scene without `G.refresh()`: it threw away and remade all objects (nodes and
  * lines) at each view read (20 s); a frame passed with their default opacities and the whole
  * scene blinked. Threads are redressed in place, a session whose frozen appearance changed
- * is remade in its group (the same object for the library), lines are re-evaluated in place
- * (`linkMaterial` set again: the library updates material and width without recreating
- * anything).
+ * is remade in its group (the same object for the library).
  */
-export function redress(lines = true) {
+export function redress() {
   for (const v of graph.tviz.values()) dressThread(v);
   for (const [id, v] of Array.from(graph.aviz)) {
     if (v.apparence === agentLook(v.n)) continue;
@@ -84,11 +69,6 @@ export function redress(lines = true) {
     const w = graph.aviz.get(id);
     w.grp = grp; w.dim = v.dim; grp.visible = false;
   }
-  if (!lines) return;
-  graph.G.linkMaterial(linkMaterial);
-  // width follows the thread tier (a thread becomes active without changing topology)
-  const width = Array.from(graph.links.values(), linkWidth).join(',');
-  if (width !== graph.largeurs) { graph.largeurs = width; graph.G.linkWidth(linkWidth); }
 }
 
 /**

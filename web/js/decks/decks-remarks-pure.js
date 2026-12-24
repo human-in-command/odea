@@ -162,6 +162,15 @@ export function remarkBody(text, anchor, opts = null) {
   return body;
 }
 
+/**
+ * @param {(id: number, anchor: null, text: string) => Promise<any>} send
+ * @param {() => void} draw
+ * @returns {(id: number, text: string) => Promise<any>}
+ */
+export function remarkFromFullScreen(send, draw) {
+  return (id, text) => send(id, null, text).then((r) => { draw(); return r; });
+}
+
 
 /**
  * @param {Partial<Anchor> | null | undefined} anchor

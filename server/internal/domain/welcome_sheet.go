@@ -73,7 +73,7 @@ func WelcomeSheetRules() []string {
 		"A long task announces itself, then a sign of life every ~10 min, each citing your context share read by `odea whoami` — reread it too before deciding on a handoff.",
 		"Delegate: `odea spawn` (see `odea help spawn`: `--level`, references without copying, splitting), without sub-agents. Lot delivered: keep the session idle as long as a return or a follow-up (audit, touch-up, bug) remains possible; terminate it (`odea terminate --action <n>`) and close the thread once done.",
 		"Messages are rendered as Markdown: structure yours.",
-		"A thread closes when everyone has been round the subject; a follow-up goes in the open thread. Whoever has nothing left to do there leaves: `odea leave <thread> <reason>`. A document is deposited final, drafts in messages; for the human only in a thread they are in; asking no human decision (brief, handoff note, plan, agent synthesis): `--for agents`; a new version: `--replaces <d>`. After feedback: revise the same deck.",
+		"A thread closes when everyone has been round the subject; a follow-up goes in the open thread. Whoever has nothing left to do there leaves: `odea leave <thread> <reason>`. A document is deposited final, drafts in messages; for the human only in a thread they are in; asking no human decision (brief, handoff note, plan, agent synthesis): `--for agents`; a new version of a deposited document: `--replaces <d>` (odea deposit only). A deck is for what the human asked to see, or for what needs images; questions go through `odea ask`. After feedback: revise the same deck.",
 	}
 }
 

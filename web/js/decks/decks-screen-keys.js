@@ -11,6 +11,7 @@ import { recordVisitDocument } from '../documents/documents-rail-store.js';
 import { blockChoices, visitOnOpen, keyStroke } from './decks-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { BUREAU_WIDTH } from './decks-screen-shared.js';
+import { remarkKeyTarget } from './decks-fields-pure.js';
 import { choiceHolder } from './decks-screen-work.js';
 
 /** @typedef {import('./decks-screen-work.js').DeckState} DeckState */
@@ -32,7 +33,7 @@ import { choiceHolder } from './decks-screen-work.js';
  *   decide: (id: number, clicked: string, advance: boolean) => void, doLater: () => void,
  *   go: (direction: number) => void,
  *   commentCurrentCardSelection: () => boolean, canWrite: () => boolean, drawRemarks: () => void,
- *   focusInput: () => void, bar: HTMLElement | null, placeTray: () => void,
+ *   focusInput: () => void, openInlineField: (id: number) => boolean, bar: HTMLElement | null, placeTray: () => void,
  *   showBar: (selection: null) => void, tid: number, docId: number, signalDoc: () => void,
  *   drawActions: () => void, visitLine: HTMLElement,
  * }} KeysContext
@@ -64,7 +65,7 @@ function takeModalKey({ state, visible, openBlockModal }, ev) {
  * The remark key: on the selected passage, else on the chosen block.
  * @param {KeysContext} ctx
  */
-function takeRemarkKey({ state, commentCurrentCardSelection, canWrite, block, openBlockModal, openSheet, drawRemarks, focusInput }) {
+function takeRemarkKey({ state, commentCurrentCardSelection, canWrite, block, openBlockModal, openSheet, drawRemarks, focusInput, openInlineField }) {
   // a selected passage in a card is commented
   if (state.mode === 'bureau' && commentCurrentCardSelection()) return;
   const id = state.sectionHeader != null ? state.sectionHeader : state.current;
@@ -74,7 +75,9 @@ function takeRemarkKey({ state, commentCurrentCardSelection, canWrite, block, op
     return;
   }
   if (id != null) { state.target = id; state.composerSig = ''; }
-  if (state.mode === 'mobile') openSheet(true);
+  const target = remarkKeyTarget({ mode: state.mode, id, archived: id != null && !!block(id)?.archived });
+  if (target === 'sheet') openSheet(true);
+  else if (target === 'field' && id != null && openInlineField(id)) return;
   else { drawRemarks(); focusInput(); }
 }
 
@@ -157,13 +160,13 @@ function createLayout({ state, hostName, bar, placeTray, showBar, openSheet, dra
 export function createDeckKeys({
   state, visible, openBlockModal, draw, hostName, drawMenu, openSheet, canEscapeUpload,
   closeRepo, quit, choose, block, isNatureReading, decide,
-  doLater, go, commentCurrentCardSelection, canWrite, drawRemarks, focusInput, bar, placeTray,
+  doLater, go, commentCurrentCardSelection, canWrite, drawRemarks, focusInput, openInlineField, bar, placeTray,
   showBar, tid, docId, signalDoc, drawActions, visitLine,
 }) {
   const ctx = {
     state, visible, openBlockModal, draw, hostName, drawMenu, openSheet, canEscapeUpload,
     closeRepo, quit, choose, block, isNatureReading, decide,
-    doLater, go, commentCurrentCardSelection, canWrite, drawRemarks, focusInput, bar, placeTray,
+    doLater, go, commentCurrentCardSelection, canWrite, drawRemarks, focusInput, openInlineField, bar, placeTray,
     showBar, tid, docId, signalDoc, drawActions, visitLine,
   };
   const takeKey = createKeyboard(ctx);

@@ -363,10 +363,11 @@ type DeckWarningCode = apiv3.DeckWarningCode
 
 // Deck warning codes.
 const (
-	DeckWarningNoQuestion       = apiv3.DeckWarningNoQuestion
-	DeckWarningNoRecommendation = apiv3.DeckWarningNoRecommendation
-	DeckWarningQuestionNotShown = apiv3.DeckWarningQuestionNotShown
-	DeckWarningNoPanelTitle     = apiv3.DeckWarningNoPanelTitle
+	DeckWarningNoQuestion           = apiv3.DeckWarningNoQuestion
+	DeckWarningNoRecommendation     = apiv3.DeckWarningNoRecommendation
+	DeckWarningQuestionNotShown     = apiv3.DeckWarningQuestionNotShown
+	DeckWarningNoPanelTitle         = apiv3.DeckWarningNoPanelTitle
+	DeckWarningQuestionsWithoutFile = apiv3.DeckWarningQuestionsWithoutFile
 )
 
 type HumanReadState = apiv3.HumanReadState

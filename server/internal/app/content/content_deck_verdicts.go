@@ -45,7 +45,7 @@ func (s *Service) SetBlockStatus(ctx context.Context, actor domain.Actor, thread
 		if err != nil {
 			return err
 		}
-		if err := checkBlockVerdictAllowed(blk, statusPtr); err != nil {
+		if err := checkBlockVerdictAllowed(blk, statusPtr, in.Version); err != nil {
 			return err
 		}
 		b, err := s.stores.Blocks.UpdateBlockStatus(txCtx, threadID, blockID, statusPtr, in.Version, humanAgentID, nil, now)
@@ -137,7 +137,7 @@ func (s *Service) writeDeckVerdict(ctx context.Context, threadID, deckID int64, 
 		return domain.Block{}, domain.NotFound(apiv3.CodeNotFound, fmt.Sprintf("Block %d is not in this deck.", blk.ID), "Send the blocks of one deck.")
 	}
 	statusPtr := normalizeBlockStatusInput(in.Status)
-	if err := checkBlockVerdictAllowed(blk, statusPtr); err != nil {
+	if err := checkBlockVerdictAllowed(blk, statusPtr, in.Version); err != nil {
 		return domain.Block{}, err
 	}
 	return s.stores.Blocks.UpdateBlockStatus(ctx, threadID, blk.ID, statusPtr, in.Version, humanAgentID, nil, now)
@@ -235,7 +235,7 @@ func (s *Service) blockForVerdict(ctx context.Context, threadID, blockID int64) 
 	return blk, deck, nil
 }
 
-func checkBlockVerdictAllowed(blk domain.Block, statusPtr *string) error {
+func checkBlockVerdictAllowed(blk domain.Block, statusPtr *string, readVersion int) error {
 	if blk.Type == "section" {
 		return domain.InvalidInput(
 			apiv3.CodeInvalidField,
@@ -244,7 +244,7 @@ func checkBlockVerdictAllowed(blk domain.Block, statusPtr *string) error {
 			apiv3.FieldProblem{Name: "block_id", Problem: "section blocks do not have a status"},
 		)
 	}
-	if statusPtr == nil {
+	if statusPtr == nil || (readVersion > 0 && readVersion != blk.Version) {
 		return nil
 	}
 	if len(blk.Choices) == 0 {
