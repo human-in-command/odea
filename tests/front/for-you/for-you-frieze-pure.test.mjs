@@ -34,23 +34,17 @@ test('who settled a question', () => {
 
 test('a closed thread: its own line, or none when the question was settled by a closer', () => {
   const at = '2026-01-02T00:00:00Z';
-  // closed by its reader: the first line says "no answer", the thread line does not repeat it
   const byReader = item(1, { withdrawn_at: 't', withdrawn_by: 'reader', thread_closed_at: at });
   assert.deepEqual([settledBy(byReader), settledByThread(byReader), threadNote(byReader)],
     ['closed_by_you', false, { key: 'frise.thread_closed' }]);
-  // withdrawn by its author: the thread line says the question got no answer
   const byAuthor = item(2, { withdrawn_at: 't', withdrawn_by: 'author', thread_closed_at: at });
   assert.deepEqual([settledBy(byAuthor), threadNote(byAuthor)], ['withdrawn', { key: 'frise.thread_closed_no_answer' }]);
-  // the thread alone closed it: no second line, the first one carries the words
   const byThread = item(3, { thread_closed_at: at });
   assert.deepEqual([settledByThread(byThread), threadNote(byThread)], [true, null]);
-  // answered before the thread closed: the thread line does not say "no answer"
   const answered = item(4, { answered_at: 't', answered_by_name: 'Alex', thread_closed_at: at });
   assert.deepEqual([settledByThread(answered), threadNote(answered)], [false, { key: 'frise.thread_closed' }]);
-  // an automatic answer sent before the thread closed: answered, so no "no answer" line
   const auto = item(6, { answered_at: null, auto: { status: 'sent', option: 0, sent_at: 't' }, thread_closed_at: at });
   assert.deepEqual([settledBy(auto), settledByThread(auto), threadNote(auto)], ['auto', false, { key: 'frise.thread_closed' }]);
-  // an open thread: no line
   assert.equal(threadNote(item(5, { withdrawn_at: 't', withdrawn_by: 'author' })), null);
 });
 
