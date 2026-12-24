@@ -42,9 +42,9 @@ const view = /** @type {SwitchGraph} */ (/** @type {unknown} */ (graph));   // s
  * Change rendering: background and glow, then the objects of all nodes are remade (the
  * library calls `threeOf` again); positions, forces and camera do not move.
  */
-export function applyRendered(/** @type {string} */ name, /** @type {(() => void)=} */ reread) {
+export function applyRendered(/** @type {string} */ name, /** @type {(() => void)=} */ reread, { keep = true } = {}) {
   const tall = !!rendered().forest, round = !!rendered().circuit;
-  if (!selectRendered(name)) return;
+  if (!selectRendered(name, { keep })) return;
   setCityTexts(true);
   if (!graph.G) return;
   adjustGleam(setScene(view.G, view.V));

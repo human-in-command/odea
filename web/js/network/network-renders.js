@@ -49,12 +49,13 @@ export function rendered() { return RENDERS[nameRendered] || RENDERS.city; }
 export function renderedName() { return nameRendered; }
 
 /**
- * Choose a rendering by name and keep the choice; false when the name is not in the table.
+ * Choose a rendering by name; the choice is kept unless `keep` is false. False when the name is not in the table.
  * @param {string} name
+ * @param {{ keep?: boolean }} [opts]
  */
-export function selectRendered(name) {
+export function selectRendered(name, { keep = true } = {}) {
   if (!RENDERS[name]) return false;
   nameRendered = name;
-  keepRendering(name);
+  if (keep) keepRendering(name);
   return true;
 }
