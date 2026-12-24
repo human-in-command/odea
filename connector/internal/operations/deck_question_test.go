@@ -2,10 +2,12 @@ package operations
 
 import (
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 
 	"odea/connector/internal/grammar"
+	"odea/connector/internal/v3fake"
 	"odea/shared/apiv3"
 )
 
@@ -94,7 +96,7 @@ func TestWarningLinesNameTheCommandThatFixesThem(t *testing.T) {
 	})
 	if len(lines) != 3 || lines[0] != "warning: The question is not shown." ||
 		!strings.HasPrefix(lines[1], "  fix: odea doc edit 42 12.<n>, ") ||
-		!strings.HasPrefix(lines[2], `  then: odea doc edit 42 12 --question "" removes `) {
+		!strings.HasPrefix(lines[2], "  then: odea doc edit 42 12 --question= removes ") {
 		t.Errorf("question warning: %q", lines)
 	}
 }
@@ -105,6 +107,10 @@ func TestUntitledPanelsAreFixedByTheKindOfTheirBlock(t *testing.T) {
 	body := "Body"
 	text := apiv3.BlockResponse{ID: 3, Position: 3, Type: apiv3.BlockTypeText, Content: &body, Choices: keepRedoResp()}
 	blocks := []apiv3.BlockResponse{titled, image, text}
+	decided := imagePanel(4, 4, "d.png", "", keepRedoResp())
+	verdict := "keep"
+	decided.Status = &verdict
+	blocks = append(blocks, decided)
 	got := untitledFixes(&apiv3.DeckResponse{ID: 12, Blocks: &blocks}, "42", "12")
 	if len(got) != 2 {
 		t.Fatalf("fixes: %q", got)
@@ -161,5 +167,27 @@ func TestEmptyQuestionOnEditRemovesIt(t *testing.T) {
 	}
 	if body, _ := json.Marshal(deckQuestionRequest{Question: nonEmpty(*q)}); string(body) != `{"question":null}` {
 		t.Errorf("body = %s", body)
+	}
+}
+
+func TestDocEditWithAnEmptyQuestionRemovesIt(t *testing.T) {
+	var sent []string
+	g := &Operations{call: v3fake.Call(t, func(method, path string, body any) (any, error) {
+		if method != "PATCH" {
+			return nil, errors.New("no deck to show")
+		}
+		raw, err := json.Marshal(body)
+		sent = append(sent, method+" "+path+" "+string(raw))
+		return v3fake.JSON(v3fake.ArchivedDeck(12, "Deck", "")), err
+	})}
+	out, err := g.docEdit(A{"question": grammar.Str("")}, []string{"42", "12"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(sent) != 1 || sent[0] != `PATCH /api/v3/threads/42/decks/12 {"question":null}` {
+		t.Errorf("sent: %q", sent)
+	}
+	if !strings.HasPrefix(out.Text, "ok doc #12 question removed · thread 42") {
+		t.Errorf("output: %q", out.Text)
 	}
 }

@@ -19,7 +19,7 @@ func warningLines(d *apiv3.DeckResponse, thread, docID string, warnings []apiv3.
 		case apiv3.DeckWarningNoQuestion, apiv3.DeckWarningQuestionNotShown:
 			out = append(out, "  fix: odea doc edit "+thread+" "+docID+".<n>, the panel's text starting with \"## <its question>\" on standard input (a file alone: --caption \"…\")")
 			if w.Code == apiv3.DeckWarningQuestionNotShown {
-				out = append(out, "  then: odea doc edit "+thread+" "+docID+" --question \"\" removes the deck's question, and this warning")
+				out = append(out, "  then: odea doc edit "+thread+" "+docID+" --question= removes the deck's question, and this warning")
 			}
 		case apiv3.DeckWarningNoPanelTitle:
 			out = append(out, untitledFixes(d, thread, docID)...)
@@ -52,8 +52,8 @@ func unrecommendedPanels(d *apiv3.DeckResponse) []string {
 	return out
 }
 
-// untitledFixes: one command for each decision panel that has no title, by the kind
-// of the block that opens it.
+// untitledFixes: one command for each panel still to decide that has no title, by the
+// kind of the block that opens it.
 func untitledFixes(d *apiv3.DeckResponse, thread, docID string) []string {
 	const caption = " --caption \"<its question>\""
 	const heading = ", its text starting with \"## <its question>\" on standard input"
@@ -64,7 +64,7 @@ func untitledFixes(d *apiv3.DeckResponse, thread, docID string) []string {
 	blocks := deckBlocks(d)
 	for i := range blocks {
 		b := &blocks[i]
-		if !opensDecision(b) || panelTitled(b) {
+		if !opensDecision(b) || panelDecided(b) || panelTitled(b) {
 			continue
 		}
 		how := heading

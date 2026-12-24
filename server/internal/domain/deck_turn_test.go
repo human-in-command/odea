@@ -94,6 +94,7 @@ func TestDeckTurnInputOf(t *testing.T) {
 func TestDeckWarnings(t *testing.T) {
 	choices := []DeckChoice{{Key: "a", Label: "A"}, {Key: "b", Label: "B"}}
 	rec := 1
+	kept := "a"
 	question := "Which one?"
 	titled, plain, caption := "## Keep it?\n\nBody", "Body\n## not at the head", "Keep it?"
 	panels := func(n, withRec int) []Block {
@@ -120,6 +121,7 @@ func TestDeckWarnings(t *testing.T) {
 		{"text without a heading at its head", Deck{Blocks: []Block{{ID: 1, Type: "text", Content: &plain, Choices: choices}}},
 			[]DeckWarningCode{DeckWarningNoPanelTitle}},
 		{"file with a caption", Deck{Blocks: []Block{{ID: 1, Type: "attachment", Caption: &caption, Choices: choices}}}, nil},
+		{"decided panel without a title", Deck{Blocks: []Block{{ID: 1, Type: "attachment", Choices: choices, Status: &kept}}}, nil},
 		{"file without a caption", Deck{Blocks: []Block{{ID: 1, Type: "attachment", Choices: choices}}},
 			[]DeckWarningCode{DeckWarningNoPanelTitle}},
 		{"all three", Deck{Question: &question, Blocks: append(panels(5, 2), Block{ID: 9, Type: "attachment", Choices: choices})},
@@ -209,15 +211,15 @@ func TestDeckDecisionsCountsLiveChoicePanels(t *testing.T) {
 
 func TestDeckWarningsNeverAskARecommendationOfADecidedPanel(t *testing.T) {
 	choices := []DeckChoice{{Key: "a", Label: "A"}, {Key: "b", Label: "B"}}
-	question, open, kept := "Which one?", "to_review", "a"
+	open, kept, titled := "to_review", "a", "## Keep it?"
 	for _, state := range []DeckState{DeckStateDraft, DeckStateReady, DeckStateReviewed} {
-		d := Deck{State: string(state), Question: &question}
+		d := Deck{State: string(state)}
 		for i := 0; i < DeckWarningPanelThreshold; i++ {
 			status := &open
 			if i < 2 {
 				status = &kept
 			}
-			d.Blocks = append(d.Blocks, Block{ID: int64(i + 1), Choices: choices, Status: status})
+			d.Blocks = append(d.Blocks, Block{ID: int64(i + 1), Type: "text", Content: &titled, Choices: choices, Status: status})
 		}
 		got := DeckWarnings(d)
 		if len(got) != 1 || !strings.HasPrefix(got[0].Message, "3 of the 3 decision panels still to decide ") {
