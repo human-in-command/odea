@@ -386,8 +386,14 @@ const SCENE_SEL = /\.g(legend|label|tip|tool)\b|float-tooltip|graph-|scene-/;
 const TEXTES = [...new Set([...CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
   .filter((r) => !SCENE_SEL.test(r[1]))
   .flatMap((r) => [...r[2].matchAll(/(?<![\w-])color\s*:\s*var\(--([\w-]+)/g)].map((x) => x[1])))]
-  .filter((k) => !['sess', 'sess-light', 'on-accent', 'new-pill-fg'].includes(k));
+  .filter((k) => !['sess', 'sess-light', 'on-accent', 'new-pill-fg', 'forest-bar-play-text', 'forest-bar-now-text'].includes(k));
 const SCENE = new Set();
+
+const BARRE_PAIRES = [
+  ['forest-bar-play-text', 'forest-bar-play-bg'],
+  ['forest-bar-now-text', 'forest-bar-now-bg'],
+  ['forest-bar-text', 'forest-bar-bg'],
+];
 
 function rapport(nom, j) {
   const lignes = [];
@@ -398,6 +404,7 @@ function rapport(nom, j) {
   }
   for (const f of ['accent', 'warn']) lignes.push(['on-accent', f, T.contrast(hex6(j['on-accent']), hex6(j[f]))]);
   lignes.push(['new-pill-fg', 'new-pill-bg', T.contrast(hex6(j['new-pill-fg']), hex6(j['new-pill-bg']))]);
+  for (const [t, f] of BARRE_PAIRES.slice(0, 2)) lignes.push([t, f, T.contrast(hex6(j[t]), hex6(j[f]))]);
   return lignes;
 }
 
@@ -601,6 +608,14 @@ const VUE_PAIRES = [
 for (const [nom, j] of [['sombre', SOMBRE], ['clair', CLAIR]]) {
   cas(`view tokens (forest) ${nom}: text >= 4.5:1 on its own box and on the ground`, () => {
     const bas = VUE_PAIRES.map(([t, f]) => [t, f, T.contrast(hex6(j[t]), compose(j['view-ground'], j[f]))])
+      .filter(([, , r]) => r < 4.5).map(([t, f, r]) => `--${t} sur --${f} : ${r.toFixed(2)}`);
+    assert.deepEqual(bas, []);
+  });
+}
+
+for (const [nom, j] of [['sombre', SOMBRE], ['clair', CLAIR]]) {
+  cas(`forest bar tokens ${nom}: button and bar text >= 4.5:1 on their own box, the bar over the ground`, () => {
+    const bas = BARRE_PAIRES.map(([t, f]) => [t, f, T.contrast(hex6(j[t]), compose(j['view-ground'], j[f]))])
       .filter(([, , r]) => r < 4.5).map(([t, f, r]) => `--${t} sur --${f} : ${r.toFixed(2)}`);
     assert.deepEqual(bas, []);
   });

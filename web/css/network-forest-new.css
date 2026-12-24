@@ -1,5 +1,5 @@
-:root { --forest-bar-bg: rgba(14, 18, 32, .94); --forest-bar-edge: #39415f; --forest-bar-track: #2b3250; --forest-bar-elapsed: #8fe6cb; --forest-bar-thumb: #ffffff; --forest-bar-thumb-edge: #ffffff; --forest-bar-text: #a3abc6; --forest-bar-tick: #59638a; }
-[data-theme="clair"] { --forest-bar-bg: rgba(255, 255, 255, .96); --forest-bar-edge: #c3c9d6; --forest-bar-track: #dfe3eb; --forest-bar-elapsed: #2f7d6c; --forest-bar-thumb: #ffffff; --forest-bar-thumb-edge: #2f7d6c; --forest-bar-text: #565e70; --forest-bar-tick: #8b93a5; }
+:root { --forest-bar-bg: rgba(14, 18, 32, .94); --forest-bar-edge: #39415f; --forest-bar-track: #2b3250; --forest-bar-elapsed: #8fe6cb; --forest-bar-thumb: #ffffff; --forest-bar-thumb-edge: #ffffff; --forest-bar-text: #a3abc6; --forest-bar-tick: #59638a; --forest-bar-play-text: #ffffff; --forest-bar-play-bg: #1c2338; --forest-bar-now-text: #0b1a17; --forest-bar-now-bg: #8fe6cb; }
+[data-theme="clair"] { --forest-bar-bg: rgba(255, 255, 255, .96); --forest-bar-edge: #c3c9d6; --forest-bar-track: #dfe3eb; --forest-bar-elapsed: #2f7d6c; --forest-bar-thumb: #ffffff; --forest-bar-thumb-edge: #2f7d6c; --forest-bar-text: #565e70; --forest-bar-tick: #8b93a5; --forest-bar-play-text: #101418; --forest-bar-play-bg: #e8ebf1; --forest-bar-now-text: #ffffff; --forest-bar-now-bg: #2f7d6c; }
 html.forest-new-on #ov-frise { display: none; }
 .forest-new { position: absolute; inset: 0; z-index: 5; overflow: hidden; background: var(--view-ground); touch-action: none; }
 .forest-new canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
@@ -21,5 +21,7 @@ html.forest-new-on #ov-frise { display: none; }
 .forest-new-play { grid-column: 1; grid-row: 1; box-sizing: border-box; width: 36px; height: 36px; border-radius: 50%; line-height: 1; }
 .forest-new-now { grid-column: 3; grid-row: 1; }
 .forest-new-play, .forest-new-now, .forest-new-sky { font: inherit; color: var(--text); background: transparent; border: 1px solid var(--muted); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+.forest-new-play { color: var(--forest-bar-play-text); background: var(--forest-bar-play-bg); }
+.forest-new-now { color: var(--forest-bar-now-text); background: var(--forest-bar-now-bg); }
 .forest-new-play.on { border-color: var(--accent); }
 .forest-new-bar:not(.past) .forest-new-now { display: none; }
