@@ -9,11 +9,11 @@ import {
 import { frameOfPoints, pickNearest, PICK_RADIUS } from './network-forest-look-pure.js';
 import { activeCount, dosageRaw, nextDosage } from './network-forest-messages-pure.js';
 import { lightProjectColor } from './network-view-colors-pure.js';
+import { cacheLifetimeMinutes } from './network-signs-pure.js';
 import { hourLabel } from './network-forest-data-pure.js';
 import { createBar } from './network-forest-bar.js';
 import { bindCamera } from './network-forest-gestures.js';
 import { REDUCED } from './network-palette.js';
-import { TOOLS } from '../core/tools.js';
 import { chainsOf } from './network-forest-columns-pure.js';
 import { livesOf } from './network-forest-model-pure.js';
 import { keepPlaces, placesOfText, placesToText } from './network-forest-kept-places-pure.js';
@@ -321,7 +321,7 @@ function buildModel(v, nowMs) {
       return sorted.get(code);
     },
     activityOf: (/** @type {number} */ id) => activity.get(id) || [],
-    lifetimeOf: (/** @type {string} */ type) => TOOLS[type]?.promptCache?.lifetime_minutes ?? null,
+    lifetimeOf: (/** @type {string} */ type) => cacheLifetimeMinutes(type),
     worksOf: (/** @type {string} */ code) => m.works.get(code) === true,
   };
   const all = livesOf(m.sessions, lives, readers);
