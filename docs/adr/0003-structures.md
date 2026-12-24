@@ -42,7 +42,7 @@ A person is a member of an organization and of a team, never of a structure. A s
 - **Permanent threads.** The holder of each seat a thread expects is in it. Odea never removes a participant, and never closes a permanent thread for being quiet. (Details, point 4)
 - **The owner's thread.** It is the permanent thread where the structure writes to its owner, and no guest ever enters it. (Details, point 4)
 - **A door in front of an empty seat.** The request goes to the first held seat above; if nobody is held up to the owner, the door says so. Nothing new is invented. (Details, point 5)
-- **One reminder rule.** A request received through a door follows the reminder of unanswered requests, with one gesture added: moving the request up, once per request and per recipient. (Details, point 6)
+- **One reminder rule.** A request received through a door follows the reminder of unanswered requests, with one gesture added: moving the request up to the first held seat above. One reminder per request and per recipient, ever. (Details, point 6)
 - **The request link.** It joins a request received through a door to the thread where the work is done; closing that thread first is refused until the request is answered. (Details, point 6)
 - **Public names.** Each name is published by the step that needs it, and each refusal is a `409` with a way out. (Details, point 7)
 - **The chart.** A structure has a chart, which can be copied, and a life, which never is. Inside a chart, things point to each other by key, never by number. (Details, point 9)
