@@ -76,7 +76,7 @@ func TestAnswerUIQuestionValidationAndErrors(t *testing.T) {
 		{"already answered", &stubUIQuestionsRepo{question: uiports.UIQuestionActionRow{Kind: "request", AnsweredAt: &resolvedAt}}, AnswerUIQuestionInput{RequestID: 10, AnswerText: "yes"}, 409, apiv3.CodeAlreadyResolved},
 		{"archived thread", &stubUIQuestionsRepo{question: uiports.UIQuestionActionRow{Kind: "request", ThreadState: "archived"}}, AnswerUIQuestionInput{RequestID: 10, AnswerText: "yes"}, 409, apiv3.CodeThreadArchived},
 		{"closed thread", &stubUIQuestionsRepo{question: uiports.UIQuestionActionRow{Kind: "request", ThreadState: "closed"}}, AnswerUIQuestionInput{RequestID: 10, AnswerText: "yes"}, 409, apiv3.CodeThreadClosed},
-		{"not recipient", &stubUIQuestionsRepo{question: uiports.UIQuestionActionRow{Kind: "request", ThreadState: "open"}, recipientErr: domain.ErrNotFound}, AnswerUIQuestionInput{RequestID: 10, AnswerText: "yes"}, 403, apiv3.RefusalCode("not_recipient")},
+		{"not recipient", &stubUIQuestionsRepo{question: uiports.UIQuestionActionRow{Kind: "request", ThreadState: "open"}, recipientErr: domain.ErrNotFound}, AnswerUIQuestionInput{RequestID: 10, AnswerText: "yes"}, 403, apiv3.CodeNotRecipient},
 		{"option out of range", &stubUIQuestionsRepo{question: uiports.UIQuestionActionRow{Kind: "request", ThreadState: "open", RawOptions: []byte(`["A"]`)}, recipientID: 5, recipientHandle: "op@odea"}, AnswerUIQuestionInput{RequestID: 10, Options: []int{2}}, 422, apiv3.CodeInvalidField},
 		{"concurrent tx resolved", &stubUIQuestionsRepo{question: uiports.UIQuestionActionRow{Kind: "request", ThreadState: "open"}, recipientID: 5, recipientHandle: "op@odea", answerResolved: true}, AnswerUIQuestionInput{RequestID: 10, AnswerText: "yes"}, 409, apiv3.CodeAlreadyResolved},
 	}
@@ -139,7 +139,7 @@ func TestCloseUIQuestion(t *testing.T) {
 	t.Run("not recipient returns 403", func(t *testing.T) {
 		svc := NewService(Stores{Questions: &stubUIQuestionsRepo{question: uiports.UIQuestionActionRow{Kind: "request", ThreadState: "open"}, recipientErr: domain.ErrNotFound}}, ports.NewFakeClock(now), "test")
 		_, err := svc.CloseUIQuestion(context.Background(), actor, 201, "")
-		assertUIQuestionErrCode(t, err, 403, apiv3.RefusalCode("not_recipient"))
+		assertUIQuestionErrCode(t, err, 403, apiv3.CodeNotRecipient)
 	})
 
 	t.Run("default reason and truncation", func(t *testing.T) {

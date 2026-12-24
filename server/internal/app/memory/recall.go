@@ -57,6 +57,14 @@ func (s *Service) recallInput(ctx context.Context, actor domain.Actor, thread do
 	if in.ThreadDecisions, err = s.decisions.ThreadDecisions(ctx, actor, thread.ID, domain.MemoryRecallThreadDecisions+1); err != nil {
 		return in, err
 	}
+	// Only a session that took over another reads what its note predates; the
+	// line counts decisions already fetched, so it counts only those the
+	// session may read.
+	if actor.Kind == domain.ActorSession && actor.SessionID > 0 {
+		if in.NoteSince, err = s.records.SuccessorNoteDeposit(ctx, actor.SessionID); err != nil {
+			return in, err
+		}
+	}
 	if in.ProjectDecisions, err = s.decisions.ProjectDecisions(ctx, actor, thread.ID, domain.MemoryRecallProjectDecisions+1); err != nil {
 		return in, err
 	}

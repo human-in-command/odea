@@ -39,7 +39,7 @@ func (s *Service) FindBrowseTarget(ctx context.Context, actor domain.Actor, mach
 	t.Installation, err = s.stores.Browse.FindBrowseInstallation(ctx, t.Machine.ID, toolName)
 	if errors.Is(err, domain.ErrNotFound) {
 		return t, domain.Conflict(
-			apiv3.RefusalCode("browse_refused"),
+			apiv3.CodeBrowseRefused,
 			fmt.Sprintf("No active installation found on machine %q for browsing.", machineName),
 			"Ensure the connector is running and has declared at least one tool.",
 		)

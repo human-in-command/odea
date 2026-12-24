@@ -111,7 +111,7 @@ func NewRouter(deps Dependencies) http.Handler {
 		authed.ServeHTTP(w, req)
 	})
 	h = httpx.CompressMiddleware(h)
-	h = httpx.ObservabilityMiddleware(deps.Logger, deps.Metrics, r.telemetry, r.functionalMetrics)(h)
+	h = httpx.ObservabilityMiddleware(deps.Logger, deps.Metrics, r.telemetry, r.functionalMetrics)(httpx.NULURLMiddleware(deps.Logger, h))
 	h = httpx.RequestIDMiddleware(h)
 	h = httpx.ShutdownContextMiddleware(deps.ShutdownCtx)(h)
 	h = httpx.RecoverMiddleware(deps.Logger)(h)

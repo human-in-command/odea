@@ -299,7 +299,7 @@ func resolveInvitationEmail(invEmail, inputEmail *string) (string, error) {
 		email, refusal := domain.ValidateEmail(*invEmail)
 		if refusal != nil {
 			return "", domain.Conflict(
-				apiv3.RefusalCode("invitation_without_address"),
+				apiv3.CodeInvitationWithoutAddress,
 				"This invitation carries an invalid e-mail address.",
 				"Ask for a new invitation sent to your e-mail address.",
 			)

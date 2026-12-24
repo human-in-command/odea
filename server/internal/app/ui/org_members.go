@@ -239,14 +239,14 @@ func (s *Service) loadValidatedAccountStateTarget(
 	}
 	if target.UserID == actorUserID {
 		return uiports.UIOrgAccountStateRow{}, domain.Conflict(
-			apiv3.RefusalCode("self"),
+			apiv3.CodeSelf,
 			"You cannot disable your own account.",
 			"Ask another organization admin.",
 		)
 	}
 	if target.PlatformAdmin {
 		return uiports.UIOrgAccountStateRow{}, domain.Forbidden(
-			apiv3.RefusalCode("platform_admin"),
+			apiv3.CodePlatformAdmin,
 			"This is the platform admin account.",
 			"This account cannot be modified from an organization.",
 		)

@@ -156,11 +156,11 @@ func TestSetOrgAccountState(t *testing.T) {
 
 	repo.accountTarget = uiports.UIOrgAccountStateRow{UserID: 1, Login: "self", Role: &adminRole}
 	_, err := svc.SetOrgAccountState(ctx, 1, 10, "self", "suspended")
-	assertInvitationRefusal(t, err, 409, apiv3.RefusalCode("self"))
+	assertInvitationRefusal(t, err, 409, apiv3.CodeSelf)
 
 	repo.accountTarget = uiports.UIOrgAccountStateRow{UserID: 2, Login: "root", PlatformAdmin: true, Role: &adminRole}
 	_, err = svc.SetOrgAccountState(ctx, 1, 10, "root", "suspended")
-	assertInvitationRefusal(t, err, 403, apiv3.RefusalCode("platform_admin"))
+	assertInvitationRefusal(t, err, 403, apiv3.CodePlatformAdmin)
 
 	repo.accountTarget = uiports.UIOrgAccountStateRow{UserID: 2, Login: "boss", Role: &ownerRole}
 	_, err = svc.SetOrgAccountState(ctx, 1, 10, "boss", "suspended")

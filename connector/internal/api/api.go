@@ -29,6 +29,11 @@ import (
 // DefaultAgent: the default User-Agent.
 const DefaultAgent = "odea-connector/1"
 
+// connectorPrefix: paths the server leaves out of its own NUL check because the
+// connector reports every session's state in one batch and gives up an action
+// report on a 4xx — a NUL in a session must not lose the whole lot.
+const connectorPrefix = "/api/v3/connector/"
+
 // Call: what the operations need. In tests, a fake Call, never a server.
 type Call interface {
 	Do(method, path string, body any, session string) (any, error)
@@ -292,6 +297,9 @@ func (c *Client) DoRaw(method, path string, body any, session string) ([]byte, a
 		e.SetEscapeHTML(false)
 		if err := e.Encode(body); err != nil {
 			return nil, nil, &Unreachable{Reason: "unreadable body (" + fmt.Sprintf("%T", err) + ")"}
+		}
+		if encodedHoldsNUL(b.Bytes()) && !strings.HasPrefix(path, connectorPrefix) {
+			return nil, nil, nulBodyRefusal()
 		}
 		data = &b
 	}

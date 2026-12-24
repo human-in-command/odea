@@ -134,7 +134,7 @@ func TestCreateAvailabilityValidationAndConflicts(t *testing.T) {
 
 	repo.hasActive = true
 	_, err = svc.CreateAvailability(ctx, CreateAvailabilityInput{ActorUserID: 1, AgentRef: "coder@box", TeamID: 3})
-	assertAvailWriteRefusal(t, err, 409, apiv3.RefusalCode("availability_exists"))
+	assertAvailWriteRefusal(t, err, 409, apiv3.CodeAvailabilityExists)
 	repo.hasActive = false
 
 	repo.openSessions = []uiports.UIOpenAgentSessionRow{{ID: 99, Code: "abc12", Role: "liaison"}}
@@ -142,7 +142,7 @@ func TestCreateAvailabilityValidationAndConflicts(t *testing.T) {
 	_, err = svc.CreateAvailability(ctx, CreateAvailabilityInput{
 		ActorUserID: 1, AgentRef: "coder@box", TeamID: 3, LiaisonMode: "designate", SessionRef: "abc12",
 	})
-	assertAvailWriteRefusal(t, err, 409, apiv3.RefusalCode("already_liaison"))
+	assertAvailWriteRefusal(t, err, 409, apiv3.CodeAlreadyLiaison)
 	repo.liaisonConflict = false
 
 	_, err = svc.CreateAvailability(ctx, CreateAvailabilityInput{
