@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { circuitNameRank, circuitNamed, circuitSignPx, pinnedShare } from '../../../web/js/network/network-circuit-names-pure.js';
-import { pinchZoom, slidBy, turned, wheelZoom, zoomPlayed, zoomedAbout } from '../../../web/js/network/network-circuit-camera-pure.js';
+import { circuitNameRank, circuitNamed, circuitOnImage, circuitSignPx, pinnedShare } from '../../../web/js/network/network-circuit-names-pure.js';
+import { framedOn, heldControls, orbitOf, pinchZoom, seenFrom, slidBy, turned, wheelZoom, zoomPlayed, zoomedAbout } from '../../../web/js/network/network-circuit-camera-pure.js';
 
 const named = (kind, radius, more = {}) => circuitNamed({ kind, radius, ...more });
 
@@ -77,4 +77,35 @@ test('a drag turns a quarter of a degree a pixel, within its two heights; a slid
   assert.ok(Math.abs(turned(cam, target, 0, 9000).y - 100 * Math.sin(85 * Math.PI / 180)) < 1e-6);
   const by = slidBy({ x: 0, y: 100, z: 100 }, target, { dx: 10, dy: 0, fov: 30, height: 500 });
   assert.ok(by.x < 0 && Math.abs(by.z) < 1e-9);
+});
+
+test('a thread without a ring on screen is not named', () => {
+  assert.equal(named('human', 30, { drawn: false }), false);
+  assert.equal(named('thread', 30, { drawn: false, picked: true }), false);
+});
+
+test('a name leaves with what it names', () => {
+  assert.equal(circuitOnImage({ x: 0.2, y: -0.9, z: 0.5 }), true);
+  for (const at of [{ x: 1.1, y: 0, z: 0.5 }, { x: 0, y: -1.2, z: 0.5 }, { x: 0, y: 0, z: 1.2 }]) assert.equal(circuitOnImage(at), false);
+});
+
+test('the library keeps its camera enabled, so that framing it still moves what it looks at', () => {
+  const controls = { enabled: true, enableRotate: true, enableZoom: true, enablePan: true };
+  heldControls(controls, true);
+  assert.deepEqual(controls, { enabled: true, enableRotate: false, enableZoom: false, enablePan: false });
+  heldControls(controls, false);
+  assert.deepEqual(controls, { enabled: true, enableRotate: true, enableZoom: true, enablePan: true });
+});
+
+test('a choice brings the view on it, in the middle of what the sheet leaves', () => {
+  const frame = framedOn([{ x: 100, z: 40, h: 70 }], { d: 3000, el: 70, aspect: 1.2, fov: 18, session: true });
+  assert.deepEqual([frame.target.x, frame.target.z, frame.el], [100, 40, 60]);
+  assert.ok(frame.d < 3000);
+  const clear = seenFrom(frame, 0, { covered: 0, height: 800, fov: 18 }), beside = seenFrom(frame, 0, { covered: 400, height: 800, fov: 18 });
+  assert.deepEqual(clear.target, frame.target);
+  const px = (beside.target.x - frame.target.x) / (2 * Math.tan(9 * Math.PI / 180) * frame.d / 800);
+  assert.ok(Math.abs(px - 200) < 1e-6, `${px}`);
+  assert.ok(Math.abs(orbitOf(beside.cam, beside.target).d - frame.d) < 1e-6);
+  const thread = framedOn([{ x: -400, z: 0, h: 30 }, { x: 400, z: 0, h: 30 }], { d: 500, el: 30, aspect: 1, fov: 18, session: false });
+  assert.ok(thread.target.x === 0 && thread.d > 800 * 1.5);
 });

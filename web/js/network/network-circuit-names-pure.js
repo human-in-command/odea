@@ -8,9 +8,10 @@ const SIGN_OF_HEAD = 0.52, SIGN_WORKING = 8, SIGN_STILL = 6.5, SIGN_MOST = 24;
 /** @typedef {'working'|'lead'|'rest'|'hibernated'|'human'|'thread'} CircuitKind */
 
 /**
- * @param {{kind: CircuitKind, radius?: number, picked?: boolean, unrelated?: boolean}} of
+ * @param {{kind: CircuitKind, radius?: number, picked?: boolean, unrelated?: boolean, drawn?: boolean}} of
  */
-export function circuitNamed({ kind, radius = 0, picked = false, unrelated = false }) {
+export function circuitNamed({ kind, radius = 0, picked = false, unrelated = false, drawn = true }) {
+  if (!drawn) return false;
   if (picked) return true;
   if (unrelated && (kind === 'human' || kind === 'thread')) return false;
   if (kind === 'working' || kind === 'lead' || kind === 'human') return true;
@@ -51,3 +52,6 @@ export function pinnedShare(foot, roof, limit) {
   const t = (limit * foot.w - foot.y) / (roof.y - foot.y - limit * (roof.w - foot.w));
   return t >= 0 && t <= 1 ? t : 1;
 }
+
+/** @param {{x: number, y: number, z: number}} at in normalized device coordinates */
+export const circuitOnImage = ({ x, y, z }) => Math.abs(x) <= 1 && Math.abs(y) <= 1 && z < 1;

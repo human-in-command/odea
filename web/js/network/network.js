@@ -483,10 +483,10 @@ $('#ov-drawer-close').addEventListener('click', closeDrawer);
 
 document.addEventListener('keydown', (ev) => {
   if (ev.key !== 'Escape' || /** @type {HTMLElement} */ (appEl).hidden || lockVisible()) return;
-  if (!$('#ov-drawer').hidden) { closeDrawer(); return; }
+  if (!$('#ov-drawer').hidden) { ev.preventDefault(); closeDrawer(); return; }
   if (current !== 'reseau') return;
-  if (ovThreadSel !== null || ovSessSel !== null) closeOvSheet();
-  else if (drawer !== null) doCloseDrawer();
+  if (ovThreadSel !== null || ovSessSel !== null) { ev.preventDefault(); closeOvSheet(); }
+  else if (drawer !== null) { ev.preventDefault(); doCloseDrawer(); }
 });
 
 // -- scene, monitor and panel contexts ---------------------------------------------------

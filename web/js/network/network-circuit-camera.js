@@ -1,4 +1,4 @@
-import { CIRCUIT_EL_MAX, CIRCUIT_EL_MIN, pinchZoom, slidBy, turned, wheelZoom, zoomPlayed, zoomedAbout } from './network-circuit-camera-pure.js';
+import { CIRCUIT_EL_MAX, CIRCUIT_EL_MIN, framedOn, heldControls, orbitOf, pinchZoom, seenFrom, slidBy, turned, wheelZoom, zoomPlayed, zoomedAbout } from './network-circuit-camera-pure.js';
 import { rayToTower } from './network-circuit-size-pure.js';
 import { G5_CAMERA } from './network-g5-facts.js';
 import { G5, columnHead } from './network-g5-measures-pure.js';
@@ -9,7 +9,30 @@ import { rendered } from './network-renders.js';
 import { verifyNew } from './network-arrival.js';
 import { current } from '../shell/state.js';
 
-const DRAG_PX = 5, SAME_PX = 3;
+const DRAG_PX = 5, SAME_PX = 3, FLIGHT_MS = 700, SHEET_MOST = 0.6, HUMAN_HIGH = 40;
+
+/** @param {any} g */
+function halt(g) {
+  const { x, y, z } = g.G.camera().position, t = g.G.controls().target;
+  g.G.cameraPosition({ x, y, z }, { x: t.x, y: t.y, z: t.z }, 0);
+}
+
+/** @param {any} g @param {any} n the node just chosen */
+function flyTo(g, n) {
+  const lift = columnHead(0).ts * 0.42;
+  const stands = (/** @type {any} */ m) => ({ x: m.x, z: m.z, h: Math.max(0, m.y - lift) });
+  const points = n.sess ? [stands(n)] : [...(g.netEnds?.get(n.id) || [])].flatMap((id) => { const v = g.aviz.get(id); return v ? [stands(v.n)] : []; });
+  if (g.cityGoldIds?.has(n.id)) points.push({ x: 0, z: 0, h: HUMAN_HIGH });
+  if (!points.length) return;
+  const host = g.host.getBoundingClientRect(), sheet = document.querySelector('.ov-side');
+  const rect = sheet?.getBoundingClientRect();
+  const covered = rect && rect.width && rect.width < host.width * SHEET_MOST ? Math.max(0, host.right - rect.left) : 0;
+  const cam = g.G.camera(), now = orbitOf(cam.position, g.G.controls().target);
+  const frame = framedOn(points, { d: now.d, el: now.el, fov: cam.fov, session: !!n.sess, aspect: (host.width - covered) / host.height });
+  const to = seenFrom(frame, now.az, { covered, height: host.height, fov: cam.fov });
+  g.userMoved = true;
+  g.G.cameraPosition(to.cam, to.target, REDUCED ? 0 : FLIGHT_MS);
+}
 
 /** @param {any} g */
 function pointedAt(g, /** @type {number} */ x, /** @type {number} */ y) {
@@ -40,7 +63,7 @@ function place(g, at, target) {
 
 /** @param {any} g */
 function install(g) {
-  const state = g.circuitCamera = { left: 0, pivot: null, x: 0, y: 0 };
+  const state = g.circuitCamera = { left: 0, pivot: null, x: 0, y: 0, chosen: g.hlNode?.id ?? null };
   const host = g.host, fingers = new Map();
   let start = { x: 0, y: 0 }, dragged = false, spread = 0;
   const zoom = (/** @type {number} */ x, /** @type {number} */ y, /** @type {(left: number) => number} */ add) => {
@@ -55,12 +78,14 @@ function install(g) {
   host.addEventListener('wheel', (/** @type {WheelEvent} */ ev) => {
     if (!rendered().circuit) return;
     ev.preventDefault();
+    halt(g);
     zoom(ev.clientX, ev.clientY, (left) => wheelZoom(left, ev));
   }, { capture: true, passive: false });
   host.addEventListener('contextmenu', (/** @type {Event} */ ev) => { if (rendered().circuit) ev.preventDefault(); });
   host.addEventListener('pointerdown', (/** @type {PointerEvent} */ ev) => {
     if (!rendered().circuit) return;
     state.left = 0;
+    halt(g);
     if (!fingers.size) { start = { x: ev.clientX, y: ev.clientY }; dragged = false; }
     fingers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
     if (fingers.size === 2) { spread = apart().d; dragged = true; }
@@ -94,7 +119,7 @@ function install(g) {
   addEventListener('pointerup', lift, true);
   addEventListener('pointercancel', lift, true);
   document.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Escape' && current === 'reseau' && rendered().circuit && g.hlNode) activateNode(null, false, null);
+    if (ev.key === 'Escape' && !ev.defaultPrevented && current === 'reseau' && rendered().circuit && g.hlNode) activateNode(null, false, null);
   });
   return state;
 }
@@ -103,13 +128,17 @@ function install(g) {
 export function stepCircuitCamera(dt) {
   const g = /** @type {any} */ (graph), controls = g.G.controls();
   const on = !!rendered().circuit;
-  if (controls.enabled === on) {
-    controls.enabled = !on;
+  if (controls.enableRotate === on) {
+    heldControls(controls, on);
     controls.minPolarAngle = on ? (90 - CIRCUIT_EL_MAX) * Math.PI / 180 : G5_CAMERA.polarMin;
     controls.maxPolarAngle = on ? (90 - CIRCUIT_EL_MIN) * Math.PI / 180 : G5_CAMERA.polarMax;
   }
   if (!on) return;
-  const state = g.circuitCamera || install(g);
+  const state = g.circuitCamera || install(g), chosen = g.hlNode?.id ?? null;
+  if (chosen !== state.chosen) {
+    state.chosen = chosen;
+    if (chosen) { state.left = 0; flyTo(g, g.hlNode); }
+  }
   if (!state.left) return;
   const log = zoomPlayed(state.left, dt, REDUCED);
   const next = zoomedAbout(g.G.camera().position, controls.target, state.pivot, log);

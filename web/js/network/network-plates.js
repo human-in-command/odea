@@ -11,6 +11,8 @@ import { $ } from '../core/core.js';
 import { drawEngraving, drawFramePlate, drawGlass, drawSlice } from './network-style.js';
 import { graph } from './network-graph.js';
 import { paletteScene } from './network-palette.js';
+import { rendered } from './network-renders.js';
+import { lightProjectColor } from './network-view-colors-pure.js';
 
 const view = /** @type {import('./network-style-3d.js').SceneGraph} */ (/** @type {unknown} */ (graph));   // see `SceneGraph`
 
@@ -40,7 +42,9 @@ export function plateTexture(name, col, deck) {
   const P = paletteScene();
   const ink = pageInks();
   // the page tokens (background, "working" green); the scene background color as fallback
-  const background = ink('--bg') || P.fond;
+  const circuit = !!rendered().circuit;
+  const background = ink(circuit ? '--view-project-name-bg' : '--bg') || P.fond;
+  if (circuit && P.clair) col = lightProjectColor(col) || col;
   const alive = ink('--live') || P.vif;
   const mono = ink('--mono') || 'monospace';
   const px = 144, text = String(name).toUpperCase();   // twice thinner, same proportions
@@ -51,7 +55,12 @@ export function plateTexture(name, col, deck) {
   const wp = deck ? pr * 2 + px * 0.25 : 0;
   c.width = Math.ceil(wn + pad * 2 + wp); c.height = Math.ceil(px * 1.3);
   const W = c.width, H = c.height;
-  drawFramePlate(g, W, H, px, col, background, P.clair);
+  if (circuit) {
+    const edge = px / 14;
+    g.beginPath(); g.roundRect(edge, edge, W - 2 * edge, H - 2 * edge, px * 0.3);
+    g.fillStyle = background; g.fill();
+    g.lineWidth = edge * 1.6; g.strokeStyle = col; g.stroke();
+  } else drawFramePlate(g, W, H, px, col, background, P.clair);
   g.font = `700 ${px}px ${mono}`; g.fillStyle = col; g.textAlign = 'left'; g.textBaseline = 'middle';
   g.fillText(text, pad, H / 2 + px * 0.04);
   if (deck) {

@@ -1,5 +1,5 @@
 import { CITY_CLOSE_PX } from './network-labels-pure.js';
-import { circuitNameRank, circuitNamed, circuitSignPx, pinnedShare } from './network-circuit-names-pure.js';
+import { circuitNameRank, circuitNamed, circuitOnImage, circuitSignPx, pinnedShare } from './network-circuit-names-pure.js';
 import { G5, columnHead } from './network-g5-measures-pure.js';
 import { graph } from './network-graph.js';
 import { toolOf } from './network-identity-pure.js';
@@ -122,11 +122,13 @@ export function resolveCircuitNames(pending, width, height, hover, plates) {
       radius = THREAD_HEAD * (height / 2) / (Math.max(1, at.set(n.x, n.y, n.z).distanceTo(cam.position)) * tan);
       kind = g.cityGoldIds?.has(p.key) ? 'human' : 'thread';
     }
-    p.el.dataset.circuit = kind;
-    const named = p.hum || circuitNamed({ kind, radius, picked: picked || (near && !!chosen), unrelated: !!chosen && !near });
+    p.el.dataset.circuit = p.hum ? 'me' : kind;
+    const drawn = p.hum || !!tower || !!g.circuitRinged?.has(p.key) || !!g.cityRings?.has(p.key);
+    const gone = !!p.hum && !circuitOnImage(at.set(n.x, n.y, n.z).project(cam));
+    const named = p.hum || circuitNamed({ kind, radius, picked: picked || (near && !!chosen), unrelated: !!chosen && !near, drawn });
     const left = Math.min(Math.max(x - w / 2, MARGIN), width - w - MARGIN);
     const forced = !!p.hum || p.key === hover || p.key === chosen;
-    const out = y > height - zone.bas || (!forced && (x < 0 || x > width)) || (!forced && (y - h < top - 1 || (tower && !tower.ahead)));
+    const out = gone || y > height - zone.bas || (!forced && (x < 0 || x > width)) || (!forced && (y - h < top - 1 || (tower && !tower.ahead)));
     names.push({ id: p.key, el: p.el, forced, on: named && !out, box: { x: left, y: forced ? Math.max(top, y - h) : y - h, w, h },
       rank: p.hum ? 3000 : circuitNameRank({ kind, picked, near, level: n.__rank || 0, threads: n.__width || 0, shown: !!p.el.__on }) });
   }
