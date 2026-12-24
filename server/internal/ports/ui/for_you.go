@@ -193,16 +193,20 @@ type UIForYouExcerptRow struct {
 	// automatic answer that left (0 for any other message).
 	MessageID     int64
 	AutoRequestID int64
-	AgentID       int64
-	OwnerUserID   int64
-	Author        string
-	AgentName     string
-	AgentType     string
-	Repo          string
-	Excerpt       string
-	SessionCode   *string
-	SessionRole   *string
-	CreatedAt     time.Time
+	// ReplyTo is the replied message, 0 for none; ReplyFile the file of it that
+	// this message answers, as the signed-in person sees it.
+	ReplyTo     int64
+	ReplyFile   *domain.ReplyFile
+	AgentID     int64
+	OwnerUserID int64
+	Author      string
+	AgentName   string
+	AgentType   string
+	Repo        string
+	Excerpt     string
+	SessionCode *string
+	SessionRole *string
+	CreatedAt   time.Time
 }
 
 // UIForYouOpenThreadRow holds an open thread row visible to the operator.

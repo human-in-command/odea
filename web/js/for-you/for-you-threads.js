@@ -8,6 +8,7 @@
 
 import { sessionAddress, ago, clear, errorBox, h, navigate, doSessionName, now } from '../core/core.js';
 import { lengthWarning, forPicker, presetsBus, loadPresets } from '../composer/composer.js';
+import { replyFileEl } from '../messages/reply-file.js';
 import { presetsPanel } from '../composer/presets-ui.js';
 import { bindMenu } from '../core/menu.js';
 import { PROGRESS_CHECK, placePresets } from '../composer/shortcuts-pure.js';
@@ -275,6 +276,8 @@ function threadExcerpts(f) {
     h('span', { class: 'pt-xh', title: sessionAddress(excerptAuthor(latest)) }, doSessionName(excerptAuthor(latest)),
       excerptAge(latest)),
     h('div', { class: 'pt-xt', text: readableExcerpt(latest.excerpt) || '—' }),
+    latest.reply_to && latest.reply_to_file
+      ? replyFileEl(f.thread_id, latest.reply_to, latest.reply_to_file, { answerable: false }) : null,
     // The box belongs to the automatic answer: under the latest message only when that is it.
     autoEx === latest ? correctionBox(autoEx) : null) : null,
   // An older automatic answer: its own block, named.

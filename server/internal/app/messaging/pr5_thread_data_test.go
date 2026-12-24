@@ -120,6 +120,9 @@ func (s *stubPR5DataRepo) ListMessageAttachmentsRaw(context.Context, []int64) ([
 	s.repoCalledCount++
 	return s.attachments, nil
 }
+func (s *stubPR5DataRepo) ListSeenReplyFiles(context.Context, []int64, int64, int64) (map[int64]domain.ReplyFile, error) {
+	return nil, nil
+}
 func (s *stubPR5DataRepo) ListMessageFilesRaw(context.Context, []int64) ([]messagingports.MessageFileRaw, error) {
 	s.repoCalledCount++
 	return s.files, nil

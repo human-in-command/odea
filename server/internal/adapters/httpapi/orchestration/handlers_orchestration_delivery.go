@@ -265,6 +265,7 @@ func deliveryMessageItem(it domain.DeliveryItem) apiv3.DeliveryItem {
 		replyTo := it.ReplyTo
 		msg.ReplyTo = &replyTo
 	}
+	msg.ReplyToFile = httpx.ReplyFileToJSON(it.ReplyFile)
 	if it.AnsweredRequest {
 		answered := true
 		msg.AnsweredRequest = &answered

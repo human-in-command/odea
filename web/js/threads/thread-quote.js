@@ -20,6 +20,7 @@ import { onAnswer } from '../viewer/viewer.js';
  * The reply pending in one composer.
  * @typedef {object} PendingReply
  * @property {number} message_id
+ * @property {number|null} [file_id] the file of that message replied to
  * @property {string|null} [nom] the image replied to
  * @property {Passage} [citation] the quoted passage
  * @property {string|null} [author]
@@ -66,7 +67,8 @@ export function prepareAnswerImage(tid, attachment) {
   // The viewer hands over the thread id it was given: a number, as every thread id here.
   const threadId = /** @type {number} */ (tid);
   // Answered from the viewer: the image is one of a message, so its message id and name are set.
-  pendingReplies.set(threadId, { message_id: /** @type {number} */ (attachment.message_id), nom: /** @type {string} */ (attachment.name) });
+  pendingReplies.set(threadId, { message_id: /** @type {number} */ (attachment.message_id), nom: /** @type {string} */ (attachment.name),
+    file_id: Number(attachment.id) });
   showReply(threadId);
 }
 onAnswer(prepareAnswerImage);

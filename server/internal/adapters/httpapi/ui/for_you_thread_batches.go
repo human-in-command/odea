@@ -89,7 +89,12 @@ func (h *Handler) loadThreadExcerpts(ctx context.Context, actor domain.Actor, id
 	}
 	pub := h.reads().ResolvePublicAgentNames(ctx, foreignIDs, nil)
 	for _, r := range list {
-		into[r.ThreadID] = append(into[r.ThreadID], excerptOf(r, actor, pub))
+		out := excerptOf(r, actor, pub)
+		if r.ReplyFile != nil {
+			parent := r.ReplyTo
+			out.ReplyTo, out.ReplyToFile = &parent, httpx.ReplyFileToJSON(r.ReplyFile)
+		}
+		into[r.ThreadID] = append(into[r.ThreadID], out)
 	}
 }
 

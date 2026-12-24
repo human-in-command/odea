@@ -259,6 +259,8 @@ const MODULES = [
   'messages/reactions-catalog-pure.js',
   'messages/reactions-pure.js',
   'messages/reactions.js',
+  'messages/reply-file-pure.js',
+  'messages/reply-file.js',
   'messages/secret-pure.js',
   'messages/secret.js',
   'messages/summary-flip-pure.js',

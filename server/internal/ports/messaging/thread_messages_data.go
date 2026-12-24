@@ -73,6 +73,7 @@ type ThreadMessagesContextRepository interface {
 
 // MessagePayloadDataRepository loads attachment, file, and extra metadata rows by message IDs.
 type MessagePayloadDataRepository interface {
+	ListSeenReplyFiles(ctx context.Context, msgIDs []int64, agentID, sessionID int64) (map[int64]domain.ReplyFile, error)
 	ListMessageAttachmentsRaw(ctx context.Context, msgIDs []int64) ([]MessageAttachmentRaw, error)
 	ListMessageFilesRaw(ctx context.Context, msgIDs []int64) ([]MessageFileRaw, error)
 	ListMessageExtrasRaw(ctx context.Context, msgIDs []int64) ([]MessageExtraRaw, error)

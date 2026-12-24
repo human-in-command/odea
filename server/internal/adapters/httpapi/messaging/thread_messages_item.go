@@ -54,6 +54,9 @@ func (d *messagesPageData) item(actor domain.Actor, m domain.Message, sessionRef
 	if secObj, ok := d.secretsByMsg[m.ID]; ok {
 		item.Secret = &secObj
 	}
+	if f, ok := d.replyFilesByMsg[m.ID]; ok {
+		item.ReplyToFile = httpx.ReplyFileToJSON(&f)
+	}
 	d.applyEvent(actor, m, ex, &item, sessionRefs)
 	if ex.display != nil && *ex.display != "" {
 		item.Display = domain.MessageDisplay(*ex.display)

@@ -260,3 +260,13 @@ func (h *Handler) loadThreadReactions(ctx context.Context, actor domain.Actor, t
 		}
 	}
 }
+
+// loadReplyFiles reads the files the replies of the page answer, as actor sees them.
+func (h *Handler) loadReplyFiles(ctx context.Context, actor domain.Actor, msgIDs []int64, d *messagesPageData) {
+	files, err := h.deps.Messaging.ListSeenReplyFiles(ctx, actor, msgIDs)
+	if err != nil {
+		h.deps.Logger.Warn("load reply files", "error", err)
+		return
+	}
+	d.replyFilesByMsg = files
+}

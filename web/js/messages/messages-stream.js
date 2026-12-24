@@ -9,7 +9,7 @@
 import { api, errorBox, h, HUMAN_TYPE } from '../core/core.js';
 import { anchorStep } from '../core/anchor-pure.js';
 import { canMergeCarrierIntoText, continuationOf, groupHumanCarriers, isDeckCarrierBubble,
-  isStandaloneCarrier, messageFiles } from '../attachments/attachments-pure.js';
+  isStandaloneCarrier, messageFiles, filesHeldBy } from '../attachments/attachments-pure.js';
 import { answeredQuestion, isDraftFilePill, mergeEvents, pageWithdrawals } from '../events/events-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { EVERYTHING, slice, SLICE } from './mounting-pure.js';
@@ -263,7 +263,7 @@ function carrierMergeEl(deps, box, m, msgsById) {
   if (!(prevMsg && canMergeCarrierIntoText(prevMsg, m))) return null;
   const merged = {
     ...m,
-    _mergedFiles: [...messageFiles(prevMsg), ...messageFiles(m)],
+    _mergedFiles: [...filesHeldBy(prevMsg), ...filesHeldBy(m)],
     _mergedCarrierIds: [prevMsg.id],
   };
   const el = deps.messageEl(merged, msgsById);

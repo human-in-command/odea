@@ -15,12 +15,13 @@ import (
 
 // uiPostMessageRequest is the body of a message posted from the interface.
 type uiPostMessageRequest struct {
-	_          struct{} `api:"name=UiMessageBody"`
-	ThreadID   int64    `json:"thread_id" api:"required"`
-	Content    string   `json:"content" api:"required,min=1"`
-	ViewingDoc *int64   `json:"viewing_doc"`
-	For        *string  `json:"for" api:"max=200,min=1"`
-	ReplyTo    *int64   `json:"reply_to" api:"min=1.0"`
+	_           struct{} `api:"name=UiMessageBody"`
+	ThreadID    int64    `json:"thread_id" api:"required"`
+	Content     string   `json:"content" api:"required,min=1"`
+	ViewingDoc  *int64   `json:"viewing_doc"`
+	For         *string  `json:"for" api:"max=200,min=1"`
+	ReplyTo     *int64   `json:"reply_to" api:"min=1.0"`
+	ReplyToFile *int64   `json:"reply_to_file" api:"min=1.0"`
 }
 
 // uiPostedMessageAuthor is the author object of a message posted from the UI.
@@ -38,14 +39,15 @@ type uiPostedMessageAuthor struct {
 
 // uiPostedMessage is the message object of the POST /api/v3/ui/message response.
 type uiPostedMessage struct {
-	ID         int64                 `json:"id"`
-	ThreadID   int64                 `json:"thread_id"`
-	Kind       domain.MessageKind    `json:"kind"`
-	Author     uiPostedMessageAuthor `json:"author"`
-	Content    string                `json:"content"`
-	ReplyTo    *int64                `json:"reply_to"`
-	ViewingDoc *int64                `json:"viewing_doc"`
-	CreatedAt  string                `json:"created_at"`
+	ID          int64                 `json:"id"`
+	ThreadID    int64                 `json:"thread_id"`
+	Kind        domain.MessageKind    `json:"kind"`
+	Author      uiPostedMessageAuthor `json:"author"`
+	Content     string                `json:"content"`
+	ReplyTo     *int64                `json:"reply_to"`
+	ViewingDoc  *int64                `json:"viewing_doc"`
+	CreatedAt   string                `json:"created_at"`
+	ReplyToFile *apiv3.ReplyFile      `json:"reply_to_file,omitempty"`
 }
 
 // uiPostMessageResponse is the top-level POST /api/v3/ui/message response;
@@ -119,6 +121,7 @@ func (h *Handler) HandleUIPostMessage(w http.ResponseWriter, r *http.Request) {
 		Content:           content,
 		ReplyTo:           body.ReplyTo,
 		ReplyToSet:        true,
+		ReplyToFile:       body.ReplyToFile,
 		ForAgent:          recipient.agent,
 		ForSession:        recipient.session,
 		ViewingDoc:        body.ViewingDoc,
@@ -129,6 +132,7 @@ func (h *Handler) HandleUIPostMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	resp := uiPostMessageResponse{Message: h.postedMessage(r.Context(), actor, humanHandle, msg.ID, t.ID, msg.Content, body, msg.CreatedAt.UTC())}
+	resp.Message.ReplyToFile = h.postedReplyFile(r.Context(), actor, msg.ID)
 	if refs := h.reads().ResolveTextRefs(r.Context(), actor, msg.Content); refs != nil {
 		resp.Refs = refs
 	}
@@ -175,4 +179,18 @@ func (h *Handler) postedMessage(ctx context.Context, actor domain.Actor, humanHa
 		ViewingDoc: body.ViewingDoc,
 		CreatedAt:  now.Format(time.RFC3339Nano),
 	}
+}
+
+// postedReplyFile is the answered file of a message just posted, nil for none.
+func (h *Handler) postedReplyFile(ctx context.Context, actor domain.Actor, msgID int64) *apiv3.ReplyFile {
+	files, err := h.deps.Messaging.ListSeenReplyFiles(ctx, actor, []int64{msgID})
+	if err != nil {
+		h.deps.Logger.Warn("load reply file", "error", err)
+		return nil
+	}
+	f, ok := files[msgID]
+	if !ok {
+		return nil
+	}
+	return httpx.ReplyFileToJSON(&f)
 }

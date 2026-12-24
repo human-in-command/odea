@@ -194,6 +194,16 @@ type MessagePageFile struct {
 	SizeBytes   int64  `json:"size_bytes"`
 }
 
+// ReplyFile is the file of the replied message that a reply answers, as the
+// reader sees it: rank and total count the files of that message still there.
+type ReplyFile struct {
+	ID          int64  `json:"id"`
+	Name        string `json:"name"`
+	ContentType string `json:"content_type"`
+	Rank        int    `json:"rank"`
+	Total       int    `json:"total"`
+}
+
 // MessagePageItem holds the shared message fields of GET /api/v3/threads/{thread_id}/messages.
 type MessagePageItem struct {
 	Attachment       *MessageAttachment  `json:"attachment,omitempty"`
@@ -226,6 +236,7 @@ type MessagePageItem struct {
 	RemovedAt        *string             `json:"removed_at"`
 	ReplyTo          *int64              `json:"reply_to"`
 	ReplyToDefaulted bool                `json:"reply_to_defaulted"`
+	ReplyToFile      *ReplyFile          `json:"reply_to_file,omitempty"`
 	Request          *MessagePageRequest `json:"request"`
 	SecretLike       []string            `json:"secret_like"`
 	Stakes           CardStakes          `json:"stakes,omitempty"`

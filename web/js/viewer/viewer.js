@@ -35,10 +35,10 @@ export { recordImages } from './viewer-register.js';
 
 /**
  * The options of `openImage`: `liste` the images to browse (else the thread's known ones),
- * `index` the one shown first, `repondre` whether "Reply" is offered, `assemblage` the
+ * `index` the one shown first, `answerable` whether "Reply" is offered, `assemblage` the
  * document assembly behind a deck, `telecharger` the download of the shown image.
  * @typedef {{
- *   liste?: ViewerImage[], index?: number, repondre?: boolean, assemblage?: DeckAssembly | null,
+ *   liste?: ViewerImage[], index?: number, answerable?: boolean, assemblage?: DeckAssembly | null,
  *   telecharger?: (item: ViewerImage) => void
  * }} OpenOptions
  */
@@ -125,7 +125,7 @@ function createViewerState(tid, attachment, load, opts) {
   const list = own || knownImages(tid) || [];
   const i = own ? Math.min(Math.max(0, opts.index || 0), list.length - 1) : Math.max(0, indexById(list, attachment.id));
   return {
-    tid, list, i, own: !!own, answerValue: opts.repondre !== false && !own,
+    tid, list, i, own: !!own, answerValue: opts.answerable !== false && !own,
     before: /** @type {HTMLElement|null} */ (document.activeElement), load, opts,
     A: opts.assemblage || null,
     view: { w: 1, h: 1 }, size: { w: 1, h: 1, max: ZOOM_MAX }, state: { z: 1, x: 0, y: 0 }, currentItem: 0,

@@ -21,9 +21,10 @@ import { markRead } from '../threads/thread-cards.js';
  * @param {string | null} [forWhom]
  * @param {number | null} [aAnswers]
  * @param {((err: unknown) => void) | null} [onError]
+ * @param {number | null} [replyFile] the file of the replied message the reply answers
  * @returns {Promise<import('../../../tests/front/types/api.generated.js').MessagingUiPostedMessage | boolean>}
  */
-export async function ptPost(threadId, content, status, docWatching, forWhom, aAnswers, onError) {
+export async function ptPost(threadId, content, status, docWatching, forWhom, aAnswers, onError, replyFile) {
   // The server bound is refused here, with the reason, rather than cut without warning; the
   // cap and the code-point count come from message-length-pure.js.
   const tooLong = messageTooLong(content, MESSAGE_MAX, 'pt.msg_too_long');
@@ -42,7 +43,8 @@ export async function ptPost(threadId, content, status, docWatching, forWhom, aA
     const body = { thread_id: threadId, content };
     if (docWatching != null) body.viewing_doc = docWatching;
     if (forWhom) body.for = forWhom;
-    if (aAnswers) body.reply_to = aAnswers; // reply on an image
+    if (aAnswers) body.reply_to = aAnswers;
+    if (aAnswers && replyFile) body.reply_to_file = replyFile; // reply on an image
     const r = await api('POST', '/api/v3/ui/message', body);
     if (r) rememberRefs(r.refs, [content]);
     // The message just written is not news. The refresh signal leaves 80 ms later: the seen

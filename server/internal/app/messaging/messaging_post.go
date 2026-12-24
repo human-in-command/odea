@@ -129,6 +129,9 @@ func (s *Service) postMessageInTx(ctx context.Context, actor domain.Actor, in Po
 		if err != nil {
 			return err
 		}
+		if err := s.validatePostReplyFile(txCtx, replyTo, replyToDefaulted, readsFrom, in.ReplyToFile); err != nil {
+			return err
+		}
 		kind, recipients, err := s.resolvePostRecipients(txCtx, actor, th, author, in, now)
 		if err != nil {
 			return err

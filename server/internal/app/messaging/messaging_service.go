@@ -223,11 +223,13 @@ type DecidePendingInviteResult struct {
 
 // PostMessageInput holds parameters for posting a message or request.
 type PostMessageInput struct {
-	ThreadID          int64
-	Content           string
-	Summary           string
-	ReplyTo           *int64
-	ReplyToSet        bool
+	ThreadID   int64
+	Content    string
+	Summary    string
+	ReplyTo    *int64
+	ReplyToSet bool
+	// ReplyToFile is one file of the replied message; it needs an explicit ReplyTo.
+	ReplyToFile       *int64
 	Files             []int64
 	IsRequest         bool
 	RequestRecipients []string

@@ -45,6 +45,7 @@ type messagesPageData struct {
 	extras             map[int64]messageExtra
 	attachmentsByMsg   map[int64]messageAttachmentResponse
 	filesByMsg         map[int64][]messageFileResponse
+	replyFilesByMsg    map[int64]domain.ReplyFile
 	secretsByMsg       map[int64]messageSecretResponse
 	secretsMap         map[string]messageSecretResponse
 	announcementsByMsg map[int64]httpx.AnnouncementResponse
@@ -172,6 +173,8 @@ func (h *Handler) buildMessagesPageJSON(ctx context.Context, actor domain.Actor,
 		timer.Mark("attachments")
 		h.loadMessageFiles(ctx, msgIDs, d)
 		timer.Mark("message_files")
+		h.loadReplyFiles(ctx, actor, msgIDs, d)
+		timer.Mark("reply_files")
 		h.loadMessageExtras(ctx, actor, threadID, msgIDs, d)
 		timer.Mark("message_extras")
 		h.loadMessageSecrets(ctx, threadID, d)
