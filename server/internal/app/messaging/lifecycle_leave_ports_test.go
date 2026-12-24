@@ -97,6 +97,10 @@ func (r *stubLifecycleLeaveRepo) StopActiveWakeupsForThread(_ context.Context, t
 func (r *stubLifecycleLeaveRepo) WithdrawWakeup(_ context.Context, threadID int64, number int, reason string, _ time.Time) (domain.Wakeup, error) {
 	return r.withdrawnWakeup, nil
 }
+func (r *stubLifecycleLeaveRepo) CreateWakeup(_ context.Context, w domain.Wakeup) (domain.Wakeup, error) {
+	w.Number = 1
+	return w, nil
+}
 func (r *stubLifecycleLeaveRepo) ListWakeups(_ context.Context, threadID int64, includeAll bool) ([]domain.Wakeup, error) {
 	return r.listedWakeups, nil
 }

@@ -122,6 +122,14 @@ func (s *Service) CreateWakeup(ctx context.Context, actor domain.Actor, in Creat
 	}, nil
 }
 
+func wakeupSetContent(th domain.Thread, wk domain.Wakeup, handle string) string {
+	content := fmt.Sprintf("Wakeup #%d scheduled for %s.", wk.Number, wk.FirstFireAt.UTC().Format(time.RFC3339))
+	if th.TeamID == nil && handle != "" {
+		content = fmt.Sprintf("Wakeup #%d scheduled for %s by %s.", wk.Number, wk.FirstFireAt.UTC().Format(time.RFC3339), handle)
+	}
+	return content
+}
+
 // postWakeupSetLine writes the system line that says a wakeup was scheduled.
 func (s *Service) postWakeupSetLine(txCtx context.Context, th domain.Thread, actor domain.Actor, ident resolvedActorIdentity, wk domain.Wakeup, body string, now time.Time) (domain.Message, error) {
 	wakeEvent, wakeData, err := domain.EncodeEventFields(domain.WakeEvent{
@@ -143,7 +151,7 @@ func (s *Service) postWakeupSetLine(txCtx context.Context, th domain.Thread, act
 		Kind:            domain.MessageKindSystem,
 		CausedByAgent:   &ident.agentID,
 		CausedBySession: ident.sessionID,
-		Content:         fmt.Sprintf("Wakeup #%d scheduled for %s.", wk.Number, wk.FirstFireAt.UTC().Format(time.RFC3339)),
+		Content:         wakeupSetContent(th, wk, ident.handle),
 		Event:           wakeEvent,
 		EventData:       wakeData,
 		CreatedAt:       now,
