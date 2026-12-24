@@ -24802,10 +24802,10 @@ components:
           enum:
             - deck_question_not_shown
             - deck_without_question
+            - next_version_in_draft
             - panels_without_recommended
             - panels_without_title
             - questions_without_file
-            - next_version_in_draft
         message:
           type: string
     Apiv3DeckWrittenResponse:
