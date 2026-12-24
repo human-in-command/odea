@@ -116,7 +116,7 @@ func TestDeckWarningNextVersionInDraftCases(t *testing.T) {
 		{"a delivered version is not in draft", Deck{State: "ready", Round: 2, ReviewedAt: answered, Audience: "human"}, 0},
 		{"a reviewed version is not in draft", Deck{State: "reviewed", Round: 2, ReviewedAt: answered, Audience: "human"}, 0},
 		{"a deck for agents never shows it", Deck{State: "draft", Round: 2, ReviewedAt: answered, Audience: "agents"}, 0},
-		{"a document to read never shows it", Deck{State: "draft", Round: 2, ReviewedAt: answered, Audience: "human", Nature: string(DeckNatureRead)}, 0},
+		{"a document to read shows it too", Deck{State: "draft", Round: 2, ReviewedAt: answered, Audience: "human", Nature: string(DeckNatureRead)}, 1},
 		{"an archived deck does not show it", Deck{State: "draft", Round: 2, ReviewedAt: answered, Audience: "human", ArchivedAt: &testTime}, 0},
 	}
 	for _, c := range cases {
