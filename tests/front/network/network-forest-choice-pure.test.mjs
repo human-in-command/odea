@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { frameOfDiscussion, frameOfSession, linksOf } from '../../../web/js/network/network-forest-choice-pure.js';
+import { answeringHeads, frameOfDiscussion, frameOfSession, linksOf } from '../../../web/js/network/network-forest-choice-pure.js';
 import { MINUTE_MS } from '../../../web/js/network/network-forest-messages-pure.js';
 
 const T0 = Date.UTC(2026, 11, 24, 10, 0);
@@ -51,4 +51,11 @@ test('the view of a discussion holds its people and its top, and the session vie
   assert.equal(alone.x, 5);
   const kin = frameOfSession([{ x: 0, z: 0 }, { x: 800, z: 0 }], 1000, Infinity, 100);
   assert.ok(kin.d > 1300);
+});
+
+test('with a choice only the badges of its lineages answer; without one, all do', () => {
+  const heads = [{ id: 'a1' }, { id: 'b1' }];
+  const links = { people: new Map([['a1', 1]]), threads: new Set() };
+  assert.deepEqual(answeringHeads(heads, links), [{ id: 'a1' }]);
+  assert.deepEqual(answeringHeads(heads, null), heads);
 });

@@ -3,7 +3,7 @@
 import { currentAppLanguage, tp } from '../i18n/i18n-pure.js';
 import { motionMs, ZOOM_EASE_MS } from './network-view-gestures-pure.js';
 import {
-  approachInstant, bandShift, DISTANCE, easeToFrame, eyeOf, FLY_EASE_MS, flyStep, HOME, hourCandidates, hourStep, hourTicks,
+  approachInstant, bandMove, bandShift, DISTANCE, easeToFrame, eyeOf, FLY_EASE_MS, flyStep, HOME, hourCandidates, hourStep, hourTicks,
   INSTANT_EASE_MS, levelOf, playedTo, rayToPlane, skyTarget, clamp, UNIT, zoomAround, zoomStep,
 } from './network-forest-camera-pure.js';
 import { viewShown } from './network-forest-look-pure.js';
@@ -169,9 +169,7 @@ function step(v, now) {
   if (shift !== 0) {
     const px = (screenOf(v, s.x, s.y, s.z).y - screenOf(v, s.x, s.y + 100, s.z).y) / 100;
     if (Math.abs(px) > 1e-6) {
-      const dy = shift * v.height / px;
-      if (s.frameTo) s.frameTo.y = s.y + dy;
-      else s.y += dy;
+      bandMove(s, s.frameTo, shift * v.height / px);
     }
   }
   placeCamera(v);
@@ -511,9 +509,9 @@ function namesFrame(v, atMs, at, s, nowMs) {
  * @returns {{ x: number, y: number, w: number, h: number }[]} the boxes of the buttons over the view, in its pixels, kept free of names
  */
 function chromeBoxes(v) {
-  const r = v.root.getBoundingClientRect(), k = v.sky.getBoundingClientRect();
-  if (k.width === 0) return [];
-  return [{ x: k.left - r.left, y: k.top - r.top, w: k.width, h: k.height }];
+  const r = v.root.getBoundingClientRect();
+  return [v.sky, ...document.querySelectorAll('#view-reseau .graph-tools')].map((el) => el.getBoundingClientRect())
+    .filter((k) => k.width > 0).map((k) => ({ x: k.left - r.left, y: k.top - r.top, w: k.width, h: k.height }));
 }
 
 /**

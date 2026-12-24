@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  addZoom, approachInstant, bandShift, dragTurn, easeToFrame, easeToward, eyeOf, flyStep, HOME, hourCandidates, hourStep, hourTicks,
+  addZoom, approachInstant, bandMove, bandShift, dragTurn, easeToFrame, easeToward, eyeOf, flyStep, HOME, hourCandidates, hourStep, hourTicks,
   levelOf, playedTo, rayToPlane, skyTarget, slideBy, wheelZoom, zoomAround, zoomStep,
 } from '../../../web/js/network/network-forest-camera-pure.js';
 import { PINCH_ZOOM, WHEEL_ZOOM_PER_PX } from '../../../web/js/network/network-view-gestures-pure.js';
@@ -148,13 +148,8 @@ test('a framing reaches its view, and the band moves the frame rather than fight
   let done = false;
   for (let i = 0; i < 4000 && !done; i++) {
     done = easeToFrame(cam, frame, 16, 130);
-    const p = 0.5 - (at - cam.y) * k;
-    const shift = bandShift(p);
-    if (shift !== 0) {
-      const dy = shift / k;
-      if (done) cam.y += dy;
-      else frame.y = cam.y + dy;
-    }
+    const shift = bandShift(0.5 - (at - cam.y) * k);
+    if (shift !== 0) bandMove(cam, done ? null : frame, shift / k);
   }
   assert.equal(done, true);
   const p = 0.5 - (at - cam.y) * k;

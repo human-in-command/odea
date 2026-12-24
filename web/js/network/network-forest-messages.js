@@ -2,7 +2,7 @@
 
 import { GROUND_Y, UNIT } from './network-forest-camera-pure.js';
 import {
-  activeThreads, archPoints, bezierCurve, dosageGoal, dosageRaw, dosageStep, HUMAN_POINT, legPoints, liveLinksAt, MINUTE_MS,
+  activeThreads, archPoints, bezierCurve, dosageGoal, dosageRaw, dosageStep, HUMAN_POINT, legPoints, liveLink, MINUTE_MS,
   piecesOf, talkingAt, WEB_SEGMENTS,
 } from './network-forest-messages-pure.js';
 
@@ -310,13 +310,18 @@ export function setMessages(m, model) {
       }
     }
   }
-  for (const h of liveLinksAt(model.humans, model.nowMs)) {
+  for (const h of model.humans) {
     const y = Y(h.atMs), q = [h.node.x, y, h.node.z], a = [HUM[0], y, HUM[2]];
     const at = (/** @type {number} */ k) => [a[0] + (q[0] - a[0]) * k, y, a[2] + (q[2] - a[2]) * k];
     gold.push(...farSegments(bezierCurve(a, at(0.33), at(0.67), q, WEB_SEGMENTS), { c: m.palette.gold, w: 4.4, kind: 5, t: y, o: 0.78, root: h.root },
       Math.hypot(q[0] - a[0], q[2] - a[2])));
     gold.push(...farSegments(legPoints(h.place, y, q), { c: m.palette.gold, w: 4.4, kind: 5, t: y, o: 0.78, root: h.root },
       Math.hypot(h.place.x - q[0], h.place.z - q[2])));
+  }
+  if (model.humans.length > 0) {
+    for (let y = Y(model.nowMs - 1200 * MINUTE_MS); y < GROUND_Y; y += 60) {
+      gold.push({ a: [HUM[0], y, HUM[2]], b: [HUM[0], y + 60, HUM[2]], c: m.palette.gold, w: 6, kind: 5, t: y, o: 0.5 });
+    }
   }
   model.islands.forEach((isl, idx) => {
     const r = isl.R + 46, ring = [];
@@ -471,17 +476,14 @@ function frameNow(m, f) {
   presentLit.needsUpdate = true;
   fillQuads(m.parts.glows, glows, 8);
   const hy = f.at + HUM[1], goldGlows = [], dyn = [], seen = new Set();
-  for (const h of /** @type {any[]} */ (liveLinksAt(m.humans, f.atMs))) {
-    if (seen.has(h.root)) continue;
+  for (const h of m.humans) {
+    if (!liveLink(h.atMs, f.atMs) || seen.has(h.root)) continue;
     seen.add(h.root);
     const s = h.place;
     dyn.push(...segments(bezierCurve([HUM[0], hy, HUM[2]], [s.x / 2, hy + 30, (HUM[2] + s.z) / 2], [s.x, f.at + 260, s.z], [s.x, f.at + 6, s.z], 18),
       { c: m.palette.gold, o: 0.75, w: 5, kind: 2, t: 0 }));
   }
-  if (dyn.length > 0) {
-    for (let y = f.at - 1200 * UNIT; y < GROUND_Y; y += 60) dyn.push({ a: [HUM[0], y, HUM[2]], b: [HUM[0], y + 60, HUM[2]], c: m.palette.gold, o: 0.5, w: 6, kind: 2, t: 0 });
-    goldGlows.push(HUM[0], hy, HUM[2], 210, ...m.palette.gold, 0.9 * (1 - 0.8 * f.focus), HUM[0], hy, HUM[2], 60, 1, 0.93, 0.7, 1);
-  }
+  if (dyn.length > 0) goldGlows.push(HUM[0], hy, HUM[2], 210, ...m.palette.gold, 0.9 * (1 - 0.8 * f.focus), HUM[0], hy, HUM[2], 60, 1, 0.93, 0.7, 1 - 0.8 * f.focus);
   fillQuads(m.parts.goldGlows, goldGlows, 8);
   fillLines(m.parts.dyn.geometry, dyn);
 }

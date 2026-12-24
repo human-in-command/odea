@@ -70,6 +70,16 @@ export function easeToward(current, target, dtMs, tauMs) {
 }
 
 /**
+ * @param {Camera} camera the camera, moved in place when no frame is set
+ * @param {{ y: number } | null} frame the view being reached, moved in place instead while there is one
+ * @param {number} dy the height the band asks for, from the camera's place
+ */
+export function bandMove(camera, frame, dy) {
+  if (frame) frame.y = camera.y + dy;
+  else camera.y += dy;
+}
+
+/**
  * @param {Camera} camera the camera, moved in place toward the frame
  * @param {{ x: number, y: number, z: number, d: number }} frame the view to reach
  * @param {number} dtMs

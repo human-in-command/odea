@@ -201,16 +201,6 @@ export function liveLink(atMs, nowMs) {
 }
 
 /**
- * @template {{ atMs: number }} T
- * @param {T[]} links the links of the human, all kept in the model
- * @param {number} atMs the instant looked at
- * @returns {T[]} the links live at the instant
- */
-export function liveLinksAt(links, atMs) {
-  return links.filter((l) => liveLink(l.atMs, atMs));
-}
-
-/**
  * @param {Curve[]} curves the curves of one discussion, in time order, each with its node
  * @param {Map<string, Span>} spans the span of each lineage: from its first life to its last
  * @returns {Web[]} the stretches of time in which the discussion has two people or more alive and a node

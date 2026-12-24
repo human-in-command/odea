@@ -42,6 +42,16 @@ export function linksOf(choice, threads, atMs) {
 }
 
 /**
+ * @template {{ id: string }} T
+ * @param {T[]} heads the badges a click may reach, each by its lineage
+ * @param {Links | null} links the links of the active choice, or null without one
+ * @returns {T[]} the badges that answer: all of them without a choice, the linked ones with it
+ */
+export function answeringHeads(heads, links) {
+  return links ? heads.filter((h) => links.people.has(h.id)) : heads;
+}
+
+/**
  * @param {{ x: number, z: number }[]} places the people and the nodes of a discussion up to the instant
  * @param {number} at the height of the instant
  * @param {number} startY the height of its first message

@@ -2,7 +2,7 @@
 
 import { levelOf } from './network-forest-camera-pure.js';
 import { PICK_RADIUS } from './network-forest-look-pure.js';
-import { frameOfDiscussion, frameOfSession, linksOf } from './network-forest-choice-pure.js';
+import { answeringHeads, frameOfDiscussion, frameOfSession, linksOf } from './network-forest-choice-pure.js';
 import { nameBoxes } from './network-forest-names.js';
 import { pickTarget } from './network-forest-pick-pure.js';
 import { archPoints, MINUTE_MS as MINUTE } from './network-forest-messages-pure.js';
@@ -32,7 +32,8 @@ export function pickAt(v, x, y) {
   const minute = Math.floor(Date.now() / MINUTE) * MINUTE, atMs = minute + v.state.at * MINUTE;
   /** @type {{ id: string, points: { x: number, y: number }[] }[]} */
   const lines = [];
-  const linked = v.currentChoice ? linksOf(v.currentChoice, v.msg ? v.msg.threads : [], atMs).threads : null;
+  const links = v.currentChoice ? linksOf(v.currentChoice, v.msg ? v.msg.threads : [], atMs) : null;
+  const linked = links ? links.threads : null;
   for (const t of v.msg ? v.msg.threads : []) {
     const web = t.webs.find((/** @type {any} */ w) => atMs >= w.y0Ms && atMs < w.y1Ms);
     if (!web || (linked && !linked.has(t.thread))) continue;
@@ -43,11 +44,11 @@ export function pickAt(v, x, y) {
   }
   const columns = v.columns.map((/** @type {{ chain: any[], place: { x: number, z: number } }} */ column) =>
     ({ id: column.chain[0].code, ...screenOf(v, column.place.x, at, column.place.z) }));
-  const heads = v.columns.filter((/** @type {any} */ column) => lifeAt(column.chain, atMs))
+  const heads = /** @type {{ id: string, x: number, y: number }[]} */ (answeringHeads(v.columns.filter((/** @type {any} */ column) => lifeAt(column.chain, atMs))
     .map((/** @type {{ chain: any[], place: { x: number, z: number } }} */ column) => {
       const p = screenOf(v, column.place.x, at + 2, column.place.z);
       return { id: column.chain[0].code, x: p.x, y: p.y - HEAD_LIFT };
-    });
+    }), links));
   const names = nameBoxes(v.names, (/** @type {number} */ px, /** @type {number} */ py, /** @type {number} */ pz) => projectOf(v, px, py, pz));
   const hit = pickTarget({ names, heads, lines, columns }, x - r.left, y - r.top, PICK_RADIUS);
   if (!hit) return null;
