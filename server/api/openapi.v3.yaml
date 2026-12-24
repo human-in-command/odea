@@ -45404,7 +45404,6 @@ components:
         summary:
           type: string
         thread_closed_at:
-          description: 'ThreadClosedAt is when the thread closed: the question can no longer be answered.'
           type: string
         thread_id:
           type: integer
@@ -45414,7 +45413,6 @@ components:
           description: Waiting is true while For You still waits for the person on this question.
           type: boolean
         withdrawn_at:
-          description: WithdrawnAt is when the question was withdrawn or closed; WithdrawnBy tells by whom, absent for a question withdrawn before that was recorded.
           type: string
         withdrawn_by:
           type: string

@@ -47,6 +47,9 @@ test('a closed thread: its own line, or none when the question was settled by a 
   // answered before the thread closed: the thread line does not say "no answer"
   const answered = item(4, { answered_at: 't', answered_by_name: 'Alex', thread_closed_at: at });
   assert.deepEqual([settledByThread(answered), threadNote(answered)], [false, { key: 'frise.thread_closed' }]);
+  // an automatic answer sent before the thread closed: answered, so no "no answer" line
+  const auto = item(6, { answered_at: null, auto: { status: 'sent', option: 0, sent_at: 't' }, thread_closed_at: at });
+  assert.deepEqual([settledBy(auto), settledByThread(auto), threadNote(auto)], ['auto', false, { key: 'frise.thread_closed' }]);
   // an open thread: no line
   assert.equal(threadNote(item(5, { withdrawn_at: 't', withdrawn_by: 'author' })), null);
 });

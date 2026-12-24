@@ -79,7 +79,7 @@ export function settledBy(item) {
  * @returns {boolean}
  */
 export function settledByThread(item) {
-  return !item.answered_at && !item.withdrawn_at && !!item.thread_closed_at;
+  return settledBy(item) === 'closed' && !item.withdrawn_at && !!item.thread_closed_at;
 }
 
 /**

@@ -175,7 +175,6 @@ func TestForYouHistoryTellsWhoClosedAQuestion(t *testing.T) {
 		if err := json.Unmarshal(raw, &got); err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
-		// A key left out of the response is absent from got: its value is empty.
 		for _, key := range []string{"withdrawn_at", "withdrawn_by", "thread_closed_at"} {
 			if string(got[key]) != tc.want[key] {
 				t.Errorf("%s: %s = %s, want %s", name, key, got[key], tc.want[key])
