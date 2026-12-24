@@ -135,9 +135,28 @@ export const presence = (/** @type {Column} */ c, /** @type {number} */ at) => (
 /** Whether a column ended too long ago to be part of the shape of the present. */
 export const gone = (/** @type {Column} */ c, /** @type {number} */ now) => c.end < now - GONE_MS;
 
-/** The columns of a project that show on the period. @param {Column[]} columns @param {string} repo @param {number} now */
-export const shownOfProject = (columns, repo, now) =>
-  columns.filter((c) => c.repo === repo && c.born < now && c.end > now - REACH_MS);
+/**
+ * The columns of a project that show on the period looked at.
+ *
+ * @param {Column[]} columns @param {string} repo @param {number} now
+ * @param {number} [reach] how far down the view goes (`reachOf`)
+ */
+export const shownOfProject = (columns, repo, now, reach = REACH_MS) =>
+  columns.filter((c) => c.repo === repo && c.born < now && c.end > now - reach);
+
+/**
+ * The columns that make the shape of a project: those of the present, else those of its period,
+ * else all of them. Never a matter of the instant looked at, so that no column moves while one
+ * goes through time.
+ *
+ * @param {Column[]} columns @param {string} repo @param {number} now
+ */
+export function shapeOf(columns, repo, now) {
+  const all = columns.filter((c) => c.repo === repo && c.born < now), present = all.filter((c) => !gone(c, now));
+  if (present.length) return present;
+  const period = shownOfProject(all, repo, now);
+  return period.length ? period : all;
+}
 
 /**
  * Where the columns of a project stand: the crowns of those each launched, spread across the
@@ -150,15 +169,25 @@ export const shownOfProject = (columns, repo, now) =>
  * @returns {Map<string, {x: number, z: number}>}
  */
 export function facePlaces(columns, members, said, now = 0) {
-  const old = columns.filter((c) => gone(c, now)), core = columns.filter((c) => !gone(c, now));
+  const core = columns.filter((c) => !gone(c, now));
   const out = seated(core.length ? core : columns, members, said);
   if (!core.length) return out;
-  old.forEach((c, i) => {
-    // a wide, shallow arc far behind
-    const q = ((i * 0.618) % 1) * 2 - 1;
-    out.set(c.id, { x: q * GROUND * 1.2, z: -GROUND * (1.2 + 0.5 * ((i * 0.382) % 1)) });
-  });
+  if (core.length < columns.length) for (const [id, q] of behindPlaces(columns.filter((c) => gone(c, now)))) out.set(id, q);
   return out;
+}
+
+/**
+ * The places of those long ended, on a wide, shallow arc far behind: the latest ended first,
+ * so that looking further back only adds places after those already taken.
+ *
+ * @param {Column[]} columns
+ * @returns {Map<string, {x: number, z: number}>}
+ */
+export function behindPlaces(columns) {
+  return new Map([...columns].sort((a, b) => b.end - a.end || (a.id < b.id ? -1 : 1)).map((c, i) => {
+    const q = ((i * 0.618) % 1) * 2 - 1;
+    return [c.id, { x: q * GROUND * 1.2, z: -GROUND * (1.2 + 0.5 * ((i * 0.382) % 1)) }];
+  }));
 }
 
 /** The places of those that make the shape. */

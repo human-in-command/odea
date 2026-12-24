@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AT_LOWEST, inSight, reachOf, byCode, columnsOf, contextAt, facePlaces, lineageOf, presence, radiusOf, veilsOf, withContext, worksAt } from '../../../web/js/network/network-face-pure.js';
+import { AT_LOWEST, behindPlaces, shapeOf, shownOfProject, inSight, reachOf, byCode, columnsOf, contextAt, facePlaces, lineageOf, presence, radiusOf, veilsOf, withContext, worksAt } from '../../../web/js/network/network-face-pure.js';
 
 const H = 3600000, now = Date.parse('2026-01-02T12:00:00Z');
 const iso = (ms) => new Date(ms).toISOString();
@@ -67,4 +67,21 @@ test('the instant looked at stays in sight, with some past under it', () => {
     assert.equal(inSight(at, at), Math.min(at, AT_LOWEST));
   }
   assert.ok(inSight(0.95, 0.9) > AT_LOWEST);
+});
+
+test('looking further back than the period shows those that ended before it, in the shape', () => {
+  const columns = [{ id: 'x', repo: 'a', born: now - 20 * H, end: now - 12 * H }];
+  assert.equal(shownOfProject(columns, 'a', now).length, 0);
+  assert.equal(shownOfProject(columns, 'a', now, reachOf(now - 14 * H, now)).length, 1);
+});
+
+test('no column moves as one looks further back', () => {
+  const ended = (id, ago) => ({ id, repo: 'a', born: now - 22 * H, end: now - ago });
+  const near = [ended('b', 3 * H), ended('c', 5 * H)], far = [ended('d', 12 * H), ...near];
+  const before = behindPlaces(near), after = behindPlaces(far);
+  for (const [id, place] of before) assert.deepEqual(after.get(id), place);
+  const alive = { id: 'e', repo: 'a', born: now - H, end: Infinity };
+  assert.deepEqual(shapeOf([...far, alive], 'a', now), [alive]);
+  assert.deepEqual(shapeOf(far, 'a', now).map((c) => c.id), ['b', 'c']);
+  assert.deepEqual(shapeOf([far[0]], 'a', now).map((c) => c.id), ['d']);
 });
