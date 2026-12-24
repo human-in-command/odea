@@ -81,6 +81,7 @@ export function redress() {
 export function vizHuman(n) {
   const r = radiusHuman(n);
   const o = rendered().humain(n, r);
+  if (rendered().circuit && o.pbr) for (const part of [o.ring, o.extras?.[0]?.obj]) if (part) part.visible = false;
   graph.hviz.set(n.id, born({ n, sph: o.sph, ring: o.ring, halo: o.halo, extras: o.extras,
     pbr: !!o.pbr, base: r, dim: false }, o.grp));
   return o.grp;

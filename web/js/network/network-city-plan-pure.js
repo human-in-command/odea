@@ -98,7 +98,7 @@ export function planCity(members, r = G5, kept) {
   const first = [...m].sort((a, b) => (b.rank || 0) - (a.rank || 0)
     || Math.hypot(a.lx || 0, a.lz || 0) - Math.hypot(b.lx || 0, b.lz || 0))[0];
   if (first) first.head = true;
-  return { m, R: size, usual: size * ROOM / apart, kept: /** @type {Ground} */ ({ size, seats }) };
+  return { m, R: size, usual: Math.max(size * ROOM / apart, spacing * WIDE * Math.sqrt(m.length)), kept: /** @type {Ground} */ ({ size, seats }) };
 }
 
 /** How much wider than deep the city spreads, so that it fills a screen. */

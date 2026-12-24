@@ -1,11 +1,6 @@
 // @ts-check
-/*
- * Odea v2 — network-circuit-tracks-pure.js: what the Circuit gives the city's shared functions.
- *
- * Pure logic: neither DOM nor network.
- */
 
-export const CIRCUIT_TRUNK = 0.35;
+export const CIRCUIT_ROUTING = { trunk: 0.35, rounds: 4 };
 export const CIRCUIT_SEATING = { crossing: 150, orders: 200 };
 export const CIRCUIT_GROUNDS = { clear: 210, behind: 130, plate: 105 };
 export const CIRCUIT_HUMAN = 19;

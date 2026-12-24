@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { circuitSpread, circuitTrackWidth, trackHeat, trackOpacity, CIRCUIT_GROUNDS, CIRCUIT_HUMAN, CIRCUIT_TRUNK } from '../../../web/js/network/network-circuit-tracks-pure.js';
+import { circuitSpread, circuitTrackWidth, trackHeat, trackOpacity, CIRCUIT_GROUNDS, CIRCUIT_HUMAN, CIRCUIT_ROUTING } from '../../../web/js/network/network-circuit-tracks-pure.js';
 import { ROUND, lengthOf, trackRouter, waysOf } from '../../../web/js/network/network-city-tracks-pure.js';
 import { placeCircuitGrounds } from '../../../web/js/network/network-city-plan-pure.js';
 
@@ -25,7 +25,7 @@ const towers = [['a1', -300, 80], ['a2', -220, 80], ['a3', -260, 190], ['a4', -3
 const nets = [{ id: 't1', ends: ['a1', 'a2'] }, { id: 't2', ends: ['a1', 'a2', 'a3', 'a4'] }, { id: 't3', ends: ['b1', 'b2', 'b3', 'me'] },
   { id: 't4', ends: ['a2', 'me'] }, { id: 't5', ends: ['b1', 'me'] }, { id: 't6', ends: ['a3', 'b3'] }];
 const laid = (how) => { const router = trackRouter(towers, plots, nets, new Map(), how); router.lay(); return router.board; };
-const circuit = { trunk: CIRCUIT_TRUNK, human: 'me' };
+const circuit = { ...CIRCUIT_ROUTING, human: 'me' };
 
 test('without settings the board is the one of the city, to the unit', () => {
   assert.deepEqual(laid(undefined), laid({}));

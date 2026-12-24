@@ -22,7 +22,8 @@ const ROUNDS = 3;
 const side = (/** @type {At} */ a, /** @type {At} */ b, /** @type {At} */ c) => (b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x);
 
 /** @param {Laid} laid @returns {Run[]} */
-const runsOf = (laid) => laid.tracks.map(({ points }) => {
+const runsOf = (laid) => laid.tracks.map(({ points: whole, drawn }) => {
+  const points = drawn || whole;
   const xs = points.map((p) => p.x), zs = points.map((p) => p.z);
   return { points, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) };
 });
@@ -50,11 +51,11 @@ function crossed(a, b, towers) {
  * Takes up the tracks that cross, the worst first, one net at each `step`.
  * @param {Map<string, Laid>} board @param {Tower[]} towers
  * @param {string[]} free the nets that may move: a track laid before keeps its bed
- * @param {{again: (id: string) => Generator<Laid>, set: (id: string, laid: Laid) => void, price: (laid: Laid) => number}} hands
+ * @param {{again: (id: string) => Generator<Laid>, set: (id: string, laid: Laid) => void, price: (laid: Laid) => number, rounds?: number}} hands
  *   `again`: other ways for a net, the board free of it; `set`: lays one of them; `price`: what it
  *   costs by itself
  */
-export function rerouter(board, towers, free, { again, set, price }) {
+export function rerouter(board, towers, free, { again, set, price, rounds = ROUNDS }) {
   const runs = new Map([...board].map(([id, laid]) => [id, runsOf(laid)]));
   const costOf = (/** @type {string} */ id, /** @type {Run[]} */ own) => {
     let sum = 0;
@@ -73,7 +74,7 @@ export function rerouter(board, towers, free, { again, set, price }) {
   return function step() {
     const id = queue.pop();
     if (id === undefined) {
-      if (!won || round >= ROUNDS) return true;
+      if (!won || round >= rounds) return true;
       fill();
       return !queue.length;
     }

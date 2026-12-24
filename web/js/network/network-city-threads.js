@@ -12,7 +12,7 @@
 import { releaseLater } from './network-release.js';
 import { askRings, clearRings, drawRings, goldWay, hungAt, theHuman } from './network-city-rings.js';
 import { circuitTracks, reveal } from './network-circuit-tracks.js';
-import { CIRCUIT_HUMAN, CIRCUIT_TRUNK, circuitTrackWidth } from './network-circuit-tracks-pure.js';
+import { CIRCUIT_HUMAN, CIRCUIT_ROUTING, circuitTrackWidth } from './network-circuit-tracks-pure.js';
 import { groundTint } from './network-city-towers.js';
 import { dropOf } from './network-city-drop-pure.js';
 import { MESSAGE_LIFT, THREAD_LIFT, groundRing, thereAt } from './network-city-threads-pure.js';
@@ -75,7 +75,7 @@ export function askBoard(towers, plots) {
   g.cityStamp = (g.cityStamp || 0) + 1;
   const round = !!rendered().circuit, me = round ? theHuman() : null;
   if (me) towers = [...towers, { id: me.id, repo: '', x: 0, z: 0, r: CIRCUIT_HUMAN }];
-  const how = me ? { trunk: CIRCUIT_TRUNK, human: me.id } : {};
+  const how = me ? { ...CIRCUIT_ROUTING, human: me.id } : {};
   if (g.cityBoardRound !== round) { g.cityBoardRound = round; g.cityBoard = g.cityHubs = g.cityWays = null; }
   const { nets, hung } = threadNets();
   askRings(hung.map((n) => ({ ...n, wrote: writers(g, n.id) })), towers);
@@ -196,8 +196,6 @@ function standOnHubs(/** @type {any} */ g) {
 /** What the overview says of a thread. */
 const threadOf = (/** @type {any} */ g, /** @type {string} */ id) => g.nodes.get(id)?.fil;
 
-const crossColor = () => paletteScene().fil.actif;
-
 /** By steps of a tenth, so that few lots are drawn. */
 const brightness = (/** @type {number} */ said) => Math.round((OPACITY.spoken + (OPACITY.most - OPACITY.spoken) * Math.min(1, Math.sqrt((said - 1) / (FULL - 1)))) * 10) / 10;
 
@@ -214,7 +212,7 @@ function forward(/** @type {any} */ g, /** @type {string} */ id) {
  */
 function lots(g, V) {
   /** @type {Map<string, {color: any, opacity: number, points: number[]}>} */ const out = new Map();
-  const w = filteredWindow(), cut = replayCut();
+  const P = paletteScene(), w = filteredWindow(), cut = replayCut();
   const add = (/** @type {any} */ color, /** @type {number} */ opacity, /** @type {number[]} */ points) => {
     const key = `${color.getHexString()}|${opacity}`, lot = out.get(key) || { color, opacity, points: [] };
     out.set(key, lot);
@@ -226,7 +224,7 @@ function lots(g, V) {
     const said = hourMessages(n.fil, w, cut), way = forward(g, id);
     const opacity = way < 0 ? OPACITY.back : way > 0 ? OPACITY.picked : (said ? brightness(said) : OPACITY.silent) * (n.__absent ? 0.3 : 1);
     const repos = g.netRepos.get(id) || new Set();
-    const color = repos.size > 1 ? new V.THREE.Color(crossColor()) : groundTint(V, [...repos][0], said >= FULL || way > 0);
+    const color = repos.size > 1 ? new V.THREE.Color(P.fil.actif) : groundTint(V, [...repos][0], said >= FULL || way > 0);
     const width = trackWidth(g.netEnds.get(id)?.size || 0);
     const shown = laid.tracks.filter((/** @type {any} */ t) => shownOf(t.end) > 0.5);
     if (!laid.pad && [...(g.netEnds.get(id) || [])].some((e) => shownOf(e) <= 0.5)) continue;
@@ -303,7 +301,7 @@ export function drawCityThreads() {
   g.cityTalking = talking(g);
   discard(scene, g.cityLines);
   // the silent first: what is alive lies over it
-  g.cityLines = rendered().circuit ? circuitTracks(g, V, { cross: crossColor(), forward: (id) => forward(g, id),
+  g.cityLines = rendered().circuit ? circuitTracks(g, V, { forward: (id) => forward(g, id),
     said: (id) => hourMessages(threadOf(g, id), filteredWindow(), replayCut()) })
     : lots(g, V).sort((a, b) => a.opacity - b.opacity).map((d, i) => flat(V, d.points, d.color, d.opacity, 1 + i * 0.001));
   for (const m of g.cityLines) scene.add(m);

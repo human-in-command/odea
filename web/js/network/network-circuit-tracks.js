@@ -1,12 +1,7 @@
 // @ts-check
-/*
- * Odea v2 — network-circuit-tracks.js: the Circuit's tracks, on the ground (#2396); owns `reveal`.
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
 
 import { CIRCUIT_HUMAN, circuitTrackWidth, trackHeat, trackOpacity } from './network-circuit-tracks-pure.js';
-import { CIRCUIT_GOLD_HOT } from './network-palette-pure.js';
+import { CIRCUIT_CROSS, CIRCUIT_GOLD_HOT } from './network-palette-pure.js';
 import { THREAD_LIFT, groundRing } from './network-city-threads-pure.js';
 import { ribbonOf, pieceOf, lengthOf } from './network-city-tracks-pure.js';
 import { groundTint } from './network-city-towers.js';
@@ -25,7 +20,7 @@ function flat(V, points, color, opacity, order) {
   geometry.setAttribute('position', new V.THREE.Float32BufferAttribute(points, 3));
   const material = new V.THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: V.THREE.DoubleSide, forceSinglePass: true,
-    uniforms: { uR: reveal, uC: { value: color }, uA: { value: opacity } },
+    uniforms: { uR: reveal, uC: { value: color }, uA: { get value() { return material.opacity; } } },
     vertexShader: 'varying vec2 vG; void main(){ vG=position.xz; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.0); }',
     fragmentShader: `uniform float uR,uA; uniform vec3 uC; varying vec2 vG; void main(){ float d=uR-length(vG); if(d<0.0) discard;
       gl_FragColor=vec4(mix(vec3(1.0),uC,smoothstep(0.0,70.0,d)),uA*smoothstep(0.0,14.0,d));
@@ -33,14 +28,21 @@ function flat(V, points, color, opacity, order) {
     }`,
   });
   const mesh = new V.THREE.Mesh(geometry, material);
+  material.opacity = opacity;
   mesh.raycast = () => {};
   mesh.frustumCulled = false;
   mesh.renderOrder = order;
   return mesh;
 }
 
-/** @param {any} g @param {any} V @param {{cross: string, forward: (id: string) => number, said: (id: string) => number}} read @returns {any[]} */
-export function circuitTracks(g, V, { cross, forward, said }) {
+/** @param {any} V @param {{x: number, z: number, R: number}} island @param {any} color @param {boolean} light */
+export const circuitGround = (V, island, color, light) => [
+  flat(V, groundRing(island, island.R, 0.2, 0, 96), new V.THREE.Color(color), light ? 0.055 : 0.1, -2),
+  flat(V, groundRing(island, island.R, 0.4, (island.R - 1.6) / island.R, 160), new V.THREE.Color(color), light ? 0.75 : 0.6, -1),
+];
+
+/** @param {any} g @param {any} V @param {{forward: (id: string) => number, said: (id: string) => number}} read @returns {any[]} */
+export function circuitTracks(g, V, { forward, said }) {
   const P = paletteScene(), light = P.clair, me = theHuman();
   const paper = new V.THREE.Color(getComputedStyle(document.documentElement).getPropertyValue('--view-ground').trim());
   /** @type {Map<string, {color: any, opacity: number, order: number, points: number[]}>} */ const out = new Map();
@@ -55,7 +57,7 @@ export function circuitTracks(g, V, { cross, forward, said }) {
     if (!n) continue;
     const mine = !!g.cityGoldIds?.has(id), way = forward(id), repos = g.netRepos.get(id) || new Set();
     const heat = trackHeat(said(id));
-    const color = mine ? gold() : repos.size > 1 ? new V.THREE.Color(cross) : groundTint(V, [...repos][0], way > 0);
+    const color = mine ? gold() : repos.size > 1 ? new V.THREE.Color(light ? CIRCUIT_CROSS.light : CIRCUIT_CROSS.dark) : groundTint(V, [...repos][0], way > 0);
     if (!light && way >= 0) color.lerp(new V.THREE.Color(mine ? CIRCUIT_GOLD_HOT : '#ffffff'), way > 0 ? 0.55 : 0.45 * heat);
     const rest = trackOpacity(heat, mine, light) * (n.__absent ? 0.3 : 1);
     const opacity = way < 0 ? BACK.track : way > 0 ? 1 : Math.round(rest * 100) / 100;

@@ -7,6 +7,7 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
+import { circuitGround } from './network-circuit-tracks.js';
 import { releaseLater } from './network-release.js';
 import { $, h } from '../core/core.js';
 import { DA, makeIsland } from './network-style.js';
@@ -81,23 +82,24 @@ function drawIsland(c, island, tints, k) {
   const shapes = makeIsland(V.THREE, island, col, islandTexture, P.additif);
   const ti = island.working ? 0 : 1;
   // in the city, on a dark ground, the disc steps back so that resting columns stand out
-  const fill = rendered().city && !P.clair ? 0.4 : rendered().circuit ? 0.5 : 1.5;
+  const fill = rendered().city && !P.clair ? 0.4 : 1.5;
   // in the city and the forest a dimmed warm tint turns brown: the warmer the tint, the greyer the ground
   const floorTint = new V.THREE.Color(col);
   if (rendered().city && !P.clair) {
     const hue = floorTint.getHSL({ h: 0, s: 0, l: 0 }).h * 2 * Math.PI;
     floorTint.lerp(new V.THREE.Color(P.gris), 0.8 * Math.max(0, 2 * Math.cos(hue - Math.PI / 6) - 1));
   }
-  const disk = shapes ? null : neutral(new V.THREE.Mesh(new V.THREE.CircleGeometry(island.R, 128),
+  const round = !!rendered().circuit, ringed = round ? circuitGround(V, /** @type {any} */ (island), col, !!P.clair).map(neutral) : null;
+  const disk = shapes || ringed ? null : neutral(new V.THREE.Mesh(new V.THREE.CircleGeometry(island.R, 128),
     basic({ color: floorTint, opacity: Math.min(1, da.disqueIle[ti] * fill * k), map: islandTexture('verre') })));
-  const edge = shapes ? null : neutral(new V.THREE.Mesh(new V.THREE.RingGeometry(island.R - da.bordIle[ti], island.R, 160),
+  const edge = shapes || ringed ? null : neutral(new V.THREE.Mesh(new V.THREE.RingGeometry(island.R - da.bordIle[ti], island.R, 160),
     basic({ color: col, opacity: island.working ? 0.95 : 0.5, side: V.THREE.DoubleSide, forceSinglePass: true })));
   if (edge) { edge.rotation.x = -Math.PI / 2; edge.position.set(island.x, 0.4, island.z); edge.renderOrder = -1; }
   if (disk) { disk.rotation.x = -Math.PI / 2; disk.position.set(island.x, 0.2, island.z); disk.renderOrder = -2; }
   // In Editorial, crown every repository platform with a brushed silver 3D metallic outer rim
   // while preserving the vivid tinted translucent disc and inner color edge.
   let metalRim = null;
-  if (P.editorial) {
+  if (P.editorial && !round) {
     metalRim = neutral(new V.THREE.Mesh(
       new V.THREE.TorusGeometry(island.R, island.working ? 0.92 : 0.62, 14, 128),
       editorialSilverMat(V, { opacity: island.working ? 0.96 : 0.72, depthWrite: true }),
@@ -115,7 +117,7 @@ function drawIsland(c, island, tints, k) {
   plate.scale.set(W * kp, H * kp, 1);
   plate.renderOrder = 10;
   const ground = new V.THREE.Group();
-  if (shapes) for (const o of shapes) ground.add(neutral(o)); else ground.add(disk, edge);
+  if (ringed) ground.add(...ringed); else if (shapes) for (const o of shapes) ground.add(neutral(o)); else ground.add(disk, edge);
   if (metalRim) ground.add(metalRim);
   grp.add(ground, plate);
   const opacities = [];

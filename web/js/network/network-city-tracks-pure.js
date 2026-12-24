@@ -254,9 +254,9 @@ function trunkFrom(cells, had) {
  * waits for the whole.
  * @param {Tower[]} towers @param {Plot[]} plots @param {Net[]} nets @param {Board} [kept] the last
  *   board: a net whose ends have not moved keeps its tracks
- * @param {{trunk?: number, human?: string}} [how] `human`: their id among the towers, when they stand on the ground
+ * @param {{trunk?: number, human?: string, rounds?: number}} [how] `human`: their id among the towers, when they stand on the ground
  */
-export function trackRouter(towers, plots, nets, kept = new Map(), { trunk = 0, human } = {}) {
+export function trackRouter(towers, plots, nets, kept = new Map(), { trunk = 0, human, rounds } = {}) {
   const grid = boardGrid(towers, plots), way = wayFinder(grid, trunk), { cellOf, at, plot, used, near } = grid, claim = claims(grid);
   const towerOf = new Map(towers.map((t, i) => [t.id, i + 1])), plotOf = new Map(plots.map((p, i) => [p.repo, i + 1]));
   /** @type {Board} */ const board = new Map();
@@ -360,7 +360,7 @@ export function trackRouter(towers, plots, nets, kept = new Map(), { trunk = 0, 
       // then those that cross are laid again, and only their rounds move
       if (fresh.length) {
         if (enough()) return false;
-        reroute ||= rerouter(board, towers, fresh, { again, set, price });
+        reroute ||= rerouter(board, towers, fresh, { again, set, price, rounds });
         while (!reroute()) if (enough()) return false;
       }
       return round(enough);
