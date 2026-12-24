@@ -250,7 +250,7 @@ html.video-open, html.video-open body { overflow: hidden; overscroll-behavior: n
 /* on a phone the arrows leave the middle of a drawn content: they stand under it */
 @media (pointer: coarse), (max-width: 640px) {
   .video-view.video-item .video-doc ~ .video-nav { top: auto; bottom: 10px; transform: none; min-height: 48px; }
-  .video-view.video-item .video-doc { padding: 16px 12px 72px; }
+  .video-view.video-item .video-doc { padding: calc(var(--video-top-h, 72px) + 12px) 12px max(72px, calc(var(--video-bottom-h, 0px) + 12px)); }
 }
 .video-strip-t { display: block; overflow: hidden; padding: 2px 4px; font-size: 9.5px; line-height: 1.2; color: var(--muted); }
 
