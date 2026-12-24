@@ -12,7 +12,6 @@ import (
 	incidentports "odea/server/internal/ports/incidents"
 )
 
-// Service validates, normalizes, persists, logs, and meters connector incidents.
 type Service struct {
 	repo    incidentports.IncidentRepository
 	clock   ports.Clock
@@ -20,7 +19,6 @@ type Service struct {
 	metrics incidentports.IncidentMetrics
 }
 
-// NewService creates a Service with its dependencies.
 func NewService(
 	repo incidentports.IncidentRepository,
 	clk ports.Clock,
