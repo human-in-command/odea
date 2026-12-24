@@ -67,7 +67,7 @@ import { REREAD_MS, BUREAU_WIDTH, ic, localStorage } from './decks-screen-shared
  *   doc: DeckDoc | null, blocks: ScreenBlock[], filter: string, archives: boolean,
  *   current: number | null, lastChosen: number | null, later: Set<number>,
  *   notes: Map<number, string>, sending: Set<number>, sig: string, mode: 'bureau' | 'mobile',
- *   sectionHeader: number | null, unmounted: boolean, sheetOpen: boolean, menu: boolean, remarksSig: string,
+ *   sectionHeader: number | null, unmounted: boolean, sheetOpen: boolean, answersOpen: boolean, menu: boolean, remarksSig: string,
  *   composerSig: string, listCount: number, atEnd: boolean, focus: FocusRequest | null, leaveOpen: boolean,
  *   target: number | null, remarks: ScreenRemark[], remarksError: unknown, helpOpen: boolean, lastRead: unknown,
  *   replies: Set<number>, windowOpen: boolean, dragged: { id: number, section: boolean } | null,
@@ -115,7 +115,7 @@ export function createWorkState() {
   return {
     doc: null, blocks: [], filter: 'tout', archives: false, current: null, lastChosen: null, later: new Set(),
     typedAnchors: new Map(), notes: new Map(), sending: new Set(), sig: '', mode: innerWidth >= BUREAU_WIDTH ? 'bureau' : 'mobile', sectionHeader: null,
-    unmounted: false, sheetOpen: false, menu: false, remarksSig: '', composerSig: '', listCount: 0, atEnd: false, focus: null, leaveOpen: false,
+    unmounted: false, sheetOpen: false, answersOpen: false, menu: false, remarksSig: '', composerSig: '', listCount: 0, atEnd: false, focus: null, leaveOpen: false,
     target: null, remarks: [], remarksError: null, helpOpen: false, lastRead: null, replies: new Set(), windowOpen: false, dragged: null,
     // only show what is new since the sent feedback (null: not decided yet)
     sinceFeedback: null,

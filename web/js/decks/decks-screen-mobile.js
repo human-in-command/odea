@@ -46,13 +46,51 @@ import { choiceHolder } from './decks-screen-work.js';
  *   aShow: () => ScreenBlock[], ids: () => number[], visible: () => DeckView,
  *   choose: (id: number, scroll: boolean) => void, draw: (force?: boolean) => void,
  *   drawRemarks: () => void, focusInput: () => void, syncBack: () => void,
- *   answerNumber: () => number,
+ *   answerNumber: () => number, answerEl: HTMLElement,
  * }} MobileContext
  */
 
-/** @param {{ sheet: HTMLElement, stack: HTMLElement, state: DeckState, syncBack: () => void, drawRemarks: () => void, focusInput: () => void }} ctx */
-function createMobileSheetController({ sheet, stack, state, syncBack, drawRemarks, focusInput }) {
+/**
+ * The answers of a phone: the column of a computer, as a sheet from the bottom (#2404). Escape,
+ * a touch outside and the back gesture close it; the focus goes back to its button.
+ * @param {{ answerEl: HTMLElement, actionsM: HTMLElement, state: DeckState, syncBack: () => void, draw: (force?: boolean) => void }} ctx
+ */
+function createAnswerSheet({ answerEl, actionsM, state, syncBack, draw }) {
+  const ctrl = bindDialog({
+    panel: answerEl,
+    label: tp('te.answer_aria'),
+    modal: false,
+    closeOnOutsideClick: true,
+    outsideIgnore: '.trv-m-answers',
+    bindTriggerClick: false,
+    onClose: () => {
+      state.answersOpen = false;
+      state.sheetOpen = false;
+      syncBack();
+      const again = /** @type {HTMLElement | null} */ (actionsM.querySelector('[data-f="o-answers"]'));
+      if (again) again.focus({ preventScroll: true });
+    },
+  });
+  return {
+    /** @param {() => void} closeRemarks the remark sheet is closed first: one sheet at a time */
+    open(closeRemarks) {
+      if (ctrl.isOpen()) return;
+      closeRemarks();
+      state.answersOpen = true;
+      state.sheetOpen = true;
+      draw(true);
+      ctrl.open({ focus: true });
+      syncBack();
+    },
+    close() { if (ctrl.isOpen()) ctrl.close({ restoreFocus: false }); },
+    destroy: () => ctrl.destroy(),
+  };
+}
+
+/** @param {{ sheet: HTMLElement, stack: HTMLElement, state: DeckState, syncBack: () => void, drawRemarks: () => void, focusInput: () => void, closeAnswers: () => void }} ctx */
+function createMobileSheetController({ sheet, stack, state, syncBack, drawRemarks, focusInput, closeAnswers }) {
   function applyClosed() {
+    closeAnswers();
     state.sheetOpen = false;
     if (state.mode === 'mobile') state.sectionHeader = null;
     sheet.hidden = true;
@@ -91,7 +129,7 @@ function createMobileSheetController({ sheet, stack, state, syncBack, drawRemark
 // On phones, the card buttons are at the bottom of the screen: the card keeps the rest.
 function withdrawDecision(/** @type {Element} */ c) { const d = c.querySelector(':scope > .trv-dec'); if (d) d.remove(); }
 
-/** What the page draws with: the screen, and the sheet it opens. @typedef {MobileContext & { openSheet: (open: boolean) => void }} PageContext */
+/** What the page draws with: the screen, and the sheets it opens. @typedef {MobileContext & { openSheet: (open: boolean) => void, openAnswers: () => void }} PageContext */
 
 /**
  * The finger: the card follows it, then turns or comes back.
@@ -201,9 +239,10 @@ function fitChoices({ actionsM, stack, row1, mChoice, rqB, answers }) {
   if (typeof actionsM.getBoundingClientRect !== 'function') return;
   row1.classList.add('is-row');
   mChoice.classList.add('is-row');
-  const rowFits = [...mChoice.querySelectorAll('.trv-choice-b')].every((/** @type {HTMLElement} */ x) => {
+  const oneLine = (/** @type {HTMLElement} */ el) => el.offsetHeight <= 1.6 * parseFloat(getComputedStyle(el).fontSize);
+  const rowFits = mChoice.scrollWidth <= mChoice.clientWidth + 1 && [...mChoice.querySelectorAll('.trv-choice-b')].every((/** @type {HTMLElement} */ x) => {
     const label = [...x.children].find((c) => c.tagName === 'SPAN' && !c.classList.contains('trv-advice'));
-    return x.scrollWidth <= x.clientWidth + 1 && (!label || label.getClientRects().length <= 1);
+    return x.scrollWidth <= x.clientWidth + 1 && (!label || oneLine(/** @type {HTMLElement} */ (label)));
   });
   if (!rowFits) {
     row1.classList.remove('is-row');
@@ -224,7 +263,7 @@ function fitChoices({ actionsM, stack, row1, mChoice, rqB, answers }) {
  * @param {DeckChoice[]} ch
  */
 export function drawCardButtons(ctx, b, ch) {
-  const { state, actionsM, brs, canWrite, readOnlyReasonFor, readingNote, decidable, turnCard, decide, draw, openSheet, stack, answerNumber } = ctx;
+  const { state, actionsM, brs, canWrite, readOnlyReasonFor, readingNote, decidable, turnCard, decide, openSheet, openAnswers, stack, answerNumber } = ctx;
   const n = (b.remarks || []).length;
   const roReason = readOnlyReasonFor(b);
   const rqState = blockCommentButtonState({ readOnlyReason: roReason, remarkCount: n });
@@ -266,7 +305,7 @@ export function drawCardButtons(ctx, b, ch) {
   };
   const answers = h('button', { class: 'trv-m-answers', type: 'button', dataset: { f: 'o-answers' } },
     `${tp('te.answer_yours')} · ${answerNumber()}`);
-  answers.addEventListener('click', () => { state.atEnd = true; draw(true); });
+  answers.addEventListener('click', () => openAnswers());
   const row2 = (/** @type {Node[]} */ extra) => h('div', { class: 'trv-m-row2' }, nav(-1, 'retour', tp('te.prev_block_tip')), ...extra, answers, nav(1, 'suivant', tp('te.next_block_tip')));
   const note = canWrite() ? null : h('div', { class: 'faint trv-dec-note', text: readingNote(b) });
   if (!decidable(b)) {
@@ -431,9 +470,11 @@ function createBlockTargets({ state, center, block, panelOf, words, choose, draw
 /** @param {MobileContext} ctx */
 export function createDeckMobile(ctx) {
   followFinger(ctx);
-  const { openSheet, destroySheet } = createMobileSheetController(ctx);
+  const answers = createAnswerSheet(ctx);
+  const { openSheet, destroySheet } = createMobileSheetController({ ...ctx, closeAnswers: answers.close });
+  const openAnswers = () => answers.open(() => openSheet(false));
   // the page is drawn with the sheet it opens
-  const drawMobile = createPage({ ...ctx, openSheet });
+  const drawMobile = createPage({ ...ctx, openSheet, openAnswers });
   const { blockChip, showBlock, blockLink } = createBlockTargets(ctx);
-  return { drawMobile, openSheet, destroySheet, blockChip, showBlock, blockLink };
+  return { drawMobile, openSheet, destroySheet: () => { answers.destroy(); destroySheet(); }, blockChip, showBlock, blockLink };
 }

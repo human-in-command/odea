@@ -164,7 +164,7 @@ function drawAnswerOf(ctx, nodes) {
   const { state, answerEl, canWrite, readOnlyReasonFor, isNatureReading, brs, docId, showBlock } = ctx;
   const { sentHead, field, list, send, outcome, file, discuss } = nodes;
   const d = state.doc;
-  answerEl.hidden = !d;
+  answerEl.hidden = !d || (state.mode === 'mobile' && !state.answersOpen);
   if (!d) return;
   const readOnly = !canWrite();
   answerEl.classList.toggle('is-readonly', readOnly);
