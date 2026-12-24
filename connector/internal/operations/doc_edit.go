@@ -179,7 +179,7 @@ func parseDocEdit(a A, rest []string, text *string) (*docEditRequest, error) {
 	}
 	req.beside, req.below = a.Bool("beside"), a.Bool("below")
 	req.recommend = strictArgInt64Ptr(a.Any("recommend"))
-	if req.question, err = questionArg(a); err != nil {
+	if req.question, err = editedQuestionArg(a); err != nil {
 		return nil, err
 	}
 	if req.recommend != nil && req.hasChoices {

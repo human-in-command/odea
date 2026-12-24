@@ -24786,8 +24786,10 @@ components:
         code:
           type: string
           enum:
+            - deck_question_not_shown
             - deck_without_question
             - panels_without_recommended
+            - panels_without_title
         message:
           type: string
     Apiv3DeckWrittenResponse:

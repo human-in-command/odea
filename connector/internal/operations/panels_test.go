@@ -71,7 +71,6 @@ func TestPanelSummary(t *testing.T) {
 		Blocks: &blocks,
 	}
 	want := strings.Join([]string{
-		`no question`,
 		`What the human will see · "Winter theme" · draft, not delivered · 3 decisions`,
 		`  Palettes`,
 		`  1700.2  text "Two palettes" · no choices`,
@@ -91,11 +90,11 @@ func TestPanelSummaryWithoutDecisionNorPanel(t *testing.T) {
 	empty := []apiv3.BlockResponse{}
 	d := &apiv3.DeckResponse{ID: 7, Title: "T", State: apiv3.DeckStateReady, Blocks: &empty}
 	if got := attached(panelSummary(d, "88", panelSummaryMax)); got !=
-		"no question\nWhat the human will see · \"T\" · delivered · no decision asked\n  (no panel yet)" {
+		"What the human will see · \"T\" · delivered · no decision asked\n  (no panel yet)" {
 		t.Errorf("got %q", got)
 	}
 	d.Audience = apiv3.DocumentAudienceAgents
-	if got := panelSummary(d, "88", panelSummaryMax)[1]; !strings.HasPrefix(got, "For agents, not for the human") {
+	if got := panelSummary(d, "88", panelSummaryMax)[0]; !strings.HasPrefix(got, "For agents, not for the human") {
 		t.Errorf("got %q", got)
 	}
 }
@@ -107,11 +106,11 @@ func TestPanelSummaryKeepsTheLastPanels(t *testing.T) {
 	}
 	d := &apiv3.DeckResponse{ID: 7, Title: "T", State: apiv3.DeckStateDraft, Blocks: &blocks}
 	lines := panelSummary(d, "88", 30)
-	if len(lines) != 33 || !strings.Contains(lines[1], "40 decisions") || lines[2] != "  … 10 more above (odea doc 88 7)" ||
-		!strings.Contains(lines[32], "7.40  image") {
+	if len(lines) != 32 || !strings.Contains(lines[0], "40 decisions") || lines[1] != "  … 10 more above (odea doc 88 7)" ||
+		!strings.Contains(lines[31], "7.40  image") {
 		t.Errorf("%d lines: %q … %q", len(lines), lines[:3], lines[len(lines)-1])
 	}
-	if lines := panelSummary(d, "88", 0); len(lines) != 42 {
+	if lines := panelSummary(d, "88", 0); len(lines) != 41 {
 		t.Errorf("without a limit: %d lines", len(lines))
 	}
 }

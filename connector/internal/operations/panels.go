@@ -318,7 +318,11 @@ func panelSummary(d *apiv3.DeckResponse, thread string, limit int) []string {
 		cut := len(lines) - limit
 		lines = append([]string{"  … " + strconv.Itoa(cut) + " more above (odea doc " + thread + " " + docID + ")"}, lines[cut:]...)
 	}
-	return append([]string{questionLine(d), head}, lines...)
+	lines = append([]string{head}, lines...)
+	if q := questionLine(d); q != "" {
+		lines = append([]string{q}, lines...)
+	}
+	return lines
 }
 
 func panelSummaryHeader(d *apiv3.DeckResponse, decisions int) string {

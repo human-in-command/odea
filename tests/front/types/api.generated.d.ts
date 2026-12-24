@@ -1108,7 +1108,7 @@ export interface Apiv3DeckWarning {
 }
 
 /** Go: odea/shared/apiv3.DeckWarningCode */
-export type Apiv3DeckWarningCode = 'deck_without_question' | 'panels_without_recommended';
+export type Apiv3DeckWarningCode = 'deck_question_not_shown' | 'deck_without_question' | 'panels_without_recommended' | 'panels_without_title';
 
 /** Go: odea/shared/apiv3.DeckWrittenResponse */
 export interface Apiv3DeckWrittenResponse {

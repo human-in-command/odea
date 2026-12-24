@@ -1,10 +1,13 @@
 package operations
 
 import (
+	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 
 	"odea/connector/internal/grammar"
+	"odea/connector/internal/v3fake"
 	"odea/shared/apiv3"
 )
 
@@ -70,30 +73,53 @@ func TestChoiceListMarksTheRecommendedChoice(t *testing.T) {
 	}
 }
 
-func TestQuestionLineSaysWhenThereIsNone(t *testing.T) {
+func TestQuestionLineSaysTheQuestionIsNotShown(t *testing.T) {
 	d := &apiv3.DeckResponse{}
-	if got := questionLine(d); got != "no question" {
+	if got := questionLine(d); got != "" {
 		t.Errorf("no question: %q", got)
 	}
 	blank := "   "
 	d.Question = &blank
-	if got := questionLine(d); got != "no question" {
+	if got := questionLine(d); got != "" {
 		t.Errorf("blank question: %q", got)
 	}
 	q := "Which theme ships?"
 	d.Question = &q
-	if got := questionLine(d); got != `Question: "Which theme ships?"` {
+	if got := questionLine(d); got != `Question (kept, not shown to the human): "Which theme ships?"` {
 		t.Errorf("question: %q", got)
 	}
 }
 
 func TestWarningLinesNameTheCommandThatFixesThem(t *testing.T) {
 	lines := warningLines(nil, "42", "12", []apiv3.DeckWarning{
-		{Code: apiv3.DeckWarningNoQuestion, Message: "This deck asks for decisions but has no question."},
+		{Code: apiv3.DeckWarningQuestionNotShown, Message: "The question is not shown."},
 	})
-	if len(lines) != 2 || lines[0] != "warning: This deck asks for decisions but has no question." ||
-		lines[1] != `  fix: odea doc edit 42 12 --question "…"` {
+	if len(lines) != 3 || lines[0] != "warning: The question is not shown." ||
+		!strings.HasPrefix(lines[1], "  fix: odea doc edit 42 12.<n>, ") ||
+		!strings.HasPrefix(lines[2], "  then: odea doc edit 42 12 --question= removes ") {
 		t.Errorf("question warning: %q", lines)
+	}
+}
+
+func TestUntitledPanelsAreFixedByTheKindOfTheirBlock(t *testing.T) {
+	titled := imagePanel(1, 1, "a.png", "Keep it?", keepRedoResp())
+	image := imagePanel(2, 2, "b.png", "", keepRedoResp())
+	body := "Body"
+	text := apiv3.BlockResponse{ID: 3, Position: 3, Type: apiv3.BlockTypeText, Content: &body, Choices: keepRedoResp()}
+	blocks := []apiv3.BlockResponse{titled, image, text}
+	decided := imagePanel(4, 4, "d.png", "", keepRedoResp())
+	verdict := "keep"
+	decided.Status = &verdict
+	blocks = append(blocks, decided)
+	got := untitledFixes(&apiv3.DeckResponse{ID: 12, Blocks: &blocks}, "42", "12")
+	if len(got) != 2 {
+		t.Fatalf("fixes: %q", got)
+	}
+	if got[0] != `  fix: odea doc edit 42 12.2 --caption "<its question>"` {
+		t.Errorf("file panel: %q", got[0])
+	}
+	if !strings.HasPrefix(got[1], "  fix: odea doc edit 42 12.3, its text starting with") {
+		t.Errorf("text panel: %q", got[1])
 	}
 }
 
@@ -128,5 +154,40 @@ func TestCheckQuestionEditStandsAlone(t *testing.T) {
 		if err := checkQuestionEdit(req); err == nil {
 			t.Errorf("--question %s: accepted", name)
 		}
+	}
+}
+
+func TestEmptyQuestionOnEditRemovesIt(t *testing.T) {
+	q, err := editedQuestionArg(A{"question": grammar.Str(" ")})
+	if err != nil || q == nil || *q != "" {
+		t.Fatalf("edit: got %v, %v; want an empty question", q, err)
+	}
+	if _, err := questionArg(A{"question": grammar.Str("")}); err == nil {
+		t.Error("doc new takes no empty question")
+	}
+	if body, _ := json.Marshal(deckQuestionRequest{Question: nonEmpty(*q)}); string(body) != `{"question":null}` {
+		t.Errorf("body = %s", body)
+	}
+}
+
+func TestDocEditWithAnEmptyQuestionRemovesIt(t *testing.T) {
+	var sent []string
+	g := &Operations{call: v3fake.Call(t, func(method, path string, body any) (any, error) {
+		if method != "PATCH" {
+			return nil, errors.New("no deck to show")
+		}
+		raw, err := json.Marshal(body)
+		sent = append(sent, method+" "+path+" "+string(raw))
+		return v3fake.JSON(v3fake.ArchivedDeck(12, "Deck", "")), err
+	})}
+	out, err := g.docEdit(A{"question": grammar.Str("")}, []string{"42", "12"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(sent) != 1 || sent[0] != `PATCH /api/v3/threads/42/decks/12 {"question":null}` {
+		t.Errorf("sent: %q", sent)
+	}
+	if !strings.HasPrefix(out.Text, "ok doc #12 question removed · thread 42") {
+		t.Errorf("output: %q", out.Text)
 	}
 }

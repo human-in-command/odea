@@ -379,21 +379,29 @@ type DeckWarningCode string
 
 // The warnings of a deck write: they never refuse the call.
 const (
-	// DeckWarningNoQuestion: the deck offers choices but says nothing of what it asks.
+	// DeckWarningNoQuestion: no longer emitted, kept in the public list until 2.0.
 	DeckWarningNoQuestion DeckWarningCode = "deck_without_question"
 	// DeckWarningNoRecommendation: a deck with many decision panels leaves some without a recommended choice.
 	DeckWarningNoRecommendation DeckWarningCode = "panels_without_recommended"
+	// DeckWarningQuestionNotShown: the deck has a question, which the human's screen does not show.
+	DeckWarningQuestionNotShown DeckWarningCode = "deck_question_not_shown"
+	// DeckWarningNoPanelTitle: a decision panel has no title to ask its question.
+	DeckWarningNoPanelTitle DeckWarningCode = "panels_without_title"
 )
 
 // AllDeckWarningCodes returns every deck warning code.
 func AllDeckWarningCodes() []DeckWarningCode {
-	return []DeckWarningCode{DeckWarningNoQuestion, DeckWarningNoRecommendation}
+	return []DeckWarningCode{
+		DeckWarningNoQuestion, DeckWarningNoRecommendation,
+		DeckWarningQuestionNotShown, DeckWarningNoPanelTitle,
+	}
 }
 
 // Valid reports whether c is one of the closed list.
 func (c DeckWarningCode) Valid() bool {
 	switch c {
-	case DeckWarningNoQuestion, DeckWarningNoRecommendation:
+	case DeckWarningNoQuestion, DeckWarningNoRecommendation,
+		DeckWarningQuestionNotShown, DeckWarningNoPanelTitle:
 		return true
 	default:
 		return false
