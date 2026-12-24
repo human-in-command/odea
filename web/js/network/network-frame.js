@@ -69,7 +69,7 @@ function screenContent(wL, earlyH) {
   for (const n of graph.nodes.values()) {
     if (!Number.isFinite(n.x) || !Number.isFinite(n.y) || !Number.isFinite(n.z)) continue;
     if (city && (n.invite || n.teammate)) continue;
-    p.set(n.x, n.y, n.z);
+    p.set(n.x, rendered().circuit && n.__g5 ? n.__g5.y : n.y, n.z);
     const dN = Math.max(1, p.distanceTo(cam.position));
     if (p.clone().sub(cam.position).dot(camDir) <= 0) continue;
     const wide = rendered().circuit && n.sess ? Math.max(radiusOf(n), G5.columnRadius * (n.__width || 0)) : radiusOf(n);

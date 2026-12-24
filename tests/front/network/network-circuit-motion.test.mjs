@@ -1,0 +1,108 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { bandFloor, bandPasses, crowdedSeconds, opened, OPENING_S, retarget, settled, step }
+  from '../../../web/js/network/network-circuit-motion-pure.js';
+import { sessionSign, signFactsOf } from '../../../web/js/network/network-signs-pure.js';
+
+const block = 7, pause = 4, o = { block, pause };
+const run = (m, seconds, rate = 1000) => { for (let i = 0; i < Math.round(seconds * 20); i++) step(m, 0.05, { rate, block }); return m; };
+
+test('the band passes as often as the tokens say, whatever the height', () => {
+  assert.equal(bandPasses(0), 3);
+  assert.equal(bandPasses(1000), 14);
+  assert.equal(bandPasses(100000), 48);
+  const low = run(settled('working', 14, block), 3), high = run(settled('working', 210, block), 3);
+  assert.equal(low.run, high.run);
+});
+
+test('warm to cold: a flash, then glass of the same height', () => {
+  const m = settled('warm', 105, block);
+  retarget(m, 'cold', 105, o);
+  run(m, 0.3);
+  assert.ok(m.flash > 0.9 && !m.glass);
+  run(m, 0.5);
+  assert.deepEqual([m.glass, m.flash, m.at, m.turn], [true, 0, 105, null]);
+});
+
+test('too many at once: glass without the flash', () => {
+  const m = settled('warm', 105, block);
+  retarget(m, 'cold', 105, { ...o, flash: false });
+  assert.deepEqual([m.glass, m.flash, m.turn], [true, 0, null]);
+  assert.equal(crowdedSeconds([1000, 1200, 1300, 1400, 1500]).size, 0);
+  assert.deepEqual([...crowdedSeconds([1000, 1100, 1200, 1300, 1400, 1500, 2000])], [1]);
+});
+
+test('cold to working: the reverse, then the bands start', () => {
+  const m = settled('cold', 70, block);
+  retarget(m, 'working', 70, o);
+  run(m, 0.3);
+  assert.deepEqual([m.run, bandFloor(m, o)], [0, -9]);
+  run(m, 1);
+  assert.ok(!m.glass && m.run > 0 && bandFloor(m, o) >= 0);
+});
+
+test('a note begins where the band is, goes down and whitens the bottom floor', () => {
+  const m = settled('working', 70, block);
+  m.run = 0.25;
+  const floor = bandFloor(m, o);
+  retarget(m, 'note', 70, o);
+  assert.ok(Math.abs(bandFloor(m, o) - floor) < 0.01);
+  run(m, 1);
+  assert.ok(bandFloor(m, o) < floor && m.white > 0 && m.white < 1 && m.at === 70);
+  run(m, 3);
+  assert.ok(m.white > 0.999);
+});
+
+test('note there: down to one block, then glass with stripes', () => {
+  const m = settled('note', 105, block);
+  retarget(m, 'hibernated', 105, o);
+  run(m, 1.3);
+  assert.ok(m.at < 105 && m.at > block && !m.glass);
+  run(m, 2.5);
+  assert.deepEqual([m.at, m.glass, m.stripe, m.white, m.phase], [block, true, 1, 0, null]);
+});
+
+test('waking: the reverse of the glass, the tower grows back in about two seconds', () => {
+  const m = settled('hibernated', 105, block);
+  retarget(m, 'working', 105, o);
+  run(m, 0.5);
+  assert.ok(m.at > block && m.at < 105 && m.stripe === 0);
+  run(m, 2);
+  assert.ok(!m.glass && m.at === 105 && m.phase === null);
+});
+
+test('interrupted on its way down or to glass, a tower goes on from where it is', () => {
+  const down = settled('note', 105, block);
+  retarget(down, 'hibernated', 105, o);
+  run(down, 1.2);
+  const height = down.at;
+  retarget(down, 'working', 105, o);
+  step(down, 0.05, { rate: 1000, block });
+  assert.ok(Math.abs(down.at - height) < 2);
+  run(down, 3);
+  assert.deepEqual([down.sign, down.at, down.glass, down.stripe], ['working', 105, false, 0]);
+
+  const turning = settled('warm', 105, block);
+  retarget(turning, 'cold', 105, o);
+  run(turning, 0.55);
+  const light = turning.flash;
+  retarget(turning, 'working', 105, o);
+  step(turning, 0.001, { rate: 0, block });
+  assert.ok(Math.abs(turning.flash - light) < 0.02);
+  run(turning, 1);
+  assert.equal(turning.glass, false);
+});
+
+test('a handoff asked of a session not at work yet changes nothing', () => {
+  const served = { state: 'active', handoff: { state: 'handoff_note' }, metrics: null };
+  assert.equal(sessionSign(signFactsOf(served, false), 60, 0), 'cold');
+  assert.equal(sessionSign(signFactsOf(served, true), 60, 0), 'note');
+  assert.equal(sessionSign(signFactsOf({ state: 'active' }, true), 60, 0), 'working');
+});
+
+test('the opening raises the nearest first and is over in three seconds', () => {
+  assert.equal(opened(0, 0), 0);
+  assert.ok(opened(1, 0) > opened(1, 1));
+  assert.equal(opened(OPENING_S, 1), 1);
+  assert.ok(OPENING_S <= 3);
+});

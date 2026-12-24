@@ -42,19 +42,19 @@ export function climbSpeed(/** @type {number} */ rate) {
 
 /**
  * @param {Rise|undefined} had what was shown the frame before
- * @param {{read: number, rate: number, now: number, start?: number, still?: boolean, floor?: number}} on `start`:
+ * @param {{read: number, rate: number, now: number, start?: number, still?: boolean}} on `start`:
  *   where the climb of a new tower begins, so that towers do not climb as one; `still`: no motion
- *   (reduced motion, replay), the height is the one read; `floor`: the height of a floor
+ *   (reduced motion, replay), the height is the one read
  * @returns {Rise}
  */
-export function rise(had, { read, rate, now, start = 0, still, floor = CITY_FLOOR }) {
+export function rise(had, { read, rate, now, start = 0, still }) {
   const wanted = climbSpeed(rate);
   if (!had) return { h: read, speed: wanted, run: start, at: now };
   const dt = Math.max(0, now - had.at);
   const h = still ? read : read > had.h ? Math.min(read, had.h + JOINS * dt) : Math.max(read, had.h - FALLS * dt);
   const speed = had.speed + (wanted - had.speed) * Math.min(1, dt / EASE);
   // the climb adds up, so that a new speed or a new floor never moves the light
-  const run = (had.run + Math.min(dt, 1) * speed / (Math.ceil(h / floor) + CITY_PAUSE)) % 1;
+  const run = (had.run + Math.min(dt, 1) * speed / (Math.ceil(h / CITY_FLOOR) + CITY_PAUSE)) % 1;
   return { h, speed, run, at: now };
 }
 

@@ -2,13 +2,13 @@
 
 import { BLOCK_HEIGHT } from './network-circuit-size-pure.js';
 import { levelSection } from './network-level-shape-pure.js';
-import { CITY_PAUSE } from './network-city-rise-pure.js';
 
 /** @typedef {import('./network-style-3d.js').Lib3d} Lib3d */
 
 /**
- * @typedef {{x: number, z: number, r: number, h: number, run: number, level: string,
- *   color: {r: number, g: number, b: number}, working: boolean, striped: boolean, dimmed: boolean}} CircuitTower
+ * @typedef {{x: number, z: number, r: number, h: number, level: string,
+ *   color: {r: number, g: number, b: number}, dimmed: boolean, glass: boolean, band: number,
+ *   way: number, white: number, flash: number, stripe: number}} CircuitTower
  */
 
 export const CIRCUIT_LEVELS = ['basic', 'standard', 'advanced', 'expert', 'max'];
@@ -122,8 +122,8 @@ export function circuitTowers(T, items, { glass, light, paper }) {
   const g = towerShape(T, items[0].level);
   each(T, g, 'iPlace', items.flatMap((s) => [s.x, s.z, s.r, s.h]), 4);
   each(T, g, 'iColor', items.flatMap((s) => [s.color.r, s.color.g, s.color.b]), 3);
-  each(T, g, 'iRun', items.flatMap((s) => [-9, 1, s.working ? 1 : 0, 0]), 4);
-  each(T, g, 'iState', items.flatMap((s) => [0, s.striped ? 1 : 0, s.dimmed ? 1 : 0, 0]), 4);
+  each(T, g, 'iRun', items.flatMap(runOf), 4);
+  each(T, g, 'iState', items.flatMap(stateOf), 4);
   g.instanceCount = items.length;
   const mesh = new T.Mesh(g, new T.ShaderMaterial({
     uniforms: { uLight: { value: light ? 1 : 0 }, uPaper: { value: new T.Color(paper) } },
@@ -139,19 +139,22 @@ export function circuitTowers(T, items, { glass, light, paper }) {
 /**
  * @param {Lib3d} mesh
  * @param {CircuitTower[]} items those the mesh was made of, in the same order
- * @param {boolean} moves
  */
-export function moveCircuitTowers(mesh, items, moves) {
-  const place = mesh.geometry.attributes.iPlace, run = mesh.geometry.attributes.iRun;
+export function moveCircuitTowers(mesh, items) {
+  const { iPlace, iRun, iState } = mesh.geometry.attributes;
   items.forEach((s, i) => {
-    if (Math.abs(place.array[i * 4 + 3] - s.h) >= 0.02) {
-      place.array[i * 4 + 3] = s.h;
-      place.needsUpdate = true;
-    }
-    const floors = Math.max(1, Math.ceil(s.h / BLOCK_HEIGHT - 0.01));
-    const level = !s.working ? -9 : moves ? s.run * (floors + CITY_PAUSE) : floors - 1;
-    if (Math.abs(run.array[i * 4] - level) < 0.001) return;
-    run.array[i * 4] = level;
-    run.needsUpdate = true;
+    set(iPlace, i * 4 + 3, s.h);
+    runOf(s).forEach((value, k) => set(iRun, i * 4 + k, value));
+    stateOf(s).forEach((value, k) => set(iState, i * 4 + k, value));
   });
 }
+
+function set(/** @type {Lib3d} */ attribute, /** @type {number} */ at, /** @type {number} */ value) {
+  if (Math.abs(attribute.array[at] - value) < 0.001) return;
+  attribute.array[at] = value;
+  attribute.needsUpdate = true;
+}
+
+function runOf(/** @type {CircuitTower} */ s) { return [s.band, s.way, s.band > -9 ? 1 : 0, s.white]; }
+
+function stateOf(/** @type {CircuitTower} */ s) { return [s.flash, s.stripe, s.dimmed ? 1 : 0, 0]; }

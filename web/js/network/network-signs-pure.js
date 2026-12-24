@@ -11,7 +11,7 @@ import { TOOLS } from '../core/tools.js';
  * @typedef {object} SignFacts
  * @property {boolean} [hibernated] the session is hibernated
  * @property {boolean} [working] the session is measured at work
- * @property {boolean} [handoffAwaitingNote] a handoff waits for its note (not read by the overview yet, #2393)
+ * @property {boolean} [handoffAwaitingNote] a handoff waits for its note
  * @property {string | null} [lastCallAt] the last call to the tool, ISO, or unknown
  */
 
@@ -35,6 +35,7 @@ export function sessionSign(session, lifetimeMin, now) {
  * @typedef {object} ServerSession
  * @property {string} state
  * @property {boolean} [hibernated]
+ * @property {{ state?: string } | null} [handoff]
  * @property {{ measured_at?: string | null, measured_for?: string | null } | null} [metrics]
  */
 
@@ -49,7 +50,7 @@ export function signFactsOf(session, working) {
   return {
     working,
     hibernated: isHibernatedSession(session) || session.state === 'hibernated',
-    handoffAwaitingNote: false,
+    handoffAwaitingNote: session.handoff?.state === 'handoff_note',
     lastCallAt: m ? (m.measured_for || m.measured_at || null) : null,
   };
 }
