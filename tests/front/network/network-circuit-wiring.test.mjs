@@ -129,3 +129,27 @@ test('a phone keeps the scene in the Circuit only', async () => {
   assert.equal(sceneHidden(), true);
   selectRendered('circuit');
 });
+
+test('names are chosen at a pace, and a label is measured when what it says changes', () => {
+  scene();
+  let reads = 0;
+  const label = (key, text) => {
+    const el = env.doc.createElement('div');
+    el.textContent = text;
+    Object.defineProperty(el, 'offsetWidth', { get: () => { reads += 1; return 100; } });
+    graph.nodes.set(key, { id: key, x: 0, y: 0, z: 0 });
+    return el;
+  };
+  graph.circuitRinged = new Set(['t:a', 't:b']);
+  graph.circuitAsked = null;
+  const pending = [{ key: 't:a', el: label('t:a', 'a'), nx: 100, ny: 250 }, { key: 't:b', el: label('t:b', 'b'), nx: 400, ny: 250 }];
+  const run = () => resolveCircuitNames(pending, 800, 500, null, []);
+  graph.cityGoldIds = new Set(['t:a', 't:b']);
+  run();
+  run();
+  const settled = reads;
+  pending[1].nx = 100;
+  run();
+  assert.equal(reads, settled);
+  assert.deepEqual(pending.map((p) => p.el.style.opacity), ['', '']);
+});
