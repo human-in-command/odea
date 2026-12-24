@@ -4,7 +4,7 @@ import { STRIDE } from './network-forest-columns-pure.js';
 
 const VERTEX = `
 attribute vec2 aDir; attribute vec2 aNrm; attribute float aU; attribute float aFlat; attribute float aR;
-attribute vec3 aCol; attribute vec4 aMeta;
+attribute vec3 aCol; attribute vec4 aMeta; attribute vec2 aBase;
 uniform float uAt; uniform float uOff; uniform float uN; uniform float uGlass; uniform sampler2D tState;
 varying vec3 vC; varying float vS, vE, vU, vF, vH, vT, vY, vZ, vSt, vFlat;
 void main() {
@@ -14,9 +14,13 @@ void main() {
   bool glass = st > 1.5 && st < 3.5;
   float keep = ((uGlass > 0.5) == glass) ? 1.0 : 0.0;
   if (st > 4.5 || (cap > 0.5 && st > 3.5)) keep = 0.0;
-  float y = cap > 0.5 ? uAt : min(position.y + uOff, uAt);
+  float baseY = aBase.x + uOff, topY = position.y + uOff, spanY = topY - baseY;
+  float share = spanY > 0.0 ? clamp((uAt - baseY) / spanY, 0.0, 1.0) : 1.0;
+  if (cap < 0.5 && baseY > uAt) keep = 0.0;
+  float y = cap > 0.5 ? uAt : min(topY, uAt);
+  float cut = spanY > 0.0 ? mix(aBase.y, aR, share) : aR;
   float thin = aMeta.w;
-  float r = cap > 0.5 ? s.g : ((thin > 0.5 && abs(st - 3.0) > 0.5) ? 5.0 : aR);
+  float r = cap > 0.5 ? s.g : ((thin > 0.5 && abs(st - 3.0) > 0.5) ? 5.0 : cut);
   vec3 p = vec3(position.x + aDir.x * r, y, position.z + aDir.y * r);
   vec3 n3 = vec3(aNrm.x, 0.0, aNrm.y);
   vec3 nv = length(n3) > 0.0 ? normalize(mat3(viewMatrix) * n3) : normalize(mat3(viewMatrix) * vec3(0.0, 1.0, 0.0));
@@ -121,6 +125,7 @@ function geometryOf(THREE, data, index) {
   g.setAttribute('aR', new THREE.InterleavedBufferAttribute(buf, 1, 9));
   g.setAttribute('aCol', new THREE.InterleavedBufferAttribute(buf, 3, 10));
   g.setAttribute('aMeta', new THREE.InterleavedBufferAttribute(buf, 4, 13));
+  g.setAttribute('aBase', new THREE.InterleavedBufferAttribute(buf, 2, 17));
   g.setIndex(new THREE.BufferAttribute(index, 1));
   return g;
 }

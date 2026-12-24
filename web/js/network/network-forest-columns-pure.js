@@ -16,7 +16,7 @@ export const REST_SHORT_MS = 60 * 60000;
 export const GLOW_AHEAD_MS = 30 * 60000;
 export const GLOW_WIDTH = 20;
 export const ROUND_SIDES = 16;
-export const STRIDE = 17;
+export const STRIDE = 19;
 export const FORCE = Object.freeze({ work: 0, short: 1, long: 2, hibernated: 3, plain: 4 });
 export const STATE = Object.freeze({ working: 0, warm: 1, cold: 2, hibernated: 3, ended: 4, unborn: 5 });
 
@@ -273,8 +273,7 @@ export function cellAt(chain, at, nowMs) {
     const hibernated = hibernatedAt(life, at);
     return { kind: hibernated ? 'thread' : 'live', force: forceAt(life, at, nowMs), level: null, code: life.code };
   }
-  let before = null;
-  for (const l of chain) if (l.endMs <= at) before = l;
+  const before = endedBefore(chain, at);
   if (!before || before === chain[chain.length - 1]) return null;
   return {
     kind: before.succession === 'hibernation' ? 'thread' : 'step', force: FORCE.plain, level: null, code: before.code,
@@ -283,25 +282,63 @@ export function cellAt(chain, at, nowMs) {
 
 /**
  * @param {Life[]} chain
+ * @param {number} at
+ * @returns {Life | null} the last life that ended at or before the instant
+ */
+function endedBefore(chain, at) {
+  let before = null;
+  for (const l of chain) if (l.endMs <= at) before = l;
+  return before;
+}
+
+/**
+ * @param {Life[]} chain
+ * @param {number} at
+ * @returns {number} the first start or end of a life after the instant, Infinity when none
+ */
+function nextChange(chain, at) {
+  let next = Infinity;
+  for (const l of chain) {
+    if (l.startMs > at) next = Math.min(next, l.startMs);
+    if (l.endMs > at) next = Math.min(next, l.endMs);
+  }
+  return next;
+}
+
+/**
+ * @param {Life} life
+ * @param {number} at
+ * @returns {number} the radius the life draws at the instant, read there, even at its end
+ */
+function widthOfLife(life, at) {
+  return widthOf(lastAtOrBefore(life.context, at));
+}
+
+/**
+ * @param {Life[]} chain
  * @param {number} fromMs
  * @param {number} toMs
  * @param {number} nowMs
- * @returns {Piece[]} the pieces of the column over the span, merged while the passed state stays alike
+ * @returns {Piece[]} the pieces of the column over the span, cut at every five minutes and at each start or end of a life
  */
 export function piecesOf(chain, fromMs, toMs, nowMs) {
   /** @type {Piece[]} */
   const pieces = [];
-  for (let t = fromMs; t < toMs; t += SAMPLE_MS) {
+  let t = fromMs;
+  while (t < toMs) {
+    const stop = Math.min(toMs, t + SAMPLE_MS, nextChange(chain, t));
     const cell = cellAt(chain, t, nowMs);
-    if (!cell) continue;
-    const end = t + SAMPLE_MS;
-    const last = pieces[pieces.length - 1];
-    if (last && last.toMs === t && last.kind === cell.kind && last.force === cell.force && last.code === cell.code) {
-      last.toMs = end;
-      last.w1 = widthAt(chain, end - 1);
-    } else {
-      pieces.push({ ...cell, fromMs: t, toMs: end, w0: widthAt(chain, t), w1: widthAt(chain, end - 1) });
+    if (cell) {
+      const life = lifeAt(chain, t) || endedBefore(chain, t);
+      const last = pieces[pieces.length - 1];
+      if (life && last && last.toMs === t && last.kind === cell.kind && last.force === cell.force && last.code === cell.code) {
+        last.toMs = stop;
+        last.w1 = widthOfLife(life, stop);
+      } else if (life) {
+        pieces.push({ ...cell, fromMs: t, toMs: stop, w0: widthOfLife(life, t), w1: widthOfLife(life, stop) });
+      }
     }
+    t = stop;
   }
   return pieces;
 }
@@ -378,8 +415,10 @@ export function buildColumnsMesh(columns, input) {
     let lastRgb = pieces[0].rgb, maxW = 0;
     pieces.forEach(({ piece, rgb }, i) => {
       const thin = piece.kind === 'thread' ? 1 : 0;
-      const joint = i > 0 && pieces[i - 1].piece.kind !== piece.kind;
+      const capped = endsLife(chain, piece);
+      const joint = i > 0 && pieces[i - 1].piece.kind !== piece.kind && !endsLife(chain, pieces[i - 1].piece);
       pushPrism(verts, index, piece, place, rgb, c, input.nowMs);
+      if (capped) pushDisc(verts, index, place, heightOf(piece.toMs, input.nowMs), piece.w1, rgb, c, piece, thin);
       if (joint) pushDisc(verts, index, place, heightOf(piece.fromMs, input.nowMs), piece.w0, rgb, c, piece, thin);
       maxW = Math.max(maxW, piece.w0, piece.w1);
       lastRgb = rgb;
@@ -391,6 +430,15 @@ export function buildColumnsMesh(columns, input) {
       heightOf(top, input.nowMs), maxW + GLOW_WIDTH, lastRgb, c);
   });
   return { vertices: verts.done(), indices: index.done(), glow: glow.done(), glowIndices: glowIndex.done() };
+}
+
+/**
+ * @param {Life[]} chain
+ * @param {Piece} piece
+ * @returns {boolean} whether the stretch stops where one of the lives ends: its top is closed
+ */
+function endsLife(chain, piece) {
+  return chain.some((l) => l.endMs === piece.toMs);
 }
 
 /**
@@ -419,11 +467,14 @@ function chainEnd(chain, nowMs) {
  * @param {number} force
  * @param {number} handoff
  * @param {number} thin
+ * @param {number} low the height of the bottom of the stretch
+ * @param {number} lowR the radius at that bottom
  */
-function pushVertex(out, x, y, z, dx, dz, nx, nz, u, flat, r, rgb, c, force, handoff, thin) {
+function pushVertex(out, x, y, z, dx, dz, nx, nz, u, flat, r, rgb, c, force, handoff, thin, low, lowR) {
   out.reserve(STRIDE);
   out.put(x); out.put(y); out.put(z); out.put(dx); out.put(dz); out.put(nx); out.put(nz); out.put(u); out.put(flat);
   out.put(r); out.put(rgb[0]); out.put(rgb[1]); out.put(rgb[2]); out.put(c); out.put(force); out.put(handoff); out.put(thin);
+  out.put(low); out.put(lowR);
 }
 
 /**
@@ -457,10 +508,10 @@ function pushPrism(verts, index, piece, place, rgb, c, nowMs) {
     const na = flat ? Math.cos(mid) : Math.cos(a), nza = flat ? Math.sin(mid) : Math.sin(a);
     const nb = flat ? Math.cos(mid) : Math.cos(b), nzb = flat ? Math.sin(mid) : Math.sin(b);
     const ua = flat ? 0 : 0.5, ub = flat ? 1 : 0.5;
-    pushVertex(verts, place.x, y0, place.z, Math.cos(a), Math.sin(a), na, nza, ua, flat, piece.w0, rgb, c, piece.force, handoff, thin);
-    pushVertex(verts, place.x, y0, place.z, Math.cos(b), Math.sin(b), nb, nzb, ub, flat, piece.w0, rgb, c, piece.force, handoff, thin);
-    pushVertex(verts, place.x, y1, place.z, Math.cos(b), Math.sin(b), nb, nzb, ub, flat, piece.w1, rgb, c, piece.force, handoff, thin);
-    pushVertex(verts, place.x, y1, place.z, Math.cos(a), Math.sin(a), na, nza, ua, flat, piece.w1, rgb, c, piece.force, handoff, thin);
+    pushVertex(verts, place.x, y0, place.z, Math.cos(a), Math.sin(a), na, nza, ua, flat, piece.w0, rgb, c, piece.force, handoff, thin, y0, piece.w0);
+    pushVertex(verts, place.x, y0, place.z, Math.cos(b), Math.sin(b), nb, nzb, ub, flat, piece.w0, rgb, c, piece.force, handoff, thin, y0, piece.w0);
+    pushVertex(verts, place.x, y1, place.z, Math.cos(b), Math.sin(b), nb, nzb, ub, flat, piece.w1, rgb, c, piece.force, handoff, thin, y0, piece.w0);
+    pushVertex(verts, place.x, y1, place.z, Math.cos(a), Math.sin(a), na, nza, ua, flat, piece.w1, rgb, c, piece.force, handoff, thin, y0, piece.w0);
     triangle(index, base, base + 1, base + 2);
     triangle(index, base, base + 2, base + 3);
   }
@@ -481,10 +532,10 @@ function pushPrism(verts, index, piece, place, rgb, c, nowMs) {
 function pushDisc(verts, index, place, y, radius, rgb, c, piece, thin, cut = false) {
   const n = ROUND_SIDES, base = verts.n / STRIDE;
   const u = cut ? -1 : 0.5;
-  pushVertex(verts, place.x, y, place.z, 0, 0, 0, 0, u, 0, radius, rgb, c, piece.force, 0, thin);
+  pushVertex(verts, place.x, y, place.z, 0, 0, 0, 0, u, 0, radius, rgb, c, piece.force, 0, thin, y, radius);
   for (let k = 0; k < n; k++) {
     const a = (2 * Math.PI * k) / n;
-    pushVertex(verts, place.x, y, place.z, Math.cos(a), Math.sin(a), 0, 0, u, 0, radius, rgb, c, piece.force, 0, thin);
+    pushVertex(verts, place.x, y, place.z, Math.cos(a), Math.sin(a), 0, 0, u, 0, radius, rgb, c, piece.force, 0, thin, y, radius);
   }
   for (let k = 0; k < n; k++) triangle(index, base, base + 1 + k, base + 1 + ((k + 1) % n));
 }
@@ -502,7 +553,7 @@ function pushDisc(verts, index, place, y, radius, rgb, c, piece, thin, cut = fal
 function pushGlow(glow, glowIndex, place, y0, y1, radius, rgb, c) {
   const base = glow.n / STRIDE;
   const corners = [[-1, 0], [1, 0], [1, 1], [-1, 1]];
-  for (const [side, t] of corners) pushVertex(glow, place.x, y0, place.z, side, 0, t, 0, y1, 0, radius, rgb, c, 0, 0, 0);
+  for (const [side, t] of corners) pushVertex(glow, place.x, y0, place.z, side, 0, t, 0, y1, 0, radius, rgb, c, 0, 0, 0, y0, radius);
   triangle(glowIndex, base, base + 1, base + 2);
   triangle(glowIndex, base, base + 2, base + 3);
 }

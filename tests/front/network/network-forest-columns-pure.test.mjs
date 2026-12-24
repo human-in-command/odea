@@ -146,3 +146,52 @@ test('a column reads its width from the context at the instant, and the least wi
   assert.equal(widthAt(chain, T0 + H), widthOf(60000));
   assert.equal(widthAt(chainsOf([life({ context: [] })])[0], T0 + H), WIDTH_MIN);
 });
+
+/**
+ * @param {Float32Array} vertices
+ * @param {number} y the height of the centre
+ * @param {number} r the radius of the centre
+ * @returns {number} the centres of closed tops at that height and radius: a corner with no direction
+ */
+function centresAt(vertices, y, r) {
+  let n = 0;
+  for (let i = 0; i + STRIDE <= vertices.length; i += STRIDE) {
+    if (vertices[i + 1] === y && vertices[i + 3] === 0 && vertices[i + 4] === 0 && vertices[i + 9] === r) n += 1;
+  }
+  return n;
+}
+
+test('a stretch stops at the exact end of its life and reads the radius there, never the least', () => {
+  const end = T0 + H + 2 * 60000;
+  const chain = chainsOf([life({ endMs: end, context: [[T0, 300000]] })])[0];
+  const pieces = piecesOf(chain, T0, T0 + 2 * H, NOW);
+  const last = pieces[pieces.length - 1];
+  assert.equal(last.toMs, end);
+  assert.equal(last.w1, widthOf(300000));
+  assert.ok(pieces.every((p) => p.w0 > WIDTH_MIN && p.w1 > WIDTH_MIN));
+});
+
+test('a finished column is closed at its top, where its last life ended, with the radius of that end', () => {
+  const end = T0 + H;
+  const chain = chainsOf([life({ endMs: end, context: [[T0, 300000]] })])[0];
+  const mesh = buildColumnsMesh([{ chain, place: { x: 0, z: 0 } }], { nowMs: NOW, from: T0, rgbOf: () => [1, 0, 0] });
+  assert.equal(centresAt(mesh.vertices, heightOf(end, NOW), widthOf(300000)), 1);
+});
+
+test('a relay without a pause is joined at the hand-over by the closed top of the life it leaves', () => {
+  const first = life({ code: 'a', endMs: T0 + H, successorCode: 'b', succession: 'handoff', context: [[T0, 300000]] });
+  const second = life({ code: 'b', startMs: T0 + H, context: [[T0 + H, 2000]] });
+  const chain = chainsOf([first, second])[0];
+  const mesh = buildColumnsMesh([{ chain, place: { x: 0, z: 0 } }], { nowMs: NOW, from: T0, rgbOf: () => [1, 0, 0] });
+  assert.equal(centresAt(mesh.vertices, heightOf(T0 + H, NOW), widthOf(300000)), 1);
+});
+
+test('each corner of a stretch carries the bottom it starts from, for the shader to cut it at the displayed hour', () => {
+  const chain = chainsOf([life({ endMs: Infinity, context: [[T0, 300000]] })])[0];
+  const mesh = buildColumnsMesh([{ chain, place: { x: 0, z: 0 } }], { nowMs: NOW, from: T0, rgbOf: () => [1, 0, 0] });
+  for (let i = 0; i + STRIDE <= mesh.vertices.length; i += STRIDE) {
+    if (mesh.vertices[i + 7] < -0.5) continue;
+    assert.ok(mesh.vertices[i + 17] <= mesh.vertices[i + 1]);
+    assert.ok(mesh.vertices[i + 18] >= WIDTH_MIN);
+  }
+});
