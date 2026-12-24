@@ -143,7 +143,7 @@ export const TEXTS = {
     'net.rend_circuit': 'Circuit',
     'net.rend_forest': 'Forêt',
     'net.lg_forest': 'Forêt : les invités et les équipes se voient dans le rendu Ville.',
-    'net.lg_forest_signs': 'Forêt : verre = session au repos avec cache froid · verre rayé = hibernation · or = l’humain · signe sur la tête = l’outil',
+    'net.lg_forest_signs': 'Forêt : verre = session au repos avec cache froid · verre rayé = hibernation · or = l’humain · signe sur la tête = l’outil.',
     'net.render_opt': 'Rendu : {nom}',
     'net.style_btn': 'Style',
     'net.lg_icon': 'icône = l’outil : ✳ Claude Code · cube Cursor · Z ZCode · >_ Codex — anneau = le compte (Claude, GLM, Cursor, OpenAI) · linteau = l’abonnement · plinthe = la machine',

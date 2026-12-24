@@ -45,6 +45,7 @@ const view = /** @type {SwitchGraph} */ (/** @type {unknown} */ (graph));   // s
 export function applyRendered(/** @type {string} */ name, /** @type {(() => void)=} */ reread, { keep = true } = {}) {
   const tall = !!rendered().forest, round = !!rendered().circuit;
   if (!selectRendered(name, { keep })) return;
+  if (keep) document.querySelectorAll('.forest-new-note-host').forEach((el) => el.remove());
   setCityTexts(true);
   if (!graph.G) return;
   adjustGleam(setScene(view.G, view.V));
