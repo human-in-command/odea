@@ -10,14 +10,12 @@ import (
 	"odea/shared/apiv3"
 )
 
-// AttachToolAccountResult describes the persisted alias between two tool accounts.
 type AttachToolAccountResult struct {
 	AccountID       int64
 	TargetAccountID int64
 	Machine         string
 }
 
-// SetToolAccountSuspendedResult describes the updated provider suspension state.
 type SetToolAccountSuspendedResult struct {
 	AccountID int64
 	Provider  string
@@ -91,7 +89,6 @@ func (s *Service) AttachToolAccount(ctx context.Context, actor domain.Actor, acc
 	}, nil
 }
 
-// DetachToolAccount removes a machine-scoped alias for a tool account.
 func (s *Service) DetachToolAccount(ctx context.Context, actor domain.Actor, accountID int64, machine string) (string, error) {
 	userID, _, err := requireUIActor(actor)
 	if err != nil {
@@ -135,7 +132,6 @@ func (s *Service) setToolAccountBoolChoice(
 	return *val, nil
 }
 
-// SetToolAccountManualOnly toggles the manual_only choice on a tool account.
 func (s *Service) SetToolAccountManualOnly(ctx context.Context, actor domain.Actor, accountID int64, manualOnly *bool) (bool, error) {
 	return s.setToolAccountBoolChoice(
 		ctx,
@@ -148,7 +144,6 @@ func (s *Service) SetToolAccountManualOnly(ctx context.Context, actor domain.Act
 	)
 }
 
-// SetToolAccountAutoPick toggles the auto_pick choice on a tool account.
 func (s *Service) SetToolAccountAutoPick(ctx context.Context, actor domain.Actor, accountID int64, autoPick *bool) (bool, error) {
 	return s.setToolAccountBoolChoice(
 		ctx,
@@ -214,7 +209,6 @@ func (s *Service) toolParallelAccounts(ctx context.Context, userID int64, normTo
 	return domain.CombineParallelAccounts(facts), nil
 }
 
-// SetToolAccountBillingTier overrides or clears the billing tier for a tool account.
 func (s *Service) SetToolAccountBillingTier(ctx context.Context, actor domain.Actor, accountID int64, nextOverride domain.BillingTier) (uiports.SetToolAccountBillingTierResult, error) {
 	userID, _, err := requireUIActor(actor)
 	if err != nil {

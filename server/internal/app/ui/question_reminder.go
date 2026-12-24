@@ -11,7 +11,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// RemindUIQuestionResult is the outcome of RemindUIQuestion.
 type RemindUIQuestionResult struct {
 	RequestID       int64
 	ThreadID        int64

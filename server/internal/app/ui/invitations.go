@@ -33,7 +33,6 @@ var (
 	invitationNameSplit  = regexp.MustCompile(`[._+\-\s]+`)
 )
 
-// UIInvitationPreviewResult holds the organization, role, and optional prefill values for an invitation preview.
 type UIInvitationPreviewResult struct {
 	OrganizationName string
 	Role             string
@@ -41,7 +40,6 @@ type UIInvitationPreviewResult struct {
 	DisplayName      *string
 }
 
-// UIAcceptInvitationInput carries the validated request fields for accepting an invitation.
 type UIAcceptInvitationInput struct {
 	Code          string
 	AsCurrentUser bool
@@ -55,7 +53,6 @@ type UIAcceptInvitationInput struct {
 	UserAgent     string
 }
 
-// UIAcceptInvitationResult holds the accepted user, organization, and optional session cookie details.
 type UIAcceptInvitationResult struct {
 	UserID            int64
 	Login             string
@@ -70,7 +67,6 @@ type UIAcceptInvitationResult struct {
 	SessionTTLSeconds int
 }
 
-// PreviewInvitation validates an invitation code and returns organization details and a proposed display name.
 func (s *Service) PreviewInvitation(ctx context.Context, code string) (UIInvitationPreviewResult, error) {
 	now := s.clock.Now().UTC()
 	normCode, ok := normalizeInvitationCode(code)
@@ -109,7 +105,6 @@ func (s *Service) PreviewInvitation(ctx context.Context, code string) (UIInvitat
 	}, nil
 }
 
-// AcceptInvitation validates and accepts an organization invitation for a new or existing user.
 func (s *Service) AcceptInvitation(ctx context.Context, in UIAcceptInvitationInput) (UIAcceptInvitationResult, error) {
 	now := s.clock.Now().UTC()
 	normCode, ok := normalizeInvitationCode(in.Code)

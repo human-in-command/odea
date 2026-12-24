@@ -18,21 +18,18 @@ type RevokeMachineResult struct {
 	SessionsEnded int64
 }
 
-// WithdrawMachineResult describes the outcome of retiring a machine.
 type WithdrawMachineResult struct {
 	Machine       string
 	RetiredAt     time.Time
 	SessionsEnded int64
 }
 
-// MergeMachineResult describes the outcome of merging one machine into another.
 type MergeMachineResult struct {
 	Machine       string
 	MergedInto    string
 	SessionsEnded int64
 }
 
-// SetMachineChoiceParams carries the inputs for recording a machine inventory choice.
 type SetMachineChoiceParams struct {
 	MachineID     int64
 	Kind          string
@@ -42,7 +39,6 @@ type SetMachineChoiceParams struct {
 	Confirm       bool
 }
 
-// SetMachineChoiceResult describes the persisted machine inventory choice.
 type SetMachineChoiceResult struct {
 	MachineID int64
 	Machine   string
@@ -52,7 +48,6 @@ type SetMachineChoiceResult struct {
 	DecidedAt time.Time
 }
 
-// DismissMachineProjectResult describes the updated ignored state of a repository on a machine.
 type DismissMachineProjectResult struct {
 	Machine string
 	Key     string
@@ -70,7 +65,6 @@ func (s *Service) ownedMachine(ctx context.Context, userID, machineID int64) (do
 	return m, nil
 }
 
-// GetOwnedMachine returns the machine when owned by the authenticated UI operator.
 func (s *Service) GetOwnedMachine(ctx context.Context, actor domain.Actor, machineID int64) (domain.Machine, error) {
 	userID, _, err := requireUIActor(actor)
 	if err != nil {
@@ -142,7 +136,6 @@ func (s *Service) WithdrawMachine(ctx context.Context, actor domain.Actor, machi
 	}, nil
 }
 
-// MergeMachine merges a non-operator source machine into an active non-operator target machine.
 func (s *Service) MergeMachine(ctx context.Context, actor domain.Actor, srcMachineID, dstMachineID int64, rawReason string) (MergeMachineResult, error) {
 	userID, _, err := requireUIActor(actor)
 	if err != nil {
@@ -216,7 +209,6 @@ func validateMachineChoiceInput(params SetMachineChoiceParams) (kind, state, key
 	return kind, state, key, resolveToolAccountKey, nil
 }
 
-// SetMachineChoice validates and persists a confirmation or exclusion choice for a machine's inventory item.
 func (s *Service) SetMachineChoice(ctx context.Context, actor domain.Actor, params SetMachineChoiceParams) (SetMachineChoiceResult, error) {
 	userID, _, err := requireUIActor(actor)
 	if err != nil {
@@ -298,7 +290,6 @@ func (s *Service) decideGlobalMCP(ctx context.Context, actor domain.Actor, m dom
 	return SetMachineChoiceResult{MachineID: m.ID, Machine: m.Name, Kind: "global_mcp", Key: key, State: state, DecidedAt: now}, nil
 }
 
-// DismissMachineProject marks or unmarks a repository key as ignored on an active owned machine.
 func (s *Service) DismissMachineProject(ctx context.Context, actor domain.Actor, machineID int64, rawKey string, ignoredPtr *bool) (DismissMachineProjectResult, error) {
 	userID, _, err := requireUIActor(actor)
 	if err != nil {
