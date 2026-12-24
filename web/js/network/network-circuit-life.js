@@ -52,7 +52,7 @@ export function liveCircuit(g, columns, { then, still, light, V, unborn, colorOf
   const from = (/** @type {any} */ n) => Math.hypot(n.x - (human?.x || 0), n.z - (human?.z || 0));
   const farthest = Math.max(1, ...stand.map((c) => from(c.v.n)));
   const lift = columnHead(0).ts * 0.42;
-  const flash = new V.Color(light ? CIRCUIT_FLASH.light : CIRCUIT_FLASH.dark), dimmer = light ? 0.35 : 1;
+  const flash = new V.THREE.Color(light ? CIRCUIT_FLASH.light : CIRCUIT_FLASH.dark), dimmer = light ? 0.35 : 1;
   const towers = /** @type {any[]} */ ([]);
   const glows = /** @type {any[]} */ ([]);
   const motions = new Map();
