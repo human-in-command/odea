@@ -203,6 +203,9 @@ html.video-open, html.video-open body { overflow: hidden; overscroll-behavior: n
   .video-view.workshop { flex-direction: column; }
   .video-pane { width: auto; max-height: 46dvh; border-left: 0; border-top: 1px solid var(--line); }
   .video-rem-i { min-height: 64px; max-height: 24dvh; }
+  .video-view.workshop .video-pane { overflow-y: auto; }
+  .video-view.workshop .video-pane > * { flex: none; }
+  .video-view.workshop .video-vo-head { position: sticky; top: 0; z-index: 1; background: var(--panel); }
 }
 
 @media (pointer: coarse) {
@@ -280,6 +283,10 @@ html.video-open, html.video-open body { overflow: hidden; overscroll-behavior: n
   .video-view.workshop:not(.pane-folded) .video-deck-strip,
   .video-view.workshop:not(.pane-folded) .video-strip { display: none; }
   .video-view.workshop .video-rem-help { display: none; }
+  .video-view.workshop .video-deck-top { flex-wrap: wrap; }
+  .video-view.workshop .video-deck-q { flex-basis: 0; }
+  .video-view.workshop .video-deck-note { order: 1; }
+  .video-view.workshop .video-deck-answer { order: 2; flex: 1 1 100%; }
 }
 .video-deck-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .video-deck-q { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 14px; font-weight: 600; line-height: 1.35;

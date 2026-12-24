@@ -349,7 +349,7 @@ function reread(S) {
     b.classList.toggle('on', on);
     b.setAttribute('aria-pressed', String(on));
   }
-  const chosen = S.buttons.find((b) => b.dataset.key === e.statut);
+  const chosen = S.buttons.find((b) => b.classList.contains('on'));
   S.stripAnswerText.textContent = chosen ? `${chosen.dataset.label} ✓` : tp('visio.answer_btn');
   markRecommended(S, deck.reco);
   S.remAccount.textContent = S.A.libelleRemarques(e.remarques);
@@ -420,6 +420,7 @@ function fold(S, folded, keep = true) {
   S.foldValue.setAttribute('aria-expanded', String(!folded));
   S.opts.paneButton.setAttribute('aria-expanded', String(!folded));
   if (keep) recordPane(folded);
+  if (folded) layoutStrip(S);
   S.opts.measure();
   if (!folded) inputHeight(S);
 }
