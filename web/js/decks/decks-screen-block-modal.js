@@ -42,10 +42,10 @@ function renderBlockModalRemarks(rs, pendingIds, passageQuote) {
         h('div', { class: 'trv-rs-h' },
           h('b', { text: authorName(a) }),
           h('span', { class: 'faint', text: when(r.created_at || r.at) }),
-          unsent ? h('span', { class: 'trv-draft-tag', text: 'brouillon · partira avec vos retours' }) : null),
+          unsent ? h('span', { class: 'trv-draft-tag', text: `${tp('te.draft_tag')} · ${tp('te.goes_with_feedback')}` }) : null),
         passageQuote(r.anchor, 300),
         h('div', { class: 'msg-body trv-rs-b' }, renderText(r.body || '')));
-    }) : [h('p', { class: 'faint trv-bmodal-empty', text: 'Aucune remarque sur ce bloc.' })]);
+    }) : [h('p', { class: 'faint trv-bmodal-empty', text: tp('te.no_block_remarks') })]);
 }
 
 /**
@@ -130,11 +130,11 @@ function renderBlockModalOf(ctx) {
   const prevId = idx > 0 ? cards[idx - 1].id : null;
   const nextId = idx >= 0 && idx < cards.length - 1 ? cards[idx + 1].id : null;
 
-  const btnPrev = h('button', { class: 'btn small', type: 'button', disabled: prevId === null, title: 'Bloc précédent (←)', text: '←' });
+  const btnPrev = h('button', { class: 'btn small', type: 'button', disabled: prevId === null, title: tp('te.prev_block_tip'), text: '←' });
   if (prevId !== null) btnPrev.addEventListener('click', () => openBlockModal(prevId));
-  const btnNext = h('button', { class: 'btn small', type: 'button', disabled: nextId === null, title: 'Bloc suivant (→)', text: '→' });
+  const btnNext = h('button', { class: 'btn small', type: 'button', disabled: nextId === null, title: tp('te.next_block_tip'), text: '→' });
   if (nextId !== null) btnNext.addEventListener('click', () => openBlockModal(nextId));
-  const btnClose = h('button', { class: 'btn small', type: 'button', title: 'Fermer (Échap)', 'aria-label': 'Fermer', text: '✕' });
+  const btnClose = h('button', { class: 'btn small', type: 'button', title: tp('te.close_esc'), 'aria-label': tp('common.close'), text: '✕' });
   btnClose.addEventListener('click', () => closeBlockModal());
 
   const capTitle = (b.caption || (b.attachment && b.attachment.name) || shortName(b) || `#${b.id}`).trim();

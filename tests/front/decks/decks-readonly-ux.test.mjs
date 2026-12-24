@@ -754,6 +754,10 @@ test('deck and document screens wire reopen banner, read-only footer, and modal 
     assert.ok(modalRo);
     assert.equal(modalRo.querySelector('span').textContent, 'Thread closed — read-only.');
     assert.ok(modalRo.querySelector('button'));
+    const titles = bModal.querySelector('.trv-bmodal-nav').querySelectorAll('button').map((x) => x.getAttribute('title') || x.title);
+    assert.deepEqual(titles, ['Previous block (←)', 'Next block (→)', 'Close (Esc)']);
+    modalApi.openBlockModal(1);
+    assert.equal(bModal.querySelector('.trv-bmodal-empty').textContent, 'No remarks on this block.');
     modalApi.closeBlockModal(false);
 
     // Clicking the deck reopen banner triggers POST /api/v3/admin/threads/42/reopen.
