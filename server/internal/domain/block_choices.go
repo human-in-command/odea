@@ -170,3 +170,14 @@ func DeckDoneTally(d Deck) *string {
 	tally := strings.Join(parts, ", ")
 	return &tally
 }
+
+// DeckFeedbackCommentOf says how an answered deck reads once filed: decided when at least
+// one of its decisions was made, read otherwise.
+func DeckFeedbackCommentOf(d Deck) DeckFeedbackComment {
+	for _, b := range d.Blocks {
+		if b.ArchivedAt == nil && BlockAsksDecision(b) && IsBlockDecided(b.Status) {
+			return DeckFeedbackCommentDecided
+		}
+	}
+	return DeckFeedbackCommentRead
+}

@@ -281,10 +281,10 @@ function createExitActions({ tid, docId, state, back, signalDoc, brs, sendRemark
   async function exitPast() {
     if (state.busy || state.sending.size) return;
     state.busy = true;
-    /** @type {'send' | 'validate'} */
-    let action;
+    /** @type {Awaited<ReturnType<typeof sendDeckAnswer>>} */
+    let sent;
     try {
-      action = await sendDeckAnswer({
+      sent = await sendDeckAnswer({
         drafts: brs,
         documentId: docId,
         blocks: state.blocks,
@@ -299,7 +299,6 @@ function createExitActions({ tid, docId, state, back, signalDoc, brs, sendRemark
     }
     state.busy = false;
     if (state.unmounted) return;
-    const cat = pageCategory(state.doc);
     if (state.doc) {
       // the cast is needed: the pure rule returns a copy of the document it is given, typed
       // by the only fields it changes
@@ -308,7 +307,7 @@ function createExitActions({ tid, docId, state, back, signalDoc, brs, sendRemark
     }
     state.silentChoices = 0;
     state.feedbackSent = true;
-    if (action === 'validate') setHuman({ state: 'filed', comment: cat === 'trancher' ? 'decided' : 'read' });
+    if (sent.action === 'validate') setHuman({ state: 'filed', comment: sent.comment });
     back();
   }
 
