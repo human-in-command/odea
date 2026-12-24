@@ -56,7 +56,7 @@ func (r *deckReviewStubRepo) SetDeckStateOnFeedbackSend(_ context.Context, _ int
 	return nil
 }
 
-func (r *deckReviewStubRepo) SetDeckStateOnReviewExit(_ context.Context, _, _ int64, state string, _ time.Time) error {
+func (r *deckReviewStubRepo) SetDeckStateOnReviewExit(_ context.Context, _ int64, state string, _ time.Time) error {
 	r.markedExit = true
 	r.exitState = state
 	return nil
@@ -190,6 +190,18 @@ func TestDeckFeedbackClosesTheRoundFromAnAttachedThread(t *testing.T) {
 		}
 		if repo.insertedCalls != 1 {
 			t.Fatalf("%s: the answer is posted %d times, want once", c.name, repo.insertedCalls)
+		}
+
+		exitRepo := &deckReviewStubRepo{}
+		exitSvc := NewService(&deckReviewStubTx{}, Stores{DeckReviews: exitRepo}, nil, clk, domain.SecretKeyRing{})
+		if _, _, err := exitSvc.FinalizeDeckReviewExit(context.Background(), 2, domain.ThreadSummary{ID: 11}, deck, 7, "", ev, false, c.effectiveMode); err != nil {
+			t.Fatalf("%s: unexpected FinalizeDeckReviewExit error: %v", c.name, err)
+		}
+		if exitRepo.markedExit != c.wantClosed {
+			t.Fatalf("%s: review exit closed = %v, want %v", c.name, exitRepo.markedExit, c.wantClosed)
+		}
+		if c.wantClosed && exitRepo.exitState != "reviewed" {
+			t.Fatalf("%s: review exit state = %q, want reviewed", c.name, exitRepo.exitState)
 		}
 	}
 }

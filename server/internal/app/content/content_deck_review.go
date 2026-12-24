@@ -30,7 +30,7 @@ func (s *Service) LoadOperatorHumanAgentIDs(ctx context.Context, userID, primary
 }
 
 // SendDeckFeedback marks the deck seen (keeping it open in the human's view),
-// closes the round the human reads on the origin deck when editable (a draft
+// closes the round of a deck editable there (a draft
 // stays a draft, see domain.DeckReviewClose), and posts the feedback system
 // message in a single transaction. The deck state is read before the
 // transaction, as the other deck fields already are: a concurrent change
@@ -76,7 +76,7 @@ func (s *Service) SendDeckFeedback(
 }
 
 // FinalizeDeckReviewExit files the deck read state, closes the round the human
-// reads on an editable origin deck (a draft stays a draft, see
+// reads on a deck editable there (a draft stays a draft, see
 // domain.DeckReviewClose), and optionally posts the review exit system message
 // in a single transaction. As in SendDeckFeedback, the deck state is read
 // before the transaction.
@@ -109,9 +109,9 @@ func (s *Service) FinalizeDeckReviewExit(
 		if err := s.stores.DeckReviews.UpsertDeckReadFiled(txCtx, userID, deck.ID, comment, true, now); err != nil {
 			return fmt.Errorf("file deck read on review exit: %w", err)
 		}
-		if deck.IsOrigin && effectiveMode != domain.DeckAccessModeRead {
+		if effectiveMode != domain.DeckAccessModeRead {
 			_, next := domain.DeckReviewClose(deck.State, deck.Round)
-			if err := s.stores.DeckReviews.SetDeckStateOnReviewExit(txCtx, deck.ID, th.ID, next, now); err != nil {
+			if err := s.stores.DeckReviews.SetDeckStateOnReviewExit(txCtx, deck.ID, next, now); err != nil {
 				return fmt.Errorf("close deck round on review exit: %w", err)
 			}
 		}
