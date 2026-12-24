@@ -155,18 +155,19 @@ test('a discussion model links the births and the human links of the lineages al
   const places = new Map([['a1', { x: 0, z: 0 }], ['b1', { x: 100, z: 0 }]]);
   const model = discussionModel({
     messages: [
-      { thread: 7, at: T0, code: 'a1', human: true, readers: ['b1'] },
+      { thread: 7, at: T0, code: null, human: true, readers: ['b1'] },
       { thread: 7, at: T0 + 5 * MIN, code: 'b1', human: false, readers: ['a1'] },
     ],
     chains,
     placeOf: (root) => places.get(root),
+    nowMs: T0 + 5 * MIN,
   });
   assert.equal(model.threads.length, 1);
   assert.equal(model.threads[0].curves.length, 2);
   assert.deepEqual(model.births, [{ launcher: 'a1', child: 'b1', startMs: T0 - 300 * MIN }]);
   assert.equal(model.humans.length, 1);
-  assert.equal(model.humans[0].root, 'a1');
-  assert.deepEqual(model.humans[0].place, { x: 0, z: 0 });
+  assert.equal(model.humans[0].root, 'b1');
+  assert.deepEqual(model.humans[0].place, { x: 100, z: 0 });
 });
 
 test('a project is a circle around the centre of its places, as wide as its farthest place', () => {
@@ -177,4 +178,28 @@ test('a project is a circle around the centre of its places, as wide as its fart
   near(p.R, 50);
   const q = islands.find((i) => i.repo === 'q');
   assert.equal(q.R, 40);
+});
+
+test('the human links only the sessions that heard the human, live, through the node of that minute', () => {
+  const lives = ['a1', 'b1', 'c1'].map((code) => {
+    const span = spans.get(code);
+    return [{ code, startMs: span.startMs, endMs: span.endMs, sess: null, chain: [] }];
+  });
+  const places = new Map([['a1', { x: 0, z: 0 }], ['b1', { x: 100, z: 0 }], ['c1', { x: 0, z: 100 }]]);
+  const placeOf = (/** @type {string} */ root) => places.get(root);
+  const alone = discussionModel({ messages: [{ thread: 1, at: T0 + 10000, code: null, human: true, readers: [] }],
+    chains: lives, placeOf, nowMs: T0 + MIN });
+  assert.deepEqual(alone.humans, []);
+  assert.deepEqual(alone.threads, []);
+  const sameMinute = discussionModel({ messages: [
+    { thread: 1, at: T0 + 5000, code: 'b1', human: false, readers: ['c1'] },
+    { thread: 1, at: T0 + 10000, code: null, human: true, readers: ['a1'] },
+  ], chains: lives, placeOf, nowMs: T0 + MIN });
+  assert.equal(sameMinute.humans.length, 1);
+  assert.equal(sameMinute.humans[0].root, 'a1');
+  assert.deepEqual(sameMinute.humans[0].place, { x: 0, z: 0 });
+  assert.deepEqual(sameMinute.humans[0].node, sameMinute.threads[0].curves[0].node);
+  const reader = { messages: [{ thread: 2, at: T0 + MIN, code: null, human: true, readers: ['b1'] }], chains: lives, placeOf };
+  assert.equal(discussionModel({ ...reader, nowMs: T0 + 2 * MIN }).humans[0].root, 'b1');
+  assert.deepEqual(discussionModel({ ...reader, nowMs: T0 + 200 * MIN }).humans, []);
 });

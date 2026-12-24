@@ -21,7 +21,7 @@ export const HUMAN_POINT = Object.freeze({ x: 0, y: 420, z: -350 });
  * @typedef {{ x: number, z: number }} Point2
  * @typedef {{ startMs: number, endMs: number }} Span
  * @typedef {{ thread: number, at: number, code: string | null, human: boolean, readers?: string[] }} Message
- * @typedef {{ thread: number, atMs: number, human: boolean, author: string | null, people: string[], n: number, node: Point2 | null }} Curve
+ * @typedef {{ thread: number, atMs: number, human: boolean, author: string | null, people: string[], humanPeople: string[], n: number, node: Point2 | null }} Curve
  * @typedef {{ y0Ms: number, y1Ms: number, node: Point2, people: string[], h: number, talkedMs: number }} Web
  */
 
@@ -61,7 +61,7 @@ export function participantsAt(codes, spanOf, atMs) {
  * @param {Message[]} messages
  * @param {(code: string) => Span | undefined} spanOf the life of each session
  * @param {(code: string) => string | null} rootOf the first session of the lineage of each session
- * @returns {Curve[]} the discussions as they were at each minute: who took part then, in time order
+ * @returns {Curve[]} the discussions as they were at each minute: who took part then, in time order, and who heard the human
  */
 export function curvesOf(messages, spanOf, rootOf) {
   /** @type {Map<string, Curve>} */
@@ -73,7 +73,7 @@ export function curvesOf(messages, spanOf, rootOf) {
     const alive = participantsAt(/** @type {string[]} */ (codes), spanOf, m.at);
     let group = groups.get(key);
     if (!group) {
-      group = { thread: m.thread, atMs, human: false, author: null, people: [], n: 0, node: null };
+      group = { thread: m.thread, atMs, human: false, author: null, people: [], humanPeople: [], n: 0, node: null };
       groups.set(key, group);
     }
     group.n += 1;
@@ -83,6 +83,12 @@ export function curvesOf(messages, spanOf, rootOf) {
     for (const code of alive) {
       const root = rootOf(code);
       if (root && !group.people.includes(root)) group.people.push(root);
+    }
+    if (m.human) {
+      for (const code of participantsAt((m.readers || []), spanOf, m.at)) {
+        const root = rootOf(code);
+        if (root && !group.humanPeople.includes(root)) group.humanPeople.push(root);
+      }
     }
   }
   return [...groups.values()].filter((g) => g.people.length > 0).sort((a, b) => a.atMs - b.atMs || a.thread - b.thread);
@@ -273,7 +279,7 @@ export function piecesOf(points) {
 
 /**
  * @param {{ messages: Iterable<Message>, chains: { code: string, startMs: number, endMs: number, sess: any, chain: any[] }[][],
- *   placeOf: (root: string) => Point2 | undefined }} input
+ *   placeOf: (root: string) => Point2 | undefined, nowMs: number }} input
  * @returns {{ threads: { thread: number, curves: Curve[], webs: Web[], lastMs: number }[], births: { launcher: string, child: string, startMs: number }[],
  *   spans: Map<string, Span>, humans: { atMs: number, root: string, node: Point2, place: Point2 }[] }} the discussions, the arches, the births and the human's links, in minutes-and-places
  */
@@ -318,8 +324,11 @@ export function discussionModel(input) {
   const humans = [];
   for (const t of threads) {
     for (const c of t.curves) {
-      const place = c.author ? input.placeOf(c.author) : undefined;
-      if (c.human && c.author && c.node && place) humans.push({ atMs: c.atMs, root: c.author, node: c.node, place });
+      if (!c.node || !liveLink(c.atMs, input.nowMs)) continue;
+      for (const root of c.humanPeople) {
+        const place = input.placeOf(root);
+        if (place) humans.push({ atMs: c.atMs, root, node: c.node, place });
+      }
     }
   }
   return { threads, births, spans: rootSpans, humans };

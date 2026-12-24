@@ -485,7 +485,7 @@ function buildMessagesOf(v, input) {
     v.msg.choice = v.currentChoice || null;
     v.scene.add(v.msg.group);
   }
-  const discussion = discussionModel({ messages: m.messages.values(), chains: input.chains, placeOf: (/** @type {string} */ root) => input.placed.get(root) });
+  const discussion = discussionModel({ messages: m.messages.values(), chains: input.chains, nowMs: input.minute, placeOf: (/** @type {string} */ root) => input.placed.get(root) });
   /** @type {{ repo: string, x: number, z: number, R: number, rgb: [number, number, number] }[]} */
   const islands = [];
   for (const isl of islandsOf(v.columns.map((/** @type {any} */ c) => ({ repo: c.chain[0].sess.repo, x: c.place.x, z: c.place.z })))) {
