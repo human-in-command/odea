@@ -7,9 +7,9 @@
 
 import { api, clear, errorBox, h, when } from '../core/core.js';
 import { bindMenu, fillMenuItems } from '../core/menu.js';
-import { authorName, renderInline, renderMermaid } from '../messages/messages.js';
-import { thumbnail, videoReader } from '../attachments/attachments.js';
-import { blockChoices, statusClass, headerBody, isHeader, isSection, isLiveSection, documentMedia, remarksLabel, choiceShortcut, rows as rowList, laidOutRows, mediaRank, headerTitle, keyStroke, classifyDeckAttachment } from './decks-pure.js';
+import { authorName, renderInline, renderText, renderMermaid } from '../messages/messages.js';
+import { thumbnail, videoReader, enlargeImage } from '../attachments/attachments.js';
+import { blockChoices, statusClass, headerBody, isHeader, isSection, isCard, isContent, isLiveSection, deckSlides, remarksLabel, choiceShortcut, rows as rowList, laidOutRows, headerTitle, keyStroke, classifyDeckAttachment } from './decks-pure.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { blockLineDiff, versionsPath, proposalsLabel, versionLine, openOnesOf, recentVersions, responseVersions, versionHasAttachment } from './decks-pure.js';
 import { blockCommentButtonState, readingMarkers, readOffset } from './decks-pure.js';
@@ -24,6 +24,7 @@ import { tableGroups, tableSegments } from './decks-table-pure.js';
 /** @typedef {import('./decks-screen-shared.js').DeckSection} DeckSection */
 /** @typedef {import('./decks-screen-shared.js').DeckView} DeckView */
 /** @typedef {import('./decks-screen-shared.js').DeckDeps} DeckDeps */
+/** @typedef {import('./decks-attachments-pure.js').DeckSlide} DeckSlide */
 
 /** @typedef {import('../../../tests/front/types/api.generated.js').Routes} Routes */
 
@@ -32,7 +33,7 @@ import { tableGroups, tableSegments } from './decks-table-pure.js';
 /**
  * What `createDeckCardHead` receives, and what its functions share.
  * @typedef {Pick<DeckDeps, 'boardCols' | 'center' | 'state' | 'words' | 'isNatureReading' | 'seg' | 'banner' | 'draftBanner' | 'laidOut' | 'card' | 'renderBlockModal' | 'readOnlyReasonFor' | 'brs' | 'openBlockModal' | 'focusInput' | 'renderedText' | 'draw' | 'openSheet' | 'renders' | 'tid' | 'content' | 'canFile' | 'canCorrect' | 'correctDialog' | 'moveDialog' | 'propositionDialog' | 'block' | 'openWindow' | 'closeWindow' | 'canWrite' | 'panelOf' | 'decide' | 'sendRemark' | 'drawTable'>} DeckCardHeadArgs
- * @typedef {DeckCardHeadArgs & Pick<DeckDeps, 'drawCenter' | 'header' | 'chooseHeader' | 'sectionAttachment' | 'sectionBody' | 'blockActions' | 'propositionsMark' | 'previousVerdictAndDiff' | 'versionsButton' | 'historyDialog' | 'mediaViewer'> & { blockMenuButton: (...args: Parameters<((a0: DeckBlock) => void)>) => ReturnType<typeof blockMenuButtonOf> }} DeckCardHeadCtx
+ * @typedef {DeckCardHeadArgs & Pick<DeckDeps, 'drawCenter' | 'header' | 'chooseHeader' | 'sectionAttachment' | 'sectionBody' | 'blockActions' | 'propositionsMark' | 'previousVerdictAndDiff' | 'versionsButton' | 'historyDialog' | 'mediaViewer' | 'fullScreen'> & { blockMenuButton: (...args: Parameters<((a0: DeckBlock) => void)>) => ReturnType<typeof blockMenuButtonOf> }} DeckCardHeadCtx
  */
 
 // The scroll of a zone stays on what is read through a rendering: its markers (blocks,
@@ -250,6 +251,7 @@ function blockActionsOf(ctx, b) {
 function blockMenuButtonOf(ctx, b) {
   const { canFile, canCorrect, correctDialog, moveDialog, historyDialog } = ctx;
   const items = [
+    !b.archived && (isCard(b) || isContent(b) || b.attachment) ? { key: 'full', icon: 'agrandir', label: tp('te.full_screen'), run: () => fullScreenOf(ctx, b) } : null,
     canCorrect(b) ? { key: 'corriger', icon: 'crayon', label: tp('te.edit_text'), note: tp('te.applies_now'),
       run: () => correctDialog(b.id) } : null,
     canFile() && !b.archived ? { key: 'deplacer', icon: 'deplacer', label: tp('te.move_dots'),
@@ -385,17 +387,35 @@ function historyDialogOf(ctx, id) {
 }
 
 /**
- * The full-screen viewer opened from the image of block `b`: the media of this document only,
- * with the remarks and the choices of the block beside it.
+ * The full-screen viewer opened from block `b`: every slide of the deck, with the remarks and
+ * the choices of the block beside it. What is not an image or a video is drawn by the page's
+ * own renderers, only once shown.
  * @param {DeckCardHeadCtx} ctx
  * @param {DeckBlock} b
  */
 function mediaViewerOf(ctx, b) {
-  const { state, tid } = ctx;
-  const images = documentMedia(state.blocks);
-  return { liste: images, index: mediaRank(images, b.id), answerable: false, assemblage: videoWorkshopOf(ctx, b),
+  const { state, tid, content } = ctx;
+  const write = (/** @type {number} */ _id, /** @type {string | undefined} */ text, /** @type {string} */ cssClass) => h('div', { class: cssClass }, renderText(text));
+  const draw = (/** @type {DeckSlide} */ s) => {
+    const el = s.kind !== 'written' ? content(s.block, 'l', write)
+      : write(s.block.id, s.block.content, 'msg-body trv-md');
+    queueMicrotask(renderMermaid);
+    return el;
+  };
+  const slides = deckSlides(state.blocks).map((s) => (s.kind === 'image' || s.kind === 'video' ? s : { ...s, render: () => draw(s) }));
+  return { liste: /** @type {import('../viewer/viewer-pure.js').ViewerImage[]} */ (/** @type {unknown} */ (slides)), index: Math.max(0, slides.findIndex((s) => s.bloc === b.id)), answerable: false, assemblage: videoWorkshopOf(ctx, b),
     player: (/** @type {import('../viewer/viewer-pure.js').ViewerImage} */ v) => videoReader(tid, /** @type {Attachment} */ (v)),
     miniature: (/** @type {number | string} */ id) => thumbnail(tid, id, 's') };
+}
+
+/**
+ * Opens block `b` full screen, whatever it holds.
+ * @param {DeckCardHeadCtx} ctx
+ * @param {DeckBlock} b
+ */
+function fullScreenOf(ctx, b) {
+  // the viewer reads its own list: the attachment argument is not looked at
+  enlargeImage(ctx.tid, /** @type {Attachment} */ ({}), mediaViewerOf(ctx, b));
 }
 
 /**
@@ -463,7 +483,9 @@ export function createDeckCardHead({
   const historyDialog = (id) => historyDialogOf(ctx, id);
   /** @type {DeckDeps['mediaViewer']} */
   const mediaViewer = (b) => mediaViewerOf(ctx, b);
-  Object.assign(ctx, { drawCenter, header, chooseHeader, sectionAttachment, sectionBody, blockActions, blockMenuButton, propositionsMark, previousVerdictAndDiff, versionsButton, historyDialog, mediaViewer });
+  /** @type {DeckDeps['fullScreen']} */
+  const fullScreen = (b) => fullScreenOf(ctx, b);
+  Object.assign(ctx, { drawCenter, header, chooseHeader, sectionAttachment, sectionBody, blockActions, blockMenuButton, propositionsMark, previousVerdictAndDiff, versionsButton, historyDialog, mediaViewer, fullScreen });
 
 
 
@@ -478,5 +500,5 @@ export function createDeckCardHead({
 
 
 
-  return { drawCenter, header, chooseHeader, sectionAttachment, sectionBody, blockActions, propositionsMark, previousVerdictAndDiff, versionsButton, historyDialog, mediaViewer };
+  return { drawCenter, header, chooseHeader, sectionAttachment, sectionBody, blockActions, propositionsMark, previousVerdictAndDiff, versionsButton, historyDialog, mediaViewer, fullScreen };
 }

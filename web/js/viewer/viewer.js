@@ -288,8 +288,10 @@ function show(V) {
   root.setAttribute('aria-label', caption({ name: imageTitle(p) }, imageAuthor(p),
     p.created_at ? when(p.created_at) : ''));
   const j = neighbor(V.i, list.length, 1);
-  account.textContent = A ? deckCounter(V.i, list.length, j === null ? null : list[j])
-    : counter(V.i, list.length);
+  // slides of a deck are counted by panel, as its page counts them
+  const next = j === null ? null : list[j];
+  account.textContent = p.total ? (p.rank ? deckCounter(p.rank - 1, p.total, next) : '')
+    : A ? deckCounter(V.i, list.length, next) : counter(V.i, list.length);
   if (V.workshop) V.workshop.maj();
   previousEntry.hidden = neighbor(V.i, list.length, -1) === null;
   nextOne.hidden = neighbor(V.i, list.length, 1) === null;
@@ -486,6 +488,8 @@ function wireGestures(V) {
   scene.addEventListener('pointerup', (ev) => lift(V, ev));
   scene.addEventListener('pointercancel', (ev) => lift(V, ev));
   scene.addEventListener('wheel', (ev) => {
+    // a drawn content scrolls by itself
+    if (/** @type {Element} */ (ev.target).closest('.video-doc')) return;
     ev.preventDefault();
     if (V.videoBox) return;
     const c = center(V, ev);
