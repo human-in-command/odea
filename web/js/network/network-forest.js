@@ -8,7 +8,7 @@
  */
 
 import { closeFace, drawFace } from './network-face.js';
-import { bindTime, followBar, historyFailed, contexts, lookedAt, messages, opened, readHistory } from './network-forest-time.js';
+import { bindTime, followBar, historyFailed, contexts, livesAnswer, lookedAt, messages, opened, readHistory } from './network-forest-time.js';
 import { readActivity } from './network-forest-activity.js';
 import { sessionSceneWorks } from './network-session-state.js';
 import { forestEnd, forestSpan } from './network-forest-pure.js';
@@ -93,7 +93,8 @@ export function faceFrame(/** @type {any[]} */ columns) {
     const tints = new Map();
     for (const v of columns) if (v.n.sess?.repo) tints.set(v.n.sess.repo, `#${tint(v).getHexString()}`);
     const threads = new Map((g.sceneThreads || []).map((/** @type {any} */ t) => [String(t.thread_id ?? t.id), t.subject]));
-    const model = { sessions: window_.sessions || [], works, fallback, tints, contexts, messages, threads, light: paletteScene().clair };
+    const model = { sessions: window_.sessions || [], works, fallback, tints, contexts, messages, threads, light: paletteScene().clair,
+      crown: fallback.size > 0, lives: livesAnswer() };
     if (frameForestNew({ THREE: g.V.THREE, host: g.host, first: barFirst(sinceWindow(window_, now), now), fail: failNew, model })) return;
   }
   const tints = new Map();

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { freeNear, keepPlaces, placesOfText, placesToText } from '../../../web/js/network/network-forest-kept-places-pure.js';
+import { freeNear, keepPlaces, placesOfText, placesToText, placingOf } from '../../../web/js/network/network-forest-kept-places-pure.js';
 
 const GAP = 100;
 
@@ -56,4 +56,12 @@ test('places survive a text round trip, an unreadable text gives none', () => {
   assert.equal(placesOfText('not json').size, 0);
   assert.equal(placesOfText(null).size, 0);
   assert.equal(placesOfText('[["x", "nope", 1]]').size, 0);
+});
+
+test('no place is given before the crown and the lives have answered, and none is saved then', () => {
+  assert.deepEqual(placingOf(false, 'none'), { give: false, save: false });
+  assert.deepEqual(placingOf(true, 'none'), { give: false, save: false });
+  assert.deepEqual(placingOf(false, 'ok'), { give: false, save: true });
+  assert.deepEqual(placingOf(true, 'failed'), { give: true, save: false }, 'placed in memory after a failed read');
+  assert.deepEqual(placingOf(true, 'ok'), { give: true, save: true });
 });

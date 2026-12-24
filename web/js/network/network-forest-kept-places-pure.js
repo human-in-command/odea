@@ -69,6 +69,15 @@ export function keepPlaces(kept, newcomers, fallback, gap) {
 }
 
 /**
+ * @param {boolean} crown whether the crown has given its places
+ * @param {'none' | 'ok' | 'failed'} lives the answer of the lives read
+ * @returns {{ give: boolean, save: boolean }} whether places may be given now, and whether they may be saved
+ */
+export function placingOf(crown, lives) {
+  return { give: crown && lives !== 'none', save: lives === 'ok' };
+}
+
+/**
  * @param {Map<string, Place>} places
  * @returns {string} the places as text, for the browser's storage
  */

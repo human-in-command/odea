@@ -366,7 +366,7 @@ function buildModel(v, nowMs) {
     }
   }
   const signature = `${nowMs}|${m.light ? 1 : 0}|${columns.map(({ chain, place }) => `${chain[0].code}@${place.x},${place.z}:${chain.map((l) =>
-    `${l.code},${l.startMs},${l.endMs},${l.hibernatedMs},${l.wokenMs},${l.successorCode},${l.efforts.length},${l.context.length},${l.activity.length},${colour.get(l.code)}`).join('/')}`).join(';')}`;
+    `${l.code},${l.startMs},${l.endMs},${l.hibernatedMs},${l.wokenMs},${l.successorCode},${l.efforts.length},${l.context.length},${l.activity.length},${colour.get(l.code)},${l.levelFrom},${l.sess?.level}`).join('/')}`).join(';')}`;
   if (signature !== v.signature) {
     v.signature = signature;
     const mesh = buildColumnsMesh(columns, { nowMs, from: nowMs + v.first * MINUTE, rgbOf: (code) => colour.get(code) ?? null });
