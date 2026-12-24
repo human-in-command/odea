@@ -312,23 +312,14 @@ export function lineageOf(columns, codes, id) {
   return out;
 }
 
-/*
- * The view of the forest: a zoom toward the point under the pointer, a slide once zoomed in;
- * neither moves the instant looked at.
- */
-
-/** How near the view may come; the distance at opening is the farthest. */
 export const ZOOM_NEAR = 0.3, ZOOM_FAR = 1;
-/** Half the height the camera sees, per unit of distance: a field of view of 36 degrees. */
 export const HALF_VIEW = Math.tan(18 * Math.PI / 180);
 
 /**
  * @typedef {{zoom: number, x: number, y: number}} View the distance as a share of the opening one,
- *   and the middle of the view from where it opens, in scene units
  * @typedef {{distance: number, aspect: number, height: number, halfWidth: number, lookY: number}} Frame
  */
 
-/** The half sizes of the view at a zoom, in scene units at the depth of its middle. */
 const halfSize = (/** @type {number} */ zoom, /** @type {Frame} */ frame) => {
   const high = frame.distance * zoom * HALF_VIEW;
   return { high, wide: high * frame.aspect };
@@ -345,7 +336,6 @@ function kept(view, frame) {
 /** The view after a zoom by `factor` (below 1 comes nearer), holding the point under the pointer. @param {View} view @param {number} factor @param {{x: number, y: number}} pointer @param {Frame} frame @returns {View} */
 export function zoomed(view, factor, pointer, frame) {
   const zoom = Math.max(ZOOM_NEAR, Math.min(ZOOM_FAR, view.zoom * factor));
-  // the middle moves toward the pointer by the change of distance
   const shift = frame.distance * HALF_VIEW * (view.zoom - zoom);
   return kept({ zoom, x: view.x + shift * pointer.x * frame.aspect, y: view.y + shift * pointer.y }, frame);
 }

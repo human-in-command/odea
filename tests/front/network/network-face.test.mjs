@@ -112,7 +112,6 @@ test('zooming back out to the opening distance brings the view back to where it 
 
 test('when the whole height fits, nothing slides up or down, and nothing slides at the opening', () => {
   assert.deepEqual(slid({ zoom: 1, x: 0, y: 0 }, { dx: 100, dy: 100, height: 1000 }, frame), { zoom: 1, x: 0, y: 0 });
-  // a zoom still comes toward the pointer: the top of the forest stays where it was
   const top = { x: 0, y: (frame.height - frame.lookY) / (frame.distance * HALF_VIEW) };
   const near = zoomed({ zoom: 1, x: 0, y: 0 }, 0.5, top, frame);
   assert.ok(Math.abs(under(near, top).y - under({ zoom: 1, x: 0, y: 0 }, top).y) < 1e-6);

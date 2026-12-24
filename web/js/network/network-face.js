@@ -1,8 +1,7 @@
 /*
  * Odea v2 — the user's interface, network-face.js:
  * the face view of the forest of time, a trial: one project stands before the viewer, the next
- * ones wait at the sides; its columns go down into the past through a lens held on the instant the
- * bar sets. The wheel zooms the view and a drag slides it; neither moves that instant.
+ * ones wait at the sides; its columns go down into the past through a lens on the instant the bar sets.
  * Drawn on its own canvas over the scene of the graph. Owner of that canvas and its labels.
  *
  * Native ES module, no build tool; entry point and loading rules: app.js.
@@ -35,9 +34,7 @@ const BRANCH = 260;
 /** The foot of the view, left to the playback bar. */
 const FOOT = 72;
 const GLIDE_MS = 700, DROP_MS = 1400, NAMES = 5, SEG_MS = 5 * 60 * 1000;
-/** The middle of the view when it opens, up the forest, and how far the forest reaches to each side. */
 const LOOK_Y = FACE_HEIGHT * 0.62, SIDE = STANDS[2].x + GROUND;
-/** The distance at opening, from the camera to the middle: far enough to hold the whole height, as one sees a project from a distance. */
 const distanceOf = (/** @type {number} */ aspect) => 5500 * Math.max(1, 1.7 / Math.max(0.5, aspect));
 
 let view = /** @type {any} */ (null);
@@ -85,32 +82,23 @@ const inkOf = (/** @type {any} */ v, /** @type {any} */ css) => new v.THREE.Colo
 /** The same colour, stronger: what is at work stands out without paling. */
 const deep = (/** @type {any} */ color) => color.clone().offsetHSL(0, 0.15, -0.1);
 
-/** The point of the view under a client position, in pixels of the view. */
 const local = (/** @type {any} */ v, /** @type {number} */ x, /** @type {number} */ y) => {
   const box = v.stage.getBoundingClientRect();
   return { x: x - box.left, y: y - box.top };
 };
 
-/** The frame the view moves in: as it is drawn. */
 const frameOf = (/** @type {any} */ v) => ({ distance: distanceOf(v.camera.aspect), aspect: v.camera.aspect,
   height: FACE_HEIGHT, halfWidth: SIDE, lookY: LOOK_Y });
 
-/** Zooms toward a client position: the point under it stays there as far as the limits allow. */
 function zoomAt(/** @type {any} */ v, /** @type {number} */ factor, /** @type {number} */ x, /** @type {number} */ y) {
   const at = local(v, x, y), w = v.stage.clientWidth, hi = v.stage.clientHeight;
   v.view = zoomed(v.view, factor, { x: at.x / w * 2 - 1, y: 1 - at.y / hi * 2 }, frameOf(v));
 }
 
-/** Slides the view by pixels of the screen. */
 function slideBy(/** @type {any} */ v, /** @type {number} */ dx, /** @type {number} */ dy) {
   v.view = slid(v.view, { dx, dy, height: v.stage.clientHeight }, frameOf(v));
 }
 
-/**
- * The wheel, Ctrl with it and two fingers zoom toward the pointer or the middle of the fingers;
- * one finger or a drag slides the view, once it is zoomed in; a click opens. None of them moves
- * the instant looked at.
- */
 function bindGestures(/** @type {any} */ v) {
   const root = v.root, fingers = new Map();
   let moved = false, spread = 0;
@@ -151,7 +139,6 @@ function bindGestures(/** @type {any} */ v) {
     if (id) openSheet(v, id);
     else {
       const next = share < 0.17 ? v.order[1] : share > 0.83 ? v.order[2] : null;
-      // the project brought in front is seen from the start
       if (next) { v.focus = next; v.view = { zoom: 1, x: 0, y: 0 }; }
     }
   });
