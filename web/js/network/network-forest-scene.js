@@ -227,9 +227,6 @@ function tick(v, now) {
 }
 
 /**
- * Gives the view its period and host each frame; opens it at the first call. Returns false when
- * the view cannot start, so that the caller shows the present view.
- *
  * @param {{ THREE: any, host: HTMLElement, first: number, fail: (error: unknown) => void }} input
  * @returns {boolean}
  */
@@ -248,7 +245,6 @@ export function frameForestNew(input) {
   return true;
 }
 
-/** Takes the view off the screen and frees its context. */
 export function closeForestNew() {
   const v = view;
   if (!v) return;
