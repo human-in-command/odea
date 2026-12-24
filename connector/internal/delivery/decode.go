@@ -115,6 +115,7 @@ func normalizeDeliveryMessage(cursor string, mo *apiv3.DeliveryMessage) (Message
 		ReplyTo:         replyTo,
 		ReplyFile:       mo.ReplyToFile,
 		AnsweredRequest: answered,
+		CarriesAnswer:   mo.CarriesAnswer != nil && *mo.CarriesAnswer,
 	}, true
 }
 

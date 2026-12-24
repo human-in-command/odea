@@ -73,7 +73,6 @@ export function answerLines(blocks, roundRemarks, typedIds) {
 export function emptyChoices(blocks) { return choicePanels(blocks).filter((b) => !chosen(b)).length; }
 
 /**
-/**
  * The number on "Send": choices made, remarks of the round, texts typed on panels, the draft.
  * @param {Answer} [answer]
  * @returns {number}
