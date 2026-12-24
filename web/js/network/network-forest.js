@@ -69,11 +69,32 @@ let newBroken = false;
 
 export const newOn = () => localStorage.getItem('odea_forest_new') !== '0' && !newBroken;
 
+const webglHere = () => {
+  try {
+    const c = document.createElement('canvas');
+    return !!(c.getContext('webgl2') || c.getContext('webgl'));
+  } catch {
+    return false;
+  }
+};
+
+/** @type {(() => void) | null} */
+let lostFallback = null;
+
+/** @param {() => void} fn */
+export function setForestLostFallback(fn) {
+  lostFallback = fn;
+}
+
 const failNew = (/** @type {unknown} */ error) => {
   newBroken = true;
   closeForestNew();
   resumeScene();
   console.warn('forest: the new view stopped', error);
+  setTimeout(() => {
+    lostFallback?.();
+    if (webglHere()) setHostNote(/** @type {any} */ (graph).host, 'net.forest_context_lost');
+  }, 0);
 };
 
 /** Set when the face view could not start or lost its context: the stems then stay. */
@@ -137,11 +158,11 @@ export function feedForestNew() {
   const projectHex = (/** @type {any} */ v) => (slots && darkSessionColor(v.n.sess, slots)) || `#${new g.V.THREE.Color().set(String(v.sph.userData.col)).getHexString()}`;
   for (const v of columns) if (v.n.sess?.repo) tints.set(v.n.sess.repo, projectHex(v));
   const threads = new Map((g.sceneThreads || []).map((/** @type {any} */ t) => [String(t.thread_id ?? t.id), t.subject]));
-  const note = emptyNoteOf({ webgl: true, sessions: (window_.sessions || []).length, historyFailed: historyFailed() });
+  const note = emptyNoteOf({ sessions: (window_.sessions || []).length, historyFailed: historyFailed() });
   const model = { sessions: window_.sessions || [], works, fallback, tints, contexts, messages, threads, light: paletteScene().clair,
     crown: fallback.size > 0, lives: livesAnswer(), note };
   const drawn = frameForestNew({ THREE: g.V.THREE, host: g.host, first: barFirst(sinceWindow(window_, minute), minute), fail: failNew, model });
-  setHostNote(g.host, drawn ? null : (newBroken ? 'net.forest_no_webgl' : null));
+  if (drawn) setHostNote(g.host, null);
 }
 
 let feedT = 0;

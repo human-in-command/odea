@@ -26,7 +26,8 @@ import { hideTip, placeTip } from './network-tips.js';
 import { installForces } from './network-force-fields.js';
 import { noWebglMessage } from './network-bundle.js';
 import { releaseArrival, verifyNew } from './network-arrival.js';
-import { renderedName } from './network-renders.js';
+import { OFFERED_RENDERS, renderedName } from './network-renders.js';
+import { setForestLostFallback } from './network-forest.js';
 import { startSceneLoop } from './network-loop.js';
 import { updateCaption } from './network-caption.js';
 import { nextTap, pressTap, releaseIsTap } from './network-tap-pure.js';
@@ -327,6 +328,7 @@ export function initGraph(replay) {
 
   setupControls(G);
   buildToolbar((/** @type {string} */ name) => applyRendered(name, replay));
+  setForestLostFallback(() => applyRendered(OFFERED_RENDERS[0], undefined, { keep: false }));
   installThemeFollow();
   window.addEventListener('beforeunload', () => disposeEditorialPbr(graph.G));
   installResizeFollow(G, host, w0, h0);
