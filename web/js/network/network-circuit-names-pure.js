@@ -1,0 +1,57 @@
+// @ts-check
+
+import { CITY_CLOSE_PX } from './network-labels-pure.js';
+
+export const CIRCUIT_REST_PX = 7, CIRCUIT_ICON_PX = 6;
+const SIGN_OF_HEAD = 0.52, SIGN_WORKING = 8, SIGN_STILL = 6.5, SIGN_MOST = 24;
+
+/** @typedef {'working'|'lead'|'rest'|'hibernated'|'human'|'thread'} CircuitKind */
+
+/**
+ * @param {{kind: CircuitKind, radius?: number, picked?: boolean, unrelated?: boolean, drawn?: boolean}} of
+ */
+export function circuitNamed({ kind, radius = 0, picked = false, unrelated = false, drawn = true }) {
+  if (!drawn) return false;
+  if (picked) return true;
+  if (unrelated && (kind === 'human' || kind === 'thread')) return false;
+  if (kind === 'working' || kind === 'lead' || kind === 'human') return true;
+  return radius >= (kind === 'rest' ? CIRCUIT_REST_PX : CITY_CLOSE_PX);
+}
+
+/**
+ * @param {'working'|'rest'|'hibernated'} state
+ * @param {number} radius
+ * @returns {number} half the side of the icon on screen, 0 when it does not show
+ */
+export function circuitSignPx(state, radius) {
+  const from = state === 'working' ? 0 : state === 'rest' ? CIRCUIT_ICON_PX : CITY_CLOSE_PX;
+  if (radius < from) return 0;
+  return Math.min(SIGN_MOST, Math.max(state === 'working' ? SIGN_WORKING : SIGN_STILL, radius * SIGN_OF_HEAD));
+}
+
+/**
+ * @param {{kind: CircuitKind, picked?: boolean, near?: boolean, level?: number, threads?: number, shown?: boolean}} of
+ * @returns {number} the higher is placed first
+ */
+export function circuitNameRank({ kind, picked = false, near = false, level = 0, threads = 0, shown = false }) {
+  const rank = picked ? 2000 : near ? 1500 : kind === 'human' ? 800
+    : kind === 'working' || kind === 'lead' ? 600 + level * 20 + threads * 6
+      : kind === 'rest' ? 420 + level * 5 : kind === 'hibernated' ? 260 : 200;
+  return rank + (shown ? 40 : 0);
+}
+
+/**
+ * @param {{y: number, w: number}} foot in clip space
+ * @param {{y: number, w: number}} roof
+ * @param {number} limit in normalized device height
+ * @returns {number} 1 when the roof is under the limit or the whole tower over it
+ */
+export function pinnedShare(foot, roof, limit) {
+  if (roof.w > 0 && roof.y / roof.w <= limit) return 1;
+  if (foot.w <= 0 || foot.y / foot.w >= limit) return 1;
+  const t = (limit * foot.w - foot.y) / (roof.y - foot.y - limit * (roof.w - foot.w));
+  return t >= 0 && t <= 1 ? t : 1;
+}
+
+/** @param {{x: number, y: number, z: number}} at in normalized device coordinates */
+export const circuitOnImage = ({ x, y, z }) => Math.abs(x) <= 1 && Math.abs(y) <= 1 && z < 1;

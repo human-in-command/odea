@@ -15,6 +15,7 @@ import { getSceneCtx, graph as sharedGraph } from './network-graph.js';
 import { hideTip, placeTip, showTipLink, showTipNode } from './network-tips.js';
 import { hoverNeighborhood } from '../threads/neighborhood-pure.js';
 import { oneProposeForOne } from './network-one-to-one.js';
+import { rendered } from './network-renders.js';
 
 /** @typedef {import('./network-style-3d.js').Lib3d} Lib3d */
 /** @import {SceneLink, SceneNode} from '../../../tests/front/types/network-scene.js' */
@@ -22,7 +23,7 @@ import { oneProposeForOne } from './network-one-to-one.js';
  * What the pointer reads and writes in the scene state. `aviz`, `hviz` and `tviz` hold the 3D
  * objects of the nodes, from the untyped vendored bundle.
  * @typedef {{dragging?: boolean, hoverNode: SceneNode|null, hoverLink: SceneLink|null,
- *   hlNode?: SceneNode|null, nbrs?: Set<string>|null,
+ *   hlNode?: SceneNode|null, circuitChoice?: SceneNode|null, nbrs?: Set<string>|null,
  *   nameRead?: ReturnType<typeof keptName>['read'], G: Lib3d, V: {THREE: Lib3d},
  *   host?: HTMLElement|null, nodes: Map<string, SceneNode>, links: Map<string, SceneLink>,
  *   aviz: Map<string, Lib3d>, hviz: Map<string, Lib3d>, tviz: Map<string, Lib3d>,
@@ -32,10 +33,14 @@ import { oneProposeForOne } from './network-one-to-one.js';
 // `network-graph.js` starts `G` and `V` at `null` and does not declare the hover state
 const graph = /** @type {PointerGraph} */ (/** @type {unknown} */ (sharedGraph));
 
+export function hoverHighlight(/** @type {SceneNode|null|undefined} */ node) {
+  if (!rendered().circuit || !graph.circuitChoice) highlight(node || null);
+}
+
 export function onNodeHover(/** @type {SceneNode|null|undefined} */ node) {
   if (graph.dragging) return; // mid-drag: neither hover nor refresh
   graph.hoverNode = node || null;
-  highlight(node || null);
+  hoverHighlight(node);
   getSceneCtx().hlRow(node); // shared hover: the matching panel line lights up
   if (node) showTipNode(node);
   else if (!graph.hoverLink) hideTip();
@@ -92,6 +97,7 @@ export function highlight(/** @type {SceneNode|null|undefined} */ n) {
   // no more G.refresh() at each hover: it rebuilt all lines (and particles) and made the
   // scene blink. Line materials are swapped in place; labels only keep the neighborhood.
   graph.hlNode = n || null;
+  if (!n) graph.circuitChoice = null;
   // a session or human also lights the other participants of their threads
   // (neighborhood-pure.js); a thread, as before.
   const see = n ? hoverNeighborhood(n.id, [...graph.links.values()]) : null;
@@ -150,6 +156,7 @@ export function activateNode(n, double, ev) {
     if (double) oneProposeForOne(n.sess);
     else getSceneCtx().openOvSessionSheet(n.sess.session_id);
   }
+  graph.circuitChoice = rendered().circuit ? n : null;
   highlight(n);
   getSceneCtx().hlRow(n);
   // a finger gesture has its event

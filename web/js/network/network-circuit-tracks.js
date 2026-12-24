@@ -57,7 +57,7 @@ function projectTints(g, V) {
 export function circuitTracks(g, V, { forward, said }) {
   const light = paletteScene().clair, me = theHuman(), tint = projectTints(g, V);
   const token = (/** @type {string} */ name) => new V.THREE.Color(getComputedStyle(document.documentElement).getPropertyValue(name).trim());
-  const paper = token('--view-ground');
+  const paper = token('--view-ground'), ringed = g.circuitRinged = new Set();
   /** @type {Map<string, {color: any, opacity: number, order: number, points: number[]}>} */ const out = new Map();
   const add = (/** @type {any} */ color, /** @type {number} */ opacity, /** @type {number} */ order, /** @type {number[]} */ points) => {
     const key = `${color.getHexString()}|${opacity}|${order}`, lot = out.get(key) || { color, opacity, order, points: [] };
@@ -85,6 +85,7 @@ export function circuitTracks(g, V, { forward, said }) {
       if (!laid.pad) add(color, opacity, 1, ribbonOf(pieceOf(t.points, at + gap, 1), width, THREAD_LIFT));
     }
     if (!hub || !shown.length) continue;
+    ringed.add(id);
     add(paper, way < 0 ? BACK.hole : 1, 2, groundRing(hub, RING.hole, THREAD_LIFT + 0.1, 0, 28));
     add(color, way < 0 ? BACK.ring : 1, 3, groundRing(hub, RING.out, THREAD_LIFT + 0.2, RING.in / RING.out, 28));
   }

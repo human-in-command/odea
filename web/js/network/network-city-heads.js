@@ -9,6 +9,7 @@
 
 import { headLevel, headNear, zoomedIn } from './network-labels-pure.js';
 import { graph } from './network-graph.js';
+import { rendered } from './network-renders.js';
 
 let zoomed = true;
 
@@ -54,10 +55,11 @@ export function wearsHead(v, headPx, dt) {
   const g = /** @type {any} */ (graph);
   const picked = g.hoverNode === v.n || g.hlNode === v.n
     || (g.sheetSession != null && v.n.sess?.session_id === g.sheetSession);
-  v.headNear = viewZoomedIn() && headNear(!!v.headNear, headPx);
-  const target = v.headNear || picked ? 1 : 0;
+  const bare = !!rendered().circuit;
+  v.headNear = !bare && viewZoomedIn() && headNear(!!v.headNear, headPx);
+  const target = !bare && (v.headNear || picked) ? 1 : 0;
   // a column first seen is dressed as it should be, without a fade
-  v.headLevel = v.headLevel === undefined ? target : headLevel(v.headLevel, target, dt);
+  v.headLevel = bare || v.headLevel === undefined ? target : headLevel(v.headLevel, target, dt);
   return v.headLevel > 0;
 }
 

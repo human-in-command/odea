@@ -397,5 +397,14 @@
 .ov-grid .glabel.agent.afar:not(.hovered) :is(.gl-st, .gl-pct, .gl-curve, .gl-job) { display: none; }
 .ov-grid .rendered-plain .glabel.carte.lead.repos.afar:not(.hovered) { background: rgba(var(--bg-rgb),.55); border-color: transparent; box-shadow: none; }
 .ov-grid .glabel.agent.afar::before, .ov-grid .glabel.agent.afar::after { display: none; }
+.ov-grid .glabel.hovered .gl-name[data-sign]::after { content: " · " attr(data-sign); font-weight: 400; color: var(--muted); }
 /* A thread of the human hangs over the city: its name wears their gold. */
 .ov-grid .rendered-plain .glabel.fil.golden { font-size: 13px; font-weight: 600; color: var(--text); background: rgba(var(--bg-rgb),.82); border: 1px solid var(--scene-humain-1); }
+
+.ov-grid #graph-wrap.rendered-circuit .glabel[data-circuit] { padding: 2px 8px; font-size: 12.5px; font-weight: 500; border-radius: 6px; background: var(--view-name-bg); border: 1px solid var(--view-name-border); color: var(--view-name-text); }
+.ov-grid #graph-wrap.rendered-circuit .glabel:is([data-circuit="rest"], [data-circuit="hibernated"]):not(.hovered) { border-color: var(--view-name-rest-border); color: var(--view-name-rest-text); }
+.ov-grid #graph-wrap.rendered-circuit .glabel.fil:is([data-circuit="thread"], [data-circuit="human"]) { font-weight: 600; border-radius: 13px; padding: 2px 9px; background: var(--view-discussion-name-bg); border-color: var(--view-discussion-name-border); color: var(--view-discussion-name-text); }
+.ov-grid #graph-wrap.rendered-circuit .glabel.fil[data-circuit="human"] { background: var(--view-human-name-bg); border-color: var(--view-human-name-border); color: var(--view-human-name-text); }
+.ov-grid #graph-wrap.rendered-circuit .glabel[data-circuit="me"] { font-size: 14px; font-weight: 700; border-radius: 7px; padding: 2px 10px; background: var(--view-human-label-bg); border-color: transparent; color: var(--view-human-label-text); }
+.ov-grid #graph-wrap.rendered-circuit .glabel[data-circuit] .gl-name { color: inherit; font-size: inherit; font-weight: inherit; }
+.ov-grid #graph-wrap.rendered-circuit .glabel.fil[data-circuit]::before { content: none; }

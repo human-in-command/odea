@@ -81,6 +81,7 @@ export function applyRendered(/** @type {string} */ name, /** @type {(() => void
 export function setScene(G, V) {
   const panel = document.getElementById('graph-wrap');
   if (panel) panel.classList.add('rendered-plain');   // the mockup pills
+  panel?.classList.toggle('rendered-circuit', !!rendered().circuit);
   for (const o of view.decor || []) { G.scene().remove(o); }
   const conf = rendered().scene(G, V) || { bloom: null, decor: [] };
   syncEditorialPbr(G, V);

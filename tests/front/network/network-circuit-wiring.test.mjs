@@ -1,0 +1,108 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { createFakeVendor3D, installFakeDom } from './network-test-helpers.mjs';
+
+const env = installFakeDom();
+env.mountNetworkDom();
+localStorage.setItem('odea_circuit_new', '1');
+localStorage.setItem('odea-network-rendering', 'circuit');
+
+const load = (path) => import(new URL(`../../../web/js/${path}`, import.meta.url));
+await load('network/network.js');
+const { setCurrent } = await load('shell/state.js');
+const { graph } = await load('network/network-graph.js');
+const { stepCircuitCamera } = await load('network/network-circuit-camera.js');
+const { resolveCircuitNames } = await load('network/network-circuit-names.js');
+const { activateNode, onNodeHover } = await load('network/network-pointer.js');
+
+const V = createFakeVendor3D();
+const T = V.THREE || V;
+
+function scene() {
+  const flights = [];
+  const controls = { enabled: true, enableRotate: true, enableZoom: true, enablePan: true, target: new T.Vector3(0, 0, 0) };
+  const camera = { fov: 18, position: new T.Vector3(0, 800, 800), matrixWorldInverse: {}, projectionMatrix: {}, lookAt() {}, updateMatrixWorld() {} };
+  const host = env.doc.querySelector('#scene');
+  host.getBoundingClientRect = () => ({ left: 0, top: 0, right: 800, bottom: 500, width: 800, height: 500 });
+  Object.assign(graph, {
+    V: { THREE: T }, host, hlNode: null, circuitChoice: null, hoverNode: null, links: new Map(), hviz: new Map(), tviz: new Map(), labels: new Map(), circuitCamera: null, nbrs: new Set(), aviz: new Map(), netEnds: new Map(), nodes: new Map(),
+    G: { camera: () => camera, controls: () => controls, cameraPosition: (at, to, ms) => flights.push({ at, to, ms }) },
+  });
+  return { flights, controls, host };
+}
+
+const session = { id: 's:one', sess: { session_id: 1 }, x: 120, y: 90, z: 40 };
+
+test('the camera of the Circuit stays enabled, flies to a choice and halts at a gesture', () => {
+  const { flights, controls, host } = scene();
+  stepCircuitCamera(16);
+  assert.deepEqual([controls.enabled, controls.enableRotate, controls.enableZoom, controls.enablePan], [true, false, false, false]);
+  activateNode(session, false, null);
+  stepCircuitCamera(16);
+  assert.equal(flights.length, 1);
+  assert.equal(flights[0].to.z, 40);
+  assert.ok(flights[0].ms > 0);
+  for (const [type, ev] of [['pointerdown', { pointerId: 1, clientX: 5, clientY: 5 }], ['wheel', { deltaY: -100, deltaMode: 0, clientX: 400, clientY: 250, preventDefault() {} }]]) {
+    const before = flights.length;
+    if (type === 'wheel') graph.circuitCamera.x = ev.clientX, graph.circuitCamera.y = ev.clientY, graph.circuitCamera.left = 0.1, graph.circuitCamera.pivot = { x: 0, y: 0, z: 0 };
+    host.dispatchEvent(Object.assign({ type }, ev));
+    assert.equal(flights.length, before + 1, type);
+    assert.equal(flights.at(-1).ms, 0, type);
+  }
+});
+
+test('a hover moves nothing, and leaves the choice alone', () => {
+  const { flights } = scene();
+  stepCircuitCamera(16);
+  onNodeHover(session);
+  stepCircuitCamera(16);
+  assert.equal(flights.length, 0);
+  onNodeHover(null);
+  activateNode(session, false, null);
+  stepCircuitCamera(16);
+  for (const over of [{ ...session, id: 's:two' }, null]) {
+    onNodeHover(over);
+    stepCircuitCamera(16);
+    assert.equal(graph.circuitChoice, session);
+    assert.equal(graph.hlNode, session);
+  }
+  assert.equal(flights.length, 1);
+});
+
+test('Escape closes the open sheet first, and releases the choice next', () => {
+  scene();
+  setCurrent('reseau');
+  stepCircuitCamera(16);
+  const drawer = env.doc.querySelector('#ov-drawer');
+  const escape = () => {
+    const ev = { type: 'keydown', key: 'Escape', defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+    env.doc.dispatchEvent(ev);
+  };
+  activateNode(session, false, null);
+  drawer.hidden = false;
+  escape();
+  assert.equal(drawer.hidden, true);
+  assert.equal(graph.circuitChoice, session);
+  escape();
+  assert.equal(graph.circuitChoice, session);
+  escape();
+  assert.equal(graph.circuitChoice, null);
+  assert.equal(graph.hlNode, null);
+});
+
+test('a thread without a ring is not named, and the name of the human leaves with the globe', () => {
+  scene();
+  const named = (key, node, extra = {}) => {
+    const el = env.doc.createElement('div');
+    graph.nodes.set(key, { id: key, ...node });
+    resolveCircuitNames([{ key, el, nx: 400, ny: 250, y: 250, ...extra }], 800, 500, key, []);
+    return el.style.opacity !== '0';
+  };
+  graph.circuitRinged = new Set(['t:ringed']);
+  graph.cityRings = new Map();
+  assert.equal(named('t:ringed', { x: 0, y: 0, z: 0 }), true);
+  assert.equal(named('t:bare', { x: 0, y: 0, z: 0 }), false);
+  assert.equal(named('h:me', { x: 0.2, y: 0.1, z: 0.5 }, { hum: true }), true);
+  assert.equal(named('h:me', { x: 3, y: 0, z: 0.5 }, { hum: true }), false);
+});
