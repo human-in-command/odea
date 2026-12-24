@@ -366,9 +366,10 @@ export function piecesOf(chain, fromMs, toMs, nowMs) {
  * @param {number} atMs
  * @param {number} nowMs
  * @param {(code: string) => [number, number, number] | null} rgbOf the colour of a stretch, by its session code
- * @returns {Float32Array} two rows of four values per column: the state and the radius of the top at the instant, then the colour and the force of the stretch at the instant
+ * @param {(root: string) => number} litOf the link of a lineage to the choice: 1 when linked or when nothing is chosen
+ * @returns {Float32Array} two rows of four values per column: the state, the radius of the top and the link at the instant, then the colour and the force of the stretch at the instant
  */
-export function columnStates(columns, atMs, nowMs, rgbOf) {
+export function columnStates(columns, atMs, nowMs, rgbOf, litOf = () => 1) {
   const n = Math.max(1, columns.length);
   const out = new Float32Array(n * 8);
   columns.forEach((column, i) => {
@@ -377,6 +378,7 @@ export function columnStates(columns, atMs, nowMs, rgbOf) {
     out[i * 4] = state;
     out[i * 4 + 1] = top * widthFactor(cell ? cell.level : null);
     out[i * 4 + 2] = levelSides(cell ? cell.level : null);
+    out[i * 4 + 3] = litOf(column.chain[0].code);
     const rgb = (cell && rgbOf(cell.code)) || GREY;
     out[(n + i) * 4] = rgb[0];
     out[(n + i) * 4 + 1] = rgb[1];

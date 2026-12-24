@@ -604,6 +604,8 @@ const VUE_PAIRES = [
   ['view-human-label-text', 'view-human-label-bg'],
   ['view-message-text', 'view-ground'],
   ['view-message-human-text', 'view-ground'],
+  ['view-name-rest-text', 'view-hour-bg'],
+  ['text', 'view-hour-bg'],
 ];
 for (const [nom, j] of [['sombre', SOMBRE], ['clair', CLAIR]]) {
   cas(`view tokens (forest) ${nom}: text >= 4.5:1 on its own box and on the ground`, () => {

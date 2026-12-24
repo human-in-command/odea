@@ -5,7 +5,7 @@ html.forest-new-on #ov-frise { display: none; }
 .forest-new canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .forest-new.drag { cursor: grabbing; }
 .forest-new-hours { position: absolute; inset: 0; pointer-events: none; }
-.forest-new-hour { position: absolute; left: 18px; transform: translateY(-50%); font-size: 12px; font-variant-numeric: tabular-nums; color: var(--view-name-rest-text); }
+.forest-new-hour { position: absolute; left: 18px; transform: translateY(-50%); padding: 0 4px; border-radius: 4px; background: var(--view-hour-bg); font-size: 12px; font-variant-numeric: tabular-nums; color: var(--view-name-rest-text); }
 .forest-new-sky { position: absolute; top: 12px; right: 12px; }
 .forest-new-bar { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); width: min(940px, calc(100% - 24px)); height: 72px; box-sizing: border-box; display: grid; grid-template-columns: auto 1fr auto; grid-template-rows: 1fr auto; align-items: center; column-gap: 12px; padding: 8px 14px; border: 1px solid var(--forest-bar-edge); border-radius: 10px; background: var(--forest-bar-bg); color: var(--text); }
 .forest-new-instant { position: absolute; left: 18px; transform: translateY(-50%); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--forest-bar-text); }
@@ -24,4 +24,11 @@ html.forest-new-on #ov-frise { display: none; }
 .forest-new-play { color: var(--forest-bar-play-text); background: var(--forest-bar-play-bg); }
 .forest-new-now { color: var(--forest-bar-now-text); background: var(--forest-bar-now-bg); }
 .forest-new-play.on { border-color: var(--accent); }
+.forest-new-sky { background: var(--view-hour-bg); }
 .forest-new-bar:not(.past) .forest-new-now { display: none; }
+.forest-new-names { position: absolute; inset: 0; pointer-events: none; z-index: 6; }
+.forest-new-name { position: absolute; left: 0; top: 0; box-sizing: border-box; padding: 2px 8px; border: 1px solid var(--view-name-border); border-radius: 6px; background: var(--view-name-bg); color: var(--view-name-text); font-size: 12px; line-height: 16px; white-space: nowrap; opacity: 0; transition: opacity 160ms linear; }
+.forest-new-name.on { opacity: 1; }
+.forest-new-name-thread { background: var(--view-discussion-name-bg); border-color: var(--view-discussion-name-border); color: var(--view-discussion-name-text); border-radius: 14px; font-size: 13.5px; font-weight: 600; }
+.forest-new-name-session { font-size: 13.5px; font-weight: 500; }
+.forest-new-name-project { border-width: 1.5px; border-radius: 5px; border-color: transparent; background: var(--view-project-name-bg); font-family: var(--mono); font-size: 15px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; }

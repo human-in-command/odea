@@ -6,7 +6,7 @@ const VERTEX = `
 attribute vec2 aDir; attribute vec2 aNrm; attribute float aU; attribute float aFlat; attribute float aR;
 attribute vec3 aCol; attribute vec4 aMeta; attribute vec2 aBase;
 uniform float uAt; uniform float uOff; uniform float uN; uniform float uGlass; uniform sampler2D tState;
-varying vec3 vC; varying float vS, vE, vU, vF, vH, vT, vY, vZ, vSt, vFlat;
+varying vec3 vC; varying float vS, vE, vU, vF, vH, vT, vY, vZ, vSt, vFlat, vL;
 void main() {
   vec4 s = texture2D(tState, vec2((aMeta.x + 0.5) / uN, 0.25));
   vec4 q = texture2D(tState, vec2((aMeta.x + 0.5) / uN, 0.75));
@@ -31,13 +31,13 @@ void main() {
   vec4 v = viewMatrix * vec4(p, 1.0);
   vS = 0.30 + 0.70 * max(0.0, dot(nv, normalize(vec3(-0.62, 0.25, 0.72))));
   vE = abs(dot(nv, normalize(-v.xyz)));
-  vC = cap > 0.5 ? q.rgb : aCol; vU = aU; vF = cap > 0.5 ? q.a : aMeta.y; vH = aMeta.z; vT = thin; vY = p.y; vZ = -v.z; vSt = st; vFlat = aFlat;
+  vC = cap > 0.5 ? q.rgb : aCol; vU = aU; vF = cap > 0.5 ? q.a : aMeta.y; vH = aMeta.z; vT = thin; vY = p.y; vZ = -v.z; vSt = st; vFlat = aFlat; vL = s.a;
   gl_Position = keep > 0.5 ? projectionMatrix * v : vec4(2.0, 2.0, 2.0, 1.0);
 }`;
 
 const SOLID = `
-uniform float uAt; uniform float uDist;
-varying vec3 vC; varying float vS, vE, vU, vF, vH, vT, vY, vZ, vSt, vFlat;
+uniform float uAt; uniform float uDist; uniform float uFocus;
+varying vec3 vC; varying float vS, vE, vU, vF, vH, vT, vY, vZ, vSt, vFlat, vL;
 void main() {
   float p = vSt, h = vF;
   float m = h < 0.5 ? 1.0 : h < 1.5 ? 0.5 : h < 2.5 ? 0.25 : h < 3.5 ? 0.13 : 0.6;
@@ -48,17 +48,18 @@ void main() {
   float e = vFlat > 0.5 ? 1.0 - smoothstep(0.4, 1.7, min(vU, 1.0 - vU) / max(fwidth(vU), 1e-5)) : 1.0 - smoothstep(0.12, 0.55, vE);
   float far = mix(0.46, 1.0, exp(-max(uAt - vY, 0.0) / 1000.0));
   float fog = mix(1.0, 0.45, smoothstep(1.0, 1.75, vZ / uDist));
+  float dim = mix(1.0, mix(0.22, 1.0, vL), uFocus);
   vec3 c = hue * vS * m * q;
   if (h < 0.5) c += hue * 0.10 * q;
   c = mix(c, rim * (p < 0.5 ? 0.62 + 0.38 * m : 0.45 + 0.55 * m), e * (p < 0.5 ? 0.95 : 0.8));
   if (vT > 0.5 && (p < 2.5 || p > 3.5)) c = mix(vC, vec3(1.0), 0.10) * 0.74 * mix(0.75, 1.0, far);
   if (vH > 0.5) c = mix(hue, vec3(1.0), 0.6) * q;
-  gl_FragColor = vec4(c * fog * far, 1.0);
+  gl_FragColor = vec4(c * fog * far * dim, 1.0);
 }`;
 
 const GLASS = `
-uniform float uAt; uniform float uDist;
-varying vec3 vC; varying float vS, vE, vU, vF, vH, vT, vY, vZ, vSt, vFlat;
+uniform float uAt; uniform float uDist; uniform float uFocus;
+varying vec3 vC; varying float vS, vE, vU, vF, vH, vT, vY, vZ, vSt, vFlat, vL;
 void main() {
   float p = vSt;
   vec3 rest = mix(vC, vec3(0.761, 0.749, 0.722), 0.28);
@@ -70,7 +71,8 @@ void main() {
   float z = vY / 16.0, w = fwidth(z);
   float s = p > 2.5 ? (1.0 - smoothstep(0.20, 0.20 + w, abs(fract(z) - 0.5))) * (1.0 - smoothstep(0.3, 0.9, w)) : 0.0;
   float a = min(0.60, (0.12 + 0.30 * s) * (0.6 + 0.6 * vS) + 0.42 * e * thin);
-  gl_FragColor = vec4(mix(hue, mix(hue, vec3(1.0), 0.25), e), a * fog * far);
+  float dim = mix(1.0, mix(0.22, 1.0, vL), uFocus);
+  gl_FragColor = vec4(mix(hue, mix(hue, vec3(1.0), 0.25), e), a * fog * far * dim);
 }`;
 
 const GLOW_VERTEX = `
@@ -91,11 +93,11 @@ void main() {
 }`;
 
 const GLOW_FRAG = `
-uniform float uAt;
+uniform float uAt, uFocus;
 varying vec3 vC; varying float vX, vY;
 void main() {
   float k = 1.0 - abs(vX);
-  float a = k * k * 0.42 * mix(1.0, 0.55, smoothstep(0.0, 3300.0, uAt - vY));
+  float a = k * k * 0.42 * mix(1.0, 0.55, smoothstep(0.0, 3300.0, uAt - vY)) * mix(1.0, 0.15, uFocus);
   gl_FragColor = vec4(mix(vC, vec3(1.0), 0.15), a);
 }`;
 
@@ -139,7 +141,7 @@ function geometryOf(THREE, data, index) {
  * @returns {any} the columns of the forest: one object per view, its materials made once
  */
 export function makeColumns(THREE) {
-  const shared = { uAt: { value: 0 }, uOff: { value: 0 }, uN: { value: 1 }, tState: { value: textureOf(THREE, 1) } };
+  const shared = { uAt: { value: 0 }, uOff: { value: 0 }, uN: { value: 1 }, uFocus: { value: 0 }, tState: { value: textureOf(THREE, 1) } };
   const solid = new THREE.ShaderMaterial({ uniforms: { ...shared, uDist: { value: 1 }, uGlass: { value: 0 } },
     vertexShader: VERTEX, fragmentShader: SOLID, side: THREE.DoubleSide });
   const glass = new THREE.ShaderMaterial({ uniforms: { ...shared, uDist: { value: 1 }, uGlass: { value: 1 } },

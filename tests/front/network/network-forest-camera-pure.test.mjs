@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  addZoom, approachInstant, bandShift, dragTurn, easeToward, eyeOf, flyStep, HOME, hourCandidates, hourStep, hourTicks,
+  addZoom, approachInstant, bandMove, bandShift, dragTurn, easeToFrame, easeToward, eyeOf, flyStep, HOME, hourCandidates, hourStep, hourTicks,
   levelOf, playedTo, rayToPlane, skyTarget, slideBy, wheelZoom, zoomAround, zoomStep,
 } from '../../../web/js/network/network-forest-camera-pure.js';
 import { PINCH_ZOOM, WHEEL_ZOOM_PER_PX } from '../../../web/js/network/network-view-gestures-pure.js';
@@ -138,4 +138,22 @@ test('an hour that falls on the instant or on another is not written', () => {
   assert.deepEqual(hourTicks([-100, -60, -30, 0], screen, 500, 1000).map((t) => t.minute), [-100, -60, -30]);
   assert.deepEqual(hourTicks([-30, -25, -10], screen, 500, 1000).map((t) => t.minute), [-30]);
   assert.deepEqual(hourTicks([450], screen, 500, 1000), []);
+});
+
+test('a framing reaches its view, and the band moves the frame rather than fighting it', () => {
+  const k = 0.001;
+  const frame = { x: 10, y: 1000, z: -4, d: 2000 };
+  const cam = { ...camera, x: 0, y: 3000, z: 0, d: 5700 };
+  const at = 9000;
+  let done = false;
+  for (let i = 0; i < 4000 && !done; i++) {
+    done = easeToFrame(cam, frame, 16, 130);
+    const shift = bandShift(0.5 - (at - cam.y) * k);
+    if (shift !== 0) bandMove(cam, done ? null : frame, shift / k);
+  }
+  assert.equal(done, true);
+  const p = 0.5 - (at - cam.y) * k;
+  assert.equal(bandShift(p), 0);
+  near(cam.x, 10, 1);
+  near(cam.d, 2000, 5);
 });

@@ -36,6 +36,7 @@ export function bindCamera(root, state, hooks) {
    */
   const zoomBy = (k, x, y) => {
     state.fly = null;
+    state.frameTo = null;
     if (!state.zoomPivot || Math.hypot(x - state.zoomAt.x, y - state.zoomAt.y) > 3) {
       state.zoomPivot = hooks.aim(x, y);
       state.zoomAt = { x, y };
@@ -53,6 +54,7 @@ export function bindCamera(root, state, hooks) {
   const onDown = (ev) => {
     if (/** @type {HTMLElement} */ (ev.target).closest('button, .forest-new-bar')) return;
     state.fly = null;
+    state.frameTo = null;
     if (ev.pointerType === 'touch') {
       pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
       if (pointers.size > 1) {
@@ -82,6 +84,7 @@ export function bindCamera(root, state, hooks) {
     down.py = ev.clientY;
     root.classList.add('drag');
     Object.assign(state, down.slide ? slideBy(state, dx, dy, hooks.height()) : dragTurn(state, dx, dy));
+    state.frameTo = null;
   };
 
   /** @param {PointerEvent} ev */
