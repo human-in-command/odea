@@ -144,6 +144,8 @@ type deckListResponse = apiv3.DeckListResponse
 // asks for. Feedback and refs stay absent when there is nothing to report.
 type deckDetailResponse = apiv3.DeckDetailResponse
 
+type uiDeckDetailResponse = apiv3.UIDeckDetailResponse
+
 type deckReadyResponse = apiv3.DeckReadyResponse
 
 type deckWrittenResponse = apiv3.DeckWrittenResponse

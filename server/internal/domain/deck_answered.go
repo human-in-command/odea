@@ -3,7 +3,10 @@ package domain
 import "encoding/json"
 
 func DeckAnswered(state string, round int, answeredRound *int) bool {
-	return DeckState(state) == DeckStateReviewed && answeredRound != nil && *answeredRound == round
+	if answeredRound == nil || *answeredRound != DeckRoundForHuman(state, round, round) {
+		return false
+	}
+	return DeckState(state) == DeckStateReviewed || (DeckState(state) == DeckStateDraft && round > 1)
 }
 
 func OpenChoices(blocks []Block) int {

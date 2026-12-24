@@ -10,6 +10,7 @@
 .trv-ans-sent, .trv-ans-slot, .trv-ans-outcome { display: none; }
 .trv-answer > .trv-ans-sent { flex: 1 1 100%; display: block; }
 .trv-answer > .trv-ans-sent[hidden] { display: none; }
+.trv:not([data-mode="mobile"]) .trv-answer > .trv-ans-slot.has-origin { display: block; flex: 1 1 100%; }
 .trv-ans-sent h3, .trv-ans-list h3 { margin: 0; font-size: 15px; color: var(--text-strong); }
 .trv-ans-sent p { margin: 6px 0 0; font-size: 13px; line-height: 1.45; }
 .trv-ans-line { display: flex; gap: 12px; align-items: baseline; justify-content: space-between; width: 100%; min-height: 40px;
@@ -63,6 +64,7 @@ a.trv-ans-origin:hover { text-decoration: underline; }
     border: 1px solid rgba(var(--accent-rgb),.4); border-radius: 22px; align-self: flex-start; max-height: calc(100% - 32px); }
   .trv-answer > * { flex: none; }
   .trv-ans-slot { display: block; }
+  .trv:not([data-mode="mobile"]) .trv-answer > .trv-ans-slot.has-origin { flex: none; }
   .trv-answer > .trv-ans-sent { flex: none; }
   .trv-ans-outcome { display: block; margin: -8px 0 0; font-size: 12.5px; text-align: center; }
   .trv-answer.is-sent .trv-ans-slot { order: 1; }

@@ -22,7 +22,7 @@ import { REREAD_MS, BUREAU_WIDTH, ic, localStorage } from './decks-screen-shared
  * @typedef {import('../../../tests/front/types/api.generated').Routes[R]} Reply
  */
 
-/** @typedef {Reply<'GET /api/v3/threads/{thread_id}/decks/{document_id}'>} DeckDetail */
+/** @typedef {Reply<'GET /api/v3/ui/threads/{thread_id}/decks/{document_id}'>} DeckDetail */
 
 /**
  * The document on screen: the deck as read from the server, completed by the visit of this

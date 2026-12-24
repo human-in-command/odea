@@ -19,6 +19,9 @@ func TestDeckAnswered(t *testing.T) {
 		{"filed without answering", "reviewed", 2, nil, false},
 		{"answered an earlier round", "reviewed", 2, &one, false},
 		{"delivered again", "ready", 2, &two, false},
+		{"the next version is in draft", "draft", 3, &two, true},
+		{"draft of a version never answered", "draft", 3, &one, false},
+		{"draft of the first version", "draft", 1, &one, false},
 	} {
 		if got := DeckAnswered(c.state, c.round, c.at); got != c.want {
 			t.Errorf("%s: %v", c.name, got)

@@ -42,6 +42,16 @@ func TestDeckAnsweredRoundMigration000093(t *testing.T) {
 		}
 	}
 	file(filed)
+	draft := func(ready, reviewed string) int64 {
+		t.Helper()
+		id := deck("draft")
+		if _, err := pool.Exec(ctx, `UPDATE decks SET ready_at = $2::timestamptz, reviewed_at = $3::timestamptz WHERE id = $1`, id, ready, reviewed); err != nil {
+			t.Fatalf("date the draft: %v", err)
+		}
+		return id
+	}
+	sentThenDraft := draft("2026-01-01", "2026-01-02")
+	unsentThenDraft := draft("2026-01-02", "2026-01-01")
 
 	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
 		t.Fatalf("migrate 000093: %v", err)
@@ -55,11 +65,11 @@ func TestDeckAnsweredRoundMigration000093(t *testing.T) {
 		t.Fatalf("re-run 000093: %v", err)
 	}
 
-	answered, err := postgres.NewContentRepo(pool).AnsweredDecks(ctx, []int64{sent, filed, waiting})
+	answered, err := postgres.NewContentRepo(pool).AnsweredDecks(ctx, []int64{sent, filed, waiting, sentThenDraft, unsentThenDraft})
 	if err != nil {
 		t.Fatalf("read the answers: %v", err)
 	}
-	if !answered[sent] || answered[filed] || answered[waiting] {
-		t.Fatalf("answered = %v, want only deck %d", answered, sent)
+	if !answered[sent] || answered[filed] || answered[waiting] || !answered[sentThenDraft] || answered[unsentThenDraft] {
+		t.Fatalf("answered = %v, want only decks %d and %d", answered, sent, sentThenDraft)
 	}
 }

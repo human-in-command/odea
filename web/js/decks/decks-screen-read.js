@@ -19,7 +19,7 @@ import { choiceHolder, screenBlock } from './decks-screen-work.js';
 /** @typedef {import('./decks-screen-work.js').DeckDoc} DeckDoc */
 /** @typedef {import('./decks-screen-work.js').Failure} Failure */
 /** @typedef {import('../../../tests/front/types/api.generated.js').ContentDeckRemarkListResponse} RemarkPage */
-/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3DeckDetailResponse} DeckDetail */
+/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UIDeckDetailResponse} DeckDetail */
 /** @typedef {import('./decks-remarks-pure.js').DeckRemark} DeckRemark */
 /** @typedef {import('./decks-choices-pure.js').DeckChoice} DeckChoice */
 
@@ -165,7 +165,7 @@ function createReader({ state, tid, docId, visitLine, lineState, drawRoundTabs, 
       if (state.selectedRound !== null) qs.set('round', String(state.selectedRound));
       const qStr = qs.toString();
       /** @type {DeckDetail} */
-      const d = await api('GET', `/api/v3/threads/${tid}/decks/${docId}${qStr ? `?${qStr}` : ''}`);
+      const d = await api('GET', `/api/v3/ui/threads/${tid}/decks/${docId}${qStr ? `?${qStr}` : ''}`);
       if (state.unmounted) return false;
       const deckTexts = /** @type {string[]} */ ([]);
       for (const b of (d && d.blocks) || []) {

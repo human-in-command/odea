@@ -194,6 +194,7 @@ function drawAnswerOf(ctx, nodes) {
   const lines = elsewhere ? [] : answerLines(state.blocks, sent ? null : d.pending_remark_ids, typedIds);
   clear(list);
   if (lines.length) list.append(answerList(lines, showBlock));
+  list.classList.toggle('has-origin', !!elsewhere);
   if (elsewhere) list.append(whereToAnswer(elsewhere));
   file.hidden = sent || !!d.archived_at || !!(state.human && state.human.state === 'filed');
   drawSend(ctx, nodes);

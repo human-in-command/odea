@@ -333,7 +333,6 @@ type DeckFeedbackLookup struct {
 // DeckDetailResponse is one deck read, with the aggregates only the detail screen
 // asks for. Feedback and refs stay absent when there is nothing to report.
 type DeckDetailResponse struct {
-	OriginAnswerable bool `json:"origin_answerable,omitempty"`
 	DeckResponse
 	ModifiedAt    string              `json:"modified_at"`
 	GlobalRemarks []RemarkResponse    `json:"global_remarks"`
@@ -346,6 +345,11 @@ type DeckDetailResponse struct {
 	// round the send or the validate will close; empty for an agent, which has no round.
 	PendingRemarkIDs []int64 `json:"pending_remark_ids"`
 	PendingRemarks   int     `json:"pending_remarks"`
+}
+
+type UIDeckDetailResponse struct {
+	DeckDetailResponse
+	OriginAnswerable bool `json:"origin_answerable,omitempty"`
 }
 
 // DeckReadyResponse is POST /api/v3/threads/{thread_id}/decks/{document_id}/ready.

@@ -176,10 +176,7 @@ export function answerElsewhere(doc) {
     : { href: null, text: tp('te.answer_ro_here') };
 }
 
-/**
- * What is said once a remark left a deck attached read-only.
- * @param {readonly DeckBlock[] | null | undefined} blocks
- */
+/** @param {readonly DeckBlock[] | null | undefined} blocks */
 export function sentElsewhere(blocks) {
   return emptyChoices(blocks) > 0 ? `${tp('te.answer_remark_sent')} ${tp('te.answer_still_waits')}` : tp('te.answer_remark_sent');
 }
