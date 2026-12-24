@@ -57,7 +57,6 @@ func (o *Object) Has(k string) bool {
 	return ok
 }
 
-// Del removes a key.
 func (o *Object) Del(k string) {
 	if !o.Has(k) {
 		return

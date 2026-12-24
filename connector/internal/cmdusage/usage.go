@@ -55,7 +55,6 @@ type Key struct {
 	LeMS    int
 }
 
-// Total is a key and its number of uses.
 type Total struct {
 	Key
 	Uses int64
@@ -78,7 +77,6 @@ func durationClass(d time.Duration) int {
 	return durationBounds[len(durationBounds)-1]
 }
 
-// Record counts one command.
 func (c *Collector) Record(session int64, command, outcome, slug string, d time.Duration) {
 	if c == nil || command == "" {
 		return

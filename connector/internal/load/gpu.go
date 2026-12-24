@@ -43,7 +43,6 @@ func (r reader) GPUs(ctx context.Context) ([]contract.GPUCounter, error) {
 	return r.nvidia.read(ctx)
 }
 
-// nvidiaSMI reads the graphics cards with nvidia-smi.
 type nvidiaSMI struct {
 	path     func() (string, error) // where nvidia-smi is
 	run      func(ctx context.Context, path string, args []string) (string, error)

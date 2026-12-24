@@ -19,7 +19,6 @@ import (
 // turnSilenceMax: the safety net when the log says nothing.
 const turnSilenceMax = 15 * time.Minute
 
-// stoppedByConnector heads the message of the error event of a stopped turn.
 const stoppedByConnector = "turn stopped: "
 
 // silentTurnMessage is read as an exhausted subscription, here and by the

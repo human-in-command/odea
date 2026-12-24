@@ -59,7 +59,6 @@ func NewStore(path string, journal func(string)) *Store {
 	return s
 }
 
-// Load reads and activates a previously persisted catalog file from disk.
 func (s *Store) Load() error {
 	if s == nil || s.path == "" {
 		return nil
@@ -118,7 +117,6 @@ func (s *Store) Snapshot() *Snapshot {
 	return s.snapshot
 }
 
-// ETag returns the currently stored ETag header value.
 func (s *Store) ETag() string {
 	if s == nil {
 		return ""

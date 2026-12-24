@@ -28,7 +28,6 @@ type memoryStatusEx struct {
 	AvailExtendedVirtual uint64
 }
 
-// SystemReader reads the counters of this machine.
 func SystemReader() contract.LoadReader { return reader{windowsReader{}, newNvidiaSMI()} }
 
 // sleepingGPU: only Linux tells that a card sleeps.

@@ -35,7 +35,6 @@ func fileTestSource(name, path string, encode func(string) string) testSource {
 
 func plain(raw string) string { return raw }
 
-// openCodeCase lays out the sources shared by the OpenCode providers.
 func openCodeCase(t *testing.T, entry string) (*config.AccountConfig, string, string, []testSource) {
 	dir := t.TempDir()
 	home, data := filepath.Join(dir, "home"), filepath.Join(dir, "data")

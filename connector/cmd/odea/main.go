@@ -410,7 +410,6 @@ func unreadableSignal(g *grammar.Grammar, argv []string, why error) usageSignal 
 	return signal
 }
 
-// countFrench records the French words of a call answered without the service.
 func countFrench(words []string) {
 	if paths, err := state.Here(); err == nil {
 		state.CountFrench(paths.French, words)

@@ -38,7 +38,6 @@ type AgoraDetectionView struct {
 	Accounts    []AccountItem           `json:"accounts"`
 }
 
-// LocalInstallationView describes a tool installation in LocalDetectionView.
 type LocalInstallationView struct {
 	State         string                         `json:"state"`
 	Binary        *string                        `json:"binary"`
@@ -50,7 +49,6 @@ type LocalInstallationView struct {
 	Stale         []StaleDeclarationEntry        `json:"stale"`
 }
 
-// LocalSessionView describes a locally detected session in LocalDetectionView.
 type LocalSessionView struct {
 	Tool    string              `json:"tool"`
 	PID     int                 `json:"pid"`
@@ -60,7 +58,6 @@ type LocalSessionView struct {
 	Metrics *MetricsView        `json:"metrics"`
 }
 
-// LocalAccountView describes a detected account in LocalDetectionView.
 type LocalAccountView struct {
 	Provider   string              `json:"provider"`
 	Label      string              `json:"label"`

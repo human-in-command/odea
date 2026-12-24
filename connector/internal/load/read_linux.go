@@ -7,7 +7,6 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// SystemReader reads the counters of this machine.
 func SystemReader() contract.LoadReader {
 	return reader{procReader{os.DirFS("/")}, newNvidiaSMI()}
 }

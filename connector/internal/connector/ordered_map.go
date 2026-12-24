@@ -49,7 +49,6 @@ func (m *OrderedMap[V]) Get(key string) (V, bool) {
 	return m.entries[idx].Value, true
 }
 
-// Has reports whether key exists in the map.
 func (m *OrderedMap[V]) Has(key string) bool {
 	if m == nil || m.index == nil {
 		return false
@@ -70,7 +69,6 @@ func (m *OrderedMap[V]) Keys() []string {
 	return out
 }
 
-// Len returns the number of entries.
 func (m *OrderedMap[V]) Len() int {
 	if m == nil {
 		return 0

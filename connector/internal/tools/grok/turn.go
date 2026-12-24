@@ -59,7 +59,6 @@ var placedOptions = []string{
 	"--telemetry", "--trace-upload", "--workspace-teleport", "--error-reporting", "--config",
 }
 
-// argsWithoutPlaced filters connector-managed options out of user args.
 func argsWithoutPlaced(args []string) []string {
 	takesValue := map[string]bool{
 		"--output-format": true, "-p": true, "--prompt": true, "--single": true,
@@ -82,7 +81,6 @@ func argsWithoutPlaced(args []string) []string {
 	return out
 }
 
-// turnArgs builds the CLI argument vector for a headless Grok Build turn.
 func turnArgs(t Turn) []string {
 	a := []string{"--output-format", "streaming-json", "--always-approve", "--no-subagents"}
 	if t.Resumption != "" {

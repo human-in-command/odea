@@ -29,7 +29,6 @@ func (e *Event) Set() {
 	}
 }
 
-// Clear removes it.
 func (e *Event) Clear() {
 	e.mu.Lock()
 	defer e.mu.Unlock()

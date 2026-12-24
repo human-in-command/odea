@@ -11,7 +11,6 @@ import (
 	"time"
 )
 
-// counterReader gives a different, repeatable byte stream per read.
 type counterReader struct {
 	mu sync.Mutex
 	n  byte

@@ -12,7 +12,6 @@ import (
 // maxRead bounds one reading; the rest is read the next time.
 const maxRead = 256 << 10
 
-// Verdict is what an adapter makes of one line.
 type Verdict int
 
 const (
@@ -29,7 +28,6 @@ const (
 // anything, before it is given up.
 const Patience = 2 * time.Minute
 
-// Watch reads the lines appended to Path and asks the adapter about each one.
 type Watch struct {
 	Path string
 	// Match says what a line means for the turn, and why.

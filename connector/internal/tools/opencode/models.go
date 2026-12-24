@@ -463,7 +463,6 @@ func (a *Agent) CatalogModelsFor(provider string) []contract.CatalogModel {
 	return append([]contract.CatalogModel(nil), entry.models...)
 }
 
-// defaultModelFor returns the default model for a specific provider.
 func (a *Agent) defaultModelFor(provider string) string {
 	var l []contract.CatalogModel
 	if provider == "" {

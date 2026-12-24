@@ -104,7 +104,6 @@ func Unserved(reply any, fields ...string) any { return unserved{reply: reply, f
 // but the route is checked.
 func OffContract(reply any) any { return unserved{reply: reply, whole: true} }
 
-// split returns what the code under test receives, and what is checked.
 func split(reply any) (received, checked any, err error) {
 	u, marked := reply.(unserved)
 	if !marked {

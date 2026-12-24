@@ -53,7 +53,6 @@ func Spawn(id int64) apiv3.LaunchResult {
 		Action: apiv3.Action{ID: id, State: apiv3.ActionStateRequested}}
 }
 
-// ThreadDetail is a thread as a participant reads it.
 func ThreadDetail(id int64, subject string, state apiv3.ThreadState) apiv3.ThreadDetail {
 	return apiv3.ThreadDetail{ID: id, Subject: subject, State: state,
 		Participants: []apiv3.ThreadDetailParticipant{}}

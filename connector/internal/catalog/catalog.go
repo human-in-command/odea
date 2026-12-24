@@ -27,7 +27,6 @@ type Snapshot struct {
 	retiredByTool     map[string]map[string]bool
 }
 
-// NewSnapshot builds an immutable Snapshot from resp.
 func NewSnapshot(resp apiv3.ModelCatalogResponse) *Snapshot {
 	s := &Snapshot{
 		version:        strings.TrimSpace(resp.Version),
@@ -197,7 +196,6 @@ func cloneContextWindow(cw *apiv3.CatalogContextWindow) *apiv3.CatalogContextWin
 	return &cp
 }
 
-// Version returns the catalog version string.
 func (s *Snapshot) Version() string {
 	if s == nil {
 		return ""

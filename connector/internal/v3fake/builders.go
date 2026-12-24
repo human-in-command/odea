@@ -5,7 +5,6 @@ import "odea/shared/apiv3"
 // The default answers: a test takes one and completes its fields, so that a
 // field renamed in the shared type stops the test from compiling.
 
-// Actor is the identity of an agent known by its handle.
 func Actor(handle string) apiv3.ActorIdentity {
 	return apiv3.ActorIdentity{Handle: &handle}
 }
