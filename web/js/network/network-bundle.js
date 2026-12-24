@@ -10,6 +10,7 @@
 import { $, h } from '../core/core.js';
 import { current } from '../shell/state.js';
 import { graph } from './network-graph.js';
+import { rendered } from './network-renders.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { sceneRests } from './network-forest-rest-pure.js';
 
@@ -19,11 +20,13 @@ import { sceneRests } from './network-forest-rest-pure.js';
 export let bundle3d = 'absent';            // absent -> chargement -> pret | echec
 const bundle3dWaits = [];
 
+export const sceneHidden = () => window.matchMedia('(max-width: 899px)').matches && !rendered().circuit;
+
 export function loadBundle3d() {
   if (bundle3d !== 'absent') return;
-  // on phones, the activity monitor replaces the scene; the bundle only arrives if the
+  // on phones, outside the Circuit, the activity monitor replaces the scene; the bundle only arrives if the
   // screen switches to desktop format.
-  if (window.matchMedia('(max-width: 899px)').matches) return;
+  if (sceneHidden()) return;
   bundle3d = 'chargement';
   const s = document.createElement('script');
   s.src = '/static/vendor/agora-3d.js';

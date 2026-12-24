@@ -25,6 +25,8 @@ import { sieve } from './network-sieve.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { t as tr } from '../i18n/i18n.js';
 
+const PHONE_PLATE = 0.6;
+
 const da = /** @type {{ piste: string, sol: string, solY: number, disqueIle: [number, number], bordIle: [number, number] }} */ (DA);
 
 /** Takes an island (or the circles) off the scene, with what only it used. */
@@ -110,7 +112,8 @@ function drawIsland(c, island, tints, k) {
   const plateLabel = island.repo === NO_REPOSITORY ? tp('core.no_repo') : island.repo;
   const deck = sieve.decks ? sieve.decks.get(island.repo) || 0 : island.working;
   const { t, W, H, px } = plateTexture(plateLabel, col, deck);
-  const kp = G5.plateFont / px;
+  const narrow = rendered().circuit && window.matchMedia('(max-width: 899px)').matches;
+  const kp = G5.plateFont / px * (narrow ? PHONE_PLATE : 1);
   const plate = neutral(new V.THREE.Sprite(new V.THREE.SpriteMaterial({ map: t, transparent: true,
     depthTest: false, depthWrite: false })));
   plate.center.set(0.5, 0);

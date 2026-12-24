@@ -24,7 +24,7 @@ import {
 } from './network-scene.js';
 import { recentMin, relayedText } from './network-facts.js';
 import { humLabel } from './network-names.js';
-import { resumeScene } from './network-bundle.js';
+import { resumeScene, sceneHidden } from './network-bundle.js';
 import { hoverHighlight, onNodeHover } from './network-pointer.js';
 import { keepHead } from './network-city-heads.js';
 import { oneProposeForOne } from './network-one-to-one.js';
@@ -137,7 +137,7 @@ function setNetworkLayer(/** @type {string} */ key, /** @type {boolean} */ value
   if (!setNetworkLayerState(key, value)) return;
   const ov = filteredOverview();
   if (ov && current === 'reseau') {
-    if (!PHONE.matches) updateGraph(ov);
+    if (!sceneHidden()) updateGraph(ov);
     renderSharingDock(ov, panelsCtx);
   }
 }
@@ -292,9 +292,11 @@ export function renderNetwork() {
   syncDrawer();
   if (PHONE.matches) {
     graph.thr = w.thresholds || {};
-    if (graph.G) graph.G.pauseAnimation();
+    if (graph.G && sceneHidden()) graph.G.pauseAnimation();
     renderMonitor(w, monitorCtx);
-  } else updateGraph(ov);
+  }
+  $('#ov-grid').classList.toggle('phone-scene', !sceneHidden());
+  if (!sceneHidden()) updateGraph(ov);
   if (!$('#ov-drawer').hidden) loadSessionsPane(notePulseClock);
 }
 
@@ -408,7 +410,7 @@ function initView() {
     h('aside', { class: 'ov-sharing-dock', id: 'ov-sharing-dock', hidden: true }),
     h('div', { class: 'ov-stats', id: 'ov-stats' }),
     createTimeline(timelineCtx));
-  grid.before(h('div', { class: 'ov-monitor', id: 'ov-moniteur' }));
+  grid.after(h('div', { class: 'ov-monitor', id: 'ov-moniteur' }));
   syncDrawer();
 }
 
@@ -556,7 +558,8 @@ PHONE.addEventListener('change', () => {
   if (PHONE.matches) {
     stopReading(timelineCtx);
     resetReplay();
-  } else if (current === 'reseau') resumeScene();
+  }
+  if (!sceneHidden() && current === 'reseau') resumeScene();
   if (current === 'reseau' && filteredOverview()) renderNetwork();
 });
 
