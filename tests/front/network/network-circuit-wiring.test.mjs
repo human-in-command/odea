@@ -106,3 +106,26 @@ test('a thread without a ring is not named, and the name of the human leaves wit
   assert.equal(named('h:me', { x: 0.2, y: 0.1, z: 0.5 }, { hum: true }), true);
   assert.equal(named('h:me', { x: 3, y: 0, z: 0.5 }, { hum: true }), false);
 });
+
+test('two fingers slide what is looked at, as they zoom', () => {
+  const { controls, host } = scene();
+  stepCircuitCamera(16);
+  host.setPointerCapture = () => {};
+  host.clientHeight = 500;
+  const finger = (type, pointerId, clientX, clientY) => host.dispatchEvent({ type, pointerId, clientX, clientY, shiftKey: false, buttons: 1 });
+  finger('pointerdown', 1, 300, 250);
+  finger('pointerdown', 2, 500, 250);
+  finger('pointermove', 1, 300, 300);
+  finger('pointermove', 2, 500, 300);
+  assert.ok(Math.hypot(controls.target.x, controls.target.z) > 1);
+});
+
+test('a phone keeps the scene in the Circuit only', async () => {
+  const { sceneHidden } = await load('network/network-bundle.js');
+  const { selectRendered } = await load('network/network-renders.js');
+  env.setMedia((q) => q === '(max-width: 899px)');
+  assert.equal(sceneHidden(), false);
+  selectRendered('city');
+  assert.equal(sceneHidden(), true);
+  selectRendered('circuit');
+});

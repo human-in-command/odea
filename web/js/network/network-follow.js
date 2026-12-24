@@ -15,6 +15,8 @@ import { rendered } from './network-renders.js';
 import { TEAM_SPOTS, boxesMeet, citySlot, platesLift, shiftInside } from './network-labels-pure.js';
 import { towerBoxes } from './network-city-pick.js';
 
+const PHONE_VIEW_PX = 600, PHONE_PLATE = 0.6;
+
 /** A screen rectangle: left `g`, right `d`, top `h2`, bottom `b`. @typedef {{ g: number, d: number, h2: number, b: number }} Rect */
 /** An island's ellipse on screen, for the labels. @typedef {{ repo: string, cx: number, cy: number, rx: number, ry: number }} Ellipse */
 /**
@@ -135,7 +137,8 @@ export function followIslands(cam, hPx, wL) {
     // the plate frame; far away, it grows to stay readable
     const pb = screen(p.copy(o.plaque.position));
     const ph = screen(q.copy(o.plaque.position).addScaledVector(screenTop, o.h));   // a sprite stands in the screen plane
-    const h0 = Math.abs(pb.y - ph.y), k = h0 > 0 && h0 < PLATE_MIN_PX ? PLATE_MIN_PX / h0 : 1;
+    const least = wL < PHONE_VIEW_PX ? PLATE_MIN_PX * PHONE_PLATE : PLATE_MIN_PX;
+    const h0 = Math.abs(pb.y - ph.y), k = h0 > 0 && h0 < least ? least / h0 : 1;
     o.plaque.scale.set(o.w * k, o.h * k, 1);
     const hp = h0 * k, wp = hp * o.w / o.h;
     plates.push({ o, h: hp, rect: { g: pb.x - wp / 2, d: pb.x + wp / 2, h2: pb.y - hp, b: pb.y } });
