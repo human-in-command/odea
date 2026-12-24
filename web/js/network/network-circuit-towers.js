@@ -95,7 +95,7 @@ const SOLID = `
     col=mix(col,white,here*(uLight>0.5?0.80:0.74)*(0.80+0.20*shade)); if(roof){ float t=work*step(count-1.0,floor(lev))*step(floor(lev),count-0.5); col=mix(col,white,t*(uLight>0.5?0.22:0.50)); }
     col=mix(col,white,(roof?0.0:1.0)*step(k,0.5)*vR.w*(uLight>0.5?0.75:0.8));
     col=mix(col,uLight>0.5?mix(vC,white,0.72):white,vS.x*0.92);
-    float e=max(rim,max(foot*0.7,turn*(uLight>0.5?0.75:0.0))); vec3 edge=uLight>0.5?vC*0.52:mix(vC,white,0.45);
+    float e=max(rim,max(foot*(0.7+0.3*vR.w),turn*(uLight>0.5?0.75+0.25*vR.w*step(k,0.5):0.0))); vec3 edge=uLight>0.5?vC*0.52:mix(vC,white,0.45);
     col=mix(col,edge,e*(uLight>0.5?0.9:0.55)*(uLight>0.5?1.0:max(0.45,work))); float a=1.0;
     col=mix(col,uPaper,vS.z*0.80);`;
 
