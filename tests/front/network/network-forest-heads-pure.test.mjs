@@ -49,3 +49,12 @@ test('a head takes the link of its lineage to the choice, nothing when it is not
   const none = headsAt(columns, { atMs: T0 + 1, at: 0, works: new Map(), lit: new Map(), rgbOf: () => [0, 0, 0], toolOf: (t) => t });
   assert.equal(none[0].lit, 0);
 });
+
+test('a halo of a head not linked to the choice fades with the focus, a linked one stays', () => {
+  const heads = [{ tool: 't', x: 1, y: 6, z: 3, work: true, rgb: [0.1, 0.2, 0.3], lit: 0 },
+    { tool: 't', x: 2, y: 6, z: 3, work: true, rgb: [0.1, 0.2, 0.3], lit: 1 }];
+  const [faded, linked] = [haloValues(heads, 1).slice(7, 8)[0], haloValues(heads, 1).slice(15, 16)[0]];
+  assert.ok(Math.abs(faded - 0.5 * (1 - 0.92)) < 1e-9);
+  assert.equal(linked, 0.5);
+  assert.equal(haloValues(heads)[7], 0.5);
+});

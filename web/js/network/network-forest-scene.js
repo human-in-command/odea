@@ -3,7 +3,7 @@
 import { currentAppLanguage, tp } from '../i18n/i18n-pure.js';
 import { motionMs, ZOOM_EASE_MS } from './network-view-gestures-pure.js';
 import {
-  approachInstant, bandShift, DISTANCE, easeToward, eyeOf, FLY_EASE_MS, flyStep, HOME, hourCandidates, hourStep, hourTicks,
+  approachInstant, bandShift, DISTANCE, easeToFrame, eyeOf, FLY_EASE_MS, flyStep, HOME, hourCandidates, hourStep, hourTicks,
   INSTANT_EASE_MS, levelOf, playedTo, rayToPlane, skyTarget, clamp, UNIT, zoomAround, zoomStep,
 } from './network-forest-camera-pure.js';
 import { viewShown } from './network-forest-look-pure.js';
@@ -150,16 +150,9 @@ function step(v, now) {
   }
   if ((s.pick ?? null) !== v.focus) {
     v.focus = s.pick ?? null;
-    v.frameTo = v.focus === null ? null : frameOfChoice(v, v.focus);
+    s.frameTo = v.focus === null ? null : frameOfChoice(v, v.focus);
   }
-  if (v.frameTo) {
-    const f = v.frameTo, ms = motionMs(REDUCED, FLY_EASE_MS);
-    s.x = easeToward(s.x, f.x, dt, ms);
-    s.y = easeToward(s.y, f.y, dt, ms);
-    s.z = easeToward(s.z, f.z, dt, ms);
-    s.d = easeToward(s.d, f.d, dt, ms);
-    if (Math.abs(s.x - f.x) < 1 && Math.abs(s.y - f.y) < 1 && Math.abs(s.z - f.z) < 1 && Math.abs(s.d - f.d) < 5) v.frameTo = null;
-  }
+  if (s.frameTo && easeToFrame(s, s.frameTo, dt, motionMs(REDUCED, FLY_EASE_MS))) s.frameTo = null;
   const focusY = levelOf(s.at);
   if (s.zoomLeft !== 0) {
     const z = zoomStep(s.d, s.zoomLeft, dt, motionMs(REDUCED, ZOOM_EASE_MS));
@@ -175,7 +168,11 @@ function step(v, now) {
   const shift = bandShift(p);
   if (shift !== 0) {
     const px = (screenOf(v, s.x, s.y, s.z).y - screenOf(v, s.x, s.y + 100, s.z).y) / 100;
-    if (Math.abs(px) > 1e-6) s.y += shift * v.height / px;
+    if (Math.abs(px) > 1e-6) {
+      const dy = shift * v.height / px;
+      if (s.frameTo) s.frameTo.y = s.y + dy;
+      else s.y += dy;
+    }
   }
   placeCamera(v);
   const minute = Math.floor(Date.now() / MINUTE) * MINUTE;
@@ -185,7 +182,7 @@ function step(v, now) {
   }
   updateInstant(v, minute);
   if (v.msg) frameMessages(v.msg, { atMs: minute + s.at * MINUTE, at: levelOf(s.at), dist: s.d, width: v.width, height: v.height,
-    focus: v.fk, dt, works: worksByRepo(v, minute + s.at * MINUTE, minute) });
+    focus: v.fk, dt, works: worksByRepo(v, minute + s.at * MINUTE, minute), linked: linksAt(v, minute + s.at * MINUTE).threads });
   headsFrame(v, minute + s.at * MINUTE, levelOf(s.at), minute);
   focusFrame(v, dt, s.pick ?? null);
   namesFrame(v, minute + s.at * MINUTE, levelOf(s.at), s, minute);
@@ -268,7 +265,7 @@ function newView(THREE, host, fail) {
   /** @type {any} */
   const v = {
     THREE, root, renderer, labels, sky, scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(36, 1, 8, 30000),
-    state: { ...HOME, at: 0, goal: 0, play: false, fly: null, zoomLeft: 0, zoomPivot: null, pick: null },
+    state: { ...HOME, at: 0, goal: 0, play: false, fly: null, frameTo: null, zoomLeft: 0, zoomPivot: null, pick: null },
     first: -840, ticks: new Map(), frame: 0, last: 0, size: '', width: 1, height: 1, fail, unbind: () => {}, running: false,
   };
   v.bar = createBar({
@@ -282,7 +279,6 @@ function newView(THREE, host, fail) {
   v.colour = new Map();
   v.builtAt = Math.floor(Date.now() / BUILD_MS) * BUILD_MS;
   v.focus = null;
-  v.frameTo = null;
   v.signature = '';
   v.columnsEpoch = 0;
   v.statesKey = '';
@@ -310,10 +306,11 @@ function newView(THREE, host, fail) {
       Object.assign(s, zoomAround(s, pointAt(v, x, y) || { x: s.x, y: focusY, z: s.z }, d / s.d, focusY));
       s.d = d;
       s.fly = null;
+      s.frameTo = null;
     },
     shown: () => viewShown(root),
   });
-  sky.addEventListener('click', () => { v.state.fly = skyTarget(v.state, levelOf(v.state.at)); });
+  sky.addEventListener('click', () => { v.state.fly = skyTarget(v.state, levelOf(v.state.at)); v.state.frameTo = null; });
   renderer.domElement.addEventListener('webglcontextlost', () => { if (view === v) fail(new Error('context lost')); });
   host.append(root);
   startLoop(v);
@@ -486,7 +483,7 @@ function headsFrame(v, atMs, at, nowMs) {
   const heads = headsAt(v.columns, { atMs, at, works: workingAt(v.columns, atMs, nowMs), lit: linksAt(v, atMs).people,
     rgbOf: (/** @type {string} */ code) => v.colour.get(code) ?? null, toolOf });
   frameHeads(v.heads, heads, v.width, v.height);
-  if (v.msg) setHalos(v.msg, haloValues(heads));
+  if (v.msg) setHalos(v.msg, haloValues(heads, v.fk));
 }
 
 /**
@@ -501,12 +498,22 @@ function namesFrame(v, atMs, at, s, nowMs) {
   if (Date.now() - v.names.layAt >= PLACE_EVERY_MS) {
     const data = { atMs, at, camera: v.camera.position, distance: s.d, width: v.width, height: v.height, columns: v.columns,
       threads: v.msg ? v.msg.threads : [], subjects: v.model.threads, islands: v.msg ? v.msg.islands : [],
-      works: workingAt(v.columns, atMs, nowMs), chosen: s.pick ?? null, links: linksAt(v, atMs) };
+      works: workingAt(v.columns, atMs, nowMs), chosen: s.pick ?? null, links: linksAt(v, atMs), chrome: chromeBoxes(v) };
     const cand = candidatesOf(v.names, data, project);
     layoutNames(v.names, { inputs: cand.inputs, reserved: cand.reserved, width: v.width, height: v.height, distance: s.d,
       nowMs: Date.now() }, project);
   }
   followNames(v.names, project);
+}
+
+/**
+ * @param {any} v
+ * @returns {{ x: number, y: number, w: number, h: number }[]} the boxes of the buttons over the view, in its pixels, kept free of names
+ */
+function chromeBoxes(v) {
+  const r = v.root.getBoundingClientRect(), k = v.sky.getBoundingClientRect();
+  if (k.width === 0) return [];
+  return [{ x: k.left - r.left, y: k.top - r.top, w: k.width, h: k.height }];
 }
 
 /**

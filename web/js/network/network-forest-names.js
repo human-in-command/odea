@@ -133,7 +133,7 @@ export function followNames(n, project) {
  * @param {{ atMs: number, at: number, camera: { x: number, y: number, z: number }, distance: number, width: number, height: number,
  *   columns: { chain: any[], place: { x: number, z: number } }[], threads: any[], subjects: Map<string, string>,
  *   islands: { repo: string, x: number, z: number, R: number, rgb?: [number, number, number] }[], works: Map<string, boolean>, chosen: string | null,
- *   links: { people: Map<string, number>, threads: Set<number> } }} data
+ *   links: { people: Map<string, number>, threads: Set<number> }, chrome?: { x: number, y: number, w: number, h: number }[] }} data
  * @param {(x: number, y: number, z: number) => { x: number, y: number, z: number }} project
  * @returns {{ inputs: any[], reserved: { x: number, y: number, w: number, h: number }[] }} the candidates by rank and the boxes kept free
  */
@@ -146,6 +146,7 @@ export function candidatesOf(n, data, project) {
   const sessions = [];
   const light = project(HUMAN_POINT.x, at + HUMAN_POINT.y, HUMAN_POINT.z);
   if (light.z < 1) reserved.push({ x: light.x - 14, y: light.y - 14, w: 28, h: 28 });
+  for (const box of data.chrome || []) reserved.push(box);
   /** @type {Set<string>} */
   const linkedRepos = new Set();
   for (const col of data.columns) {

@@ -93,11 +93,11 @@ void main() {
 }`;
 
 const GLOW_FRAG = `
-uniform float uAt;
+uniform float uAt, uFocus;
 varying vec3 vC; varying float vX, vY;
 void main() {
   float k = 1.0 - abs(vX);
-  float a = k * k * 0.42 * mix(1.0, 0.55, smoothstep(0.0, 3300.0, uAt - vY));
+  float a = k * k * 0.42 * mix(1.0, 0.55, smoothstep(0.0, 3300.0, uAt - vY)) * mix(1.0, 0.15, uFocus);
   gl_FragColor = vec4(mix(vC, vec3(1.0), 0.15), a);
 }`;
 

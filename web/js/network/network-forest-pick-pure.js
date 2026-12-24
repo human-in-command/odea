@@ -6,23 +6,26 @@ import { pickNearest } from './network-forest-look-pure.js';
  * @typedef {{ id: string | null, x: number, y: number, w: number, h: number }} NameBox
  * @typedef {{ id: string, points: { x: number, y: number }[] }} Line
  * @typedef {{ id: string, x: number, y: number }} Dot
- * @typedef {{ kind: 'name' | 'line' | 'column', id: string | null }} Target
+ * @typedef {{ kind: 'name' | 'head' | 'line' | 'column', id: string | null }} Target
  */
 
 export const LINE_REACH = 6;
+export const HEAD_REACH = 13;
 const NAME_MARGIN = 2;
 
 /**
- * @param {{ names: NameBox[], lines: Line[], columns: Dot[] }} targets the names on screen, the lines of the discussions and the columns
+ * @param {{ names: NameBox[], heads?: Dot[], lines: Line[], columns: Dot[] }} targets the names on screen, the heads (the badges above the columns), the lines of the discussions and the columns
  * @param {number} x the pixel, from the left of the view
  * @param {number} y the pixel, from the top of the view
  * @param {number} radius the reach of a column
- * @returns {Target | null} what a click picks: a name first, then a line within six pixels, then the nearest column
+ * @returns {Target | null} what a click picks: a name first, then a head within thirteen pixels, then a line within six, then the nearest column
  */
 export function pickTarget(targets, x, y, radius) {
   const name = targets.names.find((b) => x >= b.x - NAME_MARGIN && x <= b.x + b.w + NAME_MARGIN
     && y >= b.y - NAME_MARGIN && y <= b.y + b.h + NAME_MARGIN);
   if (name) return { kind: 'name', id: name.id };
+  const head = pickNearest(targets.heads ?? [], x, y, HEAD_REACH);
+  if (head !== null) return { kind: 'head', id: head };
   /** @type {string | null} */
   let line = null;
   let reach = LINE_REACH;

@@ -70,6 +70,21 @@ export function easeToward(current, target, dtMs, tauMs) {
 }
 
 /**
+ * @param {Camera} camera the camera, moved in place toward the frame
+ * @param {{ x: number, y: number, z: number, d: number }} frame the view to reach
+ * @param {number} dtMs
+ * @param {number} tauMs
+ * @returns {boolean} whether the camera has reached the frame
+ */
+export function easeToFrame(camera, frame, dtMs, tauMs) {
+  camera.x = easeToward(camera.x, frame.x, dtMs, tauMs);
+  camera.y = easeToward(camera.y, frame.y, dtMs, tauMs);
+  camera.z = easeToward(camera.z, frame.z, dtMs, tauMs);
+  camera.d = easeToward(camera.d, frame.d, dtMs, tauMs);
+  return Math.abs(camera.x - frame.x) < 1 && Math.abs(camera.y - frame.y) < 1 && Math.abs(camera.z - frame.z) < 1 && Math.abs(camera.d - frame.d) < 5;
+}
+
+/**
  * @param {number} left the zoom still to play, as a log
  * @param {number} k the zoom of this gesture
  * @returns {number}

@@ -30,10 +30,12 @@ export function workingAt(columns, atMs, nowMs) {
 
 /**
  * @param {Head[]} heads
- * @returns {number[]} eight values per head at work: a halo above it, its size, its colour and its alpha
+ * @param {number} focus the share of a choice in force: 0 without one, 1 with it fully framed
+ * @returns {number[]} eight values per head at work: a halo above it, its size, its colour and its alpha; a head not linked to the choice fades
  */
-export function haloValues(heads) {
-  return heads.filter((h) => h.work).flatMap((h) => [h.x, h.y + HALO_LIFT, h.z, HALO_SIZE, h.rgb[0], h.rgb[1], h.rgb[2], HALO_ALPHA]);
+export function haloValues(heads, focus = 0) {
+  return heads.filter((h) => h.work).flatMap((h) => [h.x, h.y + HALO_LIFT, h.z, HALO_SIZE, h.rgb[0], h.rgb[1], h.rgb[2],
+    HALO_ALPHA * (h.lit > 0 ? 1 : 1 - 0.92 * focus)]);
 }
 
 /**
