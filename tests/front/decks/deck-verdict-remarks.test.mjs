@@ -794,7 +794,7 @@ test('sendRemark in decks-remark-send and decks-screen-remarks preserves prior r
   }
 });
 
-test('a panel with attached content has one comment button, and what is written on the content stays reachable', async () => {
+test('each further content has its own comment button, and what is written on it stays reachable', async () => {
   const restore = installFakeDom(async () => ({ status: 200, body: {} }));
   try {
     const { createDeckCard } = await import('../../../web/js/decks/decks-screen-card.js');
@@ -845,25 +845,31 @@ test('a panel with attached content has one comment button, and what is written 
     const count = (el, sel) => el.querySelectorAll(sel).length;
 
     let el = card(panel());
-    assert.equal(count(el, '.trv-rq'), 1);
-    assert.equal(count(el.querySelector('.trv-meta'), '.trv-rq'), 1, 'on the signature line');
+    assert.equal(count(el, '.trv-rq'), 2, 'one for the panel, one for its content');
+    assert.equal(count(el.querySelector('.trv-meta'), '.trv-rq'), 1, 'the panel on the signature line');
+    assert.equal(count(el.querySelector('.trv-part'), '.trv-rq'), 1, 'the content on its own row');
     assert.equal(count(el, '.trv-dec'), 0, 'no row for the button alone');
     assert.equal(count(el.querySelector('.trv-part'), '.trv-rs-r'), 1, 'the remark on the content shows');
     assert.equal(count(el, 'textarea'), 0);
 
     brs.keep(2, 'a draft on the image');
     el = card(panel());
+    assert.equal(count(el, 'textarea'), 0, 'a kept draft does not open its field by itself');
+    assert.equal(count(el.querySelector('.trv-part'), '.trv-rs-r.draft-unsent'), 1);
+    state.openInputs.add(2);
+    el = card(panel());
     assert.equal(el.querySelector('.trv-part').querySelector('textarea').value, 'a draft on the image');
+    state.openInputs.delete(2);
 
     const choices = [{ key: 'kept', label: 'Kept' }, { key: 'discarded', label: 'Discarded' }];
     el = card(panel({ choices }));
-    assert.equal(count(el.querySelector('.trv-part').querySelector('.trv-dec'), 'button'), 2, 'its choices, no comment button');
-    assert.equal(count(el, '.trv-rq'), 1);
+    assert.equal(count(el.querySelector('.trv-part').querySelector('.trv-dec'), 'button'), 3, 'its two choices and its comment button');
+    assert.equal(count(el, '.trv-rq'), 2);
 
     // under an image with neither caption nor choices, the actions go on its corner
     const image = { type: 'attachment', attachment: { id: 'a', name: 'mockup.png', type: 'image/png' } };
     el = card(panel(image));
-    assert.equal(count(el.querySelector('.trv-part-img'), '.trv-gb'), 1);
+    assert.equal(count(el.querySelector('.trv-part-img'), '.trv-rq'), 1, 'the comment button on the corner');
     assert.equal(count(el.querySelector('.trv-part'), '.trv-part-f'), 0, 'no row under the image');
     el = card(panel({ ...image, caption: 'Mockup' }));
     assert.equal(count(el.querySelector('.trv-part-f'), '.trv-gb'), 1);
@@ -874,16 +880,18 @@ test('a panel with attached content has one comment button, and what is written 
     const under = el.querySelector('.trv-part');
     assert.equal(under.querySelector('.trv-rs-more').textContent, '+ 1 more');
     assert.equal(under.querySelector('.trv-rs-r').getAttribute('title'), 'Open the full discussion');
-    assert.match(under.textContent, /Draft.*goes with your feedback/);
+    assert.match(under.textContent, /Draft.*not noted yet/);
 
-    // phone: the bottom bar holds the comment button, the draft line opens the sheet
     state.mode = 'mobile';
     el = card(panel());
-    assert.equal(count(el, '.trv-rq'), 0);
+    assert.equal(count(el, '.trv-rq'), 1);
+    assert.equal(count(el.querySelector('.trv-meta'), '.trv-rq'), 0);
+    el.querySelector('.trv-part').querySelector('.trv-rq').click();
+    assert.deepEqual(opened, [2]);
     const lines = el.querySelector('.trv-part').querySelectorAll('.trv-rs-r');
     assert.equal(lines.length, 2, 'remark and draft');
     lines[1].click();
-    assert.deepEqual(opened, [2]);
+    assert.deepEqual(opened, [2, 2]);
   } finally {
     restore();
   }
