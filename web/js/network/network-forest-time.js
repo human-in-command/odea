@@ -9,7 +9,7 @@
  */
 
 import { api, fmtHM } from '../core/core.js';
-import { formatShortDayTime } from '../core/formats-pure.js';
+import { formatShortDayDateTime } from '../core/formats-pure.js';
 import { FOREST_SHOWN_MS, FOREST_WINDOW_MS } from './network-forest-pure.js';
 import { HELD_MS, addContext, dropContext, heldAfter, retryDelay, nextRead, trimmed } from './network-forest-history-pure.js';
 import { backed, barPart, played } from './network-forest-time-pure.js';
@@ -158,8 +158,8 @@ export function followBar(/** @type {number} */ now, /** @type {number} */ at) {
   if (trace) trace.style.width = part;
   if (!note) return;
   note.hidden = viewed === null;
-  // beyond a day, the hour alone would not say which one
-  const time = now - at < 24 * 3600000 ? fmtHM.format(new Date(at)) : formatShortDayTime(new Date(at));
+  // beyond a day, the hour alone would not say which one: the date goes with it
+  const time = now - at < 24 * 3600000 ? fmtHM.format(new Date(at)) : formatShortDayDateTime(new Date(at));
   if (note.textContent !== time) note.textContent = time;
   note.style.left = part;
 }
