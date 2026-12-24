@@ -62,8 +62,7 @@ func (r *SessionRepo) ListActiveToolOutages(ctx context.Context, machineIDs []in
 		FROM tool_connections tc
 		JOIN machines m ON m.id = tc.machine_id
 		WHERE tc.machine_id = ANY($1::bigint[])
-		  AND tc.state = 'disconnected'
-	`, machineIDs)
+		  AND `+toolOutageSQL, machineIDs)
 	if err != nil {
 		return nil, fmt.Errorf("list active tool outages: %w", err)
 	}
