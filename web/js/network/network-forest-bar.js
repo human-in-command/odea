@@ -84,12 +84,14 @@ export function createBar(actions) {
 
   /** @param {BarModel} next */
   const drawScale = (next) => {
+    let labelled = 0;
     scale.replaceChildren(...barHourMarks(next.first, next.nowMs, zoneOffsetMs(next.nowMs)).map((mark) => {
       const tick = node('span', 'forest-new-tick');
       tick.style.left = `${mark.part * 100}%`;
       if (mark.label && mark.part <= 0.96) {
         const text = node('span', 'forest-new-tick-text');
         text.textContent = hourLabel(mark.minute, next.nowMs, next.lang);
+        text.dataset.alt = String(labelled++ % 2);
         tick.append(text);
       }
       return tick;

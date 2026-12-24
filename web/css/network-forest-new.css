@@ -35,3 +35,11 @@ html.forest-new-on #ov-frise { display: none; }
 .forest-new-name-thread { background: var(--view-discussion-name-bg); border-color: var(--view-discussion-name-border); color: var(--view-discussion-name-text); border-radius: 14px; font-size: 13.5px; font-weight: 600; }
 .forest-new-name-session { font-size: 13.5px; font-weight: 500; }
 .forest-new-name-project { border-width: 1.5px; border-radius: 5px; border-color: transparent; background: var(--view-project-name-bg); font-family: var(--mono); font-size: 15px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; }
+@media (max-width: 999px) {
+  .forest-new-bar { width: calc(100% - 16px); height: 84px; padding: 8px 10px; }
+  .forest-new-play { width: 44px; height: 44px; }
+  .forest-new-rail { height: 44px; }
+  .forest-new-thumb { width: 28px; height: 28px; margin: -14px 0 0 -14px; }
+  .forest-new-now { min-height: 44px; padding: 10px 14px; }
+  .forest-new-tick-text[data-alt="1"] { display: none; }
+}

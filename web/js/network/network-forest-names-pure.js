@@ -4,6 +4,7 @@ import { boxesOverlap, nameMayReturn } from './network-view-names-pure.js';
 
 export const NEAR_DISTANCE = 1700;
 export const FAR_DISTANCE = 4600;
+export const NARROW_WIDTH = 1000;
 export const PROJECT_DISTANCE = 2600;
 export const NAME_MARGIN_X = 3;
 export const NAME_MARGIN_Y = 2;
@@ -26,11 +27,13 @@ const THREAD_TEXT_MAX = 34;
  * @param {number} distance the camera distance
  * @returns {{ threads: number, sessions: number }} how many discussions and sessions may be named at once
  */
-export function capsOf(distance) {
-  return {
+export function capsOf(distance, width = Infinity) {
+  const caps = {
     threads: distance < NEAR_DISTANCE ? 9 : distance > FAR_DISTANCE ? 6 : 7,
     sessions: distance > FAR_DISTANCE ? 9 : 13,
   };
+  if (!(width < NARROW_WIDTH)) return caps;
+  return { threads: Math.max(3, Math.floor(caps.threads / 2)), sessions: Math.max(4, Math.floor(caps.sessions / 2)) };
 }
 
 /**
@@ -109,7 +112,7 @@ export function placeNames(inputs, view) {
   const corner = { x: view.width - SKY_CORNER.width, y: 0, w: SKY_CORNER.width, h: SKY_CORNER.height };
   /** @type {PlacedName[]} */
   const out = [];
-  const caps = capsOf(view.distance);
+  const caps = capsOf(view.distance, view.width);
   const counts = { thread: 0, session: 0 };
   for (const item of inputs) {
     if (item.kind !== 'project') {
