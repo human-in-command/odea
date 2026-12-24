@@ -281,7 +281,7 @@ function writeLabels(/** @type {any} */ v, /** @type {any} */ data) {
     if (!v.order[i]) return;
     const side = label(v, v.order[i].toUpperCase(), [0, 0, 0], `letter-spacing:.2em;font-weight:600;opacity:.85;color:${data.tints.get(v.order[i])}`);
     standOver(v, data, v.order[i], side, level(data.now));
-    side.style.opacity = String(0.85 * Math.min(1, (performance.now() - v.glided) / GLIDE_MS));
+    side.style.opacity = String(0.85 * (REDUCED ? 1 : Math.min(1, (performance.now() - v.glided) / GLIDE_MS)));
   });
   // the hours, newest first, each clear of the one above
   let last = -1e9;
