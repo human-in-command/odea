@@ -110,9 +110,6 @@ function buildNodes({ tid, docId, brs }) {
 
 /**
  * What the answer on screen holds.
- * @param {AnswerContext} ctx
- */
-/**
  * @param {Pick<AnswerContext, 'state' | 'brs' | 'docId'>} o
  */
 function answerOf({ state, brs, docId }) {

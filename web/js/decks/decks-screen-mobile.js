@@ -57,7 +57,6 @@ import { choiceHolder } from './decks-screen-work.js';
  */
 function createAnswerSheet({ answerEl, actionsM, state, syncBack, draw, answersLabel }) {
   const ctrl = bindDialog({
-    panel: answerEl,
     label: tp('te.answer_aria'),
     modal: false,
     closeOnOutsideClick: true,
@@ -65,6 +64,8 @@ function createAnswerSheet({ answerEl, actionsM, state, syncBack, draw, answersL
     bindTriggerClick: false,
     initialFocus: () => /** @type {HTMLElement | null} */ (answerEl.querySelector('.trv-ans-close')),
     onClose: () => {
+      answerEl.removeAttribute('role');
+      answerEl.removeAttribute('aria-label');
       state.answersOpen = false;
       state.sheetOpen = false;
       syncBack();
@@ -83,7 +84,7 @@ function createAnswerSheet({ answerEl, actionsM, state, syncBack, draw, answersL
       state.answersOpen = true;
       state.sheetOpen = true;
       draw(true);
-      ctrl.open();
+      ctrl.open({ panel: answerEl });
       syncBack();
     },
     close() { if (ctrl.isOpen()) ctrl.close({ restoreFocus: false }); },

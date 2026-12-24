@@ -1,8 +1,3 @@
-// The count of "Your answers" on a phone is redrawn when the answer sheet closes, after a general
-// remark typed in it (#2404). Runs the screen module on a minimal DOM.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/decks/deck-answer-sheet.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -62,7 +57,6 @@ globalThis.matchMedia = () => ({ matches: false, addEventListener() {}, removeEv
 const { createDeckMobile } = await import('../../../web/js/decks/decks-screen-mobile.js');
 const { filteredView, DEFAULT_CHOICE } = await import('../../../web/js/decks/decks-pure.js');
 
-/** The first element below `node` whose dataset carries `f`. */
 function findByF(node, f) {
   if (node.dataset && node.dataset.f === f) return node;
   for (const c of node.children) {
@@ -72,15 +66,14 @@ function findByF(node, f) {
   return null;
 }
 
-test('"Your answers" on a phone shows the count left after a general remark typed in the sheet', () => {
+function mount(count) {
   const blocks = [{ id: 2, type: 'text', content: 'A card.', status: 'to_review', version: 1 }];
-  const view = filteredView(blocks, 'tout', DEFAULT_CHOICE);
   const state = { blocks, current: 2, later: new Set(), sending: new Set(), atEnd: false, mode: 'mobile' };
   const el = () => new FakeElement('div');
   const page = { stack: el(), sheet: el(), mProg: el(), mSom: el(), mSec: el(), filterM: el(), actionsM: el(), mToggle: el() };
-  let count = 0;
+  const answerEl = el();
   const { drawMobile, closeAnswers } = createDeckMobile({
-    ...page, state, center: el(), selBar: el(), answerEl: el(),
+    ...page, state, center: el(), selBar: el(), answerEl,
     brs: { has: () => false },
     block: (id) => blocks.find((b) => b.id === id) || null,
     choice: () => DEFAULT_CHOICE,
@@ -94,19 +87,35 @@ test('"Your answers" on a phone shows the count left after a general remark type
     sectionAttachment: () => null,
     card: () => el(),
     decidable: () => true,
-    answersLabel: () => `Vos réponses · ${count}`,
+    answersLabel: () => `Vos réponses · ${count.value}`,
     syncBack: () => {},
     draw: () => {},
     drawRemarks: () => {},
     focusInput: () => {},
   });
-  drawMobile(view);
+  drawMobile(filteredView(blocks, 'tout', DEFAULT_CHOICE));
   const answersButton = findByF(page.actionsM, 'o-answers');
-  assert.ok(answersButton, 'the phone page draws the "Your answers" button');
   page.actionsM.querySelector = (sel) => (sel === '[data-f="o-answers"]' ? answersButton : null);
+  return { answerEl, answersButton, closeAnswers };
+}
+
+test('"Your answers" on a phone shows the count left after a general remark typed in the sheet', () => {
+  const count = { value: 0 };
+  const { answersButton, closeAnswers } = mount(count);
+  assert.ok(answersButton, 'the phone page draws the "Your answers" button');
   answersButton.fire('click');
-  // the human types a general remark in the sheet: the count moves while the sheet is open
-  count = 1;
+  count.value = 1;
   closeAnswers();
   assert.equal(answersButton.textContent, 'Vos réponses · 1');
+});
+
+test('the answer column is a dialog only while the phone sheet is open', () => {
+  const { answerEl, answersButton, closeAnswers } = mount({ value: 0 });
+  assert.equal(answerEl.attributes.role, undefined);
+  assert.equal(answerEl.attributes['aria-label'], undefined);
+  answersButton.fire('click');
+  assert.equal(answerEl.attributes.role, 'dialog');
+  closeAnswers();
+  assert.equal(answerEl.attributes.role, undefined);
+  assert.equal(answerEl.attributes['aria-label'], undefined);
 });
