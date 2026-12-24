@@ -551,6 +551,7 @@ const MODULES = [
   'viewer/viewer-media.js',
   'viewer/viewer-pure.js',
   'viewer/viewer-register.js',
+  'viewer/viewer-reply.js',
   'viewer/viewer-strip.js',
   'viewer/viewer.js',
   'wakeups/wakeups-display-pure.js',

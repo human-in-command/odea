@@ -208,3 +208,31 @@ html.video-open, html.video-open body { overflow: hidden; overscroll-behavior: n
 @media (pointer: coarse) {
   .video-rem-i { font-size: 16px; }
 }
+
+/* replying to the image without leaving full screen: the field beside it, below
+   on a narrow screen; the image keeps the rest of the room. */
+.video-view.replying { flex-direction: row; }
+.video-reply { flex: none; width: clamp(280px, 24vw, 350px); min-height: 0; display: flex;
+  flex-direction: column; border-left: 1px solid var(--line); background: var(--panel);
+  -webkit-user-select: text; user-select: text; }
+.video-reply[hidden] { display: none; }
+.video-reply-body { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow-y: auto;
+  padding: 12px 14px max(12px, env(safe-area-inset-bottom)); }
+.video-reply-i { box-sizing: border-box; width: 100%; min-height: 96px; resize: vertical;
+  padding: 10px 11px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2);
+  color: var(--text); font: inherit; font-size: 14px; line-height: 1.45; }
+.video-reply-i::placeholder { color: var(--muted); }
+.video-reply-i:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.video-reply-send { display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  flex: none; min-height: 44px; }
+.video-reply-sent { margin: 0; font-size: 13px; font-weight: 600; }
+.video-reply-status:empty { display: none; }
+@media (max-width: 899px) {
+  .video-view.replying { flex-direction: column; }
+  .video-reply { width: auto; max-height: 46dvh; border-left: 0; border-top: 1px solid var(--line); }
+  .video-reply-i { min-height: 64px; }
+}
+@media (pointer: coarse) {
+  .video-reply-i { font-size: 16px; }
+  .video-view.replying .video-bottom:not(:has(.video-dl)) { display: none; }
+}

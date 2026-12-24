@@ -1,7 +1,8 @@
 /*
  * Odea v2 — the user's interface, viewer.js:
  * Full-screen viewer of images (and of the videos of a deck): zoom, pan, pinch, swipe, thumbnail strip, keyboard navigation,
- * history back interception, and optional review-deck workshop panel (`viewer-deck-pane.js`).
+ * history back interception, and optional review-deck workshop panel (`viewer-deck-pane.js`) or
+ * reply field (`viewer-reply.js`).
  *
  * Native ES module, no build tool; entry point and loading rules: app.js. Depends on neither
  * attachments.js nor messages.js (they call it): the image is read by the `load` function
@@ -12,12 +13,13 @@ import { tp } from '../i18n/i18n-pure.js';
 import { h, when } from '../core/core.js';
 import { openDialog } from '../core/dialog.js';
 import { ZOOM_MAX, toggleZoom, counter, deckCounter, decision, distance, doubleTap, isInImage,
-  indexById, caption, limitTo, margins, middle, pinch, answerPossible, sizeWithMargins,
+  indexById, caption, limitTo, margins, middle, pinch, sizeWithMargins,
   imageTitle, neighbor, wheelZoom, zoomAround, viewerKeyStroke, pressIsForTheControl,
   videoKeepsKey } from './viewer-pure.js';
 import { dropVideo, showMedia } from './viewer-media.js';
 import { createDeckPane, foldedPane } from './viewer-deck-pane.js';
 import { button, ICONS } from './viewer-icons.js';
+import { createReply } from './viewer-reply.js';
 import { imageAuthor, knownImages, recordImages } from './viewer-register.js';
 import { buildStrip, updateStrip } from './viewer-strip.js';
 
@@ -63,9 +65,9 @@ export { recordImages } from './viewer-register.js';
  *   view: { w: number, h: number }, size: ImageSize, state: ImageState, currentItem: number,
  *   img: HTMLImageElement, pendingWait: HTMLElement, scene: HTMLElement, name: HTMLElement,
  *   meta: HTMLElement, account: HTMLElement, paneButton: HTMLElement, previousEntry: HTMLElement,
- *   nextOne: HTMLElement, tier: HTMLElement, answer: HTMLElement, root: HTMLElement,
+ *   nextOne: HTMLElement, tier: HTMLElement, root: HTMLElement,
  *   stripItems: { btn: HTMLElement, dot: HTMLElement, item: ViewerImage }[],
- *   stripEl: HTMLElement | null, workshop: ReturnType<typeof createDeckPane> | null,
+ *   stripEl: HTMLElement | null, workshop: ReturnType<typeof createDeckPane> | null, reply: ReturnType<typeof createReply> | null,
  *   fingers: Map<number, { x: number, y: number }>, departure: Departure | null,
  *   pinchValue: (ImageState & { d: number, m: { x: number, y: number } }) | null,
  *   pressLast: { t: number, x: number, y: number } | null, entry: boolean, videoBox: HTMLElement | null,
@@ -75,23 +77,14 @@ export { recordImages } from './viewer-register.js';
 
 const mouse = () => typeof matchMedia === 'function' && matchMedia('(pointer: fine) and (min-width: 641px)').matches;
 
-/** @type {((tid: number | string, piece: ViewerImage) => void) | null} */
+/** @type {import('./viewer-reply.js').SendReply | null} */
 let responder = null;
 /**
- * thread.js sets here what "Reply on this image" does: `(tid, piece) => void`. Without it, the
- * button is not shown.
- * @param {((tid: number | string, piece: ViewerImage) => void) | null} f
+ * thread-quote.js sets here how a reply to an image is posted. Without it, "Reply on this
+ * image" is not offered.
+ * @param {import('./viewer-reply.js').SendReply} f
  */
 export function onAnswer(f) { responder = f; }
-
-/**
- * A view hosting the viewer (the full-screen documents) redirects "Reply on this image" to
- * its own writing area; `null` gives control back to thread.js.
- * @type {((tid: number | string, piece: ViewerImage) => void) | null}
- */
-let detour = null;
-/** @param {((tid: number | string, piece: ViewerImage) => void) | null} f */
-export function divertAnswer(f) { detour = f; }
 
 /** @type {HTMLElement | null} */
 let open = null;
@@ -144,11 +137,10 @@ function createViewerState(tid, attachment, load, opts) {
     previousEntry: h('button'),
     nextOne: h('button'),
     tier: h('span', { class: 'video-niveau', 'aria-hidden': 'true' }),
-    answer: h('button'),
     root: h('div'),
     stripItems: [],
     stripEl: null,
-    workshop: null,
+    workshop: null, reply: null,
     fingers: new Map(),
     departure: null,
     pinchValue: null,
@@ -179,16 +171,6 @@ function buildViewer(V) {
     tier,
     button('visio-zp', 'plus', tp('lect.zoom_in'), () => zoomer(V, 0.5)),
     button('visio-za', 'ajuster', tp('visio.fit_screen_key'), () => adjust(V), tp('visio.fit_screen')));
-  V.answer = h('button', { class: 'btn primary video-answer', type: 'button' });
-  V.answer.appendChild(ICONS.repondre());
-  V.answer.appendChild(h('span', { text: tp('visio.reply_image') }));
-  V.answer.addEventListener('click', (/** @type {Event} */ ev) => {
-    ev.stopPropagation();
-    const p = list[V.i];
-    const next = detour || responder;
-    closeViewer(V, () => { if (next) next(tid, p); });
-  });
-
   if (V.A) {
     V.workshop = createDeckPane({
       tid,
@@ -201,17 +183,20 @@ function buildViewer(V) {
       icons: ICONS,
     });
   }
+  if (!V.workshop && V.answerValue && responder) {
+    V.reply = createReply({ tid, send: responder, getItem: () => list[V.i], getRoot: () => V.root, measure: () => measure(V) });
+  }
   // Thumbnail strip with verdict dots when viewing a multi-image document
   if (V.workshop && list.length > 1) buildStrip(V, (idx) => { V.i = idx; show(V); });
   const download = V.opts.telecharger;
   const bottom = h('div', { class: 'video-bottom' }, zoom,
     !V.workshop && typeof download === 'function'
       ? button('video-dl', 'telecharger', tp('de.download'), () => download(list[V.i]), tp('de.download')) : null,
-    V.workshop ? null : V.answer);
+    V.reply && V.reply.open);
   const column = h('div', { class: 'video-col' }, top, scene, V.stripEl, bottom);
   V.root = h('div', { class: `video-view${V.workshop ? ' workshop' : ''}`, role: 'dialog', 'aria-modal': 'true',
     'aria-label': V.workshop ? tp('visio.deck_img_aria') : tp('visio.img_aria') },
-  column, V.workshop && V.workshop.el);
+  column, V.workshop && V.workshop.el, V.reply && V.reply.el);
 }
 
 /**
@@ -293,7 +278,7 @@ function background(V, opacity) { V.root.style.setProperty('--video-veil', Strin
  * @param {ViewerState} V
  */
 function show(V) {
-  const { list, img, pendingWait, name, meta, account, root, previousEntry, nextOne, answer, A } = V;
+  const { list, img, pendingWait, name, meta, account, root, previousEntry, nextOne, A } = V;
   const p = list[V.i];
   const token = ++V.currentItem;
   name.textContent = imageTitle(p);
@@ -308,7 +293,7 @@ function show(V) {
   if (V.workshop) V.workshop.maj();
   previousEntry.hidden = neighbor(V.i, list.length, -1) === null;
   nextOne.hidden = neighbor(V.i, list.length, 1) === null;
-  answer.hidden = !(V.answerValue && (detour || responder) && answerPossible(p));
+  if (V.reply) V.reply.update();
   V.state = { z: 1, x: 0, y: 0 };
   img.classList.remove('pret');
   pendingWait.hidden = false;
