@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 
 	"odea/server/internal/app/shared"
@@ -144,16 +145,19 @@ func (s *Service) LoadOverviewRequestedLevels(ctx context.Context, sessionIDs []
 }
 
 // LoadOverviewSessionSpaces resolves each session's own project space set. A failed read
-// marks every requested session unreadable, so a space filter never shows it by default.
-func (s *Service) LoadOverviewSessionSpaces(ctx context.Context, userID int64, sessionIDs []int64) map[int64]domain.SpaceSet {
-	projects, err := s.loadOverviewSessionProjects(ctx, userID, sessionIDs)
+// marks every requested session unreadable, so a space filter never shows it by default,
+// and is named in the returned parts.
+func (s *Service) LoadOverviewSessionSpaces(ctx context.Context, userID int64, sessionIDs []int64) (map[int64]domain.SpaceSet, []apiv3.UnreadPart) {
+	projects, idxErr, rowsErr := s.loadOverviewSessionProjects(ctx, userID, sessionIDs)
 	spacesBySession := make(map[int64]domain.SpaceSet, len(projects))
-	if err != nil {
-		slog.WarnContext(ctx, "session spaces could not be read", "error", err)
+	if idxErr != nil || rowsErr != nil {
+		unread := shared.NewUnreadParts(nil)
+		unread.Read(ctx, apiv3.UnreadPartProjectIndex, idxErr)
+		unread.Read(ctx, apiv3.UnreadPartSessionProjects, rowsErr)
 		for _, id := range sessionIDs {
 			spacesBySession[id] = domain.SpaceSet{Unreadable: true}
 		}
-		return spacesBySession
+		return spacesBySession, unread.List()
 	}
 	for id, p := range projects {
 		spacesBySession[id] = domain.SpaceSet{
@@ -161,37 +165,40 @@ func (s *Service) LoadOverviewSessionSpaces(ctx context.Context, userID int64, s
 			AllSpaces: p.AllSpaces,
 		}
 	}
-	return spacesBySession
+	return spacesBySession, nil
 }
 
 // LoadOverviewSessionProjects resolves each session's own project (spaces and display name)
 // in one pass. A failed read is logged and leaves the map empty.
 func (s *Service) LoadOverviewSessionProjects(ctx context.Context, userID int64, sessionIDs []int64) map[int64]domain.ProjectIndexRepo {
-	projectsBySession, err := s.loadOverviewSessionProjects(ctx, userID, sessionIDs)
-	if err != nil {
+	projectsBySession, idxErr, rowsErr := s.loadOverviewSessionProjects(ctx, userID, sessionIDs)
+	if err := errors.Join(idxErr, rowsErr); err != nil {
 		slog.WarnContext(ctx, "session projects could not be read", "error", err)
 		return make(map[int64]domain.ProjectIndexRepo)
 	}
 	return projectsBySession
 }
 
-func (s *Service) loadOverviewSessionProjects(ctx context.Context, userID int64, sessionIDs []int64) (map[int64]domain.ProjectIndexRepo, error) {
+// loadOverviewSessionProjects resolves each session's own project in one pass. It returns
+// the errors of the project index and of the session rows separately: a caller that names
+// the failed read needs to know which one failed.
+func (s *Service) loadOverviewSessionProjects(ctx context.Context, userID int64, sessionIDs []int64) (map[int64]domain.ProjectIndexRepo, error, error) {
 	projectsBySession := make(map[int64]domain.ProjectIndexRepo, len(sessionIDs))
 	if s == nil || s.stores.ThreadContext == nil || userID <= 0 || len(sessionIDs) == 0 {
-		return projectsBySession, nil
+		return projectsBySession, nil, nil
 	}
-	idx, err := s.LoadProjectIndex(ctx, userID)
-	if err != nil {
-		return projectsBySession, err
+	idx, idxErr := s.LoadProjectIndex(ctx, userID)
+	if idxErr != nil {
+		return projectsBySession, idxErr, nil
 	}
-	rows, err := s.stores.ThreadContext.ListOverviewSessionExtras(ctx, sessionIDs)
-	if err != nil {
-		return projectsBySession, err
+	rows, rowsErr := s.stores.ThreadContext.ListOverviewSessionExtras(ctx, sessionIDs)
+	if rowsErr != nil {
+		return projectsBySession, nil, rowsErr
 	}
 	for _, row := range rows {
 		if p, ok := resolveSessionProjectForUser(row.Input, row.MachineOwner, userID, idx); ok {
 			projectsBySession[row.SessionID] = p
 		}
 	}
-	return projectsBySession, nil
+	return projectsBySession, nil, nil
 }

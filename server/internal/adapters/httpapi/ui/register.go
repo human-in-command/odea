@@ -12,6 +12,7 @@ import (
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	uiports "odea/server/internal/ports/ui"
+	"odea/shared/apiv3"
 )
 
 // ContentBridge exposes the subset of content operations read by UI views without
@@ -177,7 +178,7 @@ type Deps struct {
 	StaticAssetVersion               func() string
 	ListStaticStylesheets            func() []string
 	ListStaticModules                func() []string
-	LoadForYouUnapprovedRepositories func(ctx context.Context, ownerUserID int64) []httpx.ForYouUnapprovedRepoJSON
+	LoadForYouUnapprovedRepositories func(ctx context.Context, ownerUserID int64) ([]httpx.ForYouUnapprovedRepoJSON, []apiv3.UnreadPart)
 	LoadForYouProjectAlerts          func(ctx context.Context, actor domain.Actor, fallback []uiports.UIProjectAlert) []httpx.ForYouProjectAlertJSON
 	ComputeThreadsWorkingState       func(ctx context.Context, userID int64, threadIDs []int64, includeAllOpen bool) map[int64]httpx.ThreadWorkingState
 	GetOwnerAccountUsageSummary      func(ctx context.Context, ownerUserID int64, now time.Time) httpx.OwnerAccountUsageSummary

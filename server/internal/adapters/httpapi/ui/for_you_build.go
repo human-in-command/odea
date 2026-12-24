@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	uiapp "odea/server/internal/app/ui"
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
@@ -61,6 +62,8 @@ type forYouSections struct {
 	gatewayProposals []forYouGatewayProposalJSON
 	launchConsents   []apiv3.LaunchConsentCard
 	presenceErr      error
+	// unread names the parts of the context reads that could not be read.
+	unread *uiapp.UnreadParts
 }
 
 // BuildUIForYouJSON builds the For You response payload for actor from data.
@@ -68,6 +71,7 @@ func (h *Handler) BuildUIForYouJSON(ctx context.Context, actor domain.Actor, dat
 	now := h.deps.Clock.Now().UTC()
 	timer := httpx.StageTimerFromContext(ctx)
 	s := forYouSections{
+		unread:           uiapp.NewUnreadParts(h.deps.Logger),
 		questions:        forYouQuestions(data.PendingRequests, now),
 		enrollments:      make([]httpx.EnrollmentJSON, 0, len(data.PendingEnrollments)),
 		threads:          make([]forYouThreadJSON, 0),
@@ -166,6 +170,9 @@ func (h *Handler) forYouPayload(ctx context.Context, actor domain.Actor, data ui
 	if s.presenceErr != nil || data.SuccessorPresenceUnread {
 		out.Unread = []apiv3.UnreadPart{apiv3.UnreadPartSuccessorPresence}
 	}
+	// The context reads name their own parts: an unreadable project index hides the
+	// cards it places under a filter instead of passing them off as absent.
+	out.Unread = append(out.Unread, s.unread.List()...)
 	if len(s.questions) > 0 {
 		out.Refs = h.reads().ResolveTextRefs(ctx, actor, ForYouQuestionRefTexts(s.questions)...)
 	}
@@ -211,6 +218,9 @@ func (h *Handler) applyForYouThreadSpaces(ctx context.Context, userID int64, s *
 	contexts := map[int64]httpx.ThreadContext{}
 	if len(ids) > 0 {
 		contexts = h.reads().LoadThreadContexts(ctx, userID, httpx.MapKeys(ids))
+		for _, c := range contexts {
+			s.unread.Add(c.Unread...)
+		}
 	}
 	for i := range s.threads {
 		s.threads[i].SetContext(contexts[s.threads[i].ThreadID])
@@ -244,7 +254,9 @@ func (h *Handler) applyForYouSessionSpaces(ctx context.Context, userID int64, s 
 	}
 	spaces := map[int64]domain.SpaceSet{}
 	if len(ids) > 0 {
-		spaces = h.LoadSessionSpaces(ctx, userID, httpx.MapKeys(ids))
+		readSpaces, unread := h.LoadSessionSpaces(ctx, userID, httpx.MapKeys(ids))
+		spaces = readSpaces
+		s.unread.Add(unread...)
 	}
 	httpx.ApplySessionSpaces(s.handoffs, spaces)
 	httpx.ApplySessionSpaces(s.contextSessions, spaces)

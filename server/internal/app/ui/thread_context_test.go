@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"errors"
+	"odea/shared/apiv3"
 	"testing"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 type stubUIThreadContextRepo struct {
 	uiports.UIProjectIndexRepository
 	index           *domain.ProjectIndex
+	indexErr        error
 	threadRows      []uiports.ThreadSessionProjectRow
 	threadRowsErr   error
 	awaitingIDs     []int64
@@ -27,6 +29,9 @@ type stubUIThreadContextRepo struct {
 }
 
 func (s *stubUIThreadContextRepo) LoadProjectIndex(context.Context, int64) (*domain.ProjectIndex, error) {
+	if s.indexErr != nil {
+		return domain.NewProjectIndex(nil, nil, nil, nil), s.indexErr
+	}
 	if s.index != nil {
 		return s.index, nil
 	}
@@ -93,7 +98,10 @@ func TestUIThreadContextLoadAndOverviewSpaces(t *testing.T) {
 		t.Fatalf("thread 30 context = %+v, want empty spaces and myWakeup=true", got)
 	}
 
-	spaces := svc.LoadOverviewSessionSpaces(context.Background(), 7, []int64{100, 101})
+	spaces, unread := svc.LoadOverviewSessionSpaces(context.Background(), 7, []int64{100, 101})
+	if unread != nil {
+		t.Fatalf("unread = %v, want none", unread)
+	}
 	if set, ok := spaces[100]; !ok || len(set.Keys) != 1 || set.Keys[0] != "work" {
 		t.Fatalf("session 100 spaces = %+v (present=%v), want [work]", set, ok)
 	}
@@ -130,9 +138,14 @@ func TestUIThreadContextBestEffortOnErrorsAndSpaceExists(t *testing.T) {
 	if len(contexts) != 1 || contexts[1].AwaitsMe || contexts[1].MyWakeup || len(contexts[1].Spaces.Keys) != 0 {
 		t.Fatalf("expected empty best-effort context on repo errors, got %+v", contexts)
 	}
-	// a failed read hides the session under a space filter: its spaces are unreadable, not unclassified
-	if spaces := svc.LoadOverviewSessionSpaces(context.Background(), 7, []int64{1}); !spaces[1].Unreadable {
+	// a failed read hides the session under a space filter: its spaces are unreadable, not
+	// unclassified, and the failed part is named
+	spaces, unread := svc.LoadOverviewSessionSpaces(context.Background(), 7, []int64{1})
+	if !spaces[1].Unreadable {
 		t.Fatalf("expected unreadable session spaces on repo error, got %+v", spaces)
+	}
+	if len(unread) != 1 || unread[0] != apiv3.UnreadPartSessionProjects {
+		t.Fatalf("unread = %v, want [session_projects]", unread)
 	}
 	if levels := svc.LoadOverviewRequestedLevels(context.Background(), []int64{1}); len(levels) != 0 {
 		t.Fatalf("expected empty requested levels on repo error, got %+v", levels)
@@ -166,7 +179,7 @@ func TestLoadOverviewSessionSpacesFoldedChainUnion(t *testing.T) {
 		},
 	}
 	svc := NewService(Stores{ThreadContext: repo, ProjectIndex: repo}, ports.NewFakeClock(time.Unix(0, 0)), "test")
-	spaces := svc.LoadOverviewSessionSpaces(context.Background(), 7, []int64{100, 101})
+	spaces, _ := svc.LoadOverviewSessionSpaces(context.Background(), 7, []int64{100, 101})
 	combined := domain.ThreadSpaceSet([]domain.SpaceSet{spaces[100], spaces[101]})
 	if !domain.SpaceSetVisible(combined, "personal") {
 		t.Fatalf("folded chain union %+v should be visible under personal", combined)

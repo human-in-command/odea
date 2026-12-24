@@ -171,25 +171,29 @@ func buildMachineCapabilitiesJSON(machDecl *apiv3.Capabilities) map[string]httpx
 	return defaultCaps
 }
 
+// applyMachineSessionsSpaceFilter places each session in its space and applies the context
+// filter. It returns the parts that could not be read: an unreadable project index hides
+// every session under a space filter.
 func (h *Handler) applyMachineSessionsSpaceFilter(
 	ctx context.Context,
 	userID int64,
 	contextMode string,
 	machinesOut []machineOverviewJSON,
 	allSessIDs []int64,
-) {
+) []apiv3.UnreadPart {
 	if allSessIDs == nil {
 		allSessIDs = make([]int64, 0)
 	}
-	sessSpaces := h.deps.LoadSessionSpaces(ctx, userID, allSessIDs)
+	sessSpaces, unread := h.deps.LoadSessionSpaces(ctx, userID, allSessIDs)
 	for i := range machinesOut {
 		for j := range machinesOut[i].Sessions {
 			sid := machinesOut[i].Sessions[j].SessionID
 			setSessionItemSpaces(&machinesOut[i].Sessions[j], sessSpaces[sid])
 		}
 		// Space filter: sessions outside the selected space are absent.
-		machinesOut[i].Sessions = keepContextSessions(machinesOut[i].Sessions, contextMode)
+		machinesOut[i].Sessions = keepContextSessions(machinesOut[i].Sessions, contextMode, sessSpaces)
 	}
+	return unread
 }
 
 func buildInventoryToolsJSON(

@@ -33,7 +33,7 @@ func TestHibernatedCandidateHasNoWarning(t *testing.T) {
 			},
 		}}, nil, nil, "test")
 		h := NewHandler(Deps{Sessions: svc, LoadSessionSpaces: noSessionSpaces})
-		items := h.buildCandidateSessionItems(context.Background(), 1, 0, now)
+		items, _ := h.buildCandidateSessionItems(context.Background(), 1, 0, now)
 		if len(items) != 2 {
 			t.Fatalf("got %d candidate items, want 2", len(items))
 		}

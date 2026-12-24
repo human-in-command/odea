@@ -116,10 +116,11 @@ func NonNilContextTags(tags []string) []string {
 	return tags
 }
 
-// LoadOverviewSessionSpaces resolves each session's own project space set.
-func (rd *ReadModel) LoadOverviewSessionSpaces(ctx context.Context, userID int64, sessionIDs []int64) map[int64]domain.SpaceSet {
+// LoadOverviewSessionSpaces resolves each session's own project space set, with the
+// parts that could not be read.
+func (rd *ReadModel) LoadOverviewSessionSpaces(ctx context.Context, userID int64, sessionIDs []int64) (map[int64]domain.SpaceSet, []apiv3.UnreadPart) {
 	if rd.UI == nil || userID <= 0 || len(sessionIDs) == 0 {
-		return make(map[int64]domain.SpaceSet, len(sessionIDs))
+		return make(map[int64]domain.SpaceSet, len(sessionIDs)), nil
 	}
 	return rd.UI.LoadOverviewSessionSpaces(ctx, userID, sessionIDs)
 }

@@ -1,5 +1,7 @@
 package ui
 
+import "odea/shared/apiv3"
+
 // peopleMe is the "me" block of GET /api/v3/ui/people (all keys always present).
 type peopleMe struct {
 	Login       string `json:"login"`
@@ -14,6 +16,8 @@ type peopleResponse struct {
 	PlatformAdmin bool             `json:"platform_admin"`
 	Roles         []string         `json:"roles"`
 	Organizations []peopleOrgEntry `json:"organizations"`
+	// Unread names the parts that could not be read. The list of codes can grow.
+	Unread []apiv3.UnreadPart `json:"unread,omitempty"`
 }
 
 // peopleOrgEntry is one entry of "organizations": an organization the caller

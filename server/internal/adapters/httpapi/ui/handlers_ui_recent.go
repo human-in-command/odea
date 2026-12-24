@@ -10,6 +10,7 @@ import (
 	uiapp "odea/server/internal/app/ui"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/shared/apiv3"
 )
 
 func (h *Handler) handleUIRecent(w http.ResponseWriter, r *http.Request) {
@@ -155,13 +156,18 @@ func (h *Handler) handleUISilentSessions(w http.ResponseWriter, r *http.Request)
 			presMap = loaded
 		}
 	}
-	sessSpaces := h.LoadSessionSpaces(r.Context(), actor.UserID, sessIDs)
+	sessSpaces, sessUnread := h.LoadSessionSpaces(r.Context(), actor.UserID, sessIDs)
+	unread := uiapp.NewUnreadParts(h.deps.Logger)
+	unread.Add(sessUnread...)
 	groups := groupSilentByThread(candidates)
 	groupThreadIDs := make([]int64, 0, len(groups))
 	for _, g := range groups {
 		groupThreadIDs = append(groupThreadIDs, g.threadID)
 	}
 	threadContexts := h.reads().LoadThreadContexts(r.Context(), actor.UserID, groupThreadIDs)
+	for _, c := range threadContexts {
+		unread.Add(c.Unread...)
+	}
 
 	for _, g := range groups {
 		sessItems := make([]silentSessionJSON, 0, len(g.sessions))
@@ -176,7 +182,7 @@ func (h *Handler) handleUISilentSessions(w http.ResponseWriter, r *http.Request)
 
 	// The work/personal context filter: the other context's threads and sessions leave.
 	threadsOut, totalSessions = filterSilentThreadsByContext(threadsOut, contextMode)
-	httpx.WriteJSON(w, http.StatusOK, silentSessionsResponse{Sessions: totalSessions, Threads: threadsOut, ThresholdMin: thresholdMin})
+	httpx.WriteJSON(w, http.StatusOK, silentSessionsResponse{Sessions: totalSessions, Threads: threadsOut, ThresholdMin: thresholdMin, Unread: unread.List()})
 }
 
 // silentSessionJSON is one silent session of a silent thread.
@@ -206,4 +212,6 @@ type silentSessionsResponse struct {
 	Sessions     int                `json:"sessions"`
 	Threads      []silentThreadJSON `json:"threads"`
 	ThresholdMin int                `json:"threshold_min"`
+	// Unread names the parts that could not be read. The list of codes can grow.
+	Unread []apiv3.UnreadPart `json:"unread,omitempty"`
 }

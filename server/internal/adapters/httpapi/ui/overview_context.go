@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	uiapp "odea/server/internal/app/ui"
 	"slices"
 
 	"odea/server/internal/domain"
@@ -341,6 +342,11 @@ func (h *Handler) filterRecentByContext(ctx context.Context, userID int64, paylo
 		return
 	}
 	contexts := h.reads().LoadThreadContexts(ctx, userID, ids)
+	unread := uiapp.NewUnreadParts(nil)
+	for _, c := range contexts {
+		unread.Add(c.Unread...)
+	}
+	payload.Unread = unread.List()
 	visible := func(threadID int64) bool {
 		return domain.SpaceSetVisible(contexts[threadID].Spaces, mode)
 	}

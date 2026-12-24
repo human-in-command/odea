@@ -7407,6 +7407,7 @@ export interface OrchestrationLevelsPanelJSON {
   handoffs: OrchestrationLevelsPanelHandoffJSON[] | null;
   sessions: OrchestrationLevelsPanelSessionJSON[] | null;
   evaluated_at: string;
+  unread?: Apiv3UnreadPart[];
 }
 
 /** Go: odea/server/internal/adapters/httpapi/orchestration.levelsPanelLaunchJSON */
@@ -7710,6 +7711,7 @@ export interface SessionActivityHistoryResponseJSON {
   start: string;
   step_min: number;
   sessions: SessionActivityHistorySessionJSON[] | null;
+  unread?: Apiv3UnreadPart[];
 }
 
 /** Go: odea/server/internal/adapters/httpapi/session.activityHistorySessionJSON */
@@ -7761,6 +7763,7 @@ export interface SessionActivityResponseJSON {
   now: string;
   machines: SessionActivityMachineJSON[] | null;
   working_threads: Record<string, WorkingThreadStateJSON> | null;
+  unread?: Apiv3UnreadPart[];
 }
 
 /** Go: odea/server/internal/adapters/httpapi/session.activitySessionJSON */
@@ -9328,6 +9331,7 @@ export interface UiMessageHistoryResponse {
   messages: UiHistoryMessage[] | null;
   threads: UiHistoryThread[] | null;
   context: UiHistoryContext | null;
+  unread?: Apiv3UnreadPart[];
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.MessageThreadResponse */
@@ -9574,6 +9578,7 @@ export interface UiOverviewResponse {
   organizations: UiOverviewOrg[] | null;
   teams: UiOverviewTeam[] | null;
   window_s: number;
+  unread?: Apiv3UnreadPart[];
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.OverviewSession */
@@ -9887,6 +9892,7 @@ export interface UiPeopleResponse {
   platform_admin: boolean;
   roles: string[] | null;
   organizations: UiPeopleOrgEntry[] | null;
+  unread?: Apiv3UnreadPart[];
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.peopleTeam */
@@ -10143,6 +10149,7 @@ export interface UiRecentResponse {
   last_id: number;
   messages: UiRecentItem[] | null;
   server_time: string;
+  unread?: Apiv3UnreadPart[];
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.reconnectCancelJSON */
@@ -10303,6 +10310,7 @@ export interface UiSilentSessionsResponse {
   sessions: number;
   threads: UiSilentThreadJSON[] | null;
   threshold_min: number;
+  unread?: Apiv3UnreadPart[];
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.silentThreadJSON */

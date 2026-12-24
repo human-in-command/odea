@@ -96,8 +96,8 @@ func getWithUnreadStores(t *testing.T, path string, fail error) map[string]json.
 			OverviewAccounts: stores, AdminDetails: stores, Logger: logger,
 		}),
 		LoadAccountMarks: func(context.Context, int64, bool) (map[int64]AccountMarks, error) { return nil, nil },
-		LoadSessionSpaces: func(context.Context, int64, []int64) map[int64]domain.SpaceSet {
-			return nil
+		LoadSessionSpaces: func(context.Context, int64, []int64) (map[int64]domain.SpaceSet, []apiv3.UnreadPart) {
+			return nil, nil
 		},
 	})
 	req := httptest.NewRequest(http.MethodGet, path, nil)

@@ -2,35 +2,35 @@ package ui
 
 import (
 	"context"
-	"log/slog"
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	uiapp "odea/server/internal/app/ui"
 	"odea/server/internal/domain"
 	uiports "odea/server/internal/ports/ui"
+	"odea/shared/apiv3"
 )
 
 // LoadSessionSpaces derives, for each session, the SpaceSet of its project,
 // read at request time (nothing is stored). The project is resolved like a thread
 // participant's (`LoadProjectIndex`: link, remote through host and key aliases, presences,
 // agent repository name); a merged project counts as its target. A session without a
-// project of the user's stays unclassified, so the space filter never hides it.
-func (h *Handler) LoadSessionSpaces(ctx context.Context, userID int64, sessionIDs []int64) map[int64]domain.SpaceSet {
+// project of the user's stays unclassified, so the space filter never hides it. A failed
+// read marks every requested session unreadable and is named in the returned parts.
+func (h *Handler) LoadSessionSpaces(ctx context.Context, userID int64, sessionIDs []int64) (map[int64]domain.SpaceSet, []apiv3.UnreadPart) {
 	out := make(map[int64]domain.SpaceSet, len(sessionIDs))
 	if h.deps.UI == nil || userID <= 0 || len(sessionIDs) == 0 {
-		return out
+		return out, nil
 	}
+	unread := uiapp.NewUnreadParts(h.deps.Logger)
 	idx, err := h.LoadProjectIndex(ctx, userID)
-	if err != nil {
-		slog.WarnContext(ctx, "session spaces could not be read", "error", err)
-		return httpx.UnreadableSpaces(sessionIDs)
+	if !unread.Read(ctx, apiv3.UnreadPartProjectIndex, err) {
+		return httpx.UnreadableSpaces(sessionIDs), unread.List()
 	}
 	rows, err := h.deps.UI.ListSessionProjectRows(ctx, sessionIDs)
-	if err != nil {
-		slog.WarnContext(ctx, "session spaces could not be read", "error", err)
-		return httpx.UnreadableSpaces(sessionIDs)
+	if !unread.Read(ctx, apiv3.UnreadPartSessionProjects, err) {
+		return httpx.UnreadableSpaces(sessionIDs), unread.List()
 	}
-	return resolveSessionSpacesFromRows(userID, idx, rows)
+	return resolveSessionSpacesFromRows(userID, idx, rows), unread.List()
 }
 
 // ToHTTPXSessionProjectRows converts UI port session project rows to shared httpx rows.

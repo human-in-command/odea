@@ -140,7 +140,7 @@ func TestMachinesOverviewCapabilityViewsGolden(t *testing.T) {
 	for _, mr := range snap.Machines {
 		detail := snap.DetailsByMachine[mr.ID]
 		detail.Machine = mr
-		machines = append(machines, h.buildMachineOverviewJSON(context.Background(), actor, domain.SpaceKeyAll, goldenNow, detail, idx, &machIdx))
+		machines = append(machines, h.buildMachineOverviewJSON(context.Background(), actor, domain.SpaceKeyAll, goldenNow, detail, idx, &machIdx, machinesapp.NewUnreadParts(nil)))
 	}
 	testgolden.Assert(t, "overview_tool_accounts", accounts)
 	testgolden.Assert(t, "overview_machines", machines)

@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	sessionports "odea/server/internal/ports/session"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -190,14 +189,14 @@ func invalidUsageField(field, raw, whatToDo string) error {
 	)
 }
 
-// resolveUsageSessionSpaces loads session spaces. The Deps hook is a
-// test seam only: it lets contract tests run without a database.
-func (h *Handler) resolveUsageSessionSpaces(ctx context.Context, userID int64, sessionIDs []int64) map[int64]domain.SpaceSet {
+// resolveUsageSessionSpaces loads session spaces with the parts that could not be read.
+// The Deps hook is a test seam only: it lets contract tests run without a database.
+func (h *Handler) resolveUsageSessionSpaces(ctx context.Context, userID int64, sessionIDs []int64) (map[int64]domain.SpaceSet, []apiv3.UnreadPart) {
 	if h.deps.ResolveSessionSpacesForUsage != nil {
-		return h.deps.ResolveSessionSpacesForUsage(ctx, userID, sessionIDs)
+		return h.deps.ResolveSessionSpacesForUsage(ctx, userID, sessionIDs), nil
 	}
 	if h.deps.LoadSessionSpaces == nil {
-		return map[int64]domain.SpaceSet{}
+		return map[int64]domain.SpaceSet{}, nil
 	}
 	return h.deps.LoadSessionSpaces(ctx, userID, sessionIDs)
 }
@@ -264,7 +263,9 @@ func (h *Handler) resolveInitialUsageSpaces(
 		unread = readUnread.List()
 	}
 	if len(missingIDs) > 0 {
-		for sid, ss := range h.deps.LoadSessionSpaces(ctx, actor.UserID, missingIDs) {
+		missing, missingUnread := h.deps.LoadSessionSpaces(ctx, actor.UserID, missingIDs)
+		unread = append(unread, missingUnread...)
+		for sid, ss := range missing {
 			out[sid] = ss
 		}
 	}
@@ -525,7 +526,9 @@ func (h *Handler) attachUsageLineage(ctx context.Context, actor domain.Actor, co
 		view.unread = h.noteUnread(ctx, view.unread, apiv3.UnreadPartSessionLineage, err)
 		return
 	}
-	visible := h.lineageVisibilityWithCache(ctx, actor.UserID, data, contextMode, view.sessionSpaces, view.checkedSpaces)
+	lineageUnread := sessionapp.NewUnreadParts(h.deps.Logger)
+	visible := h.lineageVisibilityWithCache(ctx, actor.UserID, data, contextMode, view.sessionSpaces, view.checkedSpaces, lineageUnread)
+	view.unread = append(view.unread, lineageUnread.List()...)
 	for i := range view.screen.Sessions {
 		item := &view.screen.Sessions[i].Item
 		if steps := domain.BuildUsageLineage(item.ID, data.Edges, data.Sessions, visible); steps != nil {
@@ -538,8 +541,8 @@ func (h *Handler) attachUsageLineage(ctx context.Context, actor domain.Actor, co
 // lineageVisibility returns the predicate telling whether a session of a chain
 // is visible under the requested context, with the same rule as the session
 // list: a session without resolved spaces is judged as unclassified.
-func (h *Handler) lineageVisibility(ctx context.Context, userID int64, data sessionapp.UsageLineageData, contextMode string) func(int64) bool {
-	return h.lineageVisibilityWithCache(ctx, userID, data, contextMode, make(map[int64]domain.SpaceSet), make(map[int64]bool))
+func (h *Handler) lineageVisibility(ctx context.Context, userID int64, data sessionapp.UsageLineageData, contextMode string, unread *sessionapp.UnreadParts) func(int64) bool {
+	return h.lineageVisibilityWithCache(ctx, userID, data, contextMode, make(map[int64]domain.SpaceSet), make(map[int64]bool), unread)
 }
 
 func (h *Handler) lineageVisibilityWithCache(
@@ -549,6 +552,7 @@ func (h *Handler) lineageVisibilityWithCache(
 	contextMode string,
 	knownSpaces map[int64]domain.SpaceSet,
 	checkedSpaces map[int64]bool,
+	unread *sessionapp.UnreadParts,
 ) func(int64) bool {
 	var missing []int64
 	for _, s := range data.Sessions {
@@ -557,7 +561,9 @@ func (h *Handler) lineageVisibilityWithCache(
 		}
 	}
 	if len(missing) > 0 {
-		for sid, ss := range h.resolveUsageSessionSpaces(ctx, userID, missing) {
+		missingSpaces, missingUnread := h.resolveUsageSessionSpaces(ctx, userID, missing)
+		unread.Add(missingUnread...)
+		for sid, ss := range missingSpaces {
 			knownSpaces[sid] = ss
 		}
 		for _, sid := range missing {
@@ -567,24 +573,6 @@ func (h *Handler) lineageVisibilityWithCache(
 	return func(id int64) bool {
 		return domain.SpaceSetVisible(knownSpaces[id], contextMode)
 	}
-}
-
-// usageUnreadFor drops the parts the caller never gets: an agent session is not
-// served the handoffs, so it is not told they could not be read.
-func usageUnreadFor(actor domain.Actor, parts []apiv3.UnreadPart) []apiv3.UnreadPart {
-	if actor.Kind != domain.ActorSession {
-		return parts
-	}
-	return slices.DeleteFunc(slices.Clone(parts), func(p apiv3.UnreadPart) bool { return p == apiv3.UnreadPartHandoffs })
-}
-
-// sessionIDsOf lists the session ids of rows, in order.
-func sessionIDsOf(rows []httpx.SessionProjectRow) []int64 {
-	ids := make([]int64, 0, len(rows))
-	for _, row := range rows {
-		ids = append(ids, row.SessionID)
-	}
-	return ids
 }
 
 // noteUnread adds a failed read of the handler to the parts of an answer.

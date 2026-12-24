@@ -40,11 +40,13 @@ func (h *Handler) handleGetUILevelsPanel(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	visible := func(*int64) bool { return true }
+	var unread []apiv3.UnreadPart
 	if contextMode != domain.SpaceKeyAll {
-		spaces := h.deps.LoadSessionSpaces(r.Context(), actor.UserID, levelsPanelSessionIDs(view))
+		spaces, spacesUnread := h.deps.LoadSessionSpaces(r.Context(), actor.UserID, levelsPanelSessionIDs(view))
+		unread = spacesUnread
 		visible = func(id *int64) bool { return id == nil || domain.SpaceSetVisible(spaces[*id], contextMode) }
 	}
-	httpx.WriteJSON(w, http.StatusOK, levelsPanelToJSON(view, visible))
+	httpx.WriteJSON(w, http.StatusOK, levelsPanelToJSON(view, visible, unread))
 }
 
 func levelsPanelSessionIDs(view orchestrationapp.LevelsPanelView) []int64 {
@@ -83,6 +85,8 @@ type levelsPanelJSON struct {
 	// The open sessions, with the level of the model each runs.
 	Sessions    []levelsPanelSessionJSON `json:"sessions"`
 	EvaluatedAt string                   `json:"evaluated_at"`
+	// Unread names the parts that could not be read. The list of codes can grow.
+	Unread []apiv3.UnreadPart `json:"unread,omitempty"`
 }
 
 // levelsPanelChoiceItemJSON is one stored per-level model choice (#838);
@@ -426,7 +430,7 @@ func levelsPanelModelsJSON(view orchestrationapp.LevelsPanelView) []levelsPanelM
 	return models
 }
 
-func levelsPanelToJSON(view orchestrationapp.LevelsPanelView, visible func(sessionID *int64) bool) levelsPanelJSON {
+func levelsPanelToJSON(view orchestrationapp.LevelsPanelView, visible func(sessionID *int64) bool, unread []apiv3.UnreadPart) levelsPanelJSON {
 	var nextLaunch *levelsPanelNextLaunchJSON
 	if n := view.NextLaunch; n != nil {
 		nextLaunch = &levelsPanelNextLaunchJSON{Level: domain.CognitiveLevel(n.Level), Provider: n.Provider}
@@ -452,5 +456,6 @@ func levelsPanelToJSON(view orchestrationapp.LevelsPanelView, visible func(sessi
 		Handoffs:    levelsPanelHandoffsJSON(view, visible),
 		Sessions:    levelsPanelSessionsJSON(view, visible),
 		EvaluatedAt: view.EvaluatedAt.UTC().Format(time.RFC3339Nano),
+		Unread:      unread,
 	}
 }

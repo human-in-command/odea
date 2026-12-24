@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"net/http"
+	uiapp "odea/server/internal/app/ui"
 	"slices"
 	"time"
 
@@ -68,6 +69,8 @@ type MessageHistoryResponse struct {
 	Messages  []historyMessage `json:"messages"`
 	Threads   []historyThread  `json:"threads"`
 	Context   *historyContext  `json:"context"`
+	// Unread names the parts that could not be read. The list of codes can grow.
+	Unread []apiv3.UnreadPart `json:"unread,omitempty"`
 }
 
 func (h *Handler) handleUIMessageHistory(w http.ResponseWriter, r *http.Request) {
@@ -103,10 +106,12 @@ func (h *Handler) handleUIMessageHistory(w http.ResponseWriter, r *http.Request)
 	if !h.EnsureUIService(w, r) {
 		return
 	}
+	unread := uiapp.NewUnreadParts(h.deps.Logger)
 	payload, err := h.buildMessageHistory(r.Context(), actor, windowH, until, contextMode)
 	if err == nil && httpx.QueryBool(r, "with_context") {
-		payload.Context, err = h.buildHistoryContext(r.Context(), actor.UserID, until.Add(-time.Duration(windowH)*time.Hour), until, contextMode)
+		payload.Context, err = h.buildHistoryContext(r.Context(), actor.UserID, until.Add(-time.Duration(windowH)*time.Hour), until, contextMode, unread)
 	}
+	payload.Unread = unread.List()
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -162,7 +167,7 @@ func (h *Handler) buildMessageHistory(ctx context.Context, actor domain.Actor, w
 
 // buildHistoryContext reads the context of the period. The grid starts on a whole step, so
 // that slices of the period share it.
-func (h *Handler) buildHistoryContext(ctx context.Context, userID int64, since, until time.Time, contextMode string) (*historyContext, error) {
+func (h *Handler) buildHistoryContext(ctx context.Context, userID int64, since, until time.Time, contextMode string, unread *uiapp.UnreadParts) (*historyContext, error) {
 	from := since.Truncate(messageHistoryStep)
 	points, err := h.deps.UI.ListContextPoints(ctx, userID, from, until, messageHistoryStep)
 	if err != nil {
@@ -173,7 +178,8 @@ func (h *Handler) buildHistoryContext(ctx context.Context, userID int64, since, 
 		for _, p := range points {
 			ids = append(ids, p.SessionID)
 		}
-		spaces := h.LoadSessionSpaces(ctx, userID, slices.Compact(ids))
+		spaces, spacesUnread := h.LoadSessionSpaces(ctx, userID, slices.Compact(ids))
+		unread.Add(spacesUnread...)
 		points = slices.DeleteFunc(points, func(p uiports.UIContextPointRow) bool {
 			return !domain.SpaceSetVisible(spaces[p.SessionID], contextMode)
 		})

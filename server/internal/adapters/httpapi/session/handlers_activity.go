@@ -19,6 +19,8 @@ type activityResponseJSON struct {
 	Now            string                                  `json:"now"`
 	Machines       []activityMachineJSON                   `json:"machines"`
 	WorkingThreads map[string]httpx.WorkingThreadStateJSON `json:"working_threads"`
+	// Unread names the parts that could not be read. The list of codes can grow.
+	Unread []apiv3.UnreadPart `json:"unread,omitempty"`
 }
 
 type activityMachineJSON struct {
@@ -74,6 +76,8 @@ type activityHistoryResponseJSON struct {
 	Start    string                       `json:"start"`
 	StepMin  int                          `json:"step_min"`
 	Sessions []activityHistorySessionJSON `json:"sessions"`
+	// Unread names the parts that could not be read. The list of codes can grow.
+	Unread []apiv3.UnreadPart `json:"unread,omitempty"`
 }
 
 type activityHistorySessionJSON struct {
@@ -110,6 +114,7 @@ func (h *Handler) handleActivityParity(w http.ResponseWriter, r *http.Request) {
 	machineFilter := strings.TrimSpace(r.URL.Query().Get("machine"))
 	byMachine := make(map[string][]activitySessionJSON)
 	machOrder := make([]string, 0)
+	var unread []apiv3.UnreadPart
 
 	if h.deps.DBReady && h.deps.Sessions != nil {
 		if snap, err := h.deps.Sessions.GetActivitySnapshot(r.Context(), actor, machineFilter, now); err == nil {
@@ -117,7 +122,8 @@ func (h *Handler) handleActivityParity(w http.ResponseWriter, r *http.Request) {
 			if h.deps.HasOrchestration && len(snap.SessionIDs) > 0 {
 				presences = httpx.GetSessionPresences(r.Context(), h.deps.Ephemeral, snap.SessionIDs)
 			}
-			sessSpaces := h.deps.LoadSessionSpaces(r.Context(), actor.UserID, snap.SessionIDs)
+			sessSpaces, sessUnread := h.deps.LoadSessionSpaces(r.Context(), actor.UserID, snap.SessionIDs)
+			unread = append(unread, sessUnread...)
 
 			for _, ar := range snap.Sessions {
 				// Space filter: sessions outside the selected space are absent.
@@ -149,6 +155,7 @@ func (h *Handler) handleActivityParity(w http.ResponseWriter, r *http.Request) {
 		Now:            now.Format(time.RFC3339Nano),
 		Machines:       machinesOut,
 		WorkingThreads: h.visibleWorkingThreadsJSON(r.Context(), actor),
+		Unread:         unread,
 	})
 }
 func buildActivitySessionEntry(
@@ -264,6 +271,7 @@ func (h *Handler) handleActivityHistoryParity(w http.ResponseWriter, r *http.Req
 
 	baseStart := now.Add(-time.Duration(sinceMin) * time.Minute).Truncate(time.Minute)
 	startStr := baseStart.Format("2006-01-02T15:04Z")
+	var unread []apiv3.UnreadPart
 
 	sessionsOut := make([]activityHistorySessionJSON, 0)
 	if h.deps.DBReady && h.deps.Sessions != nil {
@@ -282,7 +290,7 @@ func (h *Handler) handleActivityHistoryParity(w http.ResponseWriter, r *http.Req
 			for _, hs := range histSessions {
 				sids = append(sids, hs.ID)
 			}
-			sessionSpaces = h.deps.LoadSessionSpaces(r.Context(), actor.UserID, sids)
+			sessionSpaces, unread = h.deps.LoadSessionSpaces(r.Context(), actor.UserID, sids)
 		}
 
 		for _, hs := range histSessions {
@@ -298,6 +306,7 @@ func (h *Handler) handleActivityHistoryParity(w http.ResponseWriter, r *http.Req
 		Start:    startStr,
 		StepMin:  stepMin,
 		Sessions: sessionsOut,
+		Unread:   unread,
 	})
 }
 

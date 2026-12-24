@@ -85,7 +85,9 @@ func (h *Handler) usageMinutesResponse(
 		if err != nil {
 			unread = h.noteUnread(r.Context(), unread, apiv3.UnreadPartSessionLineage, err)
 		} else {
-			visible := h.lineageVisibility(r.Context(), actor.UserID, data, contextMode)
+			visibleUnread := sessionapp.NewUnreadParts(h.deps.Logger)
+			visible := h.lineageVisibility(r.Context(), actor.UserID, data, contextMode, visibleUnread)
+			unread = append(unread, visibleUnread.List()...)
 			step = domain.BuildUsageLineage(detail.Session.ID, data.Edges, data.Sessions, visible)
 			if step == nil {
 				step = []apiv3.UsageLineageStep{}
@@ -114,7 +116,7 @@ func (h *Handler) usageSessionVisible(r *http.Request, actor domain.Actor, sessi
 	if actor.Kind == domain.ActorSession && actor.SessionID > 0 {
 		ids = append(ids, actor.SessionID)
 	}
-	spaces := h.resolveUsageSessionSpaces(r.Context(), actor.UserID, ids)
+	spaces, _ := h.resolveUsageSessionSpaces(r.Context(), actor.UserID, ids)
 	caller, known := spaces[actor.SessionID]
 	return domain.UsageSessionVisibleToActor(actor, caller, known, spaces[sessionID], contextMode)
 }
@@ -176,7 +178,7 @@ func (h *Handler) maskHiddenEventTargets(r *http.Request, actor domain.Actor, co
 	if actor.Kind == domain.ActorSession && actor.SessionID > 0 {
 		ids = append(ids, actor.SessionID)
 	}
-	spaces := h.resolveUsageSessionSpaces(r.Context(), actor.UserID, ids)
+	spaces, _ := h.resolveUsageSessionSpaces(r.Context(), actor.UserID, ids)
 	caller, known := spaces[actor.SessionID]
 	out := make([]domain.UsageHandoffEventInput, len(events))
 	copy(out, events)

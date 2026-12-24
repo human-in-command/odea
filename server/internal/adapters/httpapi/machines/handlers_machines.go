@@ -67,6 +67,7 @@ func (h *Handler) handleMachinesParity(w http.ResponseWriter, r *http.Request) {
 	machinesOut := make([]machineOverviewJSON, 0)
 	allToolAccounts := make([]overviewToolAccountJSON, 0)
 	var unread []apiv3.UnreadPart
+	var readUnread []apiv3.UnreadPart
 
 	if h.deps.DBReady && h.deps.Machines != nil {
 		snap, err := h.deps.Machines.GetMachinesOverviewSnapshot(r.Context(), actor.PlatformAdmin, actor.UserID)
@@ -80,8 +81,8 @@ func (h *Handler) handleMachinesParity(w http.ResponseWriter, r *http.Request) {
 			httpx.WriteError(w, r, h.deps.Logger, err)
 			return
 		}
-		machinesOut, allToolAccounts = h.assembleMachinesOverview(r.Context(), actor, contextMode, now, snap, marksByAccount)
-		unread = snap.Unread
+		machinesOut, allToolAccounts, readUnread = h.assembleMachinesOverview(r.Context(), actor, contextMode, now, snap, marksByAccount)
+		unread = append(snap.Unread, readUnread...)
 		loads, loadFailed := h.machinesLoad(r.Context(), now, snap)
 		for i := range machinesOut {
 			machinesOut[i].Load = loads[machinesOut[i].ID]
@@ -100,20 +101,21 @@ func (h *Handler) handleMachinesParity(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (h *Handler) assembleMachinesOverview(ctx context.Context, actor domain.Actor, contextMode string, now time.Time, snap machinesapp.MachinesOverviewSnapshot, marksByAccount map[int64]AccountMarks) ([]machineOverviewJSON, []overviewToolAccountJSON) {
+func (h *Handler) assembleMachinesOverview(ctx context.Context, actor domain.Actor, contextMode string, now time.Time, snap machinesapp.MachinesOverviewSnapshot, marksByAccount map[int64]AccountMarks) ([]machineOverviewJSON, []overviewToolAccountJSON, []apiv3.UnreadPart) {
 	idx := buildOverviewMachineIndexes(snap)
 	allToolAccounts := buildOverviewToolAccounts(now, snap, idx, marksByAccount)
 
 	machinesOut := make([]machineOverviewJSON, 0, len(snap.Machines))
 	var machIdx *domain.ProjectIndex // loaded on first need, under a context filter
+	unread := machinesapp.NewUnreadParts(h.deps.Logger)
 	for _, mr := range snap.Machines {
 		detail := snap.DetailsByMachine[mr.ID]
-		machinesOut = append(machinesOut, h.buildMachineOverviewJSON(ctx, actor, contextMode, now, detail, idx, &machIdx))
+		machinesOut = append(machinesOut, h.buildMachineOverviewJSON(ctx, actor, contextMode, now, detail, idx, &machIdx, unread))
 	}
 
 	h.applyLaunchConsentRequests(ctx, actor, machinesOut)
-	h.applyMachineSessionsSpaceFilter(ctx, actor.UserID, contextMode, machinesOut, snap.AllOpenSessionIDs)
-	return machinesOut, allToolAccounts
+	unread.Add(h.applyMachineSessionsSpaceFilter(ctx, actor.UserID, contextMode, machinesOut, snap.AllOpenSessionIDs)...)
+	return machinesOut, allToolAccounts, unread.List()
 }
 
 func buildOverviewMachineIndexes(snap machinesapp.MachinesOverviewSnapshot) *machinesOverviewIndexes {

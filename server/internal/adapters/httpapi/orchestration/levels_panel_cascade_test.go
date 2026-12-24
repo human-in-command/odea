@@ -69,7 +69,7 @@ func TestLevelsPanelToJSONExposesCascadeAndBackoffMetadata(t *testing.T) {
 		},
 	}
 
-	raw := levelsPanelToJSON(view, func(*int64) bool { return true })
+	raw := levelsPanelToJSON(view, func(*int64) bool { return true }, nil)
 	cands := raw.Levels[0].Candidates
 	if len(cands) != 2 {
 		t.Fatalf("expected 2 candidates, got %d", len(cands))

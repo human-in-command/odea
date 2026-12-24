@@ -157,11 +157,12 @@ function applyMessageStates(f, page, fresh) {
  * @param {() => TrackedThread|null} screen.getTrackingThread
  * @param {(id: number, keep?: boolean) => unknown} screen.loadThread
  * @param {() => void} screen.syncOpenThreadTags
+ * @param {(parts: readonly string[]|null|undefined) => void} screen.syncUnread
  * @param {(stream: TrackedThread['stream']) => void} screen.goAtBottom
  * @param {(fresh: TrackedThread['fresh'], count: number) => void} screen.signalFresh
  * @param {(el: HTMLElement) => void} screen.skipA
  */
-export function createThreadLive({ getTrackingThread, loadThread, syncOpenThreadTags, goAtBottom, signalFresh, skipA }) {
+export function createThreadLive({ getTrackingThread, loadThread, syncOpenThreadTags, syncUnread, goAtBottom, signalFresh, skipA }) {
   let listeningTics = 0;
   const { followQuestions } = createThreadQuestions({ getTrackingThread, skipA });
 
@@ -217,7 +218,7 @@ export function createThreadLive({ getTrackingThread, loadThread, syncOpenThread
       setDocuments(f.rail, f.id, /** @type {Parameters<typeof setDocuments>[2]} */ (/** @type {unknown} */ (docList)),
         /** @type {Parameters<typeof setDocuments>[3]} */ (/** @type {unknown} */ (attachments)), decks);
     }
-    if (t) refreshThread(f, t, afterOneAction, { loadThread, syncOpenThreadTags });
+    if (t) refreshThread(f, t, afterOneAction, { loadThread, syncOpenThreadTags, syncUnread });
     if (++listeningTics % 3 === 0) readListening();
     if (listeningTics % 2 === 0) rereadLinesFiles(f);
   }

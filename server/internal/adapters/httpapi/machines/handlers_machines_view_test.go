@@ -108,6 +108,7 @@ func TestBuildMachineRepositories_DetectedProposalUnderTrustedRootAndBeyondDepth
 		instRes.reposByKey,
 		idx,
 		&machIdx,
+		machinesapp.NewUnreadParts(nil),
 	)
 
 	if missingRepos != 0 {

@@ -240,6 +240,7 @@ const { followQuestions, followThread } = createThreadLive({
   getTrackingThread: () => trackingThread,
   loadThread: (/** @type {number} */ id, /** @type {boolean} */ keep) => loadThread(id, keep),
   syncOpenThreadTags,
+  syncUnread: (/** @type {readonly string[]|null|undefined} */ parts) => showUnreadThread($('#thread-main'), parts),
   goAtBottom,
   signalFresh,
   skipA,

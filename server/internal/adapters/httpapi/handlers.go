@@ -487,7 +487,7 @@ func (rt *Router) loadAccountMarks(ctx context.Context, uid int64, all bool) (ma
 func (rt *Router) loadProjectIndex(ctx context.Context, uid int64) (*domain.ProjectIndex, error) {
 	return rt.ui().LoadProjectIndex(ctx, uid)
 }
-func (rt *Router) loadSessionSpaces(ctx context.Context, uid int64, sids []int64) map[int64]domain.SpaceSet {
+func (rt *Router) loadSessionSpaces(ctx context.Context, uid int64, sids []int64) (map[int64]domain.SpaceSet, []apiv3.UnreadPart) {
 	return rt.ui().LoadSessionSpaces(ctx, uid, sids)
 }
 func (rt *Router) pulseForeignSessionsVisible(ctx context.Context, uid int64, sids []int64, mode string) map[int64]bool {

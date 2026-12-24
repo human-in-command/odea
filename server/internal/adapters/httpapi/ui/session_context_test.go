@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"errors"
+	"odea/shared/apiv3"
 	"testing"
 	"time"
 
@@ -39,7 +40,10 @@ func TestLoadSessionSpacesResolvesOwnAndForeignSessions(t *testing.T) {
 	}
 	h := NewHandler(Deps{UI: uiapp.NewService(uiapp.Stores{ProjectIndex: repo}, ports.NewFakeClock(time.Unix(0, 0)), "test")})
 
-	got := h.LoadSessionSpaces(context.Background(), 7, []int64{1, 2})
+	got, gotUnread := h.LoadSessionSpaces(context.Background(), 7, []int64{1, 2})
+	if gotUnread != nil {
+		t.Fatalf("unread = %v, want none", gotUnread)
+	}
 	if set, ok := got[1]; !ok || len(set.Keys) != 1 || set.Keys[0] != "work" {
 		t.Fatalf("own linked session spaces = %+v (present %v), want [work]", set, ok)
 	}
@@ -47,7 +51,7 @@ func TestLoadSessionSpacesResolvesOwnAndForeignSessions(t *testing.T) {
 		t.Fatalf("foreign unlinked session classified: %+v", got[2])
 	}
 
-	if out := (&Handler{}).LoadSessionSpaces(context.Background(), 7, []int64{1}); len(out) != 0 {
+	if out, _ := (&Handler{}).LoadSessionSpaces(context.Background(), 7, []int64{1}); len(out) != 0 {
 		t.Fatalf("without a UI service spaces = %+v, want none", out)
 	}
 }
@@ -61,7 +65,10 @@ func TestLoadSessionSpacesMarksUnreadableWhenIndexFails(t *testing.T) {
 	}
 	h := NewHandler(Deps{UI: uiapp.NewService(uiapp.Stores{ProjectIndex: repo}, ports.NewFakeClock(time.Unix(0, 0)), "test")})
 
-	got := h.LoadSessionSpaces(context.Background(), 7, []int64{1, 2})
+	got, gotUnread := h.LoadSessionSpaces(context.Background(), 7, []int64{1, 2})
+	if len(gotUnread) != 1 || gotUnread[0] != apiv3.UnreadPartProjectIndex {
+		t.Fatalf("unread = %v, want [project_index]", gotUnread)
+	}
 	for _, id := range []int64{1, 2} {
 		set, ok := got[id]
 		if !ok || !set.Unreadable {
