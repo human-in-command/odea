@@ -42,8 +42,8 @@ export function pickAt(v, x, y) {
       if (place) lines.push({ id: `thread:${t.thread}`, points: archPoints(place, web.node, web.h).map(([px, py, pz]) => screenOf(v, px, py + at, pz)) });
     }
   }
-  const columns = v.columns.map((/** @type {{ chain: any[], place: { x: number, z: number } }} */ column) =>
-    ({ id: column.chain[0].code, ...screenOf(v, column.place.x, at, column.place.z) }));
+  const columns = /** @type {{ id: string, x: number, y: number }[]} */ (answeringHeads(v.columns.map((/** @type {{ chain: any[], place: { x: number, z: number } }} */ column) =>
+    ({ id: column.chain[0].code, ...screenOf(v, column.place.x, at, column.place.z) })), links));
   const heads = /** @type {{ id: string, x: number, y: number }[]} */ (answeringHeads(v.columns.filter((/** @type {any} */ column) => lifeAt(column.chain, atMs))
     .map((/** @type {{ chain: any[], place: { x: number, z: number } }} */ column) => {
       const p = screenOf(v, column.place.x, at + 2, column.place.z);
