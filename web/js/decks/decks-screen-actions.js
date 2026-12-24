@@ -32,9 +32,8 @@ import { IDENTITY_HUMAN, ic } from './decks-screen-shared.js';
  * @typedef {import('../../../tests/front/types/api.generated').Routes[R]} Reply
  */
 
-/** @param {HTMLElement} box @param {string} question @param {string} hint @param {() => void} onConfirm */
-function showArchiveConfirmDialog(box, question, hint, onConfirm) {
-  const yes = h('button', { class: 'btn danger', type: 'button', text: tp('docs.archive_all') });
+/** @param {HTMLElement} box @param {string} question @param {string} hint @param {HTMLButtonElement} yes @param {() => void} onConfirm */
+function showConfirmDialog(box, question, hint, yes, onConfirm) {
   const no = h('button', { class: 'btn', type: 'button', text: tp('common.cancel') });
   const panel = h('div', { class: 'trv-leave-c' },
     h('p', { class: 'trv-leave-q', id: 'trv-arch-q', text: question }),
@@ -262,7 +261,9 @@ function createListActions({
   function confirmArchiver() {
     state.menu = false;
     drawMenu();
-    showArchiveConfirmDialog(box, tp('te.arch_confirm_q', { ce: words().ce }), tp('te.arch_confirm_d'), () => archiveAction('archive'));
+    showConfirmDialog(box, tp('te.arch_confirm_q', { ce: words().ce }), tp('te.arch_confirm_d'),
+      /** @type {HTMLButtonElement} */ (h('button', { class: 'btn danger', type: 'button', text: tp('docs.archive_all') })),
+      () => archiveAction('archive'));
   }
 
   return { setHuman, listAction, reclassify, updateNext, goNext, confirmArchiver };
@@ -272,11 +273,11 @@ function createListActions({
  * Answering the document: one "Send".
  * @param {LinkedContext & { setHuman: (change: HumanLine) => void }} ctx
  */
-function createExitActions({ tid, docId, state, back, signalDoc, brs, sendRemark, actionError, setHuman }) {
+function createExitActions({ tid, docId, state, draw, signalDoc, brs, sendRemark, actionError, setHuman }) {
   /**
    * Sends the general remark (if any), then the feedback. `answerAction` picks which:
-   * `send` wakes the agent and returns where the human came from, the deck not filed (its
-   * next round shows in it); `validate` settles and files it (#123).
+   * `send` wakes the agent, the deck not filed (its next round shows in it); `validate`
+   * settles and files it (#123). Either way the screen stays and says the answer left.
    */
   async function exitPast() {
     if (state.busy || state.sending.size) return;
@@ -308,7 +309,7 @@ function createExitActions({ tid, docId, state, back, signalDoc, brs, sendRemark
     state.silentChoices = 0;
     state.feedbackSent = true;
     if (sent.action === 'validate') setHuman({ state: 'filed', comment: sent.comment });
-    back();
+    draw(true);
   }
 
   return exitPast;
@@ -389,6 +390,13 @@ export function createDeckActions({
   const { detachAction, actionError, archiveAction, togglePin } = createDocumentActions({ ...ctx, drawActions });
   const { setHuman, listAction, reclassify, updateNext, goNext, confirmArchiver } = createListActions({ ...ctx, drawActions, actionError, archiveAction });
   const exitPast = createExitActions({ ...ctx, drawActions, actionError, setHuman });
+  /** Filing without answering: never loses nor sends an answer by surprise. */
+  function fileUnanswered(/** @type {boolean} */ unsent) {
+    if (!unsent) { listAction('file'); return; }
+    showConfirmDialog(box, tp('te.file_unsent_q'), tp('te.file_unsent_d'),
+      /** @type {HTMLButtonElement} */ (h('button', { class: 'btn primary sends-agent', type: 'button', text: tp('te.answer_mine') })),
+      () => { exitPast(); });
+  }
   const bar = createActionBar({ ...ctx, drawActions, actionError, reclassify, listAction, goNext });
-  return { detachAction, actionError, archiveAction, togglePin, listAction, exitPast, reclassify, updateNext, goNext, confirmArchiver, drawActions };
+  return { detachAction, actionError, archiveAction, togglePin, listAction, fileUnanswered, exitPast, reclassify, updateNext, goNext, confirmArchiver, drawActions };
 }

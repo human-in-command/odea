@@ -458,7 +458,8 @@ function decisionOf(ctx, b, comment = true) {
       disabled: !!roReason || state.sending.has(b.id),
       title: verdictButtonTitle({ choiceLabel: reco ? tp('te.choice_recommended', { label: c.label }) : c.label, shortcut: k, isActive: on, readOnlyReason: roReason || undefined }),
       dataset: { f: `s${b.id}-${s}` } },
-    STATUS_ICON[s] ? ic(STATUS_ICON[s]) : h('kbd', { class: 'trv-dec-k', 'aria-hidden': 'true', text: k }), h('span', { text: c.label }));
+    STATUS_ICON[s] ? ic(STATUS_ICON[s]) : h('kbd', { class: 'trv-dec-k', 'aria-hidden': 'true', text: k }), h('span', { text: c.label }),
+    reco ? h('span', { class: 'trv-advice', text: tp('pt.recommended_badge') }) : null);
     x.addEventListener('click', (/** @type {MouseEvent} */ ev) => { choose(b.id, false); decide(b.id, s, false, ev.detail > 0); });
     return x;
   }), rq);

@@ -13,7 +13,8 @@ import {
   stackBottom, summaryLabel, positionLabel, chipLabel, remarksLabel, statusLabel,
   onBlockLabel, choiceShortcut, blockCommentButtonState, verdictButtonTitle,
 } from './decks-pure.js';
-import { recommendedKey } from './decks-answer-pure.js';
+import { answerLines, recommendedKey } from './decks-answer-pure.js';
+import { answerList } from './decks-screen-answer.js';
 import { STATUS_ICON, MOBILE_BUTTONS, byDefault, ic, shortName } from './decks-screen-shared.js';
 import { choiceHolder } from './decks-screen-work.js';
 
@@ -183,7 +184,8 @@ function writtenChoices({ decide }, { b, ch, frozen, roReason }) {
         const reco = c.key === recommendedKey(b);
         const x = h('button', { class: `trv-choice-b st-${statusClass(c.key)}${reco ? ' reco' : ''}${on ? ' on' : ''}`, type: 'button', 'aria-pressed': String(on),
           disabled: frozen, title: verdictButtonTitle({ choiceLabel: reco ? tp('te.choice_recommended', { label: c.label }) : c.label, isActive: on, readOnlyReason: roReason }), dataset: { f: `o-st-${c.key}` } },
-        h('kbd', { class: 'trv-dec-k', 'aria-hidden': 'true', text: choiceShortcut(c, i, ch) }), h('span', { text: c.label }));
+        h('kbd', { class: 'trv-dec-k', 'aria-hidden': 'true', text: choiceShortcut(c, i, ch) }), h('span', { text: c.label }),
+        reco ? h('span', { class: 'trv-advice', text: tp('pt.recommended_badge') }) : null);
         x.addEventListener('click', () => decide(b.id, c.key, true));
         return x;
       }));
@@ -215,11 +217,13 @@ function drawCardButtons(ctx, b, ch) {
     const status = (/** @type {keyof typeof STATUS_ICON} */ st) => {
       const on = b.status === st;
       const reco = st === recommendedKey(b);
-      return circle(`st-${st}${reco ? ' reco' : ''}${on ? ' on' : ''}`, ic(STATUS_ICON[st]), label(st), () => decide(b.id, st, true),
+      const x = circle(`st-${st}${reco ? ' reco' : ''}${on ? ' on' : ''}`, ic(STATUS_ICON[st]), label(st), () => decide(b.id, st, true),
         { 'aria-pressed': String(on), disabled: frozen,
           title: verdictButtonTitle({ choiceLabel: reco ? tp('te.choice_recommended', { label: label(st) }) : label(st), isActive: on, readOnlyReason: roReason }) });
+      if (reco) x.appendChild(h('span', { class: 'trv-advice', text: tp('pt.recommended_badge') }));
+      return x;
     };
-    const bLater = circle('tard', ic('tard'), tp('te.later_cap'), () => doLater(), { title: tp('te.later_tip') });
+    const bLater = circle('tard', ic('tard'), tp('te.skip_cap'), () => doLater(), { title: tp('te.later_tip') });
     // a short label under the round: "Draft" says a remark awaits sending
     const rqB = circle(`rq${brs.has(b.id) ? ' brouillon' : ''}`, ic('bulle'), brs.has(b.id) ? tp('te.draft_cap') : n ? `${tp('docs.remarks_title')} ${n}` : tp('docs.remark_title'),
       () => {
@@ -271,6 +275,13 @@ function createPage(ctx) {
     const review = (/** @type {number} */ id) => { state.atEnd = false; state.filter = 'tout'; choose(id, false); };
     const takeBack = h('button', { class: 'btn trv-end-b', type: 'button', text: tp('te.review_start'), dataset: { f: 'fin' } });
     takeBack.addEventListener('click', () => { state.atEnd = false; const l = ids(); if (l.length) review(l[0]); else draw(true); });
+    // a deck that asks choices ends on the human's answers
+    const lines = answerLines(state.blocks, state.doc && state.doc.pending_remark_ids);
+    if (lines.length) {
+      stack.appendChild(h('div', { class: 'trv-end' }, answerList(lines, review), takeBack));
+      clear(actionsM);
+      return;
+    }
     stack.appendChild(h('div', { class: 'trv-end' },
       h('span', { class: 'trv-end-ic', 'aria-hidden': 'true' }, ic('ok')),
       h('h3', { text: f.title }),

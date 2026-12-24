@@ -49,7 +49,6 @@
     "js/decks/decks-remark-send.js": 3,
     "js/decks/decks-review-pure.js": 1,
     "js/decks/decks-screen-actions.js": 1,
-    "js/decks/decks-screen-answer.js": 1,
     "js/decks/decks-screen-card-head.js": 17,
     "js/decks/decks-screen-card.js": 1,
     "js/decks/decks-screen-decide.js": 2,
