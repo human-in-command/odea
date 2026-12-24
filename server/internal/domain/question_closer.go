@@ -3,12 +3,12 @@ package domain
 import "odea/shared/apiv3"
 
 func QuestionCloserOf(withdrawnBy, reader, author int64) apiv3.QuestionCloser {
-	switch {
-	case withdrawnBy == 0:
+	switch withdrawnBy {
+	case 0:
 		return ""
-	case withdrawnBy == reader:
+	case reader:
 		return apiv3.QuestionCloserReader
-	case withdrawnBy == author:
+	case author:
 		return apiv3.QuestionCloserAuthor
 	}
 	return ""
