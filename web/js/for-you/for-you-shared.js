@@ -44,6 +44,7 @@ export const PHONE = window.matchMedia('(max-width: 640px)');
  * @property {typeof import('./for-you-post.js').ptPost} ptPost
  * @property {() => void} redraw draws the screen again, drafts kept
  * @property {() => void} stackDrawn the pile was redrawn
+ * @property {(after: () => void) => void} travelPile
  */
 
 export const ptState = {

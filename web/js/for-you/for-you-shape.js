@@ -31,7 +31,12 @@ export function shapeNode() {
 /** A copy of the drawn shape, with names of its own, for the motion to fade out. */
 export function ghostShape(/** @type {HTMLElement} */ layer) {
   const copy = /** @type {HTMLElement} */ (layer.cloneNode(true));
-  copy.innerHTML = copy.innerHTML.replace(/(id="|url\(#)(pt-os-[a-z]+)/g, '$1$2-ghost');
+  for (const node of copy.querySelectorAll('*')) {
+    for (const { name, value } of [...node.attributes]) {
+      if (name === 'id') node.setAttribute(name, `${value}-ghost`);
+      else if (value.startsWith('url(#pt-os-')) node.setAttribute(name, value.replace(/\)$/, '-ghost)'));
+    }
+  }
   delete copy.dataset.key;
   return copy;
 }

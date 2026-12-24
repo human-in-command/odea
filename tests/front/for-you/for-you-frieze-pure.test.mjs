@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  NO_HISTORY, mergePage, settledBy, settledByThread, threadNote, answerWords, friezeRows, emphasis, anchorAt,
+  NO_HISTORY, mergePage, settledBy, settledByThread, threadNote, answerWords, friezeRows, emphasis,
   arrowTarget, dayMark, projectColor, openingKey, waitingKey, nextKey, waitingProjects, filterRows, headlineCount, shownThreads, splitQuestion, distance,
 } from '../../../web/js/for-you/for-you-frieze-pure.js';
 

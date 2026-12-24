@@ -56,6 +56,8 @@ const view = {
   failed: /** @type {Parameters<typeof errorBox>[0] | null} */ (null), // the last read of the history
 };
 
+const geometry = () => view.sizes || measure();
+const measure = () => (view.sizes = measureShape());
 const selectedIndex = () => view.rows.findIndex((r) => r.key === view.selected);
 
 // -- reading the history ---------------------------------------------------------------
@@ -480,7 +482,7 @@ const rowAt = (target) => {
 function move(/** @type {number} */ steps) {
   const from = Math.max(0, selectedIndex());
   let at = from;
-  for (let i = 0; i < Math.abs(steps); i++) at = arrowTarget(view.rows, at, Math.sign(steps));
+  for (let i = 0; i < Math.abs(steps); i++) at = arrowTarget(view.rows, at, steps < 0 ? -1 : 1);
   if (at !== from) openRow(view.rows[at].key);
 }
 
