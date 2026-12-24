@@ -1,13 +1,5 @@
 #!/usr/bin/env python3
-"""Keeps the documents honest: a path an agent guide names must still exist, and every
-link between the documents must reach its target, anchor included.
-
-Only code spans that contain a slash are read as paths: a bare file name has no fixed
-place. Placeholders (<topic>), routes (/api/...) and words with spaces are not paths.
-A glob (*, **) must match at least one existing entry. A path may be written from the
-folder where it lives (`domain/`, `httpx/`, `tools/*/delivery.go`): it is found under
-the repository root or under one of SEARCH_ROOTS. A link written inside a code span is
-a sample to copy, not a link.
+"""Paths named by the agent guides exist, and document links reach their targets.
 
 Run: python3 -m unittest tools/docs_paths_test.py
 """
@@ -20,8 +12,6 @@ from urllib.parse import unquote
 
 ROOT = Path(__file__).resolve().parent.parent
 
-# Named by the guides but absent from Git on purpose: a per-machine file, and the
-# worktree folder that the workflow creates.
 ABSENT_BY_DESIGN = {"AGENT.local.md", ".worktrees/"}
 
 SEARCH_ROOTS = [
@@ -38,7 +28,6 @@ SEARCH_ROOTS = [
     "shared",
 ]
 
-# Code spans that are not paths of this repository: Go packages, GitHub names, a URL fragment.
 NOT_REPO_PATHS = {
     "net/http",
     "log/slog",
@@ -97,7 +86,7 @@ def segments_exist(folder: Path, segments: list[str]) -> bool:
         return True
     head, rest = segments[0], segments[1:]
     if head == "**":
-        return True  # a loose check: the guides use it for whole trees
+        return True
     if "*" not in head:
         return segments_exist(folder / head, rest)
     pattern = re.compile("^" + "[^/]*".join(re.escape(part) for part in head.split("*")) + "$")
@@ -115,7 +104,6 @@ def path_exists(token: str) -> bool:
 
 
 def anchors_of(rel: str) -> set[str]:
-    # GitHub's heading anchors: lower case, punctuation removed, spaces as hyphens.
     anchors = set()
     for heading in HEADING.findall(read(rel)):
         slug = re.sub(r"[^\w\s-]", "", heading.strip().lower())

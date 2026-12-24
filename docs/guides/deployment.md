@@ -189,6 +189,22 @@ The old key is then the generated one: `docker compose exec odea sh -c 'cat /sec
 
 Replacing the key stops download links already issued from working (ask for a new one) and hides the code of a pending gateway: it still activates, create a new one if the code was lost.
 
+## Compose files
+
+| File | Use |
+|---|---|
+| `docker-compose.yml` | Quickstart: pulls the published image, generates the secrets on first boot into the `agora-secrets` volume, binds `127.0.0.1:7820` |
+| `deploy/docker-compose.prod.yml` | Builds the image from the checkout; the secrets come from `.env` (`POSTGRES_PASSWORD`, `MINIO_ROOT_PASSWORD`, `ODEA_SECRET_KEY`) |
+| `server/deploy/docker-compose.solo.yml` | One server, PostgreSQL and MinIO, built from source |
+| `server/deploy/docker-compose.cluster.yml` | Several servers behind Nginx, with Valkey for events and ephemeral state |
+
+From a checkout, with the secrets in `.env`:
+
+```bash
+docker compose -f deploy/docker-compose.prod.yml up -d --build
+curl -fsS http://127.0.0.1:7820/healthz   # the port depends on the file
+```
+
 ## Settings to check
 
 - `ODEA_TIMEZONE` is the IANA name of your time zone, such as `America/Montreal` (default `UTC`). The server reads wake-up times and weekdays, and writes local times, in that zone. Every server of a cluster must share it. An unknown name stops the startup.

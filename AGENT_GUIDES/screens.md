@@ -5,7 +5,7 @@ How the `web/` interface is built and the checks that keep it lean. Colors and s
 ## Zero-Bundler Architecture
 
 - **Native ES modules**: `web/js/**/*.js` is served as it is; no bundler, no `node_modules`, no build step.
-- **One classic script**: `web/js/theme-boot.js` runs synchronously in `<head>` to set the theme before first render. Every other `web/js/**/*.js` file must be imported by another module.
+- **One classic script**: `web/js/theme-boot.js` runs synchronously in `<head>` to set the theme before first render. Every other `web/js/**/*.js` file must be imported by another module, besides the entry point `web/js/app.js`.
 - **New module, one line in `sw.js`**: the service worker caches the static shell from a closed `MODULES` array in `web/pwa/sw.js`. Add the module's path there, one path per line, in sorted order. Its set must equal `web/js/**/*.js` exactly: no missing, no ghost, no duplicate.
 - **New style sheet, one `<link>`**: link each `web/css/*.css` from `web/index.html` after `odea.css`; the link order is the cascade order. The set of links must match the sheets exactly.
 - **Imports**: only relative specifiers (`./`, `../`, `/static/`). No bare npm specifier. Every literal specifier resolves to an existing file. Template-literal dynamic imports are for vendored libraries only.
@@ -30,6 +30,7 @@ These rules are guarded by `tests/front/architecture.test.mjs`, which needs no d
 ## Shared Helpers
 
 - Never copy a helper into a screen module: import the shared module. All i18n tokens are in `web/js/i18n/i18n-pure.js`, UI and date formatting in `web/js/core/formats-pure.js`.
+- The account and quota rules have one source of truth, `web/js/plans/account-quota-pure.js` (see #561): never copy them.
 
 ## Refresh Without Losing Focus or Filters
 
