@@ -54,12 +54,9 @@ const view = {
   failed: /** @type {Parameters<typeof errorBox>[0] | null} */ (null), // the last read of the history
 };
 
-/** Where the list starts, as the style sheet places it. */
 const LIST_TOP = 112;
-/** Measured when the screen is mounted or resized: reading the page at each row would lay it out. */
 const geometry = () => view.sizes || measure();
 const measure = () => (view.sizes = measureShape());
-/** Where the chosen row starts under the top of the list. */
 const line = () => Math.max(0, geometry().axis - geometry().rowHeight / 2 - LIST_TOP);
 const heights = () => rowHeights(view.rows, view.selected, geometry().rowHeight);
 const keys = () => view.rows.map((r) => r.key);

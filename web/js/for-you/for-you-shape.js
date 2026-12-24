@@ -16,13 +16,11 @@ function el(/** @type {string} */ name, /** @type {Record<string, string | numbe
 const stop = (/** @type {number} */ offset, /** @type {string} */ color, opacity = 1) => el('stop', { offset,
   style: `stop-color:${color};stop-opacity:${opacity}` });
 
-/** The sizes of the shape for the window as it is, under the header. */
 export function measureShape() {
   const header = $('#view-pourtoi')?.closest('main')?.getBoundingClientRect().top || 0;
   return shapeLayout(document.documentElement.clientWidth, window.innerHeight - Math.round(header));
 }
 
-/** The layer under the chosen row and its card; `drawShape` fills it. */
 export function shapeNode() {
   return h('div', { class: 'pt-os', 'aria-hidden': 'true' });
 }

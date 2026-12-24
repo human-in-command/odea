@@ -80,8 +80,8 @@
   padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; animation: none; }
 .pt-frise .pt-card::before, .pt-frise .pt-card::after { display: none; }
 .pt-oc-text { position: absolute; inset: 0 calc(var(--answers-w) + var(--text-margin)) 26px var(--text-margin); display: flex;
-  flex-direction: column; gap: 6px; min-height: 0; padding-top: 22px; }
-.pt-oc-measure .pt-oc-text { position: static; display: flex; margin: 0 calc(var(--answers-w) + var(--text-margin)) 0 var(--text-margin); }
+  flex-direction: column; gap: 6px; min-height: 0; padding: 22px 20px 0 0; }
+.pt-oc-measure .pt-oc-text { position: static; display: flex; margin: 0 calc(var(--answers-w) + var(--text-margin)) 0 var(--text-margin); padding-right: 20px; }
 .pt-oc-text > * { flex: none; }
 :root #app #view-pourtoi .pt-layout.pt-frise .pt-oc .pt-oc-text > .pt-cbody { flex: 1 1 auto; min-height: 0; max-height: none;
   overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding-right: 10px; display: block; }
