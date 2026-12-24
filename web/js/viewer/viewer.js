@@ -1,6 +1,6 @@
 /*
  * Odea v2 — the user's interface, viewer.js:
- * Full-screen image viewer: zoom, pan, pinch, swipe, thumbnail strip, keyboard navigation,
+ * Full-screen viewer of images (and of the videos of a deck): zoom, pan, pinch, swipe, thumbnail strip, keyboard navigation,
  * history back interception, and optional review-deck workshop panel (`viewer-deck-pane.js`).
  *
  * Native ES module, no build tool; entry point and loading rules: app.js. Depends on neither
@@ -13,7 +13,9 @@ import { h, when } from '../core/core.js';
 import { openDialog } from '../core/dialog.js';
 import { ZOOM_MAX, toggleZoom, counter, deckCounter, decision, distance, doubleTap, isInImage,
   indexById, caption, limitTo, margins, middle, pinch, answerPossible, sizeWithMargins,
-  imageTitle, neighbor, wheelZoom, zoomAround, viewerKeyStroke } from './viewer-pure.js';
+  imageTitle, neighbor, wheelZoom, zoomAround, viewerKeyStroke, pressIsForTheControl,
+  videoKeepsKey } from './viewer-pure.js';
+import { dropVideo, showMedia } from './viewer-media.js';
 import { createDeckPane, foldedPane } from './viewer-deck-pane.js';
 import { button, ICONS } from './viewer-icons.js';
 import { imageAuthor, knownImages, recordImages } from './viewer-register.js';
@@ -36,10 +38,12 @@ export { recordImages } from './viewer-register.js';
 /**
  * The options of `openImage`: `liste` the images to browse (else the thread's known ones),
  * `index` the one shown first, `answerable` whether "Reply" is offered, `assemblage` the
- * document assembly behind a deck, `telecharger` the download of the shown image.
+ * document assembly behind a deck, `telecharger` the download of the shown image, `player`
+ * and `miniature` what shows a video, with or without the right to write.
  * @typedef {{
  *   liste?: ViewerImage[], index?: number, answerable?: boolean, assemblage?: DeckAssembly | null,
- *   telecharger?: (item: ViewerImage) => void
+ *   telecharger?: (item: ViewerImage) => void,
+ *   player?: (item: ViewerImage) => HTMLElement, miniature?: (id: number | string) => unknown
  * }} OpenOptions
  */
 
@@ -64,7 +68,7 @@ export { recordImages } from './viewer-register.js';
  *   stripEl: HTMLElement | null, workshop: ReturnType<typeof createDeckPane> | null,
  *   fingers: Map<number, { x: number, y: number }>, departure: Departure | null,
  *   pinchValue: (ImageState & { d: number, m: { x: number, y: number } }) | null,
- *   pressLast: { t: number, x: number, y: number } | null, entry: boolean,
+ *   pressLast: { t: number, x: number, y: number } | null, entry: boolean, videoBox: HTMLElement | null,
  *   dlg: ReturnType<typeof openDialog> | null, resize: () => void, onBack: (ev: Event) => void
  * }} ViewerState
  */
@@ -150,6 +154,7 @@ function createViewerState(tid, attachment, load, opts) {
     pinchValue: null,
     pressLast: null,
     entry: false,
+    videoBox: null,
     dlg: null,
     resize: () => {},
     onBack: () => {},
@@ -310,25 +315,7 @@ function show(V) {
   pendingWait.textContent = tp('visio.loading');
   pendingWait.classList.remove('erreur');
   putDown(V, false);
-  Promise.resolve(V.load(V.tid, p.id)).then((url) => {
-    if (token !== V.currentItem) return;
-    img.alt = p.name || '';
-    img.onload = () => {
-      if (token !== V.currentItem) return;
-      pendingWait.hidden = true;
-      measure(V);
-      img.classList.add('pret');
-    };
-    img.src = url;
-  }, () => {
-    if (token !== V.currentItem) return;
-    pendingWait.textContent = tp('visio.load_error');
-    pendingWait.classList.add('erreur');
-  });
-  for (const s of [1, -1]) {
-    const k = neighbor(V.i, list.length, s);
-    if (k !== null) Promise.resolve(V.load(V.tid, list[k].id)).catch(() => {});
-  }
+  showMedia(V, p, () => measure(V));
 }
 
 /**
@@ -353,6 +340,7 @@ function adjust(V) { V.state = { z: 1, x: 0, y: 0 }; putDown(V, true); }
  * @param {number} delta
  */
 function zoomer(V, delta) {
+  if (V.videoBox) return;
   V.state = zoomAround(V.state, V.state.z + delta * V.state.z, { x: 0, y: 0 }, V.size, V.view);
   putDown(V, true);
 }
@@ -401,7 +389,9 @@ function fingersTwo(V) {
 function pointerDown(V, ev) {
   if (ev.pointerType === 'mouse' && ev.button !== 0) return;
   const target = /** @type {Element | null} */ (ev.target);
-  if (target && target.closest && target.closest('button')) return;
+  if (pressIsForTheControl(target)) return;
+  // a video is neither zoomed nor pinched: a second finger is ignored
+  if (V.videoBox && V.fingers.size) return;
   V.scene.setPointerCapture(ev.pointerId);
   V.fingers.set(ev.pointerId, center(V, ev));
   V.img.classList.remove('animated');
@@ -488,6 +478,10 @@ function press(V, ev, d) {
   const double = doubleTap(V.pressLast, now);
   V.pressLast = double ? null : now;
   const p = inView(V, ev);
+  if (V.videoBox) {
+    closeViewer(V);
+    return;
+  }
   if (double) {
     V.state = zoomAround(V.state, toggleZoom(V.state.z, V.size.max), { x: d.x, y: d.y }, V.size, V.view);
     putDown(V, true);
@@ -508,6 +502,7 @@ function wireGestures(V) {
   scene.addEventListener('pointercancel', (ev) => lift(V, ev));
   scene.addEventListener('wheel', (ev) => {
     ev.preventDefault();
+    if (V.videoBox) return;
     const c = center(V, ev);
     V.state = zoomAround(V.state, wheelZoom(V.state.z, ev.deltaY, ev.deltaMode, V.size.max), c, V.size, V.view);
     putDown(V, false);
@@ -524,7 +519,7 @@ function wireGestures(V) {
 function keyStroke(V, ev) {
   const target = /** @type {Element | null} */ (ev.target);
   const field = target && target.closest ? target.closest('input, textarea, select') : null;
-  if (field) return;
+  if (field || videoKeepsKey(target, ev.key)) return;
   if (ev.key === 'ArrowLeft') { ev.preventDefault(); go(V, -1); return; }
   if (ev.key === 'ArrowRight') { ev.preventDefault(); go(V, 1); return; }
   if (ev.key === '+' || ev.key === '=') { ev.preventDefault(); zoomer(V, 0.5); return; }
@@ -556,6 +551,7 @@ function cleanupViewer(V, after) {
   if (open !== V.root) return;
   open = null;
   V.currentItem += 1;
+  dropVideo(V);
   window.removeEventListener('popstate', V.onBack, true);
   if (V.entry) {
     V.entry = false;

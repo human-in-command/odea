@@ -7,9 +7,9 @@
 
 import { clear, h, when } from '../core/core.js';
 import { authorName, renderInline, renderMermaid } from '../messages/messages.js';
-import { imageFrame, fileCard, videoReader, audioReader } from '../attachments/attachments.js';
+import { imageFrame, fileCard, videoReader, audioReader, thumbnail } from '../attachments/attachments.js';
 import { rendered } from '../attachments/attachments-pure.js';
-import { blockChoices, asksDecision, statusClass, attachmentKey, remarkAuthor, headerBody, sendClears, followDraft, isSection, documentImages, remarksLabel, choiceShortcut, imageRank, blockSign, cardTitle, fileOf, classifyDeckAttachment } from './decks-pure.js';
+import { blockChoices, asksDecision, statusClass, attachmentKey, remarkAuthor, headerBody, sendClears, followDraft, isSection, documentMedia, remarksLabel, choiceShortcut, mediaRank, blockSign, cardTitle, fileOf, classifyDeckAttachment } from './decks-pure.js';
 import { recommendedKey } from './decks-answer-pure.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { quoteTooLong, tooLongLabel, blockCommentButtonState, verdictButtonTitle, isContent } from './decks-pure.js';
@@ -79,8 +79,8 @@ function blockBodyOf(ctx, b) {
         // only (with the remarks and the choices of the block beside it, `videoWorkshop`).
         const wrap = h('div', { class: 'trv-img' },
           imageFrame(tid, /** @type {Attachment} */ (attachment), { size: state.mode === 'bureau' ? 'l' : 'm', viewer: () => {
-            const images = documentImages(state.blocks);
-            return { liste: images, index: imageRank(images, b.id), answerable: false, assemblage: videoWorkshop(b) };
+            const images = documentMedia(state.blocks);
+            return { liste: images, index: mediaRank(images, b.id), answerable: false, assemblage: videoWorkshop(b), player: (/** @type {import('../viewer/viewer-pure.js').ViewerImage} */ v) => videoReader(tid, /** @type {Attachment} */ (v)), miniature: (/** @type {number | string} */ id) => thumbnail(tid, id, 's') };
           } }),
           h('span', { class: 'trv-num', text: `#${b.id}` }));
         return wrap;

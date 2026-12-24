@@ -9,7 +9,7 @@
 
 import { tp } from '../i18n/i18n-pure.js';
 import { h } from '../core/core.js';
-import { imageTitle } from './viewer-pure.js';
+import { imageTitle, isVideo } from './viewer-pure.js';
 
 /**
  * @typedef {import('./viewer.js').ViewerState} ViewerState
@@ -25,11 +25,13 @@ export function buildStrip(V, pick) {
   if (!A) return;
   V.stripItems = V.list.map((item, idx) => {
     const thumbImg = h('img', { class: 'video-strip-img', alt: imageTitle(item), loading: 'lazy' });
-    const loadThumb = typeof A.miniature === 'function' ? A.miniature(item.id) : V.load(V.tid, item.id);
+    // without thumbnails, a video is not read whole to draw one
+    const loadThumb = typeof A.miniature === 'function' ? A.miniature(item.id)
+      : isVideo(item) ? null : V.load(V.tid, item.id);
     Promise.resolve(loadThumb).then((url) => { if (url) thumbImg.src = /** @type {string} */ (url); }).catch(() => {});
     const dot = h('span', { class: 'video-strip-dot', 'aria-hidden': 'true', hidden: true });
     const btn = h('button', {
-      class: `video-strip-item${idx === V.i ? ' on' : ''}`,
+      class: `video-strip-item${idx === V.i ? ' on' : ''}${isVideo(item) ? ' is-video' : ''}`,
       type: 'button',
       title: imageTitle(item),
       'aria-label': imageTitle(item),

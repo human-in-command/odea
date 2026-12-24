@@ -98,20 +98,20 @@ export function classifyDeckAttachment(a) {
 
 
 /**
- * The images of a document, in the order of the given blocks, the deck order (passed whole,
- * the document blocks, not those of the active filter): one per live image block whose file
+ * The images and videos of a document, in the order of the given blocks, the deck order (passed whole,
+ * the document blocks, not those of the active filter): one per live image or video block whose file
  * is not deleted (the same image filed in two blocks is there twice), and one per live
- * section carrying an image, at its place. Each carries its caption (`title`, the viewer
+ * section carrying one, at its place. Each carries its caption (`title`, the viewer
  * title) and its block.
  * @param {DeckBlock[] | null | undefined} blocks
  * @returns {DeckImage[]}
  */
-export function documentImages(blocks) {
+export function documentMedia(blocks) {
   /** @type {DeckImage[]} */
   const out = [];
   for (const b of blocks || []) {
     const p = b && (b.type === 'attachment' || isSection(b)) && !b.archived ? b.attachment : null;
-    if (!p || p.deleted || !/^image\//.test(p.type || '')) continue;
+    if (!p || p.deleted || !/^(image|video)\//.test(p.type || '')) continue;
     // the title shown is the caption, else the heading of a section, never the file name
     out.push({ ...fileOf(p), titre: b.caption || (isSection(b) ? headerTitle(b) || null : null),
       auteur: b.author, created_at: b.modified_at || b.created_at, bloc: b.id });
@@ -159,12 +159,12 @@ export function readingGroups(blocks) {
 
 
 /**
- * The rank of the image of block `blockId` in `documentImages`; 0 if not there.
+ * The rank of the image or video of block `blockId` in `documentMedia`; 0 if not there.
  * @param {DeckImage[] | null | undefined} images
  * @param {number} blockId
  * @returns {number}
  */
-export function imageRank(images, blockId) {
+export function mediaRank(images, blockId) {
   const i = (images || []).findIndex((x) => x.bloc === blockId);
   return i < 0 ? 0 : i;
 }
