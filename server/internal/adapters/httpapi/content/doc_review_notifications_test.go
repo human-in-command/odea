@@ -292,14 +292,9 @@ func TestDocReviewNotify_ValidateReadWithAndWithoutRemark(t *testing.T) {
 
 	e.bus.take()
 	beforeCrumbs := len(e.breadcrumbsFor(t, e.authorID))
-	code, body := e.do(t, http.MethodPost, "/api/v3/ui/threads/"+tid+"/decks/"+did+"/feedback", map[string]any{
-		"action": "validate",
-	})
+	code, body := e.do(t, http.MethodPost, "/api/v3/ui/documents/file", map[string]any{"ids": []int64{deckWithRem}})
 	if code != http.StatusOK {
-		t.Fatalf("validate read+remark status=%d body=%v", code, body)
-	}
-	if body["state"] != "filed" || body["message_id"] == nil {
-		t.Fatalf("validate read+remark response = %v, want state=filed and message_id", body)
+		t.Fatalf("file read+remark status=%d body=%v", code, body)
 	}
 	var resolvedAt *time.Time
 	if err := e.pool.QueryRow(ctx, `SELECT resolved_at FROM block_remarks WHERE id = $1`, remID).Scan(&resolvedAt); err != nil {
@@ -308,7 +303,10 @@ func TestDocReviewNotify_ValidateReadWithAndWithoutRemark(t *testing.T) {
 	if resolvedAt != nil {
 		t.Fatalf("validate must not auto-resolve open remark %d; got resolved_at=%v", remID, *resolvedAt)
 	}
-	msgID := int64(body["message_id"].(float64))
+	var msgID int64
+	if err := e.pool.QueryRow(ctx, `SELECT MAX(id) FROM messages WHERE thread_id = $1`, e.threadID).Scan(&msgID); err != nil {
+		t.Fatalf("filing with a remark posts a message: %v", err)
+	}
 	var content string
 	var rawEventData []byte
 	if err := e.pool.QueryRow(ctx, `SELECT content, event_data FROM messages WHERE id = $1`, msgID).Scan(&content, &rawEventData); err != nil {
@@ -338,21 +336,14 @@ func TestDocReviewNotify_ValidateReadWithAndWithoutRemark(t *testing.T) {
 	// 2. Read deck WITHOUT remarks + validate -> no system message, WarnDeckEnd notifies author.
 	deckNoRem := e.seedDeck(t, e.threadID, "Plain read note", "read", "human")
 	e.seedBlock(t, e.threadID, deckNoRem, "FYI content", nil)
-	did2 := strconv.FormatInt(deckNoRem, 10)
-
 	var msgsBefore int
 	_ = e.pool.QueryRow(ctx, `SELECT COUNT(*) FROM messages WHERE thread_id = $1`, e.threadID).Scan(&msgsBefore)
 	e.bus.take()
 	beforeCrumbs = len(e.breadcrumbsFor(t, e.authorID))
 
-	code, body = e.do(t, http.MethodPost, "/api/v3/ui/threads/"+tid+"/decks/"+did2+"/feedback", map[string]any{
-		"action": "validate",
-	})
+	code, body = e.do(t, http.MethodPost, "/api/v3/ui/documents/file", map[string]any{"ids": []int64{deckNoRem}})
 	if code != http.StatusOK {
-		t.Fatalf("validate read-no-remark status=%d body=%v", code, body)
-	}
-	if body["message_id"] != nil {
-		t.Fatalf("validate read without remarks should not emit a thread message, got %v", body["message_id"])
+		t.Fatalf("file read-no-remark status=%d body=%v", code, body)
 	}
 	var msgsAfter int
 	_ = e.pool.QueryRow(ctx, `SELECT COUNT(*) FROM messages WHERE thread_id = $1`, e.threadID).Scan(&msgsAfter)
@@ -371,14 +362,13 @@ func TestDocReviewNotify_ValidateReadWithAndWithoutRemark(t *testing.T) {
 	}
 }
 
-func TestDocReviewNotify_ValidateDecideWithRemark(t *testing.T) {
+func TestDocReviewNotify_FileDecideWithRemark(t *testing.T) {
 	e := newDocNotifyEnv(t)
 	ctx := context.Background()
 	tid := strconv.FormatInt(e.threadID, 10)
 	kept := "kept"
 	deckID := e.seedDeck(t, e.threadID, "Decision deck", "decide", "human")
 	blockID := e.seedBlock(t, e.threadID, deckID, "Option Alpha", &kept)
-	did := strconv.FormatInt(deckID, 10)
 	bid := strconv.FormatInt(blockID, 10)
 
 	code, remResp := e.do(t, http.MethodPost, "/api/v3/ui/threads/"+tid+"/blocks/"+bid+"/remarks", map[string]any{
@@ -390,22 +380,17 @@ func TestDocReviewNotify_ValidateDecideWithRemark(t *testing.T) {
 	remID := int64(remResp["remark"].(map[string]any)["id"].(float64))
 
 	e.bus.take()
-	code, body := e.do(t, http.MethodPost, "/api/v3/ui/threads/"+tid+"/decks/"+did+"/feedback", map[string]any{
-		"action": "validate",
-	})
+	code, body := e.do(t, http.MethodPost, "/api/v3/ui/documents/file", map[string]any{"ids": []int64{deckID}})
 	if code != http.StatusOK {
-		t.Fatalf("validate decide+remark status=%d body=%v", code, body)
+		t.Fatalf("file decide+remark status=%d body=%v", code, body)
 	}
 	var resolvedAt *time.Time
 	_ = e.pool.QueryRow(ctx, `SELECT resolved_at FROM block_remarks WHERE id = $1`, remID).Scan(&resolvedAt)
 	if resolvedAt != nil {
 		t.Fatalf("validate on decide deck must not auto-resolve remark %d", remID)
 	}
-	if body["message_id"] == nil {
-		t.Fatalf("expected system message_id on decide+remark validate, got %v", body)
-	}
 	var content string
-	_ = e.pool.QueryRow(ctx, `SELECT content FROM messages WHERE id = $1`, int64(body["message_id"].(float64))).Scan(&content)
+	_ = e.pool.QueryRow(ctx, `SELECT content FROM messages WHERE thread_id = $1 ORDER BY id DESC LIMIT 1`, e.threadID).Scan(&content)
 	if !strings.Contains(content, "Keep Alpha but tighten the timeout.") || !strings.Contains(content, "- **Decisions**:") {
 		t.Fatalf("decide+remark system message missing decision or remark: %q", content)
 	}
@@ -649,14 +634,17 @@ func TestDocReviewNotify_MultiThreadNotifiesOriginAuthor(t *testing.T) {
 		t.Fatalf("expected breadcrumb event on %q for origin author on send, got %+v", wantMachineCh, evs)
 	}
 
-	// 2. action: "validate" on !is_origin -> remark stays unresolved, origin author notified via WarnDeckEnd.
+	// 2. archive done on !is_origin -> remark stays unresolved, origin author notified via WarnDeckEnd.
+	if code, out := e.do(t, http.MethodPost, "/api/v3/ui/threads/"+attTID+"/decks/"+did+"/remarks", map[string]any{
+		"body": "Written after the send.",
+	}); code != http.StatusCreated {
+		t.Fatalf("add second remark status=%d body=%v", code, out)
+	}
 	e.bus.take()
 	beforeCrumbs = len(e.breadcrumbsFor(t, e.authorID))
-	code, body = e.do(t, http.MethodPost, "/api/v3/ui/threads/"+attTID+"/decks/"+did+"/feedback", map[string]any{
-		"action": "validate",
-	})
+	code, body = e.do(t, http.MethodPost, "/api/v3/ui/threads/"+attTID+"/decks/"+did+"/archive", map[string]any{"done": true})
 	if code != http.StatusOK {
-		t.Fatalf("validate on attached deck status=%d body=%v", code, body)
+		t.Fatalf("done on attached deck status=%d body=%v", code, body)
 	}
 	var resolvedAt *time.Time
 	_ = e.pool.QueryRow(ctx, `SELECT resolved_at FROM block_remarks WHERE id = $1`, remID).Scan(&resolvedAt)
@@ -671,8 +659,8 @@ func TestDocReviewNotify_MultiThreadNotifiesOriginAuthor(t *testing.T) {
 		t.Fatalf("expected +1 breadcrumb for origin author on validate, got %+v", crumbs)
 	}
 	last = crumbs[len(crumbs)-1]
-	if last.ThreadID != e.threadID || !strings.Contains(last.Line, "1 remark") {
-		t.Fatalf("unexpected origin author breadcrumb on validate: %+v", last)
+	if last.ThreadID != e.threadID || !strings.Contains(last.Line, "2 remarks") {
+		t.Fatalf("unexpected origin author breadcrumb on done: %+v", last)
 	}
 	if evs := e.bus.take(); !hasBusEvent(evs, wantMachineCh, "breadcrumb") {
 		t.Fatalf("expected breadcrumb event on %q for origin author on validate, got %+v", wantMachineCh, evs)

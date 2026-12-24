@@ -458,21 +458,22 @@ func TestWave4ATargetedBreadcrumbsOnVerdictRemarkAudienceAndFeedback(t *testing.
 		t.Fatalf("breadcrumb count after audience = %d, want %d", got, before+1)
 	}
 
-	// Validate on a decide deck reports the tally to the owner and block authors (once per agent).
+	// Filing a decide deck with remarks never sent carries them, with the tally, to the owner
+	// and block authors (once per agent).
 	before = len(e.breadcrumbsFor(t, e.authorID))
-	code, body = e.do(t, http.MethodPost, "/api/v3/ui/threads/"+tid+"/decks/"+did+"/feedback", map[string]any{"action": "validate"})
+	code, body = e.do(t, http.MethodPost, "/api/v3/ui/documents/file", map[string]any{"ids": []int64{deckID}})
 	if code != http.StatusOK {
-		t.Fatalf("validate status = %d body=%v", code, body)
+		t.Fatalf("file status = %d body=%v", code, body)
 	}
 	if woken, _ := body["woken"].([]any); len(woken) != 1 || woken[0] != "author" {
-		t.Fatalf("validate woken = %v", body["woken"])
+		t.Fatalf("file woken = %v", body["woken"])
 	}
 	crumbs = e.breadcrumbsFor(t, e.authorID)
 	if len(crumbs) != before+1 || !strings.Contains(crumbs[len(crumbs)-1].Line, "finished with") {
-		t.Fatalf("validate breadcrumbs = %+v", crumbs)
+		t.Fatalf("file breadcrumbs = %+v", crumbs)
 	}
 	if !strings.Contains(crumbs[len(crumbs)-1].Line, "1 kept") {
-		t.Fatalf("validate line lacks the tally: %q", crumbs[len(crumbs)-1].Line)
+		t.Fatalf("file line lacks the tally: %q", crumbs[len(crumbs)-1].Line)
 	}
 }
 
@@ -509,9 +510,9 @@ func (e *wave4aEnv) deckFiledFor(t *testing.T, deckID int64) bool {
 	return filed
 }
 
-// #123: "Send my feedback" and "Let's discuss in the thread" (both the send action)
-// keep the deck open for the human, even one filed before; only "I'm done" files it.
-func TestWave4AFeedbackSendKeepsDeckOpenValidateFiles(t *testing.T) {
+// #123, #2405: a send keeps the deck open for the human, even one filed before, and the
+// former "validate" of a screen left open is a send; only filing files it.
+func TestWave4AFeedbackSendKeepsDeckOpenOnlyFilingFiles(t *testing.T) {
 	e := newWave4aEnv(t)
 	ctx := context.Background()
 	review := "to_review"
@@ -540,11 +541,11 @@ func TestWave4AFeedbackSendKeepsDeckOpenValidateFiles(t *testing.T) {
 	}
 
 	code, body = e.do(t, http.MethodPost, path, map[string]any{"action": "validate"})
-	if code != http.StatusOK {
-		t.Fatalf("validate status = %d body=%v", code, body)
+	if code != http.StatusOK || body["state"] != "open" || e.deckFiledFor(t, deckID) {
+		t.Fatalf("validate must send without filing: %d %v", code, body)
 	}
-	if body["state"] != "filed" || !e.deckFiledFor(t, deckID) {
-		t.Fatalf("validate must file the deck: %v", body)
+	if code, body = e.do(t, http.MethodPost, "/api/v3/ui/documents/file", map[string]any{"ids": []int64{deckID}}); code != http.StatusOK || !e.deckFiledFor(t, deckID) {
+		t.Fatalf("filing must file the deck: %d %v", code, body)
 	}
 }
 
@@ -636,7 +637,7 @@ func TestWave4AArchiveDoneWarnsDeckAuthors(t *testing.T) {
 		t.Fatalf("archive done woken = %v, want [author]", body["woken"])
 	}
 	crumbs := e.breadcrumbsFor(t, e.authorID)
-	if len(crumbs) != before+1 || !strings.Contains(crumbs[len(crumbs)-1].Line, "finished with") ||
+	if len(crumbs) != before+1 || !strings.Contains(crumbs[len(crumbs)-1].Line, "without answering (1 choice open)") ||
 		crumbs[len(crumbs)-1].Session == nil || *crumbs[len(crumbs)-1].Session != e.newSess {
 		t.Fatalf("archive done breadcrumbs = %+v", crumbs)
 	}
