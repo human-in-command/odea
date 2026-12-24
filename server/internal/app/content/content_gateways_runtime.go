@@ -109,7 +109,6 @@ func (s *Service) activateGatewayInTx(ctx context.Context, exactHash, legacyHash
 	return activated, nil
 }
 
-// requireGatewayPermission enforces the gateway's granular permission mode.
 func requireGatewayPermission(gw domain.GatewayRecord, allowed bool, action string) error {
 	if allowed {
 		return nil
@@ -133,7 +132,6 @@ func (s *Service) GetGatewayMe(ctx context.Context, actor domain.Actor) (domain.
 	return gw, nil
 }
 
-// GetGatewayThread returns the isolated thread view for an authenticated guest gateway.
 func (s *Service) GetGatewayThread(ctx context.Context, actor domain.Actor, afterID int64) (GuestView, error) {
 	gw, err := s.requireGatewayActor(ctx, actor)
 	if err != nil {
@@ -266,7 +264,6 @@ func (s *Service) AskGatewayQuestion(ctx context.Context, actor domain.Actor, in
 	return msgID, gw, nil
 }
 
-// gatewayAskOptions validates and serializes the options of a gateway question.
 func gatewayAskOptions(in GatewayAskInput) ([]byte, *int, error) {
 	if in.Recommended != nil && len(in.Options) == 0 {
 		return nil, nil, domain.InvalidInput(
@@ -329,7 +326,6 @@ func gatewayAskOptions(in GatewayAskInput) ([]byte, *int, error) {
 	return rawOpts, nil, nil
 }
 
-// appendGatewayQuestion appends the guest question request and touches the gateway.
 func (s *Service) appendGatewayQuestion(ctx context.Context, gw domain.GatewayRecord, body, summary string, optionsJSON []byte, recommended *int, now time.Time) (int64, error) {
 	thread, err := s.stores.Threads.GetThreadSummary(ctx, gw.ThreadID)
 	if err != nil {

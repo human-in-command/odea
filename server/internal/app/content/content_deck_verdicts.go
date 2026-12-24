@@ -14,14 +14,12 @@ import (
 	"odea/shared/apiv3"
 )
 
-// BlockVerdictInput is one verdict of a grouped call.
 type BlockVerdictInput struct {
 	BlockID int64
 	Status  *string
 	Version int
 }
 
-// SetBlockStatusInput carries parameters for setting an operator verdict on a block.
 type SetBlockStatusInput struct {
 	Status  *string
 	Version int
@@ -145,7 +143,6 @@ func (s *Service) writeDeckVerdict(ctx context.Context, threadID, deckID int64, 
 	return s.stores.Blocks.UpdateBlockStatus(ctx, threadID, blk.ID, statusPtr, in.Version, humanAgentID, nil, now)
 }
 
-// maxBlockVerdicts bounds the verdicts of one call.
 const maxBlockVerdicts = 200
 
 // verdictOrder checks the list of verdicts and returns the order to write them in,
@@ -238,7 +235,6 @@ func (s *Service) blockForVerdict(ctx context.Context, threadID, blockID int64) 
 	return blk, deck, nil
 }
 
-// checkBlockVerdictAllowed verifies the block accepts the requested verdict.
 func checkBlockVerdictAllowed(blk domain.Block, statusPtr *string) error {
 	if blk.Type == "section" {
 		return domain.InvalidInput(
@@ -270,7 +266,6 @@ func checkBlockVerdictAllowed(blk domain.Block, statusPtr *string) error {
 	return nil
 }
 
-// blockChoiceAllowed reports whether the verdict matches a panel choice key.
 func blockChoiceAllowed(choices []domain.DeckChoice, status string) bool {
 	for _, c := range choices {
 		if c.Key == status || domain.NormalizeDeckChoiceKey(c.Key) == status {

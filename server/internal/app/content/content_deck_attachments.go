@@ -15,7 +15,6 @@ import (
 
 // --- Multi-thread document attachment (deck_threads) ---
 
-// AttachDeckOptions controls optional attachment settings and pre-flight confirmations.
 type AttachDeckOptions struct {
 	AccessMode string
 	Confirm    bool
@@ -26,7 +25,6 @@ type AttachDeckOptions struct {
 	OpeningForOthers bool
 }
 
-// AttachDeckResult summarizes a deck attachment into a target thread.
 type AttachDeckResult struct {
 	DeckID              int64
 	Title               string
@@ -39,7 +37,6 @@ type AttachDeckResult struct {
 	MessageID           int64
 }
 
-// DetachDeckResult summarizes detaching a deck from an attached thread.
 type DetachDeckResult struct {
 	DeckID         int64
 	Title          string
@@ -226,7 +223,6 @@ func (s *Service) attachTargetPolicy(ctx context.Context, actor domain.Actor, ta
 	return targetPol, nil
 }
 
-// attachDeckPolicy resolves the deck and its policy info.
 func (s *Service) attachDeckPolicy(ctx context.Context, rawDocID int64, now time.Time) (int64, contentports.DeckPolicyInfo, error) {
 	deckID, err := s.stores.DeckThreadPolicies.ResolveDeckID(ctx, rawDocID)
 	if err != nil {
@@ -280,7 +276,6 @@ func (s *Service) attachDeckSessionFlags(ctx context.Context, actor domain.Actor
 	return inOrigin, inAnyAttached, inTarget, isOriginCreator, nil
 }
 
-// attachDeckActorIDs resolves the acting agent/session ids and display name.
 func (s *Service) attachDeckActorIDs(ctx context.Context, actor domain.Actor, now time.Time) (*int64, *int64, string, string, error) {
 	var (
 		actorAgentID   *int64
@@ -363,7 +358,6 @@ func (s *Service) detachDeckSessionFlags(ctx context.Context, actor domain.Actor
 	return inOrigin, inTarget, isOriginCreator, nil
 }
 
-// announceDeckDetachment records the system line of a detachment.
 func (s *Service) announceDeckDetachment(ctx context.Context, actor domain.Actor, targetThreadID, deckID int64, info contentports.DeckPolicyInfo, now time.Time) (int64, error) {
 	actorAgentID, actorSessionID, whoName, par, err := s.attachDeckActorIDs(ctx, actor, now)
 	if err != nil {

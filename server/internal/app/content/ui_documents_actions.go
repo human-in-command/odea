@@ -17,7 +17,6 @@ type UIDeckSystemMessage struct {
 	EventData     json.RawMessage
 }
 
-// UIFileDocumentItem describes a single deck to file for a user.
 type UIFileDocumentItem struct {
 	DeckID             int64
 	ThreadID           int64
@@ -27,34 +26,29 @@ type UIFileDocumentItem struct {
 	SystemMessage      *UIDeckSystemMessage
 }
 
-// UIFileDocumentNotification records a post-commit wakeup/end-of-review target.
 type UIFileDocumentNotification struct {
 	ThreadID int64
 	DeckID   int64
 	MsgID    int64
 }
 
-// FileUIDocumentsInput is the input to Service.FileUIDocuments.
 type FileUIDocumentsInput struct {
 	UserID int64
 	Now    time.Time
 	Items  []UIFileDocumentItem
 }
 
-// FileUIDocumentsResult reports which decks were filed, already filed, and notified.
 type FileUIDocumentsResult struct {
 	Filed         []int64
 	Already       []int64
 	Notifications []UIFileDocumentNotification
 }
 
-// UITakeOutDocumentItem describes a single deck to unfile or reset to new.
 type UITakeOutDocumentItem struct {
 	DeckID int64
 	State  string
 }
 
-// TakeOutUIDocumentsInput is the input to Service.TakeOutUIDocuments.
 type TakeOutUIDocumentsInput struct {
 	UserID     int64
 	Now        time.Time
@@ -62,7 +56,6 @@ type TakeOutUIDocumentsInput struct {
 	Items      []UITakeOutDocumentItem
 }
 
-// TakeOutUIDocumentsResult reports which decks were updated or already in the target state.
 type TakeOutUIDocumentsResult struct {
 	Done    []int64
 	Already []int64
@@ -173,7 +166,6 @@ func (s *Service) TakeOutUIDocuments(ctx context.Context, in TakeOutUIDocumentsI
 	return res, nil
 }
 
-// IsDeckVisibleInThread reports whether deckID is attached to threadID and visible to userID.
 func (s *Service) IsDeckVisibleInThread(ctx context.Context, userID, deckID, threadID int64) (bool, error) {
 	if userID <= 0 || deckID <= 0 || threadID <= 0 {
 		return false, nil

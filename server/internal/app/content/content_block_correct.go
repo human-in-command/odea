@@ -23,7 +23,6 @@ type CorrectBlockInput struct {
 	Reason       *string
 }
 
-// correctionRun holds the identities and the instant of one correction.
 type correctionRun struct {
 	blockID      int64
 	deckID       int64
