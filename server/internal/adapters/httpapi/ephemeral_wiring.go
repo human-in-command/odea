@@ -118,8 +118,8 @@ func (a uiContentAdapter) LoadOperatorHumanAgentIDs(ctx context.Context, userID,
 	return contenthttp.LoadOperatorHumanAgentIDs(ctx, a.svc, userID, primaryAgentID)
 }
 
-func (a uiContentAdapter) LoadOpenHumanDeckRemarks(ctx context.Context, deckID, threadID int64, humanIDs []int64, sinceRemID *int64) ([]domain.BlockRemark, error) {
-	return contenthttp.LoadOpenHumanDeckRemarks(ctx, a.svc, deckID, threadID, humanIDs, sinceRemID)
+func (a uiContentAdapter) DeckExit(ctx context.Context, actor domain.Actor, deck domain.Deck, threadID int64, humanIDs []int64) ([]domain.BlockRemark, bool, error) {
+	return a.svc.DeckExit(ctx, actor, deck, threadID, humanIDs)
 }
 
 func (a uiContentAdapter) BuildDeckReviewExitMessage(threadID int64, deck domain.Deck, whoName string, remarks []domain.BlockRemark) (string, domain.DocumentEvent, bool) {

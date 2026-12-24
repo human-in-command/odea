@@ -21,6 +21,7 @@ type fileRemarkPrep struct {
 	thread  domain.ThreadSummary
 	deck    domain.Deck
 	remarks []domain.BlockRemark
+	silent  bool // nothing to tell: no message and no line to the authors
 }
 
 func parseUniqueDocumentIDs(r *http.Request) ([]int64, error) {
@@ -95,13 +96,6 @@ func (h *Handler) loadFileRemarkPreps(
 		if it.DeckStateValue() == "filed" || it.DeckAudience() != "human" || it.DeckArchivedAt() != nil || it.DeckThreadState() != "open" {
 			continue
 		}
-		remarks, rErr := h.deps.ContentActions.LoadOpenHumanDeckRemarks(ctx, it.DeckRowID(), it.DeckThreadID(), humanIDs, nil)
-		if rErr != nil {
-			return 0, "", nil, rErr
-		}
-		if len(remarks) == 0 {
-			continue
-		}
 		th, thErr := h.deps.LoadThreadForDeckAction(ctx, actor, it.DeckThreadID(), true)
 		if thErr != nil {
 			continue
@@ -110,10 +104,18 @@ func (h *Handler) loadFileRemarkPreps(
 		if dErr != nil {
 			continue
 		}
+		remarks, tells, rErr := h.deps.ContentActions.DeckExit(ctx, actor, deck, it.DeckThreadID(), humanIDs)
+		if rErr != nil {
+			return 0, "", nil, rErr
+		}
+		if tells && len(remarks) == 0 {
+			continue
+		}
 		remarkPreps[it.DeckRowID()] = fileRemarkPrep{
 			thread:  th,
 			deck:    deck,
 			remarks: remarks,
+			silent:  !tells,
 		}
 	}
 	return humanAgentID, whoName, remarkPreps, nil
@@ -138,7 +140,7 @@ func (h *Handler) prepareUIFileDocumentInputs(
 			NotifyImmediate: notifyImmediate,
 		}
 		if !item.AlreadyFiled {
-			if prep, ok := remarkPreps[it.DeckRowID()]; ok {
+			if prep, ok := remarkPreps[it.DeckRowID()]; ok && !prep.silent {
 				item.RecordNotification = true
 				content, eventData, emit := h.deps.ContentActions.BuildDeckReviewExitMessage(prep.thread.ID, prep.deck, whoName, prep.remarks)
 				if emit {
@@ -153,7 +155,7 @@ func (h *Handler) prepareUIFileDocumentInputs(
 						EventData:     rawEventData,
 					}
 				}
-			} else if notifyImmediate {
+			} else if notifyImmediate && !prep.silent {
 				item.RecordNotification = true
 			}
 		}

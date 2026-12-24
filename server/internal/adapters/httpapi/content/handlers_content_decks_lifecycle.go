@@ -47,7 +47,7 @@ func (h *Handler) handleArchiveDeck(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	effectiveMode, myRemarks, err := h.deckArchivePrecheck(r.Context(), actor, threadID, deck, actorAgentID, done)
+	effectiveMode, myRemarks, tells, err := h.deckArchivePrecheck(r.Context(), actor, threadID, deck, actorAgentID, done)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -63,6 +63,7 @@ func (h *Handler) handleArchiveDeck(w http.ResponseWriter, r *http.Request) {
 		ActorAgentID:  actorAgentID,
 		WhoName:       whoName,
 		MyRemarks:     myRemarks,
+		Silent:        !tells,
 		EffectiveMode: effectiveMode,
 		Done:          done,
 		Now:           now,
@@ -85,7 +86,7 @@ func (h *Handler) handleArchiveDeck(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	woken := []string{}
-	if done && actor.Kind == domain.ActorOperator {
+	if done && tells && actor.Kind == domain.ActorOperator {
 		if names, werr := h.deps.Content.WarnDeckEnd(r.Context(), actor, threadID, deckID); werr == nil {
 			woken = append(woken, names...)
 		}
@@ -346,6 +347,7 @@ type deckArchiveParams struct {
 	ActorAgentID  int64
 	WhoName       string
 	MyRemarks     []domain.BlockRemark
+	Silent        bool // filing has nothing to tell: no message
 	EffectiveMode string
 	Done          bool
 	Now           time.Time
@@ -357,6 +359,7 @@ type deckArchiveParams struct {
 func (h *Handler) applyDeckArchive(ctx context.Context, p deckArchiveParams) (*int64, error) {
 	if p.Done && p.Actor.Kind == domain.ActorOperator {
 		content, eventData, emit := BuildDeckReviewExitMessage(p.Thread.ID, p.Deck, p.WhoName, p.MyRemarks)
+		emit = emit && !p.Silent
 		msgID, _, exitErr := h.deps.Content.FinalizeDeckReviewExit(
 			ctx, p.Actor.UserID, p.Thread, p.Deck, p.ActorAgentID, content, eventData, emit, p.EffectiveMode,
 		)
@@ -392,8 +395,8 @@ func (h *Handler) applyDeckArchive(ctx context.Context, p deckArchiveParams) (*i
 }
 
 // deckArchivePrecheck applies the domain refusals of the archive gesture and loads
-// the open human remarks a review exit must carry.
-func (h *Handler) deckArchivePrecheck(ctx context.Context, actor domain.Actor, threadID int64, deck domain.Deck, actorAgentID int64, done bool) (string, []domain.BlockRemark, error) {
+// the remarks a review exit must carry, and whether it has anything to tell.
+func (h *Handler) deckArchivePrecheck(ctx context.Context, actor domain.Actor, threadID int64, deck domain.Deck, actorAgentID int64, done bool) (string, []domain.BlockRemark, bool, error) {
 	if done && actor.Kind == domain.ActorOperator {
 		if ref := domain.CanEditAttachedDeck(domain.EditAttachedDeckInput{
 			IsOrigin:               deck.IsOrigin,
@@ -401,24 +404,24 @@ func (h *Handler) deckArchivePrecheck(ctx context.Context, actor domain.Actor, t
 			OriginHasActiveGateway: deck.OriginHasActiveGateway,
 			OriginThreadID:         deck.OriginThreadID,
 		}); ref != nil {
-			return "", nil, ref
+			return "", nil, false, ref
 		}
 	} else {
 		if ref := domain.CanArchiveDeckInThread(deck.IsOrigin, deck.OriginThreadID); ref != nil {
-			return "", nil, ref
+			return "", nil, false, ref
 		}
 	}
 	if err := h.deps.Content.CanEditDeck(ctx, actor, deck.OwnerAgent); err != nil {
-		return "", nil, err
+		return "", nil, false, err
 	}
 	effectiveMode := domain.EffectiveDeckAccessMode(deck.IsOrigin, deck.AccessMode, deck.OriginHasActiveGateway)
 	if !done || actor.Kind != domain.ActorOperator {
-		return effectiveMode, nil, nil
+		return effectiveMode, nil, true, nil
 	}
 	humanIDs := h.LoadOperatorHumanAgentIDs(ctx, actor.UserID, actorAgentID)
-	myRemarks, err := h.LoadOpenHumanDeckRemarks(ctx, deck.ID, threadID, humanIDs, nil)
+	myRemarks, tells, err := h.deps.Content.DeckExit(ctx, actor, deck, threadID, humanIDs)
 	if err != nil {
-		return "", nil, err
+		return "", nil, false, err
 	}
-	return effectiveMode, myRemarks, nil
+	return effectiveMode, myRemarks, tells, nil
 }
