@@ -92,10 +92,10 @@ export function bandFloor(m, { block, pause, still = false }) {
   return m.way > 0 ? m.run * (floors + pause) : floors - m.run * (floors + 1);
 }
 
-/** @param {number[]} ends in milliseconds @returns {Set<number>} the seconds too many end in to flash */
-export function crowdedSeconds(ends) {
+/** @param {number[]} ends in milliseconds @param {number} now @returns {Set<number>} the seconds too many caches just ended in to flash */
+export function crowdedSeconds(ends, now) {
   /** @type {Map<number, number>} */ const count = new Map();
-  for (const end of ends) count.set(Math.floor(end / 1000), (count.get(Math.floor(end / 1000)) || 0) + 1);
+  for (const end of ends.filter((e) => e <= now && now - e < 2000)) count.set(Math.floor(end / 1000), (count.get(Math.floor(end / 1000)) || 0) + 1);
   return new Set([...count].filter(([, n]) => n > FLASHES).map(([second]) => second));
 }
 

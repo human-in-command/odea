@@ -47,7 +47,7 @@ export function liveCircuit(g, columns, { then, still, light, V, unborn, colorOf
     if (life.opening > OPENING_S) life.opening = null;
   }
   const stand = columns.filter((c) => c.shaft && c.v.n.sess).map((c) => ({ ...c, ...signOf(c.v, then) }));
-  const crowded = crowdedSeconds(stand.map((c) => c.end).filter(Number.isFinite));
+  const crowded = crowdedSeconds(stand.map((c) => c.end), Date.now());
   const human = [...g.hviz.values()].find((h) => !h.n.invite && !h.n.teammate && Number.isFinite(h.n.x))?.n;
   const from = (/** @type {any} */ n) => Math.hypot(n.x - (human?.x || 0), n.z - (human?.z || 0));
   const farthest = Math.max(1, ...stand.map((c) => from(c.v.n)));
