@@ -51,6 +51,7 @@ var agentNews = []AgentNews{
 	{30, "Before working in a thread: odea recall <thread> (newer connector); not enough: odea read <thread> -n <count>. In a handoff note, cite the numbers of decisions and pinned documents, never copy them: Odea serves them."},
 	{31, "odea open --without-me now really leaves you out, as its help says: you are not woken in that thread nor can read it, and you keep the right to close it (odea close). It needs two --with participants at least, else it is refused (not_enough_participants)."},
 	{32, "A reply to one file of a message now says which (newer connector): \"reply to #12 · image 2/5 \"11-scene.png\" (#84)\", read it with odea file <thread> 84. Rank and total count the files of that message still there."},
+	{33, "The handoff note model has a new heading, \"Last actions and their results\": the last things you did with their exact results, and what was under way. See odea help handoff-note."},
 }
 
 // AgentNewsCatalog returns a copy of every announcement, oldest first.
