@@ -241,7 +241,7 @@ func TestForYouQueriesOnlyTheDecksTheScopeKeeps(t *testing.T) {
 }
 
 // A deck that waits for the human is a decision, with or without a question, and stays one
-// with every choice set until its answer is sent. A document to read never is. The turns
+// with every choice set until its answer is sent, unless its threads are closed. A document to read never is. The turns
 // are read at once, for all the decks.
 func TestForYouListsEveryWaitingDeckAsADeck(t *testing.T) {
 	question := "Which layout?"
@@ -260,6 +260,11 @@ func TestForYouListsEveryWaitingDeckAsADeck(t *testing.T) {
 					ready(r)
 					r.Question = &question
 				}),
+				scopeTestRow(6, "decide", func(r *httpx.DeckInboxQueryRow) { // every thread closed
+					ready(r)
+					r.ThreadState = "closed"
+					r.ThreadClosedAt = scopeTestTime(-time.Hour)
+				}),
 			},
 			toReview: map[int64]int{1: 2},
 		},
@@ -268,6 +273,7 @@ func TestForYouListsEveryWaitingDeckAsADeck(t *testing.T) {
 			2: {Turn: domain.DeckTurnHuman, Decisions: 3},
 			4: {Turn: domain.DeckTurnNone},
 			5: {Turn: domain.DeckTurnHuman, Decisions: 1},
+			6: {Turn: domain.DeckTurnHuman, Decisions: 1},
 		},
 	}
 	h := NewHandler(Deps{Content: bridge})
@@ -291,8 +297,8 @@ func TestForYouListsEveryWaitingDeckAsADeck(t *testing.T) {
 	if bridge.waitReads != 1 {
 		t.Fatalf("turns read %d times, want one read for all the decks", bridge.waitReads)
 	}
-	if got := scopeTestSorted(bridge.waitIDs); !reflect.DeepEqual(got, []int64{1, 2, 4, 5}) {
-		t.Fatalf("turns read for %v, want every deck the store returns (1, 2, 4 and 5)", got)
+	if got := scopeTestSorted(bridge.waitIDs); !reflect.DeepEqual(got, []int64{1, 2, 4, 5, 6}) {
+		t.Fatalf("turns read for %v, want every deck the store returns (1, 2, 4, 5 and 6)", got)
 	}
 }
 

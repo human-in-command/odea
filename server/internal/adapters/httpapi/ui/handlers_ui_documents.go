@@ -437,15 +437,10 @@ func selectForYouDeckItems(items []DeckInboxItem) ([]DeckInboxItem, []DeckInboxI
 			continue
 		}
 		// A deck that waits for the human stays until the answer is sent, even with every
-		// choice already set.
-		if it.asksHuman() {
-			if len(deckItems) < forYouDecksMax {
-				deckItems = append(deckItems, it)
-			}
-			continue
-		}
-		if it.row.Nature == "decide" {
-			if it.toReview > 0 && len(deckItems) < forYouDecksMax {
+		// choice already set. It leaves the pile while all its threads are closed.
+		if it.asksHuman() || it.row.Nature == "decide" {
+			waits := it.asksHuman() || it.toReview > 0
+			if waits && !it.allThreadsClosed() && len(deckItems) < forYouDecksMax {
 				deckItems = append(deckItems, it)
 			}
 			continue
