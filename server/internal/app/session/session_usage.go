@@ -489,7 +489,6 @@ func (s *Service) loadUsageMinutesThread(ctx context.Context, out *UsageSessionM
 	}
 }
 
-// usageCycleVolumes reads the volume of every readable quota cycle in one query.
 func (s *Service) usageCycleVolumes(ctx context.Context, ownerUserID int64, accounts []domain.UsageAccountInput, history []domain.QuotaHistorySample, now time.Time, unread *shared.UnreadParts) map[domain.QuotaSeriesKey]domain.UsageCycleVolume {
 	cycles := domain.PlanUsageQuotaCycles(accounts, history, now)
 	if len(cycles) == 0 {

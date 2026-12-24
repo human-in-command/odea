@@ -16,7 +16,6 @@ func ExtractSystemOS(raw []byte) string {
 	return strings.ToLower(strings.TrimSpace(v))
 }
 
-// ResolveSessionTool extracts the declared tool slug from session capabilities, falling back to agentType.
 func ResolveSessionTool(capsRaw []byte, agentType string) string {
 	if tool := strings.TrimSpace(domain.ReadCapabilities(capsRaw).Tool); tool != "" {
 		return tool
