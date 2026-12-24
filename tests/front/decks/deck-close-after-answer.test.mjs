@@ -122,7 +122,7 @@ function installFakeDom(fetchHandler) {
 const CHOICES = [{ key: 'kept', label: 'Keep it' }, { key: 'to_redo', label: 'Redo it', resume: true }];
 const panel = (id, status) => ({ id, type: 'text', content: 'A', status, choices: CHOICES });
 
-async function withDeck(refuse, use) {
+async function withDeck(refuse, use, doc = {}) {
   setAppLanguage('en');
   const posts = [];
   const restore = installFakeDom(async (url, opts) => {
@@ -137,7 +137,7 @@ async function withDeck(refuse, use) {
     let draft = '';
     const counts = { back: 0 };
     const state = {
-      doc: { id: 5, nature: 'decide', title: 'Deck', question: 'Which one?', state: 'ready', pending_remarks: 0, pending_remark_ids: [] },
+      doc: { id: 5, nature: 'decide', title: 'Deck', question: 'Which one?', state: 'ready', pending_remarks: 0, pending_remark_ids: [], ...doc },
       blocks: [panel(1, 'kept'), panel(2, 'to_review')],
       busy: false,
       sending: new Set(),
@@ -200,6 +200,15 @@ test('a remark sent with the answer closes the deck too', async () => {
     assert.equal(counts.back, 1);
     assert.equal(state.feedbackSent, true);
   });
+});
+
+test('a remark sent from a deck attached read-only keeps it open: its choices are made elsewhere', async () => {
+  await withDeck(200, async ({ actions, counts, setDraft, state }) => {
+    setDraft('one remark');
+    await actions.exitPast();
+    assert.equal(counts.back, 0);
+    assert.equal(state.feedbackSent, true);
+  }, { is_origin: false, origin_thread_id: 7, access_mode: 'read' });
 });
 
 test('"File without replying" closes the deck once the filing is confirmed; a refused filing keeps it open', async () => {

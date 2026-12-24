@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 import {
-  anchorToSend, answerAction, answerCount, answerLines, passageLeft, sendDeckAnswer, typedAnswers, typedBlockIds,
+  anchorToSend, answerCount, answerLines, passageLeft, sendDeckAnswer, typedAnswers, typedBlockIds,
 } from '../../../web/js/decks/decks-answer-pure.js';
 import { watchedDrafts } from '../../../web/js/decks/decks-review-pure.js';
 
@@ -32,10 +32,8 @@ test('the texts typed and not kept are listed in deck order, a blank one is noth
   ]);
 });
 
-test('a text typed and not kept is counted on "Send" and makes it a send, even with every choice made', () => {
+test('a text typed and not kept is counted on "Send"', () => {
   const blocks = [panel(1, 'kept'), panel(2, 'kept')];
-  assert.equal(answerAction({ blocks }), 'validate', 'every choice made, nothing typed: the deck is filed');
-  assert.equal(answerAction({ blocks, typed: 1 }), 'send', 'a text typed is a remark to send');
   assert.equal(answerCount({ blocks }), 2);
   assert.equal(answerCount({ blocks, typed: 1 }), 3, 'the text is on the number');
 });
@@ -53,15 +51,13 @@ test('the send goes in deck order: each text on its panel, then the general rema
   const blocks = [panel(1, 'kept'), panel(2, 'kept')];
   const drafts = draftStore({ 2: 'on two', 1: 'on one' }, 'general');
   const calls = [];
-  const result = await sendDeckAnswer({
+  await sendDeckAnswer({
     drafts, documentId: 9, blocks,
     postPanelRemark: async (id, text) => { calls.push(`panel:${id}:${text}`); },
     postRemark: async (text) => { calls.push(`general:${text}`); },
-    remarks: () => 0,
-    postFeedback: async (action) => { calls.push(`feedback:${action}`); return { comment: 'read' }; },
+    postFeedback: async () => { calls.push('feedback'); },
   });
-  assert.deepEqual(calls, ['panel:1:on one', 'panel:2:on two', 'general:general', 'feedback:send']);
-  assert.equal(result.action, 'send');
+  assert.deepEqual(calls, ['panel:1:on one', 'panel:2:on two', 'general:general', 'feedback']);
   assert.deepEqual(drafts.leftOnBlocks(), [], 'every text is kept as a remark: nothing waits in its field');
   assert.equal(drafts.document(), '');
 });
@@ -78,8 +74,7 @@ test('a refusal in the middle stops the send, keeps what left, and a retry sends
       sent.push(`${id}:${text}`);
     },
     postRemark: async () => {},
-    remarks: () => sent.length,
-    postFeedback: async () => { sent.push('feedback'); return { comment: 'read' }; },
+    postFeedback: async () => { sent.push('feedback'); },
   });
 
   await assert.rejects(send(), /refused/);
@@ -92,19 +87,17 @@ test('a refusal in the middle stops the send, keeps what left, and a retry sends
   assert.deepEqual(drafts.leftOnBlocks(), []);
 });
 
-test('a blank text sends nothing, and a deck with every choice made and nothing typed is filed', async () => {
+test('a blank text sends no remark, only the feedback', async () => {
   const blocks = [panel(1, 'kept')];
   const drafts = draftStore({ 1: '   ' });
   const calls = [];
-  const result = await sendDeckAnswer({
+  await sendDeckAnswer({
     drafts, documentId: 9, blocks,
     postPanelRemark: async (id) => { calls.push(`panel:${id}`); },
     postRemark: async () => { calls.push('general'); },
-    remarks: () => 0,
-    postFeedback: async (action) => { calls.push(`feedback:${action}`); return {}; },
+    postFeedback: async () => { calls.push('feedback'); },
   });
-  assert.deepEqual(calls, ['feedback:validate']);
-  assert.equal(result.action, 'validate');
+  assert.deepEqual(calls, ['feedback']);
 });
 
 test('an archived panel never counts nor sends its text', () => {
@@ -122,7 +115,7 @@ test('a text typed on a passage is sent with its passage', async () => {
     drafts: store, documentId: 9, blocks: [panel(1, null)],
     postPanelRemark: async (id, text, a) => { sent.push([id, text, a]); },
     anchorOf: (id) => (id === 1 ? anchor : null),
-    postRemark: async () => {}, remarks: () => 0, postFeedback: async () => ({}),
+    postRemark: async () => {}, postFeedback: async () => {},
   });
   assert.deepEqual(sent, [[1, 'a comment on the passage', anchor]]);
 });

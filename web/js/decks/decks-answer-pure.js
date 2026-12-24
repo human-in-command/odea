@@ -177,7 +177,6 @@ export function answerElsewhere(doc) {
 }
 
 /**
-/**
  * What is said once a remark left a deck attached read-only.
  * @param {readonly DeckBlock[] | null | undefined} blocks
  */
