@@ -80,7 +80,7 @@ func TestMoveBlock(t *testing.T) {
 			},
 		}
 		tx := &blockMoveStubTx{}
-		svc := NewService(tx, Stores{BlockMoves: repo}, nil, clk, domain.SecretKeyRing{})
+		svc := NewService(tx, Stores{BlockMoves: repo, DeckLifecycle: &roundOpenerStub{}}, nil, clk, domain.SecretKeyRing{})
 		zero := int64(0)
 		if err := svc.MoveBlock(context.Background(), op, 10, 2, 7, nil, MoveBlockInput{Version: 2, After: &zero}); err != nil {
 			t.Fatalf("unexpected error: %v", err)
@@ -103,7 +103,7 @@ func TestMoveBlock(t *testing.T) {
 			},
 		}
 		tx := &blockMoveStubTx{}
-		svc := NewService(tx, Stores{BlockMoves: repo}, nil, clk, domain.SecretKeyRing{})
+		svc := NewService(tx, Stores{BlockMoves: repo, DeckLifecycle: &roundOpenerStub{}}, nil, clk, domain.SecretKeyRing{})
 		selfID := int64(1)
 		err := svc.MoveBlock(context.Background(), op, 10, 1, 7, nil, MoveBlockInput{Version: 1, After: &selfID})
 		var ref *domain.Refusal
