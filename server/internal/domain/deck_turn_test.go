@@ -233,3 +233,19 @@ func TestDeckWarningsNeverAskARecommendationOfADecidedPanel(t *testing.T) {
 		}
 	}
 }
+
+// #2305: "N of the M … have no title" counts in M the panels still to decide only.
+func TestDeckWarningsCountUntitledPanelsAmongThoseStillToDecide(t *testing.T) {
+	choices := []DeckChoice{{Key: "a", Label: "A"}, {Key: "b", Label: "B"}}
+	kept, titled, plain := "a", "## Keep it?", "Body"
+	d := Deck{Blocks: []Block{
+		{ID: 1, Type: "text", Content: &plain, Choices: choices, Status: &kept},
+		{ID: 2, Type: "text", Content: &plain, Choices: choices},
+		{ID: 3, Type: "text", Content: &plain, Choices: choices},
+		{ID: 4, Type: "text", Content: &titled, Choices: choices},
+	}}
+	got := DeckWarnings(d)
+	if len(got) != 1 || !strings.HasPrefix(got[0].Message, "2 of the 3 decision panels still to decide have no title") {
+		t.Errorf("got %v", got)
+	}
+}
