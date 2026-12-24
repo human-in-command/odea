@@ -74,6 +74,29 @@ export function settledBy(item) {
 }
 
 /**
+ * A question that its thread's closing settled alone: no answer, no withdrawal, a closed thread.
+ * @param {HistoryItem} item
+ * @returns {boolean}
+ */
+export function settledByThread(item) {
+  return !item.answered_at && !item.withdrawn_at && !!item.thread_closed_at;
+}
+
+/**
+ * The second line of a settled question when its thread is closed: the words the first line
+ * does not already say. The first line says "no answer" for a question closed by its reader or
+ * an older one; for a question withdrawn by its author, this line says it. Null when the thread
+ * is open, or when the closing settled the question alone.
+ * @param {HistoryItem} item
+ * @returns {{ key: 'frise.thread_closed' | 'frise.thread_closed_no_answer' } | null}
+ */
+export function threadNote(item) {
+  if (!item.thread_closed_at || settledByThread(item)) return null;
+  const withdrawnUnanswered = !item.answered_at && settledBy(item) === 'withdrawn';
+  return { key: withdrawnUnanswered ? 'frise.thread_closed_no_answer' : 'frise.thread_closed' };
+}
+
+/**
  * The words of the answer given: the chosen options, then the text; empty when nothing was
  * answered.
  * @param {HistoryItem} item

@@ -12,7 +12,7 @@ import { refNodes, renderText } from '../messages/messages.js';
 import { tp, currentAppLanguage } from '../i18n/i18n-pure.js';
 import { formatDateTime, formatHourMinute } from '../core/formats-pure.js';
 import { splitOption } from './for-you-pure.js';
-import { answerWords, chosenOptions, isToday, settledBy, splitQuestion } from './for-you-frieze-pure.js';
+import { answerWords, chosenOptions, isToday, settledBy, settledByThread, splitQuestion, threadNote } from './for-you-frieze-pure.js';
 import { t } from '../i18n/i18n.js';
 
 /** @typedef {import('./for-you-frieze-pure.js').HistoryItem} HistoryItem */
@@ -26,12 +26,22 @@ export function whenText(iso) {
 
 /** @param {HistoryItem} item */
 function settledLine(item) {
+  if (settledByThread(item)) {
+    return h('p', { class: 'pt-fr-state by-closed' },
+      h('b', { text: tp('frise.thread_closed_no_answer', { date: whenText(item.thread_closed_at || '') }) }));
+  }
   const by = settledBy(item);
   const auto = item.auto;
   const at = item.answered_at || (auto && auto.sent_at) || item.withdrawn_at || item.created_at;
   const who = by === 'you' ? tp('frise.by_you', { name: item.answered_by_name || '' })
     : by === 'other' ? tp('frise.answered') : tp(`frise.by_${by}`);
   return h('p', { class: `pt-fr-state by-${by}` }, h('b', { text: who }), ` · ${whenText(at)}`);
+}
+
+/** @param {HistoryItem} item */
+function threadLine(item) {
+  const note = threadNote(item);
+  return note ? h('p', { class: 'pt-fr-thread-closed', text: tp(note.key, { date: whenText(item.thread_closed_at || '') }) }) : null;
 }
 
 /**
@@ -77,7 +87,7 @@ export function pastCard(item) {
       h('button', { class: 'pt-cfil', type: 'button', text: `· ${item.thread_subject || `#${item.thread_id}`}`,
         onclick: () => navigate(`/threads/${item.thread_id}`) })),
     settledLine(item),
-    item.thread_closed_at ? h('p', { class: 'pt-fr-thread-closed', text: tp('frise.thread_closed', { date: whenText(item.thread_closed_at) }) }) : null,
+    threadLine(item),
     title ? h('h2', { class: 'pt-ctitle' + (title.length > 140 ? ' pt-fr-long' : '') }, refNodes(title)) : null,
     body ? h('div', { class: 'pt-cbody pt-qtext deplie' }, renderText(body)) : null,
     choices(item),
