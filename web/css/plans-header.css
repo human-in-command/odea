@@ -58,11 +58,21 @@ header.top:has(#forfaits:not([hidden])) {
   }
 }
 
-@media (min-width: 1200px) and (max-width: 1539px) {
+@media (min-width: 1200px) and (max-width: 1599px) {
+  /* Above 1280 px the activity and handoff pills return to their full
+     labels; with the tabs they overflow the row by a few pixels at 1440 px,
+     and the looser spacing from 1540 px misses by a few pixels there too.
+     Tighten only this band — nothing is hidden, and wider or narrower
+     layouts keep their spacing. */
+  header.top { column-gap: 10px; }
+  .top .nav { gap: 2px; }
   .top .nav .tab {
-    padding: 6px 9px;
+    padding: 6px 6px;
     font-size: 12.5px;
   }
+  .state-stack { gap: 4px; }
+  .state-stack .act-btn,
+  .state-stack .ra-btn { padding: 0 8px; }
 }
 
 /* Between the phone header (single row, scrolling nav, up to 899 px) and the
