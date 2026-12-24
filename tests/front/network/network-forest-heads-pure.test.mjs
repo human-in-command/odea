@@ -1,0 +1,35 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { chainsOf } from '../../../web/js/network/network-forest-columns-pure.js';
+import { headsAt, workingAt } from '../../../web/js/network/network-forest-heads-pure.js';
+
+const T0 = Date.UTC(2026, 11, 24, 8, 0);
+const H = 3600000;
+const NOW = T0 + 4 * H;
+
+function life(over) {
+  return {
+    code: 'a', startMs: T0, endMs: Infinity, hibernatedMs: null, wokenMs: null, successorCode: null, succession: null,
+    efforts: [], context: [], activity: [], sess: { state: 'idle', hibernated: false, metrics: null, agent_type: 'codex' },
+    lifetimeMin: 60, working: false, ...over,
+  };
+}
+
+test('a head is at work when its column works at the displayed hour, not when it works only at the present', () => {
+  const columns = [{ chain: chainsOf([life({ activity: [[T0 + H - 5 * 60000, 3]] })])[0], place: { x: 10, z: 20 } }];
+  const past = T0 + H;
+  const atPast = workingAt(columns, past, NOW);
+  assert.equal(atPast.get('a'), true);
+  const headPast = headsAt(columns, { atMs: past, at: 300, works: atPast, rgbOf: () => [1, 0, 0], toolOf: (t) => t });
+  assert.deepEqual(headPast, [{ tool: 'codex', x: 10, y: 302, z: 20, work: true, rgb: [1, 0, 0] }]);
+  const atNow = workingAt(columns, NOW, NOW);
+  assert.equal(atNow.get('a'), false);
+  const headNow = headsAt(columns, { atMs: NOW, at: 300, works: atNow, rgbOf: () => [1, 0, 0], toolOf: (t) => t });
+  assert.equal(headNow[0].work, false);
+});
+
+test('a column without a session at the instant has no head', () => {
+  const columns = [{ chain: chainsOf([life({ startMs: T0 + H, endMs: T0 + 2 * H })])[0], place: { x: 0, z: 0 } }];
+  assert.deepEqual(workingAt(columns, T0, NOW), new Map());
+  assert.deepEqual(headsAt(columns, { atMs: T0, at: 0, works: new Map(), rgbOf: () => [0, 0, 0], toolOf: (t) => t }), []);
+});

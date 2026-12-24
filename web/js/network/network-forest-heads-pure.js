@@ -1,0 +1,43 @@
+// @ts-check
+
+import { columnAt, lifeAt, STATE } from './network-forest-columns-pure.js';
+
+/**
+ * @typedef {import('./network-forest-columns-pure.js').Life} Life
+ * @typedef {{ chain: Life[], place: { x: number, z: number } }} HeadColumn
+ * @typedef {{ tool: string, x: number, y: number, z: number, work: boolean, rgb: [number, number, number] }} Head
+ */
+
+/**
+ * @param {HeadColumn[]} columns
+ * @param {number} atMs the instant looked at
+ * @param {number} nowMs the present
+ * @returns {Map<string, boolean>} the sessions at work at the instant, by code: the state the columns draw then
+ */
+export function workingAt(columns, atMs, nowMs) {
+  /** @type {Map<string, boolean>} */
+  const out = new Map();
+  for (const column of columns) {
+    const life = lifeAt(column.chain, atMs);
+    if (life) out.set(life.code, columnAt(column.chain, atMs, nowMs).state === STATE.working);
+  }
+  return out;
+}
+
+/**
+ * @param {HeadColumn[]} columns
+ * @param {{ atMs: number, at: number, works: Map<string, boolean>, rgbOf: (code: string) => [number, number, number] | null, toolOf: (agentType: string) => string }} input
+ * @returns {Head[]} the heads of the columns with a session at the instant, at the height of the instant
+ */
+export function headsAt(columns, input) {
+  /** @type {Head[]} */
+  const out = [];
+  for (const column of columns) {
+    const life = lifeAt(column.chain, input.atMs);
+    const rgb = life ? input.rgbOf(life.code) : null;
+    if (!life || !rgb) continue;
+    out.push({ tool: input.toolOf(life.sess.agent_type), x: column.place.x, y: input.at + 2, z: column.place.z,
+      work: input.works.get(life.code) === true, rgb });
+  }
+  return out;
+}

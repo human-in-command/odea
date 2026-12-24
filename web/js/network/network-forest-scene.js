@@ -24,6 +24,7 @@ import { disposeHeads, frameHeads, makeHeads } from './network-forest-heads.js';
 import { PLACE_EVERY_MS } from './network-forest-names-pure.js';
 import { candidatesOf, followNames, layoutNames, makeNames } from './network-forest-names.js';
 import { toolOf } from './network-identity-pure.js';
+import { headsAt, workingAt } from './network-forest-heads-pure.js';
 export { NAME_RETURN_WAIT_MS } from './network-view-names-pure.js';
 import { lives } from './network-forest-time.js';
 
@@ -191,10 +192,10 @@ function step(v, now) {
   }
   updateInstant(v, minute);
   if (v.msg) frameMessages(v.msg, { atMs: minute + s.at * MINUTE, at: levelOf(s.at), dist: s.d, width: v.width, height: v.height,
-    focus: v.fk, dt, works: worksByRepo(v, minute + s.at * MINUTE) });
-  headsFrame(v, minute + s.at * MINUTE, levelOf(s.at));
+    focus: v.fk, dt, works: worksByRepo(v, minute + s.at * MINUTE, minute) });
+  headsFrame(v, minute + s.at * MINUTE, levelOf(s.at), minute);
   focusFrame(v, dt, s.pick ?? null);
-  namesFrame(v, minute + s.at * MINUTE, levelOf(s.at), s);
+  namesFrame(v, minute + s.at * MINUTE, levelOf(s.at), s, minute);
   v.renderer.render(v.scene, v.camera);
   drawHours(v, minute, levelOf(s.at));
   v.bar.update({ first: v.first, goal: s.goal, at: s.at, playing: s.play, lang: currentAppLanguage(), nowMs: minute });
@@ -502,19 +503,16 @@ function buildMessagesOf(v, input) {
  * @param {any} v
  * @param {number} atMs
  * @param {number} at the height of the instant
+ * @param {number} nowMs the present
  */
-function headsFrame(v, atMs, at) {
+function headsFrame(v, atMs, at, nowMs) {
   if (!v.heads || v.heads.light !== !!v.model.light) {
     if (v.heads) disposeHeads(v.heads);
     v.heads = makeHeads(v.THREE, !!v.model.light);
     v.scene.add(v.heads.group);
   }
-  const heads = [];
-  for (const c of v.columns) {
-    const life = lifeAt(c.chain, atMs);
-    const rgb = life && v.colour.get(life.code);
-    if (life && rgb) heads.push({ tool: toolOf(life.sess.agent_type), x: c.place.x, y: at + 2, z: c.place.z, work: v.model.works.get(life.code) === true, rgb });
-  }
+  const heads = headsAt(v.columns, { atMs, at, works: workingAt(v.columns, atMs, nowMs),
+    rgbOf: (/** @type {string} */ code) => v.colour.get(code) ?? null, toolOf });
   frameHeads(v.heads, heads, v.width, v.height);
 }
 
@@ -523,15 +521,17 @@ function headsFrame(v, atMs, at) {
  * @param {number} atMs
  * @param {number} at
  * @param {any} s the state of the view
+ * @param {number} nowMs the present
  */
-function namesFrame(v, atMs, at, s) {
+function namesFrame(v, atMs, at, s, nowMs) {
   const project = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ z) => {
     const p = new v.THREE.Vector3(x, y, z).project(v.camera);
     return { x: (p.x + 1) / 2 * v.width, y: (1 - p.y) / 2 * v.height, z: p.z };
   };
   if (Date.now() - v.names.layAt >= PLACE_EVERY_MS) {
     const data = { atMs, at, camera: v.camera.position, distance: s.d, width: v.width, height: v.height, columns: v.columns,
-      threads: v.msg ? v.msg.threads : [], subjects: v.model.threads, islands: v.msg ? v.msg.islands : [], works: v.model.works, chosen: s.pick ?? null };
+      threads: v.msg ? v.msg.threads : [], subjects: v.model.threads, islands: v.msg ? v.msg.islands : [],
+      works: workingAt(v.columns, atMs, nowMs), chosen: s.pick ?? null };
     const cand = candidatesOf(v.names, data, project);
     layoutNames(v.names, { inputs: cand.inputs, reserved: cand.reserved, width: v.width, height: v.height, distance: s.d,
       nowMs: Date.now() }, project);
@@ -542,13 +542,15 @@ function namesFrame(v, atMs, at, s) {
 /**
  * @param {any} v
  * @param {number} atMs
+ * @param {number} nowMs the present
  * @returns {Map<string, number>} the sessions at work in each project at the instant
  */
-function worksByRepo(v, atMs) {
+function worksByRepo(v, atMs, nowMs) {
+  const works = workingAt(v.columns, atMs, nowMs);
   const out = new Map();
   for (const c of v.columns) {
     const life = lifeAt(c.chain, atMs);
-    if (life && v.model.works.get(life.code) === true) out.set(c.chain[0].sess.repo, (out.get(c.chain[0].sess.repo) || 0) + 1);
+    if (life && works.get(life.code) === true) out.set(c.chain[0].sess.repo, (out.get(c.chain[0].sess.repo) || 0) + 1);
   }
   return out;
 }
