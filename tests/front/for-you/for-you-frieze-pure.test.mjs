@@ -2,8 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  NO_HISTORY, mergePage, settledBy, settledByThread, threadNote, answerWords, friezeRows, emphasis, visibleWindow, anchorAt,
-  scrollFor, arrowTarget, dayMark, projectColor, openingKey, waitingKey, nextKey, waitingProjects, filterRows, headlineCount, rowHeights, nearEdge, shownThreads, splitQuestion, distance,
+  NO_HISTORY, mergePage, settledBy, settledByThread, threadNote, answerWords, friezeRows, emphasis, anchorAt,
+  arrowTarget, dayMark, projectColor, openingKey, waitingKey, nextKey, waitingProjects, filterRows, headlineCount, shownThreads, splitQuestion, distance,
 } from '../../../web/js/for-you/for-you-frieze-pure.js';
 
 const item = (id, more = {}) => ({ request_id: id, thread_id: 1, thread_subject: 'S', content: `**Question ${id}?**`,
@@ -61,19 +61,6 @@ test('emphasis falls with the distance', () => {
   assert.deepEqual([0, 1, 3, 9].map((i) => emphasis(i, 0)), [0, 1, 2, 3]);
 });
 
-test('only the rows in view are drawn, the others keep their height', () => {
-  const heights = Array.from({ length: 6000 }, () => 60);
-  const w = visibleWindow(heights, 6000, 600, 0);
-  assert.deepEqual([w.start, w.end, w.above, w.below], [100, 110, 6000, 5890 * 60]);
-});
-
-test('rows arriving above leave the anchored row in place', () => {
-  const anchor = anchorAt(['a', 'b', 'c'], [50, 50, 50], 60);
-  assert.deepEqual(anchor, { key: 'b', delta: -10 });
-  assert.equal(scrollFor(anchor, ['new', 'a', 'b', 'c'], [50, 50, 50, 50]), 110);
-  assert.equal(scrollFor(anchor, ['a'], [50]), null);
-});
-
 test('a day is named only where it changes, and never today', () => {
   const now = new Date(2026, 0, 3, 15);
   const at = (/** @type {number} */ d) => new Date(2026, 0, d, 10).toISOString();
@@ -102,23 +89,6 @@ test('the arrows step over headings', () => {
   const rows = /** @type {any[]} */ ([{ kind: 'head' }, { kind: 'past' }, { kind: 'head' }, { kind: 'waiting' }]);
   assert.equal(arrowTarget(rows, 1, 1), 3);
   assert.equal(arrowTarget(rows, 1, -1), 1);
-});
-
-test('rows have one height, the open one aside, and a heading is never the anchor', () => {
-  const rows = [{ key: 'h-past', kind: 'head' }, { key: 'q1', kind: 'past' }, { key: 'q2', kind: 'past' }];
-  const heights = rowHeights(rows, 'q2');
-  assert.deepEqual(heights, [44, 64, 96]);
-  assert.deepEqual(rowHeights(rows, 'q2', 92), [44, 64, 92]);
-  const anchor = anchorAt(rows.map((r) => r.key), heights, 0, 0);
-  assert.deepEqual(anchor, { key: 'q1', delta: 44 });
-  // a page arrives under the heading: what was read stays where it was
-  assert.equal(scrollFor(anchor, ['h-past', 'q8', 'q9', 'q1', 'q2'], [44, 64, 64, 64, 96]), 128);
-});
-
-test('the next page is asked while the edge is near, at the very end too', () => {
-  const list = { scrollTop: 0, scrollHeight: 5000, clientHeight: 800 };
-  assert.equal(nearEdge('newer', list, 600), true);
-  assert.equal(nearEdge('older', list, 600), false);
 });
 
 test('six threads are kept, or three: the pinned first, then the latest one takes part in', () => {

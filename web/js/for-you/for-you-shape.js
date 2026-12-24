@@ -28,6 +28,14 @@ export function shapeNode() {
   return h('div', { class: 'pt-os', 'aria-hidden': 'true' });
 }
 
+/** A copy of the drawn shape, with names of its own, for the motion to fade out. */
+export function ghostShape(/** @type {HTMLElement} */ layer) {
+  const copy = /** @type {HTMLElement} */ (layer.cloneNode(true));
+  copy.innerHTML = copy.innerHTML.replace(/(id="|url\(#)(pt-os-[a-z]+)/g, '$1$2-ghost');
+  delete copy.dataset.key;
+  return copy;
+}
+
 /**
  * Draws the outline, the halo of the project and the gold lower edge.
  * @param {HTMLElement} layer

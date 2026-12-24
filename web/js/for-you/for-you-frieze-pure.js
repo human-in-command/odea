@@ -28,9 +28,6 @@ export const FRIEZE_QUERY = '(min-width: 1280px)';
 const EXPIRES = new Set(['sys-permissions', 'sys-disconnections']);
 /** More than a row can show: its end is cut by the screen. */
 const ROW_CHARS = 300;
-const HEAD_PX = 44;
-const ROW_PX = 64;
-const OPEN_PX = 96;
 
 /** @type {History} */
 export const NO_HISTORY = { items: [], next: null, previous: null };
@@ -258,75 +255,6 @@ export function distance(index, selected) {
 }
 
 /**
- * The rows to put in the page for a scroll position, and the empty heights that stand for the
- * others. `heights` holds one height per row (measured, or estimated).
- * @param {number[]} heights
- * @param {number} scrollTop
- * @param {number} viewport
- * @param {number} [overscan] pixels drawn beyond each edge
- */
-export function visibleWindow(heights, scrollTop, viewport, overscan = 300) {
-  const from = scrollTop - overscan;
-  const to = scrollTop + viewport + overscan;
-  let start = 0;
-  let above = 0;
-  while (start < heights.length && above + heights[start] <= from) above += heights[start++];
-  let end = start;
-  let shown = above;
-  while (end < heights.length && shown < to) shown += heights[end++];
-  let below = 0;
-  for (let i = end; i < heights.length; i++) below += heights[i];
-  return { start, end, above, below };
-}
-
-/**
- * The height of every row. They are fixed, the same for all but the open one, so a scroll
- * position is exact before anything is drawn.
- * @param {{ key: string, kind: string }[]} rows
- * @param {string | null} selected
- * @param {number} [open]
- */
-export function rowHeights(rows, selected, open = OPEN_PX) {
-  return rows.map((r) => (r.kind === 'head' ? HEAD_PX : r.key === selected ? open : ROW_PX));
-}
-
-/** @param {number[]} heights @param {number} index where that row starts */
-export function topOf(heights, index) {
-  let top = 0;
-  for (let i = 0; i < index; i++) top += heights[i];
-  return top;
-}
-
-/**
- * Where the list was: the first question at or under `offset` pixels from the top of the view,
- * so that rows arriving above do not move what is read. Never a heading: the first one stays
- * first whatever arrives under it.
- * @param {string[]} keys
- * @param {number[]} heights
- * @param {number} scrollTop
- * @param {number} [offset]
- * @returns {{ key: string, delta: number } | null}
- */
-export function anchorAt(keys, heights, scrollTop, offset = 0) {
-  let top = 0;
-  for (let i = 0; i < keys.length; i++) {
-    if (!keys[i].startsWith('h-') && top + heights[i] > scrollTop + offset) return { key: keys[i], delta: top - scrollTop };
-    top += heights[i];
-  }
-  return null;
-}
-
-/**
- * Whether the next page on a side is to be read.
- * @param {'older' | 'newer'} side
- * @param {{ scrollTop: number, scrollHeight: number, clientHeight: number }} list
- * @param {number} edge
- */
-export function nearEdge(side, { scrollTop, scrollHeight, clientHeight }, edge) {
-  return (side === 'newer' ? scrollTop : scrollHeight - scrollTop - clientHeight) < edge;
-}
-
-/**
  * The threads kept under the card: the pinned ones first, then the latest the user takes part
  * in; six, or three, or the few there are.
  * @template {{ last_activity_at?: string | null }} T
@@ -356,20 +284,6 @@ export function splitQuestion(content) {
   const sentence = /^.*?[.?!…](?=\s|$)/.exec(line);
   const first = sentence ? sentence[0] : line;
   return { title: readableExcerpt(first) || null, body: body.slice(first.length).trim() };
-}
-
-/**
- * The scroll position that puts the anchor back where it was; null when its row is gone.
- * @param {{ key: string, delta: number } | null} anchor
- * @param {string[]} keys
- * @param {number[]} heights
- */
-export function scrollFor(anchor, keys, heights) {
-  const at = anchor ? keys.indexOf(anchor.key) : -1;
-  if (at < 0 || !anchor) return null;
-  let top = 0;
-  for (let i = 0; i < at; i++) top += heights[i];
-  return Math.max(0, top - anchor.delta);
 }
 
 /**

@@ -173,6 +173,8 @@ const MODULES = [
   'for-you/for-you-fit.js',
   'for-you/for-you-frieze-pure.js',
   'for-you/for-you-frieze.js',
+  'for-you/for-you-motion-pure.js',
+  'for-you/for-you-motion.js',
   'for-you/for-you-governance.js',
   'for-you/for-you-ops.js',
   'for-you/for-you-past-card.js',

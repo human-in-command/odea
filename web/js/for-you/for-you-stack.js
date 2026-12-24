@@ -515,6 +515,7 @@ function push(direction, zone) {
  * @param {() => void} after
  */
 function exitCard(card, direction, after) {
+  if (card?.isConnected && card.closest('.pt-frise')) { ptState.callbacks.travelPile(after); return; }
   if (!card || !card.isConnected || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     after();
     return;

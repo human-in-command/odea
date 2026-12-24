@@ -47,7 +47,7 @@ import { newcomerGuide } from '../threads/newcomer-guide.js';
 import { PROGRESS_CHECK, ptQuestion } from './for-you-questions.js';
 import { ptThreadsReplies } from './for-you-threads.js';
 import { afterStack, drawStack } from './for-you-stack.js';
-import { followPile, forgetFrieze, mountFrieze, refreshFrieze, wholeTitle, WIDE } from './for-you-frieze.js';
+import { followPile, travelPile, forgetFrieze, mountFrieze, refreshFrieze, wholeTitle, WIDE } from './for-you-frieze.js';
 import { deckEntries, plainDecks } from './for-you-deck-pure.js';
 import {
   ptAlertsContext, updateForYouGauges, ptAssemblages, ptCompactions, ptDisconnections, ptHandoff,
@@ -449,6 +449,7 @@ Object.assign(ptState.callbacks, {
   ptQuestion,
   ptPost,
   stackDrawn: followPile,
+  travelPile,
   redraw: () => renderForYou(false),
 });
 

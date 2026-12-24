@@ -32,13 +32,11 @@
   border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); }
 
 /* -- the list ---------------------------------------------------------------- */
-.pt-fr-list { position: absolute; z-index: 1; left: var(--list-left); width: var(--list-w); top: 112px;
-  height: calc(var(--zone) - 112px); overflow-y: auto; overflow-anchor: none; scrollbar-width: none; outline: none;
-  -webkit-mask-image: linear-gradient(transparent, var(--text) 72px, var(--text) calc(100% - 80px), transparent);
-  mask-image: linear-gradient(transparent, var(--text) 72px, var(--text) calc(100% - 80px), transparent); }
+.pt-fr-list { position: absolute; z-index: 1; left: var(--list-left); width: var(--list-w); top: 112px; height: calc(var(--zone) - 112px);
+  overflow: hidden; outline: none; touch-action: pan-x; perspective: 1400px; perspective-origin: 72% calc(var(--axis) - 112px); }
 .pt-fr-list:focus-visible { box-shadow: inset 2px 0 0 var(--accent); }
-.pt-fr-head { box-sizing: border-box; height: 44px; padding: 16px 0 0 82px; font: italic 400 15px var(--serif); color: var(--muted); }
-.pt-fr-row { box-sizing: border-box; display: grid; grid-template-columns: 52px 30px minmax(0, 1fr); align-items: center;
+.pt-fr-head { box-sizing: border-box; position: absolute; left: 0; right: 0; top: calc(var(--axis) - 112px); margin-top: -22px; height: 44px; padding: 16px 0 0 82px; font: italic 400 15px var(--serif); color: var(--muted); }
+.pt-fr-row { box-sizing: border-box; position: absolute; left: 0; right: 0; top: calc(var(--axis) - 112px); margin-top: -32px; display: grid; grid-template-columns: 52px 30px minmax(0, 1fr); align-items: center;
   height: 64px; padding-right: 12px; overflow: hidden; cursor: pointer; }
 .pt-fr-time { font: 11px var(--mono); color: var(--faint); }
 .pt-fr-time b { display: block; font: italic 400 12px var(--serif); color: var(--muted); }
@@ -59,10 +57,10 @@
 .pt-fr-row.step-3 .pt-fr-q { color: var(--faint); }
 .pt-fr-row:hover .pt-fr-q { color: var(--text); }
 .pt-fr-by.by-you { color: var(--or-2, var(--warn)); }
-.pt-fr-row.step-0 { height: 96px; }
+.pt-fr-row.step-0 { height: 96px; margin-top: -48px; }
 .pt-fr-row.step-0 .pt-fr-mark::before { display: none; }
 .pt-fr-row.step-0 .pt-fr-mark i { outline: 1px solid var(--faint); outline-offset: 4px; }
-@media (max-width: 1599px) { .pt-fr-row.step-0 { height: 92px; } }
+@media (max-width: 1599px) { .pt-fr-row.step-0 { height: 92px; margin-top: -46px; } }
 .pt-fr-row.step-0 .pt-fr-who { font-size: 23px; line-height: 1.15; }
 .pt-fr-row.step-0 .pt-fr-q { display: block; margin-top: 6px; color: var(--muted); }
 .pt-fr-row.step-0 .pt-fr-time { color: var(--text); }
@@ -87,7 +85,7 @@
 /* -- the card: the text on the left, the answers hung from the middle line ----
    `:root #app` outranks the palette rules that square corners and gild the recommended key. */
 :root #app #view-pourtoi .pt-layout.pt-frise .pt-oc { position: absolute; z-index: 1; left: var(--card-left); width: var(--card-w);
-  top: var(--axis); max-width: none; min-height: 0; transform: translateY(-50%); box-sizing: border-box; display: block; margin: 0;
+  top: var(--axis); max-width: none; min-height: 0; translate: 0 -50%; box-sizing: border-box; display: block; margin: 0;
   padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; animation: none; }
 .pt-frise .pt-card::before, .pt-frise .pt-card::after { display: none; }
 .pt-oc-text { position: absolute; inset: 0 calc(var(--answers-w) + var(--text-margin)) 26px var(--text-margin); display: flex;
@@ -252,3 +250,10 @@
 @media (prefers-reduced-motion: no-preference) {
   .pt-fr-row .pt-fr-who, .pt-fr-row .pt-fr-q { transition: color .2s; }
 }
+
+/* -- the motion (#2359): what leaves, and the titles only passed by ------------- */
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-fr-ghost { pointer-events: none; }
+.pt-fr-pass { position: absolute; z-index: 2; left: calc(var(--card-left) + var(--text-margin)); width: calc(var(--card-w) - 2 * var(--text-margin));
+  top: var(--axis); translate: 0 -50%; pointer-events: none; opacity: 0; font: 400 24px var(--serif); color: var(--text-strong); }
+.pt-fr-pass b, .pt-fr-pass small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 400; }
+.pt-fr-pass small { font: 12.5px var(--sans); color: var(--muted); }

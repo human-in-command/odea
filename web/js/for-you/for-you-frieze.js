@@ -18,12 +18,13 @@ import { drawStack } from './for-you-stack.js';
 import { pastCard } from './for-you-past-card.js';
 import { dressCard, fitCard } from './for-you-card.js';
 import { drawShape, measureShape, shapeNode, tint } from './for-you-shape.js';
+import { centres } from './for-you-motion-pure.js';
+import { halt, leaving, paintWheel, play, position, running, wheelCard, wheelList } from './for-you-motion.js';
 import { drawFilter } from './for-you-filter.js';
 import { t } from '../i18n/i18n.js';
 import { formatDayMonth, formatHourMinute } from '../core/formats-pure.js';
 import {
-  FRIEZE_QUERY, NO_HISTORY, mergePage, friezeRows, emphasis, visibleWindow, anchorAt, rowHeights, topOf, nearEdge, scrollFor,
-  arrowTarget, dayMark, headlineCount, distance, openingKey, waitingKey, nextKey, waitingProjects, filterRows,
+  FRIEZE_QUERY, NO_HISTORY, mergePage, friezeRows, emphasis, arrowTarget, dayMark, headlineCount, distance, openingKey, waitingKey, nextKey, waitingProjects, filterRows,
 } from './for-you-frieze-pure.js';
 
 /** @typedef {import('./for-you-frieze-pure.js').Row} Row */
@@ -31,7 +32,8 @@ import {
 
 export const WIDE = window.matchMedia(FRIEZE_QUERY);
 const PAGE = 100;
-const EDGE_PX = 600;
+/** How close to an end of what is read the chosen row asks for more. */
+const NEAR_ROWS = 8;
 /** What stops somebody until the human acts: at the head of "waiting". */
 const URGENT = new Set(['pending_agent_invites', 'gateway_proposals', 'unapproved_repositories', 'permissions', 'disconnections']);
 
@@ -47,30 +49,14 @@ const view = {
   reading: false,
   again: false,
   epoch: 0,
-  scroll: 0, // where the list is: a detached node answers 0
-  placed: false,
+  stale: false,  // a read came in during a motion
+  moving: false, // the question is being changed: the pile does not speak twice
   drawn: '',     // the rows as last painted
   waitingSig: '', // the waiting set the history was last read for
   failed: /** @type {Parameters<typeof errorBox>[0] | null} */ (null), // the last read of the history
 };
 
-const LIST_TOP = 112;
-const geometry = () => view.sizes || measure();
-const measure = () => (view.sizes = measureShape());
-const line = () => Math.max(0, geometry().axis - geometry().rowHeight / 2 - LIST_TOP);
-const heights = () => rowHeights(view.rows, view.selected, geometry().rowHeight);
-const keys = () => view.rows.map((r) => r.key);
 const selectedIndex = () => view.rows.findIndex((r) => r.key === view.selected);
-
-/** Slides the list until the chosen row is level with the card. @param {boolean} [smooth] */
-function slide(smooth = true) {
-  const list = view.list;
-  const at = selectedIndex();
-  if (!list || at < 0) return;
-  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  list.scrollTo({ top: topOf(heights(), at), behavior: smooth && !still ? 'smooth' : 'auto' });
-  paint();
-}
 
 // -- reading the history ---------------------------------------------------------------
 
@@ -103,13 +89,9 @@ async function read(side) {
   } finally {
     view.reading = false;
     if (view.again) { view.again = false; read('first'); }
-    else if (more && side !== 'first' && view.list && near(side, view.list)) read(side);
+    else if (more && side !== 'first' && view.list) nearEnds();
   }
 }
-
-/** The room under the last row, which lets it reach the line, does not count as rows.
- * @param {'older' | 'newer'} side @param {HTMLElement} list */
-const near = (side, list) => nearEdge(side, list, EDGE_PX + (side === 'older' ? list.clientHeight : 0));
 
 /** A failed read is said above the list, with a way to ask again. */
 function showFailure() {
@@ -145,10 +127,8 @@ export function forgetFrieze() {
   view.selected = null;
   view.project = null;
   view.head = null;
-  view.placed = false;
   view.drawn = '';
   view.waitingSig = '';
-  view.scroll = 0;
   view.failed = null;
   view.list = null;
 }
@@ -239,54 +219,53 @@ function timeNode(row, above) {
     formatHourMinute(at, lang));
 }
 
-/** Draws the rows in view, between two empty heights. */
-function paint() {
+/** The row standing on the middle line. */
+const resting = (/** @type {number[]} */ middles) => middles[Math.max(0, selectedIndex())] || 0;
+
+/** Draws the rows around the middle line, and around `from` when a motion starts there. */
+function paint(/** @type {number | undefined} */ from = undefined) {
   const list = view.list;
   if (!list) return;
-  const hs = heights();
-  const at = line();
-  const height = geometry().zone - 112;
-  const win = visibleWindow(hs, list.scrollTop - at, height);
-  clear(list);
-  list.appendChild(h('div', { class: 'pt-fr-space', style: `height:${at + win.above}px` }));
-  for (let i = win.start; i < win.end; i++) list.appendChild(rowNode(view.rows[i], i));
-  list.appendChild(h('div', { class: 'pt-fr-space', style: `height:${win.below + Math.max(0, height - at)}px` }));
+  const middles = centres(view.rows);
+  paintWheel(list, view.rows, middles, { s: resting(middles), from, g: geometry() }, rowNode);
   if (view.selected) list.setAttribute('aria-activedescendant', `pt-fr-${view.selected}`);
 }
 
-/**
- * Changes the list while the row of `key` stays where it is on screen.
- * @param {string | null} key
- * @param {() => void} change
- */
-function keeping(key, change) {
-  const list = view.list;
-  const at = view.rows.findIndex((r) => r.key === key);
-  const offset = list && at >= 0 ? topOf(heights(), at) - list.scrollTop : null;
-  change();
-  paint();
-  const now = view.rows.findIndex((r) => r.key === key);
-  if (list && offset != null && now >= 0) {
-    list.scrollTop = Math.max(0, topOf(heights(), now) - offset);
-    paint();
-  }
+/** The next page is read while the chosen row is near an end. */
+function nearEnds() {
+  const at = selectedIndex();
+  if (view.rows.length - at < NEAR_ROWS) read('older');
+  if (at < NEAR_ROWS) read('newer');
 }
 
-/** What is read: the open row while it is in view, else the top. */
-function anchorNow() {
+/**
+ * Changes what is chosen, and moves there from where the list stands.
+ * @param {() => void} change
+ */
+function travel(change) {
+  const before = centres(view.rows);
+  const from = position() ?? resting(before);
+  const chosen = view.selected;
+  halt();
+  const ghost = leaving(openCard(), view.shape);
+  view.moving = true;
+  try { change(); } finally { view.moving = false; }
   const list = view.list;
-  if (!list || !view.placed) return null;
-  const hs = heights();
-  const open = topOf(hs, Math.max(0, selectedIndex())) - list.scrollTop;
-  const above = line();
-  return anchorAt(keys(), hs, list.scrollTop, open >= -above && open < list.clientHeight - above ? open : 0);
+  const layout = list && list.parentElement;
+  if (!list || !layout || view.selected === chosen) { paint(); return; }
+  paint(from);
+  const middles = centres(view.rows);
+  play({ layout, list, rows: view.rows, middles, from, to: Math.max(0, selectedIndex()), g: geometry(), card: openCard(),
+    shape: view.shape, ghost, done: () => {
+      if (view.stale) { view.stale = false; update(); } else paint();
+      nearEnds();
+    } });
 }
 
 /** With nothing chosen, or its row gone: the row opened on arrival. */
 function ensureSelected() {
   if (view.rows.some((r) => r.key === view.selected)) return;
   view.selected = openingKey(view.rows);
-  view.placed = false;
 }
 
 /** The rows of the chosen project; the open one stays while an answer is begun on it. */
@@ -298,38 +277,26 @@ function shownRows() {
   return kept ? [kept, ...rows] : rows;
 }
 
-/** New rows, the list staying where it was. */
+/** New rows: the chosen one stays on the middle line, whatever arrives around it. */
 function update() {
-  const list = view.list;
-  const anchor = anchorNow();
+  // a read arriving during a motion neither stops it nor changes where it ends
+  if (running()) { view.stale = true; return; }
   view.rows = shownRows();
   ensureSelected();
   drawHead();
   // an unchanged list is left alone: a click in progress keeps its row
   const drawn = JSON.stringify([view.rows, view.selected]);
-  if (list && drawn !== view.drawn) {
+  if (view.list && drawn !== view.drawn) {
     view.drawn = drawn;
-    paint();
-    const top = scrollFor(anchor, keys(), heights());
-    if (top != null && view.placed) list.scrollTop = top;
-    else placeFirst();
     paint();
   }
   showSelected();
 }
 
-/** Brings the open row level with the card. */
-function placeFirst() {
-  if (!view.list || !view.selected) return;
-  view.placed = true;
-  paint();
-  slide(false);
-}
-
 /** The filter by project, under the title. */
 function drawHead() {
   if (view.head) drawFilter(view.head, waitingProjects(buildRows()), view.project, geometry().listWidth,
-    (name) => { view.project = name; view.placed = false; update(); });
+    (name) => { view.project = name; update(); });
 }
 
 // -- the card ---------------------------------------------------------------------------
@@ -446,17 +413,18 @@ export function openRow(key) {
   const section = row.kind === 'system' ? sectionOf(row) : null;
   // the blocks kept above the card are only reached, not opened
   if (row.kind === 'system' && !section) { goToSystem(row); return; }
-  keeping(row.key, () => { view.selected = row.key; });
-  const zone = $('#view-pourtoi .pt-stack');
-  if (row.rid != null && row.kind !== 'past' && zone) {
-    if (row.kind === 'later') writeLater(bringBackLate(readLater(), row.rid));
-    ptState.peek = null;
-    ptState.current = row.rid;
-    drawStack(zone);
-    keeping(row.key, () => { view.rows = shownRows(); });
-  }
-  showSelected();
-  slide();
+  travel(() => {
+    view.selected = row.key;
+    const zone = $('#view-pourtoi .pt-stack');
+    if (row.rid != null && row.kind !== 'past' && zone) {
+      if (row.kind === 'later') writeLater(bringBackLate(readLater(), row.rid));
+      ptState.peek = null;
+      ptState.current = row.rid;
+      drawStack(zone);
+      view.rows = shownRows();
+    }
+    showSelected();
+  });
 }
 
 /**
@@ -478,20 +446,28 @@ function goToSystem(row) {
   setTimeout(() => target.classList.remove('pt-fr-flash'), 1600);
 }
 
-/** The pile was redrawn by one of its own gestures: the list follows its top card. */
-export function followPile() {
-  if (!WIDE.matches || !view.list) return;
+/** What the top card of the pile now says is chosen. */
+function followTop() {
   const rid = ptState.peek || ptState.current;
   const row = view.rows.find((r) => r.rid === rid);
   const chosen = view.rows[selectedIndex()];
   // a settled question or a system request being read stays until another row is chosen
   const held = !!chosen && (chosen.kind === 'past' || (chosen.kind === 'system' && !!chosen.urgent));
-  const next = row && !held ? row.key : view.selected;
-  const moved = next !== view.selected;
-  keeping(next, () => { view.selected = next; view.rows = shownRows(); });
+  if (row && !held) view.selected = row.key;
+  view.rows = shownRows();
   drawHead();
   showSelected();
-  if (moved) slide();
+}
+
+/** The pile was redrawn by one of its own gestures: the list follows its top card. */
+export function followPile() {
+  if (WIDE.matches && view.list && !view.moving) travel(followTop);
+}
+
+/** A gesture that takes the top card away: beside the list it is the same motion (#2359). */
+export function travelPile(/** @type {() => void} */ after) {
+  if (!WIDE.matches || !view.list) after();
+  else travel(() => { after(); followTop(); });
 }
 
 // -- wiring ------------------------------------------------------------------------------
@@ -502,37 +478,35 @@ const rowAt = (target) => {
   return node ? view.rows.find((r) => r.key === node.dataset.key) : undefined;
 };
 
-/** @param {KeyboardEvent} ev */
-function onKey(ev) {
-  if (ev.key !== 'ArrowUp' && ev.key !== 'ArrowDown') return;
-  ev.preventDefault();
-  const to = arrowTarget(view.rows, Math.max(0, selectedIndex()), ev.key === 'ArrowUp' ? -1 : 1);
-  const row = view.rows[to];
-  if (!row) return;
-  openRow(row.key);
+/** Opens the question `steps` away, stopping at both ends. */
+function move(/** @type {number} */ steps) {
+  const from = Math.max(0, selectedIndex());
+  let at = from;
+  for (let i = 0; i < Math.abs(steps); i++) at = arrowTarget(view.rows, at, Math.sign(steps));
+  if (at !== from) openRow(view.rows[at].key);
 }
 
-function onScroll() {
-  const list = /** @type {HTMLElement} */ (view.list);
-  if (!list.isConnected) return;
-  view.scroll = list.scrollTop;
-  paint();
-  if (near('older', list)) read('older');
-  if (near('newer', list)) read('newer');
+/** @param {KeyboardEvent} ev */
+function onKey(ev) {
+  if ((ev.key !== 'ArrowUp' && ev.key !== 'ArrowDown') || ev.defaultPrevented || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  // the arrows stay with a field while the cursor is in it
+  const held = /** @type {Element} */ (ev.target).closest?.('input, textarea, select, [contenteditable], [role="dialog"], dialog');
+  if (held || !view.list?.isConnected || !$('#view-pourtoi.on .pt-frise')) return;
+  ev.preventDefault();
+  move(ev.key === 'ArrowUp' ? -1 : 1);
 }
 
 function buildList() {
   const list = h('div', { class: 'pt-fr-list', role: 'listbox', tabindex: '0', 'aria-label': tp('frise.list_aria') });
-  list.addEventListener('scroll', onScroll, { passive: true });
-  // at an end nothing scrolls any more: the wheel still asks, after a failed read for instance
-  list.addEventListener('wheel', onScroll, { passive: true });
-  list.addEventListener('keydown', onKey);
+  wheelList(list, (steps) => { move(steps); nearEnds(); });
   list.addEventListener('click', (/** @type {MouseEvent} */ ev) => {
     const row = rowAt(ev.target);
     if (row) openRow(row.key);
   });
   return list;
 }
+
+document.addEventListener('keydown', onKey);
 
 /**
  * Puts the list beside the card of a freshly drawn screen, and reads the history again.
@@ -548,7 +522,6 @@ export function mountFrieze(layout, arriving = false) {
     && !drafting()) view.selected = null;
   const list = view.list || (view.list = buildList());
   const head = view.head || (view.head = h('div', { class: 'pt-fr-head-bar' }));
-  const scroll = view.scroll;
   layout.classList.add('pt-frise');
   const g = arriving ? measure() : geometry();
   if (arriving) view.selected = waitingKey(view.rows, view.selected);
@@ -557,10 +530,10 @@ export function mountFrieze(layout, arriving = false) {
     layout.style.setProperty(name, `${value}px`);
   }
   layout.prepend(view.shape, head, list);
-  list.scrollTop = scroll;
+  if (!layout.dataset.wheel) { layout.dataset.wheel = '1'; wheelCard(layout); }
   showFailure();
+  if (arriving) halt();
   view.drawn = '';
-  if (arriving) view.placed = false;
   update();
   view.waitingSig = waitingSignature();
   read('first');
