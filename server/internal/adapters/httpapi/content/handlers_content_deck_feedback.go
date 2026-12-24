@@ -11,8 +11,9 @@ import (
 	"odea/shared/apiv3"
 )
 
-// decodeDeckFeedbackRequest reads the feedback body: the action ("send" or
-// "validate", their French spellings accepted) and the remark the round starts at.
+// decodeDeckFeedbackRequest reads the feedback body: the action, "send" (its French
+// spelling accepted), and the remark the round starts at. "validate" is read as "send":
+// a screen left open through an upgrade must not lose an answer.
 func decodeDeckFeedbackRequest(w http.ResponseWriter, r *http.Request) (string, *int64, error) {
 	var body feedbackBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
@@ -20,16 +21,14 @@ func decodeDeckFeedbackRequest(w http.ResponseWriter, r *http.Request) (string, 
 	}
 	action := strings.ToLower(strings.TrimSpace(body.Action))
 	switch action {
-	case string(domain.DeckFeedbackActionSend), "envoyer":
+	case string(domain.DeckFeedbackActionSend), "envoyer", "validate", "valider":
 		action = string(domain.DeckFeedbackActionSend)
-	case string(domain.DeckFeedbackActionValidate), "valider":
-		action = string(domain.DeckFeedbackActionValidate)
 	default:
 		return "", nil, domain.InvalidInput(
 			apiv3.CodeInvalidField,
 			"Invalid feedback action.",
-			"Use \"send\" or \"validate\".",
-			apiv3.FieldProblem{Name: "action", Problem: "must be 'send' or 'validate'"},
+			"Use \"send\".",
+			apiv3.FieldProblem{Name: "action", Problem: "must be 'send'"},
 		)
 	}
 	sinceRemID := body.SinceRemarkID
@@ -100,34 +99,19 @@ func (h *Handler) handleUIDeckFeedback(w http.ResponseWriter, r *http.Request) {
 
 	comment := string(domain.DeckFeedbackCommentOf(deck))
 
-	var msgIDPtr *int64
-	if domain.DeckFeedbackAction(action) == domain.DeckFeedbackActionSend {
-		content, eventData := buildDeckFeedbackMessage(threadID, deck, whoName, myRemarks)
-		msgIDPtr, err = h.deps.Content.SendDeckFeedback(
-			r.Context(), actor.UserID, th, threadID, deck, humanAgentID, content, eventData, effectiveMode,
-		)
-		if err != nil {
-			httpx.WriteError(w, r, h.deps.Logger, err)
-			return
-		}
-	} else {
-		// Validate & file: keep open human remarks unresolved so the author sees them,
-		// emit the feedback summary when remarks exist (read and decide), and file the deck.
-		content, eventData, emit := BuildDeckReviewExitMessage(th.ID, deck, whoName, myRemarks)
-		var exitErr error
-		msgIDPtr, comment, exitErr = h.deps.Content.FinalizeDeckReviewExit(
-			r.Context(), actor.UserID, th, deck, humanAgentID, content, eventData, emit, effectiveMode,
-		)
-		if exitErr != nil {
-			httpx.WriteError(w, r, h.deps.Logger, exitErr)
-			return
-		}
+	content, eventData := buildDeckFeedbackMessage(threadID, deck, whoName, myRemarks, effectiveMode == domain.DeckAccessModeRead)
+	msgIDPtr, err := h.deps.Content.SendDeckFeedback(
+		r.Context(), actor.UserID, th, threadID, deck, humanAgentID, content, eventData, effectiveMode,
+	)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
 	}
 
 	if msgIDPtr != nil {
 		h.deps.PublishThreadMessageWakeup(r.Context(), threadID, *msgIDPtr, domain.MessageKindSystem)
 	}
-	woken := h.warnDeckFeedbackReaders(r.Context(), actor, threadID, deck, action, msgIDPtr != nil)
+	woken := h.warnDeckFeedbackReaders(r.Context(), actor, threadID, deck)
 	h.deps.WakeHibernatedThread(r.Context(), threadID)
 	httpx.WriteJSON(w, http.StatusOK, deckFeedbackActionToJSON(action, deckID, threadID, msgIDPtr, comment, woken))
 }
@@ -149,8 +133,8 @@ func closedRound(deck domain.Deck) int {
 
 // buildDeckFeedbackMessage builds the thread system message of a human sending
 // feedback on a deck, with the event data that carries its summary.
-func buildDeckFeedbackMessage(threadID int64, deck domain.Deck, whoName string, remarks []domain.BlockRemark) (string, domain.DocumentEvent) {
-	shortSummary, detail := BuildFeedbackSummaries(deck, deck.Blocks, remarks)
+func buildDeckFeedbackMessage(threadID int64, deck domain.Deck, whoName string, remarks []domain.BlockRemark, readOnly bool) (string, domain.DocumentEvent) {
+	shortSummary, detail := BuildFeedbackSummaries(deck, deck.Blocks, remarks, readOnly)
 	eventData := domain.DocumentEvent{
 		Actor:      domain.HumanEventActor(whoName),
 		Deck:       true,
@@ -176,25 +160,15 @@ func buildDeckFeedbackMessage(threadID int64, deck domain.Deck, whoName string, 
 	return content, eventData
 }
 
-// warnDeckFeedbackReaders leaves the targeted breadcrumbs of a deck review
-// validate or send, and returns who they woke.
-func (h *Handler) warnDeckFeedbackReaders(ctx context.Context, actor domain.Actor, threadID int64, deck domain.Deck, action string, posted bool) []string {
+// warnDeckFeedbackReaders leaves the targeted breadcrumbs of a send for the authors
+// who do not receive the thread message, and returns who they woke.
+func (h *Handler) warnDeckFeedbackReaders(ctx context.Context, actor domain.Actor, threadID int64, deck domain.Deck) []string {
 	woken := []string{}
 	if h.deps.Content == nil {
 		return woken
 	}
-	if domain.DeckFeedbackAction(action) == domain.DeckFeedbackActionValidate {
-		if names, err := h.deps.Content.WarnDeckEnd(ctx, actor, threadID, deck.ID); err == nil {
-			woken = append(woken, names...)
-		}
-	} else if !posted {
-		if names, err := h.deps.Content.WarnDeckFeedback(ctx, actor, threadID, deck.ID, false); err == nil {
-			woken = append(woken, names...)
-		}
-	} else if !deck.IsOrigin {
-		if names, err := h.deps.Content.WarnDeckFeedback(ctx, actor, threadID, deck.ID, true); err == nil {
-			woken = append(woken, names...)
-		}
+	if names, err := h.deps.Content.WarnDeckFeedback(ctx, actor, threadID, deck.ID); err == nil {
+		woken = append(woken, names...)
 	}
 	return woken
 }

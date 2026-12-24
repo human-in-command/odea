@@ -46,7 +46,7 @@ func TestDeckFeedbackActionJSONWireShape(t *testing.T) {
 // handler built inline before the message was split out.
 func TestBuildDeckFeedbackMessage(t *testing.T) {
 	deck := domain.Deck{ID: 5, ThreadID: 20, Title: "Plan", Nature: "read"}
-	content, data := buildDeckFeedbackMessage(20, deck, "Louis", []domain.BlockRemark{{ID: 1, Body: "Seule"}})
+	content, data := buildDeckFeedbackMessage(20, deck, "Louis", []domain.BlockRemark{{ID: 1, Body: "Seule"}}, false)
 	wantContent := "Louis sent feedback on \"Plan\" (1 remark) — odea deck read 20 5\n- **Remarks (1)**:\n  - Global: Seule"
 	if content != wantContent {
 		t.Errorf("content changed\n got: %q\nwant: %q", content, wantContent)
@@ -59,7 +59,7 @@ func TestBuildDeckFeedbackMessage(t *testing.T) {
 		t.Errorf("event changed\n got: %+v\nwant: %+v", data, want)
 	}
 
-	content, data = buildDeckFeedbackMessage(20, domain.Deck{ID: 5, Title: "Plan", Round: 3}, "Louis", nil)
+	content, data = buildDeckFeedbackMessage(20, domain.Deck{ID: 5, Title: "Plan", Round: 3}, "Louis", nil, false)
 	if want := "Louis sent feedback on \"Plan\" — odea deck read 20 5"; content != want {
 		t.Errorf("empty content changed\n got: %q\nwant: %q", content, want)
 	}
@@ -84,7 +84,7 @@ func TestBuildDeckFeedbackMessageDatesClosedRound(t *testing.T) {
 		"reviewed round 2 closes round 2": {domain.Deck{ID: 5, Title: "Plan", State: "reviewed", Round: 2}, 2},
 	}
 	for name, c := range cases {
-		_, data := buildDeckFeedbackMessage(20, c.deck, "Louis", nil)
+		_, data := buildDeckFeedbackMessage(20, c.deck, "Louis", nil, false)
 		if data.Round != c.want {
 			t.Errorf("%s: feedback Round = %d, want %d", name, data.Round, c.want)
 		}
@@ -94,13 +94,17 @@ func TestBuildDeckFeedbackMessageDatesClosedRound(t *testing.T) {
 // #1915: a review exit closes the same round as a feedback, its message dates that round.
 func TestBuildDeckReviewExitMessageDatesClosedRound(t *testing.T) {
 	deck := domain.Deck{ID: 5, Title: "Plan", Nature: string(domain.DeckNatureDecide), State: "draft", Round: 3}
-	_, data, emit := BuildDeckReviewExitMessage(20, deck, "Louis", nil)
+	left := []domain.BlockRemark{{ID: 1, Body: "Left"}}
+	_, data, emit := BuildDeckReviewExitMessage(20, deck, "Louis", left)
 	if !emit || data.Round != 2 {
 		t.Errorf("draft round 3 exit: emit=%v Round=%d, want emit and Round 2", emit, data.Round)
 	}
 	deck.State, deck.Round = "ready", 3
-	_, data, _ = BuildDeckReviewExitMessage(20, deck, "Louis", nil)
+	_, data, _ = BuildDeckReviewExitMessage(20, deck, "Louis", left)
 	if data.Round != 3 {
 		t.Errorf("ready round 3 exit: Round=%d, want 3", data.Round)
+	}
+	if _, _, emit := BuildDeckReviewExitMessage(20, deck, "Louis", nil); emit {
+		t.Error("filing without a remark posts no thread message")
 	}
 }

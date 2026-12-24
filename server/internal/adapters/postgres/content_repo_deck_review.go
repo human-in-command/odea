@@ -106,18 +106,34 @@ func (r *ContentRepo) ListOperatorHumanAgentIDs(ctx context.Context, userID int6
 	return ids, nil
 }
 
-func (r *ContentRepo) SetDeckStateOnFeedbackSend(ctx context.Context, deckID int64, state string, now time.Time) error {
-	q := QuerierFromContext(ctx, r.pool)
-	_, err := q.Exec(ctx, `
-		UPDATE decks SET state = $1, reviewed_at = $2 WHERE id = $3
-	`, state, now, deckID)
-	return err
+func (r *ContentRepo) DeckAnswered(ctx context.Context, deckID int64) (bool, error) {
+	var (
+		state string
+		round int
+		at    *int
+	)
+	if err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
+		SELECT state, round, answered_round FROM decks WHERE id = $1
+	`, deckID).Scan(&state, &round, &at); err != nil {
+		return false, fmt.Errorf("read the answer of deck %d: %w", deckID, err)
+	}
+	return domain.DeckAnswered(state, round, at), nil
 }
 
-func (r *ContentRepo) SetDeckStateOnReviewExit(ctx context.Context, deckID int64, state string, now time.Time) error {
+func (r *ContentRepo) SetDeckStateOnFeedbackSend(ctx context.Context, deckID int64, state string, now time.Time) error {
+	return r.closeDeckRound(ctx, deckID, state, true, now)
+}
+
+func (r *ContentRepo) SetDeckStateOnReviewExit(ctx context.Context, deckID int64, state string, answered bool, now time.Time) error {
+	return r.closeDeckRound(ctx, deckID, state, answered, now)
+}
+
+func (r *ContentRepo) closeDeckRound(ctx context.Context, deckID int64, state string, answered bool, now time.Time) error {
 	q := QuerierFromContext(ctx, r.pool)
 	_, err := q.Exec(ctx, `
-		UPDATE decks SET state = $1, reviewed_at = $2 WHERE id = $3
-	`, state, now, deckID)
+		UPDATE decks SET state = $1, reviewed_at = $2,
+			answered_round = CASE WHEN NOT $3 THEN answered_round WHEN $1 = 'draft' THEN round - 1 ELSE round END
+		WHERE id = $4
+	`, state, now, answered, deckID)
 	return err
 }

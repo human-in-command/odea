@@ -98,10 +98,10 @@ func feedbackSummaryCases() map[string]feedbackSummaryCase {
 // choice names are covered by TestDecisionTallySummaryUnknownStatusesSorted.
 func TestBuildFeedbackSummaries(t *testing.T) {
 	want := map[string][2]string{
-		"decide_and_remarks": {"1 oui, 1 non · 2 remarks", "- **Decisions**: 1 oui, 1 non\n  - **Oui** (1): `#1` (Alpha)\n  - **Non** (1): `#2` (Beta)\n- **Remarks (2)**:\n  - On `#1` · Alpha (`odea block read 20 1`): Une\n  - Global: Deux"},
-		"decide_excerpts":    {"1 oui, 2 non, 1 plus tard", "- **Decisions**: 1 oui, 2 non, 1 plus tard\n  - **Oui** (1): `#41` (très long très long très long très long trè…)\n  - **Non** (2): `#30` (Légende de la pièce), `#31` (plan.pdf)\n  - **Plus tard** (1): `#33` (block #33)\n- Left empty: `#32` \"block #32\". Ask again."},
-		"decide_many":        {"11 oui, 1 custom", "- **Decisions**: 11 oui, 1 custom\n  - **Oui** (11): `#1` (Point 1), `#2` (Point 2), `#3` (Point 3), `#4` (Point 4), `#5` (Point 5), `#6` (Point 6), `#7` (Point 7), `#8` (Point 8) +3\n  - **custom** (1): `#20` (Autre)\n- Left empty: `#21` \"En attente\", `#22` \"Ancien statut\". Ask again."},
-		"decide_tally":       {"2 oui, 1 non", "- **Decisions**: 2 oui, 1 non\n  - **Oui** (2): `#1` (Alpha), `#3` (Gamma)\n  - **Non** (1): `#2` (Beta)\n- Left empty: `#4` \"Delta\". Ask again."},
+		"decide_and_remarks": {"1 oui, 1 non · 2 remarks", "- **Decisions**: 1 oui, 1 non\n  - `#1` \"Alpha\": Oui\n  - `#2` \"Beta\": Non\n- **Remarks (2)**:\n  - On `#1` · Alpha (`odea block read 20 1`): Une\n  - Global: Deux"},
+		"decide_excerpts":    {"1 oui, 2 non, 1 plus tard", "- **Decisions**: 1 oui, 2 non, 1 plus tard\n  - `#30` \"Légende de la pièce\": Non\n  - `#31` \"plan.pdf\": Non\n  - `#33` \"block #33\": Plus tard\n  - `#41` \"très long très long très long très long trè…\": Oui\n- Left empty: `#32` \"block #32\". Ask again, unless a remark answers it."},
+		"decide_many":        {"11 oui, 1 custom", "- **Decisions**: 11 oui, 1 custom\n  - `#1` \"Point 1\": Oui\n  - `#2` \"Point 2\": Oui\n  - `#3` \"Point 3\": Oui\n  - `#4` \"Point 4\": Oui\n  - `#5` \"Point 5\": Oui\n  - `#6` \"Point 6\": Oui\n  - `#7` \"Point 7\": Oui\n  - `#8` \"Point 8\": Oui\n  - `#9` \"Point 9\": Oui\n  - `#10` \"Point 10\": Oui\n  - `#11` \"Point 11\": Oui\n  - `#20` \"Autre\": custom\n- Left empty: `#21` \"En attente\", `#22` \"Ancien statut\". Ask again, unless a remark answers it."},
+		"decide_tally":       {"2 oui, 1 non", "- **Decisions**: 2 oui, 1 non\n  - `#1` \"Alpha\": Oui\n  - `#2` \"Beta\": Non\n  - `#3` \"Gamma\": Oui\n- Left empty: `#4` \"Delta\". Ask again, unless a remark answers it."},
 		"empty":              {"", ""},
 		"many_remarks":       {"27 remarks", "- **Remarks (27)**:\n  - Global: Remarque numéro 1 avec espaces\n  - Global: Remarque numéro 2 avec espaces\n  - Global: Remarque numéro 3 avec espaces\n  - Global: Remarque numéro 4 avec espaces\n  - Global: Remarque numéro 5 avec espaces\n  - Global: Remarque numéro 6 avec espaces\n  - Global: Remarque numéro 7 avec espaces\n  - Global: Remarque numéro 8 avec espaces\n  - Global: Remarque numéro 9 avec espaces\n  - Global: Remarque numéro 10 avec espaces\n  - Global: Remarque numéro 11 avec espaces\n  - Global: Remarque numéro 12 avec espaces\n  - Global: Remarque numéro 13 avec espaces\n  - Global: Remarque numéro 14 avec espaces\n  - Global: Remarque numéro 15 avec espaces\n  - Global: Remarque numéro 16 avec espaces\n  - Global: Remarque numéro 17 avec espaces\n  - Global: Remarque numéro 18 avec espaces\n  - Global: Remarque numéro 19 avec espaces\n  - Global: Remarque numéro 20 avec espaces\n  - Global: Remarque numéro 21 avec espaces\n  - Global: Remarque numéro 22 avec espaces\n  - Global: Remarque numéro 23 avec espaces\n  - Global: Remarque numéro 24 avec espaces\n  - Global: Remarque numéro 25 avec espaces\n  - *… and 2 more remark(s) in the document.*"},
 		"one_remark":         {"1 remark", "- **Remarks (1)**:\n  - Global: Seule"},
@@ -109,7 +109,7 @@ func TestBuildFeedbackSummaries(t *testing.T) {
 		"remarks_anchored":   {"8 remarks", "- **Remarks (8)**:\n  - Global: Globale\n  - On `#1` · Alpha (`odea block read 20 1`): Sur alpha\n  - On `#1` · Alpha (\"*Hello monde*\") (`odea block read 20 1`): Avec citation\n  - On `#2` · Beta (\"*Bonjour*\") (`odea block read 20 2`): Avec citation alt\n  - On `#2` · Beta (`odea block read 20 2`): Ancre vide\n  - On `#2` · Beta (`odea block read 20 2`): Ancre invalide\n  - On `#77` (\"*Q*\") (`odea block read 20 77`): Bloc inconnu\n  - On `#1` · Alpha (\"*Repli*\") (`odea block read 20 1`): Quote non texte"},
 	}
 	for name, in := range feedbackSummaryCases() {
-		short, detail := BuildFeedbackSummaries(in.deck, in.blocks, in.remarks)
+		short, detail := BuildFeedbackSummaries(in.deck, in.blocks, in.remarks, false)
 		if short != want[name][0] || detail != want[name][1] {
 			t.Errorf("%s: summary changed\n got: %q | %q\nwant: %q | %q", name, short, detail, want[name][0], want[name][1])
 		}
@@ -141,11 +141,11 @@ func TestDecisionTallySummaryUnknownStatusesSorted(t *testing.T) {
 	}
 	wantLines := []string{
 		"- **Decisions**: 1 oui, 1 non, 1 alpha, 1 mid, 1 zeta",
-		"  - **Oui** (1): `#1` (content)",
-		"  - **Non** (1): `#3` (content)",
-		"  - **alpha** (1): `#4` (content)",
-		"  - **mid** (1): `#5` (content)",
-		"  - **zeta** (1): `#2` (content)",
+		"  - `#1` \"content\": Oui",
+		"  - `#2` \"content\": zeta",
+		"  - `#3` \"content\": Non",
+		"  - `#4` \"content\": alpha",
+		"  - `#5` \"content\": mid",
 	}
 	if !slices.Equal(lines, wantLines) {
 		t.Errorf("lines = %q, want %q", lines, wantLines)
@@ -153,8 +153,8 @@ func TestDecisionTallySummaryUnknownStatusesSorted(t *testing.T) {
 }
 
 // A decision deck sent with panels left empty tells the author which ones, and what to
-// do with each: follow its own recommendation, or ask again. A panel that has a choice
-// or a remark of this round, a panel without choices and a content of a panel are not empty.
+// do with each. A remarked panel stays listed; a panel with a choice, a panel without
+// choices and a content of a panel are not listed.
 func TestFeedbackSummaryNamesThePanelsLeftEmpty(t *testing.T) {
 	choices := []domain.DeckChoice{{Key: "keep", Label: "Keep"}, {Key: "drop", Label: "Drop"}}
 	str := func(s string) *string { return &s }
@@ -173,11 +173,13 @@ func TestFeedbackSummaryNamesThePanelsLeftEmpty(t *testing.T) {
 	}
 	remarks := []domain.BlockRemark{{ID: 1, BlockID: ref(5), Body: "Not this one"}}
 
-	_, detail := BuildFeedbackSummaries(domain.Deck{ID: 5, ThreadID: 20, Nature: "decide"}, blocks, remarks)
+	_, detail := BuildFeedbackSummaries(domain.Deck{ID: 5, ThreadID: 20, Nature: "decide"}, blocks, remarks, false)
 
 	for _, want := range []string{
-		"\n- Left empty: `#1` \"Theme?\" (you recommended \"Drop\"). Follow your recommendation and say so; ask again if it cannot be undone or if a remark says otherwise.\n",
-		"\n- Left empty: `#2` \"Font?\". Ask again.\n",
+		"\n- Left empty: `#1` \"Theme?\" (recommended: \"Drop\"), `#4` \"Icon?\" (recommended: \"Drop\"). " +
+			"If a remark clearly agrees, that is the answer; otherwise follow the recommendation. " +
+			"Say which in the thread; ask again if it cannot be undone.\n",
+		"\n- Left empty: `#2` \"Font?\". Ask again, unless a remark answers it.\n",
 	} {
 		if !strings.Contains(detail, want) {
 			t.Errorf("missing %q in:\n%s", want, detail)
@@ -185,5 +187,17 @@ func TestFeedbackSummaryNamesThePanelsLeftEmpty(t *testing.T) {
 	}
 	if n := strings.Count(detail, "Left empty"); n != 2 {
 		t.Errorf("%d lines of panels left empty, want 2:\n%s", n, detail)
+	}
+}
+
+func TestFeedbackSummaryOfAReadOnlyReadingListsNoEmptyChoice(t *testing.T) {
+	question := "## Theme?"
+	blocks := []domain.Block{{ID: 1, Type: "text", Content: &question, Choices: domain.DefaultDeckChoices()}}
+	remarks := []domain.BlockRemark{{ID: 1, Body: "Looks fine"}}
+	deck := domain.Deck{ID: 5, ThreadID: 20, Nature: "decide"}
+	_, detail := BuildFeedbackSummaries(deck, blocks, remarks, true)
+	if strings.Contains(detail, "Left empty") || strings.Contains(detail, "recommend") ||
+		!strings.Contains(detail, "its choices are still open") || !strings.Contains(detail, "Global: Looks fine") {
+		t.Fatalf("read-only summary:\n%s", detail)
 	}
 }

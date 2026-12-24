@@ -56,7 +56,7 @@ func (r *deckReviewStubRepo) SetDeckStateOnFeedbackSend(_ context.Context, _ int
 	return nil
 }
 
-func (r *deckReviewStubRepo) SetDeckStateOnReviewExit(_ context.Context, _ int64, state string, _ time.Time) error {
+func (r *deckReviewStubRepo) SetDeckStateOnReviewExit(_ context.Context, _ int64, state string, _ bool, _ time.Time) error {
 	r.markedExit = true
 	r.exitState = state
 	return nil

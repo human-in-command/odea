@@ -20,6 +20,7 @@ type DeckInboxQueryRow struct {
 	Nature              string
 	Audience            string
 	DeckState           string
+	AnsweredRound       *int
 	Round               int
 	ReadyAt             *time.Time
 	Question            *string

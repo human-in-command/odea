@@ -217,7 +217,7 @@ func TestBuildFeedbackSummariesAndUnifiedDiff(t *testing.T) {
 		{ID: 56, BlockID: nil, Body: "Overall looks promising"},
 	}
 
-	shortSum, detail := contenthttp.BuildFeedbackSummaries(deck, blocks, remarks)
+	shortSum, detail := contenthttp.BuildFeedbackSummaries(deck, blocks, remarks, false)
 	if !strings.Contains(shortSum, "1 garder") || !strings.Contains(shortSum, "1 reprendre") || !strings.Contains(shortSum, "2 remarks") {
 		t.Fatalf("unexpected short summary: %q", shortSum)
 	}

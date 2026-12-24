@@ -181,6 +181,7 @@ func fetchUndeliveredMessages(
 		}
 		if it.MessageKind == domain.MessageKindSystem {
 			it.Quiet = domain.IsQuietSystemEvent(meta.event, meta.eventData)
+			it.CarriesAnswer = domain.CarriesDeckAnswer(meta.eventData)
 			sysMetaByMsgID[it.MessageID] = meta
 		}
 		msgItems = append(msgItems, it)

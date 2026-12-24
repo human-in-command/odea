@@ -58,3 +58,20 @@ func TestDeckTurnDefaultsToNoneOnTheWire(t *testing.T) {
 		t.Fatalf("turnOrNone(human) = %q, want human", got)
 	}
 }
+
+func TestAnsweredDeckLeavesTheWaitingListsAndShowsAmongTheFiled(t *testing.T) {
+	two := 2
+	for name, nature := range map[string]string{"deck": "decide", "document": "read"} {
+		sent := DeckInboxItem{row: DeckInboxRow{ID: 1, Nature: nature, Audience: "human", DeckState: "reviewed", Round: 2, AnsweredRound: &two}, state: "open", turn: domain.DeckTurnAgent}
+		for view, want := range map[string]bool{"for_me": false, "to_decide": false, "filed": true, "all": true} {
+			if got := keepDeckView(sent, view); got != want {
+				t.Errorf("answered %s in %s: %v", name, view, got)
+			}
+		}
+		unanswered := sent
+		unanswered.row.AnsweredRound = nil
+		if keepDeckView(unanswered, "filed") {
+			t.Errorf("unanswered %s listed as filed", name)
+		}
+	}
+}

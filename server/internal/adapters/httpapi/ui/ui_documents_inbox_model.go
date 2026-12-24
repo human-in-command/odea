@@ -48,6 +48,7 @@ type DeckInboxRow struct {
 	Nature              string
 	Audience            string
 	DeckState           string
+	AnsweredRound       *int
 	Round               int
 	ReadyAt             *time.Time
 	Question            *string
@@ -88,6 +89,7 @@ func deckInboxRowFromPort(r httpx.DeckInboxQueryRow) DeckInboxRow {
 		Nature:              r.Nature,
 		Audience:            r.Audience,
 		DeckState:           r.DeckState,
+		AnsweredRound:       r.AnsweredRound,
 		Round:               r.Round,
 		ReadyAt:             r.ReadyAt,
 		Question:            r.Question,
@@ -290,13 +292,14 @@ func keepDeckView(item DeckInboxItem, view string) bool {
 		return false
 	}
 	isFiled := item.state == "filed"
+	answered := domain.DeckAnswered(item.row.DeckState, item.row.Round, item.row.AnsweredRound)
 	switch view {
 	case "all":
 		return true
 	case "":
 		return !isFiled
 	case "filed":
-		return isFiled
+		return isFiled || answered
 	}
 	if isFiled {
 		return false
@@ -307,7 +310,7 @@ func keepDeckView(item DeckInboxItem, view string) bool {
 	case "to_decide":
 		return item.turn == domain.DeckTurnHuman
 	default:
-		return item.turn == domain.DeckTurnHuman || (item.row.Audience != "agents" && item.row.Nature != "decide")
+		return item.turn == domain.DeckTurnHuman || (item.row.Audience != "agents" && item.row.Nature != "decide" && !answered)
 	}
 }
 
@@ -408,6 +411,7 @@ func (it DeckInboxItem) ToJSON() DeckInboxItemJSON {
 		Nature:              domain.DeckNature(it.row.Nature),
 		Audience:            domain.DeckAudience(it.row.Audience),
 		DeckState:           it.row.DeckState,
+		Answered:            domain.DeckAnswered(it.row.DeckState, it.row.Round, it.row.AnsweredRound),
 		Round:               it.row.Round,
 		ToReview:            it.toReview,
 		Blocks:              it.row.LiveBlocks,

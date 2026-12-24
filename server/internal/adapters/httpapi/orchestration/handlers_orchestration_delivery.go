@@ -270,6 +270,10 @@ func deliveryMessageItem(it domain.DeliveryItem) apiv3.DeliveryItem {
 		answered := true
 		msg.AnsweredRequest = &answered
 	}
+	if it.CarriesAnswer {
+		carries := true
+		msg.CarriesAnswer = &carries
+	}
 	return apiv3.DeliveryItem{
 		Kind:    domain.DeliveryItemKindMessage,
 		Cursor:  it.Cursor,
