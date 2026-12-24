@@ -70,7 +70,6 @@ const MESSAGE_EVENTS = new Set(['message_created', 'message.created', 'request_c
   'thread_state_changed', 'participant_added', 'participant.left', 'participant.removed',
   'wakeup_scheduled', 'wakeup_withdrawn', 'wakeup.stopped']);
 
-// "For You" draws no read position and no reaction, and neither closes a request
 const UNSEEN_BY_FOR_YOU = new Set(['reaction_changed', 'receipt.updated']);
 
 /** Session events that write no line in a thread. */

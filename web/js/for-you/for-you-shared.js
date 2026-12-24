@@ -206,7 +206,6 @@ export function ptParts() {
 export function updateForYouBadge(n) {
   const count = Math.max(0, Number(n) || 0);
   $$('[data-qt-badge]').forEach((b) => {
-    // nothing is written twice: every write restyles the page, however long it is
     if (b.textContent !== String(count)) b.textContent = String(count);
     if (b.hidden !== (count === 0)) b.hidden = count === 0;
     if (b.hasAttribute('title')) b.removeAttribute('title');

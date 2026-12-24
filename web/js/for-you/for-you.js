@@ -161,7 +161,6 @@ function ptUpdateOnPlace() {
     if (m) write(m, ageQuestion(q));
     for (const a of $$(`.pt-cage[data-rid="${q.request_id}"]`, el)) write(a, shortAge(q));
   }
-  // one pass over the cards: a lookup per thread grows with the square of their number
   const cards = new Map($$('.pt-thread[data-tid]', el).map((c) => [c.dataset.tid, c]));
   for (const f of ptData.threads) {
     const c = cards.get(String(f.thread_id));
@@ -174,7 +173,6 @@ function ptUpdateOnPlace() {
   }
 }
 
-/** Writes a text only when it differs: the page is not laid out again for the same words. */
 function write(/** @type {HTMLElement} */ node, /** @type {string} */ text) {
   if (node.textContent !== text) node.textContent = text;
 }
@@ -276,7 +274,7 @@ export function forgetForYou() {
  * the threads alone, under the decisions: the card is not touched. `force`: an action on the
  * threads themselves (unfold, section).
  * @param {boolean} force
- * @param {string} [signature] of the threads drawn, when the caller has just computed it
+ * @param {string} [signature]
  */
 function redrawThreads(force, signature) {
   const bottom = $('#view-pourtoi .pt-bottom');

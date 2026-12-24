@@ -409,7 +409,6 @@ function threadsCards(threads) {
   return out;
 }
 
-// only what is out of place moves: a detached card is laid out again
 function place(/** @type {Element} */ parent, /** @type {(Node | undefined)[]} */ wanted) {
   const nodes = /** @type {Node[]} */ (wanted.filter(Boolean));
   const keep = new Set(nodes);
@@ -435,13 +434,12 @@ function grid(/** @type {HTMLElement} */ bottom, /** @type {string} */ key, /** 
  * @param {Pick<ForYouData, 'threads'>} data
  */
 export function ptThreadsReplies(bottom, data) {
-  // read once for the whole list: a card may move to a section drawn later
   const focused = /** @type {HTMLElement | null} */ (document.activeElement);
   drawThreads(bottom, data);
   if (focused && focused !== document.activeElement && focused.isConnected) focused.focus({ preventScroll: true });
 }
 
-function drawThreads(/** @type {HTMLElement} */ bottom, /** @type {ForYouData} */ data) {
+function drawThreads(/** @type {HTMLElement} */ bottom, /** @type {Pick<ForYouData, 'threads'>} */ data) {
   const newOnes = data.threads.filter((f) => unreadThread(f.thread_id, f)).length;
   /** @type {Node[]} */
   const parts = [];
