@@ -133,12 +133,14 @@ type DeckInboxItem struct {
 // DeckTurnValue returns whose move this inbox item waits for (human, agent or none).
 func (it DeckInboxItem) DeckTurnValue() domain.DeckTurn { return it.turn }
 
-// asksHuman tells a deck that waits for the human with a question to show them.
-func (it DeckInboxItem) asksHuman() bool {
-	return it.turn == domain.DeckTurnHuman && it.hasQuestion()
-}
+// asksHuman tells a deck that waits for the human's answer to its choices.
+func (it DeckInboxItem) asksHuman() bool { return it.turn == domain.DeckTurnHuman }
 
-func (it DeckInboxItem) hasQuestion() bool { return it.row.Question != nil && *it.row.Question != "" }
+// allThreadsClosed tells a deck nobody can follow up: every thread the human sees it in
+// is closed. The store picks an open thread for the row whenever the deck has one.
+func (it DeckInboxItem) allThreadsClosed() bool {
+	return it.row.ThreadState == string(domain.ThreadStateClosed)
+}
 
 // turnOrNone reads an item without a computed turn as waiting for nobody.
 func turnOrNone(t domain.DeckTurn) domain.DeckTurn {
