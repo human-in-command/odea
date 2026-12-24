@@ -77,6 +77,10 @@ export function leaving(card, shape) {
 
 /**
  * @param {{
+ *   layout: HTMLElement, list: HTMLElement, rows: Row[], middles: number[], from: number, to: number,
+ *   g: ShapeLayout, card: HTMLElement | null, shape: HTMLElement,
+ *   ghost: ReturnType<typeof leaving>, done: () => void,
+ * }} way
  */
 export function play({ layout, list, rows, middles, from, to, g, card, shape, ghost, done }) {
   halt();

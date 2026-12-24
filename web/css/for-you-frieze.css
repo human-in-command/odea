@@ -120,7 +120,7 @@
 .pt-frise .pt-ctitle { margin: var(--title-top, 4px) 0 12px; font-family: var(--serif); font-size: var(--title-size, 31px); font-weight: 400;
   font-variation-settings: "opsz" 72; line-height: 1.15; letter-spacing: -.014em; color: var(--text-strong); text-wrap: balance; }
 .pt-frise .pt-oc .pt-qhead { flex-wrap: nowrap; }
-.pt-frise .pt-oc .pt-qtext :is(h1, h2, h3) { margin: 14px 0 6px; font: 500 18px/1.35 var(--serif); font-variation-settings: "opsz" 30; color: var(--text-strong); }
+.pt-frise .pt-oc .pt-qtext :is(h1, h2, h3) { margin: 14px 0 5px; font: 500 18px/1.3 var(--serif); font-variation-settings: "opsz" 30; color: var(--text-strong); }
 .pt-frise .pt-oc .pt-qtext :is(h1, h2, h3):first-child { margin-top: 0; }
 .pt-frise .pt-oc .pt-qtext :is(ul, ul ul) { list-style: '–  '; }
 .pt-frise .pt-oc .pt-qtext ul > li::marker { color: var(--muted); }

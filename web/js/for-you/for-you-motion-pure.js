@@ -79,7 +79,7 @@ export function indexAt(middles, s) {
 
 /**
  * @param {number} d
- * @param {{ openRow: number, above: number, below: number, kind: string }} view `above` and
+ * @param {{ openRow: number, above: number, below: number, kind: string }} view
  */
 export function rowPose(d, { openRow, above, below, kind }) {
   const push = (openRow - ROW_PX) / 2 + PUSH_MARGIN;
@@ -104,7 +104,7 @@ export function cardPose(u) {
 }
 
 /**
- * @param {{ i: number, p: number, from: number, to: number, height: number }} at indices,
+ * @param {{ i: number, p: number, from: number, to: number, height: number }} at
  */
 export function passPose({ i, p, from, to, height }) {
   const u = i - p;
@@ -162,6 +162,7 @@ export const waitBeforeStart = (now, last) => Math.max(0, NOTCH_GAP_MS - (now - 
 
 /**
  * @typedef {{ time: number, dir: number, gathered: number, peak: number, low: number,
+ *   coasting: boolean, stepped: number, count: number }} WheelState
  * @typedef {{ deltaY: number, deltaMode: number, wheelDeltaY?: number, time: number }} WheelInput
  */
 
