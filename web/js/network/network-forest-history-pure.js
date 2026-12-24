@@ -14,7 +14,7 @@ const SLICE_H = 2;
  * and how much of the oldest part of the period may be missing without one. */
 const AHEAD = HOUR;
 /** How far from the instant looked at a message is still held. */
-export const HELD_MS = 8 * HOUR;
+export const HELD_MS = 10 * HOUR;
 /** How old the newest read may get while the present is looked at. */
 const STALE_MS = 30 * 1000;
 

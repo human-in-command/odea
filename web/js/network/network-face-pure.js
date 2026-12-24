@@ -12,6 +12,25 @@ import { crownPlaces } from './network-forest-places-pure.js';
 const HALF_MS = 30 * 60 * 1000, HOUR = 60 * 60 * 1000;
 /** How far back the view goes. */
 export const REACH_MS = 8 * HOUR;
+/** How low the instant looked at may stand, as a share of the height: what is older still has
+ * room under it. */
+export const AT_LOWEST = 0.74;
+/** How far down the view goes: the whole period, and an hour under the instant looked at. */
+export const reachOf = (/** @type {number} */ at, /** @type {number} */ now) =>
+  Math.max(REACH_MS, Math.ceil((now - at + HOUR) / (10 * 60000)) * 10 * 60000);
+
+/**
+ * Where a depth stands once the instant looked at is kept in sight: above it and under it are
+ * each spread evenly, the present and the far end stay put. The shader does the same.
+ *
+ * @param {number} depth 0 now, 1 at the far end @param {number} at the depth of the instant looked at
+ */
+export function inSight(depth, at) {
+  const to = Math.min(at, AT_LOWEST);
+  if (depth <= at) return at > 0 ? depth * to / at : depth;
+  return to + (depth - at) * (1 - to) / Math.max(1e-4, 1 - at);
+}
+
 /** A column is as thick as its context: one at most `LOW` tokens, five times that from `HIGH`. */
 const LOW = 40000, HIGH = 270000, THIN = 3.8;
 /** The ground of a project, in scene units, and how much the view flattens its depth. */

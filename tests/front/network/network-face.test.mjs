@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { byCode, columnsOf, contextAt, facePlaces, lineageOf, presence, radiusOf, veilsOf, withContext, worksAt } from '../../../web/js/network/network-face-pure.js';
+import { AT_LOWEST, inSight, reachOf, byCode, columnsOf, contextAt, facePlaces, lineageOf, presence, radiusOf, veilsOf, withContext, worksAt } from '../../../web/js/network/network-face-pure.js';
 
 const H = 3600000, now = Date.parse('2026-01-02T12:00:00Z');
 const iso = (ms) => new Date(ms).toISOString();
@@ -56,4 +56,15 @@ test('the finer measures give the thickness, the half hours before the first of 
   assert.equal(contextAt(c, 2500, 3000), 120000);
   assert.equal(contextAt(c, 9000, 9000), 200000);
   assert.equal(contextAt(c, 3000 + H, 3000 + H), 50000);
+});
+
+test('the instant looked at stays in sight, with some past under it', () => {
+  assert.equal(reachOf(now, now), 8 * H);
+  assert.equal(reachOf(now - 8 * H, now), 9 * H);
+  for (const at of [0, 0.3, 0.9]) {
+    assert.equal(inSight(0, at), 0);
+    assert.equal(inSight(1, at), 1);
+    assert.equal(inSight(at, at), Math.min(at, AT_LOWEST));
+  }
+  assert.ok(inSight(0.95, 0.9) > AT_LOWEST);
 });

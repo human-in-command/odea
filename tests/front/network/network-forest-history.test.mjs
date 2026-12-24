@@ -31,8 +31,8 @@ test('a read cut short is held from where to resume; reads that touch join, othe
 });
 
 test('what lies far from the instant looked at is let go', () => {
-  assert.deepEqual(trimmed({ from: now - 9 * H, to: now }, now), { from: now - HELD_MS, to: now });
-  assert.equal(trimmed({ from: now - H, to: now }, now - 9 * H), null);
+  assert.deepEqual(trimmed({ from: now - 11 * H, to: now }, now), { from: now - HELD_MS, to: now });
+  assert.equal(trimmed({ from: now - H, to: now }, now - 11 * H), null);
 });
 
 test('the present is caught up before older slices', () => {
