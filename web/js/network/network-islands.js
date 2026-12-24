@@ -81,7 +81,7 @@ function drawIsland(c, island, tints, k) {
   const shapes = makeIsland(V.THREE, island, col, islandTexture, P.additif);
   const ti = island.working ? 0 : 1;
   // in the city, on a dark ground, the disc steps back so that resting columns stand out
-  const fill = rendered().city && !P.clair ? 0.4 : 1.5;
+  const fill = rendered().city && !P.clair ? 0.4 : rendered().circuit ? 0.5 : 1.5;
   // in the city and the forest a dimmed warm tint turns brown: the warmer the tint, the greyer the ground
   const floorTint = new V.THREE.Color(col);
   if (rendered().city && !P.clair) {

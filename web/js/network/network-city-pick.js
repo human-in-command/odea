@@ -12,7 +12,8 @@ import { wiresOf } from './network-city-rings.js';
 import { RING } from './network-city-rings-pure.js';
 import { ROUND } from './network-city-tracks-pure.js';
 import { PICK, distanceToSegment, firstHit } from './network-city-threads-pure.js';
-import { G5 } from './network-g5-measures-pure.js';
+import { G5, columnHead } from './network-g5-measures-pure.js';
+import { rayToTower } from './network-circuit-size-pure.js';
 import { graph } from './network-graph.js';
 import { towerBox } from './network-labels-pure.js';
 import { passes } from './network-sieve.js';
@@ -46,8 +47,9 @@ function projector(/** @type {any} */ g, /** @type {DOMRect} */ rect) {
  * The columns and rings under the pointer.
  *
  * @param {any} g @param {On} on @param {number} cx @param {number} cy @param {number} margin
+ * @param {{from: any, aim: any}|null} ray the pointer's, when the towers are met in space (Circuit)
  */
-function nodeHits(g, on, cx, cy, margin) {
+function nodeHits(g, on, cx, cy, margin, ray) {
   /** @type {Hit[]} */ const hits = [];
   for (const n of g.nodes.values()) {
     const thread = n.fil;
@@ -64,9 +66,11 @@ function nodeHits(g, on, cx, cy, margin) {
     }
     const foot = on(n.x, 0, n.z) || head;
     const half = G5.columnRadius * (rendered().forest ? CITY_WIDTHS[n.__rank || 0] : n.__width || cityWidth(0)) * head.unit;
-    const miss = Math.min(distanceToSegment(cx, cy, foot.x, foot.y, head.x, head.y) - half,
-      Math.hypot(cx - head.x, cy - head.y) - v.sph.scale.x * head.unit);
-    if (miss <= margin) hits.push({ node: n, kind: PICK.column, miss: Math.max(0, miss), depth: head.depth });
+    const body = distanceToSegment(cx, cy, foot.x, foot.y, head.x, head.y) - half;
+    const top = Math.hypot(cx - head.x, cy - head.y) - v.sph.scale.x * head.unit;
+    const met = ray ? rayToTower(ray.from, ray.aim, { x: n.x, z: n.z, r: G5.columnRadius * (n.__width || 0), h: n.y - columnHead(0).ts * 0.42 }) : null;
+    const miss = met !== null ? 0 : Math.min(ray ? Math.max(1, body) : body, top);
+    if (miss <= margin) hits.push({ node: n, kind: PICK.column, miss: Math.max(0, miss), depth: met ?? head.depth });
   }
   return hits;
 }
@@ -163,6 +167,9 @@ export function cityPick(cx, cy, finger) {
   const rect = g.host.getBoundingClientRect();
   if (!rect.width || !rect.height) return null;
   const on = projector(g, rect), margin = finger ? 22 : 4;
-  return firstHit([...nodeHits(g, on, cx, cy, margin), ...nameHits(g, cx, cy),
+  const cam = g.G.camera();
+  const ray = rendered().circuit ? { from: cam.position, aim: new g.V.THREE.Vector3((cx - rect.left) / rect.width * 2 - 1,
+    1 - (cy - rect.top) / rect.height * 2, 0.5).unproject(cam).sub(cam.position).normalize() } : null;
+  return firstHit([...nodeHits(g, on, cx, cy, margin, ray), ...nameHits(g, cx, cy),
     ...trackHits(g, on, cx, cy, finger ? 14 : 5)]);
 }

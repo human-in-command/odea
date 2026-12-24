@@ -20,11 +20,12 @@ import { syncEditorialPbr } from './network-metal.js';
  * `graph` as this module reads it: the drawing fields of `SceneGraph`, plus the fields the
  * render switch resets or reads: the signature of the last drawn islands (`ilesSig`,
  * network-islands.js), the decor objects of the current rendering (`decor`, set in `setScene`
- * below) and the bloom pass (`bloom`, network-init.js).
+ * below), the bloom and output passes (`bloom`, `output`, made by network-init.js).
  * @typedef {import('./network-style-3d.js').SceneGraph & {
  *   ilesSig?: string|null,
  *   decor?: import('./network-style-3d.js').Lib3d[],
  *   bloom?: {enabled: boolean, strength: number, radius: number, threshold: number},
+ *   output?: {enabled: boolean},
  * }} SwitchGraph
  */
 const view = /** @type {SwitchGraph} */ (/** @type {unknown} */ (graph));   // see `SceneGraph`
@@ -34,7 +35,7 @@ const view = /** @type {SwitchGraph} */ (/** @type {unknown} */ (graph));   // s
 /**
  * What a rendering's `scene` hands back: its bloom setting — an array
  * `[strength, radius, threshold]`, or null to cut the pass — and its decor objects.
- * @typedef {{bloom?: number[]|null, decor?: Lib3d[]}} RenderConf
+ * @typedef {{bloom?: number[]|null, decor?: Lib3d[], straight?: boolean}} RenderConf
  */
 
 /**
@@ -42,7 +43,7 @@ const view = /** @type {SwitchGraph} */ (/** @type {unknown} */ (graph));   // s
  * library calls `threeOf` again); positions, forces and camera do not move.
  */
 export function applyRendered(/** @type {string} */ name, /** @type {(() => void)=} */ reread) {
-  const tall = !!rendered().forest;
+  const tall = !!rendered().forest, round = !!rendered().circuit;
   if (!selectRendered(name)) return;
   setCityTexts(true);
   if (!graph.G) return;
@@ -68,7 +69,7 @@ export function applyRendered(/** @type {string} */ name, /** @type {(() => void
     // which sessions are drawn depends on the view too
     if (reread) { graph.differe = true; reread(); }
     frameLayout(400);
-  }
+  } else if (round !== !!rendered().circuit) frameLayout(400);
   resumeScene();
 }
 
@@ -99,6 +100,7 @@ export function adjustGleam(conf) {
     view.bloom.enabled = !!b;
     if (b) { view.bloom.strength = b[0]; view.bloom.radius = b[1]; view.bloom.threshold = b[2]; }
   }
+  if (view.output) view.output.enabled = !conf.straight;
   try {
     view.G.renderer().setPixelRatio(window.devicePixelRatio || 1);
   } catch (e) { /* renderer not there yet */ }

@@ -9,6 +9,8 @@
 
 import { groundRing } from './network-city-threads-pure.js';
 import { CITY_HEIGHT } from './network-city-places-pure.js';
+import { BLOCK_HEIGHT } from './network-circuit-size-pure.js';
+import { rendered } from './network-renders.js';
 import { RING, archOf, crossedRibbon, placeRings, riseOf } from './network-city-rings-pure.js';
 import { trackWidth } from './network-city-tracks-pure.js';
 import { G5 } from './network-g5-measures-pure.js';
@@ -17,8 +19,9 @@ import { colorsHuman, paletteScene } from './network-palette.js';
 import { releaseLater } from './network-release.js';
 import { shownOf } from './network-sieve.js';
 
-/** How high the human stands, and the rings below: both over the tallest tower. */
-export const SUN_HEIGHT = G5.base + CITY_HEIGHT + 150, RING_HEIGHT = G5.base + CITY_HEIGHT + 45;
+const towerTop = () => rendered().circuit ? /** @type {any} */ (graph).circuitTallest || BLOCK_HEIGHT : G5.base + CITY_HEIGHT;
+/** The human and the rings stand over the tallest tower: possible in the city, present in the Circuit. */
+export const sunHeight = () => towerTop() + 150, ringHeight = () => towerTop() + 45;
 /** The width of an arch and a wire against that of a track of as many (`trackWidth`), and the least a message takes. */
 const PART = { arch: 0.6, wire: 0.34 }, DROP_LEAST = 2.6;
 /**
@@ -48,7 +51,7 @@ export function clearRings(/** @type {any} */ scene) {
 
 /** The top of a session's tower, where its wire lands. */
 const headOf = (/** @type {any} */ n) => ({ x: n.x, y: n.y, z: n.z });
-export const hungAt = (/** @type {import('./network-city-rings-pure.js').Ring} */ ring) => ({ x: ring.x, y: RING_HEIGHT + riseOf(ring), z: ring.z });
+export const hungAt = (/** @type {import('./network-city-rings-pure.js').Ring} */ ring) => ({ x: ring.x, y: ringHeight() + riseOf(ring), z: ring.z });
 
 /** The lines of a thread that hangs: the arch from the human, then a wire to each session shown. */
 export function wiresOf(/** @type {string} */ id) {

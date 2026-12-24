@@ -49,7 +49,7 @@ const TAU = Math.PI * 2;
  * @typedef {object} Unit
  * @property {Lib3d[]} objets
  * @property {(y: number, head: number, H: number, t: number, working: boolean) => void} poser
- * @property {(c: string, working: boolean, dim: boolean, off: boolean) => void} peindre
+ * @property {(c: string, working: boolean, dim: boolean, off: boolean, bare?: boolean) => void} peindre
  */
 
 /** @typedef {{lueur: Lib3d, fut: Lib3d, fente?: Lib3d, couronne?: Lib3d}} UnitTextures */
@@ -163,12 +163,12 @@ export function buildUnite(T, r, col, tex, shape, additive = true) {
         for (const o of [a1, a2, v1, v2]) { o.position.y = -y; o.scale.y = h; o.scale.x = o === a1 || o === a2 ? 1 : 1.5; }
         burst.position.y = -head; burst.scale.setScalar(r * (3.2 + (working ? 0.5 * Math.sin(t / 460) : 0)));
       },
-      peindre(c, working, dim, off) {
+      peindre(c, working, dim, off, bare) {
         tint(c);
         const isActive = !!(working && !off);
         for (const o of [a1, a2]) { o.visible = isActive; o.material.opacity = dim ? 0.08 : 1; }
         for (const o of [v1, v2]) { o.visible = isActive; o.material.opacity = dim ? 0.04 : 0.8; }
-        burst.visible = isActive && !dim; burst.material.opacity = 0.7;
+        burst.visible = isActive && !dim && !bare; burst.material.opacity = 0.7;
       },
     };
   }
@@ -193,7 +193,7 @@ export function buildUnite(T, r, col, tex, shape, additive = true) {
         axis.position.y = -y; axis.scale.y = h;
         spotlight.position.y = 0; spotlight.scale.setScalar(r * (working ? 5 + 0.6 * Math.sin(t / 380) : 3.2));
       },
-      peindre(c, working, dim, off) {
+      peindre(c, working, dim, off, bare) {
         tint(c);
         const isActive = !!(working && !off);
         rings.material.opacity = dim ? 0.06 : off ? 0.18 : working ? 1 : 0.5;
@@ -221,13 +221,13 @@ export function buildUnite(T, r, col, tex, shape, additive = true) {
         if (working) intEdges.rotation.y = t / 1800; else intEdges.rotation.y = Math.PI / 6;
         burst.position.y = -head; burst.scale.setScalar(r * (3.1 + (working ? 0.45 * Math.sin(t / 420) : 0)));
       },
-      peindre(c, working, dim, off) {
+      peindre(c, working, dim, off, bare) {
         tint(c);
         const isActive = !!(working && !off);
         intEdges.material.opacity = dim ? 0.05 : off ? 0.16 : working ? 0.95 : 0.42;
         ame.visible = isActive; ame.material.opacity = dim ? 0.08 : 0.92;
         halo.visible = isActive; halo.material.opacity = dim ? 0.04 : 0.55;
-        burst.visible = isActive && !dim; burst.material.opacity = 0.7;
+        burst.visible = isActive && !dim && !bare; burst.material.opacity = 0.7;
       },
     };
   }

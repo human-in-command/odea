@@ -17,6 +17,7 @@ import { rendered } from './network-renders.js';
 import { FOREST_ELEVATION, FOREST_HEIGHT } from './network-forest-pure.js';
 import { framePoints } from './network-forest-marks.js';
 import { G5_CAMERA } from './network-g5-facts.js';
+import { G5 } from './network-g5-measures-pure.js';
 import { ruleFooter } from './network-follow.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { usefulZone } from './network-zone.js';
@@ -71,7 +72,8 @@ function screenContent(wL, earlyH) {
     p.set(n.x, n.y, n.z);
     const dN = Math.max(1, p.distanceTo(cam.position));
     if (p.clone().sub(cam.position).dot(camDir) <= 0) continue;
-    const r = Math.max(radiusOf(n) * (earlyH / 2) / (dN * tanH), 5);
+    const wide = rendered().circuit && n.sess ? Math.max(radiusOf(n), G5.columnRadius * (n.__width || 0)) : radiusOf(n);
+    const r = Math.max(wide * (earlyH / 2) / (dN * tanH), 5);
     p.project(cam);
     const el = graph.labels && graph.labels.get(n.id);
     els.push({ x: ((p.x + 1) / 2) * wL, y: ((1 - p.y) / 2) * earlyH, r, d: dN,

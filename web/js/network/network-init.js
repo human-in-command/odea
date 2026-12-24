@@ -56,7 +56,9 @@ function createGraph(V, host) {
   // each `setScene`.
   graph.bloom = new V.UnrealBloomPass(new V.THREE.Vector2(w0, h0), 0.35, 0.4, 0.6);
   compose.addPass(graph.bloom);
-  compose.addPass(new V.OutputPass());
+  const output = new V.OutputPass();
+  compose.addPass(output);
+  /** @type {any} */ (graph).output = output;
   {
     adjustGleam(setScene(G, V));
   }

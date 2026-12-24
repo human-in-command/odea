@@ -739,6 +739,7 @@ cas('3D scene tokens: dark, light, Editorial dark and light share the same --sce
     assert.equal(v.toLowerCase(), SCENE_DARK[k].toLowerCase(), `--scene-${k}`);
   }
   assert.deepEqual(T.SLOT_COLORS.map((_, i) => SCENE_DARK[`depot-${i}`].toLowerCase()), T.SLOT_COLORS);
+  assert.deepEqual(T.SLOT_COLORS.map((_, i) => SCENE_ED_DARK[`depot-${i}`].toLowerCase()), NP.EDITORIAL_DARK_SLOTS);
 });
 
 cas('3D scene glow and blend: additive bloom in dark, normal with 0 glow in light', () => {

@@ -20,9 +20,9 @@ import { isHibernatedSession } from '../sessions/warm-hibernate-pure.js';
  *   colPeinte?: string,
  *   n?: {sess?: Parameters<typeof isHibernatedSession>[0] & {state?: string}}}} ColumnVisual
  *
- * @param {ColumnVisual} v @param {string} state
+ * @param {ColumnVisual} v @param {string} state @param {boolean} [bare] no light at the head
  */
-export function paintColumn(v, state) {
+export function paintColumn(v, state, bare = false) {
   const gleam = v.extras && v.extras[3] && v.extras[3].obj;
   if (!v.colonne) return;
   const off = state === 'injoignable';
@@ -37,20 +37,21 @@ export function paintColumn(v, state) {
     if (v.socle) v.socle.material.color.set(col);
   }
   const t = !!v.travaille;
+  const lit = t && !v.dim && !hib && !bare;
   // The style unit paints itself; without `gardeFut` (I, J), the invisible shaft serves for
   // hover
   // `any` here and below: `DA` is one of several style records, not all with these fields
   if (v.unite && !/** @type {any} */ (DA).gardeFut) {
     v.colonne.material.opacity = 0;
-    v.unite.peindre(col, t, !!v.dim, off);
+    v.unite.peindre(col, t, !!v.dim, off, bare);
     if (v.socle) v.socle.material.opacity = v.dim ? 0.06 : hib ? 0.15 : off ? 0.2 : t ? 0.95 : 0.5;
-    if (gleam) { gleam.visible = t && !v.dim && !hib; gleam.material.opacity = paletteScene().additif ? 0.4 : 0.3; }
+    if (gleam) { gleam.visible = lit; gleam.material.opacity = paletteScene().additif ? 0.4 : 0.3; }
     return;
   }
   // `gardeFut` (G): the slot is added to the shaft, which paints as usual
-  if (v.unite) v.unite.peindre(col, t, !!v.dim, off);
+  if (v.unite) v.unite.peindre(col, t, !!v.dim, off, bare);
   v.colonne.material.opacity = v.dim ? 0.06 : hib ? 0.22 : ended ? 0.04 : t ? 0.95 : off ? 0.1 : /** @type {any} */ (DA).futRepos;
   v.aretes.material.opacity = v.dim ? 0.08 : hib ? 0.65 : ended ? 0.4 : off ? 0.8 : t ? 1 : 0.95;
   if (v.socle) v.socle.material.opacity = v.dim ? 0.06 : hib ? 0.15 : off ? 0.2 : t ? 0.95 : 0.5;
-  if (gleam) { gleam.visible = t && !v.dim && !hib; gleam.material.opacity = paletteScene().additif ? 0.55 : 0.35; }
+  if (gleam) { gleam.visible = lit; gleam.material.opacity = paletteScene().additif ? 0.55 : 0.35; }
 }
