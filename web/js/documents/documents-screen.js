@@ -40,6 +40,7 @@ import {
 } from './all-documents-pure.js';
 import { buildDocumentCard, cardIcon } from './document-card.js';
 import { mountWork } from '../decks/decks-screen.js';
+import { reshowLayer } from './documents-layer-return.js';
 import { mountMarkdown, mountFiles } from './documents-screen-views.js';
 
 /**
@@ -161,16 +162,14 @@ export function updateLayerDocument(/** @type {{ tid?: number, ref?: unknown } |
 }
 
 export function parkLayer() {
-  if (layer) { layer.parked = true; document.removeEventListener('keydown', keyStroke); }
+  if (!layer || layer.parked) return;
+  layer.parked = true; layer.seen = layer.seen ?? (layer.work ? layer.work.round() : null);
+  document.removeEventListener('keydown', keyStroke);
 }
 
 function returnToLayer() {
-  const c = layer; c.parked = false; document.addEventListener('keydown', keyStroke); if (!c.work) return;
-  c.body.style.visibility = 'hidden';
-  const reveal = () => { if (layer === c) c.body.style.visibility = ''; };
-  c.work.refresh().then((moved) => {
-    if (layer === c && moved) { unmount(); mount({ tid: c.tid, ref: c.ref }); } else reveal();
-  }, reveal);
+  const c = /** @type {DocLayer} */ (layer); c.parked = false; document.addEventListener('keydown', keyStroke);
+  if (c.work) reshowLayer(c, c.seen, () => layer === c, () => { unmount(); mount({ tid: c.tid, ref: c.ref }); });
 }
 
 // -- mounting --------------------------------------------------------------------------------
@@ -202,7 +201,7 @@ function mount(/** @type {{ tid: number, ref: string }} */ { tid, ref }) {
       docTitle, end, tools),
     body);
   layer = { tid, ref, racine: root, corps: body, body, titreDoc: docTitle, fin: end, outils: tools, work: null, minuteur: null,
-    avant: document.activeElement, parked: false };
+    avant: document.activeElement, parked: false, seen: null };
   // The thread stays mounted underneath, inert, in its column: it waits for the return, its
   // scroll position is its own, the 5 s poll keeps it up to date. The thread list is masked
   // with it: it keeps its place in the grid, hence its position, and comes back on unmount.

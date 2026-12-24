@@ -166,7 +166,7 @@ function createReader({ state, tid, docId, visitLine, lineState, drawRoundTabs, 
       const qStr = qs.toString();
       /** @type {DeckDetail} */
       const d = await api('GET', `/api/v3/threads/${tid}/decks/${docId}${qStr ? `?${qStr}` : ''}`);
-      if (state.unmounted) return;
+      if (state.unmounted) return false;
       const deckTexts = /** @type {string[]} */ ([]);
       for (const b of (d && d.blocks) || []) {
         if (b && b.content) deckTexts.push(b.content);
@@ -199,18 +199,19 @@ function createReader({ state, tid, docId, visitLine, lineState, drawRoundTabs, 
       drawActions();
       drawAnswer();
     } catch (e) {
-      if (state.unmounted) return;
+      if (state.unmounted) return false;
       if (!state.doc) { clear(lineState).appendChild(errorBox(/** @type {Failure} */ (e))); lineState.hidden = false; }
-      return;
+      return false;
     }
     try {
       state.remarks = await readRemarks();
       state.remarksError = null;
     } catch (e) {
-      if (state.unmounted) return;
+      if (state.unmounted) return false;
       state.remarksError = e;
     }
     draw();
+    return true;
   }
 
   return read;

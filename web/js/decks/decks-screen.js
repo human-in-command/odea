@@ -98,7 +98,6 @@
 
 import { createRemarkSend } from './decks-remark-send.js';
 import { pageDrafts } from './decks-screen-shared.js';
-import { roundChanged } from './decks-round-pure.js';
 import { createWorkState, createWorkGuards, buildWorkDom, bindSelectionBar, startWorkSession } from './decks-screen-work.js';
 import { createUploadTray } from './decks-screen-upload.js';
 import { createDeckDialogs } from './decks-screen-dialogs.js';
@@ -231,12 +230,5 @@ export function mountWork(/** @type {HTMLElement} */ hostName, /** @type {MountO
     onBackGesture, stopUpload, destroyTop, destroySheet,
     closeWindow, closeBlockModal, closeLeave, stopCardPassages,
   });
-  return {
-    ...session,
-    refresh: async () => {
-      const before = state.doc ? state.doc.round : null;
-      await read();
-      return roundChanged(before, state.doc ? state.doc.round : null);
-    },
-  };
+  return { ...session, refresh: () => read(), round: () => (state.doc ? state.doc.round : null) };
 }

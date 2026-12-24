@@ -22,8 +22,26 @@ export function pendingRemarkCount(doc) {
   return typeof n === 'number' && Number.isFinite(n) && n > 0 ? n : 0;
 }
 
+/**
+ * @param {number | null | undefined} before
+ * @param {number | null | undefined} after
+ * @returns {boolean}
+ */
 export function roundChanged(before, after) {
   return before !== null && before !== undefined && after !== null && after !== undefined && before !== after;
+}
+
+/**
+ * @param {boolean} parkedAgain
+ * @param {number | null | undefined} seen
+ * @param {number | null | undefined} now
+ * @param {boolean} ok
+ * @returns {'hold' | 'remount' | 'reveal'}
+ */
+export function returnAfterRead(parkedAgain, seen, now, ok) {
+  if (parkedAgain) return 'hold';
+  if (!ok) return 'remount';
+  return roundChanged(seen, now) ? 'remount' : 'reveal';
 }
 
 /**

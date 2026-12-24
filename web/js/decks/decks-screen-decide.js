@@ -29,7 +29,7 @@ import { focusOfChosenPanel } from './decks-fields-pure.js';
  *   panelOf: (id: number) => number, draw: (force?: boolean) => void, state: DeckState,
  *   center: HTMLElement, ids: () => number[], stack: HTMLElement,
  *   block: (id: number | null) => ScreenBlock | null, canWrite: () => boolean,
- *   syncLiveDrafts: () => void, tid: number, docId: number, words: () => DeckWords, read: () => Promise<void>,
+ *   syncLiveDrafts: () => void, tid: number, docId: number, words: () => DeckWords, read: () => Promise<boolean>,
  * }} DecideContext
  */
 

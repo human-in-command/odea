@@ -147,6 +147,7 @@ const MODULES = [
   'documents/all-documents.js',
   'documents/document-card.js',
   'documents/documents-erase-pure.js',
+  'documents/documents-layer-return.js',
   'documents/documents-names-pure.js',
   'documents/documents-paths-pure.js',
   'documents/documents-pure.js',

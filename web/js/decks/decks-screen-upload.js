@@ -44,7 +44,7 @@ import { screenBlock } from './decks-screen-work.js';
  *   state: DeckState, tid: number, docId: number, hostName: HTMLElement, frameCenter: HTMLElement,
  *   center: HTMLElement, box: HTMLElement, tray: HTMLElement, veil: HTMLElement,
  *   entry: HTMLInputElement, canWrite: () => boolean, draw: (force?: boolean) => void,
- *   choose: (id: number, scroll: boolean) => void, read: () => Promise<void>,
+ *   choose: (id: number, scroll: boolean) => void, read: () => Promise<boolean>,
  * }} UploadContext
  */
 

@@ -63,7 +63,7 @@ const roundDoc = (d) => /** @type {import('./decks-round-pure.js').RoundDoc | nu
 
 /**
  * @typedef {{
- *   tid: number, docId: number, state: DeckState, back: () => void, read: () => Promise<void>,
+ *   tid: number, docId: number, state: DeckState, back: () => void, read: () => Promise<boolean>,
  *   words: () => DeckWords, lineState: HTMLElement, setBanner: () => void, signalDoc: () => void,
  *   draw: (force?: boolean) => void, drawMenu: () => void, local: DeckLocal, brs: DeckDrafts,
  *   sendRemark: (block: number | null, anchor: null, body: string) => Promise<unknown>,
