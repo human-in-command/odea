@@ -28,6 +28,8 @@ type ForYouQuestionJSON struct {
 	AuthorRepo             *string          `json:"author_repo"`
 	AuthorSessionCode      *string          `json:"author_session_code"`
 	AuthorSessionRole      *string          `json:"author_session_role"`
+	ColorHex               string           `json:"color_hex,omitempty"`
+	ColorSlot              *int             `json:"color_slot,omitempty"`
 	Confidences            []int            `json:"confidences,omitempty"`
 	Content                string           `json:"content"`
 	CreatedAt              string           `json:"created_at"`

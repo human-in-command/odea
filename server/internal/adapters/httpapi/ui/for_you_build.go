@@ -91,6 +91,7 @@ func (h *Handler) BuildUIForYouJSON(ctx context.Context, actor domain.Actor, dat
 	for _, e := range data.PendingEnrollments {
 		s.enrollments = append(s.enrollments, httpx.EnrollmentToJSON(e, now))
 	}
+	h.paintForYouQuestions(ctx, actor.UserID, questionRefs(s.questions)...)
 	s.alerts = h.LoadForYouProjectAlerts(ctx, actor, data, now)
 	timer.Mark("project_alerts")
 	s.handoffs, s.presenceErr = h.forYouHandoffs(ctx, data.UnseenHandoffs)

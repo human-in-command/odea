@@ -1,6 +1,5 @@
 // @ts-check
 
-/** Under this width the two columns are tighter. */
 const LARGE_FROM = 1600;
 const SIZES = {
   large: { listLeft: 40, listWidth: 480, gap: 80, cardRight: 40, rowHeight: 96, textMargin: 40, overlap: 14 },
@@ -11,11 +10,9 @@ export const CARD_RADIUS = 32;
 const AROUND_ZONE = 133;
 const AXIS_OFFSET = 20;
 
-/** @param {number} n */
-const even = (n) => Math.floor(n / 2) * 2;
+const even = (/** @type {number} */ n) => Math.floor(n / 2) * 2;
 
 /**
- * The angle of the slope for a rise of `rise` over `run`, once the rounded foot is taken off.
  * @param {number} run
  * @param {number} rise
  */
@@ -26,8 +23,6 @@ export function slopeAngle(run, rise) {
 }
 
 /**
- * Every size of the shape for a window. `zone` is the height of the tallest card, `axis` the
- * line the chosen row and every card are centred on, from the top of the view.
  * @param {number} width
  * @param {number} height
  */
@@ -50,7 +45,7 @@ export function shapeLayout(width, height) {
 
 /**
  * @param {ShapeLayout} layout
- * @param {{ natural: number, answers: number }} card `natural` is the height its content asks for
+ * @param {{ natural: number, answers: number }} card
  */
 export function cardHeight({ zone }, { natural, answers }) {
   const least = answers >= 3 ? 600 : 452;
@@ -68,14 +63,9 @@ export function titleSize({ narrow }, title, body) {
   return narrow ? 27 : 31;
 }
 
-/** @param {number} n */
-const n = (n) => +n.toFixed(2);
+const n = (/** @type {number} */ value) => +value.toFixed(2);
 
 /**
- * One half of the outline between the chosen row and the card, drawn for the tallest card from
- * the corner of the row (0,0): x towards the card, y away from the axis. `foot` never moves,
- * `corner` slides along the slope to the edge of a shorter card: `shift` pixels of x for each
- * pixel of y. Nothing is stretched.
  * @param {ShapeLayout} layout
  */
 export function slopePaths({ angle, gap, overlap, zone, rowHeight }) {
@@ -85,8 +75,7 @@ export function slopePaths({ angle, gap, overlap, zone, rowHeight }) {
   const sin = Math.sin(angle);
   const footTangent = ROW_RADIUS * Math.tan(angle / 2);
   const cornerTangent = CARD_RADIUS * Math.tan(angle / 2);
-  /** @param {number} y */
-  const xAt = (y) => n(run - (rise - y) / Math.tan(angle));
+  const xAt = (/** @type {number} */ y) => n(run - (rise - y) / Math.tan(angle));
   const cut = footTangent * sin;
   const bend = `M0 0Q${n(footTangent)} 0 ${xAt(cut)} ${n(cut)}`;
   const cornerStart = `${n(run - cornerTangent * cos)} ${n(rise - cornerTangent * sin)}`;
@@ -101,7 +90,6 @@ export function slopePaths({ angle, gap, overlap, zone, rowHeight }) {
 }
 
 /**
- * Where the corner of a card of `height` sits, from the one of the tallest card.
  * @param {ShapeLayout} layout
  * @param {number} height
  */

@@ -136,6 +136,14 @@ func (f *uiSSEViewsStub) ListActivity(context.Context, int64, bool, uiports.UIAc
 	return f.activity, nil
 }
 
+type uiSSERepoColorStub struct {
+	uiports.UIOverviewSessionsRepository
+}
+
+func (uiSSERepoColorStub) ListRepoColorSlots(context.Context, int64) ([]uiports.UIRepoColorSlot, error) {
+	return nil, nil
+}
+
 type uiSSETeamVisibilityStub struct {
 	uiports.UITeamVisibilityRepository
 }
@@ -335,9 +343,10 @@ func newUITestSetup(t *testing.T, staticDir string, heartbeat time.Duration) (ht
 		Machines: machineRepo,
 	}, clk)
 	uiSvc := uiapp.NewService(uiapp.Stores{
-		Views:          uiRepo,
-		OverviewViews:  uiRepo,
-		TeamVisibility: uiSSETeamVisibilityStub{},
+		Views:            uiRepo,
+		OverviewViews:    uiRepo,
+		TeamVisibility:   uiSSETeamVisibilityStub{},
+		OverviewSessions: uiSSERepoColorStub{},
 	}, clk, "test-v3")
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 

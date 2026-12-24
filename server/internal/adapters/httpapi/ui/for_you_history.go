@@ -223,6 +223,11 @@ func (h *Handler) forYouHistoryPayload(ctx context.Context, actor domain.Actor, 
 	}
 	httpx.ApplyThreadSpaces(out.Items, h.reads().LoadThreadContexts(ctx, actor.UserID, httpx.MapKeys(threadIDs)))
 	h.markHistoryDepartures(ctx, out.Items)
+	painted := make([]*ForYouQuestionJSON, len(out.Items))
+	for i := range out.Items {
+		painted[i] = &out.Items[i].ForYouQuestionJSON
+	}
+	h.paintForYouQuestions(ctx, actor.UserID, painted...)
 	out.Refs = h.reads().ResolveTextRefs(ctx, actor, forYouHistoryRefTexts(out.Items)...)
 	return out
 }
