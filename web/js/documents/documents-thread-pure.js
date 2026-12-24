@@ -458,3 +458,20 @@ function documentStatusOf(l) {
   }
   return { regle: false, nature: natureKind };
 }
+
+/**
+ * @typedef {{ archived_at?: unknown, state?: unknown, comment?: unknown,
+ *   to_review?: unknown, blocks?: unknown, audience?: unknown, genre?: unknown, nature?: unknown,
+ *   deck_state?: unknown, human_state?: { state?: unknown, comment?: unknown } | null }} ThreadDocSignatureInput
+ */
+
+/**
+ * @param {ThreadDocSignatureInput} l
+ * @returns {string}
+ */
+export function threadDocSignature(l) {
+  const e = l.state || (l.human_state && l.human_state.state) || '';
+  const c = l.comment || (l.human_state && l.human_state.comment) || '';
+  return [l.archived_at ? 1 : 0, e, c, l.to_review ?? '', l.blocks ?? '', l.audience || '',
+    l.genre || '', l.nature || '', l.deck_state || ''].join(':');
+}
