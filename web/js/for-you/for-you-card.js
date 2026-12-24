@@ -136,6 +136,7 @@ function sizeCard(card, layout) {
   const title = $('.pt-ctitle', card);
   const body = $('.pt-cbody', card);
   if (title) card.style.setProperty('--title-size', `${titleSize(layout, title.textContent || '', body ? body.textContent || '' : '')}px`);
+  card.style.setProperty('--title-top', layout.narrow ? '2px' : '4px');
   card.style.setProperty('--body-size', `${bodySize(layout, body ? body.textContent || '' : '')}px`);
   card.classList.add('pt-oc', 'pt-oc-measure');
   card.style.height = '';
@@ -149,6 +150,17 @@ function sizeCard(card, layout) {
   return height;
 }
 
+function fadeText(/** @type {HTMLElement} */ card) {
+  const body = $('.pt-cbody', card);
+  if (!body) return;
+  const mark = () => {
+    body.classList.toggle('pt-more-below', body.scrollTop + body.clientHeight < body.scrollHeight - 1);
+    body.classList.toggle('pt-scrolled', body.scrollTop > 1);
+  };
+  body.onscroll = mark;
+  mark();
+}
+
 /**
  * The height of the open card: measured again only when what it holds or its width changed.
  * @param {HTMLElement} card
@@ -159,6 +171,7 @@ export function fitCard(card, layout) {
   if (card.dataset.holds !== holds) {
     card.dataset.holds = holds;
     card.dataset.height = String(sizeCard(card, layout));
+    requestAnimationFrame(() => fadeText(card));
   }
   card.classList.add('pt-oc');
   card.style.height = `${card.dataset.height}px`;

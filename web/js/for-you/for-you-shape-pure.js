@@ -75,6 +75,18 @@ export function bodySize({ rowHeight }, body) {
 const n = (/** @type {number} */ value) => +value.toFixed(2);
 
 /**
+ * @param {number} from
+ * @param {number} rowEnd
+ * @param {number} to
+ */
+function goldSheen(from, rowEnd, to) {
+  const row = (/** @type {number} */ share) => n(share * (rowEnd - from) / (to - from));
+  return { goldFrom: from, goldTo: to, goldStops: /** @type {[number, 'line' | 'f1' | 'f2'][]} */ ([
+    [0, 'line'], [row(0.07), 'f1'], [row(0.3), 'f1'], [row(0.56), 'f2'], [row(0.84), 'f1'], [row(1), 'f1'],
+    [n(row(1) + (1 - row(1)) * 0.55), 'f1'], [1, 'line']]) };
+}
+
+/**
  * The outline of the chosen row and its card, as one path from the top of the view, and the
  * lower edge that carries the gold. A shorter card keeps the angle of the tallest one: its
  * corner slides along the slope.
@@ -111,7 +123,6 @@ export function outlinePaths(layout, height) {
       + `V${n(y1 - r)}Q${right} ${n(y1)} ${n(right - r)} ${n(y1)}H${low.end}${low.back}H${n(left + OUTER_RADIUS)}`
       + `Q${left} ${n(low.edge)} ${left} ${n(low.edge - OUTER_RADIUS)}V${n(top.edge + OUTER_RADIUS)}Q${left} ${n(top.edge)} ${n(left + OUTER_RADIUS)} ${n(top.edge)}Z`,
     gold: `M${n(left + OUTER_RADIUS)} ${n(low.edge)}H${x0}${low.out}H${n(right - r)}`,
-    goldFrom: x0,
-    goldTo: n(low.end + 190),
+    ...goldSheen(left + OUTER_RADIUS, x0, n(low.end + 190)),
   };
 }

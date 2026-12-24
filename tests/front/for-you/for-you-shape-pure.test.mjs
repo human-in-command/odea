@@ -63,7 +63,7 @@ test('the outline joins the chosen row to a card of any height without stretchin
     assert.ok(!fill.includes('NaN') && fill.endsWith('Z'), fill);
     assert.ok(fill.includes(` ${layout.axis - height / 2}`), 'top of the card');
     assert.ok(gold.includes(`${layout.axis + height / 2}`), 'bottom of the card');
-    assert.ok(goldFrom === layout.listLeft + layout.listWidth && goldTo > goldFrom);
+    assert.ok(goldFrom === layout.listLeft && goldTo > goldFrom);
   }
 });
 

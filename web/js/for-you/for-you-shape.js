@@ -40,7 +40,7 @@ export function drawShape(layer, layout, height, color) {
   if (layer.dataset.key === key) return;
   layer.dataset.key = key;
   layer.style.cssText = tint(color);
-  const { fill, gold, goldFrom, goldTo } = outlinePaths(layout, height);
+  const { fill, gold, goldFrom, goldTo, goldStops } = outlinePaths(layout, height);
   const text = layout.cardLeft + layout.textMargin - 6;
   const from = layout.listLeft + layout.listWidth + layout.gap * 0.3;
   const halo = color ? 'var(--project)' : 'transparent';
@@ -55,8 +55,12 @@ export function drawShape(layer, layout, height, color) {
         stop(0, 'white'), stop(1, 'black')),
       el('mask', { id: 'pt-os-mask', maskUnits: 'userSpaceOnUse', ...all }, el('rect', { ...all, fill: 'url(#pt-os-fade)' })),
       el('linearGradient', { id: 'pt-os-gold', gradientUnits: 'userSpaceOnUse', x1: goldFrom, x2: goldTo, y1: 0, y2: 0 },
-        stop(0, 'var(--or-2, var(--warn))'), stop(0.55, 'var(--or-2, var(--warn))'), stop(1, 'var(--line)'))),
-    el('path', { d: fill, class: 'pt-os-face' }),
+        ...goldStops.map(([at, tone]) => stop(at, `var(--${tone === 'line' ? 'line' : `gold-${tone}`})`))),
+      el('radialGradient', { id: 'pt-os-light', gradientUnits: 'userSpaceOnUse', cx: from, cy: layout.axis, r: 640,
+        gradientTransform: `translate(0 ${layout.axis}) scale(1 .42) translate(0 ${-layout.axis})` },
+      ...[[0, 100], [0.25, 82], [0.5, 46], [0.76, 14], [1, 0]].map(([at, share]) => stop(at, `color-mix(in srgb, var(--lu) ${share}%, var(--ba))`)))),
+    el('rect', { class: 'pt-os-cast', x: layout.cardLeft + 48, y: layout.axis, width: layout.cardWidth - 60, height: height / 2, rx: 12 }),
+    el('path', { d: fill, class: 'pt-os-face', fill: 'url(#pt-os-light)' }),
     el('g', { 'clip-path': 'url(#pt-os-clip)' },
       el('rect', { ...all, class: 'pt-os-halo', fill: 'url(#pt-os-halo)', mask: 'url(#pt-os-mask)' })),
     el('path', { d: gold, class: 'pt-os-gold', stroke: 'url(#pt-os-gold)' }));

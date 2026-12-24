@@ -71,9 +71,15 @@
 .pt-os { position: absolute; left: 0; top: 0; pointer-events: none; }
 .pt-os[hidden] { display: none; }
 .pt-os svg { display: block; overflow: visible; }
-.pt-os-face { fill: var(--panel); stroke: var(--line); stroke-width: 1;
-  filter: drop-shadow(0 14px 24px rgba(var(--shadow-rgb), .32)); }
-[data-theme="clair"] .pt-os-face { filter: drop-shadow(0 12px 22px rgba(var(--shadow-rgb), .1)); }
+.pt-os { --ba: var(--panel); --lu: color-mix(in srgb, var(--panel-2) 97%, var(--text));
+  --gold-f1: var(--or-2, var(--warn)); --gold-f2: var(--or-1, var(--or-2, var(--warn))); }
+[data-theme="clair"] .pt-os { --ba: color-mix(in srgb, var(--panel) 80%, var(--panel-2));
+  --lu: color-mix(in srgb, var(--panel) 25%, rgb(var(--message-rgb, 255, 255, 255)));
+  --gold-f1: var(--or-3, var(--or-2, var(--warn))); --gold-f2: var(--or-4, var(--or-2, var(--warn))); }
+.pt-os-face { stroke: var(--line); stroke-width: 1; filter: drop-shadow(0 14px 24px rgba(var(--shadow-rgb), .32)); }
+.pt-os-cast { display: none; }
+[data-theme="clair"] .pt-os-face { filter: none; }
+[data-theme="clair"] .pt-os-cast { display: block; fill: var(--panel); filter: drop-shadow(0 18px 22px rgba(var(--shadow-rgb), .13)); }
 .pt-os-halo { opacity: .12; }
 [data-theme="clair"] .pt-os-halo { opacity: .08; }
 .pt-os-gold { fill: none; stroke-width: 1.5; }
@@ -85,26 +91,31 @@
   padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; animation: none; }
 .pt-frise .pt-card::before, .pt-frise .pt-card::after { display: none; }
 .pt-oc-text { position: absolute; inset: 0 calc(var(--answers-w) + var(--text-margin)) 26px var(--text-margin); display: flex;
-  flex-direction: column; gap: 6px; min-height: 0; padding: 22px 20px 0 0; }
+  flex-direction: column; gap: 6px; min-height: 0; padding: 0 20px 0 0; }
 .pt-oc-measure .pt-oc-text { position: static; display: flex; margin: 0 calc(var(--answers-w) + var(--text-margin)) 0 var(--text-margin); padding-right: 20px; }
 .pt-oc-text > * { flex: none; }
 :root #app #view-pourtoi .pt-layout.pt-frise .pt-oc .pt-oc-text > .pt-cbody { flex: 1 1 auto; min-height: 0; max-height: none;
-  overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding-right: 10px; display: block; font-size: var(--body-size, 15px); }
+  overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding-right: 10px; display: block; font-size: var(--body-size, 15px);
+  --fade-top: 0px; --fade-bottom: 0px; scrollbar-color: var(--ligne-forte) transparent;
+  -webkit-mask-image: linear-gradient(transparent, var(--text) var(--fade-top), var(--text) calc(100% - var(--fade-bottom)), transparent);
+  mask-image: linear-gradient(transparent, var(--text) var(--fade-top), var(--text) calc(100% - var(--fade-bottom)), transparent); }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-oc .pt-cbody.pt-more-below { --fade-bottom: 60px; }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-oc .pt-cbody.pt-scrolled { --fade-top: 28px; }
 .pt-oc-side { position: absolute; right: calc(var(--text-margin) - 8px); width: calc(var(--answers-w) + 16px); box-sizing: border-box; padding: 0 8px;
   top: calc(50% - 160px); bottom: 26px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
 .pt-oc-side > * { flex: none; }
 :root #app #view-pourtoi .pt-layout.pt-frise .pt-oc > .pt-actions, :root #app #view-pourtoi .pt-layout.pt-frise .pt-oc > .pt-autos {
   position: absolute; right: var(--text-margin); width: var(--answers-w); top: calc(50% - 226px); min-height: 66px; }
 :root #app #view-pourtoi .pt-layout.pt-frise .pt-oc > .pt-autos { gap: 4px; }
-.pt-frise .pt-oc .pt-cwho { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px; }
+.pt-frise .pt-oc .pt-cwho { display: flex; flex-wrap: wrap; align-items: baseline; align-content: center; min-height: 66px; gap: 12px; }
 .pt-frise .pt-oc .pt-cwho::before { content: ''; order: -2; align-self: center; width: 9px; height: 9px; transform: rotate(45deg);
   background: var(--project, var(--muted)); }
 .pt-frise .pt-oc .pt-av { display: none; }
-.pt-frise .pt-oc .pt-cfil { order: -1; padding: 0; font: 500 17px var(--serif); color: var(--text-strong); }
+.pt-frise .pt-oc .pt-cfil { order: -1; flex: 0 1 auto; padding: 0; font: 500 17px var(--serif); color: var(--text-strong); }
 .pt-frise .pt-oc .pt-cwho :is(.pt-cage, .pt-corner) { margin-left: 0; }
 .pt-frise .pt-oc .pt-corner > :last-child { order: -1; }
 .pt-frise .pt-oc .pt-cname { font-weight: 400; font-size: 13px; color: var(--muted); }
-.pt-frise .pt-ctitle { margin: 6px 0 12px; font-family: var(--serif); font-size: var(--title-size, 31px); font-weight: 400;
+.pt-frise .pt-ctitle { margin: var(--title-top, 4px) 0 12px; font-family: var(--serif); font-size: var(--title-size, 31px); font-weight: 400;
   line-height: 1.15; letter-spacing: -.012em; color: var(--text-strong); text-wrap: balance; }
 .pt-frise .pt-oc .pt-qhead { flex-wrap: nowrap; }
 
