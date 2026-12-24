@@ -17,6 +17,8 @@ import { replaySlice, sinceWindow } from './network-pure.js';
 import { paletteScene } from './network-palette.js';
 import { graph } from './network-graph.js';
 import { rendered } from './network-renders.js';
+import { closeForestNew, frameForestNew } from './network-forest-scene.js';
+import { barFirst } from './network-forest-data-pure.js';
 
 /** The project colors of the stems, kept from one frame to the next. */
 const tints = new Map();
@@ -52,7 +54,17 @@ let drawn = '', looked = 0, seenAt = 0;
  * The face view of the forest, over the stems. Set `odea_forest_old` in the browser's storage
  * to see the stems alone again.
  */
-export const faceOn = () => !broken && !historyFailed() && localStorage.getItem('odea_forest_old') !== '1';
+export const faceOn = () => newOn() || (!broken && !historyFailed() && localStorage.getItem('odea_forest_old') !== '1');
+
+let newBroken = false;
+
+export const newOn = () => localStorage.getItem('odea_forest_new') === '1' && !newBroken;
+
+const failNew = (/** @type {unknown} */ error) => {
+  newBroken = true;
+  closeForestNew();
+  console.warn('forest: the new view stopped', error);
+};
 
 /** Set when the face view could not start or lost its context: the stems then stay. */
 let broken = false;
@@ -66,6 +78,7 @@ const fail = (/** @type {unknown} */ error) => {
 export function faceFrame(/** @type {any[]} */ columns) {
   const g = /** @type {any} */ (graph), window_ = period();
   if (!window_ || !g.host) return;
+  if (newOn() && frameForestNew({ THREE: g.V.THREE, host: g.host, first: barFirst(sinceWindow(window_, Date.now()), Date.now()), fail: failNew })) return;
   const now = Date.now(), cut = replayCut();
   const slice = /** @type {any} */ (cut === null ? null : replaySlice(window_, cut, now));
   const at = lookedAt(now, cut, slice ? slice.finMs : null, sinceWindow(window_, now));

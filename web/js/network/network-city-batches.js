@@ -17,6 +17,7 @@ import { births, clearLineage, drawLine, drawSparks } from './network-city-linea
 import { isHibernatedSession } from '../sessions/warm-hibernate-pure.js';
 import { readCurves } from './network-curves.js';
 import { closeFace } from './network-face.js';
+import { closeForestNew } from './network-forest-scene.js';
 import { faceFrame, faceOn, forestCopies } from './network-forest.js';
 import { repoG5 } from './network-g5-facts.js';
 import { glows, towers } from './network-city-towers.js';
@@ -200,7 +201,10 @@ export function drawColumnLots() {
   // the face view covers the scene: under it, nothing of the forest is drawn
   const face = forest && faceOn();
   if (face) faceFrame(columns.map((c) => c.v));
-  else closeFace();
+  else {
+    closeFace();
+    closeForestNew();
+  }
   const grown = forest && !face ? forestCopies(columns.map((c) => c.v), !g.columnLots.has('stems')) : null;
   const stems = grown ? grown.copies : forest && !face ? null : [];
   if (grown || !forest || face) drawForestMarks(g, V, scene, grown);

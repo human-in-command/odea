@@ -588,6 +588,24 @@ function compose(fond, ...voiles) {
   for (const v of voiles) { const [r, g, b, a] = rgba(v); c = [c[0] * (1 - a) + r * a, c[1] * (1 - a) + g * a, c[2] * (1 - a) + b * a]; }
   return versHex(c);
 }
+const VUE_PAIRES = [
+  ['view-name-text', 'view-name-bg'],
+  ['view-name-rest-text', 'view-ground'],
+  ['view-name-rest-text', 'view-project-name-bg'],
+  ['view-discussion-name-text', 'view-discussion-name-bg'],
+  ['view-human-name-text', 'view-human-name-bg'],
+  ['view-human-label-text', 'view-human-label-bg'],
+  ['view-message-text', 'view-ground'],
+  ['view-message-human-text', 'view-ground'],
+];
+for (const [nom, j] of [['sombre', SOMBRE], ['clair', CLAIR]]) {
+  cas(`view tokens (forest) ${nom}: text >= 4.5:1 on its own box and on the ground`, () => {
+    const bas = VUE_PAIRES.map(([t, f]) => [t, f, T.contrast(hex6(j[t]), compose(j['view-ground'], j[f]))])
+      .filter(([, , r]) => r < 4.5).map(([t, f, r]) => `--${t} sur --${f} : ${r.toFixed(2)}`);
+    assert.deepEqual(bas, []);
+  });
+}
+
 /** The composed backgrounds of the skin, on which text sits. */
 function fondsHalo(j) {
   return {
