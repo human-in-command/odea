@@ -305,7 +305,6 @@ func (s *Service) publishTransferredThreadJoins(ctx context.Context, act domain.
 	}
 }
 
-// isTeamThread says whether threadID is a thread of a team.
 func (s *Service) isTeamThread(ctx context.Context, threadID int64) (bool, error) {
 	if s.messaging == nil {
 		return false, nil

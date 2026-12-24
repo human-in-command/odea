@@ -97,7 +97,6 @@ func (s *Service) JoinThread(ctx context.Context, actor domain.Actor, threadID i
 	}, nil
 }
 
-// addJoinThreadParticipant adds the caller (if new) and posts the joined message.
 func (s *Service) addJoinThreadParticipant(txCtx context.Context, th domain.Thread, me resolvedActorIdentity, actor domain.Actor, reason string, now time.Time) (domain.ThreadParticipant, bool, int64, error) {
 	p, wasAdded, err := s.stores.ParticipantWrites.AddParticipant(txCtx, domain.ThreadParticipant{
 		ThreadID:  th.ID,
@@ -163,7 +162,6 @@ func (s *Service) postJoinThreadMessage(txCtx context.Context, th domain.Thread,
 	return sysMsg.ID, nil
 }
 
-// seedJoinThreadReceipt seeds the joining session's receipt up to the latest message.
 func (s *Service) seedJoinThreadReceipt(txCtx context.Context, actor domain.Actor, th domain.Thread, sysMsgID int64, now time.Time) error {
 	if actor.Kind != domain.ActorSession || actor.SessionID <= 0 {
 		return nil
@@ -241,7 +239,6 @@ func (s *Service) DecidePendingInvite(ctx context.Context, actor domain.Actor, i
 	return result, nil
 }
 
-// validateDecidePendingInvite validates the actor, action and direction.
 func validateDecidePendingInvite(actor domain.Actor, in DecidePendingInviteInput) (string, string, error) {
 	if !actor.IsAuthenticated() {
 		return "", "", domain.ErrUnauthorized
@@ -275,7 +272,6 @@ func validateDecidePendingInvite(actor domain.Actor, in DecidePendingInviteInput
 	return action, direction, nil
 }
 
-// loadPendingInviteDecision loads the invite, its thread and the decider.
 func (s *Service) loadPendingInviteDecision(txCtx context.Context, actor domain.Actor, in DecidePendingInviteInput, now time.Time) (domain.PendingAgentInvite, domain.Thread, resolvedActorIdentity, error) {
 	inv, err := s.stores.PendingInvites.GetPendingAgentInvite(txCtx, in.InviteID)
 	if err != nil {
@@ -313,7 +309,6 @@ func (s *Service) loadPendingInviteDecision(txCtx context.Context, actor domain.
 	return inv, th, decider, nil
 }
 
-// pendingInviteDecision is the outcome of applying one invite decision.
 type pendingInviteDecision struct {
 	newState    domain.PendingInviteState
 	sysContent  string
@@ -323,7 +318,6 @@ type pendingInviteDecision struct {
 	participant *domain.ThreadParticipant
 }
 
-// applyPendingInviteDecision executes the grant/availability side of a decision.
 func (s *Service) applyPendingInviteDecision(txCtx context.Context, actor domain.Actor, inv domain.PendingAgentInvite, th domain.Thread, decider resolvedActorIdentity, action, direction string, now time.Time) (pendingInviteDecision, error) {
 	switch action {
 	case "thread_only":
@@ -440,7 +434,6 @@ func inviteDecisionEvent(eventType domain.LiveEventType, result DecidePendingInv
 	}
 }
 
-// addInviteDecisionParticipant adds the invitee and packs the decision outcome.
 func (s *Service) addInviteDecisionParticipant(txCtx context.Context, th domain.Thread, inv domain.PendingAgentInvite, decider resolvedActorIdentity, now time.Time, newState domain.PendingInviteState, sysEvent, sysContent string, evData []byte, eventType domain.LiveEventType) (pendingInviteDecision, error) {
 	p, err := s.addInviteeParticipant(txCtx, th, inv, decider, now)
 	if err != nil {
@@ -456,7 +449,6 @@ func (s *Service) addInviteDecisionParticipant(txCtx context.Context, th domain.
 	}, nil
 }
 
-// addInviteeParticipant adds the invited agent to the thread.
 func (s *Service) addInviteeParticipant(txCtx context.Context, th domain.Thread, inv domain.PendingAgentInvite, decider resolvedActorIdentity, now time.Time) (domain.ThreadParticipant, error) {
 	p, _, err := s.stores.ParticipantWrites.AddParticipant(txCtx, domain.ThreadParticipant{
 		ThreadID:  th.ID,

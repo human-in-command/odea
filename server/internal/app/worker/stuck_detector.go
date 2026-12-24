@@ -27,7 +27,6 @@ var stuckFailureKinds = []string{
 	domain.IncidentKindShimError,
 }
 
-// StuckSessionConfig configures stuck-agent detection thresholds and cooldowns.
 type StuckSessionConfig struct {
 	Threshold        time.Duration
 	FailureWindow    time.Duration
@@ -64,7 +63,6 @@ type notReceivedEpisodeKey struct {
 	messageID int64
 }
 
-// messageNotReceivedDetails is the typed incident payload of a lag episode.
 type messageNotReceivedDetails struct {
 	Reason           string `json:"reason"`
 	SessionID        int64  `json:"session_id"`
@@ -75,8 +73,6 @@ type messageNotReceivedDetails struct {
 	MinLagSeconds    int    `json:"min_lag_seconds"`
 }
 
-// StuckSessionDetector evaluates active sessions and recent failure incidents to
-// detect stuck agents and emit deduplicated critical incidents and Prometheus metrics.
 type StuckSessionDetector struct {
 	workerRepo   workerports.StuckSessionRepository
 	incidentRepo workerports.IncidentStore
@@ -91,7 +87,6 @@ type StuckSessionDetector struct {
 	notReceivedLines map[notReceivedEpisodeKey]time.Time
 }
 
-// NewStuckSessionDetector creates a StuckSessionDetector with its dependencies.
 func NewStuckSessionDetector(
 	workerRepo workerports.StuckSessionRepository,
 	incidentRepo workerports.IncidentStore,
@@ -120,7 +115,6 @@ func NewStuckSessionDetector(
 	}
 }
 
-// Evaluate runs both stuck-agent conditions and returns the number of new alerts emitted.
 func (d *StuckSessionDetector) Evaluate(ctx context.Context) (int, error) {
 	if d == nil || d.incidentRepo == nil {
 		return 0, nil

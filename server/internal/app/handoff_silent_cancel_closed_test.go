@@ -247,7 +247,6 @@ func TestSilentCancelHandoffOnSessionClosePG17(t *testing.T) {
 		t.Fatalf("hibernated handoff altered by TerminateSession: %+v", hHibTerm)
 	}
 
-	// Advance clock past all handoff deadlines and run the sweeper.
 	clk.Advance(15 * time.Minute)
 	if _, err := workerSvc.RunSweeperTick(ctx); err != nil {
 		t.Fatalf("RunSweeperTick: %v", err)
@@ -271,7 +270,6 @@ func TestSilentCancelHandoffOnSessionClosePG17(t *testing.T) {
 		t.Fatalf("swept ended session breadcrumbs = %d, want 0", sweepBreadcrumbs)
 	}
 
-	// Verify 0 "remains in place" operator alerts in For You and 0 unseen handoffs.
 	fy, err := uiRepo.GetForYou(ctx, ownerID, true, clk.Now().UTC())
 	if err != nil {
 		t.Fatalf("GetForYou: %v", err)

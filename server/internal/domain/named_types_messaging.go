@@ -11,14 +11,12 @@ import "odea/shared/apiv3"
 // share the closed list defined once in shared/apiv3.
 type ThreadState = apiv3.ThreadState
 
-// AllThreadStates returns every thread state.
 func AllThreadStates() []ThreadState { return apiv3.AllThreadStates() }
 
 // ThreadAccess aliases apiv3.ThreadAccess so domain, httpapi, and connector
 // share the closed list defined once in shared/apiv3.
 type ThreadAccess = apiv3.ThreadAccess
 
-// AllThreadAccesses returns every thread access policy.
 func AllThreadAccesses() []ThreadAccess { return apiv3.AllThreadAccesses() }
 
 // WakeMode aliases apiv3.WakeMode so domain and httpapi share the closed list
@@ -46,7 +44,6 @@ const (
 // the closed list defined once in shared/apiv3.
 type MessageKind = apiv3.MessageKind
 
-// TeamRequestState is the state of a team join request.
 type TeamRequestState string
 
 // Team join request states.
@@ -57,7 +54,6 @@ const (
 	TeamRequestStateWithdrawn TeamRequestState = "withdrawn"
 )
 
-// AllTeamRequestStates returns every team join request state.
 func AllTeamRequestStates() []TeamRequestState {
 	return []TeamRequestState{
 		TeamRequestStateOpen,
@@ -67,7 +63,6 @@ func AllTeamRequestStates() []TeamRequestState {
 	}
 }
 
-// Valid reports whether s is one of the closed list.
 func (s TeamRequestState) Valid() bool { return inList(s, AllTeamRequestStates()) }
 
 // AnnouncementState aliases apiv3.AnnouncementState so domain, httpapi, and
@@ -82,7 +77,6 @@ const (
 	AnnouncementStateWithdrawn = apiv3.AnnouncementStateWithdrawn
 )
 
-// AllAnnouncementStates returns every announcement state.
 func AllAnnouncementStates() []AnnouncementState { return apiv3.AllAnnouncementStates() }
 
 // WelcomeRequestState aliases apiv3.WelcomeRequestState so domain, httpapi,
@@ -114,7 +108,6 @@ const (
 	DecisionKindReopen   = apiv3.DecisionKindReopen
 )
 
-// MessageDisplay is the display size hint of a thread message.
 type MessageDisplay = apiv3.MessageDisplay
 
 // Message display modes.
@@ -133,7 +126,6 @@ const (
 	ThreadClosedReasonVoluntary = apiv3.ThreadClosedReasonVoluntary
 )
 
-// AllThreadClosedReasons returns every thread closed reason.
 func AllThreadClosedReasons() []ThreadClosedReason { return apiv3.AllThreadClosedReasons() }
 
 // ThreadTier aliases apiv3.ThreadTier so domain, httpapi, and connector share
@@ -187,7 +179,6 @@ type ParticipantRole = apiv3.ParticipantRole
 // the closed list defined once in shared/apiv3.
 type WakeupState = apiv3.WakeupState
 
-// MessageEvent is the kind of a system event carried by a thread message.
 type MessageEvent string
 
 // Message system events.
@@ -253,10 +244,8 @@ func AllMessageEvents() []MessageEvent {
 	return out
 }
 
-// Valid reports whether e is one of the closed list.
 func (e MessageEvent) Valid() bool { return inList(e, AllMessageEvents()) }
 
-// PresetPlace is where a preset appears in the UI.
 type PresetPlace string
 
 // Preset places.
@@ -266,12 +255,10 @@ const (
 	PresetPlaceBoth   PresetPlace = "both"
 )
 
-// AllPresetPlaces returns every preset placement.
 func AllPresetPlaces() []PresetPlace {
 	return []PresetPlace{PresetPlaceThread, PresetPlaceForYou, PresetPlaceBoth}
 }
 
-// Valid reports whether p is one of the closed list.
 func (p PresetPlace) Valid() bool { return inList(p, AllPresetPlaces()) }
 
 // ThreadMarkKind aliases apiv3.ThreadMarkKind so domain, httpapi, and
@@ -285,7 +272,6 @@ const (
 	ThreadMarkKindBackground = apiv3.ThreadMarkKindBackground
 )
 
-// AuthFactorKind is the kind of an authentication factor change alert.
 type AuthFactorKind string
 
 // Auth factor kinds.
@@ -294,15 +280,12 @@ const (
 	AuthFactorKindCode    AuthFactorKind = "code"
 )
 
-// AllAuthFactorKinds returns every auth factor kind.
 func AllAuthFactorKinds() []AuthFactorKind {
 	return []AuthFactorKind{AuthFactorKindPasskey, AuthFactorKindCode}
 }
 
-// Valid reports whether k is one of the closed list.
 func (k AuthFactorKind) Valid() bool { return inList(k, AllAuthFactorKinds()) }
 
-// AuthFactorAction is what happened to an authentication factor.
 type AuthFactorAction string
 
 // Auth factor actions.
@@ -312,12 +295,10 @@ const (
 	AuthFactorActionChanged AuthFactorAction = "changed"
 )
 
-// AllAuthFactorActions returns every auth factor action.
 func AllAuthFactorActions() []AuthFactorAction {
 	return []AuthFactorAction{AuthFactorActionAdded, AuthFactorActionRemoved, AuthFactorActionChanged}
 }
 
-// Valid reports whether a is one of the closed list.
 func (a AuthFactorAction) Valid() bool { return inList(a, AllAuthFactorActions()) }
 
 // InviteStatus aliases apiv3.InviteStatus so domain, httpapi, and connector
@@ -340,7 +321,6 @@ const (
 	AnnouncementWireStateTaken = apiv3.AnnouncementWireStateTaken
 )
 
-// GatewayPresenceState is the presence state of a code gateway.
 type GatewayPresenceState string
 
 // Gateway presence states.
@@ -351,7 +331,6 @@ const (
 	GatewayPresenceStateSilent GatewayPresenceState = "silent"
 )
 
-// AllGatewayPresenceStates returns every gateway presence state.
 func AllGatewayPresenceStates() []GatewayPresenceState {
 	return []GatewayPresenceState{
 		GatewayPresenceStateNever, GatewayPresenceStateActive,
@@ -359,10 +338,8 @@ func AllGatewayPresenceStates() []GatewayPresenceState {
 	}
 }
 
-// Valid reports whether s is one of the closed list.
 func (s GatewayPresenceState) Valid() bool { return inList(s, AllGatewayPresenceStates()) }
 
-// AvailabilityActivityState is the state of an availability activity item.
 type AvailabilityActivityState string
 
 // Availability activity states.
@@ -373,7 +350,6 @@ const (
 	AvailabilityActivityStateRevoked  AvailabilityActivityState = "revoked"
 )
 
-// AllAvailabilityActivityStates returns every availability activity state.
 func AllAvailabilityActivityStates() []AvailabilityActivityState {
 	return []AvailabilityActivityState{
 		AvailabilityActivityStateOpen, AvailabilityActivityStateTaken,
@@ -381,10 +357,8 @@ func AllAvailabilityActivityStates() []AvailabilityActivityState {
 	}
 }
 
-// Valid reports whether s is one of the closed list.
 func (s AvailabilityActivityState) Valid() bool { return inList(s, AllAvailabilityActivityStates()) }
 
-// OrgAccountState is the state of an organization account (users.state).
 type OrgAccountState string
 
 // Org account states.
@@ -393,12 +367,10 @@ const (
 	OrgAccountStateSuspended OrgAccountState = "suspended"
 )
 
-// AllOrgAccountStates returns every org account state.
 func AllOrgAccountStates() []OrgAccountState {
 	return []OrgAccountState{OrgAccountStateActive, OrgAccountStateSuspended}
 }
 
-// Valid reports whether s is one of the closed list.
 func (s OrgAccountState) Valid() bool { return inList(s, AllOrgAccountStates()) }
 
 // WelcomeRepoQuestionKind aliases apiv3.WelcomeRepoQuestionKind so domain,
@@ -414,7 +386,6 @@ const (
 	WelcomeRepoQuestionKindStale        = apiv3.WelcomeRepoQuestionKindStale
 )
 
-// inList reports whether v is one of the listed values.
 func inList[T comparable](v T, all []T) bool {
 	for _, a := range all {
 		if a == v {

@@ -70,7 +70,6 @@ func (s *Service) RescueExpiredHandoff(ctx context.Context, handoffID int64) (bo
 	return true, nil
 }
 
-// rescueHandoffSetup prepares the launch from the stored handoff parameters.
 func (s *Service) rescueHandoffSetup(
 	ctx context.Context,
 	sess domain.SessionDetail,
@@ -166,7 +165,6 @@ func (s *Service) rescueNoteExpiredInstruction(
 	})
 }
 
-// launchRescuedSuccessor creates the spawn action, links it and posts lines.
 func (s *Service) launchRescuedSuccessor(
 	ctx context.Context,
 	sess domain.SessionDetail,

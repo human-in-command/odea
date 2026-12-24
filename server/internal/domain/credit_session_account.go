@@ -11,7 +11,6 @@ import (
 // nothing about the sessions of the other. The failover, the reset wake-up and
 // the message delivery all read the answer here.
 
-// CreditBasis says what the credit of a session is judged on.
 type CreditBasis string
 
 const (
@@ -30,7 +29,6 @@ type SessionCreditAccount struct {
 	Basis     CreditBasis
 }
 
-// CreditSession is what is known of an open session's subscription.
 type CreditSession struct {
 	ToolAccountID  *int64
 	InstallationID *int64
@@ -77,7 +75,6 @@ func SessionCreditProvider(sess CreditSession, insts []Installation, accounts []
 	return ProviderOfTool(sess.Tool)
 }
 
-// DeliveryCredit is what holds back the messages of a session.
 type DeliveryCredit struct {
 	Suspended bool
 	// Exhausted is the window without credit left, nil when there is some.
@@ -308,7 +305,6 @@ func (b CreditBoard) StateOf(a SessionCreditAccount) CreditState {
 	return b.byProvider[canonicalProvider(a.Provider)]
 }
 
-// Quiet reports whether nothing on the board can stop a session.
 func (b CreditBoard) Quiet() bool {
 	for _, p := range b.byProvider {
 		if len(p.Windows) > 0 || p.SuspendedSince != nil || p.Failing {

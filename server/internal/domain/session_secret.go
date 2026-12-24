@@ -16,7 +16,6 @@ const (
 	SessionPresentationMismatch SessionPresentationVerdict = "mismatch"
 )
 
-// AllSessionPresentationVerdicts returns the closed list of verdicts.
 func AllSessionPresentationVerdicts() []SessionPresentationVerdict {
 	return []SessionPresentationVerdict{
 		SessionPresentationAccepted, SessionPresentationMissing, SessionPresentationMismatch,
@@ -71,7 +70,6 @@ const (
 	SessionDeclarationRefuse SessionDeclarationAction = "refuse"
 )
 
-// AllSessionDeclarationActions returns the closed list of actions.
 func AllSessionDeclarationActions() []SessionDeclarationAction {
 	return []SessionDeclarationAction{
 		SessionDeclarationAttach, SessionDeclarationAttachAndBind, SessionDeclarationCreate,
@@ -79,14 +77,12 @@ func AllSessionDeclarationActions() []SessionDeclarationAction {
 	}
 }
 
-// SessionDeclarationFound describes a session found for a declaration's key.
 type SessionDeclarationFound struct {
 	Exists bool
 	// SecretHash is the hash the session is bound to; "" when not protected.
 	SecretHash string
 }
 
-// SessionDeclarationDecision is the answer of JudgeSessionDeclaration.
 type SessionDeclarationDecision struct {
 	Action SessionDeclarationAction
 	// Outcome is what the response tells about the secret; "" on a refusal.

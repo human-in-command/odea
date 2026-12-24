@@ -14,7 +14,6 @@ func isValidPresetTitle(title string) bool {
 	return title != "" && len(title) <= 100 && !strings.ContainsAny(title, "\r\n")
 }
 
-// ListPresets lists prompt presets owned by the authenticated UI operator.
 func (s *Service) ListPresets(ctx context.Context, actor domain.Actor) ([]uiports.UIPresetRow, error) {
 	userID, _, err := requireUIActor(actor)
 	if err != nil {
@@ -23,7 +22,6 @@ func (s *Service) ListPresets(ctx context.Context, actor domain.Actor) ([]uiport
 	return s.stores.Presets.ListUIPresets(ctx, userID)
 }
 
-// CreatePreset validates and persists a new prompt preset for the authenticated UI operator.
 func (s *Service) CreatePreset(ctx context.Context, actor domain.Actor, rawTitle, rawContent, rawPlace string) (uiports.UIPresetRow, error) {
 	userID, _, err := requireUIActor(actor)
 	if err != nil {
@@ -63,7 +61,6 @@ func (s *Service) CreatePreset(ctx context.Context, actor domain.Actor, rawTitle
 	return s.stores.Presets.CreateUIPreset(ctx, userID, title, content, place, now)
 }
 
-// PatchPreset loads, validates, and updates an operator's prompt preset.
 func (s *Service) PatchPreset(ctx context.Context, actor domain.Actor, presetID int64, rawTitle, rawContent, rawPlace *string) (uiports.UIPresetRow, error) {
 	userID, _, err := requireUIActor(actor)
 	if err != nil {
@@ -111,7 +108,6 @@ func (s *Service) PatchPreset(ctx context.Context, actor domain.Actor, presetID 
 	return row, nil
 }
 
-// DeletePreset deletes an operator's prompt preset.
 func (s *Service) DeletePreset(ctx context.Context, actor domain.Actor, presetID int64) error {
 	userID, _, err := requireUIActor(actor)
 	if err != nil {

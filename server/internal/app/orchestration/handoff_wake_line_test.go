@@ -22,7 +22,6 @@ func (r *failingList) ListHibernatedHandoffIDsForSessionLine(ctx context.Context
 	return r.hibernateWakeTestRepo.ListHibernatedHandoffIDsForSessionLine(ctx, threadID, sessionID)
 }
 
-// addSleeper puts session sessionID to sleep in a hibernated handoff.
 func (h *wakeTestHarness) addSleeper(t *testing.T, sessionID, handoffID int64) {
 	t.Helper()
 	sess := h.sess

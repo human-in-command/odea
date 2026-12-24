@@ -15,7 +15,6 @@ type directTx struct{ ports.TxManager }
 
 func (directTx) WithinTx(ctx context.Context, fn func(context.Context) error) error { return fn(ctx) }
 
-// envelopeStore keeps the payloads in memory, in id order.
 type envelopeStore struct {
 	rows      []domain.StoredSecretEnvelope
 	failAfter int // fails the lock once this many batches were served; 0 never

@@ -79,7 +79,6 @@ func BuildTerminateActionParams(in TerminatePayloadInput) (apiv3.TerminateParame
 	return params, nil
 }
 
-// MarshalTerminateActionParams encodes BuildTerminateActionParams as JSON.
 func MarshalTerminateActionParams(in TerminatePayloadInput) ([]byte, error) {
 	params, err := BuildTerminateActionParams(in)
 	if err != nil {

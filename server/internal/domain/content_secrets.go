@@ -116,7 +116,6 @@ func NewSecretKeyRingFromHex(keyID, hexKey string) (SecretKeyRing, error) {
 	return NewSecretKeyRing(keyID, raw)
 }
 
-// NewEphemeralSecretKeyRing generates a fresh random 256-bit key ring.
 func NewEphemeralSecretKeyRing(keyID string) (SecretKeyRing, error) {
 	if strings.TrimSpace(keyID) == "" {
 		keyID = "ephemeral-v1"
@@ -128,7 +127,6 @@ func NewEphemeralSecretKeyRing(keyID string) (SecretKeyRing, error) {
 	return NewSecretKeyRing(keyID, key)
 }
 
-// ContentKeyState says whether the content encryption key outlives the process.
 type ContentKeyState string
 
 // Content key states. The list is closed.
@@ -270,14 +268,12 @@ func OpenSecret(ring SecretKeyRing, aad []byte, env SecretEnvelope) ([]byte, err
 	return plain, nil
 }
 
-// StoredSecretEnvelope is one encrypted payload as stored, with what binds it.
 type StoredSecretEnvelope struct {
 	SecretID int64
 	ThreadID int64
 	Envelope SecretEnvelope
 }
 
-// ReencryptOutcome says what re-encryption does with one stored payload.
 type ReencryptOutcome string
 
 // Re-encryption outcomes. The list is closed.

@@ -56,7 +56,6 @@ func TestBuildQuotaAccountPreservesScopedSaturation(t *testing.T) {
 	}
 }
 
-// targetsLeaving is what may take a session of unknown account that leaves provider.
 func targetsLeaving(provider string, accounts []domain.ToolAccount, machine []domain.Installation, failures []domain.ProviderLaunchOutcome, now time.Time) domain.CreditTargets {
 	source := domain.SessionCreditAccount{Provider: provider, Basis: domain.CreditBasisProvider}
 	return domain.NewCreditTargets(accounts, machine, source, nil, domain.NewCreditBoard(accounts, nil, failures, now), now)

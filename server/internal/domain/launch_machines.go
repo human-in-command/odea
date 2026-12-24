@@ -13,12 +13,10 @@ const (
 	LaunchBlockerConnectedConsent LaunchBlockerReason = "connected_consent_required"
 )
 
-// AllLaunchBlockerReasons returns every launch machine blocker reason.
 func AllLaunchBlockerReasons() []LaunchBlockerReason {
 	return []LaunchBlockerReason{LaunchBlockerConnectedNoAgent, LaunchBlockerConnectedNoTool, LaunchBlockerConnectedConsent}
 }
 
-// Valid reports whether r is one of the closed list.
 func (r LaunchBlockerReason) Valid() bool { return inList(r, AllLaunchBlockerReasons()) }
 
 // IsFirstThread reports whether this creation is the user's very first

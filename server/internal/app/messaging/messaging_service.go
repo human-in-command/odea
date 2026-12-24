@@ -23,7 +23,6 @@ type HibernatedHandoffWaker interface {
 	WakeHibernatedHandoffsForMessage(ctx context.Context, threadID int64, excludeSessionID *int64, msg domain.Message, replyParentSession *int64, humanAuthor bool) (int, []domain.SleepingSession, error)
 }
 
-// Stores groups the messaging persistence contracts used by Service.
 type Stores struct {
 	TeamMembership        messagingports.TeamMembershipRepository
 	ThreadGrants          messagingports.ThreadGrantRepository
@@ -94,12 +93,10 @@ func (s *Service) SetHibernatedHandoffWaker(w HibernatedHandoffWaker) {
 	s.hibernatedWaker = w
 }
 
-// SetLocation sets the instance time zone of wake-up times and days (default UTC).
 func (s *Service) SetLocation(loc *time.Location) {
 	s.location = loc
 }
 
-// SetLogger attaches an optional structured logger for best-effort telemetry warnings.
 func (s *Service) SetLogger(logger *slog.Logger) {
 	s.logger = logger
 }
@@ -122,7 +119,6 @@ func (s *Service) SetConductRepository(repo ports.ConductRepository) {
 	s.conductRepo = repo
 }
 
-// NewService wires a Service with its required ports.
 func NewService(
 	tx ports.TxManager,
 	stores Stores,
@@ -143,7 +139,6 @@ func NewService(
 	}
 }
 
-// CreateThreadInput holds parameters for opening a new thread.
 type CreateThreadInput struct {
 	Subject      string
 	Goal         string
@@ -158,7 +153,6 @@ type CreateThreadInput struct {
 	WithoutMe bool
 }
 
-// ListThreadsInput holds filter and pagination parameters for listing threads.
 type ListThreadsInput struct {
 	State    string
 	View     string
@@ -167,7 +161,6 @@ type ListThreadsInput struct {
 	BeforeID int64
 }
 
-// ThreadPage holds a paginated list of threads with resolved metadata.
 type ThreadPage struct {
 	Items      []domain.ThreadDetail
 	Total      int
@@ -175,7 +168,6 @@ type ThreadPage struct {
 	NextCursor string
 }
 
-// InviteParticipantInput holds parameters for inviting an agent into a thread.
 type InviteParticipantInput struct {
 	ThreadID int64
 	AgentRef string
@@ -202,7 +194,6 @@ type InviteParticipantResult struct {
 	Warning              string
 }
 
-// offlineInvitationTTL is how long an invitation waits for an agent's next session.
 const offlineInvitationTTL = 168 * time.Hour
 
 // DecidePendingInviteInput holds parameters for a human owner deciding a pending team invite.
@@ -212,7 +203,6 @@ type DecidePendingInviteInput struct {
 	Direction string
 }
 
-// DecidePendingInviteResult holds the outcome of a pending invite decision.
 type DecidePendingInviteResult struct {
 	Invite        domain.PendingAgentInvite
 	Action        string
@@ -221,7 +211,6 @@ type DecidePendingInviteResult struct {
 	SystemMessage *domain.Message
 }
 
-// PostMessageInput holds parameters for posting a message or request.
 type PostMessageInput struct {
 	ThreadID   int64
 	Content    string
@@ -255,7 +244,6 @@ type PostMessageInput struct {
 	AuthorParticipant bool
 }
 
-// ListMessagesInput holds pagination parameters for reading thread messages.
 type ListMessagesInput struct {
 	ThreadID      int64
 	IncludeHidden bool
@@ -264,7 +252,6 @@ type ListMessagesInput struct {
 	BeforeID      int64
 }
 
-// MessagePage holds a paginated slice of thread messages.
 type MessagePage struct {
 	Items        []domain.Message
 	Total        int
@@ -274,7 +261,6 @@ type MessagePage struct {
 	ReceivedUpto int64
 }
 
-// UpdateRequestStatusInput holds parameters for transitioning a request status.
 type UpdateRequestStatusInput struct {
 	MessageID  int64
 	State      string
@@ -282,7 +268,6 @@ type UpdateRequestStatusInput struct {
 	Result     string
 }
 
-// UpdateRequestStatusResult returns the updated recipient status and all statuses on the request.
 type UpdateRequestStatusResult struct {
 	ThreadID  int64
 	RequestID int64
@@ -290,14 +275,12 @@ type UpdateRequestStatusResult struct {
 	All       []domain.RequestStatus
 }
 
-// ReactionInput holds parameters for adding or removing a reaction.
 type ReactionInput struct {
 	ThreadID  int64
 	MessageID int64
 	Emoji     string
 }
 
-// ReactionResult holds the outcome of a reaction toggle/set/remove operation.
 type ReactionResult struct {
 	ThreadID  int64
 	MessageID int64
@@ -307,7 +290,6 @@ type ReactionResult struct {
 	Groups    []domain.ReactionGroup
 }
 
-// CreateWakeupInput holds parameters for scheduling a thread wakeup.
 type CreateWakeupInput struct {
 	ThreadID      int64
 	Body          string
@@ -320,27 +302,23 @@ type CreateWakeupInput struct {
 	Times         *int
 }
 
-// CreateWakeupResult holds the created wakeup and its system announcement message ID.
 type CreateWakeupResult struct {
 	Wakeup          domain.Wakeup
 	SystemMessageID int64
 }
 
-// DeleteWakeupResult holds the withdrawn wakeup metadata.
 type DeleteWakeupResult struct {
 	ThreadID        int64
 	Number          int
 	SystemMessageID int64
 }
 
-// CloseThreadInput holds parameters for closing a thread.
 type CloseThreadInput struct {
 	ThreadID   int64
 	Conclusion string
 	Confirm    bool
 }
 
-// ReopenThreadInput holds parameters for reopening a closed thread.
 type ReopenThreadInput struct {
 	ThreadID int64
 	Reason   string

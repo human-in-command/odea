@@ -8,7 +8,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// UsageAccountInput is one tool account as the subscriptions block reads it.
 type UsageAccountInput struct {
 	ID              int64
 	Provider        string
@@ -90,13 +89,11 @@ func accountActivity(a UsageAccountInput) apiv3.UsageAccountActivity {
 	return row
 }
 
-// QuotaSeriesKey names one paid quota window of an account.
 type QuotaSeriesKey struct {
 	AccountID     int64
 	Scope, Window string
 }
 
-// Key returns the series a cycle belongs to.
 func (c UsageQuotaCycle) Key() QuotaSeriesKey {
 	return QuotaSeriesKey{AccountID: c.AccountID, Scope: c.Scope, Window: c.Window}
 }

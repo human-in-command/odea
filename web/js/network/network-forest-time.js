@@ -25,6 +25,14 @@ export const messages = new Map();
 export const contexts = new Map();
 /** @type {Map<number, {opened: number, closed: number}>} when each thread was open */
 export const opened = new Map();
+/** @type {Map<string, any>} the life of each session of the history, by session code, when the new view asks for them */
+export const lives = new Map();
+/** @returns {boolean} whether the new view asks for the lives */
+export const livesWanted = () => localStorage.getItem('odea_forest_new') === '1';
+/** @type {'none' | 'ok' | 'failed'} whether the lives have answered, or the read failed before any answer */
+let livesState = 'none';
+/** @returns {'none' | 'ok' | 'failed'} the state of the lives read */
+export const livesAnswer = () => livesState;
 let reading = false, retryAt = 0, failures = 0, flyingUntil = 0;
 /** The span whose messages are all held. */
 let held = /** @type {import('./network-forest-history-pure.js').Span|null} */ (null);
@@ -66,7 +74,9 @@ export function readHistory(/** @type {number} */ at) {
   if (!read) return;
   reading = true;
   const until = read.until === null ? '' : `&until=${new Date(read.until).toISOString()}`;
-  api('GET', `/api/v3/ui/message-history?window_h=${read.hours}${until}&with_context=true`).then((r) => {
+  const asked = livesWanted();
+  const withLives = asked ? '&with_lives=true' : '';
+  api('GET', `/api/v3/ui/message-history?window_h=${read.hours}${until}&with_context=true${withLives}`).then((r) => {
     /** @type {import('../../../tests/front/types/api.generated.js').Reply<'GET /api/v3/ui/message-history'>} */
     const reply = r;
     for (const m of reply.messages || []) {
@@ -78,12 +88,17 @@ export function readHistory(/** @type {number} */ at) {
       opened.set(t.thread_id, { opened: Date.parse(t.opened_at), closed: t.closed_at ? Date.parse(t.closed_at) : Infinity });
     }
     addContext(contexts, reply.context);
+    for (const l of reply.lives?.sessions || []) lives.set(l.session_code, l);
+    if (asked && reply.lives) livesState = 'ok';
     dropContext(contexts, at - HELD_MS);
     failures = 0;
     held = trimmed(heldAfter(held, { since: Date.parse(reply.since), until: Date.parse(reply.until),
       nextUntil: reply.next_until ? Date.parse(reply.next_until) : null }), at);
     for (const [id, m] of messages) if (Math.abs(m.at - at) > HELD_MS) messages.delete(id);
-  }).catch(() => { retryAt = performance.now() + retryDelay(++failures); }).finally(() => { reading = false; });
+  }).catch(() => {
+    retryAt = performance.now() + retryDelay(++failures);
+    if (asked && livesState === 'none') livesState = 'failed';
+  }).finally(() => { reading = false; });
 }
 
 /** Whether the history could never be read. */

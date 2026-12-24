@@ -43,7 +43,6 @@ func (s *Service) GetDisplayPreference(ctx context.Context, actor domain.Actor, 
 	return val, nil
 }
 
-// SetDisplayPreference validates and stores the message display preference for actor.
 func (s *Service) SetDisplayPreference(ctx context.Context, actor domain.Actor, uiScoped bool, rawDisplay string) (domain.MessageDisplay, error) {
 	if uiScoped {
 		var err error

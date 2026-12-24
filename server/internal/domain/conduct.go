@@ -57,7 +57,6 @@ type ConductConfig struct {
 	BurstWindowSec   int
 }
 
-// DefaultConductConfig returns the standard write-time conduct thresholds.
 func DefaultConductConfig() ConductConfig {
 	return ConductConfig{
 		JournalThreshold: DefaultJournalThreshold,
@@ -76,7 +75,6 @@ type ConductReminder struct {
 	Firm bool `json:"-"`
 }
 
-// ConductAuthor identifies the (agent, session) pair that authored a message.
 type ConductAuthor struct {
 	AgentID   *int64
 	SessionID *int64
@@ -306,7 +304,6 @@ func namingSlug(raw string) string {
 	return strings.Trim(s, "-")
 }
 
-// NormalizeRepositorySlug normalizes a repository name (lowercase, '_' -> '-').
 func NormalizeRepositorySlug(raw string) string {
 	s := strings.ToLower(strings.TrimSpace(raw))
 	s = strings.ReplaceAll(s, "_", "-")

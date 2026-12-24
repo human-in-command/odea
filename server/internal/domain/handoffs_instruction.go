@@ -337,7 +337,6 @@ func lastInsideThread(threads []HandoffThreadInventory) *HandoffThreadInventory 
 	return nil
 }
 
-// ToolSupportsIsolation reports whether targetTool supports worktree spawn isolation.
 func ToolSupportsIsolation(targetTool string) bool {
 	return ActiveModelCatalog().ToolSupportsIsolation(targetTool)
 }
@@ -355,7 +354,6 @@ func IsolationForSuccessor(previous, targetTool string, toolChanged bool) string
 	return "worktree"
 }
 
-// ToolAcceptsReasoning reports whether a reasoning level is valid for targetTool.
 func ToolAcceptsReasoning(targetTool, reasoning string) bool {
 	return ActiveModelCatalog().ToolAcceptsReasoning(targetTool, reasoning)
 }

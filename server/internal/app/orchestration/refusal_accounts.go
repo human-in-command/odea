@@ -14,7 +14,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// concernedAccounts are the accounts an event is about.
 type concernedAccounts struct {
 	accounts []domain.ToolAccount
 	// shared: it concerns one of them, and nothing says which.

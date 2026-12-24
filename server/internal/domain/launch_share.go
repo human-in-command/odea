@@ -63,7 +63,6 @@ func (a QuotaAccount) Filling() (float64, bool) {
 	return best, known
 }
 
-// FillingFor is Filling over the quota scopes that apply to a model.
 func (a QuotaAccount) FillingFor(applicable []string) (float64, bool) {
 	if len(a.Scopes) == 0 {
 		return a.Filling()
@@ -191,7 +190,6 @@ func (a QuotaAccount) Pace() (float64, bool) {
 	return p, ok
 }
 
-// PaceFor is Pace over the quota scopes that apply to a model.
 func (a QuotaAccount) PaceFor(applicable []string) (float64, bool) {
 	if len(a.Scopes) == 0 {
 		return a.Pace()
@@ -205,7 +203,6 @@ func (a QuotaAccount) PaceFor(applicable []string) (float64, bool) {
 	return best, known
 }
 
-// LaunchPlace is the place of a subscription in the automatic choice.
 type LaunchPlace struct {
 	tier  int
 	score float64
@@ -231,7 +228,6 @@ func (p LaunchPlace) Compare(o LaunchPlace) int {
 	return 0
 }
 
-// PlaceOf is the place of a provider, for a model drawing on these quota scopes.
 func (a Arbiter) PlaceOf(provider string, scopes []string, accounts map[string]QuotaAccount) LaunchPlace {
 	acc := accounts[provider]
 	filling, known := acc.FillingFor(scopes)

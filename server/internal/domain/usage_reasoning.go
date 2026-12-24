@@ -222,7 +222,6 @@ func BuildSessionReasoningSlices(samples []UsageMinuteSample, sessionReasoning, 
 	return out
 }
 
-// UsageSessionModelInput feeds one session into BuildModelReasoningBreakdown.
 type UsageSessionModelInput struct {
 	Model            string
 	SessionReasoning string
@@ -232,7 +231,6 @@ type UsageSessionModelInput struct {
 	RequestsReported bool
 }
 
-// UsageModelBreakdown is one line of the model x reasoning breakdown.
 type UsageModelBreakdown struct {
 	Name            string             `json:"name"`
 	Reasoning       string             `json:"reasoning,omitempty"`

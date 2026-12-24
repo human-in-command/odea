@@ -12,7 +12,6 @@ import (
 	orchestrationports "odea/server/internal/ports/orchestration"
 )
 
-// lot1aStores wires Stores to the narrow interfaces implemented by repo.
 func lot1aStores(repo *lot1aOrchRepo) Stores {
 	if repo == nil {
 		return Stores{}

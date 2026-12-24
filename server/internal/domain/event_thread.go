@@ -2,7 +2,6 @@ package domain
 
 import "strings"
 
-// OpenedEvent records the creation of a thread.
 type OpenedEvent struct {
 	Actor      EventActor `json:"actor"`
 	Launch     bool       `json:"launch,omitempty"`
@@ -14,7 +13,6 @@ type OpenedEvent struct {
 func (OpenedEvent) Kind() EventKind { return EventKindOpened }
 func (OpenedEvent) threadEvent()    {}
 
-// Required verifies that OpenedEvent has an actor name.
 func (e OpenedEvent) Required() error {
 	if strings.TrimSpace(e.Actor.Name) == "" {
 		return ErrIncompleteEvent
@@ -22,7 +20,6 @@ func (e OpenedEvent) Required() error {
 	return nil
 }
 
-// GoalEvent records a thread goal being set, replaced, or reconfirmed.
 type GoalEvent struct {
 	Actor     EventActor `json:"actor"`
 	Confirmed bool       `json:"confirmed,omitempty"`
@@ -33,7 +30,6 @@ type GoalEvent struct {
 func (GoalEvent) Kind() EventKind { return EventKindGoal }
 func (GoalEvent) threadEvent()    {}
 
-// Required verifies that GoalEvent has an actor name and a goal.
 func (e GoalEvent) Required() error {
 	if strings.TrimSpace(e.Actor.Name) == "" || strings.TrimSpace(e.Goal) == "" {
 		return ErrIncompleteEvent
@@ -41,13 +37,11 @@ func (e GoalEvent) Required() error {
 	return nil
 }
 
-// UnansweredRequest summarizes a pending request at the time a thread was closed.
 type UnansweredRequest struct {
 	Recipients []string `json:"recipients,omitempty"`
 	RequestID  int64    `json:"request_id"`
 }
 
-// ClosedEvent records the voluntary closing of a thread.
 type ClosedEvent struct {
 	Actor      EventActor          `json:"actor"`
 	ByCreator  bool                `json:"by_creator,omitempty"`
@@ -59,7 +53,6 @@ type ClosedEvent struct {
 func (ClosedEvent) Kind() EventKind { return EventKindClosed }
 func (ClosedEvent) threadEvent()    {}
 
-// Required verifies that ClosedEvent has an actor name.
 func (e ClosedEvent) Required() error {
 	if strings.TrimSpace(e.Actor.Name) == "" {
 		return ErrIncompleteEvent
@@ -79,7 +72,6 @@ type ClosedColdEvent struct {
 func (ClosedColdEvent) Kind() EventKind { return EventKindClosedCold }
 func (ClosedColdEvent) threadEvent()    {}
 
-// Required verifies that ClosedColdEvent carries a day count.
 func (e ClosedColdEvent) Required() error {
 	if !e.HasDays {
 		return ErrIncompleteEvent
@@ -102,10 +94,8 @@ type ClosedNoAgentEvent struct {
 func (ClosedNoAgentEvent) Kind() EventKind { return EventKindClosedNoAgent }
 func (ClosedNoAgentEvent) threadEvent()    {}
 
-// Required verifies ClosedNoAgentEvent (wakeups may be empty).
 func (ClosedNoAgentEvent) Required() error { return nil }
 
-// ReopenedEvent records a closed thread being reopened.
 type ReopenedEvent struct {
 	Actor  EventActor `json:"actor"`
 	Reason string     `json:"reason,omitempty"`
@@ -114,7 +104,6 @@ type ReopenedEvent struct {
 func (ReopenedEvent) Kind() EventKind { return EventKindReopened }
 func (ReopenedEvent) threadEvent()    {}
 
-// Required verifies that ReopenedEvent has an actor name; the reason is optional.
 func (e ReopenedEvent) Required() error {
 	if strings.TrimSpace(e.Actor.Name) == "" {
 		return ErrIncompleteEvent
@@ -122,7 +111,6 @@ func (e ReopenedEvent) Required() error {
 	return nil
 }
 
-// RenamedEvent records a thread title rename or a session role rename.
 type RenamedEvent struct {
 	Actor     EventActor `json:"actor"`
 	HasAccess bool       `json:"-"`
@@ -162,7 +150,6 @@ type MandateEvent struct {
 func (MandateEvent) Kind() EventKind { return EventKindMandate }
 func (MandateEvent) threadEvent()    {}
 
-// Required verifies that MandateEvent has an actor name.
 func (e MandateEvent) Required() error {
 	if strings.TrimSpace(e.Actor.Name) == "" {
 		return ErrIncompleteEvent

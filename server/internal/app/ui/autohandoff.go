@@ -12,7 +12,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// UIAutoHandoffSettings describes the resolved auto-handoff and warm-hibernation settings.
 type UIAutoHandoffSettings struct {
 	Active                        bool
 	Threshold                     int
@@ -27,7 +26,6 @@ type UIAutoHandoffSettings struct {
 	Unread                        []apiv3.UnreadPart
 }
 
-// GetAutoHandoffSettings returns resolved auto-handoff settings and today's auto-handoff count for userID.
 func (s *Service) GetAutoHandoffSettings(ctx context.Context, userID int64) (UIAutoHandoffSettings, error) {
 	out := UIAutoHandoffSettings{
 		Threshold:                domain.DefaultAutoSuccessorThreshold,

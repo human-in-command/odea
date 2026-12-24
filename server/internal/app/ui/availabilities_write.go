@@ -14,12 +14,10 @@ import (
 	"odea/shared/apiv3"
 )
 
-// UILiaisonLaunchPrep holds resolved parameters needed by the HTTP layer to spawn a liaison session.
 type UILiaisonLaunchPrep struct {
 	MachineName, Tool, Model, Role, Brief, Repo string
 }
 
-// CreateAvailabilityInput holds validated request inputs for granting an agent availability to a team.
 type CreateAvailabilityInput struct {
 	ActorUserID          int64
 	AgentRef             string
@@ -32,14 +30,12 @@ type CreateAvailabilityInput struct {
 	OrchestrationEnabled bool
 }
 
-// CreateAvailabilityResult holds the created availability ID, timestamp, and optional liaison launch prep.
 type CreateAvailabilityResult struct {
 	AvailabilityID int64
 	Now            time.Time
 	LaunchPrep     *UILiaisonLaunchPrep
 }
 
-// PatchAvailabilityInput holds request inputs for updating an existing availability.
 type PatchAvailabilityInput struct {
 	ActorUserID          int64
 	AvailabilityID       int64
@@ -54,7 +50,6 @@ type PatchAvailabilityInput struct {
 	OrchestrationEnabled bool
 }
 
-// PatchAvailabilityResult holds the updated availability ID, timestamp, and optional liaison launch prep.
 type PatchAvailabilityResult struct {
 	AvailabilityID int64
 	Now            time.Time
@@ -68,7 +63,6 @@ type RevokeAvailabilityStopLiaison struct {
 	How       string
 }
 
-// RevokeAvailabilityResult holds the outcome of revoking an availability.
 type RevokeAvailabilityResult struct {
 	AvailabilityID int64
 	RevokedAt      time.Time
@@ -76,7 +70,6 @@ type RevokeAvailabilityResult struct {
 	StopLiaison    *RevokeAvailabilityStopLiaison
 }
 
-// CreateAvailability validates inputs, checks team membership and conflicts, and creates a new availability.
 func (s *Service) CreateAvailability(ctx context.Context, in CreateAvailabilityInput) (CreateAvailabilityResult, error) {
 	if in.TeamID <= 0 {
 		return CreateAvailabilityResult{}, domain.NotFound(apiv3.CodeUnknownTeam, "Team not found.", "Choose a team you belong to.")
@@ -119,7 +112,6 @@ func (s *Service) CreateAvailability(ctx context.Context, in CreateAvailabilityI
 	return CreateAvailabilityResult{AvailabilityID: avID, Now: now, LaunchPrep: launchPrep}, nil
 }
 
-// PatchAvailability validates partial updates and applies them to an active availability.
 func (s *Service) PatchAvailability(ctx context.Context, in PatchAvailabilityInput) (PatchAvailabilityResult, error) {
 	now := s.clock.Now().UTC()
 	cur, err := s.stores.AvailabilitiesWrite.GetAvailabilityForMutation(ctx, in.ActorUserID, in.AvailabilityID)
@@ -146,7 +138,6 @@ func (s *Service) PatchAvailability(ctx context.Context, in PatchAvailabilityInp
 	return PatchAvailabilityResult{AvailabilityID: in.AvailabilityID, Now: now, LaunchPrep: launchPrep}, nil
 }
 
-// RevokeAvailability revokes an availability, withdraws team participations, and returns open liaison stop info.
 func (s *Service) RevokeAvailability(ctx context.Context, actorUserID, availabilityID int64) (RevokeAvailabilityResult, error) {
 	now := s.clock.Now().UTC()
 	cur, err := s.stores.AvailabilitiesWrite.GetAvailabilityForMutation(ctx, actorUserID, availabilityID)
@@ -178,7 +169,6 @@ func (s *Service) RevokeAvailability(ctx context.Context, actorUserID, availabil
 	return RevokeAvailabilityResult{AvailabilityID: availabilityID, RevokedAt: now, ThreadsLeft: threadsLeft, StopLiaison: stopLiaison}, nil
 }
 
-// SetMachineLaunchesElsewhere updates whether agents of machineID may launch sessions on other owned machines.
 func (s *Service) SetMachineLaunchesElsewhere(ctx context.Context, actorUserID, machineID int64, allow bool) error {
 	now := s.clock.Now().UTC()
 	updated, err := s.stores.MachineLaunchScope.SetMachineLaunchesElsewhereTx(ctx, actorUserID, machineID, allow, now)

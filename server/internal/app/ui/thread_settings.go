@@ -33,14 +33,12 @@ type SetThreadPinMarkResult struct {
 	Since    time.Time
 }
 
-// SetThreadAccessResult describes the outcome of updating a thread's access mode.
 type SetThreadAccessResult struct {
 	ID      int64
 	Access  string
 	Changed bool
 }
 
-// SetNetworkColorResult describes the persisted repository network color.
 type SetNetworkColorResult struct {
 	Repo  string
 	Slot  *int
@@ -93,7 +91,6 @@ func validatePinMarkNote(kind string, rawNote *string) (*string, error) {
 	return &n, nil
 }
 
-// PinThread pins a visible thread for the authenticated UI operator.
 func (s *Service) PinThread(ctx context.Context, actor domain.Actor, threadID int64) (PinThreadResult, error) {
 	userID, _, err := requireUIActor(actor)
 	if err != nil {
@@ -107,7 +104,6 @@ func (s *Service) PinThread(ctx context.Context, actor domain.Actor, threadID in
 	return PinThreadResult{ThreadID: threadID, Pinned: true, Already: already, Kind: "pin", Since: now}, nil
 }
 
-// SetThreadPinMark sets or updates the operator's pin/waiting/background mark on a thread.
 func (s *Service) SetThreadPinMark(ctx context.Context, actor domain.Actor, threadID int64, rawKind string, rawNote *string) (SetThreadPinMarkResult, error) {
 	userID, _, err := requireUIActor(actor)
 	if err != nil {
@@ -129,7 +125,6 @@ func (s *Service) SetThreadPinMark(ctx context.Context, actor domain.Actor, thre
 	return SetThreadPinMarkResult{ThreadID: threadID, Pinned: kind == "pin", Kind: kind, Note: notePtr, Since: pinnedAt.UTC()}, nil
 }
 
-// UnpinThread removes any pin/mark for the operator on a thread.
 func (s *Service) UnpinThread(ctx context.Context, actor domain.Actor, threadID int64) error {
 	userID, _, err := requireUIActor(actor)
 	if err != nil {
@@ -138,7 +133,6 @@ func (s *Service) UnpinThread(ctx context.Context, actor domain.Actor, threadID 
 	return s.stores.ThreadSettings.UnpinThread(ctx, userID, threadID)
 }
 
-// SetThreadAccess validates and updates the access mode ('free' or 'invitation') of a thread.
 func (s *Service) SetThreadAccess(ctx context.Context, actor domain.Actor, threadID int64, state, scope, currentAccess, rawAccess string) (SetThreadAccessResult, error) {
 	if _, _, err := requireUIActor(actor); err != nil {
 		return SetThreadAccessResult{}, err
@@ -212,7 +206,6 @@ func validateNetworkColorInput(rawRepo string, slot *int, color *string) (string
 	return repo, &lower, nil
 }
 
-// SetNetworkColor persists a repository's palette slot or custom hex color for the operator.
 func (s *Service) SetNetworkColor(ctx context.Context, actor domain.Actor, rawRepo string, slot *int, color *string) (SetNetworkColorResult, error) {
 	userID, _, err := requireUIActor(actor)
 	if err != nil {
@@ -258,7 +251,6 @@ func (s *Service) DismissJoinRequest(ctx context.Context, actor domain.Actor, re
 	return nil
 }
 
-// RejectJoinRequest deletes a visible join request and records a decline breadcrumb.
 func (s *Service) RejectJoinRequest(ctx context.Context, actor domain.Actor, requestID int64, reason string) (uiports.RejectedJoinRequest, error) {
 	userID, _, err := requireUIActor(actor)
 	if err != nil {

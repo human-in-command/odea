@@ -2,7 +2,6 @@ package domain
 
 import "strings"
 
-// RequestWithdrawnEvent records the withdrawal of a thread request.
 type RequestWithdrawnEvent struct {
 	Actor     EventActor `json:"actor"`
 	Reason    string     `json:"reason,omitempty"`
@@ -12,7 +11,6 @@ type RequestWithdrawnEvent struct {
 func (RequestWithdrawnEvent) Kind() EventKind { return EventKindRequestWithdrawn }
 func (RequestWithdrawnEvent) threadEvent()    {}
 
-// Required verifies that RequestWithdrawnEvent has an actor name.
 func (e RequestWithdrawnEvent) Required() error {
 	if strings.TrimSpace(e.Actor.Name) == "" {
 		return ErrIncompleteEvent
@@ -20,7 +18,6 @@ func (e RequestWithdrawnEvent) Required() error {
 	return nil
 }
 
-// QuestionClosedEvent records a question request being closed by an actor.
 type QuestionClosedEvent struct {
 	Actor     EventActor `json:"actor"`
 	RequestID int64      `json:"request_id,omitempty"`
@@ -29,7 +26,6 @@ type QuestionClosedEvent struct {
 func (QuestionClosedEvent) Kind() EventKind { return EventKindQuestionClosed }
 func (QuestionClosedEvent) threadEvent()    {}
 
-// Required verifies that QuestionClosedEvent has an actor name.
 func (e QuestionClosedEvent) Required() error {
 	if strings.TrimSpace(e.Actor.Name) == "" {
 		return ErrIncompleteEvent
@@ -37,7 +33,6 @@ func (e QuestionClosedEvent) Required() error {
 	return nil
 }
 
-// QuestionReminderEvent records a deferred reminder on a pending question.
 type QuestionReminderEvent struct {
 	RemindAt  string `json:"remind_at,omitempty"`
 	RequestID int64  `json:"request_id,omitempty"`
@@ -46,10 +41,8 @@ type QuestionReminderEvent struct {
 func (QuestionReminderEvent) Kind() EventKind { return EventKindQuestionReminder }
 func (QuestionReminderEvent) threadEvent()    {}
 
-// Required verifies QuestionReminderEvent (the UI falls back to content when remind_at is absent).
 func (QuestionReminderEvent) Required() error { return nil }
 
-// AnswerAutomaticEvent marks the message that carries an automatic answer.
 type AnswerAutomaticEvent struct {
 	RequestID int64 `json:"request_id"`
 }
@@ -57,10 +50,8 @@ type AnswerAutomaticEvent struct {
 func (AnswerAutomaticEvent) Kind() EventKind { return EventKindAnswerAutomatic }
 func (AnswerAutomaticEvent) threadEvent()    {}
 
-// Required verifies that AnswerAutomaticEvent names its card.
 func (e AnswerAutomaticEvent) Required() error { return requireRequestID(e.RequestID) }
 
-// AnswerCorrectedEvent marks the message that corrects an automatic answer.
 type AnswerCorrectedEvent struct {
 	RequestID int64 `json:"request_id"`
 }
@@ -68,7 +59,6 @@ type AnswerCorrectedEvent struct {
 func (AnswerCorrectedEvent) Kind() EventKind { return EventKindAnswerCorrected }
 func (AnswerCorrectedEvent) threadEvent()    {}
 
-// Required verifies that AnswerCorrectedEvent names its card.
 func (e AnswerCorrectedEvent) Required() error { return requireRequestID(e.RequestID) }
 
 func requireRequestID(id int64) error {
@@ -78,7 +68,6 @@ func requireRequestID(id int64) error {
 	return nil
 }
 
-// WakeEvent records a wake-up being scheduled, fired, or stopped.
 type WakeEvent struct {
 	Actor       EventActor `json:"actor"`
 	Cadence     string     `json:"cadence,omitempty"`
@@ -95,7 +84,6 @@ type WakeEvent struct {
 func (WakeEvent) Kind() EventKind { return EventKindWake }
 func (WakeEvent) threadEvent()    {}
 
-// Required verifies that WakeEvent has its number and sub-kind fields.
 func (e WakeEvent) Required() error {
 	// A line that is not one of a wake-up's own (a resume after a usage limit) has
 	// no occurrence number, only the cause that says why it was written.
@@ -121,7 +109,6 @@ func (e WakeEvent) Required() error {
 	}
 }
 
-// WaitingTurnEvent records messages waiting for a busy session's turn.
 type WaitingTurnEvent struct {
 	Empty      bool    `json:"-"`
 	MessageIDs []int64 `json:"message_ids,omitempty"`

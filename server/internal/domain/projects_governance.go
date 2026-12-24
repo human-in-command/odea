@@ -12,7 +12,6 @@ import (
 
 // -- Access guards -----------------------------------------------------------
 
-// NeutralProjectNotFound returns an identical 404 for nonexistent and out-of-scope projects.
 func NeutralProjectNotFound(identifier any) *Refusal {
 	return NotFound(
 		apiv3.CodeNotFound,
@@ -88,16 +87,13 @@ func IsRepositoryIgnored(ignoredKeys []string, repoRoot, cwd, repoName string) b
 	return false
 }
 
-// ValidServiceStates lists the lifecycle states of a published service.
 var ValidServiceStates = map[string]bool{"draft": true, "published": true, "withdrawn": true}
 
-// TeamInfo identifies a team by id and name.
 type TeamInfo struct {
 	ID   int64
 	Name string
 }
 
-// MachineLiveness holds the latest connector measurement and open-session heartbeat of a machine.
 type MachineLiveness struct {
 	ConnectorSeenAt *time.Time
 	SessionSeenAt   *time.Time
@@ -115,7 +111,6 @@ func IsMachineOnline(l MachineLiveness, now time.Time, connectorWindow, sessionW
 	return false
 }
 
-// AgentThreadRow is a thread joined by an agent, used for per-repository activity scoring.
 type AgentThreadRow struct {
 	AgentID        int64
 	ThreadID       int64

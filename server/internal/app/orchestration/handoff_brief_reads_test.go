@@ -101,7 +101,6 @@ func TestHandoffAskingForANoteGoesThroughWhenTheThreadsCannotBeRead(t *testing.T
 	}
 }
 
-// recordingRelay keeps the breadcrumbs sent to sessions.
 type recordingRelay struct {
 	orchestrationports.HandoffRelayRepository
 	lines []string

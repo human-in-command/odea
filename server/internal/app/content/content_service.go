@@ -24,7 +24,6 @@ import (
 
 const gatewayCodeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
-// Stores groups the content persistence contracts used by Service.
 type Stores struct {
 	Threads            contentports.ThreadScopeRepository
 	ThreadAgents       contentports.ThreadAgentRepository
@@ -98,7 +97,6 @@ func (s *Service) SetThreadReadChecker(fn func(ctx context.Context, actor domain
 	s.threadReadChecker = fn
 }
 
-// NewService wires a Service with its required ports and key ring.
 func NewService(
 	tx ports.TxManager,
 	stores Stores,
@@ -196,7 +194,6 @@ func (s *Service) requireThreadReadable(ctx context.Context, actor domain.Actor,
 	)
 }
 
-// requireThreadReadableOperator checks the operator's membership on the thread.
 func (s *Service) requireThreadReadableOperator(ctx context.Context, actor domain.Actor, threadID int64, thread domain.ThreadSummary) (domain.ThreadSummary, error) {
 	if actor.UserID <= 0 {
 		return domain.ThreadSummary{}, domain.NotFound(apiv3.CodeNotFound, "Thread not found.", "Verify the thread ID.")
@@ -347,7 +344,6 @@ func clampLimit(limit int) int {
 	return limit
 }
 
-// DeleteObject removes a stored object by key when an object store is configured.
 func (s *Service) DeleteObject(ctx context.Context, key string) error {
 	if s == nil || s.objects == nil || strings.TrimSpace(key) == "" {
 		return nil

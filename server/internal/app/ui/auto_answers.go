@@ -13,7 +13,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// CorrectAutoAnswerResult is a written correction.
 type CorrectAutoAnswerResult struct {
 	RequestID int64
 	ThreadID  int64
@@ -31,7 +30,6 @@ func requireHumanActor(actor domain.Actor) error {
 		"Authenticate with an interface session cookie.")
 }
 
-// AutoAnswerSettings returns the global threshold with its figures.
 func (s *Service) AutoAnswerSettings(ctx context.Context, actor domain.Actor) (apiv3.AutoAnswerSettingsResponse, error) {
 	out := apiv3.AutoAnswerSettingsResponse{Figures: []apiv3.AutoAnswerFigures{}}
 	if err := requireHumanActor(actor); err != nil {
@@ -61,7 +59,6 @@ func (s *Service) AutoAnswerSettings(ctx context.Context, actor domain.Actor) (a
 	return out, nil
 }
 
-// SetAutoAnswerThreshold changes the global threshold of the signed-in person.
 func (s *Service) SetAutoAnswerThreshold(ctx context.Context, actor domain.Actor, threshold apiv3.AutoAnswerThreshold) error {
 	if err := requireHumanActor(actor); err != nil {
 		return err
@@ -72,7 +69,6 @@ func (s *Service) SetAutoAnswerThreshold(ctx context.Context, actor domain.Actor
 	return s.stores.AutoAnswerSettings.SetAutoAnswerThreshold(ctx, actor.UserID, threshold, s.clock.Now().UTC())
 }
 
-// autoAnswerCard loads a card addressed to the signed-in person.
 func (s *Service) autoAnswerCard(ctx context.Context, actor domain.Actor, requestID int64) (uiports.UIQuestionActionRow, int64, error) {
 	if err := requireHumanActor(actor); err != nil {
 		return uiports.UIQuestionActionRow{}, 0, err
@@ -113,7 +109,6 @@ func (s *Service) HoldUIQuestion(ctx context.Context, actor domain.Actor, reques
 	return out, nil
 }
 
-// autoAnswerRecord loads the automatic answer of a card.
 func (s *Service) autoAnswerRecord(ctx context.Context, requestID int64) (domain.AutoAnswerRecord, error) {
 	rec, err := s.stores.AutoAnswers.GetAutoAnswerRecord(ctx, requestID)
 	if errors.Is(err, domain.ErrNotFound) || (err == nil && rec.Status == apiv3.AutoAnswerStatusHeld) {

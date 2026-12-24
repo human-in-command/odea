@@ -77,7 +77,6 @@ func GuestAgentName(role, agentType string) string {
 	return "Agent"
 }
 
-// GuestAuthorName is the name the guest of a gateway reads for an author.
 func GuestAuthorName(author ActorIdentity, gw GatewayRecord) string {
 	switch {
 	case IsHumanAgentType(author.AgentType):
@@ -121,12 +120,10 @@ type guestLineData struct {
 	Predecessor       json.RawMessage `json:"predecessor"`
 }
 
-// lineGateway is the gateway a line nests under `gateway`.
 type lineGateway struct {
 	GatewayID json.RawMessage `json:"gateway_id"`
 }
 
-// lineText is the value when it is a text, else empty.
 func lineText(raw json.RawMessage) string {
 	var text string
 	// A value of another type reads as no text.
@@ -134,7 +131,6 @@ func lineText(raw json.RawMessage) string {
 	return text
 }
 
-// lineHas reports whether the line carries the key with a value other than null.
 func lineHas(raw json.RawMessage) bool {
 	return len(raw) > 0 && string(raw) != "null"
 }
@@ -182,12 +178,10 @@ func (l guestLineData) isHandoffLine() bool {
 	return false
 }
 
-// gatewayID reads the first gateway identifier the line holds.
 func (l guestLineData) gatewayID() (int64, bool) {
 	return lineID(l.LegacyGateway, l.Gateway, l.GatewayID, l.TargetGatewayID)
 }
 
-// lineID reads the first number among the values.
 func lineID(values ...json.RawMessage) (int64, bool) {
 	for _, raw := range values {
 		var number *float64

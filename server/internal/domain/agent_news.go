@@ -4,7 +4,7 @@ package domain
 // It is not a conduct rule: it never competes with one nor gets recorded.
 const ConductRuleNews ConductRule = "news"
 
-// AgentNewsLineMax bounds one announcement, in characters.
+// In characters.
 const AgentNewsLineMax = 300
 
 // AgentNews is one change an agent must know to keep using Agora correctly.
@@ -55,12 +55,10 @@ var agentNews = []AgentNews{
 	{34, "A deck's question is no longer shown to the human: give each decision panel a title that asks its question (--title, a heading at the head of its text, or --caption for a file alone). See odea help doc."},
 }
 
-// AgentNewsCatalog returns a copy of every announcement, oldest first.
 func AgentNewsCatalog() []AgentNews {
 	return append([]AgentNews(nil), agentNews...)
 }
 
-// LatestAgentNewsID returns the ID of the newest announcement (0 when none).
 func LatestAgentNewsID() int {
 	if len(agentNews) == 0 {
 		return 0

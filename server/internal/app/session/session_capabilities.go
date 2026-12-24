@@ -10,8 +10,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// SessionCapabilitiesSnapshot aggregates the durable state required by the
-// session capabilities HTTP endpoint.
 type SessionCapabilitiesSnapshot struct {
 	Row               sessionports.SessionCapabilitiesRow
 	Account           sessionports.SessionToolAccountSummary

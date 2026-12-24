@@ -199,7 +199,6 @@ func (s *Service) lockAuthorizedThreadForGoal(txCtx context.Context, actor domai
 	return loaded, nil
 }
 
-// buildThreadGoalEvent builds the goal system line and its event data.
 func buildThreadGoalEvent(actor domain.Actor, decision domain.GoalUpdateDecision, authorHandle string) (string, []byte, error) {
 	ev := domain.GoalEvent{
 		Actor:     domain.EventActorOf(actor, authorHandle),
@@ -408,7 +407,6 @@ func (s *Service) recordThreadClose(txCtx context.Context, th domain.Thread, upd
 	return updated, nil
 }
 
-// stopWakeupsOnThreadClose stops active wakeups of a closing thread.
 func (s *Service) stopWakeupsOnThreadClose(txCtx context.Context, th domain.Thread, actor domain.Actor, ident resolvedActorIdentity, now time.Time) error {
 	if s.stores.Wakeups == nil {
 		return nil
@@ -452,7 +450,6 @@ func (s *Service) stopWakeupsOnThreadClose(txCtx context.Context, th domain.Thre
 	return nil
 }
 
-// ReopenThread reopens a closed thread.
 func (s *Service) ReopenThread(ctx context.Context, actor domain.Actor, in ReopenThreadInput) (domain.ThreadDetail, error) {
 	if !actor.IsAuthenticated() {
 		return domain.ThreadDetail{}, domain.ErrUnauthorized
@@ -520,7 +517,6 @@ func (s *Service) reopenThreadInTx(ctx context.Context, actor domain.Actor, in R
 	return reopened, parts, notifyMach, notifyUsers, nil
 }
 
-// postReopenThreadMessage posts the reopened system line and decision.
 func (s *Service) postReopenThreadMessage(txCtx context.Context, th domain.Thread, updated domain.Thread, ident resolvedActorIdentity, actor domain.Actor, reason string, now time.Time) (domain.Thread, error) {
 	content := "Thread reopened."
 	if reason != "" {

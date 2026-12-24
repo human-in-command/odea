@@ -40,7 +40,6 @@ func (s *Service) LookupInstallCodeMachine(ctx context.Context, actor domain.Act
 	return &id, nil
 }
 
-// CreateInstallationCode records a new one-time installation code hash for the operator.
 func (s *Service) CreateInstallationCode(ctx context.Context, actor domain.Actor, codeHash string, machineID *int64, now time.Time, expiresAt time.Time) error {
 	userID, _, err := requireUIActor(actor)
 	if err != nil {
@@ -53,12 +52,10 @@ func (s *Service) CreateInstallationCode(ctx context.Context, actor domain.Actor
 	return s.stores.Machines.CreateInstallationCode(ctx, userID, codeHash, machineID, now, createdBy, expiresAt)
 }
 
-// ListActiveOwnedMachineIDs lists non-retired machine IDs owned by ownerUserID.
 func (s *Service) ListActiveOwnedMachineIDs(ctx context.Context, ownerUserID int64) ([]int64, error) {
 	return s.stores.Machines.ListActiveOwnedMachineIDs(ctx, ownerUserID)
 }
 
-// ListUIReconnects returns recent reconnect streams owned by the authenticated operator.
 func (s *Service) ListUIReconnects(ctx context.Context, actor domain.Actor) ([]uiports.UIReconnectRow, error) {
 	userID, _, err := requireUIActor(actor)
 	if err != nil {
@@ -67,7 +64,6 @@ func (s *Service) ListUIReconnects(ctx context.Context, actor domain.Actor) ([]u
 	return s.stores.Machines.ListUIReconnects(ctx, userID)
 }
 
-// ListOwnedHandoffIDs returns the subset of handoffIDs owned by viewerUserID.
 func (s *Service) ListOwnedHandoffIDs(ctx context.Context, viewerUserID int64, handoffIDs []int64) (map[int64]bool, error) {
 	if viewerUserID <= 0 || len(handoffIDs) == 0 {
 		return map[int64]bool{}, nil
@@ -75,7 +71,6 @@ func (s *Service) ListOwnedHandoffIDs(ctx context.Context, viewerUserID int64, h
 	return s.stores.SessionMeta.ListOwnedHandoffIDs(ctx, handoffIDs, viewerUserID)
 }
 
-// GetUIHandoffNote reads a handoff note visible to the authenticated operator.
 func (s *Service) GetUIHandoffNote(ctx context.Context, actor domain.Actor, handoffID int64) (uiports.UIHandoffNoteRow, error) {
 	userID, _, err := requireUIActor(actor)
 	if err != nil {
@@ -91,7 +86,6 @@ func (s *Service) GetUIHandoffNote(ctx context.Context, actor domain.Actor, hand
 	return row, nil
 }
 
-// SetUISessionRole validates and updates the role label of a session owned by the operator.
 func (s *Service) SetUISessionRole(ctx context.Context, actor domain.Actor, sessionID int64, rawRole string) (code string, role string, err error) {
 	userID, _, err := requireUIActor(actor)
 	if err != nil {

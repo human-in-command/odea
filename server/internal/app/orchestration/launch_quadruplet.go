@@ -320,7 +320,6 @@ func actionAccountOf(targetAccountID *int64, chosenProvider string, accounts []d
 	return out
 }
 
-// PopulateActionAccountParams records the account a spawn action runs on.
 func PopulateActionAccountParams(
 	params *apiv3.SpawnParameters,
 	targetAccountID *int64,

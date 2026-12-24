@@ -11,7 +11,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// consentState is an installation awaiting consent with its last request.
 type consentState struct {
 	row     uiports.ConsentInstallationRow
 	request *apiv3.LaunchConsentRequest
@@ -110,7 +109,6 @@ func (s *Service) excludedTools(ctx context.Context, ownerUserID int64) (func(do
 	}, nil
 }
 
-// LaunchConsentGiven is the consent recorded for the connector to carry out.
 type LaunchConsentGiven struct {
 	MachineID int64
 	Request   apiv3.LaunchConsentRequest

@@ -21,20 +21,16 @@ type LevelsServed uint64
 
 const levelsComputed LevelsServed = 1 << 62
 
-// MarkComputed flags the set as computed by ApplyLevelChoices.
 func (s *LevelsServed) MarkComputed() { *s |= levelsComputed }
 
-// Computed reports whether the set was computed (even if empty).
 func (s LevelsServed) Computed() bool { return s&levelsComputed != 0 }
 
-// Set adds rank to the set (ranks outside 10..MaxRank are ignored).
 func (s *LevelsServed) Set(rank int) {
 	if rank >= 10 && rank <= MaxRank {
 		*s |= 1 << (rank - 10)
 	}
 }
 
-// Clear removes rank from the set.
 func (s *LevelsServed) Clear(rank int) {
 	if rank >= 10 && rank <= MaxRank {
 		*s &^= 1 << (rank - 10)
@@ -62,14 +58,12 @@ func (s *LevelsServed) SetLevel(level int) {
 	}
 }
 
-// ClearLevel removes every rank of the canonical level L from the set.
 func (s *LevelsServed) ClearLevel(level int) {
 	for _, r := range ranksOfLevel(level) {
 		s.Clear(r)
 	}
 }
 
-// Has reports whether rank is in the set.
 func (s LevelsServed) Has(rank int) bool {
 	return rank >= 10 && rank <= MaxRank && s&(1<<(rank-10)) != 0
 }

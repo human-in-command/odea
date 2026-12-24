@@ -12,7 +12,6 @@ import (
 	incidentports "odea/server/internal/ports/incidents"
 )
 
-// Service validates, normalizes, persists, logs, and meters connector incidents.
 type Service struct {
 	repo    incidentports.IncidentRepository
 	clock   ports.Clock
@@ -20,7 +19,6 @@ type Service struct {
 	metrics incidentports.IncidentMetrics
 }
 
-// NewService creates a Service with its dependencies.
 func NewService(
 	repo incidentports.IncidentRepository,
 	clk ports.Clock,
@@ -142,7 +140,6 @@ func (s *Service) emitIncidentTelemetry(inc domain.ConnectorIncident) {
 	}
 }
 
-// List returns recent connector incidents matching filter ordered by created_at DESC.
 func (s *Service) List(ctx context.Context, filter domain.IncidentFilter) ([]domain.ConnectorIncident, error) {
 	filter.Limit = domain.NormalizeIncidentLimit(filter.Limit)
 	filter.Kind = strings.TrimSpace(filter.Kind)

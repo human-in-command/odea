@@ -19,14 +19,12 @@ const (
 	orgInvitationTTL = 72 * time.Hour
 )
 
-// UICreateOrganizationResult holds the created organization and default team IDs.
 type UICreateOrganizationResult struct {
 	ID            int64
 	Name          string
 	DefaultTeamID int64
 }
 
-// UICreateInvitationInput carries the request fields for creating an organization invitation.
 type UICreateInvitationInput struct {
 	ActorUserID int64
 	OrgID       int64
@@ -36,7 +34,6 @@ type UICreateInvitationInput struct {
 	Email       *string
 }
 
-// UICreateInvitationResult holds the newly created invitation details and raw one-time code.
 type UICreateInvitationResult struct {
 	ID        int64
 	Code      string
@@ -47,25 +44,21 @@ type UICreateInvitationResult struct {
 	ExpiresAt time.Time
 }
 
-// UICreateTeamResult holds the created team summary.
 type UICreateTeamResult struct {
 	ID             int64
 	Name           string
 	OrganizationID int64
 }
 
-// UIDeleteTeamResult holds the deleted team identity.
 type UIDeleteTeamResult struct {
 	ID   int64
 	Name string
 }
 
-// GetOrgRights returns the user's rights and organization metadata for the given organization.
 func (s *Service) GetOrgRights(ctx context.Context, userID, orgID int64) (uiports.UIOrgRights, error) {
 	return s.stores.OrgAdmin.GetOrgRights(ctx, userID, orgID)
 }
 
-// CreateOrganization validates the name, checks platform admin rights, and creates an organization with a default team.
 func (s *Service) CreateOrganization(ctx context.Context, actorUserID int64, rawName string) (UICreateOrganizationResult, error) {
 	name, err := validateInvitationShortName(rawName, "name")
 	if err != nil {
@@ -106,7 +99,6 @@ func (s *Service) CreateOrganization(ctx context.Context, actorUserID int64, raw
 	}, nil
 }
 
-// RenameOrganization validates the name, checks manager rights, and renames an organization.
 func (s *Service) RenameOrganization(ctx context.Context, actorUserID, orgID int64, rawName string) (string, error) {
 	name, err := validateInvitationShortName(rawName, "name")
 	if err != nil {
@@ -142,7 +134,6 @@ func (s *Service) RenameOrganization(ctx context.Context, actorUserID, orgID int
 	return name, nil
 }
 
-// CreateInvitation validates inputs, checks role-granting rights, generates a code, and creates an invitation.
 func (s *Service) CreateInvitation(ctx context.Context, in UICreateInvitationInput) (UICreateInvitationResult, error) {
 	role, emailPtr, labelPtr, err := validateCreateInvitationFields(in)
 	if err != nil {
@@ -203,7 +194,6 @@ func (s *Service) CreateInvitation(ctx context.Context, in UICreateInvitationInp
 	}, nil
 }
 
-// RevokeInvitation checks rights and invitation usability, then revokes an active invitation.
 func (s *Service) RevokeInvitation(ctx context.Context, actorUserID, orgID, invID int64) (time.Time, error) {
 	rights, err := s.stores.OrgAdmin.GetOrgRights(ctx, actorUserID, orgID)
 	if err != nil {
@@ -229,7 +219,6 @@ func (s *Service) RevokeInvitation(ctx context.Context, actorUserID, orgID, invI
 	return now, nil
 }
 
-// CreateTeam validates the team name, checks manager rights, and creates a team in the organization.
 func (s *Service) CreateTeam(ctx context.Context, actorUserID, orgID int64, rawName string) (UICreateTeamResult, error) {
 	name, err := validateInvitationShortName(rawName, "name")
 	if err != nil {

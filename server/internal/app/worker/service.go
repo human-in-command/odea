@@ -1,7 +1,5 @@
 package worker
 
-// Worker service: configuration, construction, run loops and tick locks.
-
 import (
 	"context"
 	"log/slog"
@@ -44,7 +42,6 @@ const (
 	slowTickThreshold = time.Second
 )
 
-// Config configures cadences, timeouts, and retention thresholds for Service.
 type Config struct {
 	FastInterval            time.Duration
 	SweeperInterval         time.Duration
@@ -76,7 +73,6 @@ type Config struct {
 	AutoAnswerNotBefore time.Time
 }
 
-// DefaultConfig returns production defaults aligned with the background sweeper specification.
 func DefaultConfig() Config {
 	return Config{
 		FastInterval:            60 * time.Second,
@@ -179,7 +175,6 @@ type pendingMachineEvent struct {
 	DeliveryOnly bool
 }
 
-// Stores groups the worker domain persistence contracts used by Service.
 type Stores struct {
 	Locks              workerports.LockRepository
 	ThreadOutputs      workerports.ThreadOutputRepository
@@ -228,13 +223,9 @@ type WarmHibernateOrchestrator interface {
 	// end-without-thread loop. It reports false when a wake-up claimed the
 	// session first: the wake-up wins, and there is nothing left to end.
 	EndSleepingSession(ctx context.Context, sessionID int64, reason string, now time.Time) (bool, error)
-	// RetryDeferred retries the wake-ups and account pauses that a failed read
-	// or write kept from being done.
 	RetryDeferred(ctx context.Context) (int, error)
 }
 
-// livenessStore is the volatile state this service needs: session
-// presence and short-lived key-value entries, and the purge of expired ones.
 type livenessStore interface {
 	ports.PresenceStore
 	ports.KVStore
@@ -261,7 +252,6 @@ type Service struct {
 	skippedTicks         map[string]int
 }
 
-// SetStuckDetector attaches a StuckSessionDetector to be evaluated on each fast worker tick.
 func (s *Service) SetStuckDetector(d *StuckSessionDetector) {
 	if s == nil {
 		return
@@ -269,7 +259,6 @@ func (s *Service) SetStuckDetector(d *StuckSessionDetector) {
 	s.stuck = d
 }
 
-// SetTickMetrics attaches the recorder of the duration of every loop tick.
 func (s *Service) SetTickMetrics(m workerports.TickMetrics) {
 	if s == nil {
 		return
@@ -277,8 +266,6 @@ func (s *Service) SetTickMetrics(m workerports.TickMetrics) {
 	s.ticks = m
 }
 
-// SetWarmHibernateOrchestrator attaches the orchestration service used for
-// warm hibernation triggers and wakeup-driven wakes.
 func (s *Service) SetWarmHibernateOrchestrator(o WarmHibernateOrchestrator) {
 	if s == nil {
 		return
@@ -286,8 +273,6 @@ func (s *Service) SetWarmHibernateOrchestrator(o WarmHibernateOrchestrator) {
 	s.warmHibernate = o
 }
 
-// SetExpiredHandoffRescuer attaches the orchestration service used to rescue
-// expired manual handoffs still waiting for a handoff note.
 func (s *Service) SetExpiredHandoffRescuer(r orchestrationapp.ExpiredHandoffRescuer) {
 	if s == nil {
 		return
@@ -295,8 +280,6 @@ func (s *Service) SetExpiredHandoffRescuer(r orchestrationapp.ExpiredHandoffResc
 	s.handoffRescuer = r
 }
 
-// SetHandoffNoteReminderSweeper attaches the orchestration service used to
-// sweep due handoff-note reminders (#858).
 func (s *Service) SetHandoffNoteReminderSweeper(r orchestrationapp.HandoffNoteReminderSweeper) {
 	if s == nil {
 		return
@@ -304,7 +287,6 @@ func (s *Service) SetHandoffNoteReminderSweeper(r orchestrationapp.HandoffNoteRe
 	s.handoffNoteReminder = r
 }
 
-// NewService creates a Service with its required dependencies.
 func NewService(
 	tx ports.TxManager,
 	stores Stores,
@@ -334,7 +316,6 @@ func NewService(
 	}
 }
 
-// AutoAnswerNotBefore is the earliest departure of an automatic answer.
 func (s *Service) AutoAnswerNotBefore() time.Time { return s.cfg.AutoAnswerNotBefore }
 
 // Run starts all fast loops and the periodic sweeper and blocks until ctx is
@@ -513,5 +494,3 @@ func (s *Service) resetSkippedTicks(loop string) {
 	defer s.mu.Unlock()
 	delete(s.skippedTicks, loop)
 }
-
-// --- 1. Wakeups Loop ---

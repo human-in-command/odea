@@ -26,7 +26,6 @@ func (f fakeContent) AuthorizeThreadContent(_ context.Context, _ domain.Actor, t
 		domain.ThreadReadAccess{Level: domain.ThreadReadParticipant, ReadsFrom: f.readsFrom}, nil
 }
 
-// fakeRecallRecords remembers the reading points it was asked with.
 type fakeRecallRecords struct {
 	ids         []int64
 	pinned      []domain.MemoryPinnedDocument

@@ -20,7 +20,6 @@ const (
 	presenceTTL         = 5 * time.Minute
 )
 
-// DeclareSessionInput holds parameters for POST /api/v3/sessions.
 type DeclareSessionInput struct {
 	AgentType  string
 	Adapter    string
@@ -44,12 +43,10 @@ type DeclareSessionInput struct {
 	PreviousSecretHash domain.SessionSecretHash
 }
 
-// SpawnAttacher links a newly declared session to its originating spawn action.
 type SpawnAttacher interface {
 	AttachDeclaredSession(ctx context.Context, machineID int64, sess domain.SessionDetail, actionID *int64) error
 }
 
-// DeclareSessionResult is returned after creating, attaching, or resuming a session.
 type DeclareSessionResult struct {
 	Session        domain.SessionDetail
 	Outcome        string // "created", "attached", or "resumed"
@@ -60,7 +57,6 @@ type DeclareSessionResult struct {
 	SecretOutcome  apiv3.SessionSecretOutcome
 }
 
-// Stores groups the persistence ports used by Service.
 type Stores struct {
 	Lifecycle      sessionports.Lifecycle
 	Bindings       sessionports.SessionBindings
@@ -84,7 +80,6 @@ type Stores struct {
 	Installations  sessionports.InstallationLookup
 }
 
-// Service manages session declaration, listing, and welcome sheets.
 type Service struct {
 	tx            ports.TxManager
 	stores        Stores
@@ -101,12 +96,10 @@ func (s *Service) SetLocation(loc *time.Location) {
 	s.location = loc
 }
 
-// SetSpawnAttacher attaches an optional SpawnAttacher invoked after session declaration.
 func (s *Service) SetSpawnAttacher(attacher SpawnAttacher) {
 	s.spawnAttacher = attacher
 }
 
-// NewService wires a Service with its required ports.
 func NewService(
 	tx ports.TxManager,
 	stores Stores,
@@ -486,7 +479,6 @@ func (s *Service) recordDeclaredSessionPresence(ctx context.Context, res Declare
 	_ = s.ephemeral.UpsertPresence(ctx, p, presenceTTL)
 }
 
-// GetSession fetches a single session if the actor is authorized to inspect it.
 func (s *Service) GetSession(ctx context.Context, actor domain.Actor, sessionID int64) (domain.SessionDetail, error) {
 	if !actor.IsAuthenticated() {
 		return domain.SessionDetail{}, domain.Unauthorized(
@@ -516,7 +508,6 @@ func (s *Service) GetSession(ctx context.Context, actor domain.Actor, sessionID 
 	return detail, nil
 }
 
-// ListConnectorSessions returns active sessions belonging to the authenticated machine.
 func (s *Service) ListConnectorSessions(ctx context.Context, actor domain.Actor) ([]domain.SessionDetail, error) {
 	if actor.MachineID <= 0 {
 		return nil, domain.Forbidden(
@@ -530,7 +521,6 @@ func (s *Service) ListConnectorSessions(ctx context.Context, actor domain.Actor)
 	})
 }
 
-// ListSessions returns active sessions visible to the authenticated actor.
 func (s *Service) ListSessions(ctx context.Context, actor domain.Actor) ([]domain.SessionDetail, error) {
 	if !actor.IsAuthenticated() {
 		return nil, domain.Unauthorized(
@@ -546,7 +536,6 @@ func (s *Service) ListSessions(ctx context.Context, actor domain.Actor) ([]domai
 	return s.stores.Queries.ListActiveSessions(ctx, filter)
 }
 
-// ListUISessions returns active sessions for the operator web interface.
 func (s *Service) ListUISessions(ctx context.Context, actor domain.Actor) ([]domain.SessionDetail, error) {
 	if !actor.CanAdmin() {
 		return nil, domain.Forbidden(

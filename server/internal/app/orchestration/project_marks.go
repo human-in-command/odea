@@ -41,7 +41,6 @@ func (s *Service) launchProjectMarks(ctx context.Context, ownerUserID, machineID
 	return found, nil
 }
 
-// SessionProjectMarks returns the marks of the project a session works in.
 func SessionProjectMarks(ctx context.Context, repository ports.ProjectMarksRepository, ownerUserID, sessionID int64) (domain.ProjectMarks, error) {
 	if repository == nil {
 		return domain.ProjectMarks{NoProject: true}, nil
@@ -129,7 +128,6 @@ func installationsOfTool(insts []domain.Installation, tool string) []domain.Inst
 	return out
 }
 
-// handoffProject is what the marks of a session's project change to its handoff.
 type handoffProject struct {
 	marks    domain.ProjectMarks
 	accounts []domain.ToolAccount

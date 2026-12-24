@@ -224,7 +224,6 @@ func gpus(n int) []apiv3.MachineLoadGPU {
 	return out
 }
 
-// minutesFrom returns n distinct whole minutes ending at loadNow's minute.
 func minutesFrom(n int) []apiv3.MachineLoadMinute {
 	base := time.Date(2026, 12, 22, 20, 13, 0, 0, time.UTC)
 	out := make([]apiv3.MachineLoadMinute, n)

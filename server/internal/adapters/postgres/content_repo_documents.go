@@ -318,26 +318,26 @@ func syncBackingDeckOnDocumentUpdate(ctx context.Context, q Querier, deckID, thr
 // records the edit in its version history.
 func bumpDocumentBlockVersion(ctx context.Context, q Querier, deckID int64, content string, actorAgentID int64, actorSessionID *int64, now time.Time) error {
 	var blockID int64
-	var newVersion, blockRound int
+	var newVersion, deckRound int
 	err := q.QueryRow(ctx, `
 		UPDATE blocks
 		SET content = $1, version = version + 1, updated_by = $2, updated_session = $3, updated_at = $4
 		WHERE id = (
 			SELECT id FROM blocks WHERE deck_id = $5 ORDER BY position ASC LIMIT 1
 		)
-		RETURNING id, version, round
-	`, content, actorAgentID, actorSessionID, now, deckID).Scan(&blockID, &newVersion, &blockRound)
+		RETURNING id, version, (SELECT round FROM decks WHERE id = $5)
+	`, content, actorAgentID, actorSessionID, now, deckID).Scan(&blockID, &newVersion, &deckRound)
 	if err != nil {
 		return fmt.Errorf("increment document block version: %w", err)
 	}
-	if blockRound <= 0 {
-		blockRound = 1
+	if deckRound <= 0 {
+		deckRound = 1
 	}
 
 	_, err = q.Exec(ctx, `
 		INSERT INTO block_versions (block_id, version, round, operation, content, position, archived, by_agent, by_session, at)
 		VALUES ($1, $2, $3, 'edit', $4, 1, FALSE, $5, $6, $7)
-	`, blockID, newVersion, blockRound, content, actorAgentID, actorSessionID, now)
+	`, blockID, newVersion, deckRound, content, actorAgentID, actorSessionID, now)
 	if err != nil {
 		return fmt.Errorf("insert document block version %d: %w", newVersion, err)
 	}

@@ -20,7 +20,6 @@ const (
 	TrialWindow = 10 * time.Minute
 )
 
-// TrialOutcome says what a launch aimed at a free account owes the single trial.
 type TrialOutcome string
 
 const (

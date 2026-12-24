@@ -10,7 +10,6 @@ import (
 	"time"
 )
 
-// lockStubWorkerRepo implements LockRepository only.
 type lockStubWorkerRepo struct {
 	acquired bool
 	onLock   func()

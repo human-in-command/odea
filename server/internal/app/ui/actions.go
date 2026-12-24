@@ -11,7 +11,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// UICloseActionResult summarizes the outcome of closing or acknowledging an action via the UI.
 type UICloseActionResult struct {
 	ID         int64
 	Type       string
@@ -20,7 +19,6 @@ type UICloseActionResult struct {
 	FinishedAt time.Time
 }
 
-// IsPermissionWaitActionType reports whether an action type represents a permission wait card.
 func IsPermissionWaitActionType(actionType string) bool {
 	return strings.EqualFold(strings.TrimSpace(actionType), domain.ActionTypePermissionWait)
 }
@@ -41,7 +39,6 @@ func isTerminalUIActionState(state domain.ActionState) bool {
 		state == domain.ActionStateRejected
 }
 
-// CloseUIAction validates and closes a manual compaction/permission action or marks a permission wait seen.
 func (s *Service) CloseUIAction(ctx context.Context, actor domain.Actor, actionID int64, rawState string) (UICloseActionResult, error) {
 	userID, _, err := requireUIActor(actor)
 	if err != nil {
@@ -116,7 +113,6 @@ func (s *Service) ListOpenPermissionWaitCards(ctx context.Context, ownerUserID i
 	return s.stores.Actions.ListOpenPermissionWaitCards(ctx, ownerUserID)
 }
 
-// ListOwnedThreadOpenSessionsForPermissionWaits returns open sessions owned by ownerUserID participating in threadID.
 func (s *Service) ListOwnedThreadOpenSessionsForPermissionWaits(ctx context.Context, threadID, ownerUserID int64) ([]uiports.PermissionWaitCard, error) {
 	if threadID <= 0 || ownerUserID <= 0 {
 		return nil, nil

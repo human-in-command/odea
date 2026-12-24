@@ -8,7 +8,6 @@ import (
 // Per-family anti-leak scans of one showable text field, sharing a deduplicated
 // issue sink.
 
-// scanAgentHandles flags agent addresses (name@machine).
 func scanAgentHandles(text string, scan preflightScan) {
 	for _, loc := range agentHandleRe.FindAllStringIndex(text, -1) {
 		if (loc[0] == 0 || !isIdentDotDash(text[loc[0]-1])) && (loc[1] == len(text) || !isIdentDotDash(text[loc[1]])) {
@@ -20,7 +19,6 @@ func scanAgentHandles(text string, scan preflightScan) {
 	}
 }
 
-// scanOtherRepositories flags the other repositories' display names.
 func scanOtherRepositories(text string, otherNames []string, scan preflightScan) {
 	for _, other := range otherNames {
 		if matched, ok := findBounded(text, other, true, isIdentSlashDash); ok {
@@ -31,7 +29,6 @@ func scanOtherRepositories(text string, otherNames []string, scan preflightScan)
 	}
 }
 
-// scanRepositoryKeysAndHosts flags repository keys and forge hosts.
 func scanRepositoryKeysAndHosts(text string, keys, hosts []string, scan preflightScan) {
 	lowerText := strings.ToLower(text)
 	for _, key := range keys {
@@ -63,7 +60,6 @@ func scanMachineNames(text string, machineTokens []string, ownDisplayName string
 	}
 }
 
-// scanAddressesAndPorts flags IPv4 addresses, localhost and port mentions.
 func scanAddressesAndPorts(text string, scan preflightScan) {
 	for _, loc := range ipv4Re.FindAllStringIndex(text, -1) {
 		prevOK := loc[0] == 0 || (text[loc[0]-1] != '.' && (text[loc[0]-1] < '0' || text[loc[0]-1] > '9'))
@@ -114,7 +110,6 @@ func scanPortMentions(text string, scan preflightScan) {
 	}
 }
 
-// scanPathsAndDomains flags filesystem paths, URLs and domains.
 func scanPathsAndDomains(text string, scan preflightScan) {
 	for _, loc := range tildePathRe.FindAllStringIndex(text, -1) {
 		if loc[0] == 0 || !isIdentDotDash(text[loc[0]-1]) {

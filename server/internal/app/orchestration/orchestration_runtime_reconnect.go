@@ -62,7 +62,6 @@ func (s *Service) clearReconnectCode(ctx context.Context, streamID string) {
 	}
 }
 
-// PublishReconnectWake notifies a machine's connector waiting on /connector/reconnect.
 func (s *Service) PublishReconnectWake(ctx context.Context, machineID int64, live domain.LiveEvent) {
 	if s.bus == nil || machineID <= 0 {
 		return
@@ -105,7 +104,6 @@ func (s *Service) deliverReconnectFlow(ctx context.Context, machineID int64, flo
 	return &out, nil
 }
 
-// WaitConnectorReconnect long-polls for an active tool reconnection stream on the connector's machine.
 func (s *Service) WaitConnectorReconnect(
 	ctx context.Context,
 	actor domain.Actor,
@@ -190,7 +188,6 @@ func (s *Service) pollReconnectFlowUntilChanged(ctx context.Context, machineID i
 	}
 }
 
-// ReconnectStepInput holds the payload for POST /api/v3/connector/reconnect/{id}.
 type ReconnectStepInput struct {
 	Step         string
 	URL          string
@@ -199,7 +196,6 @@ type ReconnectStepInput struct {
 	Message      string
 }
 
-// ReportConnectorReconnectStep updates a reconnection stream step and notifies waiters via EventBus.
 func (s *Service) ReportConnectorReconnectStep(
 	ctx context.Context,
 	actor domain.Actor,
@@ -424,7 +420,6 @@ func (s *Service) CancelReconnectStream(ctx context.Context, actor domain.Actor,
 	return updated, nil
 }
 
-// StartReconnectStream creates a new reconnection flow for a machine and wakes its connector.
 func (s *Service) StartReconnectStream(ctx context.Context, actor domain.Actor, machineID int64, streamID, tool string) (domain.ReconnectStream, error) {
 	if !actor.IsAuthenticated() || actor.Kind != domain.ActorOperator || actor.UserID <= 0 {
 		return domain.ReconnectStream{}, domain.Forbidden(

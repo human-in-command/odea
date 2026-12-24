@@ -44,7 +44,6 @@ func declaredModels(capabilities []byte) []declaredModel {
 	return out
 }
 
-// parseDeclaredModel reads one declared model: a bare name, or {"id", "label", "zdr"}.
 func parseDeclaredModel(raw json.RawMessage) (declaredModel, bool) {
 	var obj struct {
 		ID    string `json:"id"`

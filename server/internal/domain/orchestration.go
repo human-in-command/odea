@@ -32,7 +32,6 @@ const (
 	ActionTypeSessionPermission = "odea/session.permission"
 )
 
-// IsTerminateActionType reports whether an action type represents a session termination.
 func IsTerminateActionType(t string) bool {
 	return t == ActionTypeSessionTerminate
 }
@@ -53,7 +52,6 @@ const (
 	HandoffTriggerHibernate = "hibernate"
 )
 
-// ToolAccount represents a durable subscription or API account owned by a user.
 type ToolAccount struct {
 	ID           int64
 	OwnerUserID  int64
@@ -89,7 +87,6 @@ type ToolAccount struct {
 	CreatedAt time.Time
 }
 
-// Installation represents a tool installed on a machine with SemVer compatibility metadata.
 type Installation struct {
 	ID               int64
 	MachineID        int64
@@ -105,7 +102,6 @@ type Installation struct {
 	CompatStatus     string
 }
 
-// QuotaWindow represents a single measured quota window for a tool account and scope.
 type QuotaWindow struct {
 	ID            int64
 	ToolAccountID int64
@@ -140,7 +136,6 @@ func ConnectorQuotaWindow(window string) string {
 	}
 }
 
-// Action represents a durable command dispatched to a machine connector.
 type Action struct {
 	ID                   int64
 	Type                 string
@@ -161,7 +156,6 @@ type Action struct {
 	FinishedAt           *time.Time
 }
 
-// Handoff represents a session relay/handoff lifecycle record.
 type Handoff struct {
 	ID                 int64
 	SessionID          int64
@@ -198,7 +192,6 @@ type Handoff struct {
 	NoteRemindedAt    *time.Time
 }
 
-// HandoffTransferredThread records an open thread handed over to a successor session.
 type HandoffTransferredThread struct {
 	ThreadID  int64
 	MessageID int64
@@ -221,7 +214,6 @@ type AutoHandoffGuard struct {
 	LastOwnerAutoAt *time.Time
 }
 
-// QuotaAccount is the pure view of a provider subscription consumed by the arbiter.
 type QuotaAccount struct {
 	Provider string
 	Quotas   map[string]float64
@@ -243,7 +235,6 @@ type ArbitrationSession struct {
 	LastOwnMessageAt *time.Time
 }
 
-// AvailableModel is a (tool, model) candidate served by a provider account.
 type AvailableModel struct {
 	ID string
 	// Rank is the base cognitive tier rank the model serves.
@@ -291,7 +282,6 @@ func (m AvailableModel) ServesRank(rank int) bool {
 	return m.UpToRank > base && m.UpToRank < MaxRank && rank > base && rank <= m.UpToRank
 }
 
-// Arbiter holds configurable model arbitration policies.
 type Arbiter struct {
 	ManualOnly map[string]bool
 	// Suspended lists providers whose every account is suspended: they are
@@ -342,7 +332,6 @@ type ArbitrationChoice struct {
 	SaturatedReason string
 }
 
-// NewDefaultArbiter returns an Arbiter that keeps nothing out of the choice.
 func NewDefaultArbiter() Arbiter {
 	return Arbiter{
 		ManualOnly:       map[string]bool{},

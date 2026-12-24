@@ -240,7 +240,6 @@ func (s *Service) authorizeOperatorThread(ctx context.Context, actor domain.Acto
 	return nil
 }
 
-// operatorSeesThread reports whether a non-session actor may see a thread.
 func (s *Service) operatorSeesThread(ctx context.Context, actor domain.Actor, th domain.Thread) (bool, error) {
 	switch th.Scope {
 	case domain.ThreadScopePersonal:
@@ -252,7 +251,6 @@ func (s *Service) operatorSeesThread(ctx context.Context, actor domain.Actor, th
 	}
 }
 
-// operatorSeesTeamThread reports whether an operator sees a team thread.
 func (s *Service) operatorSeesTeamThread(ctx context.Context, actor domain.Actor, th domain.Thread) (bool, error) {
 	if th.TeamID == nil || *th.TeamID <= 0 || actor.UserID <= 0 {
 		return false, nil

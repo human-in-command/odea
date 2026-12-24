@@ -11,7 +11,6 @@ import (
 
 // Wake-up scheduling: bodies, clock parsing and recurrence specs.
 
-// Wakeup represents a scheduled thread reminder persisted in PostgreSQL.
 type Wakeup struct {
 	ID                 int64
 	ThreadID           int64
@@ -44,12 +43,10 @@ type Wakeup struct {
 	FinishedAt         *time.Time
 }
 
-// SetByHandle returns the canonical handle of the agent that scheduled this wakeup.
 func (w Wakeup) SetByHandle() string {
 	return AgentHandle(w.SetByName, w.SetByMachine, w.SetByType)
 }
 
-// WithdrawnByHandle returns the canonical handle of who withdrew this wakeup.
 func (w Wakeup) WithdrawnByHandle() string {
 	return AgentHandle(w.WithdrawnByName, w.WithdrawnByMachine, w.WithdrawnByType)
 }
@@ -69,7 +66,6 @@ func AgentHandle(name, machine, agentType string) string {
 	return name + "@" + machine
 }
 
-// ValidateWakeupBody checks that a wakeup reminder body satisfies schema bounds.
 func ValidateWakeupBody(raw string) (string, *Refusal) {
 	body := strings.TrimSpace(raw)
 	n := utf8.RuneCountInString(body)
@@ -99,7 +95,6 @@ type WakeupScheduleSpec struct {
 	Location *time.Location
 }
 
-// WakeupScheduleResult holds the resolved wakeup schedule ready for storage or preview.
 type WakeupScheduleResult struct {
 	FirstFireAt     time.Time
 	IntervalSeconds *int
@@ -272,7 +267,6 @@ func wakeupFirstFire(inStr, toStr, atStr string, allowedDays map[int]bool, loc *
 	}
 }
 
-// wakeupInterval parses the 'every_interval' recurrence duration.
 func wakeupInterval(everyIntervalStr string) (*int, *Refusal) {
 	if everyIntervalStr == "" {
 		return nil, nil
@@ -310,7 +304,6 @@ func wakeupEndsAndCount(spec WakeupScheduleSpec, untilStr string, firstFire time
 	return firstFire, 1, nil
 }
 
-// wakeupEndsByTimes bounds the schedule by an occurrence count.
 func wakeupEndsByTimes(timesVal int, firstFire time.Time, intervalSec *int, allowedDays map[int]bool, loc *time.Location, recurring bool) (time.Time, int, *Refusal) {
 	if timesVal < 1 || timesVal > maxWakeupTimes {
 		return time.Time{}, 0, InvalidInput(
@@ -345,7 +338,6 @@ func wakeupEndsByTimes(timesVal int, firstFire time.Time, intervalSec *int, allo
 	return endsAt, timesVal, nil
 }
 
-// wakeupEndsByUntil bounds the schedule by an end time and derives the count.
 func wakeupEndsByUntil(untilStr string, firstFire time.Time, intervalSec *int, allowedDays map[int]bool, loc *time.Location, nowUTC, nowLocal time.Time) (time.Time, int, *Refusal) {
 	parsedEnd, ok := parseWakeupUntil(untilStr, loc, nowLocal, nowUTC)
 	if !ok {

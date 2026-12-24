@@ -35,12 +35,10 @@ type EditBlockInput struct {
 	DecodeChoices  DecodeBlockChoicesFunc
 }
 
-// onlyPlaces tells that the call changes nothing but the block's place.
 func (in EditBlockInput) onlyPlaces() bool {
 	return in.Content == nil && in.Caption == nil && in.Attachment == nil && in.Choices == nil && !in.RecommendedSet
 }
 
-// blockFields are the values an edit writes.
 type blockFields struct {
 	content      *string
 	caption      *string
@@ -73,6 +71,9 @@ func (s *Service) EditBlock(ctx context.Context, actor domain.Actor, in EditBloc
 			}
 		}
 		if in.Beside != nil {
+			if err := s.openRoundForAuthor(txCtx, actor, deckID); err != nil {
+				return err
+			}
 			if err := s.placeBlock(txCtx, actor, in.ThreadID, deckID, in.BlockID, row.BlockType, *in.Beside); err != nil {
 				return err
 			}
@@ -251,7 +252,6 @@ func editedBlockChoices(row *contentports.BlockEditRow, in EditBlockInput) ([]do
 	return choices, nil
 }
 
-// blockEditWrite gathers what writeBlockEdit stores.
 type blockEditWrite struct {
 	row     contentports.BlockEditRow
 	deckID  int64

@@ -52,7 +52,6 @@ type ModelFileLine struct {
 	UpTo   string `json:"up_to,omitempty"`
 }
 
-// toolModels is the file of one (tool, provider) pair.
 type toolModels struct {
 	tool string
 	file ModelFile
@@ -159,10 +158,8 @@ func gridOf(shipped, instance []toolModels) []modelLine {
 	return out
 }
 
-// key says what a line is about: two lines of a tool with the same one are the same line.
 func (l ModelFileLine) key() string { return normalizeModelID(l.Model) + "|" + l.Effort }
 
-// lines turns a file already checked into lines of the grid.
 func (f toolModels) lines() []modelLine {
 	first := make(map[string]bool)
 	out := make([]modelLine, 0, len(f.file.Models))

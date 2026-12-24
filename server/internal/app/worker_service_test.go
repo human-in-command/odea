@@ -23,7 +23,6 @@ import (
 	"odea/server/internal/testworker"
 )
 
-// fakeEventBus captures published events for assertions in worker tests.
 type fakeEventBus struct {
 	mu     sync.Mutex
 	events []ports.Event

@@ -60,12 +60,10 @@ func (s *Service) ListSilentCandidates(ctx context.Context, userID int64, now ti
 	return candidates, nil
 }
 
-// GetLastVisibleMessageID returns the highest non-deleted message ID visible to userID.
 func (s *Service) GetLastVisibleMessageID(ctx context.Context, userID int64) (int64, error) {
 	return s.stores.Recent.GetLastVisibleMessageID(ctx, userID)
 }
 
-// ListRecentMessages returns up to 200 visible messages since the given timestamp or afterID.
 func (s *Service) ListRecentMessages(ctx context.Context, userID int64, since *time.Time, afterID *int64) ([]uiports.UIRecentMessageRow, error) {
 	if since == nil && afterID == nil {
 		return nil, nil
@@ -73,7 +71,6 @@ func (s *Service) ListRecentMessages(ctx context.Context, userID int64, since *t
 	return s.stores.Recent.ListRecentMessages(ctx, userID, since, afterID)
 }
 
-// ListRecentDeliveries returns delivery receipts for userID's sessions since the given cutoff.
 func (s *Service) ListRecentDeliveries(ctx context.Context, userID int64, since time.Time) ([]uiports.UIRecentDeliveryRow, error) {
 	return s.stores.Recent.ListRecentDeliveries(ctx, userID, since)
 }

@@ -11,7 +11,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// WithdrawRequestResult summarizes withdrawing a request message.
 type WithdrawRequestResult struct {
 	RequestID       int64
 	ThreadID        int64
@@ -21,7 +20,6 @@ type WithdrawRequestResult struct {
 	SystemMessageID int64
 }
 
-// checkWithdrawInput requires a session or operator and returns the trimmed reason.
 func checkWithdrawInput(actor domain.Actor, reason string) (string, error) {
 	if actor.Kind != domain.ActorSession && actor.Kind != domain.ActorOperator {
 		return "", domain.Forbidden(
@@ -42,7 +40,6 @@ func checkWithdrawInput(actor domain.Actor, reason string) (string, error) {
 	return reason, nil
 }
 
-// WithdrawRequest marks a request withdrawn and posts a system notice in its thread.
 func (s *Service) WithdrawRequest(ctx context.Context, actor domain.Actor, messageID int64, reason string) (WithdrawRequestResult, error) {
 	reason, err := checkWithdrawInput(actor, reason)
 	if err != nil {
@@ -150,7 +147,6 @@ func (s *Service) WithdrawRequest(ctx context.Context, actor domain.Actor, messa
 	}, nil
 }
 
-// TakeAnnouncement claims an open team announcement request for the calling session or UI operator.
 func (s *Service) TakeAnnouncement(ctx context.Context, actor domain.Actor, messageID int64) (domain.AnnouncementTake, error) {
 	if (actor.Kind != domain.ActorSession && actor.Kind != domain.ActorOperator) || actor.AgentID <= 0 {
 		return domain.AnnouncementTake{}, domain.Forbidden(
@@ -395,7 +391,6 @@ func (s *Service) openAnnouncementLiaisonThread(
 	return thread, parts, nil
 }
 
-// ReleaseAnnouncement releases a previously claimed team announcement.
 func (s *Service) ReleaseAnnouncement(ctx context.Context, actor domain.Actor, messageID int64) (domain.AnnouncementTake, error) {
 	if (actor.Kind != domain.ActorSession && actor.Kind != domain.ActorOperator) || actor.AgentID <= 0 {
 		return domain.AnnouncementTake{}, domain.Forbidden(

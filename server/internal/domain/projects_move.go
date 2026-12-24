@@ -91,7 +91,6 @@ func foldMovePath(path string, caseInsensitive bool) string {
 	return p
 }
 
-// PresenceChange is an explicit request to declare a repository at a path on a machine.
 type PresenceChange struct {
 	ProjectName      string
 	MachineName      string

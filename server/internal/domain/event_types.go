@@ -14,7 +14,6 @@ var (
 	ErrIncompleteEvent = errors.New("incomplete thread event")
 )
 
-// EventKind is the closed list of system thread-event kinds.
 type EventKind string
 
 const (
@@ -131,14 +130,12 @@ var legacyEventNames = map[string]EventKind{
 	"attente_tour":      EventKindWaitingTurn,
 }
 
-// AllEventKinds returns a copy of the closed EventKind list.
 func AllEventKinds() []EventKind {
 	out := make([]EventKind, len(allEventKinds))
 	copy(out, allEventKinds)
 	return out
 }
 
-// Valid reports whether k is in the closed EventKind list.
 func (k EventKind) Valid() bool {
 	return validEventKinds[k]
 }
@@ -159,7 +156,6 @@ func CanonicalEventKind(raw string) (EventKind, bool) {
 	return k, true
 }
 
-// EventActorKind is the closed list of who acted in a thread event.
 type EventActorKind string
 
 const (
@@ -169,12 +165,10 @@ const (
 	EventActorSystem  EventActorKind = "system"
 )
 
-// AllEventActorKinds returns every event actor kind.
 func AllEventActorKinds() []EventActorKind {
 	return []EventActorKind{EventActorAgent, EventActorHuman, EventActorGateway, EventActorSystem}
 }
 
-// Valid reports whether k is one of the four EventActorKind values.
 func (k EventActorKind) Valid() bool { return inList(k, AllEventActorKinds()) }
 
 // ParseEventActorKind maps English or legacy French actor kinds to EventActorKind.
@@ -194,13 +188,11 @@ func ParseEventActorKind(raw string) (EventActorKind, bool) {
 	}
 }
 
-// EventActor identifies who triggered a thread event.
 type EventActor struct {
 	Kind EventActorKind `json:"kind,omitempty"`
 	Name string         `json:"name,omitempty"`
 }
 
-// InviteCause is the closed list of reasons an invited event occurred.
 type InviteCause string
 
 const (
@@ -215,7 +207,6 @@ const (
 	InviteCauseGateway         InviteCause = "gateway"
 )
 
-// AllInviteCauses returns every invite cause.
 func AllInviteCauses() []InviteCause {
 	return []InviteCause{
 		InviteCauseRequested, InviteCauseLaunch, InviteCauseHandoff,
@@ -224,10 +215,8 @@ func AllInviteCauses() []InviteCause {
 	}
 }
 
-// Valid reports whether c is in the closed InviteCause list.
 func (c InviteCause) Valid() bool { return inList(c, AllInviteCauses()) }
 
-// JoinCause is the closed list of reasons a joined event occurred.
 type JoinCause string
 
 const (
@@ -236,15 +225,12 @@ const (
 	JoinCauseGateway   JoinCause = "gateway"
 )
 
-// AllJoinCauses returns every join cause.
 func AllJoinCauses() []JoinCause {
 	return []JoinCause{JoinCauseRequested, JoinCauseLaunch, JoinCauseGateway}
 }
 
-// Valid reports whether c is in the closed JoinCause list.
 func (c JoinCause) Valid() bool { return inList(c, AllJoinCauses()) }
 
-// RemoveCause is the closed list of reasons a removed event occurred.
 type RemoveCause string
 
 const (
@@ -259,7 +245,6 @@ const (
 	RemoveCauseGateway      RemoveCause = "gateway"
 )
 
-// AllRemoveCauses returns every remove cause.
 func AllRemoveCauses() []RemoveCause {
 	return []RemoveCause{
 		RemoveCauseRequested, RemoveCauseLeftSelf, RemoveCauseAvailability,
@@ -268,10 +253,8 @@ func AllRemoveCauses() []RemoveCause {
 	}
 }
 
-// Valid reports whether c is in the closed RemoveCause list.
 func (c RemoveCause) Valid() bool { return inList(c, AllRemoveCauses()) }
 
-// GatewayStep is the closed list of guest gateway lifecycle steps.
 type GatewayStep string
 
 const (
@@ -283,7 +266,6 @@ const (
 	GatewayStepExpired  GatewayStep = "expired"
 )
 
-// AllGatewaySteps returns every gateway step.
 func AllGatewaySteps() []GatewayStep {
 	return []GatewayStep{
 		GatewayStepCode, GatewayStepRevoked, GatewayStepExtended,
@@ -291,7 +273,6 @@ func AllGatewaySteps() []GatewayStep {
 	}
 }
 
-// Valid reports whether s is in the closed GatewayStep list.
 func (s GatewayStep) Valid() bool { return inList(s, AllGatewaySteps()) }
 
 // InvitePendingState aliases apiv3.InvitePendingState so domain, httpapi, and
@@ -305,10 +286,8 @@ const (
 	InvitePendingStateAccepted = apiv3.InvitePendingStateAccepted
 )
 
-// AllInvitePendingStates returns every pending invitation state.
 func AllInvitePendingStates() []InvitePendingState { return apiv3.AllInvitePendingStates() }
 
-// InviteApprovalAction is the closed list of invite approval actions.
 type InviteApprovalAction string
 
 const (
@@ -316,12 +295,10 @@ const (
 	InviteApprovalLendTeam   InviteApprovalAction = "lend_team"
 )
 
-// AllInviteApprovalActions returns every invite approval action.
 func AllInviteApprovalActions() []InviteApprovalAction {
 	return []InviteApprovalAction{InviteApprovalThreadOnly, InviteApprovalLendTeam}
 }
 
-// Valid reports whether a is in the closed InviteApprovalAction list.
 func (a InviteApprovalAction) Valid() bool { return inList(a, AllInviteApprovalActions()) }
 
 // GatewayProposalState is the closed list of decided gateway proposal states.
@@ -337,10 +314,8 @@ func AllGatewayProposalStates() []GatewayProposalState {
 	return []GatewayProposalState{GatewayProposalStateApproved, GatewayProposalStateRejected}
 }
 
-// Valid reports whether s is in the closed GatewayProposalState list.
 func (s GatewayProposalState) Valid() bool { return inList(s, AllGatewayProposalStates()) }
 
-// WakeWhat is the closed list of wake event sub-kinds.
 type WakeWhat string
 
 const (
@@ -349,12 +324,10 @@ const (
 	WakeWhatOccurrence WakeWhat = "occurrence"
 )
 
-// AllWakeWhats returns every wake event sub-kind.
 func AllWakeWhats() []WakeWhat {
 	return []WakeWhat{WakeWhatSet, WakeWhatStop, WakeWhatOccurrence}
 }
 
-// Valid reports whether w is in the closed WakeWhat list.
 func (w WakeWhat) Valid() bool { return inList(w, AllWakeWhats()) }
 
 // LaunchFailureState is the closed list of structured launch failure states.
@@ -370,10 +343,8 @@ func AllLaunchFailureStates() []LaunchFailureState {
 	return []LaunchFailureState{LaunchFailureStateFailed, LaunchFailureStateRejected}
 }
 
-// Valid reports whether s is in the closed LaunchFailureState list.
 func (s LaunchFailureState) Valid() bool { return inList(s, AllLaunchFailureStates()) }
 
-// DocumentAction is the closed list of document lifecycle actions.
 type DocumentAction string
 
 const (
@@ -382,15 +353,12 @@ const (
 	DocumentActionDetach DocumentAction = "detach"
 )
 
-// AllDocumentActions returns every document lifecycle action.
 func AllDocumentActions() []DocumentAction {
 	return []DocumentAction{DocumentActionReady, DocumentActionAttach, DocumentActionDetach}
 }
 
-// Valid reports whether a is in the closed DocumentAction list.
 func (a DocumentAction) Valid() bool { return inList(a, AllDocumentActions()) }
 
-// DocumentArchiveAction is the closed list of document archive actions.
 type DocumentArchiveAction string
 
 const (
@@ -398,15 +366,12 @@ const (
 	DocumentArchiveActionRestore DocumentArchiveAction = "restore"
 )
 
-// AllDocumentArchiveActions returns every document archive action.
 func AllDocumentArchiveActions() []DocumentArchiveAction {
 	return []DocumentArchiveAction{DocumentArchiveActionArchive, DocumentArchiveActionRestore}
 }
 
-// Valid reports whether a is in the closed DocumentArchiveAction list.
 func (a DocumentArchiveAction) Valid() bool { return inList(a, AllDocumentArchiveActions()) }
 
-// DocumentPinAction is the closed list of document pin actions.
 type DocumentPinAction string
 
 const (
@@ -414,15 +379,12 @@ const (
 	DocumentPinActionUnpin DocumentPinAction = "unpin"
 )
 
-// AllDocumentPinActions returns every document pin action.
 func AllDocumentPinActions() []DocumentPinAction {
 	return []DocumentPinAction{DocumentPinActionPin, DocumentPinActionUnpin}
 }
 
-// Valid reports whether a is in the closed DocumentPinAction list.
 func (a DocumentPinAction) Valid() bool { return inList(a, AllDocumentPinActions()) }
 
-// BlockDecisionStatus is the closed list of block review status values.
 type BlockDecisionStatus string
 
 const (
@@ -432,17 +394,14 @@ const (
 	BlockDecisionToReview  BlockDecisionStatus = "to_review"
 )
 
-// AllBlockDecisionStatuses returns every block review status value.
 func AllBlockDecisionStatuses() []BlockDecisionStatus {
 	return []BlockDecisionStatus{
 		BlockDecisionKept, BlockDecisionDiscarded, BlockDecisionToRedo, BlockDecisionToReview,
 	}
 }
 
-// Valid reports whether s is in the closed BlockDecisionStatus list.
 func (s BlockDecisionStatus) Valid() bool { return inList(s, AllBlockDecisionStatuses()) }
 
-// ThreadEvent is the closed sum type of all typed system thread events.
 type ThreadEvent interface {
 	Kind() EventKind
 	Required() error

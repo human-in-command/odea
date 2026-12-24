@@ -43,7 +43,6 @@ func (s *Service) validatePostReplyFile(ctx context.Context, replyTo *int64, def
 	return nil
 }
 
-// ListSeenReplyFiles returns the answered file of each of msgIDs, as actor sees it.
 func (s *Service) ListSeenReplyFiles(ctx context.Context, actor domain.Actor, msgIDs []int64) (map[int64]domain.ReplyFile, error) {
 	if len(msgIDs) == 0 {
 		return nil, nil

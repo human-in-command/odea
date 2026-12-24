@@ -64,7 +64,6 @@ func (s *Service) judgeNewSessionInTx(ctx context.Context, agentID int64, sessio
 	return resumable, judgeDeclaration(domain.SessionDeclarationFound{}, found, in), nil
 }
 
-// ungrantedByDecision says what the declaration asked for and did not get.
 func ungrantedByDecision(decision domain.SessionDeclarationDecision, in DeclareSessionInput) []domain.SessionIgnoredField {
 	switch {
 	case decision.Action == domain.SessionDeclarationCreateWithoutResume:

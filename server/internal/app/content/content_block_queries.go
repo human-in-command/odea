@@ -26,7 +26,6 @@ func (s *Service) ListBlockVersionSnapshots(ctx context.Context, blockIDs []int6
 	return byBlock, nil
 }
 
-// ListBlockVersions returns the immutable version history of blockID, newest first.
 func (s *Service) ListBlockVersions(ctx context.Context, blockID int64) ([]domain.BlockVersion, error) {
 	return s.stores.BlockReads.ListBlockVersions(ctx, blockID)
 }
