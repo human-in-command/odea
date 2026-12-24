@@ -46,7 +46,9 @@ import { readableSize } from '../attachments/attachments-pure.js';
  * @property {HTMLElement} titreDoc
  * @property {HTMLElement} fin
  * @property {HTMLElement} outils
- * @property {{ touche: (ev: Event) => boolean, demonter: () => void } | null} travail
+ * @property {{ touche: (ev: Event) => boolean, demonter: () => void, refresh?: () => Promise<boolean> } | null} work
+ * @property {boolean} [parked]
+ * @property {HTMLElement} body
  * @property {(() => void) | null} minuteur
  * @property {Element | null} avant
  * @property {ThreadRead} [fil]

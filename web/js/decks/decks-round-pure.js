@@ -22,6 +22,10 @@ export function pendingRemarkCount(doc) {
   return typeof n === 'number' && Number.isFinite(n) && n > 0 ? n : 0;
 }
 
+export function roundChanged(before, after) {
+  return before !== null && before !== undefined && after !== null && after !== undefined && before !== after;
+}
+
 /**
  * The deck once the server has accepted a remark: the remark is the newest one, so it is in
  * the round. A remark already listed is not counted twice.

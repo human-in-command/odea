@@ -107,6 +107,10 @@ export function syncAdminRole(user) {
   }
 }
 
+export function parkThreadsDocsLayer() {
+  if (docsMod) docsMod.parkLayer();
+}
+
 /**
  * Updates the open document layer inside the Threads screen.
  * @param {{tid?: number, ref?: unknown} | null | undefined} arg

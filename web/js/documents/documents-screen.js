@@ -51,7 +51,7 @@ import { mountMarkdown, mountFiles } from './documents-screen-views.js';
  * @typedef {{ tid: number, view: DocsView, remount: () => void }} DocsCardCtx
  */
 
-/** @type {DocLayer | null} */ let layer = null;        // { tid, ref, racine, corps, titreDoc, fin, outils, travail, minuteur, avant }
+/** @type {DocLayer | null} */ let layer = null;        // { tid, ref, racine, corps, titreDoc, fin, outils, work, minuteur, avant }
 /** @type {Promise<ThreadRead> | null} */ let promiseThread = null; // the read of the thread of the open layer (title, state, participants)
 
 /** @param {unknown} v @returns {string | undefined} */
@@ -155,8 +155,22 @@ export function openDocumentsScreen(/** @type {number} */ tid, /** @type {string
 export function updateLayerDocument(/** @type {{ tid?: number, ref?: unknown } | null | undefined} */ request) {
   const d = request && request.ref ? { tid: Number(request.tid), ref: String(request.ref) } : null;
   if (layer && (!d || d.tid !== layer.tid || d.ref !== layer.ref)) unmount();
-  if (!d || layer) return;
+  if (!d) return;
+  if (layer) { if (layer.parked) returnToLayer(); return; }
   mount(d);
+}
+
+export function parkLayer() {
+  if (layer) { layer.parked = true; document.removeEventListener('keydown', keyStroke); }
+}
+
+function returnToLayer() {
+  const c = layer; c.parked = false; document.addEventListener('keydown', keyStroke); if (!c.work) return;
+  c.body.style.visibility = 'hidden';
+  const reveal = () => { if (layer === c) c.body.style.visibility = ''; };
+  c.work.refresh().then((moved) => {
+    if (layer === c && moved) { unmount(); mount({ tid: c.tid, ref: c.ref }); } else reveal();
+  }, reveal);
 }
 
 // -- mounting --------------------------------------------------------------------------------
@@ -187,8 +201,8 @@ function mount(/** @type {{ tid: number, ref: string }} */ { tid, ref }) {
       h('span', { class: 'breadcrumb-chevron', 'aria-hidden': 'true', text: '›' }),
       docTitle, end, tools),
     body);
-  layer = { tid, ref, racine: root, corps: body, titreDoc: docTitle, fin: end, outils: tools, travail: null, minuteur: null,
-    avant: document.activeElement };
+  layer = { tid, ref, racine: root, corps: body, body, titreDoc: docTitle, fin: end, outils: tools, work: null, minuteur: null,
+    avant: document.activeElement, parked: false };
   // The thread stays mounted underneath, inert, in its column: it waits for the return, its
   // scroll position is its own, the 5 s poll keeps it up to date. The thread list is masked
   // with it: it keeps its place in the grid, hence its position, and comes back on unmount.
@@ -510,7 +524,7 @@ function unmount() {
   layer = null;
   promiseThread = null;
   if (c.minuteur) c.minuteur();
-  if (c.travail) c.travail.demonter();
+  if (c.work) c.work.demonter();
   document.removeEventListener('keydown', keyStroke);
   c.racine.remove();
   const layout = $('#threads-layout');
@@ -533,7 +547,7 @@ function unmount() {
 function keyStroke(/** @type {KeyboardEvent} */ ev) {
   if (!layer || ev.defaultPrevented) return; // the viewer has already taken the key
   if (document.documentElement.classList.contains('video-open')) return;
-  if (layer.travail && layer.travail.touche(ev)) return; // the block screen decides
+  if (layer.work && layer.work.touche(ev)) return; // the block screen decides
   if (ev.key !== 'Escape') return;
   const input = ev.target instanceof Element && ev.target.closest('input, textarea, select');
   if (input && layer.racine.contains(input)) return; // Escape in an input leaves it
@@ -554,7 +568,7 @@ function mountWorkLayer(/** @type {number} */ docId) {
   readThread(tid).then((thread) => {
     if (!layer || layer.ref !== `t${docId}`) return;
     // The screen reads the state and the participants of the thread; its record type takes no nullable participants list.
-    layer.travail = mountWork(hostName, { tid, docId, fil: /** @type {{ state?: string, participants?: unknown[] } | null} */ (thread),
+    layer.work = mountWork(hostName, { tid, docId, fil: /** @type {{ state?: string, participants?: unknown[] } | null} */ (thread),
       sansRetour: true, barre: layer.outils, retour: () => (history.length > 1 ? history.back() : navigate(threadPath(tid))),
       surFil: (nextThread) => {
         if (!layer || layer.tid !== tid || !nextThread) return;
