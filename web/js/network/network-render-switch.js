@@ -20,8 +20,7 @@ import { syncEditorialPbr } from './network-metal.js';
  * `graph` as this module reads it: the drawing fields of `SceneGraph`, plus the fields the
  * render switch resets or reads: the signature of the last drawn islands (`ilesSig`,
  * network-islands.js), the decor objects of the current rendering (`decor`, set in `setScene`
- * below), the bloom pass (`bloom`) and the output pass (`output`), both made by
- * network-init.js.
+ * below), the bloom and output passes (`bloom`, `output`, made by network-init.js).
  * @typedef {import('./network-style-3d.js').SceneGraph & {
  *   ilesSig?: string|null,
  *   decor?: import('./network-style-3d.js').Lib3d[],
