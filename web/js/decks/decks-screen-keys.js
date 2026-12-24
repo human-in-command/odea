@@ -141,7 +141,6 @@ function createLayout({ state, hostName, bar, placeTray, showBar, openSheet, dra
   function resize() {
     const mode = innerWidth >= BUREAU_WIDTH ? 'bureau' : 'mobile';
     if (mode === state.mode) {
-      // a phone turned: its bottom rows are measured again
       if (mode === 'mobile' && innerWidth !== width) { width = innerWidth; draw(true); }
       return;
     }

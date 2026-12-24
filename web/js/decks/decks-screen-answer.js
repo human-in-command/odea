@@ -212,7 +212,6 @@ export function answersLabelOf(o) {
 export function createDeckAnswer({
   state, local, answerEl, tid, docId, brs, isPastRound, canWrite, readOnlyReasonFor, openThread, reopenThread, read, archiveAction, listAction, isNatureReading, exitPast, showBlock, fileUnanswered, closeAnswers,
 }) {
-  // on a phone, a chosen answer shows its panel and closes the sheet that holds the answers
   const ctx = /** @type {AnswerContext} */ ({ state, local, answerEl, tid, docId, brs, isPastRound, canWrite, readOnlyReasonFor, openThread, reopenThread, read, archiveAction, listAction, isNatureReading, exitPast, showBlock: (/** @type {number} */ id) => { closeAnswers(); showBlock(id); }, fileUnanswered });
   const nodes = buildNodes(ctx);
   const drawAnswer = () => drawAnswerOf(ctx, nodes);

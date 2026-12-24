@@ -269,7 +269,6 @@ function createBanners({ state, docBanner, local, reopenThread, archiveAction, l
         h('span', { class: 'doc-archive-sep', 'aria-hidden': 'true', text: '—' }),
         detachBtn));
     } else if (d) {
-      // on a phone the list is in the ⋯ menu (lot 3 of #2404)
       const shared = state.mode === 'mobile' ? [] : attachedThreadsList(d);
       if (shared.length) {
         const items = /** @type {HTMLElement[]} */ ([]);
