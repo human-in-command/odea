@@ -294,6 +294,7 @@ func (p GatewayProposal) NormalizedAction() string {
 	}
 }
 
+// In characters.
 const DeckQuestionMaxLen = 120
 
 // ValidateDeckQuestion checks the question of a deck: one line of 1 to

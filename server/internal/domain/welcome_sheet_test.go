@@ -196,6 +196,7 @@ func TestWelcomeSheetAllBlocksCommandMode(t *testing.T) {
 	}
 }
 
+// codeBeforeSubject catches the old shape "\#77 \"Release checklist\"".
 var codeBeforeSubject = regexp.MustCompile(`#\d+ "`)
 
 func TestWelcomeSheetProvisionalNameAndPowerShell(t *testing.T) {

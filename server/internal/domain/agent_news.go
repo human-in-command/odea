@@ -4,6 +4,7 @@ package domain
 // It is not a conduct rule: it never competes with one nor gets recorded.
 const ConductRuleNews ConductRule = "news"
 
+// In characters.
 const AgentNewsLineMax = 300
 
 // AgentNews is one change an agent must know to keep using Agora correctly.

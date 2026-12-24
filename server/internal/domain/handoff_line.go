@@ -8,6 +8,7 @@ import (
 	"odea/shared/apiv3"
 )
 
+// In characters.
 const HandoffReasonMax = 120
 
 // Handoff lifecycle stages emitted as passive thread system lines.
