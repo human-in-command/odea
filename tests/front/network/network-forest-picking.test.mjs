@@ -2,7 +2,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { pickAt } from '../../../web/js/network/network-forest-picking.js';
 
-/** A screen of 100 by 100 pixels where a world point (x, _, z) lands at the pixel (x, z). */
 class Vector3 {
   constructor(x, y, z) { this.x = x; this.y = y; this.z = z; }
   project() { return { x: (this.x * 2) / 100 - 1, y: 1 - (this.z * 2) / 100, z: 0 }; }
