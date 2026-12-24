@@ -95,8 +95,7 @@ export function disposeHeads(h) {
 
 /**
  * @param {any} h
- * @param {{ tool: string, x: number, y: number, z: number, work: boolean, rgb: [number, number, number] }[]} heads the heads
- *   of the columns alive at the instant, with the tool of each session
+ * @param {{ tool: string, x: number, y: number, z: number, work: boolean, rgb: [number, number, number] }[]} heads
  * @param {number} width
  * @param {number} height
  */
