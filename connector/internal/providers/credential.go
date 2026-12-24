@@ -43,7 +43,6 @@ func (Credential) Format(f fmt.State, _ rune)   { _, _ = io.WriteString(f, redac
 func (Credential) MarshalJSON() ([]byte, error) { return json.Marshal(redactedCredential) }
 func (Credential) LogValue() slog.Value         { return slog.StringValue(redactedCredential) }
 
-// CredentialState says what a lookup found.
 type CredentialState string
 
 const (
@@ -55,7 +54,6 @@ const (
 	CredentialUnreadable CredentialState = "unreadable"
 )
 
-// CredentialSource is one place where a key may be.
 type CredentialSource struct {
 	// Name says where, never what: it may be logged.
 	Name string
@@ -64,7 +62,6 @@ type CredentialSource struct {
 	Read func() (string, error)
 }
 
-// CredentialResult is what FindCredential found.
 type CredentialResult struct {
 	Value Credential
 	// Source names the source that gave the value, or the first unreadable
@@ -115,7 +112,6 @@ func fileSource(name, path string) CredentialSource {
 	return parsedFileSource(name, path, func(b []byte) string { return string(b) })
 }
 
-// parsedFileSource reads the key that parse extracts from a file.
 func parsedFileSource(name, path string, parse func([]byte) string) CredentialSource {
 	return CredentialSource{Name: name, Read: func() (string, error) {
 		if path == "" {
