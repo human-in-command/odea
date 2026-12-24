@@ -16,7 +16,6 @@ type pulseAgentItemJSON = apiv3.PulseAgentItem
 type pulseWakeupJSON = apiv3.PulseWakeup
 type pulseDisconnectionJSON = apiv3.PulseDisconnection
 type pulseDeliveryBlockedJSON = apiv3.PulseDeliveryBlocked
-type pulseHandoffStateJSON = apiv3.PulseHandoffState
 type pulseAnswerJSON = apiv3.PulseAnswer
 type pulseSessionJSON = apiv3.PulseSession
 

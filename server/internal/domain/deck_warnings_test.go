@@ -1,0 +1,104 @@
+package domain
+
+import (
+	"strings"
+	"testing"
+	"time"
+
+	"odea/shared/apiv3"
+)
+
+var testTime = time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC)
+
+func questionPanels(n int) []Block {
+	blocks := make([]Block, 0, n)
+	for i := 0; i < n; i++ {
+		title := "## Question " + string(rune('A'+i)) + "?"
+		blocks = append(blocks, Block{
+			ID:          int64(i + 1),
+			Type:        "text",
+			Content:     &title,
+			Choices:     []DeckChoice{{Key: "kept", Label: "Keep"}, {Key: "to_redo", Label: "Redo"}},
+			Recommended: recommendedAt(1),
+		})
+	}
+	return blocks
+}
+
+func recommendedAt(v int) *int { return &v }
+
+func strPtr(v string) *string { return &v }
+
+func warningsOf(d Deck, code DeckWarningCode) []DeckWarning {
+	var out []DeckWarning
+	for _, w := range DeckWarnings(d) {
+		if w.Code == code {
+			out = append(out, w)
+		}
+	}
+	return out
+}
+
+func TestDeckWarningQuestionsWithoutFileCounts(t *testing.T) {
+	cases := []struct {
+		name string
+		deck Deck
+		want int
+	}{
+		{"three questions and no file: no warning", Deck{Audience: "human", Blocks: questionPanels(3)}, 0},
+		{"four questions and no file: the warning, with the count", Deck{Audience: "human", Blocks: questionPanels(4)}, 1},
+		{"an empty audience is a person", Deck{Blocks: questionPanels(4)}, 1},
+		{"four questions with one image: none", Deck{Audience: "human", Blocks: append(questionPanels(4),
+			Block{ID: 9, Type: "attachment"})}, 0},
+		{"an archived image does not count as a file", Deck{Audience: "human", Blocks: append(questionPanels(4),
+			Block{ID: 9, Type: "attachment", ArchivedAt: &testTime})}, 1},
+		{"a deck for agents never shows it", Deck{Audience: "agents", Blocks: questionPanels(5)}, 0},
+		{"a document to read never shows it", Deck{Audience: "human", Nature: string(DeckNatureRead), Blocks: questionPanels(5)}, 0},
+		{"an archived panel does not count", func() Deck {
+			blocks := questionPanels(4)
+			blocks[0].ArchivedAt = &testTime
+			return Deck{Audience: "human", Blocks: blocks}
+		}(), 0},
+		{"a decided panel does not count", func() Deck {
+			blocks := questionPanels(4)
+			blocks[0].Status = strPtr("kept")
+			return Deck{Audience: "human", Blocks: blocks}
+		}(), 0},
+		{"a content of a panel is not a panel", func() Deck {
+			blocks := questionPanels(3)
+			blocks = append(blocks, Block{ID: 8, Type: "text", PanelID: &blocks[0].ID, Content: strPtr("x")})
+			return Deck{Audience: "human", Blocks: blocks}
+		}(), 0},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got := warningsOf(c.deck, DeckWarningQuestionsWithoutFile)
+			if len(got) != c.want {
+				t.Fatalf("got %d warning(s), want %d: %+v", len(got), c.want, got)
+			}
+		})
+	}
+}
+
+func TestDeckWarningQuestionsWithoutFileNamesTheCount(t *testing.T) {
+	got := warningsOf(Deck{Audience: "human", Blocks: questionPanels(5)}, DeckWarningQuestionsWithoutFile)
+	if len(got) != 1 {
+		t.Fatalf("want one warning, got %+v", got)
+	}
+	if !strings.HasPrefix(got[0].Message, "5 questions and no file:") || !strings.Contains(got[0].Message, "own card") {
+		t.Fatalf("message does not name the count and the alternative: %q", got[0].Message)
+	}
+}
+
+func TestDeckWarningCodeIsListed(t *testing.T) {
+	if !DeckWarningQuestionsWithoutFile.Valid() {
+		t.Fatal("the new code must be in the closed list")
+	}
+	found := false
+	for _, c := range apiv3.AllDeckWarningCodes() {
+		found = found || c == DeckWarningQuestionsWithoutFile
+	}
+	if !found {
+		t.Fatal("the new code must be in AllDeckWarningCodes")
+	}
+}

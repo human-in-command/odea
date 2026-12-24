@@ -314,7 +314,7 @@ function inputUnderCardOf(ctx, b) {
  * @param {DeckDeps['brs']} brs
  * @param {number} id
  */
-function openFieldOf(state, brs, id) {
+export function openFieldOf(state, brs, id) {
   const passage = state.cardPassage;
   state.openInputs = onlyOpenField(id);
   state.cardPassage = passage ? passageAfterOpening(passage, id, brs.read(passage.block)) : null;

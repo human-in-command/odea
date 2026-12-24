@@ -1108,7 +1108,7 @@ export interface Apiv3DeckWarning {
 }
 
 /** Go: odea/shared/apiv3.DeckWarningCode */
-export type Apiv3DeckWarningCode = 'deck_question_not_shown' | 'deck_without_question' | 'panels_without_recommended' | 'panels_without_title';
+export type Apiv3DeckWarningCode = 'deck_question_not_shown' | 'deck_without_question' | 'panels_without_recommended' | 'panels_without_title' | 'questions_without_file';
 
 /** Go: odea/shared/apiv3.DeckWrittenResponse */
 export interface Apiv3DeckWrittenResponse {
@@ -9668,6 +9668,7 @@ export interface UiOverviewSession {
   work_half_hours: number[] | null;
   context_half_hours: (number | null)[] | null;
   handoff_note_chars: number | null;
+  handoff?: Apiv3PulseHandoffState;
   delivery_blocked: string | null;
   waiting: boolean | null;
   started_at: string;
