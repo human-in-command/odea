@@ -20,7 +20,6 @@ class Vector2 {
   set(x, y) { this.x = x; this.y = y; return this; }
 }
 
-/** The members the messages module reads, and nothing else: any other name fails loudly. */
 const THREE = new Proxy({
   Group: class { constructor() { this.children = []; } add(o) { this.children.push(o); } clear() { this.children = []; } },
   Mesh: class { constructor(g, m) { this.geometry = g; this.material = m; this.visible = true; } },
