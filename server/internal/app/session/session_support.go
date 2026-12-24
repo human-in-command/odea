@@ -11,7 +11,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// ListGuestMessageMeta returns message authorship and event metadata for guest views.
 func (s *Service) ListGuestMessageMeta(ctx context.Context, messageIDs []int64) ([]sessionports.GuestMessageMetaRow, error) {
 	if len(messageIDs) == 0 {
 		return nil, nil
@@ -19,7 +18,6 @@ func (s *Service) ListGuestMessageMeta(ctx context.Context, messageIDs []int64) 
 	return s.stores.Support.ListGuestMessageMeta(ctx, messageIDs)
 }
 
-// ListActiveToolOutages returns active disconnected tool notices for the given machines.
 func (s *Service) ListActiveToolOutages(ctx context.Context, machineIDs []int64, now time.Time) ([]domain.ToolOutage, error) {
 	if len(machineIDs) == 0 {
 		return nil, nil
@@ -47,7 +45,6 @@ func (s *Service) ListActiveToolOutages(ctx context.Context, machineIDs []int64,
 	return out, nil
 }
 
-// RequestedSessionLevels parses the launch level requested for each spawned session.
 func (s *Service) RequestedSessionLevels(ctx context.Context, sessionIDs []int64) (map[int64]string, error) {
 	out := make(map[int64]string)
 	if len(sessionIDs) == 0 {
@@ -65,12 +62,10 @@ func (s *Service) RequestedSessionLevels(ctx context.Context, sessionIDs []int64
 	return out, nil
 }
 
-// ListCandidateOpenSessions returns open sessions owned by ownerUserID eligible for threadID.
 func (s *Service) ListCandidateOpenSessions(ctx context.Context, ownerUserID, threadID int64) ([]sessionports.CandidateOpenSessionRow, error) {
 	return s.stores.Candidates.ListCandidateOpenSessions(ctx, ownerUserID, threadID)
 }
 
-// ListCandidateIdleAgents returns idle non-human agents owned by ownerUserID eligible for threadID.
 func (s *Service) ListCandidateIdleAgents(ctx context.Context, ownerUserID, threadID int64) ([]sessionports.CandidateIdleAgentRow, error) {
 	return s.stores.Candidates.ListCandidateIdleAgents(ctx, ownerUserID, threadID)
 }

@@ -12,7 +12,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// declareFakeStore keeps sessions in memory and counts the writes.
 type declareFakeStore struct {
 	sessionports.Lifecycle
 	sessionports.SessionBindings

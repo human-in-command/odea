@@ -12,7 +12,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// PatchSessionInput holds mutable fields for PATCH /api/v3/sessions/{session_id}.
 type PatchSessionInput struct {
 	HasRole         bool
 	Role            string
@@ -22,7 +21,6 @@ type PatchSessionInput struct {
 	PresenceNote    string
 }
 
-// PatchSession updates mutable session fields (role, presence, presence_note).
 func (s *Service) PatchSession(ctx context.Context, actor domain.Actor, sessionID int64, in PatchSessionInput) (domain.SessionDetail, error) {
 	detail, err := s.loadPatchableSession(ctx, actor, sessionID, in)
 	if err != nil {
@@ -153,7 +151,6 @@ func (s *Service) patchSessionRoleTx(ctx context.Context, detail domain.SessionD
 	return updated, nil
 }
 
-// roleHolder is the session named by a role_taken refusal.
 type roleHolder struct {
 	Code      string `json:"code"`
 	Role      string `json:"role"`
@@ -211,7 +208,6 @@ func (s *Service) applyPatchPresence(ctx context.Context, sessionID int64, in Pa
 	_ = s.ephemeral.UpsertPresence(ctx, next, presenceTTL)
 }
 
-// CloseSession ends an active session and records its end_reason in PostgreSQL.
 func (s *Service) CloseSession(ctx context.Context, actor domain.Actor, sessionID int64, reason string) (domain.SessionDetail, error) {
 	detail, err := s.GetSession(ctx, actor, sessionID)
 	if err != nil {
@@ -250,8 +246,6 @@ func (s *Service) CloseSession(ctx context.Context, actor domain.Actor, sessionI
 	return closed, err
 }
 
-// CapabilityDefinition describes one entry in the structured connector
-// capability vocabulary returned by GET /api/v3/capabilities.
 type CapabilityDefinition struct {
 	ID     string                 `json:"id"`
 	Label  string                 `json:"label"`
@@ -368,8 +362,6 @@ var capabilityCatalog = []CapabilityDefinition{
 	},
 }
 
-// Capabilities returns the API v3 server capability catalog.
-// ServerCapabilitiesFeatures lists feature flags exposed on GET /api/v3/capabilities.
 type ServerCapabilitiesFeatures struct {
 	Enrollment bool `json:"enrollment"`
 	Machines   bool `json:"machines"`
@@ -378,7 +370,6 @@ type ServerCapabilitiesFeatures struct {
 	Welcome    bool `json:"welcome"`
 }
 
-// ServerCapabilities is the GET /api/v3/capabilities response payload.
 type ServerCapabilities struct {
 	APIVersion    string                     `json:"api_version"`
 	Auth          []string                   `json:"auth"`

@@ -78,7 +78,7 @@
   "server/internal/app/messaging": 477,
   "server/internal/app/orchestration": 1663,
   "server/internal/app/projects": 105,
-  "server/internal/app/session": 200,
+  "server/internal/app/session": 120,
   "server/internal/app/shared": 97,
   "server/internal/app/ui": 405,
   "server/internal/app/worker": 505,
