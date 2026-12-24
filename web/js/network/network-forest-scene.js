@@ -259,11 +259,15 @@ function newView(THREE, host, fail) {
   sky.type = 'button';
   sky.className = 'forest-new-sky';
   sky.textContent = tp('net.forest_from_above');
+  const note = document.createElement('p');
+  note.className = 'forest-new-note';
+  note.hidden = true;
+  note.setAttribute('role', 'status');
   /** @type {any} */
   const v = {
     THREE, root, renderer, labels, sky, scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(36, 1, 8, 30000),
     state: { ...HOME, at: 0, goal: 0, play: false, fly: null, frameTo: null, zoomLeft: 0, zoomPivot: null, pick: null },
-    first: -840, ticks: new Map(), frame: 0, last: 0, size: '', width: 1, height: 1, fail, unbind: () => {}, running: false,
+    first: -840, ticks: new Map(), frame: 0, last: 0, size: '', width: 1, height: 1, fail, unbind: () => {}, running: false, note,
   };
   v.bar = createBar({
     seek: (minute) => { play(v, false); setGoal(v, minute); },
@@ -291,7 +295,7 @@ function newView(THREE, host, fail) {
   v.currentChoice = null;
   v.choiceKey = null;
   v.heads = null;
-  root.append(renderer.domElement, labels, sky, v.bar.el);
+  root.append(renderer.domElement, labels, sky, note, v.bar.el);
   v.unbind = bindCamera(root, v.state, {
     aim: (x, y) => pointAt(v, x, y),
     height: () => v.height,
@@ -341,6 +345,29 @@ function tick(v, now) {
   }
 }
 
+/** @param {HTMLElement} el @param {string | null} key */
+function setNote(el, key) {
+  el.hidden = !key;
+  const text = key ? tp(key) : '';
+  if (el.textContent !== text) el.textContent = text;
+}
+
+/** @param {HTMLElement} host @param {string | null} key */
+export function setHostNote(host, key) {
+  const el = /** @type {HTMLElement | null} */ (host.querySelector(':scope > .forest-new-note'));
+  if (!key) {
+    el?.remove();
+    return;
+  }
+  const note = el || document.createElement('p');
+  if (!el) {
+    note.className = 'forest-new-note forest-new-note-host';
+    note.setAttribute('role', 'status');
+    host.append(note);
+  }
+  setNote(note, key);
+}
+
 /**
  * @param {{ THREE: any, host: HTMLElement, first: number, fail: (error: unknown) => void, model?: any }} input
  * @returns {boolean}
@@ -358,6 +385,7 @@ export function frameForestNew(input) {
   }
   view.first = input.first;
   view.model = input.model || null;
+  setNote(view.note, input.model?.note ?? null);
   if (!view.running) startLoop(view);
   return true;
 }

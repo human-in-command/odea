@@ -7,6 +7,8 @@ html.forest-new-on #ov-frise { display: none; }
 .forest-new-hours { position: absolute; inset: 0; pointer-events: none; }
 .forest-new-hour { position: absolute; left: 18px; transform: translateY(-50%); padding: 0 4px; border-radius: 4px; background: var(--view-hour-bg); font-size: 12px; font-variant-numeric: tabular-nums; color: var(--view-name-rest-text); }
 .forest-new-sky { position: absolute; top: 12px; right: 12px; }
+.forest-new-note { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 7; max-width: min(640px, calc(100% - 180px)); margin: 0; padding: 6px 10px; border-radius: 6px; background: var(--view-hour-bg); color: var(--view-name-rest-text); font-size: 13px; line-height: 18px; text-align: center; pointer-events: none; }
+.forest-new-note-host { max-width: min(640px, calc(100% - 24px)); }
 .forest-new-bar { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); width: min(940px, calc(100% - 24px)); height: 72px; box-sizing: border-box; display: grid; grid-template-columns: auto 1fr auto; grid-template-rows: 1fr auto; align-items: center; column-gap: 12px; padding: 8px 14px; border: 1px solid var(--forest-bar-edge); border-radius: 10px; background: var(--forest-bar-bg); color: var(--text); }
 .forest-new-instant { position: absolute; left: 18px; transform: translateY(-50%); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--forest-bar-text); }
 .forest-new-rail { position: relative; grid-column: 2; grid-row: 1; height: 28px; cursor: pointer; touch-action: none; }

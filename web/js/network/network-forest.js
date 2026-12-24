@@ -19,7 +19,8 @@ import { replaySlice, sinceWindow } from './network-pure.js';
 import { paletteScene } from './network-palette.js';
 import { graph } from './network-graph.js';
 import { rendered } from './network-renders.js';
-import { closeForestNew, frameForestNew } from './network-forest-scene.js';
+import { closeForestNew, frameForestNew, setHostNote } from './network-forest-scene.js';
+import { emptyNoteOf } from './network-forest-empty-pure.js';
 import { barFirst } from './network-forest-data-pure.js';
 import { resumeScene, restScene, bindForestNew } from './network-bundle.js';
 import { FEED_MS, forestNewWanted } from './network-forest-rest-pure.js';
@@ -130,9 +131,11 @@ export function feedForestNew() {
   const tints = new Map();
   for (const v of columns) if (v.n.sess?.repo) tints.set(v.n.sess.repo, `#${new g.V.THREE.Color().set(String(v.sph.userData.col)).getHexString()}`);
   const threads = new Map((g.sceneThreads || []).map((/** @type {any} */ t) => [String(t.thread_id ?? t.id), t.subject]));
+  const note = emptyNoteOf({ webgl: true, sessions: (window_.sessions || []).length, historyFailed: historyFailed() });
   const model = { sessions: window_.sessions || [], works, fallback, tints, contexts, messages, threads, light: paletteScene().clair,
-    crown: fallback.size > 0, lives: livesAnswer() };
-  frameForestNew({ THREE: g.V.THREE, host: g.host, first: barFirst(sinceWindow(window_, now), now), fail: failNew, model });
+    crown: fallback.size > 0, lives: livesAnswer(), note };
+  const drawn = frameForestNew({ THREE: g.V.THREE, host: g.host, first: barFirst(sinceWindow(window_, now), now), fail: failNew, model });
+  setHostNote(g.host, drawn ? null : (newBroken ? 'net.forest_no_webgl' : null));
 }
 
 let feedT = 0;
