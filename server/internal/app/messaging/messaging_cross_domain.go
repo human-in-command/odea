@@ -8,12 +8,10 @@ import (
 	"odea/server/internal/domain"
 )
 
-// IsConfigured reports whether the messaging service has its core thread store wired.
 func (s *Service) IsConfigured() bool {
 	return s != nil && s.stores.ThreadQueries != nil
 }
 
-// IsTeamThread reports whether threadID belongs to a team scope.
 func (s *Service) IsTeamThread(ctx context.Context, threadID int64) (bool, error) {
 	if !s.IsConfigured() {
 		return false, nil
@@ -72,7 +70,6 @@ func (s *Service) LoadThread(ctx context.Context, threadID int64) (domain.Thread
 	return s.stores.ThreadQueries.GetThread(ctx, threadID)
 }
 
-// IsTeamMember reports whether userID is a non-guest member of teamID.
 func (s *Service) IsTeamMember(ctx context.Context, teamID, userID int64) (bool, error) {
 	return s.stores.TeamMembership.IsTeamMember(ctx, teamID, userID)
 }
@@ -91,7 +88,6 @@ func (s *Service) HasParticipant(ctx context.Context, threadID, agentID, session
 	return ok, err
 }
 
-// ListThreadParticipants returns the participants of threadID.
 func (s *Service) ListThreadParticipants(ctx context.Context, threadID int64) ([]domain.ThreadParticipant, error) {
 	return s.stores.ParticipantReads.ListParticipants(ctx, threadID)
 }

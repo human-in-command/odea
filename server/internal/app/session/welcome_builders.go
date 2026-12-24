@@ -11,13 +11,11 @@ import (
 	"odea/shared/apiv3"
 )
 
-// ExtractSystemOS returns the lowercased OS field from a JSON system blob.
 func ExtractSystemOS(raw []byte) string {
 	v, _ := shared.StoredValue[string](shared.ReadStoredObject(raw)["os"])
 	return strings.ToLower(strings.TrimSpace(v))
 }
 
-// ResolveSessionTool extracts the declared tool slug from session capabilities, falling back to agentType.
 func ResolveSessionTool(capsRaw []byte, agentType string) string {
 	if tool := strings.TrimSpace(domain.ReadCapabilities(capsRaw).Tool); tool != "" {
 		return tool
@@ -25,7 +23,6 @@ func ResolveSessionTool(capsRaw []byte, agentType string) string {
 	return agentType
 }
 
-// BuildWelcomeBirth builds the birth descriptor for a welcome sheet.
 func BuildWelcomeBirth(act *sessionports.WelcomeLaunchAction, extras sessionports.WelcomeSessionExtras, relaunchState string) domain.WelcomeBirth {
 	if act != nil {
 		return buildLaunchedWelcomeBirth(act)
@@ -138,7 +135,6 @@ func storedFirstThreadID(o shared.StoredObject, keys ...string) *int64 {
 	return nil
 }
 
-// ParseInstallationCapabilities extracts gaps, stale items, and repo paths from installation capabilities JSON.
 func ParseInstallationCapabilities(raw []byte) ([]domain.WelcomeGapItem, []domain.WelcomeStaleItem, map[string]string) {
 	caps := domain.ReadCapabilities(raw)
 	return parseWelcomeGaps(caps.Gaps), parseWelcomeStale(caps.Stale), parseWelcomeRepoPaths(caps.RepositoriesDetail)
@@ -189,7 +185,6 @@ func parseWelcomeRepoPaths(items []json.RawMessage) map[string]string {
 	return repoPaths
 }
 
-// BuildWelcomeThreads builds the partitioned thread lists for a session welcome sheet.
 func BuildWelcomeThreads(rows []sessionports.WelcomeOpenThreadRow, detail domain.SessionDetail, now time.Time, loc *time.Location) domain.WelcomeThreads {
 	freshRows, otherRows := partitionWelcomeThreadRows(rows, now)
 

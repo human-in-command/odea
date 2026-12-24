@@ -9,7 +9,6 @@ import (
 
 // Welcome repository building, staleness and gap/stale filtering.
 
-// FilterWelcomeGaps normalizes and filters installation gaps for a session's birth kind.
 func FilterWelcomeGaps(raw []WelcomeGapItem, birthKind string) []WelcomeGapItem {
 	launched := birthKind == "launched" || birthKind == "successor"
 	out := make([]WelcomeGapItem, 0, len(raw))
@@ -138,7 +137,6 @@ func filterWelcomeStaleByFolder(normalized []WelcomeStaleItem, folder string) []
 	return out
 }
 
-// WelcomeRepoInput carries the raw repository state used to build a WelcomeRepository block.
 type WelcomeRepoInput struct {
 	ID              int64
 	DisplayName     string
@@ -157,7 +155,6 @@ type WelcomeRepoInput struct {
 	SessionMachine  int64
 }
 
-// WelcomeRepoDriftInput represents an open machine drift on a repository.
 type WelcomeRepoDriftInput struct {
 	ID         int64
 	MachineID  int64
@@ -407,7 +404,6 @@ func welcomeReviewDetail(issues []string, title, markReason string) string {
 	return ""
 }
 
-// WelcomeGoalShortDate formats a goal review timestamp as DD/MM in the instance time zone.
 func WelcomeGoalShortDate(reviewedAt *time.Time, loc *time.Location) *string {
 	if reviewedAt == nil || reviewedAt.IsZero() {
 		return nil
@@ -416,7 +412,6 @@ func WelcomeGoalShortDate(reviewedAt *time.Time, loc *time.Location) *string {
 	return &s
 }
 
-// WelcomeAgo formats an elapsed duration in the same compact English style as Python `_ago`.
 func WelcomeAgo(createdAt, now time.Time) string {
 	s := int(now.Sub(createdAt).Seconds())
 	if s < 0 {

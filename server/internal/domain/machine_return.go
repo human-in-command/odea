@@ -34,7 +34,6 @@ func (m MachineReturn) Check(grantedAt time.Time) *Refusal {
 	return nil
 }
 
-// MachineRetiredRefusal names the gesture that brings a retired machine back.
 func MachineRetiredRefusal(name string) *Refusal {
 	return Conflict(
 		apiv3.CodeMachineRetired,

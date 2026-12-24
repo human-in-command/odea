@@ -14,7 +14,6 @@ import (
 
 // Review deck blocks: detail, addition, status, remarks and proposals.
 
-// AddBlockInput carries parameters for adding a block to a review deck.
 type AddBlockInput struct {
 	Type         string
 	Content      string
@@ -28,7 +27,6 @@ type AddBlockInput struct {
 	Confirm      bool
 }
 
-// AddBlockRemarkInput carries parameters for posting a remark on a block.
 type AddBlockRemarkInput struct {
 	Body          string
 	Anchor        []byte
@@ -36,7 +34,6 @@ type AddBlockRemarkInput struct {
 	ReplyTo       *int64
 }
 
-// CreateBlockProposalInput carries parameters for opening a proposal on a block.
 type CreateBlockProposalInput struct {
 	Operation   string
 	Content     *string
@@ -45,7 +42,6 @@ type CreateBlockProposalInput struct {
 	VersionBase int
 }
 
-// AddBlock appends a new block to an existing review deck.
 func (s *Service) AddBlock(ctx context.Context, actor domain.Actor, threadID, deckID int64, in AddBlockInput) (domain.Block, error) {
 	_, agentID, sessionID, err := s.requireThreadWriter(ctx, actor, threadID)
 	if err != nil {
@@ -199,7 +195,6 @@ func (s *Service) remarkRound(ctx context.Context, threadID int64, blk domain.Bl
 	return remarkRound, nil
 }
 
-// remarkAuthor builds the identity shown on a block remark.
 func remarkAuthor(actor domain.Actor, agentID int64, sessionID *int64) domain.ActorIdentity {
 	author := domain.ActorIdentity{
 		AgentID:     agentID,
@@ -218,7 +213,6 @@ func remarkAuthor(actor domain.Actor, agentID int64, sessionID *int64) domain.Ac
 	return author
 }
 
-// AddBlockRemark attaches a remark to a review deck block.
 func (s *Service) AddBlockRemark(ctx context.Context, actor domain.Actor, threadID, blockID int64, in AddBlockRemarkInput) (domain.BlockRemark, error) {
 	_, agentID, sessionID, err := s.requireThreadWriter(ctx, actor, threadID)
 	if err != nil {
@@ -317,7 +311,6 @@ func blockProposalPayload(op string, in CreateBlockProposalInput) (*string, *str
 	return contentPtr, captionPtr, reasonPtr, nil
 }
 
-// CreateBlockProposal opens an edit or archive proposal on a block.
 func (s *Service) CreateBlockProposal(ctx context.Context, actor domain.Actor, threadID, blockID int64, in CreateBlockProposalInput) (domain.BlockProposal, error) {
 	_, agentID, sessionID, err := s.requireThreadWriter(ctx, actor, threadID)
 	if err != nil {

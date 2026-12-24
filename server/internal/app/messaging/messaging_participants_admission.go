@@ -31,7 +31,6 @@ func (s *Service) verifyParticipantAdmission(
 	return nil
 }
 
-// verifyTeamParticipantAdmission verifies team membership or availability.
 func (s *Service) verifyTeamParticipantAdmission(ctx context.Context, threadID int64, teamID *int64, target resolvedTarget) error {
 	if teamID == nil || *teamID <= 0 {
 		return domain.Forbidden(

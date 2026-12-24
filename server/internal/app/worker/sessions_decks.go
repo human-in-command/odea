@@ -1,7 +1,5 @@
 package worker
 
-// Worker ticks for sessions without a thread, silent launches and deck reading.
-
 import (
 	"context"
 	"fmt"
@@ -16,8 +14,6 @@ import (
 	workerports "odea/server/internal/ports/worker"
 	"odea/shared/apiv3"
 )
-
-// --- 5. End-Without-Thread Loop ---
 
 // RunEndWithoutThreadTick tracks spawned sessions that have no remaining open
 // threads, open or asleep in a warm hibernation (#1020), warns once at the
@@ -68,7 +64,6 @@ func (s *Service) RunEndWithoutThreadTick(ctx context.Context) (int, error) {
 	return count, nil
 }
 
-// threadlessCandidatePresences loads ephemeral presences for the candidates.
 func (s *Service) threadlessCandidatePresences(ctx context.Context, candidates []workerports.ThreadlessSession) map[int64]ports.SessionPresence {
 	presences := make(map[int64]ports.SessionPresence)
 	if s.ephemeral == nil || len(candidates) == 0 {
@@ -84,7 +79,6 @@ func (s *Service) threadlessCandidatePresences(ctx context.Context, candidates [
 	return presences
 }
 
-// processThreadlessCandidate warns or terminates one threadless candidate.
 func (s *Service) processThreadlessCandidate(ctx context.Context, c workerports.ThreadlessSession, presence ports.SessionPresence, now time.Time) (int, *pendingThreadEvent, *pendingMachineEvent, error) {
 	if c.HasOpenTerminate || c.HasActiveHandoff || c.IsLiaison {
 		if c.WithoutThreadWarnedAt != nil {
@@ -121,7 +115,6 @@ func (s *Service) processThreadlessCandidate(ctx context.Context, c workerports.
 		}
 		return delta, nil, nil, nil
 	}
-	// Grace elapsed: request session termination.
 	event, err := s.requestThreadlessTermination(ctx, c, label, now)
 	if err != nil {
 		return 0, nil, nil, err
@@ -129,7 +122,6 @@ func (s *Service) processThreadlessCandidate(ctx context.Context, c workerports.
 	return 1, nil, event, nil
 }
 
-// threadlessCandidateAtWork reports whether a candidate is working in a turn.
 func threadlessCandidateAtWork(c workerports.ThreadlessSession, presence ports.SessionPresence, now time.Time) bool {
 	// Do not count a session that is currently working in a turn.
 	// Warning breadcrumbs wake the session; ignore working activity within
@@ -158,7 +150,6 @@ func (s *Service) clearThreadlessWarningIfWorking(ctx context.Context, c workerp
 	return nil
 }
 
-// warnThreadlessCandidate persists the first warning for a threadless session.
 func (s *Service) warnThreadlessCandidate(ctx context.Context, c workerports.ThreadlessSession, label string, now time.Time) (int, *pendingThreadEvent, error) {
 	graceMin := int(math.Round(s.cfg.EndWithoutThreadGrace.Minutes()))
 	content := fmt.Sprintf("Session %s has no open thread left and will be terminated in %d min.", label, graceMin)
@@ -203,8 +194,6 @@ func (s *Service) warnThreadlessCandidate(ctx context.Context, c workerports.Thr
 	}, nil
 }
 
-// requestThreadlessTermination requests termination of a threadless session
-// past its grace period.
 func (s *Service) requestThreadlessTermination(ctx context.Context, c workerports.ThreadlessSession, label string, now time.Time) (*pendingMachineEvent, error) {
 	var (
 		parentActionID *int64
@@ -302,10 +291,6 @@ func (s *Service) endSleepingThreadlessCandidate(ctx context.Context, c workerpo
 	return 1, nil
 }
 
-// --- 6. Silent Launches Loop ---
-
-// RunSilentLaunchTick detects completed spawn actions whose session failed to
-// declare itself within SilentLaunchDelay and reports them once in the origin thread.
 func (s *Service) RunSilentLaunchTick(ctx context.Context) (int, error) {
 	var (
 		count  int
@@ -379,9 +364,6 @@ func (s *Service) reportSilentLaunch(ctx context.Context, sl workerports.SilentL
 	return reported, nil
 }
 
-// --- 7. Deck Reading Filings Loop ---
-
-// deckFilingGroupKey groups pending filings by the session to tell.
 type deckFilingGroupKey struct {
 	UserID, AgentID, SessionID, ThreadID int64 // no session: nobody to tell
 }
@@ -465,8 +447,6 @@ func (s *Service) groupPendingFilings(ctx context.Context, filings []workerports
 	return groups, order, nil
 }
 
-// processDeckFilingGroup signals one filing group and marks it signalled,
-// returning whether a breadcrumb was sent and the group's first row.
 func (s *Service) processDeckFilingGroup(ctx context.Context, k deckFilingGroupKey, rows []workerports.PendingFiling, now time.Time) (bool, int, workerports.PendingFiling, error) {
 	deckIDs := make([]int64, 0, len(rows))
 	var humanCount int

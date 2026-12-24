@@ -68,7 +68,6 @@ func blockPayloadFromInput(blockType string, in AddBlockInput) (*string, *string
 	return contentPtr, captionPtr, attIDPtr, nil
 }
 
-// blockCaptionFromInput trims and length-checks an optional block caption.
 func blockCaptionFromInput(raw string) (*string, *domain.Refusal) {
 	if cap := strings.TrimSpace(raw); cap != "" {
 		if len(cap) > domain.BlockCaptionMaxLen {
@@ -79,7 +78,6 @@ func blockCaptionFromInput(raw string) (*string, *domain.Refusal) {
 	return nil, nil
 }
 
-// addBlockDeck loads the target deck, checks its editability and audience fit.
 func (s *Service) addBlockDeck(ctx context.Context, actor domain.Actor, threadID int64, deckID *int64, in AddBlockInput, choices []domain.DeckChoice) (domain.Deck, error) {
 	deck, err := s.getDeckResolvingLegacy(ctx, threadID, *deckID, true)
 	if err != nil {
@@ -120,7 +118,6 @@ func (s *Service) addBlockRound(ctx context.Context, deck domain.Deck) (int, err
 	return blockRound, nil
 }
 
-// ensureAddBlockAttachment verifies that a referenced attachment exists.
 func (s *Service) ensureAddBlockAttachment(ctx context.Context, threadID int64, attIDPtr *int64) error {
 	if attIDPtr == nil {
 		return nil

@@ -65,7 +65,6 @@ func ParseToolCatalog(raw []byte) (ToolCatalog, error) {
 	return ToolCatalog(doc.Tools), nil
 }
 
-// Entry returns the entry of a tool, under its own name or its canonical one.
 func (c ToolCatalog) Entry(tool string) (ToolCatalogEntry, bool) {
 	for _, name := range []string{tool, NormalizeToolAlias(tool)} {
 		key := strings.ToLower(strings.TrimSpace(name))

@@ -41,7 +41,6 @@ type HandoffPredecessor struct {
 	Brief     string
 }
 
-// HandoffContext is what was read about a predecessor.
 type HandoffContext struct {
 	OriginalRole  string
 	OriginalBrief string

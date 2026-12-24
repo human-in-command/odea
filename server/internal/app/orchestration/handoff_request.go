@@ -59,7 +59,6 @@ func (s *Service) checkHandoffMaxLevel(ctx context.Context, actor domain.Actor, 
 	return s.checkMaxLevelApproval(ctx, actor, in.ApprovedBy, unknownModel, levelRank, modelRank)
 }
 
-// RequestHandoff initiates a relay/handoff for a live session.
 func (s *Service) RequestHandoff(ctx context.Context, actor domain.Actor, sessionID int64, in RequestHandoffInput) (domain.Handoff, error) {
 	sess, trigger, err := s.loadHandoffRequestSession(ctx, actor, sessionID, in)
 	if err != nil {
@@ -100,7 +99,6 @@ func (s *Service) RequestHandoff(ctx context.Context, actor domain.Actor, sessio
 	return created, nil
 }
 
-// loadHandoffRequestSession validates the caller and loads the target session.
 func (s *Service) loadHandoffRequestSession(ctx context.Context, actor domain.Actor, sessionID int64, in RequestHandoffInput) (_ domain.SessionDetail, _ string, err error) {
 	defer func() { err = domain.ReadFailed(err) }()
 	if !actor.IsAuthenticated() || actor.Kind == domain.ActorGateway {
@@ -208,7 +206,6 @@ func (s *Service) prepareRequestedHandoff(ctx context.Context, actor domain.Acto
 	return prep, approvedBy, nil
 }
 
-// buildRequestHandoffParams builds the stored handoff parameters JSON.
 func (s *Service) buildRequestHandoffParams(ctx context.Context, sess domain.SessionDetail, prep preparedHandoff, in RequestHandoffInput, approvedBy int64) ([]byte, error) {
 	originalRole, originalBrief := s.resolveHandoffOriginalContext(ctx, sess)
 	params := handoffParameters{
@@ -243,7 +240,6 @@ func (s *Service) buildRequestHandoffParams(ctx context.Context, sess domain.Ses
 	return paramsJSON, nil
 }
 
-// requestHandoffRequester resolves the requester IDs and handle for a handoff.
 func requestHandoffRequester(actor domain.Actor, sess domain.SessionDetail) (*int64, *int64, string) {
 	var reqAgentID, reqSessionID *int64
 	if actor.AgentID > 0 {
@@ -261,7 +257,6 @@ func requestHandoffRequester(actor domain.Actor, sess domain.SessionDetail) (*in
 	return reqAgentID, reqSessionID, handle
 }
 
-// requestHandoffCreation carries everything needed to create a requested handoff.
 type requestHandoffCreation struct {
 	sess         domain.SessionDetail
 	prep         preparedHandoff
@@ -452,8 +447,8 @@ func (s *Service) handoffMemoryAidLines(ctx context.Context, sess domain.Session
 	return domain.HandoffMemoryAidLines(inv)
 }
 
-// publishRequestedHandoffResult publishes stage lines and wake notifications.
 func (s *Service) publishRequestedHandoffResult(ctx context.Context, sess domain.SessionDetail, created domain.Handoff, launchAction *domain.Action, stageLines []domain.HandoffTransferredThread, notifiedNote bool, now time.Time) {
+	s.publishUIEvent(ctx, sess.OwnerUserID, domain.LiveHandoffRequested{HandoffID: created.ID, SessionID: sess.ID})
 	if launchAction != nil {
 		s.publishHandoffStageLines(ctx, created.ID, stageLines, now)
 		s.publishMachineWake(ctx, sess.MachineID, domain.LiveActionRequested{

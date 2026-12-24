@@ -13,7 +13,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// ConnectorPermissionInput holds the payload for PUT /api/v3/connector/permissions.
 type ConnectorPermissionInput struct {
 	SessionID      int64
 	RequestID      string
@@ -27,7 +26,6 @@ type ConnectorPermissionInput struct {
 	ExpiresOn      *time.Time
 }
 
-// PutConnectorPermission registers or updates a live tool permission request in PostgreSQL.
 func (s *Service) PutConnectorPermission(ctx context.Context, actor domain.Actor, in ConnectorPermissionInput) (domain.PermissionRequest, error) {
 	if actor.Kind != domain.ActorMachine || actor.MachineID <= 0 {
 		return domain.PermissionRequest{}, domain.Forbidden(
@@ -225,7 +223,6 @@ func (s *Service) pollPermissionAnswer(ctx context.Context, requestID string, wa
 	}
 }
 
-// permissionWaitMax caps how long a connector may long-poll one request.
 const permissionWaitMax = 25 * time.Second
 
 // DecidePermission records an owner decision on an open permission request and wakes waiting connectors.
@@ -454,7 +451,6 @@ func (s *Service) decidePermissionInTx(txCtx context.Context, actor domain.Actor
 	})
 }
 
-// DeleteConnectorPermission withdraws or expires an open permission request.
 func (s *Service) DeleteConnectorPermission(ctx context.Context, actor domain.Actor, requestID, reason string) error {
 	if actor.Kind != domain.ActorMachine || actor.MachineID <= 0 {
 		return domain.Forbidden(

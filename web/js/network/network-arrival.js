@@ -12,21 +12,17 @@ import { $ } from '../core/core.js';
 import { arrivalPlan, newIds, outOfFrame } from './network-pure.js';
 import { signalOutsideFrame } from './network-frame.js';
 import { sceneGraph } from './network-facts.js';
-import { replayCut, temperatureSerie } from './network-timeline.js';
 
 /** @typedef {import('./network-facts.js').ReadWindow} ReadWindow */
 
 /**
- * a line carrying its series (expected from the server, per thread-session or thread-human
- * pair) keeps its own heat during replay; without series, or live, it takes that of its
- * thread.
- * @param {{ series?: number[] | null, __temp?: number | null }} o the line
+ * a line keeps its series (expected from the server, per thread-session or thread-human pair):
+ * the volumes of the replay read it (`applyReplayVolumes`).
+ * @param {{ series?: number[] | null }} o the line
  * @param {number[] | null | undefined} series
- * @param {ReadWindow | null | undefined} w the window of the period
  */
-export function linkSerie(o, series, w) {
+export function linkSerie(o, series) {
   o.series = series || null;
-  o.__temp = o.series && replayCut() !== null ? temperatureSerie(o.series, w) : null;
 }
 
 /**

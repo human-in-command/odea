@@ -1,7 +1,5 @@
 package worker
 
-// Worker wakeups, gateways and secrets ticks.
-
 import (
 	"context"
 	"fmt"
@@ -48,7 +46,6 @@ func (s *Service) RunWakeupsTick(ctx context.Context) (int, error) {
 	return total, nil
 }
 
-// stopWakeupsOnClosedThreads stops active wakeups left on closed/archived threads.
 func (s *Service) stopWakeupsOnClosedThreads(ctx context.Context, now time.Time) (int, []pendingThreadEvent, error) {
 	closedRows, err := s.stores.Wakeups.ListWakeupsOnClosedThreads(ctx)
 	if err != nil {
@@ -99,14 +96,12 @@ func (s *Service) stopWakeupsOnClosedThreads(ctx context.Context, now time.Time)
 	return total, events, nil
 }
 
-// dueWakeupOutcome is the result of processing one due wakeup row.
 type dueWakeupOutcome struct {
 	totalDelta    int
 	event         *pendingThreadEvent
 	firedThreadID int64
 }
 
-// processDueWakeups atomically claims and processes due wakeups.
 func (s *Service) processDueWakeups(ctx context.Context, now time.Time) (int, []int64, []pendingThreadEvent, error) {
 	var (
 		total          int
@@ -139,7 +134,6 @@ func (s *Service) processDueWakeups(ctx context.Context, now time.Time) (int, []
 	return total, firedThreadIDs, events, nil
 }
 
-// processDueWakeup stops or fires one claimed due wakeup row.
 func (s *Service) processDueWakeup(txCtx context.Context, w workerports.WakeupRow, now time.Time) (dueWakeupOutcome, error) {
 	if w.ThreadState != domain.ThreadStateOpen {
 		reason := "thread_closed"
@@ -165,7 +159,6 @@ func (s *Service) processDueWakeup(txCtx context.Context, w workerports.WakeupRo
 	return s.fireDueWakeup(txCtx, w, recipients, now)
 }
 
-// stopWakeupWithoutRecipients stops a due wakeup with no recipients left.
 func (s *Service) stopWakeupWithoutRecipients(txCtx context.Context, w workerports.WakeupRow, now time.Time) (dueWakeupOutcome, error) {
 	const reason = "missing_recipient"
 	ok, err := s.stores.Wakeups.StopWakeup(txCtx, w.ID, string(domain.WakeupStateStopped), reason, now)
@@ -199,7 +192,6 @@ func (s *Service) stopWakeupWithoutRecipients(txCtx context.Context, w workerpor
 	}, nil
 }
 
-// fireDueWakeup delivers one due wakeup occurrence and reschedules or ends it.
 func (s *Service) fireDueWakeup(txCtx context.Context, w workerports.WakeupRow, recipients int, now time.Time) (dueWakeupOutcome, error) {
 	nextFire := computeNextWakeupFire(w, now, s.cfg.Location)
 	newState := domain.WakeupStateActive
@@ -251,7 +243,6 @@ func (s *Service) fireDueWakeup(txCtx context.Context, w workerports.WakeupRow, 
 	}, nil
 }
 
-// wakeHibernatedThreadsOnWakeups wakes hibernated handoffs on fired threads.
 func (s *Service) wakeHibernatedThreadsOnWakeups(ctx context.Context, firedThreadIDs []int64) {
 	if s.warmHibernate == nil || len(firedThreadIDs) == 0 {
 		return
@@ -274,8 +265,6 @@ func (s *Service) wakeHibernatedThreadsOnWakeups(ctx context.Context, firedThrea
 func computeNextWakeupFire(w workerports.WakeupRow, now time.Time, loc *time.Location) *time.Time {
 	return domain.ComputeNextWakeupFire(w.FirstFireAt, w.IntervalSeconds, w.Days, w.EndsAt, now, loc)
 }
-
-// --- 2. Gateways Loop ---
 
 // RunGatewaysTick posts pre-expiry warnings and expiry closing lines for
 // external guest gateways and publishes EventBus notifications.
@@ -313,7 +302,6 @@ func (s *Service) RunGatewaysTick(ctx context.Context) (int, error) {
 	return count, nil
 }
 
-// processGatewayRow posts the expiry or expiring-soon notice for one gateway.
 func (s *Service) processGatewayRow(ctx context.Context, gw workerports.GatewayRow, now time.Time) (int, *pendingThreadEvent, error) {
 	remaining := gw.ExpiresAt.Sub(now)
 	deadlineStr := gw.ExpiresAt.UTC().Format(time.RFC3339)
@@ -326,7 +314,6 @@ func (s *Service) processGatewayRow(ctx context.Context, gw workerports.GatewayR
 	return 0, nil, nil
 }
 
-// expireGatewayRow posts the expired closing line for one gateway.
 func (s *Service) expireGatewayRow(ctx context.Context, gw workerports.GatewayRow, deadlineStr string, now time.Time) (int, *pendingThreadEvent, error) {
 	posted, err := s.stores.Gateways.GatewayNoticeAlreadyPosted(ctx, gw.ThreadID, gw.ID, "expired", gw.ExpiresAt)
 	if err != nil {
@@ -375,7 +362,6 @@ func (s *Service) expireGatewayRow(ctx context.Context, gw workerports.GatewayRo
 	}, nil
 }
 
-// warnGatewayRow posts the expiring-soon warning for one gateway.
 func (s *Service) warnGatewayRow(ctx context.Context, gw workerports.GatewayRow, remaining time.Duration, deadlineStr string, now time.Time) (int, *pendingThreadEvent, error) {
 	posted, err := s.stores.Gateways.GatewayNoticeAlreadyPosted(ctx, gw.ThreadID, gw.ID, "soon", gw.ExpiresAt)
 	if err != nil {
@@ -419,8 +405,6 @@ func gatewayNoticeWindow(createdAt, expiresAt time.Time) time.Duration {
 	}
 	return 15 * time.Minute
 }
-
-// --- 3. Secrets Loop ---
 
 // RunSecretsTick erases secret_plaintexts whose 24 h deadline has passed, whose
 // parent message was deleted, or whose recipients have all received or ended.
@@ -474,5 +458,3 @@ func secretEraseReason(c workerports.SecretCandidate, now time.Time) string {
 	}
 	return ""
 }
-
-// --- 4. Credit Failover Loop ---

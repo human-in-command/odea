@@ -96,7 +96,6 @@ func CheckMoveInPanel(panelID, target int64) *Refusal {
 	)
 }
 
-// PanelEnd returns the position of the last block of the panel that holds a block.
 func PanelEnd(blocks []Block, block Block) int {
 	end := block.Position
 	for _, b := range blocks {

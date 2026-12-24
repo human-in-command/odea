@@ -11,9 +11,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// -- Presences & collector drifts --------------------------------------------
-
-// WritePresence writes declared presence for a repository on a machine.
 func (s *Service) WritePresence(ctx context.Context, actor domain.Actor, repoID int64, machineName, path, role string, confirmed bool) (ProjectView, error) {
 	repo, _, err := s.loadOwnerRepo(ctx, actor, repoID)
 	if err != nil {
@@ -100,7 +97,6 @@ func (s *Service) checkPresenceChange(ctx context.Context, repo domain.Repositor
 	return domain.CheckPresenceChange(in), nil
 }
 
-// WriteMeasuredPresence stores collector-measured host metadata for a repository presence.
 func (s *Service) WriteMeasuredPresence(ctx context.Context, actor domain.Actor, repoID int64, machineName string, in MeasuredPresenceInput) (ProjectView, error) {
 	if ref := domain.CheckCollectorOnly(actor); ref != nil {
 		return ProjectView{}, ref
@@ -190,7 +186,6 @@ func (s *Service) pushDriftOne(ctx context.Context, actor domain.Actor, m domain
 	return nil
 }
 
-// PushDrifts records a batch of repository drifts reported by a collector machine.
 func (s *Service) PushDrifts(ctx context.Context, actor domain.Actor, in PushDriftsInput) (PushDriftsResult, error) {
 	if ref := domain.CheckCollectorOnly(actor); ref != nil {
 		return PushDriftsResult{}, ref
@@ -237,7 +232,6 @@ func (s *Service) PushDrifts(ctx context.Context, actor domain.Actor, in PushDri
 	return res, nil
 }
 
-// PushDriftsResult summarizes a pushed drift batch.
 type PushDriftsResult struct {
 	Machine      string
 	Created      int
@@ -246,7 +240,6 @@ type PushDriftsResult struct {
 	Items        []PushDriftItem
 }
 
-// PushDriftItem is the outcome of one pushed drift.
 type PushDriftItem struct {
 	Status      string
 	Fingerprint string

@@ -291,7 +291,6 @@ func (p preflightScan) add(kind, matched, msg, suggestion string) {
 	})
 }
 
-// preflightFieldTexts lists the showable text fields of a sheet with their names.
 func preflightFieldTexts(sheet ShowableSheet) []struct{ name, text string } {
 	entries := []struct{ name, text string }{
 		{"title", sheet.Title},
@@ -331,7 +330,6 @@ func preflightOtherNames(opts PreflightOptions, ownLower string) []string {
 	return otherNames
 }
 
-// preflightSortedHosts returns the normalized forge hosts, longest first.
 func preflightSortedHosts(opts PreflightOptions) []string {
 	hostSet := make(map[string]struct{})
 	for _, h := range opts.ForgeHosts {
@@ -347,7 +345,6 @@ func preflightSortedHosts(opts PreflightOptions) []string {
 	return hosts
 }
 
-// preflightSortedKeys returns the other repositories' keys, longest first.
 func preflightSortedKeys(opts PreflightOptions) []string {
 	keySet := make(map[string]struct{})
 	for _, k := range opts.OtherKeys {
@@ -388,7 +385,6 @@ func CheckSheetPreflight(sheet ShowableSheet, opts PreflightOptions) []Preflight
 	return issues
 }
 
-// ValidateSheetFields enforces length and format bounds on a sheet write payload.
 func ValidateSheetFields(sheet ShowableSheet, refs []ReferenceEntry, projectKey *string, reason string, allowEmptyTitle bool) *Refusal {
 	var problems []apiv3.FieldProblem
 	title := strings.TrimSpace(sheet.Title)

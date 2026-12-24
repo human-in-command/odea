@@ -14,7 +14,6 @@ import (
 
 // Guest gateway lifecycle: creation, proposals, issuance, revocation.
 
-// CreateGatewayInput carries parameters for issuing a guest gateway invitation.
 type CreateGatewayInput struct {
 	Name           string
 	DurationHours  int
@@ -22,7 +21,6 @@ type CreateGatewayInput struct {
 	Permissions    string
 }
 
-// CreateGatewayResult pairs the created gateway record with its one-time code.
 type CreateGatewayResult struct {
 	Gateway domain.GatewayRecord
 	Code    string
@@ -51,7 +49,6 @@ func (s *Service) CreateGateway(ctx context.Context, actor domain.Actor, threadI
 	return s.issueGateway(ctx, actor, threadID, in)
 }
 
-// gatewayDuration applies the default and the maximum to a requested duration.
 func gatewayDuration(hours int) time.Duration {
 	dur := domain.GatewayDefaultDuration
 	if hours > 0 {
@@ -63,7 +60,6 @@ func gatewayDuration(hours int) time.Duration {
 	return dur
 }
 
-// proposeGateway records a pending gateway proposal for operator approval.
 func (s *Service) proposeGateway(ctx context.Context, actor domain.Actor, threadID int64, in CreateGatewayInput) (CreateGatewayResult, error) {
 	name, ref := domain.ValidateGatewayName(in.Name)
 	if ref != nil {
@@ -162,7 +158,6 @@ func (s *Service) ApproveGatewayProposal(ctx context.Context, actor domain.Actor
 	return res, err
 }
 
-// applyGatewayProposal applies a pending proposal's action and returns its result.
 func (s *Service) applyGatewayProposal(ctx context.Context, actor domain.Actor, prop domain.GatewayProposal) (CreateGatewayResult, error) {
 	action := prop.NormalizedAction()
 	switch action {
@@ -187,7 +182,6 @@ func (s *Service) applyGatewayProposal(ctx context.Context, actor domain.Actor, 
 	}
 }
 
-// announceGatewayProposalApproved records the system line of an approval.
 func (s *Service) announceGatewayProposalApproved(ctx context.Context, prop domain.GatewayProposal, actor domain.Actor, action string, gwID int64, now time.Time) error {
 	thread, err := s.stores.Threads.GetThreadSummary(ctx, prop.ThreadID)
 	if err != nil {
@@ -359,7 +353,6 @@ func (s *Service) issueGateway(ctx context.Context, actor domain.Actor, threadID
 	}, nil
 }
 
-// issueGatewayParams carries the pre-computed inputs of a gateway issuance.
 type issueGatewayParams struct {
 	name           string
 	perms          string

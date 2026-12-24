@@ -25,7 +25,6 @@ const (
 	DeadSessionInactiveAfter = 15 * time.Minute
 )
 
-// AllTerminateModes returns every valid session termination mode.
 func AllTerminateModes() []TerminateMode { return apiv3.AllTerminateModes() }
 
 func normalizeInventoryKind(kind string) string {
@@ -132,7 +131,6 @@ func inventoryChoiceState(key string, choices []InventoryChoice) string {
 	return ""
 }
 
-// trustedRootCover reports a confirmed-and-trusted root covering the key.
 func trustedRootCover(key string, choices []InventoryChoice) (bool, string) {
 	confirmedRoots := make(map[string]bool)
 	trustedRoots := make(map[string]bool)

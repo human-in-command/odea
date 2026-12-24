@@ -222,7 +222,6 @@ func formatDeckFileAdditionContent(whoName string, count int, deckTitle string) 
 	return fmt.Sprintf("%s added %d files to %q", whoName, count, deckTitle)
 }
 
-// DeckFilesEvent builds the typed thread event for files added to a deck.
 func DeckFilesEvent(in DeckFileGroupInput, blocks []int64, count int, now time.Time) domain.DocumentEvent {
 	return domain.DocumentEvent{
 		Actor:      domain.NamedEventActor(in.By, in.WhoName),

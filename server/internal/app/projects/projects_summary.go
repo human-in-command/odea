@@ -7,7 +7,6 @@ import (
 	"time"
 )
 
-// loadSummaryState runs the owner-scoped reads of the summary in one pass.
 func (s *Service) loadSummaryState(ctx context.Context, ownerUserID int64, now time.Time) (summaryState, error) {
 	st := summaryState{now: now}
 	var err error
@@ -32,7 +31,6 @@ func (s *Service) loadSummaryState(ctx context.Context, ownerUserID int64, now t
 	return st, nil
 }
 
-// onlinePresences returns the repository's presences with machine liveness set.
 func onlinePresences(pres []domain.RepositoryPresence, liveness map[int64]domain.MachineLiveness, now time.Time) []domain.RepositoryPresence {
 	for k := range pres {
 		l, ok := liveness[pres[k].MachineID]
@@ -41,7 +39,6 @@ func onlinePresences(pres []domain.RepositoryPresence, liveness map[int64]domain
 	return pres
 }
 
-// presenceOnMachine reports whether one live presence sits on the machine.
 func presenceOnMachine(pres []domain.RepositoryPresence, machine string) bool {
 	for _, p := range pres {
 		if p.ArchivedAt == nil && strings.ToLower(p.MachineName) == machine {
@@ -92,7 +89,6 @@ func summaryItem(st summaryState, r domain.Repository, filterStatus, filterMachi
 	}, true
 }
 
-// ProjectsSummary lists the owner's projects with sheet, drift and presence highlights.
 func (s *Service) ProjectsSummary(ctx context.Context, actor domain.Actor, status, machine string) ([]ProjectSummaryItem, error) {
 	if ref := domain.CheckCollectorOnly(actor); ref != nil {
 		return nil, ref

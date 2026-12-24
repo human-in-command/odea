@@ -33,7 +33,6 @@ type AdminCloseThreadResult struct {
 	Pending         []UIThreadPendingRequest
 }
 
-// AdminReopenThreadResult holds the outcome of an operator thread reopen.
 type AdminReopenThreadResult struct {
 	ThreadID        int64
 	Subject         string
@@ -42,7 +41,6 @@ type AdminReopenThreadResult struct {
 	SystemMessageID int64
 }
 
-// AdminRenameThreadResult holds the outcome of an operator thread rename.
 type AdminRenameThreadResult struct {
 	ThreadID        int64
 	Subject         string
@@ -192,7 +190,6 @@ func (s *Service) AdminCloseThread(ctx context.Context, actor domain.Actor, thre
 	}, nil
 }
 
-// AdminReopenThread reopens a closed thread on behalf of a UI operator.
 func (s *Service) AdminReopenThread(ctx context.Context, actor domain.Actor, threadID int64, rawReason string) (AdminReopenThreadResult, error) {
 	t, err := s.loadOperableUIThread(ctx, actor, threadID)
 	if err != nil {

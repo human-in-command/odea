@@ -85,10 +85,8 @@ type Repository struct {
 	UpdatedAt          time.Time
 }
 
-// ReferenceEntry aliases apiv3.ReferenceEntry.
 type ReferenceEntry = apiv3.ReferenceEntry
 
-// ShowableSheet holds the externally showable fields of a repository sheet.
 type ShowableSheet struct {
 	Title            string        `json:"title"`
 	Mission          string        `json:"mission"`
@@ -99,10 +97,8 @@ type ShowableSheet struct {
 	Status           ProjectStatus `json:"status,omitempty"`
 }
 
-// PreflightIssue aliases apiv3.PreflightIssue.
 type PreflightIssue = apiv3.PreflightIssue
 
-// RepositorySheetVersion is a versioned snapshot of a repository sheet.
 type RepositorySheetVersion struct {
 	ID               int64
 	RepositoryID     int64
@@ -128,10 +124,8 @@ type RepositorySheetVersion struct {
 	CreatedAt        time.Time
 }
 
-// MeasuredPresence aliases apiv3.MeasuredPresence.
 type MeasuredPresence = apiv3.MeasuredPresence
 
-// RepositoryPresence links a repository to a local path on a specific machine.
 type RepositoryPresence struct {
 	ID           int64
 	RepositoryID int64
@@ -155,7 +149,6 @@ type SheetDiffValue struct {
 	raw json.RawMessage
 }
 
-// NewSheetDiffValue wraps a typed diff value for JSON serialization.
 func NewSheetDiffValue(v any) SheetDiffValue {
 	b, err := json.Marshal(v)
 	if err != nil {
@@ -164,10 +157,8 @@ func NewSheetDiffValue(v any) SheetDiffValue {
 	return SheetDiffValue{raw: b}
 }
 
-// Raw returns the underlying JSON bytes of the diff value.
 func (v SheetDiffValue) Raw() json.RawMessage { return v.raw }
 
-// MarshalJSON encodes the stored JSON value, or null when unset.
 func (v SheetDiffValue) MarshalJSON() ([]byte, error) {
 	if len(v.raw) == 0 {
 		return []byte("null"), nil
@@ -196,7 +187,6 @@ func (v *SheetDiffValue) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// SheetDiffEntry records one changed field between two sheet versions.
 type SheetDiffEntry struct {
 	Field  string         `json:"field"`
 	Before SheetDiffValue `json:"before"`
@@ -221,7 +211,6 @@ type RepositoryAlert struct {
 	Resolution   string
 }
 
-// RepositoryMerge records a reversible merge of a source repository into a target.
 type RepositoryMerge struct {
 	ID                 int64
 	OwnerUserID        int64
@@ -235,7 +224,6 @@ type RepositoryMerge struct {
 	RevertedBy         string
 }
 
-// RepositoryDrift represents a collector-reported machine drift for a repository.
 type RepositoryDrift struct {
 	ID           int64
 	OwnerUserID  int64
@@ -265,7 +253,6 @@ type ThreadSheetVisibility struct {
 	DecidedBy    string
 }
 
-// ServiceExposure stores collector-measured network exposure for a published service.
 type ServiceExposure struct {
 	Public       bool     `json:"public"`
 	AuthRequired bool     `json:"auth_required"`
@@ -274,7 +261,6 @@ type ServiceExposure struct {
 	Notes        string   `json:"notes"`
 }
 
-// ServiceExposureAudit summarizes whether measured exposure matches declared audience.
 type ServiceExposureAudit struct {
 	DangerousGap bool   `json:"dangerous_gap"`
 	Severity     string `json:"severity"`
@@ -282,7 +268,6 @@ type ServiceExposureAudit struct {
 	Summary      string `json:"summary"`
 }
 
-// PublishedService represents an entry in the external service catalog.
 type PublishedService struct {
 	ID                    int64
 	OwnerUserID           int64
@@ -322,7 +307,6 @@ type RepositoryMandate struct {
 	RevokedBy    string
 }
 
-// AgentActivityRow summarizes an agent's session activity for a repository.
 type AgentActivityRow struct {
 	AgentID          int64
 	Name             string
@@ -335,7 +319,6 @@ type AgentActivityRow struct {
 	LastSeenAt       time.Time
 }
 
-// Handle returns the canonical agent@machine address.
 func (r AgentActivityRow) Handle() string {
 	if r.Machine != "" {
 		return r.Name + "@" + r.Machine
@@ -343,20 +326,16 @@ func (r AgentActivityRow) Handle() string {
 	return r.Name
 }
 
-// ProjectThreadActivity summarizes a thread linked to a repository for activity scoring.
 type ProjectThreadActivity struct {
 	ThreadID       int64
 	State          string
 	LastActivityAt time.Time
 }
 
-// ProjectActivity aliases apiv3.ProjectActivity.
 type ProjectActivity = apiv3.ProjectActivity
 
-// RepoMachineSummary aliases apiv3.RepoMachineSummary.
 type RepoMachineSummary = apiv3.RepoMachineSummary
 
-// RepoSearchEntry is the input projection for who-handles ranking.
 type RepoSearchEntry struct {
 	RepositoryID     int64
 	DisplayName      string
@@ -372,10 +351,8 @@ type RepoSearchEntry struct {
 	Machines         []RepoMachineSummary
 }
 
-// WhoHandlesResult aliases apiv3.WhoHandlesResult.
 type WhoHandlesResult = apiv3.WhoHandlesResult
 
-// WhoHandlesResponse aliases apiv3.WhoHandlesResponse.
 type WhoHandlesResponse = apiv3.WhoHandlesResponse
 
 // PreflightOptions provides owner-universe context for CheckSheetPreflight.
@@ -387,7 +364,6 @@ type PreflightOptions struct {
 	OtherKeys         []string
 }
 
-// DriftInput carries raw collector input for a single machine drift.
 type DriftInput struct {
 	RepositoryID *int64
 	CanonicalKey string
@@ -401,13 +377,11 @@ type DriftInput struct {
 	DetectedAt   string
 }
 
-// ForgeAlias maps an alias forge host to its canonical host.
 type ForgeAlias struct {
 	AliasHost     string
 	CanonicalHost string
 }
 
-// ForgeAliasRow holds a forge host alias owned by a user.
 type ForgeAliasRow struct {
 	ID            int64
 	AliasHost     string

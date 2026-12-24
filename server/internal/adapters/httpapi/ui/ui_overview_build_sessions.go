@@ -205,6 +205,7 @@ func (h *Handler) scanOverviewSessionRows(ctx context.Context, actor domain.Acto
 				hibernatedAt:     r.HibernatedAt,
 				spawnParentCode:  r.SpawnParentCode,
 				handoffNoteChars: r.HandoffNoteChars,
+				handoffState:     r.HandoffState,
 			}
 			sList = append(sList, sr)
 			sids = append(sids, sr.id)
@@ -378,6 +379,7 @@ func (b *overviewSessionBuild) buildOverviewSessionEntry(sr overviewSessRow) Ove
 		HandoffCodes:      handoffCodes,
 		handoffSessionIDs: b.fold.Folded[sr.id],
 		PublicNameSource:  vf.pubSrcVal,
+		Handoff:           domain.PulseHandoffOf(domain.HandoffState(sr.handoffState)),
 	}
 	sessEntry.ContextHalfHours = make([]*int64, len(sessEntry.WorkHalfHours))
 	if isOwned {

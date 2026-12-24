@@ -71,7 +71,6 @@ func (a Arbiter) zdrExcluded(provider string) bool {
 	return a.ZDROnly && !a.ZDRAllowed[strings.ToLower(strings.TrimSpace(provider))]
 }
 
-// keepsOut reports whether a provider is out of the automatic choice.
 func (a Arbiter) keepsOut(provider string) bool {
 	return a.Suspended[provider] || a.ManualOnly[provider] || a.Unknown[provider] || a.Supervised[provider] ||
 		a.zdrExcluded(provider) || a.LocalUnavailable[provider] != "" || a.QuotaPaused[provider]
@@ -366,7 +365,6 @@ func EvaluateCompatStatus(version, testedMin, testedMax string) string {
 	}
 }
 
-// IsSaturatedModel reports whether m's account is saturated across any of its applicable scopes.
 func (a Arbiter) IsSaturatedModel(m AvailableModel, accounts map[string]QuotaAccount) bool {
 	return a.isSaturatedModel(m, accounts)
 }

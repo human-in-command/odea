@@ -9,7 +9,6 @@ import (
 
 const subjectEllipsis = "…"
 
-// SoleThreadParticipant describes a thread participant row for sole-participant checks.
 type SoleThreadParticipant struct {
 	AgentID        int64
 	AgentType      string

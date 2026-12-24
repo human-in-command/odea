@@ -14,7 +14,6 @@ import (
 
 var errStoreDown = errors.New("store down")
 
-// failingFailoverRepo is the failover stub with one read made to fail.
 type failingFailoverRepo struct {
 	*failoverStubWorkerRepo
 	fail string

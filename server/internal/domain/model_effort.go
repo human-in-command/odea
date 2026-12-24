@@ -6,7 +6,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// effortOrder ranks the reasoning efforts from the lightest to the heaviest.
 var effortOrder = map[string]int{"low": 1, "medium": 2, "high": 3, "xhigh": 4, "max": 5}
 
 // LevelID is the identifier of a candidate in the owner's level settings and in

@@ -278,13 +278,11 @@ func TestApproveEnrollmentGolden(t *testing.T) {
 	testgolden.Assert(t, "enrollment_approve", got)
 }
 
-// mergedAway is a machine that was merged into another one.
 func mergedAway() domain.MachineReturn {
 	at := goldenNow.Add(-time.Hour)
 	return domain.MachineReturn{Name: "devbox", RetiredAt: &at, MergedInto: "target"}
 }
 
-// existing makes the machine of the enrollment already known.
 func existing(f *enrollGoldenFake) {
 	delete(f.fail, "GetMachineByOwnerAndName")
 	f.machine = domain.Machine{ID: 20, Name: "devbox", Kind: "machine"}

@@ -14,7 +14,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// wokenByMessage is one message that may wake a sleeping session.
 type wokenByMessage struct {
 	msg         domain.Message
 	replyParent *int64
@@ -144,7 +143,6 @@ func (s *Service) wakeThreadNow(ctx context.Context, req wakeRequest) (int, []do
 	return woken, asleep, err
 }
 
-// wakeListed wakes each listed handoff in turn.
 func (s *Service) wakeListed(ctx context.Context, ids []int64, req wakeRequest, failedAt time.Time) (int, []domain.SleepingSession, error) {
 	var (
 		woken    int

@@ -24,7 +24,6 @@ type TurnFailureInput struct {
 	GaveUp     bool   // the connector will not try again
 }
 
-// TurnFailureResult says what Odea did with the report.
 type TurnFailureResult struct {
 	Said bool // a line was written in a thread
 	Wait bool // the session had worked: report again if its wake-ups fail too

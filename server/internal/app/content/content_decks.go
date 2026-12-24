@@ -14,7 +14,6 @@ import (
 
 // Review deck creation, listing, reading and readiness.
 
-// CreateDeckInput carries parameters for creating a review deck.
 type CreateDeckInput struct {
 	Title    string
 	Audience string
@@ -84,7 +83,6 @@ func (s *Service) CreateDeck(ctx context.Context, actor domain.Actor, threadID i
 	return deck, nil
 }
 
-// ListDecks returns review decks attached to threadID.
 func (s *Service) ListDecks(ctx context.Context, actor domain.Actor, threadID int64, includeArchived bool, limit int) ([]domain.Deck, error) {
 	if _, err := s.requireThreadReadable(ctx, actor, threadID); err != nil {
 		return nil, err
@@ -126,7 +124,6 @@ func (s *Service) ListDecks(ctx context.Context, actor domain.Actor, threadID in
 	return decks, nil
 }
 
-// GetDeck returns a review deck with its ordered blocks, remarks, and proposals.
 func (s *Service) GetDeck(ctx context.Context, actor domain.Actor, threadID, deckID int64, includeArchived bool) (domain.Deck, error) {
 	if _, err := s.requireThreadReadable(ctx, actor, threadID); err != nil {
 		return domain.Deck{}, err
@@ -287,7 +284,6 @@ func (s *Service) SetDeckReady(ctx context.Context, actor domain.Actor, threadID
 	return res, nil
 }
 
-// withdrawDeckReady withdraws a readiness marking and returns its result.
 func (s *Service) withdrawDeckReady(ctx context.Context, threadID, deckID int64) (SetDeckReadyResult, error) {
 	updated, blocks, files, err := s.stores.DeckLifecycle.WithdrawDeckReady(ctx, threadID, deckID)
 	if err != nil {
@@ -457,17 +453,14 @@ func (s *Service) DeckReadState(ctx context.Context, userID, deckID int64) (cont
 	return s.stores.DeckReads.GetDeckReadState(ctx, userID, deckID)
 }
 
-// DeckReadStates returns the read states of several decks in one query.
 func (s *Service) DeckReadStates(ctx context.Context, userID int64, deckIDs []int64) (map[int64]contentports.DeckReadState, error) {
 	return s.stores.DeckReads.ListDeckReadStates(ctx, userID, deckIDs)
 }
 
-// DeckBlockStats returns the block aggregates of several decks.
 func (s *Service) DeckBlockStats(ctx context.Context, deckIDs []int64) (map[int64]contentports.DeckBlockStats, error) {
 	return s.stores.DeckReads.LoadDeckBlockStats(ctx, deckIDs)
 }
 
-// DeckRemarkCounts returns how many remarks each deck carries.
 func (s *Service) DeckRemarkCounts(ctx context.Context, deckIDs []int64) (map[int64]int, error) {
 	return s.stores.DeckReads.CountDeckRemarks(ctx, deckIDs)
 }
@@ -548,7 +541,6 @@ func (s *Service) PinDeck(
 	return msgID, nil
 }
 
-// SetDeckAudience reclassifies a deck; it reports whether the stored value moved.
 func (s *Service) SetDeckAudience(ctx context.Context, deckID int64, audience string) (bool, error) {
 	return s.stores.DeckThreadWrites.UpdateDeckAudience(ctx, deckID, audience)
 }

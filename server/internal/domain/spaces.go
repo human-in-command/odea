@@ -28,7 +28,6 @@ const (
 	SpaceDeletePreviewLimit = 10
 )
 
-// Space is a user-owned workspace grouping for projects, threads, and sessions.
 type Space struct {
 	ID           int64
 	OwnerUserID  int64
@@ -165,7 +164,6 @@ func foldLatinRune(r rune) string {
 	}
 }
 
-// CheckSpaceLabel validates and trims a space display label.
 func CheckSpaceLabel(label string) (string, *Refusal) {
 	clean := strings.TrimSpace(label)
 	problem := ""
@@ -304,7 +302,6 @@ func SpaceVisible(keys []string, allSpaces bool, mode string) bool {
 	return !hasValid
 }
 
-// SpaceSetVisible reports whether set is visible under the given space filter mode.
 func SpaceSetVisible(set SpaceSet, mode string) bool {
 	if set.Unreadable {
 		m := strings.ToLower(strings.TrimSpace(mode))

@@ -9,7 +9,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// spawnDriftParams is what a spawn action asked the session to run on.
 type spawnDriftParams struct {
 	Tool      string `json:"tool"`
 	Model     string `json:"model"`
@@ -19,7 +18,6 @@ type spawnDriftParams struct {
 	Rank      int    `json:"rank"`
 }
 
-// launchDrift is a mismatch found between a session and its launch.
 type launchDrift struct {
 	sess         domain.SessionDetail
 	act          domain.Action
@@ -55,7 +53,6 @@ func (s *Service) maybeRecordLaunchConfigDrift(
 	s.recordLaunchDrift(ctx, actor, found, now)
 }
 
-// findLaunchDrift compares the applied settings with the session's spawn action.
 func (s *Service) findLaunchDrift(ctx context.Context, it ConnectorSessionMetricInput, appliedModel, appliedReasoning string) (launchDrift, bool) {
 	sess, err := s.sessions.GetSessionByID(ctx, it.SessionID)
 	if err != nil {
@@ -93,7 +90,6 @@ func (s *Service) findLaunchDrift(ctx context.Context, it ConnectorSessionMetric
 	}, true
 }
 
-// launchDriftDetails are the facts of a config drift incident.
 type launchDriftDetails struct {
 	ActionID        int64  `json:"action_id"`
 	AppliedEffort   string `json:"applied_effort"`

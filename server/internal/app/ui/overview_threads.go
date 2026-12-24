@@ -7,7 +7,6 @@ import (
 	uiports "odea/server/internal/ports/ui"
 )
 
-// ListOverviewThreads returns visible open threads plus non-archived closed threads active in the window.
 func (s *Service) ListOverviewThreads(ctx context.Context, userID int64, windowStart time.Time, allTime bool) ([]uiports.UIOverviewThreadRow, error) {
 	return s.stores.OverviewThreads.ListOverviewThreads(ctx, userID, windowStart, allTime)
 }
@@ -37,7 +36,6 @@ func (s *Service) LoadOverviewThreadMeta(ctx context.Context, threadIDs []int64)
 	return s.stores.OverviewThreadMembers.LoadOverviewThreadMeta(ctx, threadIDs)
 }
 
-// ListOverviewThreadMessages returns non-system messages in threadIDs since windowStart.
 func (s *Service) ListOverviewThreadMessages(ctx context.Context, threadIDs []int64, windowStart time.Time) ([]uiports.UIOverviewThreadMessageRow, error) {
 	if len(threadIDs) == 0 {
 		return nil, nil
@@ -45,7 +43,6 @@ func (s *Service) ListOverviewThreadMessages(ctx context.Context, threadIDs []in
 	return s.stores.OverviewThreads.ListOverviewThreadMessages(ctx, threadIDs, windowStart)
 }
 
-// ListOverviewThreadLast3 returns up to three latest non-system messages per thread ID.
 func (s *Service) ListOverviewThreadLast3(ctx context.Context, threadIDs []int64) ([]uiports.UIOverviewLast3Row, error) {
 	if len(threadIDs) == 0 {
 		return nil, nil
@@ -53,17 +50,14 @@ func (s *Service) ListOverviewThreadLast3(ctx context.Context, threadIDs []int64
 	return s.stores.OverviewThreads.ListOverviewThreadLast3(ctx, threadIDs)
 }
 
-// ListOverviewAvailabilities returns active team availabilities visible to userID.
 func (s *Service) ListOverviewAvailabilities(ctx context.Context, userID int64, now time.Time) ([]uiports.UIOverviewAvailabilityRow, error) {
 	return s.stores.OverviewSharing.ListOverviewAvailabilities(ctx, userID, now)
 }
 
-// ListOverviewUserTeams returns non-guest team memberships of userID.
 func (s *Service) ListOverviewUserTeams(ctx context.Context, userID int64) ([]uiports.UIOverviewUserTeamRow, error) {
 	return s.stores.OverviewSharing.ListOverviewUserTeams(ctx, userID)
 }
 
-// ListOverviewTeamMembers returns members and machine availability for teamIDs.
 func (s *Service) ListOverviewTeamMembers(ctx context.Context, teamIDs []int64) ([]uiports.UIOverviewTeamMemberRow, error) {
 	if len(teamIDs) == 0 {
 		return nil, nil
@@ -71,7 +65,6 @@ func (s *Service) ListOverviewTeamMembers(ctx context.Context, teamIDs []int64) 
 	return s.stores.OverviewSharing.ListOverviewTeamMembers(ctx, teamIDs)
 }
 
-// ListOverviewOrgCounts returns member and team counts for orgIDs.
 func (s *Service) ListOverviewOrgCounts(ctx context.Context, orgIDs []int64) ([]uiports.UIOverviewOrgCountRow, error) {
 	if len(orgIDs) == 0 {
 		return nil, nil
@@ -79,7 +72,6 @@ func (s *Service) ListOverviewOrgCounts(ctx context.Context, orgIDs []int64) ([]
 	return s.stores.OverviewSharing.ListOverviewOrgCounts(ctx, orgIDs)
 }
 
-// ListSessionThreadLinks returns distinct (session_id, thread_id) participation pairs for sessionIDs.
 func (s *Service) ListSessionThreadLinks(ctx context.Context, sessionIDs []int64) ([]uiports.UISessionThreadLink, error) {
 	if len(sessionIDs) == 0 {
 		return nil, nil

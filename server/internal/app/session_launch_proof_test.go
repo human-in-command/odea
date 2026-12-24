@@ -103,7 +103,6 @@ func (f *proofSessions) ReplaceHibernatedEndReason(context.Context, int64, apiv3
 	return nil
 }
 
-// proofLaunch holds one launch and the handoff it carries.
 type proofLaunch struct {
 	orchestrationports.ActionRepository
 	orchestrationports.SpawnActionRepository

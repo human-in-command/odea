@@ -10,21 +10,18 @@ type ActionState = apiv3.ActionState
 // share the closed list defined once in shared/apiv3.
 type HandoffState = apiv3.HandoffState
 
-// AllHandoffStates returns every handoff state.
 func AllHandoffStates() []HandoffState { return apiv3.AllHandoffStates() }
 
 // HandoffTrigger aliases apiv3.HandoffTrigger so domain, httpapi, and connector
 // share the closed list defined once in shared/apiv3.
 type HandoffTrigger = apiv3.HandoffTrigger
 
-// AllHandoffTriggers returns every handoff trigger.
 func AllHandoffTriggers() []HandoffTrigger { return apiv3.AllHandoffTriggers() }
 
 // HandoffReturnState aliases apiv3.HandoffReturnState so domain, httpapi, and
 // connector share the closed list defined once in shared/apiv3.
 type HandoffReturnState = apiv3.HandoffReturnState
 
-// AllHandoffReturnStates returns every handoff return state.
 func AllHandoffReturnStates() []HandoffReturnState { return apiv3.AllHandoffReturnStates() }
 
 // PermissionRequestState aliases apiv3.PermissionRequestState so domain,
@@ -52,7 +49,6 @@ const (
 	PulseStateAliveBusy = apiv3.PulseStateAliveBusy
 )
 
-// AllPulseStates returns every connector pulse state.
 func AllPulseStates() []PulseState { return apiv3.AllPulseStates() }
 
 // CompatStatus aliases apiv3.CompatStatus so domain, httpapi, and connector
@@ -82,5 +78,4 @@ const (
 	ReconnectStepCancelled    = "cancelled"
 )
 
-// AllReconnectSteps returns every reconnect flow step.
 func AllReconnectSteps() []ReconnectStep { return apiv3.AllReconnectSteps() }

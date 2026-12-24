@@ -25,6 +25,9 @@ func (s *Service) AcceptProposal(ctx context.Context, actor domain.Actor, thread
 			return err
 		}
 		blockID = target.BlockID
+		if err := s.openRoundForAuthor(txCtx, actor, target.DeckID); err != nil {
+			return err
+		}
 		next := planAcceptedBlock(target, now, agentID, sessionID)
 		return s.writeAcceptedProposal(txCtx, proposalID, target, next)
 	})

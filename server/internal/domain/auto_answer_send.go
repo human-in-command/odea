@@ -143,7 +143,6 @@ func AutomaticAnswerBody(options []string, chosen []int, text string) string {
 // correction message.
 const correctionRightOpen = `" was sent automatically and is wrong. The right answer is: "`
 
-// correctionSteps closes the right answer and tells the agent what to do.
 var correctionSteps = strings.Join([]string{
 	`".`,
 	"1. Stop what you are doing on the basis of that answer.",
@@ -174,7 +173,6 @@ func AutoAnswerCorrectionText(requestID int64, sent, right string) string {
 		sent + correctionRightOpen + right + correctionSteps
 }
 
-// AutoAnswerCorrectionResult is the result line of a corrected request.
 func AutoAnswerCorrectionResult(sent, right string) string {
 	return "Corrected by the human: " + right + " (the automatic answer was: " + sent + ")"
 }

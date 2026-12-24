@@ -7,7 +7,6 @@ import (
 	orchestrationports "odea/server/internal/ports/orchestration"
 )
 
-// sessionIDsOf extracts the session ID of every batch item.
 func sessionIDsOf[T any](items []T, id func(T) int64) []int64 {
 	out := make([]int64, len(items))
 	for i, it := range items {

@@ -12,7 +12,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// TerminateLaunchAction stops a pending or completed launch action by its action ID.
 func (s *Service) TerminateLaunchAction(ctx context.Context, actor domain.Actor, actionID int64, reason string) (domain.Action, *int64, error) {
 	act, ownerMachID, err := s.loadTerminableLaunchAction(ctx, actor, actionID)
 	if err != nil {
@@ -359,7 +358,6 @@ func (s *Service) SetSessionEffort(ctx context.Context, actor domain.Actor, sess
 	return created, nil
 }
 
-// parsePositiveInt64Value converts a JSON-decoded numeric value to a positive int64.
 func parsePositiveInt64Value(raw any) int64 {
 	switch v := raw.(type) {
 	case float64:

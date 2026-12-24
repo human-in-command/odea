@@ -41,7 +41,6 @@ func optionalText(s string) *string {
 	return &s
 }
 
-// wireTime is a date as written on the wire.
 func wireTime(t *time.Time) *string {
 	if t == nil {
 		return nil
@@ -50,7 +49,6 @@ func wireTime(t *time.Time) *string {
 	return &s
 }
 
-// SessionMetricsInput holds all inputs needed to build the enriched UI metrics object.
 type SessionMetricsInput struct {
 	Model          *string
 	AgentType      string
@@ -151,7 +149,6 @@ func BuildSessionMetricsView(now time.Time, in SessionMetricsInput) apiv3.Sessio
 	}
 }
 
-// ParseDeclaredModelsJSON reads the models an installation declares with their context window.
 func ParseDeclaredModelsJSON(raw []byte) []DeclaredModelWindow {
 	if len(raw) == 0 {
 		return nil

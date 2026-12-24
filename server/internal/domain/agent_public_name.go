@@ -23,12 +23,10 @@ func IsHumanAgentType(t string) bool {
 	return AgentTypeNature(t) == AgentNatureHuman
 }
 
-// IsGuestAgentType reports whether t identifies a code-gateway guest agent.
 func IsGuestAgentType(t string) bool {
 	return AgentTypeNature(t) == AgentNatureGuest
 }
 
-// FormatPublicAgentRef formats the opaque reference for an agent ID.
 func FormatPublicAgentRef(agentID int64) string {
 	if agentID <= 0 {
 		return ""
@@ -36,7 +34,6 @@ func FormatPublicAgentRef(agentID int64) string {
 	return fmt.Sprintf("%s%d", PublicAgentRefPrefix, agentID)
 }
 
-// ParsePublicAgentRef parses an opaque "agent:<id>" reference.
 func ParsePublicAgentRef(raw string) (int64, bool) {
 	s := strings.TrimSpace(raw)
 	if len(s) <= len(PublicAgentRefPrefix) {

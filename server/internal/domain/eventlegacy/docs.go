@@ -62,7 +62,6 @@ func ParseDocActorTitled(s string, verbs ...string) (string, string, bool) {
 	return "", "", false
 }
 
-// ParseDocFeedback parses the deck-feedback line (EN and FR), keeping the optional "(summary)" segment.
 func ParseDocFeedback(s string) (actor, title, summary string, ok bool) {
 	left, rest, k := CutTokenAny(s, "sent feedback on", "a envoyé ses retours sur")
 	if !k {
@@ -138,7 +137,6 @@ func parseBlockOfSegment(t string) (block, title string, ok bool) {
 	return block, title, true
 }
 
-// ParseBlockStatusLine parses the block-status prose (EN and FR).
 func ParseBlockStatusLine(s string) (actor, excerpt, label, block, title string, ok bool) {
 	actor, rest, k := CutToken(s, "marked")
 	if !k {
@@ -167,7 +165,6 @@ func ParseBlockStatusLine(s string) (actor, excerpt, label, block, title string,
 	return actor, excerpt, label, block, title, true
 }
 
-// ParseBlockRemarkLine parses the block-remark prose (EN and FR).
 func ParseBlockRemarkLine(s string) (actor, excerpt, block, title string, ok bool) {
 	actor, rest, k := CutToken(s, "wrote a remark on")
 	if !k {
@@ -186,7 +183,6 @@ func ParseBlockRemarkLine(s string) (actor, excerpt, block, title string, ok boo
 	return actor, excerpt, block, title, true
 }
 
-// ParseDocRemarkLine parses the document-remark prose (EN and FR).
 func ParseDocRemarkLine(s string) (actor, title string, ok bool) {
 	for _, tok := range []string{"wrote a remark on", "a écrit une remarque sur"} {
 		if actor, rest, k := CutToken(s, tok); k {
@@ -198,7 +194,6 @@ func ParseDocRemarkLine(s string) (actor, title string, ok bool) {
 	return "", "", false
 }
 
-// ParseReqWithdrawnGoLine parses "X withdrew request #N" with its optional reason.
 func ParseReqWithdrawnGoLine(s string) (actor, id, reason string, ok bool) {
 	actor, rest, k := CutToken(s, "withdrew request")
 	if !k || !strings.HasPrefix(rest, "#") {
@@ -251,7 +246,6 @@ func ParseReqWithdrawnForeignLine(s string) (id, actor, reason string, ok bool) 
 	return id, q, r3, true
 }
 
-// ParseQuestionClosedLine parses the question-closed prose (EN and FR).
 func ParseQuestionClosedLine(s string) (id, actor string, ok bool) {
 	rest, k := CutLit(s, "Question #")
 	if !k {
@@ -280,7 +274,6 @@ func ParseQuestionClosedLine(s string) (id, actor string, ok bool) {
 	return id, actor, true
 }
 
-// ParseMandateLine parses the mandate-transfer prose (EN and FR).
 func ParseMandateLine(s string) (string, bool) {
 	rest := ""
 	if r, k := CutLit(s, "Mandate:"); k {
@@ -324,7 +317,6 @@ func cutWakeHead(s string) (string, string, bool) {
 	return n, rest, true
 }
 
-// ParseWakeSetLine parses the wake-set prose.
 func ParseWakeSetLine(s string) (n, actor, text, cadence string, ok bool) {
 	n, rest, k := cutWakeHead(s)
 	if !k {
@@ -350,7 +342,6 @@ func ParseWakeSetLine(s string) (n, actor, text, cadence string, ok bool) {
 	return n, actor, text, cadence, true
 }
 
-// ParseWakeStopLine parses the wake-stopped prose.
 func ParseWakeStopLine(s string) (n, reason string, ok bool) {
 	n, rest, k := cutWakeHead(s)
 	if !k {
@@ -403,7 +394,6 @@ func ParseWakeWithdrawnLine(s string) (n, actor string, ok bool) {
 	return "", "", false
 }
 
-// ParseWakeOccLine parses the wake-occurrence prose.
 func ParseWakeOccLine(s string) (n, text string, ok bool) {
 	n, rest, k := cutWakeHead(s)
 	if !k || !strings.HasPrefix(rest, ":") {

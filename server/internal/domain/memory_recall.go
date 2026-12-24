@@ -12,7 +12,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// MemoryRecallBlock aliases apiv3.MemoryRecallBlock.
 type MemoryRecallBlock = apiv3.MemoryRecallBlock
 
 // Memory recall blocks, in reading order.
@@ -25,7 +24,6 @@ const (
 	MemoryRecallBlockContinuation     = apiv3.MemoryRecallBlockContinuation
 )
 
-// MemoryRecallMaxRunes caps a recall, whatever the size of the thread.
 const MemoryRecallMaxRunes = 8000
 
 // Item counts of a recall.
@@ -62,7 +60,6 @@ const (
 	memoryRecallSinceRefsRunes = 120
 )
 
-// MemoryRecallThread is the head of the recalled thread.
 type MemoryRecallThread struct {
 	ID              int64
 	Subject         string
@@ -478,7 +475,6 @@ func fitMemoryRecallEntries(entries []memoryRecallEntry, budget int, f *memoryRe
 	return fitMemoryRecallLines(lines, budget)
 }
 
-// memoryRecallFields clips field texts and remembers whether any was cut.
 type memoryRecallFields struct{ cut bool }
 
 func (f *memoryRecallFields) clip(text string, maxRunes int) string {
@@ -487,7 +483,6 @@ func (f *memoryRecallFields) clip(text string, maxRunes int) string {
 	return out
 }
 
-// memoryRecallCutMark stands between the kept start and end of a text.
 const memoryRecallCutMark = " […] "
 
 // keepHeadAndTail folds text and, when it is longer than maxRunes, keeps its

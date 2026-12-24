@@ -11,14 +11,13 @@ import { $, h } from '../core/core.js';
 import { DA } from './network-style.js';
 import { G5 } from './network-g5-pure.js';
 import { G5_CAMERA } from './network-g5-facts.js';
-import { LINK_OP, forgetPalette, paletteScene } from './network-palette.js';
-import { activateNode, cityHover, onLinkClick, screenTarget } from './network-pointer.js';
+import { forgetPalette, paletteScene } from './network-palette.js';
+import { activateNode, cityHover, screenTarget } from './network-pointer.js';
 import { adjustGleam, applyRendered, setScene, threeOf } from './network-render-switch.js';
 import { backgroundTexture } from './network-textures.js';
 import { buildGeometries } from './network-geometries.js';
 import { buildToolbar } from './network-toolbar.js';
 import { createSwipe, nextHostResize } from './network-pure.js';
-import { linkColor, linkMaterial, linkWidth } from './network-links.js';
 import { disposeEditorialPbr, forgetMetalConfig } from './network-metal.js';
 import { finishG5 } from './network-g5.js';
 import { frameView } from './network-frame.js';
@@ -71,16 +70,11 @@ function createGraph(V, host) {
 function bindSceneCallbacks(G) {
   G.nodeThreeObject(threeOf)
     .nodeThreeObjectExtend(false)
-    .linkColor(linkColor)
-    .linkWidth(linkWidth)
-    .linkMaterial(linkMaterial)
-    .linkOpacity(LINK_OP.vif)
     // the lines are laid on the ground (`drawCityThreads`), not drawn by the library
     .linkVisibility(false)
     .linkCurvature(0)
     // no more library particles (they only go from source to target, one ball of about 1 s
     // per message); electrons are drawn by the scene, both ways (`networkActivity`).
-    .onLinkClick(onLinkClick)
     // frame as soon as the simulation really stops (rather than at a fixed deadline, taken
     // before the cooldown ends): the opening framing then covered positions still moving,
     // and a node could drift out of frame afterwards. The safety net (below, 3200 ms) stays
@@ -183,7 +177,6 @@ function installThemeFollow() {
       graph.geo.socle.dispose();
       graph.geo.socle = new graph.V.THREE.PlaneGeometry(G5.columnRadius * 2 * /** @type {any} */ (DA).socle, G5.columnRadius * 2 * /** @type {any} */ (DA).socle).rotateX(-Math.PI / 2);
     }
-    if (graph.linkMats) { for (const m of graph.linkMats.values()) m.dispose(); graph.linkMats.clear(); }
     if (graph.depots && graph.G) {
       const sc = graph.G.scene();
       for (const v of graph.depots.values()) {

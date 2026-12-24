@@ -62,7 +62,6 @@ func GoalShortDate(reviewedAt *time.Time) string {
 	return reviewedAt.UTC().Format("02/01")
 }
 
-// ValidateGoal trims and validates a single-line thread goal (1..300 runes).
 func ValidateGoal(raw string) (string, error) {
 	goal := strings.TrimSpace(raw)
 	if n := utf8.RuneCountInString(goal); n < 1 || n > 300 || strings.ContainsAny(goal, "\r\n") {
@@ -76,7 +75,6 @@ func ValidateGoal(raw string) (string, error) {
 	return goal, nil
 }
 
-// GoalUpdateDecision holds the pure outcome of setting or confirming a goal.
 type GoalUpdateDecision struct {
 	TargetGoal string
 	OldGoal    string

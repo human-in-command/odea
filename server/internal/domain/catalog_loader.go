@@ -62,7 +62,6 @@ var (
 	activeCatalog      atomic.Pointer[ModelCatalog]
 )
 
-// ShippedModelCatalog returns the immutable model catalog embedded in the binary.
 func ShippedModelCatalog() *ModelCatalog {
 	shippedCatalogOnce.Do(func() {
 		cat, err := loadModelCatalogFromBundles(mustShippedBundle(), catalogOverrides{})

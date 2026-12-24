@@ -376,7 +376,6 @@ func (s *Service) attachInstallationAccountsInTx(txCtx context.Context, saved do
 	return saved, nil
 }
 
-// UpsertConnectorQuotas persists measured quota windows and appends history rows.
 func (s *Service) UpsertConnectorQuotas(ctx context.Context, actor domain.Actor, items []QuotaItemInput) ([]domain.QuotaWindow, error) {
 	if actor.Kind != domain.ActorMachine || actor.MachineID <= 0 {
 		return nil, domain.Forbidden(

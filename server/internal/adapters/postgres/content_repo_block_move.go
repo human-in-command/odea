@@ -98,8 +98,9 @@ func (r *ContentRepo) BumpMovedBlockVersion(ctx context.Context, blockID int64, 
 func (r *ContentRepo) InsertMoveBlockVersion(ctx context.Context, blockID int64, version int, content *string, attID *int64, caption *string, position int, status *string, agentID int64, sessionID *int64, now time.Time) error {
 	q := QuerierFromContext(ctx, r.pool)
 	if _, err := q.Exec(ctx, `
-		INSERT INTO block_versions (block_id, version, operation, content, attachment_id, caption, position, archived, status, by_agent, by_session, at)
-		VALUES ($1, $2, 'move', $3, $4, $5, $6, FALSE, $7, $8, $9, $10)
+		INSERT INTO block_versions (block_id, version, operation, content, attachment_id, caption, position, archived, status, by_agent, by_session, at, round)
+		VALUES ($1, $2, 'move', $3, $4, $5, $6, FALSE, $7, $8, $9, $10,
+			(SELECT d.round FROM blocks b JOIN decks d ON d.id = b.deck_id WHERE b.id = $1))
 	`, blockID, version, content, attID, caption, position, status, agentID, sessionID, now); err != nil {
 		return fmt.Errorf("insert move block version: %w", err)
 	}

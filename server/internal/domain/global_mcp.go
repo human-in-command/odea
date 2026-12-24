@@ -294,7 +294,6 @@ func BuildMachineGlobalMCPView(
 	return out, policy
 }
 
-// indexGlobalMCPTools inverts tool -> names into name -> set of tools.
 func indexGlobalMCPTools(detectedByTool map[string][]string) map[string]map[string]bool {
 	toolsByMCP := make(map[string]map[string]bool)
 	for tool, names := range detectedByTool {

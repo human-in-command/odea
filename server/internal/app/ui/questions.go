@@ -13,14 +13,12 @@ import (
 	"odea/shared/apiv3"
 )
 
-// AnswerUIQuestionInput holds the operator's answer payload for a UI question.
 type AnswerUIQuestionInput struct {
 	RequestID  int64
 	Options    []int
 	AnswerText string
 }
 
-// AnswerUIQuestionResult holds the persisted reply and updated question metadata.
 type AnswerUIQuestionResult struct {
 	RequestID      int64
 	ThreadID       int64
@@ -32,7 +30,6 @@ type AnswerUIQuestionResult struct {
 	AnsweredAt     time.Time
 }
 
-// CloseUIQuestionResult holds the withdrawal metadata and system message ID.
 type CloseUIQuestionResult struct {
 	RequestID       int64
 	ThreadID        int64

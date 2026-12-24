@@ -11,7 +11,6 @@ func (s *Service) ListOpenActivitySessions(ctx context.Context, viewerUserID int
 	return s.stores.ThreadActivity.ListOpenActivitySessions(ctx, viewerUserID)
 }
 
-// ListSpawnActionEdges returns spawn/launch action edges referencing any session in openSessionIDs.
 func (s *Service) ListSpawnActionEdges(ctx context.Context, openSessionIDs []int64) ([]messagingports.SpawnActionEdgeRow, error) {
 	if len(openSessionIDs) == 0 {
 		return nil, nil
@@ -25,7 +24,6 @@ func (s *Service) ListRelevantThreadNodes(ctx context.Context, reqTIDs, openSess
 	return s.stores.ThreadActivity.ListRelevantThreadNodes(ctx, reqTIDs, openSessionIDs, openAgentIDs)
 }
 
-// FilterVisibleOpenThreads filters threadIDs to open threads visible to the viewer.
 func (s *Service) FilterVisibleOpenThreads(ctx context.Context, threadIDs []int64, platformAdmin bool, userID int64) ([]int64, error) {
 	if len(threadIDs) == 0 {
 		return nil, nil

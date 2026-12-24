@@ -5,7 +5,6 @@ import "fmt"
 // Builders of the thread lines the workers write, shared by the writers and by the
 // test that renders each of them next to the line it replaced (#1163).
 
-// TurnCutWaitEvent is the line that says a session waits for a usage limit to lift.
 func TurnCutWaitEvent(provider, session string) InvitedEvent {
 	return InvitedEvent{
 		Cause:  InviteCauseTurnCutWait,
@@ -19,7 +18,6 @@ func TurnCutResumeEvent(text string) WakeEvent {
 	return WakeEvent{Cause: "turn_cut_resume", Text: text}
 }
 
-// CreditMovedLineEvent is the line that says where a session was moved.
 func CreditMovedLineEvent(session, provider, tool, model, cause string) InvitedEvent {
 	return InvitedEvent{
 		Cause: InviteCauseCreditMoved,
@@ -29,12 +27,10 @@ func CreditMovedLineEvent(session, provider, tool, model, cause string) InvitedE
 	}
 }
 
-// AutoHandoffSuspendedEvent is the line that says automatic handoffs stop for a session.
 func AutoHandoffSuspendedEvent(sessionID int64, abandoned int) LaunchFailedEvent {
 	return LaunchFailedEvent{AbandonedAuto: abandoned, SessionID: sessionID}
 }
 
-// PendingInviteAcceptedEvent is the line that says a pending invitation was taken up.
 func PendingInviteAcceptedEvent(invitedByKind, invitedByLabel, inviteRef string, agentID, sessionID int64, withHistory bool) InvitedEvent {
 	ev := InvitedEvent{
 		Actor:     NamedEventActor(invitedByKind, invitedByLabel),
@@ -50,7 +46,6 @@ func PendingInviteAcceptedEvent(invitedByKind, invitedByLabel, inviteRef string,
 	return ev
 }
 
-// GatewaySoonEvent is the line that warns a guest access ends in a few minutes.
 func GatewaySoonEvent(gatewayID int64, name, deadline string, minutes int) InvitedEvent {
 	return InvitedEvent{
 		Actor: EventActor{Kind: EventActorGateway, Name: name},

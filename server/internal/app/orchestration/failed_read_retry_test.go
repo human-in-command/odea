@@ -34,7 +34,6 @@ func (r *failingReads) GetUserAutoSuccessorConfig(ctx context.Context, userID in
 	return r.lot1aOrchRepo.GetUserAutoSuccessorConfig(ctx, userID)
 }
 
-// UpsertToolAccount keeps what is written, so a pause can be read back.
 func (r *failingReads) UpsertToolAccount(_ context.Context, acc domain.ToolAccount) (domain.ToolAccount, error) {
 	if err := r.err("account write"); err != nil {
 		return domain.ToolAccount{}, err
@@ -303,7 +302,6 @@ func TestThreadClosedBeforeTheRetryWakesNothing(t *testing.T) {
 	}
 }
 
-// succeededTurns records the first turn of n sessions, the same one when same.
 func succeededTurns(svc *Service, n int, same bool) {
 	for i := range n {
 		id := int64(1000)

@@ -232,12 +232,10 @@ func normalizeReconnectKnown(known string) string {
 	return idPart + ":" + stepPart
 }
 
-// MachineDeliveryChannel returns the event bus channel for machine delivery wake-ups.
 func MachineDeliveryChannel(machineID int64) string {
 	return fmt.Sprintf("machine_%d", machineID)
 }
 
-// PermissionChannel returns the event bus channel for permission request decisions.
 func PermissionChannel(requestID string) string {
 	return "perm_" + shared.SHA256Hex(requestID)[:24]
 }
@@ -246,7 +244,6 @@ func reconnectChannel(machineID int64) string {
 	return fmt.Sprintf("reconnect_machine_%d", machineID)
 }
 
-// ParseDeliveryCursor parses a "<msg_id>.<bc_id>" delivery cursor.
 func ParseDeliveryCursor(raw string) (int64, int64, bool) {
 	parts := strings.Split(strings.TrimSpace(raw), ".")
 	if len(parts) != 2 {
@@ -260,7 +257,6 @@ func ParseDeliveryCursor(raw string) (int64, int64, bool) {
 	return msgID, bcID, true
 }
 
-// ConnectorWaitSessionInput describes one session entry in POST /api/v3/connector/wait.
 type ConnectorWaitSessionInput struct {
 	SessionID int64
 	After     string
@@ -269,20 +265,17 @@ type ConnectorWaitSessionInput struct {
 	Blocked   *string
 }
 
-// ConnectorDeliveryWaitInput holds the full payload for POST /api/v3/connector/wait.
 type ConnectorDeliveryWaitInput struct {
 	Wait     time.Duration
 	Limit    int
 	Sessions []ConnectorWaitSessionInput
 }
 
-// ConnectorWaitSessionPage holds undelivered items for a single session.
 type ConnectorWaitSessionPage struct {
 	SessionID int64
 	Items     []domain.DeliveryItem
 }
 
-// ConnectorWaitRejection describes why a session was rejected during wait.
 type ConnectorWaitRejection struct {
 	SessionID int64
 	Code      domain.WaitRejectedCode
@@ -290,7 +283,6 @@ type ConnectorWaitRejection struct {
 	Successor *int64
 }
 
-// ConnectorDeliveryWaitResult is the response model for POST /api/v3/connector/wait.
 type ConnectorDeliveryWaitResult struct {
 	Sessions   []ConnectorWaitSessionPage
 	Rejected   []ConnectorWaitRejection

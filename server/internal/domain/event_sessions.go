@@ -2,7 +2,6 @@ package domain
 
 import "strings"
 
-// LaunchEvent records a session launch request.
 type LaunchEvent struct {
 	Action      int64      `json:"action,omitempty"`
 	ActionRaw   string     `json:"-"`
@@ -21,7 +20,6 @@ type LaunchEvent struct {
 func (LaunchEvent) Kind() EventKind { return EventKindLaunch }
 func (LaunchEvent) threadEvent()    {}
 
-// Required verifies that LaunchEvent has an actor name.
 func (e LaunchEvent) Required() error {
 	if strings.TrimSpace(e.Actor.Name) == "" {
 		return ErrIncompleteEvent
@@ -29,7 +27,6 @@ func (e LaunchEvent) Required() error {
 	return nil
 }
 
-// LaunchDoneEvent records a completed session launch.
 type LaunchDoneEvent struct {
 	Action        int64  `json:"action,omitempty"`
 	ActionRaw     string `json:"-"`
@@ -42,7 +39,6 @@ type LaunchDoneEvent struct {
 func (LaunchDoneEvent) Kind() EventKind { return EventKindLaunchDone }
 func (LaunchDoneEvent) threadEvent()    {}
 
-// Required verifies LaunchDoneEvent (all fields are optional).
 func (LaunchDoneEvent) Required() error { return nil }
 
 // LaunchFailedEvent records a failed or refused session launch.
@@ -73,7 +69,6 @@ type LaunchFailedEvent struct {
 func (LaunchFailedEvent) Kind() EventKind { return EventKindLaunchFailed }
 func (LaunchFailedEvent) threadEvent()    {}
 
-// Required verifies that LaunchFailedEvent has a reason.
 func (e LaunchFailedEvent) Required() error {
 	// The automatic-handoff breaker line carries its count, not a reason.
 	if strings.TrimSpace(e.Reason) == "" && e.AbandonedAuto == 0 {
@@ -82,7 +77,6 @@ func (e LaunchFailedEvent) Required() error {
 	return nil
 }
 
-// EndRequestedEvent records a request to terminate a session.
 type EndRequestedEvent struct {
 	Action    int64      `json:"action,omitempty"`
 	ActionRaw string     `json:"-"`
@@ -95,7 +89,6 @@ type EndRequestedEvent struct {
 func (EndRequestedEvent) Kind() EventKind { return EventKindEndRequested }
 func (EndRequestedEvent) threadEvent()    {}
 
-// Required verifies that EndRequestedEvent has an actor name and a session.
 func (e EndRequestedEvent) Required() error {
 	if strings.TrimSpace(e.Actor.Name) == "" || strings.TrimSpace(e.Session) == "" {
 		return ErrIncompleteEvent
@@ -103,7 +96,6 @@ func (e EndRequestedEvent) Required() error {
 	return nil
 }
 
-// EndDoneEvent records a completed session termination.
 type EndDoneEvent struct {
 	Action    int64  `json:"action,omitempty"`
 	ActionRaw string `json:"-"`
@@ -113,7 +105,6 @@ type EndDoneEvent struct {
 func (EndDoneEvent) Kind() EventKind { return EventKindEndDone }
 func (EndDoneEvent) threadEvent()    {}
 
-// Required verifies that EndDoneEvent names the session.
 func (e EndDoneEvent) Required() error {
 	if strings.TrimSpace(e.Session) == "" {
 		return ErrIncompleteEvent
@@ -132,7 +123,6 @@ type EndFailedEvent struct {
 func (EndFailedEvent) Kind() EventKind { return EventKindEndFailed }
 func (EndFailedEvent) threadEvent()    {}
 
-// Required verifies that EndFailedEvent names the session and reason.
 func (e EndFailedEvent) Required() error {
 	// An action that failed before any session was known names only the action.
 	if (strings.TrimSpace(e.Session) == "" && e.Action == 0) || strings.TrimSpace(e.Reason) == "" {
@@ -150,7 +140,6 @@ type EndWarnedEvent struct {
 func (EndWarnedEvent) Kind() EventKind { return EventKindEndWarned }
 func (EndWarnedEvent) threadEvent()    {}
 
-// Required verifies that EndWarnedEvent names the session.
 func (e EndWarnedEvent) Required() error {
 	if strings.TrimSpace(e.Session) == "" {
 		return ErrIncompleteEvent

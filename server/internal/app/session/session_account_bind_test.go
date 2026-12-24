@@ -28,9 +28,8 @@ type bindStubSessionRepo struct {
 	sessionports.Lifecycle
 	sessionports.SessionBindings
 	sessionports.Queries
-	created []domain.Session
-	nextID  int64
-	// agentTypes records the agent type of each declaration.
+	created    []domain.Session
+	nextID     int64
 	agentTypes []string
 }
 

@@ -26,7 +26,6 @@ func (r *levelChainRepo) GetSessionHandoffMetadata(context.Context, int64) (stri
 	return r.model, r.reasoning, nil, nil
 }
 
-// launchedAs is the spawn action of a session launched with these parameters.
 func launchedAs(t *testing.T, params map[string]any) *domain.Action {
 	t.Helper()
 	raw, err := json.Marshal(params)

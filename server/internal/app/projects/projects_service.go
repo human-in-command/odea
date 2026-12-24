@@ -14,7 +14,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Stores groups the project domain repository ports used by Service.
 type Stores struct {
 	Projects          projectports.Projects
 	ProjectMarks      projectports.ProjectMarks
@@ -38,15 +37,12 @@ type Stores struct {
 	AutoAnswers       projectports.ProjectAutoAnswers
 }
 
-// Service implements all project directory, sheet, drift, service,
-// mandate, and thread-sheet isolation use cases.
 type Service struct {
 	tx     ports.TxManager
 	stores Stores
 	clock  ports.Clock
 }
 
-// NewService constructs a Service with its required ports.
 func NewService(tx ports.TxManager, stores Stores, clk ports.Clock) *Service {
 	if clk == nil {
 		clk = ports.RealClock{}
@@ -58,9 +54,6 @@ func NewService(tx ports.TxManager, stores Stores, clk ports.Clock) *Service {
 	}
 }
 
-// -- Input & output DTOs -----------------------------------------------------
-
-// CreateProjectInput carries fields for POST /api/v3/projects.
 type CreateProjectInput struct {
 	DisplayName string
 	Remote      string
@@ -72,7 +65,6 @@ type CreateProjectInput struct {
 	AllSpaces   bool
 }
 
-// SheetWriteInput carries fields for PUT /api/v3/projects/{id}/sheet and /check.
 type SheetWriteInput struct {
 	BaseVersion      *int
 	Title            string
@@ -89,7 +81,6 @@ type SheetWriteInput struct {
 	DisplayName      string // the project's new name; "": unchanged
 }
 
-// MeasuredPresenceInput carries fields for PUT .../presences/{machine}/measured.
 type MeasuredPresenceInput struct {
 	SystemdUnits  []string
 	Timers        []string
@@ -100,13 +91,11 @@ type MeasuredPresenceInput struct {
 	MeasuredAt    string
 }
 
-// PushDriftsInput carries fields for POST /api/v3/projects/drifts.
 type PushDriftsInput struct {
 	Machine string
 	Drifts  []domain.DriftInput
 }
 
-// CreateServiceInput carries fields for POST /api/v3/services.
 type CreateServiceInput struct {
 	RepositoryID   int64
 	PublicName     string
@@ -115,7 +104,6 @@ type CreateServiceInput struct {
 	AudienceTarget string
 }
 
-// ServiceExposureInput carries fields for PUT /api/v3/services/{id}/exposure.
 type ServiceExposureInput struct {
 	Public       bool
 	AuthRequired bool
@@ -125,7 +113,6 @@ type ServiceExposureInput struct {
 	MeasuredAt   string
 }
 
-// ProjectView is the hydrated owner-universe view of a repository.
 type ProjectView struct {
 	Repository            domain.Repository
 	KeyAliases            []string
@@ -141,14 +128,12 @@ type ProjectView struct {
 	ConfidentialityNotice string
 }
 
-// ProjectListView is the response payload for GET /api/v3/projects.
 type ProjectListView struct {
 	Items                 []ProjectView
 	Count                 int
 	ConfidentialityNotice string
 }
 
-// ProjectSummaryItem is one entry in GET /api/v3/projects/summary.
 type ProjectSummaryItem struct {
 	ID              int64
 	CanonicalKey    string
@@ -169,7 +154,6 @@ type ProjectSummaryItem struct {
 	Presences       []domain.RepositoryPresence
 }
 
-// ThreadSheetItem is one entry in GET /api/v3/threads/{id}/sheets.
 type ThreadSheetItem struct {
 	RepositoryID       int64
 	DisplayName        string
@@ -183,7 +167,6 @@ type ThreadSheetItem struct {
 	Unread             []apiv3.UnreadPart
 }
 
-// ThreadSheetsView is the response payload for GET /api/v3/threads/{id}/sheets.
 type ThreadSheetsView struct {
 	ThreadID             int64
 	Items                []ThreadSheetItem
@@ -193,14 +176,11 @@ type ThreadSheetsView struct {
 	Unread               []apiv3.UnreadPart
 }
 
-// MergeResult summarizes a merge or unmerge operation.
 type MergeResult struct {
 	Merge  domain.RepositoryMerge
 	Target ProjectView
 	Source ProjectView
 }
-
-// -- Internal helpers --------------------------------------------------------
 
 func (s *Service) isLiaison(ctx context.Context, actor domain.Actor) (bool, error) {
 	if actor.Kind != domain.ActorSession || actor.SessionID <= 0 {
@@ -422,7 +402,6 @@ func (s *Service) preflightOptions(ctx context.Context, ownerUserID int64, ownRe
 	return domain.BuildPreflightOptions(ownRepo, repos, aliasesMap, forgeAliases, machineNames), nil
 }
 
-// markPresencesOnline sets MachineOnline on each presence from the owner's machine liveness.
 func (s *Service) markPresencesOnline(ctx context.Context, ownerUserID int64, now time.Time, groups ...[]domain.RepositoryPresence) error {
 	live, err := s.stores.PresenceActivity.ListOwnerMachineLiveness(ctx, ownerUserID)
 	if err != nil {
@@ -463,7 +442,6 @@ func repoActivity(repo domain.Repository, presences []domain.RepositoryPresence,
 	return domain.ComputeProjectActivity(matched, th, now)
 }
 
-// ForgeAliasMap returns the owner's forge host aliases as alias -> canonical host.
 func (s *Service) ForgeAliasMap(ctx context.Context, ownerUserID int64) (map[string]string, error) {
 	rows, err := s.stores.RepositoryLookups.ListForgeAliases(ctx, ownerUserID)
 	if err != nil {
@@ -476,7 +454,6 @@ func (s *Service) ForgeAliasMap(ctx context.Context, ownerUserID int64) (map[str
 	return out, nil
 }
 
-// resolveActiveRepository follows merge links (up to 5 hops) to the active repository.
 func (s *Service) resolveActiveRepository(ctx context.Context, repo domain.Repository) (domain.Repository, error) {
 	seen := 0
 	for repo.MergedIntoID != nil && seen < 5 {

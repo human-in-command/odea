@@ -3,7 +3,6 @@ package domain
 // Live events are what the server publishes on its event bus: a name from the
 // closed list below and one payload per name (live_event_payloads.go).
 
-// LiveEventType is the name of a live event.
 type LiveEventType string
 
 // The live event types.
@@ -66,7 +65,6 @@ const (
 	LiveTypeRepositoryApprovalRequested LiveEventType = "repository.approval_requested"
 )
 
-// LiveEvent is one payload of the closed list: it names its own type.
 type LiveEvent interface{ LiveEventType() LiveEventType }
 
 // LiveEvents lists every live event, keyed by its name. The screens' types are
@@ -130,174 +128,118 @@ type LiveEvents struct {
 	RepositoryApprovalRequested LiveRepositoryApprovalRequested `json:"repository.approval_requested"`
 }
 
-// LiveEventType names the event.
 func (LiveMessageCreated) LiveEventType() LiveEventType { return LiveTypeMessageCreated }
 
-// LiveEventType names the event.
 func (LiveMessagePosted) LiveEventType() LiveEventType { return LiveTypeMessagePosted }
 
-// LiveEventType names the event.
 func (LiveRequestCreated) LiveEventType() LiveEventType { return LiveTypeRequestCreated }
 
-// LiveEventType names the event.
 func (LiveThreadCreated) LiveEventType() LiveEventType { return LiveTypeThreadCreated }
 
-// LiveEventType names the event.
 func (LiveThreadStateChanged) LiveEventType() LiveEventType { return LiveTypeThreadStateChanged }
 
-// LiveEventType names the event.
 func (LiveThreadClosedCold) LiveEventType() LiveEventType { return LiveTypeThreadClosedCold }
 
-// LiveEventType names the event.
 func (LiveThreadClosedNoAgent) LiveEventType() LiveEventType { return LiveTypeThreadClosedNoAgent }
 
-// LiveEventType names the event.
 func (LiveParticipantAdded) LiveEventType() LiveEventType { return LiveTypeParticipantAdded }
 
-// LiveEventType names the event.
 func (LiveParticipantRemoved) LiveEventType() LiveEventType { return LiveTypeParticipantRemoved }
 
-// LiveEventType names the event.
 func (LiveParticipantLeft) LiveEventType() LiveEventType { return LiveTypeParticipantLeft }
 
-// LiveEventType names the event.
 func (LiveParticipantJoined) LiveEventType() LiveEventType { return LiveTypeParticipantJoined }
 
-// LiveEventType names the event.
 func (LivePendingAgentInvite) LiveEventType() LiveEventType { return LiveTypePendingAgentInvite }
 
-// LiveEventType names the event.
 func (LivePendingAgentInviteDecided) LiveEventType() LiveEventType {
 	return LiveTypePendingAgentInviteDecided
 }
 
-// LiveEventType names the event.
 func (LiveRequestStatusChanged) LiveEventType() LiveEventType { return LiveTypeRequestStatusChanged }
 
-// LiveEventType names the event.
 func (LiveRequestWithdrawn) LiveEventType() LiveEventType { return LiveTypeRequestWithdrawn }
 
-// LiveEventType names the event.
 func (LiveReactionChanged) LiveEventType() LiveEventType { return LiveTypeReactionChanged }
 
-// LiveEventType names the event.
 func (LiveWakeupScheduled) LiveEventType() LiveEventType { return LiveTypeWakeupScheduled }
 
-// LiveEventType names the event.
 func (LiveWakeupWithdrawn) LiveEventType() LiveEventType { return LiveTypeWakeupWithdrawn }
 
-// LiveEventType names the event.
 func (LiveWakeupStopped) LiveEventType() LiveEventType { return LiveTypeWakeupStopped }
 
-// LiveEventType names the event.
 func (LiveBreadcrumb) LiveEventType() LiveEventType { return LiveTypeBreadcrumb }
 
-// LiveEventType names the event.
 func (LiveBreadcrumbCreated) LiveEventType() LiveEventType { return LiveTypeBreadcrumbCreated }
 
-// LiveEventType names the event.
 func (LiveReceiptUpdated) LiveEventType() LiveEventType { return LiveTypeReceiptUpdated }
 
-// LiveEventType names the event.
 func (LiveActionRequested) LiveEventType() LiveEventType { return LiveTypeActionRequested }
 
-// LiveEventType names the event.
 func (LiveActionCreated) LiveEventType() LiveEventType { return LiveTypeActionCreated }
 
-// LiveEventType names the event.
 func (LiveActionFailed) LiveEventType() LiveEventType { return LiveTypeActionFailed }
 
-// LiveEventType names the event.
 func (LiveConfigUpdated) LiveEventType() LiveEventType { return LiveTypeConfigUpdated }
 
-// LiveEventType names the event.
 func (LiveDeliveryClaimed) LiveEventType() LiveEventType { return LiveTypeDeliveryClaimed }
 
-// LiveEventType names the event.
 func (LiveDeliveryResumed) LiveEventType() LiveEventType { return LiveTypeDeliveryResumed }
 
-// LiveEventType names the event.
 func (LiveSessionActivity) LiveEventType() LiveEventType { return LiveTypeSessionActivity }
 
-// LiveEventType names the event.
 func (LiveSessionPresence) LiveEventType() LiveEventType { return LiveTypeSessionPresence }
 
-// LiveEventType names the event.
 func (LiveSessionMetrics) LiveEventType() LiveEventType { return LiveTypeSessionMetrics }
 
-// LiveEventType names the event.
 func (LiveSessionJoined) LiveEventType() LiveEventType { return LiveTypeSessionJoined }
 
-// LiveEventType names the event.
 func (LiveSessionEndWarned) LiveEventType() LiveEventType { return LiveTypeSessionEndWarned }
 
-// LiveEventType names the event.
 func (LiveSessionExpired) LiveEventType() LiveEventType { return LiveTypeSessionExpired }
 
-// LiveEventType names the event.
 func (LiveHandoffRequested) LiveEventType() LiveEventType { return LiveTypeHandoffRequested }
 
-// LiveEventType names the event.
 func (LiveHandoffNoteReminder) LiveEventType() LiveEventType { return LiveTypeHandoffNoteReminder }
 
-// LiveEventType names the event.
 func (LivePermissionRequested) LiveEventType() LiveEventType { return LiveTypePermissionRequested }
 
-// LiveEventType names the event.
 func (LivePermissionDecided) LiveEventType() LiveEventType { return LiveTypePermissionDecided }
 
-// LiveEventType names the event.
 func (LivePermissionWaitChanged) LiveEventType() LiveEventType { return LiveTypePermissionWaitChanged }
 
-// LiveEventType names the event.
 func (LivePermissionClosed) LiveEventType() LiveEventType { return LiveTypePermissionClosed }
 
-// LiveEventType names the event.
 func (LiveReconnectRequested) LiveEventType() LiveEventType { return LiveTypeReconnectRequested }
 
-// LiveEventType names the event.
 func (LiveReconnectUpdated) LiveEventType() LiveEventType { return LiveTypeReconnectUpdated }
 
-// LiveEventType names the event.
 func (LiveReconnectCode) LiveEventType() LiveEventType { return LiveTypeReconnectCode }
 
-// LiveEventType names the event.
 func (LiveReconnectCancelled) LiveEventType() LiveEventType { return LiveTypeReconnectCancelled }
 
-// LiveEventType names the event.
 func (LiveCreditResumed) LiveEventType() LiveEventType { return LiveTypeCreditResumed }
 
-// LiveEventType names the event.
 func (LiveCreditExhausted) LiveEventType() LiveEventType { return LiveTypeCreditExhausted }
 
-// LiveEventType names the event.
 func (LiveLaunchSilent) LiveEventType() LiveEventType { return LiveTypeLaunchSilent }
 
-// LiveEventType names the event.
 func (LiveDeckFiled) LiveEventType() LiveEventType { return LiveTypeDeckFiled }
 
-// LiveEventType names the event.
 func (LiveInvitationExpired) LiveEventType() LiveEventType { return LiveTypeInvitationExpired }
 
-// LiveEventType names the event.
 func (LiveAvailabilityExpired) LiveEventType() LiveEventType { return LiveTypeAvailabilityExpired }
 
-// LiveEventType names the event.
 func (LiveGatewayExpired) LiveEventType() LiveEventType { return LiveTypeGatewayExpired }
 
-// LiveEventType names the event.
 func (LiveGatewayExpiringSoon) LiveEventType() LiveEventType { return LiveTypeGatewayExpiringSoon }
 
-// LiveEventType names the event.
 func (LiveSecretEntrusted) LiveEventType() LiveEventType { return LiveTypeSecretEntrusted }
 
-// LiveEventType names the event.
 func (LiveSecretConsumed) LiveEventType() LiveEventType { return LiveTypeSecretConsumed }
 
-// LiveEventType names the event.
 func (LiveSecretDestroyed) LiveEventType() LiveEventType { return LiveTypeSecretDestroyed }
 
-// LiveEventType names the event.
 func (LiveRepositoryApprovalRequested) LiveEventType() LiveEventType {
 	return LiveTypeRepositoryApprovalRequested
 }

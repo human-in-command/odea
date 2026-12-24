@@ -24,7 +24,6 @@ const (
 	PermissionDescriptionMaxRunes = 500
 )
 
-// PermissionDetails are the activity details that denote a permission wait.
 var PermissionDetails = []string{"permission prompt", "sandbox request"}
 
 var permissionControlChars = regexp.MustCompile(`[\x00-\x08\x0b-\x1f\x7f]`)
@@ -102,7 +101,6 @@ func IsPermissionWaitActivity(state, detail string) bool {
 	return false
 }
 
-// OpenPermissionWait is the open card of a session, as the decision needs it.
 type OpenPermissionWait struct {
 	ID             int64
 	Key            string
@@ -141,7 +139,6 @@ func DecidePermissionWait(state, key string, open []OpenPermissionWait, existing
 	return closeIDs, create
 }
 
-// PermissionWaitResult is how a waiting card was closed.
 type PermissionWaitResult struct {
 	By       string `json:"by"`
 	Observed string `json:"observed"`

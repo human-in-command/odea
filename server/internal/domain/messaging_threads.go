@@ -11,7 +11,6 @@ import (
 
 // Thread lifecycle validations and agent target parsing.
 
-// Decision records a governance event or conclusion attached to a thread.
 type Decision struct {
 	ID          int64
 	ThreadID    int64
@@ -24,7 +23,6 @@ type Decision struct {
 	CreatedAt   time.Time
 }
 
-// Breadcrumb is an out-of-band notification delivered to an agent or session.
 type Breadcrumb struct {
 	ID        int64
 	ToAgent   int64
@@ -36,7 +34,6 @@ type Breadcrumb struct {
 	ToSession *int64
 }
 
-// ThreadReceipt records the highest message ID read by a session in a thread.
 type ThreadReceipt struct {
 	SessionID    int64
 	ThreadID     int64
@@ -54,7 +51,6 @@ type AgentTarget struct {
 	SessionCode string
 }
 
-// ValidateThreadSubject checks that a thread subject satisfies schema and API bounds.
 func ValidateThreadSubject(raw string) (string, *Refusal) {
 	subject := strings.TrimSpace(raw)
 	n := utf8.RuneCountInString(subject)
@@ -69,7 +65,6 @@ func ValidateThreadSubject(raw string) (string, *Refusal) {
 	return subject, nil
 }
 
-// ValidateThreadGoal checks an optional thread goal against database bounds.
 func ValidateThreadGoal(raw string) (string, *Refusal) {
 	goal := strings.TrimSpace(raw)
 	if goal == "" {
@@ -86,7 +81,6 @@ func ValidateThreadGoal(raw string) (string, *Refusal) {
 	return goal, nil
 }
 
-// ValidateThreadAccess validates the optional thread access mode.
 func ValidateThreadAccess(raw string) (string, *Refusal) {
 	access := strings.ToLower(strings.TrimSpace(raw))
 	if access == "" {
@@ -132,7 +126,6 @@ func ResolveInitialThreadAccess(raw, scope string) (string, *Refusal) {
 	return access, nil
 }
 
-// ValidateMessageContent checks that a message body is non-empty and within limits.
 func ValidateMessageContent(raw string) (string, *Refusal) {
 	content := strings.TrimSpace(raw)
 	n := utf8.RuneCountInString(content)
@@ -147,7 +140,6 @@ func ValidateMessageContent(raw string) (string, *Refusal) {
 	return content, nil
 }
 
-// ValidateMessageSummary checks an optional message summary.
 func ValidateMessageSummary(raw string) (string, *Refusal) {
 	summary := strings.TrimSpace(raw)
 	if summary == "" {
@@ -262,7 +254,6 @@ func ValidateThreadClose(thread Thread, conclusion string, confirm bool, pending
 	return clean, nil
 }
 
-// ValidateThreadReopen enforces thread reopen invariants.
 func ValidateThreadReopen(thread Thread, reason string) (string, *Refusal) {
 	if thread.State == ThreadStateArchived {
 		return "", Conflict(

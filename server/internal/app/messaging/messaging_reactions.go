@@ -10,12 +10,10 @@ import (
 	"odea/shared/apiv3"
 )
 
-// AddReaction adds an emoji reaction from the caller to a thread message.
 func (s *Service) AddReaction(ctx context.Context, actor domain.Actor, in ReactionInput) (ReactionResult, error) {
 	return s.mutateReaction(ctx, actor, in, true)
 }
 
-// RemoveReaction removes an emoji reaction placed by the caller on a thread message.
 func (s *Service) RemoveReaction(ctx context.Context, actor domain.Actor, in ReactionInput) (ReactionResult, error) {
 	return s.mutateReaction(ctx, actor, in, false)
 }
@@ -90,7 +88,6 @@ func (s *Service) mutateReactionInTx(ctx context.Context, actor domain.Actor, in
 	return thread, changed, groups, notifyMach, notifyUsers, nil
 }
 
-// loadReactionTarget loads the authorized thread, message and caller identity.
 func (s *Service) loadReactionTarget(txCtx context.Context, actor domain.Actor, in ReactionInput, now time.Time) (domain.Thread, domain.Message, resolvedActorIdentity, error) {
 	th, _, err := s.loadAuthorizedThread(txCtx, actor, in.ThreadID, true)
 	if err != nil {
@@ -153,7 +150,6 @@ func checkOwnMessageReaction(actor domain.Actor, ident resolvedActorIdentity, ms
 	return isOwnMsg, nil
 }
 
-// applyReactionMutation adds or removes the caller's reaction.
 func (s *Service) applyReactionMutation(txCtx context.Context, th domain.Thread, msg domain.Message, ident resolvedActorIdentity, isOwnMsg bool, emoji string, add bool, now time.Time) (bool, error) {
 	if add {
 		_, wasAdded, err := s.stores.Reactions.AddReaction(txCtx, domain.Reaction{

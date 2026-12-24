@@ -59,7 +59,6 @@ func (b *recordingEventBus) Subscribe(_ context.Context, _ ...string) (ports.Sub
 }
 
 type stubWorkerRepo struct {
-	// Credit failover fixtures.
 	owners        []int64
 	autoSwitch    map[int64]bool
 	toolAccounts  map[int64][]domain.ToolAccount
@@ -67,16 +66,13 @@ type stubWorkerRepo struct {
 	installations map[int64][]domain.Installation
 	creditSess    map[int64][]workerports.CreditSession
 
-	// End-without-thread fixtures.
 	threadless            []workerports.ThreadlessSession
 	activeThreadSessionID map[int64]bool
 	endPromptAt           map[int64]*time.Time
 	clearActiveCalls      int
 
-	// Handoff gentle end fixtures.
 	pendingEnds []workerports.PendingHandoffEnd
 
-	// Shared fixtures and recordings.
 	spawnActions map[int64]domain.Action
 	actions      []domain.Action
 	handoffs     []domain.Handoff

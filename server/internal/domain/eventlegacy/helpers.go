@@ -13,12 +13,10 @@ func isSpaceByte(b byte) bool {
 	return b == ' ' || b == '\t' || b == '\n' || b == '\r'
 }
 
-// TrimProse trims ASCII whitespace from s.
 func TrimProse(s string) string {
 	return strings.Trim(s, " \t\n\r")
 }
 
-// FirstLine returns the trimmed first line of s.
 func FirstLine(s string) string {
 	if idx := strings.IndexByte(s, '\n'); idx >= 0 {
 		return strings.TrimSpace(s[:idx])
@@ -26,7 +24,6 @@ func FirstLine(s string) string {
 	return strings.TrimSpace(s)
 }
 
-// CleanQuoted unescapes a quoted span when valid, or unescapes \" sequences.
 func CleanQuoted(s string) string {
 	s = strings.TrimSpace(s)
 	if unq, err := strconv.Unquote(`"` + s + `"`); err == nil {
@@ -44,7 +41,6 @@ func CleanActor(s string) string {
 	return strings.TrimSpace(s)
 }
 
-// SplitCommaList splits a comma-separated list of handles, dropping empty items.
 func SplitCommaList(raw string) []string {
 	parts := strings.Split(raw, ",")
 	out := make([]string, 0, len(parts))
@@ -74,7 +70,6 @@ func StandaloneIndex(s, tok string) int {
 	}
 }
 
-// CutToken splits s around the first standalone occurrence of tok.
 func CutToken(s, tok string) (string, string, bool) {
 	i := StandaloneIndex(s, tok)
 	if i < 0 {
@@ -111,7 +106,6 @@ func CutLitAny(s string, lits ...string) (string, bool) {
 	return "", false
 }
 
-// CutEndLit removes a trailing whitespace-separated literal segment.
 func CutEndLit(s, lit string) string {
 	if strings.HasSuffix(s, lit) && len(s) > len(lit) && isSpaceByte(s[len(s)-len(lit)-1]) {
 		return TrimProse(s[:len(s)-len(lit)])
@@ -140,7 +134,6 @@ func ParseQuotedSpan(s string) (string, string, bool) {
 	return inner, rest[end+w2:], true
 }
 
-// ParseDigits reads the leading ASCII digits of s (leading spacing absorbed).
 func ParseDigits(s string) (string, string, bool) {
 	s = strings.TrimLeft(s, " \t\n\r")
 	i := 0
@@ -153,7 +146,6 @@ func ParseDigits(s string) (string, string, bool) {
 	return s[:i], strings.TrimLeft(s[i:], " \t\n\r"), true
 }
 
-// TakeWord returns the first spacing-delimited word and the rest.
 func TakeWord(s string) (string, string) {
 	s = strings.TrimLeft(s, " \t\n\r")
 	i := 0
@@ -163,7 +155,6 @@ func TakeWord(s string) (string, string) {
 	return s[:i], strings.TrimLeft(s[i:], " \t\n\r")
 }
 
-// ColonQuoteIndex returns the first ':' of s whose remainder starts a quote.
 func ColonQuoteIndex(s string) int {
 	for i := 0; i < len(s); i++ {
 		if s[i] == ':' {
@@ -175,7 +166,6 @@ func ColonQuoteIndex(s string) int {
 	return -1
 }
 
-// ParseActorColonRest splits "actor: rest" at the first colon with content on both sides.
 func ParseActorColonRest(s string) (string, string, bool) {
 	for i := 0; i < len(s); i++ {
 		if s[i] != ':' {

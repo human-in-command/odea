@@ -12,14 +12,12 @@ import (
 	"odea/shared/apiv3"
 )
 
-// WelcomeOptions controls rendering options for GetWelcomeWithOptions.
 type WelcomeOptions struct {
 	Short   bool
 	Access  string // "api" | "command"
 	BaseURL string
 }
 
-// WelcomeSheet holds the structured and rendered welcome payload for a session.
 type WelcomeSheet struct {
 	Session domain.SessionDetail
 	Data    domain.WelcomeData
@@ -27,7 +25,6 @@ type WelcomeSheet struct {
 	Launch  *sessionports.WelcomeLaunchAction // the launch this session answers, if any
 }
 
-// GetWelcome builds the welcome sheet for an active session using default API options.
 func (s *Service) GetWelcome(ctx context.Context, actor domain.Actor, sessionID int64) (WelcomeSheet, error) {
 	return s.GetWelcomeWithOptions(ctx, actor, sessionID, WelcomeOptions{})
 }
@@ -218,7 +215,6 @@ func (s *Service) applyWelcomeBirthTaskContract(launchAct *sessionports.WelcomeL
 }
 
 func (s *Service) applyWelcomeInstallationCapabilities(ctx context.Context, detail domain.SessionDetail, extras sessionports.WelcomeSessionExtras, data *domain.WelcomeData) error {
-	// Tool & installation capabilities (gaps & stale files).
 	tool := ResolveSessionTool(extras.SessionCapabilities, detail.AgentType)
 	data.Gaps.Tool = tool
 	instCapsRaw, err := s.stores.WelcomeContext.GetInstallationCapabilities(ctx, detail.MachineID, tool)
@@ -236,7 +232,6 @@ func (s *Service) applyWelcomeInstallationCapabilities(ctx context.Context, deta
 }
 
 func (s *Service) applyWelcomeTail(ctx context.Context, actor domain.Actor, detail domain.SessionDetail, data *domain.WelcomeData, extras sessionports.WelcomeSessionExtras, now time.Time) error {
-	// Accepted pending invitations.
 	invitations, err := s.stores.WelcomeInbox.ListAcceptedInvitations(ctx, detail.ID)
 	if err != nil {
 		return err
@@ -255,7 +250,6 @@ func (s *Service) applyWelcomeTail(ctx context.Context, actor domain.Actor, deta
 	data.Threads = BuildWelcomeThreads(threadRows, detail, now, s.location)
 	effectiveMode := data.Session.EffectiveMode
 
-	// Waiting requests + mark-received side effect.
 	reqItems, reqTotal, err := s.stores.WelcomeInbox.ListAndMarkWelcomeRequests(ctx, detail.AgentID, detail.ID, domain.WelcomeShownMarks, effectiveMode, now)
 	if err != nil {
 		return err
@@ -266,7 +260,6 @@ func (s *Service) applyWelcomeTail(ctx context.Context, actor domain.Actor, deta
 		More:  reqTotal > len(reqItems),
 	}
 
-	// Unreceived breadcrumbs + mark-received & inbox_bc_cursor advance side effect.
 	bcItems, bcTotal, err := s.stores.WelcomeInbox.ListAndMarkWelcomeBreadcrumbs(ctx, detail.AgentID, detail.ID, domain.WelcomeShownMarks, effectiveMode, now)
 	if err != nil {
 		return err
@@ -277,7 +270,6 @@ func (s *Service) applyWelcomeTail(ctx context.Context, actor domain.Actor, deta
 		More:  bcTotal > len(bcItems),
 	}
 
-	// Repository summary & prioritized question.
 	if !extras.IsLiaison {
 		repoIn, err := s.stores.WelcomeContext.GetWelcomeRepositoryInput(ctx, detail.OwnerUserID, detail.MachineID, extras.RepositoryID, detail.Repo, detail.CWD)
 		if err != nil {
@@ -286,7 +278,6 @@ func (s *Service) applyWelcomeTail(ctx context.Context, actor domain.Actor, deta
 		data.Repository = domain.BuildWelcomeRepository(repoIn, false, now, data.Access == "command")
 	}
 
-	// Shared external threads confidentiality notice.
 	sharedIDs, err := s.stores.WelcomeInbox.ListSharedExternalThreads(ctx, detail.AgentID, detail.ID, detail.OwnerUserID, now)
 	if err != nil {
 		return err
@@ -298,7 +289,6 @@ func (s *Service) applyWelcomeTail(ctx context.Context, actor domain.Actor, deta
 		return err
 	}
 
-	// Inbox pending count (read AFTER breadcrumb cursor advance).
 	inboxPending, err := s.stores.WelcomeInbox.CountInboxPending(ctx, detail.AgentID, detail.ID, detail.StartedAt)
 	if err != nil {
 		return err
@@ -311,7 +301,6 @@ func (s *Service) applyWelcomeTail(ctx context.Context, actor domain.Actor, deta
 		UnreadThreads:  data.Threads.UnreadThreads,
 	}
 
-	// Designated human for the "Ask <human>" example.
 	askHuman, err := s.stores.WelcomeContext.GetOwnerHuman(ctx, detail.OwnerUserID)
 	if err != nil {
 		return err

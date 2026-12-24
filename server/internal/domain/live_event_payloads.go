@@ -13,13 +13,10 @@ import (
 // absent from some variants of a payload and null in others.
 type LiveNullableString struct{ Value *string }
 
-// MarshalJSON writes the string, or null.
 func (s LiveNullableString) MarshalJSON() ([]byte, error) { return json.Marshal(s.Value) }
 
-// WebContractType declares the shape the screens read.
 func (LiveNullableString) WebContractType() string { return "string | null" }
 
-// LiveMessageCreated is a message the runtime posted in a thread.
 type LiveMessageCreated struct {
 	ActionID  int64  `json:"action_id,omitempty"`
 	Event     string `json:"event,omitempty"`
@@ -44,26 +41,22 @@ type LiveMessagePosted struct {
 	WakeupID  int64       `json:"wakeup_id,omitempty"`
 }
 
-// LiveRequestCreated is a question posted in a thread.
 type LiveRequestCreated struct {
 	Kind      MessageKind `json:"kind"`
 	MessageID int64       `json:"message_id"`
 	ThreadID  int64       `json:"thread_id"`
 }
 
-// LiveThreadCreated is a new thread.
 type LiveThreadCreated struct {
 	Subject  string `json:"subject"`
 	ThreadID int64  `json:"thread_id"`
 }
 
-// LiveThreadStateChanged is a thread closed or reopened.
 type LiveThreadStateChanged struct {
 	State    string `json:"state"`
 	ThreadID int64  `json:"thread_id"`
 }
 
-// LiveThreadClosedCold is a thread closed by the freshness sweep.
 type LiveThreadClosedCold struct {
 	Reason   string `json:"reason"`
 	State    string `json:"state"`
@@ -85,17 +78,14 @@ type LiveParticipantAdded struct {
 	ThreadID        int64  `json:"thread_id"`
 }
 
-// LiveParticipantRemoved is an agent removed from a thread.
 type LiveParticipantRemoved struct {
 	AgentID         int64 `json:"agent_id"`
 	SystemMessageID int64 `json:"system_message_id"`
 	ThreadID        int64 `json:"thread_id"`
 }
 
-// LiveParticipantLeft is an agent that left a thread.
 type LiveParticipantLeft LiveParticipantRemoved
 
-// LiveParticipantJoined is a spawned session joining a thread.
 type LiveParticipantJoined LiveSessionJoined
 
 // LivePendingAgentInvite is an invitation waiting for the agent's owner.
@@ -116,21 +106,18 @@ type LivePendingAgentInviteDecided struct {
 	ThreadID      int64  `json:"thread_id"`
 }
 
-// LiveRequestStatusChanged is a question whose status moved.
 type LiveRequestStatusChanged struct {
 	RequestID int64  `json:"request_id"`
 	State     string `json:"state"`
 	ThreadID  int64  `json:"thread_id"`
 }
 
-// LiveRequestWithdrawn is a question withdrawn by its author.
 type LiveRequestWithdrawn struct {
 	RequestID       int64 `json:"request_id"`
 	SystemMessageID int64 `json:"system_message_id"`
 	ThreadID        int64 `json:"thread_id"`
 }
 
-// LiveReactionChanged is a reaction set or removed.
 type LiveReactionChanged struct {
 	Emoji     string `json:"emoji"`
 	MessageID int64  `json:"message_id"`
@@ -138,7 +125,6 @@ type LiveReactionChanged struct {
 	ThreadID  int64  `json:"thread_id"`
 }
 
-// LiveWakeupScheduled is a new wake-up of a thread.
 type LiveWakeupScheduled struct {
 	Number   int   `json:"number"`
 	ThreadID int64 `json:"thread_id"`
@@ -147,7 +133,6 @@ type LiveWakeupScheduled struct {
 // LiveWakeupWithdrawn is a wake-up deleted before it ended.
 type LiveWakeupWithdrawn LiveWakeupScheduled
 
-// LiveWakeupStopped is a wake-up the worker stopped.
 type LiveWakeupStopped struct {
 	Number   int    `json:"number"`
 	Reason   string `json:"reason"`
@@ -155,7 +140,6 @@ type LiveWakeupStopped struct {
 	WakeupID int64  `json:"wakeup_id"`
 }
 
-// LiveBreadcrumb is a signal sent to one agent's machine.
 type LiveBreadcrumb struct {
 	AgentID      int64  `json:"agent_id"`
 	BreadcrumbID int64  `json:"breadcrumb_id"`
@@ -164,7 +148,6 @@ type LiveBreadcrumb struct {
 	ThreadID     int64  `json:"thread_id"`
 }
 
-// LiveBreadcrumbCreated is a breadcrumb waiting for a machine.
 type LiveBreadcrumbCreated struct {
 	BreadcrumbID int64  `json:"breadcrumb_id"`
 	SessionID    *int64 `json:"session_id,omitempty"`
@@ -192,7 +175,6 @@ type LiveActionRequested struct {
 	Type           string  `json:"type"`
 }
 
-// LiveActionCreated is an action the worker created for a machine.
 type LiveActionCreated struct {
 	ActionID  int64  `json:"action_id"`
 	MachineID int64  `json:"machine_id"`
@@ -207,21 +189,17 @@ type LiveActionFailed struct {
 	Type     string `json:"type"`
 }
 
-// LiveConfigUpdated is a change of a machine's inventory choices.
 type LiveConfigUpdated struct {
 	MachineID int64 `json:"machine_id"`
 }
 
-// LiveDeliveryClaimed is a connector taking over a session's delivery.
 type LiveDeliveryClaimed struct {
 	Deliverer string `json:"deliverer"`
 	SessionID int64  `json:"session_id"`
 }
 
-// LiveDeliveryResumed is a machine asked to read its deliveries again.
 type LiveDeliveryResumed struct{}
 
-// LiveSessionValue is what the screens show of one session, pushed with a tick.
 type LiveSessionValue struct {
 	CompactionRequested *int64                   `json:"compaction_requested"`
 	Metrics             apiv3.SessionMetricsView `json:"metrics"`
@@ -242,10 +220,8 @@ type LiveSessionPresence struct {
 	SessionID int64               `json:"session_id,omitempty"`
 }
 
-// LiveSessionMetrics is new metrics, shaped as LiveSessionActivity.
 type LiveSessionMetrics LiveSessionActivity
 
-// LiveSessionJoined is a spawned session attached to its machine.
 type LiveSessionJoined struct {
 	ActionID  int64 `json:"action_id"`
 	HandoffID int64 `json:"handoff_id,omitempty"`
@@ -254,22 +230,18 @@ type LiveSessionJoined struct {
 	ThreadID  int64 `json:"thread_id,omitempty"`
 }
 
-// LiveSessionEndWarned is a session about to be ended.
 type LiveSessionEndWarned struct {
 	SessionID int64 `json:"session_id"`
 	ThreadID  int64 `json:"thread_id"`
 }
 
-// LiveSessionExpired is a session ended for lack of activity.
 type LiveSessionExpired LiveSessionEndWarned
 
-// LiveHandoffRequested is a handoff asked of a session.
 type LiveHandoffRequested struct {
 	HandoffID int64 `json:"handoff_id"`
 	SessionID int64 `json:"session_id"`
 }
 
-// LiveHandoffNoteReminder is a session reminded of its handoff note.
 type LiveHandoffNoteReminder LiveHandoffRequested
 
 // LivePermissionWaitChanged is a permission card of a session created, completed
@@ -304,7 +276,6 @@ type LiveReconnectRequested struct {
 	Tool string `json:"tool"`
 }
 
-// LiveReconnectUpdated is a new step of a login.
 type LiveReconnectUpdated struct {
 	ID   string `json:"id"`
 	Step string `json:"step"`
@@ -314,10 +285,8 @@ type LiveReconnectUpdated struct {
 // LiveReconnectCode is the code the human typed for a login.
 type LiveReconnectCode LiveReconnectUpdated
 
-// LiveReconnectCancelled is a login given up.
 type LiveReconnectCancelled LiveReconnectUpdated
 
-// LiveCreditResumed is usage available again.
 type LiveCreditResumed struct {
 	MachineID int64  `json:"machine_id,omitempty"`
 	Provider  string `json:"provider,omitempty"`
@@ -325,7 +294,6 @@ type LiveCreditResumed struct {
 	ResetsAt  string `json:"resets_at,omitempty"`
 }
 
-// LiveCreditExhausted is a session out of usage.
 type LiveCreditExhausted struct {
 	MessageID int64  `json:"message_id"`
 	Provider  string `json:"provider"`
@@ -333,25 +301,21 @@ type LiveCreditExhausted struct {
 	ThreadID  int64  `json:"thread_id"`
 }
 
-// LiveLaunchSilent is a launch that reported nothing.
 type LiveLaunchSilent struct {
 	ActionID int64 `json:"action_id"`
 	ThreadID int64 `json:"thread_id"`
 }
 
-// LiveDeckFiled is decks filed back into a thread.
 type LiveDeckFiled struct {
 	Count    int   `json:"count"`
 	ThreadID int64 `json:"thread_id"`
 }
 
-// LiveInvitationExpired is an invitation past its date.
 type LiveInvitationExpired struct {
 	InvitationID int64 `json:"invitation_id"`
 	ThreadID     int64 `json:"thread_id"`
 }
 
-// LiveAvailabilityExpired is a loan of an agent past its date.
 type LiveAvailabilityExpired struct {
 	AvailabilityID int64 `json:"availability_id"`
 	ThreadID       int64 `json:"thread_id"`

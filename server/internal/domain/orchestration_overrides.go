@@ -150,7 +150,6 @@ type levelEvalItem struct {
 	disabled    bool
 }
 
-// levelCandidateOf builds the annotated candidate of one evaluated model.
 func (a Arbiter) levelCandidateOf(it levelEvalItem, accounts map[string]QuotaAccount, choice *ArbitrationChoice, inCatalog func(tool, modelID string) bool) LevelCandidate {
 	m := it.model
 	sat := a.isSaturatedModel(m, accounts)

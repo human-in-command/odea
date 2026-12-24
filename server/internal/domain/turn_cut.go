@@ -15,7 +15,6 @@ const (
 	LineageLeftWindow = 24 * time.Hour
 )
 
-// TurnCutAction is what the relay does with a session whose turn a limit cut.
 type TurnCutAction string
 
 const (
@@ -71,7 +70,6 @@ func DecideTurnCut(waitUntil *time.Time, limitOn bool, resetsAt *time.Time, now 
 	return TurnCutSwitch, time.Time{}
 }
 
-// LeftAccount is an account a session's lineage was moved away from.
 type LeftAccount struct {
 	AccountID int64
 	LeftAt    time.Time

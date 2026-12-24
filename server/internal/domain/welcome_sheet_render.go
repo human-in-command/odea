@@ -14,7 +14,6 @@ func RenderWelcomeSheet(d WelcomeData, now time.Time) string {
 	return renderWelcomeSheetBounded(d, now, -1)
 }
 
-// renderWelcomeInvitations renders the accepted pending invitations (§12).
 func renderWelcomeInvitations(d WelcomeData, cmd bool, bound int) []string {
 	var lines []string
 	shownInvs := welcomeSliceBound(d.Invitations, bound)
@@ -86,7 +85,6 @@ func renderWelcomeThreads(th WelcomeThreads, cmd bool, bound int) []string {
 	return lines
 }
 
-// welcomeFreshThreadPart renders one fresh thread entry with its mandate and goal.
 func welcomeFreshThreadPart(t WelcomeFreshThread) string {
 	p := fmt.Sprintf("%q (#%d)", welcomeCompactSubject(t.Subject, WelcomeFreshSubjectRoom), t.ID)
 	if t.Mandate != nil && t.Mandate.Holder != "" {
@@ -107,7 +105,6 @@ func welcomeFreshThreadPart(t WelcomeFreshThread) string {
 	return p
 }
 
-// renderWelcomeUnread renders the "To read" line (§14).
 func renderWelcomeUnread(ur []WelcomeCompactThread, cmd bool, bound int) []string {
 	if len(ur) == 0 {
 		return nil
@@ -144,7 +141,6 @@ func renderWelcomeUnread(ur []WelcomeCompactThread, cmd bool, bound int) []strin
 	return []string{"To read: " + strings.Join(parts, " · ") + "; what precedes your arrival does not reach you on its own."}
 }
 
-// renderWelcomeRequests renders the waiting requests block (§15).
 func renderWelcomeRequests(rq WelcomeRequests, cmd bool) []string {
 	if len(rq.Items) == 0 {
 		return nil
@@ -180,7 +176,6 @@ func renderWelcomeRequests(rq WelcomeRequests, cmd bool) []string {
 	return lines
 }
 
-// renderWelcomeBreadcrumbs renders the Ariane thread line (§16).
 func renderWelcomeBreadcrumbs(bc WelcomeBreadcrumbs, cmd bool) []string {
 	if len(bc.Items) == 0 {
 		return nil
@@ -227,7 +222,6 @@ func renderWelcomeNaming(d WelcomeData, role string, cmd bool, sid int64, tok, c
 	return lines
 }
 
-// welcomeAskFigures tells the command-form agent what the two card flags mean.
 const welcomeAskFigures = "Figures, when you know them: --confidence \"96|3\" gives the chance that the human " +
 	"picks each option (one number per --option, in order; option 1 strictly the highest, total at most 100) " +
 	"and --stakes <value> what answering commits: none, access, publication, spending, deletion, max_level, " +
@@ -277,7 +271,6 @@ func renderWelcomeAskHuman(d WelcomeData, cmd, ps bool, humanName, humanHandle, 
 	return lines
 }
 
-// renderWelcomeCommandsPtrBlock renders the commands block or API pointer (§18).
 func renderWelcomeCommandsPtrBlock(d WelcomeData, cmd bool, sid int64) []string {
 	if cmd {
 		if d.Short {
@@ -337,7 +330,6 @@ func renderWelcomeWritesAndFinish(lines []string, d WelcomeData, cmd, ps bool, s
 	return strings.Join(lines, "\n") + "\n"
 }
 
-// welcomeSessionStr reads an optional string field.
 func welcomeSessionStr(p *string) string {
 	if p == nil {
 		return ""

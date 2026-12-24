@@ -11,7 +11,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// MoveBlockInput carries parameters for repositioning a block inside a deck.
 type MoveBlockInput struct {
 	Version    int
 	After      *int64
@@ -37,6 +36,9 @@ func (s *Service) MoveBlock(
 			return err
 		}
 		if err := s.checkLockedDeckEditableInThread(txCtx, actor, lock); err != nil {
+			return err
+		}
+		if err := s.openRoundForAuthor(txCtx, actor, lock.DeckID); err != nil {
 			return err
 		}
 		target, err := s.stores.BlockMoves.LoadBlockForMove(txCtx, blockID)

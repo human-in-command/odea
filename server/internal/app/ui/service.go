@@ -18,7 +18,6 @@ const (
 	maxWindowHours             = 720
 )
 
-// Stores groups the persistence ports required by the UI service.
 type Stores struct {
 	Views                 uiports.ViewsRepository
 	OverviewViews         uiports.UIOverviewViewsRepository
@@ -94,7 +93,6 @@ type Service struct {
 	version   string
 }
 
-// NewService constructs a UI Service.
 func NewService(stores Stores, clk ports.Clock, version string) *Service {
 	if clk == nil {
 		clk = ports.RealClock{}
@@ -115,7 +113,6 @@ func (s *Service) SetEphemeralStore(e ports.PresenceStore) {
 	s.ephemeral = e
 }
 
-// TeamContexts exposes the team context tag repository of the underlying UI repository.
 func (s *Service) TeamContexts() ports.TeamContextRepository {
 	if s == nil {
 		return nil
@@ -123,21 +120,18 @@ func (s *Service) TeamContexts() ports.TeamContextRepository {
 	return s.stores.TeamContexts
 }
 
-// UIOverviewResult bundles aggregate overview counters with server timestamp metadata.
 type UIOverviewResult struct {
 	Counts      uiports.UIOverviewCounts
 	WindowHours int
 	ServerTime  time.Time
 }
 
-// UINetworkResult bundles the 3D network graph with window and timestamp metadata.
 type UINetworkResult struct {
 	Graph       uiports.UINetworkGraph
 	WindowHours int
 	ServerTime  time.Time
 }
 
-// UISelfDoc describes the server version, capabilities, and key API routes.
 type UISelfDoc struct {
 	Version      string            `json:"version"`
 	APIVersion   string            `json:"api_version"`
@@ -164,7 +158,6 @@ func requireUIActor(actor domain.Actor) (userID int64, isPlatformAdmin bool, err
 	)
 }
 
-// GetMe returns the signed-in user's profile, organizations, and basic preferences.
 func (s *Service) GetMe(ctx context.Context, actor domain.Actor) (uiports.UIUserProfile, error) {
 	userID, _, err := requireUIActor(actor)
 	if err != nil {
@@ -302,7 +295,6 @@ func forYouHandoffFacts(h uiports.UIUnseenHandoff, pres *ports.SessionPresence) 
 	return facts
 }
 
-// GetOverview returns high-level UI counters for the signed-in user.
 func (s *Service) GetOverview(ctx context.Context, actor domain.Actor, windowHours int) (UIOverviewResult, error) {
 	userID, _, err := requireUIActor(actor)
 	if err != nil {
@@ -328,7 +320,6 @@ func (s *Service) GetOverview(ctx context.Context, actor domain.Actor, windowHou
 	}, nil
 }
 
-// GetNetwork returns the machines, sessions, threads, and links for the 3D network view.
 func (s *Service) GetNetwork(ctx context.Context, actor domain.Actor, windowHours int) (UINetworkResult, error) {
 	userID, _, err := requireUIActor(actor)
 	if err != nil {
@@ -358,7 +349,6 @@ func (s *Service) GetNetwork(ctx context.Context, actor domain.Actor, windowHour
 	}, nil
 }
 
-// ListActivity returns recent audit and activity log entries visible to the user.
 func (s *Service) ListActivity(ctx context.Context, actor domain.Actor, filter uiports.UIActivityFilter) ([]uiports.UIActivityEntry, error) {
 	userID, isAdmin, err := requireUIActor(actor)
 	if err != nil {
@@ -373,7 +363,6 @@ func (s *Service) ListActivity(ctx context.Context, actor domain.Actor, filter u
 	return s.stores.OverviewViews.ListActivity(ctx, userID, isAdmin, filter)
 }
 
-// SelfDoc returns machine-readable self-documentation of server capabilities and key routes.
 func (s *Service) SelfDoc() UISelfDoc {
 	return UISelfDoc{
 		Version:    s.version,

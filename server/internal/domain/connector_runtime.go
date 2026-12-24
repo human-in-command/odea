@@ -85,7 +85,6 @@ type ActivityMinuteRecord struct {
 	Reasoning           string
 }
 
-// ServedWelcome stores the exact welcome sheet rendered and delivered to a session.
 type ServedWelcome struct {
 	SessionID     int64
 	Tool          string
@@ -99,7 +98,6 @@ type ServedWelcome struct {
 	ServedAt      time.Time
 }
 
-// ToolConnection captures the live connectivity state of a tool on a machine.
 type ToolConnection struct {
 	MachineID int64
 	Tool      string
@@ -113,7 +111,6 @@ type ToolConnection struct {
 	UpdatedAt time.Time
 }
 
-// PermissionRequest represents a live tool permission prompt relayed by a connector.
 type PermissionRequest struct {
 	ID             int64
 	RequestID      string
@@ -136,7 +133,6 @@ type PermissionRequest struct {
 	UpdatedAt      time.Time
 }
 
-// ReconnectStream tracks an interactive tool login reconnection flow for a machine.
 type ReconnectStream struct {
 	ID           string
 	MachineID    int64
@@ -153,7 +149,6 @@ type ReconnectStream struct {
 	FinishedAt   *time.Time
 }
 
-// TurnWait records a held-message notice posted while a session is busy with a turn.
 type TurnWait struct {
 	LineID      int64
 	SessionID   int64
@@ -164,7 +159,6 @@ type TurnWait struct {
 	CreatedAt   time.Time
 }
 
-// SessionDeliverer tracks which connector has claimed delivery for a session.
 type SessionDeliverer struct {
 	SessionID   int64
 	MachineID   int64
@@ -173,7 +167,6 @@ type SessionDeliverer struct {
 	HeartbeatAt time.Time
 }
 
-// DeliverySessionState holds the server-side cursor and delivery metadata for a session.
 type DeliverySessionState struct {
 	SessionID    int64
 	AgentID      int64
@@ -203,7 +196,6 @@ func (s DeliverySessionState) DeliveryHeld() bool {
 	return s.HeldAt != nil || s.Suspended || s.CreditPaused
 }
 
-// DeliveryItem represents a single undelivered message or breadcrumb item for a session.
 type DeliveryItem struct {
 	Kind                   string // "message" or "breadcrumb"
 	Cursor                 string // "<msg_id>.<bc_id>"
@@ -244,7 +236,6 @@ type DeliveryItem struct {
 	Secret *DeliverySecret
 }
 
-// AuditLogEntry represents a durable security audit record written to audit_log.
 type AuditLogEntry struct {
 	At               time.Time
 	ActorKind        string // "user", "agent", "service", or "system"
@@ -287,7 +278,6 @@ func ParseRotationSuccessorID(revokedBy, revokedReason string) (int64, bool) {
 	return id, true
 }
 
-// IsReconnectableTool reports whether the tool has a configured reconnect host allowlist.
 func IsReconnectableTool(tool string) bool {
 	return len(ActiveModelCatalog().AllowedReconnectHosts(tool)) > 0
 }
@@ -322,7 +312,6 @@ func AllowedReconnectURL(tool, rawURL string) bool {
 	return false
 }
 
-// MaxReconnectCodeLength bounds OAuth authorization codes pasted by operators.
 const MaxReconnectCodeLength = 512
 
 // ValidateReconnectCode trims and validates an operator-pasted OAuth code.
@@ -340,7 +329,6 @@ func ValidateReconnectCode(raw string) (string, bool) {
 	return c, true
 }
 
-// ToolOutage describes an active tool disconnection on a host machine.
 type ToolOutage struct {
 	MachineID int64
 	Machine   string
@@ -354,7 +342,6 @@ func ToolDisplayName(tool string) string {
 	return ActiveModelCatalog().ToolDisplayName(tool)
 }
 
-// FormatToolOutageText formats a concise outage notice for pulse and write responses.
 func FormatToolOutageText(tool, machine string, since *time.Time, now time.Time) string {
 	host := strings.TrimSpace(machine)
 	if host == "" {
@@ -399,13 +386,11 @@ func MaskCrossOwnerDeliveryItem(it DeliveryItem, viewerOwnerUserID int64) Delive
 	return it
 }
 
-// UserAutoSuccessorConfig holds a user's automatic successor handoff settings.
 type UserAutoSuccessorConfig struct {
 	Enabled   bool
 	Threshold int
 }
 
-// SessionRepositoryInfo holds repository end-check metadata for a session.
 type SessionRepositoryInfo struct {
 	SessionID      int64
 	MachineID      int64
@@ -418,7 +403,6 @@ type SessionRepositoryInfo struct {
 	RepositoryName string
 }
 
-// AnnouncementTake represents a volunteer claim on a team announcement request.
 type AnnouncementTake struct {
 	ID          int64
 	MessageID   int64

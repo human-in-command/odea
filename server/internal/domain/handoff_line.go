@@ -8,7 +8,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-// HandoffReasonMax bounds the reason of a handoff, in characters.
+// In characters.
 const HandoffReasonMax = 120
 
 // Handoff lifecycle stages emitted as passive thread system lines.
@@ -40,7 +40,6 @@ func CheckHandoffReason(actor Actor, session, tool, model, effort, level string,
 	)
 }
 
-// HandoffSetup is what a session runs on; an empty field is unknown.
 type HandoffSetup struct {
 	Tool   string
 	Model  string
@@ -93,7 +92,6 @@ func HandoffEventData(h Handoff, requester string, before, after HandoffSetup, c
 	return out
 }
 
-// handoffLine is what a stored line's data says of a handoff.
 type handoffLine struct {
 	Cause   InviteCause     `json:"cause"`
 	Handoff json.RawMessage `json:"handoff"`
@@ -107,7 +105,6 @@ func readHandoffLine(data []byte) handoffLine {
 	return l
 }
 
-// IsHandoffLine reports whether the data of a system line is a handoff's.
 func IsHandoffLine(data []byte) bool {
 	return readHandoffLine(data).Cause == InviteCauseHandoff
 }
@@ -153,12 +150,10 @@ func SharedHandoffLine(data []byte) (content string, shared InvitedEvent) {
 	}
 }
 
-// HandoffLineContent is the text of a completed handoff line.
 func HandoffLineContent(predecessor, successor string) string {
 	return fmt.Sprintf("handoff: %s handed over to %s", predecessor, successor)
 }
 
-// HandoffNoteDepositedContent is the text of a handoff-note deposit line.
 func HandoffNoteDepositedContent(predecessor string, hibernated bool) string {
 	if hibernated {
 		return fmt.Sprintf("handoff: %s deposited its handoff note (automatic warm hibernation, woken automatically by the next message)", predecessor)
@@ -166,7 +161,6 @@ func HandoffNoteDepositedContent(predecessor string, hibernated bool) string {
 	return fmt.Sprintf("handoff: %s deposited its handoff note", predecessor)
 }
 
-// HandoffLaunchRequestedContent is the text of a successor-launch line.
 func HandoffLaunchRequestedContent(predecessor string) string {
 	return fmt.Sprintf("handoff: successor launched for %s", predecessor)
 }
