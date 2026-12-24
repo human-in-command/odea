@@ -5,7 +5,6 @@ import (
 	"testing"
 )
 
-// rewrite decodes content, changes a setting and returns the written bytes.
 func rewrite(t *testing.T, content string) []byte {
 	t.Helper()
 	conf, err := DecodeConfig([]byte(content))
