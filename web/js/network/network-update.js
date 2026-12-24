@@ -24,7 +24,7 @@ import { forgetLayout, liftSessions, setG5 } from './network-g5.js';
 import { markThen } from './network-city-places-pure.js';
 import { barRests, canStep, stepValues } from './network-step-pure.js';
 import { replaySlice } from './network-pure.js';
-import { replayPlaying, temperature, temperatureSerie } from './network-timeline.js';
+import { replayPlaying, temperature } from './network-timeline.js';
 import { threadLiveliness } from './network-view-state.js';
 import { noteContext, readOverview, collectTeammates, scaleAndTags } from './network-update-read.js';
 import { syncLabels } from './network-update-labels.js';
@@ -110,8 +110,7 @@ export function updateGraph(rawOv) {
     clearTimeout(g.decayT);
   }
   if (rendered().g5) setG5();   // the layout follows data (context, work, threads)
-  redress(); // re-evaluates threads, sessions and lines in place (no more G.refresh(): the
-               // scene blinked)
+  redress(); // re-evaluates threads and sessions in place (no more G.refresh(): the scene blinked)
   if (contextChanged && !g.dragging && g.nodes.size) frameView(true, 400);
   if (fadeAgain) highlight(g.hlNode); // dims what has not spoken yet
   resumeElectrons(); // those waiting for a new line
@@ -170,9 +169,8 @@ function settleReplay(rawOv) {
   const w = rawOv.window, slice = replaySlice(w, cut, Date.now());
   if (!slice) return false;
   const { nodes, links } = g.G.graphData(), sessions = g.sessionsEtiquetees || [];
-  stepValues({ sessions, threads: g.sceneThreads || [], links }, slice.finMs, Date.now(), {
-    thread: (t) => temperature(t, w), live: (t) => threadLiveliness(t, w),
-    series: (s) => temperatureSerie(s, w) });
+  stepValues({ sessions, threads: g.sceneThreads || [] }, slice.finMs, Date.now(), {
+    thread: (t) => temperature(t, w), live: (t) => threadLiveliness(t, w) });
   const fadeAgain = applyReplayVolumes({ cut }, { nodes, links });
   // from one step of a playback to the next, only who works changes on a name
   const playing = replayPlaying();
@@ -184,7 +182,7 @@ function settleReplay(rawOv) {
     if (playing) told.tags.set(el, works);
   }
   setG5();         // the heights, and the projects when who works in them changed
-  redress(false);  // the looks of threads and sessions; the city draws no line of the library
+  redress();       // the looks of threads and sessions
   if (fadeAgain) highlight(g.hlNode);
   resumeElectrons();
   return true;

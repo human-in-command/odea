@@ -11,6 +11,7 @@ import { archivedDocumentMessage } from '../documents/documents-pure.js';
 import { blockChoices, conflict, focusAfterDecision, mergeConflict, replaceBlock, mergeBlockUpdate, clickStatus, nextAfter, neighbor } from './decks-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { choiceHolder, screenBlock } from './decks-screen-work.js';
+import { focusOfChosenPanel } from './decks-fields-pure.js';
 
 /** @typedef {import('./decks-screen-work.js').DeckState} DeckState */
 /** @typedef {import('./decks-screen-work.js').ScreenBlock} ScreenBlock */
@@ -49,7 +50,12 @@ function createCardMoves({ setCurrent, panelOf, draw, state, center, ids, stack 
 
   function go(/** @type {number} */ direction) {
     const v = neighbor(ids(), state.current, direction);
-    if (v !== null) { stack.dataset.sens = direction > 0 ? 'suivant' : 'precedent'; choose(v, true); }
+    if (v !== null) {
+      stack.dataset.sens = direction > 0 ? 'suivant' : 'precedent';
+      const focus = focusOfChosenPanel(state.mode, v);
+      if (focus) state.focus = focus;
+      choose(v, true);
+    }
   }
 
   /** Go to the next card; at the end, on phones, the end of the pile. */

@@ -8,7 +8,6 @@
  */
 
 import { SLOT_COLORS } from '../core/tints-pure.js';
-import { waveDrawing } from './network-waves-pure.js';
 
 /**
  * Halo dark fallback for every `--scene-*` CSS token read by the 3D scene.
@@ -31,9 +30,7 @@ export const SCENE_FOLD = Object.freeze({
   'invite-coeur': '#fff1cc', 'invite-1': '#ffb020', 'invite-2': '#ff7a1a',
   'invite-electron-tete': '#fff4d6', 'invite-electron-lueur': '#ffb020', 'invite-electron-trainee': '#ff7a1a',
   voisin: '#b1b8ff', hors: '#141a30', equipe: '#8f9bff',
-  lueur: '0.6 0.35 0.45', melange: 'additif', 'trait-vif': '0.6', 'trait-eteint': '0.28',
-  'trait-chaud': '0.35',
-  wave: '#cfe0ff', 'wave-sides': '0', 'wave-stroke': '1.2', 'wave-dashes': '0 1', 'wave-fill': '0.38',
+  lueur: '0.6 0.35 0.45', melange: 'additif',
   'compte-claude': '#f0936a', 'compte-glm': '#6f9bff', 'compte-groupe': '#c9d36a', 'compte-autre': '#9aa0c4',
   'compte-openai': '#e07ad8', 'compte-google': '#4fd1a5',
 });
@@ -86,14 +83,6 @@ export function buildScenePalette(readSceneVar, readMuted, { version, clair, edi
     equipe: v('equipe'),
     lueur: gleam.length === 3 && gleam[0] > 0 ? gleam : null,
     additif: v('melange') === 'additif',
-    trait: { vif: Number(v('trait-vif')), eteint: Number(v('trait-eteint')), chaud: Number(v('trait-chaud')) },
-    wave: waveDrawing({
-      color: v('wave'),
-      sides: Number(v('wave-sides')),
-      stroke: Number(v('wave-stroke')),
-      dashes: numbers('wave-dashes'),
-      fill: Number(v('wave-fill')),
-    }),
     comptes: {
       claude: v('compte-claude'), glm: v('compte-glm'), groupe: v('compte-groupe'),
       openai: v('compte-openai'), google: v('compte-google'), autre: v('compte-autre'),
