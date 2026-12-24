@@ -38,6 +38,7 @@ export function scheduledWakeupRendering(m) {
 }
 
 /** The stop codes of a wake-up, and the text that says each. */
+/** @type {Record<string, string>} */
 const STOP_REASONS = {
   thread_closed: 'ev.wakeup_reason_thread_closed',
   thread_archived: 'ev.wakeup_reason_thread_archived',
