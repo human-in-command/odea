@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  duration, tiltDeg, ease, centres, indexAt, rowPose, cardPose, passPose, plan, positionAfter, waitBeforeStart, wheelStart,
+  duration, tiltDeg, ease, centres, indexAt, rowPose, cardPose, cardCut, passPose, plan, positionAfter, waitBeforeStart, wheelStart,
   wheelSteps,
 } from '../../../web/js/for-you/for-you-motion-pure.js';
 
@@ -26,8 +26,17 @@ test('the position in the list gives the row, with its fraction', () => {
   assert.equal(indexAt(at, 999), 3);
 });
 
-test('rows turn away from the middle line, smaller and paler, the chosen one whole', () => {
-  assert.equal(rowPose(0, view).opacity, 1);
+test('a card is cut where the outline ends, on the side it slides to', () => {
+  assert.deepEqual(cardCut(600, 600, 0), { top: 0, bottom: 0 });
+  assert.deepEqual(cardCut(600, 600, -40), { top: 40, bottom: 0 });
+  assert.deepEqual(cardCut(600, 500, 10), { top: 40, bottom: 60 });
+});
+
+test('rows turn away from the middle line, smaller and paler, and are gone before the tab', () => {
+  assert.equal(rowPose(0, view).opacity, 0);
+  assert.equal(rowPose(28, view).opacity, 0);
+  assert.ok(rowPose(42, view).opacity > 0 && rowPose(42, view).opacity < rowPose(58, view).opacity);
+  assert.equal(rowPose(20, { ...view, kind: 'head' }).opacity, 0);
   assert.equal(rowPose(0, view).turn + 0, 0);
   const near = rowPose(64, view);
   const far = rowPose(256, view);

@@ -2,9 +2,9 @@
 // Plays the motion (#2359): every frame is computed at the start, nothing is measured during it.
 
 import { h } from '../core/core.js';
-import { ghostShape } from './for-you-shape.js';
+import { morphShape } from './for-you-shape.js';
 import {
-  indexAt, rowPose, cardPose, passPose, plan, positionAfter, waitBeforeStart, wheelStart, wheelSteps,
+  indexAt, rowPose, cardPose, cardCut, passPose, ease, plan, positionAfter, waitBeforeStart, wheelStart, wheelSteps,
 } from './for-you-motion-pure.js';
 
 /** @typedef {import('./for-you-frieze-pure.js').Row} Row */
@@ -19,6 +19,38 @@ function rowStyle(d, g, kind) {
   const p = rowPose(d, { openRow: g.rowHeight, above: g.axis - LIST_TOP, below: g.zone - g.axis, kind });
   return { transform: `translate3d(0,${p.y.toFixed(2)}px,${p.z.toFixed(2)}px) rotateX(${p.turn.toFixed(2)}deg)`,
     opacity: p.opacity.toFixed(3) };
+}
+
+const asked = (/** @type {Row[]} */ rows, /** @type {number[]} */ middles) => middles.filter((_, i) => rows[i].kind !== 'head');
+
+/** The reel of large rows, one tab height per question. */
+const reelAt = (/** @type {number[]} */ questions, /** @type {number} */ s, /** @type {number} */ step) =>
+  `translate3d(0,${(-indexAt(questions, s) * step).toFixed(2)}px,0)`;
+
+/**
+ * @param {Row[]} rows
+ * @param {number[]} middles
+ * @param {{ s: number, from: number, g: ShapeLayout }} at
+ * @param {(row: Row, index: number) => HTMLElement} rowNode
+ */
+function loupeNode(rows, middles, { s, from, g }, rowNode) {
+  const questions = asked(rows, middles);
+  const ends = [indexAt(questions, s), indexAt(questions, from)];
+  const reel = h('div', { class: 'pt-fr-reel' });
+  let k = -1;
+  rows.forEach((row, i) => {
+    if (row.kind === 'head') return;
+    k++;
+    if (k < Math.min(...ends) - 1.5 || k > Math.max(...ends) + 1.5) return;
+    const node = rowNode(row, i);
+    for (const name of ['id', 'role', 'aria-selected']) node.removeAttribute(name);
+    node.style.top = `${k * g.rowHeight}px`;
+    reel.appendChild(node);
+  });
+  reel.style.transform = reelAt(questions, s, g.rowHeight);
+  const loupe = h('div', { class: 'pt-fr-loupe', 'aria-hidden': 'true' }, reel);
+  loupe.style.height = `${g.rowHeight}px`;
+  return loupe;
 }
 
 /**
@@ -41,7 +73,7 @@ export function paintWheel(list, rows, middles, { s, from = s, g }, rowNode) {
     node.style.opacity = pose.opacity;
     nodes.push(node);
   }
-  list.replaceChildren(...nodes);
+  list.replaceChildren(...nodes, loupeNode(rows, middles, { s, from, g }, rowNode));
 }
 
 /** @type {{ from: number, to: number, moving: number, clock: Animation, end: () => void } | null} */
@@ -72,7 +104,7 @@ export function leaving(card, shape) {
   for (const node of [copy, ...copy.querySelectorAll('[id]')]) node.removeAttribute('id');
   copy.setAttribute('aria-hidden', 'true');
   copy.inert = true;
-  return { card: copy, shape: ghostShape(shape) };
+  return { card: copy, height: Number(shape.dataset.height) || 0 };
 }
 
 /**
@@ -98,29 +130,31 @@ export function play({ layout, list, rows, middles, from, to, g, card, shape, gh
     return anim;
   };
   const group = (/** @type {typeof frames[number]} */ f) => `perspective(1700px) translate3d(0,0,${f.z.toFixed(2)}px) rotateX(${f.tilt.toFixed(3)}deg)`;
-  const cardFrame = (/** @type {number} */ index) => (/** @type {typeof frames[number]} */ f) => {
+  const height = Number(card?.dataset.height) || g.zone;
+  const before = ghost?.height || height;
+  const tall = (/** @type {number} */ done) => before + (height - before) * done;
+  const cardFrame = (/** @type {number} */ index, /** @type {number} */ own) => (/** @type {typeof frames[number]} */ f) => {
     const p = cardPose(index - indexAt(middles, f.s));
-    return { transform: `${group(f)} perspective(1500px) translate3d(0,${p.y.toFixed(2)}px,${p.z.toFixed(2)}px) rotateX(${p.turn.toFixed(2)}deg)`,
+    const cut = cardCut(own, tall(f.done), p.y);
+    return { clipPath: `inset(${cut.top.toFixed(1)}px 0 ${cut.bottom.toFixed(1)}px 0 round 12px)`, transform: `${group(f)} perspective(1500px) translate3d(0,${p.y.toFixed(2)}px,${p.z.toFixed(2)}px) rotateX(${p.turn.toFixed(2)}deg)`,
       opacity: p.opacity.toFixed(3) };
   };
 
-  for (const node of /** @type {HTMLElement[]} */ ([...list.children])) {
+  const questions = asked(rows, middles);
+  const reel = list.querySelector('.pt-fr-reel');
+  if (reel) animate(reel, (f) => ({ transform: reelAt(questions, f.s, g.rowHeight) }));
+  for (const node of /** @type {HTMLElement[]} */ ([...list.querySelectorAll(':scope > [data-at]')])) {
     const kind = rows.find((r) => r.key === node.dataset.key)?.kind || 'head';
     animate(node, (f) => rowStyle(Number(node.dataset.at) - f.s, g, kind));
   }
   shape.style.transformOrigin = `${g.cardLeft}px ${g.axis}px`;
-  const clock = animate(shape, (f) => ({ transform: group(f), opacity: ghost ? f.done : 1 }));
-  if (card) animate(card, cardFrame(to));
+  const clock = animate(shape, (f) => ({ transform: group(f) }));
+  if (card) animate(card, cardFrame(to, height));
   if (ghost) {
-    ghost.shape.style.transformOrigin = shape.style.transformOrigin;
-    shape.before(ghost.shape);
     layout.appendChild(ghost.card);
-    added.push(ghost.shape, ghost.card);
-    // the old outline stays under the new one until that one is nearly whole
-    animate(ghost.shape, (f) => ({ transform: group(f), opacity: Math.min(1, (1 - f.done) / 0.4) }));
-    animate(ghost.card, cardFrame(first));
+    added.push(ghost.card);
+    animate(ghost.card, cardFrame(first, before));
   }
-  const height = Number(card?.dataset.height) || g.zone;
   for (let i = Math.min(first, to) + 1; i < Math.max(first, to); i++) {
     if (rows[i].kind === 'head') continue;
     const title = h('div', { class: 'pt-fr-pass', 'aria-hidden': 'true' }, h('b', { text: rows[i].title }),
@@ -134,11 +168,19 @@ export function play({ layout, list, rows, middles, from, to, g, card, shape, gh
     });
   }
   const me = run = { from, to: middles[to], moving, clock, end: () => {
+    if (before !== height) morphShape(shape, g, height);
     for (const a of played) a.cancel();
     for (const node of added) node.remove();
     done();
   } };
   clock.finished.then(() => { if (run === me) halt(); }, () => {});
+  if (before === height) return;
+  const slide = () => {
+    if (run !== me) return;
+    morphShape(shape, g, tall(ease((Number(clock.currentTime) || 0) / moving)));
+    requestAnimationFrame(slide);
+  };
+  slide();
 }
 
 /**

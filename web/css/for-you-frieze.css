@@ -51,20 +51,24 @@
 .pt-fr-q { margin-top: 3px; font-size: 13px; color: var(--muted); }
 .pt-fr-meta { font-size: 12px; color: var(--faint); }
 .pt-fr-meta:empty, .pt-fr-row:not(.past):not(.step-0) .pt-fr-meta { display: none; }
-.pt-fr-row.past:not(.step-0) { height: 64px; margin-top: -32px; }
+.pt-fr-list > .pt-fr-row.past { height: 64px; margin-top: -32px; }
 .pt-fr-row.past .pt-fr-who { font-size: 15px; color: var(--muted); }
 .pt-fr-row.past .pt-fr-q { margin-top: 1px; }
 .pt-fr-row.step-3 .pt-fr-who { color: var(--muted); }
 .pt-fr-row.step-3 .pt-fr-q { color: var(--faint); }
 .pt-fr-row:hover .pt-fr-q { color: var(--text); }
 .pt-fr-by.by-you { color: var(--or-2, var(--warn)); }
-.pt-fr-row.step-0 { height: 96px; margin-top: -48px; }
-.pt-fr-row.step-0 .pt-fr-mark::before { display: none; }
-.pt-fr-row.step-0 .pt-fr-mark i { outline: 1px solid var(--faint); outline-offset: 4px; }
-@media (max-width: 1599px) { .pt-fr-row.step-0 { height: 92px; margin-top: -46px; } }
-.pt-fr-row.step-0 .pt-fr-who { font-size: 23px; line-height: 1.15; }
-.pt-fr-row.step-0 .pt-fr-q { display: block; margin-top: 6px; color: var(--muted); }
-.pt-fr-row.step-0 .pt-fr-time { color: var(--text); }
+.pt-fr-loupe { position: absolute; left: 0; right: 0; top: calc(var(--axis) - 112px); translate: 0 -50%; overflow: hidden; }
+.pt-fr-reel { position: relative; height: 100%; }
+.pt-fr-loupe .pt-fr-row { top: 0; height: 96px; margin-top: 0; }
+@media (max-width: 1599px) { .pt-fr-loupe .pt-fr-row { height: 92px; } }
+.pt-fr-loupe .pt-fr-mark::before { display: none; }
+.pt-fr-loupe .pt-fr-mark i { outline: 1px solid var(--faint); outline-offset: 4px; }
+.pt-fr-loupe .pt-fr-who { font-size: 23px; line-height: 1.15; color: var(--text-strong); }
+.pt-fr-loupe .pt-fr-q { display: block; margin-top: 6px; color: var(--muted); }
+.pt-fr-loupe .pt-fr-time { color: var(--text); }
+.pt-fr-loupe .pt-fr-meta { display: block; }
+.pt-fr-loupe .pt-fr-meta:empty { display: none; }
 
 /* -- the shape ---------------------------------------------------------------- */
 .pt-os { position: absolute; left: 0; top: 0; pointer-events: none; }

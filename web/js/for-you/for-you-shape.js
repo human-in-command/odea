@@ -28,19 +28,6 @@ export function shapeNode() {
   return h('div', { class: 'pt-os', 'aria-hidden': 'true' });
 }
 
-/** A copy of the drawn shape, with names of its own, for the motion to fade out. */
-export function ghostShape(/** @type {HTMLElement} */ layer) {
-  const copy = /** @type {HTMLElement} */ (layer.cloneNode(true));
-  for (const node of copy.querySelectorAll('*')) {
-    for (const { name, value } of [...node.attributes]) {
-      if (name === 'id') node.setAttribute(name, `${value}-ghost`);
-      else if (value.startsWith('url(#pt-os-')) node.setAttribute(name, value.replace(/\)$/, '-ghost)'));
-    }
-  }
-  delete copy.dataset.key;
-  return copy;
-}
-
 /**
  * Draws the outline, the halo of the project and the gold lower edge.
  * @param {HTMLElement} layer
@@ -52,6 +39,7 @@ export function drawShape(layer, layout, height, color) {
   const key = `${layout.cardWidth}|${layout.zone}|${layout.cardLeft}|${height}|${color}`;
   if (layer.dataset.key === key) return;
   layer.dataset.key = key;
+  layer.dataset.height = String(height);
   layer.style.cssText = tint(color);
   const { fill, gold, goldFrom, goldTo, goldStops } = outlinePaths(layout, height);
   const text = layout.cardLeft + layout.textMargin - 6;
@@ -78,4 +66,14 @@ export function drawShape(layer, layout, height, color) {
       el('rect', { ...all, class: 'pt-os-halo', fill: 'url(#pt-os-halo)', mask: 'url(#pt-os-mask)' })),
     el('path', { d: gold, class: 'pt-os-gold', stroke: 'url(#pt-os-gold)' }));
   layer.replaceChildren(svg);
+}
+
+/** Slides the upper and lower edges of the drawn outline to another height. */
+export function morphShape(/** @type {HTMLElement} */ layer, /** @type {ShapeLayout} */ layout, /** @type {number} */ height) {
+  const { fill, gold } = outlinePaths(layout, height);
+  layer.dataset.height = String(height);
+  layer.querySelector('clipPath path')?.setAttribute('d', fill);
+  layer.querySelector('.pt-os-face')?.setAttribute('d', fill);
+  layer.querySelector('.pt-os-gold')?.setAttribute('d', gold);
+  layer.querySelector('.pt-os-cast')?.setAttribute('height', String(height / 2));
 }
