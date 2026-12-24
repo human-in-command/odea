@@ -53,7 +53,7 @@ func TestBuildDeckFeedbackMessage(t *testing.T) {
 	}
 	want := domain.DocumentEvent{
 		Actor: domain.HumanEventActor("Louis"), Deck: true, Detail: "- **Remarks (1)**:\n  - Global: Seule", DocumentID: 5,
-		Feedback: true, Round: 1, Summary: "1 remark", ThreadID: 20, Title: "Plan",
+		Feedback: true, Round: 1, Summary: "1 remark", Remarks: 1, ThreadID: 20, Title: "Plan",
 	}
 	if !reflect.DeepEqual(data, want) {
 		t.Errorf("event changed\n got: %+v\nwant: %+v", data, want)

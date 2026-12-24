@@ -16,10 +16,7 @@ import { actorName, readableName } from './events-shared-pure.js';
  */
 
 
-/**
- * What an answer holds; a line written before the counts were sent keeps the server's text.
- * @param {import('./events-shared-pure.js').EventPayload} d
- */
+/** @param {import('./events-shared-pure.js').EventPayload} d */
 function feedbackCounts(d) {
   if (!d.tally && !d.remarks) return d.summary || '';
   const tally = (d.tally || []).map((t) => `${t.count} ${String(localizeBlockStatusLabel(t.key, t.label)).toLowerCase()}`).join(', ');
