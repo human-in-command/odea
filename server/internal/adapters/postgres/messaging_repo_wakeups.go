@@ -77,7 +77,69 @@ func (r *MessagingRepo) ListWakeups(ctx context.Context, threadID int64, include
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate wakeups: %w", err)
 	}
+	if err := r.fillWakeupWithdrawnBy(ctx, threadID, out); err != nil {
+		return nil, err
+	}
 	return out, nil
+}
+
+// fillWakeupWithdrawnBy names, for the withdrawn wakeups of the list, who
+// withdrew them. The withdrawal system line of the thread is the one place
+// that records it: event 'wake', reason 'withdrawn', the wakeup's number in
+// its data, and the causer on the message. One query for the whole list.
+func (r *MessagingRepo) fillWakeupWithdrawnBy(ctx context.Context, threadID int64, items []domain.Wakeup) error {
+	if len(items) == 0 {
+		return nil
+	}
+	q := QuerierFromContext(ctx, r.pool)
+	numbers := make([]int, 0, len(items))
+	for _, w := range items {
+		if w.State == string(domain.WakeupStateWithdrawn) {
+			numbers = append(numbers, w.Number)
+		}
+	}
+	if len(numbers) == 0 {
+		return nil
+	}
+	rows, err := q.Query(ctx, `
+		SELECT (m.event_data->>'number')::int, a.name, COALESCE(mach.name, '')
+		FROM messages m
+		JOIN agents a ON a.id = m.caused_by_agent
+		LEFT JOIN machines mach ON mach.id = a.machine_id
+		WHERE m.thread_id = $1
+		  AND m.event = 'wake'
+		  AND m.event_data->>'reason' = 'withdrawn'
+		  AND (CASE WHEN m.event_data->>'number' ~ '^[0-9]+$'
+		            THEN (m.event_data->>'number')::int END) = ANY($2)
+		ORDER BY m.id DESC
+	`, threadID, numbers)
+	if err != nil {
+		return fmt.Errorf("list wakeup withdrawals in thread %d: %w", threadID, err)
+	}
+	defer rows.Close()
+	byNumber := make(map[int]int, len(items))
+	for i := range items {
+		byNumber[items[i].Number] = i
+	}
+	seen := make(map[int]bool, len(items))
+	for rows.Next() {
+		var number int
+		var name, machine string
+		if err := rows.Scan(&number, &name, &machine); err != nil {
+			return fmt.Errorf("scan wakeup withdrawal: %w", err)
+		}
+		idx, ok := byNumber[number]
+		if !ok || seen[number] {
+			continue
+		}
+		seen[number] = true
+		items[idx].WithdrawnByName = name
+		items[idx].WithdrawnByMachine = machine
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("iterate wakeup withdrawals: %w", err)
+	}
+	return nil
 }
 
 func (r *MessagingRepo) WithdrawWakeup(ctx context.Context, threadID int64, number int, reason string, at time.Time) (domain.Wakeup, error) {

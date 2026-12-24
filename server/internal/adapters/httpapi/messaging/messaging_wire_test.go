@@ -256,12 +256,12 @@ func TestMessagingSharedWireBytesFrozen(t *testing.T) {
 		{
 			name: "wakeup_create",
 			val:  createWakeupPayload{Wakeup: wakeup, SystemMessageID: 104, Line: "wake-up 1 set"},
-			want: `{"wakeup":{"id":5,"thread_id":7,"number":1,"body":"ping","first_fire_at":"2026-12-20T13:00:00Z","first_at_time":"2026-12-20T13:00:00Z","interval_seconds":null,"days":null,"ends_at":"2026-12-21T13:00:00Z","next_fire_at":"2026-12-20T13:00:00Z","next_at":"2026-12-20T13:00:00Z","next_label":"14:00","fire_count":0,"times":0,"max_times":1,"max_fires":1,"cadence":"once at 14:00","end_label":"14:00","finished_label":null,"last_fired_at":null,"last_at_time":null,"set_by":"bob@m1","set_at":"2026-12-20T12:00:00Z","set_on":"2026-12-20T12:00:00Z","state":"active","end_reason":null,"finished_at":null},"system_message_id":104,"line":"wake-up 1 set"}`,
+			want: `{"wakeup":{"id":5,"thread_id":7,"number":1,"body":"ping","first_fire_at":"2026-12-20T13:00:00Z","first_at_time":"2026-12-20T13:00:00Z","interval_seconds":null,"days":null,"ends_at":"2026-12-21T13:00:00Z","next_fire_at":"2026-12-20T13:00:00Z","next_at":"2026-12-20T13:00:00Z","next_label":"14:00","fire_count":0,"times":0,"max_times":1,"max_fires":1,"cadence":"once at 14:00","end_label":"14:00","finished_label":null,"last_fired_at":null,"last_at_time":null,"set_by":"bob@m1","withdrawn_by":null,"set_at":"2026-12-20T12:00:00Z","set_on":"2026-12-20T12:00:00Z","state":"active","end_reason":null,"finished_at":null},"system_message_id":104,"line":"wake-up 1 set"}`,
 		},
 		{
 			name: "wakeups_list",
 			val:  listWakeupsPayload{ThreadID: 7, Items: []wakeupJSON{wakeup}},
-			want: `{"thread_id":7,"items":[{"id":5,"thread_id":7,"number":1,"body":"ping","first_fire_at":"2026-12-20T13:00:00Z","first_at_time":"2026-12-20T13:00:00Z","interval_seconds":null,"days":null,"ends_at":"2026-12-21T13:00:00Z","next_fire_at":"2026-12-20T13:00:00Z","next_at":"2026-12-20T13:00:00Z","next_label":"14:00","fire_count":0,"times":0,"max_times":1,"max_fires":1,"cadence":"once at 14:00","end_label":"14:00","finished_label":null,"last_fired_at":null,"last_at_time":null,"set_by":"bob@m1","set_at":"2026-12-20T12:00:00Z","set_on":"2026-12-20T12:00:00Z","state":"active","end_reason":null,"finished_at":null}]}`,
+			want: `{"thread_id":7,"items":[{"id":5,"thread_id":7,"number":1,"body":"ping","first_fire_at":"2026-12-20T13:00:00Z","first_at_time":"2026-12-20T13:00:00Z","interval_seconds":null,"days":null,"ends_at":"2026-12-21T13:00:00Z","next_fire_at":"2026-12-20T13:00:00Z","next_at":"2026-12-20T13:00:00Z","next_label":"14:00","fire_count":0,"times":0,"max_times":1,"max_fires":1,"cadence":"once at 14:00","end_label":"14:00","finished_label":null,"last_fired_at":null,"last_at_time":null,"set_by":"bob@m1","withdrawn_by":null,"set_at":"2026-12-20T12:00:00Z","set_on":"2026-12-20T12:00:00Z","state":"active","end_reason":null,"finished_at":null}]}`,
 		},
 		{
 			name: "wakeup_delete",

@@ -50,8 +50,12 @@ export const NOTICE_RENDERERS = {
         texte: tp('ev.wakeup_set', { n: d.number, qui: readableName(actorName(d)), texte: d.text, cadence: d.cadence }) };
     }
     if (d.what === 'stop') {
-      return { famille: 'reveil', ton: null, qui: null,
-        texte: tp('ev.wakeup_stopped', { n: d.number, raison: d.reason }) };
+      // The system actor stands for no one in particular: it is not a withdrawer.
+      const who = d.actor?.kind === 'system' ? '' : actorName(d);
+      const text = d.reason === 'withdrawn' && who
+        ? tp('ev.wakeup_withdrawn_by', { n: d.number, qui: readableName(who) })
+        : tp('ev.wakeup_stopped', { n: d.number, raison: d.reason });
+      return { famille: 'reveil', ton: null, qui: null, texte: text };
     }
     return { famille: 'reveil', ton: null, qui: null, texte: tp('ev.wakeup', { n: d.number, texte: d.text }) };
   },

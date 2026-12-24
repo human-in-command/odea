@@ -93,6 +93,9 @@ func WakeupLine(r apiv3.Wakeup) string {
 	if r.SetBy != nil && *r.SetBy != "" {
 		l += " · set by " + *r.SetBy
 	}
+	if r.WithdrawnBy != nil && *r.WithdrawnBy != "" {
+		l += " · withdrawn by " + *r.WithdrawnBy
+	}
 	return l + " : " + OneLine(r.Body, 300)
 }
 

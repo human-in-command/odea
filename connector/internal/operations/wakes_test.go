@@ -135,6 +135,7 @@ func TestWakesList(t *testing.T) {
 	active.Times, active.MaxTimes = 2, 9
 	active.SetBy = strptr("forge@host")
 	done := v3fake.Wakeup(2, apiv3.WakeupStateWithdrawn, "t")
+	done.WithdrawnBy = strptr("pal@host")
 	done.EndReason = strptr("retire")
 	done.Cadence = "une fois, à 21:00"
 	done.MaxTimes = 1
@@ -147,7 +148,7 @@ func TestWakesList(t *testing.T) {
 		t.Errorf("appel : %+v", (*seenSet)[0])
 	}
 	want := "#1 · next 20:40 · toutes les 20 min, de 20:20 à 23:00 (9 occurrences au plus) · 2/9 done · set by forge@host : regarder le run\n" +
-		"#2 withdrawn (retire) · une fois, à 21:00 · 0/1 done : t"
+		"#2 withdrawn (retire) · une fois, à 21:00 · 0/1 done · withdrawn by pal@host : t"
 	if output.Text != want {
 		t.Errorf("sortie\n got %q\nwant %q", output.Text, want)
 	}

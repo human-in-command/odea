@@ -364,7 +364,7 @@ func (s *Service) recordThreadClose(txCtx context.Context, th domain.Thread, upd
 	if err := s.stores.PendingInvites.CancelPendingAgentInvitesForThread(txCtx, th.ID, now); err != nil {
 		return updated, err
 	}
-	if err := s.stopWakeupsOnThreadClose(txCtx, th, ident, now); err != nil {
+	if err := s.stopWakeupsOnThreadClose(txCtx, th, actor, ident, now); err != nil {
 		return updated, err
 	}
 	closedEvent, closedData, err := domain.EncodeEventFields(domain.ClosedEvent{
@@ -409,7 +409,7 @@ func (s *Service) recordThreadClose(txCtx context.Context, th domain.Thread, upd
 }
 
 // stopWakeupsOnThreadClose stops active wakeups of a closing thread.
-func (s *Service) stopWakeupsOnThreadClose(txCtx context.Context, th domain.Thread, ident resolvedActorIdentity, now time.Time) error {
+func (s *Service) stopWakeupsOnThreadClose(txCtx context.Context, th domain.Thread, actor domain.Actor, ident resolvedActorIdentity, now time.Time) error {
 	if s.stores.Wakeups == nil {
 		return nil
 	}
@@ -418,7 +418,14 @@ func (s *Service) stopWakeupsOnThreadClose(txCtx context.Context, th domain.Thre
 		return err
 	}
 	for _, num := range stoppedNumbers {
+		var wakeActor domain.EventActor
+		if th.TeamID == nil {
+			wakeActor = domain.EventActorOf(actor, ident.handle)
+		} else {
+			wakeActor = domain.SystemEventActor()
+		}
 		wakeEvent, evData, err := domain.EncodeEventFields(domain.WakeEvent{
+			Actor:     wakeActor,
 			HasNumber: true,
 			Number:    num,
 			Reason:    "thread_closed",

@@ -4337,6 +4337,7 @@ export interface Apiv3Wakeup {
   last_fired_at: string | null;
   last_at_time: string | null;
   set_by: string | null;
+  withdrawn_by: string | null;
   set_at: string;
   set_on: string;
   state: Apiv3WakeupState;

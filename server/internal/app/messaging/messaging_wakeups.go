@@ -156,7 +156,17 @@ func (s *Service) ListWakeups(ctx context.Context, actor domain.Actor, threadID 
 	if err != nil {
 		return nil, err
 	}
-	return s.stores.Wakeups.ListWakeups(ctx, th.ID, includeAll)
+	items, err := s.stores.Wakeups.ListWakeups(ctx, th.ID, includeAll)
+	if err != nil {
+		return nil, err
+	}
+	if th.TeamID != nil {
+		for i := range items {
+			items[i].WithdrawnByName = ""
+			items[i].WithdrawnByMachine = ""
+		}
+	}
+	return items, nil
 }
 
 // DeleteWakeup withdraws an active wakeup by its thread-local number.
@@ -208,7 +218,14 @@ func (s *Service) DeleteWakeup(ctx context.Context, actor domain.Actor, threadID
 			return err
 		}
 
+		var wakeActor domain.EventActor
+		if th.TeamID == nil {
+			wakeActor = domain.EventActorOf(actor, ident.handle)
+		} else {
+			wakeActor = domain.SystemEventActor()
+		}
 		wakeEvent, wakeData, err := domain.EncodeEventFields(domain.WakeEvent{
+			Actor:     wakeActor,
 			HasNumber: true,
 			Number:    number,
 			Reason:    "withdrawn",
@@ -217,6 +234,10 @@ func (s *Service) DeleteWakeup(ctx context.Context, actor domain.Actor, threadID
 		if err != nil {
 			return err
 		}
+		content := fmt.Sprintf("Wakeup #%d withdrawn.", number)
+		if th.TeamID == nil && ident.handle != "" {
+			content = fmt.Sprintf("Wakeup #%d withdrawn by %s.", number, ident.handle)
+		}
 		sysMsg, err := s.stores.MessageWrites.CreateMessage(txCtx, domain.Message{
 			ThreadID:        th.ID,
 			OwnerUserID:     th.OwnerUserID,
@@ -224,7 +245,7 @@ func (s *Service) DeleteWakeup(ctx context.Context, actor domain.Actor, threadID
 			Kind:            domain.MessageKindSystem,
 			CausedByAgent:   &ident.agentID,
 			CausedBySession: ident.sessionID,
-			Content:         fmt.Sprintf("Wakeup #%d withdrawn.", number),
+			Content:         content,
 			Event:           wakeEvent,
 			EventData:       wakeData,
 			CreatedAt:       now,

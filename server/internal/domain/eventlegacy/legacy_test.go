@@ -22,6 +22,28 @@ func TestParseDocAndBlockLines(t *testing.T) {
 	}
 }
 
+func TestParseWakeWithdrawnLine(t *testing.T) {
+	t.Parallel()
+
+	// The former line, without an author, still reads.
+	if n, who, ok := ParseWakeWithdrawnLine("Wakeup #3 withdrawn."); !ok || n != "3" || who != "" {
+		t.Fatalf("ParseWakeWithdrawnLine former: (%q, %q, %v)", n, who, ok)
+	}
+	if n, who, ok := ParseWakeWithdrawnLine("Wakeup #3 withdrawn"); !ok || n != "3" || who != "" {
+		t.Fatalf("ParseWakeWithdrawnLine former, no dot: (%q, %q, %v)", n, who, ok)
+	}
+	// The current line names who withdrew it.
+	if n, who, ok := ParseWakeWithdrawnLine("Wakeup #3 withdrawn by op@a."); !ok || n != "3" || who != "op@a" {
+		t.Fatalf("ParseWakeWithdrawnLine current: (%q, %q, %v)", n, who, ok)
+	}
+	if _, _, ok := ParseWakeWithdrawnLine("Wakeup #3 withdrawn by ."); ok {
+		t.Fatal("ParseWakeWithdrawnLine accepted an empty author")
+	}
+	if _, _, ok := ParseWakeWithdrawnLine("Wakeup #3 done."); ok {
+		t.Fatal("ParseWakeWithdrawnLine accepted another line")
+	}
+}
+
 func TestParseLifecycleLines(t *testing.T) {
 	t.Parallel()
 

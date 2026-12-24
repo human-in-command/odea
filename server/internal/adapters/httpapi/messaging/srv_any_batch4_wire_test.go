@@ -158,7 +158,7 @@ func TestSrvAnyBatch4WireParity(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		want := `{"id":1,"thread_id":2,"number":3,"body":"check","first_fire_at":"2026-12-19T09:00:00Z","first_at_time":"09:00","interval_seconds":300,"days":"mon","ends_at":"2026-12-20T09:00:00Z","next_fire_at":"2026-12-19T09:05:00Z","next_at":"09:05","next_label":"next","fire_count":0,"times":1,"max_times":5,"max_fires":5,"cadence":"fixed","end_label":"end","finished_label":"fin","last_fired_at":"2026-12-19T09:00:00Z","last_at_time":"09:00","set_by":"alice","set_at":"2026-12-19T08:00:00Z","set_on":"2026-12-19","state":"active","end_reason":"done","finished_at":"2026-12-19T09:30:00Z"}`
+		want := `{"id":1,"thread_id":2,"number":3,"body":"check","first_fire_at":"2026-12-19T09:00:00Z","first_at_time":"09:00","interval_seconds":300,"days":"mon","ends_at":"2026-12-20T09:00:00Z","next_fire_at":"2026-12-19T09:05:00Z","next_at":"09:05","next_label":"next","fire_count":0,"times":1,"max_times":5,"max_fires":5,"cadence":"fixed","end_label":"end","finished_label":"fin","last_fired_at":"2026-12-19T09:00:00Z","last_at_time":"09:00","set_by":"alice","withdrawn_by":null,"set_at":"2026-12-19T08:00:00Z","set_on":"2026-12-19","state":"active","end_reason":"done","finished_at":"2026-12-19T09:30:00Z"}`
 		if string(got) != want {
 			t.Fatalf("wakeupJSON = %s, want %s", got, want)
 		}

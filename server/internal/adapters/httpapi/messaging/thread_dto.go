@@ -135,6 +135,7 @@ func wakeupToJSON(w domain.Wakeup, now time.Time, loc *time.Location) wakeupJSON
 		LastFiredAt:     httpx.NullableTimeStr(w.LastFiredAt),
 		LastAtTime:      httpx.NullableTimeStr(w.LastFiredAt),
 		SetBy:           httpx.NullableStrPtr(w.SetByHandle()),
+		WithdrawnBy:     httpx.NullableStrPtr(w.WithdrawnByHandle()),
 		SetAt:           w.SetAt.UTC().Format(time.RFC3339Nano),
 		SetOn:           w.SetAt.UTC().Format(time.RFC3339Nano),
 		State:           domain.WakeupState(w.State),

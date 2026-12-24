@@ -233,10 +233,13 @@ func fillWakeFromProse(ev *WakeEvent, content string) {
 		if ev.Reason == "" {
 			ev.Reason = reason
 		}
-	} else if n, ok := eventlegacy.ParseWakeWithdrawnLine(content); ok {
+	} else if n, who, ok := eventlegacy.ParseWakeWithdrawnLine(content); ok {
 		setNum(n)
 		if ev.What == "" {
 			ev.What = WakeWhatStop
+		}
+		if ev.Actor.Name == "" && who != "" {
+			ev.Actor.Name = eventlegacy.CleanActor(who)
 		}
 		if ev.Reason == "" {
 			ev.Reason = "withdrawn"

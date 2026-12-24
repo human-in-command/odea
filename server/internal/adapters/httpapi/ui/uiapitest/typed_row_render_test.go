@@ -90,6 +90,8 @@ func renderRows() []renderCase {
 			legacy: `{"session_id":5,"abandoned_auto":3}`, content: domain.HandoffLineAutoSuspended("a@m#x", 3), kind: "launch_failed"},
 		{name: "wake stopped on close", typed: domain.WakeEvent{HasNumber: true, Number: 2, Reason: "thread_closed", What: domain.WakeWhatStop},
 			legacy: `{"what":"stopped","n":2,"reason":"thread_closed"}`, content: "Wake-up #2 stopped (thread_closed)."},
+		{name: "wake withdrawn", typed: domain.WakeEvent{Actor: agent("a@m"), HasNumber: true, Number: 2, Reason: "withdrawn", What: domain.WakeWhatStop},
+			legacy: `{"what":"stop","n":2,"reason":"withdrawn"}`, content: "Wakeup #2 withdrawn by a@m.", causedBy: "a@m"},
 		{name: "wake occurrence", typed: domain.WakeEvent{Actor: agent("a@m"), DeliveredTo: &two, HasNumber: true, Number: 1, Text: "check", What: domain.WakeWhatOccurrence, NextFireAt: "2026-12-20T10:00:00Z"},
 			legacy: `{"what":"occurrence","n":1,"text":"check","who":"a@m","delivered_to":2,"next_fire_at":"2026-12-20T10:00:00Z"}`, content: "Wake-up #1 (set by a@m): check"},
 		{name: "wake set", typed: domain.WakeEvent{Actor: agent("a@m"), Cadence: "once", HasNumber: true, Number: 1, Text: "check", What: domain.WakeWhatSet, NextFireAt: "2026-12-20T10:00:00Z"},
