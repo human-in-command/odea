@@ -139,7 +139,7 @@ function pastRow(item) {
 
 /** @param {DeckEntry} entry @param {Row['kind']} kind @returns {Row} */
 function deckRow(entry, kind) {
-  return { key: `d${entry.deck.id}`, kind, rid: entry.request_id, title: entry.deck.question || entry.deck.title,
+  return { key: `d${entry.deck.id}`, kind, rid: entry.request_id, title: entry.deck.title,
     author: entry.deck.author || '', subject: entry.thread_subject, at: entry.created_at, deck: true };
 }
 

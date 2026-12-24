@@ -79,7 +79,7 @@
     "js/events/events-documents-pure.js": 13,
     "js/events/events-lifecycle-pure.js": 53,
     "js/events/events-notices-pure.js": 20,
-    "js/events/events-pure.js": 61,
+    "js/events/events-pure.js": 60,
     "js/events/events-shared-pure.js": 4,
     "js/events/handoff-events-pure.js": 5,
     "js/for-you/for-you-alerts.js": 2,

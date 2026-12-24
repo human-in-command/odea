@@ -69,3 +69,16 @@ test('nextInList: previous order survives filing the document', () => {
   assert.deepEqual(P.nextInList([x(1, 10), x(98, 486)], [x(1, 10)], '98:486'), x(1, 10));
   assert.equal(P.nextInList(avant, [x(98, 486)], '98:486'), null);
 });
+
+test('classifyCard: a sent deck leaves "For you", a document and a filed deck keep their group', () => {
+  const deck = (id, extra) => ({ genre: 'travail', id, cle: `t${id}`, ...extra });
+  const c = P.classifyCard([
+    deck(1, { deck_state: 'ready' }), deck(2, { deck_state: 'reviewed' }),
+    deck(3, { deck_state: 'reviewed', human_state: { state: 'filed' } }),
+    { genre: 'texte', id: 4, cle: 'd4' },
+  ]);
+  assert.deepEqual(c.pourToi.map((l) => l.id), [1, 4]);
+  // still listed in the documents of the thread, under "Sent"
+  assert.deepEqual(c.sent.map((l) => l.id), [2]);
+  assert.deepEqual(c.ranges.map((l) => l.id), [3]);
+});

@@ -1,4 +1,4 @@
-// Decks in the "For you" pile, and their question in the thread (#1676).
+// Decks in the "For you" pile, and their line in the thread (#1676, #2308).
 //   node --test tests/front/for-you/for-you-deck.test.mjs
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -8,19 +8,20 @@ import { stackOrder } from '../../../web/js/for-you/for-you-pure.js';
 import { forYouParts } from '../../../web/js/for-you/for-you-sections-pure.js';
 import { sendDeckAnswer } from '../../../web/js/decks/decks-answer-pure.js';
 import { drafts } from '../../../web/js/decks/decks-review-pure.js';
-import { askedRendering, classifyEvent } from '../../../web/js/events/events-pure.js';
+import { classifyEvent } from '../../../web/js/events/events-pure.js';
 import { indexThreadDocuments, threadLineDocumentStatus } from '../../../web/js/documents/documents-pure.js';
 
 const deck = (id, over = {}) => ({ id, thread_id: 1, thread_subject: 'subject', title: `deck ${id}`,
   question: 'Which layout?', turn: 'human', nature: 'decide', decisions: 1, round: 1, author: 'writer',
   created_at: '2026-01-01T00:00:00Z', ready_at: '2026-01-02T00:00:00Z', to_review: 1, ...over });
 
-test('a deck is a decision when it waits for the human with a question', () => {
+test('a deck is a decision when it waits for the human, with or without a question', () => {
   assert.equal(asksHuman(deck(1)), true);
-  for (const over of [{ question: null }, { question: '  ' }, { turn: 'agent' }, { turn: 'none' }]) {
+  assert.equal(asksHuman(deck(1, { question: null })), true);
+  for (const over of [{ turn: 'agent' }, { turn: 'none' }]) {
     assert.equal(asksHuman(deck(1, over)), false, JSON.stringify(over));
   }
-  const list = [deck(1), deck(2, { question: null })];
+  const list = [deck(1), deck(2, { turn: 'agent' })];
   assert.deepEqual(deckEntries({ decks: list }).map((e) => e.deck.id), [1]);
   assert.deepEqual(plainDecks({ decks: list }).map((d) => d.id), [2]);
 });
@@ -34,9 +35,9 @@ test('questions and decks share one pile, the longest wait first', () => {
 });
 
 test('a deck answered in its document leaves the pile when the server says so', () => {
-  // the server stops waiting: the turn moves, the question goes
+  // the server stops waiting: the turn moves
   assert.deepEqual(deckEntries({ decks: [deck(1, { turn: 'agent' })] }), []);
-  assert.deepEqual(deckEntries({ decks: [deck(1, { question: null })] }), []);
+  assert.deepEqual(deckEntries({ decks: [deck(1, { turn: 'agent' })] }), []);
   // a new delivery of the same deck asks again
   assert.equal(deckEntries({ decks: [deck(1, { ready_at: '2026-02-01T00:00:00Z' })] }).length, 1);
 });
@@ -65,10 +66,10 @@ test('the boards are the groups the headings of the document open', () => {
 
 test('a deck answering again does not rebuild the pile for nothing', () => {
   assert.equal(deckSignature(deck(1)), deckSignature(deck(1, { to_review: 0, activity_at: 'later' })));
-  assert.notEqual(deckSignature(deck(1)), deckSignature(deck(1, { question: 'Another?' })));
+  assert.notEqual(deckSignature(deck(1)), deckSignature(deck(1, { title: 'Another' })));
   const parts = (d) => forYouParts({ decks: [d] }).top;
   assert.equal(parts(deck(1)), parts(deck(1, { to_review: 0 })));
-  assert.notEqual(parts(deck(1)), parts(deck(1, { question: 'Another?' })));
+  assert.notEqual(parts(deck(1)), parts(deck(1, { title: 'Another' })));
 });
 
 const choices = [{ key: 'kept', label: 'Keep' }, { key: 'to_redo', label: 'Redo', resume: true }];
@@ -141,22 +142,9 @@ const line = { genre: 'travail', id: 4, titre: 'Layouts', question: 'Which layou
 const ready = { id: 9, kind: 'system', event: 'document', thread_id: 1,
   event_data: { action: 'ready', deck: true, document_id: 4, title: 'Layouts', nature: 'decide', actor: { name: 'writer' } } };
 
-test('the thread line says the question instead of "delivered «title»"', () => {
+test('the thread line says the title, never the deck question', () => {
   const status = threadLineDocumentStatus(ready, indexThreadDocuments([line]));
-  assert.equal(status.question, 'Which layout?');
-  const level = classifyEvent(ready, status);
-  assert.equal(level.action, 'Which layout?');
-  assert.equal(level.sousTitre, null);
-  const quiet = askedRendering({ qui: 'writer', texte: 'writer delivered «Layouts»' }, ready, { regle: true, question: 'Which layout?' });
-  assert.ok(quiet.texte.startsWith('writer') && quiet.texte.endsWith('Which layout?'), quiet.texte);
-  assert.ok(!quiet.texte.includes('Layouts'));
-});
-
-test('a deck without a question keeps its line', () => {
-  const status = threadLineDocumentStatus(ready, indexThreadDocuments([{ ...line, question: undefined }]));
   assert.equal(classifyEvent(ready, status).sousTitre, 'Layouts');
-  const rendered = { qui: 'writer', texte: 'writer delivered «Layouts»' };
-  assert.equal(askedRendering(rendered, ready, status), rendered);
 });
 
 test('an answer that files the deck reads as the server says, not as the deck type', async () => {

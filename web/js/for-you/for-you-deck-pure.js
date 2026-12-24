@@ -20,11 +20,11 @@ import { isReading } from '../documents/all-documents-basics-pure.js';
  */
 
 /**
- * The deck waits for the human and asks its question: it is a decision of the pile.
+ * The deck waits for the human's choices: it is a decision of the pile (the server's rule).
  * @param {Deck} d
  * @returns {boolean}
  */
-export function asksHuman(d) { return d.turn === 'human' && !!(d.question || '').trim(); }
+export function asksHuman(d) { return d.turn === 'human'; }
 
 /** @param {object | null | undefined} read the "For You" read, or what a screen holds of it */
 const decksOf = (read) => /** @type {{ decks?: Deck[] | null }} */ (read || {}).decks || [];
@@ -42,7 +42,7 @@ export function deckEntries(read) {
 }
 
 /**
- * The decks that keep their own card, outside the pile: those without a question.
+ * The decks that keep their own card, outside the pile: those not waiting for a choice.
  * @param {object | null | undefined} read
  * @returns {Deck[]}
  */
@@ -80,5 +80,5 @@ export function deckBoardCount(blocks) { return sections(blocks).length; }
  * @returns {string}
  */
 export function deckSignature(d) {
-  return JSON.stringify([d.id, d.thread_id, d.question, d.round, d.ready_at, d.decisions, d.author, d.thread_subject]);
+  return JSON.stringify([d.id, d.thread_id, d.title, d.round, d.ready_at, d.decisions, d.author, d.thread_subject]);
 }
