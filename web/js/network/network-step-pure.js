@@ -56,13 +56,12 @@ export function canStep({ built, ov, cut, city, dragging }) {
  * What a step changes in the values of the scene: the work and the birth of each session, the
  * heat and liveliness of each thread, and the heat of each line carrying its own series.
  *
- * @param {{sessions: any[], threads: any[], links: any[]}} drawn
+ * @param {{sessions: any[], threads: any[]}} drawn
  * @param {number} atMs the end of the slice shown @param {number} nowMs
  * @param {{thread: (t: any) => number, live: (t: any) => number,
- *   series: (series: any) => number}} heat
+ }} heat
  */
-export function stepValues({ sessions, threads, links }, atMs, nowMs, heat) {
+export function stepValues({ sessions, threads }, atMs, nowMs, heat) {
   markThen(sessions, atMs, nowMs);
   for (const t of threads) { t.__temp = heat.thread(t); t.__viv = heat.live(t); }
-  for (const l of links) if (l.series) l.__temp = heat.series(l.series);
 }
