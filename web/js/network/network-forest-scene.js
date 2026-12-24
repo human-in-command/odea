@@ -357,6 +357,7 @@ function nameRgbOf(rgb, light) {
 /** @param {HTMLElement} el @param {string | null} key */
 function setNote(el, key) {
   el.hidden = !key;
+  el.classList.toggle('forest-new-note-centre', key === 'net.forest_empty_none');
   const text = key ? tp(key) : '';
   if (el.textContent !== text) el.textContent = text;
 }
@@ -495,7 +496,8 @@ function buildMessagesOf(v, input) {
   v.births = discussion.births;
   /** @type {{ repo: string, x: number, z: number, R: number, rgb: [number, number, number] }[]} */
   const islands = [];
-  for (const isl of islandsOf(v.columns.map((/** @type {any} */ c) => ({ repo: c.chain[0].sess.repo, x: c.place.x, z: c.place.z })))) {
+  const shapes = m.note === 'net.forest_history_failed' ? [] : islandsOf(v.columns.map((/** @type {any} */ c) => ({ repo: c.chain[0].sess.repo, x: c.place.x, z: c.place.z })));
+  for (const isl of shapes) {
     const hex = m.tints.get(isl.repo);
     const rgb = hex ? rgbOfHex(hex) : null;
     if (rgb) islands.push({ ...isl, rgb });

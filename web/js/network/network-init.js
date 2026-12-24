@@ -273,6 +273,7 @@ function installTapGestures(host) {
   window.addEventListener('pointerup', forget, true);
   window.addEventListener('pointercancel', forget, true);
   host.addEventListener('pointerdown', (ev) => {
+    if (/** @type {Element} */ (ev.target).closest('.forest-new')) { tape.bas = null; return; }
     tape.actifs.add(ev.pointerId);
     tape.bas = pressTap(tape.actifs.size, ev);
     tape.plate = tape.bas && plateUnder(ev.clientX, ev.clientY);
