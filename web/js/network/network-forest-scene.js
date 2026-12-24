@@ -6,7 +6,7 @@ import {
   approachInstant, bandShift, DISTANCE, easeToward, eyeOf, FLY_EASE_MS, flyStep, HOME, hourCandidates, hourStep, hourTicks,
   INSTANT_EASE_MS, levelOf, playedTo, rayToPlane, skyTarget, clamp, UNIT, zoomAround, zoomStep,
 } from './network-forest-camera-pure.js';
-import { frameOfPoints, pickNearest, PICK_RADIUS } from './network-forest-look-pure.js';
+import { frameOfPoints, pickNearest, PICK_RADIUS, viewShown } from './network-forest-look-pure.js';
 import { cacheLifetimeMinutes } from './network-signs-pure.js';
 import { hourLabel, zoneOffsetMs } from './network-forest-data-pure.js';
 import { createBar } from './network-forest-bar.js';
@@ -248,7 +248,7 @@ function newView(THREE, host, fail) {
   const v = {
     THREE, root, renderer, labels, sky, scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(36, 1, 8, 30000),
     state: { ...HOME, at: 0, goal: 0, play: false, fly: null, zoomLeft: 0, zoomPivot: null, pick: null },
-    first: -840, ticks: new Map(), frame: 0, last: 0, size: '', width: 1, height: 1, fail, unbind: () => {},
+    first: -840, ticks: new Map(), frame: 0, last: 0, size: '', width: 1, height: 1, fail, unbind: () => {}, running: false,
   };
   v.bar = createBar({
     seek: (minute) => { play(v, false); setGoal(v, minute); },
@@ -284,12 +284,21 @@ function newView(THREE, host, fail) {
       s.d = d;
       s.fly = null;
     },
+    shown: () => viewShown(root),
   });
   sky.addEventListener('click', () => { v.state.fly = skyTarget(v.state, levelOf(v.state.at)); });
   renderer.domElement.addEventListener('webglcontextlost', () => { if (view === v) fail(new Error('context lost')); });
   host.append(root);
-  v.frame = requestAnimationFrame((now) => tick(v, now));
+  startLoop(v);
   return v;
+}
+
+/**
+ * @param {any} v
+ */
+function startLoop(v) {
+  v.running = true;
+  v.frame = requestAnimationFrame((now) => tick(v, now));
 }
 
 /**
@@ -298,6 +307,11 @@ function newView(THREE, host, fail) {
  */
 function tick(v, now) {
   if (view !== v) return;
+  if (!viewShown(v.root)) {
+    v.running = false;
+    v.last = 0;
+    return;
+  }
   v.frame = requestAnimationFrame((next) => tick(v, next));
   try {
     step(v, now);
@@ -323,6 +337,7 @@ export function frameForestNew(input) {
   }
   view.first = input.first;
   view.model = input.model || null;
+  if (!view.running) startLoop(view);
   return true;
 }
 

@@ -73,3 +73,13 @@ export function livesOf(sessions, records, readers) {
   }
   return out;
 }
+
+/**
+ * @param {number} nowMs
+ * @param {number} first the earliest instant of the bar, in minutes before now
+ * @param {number} step the geometry is built every step, in milliseconds
+ * @returns {number} the start of the period the columns are cut from, rounded down to the step
+ */
+export function periodStartOf(nowMs, first, step) {
+  return Math.floor((nowMs + first * 60000) / step) * step;
+}

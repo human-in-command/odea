@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { livesOf, lifeOf } from '../../../web/js/network/network-forest-model-pure.js';
+import { livesOf, lifeOf, periodStartOf } from '../../../web/js/network/network-forest-model-pure.js';
 
 const READERS = {
   contextOf: () => [],
@@ -49,3 +49,12 @@ test('the current level holds from the last change of effort, from the start whe
   assert.equal(lifeOf(sess, undefined, READERS)?.levelFrom, null);
 });
 
+test('the period starts at the step: a change of period within a step is the same, a change across it is not', () => {
+  const STEP = 5 * 60000;
+  const now = Date.UTC(2026, 11, 24, 8, 2);
+  const at = (h, m) => Date.UTC(2026, 11, 24, h, m);
+  assert.equal(periodStartOf(now, -7.5, STEP), at(7, 50));
+  assert.equal(periodStartOf(now, -7.4, STEP), at(7, 50), 'within the step');
+  assert.equal(periodStartOf(now, -12, STEP), at(7, 50), 'exactly on the step');
+  assert.equal(periodStartOf(now, -17, STEP), at(7, 45), 'across the step');
+});
