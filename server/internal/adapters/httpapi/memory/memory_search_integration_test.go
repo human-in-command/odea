@@ -280,6 +280,7 @@ func TestMemorySearchRefusalsIntegration(t *testing.T) {
 		"unknown scope":             {s.session, "q=zebra&in=files", http.StatusUnprocessableEntity, apiv3.CodeInvalidField},
 		"unreadable cursor":         {s.session, "q=zebra&before=1", http.StatusUnprocessableEntity, apiv3.CodeInvalidField},
 		"unreadable thread":         {s.session, "q=zebra&thread=x", http.StatusUnprocessableEntity, apiv3.CodeInvalidField},
+		"NUL in the address":        {s.session, "q=zebra%00", http.StatusUnprocessableEntity, apiv3.CodeInvalidField},
 	} {
 		resp, raw := testhttp.RtJSON(t, s.Srv, http.MethodGet, apiv3.MemorySearchPath+"?"+tc.query, nil, tc.headers)
 		if resp.StatusCode != tc.status || testhttp.ErrCode(raw) != string(tc.code) {
@@ -290,7 +291,7 @@ func TestMemorySearchRefusalsIntegration(t *testing.T) {
 		t.Errorf("decisions without a word: %+v", out)
 	}
 	// Whatever is typed is data for the search, never syntax.
-	for _, hostile := range []string{`a' | b:* & !c`, `x/'); DROP TABLE messages;--`, "a/b\x00c.go", `\\ <-> "`} {
+	for _, hostile := range []string{`a' | b:* & !c`, `x/'); DROP TABLE messages;--`, `a/b@c.go`, `\\ <-> "`} {
 		s.search(t, s.session, url.Values{"q": {"zebra " + hostile}})
 	}
 }
