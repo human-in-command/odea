@@ -125,7 +125,8 @@ export function panelInView(panels, current, height) {
  *   remarks: () => number,
  *   postFeedback: (action: 'send' | 'validate') => Promise<unknown> }} answer `remarks` is
  *   read once the remark has left: the count of the round with it.
- * @returns {Promise<'send' | 'validate'>}
+ * @returns {Promise<{ action: 'send' | 'validate', comment: string }>} `comment` is how the
+ *   server reads the answered deck.
  */
 export async function sendDeckAnswer({ drafts, documentId, blocks, postRemark, remarks, postFeedback }) {
   const text = drafts.readDocument(documentId).trim();
@@ -135,6 +136,6 @@ export async function sendDeckAnswer({ drafts, documentId, blocks, postRemark, r
     if (drafts.readDocument(documentId).trim() === text) drafts.keepDocument(documentId, '');
   }
   const action = answerAction({ remarks: remarks(), draft: text, blocks });
-  await postFeedback(action);
-  return action;
+  const recorded = /** @type {{ comment?: string } | undefined} */ (await postFeedback(action));
+  return { action, comment: recorded?.comment || 'read' };
 }

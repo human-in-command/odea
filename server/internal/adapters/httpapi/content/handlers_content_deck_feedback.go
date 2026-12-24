@@ -98,10 +98,7 @@ func (h *Handler) handleUIDeckFeedback(w http.ResponseWriter, r *http.Request) {
 	}
 	effectiveMode := domain.EffectiveDeckAccessMode(deck.IsOrigin, deck.AccessMode, deck.OriginHasActiveGateway)
 
-	comment := string(domain.DeckFeedbackCommentRead)
-	if domain.DeckNature(deck.Nature) == domain.DeckNatureDecide {
-		comment = string(domain.DeckFeedbackCommentDecided)
-	}
+	comment := string(domain.DeckFeedbackCommentOf(deck))
 
 	var msgIDPtr *int64
 	if domain.DeckFeedbackAction(action) == domain.DeckFeedbackActionSend {

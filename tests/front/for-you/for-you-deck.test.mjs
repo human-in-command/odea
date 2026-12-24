@@ -158,3 +158,9 @@ test('a deck without a question keeps its line', () => {
   const rendered = { qui: 'writer', texte: 'writer delivered «Layouts»' };
   assert.equal(askedRendering(rendered, ready, status), rendered);
 });
+
+test('an answer that files the deck reads as the server says, not as the deck type', async () => {
+  const run = sendDeckAnswer({ drafts: drafts(fakeStorage()), documentId: 4, blocks: [panel('kept')],
+    postRemark: async () => {}, remarks: () => 0, postFeedback: async () => ({ comment: 'read' }) });
+  assert.deepEqual(await run, { action: 'validate', comment: 'read' });
+});

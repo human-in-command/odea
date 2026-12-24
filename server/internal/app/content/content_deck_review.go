@@ -91,10 +91,7 @@ func (s *Service) FinalizeDeckReviewExit(
 	emit bool,
 	effectiveMode string,
 ) (*int64, string, error) {
-	comment := string(domain.DeckFeedbackCommentRead)
-	if domain.DeckNature(deck.Nature) == domain.DeckNatureDecide {
-		comment = string(domain.DeckFeedbackCommentDecided)
-	}
+	comment := string(domain.DeckFeedbackCommentOf(deck))
 	var (
 		event        string
 		rawEventData []byte
