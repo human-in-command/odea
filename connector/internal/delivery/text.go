@@ -24,7 +24,6 @@ import (
 	"strings"
 )
 
-// MessagePurpose holds recipient targeting metadata for a delivered message.
 type MessagePurpose struct {
 	ForMe       *bool
 	Handle      string
@@ -33,27 +32,23 @@ type MessagePurpose struct {
 	SessionName string
 }
 
-// MessageExternal holds external author attribution metadata for a delivered message.
 type MessageExternal struct {
 	Name string
 	Team string
 }
 
-// MessageAnnouncement holds team announcement metadata on a delivered request.
 type MessageAnnouncement struct {
 	TeamName string
 	State    string
 	Line     string
 }
 
-// MessageRequest holds request targeting and announcement metadata on a delivered message.
 type MessageRequest struct {
 	Present      bool
 	ForMe        bool
 	Announcement *MessageAnnouncement
 }
 
-// MessageFile describes an attachment on a delivered message.
 type MessageFile struct {
 	ID   string
 	Name string
