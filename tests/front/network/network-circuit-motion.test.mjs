@@ -121,3 +121,8 @@ test('the opening raises the nearest first and is over in three seconds', () => 
   assert.equal(opened(OPENING_S, 1), 1);
   assert.ok(OPENING_S <= 3);
 });
+
+test('a still band stands inside a floor, never on the edge between two', () => {
+  const m = settled('working', 70, 7);
+  assert.equal(bandFloor(m, { block: 7, pause: 3, still: true }) % 1, 0.5);
+});

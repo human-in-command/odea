@@ -91,7 +91,7 @@ export function createBar(actions) {
       if (mark.label && mark.part <= 0.96) {
         const text = node('span', 'forest-new-tick-text');
         text.textContent = hourLabel(mark.minute, next.nowMs, next.lang);
-        text.dataset.alt = String(labelled++ % 2);
+        text.dataset.alt = String(labelled++ % 4);
         tick.append(text);
       }
       return tick;

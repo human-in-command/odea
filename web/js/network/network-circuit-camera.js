@@ -99,17 +99,20 @@ function install(g) {
     dragged = true;
     fingers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
     g.interacting = g.userMoved = true;
+    const cam = g.G.camera(), target = g.G.controls().target;
+    const slide = (/** @type {number} */ x, /** @type {number} */ y) => {
+      const by = slidBy(cam.position, target, { dx: x, dy: y, fov: cam.fov, height: host.clientHeight });
+      place(g, { x: cam.position.x + by.x, y: cam.position.y, z: cam.position.z + by.z }, { x: target.x + by.x, y: target.y, z: target.z + by.z });
+    };
     if (fingers.size > 1) {
       const now = apart();
+      slide(dx / fingers.size, dy / fingers.size);
       if (now.d && spread) zoom(now.x, now.y, (left) => pinchZoom(left, -Math.log(now.d / spread)));
       spread = now.d;
       return;
     }
-    const cam = g.G.camera(), target = g.G.controls().target;
-    if (ev.shiftKey || ev.buttons & 2) {
-      const by = slidBy(cam.position, target, { dx, dy, fov: cam.fov, height: host.clientHeight });
-      place(g, { x: cam.position.x + by.x, y: cam.position.y, z: cam.position.z + by.z }, { x: target.x + by.x, y: target.y, z: target.z + by.z });
-    } else place(g, turned(cam.position, target, dx, dy), target);
+    if (ev.shiftKey || ev.buttons & 2) slide(dx, dy);
+    else place(g, turned(cam.position, target, dx, dy), target);
   }, true);
   const lift = (/** @type {PointerEvent} */ ev) => {
     if (!fingers.delete(ev.pointerId) || fingers.size || !g.interacting) return;

@@ -7,7 +7,7 @@ export const FEED_MS = 100;
  * @returns {boolean}
  */
 export function forestNewWanted(s) {
-  return s.onNetwork && !s.hidden && !s.phone && s.forestRendering && s.enabled;
+  return s.onNetwork && !s.hidden && s.forestRendering && s.enabled;
 }
 
 /**

@@ -54,6 +54,7 @@ export function buildToolbar(/** @type {(name: string) => void} */ applyRendered
   const threadsLine = h('div', { class: 'lg-l' }, threadsCaption);
   // what explains the drawing, hidden where the drawing speaks for itself
   const explained = h('div', { class: 'lg-explained' });
+  const circuitLine = h('div', { class: 'lg-l' }, h('span', { text: tp('net.lg_circuit') }));
   const refreshLegendTexts = () => {
     const columnKey = columnLegendKey(rendered());
     explained.hidden = !columnKey;
@@ -61,6 +62,7 @@ export function buildToolbar(/** @type {(name: string) => void} */ applyRendered
     const textKey = threadsLegendKey(rendered());
     threadsCaption.textContent = textKey ? tp(textKey) : '';
     threadsLine.hidden = !textKey;
+    circuitLine.hidden = !rendered().circuit;
   };
   refreshLegendTexts();
   // The buttons, small and sober, in the corner of the panel.
@@ -120,6 +122,7 @@ export function buildToolbar(/** @type {(name: string) => void} */ applyRendered
   $('#graph-wrap').appendChild(graph.styleEl);
 
   buildLegend(explained, columnCaption, threadsLine);
+  graph.legendEl.appendChild(circuitLine);
   updateCaption();
 }
 

@@ -41,8 +41,10 @@ html.forest-new-on #ov-frise { display: none; }
   .forest-new-rail { height: 44px; }
   .forest-new-thumb { width: 28px; height: 28px; margin: -14px 0 0 -14px; }
   .forest-new-now { min-height: 44px; padding: 10px 14px; }
-  .forest-new-tick-text[data-alt="1"] { display: none; }
+  .forest-new-tick-text[data-alt="1"], .forest-new-tick-text[data-alt="3"] { display: none; }
 }
+@media (max-width: 899px) { .forest-new-sky { top: 68px; } }
+@media (max-width: 599px) { .forest-new-tick-text[data-alt="2"] { display: none; } }
 @media (min-width: 1000px) and (max-width: 1299px) { html.forest-new-on #view-reseau .ov-stats { bottom: 92px; } }
 @media (min-width: 900px) and (max-width: 999px) { html.forest-new-on #view-reseau .ov-stats { bottom: 104px; } }
 .glegend .lg-forest[hidden] { display: none; }

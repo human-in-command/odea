@@ -88,7 +88,7 @@ export function step(m, dt, { rate, block }) {
 export function bandFloor(m, { block, pause, still = false }) {
   if ((m.sign !== 'working' && m.sign !== 'note') || m.turn || m.phase) return -9;
   const floors = Math.max(1, Math.ceil(m.at / block - 0.01));
-  if (still) return Math.floor(floors * 0.6);
+  if (still) return Math.floor(floors * 0.6) + 0.5;
   return m.way > 0 ? m.run * (floors + pause) : floors - m.run * (floors + 1);
 }
 

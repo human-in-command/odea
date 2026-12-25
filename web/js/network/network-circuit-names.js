@@ -12,6 +12,15 @@ import { currentZone } from './network-zone.js';
 import { tp } from '../i18n/i18n-pure.js';
 
 const THREAD_HEAD = 12, THREAD_UP = 13, MARGIN = 4, STILL_SIGN = 0.72, FAR_SIGN = 0.25;
+const CHOOSE_MS = 110, MEASURE_MS = 1000;
+
+/** @param {any} el a label @param {number} now @returns {{w: number, h: number}} its size, read again when what it says changes */
+function sizeOf(el, now) {
+  const sign = el.querySelector('.gl-name')?.dataset.sign;
+  const key = [el.className, el.dataset.circuit, el.textContent, sign].join('|');
+  if (el.__size?.key !== key || now - el.__size.at > MEASURE_MS) el.__size = { key, at: now, w: el.offsetWidth || 60, h: el.offsetHeight || 16 };
+  return el.__size;
+}
 
 /** @param {any} g @param {string} tool @param {boolean} light */
 function badge(g, tool, light) {
@@ -98,7 +107,7 @@ export function resolveCircuitNames(pending, width, height, hover, plates) {
   const g = /** @type {any} */ (graph), now = performance.now();
   const leftAt = g.circuitLeft || (g.circuitLeft = {});
   const zone = currentZone(width, height), top = zone.haut + MARGIN;
-  const sizes = new Map(pending.map((p) => [p.key, { w: p.el.offsetWidth || 60, h: p.el.offsetHeight || 16 }]));
+  const sizes = new Map(pending.map((p) => [p.key, sizeOf(p.el, now)]));
   const towers = roofs(g, { width, height, top }, (key) => sizes.get(key)?.h || 16);
   const cam = g.G.camera(), tan = Math.tan(cam.fov * Math.PI / 360), at = new g.V.THREE.Vector3();
   const chosen = g.hlNode?.id;
@@ -135,7 +144,10 @@ export function resolveCircuitNames(pending, width, height, hover, plates) {
   names.sort((a, b) => b.rank - a.rank);
   const taken = [...plates.map((q) => ({ x: q.g, y: q.h2, w: q.d - q.g, h: q.b - q.h2 })), ...names.filter((n) => n.forced && n.on).map((n) => n.box)];
   const free = names.filter((n) => n.on && !n.forced && !taken.some((box) => boxesOverlap(box, n.box)));
-  const placed = new Set(placeNames(free, leftAt, now));
+  const asked = `${hover}|${chosen}|${pending.length}`;
+  const choose = asked !== g.circuitAsked || now - g.circuitChoseAt >= CHOOSE_MS;
+  if (choose) { g.circuitAsked = asked; g.circuitChoseAt = now; }
+  const placed = new Set(choose ? placeNames(free, leftAt, now) : names.filter((n) => n.on && !n.forced && n.el.__on).map((n) => n.id));
   for (const name of names) {
     const on = name.forced ? name.on : placed.has(name.id);
     const { el, box } = name;

@@ -106,3 +106,57 @@ test('a thread without a ring is not named, and the name of the human leaves wit
   assert.equal(named('h:me', { x: 0.2, y: 0.1, z: 0.5 }, { hum: true }), true);
   assert.equal(named('h:me', { x: 3, y: 0, z: 0.5 }, { hum: true }), false);
 });
+
+test('two fingers slide what is looked at, as they zoom', () => {
+  const { controls, host } = scene();
+  stepCircuitCamera(16);
+  host.setPointerCapture = () => {};
+  host.clientHeight = 500;
+  const finger = (type, pointerId, clientX, clientY) => host.dispatchEvent({ type, pointerId, clientX, clientY, shiftKey: false, buttons: 1 });
+  finger('pointerdown', 1, 300, 250);
+  finger('pointerdown', 2, 500, 250);
+  finger('pointermove', 1, 300, 300);
+  finger('pointermove', 2, 500, 300);
+  assert.ok(Math.hypot(controls.target.x, controls.target.z) > 1);
+});
+
+test('a phone keeps the scene, except in the former City', async () => {
+  const { sceneHidden } = await load('network/network-bundle.js');
+  const { selectRendered } = await load('network/network-renders.js');
+  env.setMedia((q) => q === '(max-width: 899px)');
+  assert.equal(sceneHidden(), false);
+  selectRendered('forest');
+  assert.equal(sceneHidden(), false);
+  selectRendered('city');
+  assert.equal(sceneHidden(), true);
+  selectRendered('circuit');
+});
+
+test('names are chosen at a pace, and a label is measured when what it says changes', () => {
+  scene();
+  let reads = 0;
+  const label = (key, text) => {
+    const el = env.doc.createElement('div');
+    el.textContent = text;
+    Object.defineProperty(el, 'offsetWidth', { get: () => { reads += 1; return 100; } });
+    graph.nodes.set(key, { id: key, x: 0, y: 0, z: 0 });
+    return el;
+  };
+  graph.circuitRinged = new Set(['t:a', 't:b']);
+  graph.circuitAsked = null;
+  const pending = [{ key: 't:a', el: label('t:a', 'a'), nx: 100, ny: 250 }, { key: 't:b', el: label('t:b', 'b'), nx: 400, ny: 250 }];
+  const run = () => resolveCircuitNames(pending, 800, 500, null, []);
+  graph.cityGoldIds = new Set(['t:a', 't:b']);
+  run();
+  run();
+  const settled = reads;
+  pending[1].nx = 100;
+  run();
+  assert.equal(reads, settled);
+  assert.deepEqual(pending.map((p) => p.el.style.opacity), ['', '']);
+});
+
+test('a tower takes no more corners than its lobes need, so that 189 of them stay light', async () => {
+  const { outlineOf, CIRCUIT_LEVELS } = await load('network/network-circuit-towers.js');
+  for (const level of CIRCUIT_LEVELS) assert.equal(outlineOf(level).length, 72, level);
+});

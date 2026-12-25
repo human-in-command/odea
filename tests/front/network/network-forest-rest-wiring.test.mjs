@@ -110,13 +110,13 @@ test('a hidden tab rests the former scene and keeps the view open', () => {
   assert.deepEqual(env.classes, []);
 });
 
-test('under 900 px the feed stops on its next tick', () => {
+test('under 900 px the new forest opens and its feed keeps running', () => {
   fakeScene();
   bundle.resumeScene();
   assert.equal(env.timers.size, 1);
   env.phone = true;
   for (const feed of [...env.timers.values()]) feed();
-  assert.equal(env.timers.size, 0);
+  assert.equal(env.timers.size, 1);
 });
 
 test('the scene loop does not start while the new forest is shown', () => {
