@@ -215,7 +215,11 @@ func remarkSummaryLines(threadID int64, remarks []domain.BlockRemark, byID map[i
 	for _, rm := range remarks[:limit] {
 		txt := truncateText(strings.Join(strings.Fields(rm.Body), " "), 260)
 		if rm.BlockID == nil {
-			lines = append(lines, fmt.Sprintf("  - Global: %s", txt))
+			about := "Global"
+			if _, then := earlier[rm.Round]; then {
+				about = fmt.Sprintf("Global, version %d", rm.Round)
+			}
+			lines = append(lines, fmt.Sprintf("  - %s: %s", about, txt))
 			continue
 		}
 		target := fmt.Sprintf("`#%d`", *rm.BlockID)

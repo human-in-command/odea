@@ -20,17 +20,18 @@ func UnsentEarlierChoices(sentPanels []Block, earlier map[int][]Block, humanAgen
 			answered[b.ID] = *b.Status
 		}
 	}
-	taken := make(map[int64]bool)
+	taken := make(map[[2]int64]bool)
 	for round := sent - 1; round >= 1; round-- {
 		out.Panels[round] = make(map[int64]Block, len(earlier[round]))
 		for _, b := range earlier[round] {
 			out.Panels[round][b.ID] = b
-			if taken[b.ID] || !IsBlockDecided(b.Status) || !slices.Contains(humanAgentIDs, b.UpdatedBy) ||
+			read := [2]int64{b.ID, int64(b.RecordedAt)}
+			if taken[read] || !IsBlockDecided(b.Status) || !slices.Contains(humanAgentIDs, b.UpdatedBy) ||
 				!DeckAnswerUnsent(round, b.UpdatedAt, sends) {
 				continue
 			}
-			taken[b.ID] = true
-			if now, ok := answered[b.ID]; ok && (now == *b.Status || !b.Revised) {
+			taken[read] = true
+			if now, ok := answered[b.ID]; ok && !b.Revised && now != "" {
 				continue
 			}
 			out.Choices = append(out.Choices, EarlierChoice{Round: round, Panel: b})
@@ -38,4 +39,9 @@ func UnsentEarlierChoices(sentPanels []Block, earlier map[int][]Block, humanAgen
 	}
 	slices.Reverse(out.Choices)
 	return out
+}
+
+func FiledCarriesAnswer(deck Deck, remarks []BlockRemark, round int) bool {
+	return slices.ContainsFunc(remarks, func(r BlockRemark) bool { return r.Round == 0 || r.Round >= round }) ||
+		slices.ContainsFunc(deck.Blocks, func(b Block) bool { return b.ArchivedAt == nil && IsBlockDecided(b.Status) })
 }

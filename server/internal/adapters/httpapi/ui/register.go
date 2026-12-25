@@ -32,6 +32,7 @@ type ContentBridge interface {
 
 // FileDeckSystemMessage holds a pre-built review-exit system message payload.
 type FileDeckSystemMessage struct {
+	EarlierOnly   bool
 	Thread        domain.ThreadSummary
 	CausedByAgent int64
 	Content       string
@@ -88,7 +89,7 @@ type ContentActionsBridge interface {
 	BuildDeckReviewExitMessage(threadID int64, deck domain.Deck, whoName string, remarks []domain.BlockRemark) (string, domain.DocumentEvent, bool)
 	FileUIDocuments(ctx context.Context, userID int64, now time.Time, items []FileDocumentItem) (FileDocumentsResult, error)
 	TakeOutUIDocuments(ctx context.Context, userID int64, now time.Time, resetToNew bool, items []TakeOutDocumentItem) (TakeOutDocumentsResult, error)
-	WarnDeckEnd(ctx context.Context, actor domain.Actor, threadID, deckID int64) ([]string, error)
+	WarnDeckEnd(ctx context.Context, actor domain.Actor, threadID, deckID int64, filed *domain.Deck) ([]string, error)
 }
 
 // ThreadMeta summarizes thread visibility metadata returned by messaging.

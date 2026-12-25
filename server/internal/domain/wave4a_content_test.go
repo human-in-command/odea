@@ -96,7 +96,7 @@ func TestBreadcrumbLineBounded(t *testing.T) {
 		LineProposalDecision("alice", 3, 12, true, 345, subject),
 		LineBlockProposal("alice", 3, 12, 345, subject),
 		LineDeckFeedback("alice", 7, 345, subject),
-		LineDeckDone("alice", 7, strings.Repeat("t", 300), 345, subject, ptr("1 kept, 6 to review")),
+		LineDeckDone("alice", 7, strings.Repeat("t", 300), 345, subject, ptr("1 kept, 6 to review"), ""),
 	}
 	for _, l := range lines {
 		if len(l) > BreadcrumbLineMax {
@@ -106,7 +106,7 @@ func TestBreadcrumbLineBounded(t *testing.T) {
 			t.Fatalf("line lacks thread reference: %q", l)
 		}
 	}
-	if got := LineDeckDone("alice", 7, "Plan", 345, "S", nil); !strings.Contains(got, "finished reading") {
+	if got := LineDeckDone("alice", 7, "Plan", 345, "S", nil, ""); !strings.Contains(got, "finished reading") {
 		t.Fatalf("read deck line = %q", got)
 	}
 }

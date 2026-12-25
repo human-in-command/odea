@@ -2,6 +2,7 @@ package postgres_test
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -78,6 +79,29 @@ func TestChoiceOnThePreviousVersion(t *testing.T) {
 		}
 		if v.Seen.Opened() {
 			t.Errorf("a choice on version 1 opened version 2: %+v", v.Seen)
+		}
+		if contentChanges {
+			text := "One again"
+			update := contentports.BlockEditUpdate{BlockID: panel.ID, Content: &text, Version: 9, AgentID: agentID, At: now}
+			if err := repo.UpdateBlockEdit(ctx, update); err != nil {
+				t.Fatalf("edit after the choice: %v", err)
+			}
+			if err := repo.InsertBlockEditVersion(ctx, update, 2, 1, false); err != nil {
+				t.Fatalf("edit version after the choice: %v", err)
+			}
+		}
+		past, _, err := repo.GetDeckForRound(ctx, threadID, deck.ID, false, 1)
+		if err != nil {
+			t.Fatalf("read version 1: %v", err)
+		}
+		humans, err := repo.ListOperatorHumanAgentIDs(ctx, userID)
+		if err != nil {
+			t.Fatalf("read the reader: %v", err)
+		}
+		for _, b := range past.Blocks {
+			if b.ID == panel.ID && (b.Status == nil || !slices.Contains(humans, b.UpdatedBy)) {
+				t.Errorf("the choice of version 1 lost its author: %v by %d, reader %v", b.Status, b.UpdatedBy, humans)
+			}
 		}
 		current, err := repo.GetBlock(ctx, threadID, panel.ID)
 		if err != nil {

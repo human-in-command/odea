@@ -11,6 +11,7 @@ import (
 // UIDeckSystemMessage holds the pre-built review-exit system message payload
 // emitted when filing a human-audience deck in an open thread.
 type UIDeckSystemMessage struct {
+	EarlierOnly   bool
 	Thread        domain.ThreadSummary
 	CausedByAgent int64
 	Content       string
@@ -107,7 +108,7 @@ func (s *Service) fileSingleUIDocument(
 	if err := s.stores.UIDocActions.UpdateDeckReadFiled(ctx, userID, item.DeckID, now, signalledAt); err != nil {
 		return nil, err
 	}
-	if err := s.stores.UIDocActions.MarkHumanDeckReviewed(ctx, item.DeckID, item.SystemMessage != nil, now); err != nil {
+	if err := s.stores.UIDocActions.MarkHumanDeckReviewed(ctx, item.DeckID, item.SystemMessage != nil && !item.SystemMessage.EarlierOnly, now); err != nil {
 		return nil, err
 	}
 	var msgID int64

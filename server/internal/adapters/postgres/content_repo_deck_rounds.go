@@ -93,16 +93,25 @@ func applyRecordedVersion(ctx context.Context, q Querier, b *domain.Block, versi
 		attName, attType         *string
 		at                       time.Time
 		firstEdit                *int
+		chosenBy                 *int64
+		chosenAt                 *time.Time
 	)
 	err := q.QueryRow(ctx, `
 		SELECT v.content, v.attachment_id, v.caption, v.status, v.at,
 		       att.name, att.content_type, att.size_bytes,
 		       (SELECT MIN(e.version) FROM block_versions e
-		        WHERE e.block_id = v.block_id AND e.version > v.version AND e.operation = 'edit')
+		        WHERE e.block_id = v.block_id AND e.version > v.version AND e.operation = 'edit'),
+		       c.by_agent, c.at
 		FROM block_versions v
 		LEFT JOIN attachments att ON att.id = v.attachment_id
+		LEFT JOIN LATERAL (
+		    SELECT s.by_agent, s.at FROM block_versions s JOIN agents a ON a.id = s.by_agent
+		    WHERE s.block_id = v.block_id AND s.version <= v.version AND s.operation = 'status'
+		      AND a.agent_type = 'human' AND s.status = v.status
+		    ORDER BY s.version DESC LIMIT 1
+		) c ON TRUE
 		WHERE v.block_id = $1 AND v.version = $2
-	`, b.ID, version).Scan(&content, &attID, &caption, &status, &at, &attName, &attType, &attSize, &firstEdit)
+	`, b.ID, version).Scan(&content, &attID, &caption, &status, &at, &attName, &attType, &attSize, &firstEdit, &chosenBy, &chosenAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
 	}
@@ -118,6 +127,9 @@ func applyRecordedVersion(ctx context.Context, q Querier, b *domain.Block, versi
 	b.Caption = caption
 	b.Status = status
 	b.UpdatedAt = at
+	if chosenBy != nil && chosenAt != nil {
+		b.UpdatedBy, b.UpdatedAt = *chosenBy, *chosenAt
+	}
 	b.Attachment = nil
 	columns := blockNullableColumns{attName: attName, attCT: attType, attSize: attSize}
 	if attName != nil {

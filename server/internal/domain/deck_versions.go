@@ -62,6 +62,22 @@ func DeckSendNote(threadID, deckID int64, sent, current int, draft bool) string 
 	return note + fmt.Sprintf(" Version %d has been delivered since.", current)
 }
 
+func DeckFiledNote(threadID int64, sent, current int, draft bool, earlier int) string {
+	note := ""
+	if current > 1 {
+		note = fmt.Sprintf(" · on v%d", sent)
+		if current > sent && draft {
+			note += fmt.Sprintf(", v%d in draft", current)
+		} else if current > sent {
+			note += fmt.Sprintf(", v%d out", current)
+		}
+	}
+	if earlier > 0 {
+		note += fmt.Sprintf(" · %d older choice(s): odea read %d", earlier, threadID)
+	}
+	return note
+}
+
 type DeckRoundAnswer struct {
 	DeckID  int64
 	Round   int

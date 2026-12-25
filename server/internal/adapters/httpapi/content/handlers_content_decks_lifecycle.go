@@ -98,7 +98,7 @@ func (h *Handler) handleArchiveDeck(w http.ResponseWriter, r *http.Request) {
 	}
 	woken := []string{}
 	if done && tells && actor.Kind == domain.ActorOperator {
-		if names, werr := h.deps.Content.WarnDeckEnd(r.Context(), actor, threadID, deckID, round); werr == nil {
+		if names, werr := h.deps.Content.WarnDeckEnd(r.Context(), actor, threadID, deckID, &deck); werr == nil {
 			woken = append(woken, names...)
 		}
 		if msgIDPtr != nil {

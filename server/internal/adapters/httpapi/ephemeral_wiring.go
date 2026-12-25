@@ -136,6 +136,7 @@ func (a uiContentAdapter) FileUIDocuments(ctx context.Context, userID int64, now
 				CausedByAgent: it.SystemMessage.CausedByAgent,
 				Content:       it.SystemMessage.Content,
 				EventData:     it.SystemMessage.EventData,
+				EarlierOnly:   it.SystemMessage.EarlierOnly,
 			}
 		}
 		inItems[i] = contentapp.UIFileDocumentItem{
@@ -193,8 +194,8 @@ func (a uiContentAdapter) TakeOutUIDocuments(ctx context.Context, userID int64, 
 	}, nil
 }
 
-func (a uiContentAdapter) WarnDeckEnd(ctx context.Context, actor domain.Actor, threadID, deckID int64) ([]string, error) {
-	return a.svc.WarnDeckEnd(ctx, actor, threadID, deckID, nil)
+func (a uiContentAdapter) WarnDeckEnd(ctx context.Context, actor domain.Actor, threadID, deckID int64, filed *domain.Deck) ([]string, error) {
+	return a.svc.WarnDeckEnd(ctx, actor, threadID, deckID, filed)
 }
 
 func (rt *Router) wireUIAuthDeps(d *uihttp.Deps) {

@@ -232,8 +232,8 @@ const (
 
 // LineDeckDone is the breadcrumb line for the human finishing a deck. tally is
 // nil for a deck read without remarks.
-func LineDeckDone(who string, deckID int64, title string, threadID int64, subject string, tally *string) string {
-	after := deckReadHint(threadID, deckID)
+func LineDeckDone(who string, deckID int64, title string, threadID int64, subject string, tally *string, note string) string {
+	after := note + deckReadHint(threadID, deckID)
 	var dec *string
 	if tally != nil {
 		t := shortenRunes(*tally, DoneTallyMax)
@@ -257,7 +257,7 @@ func LineDeckDone(who string, deckID int64, title string, threadID int64, subjec
 	return BreadcrumbLine(before(shortenRunes(title, spot)), threadID, subject, after)
 }
 
-func LineDeckFiledUnanswered(who string, deckID int64, title string, threadID int64, subject string, open int) string {
+func LineDeckFiledUnanswered(who string, deckID int64, title string, threadID int64, subject string, open int, note string) string {
 	left := ""
 	switch {
 	case open == 1:
@@ -268,7 +268,7 @@ func LineDeckFiledUnanswered(who string, deckID int64, title string, threadID in
 	before := func(t string) string {
 		return fmt.Sprintf("%s filed \"%s\" without answering%s. This is not an approval, thread", who, t, left)
 	}
-	after := deckReadHint(threadID, deckID)
+	after := note + deckReadHint(threadID, deckID)
 	fixed := len(before("")+" \"") + len(fmt.Sprintf("\" (thread #%d)%s : GET /v2/threads/%d", threadID, after, threadID))
 	spot := max(BreadcrumbLineMax-fixed-min(len(collapseSpaces(subject)), doneSubjectKept), doneTitleMin)
 	return BreadcrumbLine(before(shortenRunes(title, spot)), threadID, subject, after)

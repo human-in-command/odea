@@ -55,7 +55,7 @@ func TestTheFilingSignalDescribesTheVersionFiledAndNamesTheDraft(t *testing.T) {
 	if _, err := svc.WarnDeckEnd(context.Background(), domain.Actor{Kind: domain.ActorOperator, UserID: 1, UserLogin: "bob"}, 10, 5, nil); err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"Title read", "Answered on version 1.", "Version 2 is a draft"} {
+	for _, want := range []string{"Title read", "on v1, v2 in draft"} {
 		if !strings.Contains(repo.line, want) {
 			t.Errorf("signal %q lacks %q", repo.line, want)
 		}

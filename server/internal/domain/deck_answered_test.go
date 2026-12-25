@@ -35,11 +35,11 @@ func TestFiledUnansweredLine(t *testing.T) {
 	kept := "kept"
 	panel := int64(1)
 	blocks := []Block{{ID: 1, Type: "text", Choices: choices}, {ID: 2, Type: "text", Choices: choices, Status: &kept}, {ID: 3, Type: "text", PanelID: &panel}}
-	line := LineDeckFiledUnanswered("alice", 7, "Plan", 345, "Subject", OpenChoices(blocks))
+	line := LineDeckFiledUnanswered("alice", 7, "Plan", 345, "Subject", OpenChoices(blocks), "")
 	if !strings.Contains(line, `alice filed "Plan" without answering (1 choice open). This is not an approval`) {
 		t.Errorf("line: %s", line)
 	}
-	if got := LineDeckFiledUnanswered("alice", 7, "Plan", 345, "Subject", 0); strings.Contains(got, "open)") {
+	if got := LineDeckFiledUnanswered("alice", 7, "Plan", 345, "Subject", 0, ""); strings.Contains(got, "open)") {
 		t.Errorf("no open choice: %s", got)
 	}
 }

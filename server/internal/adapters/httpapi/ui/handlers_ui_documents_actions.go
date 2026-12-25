@@ -129,10 +129,10 @@ func (h *Handler) prepareUIFileDocumentInputs(
 	ctx context.Context,
 	actor domain.Actor,
 	orderedKnown []DeckInboxItem,
-) ([]FileDocumentItem, error) {
+) ([]FileDocumentItem, map[int64]domain.Deck, error) {
 	humanAgentID, whoName, remarkPreps, err := h.loadFileRemarkPreps(ctx, actor, orderedKnown)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	out := make([]FileDocumentItem, 0, len(orderedKnown))
 	for _, it := range orderedKnown {
@@ -150,13 +150,14 @@ func (h *Handler) prepareUIFileDocumentInputs(
 				if emit {
 					_, rawEventData, err := domain.EncodeEventFields(eventData)
 					if err != nil {
-						return nil, fmt.Errorf("encode review exit event: %w", err)
+						return nil, nil, fmt.Errorf("encode review exit event: %w", err)
 					}
 					item.SystemMessage = &FileDeckSystemMessage{
 						Thread:        prep.thread,
 						CausedByAgent: humanAgentID,
 						Content:       content,
 						EventData:     rawEventData,
+						EarlierOnly:   eventData.EarlierOnly,
 					}
 				}
 			} else if notifyImmediate && !prep.silent {
@@ -165,13 +166,18 @@ func (h *Handler) prepareUIFileDocumentInputs(
 		}
 		out = append(out, item)
 	}
-	return out, nil
+	filed := make(map[int64]domain.Deck, len(remarkPreps))
+	for id, prep := range remarkPreps {
+		filed[id] = prep.deck
+	}
+	return out, filed, nil
 }
 
 func (h *Handler) dispatchFiledDeckNotifications(
 	ctx context.Context,
 	actor domain.Actor,
 	notifications []FileDocumentNotification,
+	filed map[int64]domain.Deck,
 ) []string {
 	woken := make([]string, 0)
 	for _, n := range notifications {
@@ -183,7 +189,7 @@ func (h *Handler) dispatchFiledDeckNotifications(
 			h.WakeHibernatedThread(ctx, n.ThreadID)
 		}
 		if h.deps.ContentActions != nil {
-			if names, err := h.deps.ContentActions.WarnDeckEnd(ctx, actor, n.ThreadID, n.DeckID); err == nil {
+			if names, err := h.deps.ContentActions.WarnDeckEnd(ctx, actor, n.ThreadID, n.DeckID, filedDeck(filed, n.DeckID)); err == nil {
 				woken = append(woken, names...)
 			}
 		}
@@ -243,7 +249,7 @@ func (h *Handler) HandleUIFileDocuments(w http.ResponseWriter, r *http.Request) 
 	}
 
 	orderedKnown, unknown := orderKnownDeckItems(wanted, items)
-	fileItems, err := h.prepareUIFileDocumentInputs(r.Context(), actor, orderedKnown)
+	fileItems, filed, err := h.prepareUIFileDocumentInputs(r.Context(), actor, orderedKnown)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -254,7 +260,7 @@ func (h *Handler) HandleUIFileDocuments(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	woken := h.dispatchFiledDeckNotifications(r.Context(), actor, res.Notifications)
+	woken := h.dispatchFiledDeckNotifications(r.Context(), actor, res.Notifications, filed)
 	httpx.WriteJSON(w, http.StatusOK, fileDocumentsResponseJSON{
 		Filed:   res.Filed,
 		Already: res.Already,
@@ -387,4 +393,11 @@ func (h *Handler) handleUIVisitDeck(w http.ResponseWriter, r *http.Request) {
 		OpenedAt:   nowISO,
 		News:       news.ToJSON(),
 	})
+}
+
+func filedDeck(filed map[int64]domain.Deck, id int64) *domain.Deck {
+	if d, ok := filed[id]; ok {
+		return &d
+	}
+	return nil
 }

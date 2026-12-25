@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"slices"
 	"testing"
 	"time"
 )
@@ -20,8 +21,9 @@ func TestAChoiceNotSentGoesWithTheNextVersion(t *testing.T) {
 		choice(3, &yes, sent, true),
 		choice(4, &no, later, false),
 		choice(5, &no, later, false),
+		choice(6, &yes, later, true),
 	}}
-	now := []Block{choice(1, nil, later, false), choice(2, &yes, later, false), choice(4, &yes, later, false)}
+	now := []Block{choice(1, nil, later, false), choice(2, &yes, later, false), choice(4, &yes, later, false), choice(6, &yes, later, false)}
 	got := UnsentEarlierChoices(now, earlier, []int64{human}, []DeckSend{{Round: 1, At: sent}}, 2)
 	ids := []int64{}
 	for _, c := range got.Choices {
@@ -30,8 +32,21 @@ func TestAChoiceNotSentGoesWithTheNextVersion(t *testing.T) {
 			t.Errorf("panel %d carried from version %d", c.Panel.ID, c.Round)
 		}
 	}
-	if len(ids) != 2 || ids[0]+ids[1] != 6 {
-		t.Errorf("carried %v, want panels 1 and 5", ids)
+	if !slices.Equal(ids, []int64{6, 5, 1}) && !slices.Equal(ids, []int64{1, 5, 6}) {
+		t.Errorf("carried %v, want panels 1, 5 and 6", ids)
+	}
+}
+
+func TestEachQuestionKeepsItsOwnChoiceFromAnEarlierVersion(t *testing.T) {
+	t.Parallel()
+	yes, no := "yes", "no"
+	at := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	asked := func(status *string, recordedAt int) Block {
+		return Block{ID: 1, Status: status, UpdatedBy: 7, UpdatedAt: at, RecordedAt: recordedAt, Revised: true}
+	}
+	got := UnsentEarlierChoices(nil, map[int][]Block{1: {asked(&yes, 2)}, 2: {asked(&no, 4)}}, []int64{7}, nil, 3)
+	if len(got.Choices) != 2 {
+		t.Errorf("carried %d choices, want one per question", len(got.Choices))
 	}
 }
 

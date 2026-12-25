@@ -48,6 +48,7 @@ func BuildDeckReviewExitMessage(threadID int64, deck domain.Deck, whoName string
 		ThreadID: threadID,
 		Title:    deck.Title,
 	}
+	eventData.EarlierOnly = !domain.FiledCarriesAnswer(deck, remarks, closedRound(deck))
 	head := fmt.Sprintf("%s finished with %q", whoName, deck.Title)
 	if shortSummary != "" {
 		head += fmt.Sprintf(" (%s)", shortSummary)

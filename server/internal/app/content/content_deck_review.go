@@ -147,7 +147,7 @@ func (s *Service) FinalizeDeckReviewExit(
 				return fmt.Errorf("file deck read on review exit: %w", err)
 			}
 			if effectiveMode != domain.DeckAccessModeRead {
-				if err := s.stores.DeckReviews.SetDeckStateOnReviewExit(txCtx, deck.ID, at.next, emit, now); err != nil {
+				if err := s.stores.DeckReviews.SetDeckStateOnReviewExit(txCtx, deck.ID, at.next, emit && !eventData.EarlierOnly, now); err != nil {
 					return fmt.Errorf("close deck round on review exit: %w", err)
 				}
 			}
