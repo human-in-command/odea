@@ -20,52 +20,62 @@ const universal = () => new Proxy(function stub() {}, {
   set: () => true,
 });
 
-function makeEl(tag = 'div') {
-  const children = [];
-  const attrs = new Map();
-  const classes = new Set();
-  const el = {
-    tagName: tag.toUpperCase(),
-    className: '',
-    textContent: '',
-    hidden: false,
-    disabled: false,
-    isConnected: true,
-    offsetParent: {},
-    offsetWidth: 40,
-    offsetHeight: 16,
-    clientWidth: 800,
-    clientHeight: 600,
-    parentNode: null,
-    style: {},
-    dataset: {},
-    children,
-    classList: {
+class FakeNode {
+  constructor(tag = 'div') {
+    const elListeners = new Map();
+    const attrs = new Map();
+    const classes = new Set();
+    this.tagName = tag.toUpperCase();
+    this.className = '';
+    this.textContent = '';
+    this.hidden = false;
+    this.disabled = false;
+    this.isConnected = true;
+    this.offsetParent = {};
+    this.offsetWidth = 40;
+    this.offsetHeight = 16;
+    this.clientWidth = 800;
+    this.clientHeight = 600;
+    this.parentNode = null;
+    this.style = {};
+    this.dataset = {};
+    this.children = [];
+    this.classList = {
       add: (c) => classes.add(c),
       remove: (c) => classes.delete(c),
       toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)),
       contains: (c) => classes.has(c),
-    },
-    setAttribute: (k, v) => attrs.set(k, v),
-    getAttribute: (k) => attrs.get(k),
-    append: (...nodes) => {
+    };
+    this.setAttribute = (k, v) => attrs.set(k, v);
+    this.getAttribute = (k) => attrs.get(k);
+    this.append = (...nodes) => {
       for (const n of nodes) {
-        if (n && typeof n === 'object') n.parentNode = el;
-        children.push(n);
+        if (n && typeof n === 'object') n.parentNode = this;
+        this.children.push(n);
       }
-    },
-    appendChild: (n) => {
-      if (n && typeof n === 'object') n.parentNode = el;
-      children.push(n);
+    };
+    this.appendChild = (n) => {
+      if (n && typeof n === 'object') n.parentNode = this;
+      this.children.push(n);
       return n;
-    },
-    remove: () => {},
-    closest: () => null,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-    getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 600 }),
-  };
-  return el;
+    };
+    this.remove = () => {};
+    this.closest = () => null;
+    this.addEventListener = (type, fn) => {
+      const list = elListeners.get(type) || [];
+      list.push(fn);
+      elListeners.set(type, list);
+    };
+    this.removeEventListener = () => {};
+    this.click = () => {
+      for (const fn of elListeners.get('click') || []) fn({ target: this });
+    };
+    this.getBoundingClientRect = () => ({ left: 0, top: 0, width: 800, height: 600 });
+  }
+}
+
+function makeEl(tag = 'div') {
+  return new FakeNode(tag);
 }
 
 class Vector2 {
@@ -171,12 +181,14 @@ globalThis.window = {
   addEventListener: globalThis.addEventListener,
   removeEventListener: () => {},
 };
+globalThis.Node = FakeNode;
 globalThis.document = {
   get hidden() { return env.hidden; },
   addEventListener() {},
   querySelector: () => null,
   querySelectorAll: () => [],
   createElement: (tag) => makeEl(tag),
+  createTextNode: (v) => Object.assign(makeEl('#text'), { textContent: String(v) }),
   documentElement: { classList: makeEl().classList, dataset: {} },
   head: { appendChild() {} },
 };
@@ -198,7 +210,7 @@ const { pickAt } = await import('../../../web/js/network/network-forest-picking.
 
 function resetFilterToAll() {
   const bar = createFilterBar('test-bar');
-  bar.el.children[0].onclick();
+  bar.el.children[0].click();
   return bar;
 }
 
@@ -313,9 +325,8 @@ test('odea:network-filter triggers feedForestNew immediately and dims out-of-fil
   assert.ok(colShader, 'columns shader exposes uFilter');
   assert.equal(colShader.uniforms.uFilter.value, 0, 'uFilter is 0 when no filter is active');
 
-  // Click "Working" button (index 1 in choices: all, working, job, hibernated, scheduled)
   const before = updates.length;
-  bar.el.children[1].onclick();
+  bar.el.children[1].click();
   assert.equal(updates.length, before + 1, 'odea:network-filter refreshes feedForestNew immediately');
 
   env.frames.at(-1)(1016);
@@ -324,8 +335,7 @@ test('odea:network-filter triggers feedForestNew immediately and dims out-of-fil
   assert.equal(tState[3], 1, 'kept column c1 has lit = 1');
   assert.equal(tState[7], 0, 'dimmed column c2 has lit = 0');
 
-  // Clear filter ("All" button)
-  bar.el.children[0].onclick();
+  bar.el.children[0].click();
   env.frames.at(-1)(1032);
   assert.equal(colShader.uniforms.uFilter.value, 0, 'clearing filter restores uFilter = 0 immediately');
 });
