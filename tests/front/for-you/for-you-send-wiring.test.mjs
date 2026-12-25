@@ -1,0 +1,121 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { installDom } from './for-you-fake-dom.mjs';
+
+globalThis.addEventListener ??= () => {};
+
+const tick = () => new Promise((resolve) => setImmediate(resolve));
+const settle = async () => { for (let i = 0; i < 10; i++) await tick(); };
+const press = (el) => el.dispatchEvent({ type: 'click', currentTarget: el, preventDefault() {}, stopPropagation() {} });
+
+function fakeServer(routes) {
+  const seen = [];
+  globalThis.fetch = async (path, init) => {
+    const key = `${init.method} ${String(path).split('?')[0]}`;
+    seen.push(key);
+    const answer = routes[key];
+    if (!answer || answer === 'down') throw new TypeError('network');
+    const [status, body] = answer;
+    return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+  };
+  return seen;
+}
+
+const question = { request_id: 41, thread_id: 3, thread_subject: 'S', author_handle: 'a@host', content: 'Ok?',
+  options: ['Yes', 'No'], created_at: '2026-01-01T00:00:00Z' };
+
+async function modules() {
+  const { ptState } = await import('../../../web/js/for-you/for-you-shared.js');
+  const { ptQuestion } = await import('../../../web/js/for-you/for-you-questions.js');
+  const { drawStack } = await import('../../../web/js/for-you/for-you-stack.js');
+  ptState.done.clear();
+  ptState.failed.clear();
+  ptState.inFlight.clear();
+  ptState.sends.clear();
+  ptState.current = null;
+  Object.assign(ptState.callbacks, { ptQuestion, ptWithdrawnHere: (rid) => ptState.done.add(rid),
+    followingRow: () => null, leaveFor: () => {} });
+  return { ptState, ptQuestion, drawStack };
+}
+
+test('a failed send keeps the words and says "Retry"; the retry reads first', async () => {
+  const { dom, restore } = installDom();
+  try {
+    const { ptState, ptQuestion } = await modules();
+    const seen = fakeServer({ 'POST /api/v3/ui/answer': 'down', 'GET /api/v3/ui/requests/41': 'down' });
+    const form = ptQuestion(question);
+    dom.makeEl('div').appendChild(form);
+    const field = form.querySelector('.pt-text');
+    field.value = 'mes mots';
+    const send = form.querySelector('.pt-reply .btn.primary');
+    press(send);
+    await settle();
+    assert.equal(send.textContent, 'Retry');
+    assert.match(form.querySelector('.pt-qstat').textContent, /Sending not confirmed: Odea does not answer/);
+    assert.equal(field.value, 'mes mots');
+    assert.equal(ptState.sends.size, 0);
+
+    const redrawn = ptQuestion(question);
+    assert.equal(redrawn.querySelector('.pt-reply .btn.primary').textContent, 'Retry');
+
+    seen.length = 0;
+    press(send);
+    await settle();
+    assert.deepEqual(seen, ['GET /api/v3/ui/requests/41'], 'nothing leaves while the server is silent');
+  } finally { restore(); }
+});
+
+test('already answered: "For You" moves on, the thread keeps the question under its veil', async () => {
+  const { dom, restore } = installDom();
+  try {
+    const { ptState, ptQuestion } = await modules();
+    fakeServer({ 'POST /api/v3/ui/answer': [409, { error: 'already_resolved', why: 'w', what_to_do: 'd' }] });
+    for (const inThread of [false, true]) {
+      ptState.done.clear();
+      const form = ptQuestion(question, { inThread });
+      const holder = dom.makeEl('div');
+      holder.appendChild(form);
+      form.querySelector('.pt-text').value = 'x';
+      press(form.querySelector('.pt-reply .btn.primary'));
+      await settle();
+      assert.equal(holder.querySelector('.pt-resolved-bar') !== null, inThread);
+      assert.equal(ptState.done.has(41), !inThread);
+    }
+  } finally { restore(); }
+});
+
+test('"Next", "Later" and a failed card go through the frieze and its label', async () => {
+  const { dom, restore } = installDom();
+  try {
+    const { ptState, drawStack } = await modules();
+    const opened = [];
+    Object.assign(ptState.callbacks, { followingRow: (rid) => `q${rid + 1}`, leaveFor: (key) => opened.push(key) });
+    ptState.data = { questions: [question, { ...question, request_id: 42 }] };
+    ptState.failed.set(41, { kind: 'not_sent', error: null });
+    const zone = dom.makeEl('div');
+    drawStack(zone);
+    const card = zone.querySelector('.pt-card.above');
+    assert.equal(card.querySelector('.pt-reply .btn.primary span').textContent, 'Retry');
+    press(zone.querySelector('.pt-g.suiv'));
+    press(zone.querySelector('.pt-g.tard'));
+    assert.deepEqual(opened, [`q${ptState.current + 1}`, `q${ptState.current + 1}`]);
+  } finally { restore(); }
+});
+
+test('what follows an answer is asked before the question leaves, and opened by the list', async () => {
+  const { restore } = installDom();
+  try {
+    const { ptState } = await import('../../../web/js/for-you/for-you-shared.js');
+    await import('../../../web/js/for-you/for-you.js');
+    ptState.done.clear();
+    ptState.sigRendered = null;
+    const asked = [];
+    const opened = [];
+    Object.assign(ptState.callbacks, {
+      followingRow: (rid) => { asked.push([rid, ptState.done.has(rid)]); return 'q42'; },
+      leaveFor: (key, wait) => opened.push([key, wait]),
+    });
+    ptState.callbacks.ptWithdrawnHere(41);
+    assert.deepEqual([asked, opened], [[[41, false]], [['q42', 450]]]);
+  } finally { restore(); }
+});

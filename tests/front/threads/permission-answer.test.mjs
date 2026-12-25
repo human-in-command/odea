@@ -99,3 +99,17 @@ test('another input redraws the card; age does not', () => {
   assert.notEqual(PT.forYouParts({ ...base, permissions: [alerte] }).top,
     PT.forYouParts({ ...base, permissions: [{ ...alerte, description: 'rm' }] }).top);
 });
+
+test('a choice leaves only while it can be chosen; a request over is told by its refusal', async () => {
+  const P = await import(new URL('../../../web/js/threads/permission-pure.js', import.meta.url).href);
+  const card = { options: ['allow', 'deny'], command_truncated: true };
+  assert.equal(P.sendable(P.buttonsState(card), 'allow'), false, 'the command is still folded');
+  assert.equal(P.sendable(P.buttonsState(card, { expanded: true }), 'allow'), true);
+  assert.equal(P.sendable(P.buttonsState({ options: ['allow', 'deny'], input_truncated: true }), 'allow'), false);
+  assert.equal(P.sendable(P.buttonsState(card), 'deny'), true);
+  assert.equal(P.sendable(P.buttonsState(card), null), false);
+  for (const code of ['already_closed_request', 'already_decided', 'expired', 'session_ended', 'not_found']) {
+    assert.equal(P.isOver(code), true, code);
+  }
+  assert.equal(P.isOver('input_changed'), false);
+});

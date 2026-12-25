@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {
   NO_HISTORY, mergePage, settledBy, settledByThread, threadNote, answerWords, friezeRows, emphasis,
   arrowTarget, dayMark, projectColor, openingKey, waitingKey, nextKey, waitingProjects, filterRows, REQUESTS, requestCount, headlineCount, shownThreads, splitQuestion, distance,
+  permissionRows,
 } from '../../../web/js/for-you/for-you-frieze-pure.js';
 
 const item = (id, more = {}) => ({ request_id: id, thread_id: 1, thread_subject: 'S', content: `**Question ${id}?**`,
@@ -80,9 +81,9 @@ test('what stops an agent comes before the questions', () => {
   const system = (/** @type {string} */ key, /** @type {boolean} */ urgent) => ({ key, kind: 'system', rid: null, title: key, author: '1', subject: '', at: '', urgent });
   const rows = friezeRows({ items: [] }, {
     waiting: [{ request_id: 1, subject: 'q', created_at: '2026-01-01T10:00:00Z' }],
-    later: [], done: new Set(), system: [system('sys-compactions', false), system('sys-permissions', true)],
+    later: [], done: new Set(), system: [system('sys-compactions', false), ...permissionRows([{ id: 4 }], String, String)],
   }, (g) => g);
-  assert.deepEqual(rows.map((r) => r.kind === 'head' ? r.key : r.rid ?? r.key), ['h-waiting', 'sys-permissions', 1, 'sys-compactions']);
+  assert.deepEqual(rows.map((r) => r.kind === 'head' ? r.key : r.rid ?? r.key), ['h-waiting', 'perm-4', 1, 'sys-compactions']);
 });
 
 test('the arrows step over headings', () => {
@@ -113,9 +114,9 @@ test('what expires with an agent waiting comes before the approvals', () => {
   const system = (/** @type {string} */ key) => ({ key, kind: 'system', rid: null, title: key, author: '1', subject: '', at: '', urgent: true });
   const rows = friezeRows({ items: [] }, {
     waiting: [], later: [], done: new Set(),
-    system: [system('sys-unapproved_repositories'), system('sys-permissions'), system('sys-disconnections')],
+    system: [system('sys-unapproved_repositories'), system('sys-disconnections'), ...permissionRows([{ id: 4 }], String, String)],
   }, (g) => g);
-  assert.deepEqual(rows.slice(1).map((r) => r.key), ['sys-permissions', 'sys-disconnections', 'sys-unapproved_repositories']);
+  assert.deepEqual(rows.slice(1).map((r) => r.key), ['perm-4', 'sys-disconnections', 'sys-unapproved_repositories']);
 });
 
 test('a question without a title fills its row with what follows', () => {
@@ -138,7 +139,7 @@ test('a project keeps its color, and none is gold', () => {
 test('on arrival: a waiting permission, else the oldest waiting question', () => {
   const rows = [row('h-waiting', 'head'), row('q9', 'waiting'), row('q4', 'waiting'), row('h-past', 'head'), row('q2', 'past')];
   assert.equal(openingKey(rows), 'q4');
-  assert.equal(openingKey([row('sys-permissions', 'system'), ...rows]), 'sys-permissions');
+  assert.equal(openingKey([{ key: 'perm-4', kind: 'permission', rid: null }, ...rows]), 'perm-4');
   assert.equal(openingKey([row('h-past', 'head'), row('q2', 'past')]), 'q2');
   assert.equal(openingKey([]), null);
 });
@@ -168,4 +169,26 @@ test('coming back keeps a waiting question open and forgets a settled one', () =
   assert.equal(waitingKey(rows, 'sys-permissions'), 'sys-permissions');
   assert.equal(waitingKey(rows, 'q1'), null);
   assert.equal(waitingKey(rows, 'q9'), null);
+});
+
+test('one row per permission, named by its session and repository', () => {
+  const rows = permissionRows([{ id: 4, since: 's', repo: 'r' }, { id: 'activity-2' }], () => 'Analyst', () => 'Allow?');
+  assert.deepEqual(rows.map((r) => [r.key, r.kind, r.subject, r.author, r.title, r.urgent]), [
+    ['perm-4', 'permission', 'Analyst', 'r', 'Allow?', true], ['perm-activity-2', 'permission', 'Analyst', '', 'Allow?', true]]);
+});
+
+test('permissions take their turn in "Next": above the newest question, then the oldest again', () => {
+  const perm = (/** @type {string} */ key) => ({ key, kind: 'permission', rid: null });
+  const rows = /** @type {any[]} */ ([perm('perm-1'), perm('perm-2'), row('q9', 'waiting'), row('q4', 'waiting')]);
+  assert.equal(nextKey(rows, 'q9'), 'perm-2');
+  assert.equal(nextKey(rows, 'perm-2'), 'perm-1');
+  assert.equal(nextKey(rows, 'perm-1'), 'q4');
+});
+
+test('each permission counts among the requests and stays under every project', () => {
+  const rows = /** @type {any[]} */ ([{ key: 'perm-1', kind: 'permission', author: 'repo' },
+    { key: 'sys-join_requests', kind: 'system', author: '3' }, row('q9', 'waiting', 'one'), row('q4', 'waiting', 'two')]);
+  assert.equal(requestCount(rows), 4);
+  assert.deepEqual(filterRows(rows, 'two').map((r) => r.key), ['perm-1', 'sys-join_requests', 'q4']);
+  assert.deepEqual(filterRows(rows, REQUESTS).map((r) => r.key), ['perm-1', 'sys-join_requests']);
 });

@@ -48,7 +48,7 @@ import { PROGRESS_CHECK, ptQuestion } from './for-you-questions.js';
 import { ptThreadsReplies } from './for-you-threads.js';
 import { createHeldPaint } from './for-you-paint-pure.js';
 import { afterStack, drawStack } from './for-you-stack.js';
-import { followPile, travelPile, forgetFrieze, mountFrieze, refreshFrieze, wholeTitle, WIDE } from './for-you-frieze.js';
+import { followPile, travelPile, followingRow, leaveFor, forgetFrieze, mountFrieze, refreshFrieze, wholeTitle, WIDE } from './for-you-frieze.js';
 import { deckEntries, plainDecks } from './for-you-deck-pure.js';
 import {
   ptAlertsContext, updateForYouGauges, ptAssemblages, ptCompactions, ptDisconnections, ptHandoff,
@@ -117,9 +117,11 @@ function ptBusy(navigation, root) {
 function ptWithdrawnHere(rid, /** @type {number | string} */ doneKey = rid) {
   const drawn = ptState.sigRendered;
   const aDay = drawn !== null && ptParts().top === drawn.top;
+  const next = ptState.callbacks.followingRow(rid);
   ptState.done.add(doneKey);
+  if (next) ptState.callbacks.leaveFor(next, 450);
   if (aDay) { drawn.top = ptParts().top; ptUpdateOnPlace(); }
-  afterStack(rid);
+  if (!next) afterStack(rid);
 }
 
 /**
@@ -327,7 +329,10 @@ addEventListener('odea:values', (ev) => {
  */
 function ptCollect(questions) {
   const aliveOnes = new Set(questions.map((q) => String(q.request_id)));
+  const waits = new Set((ptData?.permissions || []).map((p) => `perm-${p.id}`));
+  for (const key of ptState.permSettled) if (!waits.has(key)) ptState.permSettled.delete(key);
   for (const s of [ptState.expanded, ptState.multi]) for (const rid of s) if (!aliveOnes.has(String(rid))) s.delete(rid);
+  for (const rid of ptState.failed.keys()) if (!aliveOnes.has(String(rid))) ptState.failed.delete(rid);
   try {
     for (let i = localStorage.length - 1; i >= 0; i--) {
       const k = localStorage.key(i);
@@ -405,7 +410,7 @@ function renderForYou(/** @type {boolean} */ navigation) {
 
   const steps = h('div', { class: 'pt-steps' });
   if (nd) steps.appendChild(ptDisconnections(deco));
-  if (np) steps.appendChild(ptPermissions(data.permissions));
+  if (np && !WIDE.matches) steps.appendChild(ptPermissions(data.permissions));
   if (nlcCards) steps.appendChild(ptLaunchConsents(data.launch_consents || []));
   if (npa) steps.appendChild(ptProjectAlerts(data.project_alerts));
   if (nc) steps.appendChild(ptCompactions(data.compactions));
@@ -465,6 +470,8 @@ Object.assign(ptState.callbacks, {
   ptPost,
   stackDrawn: followPile,
   travelPile,
+  followingRow,
+  leaveFor,
   redraw: () => renderForYou(false),
 });
 

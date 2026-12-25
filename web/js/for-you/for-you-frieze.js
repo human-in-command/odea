@@ -8,8 +8,9 @@
  * Never imports `for-you.js`.
  */
 
-import { $, api, clear, errorBox, h, sessionStyle } from '../core/core.js';
+import { $, api, clear, doSessionName, errorBox, h, sessionStyle } from '../core/core.js';
 import { rememberRefs } from '../messages/messages.js';
+import { permissionKey, permissionPane, permissionTitle } from './for-you-permission.js';
 import { currentAppLanguage, tp } from '../i18n/i18n-pure.js';
 import { ptState, readLater, writeLater, ptReadDraft } from './for-you-shared.js';
 import { bringBackLate } from './for-you-pure.js';
@@ -25,6 +26,7 @@ import { t } from '../i18n/i18n.js';
 import { formatDayMonth, formatHourMinute } from '../core/formats-pure.js';
 import {
   FRIEZE_QUERY, NO_HISTORY, mergePage, friezeRows, emphasis, arrowTarget, dayMark, headlineCount, distance, openingKey, waitingKey, nextKey, waitingProjects, filterRows, REQUESTS, requestCount,
+  permissionRows, SYSTEM_SECTIONS, URGENT,
 } from './for-you-frieze-pure.js';
 
 /** @typedef {import('./for-you-frieze-pure.js').Row} Row */
@@ -34,8 +36,6 @@ export const WIDE = window.matchMedia(FRIEZE_QUERY);
 const PAGE = 100;
 /** How close to an end of what is read the chosen row asks for more. */
 const NEAR_ROWS = 8;
-/** What stops somebody until the human acts: at the head of "waiting". */
-const URGENT = new Set(['pending_agent_invites', 'gateway_proposals', 'unapproved_repositories', 'permissions', 'disconnections']);
 
 const view = {
   history: NO_HISTORY,
@@ -54,6 +54,7 @@ const view = {
   drawn: '',     // the rows as last painted
   waitingSig: '', // the waiting set the history was last read for
   failed: /** @type {Parameters<typeof errorBox>[0] | null} */ (null), // the last read of the history
+  leaving: false,
 };
 
 const geometry = () => view.sizes || measure();
@@ -122,7 +123,7 @@ export function wholeTitle(usual, decisions) {
 
 /** The filter changed, or the session ended: nothing read before stays, on screen either. */
 export function forgetFrieze() {
-  for (const node of document.querySelectorAll('#view-pourtoi :is(.pt-fr-list, .pt-fr-head-bar, .pt-os, .pt-fr-past, .pt-fr-failed)')) node.remove();
+  for (const node of document.querySelectorAll('#view-pourtoi :is(.pt-fr-list, .pt-fr-head-bar, .pt-os, .pt-fr-past, .pt-fr-perm, .pt-fr-failed)')) node.remove();
   view.epoch++;
   view.history = NO_HISTORY;
   view.rows = [];
@@ -133,6 +134,8 @@ export function forgetFrieze() {
   view.waitingSig = '';
   view.failed = null;
   view.list = null;
+  view.leaving = false;
+  permissions.reset();
 }
 
 // -- rows -----------------------------------------------------------------------------
@@ -142,25 +145,12 @@ function systemRows() {
   const data = /** @type {Record<string, any>} */ (ptState.data || {});
   const row = (/** @type {string} */ key, /** @type {string} */ title, /** @type {string} */ subject, /** @type {string} */ target) => (
     /** @type {Row} */ ({ key, kind: 'system', rid: null, title, author: subject, subject: '', at: '', target }));
-  const sections = /** @type {[string, string, string][]} */ ([
-    ['pending_agent_invites', 'frise.sys_invites', '.pt-pinv-card[data-inv-id]'],
-    ['gateway_proposals', 'frise.sys_gateway', '.pt-gwp-card'],
-    ['unapproved_repositories', 'frise.sys_repositories', '.pt-repo-card'],
-    ['permissions', 'frise.sys_permissions', '.pt-permissions'],
-    ['disconnections', 'frise.sys_disconnections', '.pt-deconnexions'],
-    ['launch_consents', 'frise.sys_consents', '.pt-consents'],
-    ['project_alerts', 'frise.sys_project_alerts', '[data-project-alert]'],
-    ['compactions', 'frise.sys_compactions', '.pt-compactions [data-aid]'],
-    ['join_requests', 'frise.sys_join', '[data-fid]'],
-    ['abandoned_handoffs', 'frise.sys_handoffs', '[data-relais]'],
-    ['enrollments', 'frise.sys_enrollments', '[data-enr]'],
-    ['new_logins', 'frise.sys_logins', '[data-cid]'],
-    ['factor_changes', 'frise.sys_factors', '[data-eid]'],
-  ]);
   /** @type {Row[]} */
-  const out = sections.filter(([k]) => (data[k] || []).length)
+  const out = SYSTEM_SECTIONS.filter(([k]) => (data[k] || []).length)
     .map(([k, title, target]) => ({ ...row(`sys-${k}`, tp(title), String(data[k].length), target),
       urgent: URGENT.has(k) }));
+  const permissions = (data.permissions || []).filter((/** @type {any} */ p) => !ptState.permSettled.has(permissionKey(p)));
+  out.push(...permissionRows(permissions, doSessionName, permissionTitle));
   for (const d of plainDecks(data)) out.push(row(`doc-${d.id}`, d.title, d.thread_subject, `[data-doc="${d.id}"]`));
   return out;
 }
@@ -198,14 +188,14 @@ function rowNode(row, index) {
   if (row.kind === 'head') return h('div', { class: 'pt-fr-head', dataset: { key: row.key }, role: 'presentation', text: row.title });
   const chosen = row.key === view.selected;
   // a request of the system says what it is, then how many
-  const named = row.kind !== 'system' && !!row.author;
+  const named = row.kind === 'permission' || (row.kind !== 'system' && !!row.author);
   return h('div', { class: `pt-fr-row ${row.kind} step-${emphasis(index, selectedIndex())}` + (row.by ? ` by-${row.by}` : ''),
     style: `--away:${distance(index, selectedIndex())};${tint(row.color)}`,
     role: 'option', id: `pt-fr-${row.key}`, 'aria-selected': String(chosen), dataset: { key: row.key } },
   timeNode(row, view.rows[index - 1]),
   h('span', { class: 'pt-fr-mark', 'aria-hidden': 'true' }, h('i', {})),
   h('span', { class: 'pt-fr-text' },
-    h('span', { class: 'pt-fr-who' }, named ? row.subject : row.title, named ? h('small', { text: row.author }) : null),
+    h('span', { class: 'pt-fr-who' }, named ? row.subject : row.title, named && row.author ? h('small', { text: row.author }) : null),
     h('span', { class: 'pt-fr-q', text: named ? row.title : '' }),
     h('span', { class: 'pt-fr-meta' }, rowMeta(row))));
 }
@@ -277,14 +267,16 @@ function shownRows() {
     : !all.some((r) => r.kind === 'waiting' && r.project === view.project);
   if (view.project && gone) view.project = null;
   const rows = filterRows(all, view.project);
-  const kept = !rows.some((r) => r.key === view.selected) && drafting() && all.find((r) => r.key === view.selected);
+  if (rows.some((r) => r.key === view.selected)) return rows;
+  const kept = permissions.kept(view.selected) || (drafting() && all.find((r) => r.key === view.selected));
   return kept ? [kept, ...rows] : rows;
 }
 
 /** New rows: the chosen one stays on the middle line, whatever arrives around it. */
 function update() {
   // a read arriving during a motion neither stops it nor changes where it ends
-  if (running()) { view.stale = true; return; }
+  if (running() || view.leaving) { view.stale = true; return; }
+  permissions.watch(view.rows[selectedIndex()], buildRows);
   view.rows = shownRows();
   ensureSelected();
   drawHead();
@@ -296,6 +288,34 @@ function update() {
   }
   showSelected();
 }
+
+/**
+ * @param {number} rid
+ */
+export function followingRow(rid) {
+  if (!WIDE.matches || !view.list?.isConnected || !$('#view-pourtoi.on')) return null;
+  return view.rows[selectedIndex()]?.rid === rid ? nextKey(view.rows, view.selected) : null;
+}
+
+/**
+ * @param {string} key
+ * @param {number} [wait]
+ */
+export function leaveFor(key, wait = 0) {
+  view.leaving = true;
+  const go = () => { view.leaving = false; openRow(key); ptState.callbacks.ptUpdateOnPlace?.(); };
+  if (wait) setTimeout(go, wait);
+  else go();
+}
+
+const permissions = permissionPane({
+  open: () => view.rows[selectedIndex()],
+  nextFrom: (key) => (view.selected === key ? nextKey(view.rows, key) : null),
+  leave: leaveFor,
+  update,
+  show: showSelected,
+  resized: drawOpen,
+});
 
 /** The filter by project, under the title. */
 function drawHead() {
@@ -336,14 +356,16 @@ function showSelected() {
   const shown = $('.pt-fr-past', main);
   const same = shown && read && shown.dataset.key === row.key && shown.dataset.sig === JSON.stringify(item);
   if (shown && !same) shown.remove();
-  zone.hidden = read || !!section;
+  const permission = permissions.show(main, zone, row);
+  zone.hidden = read || permission || !!section;
   if (read && !same) {
     const card = pastCard(item);
     card.dataset.key = row.key;
     card.dataset.sig = JSON.stringify(item);
     zone.before(card);
   }
-  if (read) offerNext(main);
+  const settled = read ? $('.pt-fr-past', main) : permission ? $('.pt-fr-perm', main) : null;
+  if (settled) offerNext(settled);
   drawOpen();
   for (const step of /** @type {const} */ ([-1, 1])) {
     const at = selectedIndex();
@@ -359,10 +381,8 @@ function prepare(row) {
   if (q) warmImages(q.content);
 }
 
-/** A settled question keeps "Next" while another one waits. */
-function offerNext(/** @type {HTMLElement} */ main) {
-  const card = $('.pt-fr-past', main);
-  if (!card) return;
+/** A settled question and a permission keep "Next" while another one waits. */
+function offerNext(/** @type {HTMLElement} */ card) {
   for (const old of card.querySelectorAll(':scope > .pt-actions')) old.remove();
   const key = nextKey(view.rows, view.selected);
   if (key) {
@@ -378,6 +398,7 @@ function unshow(/** @type {HTMLElement} */ node) {
 
 /** The host of the open row: the card, a settled one, or the block of a system request. */
 const openCard = () => $('#view-pourtoi .pt-main > .pt-fr-past')
+  || $('#view-pourtoi .pt-main > .pt-fr-perm')
   || $('#view-pourtoi .pt-fr-shown') || $('#view-pourtoi .pt-stack:not([hidden]) .pt-card.above');
 
 /** Sizes the open card on the middle line and draws the shape around it and its row. */
@@ -395,7 +416,7 @@ function drawOpen() {
 /** @param {HTMLElement | null} host @param {Row | undefined} row */
 function outsideFilter(host, row) {
   for (const old of document.querySelectorAll('#view-pourtoi .pt-fr-outside')) old.remove();
-  if (!host || !row || !view.project || row.kind === 'system' || row.project === view.project) return;
+  if (!host || !row || !view.project || row.kind === 'system' || row.kind === 'permission' || row.project === view.project) return;
   const line = h('p', { class: 'pt-fr-outside', role: 'status', text: tp('frise.outside_filter') });
   const who = host.querySelector(':scope > .pt-cwho');
   if (who) who.after(line);
@@ -409,7 +430,7 @@ function outsideFilter(host, row) {
 export function openRow(key) {
   const row = view.rows.find((r) => r.key === key);
   if (!row || row.kind === 'head') return;
-  if (row.urgent && !sectionOf(row)) ptState.callbacks.redraw?.();
+  if (row.kind === 'system' && row.urgent && !sectionOf(row)) ptState.callbacks.redraw?.();
   const section = row.kind === 'system' ? sectionOf(row) : null;
   // the blocks kept above the card are only reached, not opened
   if (row.kind === 'system' && !section) { goToSystem(row); return; }
@@ -452,7 +473,8 @@ function followTop() {
   const row = view.rows.find((r) => r.rid === rid);
   const chosen = view.rows[selectedIndex()];
   // a settled question or a system request being read stays until another row is chosen
-  const held = !!chosen && (chosen.kind === 'past' || (chosen.kind === 'system' && !!chosen.urgent));
+  const held = !!chosen && (chosen.kind === 'past' || chosen.kind === 'permission'
+    || (chosen.kind === 'system' && !!chosen.urgent));
   if (row && !held) view.selected = row.key;
   view.rows = shownRows();
   drawHead();
@@ -461,7 +483,7 @@ function followTop() {
 
 /** The pile was redrawn by one of its own gestures: the list follows its top card. */
 export function followPile() {
-  if (WIDE.matches && view.list && !view.moving) travel(followTop);
+  if (WIDE.matches && view.list && !view.moving && !view.leaving) travel(followTop);
 }
 
 /** A gesture that takes the top card away: beside the list it is the same motion (#2359). */

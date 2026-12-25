@@ -119,6 +119,23 @@ export function buttonsState(card, { expanded = false, inFlight = false } = {}) 
 }
 
 /**
+ * @param {ReturnType<typeof buttonsState>} state
+ * @param {string|null|undefined} decision
+ * @returns {boolean}
+ */
+export function sendable(state, decision) {
+  if (decision === 'deny') return state.deny.visible;
+  return decision === 'allow' && state.allow.visible && state.allow.action === 'allow';
+}
+
+const OVER = new Set(['already_closed_request', 'already_decided', 'expired', 'session_ended', 'not_found']);
+
+/** @param {unknown} code */
+export function isOver(code) {
+  return OVER.has(String(code));
+}
+
+/**
  * The body of `POST /api/v3/ui/permissions/{id}/answer`. The reason only leaves with a denial
  * (it is passed to the session). Never another field: neither a permanent rule nor a mode
  * change.
