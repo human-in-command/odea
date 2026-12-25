@@ -14,6 +14,7 @@ const { setCurrent } = await load('shell/state.js');
 const { graph } = await load('network/network-graph.js');
 const { stepCircuitCamera } = await load('network/network-circuit-camera.js');
 const { resolveCircuitNames } = await load('network/network-circuit-names.js');
+const { CITY, CIRCUIT } = await load('network/network-render-views.js');
 const { activateNode, onNodeHover } = await load('network/network-pointer.js');
 
 const V = createFakeVendor3D();
@@ -121,6 +122,10 @@ test('no name is written on the ground of the human', () => {
   const human = label('h:me', { hum: true, y: 210 });
   resolveCircuitNames([thread, human], 800, 500, null, []);
   assert.equal(thread.el.style.opacity, '0', 'the name of the thread leaves the human alone');
+});
+
+test('the human of a Circuit is the orb and ring of City', () => {
+  assert.equal(CIRCUIT.humain, CITY.humain);
 });
 
 test('two fingers slide what is looked at, as they zoom', () => {

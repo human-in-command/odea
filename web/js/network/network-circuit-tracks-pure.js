@@ -7,6 +7,9 @@ export const CIRCUIT_GROUNDS = { clear: 210, behind: 130, plate: 105 };
 export const CIRCUIT_HUMAN = 19;
 export const CIRCUIT_SPREAD = 0.98;
 
+/** @param {number} way the message's way (-1 back, 0 at rest, 1 carried) @param {number} heat the activity of the last hour */
+export const trackLift = (way, heat) => (way > 0 ? 0.55 : 0.45 * heat);
+
 /** @param {number} who those who take part, the human included */
 export const circuitTrackWidth = (who) => 1.2 + Math.min(9, 1.8 + 2.2 * (who - 2));
 

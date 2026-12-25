@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { G5 } from '../../../web/js/network/network-g5-measures-pure.js';
-import { CIRCUIT_GOLD_HOT } from '../../../web/js/network/network-palette-pure.js';
-import { circuitSeating, circuitShownTracks, circuitTrackWidth, trackHeat, trackOpacity, CIRCUIT_GROUNDS, CIRCUIT_HUMAN, CIRCUIT_ROUTING, CIRCUIT_SPREAD } from '../../../web/js/network/network-circuit-tracks-pure.js';
+import { CIRCUIT_GOLD_HOT, CIRCUIT_GOLD_LIT } from '../../../web/js/network/network-palette-pure.js';
+import { circuitSeating, circuitShownTracks, circuitTrackWidth, trackHeat, trackOpacity, CIRCUIT_GROUNDS, CIRCUIT_HUMAN, CIRCUIT_ROUTING, CIRCUIT_SPREAD, trackLift } from '../../../web/js/network/network-circuit-tracks-pure.js';
 import { ROUND, clearSpot, lengthOf, pointAt, trackRouter, waysOf } from '../../../web/js/network/network-city-tracks-pure.js';
 import { placeCircuitGrounds, planCity } from '../../../web/js/network/network-city-plan-pure.js';
 
@@ -19,6 +19,13 @@ test('brightness rises with the messages of the last hour, in five steps, the hu
 
 test('the room between two sessions of a Circuit is City\'s compact density, whatever the project size', () => {
   assert.equal(CIRCUIT_SPREAD, 0.98);
+});
+
+test('a human track lightens while a message is carried or the place is busy, in the dark theme', () => {
+  assert.deepEqual([trackLift(1, 0), trackLift(0, 0), trackLift(0, 1)], [0.55, 0, 0.45]);
+  const lum = (hex) => [1, 3, 5].reduce((s, i) => s + parseInt(hex.slice(i, i + 2), 16), 0);
+  assert.ok(lum(CIRCUIT_GOLD_LIT) > lum(CIRCUIT_GOLD_HOT), 'the lit gold is brighter than the rest gold');
+  assert.notEqual(CIRCUIT_GOLD_LIT, CIRCUIT_GOLD_HOT);
 });
 
 test('the human\'s ground tracks are a luminous warm gold in the dark theme', () => {

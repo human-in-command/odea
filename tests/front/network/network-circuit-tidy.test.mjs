@@ -8,6 +8,7 @@ import { CIRCUIT_SPREAD } from '../../../web/js/network/network-circuit-tracks-p
 import { G5 } from '../../../web/js/network/network-g5-measures-pure.js';
 
 const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const closest = (seats) => { const all = [...seats.values()]; let m = Infinity; for (const [i, p] of all.entries()) for (const q of all.slice(i + 1)) m = Math.min(m, far(p, q)); return m; };
 const session = (i) => ({ id: `s:${i}`, code: `${i}`, chain: `${i}`, launcher: i ? '0' : null, started: i + 1 });
 const day = (n = 24) => Array.from({ length: n }, (_, i) => session(i));
 const NETS = Array.from({ length: 8 }, (_, i) => ({ id: `t${i}`, ends: [`s:${i + 1}`, `s:${i + 13}`] }));
@@ -112,4 +113,15 @@ test('a tidying leaves the room between two sessions', () => {
   const least = sessionSpacing(RULE) * 0.74 * CIRCUIT_SPREAD / 0.86;
   const all = [...places(members, tidy).values()];
   for (const [i, p] of all.entries()) for (const q of all.slice(i + 1)) assert.ok(far(p, q) >= least - 1e-9, `${far(p, q)} ${least}`);
+});
+
+test('a Circuit keeps about 14 % more room than City, planned or tidied', () => {
+  const members = day(), CITY_ROOM = 0.86, CITY = { ...G5, nets: NETS };
+  const cityKept = members.reduce((kept, _, i) => planCity(members.slice(0, i + 1).map((x) => ({ ...x })), CITY, kept).kept, undefined);
+  const cityPlan = closest(planCity(members.map((x) => ({ ...x })), CITY, cityKept).kept.seats);
+  const circuitPlan = closest(planCity(members.map((x) => ({ ...x })), RULE, filled(members)).kept.seats);
+  const circuitTidy = closest(tidyCity(members.map((x) => ({ ...x })), RULE, filled(members)).seats);
+  const near = (ratio) => Math.abs(ratio - 0.98 / CITY_ROOM) < 0.03;
+  assert.ok(near(circuitPlan / cityPlan), `planned ${circuitPlan / cityPlan}`);
+  assert.ok(near(circuitTidy / cityPlan), `tidied ${circuitTidy / cityPlan}`);
 });
