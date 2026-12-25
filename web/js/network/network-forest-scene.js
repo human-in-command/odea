@@ -3,8 +3,8 @@
 import { currentAppLanguage, tp } from '../i18n/i18n-pure.js';
 import { motionMs, ZOOM_EASE_MS } from './network-view-gestures-pure.js';
 import {
-  approachInstant, bandMove, bandShift, DISTANCE, easeToFrame, eyeOf, FLY_EASE_MS, flyStep, HOME, hourCandidates, hourStep, hourTicks,
-  INSTANT_EASE_MS, levelOf, playedTo, rayToPlane, skyTarget, clamp, UNIT, zoomAround, zoomStep,
+  approachInstant, bandMove, bandShift, DISTANCE, easeToFrame, eyeOf, FLY_EASE_MS, flyStep, HOME, homeTarget, hourCandidates, hourStep,
+  hourTicks, INSTANT_EASE_MS, levelOf, playedTo, rayToPlane, skyTarget, clamp, UNIT, zoomAround, zoomStep,
 } from './network-forest-camera-pure.js';
 import { focusStep, viewShown } from './network-forest-look-pure.js';
 import { frameOfChoice, pickAt, screenOf } from './network-forest-picking.js';
@@ -142,7 +142,7 @@ function step(v, now) {
   }
   s.goal = clamp(s.goal, v.first, 0);
   if (s.fly) {
-    const next = flyStep(s, s.fly, dt, motionMs(REDUCED, FLY_EASE_MS));
+    const next = flyStep(s, s.fly.home ? homeTarget(s.at) : s.fly, dt, motionMs(REDUCED, FLY_EASE_MS));
     Object.assign(s, next.camera);
     if (next.arrived) s.fly = null;
   }
@@ -479,6 +479,15 @@ function buildModel(v, nowMs) {
   if (v.heads) v.heads.uniforms.uFilter.value = v.keptColumns ? 1 : 0;
   buildMessagesOf(v, { chains, colour, placed: step.shown, minute: Math.floor(Date.now() / MINUTE) * MINUTE });
   if (v.state.pick) v.state.pick = keptPick(v.state.pick, v.keptColumns, v.msg ? v.msg.threads : []);
+}
+
+export function reframeForest() {
+  if (!view) return;
+  const s = view.state;
+  s.fly = { home: true };
+  s.frameTo = null;
+  s.zoomLeft = 0;
+  s.zoomPivot = null;
 }
 
 export function closeForestNew() {
