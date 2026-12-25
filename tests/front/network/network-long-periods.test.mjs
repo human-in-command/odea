@@ -362,9 +362,9 @@ cas('relative size: square root up to 24 h, logarithm beyond; capped at 1', () =
 
 cas('permanent labels: live, humans and largest only', () => {
   const nodes = [
-    { id: 'h', humain: true, poids: 0 },
-    { id: 'v', vivant: true, poids: 1 },
-    { id: 'a', poids: 50 }, { id: 'b', poids: 40 }, { id: 'c', poids: 30 }, { id: 'd', poids: 2 },
+    { id: 'h', human: true, weight: 0 },
+    { id: 'v', live: true, weight: 1 },
+    { id: 'a', weight: 50 }, { id: 'b', weight: 40 }, { id: 'c', weight: 30 }, { id: 'd', weight: 2 },
   ];
   assert.deepEqual([...R.permanentTags(nodes, 2)].sort(), ['a', 'b', 'h', 'v']);
 });

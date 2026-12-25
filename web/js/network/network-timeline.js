@@ -173,7 +173,7 @@ export function createTimeline(ctx) {
 /**
  * The bars and labels of the period.
  * @param {ReadWindow} w
- * @param {{ hist: TokensHistory | null | undefined, tronquee?: boolean } | null | undefined} read the tokens read by the window, if any
+ * @param {{ hist: TokensHistory | null | undefined, truncated?: boolean } | null | undefined} read the tokens read by the window, if any
  * @param {() => string} periodLabel
  */
 export function renderTimeline(w, read, periodLabel) {
@@ -192,7 +192,7 @@ export function renderTimeline(w, read, periodLabel) {
     style: `height:${n ? Math.max(12, Math.round((n / tmax) * 100)) : 0}%` })) : []);
   timeline.start.textContent = startLabel(w);
   timeline.rail.setAttribute('aria-valuemax', String(Math.max(0, w.buckets - 1)));
-  const tokensLine = tokensTitle(tmax ? kTokens(tokens.reduce((a, b) => a + b, 0)) : '', !!(read && read.tronquee));
+  const tokensLine = tokensTitle(tmax ? kTokens(tokens.reduce((a, b) => a + b, 0)) : '', !!(read && read.truncated));
   timeline.el.title = tp('net.timeline_tip', { periode: periodLabel(), tranche: sliceText(w) })
     + (cityTexts ? tp('net.timeline_tip_city') : replayByStroke(w.threads)
       ? tp('net.timeline_tip_edges')

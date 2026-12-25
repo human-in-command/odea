@@ -44,8 +44,8 @@ import { withSomeoneElse } from './network-g5-pure.js';
  * filled by `resolveTags` or `resolveTagsG5` before being read.
  * @typedef {{el: TagElement, key: string, x: number, y: number, dCam: number, hum: boolean,
  *   armed: boolean, nx: number, ny: number, r: number,
- *   w: number, h: number, sess: boolean, fil: boolean, level: number,
- *   leads: boolean, first: boolean, repo: string|null, garde: boolean, travaille: boolean, actif: boolean}} PendingTag
+ *   w: number, h: number, sess: boolean, thread: boolean, level: number,
+ *   leads: boolean, first: boolean, repo: string|null, guard: boolean, working: boolean, active: boolean}} PendingTag
  */
 /**
  * What the labels read in the scene state.
@@ -250,8 +250,8 @@ export function resolveTagsG5(pending, wL, hTotal, hover, islands) {
   const margin = 4;
   const zone = currentZone(wL, hTotal);
   const capW = Math.max(40, wL - margin * 2 - 14);
-  const rank = (/** @type {PendingTag} */ p) => labelRankG5({ guard: p.garde, leads: p.leads && (replayCut() === null || p.travaille), working: p.travaille, active: p.actif,
-    armed: p.armed, thread: p.fil });
+  const rank = (/** @type {PendingTag} */ p) => labelRankG5({ guard: p.guard, leads: p.leads && (replayCut() === null || p.working), working: p.working, active: p.active,
+    armed: p.armed, thread: p.thread });
   for (const p of pending) {
     if (p.el.classList.contains('carte')) p.el.classList.toggle('hovered', p.key === hover);
     if (p.el.style.maxWidth !== capW + 'px') p.el.style.maxWidth = capW + 'px';
@@ -260,16 +260,16 @@ export function resolveTagsG5(pending, wL, hTotal, hover, islands) {
     p.w = w;
     p.el.__w = p.w; p.el.__h = p.h;   // for framing
     const n = graph.nodes.get(p.key);
-    p.sess = !!(n && n.sess); p.fil = !!(n && n.fil);
+    p.sess = !!(n && n.sess); p.thread = !!(n && n.fil);
     p.level = p.sess ? n?.__rank || 0 : 0;
     // a thread of the human hangs over the towers: its name comes with those of the leads
     p.leads = p.level > 0 || (!rendered().forest && !!(graph.cityRings?.has(p.key) || graph.cityGoldIds?.has(p.key)));
     p.repo = p.sess ? repoG5(n) : null;
-    p.garde = p.hum || p.key === hover;
+    p.guard = p.hum || p.key === hover;
     const works = p.sess && !p.el.classList.contains('repos');
-    p.travaille = works;
+    p.working = works;
     p.first = p.leads || works;
-    p.actif = p.fil && p.el.classList.contains('fil-actif');
+    p.active = p.thread && p.el.classList.contains('fil-actif');
   }
   // at equal rank, a name already on screen is served before one that would appear
   const shown = (/** @type {PendingTag} */ p) => (p.el.__on ? 1 : 0);
@@ -280,7 +280,7 @@ export function resolveTagsG5(pending, wL, hTotal, hover, islands) {
     || shown(b) - shown(a) || a.dCam - b.dCam);
   const placed = islands.obstacles.slice();
   // the heads of working sessions: nothing is written on them
-  for (const p of pending) if (p.sess && p.travaille) placed.push({ g: p.nx - p.r, d: p.nx + p.r, h2: p.ny - p.r, b: p.ny + p.r, owner: p.key });
+  for (const p of pending) if (p.sess && p.working) placed.push({ g: p.nx - p.r, d: p.nx + p.r, h2: p.ny - p.r, b: p.ny + p.r, owner: p.key });
   const towers = rendered().forest ? null : towerBoxes(wL, hTotal);
   const keyStroke = (/** @type {Box} */ bx, /** @type {string} */ self) => placed.some((q) => q.owner !== self && boxesMeet(bx, q));
   const within = (/** @type {Box} */ bx) => bx.g >= margin && bx.d <= wL - margin && bx.h2 >= zone.haut + margin && bx.b <= hTotal - zone.bas - margin;
@@ -290,7 +290,7 @@ export function resolveTagsG5(pending, wL, hTotal, hover, islands) {
     const { nx, ny, r } = p, hh = p.h, e = r + (p.sess ? TIE_PX : 6);
     const above = box(nx, ny - e, w, hh), right = box(nx + e + w / 2, ny + hh / 2, w, hh),
       left = box(nx - e - w / 2, ny + hh / 2, w, hh), below = box(nx, ny + e + hh, w, hh);
-    if (p.fil) return [right, left, above, below];
+    if (p.thread) return [right, left, above, below];
     return [above, right, left, below, box(nx + e + w / 2, ny - r / 2, w, hh), box(nx - e - w / 2, ny - r / 2, w, hh),
       box(nx, ny - e - hh - 2, w, hh)];
   };
@@ -299,7 +299,7 @@ export function resolveTagsG5(pending, wL, hTotal, hover, islands) {
     let bx = null;
     // the card of the name under the pointer opens where that name was read
     const read = p.key === hover && !p.hum ? p.el.__at : null;
-    if (p.garde) {
+    if (p.guard) {
       bx = read ? box(read.x, read.b, p.w, p.h) : positioned(p, p.w).find((q) => free(q, false)) || box(p.x, p.y, p.w, p.h);
       // within the frame, whatever happens
       const { dx, dy } = shiftInside(bx, margin, wL - margin, zone.haut + margin, hTotal - zone.bas - margin);
@@ -313,7 +313,7 @@ export function resolveTagsG5(pending, wL, hTotal, hover, islands) {
     // the hovered card does not become the name it opened from
     if (!read) p.el.__on = !!bx;
     if (p.key !== hover) p.el.__at = bx && { x: (bx.g + bx.d) / 2, b: bx.b, box: bx };
-    if (bx && p.sess && !p.garde) {
+    if (bx && p.sess && !p.guard) {
       const tie = tieOf(/** @type {number} */ (p.el.__slot), p.h, p.r);
       p.el.dataset.tie = tie.side;
       p.el.style.setProperty('--tie', `${tie.length}px`);

@@ -60,15 +60,17 @@ export function nextTap(last, target, ev) {
  * A hovered name opens into a card, which takes its place elsewhere: as long as the mouse stays
  * where the name was read, and no other name came there, it still points at that session.
  *
- * @param {any} hit what lies under the pointer, or null
- * @param {any} read the name read last, or null
+ * @template N
+ * @template {{ node?: N }} H
+ * @param {H | null | undefined} hit what lies under the pointer, or null
+ * @param {{ node: N, left: number, right: number, top: number, bottom: number } | null | undefined} read the name read last, or null
  * @param {number} x @param {number} y
- * @param {{named: boolean, box: (node: any) => {left: number, right: number, top: number, bottom: number},
- *   there: (node: any) => boolean}} on `named`: the hit is a name
- * @returns {{hit: any, read: any}}
+ * @param {{named: boolean, box: (node: N) => {left: number, right: number, top: number, bottom: number},
+ *   there: (node: N) => boolean}} on `named`: the hit is a name
+ * @returns {{hit: H | { node: N } | null | undefined, read: { node: N, left: number, right: number, top: number, bottom: number } | null}}
  */
 export function keptName(hit, read, x, y, { named, box, there }) {
-  if (named) {
+  if (named && hit && hit.node !== undefined) {
     if (read && read.node === hit.node) return { hit, read };
     const r = box(hit.node);
     return { hit, read: { node: hit.node, left: r.left - 2, right: r.right + 2, top: r.top - 2, bottom: r.bottom + 2 } };

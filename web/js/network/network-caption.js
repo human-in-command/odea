@@ -21,9 +21,9 @@ import { tp } from '../i18n/i18n-pure.js';
  * @typedef {{dernierOv: import('../../../tests/front/types/api.generated.js').UiOverviewResponse|null,
  *   dernieresSessions?: OverviewSession[],
  *   thr: Partial<import('../../../tests/front/types/api.generated.js').UiOverviewThresholds>|null,
- *   legendAct: HTMLElement, legendPause: HTMLElement, legendDepots?: HTMLElement,
+ *   legendAct: HTMLElement, legendPause: HTMLElement, legendRepos?: HTMLElement,
  *   legendDepotsSig?: string,
- *   legendEquipe?: HTMLElement, legendForest?: HTMLElement}} CaptionGraph
+ *   legendTeam?: HTMLElement, legendForest?: HTMLElement}} CaptionGraph
  */
 
 // `network-graph.js` does not declare what the legend adds to the scene state
@@ -49,7 +49,7 @@ export function updateCaption(sessions, ov = graph.dernierOv) {
   graph.legendAct.textContent = fmt(Math.round(tierAge(LIVELINESS.actif, act, idle)));
   graph.legendPause.textContent = fmt(Math.round(tierAge(LIVELINESS.pause, act, idle)));
   updateCaptionRepos(sessions || []);
-  if (graph.legendEquipe) graph.legendEquipe.hidden = !hasActiveSharing(ov);
+  if (graph.legendTeam) graph.legendTeam.hidden = !hasActiveSharing(ov);
   const forestLine = graph.legendForest;
   if (forestLine) forestLine.hidden = !rendered().forest;
 }
@@ -59,7 +59,7 @@ export function updateCaption(sessions, ov = graph.dernierOv) {
  * the choice of its color, the same as on its plate.
  */
 function updateCaptionRepos(/** @type {OverviewSession[]} */ sessions) {
-  if (!graph.legendDepots) return;
+  if (!graph.legendRepos) return;
   /** @type {Map<string, string>} */
   const byRepo = new Map();
   for (const s of sessions) if (s.repo && !byRepo.has(s.repo)) byRepo.set(s.repo, repoColor(s.color_slot, s.color_hex));
@@ -67,7 +67,7 @@ function updateCaptionRepos(/** @type {OverviewSession[]} */ sessions) {
   const sig = repos.map((r) => `${r}:${byRepo.get(r)}`).join('|');
   if (sig === graph.legendDepotsSig) return;
   graph.legendDepotsSig = sig;
-  appendAll(clear(graph.legendDepots), repos.map((repo) => {
+  appendAll(clear(graph.legendRepos), repos.map((repo) => {
     const b = h('button', { class: 'lg-repo', type: 'button', title: tp('net.repo_color_tip', { repo }) },
       h('span', { class: 'lg-dot', 'aria-hidden': 'true', style: `background:${byRepo.get(repo)}` }), repo);
     b.addEventListener('click', () => { const r = b.getBoundingClientRect(); chooseRepoColor(repo, r.left + r.width / 2, r.bottom); });
