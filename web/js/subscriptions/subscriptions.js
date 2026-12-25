@@ -21,6 +21,7 @@
 import { $, ago, api, clear, errorBox, h, parse, span, when } from '../core/core.js';
 import { stamp } from '../shell/state.js';
 import { currentAppLanguage, tp } from '../i18n/i18n-pure.js';
+import { unreadSentence } from '../core/unread-pure.js';
 import { formatInteger } from '../core/formats-pure.js';
 import {
   accountArbitrationMode,
@@ -71,7 +72,7 @@ let subsMounted = false;
 let selectedAccountId = null;
 let matrixOpen = readBoolPref(globalThis.localStorage, SUBS_MATRIX_OPEN_KEY, false);
 let inactiveOpen = readBoolPref(globalThis.localStorage, SUBS_INACTIVE_OPEN_KEY, false);
-/** @type {{el: HTMLElement, accounts: SubAccount[], view: PanelView | null} | null} */
+/** @type {{el: HTMLElement, accounts: SubAccount[], view: PanelView | null, unread: string[]} | null} */
 let lastState = null;
 let wiredEsc = false;
 
@@ -409,7 +410,7 @@ function wireEscape() {
   document.addEventListener('keydown', (ev) => {
     if (ev.key === 'Escape' && selectedAccountId != null && $('#view-abonnements')?.classList.contains('on')) {
       selectedAccountId = null;
-      if (lastState) drawSubscriptions(lastState.el, lastState.accounts, lastState.view);
+      if (lastState) drawSubscriptions(lastState.el, lastState.accounts, lastState.view, lastState.unread);
     }
   });
 }
@@ -418,9 +419,10 @@ function wireEscape() {
  * @param {HTMLElement} el
  * @param {SubAccount[]} accounts
  * @param {PanelView | null} view
+ * @param {string[]} [unread]
  */
-function drawSubscriptions(el, accounts, view) {
-  lastState = { el, accounts, view };
+function drawSubscriptions(el, accounts, view, unread = []) {
+  lastState = { el, accounts, view, unread };
   if (selectedAccountId != null && !accounts.some((c) => c.id === selectedAccountId)) {
     selectedAccountId = null;
   }
@@ -434,18 +436,18 @@ function drawSubscriptions(el, accounts, view) {
   const onSelect = (id) => {
     selectedAccountId = selectedAccountId === id ? null : id;
     lastSubsSnap = null;
-    drawSubscriptions(el, accounts, view);
+    drawSubscriptions(el, accounts, view, unread);
   };
   /** @param {number} id */
   const onPickAccount = (id) => {
     selectedAccountId = id;
     lastSubsSnap = null;
-    drawSubscriptions(el, accounts, view);
+    drawSubscriptions(el, accounts, view, unread);
   };
   const onClose = () => {
     selectedAccountId = null;
     lastSubsSnap = null;
-    drawSubscriptions(el, accounts, view);
+    drawSubscriptions(el, accounts, view, unread);
   };
 
   const mainPane = h('div', { class: 'sp-main-pane' },
@@ -461,6 +463,7 @@ function drawSubscriptions(el, accounts, view) {
     ? renderAccountDrawer({ account: selectedAccount, all: accounts, view, onClose, onReload: () => loadSubscriptions() })
     : null;
 
+  const unreadNote = unreadSentence(unread);
   el.replaceChildren(h('div', { class: 'machines-page sp-page' },
     h('div', { class: 'machines-title' },
       h('div', null, h('h1', { text: tp('nav.abonnements') }),
@@ -470,6 +473,7 @@ function drawSubscriptions(el, accounts, view) {
         }) }),
         nextLaunch(accounts, view)),
       h('span', { class: 'machines-update', text: stamp() })),
+    unreadNote ? h('div', { class: 'error-line', role: 'status', text: unreadNote }) : null,
     levelSummaryTable(accounts, view, onPickAccount),
     h('div', { class: `sp-workspace${drawer ? ' has-drawer' : ''}` }, mainPane, drawer)));
 
@@ -521,9 +525,10 @@ export async function loadSubscriptions(opts) {
   );
   // The merged rows: each overview row with the detail and quota fields the screen reads.
   const accounts = /** @type {SubAccount[]} */ (orderSubscriptionAccounts(shownAccounts(mergedAccounts)));
-  const snap = stableSnapshot({ accounts, view, selectedAccountId, matrixOpen, inactiveOpen, lang: currentAppLanguage() });
+  const unread = [...new Set([...(data.unread || []), ...(view?.unread || []), ...(quotas?.unread || [])])];
+  const snap = stableSnapshot({ accounts, view, unread, selectedAccountId, matrixOpen, inactiveOpen, lang: currentAppLanguage() });
   if (opts && subsMounted && snap === lastSubsSnap) return;
-  drawSubscriptions(el, accounts, view);
+  drawSubscriptions(el, accounts, view, unread);
   lastSubsSnap = snap;
   subsMounted = true;
 }

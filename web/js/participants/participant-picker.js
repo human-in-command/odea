@@ -44,6 +44,7 @@ import { createSubmit } from './participant-picker-submit.js';
  * The candidates of the window: one's own sessions and agents, and in a team thread the
  * people and lent agents of the team (`teamCandidates`).
  * @typedef {{ sessions: ServedCandidates['sessions'], agents: ServedCandidates['agents'],
+ *   unread?: ServedCandidates['unread'],
  *   teamAgents?: { ref: string, libelle: string, humain?: boolean, actif?: boolean }[] }} Candidates
  */
 

@@ -27,6 +27,7 @@ import { registerPoll } from '../core/poll.js';
 import { createRereadGate } from '../core/change-pure.js';
 import { t as tr } from '../i18n/i18n.js';
 import { tp } from '../i18n/i18n-pure.js';
+import { unreadSentence } from '../core/unread-pure.js';
 import { duration, agentState, sessionActivityState, sessionWorking, sessionBackgroundJob,
   workingIds, indexItems, kTokens, STATE_LABEL, stateLine,
   activityName, topSummary, carrierSession, stateText, topText, tokensTitle, tokensPerHour } from './activity-pure.js';
@@ -217,9 +218,11 @@ function closePop() {
  * @param {number} now
  */
 function fillPop(pop, r, now) {
+  const unreadNote = unreadSentence(lastTop?.unread);
   appendAll(clear(pop), [
     h('div', { class: 'act-pop-h' }, h('b', { text: tr('act.now_title') }),
       h('span', { class: 'act-pop-s', text: tr('act.now_sub') })),
+    unreadNote ? h('div', { class: 'error-line', role: 'status', text: unreadNote }) : null,
     section(tr('act.working_many'), r.working, now, 'working') || h('div', { class: 'act-empty', text: tr('act.none') }),
     section(tr('act.waiting'), r.waiting, now, 'waiting'),
     h('button', { class: 'act-all', type: 'button', text: tr('act.see_all'),

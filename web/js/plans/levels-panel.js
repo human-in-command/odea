@@ -10,6 +10,7 @@
  */
 
 import { appendAll, clear, h } from '../core/core.js';
+import { unreadSentence } from '../core/unread-pure.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { toolIcon } from '../machines/tool-icons.js';
 import { buildLevelsCascade } from './levels-cascade-pure.js';
@@ -374,6 +375,7 @@ export function renderLevelsPanel(view, names, onClose, failed, quotaAccounts = 
 
     const onExpand = (/** @type {number} */ rank) => { expandedRank = rank; drawBody(); };
     const onCollapse = () => { expandedRank = null; drawBody(); };
+    const unreadNote = unreadSentence(view?.unread);
 
     // appendAll skips an absent child (the native append would write the word "null").
     appendAll(clear(pop), [
@@ -397,6 +399,7 @@ export function renderLevelsPanel(view, names, onClose, failed, quotaAccounts = 
           onclick: handleClose,
         })),
       onKind ? renderKindSwitch(kind, onKind) : null,
+      unreadNote ? h('div', { class: 'error-line', role: 'status', text: unreadNote }) : null,
       !items
         ? h('p', { class: 'lv-empty', text: tp(failed ? 'levels.failed' : 'levels.loading') })
         : h('div', { class: 'lv-list' }, items.map((item) => {

@@ -213,7 +213,7 @@ export function restorable(saved, kind) {
 /** Per place of the screen, the parts it is built from. */
 const UNREAD_PLACES = Object.freeze({
   tools: ['installations', 'machine_choices'],
-  projects: ['installations', 'machine_choices', 'ignored_repositories'],
+  projects: ['installations', 'machine_choices', 'ignored_repositories', 'project_index'],
   sessions: ['open_sessions'],
   state: ['token_activity'],
   folders: ['machine_choices', 'confirmed_roots'],

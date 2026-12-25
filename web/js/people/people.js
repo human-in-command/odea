@@ -38,6 +38,7 @@ import {
   orgSummaryStats,
   teamThreadCount,
 } from './people-pure.js';
+import { unreadSentence } from '../core/unread-pure.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { t } from '../i18n/i18n.js';
 import { ROLE, state, say, confirm, codeCard, platformView, linkCode, openInvitation } from './people-ui.js';
@@ -62,6 +63,8 @@ let lastPayload = null;      // last GET /api/v3/ui/people payload for instant l
 let shownTeamIds = null;     // org id -> Set of team ids the filtered read kept; null without a filter
 /** @type {Loans} */
 let lastLoans = [];          // the user's availabilities (GET /api/v3/ui/availabilities), read once
+/** @type {string[]} */
+let lastUnread = [];
 /** @type {Map<number, string>} */
 const recentInviteLinks = new Map(); // invitation id -> one-time link created in this session
 
@@ -94,6 +97,7 @@ export async function loadPeople(opts) {
   }
   lastPayload = v;
   lastLoans = (loans && loans.items) || [];
+  lastUnread = [...new Set([...(v.unread || []), ...(scoped?.unread || [])])];
   shownTeamIds = scoped
     ? new Map((scoped.organizations || []).map((o) => [o.id, new Set((/** @type {UiPeopleOrg} */ (o).teams || []).map((team) => team.id))]))
     : null;
@@ -195,6 +199,8 @@ function renderPeople(v, loans) {
   activeTab = normalizePeopleTab(activeTab);
 
   clear(el);
+  const unreadNote = unreadSentence(lastUnread);
+  if (unreadNote) el.appendChild(h('div', { class: 'error-line', role: 'status', text: unreadNote }));
   if (showsCode) el.appendChild(codeCard(showsCode, () => { showsCode = null; rerenderLocal(); }));
   if (mine.length > 1) {
     el.appendChild(h('div', { class: 'filters pp-orgs', role: 'group', 'aria-label': tp('people.org_aria') },

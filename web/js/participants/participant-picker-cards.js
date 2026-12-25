@@ -33,6 +33,7 @@
  */
 
 import { noticeText, tp } from '../i18n/i18n-pure.js';
+import { unreadSentence } from '../core/unread-pure.js';
 import { clear, h, hasRepo, HUMAN_TYPE, doSessionName, toolName } from '../core/core.js';
 import { formatAgentAddress } from './agent-address-pure.js';
 import { working } from '../activity/activity.js';
@@ -162,6 +163,8 @@ function groupWithoutSession(ctx, xs) {
 /** @param {PickerContext} ctx @param {CardGroups} g */
 function paintSessions(ctx, g) {
   const { zoneSessions } = ctx;
+  const unreadNote = unreadSentence(ctx.latest?.unread);
+  if (unreadNote) zoneSessions.appendChild(h('div', { class: 'error-line', role: 'status', text: unreadNote }));
   const refStart = ctx.referenceRepo();
   const { duDepot: ofRepo, autres: others } = splitSessionsByRepo(g.vivantes, refStart);
   if (!g.vivantes.length && !g.sans.length) {
