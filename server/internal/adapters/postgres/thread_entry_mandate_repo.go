@@ -90,6 +90,7 @@ func (r *MessagingRepo) CountRecentEntryRequests(ctx context.Context, threadID, 
 		SELECT COUNT(*)
 		FROM entry_requests
 		WHERE thread_id = $1 AND session_id = $2 AND created_at > $3
+		  AND state NOT IN ('rejected', 'dismissed')
 	`, threadID, sessionID, since).Scan(&recentCount)
 	if err != nil {
 		return 0, fmt.Errorf("count recent entry requests for thread %d: %w", threadID, err)
@@ -167,6 +168,7 @@ func (r *MessagingRepo) ListPendingEntryRequests(ctx context.Context, threadID i
 		JOIN machines m ON m.id = a.machine_id
 		JOIN sessions s ON s.id = er.session_id
 		WHERE er.thread_id = $1
+		  AND er.resolved_at IS NULL
 		ORDER BY er.created_at ASC, er.id ASC
 	`, threadID)
 	if err != nil {
@@ -188,11 +190,18 @@ func (r *MessagingRepo) ListPendingEntryRequests(ctx context.Context, threadID i
 	return pending, nil
 }
 
-// DeleteEntryRequest deletes a pending entry request by ID.
-func (r *MessagingRepo) DeleteEntryRequest(ctx context.Context, requestID int64) error {
+// RejectPendingEntryRequest marks a pending entry request as rejected instead
+// of deleting it so For You history retains its outcome (matching DismissJoinRequest).
+func (r *MessagingRepo) RejectPendingEntryRequest(ctx context.Context, requestID int64, decidedByUserID *int64) error {
 	q := QuerierFromContext(ctx, r.pool)
-	if _, err := q.Exec(ctx, `DELETE FROM entry_requests WHERE id = $1`, requestID); err != nil {
-		return fmt.Errorf("delete entry_request %d: %w", requestID, err)
+	if _, err := q.Exec(ctx, `
+		UPDATE entry_requests
+		SET state = 'rejected',
+		    resolved_at = COALESCE(resolved_at, now()),
+		    decided_by = COALESCE($2, decided_by)
+		WHERE id = $1 AND resolved_at IS NULL
+	`, requestID, decidedByUserID); err != nil {
+		return fmt.Errorf("reject entry_request %d: %w", requestID, err)
 	}
 	return nil
 }

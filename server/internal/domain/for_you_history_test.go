@@ -1,0 +1,54 @@
+package domain
+
+import (
+	"testing"
+
+	"odea/shared/apiv3"
+)
+
+func TestForYouHistoryOutcomes(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name string
+		got  apiv3.ForYouHistoryOutcome
+		want apiv3.ForYouHistoryOutcome
+	}{
+		{"deck answered", DeckHistoryOutcome(true, false, true), apiv3.ForYouHistoryOutcomeAnswered},
+		{"deck filed", DeckHistoryOutcome(false, false, true), apiv3.ForYouHistoryOutcomeSeen},
+		{"deck closed thread", DeckHistoryOutcome(false, true, false), apiv3.ForYouHistoryOutcomeExpired},
+		{"perm allowed", PermissionHistoryOutcome("allowed"), apiv3.ForYouHistoryOutcomeApproved},
+		{"perm denied", PermissionHistoryOutcome("denied"), apiv3.ForYouHistoryOutcomeDenied},
+		{"perm expired", PermissionHistoryOutcome("expired"), apiv3.ForYouHistoryOutcomeExpired},
+		{"perm elsewhere", PermissionHistoryOutcome("answered_elsewhere"), apiv3.ForYouHistoryOutcomeAnsweredElsewhere},
+		{"perm cancelled", PermissionHistoryOutcome("cancelled"), apiv3.ForYouHistoryOutcomeWithdrawn},
+		{"consent done", LaunchConsentHistoryOutcome("done"), apiv3.ForYouHistoryOutcomeApproved},
+		{"consent rejected", LaunchConsentHistoryOutcome("rejected"), apiv3.ForYouHistoryOutcomeDenied},
+		{"consent failed", LaunchConsentHistoryOutcome("failed"), apiv3.ForYouHistoryOutcomeFailed},
+		{"consent cancelled", LaunchConsentHistoryOutcome("cancelled"), apiv3.ForYouHistoryOutcomeWithdrawn},
+		{"join approved", JoinRequestHistoryOutcome("approved"), apiv3.ForYouHistoryOutcomeApproved},
+		{"join rejected", JoinRequestHistoryOutcome("rejected"), apiv3.ForYouHistoryOutcomeDenied},
+		{"join dismissed", JoinRequestHistoryOutcome("dismissed"), apiv3.ForYouHistoryOutcomeSeen},
+		{"join expired", JoinRequestHistoryOutcome("expired"), apiv3.ForYouHistoryOutcomeExpired},
+		{"enroll approved", EnrollmentHistoryOutcome("approved"), apiv3.ForYouHistoryOutcomeApproved},
+		{"enroll delivered", EnrollmentHistoryOutcome("delivered"), apiv3.ForYouHistoryOutcomeApproved},
+		{"enroll rejected", EnrollmentHistoryOutcome("rejected"), apiv3.ForYouHistoryOutcomeDenied},
+		{"enroll expired", EnrollmentHistoryOutcome("expired"), apiv3.ForYouHistoryOutcomeExpired},
+		{"invite thread", AgentInviteHistoryOutcome("approved_thread"), apiv3.ForYouHistoryOutcomeApproved},
+		{"invite team", AgentInviteHistoryOutcome("approved_team"), apiv3.ForYouHistoryOutcomeApproved},
+		{"invite refused", AgentInviteHistoryOutcome("refused"), apiv3.ForYouHistoryOutcomeDenied},
+		{"invite cancelled", AgentInviteHistoryOutcome("cancelled"), apiv3.ForYouHistoryOutcomeWithdrawn},
+		{"gw approved", GatewayProposalHistoryOutcome("approved"), apiv3.ForYouHistoryOutcomeApproved},
+		{"gw rejected", GatewayProposalHistoryOutcome("rejected"), apiv3.ForYouHistoryOutcomeDenied},
+		{"alert kept", ProjectAlertHistoryOutcome("kept"), apiv3.ForYouHistoryOutcomeKept},
+		{"alert restored", ProjectAlertHistoryOutcome("restored"), apiv3.ForYouHistoryOutcomeRestored},
+		{"alert superseded", ProjectAlertHistoryOutcome("superseded"), apiv3.ForYouHistoryOutcomeSuperseded},
+	} {
+		if !tc.got.Valid() {
+			t.Errorf("%s: invalid outcome %q", tc.name, tc.got)
+		}
+		if tc.got != tc.want {
+			t.Errorf("%s: got %q, want %q", tc.name, tc.got, tc.want)
+		}
+	}
+}

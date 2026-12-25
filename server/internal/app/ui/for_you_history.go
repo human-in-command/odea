@@ -16,12 +16,14 @@ const (
 	// forYouHistoryMaxBatches bounds what one call reads when the space filter
 	// hides most questions.
 	forYouHistoryMaxBatches = 10
+	forYouHistoryMinEntries = 100
 )
 
 // ForYouHistoryPageInput asks for one page of the question history. At most one
 // of After, Before and Around is set; none starts at the newest question.
 type ForYouHistoryPageInput struct {
-	UserID int64
+	UserID        int64
+	PlatformAdmin bool
 	// After asks for the questions older than this one.
 	After int64
 	// Before asks for the questions newer than this one.
@@ -37,26 +39,68 @@ type ForYouHistoryPageInput struct {
 // thread cannot be judged, so the history never skips a question in silence.
 type ForYouThreadFilter func(ctx context.Context, threadIDs []int64) (map[int64]bool, error)
 
-// ForYouHistoryPage is one page of the question history, newest first.
+// ForYouHistoryPage is one page of history with non-question entries on page 1.
 type ForYouHistoryPage struct {
-	Rows []uiports.UIForYouHistoryRow
+	Rows    []uiports.UIForYouHistoryRow
+	Entries []uiports.UIForYouHistoryEntryRow
 	// Next is the After of the older page, Previous the Before of the newer one;
 	// zero when nothing is left on that side.
 	Next     int64
 	Previous int64
 }
 
-// ForYouHistory returns one page of the questions asked to a person, newest
-// first. The space filter is applied before the page is cut, so a page is short,
-// possibly empty, only when the read bound is reached or the history ends.
+// ForYouHistory returns one page of question history, plus settled non-question
+// entries on the initial page.
 func (s *Service) ForYouHistory(ctx context.Context, in ForYouHistoryPageInput) (ForYouHistoryPage, error) {
 	ids, out, err := s.forYouHistoryIDs(ctx, in)
-	if err != nil || len(ids) == 0 {
+	if err != nil {
 		return out, err
 	}
-	out.Rows, err = s.stores.ForYouHistory.ListForYouHistoryRows(ctx, in.UserID, ids, s.clock.Now().UTC())
+	if len(ids) > 0 {
+		out.Rows, err = s.stores.ForYouHistory.ListForYouHistoryRows(ctx, in.UserID, ids, s.clock.Now().UTC())
+		if err != nil {
+			return out, fmt.Errorf("read question history rows: %w", err)
+		}
+	}
+	if in.After == 0 && in.Before == 0 && in.Around == 0 {
+		entryLimit := max(in.Limit, forYouHistoryMinEntries)
+		entries, err := s.stores.ForYouHistory.ListForYouHistoryEntries(ctx, in.UserID, in.PlatformAdmin, entryLimit, s.clock.Now().UTC())
+		if err != nil {
+			return out, fmt.Errorf("read history entries: %w", err)
+		}
+		entries, err = filterHistoryEntriesByThreads(ctx, entries, in.Visible)
+		if err != nil {
+			return out, err
+		}
+		out.Entries = entries
+	}
+	return out, nil
+}
+
+func filterHistoryEntriesByThreads(ctx context.Context, entries []uiports.UIForYouHistoryEntryRow, visible ForYouThreadFilter) ([]uiports.UIForYouHistoryEntryRow, error) {
+	if visible == nil || len(entries) == 0 {
+		return entries, nil
+	}
+	seen := make(map[int64]bool, len(entries))
+	threadIDs := make([]int64, 0, len(entries))
+	for _, e := range entries {
+		if e.ThreadID != nil && *e.ThreadID > 0 && !seen[*e.ThreadID] {
+			seen[*e.ThreadID] = true
+			threadIDs = append(threadIDs, *e.ThreadID)
+		}
+	}
+	if len(threadIDs) == 0 {
+		return entries, nil
+	}
+	shown, err := visible(ctx, threadIDs)
 	if err != nil {
-		return out, fmt.Errorf("read question history rows: %w", err)
+		return nil, fmt.Errorf("filter history entries by space: %w", err)
+	}
+	out := make([]uiports.UIForYouHistoryEntryRow, 0, len(entries))
+	for _, e := range entries {
+		if e.ThreadID == nil || *e.ThreadID <= 0 || shown[*e.ThreadID] {
+			out = append(out, e)
+		}
 	}
 	return out, nil
 }

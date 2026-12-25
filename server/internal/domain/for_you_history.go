@@ -1,0 +1,99 @@
+package domain
+
+import "odea/shared/apiv3"
+
+type (
+	ForYouHistoryKind    = apiv3.ForYouHistoryKind
+	ForYouHistoryOutcome = apiv3.ForYouHistoryOutcome
+)
+
+func DeckHistoryOutcome(answered bool, threadClosed bool, filed bool) apiv3.ForYouHistoryOutcome {
+	if answered {
+		return apiv3.ForYouHistoryOutcomeAnswered
+	}
+	if threadClosed && !filed {
+		return apiv3.ForYouHistoryOutcomeExpired
+	}
+	return apiv3.ForYouHistoryOutcomeSeen
+}
+
+func PermissionHistoryOutcome(state string) apiv3.ForYouHistoryOutcome {
+	switch apiv3.PermissionRequestState(state) {
+	case apiv3.PermissionRequestStateAllowed:
+		return apiv3.ForYouHistoryOutcomeApproved
+	case apiv3.PermissionRequestStateDenied:
+		return apiv3.ForYouHistoryOutcomeDenied
+	case apiv3.PermissionRequestStateExpired:
+		return apiv3.ForYouHistoryOutcomeExpired
+	case apiv3.PermissionRequestStateAnsweredElsewhere:
+		return apiv3.ForYouHistoryOutcomeAnsweredElsewhere
+	default:
+		return apiv3.ForYouHistoryOutcomeWithdrawn
+	}
+}
+
+func LaunchConsentHistoryOutcome(actionState string) apiv3.ForYouHistoryOutcome {
+	switch apiv3.ActionState(actionState) {
+	case apiv3.ActionStateDone:
+		return apiv3.ForYouHistoryOutcomeApproved
+	case apiv3.ActionStateRejected:
+		return apiv3.ForYouHistoryOutcomeDenied
+	case apiv3.ActionStateFailed:
+		return apiv3.ForYouHistoryOutcomeFailed
+	default:
+		return apiv3.ForYouHistoryOutcomeWithdrawn
+	}
+}
+
+func JoinRequestHistoryOutcome(state string) apiv3.ForYouHistoryOutcome {
+	switch state {
+	case "approved":
+		return apiv3.ForYouHistoryOutcomeApproved
+	case "rejected":
+		return apiv3.ForYouHistoryOutcomeDenied
+	case "dismissed":
+		return apiv3.ForYouHistoryOutcomeSeen
+	default:
+		return apiv3.ForYouHistoryOutcomeExpired
+	}
+}
+
+func EnrollmentHistoryOutcome(state string) apiv3.ForYouHistoryOutcome {
+	switch state {
+	case "approved", "delivered":
+		return apiv3.ForYouHistoryOutcomeApproved
+	case "rejected":
+		return apiv3.ForYouHistoryOutcomeDenied
+	default:
+		return apiv3.ForYouHistoryOutcomeExpired
+	}
+}
+
+func AgentInviteHistoryOutcome(state string) apiv3.ForYouHistoryOutcome {
+	switch state {
+	case "approved_thread", "approved_team":
+		return apiv3.ForYouHistoryOutcomeApproved
+	case "refused":
+		return apiv3.ForYouHistoryOutcomeDenied
+	default:
+		return apiv3.ForYouHistoryOutcomeWithdrawn
+	}
+}
+
+func GatewayProposalHistoryOutcome(state string) apiv3.ForYouHistoryOutcome {
+	if state == "approved" {
+		return apiv3.ForYouHistoryOutcomeApproved
+	}
+	return apiv3.ForYouHistoryOutcomeDenied
+}
+
+func ProjectAlertHistoryOutcome(resolution string) apiv3.ForYouHistoryOutcome {
+	switch resolution {
+	case "restored":
+		return apiv3.ForYouHistoryOutcomeRestored
+	case "superseded":
+		return apiv3.ForYouHistoryOutcomeSuperseded
+	default:
+		return apiv3.ForYouHistoryOutcomeKept
+	}
+}
