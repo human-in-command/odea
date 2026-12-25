@@ -11,7 +11,8 @@ const store = new Map();
 globalThis.window.matchMedia = flat;
 globalThis.matchMedia = flat;
 globalThis.window.innerHeight = 844;
-globalThis.window.dispatchEvent = () => true;
+const told = [];
+globalThis.window.dispatchEvent = (e) => told.push(e.type);
 globalThis.addEventListener ??= () => {};
 globalThis.Element ??= globalThis.Node;
 globalThis.CustomEvent ??= class { constructor(type) { this.type = type; } };
@@ -46,7 +47,7 @@ const { ptState, writeLater, readLater } = await import('../../../web/js/for-you
 const { drawCard } = await import('../../../web/js/for-you/for-you-card.js');
 const { drawFilter } = await import('../../../web/js/for-you/for-you-filter.js');
 const { paintStack, dragRows } = await import('../../../web/js/for-you/for-you-motion.js');
-const { dressCard } = await import('../../../web/js/for-you/for-you-card-dress.js');
+const { armCard, dressCard, fitCard } = await import('../../../web/js/for-you/for-you-card-dress.js');
 
 const question = (id) => ({ request_id: id, thread_id: 3, thread_subject: 'S', author_handle: 'a@host',
   content: `Question ${id}?`, options: ['Yes', 'No'], created_at: `2026-01-0${id % 9}T00:00:00Z` });
@@ -186,4 +187,64 @@ test('the tab gets the hour of its row, once however often the card is dressed',
   const hours = card.querySelectorAll('.pt-tab-time');
   assert.equal(hours.length, 1);
   assert.match(hours[0].textContent, /30/);
+});
+
+test('a refused send says that the card grew', async () => {
+  reset([question(1)]);
+  const zone = dom.makeEl('section');
+  drawCard(zone);
+  const ok = globalThis.fetch;
+  globalThis.fetch = async () => new Response('{"error":"refused"}', { status: 400, headers: { 'Content-Type': 'application/json' } });
+  told.length = 0;
+  try {
+    zone.querySelector('.pt-text').value = 'words';
+    press(zone.querySelector('.pt-reply .btn.primary'));
+    for (let i = 0; i < 50 && !told.includes('pt-card-grew'); i++) await new Promise((r) => setTimeout(r, 5));
+    assert.ok(ptState.failed.has(1), 'the send was refused');
+    assert.ok(told.includes('pt-card-grew'));
+  } finally {
+    globalThis.fetch = ok;
+  }
+});
+
+test('the closing note says that the card grew, and the card is measured again for it', () => {
+  const card = dom.makeEl('article');
+  card.className = 'pt-card';
+  dom.makeEl('div').appendChild(card).className = 'pt-frise';
+  card.parentNode.className = 'pt-frise';
+  const close = card.appendChild(dom.makeEl('button'));
+  close.className = 'pt-close';
+  armCard(card);
+  const measured = { cardWidth: 374, zone: 600, stacked: true };
+  card.dataset.height = '100';
+  globalThis.requestAnimationFrame ??= () => 0;
+  globalThis.document.fonts = { status: 'loaded' };
+  const holds = () => { try { fitCard(card, measured); } catch { return card.dataset.holds; } return card.dataset.holds; };
+  const before = holds();
+  told.length = 0;
+  press(close);
+  card.dispatchEvent({ type: 'click', target: close, stopPropagation() {} });
+  assert.ok(card.classList.contains('pt-fr-closing'));
+  assert.ok(told.includes('pt-card-grew'));
+  assert.notEqual(holds(), before);
+});
+
+test('on a phone the end tick takes the card\'s place, with every row above it', async () => {
+  setCurrent('pourtoi');
+  reset([]);
+  view.children.length = 0;
+  writeLater([1, 2, 3]);
+  Object.defineProperty(proto, 'offsetHeight', { configurable: true,
+    get() { return this.classList?.contains('pt-end') ? 300 : 0; } });
+  try {
+    await FY.refreshForYou(true, undefined, Promise.resolve({ questions: [1, 2, 3].map(question), decks: [], threads: [] }));
+    const shown = view.querySelectorAll('.pt-fr-row').filter((r) => r.dataset.y !== undefined);
+    assert.ok(shown.length >= 3, 'the three questions put later');
+    const lowest = Math.max(...shown.map((r) => Number(r.dataset.y)));
+    assert.ok(lowest <= 844 - 300 - 56 / 2, `lowest row at ${lowest}`);
+    assert.equal(view.querySelectorAll('.pt-fr-tabbed, .pt-fr-older').length, 0, 'no tab and nothing below');
+  } finally {
+    delete proto.offsetHeight;
+    FY.forgetForYou();
+  }
 });

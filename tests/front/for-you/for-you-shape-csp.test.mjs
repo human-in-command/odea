@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { drawShape, haloLayers } from '../../../web/js/for-you/for-you-shape.js';
-import { shapeLayout } from '../../../web/js/for-you/for-you-shape-pure.js';
+import { drawShape, haloLayers, morphShape } from '../../../web/js/for-you/for-you-shape.js';
+import { shapeLayout, stackedLayout } from '../../../web/js/for-you/for-you-shape-pure.js';
 
 class FakeStyle {
   constructor() { this.props = new Map(); }
@@ -117,5 +117,19 @@ test('haloLayers: one tint per colour through the CSSOM, transparent stops take 
     const [copied] = own.childNodes;
     assert.equal(copied.style.getPropertyValue('stop-color'), 'var(--project)');
     assert.equal(copied.style.getPropertyValue('stop-opacity'), '0.6');
+  });
+});
+
+test('stacked, the shadow sits under the bottom of the card, at rest and while it grows', () => {
+  const narrow = stackedLayout(390, 700);
+  withFakeDocument(() => {
+    const layer = new FakeElement('div');
+    drawShape(layer, narrow, 400, '#3366cc');
+    const cast = layer.childNodes[0].findAll('rect').find((r) => r.getAttribute('class') === 'pt-os-cast');
+    const bottom = () => Number(cast.getAttribute('y')) + Number(cast.getAttribute('height'));
+    assert.equal(bottom(), narrow.bottom);
+    morphShape(layer, narrow, 300);
+    assert.equal(cast.getAttribute('height'), '150');
+    assert.equal(bottom(), narrow.bottom);
   });
 });
