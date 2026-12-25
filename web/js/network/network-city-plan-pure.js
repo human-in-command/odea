@@ -10,7 +10,7 @@
 
 import { families, setRanks } from './network-city-places-pure.js';
 import { TIDY, worthTidying } from './network-circuit-tidy-pure.js';
-import { crownPlan, linesCost, settle } from './network-city-seating-pure.js';
+import { crownPlan, kinLength, linesCost, settle } from './network-city-seating-pure.js';
 import { CIRCUIT_GROUNDS, circuitSeating, circuitSpread } from './network-circuit-tracks-pure.js';
 import { G5 } from './network-g5-measures-pure.js';
 import { drawn, placeOrder, sessionSpacing } from './network-places-pure.js';
@@ -113,13 +113,16 @@ export function tidyCity(members, r, kept) {
   const apart = r.circuit ? circuitSpread(m.length) : ROOM, { parent } = families(m);
   const crossing = r.circuit ? circuitSeating(parent.size).crossing : undefined;
   const from = new Map(m.map((n) => [n.id, /** @type {At} */ ({ x: n.lx, z: n.lz })]));
-  const to = settle(from, nets, { R: size, least: sessionSpacing(r) * APART * apart / ROOM, travel: TIDY.TRAVEL, crossing });
+  const paired = new Set(nets.filter((n) => n.ends.length === 2).map((n) => String([...n.ends].sort())));
+  const kin = [...parent].flatMap(([n, lead]) => (paired.has(String([n.id, lead.id].sort())) ? [] : [/** @type {[string, string]} */ ([n.id, lead.id])]));
+  const to = settle(from, nets, { R: size, least: sessionSpacing(r) * APART * apart / ROOM, travel: TIDY.TRAVEL, crossing, kin });
   let travelled = 0;
   for (const [id, at] of to) {
     const was = /** @type {At} */ (from.get(id));
     travelled += Math.hypot(at.x - was.x, at.z - was.z);
   }
-  if (!worthTidying(linesCost(from, nets, crossing), linesCost(to, nets, crossing), travelled)) return null;
+  const cost = (/** @type {Map<string, At>} */ at) => linesCost(at, nets, crossing) + kinLength(at, kin);
+  if (!worthTidying(cost(from), cost(to), travelled)) return null;
   const seats = new Map(now.seats);
   for (const n of m) {
     const at = /** @type {At} */ (to.get(n.id));

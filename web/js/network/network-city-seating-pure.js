@@ -100,15 +100,27 @@ export function linesCost(at, nets, crossing = CROSSING) {
 
 const TRIED = 600, MOST = 30000;
 
+/** @param {Map<string, At>} at @param {[string, string][]} kin */
+export const kinLength = (at, kin) => kin.reduce((sum, [a, b]) => {
+  const p = at.get(a), q = at.get(b);
+  return p && q ? sum + Math.hypot(p.x - q.x, p.z - q.z) : sum;
+}, 0);
+
 /**
  * @param {Map<string, At>} from @param {Net[]} nets
- * @param {{R: number, least: number, travel: number, crossing?: number}} rule
+ * @param {{R: number, least: number, travel: number, crossing?: number, kin?: [string, string][]}} rule `kin`: who launched whom
  * @returns {Map<string, At>}
  */
-export function settle(from, nets, { R, least, travel, crossing }) {
+export function settle(from, nets, { R, least, travel, crossing, kin = [] }) {
   const next = draws(), lines = linesOf(from, nets, crossing), { ids, px, pz, netsOf } = lines;
   const home = ids.map((id) => /** @type {At} */ (from.get(id)));
-  const talkers = ids.flatMap((_, i) => (netsOf[i].length ? [i] : []));
+  const pairs = kin.flatMap(([a, b]) => {
+    const i = lines.index.get(a), j = lines.index.get(b);
+    return i === undefined || j === undefined ? [] : [[i, j]];
+  });
+  /** @type {number[][][]} */ const kinOf = ids.map(() => []);
+  for (const pair of pairs) for (const i of pair) kinOf[i].push(pair);
+  const talkers = ids.flatMap((_, i) => (netsOf[i].length || kinOf[i].length ? [i] : []));
   const rounds = talkers.length ? Math.min(MOST, TRIED * ids.length) : 0;
   const strayed = (/** @type {number} */ i) => travel * Math.hypot(px[i] - home[i].x, pz[i] - home[i].z);
   const free = (/** @type {number} */ i, /** @type {number} */ x, /** @type {number} */ z) => Math.hypot(x, z) <= R
@@ -116,7 +128,9 @@ export function settle(from, nets, { R, least, travel, crossing }) {
   const attempt = (/** @type {number[]} */ who, /** @type {() => void} */ change, /** @type {number} */ heat) => {
     const list = [...new Set(who.flatMap((i) => netsOf[i]))];
     const was = who.map((i) => [px[i], pz[i]]);
-    const cost = () => lines.costOf(list) + who.reduce((s, i) => s + strayed(i), 0);
+    const tied = [...new Set(who.flatMap((i) => kinOf[i]))];
+    const cost = () => lines.costOf(list) + who.reduce((s, i) => s + strayed(i), 0)
+      + tied.reduce((s, [i, j]) => s + Math.hypot(px[i] - px[j], pz[i] - pz[j]), 0);
     const before = cost();
     change(); list.forEach(lines.trace);
     const more = cost() - before;
@@ -126,7 +140,8 @@ export function settle(from, nets, { R, least, travel, crossing }) {
   };
   for (let k = 0; k < rounds; k++) {
     const heat = WARM * (1 - k / rounds) ** 2 + 0.01, i = talkers[Math.floor(next() * talkers.length)];
-    const net = lines.members[netsOf[i][Math.floor(next() * netsOf[i].length)]];
+    const ties = netsOf[i].length + kinOf[i].length, tie = Math.floor(next() * ties);
+    const net = tie < netsOf[i].length ? lines.members[netsOf[i][tie]] : kinOf[i][tie - netsOf[i].length];
     const mate = net[Math.floor(next() * net.length)], a = next() * TAU, r = least * (1 + next());
     const x = px[mate] + Math.cos(a) * r, z = pz[mate] + Math.sin(a) * r;
     if (next() < 0.5) {

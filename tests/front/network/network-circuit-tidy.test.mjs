@@ -71,3 +71,21 @@ test('who works changes no place, and a newcomer is placed before the search', (
   const more = [...members, session(24)].map((s) => ({ ...s }));
   assert.ok(tidyCity(more, RULE, kept).seats.has('24'));
 });
+
+test('a launched session with no thread does not end far from its launcher', () => {
+  const leads = 3, each = 7;
+  const family = [{ ...session(0), launcher: null }];
+  for (let t = 0; t < leads; t++) family.push({ ...session(t + 1), launcher: '0' });
+  for (let k = 0; k < leads * each; k++) family.push({ ...session(k + leads + 1), launcher: `${1 + (k % leads)}` });
+  const quiet = family.slice(leads + 1).filter((_, i) => i % 2 === 0);
+  const talkers = family.slice(1).filter((s) => !quiet.includes(s));
+  const nets = Array.from({ length: 9 }, (_, i) => ({ id: `t${i}`, ends: [talkers[i].id, talkers[talkers.length - 1 - i].id] }));
+  const rule = { ...G5, nets, circuit: true };
+  const kept = family.reduce((k, _, i) => planCity(family.slice(0, i + 1).map((s) => ({ ...s })), rule, k).kept, undefined);
+  const tidy = tidyCity(family.map((s) => ({ ...s })), rule, kept);
+  assert.ok(tidy);
+  const at = places(family, tidy), mean = (all) => all.reduce((s, v) => s + v, 0) / all.length;
+  const own = mean(quiet.map((s) => far(at.get(s.id), at.get(`s:${s.launcher}`))));
+  const any = mean(quiet.flatMap((s) => family.filter((o) => o !== s).map((o) => far(at.get(s.id), at.get(o.id)))));
+  assert.ok(own < any * 0.6, `${own} ${any}`);
+});
