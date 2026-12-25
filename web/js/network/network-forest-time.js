@@ -119,6 +119,7 @@ function goBack(/** @type {number} */ ms) {
 function togglePlay() {
   if (playedAt !== null) { playedAt = null; return; }
   if (viewed === null) goBack(FOREST_WINDOW_MS);
+  moved = true;
   playedAt = performance.now();
 }
 

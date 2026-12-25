@@ -966,6 +966,8 @@ cas('the new forest on a phone: the time strip of the view shows there, in the F
   const shown = /html\.forest-new-on #view-reseau \.ov-grid\.phone-scene \.ov-timeline \{ display: flex;/;
   assert.match(mediaRules(390), shown);
   assert.doesNotMatch(mediaRules(900), shown);
+  assert.match(mediaRules(390), /\.ov-rail::before \{ top: -20px; bottom: -20px; \}/, 'the 4 px rail takes a finger on 44 px');
+  assert.match(CSS, /\.ov-rail \{ flex: 1; height: 4px;/);
   const wide = [...CSS.matchAll(/@media \(min-width: 900px\) \{((?:[^{}]|\{[^{}]*\})*)\}/g)].map((m) => m[1]).join('\n');
   for (const part of ['.ov-reading {', '.ov-rail {', '.ov-bars {', '.ov-f-cursor {', '.ov-f-end {']) {
     assert.ok(CSS.includes(part) && !wide.includes(part), `${part} is styled at every width`);
