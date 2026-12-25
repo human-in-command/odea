@@ -1,12 +1,3 @@
-/*
- * Odea v2 — sessions-shared.js:
- * shared visual helpers for the Sessions screen (tints, context ring, gauges, tags, thread
- * links, selection checkboxes, metadata formatters) used by sessions-cards.js and
- * sessions-tables.js.
- *
- * Native ES module, no build tool; imported by sessions.js, sessions-cards.js, and
- * sessions-tables.js.
- */
 
 import { tp } from '../i18n/i18n-pure.js';
 import { editorialSlotColors, SESSION_STATE, h, hasRepo, doSessionName, textPresence, tag,
@@ -31,16 +22,15 @@ export { END_KEYS, endLabel } from './sessions-pure.js';
 /** @typedef {import('../../../tests/front/types/api.generated.js').Reply<'GET /api/v3/ui/overview'>} OverviewReply */
 /** @typedef {import('./session-actions-pure.js').SessionOpenThread} SessionOpenThread */
 /** @typedef {ReturnType<typeof import('../for-you/for-you.js').sessionsSilent>} SilentOnes */
-/** @typedef {HTMLElement & { focusGeste: () => void }} StripElement the confirmation strip (session-actions) */
+/** @typedef {HTMLElement & { focusGeste: () => void }} StripElement */
 /** @typedef {import('../core/menu-pure.js').MenuItemSpec} MenuItemSpec */
 
 /** A row of the Sessions list as the screens read it (see session-row-pure.js). @typedef {import('./session-row-pure.js').SessionLine} SessionRow */
 
 /**
- * What the card and table renderers need from the Sessions screen controller (sessions.js).
  * @typedef {object} ViewContext
- * @property {Set<number>} selected checked session ids (open ones only)
- * @property {Set<string>} expanded columns unfolded beyond `columnMax()`
+ * @property {Set<number>} selected
+ * @property {Set<string>} expanded
  * @property {(s: SessionRow) => boolean} checkable
  * @property {(s: SessionRow) => boolean} endRequested
  * @property {() => number} columnMax
@@ -51,7 +41,7 @@ export { END_KEYS, endLabel } from './sessions-pure.js';
  * @property {() => boolean} getManyMachines
  * @property {() => string} getSortBy
  * @property {() => OverviewReply | null} getSetView
- * @property {() => SilentOnes} getSilentOnes the "Follow up the silent ones" panel, set before any render
+ * @property {() => SilentOnes} getSilentOnes
  * @property {() => StripElement | null} getStripEl
  * @property {() => Set<string>} getFolded
  * @property {() => number} getEndedPage
@@ -66,8 +56,6 @@ export { END_KEYS, endLabel } from './sessions-pure.js';
  */
 
 /**
- * The counts of a "select all" box: `etat` ('aucune', 'partielle' or 'toutes'), the
- * checkable sessions and how many are checked.
  * @typedef {{ etat: string, cochables: number, cochees: number }} SelectionState
  */
 
@@ -90,17 +78,13 @@ export const CAUSE = {
 let slots = new Map();
 /** @type {Map<string, string>} */
 let colors = new Map();
-// The color of a session, that of its messages in a thread (shade of the base of its
-// repository, free color or slot, contrasted for each theme): registers reset when slots,
-// colors or sessions change, shades assigned by session number (stable from one sort or view
-// to another).
+// Registers reset when palette/sessions change; shades assigned by session id stay stable.
 const tints = createTints((i, pal) => sessionFold(i, DARK_BACKGROUNDS, pal), DARK_BACKGROUNDS, editorialSlotColors);
 const lightTints = createTints((i, pal) => sessionFold(i, LIGHT_BACKGROUNDS, pal), LIGHT_BACKGROUNDS, editorialSlotColors);
 /** @type {string | null} */
 let tintsKey = null;
 
 /**
- * Updates the repository palette slots and free colors read from overview.
  * @param {Map<string, number>} nextSlots
  * @param {Map<string, string>} nextColors
  */
@@ -110,14 +94,12 @@ export function setSessionPalette(nextSlots, nextColors) {
 }
 
 /**
- * The context share of a session, as a percentage, or null when it is not measured.
  * @param {SessionRow | null | undefined} s
  * @returns {number | null}
  */
 export const pct = (s) => (s && s.metrics && s.metrics.percent != null ? s.metrics.percent : null);
 
 /**
- * The base of a repository: its free color, else its slot; null without a slot.
  * @param {string} repoName
  * @returns {string | number | null}
  */
@@ -137,7 +119,6 @@ export function setTints(sessions) {
 }
 
 /**
- * The items of a line, the missing ones left out, a dot between them.
  * @param {unknown[]} items
  * @returns {unknown[]}
  */
@@ -154,8 +135,6 @@ export function repo(s) {
 }
 
 /**
- * Machine · tool · origin, the grey line under the name ("successor of X" for the successor
- * of a handoff).
  * @param {SessionRow} s
  * @param {string | null} next
  * @returns {string}
@@ -168,7 +147,6 @@ export function greyedMeta(s, next) {
 }
 
 /**
- * The tooltip of the origin of a session.
  * @param {SessionRow} s
  * @returns {string}
  */
@@ -193,12 +171,7 @@ export function nameTitle(s) {
     originTitle(s), identity ? tp(identity) : null].filter(Boolean).join('\n');
 }
 
-/**
- * the sentence "what to expect" from the tool, in small under the card name: only what is
- * out of the ordinary: "wakes by itself at each message" is the norm of spawned tools (the
- * same sentence, reread from the server), it would repeat on each card; the name tooltip and
- * the Machines Know-how keep it for all.
- */
+// Hide default "wakes automatically" norm; show only non-ordinary waiting states.
 const ORDINARY_WAITINGS = new Set([
   'wakes automatically on every message',
   'se réveille seul à chaque message',
@@ -214,7 +187,6 @@ export function waitingLine(s) {
 }
 
 /**
- * the red mark next to the name: context beyond the threshold.
  * @param {SessionRow} s
  * @returns {HTMLElement | null}
  */
@@ -225,12 +197,10 @@ export function contextMarker(s) {
 }
 
 /**
- * A gauge as the cards and rows draw it: its name, level, share of the bar, figure and tooltip.
  * @typedef {{ nom: string, niveau: string, texte: string, titre: string, part: number }} Gauge
  */
 
 /**
- * A named and figured gauge: name, bar, figure (tooltip = detail).
  * @param {string} kind
  * @param {Gauge} j
  * @returns {HTMLElement}
@@ -244,9 +214,6 @@ function namedGauge(kind, j) {
 }
 
 /**
- * the two gauges, at the same place on each card: "Work" (minutes of the last hour) and
- * "Context" (window fill); a gauge without a measure is left out, and all of them on a session
- * nothing reaches any more.
  * @param {SessionRow} s
  * @returns {Array<HTMLElement | null> | null}
  */
@@ -266,8 +233,6 @@ export function gauges(s) {
 }
 
 /**
- * The exception tags: end requested, end impossible, end in Odea only, handoff, compaction
- * requested; null without exception.
  * @param {SessionRow} s
  * @param {boolean} short
  * @param {(s: SessionRow) => boolean} endRequested
@@ -282,7 +247,6 @@ export function tags(s, short, endRequested) {
   else if (!e.actif) l.push(tag(short ? tp('ss.tag_cant_end') : tp('ss.end_prefix', { texte: endText(e) }), 'nonoff', endText(e)));
   const r = handoffTag(s.handoff);
   if (r) l.push(tag(r.texte, 'nonoff', r.titre));
-  // "auto handoff".
   for (const a of autoTags(s)) l.push(tag(a.texte, 'nonoff', a.titre));
   if (s.compaction_requested != null) {
     l.push(tag(tp('ss.tag_compact'), 'nonoff', tp('ss.tag_compact_tip')));
@@ -291,8 +255,6 @@ export function tags(s, short, endRequested) {
 }
 
 /**
- * The ring: context as an arc (repository slot, amber from 50%, red beyond 85%), initials in
- * the session color, state as a dot.
  * @param {SessionRow} s
  * @returns {HTMLElement}
  */
@@ -313,7 +275,6 @@ export function ring(s) {
 }
 
 /**
- * The names of open threads, as pills; "no open thread" otherwise.
  * @param {SessionOpenThread[]} fo
  * @param {number} max
  * @returns {Array<HTMLElement | null>}
@@ -326,8 +287,6 @@ export function linksThreads(fo, max) {
 }
 
 /**
- * a "select all" box on `lines`: indeterminate state if only part is, disabled without a
- * checkable session. `label`: what it says (list, column or machine).
  * @param {SessionRow[]} lines
  * @param {string} label
  * @param {ViewContext} ctx
@@ -353,7 +312,6 @@ export function allSlot(lines, label, ctx) {
 }
 
 /**
- * The checkbox of one session card or row.
  * @param {SessionRow} s
  * @param {ViewContext} ctx
  * @returns {HTMLInputElement}

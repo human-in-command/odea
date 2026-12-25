@@ -1,8 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — decks-table-pure.js: panels that share their choices, shown as one table. The
- * grouping, what a row says, and what "Follow the recommendations" would set. No DOM.
- */
 
 import { isCard, isContent, isToReview, cardTitle, isUntitledDiagram, lines } from './decks-blocks-pure.js';
 import { blockChoices } from './decks-choices-pure.js';
@@ -14,24 +10,17 @@ import { tp } from '../i18n/i18n-pure.js';
 /** @typedef {import('./decks-choices-pure.js').DeckChoice} DeckChoice */
 /** @typedef {{ ids: number[], choices: DeckChoice[] }} TableGroup */
 
-/**
- * From this many panels in a row with the same choices, they are one table, provided the
- * author recommends a choice on at least one of them.
- */
 export const TABLE_MIN = 3;
 
-/** Beyond this many characters, a row does not show the whole of its second line. */
 const ROW_LINE_MAX = 80;
 
 /** @param {DeckBlock} b @returns {DeckChoice[]} */
 const choicesOf = (b) => blockChoices(/** @type {Parameters<typeof blockChoices>[0]} */ (b));
 
-/** @param {DeckBlock} b a panel that carries a file, or a text with a Markdown image */
+/** @param {DeckBlock} b */
 const showsMedia = (b) => b.type === 'attachment' || /!\[[^\]]*\]\(/.test(String(b.content || ''));
 
 /**
- * The panels a row cannot say: those that show a file or an image, stand in a side-by-side row (its
- * first one included) or hold several contents.
  * @param {DeckBlock[]} blocks
  * @returns {Set<number>}
  */
@@ -44,10 +33,8 @@ function keptAsCards(blocks) {
   return out;
 }
 
+// Group across all blocks (not filtered view) so deciding a row never dissolves its table.
 /**
- * The tables of a deck, by panel. Read on all the blocks, not on a filtered view: deciding a
- * row never dissolves its table. A heading, a section, an archived panel, a panel with other
- * choices (or none) or one that stays a card ({@link keptAsCards}) ends the run.
  * @param {readonly DeckBlock[] | null | undefined} blocks
  * @returns {Map<number, TableGroup>}
  */
@@ -57,7 +44,7 @@ export function tableGroups(blocks) {
   /** @type {TableGroup} */
   let run = { ids: [], choices: [] };
   let runKey = '';
-  let advised = false; // the author recommends a choice on a panel of the run
+  let advised = false;
   const close = () => {
     if (advised && run.ids.length >= TABLE_MIN) for (const id of run.ids) out.set(id, run);
     run = { ids: [], choices: [] };
@@ -66,7 +53,7 @@ export function tableGroups(blocks) {
   };
   const cards = keptAsCards([...(blocks || [])]);
   for (const b of blocks || []) {
-    if (isContent(b)) continue; // a content belongs to the panel that opens it
+    if (isContent(b)) continue;
     const choices = isCard(b) && !cards.has(b.id) ? choicesOf(b) : [];
     if (!choices.length) { close(); continue; }
     const key = JSON.stringify(choices.map((c) => [c.key, c.label, !!c.resumes]));
@@ -79,7 +66,6 @@ export function tableGroups(blocks) {
 }
 
 /**
- * The blocks shown, cut into tables and the rest, in order.
  * @param {readonly DeckBlock[]} shown
  * @param {Map<number, TableGroup>} groups
  * @returns {{ group: TableGroup | null, blocks: DeckBlock[] }[]}
@@ -99,9 +85,8 @@ export function tableSegments(shown, groups) {
 /** @param {string} text */
 const plain = (text) => textPreview({ id: 0, content: text }).excerpt;
 
+// Rank across all blocks so diagram numbers stay stable under filters.
 /**
- * The rank of each untitled diagram in the whole deck, counted from 1 in deck order. Read on
- * all the blocks, not on a filtered view, so a diagram keeps its rank whatever is shown.
  * @param {readonly DeckBlock[] | null | undefined} blocks
  * @returns {Map<number, number>}
  */
@@ -115,7 +100,6 @@ export function diagramRanks(blocks) {
 }
 
 /**
- * The name of an untitled diagram: its rank in the deck ("Diagramme 2"), else the plain word.
  * @param {number} [rank]
  * @returns {string}
  */
@@ -124,10 +108,8 @@ export function diagramName(rank) {
 }
 
 /**
- * What a row says of its panel: its title and its first line. An untitled diagram says its
- * caption when it has one, else its rank in the deck ({@link diagramRanks}).
  * @param {DeckBlock} b
- * @param {number} [rank] the diagram's rank in the deck, when it is an untitled diagram
+ * @param {number} [rank]
  * @returns {{ title: string, line: string, more: boolean }}
  */
 export function rowText(b, rank) {
@@ -143,8 +125,6 @@ export function rowText(b, rank) {
 }
 
 /**
- * How many panels of the table the author recommends each choice on; choices recommended
- * nowhere are left out.
  * @param {readonly DeckBlock[]} blocks
  * @param {readonly DeckChoice[]} choices
  * @returns {{ key: string, label: string, n: number }[]}
@@ -156,8 +136,6 @@ export function recommendedCounts(blocks, choices) {
 }
 
 /**
- * The verdicts "Follow the recommendations" sets: each row still to decide takes its
- * recommended choice. A row decided by hand, or answered by a remark, is left alone.
  * @param {readonly DeckBlock[]} blocks
  * @returns {{ block_id: number, status: string, version: number | undefined }[]}
  */

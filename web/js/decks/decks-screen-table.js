@@ -1,9 +1,3 @@
-/*
- * Odea v2 — the user's interface, decks-screen-table.js: the panels that share their choices,
- * as one table: a row per panel, a column per choice, and "Follow the recommendations".
- *
- * Native ES module, no build tool; entry point and loading rules: decks-screen.js.
- */
 
 import { h } from '../core/core.js';
 import { blockCommentButtonState, remarksLabel, statusClass, verdictButtonTitle } from './decks-pure.js';
@@ -70,7 +64,6 @@ function rowOf(ctx, b, group, ranks) {
 }
 
 /**
- * The table of a run of panels: `rows`, those the view shows; `all`, those of the group.
  * @param {TableContext} ctx
  * @param {DeckBlock[]} rows
  * @param {DeckBlock[]} all
@@ -99,10 +92,7 @@ function tableOf(ctx, rows, all, group) {
       h('tbody', {}, rows.map((b) => rowOf(ctx, b, group, ranks)))));
 }
 
-/**
- * The table of panels that share their choices.
- * @param {TableContext} deps
- */
+/** @param {TableContext} deps */
 export function createDeckTable({
   state, brs, choose, decide, decideMany, openBlockModal, readOnlyReasonFor, propositionsMark,
 }) {

@@ -1,11 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — decks-pure.js: the ten modules of the review-deck rules, kept under one
- * name for their importers. Every symbol moved to the module that owns its concern,
- * none rewritten; this file only re-exports them. The dependency goes one way, bottom
- * to top: choices, blocks, merge, attachments, filing, proposals, anchors, remarks,
- * readonly, review (tests/front/decks/decks.test.mjs, deck-file-deposit.test.mjs).
- */
 
 export {
   DEFAULT_CHOICE, LABELS, STATUS_API_NAMES, blockChoices, choiceShortcut, clickStatus,

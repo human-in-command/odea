@@ -1,10 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — decks-filing-pure.js: the human's structural gestures on a deck: adding a section, moving a block,
- * and the refusals the server answers.
- *
- * Pure logic: neither DOM nor network.
- */
 
 import { tp } from '../i18n/i18n-pure.js';
 import { swiped } from './decks-choices-pure.js';
@@ -12,24 +6,11 @@ import { HEADER_MAX, isContent, isLiveSection, isSection, sections } from './dec
 
 /** @typedef {import('./decks-blocks-pure.js').DeckBlock} DeckBlock */
 
-/**
- * The place a block can be moved to: `after` is the id of the block it follows (0 at the top),
- * `label` names it, `current` tells whether it is today's place.
- * @typedef {{ after: number, label: string, current: boolean }} MoveTarget
- */
+/** @typedef {{ after: number, label: string, current: boolean }} MoveTarget */
 
-/**
- * What a drop or a move asks: the block goes after `after`; `withBlocks` takes a section with its blocks.
- * @typedef {{ after: number, with_blocks?: boolean }} DepositMove
- */
+/** @typedef {{ after: number, with_blocks?: boolean }} DepositMove */
 
-/**
- * A filing refusal as the request layer hands it over: the status and the server's `body`.
- * @typedef {{ status?: number, message?: string, body?: { error?: string, why?: string } | null } | null | undefined} FilingFailure
- */
-
-/** The bounds of a section (domain/decks: TITLE_MAX, HEADER_MAX). */
-// -- add a section, move (the human's actions) ----------------
+/** @typedef {{ status?: number, message?: string, body?: { error?: string, why?: string } | null } | null | undefined} FilingFailure */
 
 export const SECTION_TITLE_MAX = 200;
 
@@ -38,9 +19,6 @@ export const SECTION_DESCRIPTION_MAX = HEADER_MAX;
 
 
 /**
- * The `content` of a section typed by the human: title on the first line, description below;
- * `{ error }` if the server would refuse it (missing or too long title, too long
- * description).
  * @param {unknown} title
  * @param {unknown} description
  * @returns {{ content: string } | { error: string }}
@@ -58,8 +36,6 @@ export function sectionContent(title, description) {
 
 
 /**
- * The `after` of a section starting at block `id`: the previous live block, 0 at the top;
- * `id` null or absent: at the end of the document.
  * @param {DeckBlock[] | null | undefined} blocks
  * @param {number | null | undefined} id
  * @returns {number}
@@ -73,7 +49,6 @@ export function afterForSection(blocks, id) {
 
 
 /**
- * The blocks of a live section (without it), in order: up to the next live section.
  * @param {DeckBlock[] | null | undefined} blocks
  * @param {number} id
  * @returns {DeckBlock[]}
@@ -90,10 +65,6 @@ export function sectionBlocks(blocks, id) {
 
 
 /**
- * Where to move block `id`: `[{ after, label, current }]`, `current` for today's place
- * (nothing would move). `withBlocks`: a section leaves with its blocks, after another section
- * and its own, or at the top (0: before the first section). A content of a panel moves inside
- * it; a panel, after a whole panel. `nameIt(b)`: the short name of a block.
  * @param {DeckBlock[] | null | undefined} blocks
  * @param {number} id
  * @param {boolean} withBlocks
@@ -128,10 +99,6 @@ export function targetsList(blocks, id, withBlocks, nameIt = (b) => `#${b.id}`) 
 
 
 /**
- * The move a drop in the summary is worth (desktop): a block dragged onto another files
- * after it (onto a section title: at the top of that section); a section dragged onto
- * another leaves with its blocks after it and its own. null: nothing to do. `swiped`,
- * `target`: `{ id, section }`.
  * @param {{ id: number, section?: boolean } | null | undefined} swiped
  * @param {{ id: number, section?: boolean } | null | undefined} target
  * @returns {DepositMove | null}
@@ -144,7 +111,6 @@ export function depositMove(swiped, target) {
 
 
 /**
- * The body of `POST …/blocks/{n}/move`.
  * @param {{ version?: number }} b
  * @param {number} after
  * @param {boolean} withBlocks
@@ -172,7 +138,6 @@ export const sectionsPath = (tid, docId) => `/api/v3/ui/threads/${tid}/decks/${d
 
 
 /**
- * A filing refusal (added section, moved block) in plain words.
  * @param {FilingFailure} e
  * @returns {string}
  */

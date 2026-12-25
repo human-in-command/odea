@@ -1,10 +1,3 @@
-/*
- * Odea v2 — session-actions-strips.js:
- * Session action strips (single & batch handoff, handoff note viewer, rename, change
- * reasoning effort, add to an open thread) and 1:1 thread opener (`openThreadWith`).
- *
- * Native ES module, no build tool; re-exported by `session-actions.js`.
- */
 
 /** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
 /** @typedef {import('./session-actions-core.js').ActionSession} ActionSession */
@@ -32,22 +25,19 @@ import { exhaustedRefusal } from '../participants/participant-picker-pure.js';
 /** @typedef {{ id: number, subject: string }} ThreadChoice */
 
 /**
- * The confirm button of a strip: the last `.btn` of its action row.
  * @param {Strip} b
  * @returns {HTMLButtonElement}
  */
 function confirmButton(b) {
-  return /** @type {HTMLButtonElement} */ ($('.gs-strip-act .btn:last-child', b)); // the row's last `.btn` is the confirm button
+  return /** @type {HTMLButtonElement} */ ($('.gs-strip-act .btn:last-child', b));
 }
 
 /**
- * After a refused hand-off of an exhausted account: a button under the refusal to hand off
- * anyway (`confirm_exhausted`). Its failure keeps the button; its success closes the strip.
- * @param {Strip} box the strip the button goes into
+ * @param {Strip} box
  * @param {ActionSession} s
- * @param {ReturnType<typeof handoffBodyUI>} body the body already refused
+ * @param {ReturnType<typeof handoffBodyUI>} body
  * @param {CloseOptions} o
- * @param {string} why the server's reason, shown above the button
+ * @param {string} why
  */
 function offerExhaustedLaunch(box, s, body, o, why) {
   const yes = h('button', { class: 'btn primary small', type: 'button', text: tp('cp.exhausted_launch') });
@@ -69,8 +59,6 @@ function offerExhaustedLaunch(box, s, body, o, why) {
 }
 
 /**
- * The offer as the address readers type it: they read `machine`, `tool`, `provider` and
- * `accounts`, a subset of the server's offer (its `accounts` carry more fields).
  * @param {ServerLaunchOffer | null} of
  * @returns {LaunchOffer | null}
  */
@@ -79,7 +67,6 @@ function asAddressOffer(of) {
 }
 
 /**
- * Fills the tool selector: the session's own tool first, then each offered tool once.
  * @param {HTMLSelectElement} toolSel
  * @param {string} initialTool
  * @param {ServerLaunchOffer[]} offers
@@ -101,8 +88,6 @@ function fillToolOptions(toolSel, initialTool, offers) {
 }
 
 /**
- * The "hand off" strip (optional choice of tool, model and effort on the same machine): the
- * real effect, said before sending; the result is the server's sentence.
  * @param {ActionSession} s
  * @param {CloseOptions} o
  * @returns {Strip}
@@ -128,7 +113,7 @@ export function handoffStrip(s, o) {
   const readEffort = () => (!selEffort.hidden ? selEffort.value : (!inEffort.hidden ? inEffort.value.trim() : ''));
   const currentOffer = () => offers.find((x) => x.tool === toolSel.value) || null;
   const updateText = () => {
-    const sp = /** @type {HTMLElement | null} */ ($('.gs-strip-title span', b)); // a title's span
+    const sp = /** @type {HTMLElement | null} */ ($('.gs-strip-title span', b));
     if (!sp) return;
     const targetTool = toolSel.value || initialTool;
     const of = currentOffer();
@@ -211,10 +196,9 @@ export function handoffStrip(s, o) {
     fermer: o.fermer, apres: o.apres,
   });
 
-  // A handoff is an action on this session: its offers are never filtered.
+  // Handoff is scoped to this session: offers are never filtered by context.
   api('GET', unfilteredPath('/api/v3/ui/launch')).then((/** @type {Reply<'GET /api/v3/ui/launch'>} */ d) => {
-    // sessionHandoffOffers types its offers as SpawnOffer (the fields it reads) and returns a
-    // subset of the objects it receives: the launch offers come back unchanged.
+    // sessionHandoffOffers reads SpawnOffer fields and returns the original ServerLaunchOffer objects.
     offers = /** @type {ServerLaunchOffer[]} */ (sessionHandoffOffers(
       /** @type {SpawnOffer[] | null} */ (d && d.offers), s));
     if (offers.length) fillToolOptions(toolSel, initialTool, offers);
@@ -225,8 +209,6 @@ export function handoffStrip(s, o) {
 }
 
 /**
- * The "hand off" strip of a selection: the effect said before sending, then the report per
- * session (`POST /v3/ui/sessions/handoffs`). `o`: `{fermer, apres}`.
  * @param {ActionSession[]} sessions
  * @param {CloseOptions} o
  * @returns {Strip}
@@ -256,7 +238,6 @@ export function batchHandoffStrip(sessions, o) {
 }
 
 /**
- * The handoff note of a relay, rendered as Markdown, read on demand. `o`: `{fermer}`.
  * @param {ActionSession} s
  * @param {{ fermer: () => void }} o
  * @returns {Strip}
@@ -272,7 +253,7 @@ export function handoffNoteStrip(s, o) {
       s.handoff && s.handoff.successor ? h('span', { text: ` ${tp('rl.taken_over_by', { nom: s.handoff.successor.name })}` }) : null),
     body, h('div', { class: 'gs-strip-act' }, h('span', { class: 'pt-fill' }), close));
   el.focusGeste = () => { el.scrollIntoView({ block: 'nearest' }); close.focus({ preventScroll: true }); };
-  // The callers open the note for a session that has a handoff.
+  // Callers only open the handoff note when s.handoff is present.
   const handoffId = /** @type {NonNullable<ActionSession['handoff']>} */ (s.handoff).id;
   api('GET', `/api/v3/ui/handoffs/${handoffId}/handoff-note`).then((/** @type {Reply<'GET /api/v3/ui/handoffs/{handoff_id}/handoff-note'> & { threads?: Array<{ id: number, subject?: string | null }> | null }} */ r) => {
     clear(body);
@@ -284,7 +265,6 @@ export function handoffNoteStrip(s, o) {
 }
 
 /**
- * The "rename the session" strip: a field, one line, 60 characters.
  * @param {ActionSession} s
  * @param {CloseOptions} o
  * @returns {Strip}
@@ -312,8 +292,6 @@ export function renameStrip(s, o) {
 }
 
 /**
- * The "change effort" strip: prefilled with the current level, taken at the NEXT TURN.
- * `o`: `{fermer, apres}`.
  * @param {ActionSession} s
  * @param {CloseOptions} o
  * @returns {Strip}
@@ -341,10 +319,7 @@ export function effortStrip(s, o) {
   return b;
 }
 
-// -- add to a thread, open a thread with it -----------------------------------------------
-
 /**
- * The open threads of the server (`GET /api/v3/threads?state=open`).
  * @returns {Promise<ThreadRow[]>}
  */
 async function serverOpenThreads() {
@@ -354,8 +329,6 @@ async function serverOpenThreads() {
 }
 
 /**
- * The "Add to a thread..." strip: open threads where the session is not yet a participant.
- * `o`: `{fermer, apres}`.
  * @param {ActionSession} s
  * @param {CloseOptions} o
  * @returns {Strip}
@@ -405,8 +378,6 @@ export function threadAAddStrip(s, o) {
 }
 
 /**
- * "Open a thread with it..." outside the Network view: goes to the open 1:1 thread if one
- * exists, otherwise opens the unified "New thread" modal prefilled with the session.
  * @param {ActionSession} s
  * @returns {Promise<void>}
  */
@@ -414,7 +385,7 @@ export async function openThreadWith(s) {
   /** @type {ThreadRow | null} */
   let existing = null;
   try {
-    // `oneToOneThread` types `handle` as a string; a row without one is passed as is (reported).
+    // oneToOneThread expects handle string; unaddressed rows pass null/undefined as-is.
     existing = oneToOneThread(await serverOpenThreads(), /** @type {string} */ (s.handle), s.code);
   }
   catch (e) { if (e.status === 401) return; }

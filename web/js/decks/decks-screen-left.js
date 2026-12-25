@@ -1,9 +1,3 @@
-/*
- * Odea v2 — the user's interface, decks-screen-left.js:
- * the left column of the deck screen: the list of blocks and sections, the contents, the status marks, and the swipe on a row.
- *
- * Native ES module, no build tool; entry point and loading rules: decks-screen.js.
- */
 
 import { clear, h } from '../core/core.js';
 import { summary, blockChoices, statusClass, depositMove, isHeader, isSection, isLiveSection, filterId, accountLabel, remarksLabel, blockSign, outlineShown } from './decks-pure.js';
@@ -37,20 +31,12 @@ import { diagramRanks } from './decks-table-pure.js';
  * }} LeftContext
  */
 
-/**
- * The rows of the contents: the draft sign, a section group, and the swipe that files a row.
- * @param {RowContext} ctx
- */
+/** @param {RowContext} ctx */
 function createContentsRows({ left, docId, state, showBlock, canFile, file, doSignal }) {
-  /** The sign of a remark typed and not yet sent. */
   function draftMark() {
     return h('span', { class: 'trv-draft', title: tp('te.unsent_remark_tip'), text: tp('te.draft_low') });
   }
 
-  /**
-   * A contents group: the section title (it shows it), the chevron that folds its blocks,
-   * then its blocks. The fold lives for the life of the screen, without redrawing.
-   */
   function tocGroup(
     /** @type {DeckSection & { head: ScreenBlock }} */ s, /** @type {HTMLElement[]} */ items,
     /** @type {boolean} */ isActive, /** @type {string} */ current,
@@ -81,10 +67,6 @@ function createContentsRows({ left, docId, state, showBlock, canFile, file, doSi
     return g;
   }
 
-  /**
-   * Drag a contents line onto another (desktop, v65 server): a block files after the target;
-   * a section leaves with its blocks after the targeted section.
-   */
   function wireSwipe(/** @type {HTMLElement} */ el, /** @type {ScreenBlock} */ b) {
     if (!canFile() || b.archived || state.mode !== 'bureau') return;
     const what = { id: b.id, section: isLiveSection(b) };
@@ -111,7 +93,7 @@ function createContentsRows({ left, docId, state, showBlock, canFile, file, doSi
       const d = depositMove(state.dragged, what);
       if (!d) return;
       ev.preventDefault();
-      const id = /** @type {{ id: number }} */ (state.dragged).id; // depositMove gave a move: a row is swiped
+      const id = /** @type {{ id: number }} */ (state.dragged).id;
       state.dragged = null;
       file(id, d.after, !!d.with_blocks).then((refusal) => { if (refusal) doSignal(refusal); });
     });
@@ -120,10 +102,7 @@ function createContentsRows({ left, docId, state, showBlock, canFile, file, doSi
   return { draftMark, tocGroup, wireSwipe };
 }
 
-/**
- * the left column of the deck screen: the list of blocks and sections, the contents, the status marks, and the swipe on a row.
- * @param {LeftContext} ctx
- */
+/** @param {LeftContext} ctx */
 export function createDeckLeft({
   visible, hostName, left, docId, words, state, brs, choose, choice, pill, showBlock, canFile, file,
   doSignal,
@@ -140,15 +119,11 @@ export function createDeckLeft({
     const b = summary(state.blocks, ch);
     const bar = h('div', { class: 'trv-prog', role: 'img', 'aria-label': tn('trv.blocks_decided_of', b.decided, { total: b.total }) },
       b.parts.map((p) => h('i', { class: p.cssClass, style: `width:${p.pct}%` })));
-    // counters, not buttons: filtering goes through "Show"
-    // "N commented" next to the choices, before "to see"
     const counters = h('div', { class: 'trv-cpt' }, [...ch.map((c) => c.key), 'commente', 'to_review'].map((s) =>
       h('span', { class: `trv-pill st-${statusClass(s)}` }, pill(s),
         accountLabel(s, b.counts[s === 'to_review' || s === 'commente' ? s : filterId(s)], ch))));
-    // "In this document", the cards under their section title, each group foldable
     const som = h('nav', { class: 'trv-som', 'aria-labelledby': `trv-som-t${docId}` },
       h('div', { class: 'trv-som-k', id: `trv-som-t${docId}`, text: tp('te.in_ce', { ce: words().ce }) }));
-    // The diagrams are numbered as in the table: "Diagram 1", "Diagram 2"…
     const ranks = diagramRanks(state.blocks);
     const item = (/** @type {ScreenBlock} */ x) => {
       const l = h('button', { class: `trv-som-b${x.id === state.current && state.sectionHeader === null ? ' on' : ''}${x.archived ? ' archive' : ''}`,
@@ -172,7 +147,7 @@ export function createDeckLeft({
     left.hidden = !showToc;
     hostName.classList.toggle('no-toc', !showToc);
     if (!showToc) { clear(left); return; }
-    // Single progress counter lives in the bottom bar: keep only the clean outline here.
+    // Omit progress bar here; single progress counter lives in the bottom bar.
     clear(left).append(som);
     left.scrollTop = scroll;
   }

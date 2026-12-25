@@ -1,9 +1,3 @@
-/*
- * Odea v2 — the user's interface, decks-screen-block-modal.js:
- * the block opened over the deck screen on a phone or from a card: the view switch, the selection bar over a passage, and the block modal with its remarks, decision and sources.
- *
- * Native ES module, no build tool; entry point and loading rules: decks-screen.js.
- */
 
 import { clear, h, when } from '../core/core.js';
 import { openDialog } from '../core/dialog.js';
@@ -13,9 +7,7 @@ import { tp } from '../i18n/i18n-pure.js';
 import { IDENTITY_HUMAN, abbreviate, shortName } from './decks-screen-shared.js';
 import { pendingRemarkIds } from './decks-round-pure.js';
 /** @typedef {import('../attachments/attachments-types-pure.js').Attachment} Attachment */
-// A deck file is read as an attachment by the shared renderers: its id is a string until it is saved,
-// and its name, type and size are optional (DeckFile, decks-attachments-pure.js). The casts below only
-// state that; nothing changes at run time.
+// Casts adapt DeckFile (optional name/type/size) to shared attachment renderers.
 
 /** @typedef {import('./decks-screen-shared.js').DeckDeps} DeckDeps */
 /** @typedef {import('./decks-screen-shared.js').PassageSelection} PassageSelection */
@@ -23,14 +15,13 @@ import { pendingRemarkIds } from './decks-round-pure.js';
 /** @typedef {import('./decks-screen-shared.js').Forwarded} Forwarded */
 
 /**
- * What `createDeckBlockModal` receives, and what its functions share.
  * @typedef {Pick<DeckDeps, 'state' | 'stack' | 'openSheet' | 'actionsM' | 'selBar' | 'selQ' | 'bModal' | 'block' | 'visible' | 'tid' | 'content' | 'renders' | 'fullScreen' | 'blockBody' | 'passageQuote' | 'canWrite' | 'brs' | 'sendRemark' | 'draw' | 'showRefusal' | 'readOnlyReasonFor' | 'readOnlyCauseFor' | 'reopenThread' | 'decision' | 'panelOf'>} DeckBlockModalArgs
  * @typedef {DeckBlockModalArgs & Pick<DeckDeps, 'showBar' | 'renderBlockModal' | 'openBlockModal'> & { blockModalCtrl: ReturnType<typeof openDialog> | null,
  *   openView: (...args: Parameters<((a0: string) => void)>) => ReturnType<typeof openViewOf>,
  *   closeBlockModal: (...args: Parameters<((restoreFocus?: boolean) => void)>) => ReturnType<typeof closeBlockModalOf> }} DeckBlockModalCtx
  */
 
-/** @param {any[]} rs @param {Set<number>} pendingIds the remarks of the round, from the server @param {(a: any, n: number) => any} passageQuote */
+/** @param {any[]} rs @param {Set<number>} pendingIds @param {(a: any, n: number) => any} passageQuote */
 function renderBlockModalRemarks(rs, pendingIds, passageQuote) {
   return h('div', { class: 'trv-bmodal-rs' },
     rs.length ? rs.map((r) => {
@@ -72,8 +63,6 @@ function openOrUpdateBlockModal(ctrl, bModal, panel, label, initialFocus, onClos
   });
 }
 
-// -- phones: touching a passage or its marker opens the sheet; a selection, the "Comment"
-// bar
 /**
  * @param {DeckBlockModalCtx} ctx
  * @param {string} view
@@ -92,7 +81,7 @@ function openViewOf(ctx, view) {
 function showBarOf(ctx, sel) {
   const { state, actionsM, selBar, selQ } = ctx;
   state.selection = sel;
-  // the single view redraws the phone actions: the bar comes back with a selection
+  // Re-attach selBar if mobile redraw cleared actionsM.
   if (sel && !actionsM.contains(selBar)) actionsM.prepend(selBar);
   if (sel) selQ.textContent = `« ${abbreviate(sel.anchor.quote, 90)} »`;
   selBar.hidden = !sel;
@@ -149,15 +138,12 @@ function renderBlockModalOf(ctx) {
       idx >= 0 ? h('span', { class: 'faint', text: `(${idx + 1} / ${cards.length})` }) : null),
     h('div', { class: 'trv-bmodal-nav' }, btnPrev, btnNext, b.archived ? null : btnFull, btnClose));
 
-  // Large block preview: every content of the panel, drawn as on the page
   const mediaEl = h('div', { class: 'trv-bmodal-body' }, panelContents(b).map((c) => h('div', {},
     c.type === 'attachment' ? [renders.take(`m${attachmentKey(c)}`, () => content(c, 'l')), c.caption ? h('div', { class: 'trv-leg' }, renderInline(c.caption)) : null] : blockBody(c))));
 
-  // Full discussion list
   const rs = b.remarks || [];
   const remList = renderBlockModalRemarks(rs, pendingRemarkIds(state.doc), passageQuote);
 
-  // Inline reply composer inside modal, or explicit read-only notice.
   let replyBox = null;
   if (canWrite() && !b.archived) {
     const ta = h('textarea', { class: 'trv-inline-ta', rows: '2', placeholder: tp('te.inline_ph', { id: b.id }),
@@ -230,14 +216,10 @@ function openBlockModalOf(ctx, id) {
   renderBlockModal();
 }
 
-/**
- * the block opened over the deck screen on a phone or from a card: the view switch, the selection bar over a passage, and the block modal with its remarks, decision and sources.
- * @param {DeckBlockModalArgs} deps
- */
+/** @param {DeckBlockModalArgs} deps */
 export function createDeckBlockModal({
   state, stack, openSheet, actionsM, selBar, selQ, bModal, block, visible, tid, content, fullScreen, renders, blockBody, passageQuote, canWrite, brs, sendRemark, draw, showRefusal, readOnlyReasonFor, readOnlyCauseFor, reopenThread, decision, panelOf,
 }) {
-  // the methods join just below
   const ctx = /** @type {DeckBlockModalCtx} */ ({ state, stack, openSheet, actionsM, selBar, selQ, bModal, block, visible, tid, content, fullScreen, renders, blockBody, passageQuote, canWrite, brs, sendRemark, draw, showRefusal, readOnlyReasonFor, readOnlyCauseFor, reopenThread, decision, panelOf, blockModalCtrl: null });
   /** @type {Forwarded} */
   const openView = (view) => openViewOf(ctx, view);

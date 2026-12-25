@@ -1,33 +1,12 @@
-/*
- * Odea v2 — the user's interface, session-actions-pure.js: the logic of actions on a session,
- * pure (neither DOM nor network), tested by node --test tests/front/sessions/session-actions-menu.test.mjs.
- *
- * - The "⋯" menu of a session is the SAME everywhere (participants card of a thread,
- *   Sessions screen, Network sheet): same verbs, same order; a verb without an object at
- *   that place is greyed out with its reason, never absent. "Ask to compact" (handoff
- *   replaces it) and "Resume" (not delivered) are removed from the interface.
- * - The effect of "end" comes from the server (`fin`), and so does an already requested end
- *   (`requested_end`): the action is greyed everywhere, reload included.
- * - Closing a thread proposes ending its orphan sessions: those of the thread that no longer
- *   take part in any other open thread. Nothing leaves without being checked by the human.
- * - "Leave this thread" lives in the ⋯ of one's own badge, like "Remove from this thread" in
- *   that of an agent.
- * - "Change effort…": zcode only, live (v1); families that cannot say so (claude sets it at
- *   spawn, cursor holds it with the model), a closed session no longer changes, a pending
- *   change is not requested again.
- */
-
 // @ts-check
 
 import { isHibernatedSession } from './warm-hibernate-pure.js';
 
 /**
- * A session row of GET /api/v3/ui/sessions.
  * @typedef {import('./session-row-pure.js').SessionLine} SessionLine
  */
 
 /**
- * One open thread of a session row (`threads.open` entries).
  * @typedef {object} SessionOpenThread
  * @property {number} id
  * @property {string|null} [subject]
@@ -36,7 +15,6 @@ import { isHibernatedSession } from './warm-hibernate-pure.js';
  */
 
 /**
- * A participant row of a thread.
  * @typedef {object} ThreadParticipant
  * @property {string} [agent_type]
  * @property {number|null} [session_id]
@@ -52,7 +30,6 @@ import { isHibernatedSession } from './warm-hibernate-pure.js';
  */
 
 /**
- * A thread row of GET /api/v3/ui/threads.
  * @typedef {object} ThreadRow
  * @property {number} id
  * @property {string} subject
@@ -66,9 +43,8 @@ import { isHibernatedSession } from './warm-hibernate-pure.js';
  */
 
 /**
- * The actions available at one place, for the ⋯ menu of a session.
  * @typedef {object} SessionActionContext
- * @property {(() => void)|null} [apres] the screen's reread, after an action of the menu
+ * @property {(() => void)|null} [apres]
  * @property {(() => void)|null} [openThread]
  * @property {(() => void)|null} [addToThread]
  * @property {(() => void)|null} [renommer]
@@ -84,7 +60,6 @@ import { isHibernatedSession } from './warm-hibernate-pure.js';
  */
 
 /**
- * One menu item: '-' is a separator.
  * @typedef {object} MenuItem
  * @property {string} label
  * @property {boolean} desactive
@@ -94,7 +69,6 @@ import { isHibernatedSession } from './warm-hibernate-pure.js';
  */
 
 /**
- * The signed-in user, for ownership checks.
  * @typedef {object} KnownUser
  * @property {number|null} [id]
  * @property {string|null} [login]
@@ -108,10 +82,6 @@ import { FAMILIES, TOOLS } from '../core/tools.js';
 const HUMAN = 'human';
 
 /**
- * Open threads where the session still takes part (under its name, or through its agent's
- * row: it is woken there).
- */
-/**
  * @param {SessionLine|null|undefined} s
  * @returns {SessionOpenThread[]}
  */
@@ -119,24 +89,14 @@ export function openThreads(s) {
   return ((s && s.threads && s.threads.open) || []).filter((f) => f.participating);
 }
 
-// Keys, translated at use.
 /** @type {Record<string, string>} */
 const VIA = { launch: 'gs.via_launch', key: 'gs.via_key', pid: 'gs.via_pid' };
 
-// Why the gesture is refused, by the code the server sends (`end.reason_code`). The
-// server sends a code, never a sentence: the words are written here, in the language
-// of the reader.
+// Server sends reason_code, never prose; translate to reader's language here.
 /** @type {Record<string, string>} */
 const CAUSE = { session_ended: 'gs.already_ended_long' };
 
-/**
- * What "end" would do to this session, in words: `mode`, `actif` (the action is possible),
- * `court` (a tag), `long` (the sentence of the confirmation). The server decides whether
- * the gesture is possible — `end.mode` is "none" with the code of its reason when it is not,
- * which is how a session that is only asleep stays endable while a finished one does not. A
- * session unknown to the view, or whose end is already requested from its machine, cannot be
- * ended.
- */
+// Follow server end.mode rather than ended_at: hibernated sessions remain endable.
 /**
  * @param {SessionLine|null|undefined} s
  * @returns {{mode: string, actif: boolean, court: string, long: string}}
@@ -147,7 +107,7 @@ export function endEffect(s) {
   if (s.requested_end) return { mode: 'requested', actif: false, court: tp('gs.end_requested'),
     long: tp('gs.end_requested_long') };
   const f = /** @type {{mode?: string, via?: string, reason_code?: string}} */ (s.end || { mode: 'none' });
-  // It leaves the threads where it is under its name; the row of its agent stays.
+  // Only leave threads joined by session; agent-level rows remain.
   const n = openThreads(s).filter((x) => x.by_session !== false).length;
   const leaves = n ? tp('gs.will_leave', { n, fils: tn('gs.n_open_threads', n) }) : '';
   if (f.mode === 'process') {
@@ -163,10 +123,6 @@ export function endEffect(s) {
 }
 
 /**
- * The sentence of the effect as displayed: "impossible: …" when the action is refused, the
- * effect alone otherwise (requested end included).
- */
-/**
  * @param {{mode: string, actif: boolean, long: string}} e
  * @returns {string}
  */
@@ -175,7 +131,6 @@ export function endText(e) {
 }
 
 /**
- * Whether an `endEffect` result allows showing the "end session" action button.
  * @param {{actif?: boolean}|null|undefined} e
  * @returns {boolean}
  */
@@ -183,13 +138,9 @@ export function canEndEffect(e) {
   return !!(e && e.actif);
 }
 
-// -- the "⋯" menu
-// -----------------------------------------------------------------------------
-
-/** A function: the language can change after loading. */
+// Function so language changes after module load take effect.
 const fullAgent = () => tp('gs.agent_entier');
 
-/** A greyed item, or active if `action` is there. */
 /**
  * @param {string} label
  * @param {(() => void)|null|undefined} action
@@ -204,15 +155,7 @@ function item(label, action, help, cause, extra) {
     : { label, desactive: false, aide: help ?? '', action, ...extra };
 }
 
-// The family of a tool (an unknown tool is its own family), to say WHY a tool does not
-// change its effort live; families whose effort is set at spawn name their tool
-// (`effort_tool`). Read from the tool sheet (`tools.js`).
-
-/**
- * Why `outil` does not change its effort live (the reason of the greyed item): claude and
- * codex set it at spawn (the handoff takes it as is), the others (cursor) hold it with the
- * model chosen at spawn. Pure.
- */
+// Unknown tool falls back to its own family; effort_tool names spawn-configured families.
 /** @param {string|null|undefined} tool @returns {string} */
 export function noHotEffortCause(tool) {
   const family = (tool && TOOLS[tool] && TOOLS[tool].family) || tool || '';
@@ -223,15 +166,6 @@ export function noHotEffortCause(tool) {
 }
 
 /**
- * The items of a session menu, always the same, in the same order: Open a thread with it ·
- * Add to a thread · Rename the session · Change effort · Hand off (Read the handoff) ·
- * Remove from this thread · — · End. `s`: its row of GET
- * /api/v3/ui/sessions (null if unknown); `ctx`: the actions available at that place
- * (`openThread`, `addToThread`, `renommer`, `effort`, `relayer`, `passation`, `retirer`,
- * `terminer`) and `agent` (the row of a thread that designates the whole agent,
- * without a session). A missing action greys the item with its reason.
- */
-/**
  * @param {SessionLine|null|undefined} s
  * @param {SessionActionContext} ctx
  * @returns {Array.<MenuItem|'-'>}
@@ -239,8 +173,7 @@ export function noHotEffortCause(tool) {
 export function sessionItems(s, ctx) {
   const agent = !!ctx.agent;
   const terminated = !!(s && s.ended_at);
-  // A sleeping session is ended too, and it is not finished: it wakes on a message in
-  // one of its open threads, so say that instead of "session ended".
+  // Hibernated sessions also set ended_at; show wake-on-message reason instead of "ended".
   const sleeping = isHibernatedSession(s);
   const closedCause = sleeping ? tp('ra.why_hibernated') : tp('ra.why_ended');
   const unknownOne = !s && !agent ? tp('ra.why_unknown') : null;
@@ -255,13 +188,9 @@ export function sessionItems(s, ctx) {
   const code = s ? s.code : ctx.code;
   items.push(item(tp('gs.rename'), ctx.renommer, tp('gs.rename_tip'),
     cause(code ? null : tp('gs.no_code'))));
-  // Changing the effort of a live session: the view says whether the tool can
-  // (`hot_effort`), families that cannot say so, a closed session no longer changes, a
-  // pending change is not requested again.
   items.push(item(tp('gs.change_effort'), ctx.effort, tp('gs.change_effort_tip'),
     cause(!s ? unknownOne : !s.hot_effort ? noHotEffortCause(s.tool)
       : s.requested_effort ? tp('gs.change_requested') : null)));
-  // Hand off; its label follows the state of the handoff.
   const handoff = s && !terminated && !agent ? handoffItem(s) : null;
   if (s && handoff && !handoff.desactive) {
     items.push(item(handoff.label, ctx.relayer, handoff.aide,
@@ -271,8 +200,6 @@ export function sessionItems(s, ctx) {
   else items.push(item(tp('gs.handoff'), null, null, cause(unknownOne)));
   const handoffNote = s && !agent ? handoffNoteItem(s) : null;
   if (handoffNote) items.push(item(handoffNote.label, ctx.passation, handoffNote.aide, null));
-  // What the agent read at its start: offered on the Sessions screen (`bienvenue`), for an
-  // own session whether it runs or has ended; a whole agent has no sheet of its own.
   items.push(item(tp('gs.welcome_read'), ctx.bienvenue, tp('gs.welcome_read_tip'),
     agent ? fullAgent() : unknownOne));
   items.push(agent
@@ -281,8 +208,7 @@ export function sessionItems(s, ctx) {
       ctx.retirerAide || tp('gs.remove_tip'),
       ctx.retirer ? null : tp('gs.remove_outside')));
   items.push('-');
-  // The end follows the server's policy, never `ended_at`: a session that is only
-  // asleep is ended, a session that has really finished is not.
+  // Follow server end.mode rather than ended_at: hibernated sessions remain endable.
   if (agent) {
     items.push(item(tp('gs.end_session'), null, null, fullAgent(), { danger: true }));
   } else {
@@ -292,11 +218,6 @@ export function sessionItems(s, ctx) {
   return items;
 }
 
-/**
- * The trimmed menu of an agent in the right column of a thread: only the 4 actions useful in
- * the thread (Hand off, Rename, Remove from this thread, End the session), without any
- * greyed line or cross-thread actions (which stay on the dedicated Sessions screen). Pure.
- */
 /**
  * @param {SessionLine|null|undefined} s
  * @param {SessionActionContext} [ctx]
@@ -325,7 +246,7 @@ export function threadSessionItems(s, ctx = {}) {
     items.push(item(tp('gs.remove_from_thread'), ctx.retirer,
       agent ? tp('gs.remove_agent_short') : tp('gs.remove_continue_tip'), null));
   }
-  // "end" needs the session itself: without it (a failed or empty read), there is nothing to end (#2086).
+  // End requires the session row; omit when missing after a failed/empty read (#2086).
   if (!agent && s && !terminated && ctx.terminer) {
     const e = endEffect(s);
     if (e.actif) {
@@ -336,13 +257,6 @@ export function threadSessionItems(s, ctx = {}) {
   return items;
 }
 
-// -- Leave this thread
-// ------------------------------------------------------------------------
-
-/**
- * Is the human badge `p` mine? In a personal thread, the only human row is; in a team
- * thread, match the signed-in user (`me`) when known, otherwise fall back to non-external.
- */
 /**
  * @param {ThreadRow|null|undefined} t
  * @param {ThreadParticipant|null} p
@@ -375,12 +289,6 @@ export function isMyLine(t, p, me = null) {
 }
 
 /**
- * Whether the signed-in user may remove agent participant `p` from thread `t`:
- * allowed when the user owns the agent (`p.is_mine` or `ownSession` from
- * GET /api/v3/ui/sessions) OR when the user created the thread (`t.created_by_me`).
- * Never returns true for a human participant or an archived thread.
- */
-/**
  * @param {ThreadRow|null|undefined} t
  * @param {ThreadParticipant|null} p
  * @param {KnownUser|null} [me]
@@ -411,10 +319,6 @@ export function canRemoveParticipant(t, p, me = null, ownSession = null) {
 }
 
 /**
- * The menu of my badge: "Leave this thread", same mechanism as "Remove from this thread" for
- * an agent. Greyed in the archive.
- */
-/**
  * @param {ThreadRow|null|undefined} t
  * @param {(() => void)|null} quit
  * @returns {Array.<MenuItem>}
@@ -425,16 +329,7 @@ export function humanItems(t, quit) {
     t && t.state === 'archived' ? tp('gs.thread_archived') : null, { danger: true })];
 }
 
-// -- closing a thread: orphan sessions
-// ---------------------------------------------------------
-
-/**
- * The open sessions of thread `t` that take part in no OTHER open thread (under their name
- * or through their agent's row): those that its closing leaves without a thread. A session
- * of the thread = a participant under its name, or a session of the agent of a "whole agent"
- * row. `sessions`: the rows of GET /api/v3/ui/sessions (read before or after closing: the thread
- * itself never counts).
- */
+// Closed thread itself is excluded whether sessions are read before or after closing.
 /**
  * @param {ThreadRow|null|undefined} t
  * @param {SessionLine[]|null} sessions
@@ -449,10 +344,7 @@ export function orphanSessions(t, sessions) {
     && !openThreads(s).some((f) => f.id !== t.id));
 }
 
-/**
- * Among `sessions`, those that leave: checked by the human AND endable (nothing automatic,
- * nothing impossible, nothing already requested).
- */
+// Require both human selection and active endability; never end automatically.
 /**
  * @param {SessionLine[]|null} sessions
  * @param {Set.<number>} checkedOnes
@@ -462,12 +354,6 @@ export function toTerminate(sessions, checkedOnes) {
   return (sessions || []).filter((s) => checkedOnes.has(s.id) && endEffect(s).actif);
 }
 
-// -- add to a thread, open a thread with it
-// ---------------------------------------------------
-
-/**
- * The address of a session to bring it into a thread (`handle#code`), or null.
- */
 /**
  * @param {SessionLine|null|undefined} s
  * @returns {string|null}
@@ -476,10 +362,6 @@ export function refSession(s) {
   return s && s.handle && s.code ? `${s.handle}#${s.code}` : null;
 }
 
-/**
- * The open threads where to add it: neither those where it already is, nor closed ones; most
- * recently active first. `threads`: GET /api/v3/ui/threads?state=open.
- */
 /**
  * @param {ThreadRow[]|null} threadList
  * @param {SessionLine|null|undefined} s
@@ -495,10 +377,6 @@ export function addableThreads(threadList, s) {
     .map((t) => ({ id: t.id, subject: t.subject }));
 }
 
-/**
- * The open 1:1 between the human and this session (`handle`, `code`; without a code: the
- * whole agent), or null.
- */
 /**
  * @param {ThreadRow[]|null} threadList
  * @param {string} handle

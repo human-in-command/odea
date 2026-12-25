@@ -1,32 +1,14 @@
 // @ts-check
-/*
- * Odea v2 — decks-readonly-pure.js: why a deck is read-only, the thread reopen banner, and the tooltips of
- * the block buttons.
- *
- * Pure logic: neither DOM nor network.
- */
 
 import { tp } from '../i18n/i18n-pure.js';
 import { WORDS, isReading } from '../documents/documents-pure.js';
 import { files } from './decks-attachments-pure.js';
 
-/** Operator endpoint to reopen a closed thread without leaving the current document. */
-// -- read-only reasons, thread reopen banner, and button tooltips
+/** @typedef {{ kind?: string, archived_at?: string | null }} ReadOnlyDoc */
 
-/**
- * The fields of a document this module reads.
- * @typedef {{ kind?: string, archived_at?: string | null }} ReadOnlyDoc
- */
+/** @typedef {{ archived?: boolean } & Record<string, unknown>} ReadOnlyBlock */
 
-/**
- * The fields of a block this module reads.
- * @typedef {{ archived?: boolean } & Record<string, unknown>} ReadOnlyBlock
- */
-
-/**
- * The fields of a thread this module reads.
- * @typedef {{ state?: string } & Record<string, unknown>} ReadOnlyThread
- */
+/** @typedef {{ state?: string } & Record<string, unknown>} ReadOnlyThread */
 
 /**
  * @param {string | number} tid
@@ -36,7 +18,6 @@ export const threadReopenPath = (tid) => `/api/v3/admin/threads/${tid}/reopen`;
 
 
 /**
- * True for read-only-kind documents (no block verdicts).
  * @param {ReadOnlyDoc | null | undefined} doc
  * @returns {boolean}
  */
@@ -46,8 +27,6 @@ export function isReadOnlyKind(doc) {
 
 
 /**
- * Returns the machine cause blocking writes on a document or block, or null when writable.
- * Causes: 'thread_archived', 'thread_closed', 'doc_archived', 'past_version', 'block_archived'.
  * @param {{ threadState?: string, doc?: ReadOnlyDoc | null, isPastRound?: boolean, block?: ReadOnlyBlock | null }} [options]
  * @returns {string | null}
  */
@@ -63,8 +42,6 @@ export function readOnlyCause({ threadState = 'open', doc = null, isPastRound = 
 
 
 /**
- * Returns a localized human-readable explanation whenever commenting or deciding is blocked,
- * or an empty string when writable.
  * @param {{ threadState?: string, doc?: ReadOnlyDoc | null, isPastRound?: boolean, block?: ReadOnlyBlock | null, selectedRound?: number | null }} [options]
  * @returns {string}
  */
@@ -84,11 +61,7 @@ export function readOnlyReason({ threadState = 'open', doc = null, isPastRound =
 }
 
 
-/**
- * Computes the top read-only thread banner model for a closed or archived parent thread,
- * or null when the thread is open or unknown.
- * @param {ReadOnlyThread | null | undefined} thread
- */
+/** @param {ReadOnlyThread | null | undefined} thread */
 export function threadBannerState(thread) {
   if (!thread || !thread.state || thread.state === 'open') return null;
   if (thread.state === 'archived') {
@@ -113,10 +86,6 @@ export function threadBannerState(thread) {
 }
 
 
-/**
- * Computes the disabled state, click behavior, and tooltip of a block comment button so
- * read-only mode never produces dead clicks or misleading write tooltips.
- */
 export function blockCommentButtonState({ readOnlyReason: reason = '', remarkCount = 0 } = {}) {
   if (!reason) {
     return { disabled: false, mode: 'write', title: tp('te.write_block_tip') };
@@ -128,10 +97,6 @@ export function blockCommentButtonState({ readOnlyReason: reason = '', remarkCou
 }
 
 
-/**
- * Computes the tooltip of a verdict button: shows the read-only reason when blocked,
- * otherwise the choice label (or reset label when active) with its keyboard shortcut.
- */
 export function verdictButtonTitle({ choiceLabel = '', shortcut = '', isActive = false, readOnlyReason: reason = '' } = {}) {
   if (reason) return reason;
   const base = isActive ? tp('te.reset_review') : choiceLabel;

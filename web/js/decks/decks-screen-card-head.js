@@ -1,9 +1,3 @@
-/*
- * Odea v2 — the user's interface, decks-screen-card-head.js:
- * the center of the deck screen and the head of a card: the central zone, the header and section blocks, their attachments, the actions menu, the proposals marks, the versions and history, and the video workshop.
- *
- * Native ES module, no build tool; entry point and loading rules: decks-screen.js.
- */
 
 import { choicesElsewhere } from './decks-answer-pure.js';
 import { api, clear, errorBox, h, when } from '../core/core.js';
@@ -18,9 +12,7 @@ import { remarkFromFullScreen } from './decks-remarks-pure.js';
 import { ic, windowName, nameIt } from './decks-screen-shared.js';
 import { tableGroups, tableSegments } from './decks-table-pure.js';
 /** @typedef {import('../attachments/attachments-types-pure.js').Attachment} Attachment */
-// A deck file is read as an attachment by the shared renderers: its id is a string until it is saved,
-// and its name, type and size are optional (DeckFile, decks-attachments-pure.js). The casts below only
-// state that; nothing changes at run time.
+// Casts adapt DeckFile (optional name/type/size) to shared attachment renderers.
 
 /** @typedef {import('./decks-screen-shared.js').DeckBlock} DeckBlock */
 /** @typedef {import('./decks-screen-shared.js').DeckSection} DeckSection */
@@ -33,13 +25,11 @@ import { tableGroups, tableSegments } from './decks-table-pure.js';
 /** @typedef {import('./decks-screen-shared.js').Forwarded} Forwarded */
 
 /**
- * What `createDeckCardHead` receives, and what its functions share.
  * @typedef {Pick<DeckDeps, 'boardCols' | 'center' | 'state' | 'words' | 'isNatureReading' | 'seg' | 'banner' | 'draftBanner' | 'laidOut' | 'card' | 'renderBlockModal' | 'readOnlyReasonFor' | 'brs' | 'openBlockModal' | 'focusInput' | 'renderedText' | 'draw' | 'openSheet' | 'renders' | 'tid' | 'content' | 'canFile' | 'canCorrect' | 'correctDialog' | 'moveDialog' | 'propositionDialog' | 'block' | 'openWindow' | 'closeWindow' | 'canWrite' | 'panelOf' | 'decide' | 'sendRemark' | 'drawTable'>} DeckCardHeadArgs
  * @typedef {DeckCardHeadArgs & Pick<DeckDeps, 'drawCenter' | 'header' | 'chooseHeader' | 'sectionAttachment' | 'sectionBody' | 'blockActions' | 'propositionsMark' | 'previousVerdictAndDiff' | 'versionsButton' | 'historyDialog' | 'mediaViewer' | 'fullScreen'> & { blockMenuButton: (...args: Parameters<((a0: DeckBlock) => void)>) => ReturnType<typeof blockMenuButtonOf> }} DeckCardHeadCtx
  */
 
-// The scroll of a zone stays on what is read through a rendering: its markers (blocks,
-// highlighted passages, text elements) are measured before, and put back after.
+// Preserve scroll position on the active reading marker across redraws.
 const MARKERS_SEL = '.trv-bl[data-bloc], .trv-card[data-bloc], .trv-part[data-bloc], .trv-trow[data-bloc], mark.trv-pas[data-p], '
   + '.doc-body p, .doc-body li, .doc-body h1, .doc-body h2, .doc-body h3, .doc-body h4, .doc-body pre, .doc-body blockquote, .doc-body table, .doc-body img';
 /** @param {HTMLElement} el */
@@ -55,10 +45,6 @@ function measureMarkers(zone) {
   return [.../** @type {NodeListOf<HTMLElement>} */ (zone.querySelectorAll(MARKERS_SEL))].filter((el) => el.getClientRects().length)
     .map((el) => ({ key: markerKey(el), top: el.getBoundingClientRect().top - base }));
 }
-/**
- * Before a rendering of `zone`: what is being read there (the commented passage first);
- * returns the function that, after rendering, puts it back.
- */
 /** @param {HTMLElement} zone */
 function keepReading(zone) {
   const scroll = zone.scrollTop;
@@ -73,12 +59,11 @@ function keepReading(zone) {
 }
 
 /**
- * The blocks of a section as cards: tiles when several columns hold images, rows otherwise.
  * @param {DeckCardHeadCtx} ctx
  * @param {HTMLElement} sec
  * @param {DeckBlock[]} blocks
  * @param {number} cols
- * @param {boolean} arranged the author placed the panels
+ * @param {boolean} arranged
  */
 function appendCards(ctx, sec, blocks, cols, arranged) {
   const { state, card, header } = ctx;
@@ -117,15 +102,13 @@ function drawCenterOf(ctx, v) {
     center.appendChild(h('p', { class: 'faint trv-empty', text: tp('te.no_blocks_yet', { ce: words().Ce }) }));
     return;
   }
-  // Filters sit right above the blocks.
   if (!isNatureReading() && !seg.hidden) {
     center.appendChild(h('div', { class: 'trv-filters-bar' }, seg));
   }
   for (const ban of [banner(v), draftBanner(v)]) if (ban) center.appendChild(ban);
-  // a row of panels anywhere widens every chapter: their edges stay in line
+  // Widen all sections when any row has side-by-side panels so edges align.
   const rowsOf = new Map(laidOut() ? v.sections.map((s) => [s, laidOutRows(s.blocks, state.blocks)]) : []);
   const wide = [...rowsOf.values()].flat().some((r) => r.length > 1) ? 2 : cols;
-  // panels sharing their choices are one table (desktop list only)
   const groups = isNatureReading() ? new Map() : tableGroups(state.blocks);
   for (const s of v.sections) {
     const sec = h('section', { class: `trv-section${s.head && isSection(s.head) ? ' section' : ''}${wide > 1 ? ` cols-${wide}` : ''}` });
@@ -143,9 +126,6 @@ function drawCenterOf(ctx, v) {
 }
 
 /**
- * A section heading: a click chooses it and shows its remarks on the right, without status
- * buttons. A real section reads as an intertitle (its title, description, number of
- * blocks) and can be moved. `s`: its group, if it opens the view.
  * @param {DeckCardHeadCtx} ctx
  * @param {DeckBlock} b
  * @param {DeckSection | null} [s]
@@ -184,7 +164,6 @@ function headerOf(ctx, b, s = null) {
 }
 
 /**
- * Choose a heading: its remarks on the right (on phones, the sheet).
  * @param {DeckCardHeadCtx} ctx
  * @param {number} id
  */
@@ -196,9 +175,6 @@ function chooseHeaderOf(ctx, id) {
 }
 
 /**
- * The title and description of a section; also the attachment it carries: the context
- * image, beside its text, caption below; a PDF or archive as a card under the text. The
- * frame passes from one rendering to the next (like blocks).
  * @param {DeckCardHeadCtx} ctx
  * @param {DeckBlock} b
  */
@@ -206,10 +182,7 @@ function sectionAttachmentOf(ctx, b) {
   const { renders, content } = ctx;
   if (!b.attachment) return null;
   const p = b.attachment;
-  // `take` returns what the builder made: here, always an element
   return /** @type {HTMLElement} */ (renders.take(`s${b.id}|${p.id}|${p.deleted ? 'x' : ''}`, () => {
-    // the image of a section opens in the deck's sequence (it counts there, at its place);
-    // the bar: the remark only, a section is not decided
     const image = classifyDeckAttachment(p) === 'image';
     const caption = image && b.caption ? h('div', { class: 'trv-leg' }, renderInline(b.caption)) : null;
     return h('div', { class: image ? 'trv-section-img' : 'trv-section-file' }, content(b, 'm'), caption);
@@ -232,9 +205,6 @@ function sectionBodyOf(ctx, b) {
 }
 
 /**
- * The actions of a block, beside its signature: its open proposals, and, in a deck to
- * decide, the ⋯ menu holding Correct, Move and history: the card only shows the human
- * deciding and commenting.
  * @param {DeckCardHeadCtx} ctx
  * @param {DeckBlock} b
  */
@@ -245,8 +215,6 @@ function blockActionsOf(ctx, b) {
 }
 
 /**
- * The ⋯ menu of the block: Correct the text, Move…, History (version N). Only one open at
- * a time via the shared menu controller.
  * @param {DeckCardHeadCtx} ctx
  * @param {DeckBlock} b
  */
@@ -290,7 +258,6 @@ function blockMenuButtonOf(ctx, b) {
 }
 
 /**
- * The discreet sign of a block carrying open proposals: it opens them.
  * @param {DeckCardHeadCtx} ctx
  * @param {DeckBlock} b
  */
@@ -305,11 +272,6 @@ function propositionsMarkOf(ctx, b) {
 }
 
 /**
- * "version N" of the signature opens the block history; in a deck to decide, history lives
- * in the block ⋯: the text is no longer clickable.
- */
-/**
- * Previous verdict badge + inline diff when a decided block was updated in place.
  * @param {DeckCardHeadCtx} ctx
  * @param {DeckBlock} b
  */
@@ -353,8 +315,6 @@ function versionsButtonOf(ctx, b) {
 }
 
 /**
- * The history of a block: its versions, most recent first; the one a proposal wrote says
- * so.
  * @param {DeckCardHeadCtx} ctx
  * @param {number} id
  */
@@ -369,7 +329,6 @@ function historyDialogOf(ctx, id) {
     close.addEventListener('click', () => closeWindow());
     api('GET', versionsPath(tid, id)).then((/** @type {Routes['GET /api/v3/ui/threads/{thread_id}/blocks/{block_id}/versions']} */ r) => {
       if (!list.isConnected) return;
-      // cast: the generated lists may be null, which the helper reads as empty
       const versionItems = responseVersions(/** @type {{ versions?: import('../../../tests/front/types/api.generated.js').Apiv3BlockVersionItem[] }} */ (r));
       clear(list).append(...recentVersions(versionItems).map((v) => {
         const l = versionLine(v, nameIt, blockChoices(b0));
@@ -389,9 +348,6 @@ function historyDialogOf(ctx, id) {
 }
 
 /**
- * The full-screen viewer opened from block `b`: every slide of the deck, with the remarks and
- * the choices of the block beside it. What is not an image or a video is drawn by the page's
- * own renderers, only once shown.
  * @param {DeckCardHeadCtx} ctx
  * @param {DeckBlock} b
  */
@@ -411,21 +367,15 @@ function mediaViewerOf(ctx, b) {
 }
 
 /**
- * Opens block `b` full screen, whatever it holds.
  * @param {DeckCardHeadCtx} ctx
  * @param {DeckBlock} b
  */
 function fullScreenOf(ctx, b) {
-  // the viewer reads its own list: the attachment argument is not looked at
+  // Viewer reads its own slide list; dummy attachment is ignored.
   enlargeImage(ctx.tid, /** @type {Attachment} */ ({}), mediaViewerOf(ctx, b));
 }
 
 /**
- * The context the viewer places under the image of a block (a bar under the image): the
- * choices of the shown block with their shortcut and color (none for a section or a panel
- * without choices), the remark on the block, and the card actions: the
- * same POST as from the screen, the block state reread after each action. Without writing
- * (closed thread, archived document), no bar at all.
  * @param {DeckCardHeadCtx} ctx
  * @param {DeckBlock} b
  */
@@ -457,14 +407,10 @@ function videoWorkshopOf(ctx, b) {
   };
 }
 
-/**
- * the center of the deck screen and the head of a card: the central zone, the header and section blocks, their attachments, the actions menu, the proposals marks, the versions and history, and the video workshop.
- * @param {DeckCardHeadArgs} deps
- */
+/** @param {DeckCardHeadArgs} deps */
 export function createDeckCardHead({
   boardCols, center, state, words, isNatureReading, seg, banner, draftBanner, laidOut, card, renderBlockModal, readOnlyReasonFor, brs, openBlockModal, focusInput, renderedText, draw, openSheet, renders, tid, content, canFile, canCorrect, correctDialog, moveDialog, propositionDialog, block, openWindow, closeWindow, canWrite, panelOf, decide, sendRemark, drawTable,
 }) {
-  // the methods join just below
   const ctx = /** @type {DeckCardHeadCtx} */ ({ boardCols, center, state, words, isNatureReading, seg, banner, draftBanner, laidOut, card, renderBlockModal, readOnlyReasonFor, brs, openBlockModal, focusInput, renderedText, draw, openSheet, renders, tid, content, canFile, canCorrect, correctDialog, moveDialog, propositionDialog, block, openWindow, closeWindow, canWrite, panelOf, decide, sendRemark, drawTable });
   /** @type {DeckDeps['drawCenter']} */
   const drawCenter = (v) => drawCenterOf(ctx, v);
@@ -493,15 +439,6 @@ export function createDeckCardHead({
   /** @type {DeckDeps['fullScreen']} */
   const fullScreen = (b) => fullScreenOf(ctx, b);
   Object.assign(ctx, { drawCenter, header, chooseHeader, sectionAttachment, sectionBody, blockActions, blockMenuButton, propositionsMark, previousVerdictAndDiff, versionsButton, historyDialog, mediaViewer, fullScreen });
-
-
-
-
-
-  // -- proposals (v65 server)
-
-
-
 
 
 

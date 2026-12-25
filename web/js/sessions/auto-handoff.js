@@ -1,18 +1,3 @@
-/*
- * Odea v2 — the user's interface, auto-handoff.js:
- * the switch of automatic handoff in the header (the owner decided it must be easy to
- * enable/disable at the top of the window): a button showing the state (on/off) and the
- * threshold; clicking opens the menu: the switch, the threshold (a choice), the day's
- * counter; below, the separate switch for automatic handoff when a subscription is unavailable.
- * The logic is in auto-handoff-pure.js.
- *
- * Data: GET /api/v3/ui/settings/auto-handoff (at startup, then every 60 s while the tab is
- * visible, for the day's counter); PUT of the same path `{active}`, `{threshold}` or `{on_unavailable}` at each
- * action. A failure keeps the display and says so in the menu.
- *
- * Native ES module, no build tool; started by app.js on unlock (`showApp`), nothing at
- * module load.
- */
 
 /** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
 /** @typedef {NonNullable<Reply<'GET /api/v3/ui/settings/auto-handoff'>>} Setting */
@@ -39,12 +24,12 @@ const POLL_MS = 60000;
 const PATH = '/api/v3/ui/settings/auto-handoff';
 
 /** @type {Setting | null} */
-let setting = null;     // the last response read
+let setting = null;
 /** @type {string | null} */
-let error = null;       // the last failure of an action, said in the menu
+let error = null;
 /** @type {string | null} */
-let whError = null;     // inline validation error for the warm hibernation form
-let whSaved = false;    // brief confirmation after saving warm hibernation thresholds
+let whError = null;
+let whSaved = false;
 let whFallbackOpen = false;
 /** @type {(() => void) | null} */
 let timer = null;
@@ -52,7 +37,6 @@ let timer = null;
 let popCtrl = null;
 
 /**
- * An element of the page. Every selector used here names an HTML element.
  * @param {string} sel
  * @param {ParentNode} [root]
  * @returns {HTMLElement | null}
@@ -66,7 +50,6 @@ function closePop() {
 }
 
 /**
- * Sends one change of the setting, then redraws; a refusal is kept for the menu.
  * @param {object} body
  * @param {{ whForm?: boolean }} [opts]
  */
@@ -91,7 +74,6 @@ async function putDown(body, opts = {}) {
 }
 
 /**
- * A switch (`role="switch"`) that sends `body` when clicked.
  * @param {boolean} on
  * @param {string} label
  * @param {object} body
@@ -107,7 +89,6 @@ function toggle(on, label, body, cls = '') {
 }
 
 /**
- * The four number inputs of the warm hibernation form, prefilled with the current state.
  * @param {WarmHibernateView} wh
  * @returns {WarmHibernateInputs}
  */
@@ -167,7 +148,6 @@ function warmHibernateInputs(wh) {
 }
 
 /**
- * The warm hibernation form's submit: validates the four fields, then saves only what changed.
  * @param {Event} ev
  * @param {WarmHibernateInputs} inputs
  * @param {HTMLElement} statusEl
@@ -203,7 +183,6 @@ function submitWarmHibernate(ev, inputs, statusEl) {
 }
 
 /**
- * The warm hibernation part of the menu: its switch, the form, and the fallback details.
  * @param {Setting} r
  * @returns {Array<Node>}
  */
@@ -275,7 +254,6 @@ function warmHibernateSection(r) {
 }
 
 /**
- * The menu's content, drawn from the setting `r`.
  * @param {HTMLElement} pop
  * @param {Setting} r
  */
@@ -320,7 +298,6 @@ function renderPauseIndicator() {
 }
 
 /**
- * Redraws the header button, the menu (when open, unless the user types in it) and the entries.
  * @param {boolean} [forcePop]
  */
 function render(forcePop = false) {
@@ -341,13 +318,12 @@ function render(forcePop = false) {
       h('b', { text: setting.active ? ` ${k(setting.threshold)}` : ` ${tr('ra.off')}` }))]);
   renderPauseIndicator();
   const active = document.activeElement;
+  // Skip popover redraw while editing an input so focus and unsaved values survive polling.
   const editingInside = !forcePop && active !== null && pop.contains(active) && active.tagName === 'INPUT';
   if (!pop.hidden && !editingInside) fillPop(pop, setting);
   renderEntryMenu();
 }
 
-// On phones, the pill leaves the header (odea.css); the setting is in the ⋯ menu, an entry
-// "Auto handoff · 500 k" that opens the same panel. On desktop, the entry is not shown.
 /** @returns {HTMLElement | null} */
 function menuEntry() {
   const menu = pageEl('#menu-pop');
@@ -364,8 +340,7 @@ function menuEntry() {
   /** @type {HTMLButtonElement} */
   const e = h('button', { class: 'menu-item menu-successor', type: 'button', role: 'menuitem', hidden: true,
     onclick: () => {
-      // The ⋯ menu closes on this touch (app.js), then the panel opens: after propagation,
-      // so the panel's "click outside" does not close it.
+      // Defer openPop after click propagation so the ⋯ menu close does not immediately close the popover.
       setTimeout(openPop, 0);
     } },
   h('span', { class: 'menu-ic', 'aria-hidden': 'true' }, svg),
@@ -376,8 +351,7 @@ function menuEntry() {
   return e;
 }
 
-// On desktop the entry stays `hidden` (not only masked by the stylesheet): the menu arrows
-// (app.js) skip hidden entries.
+// Desktop keeps the entry hidden (not just CSS-hidden) so menu arrow navigation skips it.
 const PHONE = typeof matchMedia === 'function' ? matchMedia('(max-width: 640px)') : null;
 
 function renderEntryMenu() {
@@ -432,21 +406,17 @@ function arm() {
 }
 
 /**
- * Rereads the setting (and the day's counter); a failing read keeps the display.
  * @param {ReadOptions} [opts]
  * @returns {Promise<Setting | null>}
  */
 async function readSuccessorAuto(opts) {
   try {
     setting = /** @type {Reply<'GET /api/v3/ui/settings/auto-handoff'>} */ (await api('GET', PATH, undefined, opts));
-  } catch (e) { /* keeps the display */ }
+  } catch (e) { /* Keep last display on failure. */ }
   render();
   return setting;
 }
 
-/**
- * Starts the indicator: first read, then every 60 s while the tab is visible.
- */
 export function startSuccessorAuto() {
   arm();
   readSuccessorAuto();

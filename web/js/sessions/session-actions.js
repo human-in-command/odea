@@ -1,11 +1,3 @@
-/*
- * Odea v2 — the user's interface, session-actions.js:
- * Shared session action hub: floating `...` menu (`menuButton`, `doOpenMenu`, `closeMenu`),
- * floating effort popover, `sessionItems` wiring, and re-exports of the sessions read cache
- * & termination strips (`session-actions-core.js`) and action strips (`session-actions-strips.js`).
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
 
 /** @typedef {import('./session-actions-core.js').ActionSession} ActionSession */
 /** @typedef {import('./session-actions-pure.js').SessionActionContext} SessionActionContext */
@@ -26,11 +18,7 @@ export { batchHandoffStrip, effortStrip, handoffNoteStrip, handoffStrip, openThr
   renameStrip, threadAAddStrip } from './session-actions-strips.js';
 export { welcomeStrip } from './session-welcome.js';
 
-// -- the "..." menu -----------------------------------------------------------------------
-//
-// Only one menu open at a time, placed on the document (fixed position, under the button):
-// the participants card is rebuilt at the thread heartbeat, the Network sheet at each
-// reread; the menu does not live in those nodes and does not disappear with them.
+// Menu lives on document (fixed position) so heartbeat/reread DOM rebuilds do not destroy it.
 
 /** @type {Awaited<ReturnType<typeof openFloatingMenu>> | null} */
 let openMenuCtrl = null;
@@ -44,9 +32,8 @@ export function closeMenu() {
   if (openMenuCtrl) openMenuCtrl.close(false);
 }
 
+// Re-read "end" effect when opening the menu, not at card render.
 /**
- * The "..." button of a session. `fill()` returns (or promises) `{title, items}` at opening
- * time: the effect of "end" is read again then, not at the rendering of the card.
  * @param {string} label
  * @param {MenuFill} fill
  * @returns {HTMLButtonElement}
@@ -65,8 +52,6 @@ export function menuButton(label, fill) {
 }
 
 /**
- * Opens the menu under `anchor`. Items: `{label, aide, danger, desactive, action}` or `'-'`
- * (separator).
  * @param {HTMLElement} anchor
  * @param {MenuFill} fill
  */
@@ -88,14 +73,12 @@ export async function doOpenMenu(anchor, fill) {
   });
 }
 
-// -- the effort panel ---------------------------------------------------------------------
-
 /** @type {ReturnType<typeof openDialog> | null} */
 let effortDialog = null;
 /** @type {(() => void) | null} */
 let effortResize = null;
 /** @type {HTMLElement | null} */
-let menuAnchor = null; // the anchor of the last opened menu (the "...")
+let menuAnchor = null;
 
 function closeEffort() {
   if (!effortDialog) return;
@@ -137,7 +120,6 @@ function setEffort(s) {
 }
 
 /**
- * `sessionItems`, the effort action wired for the three screens (they import it from here).
  * @param {ActionSession | null | undefined} s
  * @param {SessionActionContext} ctx
  * @returns {ReturnType<typeof pureSessionItems>}

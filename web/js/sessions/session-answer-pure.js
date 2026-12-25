@@ -1,20 +1,10 @@
 // @ts-check
-/*
- * Odea v2 — session-answer-pure.js:
- * the one sentence a session shows when it will not answer for now (#895). The server
- * decided the state and the reason — one rule, server/internal/domain — and this puts
- * the reason in words with the moment the readings carry: the end of the pause that
- * stops the subscription.
- *
- * Pure logic, no DOM: unit tests in tests/front/sessions/session-answer.test.mjs.
- */
 
 import { tp } from '../i18n/i18n-pure.js';
 import { formatDateTime, formatHourMinute, parisDayKey } from '../core/formats-pure.js';
 
+// Return null when absent or unreadable; never guess a time.
 /**
- * A moment an answer carries, at a glance: the hour the same Paris day, the day and the
- * hour otherwise. null when absent or unreadable — never a guessed time.
  * @param {unknown} iso
  * @param {number} nowMs
  * @returns {string|null}
@@ -27,8 +17,6 @@ export function answerMoment(iso, nowMs) {
 }
 
 /**
- * The state a session shows in its row when it will not answer for now ("Subscription
- * suspended", not "Available"); null when it will answer or the server gave no reason.
  * @param {{reason?: string}|null|undefined} answer
  * @returns {string|null}
  */
@@ -44,9 +32,8 @@ export function sessionAnswerState(answer) {
   }
 }
 
+// Unknown reason never renders as "will not answer" (#895).
 /**
- * Why a session will not answer for now, in one sentence; null when it will answer or when
- * the server gave no reason (unknown is never "will not answer").
  * @param {{reason?: string, until?: string|null}|null|undefined} answer
  * @param {number} [nowMs]
  * @returns {string|null}

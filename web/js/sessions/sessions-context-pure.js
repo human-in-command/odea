@@ -1,29 +1,22 @@
 // @ts-check
-/*
- * Odea v2 — sessions-context-pure.js: the context cell of an open session row of the Sessions
- * screen (its class, its figure, its tooltip and its maximum), computed from the measure alone.
- * DOM-free: the rendering stays in sessions-tables.js.
- */
 
 import { tp } from '../i18n/i18n-pure.js';
 import { measureState, ringLevel, contextText, maxText, contextTitle } from './sessions-pure.js';
 
 /**
- * The context cell of an open row.
  * @typedef {object} ContextCell
- * @property {string | null} em the state of the measure (`measureState`)
- * @property {string | null} max the context window, as text (null without a measure)
- * @property {string} classCtx the class of the cell (level, `echec`, `inconnu`…)
- * @property {string} ctxTxt the figure of the cell
- * @property {string} title the tooltip of the cell (empty when it has none)
+ * @property {string | null} em
+ * @property {string | null} max
+ * @property {string} classCtx
+ * @property {string} ctxTxt
+ * @property {string} title
  */
 
+// Show failure reason even when unreachable; show dash only for non-failed unreachable.
 /**
- * The context cell of an open row. A failure shows with its reason even when the session is
- * unreachable; an unreachable session without a failure shows a dash.
  * @param {import('../../../tests/front/types/api.generated.js').Apiv3SessionMetricsView | null} m
  * @param {boolean} unreachable
- * @param {number | null} p the context share of the session, as a percentage
+ * @param {number | null} p
  * @returns {ContextCell}
  */
 export function contextCell(m, unreachable, p) {

@@ -1,9 +1,3 @@
-/*
- * Odea v2 — the user's interface, decks-screen-actions.js:
- * the actions of a document in the deck screen: detach, archive, pin, the human's own list and what they do with it (past version, reclassify, next in the list), and the action bar.
- *
- * Native ES module, no build tool; entry point and loading rules: decks-screen.js.
- */
 
 import { api, clear, errorBox, h, navigate } from '../core/core.js';
 import { formatApiError } from '../core/core-pure.js';
@@ -56,11 +50,8 @@ function showConfirmDialog(box, question, hint, yes, onConfirm) {
   yes.addEventListener('click', () => { dlg.close({ restoreFocus: false }); onConfirm(); });
 }
 
-/**
- * The document as the rules of the round read it: the cast is needed because the server writes
- * `null` where their type leaves the list out; they read both alike.
- * @param {DeckDoc | null} d
- */
+// Cast needed: server sends null where RoundDoc omits pending_remark_ids.
+/** @param {DeckDoc | null} d */
 const roundDoc = (d) => /** @type {import('./decks-round-pure.js').RoundDoc | null} */ (/** @type {unknown} */ (d));
 
 /**
@@ -76,10 +67,7 @@ const roundDoc = (d) => /** @type {import('./decks-round-pure.js').RoundDoc | nu
 
 /** The action bar, redrawn by the actions. @typedef {ActionsContext & { drawActions: () => void, actionError: (e: Failure) => void }} LinkedContext */
 
-/**
- * The actions on the document itself: detach, archive or restore, pin, and how a refusal is said.
- * @param {ActionsContext & { drawActions: () => void }} ctx
- */
+/** @param {ActionsContext & { drawActions: () => void }} ctx */
 function createDocumentActions({ tid, docId, state, back, read, words, lineState, setBanner, signalDoc, draw, drawMenu, drawActions }) {
   async function detachAction(/** @type {number | null} */ targetTid = null) {
     try {
@@ -106,15 +94,12 @@ function createDocumentActions({ tid, docId, state, back, read, words, lineState
       ? h('div', { class: 'error-line', role: 'alert', text: light }) : errorBox(e));
   }
 
-  /** Archive for everyone, or restore. */
   async function archiveAction(/** @type {'archive' | 'restore'} */ action) {
     try {
-      // the lifecycle answer on archive, the deck on restore
       /** @type {DeckLifecycle | DeckWrite} */
       const update = await api('POST', onVersion(archivePath(tid, 'travail', docId, action), state.doc?.round));
       if (state.unmounted) return;
-      // the cast puts back the blocks of the screen as those of the document: the same blocks,
-      // completed by the pure rules
+      // Preserve screen blocks when lifecycle/restore reply omits or empties blocks.
       if (update && update.id) state.doc = /** @type {DeckDoc} */ ({ ...state.doc, ...update, blocks: (update.blocks && update.blocks.length) ? update.blocks : /** @type {unknown} */ (state.blocks) });
       state.menu = false;
       state.sig = '';
@@ -127,10 +112,6 @@ function createDocumentActions({ tid, docId, state, back, read, words, lineState
     }
   }
 
-  /**
-   * pin or unpin this document/deck in 1 click (direct toggle according to the active
-   * state).
-   */
   async function togglePin() {
     if (state.busy || !state.doc || state.doc.archived_at) return;
     state.busy = true;
@@ -158,21 +139,10 @@ function createDocumentActions({ tid, docId, state, back, read, words, lineState
   return { detachAction, actionError, archiveAction, togglePin };
 }
 
-/**
- * The human's own list and what they do with the document: filing, leaving after a review,
- * reclassifying, going to the next one.
- * @param {LinkedContext & { archiveAction: (action: 'archive') => void }} ctx
- */
+/** @param {LinkedContext & { archiveAction: (action: 'archive') => void }} ctx */
 function createListActions({
   tid, docId, state, back, read, lineState, setBanner, signalDoc, drawMenu, box, words, drawActions, actionError, archiveAction,
 }) {
-  // -- what the human does with it
-  // -----------------------------------------------------------
-
-  /**
-   * The document changes state in the human's list: the page, the breadcrumb and the thread
-   * card show it right away.
-   */
   function setHuman(/** @type {HumanLine} */ change) {
     const le = change.state === 'filed' ? new Date().toISOString() : null;
     state.human = { ...(state.human || {}), comment: null, filed_at: le, ...change };
@@ -185,11 +155,6 @@ function createListActions({
     drawActions();
   }
 
-  /**
-   * An action on the human's list, for this document alone (POST /api/v3/ui/documents/…):
-   * `file` (the author will learn "read": the page is open), `unfile` (Put back in my
-   * list), `new`. Resolves to whether the server confirmed the change.
-   */
   async function listAction(/** @type {'file' | 'unfile' | 'new'} */ action) {
     if (state.busy) return false;
     state.busy = true;
@@ -219,9 +184,6 @@ function createListActions({
     return true;
   }
 
-  /**
-   * "It's for me" / "It's a note between agents": the author receives a one-line sign.
-   */
   async function reclassify(/** @type {DeckDoc['audience']} */ audience) {
     if (state.busy) return;
     state.busy = true;
@@ -234,7 +196,7 @@ function createListActions({
     }
     state.busy = false;
     if (state.unmounted) return;
-    state.doc = { .../** @type {DeckDoc} */ (state.doc), audience }; // a document is shown: its menu gave the order
+    state.doc = { .../** @type {DeckDoc} */ (state.doc), audience };
     state.menu = false;
     drawMenu();
     recordStateDocument(tid, docId, { audience });
@@ -243,16 +205,11 @@ function createListActions({
     updateNext();
   }
 
-  /** "For me" (GET /api/v3/ui/documents?view=for_me), for "Next ›". */
   /** @returns {Promise<ListedDocument[] | null>} */
   function readForMe() {
     return api('GET', '/api/v3/ui/documents?view=for_me&limit=200').then((/** @type {Reply<'GET /api/v3/ui/documents'>} */ r) => (r && r.items) || [], () => null);
   }
 
-  /**
-   * The next one of "For me" after this document: the known list keeps order once the
-   * document is filed (`suivantDeListe`).
-   */
   async function updateNext() {
     if (pageCategory(state.doc) !== 'pour_toi') return;
     const after = await readForMe();
@@ -267,10 +224,6 @@ function createListActions({
     if (s) navigate(layerPath(s.thread_id, `t${s.id}`));
   }
 
-  /**
-   * "Archive for everyone…" is confirmed on screen: it leaves everyone's lists, agents
-   * included.
-   */
   function confirmArchiver() {
     state.menu = false;
     drawMenu();
@@ -282,16 +235,9 @@ function createListActions({
   return { setHuman, listAction, reclassify, updateNext, goNext, confirmArchiver };
 }
 
-/**
- * Answering the document: one "Send".
- * @param {LinkedContext} ctx
- */
+/** @param {LinkedContext} ctx */
 function createExitActions({ tid, docId, state, back, draw, signalDoc, brs, sendRemark, actionError }) {
-  /**
-   * Sends the texts typed on the panels and the general remark (if any), then the feedback.
-   * It never files the deck. Once answered, the deck closes; one attached read-only stays,
-   * since its choices are still to be made elsewhere.
-   */
+  // Send never files the deck; read-only decks stay open since choices live elsewhere.
   async function sendPanelRemark(/** @type {number} */ id, /** @type {string} */ text, /** @type {any} */ anchor = null) {
     try {
       await sendRemark(id, anchor, text);
@@ -328,8 +274,7 @@ function createExitActions({ tid, docId, state, back, draw, signalDoc, brs, send
     if (state.doc && choicesElsewhere(state.doc)) {
       state.doc = /** @type {DeckDoc} */ (roundAfterGesture(/** @type {import('./decks-round-pure.js').RoundDoc} */ (roundDoc(state.doc))));
     } else if (state.doc) {
-      // the cast is needed: the pure rule returns a copy of the document it is given, typed
-      // by the only fields it changes
+      // Cast needed: roundAfterGesture narrows the return type to RoundDoc.
       state.doc = { .../** @type {DeckDoc} */ (roundAfterGesture(/** @type {import('./decks-round-pure.js').RoundDoc} */ (roundDoc(state.doc)))), state: 'reviewed', answered: true, reviewed_at: new Date().toISOString() };
       signalDoc();
     }
@@ -349,10 +294,6 @@ function createExitActions({ tid, docId, state, back, draw, signalDoc, brs, send
  * }} ctx
  */
 function createActionBar({ state, local, pinB, docActions, drawMenu, canWrite, reclassify, listAction, goNext }) {
-  /**
-   * The action bar. On phones, the main action alone; the others go into the ⋯ menu. Redrawn
-   * only if what it shows changes.
-   */
   function drawActions() {
     const d = state.doc;
     const cat = pageCategory(d);
@@ -377,9 +318,8 @@ function createActionBar({ state, local, pinB, docActions, drawMenu, canWrite, r
       b.addEventListener('click', run);
       return b;
     };
-    // Clean header: no duplicate "Valider & Ranger" button, no "gardé au calme" pill,
-    // and Pin lives in the ⋯ menu. Keep only "C'est pour moi" (agent notes), "Ranger"
-    // when read-only, and "Suivant ›" when applicable.
+    // Pin lives in the ⋯ menu; header keeps only "It's for me" (notes), "Dismiss"
+    // (read-only), and "Next ›" when applicable.
     pinB.hidden = true;
     if (d && !d.archived_at) {
       if (cat === 'note' && !filed) {
@@ -400,10 +340,7 @@ function createActionBar({ state, local, pinB, docActions, drawMenu, canWrite, r
   return { drawActions };
 }
 
-/**
- * the actions of a document in the deck screen: detach, archive, pin, the human's own list and what they do with it (past version, reclassify, next in the list), and the action bar.
- * @param {ActionsContext} ctx
- */
+/** @param {ActionsContext} ctx */
 export function createDeckActions({
   tid, docId, state, back, read, words, lineState, setBanner, signalDoc, draw, drawMenu, local, brs,
   sendRemark, box, canWrite, pinB, docActions,
@@ -412,12 +349,11 @@ export function createDeckActions({
     tid, docId, state, back, read, words, lineState, setBanner, signalDoc, draw, drawMenu, local, brs,
     sendRemark, box, canWrite, pinB, docActions,
   };
-  // the bar is built last: the actions it runs redraw it through this
   const drawActions = () => bar.drawActions();
   const { detachAction, actionError, archiveAction, togglePin } = createDocumentActions({ ...ctx, drawActions });
   const { listAction, reclassify, updateNext, goNext, confirmArchiver } = createListActions({ ...ctx, drawActions, actionError, archiveAction });
   const exitPast = createExitActions({ ...ctx, drawActions, actionError });
-  /** Filing without answering: never loses nor sends an answer by surprise. */
+  // Filing without answering never drops or sends a reply by surprise.
   async function fileUnanswered(/** @type {boolean} */ unsent) {
     if (!unsent) { if (await listAction('file')) back(); return; }
     showConfirmDialog(box, tp('te.file_unsent_q'), tp('te.file_unsent_d'),

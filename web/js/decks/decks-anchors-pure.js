@@ -1,89 +1,39 @@
 // @ts-check
-/*
- * Odea v2 — decks-anchors-pure.js: the anchor of a remark — the passage as displayed, kept and found again by
- * its two ends — and what a new version changed, sentence by sentence.
- *
- * Pure logic: neither DOM nor network.
- */
 
 import { tn, tp } from '../i18n/i18n-pure.js';
 
-/**
- * The anchor of a remark: the quote of the passage as displayed, its context before and after.
- * @typedef {{ quote: string, before: string, after: string }} Anchor
- */
+/** @typedef {{ quote: string, before: string, after: string }} Anchor */
 
-/**
- * A segment of rendered text: its text `t`, and `jump` when it starts a block element.
- * @typedef {{ t?: string, jump?: boolean }} TextSegment
- */
+/** @typedef {{ t?: string, jump?: boolean }} TextSegment */
 
-/**
- * The rendered text of a block: `text`, where each segment starts (`starts`), and where a block
- * element starts (`jumps`).
- * @typedef {{ text: string, starts: number[], jumps: number[] }} RenderedText
- */
+/** @typedef {{ text: string, starts: number[], jumps: number[] }} RenderedText */
 
-/**
- * A text without spaces (`t`) and, for each of its characters, its place in the original text (`map`).
- * @typedef {{ t: string, map: number[] }} Squeezed
- */
+/** @typedef {{ t: string, map: number[] }} Squeezed */
 
-/**
- * A passage `[start, end)` of a text.
- * @typedef {{ start: number, end: number }} Passage
- */
+/** @typedef {{ start: number, end: number }} Passage */
 
-/**
- * A sentence of a rendered text: its passage and its text without spaces (`t`).
- * @typedef {{ start: number, end: number, t: string }} Sentence
- */
+/** @typedef {{ start: number, end: number, t: string }} Sentence */
 
-/**
- * The comparison of two rendered texts: the marks of what is new, the withdrawals, the gaps
- * between the sentence lists, and both lists.
- * @typedef {{ marks: { start: number, end: number, kind: string }[], withdrawals: { pos: number, n: number, texts: string[] }[], gaps: Gap[], A: Sentence[], B: Sentence[] }} Comparison
- */
+/** @typedef {{ marks: { start: number, end: number, kind: string }[], withdrawals: { pos: number, n: number, texts: string[] }[], gaps: Gap[], A: Sentence[], B: Sentence[] }} Comparison */
 
-/**
- * A gap between two sentence lists: the old sentences `a0..a1` replaced by the new `b0..b1`.
- * @typedef {{ a0: number, a1: number, b0: number, b1: number }} Gap
- */
+/** @typedef {{ a0: number, a1: number, b0: number, b1: number }} Gap */
 
-/**
- * A nodes entry of a selection: a text node crossed by the selection, with its offset in the
- * rendered text and where the selection starts or ends in it.
- * @typedef {{ start: number, length: number, touched: boolean, from?: number | null, to?: number | null }} SelectionNode
- */
+/** @typedef {{ start: number, length: number, touched: boolean, from?: number | null, to?: number | null }} SelectionNode */
 
-/**
- * A passage with its remark ids, as the highlights group them.
- * @typedef {{ start: number, end: number, ids: (number | string)[] }} PassageMark
- */
+/** @typedef {{ start: number, end: number, ids: (number | string)[] }} PassageMark */
 
-/**
- * A passage the new text is compared with, with its key (`new` for the input being written).
- * @typedef {{ start: number, end: number, key: string | null }} KeyedPassage
- */
-
-// -- commenting a document along the text. The anchor of a remark is the passage as
-// displayed (rendered text, not Markdown): {citation 1 to 1,000, avant and apres 0 to 120}
-// (contract v66).
+/** @typedef {{ start: number, end: number, key: string | null }} KeyedPassage */
 
 export const CITATION_MAX = 1000;
 
 
-/** The context characters kept on each side (120 at most). */
 export const CONTEXT = 60;
 
 
-/** The context of a modified passage is only searched from this length (without spaces). */
 const MARKER_MIN = 6;
 
 
 /**
- * The rendered text of a block: its text nodes end to end (`t`), a space where two block
- * elements touch (`jump`). `starts[i]`: where segment i starts in `text`.
  * @param {TextSegment[] | null | undefined} segmentList
  * @returns {RenderedText}
  */
@@ -91,7 +41,6 @@ export function segmentsText(segmentList) {
   let text = '';
   /** @type {number[]} */
   const starts = [];
-  // where each block element starts (a sentence stops there)
   /** @type {number[]} */
   const jumps = [];
   for (const s of segmentList || []) {
@@ -105,9 +54,8 @@ export function segmentsText(segmentList) {
 }
 
 
+// Spaces ignored to match server anchor comparison.
 /**
- * The text without any space (`t`) and, for each of its characters, its place in the
- * original text (`map`): compared like the server, spaces ignored.
  * @param {string | null | undefined} text
  * @returns {Squeezed}
  */
@@ -130,9 +78,7 @@ export function squeeze(text) {
 export const tighten = (s) => s.replace(/\s+/g, ' ');
 
 
-// A selection longer than CITATION_MAX (a whole section) is no longer refused afterwards:
-// the quote keeps its beginning and end, joined by COUPE; `situate` and the server
-// (`domain/anchors.etat`) find the passage again by its two ends.
+// Keep both ends of oversized selections so situate and server/internal/domain/anchors.go can still match them.
 export const CUT = ' […] ';
 
 
@@ -150,8 +96,6 @@ export function shorten(c) {
 
 
 /**
- * The anchor of passage [start, end) of the rendered text: the quote with spaces tightened,
- * and `n` characters on each side. null if the selection has only spaces.
  * @param {string} text
  * @param {number} start
  * @param {number} end
@@ -195,9 +139,6 @@ function commonPrefix(t, start, s) {
 
 
 /**
- * The passage of the anchor in the rendered text, {start, end}; null if not there. Several
- * times the same quote: the one whose before and after context fits best, the first on a
- * tie. `tight`: squeeze(text), already computed.
  * @param {string} text
  * @param {Partial<Anchor> | null | undefined} anchor
  * @param {Squeezed | null} [tight]
@@ -206,8 +147,6 @@ function commonPrefix(t, start, s) {
 export function situate(text, anchor, tight = null) {
   if (!anchor || !anchor.quote) return null;
   if (anchor.quote.includes(CUT)) {
-    // A shortened quote: its beginning (context `before`), then its end (context `after`)
-    // further on; the passage goes from one to the other.
     const [a, b] = anchor.quote.split(CUT);
     const s = tight || squeeze(text);
     const p = situate(text, { quote: a, before: anchor.before, after: '' }, s);
@@ -236,10 +175,6 @@ export function situate(text, anchor, tight = null) {
 
 
 /**
- * The passages to highlight in a block card of the single view (#127): the open remarks
- * anchored on a passage still found in the rendered `text`, `[{start, end, ids}]` sorted and
- * without overlap (overlapping passages merge, their remarks together). Resolved remarks and
- * passages no longer found are left out.
  * @param {string | null | undefined} text
  * @param {{ id: number | string, resolved_at?: string | null, anchor?: Partial<Anchor> | null }[] | null | undefined} remarks
  * @returns {PassageMark[]}
@@ -269,8 +204,6 @@ export function passageMarks(text, remarks) {
 
 
 /**
- * The part of the node `[start, start + length)` of the rendered text a passage
- * `[from, to)` covers, in the node's own offsets; null when it does not touch it.
  * @param {number} start
  * @param {number} length
  * @param {number} from
@@ -285,10 +218,6 @@ export function nodeSlice(start, length, from, to) {
 
 
 /**
- * The offsets in the rendered text of a selection, from the text nodes it crosses:
- * `nodes` lists, in order, `{start, length, touched, from, to}` (`from`/`to`: the
- * selection's offset in that node when it starts or ends there, else null). `{start, end}`, or
- * null when the selection holds no text.
  * @param {SelectionNode[] | null | undefined} nodes
  * @returns {Passage | null}
  */
@@ -306,8 +235,6 @@ export function selectionOffsets(nodes) {
 
 
 /**
- * Where a modified passage stood: just after its `before` context if still readable, else at
- * the start of its `after` context; null otherwise (the card goes to the top of the block).
  * @param {string} text
  * @param {Partial<Anchor> | null | undefined} anchor
  * @param {Squeezed | null} [tight]
@@ -331,16 +258,6 @@ export function locate(text, anchor, tight = null) {
 
 
 /**
- * The version of a block to compare the current one with, or null (nothing to show): the
- * oldest among the anchors of the block's unresolved remarks; without them, the last version
- * whose text differs from the current (`versions`: the block history; null if not read yet,
- * and the answer is then 'precedente': it must be read to find it).
- */
-// -- what a new version changed, sentence by sentence. The rendered text of two versions of
-// a block is compared (what the person reads, not the Markdown): added or changed sentences
-// are highlighted yellow, removed sentences counted in a pill.
-
-/**
  * @param {{ id: number, type?: string, version?: number, content?: string | null } | null | undefined} b
  * @param {{ block?: number, anchor?: unknown, resolved_at?: string | null, anchor_version?: unknown }[] | null | undefined} remarks
  * @param {{ version: number, content?: string | null }[] | null} [versions]
@@ -362,15 +279,10 @@ export function referenceVersion(b, remarks, versions = null) {
 }
 
 
-// the punctuation, closing quotation mark (« … ! ») and parenthesis that follow it
 const SENTENCE_END = /[.!?…]+(?:[ \u00a0\u202f]?[»”])?[)"'’\]]*(?=\s)/g;
 
 
 /**
- * The sentences of a rendered text, [{start, end, t}]: cut after final punctuation followed
- * by a space, and at the start of each block element (`jumps`: segmentsText); `t`, the
- * sentence without spaces (compared like `situate`). Bits without a letter or digit do not
- * count.
  * @param {string | null | undefined} text
  * @param {number[]} [jumps]
  * @returns {Sentence[]}
@@ -394,8 +306,6 @@ export function sentences(text, jumps = []) {
 
 
 /**
- * The gaps between two sentence lists (longest common subsequence): [{a0, a1, b0, b1}],
- * sentences a0..a1 of the old replaced by b0..b1 of the new (one of the two may be empty).
  * @param {Sentence[]} A
  * @param {Sentence[]} B
  * @returns {Gap[]}
@@ -423,11 +333,6 @@ function gaps(A, B) {
 
 
 /**
- * What changed from `previous` to `next` (two rendered texts, each with its `jumps`):
- * `marks`, the added or changed sentences of the new text [{start, end, kind: 'add' |
- * 'change'}]; `withdrawals`, sentences gone without replacement [{pos, n, texts}] (`pos`: in
- * the new text, where to place the pill); `gaps`, each gap with its sentences on both
- * sides (for `carry` and "See before").
  * @param {RenderedText} previous
  * @param {RenderedText} next
  * @returns {Comparison}
@@ -454,9 +359,6 @@ export function compare(previous, next) {
 
 
 /**
- * Passage [start, end) of the old text, carried into the new one: from the first to the last
- * sentence matching it (the same, or those that replaced it); null if the whole passage
- * disappeared. `before`: the sentences of the old text touched by a gap within the passage.
  * @param {Comparison} cmp
  * @param {number} start
  * @param {number} end
@@ -470,7 +372,6 @@ export function carry(cmp, start, end) {
   if (!inside.length) return null;
   const first = inside[0];
   const latest = inside[inside.length - 1];
-  // the index in B of each common sentence of A, following the gaps
   /** @type {Map<number, [number, number] | null>} */
   const versB = new Map();
   /** @type {Set<number>} */
@@ -498,12 +399,8 @@ export function carry(cmp, start, end) {
 }
 
 
+// New selection wins over yellow sentence marks so the active selection stays highlighted.
 /**
- * The yellow in the text and the passage highlights, without overlap. `passages`: [{start,
- * end, key}], the new input among them (key 'new'); `marks`: added or changed sentences.
- * A yellow sentence takes the key of the passage covering it; the new input wins and cuts
- * the yellow at its edges: the selection stays highlighted, and its card facing, even when
- * it starts with a yellow sentence. `pieces[i]`: what the yellow leaves of `passages[i]`.
  * @param {KeyedPassage[]} passes
  * @param {{ start: number, end: number }[]} marks
  * @returns {{ yellows: KeyedPassage[], pieces: number[][][] }}
@@ -532,7 +429,6 @@ export function splitYellow(passes, marks) {
 
 
 /**
- * The band of a modified passage: "Passage changed in v3".
  * @param {number | unknown} v
  * @returns {string}
  */
@@ -540,7 +436,6 @@ export const modifiedInLabel = (v) => (Number.isInteger(v) ? tp('trv.passage_mod
 
 
 /**
- * The pill of removed sentences: "− 1 sentence removed".
  * @param {number} n
  * @returns {string}
  */

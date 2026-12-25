@@ -1,7 +1,3 @@
-/*
- * Odea v2 — decks-screen-shared.js: shared constants, SVG icon helper, page-scoped
- * draft storage, block naming, and local FileReader helper extracted from decks-screen.js.
- */
 
 import { authorName } from '../messages/messages.js';
 import { localStorage, pageDrafts } from './decks-page-drafts.js';
@@ -24,13 +20,9 @@ import { recommendedKey } from './decks-answer-pure.js';
  * @typedef {ReturnType<typeof pageDrafts> & { type: (id: number, v: unknown) => void }} Drafts
  */
 
-/**
- * A passage selected in a block card: the block and its anchor; `range` while it is selected.
- * @typedef {{ block: number, anchor: Anchor, range?: Range }} PassageSelection
- */
+/** @typedef {{ block: number, anchor: Anchor, range?: Range }} PassageSelection */
 
 /**
- * A remark of the document discussion, as the screen reads it.
  * @typedef {{ id: number, block?: number | null, body?: string, author?: any, anchor?: { quote?: unknown } | null,
  *   created_at?: string | null, resolved_at?: string | null }} ScreenRemark `author`: an identity `authorName` reads
  */
@@ -38,23 +30,16 @@ import { recommendedKey } from './decks-answer-pure.js';
 /** @typedef {import('./decks-screen-work.js').DeckState} DeckState */
 
 /**
- * The element to focus after a rendering: its `data-f` key, the one to fall back on, and the
- * caret of an input.
  * @typedef {{ f?: string, repli?: string | null, selStart?: number | null, selEnd?: number | null,
  *   defiler?: boolean }} FocusWanted
  */
 
-/**
- * A method `decks-screen.js` hands on through `(...a) => method(...a)` before it exists: a
- * fixed parameter list would refuse that spread. `any` for that reason only.
- * @typedef {(...args: any[]) => any} Forwarded
- */
+// Callback stubs pass (...args) => fn(...args) before wiring; requires any.
+/** @typedef {(...args: any[]) => any} Forwarded */
 
 /** @typedef {import('./decks-screen-work.js').DeckLocal} DeckLocal */
 
 /**
- * Everything the factories of the screen receive from one another; each module picks what it
- * declares (decks-screen.js wires them).
  * @typedef {object} DeckDeps
  * @property {DeckState} state
  * @property {DeckLocal} local
@@ -144,7 +129,7 @@ import { recommendedKey } from './decks-answer-pure.js';
  * @property {() => boolean} openThread
  * @property {(title: string, fill: (box: HTMLElement) => Node[], size?: string) => void} openWindow
  * @property {(zone: HTMLElement) => void} paintCardPassages
- * @property {(id: number) => number} panelOf the block that opens the panel of block `id`
+ * @property {(id: number) => number} panelOf
  * @property {(anchor: { quote?: unknown } | null | undefined, n: number, cls?: string) => Node | null} passageQuote
  * @property {(id: number) => PassageSelection | null} pendingPassage
  * @property {(status: string) => HTMLElement} pill
@@ -188,7 +173,6 @@ export const REREAD_MS = 8000;
 export const BUREAU_WIDTH = 900;
 const NS = 'http://www.w3.org/2000/svg';
 
-// The paths of the small icons (viewBox 0 0 16 16, stroke 1.6).
 /** @type {Record<string, string[]>} */
 const TRACES = {
   ok: ['M3 8.5l3.2 3L13 4.5'], x: ['M4 4l8 8', 'M12 4l-8 8'],
@@ -210,18 +194,13 @@ const TRACES = {
 /** @param {string} s @param {number} n */
 export const abbreviate = (s, n) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
 
-// Keyed by the status names blocks carry (documentChoices gives the choices those names).
 /** @type {Record<string, string>} */
 export const STATUS_ICON = { kept: 'ok', to_redo: 'refaire', discarded: 'x' };
 
-// Phones (the grammar of "For You as cards"): a row of round buttons, a single accent: Kept,
-// on the right under the thumb.
 export const MOBILE_BUTTONS = ['discarded', 'to_redo'];
 
-/** The type of a human author in the identities of the new contract. */
 export const IDENTITY_HUMAN = 'human';
 
-/** The choices are the default ones, in order: the row of rounds on phones. */
 /** @param {DeckChoice[]} choice */
 export const byDefault = (choice) => choice.length === 3 && ['kept', 'to_redo', 'discarded'].every((s, i) => choice[i].key === s);
 
@@ -241,10 +220,6 @@ export function ic(name, full = false) {
 
 export { localStorage, pageDrafts };
 
-/**
- * The short name of a block in the contents: its caption, else the start of its text;
- * `read`: of a document to read, its title if it has one; `rank`: the diagram's number in the deck.
- */
 /** @param {DeckBlock} b */
 export function shortName(b, read = false, rank = 0) {
   const s = isSection(b) ? headerTitle(b) : isUntitledDiagram(b) ? diagramName(rank) : b.type === 'attachment' ? (b.caption || (b.attachment && b.attachment.name) || 'fichier')
@@ -260,10 +235,7 @@ export const nameIt = (a) => {
   try { return a ? String(authorName(a) || '').trim() : ''; } catch (e) { return ''; }
 };
 
-/**
- * The content of a local file as a `data:` URL (the page CSP admits `img-src data:`, not
- * `blob:`), for the tray thumbnail.
- */
+// Page CSP allows img-src data:, not blob:.
 /** @param {Blob} f @returns {Promise<string | ArrayBuffer | null>} */
 export function readDataUrl(f) {
   return new Promise((ok, ko) => {
@@ -274,10 +246,7 @@ export function readDataUrl(f) {
   });
 }
 
-/**
- * The choices of a panel written out, without buttons, where the deck is read-only.
- * @param {DeckBlock} b
- */
+/** @param {DeckBlock} b */
 export function readableChoices(b) {
   const advised = recommendedKey(b);
   return h('ul', { class: 'trv-choices-ro', 'aria-label': tp('te.decide_aria') },

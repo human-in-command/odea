@@ -1,11 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — decks-review-pure.js: the walk of a review: the summary and rows of a deck, the drafts, the focus
- * after a decision, the grid, the board columns. It reads the other deck modules;
- * nothing reads it back.
- *
- * Pure logic: neither DOM nor network.
- */
 
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { DEFAULT_CHOICE, filterId, filtersOf, keyStroke, statusClass, statusLabel } from './decks-choices-pure.js';
@@ -15,35 +8,17 @@ import { HEADING, accounts, asksDecision, commentedByHuman, headerTitle, isConte
 /** @typedef {import('./decks-choices-pure.js').DeckChoice} DeckChoice */
 /** @typedef {import('./decks-choices-pure.js').FilterEntry} FilterEntry */
 
-/**
- * The storage the drafts and the view are kept in (the browser's `localStorage`, or nothing).
- * @typedef {{ getItem(key: string): string | null, setItem(key: string, value: string): void, removeItem(key: string): void } | null | undefined} DraftStorage
- */
+/** @typedef {{ getItem(key: string): string | null, setItem(key: string, value: string): void, removeItem(key: string): void } | null | undefined} DraftStorage */
+
+/** @typedef {{ total: number, decided: number, counts: Record<string, number>, parts: { status: string, pct: number, cssClass: string }[] }} DeckSummary */
+
+/** @typedef {{ empty: boolean, text: string, action: string }} FilterBanner */
+
+/** @typedef {{ block: number | string, what: string }} FocusTarget */
+
+/** @typedef {{ title: string | null, excerpt: string }} TextPreview */
 
 /**
- * The summary of a deck: how many panels ask a decision, how many are decided, the counts per
- * filter (`counts`, with `commente`, the decided-by-a-human count), and the parts of the bar (`parts`).
- * @typedef {{ total: number, decided: number, counts: Record<string, number>, parts: { status: string, pct: number, cssClass: string }[] }} DeckSummary
- */
-
-/**
- * A banner of a filter: whether it leaves the view empty, its text and its action.
- * @typedef {{ empty: boolean, text: string, action: string }} FilterBanner
- */
-
-/**
- * Where the focus goes after a decision: the block and what to focus in it.
- * @typedef {{ block: number | string, what: string }} FocusTarget
- */
-
-/**
- * The preview of a text block on its thumbnail: its Markdown title and the start of its text.
- * @typedef {{ title: string | null, excerpt: string }} TextPreview
- */
-
-/**
- * Opening records the visit of any document: it marks it "opened" without taking it out of
- * the list; only "File" (or "I'm done") files it. Unknown document (failed read): no visit.
  * @param {unknown} doc
  * @returns {boolean}
  */
@@ -52,10 +27,6 @@ export function visitOnOpen(doc) {
 }
 
 /**
- * "n / total decided", over the panels that ask a decision, and the parts of the bar (one
- * per choice, in order: kept, to redo, discarded by default), in rounded percentages.
- * `cssClass`: the color of the part; an agent's choice, neutral, is told apart from its
- * neighbor by its rank (`ch-1` to `ch-6`).
  * @param {DeckBlock[] | null | undefined} blocks
  * @param {readonly DeckChoice[]} [choice]
  * @returns {DeckSummary}
@@ -66,8 +37,7 @@ export function summary(blocks, choice = DEFAULT_CHOICE) {
   const commented = asking.filter((b) => b.status === 'to_review' && commentedByHuman(b)).length;
   /** @param {number} n */
   const pct = (n) => (asking.length ? Math.round((100 * n) / asking.length) : 0);
-  // a block commented without a decision has its counter, "N commented", and no longer
-  // counts as decided; only the label changes: it remains handled for "I'm done" (doneForm)
+  // Commented-without-verdict blocks leave decided count for labels, but stay handled in doneForm.
   return {
     total: asking.length, decided: asking.length - c.to_review - commented, counts: { ...c, commente: commented },
     parts: [
@@ -81,9 +51,6 @@ export function summary(blocks, choice = DEFAULT_CHOICE) {
 }
 
 /**
- * The rows of a section: by default one block per row (1 column, contract `rangees(blocs)`
- * unchanged); in Board mode side by side (`columns` = 2 or 3), consecutive cards outside a
- * section group by `columns` to compare variants head on.
  * @param {DeckBlock[] | null | undefined} blocks
  * @param {number} [columns]
  * @returns {DeckBlock[][]}
@@ -107,10 +74,8 @@ export function rows(blocks, columns = 1) {
   return out;
 }
 
+// Compute row grouping on all blocks so filtered-out panels still separate neighbors.
 /**
- * The rows of a deck its agent laid out: a panel goes below the one before it, or beside
- * it (`beside`). `blocks`, the shown ones of a section; `all`, every block of the deck: a
- * panel a filter hides still separates its neighbors.
  * @param {DeckBlock[] | null | undefined} blocks
  * @param {DeckBlock[] | null | undefined} all
  * @returns {DeckBlock[][]}
@@ -119,7 +84,7 @@ export function laidOutRows(blocks, all) {
   /** @type {Map<number, number>} */
   const row = new Map();
   let n = 0;
-  let open = false; // a panel above, in this chapter, to stand beside
+  let open = false;
   for (const b of all || []) {
     if (b.archived || isContent(b)) continue;
     if (!b.beside || !open || isHeader(b)) n += 1;
@@ -140,7 +105,6 @@ export function laidOutRows(blocks, all) {
 }
 
 /**
- * The greatest current version among the live blocks of the document (at least 1).
  * @param {(DeckBlock | null | undefined)[] | null | undefined} blocks
  * @returns {number}
  */
@@ -161,11 +125,10 @@ export const BOARD_COLUMNS_KEY = 'odea.trv.cols';
 export function keepBoardColumns(storage, cols) {
   try {
     if (storage && (cols === 1 || cols === 2 || cols === 3)) storage.setItem(BOARD_COLUMNS_KEY, String(cols));
-  } catch (e) { /* storage refused */ }
+  } catch (e) {}
 }
 
 /**
- * The unified exit path (`send` to the thread / `validate` & file).
  * @param {string | number} tid
  * @param {string | number} docId
  * @returns {string}
@@ -175,8 +138,6 @@ export function documentFeedbackPath(tid, docId) {
 }
 
 /**
- * The end of the pile (phones, same grammar as "For You as cards"): the title, the summary
- * in one sentence, and the blocks put "later" that are still to see, in document order.
  * @param {DeckBlock[] | null | undefined} blocks
  * @param {Set<number>} later
  * @param {readonly DeckChoice[]} [choice]
@@ -195,25 +156,12 @@ export function stackBottom(blocks, later, choice = DEFAULT_CHOICE) {
 }
 
 /**
- * The key of a block draft in storage (the former one: a draft typed before this version is
- * read back).
- */
-
-/*
- * -- Remark drafts and filters: a remark typed and not yet sent is never lost, neither by a
- * status, a block change, a filter leaving no block, the 8 s reread, a send refusal, nor a
- * browser refusing storage.
- */
-
-/**
  * @param {string | number} id
  * @returns {string}
  */
 export const blockDraftKey = (id) => `odea.remb.${id}`;
 
 /**
- * The key of the draft of the document's global remark: one draft per target, the document
- * apart from blocks.
  * @param {string | number} id
  * @returns {string}
  */
@@ -234,9 +182,6 @@ export function watchedDrafts(store, onKeep) {
 }
 
 /**
- * Remark drafts, one per block: in memory first, copied into `storage` (localStorage) to
- * survive reload. A missing or raising storage (private browsing, blocked data) leaves
- * memory alone, without error. An empty draft erases it (after sending).
  * @param {DraftStorage} storage
  */
 export function drafts(storage) {
@@ -278,11 +223,9 @@ export function drafts(storage) {
       attempt((s) => (t ? s.setItem(blockDraftKey(id), t) : s.removeItem(blockDraftKey(id))));
     },
     /**
-     * True if the block carries a draft that says something (the indicator).
      * @param {number} id
      */
     has: (id) => read(id).trim() !== '',
-    /** The draft of the document's global remark, same rules. */
     readDocument,
     /**
      * @param {number} id
@@ -295,11 +238,8 @@ export function drafts(storage) {
     },
     /** @param {number} id */
     hasDocument: (id) => readDocument(id).trim() !== '',
-    /** The blocks with a draft known by this page. */
     blocks: () => [...memory].filter(([, t]) => t.trim()).map(([id]) => id),
     /**
-     * True if storage really keeps the drafts (writing then erasing a test key passes);
-     * false if it is missing or refuses: the draft then only lives for the life of the page.
      * @returns {boolean}
      */
     persistent() {
@@ -313,9 +253,6 @@ export function drafts(storage) {
 }
 
 /**
- * The block to find again when the filter changes: the one the person chose (`guard`) wins
- * over the one the screen took by default; failing that, the current one. A filter leaving
- * no block (null current) does not forget it.
  * @template T
  * @param {T | null | undefined} current
  * @param {T | null | undefined} guard
@@ -326,8 +263,6 @@ export function keptBeforeFilter(current, guard) {
 }
 
 /**
- * The current block in the shown list: the current one if still there, else the kept block
- * if there, else the first; null if the list is empty.
  * @template T
  * @param {T[]} list
  * @param {T | null | undefined} current
@@ -345,9 +280,6 @@ const NONE = { to_review: 'trv.none_to_see', kept: 'trv.none_kept', to_redo: 'tr
   discarded: 'trv.none_discarded', captures: 'trv.none_files' };
 
 /**
- * The banner of a set filter: what it shows, or, if it leaves no block, why the view is
- * empty; with what removes it. null for "All". `shown`: the shown blocks; `total`: the
- * live blocks; `filters`: those of the screen (`filtersOf`).
  * @param {string} filter
  * @param {number} shown
  * @param {number} total
@@ -369,8 +301,6 @@ export function filterBanner(filter, shown, total, filters = filtersOf()) {
 }
 
 /**
- * "3 kept", "1 discarded", "2 to redo": a counter of the summary, which reads as a number
- * and not as a button. A choice set by the agent keeps its label: "2 Yes".
  * @param {string} status
  * @param {number} n
  * @param {readonly DeckChoice[]} [choice]
@@ -384,8 +314,6 @@ export function accountLabel(status, n, choice = DEFAULT_CHOICE) {
 }
 
 /**
- * After a successful send of `sent`, does the draft get erased? Yes if it still says the
- * same thing; no if the person typed again during the send (the rest stays a draft).
  * @param {unknown} sent
  * @param {unknown} draft
  * @returns {boolean}
@@ -394,11 +322,9 @@ export function sendClears(sent, draft) {
   return String(draft || '').trim() === String(sent || '').trim();
 }
 
+// Browser fires change when a redraw removes a focused textarea; ignore unchanged
+// values so an already-sent remark draft is not resurrected.
 /**
- * Keeps as a draft what is typed in `ta`: `keep(text)`, only when the text differs from the
- * last one kept. A rendering that removes the focused input makes the browser fire `change`
- * with a text already kept: keeping it again would bring back the draft of a remark just
- * sent.
  * @param {{ value: string, _lastVal?: string, addEventListener: (type: string, fn: () => void) => void }} ta
  * @param {(text: string) => void} keep
  */
@@ -412,13 +338,6 @@ export function followDraft(ta, keep) {
   ta.addEventListener('input', sync);
   ta.addEventListener('change', sync);
 }
-
-/**
- * The question to ask before leaving the document, or null: only if storage refuses drafts
- * (`persistent` false) and a block of the document (`docIds`) carries a non-empty draft
- * (`hasDraft`). With storage, the draft comes back: nothing to ask.
- */
-/* -- Continuation (defects found by the end-to-end test). */
 
 /**
  * @param {boolean} persistent
@@ -438,9 +357,6 @@ export function leaveQuestion(persistent, hasDraft, docIds, documentDraft) {
 }
 
 /**
- * The banner of a draft waiting on a block the filter hides: `shown` (shown ids), `docIds`
- * (document blocks, in order), `hasDraft` (ids with a non-empty draft). null if the filter
- * is "All" or no draft is hidden. "Go back to it" leads to the first, in document order.
  * @param {string | null | undefined} filter
  * @param {(number | string)[] | null | undefined} shown
  * @param {(number | string)[] | null | undefined} docIds
@@ -459,9 +375,6 @@ export function hiddenDrafts(filter, shown, docIds, hasDraft) {
 }
 
 /**
- * Where focus goes after a decision on `id` (button `clicked`): `before` and `after`, the ids
- * shown before and after. The next card still shown; without a next, the button itself if
- * the card is still there; else the previous card; null if nothing is shown any more.
  * @param {(number | string)[] | null | undefined} before
  * @param {number | string} id
  * @param {(number | string)[] | null | undefined} after
@@ -478,9 +391,6 @@ export function focusAfterDecision(before, id, after, clicked) {
 }
 
 /**
- * A tap, not a swipe: the finger did not move beyond the threshold (in pixels). On the image
- * of a card, a tap opens the viewer; beyond, it is a gesture (and the following click is
- * swallowed).
  * @param {number} dx
  * @param {number} dy
  * @param {number} [threshold]
@@ -496,8 +406,6 @@ export const PREVIEW_MAX = 220;
 const CODE = /^\s{0,3}(```|~~~)/;
 
 /**
- * The preview of a text block on its thumbnail: its Markdown title (null without) and the
- * start of its text, without markup.
  * @param {DeckBlock | null | undefined} b
  * @returns {TextPreview}
  */

@@ -1,9 +1,3 @@
-/*
- * Odea v2 — the user's interface, decks-screen-keys.js:
- * the keyboard, the layout mode and the size of the deck screen, and the announcement of the visit when the document opens.
- *
- * Native ES module, no build tool; entry point and loading rules: decks-screen.js.
- */
 
 import { api } from '../core/core.js';
 import { whatsNewLabel } from '../documents/documents-pure.js';
@@ -44,10 +38,9 @@ import { onVersion } from './decks-version-pure.js';
 const typedIn = (ev, selector) => /** @type {Element | null} */ (ev.target instanceof Element ? ev.target.closest(selector) : null);
 
 /**
- * The block modal: Left and Right turn to the neighbor blocks without closing it.
  * @param {KeysContext} ctx
  * @param {KeyboardEvent} ev
- * @returns {boolean} true if the key is taken.
+ * @returns {boolean}
  */
 function takeModalKey({ state, visible, openBlockModal }, ev) {
   const inInput = typedIn(ev, 'input, textarea, select');
@@ -62,12 +55,8 @@ function takeModalKey({ state, visible, openBlockModal }, ev) {
   return false;
 }
 
-/**
- * The remark key: on the selected passage, else on the chosen block.
- * @param {KeysContext} ctx
- */
+/** @param {KeysContext} ctx */
 function takeRemarkKey({ state, commentCurrentCardSelection, canWrite, block, openBlockModal, openSheet, drawRemarks, focusInput, openInlineField }) {
-  // a selected passage in a card is commented
   if (state.mode === 'bureau' && commentCurrentCardSelection()) return;
   const id = state.sectionHeader != null ? state.sectionHeader : state.current;
   if (!canWrite()) {
@@ -83,10 +72,9 @@ function takeRemarkKey({ state, commentCurrentCardSelection, canWrite, block, op
 }
 
 /**
- * A key of the decision shortcuts: a status, later, a move, the view or the remark.
  * @param {KeysContext} ctx
  * @param {KeyboardEvent} ev
- * @returns {boolean} true if the key is taken.
+ * @returns {boolean}
  */
 function takeShortcut(ctx, ev) {
   const { state, block, isNatureReading, decide, doLater, go } = ctx;
@@ -95,7 +83,8 @@ function takeShortcut(ctx, ev) {
   if (ev.key === ' ' && typedIn(ev, 'button')) return false;
   ev.preventDefault();
   if (isNatureReading() && (g.status || g.later)) return true;
-  if (g.status && state.sectionHeader !== null) return true; // a section title has no status
+  // Section headings have no verdict status; swallow verdict shortcut.
+  if (g.status && state.sectionHeader !== null) return true;
   if (g.status && state.current !== null) decide(state.current, g.status, true);
   else if (g.later) doLater();
   else if (g.move) go(g.move);
@@ -103,21 +92,15 @@ function takeShortcut(ctx, ev) {
   return true;
 }
 
-/**
- * The keyboard (desktop).
- * @param {KeysContext} ctx
- */
+/** @param {KeysContext} ctx */
 function createKeyboard(ctx) {
   const { state, hostName, canEscapeUpload, closeRepo, quit } = ctx;
   function takeKey(/** @type {KeyboardEvent} */ ev) {
-    // Modal dialogs (`quit`, `fenetre`, `modalBloc`) manage Escape and Tab in `dialog.js`.
+    // Let dialog.js handle Escape/Tab while leave/window modals are open.
     if (state.leaveOpen || state.windowOpen) return false;
-    // Block modal: Left/Right navigate blocks without closing.
     if (state.modalBlock !== null) return takeModalKey(ctx, ev);
     const input = /** @type {HTMLElement | null} */ (typedIn(ev, 'input, textarea, select'));
-    // Escape in an input leaves it, without closing the document
     if (ev.key === 'Escape' && input && hostName.contains(input)) { ev.preventDefault(); input.blur(); return true; }
-    // Escape closes the file tray (not during sending) before leaving
     if (canEscapeUpload() && ev.key === 'Escape') { ev.preventDefault(); closeRepo(); return true; }
     if (ev.key === 'Escape') { ev.preventDefault(); quit(); return true; }
     if (ev.ctrlKey || ev.metaKey || ev.altKey) return false;
@@ -127,10 +110,7 @@ function createKeyboard(ctx) {
   return takeKey;
 }
 
-/**
- * The layout mode and the size of the screen.
- * @param {KeysContext} ctx
- */
+/** @param {KeysContext} ctx */
 function createLayout({ state, hostName, bar, placeTray, showBar, openSheet, drawMenu, draw }) {
   function setMode(/** @type {DeckState['mode']} */ mode) {
     state.mode = mode;
@@ -148,7 +128,7 @@ function createLayout({ state, hostName, bar, placeTray, showBar, openSheet, dra
     width = innerWidth;
     setMode(mode);
     placeTray();
-    // the input of a passage and the selection do not pass from one mode to the other
+    // Drop active selection and mobile sheet state when switching desktop/mobile layout.
     showBar(null);
     state.remarksSig = '';
     openSheet(false);
@@ -159,10 +139,7 @@ function createLayout({ state, hostName, bar, placeTray, showBar, openSheet, dra
   return { setMode, resize };
 }
 
-/**
- * the keyboard, the layout mode and the size of the deck screen, and the announcement of the visit when the document opens.
- * @param {KeysContext} ctx
- */
+/** @param {KeysContext} ctx */
 export function createDeckKeys({
   state, visible, openBlockModal, draw, hostName, drawMenu, openSheet, canEscapeUpload,
   closeRepo, quit, choose, block, isNatureReading, decide,
@@ -178,12 +155,8 @@ export function createDeckKeys({
   const takeKey = createKeyboard(ctx);
   const { setMode, resize } = createLayout(ctx);
 
-  /**
-   * Once per opening: the visit marks the document, then the line says what was so before.
-   * The body is empty.
-   */
   async function announceVisit() {
-    // every document; the visit marks "opened", it does not file.
+    // Record visit for every document: marks opened without filing.
     if (!visitOnOpen(state.doc)) return;
     /** @type {Reply<'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/visit'>} */
     let rep;
@@ -195,7 +168,6 @@ export function createDeckKeys({
     if (state.unmounted) return;
     recordVisitDocument(tid, docId);
     state.seenAt = new Date().toISOString();
-    // opened, if it was not filed (the visit does not file)
     if (!state.human || state.human.state !== 'filed') {
       state.human = { ...(state.human || {}), state: 'open', comment: null, filed_at: null };
       state.humanAt = Date.now();

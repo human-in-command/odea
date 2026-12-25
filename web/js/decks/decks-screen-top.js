@@ -1,9 +1,3 @@
-/*
- * Odea v2 — the user's interface, decks-screen-top.js:
- * the top of the deck screen: the back button, the title, the menu and its blocks, the help and its shortcuts, the view and diff toggles, the column and size bars.
- *
- * Native ES module, no build tool; entry point and loading rules: decks-screen.js.
- */
 
 import { h } from '../core/core.js';
 import { bindDialog } from '../core/dialog.js';
@@ -23,14 +17,10 @@ import { ic, localStorage } from './decks-screen-shared.js';
  * }} TopContext
  */
 
-/**
- * the top of the deck screen: the back button, the title, the menu and its blocks, the help and its shortcuts, the view and diff toggles, the column and size bars.
- * @param {TopContext} ctx
- */
+/** @param {TopContext} ctx */
 export function createDeckTop({
   quit, state, drawMenu, draw, hostName,
 }) {
-  // -- the top
   const backB = h('button', { class: 'docv-b trv-retour', type: 'button', 'aria-label': tp('te.back_list'),
     title: tp('te.back_list_esc') }, ic('retour'));
   backB.addEventListener('click', () => quit());
@@ -53,7 +43,6 @@ export function createDeckTop({
   const helpB = h('button', { class: 'docv-b trv-help-b', type: 'button', 'aria-label': tp('te.shortcuts_aria'),
     'aria-expanded': 'false', title: tp('te.shortcuts'), text: '?' });
   const help = h('div', { class: 'trv-help', hidden: true, role: 'dialog', 'aria-label': tp('te.shortcuts') });
-  // decision shortcuts follow the document choices
   const SHORTCUTS = {
     trancher: (/** @type {DeckChoice[]} */ ch) => [...ch.map((c, i) => [choiceShortcut(c, i, ch), c.label.toLowerCase()]),
       [tp('te.key_space'), tp('te.sc_later')], ['J K', tp('te.sc_next_prev')], ['C', tp('te.sc_remark')]],
@@ -71,10 +60,6 @@ export function createDeckTop({
   function closeHelp() { helpCtrl.close({ restoreFocus: false }); }
   function destroyTop() { menuCtrl.destroy(); helpCtrl.destroy(); }
   const corner = h('div', { class: 'trv-menu-corner' }, helpB, bMenu, menu, help);
-  // the action expected of the human returns to the top bar, next to the menu: "✓ File" and
-  // "Next ›" for a document for them, "I've decided — tell the author" and "File without
-  // answering" for a deck to decide (the first large when everything is decided, discreet
-  // while some remain), "It's for me" for a note. "I'm done" disappears (drawActions).
   const docActions = h('div', { class: 'trv-gdoc', role: 'group', 'aria-label': tp('te.actions_aria') });
   const colsBar = h('div', { class: 'trv-toggle trv-cols-bar', role: 'group', 'aria-label': tp('te.cols_aria'), hidden: true },
     ...[1, 2, 3].map((n) => {

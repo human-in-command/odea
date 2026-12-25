@@ -1,9 +1,3 @@
-/*
- * Odea v2 — the user's interface, decks-screen-decide.js:
- * the gestures on a block in the deck screen: the signal line, choosing a block, going to the next, turning a card, deciding and its buttons, and where the focus goes after a decision.
- *
- * Native ES module, no build tool; entry point and loading rules: decks-screen.js.
- */
 
 import { choicesElsewhere } from './decks-answer-pure.js';
 import { api } from '../core/core.js';
@@ -35,10 +29,7 @@ import { onVersion } from './decks-version-pure.js';
  * }} DecideContext
  */
 
-/**
- * The way through the cards: choosing a block, the next one, turning a card, putting it later.
- * @param {DecideContext} ctx
- */
+/** @param {DecideContext} ctx */
 function createCardMoves({ setCurrent, panelOf, draw, state, center, ids, stack }) {
   function choose(/** @type {number | null | undefined} */ id, /** @type {boolean} [scroll] */ scroll) {
     if (id === null || id === undefined) return;
@@ -60,15 +51,13 @@ function createCardMoves({ setCurrent, panelOf, draw, state, center, ids, stack 
     }
   }
 
-  /** Go to the next card; at the end, on phones, the end of the pile. */
   function nextOrEnd(/** @type {number} */ id) {
     const v = neighbor(ids(), id, 1);
     if (v !== null) { stack.dataset.sens = 'suivant'; setCurrent(v); } else if (state.mode === 'mobile') state.atEnd = true;
   }
 
-  /** Phones: turn to the next card (the end of the pile after the last) or the previous. */
   function turnCard(/** @type {number} */ direction) {
-    if (state.atEnd) { // swiping back from the end returns to the last card
+    if (state.atEnd) {
       if (direction > 0) return;
       state.atEnd = false;
       stack.dataset.sens = 'precedent';
@@ -88,22 +77,13 @@ function createCardMoves({ setCurrent, panelOf, draw, state, center, ids, stack 
   return { choose, go, nextOrEnd, turnCard, doLater };
 }
 
-/**
- * Where the focus goes after a decision.
- * @param {DecideContext} ctx
- */
+/** @param {DecideContext} ctx */
 function createDecisionFocus({ state, ids }) {
-  /**
-   * The decision button `clique` of the block (on the card on desktop, at the bottom of the
-   * screen on phones), the card failing that.
-   */
   function decisionButton(/** @type {number | string} */ id, /** @type {string} */ clicked) {
     return { f: state.mode === 'mobile' ? `o-st-${clicked}` : `s${id}-${clicked}`, repli: `c${id}` };
   }
 
   /**
-   * Where focus goes after a successful decision: the next card; without a next, the button
-   * itself (it used to fall back onto the page).
    * @param {number[]} before
    * @param {number} id
    * @param {string} clicked
@@ -121,10 +101,7 @@ function createDecisionFocus({ state, ids }) {
   return { decisionButton, focusDecision };
 }
 
-/**
- * the gestures on a block in the deck screen: the signal line, choosing a block, going to the next, turning a card, deciding and its buttons, and where the focus goes after a decision.
- * @param {DecideContext} ctx
- */
+/** @param {DecideContext} ctx */
 export function createDeckDecide({
   signal, setCurrent, panelOf, draw, state, center, ids, stack, block, canWrite, syncLiveDrafts, tid, docId, words,
   read,
@@ -136,10 +113,6 @@ export function createDeckDecide({
   const { choose, go, nextOrEnd, turnCard, doLater } = createCardMoves(ctx);
   const { decisionButton, focusDecision } = createDecisionFocus(ctx);
 
-  /**
-   * A brief status line (a deposit refused in the contents); `ok`: a successful action
-   * (correction applied, proposal decided).
-   */
   let signalTimer = /** @type {ReturnType<typeof setTimeout> | undefined} */ (undefined);
   function doSignal(/** @type {string} */ m, tone = '') {
     clearTimeout(signalTimer);
@@ -149,12 +122,6 @@ export function createDeckDecide({
     signalTimer = setTimeout(() => { signal.hidden = true; }, 6000);
   }
 
-  // -- actions
-  /**
-   * Sets status `clique` on the block (the already set button puts back "to see").
-   * `avancer`: then go to the next card (shortcut, phone). `souris`: focus follows without
-   * scrolling.
-   */
   async function decide(
     /** @type {number} */ id, /** @type {string} */ clicked, /** @type {boolean} */ advance, mouse = false,
   ) {
@@ -176,10 +143,10 @@ export function createDeckDecide({
       state.silentChoices = (state.silentChoices || 0) + 1;
       state.later.delete(id);
       state.sending.delete(id);
-      if (advance && status !== 'to_review') { // putting back to see keeps the card in sight
+      // Keep card visible when reset to to_review.
+      if (advance && status !== 'to_review') {
         const after = ids();
         const next = nextAfter(before, id, after);
-        // at the end of the pile (nothing after): the end, on phones
         if (next === null || before.indexOf(next) < before.indexOf(id)) {
           if (state.mode === 'mobile') state.atEnd = true; else if (next !== null) setCurrent(next);
         } else if (next === id) nextOrEnd(id);
@@ -193,13 +160,13 @@ export function createDeckDecide({
       const c = conflict(e, authorName, blockChoices(choiceHolder(e.body && e.body.block)));
       let reread = false;
       if (c) {
-        // the refusal brings no remarks: keep the known ones and reread right away
+        // 409 block omits remarks; merge known remarks and refresh immediately.
         state.blocks = replaceBlock(state.blocks, mergeConflict(block(id), c.block));
         state.notes.set(id, c.message);
         reread = true;
       } else {
         const light = archivedDocumentMessage(e, words());
-        // an invalid verdict is explained in English, for agents: say it in the interface's words
+        // Server invalid_field message is for agents; show localized fallback instead.
         const invalid = e.body && e.body.error === 'invalid_field';
         state.notes.set(id, light || (invalid && tp('te.status_failed')) || (e.body && e.body.why) || e.message || tp('te.status_failed'));
         if (light) read();
@@ -212,10 +179,7 @@ export function createDeckDecide({
     draw();
   }
 
-  /**
-   * Sets several panels in one call, all or none ("Follow the recommendations"). Nothing is
-   * sent to the author before "Send".
-   */
+  // "Follow recommendations": all panels or none; nothing goes to the author before Send.
   async function decideMany(/** @type {{ block_id: number, status: string, version: number | undefined }[]} */ verdicts) {
     if (!verdicts.length || !canWrite() || choicesElsewhere(state.doc) || verdicts.some((v) => state.sending.has(v.block_id))) return;
     syncLiveDrafts();

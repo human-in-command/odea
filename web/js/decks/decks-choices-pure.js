@@ -1,34 +1,14 @@
 // @ts-check
-/*
- * Odea v2 — decks-choices-pure.js: the vocabulary of a decision on a deck block: the choices (statuses and
- * their API names, filters, labels, shortcuts), the keyboard and finger gestures, and the
- * navigation between cards. It reads nothing of the other deck modules: layer 0.
- *
- * Pure logic: neither DOM nor network.
- */
 
 import { tn, tp } from '../i18n/i18n-pure.js';
 
-/**
- * A choice of a deck block: its key, its label (read lazily for the default ones), and whether
- * a decision with it resumes the work (the server's `resume`).
- * @typedef {{ key: string, label: string, resumes: boolean }} DeckChoice
- */
+/** @typedef {{ key: string, label: string, resumes: boolean }} DeckChoice */
 
-/**
- * What the choices are read from: a document or a block, whose `choices` the server gives.
- * @typedef {{ choices?: ReadonlyArray<{ key?: unknown, label?: unknown, resume?: unknown }> | null } | null | undefined} ChoiceHolder
- */
+/** @typedef {{ choices?: ReadonlyArray<{ key?: unknown, label?: unknown, resume?: unknown }> | null } | null | undefined} ChoiceHolder */
 
 /** One filter of the view: its identifier and its label. @typedef {[string, string]} FilterEntry */
 
-/**
- * What a keyboard or gesture asks, or null: a status to set, a move (1 next, -1 previous), or a
- * screen action. Only the fields it sets are present.
- * @typedef {{ status?: string, later?: boolean, move?: number, remark?: boolean, view?: boolean } | null} KeyAction
- */
-
-// -- the choices of a document to decide ------------------------------------
+/** @typedef {{ status?: string, later?: boolean, move?: number, remark?: boolean, view?: boolean } | null} KeyAction */
 
 /** @type {Record<string, string>} */
 export const LABELS = {
@@ -38,18 +18,14 @@ export const LABELS = {
   get to_redo() { return tp('trv.st_redo'); },
 };
 
-/** The choices of a document that set none (domain/decks.CHOIX_DEFAUT). @type {readonly DeckChoice[]} */
+/** The choices of a document that set none (server/internal/domain/content_validation.go). @type {readonly DeckChoice[]} */
 export const DEFAULT_CHOICE = Object.freeze([
   { key: 'kept', get label() { return tp('trv.st_kept'); }, resumes: false },
   { key: 'to_redo', get label() { return tp('trv.st_redo'); }, resumes: true },
   { key: 'discarded', get label() { return tp('trv.st_discarded'); }, resumes: false },
 ]);
 
-/**
- * Stored block statuses and the names the API gives them (compat/names.json, domain
- * `blocs.statut`): blocks carry the API names.
- * @type {Readonly<Record<string, string>>}
- */
+/** @type {Readonly<Record<string, string>>} */
 export const STATUS_API_NAMES = Object.freeze({ a_voir: 'to_review', retenu: 'kept', ecarte: 'discarded', a_refaire: 'to_redo' });
 
 /** @type {Record<string, string>} */
@@ -80,8 +56,6 @@ function foldChoiceLabel(label) {
 }
 
 /**
- * Returns the i18n key for a canonical verdict choice when its label is a default
- * English or French label (or empty); returns null for custom user-defined labels.
  * @param {string} canonicalKey
  * @param {unknown} rawLabel
  * @returns {string | null}
@@ -94,15 +68,12 @@ export function defaultChoiceLabelKey(canonicalKey, rawLabel) {
 }
 
 /**
- * The choices of the document: those its panels offer, all together, as the server gives
- * them; none for a document without any decision to take.
  * @param {ChoiceHolder} doc
  * @returns {DeckChoice[]}
  */
 export function documentChoices(doc) { return readChoices(doc); }
 
 /**
- * The choices of one panel: none when it asks no decision.
  * @param {ChoiceHolder} b
  * @returns {DeckChoice[]}
  */
@@ -118,10 +89,8 @@ function readChoices(o) {
   /** @type {DeckChoice[]} */
   const out = [];
   for (const c of raw) {
-    // A choice key is free data and reaches the interface untranslated, while block
-    // statuses come translated: a key that is also a stored status name takes the name
-    // the blocks carry, otherwise a decided block matches no choice (no button lit, not
-    // counted, default layout never recognized). The server translates it back on write.
+    // Normalize stored status keys to API names so block statuses match choice buttons;
+    // server translates keys back on write.
     const given = c && typeof c.key === 'string' ? c.key : '';
     const key = STATUS_API_NAMES[given] || given;
     if (!key || key === 'to_review' || seenOnes.has(key)) continue;
@@ -137,15 +106,12 @@ function readChoices(o) {
 }
 
 /**
- * The identifier of the filter (and counter) of a choice: its key, unless it takes the name
- * of a screen filter ("All" gives `tout`).
  * @param {string} key
  * @returns {string}
  */
 export function filterId(key) { return RESERVED.has(key) ? `ch_${key}` : key; }
 
 /**
- * The view filters for these choices: All, To see, one per choice, Files.
  * @param {readonly DeckChoice[]} [choice]
  * @returns {FilterEntry[]}
  */
@@ -156,8 +122,6 @@ export function filtersOf(choice = DEFAULT_CHOICE) {
 }
 
 /**
- * The filters worth a button: a deck whose panels offer different choices has many, so past
- * one panel's worth of them (four) only those that find something, and the set one, stay.
  * @param {FilterEntry[]} filters
  * @param {Record<string, number>} counts
  * @param {string | null | undefined} current
@@ -170,15 +134,12 @@ export function usefulFilters(filters, counts, current) {
 }
 
 /**
- * The color class of a status: the three default ones keep theirs, a choice set by the agent
- * is neutral.
  * @param {string} key
  * @returns {string}
  */
 export function statusClass(key) { return COLORS.has(key) ? key : 'neutre'; }
 
 /**
- * The label of a status: that of the choice, else the former one.
  * @param {string} status
  * @param {readonly DeckChoice[] | null} [choice]
  * @returns {string}
@@ -189,10 +150,8 @@ export function statusLabel(status, choice = DEFAULT_CHOICE) {
   return c ? c.label : (LABELS[status] || status);
 }
 
+// Use 1-6 digits for mixed default/custom choice sets so shortcuts stay ordered.
 /**
- * The shortcut of the choice of rank `i`: R, F, E for the default ones, the digit of its
- * rank otherwise (1 to 6). `choice`: the whole set; a set mixing default and agent choices
- * keeps digits throughout, so that the keys read in order.
  * @param {DeckChoice} c
  * @param {number} i
  * @param {readonly DeckChoice[] | null} [choice]
@@ -204,7 +163,6 @@ export function choiceShortcut(c, i, choice = null) {
 }
 
 /**
- * Short summary of the silent pass in progress ("My pass: 2 choices · 1 note").
  * @param {number} choiceCount
  * @param {number} noteCount
  * @returns {string}
@@ -218,8 +176,6 @@ export function pastLabel(choiceCount, noteCount) {
 }
 
 /**
- * The status to send when a button is touched: its own; the already set button puts the
- * block back to "to see"; null if there is nothing to change.
  * @param {string | null | undefined} current
  * @param {string} clicked
  * @returns {string | null}
@@ -230,9 +186,6 @@ export function clickStatus(current, clicked) {
 }
 
 /**
- * Desktop shortcuts: R keep, F redo, E discard, space later, J / K next / previous, C
- * remark. 1 to 6, the document choices in order; R, F, E only for those among these choices
- * that are the default ones.
  * @param {string | null | undefined} key
  * @param {readonly DeckChoice[]} [choice]
  * @returns {KeyAction}
@@ -257,9 +210,8 @@ export function keyStroke(key, choice = DEFAULT_CHOICE) {
   }
 }
 
+// Swipes only switch cards; they never decide (only buttons do).
 /**
- * The finger gesture on the card (phones): to the left the next card (1), to the right the
- * previous one (-1); null if too short or slanted. It never decides: the buttons do.
  * @param {number} dx
  * @param {number} dy
  * @param {number} [threshold]
@@ -272,8 +224,6 @@ export function swiped(dx, dy, threshold = 80) {
 }
 
 /**
- * The neighboring id in order (sens +1 / -1), without looping; a missing id leads to the
- * first.
  * @template T
  * @param {T[]} ids
  * @param {T} id
@@ -289,9 +239,6 @@ export function neighbor(ids, id, direction) {
 }
 
 /**
- * The card to show after an action that may have changed the list (a decided block leaves
- * the "to see" filter): the first that followed and remains, else the last before that
- * remains.
  * @template T
  * @param {T[]} before
  * @param {T} id

@@ -1,28 +1,10 @@
-/*
- * Odea v2 — the user's interface, handoff-pure.js: handing off a session: the session writes
- * its handoff, Odea spawns a successor in the same place that takes over its threads, then
- * ends the old one (or marks it "handed off" if it is held outside Odea). The logic of the
- * screen, pure (neither DOM nor network), tested by node tests/front/sessions/session-handoff.test.mjs: the ⋯
- * menu action, the tag of the row of the Sessions view, the effect said before sending, the
- * "Abandoned handoffs" card of "For You".
- * The same action in the "Participants" panel of a thread; the successor says it has come
- * back (`retour`: awaited, back, silent): the participant's tag, and "For You" for a silent
- * successor.
- *
- * Data: `handoff` and `takeover_of` of GET /api/v3/ui/sessions (`domain/relais.vue`),
- * `abandoned_handoffs` of GET /api/v3/ui/for-you, `releve_de` of a thread's participants (GET
- * /api/v3/ui/threads/{id}).
- */
-
 // @ts-check
 
 /**
- * A session row of the Sessions view.
  * @typedef {import('./session-row-pure.js').SessionLine} SessionLine
  */
 
 /**
- * The `handoff` (or `takeover_of`) block of a session row.
  * @typedef {object} HandoffRef
  * @property {number} id
  * @property {string} state
@@ -42,7 +24,6 @@
  */
 
 /**
- * An abandoned-handoff card row of GET /api/v3/ui/for-you.
  * @typedef {object} AbandonedHandoff
  * @property {string} state
  * @property {string|null} [reason]
@@ -54,7 +35,6 @@
  */
 
 /**
- * One spawn offer of a machine, as the launch views serve them.
  * @typedef {object} SpawnOffer
  * @property {string} machine
  * @property {string} tool
@@ -64,7 +44,6 @@
  */
 
 /**
- * One batch result of POST /api/v3/ui/sessions/handoffs.
  * @typedef {object} HandoffBatchResult
  * @property {number} session_id
  * @property {boolean} ok
@@ -77,25 +56,19 @@ import { tn, tp } from '../i18n/i18n-pure.js';
 
 const ACTIVE_ONES = ['handoff_note', 'launch'];
 
-/** Trim whitespace and any trailing periods so "{raison}." never renders as "..". */
+// Trim whitespace and trailing periods so "{raison}." never renders as "..".
 /** @param {string|null|undefined} reason @returns {string} */
 function normalizeAbandonReason(reason) {
   const cleaned = String(reason || '').trim().replace(/\.+$/, '').trim();
   return cleaned || '?';
 }
 
-/** The handoff in progress (handoff requested, successor spawned), or null. */
 /** @param {HandoffRef|null|undefined} r @returns {HandoffRef|null} */
 function isActive(r) { return r && ACTIVE_ONES.includes(r.state) ? r : null; }
 
-/** Handed off and marked: held outside Odea, it is still open. */
 /** @param {HandoffRef|null|undefined} r @returns {r is HandoffRef} */
 function marked(r) { return !!(r && r.state === 'done'); }
 
-/**
- * The "Hand off…" action of the ⋯ menu: null on a terminated session; greyed during a
- * handoff or once handed off.
- */
 /**
  * @param {SessionLine|null|undefined} s
  * @returns {{label: string, desactive: boolean, aide: string}|null}
@@ -115,7 +88,6 @@ export function handoffItem(s) {
   return { label: tp('gs.handoff'), desactive: false, aide: tp('gs.handoff_tip') };
 }
 
-/** "Read the handoff": only once deposited. */
 /**
  * @param {SessionLine|null|undefined} s
  * @returns {{label: string, desactive: boolean, aide: string}|null}
@@ -127,7 +99,6 @@ export function handoffNoteItem(s) {
     aide: r.successor ? tp('rl.taken_over_by', { nom: r.successor.name }) : tp('rl.what_relay_gets') };
 }
 
-/** The line of the taken-over threads shown at the top of "Read the handoff". */
 /**
  * @param {Array.<{id: number, subject?: string|null}>|null|undefined} threads
  * @returns {string|null}
@@ -140,10 +111,7 @@ export function handoffNoteThreadsText(threads) {
   return tp('rl.threads_taken_over', { n: list.length, fils: quoted.join(', '), reste: remainder });
 }
 
-/**
- * The row tag (Sessions view): `{texte, titre}` or null. An abandonment already read in "For
- * You" no longer shows.
- */
+// Hide abandoned tag once seen in "For You".
 /**
  * @param {HandoffRef|null|undefined} r
  * @returns {{texte: string, titre: string}|null}
@@ -172,7 +140,6 @@ export function handoffTag(r) {
   return null;
 }
 
-/** The session is the successor of another: "successor of X". */
 /**
  * @param {SessionLine|null|undefined} s
  * @returns {string|null}
@@ -181,11 +148,6 @@ export function successorOf(s) {
   return s && s.takeover_of ? tp('rl.relay_of', { nom: s.takeover_of.name || `n° ${s.takeover_of.id}` }) : null;
 }
 
-/**
- * What the action will do, said before sending (confirmation strip). The fate of the old one
- * comes from `end` (the same computation as "end"): ended only if Odea spawned it. Optional
- * `choix` (`{outilNom, modele, effort}`) updates the sentence live.
- */
 /**
  * @param {SessionLine} s
  * @param {{outilNom?: string, modele?: string, effort?: string}|null} [choice]
@@ -234,12 +196,6 @@ function offerRepoMatches(entry, repoNorm) {
 }
 
 /**
- * The spawn offers of the session's machine that can take over from it (its repository
- * matches an offer repository entry — string or `{name, path}`, including nested
- * repository slugs by path-segment suffix — or the offer allows folder-spawn when the
- * session has a folder via `has_folder`). Pure.
- */
-/**
  * @param {SpawnOffer[]|null|undefined} offers
  * @param {SessionLine|null|undefined} s
  * @returns {SpawnOffer[]}
@@ -257,11 +213,7 @@ export function sessionHandoffOffers(offers, s) {
   });
 }
 
-/**
- * The body sent to `POST /api/v3/ui/sessions/{id}/handoffs` according to the selectors of the
- * strip (`outilInitial`, `outil`, `modele`, `effort`). Without change: `{}` (the inheritance
- * from the old one applies). Pure.
- */
+// Empty body inherits tool/model/effort from the previous session.
 /**
  * @param {{outilInitial?: string, outil?: string, modele?: string, effort?: string}} [choice]
  * @returns {{tool?: string, model?: string, reasoning?: string}}
@@ -277,13 +229,9 @@ export function handoffBodyUI({ outilInitial: initialTool, outil: tool, modele: 
   return body;
 }
 
-/** "For You": the title of the abandoned handoffs card. */
 /** @param {number} n @returns {string} */
 export function abandonsTitle(n) { return n > 1 ? tp('rl.abandoned_many') : tp('rl.abandoned_one'); }
 
-/**
- * "For You": the card title: abandonments, silent successors, or both.
- */
 /**
  * @param {AbandonedHandoff[]} list
  * @returns {string}
@@ -295,7 +243,6 @@ export function handoffTitle(list) {
   return tp('rl.to_check');
 }
 
-/** "For You": the line of an abandoned handoff, or of a silent successor. */
 /**
  * @param {AbandonedHandoff} r
  * @returns {string}
@@ -308,29 +255,15 @@ export function abandonLine(r) {
   return tp('rl.abandoned_line', { nom: name, raison: normalizeAbandonReason(r.reason) });
 }
 
-/** "For You": the line date (the abandonment, or the handoff done). */
 /**
  * @param {AbandonedHandoff} r
  * @returns {string|null|undefined}
  */
 export function handoffDate(r) { return r.state === 'done' ? r.done_at : r.abandoned_at; }
 
-// -- hand off several sessions at once
-// ------------------------------------------------------
-//
-// POST /v3/ui/sessions/handoffs `{sessions: [id…]}` → `{results: [{session_id, ok: true,
-// handoff, line} | {session_id, ok: false, code, reason}], done, refused}`; the server
-// launches them one after the other, 10 at most.
-
-/**
- * The number of sessions a handoff batch takes at most (the server refuses beyond).
- */
+// Server rejects handoff batches larger than 10.
 export const HANDOFF_BATCH_MAX = 10;
 
-/**
- * Why a session of the selection cannot be handed off, or null if it can (the same
- * computation as the ⋯ menu action).
- */
 /**
  * @param {SessionLine|null|undefined} s
  * @returns {string|null}
@@ -343,10 +276,6 @@ export function noHandoffCause(s) {
   return isActive(s.handoff) ? tp('rl.in_progress_short') : tp('rl.done_lower');
 }
 
-/**
- * The selection, for the batch button: `{parties, exclues: [{s, raison}], trop, desactive,
- * libelle, titre}`. Beyond `max` handoff-able ones, the button says so and disables itself.
- */
 /**
  * @param {SessionLine[]|null} chosenOnes
  * @param {number} [max]
@@ -368,16 +297,11 @@ export function handoffBatch(chosenOnes, max = HANDOFF_BATCH_MAX) {
   };
 }
 
-/** The effect of the batch, said before sending. */
 /** @param {number} n @returns {string} */
 export function batchHandoffEffect(n) {
   return n > 1 ? tp('rl.lot_effect_many', { n }) : tp('rl.lot_effect_one', { n });
 }
 
-/**
- * The effect for one session of the batch, short (a line of the strip): the fate of the old
- * one comes from `end`, like `handoffEffect`.
- */
 /**
  * @param {SessionLine|null|undefined} s
  * @returns {string}
@@ -390,9 +314,6 @@ export function shortHandoffEffect(s) {
 }
 
 /**
- * The report of one session of the batch: the server's line, or the refusal and its reason.
- */
-/**
  * @param {HandoffBatchResult|null|undefined} r
  * @returns {string}
  */
@@ -402,10 +323,7 @@ export function handoffResult(r) {
   return tp('rl.refused', { why });
 }
 
-/**
- * "For You": the meta line of a handoff item — an automatic hibernation or
- * handoff is never labelled as requested by a human.
- */
+// Automatic hibernation or handoff must never be labeled as requested by a human.
 /**
  * @param {HandoffRef|AbandonedHandoff|null|undefined} r
  * @param {string} who

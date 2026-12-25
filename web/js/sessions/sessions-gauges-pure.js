@@ -1,30 +1,20 @@
-/*
- * Odea v2 — sessions-gauges-pure.js: context thresholds, measurement state,
- * context/work gauge view models, and high-context alert predicate extracted
- * from sessions-pure.js (zero DOM, zero network).
- */
-
 // @ts-check
 
 /**
- * The context measure of a session row (`metrics` of GET /api/v3/ui/sessions).
  * @typedef {import('./session-row-pure.js').SessionMetrics} SessionMetrics
  */
 
 /**
- * A session row, for the context alert predicate.
  * @typedef {import('./session-row-pure.js').SessionLine} SessionLine
  */
 
 /** @typedef {import('./warm-hibernate-pure.js').HibernationProbe} HibernationProbe */
 
 /**
- * A row of `context_sessions` (For You): its session, its measure, its compaction request, its hibernation.
  * @typedef {HibernationProbe & {session_id?: number, metrics?: SessionMetrics|null, compaction_requested?: unknown}} ContextRow
  */
 
 /**
- * The view model of a named gauge.
  * @typedef {object} GaugeView
  * @property {string} nom
  * @property {string} texte
@@ -37,30 +27,17 @@ import { tp } from '../i18n/i18n-pure.js';
 import { decimalMark } from '../core/formats-pure.js';
 import { isHibernatedSession } from './warm-hibernate-pure.js';
 
-/**
- * THE rule of context thresholds, a single source: neutral under `moyen` (50%), orange from
- * `moyen`, red from `haut` (85%). Read by the Sessions view (`ringLevel`, gauges), the
- * gauge of Network and thread (participants.js, which re-exports it) and the plans.
- */
 export const GAUGE_THRESHOLD = Object.freeze({ haut: 85, moyen: 50 });
 
-/**
- * Beyond this context percentage, "For You" flags it (85 exactly does not ring: "beyond")
- * and the Sessions view puts a red mark.
- */
+// 85 itself does not trigger an alert ("beyond 85%").
 export const ALERT_THRESHOLD = GAUGE_THRESHOLD.haut;
 
-/**
- * The level of the context ring: `bas`, `moyen` (from GAUGE_THRESHOLD.moyen), `haut` (beyond
- * `ALERT_THRESHOLD`), `inconnu` without a measure.
- */
 /** @param {number|null|undefined} p @returns {string} */
 export function ringLevel(p) {
   if (p == null || !Number.isFinite(Number(p))) return 'inconnu';
   return p > ALERT_THRESHOLD ? 'haut' : p >= GAUGE_THRESHOLD.moyen ? 'moyen' : 'bas';
 }
 
-/** The size of the context window, short: "1 M", "200 k". */
 /** @param {number|null|undefined} n @returns {string|null} */
 export function maxText(n) {
   const v = Number(n);
@@ -69,12 +46,6 @@ export function maxText(n) {
   return `${Math.round(v / 1e3)} k`;
 }
 
-/**
- * The state of a session's context measure: states are never mute: `echec` (reading failed
- * in the tool, the reason is there), `cumul` (a sum that never goes down: never a
- * percentage), `sans_fenetre` (the value is there, not the window), `perimee` (the value is
- * over an hour old), `mesuree`, `non_mesuree`; null without any measures object at all.
- */
 /** @param {SessionMetrics|null|undefined} m @returns {string|null} */
 export function measureState(m) {
   if (!m) return null;
@@ -86,12 +57,6 @@ export function measureState(m) {
   return 'mesuree';
 }
 
-/**
- * What the context column displays, honest in each state: the percentage; "not measurable"
- * when the tool does not say the current fill (Cursor: a counter does not answer "is it
- * full?", the user's decision); the value alone without a window; a short "failed" (the
- * reason is on hover); the dash of absence.
- */
 /** @param {SessionMetrics|null} m @returns {string} */
 export function contextText(m) {
   const e = measureState(m);
@@ -103,10 +68,6 @@ export function contextText(m) {
   return `${m?.percent} %`;
 }
 
-/**
- * The hover of the column: the reason of the failure, the nature of the value, the age and
- * source of the window; `''` with nothing to say.
- */
 /** @param {SessionMetrics|null} m @returns {string} */
 export function contextTitle(m) {
   if (!m) return '';
@@ -125,11 +86,6 @@ export function contextTitle(m) {
   return l.join(' · ');
 }
 
-/**
- * The "Work" gauge of a card or row: `part` is the share of the last hour worked (0 to 1,
- * `timePart`), null without a measure: the dash says so, never a false 0. `niveau`:
- * `travail` (blue), `zero` (greyed: nothing worked), `inconnu`.
- */
 /** @param {number|null} part @returns {GaugeView} */
 export function workGauge(part) {
   if (part == null || !Number.isFinite(part)) {
@@ -142,12 +98,7 @@ export function workGauge(part) {
     titre: tp('ss.gauge_work_tip', { min }) };
 }
 
-/**
- * The "Context" gauge: figure written, level (low / medium / high), or the state spelled
- * out: "not measured", "failed", "not measurable" (Cursor cumulative), "N k · no window".
- * `part`: the fill from 0 to 1 (0 if no percentage). `unreachable`: the measure of a lost
- * session is not shown.
- */
+// Hide context share when unreachable; cumulative counters are unmeasurable.
 /**
  * @param {SessionMetrics|null} m
  * @param {boolean} [unreachable]
@@ -170,8 +121,7 @@ export function contextGauge(m, unreachable = false) {
     part: Math.max(0, Math.min(1, Number(p) / 100)), titre: contextTitle(m) || tp('ss.ctx_pct', { p }) };
 }
 
-/** The red mark next to the name: context beyond `ALERT_THRESHOLD`. A hibernated
- * session's measure predates its sleep: never a live alert (#1039). */
+// Hibernated session's pre-sleep measure is stale: never trigger a live alert (#1039).
 /** @param {SessionLine} s @returns {boolean} */
 export function contextTooLarge(s) {
   const p = s && s.metrics && s.metrics.percent != null ? s.metrics.percent : null;
@@ -179,7 +129,6 @@ export function contextTooLarge(s) {
 }
 
 /**
- * The context percentage of a row's measure, or null.
  * @param {{metrics?: SessionMetrics|null}|null|undefined} x
  * @returns {number|null}
  */
@@ -188,8 +137,6 @@ export function contextPercent(x) {
 }
 
 /**
- * The sessions of `context_sessions` to flag in "For You": beyond the threshold, without a
- * compaction already requested (those are under "To compact"), the fullest first.
  * @template {ContextRow} T
  * @param {T[]|null|undefined} list
  * @param {number} [threshold]

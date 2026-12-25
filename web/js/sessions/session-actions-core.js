@@ -1,10 +1,3 @@
-/*
- * Odea v2 — session-actions-core.js:
- * Shared `/api/v3/ui/sessions` read cache, generic inline confirmation strip (`strip`),
- * optional closing comment field, and session termination / orphan-ending strips.
- *
- * Native ES module, no build tool; leaf module re-exported by `session-actions.js`.
- */
 
 /** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
 /** @typedef {import('../core/core-pure.js').ReadOptions} ReadOptions */
@@ -17,25 +10,19 @@ import { tn, tp } from '../i18n/i18n-pure.js';
 import { toTerminate, endEffect, endText } from './session-actions-pure.js';
 
 /**
- * A session row of the Sessions view: the shared row, plus the fields the action strips read on
- * top of it when the view sends them.
  * @typedef {import('./session-row-pure.js').SessionLine & {
  *   session_role?: string, effort?: { level?: string } | null }} ActionSession
  */
 
 /**
- * A row of the Sessions view as the server sends it. It is not assignable to `UISessionRow`
- * (its `metrics` has a failed variant), so the pure readers of `ActionSession` do not take it as is.
  * @typedef {import('./session-row-pure.js').SessionLine} SessionItem
  */
 
 /**
- * One read of the Sessions view: the answer, and its rows by id.
  * @typedef {{ at: number, data: Reply<'GET /api/v3/ui/sessions'>, parId: Map<number, SessionItem> }} SessionsRead
  */
 
 /**
- * One session's outcome of an end request (single route or batch row).
  * @typedef {{ session_id: number, ok: boolean, mode?: string, via?: string, status?: number,
  *   code?: string, reason?: string }} TerminateResult
  */
@@ -51,8 +38,6 @@ import { toTerminate, endEffect, endText } from './session-actions-pure.js';
 /** A confirmation strip: its root, with the `focusGeste` hook of the menu. @typedef {HTMLDivElement & { focusGeste: () => void }} Strip */
 
 /**
- * The options of `strip`. `champ`, `bouton`, `envoyer`, `fermer` and `apres` are read by the
- * callers of the other folders too.
  * @typedef {object} StripOptions
  * @property {string} titre
  * @property {string | null} [texte]
@@ -69,16 +54,13 @@ import { toTerminate, endEffect, endText } from './session-actions-pure.js';
 
 /** @typedef {{ fermer: () => void, apres?: ((r?: StripResult) => void) | null }} CloseOptions */
 
-// -- the server's "Sessions" view, shared and briefly cached ------------------------------
-
 /** @type {SessionsRead | null} */
 let cache = null;
 /** @type {Promise<SessionsRead> | null} */
-let inFlight = null; // the read in progress, shared by callers
+let inFlight = null;
 const CACHE_MS = 10000;
 
 /**
- * The rows of a Sessions answer, by id.
  * @param {Reply<'GET /api/v3/ui/sessions'>} data
  * @returns {Map<number, SessionItem>}
  */
@@ -87,9 +69,6 @@ function sessionsById(data) {
 }
 
 /**
- * GET /api/v3/ui/sessions, kept 10 s (the card of a thread, the Network sheet and the Sessions
- * screen all read it); `force` rereads. Returns `{data, parId}`; on failure, the last read
- * if it exists. `opts`: the options of `api` (`{delayMs}`, the timeout of a poll).
  * @param {boolean} [force]
  * @param {ReadOptions} [opts]
  * @returns {Promise<SessionsRead>}
@@ -99,7 +78,7 @@ export async function readSessions(force, opts) {
   if (inFlight) return inFlight;
   inFlight = (async () => {
     try {
-      // Never filtered: it gives the state and the actions of a session wherever it shows.
+      // Never filtered: gives session state and actions wherever a session appears.
       const data = /** @type {Reply<'GET /api/v3/ui/sessions'>} */ (
         await api('GET', unfilteredPath('/api/v3/ui/sessions'), undefined, opts));
       cache = { at: Date.now(), data, parId: sessionsById(data) };
@@ -112,12 +91,10 @@ export async function readSessions(force, opts) {
   return inFlight;
 }
 
-/** After an action: the next read goes back to the server. */
 export function forgetSessions() { cache = null; }
 
+// Uncached and context-filtered for the Sessions screen list.
 /**
- * GET /api/v3/ui/sessions under the Work / Personal filter, never cached: the list of the
- * Sessions screen. Returns `{data, parId}` like `readSessions`.
  * @param {ReadOptions} [opts]
  * @returns {Promise<SessionsRead>}
  */
@@ -127,15 +104,9 @@ export async function readScreenSessions(opts) {
   return { at: Date.now(), data, parId: sessionsById(data) };
 }
 
-// A filter change: the next read goes back to the server.
 globalThis.addEventListener('odea:context-filter', () => { cache = null; });
 
-// -- the confirmation strip ---------------------------------------------------------------
-
 /**
- * `o`: `{titre, texte?, lines?: [{name, effect, mode}], champ?: input, bouton, danger,
- * envoyer: async () => [{name, ok, text}] | string | null, fermer: () => void, apres?: () =>
- * void}`.
  * @param {StripOptions} o
  * @returns {Strip}
  */
@@ -217,8 +188,6 @@ function resultLine(r) {
     h('span', { class: `gs-effet ${r.ok ? 'ok' : 'refus'}`, text: r.text }));
 }
 
-// -- end: one or several sessions ---------------------------------------------------------
-
 /**
  * @param {TerminateResult} r
  * @returns {string}
@@ -233,7 +202,6 @@ function resultText(r) {
 }
 
 /**
- * Ends `sessions` (rows of the view). Returns `[{session_id, name, ok, mode, text}]`.
  * @param {ActionSession[]} sessions
  * @param {string | null} [comment]
  * @returns {Promise<TerminateLine[]>}
@@ -245,7 +213,7 @@ export async function terminateSessions(sessions, comment) {
     /** @type {TerminateResult} */
     let r;
     try {
-      // `via` is read as the route has always sent it; the generated type has no such field.
+      // Route still returns via; generated API type omits it.
       const a = /** @type {Reply<'POST /api/v3/ui/sessions/{session_id}/terminate'> & { via?: string }} */ (
         await api('POST', `/api/v3/ui/sessions/${s.id}/terminate`, body));
       r = { session_id: s.id, ok: true, mode: a.mode, via: a.via };
@@ -267,7 +235,6 @@ export async function terminateSessions(sessions, comment) {
 const COMMENT_MAX = 500;
 
 /**
- * The optional closing comment: a field and its counter (500 characters at most).
  * @returns {{ field: HTMLInputElement, counter: HTMLElement }}
  */
 function commentField() {
@@ -285,8 +252,6 @@ function commentField() {
 }
 
 /**
- * The "end" strip for one or several sessions: the real effect per session; only the
- * actionable ones leave. `o`: `{fermer, apres, complement?}`.
  * @param {ActionSession[]} sessions
  * @param {CloseOptions & { complement?: string | null }} o
  * @returns {Strip}
@@ -314,15 +279,13 @@ export function terminateStrip(sessions, o) {
     fermer: o.fermer, apres: o.apres,
   });
   /** @type {HTMLButtonElement} */
-  const go = /** @type {HTMLButtonElement} */ ($('.gs-strip-act .btn:last-child', b)); // a `.btn` is a button
+  const go = /** @type {HTMLButtonElement} */ ($('.gs-strip-act .btn:last-child', b));
   comment.field.addEventListener('keydown',
     (ev) => { if (ev.key === 'Enter' && !go.disabled) go.click(); });
   return b;
 }
 
 /**
- * The strip shown after "Close the thread": proposes ending orphan sessions.
- * `o`: `{fermer, apres}`.
  * @param {ActionSession[]} orphans
  * @param {CloseOptions} o
  * @returns {Strip}
@@ -379,8 +342,8 @@ export function orphelinesStrip(orphans, o) {
     },
     fermer: o.fermer, apres: o.apres,
   });
-  go = /** @type {HTMLButtonElement} */ ($('.gs-strip-act .btn:last-child', el)); // a `.btn` is a button
-  const cancel = /** @type {HTMLElement | null} */ ($('.gs-strip-act .btn:nth-last-child(2)', el)); // a `.btn` is a button
+  go = /** @type {HTMLButtonElement} */ ($('.gs-strip-act .btn:last-child', el));
+  const cancel = /** @type {HTMLElement | null} */ ($('.gs-strip-act .btn:nth-last-child(2)', el));
   if (cancel) cancel.textContent = single ? 'Garder ouverte' : tp('gs.end_nothing');
   return el;
 }

@@ -1,9 +1,3 @@
-/*
- * Odea v2 — the user's interface, decks-screen-draw.js:
- * the drawing of the deck screen: focus kept across a redraw, the draft banners, the top of the screen, the menu and its actions, the filters, and the rendering of the three zones.
- *
- * Native ES module, no build tool; entry point and loading rules: decks-screen.js.
- */
 
 import { clear, h } from '../core/core.js';
 import { authorName, renderText } from '../messages/messages.js';
@@ -20,7 +14,6 @@ import { maxDocumentVersion } from './decks-pure.js';
 /** @typedef {import('./decks-screen-shared.js').FocusWanted} FocusWanted */
 
 /**
- * What `createDeckDraw` receives, and what its functions share.
  * @typedef {Pick<DeckDeps, 'local' | 'isPastRound' | 'state' | 'modeDoc' | 'boardCols' | 'laidOut' | 'choice' | 'brs' | 'left' | 'center' | 'stack' | 'actionsM' | 'mSom' | 'bModal' | 'hostName' | 'composition' | 'docId' | 'signalDoc' | 'drawActions' | 'drawAnswer' | 'visible' | 'drawBack' | 'updateHelp' | 'drawLeft' | 'drawCenter' | 'drawMobile' | 'paintCardPassages' | 'drawRemarks' | 'title' | 'onTitle' | 'words' | 'thread' | 'colsBar' | 'sizeBar' | 'bDiff' | 'isNatureReading' | 'seg' | 'aShow' | 'segG' | 'choose' | 'openSheet' | 'focusInput' | 'bMenu' | 'menu' | 'menuCtrl' | 'read' | 'canWrite' | 'chooseFiles' | 'detachAction' | 'confirmArchiver' | 'canFile' | 'sectionDialog' | 'openThread' | 'togglePin' | 'listAction' | 'goNext' | 'reclassify'>} DeckDrawArgs
  * @typedef {DeckDrawArgs & Pick<DeckDeps, 'renderedText' | 'draw' | 'banner' | 'draftBanner'> & { renderedZones: HTMLElement[], renders: DeckDeps['renders'],
  *   fingerprint: (...args: Parameters<(() => void)>) => ReturnType<typeof fingerprintOf>,
@@ -84,8 +77,7 @@ function focusKeyOf(ctx) {
   };
 }
 
-// Focus never scrolls by itself (Chrome centers the element): at most "nearest", and not
-// for a mouse action.
+// Use preventScroll + nearest so Chrome never centers the focused element.
 /**
  * @param {DeckDrawCtx} ctx
  * @param {FocusWanted | null} target
@@ -105,10 +97,7 @@ function setFocusOf(ctx, target, scroll) {
   if (scroll && target.defiler !== false && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
 }
 
-/**
- * Flush any modified block or document textarea values into drafts before a DOM re-render.
- * @param {DeckDrawCtx} ctx
- */
+/** @param {DeckDrawCtx} ctx */
 function syncLiveDraftsOf(ctx) {
   const { state, brs, hostName, composition, docId } = ctx;
   for (const ta of /** @type {NodeListOf<HTMLTextAreaElement & { _lastVal?: string }>} */ (hostName.querySelectorAll('textarea[data-bloc]'))) {
@@ -134,15 +123,11 @@ function syncLiveDraftsOf(ctx) {
  */
 function renderedTextOf(ctx, id, text, cssClass) {
   const { renders } = ctx;
-  // an absent text renders as empty; `take` returns what the builder made: an element
   return /** @type {Node} */ (renders.take(textKey(id, cssClass, /** @type {string} */ (text)),
   () => h('div', { class: cssClass }, renderText(text))));
 }
 
-/**
- * The breadcrumb sign follows each decision and remark, without rereading the document.
- * @param {DeckDrawCtx} ctx
- */
+/** @param {DeckDrawCtx} ctx */
 function updateRestOf(ctx) {
   const { state, signalDoc } = ctx;
   const n = leftToReview(state.doc, state.blocks);
@@ -151,7 +136,6 @@ function updateRestOf(ctx) {
   signalDoc();
 }
 
-// -- rendering
 /**
  * @param {DeckDrawCtx} ctx
  * @param {boolean} [force]
@@ -171,7 +155,7 @@ function drawOf(ctx, force) {
   updateHelp();
   const wanted = state.focus;
   state.focus = null;
-  // the answer reads the chosen panel and the cards in view: drawn once both are settled
+  // Draw answer after panel selection and visible cards settle.
   if (!force && sig === state.sig) { drawAnswer(); setFocus(wanted, true); return; }
   const before = focusKey();
   state.sig = sig;
@@ -209,7 +193,6 @@ function drawTopOf(ctx) {
 }
 
 /**
- * The buttons of the "Show" selector (header on desktop, menu on phones).
  * @param {DeckDrawCtx} ctx
  * @param {Record<string, number>} c
  * @param {() => void} before
@@ -226,7 +209,6 @@ function filterButtonsOf(ctx, c, before) {
 }
 
 /**
- * The banner of the set filter: what it shows, or why nothing, and "Show all".
  * @param {DeckDrawCtx} ctx
  * @param {DeckView} v
  */
@@ -240,8 +222,6 @@ function bannerOf(ctx, v) {
 }
 
 /**
- * The banner of a draft waiting on a block the filter hides: "Go back to it" removes the
- * filter and opens that block with its input.
  * @param {DeckDrawCtx} ctx
  * @param {DeckView} v
  */
@@ -251,7 +231,6 @@ function draftBannerOf(ctx, v) {
   if (!x) return null;
   const b = h('button', { class: 'btn trv-bandeau-b', type: 'button', text: x.action, dataset: { f: 'revenir' },
     'aria-label': tp('te.back_block_aria', { id: x.id }) });
-  // block ids are numbers; the draft keys of a hidden block are its numeric id
   b.addEventListener('click', () => returnValue(/** @type {number} */ (x.id)));
   return h('div', { class: 'trv-banner trv-banner-br', role: 'status' }, h('span', { text: x.text }), b);
 }
@@ -283,12 +262,9 @@ function drawMenuOf(ctx) {
     h('span', { class: 'trv-seg-l', text: tp('te.show') }),
     h('div', { class: 'trv-seg-g', role: 'group', 'aria-label': tp('te.show_blocks_aria') },
       filters(accounts(aShow(), choice()), () => { state.menu = false; drawMenu(); }))) : null;
-  // add a file to the document (on phones, the only access)
   const addition = canWrite() ? h('button', { class: 'chip trv-arch trv-ajout-m', type: 'button', role: 'menuitem', text: tp('te.add_file_dots'),
     title: tp('te.add_file_tip', { au: words().au, max: readableSize(SIZE_MAX) }) }) : null;
   if (addition) addition.addEventListener('click', () => { state.menu = false; drawMenu(); chooseFiles(); });
-  // "Archive" becomes "Archive for everyone…", confirmed on the origin thread;
-  // on an attached thread, replace it with "Detach from this thread".
   const attached = isAttachedDocument(state.doc);
   const archiver = attached
     ? h('button', { class: 'chip trv-arch', type: 'button', role: 'menuitem', text: tp('docs.detach_from_thread'),
@@ -296,7 +272,6 @@ function drawMenuOf(ctx) {
     : (canWrite() ? h('button', { class: 'chip trv-arch', type: 'button', role: 'menuitem', text: tp('dt.archive_all_dots'),
       title: tp('te.arch_all_tip', { le: words().Le }) }) : null);
   if (archiver) archiver.addEventListener('click', () => (attached ? detachAction(null) : confirmArchiver()));
-  // add a section, where one is
   const section = canFile() ? h('button', { class: 'chip trv-arch', type: 'button', role: 'menuitem', text: tp('te.add_section_dots'),
     title: tp('te.add_section_tip') }) : null;
   if (section) section.addEventListener('click', () => { state.menu = false; drawMenu(); sectionDialog(); });
@@ -304,7 +279,6 @@ function drawMenuOf(ctx) {
 }
 
 /**
- * On a phone, the threads the document is shared in, with their links and Detach (the banner of a computer).
  * @param {import('./decks-screen-work.js').DeckState} state
  * @param {() => void} drawMenu
  * @param {(targetThread: number | null) => unknown} detachAction
@@ -325,11 +299,7 @@ function sharedInMenu(state, drawMenu, detachAction) {
     }));
 }
 
-/**
- * the list actions in the ⋯ menu: those the phone bar does not show, Mark "new" again, Put
- * back in my list, It is a note / It is for me.
- * @param {DeckDrawCtx} ctx
- */
+/** @param {DeckDrawCtx} ctx */
 function menuActionsOf(ctx) {
   const { state, openThread, togglePin, listAction, goNext, reclassify, drawMenu } = ctx;
   const d = state.doc;
@@ -361,17 +331,14 @@ function menuActionsOf(ctx) {
     if (!filed && (!state.human || state.human.state !== 'new')) {
       out.push(item(tp('te.mark_new_quoted'), tp('te.mark_new_tip'), () => listAction('new')));
     }
-    // a not-filed note already has "It's for me" in the bar
+    // Unfiled agent notes already show "It's for me" in the action bar.
     if (cat !== 'note') out.push(item(tp('te.is_agent_note'), tp('te.is_agent_note_tip'), () => reclassify('agents')));
     else if (filed) out.push(item(tp('dt.is_for_me'), tp('te.for_me_tip'), () => reclassify('human')));
   }
   return out;
 }
 
-/**
- * Changing filter loses neither the chosen block nor its draft: the block comes back as
- * soon as a filter shows it; hidden, it stays on the right.
- */
+// Remember chosen block across filter changes so it restores when visible again.
 /**
  * @param {string} key
  * @param {DeckDrawCtx} ctx
@@ -386,22 +353,14 @@ function setFilterOf(ctx, key) {
   draw();
 }
 
-/**
- * the drawing of the deck screen: focus kept across a redraw, the draft banners, the top of the screen, the menu and its actions, the filters, and the rendering of the three zones.
- * @param {DeckDrawArgs} deps
- */
+/** @param {DeckDrawArgs} deps */
 export function createDeckDraw({
   local, isPastRound, state, modeDoc, boardCols, laidOut, choice, brs, left, center, stack, actionsM, mSom, bModal, hostName, composition, docId, signalDoc, drawActions, drawAnswer, visible, drawBack, updateHelp, drawLeft, drawCenter, drawMobile, paintCardPassages, drawRemarks, title, onTitle, words, thread, colsBar, sizeBar, bDiff, isNatureReading, seg, aShow, segG, choose, openSheet, focusInput, bMenu, menu, menuCtrl, read, canWrite, chooseFiles, detachAction, confirmArchiver, canFile, sectionDialog, openThread, togglePin, listAction, goNext, reclassify,
 }) {
-  // The heavy bodies of a block (loaded image, rendered Markdown and its diagrams) pass from
-  // one rendering to the next: recreated, the scroll put back on the shortened column capped
-  // out, then the browser's anchoring restarted it ("it goes up, it goes down").
+  // Cache heavy media/markdown nodes across redraws so scroll anchoring never jumps.
   const renders = keptRenders();
-  // the methods join just below
   const ctx = /** @type {DeckDrawCtx} */ ({ local, isPastRound, state, modeDoc, boardCols, laidOut, choice, brs, left, center, stack, actionsM, mSom, bModal, hostName, composition, docId, signalDoc, drawActions, drawAnswer, visible, drawBack, updateHelp, drawLeft, drawCenter, drawMobile, paintCardPassages, drawRemarks, title, onTitle, words, thread, colsBar, sizeBar, bDiff, isNatureReading, seg, aShow, segG, choose, openSheet, focusInput, bMenu, menu, menuCtrl, read, canWrite, chooseFiles, detachAction, confirmArchiver, canFile, sectionDialog, openThread, togglePin, listAction, goNext, reclassify,
-    // -- focus: each element a rendering recreates carries a key (`data-f`); the element that
-    // had focus gets it back after rendering (it used to fall back onto the page).
-    // `etat.focus`: the target wanted by an action.
+    // Key focusable elements with data-f so focus survives redraws.
     renderedZones: [left, center, stack, actionsM, mSom, bModal],
     renders,
   });
