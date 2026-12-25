@@ -1,7 +1,3 @@
-// A newer model taken or turned down leaves the open "Levels" panel once the server
-// answered (web/js/plans/levels-panel-newer.js, through the ribbon of plans.js).
-//
-// COMMAND (from the repository root): node --test tests/front/plans/levels-panel-newer-redraw.test.mjs
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -61,7 +57,6 @@ test('a handled offer disappears from the open panel, whichever button was used'
       assert.equal(sent.at(-1), request);
       assert.equal(host.querySelector('.lv-newer'), null, `the offer is gone after ${request}`);
 
-      // The next offer of the same model, to try the other button.
       offered = true;
       await refreshPlans();
       await settle();

@@ -1,9 +1,3 @@
-// Pure unit tests: the Sessions screen — batch handoff on the selection (handoff-pure.js): who leaves, who is excluded and why,
-// the limit of 10, the effect said before sending, the report per session. No import
-// in the tested modules, neither DOM nor network.
-//
-// COMMAND (from the repository root):
-//   node tests/front/sessions/batch-handoff.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -24,8 +18,6 @@ const ses = (id, pct, extra) => ({ id, role: `s${id}`, code: `c${id}`, machine: 
   ended_at: null, handoff: null, end: { mode: 'process', via: 'launch' },
   metrics: pct == null ? null : { percent: pct, context_used: 1000 }, ...extra });
 const ids = (l) => l.map((x) => x.id);
-
-// -- batch handoff ----------------------------------------------------------------------
 
 cas('batch: the limit is 10', () => { assert.equal(R.HANDOFF_BATCH_MAX, 10); });
 

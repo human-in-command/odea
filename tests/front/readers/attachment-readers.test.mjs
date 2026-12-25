@@ -1,10 +1,3 @@
-// Pure unit tests: 100 % front universal viewer (detection of the PDF / Word /
-// Spreadsheet / PowerPoint / ODF / EPUB / ZIP / Code / Diff / JSON / SVG formats,
-// normalization + filter/sort of spreadsheets, unified patch parser, XML extractor
-// for OOXML .pptx and OpenDocument .odt/.odp). Without DOM or network.
-//
-// COMMAND (from the repository root):
-//   node tests/front/readers/attachment-readers.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';

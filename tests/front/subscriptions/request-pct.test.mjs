@@ -1,6 +1,4 @@
-// Pure unit and fake-DOM tests: subscriptions counted in requests show the percentage
-// as their main figure (same format and visual tiers as other subscriptions), keeping
-// the raw count ("used / limit") as a discreet detail, generically for any provider.
+
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {

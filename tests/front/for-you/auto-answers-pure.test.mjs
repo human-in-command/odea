@@ -1,9 +1,3 @@
-// Pure unit tests: the automatic answers of "For You" — the closed list of thresholds and the
-// step that raises one, the time a card leaves (a time of day, never a countdown), the figures
-// of a threshold, the notice of automatic mode, and the rules of a correction.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/for-you/auto-answers-pure.test.mjs
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -145,7 +139,6 @@ test('the box stage: closed, reading, failed (retry), not sent, the form, then d
 });
 
 test('after a correction the stage stays done on a later read of the card', () => {
-  // A redraw rebuilds the nodes from the same state: the stage does not go back to the form.
   const s = { open: true, reading: false, facts: { status: 'sent' }, done: true };
   assert.equal(P.correctionStage(s), 'done');
   assert.equal(P.correctionStage({ ...s }), 'done');

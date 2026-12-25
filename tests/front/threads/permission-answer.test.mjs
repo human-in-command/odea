@@ -1,10 +1,3 @@
-// Pure unit tests: answering from "Pour toi" a permission a session is waiting for —
-// what the card shows, when Autoriser is allowed, what the answer sends (never
-// "always"), the server refusals said plainly, and the signature that redraws the
-// card.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/threads/permission-answer.test.mjs
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -30,8 +23,8 @@ test('a request is identified by its type; the alert card (panel 1) is not', () 
 test('expanded, the command is read with its real line breaks, nothing hidden', () => {
   const e = JSON.stringify({ description: 'inoffensif', command: 'cd /tmp\nrm -rf essai', timeout: 5 });
   const c = P.inputFields(e, 'Bash');
-  assert.deepEqual(c[0], { name: 'command', text: 'cd /tmp\nrm -rf essai' }); // the command first, as is
-  assert.deepEqual(c.slice(1).map((x) => x.name), ['description', 'timeout']); // the other fields stay, under their name
+  assert.deepEqual(c[0], { name: 'command', text: 'cd /tmp\nrm -rf essai' });
+  assert.deepEqual(c.slice(1).map((x) => x.name), ['description', 'timeout']);
   assert.equal(c[2].text, '5');
   assert.deepEqual(P.inputFields('pas du json {', 'Bash'), [{ name: null, text: 'pas du json {' }]);
   assert.deepEqual(P.inputFields(undefined), []);
@@ -94,7 +87,6 @@ test('another input redraws the card; age does not', () => {
   const a = PT.forYouParts(base).top;
   assert.equal(PT.forYouParts({ ...base, permissions: [demande()] }).top, a);
   assert.notEqual(PT.forYouParts({ ...base, permissions: [demande({ input_sha256: 'b'.repeat(64) })] }).top, a);
-  // The alert card keeps its signature (id, description).
   const alerte = { id: 2, description: 'ls' };
   assert.notEqual(PT.forYouParts({ ...base, permissions: [alerte] }).top,
     PT.forYouParts({ ...base, permissions: [{ ...alerte, description: 'rm' }] }).top);

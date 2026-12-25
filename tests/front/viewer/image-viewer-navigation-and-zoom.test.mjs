@@ -1,9 +1,3 @@
-// Pure unit tests: the full-screen image viewer — the list of the images of a thread
-// and navigation, zoom bounds, zoom around a point (wheel, pinch, double tap),
-// movement limited to the image, the decision of a swipe gesture.
-//
-// COMMAND (from the repository root):
-//   node tests/front/viewer/image-viewer-navigation-and-zoom.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -21,8 +15,6 @@ function cas(name, f) {
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} ≉ ${b}`);
 
 const img = (id, created_at, extra = {}) => ({ id, name: `i${id}.png`, type: 'image/png', created_at, ...extra });
-
-// -- the list and navigation -------------------------------------------------------------
 
 cas('the list is sorted from oldest to newest, without duplicates', () => {
   const l = V.mergeImages([img(3, '2026-10-02T10:00:00Z')],
@@ -72,10 +64,8 @@ cas('counter: "2 / 5", empty for a single image', () => {
   assert.equal(V.counter(-1, 4), '');
 });
 
-// -- zoom (the floor: 100 % = fitted, "−" goes below)
-
 cas('clamp: between the floor (25% of fitted) and the maximum', () => {
-  assert.equal(V.clamp(0.5), 0.5); // under fitted, above the floor: kept
+  assert.equal(V.clamp(0.5), 0.5);
   assert.equal(V.clamp(0.1), V.ZOOM_MIN);
   assert.equal(V.clamp(1), 1);
   assert.equal(V.clamp(3), 3);
@@ -88,7 +78,7 @@ cas('toggleZoom: double tap enlarges, a second returns to fitted', () => {
   assert.equal(V.toggleZoom(1.02), V.ZOOM_DOUBLE);
   assert.equal(V.toggleZoom(2.5), 1);
   assert.equal(V.toggleZoom(5), 1);
-  assert.equal(V.toggleZoom(0.5), 1); // from the reduced image, back to fitted
+  assert.equal(V.toggleZoom(0.5), 1);
 });
 
 cas('wheelZoom: up enlarges, down shrinks — below fitted, down to the floor', () => {
@@ -98,11 +88,8 @@ cas('wheelZoom: up enlarges, down shrinks — below fitted, down to the floor', 
   assert.ok(V.wheelZoom(1, 100, 0) >= V.ZOOM_MIN);
   assert.equal(V.wheelZoom(1, 1e9, 0), V.ZOOM_MIN);
   assert.equal(V.wheelZoom(V.ZOOM_MAX, -500, 0), V.ZOOM_MAX);
-  // "lines" mode (some wheels) weighs more than pixel mode
   assert.ok(V.wheelZoom(2, -3, 1) > V.wheelZoom(2, -3, 0));
 });
-
-// -- fitted size and movement ----------------------------------------------------------
 
 cas('fittedSize: image fits in the view, aspect ratio preserved', () => {
   const t = V.fittedSize(2000, 1000, 400, 800);
@@ -121,8 +108,6 @@ cas('fittedSize: unknown dimensions, no NaN', () => {
   assert.ok(Number.isFinite(t.w) && Number.isFinite(t.h));
 });
 
-// -- maximum zoom: at least 2 times the real size --------------------------
-
 cas('zoomMax: max(6, 2 / scale of the fitted image)', () => {
   // 3644 × 600 board on a 390 px phone: scale ≈ 0.107 → ≈ 18.7
   const t = V.fittedSize(3644, 600, 390, 800);
@@ -130,7 +115,6 @@ cas('zoomMax: max(6, 2 / scale of the fitted image)', () => {
   assert.ok(V.zoomMax(t, 3644) > V.ZOOM_MAX);
   // fitted at 2 × the real size reaches 2 / 2 = 1 → the floor of 6 applies
   assert.equal(V.zoomMax(V.fittedSize(50, 50, 800, 800), 50), V.ZOOM_MAX);
-  // image about the size of the view: 2 / 1 = 2 → 6
   assert.equal(V.zoomMax(V.fittedSize(400, 300, 400, 800), 400), V.ZOOM_MAX);
 });
 
@@ -157,7 +141,7 @@ cas('zoomAround, limitTo, pinch: reach up to 2x real size, no more', () => {
   const vue = { w: 390, h: 800 };
   const e = V.zoomAround({ z: 1, x: 0, y: 0 }, 99, { x: 0, y: 0 }, t, vue);
   near(e.z, t.max);
-  near(t.w * e.z, 2 * 3644); // displayed width = 2 × the real width
+  near(t.w * e.z, 2 * 3644);
   near(V.limitTo({ z: 99, x: 0, y: 0 }, t, vue).z, t.max);
   const p = V.pinch({ z: 1, x: 0, y: 0, d: 10, m: { x: 0, y: 0 } }, 1000, { x: 0, y: 0 }, t, vue);
   near(p.z, t.max);
@@ -172,7 +156,7 @@ cas('wheelZoom: exceeds 6 on a large image, stops at maximum', () => {
 cas('toggleZoom: double tap keeps its values, never beyond the bound', () => {
   assert.equal(V.toggleZoom(1, 18), V.ZOOM_DOUBLE);
   assert.equal(V.toggleZoom(5, 18), 1);
-  assert.equal(V.toggleZoom(1, 2), 2); // bound lower than 2.5
+  assert.equal(V.toggleZoom(1, 2), 2);
   assert.equal(V.toggleZoom(1), V.ZOOM_DOUBLE);
 });
 
@@ -237,8 +221,6 @@ cas('pinch: coincident fingers, no division by zero', () => {
   assert.ok(Number.isFinite(e.z) && Number.isFinite(e.x));
 });
 
-// -- gestures ------------------------------------------------------------------------------
-
 cas('doubleTap: two taps close in time and space', () => {
   const a = { t: 1000, x: 100, y: 100 };
   assert.equal(V.doubleTap(a, { t: 1200, x: 105, y: 98 }), true);
@@ -273,9 +255,8 @@ cas('isInImage: outside the image rectangle', () => {
   const taille = { w: 400, h: 200 }; const vue = { w: 400, h: 800 };
   const e = { z: 1, x: 0, y: 0 };
   assert.equal(V.isInImage({ x: 200, y: 400 }, e, taille, vue), true);
-  assert.equal(V.isInImage({ x: 200, y: 100 }, e, taille, vue), false); // above the image
+  assert.equal(V.isInImage({ x: 200, y: 100 }, e, taille, vue), false);
   assert.equal(V.isInImage({ x: 200, y: 700 }, e, taille, vue), false);
-  // zoomed, the image covers more
   assert.equal(V.isInImage({ x: 200, y: 150 }, { z: 3, x: 0, y: 0 }, taille, vue), true);
 });
 

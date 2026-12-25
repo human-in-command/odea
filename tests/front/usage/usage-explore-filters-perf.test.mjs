@@ -1,6 +1,3 @@
-// Unit tests for Usage screen filter UX, pagination, instant client-side metric switch,
-// non-destructive filter menus, Paris datetime-local parsing, AbortController cancellation,
-// hidden-view guards, and open-<select> preservation (#1550).
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -389,17 +386,14 @@ function makeRichResponse(sessionCount = 2) {
 }
 
 test('parseParisDateTimeInput round-trips winter (CET) and summer (CEST) regardless of host TZ', () => {
-  // Winter: Paris is UTC+1
   const winterIso = parseParisDateTimeInput('2026-12-20T09:30');
   assert.equal(winterIso, '2026-12-20T08:30:00.000Z');
   assert.equal(toParisDateTimeInput(winterIso), '2026-12-20T09:30');
 
-  // Summer: Paris is UTC+2
   const summerIso = parseParisDateTimeInput('2026-07-15T14:00');
   assert.equal(summerIso, '2026-07-15T12:00:00.000Z');
   assert.equal(toParisDateTimeInput(summerIso), '2026-07-15T14:00');
 
-  // Validation rejects impossible calendar dates and inverted bounds.
   assert.equal(parseParisDateTimeInput('2026-02-30T10:00'), null);
   assert.equal(validateParisDateTimeRange('2026-12-20T12:00', '2026-12-20T10:00').ok, false);
   const okRange = validateParisDateTimeRange('2026-12-20T09:00', '2026-12-20T11:30');
@@ -462,10 +456,8 @@ test('recomputeCompareForMetric matches domain sorting and share_pct rules witho
   assert.ok(byInput);
   assert.deepEqual(byInput.rows.map((r) => r.key), ['standard', 'expert']);
   assert.deepEqual(byInput.rows.map((r) => r.share_pct), [75, 25]);
-  // Original order untouched.
   assert.deepEqual(baseCompare.rows.map((r) => r.key), ['expert', 'standard']);
 
-  // Partial total yields null share_pct and places non-null rows before null rows.
   const byCw = recomputeCompareForMetric(baseCompare, 'cache_write');
   assert.ok(byCw);
   assert.deepEqual(byCw.rows.map((r) => r.key), ['expert', 'standard']);
@@ -492,7 +484,6 @@ test('non-destructive filter options consume PR 1 filter_options and accumulate 
   assert.deepEqual(opts.projects, ['docs', 'odea', 'site']);
   assert.deepEqual(opts.tools, ['claude-code', 'codex', 'gemini']);
 
-  // Even when switching to another window with 0 sessions, the active account retains its human label.
   const nextWindowFilter = { ...filtered, window: /** @type {const} */ ('7d') };
   const nextWindowOpts = resolveExploreFilterOptions(emptyFilteredResp, nextWindowFilter, cache);
   const activeAcc = nextWindowOpts.accounts.find((a) => a.id === 11);
@@ -577,21 +568,18 @@ test('metric switch is instant (0 fetches) and filter/groupBy click does 0 synch
       calls[0].resolve(resp);
       await new Promise((r) => setTimeout(r, 10));
 
-      // Instant client-side metric switch: 0 server calls, Compare rows reordered to standard first.
       const inputBtn = findNodes(host, (n) => n.tagName === 'BUTTON' && n.textContent === tr('usage_explore.metric_input'))[0];
       assert.ok(inputBtn);
       inputBtn.dispatch('click');
       assert.equal(calls.length, 1, 'metric switch must make zero server requests');
       assert.equal(syncedUrls.some((u) => u.includes('metric=input')), true);
       const cmpBtns = findNodes(host, (n) => n.className && n.className.includes('ue-cmp-btn'));
-      assert.equal(nodeText(cmpBtns[0]), tr('tier.20.label')); // standard (3000) > expert (1000)
+      assert.equal(nodeText(cmpBtns[0]), tr('tier.20.label'));
 
-      // Record existing sessions card node identity before clicking groupBy.
       const sessionsBefore = findNodes(host, (n) => n.className && n.className.includes('ue-sess-card'));
       const firstCardBefore = sessionsBefore[0];
       const bodyHost = findNodes(host, (n) => n.className && n.className.includes('ue-body-host'))[0];
 
-      // Click groupBy = 'tool': immediate highlight & aria-busy="true", ZERO synchronous session redraw.
       const toolPill = findNodes(host, (n) => n.dataset && n.dataset.ueGroupBy === 'tool')[0];
       assert.ok(toolPill);
       toolPill.dispatch('click');
@@ -601,7 +589,6 @@ test('metric switch is instant (0 fetches) and filter/groupBy click does 0 synch
       const firstCardDuringFetch = findNodes(host, (n) => n.className && n.className.includes('ue-sess-card'))[0];
       assert.equal(firstCardDuringFetch, firstCardBefore, 'sessions list must not synchronously redraw before response');
 
-      // Rapid click to 7d aborts the in-flight groupBy request without errorBox.
       const btn7d = findNodes(host, (n) => n.tagName === 'BUTTON' && n.textContent === tr('usage_explore.win_7d'))[0];
       btn7d.dispatch('click');
       assert.equal(calls.length, 3);
@@ -651,11 +638,9 @@ test('hidden view guard prevents late render, open <select> survives refresh, an
       calls[0].resolve(resp);
       await new Promise((r) => setTimeout(r, 10));
 
-      // Sentinel '?' is rendered as non-clickable span, while 'gemini' is clickable button.
       const cmpBtns = findNodes(host, (n) => n.className && n.className.includes('ue-cmp-btn'));
       assert.equal(cmpBtns.length, 1);
 
-      // Focus Account <select>: refresh must NOT replace the <select> node or its options while focused.
       const selects = findNodes(host, (n) => n.tagName === 'SELECT');
       const accountSelect = selects[0];
       assert.ok(accountSelect);
@@ -673,12 +658,10 @@ test('hidden view guard prevents late render, open <select> survives refresh, an
       assert.equal(selectsAfter[0], accountSelect, 'open <select> element must not be replaced on refresh');
       assert.deepEqual(accountSelect.children, initialOptionNodes, 'focused <select> options must stay untouched until blur');
 
-      // Blur flushes deferred option update.
       globalThis.document.activeElement = null;
       accountSelect.dispatch('blur');
       assert.equal(accountSelect.children.some((o) => o.textContent === 'New Account'), true);
 
-      // Navigating away aborts in-flight fetch and suppresses hidden renders.
       const cardsBeforeLeave = findNodes(host, (n) => n.className && n.className.includes('ue-sess-card'));
       void ctrl.refresh();
       assert.equal(calls.length, 3);
@@ -697,7 +680,6 @@ test('hidden view guard prevents late render, open <select> survives refresh, an
 test('resolveExploreNavigationFilter preserves active filters on tab return and adopts URL on popstate or deep link', () => {
   const filtered = { ...defaultExploreFilter(), window: /** @type {const} */ ('7d'), project: 'odea' };
 
-  // Tab return (/usage without query) keeps active filter and signals URL re-sync.
   const tabReturn = resolveExploreNavigationFilter({
     currentFilter: filtered,
     locationSearch: '',
@@ -707,7 +689,6 @@ test('resolveExploreNavigationFilter preserves active filters on tab return and 
   assert.equal(tabReturn.filter.project, 'odea');
   assert.equal(tabReturn.syncUrlNeeded, true);
 
-  // Browser Back to /usage resets to URL state.
   const backToDefault = resolveExploreNavigationFilter({
     currentFilter: filtered,
     locationSearch: '',
@@ -717,7 +698,6 @@ test('resolveExploreNavigationFilter preserves active filters on tab return and 
   assert.equal(backToDefault.filter.project, null);
   assert.equal(backToDefault.syncUrlNeeded, false);
 
-  // Deep link adopts the new URL query.
   const deepLink = resolveExploreNavigationFilter({
     currentFilter: filtered,
     locationSearch: '?window=30d&tool=gemini',
@@ -753,7 +733,6 @@ test('custom range popover preserves user draft on validation error and submits 
       const applyBtn = findNodes(host, (n) => n.tagName === 'BUTTON' && n.textContent === tr('usage_explore.range_apply'))[0];
       assert.ok(applyBtn);
 
-      // Inverted range shows inline error while preserving the user's edited inputs.
       inputs[0].value = '2026-12-20T12:00';
       inputs[0].dispatch('input');
       inputs[1].value = '2026-12-20T09:00';
@@ -765,7 +744,6 @@ test('custom range popover preserves user draft on validation error and submits 
       assert.equal(inputs[0].value, '2026-12-20T12:00');
       assert.equal(inputs[1].value, '2026-12-20T09:00');
 
-      // Valid Paris range converts 09:00–11:00 CET to 08:00Z–10:00Z regardless of host TZ.
       inputs[0].value = '2026-12-20T09:00';
       inputs[0].dispatch('input');
       inputs[1].value = '2026-12-20T11:00';
@@ -879,7 +857,6 @@ test('usage.js aborts in-flight fetch on route departure, defers hidden odea:con
       stateMod.setCurrent('consommation');
       assert.equal(usageMod.isUsageViewActive(), true);
 
-      // Initial filtered load (`?window=7d`) starts Explorer + 24h Top fetches.
       const load1 = usageMod.loadUsage(true);
       await new Promise((r) => setTimeout(r, 15));
       assert.equal(fetches.length >= 2, true);
@@ -887,11 +864,9 @@ test('usage.js aborts in-flight fetch on route departure, defers hidden odea:con
       await load1;
       const countAfterMount = fetches.length;
 
-      // Background refresh (`full === false`) while filtered (`window=7d`) issues 0 fetches.
       await usageMod.loadUsage(false);
       assert.equal(fetches.length, countAfterMount, 'background refresh must skip when filtered');
 
-      // Explicit reload (`full === true`) while filtered still reloads, then route departure aborts it.
       const load2 = usageMod.loadUsage(true);
       await new Promise((r) => setTimeout(r, 15));
       assert.equal(fetches.length > countAfterMount, true);
@@ -903,12 +878,10 @@ test('usage.js aborts in-flight fetch on route departure, defers hidden odea:con
       assert.equal(inFlightSignals.every((s) => Boolean(s && s.aborted)), true, 'leaving view must abort in-flight requests');
       const countAfterLeave = fetches.length;
 
-      // `odea:context-filter` while hidden does NOT fetch (marks stale).
       globalThis.dispatchEvent(new Event('odea:context-filter'));
       await new Promise((r) => setTimeout(r, 15));
       assert.equal(fetches.length, countAfterLeave, 'hidden view must not fetch on odea:context-filter');
 
-      // Returning to Usage (even via `loadUsage(false)` or `loadUsage(true)`) reloads because contextStale is true.
       stateMod.setCurrent('consommation');
       viewEl.classList.add('on');
       locState.search = '';

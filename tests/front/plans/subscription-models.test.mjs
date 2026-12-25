@@ -1,6 +1,3 @@
-// Unit tests of "the model of each level" (web/js/plans/subscription-models-pure.js).
-//
-// COMMAND (from the repository root): node --test tests/front/plans/subscription-models.test.mjs
 
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
@@ -16,8 +13,8 @@ const m = (model, rank, default_rank, current = false, effort = '', serves_ranks
     ...(serves_ranks ? { serves_ranks } : {}) });
 const MODELS = [
   m('claude-haiku-5-5', 10, 10, true, '', [10]),
-  m('claude-sonnet-5-5', 0, 20, false, '', []), // disabled: serves nothing
-  m('claude-opus-5-5', 20, 30, true, 'medium', [20, 30]), // chosen for standard, keeps its default advanced
+  m('claude-sonnet-5-5', 0, 20, false, '', []),
+  m('claude-opus-5-5', 20, 30, true, 'medium', [20, 30]),
   m('claude-opus-5-5-high', 40, 40, true, 'high', [40]),
   m('claude-extra-1', 0, 0, false, '', []),
   { provider: 'google', tool: 'gemini', model: 'gemini-4-hydrogen', rank: 10, default_rank: 10, current: true, serves_ranks: [10] },
@@ -26,7 +23,6 @@ const MODELS = [
 beforeEach(() => setAppLanguage('en'));
 
 test('one line per level served, the others to add', () => {
-  // opus chosen for standard (stored choice) keeps its default advanced level.
   const own20 = [{ tool: 'claude-code', provider: 'anthropic', rank: 20, model_id: 'claude-opus-5-5' }];
   const r = levelRows(MODELS, 'anthropic', '', own20);
   assert.deepEqual(r.rows.map((x) => [x.label, x.name, x.own]),
@@ -37,7 +33,7 @@ test('one line per level served, the others to add', () => {
 });
 
 test('own is solely the stored choice, never a rank difference', () => {
-  const moved = [m('claude-opus-5-5', 20, 30, true, 'medium', [20, 30])]; // rank != default_rank
+  const moved = [m('claude-opus-5-5', 20, 30, true, 'medium', [20, 30])];
   const plain = levelRows(moved, 'anthropic');
   assert.equal(plain.rows.find((x) => x.rank === 20).own, false);
   assert.equal(plain.rows.find((x) => x.rank === 30).own, false);
@@ -59,7 +55,6 @@ test('the level shows the model the choice names, even when another is current',
   const rows = levelRows(models, 'anthropic', '', choices);
   assert.equal(rows.rows.find((r) => r.rank === 20).current, 'claude-code|b-model');
   assert.equal(rows.rows.find((r) => r.rank === 20).own, true);
-  // without a choice, the level shows the one arbitration gives now
   assert.equal(levelRows(models, 'anthropic').rows.find((r) => r.rank === 20).current, 'claude-code|a-model');
 });
 
@@ -75,7 +70,6 @@ test('a choice sets only its own level: one PUT item per (tool, provider, level)
   assert.deepEqual(chooseModel(MODELS, 'anthropic', 20, 'claude-code|claude-sonnet-5-5'), [
     { tool: 'claude-code', provider: 'anthropic', rank: 20, model_id: 'claude-sonnet-5-5' },
   ]);
-  // No model at all: model_id "".
   assert.deepEqual(chooseModel(MODELS, 'anthropic', 40, ''), [
     { tool: 'claude-code', provider: 'anthropic', rank: 40, model_id: '' },
   ]);
@@ -164,9 +158,9 @@ test('levelMatrix builds the 5 tiers × all subscriptions in English, flagging s
       [['—', true, 'sp-account-1'], ['—', true, 'sp-account-2'], ['—', true, 'sp-account-3'], ['—', true, 'sp-account-4']],
     ],
   );
-  assert.equal(mx.rows[1].cells[0].own, true); // standard: the stored choice
+  assert.equal(mx.rows[1].cells[0].own, true);
   assert.equal(mx.rows[0].cells[0].own, false);
-  assert.equal(mx.rows[2].cells[0].own, false); // advanced: same model, no choice there
+  assert.equal(mx.rows[2].cells[0].own, false);
   assert.equal(tp('abonnements.matrix_title'), 'Models by level and subscription');
   assert.equal(tp('abonnements.matrix_level'), 'Level');
   assert.equal(tp('abonnements.matrix_goto', { nom: 'Claude' }), 'Go to Claude card');
@@ -188,7 +182,7 @@ test('levelMatrix localizes tier labels and matrix strings in French', () => {
     ],
   );
   assert.equal(mx.rows[1].cells[0].text, 'Opus 5.5 · medium');
-  assert.equal(mx.rows[2].cells[0].text, 'Opus 5.5 · medium'); // advanced: the chosen model keeps its default level
+  assert.equal(mx.rows[2].cells[0].text, 'Opus 5.5 · medium');
   assert.equal(mx.rows[2].cells[0].empty, false);
   assert.equal(mx.rows[4].cells[0].text, '—');
   assert.equal(mx.rows[4].cells[0].empty, true);
@@ -351,15 +345,12 @@ test('localAccountStatus computes Ready, Cold, Busy, Offline and X/Y slots in EN
     ['busy', 'Busy', 1, 1, '1/1 slots'],
   );
 
-  // Ready binding with 0 available slots and available: false is also saturated, not offline.
   const readySaturated = localAccountStatus(mkLocal({ status: 'ready', available: false, available_slots: 0, max_slots: 1 }));
   assert.deepEqual([readySaturated.state, readySaturated.label, readySaturated.slotsText], ['busy', 'Busy', '1/1 slots']);
 
-  // Truly unreachable binding with status: 'offline' stays strictly offline even with 0 available slots.
   const offline = localAccountStatus(mkLocal({ status: 'offline', available: false, available_slots: 0, max_slots: 1 }));
   assert.deepEqual([offline.state, offline.label], ['offline', 'Offline']);
 
-  // Unavailable ready binding with free slots stays offline.
   const readyUnavailable = localAccountStatus(mkLocal({ status: 'ready', available: false, available_slots: 1, max_slots: 1 }));
   assert.deepEqual([readyUnavailable.state, readyUnavailable.label], ['offline', 'Offline']);
 
@@ -410,10 +401,7 @@ test('mergeAccountDetails attaches multi-account opencode installation to second
   assert.equal(toolOpts[1].value, 'opencode');
 });
 
-// End-to-end on RECORDED real server answers (#838): the fixtures are the projected
-// responses of a live preview copy (GET /api/v3/ui/model-selection/panel and the
-// PUT /api/v3/ui/model-selection/levels response) after choosing
-// vibe/mistral/standard = mistral-medium-3.5, then after restoring that level.
+// Recorded live server responses (#838) after choosing vibe/mistral/standard = mistral-medium-3.5 and restoring.
 const fixture = (name) => JSON.parse(readFileSync(
   fileURLToPath(new URL(`../fixtures/${name}`, import.meta.url)), 'utf8'));
 
@@ -426,8 +414,6 @@ test('recorded panel after a choice: the screen shows the chosen model at its le
   assert.equal(basic.own, false);
   assert.equal(standard.current, 'vibe|mistral-medium-3.5');
   assert.equal(standard.own, true);
-  // the chosen model serves its default level too, but without a choice there the
-  // screen shows the model arbitration gives now, not the chosen one
   assert.deepEqual(rows.rows.filter((r) => r.current === 'vibe|mistral-medium-3.5').map((r) => r.rank), [20]);
   assert.equal(rows.rows.find((r) => r.rank === 10).current, 'vibe|mistral-large-4-0');
 

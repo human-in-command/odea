@@ -1,8 +1,3 @@
-// Pure unit tests and registry consistency checks for web/js/shell/screens-pure.js and
-// web/js/shell/screens.js (zero DOM, zero browser globals).
-//
-// COMMAND (from repository root):
-//   node --test tests/front/shell/screens.test.mjs
 
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';

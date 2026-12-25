@@ -1,10 +1,3 @@
-// Pure unit tests: handing off a session — the action of the ⋯ menu of the Sessions
-// view, the label of the line, the effect said before sending, the "Relais
-// abandonnés" card of "Pour toi" (handoff-pure.js: no import, neither DOM nor
-// network); the change signal after the action (change-pure.js).
-//
-// COMMAND (from the repository root):
-//   node tests/front/sessions/session-handoff.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -115,12 +108,9 @@ cas('handoff offers on the same machine and UI payload', () => {
   ];
   const s = session({ machine: 'host', tool: 'claude-code', repo: 'assistant', has_folder: false });
   assert.deepEqual(P.sessionHandoffOffers(offres, s).map((o) => o.tool), ['claude-code', 'gemini']);
-  // same tool, without model nor effort: empty body
   assert.deepEqual(P.handoffBodyUI({ outilInitial: 'claude-code', outil: 'claude-code', modele: '', effort: '' }), {});
-  // switch to gemini + chosen model
   assert.deepEqual(P.handoffBodyUI({ outilInitial: 'claude-code', outil: 'gemini', modele: 'gemini-4-carbon-high', effort: '' }),
     { tool: 'gemini', model: 'gemini-4-carbon-high' });
-  // the tool's default model
   assert.deepEqual(P.handoffBodyUI({ outilInitial: 'claude-code', outil: 'claude-code', modele: '__outil__', effort: 'high' }),
     { model: '', reasoning: 'high' });
   const eff = P.handoffEffect(s, { outilNom: 'Gemini', modele: 'gemini-4-carbon-high', effort: '' });
@@ -161,11 +151,9 @@ cas('sessionHandoffOffers matches {name, path} repositories and capabilities.bro
     },
   ];
 
-  // Match by repository name (no folder): only same-machine tools carrying {name: 'agora'}.
   const byName = session({ machine: 'host-a', tool: 'claude-code', repo: 'agora', has_folder: false });
   assert.deepEqual(P.sessionHandoffOffers(offers, byName).map((o) => o.tool), ['claude-code', 'gemini']);
 
-  // Match by repo and has_folder + capabilities.browse: codex also qualifies, cursor-agent and host-b stay excluded.
   const byRepoAndFolder = session({ machine: 'host-a', tool: 'claude-code', repo: 'perso/agora', has_folder: true });
   assert.deepEqual(P.sessionHandoffOffers(offers, byRepoAndFolder).map((o) => o.tool), ['claude-code', 'gemini', 'codex']);
 
@@ -180,11 +168,9 @@ cas('sessionHandoffOffers matches {name, path} repositories and capabilities.bro
   const nestedSession = session({ machine: 'host-a', tool: 'claude-code', repo: 'perso/agora', has_folder: true });
   assert.deepEqual(P.sessionHandoffOffers(nestedOffers, nestedSession).map((o) => o.tool), ['claude-code', 'gemini']);
 
-  // Folder-only session (no repo, has_folder=true): only tools with capabilities.browse (or top-level browse) qualify.
   const folderOnly = session({ machine: 'host-a', tool: 'claude-code', repo: 'aucun', has_folder: true });
   assert.deepEqual(P.sessionHandoffOffers(offers, folderOnly).map((o) => o.tool), ['codex']);
 
-  // Case-insensitive repo normalization on Windows paths.
   const winOffers = [
     { machine: 'win-box', tool: 'claude-code', repositories: [{ name: 'app', path: 'C:\\Work\\App' }], capabilities: {} },
     { machine: 'win-box', tool: 'gemini', repositories: [{ name: 'other', path: 'C:\\Work\\Other' }], capabilities: {} },

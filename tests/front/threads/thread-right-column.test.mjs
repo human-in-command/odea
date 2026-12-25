@@ -29,7 +29,6 @@ describe('clean right column (2 useful cards, 0 greyed-out line)', () => {
       ['Passer le relais…', 'Renommer…', 'Retirer de ce fil', 'Terminer la session…'],
     );
 
-    // A line at whole-agent level only shows "Retirer de ce fil", without greyed lines
     const itemsAgent = threadSessionItems(null, { agent: true, retirer: f });
     assert.deepEqual(itemsAgent.map((x) => x.label), ['Retirer de ce fil']);
   });

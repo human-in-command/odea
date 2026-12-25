@@ -1,11 +1,3 @@
-// Pure unit tests: the viewer of an image of a review deck — the order of the images to
-// browse (that of the deck's blocks, a live section with an image counts, archived ones
-// and deleted files stay out), the "bloc N / M · suivant : …" counter, and the zoom
-// floor: "−" goes below the fitted size (100 % = fitted) down to 25 %, the real size of
-// an enlarged small image stays reachable, the double tap comes back to fitted.
-//
-// COMMAND (from the repository root):
-//   node tests/front/viewer/viewer-deck-order-and-zoom-floor.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -29,9 +21,6 @@ const image = (id, extra = {}) => ({ id, type: 'attachment', archived: false, ca
 const texte = (id, extra = {}) => ({ id, type: 'text', archived: false, ...extra });
 const section = (id, extra = {}) => ({ id, type: 'section', archived: false, heading: `S ${id}`, ...extra });
 
-// -- the order of the images of a review deck ------------------------------------------------
-
-/** The images and videos of the sequence, in its order. */
 const media = (blocs) => T.deckSlides(blocs).filter((s) => s.kind === 'image' || s.kind === 'video');
 
 cas('a live image-bearing section counts, in its place in block order', () => {
@@ -76,27 +65,20 @@ cas('a press on the video is the video\'s, around it the slideshow\'s', () => {
 cas('previous / next neighbor follows this order, without wrapping', () => {
   const blocs = [image(1), section(2, { attachment: piece(200) }), texte(3), image(4, { archived: true }), image(5)];
   const l = media(blocs);
-  const ids = l.map((x) => x.bloc); // [1, 2, 5]
+  const ids = l.map((x) => x.bloc);
   assert.deepEqual(ids, [1, 2, 5]);
-  // from the section: next = 5, previous = 1
   assert.equal(V.neighbor(ids.indexOf(2), ids.length, 1), ids.indexOf(5));
   assert.equal(V.neighbor(ids.indexOf(2), ids.length, -1), ids.indexOf(1));
-  // at the edges, nothing: the arrows disappear
   assert.equal(V.neighbor(ids.indexOf(1), ids.length, -1), null);
   assert.equal(V.neighbor(ids.indexOf(5), ids.length, 1), null);
 });
-
-// -- the counter of a review deck ------------------------------------------------------------
 
 cas('deckCounter: "bloc N / M · suivant : title"', () => {
   assert.equal(V.deckCounter(0, 7, { name: 'suivante.png' }), 'bloc 1 / 7 · suivant : suivante.png');
   assert.equal(V.deckCounter(2, 7, { titre: 'Le contexte', name: 'planche.png' }), 'bloc 3 / 7 · suivant : Le contexte');
   assert.equal(V.deckCounter(6, 7, null), 'bloc 7 / 7');
-  // a single image: nothing, like the thread counter
   assert.equal(V.deckCounter(0, 1, null), '');
 });
-
-// -- the zoom floor --------------------------------------------------------------------------
 
 cas('clamp: 100% stays fitted, "-" goes down to 25%, no lower', () => {
   near(V.ZOOM_MIN, 0.25);
@@ -107,8 +89,6 @@ cas('clamp: 100% stays fitted, "-" goes down to 25%, no lower', () => {
 });
 
 cas('a small image enlarged to fill the screen recovers its real size', () => {
-  // 400 px wide, enlarged twice to fill a 1,600 px view: the fitted size (800 px) is at
-  // 100 %, the real size (400 px) at 50 % — reached
   const t = V.fittedSize(400, 300, 1600, 900);
   near(t.w, 800);
   const reel = 400 / t.w;
@@ -125,7 +105,6 @@ cas('wheelZoom and limitTo go below 100% and stop at the floor', () => {
   const vue = { w: 1600, h: 900 };
   near(V.limitTo({ z: 0.5, x: 0, y: 0 }, t, vue).z, 0.5);
   near(V.limitTo({ z: 0.01, x: 0, y: 0 }, t, vue).z, V.ZOOM_MIN);
-  // an image smaller than the view stays centered when reduced
   const e = V.limitTo({ z: 0.5, x: 300, y: 200 }, t, vue);
   near(e.x, 0); near(e.y, 0);
 });

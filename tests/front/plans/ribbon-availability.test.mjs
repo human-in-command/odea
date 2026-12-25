@@ -1,13 +1,3 @@
-// Pure unit and fake-DOM tests of the "can I still work" rule (#910): one pure function
-// decides availability for the header ribbon groups and the Subscriptions screen alike —
-// connected, not suspended, no full main-scope window still running, no retry pause
-// running; ended windows and pauses count as available, a missing or old reading never
-// means full, a provider whose rows all come from refusals has no meter, and a local
-// provider answers by its live state. The old group sentences are gone, replaced by
-// "N sur M disponibles" / "N of M available".
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/plans/ribbon-availability.test.mjs
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

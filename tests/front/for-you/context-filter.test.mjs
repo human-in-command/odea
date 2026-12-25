@@ -1,5 +1,4 @@
-// Tests of the dynamic Spaces filter (pure logic, no DOM).
-// COMMAND: node --test tests/front/for-you/context-filter.test.mjs
+
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -159,7 +158,6 @@ test('spaceBadgeView formats open thread (1A), left thread list (2B), and For Yo
   const unclassified = { spaces: [], all_spaces: false };
   const accountAlert = { id: 42, ip: '198.51.100.1' };
 
-  // 1A — open thread header: shows resolved spaces and dashed "Tous"/"All", nothing if unclassified.
   assert.deepEqual(spaceBadgeView(single, 'thread-head', SPACES, 'fr'), {
     label: 'Pro', isAll: false, tooltip: 'Espaces · Pro',
   });
@@ -175,7 +173,7 @@ test('spaceBadgeView formats open thread (1A), left thread list (2B), and For Yo
   assert.equal(spaceBadgeView(unclassified, 'thread-head', SPACES, 'fr'), null);
   assert.equal(spaceBadgeView(null, 'thread-head', SPACES, 'fr'), null);
 
-  // 2B — left thread list: hides all_spaces to avoid repetitive noise; keeps explicit spaces.
+  // Left thread list hides all_spaces to avoid repetitive noise.
   assert.deepEqual(spaceBadgeView(single, 'thread-list', SPACES, 'fr'), {
     label: 'Pro', isAll: false, tooltip: 'Espaces · Pro',
   });
@@ -186,7 +184,6 @@ test('spaceBadgeView formats open thread (1A), left thread list (2B), and For Yo
   assert.equal(spaceBadgeView(allWithKeys, 'thread-list', SPACES, 'en'), null);
   assert.equal(spaceBadgeView(unclassified, 'thread-list', SPACES, 'fr'), null);
 
-  // 3B — For You cards: shows resolved spaces and All on scoped cards, nothing on account alerts.
   assert.deepEqual(spaceBadgeView(single, 'for-you', SPACES, 'fr'), {
     label: 'Pro', isAll: false, tooltip: 'Espaces · Pro',
   });
@@ -199,7 +196,6 @@ test('spaceBadgeView formats open thread (1A), left thread list (2B), and For Yo
   assert.equal(spaceBadgeView(unclassified, 'for-you', SPACES, 'fr'), null);
   assert.equal(spaceBadgeView(accountAlert, 'for-you', SPACES, 'fr'), null);
 
-  // Before /api/v3/ui/spaces resolves, raw keys fall back cleanly, then resolve once loaded.
   assert.equal(spaceBadgeView(single, 'thread-head', [], 'fr').label, 'work');
   assert.equal(spaceBadgeView(single, 'thread-head', SPACES, 'fr').label, 'Pro');
 });

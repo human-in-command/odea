@@ -1,9 +1,4 @@
-// Pure unit tests: where the repositories the machines declare stand in the
-// directory of projects — which project a declared repository belongs to (its
-// presence meets it), the machines of a project and what to approve on each,
-// the declared repositories no project claims, and the addresses of the
-// Projects screen (repositories-pure.js and repositories-machines-pure.js — neither DOM
-// nor network).
+
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -23,11 +18,8 @@ test('a declared repository meets the presence it is under, above or equal to', 
   const d = { key: '/home/u/src/a' };
   assert.equal(R.repositoryMeetsPresence(d, '/home/u/src/a'), true);
   assert.equal(R.repositoryMeetsPresence(d, '/home/u/src/a/'), true);
-  // The presence is a sub-folder of the declared repository.
   assert.equal(R.repositoryMeetsPresence(d, '/home/u/src/a/connector'), true);
-  // The declared repository is nested in the presence.
   assert.equal(R.repositoryMeetsPresence(d, '/home/u/src'), true);
-  // A sibling whose name starts the same way is another folder.
   assert.equal(R.repositoryMeetsPresence(d, '/home/u/src/ab'), false);
   assert.equal(R.repositoryMeetsPresence(d, '/home/u/other'), false);
   assert.equal(R.repositoryMeetsPresence(d, ''), false);
@@ -38,7 +30,6 @@ test('paths compare without case, with either slash, as the server does', () => 
   assert.equal(R.repositoryMeetsPresence({ key: '/home/u/src/a' }, '/Home/U/SRC/A'), true);
   assert.equal(R.repositoryMeetsPresence({ key: 'c:\\sources\\trading' }, 'C:/Sources/Trading/src'), true);
   assert.equal(R.repositoryMeetsPresence({ key: 'c:\\sources\\trading' }, 'C:/Sources/Trading2'), false);
-  // The path serves when the key is missing.
   assert.equal(R.repositoryMeetsPresence({ path: '/home/u/src/a' }, '/home/u/src/a/docs'), true);
 });
 
@@ -52,7 +43,6 @@ test('each declared repository belongs to the project whose presence meets it, o
   assert.deepEqual([...claimed.keys()], ['box1|/home/u/src/alpha', 'box1|/home/u/lib/x']);
   assert.equal(claimed.get('box1|/home/u/src/alpha'), alpha);
   assert.equal(claimed.get('box1|/home/u/lib/x'), parent);
-  // Not claimed: the archived presence does not count, nor a presence declared on another machine.
   assert.deepEqual(sheetless.map((d) => `${d.machine} ${d.key}`), [
     'box1 /home/u/src/old', 'box1 /home/u/src/other', 'box2 /home/u/src/alpha', 'box2 /home/u/src/beta']);
   for (const d of sheetless) assert.equal(d.host.machine, d.machine);

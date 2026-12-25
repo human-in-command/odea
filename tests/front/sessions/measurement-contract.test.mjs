@@ -1,11 +1,3 @@
-// Pure unit tests: the measurement contract in the interface — the four states are
-// never silent. A failed read shows with its reason (observed: nothing was
-// displayed), a cumulative value is never compared to a window (observed: 2.25 M
-// cumulated for a 1 M window), an old value is greyed, an unknown window is said
-// (sessions-pure.js — no import, neither DOM nor network).
-//
-// COMMAND (from the repository root):
-//   node tests/front/sessions/measurement-contract.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -16,15 +8,12 @@ import { measureState, contextText, contextTitle } from '../../../web/js/session
 test('measureState: the four states, never silent', () => {
   assert.equal(measureState(null), null);
   assert.equal(measureState({}), 'non_mesuree');
-  // The failure is said, even without any value (the observed case).
   assert.equal(measureState({ state: 'failed', reason: 'invalid uri authority' }), 'echec');
-  // The observed cumulative value: 2,253,319 for a 1 M window — never a %.
   assert.equal(measureState({ context_used: 2253319, nature: 'cumulative' }), 'cumul');
   assert.equal(measureState({ context_used: 120000, percent: 12 }), 'mesuree');
   assert.equal(measureState({ context_used: 120000, percent: 12, value_stale: true }), 'perimee');
   assert.equal(measureState({ context_used: 120000, percent: null }), 'sans_fenetre');
-  // A value beyond its window is never "225 %" (the observed case, before the
-  // measurement nature per tool).
+  // Values beyond the window must report 'depasse', never '225 %' (pre-nature bug).
   assert.equal(measureState({ context_used: 2253319, percent: null,
     context_max: 1000000, nature: 'remplissage' }), 'depasse');
 });

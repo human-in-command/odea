@@ -1,5 +1,3 @@
-// Tests for Usage screen lot 2 (#1380): top summary, quotas, handoffs & standby,
-// and long-conversation cost (pure view-models + slot contract).
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -666,7 +664,6 @@ test('usage.js exports USAGE_EXPLORE_SLOT_ID and reserves #usage-explore-slot', 
     assert.equal(topSlot.getAttribute('data-usage-slot'), 'top');
     assert.equal(exploreSlot.getAttribute('data-usage-slot'), 'explore');
     assert.ok(topSlot.querySelector('.ut-headline.is-bad'), 'renderUsageTop renders headline card');
-    // the quota cards row (top slot) precedes the explore slot (Rhythm/Compare panels)
     const topParent = findParent(viewEl, topSlot);
     const exploreParent = findParent(viewEl, exploreSlot);
     assert.ok(topParent === exploreParent, 'top and explore slots share parent');
@@ -895,9 +892,9 @@ test('runs_out uses bad only when full_at < 2h and warn beyond 2h', () => {
     since: SINCE,
     until: UNTIL,
     paid: [
-      mkRunsOut(1, '2026-12-20T13:35:00Z'), // +45 min -> bad
-      mkRunsOut(2, '2026-12-20T14:50:00Z'), // +2 h -> warn
-      mkRunsOut(3, '2026-12-20T18:50:00Z'), // +6 h -> warn
+      mkRunsOut(1, '2026-12-20T13:35:00Z'),
+      mkRunsOut(2, '2026-12-20T14:50:00Z'),
+      mkRunsOut(3, '2026-12-20T18:50:00Z'),
     ],
     free: [],
     local: [],
@@ -933,9 +930,9 @@ test('future horizons display natural relative durations in FR and EN with short
     since: SINCE,
     until: UNTIL,
     paid: [
-      mkWindow(1, 'runs_out', '2026-12-20T13:35:00Z', '2026-12-20T18:50:00Z'), // +45 min, +6 h
-      mkWindow(2, 'likely_runs_out', '2026-12-22T12:50:00Z', '2026-12-26T12:50:00Z'), // +2 d, +6 d
-      mkWindow(3, 'full', null, '2027-01-03T12:50:00Z'), // +14 d -> 2 wk
+      mkWindow(1, 'runs_out', '2026-12-20T13:35:00Z', '2026-12-20T18:50:00Z'),
+      mkWindow(2, 'likely_runs_out', '2026-12-22T12:50:00Z', '2026-12-26T12:50:00Z'),
+      mkWindow(3, 'full', null, '2027-01-03T12:50:00Z'),
     ],
     free: [],
     local: [],

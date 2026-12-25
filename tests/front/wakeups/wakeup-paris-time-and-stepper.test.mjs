@@ -1,11 +1,3 @@
-// Pure unit tests: the "Programmer un réveil" form without any formatted text field —
-// the values of the native selectors (date, time, number + unit, days, stepper)
-// become the fields the server reads (dans, a, le, toutes, chaque, jusqu_a, fois);
-// Paris times, switch to winter time of 25/10/2026 included. wakeups-pure.js, without
-// DOM or network.
-//
-// COMMAND (from the repository root):
-//   node tests/front/wakeups/wakeup-paris-time-and-stepper.test.mjs   (or: node --test tests/front)
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -22,8 +14,6 @@ function cas(name, f) {
   try { f(); } catch (e) { failures += 1; console.error(`FAILURE: ${name}\n  ${e.message}`); }
 }
 
-// ---- the stepper of the number of times
-
 cas('stepper: −/+ clamped from 1 to TIMES_MAX, unreadable input counts as 0', () => {
   assert.equal(P.stepCount(5, 1), 6);
   assert.equal(P.stepCount('5', -1), 4);
@@ -35,12 +25,9 @@ cas('stepper: −/+ clamped from 1 to TIMES_MAX, unreadable input counts as 0', 
   assert.equal(P.stepCount(99999, 0), P.TIMES_MAX);
 });
 
-// ---- Paris dates
-
 cas('Paris day and time, in summer then winter time', () => {
   assert.deepEqual(P.parisOf(new Date('2026-10-08T18:00:00Z')), { date: '2026-10-08', time: '20:00', weekday: 4 });
   assert.deepEqual(P.parisOf(new Date('2026-11-02T18:00:00Z')), { date: '2026-11-02', time: '19:00', weekday: 1 });
-  // 22:30 UTC = 00:30 the next day in Paris
   assert.deepEqual(P.parisOf(new Date('2026-10-08T22:30:00Z')), { date: '2026-10-09', time: '00:30', weekday: 5 });
 });
 

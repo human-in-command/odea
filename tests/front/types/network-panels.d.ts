@@ -1,8 +1,5 @@
-/*
- * Odea — network-panels.d.ts: the types of the Network view panels
- * (web/js/network/network-panels.js), for the zero-bundler JSDoc typecheck. Types live here,
- * outside web/, so the shipped module stays within its line cap.
- */
+
+// Outside web/ so web/js/network/network-panels.js stays within its line cap.
 
 import type {
   Apiv3PulseAgentItem, Apiv3PulseSession, UiOverviewSession, UiOverviewThread, UiOverviewWindow,
@@ -26,13 +23,10 @@ export type {
 
 export type PulseLine = { a: Apiv3PulseAgentItem; s: Apiv3PulseSession };
 
-/** A session as `GET /api/v3/ui/sessions` serves it. */
 export type UiSession = NonNullable<ReturnType<Awaited<ReturnType<typeof readSessions>>['parId']['get']>>;
 
-/** The open strip of the session sheet. */
 export type StripSheet = { sid: number; el: ReturnType<typeof terminateStrip> };
 
-/** What the panels ask of the view (`network.js`). */
 export interface PanelsCtx {
   periodLabel: () => string;
   getShowTerminated: () => boolean;

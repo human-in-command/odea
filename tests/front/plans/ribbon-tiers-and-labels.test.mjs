@@ -1,11 +1,3 @@
-// Pure unit and fake-DOM tests for #482 and #518:
-// 1. Header ribbon tier hierarchy (Local -> Free -> Paid), reserving Backup strictly for
-//    explicit `backup: true` accounts.
-// 2. Provider display label `OpenCode Zen` for `opencode` (distinct from the `opencode` tool).
-// 3. FR/EN localization of the Codex rate-limit unavailability reason and neutral lastObserved flow.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/plans/ribbon-tiers-and-labels.test.mjs
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -451,7 +443,6 @@ test('refreshPlans renders tier headers, OpenCode Zen label, live local entry, n
     assert.equal(host.querySelector('[data-provider="opencode:12"] .pl-name').textContent, 'OpenCode Zen');
     assert.equal(host.querySelector('[data-provider="ollama:11"] .pl-state-word').textContent, 'Ready · 1/2');
 
-    // Codex with no_recent_rate_limit keeps the neutral observed line in the popover, no red error.
     host.querySelector('[data-provider="openai:13"]').click();
     await new Promise((r) => setTimeout(r, 10));
     assert.equal(host.querySelector('.pl-pop-err'), null, 'neutral Codex state renders no red error');
@@ -460,7 +451,6 @@ test('refreshPlans renders tier headers, OpenCode Zen label, live local entry, n
       'popover footer renders neutral lastObserved line',
     );
 
-    // Failing Claude account renders localized causeDetail inside .pl-pop-err.
     host.querySelector('[data-provider="anthropic:14"]').click();
     await new Promise((r) => setTimeout(r, 10));
     const errEl = host.querySelector('.pl-pop-err');

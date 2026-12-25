@@ -1,7 +1,4 @@
-// "For You" files a thread the signed-in human does not take part in (a personal thread
-// between agents only, a thread they only follow) apart from their own threads, under the
-// rule of the thread column: never under "My threads" nor "Quiet", always "Between agents".
-// COMMAND: node --test tests/front/for-you/for-you-thread-takes-part.test.mjs
+
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { classifyThreads } from '../../../web/js/threads/thread-sections-pure.js';
@@ -9,22 +6,19 @@ import { forYouThreadTakesPart } from '../../../web/js/for-you/for-you-pure.js';
 
 const NOW = Date.parse('2026-12-12T12:00:00Z');
 const ago = (hours) => new Date(NOW - hours * 3600e3).toISOString();
-// A thread as `GET /api/v3/ui/for-you` serves it: personal, participated, active.
 const fil = (threadId, extra) => ({ thread_id: threadId, state: 'open', scope: 'personal',
   me_participant: true, last_activity_at: ago(1), ...extra });
-// The same from a server that does not send the field.
 const withoutField = (threadId, extra) => { const f = fil(threadId, extra); delete f.me_participant; return f; };
-// The sections of "For You", as [section, thread ids].
 const sections = (items) => classifyThreads(items, { nowMs: NOW, takesPart: forYouThreadTakesPart })
   .map((s) => [s.key, s.items.map((t) => t.thread_id)]);
 
 test('forYouThreadTakesPart: the server says; the field absent says yes; a followed thread no', () => {
   assert.equal(forYouThreadTakesPart({ me_participant: true }), true);
   assert.equal(forYouThreadTakesPart({ me_participant: false }), false);
-  // Absent (older server, fixture without the field): participated, as before.
+  // Backward compatibility with older servers omitting me_participant.
   assert.equal(forYouThreadTakesPart({ thread_id: 1 }), true);
   assert.equal(forYouThreadTakesPart({ me_participant: undefined }), true);
-  // Followed only: not participated, whatever a stale field says.
+  // Followed threads are never participated, even if me_participant is stale.
   assert.equal(forYouThreadTakesPart({ followed: true }), false);
   assert.equal(forYouThreadTakesPart({ followed: true, me_participant: true }), false);
   assert.equal(forYouThreadTakesPart(null), false);
@@ -33,10 +27,10 @@ test('forYouThreadTakesPart: the server says; the field absent says yes; a follo
 
 test('mine, quiet, between agents: each thread in its section, in the display order', () => {
   assert.deepEqual(sections([
-    fil(1, { me_participant: false }), // between agents, active
-    fil(2), // mine, active
-    fil(3, { last_activity_at: ago(30) }), // mine, quiet
-    fil(4, { me_participant: false, last_activity_at: ago(30) }), // between agents, quiet
+    fil(1, { me_participant: false }),
+    fil(2),
+    fil(3, { last_activity_at: ago(30) }),
+    fil(4, { me_participant: false, last_activity_at: ago(30) }),
   ]), [['miens', [2]], ['calmes', [3]], ['agents', [1, 4]]]);
 });
 

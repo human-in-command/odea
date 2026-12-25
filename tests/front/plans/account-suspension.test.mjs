@@ -1,9 +1,3 @@
-// Pure unit test of provider suspension (#121): a suspended provider is struck through in
-// the header ribbon, placed last, and shown even without a quota window; the
-// Subscriptions cards offer a "Suspend <provider>" / "<provider> suspended" toggle.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/plans/account-suspension.test.mjs
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

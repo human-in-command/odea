@@ -1,9 +1,3 @@
-// Pure unit tests: the scheduled wake-ups of a thread — the "Réveils" card of the
-// sheet and the wake-up line ("prochain …"), wakeups-pure.js (no import, neither DOM nor
-// network). Removal from the sheet re-reads the thread (odea:change).
-//
-// COMMAND (from the repository root):
-//   node tests/front/wakeups/wakeup-delivery-and-card.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';

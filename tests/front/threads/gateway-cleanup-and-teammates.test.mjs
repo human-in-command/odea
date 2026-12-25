@@ -1,9 +1,3 @@
-// Unit tests for guest gateway UI cleanup (history accordion, non-alarmist presence,
-// discreet revoke) and human teammate enhancements (3D elevation, last message, tooltip,
-// participants panel).
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/threads/gateway-cleanup-and-teammates.test.mjs
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

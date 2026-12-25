@@ -1,9 +1,3 @@
-// Unit tests for Team Sharing pending agent invites (Frontend UI):
-// 1-click approval card data/badge helpers, invite_pending thread event rendering,
-// and team thread Participants "Pending" group helpers.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/for-you/pending-team-invites.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -292,7 +286,6 @@ test('UI modules decide pending-invites via API and render /for-you links in par
 
     ptState.callbacks.refreshForYou = () => {};
 
-    // 1. Governance pending-invite decision buttons call POST .../decide with expected payloads.
     const makeInv = (id) => ({
       id,
       thread_id: 99,
@@ -321,7 +314,6 @@ test('UI modules decide pending-invites via API and render /for-you links in par
       { url: '/api/v3/ui/pending-invites/44/decide', method: 'POST', body: { action: 'refuse' } },
     ]);
 
-    // 2. Participants card renders .ppl-group-pending with a /for-you link when can_decide is true.
     const card = peopleCard({
       id: 99,
       scope: 'team',
@@ -341,7 +333,6 @@ test('UI modules decide pending-invites via API and render /for-you links in par
     assert.equal(findAll(card, (n) => n.classList.contains('ppl-group-pending')).length, 1);
     assert.ok(findAll(card, (n) => n.tagName === 'A' && n.attrs.href === '/for-you').length >= 1);
 
-    // 3. Event pill for invite_pending renders a /for-you link for the target owner.
     setCurrentUser({ id: 5, login: 'ownerone', display_name: 'OwnerOne' });
     const pills = createEventPills({
       getMsgsById: () => new Map(),

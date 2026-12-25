@@ -1,9 +1,3 @@
-// Unit tests for canonicalAccountName prefix deduplication and orphan-sibling handling:
-// avoids "OpenAI · OpenAI (ChatGPT Free)" / "xAI · xAI (Grok Build)" when account.label
-// already starts with the canonical provider name, and ignores unbound orphan siblings.
-//
-// COMMAND (from repository root):
-//   node --test tests/front/plans/canonical-account-name.test.mjs
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -25,7 +19,6 @@ test('canonicalAccountName avoids duplicating a provider prefix already in accou
   assert.equal(canonicalAccountName(xaiTwo[0], xaiTwo), 'xAI (Grok Build)');
   assert.equal(canonicalAccountName(xaiTwo[1], xaiTwo), 'xAI · Legacy');
 
-  // Exact match or separator variants do not duplicate; word-boundary mismatch keeps prefix.
   const variants = [
     { id: 10, provider: 'openai', label: 'OpenAI' },
     { id: 11, provider: 'openai', label: 'openai-work' },

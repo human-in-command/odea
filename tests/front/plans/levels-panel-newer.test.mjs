@@ -1,8 +1,3 @@
-// Unit tests for the newer-model line of the "Levels" panel
-// (web/js/plans/levels-panel-newer-pure.js). The server decides which model is newer: the
-// screen words what it serves and sends it back.
-//
-// COMMAND (from the repository root): node --test tests/front/plans/levels-panel-newer.test.mjs
 
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';

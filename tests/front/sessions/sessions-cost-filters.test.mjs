@@ -1,11 +1,3 @@
-// Unit tests: the P3 cost/filters additions to the Sessions screen — cumulative tokens,
-// server-provided estimated API cost (`usage.estimated_cost_usd`), account and cumulative
-// period filters, tokens/cost sorts, FR/EN parity, service worker module parity, file
-// ceilings and no innerHTML (sessions-usage-pure.js + filter-bar-pure.js — no DOM, no
-// network).
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/sessions/sessions-cost-filters.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -19,11 +11,8 @@ const I18N = await import(fileURLToPath(new URL('../../../web/js/i18n/i18n-pure.
 const h24 = 3600e3;
 const now = Date.parse('2026-12-15T12:00:00Z');
 const iso = (ms) => new Date(now - ms).toISOString();
-// A session row as /api/v3/ui/sessions serves it.
 const ses = (id, extra) => ({ id, role: `s${id}`, code: `c${id}`, machine: 'host-a', state: 'listening',
   started_at: iso(10 * h24), last_seen_at: iso(2 * h24), ended_at: null, model: 'glm-5.3', ...extra });
-
-// -- cumulative tokens -----------------------------------------------------------
 
 test('sessionUsageTokens: the served total first, else the sum of the four counters', () => {
   assert.equal(P.sessionUsageTokens(ses(1, { usage: { tokens: 42 } })), 42);
@@ -35,8 +24,6 @@ test('sessionUsageTokens: null without usage or without any counter', () => {
   assert.equal(P.sessionUsageTokens(ses(1, { usage: {} })), null);
   assert.equal(P.sessionUsageTokens(null), null);
 });
-
-// -- estimated API cost ----------------------------------------------------------
 
 test('sessionEstimatedCost: reads finite usage.estimated_cost_usd from the server', () => {
   assert.equal(P.sessionEstimatedCost(ses(1, { usage: { input: 2e6, estimated_cost_usd: 11.1 } })), 11.1);
@@ -71,8 +58,6 @@ test('a free account shows "$0", sorts under the paid ones and above the unmeasu
   assert.deepEqual(S.sortSessions(l, 'cost').map((s) => s.id), [3, 2, 1]);
 });
 
-// -- account key, sorts ----------------------------------------------------------
-
 test('sessionAccountKey: the account label first, else the provider, else empty', () => {
   assert.equal(P.sessionAccountKey(ses(1, { account_label: 'Personal', provider: 'z-ai' })), 'Personal');
   assert.equal(P.sessionAccountKey(ses(1, { provider: 'z-ai' })), 'z-ai');
@@ -90,8 +75,6 @@ test('sortSessions: activity and context modes untouched', () => {
   const c = [ses(1, { metrics: { percent: 10 } }), ses(2, { metrics: { percent: 90 } })];
   assert.deepEqual(S.sortSessions(c, 'contexte').map((s) => s.id), [2, 1]);
 });
-
-// -- account and cumulative period filters ---------------------------------------
 
 test('sessionDims: account and period dimensions, alongside the existing ones', () => {
   const names = { tool: (t) => t, model: (m) => m, baseModel: (m) => m, end: (e) => e };
@@ -128,8 +111,6 @@ test('the filter bar: "7 d" keeps this morning\'s session, nothing checked keeps
   assert.deepEqual(FB.applyFilters(l, dims, FB.withValues({}, 'period', ['30d'])).map((s) => s.id), [1, 2]);
   assert.deepEqual(FB.applyFilters(l, dims, {}).map((s) => s.id), [1, 2, 3]);
 });
-
-// -- i18n FR/EN parity -----------------------------------------------------------
 
 const KEYS = ['ss.sort_tokens', 'ss.sort_cost', 'ss.col_usage', 'ss.f_account', 'ss.no_account',
   'ss.f_period', 'ss.period_24h', 'ss.period_7d', 'ss.period_30d', 'ss.usage_tip'];

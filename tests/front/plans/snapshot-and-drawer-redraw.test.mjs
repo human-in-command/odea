@@ -1,9 +1,3 @@
-// Wave 3a suite (Front P1 UX): the deterministic snapshot that skips unchanged redraws,
-// the readable brief label of every provider family, and the Subscriptions settings
-// drawer with its tick-skip.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/plans/snapshot-and-drawer-redraw.test.mjs
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -242,8 +236,6 @@ function installFakeDom(fetchHandler) {
   };
 }
 
-// -- stableSnapshot ------------------------------------------------------------------------
-
 test('stableSnapshot is deterministic and insensitive to key order', () => {
   assert.equal(stableSnapshot({ b: 1, a: 2 }), stableSnapshot({ a: 2, b: 1 }));
   assert.equal(stableSnapshot({ x: [{ b: 1, a: 2 }] }), stableSnapshot({ x: [{ a: 2, b: 1 }] }));
@@ -264,8 +256,6 @@ test('stableSnapshot tolerates null and undefined alike, and survives cycles', (
   assert.doesNotThrow(() => stableSnapshot(cyclic));
   assert.match(stableSnapshot(cyclic), /Circular/);
 });
-
-// -- briefLabel ----------------------------------------------------------------------------
 
 test('briefLabel reads every provider family on its last segment', () => {
   assert.equal(briefLabel('gpt-6-luna'), 'GPT-6 Luna');
@@ -311,16 +301,12 @@ test('modelName keeps its own spaced GLM label (non-regression)', () => {
   assert.equal(modelName('', 'high'), '');
 });
 
-// -- i18n ----------------------------------------------------------------------------------
-
 test('the Subscriptions words read in FR and EN, each in its own language', () => {
   assert.equal(DICT.fr['abonnements.next'], 'Prochain lancement (Standard) : ');
   assert.equal(DICT.en['abonnements.next'], 'Next launch (Standard): ');
   assert.equal(DICT.fr['abonnements.settings'], 'Réglages & niveaux');
   assert.equal(DICT.en['abonnements.settings'], 'Settings & levels');
 });
-
-// -- plans.js behavior ---------------------------------------------------------------------
 
 test('plans reads history/forecasts on demand only, skips unchanged redraws, and preserves scroll', async () => {
   const nowIso = new Date().toISOString();
@@ -360,7 +346,6 @@ test('plans reads history/forecasts on demand only, skips unchanged redraws, and
     const { refreshPlans } = await import('../../../web/js/plans/plans.js');
     setAppLanguage('en');
 
-    // Initial tick with no open popover: never fetches /quotas/history or /quotas/forecast.
     await refreshPlans();
     assert.equal(calls.some((u) => u.includes('/quotas/history')), false, 'no history call when popover closed');
     assert.equal(calls.some((u) => u.includes('/quotas/forecast')), false, 'no forecast call when popover closed');
@@ -369,19 +354,16 @@ test('plans reads history/forecasts on demand only, skips unchanged redraws, and
     assert.ok(trackBefore, 'ribbon track rendered');
     trackBefore.scrollLeft = 48;
 
-    // Identical tick skips DOM rebuild and leaves the existing track node untouched.
     await refreshPlans();
     assert.equal(host.querySelector('.pl-track'), trackBefore, 'unchanged snapshot reuses track DOM node');
     assert.equal(trackBefore.scrollLeft, 48);
 
-    // Changed data redraws once and preserves scrollLeft.
     pct = 37;
     await refreshPlans();
     const trackAfter = host.querySelector('.pl-track');
     assert.notEqual(trackAfter, trackBefore, 'changed snapshot redraws track');
     assert.equal(trackAfter.scrollLeft, 48, 'scrollLeft preserved across redraw');
 
-    // Opening a card immediately fetches /quotas/history and /quotas/forecast.
     calls.length = 0;
     host.querySelector('.pl-card').click();
     await new Promise((r) => setTimeout(r, 10));
@@ -397,8 +379,6 @@ test('plans reads history/forecasts on demand only, skips unchanged redraws, and
     dom.restore();
   }
 });
-
-// -- subscriptions.js behavior -------------------------------------------------------------
 
 test('subscriptions drawer renders all controls without touching sibling cards, and ticks skip unchanged redraws', async () => {
   const nowIso = new Date().toISOString();
@@ -470,22 +450,18 @@ test('subscriptions drawer renders all controls without touching sibling cards, 
     assert.ok(drawer.querySelector('.sp-levels'), 'levelModels inside drawer');
     assert.ok(drawer.querySelector('.cp-marks'), 'accountMarks inside drawer');
     assert.ok(drawer.querySelector('.cpt-attaches'), 'attachment controls inside drawer');
-    // Neighbor card stays intact inside the main pane, outside the drawer.
     const siblingAfter = viewEl.querySelector('#sp-account-102');
     assert.ok(siblingAfter && !drawer.contains(siblingAfter), 'sibling card stays outside drawer');
 
-    // Establish snapshot with open drawer, then verify identical background tick skips redraw.
     await loadSubscriptions({ background: true });
     const wrapBefore = viewEl.querySelector('.sp-matrix-wrap');
     assert.ok(wrapBefore, 'matrix scroll wrapper rendered');
     wrapBefore.scrollLeft = 35;
 
-    // Background tick with unchanged data skips redraw and keeps matrix scrollLeft and node.
     await loadSubscriptions({ background: true });
     assert.equal(viewEl.querySelector('.sp-matrix-wrap'), wrapBefore, 'unchanged tick skips Subscriptions redraw');
     assert.equal(wrapBefore.scrollLeft, 35);
 
-    // Background tick with changed data redraws and preserves matrix scrollLeft.
     util1 = 55;
     await loadSubscriptions({ background: true });
     const wrapAfter = viewEl.querySelector('.sp-matrix-wrap');

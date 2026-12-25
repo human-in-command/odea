@@ -1,4 +1,4 @@
-// Pure unit tests: the gateway seen from the thread (gateway-pure.js).
+
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -229,9 +229,7 @@ test('permissions normalization and FR/EN labels', () => {
   setAppLanguage('fr');
 });
 
-// The invitation message the host copies is built on the screen, in the
-// host's language, from the link, the code, the guide and the end date (#1798);
-// both places that copy it call this one function.
+// Both copy entry points share this builder in the host language (#1798).
 test('invitation message in the host language, FR and EN', () => {
   const prevLang = currentAppLanguage();
   const gw = {
@@ -260,8 +258,6 @@ test('invitation message in the host language, FR and EN', () => {
   }
 });
 
-// A gateway without code or guide still says what the link is, that it works
-// once and until when; nothing to send yields an empty message.
 test('invitation message without code or guide', () => {
   const prevLang = currentAppLanguage();
   const fmt = (iso) => iso.slice(0, 10);

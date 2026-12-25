@@ -1,9 +1,3 @@
-// Pure unit tests: "Pour toi" says who asks the question or request (name of the
-// session, then address and repository in small) and renders a pending enrollment
-// request (for-you-pure.js — no import, neither DOM nor network).
-//
-// COMMAND (from the repository root):
-//   node tests/front/for-you/for-you-card-author.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -18,8 +12,6 @@ function cas(nom, f) {
   n += 1;
   try { f(); } catch (e) { echecs += 1; console.error(`FAILED: ${nom}\n  ${e.message}`); }
 }
-
-// -- the author of a card --------------------------------------------------
 
 cas('own agent: plain role, full address and repository in small', () => {
   const a = P.cardAuthor({ handle: 'forge-demo-claude@host', session_code: 'zuduc',
@@ -87,10 +79,7 @@ cas('requestAuthor reads a join request', () => {
   assert.deepEqual(autrui, { name: 'zz', address: 'x-claude#zz', repo: null });
 });
 
-// -- an enrollment request -------------------------------------------------
-
-// no more age nor countdown in the body — the absolute timestamp is enough, the age
-// is computed client-side.
+// Age is computed client-side from requested_at (no age or countdown in body).
 const ENROL = { user_code: 'ABC-234', machine: 'laptop-de-x', kind: 'machine',
   requested_ip: '203.0.113.9', requested_at: '2026-10-08T14:40:00Z',
   expires_at: '2026-10-08T15:10:00Z' };

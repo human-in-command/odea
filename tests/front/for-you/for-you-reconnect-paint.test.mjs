@@ -1,4 +1,4 @@
-// Pure unit tests: reconnectPaintKey — the cut-off tool card is redrawn only on a real change.
+
 import test from 'node:test';
 import assert from 'node:assert/strict';
 

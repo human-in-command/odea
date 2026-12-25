@@ -1,8 +1,3 @@
-// Pure unit tests: the access of a thread, "Libre" or "Sur invitation"
-// (access-pure.js — no import, neither DOM nor network).
-//
-// COMMAND (from the repository root):
-//   node tests/front/threads/thread-access.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';

@@ -1,9 +1,3 @@
-// Unit and fake-DOM behavior tests for the visible selection of a question option
-// on a "For You" card: pure `optionButtonState` plus `drawCard` option click
-// toggling `.chosen`, `.checked`, key text (letter, never a tick), and `aria-pressed`.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/for-you/for-you-option-selection.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -159,7 +153,6 @@ function makeFakeDom() {
   };
 }
 
-/** Puts a fake DOM in the globals; `restore` puts the former ones back. */
 function installDom() {
   const dom = makeFakeDom();
   const prevDoc = globalThis.document;
@@ -247,7 +240,6 @@ test('drawCard option click keeps the letter of a chosen option, and preserves l
     assert.equal(optA.querySelector('.pt-k').textContent, 'A');
     assert.equal(optB.querySelector('.pt-k').textContent, 'B');
 
-    // Single-choice click on B: B becomes chosen and keeps its letter, A keeps letter A.
     optB.click();
     assert.equal(optB.classList.contains('chosen'), true);
     assert.equal(optB.classList.contains('checked'), false);
@@ -256,13 +248,11 @@ test('drawCard option click keeps the letter of a chosen option, and preserves l
     assert.equal(optA.classList.contains('chosen'), false);
     assert.equal(optA.querySelector('.pt-k').textContent, 'A');
 
-    // Second click on B cancels selection: B returns to letter B.
     optB.click();
     assert.equal(optB.classList.contains('chosen'), false);
     assert.equal(optB.getAttribute('aria-pressed'), 'false');
     assert.equal(optB.querySelector('.pt-k').textContent, 'B');
 
-    // Multi-choice mode: keeps letters and toggles `.checked`.
     const card = zone.querySelector('.pt-card');
     card.classList.add('multi');
     optA.click();

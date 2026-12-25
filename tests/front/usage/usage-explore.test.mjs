@@ -1,10 +1,3 @@
-// Unit tests for Usage exploration (#1381, points 5-8 of #1336):
-// - Filter state, Origin (paid/free/local), URL persistence, one-click slice clear
-// - Measure tooltips, null -> unknown (never 0), partial totals, total_input
-// - Rhythm chart: empty bars kept visible, active-intervals median label FR/EN,
-//   click/drag & mobile touch slice bounds, zero gold chart series
-// - Invariant: sum(sessions) == compare.total
-// - Notable sessions: role & thread first, no empty block when lineage/minutes absent
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -497,7 +490,6 @@ test('unknown measures format as unknown (never 0) and partial totals are labell
     setAppLanguage('fr');
   }
 
-  // All 5 measures and tooltips exist in FR & EN, plus exact PO median label.
   for (const m of EXPLORE_METRICS) {
     const meta = MEASURE_META[m];
     assert.ok(DICT.fr[meta.labelKey] && DICT.en[meta.labelKey]);
@@ -522,9 +514,8 @@ test('buildRhythmViewModel keeps empty bars, tracks unknown bars, positions medi
   assert.equal(vm.medianValue, 10);
   assert.ok(vm.medianPct != null && vm.medianPct > 0 && vm.medianPct <= 100);
 
-  // Touch/pointer drag math: right-to-left drag normalizes startBar <= endBar.
-  const idxStart = pointerRatioToBarIndex(240, 0, 300, 4); // bar 3
-  const idxEnd = pointerRatioToBarIndex(155, 0, 300, 4); // bar 2
+  const idxStart = pointerRatioToBarIndex(240, 0, 300, 4);
+  const idxEnd = pointerRatioToBarIndex(155, 0, 300, 4);
   assert.deepEqual(resolveDragSliceBounds(idxStart, idxEnd, 4), { startBar: 2, endBar: 3 });
   const range = sliceRangeFromBars(vm.bars, idxStart, idxEnd);
   assert.deepEqual(range, {
@@ -534,7 +525,6 @@ test('buildRhythmViewModel keeps empty bars, tracks unknown bars, positions medi
     sliceTo: '2026-12-20T09:00:00Z',
   });
 
-  // Color slots stay in 0..6.
   const slots = assignCompareColorSlots(resp.compare.rows);
   for (const slot of slots.values()) {
     assert.ok(slot >= 0 && slot <= 6);
@@ -546,7 +536,6 @@ test('Compare total strictly equals sum of Sessions in the slice and filter opti
   const inv = verifyCompareSessionsInvariant(resp.compare, resp.sessions);
   assert.equal(inv.matches, true, `unexpected invariant mismatch: ${inv.mismatches.join(', ')}`);
 
-  // Primary session title puts role first, then thread subject (never generic tool/agent name).
   assert.equal(sessionPrimaryTitle(resp.sessions[0], 'fr'), 'Chef de chantier');
   assert.equal(sessionPrimaryTitle(resp.sessions[1], 'fr'), 'Lot 3 Conso');
   assert.equal(compareRowDisplayLabel(resp.compare.rows[0], 'billing_tier', 'fr'), 'Payant');
@@ -582,7 +571,6 @@ test('mounted exploration UI renders no empty lineage/minute blocks when PR 2c f
       assert.equal(requestedUrls.length >= 1, true);
       assert.match(requestedUrls[0], /slice_from=2026-12-20T08%3A00%3A00Z/);
 
-      // Verify median label appears in Rhythm in both FR and EN regardless of host locale.
       const medianFr = findNodes(host, (n) => n.className && n.className.includes('ue-median-label'));
       assert.equal(medianFr.length, 1);
       assert.match(medianFr[0].textContent, /médiane des intervalles actifs/);
@@ -592,13 +580,11 @@ test('mounted exploration UI renders no empty lineage/minute blocks when PR 2c f
       assert.equal(medianEn.length, 1);
       assert.match(medianEn[0].textContent, /median of active intervals/);
 
-      // Verify no empty lineage or minute block exists anywhere when fields are absent.
       const lineages = findNodes(host, (n) => n.dataset && n.dataset.ueLineage === '1');
       const minutes = findNodes(host, (n) => n.dataset && n.dataset.ueMinutes === '1');
       assert.equal(lineages.length, 0);
       assert.equal(minutes.length, 0);
 
-      // One-click slice clear button in filter bar clears slice and syncs URL.
       const clearBtns = findNodes(host, (n) => n.dataset && n.dataset.ueClearSlice === '1');
       assert.equal(clearBtns.length, 1);
       clearBtns[0].dispatch('click');
@@ -683,7 +669,6 @@ test('buildExploreMinutesUrl omits empty bounds on default windows and caps span
   const def = defaultExploreFilter();
   assert.equal(buildExploreMinutesUrl(701, def), '/api/v3/usage/sessions/701/minutes');
 
-  // Slice within 6h preserves exact bounds.
   const sliced = {
     ...def,
     sliceFrom: '2026-12-20T08:00:00.000Z',
@@ -696,7 +681,6 @@ test('buildExploreMinutesUrl omits empty bounds on default windows and caps span
     '/api/v3/usage/sessions/701/minutes?from=2026-12-20T08%3A00%3A00.000Z&to=2026-12-20T10%3A00%3A00.000Z',
   );
 
-  // Custom range wider than 6h is bounded to the last 6h ending at `to`.
   const wideCustom = {
     ...def,
     window: /** @type {const} */ ('custom'),
