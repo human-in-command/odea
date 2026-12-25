@@ -1,5 +1,4 @@
-// the crown of islands and its glides (network-g5-pure.js): the smallest crown, an island that
-// shrinks as soon as a session leaves, emptied islands, arrivals. Pure: the clock is a parameter.
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { G5, GLIDE, layoutB2Perimeter, layoutG5 } from '../../../web/js/network/network-g5-pure.js';
@@ -23,7 +22,6 @@ const apart = (d) => {
   }
 };
 
-/** The full scene, then `left` only: at once, halfway, and once the glide is over. */
 function leave(left) {
   const full = lay([...AGORA, ...OTHERS], null, T0);
   const gone = lay(left, full.memory, T0 + 1000);
@@ -92,7 +90,6 @@ test('the survivors never crowd each other', () => {
 
 test('a handoff moves nothing', () => {
   const full = lay([...AGORA, ...OTHERS], null, T0);
-  // the heir keeps the chain, so the place, of its predecessor
   const heir = { ...AGORA[5], id: 's:agora#heir' };
   const after = [...AGORA.filter((s) => s !== AGORA[5]), heir, ...OTHERS];
   const d = lay(after, full.memory, T0 + 1000);

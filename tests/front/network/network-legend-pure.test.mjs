@@ -1,10 +1,4 @@
-// Pure unit tests: the legend texts follow the rendering in use (#2133). The Plain (épuré) and
-// City renderings are both offered, and the legend is built once: its thread and column lines
-// must be chosen per rendering, at each switch. The flags below are those of the renderings
-// (network-render-views.js: g5 and city).
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/network/network-legend-pure.test.mjs
+// Legend is built once per switch (#2133), so keys depend on active rendering flags.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -32,7 +26,6 @@ test('a rendering without the g5 layout shows no thread line', () => {
 });
 
 test('the forest, which draws no thread yet, shows no thread line', () => {
-  // the forest is the city's flags plus `forest` (network-render-views.js)
   const FORET = { ...VILLE, forest: true };
   assert.equal(threadsLegendKey(FORET), null);
 });
@@ -55,7 +48,6 @@ test('every key the choice can return exists in both languages', () => {
 });
 
 test('switching Plain to City and back hides the thread text and brings it back', () => {
-  // the order of the switch in the toolbar: the rendering changes, then the texts are chosen
   const suite = [EPURE, VILLE, EPURE].map((r) => threadsLegendKey(r));
   assert.deepEqual(suite, ['net.lg_g5', null, 'net.lg_g5']);
 });

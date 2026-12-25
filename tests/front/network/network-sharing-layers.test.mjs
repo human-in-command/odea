@@ -1,8 +1,3 @@
-// Pure unit tests: Network view sharing layers, organization summary, shared threads
-// list, and visibility filtering (share-pure.js).
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/network/network-sharing-layers.test.mjs
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -169,17 +164,14 @@ test('nodeVisibleUnderLayers respects layer toggles and sharedOnly filtering', (
   const teamEnv = { type: 'team', equipe: true };
   const orgEnv = { type: 'organization', organisation: true };
 
-  // Default layers: everything visible
   for (const item of [privateSession, lentSession, teammateSession, privateThread, sharedThread, humanNode, teammateNode, repoEnv, teamEnv, orgEnv]) {
     assert.equal(S.nodeVisibleUnderLayers(item, S.DEFAULT_NETWORK_LAYERS), true);
   }
 
-  // Individual layer toggles
   assert.equal(S.nodeVisibleUnderLayers(repoEnv, { ...S.DEFAULT_NETWORK_LAYERS, projects: false }), false);
   assert.equal(S.nodeVisibleUnderLayers(teamEnv, { ...S.DEFAULT_NETWORK_LAYERS, teams: false }), false);
   assert.equal(S.nodeVisibleUnderLayers(orgEnv, { ...S.DEFAULT_NETWORK_LAYERS, organization: false }), false);
 
-  // sharedOnly: hides private repos, private sessions, private threads; keeps shared items & humans
   const sharedOnly = { ...S.DEFAULT_NETWORK_LAYERS, sharedOnly: true };
   assert.equal(S.nodeVisibleUnderLayers(repoEnv, sharedOnly), false);
   assert.equal(S.nodeVisibleUnderLayers(privateSession, sharedOnly), false);

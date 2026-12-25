@@ -1,4 +1,4 @@
-// the presence of a guest in words.
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { presenceLine, guestsSig } from '../../../web/js/participants/guest-presence-pure.js';
@@ -35,10 +35,7 @@ test('guestsSig detects a mute guest waking up and read cursor progress without 
     presence: { etat: 'ecoute', depuis_s: 2, rythme_s: 21, lu_jusqu: 110963 },
   }];
 
-  // Change mute -> active: the signature changes -> `.ppl-guests` refreshes
   assert.notEqual(guestsSig(muet42), guestsSig(reponduActif));
-  // Two ticks 5 s apart without a change of text or state: stable signature -> zero DOM redraw
   assert.equal(guestsSig(reponduActif), guestsSig(actifTickSuivant));
-  // `lu_jusqu` moving forward or switching to `ecoute`: the signature changes -> immediate refresh
   assert.notEqual(guestsSig(reponduActif), guestsSig(luPlusLoin));
 });

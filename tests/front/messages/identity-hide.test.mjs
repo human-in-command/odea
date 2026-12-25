@@ -1,5 +1,4 @@
-// Unit and regression tests for identity helpers (string vs object values)
-// and thread-wide message hide labels.
+
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';

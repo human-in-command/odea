@@ -1,8 +1,5 @@
-// GH #920: every connectable tool (a provider runs it) has a mark of its own in every
-// screen that draws one: the icon sheet (tools.js: `icon` + ICONS), the Network view in
-// both renderings (network-icons.js) and the badge beside a participant
-// (participants-gauge.js) — all redrawn from the Subscriptions mark (tool-icons.js).
-// COMMAND: node --test tests/front/machines/tool-icons-parity.test.mjs
+// Every connectable tool must have its own icon across all rendering surfaces, derived from
+// web/js/machines/tool-icons.js (#920).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';

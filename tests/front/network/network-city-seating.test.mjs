@@ -1,5 +1,4 @@
-// Odea v2 — the places of the sessions of a city: crowns, where those a session
-// launched stand around it, those who talk side by side.
+
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { crownPlan } from '../../../web/js/network/network-city-seating-pure.js';

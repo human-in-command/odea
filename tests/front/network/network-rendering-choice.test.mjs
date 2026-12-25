@@ -1,5 +1,4 @@
-// the chosen rendering of the Network view is kept from one visit to the next
-// (network-rendering-choice.js), and only a rendering still offered is taken back.
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { keepRendering, keptRendering } from '../../../web/js/network/network-rendering-choice.js';

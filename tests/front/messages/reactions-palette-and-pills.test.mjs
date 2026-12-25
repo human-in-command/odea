@@ -1,9 +1,3 @@
-// Pure unit tests: emoji reactions on a message — the palette, the "who reacted"
-// text, the action of a click on a pill, what can receive a reaction, the path of the
-// action and the pills to redraw on the thread heartbeat.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -97,9 +91,7 @@ cas('pill fingerprint: changes with count, mine, and who', () => {
 cas('on heartbeat: only messages whose pills changed', () => {
   const affiches = new Map([[1, R.fingerprint([p('👍', [moi])])], [2, ''], [3, R.fingerprint([p('🙏', [cam])])]]);
   const carte = { 1: [p('👍', [moi])], 2: [p('🎉', [cam])] };
-  // 1: identical; 2: appears; 3: disappeared from the map, hence emptied.
   assert.deepEqual(R.toRedraw(affiches, carte), [2, 3]);
-  // a message out of view is not redrawn
   assert.deepEqual(R.toRedraw(new Map(), { 9: [p('👍', [moi])] }), []);
 });
 

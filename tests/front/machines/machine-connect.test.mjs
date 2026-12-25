@@ -1,5 +1,4 @@
-// Pure unit tests: "Connect a machine", and "Reconnect" on the card of one that no longer answers
-// (machine-connect-pure.js — neither DOM nor network).
+
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';

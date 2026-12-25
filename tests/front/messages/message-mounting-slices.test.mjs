@@ -1,10 +1,9 @@
-// the splitting into slices of the mounting of a thread (mounting-pure.js).
+
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { slice, EVERYTHING } from '../../../web/js/messages/mounting-pure.js';
 
-// Each rendering "lasts" `cout` ms on a fake clock.
 function monde(cout) {
   let t = 0;
   return { rendre: (i) => { t += cout; return i; }, maintenant: () => t };

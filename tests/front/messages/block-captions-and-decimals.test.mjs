@@ -1,11 +1,3 @@
-// Block captions rendered as inline Markdown, and the decimal mark of the short
-// hand-built numbers following the active language. Captions go through
-// messages.js (`renderInline`, the `inline` engine of `renderText` without the
-// block structure), mounted in a sandbox — a fake DOM, no browser (pattern of
-// katex-on-demand.test.mjs). The number formatters are pure modules, imported directly.
-//
-// COMMAND (from the repository root):
-//   node tests/front/messages/block-captions-and-decimals.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -31,8 +23,6 @@ const CHEMIN_MESSAGES = fileURLToPath(
   new URL('../../../web/js/messages/messages.js', import.meta.url));
 const CHEMIN_APP = fileURLToPath(
   new URL('../../../web/js/app.js', import.meta.url));
-
-// -- the sandbox ---------------------------------------------------------------
 
 class NoeudFaux {
   constructor(tag) {
@@ -105,16 +95,14 @@ function mondeNeuf() {
     this.type = type; Object.assign(this, opts); } };
 }
 
-// messages.js, a fresh instance per world; app.js evaluated once, without a query
-// (the boot stops on the /api/ui/session fetch that never answers).
+// app.js boot stops on /api/ui/session fetch that never answers; fresh messages.js per world.
 let mondes = 0;
 async function monterMessages() {
   if (mondes === 0) await import(CHEMIN_APP);
   return import(`${CHEMIN_MESSAGES}?monde=${++mondes}`);
 }
 
-// A flat view of a rendering: the tags met along the way and the assembled text. `inline`
-// hands back arrays nested one level deep (runs of text lines): everything is flattened.
+// inline returns nested arrays of text runs; flatten to inspect tags and text.
 function aplati(noeuds) {
   const aplat = (x) => (Array.isArray(x) ? x.flatMap(aplat) : [x]);
   const tags = [];
@@ -127,8 +115,6 @@ function aplati(noeuds) {
   for (const el of aplat(noeuds)) visite(el);
   return { tags, texte: aplat(noeuds).map((n) => n.textContent).join('') };
 }
-
-// -- captions: inline Markdown ---------------------------------------------------
 
 let M = null;
 await egalAsync('légende : gras, italique et code en ligne rendus, le reste reste du texte', async () => {
@@ -160,8 +146,6 @@ await egalAsync('légende : astérisque orphelin et chaîne vide ne lèvent pas'
   assert.deepEqual(M.renderInline(null), []);
 });
 
-// -- decimal mark of the short numbers ---------------------------------------------
-
 const A = await import(fileURLToPath(
   new URL('../../../web/js/activity/activity-pure.js', import.meta.url)));
 const S = await import(fileURLToPath(
@@ -172,8 +156,7 @@ const I = await import(fileURLToPath(
   new URL('../../../web/js/i18n/i18n-pure.js', import.meta.url)));
 
 egal('nombres courts : la virgule décimale suit la langue', () => {
-  // French first, said explicitly: app.js's boot in the sandbox above may have left
-  // another language on the shared i18n module.
+  // Set FR explicitly: app.js boot above may have changed the shared i18n language.
   I.setAppLanguage('fr');
   assert.equal(A.kTokens(9400), '9,4 k');
   assert.equal(S.maxText(1_500_000), '1,5 M');
@@ -190,6 +173,5 @@ egal('nombres courts : la virgule décimale suit la langue', () => {
 });
 
 console.log(`legendes-373 : ${n - echecs}/${n} cas verts`);
-// app.js, evaluated to mount messages.js, set its intervals: the loop does not drain on
-// its own, the exit is explicit.
+// app.js registers background intervals when mounting messages.js, so exit explicitly.
 process.exit(echecs ? 1 : 0);

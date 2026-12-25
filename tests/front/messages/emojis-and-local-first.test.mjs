@@ -25,7 +25,6 @@ test('QUICK_SET includes 😘, 😂 and 🔥, searches bisou and accepts any pas
   assert.ok(bisous.includes('💋'));
   assert.ok(bisous.includes('🥰'));
 
-  // Pasting a rare Unicode emoji absent from the catalog directly offers it first:
   const rare = filterEmojis('🦩');
   assert.equal(rare.length, 1);
   assert.equal(rare[0].items[0][0], '🦩');
@@ -63,10 +62,7 @@ test('createLocalMessage builds a non-reactable bubble while in flight', () => {
 });
 
 test('classifyPollMessages avoids duplicates once a local-first message has its id', () => {
-  // Nominal case: the POST has already put #102 in the DOM while an agent wrote #101.
-  // The next poll (?after=100) returns [#101, #102]:
-  // - #101 is added as new;
-  // - #102 is recognized in shownIds -> updated in place, NEVER duplicated!
+  // POST put #102 in DOM while agent wrote #101; poll returns both so #102 updates in place without duplicating.
   const pageItems = [
     { id: 101, author: { agent_type: 'claude-code' }, content: 'Blague !' },
     { id: 102, author: { agent_type: 'human' }, content: '😂' },

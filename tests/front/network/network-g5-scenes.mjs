@@ -1,13 +1,9 @@
-// Deterministic scenes for the G5 crossing tests: a seeded generator, no randomness at run time.
+// Deterministic seeded generator: no randomness at run time.
 function rng(seed) {
   let s = seed >>> 0;
   return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
 }
 
-/**
- * `repos` islands of 1..`maxSessions` sessions; per island some proper threads (the human in
- * a share of them) and `shared` threads across two or three repositories.
- */
 export function scene({ seed, repos, maxSessions = 5, own = 2, shared = 3, humanShare = 0.5, humans = 1 }) {
   const rand = rng(seed);
   const sessions = [], threads = [], byRepo = [];

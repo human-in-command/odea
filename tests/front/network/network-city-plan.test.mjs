@@ -1,4 +1,4 @@
-// where sessions and projects stand in the city (network-city-plan-pure.js).
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { placeGrounds, planCity } from '../../../web/js/network/network-city-plan-pure.js';

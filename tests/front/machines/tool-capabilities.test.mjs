@@ -1,7 +1,4 @@
-// Pure unit tests for the filterable "Tools & capabilities" view (#728, Lot 3):
-// Missing only (strictly unsupported), machine filter, subject pills, tool isolation &
-// lack counters, poll-free search, refresh filter reconciliation, and zero-icon/sphere guards.
-// COMMAND: node --test tests/front/machines/tool-capabilities.test.mjs
+
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -146,21 +143,17 @@ test('filterCapabilityRows: Missing only strictly keeps unsupported rows, suppor
   };
   const opts = { tools: ['codex', 'claude-code'], nameOf: (r) => names[r.id] || r.id };
 
-  // Missing only: only effort (unsupported), never permission (not_applicable) or models (unavailable).
   const onlyMissing = C.filterCapabilityRows(rows, { ...C.DEFAULT_CAP_FILTERS, onlyMissing: true }, opts);
   assert.deepEqual(onlyMissing.rows.map((r) => r.id), ['effort']);
   assert.equal(onlyMissing.hasActiveFilters, true);
 
-  // Isolating claude-code with Missing only yields 0 rows cleanly.
   const claudeMissing = C.filterCapabilityRows(rows, { ...C.DEFAULT_CAP_FILTERS, onlyMissing: true, tool: 'claude-code' }, opts);
   assert.deepEqual(claudeMissing.rows, []);
   assert.deepEqual(claudeMissing.activeTools, ['claude-code']);
 
-  // Subject filter keeps only matching subject.
   const talk = C.filterCapabilityRows(rows, { ...C.DEFAULT_CAP_FILTERS, subject: 'talk' }, opts);
   assert.ok(talk.rows.every((r) => r.subject === 'talk'));
 
-  // Accent- and case-insensitive search matches ability names.
   const search = C.filterCapabilityRows(rows, { ...C.DEFAULT_CAP_FILTERS, query: 'tache' }, opts);
   assert.deepEqual(search.rows.map((r) => r.id), ['effort']);
 });

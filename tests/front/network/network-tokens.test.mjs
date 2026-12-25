@@ -1,10 +1,3 @@
-// Pure unit tests: the tokens produced under the timeline — the step and history
-// request according to the period, grouping by slot of the timeline (Paris days
-// included), the title line (network-pure.js). No import in the tested module, neither
-// DOM nor network.
-//
-// COMMAND (from the repository root):
-//   node tests/front/network/network-tokens.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -48,15 +41,13 @@ cas('30 d and "all time": capped at the 7 kept days, truncated beyond', () => {
 cas('without a readable period, no query', () => {
   assert.equal(R.queryTokens(null, NOW), null);
   assert.equal(R.queryTokens({ buckets: 0, bucket_min: 5, since: iso(NOW) }, NOW), null);
-  // an unreadable `since` no longer condemns a period with slots — it is recomputed from
-  // the grid (36 × 5 min → 180 min requested).
   assert.deepEqual(R.queryTokens({ buckets: 36, bucket_min: 5, since: 'x' }, NOW),
     { since: 180, step: 5, tronquee: false });
 });
 
 cas('3 h: a slice counts at its midpoint, despite a few seconds offset', () => {
-  const since = NOW - 180 * MIN;          // 14:30:20
-  const d = since - 20000;                 // the history starts at 14:30:00
+  const since = NOW - 180 * MIN;
+  const d = since - 20000;
   const h = hist(5, [tr(d, 100), tr(d + 5 * MIN, 7), tr(d + 175 * MIN, 50)], [tr(d, 1)]);
   const out = R.tokensBySlice(h, fen(3, 5, 36, since));
   assert.equal(out.length, 36);
@@ -81,13 +72,14 @@ cas('7 d: four hours of history make one 4 h slice', () => {
 });
 
 cas('Paris days: Paris midnight, and the 25 h DST transition day', () => {
-  const since = Date.parse('2026-10-23T22:00:00Z');   // midnight, Saturday the 24th in Paris
+  const since = Date.parse('2026-10-23T22:00:00Z');
   const w = fen(720, 1440, 3, since);
+  // Paris DST winter transition: 2026-10-25T22:10Z = Sunday 23:10, 23:10Z = Monday 00:10.
   const h = hist(60, [
-    tr(Date.parse('2026-10-23T21:00:00Z'), 5),          // Friday evening: before
-    tr(Date.parse('2026-10-23T22:10:00Z'), 1),          // Saturday 00:10
-    tr(Date.parse('2026-10-25T22:10:00Z'), 2),          // Sunday 23:10 (winter time)
-    tr(Date.parse('2026-10-25T23:10:00Z'), 4),          // Monday 00:10
+    tr(Date.parse('2026-10-23T21:00:00Z'), 5),
+    tr(Date.parse('2026-10-23T22:10:00Z'), 1),
+    tr(Date.parse('2026-10-25T22:10:00Z'), 2),
+    tr(Date.parse('2026-10-25T23:10:00Z'), 4),
   ]);
   assert.deepEqual(R.tokensBySlice(h, w), [1, 2, 4]);
 });

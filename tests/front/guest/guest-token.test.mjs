@@ -10,7 +10,6 @@ import {
   takeToken,
 } from '../../../web/guest/guest-token-pure.js';
 
-// A minimal in-memory store with the Web Storage methods the module uses.
 function memoryStore(initial = {}) {
   const data = new Map(Object.entries(initial));
   return {
@@ -31,7 +30,6 @@ test('a guest signed in under the legacy key stays signed in and the key moves o
   assert.equal(takeToken(store), 'agt-old');
   assert.equal(store.getItem(TOKEN_KEY), 'agt-old');
   assert.equal(store.getItem(LEGACY_TOKEN_KEY), null);
-  // A second visit reads the current key only.
   assert.equal(takeToken(store), 'agt-old');
   assert.equal(store.getItem(LEGACY_TOKEN_KEY), null);
 });

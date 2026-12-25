@@ -1,6 +1,4 @@
-// the interface knows the `codex` tool everywhere a tool is hardcoded — label,
-// family (reason of the effort), icon and account of the scene, provider of the
-// plan tile.
+
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 

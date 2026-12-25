@@ -1,9 +1,3 @@
-// Pure unit tests: Network view collapsible cockpit state and handle summary
-// (network-cockpit-pure.js), plus behavioral check that opening a 1:1 thread dialog
-// collapses the right sharing cockpit.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/network/network-cockpit.test.mjs
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -34,7 +28,6 @@ test('toggleCockpit, selectCockpitTab and collapseCockpit transition cleanly', (
   const s4 = C.toggleCockpit(s3);
   assert.deepEqual(s4, { open: true, tab: 'shared' });
 
-  // Selecting an invalid tab falls back to layers and opens
   assert.deepEqual(C.selectCockpitTab(s3, 'bogus'), { open: true, tab: 'layers' });
 });
 

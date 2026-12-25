@@ -1,5 +1,4 @@
-// where sessions and projects stand (network-places-pure.js): the sessions present decide,
-// never the order they arrived in, and every one of them has a place, whatever their number.
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { G5, layoutG5, projectRadius, sessionSpacing } from '../../../web/js/network/network-g5-pure.js';
@@ -12,7 +11,6 @@ const project = (repo, n, from = 0) => Array.from({ length: n }, (_, i) => {
 const lay = (sessions, memory = null, now) => layoutG5(
   { sessions, threads: [], humans: [{ id: 'h' }] }, { memory, now, glideMs: 0 });
 
-/** The ground of a layout: where each session and each island stands. */
 const ground = (d) => ({
   sessions: [...d.sessions].map(([id, p]) => [id, p.x, p.z]).sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
   islands: d.islands.map((il) => [il.repo, il.x, il.z, il.R]).sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
@@ -20,7 +18,6 @@ const ground = (d) => ({
 
 const SCENE = [...project('atlas', 40), ...project('borealis', 7), ...project('cirrus', 1)];
 
-/** Reads the lists one after the other, each run gliding from the previous one. */
 function follow(reads) {
   let d = null;
   reads.forEach((sessions, i) => { d = lay(sessions, d && d.memory, T0 + i * 10_000); });
@@ -70,10 +67,8 @@ test('neighbor projects keep the same air between them', () => {
   }
 });
 
-/** Where a session stands in its project, apart from where the project stands. */
 const at = (d, s) => { const m = d.memory.sessions.get(s.id); return [m.lx, m.lz]; };
 
-/** The share of the other sessions that stand elsewhere in `after`, and how far they went on average. */
 function moved(before, after, others) {
   const trips = others.map((s) => {
     const [ax, az] = at(before, s), [bx, bz] = at(after, s);
@@ -101,7 +96,6 @@ for (const n of [30, 60]) {
 
 test('the heir of a handoff takes the place of its predecessor', () => {
   const list = project('atlas', 41);
-  // the heir has another identifier and keeps the chain and its start
   const heir = { ...list[7], id: 's:atlas#heir' };
   const relayed = lay(list.map((s, i) => (i === 7 ? heir : s))), before = lay(list);
   assert.deepEqual(at(relayed, heir), at(before, list[7]));

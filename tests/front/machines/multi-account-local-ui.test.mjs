@@ -1,7 +1,3 @@
-// Pure unit tests for multi-account UI controls, local provider cards, and
-// `subscription · tool` labels across Subscriptions and 3D Network view (#466).
-//
-// COMMAND (from the repository root): node --test tests/front/machines/multi-account-local-ui.test.mjs
 
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';

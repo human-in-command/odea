@@ -1,10 +1,3 @@
-// Pure unit tests: a ticked repository absent from disk — its box (greyed,
-// untickable, the reason said), its place in the group, the summary and the label of
-// the card, a server that does not say `manquant`, and the 409 `depot_manquant` said
-// plainly (machines-pure.js: neither DOM nor network).
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/machines/missing-repositories.test.mjs
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

@@ -1,9 +1,3 @@
-// Unit and behavior tests for Network scene resizing: pure decision (`nextHostResize`)
-// and live `ResizeObserver` wiring in `network-init.js` (ignoring 0x0 hidden hosts,
-// resizing G on real changes, and reframing without overriding user camera control).
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/network/network-resize.test.mjs
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -64,7 +58,6 @@ test('initGraph observes #scene with ResizeObserver, ignores 0x0, and reframes w
     const observer = env.resizeObservers.find((o) => o.targets.includes(dom.scene));
     assert.ok(observer, 'a ResizeObserver observes the scene host');
 
-    // Hidden area (0 x 0): writes nothing
     state.widths.length = 0;
     state.heights.length = 0;
     dom.scene.clientWidth = 0;
@@ -73,7 +66,6 @@ test('initGraph observes #scene with ResizeObserver, ignores 0x0, and reframes w
     assert.deepEqual(state.widths, [], '0 x 0 host writes no width');
     assert.deepEqual(state.heights, [], '0 x 0 host writes no height');
 
-    // Real resize: updates G dimensions and schedules non-forced reframe
     dom.scene.clientWidth = 1024;
     dom.scene.clientHeight = 640;
     graph.nodes.set('s:a', { id: 's:a', x: 0, y: 0, z: 0 });

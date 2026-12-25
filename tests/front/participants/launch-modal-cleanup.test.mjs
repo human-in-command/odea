@@ -1,9 +1,3 @@
-/*
- * Odea — launch-modal-cleanup.test.mjs: guards the progressive disclosure of the
- * "Launch an agent" modal — the compact, deduplicated account chips of the arbitration
- * banner (pure functions of model-selection-pure.js) and, by file reading, the folded
- * manual tool/model override and its FR/EN i18n parity.
- */
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -137,8 +131,7 @@ test('compactLaunchAccountSummary deduplicates providers regardless of case', ()
     ],
   };
   const chips = compactLaunchAccountSummary(view, NOW);
-  // Ascending sort puts "xAI Pro" (40) first; both OpenAI rows carry a reading, and the
-  // saturated 100% twin replaces the optimistic 80% one; unmeasured "xai" drops out.
+  // Saturated OpenAI (100%) replaces optimistic 80% and sorts after xAI Pro (40%); unmeasured xai drops.
   assert.deepEqual(chips.map((c) => c.libelle), ['xAI Pro', 'OpenAI']);
   assert.equal(chips[1].sature, true);
 });

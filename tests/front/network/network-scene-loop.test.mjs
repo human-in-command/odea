@@ -1,6 +1,3 @@
-// Pure unit tests: automatic suspension of the `requestAnimationFrame` loop outside
-// the `/reseau` view or when the tab is hidden (`creerBoucleScene` in
-// `network-pure.js`).
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -47,7 +44,6 @@ test('createSceneLoop: runs on /reseau, stops at 0 Hz elsewhere and resumes clea
   });
 
   assert.equal(boucle.reveiller(), true);
-  // Idempotent as long as a frame is already scheduled
   assert.equal(boucle.reveiller(), false);
   assert.equal(h.enAttente(), 1);
 
@@ -56,7 +52,6 @@ test('createSceneLoop: runs on /reseau, stops at 0 Hz elsewhere and resumes clea
   assert.deepEqual(dts, [16]);
   assert.equal(h.enAttente(), 1);
 
-  // Leaving `/reseau`: the next tick does nothing and no longer reschedules rAF
   visible = false;
   h.avancer(16);
   assert.equal(h.jouerSuivant(), true);
@@ -64,7 +59,6 @@ test('createSceneLoop: runs on /reseau, stops at 0 Hz elsewhere and resumes clea
   assert.equal(h.enAttente(), 0);
   assert.equal(boucle.active, false);
 
-  // Even after 10 seconds outside `/reseau`, the return resets `lastT` (no jump)
   h.avancer(10000);
   visible = true;
   assert.equal(boucle.reveiller(), true);

@@ -1,5 +1,4 @@
-// a name read under the mouse stays the target while the mouse stays there, though its card
-// opens elsewhere (network-tap-pure.js, `keptName`).
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { keptName } from '../../../web/js/network/network-tap-pure.js';

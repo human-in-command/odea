@@ -1,5 +1,4 @@
-// a single liveliness rule for the diamond of a thread and its lines. V =
-// max(recency, heat); the states are its tiers, the lines take their hue.
+
 import assert from 'node:assert/strict';
 
 const R = await import(new URL('../../../web/js/network/network-pure.js', import.meta.url));
@@ -12,15 +11,12 @@ function cas(nom, f) {
 
 const MIN = 60000, TAU = 20;
 const NOW = Date.parse('2026-10-20T13:43:00Z');
-// The 3 h window: 36 slots of 5 min.
 const W3 = { since: new Date(NOW - 180 * MIN).toISOString(), bucket_min: 5, buckets: 36 };
-/** The 3 h series of messages at the given ages (minutes). */
 function serie(ages) {
   const s = new Array(36).fill(0);
   for (const a of ages) s[Math.min(35, Math.floor((180 - a) / 5))] += 1;
   return s;
 }
-/** A live thread: its liveliness and its state. */
 function fil(ages) {
   const s = serie(ages);
   const derniere = ages.length ? Math.min(...ages) : null;
@@ -29,12 +25,11 @@ function fil(ages) {
   const V = R.liveliness(rec, chaleur);
   return { chaleur, rec, V, etat: R.livelinessState(V) };
 }
-/** `k` messages spread evenly from `de` to `a` minutes. */
 const rafale = (k, de, a) => Array.from({ length: k }, (_, i) => de + ((a - de) * i) / (k - 1));
 
 cas('67 messages in the hour, last one 16 min ago — active, bright lines', () => {
   const f = fil(rafale(67, 16, 76));
-  // what was happening: recency alone (the age of the last one) put it in pause
+  // Regression: recency alone marked a steady burst as paused while heat was > 0.9.
   assert.equal(R.livelinessState(f.rec), 'pause');
   assert.ok(f.chaleur > 0.9, `chaleur ${f.chaleur}`);
   assert.equal(f.etat, 'actif');
@@ -45,14 +40,13 @@ cas('a burst finished 70 min ago: recency is zero, heat alone holds it, at the s
   assert.equal(f.rec, 0);
   assert.equal(f.V, f.chaleur);
   assert.equal(f.etat, 'pause', `V ${f.V}`);
-  // one hour later, it has gone out
   const g = fil(rafale(67, 130, 175));
   assert.equal(g.etat, 'eteint', `V ${g.V}`);
 });
 
 cas('a single fresh message: active, and its lines as bright as its diamond', () => {
   const f = fil([1]);
-  assert.ok(f.chaleur < 0.4, `chaleur ${f.chaleur}`);   // the former line, almost cold
+  assert.ok(f.chaleur < 0.4, `chaleur ${f.chaleur}`);
   assert.ok(f.rec > 0.9);
   assert.equal(f.etat, 'actif');
 });
@@ -120,8 +114,8 @@ cas('liveliness: max of the two, clamped to [0, 1]', () => {
 cas('recency in replay: age of last spoken slice up to the cut', () => {
   const s = new Array(36).fill(0); s[10] = 3; s[20] = 1;
   assert.equal(R.recencyAt(s, 20, 5, 10, 60), 1);
-  assert.ok(Math.abs(R.recencyAt(s, 22, 5, 10, 60) - R.LIVELINESS.actif) < 1e-12);   // 10 min
-  assert.equal(R.recencyAt(s, 32, 5, 10, 60), 0);                                  // 60 min
+  assert.ok(Math.abs(R.recencyAt(s, 22, 5, 10, 60) - R.LIVELINESS.actif) < 1e-12);
+  assert.equal(R.recencyAt(s, 32, 5, 10, 60), 0);
   assert.equal(R.recencyAt(s, 15, 5, 10, 60), R.recency(25, 10, 60));
   assert.equal(R.recencyAt(s, 5, 5, 10, 60), 0, 'pas encore parlé');
   assert.equal(R.recencyAt(null, 5, 5), 0);

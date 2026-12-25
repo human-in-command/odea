@@ -1,10 +1,3 @@
-// the effort at spawn in the New session window — the pure logic of
-// machines-pure.js: which field per tool (select for claude-code, free field for
-// zcode, nothing for cursor), the options, the prefill with Odea's default, and
-// what the body of POST …/lancer carries. Neither DOM nor network.
-//
-// COMMAND (from the repository root):
-//   node tests/front/machines/spawn-effort-field.test.mjs
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -17,8 +10,6 @@ const CLAUDE = { tool: 'claude-code', efforts: ['low', 'medium', 'high', 'xhigh'
   default_effort: 'medium' };
 const ZCODE = { tool: 'zcode', efforts: null, default_effort: 'high' };
 const CURSOR = { tool: 'cursor-agent', efforts: [], default_effort: null };
-
-// -- champEffort: which field per tool --------------------------------------------------
 
 test('effortField: claude-code, a select of levels, Odea default preselected', () => {
   const c = P.effortField(CLAUDE);
@@ -51,8 +42,7 @@ test('effortField: default outside served levels preselects nothing', () => {
 });
 
 test('effortField: malformed levels and defaults are discarded, not served', () => {
-  // The server's form (`RE_RAISONNEMENT`): a "two words" level, empty or with a
-  // character outside the dialect, offers nothing — no field.
+  // Matches server effort token rule: invalid tokens (spaces, empty, punctuation) disable the field.
   assert.equal(P.effortField({ tool: 'claude-code', efforts: ['deux mots', '', 'high!'],
     default_effort: 'high' }), null);
   const z = P.effortField({ tool: 'zcode', efforts: null, default_effort: ' pas bien ' });
@@ -60,8 +50,6 @@ test('effortField: malformed levels and defaults are discarded, not served', () 
   assert.deepEqual(P.effortField({ tool: 'zcode', efforts: null, default_effort: 'high_2-x' }),
     { genre: 'libre', defaut: 'high_2-x' });
 });
-
-// -- effortCorps: what POST …/lancer carries ---------------------------------------------
 
 test('effortBody: set value is sent, empty or blank sends nothing (default applies)', () => {
   assert.deepEqual(P.bodyEffort('high'), { reasoning: 'high' });

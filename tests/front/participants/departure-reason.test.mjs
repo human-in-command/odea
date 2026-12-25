@@ -1,8 +1,3 @@
-// Pure unit tests: leaving a thread with a reason — the mandatory reason (200 characters at
-// most, counter). departure-pure.js: neither DOM nor network.
-//
-// COMMAND (from the repository root):
-//   node tests/front/participants/departure-reason.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -18,8 +13,6 @@ function cas(nom, f) {
   n += 1;
   try { f(); } catch (e) { echecs += 1; console.error(`FAILED: ${nom}\n  ${e.message}`); }
 }
-
-// -- the reason -------------------------------------------------------------------------
 
 cas('reason: 200 characters at most', () => { assert.equal(D.CAUSE_MAX, 200); });
 

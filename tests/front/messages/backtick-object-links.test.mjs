@@ -1,9 +1,3 @@
-// Pure unit and fake-DOM tests: Odea object links wrapped in single backticks render as
-// clickable chips (refs-pure.js `resolveInlineCodeRef` + markdown-pure.js `parseMarkdownChunks`
-// + messages.js `messageEl` rendering). Neither real browser nor network.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/messages/backtick-object-links.test.mjs
 
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -120,17 +114,14 @@ test('unresolved, thread-mismatched and malformed references stay code (return n
     '`[[card:42/999]]`',
   ]);
   for (const raw of [
-    // Server-checked missing (unknown or inaccessible)
     '[[thread:999]]',
     '[[msg:42/999|secret]]',
     '[[doc:42/999]]',
     '[[card:42/999]]',
-    // Thread mismatch
     '[[msg:99/101]]',
     '[[doc:99/3]]',
     '[[doc:99/17]]',
     '[[card:99/102]]',
-    // Malformed syntax
     '[[thread:42/1]]',
     '[[msg:0]]',
     '[[msg:42/0]]',

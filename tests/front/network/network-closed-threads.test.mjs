@@ -1,6 +1,4 @@
-// the Network view no longer draws closed threads; the sessions that only hold on to
-// them leave with them, unless they are working. Live only: in replay, everything
-// stays.
+
 import assert from 'node:assert/strict';
 
 const R = await import(new URL('../../../web/js/network/network-pure.js', import.meta.url));
@@ -11,9 +9,6 @@ function cas(nom, f) {
   try { f(); } catch (e) { echecs += 1; console.log(`# ÉCHEC : ${nom}\n#   ${e.message.split('\n')[0]}`); }
 }
 
-/** Thread 1 open: a, b (b also member of closed thread 2). Thread 2 closed: b, c, d.
- *  Thread 3 closed: e alone, Emma wrote there. Thread 4 open: f mute member.
- *  g: alive, without a thread over the period. */
 function fenetre() {
   const s = (code) => ({ code, session_id: code.charCodeAt(0), state: 'ecoute', messages: 1 });
   return {

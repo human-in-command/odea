@@ -1,4 +1,4 @@
-// the instant the forest looks at (network-forest-time-pure.js)
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { backed, barPart, played } from '../../../web/js/network/network-forest-time-pure.js';

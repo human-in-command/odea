@@ -1,5 +1,3 @@
-// Shared DOM, ResizeObserver, canvas, and Three.js stubs for behavioral tests of the
-// Network screen modules. Zero filesystem reads.
 
 function matchSimple(el, part) {
   if (!el || el.nodeType !== 1) return false;

@@ -1,13 +1,3 @@
-// Pure unit tests: the Network view shows a new repository without reloading.
-// network-pure.js imports nothing (neither DOM nor network):
-//  1. a rebuild deferred by a drag does not consume the node signature, and the
-//     period reframing is not lost;
-//  2. the drag comes back to false for sure (end, cancel, loss of focus, guard
-//     delay) and warns when it ends;
-//  3. a new node outside the frame is spotted (without forced reframing).
-//
-// COMMAND (from the repository root):
-//   node tests/front/network/network-pure.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -24,7 +14,6 @@ function cas(nom, f) {
   try { f(); } catch (e) { echecs += 1; console.error(`ÉCHEC : ${nom}\n  ${e.message}`); }
 }
 
-// --- 1. decide: rebuild and reframing ---------------------------
 const e0 = () => R.rebuildState();
 const entree = (o) => ({ signature: 'a', nodesSig: 'n1', glissement: false,
   framed: true, periodChanged: false, ...o });
@@ -81,7 +70,6 @@ cas('multiple reads during drag, then end: a single catch-up', () => {
 
 cas('deferred period change: period reframing is not lost', () => {
   const a = R.decide(e0(), entree({}));
-  // same set of nodes, but different signature (links), period changed
   const b = R.decide(a.state, entree({ signature: 'b', glissement: true, periodChanged: true }));
   assert.equal(b.reconstruire, false);
   const c = R.decide(b.state, entree({ signature: 'b', periodChanged: false }));
@@ -103,7 +91,6 @@ cas('decide does not mutate the received state', () => {
   R.decide(s, entree({ signature: 'z', glissement: true }));
 });
 
-// --- 2. drag: back to false for sure ----------------------------
 function horloge() {
   let t = 0; const taches = [];
   return {
@@ -185,7 +172,6 @@ cas('restarting after end: a new guard starts', () => {
   assert.equal(fins.length, 2);
 });
 
-// --- 3. new node outside the frame ---------------------------------------
 cas('newIds: what is in current and not in previous', () => {
   assert.deepEqual([...R.newIds(new Set(['a', 'b']), ['b', 'c', 'd'])].sort(), ['c', 'd']);
   assert.deepEqual([...R.newIds(new Set(), ['a'])], ['a']);
@@ -217,8 +203,6 @@ cas('outOfFrame: a single point out is enough; empty or non-finite = no signal',
   assert.equal(R.outOfFrame([{ x: NaN, y: 0, z: 0 }]), false);
 });
 
-
-// --- arriving on the view only replays the last seconds ---
 
 cas('reading: first read only requests the resumption window', () => {
   const s = R.createReading();
@@ -256,7 +240,7 @@ cas('reading: at exact threshold, tracking continues', () => {
 cas('reading: a failed read does not advance cursors', () => {
   const s = R.createReading();
   R.recordReading(s, { last_id: 5, delivered_at: 'a' }, 1000);
-  R.prepareReading(s, 3000);  // failure: no noterLecture
+  R.prepareReading(s, 3000);
   assert.deepEqual(R.prepareReading(s, 5000).params, ['after=5', 'delivered_after=a']);
 });
 

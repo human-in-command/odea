@@ -1,16 +1,9 @@
-// The participants window ("Nouveau fil" and "+ Ajouter", participant-picker.js, #2108):
-// opening it builds its context, and the launch panel draws its model picker at construction,
-// so `ctx.modelPicker` must already be on the context when `createLaunch` runs. Fake DOM
-// (network-test-helpers.mjs), real modules, network stubbed.
-//
-// COMMAND (from the repository root):
-//   TZ=UTC node --test tests/front/participants/participant-picker-context.test.mjs
+// Regression #2108: buildLaunchPanel reads ctx.modelPicker during construction, so it must already be set.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { installFakeDom } from '../network/network-test-helpers.mjs';
 
-// The people read answers an empty directory (no organization, no team); other reads, empty.
 installFakeDom({
   fetchHandler: async (url) => {
     const body = String(url).includes('/api/v3/ui/people')

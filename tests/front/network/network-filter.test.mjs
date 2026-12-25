@@ -63,7 +63,6 @@ test('a session shown for a wake-up only brings the threads that have one', () =
   ];
   const armed = new Set(['armed']);
   assert.deepEqual([...keptNodes(new Set(), links, [], new Set(['s1']), armed)].sort(), ['armed', 's1']);
-  // two filters: the union of what each shows
   assert.deepEqual([...keptNodes(new Set(['s2']), links, [], new Set(['s1']), armed)].sort(), ['armed', 's1', 's2', 'work']);
 });
 

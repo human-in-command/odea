@@ -1,8 +1,3 @@
-// Pure unit tests: an ignored and unticked repository leaves "À approuver" for the
-// group's `ignores` list; ticked, it stays where it is.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/machines/ignored-repositories.test.mjs
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

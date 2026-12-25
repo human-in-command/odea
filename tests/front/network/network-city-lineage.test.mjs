@@ -1,4 +1,4 @@
-// who launched whom in the city (network-city-lineage-pure.js).
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { inTheAir, launchersOf, lineOf, newborn } from '../../../web/js/network/network-city-lineage-pure.js';

@@ -1,6 +1,4 @@
-// Pure unit tests: compact progressive-disclosure Machines list view model (#728, Lot 1)
-// (machines-list-pure.js — neither DOM nor network).
-// COMMAND: node --test tests/front/machines/machines-list.test.mjs
+
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';

@@ -1,5 +1,4 @@
-// keepPlaces(…, ended) (network-view-state.js): the forest keeps every session of the period in
-// the scene, the ended ones and those of closed threads included.
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';

@@ -1,9 +1,3 @@
-// the order of the offered tools (that of the server) and the default choice, which
-// is never a deprecated tool. Pure logic of machines-pure.js — neither DOM nor
-// network.
-//
-// COMMAND (from the repository root):
-//   node tests/front/machines/spawn-tool-order.test.mjs
 
 import assert from 'node:assert/strict';
 import test from 'node:test';

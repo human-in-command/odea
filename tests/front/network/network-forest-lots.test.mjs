@@ -1,5 +1,4 @@
-// what the forest of time is made of (network-forest-lots-pure.js): stems, branches, heads,
-// lights and glows from where the columns stand; the points of its framing and its hours.
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { forestLots, forestPoints, hourMarks, leftReach, groveLights } from '../../../web/js/network/network-forest-lots-pure.js';
@@ -68,6 +67,6 @@ test('the scale marks each round hour under the instant shown', () => {
   const at = new Date(2026, 0, 5, 14, 30).getTime(), marks = hourMarks(400, at, 4 * 36e5);
   assert.deepEqual(marks.map((m) => new Date(m.at).getHours()), [11, 12, 13, 14]);
   assert.equal(marks[0].y, 50);
-  // 14:00 is 25 units under 14:05 at the top: its text would touch it
+  // 14:00 is 25 units below 14:05 at the top, so its label would collide and is skipped.
   assert.equal(new Date(hourMarks(400, at - 25 * 60 * 1000, 4 * 36e5).at(-1).at).getHours(), 13);
 });

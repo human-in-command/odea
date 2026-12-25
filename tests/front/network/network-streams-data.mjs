@@ -1,6 +1,4 @@
-// The island used by the streams, tiers and stability tests, copied here so they depend on nothing
-// outside the repository. Session 0 launched the sessions 1, 2, 4 and 5; 1-2-3 and 4-5 are two
-// streams of local pairs; 6 sits in two wide threads across both streams; 7 only speaks with a human.
+
 export const SESSIONS = [
   { id: 0, code: 'r0', spawnParentCode: null },
   { id: 1, code: 'a1', spawnParentCode: 'r0' },

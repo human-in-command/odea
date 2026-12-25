@@ -1,5 +1,4 @@
-// The "facts" line of the open card (network-pure.js) and the behavioral wiring of
-// session cards and tooltips (network-tags.js, network-tips.js).
+
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -61,7 +60,6 @@ test('session card carries details, mouse tooltip stays silent, and hovered card
     assert.equal(tip.hidden, false, 'touch tap on individual session opens the tooltip');
     assert.ok(tip.querySelector('.tt-facts'), 'touch tooltip renders session details');
 
-    // Verify resolveTags toggles 'hovered' BEFORE measuring offsetWidth/offsetHeight.
     let hoveredWhenMeasured = false;
     Object.defineProperty(cardEl, 'offsetWidth', {
       configurable: true,

@@ -1,9 +1,3 @@
-// Pure unit tests: the Machines screen as cards — session rings, bar per repository,
-// inventory footer, line under the title (machines-pure.js — no import, neither DOM
-// nor network).
-//
-// COMMAND (from the repository root):
-//   node tests/front/machines/machines-cards.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';

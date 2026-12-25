@@ -1,9 +1,3 @@
-// Pure unit tests for 3D Network compass orientation (angular barycenter placement
-// and non-overlapping circular relaxation for team quarters, teammates, standalone
-// peers, and external guests outside the organization ring).
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/network/network-compass-orientation.test.mjs
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -20,11 +14,9 @@ test('circularMeanAngle handles wrap-around across +/-PI, weights, and cancellat
   assert.equal(G.circularMeanAngle([]), null);
   assert.equal(G.circularMeanAngle([0, Math.PI]), null);
 
-  // Two angles straddling the +/-PI seam should average near +/-PI, never near 0.
   const seam = G.circularMeanAngle([Math.PI - 0.15, -Math.PI + 0.15]);
   assert.ok(angularDistance(seam, Math.PI) < 1e-6);
 
-  // Weighted average pulls toward the heavier angle.
   const weighted = G.circularMeanAngle([0, Math.PI / 2], [3, 1]);
   assert.ok(weighted > 0 && weighted < Math.PI / 4);
 });
@@ -40,7 +32,6 @@ test('resolveCompassSlots separates identical targets symmetrically without over
   const mid = G.circularMeanAngle([two[0].center, two[1].center]);
   assert.ok(angularDistance(mid, 0.7) < 1e-6);
 
-  // Three point-like guest slots colliding at the +/-PI seam.
   const seamGuests = G.resolveCompassSlots([
     { id: 'g1', span: 0, target: Math.PI - 0.05 },
     { id: 'g2', span: 0, target: -Math.PI + 0.05 },
@@ -76,9 +67,7 @@ test('teammate and team quarter sharing threads with a repo at angle alpha are p
     ],
     threads: [
       { id: 't:1', msgs: 10, members: ['s:r1', 's:ext1'], human: false, shared: true, teamId: 10 },
-      // Human-only teammate (no external session) linked via humans[].threads on repo-west.
       { id: 't:2', msgs: 8, members: ['s:r2'], human: true, shared: true, teamId: 20 },
-      // Standalone partner sharing with repo-south.
       { id: 't:3', msgs: 6, members: ['s:r3', 's:ext3'], human: false, shared: true, teamId: null },
     ],
     humans: [
@@ -104,14 +93,12 @@ test('teammate and team quarter sharing threads with a repo at angle alpha are p
   const q10 = d.b2.quarters.find((q) => q.id === 10);
   const q20 = d.b2.quarters.find((q) => q.id === 20);
 
-  // Each team quarter and teammate sits near its shared repo, never opposite.
   assert.ok(angularDistance(q10.aMid, ang1) < 0.45, `q10=${q10.aMid.toFixed(2)} vs repo=${ang1.toFixed(2)}`);
   assert.ok(angularDistance(sat1.angle, ang1) < 0.45);
   assert.ok(angularDistance(q20.aMid, ang2) < 0.45, `q20=${q20.aMid.toFixed(2)} vs repo=${ang2.toFixed(2)}`);
   assert.ok(angularDistance(sat2.angle, ang2) < 0.45);
   assert.ok(angularDistance(sat3.angle, ang3) < 0.45, `sat3=${sat3.angle.toFixed(2)} vs repo=${ang3.toFixed(2)}`);
 
-  // Zero overlap between any two satellite circles.
   for (let i = 0; i < d.b2.satellites.length; i++) {
     for (let j = i + 1; j < d.b2.satellites.length; j++) {
       const a = d.b2.satellites[i];
@@ -158,11 +145,9 @@ test('multiple teams sharing the same repo separate cleanly without overlap whil
   const hotIsland = d.islands.find((i) => i.repo === 'hot-repo');
   const alpha = Math.atan2(hotIsland.z, hotIsland.x);
 
-  // Combined circular mean of the 3 quarters sits right on alpha.
   const clusterMean = G.circularMeanAngle(d.b2.quarters.map((q) => q.aMid));
   assert.ok(angularDistance(clusterMean, alpha) < 0.15, `clusterMean=${clusterMean.toFixed(2)} vs alpha=${alpha.toFixed(2)}`);
 
-  // All 3 quarters are strictly disjoint.
   for (let i = 0; i < d.b2.quarters.length; i++) {
     for (let j = i + 1; j < d.b2.quarters.length; j++) {
       const a = d.b2.quarters[i];
@@ -175,7 +160,6 @@ test('multiple teams sharing the same repo separate cleanly without overlap whil
     }
   }
 
-  // Zero overlapping satellite circles.
   for (let i = 0; i < d.b2.satellites.length; i++) {
     for (let j = i + 1; j < d.b2.satellites.length; j++) {
       const a = d.b2.satellites[i];
@@ -209,7 +193,6 @@ test('external guests stay strictly outside orgR and orient at the barycenter of
     humans: [
       { id: 'h:me', invite: false, teammate: false },
       { id: 'h:p-1', invite: false, teammate: true, peerName: 'Core Member' },
-      // Three guests on beta-repo, plus one guest on gamma-repo.
       { id: 'h:guest-b1', invite: true, teammate: false, threads: ['t:beta'] },
       { id: 'h:guest-b2', invite: true, teammate: false, threads: ['t:beta'] },
       { id: 'h:guest-b3', invite: true, teammate: false, threads: ['t:beta'] },
@@ -226,18 +209,15 @@ test('external guests stay strictly outside orgR and orient at the barycenter of
   const guestIds = ['h:guest-b1', 'h:guest-b2', 'h:guest-b3', 'h:guest-g1'];
   const guestPos = guestIds.map((id) => ({ id, ...d.humans.get(id) }));
 
-  // Every guest sits strictly OUTSIDE orgR.
   for (const g of guestPos) {
     const r = Math.hypot(g.x, g.z);
     assert.ok(r > d.b2.orgR + 30, `guest ${g.id} radius ${r.toFixed(1)} not outside orgR=${d.b2.orgR.toFixed(1)}`);
   }
 
-  // Single guest on gamma-repo is oriented right near gamma.
   const gGamma = d.humans.get('h:guest-g1');
   const gGammaAng = Math.atan2(gGamma.z, gGamma.x);
   assert.ok(angularDistance(gGammaAng, gamma) < 0.25, `guest-g1=${gGammaAng.toFixed(2)} vs gamma=${gamma.toFixed(2)}`);
 
-  // Three guests on beta-repo cluster around beta and never overlap.
   const betaGuestAngs = ['h:guest-b1', 'h:guest-b2', 'h:guest-b3'].map((id) => {
     const p = d.humans.get(id);
     return Math.atan2(p.z, p.x);
@@ -253,7 +233,6 @@ test('external guests stay strictly outside orgR and orient at the barycenter of
   }
 });
 
-// A view with three islands and guests, with or without teams (`sharing`).
 function guestScene(sharing) {
   return {
     sessions: [
@@ -289,7 +268,6 @@ test('without a team ring, guests sit at the edge of the islands, whether teams 
   assert.equal(absent.b2, undefined);
   assert.deepEqual(guestPositions(hidden), guestPositions(absent));
 
-  // The ring: just outside the circle of my islands.
   const ringR = shown.b2.myCircleR + G.G5.guestMargin;
   for (const i of absent.islands) assert.ok(Math.hypot(i.x, i.z) + i.R < ringR);
   const angles = guestPositions(absent).map((p) => {
@@ -299,13 +277,11 @@ test('without a team ring, guests sit at the edge of the islands, whether teams 
   for (let i = 0; i < angles.length; i++) {
     for (let j = i + 1; j < angles.length; j++) assert.ok(angularDistance(angles[i], angles[j]) >= 0.24);
   }
-  // Towards the island of their thread.
   const beta = absent.islands.find((i) => i.repo === 'beta-repo');
   const pair = G.circularMeanAngle(angles.slice(0, 2));
-  // the guest of the thread without session, in front of the human, may push them aside a little
+  // A guest on a sessionless thread sits near the human and can nudge the human slightly aside.
   assert.ok(angularDistance(pair, Math.atan2(beta.z, beta.x)) < 0.45);
 
-  // Teams shown: the guests stay beyond them, as before.
   for (const p of guestPositions(shown)) assert.ok(Math.hypot(p.x, p.z) > shown.b2.orgR + 30);
 });
 
@@ -315,7 +291,7 @@ test('without a team ring, guests do not drift from one refresh to the next', ()
   for (let k = 1; k <= 5; k++) {
     const input = guestScene(null);
     input.humans.reverse();
-    for (const f of input.threads) f.msgs += k * 7;   // messages resize the threads
+    for (const f of input.threads) f.msgs += k * 7;
     const d = G.layoutG5(input, { memory, now: 1000 + k * 20000 });
     memory = d.memory;
     guestPositions(d).forEach((p, i) => {

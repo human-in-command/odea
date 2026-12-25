@@ -1,5 +1,4 @@
-// where sessions stand in the city (network-city-places-pure.js): around who launched them,
-// whatever they are doing; a seat once taken is kept while the page is open.
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { markThen, cityWorkAt, CITY_WIDTHS, cityWorkShare, seatCity, cityContextAt, cityContextShare, citySleepShare, cityWidth, writtenCounts } from '../../../web/js/network/network-city-places-pure.js';
@@ -7,7 +6,6 @@ import { G5, projectRadius } from '../../../web/js/network/network-g5-pure.js';
 
 let born = 0;
 const session = (code, launcher = null) => ({ id: `s:${code}`, code, chain: code, launcher, started: ++born });
-/** A lead, and `leaves` sessions it launched. */
 const team = (code, leaves, launcher = null) => [session(code, launcher),
   ...Array.from({ length: leaves }, (_, i) => session(`${code}-${i}`, code))];
 

@@ -1,9 +1,3 @@
-// Human teammate presence (online / recent / offline) and golden human-to-thread links in the
-// 3D Network view: i18n parity, formatting, thread links, teammate collection, tooltip/card
-// presence rendering, and compass orientation.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/network/human-presence-teammate.test.mjs
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

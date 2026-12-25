@@ -1,4 +1,4 @@
-// when each session last called its model before a replayed instant (network-city-past-pure.js).
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { blockOf, callsOf, lastCall, pastRead } from '../../../web/js/network/network-city-past-pure.js';

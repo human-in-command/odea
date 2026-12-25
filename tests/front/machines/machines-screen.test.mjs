@@ -1,7 +1,4 @@
-// Pure unit tests: one screen for the machines — what the directory (tools, projects,
-// sessions) and the administration pages (tokens, identities, removed machines) put
-// together: the cards, the quiet ones, the removed ones; and the line under the title
-// of the Subscriptions screen (machines-pure.js — neither DOM nor network).
+
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';

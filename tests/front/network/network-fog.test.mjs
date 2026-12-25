@@ -1,5 +1,4 @@
-// the fog of the Network view clears when the camera backs away — zooming out to see
-// everything no longer veils the scene.
+
 import assert from 'node:assert/strict';
 
 const R = await import(new URL('../../../web/js/network/network-pure.js', import.meta.url));
@@ -10,7 +9,6 @@ function cas(nom, f) {
   try { f(); } catch (e) { echecs += 1; console.log(`# ÉCHEC : ${nom}\n#   ${e.message.split('\n')[0]}`); }
 }
 
-// The FogExp2 veil on an object at `d` from the camera.
 const voile = (densite, d) => 1 - Math.exp(-((densite * d) ** 2));
 const BASE = 0.0011;
 
@@ -25,7 +23,7 @@ cas('zoomed out, scene center keeps the veil of usual distance', () => {
     const v = voile(R.fogDensity(BASE, recul), recul);
     assert.ok(Math.abs(v - habituel) < 1e-9, `recul ${recul} : voile ${v.toFixed(3)} au lieu de ${habituel.toFixed(3)}`);
   }
-  // What the user saw: at fixed density, 93 % veil at 1,500.
+  // Regression baseline: at fixed density, 93% veil at 1,500 hid the scene.
   assert.ok(voile(BASE, 1500) > 0.9);
 });
 

@@ -1,16 +1,5 @@
-// The golden positions of layoutG5: the fixtures were captured from the function as it was
-// on main (tests/front/fixtures/g5-*.json), before any of its code moved; the cold ones were
-// recaptured when the crown began to order its islands around the human (network-g5-around-pure.js). Every branch is
-// covered — the cold crown, the cold B2 perimeter, the anchored second run, an island lost
-// (ghost, shrink, glide at start/mid/end), an island arriving, a tightened ring — and each
-// chain feeds the previous run's memory back, like the view does between two ticks.
-//
-// The comparison is bit-exact: layoutG5 is deterministic (its clock is a setting), so the
-// same operations in the same order give the same floats. A moved pixel is a different
-// float and this file goes red.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/network/network-g5-golden.test.mjs
+// Bit-exact golden tests for deterministic layoutG5 (clock injected): any moved pixel fails.
+// Cold fixtures (tests/front/fixtures/g5-*.json) were captured after ordering islands around the human.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -20,7 +9,6 @@ import { layoutG5 } from '../../../web/js/network/network-g5-pure.js';
 
 const DIR = fileURLToPath(new URL('../fixtures/', import.meta.url));
 
-/** Maps and the structures built on them, as plain JSON. */
 const canon = (v) => {
   if (v instanceof Map) return { __map: [...v.entries()].map(([k, val]) => [canon(k), canon(val)]) };
   if (Array.isArray(v)) return v.map(canon);

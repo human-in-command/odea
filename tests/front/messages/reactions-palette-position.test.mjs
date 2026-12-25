@@ -1,11 +1,3 @@
-// Unit and regression tests for emoji reaction palette portal placement:
-// - places below the trigger button when space permits,
-// - flips above the trigger button when near the bottom viewport edge,
-// - clamps horizontally and vertically within viewport padding,
-// - mounts desktop palette on document.body and closes on external scroll via bindMenu.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/messages/reactions-palette-position.test.mjs
 
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -83,7 +75,6 @@ test('keeps left >= padding when viewport is narrower than palette', () => {
 });
 
 test('clamps top within viewport when neither above nor below fully fits', () => {
-  // More space above than below: flips above and clamps top to padding.
   const above = computePalettePosition(
     { top: 250, bottom: 272, left: 200, right: 228 },
     { width: 256, height: 340 },
@@ -93,7 +84,6 @@ test('clamps top within viewport when neither above nor below fully fits', () =>
   assert.equal(above.placement, 'above');
   assert.equal(above.top, 8);
 
-  // More space below than above: stays below and clamps inside viewport.
   const below = computePalettePosition(
     { top: 40, bottom: 62, left: 200, right: 228 },
     { width: 256, height: 340 },
@@ -354,13 +344,11 @@ test('reactions.js mounts desktop palette as a body portal and closes on externa
   assert.equal(palette.style.left, '272px');
   assert.equal(anchor.getAttribute('aria-expanded'), 'true');
 
-  // Scrolling inside the palette itself keeps it open.
   const innerRow = palette.querySelector('.ligne');
   assert.ok(innerRow);
   doc.dispatchCaptureScroll(innerRow);
   assert.equal(palette.parentNode, doc.body, 'internal scroll must not close palette');
 
-  // Scrolling an external container closes the portal and resets aria-expanded.
   doc.dispatchCaptureScroll(threadScroller);
   assert.equal(palette.parentNode, null, 'external scroll must remove palette from body');
   assert.equal(anchor.getAttribute('aria-expanded'), 'false');
