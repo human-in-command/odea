@@ -129,7 +129,7 @@ const forYouQuestionColumnsSQL = `
 		       COALESCE(NULLIF(BTRIM(m.content), ''), NULLIF(BTRIM(m.summary), ''), ''),
 		       m.summary, m.options, m.recommended, m.created_at,
 		       rs.received_at, rs.started_at, rs.eta_minutes, qr.remind_at, m.confidences, m.stakes,
-		       ps.display_name`
+		       ps.display_name, rc.slot, rc.color`
 
 const forYouQuestionJoinsSQL = `
 		FROM messages m
@@ -144,6 +144,9 @@ const forYouQuestionJoinsSQL = `
 		LEFT JOIN gateways gw ON gw.agent_id = m.author_agent AND gw.thread_id = m.thread_id
 		LEFT JOIN repositories pj ON pj.id = m.project_id AND pj.owner_user_id = $1
 		LEFT JOIN repositories ps ON ps.id = COALESCE(pj.merged_into_id, pj.id)
+		LEFT JOIN repo_colors rc ON rc.owner_user_id = $1 AND rc.repo = aa.repo
+		  AND (am.owner_user_id = $1 OR am.owner_user_id IS NULL)
+		  AND aa.repo NOT IN ('', 'aucun')
 `
 
 func (r *UIRepo) loadForYouPendingRequests(ctx context.Context, userID int64) ([]uiports.UIPendingRequest, []forYouPendingReqMeta, []int64, error) {
@@ -203,6 +206,7 @@ func scanForYouQuestion(row pgx.Rows, userID int64, extra ...any) (uiports.UIPen
 		confidences []byte
 		stakes      *string
 		projectName *string
+		colorHex    *string
 	)
 	dest := []any{
 		&item.MessageID, &item.ThreadID, &item.ThreadSubject, &teamID,
@@ -211,7 +215,7 @@ func scanForYouQuestion(row pgx.Rows, userID int64, extra ...any) (uiports.UIPen
 		&item.Content, &summary, &item.Options,
 		&item.Recommended, &item.CreatedAt,
 		&item.ReceivedAt, &item.StartedAt, &item.ETAMinutes, &item.RemindAt,
-		&confidences, &stakes, &projectName,
+		&confidences, &stakes, &projectName, &item.ColorSlot, &colorHex,
 	}
 	if err := row.Scan(append(dest, extra...)...); err != nil {
 		return item, nil, fmt.Errorf("scan pending request: %w", err)
@@ -223,6 +227,7 @@ func scanForYouQuestion(row pgx.Rows, userID int64, extra ...any) (uiports.UIPen
 	item.Confidences = confs
 	item.Stakes = derefText(stakes)
 	item.ProjectName = derefText(projectName)
+	item.ColorHex = derefText(colorHex)
 	item.Summary = derefText(summary)
 	item.AuthorAgentType = authorType
 	if authorID > 0 && authorOwner > 0 && authorOwner != userID && !isGuest && !domain.IsHumanAgentType(authorType) && !domain.IsGuestAgentType(authorType) {

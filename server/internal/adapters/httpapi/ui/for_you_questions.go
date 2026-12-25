@@ -80,6 +80,13 @@ func ForYouQuestionOf(q uiports.UIPendingRequest, now time.Time) ForYouQuestionJ
 		ThreadID:          q.ThreadID,
 		ThreadSubject:     q.ThreadSubject,
 	}
+	if repo := q.AuthorRepo; repo != nil && *repo != "" && *repo != "aucun" {
+		slot := domain.RepoColorSlotFromKey(*repo)
+		if q.ColorSlot != nil {
+			slot = *q.ColorSlot
+		}
+		out.ColorSlot, out.ColorHex = &slot, q.ColorHex
+	}
 	out.Confidences = q.Confidences
 	out.ProjectName = q.ProjectName
 	if s := apiv3.CardStakes(q.Stakes); s.Valid() {
