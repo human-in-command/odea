@@ -274,7 +274,7 @@ func nextBlockStatus(row contentports.BlockEditRow, choices []domain.DeckChoice,
 	switch {
 	case deckState == domain.DeckStateReviewed:
 		return domain.UndecidedBlockStatus(choices)
-	case deckState == domain.DeckStateReady && domain.IsBlockDecided(row.Status):
+	case answerIsOfAnEarlierWording(row) && domain.IsBlockDecided(row.Status):
 		// In-place versioning: keep the old verdict in block_versions at the
 		// current version and reset the block status to to_review so the
 		// reviewer sees the updated version with its previous verdict and diff.
@@ -285,8 +285,12 @@ func nextBlockStatus(row contentports.BlockEditRow, choices []domain.DeckChoice,
 	return status
 }
 
+func answerIsOfAnEarlierWording(row contentports.BlockEditRow) bool {
+	state := domain.DeckState(row.DeckState)
+	return state == domain.DeckStateReady || (state == domain.DeckStateDraft && row.DeckRound > 1)
+}
+
 func (s *Service) writeBlockEdit(ctx context.Context, w blockEditWrite) error {
-	deckState := domain.DeckState(w.row.DeckState)
 	round, err := s.openNextVersion(ctx, w.actor, w.deckID)
 	if err != nil {
 		return err
@@ -304,7 +308,7 @@ func (s *Service) writeBlockEdit(ctx context.Context, w blockEditWrite) error {
 		return err
 	}
 	// an edited content asks the decision of its panel again, as an edited panel does
-	delivered := deckState == domain.DeckStateReviewed || deckState == domain.DeckStateReady
+	delivered := domain.DeckState(w.row.DeckState) == domain.DeckStateReviewed || answerIsOfAnEarlierWording(w.row)
 	return s.askPanelAgain(ctx, w.in.BlockID, w.in.AgentID, w.in.SessionID, w.now,
 		func(status string, choices []domain.DeckChoice) bool { return delivered || sentBack(status, choices) })
 }

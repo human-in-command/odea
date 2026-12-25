@@ -78,6 +78,23 @@ func TestTheNextVersionKeepsWhatTheReaderStillHasInHand(t *testing.T) {
 	}
 }
 
+func TestASectionShowsWhenOnlyAContentOfItsPanelLeft(t *testing.T) {
+	t.Parallel()
+	same := "same"
+	section, panel := int64(8), int64(3)
+	then := []Block{{ID: 8, Content: &same}, {ID: 3, Content: &same, SectionID: &section}, {ID: 4, Content: &same, PanelID: &panel}}
+	for i := range then {
+		then[i].RecordedAt = 2
+	}
+	view := NewDeckVersionView(DeckVersionViewInput{
+		Base: then, Shown: []Block{{ID: 8, Content: &same}, {ID: 3, Content: &same, SectionID: &section}},
+		Sends: []DeckSend{{Round: 1, At: time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)}}, Version: 2,
+	})
+	if view == nil || len(view.Hidden) != 0 {
+		t.Fatalf("view: %+v", view)
+	}
+}
+
 func TestAnEarlierVersionIsReadWithTheRemarksStillOpen(t *testing.T) {
 	t.Parallel()
 	got := WithRemarksOf([]Block{{ID: 1}, {ID: 2}}, []Block{{ID: 2, Remarks: []BlockRemark{{ID: 9}}}})

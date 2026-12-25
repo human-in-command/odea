@@ -63,11 +63,6 @@ func NewDeckVersionView(in DeckVersionViewInput) *DeckVersionView {
 			kept[panel] = true
 		}
 	}
-	for _, b := range in.Shown {
-		if b.SectionID != nil && kept[panelOf(b)] {
-			kept[*b.SectionID] = true
-		}
-	}
 	view := &DeckVersionView{Since: since, Hidden: []int64{}, Removed: []RemovedPanel{}}
 	for _, b := range in.Base {
 		if live[b.ID] {
@@ -77,6 +72,11 @@ func NewDeckVersionView(in DeckVersionViewInput) *DeckVersionView {
 			view.Removed = append(view.Removed, RemovedPanel{ID: b.ID, Excerpt: blockExcerpt(b)})
 		} else {
 			kept[*b.PanelID] = true
+		}
+	}
+	for _, b := range in.Shown {
+		if b.SectionID != nil && kept[panelOf(b)] {
+			kept[*b.SectionID] = true
 		}
 	}
 	for _, b := range in.Shown {
