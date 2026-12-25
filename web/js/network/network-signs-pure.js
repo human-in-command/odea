@@ -27,7 +27,7 @@ export function sessionSign(session, lifetimeMin, now) {
   if (s.working && s.handoffAwaitingNote) return 'note';
   if (s.working) return 'working';
   const last = Date.parse(s.lastCallAt || '');
-  if (!Number.isFinite(lifetimeMin) || !(/** @type {number} */ (lifetimeMin) > 0) || Number.isNaN(last)) return 'cold';
+  if (!Number.isFinite(lifetimeMin) || !(/** @type {number} */ (lifetimeMin) > 0) || Number.isNaN(last)) return 'warm';
   return now < last + /** @type {number} */ (lifetimeMin) * 60_000 ? 'warm' : 'cold';
 }
 

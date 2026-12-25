@@ -74,7 +74,8 @@ test('the passed forces: work, a short rest, a long rest, hibernation, then plai
 });
 
 test('a living session keeps the forces of its passed stretches: only the state of the instant is the column\'s', () => {
-  const l = life({ activity: [[T0, 4], [T0 + 10 * 60000, 0]], working: false });
+  const measured = new Date(T0 + 10 * 60000).toISOString();
+  const l = life({ activity: [[T0, 4], [T0 + 10 * 60000, 0]], working: false, sess: { state: 'busy', hibernated: false, metrics: { measured_for: measured, measured_at: measured } } });
   const chain = chainsOf([l])[0];
   const pieces = piecesOf(chain, T0, NOW, NOW);
   assert.ok(pieces.some((p) => p.force === FORCE.work));
