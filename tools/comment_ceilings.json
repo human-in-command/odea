@@ -71,7 +71,7 @@
   "server/internal/adapters/valkey": 105,
   "server/internal/app": 316,
   "server/internal/app/auth": 128,
-  "server/internal/app/content": 565,
+  "server/internal/app/content": 564,
   "server/internal/app/incidents": 6,
   "server/internal/app/machines": 43,
   "server/internal/app/memory": 41,

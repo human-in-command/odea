@@ -6,8 +6,6 @@ import (
 	"strings"
 )
 
-// readerRound is the version a screen names with "?round=". The public routes take
-// none: their calls bear on the version the reader reads.
 func readerRound(r *http.Request) *int {
 	if !strings.HasPrefix(r.URL.Path, "/api/v3/ui/") {
 		return nil

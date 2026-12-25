@@ -43,10 +43,4 @@ func TestReaderVersionGestures(t *testing.T) {
 	if !GestureMovesDeck("draft", 3, 2) {
 		t.Error("version 2 is still the one read while 3 is a draft")
 	}
-	if got := AnsweredRoundAfter(named(3), 2); got != 3 {
-		t.Errorf("the last answered version went back to %d", got)
-	}
-	if got := AnsweredRoundAfter(nil, 2); got != 2 {
-		t.Errorf("first answer: got %d", got)
-	}
 }

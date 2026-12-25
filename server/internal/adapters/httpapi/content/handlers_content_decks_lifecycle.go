@@ -47,6 +47,13 @@ func (h *Handler) handleArchiveDeck(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
+	if done && actor.Kind == domain.ActorOperator {
+		deck, err = h.deps.Content.DeckOnScreen(r.Context(), actor, threadID, deck, readerRound(r))
+		if err != nil {
+			httpx.WriteError(w, r, h.deps.Logger, err)
+			return
+		}
+	}
 	effectiveMode, myRemarks, tells, err := h.deckArchivePrecheck(r.Context(), actor, threadID, deck, actorAgentID, done)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)

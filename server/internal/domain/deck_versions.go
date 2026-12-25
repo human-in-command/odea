@@ -1,6 +1,9 @@
 package domain
 
-import "time"
+import (
+	"fmt"
+	"time"
+)
 
 // Round 0: the message names no version and covers them all.
 type DeckSend struct {
@@ -41,15 +44,22 @@ func ReaderRound(state string, round int, named *int) int {
 	return *named
 }
 
-func AnsweredRoundAfter(previous *int, sent int) int {
-	if previous != nil && *previous > sent {
-		return *previous
-	}
-	return sent
-}
-
 func GestureMovesDeck(state string, round, sent int) bool {
 	return sent >= max(DeckRoundForHuman(state, round, round), 1)
+}
+
+func DeckSendNote(threadID, deckID int64, sent, current int, draft bool) string {
+	if current <= 1 {
+		return ""
+	}
+	note := fmt.Sprintf("Answered on version %d.", sent)
+	switch {
+	case current <= sent:
+		return note
+	case draft:
+		return note + fmt.Sprintf(" Version %d is a draft not sent yet: `odea deck ready %d %d` sends it.", current, threadID, deckID)
+	}
+	return note + fmt.Sprintf(" Version %d has been delivered since.", current)
 }
 
 type DeckRoundAnswer struct {
