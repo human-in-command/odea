@@ -1,4 +1,4 @@
-// the organization the People screen opens without a choice.
+
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';

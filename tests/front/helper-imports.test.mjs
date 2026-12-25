@@ -1,5 +1,4 @@
-// Every helper exported by warm-hibernate-pure.js that a web/js module calls
-// must be imported or declared there (a missing import is a ReferenceError at run time).
+// Missing warm-hibernate-pure.js imports only fail at run time with ReferenceError.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';

@@ -1,10 +1,3 @@
-// Pure unit tests: in an open document, a click (block, status, bubble) redrew the
-// column and recreated images and diagrams; the scroll put back on the shortened column
-// went up, then down again. The rendered bodies are kept from one rendering to the
-// next.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/decks/deck-render-cache.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -69,8 +62,6 @@ test('an attachment frame changes with the attachment, or when it is no longer a
   assert.notEqual(T.attachmentKey(pdf), T.attachmentKey({ ...pdf, attachment: { ...pdf.attachment, deleted: true } }));
 });
 
-// a re-read (agent answer, V2) redraws the page; what was being read comes back to the
-// same place on screen, even if some content grew above.
 test('the read passage stays in place when a block grows above', () => {
   const avant = [{ key: 'b1', top: -900 }, { key: 't1|P|a', top: -40 }, { key: 't1|P|b', top: 120 }, { key: 't1|P|c', top: 300 }];
   const reperes = T.readingMarkers(avant, 800);
@@ -86,6 +77,5 @@ test('the commented passage comes first; a changed read text yields to the next 
   assert.equal(T.readOffset(reperes, [{ key: 't1|P|b2', top: 100 }, { key: 'mneuve', top: 450 }]), 30);
   assert.equal(T.readOffset(T.readingMarkers(avant, 800), [{ key: 't1|P|b2', top: 100 }, { key: 't1|P|c', top: 510 }]), 10);
   assert.equal(T.readOffset(reperes, [{ key: 'autre', top: 0 }]), null);
-  // a single long paragraph on screen: the innermost one started above
   assert.deepEqual(T.readingMarkers([{ key: 'b1', top: -2000 }, { key: 't1|P|long', top: -300 }], 800).map((r) => r.key), ['t1|P|long']);
 });

@@ -1,8 +1,3 @@
-// a review deck reopened after the human's feedback only shows what is new — each
-// block under its section title, sections without anything new disappear. Pure.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/decks/deck-since-feedback.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';

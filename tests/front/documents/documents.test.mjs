@@ -1,10 +1,3 @@
-// Pure unit tests: the documents of a thread — the single list of documents
-// (Markdown and review decks) from newest to oldest, the "Documents" card of the
-// rail, deleting a deposit. Exchanged files are no longer card lines (the bottom
-// line and the layer grid carry them, tests/front/documents/thread-documents-layer.test.mjs).
-//
-// COMMAND (from the repository root):
-//   node tests/front/documents/documents.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -40,7 +33,6 @@ cas('merge: single list, newest to oldest', () => {
   const l = D.merge(
     [doc(1, '2026-10-01T10:00:00Z'), doc(2, '2026-10-05T10:00:00Z')],
     [pj(7, '2026-10-03T10:00:00Z', 'image/png'), pj(8, '2026-10-09T10:00:00Z', 'application/zip')]);
-  // attachments are no longer card lines.
   assert.deepEqual(l.map((x) => x.key), ['d2', 'd1']);
 });
 
@@ -57,10 +49,8 @@ cas('merge: empty or missing lists, useful fields of each line', () => {
   assert.equal(d.taille, undefined);
   assert.equal(x.genre, 'travail');
   assert.equal(x.blocks, 4);
-  assert.deepEqual(x.author, { name: 'agent' }); // the deck is dated and signed by its owner
+  assert.deepEqual(x.author, { name: 'agent' });
 });
-
-// -- deleting a deposit (confirmation, interface route) ------------------------------------
 
 cas('deletion: UI route by kind', () => {
   assert.equal(D.deletionPath(88, 'texte', 41), '/api/v3/ui/threads/88/documents/41');
@@ -75,7 +65,7 @@ cas('deletion: question says what and that it is permanent', () => {
   assert.match(q, /document/);
   assert.match(q, /définitiv|irréversible/i);
   const p = D.deletionQuestion({ genre: 'pdf', title: 'devis.pdf' });
-  assert.match(p, /fichier/); // no longer "pièce jointe"
+  assert.match(p, /fichier/);
   assert.match(p, /« devis\.pdf »/);
 });
 
@@ -83,8 +73,6 @@ cas('deletion: success and button label', () => {
   assert.equal(D.deleteLabel({ genre: 'texte' }), 'Supprimer le document');
   assert.equal(D.deleteLabel({ genre: 'zip' }), 'Supprimer le fichier');
 });
-
-// -- the "Documents" card of the rail ------------------------------------------------------
 
 cas('card: thread documents, 5 most recent and "+ N others" — details in thread-documents-layer.test.mjs', () => {
   const lignes = D.merge(

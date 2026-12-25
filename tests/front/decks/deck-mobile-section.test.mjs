@@ -1,8 +1,4 @@
-// The phone page of a deck: drawing a card finds the section it belongs to and shows its
-// title above the card (#2036). Runs the screen module on a minimal DOM.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/decks/deck-mobile-section.test.mjs
+
 import test from 'node:test';
 import assert from 'node:assert/strict';
 

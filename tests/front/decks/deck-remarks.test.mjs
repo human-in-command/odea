@@ -1,11 +1,3 @@
-// Pure unit tests: commenting a document along the text — the anchor drawn from a
-// selection (rendered text, context before and after), the passage found again in
-// the rendered text, the remarks on the same passage gathered in one card, the
-// margin without overlap, the number of remarks per heading and what the agent
-// reads back.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/decks/deck-remarks.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -17,7 +9,6 @@ test('rendered text: segments end to end, one space between touching blocks', ()
   const m = T.segmentsText([{ t: 'Titre', jump: true }, { t: 'Un ', jump: true }, { t: 'mot', jump: false }, { t: 'a', jump: true }, { t: 'b', jump: true }]);
   assert.equal(m.text, 'Titre Un mot a b');
   assert.deepEqual(m.starts, [0, 6, 9, 13, 15]);
-  // a space already there is not doubled
   assert.equal(T.segmentsText([{ t: 'a\n', jump: true }, { t: 'b', jump: true }]).text, 'a\nb');
 });
 
@@ -118,7 +109,6 @@ test('margin: each card opposite its passage, without overlap, global ones at th
 
 test('chosen card is directly opposite; others move up above', () => {
   assert.deepEqual(T.placeMargin([{ y: 300, h: 100 }, { y: 350, h: 60 }, { y: 360, h: 50, active: true }], 20, 10), [180, 290, 360]);
-  // without room above the floor, the stack starts again from the floor and goes down
   assert.deepEqual(T.placeMargin([{ y: 100, h: 100 }, { y: 150, h: 60 }, { y: 160, h: 50, active: true }], 20, 10), [20, 150, 220]);
   // an input opened in the chosen card, it stays opposite; only the top card is overlapped
   assert.deepEqual(T.placeMargin([{ y: 100, h: 100 }, { y: 150, h: 60 }, { y: 160, h: 50, active: true }], 20, 10, true), [20, 90, 160]);

@@ -1,10 +1,3 @@
-// Pure unit tests: after a successful action, the page updates without reloading.
-// `api()` (core.js) emits "odea:change" with the scope of the action, read in a
-// pure table (change-pure.js — no import, neither DOM nor network); each view
-// decides, through the same table, whether it re-reads itself.
-//
-// COMMAND (from the repository root):
-//   node tests/front/core/change-signals.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -21,7 +14,6 @@ function cas(nom, f) {
 }
 
 const p = (m, chemin_, corps) => P.actionScope(m, chemin_, corps);
-// The views re-read for a scope, sorted (order does not matter).
 const vues = (portee, ctx) => [...P.affectedViews(portee, ctx)].sort();
 const FILS = { vue: 'threads', filOuvert: 7 };
 
@@ -271,7 +263,6 @@ cas('views: no scope, no view', () => {
   assert.deepEqual(vues(null, FILS), []);
 });
 
-// Asynchronous: awaited before the report.
 async function casAsync(nom, f) {
   n += 1;
   try { await f(); } catch (e) { echecs += 1; console.error(`ÉCHEC : ${nom}\n  ${e.message}`); }

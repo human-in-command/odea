@@ -1,12 +1,3 @@
-// Pure unit tests: attached audio is recognized and played in the thread. Accepted
-// types and their extensions, rendering of an audio attachment (player, no preview
-// requested from the server), kind of a pending file (browser announcement or
-// extension, never for an ADTS .aac), labels of the line and the carrier, route of
-// the playback token. The server remains the judge of the type on the bytes:
-// test_audio_146.py.
-//
-// COMMAND (from the repository root):
-//   node tests/front/attachments/audio-attachment-rendering.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -49,7 +40,6 @@ cas('pending file kind', () => {
   assert.equal(P.fileKind({ name: 'son.wav', type: 'audio/x-wav' }), 'audio');
   // The server does not recognize a bare ADTS: no player promised.
   assert.equal(P.fileKind({ name: 'son.aac', type: '' }), 'fichier');
-  // a .txt is text, read in the thread.
   assert.equal(P.fileKind({ name: 'note.txt', type: '' }), 'texte');
 });
 

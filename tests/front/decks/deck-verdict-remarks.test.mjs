@@ -1,12 +1,3 @@
-// Unit and DOM behavior tests:
-// - Pure merge helpers preserve saved remarks, previous_verdict, and open_proposals
-// - Block draft store survives verdict updates and re-reads
-// - Inline card and modal textareas flush live drafts via syncLiveDrafts() on draw() and decide()
-// - decide() merges partial block responses via mergeBlockUpdate(), and sendRemark() in
-//   decks-remark-send.js and decks-screen-remarks.js preserves remarks via mergeBlockRemark()
-//
-// COMMAND (from the repository root):
-//   LANG=en_US.UTF-8 node --test tests/front/decks/deck-verdict-remarks.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -353,7 +344,6 @@ test('mergeBlockUpdate preserves saved remarks, previous_verdict, and open_propo
     open_proposals: [7, 8],
   };
 
-  // Single-block status endpoints return an updated block with empty remarks and proposals
   const serverResponse = {
     id: 42,
     version: 2,
@@ -369,7 +359,6 @@ test('mergeBlockUpdate preserves saved remarks, previous_verdict, and open_propo
   assert.deepEqual(merged.previous_verdict, known.previous_verdict);
   assert.deepEqual(merged.open_proposals, [7, 8]);
 
-  // Toggling verdict back to to_review or switching to a rating choice keeps remarks intact
   const toggled = mergeBlockUpdate(merged, { id: 42, version: 3, status: 'to_review', remarks: [] }, { preserveProposals: true });
   assert.equal(toggled.status, 'to_review');
   assert.equal(toggled.version, 3);
@@ -385,14 +374,12 @@ test('replaceBlock preserves existing remarks when incoming block omits or empti
     { id: 2, version: 1, status: 'to_review', remarks: [] },
   ];
 
-  // Partial block response with empty remarks array
   const afterVerdict = replaceBlock(blocks, { id: 1, version: 2, status: 'rating_5', remarks: [] });
   assert.equal(afterVerdict[0].status, 'rating_5');
   assert.equal(afterVerdict[0].version, 2);
   assert.deepEqual(afterVerdict[0].remarks, [r1]);
   assert.equal(afterVerdict[1], blocks[1]);
 
-  // Non-empty remarks from server are authoritative
   const afterFull = replaceBlock(afterVerdict, { id: 1, version: 3, status: 'kept', remarks: [r1, r2] });
   assert.deepEqual(afterFull[0].remarks, [r1, r2]);
 });
@@ -402,17 +389,14 @@ test('mergeBlockRemark keeps prior remarks and appends the new remark without du
   const r2 = { id: 2, body: 'Second comment' };
   const known = { id: 5, version: 1, status: 'to_review', remarks: [r1], open_proposals: [3] };
 
-  // Server returns partial block without remarks alongside the created remark
   const withPartialBlock = mergeBlockRemark(known, { id: 5, version: 2, status: 'to_redo', remarks: [] }, r2);
   assert.equal(withPartialBlock.status, 'to_redo');
   assert.deepEqual(withPartialBlock.remarks, [r1, r2]);
   assert.deepEqual(withPartialBlock.open_proposals, [3]);
 
-  // Server returns full block already containing r2: do not duplicate
   const withFullBlock = mergeBlockRemark(known, { id: 5, version: 2, status: 'to_redo', remarks: [r1, r2] }, r2);
   assert.deepEqual(withFullBlock.remarks, [r1, r2]);
 
-  // Server returns only remark without block
   const withoutBlock = mergeBlockRemark(known, null, r2);
   assert.deepEqual(withoutBlock.remarks, [r1, r2]);
 });
@@ -423,7 +407,6 @@ test('block draft text survives verdict updates and re-reads', () => {
   assert.equal(d.has(42), true);
   assert.equal(d.read(42), 'Draft note typed before clicking rating');
 
-  // Simulating a block status update in state does not clear the draft store
   const blocks = [{ id: 42, version: 1, status: 'to_review', remarks: [] }];
   const updated = replaceBlock(blocks, { id: 42, version: 2, status: 'kept', remarks: [] });
   assert.equal(updated[0].status, 'kept');
@@ -645,17 +628,14 @@ test('draw() and decide() flush live inline/modal drafts via syncLiveDrafts and 
       read: () => {},
     });
 
-    // 1. Initial draw renders the inline textarea [data-bloc="42"][data-f="ta42"].
     drawApi.draw(true);
     const inlineTa = center.querySelector('textarea[data-bloc="42"][data-f="ta42"]');
     assert.ok(inlineTa);
 
-    // Mutate inline textarea value without firing input event: draw() must flush via syncLiveDrafts().
     inlineTa.value = 'Inline draft before redraw';
     drawApi.draw(true);
     assert.equal(brs.read(42), 'Inline draft before redraw');
 
-    // 2. Close inline composer, open block modal, locate modal textarea [data-bloc="42"][data-f="mta42"].
     state.openInputs.delete(42);
     brs.keep(42, '');
     drawApi.draw(true);
@@ -664,7 +644,6 @@ test('draw() and decide() flush live inline/modal drafts via syncLiveDrafts and 
     const modalTa = bModal.querySelector('textarea[data-bloc="42"][data-f="mta42"]');
     assert.ok(modalTa);
 
-    // Mutate modal textarea value without firing input event and call decide().
     modalTa.value = 'Modal draft before verdict';
     await decideApi.decide(42, 'kept', false, true);
 
@@ -672,7 +651,6 @@ test('draw() and decide() flush live inline/modal drafts via syncLiveDrafts and 
     assert.equal(requests[0].url, '/api/v3/ui/threads/9/blocks/42/status');
     assert.deepEqual(requests[0].body, { status: 'kept', version: 1, silent: true });
 
-    // Live modal draft survived decide() + redraw, and remarks/proposals/previous_verdict were kept.
     assert.equal(brs.read(42), 'Modal draft before verdict');
     assert.equal(state.blocks[0].status, 'kept');
     assert.equal(state.blocks[0].version, 2);
@@ -727,7 +705,6 @@ test('sendRemark in decks-remark-send and decks-screen-remarks preserves prior r
     };
     const block = (id) => state.blocks.find((b) => b.id === id) || null;
 
-    // 1. Margin sendRemark preserves existingRemark and appends remark 201.
     const send = createRemarkSend({
       state,
       tid: 9,
@@ -741,7 +718,6 @@ test('sendRemark in decks-remark-send and decks-screen-remarks preserves prior r
     assert.deepEqual(state.blocks[0].remarks.map((r) => r.id), [101, 201]);
     assert.deepEqual(state.blocks[0].open_proposals, [3]);
 
-    // 2. Remarks panel composer send click preserves [101, 201] and appends remark 202.
     const composition = globalThis.document.createElement('div');
     const right = globalThis.document.createElement('aside');
     const headRem = globalThis.document.createElement('div');
@@ -866,7 +842,6 @@ test('each further content has its own comment button, and what is written on it
     assert.equal(count(el.querySelector('.trv-part').querySelector('.trv-dec'), 'button'), 3, 'its two choices and its comment button');
     assert.equal(count(el, '.trv-rq'), 2);
 
-    // under an image with neither caption nor choices, the actions go on its corner
     const image = { type: 'attachment', attachment: { id: 'a', name: 'mockup.png', type: 'image/png' } };
     el = card(panel(image));
     assert.equal(count(el.querySelector('.trv-part-img'), '.trv-rq'), 1, 'the comment button on the corner');
@@ -875,7 +850,6 @@ test('each further content has its own comment button, and what is written on it
     assert.equal(count(el.querySelector('.trv-part-f'), '.trv-gb'), 1);
     assert.equal(count(el, '.trv-part-img'), 0);
 
-    // the labels under a block follow the interface language
     el = card(panel({ remarks: [remark, { ...remark, id: 6 }, { ...remark, id: 7 }] }));
     const under = el.querySelector('.trv-part');
     assert.equal(under.querySelector('.trv-rs-more').textContent, '+ 1 more');

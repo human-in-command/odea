@@ -1,8 +1,3 @@
-// Pure unit tests: filing takes a document out of "For you", never out of the
-// thread's documents card; the card's "Filed (N)" fold lists the filed ones.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/documents/thread-card-filed.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';

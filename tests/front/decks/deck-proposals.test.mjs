@@ -1,10 +1,3 @@
-// Pure unit tests: the proposals on a block — the human's correction (it applies right
-// away), an agent's proposal read as a diff then accepted or refused, the history
-// that says which version came from a proposal; without a v65 server (neither
-// `propositions_ouvertes` nor routes), no proposal action.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/decks/deck-proposals.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -60,7 +53,6 @@ test('correction body: read version, only the changed field, reason if given', (
     { corps: { version: 3, content: 'Un texte corrigé\n', reason: 'coquille' } });
   assert.deepEqual(T.correctionBody(b, 'Autre\r\nligne', ''), { corps: { version: 3, content: 'Autre\nligne' } });
   assert.deepEqual(T.correctionBody(piece(5, 'Avant'), ' Après ', ''), { corps: { version: 2, caption: 'Après' } });
-  // an empty caption erases it (the server allows it)
   assert.deepEqual(T.correctionBody(piece(5, 'Avant'), '  ', ''), { corps: { version: 2, caption: '' } });
 });
 
@@ -71,7 +63,6 @@ test('a correction refused upfront: nothing changed, empty text, too long, reaso
   assert.match(T.correctionBody(b, 'x'.repeat(T.CONTENT_MAX + 1), '').erreur, /100000/);
   assert.match(T.correctionBody(piece(2, 'a'), 'b'.repeat(T.CAPTION_MAX + 1), '').erreur, /500/);
   assert.match(T.correctionBody(b, 'Autre', 'm'.repeat(T.REASON_MAX + 1)).erreur, /motif/);
-  // a section keeps its bounds: title of 200, description of 400
   const s = { id: 3, type: 'section', content: 'Titre', version: 1 };
   assert.match(T.correctionBody(s, 't'.repeat(201), '').erreur, /titre/);
   assert.match(T.correctionBody(s, `Titre\n${'d'.repeat(401)}`, '').erreur, /description/);
@@ -153,6 +144,5 @@ test('history: each version states its action, and one from a proposal says so',
   assert.equal(T.versionLine(v(7, 'move'), nommer).quoi, 'Déplacé par Emma');
   assert.equal(T.versionLine(v(8, 'restore'), nommer).quoi, 'Restauré par Emma');
   assert.equal(T.versionLine(v(9, 'inconnu'), nommer).quoi, 'inconnu par Emma');
-  // the most recent first
   assert.deepEqual(T.recentVersions([v(1, 'add'), v(3, 'status'), v(2, 'edit')]).map((x) => x.version), [3, 2, 1]);
 });

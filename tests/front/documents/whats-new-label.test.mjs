@@ -1,8 +1,3 @@
-// Pure unit tests: the label of what is new in a document since the last visit.
-// Zeros omitted, correct plurals, fixed order. An empty string: nothing to report.
-//
-// COMMAND (from the repository root):
-//   node tests/front/documents/whats-new-label.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';

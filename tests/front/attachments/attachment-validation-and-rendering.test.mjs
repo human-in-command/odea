@@ -1,11 +1,3 @@
-// Pure unit tests: attachments — what the interface checks before sending (type,
-// size), the name of a pasted screenshot, the readable size, the rendering of an
-// attachment (preview or download) and the routes. The server remains the judge (type
-// read from the content): test_pieces.py. ZIP archives (an Office file is a ZIP),
-// presented as an archive.
-//
-// COMMAND (from the repository root):
-//   node tests/front/attachments/attachment-validation-and-rendering.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -87,7 +79,6 @@ cas('pasted screenshot name: timestamped in Paris time, extension from type', ()
   const d = new Date('2026-10-08T17:31:05Z'); // 19:31 in Paris (CEST)
   assert.equal(P.pasteName({ name: 'image.png', type: 'image/png' }, d), 'capture-2026-10-08-193105.png');
   assert.equal(P.pasteName({ name: '', type: 'image/jpeg' }, d), 'capture-2026-10-08-193105.jpg');
-  // A pasted file that has a real name keeps it.
   assert.equal(P.pasteName({ name: 'schéma.webp', type: 'image/webp' }, d), 'schéma.webp');
 });
 

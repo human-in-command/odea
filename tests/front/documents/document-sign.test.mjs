@@ -1,10 +1,3 @@
-// Pure unit tests: the sign of a document says what remains — "à trancher · N",
-// "tranché", "à lire" — according to `nature` and `a_voir`; without `a_voir` (older
-// server), the former sign. The thread card, the Documents view and the document
-// screen all go through `signeDocument`.
-//
-// COMMAND (from the repository root):
-//   node tests/front/documents/document-sign.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';

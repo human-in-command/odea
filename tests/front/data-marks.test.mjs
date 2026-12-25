@@ -1,8 +1,3 @@
-// Unit tests of the owner's data marks (#211): the ZDR and "supervised" buttons of a
-// subscription card, plus ZDR pill rendering on project cards.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/data-marks.test.mjs
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

@@ -1,10 +1,3 @@
-// Pure unit tests: during a restart of Odea, the interface displays a banner, probes
-// the service and resumes on its own. The rule (reconnect-pure.js — no import,
-// neither DOM nor network): which response means "Odea unavailable", the pace of the
-// probes, the text of the banner, and what is said of an action that did not succeed.
-//
-// COMMAND (from the repository root):
-//   node tests/front/core/reconnect-backoff.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';

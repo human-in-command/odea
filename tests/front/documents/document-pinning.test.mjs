@@ -1,10 +1,3 @@
-// Pure unit tests: pinning documents and review decks on the interface side (a
-// dedicated "Épinglés" section protected from "Tout ranger", persistence even after
-// reading/filing or on a note, API paths, card fingerprint and discreet system
-// lines). Neither DOM nor network.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/documents/document-pinning.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -27,12 +20,10 @@ test('classifyCard: live pinned items have their own section, even when filed or
     l(11, { state: 'filed', comment: 'read' }),
     l(12, { archived_at: '2026-11-26T19:00:00Z', pinned_at: '2026-11-26T18:40:00Z' }),
   ]);
-  // Sorted by pinning order (954 pinned before 953)
   assert.deepEqual(c.epingles.map((x) => x.id), [954, 953]);
   // Neither in pourToi ("Tout ranger" only touches c.pourToi), nor hidden in ranges/notes
   assert.deepEqual(c.pourToi.map((x) => x.id), [10]);
   assert.deepEqual(c.notes, []);
-  // An archived document (12) goes into ranges, never into epingles
   assert.deepEqual(c.ranges.map((x) => x.id), [11, 12]);
   assert.equal(c.nouveaux, 1);
 });

@@ -1,10 +1,3 @@
-// Pure unit test: the `---` separator line of the Markdown rendering. The bug: `---`
-// was displayed as is in a document.
-//
-// COMMAND (from the repository root):
-//   node tests/front/composer/markdown-separator.test.mjs
-//
-// isSeparator lives in markdown-pure.js (pure, without DOM).
 
 import { fileURLToPath } from 'node:url';
 

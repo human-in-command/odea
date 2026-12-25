@@ -1,10 +1,3 @@
-// Pure unit tests: session activity on screen — labels and details, tokens of the
-// last hour, top bar, state of a participant, reminder in the thread header
-// (activity-pure.js); arrangement of the Sessions columns by known activity
-// (sessions-pure.js). No import in the tested modules, neither DOM nor network.
-//
-// COMMAND (from the repository root):
-//   node tests/front/activity/session-activity-summary.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -28,8 +21,6 @@ const heure = (sortie, o = {}) => ({ working_seconds: 600, input: 10, output: so
 const S = (id, o = {}) => ({ id, code: `c${id}`, role: `Session ${id}`, agent: 'depot-claude', tool: 'claude-code',
   repo: 'depot', activity: act('idle'), tokens: null, last_hour: null, ...o });
 const rep = (...sessions) => ({ now: new Date(NOW).toISOString(), machines: [{ machine: 'host', sessions }] });
-
-// -- states and labels -----------------------------------------------------------------------
 
 cas('known state: working, waiting, idle; unknown, stale or missing: null', () => {
   assert.equal(A.knownState(act('working')), 'working');
@@ -82,8 +73,6 @@ cas('durations: seconds, minutes, hours, days', () => {
   assert.equal(A.secondsSince(new Date(NOW + 5000).toISOString(), NOW), 0);
 });
 
-// -- tokens -----------------------------------------------------------------------------------
-
 cas('short tokens: 812, 9,4 k, 38 k, 9,9 M, 12 M', () => {
   assert.equal(A.kTokens(812), '812');
   assert.equal(A.kTokens(9001), '9 k');
@@ -124,8 +113,6 @@ cas('column total: sum of measured outputs; no measurement, null', () => {
   assert.equal(A.totalTokensPerHour([S(1, { last_hour: heure(38000) }), S(2), S(3, { last_hour: heure(112000) })]), 150000);
   assert.equal(A.totalTokensPerHour([S(1), S(2)]), null);
 });
-
-// -- index, agents, top bar --------------------------------------------------------------------
 
 cas('flattened, each session carries its machine and agent@machine handle', () => {
   const l = A.flatten({ machines: [{ machine: 'host', sessions: [S(1)] }, { machine: 'portable', sessions: [S(2)] }] });
@@ -180,8 +167,6 @@ cas('session name: its role, else repo · code; plain tool name', () => {
   assert.equal(A.shortTool('nouvel-outil'), 'nouvel-outil');
   assert.equal(A.shortTool(null), null);
 });
-
-// -- Sessions: known activity arranges the columns --------------------------------------------
 
 const L = (id, o = {}) => ({ id, code: `c${id}`, role: `Session ${id}`, repo: 'depot-a', machine: 'host',
   state: 'listening', ended_at: null, no_open_thread: false,

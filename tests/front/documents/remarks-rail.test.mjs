@@ -1,9 +1,3 @@
-// The remark count of a card line ("N blocks · N remarks") is served by the server
-// (`remarks`, computed in SQL) — opening a thread no longer re-reads messages
-// in pages of 200.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/documents/remarks-rail.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -73,8 +67,6 @@ function makeFakeDom() {
   };
 }
 
-// -- documents.js: opening a thread loads documents/attachments/decks without reading messages --
-
 test('loadDocuments fetches documents, attachments, and decks without querying /messages or before=', async () => {
   const dom = makeFakeDom();
   const prevDoc = globalThis.document;
@@ -136,8 +128,6 @@ test('loadDocuments fetches documents, attachments, and decks without querying /
     if (prevLocalStorage === undefined) delete globalThis.localStorage; else globalThis.localStorage = prevLocalStorage;
   }
 });
-
-// -- documents-pure.js: the line carries the count ----------------------------------------------
 
 const doc = (id, created_at) => ({ id, title: `doc ${id}`, created_at, author: { name: 'a' },
   remarks: 3 });

@@ -1,7 +1,3 @@
-// Unit and mock-DOM tests for shared dialog and menu modules (#1209):
-// - Pure logic in web/js/core/dialog-pure.js and web/js/core/menu-pure.js
-// - DOM controllers in web/js/core/dialog.js and web/js/core/menu.js (LIFO stack, Escape yielding,
-//   Tab focus trap, focus return, arrow/Home/End navigation, outside click, listener cleanup)
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -38,8 +34,6 @@ import {
   hasOpenMenu,
   openFloatingMenu,
 } from '../../../web/js/core/menu.js';
-
-// ---- Pure tests: dialog-pure.js ----
 
 test('dialog-pure: normalizeDialogRole and dialogAttributes produce closed-set ARIA attributes', () => {
   assert.deepEqual([...DIALOG_ROLES], ['dialog', 'alertdialog']);
@@ -112,8 +106,6 @@ test('dialog-pure: isFormFieldTag and dialogKeyDecision handle Escape, blur-firs
   assert.equal(dialogKeyDecision({ key: 'Tab' }, { isTop: true, modal: false, focusableCount: 3 }).action, 'ignore');
 });
 
-// ---- Pure tests: menu-pure.js ----
-
 test('menu-pure: normalizeMenuItems and nextMenuIndex normalize specs and wrap around', () => {
   const fn = () => {};
   const items = normalizeMenuItems([
@@ -178,8 +170,6 @@ test('menu-pure: computeMenuPosition clamps horizontally and flips upward when b
   assert.equal(flippedPos.top, 536);
   assert.equal(flippedPos.left, 10);
 });
-
-// ---- Mock DOM harness for dialog.js and menu.js ----
 
 function createMockDomEnv() {
   const docListeners = { capture: new Map(), bubble: new Map() };
@@ -341,7 +331,6 @@ function createMockDomEnv() {
 
   function matchesSimpleSelector(el, sel) {
     if (!el || el.nodeType !== 1) return false;
-    // Handle compound selectors like button:not([disabled]) or [role="menuitem"]:not([disabled]):not([hidden])
     let rest = sel;
     const notMatches = [...rest.matchAll(/:not\(([^)]+)\)/g)];
     for (const m of notMatches) {
@@ -474,8 +463,6 @@ function withDom(fn) {
     });
 }
 
-// ---- DOM tests: dialog.js & menu.js ----
-
 test('dialog.js: LIFO stack, Tab focus trap, blurFieldOnEscape, and focus return', async () => {
   await withDom((env) => {
     const trigger1 = env.doc.createElement('button');
@@ -499,7 +486,6 @@ test('dialog.js: LIFO stack, Tab focus trap, blurFieldOnEscape, and focus return
     assert.equal(trigger1.getAttribute('aria-expanded'), 'true');
     assert.equal(env.doc.activeElement, inp1);
 
-    // Tab wraps forward through focusable children and Shift+Tab wraps back.
     env.dispatchDocEvent('keydown', { key: 'Tab', shiftKey: false });
     assert.equal(env.doc.activeElement, ok1);
     env.dispatchDocEvent('keydown', { key: 'Tab', shiftKey: false });
@@ -507,7 +493,6 @@ test('dialog.js: LIFO stack, Tab focus trap, blurFieldOnEscape, and focus return
     env.dispatchDocEvent('keydown', { key: 'Tab', shiftKey: true });
     assert.equal(env.doc.activeElement, ok1);
 
-    // Push a second alertdialog on top (LIFO).
     trigger2.focus();
     const cancel2 = env.doc.createElement('button');
     const dlg2 = openDialog({
@@ -520,19 +505,16 @@ test('dialog.js: LIFO stack, Tab focus trap, blurFieldOnEscape, and focus return
     assert.equal(dlg2.el.getAttribute('role'), 'alertdialog');
     assert.equal(env.doc.activeElement, cancel2);
 
-    // Escape closes top dialog first and restores focus to trigger2.
     env.dispatchDocEvent('keydown', { key: 'Escape' });
     assert.equal(dlg2.isOpen(), false);
     assert.equal(dlg1.isOpen(), true);
     assert.equal(env.doc.activeElement, trigger2);
 
-    // First Escape inside input with blurFieldOnEscape blurs field instead of closing dlg1.
     inp1.focus();
     env.dispatchDocEvent('keydown', { key: 'Escape' });
     assert.equal(dlg1.isOpen(), true);
     assert.notEqual(env.doc.activeElement, inp1);
 
-    // Second Escape closes dlg1 and restores focus to trigger1; listeners detach cleanly.
     env.dispatchDocEvent('keydown', { key: 'Escape' });
     assert.equal(dlg1.isOpen(), false);
     assert.equal(hasOpenDialog(), false);
@@ -571,7 +553,6 @@ test('dialog.js + menu.js: Escape closes an open menu before the underlying dial
     assert.equal(hasOpenMenu(), true);
     assert.equal(env.doc.activeElement, m1);
 
-    // ArrowDown and Home/End navigate menu items.
     env.dispatchDocEvent('keydown', { key: 'ArrowDown' });
     assert.equal(env.doc.activeElement, m2);
     env.dispatchDocEvent('keydown', { key: 'Home' });
@@ -579,13 +560,11 @@ test('dialog.js + menu.js: Escape closes an open menu before the underlying dial
     env.dispatchDocEvent('keydown', { key: 'End' });
     assert.equal(env.doc.activeElement, m2);
 
-    // Escape closes the menu ONLY, restoring focus to menuTrigger while dlg stays open.
     env.dispatchDocEvent('keydown', { key: 'Escape' });
     assert.equal(hasOpenMenu(), false);
     assert.equal(dlg.isOpen(), true);
     assert.equal(env.doc.activeElement, menuTrigger);
 
-    // Next Escape closes the dialog and restores focus to dlgTrigger.
     env.dispatchDocEvent('keydown', { key: 'Escape' });
     assert.equal(hasOpenDialog(), false);
     assert.equal(env.doc.activeElement, dlgTrigger);
@@ -613,7 +592,6 @@ test('menu.js: fillMenuItems, outside click, ArrowDown on trigger, and listener 
     assert.equal(trig.getAttribute('aria-haspopup'), 'menu');
     assert.equal(trig.getAttribute('aria-expanded'), 'false');
 
-    // ArrowDown on trigger opens and focuses first enabled item.
     env.dispatchElEvent(trig, 'keydown', { key: 'ArrowDown' });
     assert.equal(ctrl.isOpen(), true);
     assert.equal(trig.getAttribute('aria-expanded'), 'true');
@@ -621,14 +599,12 @@ test('menu.js: fillMenuItems, outside click, ArrowDown on trigger, and listener 
     assert.equal(items.length, 2);
     assert.equal(env.doc.activeElement, items[0]);
 
-    // Clicking outside closes without restoring focus to trigger.
     env.dispatchElEvent(outside, 'click');
     assert.equal(ctrl.isOpen(), false);
     assert.equal(hasOpenMenu(), false);
     assert.equal((env.docListeners.capture.get('keydown') || []).length, 0);
     assert.equal((env.winListeners.get('resize') || []).length, 0);
 
-    // Reopen and click second item.
     ctrl.open();
     env.dispatchElEvent(items[1], 'click');
     assert.equal(selected, 2);

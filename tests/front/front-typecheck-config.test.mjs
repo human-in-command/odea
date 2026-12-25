@@ -1,10 +1,3 @@
-/*
- * Odea — front-typecheck-config.test.mjs: guards the zero-bundler JSDoc typecheck itself.
- * The type contracts live in tests/front/types/, never in web/; the checked modules opt in
- * with `// @ts-check` so the rest of the plain ES modules stay untyped until migrated.
- * The two configurations select modules by pattern, never by a hand-kept list: this file reads
- * those patterns and checks that together they cover every web/js module exactly once.
- */
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -22,7 +15,6 @@ function readJson(file) {
   return JSON.parse(readFileSync(file, 'utf8'));
 }
 
-// Every file under a directory tree, as absolute paths.
 function filesUnder(dir) {
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name);
@@ -30,9 +22,7 @@ function filesUnder(dir) {
   });
 }
 
-// Resolves a `<dir>/**/*<suffix>` pattern, written relative to a config file, to the web/js
-// modules it selects. Only that shape is accepted: anything else is a configuration this test
-// does not understand, and it fails rather than guess.
+// Fail closed on unknown pattern shapes rather than guessing which modules are covered.
 function modulesSelectedBy(configPath, pattern) {
   const shape = pattern.match(/^(.*)\/\*\*\/\*([^*/]+)$/);
   assert.ok(shape, `unsupported typecheck pattern ${pattern}: expected <dir>/**/*<suffix>`);

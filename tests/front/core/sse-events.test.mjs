@@ -1,4 +1,3 @@
-// Pure unit tests: sse-pure.js — optional /api/v3/ui/events SSE client and silent fallback.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -233,14 +232,12 @@ test('createSseClient silently falls back to polling on initial 404/error withou
   assert.equal(client.start(), true);
   assert.equal(attempts, 1);
 
-  // First-attempt error (e.g. 404 from Python server): closes permanently and disables retries.
   lastEs.emit('error');
   assert.equal(lastEs.isClosed(), true);
   assert.deepEqual(sseStates, [false]);
   assert.equal(client.state().disabled, true);
   assert.equal(client.state().connected, false);
 
-  // Subsequent start() calls are no-ops (no reconnect storm).
   assert.equal(client.start(), false);
   assert.equal(attempts, 1);
 });
@@ -258,13 +255,11 @@ test('createSseClient restores polling on transient drop after open and re-enabl
   es.emit('connected');
   assert.deepEqual(sseStates, [true]);
 
-  // Transient network drop after having connected: do NOT permanently close.
   es.emit('error');
   assert.equal(es.isClosed(), false);
   assert.equal(client.state().disabled, false);
   assert.deepEqual(sseStates, [true, false]);
 
-  // Browser EventSource reconnects automatically.
   es.emit('open');
   assert.deepEqual(sseStates, [true, false, true]);
   assert.equal(client.state().connected, true);

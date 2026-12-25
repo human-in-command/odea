@@ -1,10 +1,5 @@
-// The deck screen is cut into factories (lot B5): `createX({ deps })` returns what the rest of
-// `mountWork` reads. This guards the wiring statically: every factory is called with every
-// dependency it declares, the call destructures only what the factory returns, and the
-// factory returns only names it defines or receives. (The screen cannot be mounted without
-// an application, so a missed name would only show in the browser.)
-//
-// COMMAND: node --test tests/front/decks-screen-factories.test.mjs
+// Static wiring guard for lot B5 factories: the screen cannot mount without an
+// application, so missed deps or returns would only fail in the browser.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DECK_SCREEN_MODULES, moduleSource } from './decks-screen-source.mjs';
@@ -50,9 +45,8 @@ for (const f of factories) {
     assert.ok(ret, `${f.name} ends with a return of its members`);
     const returned = new Set(names(ret[1]));
     for (const w of wanted) assert.ok(returned.has(w), `${f.name} returns ${w}, which the screen reads`);
-    // what it returns is defined in it or received
     for (const r of returned) {
-      const esc = r.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');   // every special character, every occurrence
+      const esc = r.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const defined = new RegExp(`(?:function\\*?|const|let|class)\\s+${esc}\\b|\\b${esc}\\s*=>`).test(f.src)
         || f.params.includes(r) || new RegExp(`[\\{,]\\s*${esc}\\s*[,}]\\s*=\\s*`).test(f.src);
       assert.ok(defined, `${f.name} defines or receives ${r}`);

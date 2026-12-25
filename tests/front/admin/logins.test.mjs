@@ -1,9 +1,3 @@
-// Pure unit tests: the login screen and the login log — the rule of a new account's
-// code (at least 8 characters, free text), the summarized browser, a log line
-// (logins-pure.js — no import, neither DOM nor network).
-//
-// COMMAND (from the repository root):
-//   node tests/front/admin/logins.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -19,8 +13,6 @@ function cas(nom, f) {
   try { f(); } catch (e) { echecs += 1; console.error(`FAIL: ${nom}\n  ${e.message}`); }
 }
 
-// -- the code rule (the same as domain/connexion.code_conforme) ------------------------------
-
 cas('code: at least 8 characters, free text, trimmed', () => {
   for (const ok of ['12345678', 'abcdefgh', 'Mot de passe !', 'été 2026', 'abc\tdefgh', 'x'.repeat(160), '🔑'.repeat(160)]) {
     assert.equal(P.codeMatches(ok), true, ok);
@@ -31,7 +23,7 @@ cas('code: at least 8 characters, free text, trimmed', () => {
 });
 
 cas('code: composed accents counted once (NFC)', () => {
-  assert.equal(P.codeMatches('e\u0301te\u0301 2026'), true);   // "été 2026": 8 characters
+  assert.equal(P.codeMatches('e\u0301te\u0301 2026'), true);
   // 9 code points typed, 7 characters once composed: refused
   assert.equal(P.codeMatches('e\u0301te\u0301 202'), false);
 });
@@ -53,8 +45,6 @@ cas('code change: the form says what is missing, and only a complete one can be 
   }
 });
 
-// -- the summarized browser -------------------------------------------------------------------
-
 cas('browser: name and OS, otherwise truncated raw text', () => {
   assert.equal(P.browserSummary('Mozilla/5.0 (X11; Linux x86_64; rv:131.0) Gecko/20100101 Firefox/131.0'),
     'Firefox 131 · Linux');
@@ -70,8 +60,6 @@ cas('browser: name and OS, otherwise truncated raw text', () => {
   assert.equal(P.browserSummary(''), 'navigateur inconnu');
   assert.equal(P.browserSummary('x'.repeat(100)).length, 40);
 });
-
-// -- a log line --------------------------------------------------------------------------------
 
 cas('line: succeeded, failed, new IP, unknown account', () => {
   const base = { id: 1, at: '2026-10-08T18:00:00.000000Z', ok: true, ip: '82.64.10.1', origin: 'public',

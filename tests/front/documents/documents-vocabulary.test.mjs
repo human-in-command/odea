@@ -1,13 +1,3 @@
-// Pure unit tests: documents, step 1 — display fixed without touching the model. A
-// single vocabulary on screen (document, image, file); review decks counted with the
-// documents; the "Document … déposé" line finds its document; the agents' line
-// (`odea piece …`) is no longer shown to the human; an excerpt of For You reads
-// without ** nor `; the viewer opened from a document only browses its images, titled
-// with the caption. The single card of the rail and the layer of the thread replace
-// the cards per type and the full-screen view (tests/front/documents/thread-documents-layer.test.mjs).
-//
-// COMMAND (from the repository root):
-//   node tests/front/documents/documents-vocabulary.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -25,8 +15,6 @@ const pj = (id, created_at, type = 'image/png', nom = `p${id}.png`) => ({
   id, nom, type, taille: 2048, created_at, message_id: id + 1000, author: { name: 'h' } });
 const trv = (id, modified_at, title = `travail ${id}`) => ({ id, title, created_at: '2026-10-01T10:00:00Z',
   modified_at, block_count: 9, owner: { name: 'agent' } });
-
-// -- vocabulary --------------------------------------------------------------------------
 
 test('vocabulary: a review deck says "à trancher", a Markdown says "à lire"', () => {
   assert.equal(D.sign({ genre: 'travail' }), 'à trancher');
@@ -47,18 +35,14 @@ test('vocabulary: neither "pièce" nor "dépôt" for an image or a file', () => 
   assert.doesNotMatch(P.refusalBeforeSend({ name: 'gros.png', type: 'image/png', size: 101 * 1024 * 1024 }), /pièce|capture/);
 });
 
-// -- review decks counted ------------------------------------------------------------------
-
 test('merge: review decks enter the card, ordered by modification date', () => {
   const l = D.merge([doc(1, '2026-10-09T10:00:00Z')], [pj(2, '2026-10-09T11:00:00Z')],
     [trv(3, '2026-10-09T12:00:00Z')]);
-  // attachments have their own line, at the bottom of the card.
   assert.deepEqual(l.map((x) => x.key), ['t3', 'd1']);
   const t = l[0];
   assert.equal(t.genre, 'travail');
   assert.equal(t.title, 'travail 3');
   assert.equal(t.blocks, 9);
-  // without decks, nothing changes
   assert.equal(D.merge([doc(1, 'a')], null).length, 1);
 });
 
@@ -72,8 +56,6 @@ test('rail card and phone jump count documents, never images', () => {
   assert.equal(D.jumpLabel(0, 56), 'Fichiers (56)');
   assert.equal(D.filesLabel(56), '56 fichiers échangés dans le fil');
 });
-
-// -- the "Document … déposé" line ------------------------------------------------------------
 
 const ligne = (data, created_at = '2026-10-09T21:00:00Z') => ({ id: 9405, kind: 'system', event: 'document',
   event_data: data, created_at, content: 'Document « X » déposé par agent' });
@@ -94,14 +76,11 @@ test('deposit line: its document by title and time; an explicit id takes precede
     { id: 71, title: 'Y', created_at: '2026-10-09T21:00:00Z' },
   ];
   assert.equal(D.depositDocument(ligne({ title: 'X' }), docs), 72);
-  // different time: the last one with the same title deposited before the line
   assert.equal(D.depositDocument(ligne({ title: 'X' }, '2026-10-09T22:00:00Z'), docs), 72);
   assert.equal(D.depositDocument(ligne({ title: 'X', document_id: 75 }), docs), 75);
   assert.equal(D.depositDocument(ligne({ title: 'Z' }), docs), null);
   assert.equal(D.depositDocument(ligne({ title: 'X' }, '2026-10-01T00:00:00Z'), docs), null);
 });
-
-// -- the agents' line -----------------------------------------------------------------------
 
 const PORTEUR = '1 pièce jointe : P1-accueil.png (277 Ko, image/png) — `odea piece 140 79`';
 
@@ -118,19 +97,15 @@ test('carrier message: agents line is recognized and stripped', () => {
 test('carrier message: readable summary, image or file', () => {
   assert.equal(P.carrierSummary(PORTEUR), 'Image : P1-accueil.png (277 Ko)');
   assert.equal(P.carrierSummary('1 pièce jointe : r.pdf (2 Ko, application/pdf) — `odea piece 1 2`'), 'Fichier : r.pdf (2 Ko)');
-  // cut by the limit of an excerpt: the name stays, the command goes
   assert.equal(P.carrierSummary('1 pièce jointe : un-nom-tres-long.png (277 Ko, image/png) — `agora pi'),
     'Image : un-nom-tres-long.png (277 Ko)');
   assert.equal(P.carrierSummary('autre chose'), null);
 });
 
-// -- For You ---------------------------------------------------------------------------------
-
 test('For You excerpt: no ** nor ` nor agents line', () => {
   assert.equal(PT.readableExcerpt('**En ligne ce soir**, un `rechargement` suffit'), 'En ligne ce soir, un rechargement suffit');
   assert.equal(PT.readableExcerpt('**Premier essai** : la session est bien **déclarée** (session 226'),
     'Premier essai : la session est bien déclarée (session 226');
-  // cut in the middle of a bold: the orphan mark goes too
   assert.equal(PT.readableExcerpt('Voici **la suite cou'), 'Voici la suite cou');
   assert.equal(PT.readableExcerpt('## Titre\n- un\n- deux'), 'Titre · un · deux');
   assert.equal(PT.readableExcerpt('voir [le ticket](https://exemple.invalid/x) et *ça*'), 'voir le ticket et ça');
@@ -139,8 +114,6 @@ test('For You excerpt: no ** nor ` nor agents line', () => {
   assert.equal(PT.readableExcerpt(''), '');
   assert.equal(PT.readableExcerpt(null), '');
 });
-
-// -- viewer opened from a document ----------------------------------------------------------
 
 const bloc = (id, extra = {}) => ({ id, type: 'attachment', archived: false, caption: `légende ${id}`, created_at: 't', author: { name: 'a' },
   attachment: { id: id + 100, name: `f${id}.png`, type: 'image/png', size: 1, deleted: false }, ...extra });

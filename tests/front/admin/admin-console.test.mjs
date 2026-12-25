@@ -1,11 +1,3 @@
-// Pure unit tests for the cloisonned /admin console (admin-console-pure.js —
-// no import of the DOM screen): the system health cards, the filtering and
-// sorting of users and machines, the admin-mode versus standard-user-view
-// toggle (localStorage, non-admin hiding, re-entry), the EN/FR labels and the
-// strict overview allowlist (zero private thread or message content).
-//
-// COMMAND (from the repository root):
-//   node tests/front/admin/admin-console.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -21,7 +13,6 @@ function cas(nom, f) {
   try { f(); } catch (e) { echecs += 1; console.error(`FAIL: ${nom}\n  ${e.message}`); }
 }
 
-// A storage double: accepts or refuses everything.
 function stockage() {
   const m = new Map();
   return {
@@ -32,8 +23,6 @@ function stockage() {
 }
 const refus = { getItem() { throw new Error('SecurityError'); },
   setItem() { throw new Error('QuotaExceeded'); }, removeItem() { throw new Error('x'); } };
-
-// -- the view-mode toggle --------------------------------------------------------------------
 
 cas('view mode: defaults to admin, reads and writes, never throws', () => {
   const st = stockage();
@@ -54,18 +43,15 @@ cas('chrome state: the Admin tab follows the session flag and the mode', () => {
   const st = stockage();
   const admin = { platform_admin: true };
   const member = { platform_admin: false };
-  // Platform admin, default mode: the tab shows, no re-entry needed.
   let s = P.adminViewState(admin, st);
   assert.equal(s.adminTab, true);
   assert.equal(s.reentry, false);
   assert.equal(s.consoleAllowed, true);
-  // Platform admin in standard-user view: the tab hides, the Options re-entry shows.
   P.writeViewMode(st, 'standard');
   s = P.adminViewState(admin, st);
   assert.equal(s.adminTab, false, 'standard-user view hides the admin chrome');
   assert.equal(s.reentry, true, 'the Options menu keeps the way back');
   assert.equal(s.consoleAllowed, true);
-  // A non-admin never sees either, whatever the stored mode.
   s = P.adminViewState(member, st);
   assert.equal(s.adminTab, false);
   assert.equal(s.reentry, false);
@@ -74,13 +60,10 @@ cas('chrome state: the Admin tab follows the session flag and the mode', () => {
   s = P.adminViewState(member, st);
   assert.equal(s.adminTab, false, 'even in admin mode, a non-admin sees no admin tab');
   assert.equal(s.reentry, false);
-  // No session yet: nothing shows.
   s = P.adminViewState(null, st);
   assert.equal(s.adminTab, false);
   assert.equal(s.reentry, false);
 });
-
-// -- the health cards ------------------------------------------------------------------------
 
 cas('health cards: one tile per fact, the tone follows the state', () => {
   const cards = P.healthCards({
@@ -115,8 +98,6 @@ cas('health cards: a database newer than the server is named, and survives the a
   assert.ok(card.value.includes('999999_later.sql'));
   assert.equal(P.healthCards({ unknown_migrations: [] }).find((c) => c.key === 'schema'), undefined);
 });
-
-// -- users and machines: filter, sort --------------------------------------------------------
 
 const USERS = [
   { id: 3, login: 'zoe', display_name: 'Zoe Late', machine_count: 0, session_count: 0 },
@@ -156,8 +137,6 @@ cas('machines: state filter and query on name or owner', () => {
   assert.deepEqual(P.filterMachines(null, {}), []);
 });
 
-// -- the strict allowlist: zero private content ----------------------------------------------
-
 cas('allowlist: unknown fields never survive the sanitize step', () => {
   const out = P.sanitizeOverview({
     system: { version: '0.1.240', commit: 'c1', db_ok: true, active_sessions: 1,
@@ -196,8 +175,6 @@ cas('allowlist: a missing or malformed overview becomes an empty, renderable one
   assert.deepEqual(weird.machines, []);
 });
 
-// -- the labels --------------------------------------------------------------------------------
-
 cas('labels: EN and FR both carry every key of the console', () => {
   const en = {}; const fr = {};
   const before = P.admT('adm.title');
@@ -215,7 +192,6 @@ cas('labels: EN and FR both carry every key of the console', () => {
   assert.equal(frTitle, 'Administration');
   assert.notEqual(frSwitch, enSwitch, 'the two languages say it each their way');
   assert.match(frSeen, /vue 2 min/);
-  // The interpolated count labels behave in both languages.
   setAppLanguage('en');
   assert.equal(P.admT('adm.user_machines', { n: 3 }), '3 machine(s)');
   setAppLanguage('fr');

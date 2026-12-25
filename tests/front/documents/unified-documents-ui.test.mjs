@@ -1,10 +1,3 @@
-// Pure unit tests for unified documents & files frontend logic:
-// - 90-second human carrier + text message merging
-// - Standalone carrier capsule detection
-// - Document `action === "ready"` event classification, round > 1 badge, draft file-pill hiding
-// - Viewer default (G/R/E) and custom (1-4) choice keyboard shortcut mapping
-// - Document view filters (draft & agent-note default exclusion, progress bar, round badge)
-// - Multi-round review tabs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -178,10 +171,8 @@ test('classifyEvent handles action === "ready" with nature, round > 1 badge, and
   assert.equal(c2.round, 2);
   assert.equal(c2.attachmentIds.length, 6);
 
-  // Reviewed document drops back to discreet Level 3 pill
   assert.equal(classifyEvent(readyRound2, { settled: true }), null);
 
-  // eventRendering produces a readable document sentence
   const r = eventRendering(readyRound1);
   assert.equal(r.famille, 'document');
   assert.match(r.texte, /Design Spec/);

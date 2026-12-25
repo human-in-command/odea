@@ -1,4 +1,4 @@
-// the poll of the thread list is not stopped by the composer of the open thread.
+
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as N from '../../../web/js/core/core-pure.js';

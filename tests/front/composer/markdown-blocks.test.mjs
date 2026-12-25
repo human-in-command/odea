@@ -1,10 +1,3 @@
-// Pure unit tests: the parsing of the Markdown blocks of messages (markdown-pure.js:
-// no import, neither DOM nor network) — multi-line "> " quotes, list item text cut
-// by hand, and the neighboring cases that already worked (rejoined paragraphs, nested
-// lists, tables, headings, separators).
-//
-// COMMAND (from the repository root):
-//   node tests/front/composer/markdown-blocks.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -22,8 +15,6 @@ function cas(nom, f) {
 }
 const A = (texte) => M.parseBlocks(texte.split('\n'));
 const p = (text) => ({ type: 'para', text });
-
-// -- quotes -------------------------------------------------------------
 
 cas('single-line quote', () => {
   assert.deepEqual(A('> bonjour'), [{ type: 'quote', children: [p('bonjour')] }]);
@@ -80,8 +71,6 @@ cas('paragraph then quote without blank line: paragraph is interrupted', () => {
 cas('">" in the middle of a line is not a quote', () => {
   assert.deepEqual(A('a > b'), [p('a > b')]);
 });
-
-// -- lists --------------------------------------------------------------
 
 cas('simple bullet list', () => {
   assert.deepEqual(A('- a\n- b\n* c'),
@@ -152,8 +141,6 @@ cas('`**bold**` at start of line after an item: continuation, not a bullet', () 
   assert.deepEqual(A('- a\n**gras** suite'),
     [{ type: 'list', ordered: false, start: 1, items: [{ text: 'a **gras** suite', children: [] }] }]);
 });
-
-// -- paragraphs, headings, separators, tables ---------------------------
 
 cas('paragraph lines joined into one', () => {
   assert.deepEqual(A('une ligne\nla suite\n\nautre'), [p('une ligne la suite'), p('autre')]);

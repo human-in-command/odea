@@ -1,10 +1,3 @@
-// Pure unit tests: an attachment fits on one line in the thread
-// ("1 image : capture.png"); lone attachments of the same author that follow each
-// other make only one ("3 images : a.png, b.png, c.png"); `display: "grand"`
-// (server v67) keeps the former preview.
-//
-// COMMAND (from the repository root):
-//   node tests/front/attachments/attachment-line-grouping.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';

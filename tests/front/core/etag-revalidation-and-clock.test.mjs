@@ -1,17 +1,3 @@
-// Unit tests: conditional revalidation of the interface's GETs, then the server
-// clock. Revalidation: the last response of a path is kept in memory (a bounded Map
-// path → {etag, data}) and conditions the next read: `If-None-Match` goes with the
-// request, a 304 returns the memorized data — the SAME object as at the previous
-// tick, which the views recognize by their signature so as not to redraw. A response
-// without ETag, a POST, a GET with a body: nothing is memorized, nothing is
-// conditioned. In memory only: nothing goes to disk. Clock: the server time is read
-// from the `Date` header of each response (200 as well as 304) — the `now` of the
-// polling no longer goes; ages are computed client-side from the absolute timestamp.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/core/etag-revalidation-and-clock.test.mjs
-//
-// core-pure.js imports nothing: the server is a fake, the resume a spy.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -31,17 +17,13 @@ class ApiError extends Error {
   }
 }
 
-/** A 200 response: body, and the ETag in the header (null: without ETag). */
 const OK = (corps, etag) => ({ ok: true, status: 200,
   headers: { get: (n) => (String(n).toLowerCase() === 'etag' ? etag : null) },
   json: async () => corps });
 
-/** The server's 304: no body to read, an ETag in the headers. */
 const INCHANGE = () => ({ ok: false, status: 304,
   headers: { get: () => null }, json: async () => null });
 
-/** A fake server that plays the given responses, in order; it notes each
- *  request (path, headers). */
 function serveurFaux(reponses) {
   const appels = [];
   const fetch = (chemin, requete) => {
@@ -52,8 +34,6 @@ function serveurFaux(reponses) {
   return { fetch, appels };
 }
 
-/** Odea's call, plugged into the fake server; `awaitResume` is a spy: the
- *  resume banner must not light up here. */
 function lecteur(serveur) {
   let reprises = 0;
   const call = N.createReader({
@@ -73,13 +53,13 @@ test('a 304 returns the memorized data: the same object, never the resume banner
   const s = serveurFaux([() => OK({ v: 7 }, '"e1"'), () => INCHANGE(), () => INCHANGE()]);
   const { call, reprises } = lecteur(s);
   const premier = await call('GET', '/api/ui/pour-toi');
-  assert.equal(siNoneMatch(s.appels[0].requete), undefined); // first read: bare
+  assert.equal(siNoneMatch(s.appels[0].requete), undefined);
   const second = await call('GET', '/api/ui/pour-toi');
-  assert.equal(siNoneMatch(s.appels[1].requete), '"e1"');    // conditioned on the received ETag
-  assert.equal(second, premier);                             // the same object as at the previous tick
+  assert.equal(siNoneMatch(s.appels[1].requete), '"e1"');
+  assert.equal(second, premier);
   const troisieme = await call('GET', '/api/ui/pour-toi', undefined, { delayMs: 20000 });
-  assert.equal(troisieme, premier);                          // a poll too
-  assert.equal(reprises(), 0);                               // a 304 lights nothing
+  assert.equal(troisieme, premier);
+  assert.equal(reprises(), 0);
 });
 
 test('changed data: 200, new ETag, memory updates', async () => {
@@ -87,7 +67,7 @@ test('changed data: 200, new ETag, memory updates', async () => {
   const { call } = lecteur(s);
   assert.deepEqual(await call('GET', '/api/pulse'), { v: 1 });
   assert.deepEqual(await call('GET', '/api/pulse'), { v: 2 });
-  assert.equal(siNoneMatch(s.appels[1].requete), '"e1"');    // the old ETag offered
+  assert.equal(siNoneMatch(s.appels[1].requete), '"e1"');
 });
 
 test('without an ETag in the response, nothing is memorized or conditioned', async () => {
@@ -104,10 +84,8 @@ test('memory is bounded: the last 200 paths, oldest evicted', async () => {
   const s = serveurFaux(reponses);
   const { call } = lecteur(s);
   for (let i = 0; i <= N.MEMORY_MAX + 1; i++) await call('GET', `/api/x/${i}`);
-  // The first path has left the memory: it goes bare again.
   await call('GET', '/api/x/0');
   assert.equal(siNoneMatch(s.appels[N.MEMORY_MAX + 2].requete), undefined);
-  // The last path still holds: it goes conditioned again.
   await call('GET', `/api/x/${N.MEMORY_MAX + 1}`);
   const dernier = s.appels[s.appels.length - 1];
   assert.equal(dernier.chemin, `/api/x/${N.MEMORY_MAX + 1}`);
@@ -120,9 +98,9 @@ test('a POST is never memorized: the next GET starts bare', async () => {
   const { call } = lecteur(s);
   await call('POST', '/api/ui/threads/7/messages', { texte: 'a' });
   await call('POST', '/api/ui/threads/7/messages', { texte: 'a' });
-  assert.equal(siNoneMatch(s.appels[1].requete), undefined); // an action goes as is
+  assert.equal(siNoneMatch(s.appels[1].requete), undefined);
   await call('GET', '/api/ui/threads/7/messages');
-  assert.equal(siNoneMatch(s.appels[2].requete), undefined); // nothing kept from POSTs
+  assert.equal(siNoneMatch(s.appels[2].requete), undefined);
 });
 
 test('a GET with a body is not memorized (its coalescing key stays separate)', async () => {
@@ -132,7 +110,6 @@ test('a GET with a body is not memorized (its coalescing key stays separate)', a
   await call('GET', '/api/threads/7/messages', { q: 1 });
   await call('GET', '/api/threads/7/messages', { q: 1 });
   assert.equal(siNoneMatch(s.appels[1].requete), undefined);
-  // The bare path was memorized elsewhere: conditioned.
   await call('GET', '/api/threads/7/messages');
   assert.equal(siNoneMatch(s.appels[2].requete), undefined);
 });
@@ -143,15 +120,11 @@ test('an ordinary error (404) does not overwrite memory: the next request recond
   const { call, reprises } = lecteur(s);
   const premier = await call('GET', '/api/threads/7');
   await assert.rejects(call('GET', '/api/threads/7'), (e) => e.status === 404);
-  // The following 304 still returns the data of the first 200: the failure kept
-  // nothing.
   assert.equal(await call('GET', '/api/threads/7'), premier);
   const dernier = s.appels[s.appels.length - 1];
   assert.equal(siNoneMatch(dernier.requete), '"e1"');
   assert.equal(reprises(), 0);
 });
-
-// -- the server clock, recomputed ages ------------------------------------------
 
 const avecDate = (corps, etag, dateServeur) => ({ ok: true, status: 200,
   headers: { get: (n) => (String(n).toLowerCase() === 'etag' ? etag
@@ -161,13 +134,13 @@ const avecDate = (corps, etag, dateServeur) => ({ ok: true, status: 200,
 test('the Date header of each response sets the server clock, including 304', async () => {
   N.clock.offsetMs = 0;
   const dateServeur = new Date(Date.now() + 5000).toUTCString();
-  const attendu = Date.parse(dateServeur); // the Date header is precise to the second
+  const attendu = Date.parse(dateServeur); // HTTP Date has 1 s precision; 50 ms covers sub-second jitter
   const s = serveurFaux([() => avecDate({ v: 1 }, '"e1"', dateServeur), () => INCHANGE()]);
   const { call } = lecteur(s);
   await call('GET', '/api/ui/pour-toi');
-  assert.ok(Math.abs(N.now() - attendu) < 50); // the server time is read
+  assert.ok(Math.abs(N.now() - attendu) < 50);
   const decalage = N.clock.offsetMs;
-  await call('GET', '/api/ui/pour-toi');              // a 304 carries its Date too
+  await call('GET', '/api/ui/pour-toi');
   assert.ok(Math.abs(N.clock.offsetMs - decalage) < 50);
 });
 
@@ -182,9 +155,9 @@ test('without a Date header, the known offset stays', async () => {
 
 test('ageMinute: full minutes elapsed', () => {
   const mtn = Date.parse('2026-10-20T10:05:30Z');
-  assert.equal(P.ageMinute('2026-10-20T10:00:00Z', mtn), 5); // 5 min 30 s: 5 full minutes
+  assert.equal(P.ageMinute('2026-10-20T10:00:00Z', mtn), 5);
   assert.equal(P.ageMinute('2026-10-20T10:05:00Z', mtn), 0);
-  assert.equal(P.ageMinute('2026-10-20T10:06:00Z', mtn), 0); // in the future: 0, never negative
+  assert.equal(P.ageMinute('2026-10-20T10:06:00Z', mtn), 0);
   assert.equal(P.ageMinute('illisible', mtn), null);
 });
 
@@ -194,18 +167,13 @@ test('sinceWindow: server since for day periods, otherwise bucket grid', () => {
   // its last slot [10:00, 10:05) is partial and contains now.
   assert.equal(RP.sinceWindow({ h: 3, bucket_min: 5, buckets: 36 }, mtn),
     Date.parse('2026-10-20T07:05:00Z'));
-  // Same slot → same start: the stability the 304 expects.
   assert.equal(RP.sinceWindow({ h: 3, bucket_min: 5, buckets: 36 },
     Date.parse('2026-10-20T10:00:00Z')), Date.parse('2026-10-20T07:05:00Z'));
-  // At the next slot, the grid moves forward by one slot.
   assert.equal(RP.sinceWindow({ h: 3, bucket_min: 5, buckets: 36 },
     Date.parse('2026-10-20T10:05:00Z')), Date.parse('2026-10-20T07:10:00Z'));
-  // Periods in Paris days: the server's since is authoritative (microseconds trimmed,
-  // like noyau.parse).
+  // Server since is authoritative for day periods (microseconds trimmed).
   assert.equal(RP.sinceWindow({ h: 720, bucket_min: 1440, buckets: 30,
     since: '2026-09-21T00:00:00.123456Z' }, mtn), Date.parse('2026-09-21T00:00:00.123Z'));
-  // Without a readable slot: NaN.
   assert.equal(RP.sinceWindow({ h: 3, since: 'x' }, mtn), NaN);
-  // The recent grid: 24 × 5 min, last bucket = that of the current one.
   assert.equal(RP.sinceRecent(mtn), Date.parse('2026-10-20T08:05:00Z'));
 });

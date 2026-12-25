@@ -82,10 +82,8 @@ test('following the recommendations fills the undecided rows only', () => {
 test('a row says the title and the first line of its panel', () => {
   assert.deepEqual(rowText(panel(1)), { title: 'Item 1', line: 'Why 1', more: false });
   assert.deepEqual(rowText({ id: 2, type: 'text', content: '**Bold** start\nsecond' }), { title: 'Bold start', line: 'second', more: false });
-  // a row that hides something offers to show it
   assert.equal(rowText({ id: 3, type: 'text', content: 'Title\nfirst\nsecond' }).more, true);
   assert.equal(rowText({ id: 4, type: 'text', content: `Title\n${'long '.repeat(30)}` }).more, true);
-  // one long paragraph is the title itself: it hides as much
   assert.equal(rowText({ id: 5, type: 'text', content: 'long '.repeat(80) }).more, true);
 });
 

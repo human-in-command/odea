@@ -1,8 +1,4 @@
-// The screen types generated from the Go response types (api.generated.d.ts, written by
-// `cd server && go run ./cmd/odea-webcontract`; CI fails when it is out of date):
-// - a screen that names its route with Reply<'METHOD /path'> really calls that route;
-// - the count of Untyped (a Go value without a type yet) may go down, never up;
-// - the Usage row carries requests_measure, required, with its closed list of values.
+
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -26,7 +22,6 @@ const MODULES = walkJs(WEB)
 
 const ROUTES = new Set([...GENERATED.matchAll(/^ {2}'([A-Z]+ [^']+)': /gm)].map((m) => m[1]));
 
-/** The text between the parenthesis at `open` and its match. */
 function balanced(src, open) {
   let depth = 0;
   for (let i = open; i < src.length; i++) {
@@ -36,7 +31,6 @@ function balanced(src, open) {
   return '';
 }
 
-/** Splits call arguments on top-level commas. */
 function args(text) {
   const out = [];
   let depth = 0;
@@ -50,20 +44,16 @@ function args(text) {
   return out;
 }
 
-/** The string and template literals of an expression, cut before any query string. */
 function literals(expr) {
   return [...expr.matchAll(/'([^']*)'|"([^"]*)"|`([^`]*)`/g)]
     .map((m) => (m[1] ?? m[2] ?? m[3]).split('?')[0]);
 }
 
-/** Whether a literal path is the route path: `{param}` matches one `${…}` or plain segment. */
 function samePath(literal, routePath) {
   const re = routePath.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\\?\{[^}]+\\?\}|\{[^}]+\}/g, '[^/]+');
   return new RegExp(`^${re}$`).test(literal);
 }
 
-/** The literals an identifier path argument stands for: a const of the module, or what the
- * exported function that computed it returns. */
 function resolved(name, src) {
   const def = src.match(new RegExp(`const ${name} = ([^;\\n]+)`));
   if (!def) return [];

@@ -1,6 +1,4 @@
-// Where the focus goes when J or K chooses a panel (#2421): its card on a computer, nowhere on a phone.
-//
-// COMMAND: node --test tests/front/decks/deck-jk-focus.test.mjs
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { focusOfChosenPanel } from '../../../web/js/decks/decks-fields-pure.js';

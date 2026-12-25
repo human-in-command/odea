@@ -1,8 +1,3 @@
-// Pure unit tests for multi-thread live documents:
-// - documents-pure.js helpers (detachPath, isAttachedDocument, isEffectiveReadOnly,
-//   attachedThreadsList, attachedThreadsCount, attachedThreadsBadge, originThreadInfo)
-// - all-documents-pure.js line() badge projection and lineSignature()
-// - events-pure.js attach / attach read-only / detach system pills (EN & FR)
 
 import { describe, it, afterEach } from 'node:test';
 import assert from 'node:assert/strict';

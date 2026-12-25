@@ -1,6 +1,4 @@
-// Pure unit tests for Work / Personal context filtering across the remaining screens,
-// the top Activity bar, and the Participant Picker modals.
-// COMMAND: node --test tests/front/core/context-filter-screens.test.mjs
+
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { topSummary } from '../../../web/js/activity/activity-pure.js';

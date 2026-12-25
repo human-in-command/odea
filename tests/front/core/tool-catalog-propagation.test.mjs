@@ -1,9 +1,5 @@
-// a tool added by its sheet alone (tools.js, derived from domain/tools.py) shows
-// up everywhere the interface names a tool — icon and account of the scene, tool in
-// plain words in the activity, reason of the effort, provider of the plans,
-// automatic collection. The modules derive their tables at import: the test copies
-// static/js into a temporary folder and adds the fake sheet at the end of
-// tools.js, before any other module.
+// Modules derive tool tables at import time: copy web/js to a temp dir and
+// append a fake sheet to tools.js before importing any consumer.
 import assert from 'node:assert/strict';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

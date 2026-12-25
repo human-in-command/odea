@@ -1,12 +1,3 @@
-// Pure unit tests: attached video is recognized and played in the thread. Accepted
-// types and their extensions, rendering of a video attachment (player, dimension
-// preview for the real ratio), kind of a pending file (browser announcement or
-// extension, never for a .mkv), labels of the line and the carrier, route of the
-// playback token. The server remains the judge of the type on the bytes:
-// test_video_143.py.
-//
-// COMMAND (from the repository root):
-//   node tests/front/attachments/video-attachment-rendering.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -47,7 +38,6 @@ cas('pending file kind', () => {
   // The server does not recognize a Matroska: no player promised.
   assert.equal(P.fileKind({ name: 'film.mkv', type: 'video/x-matroska' }), 'fichier');
   assert.equal(P.fileKind({ name: 'film.mkv', type: '' }), 'fichier');
-  // a .txt is text, read in the thread.
   assert.equal(P.fileKind({ name: 'note.txt', type: '' }), 'texte');
 });
 

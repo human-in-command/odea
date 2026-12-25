@@ -1,9 +1,3 @@
-// Pure unit tests: the row of shortcuts above the writing area of a thread — "Où ça
-// en est ?", the user's presets, "+" — shortcuts-pure.js (no import, neither DOM nor
-// network).
-//
-// COMMAND (from the repository root):
-//   node tests/front/composer/composer-shortcuts.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
