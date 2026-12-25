@@ -70,7 +70,7 @@ function openAdd(t, initialDoor = null) {
     const humans = parts.filter((p) => p.agent_type === HUMAN_TYPE).map((p) => p.name).filter(Boolean);
     const agents = parts.filter((p) => p.agent_type !== HUMAN_TYPE);
     const [mine, teamAgents] = await Promise.all([own(), teamCandidates(lender.id, humans, agents)]);
-    return { sessions: mine.sessions, agents: [], teamAgents };
+    return { sessions: mine.sessions, agents: [], teamAgents, unread: mine.unread };
   };
   participantsWindow({
     mode: 'ajout', tid, subject: t.subject, inThread: tp('cp.this_thread'),

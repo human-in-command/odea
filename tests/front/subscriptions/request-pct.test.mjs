@@ -173,8 +173,11 @@ function installFakeDom(fetchHandler) {
     querySelector: (sel) => body.querySelector(sel),
     querySelectorAll: (sel) => body.querySelectorAll(sel),
     getElementById: (id) => body.querySelector(`#${id}`),
-    addEventListener: () => {},
-    removeEventListener: () => {},
+    listeners: {},
+    addEventListener(t, fn) { (this.listeners[t] ||= []).push(fn); },
+    removeEventListener(t, fn) {
+      if (this.listeners[t]) this.listeners[t] = this.listeners[t].filter((f) => f !== fn);
+    },
   };
   return {
     body,
@@ -380,6 +383,75 @@ test('plans ribbon and subscriptions screen format request quotas generically vi
     const detailCount = subsEl.querySelector('.cp-fen-count');
     assert.ok(detailCount, 'drawer request count detail rendered');
     assert.equal(detailCount.textContent, '124 / 1,000 requests');
+  } finally {
+    setAppLanguage('fr');
+    dom.restore();
+  }
+});
+
+test('plans ribbon and subscriptions screen display unreadSentence and keep it across selection and Escape', async () => {
+  const nowIso = new Date().toISOString();
+  const reqAccount = {
+    id: 72,
+    provider: 'custom-req',
+    provider_label: 'CustomReq',
+    label: 'Pool',
+    billing_tier: 'free',
+    machines: [{ machine: 'desk', tools: ['opencode'], state: 'confirmed' }],
+    quotas: [{ window: 'day', utilization: 10, unit: 'percent', measured_at: nowIso }],
+    quota_readable: { state: 'yes' },
+  };
+  const dom = installFakeDom(async (url) => {
+    if (url.startsWith('/api/v3/ui/quotas/history')) {
+      return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ measurements: [] }) };
+    }
+    if (url.startsWith('/api/v3/ui/quotas/forecast')) {
+      return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ forecasts: [] }) };
+    }
+    if (url.startsWith('/api/v3/ui/quotas')) {
+      return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ tool_accounts: [reqAccount], unread: ['account_usage'] }) };
+    }
+    if (url.startsWith('/api/v3/machines') || url.startsWith('/api/v3/ui/tool-accounts')) {
+      return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ tool_accounts: [reqAccount] }) };
+    }
+    if (url.startsWith('/api/v3/ui/model-selection/panel')) {
+      return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ accounts: [], levels: [], unread: ['project_index'] }) };
+    }
+    if (url.startsWith('/api/v3/ui/model-selection')) {
+      return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ tool_accounts: [], models: [], choices: [], levels: {} }) };
+    }
+    return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ sessions: [] }) };
+  });
+
+  try {
+    const ribbonEl = new dom.FakeNode('div');
+    ribbonEl.id = 'forfaits';
+    const subsEl = new dom.FakeNode('div');
+    subsEl.id = 'view-abonnements';
+    subsEl.classList.add('on');
+    dom.body.appendChild(ribbonEl);
+    dom.body.appendChild(subsEl);
+
+    const { refreshPlans } = await import('../../../web/js/plans/plans.js');
+    const { loadSubscriptions } = await import('../../../web/js/subscriptions/subscriptions.js');
+    const { unreadSentence } = await import('../../../web/js/core/unread-pure.js');
+    setAppLanguage('en');
+
+    await refreshPlans();
+    const ribbonLine = ribbonEl.querySelector('.error-line');
+    assert.ok(ribbonLine, 'plans ribbon unread line rendered');
+    assert.equal(ribbonLine.textContent, unreadSentence(['account_usage'], 'en'));
+
+    await loadSubscriptions();
+    const wantSubsText = unreadSentence(['project_index', 'account_usage'], 'en');
+    assert.equal(subsEl.querySelector('.error-line')?.textContent, wantSubsText);
+
+    subsEl.querySelector('#sp-account-72').click();
+    assert.equal(subsEl.querySelector('.error-line')?.textContent, wantSubsText);
+
+    const esc = (globalThis.document.listeners.keydown || []);
+    for (const fn of esc) fn({ key: 'Escape' });
+    assert.equal(subsEl.querySelector('.error-line')?.textContent, wantSubsText);
   } finally {
     setAppLanguage('fr');
     dom.restore();

@@ -348,12 +348,13 @@ const L = await import(STATIC + 'js/machines/machines-list-pure.js');
 const { tp } = await import(STATIC + 'js/i18n/i18n-pure.js');
 
 test('every unread part reaches a place of the screen, with words for it', () => {
-  const parts = ['machine_choices', 'ignored_repositories', 'account_choices', 'quotas', 'account_aliases',
+  const parts = ['machine_choices', 'ignored_repositories', 'project_index', 'account_choices', 'quotas', 'account_aliases',
     'tool_accounts', 'confirmed_roots', 'token_activity', 'installations', 'open_sessions',
     'machine_tokens', 'merge_targets', 'agent_identities'];
   for (const part of parts) assert.ok(V.unreadPlaces([part]).length, `${part} is said nowhere`);
   for (const key of Object.values(V.UNREAD_LABELS)) assert.notEqual(tp(key), key);
   assert.deepEqual(V.unreadPlaces(['installations']), ['tools', 'projects']);
+  assert.deepEqual(V.unreadPlaces(['project_index']), ['projects']);
   assert.deepEqual(V.unreadPlaces([]), []);
 });
 

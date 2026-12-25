@@ -53,3 +53,32 @@ test('if the model is actually working, the column waits for electron flight end
   recordDeliveryImpact(allumage, 's:nexus#active', t0, ELECTRONS.dureeMs, { dejaAuTravail: true });
   assert.equal(workingSynced(allumage, 's:nexus#active', true, t0 + 300), true);
 });
+
+test('activity top-bar popover displays unreadSentence when GET /api/v3/activity returns unread parts', async () => {
+  const { installFakeDom } = await import('../network/network-test-helpers.mjs');
+  const { unreadSentence } = await import('../../../web/js/core/unread-pure.js');
+  installFakeDom({
+    fetchHandler: async () => {
+      const body = { now: new Date().toISOString(), machines: [], unread: ['project_index'] };
+      return { ok: true, status: 200, headers: new Headers(), json: async () => body, text: async () => JSON.stringify(body) };
+    },
+  });
+  const { document } = globalThis;
+  const wrap = document.createElement('div');
+  wrap.id = 'activite';
+  const btn = document.createElement('button');
+  btn.id = 'activite-btn';
+  const pop = document.createElement('div');
+  pop.id = 'activite-pop';
+  pop.hidden = false;
+  wrap.appendChild(btn);
+  wrap.appendChild(pop);
+  document.body.appendChild(wrap);
+
+  const { readActivity } = await import('../../../web/js/activity/activity.js');
+  await readActivity();
+  const line = pop.querySelector('.error-line');
+  assert.ok(line, 'activity popover unread line rendered');
+  assert.equal(line.getAttribute('role'), 'status');
+  assert.equal(line.textContent, unreadSentence(['project_index']));
+});

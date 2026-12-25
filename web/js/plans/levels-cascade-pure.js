@@ -61,6 +61,7 @@ import { accountIconKey } from '../subscriptions/subscriptions-view-pure.js';
  * @property {Array.<{id?: number|null, provider?: string, billing_tier?: string|null, retry_at?: string|null, retry_attempt?: number|null, filling?: number|null, pace?: number|null}>} [accounts]
  * @property {LevelView[]} [levels]
  * @property {import('./levels-panel-newer-pure.js').NewerModel[]|null} [newer_models]
+ * @property {readonly string[]} [unread]
  */
 
 /**

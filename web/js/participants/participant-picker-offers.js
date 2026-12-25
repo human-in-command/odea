@@ -15,7 +15,7 @@ import {
   connectedMachines, initialMachine, machineForRepo, machineRepos, offersWithoutModel, repoIndex, threadContext,
   withoutBlockedTools,
 } from '../machines/machines-pure.js';
-import { readArbitration, readQuotas } from './participant-picker-models.js';
+import { cachedQuotasUnread, readArbitration, readQuotas } from './participant-picker-models.js';
 
 /**
  * @param {PickerContext} ctx
@@ -85,6 +85,7 @@ export async function loadPickerData(ctx) {
   ]);
   ctx.latest = cands || { sessions: [], agents: [] };
   ctx.quotasAccounts = quotas || [];
+  ctx.quotasUnread = cachedQuotasUnread();
   ctx.arbitrationView = arb || null;
   ctx.pendingWait = '';
   applyOffersUpdate(ctx, launch || { active: false, offers: [], unavailable: [], });

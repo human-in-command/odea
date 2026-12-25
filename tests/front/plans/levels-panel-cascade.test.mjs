@@ -302,6 +302,12 @@ test('the kind switch marks its answer, shows no older answer while a kind loads
     assert.equal(find(answered, (n) => (n.className || '').includes('lv-card')).length, 5);
     const answeredKinds = find(answered, isKind);
     assert.equal(answeredKinds.find((k) => k.attributes['aria-checked'] === 'true').dataset.levelKind, 'none');
+
+    const withUnread = renderLevelsPanel({ ...view, unread: ['subscriptions'] }, names, () => {}, false, [], 'none', onKind);
+    const unreadLine = find(withUnread, (n) => (n.className || '').includes('error-line'))[0];
+    assert.ok(unreadLine, 'levels panel unread line rendered');
+    assert.equal(unreadLine.attributes.role, 'status');
+    assert.match(unreadLine.textContent, /^Lecture impossible :/);
   } finally {
     setAppLanguage('fr');
     restore();
