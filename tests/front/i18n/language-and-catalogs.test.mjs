@@ -194,7 +194,7 @@ test('readLanguage / writeLanguage never throw on missing storage', () => {
 test('complete EN coverage of the 5 showcase screens (zero residual FR labels)', () => {
   // All the critical keys of the 5 views are translated into English (distinct from FR)
   const clesCritiques = [
-    'act.working_many', 'ra.label', 'ra.off', 'pt.to_decide', 'pt.later', 'pt.decided',
+    'act.working_many', 'ra.label', 'ra.off', 'pt.later',
     'pt.recommended_badge', 'pt.opt_placeholder', 'pt.send', 'pt.relance_concise',
     'pt.relance_context', 'pt.close_q', 'pt.await_many', 'threads.goal', 'threads.wakeups',
     'threads.no_wakeup', 'threads.schedule', 'threads.details', 'threads.compose_ph',

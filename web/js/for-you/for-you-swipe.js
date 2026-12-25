@@ -2,11 +2,10 @@ import { classifyGesture, CLICK_THRESHOLD } from './for-you-pure.js';
 import { PHONE } from './for-you-shared.js';
 
 /**
- * With a finger, on phones: swipe left = later, up = next. As soon as the finger has moved
- * beyond the tap threshold, the following click is swallowed: an option never leaves from a
- * swipe.
+ * With a finger, on phones: swipe left = later. As soon as the finger has moved beyond the
+ * tap threshold, the following click is swallowed: an option never leaves from a swipe.
  * @param {HTMLElement} card
- * @param {(direction: 'tard' | 'suivante') => void} push
+ * @param {(direction: 'tard') => void} push
  */
 export function armSwipe(card, push) {
   /** @type {number | null} */
@@ -15,7 +14,7 @@ export function armSwipe(card, push) {
   card.addEventListener('pointerdown', (ev) => {
     swallow = false;
     if (ev.pointerType === 'mouse' || !PHONE.matches || id !== null) return;
-    if (/** @type {Element} */ (ev.target).closest('textarea, input, select, .pt-free')) return;
+    if (/** @type {Element} */ (ev.target).closest('textarea, input, select, .pt-free, .pt-actions, .pt-more-menu')) return;
     id = ev.pointerId; x0 = ev.clientX; y0 = ev.clientY; dx = 0; dy = 0; traveled = 0; swiped = false;
   });
   card.addEventListener('pointermove', (ev) => {
@@ -28,10 +27,9 @@ export function armSwipe(card, push) {
       card.classList.add('swipe');
     }
     if (!swiped) return;
-    card.style.transform = `translate(${dx}px, ${Math.min(0, dy)}px) rotate(${dx / 16}deg)`;
-    const toward = classifyGesture(dx, dy, traveled);
-    card.dataset.vers = toward === 'tard' || toward === 'suivante' ? toward
-      : dx < -CLICK_THRESHOLD * 4 && -dx > -dy ? 'presque-tard' : dy < -CLICK_THRESHOLD * 4 ? 'presque-suivante' : '';
+    card.style.transform = `translate(${Math.min(0, dx)}px, 0) rotate(${Math.min(0, dx) / 16}deg)`;
+    card.dataset.vers = classifyGesture(dx, dy, traveled) === 'tard' ? 'tard'
+      : dx < -CLICK_THRESHOLD * 4 && -dx > -dy ? 'presque-tard' : '';
   });
   const end = (/** @type {PointerEvent} */ ev) => {
     if (ev.pointerId !== id) return;
@@ -42,7 +40,7 @@ export function armSwipe(card, push) {
     card.classList.remove('swipe');
     delete card.dataset.vers;
     const g = ev.type === 'pointercancel' ? 'rien' : classifyGesture(dx, dy, traveled);
-    if (g === 'tard' || g === 'suivante') push(g);
+    if (g === 'tard') push(g);
     else card.style.transform = '';
   };
   card.addEventListener('pointerup', end);

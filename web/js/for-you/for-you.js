@@ -8,8 +8,9 @@
  *  - `for-you-questions.js`: question forms (`ptQuestion`)
  *  - `for-you-threads.js`: the "Your threads" cards
  *  - `for-you-post.js`: posting a message (`ptPost`)
- *  - `for-you-stack.js`: decision card pile, option selection, pills, and phone swipe
- *  - `for-you-deck.js`: the card of a deck of the pile
+ *  - `for-you-card.js`: the card of the open question, its form and its gestures
+ *  - `for-you-frieze.js`: the list of questions and the shape that ties it to the card
+ *  - `for-you-deck.js`: the card of a deck
  *  - `for-you-ops.js`: silent sessions, compactions, permissions, disconnects, decks, handoffs
  *  - `for-you-governance.js`: project alerts, security/access alerts, repo/invite/gateway approvals
  *  - `for-you-alerts.js`: browser notifications and the alert pills of the header
@@ -28,7 +29,7 @@ import { contextAlerts } from '../sessions/sessions-pure.js';
 import { rememberRefs } from '../messages/messages.js';
 import { tp } from '../i18n/i18n-pure.js';
 import {
-  remainderSummary, forYouBadgeCount, newQuestionsToNotify, referenceTexts, followedThread,
+  forYouBadgeCount, newQuestionsToNotify, referenceTexts, followedThread,
   screenData, waitingCounts,
 } from './for-you-pure.js';
 import { t } from '../i18n/i18n.js';
@@ -47,12 +48,13 @@ import { newcomerGuide } from '../threads/newcomer-guide.js';
 import { PROGRESS_CHECK, ptQuestion } from './for-you-questions.js';
 import { ptThreadsReplies } from './for-you-threads.js';
 import { createHeldPaint } from './for-you-paint-pure.js';
-import { afterStack, drawStack } from './for-you-stack.js';
-import { followPile, travelPile, followingRow, leaveFor, forgetFrieze, mountFrieze, refreshFrieze, wholeTitle, WIDE } from './for-you-frieze.js';
+import { afterCard, drawCard } from './for-you-card.js';
+import { followPile, travelPile, followingRow, leaveFor, forgetFrieze, mountFrieze, refreshFrieze, wholeTitle } from './for-you-frieze.js';
+import { FRIEZE_QUERY } from './for-you-frieze-pure.js';
 import { deckEntries, plainDecks } from './for-you-deck-pure.js';
 import {
   ptAlertsContext, updateForYouGauges, ptAssemblages, ptCompactions, ptDisconnections, ptHandoff,
-  ptPermissions, sessionsSilent, ptLaunchConsents,
+  sessionsSilent, ptLaunchConsents,
 } from './for-you-ops.js';
 import {
   ptCodeShort, ptEnrollments, ptEntries, ptFactors, ptGatewayProposals,
@@ -100,9 +102,9 @@ function ptBusy(navigation, root) {
   if (ptState.press && navigation !== 'geste') return true;
   if (!navigation && $$('.pt-q:not(.envoi) .pt-opt input', el).some((b) => b.checked)) return true;
   if ($('.confirm:not([hidden])', el)) return true;
-  if ($('.pt-pmenu:not([hidden]), .pt-management:not([hidden])', el)) return true;
+  if ($('.pt-pmenu:not([hidden]), .pt-management:not([hidden]), .pt-more-menu:not([hidden])', el)) return true;
   if ($$('.pt-q[data-dirty]', el).length) return true;
-  if ($('.pt-card.swipe, .pt-card.sortie', el)) return true;
+  if ($('.pt-card.swipe', el)) return true;
   if (ptState.sends.size) return true;
   const a = document.activeElement;
   return !!(a && el.contains(a) && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA'));
@@ -121,7 +123,7 @@ function ptWithdrawnHere(rid, /** @type {number | string} */ doneKey = rid) {
   ptState.done.add(doneKey);
   if (next) ptState.callbacks.leaveFor(next, 450);
   if (aDay) { drawn.top = ptParts().top; ptUpdateOnPlace(); }
-  if (!next) afterStack(rid);
+  if (!next) afterCard(rid);
 }
 
 /**
@@ -331,7 +333,7 @@ function ptCollect(questions) {
   const aliveOnes = new Set(questions.map((q) => String(q.request_id)));
   const waits = new Set((ptData?.permissions || []).map((p) => `perm-${p.id}`));
   for (const key of ptState.permSettled) if (!waits.has(key)) ptState.permSettled.delete(key);
-  for (const s of [ptState.expanded, ptState.multi]) for (const rid of s) if (!aliveOnes.has(String(rid))) s.delete(rid);
+  for (const rid of ptState.multi) if (!aliveOnes.has(String(rid))) ptState.multi.delete(rid);
   for (const rid of ptState.failed.keys()) if (!aliveOnes.has(String(rid))) ptState.failed.delete(rid);
   try {
     for (let i = localStorage.length - 1; i >= 0; i--) {
@@ -393,11 +395,9 @@ function renderForYou(/** @type {boolean} */ navigation) {
 
   ptState.alertPills = alertsPills(data, alerts);
   const fullEmpty = !nq && !nc && !not && !notAvailable && !np && !nd && !npa && !npi && !ngp && !nur && !nlcCards;
-  ptState.alertsInHero = fullEmpty;
-  const then = h('div', { class: 'pt-then' },
-    h('span', { class: 'pt-kicker', text: t('pt.next') }),
-    h('div', { class: 'pt-then-q' }));
-  if (fullEmpty) { then.hidden = true; for (const a of ptState.alertPills) heroT.parentNode.appendChild(a); }
+  // with nothing to decide, the alerts fit in the header line
+  const then = h('div', { class: 'pt-then', hidden: fullEmpty || !ptState.alertPills.length });
+  for (const a of ptState.alertPills) (fullEmpty ? heroT.parentNode : then).appendChild(a);
   main.appendChild(then);
 
   if (npi) main.appendChild(ptPendingInvites(data.pending_agent_invites));
@@ -410,7 +410,6 @@ function renderForYou(/** @type {boolean} */ navigation) {
 
   const steps = h('div', { class: 'pt-steps' });
   if (nd) steps.appendChild(ptDisconnections(deco));
-  if (np && !WIDE.matches) steps.appendChild(ptPermissions(data.permissions));
   if (nlcCards) steps.appendChild(ptLaunchConsents(data.launch_consents || []));
   if (npa) steps.appendChild(ptProjectAlerts(data.project_alerts));
   if (nc) steps.appendChild(ptCompactions(data.compactions));
@@ -426,20 +425,8 @@ function renderForYou(/** @type {boolean} */ navigation) {
   if (alerts.length) sides.appendChild(ptAlertsContext(alerts));
   main.appendChild(sides);
 
-  drawStack(zone);
+  drawCard(zone);
 
-  const remainder = remainderSummary({
-    access: (data.enrollments || []).length + (data.new_logins || []).length + (data.short_code ? 1 : 0)
-      + (data.factor_changes || []).length + nlcCards,
-    requests: not,
-    sessions: nd + nc + (data.abandoned_handoffs || []).length + alerts.length });
-  if (remainder && nq) {
-    const target = steps.childNodes.length ? steps : sides;
-    main.insertBefore(h('button', { class: 'pt-rest', type: 'button',
-      onclick: () => target.scrollIntoView({ behavior: 'smooth', block: 'start' }) },
-    h('span', { class: 'pt-rest-t' }, h('b', { text: tp('pt.the_rest') }), h('span', { text: remainder })),
-    h('span', { class: 'pt-rest-chevron', 'aria-hidden': 'true', text: '›' })), steps);
-  }
   ptThreadsReplies(bottom, data);
   mountFrieze(/** @type {HTMLElement} */ (main.parentElement), navigation);
   if (here != null) scrolls.scrollTop = here;
@@ -475,9 +462,12 @@ Object.assign(ptState.callbacks, {
   redraw: () => renderForYou(false),
 });
 
-// Across the width that fits the frieze, the screen is drawn the other way.
-WIDE.addEventListener('change', () => {
-  ptState.threadsEls.clear(); if (current === 'pourtoi' && ptData) renderForYou(true); });
+// Across the width that fits the frieze, the threads are arranged the other way; the card and
+// what is typed in it stay.
+window.matchMedia(FRIEZE_QUERY).addEventListener('change', () => {
+  ptState.threadsEls.clear();
+  if (current === 'pourtoi' && ptData) redrawThreads(true);
+});
 
 // The Work / Personal switches changed: the project alerts are read and filtered again.
 // A filter change brings the other context's questions at once: that read stays quiet.

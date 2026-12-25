@@ -117,26 +117,15 @@ cas('later, bring back, forget gone questions', () => {
   assert.deepEqual(P.keepAlive([4, 2, 9], [2, 4]), [4, 2]);
 });
 
-// -- progress ------------------------------------------------------------------
-
-cas('segments: done, to decide (top marked), later', () => {
-  assert.deepEqual(P.progressValue(2, 3, 1, 0).segments, ['fait', 'fait', 'ici', '', '', 'tard']);
-  assert.deepEqual(P.progressValue(0, 0, 0, -1).segments, []);
-});
-
-cas('too many segments: a continuous bar', () => {
-  assert.deepEqual(P.progressValue(4, P.MAX_SEGMENTS, 0, 0), { part: 4 / (4 + P.MAX_SEGMENTS) });
-});
-
 // -- the finger gesture ------------------------------------------------------
 
 cas('a still press is a tap', () => {
   assert.equal(P.classifyGesture(3, -4, 5), 'clic');
 });
 
-cas('a clear swipe left: later; upward: next', () => {
+cas('a clear swipe left: later; upward: nothing', () => {
   assert.equal(P.classifyGesture(-120, 20, 122), 'tard');
-  assert.equal(P.classifyGesture(10, -140, 141), 'suivante');
+  assert.equal(P.classifyGesture(10, -140, 141), 'rien');
 });
 
 cas('a short swipe is neither gesture nor tap', () => {
@@ -157,13 +146,6 @@ cas('initials', () => {
   assert.equal(P.initials('mabor'), 'MA');
   assert.equal(P.initials('Écrivain'), 'ÉC');
   assert.equal(P.initials(''), '?');
-});
-
-cas('the rest, as counts', () => {
-  assert.equal(P.remainderSummary({ documents: 1, threads: 16 }), '1 document modifié · 16 fils');
-  assert.equal(P.remainderSummary({ access: 2, requests: 1, sessions: 1, threads: 1 }),
-    '2 alertes d’accès · 1 demande · 1 session à voir · 1 fil');
-  assert.equal(P.remainderSummary({}), '');
 });
 
 cas('a card back from a reminder goes to the front', () => {

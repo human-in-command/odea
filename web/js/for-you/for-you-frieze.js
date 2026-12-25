@@ -1,41 +1,43 @@
 // @ts-check
 /*
  * Odea v2 — the user's interface, for-you-frieze.js:
- * on wide screens, the list of questions of "For You" and the one it has open, drawn with its
- * card as one shape. A click or the arrows open a question; only the rows in view are in the
- * page. The card stays the one of the pile (`for-you-stack.js`), so no gesture is lost.
+ * the list of questions of "For You" and the one it has open, drawn with its card as one
+ * shape: beside the card on wide screens, above and under it on narrow ones, where the open
+ * row is the tab of the card. A click or the arrows open a question; only the rows in view are
+ * in the page. The card is the one of `for-you-card.js`.
  *
  * Never imports `for-you.js`.
  */
 
-import { $, api, clear, doSessionName, errorBox, h, sessionStyle } from '../core/core.js';
+import { $, api, clear, doSessionName, errorBox, h } from '../core/core.js';
 import { rememberRefs } from '../messages/messages.js';
 import { permissionKey, permissionPane, permissionTitle } from './for-you-permission.js';
-import { currentAppLanguage, tp } from '../i18n/i18n-pure.js';
-import { ptState, readLater, writeLater, ptReadDraft } from './for-you-shared.js';
+import { tp } from '../i18n/i18n-pure.js';
+import { ptState, readLater, writeLater } from './for-you-shared.js';
 import { bringBackLate } from './for-you-pure.js';
 import { deckEntries, plainDecks } from './for-you-deck-pure.js';
-import { drawStack } from './for-you-stack.js';
 import { pastCard } from './for-you-past-card.js';
-import { dressCard, fitCard, warmImages } from './for-you-card.js';
-import { drawShape, measureShape, shapeNode, tint } from './for-you-shape.js';
+import { drawCard } from './for-you-card.js';
+import { dressCard, fitCard, warmImages } from './for-you-card-dress.js';
+import { rowNode } from './for-you-rows.js';
+import { drawShape, measureShape, shapeNode } from './for-you-shape.js';
 import { centres } from './for-you-motion-pure.js';
-import { halt, leaving, paintWheel, play, position, running, wheelCard, wheelList } from './for-you-motion.js';
+import { dragRows, halt, leaving, paintStack, paintWheel, play, position, running, stackedRows, wheelCard, wheelList } from './for-you-motion.js';
 import { drawFilter } from './for-you-filter.js';
 import { t } from '../i18n/i18n.js';
-import { formatDayMonth, formatHourMinute } from '../core/formats-pure.js';
 import {
-  FRIEZE_QUERY, NO_HISTORY, mergePage, friezeRows, emphasis, arrowTarget, dayMark, headlineCount, distance, openingKey, waitingKey, nextKey, waitingProjects, filterRows, REQUESTS, requestCount,
+  NO_HISTORY, mergePage, friezeRows, arrowTarget, headlineCount, openingKey, waitingKey, nextKey, waitingProjects, filterRows, REQUESTS, requestCount,
   permissionRows, SYSTEM_SECTIONS, URGENT,
 } from './for-you-frieze-pure.js';
 
 /** @typedef {import('./for-you-frieze-pure.js').Row} Row */
 /** @typedef {import('./for-you-frieze-pure.js').HistoryPage} HistoryPage */
 
-export const WIDE = window.matchMedia(FRIEZE_QUERY);
 const PAGE = 100;
 /** How close to an end of what is read the chosen row asks for more. */
 const NEAR_ROWS = 8;
+/** A viewport this much shorter than the window is one with a keyboard over it. */
+const KEYBOARD_LEAST = 150;
 
 const view = {
   history: NO_HISTORY,
@@ -58,7 +60,7 @@ const view = {
 };
 
 const geometry = () => view.sizes || measure();
-const measure = () => (view.sizes = measureShape());
+const measure = () => (view.sizes = measureShape($('#view-pourtoi')));
 const selectedIndex = () => view.rows.findIndex((r) => r.key === view.selected);
 
 // -- reading the history ---------------------------------------------------------------
@@ -115,7 +117,7 @@ function showFailure() {
  */
 export function wholeTitle(usual, decisions) {
   const data = ptState.data;
-  if (!WIDE.matches || !data) return usual;
+  if (!data) return usual;
   const n = headlineCount(decisions, data.badge, data.questions.length + deckEntries(data).length);
   if (!n) return usual;
   return n === 1 ? t('pt.one_decision') : t('pt.n_decisions', { n });
@@ -171,47 +173,8 @@ function buildRows() {
   }, (group) => tp(`frise.group_${group}`));
 }
 
-/** @param {Row} row */
-function rowMeta(row) {
-  if (row.kind === 'system') return /^\d+$/.test(row.author) ? tp('frise.sys_count', { n: row.author }) : row.author;
-  if (row.kind === 'past') {
-    const who = row.by === 'you' ? tp('frise.you') : row.by === 'auto' ? tp('frise.auto') : null;
-    return [who && h('b', { class: `pt-fr-by by-${row.by}`, text: who }),
-      who ? ' · ' : null, row.answer || tp(row.by === 'you' || row.by === 'other' ? 'frise.answered' : `frise.by_${row.by}`)];
-  }
-  return [row.kind === 'later' && tp('frise.later_mark'), row.deck && tp('frise.deck_mark'),
-    row.rid != null && ptReadDraft(row.rid) && tp('frise.draft_mark')].filter(Boolean).join(' · ');
-}
+const drawRow = (/** @type {Row} */ row, /** @type {number} */ index) => rowNode(row, index, { rows: view.rows, selected: view.selected });
 
-/** @param {Row} row @param {number} index */
-function rowNode(row, index) {
-  if (row.kind === 'head') return h('div', { class: 'pt-fr-head', dataset: { key: row.key }, role: 'presentation', text: row.title });
-  const chosen = row.key === view.selected;
-  // a request of the system says what it is, then how many
-  const named = row.kind === 'permission' || (row.kind !== 'system' && !!row.author);
-  return h('div', { class: `pt-fr-row ${row.kind} step-${emphasis(index, selectedIndex())}` + (row.by ? ` by-${row.by}` : ''),
-    style: `--away:${distance(index, selectedIndex())};${tint(row.color)}`,
-    role: 'option', id: `pt-fr-${row.key}`, 'aria-selected': String(chosen), dataset: { key: row.key } },
-  timeNode(row, view.rows[index - 1]),
-  h('span', { class: 'pt-fr-mark', 'aria-hidden': 'true' }, h('i', {})),
-  h('span', { class: 'pt-fr-text' },
-    h('span', { class: 'pt-fr-who' }, named ? row.subject : row.title, named && row.author ? h('small', { text: row.author }) : null),
-    h('span', { class: 'pt-fr-q', text: named ? row.title : '' }),
-    h('span', { class: 'pt-fr-meta' }, rowMeta(row))));
-}
-
-/** The hour of a row, with its day only where the day changes. @param {Row} row @param {Row | undefined} above */
-function timeNode(row, above) {
-  if (!row.at) return h('time', { class: 'pt-fr-time' });
-  const mark = dayMark(row.at, above ? above.at : '', new Date());
-  const at = new Date(row.at);
-  const lang = currentAppLanguage();
-  return h('time', { class: 'pt-fr-time', datetime: row.at },
-    mark && h('b', { text: mark === 'yesterday' ? tp('frise.yesterday') : formatDayMonth(at, lang) }),
-    formatHourMinute(at, lang));
-}
-
-/** The row standing on the middle line. */
 const resting = (/** @type {number[]} */ middles) => middles[Math.max(0, selectedIndex())] || 0;
 
 /** Draws the rows around the middle line, and around `from` when a motion starts there. */
@@ -219,8 +182,20 @@ function paint(/** @type {number | undefined} */ from = undefined) {
   const list = view.list;
   if (!list) return;
   const middles = centres(view.rows);
-  paintWheel(list, view.rows, middles, { s: resting(middles), from, g: geometry() }, rowNode);
+  const g = geometry();
+  if (g.stacked) placeRows();
+  else paintWheel(list, view.rows, middles, { s: resting(middles), from, g }, drawRow);
   if (view.selected) list.setAttribute('aria-activedescendant', `pt-fr-${view.selected}`);
+}
+
+/** On a narrow screen the rows stand above and under the card, so they follow its height. */
+function placeRows() {
+  const list = view.list;
+  const g = geometry();
+  if (!list || !g.stacked) return;
+  const card = openCard();
+  const tabTop = card ? g.bottom - (Number(view.shape.dataset.height) || 0) : g.bottom;
+  paintStack(list, view.rows, centres(view.rows), { at: selectedIndex(), tabTop, g }, drawRow);
 }
 
 /** The next page is read while the chosen row is near an end. */
@@ -239,16 +214,18 @@ function travel(change) {
   const from = position() ?? resting(before);
   const chosen = view.selected;
   halt();
-  const ghost = leaving(openCard(), view.shape);
+  const stacked = geometry().stacked;
+  const was = { height: Number(view.shape.dataset.height) || 0, rows: stacked && view.list ? stackedRows(view.list) : null };
+  const ghost = stacked ? null : leaving(openCard(), view.shape);
   view.moving = true;
   try { change(); } finally { view.moving = false; }
   const list = view.list;
   const layout = list && list.parentElement;
   if (!list || !layout || view.selected === chosen) { paint(); return; }
-  paint(from);
+  if (!stacked) paint(from);
   const middles = centres(view.rows);
   play({ layout, list, rows: view.rows, middles, from, to: Math.max(0, selectedIndex()), g: geometry(), card: openCard(),
-    shape: view.shape, ghost, done: () => {
+    shape: view.shape, ghost, was, done: () => {
       if (view.stale) { view.stale = false; update(); } else paint();
       nearEnds();
     } });
@@ -260,7 +237,7 @@ function ensureSelected() {
   view.selected = openingKey(view.rows);
 }
 
-/** The rows of the chosen project; the open one stays while an answer is begun on it. */
+/** The rows of the chosen project; the open one stays while it is being answered. */
 function shownRows() {
   const all = buildRows();
   const gone = view.project === REQUESTS ? !requestCount(all)
@@ -272,12 +249,13 @@ function shownRows() {
   return kept ? [kept, ...rows] : rows;
 }
 
-/** New rows: the chosen one stays on the middle line, whatever arrives around it. */
+/** New rows: the chosen one stays put, whatever arrives around it. */
 function update() {
   // a read arriving during a motion neither stops it nor changes where it ends
   if (running() || view.leaving) { view.stale = true; return; }
   permissions.watch(view.rows[selectedIndex()], buildRows);
   view.rows = shownRows();
+  view.list?.parentElement?.classList.toggle('pt-bare', !view.rows.length);
   ensureSelected();
   drawHead();
   // an unchanged list is left alone: a click in progress keeps its row
@@ -293,7 +271,7 @@ function update() {
  * @param {number} rid
  */
 export function followingRow(rid) {
-  if (!WIDE.matches || !view.list?.isConnected || !$('#view-pourtoi.on')) return null;
+  if (!view.list?.isConnected || !$('#view-pourtoi.on')) return null;
   return view.rows[selectedIndex()]?.rid === rid ? nextKey(view.rows, view.selected) : null;
 }
 
@@ -320,8 +298,9 @@ const permissions = permissionPane({
 /** The filter by project, under the title. */
 function drawHead() {
   const rows = buildRows();
-  if (view.head) drawFilter(view.head, requestCount(rows), waitingProjects(rows), view.project, geometry().listWidth,
-    (name) => { view.project = name; update(); });
+  const g = geometry();
+  if (view.head) drawFilter(view.head, requestCount(rows), waitingProjects(rows), view.project,
+    { width: g.listWidth, menu: g.stacked }, (name) => { view.project = name; update(); });
 }
 
 // -- the card ---------------------------------------------------------------------------
@@ -342,9 +321,8 @@ function showSelected() {
   const row = view.rows[selectedIndex()];
   const section = row && row.kind === 'system' ? sectionOf(row) : null;
   if (row && row.rid != null && row.kind !== 'past' && ptState.current !== row.rid && ptState.order.includes(row.rid)) {
-    ptState.peek = null;
     ptState.current = row.rid;
-    drawStack(zone);
+    drawCard(zone);
     return;
   }
   for (const old of main.querySelectorAll('.pt-fr-shown')) if (old !== section) unshow(/** @type {HTMLElement} */ (old));
@@ -408,9 +386,10 @@ function drawOpen() {
   view.shape.hidden = !card || !row;
   if (card && row && card.classList.contains('pt-card')) dressCard(card, row);
   outsideFilter(card, row);
-  if (!card || !row) return;
   const g = geometry();
-  drawShape(view.shape, g, fitCard(card, g), row.color || null);
+  // a block of the system has no heading to make a tab of
+  if (card && row) drawShape(view.shape, g, fitCard(card, g), row.color || null);
+  if (g.stacked) placeRows();
 }
 
 /** @param {HTMLElement | null} host @param {Row | undefined} row */
@@ -439,9 +418,8 @@ export function openRow(key) {
     const zone = $('#view-pourtoi .pt-stack');
     if (row.rid != null && row.kind !== 'past' && zone) {
       if (row.kind === 'later') writeLater(bringBackLate(readLater(), row.rid));
-      ptState.peek = null;
       ptState.current = row.rid;
-      drawStack(zone);
+      drawCard(zone);
       view.rows = shownRows();
     }
     showSelected();
@@ -469,7 +447,7 @@ function goToSystem(row) {
 
 /** What the top card of the pile now says is chosen. */
 function followTop() {
-  const rid = ptState.peek || ptState.current;
+  const rid = ptState.current;
   const row = view.rows.find((r) => r.rid === rid);
   const chosen = view.rows[selectedIndex()];
   // a settled question or a system request being read stays until another row is chosen
@@ -483,12 +461,12 @@ function followTop() {
 
 /** The pile was redrawn by one of its own gestures: the list follows its top card. */
 export function followPile() {
-  if (WIDE.matches && view.list && !view.moving && !view.leaving) travel(followTop);
+  if (view.list && !view.moving && !view.leaving) travel(followTop);
 }
 
 /** A gesture that takes the top card away: beside the list it is the same motion (#2359). */
 export function travelPile(/** @type {() => void} */ after) {
-  if (!WIDE.matches || !view.list) after();
+  if (!view.list) after();
   else travel(() => { after(); followTop(); });
 }
 
@@ -531,14 +509,27 @@ function buildList() {
 
 document.addEventListener('keydown', onKey);
 
+/** The measures the style sheet places everything with. */
+function setSizes(/** @type {HTMLElement} */ layout) {
+  const g = geometry();
+  for (const [name, value] of Object.entries({ '--list-left': g.listLeft, '--list-w': g.listWidth, '--card-left': g.cardLeft,
+    '--card-w': g.cardWidth, '--zone': g.zone, '--axis': g.axis, '--answers-w': g.answersWidth, '--text-margin': g.textMargin,
+    '--stage-top': g.stageTop, '--card-bottom': g.bottom, '--tab-w': g.tabWidth })) {
+    layout.style.setProperty(name, `${value}px`);
+  }
+  // the on-screen keyboard takes what the gestures under the field had
+  const seen = window.visualViewport?.height;
+  layout.classList.toggle('pt-keyboard', !!seen && seen < window.innerHeight - KEYBOARD_LEAST);
+}
+
 /**
- * Puts the list beside the card of a freshly drawn screen, and reads the history again.
- * The same list node is put back, so it keeps its place.
+ * Puts the list and the shape around the card of a freshly drawn screen, and reads the history
+ * again. The same list node is put back, so it keeps its place.
  * @param {HTMLElement} layout
  * @param {boolean} [arriving] the screen is being opened
  */
 export function mountFrieze(layout, arriving = false) {
-  if (!WIDE.matches || !ptState.data) return;
+  if (!ptState.data) return;
   // on arrival what was answered is forgotten, and what stops an agent comes first
   const open = view.rows[selectedIndex()];
   if (arriving && (!open || open.kind === 'past' || view.rows.some((r) => r.urgent && r !== open))
@@ -546,39 +537,53 @@ export function mountFrieze(layout, arriving = false) {
   const list = view.list || (view.list = buildList());
   const head = view.head || (view.head = h('div', { class: 'pt-fr-head-bar' }));
   layout.classList.add('pt-frise');
-  const g = arriving ? measure() : geometry();
-  if (arriving) view.selected = waitingKey(view.rows, view.selected);
-  for (const [name, value] of Object.entries({ '--list-left': g.listLeft, '--list-w': g.listWidth, '--card-left': g.cardLeft,
-    '--card-w': g.cardWidth, '--zone': g.zone, '--axis': g.axis, '--answers-w': g.answersWidth, '--text-margin': g.textMargin })) {
-    layout.style.setProperty(name, `${value}px`);
-  }
+  if (arriving) { measure(); view.selected = waitingKey(view.rows, view.selected); }
+  setSizes(layout);
   layout.prepend(view.shape, head, list);
-  if (!layout.dataset.wheel) { layout.dataset.wheel = '1'; wheelCard(layout); }
+  if (!layout.dataset.wheel) {
+    layout.dataset.wheel = '1';
+    wheelCard(layout);
+    dragRows(layout, (steps) => { move(steps); nearEnds(); });
+  }
   showFailure();
   if (arriving) halt();
   view.drawn = '';
   update();
   view.waitingSig = waitingSignature();
   read('first');
+  // the start notice can still push the view down while it is measured: look again once painted
+  window.requestAnimationFrame?.(() => { if (view.sizes?.stacked && measureShape($('#view-pourtoi')).zone !== view.sizes.zone) relayout(); });
 }
-
+/** The window or the keyboard changed the room: the same screen, measured again. */
+function relayout() {
+  view.sizes = null;
+  const layout = view.list && view.list.parentElement;
+  if (!layout || !view.list?.isConnected || !$('#view-pourtoi.on')) return;
+  halt();
+  setSizes(layout);
+  view.drawn = '';
+  update();
+}
 document.fonts?.addEventListener('loadingdone', () => drawOpen());
 
 window.addEventListener('pt-boards-read', () => {
-  if (!WIDE.matches || !view.list?.isConnected) return;
+  if (!view.list?.isConnected) return;
   if (running()) { view.stale = true; return; }
   drawOpen();
 });
 
-window.addEventListener('resize', () => {
-  const layout = view.list && view.list.parentElement;
-  view.sizes = null;
-  if (WIDE.matches && layout && view.list?.isConnected) mountFrieze(layout);
+// a tap that shows the detail of an answer, a note that opens: the card may need more room
+document.addEventListener('click', (ev) => {
+  if (view.list?.isConnected && /** @type {Element} */ (ev.target).closest?.('#view-pourtoi .pt-card')) {
+    requestAnimationFrame(() => { if (!running()) drawOpen(); });
+  }
 });
 
+window.addEventListener('resize', relayout);
+window.visualViewport?.addEventListener('resize', relayout);
 /** A read of "For You" arrived with nothing to redraw: the list follows it all the same. */
 export function refreshFrieze() {
-  if (!WIDE.matches || !view.list || !view.list.isConnected) return;
+  if (!view.list || !view.list.isConnected) return;
   update();
   // the history is read again only when what waits has changed, not at every heartbeat
   const sig = waitingSignature();

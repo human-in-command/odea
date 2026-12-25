@@ -3,7 +3,7 @@
  * shared mutable view state, localStorage draft and "later" queue helpers, badge updater,
  * space corner badges, SVG line icons, toast helper, age formatters, and author headers
  * shared across the "For You" modules (`for-you.js`, `for-you-questions.js`,
- * `for-you-threads.js`, `for-you-stack.js`, `for-you-ops.js`, `for-you-governance.js`).
+ * `for-you-threads.js`, `for-you-card.js`, `for-you-ops.js`, `for-you-governance.js`).
  *
  * Leaf module: never imports `for-you.js` or any sibling `for-you-*.js` module.
  */
@@ -43,16 +43,15 @@ export const PHONE = window.matchMedia('(max-width: 640px)');
  * @property {typeof import('./for-you-questions.js').ptQuestion} ptQuestion
  * @property {typeof import('./for-you-post.js').ptPost} ptPost
  * @property {() => void} redraw draws the screen again, drafts kept
- * @property {() => void} stackDrawn the pile was redrawn
+ * @property {() => void} stackDrawn the card was redrawn
  * @property {(after: () => void) => void} travelPile
  * @property {typeof import('./for-you-frieze.js').followingRow} followingRow
  * @property {typeof import('./for-you-frieze.js').leaveFor} leaveFor
  */
 
 export const ptState = {
-  current: /** @type {number | null} */ (null), // request_id of the top card
-  order: /** @type {number[]} */ ([]), // request_ids to decide, in the order of the displayed pile
-  peek: /** @type {number | null} */ (null), // a question put later, shown while pointed at
+  current: /** @type {number | null} */ (null), // request_id of the card shown
+  order: /** @type {number[]} */ ([]), // request_ids to decide, newest first
   seq: 0,               // a more recent read cancels the rendering of the old one
   data: /** @type {ForYouData | null} */ (null), // last successful read
   readAt: /** @type {Date | null} */ (null), // when `data` was read
@@ -69,9 +68,7 @@ export const ptState = {
   permSettled: /** @type {Set<string>} */ (new Set()),
   // displayed parts (forYouParts)
   sigRendered: /** @type {{top: string, threads: string} | null} */ (null),
-  alertPills: /** @type {HTMLElement[]} */ ([]), // alert pills of the "Next up" row
-  alertsInHero: false, // with nothing to decide, alerts fit in the header line
-  expanded: /** @type {Set<number>} */ (new Set()), // request_ids unfolded (phones)
+  alertPills: /** @type {HTMLElement[]} */ ([]), // alert pills under the title
   multi: /** @type {Set<number>} */ (new Set()), // request_ids in "several choices"
   press: false,         // a finger or a mouse button is pressed on the view
   pressEnd: /** @type {ReturnType<typeof setTimeout> | undefined} */ (undefined),

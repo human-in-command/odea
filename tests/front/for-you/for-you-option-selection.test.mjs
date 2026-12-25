@@ -1,5 +1,5 @@
 // Unit and fake-DOM behavior tests for the visible selection of a question option
-// on a "For You" card: pure `optionButtonState` plus `drawStack` option click
+// on a "For You" card: pure `optionButtonState` plus `drawCard` option click
 // toggling `.chosen`, `.checked`, key text (letter, never a tick), and `aria-pressed`.
 //
 // COMMAND (from the repository root):
@@ -212,13 +212,13 @@ test('optionButtonState computes chosen/checked classes, key text, and aria-pres
   );
 });
 
-test('drawStack option click keeps the letter of a chosen option, and preserves letters in multi mode', async () => {
+test('drawCard option click keeps the letter of a chosen option, and preserves letters in multi mode', async () => {
   const { dom, restore } = installDom();
 
   try {
     const { ptState } = await import('../../../web/js/for-you/for-you-shared.js');
     const { ptQuestion } = await import('../../../web/js/for-you/for-you-questions.js');
-    const { drawStack } = await import('../../../web/js/for-you/for-you-stack.js');
+    const { drawCard } = await import('../../../web/js/for-you/for-you-card.js');
 
     ptState.callbacks.ptQuestion = ptQuestion;
     ptState.callbacks.refreshForYou = () => {};
@@ -238,7 +238,7 @@ test('drawStack option click keeps the letter of a chosen option, and preserves 
     };
 
     const zone = dom.makeEl('div');
-    drawStack(zone);
+    drawCard(zone);
 
     const optA = zone.querySelector('.pt-copt[data-i="0"]');
     const optB = zone.querySelector('.pt-copt[data-i="1"]');
@@ -280,8 +280,8 @@ test('"Send" follows the ticks of a decision card as they are made and undone', 
   try {
     const { ptState } = await import('../../../web/js/for-you/for-you-shared.js');
     const { ptQuestion } = await import('../../../web/js/for-you/for-you-questions.js');
-    const { drawStack } = await import('../../../web/js/for-you/for-you-stack.js');
-    const { armCard } = await import('../../../web/js/for-you/for-you-card.js');
+    const { drawCard } = await import('../../../web/js/for-you/for-you-card.js');
+    const { armCard } = await import('../../../web/js/for-you/for-you-card-dress.js');
 
     ptState.callbacks.ptQuestion = ptQuestion;
     ptState.callbacks.refreshForYou = () => {};
@@ -292,7 +292,7 @@ test('"Send" follows the ticks of a decision card as they are made and undone', 
       content: 'Pick an option', options: ['Option A', 'Option B'], created_at: '2026-12-04T05:00:00Z' }] };
 
     const zone = dom.makeEl('div');
-    drawStack(zone);
+    drawCard(zone);
     dom.document.querySelector = () => zone;
     const card = zone.querySelector('.pt-card');
     armCard(card);
