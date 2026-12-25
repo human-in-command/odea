@@ -494,6 +494,8 @@ export function installFakeDom({ fetchHandler, computedStyle, mediaMatches } = {
     const view = mk('section', 'view-reseau');
     const periods = mk('div', 'ov-periods');
     const updated = mk('span', 'ov-updated');
+    const unread = mk('div', 'ov-unread', 'error-line network-unread');
+    unread.hidden = true;
     const netStats = mk('div', 'net-stats');
     const grid = mk('div', 'ov-grid');
     const wrap = mk('div', 'graph-wrap');
@@ -514,10 +516,10 @@ export function installFakeDom({ fetchHandler, computedStyle, mediaMatches } = {
     const drawerClose = mk('button', 'ov-drawer-close');
     const sessionsBody = mk('tbody', 'net-sessions-body');
     drawer.append(drawerClose, sessionsBody);
-    view.append(periods, updated, netStats, grid, drawer);
+    view.append(periods, updated, unread, netStats, grid, drawer);
     app.append(view);
     doc.body.append(app);
-    return { app, view, periods, updated, netStats, grid, wrap, scene, tip, side, sessSub, sessList, threadsPanel, drawer, drawerClose, sessionsBody };
+    return { app, view, periods, updated, unread, netStats, grid, wrap, scene, tip, side, sessSub, sessList, threadsPanel, drawer, drawerClose, sessionsBody };
   }
 
   return {

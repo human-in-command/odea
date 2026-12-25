@@ -34,6 +34,9 @@ import { collapseCockpit, createCockpitState, readCockpitTab } from './network-c
 import {
   longPeriod, matchingTokensRead, queryTokens, drawnText, tokensCacheKey,
 } from './network-pure.js';
+import {
+  createNetworkUnread, networkUnreadSentence, updateNetworkUnread,
+} from './network-unread-pure.js';
 import { createRereadGate } from '../core/change-pure.js';
 import { contextMode } from '../core/context-filter-pure.js';
 import { currentContextFilter } from '../core/context-filter.js';
@@ -197,6 +200,22 @@ function setWindow(/** @type {number} */ hours) {
   loadNetwork();
 }
 
+const unreadState = createNetworkUnread();
+
+function renderOvUnread() {
+  const el = $('#ov-unread');
+  if (!el) return;
+  const text = networkUnreadSentence(unreadState);
+  el.textContent = text || '';
+  el.hidden = !text;
+}
+
+/** @param {readonly string[] | null | undefined} parts */
+function noteRecentUnread(parts) {
+  updateNetworkUnread(unreadState, 'recent', parts);
+  renderOvUnread();
+}
+
 /** @param {{body?: {why?: string}, message?: string}|null} err */
 function noteOvFresh(err) {
   const el = $('#ov-updated');
@@ -234,6 +253,8 @@ export async function loadNetwork(opts) {
   }
   if (seq !== seqClean) return;
   notePulseClock(ov);
+  updateNetworkUnread(unreadState, 'overview', ov.unread);
+  renderOvUnread();
   setOverviewData(ov);
   noteOverviewMode(ov, mode);
   noteOvFresh(null);
@@ -502,6 +523,7 @@ const sceneCtx = {
   openOvSheet,
   openOvSessionSheet,
   doOpenDrawer,
+  noteRecentUnread,
 };
 setSceneCtx(sceneCtx);
 
@@ -566,6 +588,8 @@ PHONE.addEventListener('change', () => {
 addEventListener('odea:network-filter', () => {
   if (PHONE.matches && current === 'reseau') onMonitorFilterChange(monitorCtx);
 });
+
+addEventListener('odea:lang', renderOvUnread);
 
 addEventListener('odea:activite', () => {
   onMonitorActivityUpdate(PHONE.matches && current === 'reseau', monitorCtx);

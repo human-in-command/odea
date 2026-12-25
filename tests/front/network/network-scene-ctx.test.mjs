@@ -31,6 +31,7 @@ test('sceneCtx throws when unset, missing an action, or set more than once', () 
     openOvSheet: noop,
     openOvSessionSheet: noop,
     doOpenDrawer: noop,
+    noteRecentUnread: noop,
   };
   setSceneCtx(valid);
   assert.equal(getSceneCtx(), valid);
