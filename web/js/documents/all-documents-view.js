@@ -1,10 +1,3 @@
-/*
- * Odea v2 — all-documents-view.js: the building blocks of the Documents view (all-documents.js):
- * the element builder, the node filler, and the grouping and the view the reader chose,
- * remembered in this browser.
- *
- * Native ES module, no build tool; wired by all-documents.js.
- */
 
 import { memoryOf, rememberedView } from './all-documents-pure.js';
 
@@ -55,8 +48,6 @@ import { memoryOf, rememberedView } from './all-documents-pure.js';
 const MEMORY_KEY = 'odea.documents.vue';
 
 /**
- * Builds an element: null, false and undefined attributes are left out, true is an empty
- * attribute; children that are not nodes become text.
  * @template {keyof HTMLElementTagNameMap} K
  * @param {K} tag
  * @param {Record<string, unknown> | null | undefined} attrs
@@ -80,7 +71,6 @@ export function el(tag, attrs, ...children) {
 }
 
 /**
- * Replaces the children of `node`; a missing child (null, false) is skipped.
  * @param {Element} node
  * @param {...(Node | string | null | false | undefined)} children
  */
@@ -88,14 +78,11 @@ export function fill(node, ...children) {
   node.replaceChildren(...children.filter(/** @param {Node | string | null | false | undefined} c @returns {c is Node | string} */ (c) => c != null && c !== false));
 }
 
-// Chip and grouping the reader chose are found again from one visit to the next (this browser
-// only); what narrows the list is not: a forgotten filtered list would hide what is waiting.
-// The grouping is stored only when the reader chose one: the default one is not a choice.
-/** The grouping and chip the reader last chose, or {} when none is stored. */
+// Persist chip and explicit grouping only; never persist filters that would hide pending docs.
 export function readMemory() {
   try { return rememberedView(localStorage.getItem(MEMORY_KEY)); } catch (e) { return {}; }
 }
 /** @param {unknown} e */
 export function writeMemory(e) {
-  try { localStorage.setItem(MEMORY_KEY, JSON.stringify(memoryOf(e))); } catch (err) { /* no memory */ }
+  try { localStorage.setItem(MEMORY_KEY, JSON.stringify(memoryOf(e))); } catch (err) {}
 }

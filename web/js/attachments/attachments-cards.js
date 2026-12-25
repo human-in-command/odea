@@ -1,10 +1,4 @@
-/*
- * Odea v2 — the user's interface, attachments-cards.js:
- * preview cards for PDF, ZIP archives, video, audio, text and generic file attachments
- * (`fileCard`), rendered inline in review decks and unfolded message lines.
- *
- * Imports `attachments-media.js`; never imports `attachments.js` or `attachments-composer.js`.
- */
+// Leaf-side card builder: never imports attachments.js or attachments-composer.js.
 
 import { tp } from '../i18n/i18n-pure.js';
 import { clear, h } from '../core/core.js';
@@ -18,11 +12,8 @@ import { audioReader, download, icon, readPdf, readPreview, textReader,
 
 /** @typedef {import('./attachments-types-pure.js').Attachment} Attachment */
 /** @typedef {import('./attachments-pure.js').Preview} Preview */
-/** @typedef {number | string} Id a thread or attachment number, as a route takes it */
-/**
- * What a card says besides the file: the block number and its own caption.
- * @typedef {{ num?: number | string, caption?: string }} CardOptions
- */
+/** @typedef {number | string} Id */
+/** @typedef {{ num?: number | string, caption?: string }} CardOptions */
 
 /**
  * @param {Id} tid
@@ -37,8 +28,6 @@ function downloadButton(tid, p, status) {
 }
 
 /**
- * A PDF: its page 1 as a thumbnail, its number of pages, "Read the PDF" (its pages as images
- * in the viewer) and "Download".
  * @param {Id} tid
  * @param {Attachment} p
  * @param {Preview & Required<Pick<Preview, 'pdf'>>} a
@@ -61,7 +50,7 @@ function pdfCard(tid, p, a, { num, caption }) {
       h('div', { class: 'pfc-a' }, read, downloadButton(tid, p, status)), status));
 }
 
-/** A line of an archive list. @param {import('./attachments-pure.js').TreeFile} f */
+/** Archive line. @param {import('./attachments-pure.js').TreeFile} f */
 function zipLine(f, cls = '') {
   const m = entryMarks(f);
   return h('li', { class: `pfc-f${cls}${m.length ? ' alerte' : ''}`, title: f.name },
@@ -70,7 +59,7 @@ function zipLine(f, cls = '') {
     h('span', { class: 't', text: readableSize(f.size) }));
 }
 
-/** The files of a folder: the first ones, then "… N others" which unfolds. @param {import('./attachments-pure.js').TreeFile[]} files */
+/** Folder files. @param {import('./attachments-pure.js').TreeFile[]} files */
 function zipFiles(files) {
   const ul = h('ul', { class: 'pfc-fs' });
   ul.append(...files.slice(0, SEEN_FILES).map((f) => zipLine(f)));
@@ -87,9 +76,6 @@ function zipFiles(files) {
 }
 
 /**
- * An archive: the number of its files, their list per folder (foldable when long;
- * "truncated" when the server cut it), encrypted and suspicious paths flagged, and
- * "Download".
  * @param {Id} tid
  * @param {Attachment} p
  * @param {Preview & Required<Pick<Preview, 'zip'>>} a
@@ -127,8 +113,6 @@ function zipCard(tid, p, a, { num, caption }) {
 }
 
 /**
- * A generic file (neither image, PDF nor archive): its icon, name, size, "Download"; no
- * preview requested.
  * @param {Id} tid
  * @param {Attachment} p
  * @param {CardOptions} options
@@ -149,8 +133,6 @@ function genericCard(tid, p, { num, caption }) {
 }
 
 /**
- * A video: its thumbnail (the server's, a frame around 1 s) with a play button; the player
- * takes its place on click, `preload="metadata"`, nothing starts by itself; "Download".
  * @param {Id} tid
  * @param {Attachment} p
  * @param {CardOptions} options
@@ -169,8 +151,6 @@ function videoCard(tid, p, { num, caption }) {
 }
 
 /**
- * Audio: its native bar right in the card (nothing starts by itself) and "Download". No
- * preview requested: the server derives nothing.
  * @param {Id} tid
  * @param {Attachment} p
  * @param {CardOptions} options
@@ -189,8 +169,6 @@ function audioCard(tid, p, { num, caption }) {
 }
 
 /**
- * Text: read in the card, escaped (a `.md` goes through the message engine, wired by
- * messages.js). No preview requested: the server derives nothing.
  * @param {Id} tid
  * @param {Attachment} p
  * @param {CardOptions} options
@@ -215,10 +193,6 @@ function textCard(tid, p, { num, caption }) {
 }
 
 /**
- * A PDF, an archive or a video as a preview card. `sheet()`: what shows while waiting and,
- * without a preview (older server, "unavailable", Office), in its place. `num`: the block
- * number; `caption`: its own, in the card. A generic file has its card right away, without a
- * preview requested.
  * @param {Id} tid
  * @param {Attachment} p
  * @param {CardOptions & { sheet?: () => Node | null }} [opts]

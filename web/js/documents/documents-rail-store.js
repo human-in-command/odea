@@ -1,13 +1,4 @@
-/*
- * Odea v2 — documents-rail-store.js:
- * Shared rail state and document-list store below `documents.js`, `documents-screen.js`,
- * `decks-screen-*.js`, and `threads/thread-live.js`: review-deck rail reader
- * (`readWorksRail`), local visit/filing/pin action recording (`recordVisitDocument`,
- * `recordStateDocument`, `recordPinDocument`), thread rail renderer (`setDocuments`),
- * and full-screen thread docs loader (`loadViewDocsThread`).
- *
- * Native ES module, no build tool; leaf module with no import of `documents.js` or `documents-screen.js`.
- */
+// Leaf module: never imports documents.js or documents-screen.js.
 
 import { $, api, h, navigate, timeDateWhen, when } from '../core/core.js';
 import { tp } from '../i18n/i18n-pure.js';
@@ -53,7 +44,6 @@ const expanding = new Set();
 const filedExpanding = new Set();
 
 /**
- * Navigates to the thread document layer without importing `documents-screen.js`.
  * @param {number} tid
  * @param {string | null | undefined} ref
  */
@@ -62,8 +52,8 @@ function openDocLayer(tid, ref) {
   navigate(layerPath(tid, ref));
 }
 
+// Null on failure so last known list stays displayed.
 /**
- * The decks of the thread; null if the read fails (the last known list stays).
  * @param {number} tid
  * @param {Record<string, unknown>} [opts]
  * @returns {Promise<DocLine[] | null>}
@@ -414,7 +404,6 @@ function documentLine(tid, l, summary, group = 'pour', file = null, togglePin = 
 }
 
 /**
- * Builds the `.thread-docs` card DOM for `setDocuments`.
  * @param {object} opts
  * @param {RailEl} opts.rail
  * @param {number} opts.tid
@@ -504,7 +493,6 @@ function buildDocumentsCard({
 }
 
 /**
- * Places, replaces or removes the documents card of the thread rail.
  * @param {RailEl} rail
  * @param {number} tid
  * @param {DocList | null | undefined} docList
@@ -559,7 +547,6 @@ export function setDocuments(rail, tid, docList, attachments, decks) {
 }
 
 /**
- * Loads and renders the full list of documents of a thread for `/threads/<tid>/docs`.
  * @param {number} tid
  * @param {(() => void) | null} [refresh]
  */

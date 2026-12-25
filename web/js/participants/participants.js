@@ -1,11 +1,3 @@
-/*
- * Odea v2 — the user's interface, participants.js:
- * Thread participants card: participant badges, cognitive tier patching, team owner marks,
- * guest presence rows, and hub re-exports of context gauge (`participants-gauge.js`) and
- * participant actions/strips/listening (`participants-actions.js`).
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
 
 /** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
 /** @typedef {Reply<'GET /api/v3/ui/threads/{thread_id}'>} ThreadView */
@@ -41,8 +33,6 @@ export { openNewThread, orphelinesEndPropose, readListening, updateMarksListenin
 
 const FOLD_PEOPLE = 6;
 
-// -- the cognitive tier of a session -------------------------------------------------------
-
 /** @type {{ at: number, view: Reply<'GET /api/v3/ui/model-selection'> | null, pending: boolean }} */
 let arbitration = { at: 0, view: null, pending: false };
 
@@ -59,7 +49,6 @@ function readArbitration() {
   return arbitration.view;
 }
 
-/** The tier badge of a session participant, or null when nothing says its tier. */
 /** @param {Participant} p */
 function cognitiveBadge(p) {
   const t = cognitiveTierForSession(p, arbitration.view);
@@ -68,11 +57,7 @@ function cognitiveBadge(p) {
     title: t.tooltip || t.label, 'aria-label': t.tooltip || t.label });
 }
 
-/**
- * Puts the tier of each session of the participants card in place, once the arbitration
- * view is known: the raw model pill gives way to the cognitive tier (the exact model +
- * effort stays on hover); an unresolved model keeps its pill.
- */
+// Patches tier badges in place once arbitration loads; unresolved models keep their raw pill.
 function applyCognitiveTiers() {
   const card = $('.thread-people');
   if (!card || !arbitration.view) return;
@@ -89,8 +74,6 @@ function applyCognitiveTiers() {
     badge.setAttribute('aria-label', t.tooltip || t.label);
   });
 }
-
-// -- team agents owner marks ---------------------------------------------------------------
 
 /** @type {Map<number, { at: number, owners: OwnersByName }>} */
 const teamOwnersCache = new Map();
@@ -147,8 +130,6 @@ function applyTeamOwnersToDom(owners) {
     badge.hidden = false;
   });
 }
-
-// -- participant chips & card --------------------------------------------------------------
 
 const participantGauge = (/** @type {import('../core/session-values-pure.js').HeldSession} */ p) => (
   p.metrics && (p.metrics.context_used != null || p.metrics.state === 'failed')
@@ -236,7 +217,6 @@ function pplChip(p, codes, actionsList, team, me, ownersMap) {
 }
 
 /**
- * Redraws one participant's context gauge inside the card, after a pushed value.
  * @param {Element} card
  * @param {import('../core/session-values-pure.js').HeldSession} p
  */
@@ -366,9 +346,6 @@ export function peopleCard(t, codes) {
   return card;
 }
 
-/**
- * The guests by code of the thread, under the participants, in place of a session's details.
- */
 /** @param {Pick<ThreadView, 'guests'>} t */
 function threadGuests(t) {
   const l = (t.guests || []);
@@ -385,9 +362,7 @@ function threadGuests(t) {
   return el;
 }
 
-/**
- * Refreshes in place the `.ppl-guests` section in `.thread-people` without rebuilding the card.
- */
+// Patches .ppl-guests in place to avoid rebuilding the participants card.
 /** @param {HTMLElement | null} card @param {Pick<ThreadView, 'guests'> | null} t */
 export function updateGuestsOfThread(card, t) {
   if (!card || !t) return;

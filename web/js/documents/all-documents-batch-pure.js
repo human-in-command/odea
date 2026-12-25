@@ -1,31 +1,21 @@
 // @ts-check
-/*
- * Odea v2 — all-documents-batch-pure.js: the batch actions of the all-threads Documents view:
- * the actions the bar offers for a selection, the items each one concerns, its requests, and the
- * labels of its banners and questions. Pure: no DOM, no network.
- */
 
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { fileable, integer, isReading, presentItems } from './all-documents-basics-pure.js';
 
 /** @typedef {import('./all-documents-basics-pure.js').DocItem} DocItem */
 /**
- * One request of a batch action: its route and its body (`ids` in batch, `audience` for a note).
  * @typedef {{ chemin: string, corps?: { ids?: Array<number | null>, audience?: string } }} ActionRequest
  */
 
 /**
- * "Tout ranger (3)": the fileable lines of a group; nothing for one alone, which has its own button.
  * @param {number} n
  * @returns {string}
  */
 export function fileAllLabel(n) { return n > 1 ? tp('docs.file_all', { n }) : ''; }
 
+// Reclassify (note/for me) excludes decide-decks, which are always for the human.
 /**
- * The actions of the batch bar, according to the chip and what is checked: `{cle, libelle,
- * danger?}`. File (what is not), Unfile (Filed), Mark new, It is a note / It is for me (not
- * a deck to decide: that one is always for the human), Archive for everyone… (confirmed;
- * Restore in Archived).
  * @param {string | null | undefined} view
  * @param {Array<DocItem | null | undefined> | null | undefined} chosenList
  */
@@ -45,7 +35,6 @@ export function batchActions(view, chosenList) {
 }
 
 /**
- * The items concerned by an action (the others are left).
  * @param {string} key
  * @param {Array<DocItem | null | undefined> | null | undefined} chosenList
  * @returns {DocItem[]}
@@ -62,7 +51,6 @@ export function actionTargets(key, chosenList) {
 }
 
 /**
- * The batch route of an action of the human's list; null for any other action.
  * @param {string} key
  * @returns {string | null}
  */
@@ -74,8 +62,6 @@ export function batchPath(key) {
 }
 
 /**
- * The request of an action: a single one for filing, unfiling and "new" (in batch); one per
- * document for the rest (`{methode, chemin, corps}`).
  * @param {string} key
  * @returns {ActionRequest[]}
  * @param {Array<DocItem | null | undefined> | null | undefined} targets
@@ -98,7 +84,6 @@ export function actionRequests(key, targets) {
 }
 
 /**
- * The banner after an action: "6 rangés", "2 remis nouveaux"…
  * @param {string} key
  * @param {number} n
  * @returns {string}
@@ -111,13 +96,11 @@ export function doneItemLabel(key, n) {
 }
 
 /**
- * The action that cancels, if it exists: filing is undone by deranger.
  * @param {string} key
  */
 export function cancellation(key) { return key === 'ranger' ? 'deranger' : null; }
 
 /**
- * The question before archiving for everyone.
  * @param {number} n
  * @returns {string}
  */

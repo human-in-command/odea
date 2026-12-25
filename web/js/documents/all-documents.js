@@ -1,16 +1,3 @@
-/*
- * Odea v2 — all-documents.js: the rendering of the Documents view of all threads. Five
- * exclusive chips with their count, the shared filter bar (search, period, content type,
- * project, author, thread: filter-bar.js), three groupings (by thread, by date, by author); file in one click, per group or in batch, with
- * "Annuler" for a few seconds; keyboard and touch are in all-documents-events.js. The logic is in all-documents-pure.js.
- *
- * The module does not talk to the network: `monter` receives `lire(chemin, opts)` (the GET)
- * and `envoyer(chemin, corps)` (the POST of an action). Opening a line is a link to the
- * screen already in place (/threads/<id>/doc/t<id>). Updates happen in place: an unchanged line
- * keeps its node, a reread never goes back through "Chargement…".
- *
- * The state of a view is one object (`View`, all-documents-view.js), passed first.
- */
 
 import {
   UNDO_MS, GROUPS, PERIODS, VIEWS, lineHelp, cancellation, actionTargets, documentDims,
@@ -41,7 +28,6 @@ import { wireEvents } from './all-documents-events.js';
 const PAGES_MAX = 20;
 
 /**
- * The five chips of the views: key, label and count, read at each draw.
  * @param {Record<string, unknown> | null} accounts
  * @returns {[string, string, string?][]}
  */
@@ -50,7 +36,6 @@ export function chipList(accounts) {
 }
 
 /**
- * The state word of a line, translated; its raw sign when no word is known.
  * @param {LineView | null | undefined} l
  * @returns {string}
  */
@@ -65,7 +50,6 @@ function docSignTrad(l) {
 }
 
 /**
- * The "open" and "closed" words of a sub-title, translated.
  * @param {string | undefined} under
  * @returns {string | undefined}
  */
@@ -74,22 +58,22 @@ function tradUnderDoc(under) {
   return under.replace(/ · ouvert\b/, ` · ${t('docs.state_ouvert')}`).replace(/ · fermé\b/, ` · ${t('docs.state_ferme')}`);
 }
 
-/** The lines not just filed (they wait hidden until the reread). @param {View} v */
+/** Non-leaving items. @param {View} v */
 function contextItems(v) {
   return v.items.filter((i) => !v.leaving.has(i.id));
 }
 
-/** The lines by id. @param {View} v */
+/** Map by id. @param {View} v */
 function byId(v) {
   return new Map(v.items.map((i) => [i.id, i]));
 }
 
-/** The lines the chosen view and filters keep. @param {View} v */
+/** Visible items. @param {View} v */
 function visible(v) {
   return filterBy(contextItems(v), v.e, v.clock());
 }
 
-/** Builds the elements and the state of the view under `root`. @param {Element} root @param {MountOptions} opts @returns {View} */
+/** Build view. @param {Element} root @param {MountOptions} opts @returns {View} */
 function createView(root, opts) {
   const column = el('div', { class: 'docs-all' });
   const head = el('div', { class: 'docs-tete' });
@@ -119,30 +103,30 @@ function createView(root, opts) {
   return v;
 }
 
-/** Redraws a zone only when what it shows changed: a poll leaves the focus where it is. @param {HTMLElement} zone @param {string} sig @param {() => Array<Node | string | null | false | undefined>} build */
+// Redraw only when signature changes so polling preserves focus.
+/** Redraw zone. @param {HTMLElement} zone @param {string} sig @param {() => Array<Node | string | null | false | undefined>} build */
 function redraw(zone, sig, build) {
   if (zone.dataset.sig === sig) return;
   zone.dataset.sig = sig;
   fill(zone, ...build());
 }
 
-/** The chips of the views, with their counts. @param {View} v */
+/** View chips. @param {View} v */
 function drawChips(v) {
   const list = chipList(v.accounts);
   redraw(v.chips, JSON.stringify([v.e.vue, list]), () => [
     choiceChips(list, v.e.vue, (vue) => choose(v, { ...v.e, vue }), tp('dt.aria_tabs'))]);
-  // On a phone the chips scroll: the chosen one stays in sight.
+  // Keep active chip scrolled into view on mobile.
   const seg = v.chips.firstElementChild;
   const on = seg && seg.querySelector('.on');
   if (seg && on instanceof HTMLElement && on.offsetLeft + on.offsetWidth > seg.clientWidth) seg.scrollLeft = on.offsetLeft;
 }
 
 /**
- * The filter bar: its controls follow the chip, not what is typed.
  * @param {View} v
  */
 function drawFilters(v) {
-  // Which controls show depends on the chip, not on what is typed: they do not move.
+  // Filter options depend on the chip only, not the search query, so controls stay put.
   const every = filterBy(contextItems(v), { vue: v.e.vue }, v.clock());
   v.bar.update({
     find: v.e.query,
@@ -154,7 +138,7 @@ function drawFilters(v) {
   v.bar.el.hidden = v.loadValue && !every.length && !activeFilter(v.e);
 }
 
-/** The sort bar: the count and the grouping. @param {View} v @param {number} n */
+/** Sort bar. @param {View} v @param {number} n */
 function drawSort(v, n) {
   v.sortEl.hidden = !n;
   if (!n) return;
@@ -164,7 +148,7 @@ function drawSort(v, n) {
       (groupe) => choose(v, { ...v.e, groupe }), tp('dt.flt_group'))]);
 }
 
-/** The batch bar: the chosen lines and their actions, or the archive confirmation. @param {View} v */
+/** Batch bar. @param {View} v */
 function drawBatch(v) {
   const m = byId(v);
   const chosenList = [...v.checkedList].map((id) => m.get(id)).filter(Boolean);
@@ -187,7 +171,6 @@ function drawBatch(v) {
 }
 
 /**
- * The card of one line, with its checkbox and its file action.
  * @param {View} v
  * @param {DocItem} item
  * @param {LineView} l
@@ -209,7 +192,7 @@ function lineNode(v, item, l, underCopy) {
     tooltip: lineHelp(l),
     href: l.chemin,
     isNew: l.nouveau,
-    showDot: false,          // the NEW badge and the bold title say it
+    showDot: false, // NEW badge and bold title already mark unread.
     isSingleDoc: l.genre === 'document',
     checked,
     cursor: v.cursor === item.id,
@@ -231,14 +214,11 @@ function lineNode(v, item, l, underCopy) {
 }
 
 /**
- * The list of the lines, by group; an unchanged line keeps its node.
  * @param {View} v
  */
 function drawList(v) {
   const moment = v.clock();
-  // Name what could not be read: a failed read hides documents under a space filter, and the
-  // list says so instead of passing the hidden documents off as absent. The line is only
-  // rewritten when its text changes, so a screen reader is not disturbed on every redraw.
+  // Surface unread spaces so failed reads do not look empty; update only on text change for screen readers.
   const unreadLine = unreadLineFor(v);
   if (!v.loadValue && !v.error) {
     drawSort(v, 0);
@@ -311,7 +291,7 @@ function drawList(v) {
   fill(v.body, unreadLine, ...groups, ...end);
 }
 
-/** The toast: the last action's result, with its "Cancel" while it can be undone. @param {View} v */
+/** Toast banner. @param {View} v */
 function drawToast(v) {
   v.toast.hidden = !v.banner;
   if (!v.banner) { fill(v.toast); return; }
@@ -320,7 +300,7 @@ function drawToast(v) {
     v.banner.annuler ? el('button', { class: 'docs-toast-undo', type: 'button', text: t('common.cancel') }) : null);
 }
 
-/** Redraws every zone of the view. @param {View} v */
+/** Draw view. @param {View} v */
 function draw(v) {
   if (v.loadValue) v.e = pruneDocumentFilters(v.e, contextItems(v));
   drawChips(v);
@@ -331,8 +311,6 @@ function draw(v) {
 }
 
 /**
- * Reads the pages of the chosen view (up to PAGES_MAX), then redraws. A silent read keeps the
- * list on screen; a failed one is reported, a missed tick is not.
  * @param {View} v
  * @param {unknown} [opts]
  * @param {boolean} [silent]
@@ -363,7 +341,7 @@ async function load(v, opts, silent) {
     }
   } catch (err) {
     if (g !== v.generation) return;
-    // A missed tick is not reported as an error: the list stays.
+    // Do not report missed poll ticks as errors; keep existing list.
     if (!missedTick(err)) v.error = true;
     v.loadValue = v.loadValue || !silent;
     draw(v);
@@ -384,7 +362,6 @@ async function load(v, opts, silent) {
 }
 
 /**
- * Shows the toast with `b` (or hides it), for as long as its undo allows.
  * @param {View} v
  * @param {Banner | null} b
  */
@@ -396,7 +373,6 @@ function announce(v, b) {
 }
 
 /**
- * Sends an action to the targets of `chosenList`, then reports it and rereads.
  * @param {View} v
  * @param {string} key
  * @param {Array<DocItem | null | undefined>} chosenList
@@ -418,9 +394,9 @@ async function action(v, key, chosenList) {
   for (const r of requests) {
     try {
       const rep = await v.send(r.chemin, r.corps);
-      // In batch: everything except unknown ones (already filed counts as done).
+      // Batch count excludes unknown IDs (already-filed docs count as done).
       ok += r.corps && r.corps.ids ? r.corps.ids.length - ((rep && rep.unknown) || []).length : 1;
-    } catch (err) { /* counted further down */ }
+    } catch (err) {}
   }
   const rate = ids.length - Math.min(ok, ids.length);
   const done = Math.min(ok, ids.length);
@@ -432,7 +408,6 @@ async function action(v, key, chosenList) {
 }
 
 /**
- * Undoes an action on `ids`; a failure is reported in the toast.
  * @param {View} v
  * @param {string} key
  * @param {unknown[]} ids
@@ -446,7 +421,6 @@ async function cancel(v, key, ids) {
 }
 
 /**
- * The ids of the shown lines, in the order on screen.
  * @param {View} v
  */
 function shownOrder(v) {
@@ -454,7 +428,6 @@ function shownOrder(v) {
 }
 
 /**
- * Checks or unchecks a line; with Shift, the range from the last one touched.
  * @param {View} v
  * @param {number} id
  * @param {boolean} withUpdate
@@ -471,7 +444,6 @@ function toggleChecked(v, id, withUpdate) {
 }
 
 /**
- * Moves the keyboard cursor to line `id` and keeps it in sight.
  * @param {View} v
  * @param {number} id
  */
@@ -483,7 +455,6 @@ function setCursor(v, id) {
 }
 
 /**
- * Applies a new choice of view, grouping or filter: a new view rereads from the start.
  * @param {View} v
  * @param {ViewInput | null | undefined} newItem
  */
@@ -504,8 +475,6 @@ function choose(v, newItem) {
 }
 
 /**
- * A click in the view: the series, the file actions, the batch buttons, the group and line
- * checkboxes, and the cursor on a line.
  * @param {View} v
  * @param {MouseEvent} ev
  */
@@ -555,7 +524,7 @@ function onColumnClick(v, ev) {
     const r = of('.docs-r');
     return r && toggleChecked(v, Number(r.getAttribute('data-id')), ev.shiftKey);
   }
-  // Shift+click on a line: a range of checkboxes, not an opened link.
+  // Shift+click on a line selects a range instead of opening the link.
   const r = of('.docs-r');
   if (r && ev.shiftKey && v.anchor != null) {
     ev.preventDefault();
@@ -565,10 +534,6 @@ function onColumnClick(v, ev) {
 }
 
 /**
- * Mounts the view in `racine`. `lire(chemin, opts)` returns the page `{items, has_more,
- * next_cursor, counts}`; `envoyer(chemin, corps)` does the POST of an action;
- * `surComptes(counts)` receives the counts at each read (the tab badge). `maintenant`
- * freezes the clock (tests).
  * @param {Element} root
  * @param {MountOptions} opts
  */

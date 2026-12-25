@@ -1,11 +1,3 @@
-/*
- * Odea v2 — the user's interface, documents.js:
- * Thread documents rail loader (`loadDocuments`) and system-line document/deck openers.
- * Rail state/rendering lives in `documents-rail-store.js`; reading/remarks helpers live in
- * `documents-remarks.js`.
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
 
 import { api } from '../core/core.js';
 import { threadId } from '../shell/state.js';
@@ -19,14 +11,12 @@ import { readWorksRail, setDocuments } from './documents-rail-store.js';
  */
 
 /**
- * Opens the documents layer of the thread on a reference.
  * @param {number} tid
  * @param {string} ref
  */
 const openDocumentsScreen = (tid, ref) => import('./documents-screen.js').then((m) => m.openDocumentsScreen(tid, ref));
 
 /**
- * Loads the documents and attachments of the thread and places the rail card.
  * @param {RailEl} rail
  * @param {{ id: number }} t
  */
@@ -45,8 +35,6 @@ export async function loadDocuments(rail, t) {
   setDocuments(rail, t.id, { ...docList, items: presentLines(docList.items) },
     attachments && { ...attachments, items: presentLines(attachments.items) }, decks);
 }
-
-// -- system-line openers leading to the document layer ------------------------------------
 
 addEventListener('odea:document', async (ev) => {
   const { tid, message } = /** @type {CustomEvent} */ (ev).detail || {};

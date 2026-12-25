@@ -1,16 +1,8 @@
-/*
- * Odea v2 — participant-picker-launch.js: the configurator of one launch in the
- * participant picker modal (see participant-picker.js). Owns the "Spawn an agent" tab:
- * project then machine choice, arbitration levels (the source of truth of a spawn), the
- * manual tool/model override, role and brief fields.
- * Native ES module, no build tool; wired through the shared context object.
- */
 
 /** @typedef {ReturnType<typeof modelSelectionRoleCards>[number] & { effort?: string, explication?: string }} LevelCard */
 /** @typedef {import('./participant-picker.js').PickerContext} PickerContext */
 
 /**
- * The controls of the "Spawn" door, built by `createLaunch` and put on the context.
  * @typedef {object} LaunchControls
  * @property {HTMLElement} toolsGrid
  * @property {HTMLElement} zoneEffortPills
@@ -27,7 +19,6 @@
  */
 
 /**
- * What `createLaunch` adds to the context.
  * @typedef {object} LaunchApi
  * @property {(name: string) => void} chooseProject
  * @property {(m: string) => void} chooseMachine
@@ -133,9 +124,7 @@ function createLaunchSelection(ctx) {
   }
 
   function ensureToolValid() {
-    // A chosen arbitration level is the source of truth: it carries its own tool + model,
-    // so a project or machine change re-resolves it instead of wiping the selection — but
-    // its tool must exist on the fixed machine, else completeDraft would never hold.
+    // An active arbitration level owns tool+model; re-resolve on project/machine change unless unavailable there.
     if (draft.level) {
       const c = levelCardOf(draft.level);
       const onMachine = !!(c && c.disponible && (!draft.machine
@@ -145,7 +134,7 @@ function createLaunchSelection(ctx) {
           || (c.effort || '') !== (draft.effort || '')) applyLevelCard(c);
         return;
       }
-      draft.level = ''; // the level no longer resolves on this machine: default tool back
+      draft.level = '';
     }
     const prop = offeredTools({
       outils: ctx.byName.outils, indispos: ctx.unavailableOnes,

@@ -1,15 +1,9 @@
 // @ts-check
-/*
- * Odea v2 — all-documents-dates-pure.js: the dates of the all-threads Documents view: the time
- * of a line ("09:04" today, "09/10 18:30" before), the Paris day it falls on, the divider of a
- * day and the periods of the chips. Pure: no DOM, no network.
- */
 
 import { formatDayMonth, formatHourMinute, formatWeekday, parisDayKey } from '../core/formats-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
 
 /**
- * The instant of an ISO date, or null when it is not one.
  * @param {unknown} iso
  * @returns {Date | null}
  */
@@ -20,7 +14,6 @@ function parseIso(iso) {
 }
 
 /**
- * The reference instant: `now` when it is a date, else the current time.
  * @param {unknown} now
  * @returns {Date}
  */
@@ -29,7 +22,6 @@ function ref(now) {
 }
 
 /**
- * "09:04" the same day, otherwise "09/10 18:30", Paris time.
  * @param {unknown} iso
  * @param {Date} [now]
  * @returns {string}
@@ -41,7 +33,6 @@ export function whenAt(iso, now = new Date()) {
 }
 
 /**
- * The Paris day of an instant, "2026-10-30"; '' without a date.
  * @param {unknown} iso
  * @returns {string}
  */
@@ -51,7 +42,6 @@ export function day(iso) {
 }
 
 /**
- * The divider of a day: "Aujourd’hui", "Hier", otherwise "jeudi 28/10".
  * @param {string | null | undefined} key
  * @param {Date} [now]
  * @returns {string}
@@ -67,8 +57,6 @@ export function dayLabel(key, now = new Date()) {
 }
 
 /**
- * Does the activity fall within the period? `jour`: the Paris day; `7j`, `30j`: the last 24
- * h × N. Without a date: only "all".
  * @param {unknown} iso
  * @param {string | null | undefined} period
  * @param {Date} [now]

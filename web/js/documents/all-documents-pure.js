@@ -1,14 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — all-documents-pure.js: the Documents view of all threads. Labels, chips and
- * filters, grouping, signs, selection and keyboard. Neither DOM nor network: testable by
- * node alone (tests/front/documents/all-documents.test.mjs).
- *
- * Five exclusive chips, each with its count (`counts` of GET /api/v3/ui/documents?view=);
- * within a chip, a search, a period, the filters of the shared bar (content type, project,
- * author, thread: filter-bar-pure.js) and a grouping (by thread, by date, by author), computed
- * here on the whole list of the chip. The server already sorts by activity.
- */
 
 import { hasFilters, pruneFilters } from '../core/filter-bar-pure.js';
 import { API_VIEWS, DEFAULT_VIEW, VIEW_KEYS, isAgentNote, isDraftDocument, isReading, viewState } from './all-documents-basics-pure.js';
@@ -22,10 +12,9 @@ export { whatsNewLabel } from './documents-pure.js';
 
 export const HEADING = 'Documents';
 export const UNDO_MS = 6000;
-// Beyond this, the list is read in pages of LIMITE (the server's ceiling).
+// Page size cap matching the server ceiling.
 const LIMIT = 200;
 
-/** The unified document filter pills shown directly above the list. */
 export const DOC_FILTERS = [
   { cle: 'to_decide', key: 'docs.flt_to_decide' },
   { cle: 'to_read', key: 'docs.flt_to_read' },
@@ -35,11 +24,7 @@ export const DOC_FILTERS = [
   { cle: 'archived', key: 'docs.flt_archived' },
 ];
 
-// -- the state of the view
-// --------------------------------------------------------------------
-
 /**
- * Is anything narrowing the chip? (grouping does not)
  * @param {ViewInput | null | undefined} e
  */
 export function activeFilter(e) {
@@ -48,7 +33,6 @@ export function activeFilter(e) {
 }
 
 /**
- * Nothing narrows any more; chip and grouping kept.
  * @param {ViewInput | null | undefined} e
  */
 export function unfiltered(e) {
@@ -56,8 +40,6 @@ export function unfiltered(e) {
 }
 
 /**
- * Drops the choices no document carries any more (another chip, or the Work / Personal
- * filter).
  * @param {ViewInput | null | undefined} e
  * @param {DocItem[]} items
  */
@@ -67,7 +49,6 @@ export function pruneDocumentFilters(e, items) {
 }
 
 /**
- * GET /api/v3/ui/documents of a chip, page by page (`after`).
  * @param {string} view
  * @param {{ limit?: number, after?: string | number | null } | null | undefined} page
  */
@@ -80,11 +61,9 @@ export function viewPath(view, page) {
   return `/api/v3/ui/documents?${q}`;
 }
 
-// The badge path: the new ones for the human (`comptes.nouveaux` of the server).
+// Tab badge counts new docs only (server counts.new excludes notes and modified docs).
 export const BADGE_PATH = '/api/v3/ui/documents?view=for_me&limit=1';
 /**
- * The badge of the Documents tab: the new ones for the human (neither notes nor modified:
- * `comptes.nouveaux` of the server).
  * @param {{ counts?: unknown } | null | undefined} page
  */
 export function badge(page) {
@@ -92,16 +71,6 @@ export function badge(page) {
   const n = counts && typeof counts === 'object' && 'new' in counts ? counts.new : undefined;
   return typeof n === 'number' && Number.isInteger(n) && n > 0 ? n : 0;
 }
-
-// -- a line
-// ------------------------------------------------------------------------------------
-
-/**
- * The sign of an item in the human's list (`state`): archived; filed (read, unopened,
- * decided, automatically); to decide (the count of what remains); a note; otherwise new,
- * opened, modified. An older server, without `state`: the old sign. `{libelle, classe,
- * aide}`.
- */
 
 export {
   NO_AUTHOR, CONTENT_TYPES, matchesContentType, docRound, docProgress, contentKinds, documentDims, documentPath, whenAt, day, dayLabel, inPeriod, lineSign, fileable, authorOf, line, lineMeta, lineHelp, filterBy, titleSeriesKey, regroupCopiedVersions, threadStateLabel, groupUp, fileAllLabel, batchActions, actionTargets, batchPath, actionRequests, doneItemLabel, cancellation, archiveQuestion, checkedLabel, nextAfter, range, moveItem, shortcut, SWIPE_PX, swiped, lineSignature, emptyLabel, nextCursor, viewCount,

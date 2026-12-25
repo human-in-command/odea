@@ -1,13 +1,5 @@
-/*
- * Odea v2 — participants-gauge.js:
- * Context-window gauge rendering (`measureAge`, `measuresText`, `gauge`) and inline SVG
- * agent tool icons (`toolIcon`) for thread participants.
- *
- * Native ES module, no build tool; leaf module re-exported by `participants.js`.
- */
 
 /**
- * The `metrics` of a session: the measured shape, of which a failed one carries the first keys.
  * @typedef {Partial<import('../../../tests/front/types/api.generated.js').Apiv3SessionMetricsMeasured>} Metrics
  */
 
@@ -17,23 +9,13 @@ import { decimalMark } from '../core/formats-pure.js';
 import { GAUGE_THRESHOLD } from '../sessions/sessions-pure.js';
 import { toolOf } from '../network/network-pure.js';
 
-// -- context gauge -----------------------------------------------------------------------
-//
-// Only for a MEASURED session (the machine service of its machine reports model, context,
-// mid-turn): without a measure, no gauge. A stale measure (live session, mute machine) keeps
-// its figure, greyed, with its age: never read as fresh.
-
-// the rule of thresholds (50 / 85) is in sessions-pure.js, a single source.
+// Only measured sessions show a gauge; stale measures stay greyed with their age so they never read as fresh.
 export { GAUGE_THRESHOLD };
 const kTok = (/** @type {number} */ n) => (n >= 1e6 ? `${decimalMark((n / 1e6).toFixed(n % 1e6 ? 2 : 0))} M`
   : n >= 1000 ? `${Math.round(n / 1000)} k` : String(n));
 const thousands = (/** @type {number} */ n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f');
 
-/**
- * The age of the measure, sober: "3 min ago", "2 h ago", and the date beyond a day.
- * `measured_for`: when the value was taken, said by the machine; without it (old connector),
- * reception.
- */
+// Prefers machine-reported measured_for; falls back to measured_at for older connectors.
 /** @param {Metrics | null | undefined} m @returns {string | null} */
 export function measureAge(m) {
   const iso = m && (m.measured_for || m.measured_at);
@@ -43,7 +25,6 @@ export function measureAge(m) {
   return s >= 45 && s >= 86400 ? tp('ppl.the_x', { quand: when(iso) }) : ago(iso);
 }
 
-// Keys, translated at use.
 /** @type {Record<string, string>} */
 const RELIABILITY = { official: 'machines.reliability_official',
   observed: 'machines.reliability_observed', assumed: 'machines.reliability_assumed' };
@@ -76,11 +57,7 @@ export function measuresText(m) {
     m.value_stale ? tp('ppl.old_value') : null].filter(Boolean).join(' · ');
 }
 
-/**
- * The gauge: a bar, its figure (percentage, else absolute value) and the age of the measure.
- * `short`: in a participant badge. A failure renders its "failed" badge (the reason on
- * hover), a cumulative total its bare value, never a bar.
- */
+// Cumulative totals show only a bare value, never a progress bar; failures show a badge with the reason on hover.
 /** @param {Metrics} m @param {boolean} [short] @param {{ sansAgeFrais?: boolean }} [opts] */
 export function gauge(m, short, opts) {
   const age = measureAge(m);
@@ -107,28 +84,19 @@ export function gauge(m, short, opts) {
     showAge ? h('span', { class: 'jg-age', text: age }) : null);
 }
 
-// -- the icon of an agent's tool -----------------------------------------------------------
-
 /** @type {Record<string, string[]>} */
 export const TOOL_STROKES = {
   claude: ['M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18Z',
     'M6.4 6.4l11.2 11.2M17.6 6.4 6.4 17.6M12 3.8v16.4M3.8 12h16.4'],
   cursor: ['M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9Z', 'M12 12V3M12 12l7.8 4.5M12 12l-7.8 4.5'],
   zcode: ['M12 3l9 9-9 9-9-9Z', 'M8 8h8l-8 8h8'],
-  // Codex as a terminal, the ">_" prompt
   codex: ['M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z',
     'M8 9l3 3-3 3M13 15h3'],
-  // Gemini as a four-pointed star with curved sides
   gemini: ['M12 3Q13.2 10.8 21 12Q13.2 13.2 12 21Q10.8 13.2 3 12Q10.8 10.8 12 3Z'],
-  // OpenCode as its two brackets around a center square
   opencode: ['M9 3H4v18h5M15 3h5v18h-5', 'M10 9h4v6h-4z'],
-  // Pi as the greek letter: a top bar over two legs
   pi: ['M4 5h16M9 5v14M15 5v14'],
-  // DeepSeek Harness as a lowercase d: a ring with a stem on the right
   dsh: ['M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18Z', 'M17 5v14'],
-  // Mistral Vibe as its blocky M
   vibe: ['M2 3h4v4h4v3h4V7h4V3h4v18h-4v-9h-4v5h-4v-5H6v9H2z'],
-  // Grok as its ring crossed by a slash
   grok: ['M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18Z', 'M2 22L22 2'],
   autre: ['M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18Z', 'M12 12h.01'],
 };

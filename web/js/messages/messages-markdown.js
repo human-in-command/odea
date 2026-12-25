@@ -1,11 +1,3 @@
-/*
- * Odea v2 — messages-markdown.js:
- * Markdown block and inline renderer, GFM tables, safe http(s)/mailto links and images,
- * inline `$...$` math detection, and Odea reference links (`[[thread:N]]`, `[[msg:T/M]]`,
- * backtick object refs). Instantiated per `messages.js` module so KaTeX/refs stay isolated.
- *
- * Native ES module, no build tool; wired by messages.js.
- */
 
 import { copyButton, h } from '../core/core.js';
 import { tp } from '../i18n/i18n-pure.js';
@@ -18,13 +10,10 @@ import { renderRefText, resolveInlineCodeRef, splitRefs } from '../core/refs-pur
 /** @typedef {ReturnType<typeof import('../core/refs-pure.js').createRefsStore>} RefsStore */
 
 /**
- * A list of rendered nodes, possibly nested: the children `h()` takes.
  * @typedef {Array<Node | NodeList>} NodeList
  */
 
 /**
- * What the engine needs from `messages.js`: the references resolved so far, the KaTeX
- * callbacks, and the wide-block observer.
  * @typedef {{
  *   resolvedRefs: RefsStore,
  *   mathEl: (content: string, display: boolean) => Node | null,
@@ -37,8 +26,6 @@ const LINK_SCHEMA = /^(https?:\/\/|mailto:)/i;
 const SCHEMA_IMAGE = /^https?:\/\//i;
 
 /**
- * Does the `$...$` pair found in `s` (content, index of the opening one, index just after the
- * closing one) trigger a math rendering?
  * @param {string} s
  * @param {string} content
  * @param {number} open
@@ -53,8 +40,6 @@ function validMathPair(s, content, open, afterClose) {
 }
 
 /**
- * The URL of a Markdown link, normalized by the browser parser (quotes and special
- * characters encoded), if its scheme is allowed; else null.
  * @param {string} raw
  * @returns {string | null}
  */
@@ -66,7 +51,6 @@ function linkUrl(raw) {
 }
 
 /**
- * The URL of a Markdown image, same normalization as `linkUrl`, bounded to http(s); else null.
  * @param {string} raw
  * @returns {string | null}
  */
@@ -78,7 +62,6 @@ function urlImage(raw) {
 }
 
 /**
- * The link of an Odea reference segment, titled by the reference when it adds to its text.
  * @param {RefSegment} seg
  */
 function refLinkEl(seg) {
@@ -89,10 +72,6 @@ function refLinkEl(seg) {
 }
 
 /**
- * Plain text -> nodes where resolved Odea references (`[[thread:635]]`, `[[msg:635/5913]]`,
- * `msg 5913`...) are links displaying their thread/document title (and author/time for messages).
- * Unresolved, inaccessible or thread-mismatched references stay plain text (refs-pure.js).
- * `withoutLink`: inside a link, text stays text.
  * @param {MarkdownDeps} deps
  * @param {string} text
  * @param {boolean} [withoutLink]
@@ -112,7 +91,6 @@ function refNodes(deps, text, withoutLink) {
 }
 
 /**
- * The text of a line break-separated block: each line through `refNodes`, `<br>` between.
  * @param {MarkdownDeps} deps
  * @param {string} s
  * @param {boolean} [withoutLink]
@@ -126,7 +104,6 @@ function lines(deps, s, withoutLink) {
 }
 
 /**
- * Inline Markdown: bold, italic, code, links, images and math, with the text between them.
  * @param {MarkdownDeps} deps
  * @param {string} s
  * @param {boolean} [withoutLink]
@@ -135,9 +112,7 @@ function lines(deps, s, withoutLink) {
 function inline(deps, s, withoutLink) {
   /** @type {NodeList} */
   const nodes = [];
-  // Bold before italic: `**x**` must not be eaten as two `*x*`. Italic only recognizes the
-  // asterisk, never the underscore, which ate snake_case identifiers. Bold and italic can
-  // contain inline code, even with an asterisk inside (**`parcourir`**).
+  // Bold before italic so **x** is not split; italic uses * only so snake_case stays intact.
   const re = /(`[^`]+`|\*\*(?:[^*`]|`[^`]*`|`(?![^`]*`))+\*\*|\*(?:[^*`]|`[^`]*`|`(?![^`]*`))+\*|\$[^$]+\$|!?\[[^[\]]+\]\((?:[^()\s]|\([^()\s]*\))+\))/g;
   let last = 0, m;
   while ((m = re.exec(s))) {
@@ -168,8 +143,7 @@ function inline(deps, s, withoutLink) {
         re.lastIndex = m.index + 1;
         continue;
       }
-      // A link to this instance stays in the app: a new tab would open one more
-      // window of the installed application.
+      // Keep in-app links in the same window; _blank would open a second PWA window.
       const own = innerPath(url, globalThis.location?.origin) !== null;
       node = h('a', { href: url, target: own ? null : '_blank', rel: 'noopener noreferrer' },
         inline(deps, tok.slice(1, end), true));
@@ -191,9 +165,8 @@ function inline(deps, s, withoutLink) {
   return nodes;
 }
 
+// .table-wrap scrolls horizontally on mobile instead of widening the page.
 /**
- * The table: header, body, column alignment; each cell goes through `inline`.
- * `.table-wrap` makes the table alone scroll on mobile, never the page.
  * @param {MarkdownDeps} deps
  * @param {MarkdownBlock} t
  */
@@ -218,7 +191,6 @@ function tableEl(deps, t) {
 }
 
 /**
- * A (possibly nested) list block.
  * @param {MarkdownDeps} deps
  * @param {MarkdownBlock} l
  * @returns {Node}
@@ -229,7 +201,6 @@ function listEl(deps, l) {
 }
 
 /**
- * One parsed block as nodes.
  * @param {MarkdownDeps} deps
  * @param {MarkdownBlock} b
  * @returns {Node}
@@ -246,7 +217,6 @@ function blockEl(deps, b) {
 }
 
 /**
- * The code-like block of a fenced chunk: a Mermaid block, a code block, or a math block.
  * @param {{ language: string, content: string }} chunk
  * @param {MarkdownDeps} deps
  * @returns {Node | null}
@@ -269,11 +239,8 @@ function fencedEl(chunk, deps) {
 }
 
 /**
- * Agent text -> nodes: paragraphs, `#` headings, bulleted and numbered lists, ```code```
- * blocks (including ```math``` and ```mermaid```), tables, $$...$$ blocks, `code`, **bold**,
- * [text](url) links, ![alt](url) images over http(s) and inline $maths$.
  * @param {MarkdownDeps} deps
- * @param {string | null | undefined} text absent text renders as nothing
+ * @param {string | null | undefined} text
  * @returns {Node[]}
  */
 function renderText(deps, text) {
@@ -297,8 +264,6 @@ function renderText(deps, text) {
 }
 
 /**
- * Builds the Markdown and Odea-reference rendering functions bound to a `messages.js`
- * instance's refs store, KaTeX callbacks, and wide-block ResizeObserver.
  * @param {MarkdownDeps} deps
  */
 export function createMarkdownEngine(deps) {
@@ -306,14 +271,12 @@ export function createMarkdownEngine(deps) {
     /** @param {string | null | undefined} text @returns {Node[]} */
     renderText: (text) => renderText(deps, text),
     /**
-     * Inline Markdown only (bold, italic, code, links, images, $maths$): the caption of a block,
-     * a one-line text without block structure.
      * @param {unknown} text
      */
     renderInline: (text) => inline(deps, String(text || '')),
     /** @param {string} text @param {boolean} [withoutLink] */
     refNodes: (text, withoutLink) => refNodes(deps, text, withoutLink),
-    /** Plain readable text with resolved Odea references expanded to their labels (for aria-label, title). @param {unknown} text */
+    /** Plain text. @param {unknown} text */
     refPlainText: (text) => renderRefText(text, deps.resolvedRefs),
   };
 }

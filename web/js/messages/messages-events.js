@@ -1,10 +1,3 @@
-/*
- * Odea v2 — messages-events.js:
- * Odea system events rendered as centered pills (icon, merged sequences, document/deck
- * state pills, pending invite links, live event merging).
- *
- * Native ES module, no build tool; wired by messages.js.
- */
 
 import { $$, api, clear, doSessionName, errorBox, h, timeDateWhen, when } from '../core/core.js';
 import { thumbnail } from '../attachments/attachments.js';
@@ -26,8 +19,6 @@ import { getCurrentUser } from '../shell/state.js';
 /** @typedef {ReturnType<typeof indexThreadDocuments>} ThreadDocsIndex */
 
 /**
- * A thread-document line as the pill signature reads it: its key, its archive date, its state,
- * its comment, its review, its blocks and its audience.
  * @typedef {{ key?: string | null, archived_at?: string | null, state?: string | null,
  *   comment?: string | null, to_review?: number | string | null, blocks?: number | string | null,
  *   audience?: string | null, question?: string | null,
@@ -35,8 +26,6 @@ import { getCurrentUser } from '../shell/state.js';
  */
 
 /**
- * What the pills read and write: the loaded messages, the Markdown renderer, the message card
- * of a question re-drawn on a withdrawal, and the thread documents indexed for the pills.
  * @typedef {{
  *   getMsgsById: () => Map<number, ThreadLine>,
  *   renderText: (text: string) => Node[],
@@ -48,16 +37,10 @@ import { getCurrentUser } from '../shell/state.js';
 
 export const NS_SVG = 'http://www.w3.org/2000/svg';
 
-
 /**
- * The name of an author, readable: a human by their displayed name; a session by its role if
- * set, else its tool; the repository in small next to it.
- * The author is the server's object as the documents and decks screens pass it (typed `unknown`
- * there); `doSessionName` reads only the fields the server sends.
  * @param {unknown} a
  */
 export function authorName(a) {
-  // The author arrives typed unknown; doSessionName reads the author fields the server sends.
   return doSessionName(/** @type {Parameters<typeof doSessionName>[0]} */ (a));
 }
 
@@ -94,7 +77,6 @@ function eventIcon(family) {
 }
 
 /**
- * The signature of the thread documents: when it changes, the document pills are re-read.
  * @param {ThreadDocLineView[] | null | undefined} lines
  */
 function threadDocsSignature(lines) {
@@ -102,7 +84,6 @@ function threadDocsSignature(lines) {
 }
 
 /**
- * The status key of a document pill: its rule, its file tracking, or its nature.
  * @param {DocState | null | undefined} docState
  */
 function pillStatusKey(docState) {
@@ -113,7 +94,6 @@ function pillStatusKey(docState) {
 }
 
 /**
- * Does another loaded document event carry the files of the same document as `m`?
  * @param {PillDeps} deps
  * @param {ThreadLine} m
  */
@@ -131,7 +111,6 @@ function aLineFilesFor(deps, m) {
 }
 
 /**
- * The status of the document an event line is about, with the file tracking of the thread.
  * @param {PillDeps} deps
  * @param {ThreadLine | null | undefined} m
  * @returns {DocState | null}
@@ -147,7 +126,6 @@ function pillDocumentState(deps, m) {
 }
 
 /**
- * The detail of a pill: the lines it merges, and for a handoff, its note loaded on demand.
  * @param {ThreadGroup} group
  * @param {(text: string) => Node[]} renderText
  */
@@ -183,17 +161,14 @@ function detailPanel(group, renderText) {
 }
 
 /**
- * The line as the deck helpers read it. Their `event_data` declares `action` as text, which the
- * event payload also allows as a number (seen while typing): the deck helpers are not changed here.
  * @param {ThreadLine} m
  */
 function deckView(m) {
-  // ThreadLine and the deck ThreadMessage disagree on `action` (text vs number), so the cast goes through unknown.
+  // ThreadLine and deck ThreadMessage disagree on action type (string vs number).
   return /** @type {import('../decks/decks-merge-pure.js').ThreadMessage} */ (/** @type {unknown} */ (m));
 }
 
 /**
- * Does the line open a document or a deck (archive, pin, deck or deposit line)?
  * @param {ThreadLine} m
  */
 function opensDocLine(m) {
@@ -201,8 +176,6 @@ function opensDocLine(m) {
 }
 
 /**
- * The action of a pill: the link to a pending invite, the button that opens its document, or
- * the detail button.
  * @param {ThreadLine} m
  * @param {HTMLButtonElement} detailButton
  * @returns {HTMLElement}
@@ -230,7 +203,6 @@ function pillLink(m, detailButton) {
 }
 
 /**
- * The sign of a line (to read, to decide) and its round, from its level or its nature.
  * @param {ThreadLine} m
  * @param {EventLevel | null} level
  * @param {DocState | null} docState
@@ -251,7 +223,6 @@ function eventSigns(m, level, docState) {
 }
 
 /**
- * The thumbnails of the files an event carries: four at most, then the count of the others.
  * @param {ThreadLine} m
  * @param {unknown[] | null | undefined} attIds
  */
@@ -262,7 +233,6 @@ function thumbStripEl(m, attIds) {
   const extra = ids.length - shown.length;
   const thumbs = shown.map((attId) => {
     const img = h('img', { class: 'msg-sys-thumb-img', alt: '', loading: 'lazy' });
-    // Attachment ids arrive typed unknown; thumbnail takes the numeric id the server sends.
     thumbnail(m.thread_id, /** @type {number} */ (attId), 's').then((url) => { img.src = url; }).catch(() => { img.remove(); });
     return h('span', { class: 'msg-sys-thumb' }, img);
   });
@@ -272,7 +242,6 @@ function thumbStripEl(m, attIds) {
 }
 
 /**
- * A pill of an event that asks something: a call to action, with its sentence on two lines.
  * @param {{ m: ThreadLine, cls: string, marks: Record<string, string>, level: EventLevel,
  *   link: HTMLElement, detail: HTMLElement, time: HTMLElement, opensDoc: boolean,
  *   signs: ReturnType<typeof eventSigns> }} p
@@ -305,7 +274,6 @@ function levelPillEl(p) {
 }
 
 /**
- * A discreet pill: an icon, the sentence, its tags and the time, on one line.
  * @param {{ m: ThreadLine, cls: string, marks: Record<string, string>, r: EventRendering,
  *   icon: SVGSVGElement, textValue: HTMLElement, link: HTMLElement, detail: HTMLElement,
  *   detailButton: HTMLElement, time: HTMLElement, opensDoc: boolean, docState: DocState | null,
@@ -334,8 +302,6 @@ function discreetPillEl(p) {
 }
 
 /**
- * The pill of an event group (`{m, members, rendering}` of events-pure.js): icon, sentence
- * (the name that opens it in bold), links, time, on a line running to the edges.
  * @param {PillDeps} deps
  * @param {ThreadGroup} group
  * @returns {HTMLElement}
@@ -343,7 +309,6 @@ function discreetPillEl(p) {
 function pillEl(deps, group) {
   const m = group.m;
   const docState = pillDocumentState(deps, m);
-  // A pill is drawn for a line that has a rendering: a system line always does.
   const r = /** @type {EventRendering} */ (group.rendering || eventRendering(m));
   const cls = `msg-sys fam-${r.famille}` + (r.ton ? ` ton-${r.ton}` : '')
     + (m.event ? ` evt-${m.event}` : '');
@@ -372,7 +337,6 @@ function pillEl(deps, group) {
 }
 
 /**
- * Re-reads the document pills of a thread when its documents change.
  * @param {PillDeps} deps
  * @param {number} tid
  * @param {ThreadDocLineView[] | null | undefined} lines
@@ -396,8 +360,6 @@ function refreshPillsDocuments(deps, tid, lines) {
 }
 
 /**
- * A withdrawn request reduces the card it targets: the card is redrawn with who withdrew it.
- * Returns the new card, or null when the line does not target a card in the box.
  * @param {PillDeps} deps
  * @param {HTMLElement} box
  * @param {ThreadLine} m
@@ -420,8 +382,6 @@ function withdrawalCardEl(deps, box, m) {
 }
 
 /**
- * The pill of an event that just arrived (the thread heartbeat): it joins the pill above
- * when together they make a single thing; a withdrawn request reduces the card it targets.
  * @param {PillDeps} deps
  * @param {HTMLElement} box
  * @param {ThreadLine} m
@@ -433,12 +393,10 @@ function addEvent(deps, box, m) {
     if (el) return el;
   }
   const msgsById = deps.getMsgsById();
-  // lastElementChild is typed Element; dataset is read, which only HTMLElement has.
   const last = /** @type {HTMLElement | null} */ (box.lastElementChild);
   const ids = last && last.matches('.msg-sys') && last.dataset.fus
     ? last.dataset.fus.split(',').map(Number) : null;
   const members = ids && ids.every((id) => msgsById.get(id))
-    // every() above checked that each id is in msgsById; the callback does not carry that narrowing.
     ? ids.map((id) => /** @type {ThreadLine} */ (msgsById.get(id))) : null;
   if (members && last) {
     const groups = mergeEvents([...members, m]);
@@ -455,7 +413,6 @@ function addEvent(deps, box, m) {
 }
 
 /**
- * Builds the event-pill and thread-document-status helpers bound to a `messages.js` instance.
  * @param {Omit<PillDeps, 'state'>} deps
  */
 export function createEventPills({ getMsgsById, renderText, renderMessageEl }) {

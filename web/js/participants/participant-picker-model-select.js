@@ -1,10 +1,3 @@
-/*
- * Odea v2 — participant-picker-model-select.js: the model selector of one launch of the
- * participant picker modal (see participant-picker.js): a button that opens a searchable,
- * keyboard-driven list of the models of the offer, grouped by family.
- *
- * Native ES module, no build tool; wired by participant-picker-models.js.
- */
 
 import { tp } from '../i18n/i18n-pure.js';
 import { clear, h } from '../core/core.js';
@@ -17,18 +10,15 @@ import { modelOptions } from './participant-picker-pure.js';
 /** @typedef {import('./participant-picker-pure.js').ModelOption} ModelOption */
 
 /**
- * The part of a draft or of a line the selector reads and writes.
  * @typedef {{ id: number, machine: string, tool: string, level?: string, model?: string,
  *   modelKey?: string | null }} ModelChoice
  */
 
 /**
- * The selector: its element and its repaint.
  * @typedef {{ el: HTMLElement, maj: () => void }} ModelSelector
  */
 
 /**
- * What the selector needs of the window.
  * @typedef {object} SelectorHost
  * @property {(l: ModelChoice) => LaunchOffer | null} offerOf
  * @property {() => void} onChosen
@@ -36,7 +26,6 @@ import { modelOptions } from './participant-picker-pure.js';
 
 /** @typedef {ReturnType<typeof buildSelectorDom>} SelectorDom */
 
-/** The state of one selector. */
 /** @typedef {{ opened: boolean, index: number, viewLines: ModelOption[],
  *   cat: { id: string }[] }} SelectorState */
 
@@ -101,7 +90,6 @@ function paintOptions(dom, state, l, options, choose) {
 }
 
 /**
- * Repaints the button, and the list when it is open.
  * @param {SelectorHost} host @param {SelectorDom} dom @param {SelectorState} state
  * @param {ModelChoice} l @param {(i: number) => void} choose
  */
@@ -125,7 +113,6 @@ function paintSelector(host, dom, state, l, choose) {
 }
 
 /**
- * Wires the button, the search field, the keyboard and the click outside.
  * @param {SelectorDom} dom @param {SelectorState} state
  * @param {{ paint: () => void, open: () => void, close: () => void, choose: (i: number) => void }} acts
  */
@@ -158,7 +145,6 @@ function wireSelector(dom, state, { paint, open, close, choose }) {
 }
 
 /**
- * The model selector of a draft or of a line. `onChoice` follows a choice of the human.
  * @param {SelectorHost} host
  * @param {ModelChoice} l
  * @param {string} aria

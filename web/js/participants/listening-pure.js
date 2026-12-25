@@ -1,10 +1,5 @@
 // @ts-check
-/*
- * Which thread a listening list belongs to. The list is read for one thread only, so
- * it says nothing about another: shown there, its missing sessions would read as ended.
- *
- * Native ES module, no build tool; zero DOM.
- */
+// A listening list is read for one thread only: applying it to another would misread missing sessions as ended.
 
 /**
  * @template T
@@ -12,7 +7,6 @@
  */
 
 /**
- * The agents of the list, only when it was read for the thread on screen.
  * @template T
  * @param {ThreadListening<T> | null} list
  * @param {number | null} shownId
@@ -23,8 +17,7 @@ export function listeningFor(list, shownId) {
 }
 
 /**
- * The list to keep after a read: a reply that arrives once the screen has moved to
- * another thread is dropped.
+ * Drops late replies arriving after the screen moved to another thread.
  * @template T
  * @param {ThreadListening<T> | null} previous
  * @param {number} askedId
@@ -37,8 +30,7 @@ export function keepListening(previous, askedId, shownId, agents) {
 }
 
 /**
- * The key of a participant of the card: its session, or its handle when it takes part
- * without naming one. A handle holds an `@`, so the two never collide.
+ * Key by sessionId, or handle when absent (handles hold '@', so they never collide).
  * @param {string} handle
  * @param {number | null} sessionId
  * @returns {string}
@@ -48,8 +40,7 @@ export function participantKey(handle, sessionId) {
 }
 
 /**
- * Whether a participant joined the card after the list was asked for, and the list does
- * not hold it: the list says nothing of it, which is not the same as ended.
+ * Participant joined after the request and is absent from the reply: unknown, not ended.
  * @param {ReadonlySet<string>} asked keys of the participants on the card at the request
  * @param {string} key
  * @param {boolean} listed the list holds its session

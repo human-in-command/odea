@@ -1,21 +1,3 @@
-/*
- * Odea v2 — the user's interface, participant-picker.js:
- * the unified "New thread / Add to this thread" modal.
- *
- * This file is the facade: the window shell, the shared context and the
- * entry points. The picker is split into sibling modules —
- * participant-picker-dom.js (modal and panel DOM builders),
- * participant-picker-offers.js (offers, candidates, quotas, teams loading),
- * participant-picker-models.js (lines, model selector, quotas),
- * participant-picker-catalog.js (candidate cards, chips, footer),
- * participant-picker-launch.js (spawn selection and wiring),
- * participant-picker-launch-ui.js (spawn configurator renderers),
- * participant-picker-folder.js (folder browser) and
- * participant-picker-submit.js (creation and append) — all wired through the
- * shared context object built here.
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
 
 import { tp } from '../i18n/i18n-pure.js';
 import { api, h, navigate } from '../core/core.js';
@@ -41,15 +23,12 @@ import { createSubmit } from './participant-picker-submit.js';
 /** @typedef {Reply<'POST /api/v3/ui/threads'>} CreatedThread */
 
 /**
- * The candidates of the window: one's own sessions and agents, and in a team thread the
- * people and lent agents of the team (`teamCandidates`).
  * @typedef {{ sessions: ServedCandidates['sessions'], agents: ServedCandidates['agents'],
  *   unread?: ServedCandidates['unread'],
  *   teamAgents?: { ref: string, label: string, human?: boolean, active?: boolean }[] }} Candidates
  */
 
 /**
- * What an entry point gives the window.
  * @typedef {object} PickerOptions
  * @property {boolean} [adding]
  * @property {string} [mode]
@@ -74,7 +53,6 @@ import { createSubmit } from './participant-picker-submit.js';
  */
 
 /**
- * The prefill of "+ New thread".
  * @typedef {object} NewThreadPrefill
  * @property {string} [initialRepo]
  * @property {string} [initialMachine]
@@ -86,7 +64,6 @@ import { createSubmit } from './participant-picker-submit.js';
  */
 
 /**
- * The state of the window.
  * @typedef {object} PickerState
  * @property {PickerOptions} opts
  * @property {boolean} created
@@ -124,7 +101,6 @@ import { createSubmit } from './participant-picker-submit.js';
  */
 
 /**
- * The fields of the context filled by the catalogue and the folder browser.
  * @typedef {object} PickerZones
  * @property {HTMLInputElement} cardsQ
  * @property {HTMLElement} zoneSessions
@@ -143,7 +119,6 @@ import { createSubmit } from './participant-picker-submit.js';
  *   & import('./participant-picker-submit.js').SubmitApi} PickerContext */
 
 /**
- * The handle an entry point gets back.
  * @typedef {object} PickerWindow
  * @property {(on?: boolean) => void} open
  * @property {() => void} close
@@ -156,10 +131,7 @@ import { createSubmit } from './participant-picker-submit.js';
 /** @type {PickerWindow | null} */
 let open = null;
 
-/**
- * The heartbeat of a thread feeds the open window, if it is still alive.
- * @param {OffersData} data
- */
+/** @param {OffersData} data */
 export function updateOffersOpen(data) {
   if (open) open.updateOffers(data);
 }
@@ -196,7 +168,7 @@ function bindPickerEvents(ctx, showDoor) {
   cancel.addEventListener('click', () => ctx.close());
   closeBtnX.addEventListener('click', () => ctx.close());
   win.addEventListener('submit', (ev) => ev.preventDefault());
-  if (scope && subject) { // only a new thread has these fields
+  if (scope && subject) {
     scope.addEventListener('change', () => ctx.updateSentenceAndFooter());
     subject.addEventListener('input', () => { ctx.updatePlaceholderRole(); ctx.updateNote(); });
   }
@@ -208,7 +180,6 @@ function bindPickerEvents(ctx, showDoor) {
 }
 
 /**
- * The fields the builders and the factories fill in turn, empty until then.
  * @returns {PickerZones & import('./participant-picker-dom.js').LaunchPanelDom
  *   & import('./participant-picker-launch.js').LaunchControls}
  */
@@ -224,13 +195,12 @@ function emptyZones() {
 }
 
 /**
- * The state of a window just opened.
  * @param {PickerOptions} opts @param {boolean} created
  */
 function initialState(opts, created) {
   return {
     latest: null,
-    lastOffersData: null,   // raw payload from /ui/launch or /ui/threads/{id}/launch
+    lastOffersData: null,
     offers: [],
     machinesWithoutOffer: [],
     hasThread: undefined,
@@ -263,8 +233,7 @@ function initialState(opts, created) {
  */
 function createPickerContext(opts, base, header, place, shell) {
   const { headEl, ...head } = header;
-  // The factories below add their functions to this one object and call each other
-  // through it: it is a whole PickerContext once they have all run.
+  // Factories mutate this shared object into a full PickerContext.
   const ctx = /** @type {PickerContext} */ (/** @type {unknown} */ ({
     ...base, opts,
     teamZone: () => base.created && !!header.scope && header.scope.value !== '',
@@ -295,7 +264,6 @@ export function participantsWindow(opts) {
   if (open) open.close();
   /** @type {Line[]} */
   const lines = [];
-  // A team thread: the people and lent agents of its team, next to one's own sessions.
   const inTeam = !created && !!opts.team;
   const draft = createDraft(opts);
   const teamNames = new Map();
@@ -395,11 +363,7 @@ export function participantsWindow(opts) {
   return apiFen;
 }
 
-/**
- * New sessions refused when creating a thread ("Nouveau fil" creates the thread then spawns)
- * come back here: the window opens with these chips, their input and their error. The thread
- * exists, so one fixes and spawns again.
- */
+// Reopens the picker on the new thread for refused spawns so the user can fix and relaunch.
 /**
  * @param {number} tid @param {Partial<Line>[]} lines @param {string} message @param {string} subject
  */
@@ -412,11 +376,6 @@ function resumeAdd(tid, lines, message, subject) {
   }).open();
 }
 
-/**
- * Single entry point of "+ Nouveau fil" (from Threads, For You, Sessions and "Ouvrir un fil
- * avec elle…"), with optional prefill (`initialRepo`, `initialMachine`, `initialSubject`,
- * `initialDoor`, `lines`, `apres`).
- */
 /** @param {NewThreadPrefill} [extra] */
 export function openNewThread(extra = {}) {
   participantsWindow({

@@ -1,12 +1,3 @@
-/*
- * Odea v2 — the user's interface, messages.js:
- * Orchestrator for message rendering, KaTeX and Mermaid lazy loaders (with CSP-safe
- * CSSOM replay), wide-block scaling (`adjustScale`), and shared thread message store.
- * Markdown/refs, event pills, menus/hiding/erasure, cards, and stream pagination live in
- * sibling `messages-*.js` leaf modules.
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
 
 import { $$, clear, h } from '../core/core.js';
 import { wireMarkdown } from '../attachments/attachments.js';
@@ -29,21 +20,13 @@ export { adjustScale };
 /** @typedef {import('../core/refs-pure.js').RefsResponse} RefsResponse */
 /** @typedef {import('./messages-card.js').CardMessage} CardMessage */
 /**
- * A page of a thread's messages as the stream reads it: its items and its references.
  * @typedef {{ items?: ThreadLine[] | null, refs?: RefsResponse | null }} MessagePage
  */
 
-// -- message store & resolved references --------------------------------------------------
-
-/**
- * The loaded messages of the open thread: id -> message. Used to enrich a reply (`reply_to`)
- * with the name of the targeted session when its message is there.
- */
 export let msgsById = new Map();
 const resolvedRefs = createRefsStore();
 
 /**
- * Merges server-resolved reference titles from an API response into the in-memory cache.
  * @param {RefsResponse | null | undefined} refs
  * @param {string[]} [checkedTexts]
  */
@@ -52,7 +35,6 @@ export function rememberRefs(refs, checkedTexts = []) {
 }
 
 /**
- * Merges `refs` and marks all message texts of a page as server-checked.
  * @param {MessagePage | null | undefined} page
  */
 export function rememberMessagePageRefs(page) {
@@ -73,8 +55,6 @@ export function rememberMessagePageRefs(page) {
   }
   rememberRefs(page.refs, texts);
 }
-
-// -- KaTeX lazy loader & CSP-safe formula renderer ----------------------------------------
 
 /**
  * @typedef {{ renderToString: (src: string, opts?: Record<string, unknown>) => string }} KatexApi
@@ -104,7 +84,6 @@ function katexWhen() {
     const s = document.createElement('script');
     s.src = KATEX_JS;
     s.onload = () => {
-      // katex is attached to window by the vendor script at runtime; Window does not declare it.
       const k = /** @type {VendorWindow} */ (window).katex;
       if (k && typeof k.renderToString === 'function') { received(); return; }
       replay(new Error(tp('msg.err_katex_no_api')));
@@ -117,7 +96,6 @@ function katexWhen() {
 }
 
 /**
- * A formula waiting for the KaTeX bundle: its carrier, rendered by `renderMaths`.
  * @param {string} content
  * @param {boolean} display
  */
@@ -131,7 +109,6 @@ function waitingInMaths(content, display) {
 
 /** @type {Promise<unknown>} */
 let katexPass = Promise.resolve();
-/** Asynchronous serialized pass: renders all pending `[data-kmath]` carriers. */
 export function renderMaths() {
   katexPass = katexPass.then(passMaths).catch(() => {});
   return katexPass;
@@ -157,13 +134,11 @@ async function passMaths() {
 }
 
 /**
- * A formula drawn now, when the bundle is already loaded; else null.
  * @param {string} content
  * @param {boolean} display
  * @returns {Node | null}
  */
 function mathEl(content, display) {
-  // katex is attached to window by the vendor script at runtime; Window does not declare it.
   const k = /** @type {VendorWindow} */ (window).katex;
   if (!k || typeof k.renderToString !== 'function') return null;
   const rendered = contentMath(content, display);
@@ -171,14 +146,13 @@ function mathEl(content, display) {
     { class: display ? 'math-block' : 'math-inline' }, rendered);
 }
 
+// CSP forbids inline style attributes; rewrite KaTeX inline styles into CSSOM properties.
 /**
- * The formula as a fragment: KaTeX markup with its inline styles moved to the CSSOM (CSP).
  * @param {string} content
  * @param {boolean} [display]
  * @returns {DocumentFragment | null}
  */
 function contentMath(content, display) {
-  // katex is attached to window by the vendor script at runtime; Window does not declare it.
   const k = /** @type {VendorWindow} */ (window).katex;
   if (!k) return null;
   let html;
@@ -193,19 +167,15 @@ function contentMath(content, display) {
   const tpl = document.createElement('template');
   tpl.innerHTML = html;
   for (const n of tpl.content.querySelectorAll('[data-kstyle]')) {
-    // getAttribute is string | null; the selector matched only nodes that carry data-kstyle.
     const decls = /** @type {string} */ (n.getAttribute('data-kstyle'));
     n.removeAttribute('data-kstyle');
     for (const decl of decls.split(';')) {
       const i = decl.indexOf(':');
-      // querySelectorAll gives Element; style is an HTMLElement property.
       if (i > 0) /** @type {HTMLElement} */ (n).style.setProperty(decl.slice(0, i).trim(), decl.slice(i + 1).trim());
     }
   }
   return tpl.content;
 }
-
-// -- Mermaid lazy loader & CSP-safe SVG renderer ------------------------------------------
 
 /** @returns {string} */
 const themeMermaid = () => (document.documentElement.dataset.theme === 'clair' ? 'clair' : 'sombre');
@@ -234,10 +204,8 @@ function mermaidWhen() {
     const s = document.createElement('script');
     s.src = '/static/vendor/mermaid/mermaid.min.js';
     s.onload = () => {
-      // mermaid is attached to window by the vendor script at runtime; Window does not declare it.
       const m = /** @type {VendorWindow} */ (window).mermaid;
       if (m && typeof m.initialize === 'function' && typeof m.render === 'function') {
-        // A caught value is untyped (unknown under strict typing); replay takes an Error.
         try { m.initialize(configMermaid()); res(m); return; } catch (e) { replay(/** @type {Error} */ (e)); }
       }
       replay(new Error(tp('msg.err_mermaid_no_api')));
@@ -260,9 +228,8 @@ function fingerprintMermaid(code) {
   return h1.toString(36) + '-' + h2.toString(36);
 }
 
+// Redirect Mermaid inline style writes and <style> tags to CSSOM under CSP during render.
 /**
- * Temporarily redirects Mermaid's inline style writes and embedded `<style>` tags through
- * CSP-compliant CSSOM paths during a single render call, restoring prototypes right after.
  * @param {string} id
  */
 function setGuardMermaid(id) {
@@ -284,22 +251,18 @@ function setGuardMermaid(id) {
   const appNative = Node.prototype.appendChild;
   const parseNative = DOMParser.prototype.parseFromString;
   Element.prototype.setAttribute = function (/** @type {string} */ name, /** @type {string} */ val) {
-    // this is an Element in the prototype patch; style exists on HTMLElement only.
     if (name === 'style') { /** @type {HTMLElement} */ (this).style.cssText = val == null ? '' : String(val); return; }
     return nativeSet.call(this, name, val);
   };
   Element.prototype.setAttributeNS = function (/** @type {string | null} */ ns, /** @type {string} */ name, /** @type {string} */ val) {
-    // this is an Element in the prototype patch; style exists on HTMLElement only.
     if (name === 'style') { /** @type {HTMLElement} */ (this).style.cssText = val == null ? '' : String(val); return; }
     return nsSetNative.call(this, ns, name, val);
   };
   Node.prototype.insertBefore = function (/** @type {Node} */ n, /** @type {Node | null} */ ref) {
-    // n and this are Nodes here; the tag test needs Element and the style clear needs HTMLStyleElement.
     if (n && n.nodeType === 1 && /** @type {Element} */ (n).tagName === 'STYLE' && inSvgOfRendered(/** @type {Element} */ (/** @type {unknown} */ (this)))) clearStyle(/** @type {HTMLStyleElement} */ (n));
     return insNative.call(this, n, ref);
   };
   Node.prototype.appendChild = function (/** @type {Node} */ n) {
-    // n and this are Nodes here; the tag test needs Element and the style clear needs HTMLStyleElement.
     if (n && n.nodeType === 1 && /** @type {Element} */ (n).tagName === 'STYLE' && inSvgOfRendered(/** @type {Element} */ (/** @type {unknown} */ (this)))) clearStyle(/** @type {HTMLStyleElement} */ (n));
     return appNative.call(this, n);
   };
@@ -308,7 +271,6 @@ function setGuardMermaid(id) {
     if (!s.includes('style="')) return parseNative.call(this, s, type);
     const doc = parseNative.call(this, s.replace(/\sstyle="([^"]*)"/g, ' data-mstyle="$1"'), type);
     for (const n of doc.querySelectorAll('[data-mstyle]')) {
-      // querySelectorAll gives Element (style needs HTMLElement); the attribute is present on every match.
       /** @type {HTMLElement} */ (n).style.cssText = /** @type {string} */ (n.getAttribute('data-mstyle'));
       n.removeAttribute('data-mstyle');
     }
@@ -327,7 +289,6 @@ function setGuardMermaid(id) {
 }
 
 /**
- * Adopts the Mermaid CSS of a diagram under a class of its own, once per distinct sheet.
  * @param {string} css
  * @param {string} renderedId
  * @param {string} cssClass
@@ -337,7 +298,6 @@ function adoptSheetMermaid(css, renderedId, cssClass) {
   const reason = new RegExp('#' + renderedId + '(?![\\w-])', 'g');
   const rewritten = css.replace(reason, '.' + cssClass);
   if (!classCssMermaid.has(cssClass)) classCssMermaid.set(cssClass, new Set());
-  // The set is created just above when missing; Map.get is typed as possibly undefined.
   /** @type {Set<string>} */ (classCssMermaid.get(cssClass)).add(rewritten);
   if (!sheetsMermaid.has(rewritten)) {
     const sheet = new CSSStyleSheet();
@@ -348,7 +308,6 @@ function adoptSheetMermaid(css, renderedId, cssClass) {
 }
 
 /**
- * The SVG of a rendered diagram, checked and moved to the CSSOM, ready to be attached.
  * @param {unknown} svg
  * @param {string[]} guardCss
  * @param {string} renderedId
@@ -367,7 +326,6 @@ function mermaidSvgEl(svg, guardCss, renderedId, cssClass) {
     adoptSheetMermaid(style.textContent || '', renderedId, cssClass);
     style.remove();
   }
-  // firstElementChild is typed Element; the root is used as an SVG element (viewBox, style).
   const root = /** @type {SVGElement | null} */ (tpl.content.firstElementChild);
   if (!root || root.tagName.toLowerCase() !== 'svg') throw new Error(tp('msg.err_mermaid_unexpected'));
   root.classList.add(cssClass);
@@ -376,12 +334,10 @@ function mermaidSvgEl(svg, guardCss, renderedId, cssClass) {
   const m = vb && /^(\S+)\s+(\S+)\s+(\S+)\s+(\S+)$/.exec(vb);
   if (m) root.style.setProperty('width', Number(m[3]) + 'px');
   for (const n of tpl.content.querySelectorAll('[data-mstyle]')) {
-    // getAttribute is string | null; the selector matched only nodes that carry data-mstyle.
     const decls = /** @type {string} */ (n.getAttribute('data-mstyle'));
     n.removeAttribute('data-mstyle');
     for (const decl of decls.split(';')) {
       const i = decl.indexOf(':');
-      // querySelectorAll gives Element; style is set on SVG and HTML elements only.
       if (i > 0) /** @type {SVGElement | HTMLElement} */ (n).style.setProperty(decl.slice(0, i).trim(), decl.slice(i + 1).trim());
     }
   }
@@ -390,7 +346,6 @@ function mermaidSvgEl(svg, guardCss, renderedId, cssClass) {
 
 /** @type {Promise<unknown>} */
 let mermaidPass = Promise.resolve();
-/** Asynchronous serialized pass: renders all pending `.mermaid-block` containers. */
 export function renderMermaid() {
   mermaidPass = mermaidPass.then(passMermaid).catch(() => {});
   return mermaidPass;
@@ -401,7 +356,6 @@ addEventListener('odea:theme', () => { renderMermaid(); });
 const aRender = (b) => !b.dataset.metat || (b.dataset.metat === 'rendu' && b.dataset.mtheme !== themeMermaid());
 
 async function passMermaid() {
-  // $$ returns Element[]; these blocks are HTML elements that aRender reads through dataset.
   const blocks = /** @type {HTMLElement[]} */ ($$('.mermaid-block')).filter(aRender);
   if (!blocks.length) return;
   /** @type {MermaidApi} */
@@ -414,7 +368,6 @@ async function passMermaid() {
   for (const block of blocks) {
     if (!aRender(block) || !block.isConnected) continue;
     block.dataset.metat = 'encours';
-    // mermaidTheme starts as null at module level and is set later; TypeScript does not see a string here.
     const theme = /** @type {string} */ (mermaidTheme);
     const code = block.dataset.mcode || '';
     const name = fingerprintMermaid(code);
@@ -427,7 +380,6 @@ async function passMermaid() {
       const pre = block.querySelector('pre');
       if (pre) pre.remove();
       for (const previousOne of block.querySelectorAll(':scope > svg')) {
-        // querySelectorAll gives Element; style is set on SVG elements here.
         const prevSvg = /** @type {SVGElement} */ (previousOne);
         if (prevSvg.style.zoom) svg.style.zoom = prevSvg.style.zoom;
         previousOne.remove();
@@ -459,12 +411,10 @@ function wireLargeDiagram(block) {
   block.addEventListener('click', (ev) => {
     if (typeof window !== 'undefined' && typeof window.getSelection === 'function'
       && window.getSelection()?.toString().trim()) return;
-    // querySelector gives Element; viewBox exists on SVGSVGElement only.
     const svg = /** @type {SVGSVGElement | null} */ (block.querySelector(':scope > svg'));
     if (!svg) return;
     ev.stopPropagation();
     const vb = svg.viewBox && svg.viewBox.baseVal;
-    // cloneNode is typed Node; the copy is used as an SVG root (setAttribute, style).
     const copy = /** @type {SVGSVGElement} */ (svg.cloneNode(true));
     copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
     copy.style.removeProperty('width');
@@ -486,7 +436,6 @@ const PHONE = window.matchMedia('(max-width: 640px)');
 /** @type {ResizeObserver | null} */
 const wideBlocksObs = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver((entryList) => {
   for (const e of entryList) {
-    // e.target is an EventTarget; the scaled block is an HTMLElement, which adjustScale takes.
     const el = /** @type {HTMLElement} */ (e.target);
     if (!el.isConnected) { wideBlocksObs?.unobserve(el); continue; }
     if (el.clientWidth <= 0 || el.closest('.doc-body') || el.closest('#view-pourtoi')) continue;
@@ -500,8 +449,6 @@ const wideBlocksObs = typeof ResizeObserver === 'undefined' ? null : new ResizeO
     }
   }
 });
-
-// -- module wiring & preserved public exports ---------------------------------------------
 
 /** @param {Element} root */
 function renderLazyBlocks(root) {
@@ -565,7 +512,6 @@ streamApi = createMessageStream({
   renderMermaid,
 });
 
-/** Emptied when a thread loads (`loadThread`). */
 export function clearMsgsById() {
   msgsById = new Map();
   eventPills.resetThreadDocs();
@@ -583,7 +529,5 @@ export {
   withdrawnOf,
 };
 
-// `.md` text attachments are rendered by this engine (attachments.js textReader): wired here,
-// the import stays one-way (messages -> attachments), and without wiring the reader falls back
-// to escaped `pre`.
+// Inject into attachments.js to keep import one-way (messages -> attachments); falls back to escaped pre.
 wireMarkdown(renderText);

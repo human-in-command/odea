@@ -1,22 +1,6 @@
-/*
- * Odea v2 — interface, agent-name-pure.js:
- * Pure logic for rendering another owner's agent without ever exposing a raw
- * local folder name (`agents.name` / `agents.repo` / `handle`).
- *
- * The server resolves an agent's public display name (current project sheet
- * title · tool, or neutral fallback) and marks `public_name_source` ("sheet" or
- * "fallback") along with `owner_display_name` (or `owner`). When the source is
- * "fallback", the interface translates the neutral label in the active UI
- * language ("agent de <personne> · <outil>" / "agent of <person> · <tool>").
- *
- * Pure logic (no DOM, no network): tested in tests/front/participants/agent-public-name.test.mjs.
- */
-
 // @ts-check
 
 /**
- * Any agent / participant / availability shape the public name is read from: the
- * server resolves `public_name_source` ("sheet" | "fallback") and the owner names.
  * @typedef {object} AgentNameSource
  * @property {boolean} [human]
  * @property {boolean} [external]
@@ -54,14 +38,12 @@ const TOOL_LABELS = Object.freeze({
   zcode: 'ZCode',
 });
 
-/** True iff `t` denotes a human or gateway guest agent rather than a coding agent. */
 /** @param {string|null|undefined} t @returns {boolean} */
 function isHumanOrGuestType(t) {
   const s = String(t || '').trim().toLowerCase();
   return s === 'human' || s === 'guest';
 }
 
-/** True iff `x` represents a non-human, non-guest agent belonging to another owner. */
 /** @param {AgentNameSource|null|undefined} x @returns {boolean} */
 export function isExternalAgent(x) {
   if (!x || typeof x !== 'object') return false;
@@ -70,7 +52,6 @@ export function isExternalAgent(x) {
   return !!(x.external || x.author_external || x.is_mine === false);
 }
 
-/** Human-readable tool label matching domain.PublicAgentToolLabel, or '' when none applies. */
 /** @param {string|null|undefined} agentType @returns {string} */
 function publicToolLabel(agentType) {
   const s = String(agentType || '').trim().toLowerCase();
@@ -78,7 +59,6 @@ function publicToolLabel(agentType) {
   return TOOL_LABELS[s] || String(agentType).trim();
 }
 
-/** Extracts the owner display name from any agent/participant/availability shape. */
 /** @param {AgentNameSource|null|undefined} x @returns {string} */
 function extractOwnerName(x) {
   if (!x || typeof x !== 'object') return '';
@@ -91,11 +71,6 @@ function extractOwnerName(x) {
   return '';
 }
 
-/**
- * Localized neutral label for an external agent without a project sheet title:
- * FR: "agent de Alice · Claude Code" / "agent de Alice" / "agent externe · Claude Code" / "agent externe"
- * EN: "agent of Alice · Claude Code" / "agent of Alice" / "external agent · Claude Code" / "external agent"
- */
 /** @param {string|null|undefined} owner @param {string|null|undefined} agentType @returns {string} */
 export function neutralAgentLabel(owner, agentType) {
   const who = String(owner || '').trim();
@@ -106,17 +81,13 @@ export function neutralAgentLabel(owner, agentType) {
   return tp('agent.neutral');
 }
 
-/**
- * The neutral label of the server (domain.ResolvePublicAgentName, in English) found in the
- * text of a system line, in the language of the interface; any other name, unchanged.
- */
+// Translates English server neutral labels into the active UI language.
 /** @param {string} name @returns {string} */
 export function localizedPublicName(name) {
   const m = /^(?:agent of (.+?)|external agent)(?: · (.+))?$/.exec(name);
   return m ? neutralAgentLabel(m[1], m[2]) : name;
 }
 
-/** Source tag carried by the server ("sheet" | "fallback" | ""). */
 /** @param {AgentNameSource|null|undefined} x @returns {string} */
 export function publicNameSource(x) {
   if (!x || typeof x !== 'object') return '';
@@ -124,10 +95,7 @@ export function publicNameSource(x) {
   return String(raw).trim().toLowerCase();
 }
 
-/**
- * True when appending " (Owner)" or " · Owner" adds useful context.
- * False on neutral fallback labels, which already include the owner's name.
- */
+// False on fallback labels, which already include the owner's name.
 /** @param {AgentNameSource|null|undefined} x @returns {boolean} */
 export function shouldAppendOwner(x) {
   if (!x || typeof x !== 'object') return true;
@@ -135,11 +103,7 @@ export function shouldAppendOwner(x) {
   return true;
 }
 
-/**
- * Safe public display name for another owner's agent across threads, cards,
- * team lists, and the Network view. Never derives a label from `handle`, `repo`,
- * or `machine`.
- */
+// Safe public display name for external agents; never derives from handle, repo, or machine.
 /** @param {AgentNameSource|null|undefined} x @returns {string} */
 export function externalAgentDisplayName(x) {
   if (!x || typeof x !== 'object') return neutralAgentLabel('', '');
@@ -162,11 +126,7 @@ export function externalAgentDisplayName(x) {
   return neutralAgentLabel(owner, agentType);
 }
 
-/**
- * Safe tooltip address for an agent: for another owner's agent, only the opaque
- * server-issued reference (`dispo:<n>` or `agent:<id>`) or empty — never raw
- * `handle`, `machine`, or `session_code`.
- */
+// Opaque server ref only for external agents; never exposes handle, machine, or session_code.
 /** @param {AgentNameSource|null|undefined} x @returns {string} */
 export function externalAgentAddress(x) {
   if (!x || typeof x !== 'object') return '';

@@ -1,11 +1,3 @@
-/*
- * Odea v2 — messages-card-parts.js:
- * The parts of a message card read from the message itself, with no card context: the read-only
- * question options and their selected answers, the command evidence block, the file grids of a
- * message, the standalone carrier capsule, the request options and the stakes line.
- *
- * Native ES module, no build tool; used by messages-card.js.
- */
 
 import { api, doSessionName, h, when } from '../core/core.js';
 import { icon as attachmentIcon, enlargeImage, lineEl, thumbnail } from '../attachments/attachments.js';
@@ -23,7 +15,6 @@ import { recordImages } from '../viewer/viewer.js';
 function authorName(a) { return doSessionName(a); }
 
 /**
- * The option labels of a question, or null when the message is not a question with options.
  * @param {CardMessage | null | undefined} m
  * @returns {string[] | null}
  */
@@ -36,15 +27,13 @@ export function questionOptionTexts(m) {
   if (!opts) return null;
   return opts.map((o) => {
     if (typeof o === 'string') return o.trim();
-    // An option is a string or an object with a label, text or title; the object form is read here after the string case above.
+    // Options can be plain strings or objects with label/text/title.
     const named = /** @type {{ label?: string, text?: string, title?: string } | null} */ (o);
     return String((named && (named.label || named.text || named.title)) || o).trim();
   });
 }
 
 /**
- * Which option texts a reply matches: the whole reply made of option parts, or an option
- * contained in it.
  * @param {string | null | undefined} content
  * @param {string[] | null | undefined} optTexts
  * @returns {{ matched: Set<number>, pure: boolean }}
@@ -70,7 +59,6 @@ export function matchReplyOptions(content, optTexts) {
 }
 
 /**
- * The option indexes chosen in the replies to a question.
  * @param {CardMessage} m
  * @param {Map<number, CardMessage>} byId
  * @returns {Set<number>}
@@ -88,7 +76,6 @@ function selectedOptionsForQuestion(m, byId) {
 }
 
 /**
- * Is the message a reply that is only the text of one option of its question?
  * @param {CardMessage} m
  * @param {Map<number, CardMessage>} byId
  */
@@ -101,7 +88,6 @@ export function isPureChoiceReply(m, byId) {
 }
 
 /**
- * The pill linking to the document a message is about.
  * @param {CardMessage} m
  */
 export function pillDoc(m) {
@@ -113,7 +99,6 @@ export function pillDoc(m) {
 }
 
 /**
- * The evidence of a command a message ran: host, time, exit code, command and output.
  * @param {import('../../../tests/front/types/api.generated.js').Apiv3MessageEvidence} e
  */
 export function evidenceEl(e) {
@@ -127,17 +112,15 @@ export function evidenceEl(e) {
 }
 
 /**
- * The image record of a file of a message, as the viewer reads it.
  * @param {CardMessage} m
  * @param {CarriedFile} f
  */
 function imageRecord(m, f) {
-  // `auteur` is the key the viewer reads (viewer-register.js): not renamed here.
+  // Viewer reads the French key `auteur` (viewer-register.js).
   return { ...f, message_id: f.message_id || m.id, auteur: m.author, created_at: m.created_at };
 }
 
 /**
- * The files of a message below its text: image thumbnails in a grid, the others as lines.
  * @param {CardMessage} m
  * @param {CarriedFile[]} files
  */
@@ -171,7 +154,6 @@ export function messageFilesEl(m, files) {
 }
 
 /**
- * The standalone capsule of a message that only carries one file.
  * @param {CardMessage} m
  */
 export function carrierCapsuleEl(m) {
@@ -226,8 +208,6 @@ export function carrierCapsuleEl(m) {
 }
 
 /**
- * Read-only options of a question: the recommended one marked, the chosen ones ticked, and
- * the agent's confidence in each one when the card carries it. `refNodes` renders the label.
  * @param {CardMessage} m
  * @param {Map<number, CardMessage>} byId
  * @param {MarkdownEngine['refNodes']} refNodes
@@ -253,7 +233,6 @@ export function requestOptionsEl(m, byId, refNodes) {
 }
 
 /**
- * The agent's confidence in option `i` of a card, next to its label; null without a figure.
  * @param {{ confidences?: number[]|null }} m
  * @param {number} i
  */
@@ -263,7 +242,6 @@ function optionConfidenceEl(m, i) {
 }
 
 /**
- * The stakes a card declares, as one line; null when it declares none.
  * @param {{ stakes?: string|null }} m
  */
 export function stakesEl(m) {
@@ -272,7 +250,6 @@ export function stakesEl(m) {
 }
 
 /**
- * The header of a message: author, role, owner, target, tags and time, then the delete control.
  * @param {CardMessage} m
  * @param {HTMLElement | null} [deleteBtn]
  */

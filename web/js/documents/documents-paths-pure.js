@@ -1,8 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — documents-paths-pure.js: the routes of the documents of a thread, the labels of the card
- * and its attachments, and the threads a document is attached to. Pure: no DOM, no network.
- */
 
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { WORDS, lineNature, recordOf, wordsOf } from './documents-names-pure.js';
@@ -17,7 +13,6 @@ export function archiveBannerLabel(par, whenAt) {
 }
 
 /**
- * The button that unfolds the rest of the card: "+ N others".
  * @param {number} n
  * @returns {string}
  */
@@ -29,7 +24,7 @@ export function othersLabel(n) { return tn('docs.more_n', n); }
  * @returns {string}
  */
 export function countersPath(tid, after) {
-  // `view=all`, filed ones included (without a view, they are omitted).
+  // view=all includes filed docs, which are omitted without a view param.
   const q = new URLSearchParams({ limit: '200', thread_id: String(tid), view: 'all' });
   if (after) q.set('after', String(after));
   return `/api/v3/ui/documents?${q}`;
@@ -108,8 +103,6 @@ export function attachedThreadsCount(doc) {
 }
 
 /**
- * Compact `+N threads` badge descriptor for multi-thread documents, or null when a document
- * belongs to a single thread.
  * @param {import('./documents-names-pure.js').DocLine | null | undefined} doc
  */
 export function attachedThreadsBadge(doc) {
@@ -130,8 +123,6 @@ export function attachedThreadsBadge(doc) {
 }
 
 /**
- * Origin thread metadata for an attached document (`{ id, subject, href, label, readonly }`),
- * or null when viewed from its origin thread.
  * @param {import('./documents-names-pure.js').DocLine | null | undefined} doc
  */
 export function originThreadInfo(doc) {
@@ -149,8 +140,6 @@ export function originThreadInfo(doc) {
 }
 
 /**
- * The 409 `document_archived` said plainly; null for another refusal. `m`: the words of what
- * is written (`wordsOf`).
  * @param {unknown} e
  * @param {typeof WORDS.document} m
  * @returns {string | null}
@@ -163,7 +152,6 @@ export function archivedDocumentMessage(e, m = WORDS.document) {
 }
 
 /**
- * The bottom line of the card: the files exchanged in the thread.
  * @param {number} n
  * @returns {string}
  */
@@ -172,9 +160,6 @@ export function filesLabel(n) {
 }
 
 /**
- * The phone jump to the card, next to "Participants": "Documents · N" when N await the
- * human, "Documents" alone otherwise, or "Files (N)" in a thread without a document; null if
- * the thread has neither document nor file (no card).
  * @param {unknown} documents
  * @param {unknown} files
  * @param {number} pendingWait
@@ -187,31 +172,25 @@ export function jumpLabel(documents, files, pendingWait = 0) {
 }
 
 /**
- * The count line of a document: "5 blocks · 2 remarks" for a deck, "2 remarks" for a
- * Markdown (a Markdown has no blocks; the mockup counts them the day the model carries
- * them).
  * @param {import('./documents-names-pure.js').DocLine} line
  * @param {number} remarks
  * @returns {string}
  */
 export function lineAccount(line, remarks) {
   const r = tn('docs.remarks', remarks);
-  // A document to read has no blocks to decide: the count says the remarks.
+  // Read-only docs have no blocks to decide; show remark count only.
   if (lineNature(line) !== 'decide') return r;
   const b = Number(line.blocks) || 0;
   return `${tn('docs.blocks', b)} · ${r}`;
 }
 
 /**
- * The routes of the human's list, in batch: `file`, `unfile` (Cancel, Put back in my
- * list), `new` (Mark "new" again). Body: `{ids}`.
  * @param {string} action
  * @returns {string}
  */
 export function listPath(action) { return `/api/v3/ui/documents/${action}`; }
 
 /**
- * The route that classifies a document: `{audience}`.
  * @param {unknown} tid
  * @param {unknown} id
  * @returns {string}
@@ -219,8 +198,6 @@ export function listPath(action) { return `/api/v3/ui/documents/${action}`; }
 export function audiencePath(tid, id) { return `/api/v3/ui/threads/${tid}/decks/${id}/audience`; }
 
 /**
- * The interface route that deletes the deposit of a line (the participating human, any
- * deposit of the thread).
  * @param {unknown} tid
  * @param {string} kind
  * @param {unknown} id
@@ -231,7 +208,6 @@ export function deletionPath(tid, kind, id) {
 }
 
 /**
- * Hide or put back a message (`hide` true: hide).
  * @param {unknown} tid
  * @param {unknown} mid
  * @param {unknown} hide
@@ -242,7 +218,6 @@ export function hidePath(tid, mid, hide) {
 }
 
 /**
- * Archive or restore an attachment of the thread (`geste`: archive | restore).
  * @param {unknown} tid
  * @param {unknown} pid
  * @param {string} action
@@ -253,7 +228,6 @@ export function attachmentArchivePath(tid, pid, action) {
 }
 
 /**
- * The real deletion: `genre` message, piece or document.
  * @param {unknown} tid
  * @param {string} kind
  * @param {unknown} id
@@ -265,8 +239,6 @@ export function erasePath(tid, kind, id) {
 }
 
 /**
- * The refusal of a deletion said plainly: the 409 `document_attachment` refers to the document
- * (`title`, when known); null for another refusal (the ordinary error box).
  * @param {unknown} e
  * @param {unknown} [title]
  * @returns {string | null}
@@ -281,7 +253,6 @@ export function deletionRefusal(e, title) {
 }
 
 /**
- * The refusal of an erasure said plainly; null for another refusal.
  * @param {unknown} e
  * @returns {string | null}
  */

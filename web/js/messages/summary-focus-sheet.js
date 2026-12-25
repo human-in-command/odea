@@ -1,15 +1,4 @@
-/*
- * Odea v2 — summary-focus-sheet.js:
- * Focus reading sheet (Hybrid A + C) for long agent messages with a summary, plus shared
- * monochrome Editorial SVG icons used by the inline summary accordion (`messages-card.js`).
- *
- * Opens a centered editorial reading dialog (`z-index: 95`, strictly below `viewer.js`
- * fullscreen Mermaid/image lightbox at `z-index: 100`), renders full Markdown + lazy
- * Mermaid/KaTeX blocks, supports "Quote in thread" on any selected passage inside the
- * sheet, and honours 2-stage Escape (closes fullscreen lightbox first, then Focus sheet).
- *
- * Native ES module, zero bundler, DOM-node construction only, zero emojis.
- */
+// Dialog at z-index 95 (below viewer lightbox at 100); ignores keys while lightbox is open.
 
 import { h, sessionStyle } from '../core/core.js';
 import { openDialog } from '../core/dialog.js';
@@ -21,7 +10,6 @@ import { excerpt, passageOf } from '../composer/quote-pure.js';
  */
 
 /**
- * The sheet as the caller opens it: the message, its body and the labels of its head.
  * @typedef {{
  *   message: { id?: number | string, author?: { session_code?: string | null, repo?: string | null } | null, summary?: unknown } | null,
  *   bodyText: string, renderText: (text: string) => unknown[], renderLazyBlocks: (el: Element) => void,
@@ -32,7 +20,6 @@ import { excerpt, passageOf } from '../composer/quote-pure.js';
  */
 
 /**
- * The quote part of the sheet: its footer, the selection it shows, and the passage kept.
  * @typedef {{
  *   canQuote: boolean, bodyEl: HTMLElement, footEl: HTMLElement | null, quoteHint: HTMLElement | null,
  *   quotePreview: HTMLElement | null, quoteBtn: HTMLElement | null, selectedPassage: string
@@ -64,13 +51,10 @@ function makeSvg(size, cls, paths) {
   return svg;
 }
 
-/** Monochrome chevron-down SVG for expanding a collapsed summary card. */
 export const chevronDownIcon = () => makeSvg(13, 'ic-acc-chev', ['M4 6l4 4 4-4']);
 
-/** Monochrome chevron-up SVG for collapsing an expanded accordion back to summary. */
 export const chevronUpIcon = () => makeSvg(13, 'ic-acc-chev', ['M4 10l4-4 4 4']);
 
-/** Monochrome diagonal expand (`⤢`) SVG for opening the Focus reading sheet. */
 export const focusExpandIcon = () => makeSvg(13, 'ic-focus', [
   'M9.5 2.5h4v4',
   'M13.5 2.5L8.8 7.2',
@@ -96,8 +80,6 @@ const closeCrossIcon = () => makeSvg(15, 'ic-sfs-close', ['M4 4l8 8', 'M12 4l-8 
 let activeSheet = null;
 
 /**
- * Extracts a cleaned non-empty passage from the browser's current Selection when that
- * selection lies inside `container`; returns `''` otherwise.
  * @param {Element} container
  * @returns {string}
  */
@@ -111,8 +93,6 @@ function selectionInside(container) {
 }
 
 /**
- * The head of the sheet: the author (in the session's color), the role, the time, and the
- * actions (reply, close).
  * @param {{ authorLabel?: string | null, roleLabel?: string | null, timeLabel?: string | null,
  *   col: string | null, replyBtn: HTMLElement | null, closeBtn: HTMLElement }} parts
  * @returns {HTMLElement}
@@ -130,7 +110,6 @@ function buildFocusHead({ authorLabel, roleLabel, timeLabel, col, replyBtn, clos
 }
 
 /**
- * The quote footer: a hint, then the preview and button once a passage is selected.
  * @returns {{ footEl: HTMLElement, quoteHint: HTMLElement, quotePreview: HTMLElement, quoteBtn: HTMLElement }}
  */
 function buildQuoteFooter() {
@@ -151,7 +130,6 @@ function buildQuoteFooter() {
 }
 
 /**
- * Shows the current selection in the quote footer, or the hint when there is none.
  * @param {QuoteState} Q
  */
 function syncSelection(Q) {
@@ -170,7 +148,6 @@ function syncSelection(Q) {
 }
 
 /**
- * Whether a fullscreen lightbox (the viewer) is above the sheet.
  * @returns {boolean}
  */
 function isLightboxAbove() {
@@ -179,8 +156,6 @@ function isLightboxAbove() {
 }
 
 /**
- * Opens the editorial Focus reading sheet for a long message with a summary.
- * Only one Focus sheet can be open at a time (reopening replaces any previous sheet).
  * @param {FocusSheetOptions} options
  */
 export function openFocusSheet({
@@ -198,7 +173,6 @@ export function openFocusSheet({
 }) {
   if (activeSheet) activeSheet.close({ restoreFocus: false });
 
-  // activeElement is typed Element; the focus-return target is an HTMLElement.
   const prevFocus = /** @type {HTMLElement | null} */ (returnFocusEl || (typeof document !== 'undefined' ? document.activeElement : null));
   const a = message && message.author;
   const col = a && a.session_code ? sessionStyle(a.session_code, a.repo) : null;

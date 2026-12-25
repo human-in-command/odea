@@ -1,17 +1,6 @@
-/*
- * Odea v2 — agent-address-pure.js:
- * Single pure source of truth for composing an agent's coherent address:
- * `machine · tool · subscription · model` together with its session identifier.
- *
- * Pure module (no DOM, no network, no browser globals); tested by
- * `tests/front/participants/agent-address.test.mjs`.
- */
-
 // @ts-check
 
 /**
- * Any session, participant, message author, usage row, pulse entry or launch target
- * shape the address is composed from: the fields read, all optional.
  * @typedef {object} AgentAddressSource
  * @property {string|null} [tool]
  * @property {string|null} [agent_type]
@@ -33,7 +22,6 @@
  */
 
 /**
- * The structured components of an agent's address.
  * @typedef {object} AgentAddressParts
  * @property {boolean} external
  * @property {boolean} human
@@ -49,7 +37,6 @@
  */
 
 /**
- * Parts of the address a compact layout may omit (already rendered adjacent).
  * @typedef {object} AgentAddressOptions
  * @property {boolean} [includeMachine]
  * @property {boolean} [includeTool]
@@ -60,7 +47,6 @@
  */
 
 /**
- * One account of a launch or handoff offer.
  * @typedef {object} OfferAccount
  * @property {string} [label]
  * @property {string} [provider]
@@ -69,7 +55,6 @@
  */
 
 /**
- * A launch or handoff offer: its target quadruplet and its linked accounts.
  * @typedef {object} LaunchOffer
  * @property {string} [machine]
  * @property {string} [tool]
@@ -139,10 +124,6 @@ function resolveSubscriptionLabel(s, toolKey, rawModel) {
   return '';
 }
 
-/**
- * Extracts the structured components of an agent's address from any session,
- * participant, message author, usage row, pulse entry, or launch target shape.
- */
 /** @param {AgentAddressSource|null|undefined} s @returns {AgentAddressParts} */
 export function agentAddressParts(s) {
   if (!s || typeof s !== 'object') {
@@ -187,14 +168,6 @@ export function agentAddressParts(s) {
   };
 }
 
-/**
- * Composes an agent's coherent address:
- *   `machine · tool · subscription · model · #session`
- *
- * Options allow omitting parts already rendered adjacent in a compact layout
- * (for example `includeModel: false` when a model pill sits in the next column)
- * while preserving the single canonical ordering everywhere in the interface.
- */
 /** @param {AgentAddressSource|null|undefined} s @param {AgentAddressOptions} [opts] @returns {string} */
 export function formatAgentAddress(s, opts = {}) {
   if (!s || typeof s !== 'object') return '';
@@ -227,12 +200,7 @@ export function formatAgentAddress(s, opts = {}) {
   return parts.join(' · ');
 }
 
-/**
- * Resolves the subscription label that will serve `modelId` on a launch or
- * handoff `offer`. Strictly uses `offer.accounts[].models` when present and
- * never falls back to the tool's default account when an explicit model does
- * not match any linked account.
- */
+// Never fall back to the tool's default account when an explicit model matches no linked account.
 /** @param {LaunchOffer|null|undefined} offer @param {string} [modelId] @returns {string} */
 export function offerModelSubscription(offer, modelId = '') {
   if (!offer || typeof offer !== 'object') return '';
@@ -255,10 +223,6 @@ export function offerModelSubscription(offer, modelId = '') {
   return resolveSubscriptionLabel({}, cleanStr(offer.tool).toLowerCase(), req);
 }
 
-/**
- * Composes the target quadruplet (`machine · tool · subscription · model`) for
- * a launch or handoff offer using `formatAgentAddress`.
- */
 /** @param {LaunchOffer|null|undefined} offer @param {string} [modelId] @param {AgentAddressOptions} [opts] @returns {string} */
 export function formatLaunchAddress(offer, modelId = '', opts = {}) {
   if (!offer || typeof offer !== 'object') return '';

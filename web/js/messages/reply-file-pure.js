@@ -1,16 +1,11 @@
 // @ts-check
-/*
- * Odea v2 — reply-file-pure.js: the file a reply answers, as the screen names and opens it.
- * Pure: no DOM, no network — testable by node alone.
- */
 
 import { rendered } from '../attachments/attachments-types-pure.js';
 
 /** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3ReplyFile} ReplyFile */
 
+// message_id points to the parent message so the viewer can reply to the same file again.
 /**
- * The label key of the file and its record: `message_id` is the replied message, which holds
- * it, so the viewer can answer the same file again.
  * @param {ReplyFile} f
  * @param {number} parentId
  */

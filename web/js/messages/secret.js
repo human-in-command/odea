@@ -1,15 +1,4 @@
-/*
- * Odea v2 — the user's interface, secret.js:
- * entrusting a secret to the agents of a thread: the "Secret" button (padlock) of the
- * composer, its panel (masked field, optional visible note) and the rendering of the message
- * announcing it ("Secret entrusted by …", the note, the state). Pure rules: secret-pure.js.
- *
- * The secret only lives in the masked field, while sending: never in the thread draft
- * (localStorage), never redisplayed; the field is emptied as soon as the send succeeded, or
- * on cancel. The server returns it nowhere.
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
+// Secret values live only in the masked field during send/reveal; never stored in localStorage.
 
 import { tp } from '../i18n/i18n-pure.js';
 import { api, clear, copyText, errorBox, h, svgIcon } from '../core/core.js';
@@ -46,7 +35,6 @@ const TRACES = {
     'M4.5 4.5l.7 8.5a1 1 0 0 0 1 .9h3.6a1 1 0 0 0 1-.9l.7-8.5'],
 };
 /**
- * A line icon, text color (no more yellow emoji).
  * @param {keyof typeof TRACES} kind
  */
 function icon(kind) {
@@ -56,15 +44,11 @@ const CSS_HIDING = typeof CSS !== 'undefined' && CSS.supports
   && CSS.supports('-webkit-text-security', 'disc');
 
 /**
- * The "Secret" button and its panel, for the composer of thread `tid`. Returns `{ bouton,
- * panneau }`.
  * @param {number | string} tid
  */
 export function zoneSecret(tid) {
   const status = h('div', { class: 'cmp-secret-stat', role: 'status' });
-  // by default the browser does not offer to save the secret (text field masked in CSS,
-  // outside any `form`); the key allows it for this send only. The secret stays masked in
-  // both cases.
+  // CSS-masked text field outside <form> avoids browser save prompts unless key toggle allows it.
   const field = h('input', { class: 'cmp-secret-field',
     'aria-label': tp('secret.aria'), placeholder: tp('secret.ph') });
   const key = h('button', { class: 'btn cmp-secret-key', type: 'button', 'aria-pressed': 'false',
@@ -99,7 +83,7 @@ export function zoneSecret(tid) {
   const close = () => {
     field.value = '';
     note.value = '';
-    adjust(false);   // the key only holds for one send
+    adjust(false); // Key toggle applies to a single send only.
     clear(status);
     panel.hidden = true;
     button.setAttribute('aria-expanded', 'false');
@@ -127,9 +111,8 @@ export function zoneSecret(tid) {
       const body = { secret: field.value };
       if (note.value.trim()) body.note = note.value;
       await api('POST', `/api/v3/ui/threads/${tid}/secrets`, body);
-      close(); // the masked message arrives first through the action signal
+      close(); // Wait for action signal to render the masked message.
     } catch (e) {
-      // The server's error body never copies the secret.
       clear(status).appendChild(errorBox(e));
     } finally {
       entrust.disabled = false;
@@ -139,8 +122,6 @@ export function zoneSecret(tid) {
 }
 
 /**
- * The state under the message (class `secret-etat`), to replace when the thread digest
- * changes it.
  * @param {import('./secret-pure.js').SecretBlock | null | undefined} s
  * @returns {HTMLElement | null}
  */
@@ -151,8 +132,6 @@ export function stateSecretEl(s) {
 }
 
 /**
- * The body of a message announcing a secret: the thread text (masked) and the state of
- * delivery.
  * @param {{ content?: string, secret?: import('./secret-pure.js').SecretBlock | null }} m
  * @returns {HTMLElement}
  */
@@ -162,11 +141,8 @@ export function secretEl(m) {
     stateSecretEl(m.secret));
 }
 
-// -- Agent -> Human encrypted ephemeral secrets ------------------------------------------
-
+// Null on error (including 404 on older servers) so caller leaves UI untouched.
 /**
- * Fetches available agent-to-human secrets for thread `tid`. Returns null on error
- * (including 404 on older servers) so the caller leaves the UI untouched.
  * @param {number | string} tid
  * @param {import('../core/core-pure.js').ReadOptions} [opts]
  */
@@ -178,9 +154,6 @@ export function readHumanSecretsThread(tid, opts) {
     .catch(() => null);
 }
 
-/**
- * Empty, hidden container placed above the composer to display available encrypted secrets.
- */
 export function threadSecretsZone() {
   return h('div', {
     class: 'thread-secrets',
@@ -190,10 +163,8 @@ export function threadSecretsZone() {
   });
 }
 
+// Masked by default; plaintext wiped from DOM and closures on close.
 /**
- * Opens the secure one-time reveal modal. The secret value is masked by default, can be
- * toggled or copied in one click, and is wiped from DOM and JS references as soon as the
- * dialog closes.
  * @param {{ label?: string | null, value?: unknown, onClose?: (() => void) | null }} options
  */
 function openSecretRevealModal({ label, value, onClose }) {
@@ -202,7 +173,6 @@ function openSecretRevealModal({ label, value, onClose }) {
   /** @type {ReturnType<typeof setTimeout> | undefined} */
   let copyTimer;
   let closed = false;
-  // activeElement is typed Element; it is kept as the return-focus target, which needs an HTMLElement.
   const beforeFocus = /** @type {HTMLElement|null} */ (document.activeElement);
 
   const titleEl = h('h2', { id: 'secret-modal-title', class: 'secret-modal-title' },
@@ -306,7 +276,6 @@ function openSecretRevealModal({ label, value, onClose }) {
 }
 
 /**
- * One card of a secret for the human, with its reveal and destroy actions.
  * @param {number | string} tid
  * @param {import('./secret-pure.js').HumanSecretItem} item
  * @param {HTMLElement} zone
@@ -412,8 +381,6 @@ function humanSecretCard(tid, item, zone) {
 }
 
 /**
- * Renders the available agent-to-human encrypted secrets into `zone`.
- * Leaves the DOM untouched when `items` is null or when the active fingerprint did not change.
  * @param {HTMLElement | null | undefined} zone
  * @param {number | string} tid
  * @param {unknown} items

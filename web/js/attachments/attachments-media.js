@@ -1,13 +1,4 @@
-/*
- * Odea v2 — the user's interface, attachments-media.js:
- * line icons, pushpin icon, authenticated byte/thumbnail caches, download helper, inline
- * video/audio/text readers, Markdown reader wiring, and image viewer/frame helpers shared
- * across the attachment modules (`attachments.js`, `attachments-cards.js`,
- * `attachments-composer.js`).
- *
- * Leaf module: never imports `attachments.js`, `attachments-cards.js` or
- * `attachments-composer.js`.
- */
+// Leaf module: never imports attachments.js, attachments-cards.js, or attachments-composer.js.
 
 import { tp } from '../i18n/i18n-pure.js';
 import { api, clear, errorBox, h, readFile, svgIcon } from '../core/core.js';
@@ -18,7 +9,7 @@ import { previewPath, tokenPath, attachmentPath, thumbnailPath, isMarkdown,
 
 /** @typedef {import('./attachments-types-pure.js').Attachment} Attachment */
 /** @typedef {import('./attachments-pure.js').Preview} Preview */
-/** @typedef {number | string} Id a thread or attachment number, as a route takes it */
+/** @typedef {number | string} Id */
 /** @typedef {(markdown: string) => Node[]} MarkdownRenderer */
 /** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
 
@@ -28,39 +19,27 @@ const TRACES = {
   archive: ['M4 1.5h5.5l3 3v10h-8.5z', 'M7.5 2v1.2', 'M8.5 3.2v1.2', 'M7.5 4.4v1.2',
     'M8.5 5.6v1.2', 'M7 7.5h2v2.5h-2z'],
   fichier: ['M4 1.5h5.5l3 3v10h-8.5z', 'M9.5 1.5v3h3'],
-  // The icons of the "Documents" panel: text (page and lines), image (frame, sun, relief),
-  // PDF (page and fold).
   texte: ['M4 1.5h5.5l3 3v10h-8.5z', 'M9.5 1.5v3h3', 'M6 8h4.5', 'M6 10.5h4.5'],
-  // A review deck, made of blocks (two stacked pieces).
   blocs: ['M3.5 2.5h9v4h-9z', 'M3.5 9.5h9v4h-9z'],
   image: ['M2 3h12v10h-12z', 'M2 11l3.5-3.5 3 3 2-2 3.5 3.5', 'M10.5 6.2h.01'],
   pdf: ['M4 1.5h5.5l3 3v10h-8.5z', 'M9.5 1.5v3h3', 'M6 11.5c1-1.5 2-3.5 2-5 0 2 1 3.5 2.5 4.5'],
-  // The enlargement of the Documents card header (two opposite corners).
   agrandir: ['M9.5 2h4.5v4.5', 'M14 2l-5.5 5.5', 'M6.5 14h-4.5v-4.5', 'M2 14l5.5-5.5'],
-  // The list of an archive, read a PDF, save it.
   dossier: ['M1.5 3.5h4.5l1.5 1.5h7v8h-13z'],
   ouvrir: ['M9 2.5h4.5v4.5', 'M13.5 2.5l-5.5 5.5', 'M12 9.5v4h-9.5v-9.5h4'],
   telecharger: ['M8 2.5v8', 'M4.8 7.3l3.2 3.2 3.2-3.2', 'M2.5 13.5h11'],
-  // The video: its frame, and the play triangle.
   video: ['M2 3.5h12v9H2z', 'M6.5 6.1l3.4 1.9-3.4 1.9z'],
   lecture: ['M6 3.8l5.8 4.2L6 12.2z'],
-  // The audio: its speaker, and two waves.
   audio: ['M2.5 6.5h2L8 3.8v8.4L4.5 9.5h-2z', 'M10.6 5.7a3.2 3.2 0 0 1 0 4.6',
     'M12.6 3.7a6 6 0 0 1 0 8.6'],
-  // Odea's diagonal pushpin.
   epingle: ['M10.2 1.6 14.4 5.8 12.9 6.4 10.6 8.7 10.9 11.6 9.9 12.6 7 9.7 3.1 13.6 2.4 12.9 6.3 9 3.4 6.1 4.4 5.1 7.3 5.4 9.6 3.1Z'],
 };
 
-/** A line icon, text color (like secret.js). @param {string} kind @param {number | string} size */
+/** Line icon. @param {string} kind @param {number | string} size */
 export function icon(kind, size) {
   return svgIcon(TRACES[kind], { viewBox: '0 0 16 16', size, className: 'ic-attachment ic-' + kind, strokeWidth: 1.2 });
 }
 
-/**
- * Odea's diagonal pushpin (filled and periwinkle when pinned, discreet outline otherwise;
- * same shape as pinned threads).
- * @param {boolean} full
- */
+/** @param {boolean} full */
 export function pinIcon(full, size = 13) {
   const svg = document.createElementNS(NS, 'svg');
   for (const [k, v] of [['viewBox', '0 0 16 16'], ['width', String(size)], ['height', String(size)],
@@ -73,13 +52,9 @@ export function pinIcon(full, size = 13) {
   return svg;
 }
 
-// -- bytes, previews and download ----------------------------------------------------------
-
-// Previews already read, per attachment: the thread redraws without rereading the bytes.
+// Cached in memory per attachment so thread redraws do not re-fetch bytes.
 /** @type {Map<string, Promise<string>>} */
 const previews = new Map();
-// What the server reads from each attachment, and its thumbnails as `data:` URLs: the screen
-// redraws without rereading.
 /** @type {Map<string, Promise<Preview | null>>} */
 const read = new Map();
 /** @type {Map<string, Promise<string>>} */
@@ -89,7 +64,7 @@ const thumbnails = new Map();
 export function readDataUrl(blob) {
   return new Promise((ok, ko) => {
     const r = new FileReader();
-    // `readAsDataURL` always yields a string; the DOM type also covers the other read methods.
+    // readAsDataURL always yields a string; DOM typing also covers ArrayBuffer.
     r.onload = () => ok(/** @type {string} */ (r.result));
     r.onerror = () => ko(r.error);
     r.readAsDataURL(blob);
@@ -103,7 +78,7 @@ export function preview(tid, id) {
   if (!p) {
     p = readFile(attachmentPath(tid, id)).then(readDataUrl);
     previews.set(key, p);
-    p.catch(() => previews.delete(key)); // a failure will be retried
+    p.catch(() => previews.delete(key)); // Retry on failure.
   }
   return p;
 }
@@ -111,7 +86,7 @@ export function preview(tid, id) {
 /**
  * @param {Id} tid
  * @param {Pick<Attachment, 'id' | 'name'>} attachment
- * @param {Element} status where a refusal shows
+ * @param {Element} status
  */
 export async function download(tid, attachment, status) {
   try {
@@ -128,8 +103,6 @@ export async function download(tid, attachment, status) {
 }
 
 /**
- * Opens image `p` of thread `tid` full screen; `opts`: those of `openImage` (only the
- * images of a document).
  * @param {Id} tid
  * @param {import('../viewer/viewer-pure.js').ViewerImage} p
  * @param {Record<string, unknown>} [opts]
@@ -139,9 +112,6 @@ export function enlargeImage(tid, p, opts) {
 }
 
 /**
- * The image of an attachment as a preview (a click opens it full screen); used by the
- * carrier message (the "Documents" panel opens the viewer from its line). `viewer()`: the
- * viewer options, read at click (a review deck puts its images there).
  * @param {Id} tid
  * @param {Attachment} p
  * @param {{ viewer?: () => Record<string, unknown>, size?: string }} [opts]
@@ -151,8 +121,7 @@ export function imageFrame(tid, p, { viewer, size } = {}) {
   const frame = h('button', { class: 'attachment-frame', type: 'button',
     'aria-label': tp('pieces.enlarge_aria', { nom: p.name }) }, img);
   frame.addEventListener('click', () => enlargeImage(tid, p, viewer ? viewer() : undefined));
-  // The thumbnail `size` first (the original stays for the viewer); without it (older
-  // server, refusal), the original
+  // Prefer thumbnail; fall back to full image if missing or on older server.
   (size ? thumbnail(tid, p.id, size).catch(() => preview(tid, p.id)) : preview(tid, p.id))
     .then((url) => { img.src = url; })
     .catch((e) => { frame.replaceWith(h('div', { class: 'piece-manque' }, errorBox(e))); });
@@ -160,8 +129,6 @@ export function imageFrame(tid, p, { viewer, size } = {}) {
 }
 
 /**
- * The attachment preview (`GET …/apercu`), or null: a server that cannot, a refused
- * attachment. A missing network will be retried.
  * @param {Id} tid
  * @param {Id} id
  */
@@ -173,6 +140,7 @@ export function readPreview(tid, id) {
     const reply = /** @type {Promise<Reply<'GET /api/v3/threads/{thread_id}/attachments/{attachment_id}/preview'>>} */ (
       api('GET', previewRoute));
     p = reply.catch((e) => {
+      // Retry only on network failure (no HTTP status), not 403/404.
       if (!e || !e.status) read.delete(key);
       return null;
     });
@@ -182,7 +150,6 @@ export function readPreview(tid, id) {
 }
 
 /**
- * The thumbnail (s, m, l; page `page` of a PDF) as a `data:` URL.
  * @param {Id} tid
  * @param {Id} id
  * @param {string} size
@@ -199,8 +166,6 @@ export function thumbnail(tid, id, size, page = 1) {
 }
 
 /**
- * The pages of a PDF in the viewer, as `l` thumbnails; `telecharger()`: its "Download"
- * button, which saves the PDF.
  * @param {Id} tid
  * @param {Attachment} p
  * @param {number} [pages]
@@ -212,28 +177,16 @@ export function readPdf(tid, p, pages, since = 1, { download: dl } = {}) {
   openReaderAttachment(tid, p, { telecharger: dl ? () => dl() : () => download(tid, p, h('div')) });
 }
 
-// -- video ---------------------------------------------------------------------------------
-
-/**
- * The real ratio of loaded content, for the box (`naturalWidth` of an image, `videoWidth` of
- * a video): the box takes it, and thumbnail and player then paint in the same geometry, so
- * the layout does not jump on playing.
- * @param {{ naturalWidth?: number, naturalHeight?: number, videoWidth?: number, videoHeight?: number }} content
- */
+// Lock aspect-ratio from loaded media so thumbnail and player share geometry without jump.
+/** @param {{ naturalWidth?: number, naturalHeight?: number, videoWidth?: number, videoHeight?: number }} content */
 function ratioOf(content) {
   const w = content.naturalWidth || content.videoWidth || 0;
   const hgt = content.naturalHeight || content.videoHeight || 0;
   return w > 0 && hgt > 0 ? w / hgt : null;
 }
 
+// Signed URL token because <video> cannot send X-Odea-Interface; inline avoids viewer gesture conflicts.
 /**
- * An inline `<video controls>` player in the message: nothing starts by itself
- * (`preload="metadata"`, no autoplay; `playsinline` on phones, full screen stays in its
- * controls). The source is the attachment's direct URL with a signed token (a tag does not
- * carry the interface header), and the browser makes its own `Range` requests there: seeking
- * in the video, Safari. The box is bounded (420 px wide, 320 px high), at the real video
- * ratio, content in `contain`. The viewer keeps its images: its gestures (swipe to close,
- * pinch to zoom) and the player's controls would fight.
  * @param {Id} tid
  * @param {Pick<Attachment, 'id' | 'name'>} p
  */
@@ -256,30 +209,21 @@ export function videoReader(tid, p, { play = false } = {}) {
     }
     pendingWait.remove();
     video.src = `${attachmentPath(tid, p.id)}?token=${encodeURIComponent(r.token)}`;
-    // Opened by a click on a thumbnail, a deliberate gesture, playback starts; if the
-    // browser refuses it, its native controls remain.
+    // Explicit thumbnail click starts play; catch browser autoplay refusal.
     if (play) video.play().catch(() => {});
   }, (e) => pendingWait.replaceWith(errorBox(e)));
   return h('div', { class: 'pfc-video' }, video, pendingWait);
 }
 
-/**
- * Stops whatever would still play in `hote` (a player detached from the DOM would keep
- * sounding).
- * @param {Element} hostName
- */
+// Pause detached media so playback does not continue after DOM removal.
+/** @param {Element} hostName */
 function cutLeVideo(hostName) {
   const v = hostName.querySelector('video');
   if (v) v.pause();
 }
 
-// -- audio ---------------------------------------------------------------------------------
-
+// Signed URL token because <audio> cannot send X-Odea-Interface; browser uses Range requests.
 /**
- * An inline `<audio controls>` player, a native bar: nothing starts by itself
- * (`preload="metadata"`, no autoplay). Like video, its source is the attachment's direct URL
- * with a signed token (`cheminJeton`), since a tag does not carry the interface header, and
- * the browser makes its `Range` requests there to seek in a long recording.
  * @param {Id} tid
  * @param {Pick<Attachment, 'id' | 'name'>} p
  */
@@ -302,54 +246,33 @@ export function audioReader(tid, p) {
   return h('div', { class: 'pfc-audio' }, audio, pendingWait);
 }
 
-/** Stops an audio that would still play in `hote`, like `cutLeVideo`. @param {Element} hostName */
+/** Stop audio. @param {Element} hostName */
 function cutLeAudio(hostName) {
   const a = hostName.querySelector('audio');
   if (a) a.pause();
 }
 
-/**
- * Whatever would still play in `hote` stops: video and audio alike, since a player detached
- * from the DOM would keep sounding.
- * @param {Element} hostName
- */
+/** @param {Element} hostName */
 export function cutLesMedia(hostName) {
   cutLeVideo(hostName);
   cutLeAudio(hostName);
 }
 
-// -- text ----------------------------------------------------------------------------------
-
-/**
- * What is shown of a text attachment (1 MB at most: beyond it, the rest is downloaded; the
- * attachment can go up to 100 MB).
- */
+// Cap inline text at 1 MB (attachments can reach 100 MB); larger files download.
 export const TEXT_MAX = 1024 * 1024;
 
-// The Markdown rendering of a `.md` is that of messages (`renderText`), passed as a
-// parameter so as not to create a cyclic import (messages.js already imports attachments.js).
-// messages.js wires it at load; without wiring, the reader falls back to the escaped `pre`,
-// the safest rendering. `var` and not `let`: the existing graph (noyau -> app -> … ->
-// messages) may evaluate messages.js (and hence the wiring) while attachments.js is still being
-// evaluated; a `let` would raise the TDZ there.
+// Injected by messages.js to avoid cyclic import; var avoids TDZ if evaluated mid-cycle.
 /** @type {MarkdownRenderer | null | undefined} */
 var renderMarkdown = null;
 
-/**
- * Wires the message Markdown engine for `.md` attachments (no cyclic import: it is
- * messages.js, above, that calls).
- * @param {MarkdownRenderer | null | undefined} fn
- */
+/** @param {MarkdownRenderer | null | undefined} fn */
 export function wireMarkdown(fn) {
   renderMarkdown = typeof fn === 'function' ? fn : null;
   wireMarkdownReader(renderMarkdown);
 }
 
+// Rendered via DOM/textContent (never raw HTML); name picks Markdown vs escaped pre.
 /**
- * A text reader, never HTML: the file is fetched by the authenticated API, then rendered by
- * the DOM: a `.md` goes through the message engine, everything else holds in a `pre` set by
- * `textContent`: no tag from the file is interpreted. The name does not decide the TYPE (the
- * server read it from the bytes): it chooses a rendering, and both are escaped the same.
  * @param {Id} tid
  * @param {Pick<Attachment, 'id' | 'name' | 'size'>} p
  */
@@ -381,11 +304,8 @@ export async function textReader(tid, p) {
   return hostName;
 }
 
+// Prefer server frame; fall back to video #t=0.1 if thumbnail missing.
 /**
- * Paints the background of a video thumbnail: the image the server derives (ffmpeg, a frame
- * around 1 s, computed once); without it (tool missing, older server), the first image via
- * the tag itself (`preload="metadata"`, `#t=0.1` fragment). `boite` receives the real ratio
- * as soon as known.
  * @param {Id} tid
  * @param {Pick<Attachment, 'id'>} p
  * @param {Element} background
@@ -403,7 +323,7 @@ async function paintThumbnail(tid, p, background, box) {
     img.src = await thumbnail(tid, p.id, 'm');
     background.replaceWith(img);
     return;
-  } catch (e) { /* no server thumbnail: the first image, below */ }
+  } catch (e) { /* no server thumbnail: fall back to video first frame */ }
   try {
     const tokenRoute = tokenPath(tid, p.id);
     const r = await /** @type {Promise<Reply<'GET /api/v3/threads/{thread_id}/attachments/{attachment_id}/token'>>} */ (
@@ -414,14 +334,10 @@ async function paintThumbnail(tid, p, background, box) {
       src: `${attachmentPath(tid, p.id)}?token=${encodeURIComponent(r.token)}#t=0.1` });
     v.addEventListener('loadedmetadata', () => putDown(v));
     background.replaceWith(v);
-  } catch (e2) { /* the frame with the play button is enough */ }
+  } catch (e2) { /* play button frame suffices */ }
 }
 
 /**
- * The video area of an attachment: first a thumbnail with a play button; on click, the
- * player takes its place, "Close" brings it back. Thumbnail and player start from the same
- * bounded box at the real ratio (16:9 meanwhile, the true one from the first image): no
- * layout jump. The file grid of a thread (documents-screen.js) also places it, full card.
  * @param {Id} tid
  * @param {Pick<Attachment, 'id' | 'name'>} p
  */
