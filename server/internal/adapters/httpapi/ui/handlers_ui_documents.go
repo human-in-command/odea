@@ -132,6 +132,10 @@ func (h *Handler) LoadDeckInboxItems(
 		return nil, err
 	}
 
+	drafted, err := h.listAsRead(ctx, deckRows, toReviewByDeck)
+	if err != nil {
+		return nil, err
+	}
 	items := assembleDeckInboxItems(deckRows, toReviewByDeck, newsByDeck, attachedByDeck, now)
 	// One bulk read for all the decks, never one per deck.
 	waits, err := h.loadDeckWaitsBulk(ctx, items)
@@ -141,6 +145,9 @@ func (h *Handler) LoadDeckInboxItems(
 	for i := range items {
 		wait := waits[items[i].row.ID]
 		items[i].turn, items[i].decisions = wait.Turn, wait.Decisions
+		if p, ok := drafted[items[i].row.ID]; ok {
+			items[i].preview = &p
+		}
 	}
 	return items, nil
 }
@@ -152,7 +159,7 @@ func (h *Handler) loadDeckWaitsBulk(ctx context.Context, items []DeckInboxItem) 
 	filed := make(map[int64]bool, len(items))
 	for _, it := range items {
 		r := it.row
-		decks = append(decks, domain.Deck{ID: r.ID, State: r.DeckState, Round: r.Round, Audience: r.Audience, ArchivedAt: r.ArchivedAt})
+		decks = append(decks, domain.Deck{ID: r.ID, ThreadID: r.ThreadID, State: r.DeckState, Round: r.Round, Audience: r.Audience, ArchivedAt: r.ArchivedAt})
 		filed[r.ID] = it.state == "filed"
 	}
 	return h.deps.Content.DeckWaits(ctx, decks, filed)
@@ -359,7 +366,7 @@ func (h *Handler) renderDeckInboxPage(
 	outItems := make([]DeckInboxItemJSON, 0, len(pageSlice))
 	for _, it := range pageSlice {
 		m := it.ToJSON()
-		applyDeckPreviewToItemJSON(&m, previewsByDeck[it.row.ID])
+		applyDeckPreviewToItemJSON(&m, it.previewOr(previewsByDeck[it.row.ID]))
 		projects := contexts[it.row.ThreadID].Projects
 		if projects == nil {
 			projects = []string{}
@@ -456,7 +463,7 @@ func marshalForYouDeckItems(items []DeckInboxItem, previews map[int64]httpx.Deck
 	out := make([]DeckInboxItemJSON, 0, len(items))
 	for _, it := range items {
 		m := it.ToJSON()
-		applyDeckPreviewToItemJSON(&m, previews[it.row.ID])
+		applyDeckPreviewToItemJSON(&m, it.previewOr(previews[it.row.ID]))
 		out = append(out, m)
 	}
 	return out

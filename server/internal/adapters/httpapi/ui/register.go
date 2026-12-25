@@ -25,6 +25,8 @@ type ContentBridge interface {
 	ListVisibleDeckThreadsBulk(ctx context.Context, userID int64, deckIDs []int64) (map[int64][]domain.DeckThreadLink, error)
 	LoadDeckPreviewsBulk(ctx context.Context, deckIDs []int64) (map[int64]httpx.DeckPreview, error)
 	GetDeckBlocks(ctx context.Context, actor domain.Actor, threadID, deckID int64, archived bool) ([]httpx.BlockResponse, bool)
+	VersionsReadUnderADraft(ctx context.Context, decks []domain.Deck) (map[int64]domain.Deck, error)
+	DeckPreviewOf(blocks []domain.Block) httpx.DeckPreview
 	DeckWaits(ctx context.Context, decks []domain.Deck, filed map[int64]bool) (map[int64]domain.DeckWait, error)
 }
 

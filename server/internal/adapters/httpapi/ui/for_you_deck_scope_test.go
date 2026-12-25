@@ -395,3 +395,9 @@ func (b *scopeTestBridge) DeckWaits(_ context.Context, decks []domain.Deck, _ ma
 	}
 	return b.waits, nil
 }
+
+func (*scopeTestBridge) VersionsReadUnderADraft(context.Context, []domain.Deck) (map[int64]domain.Deck, error) {
+	return nil, nil
+}
+
+func (*scopeTestBridge) DeckPreviewOf([]domain.Block) httpx.DeckPreview { return httpx.DeckPreview{} }

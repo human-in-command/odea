@@ -2,6 +2,8 @@ package content
 
 import (
 	"context"
+	"maps"
+	"slices"
 
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
@@ -75,14 +77,43 @@ func (s *Service) DeckWaits(ctx context.Context, decks []domain.Deck, filed map[
 	if err != nil {
 		return nil, err
 	}
+	read, err := s.VersionsReadUnderADraft(ctx, reads)
+	if err != nil {
+		return nil, err
+	}
+	answered, err := s.stores.Decks.AnsweredDecks(ctx, slices.Collect(maps.Keys(read)))
+	if err != nil {
+		return nil, err
+	}
 	for _, dk := range reads {
 		f := facts[dk.ID]
 		dk.Blocks = f.Blocks
 		dk.GlobalRemarks = f.GlobalRemarks
+		past, underDraft := read[dk.ID]
+		if underDraft {
+			dk.Blocks = past.Blocks
+		}
+		turn := domain.DeckTurnInputOf(dk, false)
+		turn.Unanswered = underDraft && !answered[dk.ID]
 		out[dk.ID] = domain.DeckWait{
-			Turn:      domain.DeckTurnOf(domain.DeckTurnInputOf(dk, false)),
+			Turn:      domain.DeckTurnOf(turn),
 			Decisions: domain.DeckDecisions(dk.Blocks),
 		}
+	}
+	return out, nil
+}
+
+func (s *Service) VersionsReadUnderADraft(ctx context.Context, decks []domain.Deck) (map[int64]domain.Deck, error) {
+	out := make(map[int64]domain.Deck)
+	for _, dk := range decks {
+		if domain.DeckState(dk.State) != domain.DeckStateDraft || dk.Round <= 1 || dk.Audience == "agents" {
+			continue
+		}
+		past, _, err := s.stores.Decks.GetDeckForRound(ctx, dk.ThreadID, dk.ID, false, dk.Round-1)
+		if err != nil {
+			return nil, err
+		}
+		out[dk.ID] = past
 	}
 	return out, nil
 }
@@ -94,6 +125,14 @@ func (s *Service) DeckTurn(ctx context.Context, actor domain.Actor, threadID int
 	state := domain.DeckState(deck.State)
 	if !domain.DeckTurnNeedsBlocks(state, deck.Round, deck.Audience, deck.ArchivedAt != nil) {
 		return domain.DeckTurnNone, nil
+	}
+	if state == domain.DeckStateDraft {
+		deck.ThreadID = threadID
+		waits, err := s.DeckWaits(ctx, []domain.Deck{deck}, nil)
+		if err != nil {
+			return domain.DeckTurnNone, err
+		}
+		return waits[deck.ID].Turn, nil
 	}
 	if !blocksLoaded {
 		full, err := s.GetDeck(ctx, actor, threadID, deck.ID, false)

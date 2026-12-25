@@ -12,7 +12,8 @@ type DeckTurnInput struct {
 	AsksDecision bool
 	// FollowUp: the last feedback asks the author to come back (an open human remark, or
 	// a choice that sends the panel back).
-	FollowUp bool
+	FollowUp   bool
+	Unanswered bool
 }
 
 // DeckTurnOf says whose move a deck waits for, the one rule screens and API read:
@@ -34,6 +35,9 @@ func DeckTurnOf(in DeckTurnInput) DeckTurn {
 			return DeckTurnAgent
 		}
 	case DeckStateDraft:
+		if in.Round > 1 && in.Unanswered && in.AsksDecision {
+			return DeckTurnHuman
+		}
 		// a later round the author is still writing: the earlier feedback is still theirs
 		if in.Round > 1 && in.FollowUp {
 			return DeckTurnAgent

@@ -2,7 +2,6 @@ package domain
 
 import "slices"
 
-// EarlierAnswers is what a send of a version takes from the versions before it.
 type EarlierAnswers struct {
 	Choices []EarlierChoice
 	Panels  map[int]map[int64]Block
@@ -13,8 +12,6 @@ type EarlierChoice struct {
 	Panel Block
 }
 
-// A choice not sent yet goes with its version and the panel as it was read, unless
-// the version sent holds it too, or answers the same unchanged panel (#2407).
 func UnsentEarlierChoices(sentPanels []Block, earlier map[int][]Block, humanAgentIDs []int64, sends []DeckSend, sent int) *EarlierAnswers {
 	out := &EarlierAnswers{Panels: make(map[int]map[int64]Block, len(earlier))}
 	answered := make(map[int64]string, len(sentPanels))

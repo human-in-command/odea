@@ -7,6 +7,7 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	contentapp "odea/server/internal/app/content"
+	"odea/server/internal/domain"
 	contentports "odea/server/internal/ports/content"
 )
 
@@ -142,6 +143,21 @@ func LoadDeckToReviewCounts(ctx context.Context, svc *contentapp.Service, deckID
 		return make(map[int64]int), nil
 	}
 	return svc.ListDeckToReviewCounts(ctx, deckIDs)
+}
+
+func DeckPreviewOf(blocks []domain.Block) DeckPreview {
+	p := DeckPreview{PreviewAttachmentIDs: make([]int64, 0)}
+	for _, b := range blocks {
+		row := contentports.DeckPreviewBlockRow{BlockType: b.Type, AttachmentID: b.AttachmentID}
+		if b.Content != nil {
+			row.Content = *b.Content
+		}
+		if b.Attachment != nil {
+			row.AttachmentName, row.AttachmentContentType = b.Attachment.Name, b.Attachment.ContentType
+		}
+		applyDeckPreviewBlock(&p, row)
+	}
+	return p
 }
 
 // LoadDeckPreviewsBulk builds preview metadata for the requested deck IDs.

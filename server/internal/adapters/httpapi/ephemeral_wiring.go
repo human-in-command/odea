@@ -413,3 +413,11 @@ func toHTTPXUsageSummary(raw sessionports.OwnerAccountUsageSummary) httpx.OwnerA
 func (a uiContentAdapter) DeckOnScreen(ctx context.Context, actor domain.Actor, threadID int64, deck domain.Deck, named *int) (domain.Deck, error) {
 	return a.svc.DeckOnScreen(ctx, actor, threadID, deck, named)
 }
+
+func (a uiContentAdapter) VersionsReadUnderADraft(ctx context.Context, decks []domain.Deck) (map[int64]domain.Deck, error) {
+	return a.svc.VersionsReadUnderADraft(ctx, decks)
+}
+
+func (a uiContentAdapter) DeckPreviewOf(blocks []domain.Block) httpx.DeckPreview {
+	return contenthttp.DeckPreviewOf(blocks)
+}

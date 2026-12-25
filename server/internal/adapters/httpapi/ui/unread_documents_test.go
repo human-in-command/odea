@@ -135,3 +135,11 @@ func TestDocumentsNamesAnUnreadProjectIndex(t *testing.T) {
 		})
 	}
 }
+
+func (*documentsUnreadBridge) VersionsReadUnderADraft(context.Context, []domain.Deck) (map[int64]domain.Deck, error) {
+	return nil, nil
+}
+
+func (*documentsUnreadBridge) DeckPreviewOf([]domain.Block) httpx.DeckPreview {
+	return httpx.DeckPreview{}
+}
