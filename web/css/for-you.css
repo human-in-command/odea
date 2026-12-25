@@ -391,6 +391,8 @@
 .pt-qtext li { margin: 2px 0; }
 .pt-qtext li > ul, .pt-qtext li > ol { margin: 2px 0 4px; }
 .pt-qtext ul:last-child, .pt-qtext ol:last-child { margin-bottom: 0; }
+.pt-qtext blockquote { margin: 0 0 8px; padding: 2px 0 2px 16px; border-left: 2px solid var(--line); }
+.pt-qtext blockquote > :last-child { margin-bottom: 0; }
 .pt-qtext .table-wrap { overflow-x: auto; margin: 8px 0; }
 .pt-qtext .table-wrap:last-child { margin-bottom: 0; }
 .pt-qtext table { border-collapse: collapse; }

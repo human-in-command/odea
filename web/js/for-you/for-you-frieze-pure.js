@@ -7,6 +7,7 @@
  * Pure logic: neither DOM nor network.
  */
 
+import { freeColor, nearGold, slotBase } from '../core/tints-pure.js';
 import { questionTitle, readableExcerpt } from './for-you-pure.js';
 
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiForYouHistoryItemJSON} HistoryItem */
@@ -16,11 +17,6 @@ import { questionTitle, readableExcerpt } from './for-you-pure.js';
 
 /** The layout needs this width for the list and the card to fit without cutting anything. */
 export const FRIEZE_QUERY = '(min-width: 1280px)';
-
-/** How long the pointer rests on a row before the card follows. */
-export const REST_MS = 220;
-/** Longer while the pointer travels toward the card. */
-export const CROSSING_MS = 450;
 
 /**
  * The part of the history read so far. `next` asks for older questions, `previous` for newer
@@ -32,9 +28,6 @@ export const CROSSING_MS = 450;
 const EXPIRES = new Set(['sys-permissions', 'sys-disconnections']);
 /** More than a row can show: its end is cut by the screen. */
 const ROW_CHARS = 300;
-const HEAD_PX = 44;
-const ROW_PX = 64;
-const OPEN_PX = 132;
 
 /** @type {History} */
 export const NO_HISTORY = { items: [], next: null, previous: null };
@@ -130,6 +123,8 @@ export function chosenOptions(item) {
  * @property {boolean} [deck]
  * @property {boolean} [urgent] an agent is stopped until the human acts
  * @property {string} [target] where the card of a request of the system is, as a selector
+ * @property {string} [project]
+ * @property {string | null} [color] of the project
  */
 
 /** @param {string | null | undefined} content */
@@ -147,7 +142,8 @@ function questionRow(q, kind) {
   return { key: `q${q.request_id}`, kind, rid: q.request_id, title: rowTitle(q.content),
     author: q.author_session_role || q.author_repo || q.author_handle || '',
     subject: q.thread_subject || `#${q.thread_id}`, at: q.created_at,
-    code: q.author_session_code, repo: q.author_repo };
+    code: q.author_session_code, repo: q.author_repo,
+    project: q.project_name || q.author_repo || '', color: projectColor(q.color_slot, q.color_hex) };
 }
 
 /** @param {HistoryItem} item @returns {Row} */
@@ -259,74 +255,6 @@ export function distance(index, selected) {
 }
 
 /**
- * The rows to put in the page for a scroll position, and the empty heights that stand for the
- * others. `heights` holds one height per row (measured, or estimated).
- * @param {number[]} heights
- * @param {number} scrollTop
- * @param {number} viewport
- * @param {number} [overscan] pixels drawn beyond each edge
- */
-export function visibleWindow(heights, scrollTop, viewport, overscan = 300) {
-  const from = scrollTop - overscan;
-  const to = scrollTop + viewport + overscan;
-  let start = 0;
-  let above = 0;
-  while (start < heights.length && above + heights[start] <= from) above += heights[start++];
-  let end = start;
-  let shown = above;
-  while (end < heights.length && shown < to) shown += heights[end++];
-  let below = 0;
-  for (let i = end; i < heights.length; i++) below += heights[i];
-  return { start, end, above, below };
-}
-
-/**
- * The height of every row. They are fixed, the same for all but the open one, so a scroll
- * position is exact before anything is drawn.
- * @param {{ key: string, kind: string }[]} rows
- * @param {string | null} selected
- */
-export function rowHeights(rows, selected) {
-  return rows.map((r) => (r.kind === 'head' ? HEAD_PX : r.key === selected ? OPEN_PX : ROW_PX));
-}
-
-/** @param {number[]} heights @param {number} index where that row starts */
-export function topOf(heights, index) {
-  let top = 0;
-  for (let i = 0; i < index; i++) top += heights[i];
-  return top;
-}
-
-/**
- * Where the list was: the first question at or under `offset` pixels from the top of the view,
- * so that rows arriving above do not move what is read. Never a heading: the first one stays
- * first whatever arrives under it.
- * @param {string[]} keys
- * @param {number[]} heights
- * @param {number} scrollTop
- * @param {number} [offset]
- * @returns {{ key: string, delta: number } | null}
- */
-export function anchorAt(keys, heights, scrollTop, offset = 0) {
-  let top = 0;
-  for (let i = 0; i < keys.length; i++) {
-    if (!keys[i].startsWith('h-') && top + heights[i] > scrollTop + offset) return { key: keys[i], delta: top - scrollTop };
-    top += heights[i];
-  }
-  return null;
-}
-
-/**
- * Whether the next page on a side is to be read.
- * @param {'older' | 'newer'} side
- * @param {{ scrollTop: number, scrollHeight: number, clientHeight: number }} list
- * @param {number} edge
- */
-export function nearEdge(side, { scrollTop, scrollHeight, clientHeight }, edge) {
-  return (side === 'newer' ? scrollTop : scrollHeight - scrollTop - clientHeight) < edge;
-}
-
-/**
  * The threads kept under the card: the pinned ones first, then the latest the user takes part
  * in; six, or three, or the few there are.
  * @template {{ last_activity_at?: string | null }} T
@@ -359,50 +287,12 @@ export function splitQuestion(content) {
 }
 
 /**
- * The scroll position that puts the anchor back where it was; null when its row is gone.
- * @param {{ key: string, delta: number } | null} anchor
- * @param {string[]} keys
- * @param {number[]} heights
- */
-export function scrollFor(anchor, keys, heights) {
-  const at = anchor ? keys.indexOf(anchor.key) : -1;
-  if (at < 0 || !anchor) return null;
-  let top = 0;
-  for (let i = 0; i < at; i++) top += heights[i];
-  return Math.max(0, top - anchor.delta);
-}
-
-/**
- * Where the pointer is inside the list, and how far it moved since it was last seen; both in
- * the list's own frame.
- * @param {{ x: number, y: number }} last
- * @param {{ clientX: number, clientY: number }} pointer
- * @param {number} listTop the top of the list in the window
- */
-export function pointerTravel(last, { clientX, clientY }, listTop) {
-  const at = { x: clientX, y: clientY - listTop };
-  return { at, dx: at.x - last.x, dy: at.y - last.y };
-}
-
-/**
  * @param {number} decisions the questions still waiting here
  * @param {number | null | undefined} badge what the server counts for the tab
  * @param {number} read the decisions of that same read
  */
 export function headlineCount(decisions, badge, read) {
   return decisions + Math.max(0, (Number(badge) || 0) - read);
-}
-
-/**
- * Whether pointing at a row may change the card, and after how long at rest; null when it may
- * not: the card is pinned, or an answer is begun on it. A move mostly to the right is a trip
- * to the card, which waits longer.
- * @param {{ pinned: boolean, drafting: boolean, dx: number, dy: number }} pointer
- * @returns {number | null}
- */
-export function hoverDelay({ pinned, drafting, dx, dy }) {
-  if (pinned || drafting) return null;
-  return dx > 0 && dx > Math.abs(dy) * 0.6 ? CROSSING_MS : REST_MS;
 }
 
 /**
@@ -416,4 +306,91 @@ export function arrowTarget(rows, from, step) {
     if (rows[i].kind !== 'head') return i;
   }
   return from;
+}
+
+/**
+ * The color of a project: its free color, else the one of its slot; never a gold one.
+ * @param {number | null | undefined} slot
+ * @param {string | null | undefined} hex
+ * @returns {string | null}
+ */
+export function projectColor(slot, hex) {
+  const free = freeColor(hex);
+  if (free && !nearGold(free)) return free;
+  return typeof slot === 'number' ? slotBase(slot) : null;
+}
+
+/** @param {Row} r */
+const asks = (r) => r.kind === 'waiting' && r.rid != null;
+
+/**
+ * The row open on arrival: a waiting permission, else the oldest waiting question.
+ * @param {Row[]} rows
+ * @returns {string | null}
+ */
+export function openingKey(rows) {
+  const row = rows.find((r) => r.key === 'sys-permissions')
+    || rows.filter(asks).at(-1)
+    || rows.find((r) => r.kind !== 'head');
+  return row ? row.key : null;
+}
+
+/**
+ * Coming back to the screen forgets a settled question that was left open (#2358).
+ * @param {Row[]} rows
+ * @param {string | null} selected
+ */
+export function waitingKey(rows, selected) {
+  const row = rows.find((r) => r.key === selected);
+  return row && (asks(row) || row.kind === 'system') ? selected : null;
+}
+
+/**
+ * Where "Next" leads: the waiting question above, towards the most recent, then the oldest
+ * again; null when no other one waits.
+ * @param {Row[]} rows
+ * @param {string | null} selected
+ * @returns {string | null}
+ */
+export function nextKey(rows, selected) {
+  const at = rows.findIndex((r) => r.key === selected);
+  const above = rows.slice(0, Math.max(0, at)).filter(asks).at(-1);
+  const row = above || rows.filter((r) => asks(r) && r.key !== selected).at(-1);
+  return row ? row.key : null;
+}
+
+/**
+ * The projects with a waiting question, the busiest first.
+ * @param {Row[]} rows
+ * @returns {{ name: string, color: string | null, count: number }[]}
+ */
+export function waitingProjects(rows) {
+  /** @type {Map<string, { name: string, color: string | null, count: number }>} */
+  const found = new Map();
+  for (const r of rows.filter(asks)) {
+    if (!r.project) continue;
+    const entry = found.get(r.project) || { name: r.project, color: r.color || null, count: 0 };
+    entry.count++;
+    found.set(r.project, entry);
+  }
+  return [...found.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+}
+
+export const REQUESTS = '\u0000requests';
+
+const isRequest = (/** @type {Row} */ r) => r.kind === 'system' && r.key.startsWith('sys-');
+
+/** @param {Row[]} rows */
+export const requestCount = (rows) => rows.filter(isRequest).reduce((sum, r) => sum + Number(r.author), 0);
+
+/**
+ * One project and the requests of the system, or those alone; a heading left alone goes.
+ * @param {Row[]} rows
+ * @param {string | null} project
+ */
+export function filterRows(rows, project) {
+  if (!project) return rows;
+  const kept = rows.filter((r) => r.kind === 'head' || (project === REQUESTS ? isRequest(r)
+    : r.kind === 'system' || r.deck || r.project === project));
+  return kept.filter((r, i) => r.kind !== 'head' || (kept[i + 1] && kept[i + 1].kind !== 'head'));
 }

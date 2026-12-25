@@ -219,6 +219,7 @@
    (paragraphs, lists, nested quotes). */
 .msg-body blockquote { margin: 0 0 8px; padding: 2px 0 2px 12px; border-left: 3px solid var(--line); color: var(--muted); }
 .msg-body blockquote blockquote { margin: 4px 0; }
+.md-quote :is(p, li) { white-space: pre-line; }
 .msg-body blockquote > :last-child { margin-bottom: 0; }
 
 .msg-summary { font-size: 13px; color: var(--muted); margin-bottom: 4px; }

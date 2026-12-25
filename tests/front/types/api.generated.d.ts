@@ -8857,6 +8857,8 @@ export interface UiForYouHistoryItemJSON {
   author_repo: string | null;
   author_session_code: string | null;
   author_session_role: string | null;
+  color_hex?: string;
+  color_slot?: number;
   confidences?: number[];
   content: string;
   created_at: string;
@@ -8971,6 +8973,8 @@ export interface UiForYouQuestionJSON {
   author_repo: string | null;
   author_session_code: string | null;
   author_session_role: string | null;
+  color_hex?: string;
+  color_slot?: number;
   confidences?: number[];
   content: string;
   created_at: string;

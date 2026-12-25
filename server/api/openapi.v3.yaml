@@ -45595,6 +45595,10 @@ components:
         auto_departs_at:
           description: AutoDepartsAt is when the automatic answer leaves; absent when the card stays with the person.
           type: string
+        color_hex:
+          type: string
+        color_slot:
+          type: integer
         confidences:
           type: array
           items:
@@ -46033,6 +46037,10 @@ components:
         auto_departs_at:
           description: AutoDepartsAt is when the automatic answer leaves; absent when the card stays with the person.
           type: string
+        color_hex:
+          type: string
+        color_slot:
+          type: integer
         confidences:
           type: array
           items:

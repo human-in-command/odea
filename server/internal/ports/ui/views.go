@@ -62,6 +62,8 @@ type UIPendingRequest struct {
 	// ProjectName is the name of the card's project (after a merge, the surviving
 	// one) when the person owns it; "" otherwise.
 	ProjectName string
+	ColorSlot   *int
+	ColorHex    string
 }
 
 // UIProjectAlert represents an unresolved project sheet alert.

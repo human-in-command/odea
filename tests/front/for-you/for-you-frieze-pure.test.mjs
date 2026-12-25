@@ -2,8 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  NO_HISTORY, mergePage, settledBy, settledByThread, threadNote, answerWords, friezeRows, emphasis, visibleWindow, anchorAt,
-  scrollFor, hoverDelay, arrowTarget, dayMark, pointerTravel, headlineCount, rowHeights, nearEdge, shownThreads, splitQuestion, distance, REST_MS, CROSSING_MS,
+  NO_HISTORY, mergePage, settledBy, settledByThread, threadNote, answerWords, friezeRows, emphasis,
+  arrowTarget, dayMark, projectColor, openingKey, waitingKey, nextKey, waitingProjects, filterRows, REQUESTS, requestCount, headlineCount, shownThreads, splitQuestion, distance,
 } from '../../../web/js/for-you/for-you-frieze-pure.js';
 
 const item = (id, more = {}) => ({ request_id: id, thread_id: 1, thread_subject: 'S', content: `**Question ${id}?**`,
@@ -61,26 +61,6 @@ test('emphasis falls with the distance', () => {
   assert.deepEqual([0, 1, 3, 9].map((i) => emphasis(i, 0)), [0, 1, 2, 3]);
 });
 
-test('only the rows in view are drawn, the others keep their height', () => {
-  const heights = Array.from({ length: 6000 }, () => 60);
-  const w = visibleWindow(heights, 6000, 600, 0);
-  assert.deepEqual([w.start, w.end, w.above, w.below], [100, 110, 6000, 5890 * 60]);
-});
-
-test('rows arriving above leave the anchored row in place', () => {
-  const anchor = anchorAt(['a', 'b', 'c'], [50, 50, 50], 60);
-  assert.deepEqual(anchor, { key: 'b', delta: -10 });
-  assert.equal(scrollFor(anchor, ['new', 'a', 'b', 'c'], [50, 50, 50, 50]), 110);
-  assert.equal(scrollFor(anchor, ['a'], [50]), null);
-});
-
-test('hovering waits, longer on the way to the card, never over a begun answer', () => {
-  assert.equal(hoverDelay({ pinned: false, drafting: false, dx: 0, dy: 5 }), REST_MS);
-  assert.equal(hoverDelay({ pinned: false, drafting: false, dx: 9, dy: 1 }), CROSSING_MS);
-  assert.equal(hoverDelay({ pinned: true, drafting: false, dx: 0, dy: 1 }), null);
-  assert.equal(hoverDelay({ pinned: false, drafting: true, dx: 0, dy: 1 }), null);
-});
-
 test('a day is named only where it changes, and never today', () => {
   const now = new Date(2026, 0, 3, 15);
   const at = (/** @type {number} */ d) => new Date(2026, 0, d, 10).toISOString();
@@ -88,11 +68,6 @@ test('a day is named only where it changes, and never today', () => {
   assert.equal(dayMark(at(2), '', now), 'yesterday');
   assert.equal(dayMark(at(2), at(2), now), null);
   assert.equal(dayMark(at(1), at(2), now), 'date');
-});
-
-test('the pointer moves in the frame of the list', () => {
-  const { at, dx, dy } = pointerTravel({ x: 10, y: 40 }, { clientX: 30, clientY: 145 }, 100);
-  assert.deepEqual([at, dx, dy], [{ x: 30, y: 45 }, 20, 5]);
 });
 
 test('the headline counts what the tab counts', () => {
@@ -114,22 +89,6 @@ test('the arrows step over headings', () => {
   const rows = /** @type {any[]} */ ([{ kind: 'head' }, { kind: 'past' }, { kind: 'head' }, { kind: 'waiting' }]);
   assert.equal(arrowTarget(rows, 1, 1), 3);
   assert.equal(arrowTarget(rows, 1, -1), 1);
-});
-
-test('rows have one height, the open one aside, and a heading is never the anchor', () => {
-  const rows = [{ key: 'h-past', kind: 'head' }, { key: 'q1', kind: 'past' }, { key: 'q2', kind: 'past' }];
-  const heights = rowHeights(rows, 'q2');
-  assert.deepEqual(heights, [44, 64, 132]);
-  const anchor = anchorAt(rows.map((r) => r.key), heights, 0, 0);
-  assert.deepEqual(anchor, { key: 'q1', delta: 44 });
-  // a page arrives under the heading: what was read stays where it was
-  assert.equal(scrollFor(anchor, ['h-past', 'q8', 'q9', 'q1', 'q2'], [44, 64, 64, 64, 132]), 128);
-});
-
-test('the next page is asked while the edge is near, at the very end too', () => {
-  const list = { scrollTop: 0, scrollHeight: 5000, clientHeight: 800 };
-  assert.equal(nearEdge('newer', list, 600), true);
-  assert.equal(nearEdge('older', list, 600), false);
 });
 
 test('six threads are kept, or three: the pinned first, then the latest one takes part in', () => {
@@ -165,4 +124,48 @@ test('a question without a title fills its row with what follows', () => {
     waiting: [{ request_id: 1, content, created_at: '2026-01-01T00:00:00Z' }], later: [], done: new Set(), system: [],
   }, (g) => g);
   assert.equal(rows[1].title, 'You are right, I had cut too much. The three buttons are back.');
+});
+
+const row = (key, kind, project = '') => ({ key, kind, rid: kind === 'head' || kind === 'system' ? null : Number(key.slice(1)), project, color: null });
+
+test('a project keeps its color, and none is gold', () => {
+  assert.equal(projectColor(1, null), '#a3ec7f');
+  assert.equal(projectColor(1, '#336699'), '#336699');
+  assert.equal(projectColor(1, '#ffa500'), '#a3ec7f');
+  assert.equal(projectColor(undefined, undefined), null);
+});
+
+test('on arrival: a waiting permission, else the oldest waiting question', () => {
+  const rows = [row('h-waiting', 'head'), row('q9', 'waiting'), row('q4', 'waiting'), row('h-past', 'head'), row('q2', 'past')];
+  assert.equal(openingKey(rows), 'q4');
+  assert.equal(openingKey([row('sys-permissions', 'system'), ...rows]), 'sys-permissions');
+  assert.equal(openingKey([row('h-past', 'head'), row('q2', 'past')]), 'q2');
+  assert.equal(openingKey([]), null);
+});
+
+test('next goes up to the most recent, then back to the oldest', () => {
+  const rows = [row('q9', 'waiting'), row('q7', 'waiting'), row('q4', 'waiting'), row('q2', 'past')];
+  assert.equal(nextKey(rows, 'q4'), 'q7');
+  assert.equal(nextKey(rows, 'q9'), 'q4');
+  assert.equal(nextKey(rows, 'q2'), 'q4');
+  assert.equal(nextKey([row('q4', 'waiting')], 'q4'), null);
+});
+
+test('the filter shows the projects that wait, and keeps what stops an agent', () => {
+  const rows = [row('sys-permissions', 'system'), row('h-waiting', 'head'), row('q9', 'waiting', 'one'),
+    row('q7', 'waiting', 'two'), row('q4', 'waiting', 'two'), row('h-past', 'head'), row('q2', 'past', 'three')];
+  assert.deepEqual(waitingProjects(rows).map((p) => [p.name, p.count]), [['two', 2], ['one', 1]]);
+  assert.deepEqual(filterRows(rows, 'one').map((r) => r.key), ['sys-permissions', 'h-waiting', 'q9']);
+  assert.equal(filterRows(rows, null), rows);
+  assert.deepEqual(filterRows([...rows, { key: 'doc-1', kind: 'system' }], REQUESTS).map((r) => r.key), ['sys-permissions']);
+  assert.equal(requestCount([{ key: 'sys-permissions', kind: 'system', author: '2' }, { key: 'sys-join_requests', kind: 'system', author: '3' }, { key: 'doc-1', kind: 'system', author: 'S' }]), 5);
+  assert.deepEqual(filterRows([{ key: 'd1', kind: 'waiting', rid: -1, deck: true }], 'one').map((r) => r.key), ['d1']);
+});
+
+test('coming back keeps a waiting question open and forgets a settled one', () => {
+  const rows = [{ key: 'q2', kind: 'waiting', rid: 2 }, { key: 'q1', kind: 'auto', rid: 1 }, { key: 'sys-permissions', kind: 'system' }];
+  assert.equal(waitingKey(rows, 'q2'), 'q2');
+  assert.equal(waitingKey(rows, 'sys-permissions'), 'sys-permissions');
+  assert.equal(waitingKey(rows, 'q1'), null);
+  assert.equal(waitingKey(rows, 'q9'), null);
 });

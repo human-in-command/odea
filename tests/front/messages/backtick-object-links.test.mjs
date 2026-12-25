@@ -417,3 +417,12 @@ test('messageEl renders resolved backtick object links as <a> chips while leavin
   assert.equal(pres.length, 1, 'expected one fenced <pre> block');
   assert.equal(pres[0].querySelectorAll('a').length, 0, 'fenced <pre> must contain no <a> link');
 });
+
+test('bold, italic, links and code cut over two quoted lines are still rendered', async () => {
+  const { renderText } = await import(MESSAGES_JS);
+  const source = '> **first\n> second** then *third\n> fourth* and [a\n> link](https://odea.test/x) `co\n> de`';
+  const host = document.createElement('div');
+  host.append(...renderText(source));
+  for (const tag of ['strong', 'em', 'a', 'code']) assert.equal(host.querySelectorAll(tag).length, 1, tag);
+  assert.doesNotMatch(host.textContent, /[*`\[\]]/);
+});

@@ -28,6 +28,8 @@ type ForYouQuestionJSON struct {
 	AuthorRepo             *string          `json:"author_repo"`
 	AuthorSessionCode      *string          `json:"author_session_code"`
 	AuthorSessionRole      *string          `json:"author_session_role"`
+	ColorHex               string           `json:"color_hex,omitempty"`
+	ColorSlot              *int             `json:"color_slot,omitempty"`
 	Confidences            []int            `json:"confidences,omitempty"`
 	Content                string           `json:"content"`
 	CreatedAt              string           `json:"created_at"`
@@ -77,6 +79,13 @@ func ForYouQuestionOf(q uiports.UIPendingRequest, now time.Time) ForYouQuestionJ
 		Summary:           q.Summary,
 		ThreadID:          q.ThreadID,
 		ThreadSubject:     q.ThreadSubject,
+	}
+	if repo := q.AuthorRepo; repo != nil && *repo != "" && *repo != "aucun" {
+		slot := domain.RepoColorSlotFromKey(*repo)
+		if q.ColorSlot != nil {
+			slot = *q.ColorSlot
+		}
+		out.ColorSlot, out.ColorHex = &slot, q.ColorHex
 	}
 	out.Confidences = q.Confidences
 	out.ProjectName = q.ProjectName

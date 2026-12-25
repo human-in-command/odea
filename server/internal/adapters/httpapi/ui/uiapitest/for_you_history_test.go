@@ -49,6 +49,10 @@ func TestForYouHistorySpaceFilterAndVisibilityPG17(t *testing.T) {
 	sWork, aWork := sessionIn("history-work", "work")
 	sPerso, aPerso := sessionIn("history-perso", "personal")
 
+	exec(`UPDATE agents SET repo = 'history-work' WHERE id = $1`, aWork)
+	exec(`INSERT INTO repo_colors (owner_user_id, repo, slot, color)
+		VALUES ($1, 'history-work', 5, '#336699')`, h.OwnerUserID)
+
 	workThread := h.OpenThread(t, "Work questions", 0)
 	persoThread := h.OpenThread(t, "Personal questions", 0)
 	human := insert(`INSERT INTO agents (name, machine_id, agent_type, repo, user_id)
@@ -92,6 +96,8 @@ func TestForYouHistorySpaceFilterAndVisibilityPG17(t *testing.T) {
 			RequestID int64    `json:"request_id"`
 			Waiting   bool     `json:"waiting"`
 			Spaces    []string `json:"spaces"`
+			ColorSlot *int     `json:"color_slot"`
+			ColorHex  string   `json:"color_hex"`
 			Auto      *struct {
 				Correction string `json:"correction"`
 			} `json:"auto"`
@@ -125,6 +131,30 @@ func TestForYouHistorySpaceFilterAndVisibilityPG17(t *testing.T) {
 	}
 	if auto := all.Items[3].Auto; auto == nil || auto.Correction != "A" {
 		t.Errorf("correction = %+v, want A", auto)
+	}
+
+	if first := all.Items[0]; first.ColorSlot == nil || *first.ColorSlot != 5 || first.ColorHex != "#336699" {
+		t.Errorf("history colour = %v %q, want the recorded one", first.ColorSlot, first.ColorHex)
+	}
+	resp, raw := testhttp.RtJSON(t, h.Srv, http.MethodGet, "/api/v3/ui/for-you", nil, h.OpHeaders)
+	testhttp.MustStatus(t, resp, raw, http.StatusOK)
+	type question struct {
+		RequestID int64  `json:"request_id"`
+		ColorSlot *int   `json:"color_slot"`
+		ColorHex  string `json:"color_hex"`
+	}
+	var forYou struct {
+		Questions []question `json:"questions"`
+	}
+	if err := json.Unmarshal(raw, &forYou); err != nil {
+		t.Fatalf("decode for-you: %v", err)
+	}
+	i := slices.IndexFunc(forYou.Questions, func(q question) bool { return q.RequestID == waiting })
+	if i < 0 {
+		t.Fatalf("waiting question absent from For You: %s", raw)
+	}
+	if q := forYou.Questions[i]; q.ColorSlot == nil || *q.ColorSlot != 5 || q.ColorHex != "#336699" {
+		t.Errorf("For You colour = %v %q, want the recorded one", q.ColorSlot, q.ColorHex)
 	}
 
 	work, ids := read("context=work&limit=2", http.StatusOK)
