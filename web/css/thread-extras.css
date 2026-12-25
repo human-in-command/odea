@@ -1,7 +1,3 @@
-/* Compactions, phone audit/touch fixes, session state dots, quote reply, voluntary
-   departure, local-first messages, read-only question options, and desktop thread filter
-   density (extracted from odea.css — Wave 9a). */
-
 .pt-compactions { margin: 6px 0 18px; }
 .pt-compact { border-left: 3px solid var(--warn); }
 .pt-compact-head { display: flex; align-items: center; justify-content: space-between; gap: 12px;
@@ -9,39 +5,26 @@
 .pt-compact-name { font-weight: 600; overflow-wrap: anywhere; }
 .pt-compact-line { margin: 8px 0 6px; }
 .pt-compact-actions { display: flex; align-items: center; gap: 14px; margin-top: 10px; }
-/* ===== Audit fixes, phone first ===== */
-/* Jump to the participants (and "add…", "spawn…"): like that of documents,
-   useless when the rail is on the right. */
 @media (min-width: 1450px) { .rail-jump { display: none; } }
-/* A thread's header keeps about 340 px for the title: the actions (up to
-   six) wrap on the right rather than crushing it. */
+/* Reserve >=340 px for the title so wrapping action buttons never crush it. */
 .thread-head > :first-child { flex: 1 0 min(340px, 50%); min-width: 0; }
 @media (max-width: 899px) {
-  /* Header of a thread: the title keeps the whole width, the actions go
-     below and wrap (Rename and Close were off screen). */
   .thread-head { flex-wrap: wrap; gap: 10px; }
   .thread-head > :first-child { flex: 1 1 100%; min-width: 0; }
   .machine-label { flex-wrap: wrap; }
   .machine-name { overflow-wrap: anywhere; }
 }
-/* Touch targets: 44 px by finger ("spawn… / add… / remove… / leave",
-   unfoldable lines, options and closing of questions, "with history" box,
-   back to threads). The mouse keeps the desktop density. */
 @media (pointer: coarse) {
   .ppl-manage, .ppl-quitter { min-height: 44px; display: inline-flex; align-items: center; }
   .thread-back { min-height: 44px; padding-block: 12px; }
   .ppl-actions { align-items: center; }
-  /* list-item keeps the triangle; the padding centres a line in 44 px. */
+  /* Keep summary triangle visible while padding centers text inside 44 px coarse touch target. */
   details > summary { min-height: 44px; padding-block: 12px; box-sizing: border-box; line-height: 20px; }
   .ppl-histo { min-height: 44px; }
   .ppl-histo input { width: 20px; height: 20px; }
   .ppl-add-sel, .chip, .btn, .btn.small { min-height: 44px; }
 }
 
-/* == four states of a session, one colour each, everywhere == listening
-   (green), busy (periwinkle), unreachable (grey). `.etat`:
-   dot and label; `.lm`: the dot alone (lists, participant pills, counters).
-   The same classes as `etatSession()` in js/noyau.js. */
 .etat { display: inline-flex; align-items: center; gap: 7px; font-family: var(--mono); font-size: 12px;
   white-space: nowrap; color: var(--faint); }
 .etat::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--faint); flex: none; }
@@ -57,7 +40,6 @@
 .presence td.sess .sess-name { font-weight: 600; }
 .pt-mu-s .etat { margin-left: 6px; font-size: 11px; }
 
-/* Reply on an image, above the thread's writing area. */
 .cmp-answer { display: flex; align-items: center; justify-content: space-between; gap: 8px;
   margin: 0 0 6px; padding: 4px 4px 4px 10px; border: 1px solid var(--line);
   border-left: 3px solid var(--accent); border-radius: 8px; background: var(--panel);
@@ -65,28 +47,24 @@
 .cmp-answer[hidden] { display: none; }
 .cmp-answer-t { min-width: 0; overflow-wrap: anywhere; }
 .cmp-answer-t strong { color: var(--text); font-weight: 600; }
-/* the quoted passage, on one line; "Reply" near the selection. */
 .cmp-quote { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cmp-quote q { color: var(--text); font-style: italic; }
 .cmp-reply-preview { color: var(--faint); }
 .quoted-answer { position: fixed; z-index: 60; box-shadow: 0 2px 8px rgba(var(--shadow-rgb), .25); }
 .quoted-answer[hidden] { display: none; }
 
-/* The confirmation of "Leave this thread": the reason field and its
-   counter. */
 .gs-cause { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 8px; }
 .gs-cause .gs-field { width: 100%; }
 .gs-cause.gs-handoff-choice { flex-direction: row; flex-wrap: wrap; gap: 6px; }
 .gs-cause.gs-handoff-choice .gs-field { flex: 1 1 170px; width: auto; min-height: 34px; }
 
-/* local-first message bubble being sent or retrying after an error. */
 .msg.msg-local { opacity: .92; transition: opacity .15s ease; }
 .msg-dlv-local { font: 400 11.5px var(--sans); color: var(--faint); font-style: italic; }
 .msg.msg-local-echec { border-color: var(--bad); }
 .msg-local-err { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 6px;
   padding-top: 6px; border-top: 1px dashed var(--line); font-size: 12.5px; color: var(--bad); }
 
-/* Read-only question options (visible to non-targeted humans and in history; hidden when interactive form is mounted). */
+/* Hidden when interactive question form (.msg.attend) is mounted. */
 .msg.attend .msg-options-ro { display: none; }
 .msg-options-ro { display: flex; flex-direction: column; gap: 3px; margin-top: 6px; }
 .msg-opt-ro {
@@ -124,8 +102,6 @@
   color: var(--accent); background: rgba(var(--accent-rgb), 0.12);
 }
 
-/* Thread list filters on a desktop: the two rows under "New thread" are secondary controls,
-   so they take less height than a main button. Phones keep the full touch height. */
 @media (min-width: 761px) {
   .thread-side .filters { gap: 5px; margin-bottom: 7px; }
   .thread-side .filters .chip { min-height: 28px; padding: 0 11px; font-size: 12.5px; }

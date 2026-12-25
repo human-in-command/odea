@@ -1,34 +1,18 @@
-/* The square buttons of the block screen (the full screen view that carried
-   them has disappeared; the screen lives in the thread's layer, the class
-   remains its own). */
 .docv-b { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 44px;
   min-height: 44px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel);
   color: var(--text); font-size: 18px; line-height: 1; cursor: pointer; }
 .docv-b:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
 .docv-b:disabled { opacity: .35; cursor: default; }
 .docv-b:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-/* The move from one card to the other on the phone (trv-pile). */
 @keyframes docv-entry-next { from { opacity: .3; transform: translateX(24px); } to { opacity: 1; transform: none; } }
 @keyframes docv-entry-prec { from { opacity: .3; transform: translateX(-24px); } to { opacity: 1; transform: none; } }
 
-/* working document with blocks in the Documents view (travail-ecran.js;
-   mock-up of the UX UI expert). The status is read at a glance by its
-   colour (`--s`, theme variables): kept green, to redo amber, rejected red,
-   to see a discreet ring. Desktop: summary and table of contents, blocks,
-   remarks; phone: one card per screen, buttons under the thumb. */
 .msg-sys-link { padding: 0; border: 0; background: none; color: var(--accent-2); font: inherit; text-align: left;
   cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(var(--accent-2-rgb),.4); }
 .msg-sys-link:hover { text-decoration-color: currentColor; }
-/* a working document is a document among the others, with the "to decide"
-   sign (the .doc-sign badge of the card and the breadcrumb, placed with
-   the rail's documents). */
 .st-kept { --s: var(--accent); } .st-to_redo { --s: var(--accent-2); } .st-discarded { --s: var(--muted); }
 .st-to_review { --s: var(--faint); } .st-archive { --s: var(--line); }
 .st-commente { --s: var(--humain); }
-/* Grammar of "For You as cards" (the owner's request): a single accent,
-   violet, on "Kept"; "Later" in discreet amber; "Rejected" and "To redo"
-   sober, with a neutral outline; no red or green fill. The set status is
-   read by a colour dot and a label, without a vivid colour. */
 .trv { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; position: relative; }
 .trv-top { flex: none; display: flex; align-items: center; gap: 12px; min-height: 64px; position: relative;
   padding: max(8px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 8px max(14px, env(safe-area-inset-left));
@@ -38,9 +22,6 @@
 .trv-title { margin: 0; font-size: 18px; font-weight: 650; letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .trv-ic { width: 16px; height: 16px; flex: none; }
 .trv-seg { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 8px; max-width: 62%; }
-/* the filters, a single-piece "Show" selector, in the plural, without icon
-   or status colour: nothing in common with the decision buttons of the card
-   (Kept, To redo, Rejected). */
 .trv-seg-l { flex: none; font-size: 12px; color: var(--faint); }
 .trv-seg-g { display: flex; flex-wrap: wrap; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
 .trv-filter { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; border: 0; border-radius: 8px;
@@ -50,7 +31,6 @@
 .trv-filter:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .trv-chip-n { font: 600 11px var(--mono); color: var(--faint); }
 .trv-filter.on .trv-chip-n { color: var(--text); }
-/* the set filter is said above the blocks; when empty, it says why */
 .trv-banner { max-width: 920px; margin: 0 auto 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
   padding: 6px 6px 6px 14px; border: 1px dashed var(--ligne-forte); border-radius: 12px; font-size: 13px; color: var(--muted); }
 .trv-banner .btn { flex: none; min-height: 36px; }
@@ -58,15 +38,11 @@
 .trv-m-filter { flex: none; padding: 0 12px 8px; }
 .trv-m-filter .trv-banner { margin: 0; }
 .trv-stack > .trv-banner.vide { margin: 24px 0; }
-/* a draft that a filter hides is reported, with "Go back to it" */
 .trv-banner.trv-banner-br { border-style: solid; border-color: rgba(var(--accent-2-rgb),.55); color: var(--text); }
 .trv-stack > .trv-banner-br { margin: 0 0 12px; }
 .trv-m-filter .trv-banner + .trv-banner { margin-top: 8px; }
-/* the send acknowledgement, next to the button, in place of the hint */
 .trv-ack { font-size: 12.5px; }
 .trv-ack[hidden] { display: none; }
-/* leaving with a draft the storage does not keep: the question, in the
-   screen */
 .trv-leave { position: fixed; inset: 0; z-index: 110; display: flex; align-items: center; justify-content: center; padding: 16px;
   background: rgba(var(--shadow-rgb),.45); }
 .trv-leave[hidden] { display: none; }
@@ -77,7 +53,7 @@
 .trv-leave-c .faint { font-size: 13px; }
 .trv-leave-b { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
 .trv-leave-b .btn { min-height: 40px; }
-/* on the phone, the finger slides on the image: no native drag and drop */
+/* Disable native drag/callout so touch swipe gestures on stack images work cleanly. */
 .trv-stack .piece-img { -webkit-user-drag: none; user-select: none; -webkit-touch-callout: none; }
 .trv-draft { flex: none; margin-left: auto; font: italic 500 11px var(--sans); color: var(--accent-2); }
 .trv-rq-br { width: 6px; height: 6px; border-radius: 50%; background: var(--accent-2); }
@@ -88,22 +64,17 @@
 .trv-menu-filters .trv-filter { min-height: 40px; }
 .trv-arch { min-height: 44px; font-family: var(--sans); font-size: 13px; justify-content: center; }
 .trv-state { padding: 24px; text-align: center; }
-/* one line, at the top of the document, for what was new before this
-   opening. Discreet: it does not take the place of the title. */
 .trv-whats-new { flex: none; margin: 0; padding: 8px 16px 0;
   font-size: 13px; line-height: 1.4; color: var(--muted); }
 .trv-whats-new[hidden] { display: none; }
-/* what is new since the sent feedback, and "Show all" */
 .trv-since { flex: none; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px 14px;
   padding: 8px 16px; border-bottom: 1px solid var(--line); background: rgba(var(--accent-2-rgb),.08); font-size: 13px; line-height: 1.4; }
 .trv-since[hidden] { display: none; }
 .trv-since .btn { flex: none; min-height: 32px; }
 .trv[data-mode="bureau"] .trv-mobile, .trv[data-mode="mobile"] .trv-body { display: none; }
 .trv-empty { padding: 24px 8px; text-align: center; }
-/* the status colour */
 .trv-sd { width: 9px; height: 9px; border-radius: 50%; flex: none; background: var(--s); }
 .trv-sd.st-to_review, .trv-sd.st-archive { background: none; border: 1.6px solid var(--s); }
-/* a panel without choices: the place of the dot, empty */
 .trv-sd.st-none { background: none; }
 .trv-prog { height: 6px; border-radius: 6px; background: var(--line); overflow: hidden; display: flex; }
 .trv-prog i { display: block; height: 100%; background: var(--s); }
@@ -113,13 +84,11 @@
   background: rgba(var(--bg-rgb),.9); border: 1px solid var(--line); padding: 3px 9px 3px 8px; border-radius: 8px; }
 .trv-st .trv-sd { width: 7px; height: 7px; }
 
-/* desktop */
 .trv-body { flex: 1 1 auto; min-height: 0; display: grid; --trv-nav-w: clamp(200px, 16vw, 280px); --trv-side-w: clamp(260px, 20vw, 340px); grid-template-columns: var(--trv-nav-w) minmax(0, 1fr); }
 .trv.no-toc .trv-body { grid-template-columns: minmax(0, 1fr); }
 .trv-right[hidden] { display: none; }
 .trv-left { min-height: 0; overflow-y: auto; padding: 16px 12px 24px 16px; border-right: 1px solid var(--line); }
 .trv-cpt { display: flex; flex-wrap: wrap; gap: 6px; }
-/* counters, not buttons: neither outline nor hover */
 .trv-pill { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; padding: 0 8px 0 0;
   border: 0; background: none; color: var(--muted); font-size: 12px; }
 .trv-pill .trv-sd { width: 7px; height: 7px; }
@@ -136,8 +105,6 @@
 .trv-header { padding: 0 4px; }
 .trv-header .trv-md h1, .trv-header .trv-md h2, .trv-header .trv-md h3 { margin-top: 0; }
 .trv-header.archive, .trv-card.archive { opacity: .6; }
-/* a section title can be chosen and receives remarks; a "## title +
-   content" card carries its title */
 .trv-header { padding: 6px 10px; border-radius: 12px; cursor: pointer; }
 .trv-header.foc { box-shadow: inset 3px 0 0 var(--accent); background: rgba(var(--accent-rgb),.05); }
 .trv-header-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -148,21 +115,17 @@
   font: 500 12.5px var(--sans); cursor: pointer; }
 .trv-header .trv-rq:hover, .trv-meta .trv-rq:hover, .trv-part-f .trv-rq:hover, .trv-part-img .trv-rq:hover, .trv-m-sec-rq:hover { color: var(--text); border-color: var(--ligne-forte); }
 .trv-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
-/* the further contents of a panel, each with its own remarks */
 .trv-part { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .trv-part.archive { opacity: .6; }
 .trv-part-f { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .trv-part-f > .trv-leg { flex: 1; min-width: 0; }
-/* the actions of an image without caption, on its corner; the status tag moves below */
 .trv-part-img { position: relative; }
 .trv-part-img > .trv-gb { position: absolute; top: 8px; right: 8px; display: flex; align-items: center; gap: 6px; }
 .trv-part-img .trv-menu3-b, .trv-part-img .trv-rq, .trv-part-img .trv-prop { min-width: 40px; min-height: 40px; background: var(--panel); border-color: var(--line); }
 .trv-part-img .trv-img > .trv-st { top: auto; bottom: 8px; }
 .trv[data-mode="bureau"] .trv-part-f .trv-dec button { min-height: 32px; }
 .trv[data-mode="bureau"] .trv-row .trv-card:has(> .trv-part) .trv-img .piece-img { max-height: min(48dvh, 480px); }
-/* panels the agent placed side by side; they stack when too narrow to read */
 .trv-row.side { align-items: stretch; grid-template-columns: repeat(auto-fit, minmax(max(240px, calc((100% - 16px) / 2)), 1fr)); }
-/* a short panel keeps its buttons level with those of its neighbor */
 .trv-row.side .trv-card:not(.is-tile) > .trv-meta { margin-top: auto; }
 .trv-row.side.n3 { grid-template-columns: repeat(auto-fit, minmax(max(240px, calc((100% - 32px) / 3)), 1fr)); }
 .trv-card { display: flex; flex-direction: column; gap: 10px; padding: 10px; border: 1px solid var(--line);
@@ -174,7 +137,6 @@
   background: var(--bg); border: 1px solid var(--line); overflow: hidden; }
 .trv-img .attachment-frame { border: 0; border-radius: 0; width: 100%; display: flex; justify-content: center; background: none; }
 .trv-img .piece-img { max-width: 100%; max-height: clamp(240px, 40dvh, 560px); object-fit: contain; }
-/* one image per row on desktop, across the whole width of the column */
 .trv[data-mode="bureau"] .trv-row .trv-img .piece-img { max-height: min(64dvh, 680px); }
 .trv-img .trv-num { position: absolute; top: 8px; left: 8px; }
 .trv-img .trv-st { position: absolute; top: 8px; right: 8px; }
@@ -182,7 +144,6 @@
 .trv-text { display: flex; flex-direction: column; gap: 8px; padding: 2px 4px; }
 .trv-text-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .trv-leg { font-size: 13.5px; line-height: 1.45; color: var(--text); padding: 0 4px; }
-/* under a commented block, its remarks, two lines each; a click unfolds one */
 .trv-rs { display: flex; flex-direction: column; gap: 6px; padding: 0 4px; }
 .trv-rs-r { display: flex; flex-direction: column; gap: 2px; width: 100%; text-align: left; font: inherit; color: var(--text);
   padding: 7px 10px; border: 0; border-left: 3px solid var(--line); border-radius: 0 6px 6px 0; background: var(--panel-2); cursor: pointer; }
@@ -199,8 +160,6 @@
   border-radius: 8px; padding: 8px 10px; }
 .trv-dec { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 6px; }
 .trv-dec.lire { grid-template-columns: auto; justify-content: end; }
-/* a document to read — no counters column, the text and the discussion.
-   Several blocks keep the table of contents. */
 .trv.lire .trv-seg, .trv.lire .trv-m-prog { display: none; }
 .trv.lire.read-alone .trv-body { grid-template-columns: minmax(0, 1fr) var(--trv-side-w); }
 .trv.lire.read-alone .trv-left { display: none; }
@@ -208,9 +167,7 @@
   min-height: 40px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line); background: none;
   color: var(--muted); font-size: 13px; font-weight: 500; cursor: pointer; }
 .trv-dec button:hover:not(:disabled) { border-color: var(--ligne-forte); color: var(--text); }
-/* set: sober, a slightly stronger outline, the panel background */
 .trv-dec button.on { border-color: var(--ligne-forte); color: var(--text); font-weight: 600; background: var(--panel-2); }
-/* the only accent: Kept (the recommended option of "For You") */
 .trv-dec button.st-kept { border-color: rgba(var(--accent-rgb),.55); color: var(--tool); }
 .trv-dec button.st-kept:hover:not(:disabled) { border-color: var(--accent); color: var(--tool); }
 .trv-dec button.st-kept.on { border-color: var(--accent); color: var(--text); background: rgba(var(--accent-rgb),.16);
@@ -218,18 +175,12 @@
 .trv-dec button:disabled { opacity: .45; cursor: default; }
 .trv-dec .trv-rq { padding: 0 12px; }
 .trv-dec .trv-dec-note { grid-column: 1 / -2; align-self: center; font-size: 12.5px; }
-/* the buttons are the choices set by the agent (2 to 6). An agent's choice
-   is neutral and carries its shortcut (1 to 6); only Kept, To redo and
-   Rejected keep their colour. More than three choices wrap, each at the
-   width of its label. */
 .st-neutre { --s: var(--muted); }
 .trv-prog i.st-neutre { background: var(--ligne-forte); }
 .trv-prog i.ch-2 { opacity: .78; } .trv-prog i.ch-3 { opacity: .6; } .trv-prog i.ch-4 { opacity: .46; }
 .trv-prog i.ch-5 { opacity: .34; } .trv-prog i.ch-6 { opacity: .24; }
 .trv-dec { grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)) auto; }
-/* a decision label is never cut in the middle of a word ("Reten / ue") —
-   the button keeps the whole word, even if numerous buttons go onto two
-   rows (.trv-dec.nombreux). */
+/* Keep decision labels unbroken even when buttons wrap to two rows. */
 .trv-dec button > span { min-width: 0; line-height: 1.2; white-space: nowrap; }
 .trv-dec.many { display: flex; flex-wrap: wrap; }
 .trv-dec.many button { flex: 1 1 auto; }
@@ -240,8 +191,6 @@
 .msg-sys-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .trv-menu-corner { position: relative; display: flex; align-items: center; }
 .trv-help-b { font: 600 15px var(--sans); }
-/* the shortcut help opens with "?", it is no longer placed at the bottom of
-   the block column. */
 .trv-help { position: absolute; top: calc(100% + 6px); right: 0; z-index: 8; display: flex; flex-wrap: wrap;
   align-items: center; gap: 8px 12px; box-sizing: border-box; width: max-content; max-width: min(560px, calc(100vw - 24px));
   margin: 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel);
@@ -276,7 +225,6 @@
   .trv-seg { max-width: none; }
 }
 
-/* phone: one card per screen */
 .trv[data-mode="mobile"] .trv-seg { display: none; }
 .trv[data-mode="mobile"] .trv-title { font-size: 15px; }
 .trv-mobile { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
@@ -286,7 +234,6 @@
   background: var(--panel); max-height: 22dvh; overflow-y: auto; }
 .trv-m-sec b { display: block; font-size: 14px; font-weight: 650; }
 .trv-m-sec .trv-md { font-size: 13px; color: var(--muted); }
-/* on the phone, a section's attachment under its text (never beside) */
 .trv[data-mode="mobile"] .trv-section-c.with-image { grid-template-columns: minmax(0, 1fr); }
 .trv[data-mode="mobile"] .trv-section-img .piece-img, .trv-m-sec .trv-section-img .piece-img { max-height: 30dvh; width: auto; max-width: 100%; }
 .trv-stack { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0 12px 8px; touch-action: pan-y; }
@@ -315,7 +262,6 @@
 .trv-circle.rq.brouillon .trv-circle-l { color: var(--accent-2); }
 .trv-circle.st-kept.on .trv-circle-c { background: rgba(var(--accent-rgb),.28); }
 .trv-circle:disabled { opacity: .45; cursor: default; }
-/* the agent's choices under the thumb, spelled out */
 .trv-circles.deux { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .trv-choice-m { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .trv-choice-m.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -325,9 +271,7 @@
 .trv-choice-b.on { border-color: var(--ligne-forte); background: var(--panel); box-shadow: inset 0 0 0 1px var(--ligne-forte); font-weight: 600; }
 .trv-choice-b:disabled { opacity: .45; cursor: default; }
 .trv-choice-b:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-/* The phone verdicts read at a glance: the set choice is filled and ticked (a thicker
-   border alone went unnoticed, and a verdict looked like it had not been taken); kept and
-   discarded carry their color. Under the choices, "Later" and the remark take one low row. */
+/* Fill and check chosen mobile verdict; a thicker border alone was missed by readers. */
 .trv-choice-b { min-height: 52px; }
 .trv-choice-b.st-kept { border-color: rgba(var(--accent-rgb),.55); }
 .trv-choice-b.st-discarded { border-color: rgba(var(--bad-rgb),.4); }
@@ -343,7 +287,6 @@
   border: 1px solid var(--line); border-radius: 12px; }
 .trv-circles.low .trv-circle-c { width: auto; height: auto; border: 0; background: none; box-shadow: none; }
 .trv-circles.low .trv-circle.tard { border-color: rgba(var(--warn-rgb),.45); }
-/* the end of the stack */
 .trv-end { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 48px 8px 24px; text-align: center; }
 .trv-end-ic { display: grid; place-items: center; width: 72px; height: 72px; border-radius: 50%; color: var(--tool);
   background: radial-gradient(closest-side, rgba(var(--accent-rgb),.18), transparent); }
@@ -362,7 +305,6 @@
 .trv-sheet[hidden] { display: none; }
 .trv-sheet-h { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 6px 10px 0 0; }
 .trv-sheet .trv-rem-head { padding-top: 10px; }
-/* the Markdown of a block is read in its card: without a message frame */
 .trv-md.msg-body { border: 0; background: none; padding: 0 4px; }
 .trv-header .trv-md.msg-body { padding: 0; }
 .trv-m-sec .trv-md.msg-body { padding: 0; font-size: 13px; line-height: 1.45; }
@@ -370,26 +312,18 @@
 .trv-one .trv-img .piece-img { max-height: 42dvh; }
 .trv-composition .trv-composition-text { border: 0; box-shadow: none; background: none; padding: 4px 2px; outline: none; }
 .trv-composition-c:focus-within { border-color: var(--accent); }
-/* a file added directly to the document — the drop area when hovering a
-   dragged file (the block column), the discreet line at the bottom of the
-   blocks, and the tray of files to add (on desktop at the top of the
-   column, on the phone as a sheet at the bottom of the screen). */
 .trv-veil { position: absolute; inset: 8px; z-index: 6; display: flex; align-items: center; justify-content: center;
   border: 2px dashed var(--accent); border-radius: 16px; background: rgba(var(--bg-rgb),.88); pointer-events: none; }
 .trv-veil[hidden] { display: none; }
 .trv-veil-c { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px; text-align: center; color: var(--text); }
 .trv-veil-c .trv-ic { width: 28px; height: 28px; color: var(--accent); }
 .trv-veil-c span { font-size: 12.5px; color: var(--muted); }
-/* the drop veil widened to the whole page of a thread — the fixed cousin of
-   .trv-voile (the same drawing: rising arrow, dotted edge). */
 .start-veil { position: fixed; inset: 10px; z-index: 150; display: flex; align-items: center; justify-content: center;
   border: 2px dashed var(--accent); border-radius: 16px; background: rgba(var(--bg-rgb),.86); pointer-events: none; }
 .start-veil[hidden] { display: none; }
 .start-veil-c { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px; text-align: center; color: var(--text); }
 .start-veil-c .ic { width: 28px; height: 28px; color: var(--accent); }
 .start-veil-c span { font-size: 12.5px; color: var(--muted); }
-/* the ⋯ menu of a block — Correct, Move, history — above the card that
-   carries it. */
 .trv-menu3-frame { position: relative; display: inline-flex; }
 .trv-menu3-b { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 30px; min-height: 30px;
   padding: 0; border: 1px solid transparent; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }
@@ -404,8 +338,6 @@
 .trv-menu3-i .trv-ic { width: 14px; height: 14px; flex: none; color: var(--muted); }
 .trv-menu3-t { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .trv-menu3-n { font-size: 12px; color: var(--muted); }
-/* the attachment of a section — the image next to its text, another file
-   (PDF, archive) under it. */
 .trv-section-c.with-image { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 55%); gap: 8px 20px; align-items: start; }
 .trv-section-img { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
 .trv-section-img .attachment-frame { margin: 0; max-width: 100%; }

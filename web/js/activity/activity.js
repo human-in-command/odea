@@ -1,23 +1,3 @@
-/*
- * Odea v2 — the user's interface, activity.js:
- * session activity on screen:
- * - the top bar: "3 au travail · 1 attend"; clicking opens the list (who, what it is doing,
- *   since when, tokens of the hour);
- * - the thread: a green ring on the icon of the messages of a working session, nothing at
- *   rest; "working", "waiting", "idle" next to the name in Participants; the reminder
- *   in the header;
- * - Sessions reads the same response (`readActivity`, `activityOf`);
- * - Network: a halo around the label of a session in the graph, green if it is working,
- *   amber if it is waiting (`markGraph`).
- * An unknown or stale activity shows nothing. The logic (labels, grouping, tokens) is in
- * activity-pure.js.
- *
- * Data: GET /v2 activity (v3), read again every 20 s while the tab is visible; a failed reread
- * keeps the display.
- *
- * Native ES module, no build tool; started by app.js on unlock (`showApp`), nothing at
- * module load.
- */
 
 import { currentContextFilter } from '../core/context-filter.js';
 import { isFiltering, unfilteredPath } from '../core/context-filter-pure.js';
@@ -43,10 +23,8 @@ import { transitiveBusyThreads, parseServerWorkingThreads, parseServerBackground
 /** @typedef {import('./activity-pure.js').StateLine} StateLine */
 /** @typedef {import('./activity-pure.js').TransitiveEntry} TransitiveEntry */
 
-/** The mark of a participant: its state, the words after its name, and its tooltip. */
 /** @typedef {{ state: KnownState, text: string, title: string }} ParticipantMark */
 
-/** An element the thread marks carry their working state on (set by the thread screens). */
 /** @typedef {HTMLElement & { __participants?: ThreadParticipant[] | null, __serverWorking?: boolean,
  *   __serverBgJob?: boolean, __bgJobLabel?: string, __workingLabel?: string, __arme?: boolean }} MarkedEl */
 
@@ -56,36 +34,28 @@ const POLL_MS = 4000;
 let timer = null;
 let armedAction = false;
 /** @type {string | null} */
-let revLast = null;       // Last activite_rev fingerprint received through
-                              // /api/v3/ui/recent
+let revLast = null;
 /** @type {ActivityResponse | null} */
-let last = null;          // the last response read
+let last = null;
 /** @type {ReturnType<typeof indexItems>} */
 let index = { parId: new Map(), parHandle: new Map() };
 /** @type {ActivityResponse | null} */
-let lastTop = null;          // the top bar's read (filtered under a filter)
+let lastTop = null;
 /** @type {Promise<ActivityResponse | null> | null} */
-let inProgress = null;           // the read in flight (Sessions and the bar share it)
-let offset = 0;             // server clock minus browser clock (ms)
+let inProgress = null; // shared across Sessions and top bar
+// Server clock offset (ms) so durations do not depend on browser clock.
+let offset = 0;
 
-/**
- * The server time, seen from here: the "depuis" values do not depend on the browser clock.
- * @returns {number}
- */
+/** @returns {number} */
 function doNow() { return Date.now() + offset; }
 
 /**
- * Reads GET /api/v3/activity (a single read at a time), sets the index and redraws the bar and
- * the thread; returns the response, or the last one read.
- * `opts`: the options of `api` (`{delayMs}`, the timeout of a poll), carried by the reread
- * of Sessions at each tick.
  * @param {import('../core/core-pure.js').ReadOptions} [opts]
  * @returns {Promise<ActivityResponse | null>}
  */
 export function readActivity(opts) {
   if (inProgress) return inProgress;
-  // The states of sessions and threads are never filtered; the top bar is, by its own read
-  // under a filter.
+  // Session/thread states are never filtered; only the top bar uses the context-filtered read.
   const filtering = isFiltering(currentContextFilter());
   inProgress = Promise.all([
     api('GET', unfilteredPath('/api/v3/activity'), undefined, opts),
@@ -111,7 +81,6 @@ export function readActivity(opts) {
 }
 
 /**
- * The known activity of a session: `{state, label, detail, sinceS}` or null.
  * @param {number} id
  * @returns {StateLine | null}
  */
@@ -121,15 +90,12 @@ export function activityOf(id) {
 }
 
 /**
- * The session as the activity serves it (tokens included), or null.
  * @param {number} id
  * @returns {ActivitySession | null}
  */
 export function activitySession(id) { return index.parId.get(id) || null; }
 
 /**
- * Triggers an immediate reread as soon as the activity fingerprint served by
- * `/api/v3/ui/recent` (every 2 s on Network) changes.
  * @param {unknown} rev
  */
 export function followRevisionActivity(rev) {
@@ -142,7 +108,6 @@ export function followRevisionActivity(rev) {
 }
 
 /**
- * session id → known state, to sort the columns of Sessions.
  * @returns {Map<number, KnownState>}
  */
 export function knownStates() {
@@ -156,14 +121,9 @@ export function knownStates() {
 }
 
 /**
- * The ids of the working sessions (the single rule, `travaille` of activity-pure.js), from
- * the last read; null before any successful read.
  * @returns {Set<number> | null}
  */
 export function workingOnes() { return last ? workingIds(last, doNow()) : null; }
-
-// -- the top bar
-// ------------------------------------------------------------------------------
 
 /**
  * @param {string} state
@@ -178,8 +138,6 @@ function point(state) { return h('i', { class: `act-p ${state}`, 'aria-hidden': 
  * @returns {HTMLElement}
  */
 function listLine(s, now, state) {
-  // A session that is working because of a recent message may have no activity known from
-  // the connector.
   const l = stateLine(s, now);
   const what = [s.repo && s.repo !== 'aucun' ? s.repo : null, l ? l.detail : null,
     l && l.sinceS != null ? duration(l.sinceS) : null].filter(Boolean).join(' · ');
@@ -234,9 +192,8 @@ function renderTop() {
   if (!wrap) return;
   const now = doNow();
   const r = topSummary(lastTop, now);
-  // Without a known activity, the pill stays on phones with "0 au travail" (access to
-  // "Activité maintenant" no longer disappears); on desktop, the class `inconnue` hides it
-  // as before (odea.css).
+  // Keep wrap visible so phones can open "Activite maintenant" at 0; desktop hides
+  // .inconnue via web/css/header-widgets.css.
   wrap.hidden = false;
   wrap.classList.toggle('inconnue', !r.known);
   const btn = /** @type {HTMLElement} */ ($('#activite-btn'));
@@ -265,12 +222,7 @@ function armTop() {
   });
 }
 
-// -- the thread
-// -------------------------------------------------------------------------------
-
 /**
- * The known state of an agent participant: that of its session if it names one, else that of
- * the whole agent; `{state, s}` or null.
  * @param {number | null} sessionId
  * @param {string | null} handle
  * @returns {{ state: KnownState, s: ActivitySession | null } | null}
@@ -287,8 +239,6 @@ function participantState(sessionId, handle) {
 }
 
 /**
- * What follows the name of a participant: "travaille", "attend · une autorisation", "en
- * veille"; null without a known activity.
  * @param {string} state
  * @returns {string}
  */
@@ -314,7 +264,6 @@ function participantMark(sessionId, handle) {
 }
 
 /**
- * The element of a participant's mark (empty without a known activity).
  * @param {number | null} sessionId
  * @param {string | null} handle
  * @returns {HTMLElement}
@@ -337,7 +286,6 @@ function setMark(el, m) {
 }
 
 /**
- * The speaking session is working: the icon of its message carries the ring.
  * @param {number | null | undefined} sessionId
  * @returns {boolean}
  */
@@ -359,7 +307,6 @@ let serverBgJobMap = new Map();
 let hasAuthoritativeServerWorking = false;
 
 /**
- * Called by thread-list.js whenever the open thread list updates, so deep transitive working and background-job status stays current.
  * @param {ThreadItem[] | null | undefined} threads
  */
 export function setKnownThreads(threads) {
@@ -394,7 +341,6 @@ function recomputeTransitive() {
 }
 
 /**
- * Returns the active working info object for a thread ID, or null if not actively working.
  * @param {number | null | undefined} threadId
  */
 export function threadWorkingState(threadId) {
@@ -406,7 +352,6 @@ export function threadWorkingState(threadId) {
 }
 
 /**
- * Returns the background-job info object for a thread ID, or null if none.
  * @param {number | null | undefined} threadId
  * @returns {{ background_job_agents: string[] } | null}
  */
@@ -419,7 +364,6 @@ export function threadBackgroundJobState(threadId) {
 }
 
 /**
- * True if at least one non-human participant is directly performing active LLM work, or transitively via its agent network or spawned sessions.
  * @param {ThreadParticipant[] | null | undefined} participants
  * @param {number | null} [threadId]
  * @param {boolean} [serverHint]
@@ -429,8 +373,7 @@ export function threadHasWorking(participants, threadId = null, serverHint = fal
   if (threadId != null) {
     if (hasAuthoritativeServerWorking) {
       if (serverWorkingMap.has(threadId)) return true;
-      // When the server provides authoritative working_threads, trust it so idle
-      // transitions clear cleanly even before the thread list or For You refetches.
+      // Trust authoritative server working_threads so idle transitions clear before list refetch.
       return false;
     }
     if (serverWorkingMap.has(threadId) || transitiveMap.has(threadId)) return true;
@@ -445,7 +388,6 @@ export function threadHasWorking(participants, threadId = null, serverHint = fal
 }
 
 /**
- * True if at least one non-human participant (directly or transitively) is running a background job.
  * @param {ThreadParticipant[] | null | undefined} participants
  * @param {number | null} [threadId]
  * @param {boolean} [serverHint]
@@ -468,11 +410,10 @@ export function threadHasBackgroundJob(participants, threadId = null, serverHint
 }
 
 /**
- * Sets the thread's background-job dots (the indicator of a thread row or card) in place.
  * @param {HTMLElement | null} bgEl
  * @param {boolean} isBgJob
  * @param {number | null} tid
- * @param {MarkedEl} owner the thread's element, which may carry the label read before
+ * @param {MarkedEl} owner
  */
 function setBgJobDots(bgEl, isBgJob, tid, owner) {
   if (!bgEl) return;
@@ -485,10 +426,6 @@ function setBgJobDots(bgEl, isBgJob, tid, owner) {
   }
 }
 
-/**
- * Sets the marks of the open thread, thread list, and For You thread cards again, in place:
- * icon rings, participant marks, spinning diamonds, and background-job dots.
- */
 function markThread() {
   recomputeTransitive();
   $$('#thread-main .msg-av[data-s]').forEach((el) => {
@@ -537,10 +474,6 @@ function markThread() {
   });
 }
 
-/**
- * The halo of the session labels of the Network graph, in place: green if working, amber if
- * waiting, nothing otherwise.
- */
 export function markGraph() {
   $$('.glabels .glabel[data-s]').forEach((el) => {
     const label = /** @type {HTMLElement} */ (el);
@@ -549,15 +482,10 @@ export function markGraph() {
     label.classList.toggle('act-working', e === 'working');
     label.classList.toggle('act-attend', e === 'waiting');
   });
-  // The cards of the working sessions (network-scene.js) follow.
+  // Notify network.js / network-update.js to sync working-session cards.
   dispatchEvent(new Event('odea:activite'));
 }
 
-/**
- * Started by app.js on unlock (`showApp`): first read, then a reread every 4 s while the tab
- * is visible; hidden, nothing is sent; back in the foreground or after an action in a
- * thread, direct reread.
- */
 const activityGate = createRereadGate({ run: async () => { await readActivity(); } });
 
 export function startActivity() {

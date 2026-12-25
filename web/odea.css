@@ -1,17 +1,4 @@
-/* Odea v2 — the user's interface (with its watch screen). Odea
-   identity, IBM Plex. Two themes ("Halo" direction of the design study):
-   dark Halo (`:root`) and light Halo (`[data-theme="clair"]` on <html>, set
-   by js/theme-avant.js before the first render; Dark / Light / System
-   choice in the ⋯ menu). Every colour goes through a token of these two
-   blocks (tests/front/shell/theme.test.mjs). Tokens of the v2 mock-up (direction
-   A): greys raised to hold AA everywhere (measured in
-   docs/agora-v2/maquettes-v2/captures/contrastes.json), navigation at the
-   top on all widths; the home page "the watch" follows the order of the
-   user's questions, one section per question. */
-
-/* IBM Plex, served by the instance (static/fonts, OFL licence): no remote
-   font. Two weights shipped: 400 and 700; 500 falls back on 400, 600 on
-   700. */
+/* Self-hosted OFL fonts (web/static/fonts): only 400 and 700 shipped, so 600 maps to 700. */
 @font-face { font-family: 'IBM Plex Sans'; font-weight: 400; font-style: normal; font-display: swap;
   src: url('/static/fonts/IBMPlexSans-Regular.woff2') format('woff2'); }
 @font-face { font-family: 'IBM Plex Sans'; font-weight: 600 700; font-style: normal; font-display: swap;
@@ -20,26 +7,15 @@
   src: url('/static/fonts/IBMPlexMono-Regular.woff2') format('woff2'); }
 @font-face { font-family: 'IBM Plex Mono'; font-weight: 600 700; font-style: normal; font-display: swap;
   src: url('/static/fonts/IBMPlexMono-Bold.woff2') format('woff2'); }
-/* Geist and Geist Mono (Vercel, OFL licence: static/fonts/OFL-Geist.txt):
-   variable fonts, all weights in one file, served by the instance. IBM Plex
-   remains as a fallback. */
 @font-face { font-family: 'Geist'; font-weight: 100 900; font-style: normal; font-display: swap;
   src: url('/static/fonts/Geist-VF.woff2') format('woff2'); }
 @font-face { font-family: 'Geist Mono'; font-weight: 100 900; font-style: normal; font-display: swap;
   src: url('/static/fonts/GeistMono-VF.woff2') format('woff2'); }
-/* Fraunces (Undercase Type, OFL licence: static/fonts/OFL-Fraunces.txt):
-   variable display serif for the Editorial palette, self-hosted. */
 @font-face { font-family: 'Fraunces'; font-weight: 100 900; font-style: normal; font-display: swap;
   src: url('/static/fonts/Fraunces.ttf') format('truetype'); }
 @font-face { font-family: 'Fraunces'; font-weight: 100 900; font-style: italic; font-display: swap;
   src: url('/static/fonts/Fraunces-Italic.ttf') format('truetype'); }
 
-/* Dark sidereal by default: sidereal ink, periwinkle & cyan accent. Three
-   other dark palettes can be chosen in the ⋯ menu (`data-palette`:
-   emeraude, cyan, forge). The scene of the Network view follows the theme
-   and the palette: its `--scene-*` tokens are in the view's section.
-   Contrasts of all text >= 4.5:1 on each palette, checked by
-   tests/front/shell/theme.test.mjs (`--rapport` gives the table). */
 :root {
   color-scheme: dark;
   --or-mot: linear-gradient(100deg, var(--or-2, var(--warn)) 8%, var(--or-1, var(--or-2, var(--warn))) 46%, var(--or-2, var(--warn)) 88%);
@@ -56,33 +32,24 @@
   --faint: #96a3d2;
   --tool: #c3ccff;
   --accent: #8f9bff;
-  /* Inverted editorial "new" pill: crisp alabaster ink, obsidian text, thin gold rim. */
   --new-pill-bg: #f4f1ea;
   --new-pill-fg: #0d0e10;
   --new-pill-border: #cdae72;
   --new-pill-shadow: 0 0 9px rgba(244,241,234,.18);
-  /* Two-tone faceted ice-silver spinning activity diamond. */
   --work-diamond: linear-gradient(45deg, #f8fafc 0%, #f8fafc 50%, #94a3b8 50%, #94a3b8 100%);
   --work-diamond-edge: #e2e8f0;
   --work-diamond-shadow: drop-shadow(0 0 4px rgba(226,232,240,.45));
   --live: #3ee6a8;
   --warn: #ffc24b;
-  /* Dark orange: the plan level from 85 %, between --warn and --bad. */
   --warn-strong: #ff8f45;
   --bad: #ff7189;
-  /* Heat colour of exchanges: hot = a few minutes, cold = close to 24 h.
-     Pills: graphical objects, 3:1 threshold; the text beside stays AA. */
   --heat-0: #ffc24b;
   --heat-3: #7cc8ff;
-  /* The series of the charts, one set per palette, told apart by color-blind readers too;
-     `other` for what adds up as "others". 3:1 on the surfaces, and no gold: it is the human's. */
+  /* Chart series: >= 3:1 on surfaces, color-blind distinct, no gold (reserved for human). */
   --chart-1: #797de2; --chart-2: #49e0ff; --chart-3: #449d66; --chart-4: #c794c2; --chart-5: #0062bb; --chart-6: #bad289; --chart-other: #686c72;
   --mono: 'Geist Mono', 'IBM Plex Mono', ui-monospace, monospace;
   --sans: 'Geist', 'IBM Plex Sans', system-ui, sans-serif;
   --serif: 'Fraunces', Georgia, 'Times New Roman', serif;
-  /* Derived tokens: no hardcoded colour outside these blocks any more; a
-     theme = a block of tokens. The `-rgb` triplets serve transparencies
-     (`rgba(var(--accent-rgb), .12)`). */
   --accent-rgb: 143,155,255;
   --bad-rgb: 255,113,137;
   --warn-rgb: 255,194,75;
@@ -98,52 +65,49 @@
   --panel-rgb: 10,16,36;
   --panel-2-rgb: 17,26,56;
   --shadow-rgb: 0,0,0;
-  --on-accent: #05070f;      /* text on an --accent or --warn background */
-  --text-strong: #fff;          /* bold of messages, name of the author of a question */
-  --text-vivid: #f2f5fb;        /* text of a "For You" question */
-  --barre: #283460;           /* scrollbars */
+  --on-accent: #05070f;
+  --text-strong: #fff;
+  --text-vivid: #f2f5fb;
+  --barre: #283460;
   --bar-hover: #36457a;
-  --humain: #ef8fb0;          /* the human in the Network view (fixed pink) */
+  --humain: #ef8fb0;
   --human-rgb: 239,143,176;
-  --alert-rgb: 240,104,104;  /* context alert of "For You" */
-  --secret: #ffb4a2;          /* secret warning of a message */
+  --alert-rgb: 240,104,104;
+  --secret: #ffb4a2;
   --secret-rgb: 255,90,60;
-  /* 3D Network view (in light mode: `[data-theme="clair"] #view-reseau`) */
   --veil-rgb: 16,20,28;
   --human-light: #f6c1d3;
   --neighbor-rgb: 177,184,255;
   --reflection-rgb: 255,255,255;
-  --pause: #a07d2e;           /* paused thread (diamond, legend) */
-  --eteint: #5a6478;          /* extinct thread */
+  --pause: #a07d2e;
+  --eteint: #5a6478;
   --erreur: #e5484d;
   --agent-neutral: #66708a;
-  /* Mermaid (messages.js reads them) */
-  --accent-fond: #2a2f5e;     /* activations, active task */
-  --ligne-forte: #313c6c;     /* edge of groups, done task */
-  --bad-fond: #4a2035;        /* critical task */
-  /* Halo light & 2026 art direction. The veils are always laid on an opaque
-     token; their composed contrast is computed. */
-  --accent-2: #3fd9ff;        /* the cyan of the gradient: links, "new" dot */
+  /* Read by web/js/shell/theme-pure.js for Mermaid diagrams. */
+  --accent-fond: #2a2f5e;
+  --ligne-forte: #313c6c;
+  --bad-fond: #4a2035;
+  /* Translucent veils must always layer over an opaque token for contrast. */
+  --accent-2: #3fd9ff;
   --accent-2-rgb: 63,217,255;
-  --wakeup: #59d8ff;        /* the clock and time of an armed wake-up (Network view): cold cyan, never the gold of humans */
-  --grad-1: #8f8dff;          /* gradient of strong actions (Send, New thread) */
+  /* Cold cyan for armed wake-ups; never human gold. */
+  --wakeup: #59d8ff;
+  --grad-1: #8f8dff;
   --grad-2: #5c9dff;
   --grad-3: #3fd9ff;
-  --title-2: #b1b8ff;         /* the "For You" title, in light */
+  --title-2: #b1b8ff;
   --title-3: #8fe6ff;
-  --aurore-1: rgba(96,110,255,.20);   /* the fixed aurora behind the page */
+  --aurore-1: rgba(96,110,255,.20);
   --aurore-2: rgba(40,190,255,.13);
   --aurore-3: rgba(60,70,220,.10);
   --dawn: radial-gradient(60% 55% at 15% 0%, var(--aurore-1), transparent 70%),
             radial-gradient(50% 45% at 92% 4%, var(--aurore-2), transparent 70%),
             radial-gradient(70% 60% at 50% 115%, var(--aurore-3), transparent 70%);
-  --bubble-1: rgba(143,155,255,.14);   /* the user's bubble */
+  --bubble-1: rgba(143,155,255,.14);
   --bubble-2: rgba(63,217,255,.05);
-  --glass-reflection: rgba(170,200,255,.055);  /* reflection at the top of bars and cards */
-  --veil-nav: rgba(150,180,255,.045);     /* the capsule of tabs */
-  --edging: rgba(150,175,255,.11);         /* edge of cards and bars */
-  /* Pills of the palette selector (⋯ menu and Style button) and 3D label
-     settings */
+  --glass-reflection: rgba(170,200,255,.055);
+  --veil-nav: rgba(150,180,255,.045);
+  --edging: rgba(150,175,255,.11);
   --pal-sideral: #8f9bff;
   --pal-emeraude: #4fe0c0;
   --pal-forge: #e8945a;
@@ -159,8 +123,6 @@
   --da-halo: .5;
 }
 
-/* Light Halo: pearl background, white cards, deep violet accent. The tokens
-   of the Network scene (veil, legend…) are in the view's section. */
 [data-theme="clair"] {
   --or-mot: linear-gradient(100deg, var(--or-1, #5f4517) 0%, #8a6a2c 46%, var(--or-1, #5f4517) 92%);
   --or-frame: linear-gradient(100deg, var(--or-2, #74561f) 0%, var(--or-3, var(--or-2, #74561f)) 30%, var(--or-2, #74561f) 62%, var(--or-3, var(--or-2, #74561f)) 86%, var(--or-2, #74561f) 100%);
@@ -168,7 +130,6 @@
   --auto-frame: color-mix(in srgb, var(--muted) 62%, var(--panel));
   --auto-frame-fill: color-mix(in srgb, var(--text) 4%, var(--panel));
   --chart-1: #907de4; --chart-2: #126b7c; --chart-3: #00572b; --chart-4: #5b2c82; --chart-5: #3a61c3; --chart-6: #667815; --chart-other: #83868c;
-  /* Gold ramp names used by the gilded Editorial theme; bronze on light grounds. */
   --or-1: #5f4517;
   --or-2: #74561f;
   color-scheme: light;
@@ -187,12 +148,10 @@
   --faint: #5a6084;
   --tool: #4b37c8;
   --accent: #5a45e0;
-  /* Inverted editorial "new" pill on light grounds: deep ink, alabaster text, bronze rim. */
   --new-pill-bg: #181a1f;
   --new-pill-fg: #f4f1ea;
   --new-pill-border: #8f6f33;
   --new-pill-shadow: 0 1px 4px rgba(24,26,31,.18);
-  /* Two-tone faceted steel-silver spinning activity diamond on light grounds. */
   --work-diamond: linear-gradient(45deg, #1e293b 0%, #1e293b 50%, #64748b 50%, #64748b 100%);
   --work-diamond-edge: #0f172a;
   --work-diamond-shadow: drop-shadow(0 1px 2px rgba(15,23,42,.22));
@@ -248,7 +207,6 @@
   --da-halo: .25;
 }
 
-/* 2026 dark palettes: active only in dark mode. */
 :root[data-theme="sombre"][data-palette="emeraude"] {
   --bg: #030807;
   --panel: #071210;
@@ -419,10 +377,7 @@
   --chart-1: #bcd68e; --chart-2: #83d9f2; --chart-3: #bb7b4e; --chart-4: #9a7ab3; --chart-5: #64b8a0; --chart-6: #93a8f2; --chart-other: #686c72;
 }
 
-/* Editorial ("Human in Command") palette — dark obsidian & vivid champagne gold
-   for human decisions, paired with crisp alabaster ink and periwinkle agent cues. */
 :root[data-theme="sombre"][data-palette="editorial"] {
-  /* Metallic gold ramp sampled from the app icon (bronze shade, warm body, crisp white specular). */
   --or-1: #fbf2dc;
   --or-2: #c9a868;
   --or-3: #8c6c36;
@@ -524,10 +479,7 @@
   --chart-1: #93acee; --chart-2: #89c5a1; --chart-3: #ac78b0; --chart-4: #9adcfc; --chart-5: #575ca9; --chart-6: #819459; --chart-other: #686c72;
 }
 
-/* Editorial ("Human in Command") palette — light alabaster & paper surfaces,
-   deep ink typography, bronze human-decision cues, violet agent cues. */
 :root[data-theme="clair"][data-palette="editorial"] {
-  /* Same gold ramp names as the dark theme, in bronze so they hold on paper. */
   --or-1: #5f4517;
   --or-2: #74561f;
   --or-3: #a98646;
@@ -606,7 +558,6 @@
   --chart-1: #5369a6; --chart-2: #104f32; --chart-3: #4b346f; --chart-4: #3f6067; --chart-5: #887fd0; --chart-6: #63743a; --chart-other: #83868c;
 }
 
-/* Emerald light palette: emerald green-teal accents on soft mint-ivory paper. */
 :root[data-theme="clair"][data-palette="emeraude"] {
   color-scheme: light;
   --bg: #f2f7f5;
@@ -669,7 +620,6 @@
   --chart-1: #007851; --chart-2: #4891d0; --chart-3: #8b923c; --chart-4: #413b85; --chart-5: #155252; --chart-6: #815698; --chart-other: #83868c;
 }
 
-/* Forge light palette: warm copper and terracotta accents on warm parchment. */
 :root[data-theme="clair"][data-palette="forge"] {
   color-scheme: light;
   --bg: #f7f3ee;
@@ -732,7 +682,6 @@
   --chart-1: #7c2700; --chart-2: #2b6e8a; --chart-3: #676917; --chart-4: #4d3a77; --chart-5: #cf6f4d; --chart-6: #005447; --chart-other: #83868c;
 }
 
-/* Obsidian light palette: monochrome graphite and slate on crisp cool white. */
 :root[data-theme="clair"][data-palette="obsidienne"] {
   color-scheme: light;
   --bg: #f4f5f7;
@@ -795,7 +744,6 @@
   --chart-1: #8f7ce3; --chart-2: #1d438c; --chart-3: #17524e; --chart-4: #835887; --chart-5: #3e62c5; --chart-6: #497941; --chart-other: #83868c;
 }
 
-/* Nocturne light palette: indigo and violet accents on cool lavender-white. */
 :root[data-theme="clair"][data-palette="nocturne"] {
   color-scheme: light;
   --bg: #f4f2fa;
@@ -860,12 +808,8 @@
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
 html, body { height: 100%; }
-/* The page canvas takes the theme background too: on a phone, the rubber-band scroll and the
-   safe areas around the application would otherwise show another colour. */
+/* Match theme background on <html> so iOS rubber-band overscroll and safe areas do not flash. */
 html { background: var(--bg); }
-/* The application fits the window: the header, then the view that takes all
-   the rest (the Network view in relative height; the other views scroll
-   inside). No pixel height for these areas. */
 #app { height: 100dvh; display: flex; flex-direction: column; }
 #app > main { flex: 1; min-height: 0; overflow-y: auto; }
 body {
@@ -874,8 +818,6 @@ body {
   -webkit-text-size-adjust: 100%;
 }
 [hidden] { display: none !important; }
-/* Scrollbars in the theme (the white system bars clashed with the dark
-   background); `color-scheme` is in each block of tokens. */
 * { scrollbar-width: thin; scrollbar-color: var(--barre) var(--bg); }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-track { background: transparent; }
@@ -887,9 +829,6 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
-/* The logotype — the Constellation (a dark tile that carries its own
-   background: readable on the light panel as on the dark one) and the word
-   in Geist, text colour. */
 .wordmark {
   display: inline-flex; align-items: center; gap: 8px;
   font-family: var(--sans); font-weight: 650; font-size: 18px;
@@ -900,7 +839,6 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 .muted { color: var(--muted); }
 .faint { color: var(--faint); }
 
-/* ===== Application bar (navigation at the top, all widths) ===== */
 .top {
   position: sticky; top: 0; z-index: 5;
   display: flex; align-items: center; gap: 16px;
@@ -930,9 +868,6 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
   font-family: var(--mono); font-size: 11px; font-weight: 600; line-height: 18px; text-align: center;
   vertical-align: 1px;
 }
-/* ===== Secondary "⋯" menu: rare actions grouped —
-   header (Enrollments, Machines, Lock) and a thread's sheet (Rename, Close,
-   Reopen). Same visual component in both places. */
 .menu-wrap { position: relative; flex: none; }
 .menu-btn {
   display: flex; align-items: center; justify-content: center;
@@ -956,15 +891,11 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 .menu-item.on { color: var(--text); }
 .menu-item svg { width: 13px; height: 13px; flex: none; }
 .menu-item.danger:hover { color: var(--bad); background: rgba(var(--bad-rgb),.1); }
-/* "Appearance" in the ⋯ menu — Dark, Light, System, in one tap
-   (js/theme.js); the current choice is lit. */
 .menu-theme { display: flex; flex-direction: column; gap: 6px; padding: 8px 12px 10px; margin: 2px 0;
   border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .menu-theme-t { font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--faint); }
 .menu-theme .seg button { flex: 1; padding: 8px 6px; }
-/* the thread's "Rename"/"Close"/"Reopen" buttons keep their .chip class
-   (behaviour and hover tint unchanged) once in the menu — only the shape
-   (pill -> full width line) changes. */
+/* Keep .chip semantics in .menu-pop while switching pill layout to full-width menu rows. */
 .menu-pop .chip {
   width: 100%; justify-content: flex-start; border: none; border-radius: 6px;
   min-height: auto; padding: 10px 12px; font-size: 12.5px;
@@ -979,19 +910,11 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
   pointer-events: none; user-select: none; }
 .f-curve-frame .fc-rep-7j { left: 1px; color: var(--faint); opacity: .75; }
 .f-curve-frame .fc-rep-24h { right: 1px; color: var(--accent); opacity: .9; font-weight: 600; }
-/* The derivatives as pills (difference with the previous period): the value
-   is read, its label (/30 min, /1 h, /24 h) dates it — on the panel, the
-   page background sets them apart. */
 .f-delta { font-size: 10px; color: var(--text); font-variant-numeric: tabular-nums;
   background: var(--bg); border: 1px solid var(--line); border-radius: 6px;
   padding: 0 3px; line-height: 1.5; white-space: nowrap; }
 .f-delta i { font-style: normal; color: var(--faint); }
-/* four providers (Google in addition) without the header growing, curves
-   and trends still visible (the owner's remarks). */
 .state-stack { display: contents; }
-/* From 900 px: readable lines, activity and handoff stacked, and balanced
-   gauges without removing anything; from 1540 to 1839 px, the curves (92 ×
-   23 px) fit without overflowing. */
 @media (min-width: 900px) and (max-width: 1839px) {
   .top { padding: 10px 16px; padding-top: calc(10px + env(safe-area-inset-top)); column-gap: 10px; }
   header.top .nav .tab .long { display: none; }
@@ -1004,10 +927,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 @media (min-width: 900px) and (max-width: 1160px) {
   .top .nav .tab { padding: 6px 7px; font-size: 11.5px; }
 }
-/* From 1840 px (covers a 1920×1080 screen as a maximized PWA window at 1916
-   px, the owner's feedback): smoothed vertical breathing (about 94 px), 4×2
-   tabs readable at 12.5 px, status stack and 2×2 plans aligned at the same
-   height (about 72 px) without overflow. */
+/* 1840 px covers maximized 1920x1080 PWA windows (~1916 px) without overflow. */
 @media (min-width: 1840px) {
   .top { padding: 11px 20px; padding-top: calc(11px + env(safe-area-inset-top)); column-gap: 12px; }
   .top .nav { display: grid; grid-template-columns: repeat(4, auto); gap: 4px 5px; padding: 4px;
@@ -1025,10 +945,6 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
   .state-stack { display: flex; flex-direction: column; gap: 6px; align-items: stretch; flex: none; }
   .state-stack .act-btn, .state-stack .ra-btn { height: 32px; font-size: 11.5px; padding: 0 11px; }
 }
-/* on the phone, the gauges leave the header and are read at the top of the
-   Usage screen (#forfaits-conso, a copy placed by forfaits.js): full width,
-   whole name, "5 h"/"sem." labels, figures at 13 px. Elsewhere and on
-   desktop, the copy is not displayed. */
 #forfaits-conso { display: none; }
 @media (max-width: 640px) {
   main:has(#view-consommation.on) #forfaits-conso:not([hidden]) {
@@ -1037,10 +953,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
     background: var(--panel); border: 1px solid var(--edging); }
 }
 
-/* between 900 and 1440 px, tabs + plans + menu no longer fitted on one row
-   (the tabs wrapped, the menu left the screen at 1100). The tabs no longer
-   wrap; the placed trend only fits from 1440 px, the "5 h"/"sem." labels
-   and the gauges tighten below 1280 px. */
+/* Tighten header gaps/gauges below 1440 px so tabs, plans, and menu stay on one row. */
 @media (min-width: 900px) and (max-width: 1440px) {
   .top { gap: 12px; }
   .plans { gap: 5px 10px; }
@@ -1051,10 +964,6 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
   .plan .gauge .jg-bar { width: 30px; }
 }
 
-/* The overview occupies the screen at full width (desktop first); the
-   threads page too; the other screens keep the previous reading column
-   (1156 px = the old 1200 main minus its margins). The padding lives on the
-   views: the overview carries its own margins (banner and grid). */
 main { padding: 0; }
 .view { display: none; padding: 20px clamp(20px, 2.5vw, 40px) 34px; }
 .view.on { display: block; }
@@ -1074,11 +983,9 @@ main { padding: 0; }
 }
 .empty { color: var(--muted); font-size: 13.5px; padding: 18px 4px; text-align: center; }
 .error-line { color: var(--bad); font-size: 13px; margin-top: 8px; }
-/* the requests still waiting, in the closing refusal. */
 .error-line .waiting-list { margin: 4px 0 6px; padding-left: 20px; }
 .ok-line { color: var(--live); font-size: 13px; margin-top: 8px; }
 
-/* Status pills (with label) */
 .st { display: inline-flex; align-items: center; gap: 7px; font-family: var(--mono); font-size: 12px; white-space: nowrap; }
 .st::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--faint); flex: none; }
 
@@ -1090,34 +997,18 @@ main { padding: 0; }
 .tag.tiede, .tag.warm { color: var(--warn); }
 .tag.froid, .tag.cold { color: var(--heat-3); }
 .tag.archive, .tag.archived { color: var(--faint); }
-/* the access pill; the access entry of the ⋯ menu can be hidden. */
 .tag.acces { color: var(--muted); border: 1px solid var(--line); background: none; }
 .menu-pop .chip[hidden], #thread-main .rail-action[hidden] { display: none; }
-/* the scope pill of a team thread. */
 .tag.equipe { color: var(--accent); border: 1px solid rgba(var(--accent-rgb),.45); background: none; }
 .tag.humain { color: var(--on-accent); background: var(--accent); }
 .tag.warn { color: var(--on-accent); background: var(--warn); }
 .tag.op { color: var(--accent); border: 1px solid rgba(var(--accent-rgb),.4); background: none; }
-/* the served model of a session — short label (the one the connector
-   declares, otherwise the last segment of the identifier), full identifier
-   on hover, nothing if unknown. Without background: it can be placed
-   anywhere (a thread's pill, Sessions screen, Network sheet). */
 .tag.modele { background: none; border: 1px solid var(--line); }
-/* the effort, after the model in the same pill — more discreet and in
-   italics, to read as an effort and not as a second model. */
 .tag.modele .eff { font-style: italic; opacity: .7; }
-/* found in acceptance testing: on the Sessions screen, the "Machine · tool"
-   cell truncates (nowrap + ellipsis) — a badge placed AFTER the text went
-   under the cut and became invisible. It lives on its OWN line under the
-   text, out of reach of truncation; the cell leaves it its own white-space
-   (the inherited nowrap prevented it from holding its text), and an
-   oversized label wraps in the badge instead of disappearing. The column
-   keeps a floor (minmax of the grids below) wide enough for the longest
-   label of the real catalogue. */
+/* Put .tag.modele on its own wrapping line so parent nowrap+ellipsis does not clip it. */
 .ss-c-repo .tag.modele { display: block; width: fit-content;
   max-width: 100%; margin: 3px 0 0; white-space: normal; overflow-wrap: anywhere; }
 
-/* ===== Identity of an agent: machine › repository › Tool, then session "code" ===== */
 .ident { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .ident-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; min-width: 0; }
 .ident-machine { font-family: var(--mono); font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
@@ -1128,7 +1019,6 @@ main { padding: 0; }
 .ident-meta { display: flex; flex-wrap: wrap; gap: 0 12px; font-family: var(--mono); font-size: 12px; color: var(--muted); }
 .fact { white-space: nowrap; }
 .k { font-family: var(--mono); font-size: 11px; letter-spacing: .03em; color: var(--faint); }
-/* Session code: "dalor" stands out. */
 .sess-code { font-family: var(--mono); font-weight: 600; letter-spacing: .04em; }
 .ident.compact { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
 .ident.compact .ident-repo, .ident.compact .ident-tool { font-size: 12.5px; }
@@ -1142,8 +1032,6 @@ main { padding: 0; }
 .agent-meta { font-size: 12.5px; color: var(--faint); }
 .machine-name { font-family: var(--mono); font-size: 14px; font-weight: 600; }
 
-/* Closed by someone other than its creator: notice banner in amber — a
-   notice, not an emergency. */
 .warn-banner {
   display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px;
   border: 1px solid rgba(var(--warn-rgb),.4); border-left: 3px solid var(--warn);
@@ -1155,7 +1043,6 @@ main { padding: 0; }
   letter-spacing: .06em; text-transform: uppercase; font-weight: 600;
 }
 
-/* presence: a flat table, one line per session */
 table.presence { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .presence th {
   font-family: var(--mono); font-size: 11px; letter-spacing: .1em; text-transform: uppercase;
@@ -1172,9 +1059,6 @@ table.presence { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .presence .vu { font-family: var(--mono); font-size: 11.5px; color: var(--faint); white-space: nowrap; margin-top: 3px; }
 .presence .st-td { white-space: nowrap; width: 1%; }
 
-/* Freshness of the page: the time of the last successful refresh, its
-   period, and a clear signal if the last one failed (the displayed data
-   stays, dated). */
 .fresh { font-family: var(--mono); font-size: 11.5px; color: var(--muted); margin: 0 2px 14px; }
 .fresh.bad {
   font-family: var(--sans); font-size: 13px; color: var(--bad); padding: 7px 10px; border-radius: 8px;
@@ -1182,25 +1066,15 @@ table.presence { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 }
 .fresh.bad strong { font-weight: 600; }
 
-/* ===== Threads ===== */
 .filters { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 10px; }
 .chip {
   font-family: var(--mono); font-size: 12px; color: var(--muted); background: none;
   border: 1px solid var(--line); border-radius: 20px; padding: 0 14px; min-height: 40px;
   display: inline-flex; align-items: center; cursor: pointer; white-space: nowrap;
 }
-/* Participants, Documents, Refresh of a thread's sheet — visible but more
-   discreet than the full pills (attenuated background and border, a bit
-   less breathing), which had the same rank as a rare action. */
 .chip.ghost { border-color: transparent; background: none; color: var(--faint); min-height: 34px; padding: 0 10px; }
 .chip.ghost:hover { color: var(--muted); border-color: var(--line); }
 .chip.on { color: var(--text); border-color: var(--accent); background: rgba(var(--accent-rgb),.12); }
-/* Line of a thread (compact, about 45 px instead of 100): freshness
-   diamond, subject on one line, "unread" dot, pin, age; the goal on a
-   truncated line; who is speaking, the volume and the mandate in small on
-   the chosen thread (otherwise in a tooltip: showing them on hover would
-   make the list jump under the mouse). A closed thread is attenuated (70%),
-   an archived thread too (the status says it). */
 .thread-item {
   display: block; width: 100%; text-align: left; cursor: pointer;
   padding: 6px 10px 6px 9px; border: 0; border-left: 3px solid transparent; border-radius: 6px;
@@ -1210,7 +1084,6 @@ table.presence { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .thread-item:hover { background: var(--panel-2); }
 .thread-item.sel { border-left-color: var(--accent); background: var(--panel-2); }
 .thread-item.clos { opacity: .7; }
-/* a team thread where none of my agents is active. */
 .thread-item.attenue { opacity: .75; }
 .thread-item.attenue.clos { opacity: .55; }
 .thread-item .tscope, .ov-tl1 .tscope, .ov-fshare .tscope { flex: none;
@@ -1218,14 +1091,9 @@ table.presence { width: 100%; border-collapse: collapse; font-size: 13.5px; }
   border: 1px solid rgba(var(--accent-rgb),.45); border-radius: 8px; padding: 0 5px;
   max-width: 18ch; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .pp-note-guest { margin: 4px 0; font-size: 12.5px; }
-/* the 1-1 thread between liaisons, filed under the thread of its
-   announcement. */
 .thread-item.under { margin-left: 14px; }
 .thread-item .tscope.cache, .ov-tl1 .tscope.cache, .ov-fshare .tscope.cache { color: var(--faint); border-color: var(--line); }
 .thread-vis { margin: 2px 0 0; font-size: 12.5px; color: var(--faint); }
-/* the sections of the list (Pinned, My threads, Between agents, Calm,
-   Closed) — a header that folds or unfolds, the number of threads, and on a
-   folded section the "new" dot if one of its threads has unread content. */
 .fsec { display: flex; align-items: center; gap: 7px; width: 100%; margin: 12px 0 4px;
   padding: 4px 4px; background: none; border: 0; cursor: pointer; text-align: left;
   font-family: var(--mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase;
@@ -1247,16 +1115,12 @@ table.presence { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .thread-head { display: flex; align-items: flex-start; gap: 14px; margin: 0 0 10px; }
 .thread-title { font-size: 19px; font-weight: 600; line-height: 1.3; }
 .head-tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 0; font-family: var(--mono); font-size: 12px; color: var(--muted); }
-/* The essentials of the thread in one line: the detail (creator, mandate,
-   closing) lives folded in "Thread details". */
 .thread-essence { font-size: 13px; color: var(--muted); margin: 5px 0 0; }
 .kv { display: grid; grid-template-columns: max-content 1fr; gap: 5px 14px; font-size: 13px; }
 .kv dt { color: var(--muted); font-family: var(--mono); font-size: 12px; padding-top: 1px; }
 .kv dd { overflow-wrap: anywhere; }
 .kv q { font-style: italic; color: var(--text); }
 .people { display: flex; flex-direction: column; gap: 6px; }
-/* Foldable thread details and participants card (right rail on a large
-   screen, stacked otherwise). */
 .thread-facts { padding: 0; }
 .thread-facts summary {
   cursor: pointer; list-style: none; padding: 11px 14px; font-family: var(--mono);
@@ -1272,20 +1136,13 @@ table.presence { width: 100%; border-collapse: collapse; font-size: 13.5px; }
   background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px;
   padding: 10px 14px; font-size: 15px; line-height: 1.6; overflow-wrap: anywhere;
 }
-/* A message of request type: a fact, not a state to follow — the "demande"
-   label in the header, grey, and a grey edge on the body. */
 .msg.request .msg-body { border-left: 3px solid var(--warn); }
-/* The user's messages, on the right, accent tint: it reads as a
-   conversation. */
 .msg.mine { margin-left: auto; }
 .msg.mine .msg-head { flex-direction: row-reverse; }
 .msg.mine .msg-who { justify-content: flex-end; }
 .msg.mine .msg-time { margin-left: 0; margin-right: auto; }
 .msg.mine .msg-name { color: var(--accent); }
 .msg.mine .msg-body { background: rgba(var(--accent-rgb),.13); border-color: rgba(var(--accent-rgb),.35); }
-/* the read receipt of the user's messages, discreet under the bubble — "en
-   attente", then "remis", then "remis · lu" (accent when read). Updated at
-   the 5 s follow-up of the thread page. */
 .msg-dlv { margin-top: 3px; font-size: 11.5px; line-height: 1.4; color: var(--faint); text-align: right; }
 .msg-dlv.delivered { color: var(--muted); }
 .msg-dlv.lu { color: var(--accent); }
@@ -1298,7 +1155,6 @@ table.presence { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .msg-body pre { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 10px; overflow-x: auto; margin: 8px 0; }
 .msg-body pre code { background: none; padding: 0; color: var(--text); font-size: 13px; }
 .msg-body a { color: var(--accent); }
-/* ===== Enrollments, machines ===== */
 .code-big { font-family: var(--mono); font-size: 24px; font-weight: 600; letter-spacing: 3px; color: var(--accent); }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .row.end { justify-content: flex-end; }
@@ -1319,7 +1175,6 @@ table.presence { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 }
 .field input:focus { outline: none; border-color: var(--accent); }
 
-/* ===== Complements (JS) ===== */
 button.link {
   background: none; border: none; padding: 0; cursor: pointer; text-align: left;
   color: var(--accent); font: inherit; font-size: 13.5px; font-weight: 500;
@@ -1333,20 +1188,13 @@ button.link {
 .confirm .faint { font-size: 12.5px; margin-top: 4px; }
 .messages { margin-top: 4px; }
 
-/* ===== Overview: one screen, one period ===== */
-
-/* The palette of the 3D scene (the "neon network" mock-up): reseau.js reads
-   it on <html> (`paletteScene()`) and reads it again on theme change. Dark
-   Halo: ink, and light. */
 :root {
-  --scene-fond: #03050b;              /* deep ink, a notch under --bg; mist of the same colour */
+  --scene-fond: #03050b;
   --scene-brume: 0.0011;
-  --scene-aurore-1: rgba(96,110,255,.17);   /* periwinkle, top left */
-  --scene-aurore-2: rgba(40,190,255,.10);   /* cyan, right */
-  --scene-aurore-3: rgba(60,70,220,.11);    /* deep blue, under the scene */
-  /* The fourteen slots of the repository palette (OKLCH L 0.75 C 0.16; hues
-     255°, 50°, 172°, 302°, 220°, 355°, then 128°, 22°, 330°, 90°, 195°,
-     275°, 148°, 70°). Contrast >= 7.1:1 on --bg, --panel, --panel-2. */
+  --scene-aurore-1: rgba(96,110,255,.17);
+  --scene-aurore-2: rgba(40,190,255,.10);
+  --scene-aurore-3: rgba(60,70,220,.11);
+  /* Repository palette (OKLCH L 0.75 C 0.16): contrast >= 7.1:1 on --bg, --panel, --panel-2. */
   --scene-depot-0: #79afff;
   --scene-depot-1: #a3ec7f;
   --scene-depot-2: #1acaa4;
@@ -1361,51 +1209,46 @@ button.link {
   --scene-depot-11: #97a7fd;
   --scene-depot-12: #5bc971;
   --scene-depot-13: #fd55a0;
-  /* a session's ring says the account that runs it. */
   --scene-compte-claude: #f0936a;
   --scene-compte-glm: #6f9bff;
   --scene-compte-groupe: #c9d36a;
-  --scene-compte-openai: #e07ad8;    /* Codex */
-  --scene-compte-google: #4fd1a5;    /* Gemini */
+  --scene-compte-openai: #e07ad8;
+  --scene-compte-google: #4fd1a5;
   --scene-compte-autre: #9aa0c4;
-  --scene-gris: #5a6592;              /* session without a repository */
-  --scene-session-eteinte: #3d4874;   /* unreachable or terminated */
-  --scene-vif: #ffffff;               /* the core brightens toward the light */
+  --scene-gris: #5a6592;
+  --scene-session-eteinte: #3d4874;
+  --scene-vif: #ffffff;
   --scene-vif-part: 0.3;
-  /* Heat of threads = the light: cold, lukewarm, cool, hot, burning */
   --scene-chaleur-0: #232b4e;
   --scene-chaleur-1: #4257c8;
   --scene-chaleur-2: #8f9bff;
   --scene-chaleur-3: #3fd9ff;
   --scene-chaleur-4: #9af3ff;
-  --scene-fil-actif: #3fd9ff;         /* edges of the crystal */
-  --scene-fil-actif-coeur: #8f9bff;   /* its heart, which turns the other way */
+  --scene-fil-actif: #3fd9ff;
+  --scene-fil-actif-coeur: #8f9bff;
   --scene-fil-pause: #6470c0;
   --scene-fil-eteint: #3a4468;
   --scene-humain-coeur: #fff6dc;
   --scene-humain-1: #f3d48a;
   --scene-humain-2: #e0a93f;
   --scene-humain-maille: #f7e2a8;
-  --scene-message: #ffffff;   /* a message on its way, and the shade around it */
+  --scene-message: #ffffff;
   --scene-message-shade: #000000;
   --scene-electron-tete: #e8fbff;
   --scene-electron-lueur: #3fd9ff;
   --scene-electron-trainee: #8f9bff;
-  /* the gateway guest (without an account), amber — neither the violet-cyan
-     of the human nor a repository slot; its electrons too */
   --scene-invite-coeur: #fff1cc;
   --scene-invite-1: #ffb020;
   --scene-invite-2: #ff7a1a;
   --scene-invite-electron-tete: #fff4d6;
   --scene-invite-electron-lueur: #ffb020;
   --scene-invite-electron-trainee: #ff7a1a;
-  --scene-voisin: #b1b8ff;            /* lines of the hovered neighbourhood */
-  --scene-hors: #141a30;              /* the rest, almost off */
+  --scene-voisin: #b1b8ff;
+  --scene-hors: #141a30;
   --scene-equipe: #8f9bff;
-  --scene-lueur: 0.6 0.35 0.45;       /* bloom: strength, radius, threshold */
+  --scene-lueur: 0.6 0.35 0.45;
   --scene-melange: additif;
 }
-/* 2026 dark palettes for the 3D scene. */
 :root[data-theme="sombre"][data-palette="emeraude"] {
   --scene-fond: #020605;
   --scene-aurore-1: rgba(30,170,140,.10);
@@ -1510,9 +1353,6 @@ button.link {
   --scene-hors: #171410;
   --scene-equipe: #a6c796;
 }
-/* Editorial ("Human in Command") dark 3D scene: obsidian canvas, subtle
-   architectural grid, champagne gold strictly reserved for the human, seven
-   muted editorial repository tones (no green), violet-indigo links and agents. */
 :root[data-theme="sombre"][data-palette="editorial"] {
   --scene-fond: #0d0e10;
   --scene-brume: 0.0009;
@@ -1573,10 +1413,9 @@ button.link {
   --scene-lueur: 0.85 0.5 0.3;
   --scene-melange: additif;
 }
-/* Light Halo: glass and ink. Same repository hues, darkened (OKLCH L 0.50):
-   contrast >= 5.0:1 on --bg, --panel and --panel-2 of the light theme. */
+/* Light repository hues (OKLCH L 0.50): contrast >= 5.0:1 on light --bg, --panel, --panel-2. */
 [data-theme="clair"] {
-  --scene-fond: #f4f5fb;              /* pearl (= --bg) */
+  --scene-fond: #f4f5fb;
   --scene-brume: 0.0007;
   --scene-aurore-1: rgba(140,120,255,.17);
   --scene-aurore-2: rgba(60,200,255,.13);
@@ -1603,7 +1442,7 @@ button.link {
   --scene-compte-autre: #6b7193;
   --scene-gris: #7c829f;
   --scene-session-eteinte: #b3b8cf;
-  --scene-vif: #12142a;               /* on the pearl, the core deepens */
+  --scene-vif: #12142a;
   --scene-vif-part: 0.18;
   --scene-chaleur-0: #cdd0e2;
   --scene-chaleur-1: #8487d8;
@@ -1632,12 +1471,9 @@ button.link {
   --scene-voisin: #5a45e0;
   --scene-hors: #e3e5f1;
   --scene-equipe: #5a45e0;
-  --scene-lueur: 0;                   /* no bloom on the pearl */
+  --scene-lueur: 0;
   --scene-melange: normal;
 }
-/* Editorial ("Human in Command") light 3D scene — blueprint on warm alabaster:
-   paper canvas, ink-drawn technical lines, warm bronze strictly reserved for
-   the human, seven muted ink repository tones (no green), zero bloom. */
 :root[data-theme="clair"][data-palette="editorial"] {
   --scene-fond: #f4f1ea;
   --scene-brume: 0.0005;
@@ -1698,7 +1534,6 @@ button.link {
   --scene-lueur: 0;
   --scene-melange: normal;
 }
-/* Light 3D scene variants for Emerald, Forge, Obsidian, and Nocturne. */
 :root[data-theme="clair"][data-palette="emeraude"] {
   --scene-fond: #f2f7f5;
   --scene-aurore-1: rgba(11,112,91,.11);
@@ -1811,8 +1646,7 @@ button.link {
   --scene-hors: #e6e1f2;
   --scene-equipe: #503bb8;
 }
-/* The view's tokens that the light block does not have (they stay dark
-   elsewhere: the thread list keeps its own). */
+/* Light-only #view-reseau tokens (thread list keeps dark defaults). */
 [data-theme="clair"] #view-reseau {
   --veil-rgb: 255,255,255;
   --human-light: #4b37c8;
@@ -1857,20 +1691,11 @@ button.link {
 .panel-body::-webkit-scrollbar { width: 8px; }
 .panel-body::-webkit-scrollbar-thumb { background: var(--line); border-radius: 4px; }
 @media (max-width: 899px) {
-  /* a single row (about 56-64 px) — logo, the four daily tabs (the nav
-     scrolls horizontally if the screen is too narrow), the secondary menu.
-     No more administration row nor full width Lock button. */
   .top { flex-wrap: nowrap; gap: 6px; padding: 12px 8px; padding-top: calc(12px + env(safe-area-inset-top)); }
-  /* found in acceptance testing: at 360-390 px, the nav alone already
-     carries flex:1 — the separator only serves to push the menu on desktop
-     (several administration tabs before), it is no longer worth the place
-     of its two gutters here. Without it, the four tabs and "⋯" fit whole at
-     360 px (measured: nav.scrollWidth <= nav.clientWidth). */
+  /* Hide .spacer on < 900 px so nav + menu fit within 360 px without horizontal overflow. */
   .top .spacer { display: none; }
   .nav { flex: 1 1 auto; min-width: 0; overflow-x: auto; flex-wrap: nowrap; padding-bottom: 0; gap: 1px; }
   .nav .tab { flex: none; padding: 6px 6px; font-size: 11px; }
-  /* The logo and the menu give a bit of room to the tabs, never to the
-     point of disappearing ("hide nothing"). */
   .top .wordmark { font-size: 15px; gap: 6px; }
   .top .wordmark .mark { width: 32px; height: 32px; }
   .menu-btn { width: 33px; height: 33px; font-size: 16px; }
@@ -1878,7 +1703,6 @@ button.link {
   .threads-layout.detail .thread-side { display: none; }
   .threads-layout:not(.detail) .thread-main { display: none; }
   .thread-back { display: block; }
-  /* The table becomes a list: each session fits on two lines */
   .presence thead { display: none; }
   .presence, .presence tbody { display: block; }
   .presence tr { display: block; padding: 10px 2px; border-bottom: 1px solid var(--line); }
@@ -1890,10 +1714,7 @@ button.link {
   .warn-banner { font-size: 12.5px; }
 }
 
-/* The user's input area at the head of a thread. */
 .composer { margin: 6px 0 22px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
-/* the input above the messages, stuck to the top of the scrolling area
-   while reading the thread. */
 .thread-col .composer {
   position: sticky; top: 0; z-index: 4; margin: 0 0 14px;
   background: var(--bg); border-bottom: 1px solid var(--line);
@@ -1903,13 +1724,10 @@ button.link {
   background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
   color: var(--text); font: inherit; font-size: 14.5px; padding: 10px 12px; }
 .cmp-text:focus { outline: none; border-color: var(--accent); }
-/* Odea is restarting: discreet, at the bottom, without hiding the page or
-   capturing clicks; it leaves on its own when it resumes. */
 .resume-banner { position: fixed; bottom: 18px; left: 50%; max-width: calc(100vw - 32px); transform: translateX(-50%); z-index: 60;
   pointer-events: none; background: var(--panel-2); border: 1px solid var(--line);
   border-radius: 999px; padding: 5px 14px; font-size: 12.5px; color: var(--muted); white-space: nowrap;
   box-shadow: 0 4px 16px rgba(var(--shadow-rgb),.35); }
-/* -- "busy" (in the middle of a turn), context gauge, compaction -- */
 .gauge { display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono);
   font-size: 12px; color: var(--muted); white-space: nowrap; }
 .gauge .jg-bar { position: relative; display: inline-block; width: 72px; height: 6px;
@@ -1922,20 +1740,14 @@ button.link {
 .gauge.inconnue .jg-txt { color: var(--faint); }
 .gauge.brief { gap: 4px; font-size: 10.5px; }
 .gauge.brief .jg-bar { width: 34px; height: 4px; }
-/* stale measurement — greyed figure, hatched bar; the age (jg-age) is now
-   always displayed. */
 .gauge.perimee .jg-full { background: repeating-linear-gradient(135deg, var(--faint) 0 3px, transparent 3px 6px); }
-/* the states of the measurement, never silent — the failure in discreet red
-   (the reason on hover), the total and the grey value in dull tones: a
-   value that cannot be compared is not read as a fill. */
+/* Dim uncomparable measurements so they do not read as quota fills. */
 .gauge.echec .jg-txt { color: var(--bad); font-weight: 600; }
 .gauge.dimmed .jg-txt { color: var(--faint); }
 .gauge.dimmed .jg-full { opacity: 0.45; }
 .gauge.perimee .jg-txt { color: var(--faint); }
 .gauge .jg-age { color: var(--faint); font-size: .9em; }
 .tag.tour { color: var(--accent); }
-/* The sheet of a session in the Network view, same frame as that of a
-   thread. */
 .ov-srow.clic { cursor: pointer; }
 .ov-ftitle { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
 .ov-ftitle .ov-fsub { margin-top: 0; flex: 1; min-width: 0; overflow-wrap: anywhere; }
@@ -1950,46 +1762,25 @@ button.link {
 .ov-kv.bloque .v, .vu.ss-blocked { color: var(--warn); overflow-wrap: anywhere; }
 .ov-kv-threads { display: flex; flex-direction: column; gap: 2px; }
 .ov-kv-threads .link { font-size: 12.5px; }
-/* Five tabs ("Sessions" in addition): on a narrow phone, the row still fits
-   without scrolling — the gap comes from the side padding. */
 @media (max-width: 420px) { .nav .tab { padding-left: 3px; padding-right: 3px; } }
 
-/* below 640 px the plans gauge (two windows, age of the measurement) no
-   longer leaves room for five tabs on the logo row: the nav moves to its
-   own row, full width, and scrolls on its own if needed. */
 @media (max-width: 640px) {
   .top { flex-wrap: wrap; row-gap: 4px; }
   .plans { margin-left: auto; }
   .nav { order: 3; flex: 1 0 100%; scrollbar-width: none; }
   .nav .tab { flex: 1 0 auto; font-size: 12px; }
-  /* without measured plans (a new user), the "⋯" stayed stuck to the logo
-     and its menu, aligned on the right, left the screen on the left; it is
-     placed on the right in both cases. */
+  /* Keep ... right-aligned even when #forfaits is hidden (no measured plans). */
   .top > .menu-wrap { margin-left: auto; }
   .plans:not([hidden]) + .menu-wrap { margin-left: 0; }
-  /* the header only keeps the logo, the activity and the ⋯ (the gauges are
-     in Usage, the automatic succession in the ⋯): one row, 44 px targets,
-     the ⋯ always on the right. */
   .top { flex-wrap: nowrap; gap: 10px; padding-top: calc(10px + env(safe-area-inset-top)); padding-bottom: 10px; }
   .plans:not([hidden]) + .menu-wrap { margin-left: auto; }
   .top .menu-btn { width: 44px; height: 44px; font-size: 20px; border-radius: 12px; }
   #menu-pop { max-height: calc(100dvh - 160px); }
 }
 
-/* ===== Halo dressing =====
-   The light of the Halo direction (design study, theme mock-up halo.css),
-   in both themes: Geist, a fixed aurora behind the page, the header and tab
-   bar glass style (reflection, edge, halo), cards with an edge that light
-   up on hover, the accent as a gradient. The glass is a DECOR: every text
-   sits on an opaque flat colour (no backdrop-filter; a tinted veil is
-   always composed on an opaque token, and its contrast is computed by
-   tests/front/shell/theme.test.mjs). On mobile, the tabs go down under the thumb.
-   The 3D Network scene is not touched. */
-
+/* ===== Halo dressing ===== (read by tests/front/shell/theme.test.mjs) */
 #app { background: var(--dawn), var(--bg); }
 
-/* -- Header: opaque panel, reflection at the top, line of light at the
-   bottom -- */
 .top {
   background: linear-gradient(180deg, var(--glass-reflection), transparent), var(--panel);
   border-bottom-color: var(--edging);
@@ -2012,10 +1803,6 @@ button.link {
 .menu-item { font-family: var(--sans); font-size: 13.5px; }
 .menu-item:hover, .menu-item:focus-visible { background: rgba(var(--accent-rgb),.14); }
 
-/* the ⋯ menu of the header (#menu-pop only — a thread's menu keeps
-   .menu-pop). Panel: Appearance as a segment, entries with icon and help
-   line, Lock at the bottom, "Esc to close". Halo tokens already set, dark
-   and light. */
 #menu-btn[aria-expanded="true"] {
   color: var(--text); background: var(--panel-2); border-color: transparent;
   box-shadow: inset 0 1px 0 var(--glass-reflection), 0 0 0 1px rgba(var(--accent-rgb),.45), 0 0 22px -6px rgba(var(--accent-rgb),.7);
@@ -2096,7 +1883,6 @@ button.link {
   padding: 1px 5px; color: var(--muted);
 }
 
-/* -- Plan gauges: rounded and luminous bars -- */
 .gauge .jg-bar { border-radius: 99px; overflow: hidden; }
 .gauge .jg-full { border-radius: 99px; background: linear-gradient(90deg, rgba(var(--live-rgb),.65), var(--live));
   box-shadow: 0 0 8px rgba(var(--live-rgb),.5); }
@@ -2105,11 +1891,9 @@ button.link {
 .gauge.perimee .jg-full { box-shadow: none; }
 [data-theme="clair"] .gauge .jg-full { box-shadow: none; }
 
-/* -- Titles: strong and tight; that of "For You" in light -- */
 .thread-title { font-size: 22px; font-weight: 650; letter-spacing: -.02em; }
 .section-title, .fsec { letter-spacing: .14em; }
 
-/* -- Cards: opaque, edge, relief; hover lights them up -- */
 .card {
   background: linear-gradient(180deg, var(--glass-reflection), transparent 40%), var(--panel);
   border: 1px solid var(--edging); border-radius: 16px;
@@ -2119,7 +1903,6 @@ button.link {
 .tag.humain { background: linear-gradient(120deg, var(--grad-1), var(--grad-2) 50%, var(--grad-3)); }
 .fsec .nouveau, .thread-item .nouveau { background: var(--accent-2); box-shadow: 0 0 8px rgba(var(--accent-2-rgb),.55); }
 
-/* -- Buttons and pills -- */
 .btn { border-radius: 11px; border-color: var(--edging); box-shadow: inset 0 1px 0 var(--glass-reflection); font-weight: 500; }
 .btn:hover:not(:disabled) { border-color: rgba(var(--accent-rgb),.45); }
 .btn.primary {
@@ -2134,11 +1917,9 @@ button.link {
 .seg { border-color: var(--edging); border-radius: 10px; }
 .menu-theme .seg button { font-family: var(--sans); font-size: 13px; }
 
-/* -- Thread list -- */
 .thread-item { border-radius: 10px; }
 .thread-item.sel { box-shadow: inset 0 1px 0 var(--glass-reflection), 0 0 18px -8px rgba(var(--accent-rgb),.6); }
 
-/* -- Messages: opaque bubbles; the user's one tinted with the gradient -- */
 .msg-body { background: var(--panel); border-color: var(--edging); border-radius: 16px;
   box-shadow: inset 0 1px 0 var(--glass-reflection); line-height: 1.65; }
 .msg:not(.mine) .msg-body { border-top-left-radius: 6px; }
@@ -2150,7 +1931,6 @@ button.link {
 .msg-body a { color: var(--accent-2); }
 a.ref-link { color: var(--accent-2); }
 
-/* -- Input: a command field; the stuck strip keeps the aurora, opaque -- */
 .thread-col .composer { background: var(--dawn), var(--bg); background-attachment: fixed; border-bottom-color: var(--edging); }
 .cmp-text { background: var(--panel); border-color: var(--edging); border-radius: 14px; box-shadow: inset 0 1px 0 var(--glass-reflection); }
 .cmp-text:focus { border-color: rgba(var(--accent-rgb),.45);
@@ -2160,15 +1940,8 @@ a.ref-link { color: var(--accent-2); }
   .card { border-radius: 14px; }
 }
 
-.top .nav .tab .short { display: none; }   /* "Conso." on the phone only */
-.top .nav .tab-more, .more-pop { display: none; }   /* "Plus" on the phone only */
-/* -- Mobile: tabs under the thumb. The same <nav>, fixed at the bottom as
-   an opaque floating bar; the page stops above it (nothing goes
-   underneath), the phone's safe area is respected, each tab is 44 px high.
-   While typing, the bar fades away: the keyboard has all the room. -- */
-/* The tab icons (the phone), also served on desktop from 1920 px (the
-   owner's remark): properties, without effect as long as no ::before draws
-   them. */
+.top .nav .tab .short { display: none; }
+.top .nav .tab-more, .more-pop { display: none; }
 .top .nav .tab[data-view="pourtoi"] { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 13.5 6.5 5h11l2.5 8.5V19H4z'/%3E%3Cpath d='M4 13.5h4.5l1.5 2.5h4l1.5-2.5H20'/%3E%3C/svg%3E"); }
 .top .nav .tab[data-view="threads"] { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 5h11v8H8.5L4 16.5z'/%3E%3Cpath d='M15 9h5v10l-3.5-3H11v-3'/%3E%3C/svg%3E"); }
 .top .nav .tab[data-view="documents"] { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6.5 3h7.5l4 4v14H6.5z'/%3E%3Cpath d='M14 3v4h4M9.5 12h5.5M9.5 16h5.5'/%3E%3C/svg%3E"); }
@@ -2179,10 +1952,8 @@ a.ref-link { color: var(--accent-2); }
 :is(.top .nav .tab, .more-item)[data-view="postes"] { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='12' rx='2'/%3E%3Cpath d='M8 20h8M12 16v4'/%3E%3C/svg%3E"); }
 :is(.top .nav .tab, .more-item)[data-view="abonnements"] { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 16.5a8 8 0 1 1 15 0'/%3E%3Cpath d='M12 16.5l4-5.5'/%3E%3C/svg%3E"); }
 @media (max-width: 640px) {
-  /* Phone: when a field loses focus, the bar and the bottom padding come back 400 ms later, not at
-     once. Tapping "Send" blurs the field first: the bar must not rise under the finger and take the
-     click, nor push the button up by its height (the tap would land on the bar). Showing on focus
-     stays immediate (`transition: none` below). */
+  /* Delay restoring nav after blur by 400 ms so tapping "Send" does not raise the bar
+     under the finger and intercept the click; hiding on focus stays immediate. */
   #app { padding-bottom: calc(76px + env(safe-area-inset-bottom)); transition: padding-bottom 0s linear 400ms !important; }
   .top .nav { transition: visibility 0s linear 400ms !important; }
   .top .nav {
@@ -2198,10 +1969,6 @@ a.ref-link { color: var(--accent-2); }
     display: flex; align-items: center; justify-content: center; font-size: 12.5px;
   }
   .top .nav .tab .badge { margin-left: 4px; }
-  /* six tabs since Documents — an icon above a 10.5 px label fits at 360 px
-     without removing a tab. The icons are masks (the colour follows the
-     tab), set by data-view: neither index.html nor app.js change. The badge
-     sits on the icon. */
   .top .nav { left: 8px; right: 8px; padding: 4px; gap: 0; }
   .top .nav .tab { position: relative; flex-direction: column; gap: 3px; min-height: 50px; padding: 5px 0 4px;
     font-size: 10.5px; line-height: 1.1; letter-spacing: -.01em; white-space: nowrap; }
@@ -2215,14 +1982,7 @@ a.ref-link { color: var(--accent-2); }
   #app:has(main :is(input, textarea, select):focus) .top .nav { visibility: hidden; pointer-events: none; transition: none !important; }
   .version-banner, .resume-banner { bottom: calc(86px + env(safe-area-inset-bottom)); }
 }
-/* at 360 px, "Documents" keeps a bit of air in its block. */
 @media (max-width: 370px) { .top .nav .tab { font-size: 10px; letter-spacing: -.02em; } }
-/* five tabs on the phone — For You, Threads, Documents, Sessions and
-   "More", which opens Network, Usage and Machines in a panel placed above
-   the bar (48 px lines). 12 px labels, 4 px between two tabs. "More" takes
-   the tint of the current tab when one of the three is on screen (app.js).
-   In a thread, the bar always disappears with the header (rule of the
-   Threads view). */
 @media (max-width: 640px) {
   .top .nav { gap: 4px; }
   .top .nav .tab { font-size: 12px; letter-spacing: 0; }
@@ -2246,9 +2006,6 @@ a.ref-link { color: var(--accent-2); }
 }
 @media (max-width: 370px) { .top .nav .tab { font-size: 12px; letter-spacing: 0; } }
 
-/* -- Redesign: airy thread list, a single gradient per screen. Carries over
-   the adjustments sheet of the design study. -- */
-/* 1. Thread list: air between threads, a clean outline, a clear selection. */
 .thread-item {
   padding: 10px 12px 10px 11px; margin-bottom: 8px; border-radius: 12px;
   background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--line);
@@ -2266,7 +2023,6 @@ a.ref-link { color: var(--accent-2); }
 .thread-item .tmeta { margin-top: 6px; }
 .fsec { margin: 22px 0 8px; }
 
-/* 2. Fewer gradients: we keep the aurora (decor) and ONE accent gradient, reserved for the main action (Send, New thread). All the rest becomes flat again. */
 .tag.humain { background: var(--accent); }
 .msg.mine .msg-body { background: var(--panel-2); }
 .gauge .jg-full, .gauge.haut .jg-full { background: var(--live); box-shadow: none; }
@@ -2275,11 +2031,8 @@ a.ref-link { color: var(--accent-2); }
 .top::after { background: rgba(var(--accent-rgb),.35); }
 .card { background: var(--panel); }
 .top { background: var(--panel); }
-/* A single gradient action per screen: "New thread" becomes an outline,
-   "Send" keeps the light. */
 .btn.primary.nf-button { background: rgba(var(--accent-rgb),.14); color: var(--text); border: 1px solid rgba(var(--accent-rgb),.55); box-shadow: none; }
 
-/* On the phone, the pills and the period share one line that scrolls: the list comes sooner. */
 @media (max-width: 700px) {
   :is(.docs-all, .ss-page) .fb-rest { display: flex; gap: 8px; margin: 0 -16px; padding: 0 16px; overflow-x: auto; scrollbar-width: none; }
   :is(.docs-all, .ss-page) .fb-rest::-webkit-scrollbar { display: none; }
@@ -2291,7 +2044,6 @@ a.ref-link { color: var(--accent-2); }
   .docs-views { margin-bottom: 8px; }
   .docs-sort { margin: 12px 0 8px; }
 }
-/* The boxes (Documents, Sessions) stay quiet until one is ticked. */
 .docs-all input[type="checkbox"] { width: 17px; height: 17px; }
 .docs-all input[type="checkbox"], .ss-slot { appearance: none; display: grid; place-items: center; margin: 0;
   border: 1px solid var(--faint); border-radius: 4px; background: none; cursor: pointer; }
@@ -2303,10 +2055,7 @@ a.ref-link { color: var(--accent-2); }
 .docs-all input[type="checkbox"]:focus-visible, .ss-slot:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .ss-slot:disabled { opacity: .4; cursor: default; }
 
-/* Without a machine (app.js, `readMachines`), hide the machine-only tabs
-   (Consumption, Sessions, Subscriptions), "Auto handoff", and an empty
-   activity pill; keep Machines visible, where to connect one, and Network so collaborators in shared team threads can
-   use the 3D Network view and see live agent activity. */
+/* Keep Machines (to connect one) and Network (for shared team threads) visible without a machine. */
 #app.without-machine .top .nav .tab:is([data-view="consommation"], [data-view="sessions"], [data-view="abonnements"]),
 #app.without-machine .more-pop .more-item:is([data-view="consommation"], [data-view="abonnements"]),
 #app.without-machine #releve-auto,
@@ -2317,13 +2066,8 @@ a.ref-link { color: var(--accent-2); }
 .ov-grid .glabel.humain.invite .gl-pres.ecoute, .ov-grid .glabel.humain.invite .gl-pres.actif { color: var(--live); }
 .ov-grid .glabel.humain.invite .gl-pres.muet { color: var(--muted); }
 
-/* the ⋯ menu fits in the free cell of the tabs (row 2, under Machines,
-   right of Sessions) on a large screen, as an "Options" tab; elsewhere, the
-   ⋯ button alone at the end of the header. */
 .menu-btn .menu-btn-name { display: none; }
 
-/* Editorial Network 3D scene chrome and labels: crisp obsidian/alabaster
-   legibility, flat hairline borders, paper backing in light blueprint mode. */
 :root[data-palette="editorial"] .ov-grid .graph-tools,
 :root[data-palette="editorial"] .ov-grid .gtip,
 :root[data-palette="editorial"] .ov-share-card {
@@ -2359,24 +2103,15 @@ a.ref-link { color: var(--accent-2); }
   color: var(--text);
 }
 
-/* The Admin tab takes the shield on the big grid; on the phone it stays in
-   the Options menu (the re-entry line), never in the five tabs. */
 .top .nav .tab[data-view="admin"] { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3 4 7v5c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V7z'/%3E%3Cpath d='m9 12 2 2 4-4'/%3E%3C/svg%3E"); }
 @media (max-width: 640px) {
   .top .nav .tab[data-view="admin"] { display: none; }
 }
-/* The hidden attribute must win over the flex of the tab (the big grid) and of
-   the menu line: the Admin tab and its re-entry exist in the DOM, sealed off
-   until the session and the view mode show them. */
+/* Override display: flex on admin tab/menu item until session role enables them. */
 .tab[data-view="admin"][hidden],
 .menu-item[data-view="admin"][hidden] { display: none; }
 
-/* iOS Safari zooms the viewport in on any field whose text is under 16 px,
-   however small the field: by finger, every entry field is held to 16 px.
-   Each selector repeats its base rule so this closing block wins by order;
-   the base sizes stay untouched for the mouse. The lock code field, the
-   filter bar (css/filter-bar.css) and the note of a thread (above) already
-   carry theirs. */
+/* Prevent iOS Safari zoom on coarse-pointer focus (< 16 px); placed last to win by cascade. */
 @media (pointer: coarse) {
   .mwithdrawal input,
   .cmp-text,

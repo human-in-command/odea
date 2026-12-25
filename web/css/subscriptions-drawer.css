@@ -1,7 +1,3 @@
-/* Subscriptions progressive-disclosure side inspector drawer (subscriptions/subscriptions-drawer.js):
-   opens beside the uniform card grid without shifting neighboring cards, and stacks
-   cleanly on narrow viewports. Every color derives from theme tokens in odea.css. */
-
 #view-abonnements .sp-drawer {
   position: sticky;
   top: 16px;

@@ -1,17 +1,8 @@
-/* The thread's right column, condensed and balanced:
-   - compact thread goal at the top (discreet ✎ button);
-   - Documents & Attachments (only what waits for the user, with ✓ file and 2 side by side buttons Documents / Attachments);
-   - Participants with a "⊙ Toi ▾" pill in the header and gauges without a noisy age;
-   - wake-ups sorted chronologically and condensed to the next 2;
-   - real Decisions separated from the life Journal in Details & history.
-   Colours exclusively through the tokens of odea.css (theme.test.mjs). */
-
 @media (min-width: 1200px) {
   #thread-main .thread-head .th-docs,
   #thread-main .thread-head .th-who { display: none; }
 }
 
-/* One vertical axis and one size for every pill of the thread header. */
 #thread-main .thread-head .th-under { align-items: center; }
 #thread-main .thread-head .th-under .tag,
 #thread-main .thread-head .th-under .th-guests,
@@ -21,7 +12,6 @@
   font-size: 12px; line-height: 1.2; padding: 0 8px; margin: 0; }
 #thread-main .thread-head .th-under .thread-essence { display: inline-flex; align-items: center; min-height: 24px; }
 
-/* -- Order and breathing of the right column cards -- */
 #thread-main .thread-rail { gap: 10px; }
 #thread-main .thread-rail > .card { padding: 11px 13px; border-radius: 13px; }
 #thread-main .thread-rail > .rail-head { order: 0; }
@@ -32,7 +22,6 @@
 #thread-main .thread-rail > .thread-tracking { order: 4; padding: 4px 6px; }
 #thread-main .thread-rail > .rail-actions { order: 5; }
 
-/* -- 1. Compact thread goal -- */
 #thread-main .thread-goal .section-title { margin: 0; align-items: center; }
 #thread-main .thread-goal .goal-text {
   margin: 5px 0 0;
@@ -71,7 +60,6 @@
   color: var(--muted);
 }
 
-/* -- 3. Participants: "⊙ Toi ▾" pill in the header + 2 lines per agent -- */
 #thread-main .thread-people .section-title { margin: 0 0 7px; align-items: center; gap: 7px; }
 #thread-main .thread-people .people { display: flex; flex-direction: column; gap: 6px; }
 
@@ -151,7 +139,6 @@
 }
 #thread-main .thread-people .ppl.agent .ppl-l1 .ppl-act { flex: none; font-size: 11px; }
 #thread-main .thread-people .ppl.agent .ppl-l1 .gs-more { margin-left: auto; flex: none; }
-/* blocked delivery, the reason under the participant. */
 #thread-main .thread-people .ppl-blocked {
   padding-left: 19px;
   font-size: 11.5px;
@@ -187,7 +174,6 @@
 }
 #thread-main .thread-people .ppl.humain .gs-more { margin-left: auto; flex: none; }
 
-/* -- 4. Wake-ups condensed & sorted -- */
 #thread-main .thread-wakeups .wakeups-list {
   display: flex;
   flex-direction: column;
@@ -255,7 +241,6 @@
 }
 .wakeup-more-btn:hover { color: var(--accent-2); }
 
-/* -- 5. Thread journal in Details & history -- */
 .facts-journal {
   margin-top: 10px;
   padding-top: 9px;
@@ -283,7 +268,6 @@
   color: var(--faint);
 }
 
-/* Presence of a human teammate in the participants panel. */
 #thread-main .thread-people .ppl.humain .ppl-presence {
   margin-left: auto;
   flex: none;

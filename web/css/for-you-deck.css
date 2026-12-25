@@ -1,5 +1,3 @@
-/* A deck in the "For you" pile (for-you-deck.js): the card of a question that opens a
-   document, with its first image and an "Open" button. */
 .pt-dk-facts { margin: -6px 0 0; font-size: 13.5px; color: var(--muted); }
 .pt-dk-kind { font-weight: 600; }
 .pt-dk-excerpt { margin: 0; font-size: 13.5px; color: var(--text); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

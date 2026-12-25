@@ -1,8 +1,5 @@
-// The guest page of a gateway: read a thread, write in it, deposit a document, ask a question,
-// as far as the guest's rights allow and never further (#1741). The code arrives in the link
-// fragment (#agp-…), never sent to the server before the "Enter" click, so a link preview does
-// not consume it. The guest token returned by activation is kept in this browser (localStorage);
-// long polling keeps the thread up to date while the rights allow reading it.
+// Invite code stays in the URL fragment (#agp-...) until "Enter" is clicked so link previews
+// do not consume the single-use code (#1741).
 
 import { effectiveLanguage, readLanguage, setAppLanguage, tp } from '/static/js/i18n/i18n-pure.js';
 import { forgetToken, storeToken, takeToken } from './guest-token-pure.js';
@@ -17,15 +14,13 @@ let latest = 0;
 let inWaiting = false;
 let redrawing = false;
 let section = '';
-// What the server last said about the rights. `closed` stays undefined until an answer says it.
 let rights = { permissions: '', allowed: null, closed: undefined };
 let view = guestPageView(rights);
 let head = { subject: '', thread: 0, help: '' };
 let who = { name: '', expires_on: '' };
 
-// A token kept by the page before its rename is moved to the current key here (#1721).
 function read() { try { return takeToken(localStorage); } catch (e) { return ''; } }
-function keep(j) { try { if (j) storeToken(localStorage, j); else forgetToken(localStorage); } catch (e) { /* nothing */ } }
+function keep(j) { try { if (j) storeToken(localStorage, j); else forgetToken(localStorage); } catch (e) {} }
 
 class Refusal extends Error {
   constructor(status, body) { super((body && body.why) || `Erreur ${status}`); this.status = status; this.corps = body; }
@@ -59,8 +54,7 @@ function el(tag, attrs, ...children) {
   return n;
 }
 
-// A minimal and safe Markdown: **bold**, *italic*, `code`. Plain text only (textContent),
-// never HTML coming from the thread.
+// Render minimal Markdown via textContent only; never inject HTML from thread messages.
 function online(text) {
   const frag = document.createDocumentFragment();
   const re = /(\*\*[^*\n]+\*\*|`[^`\n]+`|\*[^*\n]+\*)/g;
@@ -80,13 +74,11 @@ function online(text) {
 let language = 'fr';
 let fmt = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
 
-// The guest's language: their own choice, otherwise that of the instance and of their
-// browser, the same rule as the interface.
 async function chooseLanguage() {
   let server = null;
-  try { server = (await (await fetch('/api/v3/ui/session', { cache: 'no-store' })).json()).lang; } catch (e) { /* the browser decides */ }
+  try { server = (await (await fetch('/api/v3/ui/session', { cache: 'no-store' })).json()).lang; } catch (e) {}
   let storage = null;
-  try { storage = window.localStorage; } catch (e) { /* refused */ }
+  try { storage = window.localStorage; } catch (e) {}
   language = effectiveLanguage(readLanguage(storage), navigator.language, server);
   setAppLanguage(language);
   fmt = new Intl.DateTimeFormat(language === 'fr' ? 'fr-FR' : 'en-GB', { dateStyle: 'short', timeStyle: 'short' });
@@ -97,9 +89,7 @@ async function chooseLanguage() {
   for (const n of document.querySelectorAll('[data-i18n-title]')) n.title = tp(n.dataset.i18nTitle);
 }
 
-/**
- * A line about the life of MY access, said in my language; in French, the server's text.
- */
+// Translate access lifecycle lines client-side; French uses the server string directly.
 function systemText(m) {
   const a = m.access;
   if (!a || language === 'fr') return null;
@@ -118,18 +108,16 @@ function show(next) {
 function closed() {
   token = ''; keep('');
   setRights({ permissions: '', allowed: null, closed: undefined });
-  // An old access has ended, but there is a new code in the link: one can enter.
+  // Expired session with a fresh #agp- code in the URL: offer entry instead of closed screen.
   show(linkCode() ? 'guest-entry' : 'guest-closed');
 }
 
-/** Sets the rights the page knows, and draws what they allow. */
 function setRights(patch) {
   rights = { ...rights, ...patch };
   view = guestPageView(rights);
   applyView();
 }
 
-/** The rights of the thread answers: `allowed` and `closed` come with them. */
 function absorb(f) {
   setRights({
     permissions: f.permissions || rights.permissions,
@@ -138,11 +126,8 @@ function absorb(f) {
   });
 }
 
-/**
- * The rights of /gateway/me: the mode and the thread number, not `allowed` nor `closed`. A
- * capability list is kept only while the mode is the same; otherwise the matrix of the mode
- * applies, or one sentence for a mode the page does not know.
- */
+// /me omits allowed/closed; keep cached allowed only while permissions stays the same so mode
+// changes fall back to the mode matrix.
 function absorbMe(me) {
   const sameMode = me.permissions === rights.permissions;
   setRights({ permissions: me.permissions || '', allowed: sameMode ? rights.allowed : null });
@@ -150,13 +135,11 @@ function absorbMe(me) {
   setWho(me);
 }
 
-/** The writing controls and the parts of the thread that the rights allow. */
 function applyView() {
   const thread = section === 'guest-thread';
   if (!thread || !view.deposit) $('guest-deposit').hidden = true;
   if (!thread || !view.ask) $('guest-question').hidden = true;
-  // The writing bar is fixed at the foot of the screen: it steps aside while a form is open, so
-  // it never covers that form's buttons. The text typed stays in place.
+  // Hide the fixed footer bar while a modal form is open so it cannot cover form buttons.
   const formOpen = !$('guest-deposit').hidden || !$('guest-question').hidden;
   $('guest-compose').hidden = !thread || formOpen || !(view.write || view.deposit || view.ask);
   $('guest-text').hidden = $('guest-send').hidden = !view.write;
@@ -223,7 +206,7 @@ function setThread(f) {
     list.append(messageEl(m));
     latest = Math.max(latest, m.id);
   }
-  // Lines the guest does not read still move forward.
+  // Advance cursor using f.last even for unread/unshown server lines.
   latest = Math.max(latest, f.last || 0);
   const docList = f.documents || [];
   delete $('guest-docs-title').dataset.i18n;
@@ -255,9 +238,7 @@ const denied = (e) => e.status === 403 && !!e.corps && e.corps.error === 'gatewa
 const reasonOf = (e) => (e.corps && e.corps.why) || tp('guest.no_answer');
 
 /**
- * A refusal of the rights: /gateway/me is read once and the page redraws once. Answers 'changed'
- * when the calls the page may make changed, 'same' when they did not, and 'failed' when /me
- * could not be read (a failure is not an unchanged access: the caller pauses and retries).
+ * Distinguish 'failed' from 'same' so a /me error retries instead of stopping the poll loop.
  * @returns {Promise<'changed' | 'same' | 'failed'>}
  */
 async function reconcile() {
@@ -273,13 +254,8 @@ async function reconcile() {
   } finally { redrawing = false; }
 }
 
-/** Pause before a retry of a call that failed for a reason other than the link. */
 const pause = () => new Promise((r) => setTimeout(r, 5000));
 
-/**
- * After a refusal of the rights that changed them: the thread is read or the loop started, as
- * the new rights allow. Unchanged rights, or rights not read, draw nothing more.
- */
 async function redraw() {
   if ((await reconcile()) !== 'changed') return;
   try {
@@ -291,7 +267,6 @@ async function redraw() {
   loop();
 }
 
-/** A failed action: the reason is shown, and the rights are re-read when the server refused them. */
 function actionFailed(e, errorId, fallbackKey) {
   if (e.status === 401) { closed(); return; }
   if (e.corps && e.corps.error === 'thread_closed') setRights({ closed: true });
@@ -310,7 +285,7 @@ async function loop() {
     } catch (e) {
       if (e.status === 401) { closed(); break; }
       if (denied(e)) {
-        // One re-read, one redraw: the loop stops when the same access still refuses the wait.
+        // Stop polling if /me confirms wait is still denied; retry on transient /me failure.
         const r = await reconcile();
         if (!token) break;
         if (r === 'same') { $('guest-status').textContent = reasonOf(e); break; }
@@ -325,8 +300,7 @@ async function loop() {
 
 async function startUp() {
   show('guest-thread');
-  // The rights come first. While /gateway/me cannot be read, the page says the connection is
-  // lost and tries again: the link is not in question.
+  // Fetch /me before /thread; transient /me errors retry without invalidating the token.
   while (token) {
     try {
       absorbMe(await call('GET', '/me'));
@@ -361,7 +335,7 @@ $('guest-enter').addEventListener('click', async () => {
   try {
     const r = await call('POST', '/activate', { code });
     token = r.token; keep(token);
-    history.replaceState(null, '', location.pathname);  // the code has been used: out of the address
+    history.replaceState(null, '', location.pathname);  // strip consumed single-use code from URL
     setThread(r);
     await startUp();
   } catch (e) {
@@ -414,7 +388,7 @@ $('guest-deposit').addEventListener('submit', async (ev) => {
     $('guest-deposit').hidden = true;
     applyView();
     $('guest-deposit-error').textContent = '';
-    // Write-only access reads nothing back: the confirmation is the only sign the document went in.
+    // Write-only guests cannot read the thread back, so show explicit deposit confirmation.
     $('guest-status').textContent = tp('guest.deposit_sent');
     if (view.read) setThread(await call('GET', `/thread?after=${latest}`));
   } catch (e) {

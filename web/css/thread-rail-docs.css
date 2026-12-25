@@ -1,16 +1,6 @@
-/* The thread right column's Documents & Attachments card, pinned document
-   rows, document pin toggle button, footer duo buttons, and full-screen
-   `/fils/<id>/docs` view. Split from web/css/thread-right-column.css
-   (linked immediately after it in index.html).
-   Colours exclusively through the tokens of odea.css (theme.test.mjs). */
-
-/* -- 2. "For You" card + "Pinned" section + 2 buttons Documents /
-   Attachments -- */
 #thread-main .thread-docs { display: flex; flex-direction: column; gap: 6px; }
 #thread-main .thread-docs .section-title { margin: 0 0 2px; }
 
-/* sober "Pinned" section, without a nested violet frame, taking up the
-   diagonal pin and the typographic rhythm of pinned threads */
 .doc-sec-pins {
   display: flex;
   flex-direction: column;
@@ -30,8 +20,6 @@
   flex: none;
   color: var(--accent);
 }
-/* A pinned line is a sober unified card (same surface as Participants),
-   with its filled pin nested at the top right inside the card */
 .doc-l-r.pin-r {
   display: flex;
   align-items: flex-start;
@@ -112,7 +100,6 @@
   color: var(--accent);
   background: rgba(var(--accent-rgb), .18);
 }
-/* On a computer, the unset pin of an ordinary line only shows on hover */
 @media (pointer: fine) {
   #thread-main .thread-docs .doc-l-r:not(.pin-r) .doc-l-pin:not(.on) {
     opacity: 0;
@@ -126,8 +113,6 @@
 @media (hover: none) {
   .doc-l-pin { width: 36px; height: 36px; }
 }
-/* Toggle button in a document's top bar: same 32px size as Page | Board and
-   ± Diff */
 .trv-pin-b {
   flex: none;
   display: inline-flex;
@@ -209,7 +194,6 @@
   background: rgba(var(--accent-rgb), .08);
 }
 
-/* -- Full screen view `/fils/<id>/docs` -- */
 .docs-thread-body { width: 100%; max-width: 880px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; }
 .docs-thread-sec { display: flex; flex-direction: column; gap: 8px; }
 .docs-thread-sec-t { font: 600 11.5px var(--mono); letter-spacing: .09em; text-transform: uppercase; color: var(--faint); }

@@ -1,7 +1,3 @@
-/* Lock screen, first-run wizard, header activity/auto-handoff/warm-hibernate/wakeups-pause
-   widgets, and floating Style panel (extracted from odea.css — Wave 9a). */
-
-/* ===== Lock ===== */
 .lock {
   min-height: 100dvh; display: flex; align-items: center; justify-content: center;
   padding: 24px 16px calc(24px + env(safe-area-inset-bottom));
@@ -10,25 +6,19 @@
 .lock-title { font-family: var(--mono); font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); }
 .lock-login { width: 100%; max-width: 280px; padding: 10px 12px; font: inherit; font-family: var(--mono); text-align: center; color: inherit; background: transparent; border: 1.5px solid var(--faint); border-radius: 8px; }
 .lock-login:focus { outline: none; border-color: var(--accent); }
-/* The code as a text field (16 px: iOS does not zoom on focus). */
+/* 16 px prevents iOS Safari zoom on focus. */
 .lock-code { font-size: 16px; letter-spacing: 1px; }
 .lock-msg { min-height: 20px; font-size: 13px; color: var(--muted); text-align: center; }
 .lock-msg.err { color: var(--bad); }
 .lock-go { width: 100%; max-width: 280px; min-height: 44px; }
-/* the passkey above the code; the code stays right below. */
 .lock-passkey { margin-bottom: 2px; }
 
-/* First-run wizard: six fields with example placeholders need more width than the
-   two-field sign-in box, otherwise the examples are cut mid-word. */
+/* Wider box than login so example placeholders do not clip mid-word. */
 #setup-form.lock-box { max-width: 420px; gap: 14px; }
 #setup-form .lock-login, #setup-form .lock-go { max-width: 400px; }
 #setup-form .lock-login { text-align: left; padding: 11px 14px; }
 #setup-form .lock-title { text-align: center; line-height: 1.5; margin-bottom: 4px; }
 
-/* ===== Activity in the header:
-   "3 working · 1 waiting" as a pill; a click opens the list — who, what
-   they are doing, since when, tokens of the hour. Below 1280 px, the
-   figures and their dots alone (the words on hover, in aria-label). ===== */
 .activite { position: relative; flex: none; }
 .activite[hidden] { display: none; }
 .act-btn { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px; border-radius: 99px;
@@ -65,9 +55,6 @@
   .act-btn { height: 26px; padding: 0 8px; }
   .act-pop { position: fixed; top: calc(52px + env(safe-area-inset-top)); left: 12px; right: 12px; width: auto; }
 }
-/* without known activity, the pill hides on desktop (as before) and stays
-   on the phone with "0 au travail". On the phone, it has the room to say
-   "au travail" and is 44 px high. */
 .activite.inconnue { display: none; }
 @media (max-width: 640px) {
   .activite.inconnue { display: block; }
@@ -76,10 +63,6 @@
   .act-pop { top: calc(66px + env(safe-area-inset-top)); }
 }
 
-/* ===== Automatic succession in the header: "Relève auto
-   300 k" as a pill, a green dot when running, grey when stopped; a click
-   opens the switch and the threshold. Below 1280 px, "Relève auto" shrinks
-   to the dot and the threshold (the rest in aria-label and title). ===== */
 .auto-handoff { position: relative; flex: none; }
 .auto-handoff[hidden] { display: none; }
 .ra-btn { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px; border-radius: 99px;
@@ -144,9 +127,6 @@
   .ra-btn { height: 26px; padding: 0 8px; }
   .ra-pop { position: fixed; top: calc(52px + env(safe-area-inset-top)); left: 12px; right: 12px; width: auto; }
 }
-/* on the phone, the pill leaves the header; the setting opens through the
-   "Relève auto · 500 k" entry of the ⋯ menu (releve-auto.js), the (fixed)
-   panel stays this one. The container leaves the header's flow. */
 #menu-pop .menu-successor { display: none; }
 @media (max-width: 640px) {
   .auto-handoff { position: absolute; width: 0; height: 0; }
@@ -160,8 +140,6 @@
   #menu-pop .menu-successor:not([hidden]) { display: flex; }
 }
 
-/* Floating "Style" panel directly accessible from the toolbar of the
-   Network view (next to Recentre and ?), synchronized with the ⋯ menu. */
 .gstyle-pop {
   position: absolute;
   top: 52px;
@@ -181,22 +159,15 @@
   .lock-login { font-size: 16px; }
 }
 
-/* Phone bottom bar (#714): the header ⋯ menu also opens from a "Menu" tab in
-   the bar fixed under the thumb (≤640px, the bar's breakpoint in odea.css).
-   Desktop and the header button are untouched: the tab is display:none above
-   640px, and #menu-pop only takes the bottom-sheet position when opened from
-   the bar (.from-bottom, js/app-chrome.js) — same tokens, same panel. */
 .top .nav .tab-menu-bottom { display: none; }
 @media (max-width: 640px) {
   .top .nav .tab-menu-bottom { display: flex; --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M4 6h16M4 12h16M4 18h16'/%3E%3C/svg%3E"); }
   .top .nav .tab-menu-bottom[aria-expanded="true"]:not(.on) { color: var(--text); background: var(--panel-2); }
-  /* Above the bar (bottom: 78px like .more-pop), inside the safe area. */
   #menu-pop.from-bottom { position: fixed; z-index: 32; top: auto; left: 8px; right: 8px;
     bottom: calc(78px + env(safe-area-inset-bottom)); width: auto; max-width: none;
     max-height: calc(100dvh - 160px); }
   #app:has(main :is(input, textarea, select):focus) #menu-pop.from-bottom { display: none; }
 }
-/* Six tabs in the bar: the narrowest phones keep the labels readable. */
 @media (max-width: 380px) {
   .top .nav .tab { font-size: 11px; }
 }

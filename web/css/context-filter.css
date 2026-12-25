@@ -1,10 +1,6 @@
-/* Work / Personal context filter: the header selector (three modes) and the project-card tag switches.
-   Colors come from the theme tokens defined in odea.css. */
-
 .context-filter { position: relative; flex: none; }
 .context-filter[hidden] { display: none; }
-/* The pill reuses .ra-btn / .ra-p (odea.css); only the menu is specific. The relay's pill
-   leaves the header on phones, this one stays: the filter has no ⋯ menu entry. */
+/* Keep visible on phones unlike other header pills because this filter has no ... menu entry. */
 .context-filter .ra-btn { display: inline-flex; }
 .cf-btn b { font-weight: 500; }
 .cf-btn[data-mode="work"] b, .cf-btn[data-mode="personal"] b { color: var(--text); font-weight: 650; }
@@ -19,8 +15,6 @@
   .context-filter .ra-pop { position: absolute; top: calc(100% + 8px); left: auto; right: 0; width: auto; }
 }
 
-/* The card's switches stay discreet (the header carries the label): off is a dashed
-   "+ Pro", on a plain "✓ Pro"; never a filled pill. */
 .rp-ctx-tags { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-left: auto; }
 .rp-ctx-pill { display: inline-flex; align-items: center; white-space: nowrap; padding: 1px 7px; border: 1px dashed var(--line);
   border-radius: 99px; background: none; font: 11px var(--sans); color: var(--muted); cursor: pointer; }
@@ -29,12 +23,10 @@
 .rp-ctx-pill.on { border-style: solid; border-color: var(--muted); color: var(--text); font-weight: 600; }
 .rp-ctx-pill .rp-ctx-check { margin-right: 3px; }
 
-/* The read-only context label of a project to approve on the Machines screen. */
 .dp-ctx { flex: 0 0 auto; display: inline-flex; align-items: center; min-height: 24px; padding: 2px 9px;
   border: 1px solid var(--line); border-radius: 999px; font: 500 11.5px var(--sans); line-height: 1.2;
   color: var(--muted); white-space: nowrap; }
 
-/* Open thread meta bar (1A): unified quiet space badge after Libre · #<id>. */
 .head-tags .tag.space-tag {
   display: inline-flex; align-items: center;
   font-family: var(--sans); font-size: 11.5px; font-weight: 500; line-height: 1.3;
@@ -45,7 +37,6 @@
   background: none; border-style: dashed; color: var(--faint);
 }
 
-/* Left thread list (2B): calm sub-line under goal/title, merged into .tmeta when selected. */
 .thread-item .tspace-row {
   display: flex; align-items: center; gap: 6px;
   margin: 2px 0 0 18px; min-width: 0;
@@ -66,7 +57,6 @@
 }
 .thread-item .tspace-sep { color: var(--faint); }
 
-/* For You cards (3B): space badge anchored at the top-right corner, right before the age. */
 .pt-corner {
   margin-left: auto; flex: none;
   display: inline-flex; align-items: center; gap: 8px;

@@ -1,12 +1,7 @@
-/* a document to read is read like a page. The layer no longer makes an
-   inset frame (it covers the gutters of the threads view); blocks have
-   neither border nor background, the text holds on 760 px, the remark of a
-   block is in the right margin. A document to decide keeps its cards. */
 @media (min-width: 900px) {
   .threads-layout > .layer-doc:has(.trv.lire) { inset: -20px calc(-1 * clamp(20px, 2.5vw, 40px)) 0;
     border: 0; border-top: 1px solid var(--edging); border-radius: 0; box-shadow: none; }
 }
-/* the remarks margin scrolls with the text, in the centre area */
 .trv.lire .trv-body { grid-template-columns: var(--trv-nav-w) minmax(0, 1fr); }
 .trv.lire.read-alone .trv-body { grid-template-columns: minmax(0, 1fr); }
 .trv.lire[data-mode="bureau"] .trv-right { display: none; }
@@ -23,8 +18,6 @@
   font: 650 9.5px var(--sans); letter-spacing: .02em; color: var(--sess, var(--accent));
   background: rgba(var(--accent-rgb),.14); border: 1px solid rgba(var(--accent-rgb),.28); }
 [data-theme="clair"] .trv-av { color: var(--sess-light, var(--sess, var(--accent))); }
-/* a block: space alone separates it from the next; its sheet fits in its
-   bottom, pushing nothing when it shows */
 .trv-bl { position: relative; margin: 0 -18px; padding: 12px 18px 28px; border-radius: 14px; scroll-margin-top: 14px; }
 .trv-bl:focus { outline: none; }
 .trv-bl:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -46,7 +39,6 @@
 .trv-margin .trv-rq.vide { color: var(--faint); border-color: var(--edging); }
 .trv-margin .trv-rq:hover { color: var(--text); border-color: var(--ligne-forte); }
 .trv-margin .trv-rq:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-/* the text of a page: bigger, airier, without a message frame */
 .trv-bl .trv-text { padding: 0; gap: 0; }
 .trv-bl .doc-body { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; font-size: 15.5px; line-height: 1.72; }
 .trv-bl .doc-body h1 { font-size: 23px; font-weight: 650; letter-spacing: -.02em; line-height: 1.3; margin: 0 0 10px; }
@@ -61,8 +53,6 @@
 .trv-bl .doc-body blockquote p { font-size: 14.5px; }
 .trv-bl .trv-img { margin-top: 2px; }
 .trv-bl .trv-leg { padding: 8px 0 0; }
-/* phone: the page edge to edge, the table of contents as chips, the
-   discussion behind a button */
 .trv-msum { flex: none; display: flex; gap: 6px; padding: 8px 12px; overflow-x: auto; scrollbar-width: none;
   border-bottom: 1px solid var(--edging); }
 .trv-msum::-webkit-scrollbar { display: none; }
@@ -90,8 +80,6 @@
 .trv.lire[data-mode="mobile"] .trv-bl .doc-body table { font-size: 13px; }
 .trv-m-disc { width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px;
   border-radius: 12px; font-size: 13.5px; }
-/* a section is a subheading — a title, a description, a line above — not a
-   card */
 .trv-section-c { display: flex; flex-direction: column; gap: 4px; }
 .trv-section-t { margin: 0; font-size: 21px; font-weight: 650; letter-spacing: -.02em; line-height: 1.3; color: var(--text); }
 .trv-section-d.msg-body { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; font-size: 14px; line-height: 1.55;
@@ -110,7 +98,6 @@
 .trv.lire[data-mode="mobile"] .trv-bl.trv-bl-section { padding-top: 18px; }
 .trv.lire[data-mode="mobile"] .trv-bl.trv-bl-section::before { left: 8px; right: 54px; top: 2px; }
 .trv.lire[data-mode="mobile"] .trv-bl.trv-bl-section .trv-section-t { margin-right: 46px; font-size: 21px; }
-/* "Move": discreet, next to the signature */
 .trv-exp { flex: none; display: inline-flex; align-items: center; gap: 5px; min-height: 30px; padding: 0 9px; border: 1px solid transparent;
   border-radius: 9px; background: none; color: var(--faint); font: 500 12px var(--sans); cursor: pointer; }
 .trv-exp .trv-ic { width: 13px; height: 13px; }
@@ -120,7 +107,6 @@
 .trv-bl-meta:has(.trv-exp) { display: flex; align-items: center; justify-content: space-between; gap: 8px; overflow: visible; bottom: 2px; }
 .trv-bl-meta > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .trv-m-sec-t .trv-exp { margin-left: auto; min-height: 34px; }
-/* the table of contents: the blocks of a section under its title, foldable */
 .trv-som-g { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; }
 .trv-som-gt { display: flex; align-items: center; }
 .trv-som-fold { flex: none; display: grid; place-items: center; width: 24px; height: 30px; padding: 0; border: 0; border-radius: 7px;
@@ -141,7 +127,6 @@
 .trv-signal { flex: none; margin: 0; padding: 8px 16px; font-size: 13px; color: var(--warn); background: rgba(var(--warn-rgb),.08);
   border-bottom: 1px solid rgba(var(--warn-rgb),.35); }
 .trv-signal[hidden] { display: none; }
-/* the window of an arrangement: add a section, move */
 .trv-fen-b { width: min(480px, 100%); display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 18px; border: 1px solid var(--line);
   border-radius: 14px; background: var(--panel); box-shadow: 0 16px 40px rgba(var(--shadow-rgb),.4); }
 .trv-fen-b h2 { margin: 0; font-size: 16px; font-weight: 650; line-height: 1.35; overflow-wrap: anywhere; }
@@ -158,9 +143,6 @@
 .trv-fen-err[hidden] { display: none; }
 .trv-fen-a { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 .trv-fen-a .btn { min-height: 40px; }
-/* correct a block, read a proposal (its diff), the history of a block. A
-   block's actions are placed next to its signature; an open proposal is
-   reported there in discreet amber. */
 .trv-fen-b.large { width: min(760px, 100%); max-height: calc(100dvh - 32px); overflow-y: auto; }
 .trv-fen-notice { margin: 0; font-size: 13px; color: var(--muted); }
 .trv-fen-l .trv-fen-text { min-height: 180px; max-height: 48dvh; font: 13.5px/1.5 var(--mono); }
@@ -225,7 +207,6 @@
 .trv-hist-d .trv-fen-pre { margin-top: 6px; }
 .trv-signal.ok { color: var(--text); background: rgba(var(--accent-2-rgb),.08); border-bottom-color: rgba(var(--accent-2-rgb),.35); }
 
-/* a small segmented control of the top bar: the columns, the image size, the diff */
 .trv-toggle { flex: none; display: flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
 .trv-toggle[hidden] { display: none; }
 .trv-toggle-b { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; border: 0; border-radius: 8px;
@@ -235,8 +216,6 @@
 .trv-toggle-b:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .trv-toggle-b .trv-ic { width: 14px; height: 14px; }
 .trv-toggle-b kbd { font: 500 10px var(--mono); color: var(--faint); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
-/* a PDF (its page 1, its pages, "Read the PDF") or an archive (its files by
-   folder) as a preview card */
 .pfc { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px 16px; align-items: start; padding: 14px;
   border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
 .pfc-thumb { position: relative; display: grid; place-items: center; width: 112px; aspect-ratio: 210 / 297; padding: 0; overflow: hidden;
@@ -252,8 +231,6 @@
 .pfc-type { flex: none; padding: 1px 6px; border: 1px solid currentColor; border-radius: 6px; font: 650 10.5px var(--mono); letter-spacing: .06em; }
 .pfc-pdf .pfc-type { color: var(--bad); }
 .pfc-zip .pfc-type { color: var(--warn); }
-/* a generic file (neither image, nor PDF, nor archive): the neutral card,
-   download only. */
 .pfc-gen .pfc-ic { color: var(--muted); border-color: var(--line); background: var(--panel-2); }
 .pfc-gen .pfc-type { color: var(--muted); }
 .pfc-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 650; color: var(--text); }
@@ -278,11 +255,7 @@
 .pfc-more { padding: 2px 0; border: 0; background: none; color: var(--muted); font: inherit; cursor: pointer; }
 .pfc-more:hover { color: var(--text); }
 .pfc-trunc { margin: 6px 4px 2px; font: 12px var(--sans); color: var(--warn); }
-/* the video in a box bounded to the real ratio — 16:9 while waiting for the
-   first image, the true ratio as soon as it arrives (JS) — the thumbnail
-   and the player paint in the same geometry: the layout does not jump on
-   playing. The content in contain: a vertical video keeps its frame, black
-   bars. The button is a play button: pointer, not the magnifier of images. */
+/* Match thumbnail and player aspect ratio (16:9 default, JS updates) to prevent layout shift on play. */
 .pfc-zone-video { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .pfc-box-video { display: block; width: min(100%, 420px); aspect-ratio: 16 / 9;
   max-height: clamp(240px, 40dvh, 560px); object-fit: contain; background: var(--bg); border-radius: 8px; }
@@ -299,26 +272,17 @@
   background: var(--panel); border-color: var(--accent-2); }
 .pfc-video { min-width: 0; max-width: 100%; }
 .pfc-video-waiting { margin: 4px 0 0; font: 500 12px var(--mono); }
-/* the audio — its native bar, one line. */
 .pfc-audio { min-width: 0; max-width: 100%; }
 .pfc-audio-el { display: block; width: 100%; max-width: 420px; height: 40px; }
 .pfc-audio-waiting { margin: 4px 0 0; font: 500 12px var(--mono); }
-/* the review deck card of an audio is not the icon/text grid of ZIPs (the
-   `auto` column would carry the icon there): the player IS the card. An
-   audio tag has no intrinsic width — its own is set, capped to the card. */
+/* Override .pfc auto-column grid and set explicit width because <audio> has no intrinsic width. */
 .pfc.pfc-audio { display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
 .pfc.pfc-audio .pfc-audio-el { width: 420px; max-width: 100%; }
-/* the review deck card of a video, likewise — in the `auto` column of the
-   grid, the box (width in %) fell to 4 × 2 px: only "Download" showed. The
-   player takes the width, capped at 420 px. */
+/* Override .pfc auto-column grid because percentage-width video collapsed to 4x2 px inside it. */
 .pfc.pfc-video { display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
 .pfc.pfc-video .pfc-box-video { width: 420px; max-width: 100%; }
-/* the text — read escaped in the card (an `.md` by the message engine),
-   bounded in height; rendered Markdown keeps its styles. */
 .pfc-text { min-width: 0; max-width: 100%; }
-/* Its lists, like those of messages: the global reset (* { margin: 0;
-   padding: 0 }) removed the indentation, bullets overflowed the card and
-   got lost (.msg-body restyles them likewise). */
+/* Restore list indentation cleared by global reset in odea.css so bullets do not overflow. */
 .pfc-text ul, .pfc-text ol { margin: 0 0 8px; padding-left: 22px; }
 .pfc-text ul { list-style: disc; }
 .pfc-text ul ul { list-style: circle; }
@@ -339,7 +303,6 @@
 .trv-file > .trv-st { position: absolute; top: 12px; right: 12px; }
 .trv-card .trv-file:has(> .trv-st) .pfc-t { padding-right: 92px; }
 .trv-card .pfc { border: 0; padding: 4px; background: none; }
-/* a document to read: neighbouring images as a mosaic, files by two */
 .trv-mos { display: grid; gap: 10px; margin: 6px 0 18px; }
 .trv-mos.n2 { grid-template-columns: 1fr 1fr; grid-auto-rows: 250px; }
 .trv-mos.n3 { grid-template-columns: 1.55fr 1fr; grid-template-rows: 170px 170px; }
@@ -354,7 +317,6 @@
   font-size: 13px; font-weight: 500; color: var(--text); border-radius: 0 0 14px 14px;
   background: linear-gradient(rgba(var(--panel-rgb),0), rgba(var(--panel-rgb),.78) 45%, rgba(var(--panel-rgb),.92)); }
 .trv-mos .trv-bl-meta { display: none; }
-/* the caption of a file is read in its card; outside, under the sheet */
 .pfc-leg { margin: 0; font-size: 13.5px; line-height: 1.45; color: var(--muted); }
 .trv-file:has(.pfc-leg) + .trv-leg { display: none; }
 .trv-bl > .trv-file .pfc-c { padding-right: 0; }

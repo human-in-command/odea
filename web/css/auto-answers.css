@@ -1,6 +1,3 @@
-/* Automatic answers in "For You": the threshold button at the top, its panel with the global
-   figures, the departure time of a card and "I'll answer". Colors are tokens only. */
-
 .aa { position: relative; align-self: flex-end; margin: 0 0 8px; }
 .aa[hidden] { display: none; }
 .aa-btn { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px; border-radius: 99px;

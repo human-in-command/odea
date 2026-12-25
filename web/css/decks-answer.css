@@ -1,12 +1,8 @@
-/* The answer to a deck (decks-screen-answer.js): the look of the "For you" card. Below the
-   content by default, a column beside it from 1200 px. Gold (--humain) is only what the
-   human has chosen or written and not sent yet. */
 .trv-main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 .trv-answer { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0;
   padding: 10px 16px max(10px, env(safe-area-inset-bottom)); background: var(--panel);
   border-top: 1px solid rgba(var(--accent-rgb),.4); }
 .trv-answer[hidden] { display: none; }
-/* below the content, the list of answers is left out: the panels carry them */
 .trv-ans-sent, .trv-ans-slot, .trv-ans-outcome { display: none; }
 .trv-answer > .trv-ans-sent { flex: 1 1 100%; display: block; }
 .trv-answer > .trv-ans-sent[hidden] { display: none; }
@@ -41,16 +37,13 @@ a.trv-ans-origin:hover { text-decoration: underline; }
 .trv-answer .trv-review-ro-reason { font-size: 13px; color: var(--muted); }
 .trv[data-mode="mobile"] .trv-ans-text { flex-basis: 160px; height: 44px; resize: none; font-size: 16px; }
 .trv[data-mode="mobile"] .trv-ans-text:focus { height: 96px; }
-/* Phone: the column is the bottom of the screen, and the field grows on focus then shrinks back on
-   blur. Centred items would sink by half that change under the finger, so the "Send" button stays
-   on the bottom edge and the first tap is not lost to a button that moved. */
+/* Anchor items to flex-end on mobile so textarea blur shrinkage never shifts Send away from the first tap. */
 .trv[data-mode="mobile"] .trv-answer { align-items: flex-end; }
 .trv[data-mode="mobile"] .trv-ans-send { flex: 1 1 100%; }
 .trv[data-mode="mobile"] .trv-ans-outcome:not(:empty) { display: block; flex: 1 1 100%; margin: 0; font-size: 12.5px; text-align: center; }
 .trv[data-mode="mobile"] .trv-ans-file { margin-right: auto; }
 .trv[data-mode="mobile"] .trv-ans-discuss { display: inline-flex; align-items: center; min-height: 32px; }
 
-/* the recommendation only points: written beside the choice, never the look of a choice made */
 .trv-advice { font-family: var(--serif); font-style: italic; font-weight: 600; font-size: 12.5px; color: var(--accent); white-space: nowrap; }
 .trv-choice-b .trv-advice { flex: 0 0 100%; order: 1; }
 .trv-choice-b.reco { flex-wrap: wrap; }
@@ -71,10 +64,8 @@ a.trv-ans-origin:hover { text-decoration: underline; }
   .trv-answer.is-sent .trv-ans-discuss { order: 2; }
   .trv-ans-file, .trv-ans-discuss { align-self: center; }
 }
-/* a deck with no outline, and the hidden discussion, leave their columns to the content */
 .trv[data-mode="bureau"].no-toc .trv-body { grid-template-columns: minmax(0, 1fr); }
 .trv[data-mode="bureau"].board-multi:not(.no-toc) .trv-body { grid-template-columns: var(--trv-nav-w) minmax(0, 1fr); }
-/* on a phone the answers are a sheet from the bottom, opened by "Your answers" (#2404) */
 .trv[data-mode="mobile"] .trv-answer { position: fixed; left: 0; right: 0; bottom: 0; z-index: 95; max-height: 78dvh; overflow-y: auto;
   display: flex; flex-direction: column; align-items: stretch; gap: 12px; margin: 0; padding: 14px 14px max(14px, env(safe-area-inset-bottom));
   border: 1px solid var(--line); border-width: 1px 0 0; border-radius: 18px 18px 0 0; background: var(--panel);

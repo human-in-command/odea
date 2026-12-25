@@ -1,7 +1,3 @@
-/* == the actions of a session, the same everywhere ============== A "⋯"
-   menu per session (a thread's card, Sessions screen, Network sheet),
-   placed in a fixed position on the document; a single confirmation strip
-   that says the real effect per session, then the result. */
 .gs-more { border: 1px solid transparent; background: none; color: var(--muted); cursor: pointer;
   border-radius: 6px; padding: 0 6px; min-width: 26px; min-height: 22px; font-size: 14px;
   line-height: 1; display: inline-flex; align-items: center; justify-content: center; }
@@ -46,8 +42,6 @@
 .gs-field { width: 100%; font: inherit; font-size: 14px; color: var(--text); background: var(--bg);
   border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
 .gs-field:focus { outline: none; border-color: var(--accent); }
-/* choose the thread where to add a session (one action, no typing), tick
-   the orphan sessions when closing a thread. */
 .gs-effet.demandee, .gs-effet.requested { color: var(--accent); }
 .gs-choice { display: flex; flex-direction: column; gap: 2px; max-height: clamp(160px, 36dvh, 340px); overflow-y: auto; }
 .gs-choice-l { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 4px 6px;

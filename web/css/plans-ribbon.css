@@ -1,15 +1,3 @@
-/* Header quota ribbon: full-width collapsible bar below single-row navigation.
-   Accounts are ordered by importance (primary plans by 7-day usage first, backup
-   and free tiers last). Clicking any card or collapsed chip opens the full detail
-   popover with all windows, scopes, 7-day credit curve and trend deltas.
-   All colors derive from theme tokens defined in odea.css.
-   Level colors follow the consumed level alone: open (green) below 70 %, warm (orange)
-   from 70 %, warn (dark orange) from 85 %, blocked (red) at 100 %. */
-
-/* ============================================================================
-   Ribbon strip (expanded cards & collapsed single-line chips)
-   ============================================================================ */
-
 .pl-bar { display: flex; align-items: stretch; gap: 7px; width: 100%; min-width: 0; }
 .pl-host.is-folded .pl-bar { align-items: center; }
 
@@ -17,9 +5,6 @@
 .pl-track::-webkit-scrollbar { display: none; }
 .pl-host.is-folded .pl-track { align-items: center; gap: 6px; }
 
-/* Scroll strip: the wrap carries the overflow marks (a fade on each overflowing edge) and
-   the discreet scroll buttons; plans/plans.js syncs the data attributes from the real scroll
-   position, so the hidden tail is never cut blind. */
 .pl-track-wrap { position: relative; display: flex; align-items: stretch; flex: 0 1 auto; min-width: 0; }
 .pl-track-wrap .pl-track { flex: 1 1 auto; }
 .pl-track-wrap[data-overflow-left="true"] .pl-track { -webkit-mask-image: linear-gradient(90deg, transparent, var(--panel) 26px); mask-image: linear-gradient(90deg, transparent, var(--panel) 26px); }
@@ -35,8 +20,7 @@
 .pl-scroll-btn[data-dir="left"] svg { transform: rotate(90deg); }
 .pl-scroll-btn[data-dir="right"] svg { transform: rotate(-90deg); }
 
-/* At 1440px the cards overflow: tighten the strip so more accounts fit in one row, while
-   the fade marks and scroll buttons keep the overflow readable and reachable. */
+/* Tighten card width at 901-1500 px so more accounts fit per row. */
 @media (min-width: 901px) and (max-width: 1500px) {
   header.top .plans.pl-host { --pl-bleed: 14px; }
   .pl-bar { gap: 5px; }
@@ -68,7 +52,6 @@
   user-select: none;
 }
 
-/* Expanded provider card: calm by default, amber/red emphasis only when pace is ahead or blocked. */
 .pl-card {
   position: relative;
   flex: 0 1 206px;
@@ -202,7 +185,6 @@
   background: repeating-linear-gradient(135deg, var(--faint) 0 4px, transparent 4px 8px);
 }
 
-/* The one card's state line (#911): the state word in its tone, and when it comes back. */
 .pl-state {
   display: flex;
   align-items: baseline;
@@ -241,8 +223,6 @@
   text-overflow: ellipsis;
 }
 
-/* Collapsed single-line chip: dot + name + longest-window usage (+ state word when it is
-   not the ordinary "available"). */
 .pl-chip {
   position: relative;
   flex: none;
@@ -322,7 +302,6 @@
 .pl-chip.is-warn .pl-chip-pct { color: var(--warn-strong); }
 .pl-chip.is-stale .pl-chip-pct { color: var(--faint); }
 
-/* The folded chip carries the state word only when it is not the ordinary "available". */
 .pl-chip-state {
   font: 650 10.5px var(--mono);
   color: var(--faint);
@@ -332,8 +311,6 @@
 .pl-chip-state.is-crit,
 .pl-chip-state.is-blocked { color: var(--bad); }
 
-/* The popover volume block (#911), in the same tokens as the card. The state lives once in
-   the title badge, with when it comes back beside it (#911 review). */
 .pl-pop-volume {
   display: flex;
   flex-direction: column;
@@ -353,10 +330,6 @@
   padding-top: 11px;
   border-top: 1px dashed var(--ligne-forte);
 }
-
-/* ============================================================================
-   The "Levels" button at the right of the ribbon, and its panel shell
-   ============================================================================ */
 
 .pl-levels-btn {
   flex: none;
@@ -390,7 +363,6 @@
   border-radius: 7px;
 }
 
-/* The panel: one line per level (the overflow is only a safety net on a very small screen). */
 .pl-pop.pl-levels-pop {
   width: min(600px, calc(100vw - 32px));
   max-height: calc(100dvh - 110px);

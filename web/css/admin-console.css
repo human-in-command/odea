@@ -1,8 +1,3 @@
-/* ===== /admin — the cloisonned platform console (js/admin/admin-console.js): system
-health, accounts and organizations, machines and enrollments, telemetry. The
-Admin tab and its Options re-entry are carried by js/app.js (session flag) and
-js/admin/admin-console.js (admin / standard-user view mode); colors stay on the
-tokens, both themes included. ===== */
 .adm-page { display: flex; flex-direction: column; gap: 14px; max-width: 1080px; margin: 0 auto;
   padding: 18px 16px 32px; }
 .adm-title { display: flex; align-items: flex-start; gap: 14px; flex-wrap: wrap; }
@@ -12,8 +7,6 @@ tokens, both themes included. ===== */
 .adm-switch { flex: none; }
 .adm-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
 .adm-section { margin: 0; padding: 14px 16px; }
-/* The health cards: a small board, one tile per fact, the tone on the value
-alone (the tokens of the tags: live / warn / bad). */
 .adm-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 4px; }
 .adm-card { display: flex; flex-direction: column; gap: 3px; min-height: 58px; padding: 10px 12px;
   border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); }
@@ -22,7 +15,6 @@ alone (the tokens of the tags: live / warn / bad). */
 .adm-card.ok .adm-card-value { color: var(--live); }
 .adm-card.warn .adm-card-value { color: var(--warn); }
 .adm-card.bad .adm-card-value { color: var(--bad); }
-/* One query for accounts and machines; the sorting stays modest. */
 .adm-controls { display: flex; gap: 8px; margin: 10px 0 6px; flex-wrap: wrap; }
 .adm-search { flex: 1 1 200px; min-width: 0; height: 32px; padding: 0 10px; border-radius: 8px;
   border: 1px solid var(--line); background: var(--panel-2); color: var(--text); font: 13px var(--sans); }
@@ -30,7 +22,6 @@ alone (the tokens of the tags: live / warn / bad). */
 .adm-search:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .adm-sort { flex: none; height: 32px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--line);
   background: var(--panel-2); color: var(--muted); font: 12.5px var(--sans); }
-/* The lists: one line per account, organization or machine. */
 .adm-list { display: flex; flex-direction: column; }
 .adm-row { display: flex; align-items: baseline; gap: 10px; min-height: 34px; padding: 6px 2px;
   border-bottom: 1px solid var(--line); font-size: 13px; flex-wrap: wrap; }
@@ -42,8 +33,6 @@ alone (the tokens of the tags: live / warn / bad). */
 .adm-orgs { margin-top: 10px; }
 .adm-seg { margin: 10px 0 6px; }
 .adm-telemetry { padding: 4px 14px; }
-/* Compact "Discipline and guardrails" card inside /admin: reuses the console
-   KPI tiles and palette tokens (live / warn / bad) for both light and dark themes. */
 .adm-conduct-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .adm-conduct-head .section-title { margin-bottom: 0; }
 .adm-conduct-seg { margin: 0; }
@@ -62,7 +51,6 @@ alone (the tokens of the tags: live / warn / bad). */
 .adm-conduct-table .bad { color: var(--bad); font-weight: 600; }
 .adm-conduct-name { color: var(--text); overflow-wrap: anywhere; }
 .adm-conduct-more { margin-top: 6px; font-size: 11.5px; }
-/* "Agent commands": the full width, its tables scroll on a phone. */
 .adm-wide { grid-column: 1 / -1; }
 .adm-scroll { overflow-x: auto; }
 .adm-wide .adm-conduct-table :is(th, td):not(.num):not(:first-child) { padding-left: 20px; }

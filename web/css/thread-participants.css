@@ -1,8 +1,3 @@
-/* Thread list pins/marks, condensed participants, activity cues, goal, and guests
-   (extracted from odea.css — Wave 8a). */
-
-/* The pin: on hover on a computer, always visible by finger; filled and
-   periwinkle on a pinned thread. */
 .tpin { flex: none; display: inline-flex; align-items: center; justify-content: center;
   width: 22px; height: 22px; margin: -3px 0; border-radius: 5px; color: var(--faint);
   cursor: pointer; align-self: center; }
@@ -10,8 +5,6 @@
 .tpin.on { color: var(--accent); }
 .tpin.err { color: var(--bad); }
 .tpin[aria-expanded="true"] { color: var(--text); background: rgba(var(--accent-rgb),.14); }
-/* the marks — the filled pin (pinned), the hourglass (waiting), the planes
-   (background); same periwinkle, the shape tells them apart. */
 .mq-menu.busy { opacity: .6; pointer-events: none; }
 .mq-item .gs-label { display: flex; align-items: center; gap: 8px; width: 100%; }
 .mq-item .ic-mark { color: var(--accent); flex: none; }
@@ -50,8 +43,6 @@
   line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .thread-item .tage { flex: none; font-family: var(--mono); font-size: 11px; color: var(--faint);
   min-width: 38px; text-align: right; }
-/* the clock and the next nudge of a thread that has an active wake-up —
-   "09/11", the time on the same day; discreet like the age next to it. */
 .thread-item .t-wakeup { flex: none; display: inline-flex; align-items: center; gap: 3px;
   font-family: var(--mono); font-size: 11px; color: var(--accent-2); cursor: help; }
 .thread-item .t-wakeup .ic-clock { width: 12px; height: 12px; }
@@ -65,11 +56,8 @@
 .thread-item .tcount, .thread-item .mbadge { flex: none; }
 .thread-item .mbadge { border: 1px solid var(--accent); border-radius: 4px; padding: 0 5px;
   font-family: var(--mono); font-size: 11px; color: var(--tool); white-space: nowrap; }
-/* Changing thread without an empty screen: the old one fades while loading. */
 #thread-main { transition: opacity .15s; }
 #thread-main.chargement { opacity: .45; }
-/* "Choisir un fil." is the prompt of the right pane; below 900 px, the list
-   is alone on screen and the prompt fell below it. */
 @media (max-width: 899px) { #thread-main > .threads-guest { display: none; } }
 .fact.ecoute { color: var(--live); }
 .load-more {
@@ -77,10 +65,6 @@
   color: var(--accent); font-family: var(--mono); font-size: 12px; cursor: pointer; margin-bottom: 10px;
 }
 
-/* ===== Condensed participants: inline pills =====
-   One pill per head — repository (or tool), session "code", "creator" label
-   — which wrap; beyond six, "+N" unfolds. The dot before each pill is the
-   state (`.lm`, the four colours used everywhere). */
 .thread-people .people { flex-direction: row; flex-wrap: wrap; gap: 5px; }
 .ppl {
   display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%;
@@ -90,38 +74,25 @@
 .ppl .lm { margin-right: 0; }
 .ppl-name { font-weight: 600; color: var(--text); white-space: nowrap;
   overflow: hidden; text-overflow: ellipsis; max-width: 16ch; min-width: 2ch; }
-/* the role, the session's everyday name. */
 .ppl-name.role { font-family: var(--sans); max-width: 30ch; }
 .ppl .tag { padding: 1px 6px; font-size: 10.5px; }
 .ppl.replie { display: none; }
 button.ppl.plus { cursor: pointer; color: var(--muted); background: none;
   border-style: dashed; }
 button.ppl.plus:hover { color: var(--text); }
-/* The human: the same ring as the 3D scene as a glyph — fixed pink, outside
-   the palettes of agents and states — and the first name, not a repository. */
 .ppl.humain { border-color: rgba(var(--human-rgb),.35); }
 .ppl.humain .ppl-name { font-family: var(--sans); color: var(--accent); }
 .ppl-you { color: var(--faint); }
-/* a participant's actions go through its "⋯" menu (gestes-session.js); the
-   confirmation strip lives under the pills. */
 .ppl-manage, .ppl-quitter { margin-left: auto; font-size: 12px; }
-/* The cross keeps its look for the lines of the choice component (`.cp-x`);
-   the "remove…" mode of the card no longer exists. */
 .ppl-x { border: 0; background: none; color: var(--muted); cursor: pointer;
   font-size: 14px; line-height: 1; padding: 0 0 0 2px; }
 .ppl-x:hover { color: var(--bad); }
 .ppl-confirme { margin-top: 10px; font-size: 13px; }
 .ppl-confirme[hidden] { display: none; }
 .ppl-err { color: var(--bad); font-size: 12.5px; }
-/* the name alone (role, otherwise code) — an agent's pill wraps to the next
-   line rather than being cut; the address is on hover. A session that will
-   not be woken has an amber edge. */
 .ppl.agent { flex-wrap: wrap; border-radius: 12px; row-gap: 2px; }
 .ppl.agent .ppl-name { max-width: none; white-space: normal; overflow-wrap: anywhere; }
-/* what the session is doing, next to its name. */
 .ppl-act { font-size: 11.5px; color: var(--faint); white-space: nowrap; }
-/* the tool's icon, between the state dot and the name — sober like the
-   state, the drawing of the Network view. */
 .ppl-tool { color: var(--muted); flex: none; }
 .ppl-act[hidden] { display: none; }
 .ppl-act.travaille, .ppl-act.working {
@@ -209,10 +180,6 @@ button.ppl.plus:hover { color: var(--text); }
 }
 .ppl-act.attend, .ppl-act.waiting { color: var(--warn); }
 .ppl.sourd { border-color: rgba(var(--warn-rgb),.45); }
-/* The "Add a participant" panel: sober like the removal confirmation; the
-   wake-up warning, amber, before the button. */
-/* The two title actions, grouped to the right; the group moves whole to the
-   next line on a small screen rather than overflowing. */
 .ppl-actions { margin-left: auto; display: inline-flex; gap: 12px; }
 .ppl-actions .ppl-manage, .ppl-actions .ppl-quitter { margin-left: 0; }
 .thread-people .section-title { flex-wrap: wrap; row-gap: 4px; }
@@ -231,13 +198,10 @@ button.ppl.plus:hover { color: var(--text); }
 .decision:first-child { border-top: none; padding-top: 0; }
 .decision .meta { font-family: var(--mono); font-size: 11.5px; color: var(--muted); margin-top: 3px; display: flex; flex-wrap: wrap; gap: 4px 12px; }
 
-/* Thread goal, read only: a readable paragraph. The steps lived under the
-   goal — removed with their rules. */
 .thread-goal .goal-text { margin: 0 0 12px; font-size: 13.5px; line-height: 1.45; }
 .thread-goal .section-title { margin: 6px 0 8px; }
 .thread-goal .section-title:first-child { margin-top: 0; }
 
-/* the guests under the participants, and their presence. */
 .thread-people .ppl-guests { display: grid; gap: 4px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); }
 .thread-people .ppl-guest { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; font-size: 13px; }
 .thread-people .ppl-guest .pass-tag { font-size: 11px; padding: 0 5px; border-radius: 6px; border: 1px solid currentColor; color: var(--warn); }

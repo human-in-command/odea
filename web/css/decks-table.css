@@ -1,4 +1,3 @@
-/* Panels that share their choices, as one table (decks-screen-table.js). */
 .trv-table-wrap { grid-column: 1 / -1; min-width: 0; overflow-x: auto; }
 .trv-table-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 0; }
 .trv-table-counts { color: var(--faint); }

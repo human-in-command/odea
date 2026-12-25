@@ -1,17 +1,9 @@
-/* Odea v2 — Teams & Organization screen (#view-personnes).
-   3-level progressive disclosure layout (Editorial design system):
-   - Level 1: single-line org header + 2-tab bar + 2-column Teams grid.
-   - Level 2: on-click drawers (+ New team, + Invite) and inline team Manage panel.
-   - Level 3: Members & Access tab with per-row overflow menu and collapsed accordions.
-   Color hygiene: CSS variables only — no raw hex or rgba() literals. */
-
 #view-personnes {
   max-width: 1120px;
   margin: 0 auto;
   padding-bottom: 48px;
 }
 
-/* ===== Organization switcher (shown when user belongs to >= 2 orgs) ===== */
 #view-personnes .pp-orgs {
   display: flex;
   flex-wrap: wrap;
@@ -48,7 +40,6 @@
   background: var(--panel);
 }
 
-/* ===== Level 1: Organization header banner ===== */
 #view-personnes .pp-org-head {
   display: flex;
   flex-wrap: wrap;
@@ -137,7 +128,6 @@
   border-top: none;
 }
 
-/* ===== 2-Tab Navigation Bar ===== */
 #view-personnes .pp-tabs {
   display: flex;
   align-items: center;
@@ -201,7 +191,6 @@
   background: var(--panel);
 }
 
-/* ===== Card base ===== */
 #view-personnes .card {
   padding: 18px 20px;
   border-radius: 4px;
@@ -215,7 +204,6 @@
   letter-spacing: .01em;
 }
 
-/* ===== Tab 1: Teams 2-column grid ===== */
 #view-personnes .pp-teams-grid {
   display: grid;
   grid-template-columns: 1fr;
@@ -332,7 +320,6 @@
   font-size: 15px;
 }
 
-/* Minimal team card footer */
 #view-personnes .pp-team-foot {
   display: flex;
   align-items: center;
@@ -374,7 +361,6 @@
   font-size: 12.5px;
 }
 
-/* Per-row overflow menu (⋯) */
 #view-personnes .pp-more-wrap {
   position: relative;
   display: inline-flex;

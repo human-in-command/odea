@@ -1,9 +1,3 @@
-/* Odea v2 — copy.css: copying the text of a message. The "Copier" button
-   of a code block (discreet on desktop, visible without hover on a phone),
-   "Copier le texte" under the emojis of the long press palette, the "Texte
-   copié" notice at the bottom of the screen, and the off-screen textarea of
-   the execCommand fallback. Loaded after odea.css. */
-
 .code-block { position: relative; }
 .code-block > pre { padding-right: 76px; }
 .copy-b { position: absolute; top: 6px; right: 6px; z-index: 1;
@@ -14,17 +8,16 @@
 .copy-b:hover { color: var(--text); border-color: var(--edging); }
 .copy-b.ok { color: var(--live); border-color: var(--live); }
 .copy-b.refus { color: var(--bad); border-color: var(--bad); }
-/* By finger: no hover, the button is visible and can be touched. */
+/* Touch devices lack hover; keep copy button visible. */
 @media (hover: none) {
   .copy-b { opacity: 1; padding: 7px 12px; font-size: 13px; top: 4px; right: 4px; }
   .code-block > pre { padding-right: 92px; }
 }
 
-/* In the phone palette, under the emojis. */
 .rx-palette.tel button.rx-copy { width: auto; height: 44px; font: 500 15px var(--sans); color: var(--text);
   border: 1px solid var(--line); border-radius: 10px; padding: 0 14px; }
 
-/* The notice, at the bottom of the screen (above the palette's veil). */
+/* z-index 60 sits above the reaction palette veil. */
 .copy-notice { position: fixed; left: 50%; bottom: 24px; z-index: 60; transform: translateX(-50%);
   max-width: calc(100vw - 32px); padding: 9px 16px; border: 1px solid var(--line); border-radius: 12px;
   background: var(--panel); color: var(--text); font: 500 14px var(--sans);

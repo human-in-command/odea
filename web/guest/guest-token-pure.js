@@ -1,11 +1,8 @@
 // @ts-check
-// The guest token kept in this browser. DOM-free: the storage is passed in, so the move
-// from the old key is tested without a browser.
 
 export const TOKEN_KEY = 'odea-guest-token';
-// The key of the guest page before its rename to English (#1721). A guest code works only
-// once: the token under the old key is moved, never dropped, or every current guest is
-// locked out.
+// Pre-rename storage key (#1721): guest codes are single-use, so migrate rather than drop
+// or active guests get locked out.
 export const LEGACY_TOKEN_KEY = 'odea-passerelle-jeton';
 
 /**
@@ -17,10 +14,8 @@ export const LEGACY_TOKEN_KEY = 'odea-passerelle-jeton';
  */
 
 /**
- * The stored guest token. A token under the legacy key is copied to the current key and
- * removed from the legacy key, once.
  * @param {KeyValueStore} store
- * @returns {string} the token, or '' when none is kept
+ * @returns {string}
  */
 export function takeToken(store) {
   const current = store.getItem(TOKEN_KEY) || '';
@@ -32,7 +27,6 @@ export function takeToken(store) {
 }
 
 /**
- * Keeps a token under the current key, and no copy under the legacy one.
  * @param {KeyValueStore} store
  * @param {string} token
  */
@@ -42,7 +36,6 @@ export function storeToken(store, token) {
 }
 
 /**
- * Forgets the token under both keys.
  * @param {KeyValueStore} store
  */
 export function forgetToken(store) {

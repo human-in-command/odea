@@ -1,8 +1,3 @@
-/* Network view base layout, 3D scene chrome, tooltip, labels, legend, panels
-   and sessions drawer. Extracted from web/odea.css (tokens remain there). */
-
-/* Period banner, 44 px under the navigation bar: segmented selector,
-   counters, time. */
 .ov-bar { flex: none; height: 44px; display: flex; align-items: center; gap: 6px 18px;
   font-family: var(--mono); font-size: 12.5px; color: var(--muted); }
 .ov-counts { display: flex; flex-wrap: wrap; gap: 4px 16px; min-width: 0;
@@ -29,9 +24,6 @@
   .network-unread { top: 122px; left: 26px; }
 }
 
-/* Body: the scene on the left and the right column on both lines (Sessions
-   45%, Threads the rest). On a computer, the graph alone replaces it
-   (further down). */
 .ov-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(320px, 26vw, 440px);
   grid-template-rows: 1fr 232px; gap: 12px; position: relative; }
 .ov-scene { grid-row: 1 / 3; min-width: 0; }
@@ -40,13 +32,10 @@
 .ov-side #ov-sessions { flex: 0 0 45%; min-height: 0; }
 .ov-side #ov-threads-panel { flex: 1; min-height: 0; }
 
-/* The graph: the background carries the panel's fade, the 3D scene renders
-   #0e1116 */
 .graph-wrap { flex: 1; position: relative; min-height: 0; overflow: hidden; isolation: isolate;
   background: radial-gradient(ellipse at 50% 42%, rgba(var(--accent-rgb),.05), transparent 62%), var(--bg); }
 .scene-host { position: absolute; inset: 0; }
 
-/* Hover tooltip (node or line): home-made DOM, never agent HTML */
 .gtip {
   position: absolute; z-index: 6; pointer-events: none; max-width: 330px;
   background: rgba(var(--veil-rgb),.97); border: 1px solid var(--line); border-radius: 8px;
@@ -54,19 +43,15 @@
   font-size: 12.5px; line-height: 1.5; color: var(--text);
 }
 .gtip .tt-name { font-family: var(--mono); font-weight: 600; font-size: 13px; }
-/* the armed wake-up of a hovered thread: when, what it writes, how often. */
 .gtip .tt-wakeup { display: flex; align-items: center; gap: 5px; color: var(--wakeup); font-size: 12px; }
 .gtip .tt-wakeup .ic-clock { flex: none; width: 13px; height: 13px; }
 .gtip .tt-ident { font-family: var(--mono); font-size: 11.5px; color: var(--muted); margin-top: 1px; }
 .gtip .tt-state { margin-top: 5px; font-size: 12.5px; }
-/* what one can expect from the tool (hovering a ball). */
 .gtip .tt-waiting { margin-top: 3px; font-size: 12px; color: var(--muted); }
 .gtip .tt-sess { font-family: var(--mono); font-size: 11.5px; color: var(--muted); margin-top: 5px; display: flex; flex-direction: column; gap: 2px; }
 .gtip .tt-facts { font-family: var(--mono); font-size: 11.5px; color: var(--faint); margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--line); }
 
-/* Names, on hover only: HTML layer above the canvas, fixed size in pixels —
-   sharp and readable at any distance. The layer does not capture the mouse:
-   hover and clicks go through to the graph. */
+/* Hover-only label overlay above canvas; pointer-events stay none so graph receives mouse events. */
 .glabels {
   position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 3;
 }
@@ -77,33 +62,20 @@
   padding: 1px 6px; border-radius: 4px; white-space: nowrap;
   will-change: transform; user-select: none;
 }
-.glabel.off { display: none !important; }   /* over the display of a working session's card */
-/* the label of a new node fades in with it (FONDU_MS). */
+.glabel.off { display: none !important; }
 @keyframes glabel-entry { from { opacity: 0; } }
 .glabel.entree { animation: glabel-entry .6s ease-out; }
 @media (prefers-reduced-motion: reduce) { .glabel.entree { animation: none; } }
-/* The subject of a thread, on hover like names: same layer, same size (12.5
-   px), distinct style */
 .glabel.fil { font-style: italic; color: var(--muted); font-size: 11.5px;
   border: 1px solid var(--line); }
-/* the clock and the time of the next wake-up, before the thread subject */
 .glabel .gl-wakeup { display: inline-flex; align-items: center; gap: 2px; margin-right: 5px; vertical-align: -1px;
   color: var(--wakeup); font: 500 10.5px var(--mono); font-style: normal; font-variant-numeric: tabular-nums; }
 .glabel .gl-wakeup .ic-clock { width: 11px; height: 11px; }
-/* names always visible — discreet for agents, highlighted for the human. */
 .glabel.agent { font-size: 11.5px; color: var(--muted); background: rgba(var(--bg-rgb),.55); }
-/* the name of a repository at the top of its envelope — discreet, without
-   background. */
 .glabel.depot { background: none; font-size: 11px; letter-spacing: .04em; opacity: .85; padding: 0 2px; }
-/* the "Organization › Team" ring (hue set by the scene). */
 .glabel.depot.equipe { font-family: var(--mono); font-size: 10.5px; opacity: .95; }
 .glabel.humain { font-family: var(--sans); font-weight: 600; font-size: 13px; color: var(--human-light); }
 
-/* The scene's legend: a cartouche of short lines, bottom left, mono 11.5 px
-   — colour = the repository (pills of the repositories present) and shape =
-   the state. Always visible on a computer; hidden below 900 px: the narrow
-   screen leaves it no room, and its shapes are read on hover, not by
-   tapping. The "Legend" button that folded it left with the folding. */
 .glegend {
   position: absolute; left: 10px; bottom: 10px; z-index: 5;
   display: flex; flex-direction: column; align-items: flex-start; gap: 3px;
@@ -116,15 +88,13 @@
 .glegend .lg-l { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 5px; }
 @media (max-width: 899px) { .glegend { display: none; } }
 .glegend .lg { font-size: 12px; flex: none; }
-.glegend .lg.s { color: var(--accent); }   /* ● session (the colour varies by repository) */
-.glegend .lg.h { color: var(--humain); }   /* ⊙ human (fixed pink) */
+.glegend .lg.s { color: var(--accent); }
+.glegend .lg.h { color: var(--humain); }
 .glegend .lg.f { color: var(--muted); }
-.glegend .lg.a { color: var(--heat-0); }   /* ■ active thread */
-.glegend .lg.p { color: var(--pause); }   /* ■ paused thread */
-.glegend .lg.e { color: var(--eteint); }   /* ■ extinct thread */
-/* The "colour = the repository" pills: alone clickable in a cartouche
-   otherwise crossed by the graph (pointer-events: none above); a click
-   opens the choice of its colour. */
+.glegend .lg.a { color: var(--heat-0); }
+.glegend .lg.p { color: var(--pause); }
+.glegend .lg.e { color: var(--eteint); }
+/* Only clickable pills inside the pointer-events: none legend. */
 .glegend .lg-repos { display: inline-flex; flex-wrap: wrap; gap: 2px 8px; }
 .glegend .lg-repo {
   pointer-events: auto; cursor: pointer; display: inline-flex;
@@ -137,9 +107,7 @@
   width: 9px; height: 9px; border-radius: 50%; flex: none;
   background: var(--agent-neutral); border: 1px solid rgba(var(--reflection-rgb),.22);
 }
-/* Choosing the colour of a project, on its plate: one small row of the
-   palette; the colour worn is circled. Hues go through the CSSOM (`h`),
-   never through an inline style: the CSP stays strict. */
+/* Palette hues go through CSSOM instead of inline styles to keep CSP strict. */
 .repo-colors {
   position: absolute; z-index: 30; display: flex; flex-wrap: wrap; gap: 4px; max-width: calc(100% - 16px);
   padding: 6px; border-radius: 12px; background: var(--panel); border: 1px solid var(--edging);
@@ -153,7 +121,6 @@
 .repo-color[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--text); }
 .repo-color.err { box-shadow: 0 0 0 2px var(--erreur); }
 
-/* Graph controls: small sober buttons, top right corner of the panel */
 .graph-tools { position: absolute; top: 10px; right: 10px; z-index: 5; display: flex; gap: 6px; }
 .gtool {
   font-family: var(--mono); font-size: 11px; color: var(--muted);
@@ -164,37 +131,24 @@
 .graph-filter .gtool:disabled { cursor: default; color: var(--faint); }
 .gtool:hover { color: var(--text); }
 .gtool.on { color: var(--text); border-color: var(--accent); background: rgba(var(--accent-rgb),.14); }
-/* a new node is out of frame — discreet signal, without recentring */
 .gtool.signal { color: var(--text); border-color: var(--accent); animation: gtool-signal 1.6s ease-in-out infinite; }
 @keyframes gtool-signal { 0%, 100% { background: rgba(var(--accent-rgb),.10); } 50% { background: rgba(var(--accent-rgb),.40); } }
 @media (prefers-reduced-motion: reduce) { .gtool.signal { animation: none; background: rgba(var(--accent-rgb),.30); } }
 
-/* Without WebGL: the scene does not open, the panels remain */
 .no-webgl {
   position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
   flex-direction: column; padding: 24px max(24px, calc(50% - 220px)); text-align: center; color: var(--muted); font-size: 14px; line-height: 1.6;
 }
 .no-webgl b { color: var(--text); font-family: var(--mono); font-size: 13px; display: block; margin-bottom: 6px; }
 
-/* Listening marker, deliberately simple: a filled dot when the session is
-   listening, empty otherwise — the animated ring comes separately. */
 .lm { display: inline-block; width: 10px; height: 10px; border-radius: 50%;
   border: 1.5px solid var(--faint); background: transparent; flex: none; }
 
-/* Pill of the agent colour: the hue comes from the slot resolved by the
-   server (`interface.agent_colors`, by repository) — blue, orange, teal,
-   orchid, slate grey outside the table. */
 .cl { display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex: none; }
 
-/* Human marker: the same ring as the 3D scene, as a glyph — fixed pink,
-   outside the palettes of agents and states. */
 .hm-glyph { color: var(--humain); font-family: var(--mono); font-size: 12.5px;
   line-height: 1; flex: none; }
 
-/* Sessions panel: a 28 px line, grid 14px 1fr 70px 30px 44px — marker,
-   short name "repository > code" with agent pill, volume bar, messages,
-   threads. The line of a human keeps the same grid — ⊙ marker, "name ·
-   human" — on a barely pink background. */
 .ov-srow { display: grid; grid-template-columns: 14px 1fr 70px 30px 44px;
   align-items: center; gap: 8px; height: 28px; font-size: 13px;
   border-radius: 5px; padding: 0 2px; }
@@ -205,8 +159,6 @@
 .ov-srow .nm { display: flex; align-items: center; gap: 6px; min-width: 0;
   font-family: var(--mono); font-size: 12px; color: var(--text);
   white-space: nowrap; overflow: hidden; }
-/* the session's name (role, otherwise code) comes before the repository,
-   which gives way first. */
 .ov-srow .nm .rp { flex: 0 0 auto; max-width: 65%; min-width: 3ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ov-srow .nm .rp.none { color: var(--faint); font-style: italic; }
 .ov-srow .nm .rp.human-name { color: var(--humain); }
@@ -219,25 +171,16 @@
 .ov-srow .f { font-family: var(--mono); font-size: 11px; color: var(--faint);
   text-align: right; white-space: nowrap; }
 
-/* the discreet filter of the Sessions panel, above the lines — terminated
-   ones are hidden there by default. */
 .ov-ended { display: block; width: 100%; padding: 2px 2px 6px;
   font-size: 12px; font-weight: 400; color: var(--faint); }
 .ov-ended:hover { color: var(--accent); }
 
-/* Threads panel: two lines per thread — state diamond, subject, number;
-   then a 90 px bar and codes of the sessions that spoke, by volume. The
-   diamond follows the thresholds of window.thresholds (active / paused /
-   extinct), dashed if the thread is closed. */
 .ov-trow { display: block; width: 100%; text-align: left; padding: 5px 4px;
   border-top: 1px solid var(--line); cursor: pointer; border-radius: 0 6px 6px 0; }
 .ov-trow:first-child { border-top: none; }
 .ov-trow:hover, .ov-trow.hl { background: rgba(var(--accent-rgb),.07); }
 .ov-tl1 { display: flex; align-items: baseline; gap: 8px; font-size: 13px; }
 .ov-tsubj { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* the pictogram of a thread with an active wake-up (Threads panel of the
-   Network, thread sheet) — the clock of the thread list, discreet, the
-   tooltip says the time. */
 .ov-wakeup { flex: none; display: inline-flex; align-items: center; color: var(--accent-2); cursor: help; }
 .ov-wakeup .ic-clock { width: 13px; height: 13px; }
 .ov-fmeta-wakeup { display: inline-flex; align-items: center; gap: 4px; color: var(--accent-2); }
@@ -249,15 +192,12 @@
 .ov-twho { font-family: var(--mono); font-size: 11.5px; color: var(--faint);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* State diamond of a thread: active (filled, hot), paused (ochre), extinct
-   (grey); closed: dashed. Same colours as the heat of the scene. */
 .dz { display: inline-block; width: 9px; height: 9px; transform: rotate(45deg);
   border: 1.5px solid var(--eteint); flex: none; }
 .dz.actif { border-color: var(--heat-0); background: rgba(var(--warn-rgb),.3); }
 .dz.pause { border-color: var(--pause); }
 .dz.clos { border-style: dashed; }
 
-/* Sheet of a thread (it replaces the Threads panel on click) */
 .ov-sheet { display: flex; flex-direction: column; height: 100%; }
 .ov-h { font-family: var(--mono); font-size: 10.5px; letter-spacing: 2px;
   text-transform: uppercase; color: var(--faint); margin: 10px 0 4px; }
@@ -275,7 +215,6 @@
   font-family: var(--mono); font-size: 12px; color: var(--muted); }
 .ov-fwho .n { margin-left: auto; color: var(--text); }
 .ov-fwho.humain { color: var(--humain); }
-/* the author of another owner, in a shared thread. */
 .ov-fwho.externe { color: var(--muted); }
 .ov-fwho.externe .hm-glyph { color: var(--faint); }
 .ov-fshare { color: var(--accent); }
@@ -289,11 +228,8 @@
   border: 1px solid var(--accent); background: rgba(var(--accent-rgb),.14); color: var(--text);
   font-family: var(--mono); font-size: 12.5px; width: 100%; }
 .ov-open:hover { background: rgba(var(--accent-rgb),.24); }
-/* The foot of the sheet: "Open the thread" stays visible, the body scrolls. */
 .ov-ffoot { flex: none; padding: 10px 14px; border-top: 1px solid var(--line); }
 
-/* Sessions drawer: the watch table over the right column, opened from the
-   listening counters of the banner. */
 .ov-drawer { position: absolute; top: 0; bottom: 0; right: 0; width: min(600px, 100%);
   background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
   z-index: 8; display: flex; flex-direction: column; min-height: 0;
@@ -303,11 +239,7 @@
   color: var(--muted); font-family: var(--mono); font-size: 12px; padding: 0 2px; }
 .ov-drawer-close:hover { color: var(--text); }
 
-/* Styles the 3D library injects as <style>: their hashes are declared in
-   the CSP (ui.py) for a clean console, so both apply — our copies come
-   first by specificity (`#app`), the interface's identity wins. The scene's
-   navigation bar is turned off (showNavInfo(false)); its rule remains, for
-   completeness. */
+/* Injected 3D library <style> hashes are CSP-allowed, so #app overrides by specificity. */
 #app .scene-container { position: relative; }
 #app .scene-container canvas:focus { outline: none; }
 #app .scene-nav-info {
@@ -329,8 +261,6 @@
 #app .scene-container .grabbable { cursor: move; cursor: grab; }
 #app .scene-container .grabbable:active { cursor: grabbing; }
 
-/* The face view of the forest: black ground in the dark themes, paper in the light one. Gold
-   is the human's. */
 :root {
   --face-ground: #000;
   --face-text: #cfeee4;

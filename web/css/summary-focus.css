@@ -1,5 +1,3 @@
-/* Inline summary accordion controls & sticky bar (paired with css/thread-messages.css). */
-
 .msg-summary-main {
   flex: 1 1 auto;
   min-width: 0;
@@ -109,11 +107,7 @@
   background: var(--bg);
 }
 
-/* Editorial Focus reading sheet (Hybrid A + C for summarized long messages: js/messages/summary-focus-sheet.js).
-   All colors come from WCAG-verified theme tokens in odea.css (zero raw colors, zero --chart-*
-   on text `color:`). z-index (95) stays strictly below viewer.css (.video-view z-index: 100) so
-   Mermaid diagrams and images open fullscreen ABOVE the Focus sheet without closing it. */
-
+/* z-index 95 stays below .video-view (100 in viewer.css) so fullscreen media opens above this sheet. */
 .sfs-veil {
   position: fixed;
   inset: 0;

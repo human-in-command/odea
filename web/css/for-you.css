@@ -1,21 +1,7 @@
-/* ===== For You =====
-   Full width. A single column — the decision takes the whole width; the
-   title and its sentence on one line, the time on the right; the alerts as pills
-   under the title; the two-action requests remain cards, under the decision.
-   Without a decision, a single line and the threads stretch below. The list and
-   the card of the open question are in for-you-frieze.css. */
 #view-pourtoi { padding-top: 26px; }
-/* the 3fr/2fr grid gives way to one column — the decision card occupies
-   everything, the threads below. */
 .pt-layout { display: flex; flex-direction: column; }
-/* the decision part is centred, 880 px at most — it had been left across
-   the whole width; the threads, below, stay full width. At 880 px, the
-   narrower phone screen sees no change. */
 .pt-main { width: 100%; max-width: 880px; margin-inline: auto; }
 .pt-bottom { margin-top: 22px; contain: layout style; }
-/* the welcome of someone who arrives (for-you.js, `welcomeCard`). */
-/* Consistent executive header: stacked title + subtitle on the left, live timestamp
-   on the right, bottom hairline — identical geometry whether empty or carrying cards. */
 .pt-hero {
   display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between;
   gap: 8px 20px; width: 100%;
@@ -32,11 +18,6 @@
   letter-spacing: .04em; white-space: nowrap; }
 .pt-fresh.err { color: var(--bad); }
 
-/* The pill row: "Next" — the following decisions, a click puts them on top
-   — then the alerts of the former right column (connection from a new
-   address, enrollment, short code, context, documents), the most useful
-   action on click, the detail in a tooltip. Hidden on the phone: the stack
-   and the cards below are enough. */
 .pt-then { display: flex; flex-wrap: nowrap; align-items: baseline; gap: 10px; margin: 0 2px 14px; }
 .pt-then[hidden] { display: none; }
 .pt-then:empty { display: none; }
@@ -51,16 +32,11 @@
 .pt-pill.warn { color: var(--warn); border-color: rgba(var(--warn-rgb),.45);
   background: rgba(var(--warn-rgb),.06); }
 .pt-pill.warn .pt-pill-m { color: inherit; opacity: .85; }
-/* the line alert (no more ⚠ character), at the text size. */
 .pt-pill .pt-icon { width: 14px; height: 14px; flex: none; }
-/* Requests that carry two actions (compact, enter, handoff): cards under
-   the decision, desktop as phone. */
 .pt-steps { display: flex; flex-direction: column; gap: 14px; margin-top: 2px; }
 .pt-steps:empty { display: none; }
-/* Alerts as full cards: phone only. */
 .pt-sides { display: none; }
 
-/* -- The card of a decision -- */
 .pt-stack { display: flex; flex-direction: column; gap: 14px; }
 
 .pt-scene { position: relative; }
@@ -86,14 +62,10 @@
 .pt-cage { margin-left: auto; flex: none; font: 11.5px var(--mono); color: var(--faint); }
 .pt-cwho .pt-late { flex: none; font-size: 11px; }
 .pt-card .pt-qaddr { margin: -10px 0 0 37px; }
-/* a real title only, at 17 px — a running sentence ("Le problème : …")
-   stays in the body, at the text size. */
 .pt-ctitle { font-size: 17px; line-height: 1.35; letter-spacing: -.015em; font-weight: 650;
   color: var(--text-strong); overflow-wrap: anywhere; }
 .pt-cbody { position: relative; color: var(--muted); }
 
-/* the options on three columns (one per line on the phone) — the card takes
-   the whole width. */
 .pt-copts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .pt-copts:has(> :only-child) { grid-template-columns: minmax(0, 1fr); }
 .pt-copts:has(> :nth-child(2):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -108,12 +80,7 @@
 .pt-copt-t { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .pt-copt-l { display: block; }
 .pt-copt-d { display: block; font-weight: 400; font-size: 12.5px; color: var(--muted); margin-top: 2px; }
-/* The recommendation only points — a thin accent edge, an outlined key, the small
-   badge. The solid colors below belong to the choice, never to the advice: a resting
-   recommendation must never wear the clothes of a selection. */
-/* The recommended option keeps its grid column; its badge sits on a line of its own
-   above the key and the text (no box, the text alone). The title keeps flex: 1 with
-   min-width: 0, so it stays beside the key and never wraps under it. */
+/* Keep resting recommendation visually distinct from a chosen option (no solid fill). */
 .pt-copt.reco { border-color: rgba(var(--accent-rgb),.42); background: rgba(var(--accent-rgb),.05);
   box-shadow: none; flex-wrap: wrap; row-gap: 4px; }
 .pt-copt.reco .pt-k { background: transparent; color: var(--accent); border-color: rgba(var(--accent-rgb),.5); }
@@ -122,12 +89,9 @@
   background: rgba(var(--accent-rgb),.12); border: 1px solid rgba(var(--accent-rgb),.35);
   border-radius: 4px; font: 600 9.5px var(--mono); letter-spacing: .1em;
   text-transform: uppercase; color: var(--accent); white-space: nowrap; }
-/* the chosen option — the key fills with a check, the edge and the fill go solid;
-   it waits to be sent, nothing has left as long as "Send" (or Enter) has not said yes. */
 .pt-copt.chosen { border-color: var(--accent-2); background: rgba(var(--accent-2-rgb),.16);
   box-shadow: inset 0 0 0 1px var(--accent-2); }
 .pt-copt.chosen .pt-k { background: var(--accent-2); color: var(--on-accent); border-color: transparent; }
-/* "Several choices": touching ticks. */
 .pt-card.multi .pt-copt { padding-right: 46px; }
 .pt-card.multi .pt-copt::after { content: ''; position: absolute; right: 14px; top: 50%; width: 18px; height: 18px;
   margin-top: -9px; border-radius: 6px; border: 1.5px solid var(--ligne-forte); background: var(--bg);
@@ -136,8 +100,6 @@
   box-shadow: inset 0 0 0 1px var(--accent); }
 .pt-copt.checked .pt-k { background: var(--accent); color: var(--on-accent); border-color: transparent; }
 .pt-card.multi .pt-copt.checked::after { content: '✓'; border-color: var(--accent); background: var(--accent); }
-/* The tap confirms: the check pops, the fill settles from a brighter tint — a
-   breath, nothing more. Who asks for less motion gets the state without the motion. */
 @keyframes pt-opt-pop { 0% { transform: scale(1); } 45% { transform: scale(1.18); } 100% { transform: scale(1); } }
 @keyframes pt-opt-flash-single { from { background-color: rgba(var(--accent-2-rgb),.3); } }
 @keyframes pt-opt-flash-multi { from { background-color: rgba(var(--accent-rgb),.32); } }
@@ -149,10 +111,6 @@
   .pt-copt.chosen, .pt-copt.checked, .pt-copt.chosen .pt-k,
   .pt-card.multi .pt-copt.checked::after { animation: none; }
 }
-/* The free text, always under the options (as in the thread screen): the
-   previous form, without repeating the header or the question; its hidden
-   boxes follow the big buttons; "several choices" and "close" in a discreet
-   line under the text. */
 .pt-free .pt-q { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; background: none; border: none; }
 .pt-free .pt-qauthor, .pt-free .pt-qaddr, .pt-free .pt-q > .pt-qtext, .pt-free .pt-qopts,
 .pt-free .pt-qhead > .pt-qmeta, .pt-free .pt-qhead > .pt-late { display: none; }
@@ -163,17 +121,13 @@
 .pt-multi-b { font-size: 12.5px; color: var(--faint); padding: 4px 2px; }
 .pt-multi-b:hover, .pt-multi-b[aria-pressed="true"] { color: var(--accent); }
 .pt-free .pt-gone { margin-top: 0; }
-/* Once something is chosen, "Send" stays in sight: on a card taller than the
-   screen, the answer zone sticks to the bottom edge, over the options. */
 .pt-card:has(.pt-copt.chosen, .pt-copt.checked) > .pt-free { position: sticky; bottom: 0; z-index: 1;
   padding-block: 8px; background: var(--panel); }
 .pt-q-thread:has(.pt-opt input:checked) > .pt-reply { position: sticky; bottom: 0; z-index: 1;
   padding-block: 8px; background: var(--panel); }
-/* "Send B" carries the reminder of the two keys. */
 .pt-reply .btn.primary.with-choice { flex-direction: column; align-items: center; gap: 1px; line-height: 1.25; }
 .pt-env-hint { display: block; font-size: 10.5px; font-weight: 400; letter-spacing: .02em; opacity: .8; }
 
-/* The stamp of a swipe, or of a sent answer. */
 .pt-stamp { display: none; position: absolute; top: 22px; right: 18px; z-index: 3; padding: 5px 12px;
   border-radius: 10px; border: 2px solid currentColor; font: 700 14px var(--mono); letter-spacing: .12em;
   text-transform: uppercase; transform: rotate(9deg); background: rgba(var(--bg-rgb),.88); pointer-events: none; }
@@ -185,7 +139,6 @@
 .pt-card[data-vers="tard"] { border-color: rgba(var(--warn-rgb),.6); }
 .pt-card.sent { border-color: rgba(var(--live-rgb),.55); }
 
-/* The actions under the card. */
 .pt-actions { display: flex; justify-content: center; gap: 28px; padding: 2px 0; }
 .pt-g { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 76px;
   font-size: 11.5px; color: var(--faint); }
@@ -208,7 +161,6 @@
 .pt-g:focus-visible { outline: none; }
 .pt-g:focus-visible .pt-circle { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-/* The end tick (the owner's request). */
 .pt-end { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
   text-align: center; padding: 34px 20px 30px; border-radius: 22px; border: 1px solid var(--edging);
   background: var(--panel); }
@@ -224,7 +176,6 @@
     border-color: rgba(var(--accent-2-rgb),.6); color: var(--accent-2); }
 }
 
-/* Threads, folded under the decisions. */
 .pt-threadshead { display: flex; align-items: baseline; gap: 10px; width: 100%; padding: 12px 2px;
   border-top: 1px solid var(--edging); text-align: left; font: 600 11px var(--mono); letter-spacing: .14em;
   text-transform: uppercase; color: var(--muted); }
@@ -232,19 +183,14 @@
 .pt-threadshead .sub { letter-spacing: 0; text-transform: none; color: var(--faint); font-weight: 400; }
 .pt-filsnv { letter-spacing: 0; text-transform: none; font-weight: 600; color: var(--accent-2); }
 .pt-threadshead[aria-expanded="true"] { margin-bottom: 6px; }
-/* "Your threads" is a section title, not clickable — the former header
-   folded the whole list in one click. No more chevron, no more hover
-   states; the gap above the cards. */
 .pt-threadshead.titre { cursor: default; margin-bottom: 6px; }
 .pt-threadshead.titre:hover, .pt-threadshead.titre:hover .sub { color: inherit; }
 .pt-threadshead.titre:hover .pt-filsnv { color: var(--accent-2); }
-/* the "réveil 09/11 09:00" pill of a thread card. */
 .pt-frev { flex: none; display: inline-flex; align-items: center; gap: 5px;
   padding: 2px 10px; border: 1px solid rgba(var(--accent-2-rgb),.45); border-radius: 999px;
   font-family: var(--mono); font-size: 11px; color: var(--accent-2); cursor: help; }
 .pt-frev .ic-clock { width: 12px; height: 12px; }
 
-/* Phone: the title steps aside for the card while a question waits. */
 @media (max-width: 640px) {
   #view-pourtoi { padding-top: 12px; }
   .pt-main { width: 100%; min-width: 0; }
@@ -258,18 +204,10 @@
 .pt-goal.none { color: var(--faint); font-style: italic; }
 .pt-gact { align-items: center; margin-top: 14px; }
 
-/* A question. */
-/* Each question in its card: one sees where one ends and the next begins. */
 .pt-q { background: var(--bg); border: 1px solid var(--line); border-radius: 10px;
   padding: 14px 16px; margin-top: 8px; }
 .pt-q.envoi { opacity: .55; pointer-events: none; }
-/* The text of the question, rendered like messages: the engine produces
-   titles, lists, pre, inline code, bold and tables — the global reset left
-   them bare (bullets without indentation, titles without air), and the
-   container's 600 weight drowned the **bold**: the font only has 400 and
-   700, everything rendered Bold. The styles take up msg-body, compact: the
-   card is narrower than the thread, and stays a card — the table scrolls on
-   its own in .table-wrap, never the page. */
+/* Re-apply list/heading spacing cleared by global reset; avoid 600 weight since shipped font only has 400/700. */
 .pt-qtext { font-size: 14.5px; line-height: 1.55; color: var(--text-vivid); overflow-wrap: anywhere; }
 .pt-qtext p { margin: 0 0 8px; } .pt-qtext p:last-child { margin-bottom: 0; }
 .pt-qtext a { color: var(--accent); }
@@ -297,11 +235,7 @@
 .pt-qtext .table-wrap { overflow-x: auto; margin: 8px 0; }
 .pt-qtext .table-wrap:last-child { margin-bottom: 0; }
 .pt-qtext table { border-collapse: collapse; }
-/* in "For You", the table keeps its normal size (ajusterEchelle spares the
-   view); cells wrap between words — never in the middle of a word (the
-   container's `anywhere` is neutralized) — and the table only scrolls if it
-   really does not fit. A floor on long text columns (`col-long`, set by
-   tableEl) avoids one-word-per-line columns. */
+/* Reset overflow-wrap to normal on table cells so words do not break mid-word inside .pt-qtext. */
 .pt-qtext th, .pt-qtext td { border: 1px solid var(--line); background: var(--panel-2);
   padding: 4px 9px; text-align: left; vertical-align: top; white-space: normal; overflow-wrap: normal; }
 .pt-qtext td.col-long { min-width: 10em; }
@@ -313,12 +247,7 @@
 .pt-late { color: var(--bad); background: none; border: 1px solid rgba(var(--bad-rgb),.45); }
 .pt-fill { flex: 1; }
 .pt-qopts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-/* the native checkbox, hidden, lives INSIDE its label — without a
-   positioned parent, it was placed relative to the page body, sometimes
-   thousands of px under the screen: the document overflowed because of it,
-   and the focus the click on the label gives it made the whole page scroll
-   (answering in the thread moved the screen up, the header went out, the
-   bottom turned black). */
+/* position: relative traps the hidden native input inside its label so focus never scrolls the page. */
 .pt-opt { position: relative; display: flex; align-items: center; gap: 8px; padding: 4px 10px 4px 5px; max-width: 100%;
   border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2);
   cursor: pointer; transition: border-color .12s, background .12s; }
@@ -343,37 +272,25 @@
 .pt-text:focus { outline: none; border-color: var(--accent); }
 .pt-close { font-size: 12.5px; color: var(--faint); padding: 4px 2px; }
 .pt-close:hover { color: var(--bad); }
-/* Optional closing note, visible under the card: it leaves with the close when filled. */
 .pt-close-note { display: block; width: 100%; margin-top: 6px; background: var(--bg);
   border: 1px dashed var(--line); border-radius: 10px; color: var(--text);
   font: inherit; font-size: 13px; padding: 7px 12px; }
 .pt-close-note:focus { outline: none; border-color: var(--accent); border-style: solid; }
-/* discreet "More concise" / "More context" follow-ups. */
 .pt-relance { min-height: 28px; padding: 0 8px; font-size: 12px; }
 .pt-qstat:empty { display: none; }
 .pt-gone { color: var(--live); font-size: 13.5px; padding: 8px 12px; margin-top: 8px;
   border: 1px dashed rgba(var(--live-rgb),.35); border-radius: 10px; }
-/* A question settled elsewhere (answered or withdrawn, #709): readable but
-   greyed under a veil, no answer controls, one click dismisses it. */
 .pt-q.pt-resolved > :not(.pt-resolved-bar) { opacity: .55; }
 .pt-resolved-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px;
   margin-top: 10px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 10px;
   background: var(--panel-2); }
 .pt-resolved-t { flex: 1 1 auto; min-width: 0; font-size: 13px; color: var(--muted); }
 
-/* The user's threads: grid without a question, right column otherwise. */
-/* the thread cards stretch across the whole width — as many columns of at
-   least 380 px as the screen holds (auto-fit: two threads fill the line, no
-   void on the right). */
 .pt-threads { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 14px; }
-/* on the phone, a column at the screen width — the 380 px floor overflowed
-   by 34 px at 360 and made the page sway. */
+/* Drop 380 px column floor on mobile so 360 px viewports do not overflow horizontally. */
 @media (max-width: 640px) { .pt-threads { grid-template-columns: minmax(0, 1fr); } }
 .pt-thread { margin: 0; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px;
   border-radius: 12px; cursor: pointer; transition: border-color .12s; }
-/* The whole card opens the thread: discreet edge on hover, same family as
-   the answer options; the field keeps its text cursor, and keyboard focus
-   carries the accent of the other controls. */
 .pt-thread:hover { border-color: rgba(var(--accent-rgb),.45); }
 .pt-thread:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .pt-thread .pt-text { cursor: text; }
@@ -387,7 +304,7 @@
 .pt-xt { font-size: 13.5px; color: var(--muted); margin-top: 2px; line-height: 1.45;
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 
-/* Halo & redesign overrides for For You (moved verbatim to preserve cascade). */
+/* Placed after base rules to preserve cascade order. */
 .pt-h1 { font-size: 30px; font-weight: 650; letter-spacing: -.03em; background: none; color: var(--text); -webkit-background-clip: border-box; background-clip: border-box; }
 .pt-thread { background: var(--panel); border: 1px solid var(--edging); border-radius: 16px; box-shadow: inset 0 1px 0 var(--glass-reflection), 0 1px 2px rgba(var(--shadow-rgb),.3), 0 12px 32px -14px rgba(var(--shadow-rgb),.55); transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease; }
 .pt-thread:hover { border-color: rgba(var(--accent-rgb),.45); transform: translateY(-1px); box-shadow: inset 0 1px 0 var(--glass-reflection), 0 0 0 1px rgba(var(--accent-rgb),.45), 0 18px 40px -20px rgba(var(--accent-rgb),.55); }

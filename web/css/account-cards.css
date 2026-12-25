@@ -1,9 +1,7 @@
-/* Machines: the folds of a machine (its identities, its token and revocation). */
 .mquiet, .mtoken { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
 .mquiet > summary, .mtoken > summary { cursor: pointer; font-size: 12.5px; color: var(--faint);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mquiet > summary:hover, .mtoken > summary:hover { color: var(--text); }
-/* the "Remove…" action on the card, the folded list of removed machines. */
 .mwithdrawal p { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.45; }
 .mwithdrawal .mcounter { align-self: flex-end; font-family: var(--mono); font-size: 11px; color: var(--faint); }
 .mwithdrawal .mcounter.full { color: var(--warn); }
@@ -17,9 +15,7 @@
 @media (max-width: 640px) {
   .mwithdrawn .when { margin-left: 0; flex-basis: 100%; }
 }
-/* Connecting a machine: a line to paste. The lines
-   wrap instead of scrolling: on the phone, one sees the whole command
-   before copying it. */
+/* Wrap install commands so mobile users see the full command before copying. */
 .inst-rest { font-family: var(--mono); font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .inst-line { margin-top: 12px; }
 .inst-os { font-family: var(--mono); font-size: 11px; color: var(--faint); margin-bottom: 4px; }
@@ -28,20 +24,15 @@
   white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; }
 .inst-line .actions { margin-top: 6px; align-items: center; }
 .inst-actions { border-top: 1px solid var(--line); padding-top: 10px; }
-/* Hover in the scene: the neighbourhood keeps its names, in front; the rest
-   fades away. */
 .glabel.far { opacity: .12; }
-/* during a replay, what has not spoken yet over the period */
 .glabel.absent { opacity: .35; }
 .glabel.voisin { color: var(--text); background: rgba(var(--bg-rgb),.88); border-color: rgba(var(--neighbor-rgb),.6); }
-/* Message arrived while reading. */
 .msg.neuf { animation: fresh 1.6s ease-out; }
 @keyframes fresh { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 .version-banner { position: fixed; right: 18px; bottom: 18px; z-index: 50; display: flex; gap: 12px;
   align-items: center; background: var(--panel-2); border: 1px solid var(--accent); border-radius: 10px;
   padding: 10px 12px 10px 16px; font-size: 13.5px; box-shadow: 0 6px 24px rgba(var(--shadow-rgb),.4); }
 
-/* New messages since the last reading. */
 .nouveau { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--faint); align-self: center; }
 .nouveau.fort {
   width: auto; height: auto; display: inline-flex; align-items: center;
@@ -54,28 +45,20 @@
   padding: 2px 8.5px; line-height: 1.25;
 }
 
-/* The remarks already made on a document (and their answers), under the
-   reading, above the "Remark" field: the messages as in the thread, without
-   the "On the document" pill (we are there). */
 .doc-remarks { margin-top: 26px; }
 .doc-remarks .section-title { margin: 2px 0 10px; }
 .doc-remarks .doc-ref { display: none; }
 .doc-rem-empty { font-size: 13px; }
-/* A message that is too long (rather than maxlength, which cut without
-   warning). */
+/* Show length warning instead of silent maxlength truncation. */
 .cmp-too-many { font-size: 12.5px; color: var(--bad); margin-top: 6px; }
 .cmp-too-many:empty { display: none; }
 
-/* The card of a pending permission: css/permissions.css. */
-/* Reconnect from the card of a cut-off tool. */
 .pt-reco .pt-compact-actions { flex-wrap: wrap; gap: 10px; }
 .pt-reco-link { font-weight: 600; }
 .pt-reco-code { flex: 1 1 18em; min-width: 0; font-family: var(--mono); font-size: 13px; }
 .pt-reco-echec { color: var(--bad); }
 .pt-reco-ok { color: var(--live); font-weight: 600; }
 
-/* the label of a session in the scene — state pill (same code as .lm),
-   name, context percentage. */
 .glabel .gl-st { display: inline-block; width: 7px; height: 7px; border-radius: 50%;
   border: 1.5px solid var(--faint); margin-right: 5px; vertical-align: 0; }
 .glabel .gl-st.ecoute { background: var(--live); border-color: var(--live); }
@@ -85,16 +68,12 @@
 .glabel .gl-jg.moyen { color: var(--warn); }
 .glabel .gl-jg.haut { color: var(--bad); }
 .glabel .gl-jg.perimee { color: var(--faint); }
-/* the said failure (discreet red) and the total (dull) on the scene. */
 .glabel .gl-jg.echec { color: var(--bad); background: transparent; }
 .glabel .gl-jg.cumul { color: var(--muted); background: transparent; }
 .gtip .tt-warn { margin-top: 5px; font-size: 12px; color: var(--warn); }
 
-/* spawn a session from the thread. */
 .lc-brief { resize: vertical; min-height: 64px; }
 
-/* the "Machines" view; its cards and its plans live under "Machines as
-   cards". */
 .tag.nonoff { color: var(--warn); border-color: rgba(var(--warn-rgb),.4); }
 .warn-line { color: var(--warn); }
 .account-summary { font-size: 12.5px; color: var(--muted); }
@@ -111,8 +90,7 @@
 .inv-actions { display: flex; gap: 6px; margin-left: auto; }
 .inv-actions .btn.small { min-height: 28px; padding: 0 10px; font-size: 12px; }
 .inv-line.a-confirmer { box-shadow: inset 2px 0 0 var(--warn); padding-left: 8px; }
-/* excluded: the text steps down to --muted (full opacity keeps 4.5:1), the
-   name loses its weight and the state tag says it without colour (GH #3). */
+/* Keep full opacity on --muted for >= 4.5:1 contrast; state tag avoids color-only cue (GH #3). */
 .inv-line.exclu .inv-what, .inv-line.exclu .inv-what b { color: var(--muted); font-weight: 500; }
 .inv-msg { flex-basis: 100%; }
 .inv-msg:empty { display: none; }
@@ -121,7 +99,6 @@
 .dp-slot input, .dp-option input { flex: 0 0 auto; width: 16px; height: 16px; margin: 1px 0 0;
   accent-color: var(--accent); }
 .dp-slot input:disabled, .dp-option input:disabled { cursor: not-allowed; }
-/* The owner's marks on an account: ZDR yes / no, supervised. */
 .cp-marks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 8px 0 2px; }
 .cp-mark-group { display: inline-flex; align-items: center; gap: 4px; }
 .cp-mark-name { font: 500 11.5px var(--sans); color: var(--muted); margin-right: 2px; }
@@ -132,8 +109,6 @@
 .cp-mark:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .cp-mark.on { border-style: solid; border-color: var(--muted); background: var(--panel-2); color: var(--text); font-weight: 600; }
 .cp-mark:disabled { opacity: .5; cursor: not-allowed; }
-/* A suspended account's card reads as out of play, like its header item: greyed out, one
-   thin neutral line on its name. Its figures and toggles stay legible. */
 .card.cp.is-suspended .cp-name { color: var(--faint); text-decoration: line-through 1px; }
 :is(#view-postes, #view-abonnements) .card.cp.is-suspended .cp-logo { background: var(--panel-2); color: var(--faint); box-shadow: none; }
 :is(#view-postes, #view-abonnements) .card.cp.is-suspended .cp-fen .cp-fen-h b { color: var(--faint); }
@@ -145,8 +120,6 @@
 .dp-ignores > summary { cursor: pointer; }
 .dp-ignores { margin-top: 6px; }
 .dp-option { font-size: 12.5px; color: var(--text); flex: 0 1 auto; }
-/* ticked but missing from disk — the name greyed, the box stays filled (it
-   can be unticked), the reason readable below. */
 .dp-line.manquant .inv-what, .dp-line.manquant .inv-what b { color: var(--muted); font-weight: 500; font-style: italic; }
 .dp-line.manquant .dp-note { color: var(--muted); }
 @media (pointer: coarse) {
@@ -154,7 +127,6 @@
   .dp-slot input, .dp-option input { width: 20px; height: 20px; margin: 0; }
   .cp-manual, .cp-suspend, .cp-mark { min-height: 44px; padding: 0 12px; font-size: 12.5px; }
 }
-/* Attach a local account to another ("same account as…"). */
 .cpt-attaches { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
 .cpt-attach { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
 .cpt-attach .btn.small { min-height: 28px; padding: 0 10px; font-size: 12px; }
@@ -168,8 +140,6 @@
   .inv-actions .btn.small, .cpt-attach .btn.small, .cpt-sel { min-height: 44px; }
 }
 
-/* nudge the silent sessions (Sessions). The button is placed on the right
-   of the title; the panel lists the threads before sending. */
 .pt-hero { flex-wrap: wrap; }
 .pt-silent-b { margin-left: auto; align-self: center; }
 .pt-silent { margin: -6px 2px 18px; }
@@ -191,10 +161,6 @@
 .pt-mu-note { font-size: 12px; margin-top: 10px; }
 .pt-mu-act { justify-content: flex-end; margin-top: 10px; }
 
-/* ===== Machines, Subscriptions as cards =====
-   Both share the page and title rules. The board of the Machines screen is in
-   css/machines.css; here, what its panels hold (connecting, details, administration). The
-   rules of the account cards (.cp) serve Subscriptions. */
 :is(#view-postes, #view-abonnements) .machines-page { max-width: 1340px; margin: 0 auto; padding: 10px 0 40px;
   display: flex; flex-direction: column; gap: 22px; }
 :is(#view-postes, #view-abonnements) .machines-title { display: flex; align-items: flex-end; gap: 22px; }
@@ -211,13 +177,10 @@
 #view-postes .mc-conn.vivant::before { content: ''; width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--live);
   animation: mc-rayonne 2.4s ease-out infinite; }
 @keyframes mc-rayonne { 0% { box-shadow: 0 0 0 0 rgba(var(--live-rgb),.55); } 70% { box-shadow: 0 0 0 6px rgba(var(--live-rgb),0); } 100% { box-shadow: 0 0 0 0 rgba(var(--live-rgb),0); } }
-/* "access cut" as an amber outline, not a filled pill —
-   intended specificity: it beats .tag.warn and #view-postes .mc-conn. */
+/* Intended specificity: beats .tag.warn and #view-postes .mc-conn for outline style. */
 #view-postes .tag.warn.mc-conn { background: none; border: 1px solid rgba(var(--warn-rgb),.45);
   color: var(--warn); font-size: 11px; border-radius: 6px; }
 
-/* connecting a machine, or "Reconnect" on one that no longer answers: a panel under the
-   heads of the board */
 #view-postes .mc-reconnect.mc-connect { border-top: 1px solid var(--line); padding: 14px 18px; }
 #view-postes .mc-connect-systems { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
 #view-postes .mc-connect-systems .btn[aria-pressed="true"]:not(:focus-visible) { outline: 2px solid var(--text); outline-offset: -2px; }
@@ -234,11 +197,7 @@
 }
 
 #view-postes .mc-flow { font-size: 12px; color: var(--muted); margin-top: 6px; }
-/* the option "Trust new projects" under the line of its root */
 #view-postes .mc-trust { margin: 0 0 4px 24px; }
-/* the administration of the machine, in its details: the state of its
-   token and a summary of its identities, the actions "Merge…" and "Remove…",
-   the fold "Token and revocation" (its detail, "Revoke…"), the identities folded */
 #view-postes .mc-admin { border-top: 1px solid var(--edging); padding-top: 12px;
   display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
 #view-postes .mc-admin-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
@@ -252,7 +211,6 @@
 #view-postes .mc-admin .idents { border-top: none; padding-top: 2px; }
 #view-postes .enr-card { margin: 0; }
 #view-postes .mwithdrawn-list { border: 1px dashed var(--line); border-radius: 14px; padding: 4px 18px; }
-/* -- the accounts, plans as large gauges (Subscriptions) -- */
 :is(#view-postes, #view-abonnements) .accounts-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr)); gap: 18px; }
 :is(#view-postes, #view-abonnements) .cp { margin: 0; padding: 20px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 :is(#view-postes, #view-abonnements) .cp-t { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; }
@@ -277,11 +235,8 @@
 :is(#view-postes, #view-abonnements) .cp-fen.haut .cp-fen-bar i { background: var(--bad); box-shadow: 0 0 10px rgba(var(--bad-rgb),.6); }
 [data-theme="clair"] :is(#view-postes, #view-abonnements) .cp-fen.haut .cp-fen-bar i { box-shadow: none; }
 :is(#view-postes, #view-abonnements) .cp-fen-remise { display: block; font: 11.5px var(--mono); color: var(--faint); }
-/* a subscription nothing measures: the place of its gauges, an outline and the fact, never
-   a warning color — nobody failed */
 :is(#view-postes, #view-abonnements) .cp-unmeasured { padding: 14px; border-radius: 14px; border: 1px dashed var(--line);
   font-size: 13px; color: var(--muted); }
-/* Local inference provider card: live readiness state and slot occupancy (`X/Y slots`). */
 :is(#view-postes, #view-abonnements) .cp-local { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
   gap: 8px 12px; padding: 12px 14px; border-radius: 14px; background: var(--panel-2); border: 1px solid var(--edging);
   min-width: 0; max-width: 100%; }
@@ -389,16 +344,13 @@
 @media (pointer: coarse) {
   .pt-reco-code, .cpt-sel, #view-abonnements .sp-model { font-size: 16px; }
 }
-/* The city: the name of a resting lead reads over the columns; a hover still steps it back.
-   Both outrank the resting card of the plain rendering. */
+/* Outrank resting plain card so resting lead labels remain legible over columns. */
 .ov-grid .rendered-plain .glabel.carte.lead.repos:not(.hovered) { opacity: 1; background: var(--panel); }
 .ov-grid .rendered-plain .glabel.carte.far.far:not(.hovered) { opacity: .12; }
-/* From afar a name of the city is only a name; a resting lead has no plate. */
 .ov-grid .glabel.agent.afar:not(.hovered) :is(.gl-st, .gl-pct, .gl-curve, .gl-job) { display: none; }
 .ov-grid .rendered-plain .glabel.carte.lead.repos.afar:not(.hovered) { background: rgba(var(--bg-rgb),.55); border-color: transparent; box-shadow: none; }
 .ov-grid .glabel.agent.afar::before, .ov-grid .glabel.agent.afar::after { display: none; }
 .ov-grid .glabel.hovered .gl-name[data-sign]::after { content: " · " attr(data-sign); font-weight: 400; color: var(--muted); }
-/* A thread of the human hangs over the city: its name wears their gold. */
 .ov-grid .rendered-plain .glabel.fil.golden { font-size: 13px; font-weight: 600; color: var(--text); background: rgba(var(--bg-rgb),.82); border: 1px solid var(--scene-humain-1); }
 
 .ov-grid #graph-wrap.rendered-circuit .glabel[data-circuit] { padding: 2px 8px; font-size: 12.5px; font-weight: 500; border-radius: 6px; background: var(--view-name-bg); border: 1px solid var(--view-name-border); color: var(--view-name-text); }
