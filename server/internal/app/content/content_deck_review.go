@@ -84,19 +84,15 @@ func (s *Service) DeckVersionView(ctx context.Context, actor domain.Actor, threa
 		return nil, err
 	}
 	humans := s.LoadOperatorHumanAgentIDs(ctx, actor.UserID, 0)
-	remarks, err := s.DeckRoundRemarks(ctx, actor, shown.ID, threadID, humans, version)
+	facts, err := s.stores.DeckBulk.ListDeckTurnFacts(ctx, []int64{shown.ID})
 	if err != nil {
 		return nil, err
 	}
-	var pending []int64
-	for _, rm := range remarks {
-		if rm.BlockID != nil {
-			pending = append(pending, *rm.BlockID)
-		}
-	}
+	open := facts[shown.ID].Blocks
 	return domain.NewDeckVersionView(domain.DeckVersionViewInput{
 		Shown: shown.Blocks, Base: base.Blocks, HumanAgentIDs: humans,
-		Sends: sends, PendingParts: pending, Version: version,
+		Sends: sends, Version: version,
+		PendingParts: domain.PendingParts(open, sends, version), RepliedParts: domain.RepliedParts(open, sends, version),
 	}), nil
 }
 

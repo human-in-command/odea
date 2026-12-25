@@ -32,3 +32,15 @@ func (h *Handler) listAsRead(ctx context.Context, rows []DeckInboxRow, toReview 
 	}
 	return previews, read, nil
 }
+
+func (it DeckInboxItem) unreadVersion() bool {
+	r := it.row
+	version := r.Round
+	if r.DeckState == "draft" {
+		version--
+	}
+	if version <= 1 || r.DeckState == "reviewed" || it.state == "filed" || r.Audience == "agents" || domain.DeckAnswered(r.DeckState, r.Round, r.AnsweredRound) {
+		return false
+	}
+	return r.OpenedAt == nil || (r.ReadyAt != nil && r.OpenedAt.Before(*r.ReadyAt))
+}

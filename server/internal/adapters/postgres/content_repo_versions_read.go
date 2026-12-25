@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -38,17 +39,25 @@ const versionsReadSQL = `
 	       att.name, att.content_type, att.size_bytes, CASE WHEN a.block_id IS NOT NULL THEN a.status ELSE v.status END,
 	       CASE WHEN w.panels IS NULL THEN 0 ELSE p.version END,
 	       (SELECT MIN(e.version) FROM block_versions e
-	        WHERE e.block_id = p.id AND e.version > p.version AND e.operation = 'edit')
+	        WHERE e.block_id = p.id AND e.version > p.version AND e.operation = 'edit'),
+	       COALESCE(a.by_agent, c.by_agent), COALESCE(a.at, c.at, v.at), COALESCE(ag.agent_type, c.agent_type)
 	FROM wanted w
 	LEFT JOIN placed p ON p.deck_id = w.deck_id
 	LEFT JOIN blocks b ON b.id = p.id
 	LEFT JOIN block_versions v ON v.block_id = p.id AND v.version = p.version
 	LEFT JOIN attachments att ON att.id = v.attachment_id
 	LEFT JOIN LATERAL (
-	    SELECT x.block_id, x.status FROM deck_round_answers x
+	    SELECT x.block_id, x.status, x.by_agent, x.at FROM deck_round_answers x
 	    WHERE x.deck_id = w.deck_id AND x.round = w.round AND x.block_id = p.id
 	    ORDER BY x.at DESC LIMIT 1
 	) a ON TRUE
+	LEFT JOIN agents ag ON ag.id = a.by_agent
+	LEFT JOIN LATERAL (
+	    SELECT s.by_agent, s.at, sa.agent_type FROM block_versions s JOIN agents sa ON sa.id = s.by_agent
+	    WHERE s.block_id = p.id AND s.version <= p.version AND s.operation = 'status'
+	      AND sa.agent_type = 'human' AND s.status = v.status
+	    ORDER BY s.version DESC LIMIT 1
+	) c ON TRUE
 	ORDER BY w.deck_id, p.position, p.id`
 
 func (r *ContentRepo) ListVersionsRead(ctx context.Context, rounds map[int64]int) (map[int64]domain.Deck, error) {
@@ -80,10 +89,13 @@ func scanVersionRead(rows pgx.Rows, out map[int64]domain.Deck) error {
 		b                       domain.Block
 		attName, attType        *string
 		recorded, firstEdit     *int
+		chosenBy                *int64
+		chosenAt                *time.Time
+		chooser                 *string
 	)
 	if err := rows.Scan(&deck.ID, &deck.Title, &deck.Question, &deck.Nature, &deckChoices,
 		&blockID, &kind, &b.PanelID, &stored, &b.Content, &b.Caption, &attID,
-		&attName, &attType, &attSize, &b.Status, &recorded, &firstEdit); err != nil {
+		&attName, &attType, &attSize, &b.Status, &recorded, &firstEdit, &chosenBy, &chosenAt, &chooser); err != nil {
 		return err
 	}
 	if read, ok := out[deck.ID]; ok {
@@ -104,6 +116,15 @@ func scanVersionRead(rows pgx.Rows, out map[int64]domain.Deck) error {
 		}
 		if firstEdit != nil {
 			b.FirstEdit = *firstEdit
+		}
+		if chosenBy != nil {
+			b.UpdatedBy = *chosenBy
+		}
+		if chosenAt != nil {
+			b.UpdatedAt = *chosenAt
+		}
+		if chooser != nil {
+			b.UpdatedByActor.AgentType = *chooser
 		}
 		columns := blockNullableColumns{attName: attName, attCT: attType, attSize: attSize}
 		if attName != nil {

@@ -21,6 +21,7 @@ type DeckVersionViewInput struct {
 	HumanAgentIDs []int64
 	Sends         []DeckSend
 	PendingParts  []int64
+	RepliedParts  []int64
 	Version       int
 }
 
@@ -58,10 +59,7 @@ func NewDeckVersionView(in DeckVersionViewInput) *DeckVersionView {
 			return IsBlockDecided(c.Status) && slices.Contains(in.HumanAgentIDs, c.UpdatedBy) &&
 				DeckAnswerUnsent(since, c.UpdatedAt, earlier)
 		}
-		replied := slices.ContainsFunc(b.Remarks, func(r BlockRemark) bool {
-			return r.Author.AgentType != "human" && r.At.After(*LastSendAt(earlier))
-		})
-		if !known || changedSince(then, b) || unsent(b) || unsent(then) || replied || slices.Contains(in.PendingParts, b.ID) {
+		if !known || changedSince(then, b) || unsent(b) || unsent(then) || slices.Contains(in.RepliedParts, b.ID) || slices.Contains(in.PendingParts, b.ID) {
 			kept[panel] = true
 		}
 	}
@@ -139,12 +137,26 @@ func VisibleBlocks(blocks []Block, view *DeckVersionView) []Block {
 	return slices.DeleteFunc(slices.Clone(blocks), func(b Block) bool { return slices.Contains(view.Hidden, b.ID) })
 }
 
-func PendingParts(blocks []Block, sends []DeckSend) []int64 {
+func PendingParts(blocks []Block, sends []DeckSend, version int) []int64 {
+	return partsRemarked(blocks, func(r BlockRemark) bool {
+		return IsHumanAgentType(r.Author.AgentType) && r.Round <= version && DeckAnswerUnsent(r.Round, r.At, sends)
+	})
+}
+
+func RepliedParts(blocks []Block, sends []DeckSend, version int) []int64 {
+	last := LastSendAt(slices.DeleteFunc(slices.Clone(sends), func(s DeckSend) bool { return s.Round >= version }))
+	if last == nil {
+		return nil
+	}
+	return partsRemarked(blocks, func(r BlockRemark) bool {
+		return !IsHumanAgentType(r.Author.AgentType) && r.At.After(*last)
+	})
+}
+
+func partsRemarked(blocks []Block, matches func(BlockRemark) bool) []int64 {
 	var parts []int64
 	for _, b := range blocks {
-		if slices.ContainsFunc(b.Remarks, func(r BlockRemark) bool {
-			return r.Author.AgentType == "human" && DeckAnswerUnsent(r.Round, r.At, sends)
-		}) {
+		if slices.ContainsFunc(b.Remarks, matches) {
 			parts = append(parts, b.ID)
 		}
 	}

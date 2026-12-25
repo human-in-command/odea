@@ -194,7 +194,7 @@ function createListActions({
     if (state.busy) return false;
     state.busy = true;
     try {
-      await api('POST', listPath(action), { ids: [docId] });
+      await api('POST', onVersion(listPath(action), state.doc?.round), { ids: [docId] });
     } catch (e) {
       state.busy = false;
       if (!state.unmounted) actionError(/** @type {Failure} */ (e));

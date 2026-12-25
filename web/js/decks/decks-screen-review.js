@@ -31,16 +31,16 @@ function drawRoundTabsOf(ctx) {
     newest: state.latestRound,
     selectedRound: state.selectedRound,
     heldRound: state.heldRound,
-    view: /** @type {import('./decks-version-pure.js').VersionView | undefined} */ (/** @type {any} */ (state.doc)?.version_view),
+    view: state.doc?.version_view,
   });
   roundTabsEl.hidden = !line;
   clear(roundTabsEl);
   if (!line) return;
-  const go = (/** @type {string} */ text, /** @type {number | null} */ selected) => {
+  const go = (/** @type {string} */ text, /** @type {number | null} */ selected, release = false) => {
     const b = h('button', { class: 'chip trv-round-tab', type: 'button', text });
     b.addEventListener('click', () => {
       state.selectedRound = selected;
-      if (selected === null) {
+      if (release) {
         state.heldRound = null;
         state.doc = null;
       }
@@ -55,7 +55,7 @@ function drawRoundTabsOf(ctx) {
     line.previous ? go(tp('te.version_previous'), line.previous) : null,
     line.reading ? go(tp('te.version_back'), null) : null,
     line.newer ? say(tp('te.version_newer')) : null,
-    line.newer ? go(tp('te.version_see'), null) : null,
+    line.newer ? go(tp('te.version_see'), null, true) : null,
     line.removed.length ? say(tp('te.version_removed', { list: line.removed.join(', ') })) : null,
   ].filter((x) => x !== null));
 }

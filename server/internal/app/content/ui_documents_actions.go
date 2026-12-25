@@ -22,6 +22,7 @@ type UIFileDocumentItem struct {
 	DeckID             int64
 	ThreadID           int64
 	AlreadyFiled       bool
+	PastVersion        bool
 	NotifyImmediate    bool
 	RecordNotification bool
 	SystemMessage      *UIDeckSystemMessage
@@ -92,24 +93,31 @@ func (s *Service) FileUIDocuments(ctx context.Context, in FileUIDocumentsInput) 
 	return res, nil
 }
 
-func (s *Service) fileSingleUIDocument(
-	ctx context.Context,
-	userID int64,
-	item UIFileDocumentItem,
-	now time.Time,
-) (*UIFileDocumentNotification, error) {
+func (s *Service) markUIDocumentFiled(ctx context.Context, userID int64, item UIFileDocumentItem, now time.Time) error {
 	if err := s.stores.UIDocActions.UpsertDeckReadMarker(ctx, userID, item.DeckID, now); err != nil {
-		return nil, err
+		return err
 	}
 	var signalledAt *time.Time
 	if item.NotifyImmediate {
 		signalledAt = &now
 	}
 	if err := s.stores.UIDocActions.UpdateDeckReadFiled(ctx, userID, item.DeckID, now, signalledAt); err != nil {
-		return nil, err
+		return err
 	}
-	if err := s.stores.UIDocActions.MarkHumanDeckReviewed(ctx, item.DeckID, item.SystemMessage != nil && !item.SystemMessage.EarlierOnly, now); err != nil {
-		return nil, err
+	answered := item.SystemMessage != nil && !item.SystemMessage.EarlierOnly
+	return s.stores.UIDocActions.MarkHumanDeckReviewed(ctx, item.DeckID, answered, now)
+}
+
+func (s *Service) fileSingleUIDocument(
+	ctx context.Context,
+	userID int64,
+	item UIFileDocumentItem,
+	now time.Time,
+) (*UIFileDocumentNotification, error) {
+	if !item.PastVersion {
+		if err := s.markUIDocumentFiled(ctx, userID, item, now); err != nil {
+			return nil, err
+		}
 	}
 	var msgID int64
 	if item.SystemMessage != nil {

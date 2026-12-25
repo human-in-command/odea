@@ -64,7 +64,8 @@ func TestTheNextVersionKeepsWhatTheReaderStillHasInHand(t *testing.T) {
 	replied := now(6)
 	replied.Remarks = []BlockRemark{{At: sentAt.Add(time.Hour), Author: ActorIdentity{AgentType: "claude"}}}
 	answeredSince := NewDeckVersionView(DeckVersionViewInput{
-		Base: []Block{quiet(6)}, Shown: []Block{replied}, Sends: []DeckSend{{Round: 1, At: sentAt}}, Version: 2,
+		Base: []Block{quiet(6)}, Shown: []Block{now(6)}, Sends: []DeckSend{{Round: 1, At: sentAt}}, Version: 2,
+		RepliedParts: RepliedParts([]Block{replied}, []DeckSend{{Round: 1, At: sentAt}}, 2),
 	})
 	if len(answeredSince.Hidden) != 0 || len(VisibleBlocks([]Block{replied}, view)) != 0 {
 		t.Errorf("a reply shows its panel: %+v", answeredSince)

@@ -311,7 +311,7 @@ func keepDeckView(item DeckInboxItem, view string) bool {
 	case "to_decide":
 		return item.turn == domain.DeckTurnHuman
 	default:
-		return item.turn == domain.DeckTurnHuman || (item.row.Audience != "agents" && item.row.Nature != "decide" && !answered)
+		return item.turn == domain.DeckTurnHuman || item.unreadVersion() || (item.row.Audience != "agents" && item.row.Nature != "decide" && !answered)
 	}
 }
 

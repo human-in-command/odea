@@ -82,6 +82,7 @@ func (h *Handler) loadFileRemarkPreps(
 	ctx context.Context,
 	actor domain.Actor,
 	orderedKnown []DeckInboxItem,
+	named *int,
 ) (int64, string, map[int64]fileRemarkPrep, error) {
 	remarkPreps := make(map[int64]fileRemarkPrep)
 	if !hasEligibleOpenHumanDeck(orderedKnown) || h.deps.ContentActions == nil || h.deps.LookupDeckActor == nil || h.deps.LoadThreadForDeckAction == nil {
@@ -104,7 +105,7 @@ func (h *Handler) loadFileRemarkPreps(
 		if dErr != nil {
 			continue
 		}
-		deck, dErr = h.deps.ContentActions.DeckOnScreen(ctx, actor, it.DeckThreadID(), deck, nil)
+		deck, dErr = h.deps.ContentActions.DeckOnScreen(ctx, actor, it.DeckThreadID(), deck, named)
 		if dErr != nil {
 			return 0, "", nil, dErr
 		}
@@ -129,8 +130,9 @@ func (h *Handler) prepareUIFileDocumentInputs(
 	ctx context.Context,
 	actor domain.Actor,
 	orderedKnown []DeckInboxItem,
+	named *int,
 ) ([]FileDocumentItem, map[int64]domain.Deck, error) {
-	humanAgentID, whoName, remarkPreps, err := h.loadFileRemarkPreps(ctx, actor, orderedKnown)
+	humanAgentID, whoName, remarkPreps, err := h.loadFileRemarkPreps(ctx, actor, orderedKnown, named)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -142,6 +144,7 @@ func (h *Handler) prepareUIFileDocumentInputs(
 			ThreadID:        it.DeckThreadID(),
 			AlreadyFiled:    it.DeckStateValue() == "filed",
 			NotifyImmediate: notifyImmediate,
+			PastVersion:     named != nil && *named < domain.ReaderRound(it.row.DeckState, it.row.Round, nil),
 		}
 		if !item.AlreadyFiled {
 			if prep, ok := remarkPreps[it.DeckRowID()]; ok && !prep.silent {
@@ -248,8 +251,14 @@ func (h *Handler) HandleUIFileDocuments(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	named, err := versionFiled(r, wanted)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+
 	orderedKnown, unknown := orderKnownDeckItems(wanted, items)
-	fileItems, filed, err := h.prepareUIFileDocumentInputs(r.Context(), actor, orderedKnown)
+	fileItems, filed, err := h.prepareUIFileDocumentInputs(r.Context(), actor, orderedKnown, named)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -400,4 +409,15 @@ func filedDeck(filed map[int64]domain.Deck, id int64) *domain.Deck {
 		return &d
 	}
 	return nil
+}
+
+func versionFiled(r *http.Request, wanted []int64) (*int, error) {
+	if len(wanted) != 1 || !r.URL.Query().Has("round") {
+		return nil, nil
+	}
+	n, err := httpx.ParsePositiveInt(r.URL.Query().Get("round"), "round")
+	if err != nil {
+		return nil, err
+	}
+	return &n, nil
 }

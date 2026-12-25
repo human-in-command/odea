@@ -151,7 +151,8 @@ func (s *Service) narrowToNewVersions(ctx context.Context, shown map[int64]domai
 		dk := shown[id]
 		view := domain.NewDeckVersionView(domain.DeckVersionViewInput{
 			Shown: dk.Blocks, Base: bases[id].Blocks, Sends: sends[id], Version: versions[id],
-			PendingParts: domain.PendingParts(dk.Blocks, sends[id]),
+			PendingParts: domain.PendingParts(dk.Blocks, sends[id], versions[id]),
+			RepliedParts: domain.RepliedParts(dk.Blocks, sends[id], versions[id]), HumanAgentIDs: humanChoosers(dk.Blocks, bases[id].Blocks),
 		})
 		if view != nil {
 			dk.Blocks = domain.VisibleBlocks(dk.Blocks, view)
@@ -159,6 +160,18 @@ func (s *Service) narrowToNewVersions(ctx context.Context, shown map[int64]domai
 		}
 	}
 	return narrowed, nil
+}
+
+func humanChoosers(sets ...[]domain.Block) []int64 {
+	var ids []int64
+	for _, blocks := range sets {
+		for _, b := range blocks {
+			if domain.IsHumanAgentType(b.UpdatedByActor.AgentType) {
+				ids = append(ids, b.UpdatedBy)
+			}
+		}
+	}
+	return ids
 }
 
 func (s *Service) VersionsReadUnderADraft(ctx context.Context, decks []domain.Deck) (map[int64]domain.Deck, error) {
@@ -190,7 +203,7 @@ func (s *Service) DeckTurn(ctx context.Context, actor domain.Actor, threadID int
 		}
 		filed = found && read.FiledAt != nil
 	}
-	if state == domain.DeckStateDraft {
+	if state == domain.DeckStateDraft || deck.Round > 1 {
 		deck.ThreadID = threadID
 		waits, err := s.DeckWaits(ctx, []domain.Deck{deck}, map[int64]bool{deck.ID: filed}, nil)
 		if err != nil {
