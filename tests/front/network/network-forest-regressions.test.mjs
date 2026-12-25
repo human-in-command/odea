@@ -98,6 +98,17 @@ test('a choice without keep does not change the kept rendering', () => {
   assert.deepEqual([...store], [...before], 'the kept choice is the same as before');
 });
 
+test('applyRendered without keep leaves the kept choice', () => {
+  scene(['working']);
+  renders.selectRendered('forest');
+  const before = new Map(store);
+  try {
+    applyRendered('city', undefined, { keep: false });
+  } catch {
+  }
+  assert.deepEqual([...store], [...before]);
+});
+
 test('a choice that keeps the rendering removes the note of the new forest from the host', () => {
   scene(['working']);
   let removed = 0;
