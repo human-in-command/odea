@@ -12,14 +12,27 @@ test('warm at 4 min 59 s, cold at 5 min 00 s and after, with a lifetime of 5 min
   assert.equal(sessionSign({ lastCallAt: new Date(NOW - 301_000).toISOString() }, 5, NOW), 'cold');
 });
 
-test('cold when the lifetime or the last call is unknown', () => {
-  assert.equal(sessionSign({ lastCallAt: ago(1) }, null, NOW), 'cold');
-  assert.equal(sessionSign({ lastCallAt: ago(1) }, undefined, NOW), 'cold');
-  assert.equal(sessionSign({ lastCallAt: ago(1) }, 0, NOW), 'cold');
-  assert.equal(sessionSign({ lastCallAt: null }, 5, NOW), 'cold');
-  assert.equal(sessionSign({ lastCallAt: 'not a date' }, 5, NOW), 'cold');
-  assert.equal(sessionSign({}, 5, NOW), 'cold');
-  assert.equal(sessionSign(null, 5, NOW), 'cold');
+test('an unknown lifetime keeps a resting session warm, however old its last call (#2497)', () => {
+  assert.equal(sessionSign({ lastCallAt: ago(1) }, null, NOW), 'warm');
+  assert.equal(sessionSign({ lastCallAt: ago(1) }, undefined, NOW), 'warm');
+  assert.equal(sessionSign({ lastCallAt: ago(1) }, 0, NOW), 'warm');
+  assert.equal(sessionSign({ lastCallAt: ago(1) }, -5, NOW), 'warm');
+  assert.equal(sessionSign({ lastCallAt: ago(1) }, Number.NaN, NOW), 'warm');
+  assert.equal(sessionSign({ lastCallAt: ago(600) }, null, NOW), 'warm');
+});
+
+test('a missing or unreadable last call keeps a resting session warm, with or without a lifetime (#2497)', () => {
+  assert.equal(sessionSign({ lastCallAt: null }, 5, NOW), 'warm');
+  assert.equal(sessionSign({ lastCallAt: 'not a date' }, 5, NOW), 'warm');
+  assert.equal(sessionSign({}, 5, NOW), 'warm');
+  assert.equal(sessionSign({}, null, NOW), 'warm');
+  assert.equal(sessionSign(null, 5, NOW), 'warm');
+  assert.equal(sessionSign(null, null, NOW), 'warm');
+});
+
+test('a known lifetime and a measured last call are the only way to cold, and it is confirmed expiry', () => {
+  assert.equal(sessionSign({ lastCallAt: ago(600) }, 5, NOW), 'cold');
+  assert.equal(sessionSign({ lastCallAt: ago(1) }, 5, NOW), 'warm');
 });
 
 test('hibernated wins over every other sign', () => {
@@ -30,7 +43,7 @@ test('hibernated wins over every other sign', () => {
 test('note needs a handoff waiting and a session at work; at rest it does not answer note', () => {
   assert.equal(sessionSign({ working: true, handoffAwaitingNote: true }, 5, NOW), 'note');
   assert.equal(sessionSign({ working: false, handoffAwaitingNote: true, lastCallAt: ago(1) }, 5, NOW), 'warm');
-  assert.equal(sessionSign({ working: false, handoffAwaitingNote: true }, 5, NOW), 'cold');
+  assert.equal(sessionSign({ working: false, handoffAwaitingNote: true }, 5, NOW), 'warm');
   assert.equal(sessionSign({ working: true, handoffAwaitingNote: false }, 5, NOW), 'working');
   assert.equal(sessionSign({ working: true }, 5, NOW), 'working');
 });
@@ -68,11 +81,17 @@ test('a served hibernated session is hibernated, as the city draws it, whatever 
   assert.equal(sessionSign(signFactsOf(served({ state: 'hibernated', hibernated: false }), false), 5, NOW), 'hibernated');
 });
 
-test('a served session with a failed measure falls back to its measured_at, and none to cold', () => {
+test('a served session with a failed measure falls back to its measured_at, and none stays warm (#2497)', () => {
   const failed = served({ metrics: { model: null, nature: 'session', state: 'failed', reason: 'x', measured_at: ago(1), context_used: null, context_max: null, percent: null } });
   assert.equal(sessionSign(signFactsOf(failed, false), 5, NOW), 'warm');
-  assert.equal(sessionSign(signFactsOf(served({ metrics: null }), false), 5, NOW), 'cold');
-  assert.equal(sessionSign(signFactsOf(null, false), 5, NOW), 'cold');
+  assert.equal(sessionSign(signFactsOf(served({ metrics: null }), false), 5, NOW), 'warm');
+  assert.equal(sessionSign(signFactsOf(null, false), 5, NOW), 'warm');
+});
+
+test('a served session on a provider-managed cache (no lifetime) stays warm at rest, long after its last call (#2497)', () => {
+  const longAgo = served({ metrics: { ...served().metrics, measured_for: ago(90), measured_at: ago(90) } });
+  assert.equal(sessionSign(signFactsOf(longAgo, false), null, NOW), 'warm');
+  assert.equal(sessionSign(signFactsOf(longAgo, false), undefined, NOW), 'warm');
 });
 
 test('a handoff never waits for its note in the served shape yet (#2393)', () => {

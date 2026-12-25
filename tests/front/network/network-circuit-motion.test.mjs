@@ -110,7 +110,7 @@ test('interrupted on its way down or to glass, a tower goes on from where it is'
 
 test('a handoff asked of a session not at work yet changes nothing', () => {
   const served = { state: 'active', handoff: { state: 'handoff_note' }, metrics: null };
-  assert.equal(sessionSign(signFactsOf(served, false), 60, 0), 'cold');
+  assert.equal(sessionSign(signFactsOf(served, false), 60, 0), 'warm');
   assert.equal(sessionSign(signFactsOf(served, true), 60, 0), 'note');
   assert.equal(sessionSign(signFactsOf({ state: 'active' }, true), 60, 0), 'working');
 });
