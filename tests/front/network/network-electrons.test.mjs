@@ -156,9 +156,9 @@ cas('a very long burst is bounded in time: one at a time, beyond attenteMaxMs ab
   const f = R.createQueue();
   R.schedule(f, Array.from({ length: 200 }, () => ({ lien: 'L', sens: 'envoi' })), 0);
   const debuts = f.electrons.map((x) => x.debut);
-  // un seul électron à la fois: le suivant part quand le précédent arrive
+  // one electron at a time: the next leaves when the previous arrives
   for (let i = 1; i < debuts.length; i++) assert.ok(debuts[i] >= debuts[i - 1] + O.tripMs);
-  // la attente ne dépasse pas attenteMaxMs; les suivants sont abandonnés, jamais groupés
+  // the wait never exceeds attenteMaxMs; excess electrons are dropped, never grouped
   assert.ok(Math.max(...debuts) <= O.attenteMaxMs);
   assert.ok(f.electrons.length <= O.parLienMax);
   assert.equal(f.electrons.length, Math.floor(O.attenteMaxMs / O.tripMs) + 1);
@@ -208,7 +208,7 @@ cas('the trail is much more visible than before (0.44) and fades toward the tail
     assert.ok(a[k].opaciteHalo < a[k - 1].opaciteHalo);
     assert.ok(a[k].opaciteCoeur > 0 && a[k].coeurPx > 0);
   }
-  assert.ok(a[O.trainee].opaciteCoeur >= 0.3, 'la queue reste visible');
+  assert.ok(a[O.trainee].opaciteCoeur >= 0.3, 'the trail tail stays visible');
 });
 
 cas('the last trail point stays larger than the old one', () => {
