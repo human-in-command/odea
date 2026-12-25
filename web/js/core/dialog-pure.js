@@ -1,8 +1,4 @@
 // @ts-check
-/*
- * Odea — dialog-pure.js:
- * DOM-free state and keyboard decision logic for the shared dialog module (`dialog.js`).
- */
 
 export const FOCUSABLE_SELECTOR = [
   'a[href]',
@@ -17,7 +13,6 @@ export const FOCUSABLE_SELECTOR = [
 export const DIALOG_ROLES = new Set(['dialog', 'alertdialog']);
 
 /**
- * Normalizes a dialog ARIA role to the closed set (`dialog` | `alertdialog`).
  * @param {string | undefined | null} role
  * @returns {'dialog' | 'alertdialog'}
  */
@@ -26,7 +21,6 @@ export function normalizeDialogRole(role) {
 }
 
 /**
- * Computes standard ARIA attributes for a dialog root element.
  * @param {{ role?: string | null, modal?: boolean, label?: string | null, labelledBy?: string | null, describedBy?: string | null }} [opts]
  * @returns {Record<string, string>}
  */
@@ -41,7 +35,6 @@ export function dialogAttributes(opts = {}) {
 }
 
 /**
- * Pushes or promotes a dialog entry to the top of the LIFO dialog stack.
  * @template {{ id: number | string }} T
  * @param {readonly T[]} stack
  * @param {T} entry
@@ -52,7 +45,6 @@ export function pushDialogEntry(stack, entry) {
 }
 
 /**
- * Removes a dialog entry by id from the stack.
  * @template {{ id: number | string }} T
  * @param {readonly T[]} stack
  * @param {number | string} id
@@ -63,7 +55,6 @@ export function removeDialogEntry(stack, id) {
 }
 
 /**
- * Returns the topmost open dialog entry, or null when the stack is empty.
  * @template {{ id: number | string }} T
  * @param {readonly T[]} stack
  * @returns {T | null}
@@ -73,7 +64,6 @@ export function topDialogEntry(stack) {
 }
 
 /**
- * Computes the next focusable index for a modal Tab / Shift+Tab focus trap.
  * @param {number} currentIndex
  * @param {number} count
  * @param {boolean} shiftKey
@@ -87,7 +77,6 @@ export function nextTabIndex(currentIndex, count, shiftKey) {
 }
 
 /**
- * Whether an element tag name is a text/form field where Escape may blur first.
  * @param {string | undefined | null} tagName
  * @returns {boolean}
  */
@@ -97,7 +86,6 @@ export function isFormFieldTag(tagName) {
 }
 
 /**
- * Pure keyboard decision for the active dialog on Escape and Tab.
  * @param {{ key: string, shiftKey?: boolean }} ev
  * @param {{
  *   isTop: boolean,

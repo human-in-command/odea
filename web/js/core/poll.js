@@ -1,11 +1,3 @@
-/*
- * Odea v2 — the user's interface, poll.js:
- * browser singleton wrapping poll-pure.js for all periodic network polls.
- *
- * When /api/v3/ui/events SSE is connected, call `setSseConnected(true)` to slow down or
- * pause redundant polling loops; call `setSseConnected(false)` on disconnect to restore
- * full polling cadences immediately.
- */
 
 import { inResumption } from './core.js';
 import { createPollRegistry } from './poll-pure.js';

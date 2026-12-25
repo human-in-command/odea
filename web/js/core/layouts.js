@@ -1,15 +1,3 @@
-/*
- * Odea v2 — interface, layouts.js:
- * the loans of the Teams screen (the user's agents lent to a team, each with Edit and
- * Remove), the read of the availabilities for a view, and the "Add a participant" selector
- * of a team thread. The edit form and the withdrawal strip live here; the sentences, the
- * request bodies and the rules: layout-pure.js (tested). The actions themselves are the
- * server's (routes/availability.py): nothing here decides who may do what, the server
- * answers 404 out of scope.
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
-
 /** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
 /** @typedef {import('./layout-pure.js').Availability} Availability */
 /** @typedef {import('./layout-pure.js').AgentOption} AgentOption */
@@ -20,11 +8,6 @@ import { unfilteredPath } from './context-filter-pure.js';
 import { stopByDefault, liaisonStop, changeBody, directionLabel, withdrawalText,
   toLocalField, expiryLabel, teamAgentOptions, teamHumanOptions, machineLentSummary } from './layout-pure.js';
 
-/**
- * The user's availabilities, read once for a view (the Machines screen, the Teams screen):
- * `{items}`, empty on a failure (old server, network): the loans simply do not show.
- * `opts`: the options of `api` (`{delayMs}`, the timeout of a poll).
- */
 /** @param {{delayMs?: number}} [opts] */
 export async function readDispositions(opts) {
   try {
@@ -38,10 +21,6 @@ function field(label, el, id) {
   return h('div', { class: 'field' }, h('label', { for: id, text: label }), el);
 }
 
-/**
- * The edit form of a loan: direction and expiry only. `fini()` after a successful PATCH,
- * `annuler()` closes the form; the server's answer decides, the view redraws from it.
- */
 /** @param {Availability} availability @param {() => void} fini @param {() => void} annuler */
 function form(availability, fini, annuler) {
   const id = `dispo-${availability.id}`;
@@ -72,10 +51,6 @@ function form(availability, fini, annuler) {
     msg);
 }
 
-/**
- * Withdrawal: a confirmation strip, "also stop the liaison" checked by default while it is
- * running. `fini()` redraws from the server's answer.
- */
 /** @param {Availability} availability @param {() => void} fini @param {() => void} annuler */
 function withdrawalStrip(availability, fini, annuler) {
   const msg = h('div', { class: 'pp-msg', role: 'status' });
@@ -89,8 +64,7 @@ function withdrawalStrip(availability, fini, annuler) {
       const filePath = liaisonStop(r.stop_liaison, stop.checked);
       if (filePath) {
         try { await api('POST', filePath, {}); } catch (e) {
-          if (e.status !== 401) { fini(); return; }   // withdrawn: the refused stop is read on the
-                                                      // Sessions view
+          if (e.status !== 401) { fini(); return; }
         }
       }
       fini();
@@ -108,12 +82,6 @@ function withdrawalStrip(availability, fini, annuler) {
     msg);
 }
 
-/**
- * The user's loans to one team, for the Manage drawer of the Teams screen: one line per
- * agent — its name, its machine, the end date or none — each with Edit and Remove. Nothing
- * else: no creation, no one else's agents. `loans`: `lentAgentLines`; `fini()` after a
- * successful action redraws from the server's answer.
- */
 /** @param {LentAgentLine[]|null|undefined} loans @param {() => void} fini */
 export function lentAgentsBlock(loans, fini) {
   const lines = (loans || []).map((loan) => {
@@ -136,10 +104,6 @@ export function lentAgentsBlock(loans, fini) {
     lines);
 }
 
-/**
- * Single discreet read-only summary line for a machine card on the Machines screen,
- * linking directly to the Teams view. Returns null when the machine has no shared agents.
- */
 /** @param {string|null|undefined} machineName @param {Availability[]|null|undefined} availabilities */
 export function machineLentSummaryLine(machineName, availabilities) {
   const summary = machineLentSummary(machineName, availabilities);
@@ -154,11 +118,6 @@ export function machineLentSummaryLine(machineName, availabilities) {
     h('a', { class: 'link', href: '/people', text: tp('disp.manage_in_teams') }));
 }
 
-/**
- * The "Add a participant" selector of a team thread: the team's humans first (by their
- * address `login@odea`), then its agents (`dispo:<n>`), never a machine. `alreadyNames`:
- * the humans already in the thread. Without the People screen (refused), agents only.
- */
 /** @param {number} teamId @param {Iterable<string>} [alreadyNames] @param {(string|AgentOption)[]|null} [alreadyAgents] */
 export async function teamCandidates(teamId, alreadyNames, alreadyAgents) {
   const [r, people] = await Promise.all([

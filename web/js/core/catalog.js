@@ -1,11 +1,3 @@
-/*
- * Odea v2 — the user's interface, catalog.js:
- * Fetches the read-only tool/provider/model catalog (`GET /api/v3/ui/catalog`) on
- * authenticated UI startup (using `core.js` ETag / `If-None-Match` revalidation) and
- * hydrates `core/tools.js`.
- *
- * Native ES module, no build tool.
- */
 
 import { api } from './core.js';
 import { unfilteredPath } from './context-filter-pure.js';
@@ -17,9 +9,6 @@ import { catalogVersion, hydrateCatalog } from './tools.js';
 let inFlight = null;
 
 /**
- * Fetches `GET /api/v3/ui/catalog` and hydrates `tools.js`.
- * Concurrent default calls coalesce; matching versions skip redundant re-hydration;
- * failures degrade silently to the pre-loaded fallback sheet.
  * @param {{
  *   read?: () => Promise<Reply<'GET /api/v3/ui/catalog'> | null>,
  *   onHydrated?: (catalog: Reply<'GET /api/v3/ui/catalog'>) => void,

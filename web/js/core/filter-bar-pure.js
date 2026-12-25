@@ -1,17 +1,8 @@
 // @ts-check
-/*
- * Odea — filter-bar-pure.js: the rules of the filter bar shared by the Usage, Documents and
- * Sessions screens (filter-bar.js draws it). Pure, tested by
- * tests/front/filter-bar.test.mjs.
- *
- * A dimension: `{ key, label, of(row) → value | values | null, name(value) → text, inline }`.
- * The state: `{ [key]: [value, …] }`. Within a dimension the values add up (OR); across
- * dimensions they narrow (AND).
- */
+
 // @ts-check
 
 /**
- * A filter dimension: how one facet of a row is read, named and shown.
  * @typedef {object} FilterDimension
  * @property {string} key
  * @property {string} label
@@ -20,10 +11,8 @@
  * @property {boolean} [inline]
  */
 
-/** The state of the bar: the chosen values of each dimension, keyed by dimension key. */
 /** @typedef {Record<string, string[]>} FilterState */
 
-/** The values a row holds in a dimension: none, one, or several. */
 /** @param {FilterDimension} dim @param {object} row @returns {string[]} */
 function valuesOf(dim, row) {
   const v = dim.of(row);
@@ -32,7 +21,6 @@ function valuesOf(dim, row) {
   return all.filter((x) => x != null && x !== '');
 }
 
-/** The state with one value added or removed. */
 /** @param {FilterState|null} state @param {string} key @param {string} value @returns {FilterState} */
 export function toggleValue(state, key, value) {
   const held = (state && state[key]) || [];
@@ -40,7 +28,6 @@ export function toggleValue(state, key, value) {
   return withValues(state, key, next);
 }
 
-/** The state with the values of one dimension replaced (an empty list clears it). */
 /** @param {FilterState|null} state @param {string} key @param {string[]|null} [values] @returns {FilterState} */
 export function withValues(state, key, values) {
   const out = { ...(state || {}) };
@@ -49,26 +36,18 @@ export function withValues(state, key, values) {
   return out;
 }
 
-/** Does the bar hold any filter? */
 /** @param {FilterState|null} state @returns {boolean} */
 export function hasFilters(state) {
   return Object.values(state || {}).some((values) => values.length > 0);
 }
 
-/** The rows that pass every dimension, `except` left out. */
 /** @param {object[]|null} rows @param {FilterDimension[]|null} dims @param {FilterState|null} state @param {string|null} [except] @returns {object[]} */
 export function applyFilters(rows, dims, state, except = null) {
   const on = (dims || []).filter((d) => d.key !== except && state && (state[d.key] || []).length);
-  // `on` only holds dimensions when a state is given: the guard just narrows the type.
   if (!on.length || !state) return [...(rows || [])];
   return (rows || []).filter((row) => on.every((d) => valuesOf(d, row).some((v) => state[d.key].includes(v))));
 }
 
-/**
- * The options of a dimension, as the other filters leave them: `{ value, label, count,
- * weight, on }`, the heaviest first. A chosen value stays in the list even when nothing
- * matches it any more (count 0): it must remain possible to let go of it.
- */
 /** @param {object[]|null} rows @param {FilterDimension[]|null} dims @param {FilterState|null} state @param {string} key @param {(row: object) => number} [weightOf] @returns {{value: string, label: string, count: number, weight: number, on: boolean}[]} */
 export function facetOptions(rows, dims, state, key, weightOf = () => 1) {
   const dim = (dims || []).find((d) => d.key === key);
@@ -88,13 +67,11 @@ export function facetOptions(rows, dims, state, key, weightOf = () => 1) {
     .sort((a, b) => b.weight - a.weight || b.count - a.count || String(a.label).localeCompare(String(b.label)));
 }
 
-/** Is a dimension worth showing: can one of its options take some of the `total` rows away? */
 /** @param {{count: number, on: boolean}[]} options @param {number} total @returns {boolean} */
 export function canNarrow(options, total) {
   return options.some((o) => o.on || o.count < total);
 }
 
-/** What a closed pill says: its name alone, or its name and its choice ("2" beyond one). */
 /** @param {FilterDimension} dim @param {FilterState|null} state @returns {{label: string, choice: string|null}} */
 export function pillText(dim, state) {
   const held = (state && state[dim.key]) || [];
@@ -104,7 +81,6 @@ export function pillText(dim, state) {
 
 const flat = (/** @type {unknown} */ s) => String(s || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
-/** Does a text hold every word typed, without case nor accents? Nothing typed: yes. */
 /** @param {string|null|undefined} text @param {string} query @returns {boolean} */
 export function holdsWords(text, query) {
   const words = flat(query).split(/\s+/).filter(Boolean);
@@ -114,7 +90,6 @@ export function holdsWords(text, query) {
 }
 
 /**
- * The options whose label holds every word typed.
  * @template {{label: string}} T
  * @param {T[]} options
  * @param {string} query
@@ -124,7 +99,6 @@ export function searchOptions(options, query) {
   return options.filter((o) => holdsWords(o.label, query));
 }
 
-/** Drops the choices no row carries any more (after a Work / Personal switch). */
 /** @param {object[]|null} rows @param {FilterDimension[]|null} dims @param {FilterState|null} state @returns {FilterState} */
 export function pruneFilters(rows, dims, state) {
   let out = state || {};

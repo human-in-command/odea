@@ -1,11 +1,3 @@
-/*
- * Odea v2 — the user's interface, core.js:
- * Shared core hub: re-exports DOM/time helpers (`core-dom.js`) and labels/identity helpers
- * (`core-ident.js`), provides model pill/label helpers, SPA navigation, authenticated API
- * calls, reconnection probing, action change signalling, pagination, and error rendering.
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
 
 import { h } from './core-dom.js';
 import { tp } from '../i18n/i18n-pure.js';
@@ -33,23 +25,13 @@ export {
   toolName,
 } from './core-ident.js';
 
-// -- the model of a session, as a short label ---------------------------------------------
-
 /**
- * The short label of a model: its declared `libelle` (catalogue entry), otherwise "Sonnet
- * 5.5" for a Claude identifier, otherwise the last segment. The rule is that of the pill
- * (`model-pure.js::briefLabel`): a model is written the same everywhere.
  * @param {Parameters<typeof briefLabel>[0]} m
  * @returns {string}
  */
 export function modelLabel(m) { return briefLabel(m); }
 
 /**
- * THE level / model pill of a session, written the same everywhere (rule: model-pure.js):
- * when Odea's resolved cognitive level is known, shows the translated tier label
- * ("Avancé" / "Advanced") with the raw model + reasoning effort on hover; otherwise falls
- * back to "Sonnet 5.5 · medium" (or the model alone if effort is unknown). Returns null when
- * neither model nor level is known.
  * @param {Parameters<typeof modelPill>[0]} model
  * @param {Parameters<typeof modelPill>[1]} effort
  * @param {Parameters<typeof modelPill>[2]} [level]
@@ -70,12 +52,10 @@ export function modelBadge(model, effort, level = null) {
     p.modele, p.effort ? h('span', { class: 'eff', text: ` · ${p.effort}` }) : null);
 }
 
-// -- API & navigation ---------------------------------------------------------------------
-
 class ApiError extends Error {
   /**
    * @param {number} status
-   * @param {any} body The error body of the server (`why`, `what_to_do`, `error`), or null.
+   * @param {any} body
    */
   constructor(status, body) {
     super((body && body.why) || tp('core.error_status', { status }));
@@ -85,13 +65,11 @@ class ApiError extends Error {
 }
 
 /**
- * Go to a screen: a real path (`/threads/118`), put in history; app.js listens to
- * "odea:navigation" (and popstate for Back) and renders the screen.
  * @param {string} filePath
  * @param {boolean} [replaceBlock]
  */
 export function navigate(filePath, replaceBlock) {
-  // A thread window shows its own thread only: any other screen or thread opens in a new tab.
+  // Thread windows only show their own thread; other routes open in a new tab.
   if (linkOpensIn(filePath, location.pathname, location.search) === 'tab') {
     window.open(filePath, '_blank', 'noopener');
     return;
@@ -107,26 +85,17 @@ export function navigate(filePath, replaceBlock) {
   dispatchEvent(new Event('odea:navigation'));
 }
 
-/**
- * call(): reading a response, its retries and, on a weak network, merging identical GETs in
- * flight and the timeout of poll reads, conditional revalidation (memorized ETag, 304
- * replayed from memory). The mechanics live in core-pure.js, tested without DOM; the resume
- * banner (probe, below) stays here.
- */
 export const call = createReader({
-  // The pure layer cannot name DOM types: its init has the same fields as a `RequestInit`.
+  // Pure layer cannot name DOM RequestInit.
   fetch: (filePath, query) => fetch(filePath, /** @type {RequestInit} */ (query)),
   unavailable, actionFailure, awaitResume, ApiError,
   recordDate: recordServerClock,
   recordCall: recordCallFront,
 });
 
-// -- reconnection -------------------------------------------------------------------------
-
 /** @type {Promise<void> | null} */
 let resumption = null;
 
-/** Odea is unavailable and the interface is waiting for it to return. */
 export function inResumption() { return resumption !== null; }
 
 /**
@@ -146,7 +115,7 @@ async function probe(status) {
   for (let n = 0; ; n++) {
     await new Promise((r) => setTimeout(r, probeDelay(n)));
     let s = 0;
-    /** @type {any} */ // the health answer: only `unavailable()` reads it
+    /** @type {any} */
     let d = null;
     try {
       const r = await fetch('/api/v3/health', { cache: 'no-store' });
@@ -160,8 +129,7 @@ async function probe(status) {
   window.dispatchEvent(new CustomEvent('odea:reprise'));
 }
 
-// Expired session: after the first 401, no authenticated call leaves anymore until unlocking
-// (showApp -> reopenApi).
+// After the first 401, block authenticated calls until unlock (reopenApi).
 let cutSession = false;
 let riseSession = false;
 export function reopenApi() { cutSession = false; riseSession = true; }
@@ -175,17 +143,12 @@ function localRefusal() {
 }
 
 /**
- * The generated route key of a call: `'GET /api/v3/ui/people'` for the method and the path
- * (its query string left out). A path built at run time is only a `string`: no key.
  * @template {string} M
  * @template {string} P
  * @typedef {P extends `${infer Base}?${string}` ? `${M} ${Base}` : `${M} ${P}`} RouteKey
  */
 
 /**
- * The routes whose answer `api()` types from `api.generated.d.ts` today: the calls of the core,
- * of the app shell and of "For You". A folder adds the keys of its own routes here when it types its calls
- * (until then the answer stays `any`, so no other folder sees its errors move).
  * @typedef {'GET /api/v3/ui/version' | 'GET /api/v3/admin/enrollments' | 'GET /api/v3/machines'
  *   | 'GET /api/v3/ui/catalog' | 'GET /api/v3/ui/overview' | 'GET /api/v3/ui/sessions'
  *   | 'GET /api/v3/ui/launch' | 'GET /api/v3/ui/settings/auto-handoff'
@@ -202,9 +165,6 @@ function localRefusal() {
  */
 
 /**
- * The answer of `api(method, path)`: the generated type of the route when the path is a
- * literal of `TypedRoute`; otherwise `any`, on purpose: a built path (an id in it) has no key,
- * and the callers of the other folders are typed with their own folder.
  * @template {string} M
  * @template {string} P
  * @typedef {RouteKey<M, P> extends TypedRoute
@@ -212,20 +172,17 @@ function localRefusal() {
  */
 
 /**
- * Authenticated call: a 401 brings back to the code screen. A successful call that changes a
- * state signals the change. `opts`: the options of `call` (`{delayMs}`, the timeout of a
- * poll). The answer has the generated type of the route (`ApiReply`).
  * @template {string} M
  * @template {string} P
  * @param {M} method
  * @param {P} path
- * @param {any} [body] the JSON body of the route (any shape; typed with the routes' request types later)
+ * @param {any} [body]
  * @param {import('./core-pure.js').ReadOptions} [opts]
  * @returns {Promise<ApiReply<M, P>>}
  */
 export async function api(method, path, body, opts) {
   if (cutSession) throw localRefusal();
-  // The Work / Personal filter travels with every read: the server filters its lists.
+  // Attach active space filter to GETs so the server filters lists.
   const sent = method === 'GET' ? withContextParam(path, loadFilter(globalThis.localStorage)) : path;
   let r;
   try {
@@ -239,12 +196,9 @@ export async function api(method, path, body, opts) {
 }
 
 /**
- * A raw-body file (an attachment, one file per request, without multipart). Like api(): a
- * 401 brings back to the code screen, a success signals the action. Returns the response
- * JSON.
  * @param {string} path
  * @param {File} file
- * @returns {Promise<any>} the JSON the server answers (its shape depends on the route)
+ * @returns {Promise<any>}
  */
 export async function sendFile(path, file) {
   if (cutSession) throw localRefusal();
@@ -268,10 +222,7 @@ export async function sendFile(path, file) {
   return data;
 }
 
-/**
- * The bytes of an authenticated resource (an attachment), as a Blob: an `<img>` tag does not
- * send the interface header.
- */
+// Fetch as Blob because <img> tags cannot send X-Odea-Interface.
 /**
  * @param {string} path
  * @returns {Promise<Blob>}
@@ -297,8 +248,6 @@ export async function readFile(path) {
   return res.blob();
 }
 
-// -- after an action ----------------------------------------------------------------------
-
 const SIGNAL_MS = 80;
 /** @type {import('./change-pure.js').ChangeScope | null} */
 let waitingInScope = null;
@@ -306,8 +255,6 @@ let waitingInScope = null;
 let signalTimer;
 
 /**
- * Signals a change of scope `p` (null: nothing). For an action that does not go through the
- * API (following a thread, stored in this browser).
  * @param {import('./change-pure.js').PartialScope | null | undefined} p
  */
 export function signal(p) {
@@ -322,16 +269,13 @@ export function signal(p) {
 }
 
 /**
- * Wires the view `key` ('liste', 'fil', 'pourtoi', 'sessions', 'reseau', 'document') to the
- * signal: `reread(scope)` when an action touches it, according to the screen of the moment.
- * To be called at module load of the view.
  * @param {string} key
  * @param {(scope: import('./change-pure.js').ChangeScope) => unknown} reread
  */
 export function afterAction(key, reread) {
   window.addEventListener('odea:change', (ev) => {
     if (appEl.hidden) return;
-    // state.js keeps these three untyped for now (shell folder)
+    // state.js keeps current/threadId/docRef untyped in shell.
     const ref = /** @type {{ fil?: number | null } | null} */ (docRef);
     const ctx = { vue: /** @type {string | null} */ (current),
       filOuvert: /** @type {number | null} */ (threadId), docFil: ref ? ref.fil ?? null : null };
@@ -340,16 +284,13 @@ export function afterAction(key, reread) {
 }
 
 /**
- * All pages of a paginated list (10 at most: lists are short). `opts`: the options of `api`
- * (`{delayMs}`, the timeout of a poll). `total` is the first page's; null when the server
- * gave none. `unread` is the union of the pages' `unread` parts, each once.
  * @param {string} path
  * @param {import('./core-pure.js').ReadOptions} [opts]
  */
 export async function all(path, opts) {
-  /** @type {any[]} */ // the items of any list route: typed by the caller's folder
+  /** @type {any[]} */
   const items = [];
-  /** @type {any[]} */ // unread parts of any list route, merged once per code
+  /** @type {any[]} */
   const unread = [];
   /** @type {string | null} */
   let cursor = null;
@@ -357,7 +298,7 @@ export async function all(path, opts) {
   let total = null;
   for (let i = 0; i < 10; i++) {
     const separator = path.includes('?') ? '&' : '?';
-    /** @type {any} */ // a page of any list route: its folder types it
+    /** @type {any} */
     const page = await api('GET', path + separator + 'limit=200' +
                            (cursor ? '&after=' + encodeURIComponent(cursor) : ''), undefined, opts);
     if (i === 0 && typeof page.total === 'number') total = page.total;

@@ -1,65 +1,24 @@
 // @ts-check
-/*
- * Odea v2 — the user's interface, core-pure.js:
- * the network mechanics of `call()` on a weak network. Merging: an identical GET (same path)
- * already in flight returns the same promise, so after an action, which sends up to 16 reads
- * of which several are the same, each leaves only once; a poll skips its tick if the
- * previous one has not returned; the read of a poll gives up after 20 s (a missed tick,
- * never the resume banner, which is reserved for 502/503 and a plain network error,
- * reconnect-pure.js). Revalidation: the last response of a GET is kept in memory (a Map
- * path → {etag, data}, bounded) and conditions the next read (`If-None-Match`); a 304
- * returns the memorized data, so the server no longer sends back an identical body every 5
- * s, the view recognizes the same object by its signature and does not redraw.
- *
- * Pure logic, no imports: `fetch`, recognizing unavailability and waiting for resumption are
- * injected, since Odea's DOM does not exist here. Unit tests in
- * tests/front/core/etag-revalidation-and-clock.test.mjs.
- */
 
-/**
- * The timeout of a poll read: beyond it, the request is aborted (AbortController) and counts
- * as a missed tick: the next one starts again, instead of trailing behind a connection that
- * no longer answers.
- */
 import { tp } from '../i18n/i18n-pure.js';
 import { formatDateTime } from './formats-pure.js';
 import { pollZoneOf } from '../shell/screens-pure.js';
 
 export const POLL_DELAY_MS = 20000;
 
-/**
- * The bound of the GET memory: the last 200 paths. The live polls of a session fit
- * comfortably, dead paths (a thread poll whose `after` has advanced) leave by the oldest.
- */
 export const MEMORY_MAX = 200;
-
-// -- the server clock
-// --------------------------------------------------------------------------
-//
-// Ages are displayed with the server clock, not the phone's (which can drift by several
-// seconds). Each Odea response carries the origin's `Date` header (a 200 as well as a 304),
-// and `call()` reads the time from it at each response (`recordServerClock`, wired by
-// core.js): the offset updates even when the read is served from memory. This replaced the
-// `now` of the pulse and of the Network view: it changed at each read, so no 304 was
-// possible.
 
 export const clock = { offsetMs: 0 };
 
 /**
- * The JSON of an answer. Stays `any` on purpose: only the route knows its shape, and `api()`
- * (core.js) gives it the generated type of the route; the direct callers of `call()` read it
- * untyped until their folder is typed.
  * @typedef {any} Json
  */
 
 /**
- * The read options of `call()`: `delayMs` is the poll timeout, `signal` a caller abort.
  * @typedef {{ delayMs?: number, signal?: ReadAbortSignal }} ReadOptions
  */
 
 /**
- * Reads the server time from the `Date` header of a response (null: no header, the known
- * offset stays).
  * @param {string | null | undefined} atHead
  */
 export function recordServerClock(atHead) {
@@ -67,14 +26,9 @@ export function recordServerClock(atHead) {
   if (Number.isFinite(srv)) clock.offsetMs = srv - Date.now();
 }
 
-/** The server clock, corrected by the offset read from responses. */
 export function now() { return Date.now() + clock.offsetMs; }
 
 /**
- * The guard of a poll (the timers of app.js, `suivreFil` of thread.js): `passer(corps)` runs
- * the body only if the previous one has returned; otherwise it returns null: the tick is
- * skipped, and when the network stalls, requests no longer pile up. The guard lifts when the
- * body returns, successful or not.
  * @returns {{ readonly enVol: boolean, passer: (body: () => unknown) => Promise<unknown> | null }}
  */
 export function createGuard() {
@@ -95,9 +49,6 @@ export function createGuard() {
 }
 
 /**
- * Two reads of one tick, together: they leave in parallel and the guard waits for both: the
- * one failing alone does not hold the other, and nothing leaves as an unread rejection.
- * Returns both outcomes (Promise.allSettled).
  * @param {() => unknown} a
  * @param {() => unknown} b
  * @returns {() => Promise<PromiseSettledResult<unknown>[]>}
@@ -107,8 +58,6 @@ export function set(a, b) {
 }
 
 /**
- * The timeout error (`delai_poll`): a missed tick, which views keep quiet (no error box nor
- * banner, the displayed data stays).
  * @param {{ body?: { error?: unknown } | null } | null | undefined} e
  * @returns {boolean}
  */
@@ -117,7 +66,6 @@ export function missedTick(e) {
 }
 
 /**
- * True when an error comes from a caller-cancelled `AbortController`.
  * @param {unknown} e
  * @returns {boolean}
  */
@@ -132,9 +80,8 @@ function createAbortError() {
   return err;
 }
 
+// Structural AbortSignal shape so core-pure.js typechecks under DOM-free ES2022.
 /**
- * Minimal structural shape of a caller abort signal so `core-pure.js` typechecks
- * under DOM-free `ES2022` (`tsconfig.check.json`) as well as DOM `screens_typecheck`.
  * @typedef {object} ReadAbortSignal
  * @property {boolean} aborted
  * @property {(type: 'abort', listener: () => void, options?: { once?: boolean }) => void} addEventListener
@@ -142,7 +89,6 @@ function createAbortError() {
  */
 
 /**
- * The part of a fetch response `createReader` reads.
  * @typedef {object} ReadResponse
  * @property {number} status
  * @property {boolean} ok
@@ -151,7 +97,6 @@ function createAbortError() {
  */
 
 /**
- * The init of the injected fetch.
  * @typedef {object} ReadInit
  * @property {string} method
  * @property {string} credentials
@@ -162,7 +107,6 @@ function createAbortError() {
  */
 
 /**
- * What `createReader` injects (core.js wires the real ones).
  * @typedef {object} ReaderTools
  * @property {(path: string, init: ReadInit) => Promise<ReadResponse>} fetch
  * @property {(status: number, data: unknown) => boolean} unavailable
@@ -174,8 +118,6 @@ function createAbortError() {
  */
 
 /**
- * Wires an optional poll timeout (`delayMs`) and optional caller abort signal into one
- * fetch signal and returns a cleanup handle.
  * @param {{ delayMs?: number, signal?: ReadAbortSignal } | undefined} opts
  * @returns {{
  *   signal: { aborted: boolean } | undefined,
@@ -217,14 +159,8 @@ function wireReadSignals(opts) {
   };
 }
 
+// Checkboxes without a value attribute report .value === 'on' vs defaultValue '', so check .checked.
 /**
- * Does a field count as "touched": the test of `busy` (app.js), which holds back the poll of
- * a view where the user is acting. The old `value !== defaultValue` took as touched fields
- * that nobody had touched: a checkbox without a `value` attribute (the DOM returns `.value`
- * "on", `defaultValue` stays "": the session boxes), and a field filled by code when it sets
- * its reference (the wake-up form, `remettre()`, wakeups-ui.js). A box is judged by its
- * checked state; a field, by its value against the reference set with it. Pure, tested
- * without DOM.
  * @param {{ type?: string, checked?: boolean, defaultChecked?: boolean, value?: string,
  *   defaultValue?: string }} i
  * @returns {boolean}
@@ -235,8 +171,6 @@ export function touchedField(i) {
 }
 
 /**
- * Keeps the last 200 response of a GET; beyond MEMORY_MAX paths, the oldest leaves. In
- * memory only: nothing on disk.
  * @param {Map<string, { etag: string | null, data: unknown }>} memory
  * @param {string} path
  * @param {string | null} etag
@@ -253,8 +187,6 @@ function rememberRead(memory, path, etag, data) {
 }
 
 /**
- * The init of one read: same-origin, never the browser cache, the interface header, the
- * revalidation tag of the memorized response, the JSON body, the abort signal.
  * @param {string} method
  * @param {unknown} body
  * @param {{ etag: string | null } | null | undefined} retained
@@ -275,20 +207,15 @@ function readInit(method, body, retained, signal) {
 }
 
 /**
- * Builds `call` (core.js): reading a response, and merging identical GETs. Three outcomes
- * of a read: the response; Odea unavailable: a read waits for resumption and replays, an
- * action fails, says whether it was sent, and is never replayed; poll timeout exceeded: the
- * `delai_poll` error, without banner: `awaitResume` is not called, the next tick will
- * start again.
  * @param {ReaderTools} tools
  * @returns {(method: string, path: string, body?: unknown, opts?: ReadOptions) => Promise<Json>}
  */
 export function createReader(tools) {
   const { fetch, unavailable, actionFailure, awaitResume, ApiError, recordDate, recordCall } = tools;
   /** @type {Map<string, Promise<Json>>} */
-  const inFlight = new Map(); // the GETs in flight, by path
+  const inFlight = new Map();
   /** @type {Map<string, { etag: string | null, data: unknown }>} */
-  const memory = new Map(); // the last response of GETs, path -> {etag, data}
+  const memory = new Map();
 
   /**
    * @param {string} method
@@ -302,9 +229,7 @@ export function createReader(tools) {
     if (extSignal && extSignal.aborted) throw createAbortError();
     const t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
     const nowPerf = () => ((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now()) - t0;
-    // The read is conditioned on the memorized response. A 304 returns this data as is, the
-    // SAME object as at the previous tick: views that compare a signature do not redraw,
-    // which is intended.
+    // Return cached object identity on 304 so views comparing signatures skip redraws.
     const retained = (method === 'GET' && body === undefined) ? memory.get(path) : null;
     const sig = wireReadSignals(opts);
     const query = readInit(method, body, retained, sig.signal);
@@ -333,7 +258,7 @@ export function createReader(tools) {
       if (res && res.status === 304 && retained) data = retained.data;
       else if (res) { try { data = await res.json(); } catch (e) { data = null; } }
       if (sig.isCallerAborted()) throw createAbortError();
-      // The server time is read from the response, 200 as well as 304.
+      // Read server Date header on both 200 and 304.
       if (res && recordDate && res.headers && typeof res.headers.get === 'function') {
         recordDate(res.headers.get('date'));
       }
@@ -350,11 +275,10 @@ export function createReader(tools) {
         rawServerTiming: serverTiming,
       });
     }
-    if (status === 304 && retained) return data; // before "!res.ok": a 304 is not an error
+    // 304 is not an error; check before !res.ok.
+    if (status === 304 && retained) return data;
     if (unavailable(status, data)) {
-      // Odea is restarting (or not answering). A read waits for resumption and replays: the
-      // view keeps its content, without an error box. An action fails, says whether it was
-      // sent, and is never replayed.
+      // Replay GETs after outage; never replay mutations.
       const resumption = awaitResume(status);
       if (method === 'GET') {
         await resumption;
@@ -370,15 +294,8 @@ export function createReader(tools) {
     return data;
   }
 
+  // Include delayMs in key so poll reads never coalesce with un-timed GETs; skip caller-aborted signals.
   /**
-   * call(): an identical GET (same path, same timeout) already in flight returns the same
-   * promise, as does a resumption read during an outage: callers await the same one, a
-   * single one replays. The read is also conditioned on the memorized response:
-   * If-None-Match, and a 304 returns the data kept in memory. The timeout is part of the
-   * merge key: a poll read (with a timeout) does not merge into a GET without one, which
-   * could not receive `delai_poll`. Reads carrying a caller `signal` are not coalesced so
-   * aborting one request cancels only its own fetch. Other methods (POST…) are never merged:
-   * an action leaves every time. `opts`: `{delayMs, signal}`.
    * @param {string} method
    * @param {string} path
    * @param {unknown} [body]
@@ -400,10 +317,8 @@ export function createReader(tools) {
   };
 }
 
+// The "Threads" poll only rereads the list column, so typing in the open thread must not stop it.
 /**
- * The zone a view poll protects. The "Threads" poll only rereads the list column: the
- * composer of the open thread (focus, draft) must not stop it, otherwise a new thread does
- * not appear while one is writing or has not reloaded. Other views: the view.
  * @param {string} view
  */
 export function pollZone(view) {
@@ -411,10 +326,6 @@ export function pollZone(view) {
 }
 
 /**
- * Monotonic obsolescence counter for loading a target (`loadThread` on a quick change A ->
- * B, A -> B -> A, or a concurrent reload of the same thread). `nouveau(cible)` emits a
- * predicate `estPerime(courante)` true as soon as a more recent load has started or
- * `courante !== cible`. Pure, tested without DOM.
  * @returns {{ readonly seq: number, nouveau: (target?: unknown) => (currentItem?: unknown) => boolean }}
  */
 export function createRaceTokens() {
@@ -429,12 +340,7 @@ export function createRaceTokens() {
   };
 }
 
-// -- Paris date and time without eliding the day
-// ----------------------------------------------
-
 /**
- * Always Paris date + time (even the same day), according to the active language, for
- * documents and decks not yet decided.
  * @param {string | null | undefined} iso
  * @returns {string}
  */
@@ -445,18 +351,11 @@ export function parisDateTime(iso) {
   return formatDateTime(d);
 }
 
-
-// -- blocked delivery
-// -------------------------------------------------------------------------
-
+// Server sends string; object form kept for legacy callers.
 /**
- * "delivery blocked: <reason>" when the view of a session carries `delivery_blocked` (a
- * guard of the connector refuses to deliver to it: what one writes to it does not get in),
- * otherwise null.
  * @param {{ delivery_blocked?: string | { reason?: string } | null } | null | undefined} s
  * @returns {string | null}
  */
-// The server sends the reason as a string; the object form is read as it always was.
 export function blockedText(s) {
   const b = s && s.delivery_blocked;
   const reason = b && typeof b === 'object' ? b.reason : undefined;
@@ -464,9 +363,6 @@ export function blockedText(s) {
 }
 
 /**
- * The organization the People screen opens without a choice: the one where the role gives
- * the most (owner, then admin, then member, then guest), the first of the list at equal
- * role. null without an organization.
  * @template {{ my_role?: string }} O
  * @param {O[] | null | undefined} orgs
  * @returns {O | null}
@@ -483,9 +379,6 @@ export function defaultOrganization(orgs) {
 }
 
 /**
- * Formats an API error for display in the web UI, translating known structured
- * server error codes (such as 409 `session_ended`) into localized FR/EN copy so
- * raw English CLI hints (e.g. `odea pulse`) are never shown to the human.
  * @param {{ body?: Record<string, unknown> | null, status?: number, message?: string } | null | undefined} e
  * @param {string} [fallbackWhy]
  * @returns {{ why: string, whatToDo: string }}

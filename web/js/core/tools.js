@@ -1,7 +1,3 @@
-/*
- * Odea — tools.js: metadata for each supported AI coding tool displayed by the UI.
- */
-
 /**
  * @typedef {object} ToolSheet
  * @property {string} [family]
@@ -100,7 +96,6 @@ const PROVIDERS = {};
 /** @type {string | null} */
 let loadedVersion = null;
 
-/** Restores the built-in pre-hydration tool, family, icon, and provider defaults. */
 export function resetCatalog() {
   resetEntries(TOOLS, DEFAULT_TOOLS);
   resetEntries(FAMILIES, DEFAULT_FAMILIES);
@@ -111,19 +106,15 @@ export function resetCatalog() {
 
 resetCatalog();
 
-/** Returns the catalog version last applied by `hydrateCatalog`, or null before load. */
 export function catalogVersion() {
   return loadedVersion;
 }
 
-/** Reports whether a server catalog payload has been hydrated into `tools.js`. */
 export function isCatalogLoaded() {
   return loadedVersion !== null;
 }
 
 /**
- * Hydrates `TOOLS`, `ICONS`, and `PROVIDERS` in place from a `GET /api/v3/ui/catalog`
- * payload while preserving fallback-only fields (`account`, `free_name`) when omitted.
  * @param {import('../../../tests/front/types/api.generated.js').Apiv3ModelCatalogResponse | null | undefined} catalog
  * @returns {boolean}
  */
@@ -171,7 +162,6 @@ export function hydrateCatalog(catalog) {
   return true;
 }
 
-/** The tools Odea connects, by the name people know (those marked `connectable`), each once. */
 export function connectableTools() {
   return [...new Set(
     Object.values(TOOLS)
@@ -181,7 +171,6 @@ export function connectableTools() {
 }
 
 /**
- * The name of a provider, as the filters and the charts write it.
  * @param {string | null | undefined} provider
  * @returns {string}
  */
@@ -190,7 +179,6 @@ export function providerName(provider) {
 }
 
 /**
- * Display name of a CLI tool identifier ("claude-code" -> "Claude Code").
  * @param {string | null | undefined} tool
  * @returns {string}
  */
@@ -201,8 +189,6 @@ export function toolDisplayName(tool) {
 }
 
 /**
- * Formats a `subscription · tool` pair cleanly, avoiding duplication when both sides share
- * the exact same display name (e.g. Cursor).
  * @param {string | null | undefined} subscription
  * @param {string | null | undefined} tool
  * @returns {string}

@@ -1,19 +1,10 @@
 // @ts-check
-/*
- * Odea v2 — the user's interface, sse-pure.js:
- * optional Server-Sent Events client for /api/v3/ui/events with silent fallback
- * to classic polling when the backend does not expose the SSE endpoint.
- *
- * Pure logic (no DOM, no global EventSource required), tested by
- * `node --test tests/front/sse.test.mjs`.
- */
 
 // @ts-check
 
 /** @typedef {import('../../../tests/front/types/api.generated.js').DomainLiveEvents} LiveEvents */
 
 /**
- * One `odea.change` frame: a live event name and the payload that goes with it.
  * @typedef {{ [T in keyof LiveEvents]: { type: T, payload: LiveEvents[T] } }[keyof LiveEvents]} LiveFrame
  */
 
@@ -27,8 +18,7 @@
  * @property {boolean} network
  * @property {number|string|null} thread
  * @property {string[]} [families]
- * @property {number[]} [only] the sessions this change is about: a view showing none of
- *   them does not reread.
+ * @property {number[]} [only]
  *
  * @typedef {object} SseEventSourceLike
  * @property {(type: string, listener: (ev: {data?: string}) => void) => void} addEventListener
@@ -64,7 +54,6 @@ const BROAD_SCOPE = Object.freeze({
   thread: '*',
 });
 
-/** The events that change the messages of a thread or its sheet. */
 const MESSAGE_EVENTS = new Set(['message_created', 'message.created', 'request_created',
   'request_status_changed', 'request.withdrawn', 'reaction_changed', 'receipt.updated',
   'thread_state_changed', 'participant_added', 'participant.left', 'participant.removed',
@@ -87,33 +76,25 @@ const UNSEEN_BY_FOR_YOU = new Set([
   'action.created',
 ]);
 
-/** Session events that write no line in a thread. */
 const SESSION_EVENTS = new Set(['session.activity', 'session.presence', 'session.metrics']);
 
 /**
- * What an event changes in a thread (`threadRoutes` of change-pure.js), or null when the
- * type is not listed: the open thread then reads all its routes.
  * @param {string} type
  * @param {object} payload
  * @returns {string[]|null}
  */
 function eventFamilies(type, payload) {
-  // Documents and decks are announced as messages of kind `system`.
   if (MESSAGE_EVENTS.has(type)) return 'kind' in payload && payload.kind === 'system' ? ['message', 'deck'] : ['message'];
   if (type.startsWith('secret.')) return ['secret'];
   if (type.startsWith('permission.')) return ['permission'];
-  // A filed deck writes its line too.
   if (type.startsWith('deck.')) return ['message', 'deck'];
   if (SESSION_EVENTS.has(type) && !('thread_id' in payload)) return ['session'];
   return null;
 }
 
-/** The pushes a connector sends on every tick. */
 const HEARTBEAT_EVENTS = new Set(['session.activity', 'session.metrics']);
 
 /**
- * The values a heartbeat carries, or null: another event, or an older server that sends
- * none. An empty list (a team channel) is a heartbeat with nothing to apply.
  * @param {string | undefined | null} rawData
  * @returns {PushedSession[]|null}
  */
@@ -129,10 +110,6 @@ export function pushedValues(rawData) {
   return Array.isArray(sessions) ? sessions : null;
 }
 
-/**
- * Converts a raw SSE `odea.change` JSON data frame into an `odea:change`
- * scope object compatible with `change-pure.js` (`affectedViews`).
- */
 export function parseChangeScope(/** @type {string | undefined | null} */ rawData) {
   if (!rawData || typeof rawData !== 'string') {
     return { ...BROAD_SCOPE };
@@ -159,8 +136,7 @@ export function parseChangeScope(/** @type {string | undefined | null} */ rawDat
     return families ? { ...seen, families } : seen;
   };
 
-  // A heartbeat brings its values with it: "For You", the thread list and the open thread
-  // apply them instead of reading; the working marks and the other views still follow.
+  // Heartbeat values are applied in-place, so skip For You and thread list/view reloads.
   if (pushedValues(rawData)) {
     return { threads: false, pourtoi: false, sessions: true, network: true, thread: null };
   }
@@ -192,16 +168,6 @@ export function parseChangeScope(/** @type {string | undefined | null} */ rawDat
   return withFamilies({ ...BROAD_SCOPE });
 }
 
-/**
- * Creates a resilient optional SSE client:
- * - When `/api/v3/ui/events` opens, calls `setSseConnected(true)` and forwards
- *   every `odea.change` event through `dispatchChange(scope)`.
- * - If the very first connection attempt fails (e.g. 404 on a server without SSE),
- *   closes the EventSource immediately and disables further reconnect attempts so
- *   polling continues silently with zero console spam.
- * - If a previously opened stream drops temporarily, calls `setSseConnected(false)`
- *   so full polling resumes while the browser's EventSource reconnects automatically.
- */
 /** @param {SseClientDeps} [deps] @returns {SseClient} */
 export function createSseClient(deps = {}) {
   const url = deps.url || DEFAULT_SSE_URL;
@@ -242,7 +208,7 @@ export function createSseClient(deps = {}) {
     if (!everOpened) {
       disabled = true;
       if (source) {
-        try { source.close(); } catch { /* ignore close failure */ }
+        try { source.close(); } catch {}
         source = null;
       }
     }

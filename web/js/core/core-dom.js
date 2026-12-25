@@ -1,32 +1,19 @@
-/*
- * Odea v2 — core-dom.js:
- * Shared DOM helpers (`$`, `$$`, `h`, clipboard copy, inline SVG icons, append/clear/ifText)
- * and Paris-time formatting / relative age utilities.
- *
- * Native ES module, no build tool; leaf module re-exported by `core.js`.
- */
 
 import { tp } from '../i18n/i18n-pure.js';
 import { parisDayKey, formatDayMonth, formatHourMinute, formatHourMinuteSecond } from './formats-pure.js';
 import { parisDateTime, now, recordServerClock } from './core-pure.js';
 
-// The server clock, read from the `Date` headers of `call()`: views that date ("... ago") read
-// it through `now`.
 export { now, recordServerClock };
 
-// -- DOM tools -------------------------------------------------------------------
-
+// Returns any to avoid raising typecheck ceilings across 280+ callers in other folders.
 /**
- * The result stays `any` on purpose: 280 call sites in the other screen folders read expando
- * properties and skip the null check; typing it here would raise their ceilings. Each folder
- * issue narrows its own calls, then this can return `E | null`.
  * @param {string} sel
  * @param {ParentNode} [root]
  * @returns {any}
  */
 export const $ = (sel, root) => (root || document).querySelector(sel);
+// Returns any[] for the same reason as $.
 /**
- * Same reason as `$`: the elements stay `any` until the other folders are typed.
  * @param {string} sel
  * @param {ParentNode} [root]
  * @returns {any[]}
@@ -34,18 +21,13 @@ export const $ = (sel, root) => (root || document).querySelector(sel);
 export const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
 
 /**
- * The fields of a session the pulse helpers read.
  * @typedef {{waiting_until?: string | null, last_pulse_at?: string | null,
  *   last_seen_at?: string | null, state?: string | null}} SessionPulse
  */
-/** Attribute bag of `h()`: `class`, `text`, `dataset`, `style`, `on*` listeners, any attribute. */
 /** @typedef {object} HAttrs */
 
+// Returns any for the same reason as $.
 /**
- * h('div', {class: 'x', onclick: fn}, 'text', otherNode, [list], null)
- * The result stays `any` on purpose, like `$`: the callers in the other folders use the
- * element as `any` today (expando properties, form fields); an exact or `HTMLElement` type
- * would raise their ceilings. A follow-up types it per folder.
  * @param {string} tag
  * @param {HAttrs | null} [attrs]
  * @param {...unknown} children
@@ -60,9 +42,7 @@ export function h(tag, attrs, ...children) {
     else if (k.startsWith('on')) el.addEventListener(k.slice(2), /** @type {EventListener} */ (v));
     else if (k === 'dataset') Object.assign(el.dataset, v);
     else if (k === 'style') {
-      // CSP `style-src 'self'`: the browser ignores the style attribute set by
-      // setAttribute; declarations passed through the CSSOM do get through. `v`:
-      // "property:value; property:value".
+      // CSP style-src 'self' blocks style attributes; CSSOM setProperty bypasses it.
       for (const decl of String(v).split(';')) {
         const i = decl.indexOf(':');
         if (i > 0) el.style.setProperty(decl.slice(0, i).trim(), decl.slice(i + 1).trim());
@@ -75,12 +55,7 @@ export function h(tag, attrs, ...children) {
   return el;
 }
 
-// -- copy -------------------------------------------------------------------------------
-
 /**
- * Copies `text` to the clipboard; returns true if done. First the clipboard API (secure
- * context, on a user gesture); refused or absent, the classic fallback: an off-screen,
- * selected `textarea` and `execCommand('copy')`.
  * @param {string} text
  * @returns {Promise<boolean>}
  */
@@ -90,7 +65,7 @@ export async function copyText(text) {
       await navigator.clipboard.writeText(text);
       return true;
     }
-  } catch (e) { /* refused: the fallback */ }
+  } catch (e) {}
   const ta = h('textarea', { class: 'copy-fold', readonly: true, 'aria-hidden': 'true', tabindex: '-1' });
   ta.value = text;
   document.body.appendChild(ta);
@@ -105,8 +80,6 @@ export async function copyText(text) {
 }
 
 /**
- * The "Copy" button of a block: `text()` returns what it copies. It says "Copied" for 1.5
- * s, or "Copy refused" for 3 s if the browser refuses.
  * @param {() => string} text
  * @param {string} [tagLabel]
  * @returns {HTMLButtonElement}
@@ -136,7 +109,6 @@ export function copyButton(text, tagLabel) {
 }
 
 /**
- * A brief notice at the bottom of the screen: "Text copied", or the refusal.
  * @param {boolean} ok
  */
 export function copyNotice(ok) {
@@ -150,9 +122,6 @@ export function copyNotice(ok) {
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 /**
- * Builds an accessible inline SVG icon from one or more path `d` strings.
- * Options: `viewBox` (default `'0 0 16 16'`), `size` (optional width/height),
- * `className`, `strokeWidth` (when set, strokes paths with `currentColor` and `fill="none"`).
  * @param {string | string[]} paths
  * @param {{viewBox?: string, size?: number | string | null, className?: string,
  *   strokeWidth?: number | string | null}} [opts]
@@ -205,8 +174,6 @@ export function appendAll(el, children) {
 export function clear(el) { while (el.firstChild) el.removeChild(el.firstChild); return el; }
 
 /**
- * Writes a text only if it changes: the finest fingerprint, the DOM does not move for an
- * identical value.
  * @param {Element | null | undefined} el
  * @param {string} text
  */
@@ -220,8 +187,6 @@ export function ifText(el, text) { if (el && el.textContent !== text) el.textCon
  */
 export function plural(n, one, many) { return `${n} ${n > 1 ? (many || one + 's') : one}`; }
 
-// -- times (always Paris, presentation according to the language) ----------------
-
 export const fmtHM = { format: (/** @type {Date} */ d) => formatHourMinute(d) };
 export const fmtHMS = { format: (/** @type {Date} */ d) => formatHourMinuteSecond(d) };
 
@@ -231,13 +196,12 @@ export const fmtHMS = { format: (/** @type {Date} */ d) => formatHourMinuteSecon
  */
 export function parse(iso) {
   if (!iso) return null;
-  // The server returns microseconds: some browsers only read 3 digits.
+  // Server returns microseconds; some browsers only parse 3 fractional digits.
   const d = new Date(String(iso).replace(/(\.\d{3})\d+/, '$1'));
   return isNaN(d.getTime()) ? null : d;
 }
 
 /**
- * "18:02" the same day, otherwise "24/09 18:02" (FR) / "09/24 06:02 PM" (EN), Paris time.
  * @param {string | null | undefined} iso
  * @returns {string}
  */
@@ -248,10 +212,6 @@ export function when(iso) {
   return same ? formatHourMinute(d) : `${formatDayMonth(d)} ${formatHourMinute(d)}`;
 }
 
-/**
- * Always "DD/MM HH:MM" (Paris time), even the same day, for documents and decks not yet
- * decided in the thread view.
- */
 export const timeDateWhen = parisDateTime;
 
 /**
@@ -269,8 +229,6 @@ export function span(seconds) {
 }
 
 /**
- * The age, in seconds, of an ISO date according to the server clock; null without a readable
- * date.
  * @param {string | null | undefined} iso
  * @returns {number | null}
  */
@@ -280,10 +238,6 @@ export function ageS(iso) {
 }
 
 /**
- * The last sign of life of a session: the most recent of its pulse (Claude relay, ZCode
- * standby) and its last call; 0 during a stream wait. The only date of "seen ... ago", in
- * Network as in Sessions (which read the last turn or message: "2 d" for a session seen 26
- * min earlier).
  * @param {SessionPulse} s
  * @returns {number}
  */
@@ -295,7 +249,6 @@ export function lifeAgeS(s) {
 }
 
 /**
- * "seen 26 min ago" from `lifeAgeS`, whatever the state.
  * @param {SessionPulse} s
  * @returns {string}
  */
@@ -305,8 +258,6 @@ export function viewText(s) {
 }
 
 /**
- * Since when there has been no news of a session that is not listening: a fact, not a state
- * ("seen 86 min ago"). null when it is listening or working.
  * @param {SessionPulse} s
  * @returns {string | null}
  */
@@ -322,8 +273,7 @@ export function agoView(s) {
 export function ago(iso) {
   const d = parse(iso);
   if (!d) return tp('time.never');
-  // According to the server clock (the offset read from responses), since the phone clock
-  // can drift.
+  // Use server clock offset since client clocks can drift.
   const s = (now() - d.getTime()) / 1000;
   return s < 45 ? tp('time.just_now') : tp('time.ago', { span: span(s) });
 }

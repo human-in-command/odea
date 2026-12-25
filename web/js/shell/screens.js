@@ -1,11 +1,3 @@
-/*
- * Odea v2 — the user's interface, screens.js:
- * Screen loader registry mapping each registered screen id (`screens-pure.js`) to its
- * module entry point (static for boot views, literal dynamic `import()` for deferred
- * secondary views) and screen-level lifecycle helpers.
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
 
 import { $, api, clear, h } from '../core/core.js';
 import { POLL_DELAY_MS } from '../core/core-pure.js';
@@ -53,7 +45,6 @@ let pendingProjectTarget = undefined;
 let networkReading = null;
 
 /**
- * Queues the repository target parsed from `/projects/...` before lazy module load.
  * @param {Parameters<typeof import('../projects/repositories.js').askProject>[0]} target
  */
 export function setProjectsTarget(target) {
@@ -61,7 +52,6 @@ export function setProjectsTarget(target) {
 }
 
 /**
- * Lazy-loads the 3D network scene and its pure activity reader.
  * @returns {Promise<SceneModule>}
  */
 function loadSceneMod() {
@@ -76,7 +66,6 @@ function loadSceneMod() {
 }
 
 /**
- * Lazy-loads the thread document layer module.
  * @returns {Promise<DocsModule>}
  */
 function loadDocsMod() {
@@ -87,7 +76,6 @@ function loadDocsMod() {
 }
 
 /**
- * Lazy-loads the cloisonned platform administration console module.
  * @returns {Promise<AdminModule>}
  */
 function loadAdminMod() {
@@ -98,7 +86,6 @@ function loadAdminMod() {
 }
 
 /**
- * Syncs admin tab and menu entry visibility once the session role is known.
  * @param {{platform_admin?: boolean} | null | undefined} user
  */
 export function syncAdminRole(user) {
@@ -112,7 +99,6 @@ export function parkThreadsDocsLayer() {
 }
 
 /**
- * Updates the open document layer inside the Threads screen.
  * @param {{tid?: number, ref?: unknown} | null | undefined} arg
  */
 export function syncThreadsDocsLayer(arg) {
@@ -124,7 +110,6 @@ export function syncThreadsDocsLayer(arg) {
 }
 
 /**
- * Syncs the 3D network scene state (active, paused, or dialog closed) on view change.
  * @param {string} view
  */
 export function syncNetworkScene(view) {
@@ -142,7 +127,6 @@ export function syncNetworkScene(view) {
 }
 
 /**
- * Whether the 3D network scene graph is currently mounted and ready for activity ticks.
  * @returns {boolean}
  */
 export function hasNetworkGraph() {
@@ -150,7 +134,6 @@ export function hasNetworkGraph() {
 }
 
 /**
- * Fetches recent network activity and feeds the 3D scene if mounted.
  * @param {((rev: unknown) => void) | undefined} [onActivityRev]
  */
 export async function followNetworkActivity(onActivityRev) {
@@ -169,7 +152,6 @@ export async function followNetworkActivity(onActivityRev) {
 }
 
 /**
- * Updates the Documents tab badge count.
  * @param {number} n
  */
 function setBadgeDocuments(n) {
@@ -183,13 +165,12 @@ function setBadgeDocuments(n) {
 }
 
 /**
- * Refreshes the Documents tab badge count from the server.
  * @returns {Promise<void>}
  */
 export async function refreshBadgeDocuments() {
   try {
     setBadgeDocuments(badgeDocuments(await api('GET', DOCUMENTS_BADGE_PATH, undefined, POLL_DELAY)));
-  } catch (e) { /* the badge will wait */ }
+  } catch (e) {}
 }
 
 /**
@@ -232,7 +213,6 @@ function loadProjects(opts) {
 /** @typedef {import('../core/core-pure.js').ReadOptions} ReadOptions */
 
 /**
- * Loader map keyed by registered screen id (`screens-pure.js`).
  * @type {Record<string, (ctx: {full: boolean, opts?: ReadOptions, ready?: unknown}) => unknown>}
  */
 export const SCREEN_LOADERS = {
@@ -242,10 +222,8 @@ export const SCREEN_LOADERS = {
   threads: ({ full, opts }) => (full ? loadThreads() : refreshThreads(opts)),
   admin: ({ opts }) => loadAdminMod().then((m) => m.loadAdminConsole(opts)),
   postes: ({ opts }) => loadMachineScreen(opts),
-  // the route context carries the read options of api() (or none): typed for the loader
   abonnements: ({ opts }) => loadSubscriptions(/** @type {import('../core/core-pure.js').ReadOptions | undefined} */ (opts)),
   depots: ({ opts }) => loadProjects(opts),
-  // The loader table hands its options on untyped: they are the read options of api().
   sessions: ({ full, opts }) => import('../sessions/sessions.js').then((m) => m.loadSessions(full,
     /** @type {import('../core/core-pure.js').ReadOptions|undefined} */ (opts))),
   consommation: ({ full, opts }) => import('../usage/usage.js').then((m) => m.loadUsage(full, opts)),
@@ -254,7 +232,6 @@ export const SCREEN_LOADERS = {
 };
 
 /**
- * Loads or refreshes a screen by id, recording first-paint telemetry on full navigation.
  * @param {string} view
  * @param {boolean} full
  * @param {ReadOptions} [opts]

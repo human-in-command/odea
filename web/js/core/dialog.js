@@ -1,10 +1,4 @@
 // @ts-check
-/*
- * Odea — dialog.js:
- * Shared dialog and popover controller used across all screens.
- * Handles Escape (LIFO stack, yielding to open menus), Tab focus trapping (for modals),
- * backdrop / outside-click dismissal, aria-modal / role attributes, and focus return once.
- */
 
 import { h } from './core-dom.js';
 import {
@@ -44,13 +38,11 @@ let dialogStack = [];
 /** @type {Document | null} */
 let boundDoc = null;
 
-/** Whether any shared dialog is currently open. */
 export function hasOpenDialog() {
   return dialogStack.length > 0;
 }
 
 /**
- * Closes the topmost open dialog, if any.
  * @param {{ restoreFocus?: boolean, reason?: string }} [opts]
  */
 export function closeTopDialog(opts) {
@@ -181,7 +173,6 @@ function syncGlobalListeners() {
 }
 
 /**
- * Applies standard dialog ARIA attributes to an element.
  * @param {HTMLElement} el
  * @param {{ role?: string | null, modal?: boolean, label?: string | null, labelledBy?: string | null, describedBy?: string | null }} opts
  */
@@ -194,7 +185,6 @@ function applyDialogAria(el, opts) {
 }
 
 /**
- * Resolves initial focus inside a newly opened dialog.
  * @param {HTMLElement} panel
  * @param {HTMLElement | string | (() => HTMLElement | null) | null | undefined} initialFocus
  */
@@ -216,7 +206,6 @@ function focusInitial(panel, initialFocus) {
 }
 
 /**
- * Opens and manages an imperative dialog (modal overlay or non-modal card).
  * @param {{
  *   role?: 'dialog' | 'alertdialog',
  *   modal?: boolean,
@@ -367,7 +356,6 @@ export function openDialog(opts = {}) {
 }
 
 /**
- * Restores focus to a connected element without scrolling.
  * @param {HTMLElement | null} target
  */
 function restoreFocusEl(target) {
@@ -388,7 +376,6 @@ function restoreFocusEl(target) {
  */
 
 /**
- * Binds a reusable dialog controller (e.g. a toggled popover or persistent hidden dialog).
  * @param {{
  *   trigger?: HTMLElement | null,
  *   panel?: HTMLElement | null,

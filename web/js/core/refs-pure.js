@@ -1,42 +1,16 @@
 // @ts-check
-/*
- * Odea v2 — refs-pure.js: clickable references to Odea objects in agent text.
- * Pure logic, tested by tests/front/refs.test.mjs: neither DOM nor network.
- *
- * Two forms are recognized in running text:
- *  - the explicit full-address syntax `[[thread:635]]`, `[[msg:635/150705]]`,
- *    `[[doc:635/12]]`, `[[card:635/150910]]`, with an optional label
- *    (`[[msg:635/150705|the launch message]]`), plus the legacy bare explicit
- *    forms (`[[msg:150705]]`, `[[doc:12]]`, `[[card:150910]]`) for history;
- *  - the plain forms agents already write: `msg 5913`, `message #5913`, `fil 635`,
- *    `thread #635`, `thread 4005`, `doc #12` (a document needs its `#`).
- *
- * Resolution is server-enriched in one batched query per response, applying the
- * viewer's visibility rules on each target's owning thread:
- *  - resolved and matching its declared thread -> link with title/author/time;
- *  - thread-mismatched, or checked by the server and not returned -> plain text
- *    (no link, no title leak, no existence leak);
- *  - not yet checked by the server (screens that do not receive `refs`, such as
- *    handoff notes, previews or search) -> link without title, access checked on
- *    click via `/threads/N` or `/go/<kind>/N`.
- */
 
 import { tp } from '../i18n/i18n-pure.js';
 
 const EXPLICIT = /\[\[(thread|msg|doc|card):(\d{1,12})(?:\/(\d{1,12}))?(?:\|([^\][\n]{1,80}))?\]\]/gi;
 const EXPLICIT_SOLE = /^\[\[(thread|msg|doc|card):(\d{1,12})(?:\/(\d{1,12}))?(?:\|([^\][\n]{1,80}))?\]\]$/i;
 
-// Plain forms. Not preceded by a word character or one of `#/@.-` (so `agora#79`,
-// `PR #77`, `x.msg 3` and URLs are left alone), not followed by a word character
-// (`msg 12abc`), by `/` or `%` (`thread 1/2`) nor by a unit or "of" (`msg 5 min`,
-// `message 2 of 3`). The `#` is captured: `message` and `doc` need it (`error message 404`
-// is not a reference), `thread` needs it under three digits (`thread 4005` is one).
+// Excludes prefixes like PR #77, URLs, and trailing units (msg 5 min); message/doc require #.
 const PLAIN = /(?<![\w#/@.\-])(?:(msg|message|fil|thread)(?:\s+(#?)|(#))|(doc)\s?(#))(\d{1,12})(?![\w/%])(?!\s*(?:min|mins|minutes?|h|hr|hours?|s|sec|secs|seconds?|ms|of|on|out)\b)/gi;
 
 const PLAIN_KIND = /** @type {Record<string, string>} */ ({ msg: 'msg', message: 'msg', fil: 'thread', thread: 'thread', doc: 'doc' });
 
 /**
- * A reference found in text, before the store decides what it shows.
  * @typedef {object} RefHit
  * @property {number} at
  * @property {number} end
@@ -48,8 +22,6 @@ const PLAIN_KIND = /** @type {Record<string, string>} */ ({ msg: 'msg', message:
  */
 
 /**
- * An object the server resolved (a thread, a message, a document or a deck), as the response's
- * `refs` gives it. Each field is read only by the kinds that carry it.
  * @typedef {object} RefEntry
  * @property {string} [title]
  * @property {number} [thread_id]
@@ -59,7 +31,6 @@ const PLAIN_KIND = /** @type {Record<string, string>} */ ({ msg: 'msg', message:
  */
 
 /**
- * The references store: resolved objects per bucket, and the IDs the server was asked about.
  * @typedef {object} RefsStore
  * @property {Map<string, RefEntry>} threads
  * @property {Map<string, RefEntry>} messages
@@ -69,7 +40,6 @@ const PLAIN_KIND = /** @type {Record<string, string>} */ ({ msg: 'msg', message:
  */
 
 /**
- * The `refs` object of a response: each bucket maps an ID to its entry.
  * @typedef {object} RefsResponse
  * @property {Map<string, RefEntry>|Record<string, RefEntry>} [threads]
  * @property {Map<string, RefEntry>|Record<string, RefEntry>} [messages]
@@ -78,7 +48,6 @@ const PLAIN_KIND = /** @type {Record<string, string>} */ ({ msg: 'msg', message:
  */
 
 /**
- * A reference the store resolved: its label, its path and its title, as `splitRefs` shows them.
  * @typedef {object} ResolvedRef
  * @property {string} kind
  * @property {number} id
@@ -89,7 +58,6 @@ const PLAIN_KIND = /** @type {Record<string, string>} */ ({ msg: 'msg', message:
  */
 
 /**
- * A segment of text: plain, or a link to a resolved reference.
  * @typedef {object} RefSegment
  * @property {string} text
  * @property {{kind: string, id: number, threadId: number|null, path: string, title: string}} [ref]
@@ -152,11 +120,6 @@ export function createRefsStore() {
   };
 }
 
-/**
- * Merges a server response's `refs` object into `store`. When `checkedTexts` is passed,
- * every candidate reference ID in those texts is recorded as server-checked so any ID
- * omitted by the server (unknown or inaccessible) renders as plain text.
- */
 /** @param {RefsStore|null} store @param {RefsResponse|null|undefined} incoming @param {string[]} [checkedTexts] @returns {RefsStore|null} */
 export function mergeRefs(store, incoming, checkedTexts = []) {
   if (!store) return store;
@@ -206,7 +169,6 @@ function truncateRef(str, max) {
   return `${s.slice(0, Math.max(1, max - 1)).trimEnd()}…`;
 }
 
-/** Formats a message timestamp as `HH:MM` (same local day as `now`) or `DD/MM HH:MM`. */
 /** @param {string|null|undefined} iso @param {Date|string|number} [now] @returns {string} */
 function formatRefTime(iso, now = new Date()) {
   if (!iso) return '';
@@ -224,10 +186,6 @@ function formatRefTime(iso, now = new Date()) {
   return `${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${hhmm}`;
 }
 
-/**
- * The in-app path a reference leads to. Threads have a direct path; messages and documents
- * go directly to their thread-scoped address when `threadId` is known, or through `/go/`.
- */
 /** @param {string} kind @param {number|string} id @param {number|string|null} [threadId] @returns {string} */
 export function refPath(kind, id, threadId = null) {
   const k = String(kind).toLowerCase();
@@ -236,14 +194,12 @@ export function refPath(kind, id, threadId = null) {
   return `/go/${k === 'card' ? 'msg' : k}/${id}`;
 }
 
-/** The kind and id of a `/go/<kind>/<id>` path, or null. */
 /** @param {unknown} filePath @returns {{kind: string, id: number}|null} */
 export function parseGoPath(filePath) {
   const m = /^\/go\/(msg|doc)\/(\d{1,12})\/?$/.exec(String(filePath || ''));
   return m ? { kind: m[1], id: Number(m[2]) } : null;
 }
 
-/** Where a resolved object lives: its thread-side address. */
 /** @param {string} kind @param {number|string} id @param {number|string|null|undefined} threadId @returns {string} */
 export function resolvedPath(kind, id, threadId) {
   if (kind === 'legacy_doc') return `/threads/${threadId}/doc/d${id}`;
@@ -251,14 +207,6 @@ export function resolvedPath(kind, id, threadId) {
   return `/threads/${threadId}#m${id}`;
 }
 
-/**
- * Formats a resolved reference label prefixed with its type using the active i18n catalog.
- * Examples (FR / EN):
- *  - thread:   `fil « Titre »` / `thread “Title”`
- *  - doc:      `document « Titre » dans « Fil »` / `document “Title” in “Thread”`
- *  - msg:      `message de l'auteur, 21:54 dans « Titre »` / `message from the author at 21:54 in “Title”`
- *  - card:     `carte de l'auteur dans « Titre »` / `card from the author in “Title”`
- */
 /**
  * @typedef {object} RefLabelParts
  * @property {number|string} [id]
@@ -294,7 +242,6 @@ export function formatRefLabel(kind, { id = 0, title = '', threadTitle = '', aut
       ? tp('ref.card_author', { author: cleanAuthor })
       : tp('ref.card_id', { id });
   }
-  // Message (`msg`).
   if (cleanThread) {
     if (cleanAuthor && cleanTime) return tp('ref.msg_author_time_in_thread', { author: cleanAuthor, time: cleanTime, thread: cleanThread });
     if (cleanAuthor) return tp('ref.msg_author_in_thread', { author: cleanAuthor, thread: cleanThread });
@@ -307,19 +254,11 @@ export function formatRefLabel(kind, { id = 0, title = '', threadTitle = '', aut
   return tp('ref.msg_id', { id });
 }
 
-/** The API read that resolves `kind`/`id` to its thread (access-checked server-side). */
 /** @param {string} kind @param {number|string} id @returns {string} */
 export function resolvePath(kind, id) {
   return kind === 'doc' ? `/api/v3/ui/decks/${id}/thread` : `/api/v3/ui/messages/${id}/thread`;
 }
 
-/**
- * Resolves a parsed reference against `store`:
- *  - returns `{ kind, id, threadId, path, label, title }` when resolved in `store`;
- *  - returns `null` when thread-mismatched or server-checked and absent (stays plain text);
- *  - returns `{ kind, id, threadId: null, path, label, title: '' }` (fallback link without
- *    title, access checked on click) when never checked by the server.
- */
 /** @param {RefHit|null|undefined} ref @param {RefsStore|null} store @param {Date} [now] @returns {ResolvedRef|null} */
 function resolveRef(ref, store, now = new Date()) {
   if (!ref) return null;
@@ -343,8 +282,7 @@ function resolveRef(ref, store, now = new Date()) {
       }
     }
   } else if (store && ref.kind === 'doc') {
-    // Unified documents live in `decks` (including multi-thread attachments keyed by `T/D`);
-    // legacy Markdown documents live in `documents`.
+    // Unified docs live in decks (keyed T/D for multi-thread attachments); legacy Markdown in documents.
     let entry = null;
     let targetKind = 'doc';
     if (store.decks) {
@@ -389,7 +327,7 @@ function resolveRef(ref, store, now = new Date()) {
         };
       }
     }
-    // If a deck exists in store.decks for another thread (thread mismatch), do not fall back to a titleless link.
+    // Avoid falling back to a titleless link if the deck belongs to another thread.
     if (ref.threadId != null && store.decks && lookupEntry(store.decks, ref.id)) return null;
   } else if (store && (ref.kind === 'msg' || ref.kind === 'card')) {
     const entry = lookupEntry(store.messages, ref.id);
@@ -417,11 +355,9 @@ function resolveRef(ref, store, now = new Date()) {
     }
   }
 
-  // Asked from the server and not returned -> unknown or inaccessible -> plain text.
+  // Checked-missing stays plain text (no existence leak); unchecked keeps a titleless link.
   if (isCheckedMissing(store, ref.kind, ref.id)) return null;
 
-  // Never asked from the server (unenriched screen): keep clickable link without title,
-  // verified on click via `/threads/N` or `/go/<kind>/N`.
   const fallbackLabel = ref.fallbackLabel || customLabel || (ref.threadId != null ? `${ref.kind} ${ref.threadId}/${ref.id}` : `${ref.kind} ${ref.id}`);
   return {
     kind: ref.kind,
@@ -433,12 +369,6 @@ function resolveRef(ref, store, now = new Date()) {
   };
 }
 
-/**
- * Splits one line of text into `{ text }` and `{ text, ref: { kind, id, threadId, path, title } }`
- * segments, in order. Resolved references display their titles; thread-mismatched or
- * server-checked missing references stay plain text; unchecked references fall back to
- * titleless links verified on click.
- */
 /** @param {unknown} input @param {RefsStore|null} [store] @param {Date} [now] @returns {RefSegment[]} */
 export function splitRefs(input, store = null, now = new Date()) {
   const s = String(input || '');
@@ -466,16 +396,6 @@ export function splitRefs(input, store = null, now = new Date()) {
   return out.length ? out : [{ text: s }];
 }
 
-/**
- * Resolves the content of an inline `<code>` span when it holds ONLY one valid explicit
- * Odea object link (`[[thread:…]]`, `[[msg:…]]`, `[[doc:…]]`, `[[card:…]]`, with its
- * optional label) and nothing else.
- *
- * Returns `{ text, ref: { kind, id, threadId, path, title } }` (same shape as a `splitRefs`
- * link segment) when resolved, or `null` when the span contains anything else (extra text,
- * multiple links, plain forms, issue numbers like `#416`) or when the reference cannot be
- * resolved (thread-mismatched or server-checked missing).
- */
 /** @param {unknown} content @param {RefsStore|null} [store] @param {Date} [now] @returns {RefSegment|null} */
 export function resolveInlineCodeRef(content, store = null, now = new Date()) {
   const s = String(content || '');
@@ -497,7 +417,6 @@ export function resolveInlineCodeRef(content, store = null, now = new Date()) {
   };
 }
 
-/** Replaces resolved references in `input` with their readable labels (plain text, no DOM). */
 /** @param {unknown} input @param {RefsStore|null} [store] @param {Date} [now] @returns {string} */
 export function renderRefText(input, store = null, now = new Date()) {
   return splitRefs(input, store, now).map((seg) => seg.text).join('');

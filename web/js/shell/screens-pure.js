@@ -1,12 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — the user's interface, screens-pure.js:
- * Single source of truth for the application's screens: route, former aliases, module path,
- * title/aria keys, navigation placement, space-filter and poll policies.
- *
- * Pure logic (zero DOM, zero imports, no import cycles), tested by
- * `tests/front/shell/screens.test.mjs`.
- */
 
 /**
  * @typedef {object} ScreenDefinition
@@ -226,7 +218,6 @@ const BY_ID = new Map(SCREENS.map((s) => [s.id, s]));
 const BY_ROUTE = new Map(SCREENS.map((s) => [s.route, s]));
 
 /**
- * Looks up a screen definition by its internal view identifier.
  * @param {string|null|undefined} id
  * @returns {ScreenDefinition|null}
  */
@@ -235,7 +226,6 @@ export function screenById(id) {
 }
 
 /**
- * Looks up a screen definition by its canonical first URL segment (`''` for home `/`).
  * @param {string|null|undefined} head
  * @returns {ScreenDefinition|null}
  */
@@ -244,7 +234,6 @@ export function screenByRoute(head) {
 }
 
 /**
- * Resolves the view identifier for a canonical first URL segment, falling back to home.
  * @param {string|null|undefined} head
  * @returns {string}
  */
@@ -254,7 +243,6 @@ export function viewForPathHead(head) {
 }
 
 /**
- * Returns the canonical URL head segment for a view identifier (`''` for home `/`).
  * @param {string|null|undefined} id
  * @returns {string}
  */
@@ -264,7 +252,6 @@ export function routeOfScreen(id) {
 }
 
 /**
- * Map of legacy/localized first URL segments to canonical route heads for `paths-pure.js`.
  * @returns {Record<string, string>}
  */
 export function formerScreenHeads() {
@@ -279,7 +266,6 @@ export function formerScreenHeads() {
 }
 
 /**
- * View identifiers whose data responds to the space context filter.
  * @returns {string[]}
  */
 export function filteredViewIds() {
@@ -287,7 +273,6 @@ export function filteredViewIds() {
 }
 
 /**
- * View identifiers that keep the fast polling cadence when SSE is connected.
  * @returns {string[]}
  */
 export function fastBeatViewIds() {
@@ -295,7 +280,6 @@ export function fastBeatViewIds() {
 }
 
 /**
- * View identifiers shown inside the mobile "More" overflow menu (`#plus-pop`).
  * @returns {string[]}
  */
 export function moreViewIds() {
@@ -303,8 +287,6 @@ export function moreViewIds() {
 }
 
 /**
- * Selector of the DOM zone protected while the user acts inside `view`, or null for the
- * whole view container.
  * @param {string|null|undefined} view
  * @returns {string|null}
  */
@@ -313,9 +295,8 @@ export function pollZoneOf(view) {
   return s ? s.pollZone : null;
 }
 
+// Empty body ignored so the next read resumes from the same point (#2020).
 /**
- * Whether a read of `/api/v3/ui/recent` carries an answer. An empty body (null, nothing, a
- * blank text) is ignored: the next read starts again from the same point (#2020).
  * @param {unknown} r
  * @returns {r is Record<string, unknown>}
  */
