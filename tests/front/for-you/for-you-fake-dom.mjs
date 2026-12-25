@@ -1,6 +1,4 @@
-// A minimal fake DOM for the "For You" card modules, shared by the wiring tests (#2360): the
-// elements, the selectors they use (`:scope >`, chains, attributes), `closest`, `replaceWith`,
-// events and `parentElement`. Not a browser: a test that needs more says so.
+// Minimal fake DOM for the wiring tests (#2360); not a browser.
 
 export function makeFakeDom() {
   const isEl = (n) => n && n.nodeType === 1;
@@ -81,6 +79,11 @@ export function makeFakeDom() {
         if (n == null || n === false) continue;
         this.appendChild(isEl(n) || n.nodeType === 3 ? n : createTextNode(String(n)));
       }
+    }
+    get childNodes() { return this.children; }
+    get nextSibling() {
+      const p = this.parentNode;
+      return p ? p.children[p.children.indexOf(this) + 1] || null : null;
     }
     get parentElement() { return this.parentNode && isEl(this.parentNode) ? this.parentNode : null; }
     remove() { if (this.parentNode) this.parentNode.removeChild(this); }

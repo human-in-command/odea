@@ -1,8 +1,4 @@
-// Wiring of the deck panels and the tick of a settled question on "For You" (#2360), on a fake
-// DOM: the panel list is filled when the document is read, it sits in the answer column of
-// the wide card, the screen is told once it is filled, and the answer chosen by an automatic
-// rule is ticked "✓" in grey. Pure rules are tested in for-you-deck-panels.test.mjs.
-//   TZ=UTC node --test tests/front/for-you/for-you-deck-and-tick-wiring.test.mjs
+// Deck panels and the grey tick, wired on a fake DOM (#2360).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { installDom } from './for-you-fake-dom.mjs';
