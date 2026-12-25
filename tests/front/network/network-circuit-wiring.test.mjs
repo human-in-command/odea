@@ -107,6 +107,22 @@ test('a thread without a ring is not named, and the name of the human leaves wit
   assert.equal(named('h:me', { x: 3, y: 0, z: 0.5 }, { hum: true }), false);
 });
 
+test('no name is written on the ground of the human', () => {
+  scene();
+  const label = (key, extra) => {
+    graph.nodes.set(key, { id: key, x: 0, y: 0, z: 0 });
+    return { key, el: env.doc.createElement('div'), nx: 400, ny: 250, y: 250, ...extra };
+  };
+  graph.circuitRinged = new Set(['t:ringed']);
+  graph.cityRings = new Map();
+  const thread = label('t:ringed', { ny: 290, y: 290 });
+  resolveCircuitNames([thread], 800, 500, null, []);
+  assert.notEqual(thread.el.style.opacity, '0', 'alone, the thread is named');
+  const human = label('h:me', { hum: true });
+  resolveCircuitNames([thread, human], 800, 500, null, []);
+  assert.equal(thread.el.style.opacity, '0', 'the name of the thread leaves the human alone');
+});
+
 test('two fingers slide what is looked at, as they zoom', () => {
   const { controls, host } = scene();
   stepCircuitCamera(16);

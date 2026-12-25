@@ -53,5 +53,11 @@ export function pinnedShare(foot, roof, limit) {
   return t >= 0 && t <= 1 ? t : 1;
 }
 
+/** @param {number} x @param {number} y @param {number} worldRadius @param {number} dist @param {number} tan @param {number} height */
+export function humanGround(x, y, worldRadius, dist, tan, height) {
+  const r = worldRadius * (height / 2) / (dist * tan);
+  return { x: x - r, y: y - r, w: 2 * r, h: 2 * r };
+}
+
 /** @param {{x: number, y: number, z: number}} at in normalized device coordinates */
 export const circuitOnImage = ({ x, y, z }) => Math.abs(x) <= 1 && Math.abs(y) <= 1 && z < 1;
