@@ -12,5 +12,6 @@
 .pt-frise .pt-dk-panels { display: grid; }
 .pt-dk-panel { display: flex; justify-content: space-between; gap: 12px; min-width: 0; }
 .pt-dk-ptitle { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
-.pt-dk-pchoices { flex: none; color: var(--or-2); white-space: nowrap; }
+.pt-dk-pchoices { flex: none; color: var(--text); white-space: nowrap; }
+.pt-dk-panels .pt-dk-pchoices.faint { color: var(--muted); }
 .pt-dk-panel.faint { color: var(--faint); }

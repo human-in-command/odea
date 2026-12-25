@@ -111,6 +111,7 @@ export function deckCard(entry) {
   loadBoards(entry, (blocks) => {
     facts.setBoards(blocks);
     panels.replaceChildren(...panelRows(blocks));
+    window.dispatchEvent(new Event('pt-boards-read'));
   });
   // an image makes the card taller than the pile's frame: it takes its height and scrolls
   const tall = deckCoverId(deck) ? ' tall' : '';
