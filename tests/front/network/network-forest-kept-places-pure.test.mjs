@@ -1,8 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  freeNear, keepPlaces, placesOfText, placesStep, placesToText, placingOf,
-} from '../../../web/js/network/network-forest-kept-places-pure.js';
+import { adoptPlaces, freeNear, keepPlaces, placesOfText, placesStep, placesToText, placingOf } from '../../../web/js/network/network-forest-kept-places-pure.js';
 
 const GAP = 100;
 
@@ -89,4 +87,11 @@ test('without a crown or without lives, the kept places are drawn as they are', 
   const noCrown = placesStep(kept, placingOf(false, 'ok'), [{ id: 'b', launcherId: null }], new Map(), GAP);
   assert.equal(noCrown.shown, kept);
   assert.equal(noCrown.kept, kept);
+});
+
+test('a column whose oldest life comes late keeps the place given to it under a later one', () => {
+  const kept = new Map([['c', { x: 1, z: 2 }], ['z', { x: 9, z: 9 }]]);
+  const out = adoptPlaces(kept, [['a', 'b', 'c'], ['z'], ['new']]);
+  assert.deepEqual([...out], [['z', { x: 9, z: 9 }], ['a', { x: 1, z: 2 }]]);
+  assert.equal(kept.size, 2, 'the places given are not changed in place');
 });

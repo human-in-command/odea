@@ -171,7 +171,7 @@ export function feedForestNew() {
     [...kinds].map(([n, list]) => [n.sess?.code || '', list]),
   );
   const model = { sessions: window_.sessions || [], works, fallback, tints, contexts, messages, threads, light: paletteScene().clair,
-    crown: fallback.size > 0, lives: livesAnswer(), note, keptSessions };
+    crown: fallback.size > 0, lives: livesAnswer(), note, keptSessions, atMs: at };
   const drawn = frameForestNew({ THREE: g.V.THREE, host: g.host, first: barFirst(sinceWindow(window_, minute), minute), fail: failNew, model });
   if (drawn) setHostNote(g.host, null);
 }

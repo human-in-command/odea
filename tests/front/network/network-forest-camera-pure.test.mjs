@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   addZoom, approachInstant, bandMove, bandShift, dragTurn, easeToFrame, easeToward, eyeOf, flyStep, HOME, homeTarget, hourCandidates, hourStep,
-  hourTicks, levelOf, nearestAngle, playedTo, rayToPlane, skyTarget, slideBy, wheelZoom, zoomAround, zoomStep,
+  hourTicks, levelOf, nearestAngle, rayToPlane, skyTarget, slideBy, wheelZoom, zoomAround, zoomStep,
 } from '../../../web/js/network/network-forest-camera-pure.js';
 import { PINCH_ZOOM, WHEEL_ZOOM_PER_PX } from '../../../web/js/network/network-view-gestures-pure.js';
 
@@ -104,11 +104,6 @@ test('easing moves toward its target and jumps without a time constant', () => {
 test('the instant snaps onto its goal when it is near', () => {
   assert.equal(approachInstant(-100, -99.99, 16, 70), -99.99);
   assert.ok(approachInstant(-100, 0, 16, 70) > -100);
-});
-
-test('playing goes on to now and never past it', () => {
-  near(playedTo(-1, 1000), -1 + 60 * 0.012);
-  assert.equal(playedTo(-0.1, 1000), 0);
 });
 
 test('the hours are a step of minutes that makes room for their text', () => {

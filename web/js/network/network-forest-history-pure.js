@@ -13,8 +13,8 @@ const SLICE_H = 2;
 /** How close to the newer end of the span held the instant may come before the next read,
  * and how much of the oldest part of the period may be missing without one. */
 const AHEAD = HOUR;
-/** How far from the instant looked at a message is still held. */
-export const HELD_MS = 10 * HOUR;
+/** How far from the instant looked at the history is still held: the day the bar shows, and a slice. */
+export const HELD_MS = 26 * HOUR;
 /** How old the newest read may get while the present is looked at. */
 const STALE_MS = 30 * 1000;
 

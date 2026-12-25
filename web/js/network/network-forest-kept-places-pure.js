@@ -69,6 +69,22 @@ export function keepPlaces(kept, newcomers, fallback, gap) {
 }
 
 /**
+ * @param {Map<string, Place>} kept
+ * @param {string[][]} lineages the session codes of each column, oldest first
+ */
+export function adoptPlaces(kept, lineages) {
+  const out = new Map(kept);
+  for (const [root, ...later] of lineages) {
+    if (out.has(root)) continue;
+    const code = later.find((c) => out.has(c));
+    if (code === undefined) continue;
+    out.set(root, /** @type {Place} */ (out.get(code)));
+    out.delete(code);
+  }
+  return out;
+}
+
+/**
  * @param {Map<string, Place>} kept the places kept so far, the only ones saved
  * @param {{ give: boolean, save: boolean }} placing what the lives read allows, see placingOf
  * @param {Newcomer[]} newcomers

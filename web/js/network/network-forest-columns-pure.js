@@ -1,6 +1,6 @@
 // @ts-check
 
-import { levelSides } from './network-level-shape-pure.js';
+import { levelSection, levelSides } from './network-level-shape-pure.js';
 import { sessionSign, signFactsOf } from './network-signs-pure.js';
 import { GROUND_Y, UNIT } from './network-forest-camera-pure.js';
 
@@ -15,10 +15,6 @@ export const SAMPLE_MS = 5 * 60000;
 export const REST_SHORT_MS = 60 * 60000;
 export const GLOW_AHEAD_MS = 30 * 60000;
 export const GLOW_WIDTH = 20;
-export const ROUND_SIDES = 16;
-export const CAP_FAN = 48;
-/** @type {Readonly<Record<number, number>>} */
-export const SIDE_WIDTH = Object.freeze({ 3: 1.3, 4: 1.12, 6: 1.03, 8: 1 });
 export const STRIDE = 19;
 export const FORCE = Object.freeze({ work: 0, short: 1, long: 2, hibernated: 3, plain: 4 });
 export const STATE = Object.freeze({ working: 0, warm: 1, cold: 2, hibernated: 3, ended: 4, unborn: 5 });
@@ -28,17 +24,14 @@ const GREY = [0.5, 0.5, 0.5];
 
 /**
  * @typedef {[number, number]} Stamped
- * @typedef {{ at: number, effort: string | null }} Effort
  * @typedef {object} Life
  * @property {string} code
  * @property {number} startMs
  * @property {number} endMs Infinity while the life goes on
- * @property {number | null} levelFrom the instant the current level holds from: the last change of effort, the start when none; null without a history
  * @property {number | null} hibernatedMs
  * @property {number | null} wokenMs
  * @property {string | null} successorCode
  * @property {string | null} succession
- * @property {Effort[]} efforts the changes of effort, sorted by time: not the level
  * @property {Stamped[]} context
  * @property {Stamped[]} activity
  * @property {any} sess the overview session, for its present sign
@@ -268,11 +261,9 @@ export function columnAt(chain, at, nowMs) {
 
 /**
  * @param {Life} life
- * @param {number} at
- * @returns {string | null} the level the session has now, from its last change of effort on; null before, and without a history
+ * @returns {string | null} the level of the session, held over its whole life: the history keeps none of its own
  */
-export function levelOfLife(life, at) {
-  if (life.levelFrom == null || at < life.levelFrom) return null;
+export function levelOfLife(life) {
   return life.sess?.level ?? null;
 }
 
@@ -286,12 +277,12 @@ export function cellAt(chain, at, nowMs) {
   const life = lifeAt(chain, at);
   if (life) {
     const hibernated = hibernatedAt(life, at);
-    return { kind: hibernated ? 'thread' : 'live', force: forceAt(life, at, nowMs), level: levelOfLife(life, at), code: life.code };
+    return { kind: hibernated ? 'thread' : 'live', force: forceAt(life, at, nowMs), level: levelOfLife(life), code: life.code };
   }
   const before = endedBefore(chain, at);
   if (!before || before === chain[chain.length - 1]) return null;
   return {
-    kind: before.succession === 'hibernation' ? 'thread' : 'step', force: FORCE.plain, level: levelOfLife(before, at), code: before.code,
+    kind: before.succession === 'hibernation' ? 'thread' : 'step', force: FORCE.plain, level: levelOfLife(before), code: before.code,
   };
 }
 
@@ -316,7 +307,6 @@ function nextChange(chain, at) {
   for (const l of chain) {
     if (l.startMs > at) next = Math.min(next, l.startMs);
     if (l.endMs > at) next = Math.min(next, l.endMs);
-    if (l.levelFrom != null && l.levelFrom > at) next = Math.min(next, l.levelFrom);
   }
   return next;
 }
@@ -347,13 +337,12 @@ export function piecesOf(chain, fromMs, toMs, nowMs) {
     if (cell) {
       const life = lifeAt(chain, t) || endedBefore(chain, t);
       const last = pieces[pieces.length - 1];
-      const factor = widthFactor(cell.level);
       if (life && last && last.toMs === t && last.kind === cell.kind && last.force === cell.force && last.code === cell.code
         && last.level === cell.level) {
         last.toMs = stop;
-        last.w1 = widthOfLife(life, stop) * factor;
+        last.w1 = widthOfLife(life, stop);
       } else if (life) {
-        pieces.push({ ...cell, fromMs: t, toMs: stop, w0: widthOfLife(life, t) * factor, w1: widthOfLife(life, stop) * factor });
+        pieces.push({ ...cell, fromMs: t, toMs: stop, w0: widthOfLife(life, t), w1: widthOfLife(life, stop) });
       }
     }
     t = stop;
@@ -376,7 +365,7 @@ export function columnStates(columns, atMs, nowMs, rgbOf, litOf = () => 1) {
     const { state, top } = columnAt(column.chain, atMs, nowMs);
     const cell = cellAt(column.chain, atMs, nowMs);
     out[i * 4] = state;
-    out[i * 4 + 1] = top * widthFactor(cell ? cell.level : null);
+    out[i * 4 + 1] = top;
     out[i * 4 + 2] = levelSides(cell ? cell.level : null);
     out[i * 4 + 3] = litOf(column.chain[0].code);
     const rgb = (cell && rgbOf(cell.code)) || GREY;
@@ -410,20 +399,36 @@ export function rgbOfHex(hex) {
   return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
 }
 
-/**
- * @param {Piece} piece
- * @returns {number} the number of sides of the stretch: round when its level gives none
- */
-export function sidesOf(piece) {
-  return levelSides(piece.level) || ROUND_SIDES;
-}
+const OUTLINE_STEP = 5;
+
+/** @typedef {{ sides: number, points: number[][], normals: number[][], hollow: number[] }} Outline */
+
+/** @type {Map<number, Outline>} */
+const outlines = new Map();
 
 /**
  * @param {string | null} level
- * @returns {number} the factor of the radius for the sides of the level: a polygon is drawn wider so that its flats reach as far as a round one
+ * @returns {Outline} the cross-section of the level, the same as Circuit's: round when the level has no lobes
  */
-export function widthFactor(level) {
-  return SIDE_WIDTH[levelSides(level)] ?? 1;
+export function outlineShape(level) {
+  const sides = levelSides(level);
+  let shape = outlines.get(sides);
+  if (!shape) {
+    const points = levelSection(level).points.filter((_, i) => i % OUTLINE_STEP === 0).map((p) => [-p.y, p.x]);
+    const n = points.length;
+    const far = Math.max(...points.map(([x, z]) => Math.hypot(x, z)));
+    shape = {
+      sides,
+      points,
+      normals: points.map((_, i) => {
+        const a = points[(i + n - 1) % n], b = points[(i + 1) % n], u = b[0] - a[0], v = b[1] - a[1], l = Math.hypot(u, v) || 1;
+        return [v / l, -u / l];
+      }),
+      hollow: points.map(([x, z]) => Math.hypot(x, z) / far),
+    };
+    outlines.set(sides, shape);
+  }
+  return shape;
 }
 
 /**
@@ -455,13 +460,14 @@ export function buildColumnsMesh(columns, input) {
       const capped = endsLife(chain, piece);
       const joint = i > 0 && pieces[i - 1].piece.kind !== piece.kind && !endsLife(chain, pieces[i - 1].piece);
       pushPrism(verts, index, piece, place, rgb, c, input.nowMs);
-      if (capped) pushDisc(verts, index, place, heightOf(piece.toMs, input.nowMs), piece.w1, rgb, c, piece, thin, sidesOf(piece));
-      if (joint) pushDisc(verts, index, place, heightOf(piece.fromMs, input.nowMs), piece.w0, rgb, c, piece, thin, sidesOf(piece));
+      if (capped) pushDisc(verts, index, place, heightOf(piece.toMs, input.nowMs), piece.w1, rgb, c, piece, thin, outlineShape(piece.level));
+      if (joint) pushDisc(verts, index, place, heightOf(piece.fromMs, input.nowMs), piece.w0, rgb, c, piece, thin, outlineShape(piece.level));
       maxW = Math.max(maxW, piece.w0, piece.w1);
       lastRgb = rgb;
     });
     const last = pieces[pieces.length - 1].piece;
-    pushDisc(verts, index, place, 0, 0, lastRgb, c, last, 0, CAP_FAN, true);
+    const shapes = new Map(pieces.map(({ piece }) => [levelSides(piece.level), outlineShape(piece.level)]));
+    for (const shape of shapes.values()) pushDisc(verts, index, place, 0, 0, lastRgb, c, last, 0, shape, true);
     const top = Math.min(Math.max(...chain.map((l) => l.endMs)), input.nowMs + GLOW_AHEAD_MS);
     pushGlow(glow, glowIndex, place, heightOf(Math.max(chain[0].startMs, input.from), input.nowMs),
       heightOf(top, input.nowMs), maxW + GLOW_WIDTH, lastRgb, c);
@@ -497,7 +503,7 @@ function chainEnd(chain, nowMs) {
  * @param {number} nx
  * @param {number} nz
  * @param {number} u
- * @param {number} flat
+ * @param {number} hollow 1 on the lobes, less in the hollows between them
  * @param {number} r
  * @param {number[]} rgb
  * @param {number} c
@@ -507,9 +513,9 @@ function chainEnd(chain, nowMs) {
  * @param {number} low the height of the bottom of the stretch
  * @param {number} lowR the radius at that bottom
  */
-function pushVertex(out, x, y, z, dx, dz, nx, nz, u, flat, r, rgb, c, force, handoff, thin, low, lowR) {
+function pushVertex(out, x, y, z, dx, dz, nx, nz, u, hollow, r, rgb, c, force, handoff, thin, low, lowR) {
   out.reserve(STRIDE);
-  out.put(x); out.put(y); out.put(z); out.put(dx); out.put(dz); out.put(nx); out.put(nz); out.put(u); out.put(flat);
+  out.put(x); out.put(y); out.put(z); out.put(dx); out.put(dz); out.put(nx); out.put(nz); out.put(u); out.put(hollow);
   out.put(r); out.put(rgb[0]); out.put(rgb[1]); out.put(rgb[2]); out.put(c); out.put(force); out.put(handoff); out.put(thin);
   out.put(low); out.put(lowR);
 }
@@ -535,22 +541,19 @@ function triangle(index, a, b, d) {
  * @param {number} nowMs
  */
 function pushPrism(verts, index, piece, place, rgb, c, nowMs) {
-  const n = sidesOf(piece), flat = n !== ROUND_SIDES ? 1 : 0;
+  const { points, normals, hollow } = outlineShape(piece.level);
+  const n = points.length, base = verts.n / STRIDE;
   const y0 = heightOf(piece.fromMs, nowMs), y1 = heightOf(piece.toMs, nowMs);
   const thin = piece.kind === 'thread' ? 1 : 0, handoff = piece.kind === 'step' ? 1 : 0;
-  const corner = (/** @type {number} */ k) => (2 * Math.PI * k) / n;
   for (let i = 0; i < n; i++) {
-    const a = corner(i), b = corner(i + 1), mid = (a + b) / 2;
-    const base = verts.n / STRIDE;
-    const na = flat ? Math.cos(mid) : Math.cos(a), nza = flat ? Math.sin(mid) : Math.sin(a);
-    const nb = flat ? Math.cos(mid) : Math.cos(b), nzb = flat ? Math.sin(mid) : Math.sin(b);
-    const ua = flat ? 0 : 0.5, ub = flat ? 1 : 0.5;
-    pushVertex(verts, place.x, y0, place.z, Math.cos(a), Math.sin(a), na, nza, ua, flat, piece.w0, rgb, c, piece.force, handoff, thin, y0, piece.w0);
-    pushVertex(verts, place.x, y0, place.z, Math.cos(b), Math.sin(b), nb, nzb, ub, flat, piece.w0, rgb, c, piece.force, handoff, thin, y0, piece.w0);
-    pushVertex(verts, place.x, y1, place.z, Math.cos(b), Math.sin(b), nb, nzb, ub, flat, piece.w1, rgb, c, piece.force, handoff, thin, y0, piece.w0);
-    pushVertex(verts, place.x, y1, place.z, Math.cos(a), Math.sin(a), na, nza, ua, flat, piece.w1, rgb, c, piece.force, handoff, thin, y0, piece.w0);
-    triangle(index, base, base + 1, base + 2);
-    triangle(index, base, base + 2, base + 3);
+    const [dx, dz] = points[i], [nx, nz] = normals[i];
+    pushVertex(verts, place.x, y0, place.z, dx, dz, nx, nz, 0.5, hollow[i], piece.w0, rgb, c, piece.force, handoff, thin, y0, piece.w0);
+    pushVertex(verts, place.x, y1, place.z, dx, dz, nx, nz, 0.5, hollow[i], piece.w1, rgb, c, piece.force, handoff, thin, y0, piece.w0);
+  }
+  for (let i = 0; i < n; i++) {
+    const a = base + 2 * i, b = base + 2 * ((i + 1) % n);
+    triangle(index, a, b, b + 1);
+    triangle(index, a, b + 1, a + 1);
   }
 }
 
@@ -564,16 +567,15 @@ function pushPrism(verts, index, piece, place, rgb, c, nowMs) {
  * @param {number} c
  * @param {Piece} piece
  * @param {number} thin
- * @param {number} sides the corners of the disc, at the same angles as the sides of the stretch
- * @param {boolean} [cut] the closed top of the column: its radius and height are read at the instant
+ * @param {Outline} shape the cross-section, the same as the stretch it closes
+ * @param {boolean} [cut] the closed top of the column: its radius and height are read at the instant, and it shows while the level there is its own
  */
-function pushDisc(verts, index, place, y, radius, rgb, c, piece, thin, sides, cut = false) {
-  const n = sides, base = verts.n / STRIDE;
-  const u = cut ? -1 : 0.5;
-  pushVertex(verts, place.x, y, place.z, 0, 0, 0, 0, u, 0, radius, rgb, c, piece.force, 0, thin, y, radius);
-  for (let k = 0; k < n; k++) {
-    const a = (2 * Math.PI * k) / n;
-    pushVertex(verts, place.x, y, place.z, Math.cos(a), Math.sin(a), 0, 0, u, 0, radius, rgb, c, piece.force, 0, thin, y, radius);
+function pushDisc(verts, index, place, y, radius, rgb, c, piece, thin, shape, cut = false) {
+  const n = shape.points.length, base = verts.n / STRIDE;
+  const u = cut ? -1 - shape.sides : 0.5;
+  pushVertex(verts, place.x, y, place.z, 0, 0, 0, 0, u, 1, radius, rgb, c, piece.force, 0, thin, y, radius);
+  for (const [dx, dz] of shape.points) {
+    pushVertex(verts, place.x, y, place.z, dx, dz, 0, 0, u, 1, radius, rgb, c, piece.force, 0, thin, y, radius);
   }
   for (let k = 0; k < n; k++) triangle(index, base, base + 1 + k, base + 1 + ((k + 1) % n));
 }

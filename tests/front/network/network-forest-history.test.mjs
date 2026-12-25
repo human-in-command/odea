@@ -31,8 +31,8 @@ test('a read cut short is held from where to resume; reads that touch join, othe
 });
 
 test('what lies far from the instant looked at is let go', () => {
-  assert.deepEqual(trimmed({ from: now - 11 * H, to: now }, now), { from: now - HELD_MS, to: now });
-  assert.equal(trimmed({ from: now - H, to: now }, now - 11 * H), null);
+  assert.deepEqual(trimmed({ from: now - 30 * H, to: now }, now), { from: now - HELD_MS, to: now });
+  assert.equal(trimmed({ from: now - H, to: now }, now - 30 * H), null);
 });
 
 test('the present is caught up before older slices', () => {
@@ -54,4 +54,15 @@ test('after failed reads the next one waits longer each time, ten minutes at mos
   assert.equal(retryDelay(1), 30000);
   assert.equal(retryDelay(3), 120000);
   assert.equal(retryDelay(20), 600000);
+});
+
+test('the whole day of the bar is read and held, slice after slice, nothing cut after ten hours', () => {
+  let held = null;
+  for (let reads = 0; reads < 40; reads++) {
+    const read = nextRead(held, now, now, 26 * H);
+    if (!read) break;
+    const until = read.until ?? now;
+    held = trimmed(heldAfter(held, { since: until - read.hours * H, until, nextUntil: null }), now);
+  }
+  assert.ok(held && held.from <= now - 24 * H, 'held back a day at least');
 });

@@ -1,10 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  buildColumnsMesh, CAP_FAN, chainsOf, columnAt, columnStates, FORCE, levelOfLife, heightOf, lifeAt, piecesOf, rgbOfHex, sidesOf, SIDE_WIDTH,
-  STATE, STRIDE, widthFactor,
+  buildColumnsMesh, chainsOf, columnAt, columnStates, FORCE, levelOfLife, heightOf, lifeAt, outlineShape, piecesOf, rgbOfHex,
+  STATE, STRIDE,
   stampedActivity, stateOfLife, widthAt, widthOf, WIDTH_MIN, SAMPLE_MS,
 } from '../../../web/js/network/network-forest-columns-pure.js';
+import { outlineOf } from '../../../web/js/network/network-circuit-towers.js';
 import { GROUND_Y } from '../../../web/js/network/network-forest-camera-pure.js';
 
 const T0 = Date.UTC(2026, 11, 24, 8, 0);
@@ -14,7 +15,7 @@ const NOW = T0 + 4 * H;
 function life(over) {
   return {
     code: 'a', startMs: T0, endMs: Infinity, hibernatedMs: null, wokenMs: null, successorCode: null, succession: null,
-    efforts: [], context: [], activity: [], sess: { state: 'busy', hibernated: false, metrics: null }, lifetimeMin: 60,
+    context: [], activity: [], sess: { state: 'busy', hibernated: false, metrics: null }, lifetimeMin: 60,
     working: false, ...over,
   };
 }
@@ -123,13 +124,6 @@ test('a column with no colour for its project is left out, and no column is inve
   assert.equal(empty.indices.length, 0);
 });
 
-test('the sides of a column: the level gives them, and a round column has sixteen smooth ones', () => {
-  assert.equal(sidesOf({ level: null }), 16);
-  assert.equal(sidesOf({ level: 'standard' }), 3);
-  assert.equal(sidesOf({ level: 'max' }), 8);
-  assert.equal(sidesOf({ level: 'unknown-level' }), 16);
-});
-
 test('the colour is kept as displayed, not converted to linear light', () => {
   assert.deepEqual(rgbOfHex('#ff8000'), [1, 128 / 255, 0]);
   assert.equal(rgbOfHex('orange'), null);
@@ -144,7 +138,7 @@ test('the states of the columns: two rows of four values per column, read by the
 });
 
 test('the cap of a column takes the colour and the force of the stretch at the displayed hour, not of the last one', () => {
-  const chain = chainsOf([life({ endMs: T0 + 2 * H, levelFrom: T0 })])[0];
+  const chain = chainsOf([life({ endMs: T0 + 2 * H })])[0];
   const colours = { a: [0.1, 0.2, 0.3] };
   const states = columnStates([{ chain }], T0 + H, NOW, (code) => colours[code] ?? null);
   const n = 1;
@@ -155,26 +149,6 @@ test('a column whose instant has no stretch takes the grey and the plain force',
   const chain = chainsOf([life({ endMs: T0 + H })])[0];
   const states = columnStates([{ chain }], T0 + 2 * H, NOW, () => [1, 0, 0]);
   assert.deepEqual([...states.slice(4, 8)], [0.5, 0.5, 0.5, FORCE.plain]);
-});
-
-test('the level of a stretch is the level the session has now, from its last change of effort on', () => {
-  const sess = { state: 'busy', level: 'max' };
-  const dated = life({ sess, levelFrom: T0 + H });
-  assert.equal(levelOfLife(dated, T0 + H - 1), null, 'round before the last change of effort');
-  assert.equal(levelOfLife(dated, T0 + H), 'max');
-  assert.equal(levelOfLife(life({ sess, levelFrom: null }), NOW), null, 'round without a history');
-  assert.equal(levelOfLife(life({ sess: { state: 'busy' }, levelFrom: T0 }), NOW), null, 'round without a level');
-});
-
-test('a stretch is cut where its level starts, and the level gives the sides of the column', () => {
-  const chain = chainsOf([life({ endMs: T0 + H, levelFrom: T0 + 20 * 60000, sess: { state: 'busy', level: 'standard' } })])[0];
-  const pieces = piecesOf(chain, T0, T0 + H, NOW);
-  assert.equal(pieces.length, 2);
-  assert.equal(pieces[0].level, null);
-  assert.equal(pieces[1].level, 'standard');
-  assert.equal(pieces[1].fromMs, T0 + 20 * 60000);
-  assert.equal(sidesOf(pieces[1]), 3);
-  assert.equal(sidesOf(pieces[0]), 16);
 });
 
 test('a column reads its width from the context at the instant, and the least without one', () => {
@@ -232,59 +206,41 @@ test('each corner of a stretch carries the bottom it starts from, for the shader
   }
 });
 
-test('a closed top and a joint are polygons of the sides of their stretch, and the live top is a fan that the shader shapes', () => {
+test('the cross-section of a level is the one Circuit draws, round when the level has no lobes', () => {
+  for (const level of ['standard', 'advanced', 'expert', 'max']) {
+    assert.deepEqual(outlineShape(level).points, outlineOf(level));
+    assert.ok(Math.min(...outlineShape(level).hollow) < 0.95, `${level} has hollows`);
+  }
+  for (const level of [null, 'basic', 'unknown-level']) {
+    assert.equal(outlineShape(level).sides, 0);
+    assert.ok(Math.min(...outlineShape(level).hollow) > 0.999, 'round');
+  }
+});
+
+test('the level of a session holds over its whole life, with or without a history', () => {
+  const chain = chainsOf([life({ endMs: T0 + 2 * H, sess: { state: 'busy', level: 'max' } })])[0];
+  assert.equal(levelOfLife(chain[0]), 'max');
+  assert.equal(levelOfLife(life({ sess: { state: 'busy' } })), null, 'round without a level');
+  assert.ok(piecesOf(chain, T0, T0 + 2 * H, NOW).every((p) => p.level === 'max'));
+  assert.equal(columnStates([{ chain }], T0 + 60000, NOW, () => null)[2], 8);
+});
+
+test('a stretch, its closed top and the live top follow the lobed outline of the level, at the radius of the context', () => {
   const end = T0 + H;
-  const chain = chainsOf([life({ endMs: end, levelFrom: T0, sess: { state: 'busy', level: 'standard' }, context: [[T0, 300000]] })])[0];
+  const chain = chainsOf([life({ endMs: end, sess: { state: 'busy', level: 'standard' }, context: [[T0, 300000]] })])[0];
   const mesh = buildColumnsMesh([{ chain, place: { x: 0, z: 0 } }], { nowMs: NOW, from: T0, rgbOf: () => [1, 0, 0] });
+  const outline = outlineOf('standard');
   const y = heightOf(end, NOW);
-  const ring = [];
+  const top = [], live = [];
   for (let i = 0; i + STRIDE <= mesh.vertices.length; i += STRIDE) {
-    if (mesh.vertices[i + 1] === y && mesh.vertices[i + 7] === 0.5 && (mesh.vertices[i + 3] !== 0 || mesh.vertices[i + 4] !== 0)) {
-      ring.push([mesh.vertices[i + 3], mesh.vertices[i + 4]]);
-    }
+    const v = mesh.vertices;
+    if (v[i + 3] === 0 && v[i + 4] === 0) continue;
+    if (v[i + 1] === y && v[i + 7] === 0.5 && (v[i + 5] !== 0 || v[i + 6] !== 0)) top.push([v[i + 3], v[i + 4], v[i + 9]]);
+    if (v[i + 7] === -4) live.push([v[i + 3], v[i + 4]]);
   }
-  assert.equal(ring.length, 3);
-  for (let k = 0; k < 3; k++) {
-    const a = (2 * Math.PI * k) / 3;
-    assert.ok(ring.some(([x, z]) => Math.abs(x - Math.cos(a)) < 1e-6 && Math.abs(z - Math.sin(a)) < 1e-6), `corner ${k}`);
+  for (const ring of [top, live]) {
+    assert.equal(ring.length, outline.length);
+    ring.forEach(([x, z], k) => assert.ok(Math.abs(x - outline[k][0]) < 1e-6 && Math.abs(z - outline[k][1]) < 1e-6, `point ${k}`));
   }
-  const caps = [];
-  for (let i = 0; i + STRIDE <= mesh.vertices.length; i += STRIDE) if (mesh.vertices[i + 7] === -1) caps.push(i);
-  assert.equal(caps.length, CAP_FAN + 1, 'the live top: a centre and a fan of CAP_FAN corners');
-  assert.equal(CAP_FAN % 3, 0);
-  assert.equal(CAP_FAN % 4, 0);
-  assert.equal(CAP_FAN % 6, 0);
-  assert.equal(CAP_FAN % 8, 0);
-});
-
-test('the sides of the live top come from the stretch at the displayed hour, not from the last one', () => {
-  const chain = chainsOf([life({ endMs: Infinity, levelFrom: T0 + H, sess: { state: 'busy', level: 'max' }, working: true, activity: [[NOW - 600000, 3]], context: [[T0, 300000]] })])[0];
-  const before = columnStates([{ chain }], T0 + 30 * 60000, NOW, () => [1, 0, 0]);
-  const now = columnStates([{ chain }], NOW, NOW, () => [1, 0, 0]);
-  assert.equal(before[2], 0, 'round before the change of effort');
-  assert.equal(now[2], 8, 'eight sides from the change of effort on');
-});
-
-test('a polygon is drawn wider by its sides, the factor applied once after the clamp, on the stretches and on the live top', () => {
-  assert.equal(widthFactor(null), 1);
-  assert.equal(widthFactor('standard'), 1.3);
-  assert.equal(widthFactor('advanced'), 1.12);
-  assert.equal(widthFactor('expert'), 1.03);
-  assert.equal(widthFactor('max'), 1);
-  assert.deepEqual(SIDE_WIDTH, { 3: 1.3, 4: 1.12, 6: 1.03, 8: 1 });
-  const chain = chainsOf([life({
-    endMs: Infinity, levelFrom: T0, sess: { state: 'busy', level: 'standard' }, working: true,
-    activity: [[NOW - 600000, 3]], context: [[T0, 900000]],
-  })])[0];
-  const pieces = piecesOf(chain, T0, NOW, NOW);
-  assert.ok(pieces.length > 0);
-  for (const p of pieces) {
-    assert.ok(Math.abs(p.w0 - widthOf(300000) * 1.3) < 1e-9, 'clamp first, then the factor, once');
-    assert.ok(Math.abs(p.w1 - widthOf(300000) * 1.3) < 1e-9);
-  }
-  const standard = columnStates([{ chain }], NOW, NOW, () => null);
-  assert.ok(Math.abs(standard[1] - widthAt(chain, NOW) * 1.3) < 1e-4, 'the live top takes the factor of its stretch');
-  const round = chainsOf([life({ endMs: Infinity, context: [[T0, 900000]], working: true, activity: [[NOW - 600000, 3]] })])[0];
-  assert.equal(columnStates([{ chain: round }], NOW, NOW, () => null)[1], widthAt(round, NOW));
-  assert.equal(piecesOf(round, T0, NOW, NOW)[0].w0, widthOf(300000));
+  assert.ok(top.every(([, , r]) => Math.abs(r - widthOf(300000)) < 1e-4));
 });

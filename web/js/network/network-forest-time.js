@@ -9,6 +9,7 @@
  */
 
 import { api, fmtHM } from '../core/core.js';
+import { tp } from '../i18n/i18n-pure.js';
 import { formatShortDayDateTime } from '../core/formats-pure.js';
 import { FOREST_SHOWN_MS, FOREST_WINDOW_MS } from './network-forest-pure.js';
 import { HELD_MS, addContext, dropContext, heldAfter, retryDelay, nextRead, trimmed } from './network-forest-history-pure.js';
@@ -70,7 +71,7 @@ export function readHistory(/** @type {number} */ at) {
   const now = Date.now();
   if (reading || performance.now() < retryAt) return;
   // more than is shown, for the past under the instant looked at, however far the bar takes it
-  const read = nextRead(held, at, now, Math.max(FOREST_SHOWN_MS, now - at) + 2 * 60 * 60 * 1000);
+  const read = nextRead(held, at, now, Math.max(FOREST_SHOWN_MS, now - at, first ? now - first : 0) + 2 * 60 * 60 * 1000);
   if (!read) return;
   reading = true;
   const until = read.until === null ? '' : `&until=${new Date(read.until).toISOString()}`;
@@ -161,6 +162,9 @@ export function followBar(/** @type {number} */ now, /** @type {number} */ at) {
   const cursor = /** @type {HTMLElement|null} */ (document.querySelector('#ov-frise .ov-f-cursor'));
   const trace = /** @type {HTMLElement|null} */ (document.querySelector('#ov-frise .ov-f-trace'));
   const note = /** @type {HTMLElement|null} */ (document.querySelector('#ov-frise .ov-f-note'));
+  const button = document.querySelector('#ov-frise .ov-reading');
+  button?.classList.toggle('on', playedAt !== null);
+  button?.setAttribute('aria-label', tp(playedAt !== null ? 'net.pause_replay' : 'net.replay_period'));
   if (cursor) cursor.style.left = part;
   if (trace) trace.style.width = part;
   if (!note) return;
