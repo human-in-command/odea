@@ -4,7 +4,7 @@ import { TIDY, worthTidying } from '../../../web/js/network/network-circuit-tidy
 import { planCity, tidyCity } from '../../../web/js/network/network-city-plan-pure.js';
 import { linesCost, settle } from '../../../web/js/network/network-city-seating-pure.js';
 import { sessionSpacing } from '../../../web/js/network/network-places-pure.js';
-import { circuitSpread } from '../../../web/js/network/network-circuit-tracks-pure.js';
+import { CIRCUIT_SPREAD } from '../../../web/js/network/network-circuit-tracks-pure.js';
 import { G5 } from '../../../web/js/network/network-g5-measures-pure.js';
 
 const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -94,22 +94,22 @@ const tidiedRow = (gap, members, nets) => tidyCity(members, { ...G5, nets, circu
 const ENDS = [{ id: 't', ends: ['s:0', 's:2'] }];
 
 test('the way the towers travel counts in the threshold of a project', () => {
-  assert.equal(tidiedRow(60, three([]), ENDS), null);
+  assert.equal(tidiedRow(34, three([]), ENDS), null);
 });
 
 test('the launch link counts in the threshold of a project', () => {
-  assert.equal(tidiedRow(70, three([null, '2']), ENDS), null);
+  assert.equal(tidiedRow(40, three([null, '2']), ENDS), null);
 });
 
 test('a launcher and its launched that already share a thread of two are not linked twice', () => {
-  const tidy = tidiedRow(150, three([null, null, '0']), ENDS);
+  const tidy = tidiedRow(86, three([null, null, '0']), ENDS);
   assert.ok(tidy);
-  assert.deepEqual(tidy, tidiedRow(150, three([]), ENDS));
+  assert.deepEqual(tidy, tidiedRow(86, three([]), ENDS));
 });
 
 test('a tidying leaves the room between two sessions', () => {
   const members = day(), tidy = tidyCity(members, RULE, filled(day()));
-  const least = sessionSpacing(RULE) * 0.74 * circuitSpread(members.length) / 0.86;
+  const least = sessionSpacing(RULE) * 0.74 * CIRCUIT_SPREAD / 0.86;
   const all = [...places(members, tidy).values()];
   for (const [i, p] of all.entries()) for (const q of all.slice(i + 1)) assert.ok(far(p, q) >= least - 1e-9, `${far(p, q)} ${least}`);
 });

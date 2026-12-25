@@ -65,12 +65,13 @@ export function circuitTracks(g, V, { forward, said }) {
     for (const v of points) lot.points.push(v);
   };
   const gold = () => token('--view-human');
+  const trackGold = () => (light ? gold() : new V.THREE.Color(CIRCUIT_GOLD_HOT));
   for (const [id, laid] of g.cityBoard || []) {
     const n = g.nodes.get(id);
     if (!n) continue;
     const mine = !!g.cityGoldIds?.has(id), way = forward(id), repos = g.netRepos.get(id) || new Set();
     const heat = trackHeat(said(id));
-    const color = mine ? gold() : repos.size > 1 ? new V.THREE.Color(light ? CIRCUIT_CROSS.light : CIRCUIT_CROSS.dark) : tint([...repos][0]);
+    const color = mine ? trackGold() : repos.size > 1 ? new V.THREE.Color(light ? CIRCUIT_CROSS.light : CIRCUIT_CROSS.dark) : tint([...repos][0]);
     if (!light && way >= 0) color.lerp(new V.THREE.Color(mine ? CIRCUIT_GOLD_HOT : '#ffffff'), way > 0 ? 0.55 : 0.45 * heat);
     const rest = trackOpacity(heat, mine, light) * (n.__absent ? 0.3 : 1);
     const opacity = way < 0 ? BACK.track : way > 0 ? 1 : Math.round(rest * 100) / 100;

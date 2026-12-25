@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { G5 } from '../../../web/js/network/network-g5-measures-pure.js';
-import { circuitSeating, circuitShownTracks, circuitSpread, circuitTrackWidth, trackHeat, trackOpacity, CIRCUIT_GROUNDS, CIRCUIT_HUMAN, CIRCUIT_ROUTING } from '../../../web/js/network/network-circuit-tracks-pure.js';
+import { CIRCUIT_GOLD_HOT } from '../../../web/js/network/network-palette-pure.js';
+import { circuitSeating, circuitShownTracks, circuitTrackWidth, trackHeat, trackOpacity, CIRCUIT_GROUNDS, CIRCUIT_HUMAN, CIRCUIT_ROUTING, CIRCUIT_SPREAD } from '../../../web/js/network/network-circuit-tracks-pure.js';
 import { ROUND, clearSpot, lengthOf, pointAt, trackRouter, waysOf } from '../../../web/js/network/network-city-tracks-pure.js';
 import { placeCircuitGrounds, planCity } from '../../../web/js/network/network-city-plan-pure.js';
 
@@ -16,8 +17,15 @@ test('brightness rises with the messages of the last hour, in five steps, the hu
   assert.equal(Math.round(trackOpacity(1, true, true) * 100) / 100, 0.95);
 });
 
-test('the room between two sessions shrinks from 30 to 60 sessions', () => {
-  assert.deepEqual([1, 30, 45, 60, 200].map((n) => Math.round(circuitSpread(n) * 1000) / 1000), [1.5, 1.5, 1.225, 0.95, 0.95]);
+test('the room between two sessions of a Circuit is City\'s compact density, whatever the project size', () => {
+  assert.equal(CIRCUIT_SPREAD, 0.86);
+});
+
+test('the human\'s ground tracks are a luminous warm gold in the dark theme', () => {
+  assert.equal(CIRCUIT_GOLD_HOT, '#ffe7a3');
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(CIRCUIT_GOLD_HOT.slice(i, i + 2), 16));
+  assert.ok(r >= g && g > b, 'warm: red over green over blue');
+  assert.ok(r + g + b > parseInt('ff', 16) + parseInt('cc', 16) + parseInt('5c', 16), 'brighter than the flat yellow it replaces');
 });
 
 const plots = [{ repo: 'a', x: -260, z: 120, R: 150 }, { repo: 'b', x: 260, z: 120, R: 150 }];

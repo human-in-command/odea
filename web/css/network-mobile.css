@@ -482,6 +482,6 @@
 @media (max-width: 899px) {
   #view-reseau .ov-grid.phone-scene .ov-scene { display: flex; flex-direction: column; position: relative; height: 400px; margin-bottom: 14px; }
   #view-reseau .ov-grid.phone-scene .graph-wrap { touch-action: none; }
-  #view-reseau .ov-grid.phone-scene :is(select.gtool, .gtool-style, .gtool-caption, .graph-filter, .ov-timeline) { display: none; }
+  #view-reseau .ov-grid.phone-scene :is(.gtool-style, .gtool-caption, .graph-filter, .ov-timeline) { display: none; }
   #view-reseau .ov-grid.phone-scene .graph-tools .gtool { min-height: 44px; min-width: 44px; }
 }

@@ -278,9 +278,15 @@ export const CIRCUIT = {
     if (n.invite || n.teammate) return CITY.humain(n, r);
     const V = /** @type {any} */ (graph.V), geo = /** @type {any} */ (graph.geo), grp = new V.THREE.Group();
     const unseen = () => new V.THREE.Mesh(geo.sph, new V.THREE.MeshBasicMaterial({ visible: false }));
-    const sph = unseen(), ring = unseen(), halo = unseen();
+    const sph = unseen(), ring = unseen(), halo = unseen(), P = paletteScene();
+    const globe = CIRCUIT_HUMAN - 2, shown = P.editorial
+      ? new V.THREE.Mesh(geo.ringMetal, editorialGoldMat(V, { opacity: 0.96, depthWrite: true }))
+      : new V.THREE.Sprite(new V.THREE.SpriteMaterial({ map: humanRingTexture(), color: P.vif, transparent: true, depthWrite: false }));
+    if (P.editorial) { shown.rotation.x = Math.PI / 2.6; shown.scale.setScalar(globe / 0.85); }
+    else shown.scale.setScalar(2 * globe * 1.48 / 0.85);
+    shown.raycast = () => {};
     halo.visible = false;
-    grp.add(sph, ring, halo, circuitGlobe(V));
+    grp.add(sph, ring, halo, circuitGlobe(V), shown);
     return { grp, sph, ring, halo, extras: [] };
   },
 };
