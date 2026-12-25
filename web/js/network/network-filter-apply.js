@@ -1,11 +1,3 @@
-/*
- * Odea v2 — the user's interface, network-filter-apply.js:
- * the quick filter applied to the drawn Network scene at each frame: who is shown, the
- * numbers of the filter bar, the fades of nodes and lines, and the reset of the highlight and
- * tooltip when a filter is clicked. Writes the sieve (network-sieve.js).
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
 
 import { FADE_MS } from './network-birth.js';
 import { REDUCED } from './network-palette.js';
@@ -24,11 +16,10 @@ import { stemEnd } from './network-forest.js';
 import { updateIslands } from './network-islands.js';
 
 /**
- * At each frame: who is shown, the numbers of the bar, the fades.
- * @param {number} t the frame's time, in ms
+ * @param {number} t
  */
 export function applySieve(t) {
-  // the clock, not the frames: a slow machine fades as long as a fast one
+  // Wall-clock delta keeps fade duration consistent across frame rates.
   const dt = t - sieve.t;
   sieve.t = t;
   const replaying = replayCut() !== null;
@@ -69,8 +60,7 @@ export function applySieve(t) {
     const born = [...sceneGraph().nodes.values()].filter((n) => !n.sess?.__then?.unborn);
     if (born.length < sceneGraph().nodes.size) sieve.kept = new Set(born.map((n) => n.id));
   }
-  // the forest has no thread on the ground yet: threads and their lines leave the view; and it
-  // shows the user alone among the humans, without the guests and the rest of the team
+  // Forest hides threads and non-owner humans (guests/teammates).
   if (rendered().forest) {
     sieve.kept = new Set([...sceneGraph().nodes.values()]
       .filter((n) => !n.fil && !(n.humain && (n.invite || n.teammate)) && (!n.sess || stemEnd(n.sess) > 0) && (!sieve.kept || sieve.kept.has(n.id)))
@@ -86,7 +76,7 @@ export function applySieve(t) {
   for (const n of sceneGraph().nodes.values()) {
     const target = passes(n.id) ? 1 : 0;
     const v = sceneGraph().aviz.get(n.id) || sceneGraph().hviz.get(n.id) || sceneGraph().tviz.get(n.id);
-    // a node born hidden does not show at all
+    // Nodes born hidden stay invisible without fading in.
     const from = sieve.shown.get(n.id) ?? (!target && (!v || v.ne !== undefined) ? 0 : 1);
     const next = fadeStep(from, target, dt, fade);
     if (next === 1) sieve.shown.delete(n.id); else sieve.shown.set(n.id, next);
@@ -98,7 +88,7 @@ export function applySieve(t) {
       o.grp.visible = f > 0;
       fadeIsland(o.opacities, (o.il.fade ?? 1) * f);
     } else if (o.perimeter) {
-      o.grp.visible = !rendered().forest;   // the rings of the teams and organization
+      o.grp.visible = !rendered().forest;
       const places = sieve.kept ? [...sieve.kept].flatMap((id) => { const n = sceneGraph().nodes.get(id); return n && n.__g5 ? [n.__g5] : []; }) : null;
       for (const x of o.grp.children) {
         const { quarter, disc } = x.userData;
@@ -107,11 +97,11 @@ export function applySieve(t) {
       }
     }
   }
-  // one more pass once everything is back, to lift the last veils
+  // One extra pass once cleared to lift remaining veils.
   sieve.veiling = !!sieve.kept || sieve.shown.size > 0;
 }
 
-// A click on a filter: what was highlighted or explained may no longer be there.
+// Clear hover highlight and tooltip when filter changes.
 addEventListener('odea:network-filter', () => {
   if (!sceneGraph().G) return;
   highlight(null);

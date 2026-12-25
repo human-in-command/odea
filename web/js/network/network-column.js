@@ -1,26 +1,16 @@
-/*
- * Odea v2 — the user's interface, network-column.js:
- * the painting of a session's column in the Network view, G5 rendering (split out of
- * network-scene.js, which creates it, places it at each frame and calls it from
- * `peindreSession`).
- */
 
 import { paletteScene } from './network-palette.js';
 import { DA } from './network-style.js';
 import { isHibernatedSession } from '../sessions/warm-hibernate-pure.js';
 
 /**
- * The shaft and glow according to the state: working, full and luminous; at rest, reduced to
- * its outline; unreachable, a grey outline; ended, a paler one; hibernated, a calm shaft
- * that keeps the repository hue (neither lit nor almost invisible); dimmed by hovering another.
- *
  * @typedef {import('./network-style-3d.js').Lib3d} Lib3d
  * @typedef {{colonne?: Lib3d, aretes: Lib3d, sph: Lib3d, socle?: Lib3d, extras?: {obj: Lib3d}[],
  *   unite?: import('./network-style-3d.js').Unit|null, travaille?: boolean, dim?: boolean,
  *   colPeinte?: string,
  *   n?: {sess?: Parameters<typeof isHibernatedSession>[0] & {state?: string}}}} ColumnVisual
  *
- * @param {ColumnVisual} v @param {string} state @param {boolean} [bare] no light at the head
+ * @param {ColumnVisual} v @param {string} state @param {boolean} [bare]
  */
 export function paintColumn(v, state, bare = false) {
   const gleam = v.extras && v.extras[3] && v.extras[3].obj;
@@ -38,9 +28,7 @@ export function paintColumn(v, state, bare = false) {
   }
   const t = !!v.travaille;
   const lit = t && !v.dim && !hib && !bare;
-  // The style unit paints itself; without `gardeFut` (I, J), the invisible shaft serves for
-  // hover
-  // `any` here and below: `DA` is one of several style records, not all with these fields
+  // Style units without gardeFut hide the base shaft (kept for hover picking); cast skips union narrowing.
   if (v.unite && !/** @type {any} */ (DA).gardeFut) {
     v.colonne.material.opacity = 0;
     v.unite.peindre(col, t, !!v.dim, off, bare);
@@ -48,7 +36,7 @@ export function paintColumn(v, state, bare = false) {
     if (gleam) { gleam.visible = lit; gleam.material.opacity = paletteScene().additif ? 0.4 : 0.3; }
     return;
   }
-  // `gardeFut` (G): the slot is added to the shaft, which paints as usual
+  // gardeFut keeps the shaft visible alongside the unit.
   if (v.unite) v.unite.peindre(col, t, !!v.dim, off, bare);
   v.colonne.material.opacity = v.dim ? 0.06 : hib ? 0.22 : ended ? 0.04 : t ? 0.95 : off ? 0.1 : /** @type {any} */ (DA).futRepos;
   v.aretes.material.opacity = v.dim ? 0.08 : hib ? 0.65 : ended ? 0.4 : off ? 0.8 : t ? 1 : 0.95;

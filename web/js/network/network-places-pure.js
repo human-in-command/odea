@@ -1,18 +1,9 @@
 // @ts-check
-/*
- * Odea v2 — network-places-pure.js: where sessions and projects stand on the ground, whatever
- * view draws them. The result depends only on the sessions present (project, name and start of their
- * handoff chain, identifier), never on the order they arrived in, on their context or activity,
- * nor on what was drawn before: a reload finds the same places. It reads the measures only.
- *
- * Pure logic: neither DOM nor network.
- */
 
 import { G5, cmp, extentOf, footprint, straddle } from './network-g5-measures-pure.js';
 
-/** The context a session is measured with when it takes its ground: the real one changes at each turn. */
+// Fixed nominal context prevents seat jitter as live context fluctuates.
 const NOMINAL_PCT = 50;
-/** The rounds that draw the projects towards the center, and how much each takes. */
 const ROUNDS = 1500;
 const PULL = 0.994;
 
@@ -23,13 +14,11 @@ const PULL = 0.994;
  * @typedef {{repo: string, R: number, x: number, z: number}} Placed
  */
 
-/** The distance between two neighboring sessions of a project: the same for 3 sessions or 400. */
 /** @param {Measures} [r] */
 export function sessionSpacing(r = G5) { return footprint(NOMINAL_PCT) * 2.2 + r.sessionGap; }
 
 /**
- * Who chooses first: the oldest chain. The heir of a handoff keeps the start of its chain, so
- * it chooses when its predecessor did.
+ * Sort by chain start so handoff heirs inherit their predecessor's seat.
  * @template {Seated} T
  * @param {T[]} members
  */
@@ -39,7 +28,6 @@ export function placeOrder(members) {
 }
 
 /**
- * The k-th place of a project, from its middle outwards (a sunflower).
  * @param {number} k @param {number} spacing
  */
 export function slot(k, spacing) {
@@ -49,14 +37,11 @@ export function slot(k, spacing) {
 }
 
 /**
- * The radius of a project of `n` sessions: its ground grows like their number.
  * @param {number} n @param {Measures} [r]
  */
 export function projectRadius(n, r = G5) { return sessionSpacing(r) * 0.7 * Math.sqrt(n); }
 
 /**
- * A number in [0, 1) drawn from a name (FNV-1a, then mixed so that names one letter apart fall
- * far from each other).
  * @param {string} name
  */
 export function drawn(name) {
@@ -68,8 +53,6 @@ export function drawn(name) {
 }
 
 /**
- * The point of its project a chain would like to stand on, drawn from its name and spread over
- * the whole ground of `n` sessions.
  * @param {string} chain @param {number} n @param {number} spacing
  */
 function wish(chain, n, spacing) {
@@ -78,10 +61,7 @@ function wish(chain, n, spacing) {
 }
 
 /**
- * Gives each session of a project its place (`lx`, `lz`) and returns the sessions, in the order
- * of `placeOrder`, with the radius of the project. A project of `n` sessions has the `n` first
- * places; in that order, each session takes the free one nearest to the point its chain draws.
- * A departure therefore only moves the sessions that wanted the freed ground.
+ * Assign deterministic seats so departing sessions only vacate seats wanted by their chain.
  * @template {Seated} T
  * @param {T[]} members @param {Measures} [r]
  */
@@ -102,14 +82,11 @@ export function seatProject(members, r = G5) {
 }
 
 /**
- * The direction a project stands in, seen from the center: drawn from its name.
  * @param {string} name
  */
 export function projectAngle(name) { return drawn(name) * Math.PI * 2; }
 
 /**
- * Pushes overlapping projects apart until `gap` separates them, the smaller one stepping
- * aside the most, for `rounds` rounds at most.
  * @param {Placed[]} set @param {number} gap @param {number} rounds
  */
 export function apart(set, gap, rounds) {
@@ -130,7 +107,6 @@ export function apart(set, gap, rounds) {
 }
 
 /**
- * The center of the smallest circle around the projects (approached step by step).
  * @param {Placed[]} set
  */
 function middle(set) {
@@ -148,10 +124,6 @@ function middle(set) {
 }
 
 /**
- * Sets `x`, `z` on each project: each starts on its own side, then all are drawn towards the
- * center, the same gap (`islandGap`) kept between neighbors, and the whole is centered on the
- * human. A project whose sessions are partly lent to a team (`lent`: name -> share) straddles
- * the circle around the others.
  * @param {Island[]} islands @param {Measures} [r] @param {Map<string, number>} [lent]
  */
 export function placeProjects(islands, r = G5, lent = new Map()) {
@@ -169,7 +141,7 @@ export function placeProjects(islands, r = G5, lent = new Map()) {
   }
   apart(home, r.islandGap, 400);
   const c = middle(home);
-  // `+ 0`: never -0 at the center
+  // + 0 normalizes -0 at center.
   for (const p of home) { p.x = p.x - c.x + 0; p.z = p.z - c.z + 0; }
   const crown = extentOf(home);
   for (const p of all.filter((q) => lent.has(q.repo))) {

@@ -1,35 +1,19 @@
 // @ts-check
-/*
- * Odea v2 — network-forest-pure.js: the stem of a session in the forest of time, cut in
- * segments: height is time at a regular scale over the last eight hours, the instant shown at
- * the top; thickness is the work of each half hour, smoothed with its neighbors.
- *
- * Pure logic: neither DOM nor network.
- */
 
 const HALF_MS = 30 * 60 * 1000;
-/** The height of the forest, in scene units: the city's columns are lower. */
 export const FOREST_HEIGHT = 450;
-/** The angle the forest is looked at, in degrees above the ground: lower than the city's. */
 export const FOREST_ELEVATION = 33;
-/** The room the hour scale takes left of the projects, in scene units. */
 export const FOREST_SCALE_ROOM = 420;
-/** The seconds of work in a half hour from which a segment is lit. */
 const LIT_S = 300;
-/** The hours a stem shows: over a longer period, a half hour would be too thin to read. */
+// Beyond 8h, half-hour segments become too thin to read.
 export const FOREST_SHOWN_MS = 8 * 60 * 60 * 1000;
-/** How far back play starts from, when it is pressed with the bar at now. */
 export const FOREST_WINDOW_MS = 20 * 60 * 1000;
-/** How wide the lens is: about this long around the instant looked at is shown large. */
 export const LENS_MS = 40 * 60 * 1000;
 
+// Hyperbolic asinh lens expands the looked-at instant while keeping the full span in view.
 /**
- * Where an instant stands under the present as a share of the height, seen through a lens held
- * on the instant looked at: large around it, closer on both sides, everything staying in view.
- * 0 now, 1 at the far end of what is shown.
- *
- * @param {number} ms the instant placed @param {number} atMs the one looked at
- * @param {number} nowMs @param {number} [reach] how far back the screen goes
+ * @param {number} ms @param {number} atMs
+ * @param {number} nowMs @param {number} [reach]
  * @param {number} [lens]
  */
 export function lensDepth(ms, atMs, nowMs, reach = FOREST_SHOWN_MS, lens = LENS_MS) {
@@ -37,36 +21,26 @@ export function lensDepth(ms, atMs, nowMs, reach = FOREST_SHOWN_MS, lens = LENS_
   return (place(nowMs) - place(ms)) / (place(nowMs) - place(nowMs - reach));
 }
 
-/** How long a branch takes to reach the stem it starts. */
 const RISE_MS = 14 * 60 * 1000;
 
 /**
  * @typedef {{from: number, to: number, share: number, below: number, above: number,
  *   lit: boolean}} Segment
- *   `from` and `to` are fractions of the time shown, 0 on the ground and 1 at the top; `share`
- *   is the part of the time worked, 0 to 1; `below` and `above` are that part at both ends,
- *   shared with the neighbors so that a stem has no steps.
  */
 
-/** The first instant of a series of `count` half hours ending with the one of `nowMs`. */
 const firstOf = (/** @type {number} */ count, /** @type {number} */ nowMs) =>
   Math.floor(nowMs / HALF_MS) * HALF_MS - (count - 1) * HALF_MS;
 
 /**
- * The time a stem shows: eight hours, or the period when it is shorter.
- *
- * @param {number} count the half hours of the series @param {number} nowMs
+ * @param {number} count @param {number} nowMs
  */
 export function forestSpan(count, nowMs) {
   return Math.min(FOREST_SHOWN_MS, nowMs - firstOf(Math.max(1, count), nowMs));
 }
 
 /**
- * Where a stem stops in the time shown, as a fraction of it: 1 at the top for a session alive
- * at the instant shown, 0 for one that ended under the ground.
- *
- * @param {number} endedMs NaN or Infinity while alive
- * @param {number} atMs the instant shown at the top @param {number} span
+ * @param {number} endedMs
+ * @param {number} atMs @param {number} span
  */
 export function forestEnd(endedMs, atMs, span) {
   if (!(endedMs < atMs)) return 1;
@@ -74,18 +48,13 @@ export function forestEnd(endedMs, atMs, span) {
 }
 
 /**
- * The height a branch climbs, as a fraction of the time shown.
- *
- * @param {number} count the half hours of the series @param {number} nowMs
+ * @param {number} count @param {number} nowMs
  */
 export function forestRise(count, nowMs) {
   return RISE_MS / forestSpan(count, nowMs);
 }
 
 /**
- * Where the branch from a launcher's stem to the stem it started climbs, or null when the
- * birth is under the ground or the launcher was not there yet.
- *
  * @param {Segment[]} child @param {Segment[]} launcher @param {number} rise
  * @returns {{from: number, to: number}|null}
  */
@@ -97,15 +66,11 @@ export function forestBranch(child, launcher, rise) {
 }
 
 /**
- * The segments of a stem, bottom first; half hours at rest that follow each other make one.
- * The stem starts at the birth of the session, or earlier when its chain had already worked.
- *
- * @param {number[]|null|undefined} halfHours seconds of work, oldest first, ending with the
- *   half hour of `nowMs`
- * @param {number} bornMs NaN when unknown
+ * @param {number[]|null|undefined} halfHours
+ * @param {number} bornMs
  * @param {number} nowMs
- * @param {number} [atMs] the instant shown at the top: a replayed one, else now
- * @param {number} [endMs] when the session ended: its stem stops there, thinning
+ * @param {number} [atMs]
+ * @param {number} [endMs]
  * @returns {Segment[]}
  */
 export function forestStem(halfHours, bornMs, nowMs, atMs = nowMs, endMs = Infinity) {

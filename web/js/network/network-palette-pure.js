@@ -1,18 +1,7 @@
 // @ts-check
-/*
- * Odea v2 — network-palette-pure.js:
- * Pure fallback tokens and resolvers for the Network 3D scene palette (`SCENE_FOLD`,
- * `buildScenePalette`) and the Editorial PBR metallic configuration
- * (`EDITORIAL_METAL_DEFAULTS`, `resolveEditorialMetalConfig`).
- * Zero DOM, zero browser globals.
- */
 
 import { SLOT_COLORS } from '../core/tints-pure.js';
 
-/**
- * Halo dark fallback for every `--scene-*` CSS token read by the 3D scene.
- * Frozen single source of truth shared between `network-palette.js` and theme parity checks.
- */
 export const SCENE_FOLD = Object.freeze({
   fond: '#03050b', brume: '0.0011',
   'aurore-1': 'rgba(96,110,255,.17)', 'aurore-2': 'rgba(40,190,255,.10)', 'aurore-3': 'rgba(60,70,220,.11)',
@@ -44,8 +33,6 @@ export const EDITORIAL_DARK_SLOTS = ['#6fb6ff', '#b79bff', '#ff8fbf', '#70d08f',
   '#548fee', '#8f7bfc', '#ee70cc', '#fd7f84', '#3cb2a7', '#a4e7d1', '#d48bf0'];
 
 /**
- * Builds the resolved scene palette object from a `--scene-*` reader, a `--muted` reader,
- * and theme flags. Pure counterpart of `paletteScene()` in `network-palette.js`.
  * @param {(key: string) => string} readSceneVar
  * @param {() => string} readMuted
  * @param {{ version: number, clair: boolean, editorial: boolean }} flags
@@ -98,7 +85,6 @@ export function buildScenePalette(readSceneVar, readMuted, { version, clair, edi
   };
 }
 
-/** Built-in defaults for the Editorial PBR metallic tokens. */
 export const EDITORIAL_METAL_DEFAULTS = Object.freeze({
   goldDark: 0xe6c373,
   goldLight: 0xb88f3b,
@@ -110,7 +96,6 @@ export const EDITORIAL_METAL_DEFAULTS = Object.freeze({
   silverRoughness: 0.26,
 });
 
-/** Fixed additive highlights and slab shades used by the 3D style geometries (`network-style-3d.js`). */
 export const STYLE_3D_COLORS = Object.freeze({
   fenduCore: '#e8fbff',
   feuilletsAxis: '#eaffff',
@@ -120,8 +105,6 @@ export const STYLE_3D_COLORS = Object.freeze({
 });
 
 /**
- * Resolves Editorial PBR metallic parameters from optional `--scene-metal-*` CSS variables
- * with clamped safe built-in defaults.
  * @param {(name: string) => string} readVar
  * @param {{ version: number, clair: boolean }} flags
  */

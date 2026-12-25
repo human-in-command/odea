@@ -1,20 +1,13 @@
 // @ts-check
-/*
- * Odea v2 — network-scene-state-pure.js: the state of the scene's rebuild: what the last framing saw, whether it must be redone, the swipe that moves the replay, and the self-suspending animation loop. It reads nothing of the other network modules: layer 0.
- *
- * Pure logic: neither DOM nor network.
- */
 
 /**
  * @typedef {object} RebuildState
- * @property {unknown} sig the signature of the links/nodes built
- * @property {unknown} nodesSig the signature of the node ids at the last framing
- * @property {boolean} pendingPeriod a period change left without reframing
+ * @property {unknown} sig
+ * @property {unknown} nodesSig
+ * @property {boolean} pendingPeriod
  */
 
 /**
- * The state of the graph rebuild: the signature of links/nodes built, that of the node ids
- * at the last framing, and a period change left without reframing.
  * @returns {RebuildState}
  */
 export function rebuildState() {
@@ -22,10 +15,7 @@ export function rebuildState() {
 }
 
 /**
- * Should the graph be rebuilt, and reframed? A drag in progress defers the rebuild (objects
- * recreated mid-gesture would break its completion): in that case the node signature and
- * period change are NOT consumed, so the following rebuild finds them and reframes. Returns
- * a new state (the received one is not modified).
+ * Defer rebuild mid-drag without consuming nodesSig/periodChanged so the next rebuild reframes.
  * @param {RebuildState} state
  * @param {{ signature: unknown, nodesSig: unknown, glissement: boolean, framed: boolean, periodChanged: boolean }} input
  */
@@ -49,10 +39,7 @@ export function decide(state, { signature: fingerprint, nodesSig, glissement: sw
 }
 
 /**
- * Tracking a node drag. `debut()` at each movement (pushes back the guard delay), `fin()` at
- * the end of the gesture, on pointerup/pointercancel/blur; if no end arrives, the guard
- * triggers it. `surFin` is called each time it returns to false: the deferred rebuild
- * happens right away.
+ * Guard timer fires end() if pointerup/cancel/blur is missed during a drag.
  * @param {{ garde: number, minuterie: { clearTimeout: (t: number | null) => void, setTimeout: (fn: () => void, ms: number) => number }, surFin?: () => void }} options
  */
 export function createSwipe({ garde: guard, minuterie: timer, surFin: onEnd }) {
@@ -78,10 +65,7 @@ export function createSwipe({ garde: guard, minuterie: timer, surFin: onEnd }) {
 }
 
 /**
- * self-suspending `requestAnimationFrame` loop outside the `/reseau` view or when the tab is
- * hidden (0 Hz at rest instead of 60–120 Hz idle). `reveiller()` restarts idempotently as
- * soon as `doitTourner()` is true; `arreter()` immediately cancels the scheduled frame.
- * Pure, tested without DOM.
+ * Self-suspending rAF loop that idles at 0 Hz off-screen or when tab is hidden.
  * @param {{ planifier: (fn: (t: number) => void) => number, cancel?: (id: number) => void, horlogeMs: () => number, doitTourner: () => boolean, pas: (t: number, dt: number) => void }} options
  */
 export function createSceneLoop({ planifier: schedule, cancel, horlogeMs: clockMs, doitTourner: mustRun, pas }) {

@@ -1,11 +1,3 @@
-/*
- * Odea v2 — the user's interface, network-city-towers.js:
- * the towers of the city, all in one draw per kind: six-sided, full and lit from the foot to
- * the top at work, floor over floor with a light that climbs them, an outline at rest; and the
- * light they throw on the ground.
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
 
 import { CITY_FLOOR, CITY_PAUSE } from './network-city-rise-pure.js';
 import { graph } from './network-graph.js';
@@ -14,19 +6,16 @@ import { paletteScene } from './network-palette.js';
 const SIDES = 6;
 
 /**
- * The color of what stands on a project: that of the project, brighter at work, dulled at rest.
- *
  * @param {any} V @param {string} repo @param {boolean} working
  */
 export function groundTint(V, repo, working) {
   const g = /** @type {any} */ (graph), P = paletteScene();
   const color = new V.THREE.Color((g.repoTints && g.repoTints.get(repo)) || P.gris);
-  // on a light ground a lighter color would fade into it
+  // Light ground would wash out a lightened tint.
   if (working) return P.clair ? color : color.lerp(new V.THREE.Color('#ffffff'), 0.25);
   return color.lerp(new V.THREE.Color(P.gris), 0.25);
 }
 
-/** A six-sided tower of radius 1 and height 1, with its cap. */
 function towerShape(/** @type {any} */ T) {
   /** @type {number[]} */ const position = [], uv = [], normal = [], cap = [], index = [];
   const corner = (/** @type {number} */ k) => { const a = k / SIDES * Math.PI * 2 + Math.PI / 6; return [Math.cos(a), Math.sin(a)]; };
@@ -52,11 +41,9 @@ function towerShape(/** @type {any} */ T) {
   return g;
 }
 
-/** One value per tower. */
 const each = (/** @type {any} */ T, /** @type {any} */ g, /** @type {string} */ name, /** @type {number[]} */ values, /** @type {number} */ size) =>
   g.setAttribute(name, new T.InstancedBufferAttribute(new Float32Array(values), size));
 
-/** An object the pointer goes through, always drawn. */
 function still(/** @type {any} */ mesh) {
   mesh.frustumCulled = false;
   mesh.raycast = () => {};
@@ -69,8 +56,7 @@ function still(/** @type {any} */ mesh) {
  */
 
 /**
- * @param {any} T the 3D library @param {Tower[]} items @param {boolean} solid full towers hide what
- *   is behind them @param {boolean} light the theme @param {boolean} [floors] whether they show theirs
+ * @param {any} T @param {Tower[]} items @param {boolean} solid @param {boolean} light @param {boolean} [floors]
  */
 export function towers(T, items, solid, light, floors = solid) {
   const g = towerShape(T);
@@ -78,7 +64,7 @@ export function towers(T, items, solid, light, floors = solid) {
   each(T, g, 'iSize', items.flatMap((s) => [s.r, s.h]), 2);
   each(T, g, 'iColor', items.flatMap((s) => [s.color.r, s.color.g, s.color.b]), 3);
   each(T, g, 'iLook', items.flatMap((s) => [s.fill, s.edge, s.lift]), 3);
-  // how far the light is in its climb; below zero when nothing moves
+  // Climb phase [0..1); negative disables climb.
   each(T, g, 'iRun', items.map(() => -1), 1);
   g.instanceCount = items.length;
   const mesh = new T.Mesh(g, new T.ShaderMaterial({ transparent: !solid, depthWrite: solid, side: T.FrontSide,
@@ -118,7 +104,6 @@ export function towers(T, items, solid, light, floors = solid) {
 }
 
 /**
- * Soft lights: lying on the ground (`flat`) or facing the camera.
  * @param {any} T @param {{x: number, y: number, z: number, size: number, flat: boolean,
  *   color: {r: number, g: number, b: number}, opacity: number}[]} items @param {boolean} add whether lights add up
  */

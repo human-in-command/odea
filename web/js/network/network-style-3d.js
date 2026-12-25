@@ -1,26 +1,13 @@
-/*
- * Odea v2 — network-style-3d.js:
- * Three.js 3D geometries and meshes for Network view units (`buildUnite`), styled islands
- * (`buildIsland`), and curved link vault rotation (`vaultRotation`).
- *
- * Native ES module, no build tool; leaf module imported by `network-style.js`.
- */
 
 import { STYLE_3D_COLORS } from './network-palette-pure.js';
 
 const TAU = Math.PI * 2;
 
-// the types the drawing modules of the Network scene share
-
 /**
- * The 3D library and its objects.
- * `any`: the vendored 3D bundle ships no type declarations.
  * @typedef {any} Lib3d
  */
 
 /**
- * The fields of `graph` the drawing modules read and write. `network-graph.js` starts them at
- * `null` or does not declare them, so each module reads `graph` through this view.
  * @typedef {object} SceneGraph
  * @property {{THREE: Lib3d}} V
  * @property {Lib3d} G
@@ -45,7 +32,6 @@ const TAU = Math.PI * 2;
 /** @typedef {{x?: number, y?: number, z?: number}} Point3 */
 
 /**
- * The 3D unit of a session, as `buildUnite` returns it.
  * @typedef {object} Unit
  * @property {Lib3d[]} objets
  * @property {(y: number, head: number, H: number, t: number, working: boolean) => void} poser
@@ -54,24 +40,19 @@ const TAU = Math.PI * 2;
 
 /** @typedef {{lueur: Lib3d, fut: Lib3d, fente?: Lib3d, couronne?: Lib3d}} UnitTextures */
 /**
- * An island of the layout: `x`, `z`, `R` and `travail` are read here.
- * `any`: its callers hand it over as an open record.
  * @typedef {Record<string, any>} IslandPlace
  */
 /** @typedef {{ile?: string, disqueIle: number[], bordIle: number[]}} IslandStyle */
 
 /**
- * The angle turning the sag of a curved link upward (the library sets it sideways, `b x z`,
- * then rotates it by this angle around the link).
+ * Rotate sideways library sag upward around the link axis.
  * @param {Point3} a @param {Point3} b
  */
 export function vaultRotation(a, b) {
-  // an absent coordinate gives NaN, which `|| 0` turns into 0
   const bx = (Number(b.x) - Number(a.x)) || 0, by = (Number(b.y) - Number(a.y)) || 0, bz = (Number(b.z) - Number(a.z)) || 0;
   const n = Math.hypot(bx, by, bz);
   if (!n) return 0;
   const ux = bx / n, uy = by / n, uz = bz / n;
-  // d0: the library sag; h: the top, without its component along the link
   const d0 = bx !== 0 || by !== 0 ? [by, -bx, 0] : [-bz, 0, bx];
   const h = [-uy * ux, 1 - uy * uy, -uy * uz];
   const cx = d0[1] * h[2] - d0[2] * h[1], cy = d0[2] * h[0] - d0[0] * h[2], cz = d0[0] * h[1] - d0[1] * h[0];
@@ -82,8 +63,6 @@ export function vaultRotation(a, b) {
 let GEO = null;
 
 /**
- * The shared geometries of units, of height 1, foot at the origin (the y scale gives the
- * height). `r`: the radius of a column.
  * @param {Lib3d} T @param {number} r
  */
 function geometries(T, r) {
@@ -123,7 +102,6 @@ function geometries(T, r) {
 }
 
 /**
- * The 3D unit of a session for active shape (`fendu`, `feuillets`, `prisme`).
  * @param {Lib3d} T @param {number} r @param {string} col @param {UnitTextures} tex
  * @param {string|undefined} shape @param {boolean} [additive]
  * @returns {Unit|null}
@@ -145,7 +123,7 @@ export function buildUnite(T, r, col, tex, shape, additive = true) {
   const tint = (/** @type {string} */ c) => { if (painted !== c) { painted = c; for (const x of tints) x.color.set(c); } };
 
   if (shape === 'fendu') {
-    // seen from both sides in one pass: a plane shows one face, and two passes redo its program
+    // forceSinglePass avoids recompiling shaders for double-sided flat planes.
     const flat = { side: T.DoubleSide, forceSinglePass: true };
     const ame = () => silent(new T.Mesh(G.fente, additive
       ? M({ color: STYLE_3D_COLORS.fenduCore, opacity: 0.5, blending: blend, ...flat })
@@ -238,7 +216,6 @@ export function buildUnite(T, r, col, tex, shape, additive = true) {
 }
 
 /**
- * The 3D objects of an island for styles `i` (barrier) and `j` (forge).
  * @param {Lib3d} T @param {IslandPlace} island @param {string} col
  * @param {(what: string) => Lib3d} tex @param {IslandStyle} da @param {boolean} [additive]
  */

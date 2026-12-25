@@ -1,25 +1,12 @@
 // @ts-check
-/*
- * Odea v2 — network-curve-pure.js: the token curve of a card: the tokens a session produced per slice, the long window of a session at rest, its last activity, its facts line and the path of the curve. Layer 0.
- *
- * Pure logic: neither DOM nor network.
- */
 
 import { tn, tp } from '../i18n/i18n-pure.js';
-
-// -- the token curve of a card -----------------------------------------------
-//
-// The card of a working session shows real data, the curve of the tokens it produces, not an
-// animation (the user's feedback).
 
 /** @typedef {import('../../../tests/front/types/api.generated.js').SessionActivityHistoryResponseJSON} HistoryReply */
 
 export const TOKENS_CURVE = { minutes: 60, pas: 5 };
 
 /**
- * The series of tokens produced per session, `n` slices of `step_min` from `start`, from GET
- * /api/v3/activity/history: Map session id -> [output of each slice] (0 for an omitted, empty
- * slice).
  * @param {HistoryReply | null | undefined} hist
  * @param {number} [n]
  * @returns {Map<number, number[]>}
@@ -41,16 +28,10 @@ export function tokenSeries(hist, n = TOKENS_CURVE.minutes / TOKENS_CURVE.pas) {
   return out;
 }
 
-/**
- * the long window of a card at rest: 24 h in 30 min slices (48 points, the same
- * `tokenSeries`), read only when a session produced nothing over the last hour.
- */
+// Queried only when a session produced nothing over the last hour.
 export const DAY_CURVE = { minutes: 1440, pas: 30 };
 
 /**
- * The last known activity of a series: `{total, ageMin}` (tokens of the whole series and
- * minutes elapsed since the end of the last producing slice), or null if the series is
- * empty. `debutMs`: series start, `stepMin`: slice width.
  * @param {readonly number[] | null | undefined} seriesEntry
  * @param {number} startMs
  * @param {number} stepMin
@@ -67,9 +48,6 @@ export function lastActivity(seriesEntry, startMs, stepMin, nowMs) {
 }
 
 /**
- * the "facts" line of the open card of a session (what the tooltip said): "12 messages over
- * 3 h (4 in 10 min) · 2 threads", then the double-click action except for an ended session.
- * `periode` and `recentsMin` are already written by the caller.
  * @param {{ messages?: number, recent?: number, threads?: readonly unknown[] | null, state?: string }} s
  * @param {string} period
  * @param {number} recentMin
@@ -85,8 +63,6 @@ export function sessionFactsText(s, period, recentMin, drawnThreads = null) {
 }
 
 /**
- * The path of a curve in a box `l` × `h`: `{line, area, end}` (SVG paths and last point),
- * scale on the series maximum; null without series or all zero.
  * @param {readonly number[] | null | undefined} seriesEntry
  * @param {number} l
  * @param {number} h

@@ -1,16 +1,3 @@
-/*
- * Odea v2 — the user's interface, network.js:
- * the Network view orchestrator: period & overview polling, banner counters, drawer state,
- * shared scene<->list hover, heat/liveliness helpers, and unified public exports.
- *
- * Sub-modules:
- *  - `network-palette.js`: `--scene-*` CSS token palette and color resolvers
- *  - `network-timeline.js`: replayable bottom time strip and playback timer
- *  - `network-monitor.js`: below-900 px mobile activity monitor
- *  - `network-panels.js`: right drawer panels, sharing cockpit, detail sheets, presence table
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
 
 import { tn, tp } from '../i18n/i18n-pure.js';
 import {
@@ -65,45 +52,37 @@ import {
 /** @import {SceneNode} from '../../../tests/front/types/network-scene.js' */
 /** @import {PanelsCtx, StripSheet, UiSession} from '../../../tests/front/types/network-panels.js' */
 /**
- * What the view reads and writes in the scene state. `any`: the 3D graph of the vendored
- * bundle has no types.
  * @typedef {{G: any, thr: OverviewWindow['thresholds']|{}|null, nodes: Map<string, SceneNode>,
  *   byCode?: Map<string, {node?: SceneNode}>, byHum?: Map<string, {node?: SceneNode}>}} ViewGraph
  */
 
-// `network-graph.js` starts `G` and `thr` at `null` and the node maps untyped
 const graph = /** @type {ViewGraph} */ (/** @type {unknown} */ (sharedGraph));
 
 /**
- * The window of the last read. `network-view-state.js` keeps it as an open record.
  * @returns {OverviewWindow|null|undefined}
  */
 function shownWindow() { return /** @type {OverviewWindow|null|undefined} */ (filteredWindow()); }
 
-// -- the overview --------------------------------------------------------------------------
-
-let seqClean = 0;               // a more recent read cancels the rendering of the old one
+let seqClean = 0;
 
 /** @type {number|null} */
-let ovThreadSel = null; // thread whose sheet replaces the Threads panel
+let ovThreadSel = null;
 /** @type {number|null} */
 let ovSessSel = null;
 /** @type {UiSession|null} */
 let ovSessUi = null;
 /** @type {StripSheet|null} */
-let stripSheet = null;  // {sid, el}
+let stripSheet = null;
 
 const TERMINATED_STORE = 'odea.reseau_terminees';
 let showTerminated = false;
-try { showTerminated = localStorage.getItem(TERMINATED_STORE) === '1'; } catch (e) { /* without ended ones */ }
+try { showTerminated = localStorage.getItem(TERMINATED_STORE) === '1'; } catch (e) {}
 
 let cockpitState = createCockpitState(readCockpitTab(typeof localStorage === 'undefined' ? null : localStorage));
 
-// Note: the 899 px threshold is intentional, aligned with `@media (max-width: 899px)` in
-// `odea.css` and `network-scene.js` to switch between 3D scene and monitor.
+// Align 899 px threshold with `@media (max-width: 899px)` in `odea.css` and `network-scene.js`.
 const PHONE = window.matchMedia('(max-width: 899px)');
 
-/** During a playback, how often the list of sessions follows; when it last did, and will. */
 const LIST_MS = 1000;
 let listedAt = 0, listLater = /** @type {ReturnType<typeof setTimeout>|undefined} */ (undefined);
 
@@ -113,7 +92,6 @@ const timelineCtx = {
   onReplayChange: (/** @type {OverviewWindow|null} */ w) => {
     const ov = filteredOverview();
     if (ov && current === 'reseau') {
-      // a playback goes by too fast to read the list: it follows from time to time
       const list = () => {
         clearTimeout(listLater);
         const since = performance.now() - listedAt, draw = () => { listedAt = performance.now(); if (w) renderOvSessions(w, panelsCtx); };
@@ -145,7 +123,6 @@ function setNetworkLayer(/** @type {string} */ key, /** @type {boolean} */ value
   }
 }
 
-// The Work / Personal filter of the header: reread the view, the server filters it.
 addEventListener('odea:context-filter', () => {
   if (current === 'reseau') loadNetwork();
 });
@@ -155,7 +132,7 @@ function toggleTerminated() {
   try {
     if (showTerminated) localStorage.setItem(TERMINATED_STORE, '1');
     else localStorage.removeItem(TERMINATED_STORE);
-  } catch (e) { /* same */ }
+  } catch (e) {}
   if (!filteredOverview() || current !== 'reseau') return;
   const w = shownWindow();
   if (!w) return;
@@ -244,7 +221,6 @@ export async function loadNetwork(opts) {
   try {
     ov = await api('GET', `/api/v3/ui/overview?window_h=${getWindowHours()}`, undefined, opts);
   } catch (err) {
-    // `api` throws its own error type, which carries the status and the server body
     const e = /** @type {{status?: number, body?: {error?: string, why?: string}, message?: string}} */ (err);
     if (e.status === 401 || seq !== seqClean) return;
     if (missedTick(e)) return;
@@ -264,17 +240,16 @@ export async function loadNetwork(opts) {
 
 const REREAD_TOKENS_MS = 60000;
 /** @type {{key: string, readAt: number, hist: HistoryReply, truncated: boolean}|null} */
-let readTokensValue = null;     // {key, readAt, hist, truncated}
+let readTokensValue = null;
 let flightInTokens = false;
 
-/** What a token read is valid for: the period, and the Work / Personal mode it is filtered under. */
 function tokensKey() { return tokensCacheKey(getWindowHours(), contextMode(currentContextFilter())); }
 
 function currentTokensRead() {
   return matchingTokensRead(readTokensValue, tokensKey());
 }
 
-/** @param {{window?: any}} ov `any`: the window is an open record in the view state
+/** @param {{window?: any}} ov
  * @param {import('../core/core-pure.js').ReadOptions} [opts] */
 async function readTokens(ov, opts) {
   const key = tokensKey();
@@ -383,10 +358,8 @@ function renderOvCounts(/** @type {OverviewWindow} */ w) {
       tp(count(c.messages) > 1 ? 'net.msg_many' : 'net.msg_one'))]);
 }
 
-// -- the graph drawer & view initialization ------------------------------------------------
-
 /** @type {string|null} */
-let drawer = null; // 'fils' | 'sessions' | null (closed)
+let drawer = null;
 
 function syncDrawer() {
   const grid = $('#ov-grid');
@@ -412,7 +385,7 @@ export function doOpenDrawer(/** @type {string} */ what) {
 function doCloseDrawer() {
   ovThreadSel = null; ovSessSel = null; stripSheet = null;
   keepHead(null);
-  onNodeHover(null);   // closing gives the view back: a finger never leaves a column
+  onNodeHover(null);
   drawer = null;
   if (filteredWindow()) renderOvThreads(/** @type {OverviewWindow} */ (shownWindow()), panelsCtx);
   syncDrawer();
@@ -463,10 +436,8 @@ export function openOvSessionSheet(/** @type {number|null|undefined} */ sid) {
     if (ovSessSel !== sid) return;
     ovSessUi = r.parId.get(sid) || null;
     if (filteredWindow() && !stripSheet) renderOvThreads(/** @type {OverviewWindow} */ (shownWindow()), panelsCtx);
-  }).catch(() => { /* the sheet stays on the Network view */ });
+  }).catch(() => {});
 }
-
-// -- shared hover (scene <-> lists) & presence drawer --------------------------------------
 
 function hlSession(/** @type {string|null} */ code) {
   if (!graph.G) return;
@@ -512,11 +483,8 @@ document.addEventListener('keydown', (ev) => {
   else if (drawer !== null) { ev.preventDefault(); doCloseDrawer(); }
 });
 
-// -- scene, monitor and panel contexts ---------------------------------------------------
-
 /** @type {import('./network-graph.js').NetworkSceneCtx} */
 const sceneCtx = {
-  // the scene context types the options and the node as `unknown`
   loadNetwork: /** @type {(opts?: unknown) => Promise<void>} */ (loadNetwork),
   renderNetwork,
   hlRow: /** @type {(node: unknown) => void} */ (hlRow),

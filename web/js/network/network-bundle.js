@@ -1,11 +1,3 @@
-/*
- * Odea v2 — the user's interface, network-bundle.js:
- * the 3D bundle of the Network view, loaded lazily at the first opening of the tab (the vendor
- * is about 1.6 MB), the WebGL check and its fallback message, pausing and resuming the scene.
- * Owner of the bundle state (`absent` -> `chargement` -> `pret` | `echec`) and of the waiters.
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
 
 import { $, h } from '../core/core.js';
 import { current } from '../shell/state.js';
@@ -21,10 +13,8 @@ import { sceneRests } from './network-forest-rest-pure.js';
 /** @type {BundleGraph} */
 const graph = /** @type {BundleGraph} */ (/** @type {unknown} */ (sharedGraph));
 
-// The 3D bundle, lazy: "For You" is the home, 3D a secondary tab; the vendor (~1.6 MB, one
-// week of server cache) only arrives at the first opening of the view. Injection of a
-// same-origin <script>: the CSP script-src 'self' accepts it.
-export let bundle3d = 'absent';            // absent -> chargement -> pret | echec
+// Lazy-loaded (~1.6 MB, 1w cache) on first 3D tab open; same-origin <script> satisfies CSP script-src 'self'.
+export let bundle3d = 'absent'; // absent -> chargement -> pret | echec
 /** @type {Array<() => void>} */
 const bundle3dWaits = [];
 
@@ -32,8 +22,7 @@ export const sceneHidden = () => window.matchMedia('(max-width: 899px)').matches
 
 export function loadBundle3d() {
   if (bundle3d !== 'absent') return;
-  // on phones, in the former City, the activity monitor replaces the scene; the bundle only arrives if the
-  // screen switches to desktop format.
+  // On narrow viewports in City mode the activity monitor replaces 3D; defer load until desktop width.
   if (sceneHidden()) return;
   bundle3d = 'chargement';
   const s = document.createElement('script');
@@ -49,9 +38,8 @@ export function loadBundle3d() {
   document.head.appendChild(s);
 }
 
+// Coalesce concurrent callers into a single script load.
 /**
- * `cb` as soon as the bundle is there (right away if already); the request leaves as needed:
- * several waits make a single load.
  * @param {() => void} cb
  */
 export function whenBundle3d(cb) {

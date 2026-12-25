@@ -1,9 +1,3 @@
-/*
- * Odea v2 — the user's interface, network-style.js:
- * Art direction for the Network view: active 3D style proxy (`DA`), 2D canvas painters for
- * sprites/islands/plates/sky, and delegation of Three.js 3D unit & island builders to
- * `network-style-3d.js`.
- */
 
 import { icosaSign } from './network-icons.js';
 import { BANDS } from './network-bands-pure.js';
@@ -15,7 +9,6 @@ export { vaultRotation };
 /** @typedef {CanvasRenderingContext2D} Ctx2d */
 /** @typedef {import('./network-style-3d.js').Lib3d} Lib3d */
 /**
- * One 3D style of `TRACKS`.
  * @typedef {object} Track
  * @property {string} nom
  * @property {string} base
@@ -40,23 +33,17 @@ export { vaultRotation };
 
 /** @type {Record<string, Track>} */
 const TRACKS = {
-  // G: "Split Sidereal & Vaults" (default): shaft split by a luminous core, faceted threads,
-  // halo vaults.
   g: { nom: 'Sidéral Fendu & Voûtes', base: 'a', unite: 'fendu', gardeFut: true, voute: 0.22, aura: { k: 3.4, op: 0.22 },
     sol: 'polaire', solY: 0, trait: 1, bordIle: [1.4, 0.8], disqueIle: [0.15, 0.085], gravureIle: [0.85, 0.5],
     fut: [0.5, 0.1], futRepos: 0.2, socle: 2.5, grille: [12, 8, 0.11], etoiles: 0, vignette: 0.42 },
-  // I: "Holographic Tactical Table": stacked leaves, luminous perimeter, double arcs.
   i: { nom: 'Table Tactique Holographique', base: 'b', unite: 'feuillets', ile: 'barriere', voute: 0.26, aura: { jumeau: 0.13, op: 0.6 },
     sol: 'polaire', solY: 0, trait: 0.8, bordIle: [1.2, 0.7], disqueIle: [0.22, 0.12], gravureIle: [0.9, 0.55],
     fut: [1, 0.3], futRepos: 0.2, socle: 2.6, grille: [24, 10, 0.17], etoiles: 0, vignette: 0.6 },
-  // J: "Prism & Rays": chiselled crystal prism, thin translucent islands and straight taut
-  // beams (no vault).
   j: { nom: 'Prisme & Rayons', base: 'a', unite: 'prisme', gardeFut: true, voute: 0, aura: { k: 2.8, op: 0.2 },
     sol: 'points', solY: 0, trait: 0.9, bordIle: [1.5, 0.85], disqueIle: [0.12, 0.065], gravureIle: [0.85, 0.45],
     fut: [0.45, 0.08], futRepos: 0.18, socle: 2.4, grille: [12, 6, 0.08], etoiles: 0, vignette: 0.42 },
 };
 
-/** The active 3D style (`g`, `i`, `j`), read live on `<html data-style3d>`. */
 export function currentTrack() {
   try { return normalizeStyle3d(document.documentElement.dataset.style3d); }
   catch (e) { return DEFAULT_STYLE_3D; }
@@ -67,14 +54,13 @@ function sceneCurrentFloor() {
   catch (e) { return DEFAULT_FLOOR; }
 }
 
-// the cast: the proxy answers for the fields of the current track, its empty target has none
 export const DA = /** @type {Track & {px: number, piste: string}} */ (new Proxy(/** @type {Record<string|symbol, unknown>} */ ({}), {
   get(_, prop) {
     const p = currentTrack();
     if (prop === 'px') return 256;
     if (prop === 'piste') return p;
     if (prop === 'sol') return sceneCurrentFloor();
-    return /** @type {Record<string|symbol, unknown>} */ (/** @type {unknown} */ (TRACKS[p]))[prop];   // by name: `get` takes any key
+    return /** @type {Record<string|symbol, unknown>} */ (/** @type {unknown} */ (TRACKS[p]))[prop];
   },
   has(_, prop) {
     return prop === 'px' || prop === 'piste' || prop in TRACKS[currentTrack()];
@@ -128,8 +114,6 @@ function sign(g, tool, m, k) {
   icosaSign(g, tool, m);
   g.restore();
 }
-
-// -- the head of a session -------------------------------------------------------------
 
 /** @param {Ctx2d} g @param {number} m */
 export function drawHead(g, m) {
@@ -204,9 +188,7 @@ export function drawBurst(g, tool, m) {
   }
 }
 
-// -- the account ring ---------------------------------------------------------------------
-
-/** @param {Ctx2d} g @param {number} m @param {boolean|string} [arc] `true` working, `'points'` a background job */
+/** @param {Ctx2d} g @param {number} m @param {boolean|string} [arc] */
 export function drawRing(g, m, arc) {
   const tr = stroke();
   g.strokeStyle = '#ffffff'; g.fillStyle = '#ffffff'; g.lineCap = 'round';
@@ -253,13 +235,9 @@ export function drawRing(g, m, arc) {
   g.globalAlpha = 1;
 }
 
-// -- the name bands of a session -----------------------------------------------------------
-
 /** @typedef {{points: number[][], yMax: number, textY: number}} BandProfile */
 
 /**
- * The plate of a band, traced on its canvas: `points` in head units (y upward), the
- * canvas covering `[yMin, yMax]` vertically and the plate horizontally centered.
  * @param {Ctx2d} g @param {number[][]} points @param {number} yMax @param {number} W
  */
 function tracePlate(g, points, yMax, W) {
@@ -273,8 +251,6 @@ function tracePlate(g, points, yMax, W) {
 }
 
 /**
- * The lintel of a session: the plate resting on the roof of its head, matter of the
- * former machine pill (theme ground, vivid stroke), the subscription name in its tint.
  * @param {Ctx2d} g @param {number} W @param {number} H @param {BandProfile} profile
  * @param {string} name @param {string} tint @param {string} ground @param {string} vivid
  */
@@ -289,8 +265,6 @@ export function drawLintel(g, W, H, profile, name, tint, ground, vivid) {
 }
 
 /**
- * The plinth of a session: the plate its head stands on, wider than the head, the
- * machine name in the vivid ink of the theme.
  * @param {Ctx2d} g @param {number} W @param {number} H @param {BandProfile} profile
  * @param {string} name @param {string} ground @param {string} vivid
  */
@@ -305,8 +279,6 @@ export function drawPlinth(g, W, H, profile, name, ground, vivid) {
 }
 
 /**
- * The band seen from afar, where the names no longer read: a white rounded bar the
- * sprite colors (the tint of the subscription above, the vivid ink below).
  * @param {Ctx2d} g @param {number} W @param {number} H
  */
 export function drawBandBar(g, W, H) {
@@ -316,8 +288,6 @@ export function drawBandBar(g, W, H) {
   else g.rect(2 * p, 2 * p, W - 4 * p, H - 4 * p);
   g.fill();
 }
-
-// -- the crystal of a thread -----------------------------------------------------------
 
 /** @param {Ctx2d} g @param {number} m */
 export function drawCrystal(g, m) {
@@ -357,8 +327,6 @@ export function drawCrystal(g, m) {
   g.globalAlpha = 0.9; g.fill(); g.globalAlpha = 1;
 }
 
-// -- the human ----------------------------------------------------------------------------
-
 /** @param {Ctx2d} g @param {number} m */
 export function drawDisk(g, m) {
   const d = g.createRadialGradient(m - 10, m - 12, 4, m, m, 56);
@@ -386,8 +354,6 @@ export function drawRingHuman(g, m) {
   g.globalAlpha = 1;
 }
 
-// -- the base of a column -----------------------------------------------------------------
-
 /** @param {Ctx2d} g @param {number} W @param {number} H */
 export function drawFut(g, W, H) {
   const [top, bottom] = DA.fut;
@@ -397,8 +363,6 @@ export function drawFut(g, W, H) {
   d.addColorStop(1, `rgba(255,255,255,${bottom})`);
   g.fillStyle = d; g.fillRect(0, 0, W, H);
 }
-
-// -- the islands & plates -----------------------------------------------------------------
 
 /** @param {Ctx2d} g @param {number} S */
 export function drawGlass(g, S) {
@@ -481,8 +445,6 @@ export function drawFramePlate(g, W, H, px, col, background, light) {
   g.globalAlpha = 1;
 }
 
-// -- the scene background -----------------------------------------------------------------
-
 /** @param {Ctx2d} g @param {number} W @param {number} H @param {string} tint */
 export function drawSky(g, W, H, tint) {
   const p = currentTrack();
@@ -517,8 +479,6 @@ export function drawSky(g, W, H, tint) {
   v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, `rgba(0,0,0,${DA.vignette})`);
   g.fillStyle = v; g.fillRect(0, 0, W, H);
 }
-
-// -- 3D geometry delegation & gradients ---------------------------------------------------
 
 export function vault() { return DA.voute || 0; }
 

@@ -1,11 +1,3 @@
-/*
- * Odea v2 — the user's interface, network-render-switch.js:
- * what the rendering of the Network scene needs around the table of renderings: switching
- * from one rendering to another in place, pinning the human of the Plain rendering, the
- * background and glow of a rendering, and the three.js group of a node by kind.
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
 
 import { agentViz, threadViz, vizHuman } from './network-viz.js';
 import { graph } from './network-graph.js';
@@ -17,10 +9,6 @@ import { setCityTexts } from './network-timeline.js';
 import { syncEditorialPbr } from './network-metal.js';
 
 /**
- * `graph` as this module reads it: the drawing fields of `SceneGraph`, plus the fields the
- * render switch resets or reads: the signature of the last drawn islands (`ilesSig`,
- * network-islands.js), the decor objects of the current rendering (`decor`, set in `setScene`
- * below), the bloom and output passes (`bloom`, `output`, made by network-init.js).
  * @typedef {import('./network-style-3d.js').SceneGraph & {
  *   ilesSig?: string|null,
  *   decor?: import('./network-style-3d.js').Lib3d[],
@@ -28,20 +16,14 @@ import { syncEditorialPbr } from './network-metal.js';
  *   output?: {enabled: boolean},
  * }} SwitchGraph
  */
-const view = /** @type {SwitchGraph} */ (/** @type {unknown} */ (graph));   // see `SceneGraph`
+const view = /** @type {SwitchGraph} */ (/** @type {unknown} */ (graph));
 
 /** @typedef {import('./network-style-3d.js').Lib3d} Lib3d */
 
 /**
- * What a rendering's `scene` hands back: its bloom setting — an array
- * `[strength, radius, threshold]`, or null to cut the pass — and its decor objects.
  * @typedef {{bloom?: number[]|null, decor?: Lib3d[], straight?: boolean}} RenderConf
  */
 
-/**
- * Change rendering: background and glow, then the objects of all nodes are remade (the
- * library calls `threeOf` again); positions, forces and camera do not move.
- */
 export function applyRendered(/** @type {string} */ name, /** @type {(() => void)=} */ reread, { keep = true } = {}) {
   const tall = !!rendered().forest, round = !!rendered().circuit;
   if (!selectRendered(name, { keep })) return;
@@ -50,24 +32,20 @@ export function applyRendered(/** @type {string} */ name, /** @type {(() => void
   if (!graph.G) return;
   adjustGleam(setScene(view.G, view.V));
   graph.aviz.clear(); graph.hviz.clear(); graph.tviz.clear();
-  // Kapsule ignores `nodeThreeObject(threeOf)` if the function reference is identical
-  // (`state.nodeThreeObject === threeOf`), leaving old Three.js objects with destroyed
-  // textures on screen during a hot switch on `/reseau`! New wrappers force immediate
-  // reconstruction of nodes and links at the current frame.
+  // Wrap threeOf freshly because Kapsule ignores nodeThreeObject when the function ref is unchanged.
   view.G.nodeThreeObject((/** @type {import('./network-facts.js').SceneNode} */ n) => threeOf(n))
     .linkVisibility(false)
     .linkCurvature(0);
   view.G.refresh();
   if (view.G.d3ReheatSimulation) view.G.d3ReheatSimulation();
-  view.ilesSig = null; setG5();   // islands and plates in theme colors
+  view.ilesSig = null; setG5();
   const R = rendered(), now = performance.now();
   for (const v of graph.aviz.values()) {
     if (v.n && v.n.sess) R.peindreSession(v, sessionSceneState(v.n), now);
     setColumn(v);
   }
-  // the forest is far taller than the other views: frame once on the way in and out
+  // Forest columns are far taller than other views, so reframe on entry and exit.
   if (tall !== !!rendered().forest) {
-    // which sessions are drawn depends on the view too
     if (reread) { graph.differe = true; reread(); }
     frameLayout(400);
   } else if (round !== !!rendered().circuit) frameLayout(400);
@@ -75,13 +53,12 @@ export function applyRendered(/** @type {string} */ name, /** @type {(() => void
 }
 
 /**
- * Background, mist and decor of the chosen rendering; the previous one's goes away.
  * @param {Lib3d} G @param {{THREE: Lib3d}} V
  * @returns {RenderConf}
  */
 export function setScene(G, V) {
   const panel = document.getElementById('graph-wrap');
-  if (panel) panel.classList.add('rendered-plain');   // the mockup pills
+  if (panel) panel.classList.add('rendered-plain');
   panel?.classList.toggle('rendered-circuit', !!rendered().circuit);
   for (const o of view.decor || []) { G.scene().remove(o); }
   const conf = rendered().scene(G, V) || { bloom: null, decor: [] };
@@ -92,8 +69,6 @@ export function setScene(G, V) {
 }
 
 /**
- * The rendering glow, cut off in Simple mode (the pass no longer runs), and pixel density
- * (1 in Simple, that of the screen otherwise).
  * @param {RenderConf} conf
  */
 export function adjustGleam(conf) {
@@ -105,12 +80,10 @@ export function adjustGleam(conf) {
   if (view.output) view.output.enabled = !conf.straight;
   try {
     view.G.renderer().setPixelRatio(window.devicePixelRatio || 1);
-  } catch (e) { /* renderer not there yet */ }
+  } catch (e) {}
 }
 
 /**
- * The three.js objects of a scene node: a diamond for a thread, a disc or metal sphere for
- * a human, a column for a session.
  * @param {import('./network-facts.js').SceneNode} n
  */
 export function threeOf(n) {

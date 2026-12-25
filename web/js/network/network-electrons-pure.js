@@ -1,56 +1,34 @@
 // @ts-check
-/*
- * Odea v2 — network-electrons-pure.js: the electrons that carry the messages between the lines: their look, the queue that spaces them, their advance, and the causal synchronization that lights a column only when the connector really confirms the model is working. Layer 0.
- *
- * Pure logic: neither DOM nor network.
- */
-
-// -- the electrons ---------------------------------------------------------------------
-//
-// The user's decision: electrons travel on the session–thread lines, both ways: from the
-// session to the thread when it sends, from the thread to the session when a message is
-// delivered to it. "If I watch and a message left in the last three seconds, I see it": each
-// electron makes a slow trip (tripMs), and only one electron travels at a time per line and
-// direction — the next leaves when the previous arrives. What follows is the scheduling; the
-// scene only draws.
 
 export const ELECTRONS = {
-  tripMs: 3200,        // one trip: visible at least ~3 s; the next electron of the same
-                        // line and direction leaves when this one arrives
-  maxWaitMs: 15000,     // beyond this wait, an electron is abandoned (never grouped)
-  trainee: 4,           // trail points behind the electron
-  pasTrainee: 0.035,    // their spacing, as a fraction of the trip
-  memory: 400,         // messages kept per thread (to count deliveries)
+  tripMs: 3200, // >=3s visible transit; next electron on same line/direction waits for arrival
+  maxWaitMs: 15000, // drop rather than bunch beyond this queue wait
+  trainee: 4,
+  pasTrainee: 0.035,
+  memory: 400, // per-thread message cap for delivery counting
   battementMs: 1800,
-  relectureMs: 4000,    // debounce of the graph reread
-  attenteTraitMs: 25000, // an electron waits for its line at most this long
+  relectureMs: 4000,
+  attenteTraitMs: 25000,
 };
 
-/**
- * The light of electrons (the user wanted much more luminous). Everything is set here;
- * duration and scheduling are in ELECTRONS. Sizes in screen pixels (radii), opacities 0 to
- * 1.
- */
+// Sizes in px (radii) and opacities [0..1]; coeurBlanc mixes --text into core.
 export const LIGHT = {
-  coeurPx: 4,            // radius of the head core (before: 3, then 6; −1/3 at the user's
-                         // request)
-  coreMinUnit: 1.75,     // core floor, in scene units (before: 1.6)
-  coeurBlanc: 0.7,       // share of --text mixed into the core color (0: pure color)
-  coeurOpacite: 1,       // opacity of the head core (before: 0.95)
-  traineeCoeur: 0.9,     // core opacity at the first trail point (before: 0.44)
-  traineeFondu: 0.6,     // share of that opacity lost by the tail
-  traineeRetrait: 0.13,  // radius lost per trail point (before: 0.16)
-  haloPx: 20,            // radius of the additive head glow (30 −1/3 at the user's request)
-  haloMinUnit: 3.3,      // glow floor, in scene units
-  haloOpacite: 0.95,     // intensity of the head glow
-  haloTrainee: 0.7,      // glow intensity at the first trail point
-  haloRetrait: 0.17,     // glow radius lost per trail point
-  haloCoeur: 0.55,       // the heart of the glow gradient: share of the radius at full
-                         // intensity
+  coeurPx: 4,
+  coreMinUnit: 1.75,
+  coeurBlanc: 0.7,
+  coeurOpacite: 1,
+  traineeCoeur: 0.9,
+  traineeFondu: 0.6,
+  traineeRetrait: 0.13,
+  haloPx: 20,
+  haloMinUnit: 3.3,
+  haloOpacite: 0.95,
+  haloTrainee: 0.7,
+  haloRetrait: 0.17,
+  haloCoeur: 0.55,
 };
 
 /**
- * The look of point `k` (0: the head, 1..n: the trail, n = `trainee`).
  * @param {number} k
  * @param {number} trail
  * @returns {{ coeurPx: number, opaciteCoeur: number, haloPx: number, opaciteHalo: number }}
@@ -77,10 +55,6 @@ export function electronLook(k, trail) {
 /** @typedef {Map<string, { retainedUntil: number }>} IgnitionMap */
 
 /**
- * Tracking of deliveries: `base`, the last message known when the view opened (nothing
- * earlier is replayed); `credit`, per session and thread, the last message already counted
- * delivered; `msgs`, messages seen per thread ({id, who}: `who` identifies the author as
- * delivery identifies the session (the node), or null for a human).
  * @param {number | string} base
  * @returns {DeliveriesState}
  */
@@ -89,7 +63,6 @@ export function createDeliveries(base) {
 }
 
 /**
- * Keeps the arrived messages (`{id, thread_id, who}`), bounded per thread.
  * @param {DeliveriesState} state
  * @param {readonly { id: number, thread_id: number, who: string | null }[]} messageList
  */
@@ -103,9 +76,6 @@ export function recordMessages(state, messageList) {
 }
 
 /**
- * The deliveries (`{who, thread_id, upto}`: the session's receipt in the thread advanced to
- * `upto`) that bring at least one message from another since the previous receipt: `[{who,
- * thread_id, n}]`. A reread or late receipt returns nothing.
  * @param {DeliveriesState} state
  * @param {readonly { who: string, thread_id: number, upto: number }[]} deliveries
  * @returns {Array<{ who: string, thread_id: number, n: number }>}
@@ -165,14 +135,8 @@ export function waitingPulse(now, reduced = false) {
   return 0.5 - 0.5 * Math.cos((now % ELECTRONS.battementMs) / ELECTRONS.battementMs * 2 * Math.PI);
 }
 
-// A message arrived in a thread where a human takes part also goes back up to their node. A
-// human has no thread receipt: the arrival of the message counts as delivery. They take part
-// when the graph carries a line between them and the thread (they wrote there over the
-// period, or are a mute member); their own message does not come back to them.
-
+// Humans have no thread receipts; arrival counts as delivery for linked threads (excluding own messages).
 /**
- * The threads of each human, read from the graph lines (`__hum`, `__tid`): Map handle -> Set
- * of thread_id.
  * @param {Iterable<{ __hum?: string | null, __tid?: number | null } | null | undefined>} links
  * @returns {Map<string, Set<number>>}
  */
@@ -189,9 +153,6 @@ export function humanParticipations(links) {
 }
 
 /**
- * The deliveries to humans (`{thread_id, author}`: `author`, the handle of the human who
- * wrote, else null): `[{hum, thread_id, n}]`, n messages of others than them in a thread
- * they take part in.
  * @param {readonly { thread_id: number, author?: string | null }[]} messageList
  * @param {Map<string, Set<number>>} participationList
  * @returns {Array<{ hum: string, thread_id: number, n: number }>}
@@ -211,24 +172,14 @@ export function humanDeliveries(messageList, participationList) {
 }
 
 /**
- * The electron queue: `electrons` ({lien, sens, start, ...}), and per line and direction the
- * start of the last scheduled.
  * @returns {ElectronQueue}
  */
 export function createQueue() {
   return { electrons: [], lastByKey: new Map() };
 }
 
+// Deliveries for a thread with a send in the same batch depart only after the first send arrives.
 /**
- * Schedules an electron per event (`{lien, sens: 'envoi'|'livraison', threadId?, ...}`: the rest
- * is kept as is): it leaves at `now`, or `tripMs` after the previous of the same line and
- * direction. The next electron leaves when the previous arrives (its start + tripMs).
- * A new electron that would have to wait longer than `maxWaitMs` is abandoned (not drawn, never grouped with another).
- *
- *  Two stages. Within a single call, a delivery of a thread that also has a send there only
- *  leaves when the first of those sends reaches the thread (its start + `tripMs`); the
- *  maximum wait then counts from that arrival. A delivery without a send of its thread in
- *  the call leaves as before. Returns the queue.
  * @param {ElectronQueue} queue
  * @param {readonly ElectronEvent[]} eventList
  * @param {number} now
@@ -236,7 +187,7 @@ export function createQueue() {
  */
 export function schedule(queue, eventList, now) {
   /** @type {Map<number, number>} */
-  const arrival = new Map(); // thread -> arrival of the first scheduled send
+  const arrival = new Map();
   /** @param {ElectronEvent} e @param {number} floorValue */
   const place = (e, floorValue) => {
     const key = `${e.lien}|${e.sens}`;
@@ -249,7 +200,7 @@ export function schedule(queue, eventList, now) {
     queue.electrons.push(x);
     return x;
   };
-  // sends first, then deliveries (distinct keys: direction included)
+  // Sends first, then deliveries (distinct keys include direction).
   /** @type {ElectronEvent[]} */
   const deliveries = [];
   for (const e of eventList) {
@@ -271,9 +222,6 @@ export function schedule(queue, eventList, now) {
 const soften = (/** @type {number} */ x) => (x < 0.5 ? 2 * x * x : 1 - 2 * (1 - x) * (1 - x));
 
 /**
- * The electrons visible at `now`, and removal of finished trips. `p`: the position on the
- * line, 0 session side (source), 1 thread side (target): a send goes 0 to 1, a delivery 1 to
- * 0; `trainee`: the points behind it. In reduced motion: still in the middle, without trail.
  * @param {ElectronQueue} queue
  * @param {number} now
  * @param {{ reduced?: boolean }} [opts]
@@ -294,15 +242,7 @@ export function advance(queue, now, { reduced = false } = {}) {
   return out;
 }
 
-// -- causal synchronization electron -> real lighting of a column ------------------
-//
-// Strict ground-truth rule: a column only lights up if the connector really confirms the
-// model is working (`workingServer === true`; never optimistic lighting: if credit is
-// gone or the turn does not start, the column must stay off). Only visual effect: if the
-// server already knows the turn started while the delivery electron is still in flight to a
-// session that was at rest, we wait for the electron to touch the column so as not to light
-// it before the message arrives.
-
+// Strict ground truth: only light when workingServer is true; delay until delivery electron arrives.
 export const IMPACT_LEAD_MS = 220;
 
 /** @returns {IgnitionMap} */

@@ -1,12 +1,3 @@
-/*
- * Odea v2 — the user's interface, network-city-batches.js:
- * the shafts and edges of the city's columns, or the stems of the forest, drawn in a few lots
- * instead of two objects per session. Each column keeps its own objects, which the renderings paint and fade as ever but
- * which are no longer drawn: the lots copy what they wear. Owner of those lots
- * (`graph.columnLots`).
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
 
 import { lotsOf, lotsSignature } from './network-city-batches-pure.js';
 import { CITY_HEIGHT } from './network-city-places-pure.js';
@@ -37,13 +28,11 @@ import { replayCut } from './network-timeline.js';
 import { filteredWindow } from './network-view-state.js';
 
 /**
- * What a column object wears now, or null when it shows nothing.
- *
  * @param {any} v @param {any} mesh
  */
 function copyOf(v, mesh) {
   const m = mesh.material, wasLotted = !!m.userData.lotted;
-  m.visible = false;   // drawn in its lot
+  m.visible = false; // hidden from direct draw; rendered via batched lot
   m.userData.lotted = true;
   if (!mesh.visible || v.veiled || !v.grp.visible || !Number.isFinite(v.n.x)) return null;
   return { x: v.n.x, y: (v.n.y || 0) + mesh.position.y, z: v.n.z, w: mesh.scale.x, h: mesh.scale.y,
@@ -55,7 +44,6 @@ function discard(scene, lot) {
   for (const o of lot.objects) free(scene, o);
 }
 
-/** The vertices of a shared geometry, unindexed, kept with it. */
 function shapeOf(/** @type {any} */ geometry) {
   if (!geometry.userData.flat) {
     const flat = geometry.index ? geometry.toNonIndexed() : geometry;
@@ -65,8 +53,6 @@ function shapeOf(/** @type {any} */ geometry) {
 }
 
 /**
- * Redoes the lots of one kind of column object when what they copy changed.
- *
  * @param {any} g @param {any} V @param {any} scene @param {string} kind @param {any} geometry
  * @param {import('./network-city-batches-pure.js').Copy[]} copies
  * @param {{object: (buffer: any, look: any) => any}} make
@@ -91,10 +77,8 @@ function draw(g, V, scene, kind, geometry, copies, make) {
   g.columnLots.set(kind, { sig, objects });
 }
 
-/** The kinds of lots the city draws, and how much wider than its shaft a tower is. */
 const TOWERS = ['solid', 'fading', 'outline', 'glow'], WIDER = 1.1;
 const CIRCUIT_TOWERS = CIRCUIT_LEVELS.flatMap((level) => [`circuit-${level}`, `circuit-${level}-glass`]);
-/** The reach of the light of the human. */
 const SUN = 75;
 
 function clearTowers(/** @type {any} */ g, /** @type {any} */ scene) {
@@ -104,7 +88,6 @@ function clearTowers(/** @type {any} */ g, /** @type {any} */ scene) {
   }
 }
 
-/** Gives the towers of a lot their height and climb of now, without redoing the lot. */
 function raise(/** @type {any[]} */ objects, /** @type {any[]} */ items, /** @type {boolean} */ moves) {
   for (const o of objects) {
     const size = o.geometry.attributes.iSize, run = o.geometry.attributes.iRun;
@@ -140,7 +123,6 @@ function drawCircuit(/** @type {any} */ g, /** @type {any} */ V, /** @type {any}
   }
 }
 
-/** The towers of the city and the light at their foot, redone when what they show changed. */
 function drawTowers(/** @type {any} */ g, /** @type {any} */ V, /** @type {any} */ scene, /** @type {any[]} */ columns) {
   const P = paletteScene(), light = P.clair, rest = new V.THREE.Color(P.repos);
   const round = !!rendered().circuit;
@@ -159,9 +141,9 @@ function drawTowers(/** @type {any} */ g, /** @type {any} */ V, /** @type {any} 
   /** @type {any[]} */ const glow = [];
   const now = performance.now() / 1000, still = REDUCED || replayCut() !== null;
   /** @type {Map<string, import('./network-city-rise-pure.js').Rise>} */ const rises = new Map();
-  readCurves();   // the tokens of the last hour, reread once a minute
+  readCurves(); // tokens of the last hour, throttled to once per minute
   const slice = /** @type {any} */ (replayCut() === null ? null : replaySlice(filteredWindow(), replayCut(), Date.now()));
-  const then = slice ? Math.min(slice.finMs, Date.now()) : null;   // the replayed instant
+  const then = slice ? Math.min(slice.finMs, Date.now()) : null;
   const stand = columns.filter((c) => c.shaft && c.v.n.sess).map((c) => ({ id: c.v.n.id, sess: c.v.n.sess, x: c.shaft.x, z: c.shaft.z }));
   const unborn = births(g, stand, now);
   /** @type {Map<string, {sess: any, x: number, z: number, h: number}>} */ const heads = new Map();
@@ -181,7 +163,7 @@ function drawTowers(/** @type {any} */ g, /** @type {any} */ V, /** @type {any} 
     if (v.n.__g5 && Math.abs((v.n.y || 0) - v.n.__g5.y) > 0.05) anyGliding = true;
     const lit = v.n.__lit && !v.dim && shaft.opacity > 0.8, lead = (v.n.__rank || 0) > 0;
     const s = v.n.sess, asleep = !!s && replayCut() === null && (isHibernatedSession(s) || s.state === 'hibernated');
-    // a session being born waits in the ground for its spark, then comes out of it
+    // Newborn sessions wait underground until their birth spark lands.
     const had = g.towerRises?.get(v.n.id), waits = unborn.has(v.n.id);
     const up = rise(had, { read: waits ? 0 : shaft.h, rate: outputRate(g.courbes?.get(s?.session_id)),
       now, start: Math.abs(shaft.x * 0.013 + shaft.z * 0.029) % 1, still: still || !!g.towerSnap });
@@ -194,21 +176,20 @@ function drawTowers(/** @type {any} */ g, /** @type {any} */ V, /** @type {any} 
       glow.push({ x: at.x, y: Math.round(at.h / 3) * 3 + 2, z: at.z, size: at.r * 1.4 + 24, flat: false, color: shaft.color, opacity: light ? 0.3 : 0.42 });
       continue;
     }
-    // waiting on a warm cache: the tower of work, its lights still and nothing on the ground
+    // Warm-cache tower stays solid/fading with still lights and no ground glow.
     const warm = !s || asleep || v.dim ? 0 : then !== null ? pastWarmth(s, then)
       : cacheWarmth(s.metrics?.measured_for || s.metrics?.measured_at, cacheLifetimeMinutes(s.agent_type), Date.now());
-    // the column at rest wears the grey of rest: a lit tower wears its project
+    // Warm towers keep project tint; cold towers blend toward resting grey.
     const own = warm > 0 ? new V.THREE.Color(g.repoTints?.get(repoG5(v.n)) || shaft.color) : shaft.color;
     if (warm >= 1) solid.push({ ...at, color: own, fill: 1, edge: 0.7, lift: 0.3, warm: true });
     else if (warm > 0) fading.push({ ...at, color: own, fill: 0.07 + 0.93 * warm, edge: 0.6, lift: 0.3 * warm, warm: true });
     else {
-      // cold: a tower of glass; hibernated, a low one
+      // Cold towers render as glass; hibernated ones sit low.
       const share = v.dim ? 0.3 : 1;
       outline.push({ ...at, color: new V.THREE.Color(g.repoTints?.get(repoG5(v.n)) || shaft.color).lerp(rest, 0.28), lift: 0,
         fill: (asleep ? 0.08 : 0.07) * share, edge: (lead ? 0.55 : asleep ? 0.35 : 0.4) * share });
     }
   }
-  // the human in the middle, a golden light
   for (const v of g.hviz.values()) {
     if (v.n.invite || v.n.teammate || !Number.isFinite(v.n.x)) continue;
     glow.push({ x: v.n.x, y: v.n.y, z: v.n.z, size: SUN, flat: false, color: new V.THREE.Color(colorsHuman(v.n).de), opacity: (v.dim ? 0.15 : 0.9) * (light ? 0.6 : 1) });
@@ -232,14 +213,11 @@ function drawTowers(/** @type {any} */ g, /** @type {any} */ V, /** @type {any} 
       for (const o of objects) scene.add(o);
       g.columnLots.set(kind, { sig, objects });
     }
-    // the heights and the climbing light move on their own, between two redoings
+    // Update tower heights and climb animation in place between lot rebuilds.
     if (kind !== 'glow') raise(objects, lots[kind], !REDUCED);
   }
 }
 
-/**
- * Each frame, once the columns are placed and painted: draws them in lots.
- */
 export function drawColumnLots() {
   const g = /** @type {any} */ (graph), V = g.V, scene = g.G && g.G.scene();
   if (!scene) return;
@@ -251,7 +229,7 @@ export function drawColumnLots() {
     if (!v.colonne) continue;
     columns.push({ v, shaft: copyOf(v, v.colonne), edge: copyOf(v, v.aretes) });
   }
-  // the face view covers the scene: under it, nothing of the forest is drawn
+  // Face view covers the scene; skip forest rendering while it is open.
   const face = forest && faceOn();
   if (face) faceFrame(columns.map((c) => c.v));
   else {
@@ -261,7 +239,7 @@ export function drawColumnLots() {
   const grown = forest && !face ? forestCopies(columns.map((c) => c.v), !g.columnLots.has('stems')) : null;
   const stems = grown ? grown.copies : forest && !face ? null : [];
   if (grown || !forest || face) drawForestMarks(g, V, scene, grown);
-  // closed, unlike the stems: a flat head seen from above is a disc, not a tube
+  // Closed caps unlike stems so flat heads read as discs from above.
   if (!g.geo.head) {
     g.geo.head = new V.THREE.CylinderGeometry(G5.columnRadius, G5.columnRadius, 1, 8, 1).translate(0, -0.5, 0);
   }
@@ -271,7 +249,7 @@ export function drawColumnLots() {
       object: (/** @type {any} */ buffer, /** @type {any} */ look) => new V.THREE.Mesh(buffer, new V.THREE.MeshBasicMaterial(look)) });
   }
   if (stems) {
-    // open and untextured: the column's gradient would ring every segment
+    // Open untextured cylinder; column gradient would ring every segment.
     if (!g.geo.stem) {
       g.geo.stem = new V.THREE.CylinderGeometry(G5.columnRadius, G5.columnRadius, 1, 6, 1, true).translate(0, -0.5, 0);
     }

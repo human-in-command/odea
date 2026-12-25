@@ -1,11 +1,3 @@
-/*
- * Odea v2 — the user's interface, network-curves.js:
- * the curves of the Network view cards: tokens produced over the last hour and over the day,
- * the signature of a card detail. Owner of the curve reads (`graph.courbesLecture`,
- * `graph.courbesJourLecture`).
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
 
 import { $, agoView, api, h, sessionAddress, textPresence } from '../core/core.js';
 import { DAY_CURVE, TOKENS_CURVE, curvePath, tokenSeries } from './network-pure.js';
@@ -31,7 +23,6 @@ import { unfilteredPath } from '../core/context-filter-pure.js';
 const graph = /** @type {CurvesGraph} */ (/** @type {unknown} */ (sharedGraph));
 
 /**
- * What `detailsSession` reads, for the card signature.
  * @param {UiSession} s
  * @returns {string}
  */
@@ -42,8 +33,6 @@ export function detailSig(s) {
 }
 
 /**
- * The curve of tokens produced over the last hour, in 5 min slices: real data, where an
- * animation used to beat. Nothing while the session produced nothing.
  * @param {readonly number[] | null | undefined} seriesEntry
  * @param {string} [title]
  * @returns {HTMLElement | null}
@@ -67,11 +56,7 @@ export function tokensCurve(seriesEntry, title = tp('net.curve_1h')) {
   return el;
 }
 
-/**
- * The card curves: GET /api/v3/activity/history over the last hour, reread at most once a
- * minute (the measure is per minute), only when a card is on screen; cards redraw on
- * arrival. Never filtered: a displayed card shows its own session's consumption.
- */
+// Throttled to 1/min; unfiltered so card shows full session consumption.
 export function readCurves() {
   const c = graph.curvesRead || (graph.curvesRead = { readAt: 0, inFlight: false });
   if (c.inFlight || Date.now() - c.readAt < 60000) return;
@@ -86,10 +71,7 @@ export function readCurves() {
     .finally(() => { c.inFlight = false; });
 }
 
-/**
- * the 24 h by 30 min, for the card of a session that produced nothing over the last hour;
- * reread at most every 5 min.
- */
+// 24h fallback when 1h curve is empty; throttled to every 5 min.
 export function readCurvesDay() {
   const c = graph.dayCurvesRead || (graph.dayCurvesRead = { readAt: 0, inFlight: false });
   if (c.inFlight || Date.now() - c.readAt < 300000) return;

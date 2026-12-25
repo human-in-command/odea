@@ -1,33 +1,20 @@
 // @ts-check
-/*
- * Odea v2 — network-forest-history-pure.js: which slice of the message history to read next.
- * The screen holds one unbroken span, the whole period it shows: it reads it slice by slice,
- * newest first, and forgets what lies out of it.
- *
- * Pure logic: neither DOM nor network.
- */
 
 const HOUR = 60 * 60 * 1000;
-/** The hours of one read. */
 const SLICE_H = 2;
-/** How close to the newer end of the span held the instant may come before the next read,
- * and how much of the oldest part of the period may be missing without one. */
 const AHEAD = HOUR;
-/** How far from the instant looked at the history is still held: the day the bar shows, and a slice. */
+// 26h covers the 24h bar plus one slice.
 export const HELD_MS = 26 * HOUR;
-/** How old the newest read may get while the present is looked at. */
 const STALE_MS = 30 * 1000;
 
 /**
- * @typedef {{from: number, to: number}} Span the instants whose messages are all held
- * @typedef {{until: number|null, hours: number}} Read `until` null: up to now
+ * @typedef {{from: number, to: number}} Span
+ * @typedef {{until: number|null, hours: number}} Read
  */
 
 /**
- * The next read, or null when what is held is enough.
- *
- * @param {Span|null} held @param {number} at the instant looked at @param {number} now
- * @param {number} reach how far back the screen goes
+ * @param {Span|null} held @param {number} at @param {number} now
+ * @param {number} reach
  * @returns {Read|null}
  */
 export function nextRead(held, at, now, reach) {
@@ -42,9 +29,6 @@ export function nextRead(held, at, now, reach) {
 }
 
 /**
- * The span held once a read came back: joined to what was held when they touch, else in its
- * place. A read cut short (`nextUntil`) is whole only from there on.
- *
  * @param {Span|null} held @param {{since: number, until: number, nextUntil: number|null}} read
  * @returns {Span}
  */
@@ -55,8 +39,6 @@ export function heldAfter(held, read) {
 }
 
 /**
- * What is still held around the instant looked at.
- *
  * @param {Span|null} held @param {number} at
  * @returns {Span|null}
  */
@@ -66,11 +48,9 @@ export function trimmed(held, at) {
   return from < to ? { from, to } : null;
 }
 
-/** @typedef {Map<string, Map<number, number>>} Contexts tokens by instant, by session code */
+/** @typedef {Map<string, Map<number, number>>} Contexts */
 
 /**
- * Adds the context a read carries, if any, to what is held.
- *
  * @param {Contexts} into
  * @param {{since: string, step_s: number, sessions: {session_code: string, slots: number[]|null,
  *   tokens: number[]|null}[]|null}|null|undefined} context
@@ -85,7 +65,7 @@ export function addContext(into, context) {
   }
 }
 
-/** Forgets the context measured before an instant. @param {Contexts} contexts @param {number} from */
+/** Drop older context. @param {Contexts} contexts @param {number} from */
 export function dropContext(contexts, from) {
   for (const [code, series] of contexts) {
     for (const at of series.keys()) if (at < from) series.delete(at);
@@ -93,6 +73,5 @@ export function dropContext(contexts, from) {
   }
 }
 
-/** How long to wait before reading again after `failures` failed reads in a row: longer each
- * time, ten minutes at most. */
+// Exponential backoff up to 10 min on consecutive read failures.
 export const retryDelay = (/** @type {number} */ failures) => Math.min(600000, 30000 * 2 ** Math.max(0, failures - 1));

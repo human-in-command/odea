@@ -1,31 +1,13 @@
 // @ts-check
-/*
- * Odea v2 — network-arrival-pure.js: the discreet arrival: which nodes move on a rebuild, where a new one is born (the barycenter of its placed neighbors), at bounded speed. Layer 0.
- *
- * Pure logic: neither DOM nor network.
- */
 
-// -- the discreet arrival ------------------------------------------------------------
-//
-// The user's request: when an element arrives, move only it. Measured before: a new session
-// moved the 169 nodes of the scene, 124 px on average, and was born in the center, crossing
-// to its place. Now already placed nodes stay pinned during relaxation; only new ones move,
-// and the session or human end of a new line, seeded near their neighbors at bounded speed.
-// A departure moves nobody.
-
-/**
- * `rayon`: the seed distance from its neighbors (a link is 40); `vitesseMax`: the speed of a
- * node settling, in scene units per step (before friction): no jump, no crossing of the
- * scene.
- */
+// Seed radius from neighbors (link length 40) and max settle speed per step before friction.
 export const ARRIVAL = { rayon: 18, vitesseMax: 2.5 };
 const GOLDEN_ANGLE = 2.399963229728653;
 
 /**
- * @typedef {string} NodeId the key of a node of the scene (`sessKey`, `humKey`, `t:<thread>`)
+ * @typedef {string} NodeId
  * @typedef {{ x: number, y: number, z: number }} Pos
  * @typedef {{ id: NodeId, x: number, y: number, z: number, pinned?: boolean, isThread?: boolean, repo?: string | null }} ArrivalNode
- *   a node of the scene; `x`, `y`, `z` are NaN while it has no position yet
  * @typedef {{ a: NodeId, b: NodeId, key: NodeId }} ArrivalLink
  */
 
@@ -35,19 +17,7 @@ const GOLDEN_ANGLE = 2.399963229728653;
  */
 const done3 = (n) => !!n && Number.isFinite(n.x) && Number.isFinite(n.y) && Number.isFinite(n.z);
 
-/**
- * What moves on a rebuild that is neither opening nor period change, and where new ones are
- * born. `noeuds`: `[{id, x, y, z, epingle, fil, depot}]` (`epingle`: hand placed or filed,
- * never moves; `fil`: a diamond; `depot`: that of a session, or null); `liens`: `[{a, b,
- * cle}]` (ids of both ends); `connus`: ids of the previous rebuild; `liensConnus`: its link
- * keys; `enCours`: ids still settling (they stay mobile). Mobile: new nodes (or without
- * position), the non-thread end of a new line between two placed nodes, those `enCours`;
- * never a pinned one. Seed of a new one: the barycenter of its already placed neighbors;
- * without placed neighbor, that of the placed sessions of its repository; else that of its
- * seeded neighbors, step by step; as a last resort the graph center. Each pushed `rayon` out
- * from the graph. Returns `{mobiles: Set, positions: Map(id -> {x, y, z})}`; nothing is
- * modified.
- */
+// Keep placed/pinned nodes fixed on rebuild; only new nodes, settling nodes, and new non-thread endpoints move.
 /**
  * @param {ArrivalNode[]} nodeList
  * @param {ArrivalLink[]} links
@@ -59,7 +29,7 @@ export function arrivalPlan(nodeList, links, { connus: knownList, knownLinks = n
   rayon: radius = ARRIVAL.rayon } = {}) {
   const byId = new Map(nodeList.map((n) => /** @type {[NodeId, ArrivalNode]} */ ([n.id, n])));
   /** @type {Map<NodeId, Pos>} */
-  const place = new Map(); // id -> {x, y, z}: placed, then seeded
+  const place = new Map();
   for (const n of nodeList) if (knownList && knownList.has(n.id) && done3(n)) place.set(n.id, { x: n.x, y: n.y, z: n.z });
   /** @type {Set<NodeId>} */
   const movable = new Set();
@@ -73,7 +43,7 @@ export function arrivalPlan(nodeList, links, { connus: knownList, knownLinks = n
     /** @type {NodeId[]} */ (neighbors.get(l.a)).push(l.b);
     /** @type {NodeId[]} */ (neighbors.get(l.b)).push(l.a);
     if (knownLinks.has(l.key) || !place.has(l.a) || !place.has(l.b)) continue;
-    // a new line between two placed ones: move the end that is not a thread
+    // New link between two placed nodes: move only the non-thread endpoint.
     for (const id of [l.a, l.b]) {
       const n = /** @type {ArrivalNode} */ (byId.get(id));
       if (!n.isThread && !n.pinned) movable.add(id);
@@ -81,15 +51,15 @@ export function arrivalPlan(nodeList, links, { connus: knownList, knownLinks = n
   }
   /** @type {Map<NodeId, Pos>} */
   const positions = new Map();
-  if (!place.size) return { mobiles: movable, positions }; // nothing placed: the full spread
+  if (!place.size) return { mobiles: movable, positions }; // nothing placed: full initial spread
   let cx = 0, cy = 0, cz = 0;
   for (const q of place.values()) { cx += q.x; cy += q.y; cz += q.z; }
   cx /= place.size; cy /= place.size; cz /= place.size;
   /** @type {Map<string, number>} */
-  const seenOnes = new Map(); // rounded barycenter -> number of seeds already there
+  const seenOnes = new Map();
   /**
    * @param {NodeId} id
-   * @param {Pos[]} pts the placed points the node is seeded from
+   * @param {Pos[]} pts
    */
   const seed = (id, pts) => {
     let bx = 0, by = 0, bz = 0;
@@ -100,14 +70,12 @@ export function arrivalPlan(nodeList, links, { connus: knownList, knownLinks = n
     seenOnes.set(key, k + 1);
     let a = Math.atan2(by - cy, bx - cx);
     if (Math.hypot(bx - cx, by - cy) < 1e-6) a = 0;
-    a += k * GOLDEN_ANGLE; // several seeded at the same spot: each its own direction
+    a += k * GOLDEN_ANGLE; // spread coincident seeds around the barycenter
     const q = { x: bx + Math.cos(a) * radius, y: by + Math.sin(a) * radius, z: bz };
     positions.set(id, q);
     place.set(id, q);
   };
-  // 1. near its already placed neighbors; 2. else near the placed sessions of its
-  //    repository; 3. then, step by step, near seeded neighbors; as a last resort a single
-  //    one at the center, and step by step resumes.
+  // Seed order: placed neighbors -> same-repo sessions -> seeded neighbors -> graph center.
   /** @type {Set<NodeId>} */
   const setOnes = new Set(place.keys());
   /**
@@ -149,10 +117,6 @@ export function arrivalPlan(nodeList, links, { connus: knownList, knownLinks = n
 }
 
 /**
- * Bounds the speed of a settling node: returns the factor to apply to `(vx, vy, vz)`, 1
- * under `max`.
- */
-/**
  * @param {number} vx
  * @param {number} vy
  * @param {number} vz
@@ -164,7 +128,6 @@ export function arrivalBrake(vx, vy, vz, max = ARRIVAL.vitesseMax) {
   return v > max ? max / v : 1;
 }
 
-/** The ids present in `actuels` and unknown to `anciens` (a Set). */
 /**
  * @param {Set<NodeId>} oldOnes
  * @param {Set<NodeId>|Iterable<NodeId>} currentOnes
@@ -176,11 +139,7 @@ export function newIds(oldOnes, currentOnes) {
   return out;
 }
 
-/**
- * Is at least one point out of frame? `points`: normalized screen coordinates ([-1, 1]
- * within frame; z > 1 = behind the camera). `marge` tightens the frame. Non-finite points
- * are ignored.
- */
+// Normalized coords in [-1, 1]; z > 1 is behind the camera.
 /**
  * @param {Array<{ x: number, y: number, z: number }>} points
  * @param {number} [margin]

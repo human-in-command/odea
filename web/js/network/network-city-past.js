@@ -1,10 +1,3 @@
-/*
- * Odea v2 — the user's interface, network-city-past.js:
- * how warm the prompt cache of each session was at the replayed instant, from the message
- * history read with its context. Owner of the blocks read.
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
 
 import { api } from '../core/core.js';
 import { currentContextFilter } from '../core/context-filter.js';
@@ -15,12 +8,10 @@ import { cacheLifetimeMinutes } from './network-signs-pure.js';
 import { cacheWarmth } from './network-city-rise-pure.js';
 import { retryDelay } from './network-forest-history-pure.js';
 
-/** @type {Map<number, import('./network-city-past-pure.js').Block>} by the start of the block */
+/** @type {Map<number, import('./network-city-past-pure.js').Block>} */
 const blocks = new Map();
-/** The context filter the blocks were read through. */
 let mode = '', reading = false, failures = 0, retryAt = 0;
 
-/** Reads the block the instant calls for, if any; one read at a time. */
 function readPast(/** @type {number} */ at) {
   if (reading || performance.now() < retryAt) return;
   const longest = Math.max(0, ...Object.keys(TOOLS).map((k) => cacheLifetimeMinutes(k) || 0));
@@ -46,8 +37,6 @@ export function pastLastCall(/** @type {any} */ sess, /** @type {number} */ at) 
 }
 
 /**
- * The warmth of the cache of a session at a replayed instant, from 1 to 0; 0 until it is read.
- *
  * @param {any} sess @param {number} at
  */
 export function pastWarmth(sess, at) {

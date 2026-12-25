@@ -1,17 +1,8 @@
-/*
- * Odea v2 — the user's interface, network-city-worker.js:
- * lays the tracks of the city off the main thread. The page imports it to start the worker, the
- * worker runs this same file: a board asked, a board answered, and before it, when much of it is new,
- * a draft of the same board: every track laid, those that cross not yet laid again.
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
 
 import { tidyProjects } from './network-city-plan-pure.js';
 import { trackRouter } from './network-city-tracks-pure.js';
 
 /**
- * Starts the worker, or gives null where a module cannot run as one.
  * @param {(asked: string, board: import('./network-city-tracks-pure.js').Board, draft: boolean) => void} laid
  * @param {() => void} failed
  * @param {(answer: object) => void} [tidied]
@@ -26,7 +17,7 @@ export function tracksWorker(laid, failed, tidied) {
   } catch { return null; }
 }
 
-/** From how many new nets a draft is worth showing: fewer are laid in the blink of an eye. */
+// Skip draft postMessage below 30 fresh nets (routed faster than a frame).
 const DRAFT = 30;
 
 export function answerTidy(/** @type {any} */ data) {

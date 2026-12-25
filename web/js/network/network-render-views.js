@@ -1,12 +1,3 @@
-/*
- * Odea v2 — the user's interface, network-render-views.js:
- * the two renderings of the Network scene, a table of drawing functions over `graph`. The City:
- * sessions placed around who launched them, columns as tall as the work of the last hour and as
- * wide as their rank, filled and lit at work, outlined at rest; the humans as discs or metal
- * spheres, threads as crystals. The Forest of time keeps the same places. Stateless.
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
 
 import { G5 } from './network-g5-pure.js';
 import { HALO_K, colorsHuman, openGuest, paletteScene } from './network-palette.js';
@@ -21,8 +12,7 @@ import { sessionBands } from './network-bands.js';
 import { tp } from '../i18n/i18n-pure.js';
 
 /**
- * The logo, ring and plinth of a session according to its state.
- * @param {any} v the objects of a session @param {string} state
+ * @param {any} v @param {string} state
  */
 function paintSprites(v, state) {
   const [icon, ring, plinth] = (v.extras || []).map((/** @type {any} */ e) => e.obj);
@@ -37,7 +27,8 @@ function paintSprites(v, state) {
     return;
   }
   const off = state === 'injoignable', ended = sessionEnded(v);
-  const hib = state === 'hibernated';   // repo hue stays, calm dotted ring, never dead grey
+  // Keep repo hue with a dotted ring for hibernated sessions instead of dead grey.
+  const hib = state === 'hibernated';
   const painted = `${state}|${ended}|${working}|${job}|${hib}|${v.sph.userData.col}`;
   if (v.etatPeint !== painted) {
     v.etatPeint = painted;
@@ -52,11 +43,10 @@ function paintSprites(v, state) {
   if (lintel) lintel.material.opacity = plinth.material.opacity;
 }
 
-/** @param {any} v @param {string} state @param {boolean} bare no light at the head */
+/** @param {any} v @param {string} state @param {boolean} bare */
 function paintSession(v, state, bare) {
   paintSprites(v, state);
   paintColumn(v, state, bare);
-  // the sparkle (sign and reflections) follows the head state
   const burst = v.extras && v.extras[4] && v.extras[4].obj;
   if (burst) burst.material.opacity = v.dim ? 0.08 : state === 'hibernated' ? 0.55
     : sessionEnded(v) ? 0.3 : state === 'injoignable' ? 0.8 : 0.95;
@@ -71,15 +61,10 @@ function paintSession(v, state, bare) {
 /** @param {any} v @param {string} state @param {boolean} bare */
 function paintCity(v, state, bare) {
   paintSession(v, state, bare);
-  // at rest the shaft leaves only its outline
   if (v.colonne && !v.travaille && !v.dim) v.colonne.material.opacity = 0.05;
 }
 
-// What both renderings draw: a session is a column, a thread a diamond, the user a disc or a
-// metal sphere at the center. `g5`: the places are computed by the layout, not simulated.
 const BASE = {
-  // the G5 layout (`network-g5-pure.layoutG5`): islands in rows, columns = context, threads
-  // upstairs; places are computed, not simulated.
   g5: true,
   /** @param {any} G @param {any} V */
   scene(G, V) {
@@ -87,8 +72,6 @@ const BASE = {
     G.scene().fog = null;
     return { bloom: null, decor: [] };
   },
-  // the account arc spins while the session works; in Editorial, metallic human
-  // rings drift slowly so specular highlights shimmer across the gold.
   /** @param {any} v @param {string} type @param {number} t @param {number} dt */
   anime(v, type, t, dt) {
     if (type === 'agent') {
@@ -124,25 +107,19 @@ const BASE = {
     ring.userData.compte = account;
     const [plinth, lintel] = sessionBands(s, s.agent_type, paletteScene(), stripTexture, sprite);
     sph.scale.setScalar(r);
-    // the session tops its column: a hexagonal shaft in the repository color, from ground to
-    // head (height = context, repositioned at each frame by `setColumn`); a glow when
-    // working. The shaft is hovered like it.
-    // (flat color: library lights whitened the shaft on pearl)
+    // Use unlit basic material because scene lights wash out shafts on light backgrounds.
     const column = new V.THREE.Mesh(geo.colonne, mat(V, { color: col, opacity: 0.55, map: textureFut(), depthWrite: false }));
+    // Disable depthWrite on edges and armatures so they do not clip the plinth.
     const edges = new V.THREE.LineSegments(geo.colonneAretes, new V.THREE.LineBasicMaterial({ color: col,
-      transparent: true, opacity: 0.6, depthWrite: false }));   // they must not cut the plinth
+      transparent: true, opacity: 0.6, depthWrite: false }));
     edges.raycast = () => {};
     const gleam = sprite(gleamTexture(), col);
     gleam.material.blending = mix(V);
-    // the unit of the active 3D style (split G, leaves I, cage J)
     const P = paletteScene();
     const unit = makeUnite(V.THREE, G5.columnRadius, col, { fut: textureFut(), lueur: gleamTexture(),
       fente: stripTexture('fente', 64, 4, drawHaloSlot), couronne: icon('couronne', drawCrown) }, P.additif);
-    // In Editorial, add brushed silver structural collar and capital rings to the column
-    // while keeping the shaft and head vivid in the repository color.
     let colArmature = null;
     if (P.editorial) {
-      // no depth write: like the column edges, the silver capital must not cut the plinth
       const colBase = new V.THREE.Mesh(geo.colCollar, editorialSilverMat(V, { opacity: 0.86, depthWrite: false }));
       const colCap = new V.THREE.Mesh(geo.colCap, editorialSilverMat(V, { opacity: 0.86, depthWrite: false }));
       colBase.raycast = () => {};
@@ -171,7 +148,6 @@ const BASE = {
       return o;
     };
     if (P.editorial) {
-      // Editorial PBR: sculptural metallic gold sphere, halo torus, and meridian trim ring.
       const closedGuest = !!(n.invite && !openGuest(n));
       const sph = new V.THREE.Mesh(geo.sphMetal, editorialGoldMat(V, { opacity: closedGuest ? 0.45 : 1, depthWrite: true }));
       const halo = new V.THREE.Mesh(geo.sph, mat(V, { color: Hc.de, opacity: 0, depthWrite: false }));
@@ -191,8 +167,6 @@ const BASE = {
     const sph = new V.THREE.Mesh(geo.sph, mat(V, { color: Hc.coeur, opacity: 0, depthWrite: false }));
     const halo = new V.THREE.Mesh(geo.sph, mat(V, { color: Hc.de, opacity: 0, depthWrite: false }));
     halo.visible = false;
-    // the gateway guest, all amber (disc, glow, ring); other palettes keep their light disc
-    // and white ring.
     const disk = sprite(diskTexture(), n.invite ? Hc.de : P.electron.tete);
     const gleam = sprite(gleamTexture(), Hc.de);
     const ring = sprite(humanRingTexture(), n.invite ? Hc.a : P.vif);
@@ -206,11 +180,8 @@ const BASE = {
     const grp = new V.THREE.Group();
     const faces = new V.THREE.Mesh(geo.octa, mat(V, { depthWrite: false }));
     faces.visible = false;
-    // the diamond is a sprite: `dressThread` sets color and opacity like on crystal edges
     const edges = new V.THREE.Sprite(new V.THREE.SpriteMaterial({ map: crystalTexture(), transparent: true,
       depthWrite: false }));
-    // a light flat ring around a thread the human writes in (`dressThread` shows or hides
-    // it). In Editorial, rendered in metallic gold.
     const ringH = new V.THREE.Mesh(geo.anneauFil, P.editorial
       ? editorialGoldMat(V, { opacity: 0.92, depthWrite: true })
       : mat(V, {
@@ -244,12 +215,10 @@ const BASE = {
     }
     v.sph.material.opacity = 0;
     v.halo.visible = false;
-    // disc, ring and glow of humans and guests lowered a notch: their dots remained the
-    // brightest of the scene.
+    // Keep human disc/ring opacity restrained so they do not overpower the scene.
     v.ring.material.opacity = v.dim ? 0.08 : 0.75;
     const [disk, gleam] = (v.extras || []).map((/** @type {any} */ e) => e.obj);
     if (disk) disk.material.opacity = v.dim ? 0.15 : 0.85;
-    // the glow of a guest, stronger (it must jump out)
     if (gleam) gleam.material.opacity = v.dim ? 0.05 : v.n.invite ? (openGuest(v.n) ? 0.65 : 0.1) : 0.4;
   },
 };
@@ -258,7 +227,7 @@ export const CITY = {
   ...BASE,
   get nom() { return tp('net.rend_city'); },
   city: true,
-  /** @param {any} v the objects of a session @param {string} state */
+  /** @param {any} v @param {string} state */
   peindreSession(v, state) { paintCity(v, state, false); },
 };
 
@@ -274,7 +243,6 @@ export const CIRCUIT = {
   },
 };
 
-/** The forest of time: the city's places, each column a stem whose height is time. */
 export const FOREST = {
   ...CITY,
   get nom() { return tp('net.rend_forest'); },

@@ -1,11 +1,3 @@
-/*
- * Odea v2 — the user's interface, network-face.js:
- * the face view of the forest of time, a trial: one project stands before the viewer, the next
- * ones wait at the sides; its columns go down into the past through a lens on the instant the bar sets.
- * Drawn on its own canvas over the scene of the graph. Owner of that canvas and its labels.
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
 
 import { h } from '../core/core.js';
 import { fmtHM } from '../core/core.js';
@@ -16,22 +8,17 @@ import { GROUND, REACH_MS, behindPlaces, byCode, columnsOf, contextAt, facePlace
   veilsOf, withContext, worksAt, slid, zoomed } from './network-face-pure.js';
 import { FACE_HEIGHT, addBranch, addCap, addColumn, addLine, addLink, emptyShape, faceMesh, faceUniforms, linkCurve } from './network-face-mesh.js';
 
-/** The inks of the view, the `--face-*` tokens: read when it opens, and again with each theme. */
+// --face-* CSS tokens are re-read on open and theme changes.
 let GOLD = '', PALE = '', OPEN = '', PLAIN = '', SUN_CORE = '', PAPER = '', STRONG = '';
 function readInks() {
   const css = getComputedStyle(document.documentElement);
   const ink = (/** @type {string} */ name) => css.getPropertyValue(`--face-${name}`).trim();
   [GOLD, PALE, OPEN, PLAIN, SUN_CORE, PAPER, STRONG] = ['gold', 'link', 'open', 'project', 'sun', 'ground', 'strong'].map(ink);
 }
-/** Where the three projects on screen stand: before, left, right. */
 const STANDS = [{ x: 0, z: 0, dim: 1, scale: 1 }, { x: -2150, z: -1600, dim: 0.75, scale: 0.85 }, { x: 2150, z: -1600, dim: 0.75, scale: 0.85 }];
-/** The sun of the human stands before the columns. */
 const SUN = { x: GROUND * 1.25, z: GROUND * 0.5 };
-/** The hours stand left of the project. */
 const HOURS_X = -GROUND - 260;
-/** The longest branch drawn for a birth, in scene units. */
 const BRANCH = 260;
-/** The foot of the view, left to the playback bar. */
 const FOOT = 72;
 const GLIDE_MS = 700, DROP_MS = 1400, NAMES = 5, SEG_MS = 5 * 60 * 1000;
 const LOOK_Y = FACE_HEIGHT * 0.62, SIDE = STANDS[2].x + GROUND;
@@ -39,7 +26,6 @@ const distanceOf = (/** @type {number} */ aspect) => 5500 * Math.max(1, 1.7 / Ma
 
 let view = /** @type {any} */ (null);
 
-/** Takes the view off the screen. */
 export function closeFace() {
   if (!view) return;
   for (const p of view.projects.values()) p.group.traverse((/** @type {any} */ o) => { o.geometry?.dispose(); o.material?.dispose(); });
@@ -64,22 +50,19 @@ function open(/** @type {any} */ THREE, /** @type {any} */ host, /** @type {any}
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36, 1, 10, 40000);
   const v = { THREE, root, renderer, labels, stage: labels, scene, camera, uniforms: faceUniforms(), projects: new Map(), focus: '',
     order: [], theme: 0, sheet: '', view: { zoom: 1, x: 0, y: 0 }, hover: '', glided: 0, drawn: '', size: '' };
-  // closing the view releases its context too: only the loss of a view still on screen is one
+  // Ignore context loss triggered by closeFace(); only report unexpected loss while mounted.
   renderer.domElement.addEventListener('webglcontextlost', () => { if (view === v) fail(new Error('context lost')); });
   bindGestures(v);
   return v;
 }
 
-/** The height of an instant in the scene. */
 const heightOf = (/** @type {any} */ data, /** @type {any} */ ms) => {
   const depth = (/** @type {number} */ t) => lensDepth(t, data.at, data.now, data.reach);
   return FACE_HEIGHT * (1 - inSight(depth(ms), depth(data.at)));
 };
 
-/** A color of the page, kept as it is by the scene. */
 const inkOf = (/** @type {any} */ v, /** @type {any} */ css) => new v.THREE.Color().setStyle(css, 'srgb-linear');
 
-/** The same colour, stronger: what is at work stands out without paling. */
 const deep = (/** @type {any} */ color) => color.clone().offsetHSL(0, 0.15, -0.1);
 
 const local = (/** @type {any} */ v, /** @type {number} */ x, /** @type {number} */ y) => {
@@ -144,7 +127,6 @@ function bindGestures(/** @type {any} */ v) {
   });
 }
 
-/** Opens the sheet of the last session of a column. */
 function openSheet(/** @type {any} */ v, /** @type {any} */ id) {
   const column = v.data.columns.find((/** @type {any} */ c) => c.id === id);
   const session = column && v.data.sessions.find((/** @type {any} */ s) => s.code === column.code);
@@ -153,7 +135,6 @@ function openSheet(/** @type {any} */ v, /** @type {any} */ id) {
   getSceneCtx().openOvSessionSheet(session.session_id);
 }
 
-/** The column of the standing project under the pointer. */
 function columnUnder(/** @type {any} */ v, /** @type {any} */ ev) {
   const p = v.projects.get(v.focus), data = v.data;
   if (!p || !data) return '';
@@ -162,7 +143,6 @@ function columnUnder(/** @type {any} */ v, /** @type {any} */ ev) {
     const s = new v.THREE.Vector3(q.x, heightOf(data, t), q.z).project(v.camera);
     return [(s.x + 1) / 2 * box.width, (1 - s.y) / 2 * box.height];
   };
-  // a finger is wider than a pointer
   let found = '', near = matchMedia('(pointer: coarse)').matches ? 16 : 7;
   for (const c of data.columns) {
     const q = c.repo === v.focus && p.places.get(c.id);
@@ -175,10 +155,6 @@ function columnUnder(/** @type {any} */ v, /** @type {any} */ ev) {
   return found;
 }
 
-/**
- * A session is born as a branch: a short line from the column that launched it; from one far
- * off, only its end, unless `whole`.
- */
 function addBirth(/** @type {any} */ shape, /** @type {any} */ p, /** @type {any} */ c, /** @type {any} */ data, /** @type {any} */ color, /** @type {any} */ alpha, /** @type {any} */ width, /** @type {any} */ whole) {
   const up = c.launcher && data.codes.get(c.launcher);
   const from = up && up.id !== c.id && p.places.get(up.id), to = p.places.get(c.id);
@@ -189,7 +165,6 @@ function addBirth(/** @type {any} */ shape, /** @type {any} */ p, /** @type {any
   }
 }
 
-/** The lineage of the column under the pointer, lit. */
 function buildLineage(/** @type {any} */ v, /** @type {any} */ p, /** @type {any} */ data, /** @type {any} */ tint) {
   const shape = emptyShape(), births = emptyShape(), color = inkOf(v, tint).lerp(inkOf(v, STRONG), 0.7);
   const ids = v.hover ? lineageOf(data.columns, data.codes, v.hover) : new Set();
@@ -205,7 +180,6 @@ function buildLineage(/** @type {any} */ v, /** @type {any} */ p, /** @type {any
   swap(v, p, 'kin', births, 'branch');
 }
 
-/** The meshes of one project: its columns, its veils and its slice. */
 function projectOf(/** @type {any} */ v, /** @type {any} */ repo) {
   let p = v.projects.get(repo);
   if (!p) {
@@ -278,7 +252,6 @@ function buildSlice(/** @type {any} */ v, /** @type {any} */ p, /** @type {any} 
   swap(v, p, 'slice', shape, 'column');
 }
 
-/** A line of text at a point of the scene. */
 function label(/** @type {any} */ v, /** @type {any} */ text, /** @type {any} */ point, /** @type {any} */ style) {
   const q = new v.THREE.Vector3(...point).project(v.camera), w = v.stage.clientWidth, hi = v.stage.clientHeight;
   const el = h('span', {}, text);
@@ -300,7 +273,6 @@ function writeLabels(/** @type {any} */ v, /** @type {any} */ data) {
     standOver(v, data, v.order[i], side, level(data.now));
     side.style.opacity = String(0.85 * (REDUCED ? 1 : Math.min(1, (performance.now() - v.glided) / GLIDE_MS)));
   });
-  // the hours, newest first, each clear of the one above
   let last = -1e9;
   const hi = v.stage.clientHeight;
   const screen = (/** @type {any} */ ms) => (1 - new v.THREE.Vector3(HOURS_X, level(ms), 0).project(v.camera).y) / 2 * hi;
@@ -316,7 +288,6 @@ function writeLabels(/** @type {any} */ v, /** @type {any} */ data) {
   writeNames(v, data, p, level(data.at), sun);
 }
 
-/** Puts the name of a project at the side above the middle of its columns. */
 function standOver(/** @type {any} */ v, /** @type {any} */ data, /** @type {any} */ repo, /** @type {any} */ el, /** @type {any} */ height) {
   const p = v.projects.get(repo), w = v.stage.clientWidth, hi = v.stage.clientHeight;
   const all = data.columns.filter((/** @type {any} */ c) => c.repo === repo && p.places.has(c.id));
@@ -332,8 +303,6 @@ function standOver(/** @type {any} */ v, /** @type {any} */ data, /** @type {any
   el.style.top = `${Math.max(110, Math.min(...tops.map((/** @type {number[]} */ t) => t[1])) - 28)}px`;
 }
 
-/** The sun of the human beside the trunk, a little above the slice, and what they said going
- * from it to whom they spoke to. Returns where it stands on screen. */
 function writeSun(/** @type {any} */ v, /** @type {any} */ data, /** @type {any} */ p, /** @type {any} */ level) {
   const w = v.stage.clientWidth, hi = v.stage.clientHeight;
   const on = (/** @type {any} */ x, /** @type {any} */ y, /** @type {any} */ z) => { const s = new v.THREE.Vector3(x, y, z).project(v.camera); return [(s.x + 1) / 2 * w, (1 - s.y) / 2 * hi]; };
@@ -344,7 +313,7 @@ function writeSun(/** @type {any} */ v, /** @type {any} */ data, /** @type {any}
     return el;
   };
   const layer = svg('svg', { width: w, height: hi });
-  // the page refuses a style written as an attribute
+  // CSP forbids inline style attributes; set cssText directly.
   layer.style.cssText = 'position:absolute;inset:0';
   for (const said of p.gold || []) {
     const age = Math.abs(data.at - said.at) / 1000, faded = Math.max(0.3, Math.min(1, (8100 - age) / 3600));
@@ -362,7 +331,6 @@ function writeSun(/** @type {any} */ v, /** @type {any} */ data, /** @type {any}
   return sun;
 }
 
-/** The names of those at work with the most in mind, each right above its column. */
 function writeNames(/** @type {any} */ v, /** @type {any} */ data, /** @type {any} */ p, /** @type {any} */ height, /** @type {any} */ sun) {
   const w = v.stage.clientWidth, hi = v.stage.clientHeight;
   const on = (/** @type {any} */ q) => { const s = new v.THREE.Vector3(q.x, height, q.z).project(v.camera); return [(s.x + 1) / 2 * w, (1 - s.y) / 2 * hi]; };
@@ -372,10 +340,9 @@ function writeNames(/** @type {any} */ v, /** @type {any} */ data, /** @type {an
   if (hovered && !named.includes(hovered) && p.places.has(hovered.id)) named.push(hovered);
   if (!named.length) return;
   const at = named.map((/** @type {any} */ c) => ({ c, s: on(p.places.get(c.id)) })).sort((/** @type {any} */ a, /** @type {any} */ b) => a.s[1] - b.s[1]);
-  // above every column of the shape, not only the named ones
+  // Above every column in the shape (not only named ones), avoiding sun and existing labels.
   const shape = data.columns.filter((/** @type {any} */ c) => c.repo === v.focus && p.places.has(c.id) && !gone(c, data.now));
   const top = Math.max(96 + 20 * (named.length - 1), Math.min(...shape.map((/** @type {any} */ c) => on(p.places.get(c.id))[1])) - 30);
-  // the sun and its name are taken already
   /** @type {{x: number, y: number, half: number}[]} */ const taken = [{ x: sun[0], y: sun[1], half: 30 }, { x: sun[0], y: sun[1] + 30, half: 40 }];
   for (const { c, s } of at) {
     const name = h('span', {}, c.name.slice(0, 28)), tie = h('div');
@@ -383,7 +350,6 @@ function writeNames(/** @type {any} */ v, /** @type {any} */ data, /** @type {an
     v.labels.append(tie, name);
     const half = name.offsetWidth / 2 + 5;
     let y = top;
-    // a name stays above its column and climbs until it is clear of the others
     while (taken.some((t) => Math.abs(t.y - y) < 19 && Math.abs(t.x - s[0]) < t.half + half)) y -= 20;
     taken.push({ x: s[0], y, half });
     name.style.left = `${s[0]}px`;
@@ -392,7 +358,6 @@ function writeNames(/** @type {any} */ v, /** @type {any} */ data, /** @type {an
   }
 }
 
-/** The drops of the messages on their way, along their veils. */
 function writeDrops(/** @type {any} */ v, /** @type {any} */ data) {
   const p = v.projects.get(v.focus), clock = performance.now();
   let any = false;
@@ -413,8 +378,6 @@ function writeDrops(/** @type {any} */ v, /** @type {any} */ data) {
 }
 
 /**
- * Each frame: shows the face view of this instant, opening it if needed.
- *
  * @param {{THREE: any, host: HTMLElement, at: number, now: number, sessions: any[], threads: any[],
  *   messages: Map<number, any>, opened: Map<number, any>, contexts: Map<string, Map<number, number>>,
  *   tints: Map<string, string>,
@@ -434,7 +397,6 @@ export function drawFace(input) {
     v.camera.updateProjectionMatrix();
   }
   const base = Math.floor(input.now / 3600000) * 3600000 - REACH_MS, atStep = Math.floor(input.at / 30000);
-  // with reduced motion, nothing glides nor flies
   const glide = REDUCED ? 1 : Math.min(1, (performance.now() - v.glided) / GLIDE_MS);
   const signature = `${size}|${v.view.zoom}|${v.view.x}|${v.view.y}|${v.hover}|${atStep}|${Math.floor(input.now / 30000)}|${input.stamp}|${input.messages.size}|${v.focus}`;
   const moving = glide < 1 || !REDUCED && [...input.messages.values()].some((m) => performance.now() - (m.sentAt ?? -1e9) < DROP_MS + 100);
@@ -462,7 +424,7 @@ export function drawFace(input) {
       const p = projectOf(v, repo), here = shownOfProject(columns, repo, input.now, reach);
       const placed = here.map((c) => `${c.id}${gone(c, input.now) ? '-' : ''}`).join();
       const shape = shapeOf(columns, repo, input.now), seats = shape.map((c) => c.id).join();
-      // the shape is seated again only when it changes; the others take their places behind it
+      // Re-seat shape only when its members change; others go to behindPlaces.
       if (seats !== p.seats) { p.seats = seats; p.shape = facePlaces(shape, talk.members, talk.said, input.now); }
       if (placed !== p.placed) {
         p.placed = placed;
@@ -489,26 +451,22 @@ export function drawFace(input) {
   v.order.forEach((/** @type {any} */ repo, /** @type {any} */ slot) => {
     const p = repo && v.projects.get(repo);
     if (!p) return;
-    // a newcomer slides in with a turn of the ring, and fades in where the ring stays
     const to = STANDS[slot], from = STANDS[v.was?.indexOf(repo) ?? -1] || (v.was?.[0] === v.order[0] ? { ...to, dim: 0 } : { ...to, x: to.x * 2 });
     const mix = (/** @type {'x'|'z'|'dim'|'scale'} */ key) => from[key] + (to[key] - from[key]) * ease;
     p.group.position.set(mix('x'), 0, mix('z'));
     p.group.scale.set(mix('scale'), 1, mix('scale'));
     p.dim.value = mix('dim');
   });
-  // one that left fades where it stood
   (v.was || []).forEach((/** @type {any} */ repo, /** @type {any} */ slot) => {
     const p = repo && !v.order.includes(repo) && v.projects.get(repo);
     if (!p) return;
     p.dim.value = STANDS[slot].dim * (1 - ease);
     p.group.visible = ease < 1;
   });
-  // the view dips at the present, for the slice to open, and straightens going back
+  // Dip view at present so the active slice opens; flatten when scrubbing into the past.
   const dip = Math.max(0.5, 1 - (input.now - input.at) / (6 * 3600000));
-  // the camera keeps its line of sight as the view zooms and slides: its middle is where the view stands
   const { x, y, zoom } = v.view, away = distanceOf(v.camera.aspect) * zoom;
   v.camera.position.set(x, LOOK_Y + y + away * (0.1 + 0.2 * dip) - FACE_HEIGHT * 0.08 * zoom, away);
-  // the forest sits low on the screen: the names stand above it
   v.camera.lookAt(x, LOOK_Y + y, 0);
   v.camera.updateMatrixWorld();
   v.renderer.render(v.scene, v.camera);

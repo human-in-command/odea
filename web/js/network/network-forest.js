@@ -1,11 +1,3 @@
-/*
- * Odea v2 — the user's interface, network-forest.js:
- * the stems of the forest of time, as copies of the column shape to draw in lots: where each
- * column of the city stands, the hours of its session one above the other, a branch from its
- * launcher's stem, a flat head where it ended, and the light on those at work.
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
 
 import { closeFace, drawFace } from './network-face.js';
 import { bindTime, followBar, historyFailed, contexts, livesAnswer, lookedAt, messages, opened, readHistory } from './network-forest-time.js';
@@ -32,10 +24,8 @@ import { darkSessionColor } from './network-view-colors-pure.js';
 import { SLOT_COLORS } from '../core/tints-pure.js';
 import { EDITORIAL_DARK_SLOTS } from './network-palette-pure.js';
 
-/** The project colors of the stems, kept from one frame to the next. */
 const tints = new Map();
 
-/** The project color of a session, whatever its state. */
 function tint(/** @type {any} */ v) {
   const name = String(v.sph.userData.col);
   let color = tints.get(name);
@@ -43,29 +33,22 @@ function tint(/** @type {any} */ v) {
   return color;
 }
 
-/** The period the screen holds. */
 const period = () => /** @type {any} */ (graph).dernierOv?.window;
 
-/** The instant at the top: the replayed one, else now, to the minute. */
 function shownAt() {
   const minute = 60000, now = Math.floor(Date.now() / minute) * minute;
   const slice = /** @type {any} */ (replayCut() === null ? null : replaySlice(period(), replayCut(), now));
   return { now, at: slice ? Math.min(slice.finMs, now) : now };
 }
 
-/** Where the stem of a session stops at the instant shown (`forestEnd`). */
 export function stemEnd(/** @type {any} */ sess) {
   const { now, at } = shownAt();
   return forestEnd(endOf(sess), at, forestSpan(sess.work_half_hours?.length || 0, now));
 }
 
-/** What the stems were last drawn from, and when they were last looked at. */
 let drawn = '', looked = 0, seenAt = 0;
 
-/**
- * The face view of the forest, over the stems. Set `odea_forest_old` in the browser's storage
- * to see the stems alone again.
- */
+// odea_forest_old=1 falls back to stem-only forest.
 export const faceOn = () => newOn() || (!broken && !historyFailed() && localStorage.getItem('odea_forest_old') !== '1');
 
 let newBroken = false;
@@ -100,7 +83,7 @@ const failNew = (/** @type {unknown} */ error) => {
   }, 0);
 };
 
-/** Set when the face view could not start or lost its context: the stems then stay. */
+// Fallback to stems when face view fails or loses its WebGL context.
 let broken = false;
 const fail = (/** @type {unknown} */ error) => {
   broken = true;
@@ -108,7 +91,6 @@ const fail = (/** @type {unknown} */ error) => {
   console.warn('forest: the face view stopped', error);
 };
 
-/** Each frame: gives the face view what it shows. */
 export function faceFrame(/** @type {any[]} */ columns) {
   if (newOn()) return;
   const g = /** @type {any} */ (graph), window_ = period();
@@ -197,17 +179,13 @@ bindForestNew({ wanted: forestNewWantedNow, sync: syncForestNew });
 addEventListener('odea:network-filter', () => { if (forestNewWantedNow()) feedForestNew(); });
 
 /**
- * The copies of the stems and the places of the lights, or null when they have not changed
- * since the last call.
- *
- * @param {any[]} columns the objects of the sessions, their columns placed and painted
- * @param {boolean} fresh no stem is on screen: give them whatever happened before
+ * @param {any[]} columns
+ * @param {boolean} fresh
  */
 export function forestCopies(columns, fresh) {
-  // nothing on a stem changes faster than a fade: ten looks a second are enough, and at once
-  // when the instant shown moves
+  // Rate-limit stem rebuilds to 10 Hz unless the viewed instant changed.
   const { now, at } = shownAt(), look = Math.floor(performance.now() / 100);
-  // a history never read is asked again, less and less often: the face view comes back with it
+  // Retry failed history reads at backoff cadence so face view can recover.
   if (historyFailed()) readHistory(at);
   if (!fresh && look === looked && at === seenAt) return null;
   looked = look; seenAt = at;
@@ -222,12 +200,12 @@ export function forestCopies(columns, fresh) {
     key += `;${v.n.id},${v.n.x.toFixed(1)},${v.n.z.toFixed(1)},${top.toFixed(1)},${color.getHex()},${fade.toFixed(2)},${rank},${works},${sess.ended_at},${sess.work_half_hours}`;
     shown.push({ id: v.n.id, sess, x: v.n.x, z: v.n.z, rank, top, color, fade, works });
   }
-  // the nodes of ended sessions stand where their stems stop: the hours are read on the tallest
+  // Normalize stem top to tallest node so hour scale matches all stems.
   const full = shown.reduce((most, s) => Math.max(most, s.top), 0);
   for (const s of shown) s.top = full;
   if (!fresh && key === drawn) return null;
   drawn = key;
-  // a head stands out from its stem: toward white on a dark ground, toward black on a light one
+  // Contrast head cap toward white on dark ground, black on light ground.
   const ground = shown[0]?.color.clone().set(paletteScene().fond);
   const ink = shown[0]?.color.clone().setScalar(ground.r + ground.g + ground.b < 1.5 ? 1 : 0);
   return { ...forestLots(shown, now, at, ink, paletteScene().clair), full, at,

@@ -1,31 +1,9 @@
 // @ts-check
-/*
- * Odea v2 — network-liveliness-pure.js: the liveliness of a thread: one measure V from 0 to 1, the stronger of recency and heat, its thresholds, the dressing of the diamond and the tint of its lines. It reads nothing: layer 0.
- *
- * Pure logic: neither DOM nor network.
- */
 
-// -- the liveliness of a thread ------------------------------------------------------
-//
-// The diamond followed the age of the last message, the lines the heat: two clocks, and a
-// thread (67 messages in the hour) was "paused" 16 min after its last message while its
-// lines were at the hottest. Now a single measure, liveliness V from 0 to 1, the stronger of
-// recency and heat, both on the server clock. Its thresholds make the state (active, paused,
-// off); the diamond (fill, sparkle) and line color follow it.
-
-/**
- * The liveliness thresholds: active from `actif`, paused from `pause`, off below.
- */
 export const LIVELINESS = { actif: 0.66, pause: 0.2 };
 
 /**
- * The recency of a thread, from 1 (last message right now) to 0 (at `pauseMinimum`, and beyond):
- * piecewise linear, anchored on the two server thresholds: it passes the "active" threshold
- * at `activeMin`, so that a thread with a single message stays active as long as before (the
- * "recents" window and the diamond of the thread list), then goes straight down to 0 at
- * `pauseMinimum`. Alone, it pauses at `activeMin` and turns off around three quarters of
- * `pauseMinimum` (45 min on 10/60): heat keeps alive a thread that talked a lot. `ageMin` null:
- * never spoke, 0.
+ * Piecewise linear through server active/pause thresholds so heat keeps busy threads alive.
  * @param {number|null|undefined} ageMinutes
  * @param {number} [activeMin]
  * @param {number} [pauseMinimum]
@@ -40,8 +18,6 @@ export function recency(ageMinutes, activeMin = 10, pauseMinimum = 60) {
 }
 
 /**
- * The age (minutes) at which recency alone falls to the threshold `seuil`: what the legend
- * shows for a thread that said a single message.
  * @param {number} threshold
  * @param {number} [activeMin]
  * @param {number} [pauseMinimum]
@@ -53,7 +29,6 @@ export function tierAge(threshold, activeMin = 10, pauseMinimum = 60) {
 }
 
 /**
- * Liveliness: the stronger of recency and heat, bounded to [0, 1].
  * @param {number|null|undefined} rec
  * @param {number|null|undefined} heat
  * @returns {number}
@@ -64,7 +39,6 @@ export function liveliness(rec, heat) {
 }
 
 /**
- * The state of a thread, a threshold of its liveliness.
  * @param {number} V
  * @returns {'actif'|'pause'|'eteint'}
  */
@@ -73,11 +47,9 @@ export function livelinessState(V) {
 }
 
 /**
- * The recency of a thread at slice `coupe` of the replay, to within a slice (like `etatA`):
- * the age of its last spoken slice until then.
- * @param {Array<unknown>|null|undefined} series one entry per slice: truthy when the thread spoke
- * @param {number|null|undefined} cut the slice reached by the replay
- * @param {number} bucketMin minutes per slice
+ * @param {Array<unknown>|null|undefined} series
+ * @param {number|null|undefined} cut
+ * @param {number} bucketMin
  * @param {number} [activeMin]
  * @param {number} [pauseMinimum]
  * @returns {number}
@@ -91,10 +63,6 @@ export function recencyAt(series, cut, bucketMin, activeMin = 10, pauseMinimum =
 }
 
 /**
- * The dress of the diamond according to its liveliness: its state (the threshold, which
- * gives color and target radius), the sparkle of its edges (`opE`, from 0.7 to 1) and its
- * fill (`opF`, from 0 to 0.16; none once off). Same bounds as before at both ends,
- * continuous between.
  * @param {number|null|undefined} V
  * @returns {{ etat: 'actif'|'pause'|'eteint', opE: number, opF: number }}
  */

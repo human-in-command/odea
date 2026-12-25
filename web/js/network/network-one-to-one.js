@@ -1,11 +1,3 @@
-/*
- * Odea v2 — the user's interface, network-one-to-one.js:
- * the 1:1 thread opened by double click on a session in the Network view: the dialog and the
- * proposal to start one. Owner of the open dialog (`oneDialogForOne`) and of the pending
- * proposal (`oneForProgressInOne`).
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
 
 import { $, HUMAN_TYPE, all, api, clear, doSessionName, errorBox, h, navigate, sessionAddress } from '../core/core.js';
 import { openDialog } from '../core/dialog.js';
@@ -23,18 +15,8 @@ import { noticeText, tp } from '../i18n/i18n-pure.js';
 /** @type {{ humains?: Array<Parameters<typeof humLabel>[0]> }} */
 const graph = /** @type {{ humains?: Array<Parameters<typeof humLabel>[0]> }} */ (/** @type {unknown} */ (sharedGraph));
 
-// -- thread with a session by double click ----------------------
-//
-// "When I double click an agent in the 3D view, I can open a new 1:1 thread with it."
-// Everything plays per session: the targeted ball is ONE session, and it is that one invited
-// (`participants`: `handle#code`), not the whole agent: before, the gesture on a new session
-// led to the 1:1 of another session of the same agent. The thread leaves in the human's name
-// through the interface door POST /api/v3/ui/threads (creator the user, composer active on
-// arrival); an existing open 1:1 with that session leads there without creating anything: a
-// duplicate is not justified.
-
 /** @type {ReturnType<typeof openDialog> | null} */
-let oneDialogCtrl = null;   // the open dialog controller, if any
+let oneDialogCtrl = null;
 
 export function closeDialogOneForOne() {
   if (!oneDialogCtrl) return;
@@ -44,10 +26,7 @@ export function closeDialogOneForOne() {
 }
 
 /**
- * The open 1:1 thread with this session, if it exists: exactly two participants: a human and
- * it (its code). Without code (a session from before codes), the agent-level participant.
- * The inventory comes from GET /api/v3/threads (the Network view only knows the period): one
- * read at gesture time, never in background.
+ * One-shot read of open threads; Network only tracks the active period.
  * @param {OneToOneSession} s
  */
 async function oneToOneThread(s) {
@@ -64,10 +43,7 @@ async function oneToOneThread(s) {
 
 let oneForProgressInOne = false;
 /**
- * The double click resolved into a session: the existing open 1:1 leads there, else the
- * subject dialog. An unreadable inventory does not block the gesture: the dialog opens
- * anyway (and the server keeps its refusals). A second gesture during the read relaunches
- * nothing.
+ * Unreadable thread list must not block opening the dialog; server still validates.
  * @param {OneToOneSession | null | undefined} s
  */
 export async function oneProposeForOne(s) {
@@ -80,19 +56,12 @@ export async function oneProposeForOne(s) {
     if (e.status === 401) { oneForProgressInOne = false; return; }
   }
   oneForProgressInOne = false;
-  if (current !== 'reseau') return;   // gone in the meantime
+  if (current !== 'reseau') return;
   if (existing) { navigate(`/threads/${existing.id}`); return; }
   openDialogOneForOne(s);
 }
 
 /**
- * The thread dialog: a sober card placed on the scene, same family as the thread panels
- * (section title, one-line input, actions): no modal window, the front end has none.
- * Proposed subject "<human> ↔ <session name> · <repository>", editable; confirmation posts
- * /api/v3/ui/threads (v3) and navigates to the created thread. An ended session will read nothing:
- * the card says so, the button stays off. What would prevent waking it (no handoff)
- * shows before sending. Escape or Cancel close; a double click on another ball replaces the
- * target.
  * @param {OneToOneSession} s
  */
 function openDialogOneForOne(s) {
@@ -119,7 +88,8 @@ function openDialogOneForOne(s) {
       terminated ? null : h('span', { class: 'cmp-hint', text: tp('net.one2one_hint', { adresse: address }) }),
       h('span', { class: 'pt-fill' }), cancel, open),
     status);
-  hideTip();   // the tap tooltip (finger) would pass under the card
+  // Dismiss tap tooltip so it does not linger under the dialog card.
+  hideTip();
   oneDialogCtrl = openDialog({
     role: 'dialog',
     modal: false,
@@ -138,8 +108,7 @@ function openDialogOneForOne(s) {
   open.addEventListener('click', async () => {
     if (open.disabled) return;
     const subject = input.value.trim();
-    // Empty or too short: local message, nothing leaves: maxlength bounds typing length,
-    // this guard covers the rest (scripted paste).
+    // Guard programmatic paste beyond maxlength.
     if (subject.length < 3 || subject.length > 200) {
       clear(status).appendChild(h('div', { class: 'error-line', role: 'alert',
         text: subject ? tp('net.one2one_too_long')
@@ -149,8 +118,6 @@ function openDialogOneForOne(s) {
     }
     open.disabled = true;
     try {
-      // the targeted session, by its address (`participants` accepts `handle#code`, or the
-      // handle when the session has no code).
       /** @type {import('../../../tests/front/types/api.generated.js').Reply<'POST /api/v3/ui/threads'>} */
       const view = await api('POST', '/api/v3/ui/threads', oneToOneRequest(subject, address));
       closeDialogOneForOne();

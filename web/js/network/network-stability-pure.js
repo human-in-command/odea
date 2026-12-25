@@ -1,9 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — network-stability-pure.js: the temporal stability of the island layout, and the crossing measure it relies on. A settled session stays where it is; it glides to a new slot only when the topology changes or when the new layout lowers the crossing-and-length cost past a threshold.
- *
- * Pure logic: neither DOM nor network.
- */
 
 /**
  * @typedef {{ x1: number, y1: number, x2: number, y2: number, ends: string[] }} Segment
@@ -11,11 +6,9 @@
  * @typedef {{ rootCount: number, streamCount: number }} Shape
  */
 
-/** The cost of one crossing, in units of line length. */
 export const CROSSING_COST = 120;
-/** The share of the cost a new layout must save before settled sessions move. */
+// Hysteresis threshold prevents settled sessions from shifting for minor layout gains.
 export const IMPROVEMENT_THRESHOLD = 0.25;
-/** The duration of the glide to a new layout, in milliseconds. */
 export const GLIDE_MS = 900;
 
 /**
@@ -32,7 +25,6 @@ function side(ax, ay, bx, by, cx, cy) {
 }
 
 /**
- * Whether two segments cross. Segments sharing an end never cross.
  * @param {Segment} a
  * @param {Segment} b
  * @returns {boolean}
@@ -46,7 +38,6 @@ export function segmentsCross(a, b) {
 }
 
 /**
- * The crossings and the total length of a set of segments.
  * @param {Segment[]} lines
  * @returns {{ crosses: number, length: number }}
  */
@@ -60,7 +51,6 @@ export function measureLines(lines) {
 }
 
 /**
- * The cost of a layout: its crossings weigh heavier than its length.
  * @param {{ crosses: number, length: number }} measure
  * @returns {number}
  */
@@ -69,7 +59,6 @@ export function layoutCost(measure) {
 }
 
 /**
- * The share of the cost saved by the new layout, 0 when the old one costs nothing.
  * @param {number} oldCost
  * @param {number} newCost
  * @returns {number}
@@ -79,7 +68,6 @@ export function improvement(oldCost, newCost) {
 }
 
 /**
- * Whether the settled sessions glide to the new layout. They do on the first layout of a changed shape (a root or a stream appeared or went), when a cold layout is forced, or when the new layout saves at least the threshold; otherwise they stay put and only the arrivals are placed.
  * @param {{ previous: Shape|null, next: Shape, oldCost: number, newCost: number, forceCold?: boolean }} input
  * @returns {{ glide: boolean, reason: 'cold'|'topology'|'improvement'|'stationary' }}
  */
@@ -91,7 +79,6 @@ export function decideGlide({ previous, next, oldCost, newCost, forceCold = fals
 }
 
 /**
- * The places to draw: with a glide, the new ones; without, every settled session keeps its previous place and only the arrivals take their new one.
  * @param {Map<number, Place>} previous
  * @param {Map<number, Place>} next
  * @param {boolean} glide
@@ -106,7 +93,6 @@ export function anchoredPlaces(previous, next, glide) {
 }
 
 /**
- * How far the settled sessions moved between two layouts.
  * @param {Map<number, Place>} previous
  * @param {Map<number, Place>} next
  * @returns {{ maxDisplacement: number, moved: number }}

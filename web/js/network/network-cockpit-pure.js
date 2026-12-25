@@ -1,10 +1,3 @@
-/*
- * Odea v2 — interface, network-cockpit-pure.js:
- * Pure state transitions and summary counters for the collapsible right-hand
- * cockpit panel (Layers / Shared threads) in the Network view.
- * Zero DOM, zero network; tested by tests/front/network/network-cockpit.test.mjs.
- */
-
 // @ts-check
 
 import { DEFAULT_NETWORK_LAYERS } from '../threads/share-pure.js';
@@ -26,20 +19,17 @@ const COCKPIT_TAB_STORE = 'odea.network.cockpit_tab';
 const DEFAULT_COCKPIT_STATE = Object.freeze({ open: false, tab: 'layers' });
 
 /**
- * Normalizes a tab identifier; unknown values fall back to 'layers'.
  * @param {string|null|undefined} tab
  * @returns {string}
  */
 function normalizeCockpitTab(tab) {
-  // `includes` answers false to null and undefined: the cast only widens what it accepts
+  // includes returns false on null/undefined; cast widens the accepted type
   const id = /** @type {string} */ (tab);
   return COCKPIT_TABS.includes(id) ? id : 'layers';
 }
 
+// Starts collapsed so 3D scene and thread composer stay unobstructed.
 /**
- * Initial cockpit state on page load: always collapsed so the 3D scene and
- * top-right thread-creation dialog stay unobstructed, while remembering the
- * last selected tab.
  * @param {string|null} [storedTab]
  * @returns {CockpitState}
  */
@@ -48,7 +38,6 @@ export function createCockpitState(storedTab = null) {
 }
 
 /**
- * Toggles open/collapsed while keeping the selected tab.
  * @param {CockpitState|null|undefined} state
  * @returns {CockpitState}
  */
@@ -58,7 +47,6 @@ export function toggleCockpit(state) {
 }
 
 /**
- * Opens the panel on the chosen tab.
  * @param {CockpitState|null|undefined} state
  * @param {string|null|undefined} tab
  * @returns {CockpitState}
@@ -68,7 +56,6 @@ export function selectCockpitTab(state, tab) {
 }
 
 /**
- * Collapses the panel to the right-edge handle while preserving the tab.
  * @param {CockpitState|null|undefined} state
  * @returns {CockpitState}
  */
@@ -78,8 +65,6 @@ export function collapseCockpit(state) {
 }
 
 /**
- * Number of layer toggles that differ from DEFAULT_NETWORK_LAYERS, used to show
- * a discreet indicator on the collapsed right-edge handle when a filter is active.
  * @param {Record<string, unknown>|null|undefined} layers
  * @returns {number}
  */
@@ -93,7 +78,6 @@ export function activeLayerFilterCount(layers) {
 }
 
 /**
- * Summary data rendered on the collapsed right-edge cockpit handle.
  * @param {Record<string, unknown>|null|undefined} layers
  * @param {number} sharedCount
  * @returns {{sharedCount: number, filteredLayers: number}}
@@ -107,7 +91,6 @@ export function cockpitHandleSummary(layers, sharedCount) {
 }
 
 /**
- * Reads the last selected tab from storage without throwing.
  * @param {CockpitStorage|null|undefined} storage
  * @returns {string}
  */
@@ -120,7 +103,6 @@ export function readCockpitTab(storage) {
 }
 
 /**
- * Writes the selected tab to storage; returns false if storage is unavailable.
  * @param {CockpitStorage|null|undefined} storage
  * @param {string|null|undefined} tab
  * @returns {boolean}

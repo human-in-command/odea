@@ -1,18 +1,9 @@
 // @ts-check
-/*
- * Odea v2 — network-g5-islands-pure.js: what stands on the islands of the G5 layout: the guests, the absolute positions of the sessions and the circle around the islands. It reads the measures only: layer 1.
- *
- * Pure logic: neither DOM nor network.
- */
 
 import { G5, cmp, columnHead, extentOf } from './network-g5-measures-pure.js';
 
 /**
- * The gateway guests. Height: one floor above their thread (the highest if several), placed
- * on the plane at the barycenter of the threads they have access to (one today), pushed one
- * step outward so as not to fall under the thread; several guests of one spot spread around.
- * Without a known thread: either side of the humans, as before. Pure.
- *
+ * Guests float one step outward from their thread barycenter to avoid falling under it.
  * @typedef {import('./network-g5-measures-pure.js').Island} Island
  * @typedef {import('./network-g5-measures-pure.js').Measures} Measures
  * @typedef {{x: number, y: number, z: number, r?: number}} ThreadPlace
@@ -25,7 +16,6 @@ export function setGuests(guests, posFrom, posH, nHumans, r = G5) {
   const groups = new Map();
   let freeOnes = 0;
   for (const x of guests) {
-    // `filter(Boolean)` leaves the places found
     const ps = /** @type {ThreadPlace[]} */ ((x.threads || []).map((id) => posFrom.get(id)).filter(Boolean));
     if (!ps.length) {
       const edge = ((nHumans - 1) / 2) * 40 + 40;
@@ -36,15 +26,15 @@ export function setGuests(guests, posFrom, posH, nHumans, r = G5) {
     const cx = ps.reduce((a, p) => a + p.x, 0) / ps.length, cz = ps.reduce((a, p) => a + p.z, 0) / ps.length;
     const key = `${Math.round(cx)}|${Math.round(cz)}`;
     if (!groups.has(key)) groups.set(key, { cx, cz, cy: Math.max(...ps.map((p) => p.y)), rf: Math.max(...ps.map((p) => p.r || 0)), xs: [] });
-    /** @type {{xs: Array<{id: string}>}} */ (groups.get(key)).xs.push(x);   // set just above
+    /** @type {{xs: Array<{id: string}>}} */ (groups.get(key)).xs.push(x);
   }
   for (const g of groups.values()) {
-    // outward (away from the center, where the human is); at the center: forward
+    // Push outward away from the central human (or forward when centered).
     const d = Math.hypot(g.cx, g.cz);
     const ux = d > 1e-6 ? g.cx / d : 0, uz = d > 1e-6 ? g.cz / d : 1;
     const step = g.rf + 14;
     g.xs.forEach((x, i) => {
-      const a = (i - (g.xs.length - 1) / 2) * 0.6;   // a fan around the axis
+      const a = (i - (g.xs.length - 1) / 2) * 0.6;
       const ca = Math.cos(a), sa = Math.sin(a);
       const vx = ux * ca - uz * sa, vz = ux * sa + uz * ca;
       posH.set(x.id, { x: g.cx + vx * step, y: r.humanHeight, z: g.cz + vz * step });
@@ -53,8 +43,6 @@ export function setGuests(guests, posFrom, posH, nHumans, r = G5) {
 }
 
 /**
- * The absolute positions of the sessions: each one on its island, its column height read from
- * its context percentage.
  * @param {Island[]} O @param {Measures} r
  */
 export function g5SessionPositions(O, r) {
@@ -68,7 +56,7 @@ export function g5SessionPositions(O, r) {
 }
 
 /**
- * The circle around my islands; one that straddles it, or that fades away, does not push it.
+ * Ghost and straddling islands do not push out the home circle.
  * @param {Island[]} islands @param {Map<string, number>} lentShares @param {Measures} r
  */
 export function g5CircleOf(islands, lentShares, r) {

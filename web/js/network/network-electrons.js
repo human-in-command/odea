@@ -1,11 +1,3 @@
-/*
- * Odea v2 — the user's interface, network-electrons.js:
- * the electrons of the Network view: what really travels on the session–thread lines (a
- * message written or delivered), read from the activity, scheduled, resolved to a line and
- * handed to the lines to light. Writes the delivery state of `tracking` (network-tracking.js).
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
 
 import { noteForestMessages } from './network-forest-time.js';
 import { $ } from '../core/core.js';
@@ -39,27 +31,16 @@ import { isHibernatedSession } from '../sessions/warm-hibernate-pure.js';
 /** @type {ElectronsGraph} */
 const graph = /** @type {ElectronsGraph} */ (/** @type {unknown} */ (sharedGraph));
 
-// -- electrons ----------------------------------------------
-//
-// The user's decision: what really happens travels on the session–thread lines, both ways. A
-// written message leaves from its author (session or human, in their color) toward the
-// thread; a message delivered to a session (its thread receipt advances, `thread_receipts`)
-// leaves from the thread toward it, in `--text`; it also goes back to a human taking part in
-// the thread. Scheduling (slow trip, offset bursts, waiting for a new line, reread debounce)
-// is pure, in network-pure.js; here, line resolution.
-
-const ELECTRONS_BY_DELIVERY = 5; // a delivery of n messages: n electrons, at most 5
+// Cap electrons per delivery burst at 5.
+const ELECTRONS_BY_DELIVERY = 5;
 
 /**
- * Gateway guest agent types accepted across v2/v3 payloads.
  * @param {string | null | undefined} t
  * @returns {boolean}
  */
 const isGuestAgentType = (t) => t === 'guest';
 
 /**
- * a gateway guest is in this thread (their gateway is active): what enters and leaves
- * reaches them: in amber.
  * @param {number} tid
  * @returns {boolean}
  */
@@ -77,7 +58,6 @@ function codeNode(code) {
 }
 
 /**
- * The key of an event's line, if it can be drawn now.
  * @param {PendingElectronEvent} e
  * @returns {string | null}
  */
@@ -89,12 +69,8 @@ function resolveLink(e) {
   return l && l.source && l.source.x !== undefined ? key : null;
 }
 
+// Cold read (resumption) replays only recent seconds and resets delivery tracking.
 /**
- * A read of `/api/v3/ui/recent`: messages send an electron from their author to the thread,
- * deliveries from the thread to the session. A missing line (session or thread not yet in
- * the graph) rereads the view right away; the electron waits for the new line. `reprise`:
- * cold read (entering the view, returning from a hidden page): it only carries the last
- * seconds, replayed; delivery tracking restarts from there.
  * @param {UiRecentResponse | null | undefined} rawR
  * @param {boolean} resumption
  */
@@ -108,7 +84,7 @@ export function networkActivity(rawR, resumption) {
   /** @type {PendingElectronEvent[]} */
   const events = [];
   /** @type {ElectronEvent[]} */
-  const external = []; // sends whose line is already resolved (same scheduling)
+  const external = [];
   const arrived = items.map((m) => {
     const n = m.session_code ? codeNode(m.session_code) : null;
     return { id: m.id, thread_id: m.thread_id, system: m.kind === 'system',
@@ -116,8 +92,7 @@ export function networkActivity(rawR, resumption) {
   });
   recordMessages(tracking.deliveries, arrived);
   for (const m of items) {
-    // the message of someone else's agent (shared thread) arrives without a handle: the
-    // electron leaves on my liaison's line to that thread.
+    // External agents have no local handle; emit on local liaison links to that thread.
     if (m.external) {
       for (const key of threadLinks(graph.links.keys(), m.thread_id)) {
         const l = graph.links.get(key);
@@ -145,11 +120,9 @@ export function networkActivity(rawR, resumption) {
       events.push({ threadId: x.thread_id, code: codeOf.get(x.who), sens: 'livraison', invite: threadWithGuest(x.thread_id) });
     }
   }
-  // a message in a thread a human takes part in (human–thread line) also goes back to their
-  // node; their own does not come back to them.
+  // Mirror thread messages to participating humans; closed-gateway guests receive none.
   const atTheHumans = humanDeliveries(items.map((m) => ({ thread_id: m.thread_id,
     author: !m.session_code && !m.external ? m.handle : null })),
-  // a guest whose gateway is closed receives nothing any more.
   humanParticipations([...graph.links.values()].filter((l) => !(l.source && l.source.invite
     && !(l.source.humain || {}).active))));
   for (const x of atTheHumans) {
@@ -178,8 +151,6 @@ export function networkActivity(rawR, resumption) {
 }
 
 /**
- * synchronizes column lighting with the impact of newly scheduled delivery electrons and
- * rereads activity on their arrival.
  * @param {number} sinceIdx
  * @param {number} now
  * @param {boolean} resumption
@@ -205,7 +176,6 @@ function saveImpacts(sinceIdx, now, resumption) {
   }
 }
 
-/** Electrons that were waiting for their line: after each rebuild. */
 export function resumeElectrons() {
   const now = Date.now();
   const ready = takeBack(tracking.waiter, resolveLink, now);
@@ -233,12 +203,11 @@ function takers() {
   return out;
 }
 
-/** The messages en route: the lines they travel light up (network-city-threads.js). */
 export function drawElectrons() {
   const now = Date.now();
   const activeOnes = advance(tracking.file, now, { reduced: REDUCED });
   const owed = tracking.deliveries?.owing.length ? waitingThreads(tracking.deliveries, takers(), now) : new Set();
-  // electrons say the live; during a replay, they do not pass over a past scene.
+  // Suppress live electrons during historical timeline replay.
   const replay = replayCut() !== null;
   drawCityMessages(replay ? [] : activeOnes, replay ? [] : [...owed].map((tid) => ({
     thread: `t:${tid}`, invite: threadWithGuest(tid) })), waitingPulse(now, REDUCED));
