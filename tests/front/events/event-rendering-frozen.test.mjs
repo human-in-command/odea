@@ -7,6 +7,8 @@
 // COMMAND (from the repository root):
 //   node tests/front/event-rendering-frozen.test.mjs
 
+process.env.TZ = 'UTC';
+
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { eventRendering, mergeEvents } from '../../../web/js/events/events-pure.js';

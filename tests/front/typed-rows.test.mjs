@@ -3,6 +3,8 @@
 // row of each event, as the messages endpoint serves it. The expected sentences were
 // frozen from the screens before the typed read (typed-rows-expected.json); the lines
 // the screens had no sentence for (they showed the server's text) have a sentence now.
+process.env.TZ = 'UTC';
+
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';

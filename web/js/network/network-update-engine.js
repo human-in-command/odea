@@ -1,7 +1,7 @@
 /*
  * Odea v2 — the user's interface, network-update-engine.js:
- * the end of a Network scene rebuild: replay volumes, what left, the degree of each node, and
- * the decision to restart the engine (graph data, arrival, opening framing).
+ * the end of a Network scene rebuild: replay volumes, what left, and the decision to restart
+ * the engine (graph data, arrival, opening framing).
  *
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
@@ -97,17 +97,6 @@ export function forgetDeparted(B) {
   for (const key of Array.from(g.tviz.keys())) if (!seenOnes.has(key)) g.tviz.delete(key);
   for (const key of Array.from(g.aviz.keys())) if (!seenOnes.has(key)) g.aviz.delete(key);
   for (const key of Array.from(g.hviz.keys())) if (!seenOnes.has(key)) g.hviz.delete(key);
-}
-
-/**
- * The degree of each node (its links).
- * @param {Build} B
- */
-export function countDegrees(B) {
-  const { links } = B;
-  // The degree of each node (its links): a session of no thread of the period is isolated:
-  // the pull force keeps it near the graph, otherwise it stretches framing and shrinks
-  // everything (seen in production).
 }
 
 /**
