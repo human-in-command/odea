@@ -58,7 +58,10 @@ func NewDeckVersionView(in DeckVersionViewInput) *DeckVersionView {
 			return IsBlockDecided(c.Status) && slices.Contains(in.HumanAgentIDs, c.UpdatedBy) &&
 				DeckAnswerUnsent(since, c.UpdatedAt, earlier)
 		}
-		if !known || changedSince(then, b) || unsent(b) || unsent(then) || slices.Contains(in.PendingParts, b.ID) {
+		replied := slices.ContainsFunc(b.Remarks, func(r BlockRemark) bool {
+			return r.Author.AgentType != "human" && r.At.After(*LastSendAt(earlier))
+		})
+		if !known || changedSince(then, b) || unsent(b) || unsent(then) || replied || slices.Contains(in.PendingParts, b.ID) {
 			kept[panel] = true
 		}
 	}
@@ -127,4 +130,23 @@ func blockExcerpt(b Block) string {
 		return string(runes[:59]) + "…"
 	}
 	return string(runes)
+}
+
+func VisibleBlocks(blocks []Block, view *DeckVersionView) []Block {
+	if view == nil {
+		return blocks
+	}
+	return slices.DeleteFunc(slices.Clone(blocks), func(b Block) bool { return slices.Contains(view.Hidden, b.ID) })
+}
+
+func PendingParts(blocks []Block, sends []DeckSend) []int64 {
+	var parts []int64
+	for _, b := range blocks {
+		if slices.ContainsFunc(b.Remarks, func(r BlockRemark) bool {
+			return r.Author.AgentType == "human" && DeckAnswerUnsent(r.Round, r.At, sends)
+		}) {
+			parts = append(parts, b.ID)
+		}
+	}
+	return parts
 }

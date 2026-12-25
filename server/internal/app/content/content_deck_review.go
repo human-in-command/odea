@@ -59,6 +59,11 @@ func (s *Service) DeckOnScreen(ctx context.Context, actor domain.Actor, threadID
 	}
 	humanIDs := s.LoadOperatorHumanAgentIDs(ctx, actor.UserID, 0)
 	deck.Earlier = domain.UnsentEarlierChoices(deck.Blocks, earlier, humanIDs, sends, target)
+	view, err := s.DeckVersionView(ctx, actor, threadID, deck, target)
+	if err != nil {
+		return domain.Deck{}, err
+	}
+	deck.Blocks = domain.VisibleBlocks(deck.Blocks, view)
 	return deck, nil
 }
 

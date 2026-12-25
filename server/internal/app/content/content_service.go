@@ -33,6 +33,7 @@ type Stores struct {
 	Attachments        contentports.AttachmentRepository
 	AttachmentArchive  contentports.AttachmentArchiveRepository
 	Decks              contentports.DeckReadRepository
+	DeckBulk           contentports.DeckBulkReadRepository
 	DeckLifecycle      contentports.DeckLifecycleRepository
 	DeckMetadata       contentports.DeckMetadataRepository
 	DeckReads          contentports.DeckReadStateRepository

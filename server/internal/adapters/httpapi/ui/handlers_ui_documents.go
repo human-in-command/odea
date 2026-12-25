@@ -145,6 +145,9 @@ func (h *Handler) LoadDeckInboxItems(
 	for i := range items {
 		wait := waits[items[i].row.ID]
 		items[i].turn, items[i].decisions = wait.Turn, wait.Decisions
+		if wait.ToReview != nil {
+			items[i].toReview = *wait.ToReview
+		}
 		if p, ok := drafted[items[i].row.ID]; ok {
 			items[i].preview = &p
 		}

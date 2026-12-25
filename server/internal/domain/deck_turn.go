@@ -49,6 +49,7 @@ func DeckTurnOf(in DeckTurnInput) DeckTurn {
 type DeckWait struct {
 	Turn      DeckTurn
 	Decisions int
+	ToReview  *int
 }
 
 func DeckDecisions(blocks []Block) int {

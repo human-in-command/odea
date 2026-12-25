@@ -61,6 +61,14 @@ func TestTheNextVersionKeepsWhatTheReaderStillHasInHand(t *testing.T) {
 	if view == nil || !slices.Equal(view.Hidden, []int64{6}) {
 		t.Fatalf("view: %+v", view)
 	}
+	replied := now(6)
+	replied.Remarks = []BlockRemark{{At: sentAt.Add(time.Hour), Author: ActorIdentity{AgentType: "claude"}}}
+	answeredSince := NewDeckVersionView(DeckVersionViewInput{
+		Base: []Block{quiet(6)}, Shown: []Block{replied}, Sends: []DeckSend{{Round: 1, At: sentAt}}, Version: 2,
+	})
+	if len(answeredSince.Hidden) != 0 || len(VisibleBlocks([]Block{replied}, view)) != 0 {
+		t.Errorf("a reply shows its panel: %+v", answeredSince)
+	}
 	unrecorded := NewDeckVersionView(DeckVersionViewInput{
 		Base: []Block{now(1)}, Shown: []Block{now(1)}, Sends: []DeckSend{{Round: 1, At: sentAt}}, Version: 2,
 	})

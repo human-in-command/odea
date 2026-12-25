@@ -103,7 +103,7 @@ func TestChoiceOnThePreviousVersion(t *testing.T) {
 				t.Errorf("the choice of version 1 lost its author: %v by %d, reader %v", b.Status, b.UpdatedBy, humans)
 			}
 		}
-		grouped, err := repo.ListVersionsRead(ctx, []int64{deck.ID})
+		grouped, err := repo.ListVersionsRead(ctx, map[int64]int{deck.ID: 1})
 		if err != nil {
 			t.Fatalf("read the versions together: %v", err)
 		}
@@ -118,7 +118,7 @@ func TestChoiceOnThePreviousVersion(t *testing.T) {
 		if past, _, err = repo.GetDeckForRound(ctx, threadID, deck.ID, false, 1); err != nil {
 			t.Fatalf("read version 1 again: %v", err)
 		}
-		if grouped, err = repo.ListVersionsRead(ctx, []int64{deck.ID}); err != nil {
+		if grouped, err = repo.ListVersionsRead(ctx, map[int64]int{deck.ID: 1}); err != nil {
 			t.Fatalf("read the versions together again: %v", err)
 		}
 		if got := domain.OpenChoices(grouped[deck.ID].Blocks); got != domain.OpenChoices(past.Blocks) {

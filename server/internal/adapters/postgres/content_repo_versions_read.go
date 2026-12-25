@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 
@@ -12,10 +14,11 @@ import (
 
 const versionsReadSQL = `
 	WITH wanted AS (
-	    SELECT d.id AS deck_id, d.round - 1 AS round, d.choice, r.title, r.question,
+	    SELECT d.id AS deck_id, q.round, d.choice, r.title, r.question,
 	           COALESCE(r.nature, d.nature) AS nature, r.panels, d.title AS now_title, d.question AS now_question
-	    FROM decks d LEFT JOIN deck_rounds r ON r.deck_id = d.id AND r.round = d.round - 1
-	    WHERE d.id = ANY($1::bigint[]) AND d.round > 1
+	    FROM unnest($1::bigint[], $2::int[]) AS q(deck_id, round)
+	    JOIN decks d ON d.id = q.deck_id
+	    LEFT JOIN deck_rounds r ON r.deck_id = d.id AND r.round = q.round
 	), placed AS (
 	    SELECT w.deck_id, w.round, p.id, p.version, p.position, p.panel_id, p.choices
 	    FROM wanted w, jsonb_to_recordset(w.panels) AS p(id BIGINT, version INT, position INT, panel_id BIGINT, choices JSONB)
@@ -32,7 +35,10 @@ const versionsReadSQL = `
 	SELECT w.deck_id, COALESCE(w.title, w.now_title),
 	       CASE WHEN w.panels IS NULL THEN w.now_question ELSE w.question END, w.nature, w.choice,
 	       b.id, b.type, p.panel_id, p.choices, v.content, v.caption, v.attachment_id,
-	       att.name, att.content_type, att.size_bytes, CASE WHEN a.block_id IS NOT NULL THEN a.status ELSE v.status END
+	       att.name, att.content_type, att.size_bytes, CASE WHEN a.block_id IS NOT NULL THEN a.status ELSE v.status END,
+	       CASE WHEN w.panels IS NULL THEN 0 ELSE p.version END,
+	       (SELECT MIN(e.version) FROM block_versions e
+	        WHERE e.block_id = p.id AND e.version > p.version AND e.operation = 'edit')
 	FROM wanted w
 	LEFT JOIN placed p ON p.deck_id = w.deck_id
 	LEFT JOIN blocks b ON b.id = p.id
@@ -45,8 +51,13 @@ const versionsReadSQL = `
 	) a ON TRUE
 	ORDER BY w.deck_id, p.position, p.id`
 
-func (r *ContentRepo) ListVersionsRead(ctx context.Context, deckIDs []int64) (map[int64]domain.Deck, error) {
-	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, versionsReadSQL, deckIDs)
+func (r *ContentRepo) ListVersionsRead(ctx context.Context, rounds map[int64]int) (map[int64]domain.Deck, error) {
+	deckIDs := slices.Sorted(maps.Keys(rounds))
+	asked := make([]int, len(deckIDs))
+	for i, id := range deckIDs {
+		asked[i] = rounds[id]
+	}
+	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, versionsReadSQL, deckIDs, asked)
 	if err != nil {
 		return nil, fmt.Errorf("list versions read: %w", err)
 	}
@@ -68,10 +79,11 @@ func scanVersionRead(rows pgx.Rows, out map[int64]domain.Deck) error {
 		kind                    *string
 		b                       domain.Block
 		attName, attType        *string
+		recorded, firstEdit     *int
 	)
 	if err := rows.Scan(&deck.ID, &deck.Title, &deck.Question, &deck.Nature, &deckChoices,
 		&blockID, &kind, &b.PanelID, &stored, &b.Content, &b.Caption, &attID,
-		&attName, &attType, &attSize, &b.Status); err != nil {
+		&attName, &attType, &attSize, &b.Status, &recorded, &firstEdit); err != nil {
 		return err
 	}
 	if read, ok := out[deck.ID]; ok {
@@ -87,6 +99,12 @@ func scanVersionRead(rows pgx.Rows, out map[int64]domain.Deck) error {
 	if blockID != nil && kind != nil {
 		b.ID, b.DeckID, b.Type, b.AttachmentID = *blockID, deck.ID, *kind, attID
 		b.Choices = domain.BlockChoices(b.Type, b.Content, stored, deck.Nature, deck.Choices)
+		if recorded != nil {
+			b.RecordedAt = *recorded
+		}
+		if firstEdit != nil {
+			b.FirstEdit = *firstEdit
+		}
 		columns := blockNullableColumns{attName: attName, attCT: attType, attSize: attSize}
 		if attName != nil {
 			columns.attID = attID
@@ -96,4 +114,32 @@ func scanVersionRead(rows pgx.Rows, out map[int64]domain.Deck) error {
 	}
 	out[deck.ID] = deck
 	return nil
+}
+
+func (r *ContentRepo) ListDeckSends(ctx context.Context, deckIDs []int64) (map[int64][]domain.DeckSend, error) {
+	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
+		SELECT dt.deck_id, COALESCE((m.event_data->>'round')::int, 0), m.created_at
+		FROM deck_threads dt
+		JOIN messages m ON m.thread_id = dt.thread_id AND m.event = 'document'
+		 AND COALESCE(m.event_data->>'document_id', m.event_data->>'document') = dt.deck_id::text
+		WHERE dt.deck_id = ANY($1::bigint[])
+		  AND (COALESCE((m.event_data->>'travail')::boolean, false) OR COALESCE((m.event_data->>'deck')::boolean, false))
+		  AND (COALESCE((m.event_data->>'retours')::boolean, false) OR COALESCE((m.event_data->>'feedback')::boolean, false)
+		    OR COALESCE((m.event_data->>'fini')::boolean, false) OR COALESCE((m.event_data->>'done')::boolean, false))
+		ORDER BY m.id
+	`, deckIDs)
+	if err != nil {
+		return nil, fmt.Errorf("list deck sends: %w", err)
+	}
+	defer rows.Close()
+	out := make(map[int64][]domain.DeckSend, len(deckIDs))
+	for rows.Next() {
+		var id int64
+		var sent domain.DeckSend
+		if err := rows.Scan(&id, &sent.Round, &sent.At); err != nil {
+			return nil, fmt.Errorf("scan deck send: %w", err)
+		}
+		out[id] = append(out[id], sent)
+	}
+	return out, rows.Err()
 }

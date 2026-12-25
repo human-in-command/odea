@@ -12,11 +12,15 @@ type DeckReadRepository interface {
 	GetDeck(ctx context.Context, threadID, deckID int64, includeArchived bool) (domain.Deck, error)
 	GetDeckForRound(ctx context.Context, threadID, deckID int64, includeArchived bool, round int) (domain.Deck, []domain.DeckRoundSummary, error)
 	ListDecks(ctx context.Context, threadID int64, includeArchived bool, limit int) ([]domain.Deck, error)
+	AnsweredDecks(ctx context.Context, deckIDs []int64) (map[int64]bool, error)
+}
+
+type DeckBulkReadRepository interface {
 	// ListDeckTurnFacts reads, for many decks at once, the live blocks (with their resolved
 	// choices) and the open remarks that decide the turn; the caller applies the rule.
 	ListDeckTurnFacts(ctx context.Context, deckIDs []int64) (map[int64]domain.Deck, error)
-	ListVersionsRead(ctx context.Context, deckIDs []int64) (map[int64]domain.Deck, error)
-	AnsweredDecks(ctx context.Context, deckIDs []int64) (map[int64]bool, error)
+	ListVersionsRead(ctx context.Context, rounds map[int64]int) (map[int64]domain.Deck, error)
+	ListDeckSends(ctx context.Context, deckIDs []int64) (map[int64][]domain.DeckSend, error)
 }
 
 type DeckVersion struct {

@@ -296,6 +296,17 @@ func (h *Handler) handleUIGetDeck(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
+	if view != nil {
+		shown := deck
+		shown.Blocks = domain.VisibleBlocks(deck.Blocks, view)
+		detail.ToReview = domain.AwaitedDecisions(shown.Blocks)
+		if domain.DeckState(shown.State) != domain.DeckStateDraft {
+			if detail.Turn, err = h.deps.Content.DeckTurn(r.Context(), actor, threadID, shown, true); err != nil {
+				httpx.WriteError(w, r, h.deps.Logger, err)
+				return
+			}
+		}
+	}
 	httpx.WriteJSON(w, http.StatusOK, uiDeckDetailResponse{
 		VersionView:        versionViewToJSON(view),
 		DeckDetailResponse: detail,
