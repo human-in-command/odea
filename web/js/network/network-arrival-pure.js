@@ -24,9 +24,9 @@ const GOLDEN_ANGLE = 2.399963229728653;
 /**
  * @typedef {string} NodeId the key of a node of the scene (`sessKey`, `humKey`, `t:<thread>`)
  * @typedef {{ x: number, y: number, z: number }} Pos
- * @typedef {{ id: NodeId, x: number, y: number, z: number, epingle?: boolean, fil?: boolean, depot?: string | null }} ArrivalNode
+ * @typedef {{ id: NodeId, x: number, y: number, z: number, pinned?: boolean, isThread?: boolean, repo?: string | null }} ArrivalNode
  *   a node of the scene; `x`, `y`, `z` are NaN while it has no position yet
- * @typedef {{ a: NodeId, b: NodeId, cle: NodeId }} ArrivalLink
+ * @typedef {{ a: NodeId, b: NodeId, key: NodeId }} ArrivalLink
  */
 
 /**
@@ -51,11 +51,11 @@ const done3 = (n) => !!n && Number.isFinite(n.x) && Number.isFinite(n.y) && Numb
 /**
  * @param {ArrivalNode[]} nodeList
  * @param {ArrivalLink[]} links
- * @param {{connus?: Set<NodeId>|null, liensConnus?: Set<NodeId>, enCours?: Set<NodeId>,
+ * @param {{connus?: Set<NodeId>|null, knownLinks?: Set<NodeId>, enCours?: Set<NodeId>,
  *          rayon?: number}} [options]
  * @returns {{mobiles: Set<NodeId>, positions: Map<NodeId, Pos>}}
  */
-export function arrivalPlan(nodeList, links, { connus: knownList, liensConnus: knownLinks = new Set(), enCours: inProgress = new Set(),
+export function arrivalPlan(nodeList, links, { connus: knownList, knownLinks = new Set(), enCours: inProgress = new Set(),
   rayon: radius = ARRIVAL.rayon } = {}) {
   const byId = new Map(nodeList.map((n) => /** @type {[NodeId, ArrivalNode]} */ ([n.id, n])));
   /** @type {Map<NodeId, Pos>} */
@@ -65,18 +65,18 @@ export function arrivalPlan(nodeList, links, { connus: knownList, liensConnus: k
   const movable = new Set();
   const newOnes = nodeList.filter((n) => !place.has(n.id)).map((n) => n.id);
   for (const id of newOnes) movable.add(id);
-  for (const id of inProgress) if (byId.has(id) && !(/** @type {ArrivalNode} */ (byId.get(id))).epingle) movable.add(id);
+  for (const id of inProgress) if (byId.has(id) && !(/** @type {ArrivalNode} */ (byId.get(id))).pinned) movable.add(id);
   /** @type {Map<NodeId, NodeId[]>} */
   const neighbors = new Map(nodeList.map((n) => [n.id, []]));
   for (const l of links) {
     if (!neighbors.has(l.a) || !neighbors.has(l.b)) continue;
     /** @type {NodeId[]} */ (neighbors.get(l.a)).push(l.b);
     /** @type {NodeId[]} */ (neighbors.get(l.b)).push(l.a);
-    if (knownLinks.has(l.cle) || !place.has(l.a) || !place.has(l.b)) continue;
+    if (knownLinks.has(l.key) || !place.has(l.a) || !place.has(l.b)) continue;
     // a new line between two placed ones: move the end that is not a thread
     for (const id of [l.a, l.b]) {
       const n = /** @type {ArrivalNode} */ (byId.get(id));
-      if (!n.fil && !n.epingle) movable.add(id);
+      if (!n.isThread && !n.pinned) movable.add(id);
     }
   }
   /** @type {Map<NodeId, Pos>} */
@@ -121,8 +121,8 @@ export function arrivalPlan(nodeList, links, { connus: knownList, liensConnus: k
    * @returns {Pos[]}
    */
   const brothers = (id) => {
-    const d = /** @type {ArrivalNode} */ (byId.get(id)).depot;
-    return d ? nodeList.filter((m) => m.depot === d && setOnes.has(m.id)).map((m) => /** @type {Pos} */ (place.get(m.id))) : [];
+    const d = /** @type {ArrivalNode} */ (byId.get(id)).repo;
+    return d ? nodeList.filter((m) => m.repo === d && setOnes.has(m.id)).map((m) => /** @type {Pos} */ (place.get(m.id))) : [];
   };
   /** @type {NodeId[]} */
   let remainder = [];

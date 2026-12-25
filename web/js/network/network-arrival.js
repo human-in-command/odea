@@ -35,12 +35,12 @@ export function linkSerie(o, series) {
  */
 export function setArrival(nodes, links) {
   const { mobiles: movable, positions } = arrivalPlan(
-    nodes.map((n) => ({ id: n.id, x: n.x, y: n.y, z: n.z, fil: !!n.fil, depot: n.sess ? (n.sess.repo || null) : null,
-      epingle: n.fx !== undefined && n.fx !== null && !sceneGraph().epingles.has(n.id) })),
+    nodes.map((n) => ({ id: n.id, x: n.x, y: n.y, z: n.z, isThread: !!n.fil, repo: n.sess ? (n.sess.repo || null) : null,
+      pinned: n.fx !== undefined && n.fx !== null && !sceneGraph().epingles.has(n.id) })),
     // a link key is that of `graph.links`: the thread, then the session or human (the
     // source)
-    links.map((l) => ({ a: l.source.id, b: l.target.id, cle: `t${l.__tid}|${l.source.id}` })),
-    { connus: sceneGraph().idsConnus, liensConnus: sceneGraph().lkeysConnus, enCours: sceneGraph().mobiles });
+    links.map((l) => ({ a: l.source.id, b: l.target.id, key: `t${l.__tid}|${l.source.id}` })),
+    { connus: sceneGraph().idsConnus, knownLinks: sceneGraph().lkeysConnus, enCours: sceneGraph().mobiles });
   for (const id of Array.from(sceneGraph().epingles)) if (!sceneGraph().nodes.has(id)) sceneGraph().epingles.delete(id);
   sceneGraph().mobiles = movable;
   for (const n of nodes) {

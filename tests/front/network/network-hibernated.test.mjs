@@ -69,7 +69,7 @@ test('shrinkWindow never merges a hibernated session into an "N ended" ball', ()
     threads: [fil(1, 62, [['h1', 12], ['t1', 20], ['t2', 30]])],
     humans: [],
   };
-  const r = shrinkWindow(w, { maxFils: 5 });
+  const r = shrinkWindow(w, { maxThreads: 5 });
   const byCode = new Map(r.sessions.map((s) => [s.code, s]));
   assert.ok(byCode.has('h1'), 'the hibernated session stays one by one');
   assert.equal(byCode.get('h1').agrege, undefined);
@@ -80,7 +80,7 @@ test('shrinkWindow never merges a hibernated session into an "N ended" ball', ()
   assert.deepEqual(r.threads[0].sessions.map((p) => p.code).sort(), ['h1', ball.code].sort());
   // The older spelling stays out of the ball too.
   const w2 = { ...w, sessions: [hibernatedByHandoff('h2', 'depot/a', 12), sess('t1', 'ended', 'depot/a', 20), sess('t2', 'ended', 'depot/a', 30)] };
-  const r2 = shrinkWindow(w2, { maxFils: 5 });
+  const r2 = shrinkWindow(w2, { maxThreads: 5 });
   const ball2 = r2.sessions.find((s) => s.agrege);
   assert.deepEqual(ball2.agrege.codes, ['t1', 't2'], 'the handoff-spelled hibernated one never joins the ball');
 });

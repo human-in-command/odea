@@ -41,7 +41,7 @@ cas('separation: a small overlap between two equal repositories pushes as before
   const a = envelopper({ nodes: [noeud(0, 0, 0), noeud(2, 0, 0)] });
   const b = envelopper({ nodes: [noeud(52, 0, 0), noeud(54, 0, 0)] });
   const rec = a.r + b.r + R.REPOS_SEPARATION.ecart - 52;
-  assert.ok(rec > 0 && rec < R.REPOS_SEPARATION.plafond, `recouvrement de test : ${rec}`);
+  assert.ok(rec > 0 && rec < R.REPOS_SEPARATION.cap, `recouvrement de test : ${rec}`);
   R.separateRepos([a, b], 0.5);
   const attendu = rec * 2.5 * 0.5;           // along the axis, a moves back toward -x
   for (const p of a.nodes) assert.ok(Math.abs(p.vx + attendu) < 1e-9, `${p.vx} au lieu de ${-attendu}`);
@@ -55,7 +55,7 @@ cas('separation: a repository push is capped, regardless of overlap or neighbor 
   }
   const alpha = 1;
   R.separateRepos(gs, alpha);
-  const max = R.REPOS_SEPARATION.plafond * R.REPOS_SEPARATION.k * alpha;
+  const max = R.REPOS_SEPARATION.cap * R.REPOS_SEPARATION.k * alpha;
   for (const g of gs) for (const p of g.nodes) {
     assert.ok(Math.hypot(p.vx, p.vy, p.vz) <= max + 1e-9, `vitesse ${Math.hypot(p.vx, p.vy, p.vz)} > ${max}`);
   }
@@ -141,18 +141,18 @@ function fenetre7j() {
 
 cas('aggregation: 3 h and 24 h pass through as-is (same object)', () => {
   const w = { ...fenetre7j(), h: 24 };
-  assert.equal(R.shrinkWindow(w, { maxFils: 1 }), w);
+  assert.equal(R.shrinkWindow(w, { maxThreads: 1 }), w);
   const w3 = { ...fenetre7j(), h: 3 };
-  assert.equal(R.shrinkWindow(w3, { maxFils: 1 }), w3);
+  assert.equal(R.shrinkWindow(w3, { maxThreads: 1 }), w3);
 });
 
 cas('aggregation: largest threads, plus those of a live session or recent', () => {
-  const r = R.shrinkWindow(fenetre7j(), { maxFils: 2 });
+  const r = R.shrinkWindow(fenetre7j(), { maxThreads: 2 });
   assert.deepEqual(r.threads.map((t) => t.id), [1, 2, 5, 6]);
 });
 
 cas('aggregation: one "N ended" ball per repository, live ones one by one', () => {
-  const r = R.shrinkWindow(fenetre7j(), { maxFils: 2 });
+  const r = R.shrinkWindow(fenetre7j(), { maxThreads: 2 });
   const parCode = new Map(r.sessions.map((s) => [s.code, s]));
   assert.ok(parCode.has('v1'), 'la vivante reste');
   const a = r.sessions.find((s) => s.agrege && s.repo === 'depot/a');
@@ -171,7 +171,7 @@ cas('aggregation: one "N ended" ball per repository, live ones one by one', () =
 });
 
 cas('aggregation: thread lines go to the ball, cumulated (messages, recent, series)', () => {
-  const r = R.shrinkWindow(fenetre7j(), { maxFils: 2 });
+  const r = R.shrinkWindow(fenetre7j(), { maxThreads: 2 });
   const a = r.sessions.find((s) => s.agrege && s.repo === 'depot/a');
   const f1 = r.threads.find((t) => t.id === 1);
   assert.deepEqual(f1.sessions, [{ code: a.code, messages: 40, recent: 0, series: [40, 0] }]);
@@ -182,26 +182,26 @@ cas('aggregation: thread lines go to the ball, cumulated (messages, recent, seri
 });
 
 cas('aggregation: an ended session with no remaining thread leaves the scene; alone in its repository, it stays a ball', () => {
-  const r = R.shrinkWindow(fenetre7j(), { maxFils: 3 });
+  const r = R.shrinkWindow(fenetre7j(), { maxThreads: 3 });
   const codes = r.sessions.map((s) => s.code);
   assert.ok(codes.includes('t5'), 't5, seule de depot/c, garde sa boule');
   assert.ok(!r.sessions.find((s) => s.agrege && s.repo === 'depot/c'));
-  const r2 = R.shrinkWindow(fenetre7j(), { maxFils: 2 });
+  const r2 = R.shrinkWindow(fenetre7j(), { maxThreads: 2 });
   assert.ok(!r2.sessions.map((s) => s.code).includes('t5'), 'fil 3 coupé : t5 part');
 });
 
 cas('aggregation: humans keep only drawn threads; summary states what is drawn', () => {
-  const r = R.shrinkWindow(fenetre7j(), { maxFils: 2 });
+  const r = R.shrinkWindow(fenetre7j(), { maxThreads: 2 });
   assert.deepEqual(r.humans[0].threads, [{ thread_id: 1, messages: 5 }]);
   assert.equal(r.humans[0].messages, 9, 'son volume de la période ne change pas');
-  assert.deepEqual(r.reduit, { fils: 4, filsTotal: 6, sessions: 3, sessionsTotal: 6, agregees: 2 });
+  assert.deepEqual(r.reduced, { threads: 4, threadsTotal: 6, sessions: 3, sessionsTotal: 6, agregees: 2 });
   assert.deepEqual(r.counts, { threads: 6, messages: 100 });
 });
 
 cas('aggregation: other window fields stay, source is not mutated', () => {
   const w = fenetre7j();
   const avant = JSON.stringify(w);
-  const r = R.shrinkWindow(w, { maxFils: 2 });
+  const r = R.shrinkWindow(w, { maxThreads: 2 });
   assert.equal(JSON.stringify(w), avant);
   assert.equal(r.bucket_min, 240);
   assert.equal(r.buckets, 2);
@@ -220,7 +220,7 @@ cas('heat: on 3 h (5 min slices), the previous formula identically', () => {
   let s = 0;
   series.forEach((k, i) => { if (k) s += k * Math.exp(-Math.max(0, (now - (now - 180 * MIN + (i + 0.5) * 5 * MIN)) / MIN) / TAU); });
   const attendu = 1 - Math.exp(-s / 2.5);
-  const T = R.liveHeat(series, w, now, TAU, { recents: 3, recentsMin: 10, derniereMs: now - MIN });
+  const T = R.liveHeat(series, w, now, TAU, { recents: 3, recentsMin: 10, lastMs: now - MIN });
   assert.ok(Math.abs(T - attendu) < 1e-12, `${T} au lieu de ${attendu}`);
 });
 
@@ -230,11 +230,11 @@ cas('heat: a thread that just spoke is as hot on 7 d as on 3 h', () => {
   // 3 h: 4 messages in the last 10 minutes (2 per 5 min slot)
   const s3 = new Array(36).fill(0); s3[34] = 2; s3[35] = 2;
   const w3 = { since: new Date(now - 180 * MIN).toISOString(), bucket_min: 5, buckets: 36 };
-  const T3 = R.liveHeat(s3, w3, now, TAU, { recents: 4, recentsMin: 10, derniereMs: derniere });
+  const T3 = R.liveHeat(s3, w3, now, TAU, { recents: 4, recentsMin: 10, lastMs: derniere });
   // 7 d: the same 4 messages in the last 4 h slot
   const s7 = new Array(42).fill(0); s7[41] = 4;
   const w7 = { since: new Date(now - 168 * 60 * MIN).toISOString(), bucket_min: 240, buckets: 42 };
-  const T7 = R.liveHeat(s7, w7, now, TAU, { recents: 4, recentsMin: 10, derniereMs: derniere });
+  const T7 = R.liveHeat(s7, w7, now, TAU, { recents: 4, recentsMin: 10, lastMs: derniere });
   assert.ok(T3 >= 0.5, `3 h : ${T3}`);
   assert.ok(T7 >= 0.5, `7 j : ${T7} (avant : milieu de tranche à 2 h, e^-6)`);
   assert.ok(Math.abs(T7 - T3) < 0.15, `écart ${T7 - T3}`);
@@ -251,12 +251,12 @@ cas('heat: recent known messages to the hour (last3) — a thread quiet for 15 m
   // 24 h: 30 min slots, the same messages
   const w24 = { since: new Date(now - 1440 * MIN).toISOString(), bucket_min: 30, buckets: 48 };
   const s24 = new Array(48).fill(0); s24[47] = 4; s24[46] = 1;
-  const T24 = R.liveHeat(s24, w24, now, TAU, { recents: 0, recentsMin: 10, derniereMs: instants[0], instants });
+  const T24 = R.liveHeat(s24, w24, now, TAU, { recents: 0, recentsMin: 10, lastMs: instants[0], instants });
   assert.ok(Math.abs(T24 - T3) < 0.1, `24 h ${T24} / 3 h ${T3}`);
   // 7 d: a single 4 h slot
   const w7 = { since: new Date(now - 168 * 60 * MIN).toISOString(), bucket_min: 240, buckets: 42 };
   const s7 = new Array(42).fill(0); s7[41] = 5;
-  const T7 = R.liveHeat(s7, w7, now, TAU, { recents: 0, recentsMin: 10, derniereMs: instants[0], instants });
+  const T7 = R.liveHeat(s7, w7, now, TAU, { recents: 0, recentsMin: 10, lastMs: instants[0], instants });
   assert.ok(Math.abs(T7 - T3) < 0.15, `7 j ${T7} / 3 h ${T3}`);
 });
 
@@ -268,7 +268,7 @@ cas('heat: with the server recent series (2 h in 5 min slices), 7 d and 30 d mat
   for (const a of [1, 4, 12, 13, 17, 26, 33, 41, 58, 75, 110]) s3[Math.floor((now - a * MIN - since3) / (5 * MIN))] += 1;
   const T3 = R.liveHeat(s3, w3, now, TAU, {});
   const recente = { since: new Date(now - 120 * MIN).toISOString(), bucket_min: 5, series: s3.slice(12) };
-  const opts = { recents: 2, recentsMin: 10, derniereMs: now - MIN, instants: [now - MIN, now - 4 * MIN, now - 12 * MIN], recente };
+  const opts = { recents: 2, recentsMin: 10, lastMs: now - MIN, instants: [now - MIN, now - 4 * MIN, now - 12 * MIN], recente };
   const w7 = { since: new Date(now - 168 * 60 * MIN).toISOString(), bucket_min: 240, buckets: 42 };
   const s7 = new Array(42).fill(0); s7[41] = 11 + 4; s7[39] = 6;   // + 4 messages 2 h 30 ago
   const T7 = R.liveHeat(s7, w7, now, TAU, opts);
@@ -284,7 +284,7 @@ cas('heat: an empty recent series leaves a thread silent for 2 h cold', () => {
   const w7 = { since: new Date(now - 168 * 60 * MIN).toISOString(), bucket_min: 240, buckets: 42 };
   const s7 = new Array(42).fill(0); s7[41] = 30;
   const recente = { since: new Date(now - 120 * MIN).toISOString(), bucket_min: 5, series: new Array(24).fill(0) };
-  assert.ok(R.liveHeat(s7, w7, now, TAU, { recente, derniereMs: now - 130 * MIN }) < 0.1);
+  assert.ok(R.liveHeat(s7, w7, now, TAU, { recente, lastMs: now - 130 * MIN }) < 0.1);
 });
 
 cas('heat: a known timestamp outside the period or in the future does not count', () => {
@@ -299,7 +299,7 @@ cas('heat: a thread silent for 3 h is cold on 7 d', () => {
   const now = Date.parse('2026-10-15T09:46:40Z');
   const s7 = new Array(42).fill(0); s7[41] = 6;
   const w7 = { since: new Date(now - 168 * 60 * MIN).toISOString(), bucket_min: 240, buckets: 42 };
-  const T = R.liveHeat(s7, w7, now, TAU, { recents: 0, recentsMin: 10, derniereMs: now - 180 * MIN });
+  const T = R.liveHeat(s7, w7, now, TAU, { recents: 0, recentsMin: 10, lastMs: now - 180 * MIN });
   assert.ok(T < 0.05, `${T}`);
 });
 
@@ -311,7 +311,7 @@ cas('heat: on 30 d, it no longer depends on time of day', () => {
     const now = Date.parse(iso);
     const w = { since: '2026-09-15T22:00:00Z', bucket_min: 1440, buckets: 30 };
     const s = new Array(30).fill(0); s[29] = 1; s[28] = 5;
-    const T = R.liveHeat(s, w, now, TAU, { recents: 0, recentsMin: 10, derniereMs: now - 360 * MIN });
+    const T = R.liveHeat(s, w, now, TAU, { recents: 0, recentsMin: 10, lastMs: now - 360 * MIN });
     assert.ok(T < 0.05, `${iso} : ${T}`);
   }
   // and a thread speaking now is hot, morning as evening
@@ -319,7 +319,7 @@ cas('heat: on 30 d, it no longer depends on time of day', () => {
     const now = Date.parse(iso);
     const w = { since: '2026-09-15T22:00:00Z', bucket_min: 1440, buckets: 30 };
     const s = new Array(30).fill(0); s[29] = 5;
-    const T = R.liveHeat(s, w, now, TAU, { recents: 3, recentsMin: 10, derniereMs: now - MIN });
+    const T = R.liveHeat(s, w, now, TAU, { recents: 3, recentsMin: 10, lastMs: now - MIN });
     assert.ok(T >= 0.5, `${iso} : ${T}`);
   }
 });

@@ -43,7 +43,7 @@ test('7d/30d shrinkWindow keeps a low-volume thread whose only live speaker left
     humans: [],
   };
 
-  const out = R.shrinkWindow(w, { maxFils: 2 });
+  const out = R.shrinkWindow(w, { maxThreads: 2 });
   const t3 = out.threads.find((t) => t.id === 3);
   assert.ok(t3, 'thread 3 must still be kept by shrinkWindow on 7d/30d');
   assert.equal(t3.sessions.length, 1);

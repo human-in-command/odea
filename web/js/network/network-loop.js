@@ -80,12 +80,12 @@ function stepAgents(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH) {
     }
     pv.set(v.n.x, v.n.y, v.n.z);
     const dN = Math.max(1, pv.distanceTo(cam.position));
-    const pxByUnite = hPx / (dN * tanH);
+    const pxPerUnit = hPx / (dN * tanH);
     const R = rendered();
     // node >= 5 px everywhere; in the city, seen from close, it stops growing too
-    const kS = headScale(v.base * pxByUnite, R.city && !R.forest ? HEAD_PX.max : Infinity);
+    const kS = headScale(v.base * pxPerUnit, R.city && !R.forest ? HEAD_PX.max : Infinity);
     v.sph.scale.setScalar(v.base * kS);
-    const headPx = v.base * kS * pxByUnite;   // the head, in px on screen
+    const headPx = v.base * kS * pxPerUnit;   // the head, in px on screen
     if (R.forest) {
       // placed again only when the node moves or grows: the pointer finds a stem through it
       rest(v.grp, `${v.n.x.toFixed(1)},${v.n.y.toFixed(1)},${v.n.z.toFixed(1)},${Math.round(Math.log(kS) * 20)}`);
@@ -138,9 +138,9 @@ function stepHumans(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH) {
   for (const v of sg.hviz.values()) {
     pv.set(v.n.x, v.n.y, v.n.z);
     const dN = Math.max(1, pv.distanceTo(cam.position));
-    const pxByUnite = hPx / (dN * tanH);
+    const pxPerUnit = hPx / (dN * tanH);
     const main = rendered().city && !rendered().forest && !v.n.invite && !v.n.teammate;
-    const kS = Math.max(main ? HUMAN_LARGER : 1, 5 / (v.base * pxByUnite));
+    const kS = Math.max(main ? HUMAN_LARGER : 1, 5 / (v.base * pxPerUnit));
     v.sph.scale.setScalar(v.base * kS);
     v.ring.scale.setScalar(v.base * kS);
     v.halo.scale.setScalar(v.base * kS * HALO_K);
@@ -162,7 +162,7 @@ function stepHumans(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH) {
     melt(v, t);
     // a human's label is never erased: highest priority, like the hovered node; on
     // overlap, the other label gives way.
-    labelSet(v.n.id, pv, cam, camDir, v.base * kS * pxByUnite, hPx, wL, true, dN, pending, true);
+    labelSet(v.n.id, pv, cam, camDir, v.base * kS * pxPerUnit, hPx, wL, true, dN, pending, true);
   }
 }
 
@@ -186,8 +186,8 @@ function stepThreads(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH) {
   for (const v of sg.tviz.values()) {
     pv.set(v.n.x, v.n.y, v.n.z);
     const dN = Math.max(1, pv.distanceTo(cam.position));
-    const pxByUnite = hPx / (dN * tanH);
-    const kS = Math.max(1, 5 / (v.base * pxByUnite));
+    const pxPerUnit = hPx / (dN * tanH);
+    const kS = Math.max(1, 5 / (v.base * pxPerUnit));
     v.faces.scale.setScalar(v.base * kS);
     v.edges.scale.setScalar(v.base * kS);
     extrasScale(v, v.base * kS);
@@ -202,7 +202,7 @@ function stepThreads(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH) {
         v.edges.material.gapSize = 1.6 / s;
       }
     }
-    labelSet(v.n.id, pv, cam, camDir, v.base * kS * pxByUnite, hPx, wL, viewTag(v.n.id, hover), dN, pending);
+    labelSet(v.n.id, pv, cam, camDir, v.base * kS * pxPerUnit, hPx, wL, viewTag(v.n.id, hover), dN, pending);
   }
 }
 
@@ -240,7 +240,7 @@ export function startSceneLoop() {
   // or hidden tab (0 Hz at rest), restarted by `resumeScene()`.
   sg.boucle = createSceneLoop({
     planifier: requestAnimationFrame,
-    annuler: typeof cancelAnimationFrame === 'function' ? cancelAnimationFrame : undefined,
+    cancel: typeof cancelAnimationFrame === 'function' ? cancelAnimationFrame : undefined,
     horlogeMs: () => performance.now(),
     doitTourner: () => current === 'reseau' && !document.hidden && !!sg.G && !forestNewHolds(),
     pas(t, dt) {
