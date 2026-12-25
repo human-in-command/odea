@@ -115,7 +115,7 @@ function heading(/** @type {HTMLElement} */ card, /** @type {Row | undefined} */
 function holdImages(/** @type {HTMLElement} */ card) {
   for (const img of /** @type {HTMLImageElement[]} */ ([...card.querySelectorAll('.pt-cbody img.msg-img')])) {
     if (img.parentElement?.classList.contains('pt-fr-img')) continue;
-    const box = h('span', { class: 'pt-fr-img', dataset: { wait: tp('frise.image_loading') } });
+    const box = h('span', { class: 'pt-fr-img', dataset: { wait: tp('frise.image_loading'), span: img.dataset.span || 'full' } });
     img.before(box);
     box.appendChild(img);
     img.loading = 'eager';
@@ -146,7 +146,7 @@ export function dressCard(card, row) {
     img.dataset.span = imageSpan(group ? group.querySelectorAll(':scope > img.msg-img').length : 1);
     if (img.dataset.arranged) continue;
     img.dataset.arranged = '1';
-    const missing = () => img.replaceWith(h('span', { class: 'pt-img-missing', text: tp('pt.image_missing') }));
+    const missing = () => (img.closest('.pt-fr-img') || img).replaceWith(h('span', { class: 'pt-img-missing', dataset: { span: img.dataset.span || 'full' }, text: tp('pt.image_missing') }));
     img.addEventListener('error', missing, { once: true });
     if (img.complete && img.naturalWidth === 0) missing();
   }
