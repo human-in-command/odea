@@ -8,10 +8,10 @@
 import { clear, h, when } from '../core/core.js';
 import { authorName, renderInline, renderMermaid } from '../messages/messages.js';
 import { blockChoices, asksDecision, statusClass, attachmentKey, remarkAuthor, headerBody, sendClears, followDraft, isSection, remarksLabel, choiceShortcut, blockSign, cardTitle, classifyDeckAttachment } from './decks-pure.js';
-import { recommendedKey } from './decks-answer-pure.js';
+import { choicesElsewhere, recommendedKey } from './decks-answer-pure.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { quoteTooLong, tooLongLabel, blockCommentButtonState, verdictButtonTitle, isContent } from './decks-pure.js';
-import { STATUS_ICON, IDENTITY_HUMAN, ic } from './decks-screen-shared.js';
+import { STATUS_ICON, IDENTITY_HUMAN, ic, readableChoices } from './decks-screen-shared.js';
 import { pendingRemarkIds } from './decks-round-pure.js';
 import { onlyOpenField, passageAfterOpening, partRank, partCommentName } from './decks-fields-pure.js';
 /** @typedef {import('../attachments/attachments-types-pure.js').Attachment} Attachment */
@@ -375,6 +375,7 @@ function decisionOf(ctx, b, comment = true, name = null) {
   // a panel without choices asks no decision: it can still be commented on
   if (!ch.length) return h('div', { class: 'trv-dec lire' }, rq);
   if (b.archived) return h('div', { class: 'trv-dec' }, h('span', { class: 'faint trv-dec-note', text: tp('te.archived_no_decide') }), rq);
+  if (choicesElsewhere(state.doc)) return h('div', { class: 'trv-dec lire' }, readableChoices(b), rq);
   // the buttons are the choices of the panel; an agent's choice, neutral, carries its
   // shortcut in place of the icon
   const advised = recommendedKey(b);

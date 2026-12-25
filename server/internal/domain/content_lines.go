@@ -257,6 +257,23 @@ func LineDeckDone(who string, deckID int64, title string, threadID int64, subjec
 	return BreadcrumbLine(before(shortenRunes(title, spot)), threadID, subject, after)
 }
 
+func LineDeckFiledUnanswered(who string, deckID int64, title string, threadID int64, subject string, open int) string {
+	left := ""
+	switch {
+	case open == 1:
+		left = " (1 choice open)"
+	case open > 1:
+		left = fmt.Sprintf(" (%d choices open)", open)
+	}
+	before := func(t string) string {
+		return fmt.Sprintf("%s filed \"%s\" without answering%s. This is not an approval, thread", who, t, left)
+	}
+	after := deckReadHint(threadID, deckID)
+	fixed := len(before("")+" \"") + len(fmt.Sprintf("\" (thread #%d)%s : GET /v2/threads/%d", threadID, after, threadID))
+	spot := max(BreadcrumbLineMax-fixed-min(len(collapseSpaces(subject)), doneSubjectKept), doneTitleMin)
+	return BreadcrumbLine(before(shortenRunes(title, spot)), threadID, subject, after)
+}
+
 const blockHeaderMaxUTF16 = 400
 
 // IsBlockHeader reports whether a block is a short heading-only text block

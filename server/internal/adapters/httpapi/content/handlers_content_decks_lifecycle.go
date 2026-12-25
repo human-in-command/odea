@@ -90,7 +90,9 @@ func (h *Handler) handleArchiveDeck(w http.ResponseWriter, r *http.Request) {
 		if names, werr := h.deps.Content.WarnDeckEnd(r.Context(), actor, threadID, deckID); werr == nil {
 			woken = append(woken, names...)
 		}
-		h.deps.WakeHibernatedThread(r.Context(), threadID)
+		if msgIDPtr != nil {
+			h.deps.WakeHibernatedThread(r.Context(), threadID)
+		}
 	}
 	httpx.WriteJSON(w, http.StatusOK, deckLifecycleResponse{DeckResponse: out, Woken: woken})
 }

@@ -262,6 +262,7 @@ type DeckRoundResponse struct {
 // DeckResponse is the deck wire shape. Blocks stay the block object's own payload,
 // so they are only present when the reader asked for them.
 type DeckResponse struct {
+	Answered               bool                     `json:"answered,omitempty"`
 	ID                     int64                    `json:"id"`
 	ThreadID               int64                    `json:"thread_id"`
 	OriginThreadID         int64                    `json:"origin_thread_id"`
@@ -344,6 +345,11 @@ type DeckDetailResponse struct {
 	// round the send or the validate will close; empty for an agent, which has no round.
 	PendingRemarkIDs []int64 `json:"pending_remark_ids"`
 	PendingRemarks   int     `json:"pending_remarks"`
+}
+
+type UIDeckDetailResponse struct {
+	DeckDetailResponse
+	OriginAnswerable bool `json:"origin_answerable,omitempty"`
 }
 
 // DeckReadyResponse is POST /api/v3/threads/{thread_id}/decks/{document_id}/ready.

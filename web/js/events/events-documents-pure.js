@@ -16,6 +16,13 @@ import { actorName, readableName } from './events-shared-pure.js';
  */
 
 
+/** @param {import('./events-shared-pure.js').EventPayload} d */
+function feedbackCounts(d) {
+  if (!d.tally && !d.remarks) return d.summary || '';
+  const tally = (d.tally || []).map((t) => `${t.count} ${String(localizeBlockStatusLabel(t.key, t.label)).toLowerCase()}`).join(', ');
+  return [tally, d.remarks ? tn('ev.n_remarks', d.remarks) : ''].filter(Boolean).join(' · ');
+}
+
 /**
  * The deposit of a document, the opening of a deck, adding files, archiving, deletion
  * ("domain/events.py::_document").
@@ -44,7 +51,10 @@ export function documentText(d) {
   // Pin or unpin a document of the thread
   if (d.pin_action === 'pin') return said('ev.pinned_doc');
   if (d.pin_action === 'unpin') return said('ev.unpinned_doc');
-  if (d.feedback) return said('ev.sent_feedback') + (d.summary ? ` (${d.summary})` : '');
+  if (d.feedback) {
+    const counts = feedbackCounts(d);
+    return said('ev.sent_feedback') + (counts ? ` (${counts})` : '');
+  }
   if (d.deck) return said('ev.opened_assembly');
   if (d.deleted) return said('ev.deleted_doc');
   return said('ev.deposited_doc');

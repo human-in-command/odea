@@ -860,6 +860,7 @@ export interface Apiv3DeckDetachResponse {
 
 /** Go: odea/shared/apiv3.DeckDetailResponse */
 export interface Apiv3DeckDetailResponse {
+  answered?: boolean;
   id: number;
   thread_id: number;
   origin_thread_id: number;
@@ -926,6 +927,7 @@ export interface Apiv3DeckFileResponse {
 
 /** Go: odea/shared/apiv3.DeckLifecycleResponse */
 export interface Apiv3DeckLifecycleResponse {
+  answered?: boolean;
   id: number;
   thread_id: number;
   origin_thread_id: number;
@@ -964,6 +966,7 @@ export interface Apiv3DeckLifecycleResponse {
 
 /** Go: odea/shared/apiv3.DeckListItemResponse */
 export interface Apiv3DeckListItemResponse {
+  answered?: boolean;
   id: number;
   thread_id: number;
   origin_thread_id: number;
@@ -1032,6 +1035,7 @@ export interface Apiv3DeckReadyResponse {
 
 /** Go: odea/shared/apiv3.DeckResponse */
 export interface Apiv3DeckResponse {
+  answered?: boolean;
   id: number;
   thread_id: number;
   origin_thread_id: number;
@@ -1113,6 +1117,7 @@ export type Apiv3DeckWarningCode = 'deck_question_not_shown' | 'deck_without_que
 
 /** Go: odea/shared/apiv3.DeckWrittenResponse */
 export interface Apiv3DeckWrittenResponse {
+  answered?: boolean;
   id: number;
   thread_id: number;
   origin_thread_id: number;
@@ -1272,6 +1277,7 @@ export interface Apiv3DeliveryMessage {
   reply_to?: number;
   reply_to_file?: Apiv3ReplyFile;
   answered_request?: boolean;
+  carries_answer?: boolean;
 }
 
 /** Go: odea/shared/apiv3.DeliveryRequest */
@@ -3885,6 +3891,54 @@ export interface Apiv3TurnSuccessResponse {
   ok: boolean;
 }
 
+/** Go: odea/shared/apiv3.UIDeckDetailResponse */
+export interface Apiv3UIDeckDetailResponse {
+  answered?: boolean;
+  id: number;
+  thread_id: number;
+  origin_thread_id: number;
+  origin_thread_subject: string;
+  is_origin: boolean;
+  access_mode: Apiv3DeckAccessMode;
+  effective_access_mode: Apiv3DeckAccessMode;
+  origin_has_active_gateway: boolean;
+  attached_threads: Apiv3DeckThreadLinkResponse[] | null;
+  attached_count: number;
+  title: string;
+  nature: Apiv3DeckNature;
+  choices: Apiv3DeckChoice[] | null;
+  laid_out: boolean;
+  audience: Apiv3DocumentAudience;
+  question: string | null;
+  turn: Apiv3DeckTurn;
+  state: Apiv3DeckState;
+  round: number;
+  ready_at: string | null;
+  reviewed_at: string | null;
+  legacy_document_id: number | null;
+  owner: Apiv3ActorIdentity;
+  created_at: string;
+  archived: boolean;
+  archived_at: string | null;
+  archived_by: string | null;
+  pinned: boolean;
+  pinned_at: string | null;
+  pinned_by: string | null;
+  block_count: number;
+  blocks?: Apiv3BlockResponse[];
+  rounds?: Apiv3DeckRoundResponse[];
+  modified_at: string;
+  global_remarks: Apiv3RemarkResponse[] | null;
+  open_proposals: number;
+  to_review: number;
+  human_state: Apiv3DocumentHumanState;
+  feedback?: Apiv3DeckFeedbackLookup;
+  refs?: Apiv3TextRefsResponse;
+  pending_remark_ids: number[] | null;
+  pending_remarks: number;
+  origin_answerable?: boolean;
+}
+
 /** Go: odea/shared/apiv3.UnmergeResponse */
 export interface Apiv3UnmergeResponse {
   merge_id: number;
@@ -5734,6 +5788,8 @@ export interface DomainDocumentEvent {
   round?: number;
   summary?: string;
   thread_id?: number;
+  tally?: DomainEventTally[];
+  remarks?: number;
   title: string;
   updates?: number;
   version?: number;
@@ -5791,6 +5847,13 @@ export interface DomainEventActor {
 
 /** Go: odea/server/internal/domain.EventActorKind */
 export type DomainEventActorKind = 'agent' | 'gateway' | 'human' | 'system';
+
+/** Go: odea/server/internal/domain.EventTally */
+export interface DomainEventTally {
+  key: string;
+  label: string;
+  count: number;
+}
 
 /** Go: odea/server/internal/domain.ForYouItemState */
 export type DomainForYouItemState = 'filed' | 'modified' | 'new' | 'open';
@@ -8489,6 +8552,7 @@ export interface UiDeckInboxItemJSON {
   nature: Apiv3DeckNature;
   audience: DomainDeckAudience;
   deck_state: string;
+  answered?: boolean;
   round: number;
   to_review: number;
   blocks: number;
@@ -10777,7 +10841,7 @@ export interface Routes {
   'GET /api/v3/ui/threads/{thread_id}/candidates': SessionCandidatesResponse;
   'GET /api/v3/ui/threads/{thread_id}/decisions': Apiv3ThreadDecisionListResponse;
   'GET /api/v3/ui/threads/{thread_id}/decks': Apiv3DeckListResponse;
-  'GET /api/v3/ui/threads/{thread_id}/decks/{document_id}': Apiv3DeckDetailResponse;
+  'GET /api/v3/ui/threads/{thread_id}/decks/{document_id}': Apiv3UIDeckDetailResponse;
   'GET /api/v3/ui/threads/{thread_id}/decks/{document_id}/remarks': ContentDeckRemarkListResponse;
   'GET /api/v3/ui/threads/{thread_id}/decks/{document_id}/threads': Apiv3DeckThreadsResponse;
   'GET /api/v3/ui/threads/{thread_id}/documents': Apiv3DocumentListResponse;

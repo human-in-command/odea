@@ -550,9 +550,9 @@ func TestWave5BContentMediaGatewayIntegration(t *testing.T) {
 
 	// P1-06: Final feedback gesture publishes immediately on machine_<id>!
 	bus.take()
-	code, body = doUI(http.MethodPost, "/api/v3/ui/threads/"+tid+"/decks/"+did+"/feedback", map[string]any{"action": "validate"})
+	code, body = doUI(http.MethodPost, "/api/v3/ui/documents/file", map[string]any{"ids": []int64{deckID}})
 	if code != http.StatusOK {
-		t.Fatalf("feedback validate status=%d body=%v", code, body)
+		t.Fatalf("file status=%d body=%v", code, body)
 	}
 	evs := bus.take()
 	wantCh := fmt.Sprintf("machine_%d", machineID)

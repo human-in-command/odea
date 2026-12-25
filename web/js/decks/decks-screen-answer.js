@@ -10,7 +10,7 @@
 
 import { appendAll, clear, h, when } from '../core/core.js';
 import { threadBannerState } from './decks-pure.js';
-import { answerAction, answerCount, answerLabels, answerLines, answerOutcome, choicePanels, typedAnswers, typedBlockIds, unsentAnswer } from './decks-answer-pure.js';
+import { answerCount, answerElsewhere, answerLabels, answerLines, choicePanels, sentElsewhere, typedAnswers, typedBlockIds, unsentAnswer } from './decks-answer-pure.js';
 import { pendingRemarkCount } from './decks-round-pure.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { shortName } from './decks-screen-shared.js';
@@ -78,15 +78,18 @@ export function answerList(lines, pick) {
 }
 
 /**
- * The answer left and nothing was changed since. A line filed without answering is marked
- * reviewed too: a filed one says so after a "Send" of this visit, or when the server reads
- * it as answered with choices.
+ * The answer left and nothing was changed since. A deck filed without answering is marked
+ * reviewed too, so only the server's `answered` and a "Send" of this visit say so.
  * @param {AnswerContext['state']} state
  */
 export function answerSent(state) {
-  const filed = !!(state.human && state.human.state === 'filed');
-  return !unsentAnswer(state.doc, state.silentChoices)
-    && (state.feedbackSent || !filed || state.human?.comment === 'decided');
+  if (answerElsewhere(state.doc)) return !!state.feedbackSent && !pendingRemarkCount(state.doc);
+  return !unsentAnswer(state.doc, state.silentChoices) && !!(state.feedbackSent || state.doc?.answered);
+}
+
+/** @param {NonNullable<ReturnType<typeof answerElsewhere>>} where */
+export function whereToAnswer({ href, text }) {
+  return href ? h('a', { class: 'trv-ans-origin', href, text }) : h('p', { class: 'trv-ans-origin faint', text });
 }
 
 /**
@@ -117,7 +120,7 @@ function answerOf({ state, brs, docId }) {
     remarks: pendingRemarkCount(state.doc),
     draft: brs.readDocument(docId),
     typed: typedAnswers(state.blocks, (id) => brs.read(id)).length,
-    blocks: state.blocks,
+    blocks: answerElsewhere(state.doc) ? [] : state.blocks,
   };
 }
 
@@ -132,17 +135,18 @@ function drawSend(ctx, { field, send, outcome }) {
   if (!d) return;
   const answer = answerOf(ctx);
   const sent = answerSent(state);
-  const asks = choicePanels(state.blocks).length > 0;
+  const elsewhere = !!answerElsewhere(d);
+  const asks = !elsewhere && choicePanels(state.blocks).length > 0;
   const n = sent ? 0 : answerCount(answer);
-  const label = tp(sent ? 'te.answer_add' : asks ? 'te.answer_mine' : 'te.answer_send');
+  const label = tp(sent ? 'te.answer_add' : elsewhere ? 'te.answer_remark' : asks ? 'te.answer_mine' : 'te.answer_send');
   send.textContent = n ? `${label} · ${n}` : label;
   // a deck that asks choices has nothing to send while none is made and no remark is written
-  const nothing = sent ? !answer.draft.trim() && !answer.remarks && !answer.typed : asks && !n;
+  const nothing = sent || elsewhere ? !answer.draft.trim() && !answer.remarks && !answer.typed : asks && !n;
   send.disabled = state.busy || state.sending.size > 0 || nothing;
   // a panel left without a choice but remarked on says so by its remark
   const typedIds = typedBlockIds(state.blocks, (id) => brs.read(id));
-  const empty = answerLines(state.blocks, d.pending_remark_ids, typedIds).filter((l) => l.kind === 'empty').length;
-  const line = sent || nothing ? '' : empty ? tn('te.answer_empty_note', empty) : answerOutcome(answerAction(answer), d);
+  const empty = elsewhere ? 0 : answerLines(state.blocks, d.pending_remark_ids, typedIds).filter((l) => l.kind === 'empty').length;
+  const line = sent || nothing ? '' : empty ? tn('te.answer_empty_note', empty) : tp('te.answer_back');
   send.title = line;
   outcome.textContent = line;
   field.classList.toggle('mine', !!answer.draft.trim());
@@ -171,13 +175,15 @@ function drawAnswerOf(ctx, nodes) {
   }
   if (field.parentNode !== answerEl) clear(answerEl).append(close, sentHead, field, list, send, outcome, file, discuss);
   const sent = answerSent(state);
+  const elsewhere = answerElsewhere(d);
   answerEl.classList.toggle('is-sent', sent);
   sentHead.hidden = !sent;
   clear(sentHead);
   if (sent) {
     appendAll(sentHead, [
       h('h3', { text: d.reviewed_at ? tp('te.answer_sent_at', { when: when(d.reviewed_at) }) : tp('te.answer_sent') }),
-      h('p', { class: 'faint', text: tp(isNatureReading() ? 'te.answer_sent_doc' : 'te.answer_sent_deck') })]);
+      h('p', { class: 'faint', text: elsewhere ? sentElsewhere(state.blocks)
+        : tp(isNatureReading() ? 'te.answer_sent_doc' : 'te.answer_sent_deck') })]);
   }
   // the discussion's composer writes the same general draft
   if (field !== document.activeElement) field.value = brs.readDocument(docId);
@@ -185,9 +191,11 @@ function drawAnswerOf(ctx, nodes) {
   field.placeholder = sent ? tp('te.answer_add_ph') : labels.placeholder;
   field.setAttribute('aria-label', sent ? tp('te.answer_add_ph') : labels.ariaLabel);
   const typedIds = typedBlockIds(state.blocks, (id) => brs.read(id));
-  const lines = answerLines(state.blocks, sent ? null : d.pending_remark_ids, typedIds);
+  const lines = elsewhere ? [] : answerLines(state.blocks, sent ? null : d.pending_remark_ids, typedIds);
   clear(list);
   if (lines.length) list.append(answerList(lines, showBlock));
+  list.classList.toggle('has-origin', !!elsewhere);
+  if (elsewhere) list.append(whereToAnswer(elsewhere));
   file.hidden = sent || !!d.archived_at || !!(state.human && state.human.state === 'filed');
   drawSend(ctx, nodes);
 }

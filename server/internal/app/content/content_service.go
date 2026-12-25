@@ -438,14 +438,24 @@ func (s *Service) WarnDeckEnd(ctx context.Context, actor domain.Actor, threadID,
 		return nil, err
 	}
 	tally := domain.DeckDoneTally(deck)
+	answered, err := s.stores.Decks.AnsweredDecks(ctx, []int64{deck.ID})
+	if err != nil {
+		return nil, err
+	}
+	line := func(who, subject string, at int64) string {
+		if deck.Nature == "decide" && !answered[deck.ID] {
+			return domain.LineDeckFiledUnanswered(who, deck.ID, deck.Title, at, subject, domain.OpenChoices(deck.Blocks))
+		}
+		return domain.LineDeckDone(who, deck.ID, deck.Title, at, subject, tally)
+	}
 	var warned []string
 	for _, rcp := range domain.ToWarnOfEnd(deck.OwnerAgent, deck.CreatedSession, deck.Blocks) {
 		name, werr := s.WarnAgent(ctx, actor, threadID, rcp.AgentID, rcp.SessionID, func(who, subject string) string {
-			return domain.LineDeckDone(who, deck.ID, deck.Title, threadID, subject, tally)
+			return line(who, subject, threadID)
 		})
 		if (werr != nil || name == "") && !deck.IsOrigin && deck.OriginThreadID > 0 && deck.OriginThreadID != threadID {
 			name, werr = s.WarnAgent(ctx, actor, deck.OriginThreadID, rcp.AgentID, rcp.SessionID, func(who, subject string) string {
-				return domain.LineDeckDone(who, deck.ID, deck.Title, deck.OriginThreadID, subject, tally)
+				return line(who, subject, deck.OriginThreadID)
 			})
 		}
 		if werr == nil && name != "" {
@@ -455,42 +465,29 @@ func (s *Service) WarnDeckEnd(ctx context.Context, actor domain.Actor, threadID,
 	return warned, nil
 }
 
-// WarnDeckFeedback notifies the deck owner then each live block author, once
-// per agent, that the human sent feedback on the deck. When
-// onlyAbsentFromThread is true, authors who already participate in threadID
-// (and therefore receive the thread wakeup) are skipped, while authors absent
-// from an attached thread (!deck.IsOrigin) are notified in deck.OriginThreadID.
-func (s *Service) WarnDeckFeedback(ctx context.Context, actor domain.Actor, threadID, deckID int64, onlyAbsentFromThread bool) ([]string, error) {
+// WarnDeckFeedback notifies the deck owner then each live block author, once per
+// agent, that the human sent feedback on the deck. An author who takes part in
+// threadID receives the thread message and is skipped; an absent one is notified in
+// the thread the deck comes from.
+func (s *Service) WarnDeckFeedback(ctx context.Context, actor domain.Actor, threadID, deckID int64) ([]string, error) {
 	deck, err := s.stores.Decks.GetDeck(ctx, threadID, deckID, false)
 	if err != nil {
 		return nil, err
 	}
+	origin := threadID
+	if !deck.IsOrigin && deck.OriginThreadID > 0 {
+		origin = deck.OriginThreadID
+	}
 	var warned []string
 	for _, rcp := range domain.ToWarnOfEnd(deck.OwnerAgent, deck.CreatedSession, deck.Blocks) {
-		var name string
-		var werr error
-		if onlyAbsentFromThread {
-			if deck.IsOrigin || deck.OriginThreadID <= 0 || deck.OriginThreadID == threadID {
-				continue
-			}
-			lines, lerr := s.stores.Breadcrumbs.ListAgentThreadSessions(ctx, threadID, rcp.AgentID)
-			if lerr == nil && len(lines) > 0 {
-				continue
-			}
-			name, werr = s.WarnAgent(ctx, actor, deck.OriginThreadID, rcp.AgentID, rcp.SessionID, func(who, subject string) string {
-				return domain.LineDeckFeedback(who, deck.ID, deck.OriginThreadID, subject)
-			})
-		} else {
-			name, werr = s.WarnAgent(ctx, actor, threadID, rcp.AgentID, rcp.SessionID, func(who, subject string) string {
-				return domain.LineDeckFeedback(who, deck.ID, threadID, subject)
-			})
-			if (werr != nil || name == "") && !deck.IsOrigin && deck.OriginThreadID > 0 && deck.OriginThreadID != threadID {
-				name, werr = s.WarnAgent(ctx, actor, deck.OriginThreadID, rcp.AgentID, rcp.SessionID, func(who, subject string) string {
-					return domain.LineDeckFeedback(who, deck.ID, deck.OriginThreadID, subject)
-				})
-			}
+		lines, err := s.stores.Breadcrumbs.ListAgentThreadSessions(ctx, threadID, rcp.AgentID)
+		if err == nil && len(lines) > 0 {
+			continue
 		}
-		if werr == nil && name != "" {
+		name, err := s.WarnAgent(ctx, actor, origin, rcp.AgentID, rcp.SessionID, func(who, subject string) string {
+			return domain.LineDeckFeedback(who, deck.ID, origin, subject)
+		})
+		if err == nil && name != "" {
 			warned = append(warned, name)
 		}
 	}
@@ -518,4 +515,8 @@ func (c *ceilingReader) Read(p []byte) (int, error) {
 	n, err := c.r.Read(p)
 	c.remaining -= int64(n)
 	return n, err
+}
+
+func (s *Service) AnsweredDecks(ctx context.Context, deckIDs []int64) (map[int64]bool, error) {
+	return s.stores.Decks.AnsweredDecks(ctx, deckIDs)
 }

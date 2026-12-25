@@ -258,6 +258,14 @@ func (h *Handler) handleListDecks(w http.ResponseWriter, r *http.Request) {
 		turns[dk.ID] = turn
 	}
 	items := deckListRows(list, humanName, blockStatsByDeck, remarkCountsByDeck, humanStatesByDeck, previewsByDeck, turns, h.deps.DBReady)
+	answered, err := h.deps.Content.AnsweredDecks(r.Context(), deckIDs)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	for i := range items {
+		items[i].Answered = answered[items[i].ID]
+	}
 	httpx.WriteJSON(w, http.StatusOK, deckListResponse{
 		Items:      items,
 		Total:      len(items),
@@ -267,28 +275,47 @@ func (h *Handler) handleListDecks(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) handleGetDeck(w http.ResponseWriter, r *http.Request) {
+	if detail, _, ok := h.readDeckDetail(w, r); ok {
+		httpx.WriteJSON(w, http.StatusOK, detail)
+	}
+}
+
+func (h *Handler) handleUIGetDeck(w http.ResponseWriter, r *http.Request) {
+	detail, deck, ok := h.readDeckDetail(w, r)
+	if !ok {
+		return
+	}
+	actor, _ := httpx.ActorFromContext(r.Context())
+	httpx.WriteJSON(w, http.StatusOK, uiDeckDetailResponse{
+		DeckDetailResponse: detail,
+		OriginAnswerable:   h.originAnswerable(r, actor, deck),
+	})
+}
+
+func (h *Handler) readDeckDetail(w http.ResponseWriter, r *http.Request) (deckDetailResponse, domain.Deck, bool) {
+	var none deckDetailResponse
 	actor, _ := httpx.ActorFromContext(r.Context())
 	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
+		return none, domain.Deck{}, false
 	}
 	deckID, err := httpx.ParsePositiveID(r.PathValue("document_id"), "document_id")
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
+		return none, domain.Deck{}, false
 	}
 	requestedRound := httpx.QueryInt(r, "round", 0)
 	deck, rounds, servedRound, err := h.deckForRoundRead(r, actor, threadID, deckID, requestedRound)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
+		return none, domain.Deck{}, false
 	}
 	h.maskDeckForViewer(r.Context(), actor.UserID, &deck)
 	out, err := h.deckResponse(r.Context(), actor, threadID, deck, true)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
+		return none, domain.Deck{}, false
 	}
 	if servedRound > 0 {
 		// the delivered round, as the human last received it: reviewed, not the draft
@@ -307,13 +334,19 @@ func (h *Handler) handleGetDeck(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 	out.Rounds = &roundsOut
+	answered, err := h.deps.Content.AnsweredDecks(r.Context(), []int64{deck.ID})
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return none, domain.Deck{}, false
+	}
+	out.Answered = answered[deck.ID]
 	humanName := h.deps.LookupHumanDisplayName(r.Context(), actor.UserID)
 	detail, err := h.buildDeckDetail(r, actor, threadID, deck, out, humanName)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
+		return none, domain.Deck{}, false
 	}
-	httpx.WriteJSON(w, http.StatusOK, detail)
+	return detail, deck, true
 }
 
 // deckForRoundRead reads the deck a caller may see. A human reads the last round

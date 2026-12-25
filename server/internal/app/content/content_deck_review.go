@@ -111,7 +111,7 @@ func (s *Service) FinalizeDeckReviewExit(
 		}
 		if effectiveMode != domain.DeckAccessModeRead {
 			_, next := domain.DeckReviewClose(deck.State, deck.Round)
-			if err := s.stores.DeckReviews.SetDeckStateOnReviewExit(txCtx, deck.ID, next, now); err != nil {
+			if err := s.stores.DeckReviews.SetDeckStateOnReviewExit(txCtx, deck.ID, next, emit, now); err != nil {
 				return fmt.Errorf("close deck round on review exit: %w", err)
 			}
 		}

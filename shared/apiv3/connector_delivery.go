@@ -231,6 +231,7 @@ type DeliveryMessage struct {
 	ReplyTo         *int64            `json:"reply_to,omitempty"`
 	ReplyToFile     *ReplyFile        `json:"reply_to_file,omitempty"`
 	AnsweredRequest *bool             `json:"answered_request,omitempty"`
+	CarriesAnswer   *bool             `json:"carries_answer,omitempty"`
 }
 
 // DeliveryItem is one item in a connector delivery session page.

@@ -13929,7 +13929,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Apiv3DeckDetailResponse'
+                $ref: '#/components/schemas/Apiv3UIDeckDetailResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -23989,6 +23989,8 @@ components:
           enum:
             - edit
             - read
+        answered:
+          type: boolean
         archived:
           type: boolean
         archived_at:
@@ -24208,6 +24210,8 @@ components:
           enum:
             - edit
             - read
+        answered:
+          type: boolean
         archived:
           type: boolean
         archived_at:
@@ -24374,6 +24378,8 @@ components:
           enum:
             - edit
             - read
+        answered:
+          type: boolean
         archived:
           type: boolean
         archived_at:
@@ -24596,6 +24602,8 @@ components:
           enum:
             - edit
             - read
+        answered:
+          type: boolean
         archived:
           type: boolean
         archived_at:
@@ -24849,6 +24857,8 @@ components:
           enum:
             - edit
             - read
+        answered:
+          type: boolean
         archived:
           type: boolean
         archived_at:
@@ -25228,6 +25238,8 @@ components:
           anyOf:
             - $ref: '#/components/schemas/Apiv3DeliveryAuthor'
             - type: 'null'
+        carries_answer:
+          type: boolean
         content:
           type: string
         created_at:
@@ -32417,6 +32429,192 @@ components:
       properties:
         ok:
           type: boolean
+    Apiv3UIDeckDetailResponse:
+      type: object
+      required:
+        - access_mode
+        - archived
+        - archived_at
+        - archived_by
+        - attached_count
+        - attached_threads
+        - audience
+        - block_count
+        - choices
+        - created_at
+        - effective_access_mode
+        - global_remarks
+        - human_state
+        - id
+        - is_origin
+        - laid_out
+        - legacy_document_id
+        - modified_at
+        - nature
+        - open_proposals
+        - origin_has_active_gateway
+        - origin_thread_id
+        - origin_thread_subject
+        - owner
+        - pending_remark_ids
+        - pending_remarks
+        - pinned
+        - pinned_at
+        - pinned_by
+        - question
+        - ready_at
+        - reviewed_at
+        - round
+        - state
+        - thread_id
+        - title
+        - to_review
+        - turn
+      properties:
+        access_mode:
+          type: string
+          enum:
+            - edit
+            - read
+        answered:
+          type: boolean
+        archived:
+          type: boolean
+        archived_at:
+          type:
+            - string
+            - 'null'
+        archived_by:
+          type:
+            - string
+            - 'null'
+        attached_count:
+          type: integer
+        attached_threads:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3DeckThreadLinkResponse'
+        audience:
+          type: string
+          enum:
+            - agents
+            - human
+        block_count:
+          type: integer
+        blocks:
+          type: array
+          items:
+            $ref: '#/components/schemas/Apiv3BlockResponse'
+        choices:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3DeckChoice'
+        created_at:
+          type: string
+        effective_access_mode:
+          type: string
+          enum:
+            - edit
+            - read
+        feedback:
+          $ref: '#/components/schemas/Apiv3DeckFeedbackLookup'
+        global_remarks:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3RemarkResponse'
+        human_state:
+          $ref: '#/components/schemas/Apiv3DocumentHumanState'
+        id:
+          type: integer
+        is_origin:
+          type: boolean
+        laid_out:
+          type: boolean
+        legacy_document_id:
+          type:
+            - integer
+            - 'null'
+        modified_at:
+          type: string
+        nature:
+          type: string
+          enum:
+            - decide
+            - read
+        open_proposals:
+          type: integer
+        origin_answerable:
+          type: boolean
+        origin_has_active_gateway:
+          type: boolean
+        origin_thread_id:
+          type: integer
+        origin_thread_subject:
+          type: string
+        owner:
+          $ref: '#/components/schemas/Apiv3ActorIdentity'
+        pending_remark_ids:
+          type:
+            - array
+            - 'null'
+          items:
+            type: integer
+        pending_remarks:
+          type: integer
+        pinned:
+          type: boolean
+        pinned_at:
+          type:
+            - string
+            - 'null'
+        pinned_by:
+          type:
+            - string
+            - 'null'
+        question:
+          type:
+            - string
+            - 'null'
+        ready_at:
+          type:
+            - string
+            - 'null'
+        refs:
+          $ref: '#/components/schemas/Apiv3TextRefsResponse'
+        reviewed_at:
+          type:
+            - string
+            - 'null'
+        round:
+          type: integer
+        rounds:
+          type: array
+          items:
+            $ref: '#/components/schemas/Apiv3DeckRoundResponse'
+        state:
+          type: string
+          enum:
+            - draft
+            - ready
+            - reviewed
+        thread_id:
+          type: integer
+        title:
+          type: string
+        to_review:
+          type: integer
+        turn:
+          type: string
+          enum:
+            - agent
+            - human
+            - none
     Apiv3UnmergeResponse:
       type: object
       required:
@@ -37400,10 +37598,16 @@ components:
           enum:
             - pin
             - unpin
+        remarks:
+          type: integer
         round:
           type: integer
         summary:
           type: string
+        tally:
+          type: array
+          items:
+            $ref: '#/components/schemas/DomainEventTally'
         thread_id:
           type: integer
         title:
@@ -37481,6 +37685,19 @@ components:
             - human
             - system
         name:
+          type: string
+    DomainEventTally:
+      type: object
+      required:
+        - count
+        - key
+        - label
+      properties:
+        count:
+          type: integer
+        key:
+          type: string
+        label:
           type: string
     DomainGatewayEventDetail:
       type: object
@@ -44356,6 +44573,8 @@ components:
         activity_at:
           type: string
         all_spaces:
+          type: boolean
+        answered:
           type: boolean
         archived_at:
           type:

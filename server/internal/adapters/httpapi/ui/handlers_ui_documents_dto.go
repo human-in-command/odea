@@ -29,6 +29,7 @@ type DeckInboxItemJSON struct {
 	Nature               domain.DeckNature              `json:"nature"`
 	Audience             domain.DeckAudience            `json:"audience"`
 	DeckState            string                         `json:"deck_state"`
+	Answered             bool                           `json:"answered,omitempty"`
 	Round                int                            `json:"round"`
 	ToReview             int                            `json:"to_review"`
 	Blocks               int                            `json:"blocks"`

@@ -107,7 +107,7 @@ func (s *Service) fileSingleUIDocument(
 	if err := s.stores.UIDocActions.UpdateDeckReadFiled(ctx, userID, item.DeckID, now, signalledAt); err != nil {
 		return nil, err
 	}
-	if err := s.stores.UIDocActions.MarkHumanDeckReviewed(ctx, item.DeckID, now); err != nil {
+	if err := s.stores.UIDocActions.MarkHumanDeckReviewed(ctx, item.DeckID, item.SystemMessage != nil, now); err != nil {
 		return nil, err
 	}
 	var msgID int64

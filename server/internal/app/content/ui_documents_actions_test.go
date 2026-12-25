@@ -71,7 +71,7 @@ func (r *uiDocsTestRepo) UpdateDeckReadFiled(_ context.Context, _, _ int64, _ ti
 	return r.updateFiled
 }
 
-func (r *uiDocsTestRepo) MarkHumanDeckReviewed(_ context.Context, deckID int64, _ time.Time) error {
+func (r *uiDocsTestRepo) MarkHumanDeckReviewed(_ context.Context, deckID int64, _ bool, _ time.Time) error {
 	r.reviewedIDs = append(r.reviewedIDs, deckID)
 	return r.markRevErr
 }

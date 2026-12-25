@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 import {
-  answerAction, answerCount, answerLines, emptyChoices, recommendedKey, sendsBack, unsentAnswer,
+  answerElsewhere, sentElsewhere, choicesElsewhere, answerCount, answerLines, emptyChoices, recommendedKey, unsentAnswer,
 } from '../../../web/js/decks/decks-answer-pure.js';
 import { isUntitledDiagram, outlineShown } from '../../../web/js/decks/decks-blocks-pure.js';
 
@@ -278,23 +278,6 @@ function installFakeDom() {
   };
 }
 
-test('one Send: a remark, a panel sent back or left empty returns to the agent, otherwise the deck is filed', () => {
-  const kept = [panel(1, 'kept'), panel(2, 'kept')];
-  const redone = [panel(1, 'kept'), panel(2, 'to_redo')];
-  const half = [panel(1, 'kept'), panel(2, 'to_review')];
-  for (const [remarks, draft, blocks, action] of [
-    [0, '', [], 'validate'],
-    [0, '', kept, 'validate'],
-    [0, '   ', kept, 'validate'],
-    [0, '', half, 'send'],
-    [1, '', kept, 'send'],
-    [0, 'why this one?', kept, 'send'],
-    [0, '', redone, 'send'],
-    [2, 'and this', redone, 'send'],
-    [1, '', [], 'send'],
-  ]) assert.equal(answerAction({ remarks, draft, blocks }), action, JSON.stringify([remarks, draft, blocks]));
-});
-
 test('"Your answers": the choice made, else a remark, else empty; a panel without choices is left out', () => {
   setAppLanguage('en');
   const remark = (id, agent_type = 'human') => ({ id, body: 'x', author: { handle: 'h@o', agent_type } });
@@ -339,13 +322,6 @@ test('"Your answers": a choice with a remark on the panel or on an image says "c
   setAppLanguage('en');
 });
 
-test('only a live panel whose verdict resumes the work is sent back', () => {
-  assert.equal(sendsBack(panel(1, 'to_redo')), true);
-  assert.equal(sendsBack(panel(1, 'kept')), false);
-  assert.equal(sendsBack(panel(1, 'to_redo', { archived: true })), false);
-  assert.equal(sendsBack(panel(1, 'to_redo', { panel: 9 })), false);
-});
-
 test('count, recommended choice and what is still unsent', () => {
   assert.equal(answerCount({ blocks: [panel(1, 'kept'), panel(2, 'to_redo'), panel(3, 'to_review')], remarks: 1, draft: 'x' }), 4);
   assert.equal(answerCount(), 0);
@@ -365,6 +341,20 @@ test('no outline up to 5 panels, and an untitled diagram is named', () => {
   assert.equal(isUntitledDiagram({ type: 'text', content: '\n```mermaid\nflowchart LR\n```' }), true);
   assert.equal(isUntitledDiagram({ type: 'text', title: 'Flow', content: '```mermaid\nx\n```' }), false);
   assert.equal(isUntitledDiagram({ type: 'text', content: '## Flow\n```mermaid\nx\n```' }), false);
+});
+
+test('"Your answers" of a read-only deck does not count the choices made in its own thread', async () => {
+  const restore = installFakeDom();
+  try {
+    const { answersLabelOf } = await import('../../../web/js/decks/decks-screen-answer.js');
+    const state = {
+      doc: { id: 5, is_origin: false, origin_thread_id: 7, access_mode: 'read' },
+      blocks: [panel(1, 'kept')],
+    };
+    assert.match(answersLabelOf({ state, brs: { read: () => '', readDocument: () => '' }, docId: 5 }), /· 0$/);
+  } finally {
+    restore();
+  }
 });
 
 test('the column lists the answers, keeps the field across rereads, sends, then says the answer left', async () => {
@@ -446,16 +436,31 @@ test('the column lists the answers, keeps the field across rereads, sends, then 
     answer.drawAnswer();
     assert.equal(send.disabled, false, 'a remark written on a panel after the send can leave');
 
-    // after a reload, a deck settled by its choices still says the answer left
-    state.doc = { ...state.doc, pending_remarks: 0, pending_remark_ids: [] };
+    // after a reload, only what the server records says the answer left
+    state.doc = { ...state.doc, pending_remarks: 0, pending_remark_ids: [], answered: true };
     state.feedbackSent = false;
-    state.human = { state: 'filed', comment: 'decided' };
+    state.human = { state: 'filed', comment: 'read' };
     answer.drawAnswer();
     assert.equal(answerEl.classList.contains('is-sent'), true);
-    state.human = { state: 'filed', comment: 'read' };
+    state.doc = { ...state.doc, answered: false };
     answer.drawAnswer();
     assert.equal(answerEl.classList.contains('is-sent'), false, 'filed without answering claims nothing');
   } finally {
     restore();
   }
+});
+
+test('a deck attached read-only: where to answer it, and what is said once the remark left', () => {
+  setAppLanguage('en');
+  const attached = { id: 4, is_origin: false, origin_thread_id: 12, access_mode: 'read' };
+  assert.deepEqual(answerElsewhere({ ...attached, origin_answerable: true }),
+    { href: '/threads/12/doc/t4', text: 'Answer in the original thread' });
+  assert.deepEqual(answerElsewhere(attached),
+    { href: null, text: 'Read-only here: the choices are made in the original thread.' });
+  assert.equal(choicesElsewhere({ ...attached, access_mode: 'edit', origin_has_active_gateway: true }), true);
+  assert.equal(answerElsewhere({ ...attached, access_mode: 'edit' }), null);
+  assert.equal(answerElsewhere({ id: 4, is_origin: true, access_mode: 'read' }), null);
+  assert.equal(sentElsewhere([panel(1, 'to_review')]),
+    'The agent has your remark. The deck still waits for your choices in the original thread.');
+  assert.equal(sentElsewhere([]), 'The agent has your remark.');
 });

@@ -15,7 +15,7 @@ import { doneForm } from './decks-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { documentFeedbackPath, pastLabel } from './decks-pure.js';
 import { pendingRemarkCount, roundAfterGesture } from './decks-round-pure.js';
-import { anchorToSend, passageLeft, sendDeckAnswer } from './decks-answer-pure.js';
+import { anchorToSend, choicesElsewhere, passageLeft, sendDeckAnswer } from './decks-answer-pure.js';
 import { IDENTITY_HUMAN, ic, shortName } from './decks-screen-shared.js';
 
 /** @typedef {import('./decks-screen-work.js').DeckState} DeckState */
@@ -273,13 +273,13 @@ function createListActions({
 
 /**
  * Answering the document: one "Send".
- * @param {LinkedContext & { setHuman: (change: HumanLine) => void }} ctx
+ * @param {LinkedContext} ctx
  */
-function createExitActions({ tid, docId, state, back, draw, signalDoc, brs, sendRemark, actionError, setHuman }) {
+function createExitActions({ tid, docId, state, back, draw, signalDoc, brs, sendRemark, actionError }) {
   /**
-   * Sends the general remark (if any), then the feedback. `answerAction` picks which:
-   * `send` wakes the agent, the deck not filed (its next round shows in it); `validate`
-   * settles and files it (#123), then the deck closes.
+   * Sends the texts typed on the panels and the general remark (if any), then the feedback.
+   * It never files the deck. Once answered, the deck closes; one attached read-only stays,
+   * since its choices are still to be made elsewhere.
    */
   async function sendPanelRemark(/** @type {number} */ id, /** @type {string} */ text, /** @type {any} */ anchor = null) {
     try {
@@ -297,18 +297,15 @@ function createExitActions({ tid, docId, state, back, draw, signalDoc, brs, send
   async function exitPast() {
     if (state.busy || state.sending.size) return;
     state.busy = true;
-    /** @type {Awaited<ReturnType<typeof sendDeckAnswer>>} */
-    let sent;
     try {
-      sent = await sendDeckAnswer({
+      await sendDeckAnswer({
         drafts: brs,
         documentId: docId,
         blocks: state.blocks,
         postPanelRemark: sendPanelRemark,
         anchorOf: (/** @type {number} */ id) => anchorToSend(state.cardPassage, id, state.typedAnchors.get(id)),
         postRemark: (text) => sendRemark(null, null, text),
-        remarks: () => pendingRemarkCount(roundDoc(state.doc)),
-        postFeedback: (a) => api('POST', documentFeedbackPath(tid, docId), { action: a }),
+        postFeedback: () => api('POST', documentFeedbackPath(tid, docId), { action: 'send' }),
       });
     } catch (e) {
       state.busy = false;
@@ -317,16 +314,18 @@ function createExitActions({ tid, docId, state, back, draw, signalDoc, brs, send
     }
     state.busy = false;
     if (state.unmounted) return;
-    if (state.doc) {
+    if (state.doc && choicesElsewhere(state.doc)) {
+      state.doc = /** @type {DeckDoc} */ (roundAfterGesture(/** @type {import('./decks-round-pure.js').RoundDoc} */ (roundDoc(state.doc))));
+    } else if (state.doc) {
       // the cast is needed: the pure rule returns a copy of the document it is given, typed
       // by the only fields it changes
-      state.doc = { .../** @type {DeckDoc} */ (roundAfterGesture(/** @type {import('./decks-round-pure.js').RoundDoc} */ (roundDoc(state.doc)))), state: 'reviewed', reviewed_at: new Date().toISOString() };
+      state.doc = { .../** @type {DeckDoc} */ (roundAfterGesture(/** @type {import('./decks-round-pure.js').RoundDoc} */ (roundDoc(state.doc)))), state: 'reviewed', answered: true, reviewed_at: new Date().toISOString() };
       signalDoc();
     }
     state.silentChoices = 0;
     state.feedbackSent = true;
-    if (sent.action === 'validate') setHuman({ state: 'filed', comment: sent.comment });
-    back();
+    if (choicesElsewhere(state.doc)) draw(true);
+    else back();
   }
 
   return exitPast;
@@ -405,13 +404,13 @@ export function createDeckActions({
   // the bar is built last: the actions it runs redraw it through this
   const drawActions = () => bar.drawActions();
   const { detachAction, actionError, archiveAction, togglePin } = createDocumentActions({ ...ctx, drawActions });
-  const { setHuman, listAction, reclassify, updateNext, goNext, confirmArchiver } = createListActions({ ...ctx, drawActions, actionError, archiveAction });
-  const exitPast = createExitActions({ ...ctx, drawActions, actionError, setHuman });
+  const { listAction, reclassify, updateNext, goNext, confirmArchiver } = createListActions({ ...ctx, drawActions, actionError, archiveAction });
+  const exitPast = createExitActions({ ...ctx, drawActions, actionError });
   /** Filing without answering: never loses nor sends an answer by surprise. */
   async function fileUnanswered(/** @type {boolean} */ unsent) {
     if (!unsent) { if (await listAction('file')) back(); return; }
     showConfirmDialog(box, tp('te.file_unsent_q'), tp('te.file_unsent_d'),
-      /** @type {HTMLButtonElement} */ (h('button', { class: 'btn primary sends-agent', type: 'button', text: tp('te.answer_mine') })),
+      /** @type {HTMLButtonElement} */ (h('button', { class: 'btn primary sends-agent', type: 'button', text: tp(choicesElsewhere(state.doc) ? 'te.answer_remark' : 'te.answer_mine') })),
       () => { exitPast(); });
   }
   const bar = createActionBar({ ...ctx, drawActions, actionError, reclassify, listAction, goNext });

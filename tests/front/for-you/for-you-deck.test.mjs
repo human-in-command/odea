@@ -88,27 +88,21 @@ async function send({ draft = '', status = 'kept', stored = 0, refuse = false, s
   let remarks = stored;
   const kept = drafts(store);
   if (draft) kept.keepDocument(4, draft);
-  const run = sendDeckAnswer({ drafts: kept, documentId: 4, blocks: [panel(status)],
+  const run = sendDeckAnswer({ drafts: kept, documentId: 4,
     postRemark: async (text) => {
       calls.push(['remark', text]);
       remarks += 1;
       if (typed) kept.keepDocument(4, typed);
     },
-    remarks: () => remarks,
-    postFeedback: async (action) => { if (refuse) throw new Error('refused'); calls.push(['feedback', action]); } });
+    postFeedback: async () => { if (refuse) throw new Error('refused'); calls.push(['feedback']); } });
   return { calls, run, kept };
 }
 
-test('Send posts the remark then the feedback the deck screen picks', async () => {
-  for (const [given, expected] of [
-    [{}, [['feedback', 'validate']]],
-    [{ status: 'to_redo' }, [['feedback', 'send']]],
-    [{ stored: 1 }, [['feedback', 'send']]],
-    [{ draft: ' wider ' }, [['remark', 'wider'], ['feedback', 'send']]],
-  ]) {
-    const { calls, run } = await send(given);
+test('Send posts the remark then the feedback', async () => {
+  for (const [draft, expected] of [['', [['feedback']]], [' wider ', [['remark', 'wider'], ['feedback']]]]) {
+    const { calls, run } = await send({ draft });
     await run;
-    assert.deepEqual(calls, expected, JSON.stringify(given));
+    assert.deepEqual(calls, expected, JSON.stringify(draft));
   }
 });
 
@@ -117,10 +111,10 @@ test('a remark recorded before a refused Send is not posted again', async () => 
   const first = await send({ draft: 'wider', refuse: true, store });
   await assert.rejects(first.run, /refused/);
   assert.equal(first.kept.readDocument(4), '');
-  // the deck opened, or the page reloaded: the server counts the remark, the field is empty
-  const again = await send({ stored: 1, store });
+  // the deck opened, or the page reloaded: the field is empty
+  const again = await send({ store });
   await again.run;
-  assert.deepEqual(again.calls, [['feedback', 'send']]);
+  assert.deepEqual(again.calls, [['feedback']]);
 });
 
 test('what is typed while the remark leaves stays in the draft', async () => {
@@ -132,8 +126,8 @@ test('what is typed while the remark leaves stays in the draft', async () => {
 test('a remark that is refused stays in the draft', async () => {
   const kept = drafts(fakeStorage());
   kept.keepDocument(4, 'wider');
-  await assert.rejects(sendDeckAnswer({ drafts: kept, documentId: 4, blocks: [panel('kept')],
-    postRemark: async () => { throw new Error('refused'); }, remarks: () => 0,
+  await assert.rejects(sendDeckAnswer({ drafts: kept, documentId: 4, 
+    postRemark: async () => { throw new Error('refused'); }, 
     postFeedback: async () => assert.fail('no feedback without its remark') }), /refused/);
   assert.equal(kept.readDocument(4), 'wider');
 });
@@ -145,10 +139,4 @@ const ready = { id: 9, kind: 'system', event: 'document', thread_id: 1,
 test('the thread line says the title, never the deck question', () => {
   const status = threadLineDocumentStatus(ready, indexThreadDocuments([line]));
   assert.equal(classifyEvent(ready, status).sousTitre, 'Layouts');
-});
-
-test('an answer that files the deck reads as the server says, not as the deck type', async () => {
-  const run = sendDeckAnswer({ drafts: drafts(fakeStorage()), documentId: 4, blocks: [panel('kept')],
-    postRemark: async () => {}, remarks: () => 0, postFeedback: async () => ({ comment: 'read' }) });
-  assert.deepEqual(await run, { action: 'validate', comment: 'read' });
 });

@@ -72,6 +72,7 @@ type Message struct {
 	External       *MessageExternal
 	Files          []MessageFile
 	System         bool
+	CarriesAnswer  bool
 	BreadcrumbKind string
 	// AuthorType: the author's `agent_type` ("human", "guest"…); empty when
 	// Odea does not serve it.
@@ -197,6 +198,17 @@ func UnderPowerShell(goos, shell string) bool {
 // welcome sheet say the same).
 const NoReply = "No answer expected — end your turn with the single word \"Done.\""
 
+func answerFooter(thread, access string, powershell bool) string {
+	how := "POST /api/v3/threads/" + thread + "/messages"
+	switch {
+	case access == "commande" && powershell:
+		how = "odea write " + thread + " --text-file <path>"
+	case access == "commande":
+		how = "odea write " + thread + " <<'EOF' … EOF"
+	}
+	return "Say in the thread what you do with it: " + how + " — then end your turn with \"Done.\""
+}
+
 // Format follows `formater`: the text dropped into the session for a
 // message (or a trail entry). `acces`: `api` or `commande`.
 func Format(m Message, topic, footer bool, access string) string {
@@ -250,6 +262,8 @@ func FormatFor(m Message, topic, footer bool, access string, powershell bool) st
 	}
 	response := ""
 	switch {
+	case m.System && m.CarriesAnswer:
+		response = "\n" + answerFooter(m.Thread, access, powershell)
 	case m.System:
 		// a system line (entry, exit, spawn…) calls for nothing — the
 		// trail's formula.

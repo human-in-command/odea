@@ -87,6 +87,7 @@ export function merge(documents, attachments, decks) {
     if (typeof d.has_text === 'boolean') line.has_text = d.has_text;
     if (typeof d.has_files === 'boolean') line.has_files = d.has_files;
     if (d.state) line.deck_state = d.state;
+    if (d.answered) line.answered = true;
     if (Number.isInteger(d.round)) line.round = d.round;
     lines.push(line);
   }
@@ -225,7 +226,7 @@ export function classifyCard(lines) {
     const e = lineState(l);
     if (l.archived_at || (e && e.state === 'filed')) filedOnes.push(l);
     else if (isNote(l)) notes.push(l);
-    else (l.genre === 'travail' && l.deck_state === 'reviewed' ? sent : forYou).push(l);
+    else (l.genre === 'travail' && (l.answered || l.deck_state === 'reviewed') ? sent : forYou).push(l);
   }
   pins.sort((a, b) => String(a.pinned_at).localeCompare(String(b.pinned_at)) || (Number(a.id) - Number(b.id)));
   return { epingles: pins, pourToi: forYou, notes, ranges: filedOnes, sent, nouveaux: forYou.filter(isNew).length };
@@ -441,7 +442,7 @@ function documentStatusOf(l) {
   const natureKind = lineNature(l);
   if (l.archived_at) return { regle: true, libelle: tp('core.palier_archive'), classe: 'archive', nature: natureKind };
   const e = lineState(l);
-  if (e && e.state === 'filed') {
+  if (e && e.state === 'filed' && !l.answered) {
     if (e.comment === 'decided') return { regle: true, libelle: tp('docs.sign_tranche'), classe: 'tranche', nature: natureKind };
     if (e.comment === 'read') return { regle: true, libelle: tp('docs.state_lu'), classe: 'lu', nature: natureKind };
     return { regle: true, libelle: tp('docs.state_range'), classe: 'range', nature: natureKind };
@@ -452,8 +453,8 @@ function documentStatusOf(l) {
   if (l.genre === 'travail' && !l.blocks) {
     return { regle: true, vide: true, libelle: tp('docs.st_empty'), classe: 'range', nature: natureKind };
   }
-  const sent = l.deck_state === 'reviewed';
-  if (natureKind === 'decide' && Number(l.blocks) > 0 && (sent || l.to_review === 0)) {
+  const sent = !!l.answered || l.deck_state === 'reviewed';
+  if ((l.answered || (natureKind === 'decide' && Number(l.blocks) > 0 && (sent || l.to_review === 0)))) {
     return { regle: true, libelle: tp(sent ? 'docs.sign_sent' : 'docs.sign_tranche'), classe: 'tranche', nature: natureKind };
   }
   return { regle: false, nature: natureKind };

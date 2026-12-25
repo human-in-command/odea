@@ -5,6 +5,7 @@
  * Native ES module, no build tool; entry point and loading rules: decks-screen.js.
  */
 
+import { choicesElsewhere } from './decks-answer-pure.js';
 import { api, clear, errorBox, h, when } from '../core/core.js';
 import { bindMenu, fillMenuItems } from '../core/menu.js';
 import { authorName, renderInline, renderText, renderMermaid } from '../messages/messages.js';
@@ -437,7 +438,7 @@ function videoWorkshopOf(ctx, b) {
       keep: (/** @type {number} */ id, /** @type {string} */ t) => brs.type(Number(id), t),
     },
     leave: () => draw(true),
-    choix: (/** @type {number} */ id) => blockChoices(block(panelOf(id))).map((c, i, all) => (
+    choix: (/** @type {number} */ id) => (choicesElsewhere(state.doc) ? [] : blockChoices(block(panelOf(id)))).map((c, i, all) => (
       { cle: c.key, libelle: c.label, raccourci: choiceShortcut(c, i, all), classe: statusClass(c.key) })),
     peutEcrire: canWrite(),
     libelleRemarques: remarksLabel,
@@ -445,7 +446,7 @@ function videoWorkshopOf(ctx, b) {
     note: (/** @type {number} */ id) => state.notes.get(panelOf(id)) || null,
     decider: (/** @type {number} */ id, /** @type {string} */ key) => decide(panelOf(id), key, false),
     remarquer: remarkFromFullScreen(sendRemark, draw),
-    touche: (/** @type {string} */ k, /** @type {number} */ id) => keyStroke(k, blockChoices(block(panelOf(id)))),
+    touche: (/** @type {string} */ k, /** @type {number} */ id) => keyStroke(k, choicesElsewhere(state.doc) ? [] : blockChoices(block(panelOf(id)))),
     classeDe: statusClass,
     miniature: (/** @type {number} */ id) => thumbnail(tid, id, 's'),
     contexte: () => ({

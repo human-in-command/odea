@@ -180,7 +180,7 @@ func (h *Handler) registerDeckAndBlockRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/withdraw", h.handleWithdrawProposal)
 
 	mux.HandleFunc("GET /api/v3/ui/threads/{thread_id}/decks", h.handleListDecks)
-	mux.HandleFunc("GET /api/v3/ui/threads/{thread_id}/decks/{document_id}", h.handleGetDeck)
+	mux.HandleFunc("GET /api/v3/ui/threads/{thread_id}/decks/{document_id}", h.handleUIGetDeck)
 	mux.HandleFunc("PATCH /api/v3/ui/threads/{thread_id}/decks/{document_id}", h.handleEditDeck)
 	mux.HandleFunc("GET /api/v3/ui/threads/{thread_id}/decks/{document_id}/remarks", h.handleListDeckRemarks)
 	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/remarks", h.handleAddDeckRemark)

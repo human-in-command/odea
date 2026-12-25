@@ -15,5 +15,5 @@ type DeckReviewRepository interface {
 	UpsertDeckReadSeen(ctx context.Context, userID, deckID int64, now time.Time) error
 	ListOperatorHumanAgentIDs(ctx context.Context, userID int64) ([]int64, error)
 	SetDeckStateOnFeedbackSend(ctx context.Context, deckID int64, state string, now time.Time) error
-	SetDeckStateOnReviewExit(ctx context.Context, deckID int64, state string, now time.Time) error
+	SetDeckStateOnReviewExit(ctx context.Context, deckID int64, state string, answered bool, now time.Time) error
 }

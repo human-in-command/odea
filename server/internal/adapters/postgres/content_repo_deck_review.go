@@ -106,18 +106,44 @@ func (r *ContentRepo) ListOperatorHumanAgentIDs(ctx context.Context, userID int6
 	return ids, nil
 }
 
-func (r *ContentRepo) SetDeckStateOnFeedbackSend(ctx context.Context, deckID int64, state string, now time.Time) error {
-	q := QuerierFromContext(ctx, r.pool)
-	_, err := q.Exec(ctx, `
-		UPDATE decks SET state = $1, reviewed_at = $2 WHERE id = $3
-	`, state, now, deckID)
-	return err
+func (r *ContentRepo) AnsweredDecks(ctx context.Context, deckIDs []int64) (map[int64]bool, error) {
+	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
+		SELECT id, state, round, answered_round FROM decks WHERE id = ANY($1)
+	`, deckIDs)
+	if err != nil {
+		return nil, fmt.Errorf("read the answered decks: %w", err)
+	}
+	defer rows.Close()
+	out := make(map[int64]bool, len(deckIDs))
+	for rows.Next() {
+		var (
+			id    int64
+			state string
+			round int
+			at    *int
+		)
+		if err := rows.Scan(&id, &state, &round, &at); err != nil {
+			return nil, fmt.Errorf("scan the answered decks: %w", err)
+		}
+		out[id] = domain.DeckAnswered(state, round, at)
+	}
+	return out, rows.Err()
 }
 
-func (r *ContentRepo) SetDeckStateOnReviewExit(ctx context.Context, deckID int64, state string, now time.Time) error {
+func (r *ContentRepo) SetDeckStateOnFeedbackSend(ctx context.Context, deckID int64, state string, now time.Time) error {
+	return r.closeDeckRound(ctx, deckID, state, true, now)
+}
+
+func (r *ContentRepo) SetDeckStateOnReviewExit(ctx context.Context, deckID int64, state string, answered bool, now time.Time) error {
+	return r.closeDeckRound(ctx, deckID, state, answered, now)
+}
+
+func (r *ContentRepo) closeDeckRound(ctx context.Context, deckID int64, state string, answered bool, now time.Time) error {
 	q := QuerierFromContext(ctx, r.pool)
 	_, err := q.Exec(ctx, `
-		UPDATE decks SET state = $1, reviewed_at = $2 WHERE id = $3
-	`, state, now, deckID)
+		UPDATE decks SET state = $1, reviewed_at = $2,
+			answered_round = CASE WHEN NOT $3 THEN answered_round WHEN $1 = 'draft' THEN round - 1 ELSE round END
+		WHERE id = $4
+	`, state, now, answered, deckID)
 	return err
 }

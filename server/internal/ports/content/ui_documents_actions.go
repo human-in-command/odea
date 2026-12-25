@@ -11,7 +11,7 @@ type UIDocumentActionsRepository interface {
 	UpsertDeckReadMarker(ctx context.Context, userID, deckID int64, seenAt time.Time) error
 	SeedDeckReadRow(ctx context.Context, userID, deckID int64, seenAt time.Time) error
 	UpdateDeckReadFiled(ctx context.Context, userID, deckID int64, filedAt time.Time, signalledAt *time.Time) error
-	MarkHumanDeckReviewed(ctx context.Context, deckID int64, reviewedAt time.Time) error
+	MarkHumanDeckReviewed(ctx context.Context, deckID int64, answered bool, reviewedAt time.Time) error
 	UpdateDeckReadTakenOut(ctx context.Context, userID, deckID int64, dismissedAt time.Time, resetToNew bool) error
 }
 
