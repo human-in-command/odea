@@ -8,7 +8,7 @@ installDom();
 globalThis.window.addEventListener = (type) => listened.push(type);
 globalThis.addEventListener ??= (type) => listened.push(type);
 globalThis.removeEventListener ??= () => {};
-const { dressCard, fitCard } = await import('../../../web/js/for-you/for-you-card.js');
+const { dressCard, fitCard } = await import('../../../web/js/for-you/for-you-card-dress.js');
 const { deckCard } = await import('../../../web/js/for-you/for-you-deck.js');
 const { pastCard } = await import('../../../web/js/for-you/for-you-past-card.js');
 await import('../../../web/js/for-you/for-you-frieze.js');

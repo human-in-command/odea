@@ -51,31 +51,6 @@ export function later(tard, id) {
   return (tard || []).filter((x) => x !== id).concat([id]);
 }
 
-export const MAX_SEGMENTS = 16;
-
-/** @typedef {{segments: string[], part?: undefined} | {segments?: undefined, part: number}} Progress */
-
-/**
- * The progress bar: `faits` decided here, `aTrancher` with the top card at rank `ici` (-1:
- * none), `tard` put later. Returns the list of segments (`fait`, `ici`, `''`, `tard`), or `{
- * part }` (0 to 1) when there would be too many to read.
- * @param {number} facts
- * @param {number} toDecide
- * @param {number} tard
- * @param {number} here
- * @returns {Progress}
- */
-export function progressValue(facts, toDecide, tard, here) {
-  const total = facts + toDecide + tard;
-  if (!total) return { segments: [] };
-  if (total > MAX_SEGMENTS) return { part: facts / total };
-  const s = [];
-  for (let i = 0; i < facts; i++) s.push('fait');
-  for (let i = 0; i < toDecide; i++) s.push(i === here ? 'ici' : '');
-  for (let i = 0; i < tard; i++) s.push('tard');
-  return { segments: s };
-}
-
 /** Below this (px), a press that moves remains a tap. */
 export const CLICK_THRESHOLD = 10;
 /** Beyond this (px), a clear swipe counts as a gesture. */
@@ -84,7 +59,7 @@ export const GESTURE_THRESHOLD = 80;
 /**
  * The gesture of a finger, from its final displacement (`dx`, `dy`) and the largest gap
  * reached (`parcouru`): `clic` if it never exceeded the tap threshold, `tard` (to the left),
- * `suivante` (upward), otherwise `rien`. A finger that slid then came back is not a click:
+ * otherwise `rien`. A finger that slid then came back is not a click:
  * an option never leaves from a swipe.
  * @param {number} dx
  * @param {number} dy
@@ -95,25 +70,7 @@ export function classifyGesture(dx, dy, traveled) {
   const far = Math.max(traveled || 0, Math.hypot(dx, dy));
   if (far < CLICK_THRESHOLD) return 'clic';
   if (dx <= -GESTURE_THRESHOLD && ax > ay) return 'tard';
-  if (dy <= -GESTURE_THRESHOLD && ay > ax) return 'suivante';
   return 'rien';
-}
-
-/**
- * The "the rest" line under the pile on phones: what waits under the cards, as counts; empty
- * when there is nothing.
- * @param {{access?: number, requests?: number, sessions?: number, decks?: number,
- *   documents?: number, threads?: number}} c
- */
-export function remainderSummary(c) {
-  const p = [];
-  if (c.access) p.push(tn('pt.rest_access', c.access));
-  if (c.requests) p.push(tn('pt.rest_requests', c.requests));
-  if (c.sessions) p.push(tn('pt.rest_sessions', c.sessions));
-  if (c.decks) p.push(tn('pt.rest_decks', c.decks));
-  if (c.documents) p.push(tn('pt.rest_docs', c.documents));
-  if (c.threads) p.push(tn('pt.rest_threads', c.threads));
-  return p.join(' · ');
 }
 
 // -- Enter on phones ----------------------------------------------------------------
@@ -130,41 +87,6 @@ export function enterSends(keyStroke, maj, phone, repeat = false) {
   // A held key never sends: the Enter that chose an option moved the focus to the field, its
   // repeats land there.
   return keyStroke === 'Enter' && !maj && !phone && !repeat;
-}
-
-// -- the card no longer closes ------------------------------------------------------
-
-/**
- * The body of a question: on desktop, in full; on phones, folded if it overflows, and an
- * opened fold stays open.
- * @param {boolean} phone
- * @param {boolean} expanded
- * @param {boolean} overflows
- */
-export function bodyMode(phone, expanded, overflows) {
-  if (!phone) return 'entier';
-  if (expanded) return 'deplie';
-  return overflows ? 'replie' : 'entier';
-}
-
-/**
- * Whether the content of a box is taller than the box (a 2 px tolerance for rounding).
- * @param {number} scrollHeight
- * @param {number} clientHeight
- */
-export function overflowsBox(scrollHeight, clientHeight) {
-  return scrollHeight > clientHeight + 2;
-}
-
-/**
- * Whether the top card takes its height (`tall`) on the phone: its content overflows the
- * screen. Never on desktop.
- * @param {boolean} phone
- * @param {number} scrollHeight
- * @param {number} clientHeight
- */
-export function cardIsTall(phone, scrollHeight, clientHeight) {
-  return phone && overflowsBox(scrollHeight, clientHeight);
 }
 
 /**

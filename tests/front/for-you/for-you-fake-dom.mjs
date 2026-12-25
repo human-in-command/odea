@@ -4,6 +4,10 @@ export function makeFakeDom() {
   const isEl = (n) => n && n.nodeType === 1;
   function matchesSimple(el, part) {
     let rest = part.replace(/^:scope\s*>\s*/, '');
+    if (rest.includes(':not([hidden])')) {
+      if (el.hidden === true || el.attrs.hidden != null) return false;
+      rest = rest.replace(':not([hidden])', '');
+    }
     const attrs = [...rest.matchAll(/\[([^=\]]+)="([^"]*)"\]/g)];
     for (const m of attrs) {
       const key = m[1];

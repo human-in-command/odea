@@ -1,14 +1,14 @@
 /*
  * Odea v2 — the user's interface, for-you-ops.js:
  * operational session/tool cards on "For You" and Sessions: silent-session follow-up panel
- * (`sessionsSilent`), compaction requests, pending tool permissions, tool disconnections
+ * (`sessionsSilent`), compaction requests, tool disconnections
  * with interactive reconnect flow, pending review decks, abandoned handoffs, and context
  * threshold alerts.
  *
  * Imports `for-you-shared.js`; never imports `for-you.js` or sibling `for-you-*.js` modules.
  */
 
-import { $, $$, sessionAddress, ago, api, appendAll, clear, errorBox, fmtHM, h, navigate,
+import { $, $$, sessionAddress, ago, api, clear, errorBox, fmtHM, h, navigate,
   humanAgent, doSessionName, statePill, span, toolName } from '../core/core.js';
 import { PROGRESS_CHECK } from '../composer/shortcuts-pure.js';
 import { gauge } from '../participants/participants.js';
@@ -16,8 +16,6 @@ import { ALERT_THRESHOLD } from '../sessions/sessions-pure.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { handoffDate, abandonLine, handoffTitle, handoffMetaLine } from '../sessions/handoff-pure.js';
 import { reconnectState, reconnectPaintKey } from './for-you-pure.js';
-import { isRequest, minutesLeft, threadInstruction } from '../threads/permission-pure.js';
-import { requestActions } from '../threads/thread-permission.js';
 import { t } from '../i18n/i18n.js';
 import { launchConsentBlock } from '../machines/launch-consent.js';
 import { ptState, forYouSpaceBadge, forYouCorner, measuredSessionName } from './for-you-shared.js';
@@ -25,7 +23,6 @@ import { ptState, forYouSpaceBadge, forYouCorner, measuredSessionName } from './
 /** @typedef {import('../../../tests/front/types/api.generated.js').Routes} Routes */
 /** @typedef {import('./for-you-sections-pure.js').Payload} Payload */
 /** @typedef {NonNullable<Payload['compactions']>[number]} Compaction */
-/** @typedef {NonNullable<Payload['permissions']>[number]} PermissionCard */
 /**
  * A cut-off tool of the payload. `instruction` is read but no server type carries it.
  * @typedef {NonNullable<Payload['disconnections']>[number] & {instruction?: string}} Disconnection
@@ -170,85 +167,6 @@ export function ptCompactions(list) {
       h('div', { class: 'pt-compact-actions' },
         h('button', { class: 'btn', type: 'button', text: tp('pt.compact_done'), onclick: close('done') }),
         h('button', { class: 'link', type: 'button', text: tp('pt.compact_cancel'), onclick: close('cancelled') })),
-      stat));
-  }
-  return box;
-}
-
-// -- pending permissions -------------------------------------------------------------------
-
-const ptPermExpanded = new Set();   // ids of the requests whose input is unfolded
-const ptPermDone = new Map();       // id -> accepted decision (the card says "transmitted" until it leaves)
-
-/**
- * @param {PermissionCard} p
- * @returns {HTMLElement}
- */
-function ptRequestPermission(p) {
-  // The actions are those of the thread banner (thread-permission.js).
-  const remainder = minutesLeft(p, Date.now());
-  const desc = p.description && p.description !== p.command ? p.description : '';
-  const instruction = p.instruction || threadInstruction(p);
-  const ageText = tp('perm.waiting_since', { ago: ago(p.since) })
-    + (remainder === null ? '' : tp('perm.timeout_terminal', { min: remainder }));
-  const el = h('div', { class: 'card pt-compact pt-permission', dataset: { aid: String(p.id) } });
-  const g = requestActions(p, ptPermExpanded, ptPermDone, {
-    shownDesc: desc,
-    onToggle: (/** @type {boolean} */ open) => el.classList.toggle('is-expanded', open),
-  });
-  if (g.details.open) el.classList.add('is-expanded');
-  appendAll(el, [
-    h('div', { class: 'pt-permission-head' },
-      h('span', { class: 'pt-permission-who' },
-        h('span', { class: 'pt-compact-name', text: doSessionName(p), title: sessionAddress(p) }),
-        p.tool ? h('span', { class: 'pt-permission-tool', text: p.tool }) : null),
-      forYouCorner(p, h('span', { class: 'pt-permission-age', text: ageText }))),
-    desc ? h('p', { class: 'pt-permission-desc', text: desc }) : null,
-    p.command ? h('pre', { class: 'pt-permission-cmd pt-permission-preview', text: p.command }) : null,
-    g.details,
-    g.actions,
-    g.notice,
-    instruction ? h('p', { class: 'pt-compact-line faint', text: instruction }) : null,
-    g.stat]);
-  return el;
-}
-
-/**
- * @param {PermissionCard[]} list
- * @returns {HTMLElement}
- */
-export function ptPermissions(list) {
-  const box = h('div', { class: 'pt-compactions pt-permissions' },
-    h('div', { class: 'section-title' }, h('span', { text: tp('pt.perm_title') }),
-      h('span', { class: 'sub', text: tn('pt.n_sessions', list.length) })));
-  for (const p of list) {
-    if (isRequest(p)) {
-      box.appendChild(ptRequestPermission(p));
-      continue;
-    }
-    const stat = h('div', { class: 'pt-qstat' });
-    const seen = async (/** @type {Event} */ ev) => {
-      const b = /** @type {HTMLButtonElement} */ (ev.currentTarget); // a button listener
-      b.disabled = true;
-      try {
-        await api('POST', `/api/v3/ui/actions/${p.id}/close`, { state: 'cancelled' });
-      } catch (e) {
-        b.disabled = false;
-        if (e.status !== 401) clear(stat).appendChild(errorBox(e));
-      }
-    };
-    const request = p.description || p.tool;
-    box.appendChild(h('div', { class: 'card pt-compact pt-permission', dataset: { aid: String(p.id) } },
-      h('div', { class: 'pt-compact-head' },
-        h('span', { class: 'pt-compact-name', text: doSessionName(p), title: sessionAddress(p) }),
-        forYouSpaceBadge(p)),
-      h('p', { class: 'pt-compact-line', text: p.tool && p.description
-        ? tp('perm.waits_tool', { outil: p.tool }) : tp('perm.waits_plain') }),
-      request ? h('pre', { class: 'pt-permission-cmd', text: request }) : null,
-      h('p', { class: 'pt-compact-line', text: p.instruction || '' }),
-      h('div', { class: 'pt-qmeta', text: tp('perm.waiting_since', { ago: ago(p.since) }) }),
-      h('div', { class: 'pt-compact-actions' },
-        h('button', { class: 'link', type: 'button', text: tp('pt.seen'), onclick: seen })),
       stat));
   }
   return box;

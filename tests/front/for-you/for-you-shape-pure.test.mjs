@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  ROW_RADIUS, cardHeight, outlinePaths, shapeLayout, slopeAngle, bodySize, titleSize,
+  ROW_RADIUS, cardHeight, outlinePaths, shapeLayout, slopeAngle, bodySize, titleSize, stackedLayout,
 } from '../../../web/js/for-you/for-you-shape-pure.js';
 
 const degrees = (a) => (a * 180) / Math.PI;
@@ -78,4 +78,33 @@ test('a short question reads larger, more so on the widest screens', () => {
   assert.equal(bodySize(shapeLayout(1880, 937), 'Court.'), 17.5);
   assert.equal(bodySize(shapeLayout(1440, 900), 'Court.'), 16);
   assert.equal(bodySize(shapeLayout(1440, 900), 'x'.repeat(171)), 15);
+});
+
+test('under 1280 px the card is centred, never wider than 720, and hangs from its bottom', () => {
+  const phone = stackedLayout(390, 708);
+  assert.deepEqual([phone.cardLeft, phone.cardWidth, phone.bottom, phone.below, phone.tabWidth], [8, 374, 660, 48, 302]);
+  const wide = stackedLayout(1279, 700);
+  assert.deepEqual([wide.cardWidth, wide.cardLeft, wide.tabWidth], [720, 280, 420]);
+});
+
+test('a screen shortened by the keyboard keeps no row under the card', () => {
+  assert.equal(stackedLayout(390, 360).below, 0);
+  assert.equal(stackedLayout(390, -50).zone, 200);
+});
+
+test('under 1280 px the card grows upwards, up to the space under the title line', () => {
+  const layout = stackedLayout(390, 708);
+  assert.equal(cardHeight(layout, { natural: 301, answers: 3 }), 302);
+  assert.equal(cardHeight(layout, { natural: 4000, answers: 3 }), layout.bottom - layout.stageTop);
+});
+
+test('the tab is part of the outline: its top, its slope, and the bottom that does not move', () => {
+  const layout = stackedLayout(390, 708);
+  for (const height of [300, 604]) {
+    const { fill, gold } = outlinePaths(layout, height);
+    assert.ok(!fill.includes('NaN') && fill.endsWith('Z'), fill);
+    assert.ok(fill.includes(`${layout.bottom}`), 'bottom of the card');
+    assert.ok(gold.includes(`${layout.bottom - height}`), 'top of the tab');
+    assert.ok(gold.includes(`${layout.bottom - height + layout.tab}`), 'top of the card');
+  }
 });

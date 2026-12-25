@@ -4,7 +4,7 @@
 import { h } from '../core/core.js';
 import { haloLayers, morphShape } from './for-you-shape.js';
 import {
-  indexAt, rowPose, cardPose, cardCut, haloShares, passPose, ease, plan, positionAfter, waitBeforeStart, wheelStart, wheelSteps,
+  ROW_PX, indexAt, rowPose, cardPose, cardCut, haloShares, passPose, ease, plan, positionAfter, waitBeforeStart, wheelStart, wheelSteps,
 } from './for-you-motion-pure.js';
 
 /** @typedef {import('./for-you-frieze-pure.js').Row} Row */
@@ -112,16 +112,150 @@ export function leaving(card, shape) {
   return { card: copy, height: Number(shape.dataset.height) || 0 };
 }
 
+/** Where each row of a narrow screen stands, to slide it from there. */
+export const stackedRows = (/** @type {HTMLElement} */ list) => new Map(
+  /** @type {HTMLElement[]} */ ([...list.querySelectorAll(':scope > [data-y]')]).map((node) => [node.dataset.key || '', Number(node.dataset.y)]));
+
 /**
- * @param {{
+ * The rows of a narrow screen: those above the tab, newest first from the top, and the older
+ * one under the card. The open row is the tab itself, kept here for the screen readers only.
+ * @param {HTMLElement} list
+ * @param {Row[]} rows
+ * @param {number[]} middles
+ * @param {{ at: number, tabTop: number, g: ShapeLayout }} where
+ * @param {(row: Row, index: number) => HTMLElement} rowNode
+ */
+export function paintStack(list, rows, middles, { at, tabTop, g }, rowNode) {
+  const nodes = [];
+  let older = false;
+  for (let i = 0; i < rows.length; i++) {
+    if (rows[i].kind === 'head') continue;
+    const node = rowNode(rows[i], i);
+    if (i === at) {
+      node.classList.add('pt-fr-tabbed');
+      nodes.push(node);
+      continue;
+    }
+    const gap = middles[i] - (middles[at] ?? 0);
+    let y;
+    if (i < at) {
+      y = tabTop + gap + ROW_PX / 2 - g.stageTop;
+      if (y < -ROW_PX / 2) continue;
+    } else {
+      if (older || !g.below) continue;
+      older = true;
+      node.classList.add('pt-fr-older');
+      y = g.bottom + g.below / 2 - g.stageTop;
+    }
+    node.dataset.y = String(y);
+    node.style.transform = `translate3d(0,${y.toFixed(1)}px,0)`;
+    node.style.opacity = i < at ? Math.max(0.45, 0.85 + (i - at + 1) * 0.2).toFixed(2) : '0.6';
+    nodes.push(node);
+  }
+  list.replaceChildren(...nodes);
+}
+
+/**
+ * A finger sliding on the rows or on the tab goes through the questions, one per row height.
+ * @param {HTMLElement} layout
+ * @param {(steps: number) => void} move
+ */
+export function dragRows(layout, move) {
+  /** @type {number | null} */
+  let id = null;
+  let from = 0;
+  let slid = false;
+  layout.addEventListener('pointerdown', (/** @type {PointerEvent} */ ev) => {
+    slid = false;
+    const on = /** @type {Element} */ (ev.target).closest('.pt-fr-list > .pt-fr-row, .pt-oc > .pt-cwho');
+    if (ev.pointerType === 'mouse' || id !== null || !on || !layout.querySelector(':scope > .pt-fr-list > [data-y]')) return;
+    id = ev.pointerId;
+    from = ev.clientY;
+  });
+  const follow = (/** @type {PointerEvent} */ ev) => {
+    if (ev.pointerId !== id) return;
+    const steps = Math.trunc((from - ev.clientY) / ROW_PX);
+    if (!steps) return;
+    slid = true;
+    from -= steps * ROW_PX;
+    move(steps);
+  };
+  const end = (/** @type {PointerEvent} */ ev) => { if (ev.pointerId === id) id = null; };
+  document.addEventListener('pointermove', follow);
+  document.addEventListener('pointerup', end);
+  document.addEventListener('pointercancel', end);
+  layout.addEventListener('click', (/** @type {MouseEvent} */ ev) => {
+    if (!slid) return;
+    slid = false;
+    ev.preventDefault();
+    ev.stopPropagation();
+  }, true);
+}
+
+/**
+ * Between two questions on a narrow screen: the bottom does not move, the tab and the top of
+ * the card slide to the new height, the rows with them, and the new text comes in.
+ * @param {Way} way
+ */
+function playStacked({ list, middles, from, to, card, shape, g, was, done }) {
+  const { moving, total } = plan(middles, from, to);
+  const height = Number(shape.dataset.height) || 0;
+  const before = was.height || height;
+  const easing = 'cubic-bezier(.34, .02, .12, 1)';
+  /** @type {Animation[]} */
+  const played = [];
+  const animate = (/** @type {Element} */ node, /** @type {Keyframe[]} */ frames, duration = moving) => {
+    const anim = node.animate(frames, { duration, easing, fill: 'backwards' });
+    played.push(anim);
+    return anim;
+  };
+  const clock = animate(shape, [{ transform: 'none' }, { transform: 'none' }], total);
+  if (card) {
+    const rise = height - before;
+    const tab = card.querySelector(':scope > .pt-cwho');
+    if (tab && rise) animate(tab, [{ translate: `0 ${rise}px` }, { translate: '0 0' }]);
+    for (const part of card.querySelectorAll(':scope > .pt-oc-text, :scope > .pt-ctitle, :scope > .pt-oc-side > .pt-copts')) {
+      animate(part, [{ opacity: 0, translate: `0 ${Math.sign(from - middles[to]) * -24}px` }, { opacity: 1, translate: '0 0' }]);
+    }
+  }
+  for (const node of /** @type {HTMLElement[]} */ ([...list.querySelectorAll(':scope > [data-y]')])) {
+    const y = Number(node.dataset.y);
+    const old = was.rows?.get(node.dataset.key || '') ?? y + Math.sign(from - middles[to]) * ROW_PX;
+    animate(node, [{ transform: `translate3d(0,${old}px,0)` }, { transform: `translate3d(0,${y}px,0)` }]);
+  }
+  shape.classList.add('pt-fr-moving');
+  const me = run = { from, to: middles[to], moving, clock, end: () => {
+    if (before !== height) morphShape(shape, g, height);
+    shape.classList.remove('pt-fr-moving');
+    for (const a of played) a.cancel();
+    done();
+  } };
+  clock.finished.then(() => { if (run === me) halt(); }, () => {});
+  const slide = () => {
+    if (run !== me) return;
+    morphShape(shape, g, before + (height - before) * ease((Number(clock.currentTime) || 0) / moving));
+    requestAnimationFrame(slide);
+  };
+  if (before !== height) slide();
+}
+
+/**
+ * @typedef {{
  *   layout: HTMLElement, list: HTMLElement, rows: Row[], middles: number[], from: number, to: number,
  *   g: ShapeLayout, card: HTMLElement | null, shape: HTMLElement,
  *   ghost: ReturnType<typeof leaving>, done: () => void,
- * }} way
+ *   was: { height: number, rows: Map<string, number> | null },
+ * }} Way
  */
-export function play({ layout, list, rows, middles, from, to, g, card, shape, ghost, done }) {
+
+/**
+ * @param {Way} way
+ */
+export function play(way) {
+  const { layout, list, rows, middles, from, to, g, card, shape, ghost, done } = way;
   halt();
   if (calm() || Math.abs(middles[to] - from) < 1) { done(); return; }
+  if (g.stacked) { playStacked(way); return; }
   const { moving, total, frames } = plan(middles, from, to);
   const start = indexAt(middles, from);
   const first = Math.round(start);

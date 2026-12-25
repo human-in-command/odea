@@ -56,11 +56,6 @@ cas('the sign states what is being read in its tooltip', () => {
   assert.equal(D.lineHelp({ genre: 'travail', titre: 'Plan', nature: 'read', blocks: 1 }), 'Plan — document à lire');
 });
 
-cas('counts separate decks and documents', () => {
-  assert.equal(P.remainderSummary({ decks: 1, documents: 2, threads: 3 }),
-    '1 assemblage modifié · 2 documents modifiés · 3 fils');
-});
-
 cas('Documents view marks each line, empty state names both', () => {
   const t = V.line({ id: 5, thread_id: 152, title: 'Arbitrage', thread_subject: 'Demo', nature: 'decide', to_review: 5 });
   const l = V.line({ id: 141, thread_id: 140, title: 'Plan', thread_subject: 'Refonte', nature: 'read' });

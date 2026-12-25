@@ -26,7 +26,7 @@ globalThis.window ??= globalThis;
 globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
 globalThis.addEventListener ??= () => {};
 globalThis.removeEventListener ??= () => {};
-const { dressCard } = await import('../../../web/js/for-you/for-you-card.js');
+const { dressCard } = await import('../../../web/js/for-you/for-you-card-dress.js');
 
 test('two images of one paragraph are "half" and each sits in a wrapper of the same span', () => {
   const { dom, restore } = installDom();

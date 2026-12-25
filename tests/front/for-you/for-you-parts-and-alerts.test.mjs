@@ -21,23 +21,6 @@ function cas(nom, f) {
   try { f(); } catch (e) { echecs += 1; console.error(`FAILED: ${nom}\n  ${e.message}`); }
 }
 
-// -- the body of a question ------------------------------------------------------
-
-cas('on desktop, the question is shown in full, even when long or unfolded', () => {
-  assert.equal(P.bodyMode(false, false, true), 'entier');
-  assert.equal(P.bodyMode(false, true, true), 'entier');
-});
-
-cas('on a phone, an overflowing body folds; otherwise it stays in full', () => {
-  assert.equal(P.bodyMode(true, false, true), 'replie');
-  assert.equal(P.bodyMode(true, false, false), 'entier');
-});
-
-cas('on a phone, an unfolded body stays open whether it overflows or not', () => {
-  assert.equal(P.bodyMode(true, true, true), 'deplie');
-  assert.equal(P.bodyMode(true, true, false), 'deplie');
-});
-
 // -- the parts of the view --------------------------------------------------------
 
 const q = (id, age) => ({ request_id: id, content: `Question ${id}`, options: ['oui', 'non'], age_min: age });
@@ -97,14 +80,6 @@ cas('missing data yields two empty parts without error', () => {
   const v = P.forYouParts(null, null);
   assert.equal(typeof v.top, 'string');
   assert.equal(v.threads, '[]');
-});
-
-// -- the rest, on the phone ------------------------------------------------------
-
-cas('The rest without threads is empty: Your threads is right below', () => {
-  assert.equal(P.remainderSummary({ access: 0, requests: 0, sessions: 0, documents: 0 }), '');
-  assert.equal(P.remainderSummary({ access: 1, requests: 0, sessions: 0, documents: 2 }),
-    '1 alerte d’accès · 2 documents modifiés');
 });
 
 // -- the login alert -------------------------------------------------------------------

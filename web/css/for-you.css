@@ -1,9 +1,9 @@
 /* ===== For You =====
    Full width. A single column — the decision takes the whole width; the
-   title and its sentence on one line, the time on the right; "Next" and the
-   alerts as pills under the title; the two-action requests remain cards,
-   under the stack. Without a decision, a single line and the threads
-   stretch below. The phone keeps the card stack and swiping. */
+   title and its sentence on one line, the time on the right; the alerts as pills
+   under the title; the two-action requests remain cards, under the decision.
+   Without a decision, a single line and the threads stretch below. The list and
+   the card of the open question are in for-you-frieze.css. */
 #view-pourtoi { padding-top: 26px; }
 /* the 3fr/2fr grid gives way to one column — the decision card occupies
    everything, the threads below. */
@@ -40,8 +40,6 @@
 .pt-then { display: flex; flex-wrap: nowrap; align-items: baseline; gap: 10px; margin: 0 2px 14px; }
 .pt-then[hidden] { display: none; }
 .pt-then:empty { display: none; }
-.pt-then .pt-kicker { margin: 0; flex: none; white-space: nowrap; }
-.pt-then-q { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; flex: 1; }
 .pt-pill { display: inline-flex; align-items: center; gap: 8px; max-width: 340px; height: 30px;
   padding: 0 13px; border-radius: 99px; border: 1px solid var(--edging); background: var(--panel);
   font-size: 13px; color: var(--text); transition: border-color .12s; text-align: left; white-space: nowrap; }
@@ -55,7 +53,6 @@
 .pt-pill.warn .pt-pill-m { color: inherit; opacity: .85; }
 /* the line alert (no more ⚠ character), at the text size. */
 .pt-pill .pt-icon { width: 14px; height: 14px; flex: none; }
-.pt-pill.tard { border-style: dashed; color: var(--muted); }
 /* Requests that carry two actions (compact, enter, handoff): cards under
    the decision, desktop as phone. */
 .pt-steps { display: flex; flex-direction: column; gap: 14px; margin-top: 2px; }
@@ -63,25 +60,8 @@
 /* Alerts as full cards: phone only. */
 .pt-sides { display: none; }
 
-/* -- The stack of decisions -- */
+/* -- The card of a decision -- */
 .pt-stack { display: flex; flex-direction: column; gap: 14px; }
-.pt-stacks { display: flex; flex-wrap: wrap; gap: 6px; }
-.pt-pill-line { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px;
-  border-radius: 99px; border: 1px solid var(--edging); background: var(--panel);
-  font-size: 12.5px; color: var(--muted); }
-.pt-pill-line b { color: var(--text); font-weight: 650; }
-.pt-pill-line.on { color: var(--text); border-color: rgba(var(--accent-rgb),.45); background: var(--panel-2); }
-/* taking "later" back is a phone-only action. */
-.pt-pill-resume, .pt-end-resume { display: none; }
-.pt-prog { display: flex; gap: 4px; }
-.pt-prog i { flex: 1; height: 3px; border-radius: 3px; background: var(--line); }
-.pt-prog i.fait { background: var(--accent); }
-.pt-prog i.ici { background: var(--accent-2); box-shadow: 0 0 8px var(--accent-2); }
-.pt-prog i.tard { background: var(--warn); opacity: .7; }
-.pt-prog.continuous { gap: 0; }
-.pt-prog.continuous i { flex-basis: 0; border-radius: 0; }
-.pt-prog.continuous i:first-child { border-radius: 3px 0 0 3px; }
-.pt-prog.continuous i:last-child { border-radius: 0 3px 3px 0; }
 
 .pt-scene { position: relative; }
 .pt-card { position: relative; display: flex; flex-direction: column; gap: 14px; padding: 20px 22px 18px;
@@ -91,9 +71,7 @@
 .pt-card.entree { animation: pt-monte .26s ease-out; }
 @keyframes pt-monte { from { transform: translateY(-12px) scale(.96); opacity: .5; } }
 .pt-card.swipe { transition: none; cursor: grabbing; user-select: none; }
-.pt-card.sortie { transition: transform .28s ease-in, opacity .28s ease-in; opacity: 0; pointer-events: none; }
 .pt-card.envoi { opacity: .6; pointer-events: none; }
-.pt-ghost { display: none; }
 
 .pt-cwho { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; min-width: 0; font-size: 13px; }
 .pt-av { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
@@ -112,10 +90,7 @@
    stays in the body, at the text size. */
 .pt-ctitle { font-size: 17px; line-height: 1.35; letter-spacing: -.015em; font-weight: 650;
   color: var(--text-strong); overflow-wrap: anywhere; }
-/* on desktop, the whole question — folding only lives on the phone. */
 .pt-cbody { position: relative; color: var(--muted); }
-.pt-read { display: none; align-self: flex-start; margin-top: -8px; font-size: 13px; color: var(--accent); padding: 2px 0; }
-.pt-read:hover { text-decoration: underline; }
 
 /* the options on three columns (one per line on the phone) — the card takes
    the whole width. */
@@ -203,16 +178,14 @@
   border-radius: 10px; border: 2px solid currentColor; font: 700 14px var(--mono); letter-spacing: .12em;
   text-transform: uppercase; transform: rotate(9deg); background: rgba(var(--bg-rgb),.88); pointer-events: none; }
 .pt-stamp.tard { color: var(--warn); }
-.pt-stamp.suiv { color: var(--accent-2); right: auto; left: 50%; top: 14px; transform: translateX(-50%); }
 .pt-stamp.ok { color: var(--live); }
-.pt-card[data-vers$="tard"] .pt-stamp.tard, .pt-card[data-vers$="suivante"] .pt-stamp.suiv,
+.pt-card[data-vers$="tard"] .pt-stamp.tard,
 .pt-card.sent .pt-stamp.ok { display: block; }
 .pt-card[data-vers^="presque"] .pt-stamp { opacity: .45; }
 .pt-card[data-vers="tard"] { border-color: rgba(var(--warn-rgb),.6); }
-.pt-card[data-vers="suivante"] { border-color: rgba(var(--accent-2-rgb),.6); }
 .pt-card.sent { border-color: rgba(var(--live-rgb),.55); }
 
-/* The three actions under the card. */
+/* The actions under the card. */
 .pt-actions { display: flex; justify-content: center; gap: 28px; padding: 2px 0; }
 .pt-g { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 76px;
   font-size: 11.5px; color: var(--faint); }
@@ -235,10 +208,6 @@
 .pt-g:focus-visible { outline: none; }
 .pt-g:focus-visible .pt-circle { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-/* What follows, and "later", in summary. */
-.pt-kicker { font: 600 10.5px var(--mono); letter-spacing: .14em; text-transform: uppercase;
-  color: var(--faint); margin: 8px 2px 2px; }
-
 /* The end tick (the owner's request). */
 .pt-end { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
   text-align: center; padding: 34px 20px 30px; border-radius: 22px; border: 1px solid var(--edging);
@@ -248,6 +217,12 @@
 .pt-end-halo .pt-icon { width: 40px; height: 40px; stroke-width: 2; filter: drop-shadow(0 0 6px rgba(var(--accent-2-rgb),.8)); }
 .pt-end-t { font-size: 24px; font-weight: 650; letter-spacing: -.02em; }
 .pt-end-p { color: var(--muted); font-size: 15px; }
+.pt-end-resume { display: none; }
+@media (max-width: 1279.98px) {
+  .pt-end-resume { display: inline-flex; align-items: center; justify-content: center; min-height: 48px;
+    padding: 0 22px; margin-top: 4px; border-radius: 99px; font-weight: 600;
+    border-color: rgba(var(--accent-2-rgb),.6); color: var(--accent-2); }
+}
 
 /* Threads, folded under the decisions. */
 .pt-threadshead { display: flex; align-items: baseline; gap: 10px; width: 100%; padding: 12px 2px;
@@ -268,87 +243,13 @@
   padding: 2px 10px; border: 1px solid rgba(var(--accent-2-rgb),.45); border-radius: 999px;
   font-family: var(--mono); font-size: 11px; color: var(--accent-2); cursor: help; }
 .pt-frev .ic-clock { width: 12px; height: 12px; }
-.pt-rest { display: none; }
 
-/* Phone: one card per screen, the stack behind; the page continues under
-   the actions (the rest, the threads), reached by the "The rest" line. */
+/* Phone: the title steps aside for the card while a question waits. */
 @media (max-width: 640px) {
   #view-pourtoi { padding-top: 12px; }
-  .pt-layout.with-q .pt-h1, .pt-layout.with-q .pt-ctx, .pt-layout.with-q .pt-fresh:not(.err) { display: none; }
-  .pt-layout.with-q .pt-hero { margin: 0; }
-  .pt-stack { gap: 10px; }
-  .pt-scene:not(.fin) { height: clamp(420px, calc(100dvh - 320px), 640px); margin-top: 16px; }
-  .pt-scene:not(.fin) .pt-card { position: absolute; inset: 0; padding: 18px 18px 16px; border-radius: 26px; }
-  .pt-card.above { touch-action: none; }
-  .pt-ghost { display: block; background: var(--panel-2); border-color: var(--edging); }
-  .pt-ghost.f1 { transform: translateY(-11px) scale(.95); opacity: .6; }
-  .pt-ghost.f2 { transform: translateY(-20px) scale(.9); opacity: .3; }
-  /* on the phone, a long body folds ("Read all"); an opened unfold stays
-     so, even when the card is redrawn. */
-  .pt-read { display: block; }
-  .pt-cbody { overflow: hidden; }
-  .pt-cbody::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 52px;
-    background: linear-gradient(180deg, transparent, var(--panel)); pointer-events: none; }
-  .pt-cbody.entier::after, .pt-cbody.deplie::after { display: none; }
-  .pt-card.above .pt-cbody { flex: 1 1 auto; min-height: 44px; max-height: none; }
-  .pt-card.above .pt-cbody.deplie { flex: none; overflow: visible; }
-  .pt-card.above .pt-copts, .pt-card.above .pt-free { flex: none; }
-  /* Options and free text taller than the screen, or unfolded body: the
-     card takes its height and the page scrolls under the finger (swiping
-     left remains "later"; upward, the page scrolls — the "Next" button
-     remains). */
-  .pt-scene:has(.pt-card.tall, .pt-cbody.deplie) { height: auto; }
-  .pt-scene:has(.pt-card.tall, .pt-cbody.deplie) .pt-card.above { position: relative; inset: auto;
-    touch-action: pan-y; }
-  .pt-scene:has(.pt-card.tall, .pt-cbody.deplie) .pt-cbody:not(.deplie) { flex: none; max-height: 190px; }
-  /* a tall card comes back into the flow; `.pt-main`, centred by its
-     margins in a flex column, then took the minimum width of its content (a
-     code block, a line that does not break): 649 and 730 px on a 412
-     screen. Bounded to the screen, the card keeps everything: options wrap,
-     code and table scroll inside. */
   .pt-main { width: 100%; min-width: 0; }
-  .pt-scene, .pt-card.above { min-width: 0; max-width: 100%; }
-  /* the pill row is not on the phone — the stack, swiping and the "Next"
-     button are enough; alerts stay full cards there, under the stack (the
-     previous order). The header takes back its column, the time above the
-     title. */
-  .pt-then { display: none; }
-  .pt-sides { display: flex; flex-direction: column; gap: 4px; }
-  .pt-sides:empty { display: none; }
-  /* the alert only appears once on the phone — the cards of `.pt-cotes` are
-     enough, the pills folded into the header (each has its card below)
-     disappear; the alert card keeps the signal, an amber edge (documents
-     and the stack keep their edge). */
-  .pt-hero .pt-pill { display: none; }
-  .pt-sides .card { border-left: 3px solid var(--warn); border-radius: 8px; }
-  .pt-hero { flex-direction: column-reverse; align-items: flex-start; }
-  .pt-hero-t { flex: none; flex-direction: column; align-items: flex-start; gap: 4px; }
-  /* the welcome right under the title, in place of the empty zone. */
-  .pt-main.welcomed .pt-hero-t { flex: none; }
   .pt-copts, .pt-copts:has(> :only-child), .pt-copts:has(> :nth-child(2):last-child) { grid-template-columns: minmax(0, 1fr); }
   .pt-ctitle { font-size: 20px; }
-  .pt-actions { justify-content: space-between; padding: 2px 4px; gap: 6px; }
-  .pt-actions .pt-g { flex: 1 1 0; min-width: 0; text-align: center; }
-  .pt-circle { width: 50px; height: 50px; }
-  .pt-rest { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
-    padding: 14px 4px; margin-top: 6px; border-top: 1px solid var(--edging); border-bottom: 1px solid var(--edging); }
-  .pt-rest-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-  .pt-rest-t b { font-weight: 600; font-size: 15px; }
-  .pt-rest-t span { font-size: 13px; color: var(--muted); }
-  .pt-rest-chevron { font-size: 24px; line-height: 1; color: var(--faint); }
-  .pt-end { padding: 30px 18px 26px; }
-  /* "Later N" can be touched and puts these questions back into the stack;
-     the target extends 8 px beyond the pill at the top and bottom (44 px).
-     The end of the stack carries the same action, as a real button. */
-  .pt-pill-account { display: none; }
-  .pt-pill-resume { display: inline-flex; position: relative; cursor: pointer;
-    border-color: rgba(var(--accent-2-rgb),.55); color: var(--text); }
-  .pt-pill-resume::before { content: ''; position: absolute; inset: -8px -3px; }
-  .pt-pill-rep { color: var(--accent-2); font-weight: 600; padding-left: 7px; margin-left: 1px;
-    border-left: 1px solid var(--edging); }
-  .pt-end-resume { display: inline-flex; align-items: center; justify-content: center; min-height: 48px;
-    padding: 0 22px; margin-top: 4px; border-radius: 99px; font-weight: 600;
-    border-color: rgba(var(--accent-2-rgb),.6); color: var(--accent-2); }
 }
 
 .pt-goal { font-size: 13.5px; color: var(--muted); margin-top: 4px; line-height: 1.45; }

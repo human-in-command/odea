@@ -11,6 +11,19 @@ const OUTER_RADIUS = 12;
 const AROUND_ZONE = 133;
 const AXIS_OFFSET = 20;
 
+export const TAB_HEIGHT = 54;
+export const TAB_DEGREES = 68;
+const TAB_RADIUS = 16;
+const STACK_MARGIN = 8;
+const STACK_WIDEST = 720;
+const STACK_TAB_WIDEST = 420;
+const STACK_TAB_SHY = 72;
+export const STACK_TOP = 56;
+export const STACK_BELOW = 48;
+/** Under this height, the older row below the card gives its room away. */
+const STACK_SHORT = 420;
+const STACK_LEAST = 200;
+
 const even = (/** @type {number} */ n) => Math.floor(n / 2) * 2;
 
 /**
@@ -21,6 +34,26 @@ export function slopeAngle(run, rise) {
   let angle = 1.3;
   for (let i = 0; i < 60; i++) angle = Math.atan(rise / (run - ROW_RADIUS * Math.tan(angle / 2)));
   return angle;
+}
+
+/**
+ * Under the width of the frieze: one card as wide as the screen, its bottom held just above the
+ * older row, the chosen question as its tab. `room` is the height between the top of the view
+ * and the bottom bar or the keyboard.
+ * @param {number} width
+ * @param {number} room
+ */
+export function stackedLayout(width, room) {
+  const zone = even(Math.max(STACK_LEAST, room));
+  const cardWidth = Math.min(STACK_WIDEST, width - 2 * STACK_MARGIN);
+  const cardLeft = Math.round((width - cardWidth) / 2);
+  const below = zone < STACK_SHORT ? 0 : STACK_BELOW;
+  return {
+    stacked: /** @type {const} */ (true), listLeft: cardLeft, listWidth: cardWidth, gap: 0, cardRight: cardLeft,
+    rowHeight: TAB_HEIGHT, textMargin: 16, overlap: 0, zone, cardLeft, cardWidth, narrow: true, angle: TAB_DEGREES * Math.PI / 180,
+    answersWidth: cardWidth - 32, bottom: zone - below, stageTop: STACK_TOP, below,
+    tab: TAB_HEIGHT, tabWidth: Math.min(STACK_TAB_WIDEST, cardWidth - STACK_TAB_SHY), axis: zone - below,
+  };
 }
 
 /**
@@ -36,18 +69,20 @@ export function shapeLayout(width, height) {
   const rise = (zone - size.rowHeight) / 2;
   const angle = slopeAngle(size.gap + size.overlap, rise);
   return {
+    stacked: /** @type {const} */ (false), tab: 0, tabWidth: 0, bottom: 0, stageTop: 0, below: 0,
     ...size, zone, axis: AXIS_OFFSET + zone / 2, cardLeft, cardWidth, narrow, angle,
     answersWidth: narrow ? 326 : 440,
   };
 }
 
-/** @typedef {ReturnType<typeof shapeLayout>} ShapeLayout */
+/** @typedef {ReturnType<typeof shapeLayout> | ReturnType<typeof stackedLayout>} ShapeLayout */
 
 /**
  * @param {ShapeLayout} layout
  * @param {{ natural: number, answers: number }} card
  */
-export function cardHeight({ zone }, { natural, answers }) {
+export function cardHeight({ stacked, zone, bottom, stageTop }, { natural, answers }) {
+  if (stacked) return Math.min(bottom - stageTop, Math.ceil(natural / 2) * 2);
   const least = answers >= 3 ? 600 : 452;
   return Math.min(zone, Math.max(least, Math.ceil(natural / 2) * 2));
 }
@@ -57,7 +92,8 @@ export function cardHeight({ zone }, { natural, answers }) {
  * @param {string} title
  * @param {string} body
  */
-export function titleSize({ narrow }, title, body) {
+export function titleSize({ stacked, narrow }, title, body) {
+  if (stacked) return title.length <= 90 && body.length <= 170 ? 29 : 24;
   if (title.length > 90) return narrow ? 23 : 27;
   if (body.length <= 170) return narrow ? 31 : 38;
   return narrow ? 27 : 31;
@@ -67,7 +103,8 @@ export function titleSize({ narrow }, title, body) {
  * @param {ShapeLayout} layout
  * @param {string} body
  */
-export function bodySize({ rowHeight }, body) {
+export function bodySize({ stacked, rowHeight }, body) {
+  if (stacked) return 16;
   if (body.length > 170) return 15;
   return rowHeight === SIZES.large.rowHeight ? 17.5 : 16;
 }
@@ -94,6 +131,7 @@ function goldSheen(from, rowEnd, to) {
  * @param {number} height of the card
  */
 export function outlinePaths(layout, height) {
+  if (layout.stacked) return tabPaths(layout, height);
   const { angle, gap, overlap, zone, rowHeight, axis, listLeft, listWidth, cardLeft, cardWidth } = layout;
   const left = listLeft - 12;
   const x0 = listLeft + listWidth;
@@ -124,5 +162,37 @@ export function outlinePaths(layout, height) {
       + `Q${left} ${n(low.edge)} ${left} ${n(low.edge - OUTER_RADIUS)}V${n(top.edge + OUTER_RADIUS)}Q${left} ${n(top.edge)} ${n(left + OUTER_RADIUS)} ${n(top.edge)}Z`,
     gold: `M${n(left + OUTER_RADIUS)} ${n(low.edge)}H${x0}${low.out}H${n(right - r)}`,
     ...goldSheen(left + OUTER_RADIUS, x0, n(low.end + 190)),
+  };
+}
+
+/**
+ * The card with the chosen question as a tab on its top left, whose right edge slopes down into
+ * it. The bottom stays where it is; the height moves the tab. A block without a heading has none.
+ * @param {ShapeLayout} layout
+ * @param {number} height of the card, tab included
+ */
+function tabPaths(layout, height) {
+  const { cardLeft, cardWidth, bottom, tab, tabWidth, angle } = layout;
+  const left = cardLeft;
+  const right = cardLeft + cardWidth;
+  const top = bottom - height;
+  const body = top + tab;
+  const r = TAB_RADIUS;
+  const run = tab / Math.tan(angle);
+  const end = left + tabWidth - run;
+  const d = tab ? r * Math.tan(angle / 2) : 0;
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const slope = tab ? `L${n(end - d)} ${n(top)}Q${n(end)} ${n(top)} ${n(end + d * cos)} ${n(top + d * sin)}`
+    + `L${n(end + run - d * cos)} ${n(body - d * sin)}Q${n(end + run)} ${n(body)} ${n(end + run + d)} ${n(body)}` : '';
+  const head = `M${n(left + r)} ${n(top)}`;
+  return {
+    fill: `${head}${slope}H${n(right - r)}Q${n(right)} ${n(body)} ${n(right)} ${n(body + r)}V${n(bottom - r)}`
+      + `Q${n(right)} ${n(bottom)} ${n(right - r)} ${n(bottom)}H${n(left + r)}Q${n(left)} ${n(bottom)} ${n(left)} ${n(bottom - r)}`
+      + `V${n(top + r)}Q${n(left)} ${n(top)} ${n(left + r)} ${n(top)}Z`,
+    gold: `${head}${slope}H${n(right - r)}`,
+    goldFrom: left + r, goldTo: right - r,
+    goldStops: /** @type {[number, 'line' | 'f1' | 'f2'][]} */ (
+      [[0, 'line'], [0.06, 'f1'], [0.35, 'f2'], [0.7, 'f1'], [1, 'line']]),
   };
 }

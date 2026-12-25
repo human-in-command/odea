@@ -27,7 +27,7 @@ const question = { request_id: 41, thread_id: 3, thread_subject: 'S', author_han
 async function modules() {
   const { ptState } = await import('../../../web/js/for-you/for-you-shared.js');
   const { ptQuestion } = await import('../../../web/js/for-you/for-you-questions.js');
-  const { drawStack } = await import('../../../web/js/for-you/for-you-stack.js');
+  const { drawCard } = await import('../../../web/js/for-you/for-you-card.js');
   ptState.done.clear();
   ptState.failed.clear();
   ptState.inFlight.clear();
@@ -35,7 +35,7 @@ async function modules() {
   ptState.current = null;
   Object.assign(ptState.callbacks, { ptQuestion, ptWithdrawnHere: (rid) => ptState.done.add(rid),
     followingRow: () => null, leaveFor: () => {} });
-  return { ptState, ptQuestion, drawStack };
+  return { ptState, ptQuestion, drawCard };
 }
 
 test('a failed send keeps the words and says "Retry"; the retry reads first', async () => {
@@ -87,13 +87,13 @@ test('already answered: "For You" moves on, the thread keeps the question under 
 test('"Next", "Later" and a failed card go through the frieze and its label', async () => {
   const { dom, restore } = installDom();
   try {
-    const { ptState, drawStack } = await modules();
+    const { ptState, drawCard } = await modules();
     const opened = [];
     Object.assign(ptState.callbacks, { followingRow: (rid) => `q${rid + 1}`, leaveFor: (key) => opened.push(key) });
     ptState.data = { questions: [question, { ...question, request_id: 42 }] };
-    ptState.failed.set(41, { kind: 'not_sent', error: null });
+    ptState.failed.set(42, { kind: 'not_sent', error: null });
     const zone = dom.makeEl('div');
-    drawStack(zone);
+    drawCard(zone);
     const card = zone.querySelector('.pt-card.above');
     assert.equal(card.querySelector('.pt-reply .btn.primary span').textContent, 'Retry');
     press(zone.querySelector('.pt-g.suiv'));

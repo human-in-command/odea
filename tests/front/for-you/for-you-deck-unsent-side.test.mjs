@@ -6,7 +6,7 @@ installDom();
 globalThis.window.addEventListener ??= () => {};
 globalThis.addEventListener ??= () => {};
 globalThis.removeEventListener ??= () => {};
-const { dressCard } = await import('../../../web/js/for-you/for-you-card.js');
+const { dressCard } = await import('../../../web/js/for-you/for-you-card-dress.js');
 
 test('the unsent remarks of a deck stand in the answer column, above its open button', () => {
   const { dom, restore } = installDom();

@@ -39,6 +39,10 @@ test('the event for read panels draws the open shape again, and hides it when no
   }
 });
 
+test('a card that grew is drawn again too (#2362)', () => {
+  assert.equal(typeof handlers['pt-card-grew'], 'function');
+});
+
 test('a read that comes during a motion waits for its end instead of drawing under it', async () => {
   const { play, halt } = await import('../../../web/js/for-you/for-you-motion.js');
   const { dom: d } = installDom();
