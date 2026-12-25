@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"github.com/jackc/pgx/v5"
 	"odea/server/internal/domain"
+	contentports "odea/server/internal/ports/content"
 	"time"
 )
 
@@ -282,6 +283,16 @@ func rewriteBlockForRound(ctx context.Context, q Querier, b *domain.Block, targe
 	}
 }
 
+func remarksOfRound(remarks []domain.BlockRemark, round int) []domain.BlockRemark {
+	out := make([]domain.BlockRemark, 0, len(remarks))
+	for _, rm := range remarks {
+		if max(rm.Round, 1) == round {
+			out = append(out, rm)
+		}
+	}
+	return out
+}
+
 func (r *ContentRepo) GetDeckForRound(ctx context.Context, threadID, deckID int64, includeArchived bool, requestedRound int) (domain.Deck, []domain.DeckRoundSummary, error) {
 	deck, err := r.GetDeck(ctx, threadID, deckID, includeArchived)
 	if err != nil {
@@ -316,6 +327,13 @@ func (r *ContentRepo) GetDeckForRound(ctx context.Context, threadID, deckID int6
 			return domain.Deck{}, nil, err
 		}
 		deck.Title, deck.Question, deck.Nature = record.title, record.question, record.nature
+		if deck.State == string(domain.DeckStateDraft) && targetRound == deck.Round-1 {
+			humans, err := humanAuthors(ctx, q, current)
+			if err != nil {
+				return domain.Deck{}, nil, err
+			}
+			deck.Blocks = domain.WithReaderGestures(deck.Blocks, current, humans)
+		}
 	}
 
 	filteredBlocks := make([]domain.Block, 0, len(deck.Blocks))
@@ -328,18 +346,13 @@ func (r *ContentRepo) GetDeckForRound(ctx context.Context, threadID, deckID int6
 				rewriteBlockForRound(ctx, q, &b, targetRound)
 			}
 		}
-		remFiltered := make([]domain.BlockRemark, 0, len(b.Remarks))
-		for _, rm := range b.Remarks {
-			rRnd := rm.Round
-			if rRnd <= 0 {
-				rRnd = 1
-			}
-			if rRnd == targetRound {
-				remFiltered = append(remFiltered, rm)
-			}
-		}
-		b.Remarks = remFiltered
+		b.Remarks = remarksOfRound(b.Remarks, targetRound)
 		filteredBlocks = append(filteredBlocks, b)
+	}
+	if targetRound < deck.Round {
+		if err := applyRoundAnswers(ctx, q, deckID, targetRound, filteredBlocks); err != nil {
+			return domain.Deck{}, nil, err
+		}
 	}
 	deck.Blocks = filteredBlocks
 
@@ -362,6 +375,35 @@ func (r *ContentRepo) OpenNextRoundIfReviewed(ctx context.Context, deckID int64)
 		return false, fmt.Errorf("open the next round of deck %d: %w", deckID, err)
 	}
 	return tag.RowsAffected() > 0, nil
+}
+
+func (r *ContentRepo) LockDeckVersion(ctx context.Context, deckID int64) (contentports.DeckVersion, error) {
+	var v contentports.DeckVersion
+	q := QuerierFromContext(ctx, r.pool)
+	if _, err := q.Exec(ctx, `SELECT 1 FROM decks WHERE id = $1 FOR UPDATE`, deckID); err != nil {
+		return v, fmt.Errorf("lock deck %d: %w", deckID, err)
+	}
+	err := q.QueryRow(ctx, `
+		SELECT d.state, d.round, d.audience = 'agents',
+		       EXISTS (SELECT 1 FROM deck_reads r
+		               WHERE r.deck_id = d.id AND r.seen_at > COALESCE(d.ready_at, d.created_at)),
+		       EXISTS (SELECT 1 FROM block_versions bv
+		               JOIN blocks b ON b.id = bv.block_id
+		               JOIN agents a ON a.id = bv.by_agent
+		               WHERE b.deck_id = d.id AND bv.round = d.round AND bv.operation = 'status'
+		                 AND bv.at > COALESCE(d.ready_at, d.created_at)
+		                 AND a.agent_type = 'human'
+		                 AND COALESCE(bv.status, '') NOT IN ('', 'to_review', 'a_voir')),
+		       EXISTS (SELECT 1 FROM block_remarks br
+		               JOIN agents a ON a.id = br.by_agent
+		               WHERE br.deck_id = d.id AND br.round = d.round AND a.agent_type = 'human')
+		FROM decks d
+		WHERE d.id = $1
+	`, deckID).Scan(&v.State, &v.Round, &v.Seen.ForAgents, &v.Seen.Read, &v.Seen.HasChoice, &v.Seen.HasHumanRem)
+	if err != nil {
+		return v, fmt.Errorf("lock the version of deck %d: %w", deckID, err)
+	}
+	return v, nil
 }
 
 func (r *ContentRepo) AdvanceDeckToNextRound(ctx context.Context, deckID int64) (int, error) {

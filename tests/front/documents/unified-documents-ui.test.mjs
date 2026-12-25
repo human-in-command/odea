@@ -39,7 +39,6 @@ import {
   filterBy,
 } from '../../../web/js/documents/all-documents-pure.js';
 import {
-  deckRoundTabs,
   isDeckLine,
 } from '../../../web/js/decks/decks-pure.js';
 
@@ -255,25 +254,6 @@ test('viewer choice shortcuts map G/R/E for default 3 choices and 1-4 for custom
   assert.equal(viewerKeyStroke('e', customChoices), null);
 });
 
-
-test('deckRoundTabs returns tabs only for multi-round documents', () => {
-  assert.deepEqual(deckRoundTabs({ round: 1, rounds: [{ n: 1 }] }), []);
-  const tabs = deckRoundTabs({
-    round: 2,
-    state: 'ready',
-    rounds: [
-      { n: 1, ready_at: '2026-12-01T10:00:00Z', reviewed_at: '2026-12-01T11:00:00Z' },
-      { n: 2, ready_at: '2026-12-02T10:00:00Z', reviewed_at: null },
-    ],
-  });
-  assert.equal(tabs.length, 2);
-  assert.equal(tabs[0].n, 1);
-  assert.equal(tabs[0].reviewed, true);
-  assert.equal(tabs[0].current, false);
-  assert.equal(tabs[1].n, 2);
-  assert.equal(tabs[1].reviewed, false);
-  assert.equal(tabs[1].current, true);
-});
 
 test('document preview helpers extract preview_attachment_ids, excerpt, and filter by content type', () => {
   assert.deepEqual(CONTENT_TYPES.map((c) => c.cle), ['', 'images', 'text', 'files']);

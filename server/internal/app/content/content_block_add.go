@@ -101,23 +101,6 @@ func (s *Service) addBlockDeck(ctx context.Context, actor domain.Actor, threadID
 	return deck, nil
 }
 
-// addBlockRound returns the round a new block lands in, advancing a reviewed
-// deck to its next round first.
-func (s *Service) addBlockRound(ctx context.Context, deck domain.Deck) (int, error) {
-	blockRound := deck.Round
-	if blockRound <= 0 {
-		blockRound = 1
-	}
-	if deck.State == "reviewed" {
-		nextRound, err := s.stores.DeckLifecycle.AdvanceDeckToNextRound(ctx, deck.ID)
-		if err != nil {
-			return 0, err
-		}
-		blockRound = nextRound
-	}
-	return blockRound, nil
-}
-
 func (s *Service) ensureAddBlockAttachment(ctx context.Context, threadID int64, attIDPtr *int64) error {
 	if attIDPtr == nil {
 		return nil

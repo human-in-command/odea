@@ -22,6 +22,7 @@ type fileRemarkPrep struct {
 	deck    domain.Deck
 	remarks []domain.BlockRemark
 	silent  bool // nothing to tell: no message and no line to the authors
+	unsaid  bool
 }
 
 func parseUniqueDocumentIDs(r *http.Request) ([]int64, error) {
@@ -82,6 +83,7 @@ func (h *Handler) loadFileRemarkPreps(
 	ctx context.Context,
 	actor domain.Actor,
 	orderedKnown []DeckInboxItem,
+	named *int,
 ) (int64, string, map[int64]fileRemarkPrep, error) {
 	remarkPreps := make(map[int64]fileRemarkPrep)
 	if !hasEligibleOpenHumanDeck(orderedKnown) || h.deps.ContentActions == nil || h.deps.LookupDeckActor == nil || h.deps.LoadThreadForDeckAction == nil {
@@ -104,18 +106,20 @@ func (h *Handler) loadFileRemarkPreps(
 		if dErr != nil {
 			continue
 		}
+		deck, dErr = h.deps.ContentActions.DeckOnScreen(ctx, actor, it.DeckThreadID(), deck, named)
+		if dErr != nil {
+			return 0, "", nil, dErr
+		}
 		remarks, tells, rErr := h.deps.ContentActions.DeckExit(ctx, actor, deck, it.DeckThreadID(), humanIDs)
 		if rErr != nil {
 			return 0, "", nil, rErr
-		}
-		if tells && len(remarks) == 0 {
-			continue
 		}
 		remarkPreps[it.DeckRowID()] = fileRemarkPrep{
 			thread:  th,
 			deck:    deck,
 			remarks: remarks,
 			silent:  !tells,
+			unsaid:  tells && len(remarks) == 0 && (deck.Earlier == nil || len(deck.Earlier.Choices) == 0),
 		}
 	}
 	return humanAgentID, whoName, remarkPreps, nil
@@ -125,10 +129,11 @@ func (h *Handler) prepareUIFileDocumentInputs(
 	ctx context.Context,
 	actor domain.Actor,
 	orderedKnown []DeckInboxItem,
-) ([]FileDocumentItem, error) {
-	humanAgentID, whoName, remarkPreps, err := h.loadFileRemarkPreps(ctx, actor, orderedKnown)
+	named *int,
+) ([]FileDocumentItem, map[int64]domain.Deck, error) {
+	humanAgentID, whoName, remarkPreps, err := h.loadFileRemarkPreps(ctx, actor, orderedKnown, named)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	out := make([]FileDocumentItem, 0, len(orderedKnown))
 	for _, it := range orderedKnown {
@@ -138,21 +143,23 @@ func (h *Handler) prepareUIFileDocumentInputs(
 			ThreadID:        it.DeckThreadID(),
 			AlreadyFiled:    it.DeckStateValue() == "filed",
 			NotifyImmediate: notifyImmediate,
+			Version:         domain.ReaderRound(it.row.DeckState, it.row.Round, named),
 		}
 		if !item.AlreadyFiled {
-			if prep, ok := remarkPreps[it.DeckRowID()]; ok && !prep.silent {
+			if prep, ok := remarkPreps[it.DeckRowID()]; ok && !prep.silent && !prep.unsaid {
 				item.RecordNotification = true
 				content, eventData, emit := h.deps.ContentActions.BuildDeckReviewExitMessage(prep.thread.ID, prep.deck, whoName, prep.remarks)
 				if emit {
 					_, rawEventData, err := domain.EncodeEventFields(eventData)
 					if err != nil {
-						return nil, fmt.Errorf("encode review exit event: %w", err)
+						return nil, nil, fmt.Errorf("encode review exit event: %w", err)
 					}
 					item.SystemMessage = &FileDeckSystemMessage{
 						Thread:        prep.thread,
 						CausedByAgent: humanAgentID,
 						Content:       content,
 						EventData:     rawEventData,
+						EarlierOnly:   eventData.EarlierOnly,
 					}
 				}
 			} else if notifyImmediate && !prep.silent {
@@ -161,13 +168,18 @@ func (h *Handler) prepareUIFileDocumentInputs(
 		}
 		out = append(out, item)
 	}
-	return out, nil
+	filed := make(map[int64]domain.Deck, len(remarkPreps))
+	for id, prep := range remarkPreps {
+		filed[id] = prep.deck
+	}
+	return out, filed, nil
 }
 
 func (h *Handler) dispatchFiledDeckNotifications(
 	ctx context.Context,
 	actor domain.Actor,
 	notifications []FileDocumentNotification,
+	filed map[int64]domain.Deck,
 ) []string {
 	woken := make([]string, 0)
 	for _, n := range notifications {
@@ -179,7 +191,7 @@ func (h *Handler) dispatchFiledDeckNotifications(
 			h.WakeHibernatedThread(ctx, n.ThreadID)
 		}
 		if h.deps.ContentActions != nil {
-			if names, err := h.deps.ContentActions.WarnDeckEnd(ctx, actor, n.ThreadID, n.DeckID); err == nil {
+			if names, err := h.deps.ContentActions.WarnDeckEnd(ctx, actor, n.ThreadID, n.DeckID, filedDeck(filed, n.DeckID)); err == nil {
 				woken = append(woken, names...)
 			}
 		}
@@ -190,6 +202,7 @@ func (h *Handler) dispatchFiledDeckNotifications(
 type fileDocumentsResponseJSON struct {
 	Filed   []int64  `json:"filed"`
 	Already []int64  `json:"already"`
+	Newer   []int64  `json:"newer,omitempty"`
 	Unknown []int64  `json:"unknown"`
 	At      string   `json:"at"`
 	Woken   []string `json:"woken"`
@@ -238,8 +251,14 @@ func (h *Handler) HandleUIFileDocuments(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	named, err := versionFiled(r, wanted)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+
 	orderedKnown, unknown := orderKnownDeckItems(wanted, items)
-	fileItems, err := h.prepareUIFileDocumentInputs(r.Context(), actor, orderedKnown)
+	fileItems, filed, err := h.prepareUIFileDocumentInputs(r.Context(), actor, orderedKnown, named)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -250,10 +269,11 @@ func (h *Handler) HandleUIFileDocuments(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	woken := h.dispatchFiledDeckNotifications(r.Context(), actor, res.Notifications)
+	woken := h.dispatchFiledDeckNotifications(r.Context(), actor, res.Notifications, filed)
 	httpx.WriteJSON(w, http.StatusOK, fileDocumentsResponseJSON{
 		Filed:   res.Filed,
 		Already: res.Already,
+		Newer:   res.Newer,
 		Unknown: unknown,
 		At:      now.Format(time.RFC3339Nano),
 		Woken:   woken,
@@ -360,8 +380,17 @@ func (h *Handler) handleUIVisitDeck(w http.ResponseWriter, r *http.Request) {
 	}
 	news := newsByDeck[documentID]
 
+	var round *int
+	if r.URL.Query().Has("round") {
+		n, err := httpx.ParsePositiveInt(r.URL.Query().Get("round"), "round")
+		if err != nil {
+			httpx.WriteError(w, r, h.deps.Logger, err)
+			return
+		}
+		round = &n
+	}
 	now := h.deps.Clock.Now().UTC()
-	if _, err := h.deps.ContentActions.RecordUIDeckVisit(r.Context(), actor.UserID, documentID, news.HasAny(), now); err != nil {
+	if _, err := h.deps.ContentActions.RecordUIDeckVisit(r.Context(), actor.UserID, documentID, news.HasAny(), round, now); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
@@ -374,4 +403,22 @@ func (h *Handler) handleUIVisitDeck(w http.ResponseWriter, r *http.Request) {
 		OpenedAt:   nowISO,
 		News:       news.ToJSON(),
 	})
+}
+
+func filedDeck(filed map[int64]domain.Deck, id int64) *domain.Deck {
+	if d, ok := filed[id]; ok {
+		return &d
+	}
+	return nil
+}
+
+func versionFiled(r *http.Request, wanted []int64) (*int, error) {
+	if len(wanted) != 1 || !r.URL.Query().Has("round") {
+		return nil, nil
+	}
+	n, err := httpx.ParsePositiveInt(r.URL.Query().Get("round"), "round")
+	if err != nil {
+		return nil, err
+	}
+	return &n, nil
 }

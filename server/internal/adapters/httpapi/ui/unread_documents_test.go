@@ -49,7 +49,7 @@ func (b *documentsUnreadBridge) GetDeckBlocks(context.Context, domain.Actor, int
 	return nil, false
 }
 
-func (b *documentsUnreadBridge) DeckWaits(context.Context, []domain.Deck, map[int64]bool) (map[int64]domain.DeckWait, error) {
+func (b *documentsUnreadBridge) DeckWaits(context.Context, []domain.Deck, map[int64]bool, map[int64]domain.Deck) (map[int64]domain.DeckWait, error) {
 	return map[int64]domain.DeckWait{}, nil
 }
 
@@ -134,4 +134,12 @@ func TestDocumentsNamesAnUnreadProjectIndex(t *testing.T) {
 			}
 		})
 	}
+}
+
+func (*documentsUnreadBridge) VersionsReadUnderADraft(context.Context, []domain.Deck) (map[int64]domain.Deck, error) {
+	return nil, nil
+}
+
+func (*documentsUnreadBridge) DeckPreviewOf([]domain.Block) httpx.DeckPreview {
+	return httpx.DeckPreview{}
 }

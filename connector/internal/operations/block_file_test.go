@@ -47,7 +47,7 @@ func TestBlockAddFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(*calls) != 0 || len(*sends) != 1 {
+	if len(*calls) != 1 || (*calls)[0].method != "GET" || len(*sends) != 1 {
 		t.Fatalf("appels %+v, envois %d", *calls, len(*sends))
 	}
 	e := (*sends)[0]

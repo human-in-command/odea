@@ -136,6 +136,7 @@ const MODULES = [
   'decks/decks-screen-work.js',
   'decks/decks-screen.js',
   'decks/decks-table-pure.js',
+  'decks/decks-version-pure.js',
   'documents/all-documents-basics-pure.js',
   'documents/all-documents-batch-pure.js',
   'documents/all-documents-dates-pure.js',

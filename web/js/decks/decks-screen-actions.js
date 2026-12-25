@@ -17,6 +17,7 @@ import { documentFeedbackPath, pastLabel } from './decks-pure.js';
 import { pendingRemarkCount, roundAfterGesture } from './decks-round-pure.js';
 import { anchorToSend, choicesElsewhere, passageLeft, sendDeckAnswer } from './decks-answer-pure.js';
 import { IDENTITY_HUMAN, ic, shortName } from './decks-screen-shared.js';
+import { onVersion } from './decks-version-pure.js';
 
 /** @typedef {import('./decks-screen-work.js').DeckState} DeckState */
 /** @typedef {import('./decks-screen-work.js').DeckLocal} DeckLocal */
@@ -110,7 +111,7 @@ function createDocumentActions({ tid, docId, state, back, read, words, lineState
     try {
       // the lifecycle answer on archive, the deck on restore
       /** @type {DeckLifecycle | DeckWrite} */
-      const update = await api('POST', archivePath(tid, 'travail', docId, action));
+      const update = await api('POST', onVersion(archivePath(tid, 'travail', docId, action), state.doc?.round));
       if (state.unmounted) return;
       // the cast puts back the blocks of the screen as those of the document: the same blocks,
       // completed by the pure rules
@@ -163,7 +164,7 @@ function createDocumentActions({ tid, docId, state, back, read, words, lineState
  * @param {LinkedContext & { archiveAction: (action: 'archive') => void }} ctx
  */
 function createListActions({
-  tid, docId, state, back, lineState, setBanner, signalDoc, drawMenu, box, words, drawActions, actionError, archiveAction,
+  tid, docId, state, back, read, lineState, setBanner, signalDoc, drawMenu, box, words, drawActions, actionError, archiveAction,
 }) {
   // -- what the human does with it
   // -----------------------------------------------------------
@@ -193,7 +194,17 @@ function createListActions({
     if (state.busy) return false;
     state.busy = true;
     try {
-      await api('POST', listPath(action), { ids: [docId] });
+      /** @type {{ newer?: number[] } | undefined} */
+      const done = await api('POST', onVersion(listPath(action), state.doc?.round), { ids: [docId] });
+      if (done?.newer?.length) {
+        state.busy = false;
+        state.selectedRound = null;
+        state.heldRound = null;
+        state.doc = null;
+        state.sig = '';
+        read();
+        return false;
+      }
     } catch (e) {
       state.busy = false;
       if (!state.unmounted) actionError(/** @type {Failure} */ (e));
@@ -305,7 +316,7 @@ function createExitActions({ tid, docId, state, back, draw, signalDoc, brs, send
         postPanelRemark: sendPanelRemark,
         anchorOf: (/** @type {number} */ id) => anchorToSend(state.cardPassage, id, state.typedAnchors.get(id)),
         postRemark: (text) => sendRemark(null, null, text),
-        postFeedback: () => api('POST', documentFeedbackPath(tid, docId), { action: 'send' }),
+        postFeedback: () => api('POST', onVersion(documentFeedbackPath(tid, docId), state.doc?.round), { action: 'send' }),
       });
     } catch (e) {
       state.busy = false;

@@ -144,9 +144,14 @@ func (h *Handler) handleSetBlockStatus(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
+	round, ok := h.readerRound(w, r)
+	if !ok {
+		return
+	}
 	blk, err := h.deps.Content.SetBlockStatus(r.Context(), actor, threadID, blockID, contentapp.SetBlockStatusInput{
 		Status:  body.Status,
 		Version: body.Version,
+		Round:   round,
 	})
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)

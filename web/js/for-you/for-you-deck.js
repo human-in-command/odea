@@ -12,13 +12,14 @@ import { t } from '../i18n/i18n.js';
 import { initials } from '../core/formats-pure.js';
 import { thumbnail } from '../attachments/attachments.js';
 import { pendingRemarkCount } from '../decks/decks-round-pure.js';
+import { shownBlocks } from '../decks/decks-version-pure.js';
 import { deckBlockImageIds, deckBoardCount, deckExcerpt, deckImageMarks, deckKindKey, deckPanels, deckPreviewIds, thumbWindow } from './for-you-deck-pure.js';
 import { forYouCorner, threadBut } from './for-you-shared.js';
 
 /** @typedef {import('./for-you-deck-pure.js').DeckEntry} DeckEntry */
 /** @typedef {import('./for-you-deck-pure.js').Deck} Deck */
 /** @typedef {import('../decks/decks-blocks-pure.js').DeckBlock} DeckBlock */
-/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3DeckDetailResponse} DeckDetail */
+/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UIDeckDetailResponse} DeckDetail */
 
 /** The main action of the card: what it opens, said by the reading rule of the kind.
  * @param {Deck} deck
@@ -78,10 +79,10 @@ function deckThumbs(entry, path) {
   return {
     el: slot,
     count: initial.length,
-    setDoc: (/** @type {DeckBlock[] | null | undefined} */ blocks, /** @type {Map<number, { panel: number, caption: string }>} */ found) => {
+    setDoc: (/** @type {DeckBlock[] | null | undefined} */ blocks, /** @type {Map<number, { panel: number, caption: string }>} */ found, /** @type {boolean} */ hides) => {
       const all = deckBlockImageIds(blocks);
       marks = found;
-      if (all.length) show(all);
+      if (all.length || hides) show(all);
       for (const [id, label] of labels) label.textContent = captionOf(id);
     },
   };
@@ -151,10 +152,11 @@ export function deckCard(entry) {
   const panels = h('ul', { class: 'pt-dk-panels' });
   const unsent = h('p', { class: 'pt-dk-unsent' });
   loadDoc(entry, (doc) => {
-    const blocks = /** @type {DeckBlock[]} */ (/** @type {unknown} */ (doc.blocks || []));
+    const all = /** @type {DeckBlock[]} */ (/** @type {unknown} */ (doc.blocks || []));
+    const blocks = shownBlocks(all, doc.version_view, null);
     facts.setBoards(blocks);
     panels.replaceChildren(...panelRows(blocks));
-    thumbs.setDoc(blocks, deckImageMarks(blocks));
+    thumbs.setDoc(blocks, deckImageMarks(blocks), blocks.length < all.length);
     const pending = pendingRemarkCount(/** @type {any} */ (doc));
     unsent.textContent = pending ? tn('pt.deck_unsent', pending) : '';
     window.dispatchEvent(new Event('pt-boards-read'));

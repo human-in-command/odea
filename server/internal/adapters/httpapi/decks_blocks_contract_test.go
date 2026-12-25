@@ -264,6 +264,25 @@ func TestDecksBlocksAndRearmGatewayContractsPostgres(t *testing.T) {
 		t.Fatalf("edit text block: status=%d body=%s", recEditText.Code, recEditText.Body.String())
 	}
 
+	textSeenBy := func(actor domain.Actor) map[string]any {
+		t.Helper()
+		rec := call(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/decks/%d", threadID, deckID), actor, nil)
+		var out map[string]any
+		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil || rec.Code != http.StatusOK {
+			t.Fatalf("get deck: status=%d body=%s", rec.Code, rec.Body.String())
+		}
+		return out["blocks"].([]any)[0].(map[string]any)
+	}
+	if b := textSeenBy(agentActor); b["previous_verdict"] == nil {
+		t.Fatalf("the author sees no previous_verdict on the revised block: %v", b)
+	}
+	if b := textSeenBy(opActor); b["content"] != "Initial paragraph for review." || b["status"] != "yes" {
+		t.Fatalf("the reader's version moved before delivery: %v", b)
+	}
+	if rec := call(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks/%d/ready", threadID, deckID), agentActor, nil); rec.Code != http.StatusOK {
+		t.Fatalf("deliver version 2: status=%d body=%s", rec.Code, rec.Body.String())
+	}
+
 	// Undecided v3 should surface previous_verdict.
 	recDeckV3 := call(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/decks/%d", threadID, deckID), opActor, nil)
 	if recDeckV3.Code != http.StatusOK {

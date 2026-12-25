@@ -6,6 +6,9 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"odea/server/internal/adapters/postgres"
+	"odea/server/internal/domain"
 )
 
 func TestDeckFiledWithUnsentRemarkIsAnswered(t *testing.T) {
@@ -33,6 +36,35 @@ func TestDeckFiledWithUnsentRemarkIsAnswered(t *testing.T) {
 				t.Fatalf("signal = %q", line)
 			}
 		})
+	}
+}
+
+func TestFilingTheVersionOnScreenTellsTheAuthorAboutThatVersion(t *testing.T) {
+	e := newDocNotifyEnv(t)
+	ctx := context.Background()
+	deckID := e.seedDeck(t, e.threadID, "First", "decide", "human")
+	text := "Option A"
+	block, err := postgres.NewContentRepo(e.pool).CreateBlock(ctx, domain.Block{DeckID: deckID, ThreadID: e.threadID, Type: "text", Content: &text,
+		Choices: []domain.DeckChoice{{Key: "kept", Label: "Kept"}, {Key: "discarded", Label: "Discarded"}}, CreatedBy: e.authorID, OwnerAgent: e.authorID}, e.now)
+	if err != nil {
+		t.Fatalf("add block: %v", err)
+	}
+	path := "/api/v3/ui/threads/" + strconv.FormatInt(e.threadID, 10) + "/blocks/" + strconv.FormatInt(block.ID, 10) + "/status"
+	if code, out := e.do(t, http.MethodPost, path, map[string]any{"status": "kept", "version": block.Version}); code != http.StatusOK {
+		t.Fatalf("choose status=%d body=%v", code, out)
+	}
+	if _, err := e.pool.Exec(ctx, `UPDATE decks SET round = 2, title = 'Second' WHERE id = $1`, deckID); err != nil {
+		t.Fatalf("deliver version 2: %v", err)
+	}
+	if code, out := e.do(t, http.MethodPost, "/api/v3/ui/documents/file?round=1", map[string]any{"ids": []int64{deckID}}); code != http.StatusOK {
+		t.Fatalf("file status=%d body=%v", code, out)
+	}
+	crumbs := e.breadcrumbsFor(t, e.authorID)
+	if len(crumbs) == 0 {
+		t.Fatal("the author got no signal")
+	}
+	if line := crumbs[len(crumbs)-1].Line; !strings.Contains(line, "on v1, v2 out") || strings.Contains(line, "without answering") {
+		t.Fatalf("signal = %q", line)
 	}
 }
 

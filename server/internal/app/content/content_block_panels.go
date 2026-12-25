@@ -59,6 +59,21 @@ func (s *Service) askPanelAgain(ctx context.Context, contentID, agentID int64, s
 	return s.stores.BlockPanels.ReopenBlockPanel(ctx, panel.ID, domain.UndecidedBlockStatus(choices), agentID, sessionID, now)
 }
 
+// askPanelAgainForAuthor follows an author's content added, archived or restored: the same
+// rule as an edited content. The reader's own gesture keeps their choice (#2407).
+func (s *Service) askPanelAgainForAuthor(ctx context.Context, actor domain.Actor, deckID, contentID, agentID int64, sessionID *int64, now time.Time) error {
+	if actor.Kind == domain.ActorOperator {
+		return nil
+	}
+	v, err := s.stores.DeckLifecycle.LockDeckVersion(ctx, deckID)
+	if err != nil {
+		return err
+	}
+	delivered := v.State != domain.DeckStateDraft || v.Round > 1
+	return s.askPanelAgain(ctx, contentID, agentID, sessionID, now,
+		func(status string, choices []domain.DeckChoice) bool { return delivered || sentBack(status, choices) })
+}
+
 // sentBack: a verdict that sent the panel back to its author.
 func sentBack(status string, choices []domain.DeckChoice) bool {
 	return domain.ChoiceResumes(status, choices)

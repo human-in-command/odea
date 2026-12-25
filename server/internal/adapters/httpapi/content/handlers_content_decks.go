@@ -247,6 +247,12 @@ func (h *Handler) handleListDecks(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
+	if actor.Kind == domain.ActorOperator {
+		if err := h.listDraftsAsRead(r.Context(), list, blockStatsByDeck, previewsByDeck); err != nil {
+			httpx.WriteError(w, r, h.deps.Logger, err)
+			return
+		}
+	}
 	h.maskDecksForViewer(r.Context(), actor.UserID, list)
 	turns := make(map[int64]domain.DeckTurn, len(list))
 	for _, dk := range list {
@@ -286,7 +292,23 @@ func (h *Handler) handleUIGetDeck(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	actor, _ := httpx.ActorFromContext(r.Context())
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	view, err := h.deps.Content.DeckVersionView(r.Context(), actor, threadID, deck, versionAsked(r, detail.Round))
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	if view != nil {
+		shown := deck
+		shown.Blocks = domain.VisibleBlocks(deck.Blocks, view)
+		detail.ToReview = domain.AwaitedDecisions(shown.Blocks)
+	}
 	httpx.WriteJSON(w, http.StatusOK, uiDeckDetailResponse{
+		VersionView:        versionViewToJSON(view),
 		DeckDetailResponse: detail,
 		OriginAnswerable:   h.originAnswerable(r, actor, deck),
 	})
@@ -426,7 +448,7 @@ func (h *Handler) buildDeckDetail(r *http.Request, actor domain.Actor, threadID 
 	if refs := h.reads().ResolveTextRefs(r.Context(), actor, refTexts...); refs != nil {
 		detail.Refs = refs
 	}
-	pending, err := h.lookupDeckPendingRemarks(r.Context(), actor, threadID, deck.ID)
+	pending, err := h.lookupDeckPendingRemarks(r.Context(), actor, threadID, deck)
 	if err != nil {
 		return deckDetailResponse{}, err
 	}
@@ -522,4 +544,40 @@ func deckListRows(
 		items = append(items, item)
 	}
 	return items
+}
+
+func versionAsked(r *http.Request, current int) int {
+	if asked := httpx.QueryInt(r, "round", 0); asked > 0 && asked < current {
+		return asked
+	}
+	return current
+}
+
+func versionViewToJSON(view *domain.DeckVersionView) *apiv3.DeckVersionView {
+	if view == nil {
+		return nil
+	}
+	out := &apiv3.DeckVersionView{Since: view.Since, Hidden: view.Hidden, Removed: []apiv3.DeckRemovedPanel{}}
+	for _, p := range view.Removed {
+		out.Removed = append(out.Removed, apiv3.DeckRemovedPanel{ID: p.ID, Excerpt: p.Excerpt})
+	}
+	return out
+}
+
+func (h *Handler) listDraftsAsRead(ctx context.Context, list []domain.Deck, stats map[int64]deckBlockStats, previews map[int64]DeckPreview) error {
+	read, err := h.deps.Content.VersionsReadUnderADraft(ctx, list)
+	if err != nil {
+		return err
+	}
+	for i := range list {
+		past, ok := read[list[i].ID]
+		if !ok {
+			continue
+		}
+		list[i].Title, list[i].Question, list[i].Nature = past.Title, past.Question, past.Nature
+		st := stats[list[i].ID]
+		st.blockCount, st.toReview, st.maxUpdated = len(past.Blocks), domain.OpenChoices(past.Blocks), list[i].ReadyAt
+		stats[list[i].ID], previews[list[i].ID] = st, DeckPreviewOf(past.Blocks)
+	}
+	return nil
 }

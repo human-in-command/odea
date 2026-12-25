@@ -49,7 +49,7 @@ func (s *Service) LoadDeckRemarkPage(ctx context.Context, actor domain.Actor, th
 // AddDeckGlobalRemark appends a deck-wide remark in the round the human reads
 // (see domain.DeckReviewClose): the deck's round, or the last delivered round
 // while a later round is a draft (#1900).
-func (s *Service) AddDeckGlobalRemark(ctx context.Context, deckID, threadID int64, rawBody string, byAgent int64, bySession *int64) (AddDeckGlobalRemarkResult, error) {
+func (s *Service) AddDeckGlobalRemark(ctx context.Context, deckID, threadID int64, rawBody string, byAgent int64, bySession *int64, round *int) (AddDeckGlobalRemarkResult, error) {
 	text := strings.TrimSpace(rawBody)
 	if text == "" || utf8.RuneCountInString(text) > domain.RemarkBodyMaxLen {
 		return AddDeckGlobalRemarkResult{}, domain.InvalidInput(apiv3.CodeInvalidField, "Remark body must be 1..200,000 characters.", "Provide a non-empty remark body.")
@@ -59,7 +59,7 @@ func (s *Service) AddDeckGlobalRemark(ctx context.Context, deckID, threadID int6
 	if err != nil {
 		return AddDeckGlobalRemarkResult{}, err
 	}
-	readRound, _ := domain.DeckReviewClose(dk.State, dk.Round)
+	readRound := domain.ReaderRound(dk.State, dk.Round, round)
 	remarkID, remarkRound, err := s.stores.RemarkWrites.InsertDeckGlobalRemark(ctx, deckID, threadID, readRound, text, byAgent, bySession, now)
 	if err != nil {
 		return AddDeckGlobalRemarkResult{}, err
@@ -133,19 +133,16 @@ func (s *Service) LoadOpenHumanDeckRemarks(ctx context.Context, deckID, threadID
 	return myRemarks, nil
 }
 
-// DeckRoundRemarks returns the open remarks of the human that the next feedback of a
-// deck carries: those written since the deck's last feedback gesture, whatever the
-// visit or the device they came from. The feedback and the deck read model both read it.
-func (s *Service) DeckRoundRemarks(ctx context.Context, actor domain.Actor, deckID, threadID int64, humanAgentIDs []int64) ([]domain.BlockRemark, error) {
+func (s *Service) DeckRoundRemarks(ctx context.Context, actor domain.Actor, deckID, threadID int64, humanAgentIDs []int64, upTo int) ([]domain.BlockRemark, error) {
 	open, err := s.LoadOpenHumanDeckRemarks(ctx, deckID, threadID, humanAgentIDs, nil)
 	if err != nil {
 		return nil, err
 	}
-	since, err := s.LastDeckFeedbackAt(ctx, actor, threadID, deckID)
+	sends, err := s.DeckFeedbackSends(ctx, actor, threadID, deckID)
 	if err != nil {
 		return nil, err
 	}
-	return domain.DeckRoundRemarks(open, since), nil
+	return domain.DeckRoundRemarks(open, sends, upTo), nil
 }
 
 func (s *Service) DeckExit(ctx context.Context, actor domain.Actor, deck domain.Deck, threadID int64, humanAgentIDs []int64) ([]domain.BlockRemark, bool, error) {
@@ -153,10 +150,11 @@ func (s *Service) DeckExit(ctx context.Context, actor domain.Actor, deck domain.
 	if err != nil {
 		return nil, false, err
 	}
-	since, err := s.LastDeckFeedbackAt(ctx, actor, threadID, deck.ID)
+	sends, err := s.DeckFeedbackSends(ctx, actor, threadID, deck.ID)
 	if err != nil {
 		return nil, false, err
 	}
-	remarks, tells := domain.DeckExit(deck, open, humanAgentIDs, since)
+	upTo := domain.ReaderRound(deck.State, deck.Round, nil)
+	remarks, tells := domain.DeckExit(deck, open, humanAgentIDs, sends, upTo)
 	return remarks, tells, nil
 }

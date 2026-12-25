@@ -3,6 +3,8 @@ package content
 import (
 	"context"
 	"time"
+
+	"odea/server/internal/domain"
 )
 
 // ThreadParticipantEndpoint identifies a machine and user channel for a thread
@@ -25,6 +27,6 @@ type SupportRepository interface {
 	GetThreadOwnerUserID(ctx context.Context, threadID int64) (*int64, error)
 	GetThreadWakeupOwnerAndTeam(ctx context.Context, threadID int64) (*int64, *int64, error)
 	ListThreadParticipantEndpoints(ctx context.Context, threadID int64) ([]ThreadParticipantEndpoint, error)
-	GetLatestDeckFeedbackTimestamp(ctx context.Context, deckID int64, threadIDs []int64) (time.Time, bool, error)
+	ListDeckFeedbackSends(ctx context.Context, deckID int64, threadIDs []int64) ([]domain.DeckSend, error)
 	ListDeckBlocksModifiedAfter(ctx context.Context, deckID int64, after time.Time) ([]int64, error)
 }

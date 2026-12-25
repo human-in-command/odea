@@ -388,16 +388,6 @@ func (r *ContentRepo) BlockAttachmentVisible(ctx context.Context, attachmentID, 
 	return exists, nil
 }
 
-func (r *ContentRepo) AdvanceDeckRoundOnBlockEdit(ctx context.Context, deckID int64, round int) error {
-	q := QuerierFromContext(ctx, r.pool)
-	if _, err := q.Exec(ctx, `
-		UPDATE decks SET round = $1, state = 'draft' WHERE id = $2
-	`, round, deckID); err != nil {
-		return fmt.Errorf("advance deck round on block edit: %w", err)
-	}
-	return nil
-}
-
 func (r *ContentRepo) UpdateBlockEdit(ctx context.Context, u contentports.BlockEditUpdate) error {
 	q := QuerierFromContext(ctx, r.pool)
 	if _, err := q.Exec(ctx, `

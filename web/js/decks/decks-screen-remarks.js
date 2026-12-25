@@ -14,6 +14,7 @@ import { roundAfterRemark } from './decks-round-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { quoteTooLong, messagesLabel, tooLongLabel, squeeze, remarkBody } from './decks-pure.js';
 import { IDENTITY_HUMAN, abbreviate } from './decks-screen-shared.js';
+import { onVersion } from './decks-version-pure.js';
 
 /** @typedef {import('./decks-screen-shared.js').DeckDeps} DeckDeps */
 
@@ -152,7 +153,7 @@ function drawCompositionOf(ctx) {
     showAck('');
     try {
       /** @type {Routes['POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/remarks'] | Routes['POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/remarks']} */
-      const r = await api('POST', remarkPath(tid, docId, onBlock ? b.id : null),
+      const r = await api('POST', onVersion(remarkPath(tid, docId, onBlock ? b.id : null), state.doc?.round),
         remarkBody(text, passage ? passage.anchor : null, { silent: true, auto_resume: onBlock && asksDecision(b) }));
       if (passage && state.cardPassage === passage) state.cardPassage = null;
       if (onBlock) {

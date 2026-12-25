@@ -30,16 +30,6 @@ import { commentedByHuman, withPanels } from './decks-blocks-pure.js';
  */
 
 /**
- * A round of a multi-round document, as the document gives it.
- * @typedef {{ n?: number, reviewed_at?: unknown, ready_at?: unknown }} RoundInfo
- */
-
-/**
- * A round tab: its number, whether it is the latest, and whether it is reviewed or ready.
- * @typedef {{ n: number, current: boolean, reviewed: boolean, ready: boolean }} RoundTab
- */
-
-/**
  * A remark as the single list of a document gives it, or as a block send returns it.
  * @typedef {{ id?: number, block?: number | null, block_id?: number | null, body?: string, author?: unknown, by?: unknown, created_at?: string | null, at?: string | null, anchor?: { quote?: unknown } | null, anchor_version?: number | null, anchor_state?: string | null, resolved_at?: string | null, resolved_by?: unknown }} RemarkSource
  */
@@ -154,46 +144,6 @@ export function isDeckLine(m) {
   return !!m && m.kind === 'system' && m.event === 'document'
     && !!(m.event_data && (m.event_data.deck || m.event_data.files || m.event_data.action === 'ready'))
     && !m.event_data.archive_action && !m.event_data.pin_action;
-}
-
-
-/**
- * Builds the list of round tabs for a multi-round document (`round > 1` or `rounds.length > 1`).
- * Returns `[]` for single-round documents.
- * @param {{ rounds?: RoundInfo[] | null, round?: number | null, state?: string | null } | null | undefined} doc
- * @param {number | null} [latestRoundOverride]
- * @param {RoundInfo[] | null} [roundsOverride]
- * @returns {RoundTab[]}
- */
-export function deckRoundTabs(doc, latestRoundOverride = null, roundsOverride = null) {
-  /** @type {RoundInfo[]} */
-  const rawRounds = Array.isArray(roundsOverride) && roundsOverride.length
-    ? roundsOverride
-    : (doc && Array.isArray(doc.rounds) ? doc.rounds : []);
-  const round = doc ? doc.round : null;
-  const docRound = typeof round === 'number' && Number.isInteger(round) && round > 0 ? round : 1;
-  const maxFromList = rawRounds.reduce((m, r) => Math.max(m, Number(r && r.n) || 0), 0);
-  const latest = Math.max(docRound, maxFromList, Number(latestRoundOverride) || 1);
-  if (latest <= 1 && rawRounds.length <= 1) return [];
-  /** @type {Map<number, RoundInfo>} */
-  const byN = new Map();
-  for (const r of rawRounds) {
-    const n = Number(r && r.n);
-    if (n > 0) byN.set(n, r);
-  }
-  /** @type {RoundTab[]} */
-  const tabs = [];
-  for (let n = 1; n <= latest; n += 1) {
-    /** @type {RoundInfo} */
-    const info = byN.get(n) || {};
-    tabs.push({
-      n,
-      current: n === latest,
-      reviewed: !!info.reviewed_at || (n < latest) || (n === latest && !!doc && doc.state === 'reviewed'),
-      ready: !!info.ready_at || (n === latest && !!doc && doc.state === 'ready'),
-    });
-  }
-  return tabs;
 }
 
 

@@ -9,6 +9,7 @@ import { api, clear, errorBox, h, when } from '../core/core.js';
 import { rememberRefs } from '../messages/messages.js';
 import { originThreadInfo, attachedThreadsList, lineState as listState, archiveBannerLabel, filedBannerLabel, wordsOf } from '../documents/documents-pure.js';
 import { remarkListPath, documentChoices, blockChoices, accounts, isContent, withPanels, remarkList, onlyNew, filteredView, phoneView } from './decks-pure.js';
+import { onScreen, shownBlocks, versionAsked, versionToHold } from './decks-version-pure.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { isReadOnlyKind, threadBannerState } from './decks-pure.js';
 import { choiceHolder, screenBlock } from './decks-screen-work.js';
@@ -35,6 +36,7 @@ import { choiceHolder, screenBlock } from './decks-screen-work.js';
  *   local: DeckLocal, reopenThread: (button: HTMLButtonElement) => void,
  *   archiveAction: (action: 'restore') => void, listAction: (action: 'unfile') => void,
  *   detachAction: (targetThread: number | null) => void,
+ *   announceVisit: () => Promise<void>,
  * }} ReadContext
  */
 
@@ -134,7 +136,7 @@ function createNames({ state, right, sheet, mSom, help, SHORTCUTS }) {
  * @param {ReadContext} ctx
  * @param {{ fresh: () => ScreenBlock[], choice: () => DeckChoice[], setNames: () => void, updateHelp: () => void, signalDoc: () => void, setBanner: () => void }} screen
  */
-function createReader({ state, tid, docId, visitLine, lineState, drawRoundTabs, drawActions, drawAnswer, draw }, { fresh, choice, setNames, updateHelp, signalDoc, setBanner }) {
+function createReader({ state, tid, docId, visitLine, lineState, drawRoundTabs, drawActions, drawAnswer, draw, announceVisit }, { fresh, choice, setNames, updateHelp, signalDoc, setBanner }) {
   async function readRemarks() {
     const items = /** @type {DeckRemark[]} */ ([]);
     let after = /** @type {string | null} */ (null);
@@ -162,7 +164,8 @@ function createReader({ state, tid, docId, visitLine, lineState, drawRoundTabs, 
     try {
       const qs = new URLSearchParams();
       if (state.archives) qs.set('archived', 'true');
-      if (state.selectedRound !== null) qs.set('round', String(state.selectedRound));
+      const asked = versionAsked(state);
+      if (asked !== null) qs.set('round', String(asked));
       const qStr = qs.toString();
       /** @type {DeckDetail} */
       const d = await api('GET', `/api/v3/ui/threads/${tid}/decks/${docId}${qStr ? `?${qStr}` : ''}`);
@@ -174,18 +177,18 @@ function createReader({ state, tid, docId, visitLine, lineState, drawRoundTabs, 
       }
       for (const rm of (d && d.global_remarks) || []) if (rm && rm.body) deckTexts.push(rm.body);
       rememberRefs(d && d.refs, deckTexts);
-      if (Array.isArray(d.rounds) && d.rounds.length) {
-        state.allRounds = d.rounds;
-        state.latestRound = Math.max(state.latestRound, d.round || 1, ...d.rounds.map((r) => Number(r.n) || 1));
-      } else if (state.selectedRound === null && Number.isInteger(d.round) && d.round > 0) {
-        state.latestRound = Math.max(state.latestRound, d.round);
+      const held = versionToHold(state.doc, d, state);
+      if (held !== null) {
+        state.heldRound = held;
+        return read();
       }
+      state.latestRound = Math.max(state.latestRound, d.round || 1);
       // GET …/decks/{d} does not carry `seen_at`: the visit of this opening gives it.
-      state.doc = state.seenAt ? { ...d, seen_at: state.seenAt } : d;
-      state.blocks = withPanels((d.blocks || []).map(screenBlock));
+      state.doc = onScreen(state.seenAt ? { ...d, seen_at: state.seenAt } : d, asked);
+      state.blocks = shownBlocks(withPanels((d.blocks || []).map(screenBlock)), d.version_view, state.selectedRound);
       // decided only at opening; what arrives afterwards does not change the view
       if (state.sinceFeedback === null) {
-        state.sinceFeedback = accounts(fresh(), choice()).tout > 0;
+        state.sinceFeedback = !((d.round || 1) > 1) && accounts(fresh(), choice()).tout > 0;
         if (state.sinceFeedback) visitLine.hidden = true;
       }
       // the state in the human's list; an action done here after this read started wins.
@@ -211,6 +214,11 @@ function createReader({ state, tid, docId, visitLine, lineState, drawRoundTabs, 
       state.remarksError = e;
     }
     draw();
+    const round = state.doc?.round || 1;
+    if (state.selectedRound === null && round > state.visitedRound) {
+      state.visitedRound = round;
+      await announceVisit();
+    }
     return true;
   }
 
@@ -318,12 +326,12 @@ function createBanners({ state, docBanner, local, reopenThread, archiveAction, l
 export function createDeckRead({
   state, backLine, draw, right, sheet, mSom, help, SHORTCUTS, tid, docId, onDocument, visitLine, hostName,
   lineState, drawRoundTabs, drawActions, drawAnswer, readOnlyReasonFor, docBanner, local, reopenThread,
-  archiveAction, listAction, detachAction,
+  archiveAction, listAction, detachAction, announceVisit,
 }) {
   const ctx = {
     state, backLine, draw, right, sheet, mSom, help, SHORTCUTS, tid, docId, onDocument, visitLine, hostName,
     lineState, drawRoundTabs, drawActions, drawAnswer, readOnlyReasonFor, docBanner, local, reopenThread,
-    archiveAction, listAction, detachAction,
+    archiveAction, listAction, detachAction, announceVisit,
   };
   const names = createNames(ctx);
   const { choice } = names;

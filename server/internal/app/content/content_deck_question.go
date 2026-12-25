@@ -2,6 +2,8 @@ package content
 
 import (
 	"context"
+	"maps"
+	"slices"
 
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
@@ -54,7 +56,7 @@ func sameQuestion(a, b *string) bool {
 // decks at once: one read of their blocks and open remarks, then the rules of the domain. filed tells which decks the
 // reader has filed as they stand: a deck re-delivered after filing is not filed. Decks that
 // cannot wait for anyone are not read.
-func (s *Service) DeckWaits(ctx context.Context, decks []domain.Deck, filed map[int64]bool) (map[int64]domain.DeckWait, error) {
+func (s *Service) DeckWaits(ctx context.Context, decks []domain.Deck, filed map[int64]bool, read map[int64]domain.Deck) (map[int64]domain.DeckWait, error) {
 	out := make(map[int64]domain.DeckWait, len(decks))
 	var reads []domain.Deck
 	for _, dk := range decks {
@@ -71,20 +73,122 @@ func (s *Service) DeckWaits(ctx context.Context, decks []domain.Deck, filed map[
 	for _, dk := range reads {
 		ids = append(ids, dk.ID)
 	}
-	facts, err := s.stores.Decks.ListDeckTurnFacts(ctx, ids)
+	facts, err := s.stores.DeckBulk.ListDeckTurnFacts(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
-	for _, dk := range reads {
-		f := facts[dk.ID]
-		dk.Blocks = f.Blocks
-		dk.GlobalRemarks = f.GlobalRemarks
-		out[dk.ID] = domain.DeckWait{
-			Turn:      domain.DeckTurnOf(domain.DeckTurnInputOf(dk, false)),
-			Decisions: domain.DeckDecisions(dk.Blocks),
+	if read == nil {
+		if read, err = s.VersionsReadUnderADraft(ctx, reads); err != nil {
+			return nil, err
 		}
 	}
+	answered := map[int64]bool{}
+	if len(read) > 0 {
+		if answered, err = s.stores.Decks.AnsweredDecks(ctx, slices.Collect(maps.Keys(read))); err != nil {
+			return nil, err
+		}
+	}
+	shown := make(map[int64]domain.Deck, len(reads))
+	versions := make(map[int64]int, len(reads))
+	for _, dk := range reads {
+		f := facts[dk.ID]
+		dk.Blocks, dk.GlobalRemarks = f.Blocks, f.GlobalRemarks
+		versions[dk.ID] = dk.Round
+		if past, ok := read[dk.ID]; ok {
+			dk.Blocks = domain.WithRemarksOf(past.Blocks, f.Blocks)
+			versions[dk.ID] = dk.Round - 1
+		}
+		shown[dk.ID] = dk
+	}
+	narrowed, err := s.narrowToNewVersions(ctx, shown, versions)
+	if err != nil {
+		return nil, err
+	}
+	for id, dk := range shown {
+		_, underDraft := read[id]
+		full := dk
+		if seen, ok := narrowed[id]; ok {
+			dk.Blocks = seen
+		}
+		turn := domain.DeckTurnInputOf(dk, false)
+		turn.FollowUp = domain.DeckAsksFollowUp(full)
+		turn.Unanswered = underDraft && !answered[id]
+		wait := domain.DeckWait{Turn: domain.DeckTurnOf(turn), Decisions: domain.DeckDecisions(dk.Blocks)}
+		if _, ok := narrowed[id]; ok {
+			open := domain.OpenChoices(dk.Blocks)
+			wait.ToReview = &open
+		}
+		out[id] = wait
+	}
 	return out, nil
+}
+
+func (s *Service) narrowToNewVersions(ctx context.Context, shown map[int64]domain.Deck, versions map[int64]int) (map[int64][]domain.Block, error) {
+	var later []int64
+	for id, version := range versions {
+		if version > 1 {
+			later = append(later, id)
+		}
+	}
+	if len(later) == 0 {
+		return nil, nil
+	}
+	slices.Sort(later)
+	sends, err := s.stores.DeckBulk.ListDeckSends(ctx, later)
+	if err != nil {
+		return nil, err
+	}
+	since := make(map[int64]int, len(later))
+	for _, id := range later {
+		if sent := domain.LastSentVersion(sends[id], versions[id]); sent > 0 {
+			since[id] = sent
+		}
+	}
+	if len(since) == 0 {
+		return nil, nil
+	}
+	bases, err := s.stores.DeckBulk.ListVersionsRead(ctx, since)
+	if err != nil {
+		return nil, err
+	}
+	narrowed := make(map[int64][]domain.Block, len(since))
+	for id := range since {
+		dk := shown[id]
+		view := domain.NewDeckVersionView(domain.DeckVersionViewInput{
+			Shown: dk.Blocks, Base: bases[id].Blocks, Sends: sends[id], Version: versions[id],
+			PendingParts: domain.PendingParts(dk.Blocks, sends[id], versions[id]),
+			RepliedParts: domain.RepliedParts(dk.Blocks, sends[id], versions[id]), HumanAgentIDs: humanChoosers(dk.Blocks, bases[id].Blocks),
+		})
+		if view != nil {
+			narrowed[id] = domain.VisibleBlocks(dk.Blocks, view)
+		}
+	}
+	return narrowed, nil
+}
+
+func humanChoosers(sets ...[]domain.Block) []int64 {
+	var ids []int64
+	for _, blocks := range sets {
+		for _, b := range blocks {
+			if domain.IsHumanAgentType(b.UpdatedByActor.AgentType) {
+				ids = append(ids, b.UpdatedBy)
+			}
+		}
+	}
+	return ids
+}
+
+func (s *Service) VersionsReadUnderADraft(ctx context.Context, decks []domain.Deck) (map[int64]domain.Deck, error) {
+	rounds := make(map[int64]int)
+	for _, dk := range decks {
+		if domain.DeckState(dk.State) == domain.DeckStateDraft && dk.Round > 1 && dk.Audience != "agents" {
+			rounds[dk.ID] = dk.Round - 1
+		}
+	}
+	if len(rounds) == 0 {
+		return map[int64]domain.Deck{}, nil
+	}
+	return s.stores.DeckBulk.ListVersionsRead(ctx, rounds)
 }
 
 // DeckTurn says whose move a deck waits for, for the actor reading it. blocksLoaded
@@ -95,13 +199,6 @@ func (s *Service) DeckTurn(ctx context.Context, actor domain.Actor, threadID int
 	if !domain.DeckTurnNeedsBlocks(state, deck.Round, deck.Audience, deck.ArchivedAt != nil) {
 		return domain.DeckTurnNone, nil
 	}
-	if !blocksLoaded {
-		full, err := s.GetDeck(ctx, actor, threadID, deck.ID, false)
-		if err != nil {
-			return domain.DeckTurnNone, err
-		}
-		deck = full
-	}
 	filed := false
 	if actor.UserID > 0 {
 		read, found, err := s.stores.DeckReads.GetDeckReadState(ctx, actor.UserID, deck.ID)
@@ -109,6 +206,21 @@ func (s *Service) DeckTurn(ctx context.Context, actor domain.Actor, threadID int
 			return domain.DeckTurnNone, err
 		}
 		filed = found && read.FiledAt != nil
+	}
+	if state == domain.DeckStateDraft || deck.Round > 1 {
+		deck.ThreadID = threadID
+		waits, err := s.DeckWaits(ctx, []domain.Deck{deck}, map[int64]bool{deck.ID: filed}, nil)
+		if err != nil {
+			return domain.DeckTurnNone, err
+		}
+		return waits[deck.ID].Turn, nil
+	}
+	if !blocksLoaded {
+		full, err := s.GetDeck(ctx, actor, threadID, deck.ID, false)
+		if err != nil {
+			return domain.DeckTurnNone, err
+		}
+		deck = full
 	}
 	return domain.DeckTurnOf(domain.DeckTurnInputOf(deck, filed)), nil
 }

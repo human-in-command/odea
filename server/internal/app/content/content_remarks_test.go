@@ -175,7 +175,7 @@ func TestAddDeckGlobalRemarkAndParentAnchor(t *testing.T) {
 	svc := newRemarksTestService(nil, repo, clk)
 	op := domain.Actor{Kind: domain.ActorOperator, UserID: 1}
 
-	res, err := svc.AddDeckGlobalRemark(context.Background(), 9, 10, "  looks good  ", 77, nil)
+	res, err := svc.AddDeckGlobalRemark(context.Background(), 9, 10, "  looks good  ", 77, nil, nil)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -183,7 +183,7 @@ func TestAddDeckGlobalRemarkAndParentAnchor(t *testing.T) {
 		t.Fatalf("unexpected result: %+v", res)
 	}
 
-	_, err = svc.AddDeckGlobalRemark(context.Background(), 9, 10, "   ", 77, nil)
+	_, err = svc.AddDeckGlobalRemark(context.Background(), 9, 10, "   ", 77, nil, nil)
 	var ref *domain.Refusal
 	if !errors.As(err, &ref) || ref.Status != 422 {
 		t.Fatalf("expected 422 refusal on empty remark, got %v", err)

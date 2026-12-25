@@ -53,8 +53,8 @@ func (a uiContentAdapter) ListDeckInboxRows(ctx context.Context, userID int64, t
 	return out, nil
 }
 
-func (a uiContentAdapter) DeckWaits(ctx context.Context, decks []domain.Deck, filed map[int64]bool) (map[int64]domain.DeckWait, error) {
-	return a.svc.DeckWaits(ctx, decks, filed)
+func (a uiContentAdapter) DeckWaits(ctx context.Context, decks []domain.Deck, filed map[int64]bool, read map[int64]domain.Deck) (map[int64]domain.DeckWait, error) {
+	return a.svc.DeckWaits(ctx, decks, filed, read)
 }
 
 func (a uiContentAdapter) LoadDeckToReviewCounts(ctx context.Context, deckIDs []int64) (map[int64]int, error) {
@@ -106,8 +106,8 @@ func (a uiContentAdapter) IsDeckVisibleInThread(ctx context.Context, userID, doc
 	return a.svc.IsDeckVisibleInThread(ctx, userID, documentID, threadID)
 }
 
-func (a uiContentAdapter) RecordUIDeckVisit(ctx context.Context, userID, documentID int64, hasNews bool, now time.Time) (bool, error) {
-	return a.svc.RecordUIDeckVisit(ctx, userID, documentID, hasNews, now)
+func (a uiContentAdapter) RecordUIDeckVisit(ctx context.Context, userID, documentID int64, hasNews bool, round *int, now time.Time) (bool, error) {
+	return a.svc.RecordUIDeckVisit(ctx, userID, documentID, hasNews, round, now)
 }
 
 func (a uiContentAdapter) GetDeck(ctx context.Context, actor domain.Actor, threadID, deckID int64, archived bool) (domain.Deck, error) {
@@ -136,12 +136,14 @@ func (a uiContentAdapter) FileUIDocuments(ctx context.Context, userID int64, now
 				CausedByAgent: it.SystemMessage.CausedByAgent,
 				Content:       it.SystemMessage.Content,
 				EventData:     it.SystemMessage.EventData,
+				EarlierOnly:   it.SystemMessage.EarlierOnly,
 			}
 		}
 		inItems[i] = contentapp.UIFileDocumentItem{
 			DeckID:             it.DeckID,
 			ThreadID:           it.ThreadID,
 			AlreadyFiled:       it.AlreadyFiled,
+			Version:            it.Version,
 			NotifyImmediate:    it.NotifyImmediate,
 			RecordNotification: it.RecordNotification,
 			SystemMessage:      sysMsg,
@@ -166,6 +168,7 @@ func (a uiContentAdapter) FileUIDocuments(ctx context.Context, userID int64, now
 	return uihttp.FileDocumentsResult{
 		Filed:         res.Filed,
 		Already:       res.Already,
+		Newer:         res.Newer,
 		Notifications: notifs,
 	}, nil
 }
@@ -193,8 +196,8 @@ func (a uiContentAdapter) TakeOutUIDocuments(ctx context.Context, userID int64, 
 	}, nil
 }
 
-func (a uiContentAdapter) WarnDeckEnd(ctx context.Context, actor domain.Actor, threadID, deckID int64) ([]string, error) {
-	return a.svc.WarnDeckEnd(ctx, actor, threadID, deckID)
+func (a uiContentAdapter) WarnDeckEnd(ctx context.Context, actor domain.Actor, threadID, deckID int64, filed *domain.Deck) ([]string, error) {
+	return a.svc.WarnDeckEnd(ctx, actor, threadID, deckID, filed)
 }
 
 func (rt *Router) wireUIAuthDeps(d *uihttp.Deps) {
@@ -408,4 +411,16 @@ func toHTTPXUsageSummary(raw sessionports.OwnerAccountUsageSummary) httpx.OwnerA
 		out.ByProvider[k] = httpx.AccountUsageSummary{Last24h: toHTTPXUsageBucket(s.Last24h), Last7d: toHTTPXUsageBucket(s.Last7d), Daily7d: s.Daily7d}
 	}
 	return out
+}
+
+func (a uiContentAdapter) DeckOnScreen(ctx context.Context, actor domain.Actor, threadID int64, deck domain.Deck, named *int) (domain.Deck, error) {
+	return a.svc.DeckOnScreen(ctx, actor, threadID, deck, named)
+}
+
+func (a uiContentAdapter) VersionsReadUnderADraft(ctx context.Context, decks []domain.Deck) (map[int64]domain.Deck, error) {
+	return a.svc.VersionsReadUnderADraft(ctx, decks)
+}
+
+func (a uiContentAdapter) DeckPreviewOf(blocks []domain.Block) httpx.DeckPreview {
+	return contenthttp.DeckPreviewOf(blocks)
 }

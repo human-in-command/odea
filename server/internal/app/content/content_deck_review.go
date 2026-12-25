@@ -29,12 +29,76 @@ func (s *Service) LoadOperatorHumanAgentIDs(ctx context.Context, userID, primary
 	return humanIDs
 }
 
-// SendDeckFeedback marks the deck seen (keeping it open in the human's view),
-// closes the round of a deck editable there (a draft
-// stays a draft, see domain.DeckReviewClose), and posts the feedback system
-// message in a single transaction. The deck state is read before the
-// transaction, as the other deck fields already are: a concurrent change
-// between the read and the update is not detected.
+// DeckOnScreen returns the deck as the reader's screen shows it: the record of an
+// earlier version stands as a delivered one, at its own number.
+func (s *Service) DeckOnScreen(ctx context.Context, actor domain.Actor, threadID int64, deck domain.Deck, named *int) (domain.Deck, error) {
+	target := domain.ReaderRound(deck.State, deck.Round, named)
+	if target < deck.Round {
+		past, _, err := s.GetDeckForRound(ctx, actor, threadID, deck.ID, false, target)
+		if err != nil {
+			return domain.Deck{}, err
+		}
+		deck.Blocks, deck.GlobalRemarks = past.Blocks, past.GlobalRemarks
+		deck.Title, deck.Question, deck.Nature = past.Title, past.Question, past.Nature
+		deck.State, deck.Round, deck.ReadyAt = string(domain.DeckStateReady), target, nil
+	}
+	if target <= 1 {
+		return deck, nil
+	}
+	sends, err := s.DeckFeedbackSends(ctx, actor, threadID, deck.ID)
+	if err != nil {
+		return domain.Deck{}, err
+	}
+	earlier := make(map[int][]domain.Block, target-1)
+	for round := 1; round < target; round++ {
+		past, _, err := s.GetDeckForRound(ctx, actor, threadID, deck.ID, false, round)
+		if err != nil {
+			return domain.Deck{}, err
+		}
+		earlier[round] = past.Blocks
+	}
+	humanIDs := s.LoadOperatorHumanAgentIDs(ctx, actor.UserID, 0)
+	deck.Earlier = domain.UnsentEarlierChoices(deck.Blocks, earlier, humanIDs, sends, target)
+	view, err := s.DeckVersionView(ctx, actor, threadID, deck, target)
+	if err != nil {
+		return domain.Deck{}, err
+	}
+	deck.Blocks = domain.VisibleBlocks(deck.Blocks, view)
+	return deck, nil
+}
+
+func (s *Service) DeckVersionView(ctx context.Context, actor domain.Actor, threadID int64, shown domain.Deck, version int) (*domain.DeckVersionView, error) {
+	if version <= 1 {
+		return nil, nil
+	}
+	sends, err := s.DeckFeedbackSends(ctx, actor, threadID, shown.ID)
+	if err != nil {
+		return nil, err
+	}
+	since := domain.LastSentVersion(sends, version)
+	if since == 0 {
+		return nil, nil
+	}
+	base, _, err := s.GetDeckForRound(ctx, actor, threadID, shown.ID, false, since)
+	if err != nil {
+		return nil, err
+	}
+	humans := s.LoadOperatorHumanAgentIDs(ctx, actor.UserID, 0)
+	facts, err := s.stores.DeckBulk.ListDeckTurnFacts(ctx, []int64{shown.ID})
+	if err != nil {
+		return nil, err
+	}
+	open := facts[shown.ID].Blocks
+	return domain.NewDeckVersionView(domain.DeckVersionViewInput{
+		Shown: shown.Blocks, Base: base.Blocks, HumanAgentIDs: humans,
+		Sends: sends, Version: version,
+		PendingParts: domain.PendingParts(open, sends, version), RepliedParts: domain.RepliedParts(open, sends, version),
+	}), nil
+}
+
+// SendDeckFeedback marks the deck seen, closes the version answered on a deck
+// editable there and posts the feedback message, in one transaction. A version
+// delivered since keeps its state, its filing and its read counters.
 func (s *Service) SendDeckFeedback(
 	ctx context.Context,
 	userID int64,
@@ -53,16 +117,21 @@ func (s *Service) SendDeckFeedback(
 	now := s.clock.Now().UTC()
 	var mid int64
 	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		if err := s.stores.DeckReviews.UpsertDeckReadSeen(txCtx, userID, deck.ID, now); err != nil {
-			return fmt.Errorf("mark deck read on send: %w", err)
+		at, err := s.answerStands(txCtx, threadID, deck)
+		if err != nil {
+			return err
 		}
-		if effectiveMode != domain.DeckAccessModeRead {
-			_, next := domain.DeckReviewClose(deck.State, deck.Round)
-			if err := s.stores.DeckReviews.SetDeckStateOnFeedbackSend(txCtx, deck.ID, next, now); err != nil {
-				return fmt.Errorf("close deck round on send: %w", err)
+		if at.moves {
+			if err := s.stores.DeckReviews.UpsertDeckReadSeen(txCtx, userID, deck.ID, now); err != nil {
+				return fmt.Errorf("mark deck read on send: %w", err)
+			}
+			if effectiveMode != domain.DeckAccessModeRead {
+				if err := s.stores.DeckReviews.SetDeckStateOnFeedbackSend(txCtx, deck.ID, at.next, now); err != nil {
+					return fmt.Errorf("close deck round on send: %w", err)
+				}
 			}
 		}
-		id, err := s.stores.DeckReviews.InsertDeckSystemMessage(txCtx, th, humanAgentID, content, event, rawEventData, now)
+		id, err := s.stores.DeckReviews.InsertDeckSystemMessage(txCtx, th, humanAgentID, at.noted(content), event, rawEventData, now)
 		if err != nil {
 			return err
 		}
@@ -75,11 +144,8 @@ func (s *Service) SendDeckFeedback(
 	return &mid, nil
 }
 
-// FinalizeDeckReviewExit files the deck read state, closes the round the human
-// reads on a deck editable there (a draft stays a draft, see
-// domain.DeckReviewClose), and optionally posts the review exit system message
-// in a single transaction. As in SendDeckFeedback, the deck state is read
-// before the transaction.
+// FinalizeDeckReviewExit files the deck read state, closes the version the human
+// reads and posts the exit message if there is one, in one transaction.
 func (s *Service) FinalizeDeckReviewExit(
 	ctx context.Context,
 	userID int64,
@@ -106,19 +172,24 @@ func (s *Service) FinalizeDeckReviewExit(
 	now := s.clock.Now().UTC()
 	var msgIDPtr *int64
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		if err := s.stores.DeckReviews.UpsertDeckReadFiled(txCtx, userID, deck.ID, comment, true, now); err != nil {
-			return fmt.Errorf("file deck read on review exit: %w", err)
+		at, err := s.answerStands(txCtx, th.ID, deck)
+		if err != nil {
+			return err
 		}
-		if effectiveMode != domain.DeckAccessModeRead {
-			_, next := domain.DeckReviewClose(deck.State, deck.Round)
-			if err := s.stores.DeckReviews.SetDeckStateOnReviewExit(txCtx, deck.ID, next, emit, now); err != nil {
-				return fmt.Errorf("close deck round on review exit: %w", err)
+		if at.moves {
+			if err := s.stores.DeckReviews.UpsertDeckReadFiled(txCtx, userID, deck.ID, comment, true, now); err != nil {
+				return fmt.Errorf("file deck read on review exit: %w", err)
+			}
+			if effectiveMode != domain.DeckAccessModeRead {
+				if err := s.stores.DeckReviews.SetDeckStateOnReviewExit(txCtx, deck.ID, at.next, emit && !eventData.EarlierOnly, now); err != nil {
+					return fmt.Errorf("close deck round on review exit: %w", err)
+				}
 			}
 		}
 		if !emit {
 			return nil
 		}
-		mid, err := s.stores.DeckReviews.InsertDeckSystemMessage(txCtx, th, humanAgentID, content, event, rawEventData, now)
+		mid, err := s.stores.DeckReviews.InsertDeckSystemMessage(txCtx, th, humanAgentID, at.noted(content), event, rawEventData, now)
 		if err != nil {
 			return err
 		}
@@ -129,4 +200,32 @@ func (s *Service) FinalizeDeckReviewExit(
 		return nil, comment, err
 	}
 	return msgIDPtr, comment, nil
+}
+
+type answeredVersion struct {
+	moves      bool
+	next, note string
+}
+
+func (a answeredVersion) noted(content string) string {
+	if a.note == "" {
+		return content
+	}
+	return content + "\n" + a.note
+}
+
+// answerStands reads under the deck's lock where an answer to `deck.Round`, as the
+// reader saw it, stands now.
+func (s *Service) answerStands(ctx context.Context, threadID int64, deck domain.Deck) (answeredVersion, error) {
+	v, err := s.stores.DeckLifecycle.LockDeckVersion(ctx, deck.ID)
+	if err != nil {
+		return answeredVersion{}, err
+	}
+	sent, _ := domain.DeckReviewClose(deck.State, deck.Round)
+	_, next := domain.DeckReviewClose(string(v.State), v.Round)
+	return answeredVersion{
+		moves: domain.GestureMovesDeck(string(v.State), v.Round, sent),
+		next:  next,
+		note:  domain.DeckSendNote(threadID, deck.ID, sent, v.Round, v.State == domain.DeckStateDraft),
+	}, nil
 }

@@ -49,7 +49,7 @@ func TestDeckRoundRemarksFollowsTheLastGesture(t *testing.T) {
 			support.feedbackAt = *tc.feedback
 		}
 		svc := newDeckRoundTestService(remarks, support)
-		got, err := svc.DeckRoundRemarks(context.Background(), op, 9, 10, []int64{77})
+		got, err := svc.DeckRoundRemarks(context.Background(), op, 9, 10, []int64{77}, 1)
 		if err != nil {
 			t.Fatalf("%s: unexpected error: %v", tc.name, err)
 		}

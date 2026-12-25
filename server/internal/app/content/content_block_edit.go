@@ -95,7 +95,7 @@ func (s *Service) EditBlock(ctx context.Context, actor domain.Actor, in EditBloc
 			return err
 		}
 		return s.writeBlockEdit(txCtx, blockEditWrite{
-			row: row, deckID: deckID, fields: fields, choices: choices, in: in, now: now,
+			actor: actor, row: row, deckID: deckID, fields: fields, choices: choices, in: in, now: now,
 		})
 	})
 	if err != nil || !changed {
@@ -253,6 +253,7 @@ func editedBlockChoices(row *contentports.BlockEditRow, in EditBlockInput) ([]do
 }
 
 type blockEditWrite struct {
+	actor   domain.Actor
 	row     contentports.BlockEditRow
 	deckID  int64
 	fields  blockFields
@@ -273,7 +274,7 @@ func nextBlockStatus(row contentports.BlockEditRow, choices []domain.DeckChoice,
 	switch {
 	case deckState == domain.DeckStateReviewed:
 		return domain.UndecidedBlockStatus(choices)
-	case deckState == domain.DeckStateReady && domain.IsBlockDecided(row.Status):
+	case answerIsOfAnEarlierWording(row) && domain.IsBlockDecided(row.Status):
 		// In-place versioning: keep the old verdict in block_versions at the
 		// current version and reset the block status to to_review so the
 		// reviewer sees the updated version with its previous verdict and diff.
@@ -284,17 +285,15 @@ func nextBlockStatus(row contentports.BlockEditRow, choices []domain.DeckChoice,
 	return status
 }
 
+func answerIsOfAnEarlierWording(row contentports.BlockEditRow) bool {
+	state := domain.DeckState(row.DeckState)
+	return state == domain.DeckStateReady || (state == domain.DeckStateDraft && row.DeckRound > 1)
+}
+
 func (s *Service) writeBlockEdit(ctx context.Context, w blockEditWrite) error {
-	round := w.row.DeckRound
-	if round <= 0 {
-		round = 1
-	}
-	deckState := domain.DeckState(w.row.DeckState)
-	if deckState == domain.DeckStateReviewed {
-		round++
-		if err := s.stores.BlockEditWrites.AdvanceDeckRoundOnBlockEdit(ctx, w.deckID, round); err != nil {
-			return err
-		}
+	round, err := s.openNextVersion(ctx, w.actor, w.deckID)
+	if err != nil {
+		return err
 	}
 	update := contentports.BlockEditUpdate{
 		BlockID: w.in.BlockID, Content: w.fields.content, AttachmentID: w.fields.attachmentID, Caption: w.fields.caption,
@@ -309,7 +308,7 @@ func (s *Service) writeBlockEdit(ctx context.Context, w blockEditWrite) error {
 		return err
 	}
 	// an edited content asks the decision of its panel again, as an edited panel does
-	delivered := deckState == domain.DeckStateReviewed || deckState == domain.DeckStateReady
+	delivered := domain.DeckState(w.row.DeckState) == domain.DeckStateReviewed || answerIsOfAnEarlierWording(w.row)
 	return s.askPanelAgain(ctx, w.in.BlockID, w.in.AgentID, w.in.SessionID, w.now,
 		func(status string, choices []domain.DeckChoice) bool { return delivered || sentBack(status, choices) })
 }

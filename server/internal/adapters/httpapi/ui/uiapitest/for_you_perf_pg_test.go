@@ -161,13 +161,17 @@ func TestForYouEndpointQueryCeilingPG17(t *testing.T) {
 	mustExec(`INSERT INTO repository_sheet_versions (repository_id, version, title, author_kind, author_label, created_at) VALUES ($1, 1, 'Odea', 'human', 'fy-op@odea', $2), ($1, 2, 'Odea', 'agent', 'claude@op-box', $2), ($3, 1, 'Other', 'human', 'fy-op@odea', $2)`, repo1, now, repo2)
 	mustExec(`INSERT INTO repository_alerts (owner_user_id, repository_id, kind, base_version, new_version, actor_label, reason, created_at) VALUES ($1, $2, 'human_version_modified', 1, 2, 'claude@op-box', 'reason 1', $4), ($1, $3, 'conflicting_edits', 1, NULL, 'claude@op-box', 'reason 2', $4)`, owner, repo1, repo2, now)
 
-	reqCtx, counter := dbtrace.WithCounter(ctx)
-	req := httptest.NewRequest(http.MethodGet, "/api/v3/ui/for-you", nil).WithContext(reqCtx)
-	req.RemoteAddr = "127.0.0.1:12345"
-	req.AddCookie(&http.Cookie{Name: "__Host-odea_interface", Value: cookie})
-	req.Header.Set("X-Odea-Interface", "1")
-	rec := httptest.NewRecorder()
-	router.ServeHTTP(rec, req)
+	forYou := func() (*httptest.ResponseRecorder, int) {
+		reqCtx, counter := dbtrace.WithCounter(ctx)
+		req := httptest.NewRequest(http.MethodGet, "/api/v3/ui/for-you", nil).WithContext(reqCtx)
+		req.RemoteAddr = "127.0.0.1:12345"
+		req.AddCookie(&http.Cookie{Name: "__Host-odea_interface", Value: cookie})
+		req.Header.Set("X-Odea-Interface", "1")
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		return rec, int(counter.Count())
+	}
+	rec, count := forYou()
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET /api/v3/ui/for-you = %d, want 200: %s", rec.Code, rec.Body.String())
@@ -188,8 +192,24 @@ func TestForYouEndpointQueryCeilingPG17(t *testing.T) {
 	// Measured on PostgreSQL 17: 50 for this dataset, the two that read the turns of all
 	// the decks included. No margin: the next query has to be justified.
 	const ceiling = 50
-	t.Logf("GET /api/v3/ui/for-you db_round_trips=%d (ceiling=%d)", counter.Count(), ceiling)
-	if counter.Count() > ceiling {
-		t.Fatalf("GET /api/v3/ui/for-you issued %d queries, exceeds ceiling %d", counter.Count(), ceiling)
+	t.Logf("GET /api/v3/ui/for-you db_round_trips=%d (ceiling=%d)", count, ceiling)
+	if count > ceiling {
+		t.Fatalf("GET /api/v3/ui/for-you issued %d queries, exceeds ceiling %d", count, ceiling)
+	}
+
+	drafted := func() int {
+		id := one(`INSERT INTO decks (thread_id, title, nature, audience, owner_agent, state, created_at) VALUES ($1, 'Drafted', 'decide', 'human', $2, 'ready', $3) RETURNING id`, th1, agentOwn, now)
+		mustExec(`INSERT INTO blocks (deck_id, thread_id, position, type, content, status, version, created_by, owner_agent, updated_by, created_at, updated_at) VALUES ($1, $2, 1, 'text', 'block body', 'to_review', 1, $3, $3, $3, $4, $4)`, id, th1, agentOwn, now)
+		mustExec(`UPDATE decks SET round = 2, state = 'draft' WHERE id = $1`, id)
+		rec, count := forYou()
+		if rec.Code != http.StatusOK {
+			t.Fatalf("for-you with a draft = %d: %s", rec.Code, rec.Body.String())
+		}
+		return count
+	}
+	one1 := drafted()
+	drafted()
+	if several := drafted(); several != one1 {
+		t.Errorf("for-you with one draft = %d queries, with three = %d", one1, several)
 	}
 }

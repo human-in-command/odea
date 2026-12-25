@@ -132,30 +132,40 @@ func (h *Handler) LoadDeckInboxItems(
 		return nil, err
 	}
 
+	drafted, read, err := h.listAsRead(ctx, deckRows, toReviewByDeck)
+	if err != nil {
+		return nil, err
+	}
 	items := assembleDeckInboxItems(deckRows, toReviewByDeck, newsByDeck, attachedByDeck, now)
 	// One bulk read for all the decks, never one per deck.
-	waits, err := h.loadDeckWaitsBulk(ctx, items)
+	waits, err := h.loadDeckWaitsBulk(ctx, items, read)
 	if err != nil {
 		return nil, err
 	}
 	for i := range items {
 		wait := waits[items[i].row.ID]
 		items[i].turn, items[i].decisions = wait.Turn, wait.Decisions
+		if wait.ToReview != nil {
+			items[i].toReview = *wait.ToReview
+		}
+		if p, ok := drafted[items[i].row.ID]; ok {
+			items[i].preview = &p
+		}
 	}
 	return items, nil
 }
 
 // loadDeckWaitsBulk says what each deck waits for, in one read of all of them. The
 // filed flag is the computed state: a deck re-delivered after filing is no longer filed.
-func (h *Handler) loadDeckWaitsBulk(ctx context.Context, items []DeckInboxItem) (map[int64]domain.DeckWait, error) {
+func (h *Handler) loadDeckWaitsBulk(ctx context.Context, items []DeckInboxItem, read map[int64]domain.Deck) (map[int64]domain.DeckWait, error) {
 	decks := make([]domain.Deck, 0, len(items))
 	filed := make(map[int64]bool, len(items))
 	for _, it := range items {
 		r := it.row
-		decks = append(decks, domain.Deck{ID: r.ID, State: r.DeckState, Round: r.Round, Audience: r.Audience, ArchivedAt: r.ArchivedAt})
+		decks = append(decks, domain.Deck{ID: r.ID, ThreadID: r.ThreadID, State: r.DeckState, Round: r.Round, Audience: r.Audience, ArchivedAt: r.ArchivedAt})
 		filed[r.ID] = it.state == "filed"
 	}
-	return h.deps.Content.DeckWaits(ctx, decks, filed)
+	return h.deps.Content.DeckWaits(ctx, decks, filed, read)
 }
 
 func (h *Handler) loadDeckAttachedThreadsBulk(ctx context.Context, userID int64, deckIDs []int64) (map[int64][]domain.DeckThreadLink, error) {
@@ -359,7 +369,7 @@ func (h *Handler) renderDeckInboxPage(
 	outItems := make([]DeckInboxItemJSON, 0, len(pageSlice))
 	for _, it := range pageSlice {
 		m := it.ToJSON()
-		applyDeckPreviewToItemJSON(&m, previewsByDeck[it.row.ID])
+		applyDeckPreviewToItemJSON(&m, it.previewOr(previewsByDeck[it.row.ID]))
 		projects := contexts[it.row.ThreadID].Projects
 		if projects == nil {
 			projects = []string{}
@@ -439,7 +449,7 @@ func selectForYouDeckItems(items []DeckInboxItem) ([]DeckInboxItem, []DeckInboxI
 		// A deck that waits for the human stays until the answer is sent, even with every
 		// choice already set. It leaves the pile while all its threads are closed.
 		if it.asksHuman() || it.row.Nature == "decide" {
-			waits := it.asksHuman() || it.toReview > 0
+			waits := it.asksHuman() || it.toReview > 0 || it.unreadVersion()
 			if waits && !it.allThreadsClosed() && len(deckItems) < forYouDecksMax {
 				deckItems = append(deckItems, it)
 			}
@@ -456,7 +466,7 @@ func marshalForYouDeckItems(items []DeckInboxItem, previews map[int64]httpx.Deck
 	out := make([]DeckInboxItemJSON, 0, len(items))
 	for _, it := range items {
 		m := it.ToJSON()
-		applyDeckPreviewToItemJSON(&m, previews[it.row.ID])
+		applyDeckPreviewToItemJSON(&m, it.previewOr(previews[it.row.ID]))
 		out = append(out, m)
 	}
 	return out

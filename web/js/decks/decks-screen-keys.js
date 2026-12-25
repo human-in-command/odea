@@ -13,6 +13,7 @@ import { tp } from '../i18n/i18n-pure.js';
 import { BUREAU_WIDTH } from './decks-screen-shared.js';
 import { remarkKeyTarget } from './decks-fields-pure.js';
 import { choiceHolder } from './decks-screen-work.js';
+import { onVersion } from './decks-version-pure.js';
 
 /** @typedef {import('./decks-screen-work.js').DeckState} DeckState */
 /** @typedef {import('./decks-screen-work.js').ScreenBlock} ScreenBlock */
@@ -187,7 +188,7 @@ export function createDeckKeys({
     /** @type {Reply<'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/visit'>} */
     let rep;
     try {
-      rep = await api('POST', `/api/v3/ui/threads/${tid}/decks/${docId}/visit`);
+      rep = await api('POST', onVersion(`/api/v3/ui/threads/${tid}/decks/${docId}/visit`, state.doc?.round));
     } catch (e) {
       return;
     }

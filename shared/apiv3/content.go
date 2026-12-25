@@ -349,7 +349,19 @@ type DeckDetailResponse struct {
 
 type UIDeckDetailResponse struct {
 	DeckDetailResponse
-	OriginAnswerable bool `json:"origin_answerable,omitempty"`
+	OriginAnswerable bool             `json:"origin_answerable,omitempty"`
+	VersionView      *DeckVersionView `json:"version_view,omitempty"`
+}
+
+type DeckVersionView struct {
+	Since   int                `json:"since"`
+	Hidden  []int64            `json:"hidden"`
+	Removed []DeckRemovedPanel `json:"removed"`
+}
+
+type DeckRemovedPanel struct {
+	ID      int64  `json:"id"`
+	Excerpt string `json:"excerpt"`
 }
 
 // DeckReadyResponse is POST /api/v3/threads/{thread_id}/decks/{document_id}/ready.

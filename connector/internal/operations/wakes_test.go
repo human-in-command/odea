@@ -26,6 +26,9 @@ func fakeOperations(rep any, err error) (*Operations, *[]recordedCall) {
 	seenSet := &[]recordedCall{}
 	g := &Operations{call: v3fake.Call(nil, func(m, c string, body any) (any, error) {
 		*seenSet = append(*seenSet, recordedCall{m, c, body})
+		if m == "GET" && len(*seenSet) > 1 && (*seenSet)[0].method != "GET" {
+			return nil, nil
+		}
 		return rep, err
 	})}
 	return g, seenSet

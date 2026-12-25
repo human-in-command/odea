@@ -182,28 +182,64 @@ func TestAnsweredDeckRoundNeverMoves(t *testing.T) {
 			}
 		})
 	}
-	verdict := func(t *testing.T, a answered) int {
+	verdict := func(t *testing.T, a answered, status string) (int, any) {
 		t.Helper()
 		_, body := a.e.do(t, http.MethodGet, a.base+a.deck, nil)
 		blocks, _ := body["blocks"].([]any)
 		for _, x := range blocks {
 			if b, _ := x.(map[string]any); b["id"] == float64(a.second) {
 				code, _ := a.e.do(t, http.MethodPost, fmt.Sprintf("%s/blocks/%d/status", a.base, a.second),
-					map[string]any{"status": "kept", "version": b["version"]})
-				return code
+					map[string]any{"status": status, "version": b["version"]})
+				return code, b["version"]
 			}
 		}
 		t.Fatalf("panel not served: %v", body)
-		return 0
+		return 0, nil
+	}
+	status := func(t *testing.T, a answered, query string) any {
+		t.Helper()
+		_, body := a.e.do(t, http.MethodGet, a.base+a.deck+query, nil)
+		blocks, _ := body["blocks"].([]any)
+		for _, x := range blocks {
+			if b, _ := x.(map[string]any); b["id"] == float64(a.second) {
+				return b["status"]
+			}
+		}
+		t.Fatalf("panel not served: %v", body)
+		return nil
+	}
+	choosesOnTheVersionRead := func(t *testing.T, a answered) {
+		t.Helper()
+		code, read := verdict(t, a, "discarded")
+		if code >= 300 {
+			t.Fatalf("verdict on the version read: %d", code)
+		}
+		current, err := a.e.content.GetDeck(context.Background(), a.author, a.e.threadID, a.deckID, false)
+		if err != nil {
+			t.Fatalf("deck: %v", err)
+		}
+		for _, b := range current.Blocks {
+			if b.ID == a.second && domain.IsBlockDecided(b.Status) {
+				t.Fatalf("version 2 took the choice on unseen content: %v", *b.Status)
+			}
+		}
+		post(t, a, a.deck+"/ready", nil)
+		if got := status(t, a, "?round=1"); got != "discarded" {
+			t.Fatalf("version 1 has %v", got)
+		}
+		stale := fmt.Sprintf("%s/blocks/%d/status?round=2", a.base, a.second)
+		if code, _ := a.e.do(t, http.MethodPost, stale, map[string]any{"status": "discarded", "version": read}); code != http.StatusConflict {
+			t.Fatalf("verdict on version 2 from the former panel: %d", code)
+		}
 	}
 	t.Run("the verdict is accepted after an agent moved the panel", func(t *testing.T) {
 		a := setup(t)
 		move(t, a)
-		if code := verdict(t, a); code >= 300 {
+		if code, _ := verdict(t, a, "kept"); code >= 300 {
 			t.Fatalf("verdict after a move: %d", code)
 		}
 	})
-	t.Run("the verdict is refused after the choices changed", func(t *testing.T) {
+	t.Run("a verdict after the choices changed stays on the version read", func(t *testing.T) {
 		a := setup(t)
 		asked := []json.RawMessage{}
 		if err := a.e.content.EditBlock(context.Background(), a.author, contentapp.EditBlockInput{
@@ -214,11 +250,9 @@ func TestAnsweredDeckRoundNeverMoves(t *testing.T) {
 		}); err != nil {
 			t.Fatalf("choices: %v", err)
 		}
-		if code := verdict(t, a); code != http.StatusConflict {
-			t.Fatalf("verdict on former choices: %d", code)
-		}
+		choosesOnTheVersionRead(t, a)
 	})
-	t.Run("the verdict is refused after an agent edited a content of the panel", func(t *testing.T) {
+	t.Run("a verdict after an agent edited a content of the panel stays on the version read", func(t *testing.T) {
 		a := setup(t)
 		text := "More on two, rewritten"
 		if err := a.e.content.EditBlock(context.Background(), a.author, contentapp.EditBlockInput{
@@ -226,9 +260,7 @@ func TestAnsweredDeckRoundNeverMoves(t *testing.T) {
 		}); err != nil {
 			t.Fatalf("edit the content: %v", err)
 		}
-		if code := verdict(t, a); code != http.StatusConflict {
-			t.Fatalf("verdict on an unseen content: %d", code)
-		}
+		choosesOnTheVersionRead(t, a)
 	})
 	t.Run("what the reader does after sending shows at once and stays in the round", func(t *testing.T) {
 		a := setup(t)

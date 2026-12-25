@@ -47,6 +47,17 @@ func (h *Handler) handleArchiveDeck(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
+	round, ok := h.readerRound(w, r)
+	if !ok {
+		return
+	}
+	if done && actor.Kind == domain.ActorOperator {
+		deck, err = h.deps.Content.DeckOnScreen(r.Context(), actor, threadID, deck, round)
+		if err != nil {
+			httpx.WriteError(w, r, h.deps.Logger, err)
+			return
+		}
+	}
 	effectiveMode, myRemarks, tells, err := h.deckArchivePrecheck(r.Context(), actor, threadID, deck, actorAgentID, done)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
@@ -87,7 +98,7 @@ func (h *Handler) handleArchiveDeck(w http.ResponseWriter, r *http.Request) {
 	}
 	woken := []string{}
 	if done && tells && actor.Kind == domain.ActorOperator {
-		if names, werr := h.deps.Content.WarnDeckEnd(r.Context(), actor, threadID, deckID); werr == nil {
+		if names, werr := h.deps.Content.WarnDeckEnd(r.Context(), actor, threadID, deckID, &deck); werr == nil {
 			woken = append(woken, names...)
 		}
 		if msgIDPtr != nil {

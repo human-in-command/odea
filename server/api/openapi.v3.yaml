@@ -24562,6 +24562,16 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/Apiv3DeckWarning'
+    Apiv3DeckRemovedPanel:
+      type: object
+      required:
+        - excerpt
+        - id
+      properties:
+        excerpt:
+          type: string
+        id:
+          type: integer
     Apiv3DeckResponse:
       type: object
       required:
@@ -24799,6 +24809,27 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/Apiv3DeckThreadLinkResponse'
+    Apiv3DeckVersionView:
+      type: object
+      required:
+        - hidden
+        - removed
+        - since
+      properties:
+        hidden:
+          type:
+            - array
+            - 'null'
+          items:
+            type: integer
+        removed:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3DeckRemovedPanel'
+        since:
+          type: integer
     Apiv3DeckWarning:
       type: object
       required:
@@ -32615,6 +32646,8 @@ components:
             - agent
             - human
             - none
+        version_view:
+          $ref: '#/components/schemas/Apiv3DeckVersionView'
     Apiv3UnmergeResponse:
       type: object
       required:
@@ -45077,6 +45110,10 @@ components:
           type:
             - array
             - 'null'
+          items:
+            type: integer
+        newer:
+          type: array
           items:
             type: integer
         unknown:

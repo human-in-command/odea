@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -32,6 +33,7 @@ type Stores struct {
 	Attachments        contentports.AttachmentRepository
 	AttachmentArchive  contentports.AttachmentArchiveRepository
 	Decks              contentports.DeckReadRepository
+	DeckBulk           contentports.DeckBulkReadRepository
 	DeckLifecycle      contentports.DeckLifecycleRepository
 	DeckMetadata       contentports.DeckMetadataRepository
 	DeckReads          contentports.DeckReadStateRepository
@@ -49,6 +51,7 @@ type Stores struct {
 	DeckSectionInserts contentports.DeckSectionInsertRepository
 	DeckFileInserts    contentports.DeckFileInsertRepository
 	DeckReviews        contentports.DeckReviewRepository
+	RoundAnswers       contentports.RoundAnswerRepository
 	DeckThreadPolicies contentports.DeckThreadPolicyRepository
 	DeckThreadLinks    contentports.DeckThreadLinkRepository
 	DeckThreadWrites   contentports.DeckThreadWriteRepository
@@ -427,26 +430,58 @@ func (s *Service) WarnAgent(
 	return name, nil
 }
 
+func (s *Service) answeredBefore(ctx context.Context, actor domain.Actor, threadID int64, deck domain.Deck, round int) (bool, error) {
+	if slices.ContainsFunc(deck.Blocks, func(b domain.Block) bool { return domain.IsBlockDecided(b.Status) }) {
+		return true, nil
+	}
+	sends, err := s.DeckFeedbackSends(ctx, actor, threadID, deck.ID)
+	if err != nil {
+		return false, err
+	}
+	return slices.ContainsFunc(sends, func(sent domain.DeckSend) bool { return sent.Round == 0 || sent.Round >= round }), nil
+}
+
 // WarnDeckEnd notifies the deck owner then each live block author, once per
 // agent, that the human finished the deck, with the open remark count and, for
 // decide decks, the decision tally. For a multi-thread attached deck (!deck.IsOrigin), authors absent
 // from threadID are notified in deck.OriginThreadID. It returns the names of
 // the notified agents.
-func (s *Service) WarnDeckEnd(ctx context.Context, actor domain.Actor, threadID, deckID int64) ([]string, error) {
+func (s *Service) WarnDeckEnd(ctx context.Context, actor domain.Actor, threadID, deckID int64, filed *domain.Deck) ([]string, error) {
 	deck, err := s.stores.Decks.GetDeck(ctx, threadID, deckID, false)
 	if err != nil {
 		return nil, err
 	}
-	tally := domain.DeckDoneTally(deck)
+	current, draft := deck.Round, deck.State == string(domain.DeckStateDraft)
 	answered, err := s.stores.Decks.AnsweredDecks(ctx, []int64{deck.ID})
 	if err != nil {
 		return nil, err
 	}
+	if filed == nil {
+		onScreen, err := s.DeckOnScreen(ctx, actor, threadID, deck, nil)
+		if err != nil {
+			return nil, err
+		}
+		filed = &onScreen
+	}
+	deck = *filed
+	deck.Blocks = slices.DeleteFunc(slices.Clone(deck.Blocks), func(b domain.Block) bool { return b.ArchivedAt != nil })
+	sent, _ := domain.DeckReviewClose(deck.State, deck.Round)
+	if sent < current && !draft {
+		if answered[deck.ID], err = s.answeredBefore(ctx, actor, threadID, deck, sent); err != nil {
+			return nil, err
+		}
+	}
+	earlier := 0
+	if deck.Earlier != nil {
+		earlier = len(deck.Earlier.Choices)
+	}
+	note := domain.DeckFiledNote(threadID, sent, current, draft, earlier)
+	tally := domain.DeckDoneTally(deck)
 	line := func(who, subject string, at int64) string {
 		if deck.Nature == "decide" && !answered[deck.ID] {
-			return domain.LineDeckFiledUnanswered(who, deck.ID, deck.Title, at, subject, domain.OpenChoices(deck.Blocks))
+			return domain.LineDeckFiledUnanswered(who, deck.ID, deck.Title, at, subject, domain.OpenChoices(deck.Blocks), note)
 		}
-		return domain.LineDeckDone(who, deck.ID, deck.Title, at, subject, tally)
+		return domain.LineDeckDone(who, deck.ID, deck.Title, at, subject, tally, note)
 	}
 	var warned []string
 	for _, rcp := range domain.ToWarnOfEnd(deck.OwnerAgent, deck.CreatedSession, deck.Blocks) {

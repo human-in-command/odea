@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -32,6 +33,7 @@ type AddBlockRemarkInput struct {
 	Anchor        []byte
 	AnchorVersion *int
 	ReplyTo       *int64
+	Round         *int
 }
 
 type CreateBlockProposalInput struct {
@@ -93,7 +95,7 @@ func (s *Service) addBlockInTx(ctx context.Context, actor domain.Actor, threadID
 	if err != nil {
 		return domain.Block{}, err
 	}
-	blockRound, err := s.addBlockRound(ctx, deck)
+	blockRound, err := s.openNextVersion(ctx, actor, deck.ID)
 	if err != nil {
 		return domain.Block{}, err
 	}
@@ -131,6 +133,11 @@ func (s *Service) addBlockInTx(ctx context.Context, actor domain.Actor, threadID
 	}, now)
 	if err != nil {
 		return domain.Block{}, err
+	}
+	if in.Panel != nil {
+		if err := s.askPanelAgainForAuthor(ctx, actor, deckID, b.ID, agentID, sessionID, now); err != nil {
+			return domain.Block{}, err
+		}
 	}
 	if err := s.stores.DeckMetadata.RefreshDeckNature(ctx, deckID); err != nil {
 		return domain.Block{}, err
@@ -181,13 +188,27 @@ func remarkReplyToNotFound(replyToID int64) error {
 	)
 }
 
+func (s *Service) versionRead(ctx context.Context, threadID int64, blk domain.Block, round int) (*int, error) {
+	deck, _, err := s.stores.Decks.GetDeckForRound(ctx, threadID, blk.DeckID, true, round)
+	if err != nil {
+		return nil, err
+	}
+	if i := slices.IndexFunc(deck.Blocks, func(b domain.Block) bool { return b.ID == blk.ID }); i >= 0 {
+		blk = deck.Blocks[i]
+	}
+	if blk.Version <= 0 {
+		return nil, nil
+	}
+	return &blk.Version, nil
+}
+
 // remarkRound returns the round a remark is attached to: the round the human reads
 // (see domain.DeckReviewClose), which is the deck's round unless a later round is a
 // draft. It defaults to 1.
-func (s *Service) remarkRound(ctx context.Context, threadID int64, blk domain.Block) (int, error) {
+func (s *Service) remarkRound(ctx context.Context, threadID int64, blk domain.Block, named *int) (int, error) {
 	remarkRound := blk.Round
 	if dk, dkErr := s.stores.Decks.GetDeck(ctx, threadID, blk.DeckID, true); dkErr == nil && dk.Round > 0 {
-		remarkRound, _ = domain.DeckReviewClose(dk.State, dk.Round)
+		remarkRound = domain.ReaderRound(dk.State, dk.Round, named)
 	}
 	if remarkRound <= 0 {
 		remarkRound = 1
@@ -242,15 +263,16 @@ func (s *Service) AddBlockRemark(ctx context.Context, actor domain.Actor, thread
 		if err := s.checkRemarkReplyTo(txCtx, actor, threadID, in.ReplyTo, blk.DeckID); err != nil {
 			return err
 		}
-		remarkRound, err := s.remarkRound(txCtx, threadID, blk)
+		remarkRound, err := s.remarkRound(txCtx, threadID, blk, in.Round)
 		if err != nil {
 			return err
 		}
 		bID := blk.ID
 		anchorVersion := in.AnchorVersion
-		if len(in.Anchor) > 0 && anchorVersion == nil && blk.Version > 0 {
-			v := blk.Version
-			anchorVersion = &v
+		if len(in.Anchor) > 0 && anchorVersion == nil {
+			if anchorVersion, err = s.versionRead(txCtx, threadID, blk, remarkRound); err != nil {
+				return err
+			}
 		}
 		rm, err := s.stores.BlockFeedback.CreateBlockRemark(txCtx, domain.BlockRemark{
 			BlockID:       &bID,

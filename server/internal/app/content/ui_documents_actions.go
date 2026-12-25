@@ -11,6 +11,7 @@ import (
 // UIDeckSystemMessage holds the pre-built review-exit system message payload
 // emitted when filing a human-audience deck in an open thread.
 type UIDeckSystemMessage struct {
+	EarlierOnly   bool
 	Thread        domain.ThreadSummary
 	CausedByAgent int64
 	Content       string
@@ -21,6 +22,7 @@ type UIFileDocumentItem struct {
 	DeckID             int64
 	ThreadID           int64
 	AlreadyFiled       bool
+	Version            int
 	NotifyImmediate    bool
 	RecordNotification bool
 	SystemMessage      *UIDeckSystemMessage
@@ -41,6 +43,7 @@ type FileUIDocumentsInput struct {
 type FileUIDocumentsResult struct {
 	Filed         []int64
 	Already       []int64
+	Newer         []int64
 	Notifications []UIFileDocumentNotification
 }
 
@@ -74,12 +77,20 @@ func (s *Service) FileUIDocuments(ctx context.Context, in FileUIDocumentsInput) 
 				res.Already = append(res.Already, item.DeckID)
 				continue
 			}
-			notif, err := s.fileSingleUIDocument(txCtx, in.UserID, item, in.Now)
+			replaced, err := s.versionReplaced(txCtx, item)
+			if err != nil {
+				return err
+			}
+			notif, err := s.fileSingleUIDocument(txCtx, in.UserID, item, replaced, in.Now)
 			if err != nil {
 				return err
 			}
 			if notif != nil {
 				res.Notifications = append(res.Notifications, *notif)
+			}
+			if replaced {
+				res.Newer = append(res.Newer, item.DeckID)
+				continue
 			}
 			res.Filed = append(res.Filed, item.DeckID)
 		}
@@ -91,24 +102,43 @@ func (s *Service) FileUIDocuments(ctx context.Context, in FileUIDocumentsInput) 
 	return res, nil
 }
 
-func (s *Service) fileSingleUIDocument(
-	ctx context.Context,
-	userID int64,
-	item UIFileDocumentItem,
-	now time.Time,
-) (*UIFileDocumentNotification, error) {
+func (s *Service) versionReplaced(ctx context.Context, item UIFileDocumentItem) (bool, error) {
+	if item.Version == 0 {
+		return false, nil
+	}
+	v, err := s.stores.DeckLifecycle.LockDeckVersion(ctx, item.DeckID)
+	if err != nil {
+		return false, err
+	}
+	return item.Version < domain.ReaderRound(string(v.State), v.Round, nil), nil
+}
+
+func (s *Service) markUIDocumentFiled(ctx context.Context, userID int64, item UIFileDocumentItem, now time.Time) error {
 	if err := s.stores.UIDocActions.UpsertDeckReadMarker(ctx, userID, item.DeckID, now); err != nil {
-		return nil, err
+		return err
 	}
 	var signalledAt *time.Time
 	if item.NotifyImmediate {
 		signalledAt = &now
 	}
 	if err := s.stores.UIDocActions.UpdateDeckReadFiled(ctx, userID, item.DeckID, now, signalledAt); err != nil {
-		return nil, err
+		return err
 	}
-	if err := s.stores.UIDocActions.MarkHumanDeckReviewed(ctx, item.DeckID, item.SystemMessage != nil, now); err != nil {
-		return nil, err
+	answered := item.SystemMessage != nil && !item.SystemMessage.EarlierOnly
+	return s.stores.UIDocActions.MarkHumanDeckReviewed(ctx, item.DeckID, answered, now)
+}
+
+func (s *Service) fileSingleUIDocument(
+	ctx context.Context,
+	userID int64,
+	item UIFileDocumentItem,
+	replaced bool,
+	now time.Time,
+) (*UIFileDocumentNotification, error) {
+	if !replaced {
+		if err := s.markUIDocumentFiled(ctx, userID, item, now); err != nil {
+			return nil, err
+		}
 	}
 	var msgID int64
 	if item.SystemMessage != nil {
@@ -175,9 +205,15 @@ func (s *Service) IsDeckVisibleInThread(ctx context.Context, userID, deckID, thr
 
 // RecordUIDeckVisit updates read/opened markers for a deck visit and returns
 // whether a previously filed deck came back because of unread news.
-func (s *Service) RecordUIDeckVisit(ctx context.Context, userID, deckID int64, hasNews bool, now time.Time) (bool, error) {
+func (s *Service) RecordUIDeckVisit(ctx context.Context, userID, deckID int64, hasNews bool, round *int, now time.Time) (bool, error) {
 	var cameBack bool
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
+		if round != nil {
+			v, err := s.stores.DeckLifecycle.LockDeckVersion(txCtx, deckID)
+			if err != nil || !domain.GestureMovesDeck(string(v.State), v.Round, *round) {
+				return err
+			}
+		}
 		filedAt, err := s.stores.UIDocVisits.GetDeckReadFiledAt(txCtx, userID, deckID)
 		if err != nil {
 			return err

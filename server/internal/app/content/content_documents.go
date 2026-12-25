@@ -205,9 +205,15 @@ func (s *Service) ReplaceDocumentVersion(ctx context.Context, actor domain.Actor
 func (s *Service) writeDocumentVersion(ctx context.Context, cur domain.Document, threadID int64, title, content string, pinned *bool, agentID, sessionID int64, label string, now time.Time) (domain.Document, error) {
 	opened := false
 	if cur.DeckID != nil && (title != cur.Title || content != cur.Content) {
-		var err error
-		if opened, err = s.stores.DeckLifecycle.OpenNextRoundIfReviewed(ctx, *cur.DeckID); err != nil {
+		v, err := s.stores.DeckLifecycle.LockDeckVersion(ctx, *cur.DeckID)
+		if err != nil {
 			return domain.Document{}, err
+		}
+		// no `ready` step for a replaced document
+		if opened = domain.AuthorChangeOpensVersion(v.State, v.Seen.Opened()); opened {
+			if _, err := s.stores.DeckLifecycle.AdvanceDeckToNextRound(ctx, *cur.DeckID); err != nil {
+				return domain.Document{}, err
+			}
 		}
 	}
 	updated, err := s.stores.Documents.UpdateDocumentVersion(ctx, threadID, cur.ID, title, content, pinned, agentID, &sessionID, label, now)

@@ -1033,6 +1033,12 @@ export interface Apiv3DeckReadyResponse {
   warnings: Apiv3DeckWarning[] | null;
 }
 
+/** Go: odea/shared/apiv3.DeckRemovedPanel */
+export interface Apiv3DeckRemovedPanel {
+  id: number;
+  excerpt: string;
+}
+
 /** Go: odea/shared/apiv3.DeckResponse */
 export interface Apiv3DeckResponse {
   answered?: boolean;
@@ -1105,6 +1111,13 @@ export interface Apiv3DeckThreadsResponse {
 
 /** Go: odea/shared/apiv3.DeckTurn */
 export type Apiv3DeckTurn = 'agent' | 'human' | 'none';
+
+/** Go: odea/shared/apiv3.DeckVersionView */
+export interface Apiv3DeckVersionView {
+  since: number;
+  hidden: number[] | null;
+  removed: Apiv3DeckRemovedPanel[] | null;
+}
 
 /** Go: odea/shared/apiv3.DeckWarning */
 export interface Apiv3DeckWarning {
@@ -3937,6 +3950,7 @@ export interface Apiv3UIDeckDetailResponse {
   pending_remark_ids: number[] | null;
   pending_remarks: number;
   origin_answerable?: boolean;
+  version_view?: Apiv3DeckVersionView;
 }
 
 /** Go: odea/shared/apiv3.UnmergeResponse */
@@ -8700,6 +8714,7 @@ export interface UiEraseMessageJSON {
 export interface UiFileDocumentsResponseJSON {
   filed: number[] | null;
   already: number[] | null;
+  newer?: number[];
   unknown: number[] | null;
   at: string;
   woken: string[] | null;

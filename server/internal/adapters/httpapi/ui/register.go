@@ -25,11 +25,14 @@ type ContentBridge interface {
 	ListVisibleDeckThreadsBulk(ctx context.Context, userID int64, deckIDs []int64) (map[int64][]domain.DeckThreadLink, error)
 	LoadDeckPreviewsBulk(ctx context.Context, deckIDs []int64) (map[int64]httpx.DeckPreview, error)
 	GetDeckBlocks(ctx context.Context, actor domain.Actor, threadID, deckID int64, archived bool) ([]httpx.BlockResponse, bool)
-	DeckWaits(ctx context.Context, decks []domain.Deck, filed map[int64]bool) (map[int64]domain.DeckWait, error)
+	VersionsReadUnderADraft(ctx context.Context, decks []domain.Deck) (map[int64]domain.Deck, error)
+	DeckPreviewOf(blocks []domain.Block) httpx.DeckPreview
+	DeckWaits(ctx context.Context, decks []domain.Deck, filed map[int64]bool, read map[int64]domain.Deck) (map[int64]domain.DeckWait, error)
 }
 
 // FileDeckSystemMessage holds a pre-built review-exit system message payload.
 type FileDeckSystemMessage struct {
+	EarlierOnly   bool
 	Thread        domain.ThreadSummary
 	CausedByAgent int64
 	Content       string
@@ -38,6 +41,7 @@ type FileDeckSystemMessage struct {
 
 // FileDocumentItem describes one deck to file inside ContentActionsBridge.FileUIDocuments.
 type FileDocumentItem struct {
+	Version            int
 	DeckID             int64
 	ThreadID           int64
 	AlreadyFiled       bool
@@ -57,6 +61,7 @@ type FileDocumentNotification struct {
 type FileDocumentsResult struct {
 	Filed         []int64
 	Already       []int64
+	Newer         []int64
 	Notifications []FileDocumentNotification
 }
 
@@ -78,14 +83,15 @@ type ContentActionsBridge interface {
 	DeleteObject(ctx context.Context, objectKey string) error
 	CollectThreadWakeupChannels(ctx context.Context, threadID int64) []string
 	IsDeckVisibleInThread(ctx context.Context, userID, documentID, threadID int64) (bool, error)
-	RecordUIDeckVisit(ctx context.Context, userID, documentID int64, hasNews bool, now time.Time) (bool, error)
+	RecordUIDeckVisit(ctx context.Context, userID, documentID int64, hasNews bool, round *int, now time.Time) (bool, error)
 	GetDeck(ctx context.Context, actor domain.Actor, threadID, deckID int64, archived bool) (domain.Deck, error)
 	LoadOperatorHumanAgentIDs(ctx context.Context, userID, primaryAgentID int64) []int64
+	DeckOnScreen(ctx context.Context, actor domain.Actor, threadID int64, deck domain.Deck, named *int) (domain.Deck, error)
 	DeckExit(ctx context.Context, actor domain.Actor, deck domain.Deck, threadID int64, humanIDs []int64) ([]domain.BlockRemark, bool, error)
 	BuildDeckReviewExitMessage(threadID int64, deck domain.Deck, whoName string, remarks []domain.BlockRemark) (string, domain.DocumentEvent, bool)
 	FileUIDocuments(ctx context.Context, userID int64, now time.Time, items []FileDocumentItem) (FileDocumentsResult, error)
 	TakeOutUIDocuments(ctx context.Context, userID int64, now time.Time, resetToNew bool, items []TakeOutDocumentItem) (TakeOutDocumentsResult, error)
-	WarnDeckEnd(ctx context.Context, actor domain.Actor, threadID, deckID int64) ([]string, error)
+	WarnDeckEnd(ctx context.Context, actor domain.Actor, threadID, deckID int64, filed *domain.Deck) ([]string, error)
 }
 
 // ThreadMeta summarizes thread visibility metadata returned by messaging.

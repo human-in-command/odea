@@ -179,7 +179,7 @@ func TestBlockMoveArchive(t *testing.T) {
 	if err != nil || output.Text != "ok block #412 archived (v5) · thread 88" {
 		t.Fatalf("%q / %v", output.Text, err)
 	}
-	if v := (*seenSet)[1]; v.method != "POST" || v.path != "/api/v3/threads/88/blocks/412/archive" ||
+	if v := (*seenSet)[2]; v.method != "POST" || v.path != "/api/v3/threads/88/blocks/412/archive" ||
 		jsonBody(v.body) != `{"version": 5}` {
 		t.Fatalf("appel : %+v", v)
 	}

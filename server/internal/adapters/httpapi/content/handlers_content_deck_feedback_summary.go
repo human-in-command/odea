@@ -75,12 +75,29 @@ func BuildFeedbackSummaries(deck domain.Deck, blocks []domain.Block, remarks []d
 			detailLines = append(detailLines, "- Read where this deck is read-only: its choices are still open.")
 		}
 	}
+	var panels map[int]map[int64]domain.Block
+	if deck.Earlier != nil {
+		panels = deck.Earlier.Panels
+		if n := len(deck.Earlier.Choices); n > 0 {
+			shortParts = append(shortParts, fmt.Sprintf("%d from an earlier version", n))
+			detailLines = append(detailLines, earlierChoiceLines(deck.Earlier.Choices)...)
+		}
+	}
 	if len(remarks) > 0 {
 		shortParts = append(shortParts, remarkCountLabel(len(remarks)))
-		detailLines = append(detailLines, remarkSummaryLines(deck.ThreadID, remarks, byID)...)
+		detailLines = append(detailLines, remarkSummaryLines(deck.ThreadID, remarks, byID, panels)...)
 	}
 
 	return strings.Join(shortParts, " · "), strings.Join(detailLines, "\n")
+}
+
+func earlierChoiceLines(choices []domain.EarlierChoice) []string {
+	lines := []string{"- **Chosen on an earlier version, not sent until now**:"}
+	for _, c := range choices {
+		lines = append(lines, fmt.Sprintf("  - Version %d, `#%d` %q: %s", c.Round, c.Panel.ID,
+			blockExcerptText(c.Panel, 44), choiceLabelFor(strings.TrimSpace(*c.Panel.Status), c.Panel.Choices)))
+	}
+	return lines
 }
 
 // decisionTallySummary counts the decisions taken on the live panels, by choice. It
@@ -189,7 +206,7 @@ func remarkCountLabel(n int) string {
 
 // remarkSummaryLines lists the first 25 remarks, on their block when they have
 // one, and says how many more the document holds.
-func remarkSummaryLines(threadID int64, remarks []domain.BlockRemark, byID map[int64]domain.Block) []string {
+func remarkSummaryLines(threadID int64, remarks []domain.BlockRemark, byID map[int64]domain.Block, earlier map[int]map[int64]domain.Block) []string {
 	lines := []string{fmt.Sprintf("- **Remarks (%d)**:", len(remarks))}
 	limit := len(remarks)
 	if limit > 25 {
@@ -198,11 +215,20 @@ func remarkSummaryLines(threadID int64, remarks []domain.BlockRemark, byID map[i
 	for _, rm := range remarks[:limit] {
 		txt := truncateText(strings.Join(strings.Fields(rm.Body), " "), 260)
 		if rm.BlockID == nil {
-			lines = append(lines, fmt.Sprintf("  - Global: %s", txt))
+			about := "Global"
+			if _, then := earlier[rm.Round]; then {
+				about = fmt.Sprintf("Global, version %d", rm.Round)
+			}
+			lines = append(lines, fmt.Sprintf("  - %s: %s", about, txt))
 			continue
 		}
 		target := fmt.Sprintf("`#%d`", *rm.BlockID)
-		if blk, ok := byID[*rm.BlockID]; ok {
+		blk, ok := byID[*rm.BlockID]
+		if past, then := earlier[rm.Round][*rm.BlockID]; then {
+			blk, ok = past, true
+			target += fmt.Sprintf(" of version %d", rm.Round)
+		}
+		if ok {
 			target += " · " + blockExcerptText(blk, 36)
 		}
 		target += remarkAnchorSuffix(rm.Anchor)

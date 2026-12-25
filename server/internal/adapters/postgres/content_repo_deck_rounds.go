@@ -92,36 +92,68 @@ func applyRecordedVersion(ctx context.Context, q Querier, b *domain.Block, versi
 		attID, attSize           *int64
 		attName, attType         *string
 		at                       time.Time
-		edited                   bool
+		firstEdit                *int
+		chosenBy                 *int64
+		chosenAt                 *time.Time
 	)
 	err := q.QueryRow(ctx, `
 		SELECT v.content, v.attachment_id, v.caption, v.status, v.at,
 		       att.name, att.content_type, att.size_bytes,
-		       EXISTS (
-		           SELECT 1 FROM block_versions e
-		           WHERE e.block_id = v.block_id AND e.version > v.version AND e.operation = 'edit'
-		       )
+		       (SELECT MIN(e.version) FROM block_versions e
+		        WHERE e.block_id = v.block_id AND e.version > v.version AND e.operation = 'edit'),
+		       c.by_agent, c.at
 		FROM block_versions v
 		LEFT JOIN attachments att ON att.id = v.attachment_id
+		LEFT JOIN LATERAL (
+		    SELECT s.by_agent, s.at FROM block_versions s JOIN agents a ON a.id = s.by_agent
+		    WHERE s.block_id = v.block_id AND s.version <= v.version AND s.operation = 'status'
+		      AND a.agent_type = 'human' AND s.status = v.status
+		    ORDER BY s.version DESC LIMIT 1
+		) c ON TRUE
 		WHERE v.block_id = $1 AND v.version = $2
-	`, b.ID, version).Scan(&content, &attID, &caption, &status, &at, &attName, &attType, &attSize, &edited)
+	`, b.ID, version).Scan(&content, &attID, &caption, &status, &at, &attName, &attType, &attSize, &firstEdit, &chosenBy, &chosenAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
 	}
 	if err != nil {
 		return false, fmt.Errorf("load version %d of block %d: %w", version, b.ID, err)
 	}
-	b.Version = version
+	b.Version, b.RecordedAt = version, version
+	if firstEdit != nil {
+		b.FirstEdit = *firstEdit
+	}
 	b.Content = content
 	b.AttachmentID = attID
 	b.Caption = caption
 	b.Status = status
 	b.UpdatedAt = at
+	if chosenBy != nil && chosenAt != nil {
+		b.UpdatedBy, b.UpdatedAt = *chosenBy, *chosenAt
+	}
 	b.Attachment = nil
 	columns := blockNullableColumns{attName: attName, attCT: attType, attSize: attSize}
 	if attName != nil {
 		columns.attID = attID
 	}
 	hydrateBlockAttachment(b, columns)
-	return edited, nil
+	return firstEdit != nil, nil
+}
+
+func humanAuthors(ctx context.Context, q Querier, blocks []domain.Block) ([]int64, error) {
+	ids := make([]int64, 0, len(blocks))
+	for _, b := range blocks {
+		ids = append(ids, b.CreatedBy)
+		if b.ArchivedBy != nil {
+			ids = append(ids, *b.ArchivedBy)
+		}
+	}
+	rows, err := q.Query(ctx, `SELECT id FROM agents WHERE id = ANY($1::bigint[]) AND agent_type = 'human'`, ids)
+	if err != nil {
+		return nil, fmt.Errorf("list the readers among authors: %w", err)
+	}
+	humans, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+	if err != nil {
+		return nil, fmt.Errorf("scan the readers among authors: %w", err)
+	}
+	return humans, nil
 }

@@ -35,7 +35,10 @@ func (s *Service) ToggleBlockArchive(ctx context.Context, actor domain.Actor, th
 		if err := checkBlockArchive(st, archive, version); err != nil {
 			return err
 		}
-		return s.writeBlockArchive(txCtx, st, archive, blockID, agentID, sessionID, now)
+		if err := s.writeBlockArchive(txCtx, st, archive, blockID, agentID, sessionID, now); err != nil {
+			return err
+		}
+		return s.askPanelAgainForAuthor(txCtx, actor, deckID, blockID, agentID, sessionID, now)
 	})
 	if err != nil {
 		return err
@@ -47,8 +50,23 @@ func (s *Service) openRoundForAuthor(ctx context.Context, actor domain.Actor, de
 	if actor.Kind == domain.ActorOperator {
 		return nil
 	}
-	_, err := s.stores.DeckLifecycle.OpenNextRoundIfReviewed(ctx, deckID)
+	_, err := s.openNextVersion(ctx, actor, deckID)
 	return err
+}
+
+// The reader's own change opens a version only after their answer (#2407).
+func (s *Service) openNextVersion(ctx context.Context, actor domain.Actor, deckID int64) (int, error) {
+	v, err := s.stores.DeckLifecycle.LockDeckVersion(ctx, deckID)
+	if err != nil {
+		return 0, err
+	}
+	if actor.Kind == domain.ActorOperator {
+		v.Seen = domain.DeckVersionOpened{}
+	}
+	if !domain.AuthorChangeOpensVersion(v.State, v.Seen.Opened()) {
+		return max(v.Round, 1), nil
+	}
+	return s.stores.DeckLifecycle.AdvanceDeckToNextRound(ctx, deckID)
 }
 
 // checkBlockArchive refuses an archive or restore the locked state does not allow.

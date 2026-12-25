@@ -17,6 +17,7 @@ type DocumentEvent struct {
 	Detail              string                `json:"detail,omitempty"`
 	DocumentID          int64                 `json:"document_id,omitempty"`
 	Done                bool                  `json:"done,omitempty"`
+	EarlierOnly         bool                  `json:"-"`
 	EffectiveAccessMode string                `json:"effective_access_mode,omitempty"`
 	Feedback            bool                  `json:"feedback,omitempty"`
 	Filed               bool                  `json:"filed,omitempty"`

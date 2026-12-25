@@ -1,13 +1,14 @@
 /*
  * Odea v2 — the user's interface, decks-screen-review.js:
- * the review rounds of the deck screen: the tabs of the rounds, and the reopening of a closed thread.
+ * the versions of the deck screen: the line about versions, and the reopening of a closed thread.
  *
  * Native ES module, no build tool; entry point and loading rules: decks-screen.js.
  */
 
 import { api, clear, h } from '../core/core.js';
-import { deckRoundTabs, isCard, threadReopenPath } from './decks-pure.js';
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { threadReopenPath } from './decks-pure.js';
+import { versionLine } from './decks-version-pure.js';
+import { tp } from '../i18n/i18n-pure.js';
 
 /** @typedef {import('./decks-screen-shared.js').DeckDeps} DeckDeps */
 
@@ -15,7 +16,7 @@ import { tn, tp } from '../i18n/i18n-pure.js';
 
 /**
  * What `createDeckReview` receives, and what its functions share.
- * @typedef {Pick<DeckDeps, 'state' | 'roundTabsEl' | 'isPastRound' | 'read' | 'local' | 'tid' | 'thread' | 'onThread' | 'lineState' | 'setBanner' | 'drawActions' | 'draw' | 'actionError'>} DeckReviewArgs
+ * @typedef {Pick<DeckDeps, 'state' | 'roundTabsEl' | 'read' | 'local' | 'tid' | 'thread' | 'onThread' | 'lineState' | 'setBanner' | 'drawActions' | 'draw' | 'actionError'>} DeckReviewArgs
  * @typedef {DeckReviewArgs & Pick<DeckDeps, 'reopenThread'> & { reopeningThread: boolean,
  *   drawRoundTabs: (...args: Parameters<(() => void)>) => ReturnType<typeof drawRoundTabsOf> }} DeckReviewCtx
  */
@@ -24,45 +25,39 @@ import { tn, tp } from '../i18n/i18n-pure.js';
  * @param {DeckReviewCtx} ctx
  */
 function drawRoundTabsOf(ctx) {
-  const { state, roundTabsEl, isPastRound, read } = ctx;
-  const tabs = deckRoundTabs(state.doc, state.latestRound, state.allRounds);
-  roundTabsEl.hidden = tabs.length <= 1;
-  if (roundTabsEl.hidden) { clear(roundTabsEl); return; }
-  const activeN = state.selectedRound !== null ? state.selectedRound : state.latestRound;
-  const liveBlocks = (state.blocks || []).filter(isCard);
-  const liveCount = liveBlocks.length;
-  const allImages = liveCount > 0 && liveBlocks.every((b) => b.type === 'attachment' && b.attachment && /^image\//.test(b.attachment.type || ''));
-  const hintText = isPastRound()
-    ? tp('te.round_past_ro', { n: state.selectedRound })
-    : tp('te.round_history_hint', { n: 1 });
-  clear(roundTabsEl).append(
-    ...tabs.map((tab) => {
-      const on = tab.n === activeN;
-      const suffix = tab.reviewed
-        ? tp('te.round_reviewed')
-        : (tab.current ? tn(allImages ? 'docs.images_count' : 'docs.blocks', liveCount) : tp('te.round_open'));
-      const btn = h('button', {
-        class: `chip trv-round-tab${on ? ' on' : ''}`,
-        type: 'button',
-        role: 'tab',
-        'aria-selected': String(on),
-        dataset: { round: String(tab.n) },
-        text: `${tp('docs.round_n', { n: tab.n })} · ${suffix}`,
-      });
-      btn.addEventListener('click', () => {
-        const nextRound = tab.current ? null : tab.n;
-        if (nextRound === state.selectedRound) return;
-        state.selectedRound = nextRound;
-        state.sig = '';
-        read();
-      });
-      return btn;
-    }),
-    h('span', { class: 'trv-round-hint faint', text: hintText }),
-  );
-  // phones: the rounds scroll on one line, the shown one in sight
-  const shownTab = /** @type {HTMLElement | null} */ (roundTabsEl.querySelector('.trv-round-tab.on'));
-  if (state.mode === 'mobile' && shownTab) roundTabsEl.scrollLeft = Math.max(0, shownTab.offsetLeft - 12);
+  const { state, roundTabsEl, read } = ctx;
+  const line = versionLine({
+    shown: state.doc?.round || 1,
+    newest: state.latestRound,
+    selectedRound: state.selectedRound,
+    heldRound: state.heldRound,
+    view: state.doc?.version_view,
+  });
+  roundTabsEl.hidden = !line;
+  clear(roundTabsEl);
+  if (!line) return;
+  const go = (/** @type {string} */ text, /** @type {number | null} */ selected, release = false) => {
+    const b = h('button', { class: 'chip trv-round-tab', type: 'button', text });
+    b.addEventListener('click', () => {
+      state.selectedRound = selected;
+      if (release) {
+        state.heldRound = null;
+        state.doc = null;
+      }
+      state.sig = '';
+      read();
+    });
+    return b;
+  };
+  const say = (/** @type {string} */ text) => h('span', { class: 'trv-round-hint faint', text });
+  roundTabsEl.append(...[
+    line.reading ? say(tp('te.round_past_ro', { n: line.reading })) : null,
+    line.previous ? go(tp('te.version_previous'), line.previous) : null,
+    line.reading ? go(tp('te.version_back'), null) : null,
+    line.newer ? say(tp('te.version_newer')) : null,
+    line.newer ? go(tp('te.version_see'), null, true) : null,
+    line.removed.length ? say(tp('te.version_removed', { list: line.removed.join(', ') })) : null,
+  ].filter((x) => x !== null));
 }
 
 /**
@@ -99,14 +94,14 @@ async function reopenThreadOf(ctx, triggerBtn = null) {
 }
 
 /**
- * the review rounds of the deck screen: the tabs of the rounds, and the reopening of a closed thread.
+ * the versions of the deck screen: the line about versions, and the reopening of a closed thread.
  * @param {DeckReviewArgs} deps
  */
 export function createDeckReview({
-  state, roundTabsEl, isPastRound, read, local, tid, thread, onThread, lineState, setBanner, drawActions, draw, actionError,
+  state, roundTabsEl, read, local, tid, thread, onThread, lineState, setBanner, drawActions, draw, actionError,
 }) {
   // the methods join just below
-  const ctx = /** @type {DeckReviewCtx} */ ({ state, roundTabsEl, isPastRound, read, local, tid, thread, onThread, lineState, setBanner, drawActions, draw, actionError, reopeningThread: false });
+  const ctx = /** @type {DeckReviewCtx} */ ({ state, roundTabsEl, read, local, tid, thread, onThread, lineState, setBanner, drawActions, draw, actionError, reopeningThread: false });
   /** @type {DeckReviewCtx['drawRoundTabs']} */
   const drawRoundTabs = () => drawRoundTabsOf(ctx);
   /** @type {DeckDeps['reopenThread']} */

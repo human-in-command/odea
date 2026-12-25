@@ -294,7 +294,7 @@ test('version labels read "Version N" in both languages', () => {
   assert.equal(DICT.en['docs.round_n'], 'Version {n}');
   assert.equal(DICT.fr['docs.round_n'], 'Version {n}');
   for (const lang of ['en', 'fr']) {
-    for (const k of ['te.rounds_aria', 'te.round_history_hint', 'te.round_past_ro']) {
+    for (const k of ['te.rounds_aria', 'te.version_previous', 'te.round_past_ro']) {
       assert.doesNotMatch(DICT[lang][k], /\b(tours?|rounds?)\b/i, `${lang} ${k}`);
     }
   }

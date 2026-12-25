@@ -120,6 +120,7 @@ func deckInboxRowFromPort(r httpx.DeckInboxQueryRow) DeckInboxRow {
 
 // DeckInboxItem bundles a deck inbox row with its computed review, news, and attachment state.
 type DeckInboxItem struct {
+	preview         *httpx.DeckPreview
 	row             DeckInboxRow
 	toReview        int
 	news            DeckNews
@@ -310,7 +311,7 @@ func keepDeckView(item DeckInboxItem, view string) bool {
 	case "to_decide":
 		return item.turn == domain.DeckTurnHuman
 	default:
-		return item.turn == domain.DeckTurnHuman || (item.row.Audience != "agents" && item.row.Nature != "decide" && !answered)
+		return item.turn == domain.DeckTurnHuman || item.unreadVersion() || (item.row.Audience != "agents" && item.row.Nature != "decide" && !answered)
 	}
 }
 
@@ -437,6 +438,13 @@ func (it DeckInboxItem) ToJSON() DeckInboxItemJSON {
 		Decisions:           it.decisions,
 		ReadyAt:             httpx.NullableTimeStr(it.row.ReadyAt),
 	}
+}
+
+func (it DeckInboxItem) previewOr(current httpx.DeckPreview) httpx.DeckPreview {
+	if it.preview != nil {
+		return *it.preview
+	}
+	return current
 }
 
 func applyDeckPreviewToItemJSON(item *DeckInboxItemJSON, p httpx.DeckPreview) {

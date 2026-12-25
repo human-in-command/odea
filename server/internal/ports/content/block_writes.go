@@ -198,7 +198,6 @@ type BlockEditReadRepository interface {
 
 // BlockEditWriteRepository persists the mutations of a block edit.
 type BlockEditWriteRepository interface {
-	AdvanceDeckRoundOnBlockEdit(ctx context.Context, deckID int64, round int) error
 	UpdateBlockEdit(ctx context.Context, u BlockEditUpdate) error
 	InsertBlockEditVersion(ctx context.Context, u BlockEditUpdate, round, position int, archived bool) error
 	SetBlockBeside(ctx context.Context, blockID int64, beside bool) error

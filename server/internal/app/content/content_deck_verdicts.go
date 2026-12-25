@@ -18,11 +18,13 @@ type BlockVerdictInput struct {
 	BlockID int64
 	Status  *string
 	Version int
+	Round   *int
 }
 
 type SetBlockStatusInput struct {
 	Status  *string
 	Version int
+	Round   *int
 }
 
 // SetBlockStatus records a human operator verdict on a review deck block.
@@ -41,14 +43,11 @@ func (s *Service) SetBlockStatus(ctx context.Context, actor domain.Actor, thread
 		if err != nil {
 			return err
 		}
-		blk, _, err := s.blockForVerdict(txCtx, threadID, blockID)
+		blk, err := s.stores.Blocks.GetBlock(txCtx, threadID, blockID)
 		if err != nil {
-			return err
+			return mapBlockNotFound(err)
 		}
-		if err := checkBlockVerdictAllowed(blk, statusPtr, in.Version); err != nil {
-			return err
-		}
-		b, err := s.stores.Blocks.UpdateBlockStatus(txCtx, threadID, blockID, statusPtr, in.Version, humanAgentID, nil, now)
+		b, err := s.writeDeckVerdict(txCtx, threadID, blk.DeckID, BlockVerdictInput{BlockID: blockID, Status: statusPtr, Version: in.Version, Round: in.Round}, humanAgentID, now)
 		if err != nil {
 			return err
 		}
@@ -126,10 +125,16 @@ func (s *Service) SetBlockVerdicts(ctx context.Context, actor domain.Actor, thre
 	return updated, nil
 }
 
-// writeDeckVerdict checks one verdict of a grouped call and writes it, within the
-// caller's transaction.
+// writeDeckVerdict checks one verdict and writes it on the version it names, within
+// the caller's transaction.
 func (s *Service) writeDeckVerdict(ctx context.Context, threadID, deckID int64, in BlockVerdictInput, humanAgentID int64, now time.Time) (domain.Block, error) {
-	blk, _, err := s.blockForVerdict(ctx, threadID, in.BlockID)
+	v, err := s.stores.DeckLifecycle.LockDeckVersion(ctx, deckID)
+	if err != nil {
+		return domain.Block{}, err
+	}
+	target := domain.ReaderRound(string(v.State), v.Round, in.Round)
+	past := target < v.Round
+	blk, _, err := s.blockForVerdict(ctx, threadID, in.BlockID, past)
 	if err != nil {
 		return domain.Block{}, err
 	}
@@ -137,10 +142,51 @@ func (s *Service) writeDeckVerdict(ctx context.Context, threadID, deckID int64, 
 		return domain.Block{}, domain.NotFound(apiv3.CodeNotFound, fmt.Sprintf("Block %d is not in this deck.", blk.ID), "Send the blocks of one deck.")
 	}
 	statusPtr := normalizeBlockStatusInput(in.Status)
+	if past {
+		return s.writePastVerdict(ctx, threadID, blk, target, statusPtr, in.Version, humanAgentID, now)
+	}
 	if err := checkBlockVerdictAllowed(blk, statusPtr, in.Version); err != nil {
 		return domain.Block{}, err
 	}
 	return s.stores.Blocks.UpdateBlockStatus(ctx, threadID, blk.ID, statusPtr, in.Version, humanAgentID, nil, now)
+}
+
+func (s *Service) writePastVerdict(ctx context.Context, threadID int64, blk domain.Block, round int, status *string, readVersion int, humanAgentID int64, now time.Time) (domain.Block, error) {
+	deck, _, err := s.stores.Decks.GetDeckForRound(ctx, threadID, blk.DeckID, true, round)
+	if err != nil {
+		return domain.Block{}, err
+	}
+	i := slices.IndexFunc(deck.Blocks, func(b domain.Block) bool { return b.ID == blk.ID })
+	if i < 0 {
+		return domain.Block{}, blockNotFound()
+	}
+	seen := deck.Blocks[i]
+	if err := checkBlockVerdictAllowed(seen, status, 0); err != nil {
+		return domain.Block{}, err
+	}
+	if readVersion > 0 && !seen.ReadAsRecorded(readVersion) {
+		return domain.Block{}, domain.Conflict(apiv3.CodeStaleVersion, "Block version mismatch.", "Reload the deck and retry.")
+	}
+	answer := domain.DeckRoundAnswer{DeckID: blk.DeckID, Round: round, BlockID: blk.ID, ByAgent: humanAgentID, Status: status, At: now}
+	if err := s.stores.RoundAnswers.SaveRoundAnswer(ctx, answer); err != nil {
+		return domain.Block{}, err
+	}
+	answeredSince, err := s.stores.RoundAnswers.HasLaterHumanChoice(ctx, blk.ID, round)
+	if err != nil {
+		return domain.Block{}, err
+	}
+	if !answeredSince && !seen.Revised && blk.ArchivedAt == nil && blk.Version == seen.Version {
+		current, err := s.stores.Blocks.UpdateBlockStatus(ctx, threadID, blk.ID, status, blk.Version, humanAgentID, nil, now)
+		if err != nil {
+			return domain.Block{}, err
+		}
+		if err := s.stores.RoundAnswers.KeepStatusOnRound(ctx, blk.ID, current.Version, round); err != nil {
+			return domain.Block{}, err
+		}
+		seen.Version = current.Version
+	}
+	seen.Status = status
+	return seen, nil
 }
 
 const maxBlockVerdicts = 200
@@ -198,7 +244,7 @@ func normalizeBlockStatusInput(raw *string) *string {
 }
 
 // blockForVerdict loads the block and its deck, refusing archived material.
-func (s *Service) blockForVerdict(ctx context.Context, threadID, blockID int64) (domain.Block, domain.Deck, error) {
+func (s *Service) blockForVerdict(ctx context.Context, threadID, blockID int64, past bool) (domain.Block, domain.Deck, error) {
 	blk, err := s.stores.Blocks.GetBlock(ctx, threadID, blockID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
@@ -229,7 +275,7 @@ func (s *Service) blockForVerdict(ctx context.Context, threadID, blockID int64) 
 	if deck.ArchivedAt != nil {
 		return domain.Block{}, domain.Deck{}, domain.Conflict(apiv3.CodeDocumentArchived, "Cannot set verdict on a block in an archived deck.", "Restore the deck first.")
 	}
-	if blk.ArchivedAt != nil {
+	if blk.ArchivedAt != nil && !past {
 		return domain.Block{}, domain.Deck{}, domain.Conflict(apiv3.CodeBlockArchived, "Cannot set verdict on an archived block.", "Restore the block first.")
 	}
 	return blk, deck, nil

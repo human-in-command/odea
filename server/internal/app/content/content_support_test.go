@@ -60,8 +60,11 @@ func (r *contentSupportStubRepo) ListDeckThreads(_ context.Context, _ int64) ([]
 	return r.deckThreads, nil
 }
 
-func (r *contentSupportStubRepo) GetLatestDeckFeedbackTimestamp(_ context.Context, _ int64, _ []int64) (time.Time, bool, error) {
-	return r.feedbackAt, r.feedbackFound, nil
+func (r *contentSupportStubRepo) ListDeckFeedbackSends(_ context.Context, _ int64, _ []int64) ([]domain.DeckSend, error) {
+	if !r.feedbackFound {
+		return nil, nil
+	}
+	return []domain.DeckSend{{At: r.feedbackAt}}, nil
 }
 
 func (r *contentSupportStubRepo) ListDeckBlocksModifiedAfter(_ context.Context, _ int64, _ time.Time) ([]int64, error) {
