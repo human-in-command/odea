@@ -25,7 +25,22 @@ export const FRIEZE_QUERY = '(min-width: 1280px)';
  */
 
 /** The requests an agent waits on against a clock: ahead of the approvals. */
-const EXPIRES = new Set(['sys-permissions', 'sys-disconnections']);
+const clock = (/** @type {Row} */ r) => (r.kind === 'permission' ? 2 : r.key === 'sys-disconnections' ? 1 : 0);
+export const URGENT = new Set(['pending_agent_invites', 'gateway_proposals', 'unapproved_repositories', 'disconnections']);
+export const SYSTEM_SECTIONS = /** @type {[string, string, string][]} */ ([
+  ['pending_agent_invites', 'frise.sys_invites', '.pt-pinv-card[data-inv-id]'],
+  ['gateway_proposals', 'frise.sys_gateway', '.pt-gwp-card'],
+  ['unapproved_repositories', 'frise.sys_repositories', '.pt-repo-card'],
+  ['disconnections', 'frise.sys_disconnections', '.pt-deconnexions'],
+  ['launch_consents', 'frise.sys_consents', '.pt-consents'],
+  ['project_alerts', 'frise.sys_project_alerts', '[data-project-alert]'],
+  ['compactions', 'frise.sys_compactions', '.pt-compactions [data-aid]'],
+  ['join_requests', 'frise.sys_join', '[data-fid]'],
+  ['abandoned_handoffs', 'frise.sys_handoffs', '[data-relais]'],
+  ['enrollments', 'frise.sys_enrollments', '[data-enr]'],
+  ['new_logins', 'frise.sys_logins', '[data-cid]'],
+  ['factor_changes', 'frise.sys_factors', '[data-eid]'],
+]);
 /** More than a row can show: its end is cut by the screen. */
 const ROW_CHARS = 300;
 
@@ -107,10 +122,10 @@ export function chosenOptions(item) {
 
 /**
  * One row of the list. `key` is stable across reads; `rid` is the question or deck it shows
- * (negative for a deck), null for a heading or a request of the system.
+ * (negative for a deck), null for a heading, a permission or a request of the system.
  * @typedef {object} Row
  * @property {string} key
- * @property {'head' | 'past' | 'waiting' | 'later' | 'system'} kind
+ * @property {'head' | 'past' | 'waiting' | 'later' | 'permission' | 'system'} kind
  * @property {number | null} rid
  * @property {string} title the question, or the heading
  * @property {string} author
@@ -160,6 +175,17 @@ function deckRow(entry, kind) {
 }
 
 /**
+ * @param {{ id?: number | string, since?: string, repo?: string | null }[]} list
+ * @param {(p: any) => string} name of the session
+ * @param {(p: any) => string} title
+ * @returns {Row[]}
+ */
+export function permissionRows(list, name, title) {
+  return list.map((p) => ({ key: `perm-${p.id}`, kind: 'permission', rid: null, title: title(p), author: p.repo || '',
+    subject: name(p), at: p.since || '', urgent: true }));
+}
+
+/**
  * What the screen knows of the present: the questions and decks that wait (the server's read),
  * those put later here, those answered here, and the requests of the system.
  * @typedef {object} Live
@@ -194,7 +220,7 @@ export function friezeRows(history, live, heading) {
     .map((i) => questionRow(i, 'later'));
   const groups = /** @type {const} */ ([
     // a permission or a lost machine stops an agent: it comes before the questions
-    ['waiting', [...live.system.filter((r) => r.urgent).sort((a, b) => Number(EXPIRES.has(b.key)) - Number(EXPIRES.has(a.key))), ...present.filter((r) => r.kind === 'waiting'),
+    ['waiting', [...live.system.filter((r) => r.urgent).sort((a, b) => clock(b) - clock(a)), ...present.filter((r) => r.kind === 'waiting'),
       ...live.system.filter((r) => !r.urgent)]],
     ['later', [...present.filter((r) => r.kind === 'later'), ...reminded].sort(newerFirst)],
     ['past', past],
@@ -321,7 +347,7 @@ export function projectColor(slot, hex) {
 }
 
 /** @param {Row} r */
-const asks = (r) => r.kind === 'waiting' && r.rid != null;
+const asks = (r) => (r.kind === 'waiting' && r.rid != null) || r.kind === 'permission';
 
 /**
  * The row open on arrival: a waiting permission, else the oldest waiting question.
@@ -329,7 +355,7 @@ const asks = (r) => r.kind === 'waiting' && r.rid != null;
  * @returns {string | null}
  */
 export function openingKey(rows) {
-  const row = rows.find((r) => r.key === 'sys-permissions')
+  const row = rows.find((r) => r.kind === 'permission')
     || rows.filter(asks).at(-1)
     || rows.find((r) => r.kind !== 'head');
   return row ? row.key : null;
@@ -378,10 +404,11 @@ export function waitingProjects(rows) {
 
 export const REQUESTS = '\u0000requests';
 
-const isRequest = (/** @type {Row} */ r) => r.kind === 'system' && r.key.startsWith('sys-');
+const isRequest = (/** @type {Row} */ r) => r.kind === 'permission' || (r.kind === 'system' && r.key.startsWith('sys-'));
 
 /** @param {Row[]} rows */
-export const requestCount = (rows) => rows.filter(isRequest).reduce((sum, r) => sum + Number(r.author), 0);
+export const requestCount = (rows) => rows.filter(isRequest)
+  .reduce((sum, r) => sum + (r.kind === 'permission' ? 1 : Number(r.author)), 0);
 
 /**
  * One project and the requests of the system, or those alone; a heading left alone goes.
@@ -391,6 +418,6 @@ export const requestCount = (rows) => rows.filter(isRequest).reduce((sum, r) => 
 export function filterRows(rows, project) {
   if (!project) return rows;
   const kept = rows.filter((r) => r.kind === 'head' || (project === REQUESTS ? isRequest(r)
-    : r.kind === 'system' || r.deck || r.project === project));
+    : r.kind === 'system' || r.kind === 'permission' || r.deck || r.project === project));
   return kept.filter((r, i) => r.kind !== 'head' || (kept[i + 1] && kept[i + 1].kind !== 'head'));
 }

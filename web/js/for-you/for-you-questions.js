@@ -10,6 +10,7 @@ import { lengthWarning } from '../composer/composer.js';
 import { PROGRESS_CHECK } from '../composer/shortcuts-pure.js';
 import { refNodes, renderText } from '../messages/messages.js';
 import { currentAppLanguage, tp } from '../i18n/i18n-pure.js';
+import { REREAD_MS, failureKey, sendChecked, sendLabel } from './for-you-send-pure.js';
 import { optionConfidenceText, stakesKey } from '../messages/card-signals-pure.js';
 import { RESTARTS, questionAuthor as questionCardAuthor } from './for-you-pure.js';
 import { t } from '../i18n/i18n.js';
@@ -73,6 +74,29 @@ function veilResolved(qEl) {
 }
 
 /**
+ * @param {HTMLElement} qEl
+ */
+function paintFailure(qEl) {
+  const failed = ptState.failed.get(Number(qEl.dataset.rid));
+  if (!failed) return qEl;
+  const stat = clear($('.pt-qstat', qEl));
+  stat.appendChild(h('div', { class: 'error-line', text: tp(failureKey(failed.kind)) }));
+  if (failed.error) stat.appendChild(errorBox(/** @type {Parameters<typeof errorBox>[0]} */ (failed.error)));
+  const send = $('.pt-reply .btn.primary', qEl);
+  if (send && !failed.fixed) send.textContent = tp(sendLabel(failed).key);
+  return qEl;
+}
+
+/**
+ * @param {HTMLElement} qEl
+ */
+function settle(qEl) {
+  ptState.failed.delete(Number(qEl.dataset.rid));
+  if (qEl.classList.contains('pt-q-thread')) veilResolved(qEl);
+  else dismissResolved(qEl);
+}
+
+/**
  * Sends the answer of ONE question (one button per question). Returns 'ok', 'vide' (nothing
  * checked or written) or 'echec' (the error is shown in the question).
  * @param {HTMLElement} qEl
@@ -86,21 +110,29 @@ async function ptSend(qEl, fixed = null) {
   const text = fixed || $('.pt-text', qEl).value.trim();
   if (!opts.length && !text) return 'vide';
   ptState.inFlight.add(rid);
+  ptState.sends.add(`answer-${rid}`);
   qEl.classList.add('envoi');
   /** @type {{request_id: number, options?: number[], body?: string}} */
   const body = { request_id: rid };
   if (opts.length) body.options = opts;
   if (text) body.body = text;
-  try {
-    await api('POST', '/api/v3/ui/answer', body);
-  } catch (e) {
-    ptState.inFlight.delete(rid);
+  const outcome = await sendChecked({
+    failed: ptState.failed.has(rid),
+    post: () => api('POST', '/api/v3/ui/answer', body),
+    read: () => api('GET', `/api/v3/ui/requests/${rid}`, undefined, { delayMs: REREAD_MS }),
+  });
+  ptState.inFlight.delete(rid);
+  ptState.sends.delete(`answer-${rid}`);
+  if (outcome.state !== 'sent') {
     qEl.classList.remove('envoi');
-    if (isAlreadyResolved(e)) veilResolved(qEl);
-    else if (e.status !== 401) clear($('.pt-qstat', qEl)).appendChild(errorBox(e));
+    if (outcome.state === 'settled') settle(qEl);
+    else if (outcome.state === 'failed') {
+      ptState.failed.set(rid, { kind: outcome.kind, error: outcome.error, fixed: !!fixed });
+      paintFailure(qEl);
+    }
     return 'echec';
   }
-  ptState.inFlight.delete(rid);
+  ptState.failed.delete(rid);
   const card = qEl.closest('.pt-card');
   if (card) card.classList.add('sent');
   // Direct answer in the thread (`.pt-q-fil`): immediately remove `.attend` from this card
@@ -272,5 +304,5 @@ export function ptQuestion(q, settings = {}) {
     thread ? null : closeNote,
     qstat);
   if (q.thread_id != null) block.dataset.tid = String(q.thread_id);
-  return block;
+  return paintFailure(block);
 }

@@ -14,11 +14,24 @@
 
 import { sessionAddress, ago, api, clear, errorBox, h, doSessionName } from '../core/core.js';
 import { inputFields, threadKey, threadCommand, threadInstruction, answerBody, isRequest, buttonsState,
-  minutesLeft, errorText, doneText } from './permission-pure.js';
+  sendable, isOver, minutesLeft, errorText, doneText } from './permission-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
 
 /** @typedef {import('./permission-pure.js').PermissionCard} PermissionCard */
 /** @typedef {import('./permission-pure.js').InputField} InputField */
+/**
+ * @typedef {object} TwoSteps
+ * @property {HTMLButtonElement} allow
+ * @property {HTMLElement} label
+ * @property {HTMLElement} hint
+ * @property {HTMLButtonElement} deny
+ * @property {HTMLButtonElement} send
+ * @property {() => string|null} chosen
+ * @property {(decision: string|null) => void} choose
+ * @property {(inFlight: boolean) => void} onFlight
+ * @property {() => void} onSent
+ * @property {() => void} onOver
+ */
 /**
  * A card of the thread: the permission fields plus what names its session.
  * @typedef {PermissionCard & {id: number, since: string} & Parameters<typeof doSessionName>[0]} ThreadPermission
@@ -126,17 +139,18 @@ function expandableEntry(p, shownDesc) {
  * @param {PermissionCard & {id: number}} p
  * @param {Set<number>} expanded
  * @param {Map<number, string>} doneValue
- * @param {{shownDesc?: string, onToggle?: ((open: boolean) => void)|null}} [options]
+ * @param {{shownDesc?: string, onToggle?: ((open: boolean) => void)|null, steps?: TwoSteps|null}} [options]
  */
-export function requestActions(p, expanded, doneValue, { shownDesc = '', onToggle = null } = {}) {
+export function requestActions(p, expanded, doneValue, { shownDesc = '', onToggle = null, steps = null } = {}) {
   const stat = h('div', { class: 'pt-qstat' });
   const notice = h('p', { class: 'pt-permission-notice' });
   const reason = h('input', { class: 'pt-permission-reason', type: 'text', maxlength: '500',
     placeholder: tp('perm.deny_reason_ph'), 'aria-label': tp('perm.deny_reason_aria') });
-  const bAut = h('button', { class: 'btn primary', type: 'button', text: tp('perm.allow') });
-  const bRef = h('button', { class: 'btn danger', type: 'button', text: tp('perm.deny') });
+  const bAut = steps ? steps.allow : h('button', { class: 'btn primary', type: 'button', text: tp('perm.allow') });
+  const bRef = steps ? steps.deny : h('button', { class: 'btn danger', type: 'button', text: tp('perm.deny') });
   const details = expandableEntry(/** @type {ThreadPermission} */ (p), shownDesc);
   let inFlight = false;
+  let ended = false;
   let action = 'allow';
   const paint = () => {
     const done = doneValue.get(p.id);
@@ -144,39 +158,65 @@ export function requestActions(p, expanded, doneValue, { shownDesc = '', onToggl
     action = e.allow.action;
     bAut.hidden = !e.allow.visible;
     bAut.disabled = !e.allow.enabled;
-    bAut.textContent = e.allow.label;
+    (steps ? steps.label : bAut).textContent = e.allow.label;
     bRef.hidden = !e.deny.visible;
     bRef.disabled = !e.deny.enabled;
     reason.hidden = !e.deny.visible;
     reason.disabled = !e.deny.enabled;
     notice.textContent = done ? doneText(done) : e.notice;
     notice.hidden = !notice.textContent;
+    if (!steps) return;
+    steps.hint.hidden = action === 'deplier';
+    const chosen = steps.chosen();
+    for (const [button, decision] of /** @type {const} */ ([[bAut, 'allow'], [bRef, 'deny']])) {
+      const on = chosen === decision && sendable(e, decision);
+      button.classList.toggle('chosen', on);
+      button.setAttribute('aria-pressed', String(on));
+    }
+    steps.send.disabled = inFlight || !!done || !sendable(e, chosen);
+    if (ended) for (const el of [bAut, bRef, reason, steps.send]) el.disabled = true;
   };
   const send = async (/** @type {string} */ decision) => {
     inFlight = true;
+    steps?.onFlight(true);
     paint();
     clear(stat);
     try {
       await api('POST', `/api/v3/ui/permissions/${p.id}/answer`, answerBody(p, decision, reason.value));
       doneValue.set(p.id, decision);
+      steps?.onSent();
     } catch (e) {
       if (e.status !== 401) {
         const t = errorText(e.body && e.body.error);
         stat.appendChild(t ? h('div', { class: 'error-line', role: 'alert', text: t }) : errorBox(e));
+        if (isOver(e.body && e.body.error)) steps?.onOver();
       }
     }
     inFlight = false;
+    steps?.onFlight(false);
     paint();
   };
+  const press = (/** @type {string} */ decision) => {
+    if (!steps) {
+      send(decision);
+      return;
+    }
+    steps.choose(steps.chosen() === decision ? null : decision);
+    paint();
+  };
+  steps?.send.addEventListener('click', () => {
+    const decision = steps.chosen();
+    if (decision && sendable(buttonsState(p, { expanded: expanded.has(p.id), inFlight }), decision)) send(decision);
+  });
   bAut.addEventListener('click', () => {
     if (action === 'deplier') {
       details.open = true; // the "toggle" repaints: Allow takes the place
       details.scrollIntoView({ block: 'nearest' });
       return;
     }
-    send('allow');
+    press('allow');
   });
-  bRef.addEventListener('click', () => send('deny'));
+  bRef.addEventListener('click', () => press('deny'));
   details.open = expanded.has(p.id);
   details.addEventListener('toggle', () => {
     if (details.open) expanded.add(p.id); else expanded.delete(p.id);
@@ -184,7 +224,8 @@ export function requestActions(p, expanded, doneValue, { shownDesc = '', onToggl
     paint();
   });
   paint();
-  return { details, actions: h('div', { class: 'pt-compact-actions' }, bAut, bRef, reason), notice, stat };
+  const end = () => { ended = true; paint(); };
+  return { end, details, actions: steps ? null : h('div', { class: 'pt-compact-actions' }, bAut, bRef, reason), reason, notice, stat };
 }
 
 /** @param {ThreadPermission} p */

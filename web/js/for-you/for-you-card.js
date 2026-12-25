@@ -181,7 +181,7 @@ export function dressCard(card, row) {
     img.addEventListener('error', missing, { once: true });
     if (img.complete && img.naturalWidth === 0) missing();
   }
-  if (!card.classList.contains('pt-fr-past')) { showConfidences(card); armCard(card); }
+  if (!card.matches('.pt-fr-past, .pt-fr-perm')) { showConfidences(card); armCard(card); }
   gestures(card);
   columns(card);
   holdImages(card);

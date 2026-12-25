@@ -1,0 +1,48 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { installDom } from './for-you-fake-dom.mjs';
+
+const { dom } = installDom();
+const wide = (q = '') => ({ matches: !String(q).includes('reduced'), addEventListener() {}, removeEventListener() {} });
+globalThis.window.matchMedia = wide;
+globalThis.matchMedia = wide;
+globalThis.window.addEventListener = () => {};
+globalThis.window.dispatchEvent = () => true;
+globalThis.addEventListener ??= () => {};
+globalThis.Element ??= globalThis.Node;
+globalThis.document.documentElement = { clientWidth: 1600 };
+globalThis.window.innerHeight = 900;
+globalThis.sessionStorage = { getItem: () => null, setItem() {} };
+globalThis.fetch = async () => new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } });
+globalThis.Node.prototype.removeAttribute ??= function () {};
+const body = dom.makeEl('body');
+globalThis.document.querySelector = (s) => body.querySelector(s.replaceAll('#view-pourtoi', '.vp'));
+globalThis.document.querySelectorAll = (s) => body.querySelectorAll(s.replaceAll('#view-pourtoi', '.vp'));
+
+test('the open permission that leaves the read says so beside the list', async () => {
+  const { ptState } = await import('../../../web/js/for-you/for-you-shared.js');
+  const { mountFrieze, refreshFrieze } = await import('../../../web/js/for-you/for-you-frieze.js');
+  const permission = { id: 7, type: 'permission_request', tool: 'Bash', command: 'ls', options: ['allow', 'deny'] };
+  ptState.data = { questions: [], decks: [], permissions: [permission] };
+  ptState.order = [];
+  const view = dom.makeEl('div');
+  view.id = 'view-pourtoi';
+  view.className = 'on vp';
+  const layout = dom.makeEl('div');
+  layout.dataset = {};
+  const main = dom.makeEl('div');
+  main.className = 'pt-main';
+  const zone = dom.makeEl('section');
+  zone.className = 'pt-stack';
+  main.appendChild(zone);
+  layout.appendChild(main);
+  view.appendChild(layout);
+  body.appendChild(view);
+  mountFrieze(layout, true);
+  layout.querySelector('.pt-fr-list').isConnected = true;
+  assert.ok(main.querySelector('.pt-fr-perm'), 'card');
+  assert.equal(zone.hidden, true);
+  ptState.data = { questions: [], decks: [], permissions: [] };
+  refreshFrieze();
+  assert.match(main.querySelector('.pt-fr-perm').textContent, /no longer waiting/);
+});

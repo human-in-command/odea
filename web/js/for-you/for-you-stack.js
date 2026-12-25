@@ -13,8 +13,8 @@ import { refNodes, refPlainText, renderText } from '../messages/messages.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import {
   cardAction, questionSignature, questionAuthor as questionCardAuthor, enterSends,
-  afterWithdrawal, classifyGesture, currentItem, splitOption, keepAlive, selectionState,
-  initials, stackOrder, later, progressValue, bringBackLate, CLICK_THRESHOLD,
+  afterWithdrawal, currentItem, splitOption, keepAlive, selectionState,
+  initials, stackOrder, later, progressValue, bringBackLate,
   following, questionTitle, optionButtonState,
 } from './for-you-pure.js';
 import { FRIEZE_QUERY } from './for-you-frieze-pure.js';
@@ -23,6 +23,8 @@ import {
   PHONE, ptState, readLater, writeLater, forYouCorner, doIcon, shortAge, authorSmall,
   doQuestionAuthor, questionAuthor, goalOf, threadBut,
 } from './for-you-shared.js';
+import { sendLabel } from './for-you-send-pure.js';
+import { armSwipe } from './for-you-swipe.js';
 import { departureLine, holdButton } from './auto-answers.js';
 import { deckCard } from './for-you-deck.js';
 import { fitLater, watchFit } from './for-you-fit.js';
@@ -101,7 +103,7 @@ export function drawStack(zone) {
     if (behind >= 2) scene.appendChild(h('div', { class: 'pt-card pt-ghost f2', 'aria-hidden': 'true' }));
     if (behind >= 1) scene.appendChild(h('div', { class: 'pt-card pt-ghost f1', 'aria-hidden': 'true' }));
     const card = action === 'garder' ? beforeAbove : 'deck' in here ? deckCard(here) : decisionCard(here, zone);
-    if (action !== 'garder' && 'deck' in here) armSwipe(card, zone);
+    if (action !== 'garder' && 'deck' in here) armSwipe(card, (to) => push(to, zone));
     scene.appendChild(card);
     card.dataset.sig = sig;
     if (action === 'entrer') {
@@ -113,7 +115,7 @@ export function drawStack(zone) {
   }
   zone.appendChild(scene);
   if (here && action === 'garder' && beforeActions) {
-    $('.pt-g.suiv', beforeActions).disabled = ptState.order.length < 2;
+    $('.pt-g.suiv', beforeActions).disabled = nothingElse();
     zone.appendChild(beforeActions);
   } else if (here) zone.appendChild(stackActions(here, zone));
 
@@ -271,7 +273,8 @@ function updateSelection(q, { form, button }, opts, multi) {
   if (button) {
     const chosen = !multi && state.o.length ? String.fromCharCode(65 + state.o[0]) : null;
     clear(button);
-    button.appendChild(h('span', { text: chosen ? t('pt.send_letter', { l: chosen }) : t('pt.send') }));
+    const label = sendLabel(ptState.failed.get(q.request_id), chosen);
+    button.appendChild(h('span', { text: tp(label.key, label.values) }));
     if (chosen) button.appendChild(h('span', { class: 'pt-env-hint', text: 'Enter · Esc' }));
     button.classList.toggle('with-choice', !!chosen);
   }
@@ -396,7 +399,7 @@ function decisionCard(q, zone) {
   // label of a single choice.
   if (ptState.multi.has(rid) || checkedList(form).length > 1) putMulti(true);
   else redraw();
-  armSwipe(card, zone);
+  armSwipe(card, (to) => push(to, zone));
   return card;
 }
 
@@ -441,10 +444,16 @@ function stackActions(q, zone) {
     action('tard', t('pt.later'), 'tard', () => push('tard', zone)),
     'deck' in q ? null : remindAction(q, zone), // a reminder is kept on a request
     action('fil', t('pt.open_thread'), 'fil', () => navigate(`/threads/${q.thread_id}`)),
-    action('suiv', t('pt.next_card'), 'suiv', () => push('suivante', zone), ptState.order.length < 2));
+    action('suiv', t('pt.next_card'), 'suiv', () => push('suivante', zone), nothingElse()));
   // A card about to be answered automatically shows when it leaves (at the top), and "I'll answer" takes it.
   if ('deck' in q || !q.auto_departs_at) return row;
   return h('div', { class: 'pt-autos' }, holdButton(q), row);
+}
+
+function nothingElse() {
+  const permissions = window.matchMedia(FRIEZE_QUERY).matches
+    && /** @type {{permissions?: unknown[] | null}} */ (ptState.data || {}).permissions;
+  return ptState.order.length < 2 && !(permissions && permissions.length);
 }
 
 const REMIND_DELAYS = ['1h', '1d', '1w'];
@@ -474,12 +483,14 @@ function remindAction(q, zone) {
           return;
         }
         const rid = q.request_id;
+        const next = ptState.callbacks.followingRow?.(rid);
         writeLater(bringBackLate(readLater(), rid)); // back from the reminder, it goes first, not last
-        ptState.current = afterWithdrawal(nextOrder(), rid);
+        if (!next) ptState.current = afterWithdrawal(nextOrder(), rid);
         if (ptState.data && ptState.data.questions) {
           ptState.data.questions = ptState.data.questions.filter((x) => x.request_id !== rid);
         }
-        exitCard($('.pt-card.above', zone), 'gauche', () => drawStack(zone));
+        if (next) ptState.callbacks.leaveFor(next);
+        else exitCard($('.pt-card.above', zone), 'gauche', () => drawStack(zone));
       } })));
   wrap.append(main, menu, err);
   return wrap;
@@ -496,8 +507,13 @@ function push(direction, zone) {
   const rid = ptState.current;
   if (rid == null) return;
   ptState.peek = null;
+  const next = ptState.callbacks.followingRow?.(rid);
+  if (direction === 'tard') writeLater(later(readLater(), rid));
+  if (next) {
+    ptState.callbacks.leaveFor(next);
+    return;
+  }
   if (direction === 'tard') {
-    writeLater(later(readLater(), rid));
     ptState.current = afterWithdrawal(nextOrder(), rid);
   } else {
     ptState.current = following(nextOrder(), rid);
@@ -537,58 +553,4 @@ export function afterStack(rid) {
   const card = $(`.pt-card.above[data-rid="${rid}"]`, zone);
   if (card && aboveWas) setTimeout(() => exitCard(card, 'haut', next), 450);
   else next();
-}
-
-/**
- * With a finger, on phones: swipe left = later, up = next. As soon as the finger has moved
- * beyond the tap threshold, the following click is swallowed: an option never leaves from a
- * swipe.
- * @param {HTMLElement} card
- * @param {HTMLElement} zone
- */
-function armSwipe(card, zone) {
-  /** @type {number | null} */
-  let id = null;
-  let x0 = 0, y0 = 0, dx = 0, dy = 0, traveled = 0, swiped = false, swallow = false;
-  card.addEventListener('pointerdown', (ev) => {
-    swallow = false;
-    if (ev.pointerType === 'mouse' || !PHONE.matches || id !== null) return;
-    if (/** @type {Element} */ (ev.target).closest('textarea, input, select, .pt-free')) return;
-    id = ev.pointerId; x0 = ev.clientX; y0 = ev.clientY; dx = 0; dy = 0; traveled = 0; swiped = false;
-  });
-  card.addEventListener('pointermove', (ev) => {
-    if (ev.pointerId !== id) return;
-    dx = ev.clientX - x0; dy = ev.clientY - y0;
-    traveled = Math.max(traveled, Math.hypot(dx, dy));
-    if (!swiped && traveled >= CLICK_THRESHOLD) {
-      swiped = true;
-      try { card.setPointerCapture(ev.pointerId); } catch (e) { /* the finger is already gone */ }
-      card.classList.add('swipe');
-    }
-    if (!swiped) return;
-    card.style.transform = `translate(${dx}px, ${Math.min(0, dy)}px) rotate(${dx / 16}deg)`;
-    const toward = classifyGesture(dx, dy, traveled);
-    card.dataset.vers = toward === 'tard' || toward === 'suivante' ? toward
-      : dx < -CLICK_THRESHOLD * 4 && -dx > -dy ? 'presque-tard' : dy < -CLICK_THRESHOLD * 4 ? 'presque-suivante' : '';
-  });
-  const end = (/** @type {PointerEvent} */ ev) => {
-    if (ev.pointerId !== id) return;
-    id = null;
-    if (!swiped) return;
-    swallow = true;
-    setTimeout(() => { swallow = false; }, 400);
-    card.classList.remove('swipe');
-    delete card.dataset.vers;
-    const g = ev.type === 'pointercancel' ? 'rien' : classifyGesture(dx, dy, traveled);
-    if (g === 'tard' || g === 'suivante') push(g, zone);
-    else card.style.transform = '';
-  };
-  card.addEventListener('pointerup', end);
-  card.addEventListener('pointercancel', end);
-  card.addEventListener('click', (ev) => {
-    if (!swallow) return;
-    swallow = false;
-    ev.preventDefault();
-    ev.stopPropagation();
-  }, true);
 }

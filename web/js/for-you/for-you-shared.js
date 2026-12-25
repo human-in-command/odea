@@ -45,6 +45,8 @@ export const PHONE = window.matchMedia('(max-width: 640px)');
  * @property {() => void} redraw draws the screen again, drafts kept
  * @property {() => void} stackDrawn the pile was redrawn
  * @property {(after: () => void) => void} travelPile
+ * @property {typeof import('./for-you-frieze.js').followingRow} followingRow
+ * @property {typeof import('./for-you-frieze.js').leaveFor} leaveFor
  */
 
 export const ptState = {
@@ -63,6 +65,8 @@ export const ptState = {
   done: /** @type {Set<number | string>} */ (new Set()), // and the deck deliveries answered here
   sends: /** @type {Set<string>} */ (new Set()), // sends in progress
   inFlight: /** @type {Set<number>} */ (new Set()), // request_ids being sent: their drafts stay
+  failed: /** @type {Map<number, import('./for-you-send-pure.js').Failed>} */ (new Map()),
+  permSettled: /** @type {Set<string>} */ (new Set()),
   // displayed parts (forYouParts)
   sigRendered: /** @type {{top: string, threads: string} | null} */ (null),
   alertPills: /** @type {HTMLElement[]} */ ([]), // alert pills of the "Next up" row
