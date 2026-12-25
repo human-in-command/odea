@@ -56,9 +56,9 @@ const NS_SVG = 'http://www.w3.org/2000/svg';
 /** A session the quick filter keeps: the filters it answers to. @typedef {{s: OverviewSession, on: string[], whole: boolean}} Kept */
 /**
  * A line of "Working".
- * @typedef {{nom: string, couleur: string, serie: number[]|null, humain?: boolean, occupe?: boolean,
- *   recents: number, messages: number, derniere: number, sous: string, etat: string|undefined,
- *   titre: string, ouvrir?: () => void}} Actor
+ * @typedef {{name: string, color: string, series: number[]|null, human?: boolean, occupe?: boolean,
+ *   recents: number, messages: number, derniere: number, sub: string, state: string|undefined,
+ *   title: string, open?: () => void}} Actor
  */
 
 /** @type {ReturnType<typeof createFilterBar>|null} */
@@ -237,23 +237,23 @@ function whoMonitor(w, ctx) {
   for (const x of people) {
     if (!x.messages && !x.recent) continue;
     const seriesEntry = actorSeries(threadList, w.buckets, { handle: x.handle });
-    actors.push({ nom: x.guest ? `${x.display_name || ctx.humLabel(x)} · ${tp('net.guest')}` : ctx.humLabel(x),
-      couleur: colorsHuman({ ...x, invite: x.guest }).de, serie: seriesEntry, humain: true,
+    actors.push({ name: x.guest ? `${x.display_name || ctx.humLabel(x)} · ${tp('net.guest')}` : ctx.humLabel(x),
+      color: colorsHuman({ ...x, invite: x.guest }).de, series: seriesEntry, human: true,
       recents: x.recent || 0, messages: x.messages || 0, derniere: lastSlice(seriesEntry),
-      sous: threadOf({ handle: x.handle }) || (x.guest ? tp('net.guest') : tp('net.human_one')), etat: tp('net.human_one'),
-      titre: x.guest ? tp('net.guest_handle_tip', { handle: x.handle }) : tp('net.human_handle_tip', { handle: x.handle }) });
+      sub: threadOf({ handle: x.handle }) || (x.guest ? tp('net.guest') : tp('net.human_one')), state: tp('net.human_one'),
+      title: x.guest ? tp('net.guest_handle_tip', { handle: x.handle }) : tp('net.human_handle_tip', { handle: x.handle }) });
   }
   for (const s of sessions) {
     const state = sessionState(s);
     if (!ids || !ids.has(s.session_id)) continue;
     const seriesEntry = actorSeries(threadList, w.buckets, { code: s.code });
-    actors.push({ nom: doSessionName(s), couleur: agentColor(s), serie: seriesEntry, occupe: state === 'occupee',
+    actors.push({ name: doSessionName(s), color: agentColor(s), series: seriesEntry, occupe: state === 'occupee',
       recents: s.recent || 0, messages: s.messages || 0, derniere: lastSlice(seriesEntry),
-      sous: threadOf({ code: s.code }) || textPresence(s) || s.machine || '',
-      etat: showsHibernatedBadge(s) ? hibernatedBadge(s)?.text : s.state === 'ended' ? tp('ss.fin_ended') : SESSION_STATE[state],
-      titre: `${formatAgentAddress(s, { shortModel: false }) || sessionAddress(s)} — ${showsHibernatedBadge(s) ? hibernatedBadge(s)?.tip : SESSION_STATE[state]}` +
+      sub: threadOf({ code: s.code }) || textPresence(s) || s.machine || '',
+      state: showsHibernatedBadge(s) ? hibernatedBadge(s)?.text : s.state === 'ended' ? tp('ss.fin_ended') : SESSION_STATE[state],
+      title: `${formatAgentAddress(s, { shortModel: false }) || sessionAddress(s)} — ${showsHibernatedBadge(s) ? hibernatedBadge(s)?.tip : SESSION_STATE[state]}` +
         (sessionAnswerLine(s.answer) ? `\n${sessionAnswerLine(s.answer)}` : '') + (textPresence(s) ? `\n${textPresence(s)}` : ''),
-      ouvrir: () => ctx.openOvSessionSheet(s.session_id) });
+      open: () => ctx.openOvSessionSheet(s.session_id) });
   }
   const totalCount = (w.sessions || []).length + (w.humans || []).length;
   const filter = ctx.terminatedFilter(hidden, sessions.some((s) => s.state === 'ended'), 'mo-all');
@@ -265,21 +265,21 @@ function whoMonitor(w, ctx) {
   }
   const seenOnes = actors.sort(actorOrder).slice(0, LINES_MONITOR);
   const maxMsg = Math.max(1, ...actors.map((a) => a.messages));
-  const pulseMax = Math.max(0, ...seenOnes.flatMap((a) => a.serie || []));
+  const pulseMax = Math.max(0, ...seenOnes.flatMap((a) => a.series || []));
   // `data-n`: working sessions, beyond the lines shown.
-  return h('section', { class: 'mo-sec mo-travaillent', 'data-n': String(actors.filter((a) => !a.humain).length) },
+  return h('section', { class: 'mo-sec mo-travaillent', 'data-n': String(actors.filter((a) => !a.human).length) },
     h('h2', { class: 'mo-kicker', text: tp('ss.col_work') }),
-    seenOnes.map((a) => h(a.ouvrir ? 'button' : 'div', {
-      class: 'mo-who' + (a.humain ? ' humain' : ''), type: a.ouvrir ? 'button' : null, onclick: a.ouvrir,
-      title: `${a.titre}\n${tp('net.msgs_on_period', { msgs: tn('net.n_msgs', a.messages), periode: ctx.periodLabel() })}`
+    seenOnes.map((a) => h(a.open ? 'button' : 'div', {
+      class: 'mo-who' + (a.human ? ' humain' : ''), type: a.open ? 'button' : null, onclick: a.open,
+      title: `${a.title}\n${tp('net.msgs_on_period', { msgs: tn('net.n_msgs', a.messages), periode: ctx.periodLabel() })}`
         + (a.recents ? `\n${ctx.recentsText(a.recents)}` : ''),
-      style: `--sess:${a.couleur};--part:${Math.max(4, Math.round((a.messages / maxMsg) * 100))}`,
+      style: `--sess:${a.color};--part:${Math.max(4, Math.round((a.messages / maxMsg) * 100))}`,
     },
-      h('span', { class: 'mo-ring', 'aria-hidden': 'true' }, h('span', { text: initials(a.nom) })),
-      h('span', { class: 'mo-t' }, h('b', { text: a.nom }), h('small', { text: a.sous })),
-      pulse(a.serie, pulseMax),
+      h('span', { class: 'mo-ring', 'aria-hidden': 'true' }, h('span', { text: initials(a.name) })),
+      h('span', { class: 'mo-t' }, h('b', { text: a.name }), h('small', { text: a.sub })),
+      pulse(a.series, pulseMax),
       h('span', { class: 'mo-state' + (a.recents ? ' written' : ''),
-        text: a.recents ? `+${a.recents}` : a.etat }))),
+        text: a.recents ? `+${a.recents}` : a.state }))),
     filter,
     footer);
 }

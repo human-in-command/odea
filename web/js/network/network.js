@@ -263,8 +263,8 @@ export async function loadNetwork(opts) {
 }
 
 const REREAD_TOKENS_MS = 60000;
-/** @type {{cle: string, lu: number, hist: HistoryReply, tronquee: boolean}|null} */
-let readTokensValue = null;     // {cle, lu, hist, tronquee}
+/** @type {{key: string, readAt: number, hist: HistoryReply, truncated: boolean}|null} */
+let readTokensValue = null;     // {key, readAt, hist, truncated}
 let flightInTokens = false;
 
 /** What a token read is valid for: the period, and the Work / Personal mode it is filtered under. */
@@ -278,7 +278,7 @@ function currentTokensRead() {
  * @param {import('../core/core-pure.js').ReadOptions} [opts] */
 async function readTokens(ov, opts) {
   const key = tokensKey();
-  if (flightInTokens || (readTokensValue && readTokensValue.cle === key && Date.now() - readTokensValue.lu < REREAD_TOKENS_MS)) return;
+  if (flightInTokens || (readTokensValue && readTokensValue.key === key && Date.now() - readTokensValue.readAt < REREAD_TOKENS_MS)) return;
   const nowMs = now();
   const req = queryTokens(ov.window, Number.isFinite(nowMs) ? nowMs : Date.now());
   if (!req) return;
@@ -286,7 +286,7 @@ async function readTokens(ov, opts) {
   try {
     /** @type {HistoryReply} */
     const hist = await api('GET', `/api/v3/activity/history?since=${req.since}&step=${req.step}`, undefined, opts);
-    readTokensValue = { cle: key, lu: Date.now(), hist, tronquee: req.tronquee };
+    readTokensValue = { key, readAt: Date.now(), hist, truncated: req.tronquee };
   } catch (e) {
     return;
   } finally {
@@ -393,8 +393,8 @@ function syncDrawer() {
   if (!grid) return;
   const view = (ovThreadSel !== null || ovSessSel !== null) ? 'fiche' : (drawer || '');
   grid.dataset.tiroir = view;
-  $$('.ov-drawer-head [data-onglet]').forEach((b) => {
-    const on = b.dataset.onglet === (view === 'fiche' ? 'fils' : view);
+  $$('.ov-drawer-head [data-tab]').forEach((b) => {
+    const on = b.dataset.tab === (view === 'fiche' ? 'fils' : view);
     b.classList.toggle('on', on);
     b.setAttribute('aria-pressed', on ? 'true' : 'false');
   });
@@ -422,7 +422,7 @@ function initView() {
   const grid = $('#ov-grid');
   if (!grid || $('#ov-frise')) return;
   const tab = (/** @type {string} */ what, /** @type {string} */ text) => h('button', { class: 'ov-tab', type: 'button', text: text,
-    dataset: { onglet: what }, onclick: () => doOpenDrawer(what) });
+    dataset: { tab: what }, onclick: () => doOpenDrawer(what) });
   $('.ov-side', grid).prepend(h('div', { class: 'ov-drawer-head' },
     tab('fils', tp('nav.threads')), tab('sessions', tp('nav.sessions')),
     h('button', { class: 'ov-drawer-close', type: 'button', 'aria-label': tp('visio.close'), text: '✕',

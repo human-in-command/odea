@@ -241,20 +241,20 @@ export function labelRankG5({ guard = false, leads = false, working = false, act
 }
 
 /**
- * Labels always shown on a long period: humans, what lives (`vivant`), and the `max` largest
- * (`poids`); others on hover. `noeuds`: `[{id, humain, vivant, poids}]`. Returns a Set of
+ * Labels always shown on a long period: humans, what lives (`live`), and the `max` largest
+ * (`weight`); others on hover. `nodeList`: `[{id, human, live, weight}]`. Returns a Set of
  * ids.
  *
- * @param {{id: string, humain?: unknown, vivant?: unknown, poids?: number}[]} nodeList
+ * @param {{id: string, human?: unknown, live?: unknown, weight?: number}[]} nodeList
  */
 export function permanentTags(nodeList, max = 25) {
   const out = new Set();
   const remainder = [];
   for (const n of nodeList) {
-    if (n.humain || n.vivant) out.add(n.id);
+    if (n.human || n.live) out.add(n.id);
     else remainder.push(n);
   }
-  remainder.sort((a, b) => (b.poids || 0) - (a.poids || 0)).slice(0, Math.max(0, max)).forEach((n) => out.add(n.id));
+  remainder.sort((a, b) => (b.weight || 0) - (a.weight || 0)).slice(0, Math.max(0, max)).forEach((n) => out.add(n.id));
   return out;
 }
 

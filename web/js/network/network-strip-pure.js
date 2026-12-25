@@ -265,11 +265,11 @@ export function tokensCacheKey(windowHours, mode) {
 
 /**
  * Returns `cached` only when it was fetched for `key`, else null.
- * @template {{ cle: string }} T
+ * @template {{ key: string }} T
  * @param {T | null | undefined} cached
  * @param {string} key
  * @returns {T | null}
  */
 export function matchingTokensRead(cached, key) {
-  return cached && cached.cle === key ? cached : null;
+  return cached && cached.key === key ? cached : null;
 }

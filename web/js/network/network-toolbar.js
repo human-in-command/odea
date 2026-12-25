@@ -40,8 +40,8 @@ export function showRenderedInMenu() {
  * The elements this module owns in `graph`.
  * @typedef {{labels: Map<string, import('./network-tags.js').TagElement>, labelLayer: HTMLElement,
  *   bCadrer: HTMLButtonElement, styleEl: HTMLElement, filterBar: ReturnType<typeof createFilterBar>,
- *   legendAct: HTMLElement, legendPause: HTMLElement, legendDepots: HTMLElement,
- *   legendEl: HTMLElement, legendEquipe: HTMLElement,
+ *   legendAct: HTMLElement, legendPause: HTMLElement, legendRepos: HTMLElement,
+ *   legendEl: HTMLElement, legendTeam: HTMLElement,
  *   legendForest: HTMLElement}} ToolbarGraph
  */
 
@@ -150,12 +150,12 @@ function buildLegend(explained, columnCaption, threadsLine) {
   // peindreSession, above). Displayed thresholds follow window.thresholds.
   graph.legendAct = h('span');
   graph.legendPause = h('span');
-  graph.legendDepots = h('span', { class: 'lg-repos' });
+  graph.legendRepos = h('span', { class: 'lg-repos' });
   graph.legendForest = h('div', { class: 'lg-l lg-forest', hidden: true },
     h('span', { text: tp('net.lg_forest_signs') }));
   graph.legendEl = h('div', { class: 'glegend', role: 'group', 'aria-label': tp('net.legend_group_aria') },
     h('div', { class: 'lg-l' },
-      h('span', { text: tp('net.lg_repo') }), ' ', graph.legendDepots),
+      h('span', { text: tp('net.lg_repo') }), ' ', graph.legendRepos),
     explained,
     graph.legendForest);
   appendAll(explained, [
@@ -184,7 +184,7 @@ function buildLegend(explained, columnCaption, threadsLine) {
       h('span', { class: 'lg-chaleur', 'aria-hidden': 'true' }),
       h('span', { text: tp('net.lg_heat_hot') })),
     // only when something is shared in the scene.
-    graph.legendEquipe = h('div', { class: 'lg-l', hidden: true },
+    graph.legendTeam = h('div', { class: 'lg-l', hidden: true },
       h('span', { text: tp('net.lg_team') })),
   ]);
   graph.legendEl = $('#graph-wrap').appendChild(graph.legendEl);

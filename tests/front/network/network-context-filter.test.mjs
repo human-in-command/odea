@@ -53,7 +53,7 @@ test('tokensCacheKey and matchingTokensRead keep the token strip aligned with th
   assert.equal(workKey, '24|work');
   assert.notEqual(workKey, allKey);
 
-  const read = { cle: workKey, lu: 100, hist: { sessions: [] }, tronquee: false };
+  const read = { key: workKey, readAt: 100, hist: { sessions: [] }, truncated: false };
   assert.equal(P.matchingTokensRead(read, workKey), read);
   assert.equal(P.matchingTokensRead(read, allKey), null, 'mode switch invalidates prior token read');
   assert.equal(P.matchingTokensRead(null, workKey), null);
