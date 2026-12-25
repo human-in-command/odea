@@ -1,11 +1,3 @@
-/*
- * Odea v2 — app-chrome.js:
- * Header secondary `...` menu (appearance, language, attachments display, logins, lock),
- * mobile "Plus" overflow menu + badge relay, and Machines / Teams / Logins tab & container
- * bootstrap.
- *
- * Native ES module, no build tool; leaf module initialized by app.js.
- */
 
 import { $, $$, clear, h } from '../core/core.js';
 import { displayGroup } from '../attachments/attachments.js';
@@ -54,7 +46,6 @@ function svgMenu(key) {
 }
 
 /**
- * Sets icon and help line if the entry is still a bare label.
  * @param {HTMLElement | null} btn
  * @param {string} key
  * @param {string | null} [titleKey]
@@ -112,8 +103,6 @@ function createNavTab(screen) {
 }
 
 /**
- * Adds the tabs, the "Plus" entries, the menu entries and the view containers the
- * screen definitions ask for, when they are missing.
  * @param {HTMLElement | null} nav
  * @param {HTMLElement | null} main
  * @param {HTMLElement | null} morePop
@@ -143,9 +132,6 @@ function ensureScreenChrome(nav, main, morePop, menuPop) {
   }
 }
 
-/**
- * Bootstraps header secondary menu, mobile "Plus" overflow bar, and tab/view containers.
- */
 /**
  * @param {{lock: HTMLElement, onGuestArrival: (code: string, connected: null) => void}} deps
  */
@@ -221,20 +207,17 @@ export function initChrome({ lock, onGuestArrival }) {
     if (obs) for (const o of tabs) obs.observe(o, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });
   }
 
-  // Guest arrival link on the lock screen
   const box = $('.lock-box', lock);
   if (box && !$('.lock-invitation', box)) {
     box.appendChild(h('button', { class: 'link lock-invitation', type: 'button', text: tp('lock.have_invitation'),
       onclick: () => onGuestArrival('', null) }));
   }
 
-  // Appearance and Language groups at the top of the "..." menu
   const lockBtn = $('#lock-btn');
   if (menuPop && !$('.menu-theme', menuPop)) menuPop.insertBefore(themeGroup(), menuPop.firstChild);
   const theme = menuPop && $('.menu-theme', menuPop);
   if (theme && !$('.menu-lang', menuPop)) theme.after(languageGroup());
 
-  // Separators, Escape footer, and dressing of bare entries
   if (menuPop) {
     dressEntry($('.menu-item[data-view="personnes"]', menuPop), 'people');
     dressEntry($('.menu-item[data-view="connexions"]', menuPop), 'connexions');
@@ -250,7 +233,6 @@ export function initChrome({ lock, onGuestArrival }) {
     }
   }
 
-  // "Attachments in the thread" under Language / Appearance
   const anchor = $('#menu-pop .menu-lang') || $('#menu-pop .menu-theme');
   if (anchor && !$('#menu-pop .menu-affichage')) anchor.after(displayGroup());
   applyLanguageDom();

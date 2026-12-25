@@ -1,12 +1,7 @@
 // @ts-check
-/*
- * Odea — unread-pure.js: what a screen says about the parts of an answer the server could not
- * read (`unread` of the usage, session list and quota responses). Missing is not zero.
- */
 
 import { currentAppLanguage, normalizeLanguage, translate } from '../i18n/i18n-pure.js';
 
-/** The words of each part, as translation keys. A part without words of its own is "other". */
 const LABELS = Object.freeze(/** @type {Record<string, string>} */ ({
   message_counts: 'unread.message_counts',
   session_launches: 'unread.origins',
@@ -35,7 +30,6 @@ const LABELS = Object.freeze(/** @type {Record<string, string>} */ ({
 }));
 
 /**
- * The sentence naming what could not be read, or null when everything was.
  * @param {readonly string[]|null|undefined} parts
  * @param {string|null|undefined} [lang]
  * @returns {string|null}

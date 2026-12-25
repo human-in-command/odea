@@ -1,11 +1,3 @@
-/*
- * Odea v2 — app-auth.js:
- * Lock screen, code and passkey sign-in, rate-limit countdown, first-run setup wizard,
- * and logout button wiring.
- *
- * Native ES module, no build tool; leaf module initialized by app.js. The functions share one
- * lock context (`LockCtx`): the lock screen's elements, its state and the app's callbacks.
- */
 
 import { $, call, navigate } from '../core/core.js';
 import { appEl, registerLockHandler, setCurrent } from './state.js';
@@ -18,35 +10,32 @@ import { browserMessage, credentialJson, requestOptions } from '../admin/passkey
 const LOGIN_KEY = 'odea.login';
 
 /**
- * What the lock screen asks of the app.
  * @typedef {object} AuthDeps
- * @property {(user?: unknown, ready?: unknown) => void} showApp shows the app once signed in
+ * @property {(user?: unknown, ready?: unknown) => void} showApp
  * @property {() => void} stopPolling
  * @property {() => void} stopSse
  * @property {() => void} closeMenu
  */
 
 /**
- * The lock screen, its setup wizard and their state, shared by the functions of this module.
  * @typedef {object} LockCtx
- * @property {HTMLElement} lock the lock screen
- * @property {HTMLElement | null} lockForm the sign-in form
- * @property {HTMLFormElement | null} setupForm the first-run setup form
- * @property {HTMLElement | null} setupMsg the setup message line
- * @property {HTMLButtonElement | null} setupGo the setup submit button
- * @property {HTMLElement} lockMsg the lock message line
- * @property {HTMLInputElement} codeEl the personal code field
- * @property {HTMLButtonElement} goEl the sign-in button
- * @property {HTMLInputElement} loginEl the login field, shown when the server asks for it
- * @property {HTMLButtonElement} passkeyEl the passkey button
- * @property {boolean} loginRequired the server asked for the login
- * @property {number | null} lockTimer the rate-limit countdown
- * @property {boolean} sending a request is in flight
+ * @property {HTMLElement} lock
+ * @property {HTMLElement | null} lockForm
+ * @property {HTMLFormElement | null} setupForm
+ * @property {HTMLElement | null} setupMsg
+ * @property {HTMLButtonElement | null} setupGo
+ * @property {HTMLElement} lockMsg
+ * @property {HTMLInputElement} codeEl
+ * @property {HTMLButtonElement} goEl
+ * @property {HTMLInputElement} loginEl
+ * @property {HTMLButtonElement} passkeyEl
+ * @property {boolean} loginRequired
+ * @property {number | null} lockTimer
+ * @property {boolean} sending
  * @property {AuthDeps} deps
  */
 
 /**
- * Prefills the short identifier from the e-mail on blur and selects the prefilled text on focus.
  * @param {HTMLInputElement | null} sEmail
  * @param {HTMLInputElement | null} sLogin
  */
@@ -71,7 +60,7 @@ function showLogin(lk, required) {
   lk.loginRequired = !!required;
   lk.loginEl.hidden = !lk.loginRequired;
   if (lk.loginRequired && !lk.loginEl.value) {
-    try { lk.loginEl.value = localStorage.getItem(LOGIN_KEY) || ''; } catch (e) { /* storage refused */ }
+    try { lk.loginEl.value = localStorage.getItem(LOGIN_KEY) || ''; } catch (e) {}
   }
 }
 
@@ -111,7 +100,6 @@ function focusLock(lk) {
 }
 
 /**
- * The rate-limit countdown: the keys are off until it ends, then the lock asks again.
  * @param {LockCtx} lk
  * @param {number} seconds
  */
@@ -137,7 +125,6 @@ function countdown(lk, seconds) {
 }
 
 /**
- * Locks the app: stops its live work, hides it and shows the lock screen.
  * @param {LockCtx} lk
  * @param {string} [message]
  */
@@ -156,7 +143,6 @@ function showLock(lk, message) {
 }
 
 /**
- * Signs in with the personal code (and the login, when the server asks for it).
  * @param {LockCtx} lk
  */
 async function submitCode(lk) {
@@ -180,7 +166,7 @@ async function submitCode(lk) {
     await call('POST', '/api/v3/ui/login', login ? { code: tried, login } : { code: tried });
     lk.codeEl.value = '';
     if (login) {
-      try { localStorage.setItem(LOGIN_KEY, login); } catch (e) { /* storage refused */ }
+      try { localStorage.setItem(LOGIN_KEY, login); } catch (e) {}
     }
     lk.sending = false;
     setKeys(lk, false);
@@ -206,7 +192,6 @@ async function submitCode(lk) {
 }
 
 /**
- * Signs in with a passkey: the browser's ceremony between the two server calls.
  * @param {LockCtx} lk
  */
 async function submitPasskey(lk) {
@@ -241,7 +226,6 @@ async function submitPasskey(lk) {
 }
 
 /**
- * Shows the first-run setup wizard in place of the sign-in form.
  * @param {LockCtx} lk
  */
 function showSetup(lk) {
@@ -269,7 +253,6 @@ function setSetupMsg(lk, text, err) {
 }
 
 /**
- * Wires the first-run setup form: checks the fields, then creates the administrator.
  * @param {LockCtx} lk
  */
 function wireSetupForm(lk) {
@@ -322,7 +305,6 @@ function wireSetupForm(lk) {
 }
 
 /**
- * Wires the lock screen, passkey flow, first-run setup wizard, and logout button.
  * @param {AuthDeps} deps
  */
 export function initAuth({ showApp, stopPolling, stopSse, closeMenu }) {
@@ -360,7 +342,7 @@ export function initAuth({ showApp, stopPolling, stopSse, closeMenu }) {
 
   $('#lock-btn').addEventListener('click', async () => {
     closeMenu();
-    try { await call('POST', '/api/v3/ui/logout'); } catch (e) { /* locks anyway */ }
+    try { await call('POST', '/api/v3/ui/logout'); } catch (e) {}
     showLock(lk, tp('lock.locked_msg'));
   });
 

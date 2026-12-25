@@ -1,10 +1,3 @@
-/*
- * Odea v2 — session-values-pure.js: what the screens do with the values a connector tick
- * pushes (`session.metrics`, `session.activity`): apply them to the sessions a view holds,
- * and say when that is not enough and the view must reread. Also: whether a change that
- * names its sessions (`scope.only`) concerns a view. Pure: no DOM, no network.
- */
-
 // @ts-check
 
 import { contextAlerts } from '../sessions/sessions-pure.js';
@@ -15,7 +8,6 @@ import { contextAlerts } from '../sessions/sessions-pure.js';
  */
 
 /**
- * A row holding a session's measures: a participant, or a card of "For You".
  * @typedef {object} HeldSession
  * @property {number|null} [session_id]
  * @property {number} [id]
@@ -24,8 +16,6 @@ import { contextAlerts } from '../sessions/sessions-pure.js';
  */
 
 /**
- * True when a change concerns a view that shows `ids`. A change that names no session,
- * or a view that has read nothing yet (`ids` null), is always concerned.
  * @param {{only?: number[]}|null|undefined} scope
  * @param {Set<number>|null} ids
  * @returns {boolean}
@@ -38,8 +28,6 @@ export function concerns(scope, ids) {
 const inAlert = (row) => contextAlerts([{ ...row, session_id: row.session_id ?? undefined }]).length > 0;
 
 /**
- * The sessions "For You" shows: those any of its cards names, and among the measured ones
- * only those it flags (`context_sessions` also holds sessions it does not draw).
  * @param {Record<string, unknown>|null|undefined} data
  * @returns {Set<number>|null}
  */
@@ -67,10 +55,6 @@ export function forYouSessionIds(data) {
 }
 
 /**
- * Applies pushed values to what "For You" holds (its rows are updated in place).
- * `reread`: a session entered or left the context alerts, or a compaction request appeared
- * or went away. `asked` remembers the sessions beyond the threshold that no card holds
- * (filtered out by the spaces, beyond the list's length), so each asks for one read only.
  * @param {{context_sessions?: HeldSession[], compactions?: HeldSession[]}} data
  * @param {PushedSession[]} pushed
  * @param {Set<number>} asked
@@ -107,8 +91,6 @@ export function applyForYouValues(data, pushed, asked) {
 }
 
 /**
- * Applies pushed values to the participants of the open thread, in place. Returns those
- * whose gauge must be redrawn; a session no participant holds changes nothing.
  * @param {HeldSession[]} participants
  * @param {PushedSession[]} pushed
  * @returns {HeldSession[]}

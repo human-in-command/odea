@@ -1,16 +1,3 @@
-/*
- * Odea v2 — the user's interface, context-filter.js:
- * the header's dynamic Spaces selector. One pill in the style of "Auto handoff" (`.ra-btn`)
- * shows the active space (All by default); a click opens a menu of exclusive choices
- * (`menuitemradio`) populated from `GET /api/v3/ui/spaces`. The menu closes on a choice,
- * on Escape or on a click outside, and focus returns to the pill.
- *
- * The active selection is stored in `localStorage` (`odea.context_filter`, v2 `{mode}`);
- * on each change `odea:context-filter` tells filtered screens to reload. Reloads the
- * spaces list on startup and whenever `odea:spaces-changed` fires, falling back to `all`
- * if the stored space was deleted. A screen that changes the spaces awaits
- * `refreshSpaces()` before reading a filtered list.
- */
 
 import { $, api, appendAll, clear, h } from './core.js';
 import { bindMenu } from './menu.js';
@@ -41,13 +28,11 @@ let started = false;
 /** @type {{close: (focusBtn: boolean) => void}|null} */
 let menuCtrl = null;
 
-/** The current filter state (read from storage the first time). */
 export function currentContextFilter() {
   if (!filter) filter = loadFilter(globalThis.localStorage);
   return filter;
 }
 
-/** The cached list of user spaces fetched from GET /api/v3/ui/spaces. */
 export function currentSpaces() {
   return spaces;
 }
@@ -123,11 +108,6 @@ function onStorage(ev) {
   render();
 }
 
-/**
- * Reloads spaces from GET /api/v3/ui/spaces and reconciles the active filter. A screen that
- * just changed the spaces awaits this before a filtered read: a deleted active space has
- * then already fallen back to `all`.
- */
 export async function refreshSpaces() {
   try {
     const prevSig = spacesCatalogSig(spaces);
@@ -145,16 +125,13 @@ export async function refreshSpaces() {
       dispatchEvent(new CustomEvent('odea:spaces-loaded', { detail: spaces }));
     }
   } catch {
-    // Keep existing spaces list if offline or locked.
   }
 }
 
-/** Shows or hides the selector for the screen just displayed (called by app.js on navigation). */
 export function syncContextFilterView() {
   render();
 }
 
-/** Draws the selector, loads server spaces, and keeps labels and cross-tab state in step. */
 export function startContextFilter() {
   arm();
   render();

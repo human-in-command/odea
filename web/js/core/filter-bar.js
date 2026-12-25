@@ -1,17 +1,3 @@
-/*
- * Odea — filter-bar.js: the filter bar shared by the Usage, Documents and Sessions screens.
- * On one line, right above what it filters: a search field if the screen wants one, its own
- * leading control (a period), the chips of an inline dimension, then one pill per other
- * dimension. A control that could not narrow anything does not show. A pill opens a
- * list where several values can be ticked; it stays open while ticking, and the screen
- * redraws underneath. On a phone the list is a sheet at the bottom of the screen. A
- * `gathered` bar has one pill, "Filter", whose list holds every dimension, and a chip to let
- * go of each value chosen.
- *
- * The bar keeps its own node: the screen mounts `bar.el` once and calls `bar.update(…)` at
- * each read, so that an open list, its search and the focus survive the poll. The rules live
- * in filter-bar-pure.js.
- */
 
 import { appendAll, clear, h } from './core.js';
 import { bindDialog } from './dialog.js';
@@ -23,12 +9,10 @@ import { canNarrow, facetOptions, hasFilters, holdsWords, pillText, searchOption
 /** @typedef {import('./filter-bar-pure.js').FilterState} FilterState */
 
 /**
- * One option of a dimension, as the pure rules count it.
  * @typedef {{value: string, label: string, count: number, weight: number, on: boolean}} FacetOption
  */
 
 /**
- * What the bar draws: the rows, the dimensions and the state, as the screen gives them.
  * @typedef {object} BarView
  * @property {string} find
  * @property {HTMLElement|null} lead
@@ -42,7 +26,6 @@ import { canNarrow, facetOptions, hasFilters, holdsWords, pillText, searchOption
  */
 
 /**
- * What the drawing functions read and do, handed over from the bar's closure.
  * @typedef {object} BarCtx
  * @property {() => BarView} view
  * @property {() => string} query
@@ -53,12 +36,12 @@ import { canNarrow, facetOptions, hasFilters, holdsWords, pillText, searchOption
  * @property {() => void} closeDone
  */
 
-const SEARCH_FROM = 8;   // a list this long gets a search field
-const GATHERED = '*';    // the open list of a gathered bar
-const OF_EACH = 5;       // what a gathered list shows of each dimension before one searches
+const SEARCH_FROM = 8;
+const GATHERED = '*';
+const OF_EACH = 5;
 
 /** @type {{ el: HTMLElement, update: (next: Partial<BarView>) => void, close: (focus: boolean) => void } | null} */
-let openBar = null;      // one list open at a time, all bars together
+let openBar = null;
 
 /** @param {HTMLElement} el @param {() => string | null} onDismiss @returns {import('./dialog.js').DialogController} */
 function createFilterPopDialog(el, onDismiss) {
@@ -126,7 +109,6 @@ function buildFilterSearch(query, onInput) {
 }
 
 /**
- * The chips of one exclusive choice (a period, a view): `list` is `[[id, label, count?], …]`.
  * @param {[string, string, string?][]} list
  * @param {string} current
  * @param {(id: string) => void} choose
@@ -139,7 +121,6 @@ export function choiceChips(list, current, choose, label) {
       onclick: () => choose(id) }, text, count ? h('span', { class: 'fb-n', text: count }) : null)));
 }
 
-/** Every option of one dimension, as the other filters leave it (it decides what shows). */
 /** @param {BarCtx} ctx @param {FilterDimension} dim @returns {FacetOption[]} */
 function everyOption(ctx, dim) {
   const view = ctx.view();
@@ -171,7 +152,7 @@ function pill(ctx, dim) {
     isOpen ? popover(ctx, dim) : null);
 }
 
-/** The one pill of a gathered bar, then a chip per value chosen. @param {BarCtx} ctx */
+/** Gathered pill. @param {BarCtx} ctx */
 function gatheredPill(ctx) {
   const view = ctx.view();
   const isOpen = ctx.openKey() === GATHERED;
@@ -218,7 +199,6 @@ function option(ctx, dim, o) {
 }
 
 /**
- * The search field of a list, `fill` redrawing what it finds.
  * @param {BarCtx} ctx @param {() => void} fill
  */
 function searchField(ctx, fill) {
@@ -249,21 +229,13 @@ function popover(ctx, dim) {
 }
 
 /**
- * A filter bar. `onChange(state)` is called at each choice, `onFind(query)` as one types in
- * the search field (no `onFind`: no field), `onClear()` by the link that lifts everything
- * (`onChange({})` by default), `gathered`: one list for all the dimensions.
- * `update({ find, lead, dims, rows, every, state, narrowed, weight, figure })`: `find` the words typed,
- * `lead` a node or null, `rows` what the options count, `every` the rows before anything
- * narrowed them (they decide which controls show; `rows` by default), `narrowed` whether there is
- * something to lift, beyond the filters, `weight(row)` what
- * orders the options, `figure(option)` the number shown beside each.
  * @param {{onChange: (state: FilterState) => void, onFind?: ((query: string) => void) | null, onClear?: (() => void) | null, gathered?: boolean}} options
  */
 /**
  * @param {{onChange: (state: import('./filter-bar-pure.js').FilterState) => void, onFind?: ((query: string) => void) | null, onClear?: (() => void) | null, gathered?: boolean}} opts
  */
 export function createFilterBar({ onChange, onFind = null, onClear = null, gathered = false }) {
-  // The field is never redrawn: a redraw would cut an accent being composed.
+  // Never redrawn so IME/accent composition is not interrupted.
   const find = onFind ? h('input', { class: 'fb-find', type: 'search', spellcheck: 'false', dataset: { pollFree: '' },
     placeholder: tp('filters.search'), 'aria-label': tp('filters.search'), oninput: () => onFind(find.value) }) : null;
   const rest = h('div', { class: 'fb-rest' });
@@ -310,7 +282,7 @@ export function createFilterBar({ onChange, onFind = null, onClear = null, gathe
     if (openBar && openBar !== bar) openBar.close(false);
     openBar = bar; openKey = key; query = '';
     draw();
-    // With a mouse, typing searches at once; on a phone the keyboard would hide the list.
+    // Focus search on hover devices only; on touch the virtual keyboard would hide the list.
     if (matchMedia('(hover: hover)').matches) el.querySelector('.fb-search')?.focus({ preventScroll: true });
   }
 
@@ -326,7 +298,6 @@ export function createFilterBar({ onChange, onFind = null, onClear = null, gathe
   };
 
   function draw() {
-    // What the reader holds survives the redraw: the focus, the caret and the scroll.
     const heldFocus = captureBarFocus(rest);
     const scroll = el.querySelector('.fb-list')?.scrollTop || 0;
     const scrollX = [rest.scrollLeft, el.querySelector('.fb-dims')?.scrollLeft || 0];
@@ -343,7 +314,7 @@ export function createFilterBar({ onChange, onFind = null, onClear = null, gathe
     ]);
     const dims = el.querySelector('.fb-dims');
     if (dims) [rest.scrollLeft, dims.scrollLeft] = scrollX;
-    // A list that would leave the screen hangs from the right edge of its pill.
+    // Anchor right if the popover would overflow the viewport.
     const pop = el.querySelector('.fb-pop');
     if (pop && pop.getBoundingClientRect().right > innerWidth - 8) pop.classList.add('is-end');
     syncFilterPopDialog(popCtrl, el, openKey);

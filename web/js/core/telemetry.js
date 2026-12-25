@@ -1,10 +1,3 @@
-/*
- * Odea v2 — the user's interface, telemetry.js:
- * silent background sensor (no screen in the user interface). Detects main thread freezes
- * (`longtask` and UI loop freeze), slow API calls (isolating server / SQLite via
- * `Server-Timing`) and slow screen renderings, then ships them in silent batches to the
- * server's rotating log (`POST /api/v3/ui/telemetry`).
- */
 
 import { current, threadId } from '../shell/state.js';
 import {
@@ -21,7 +14,6 @@ import {
 
 /** @typedef {import('./telemetry-pure.js').FrameEntry} FrameEntry */
 /**
- * What the HTTP layer reports about one finished call (`recordCallFront`).
  * @typedef {object} CallInfo
  * @property {string} method
  * @property {string} path
@@ -40,9 +32,8 @@ let loopTimer = null;
 let sendTimer = null;
 let perfLongtaskLast = -Infinity;
 let actionLast = '';
-// The latest long frames, to say where a freeze comes from.
 /** @type {FrameEntry[]|null} */
-let images = null; // null: browser without `long-animation-frame`
+let images = null;
 
 function perfNow() {
   return (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
@@ -54,13 +45,11 @@ function currentScreen() {
   return current;
 }
 
-/** Wired on `creerLecteur` in `core.js`: receives each finished HTTP call. */
 /**
- * @param {Record<string, unknown>|null|undefined} record the reader's record of a finished call
+ * @param {Record<string, unknown>|null|undefined} record
  */
 export function recordCallFront(record) {
   if (!record || isTelemetryRoute(record.path)) return;
-  // The reader (core-pure.js) builds this record with the fields of CallInfo.
   const info = /** @type {CallInfo} */ (record);
   collector.noteCall({
     method: info.method,
@@ -75,8 +64,6 @@ export function recordCallFront(record) {
 }
 
 /**
- * Measures an in-view interactive render (e.g. filter/metric/pagination) up to the next
- * animation frame (`requestAnimationFrame`) and reports slow renders with `detail`.
  * @template T
  * @param {string} view
  * @param {string} detail
@@ -110,7 +97,6 @@ export function measureRenderedInteraction(view, detail, launch) {
 }
 
 /**
- * Measures the load + first paint (`requestAnimationFrame`) of a view.
  * @template T
  * @param {string} view
  * @param {() => T} launch
@@ -157,14 +143,10 @@ async function pushBatchServer() {
       body: JSON.stringify({ events: batch }),
     });
   } catch (e) {
-    /* silent: never a visible impact on the interface */
   }
 }
 
-/**
- * The freeze, with its cause when the browser says it: the observer entries arrive after the
- * probe step, we wait for them a little.
- */
+// Wait 200ms so long-animation-frame observer entries arrive after the loop probe step.
 /** @param {number} freeze @param {number} end */
 function recordFreeze(freeze, end) {
   const screen = currentScreen();
@@ -198,7 +180,6 @@ function armLoop() {
   }, LOOP_STEP_MS);
 }
 
-/** Starts the passive front sensors only once (LongTasks, loop drift, gestures, sending). */
 export function startTelemetry() {
   if (started) return;
   started = true;
@@ -236,7 +217,7 @@ export function startTelemetry() {
         colno: (ev && ev.colno) || 0,
         view: currentScreen(),
       });
-    } catch (e) { /* never throw from error telemetry listener */ }
+    } catch (e) {}
   });
 
   window.addEventListener('unhandledrejection', (ev) => {
@@ -249,7 +230,7 @@ export function startTelemetry() {
         colno: 0,
         view: currentScreen(),
       });
-    } catch (e) { /* never throw from rejection telemetry listener */ }
+    } catch (e) {}
   });
 
   if (typeof PerformanceObserver === 'function') {
@@ -267,7 +248,7 @@ export function startTelemetry() {
         });
         obs.observe({ type: 'longtask', buffered: true });
       }
-    } catch (e) { /* browser without longtask: the loop probe takes over */ }
+    } catch (e) {}
   }
 
   if (typeof PerformanceObserver === 'function'

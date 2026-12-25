@@ -1,12 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — the user's interface, telemetry-pure.js:
- * light auditor of main thread freezes (`longtask` and event loop drift), of API call waits
- * (client vs server `Server-Timing` vs SQLite wait) and of screen renderings.
- *
- * 100% pure (zero DOM, zero network), tested by tests/front/core/telemetry-freeze-and-timing.test.mjs.
- * The reading of the raw reports lives in telemetry-parse-pure.js, re-exported here.
- */
 
 import { tp } from '../i18n/i18n-pure.js';
 import {
@@ -35,8 +27,6 @@ const MAX_ROUTES_CLIENT = 80;
 const SAMPLE_WINDOW = 120;
 
 /**
- * One event of the audit, as the server stores it. The fields are those of its kind: a call
- * has its server timing, a JS error its file and position.
  * @typedef {object} TelemetryEvent
  * @property {string} genre
  * @property {number} [duree_ms]
@@ -54,9 +44,7 @@ const SAMPLE_WINDOW = 120;
  * @property {number} [reseau_ms]
  */
 
-
 /**
- * One API call as the browser reports it (`noteCall`).
  * @typedef {object} CallSample
  * @property {string} [method]
  * @property {string} [path]
@@ -69,9 +57,7 @@ const SAMPLE_WINDOW = 120;
  * @property {string} [ts]
  */
 
-
 /**
- * The per-route counters of the current tab.
  * @typedef {object} RouteStat
  * @property {string} methode
  * @property {string} route
@@ -86,7 +72,6 @@ const SAMPLE_WINDOW = 120;
  */
 
 /**
- * The per-view counters of the current tab.
  * @typedef {object} ViewStat
  * @property {string} vue
  * @property {number} rendus
@@ -94,7 +79,6 @@ const SAMPLE_WINDOW = 120;
  */
 
 /**
- * Everything the collector keeps for the current tab.
  * @typedef {object} FrontState
  * @property {number} freezesTotal
  * @property {number} freezeMaxMs
@@ -118,7 +102,6 @@ function normalizeRenderDetail(detail) {
 }
 
 /**
- * Computes p50, p95 and max of a numeric list.
  * @param {unknown[]|null|undefined} values
  * @returns {{p50Ms: number, p95Ms: number, maxMs: number}}
  */
@@ -138,7 +121,6 @@ function frontPercentiles(values) {
 }
 
 /**
- * Appends `val` to a window of at most `max` values, dropping the oldest.
  * @template T
  * @param {T[]} tab
  * @param {T} val
@@ -150,7 +132,6 @@ function pushBounded(tab, val, max) {
 }
 
 /**
- * A fresh collector state for the current tab.
  * @param {() => number} nowMs
  * @returns {FrontState}
  */
@@ -162,8 +143,8 @@ function newFrontState(nowMs) {
     pollDelaysTotal: 0,
     slowRendersTotal: 0,
     jsErrorsTotal: 0,
-    recentOnes: [],      // latest notable events (most recent first)
-    sendQueue: [],       // events to send up to the server
+    recentOnes: [],
+    sendQueue: [],
     byRoute: new Map(),
     byView: new Map(),
     jsErrorTimestamps: [],
@@ -173,7 +154,6 @@ function newFrontState(nowMs) {
 }
 
 /**
- * Keeps an event as notable: in the recent list, and in the queue sent to the server.
  * @param {FrontState} st
  * @param {TelemetryEvent} ev
  */
@@ -185,7 +165,6 @@ function addNotable(st, ev) {
 }
 
 /**
- * Records a main thread freeze (long task or loop drift) when it reaches its threshold.
  * @param {FrontState} st
  * @param {string} kind
  * @param {unknown} durationMs
@@ -214,8 +193,6 @@ function recordFreeze(st, kind, durationMs, view, detail, ts) {
 }
 
 /**
- * The counters of one route, created on its first call; the oldest route leaves when the
- * table is full.
  * @param {FrontState} st
  * @param {string} key
  * @param {string} method
@@ -247,7 +224,6 @@ function routeStatFor(st, key, method, route) {
 }
 
 /**
- * Records a call the client aborted because of a poll (`delaisPoll`).
  * @param {FrontState} st
  * @param {string} key
  * @param {number} d
@@ -272,7 +248,6 @@ function recordPollDelay(st, key, d, view, ts) {
 }
 
 /**
- * Records a call at or over the slow threshold, with its server timing when there is one.
  * @param {FrontState} st
  * @param {{key: string, d: number, view: string|null|undefined, ts: string|undefined, status: number, srv: number|null, dbW: number|null, resMs: number|null}} call
  * @returns {TelemetryEvent}
@@ -299,8 +274,6 @@ function recordSlowCall(st, { key, d, view, ts, status, srv, dbW, resMs }) {
 }
 
 /**
- * Records one API call: its counters per route, its server timing, and the notable events
- * (a poll delay, or a call at the slow threshold). The calls of telemetry itself are not audited.
  * @param {FrontState} st
  * @param {CallSample} [sample]
  * @returns {TelemetryEvent|null}
@@ -344,7 +317,6 @@ function recordCall(st, {
 }
 
 /**
- * Records one screen rendering; a slow one is a notable event.
  * @param {FrontState} st
  * @param {string|null|undefined} view
  * @param {unknown} durationMs
@@ -380,7 +352,6 @@ function recordRender(st, view, durationMs, ts, detail = '') {
 }
 
 /**
- * Forgets the JS errors older than the window, from the rate count and from the dedup table.
  * @param {FrontState} st
  * @param {number} cutoff
  */
@@ -394,7 +365,6 @@ function pruneJsErrors(st, cutoff) {
 }
 
 /**
- * A JS error as the page reports it.
  * @typedef {object} JsErrorEvent
  * @property {string} [kind]
  * @property {string} [message]
@@ -407,7 +377,6 @@ function pruneJsErrors(st, cutoff) {
  */
 
 /**
- * Records a JS error: sanitized, rate limited per minute, and deduplicated within the window.
  * @param {FrontState} st
  * @param {JsErrorEvent} [event]
  * @returns {TelemetryEvent|null}
@@ -462,7 +431,6 @@ function recordJSError(st, {
 }
 
 /**
- * Takes up to `max` events out of the queue to send to the server.
  * @param {FrontState} st
  * @param {number} [max]
  * @returns {TelemetryEvent[]}
@@ -473,7 +441,6 @@ function takeBatchToSend(st, max = 25) {
 }
 
 /**
- * Empties every counter and list of the current tab.
  * @param {FrontState} st
  */
 function resetLocal(st) {
@@ -492,7 +459,6 @@ function resetLocal(st) {
 }
 
 /**
- * The routes, the slowest first, with their percentiles.
  * @param {Map<string, RouteStat>} byRoute
  */
 function summarizeRoutes(byRoute) {
@@ -516,7 +482,6 @@ function summarizeRoutes(byRoute) {
 }
 
 /**
- * The views, the slowest first, with their percentiles.
  * @param {Map<string, ViewStat>} byView
  */
 function summarizeViews(byView) {
@@ -527,7 +492,6 @@ function summarizeViews(byView) {
 }
 
 /**
- * The local report of the current tab: totals, the routes, the views, the recent events.
  * @param {FrontState} st
  */
 function localSummary(st) {
@@ -547,7 +511,6 @@ function localSummary(st) {
 }
 
 /**
- * Builds the in-memory collector of the current tab.
  * @param {{nowMs?: () => number}} [deps]
  */
 export function createFrontCollector({ nowMs = () => Date.now() } = {}) {

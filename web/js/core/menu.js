@@ -1,10 +1,4 @@
 // @ts-check
-/*
- * Odea — menu.js:
- * Shared menu controller and builders used across all screens.
- * Handles Escape, outside click, resize/scroll dismissal (for portals), focus return,
- * aria-expanded / aria-haspopup, and arrow/Home/End keyboard navigation once.
- */
 
 import { clear, h } from './core-dom.js';
 import { computeMenuPosition, menuKeyDecision, MENU_ITEM_SELECTOR, normalizeMenuItems } from './menu-pure.js';
@@ -43,13 +37,11 @@ let boundDoc = null;
 /** @type {(Window & typeof globalThis) | null} */
 let boundWin = null;
 
-/** Whether any shared menu is currently open. */
 export function hasOpenMenu() {
   return activeMenu !== null;
 }
 
 /**
- * Closes the currently open menu, if any.
  * @param {boolean} [restoreFocus]
  */
 export function closeActiveMenu(restoreFocus = false) {
@@ -184,7 +176,6 @@ function detachGlobalMenuListeners() {
 }
 
 /**
- * Focuses the initial target inside an open menu.
  * @param {ActiveMenu} menu
  */
 function focusInitialMenuItem(menu) {
@@ -202,7 +193,6 @@ function focusInitialMenuItem(menu) {
 }
 
 /**
- * Sets ARIA attributes on a menu trigger and panel.
  * @param {HTMLElement[]} triggers
  * @param {HTMLElement} panel
  * @param {string | null} role
@@ -218,7 +208,6 @@ function applyMenuAria(triggers, panel, role, label) {
 }
 
 /**
- * Attaches click and keyboard handlers to menu trigger elements.
  * @param {Array<{ el: HTMLElement, onClick: (ev: Event) => void, onKeyDown: (ev: KeyboardEvent) => void }>} bindings
  * @param {HTMLElement[]} triggers
  * @param {{ bindClick: boolean, bindKeyDown: boolean, isOpen: () => boolean, getActiveTrigger: () => HTMLElement | null, open: (opts: { trigger: HTMLElement, focus?: boolean }) => void, close: (restoreFocus?: boolean) => void }} ctx
@@ -254,7 +243,6 @@ function rebindMenuTriggers(bindings, triggers, ctx) {
 }
 
 /**
- * Builds an active menu registry entry.
  * @param {number} id
  * @param {HTMLElement} panel
  * @param {HTMLElement[]} triggers
@@ -288,7 +276,6 @@ function buildActiveMenuEntry(id, panel, triggers, activeTrigger, opts, close) {
 }
 
 /**
- * Binds a reusable menu controller to one or more triggers and a menu panel.
  * @param {{
  *   trigger?: HTMLElement | null,
  *   triggers?: (HTMLElement | null)[],
@@ -428,7 +415,6 @@ export function bindMenu(opts) {
 }
 
 /**
- * Renders declarative items into an existing menu panel.
  * @param {HTMLElement} panel
  * @param {readonly (MenuItemSpec | '-' | null | undefined | false)[]} items
  * @param {{
@@ -486,7 +472,6 @@ export function fillMenuItems(panel, items, opts = {}) {
 }
 
 /**
- * Places a floating portal menu panel relative to an anchor element.
  * @param {HTMLElement} panel
  * @param {HTMLElement} anchor
  * @param {{ maxWidth?: number, margin?: number, gap?: number, align?: 'left' | 'right', fallbackHeight?: number }} [opts]
@@ -508,8 +493,6 @@ export function positionFloatingMenu(panel, anchor, opts = {}) {
 }
 
 /**
- * Opens a floating portal menu on `document.body` anchored to `anchor`.
- * Supports synchronous or async `fill()` returning `{ title?, items, error? }`.
  * @param {{
  *   anchor: HTMLElement,
  *   fill: () => (Promise<{ title?: string, items: readonly (MenuItemSpec | '-')[], error?: string }> | { title?: string, items: readonly (MenuItemSpec | '-')[], error?: string }),

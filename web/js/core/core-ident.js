@@ -1,10 +1,3 @@
-/*
- * Odea v2 — core-ident.js:
- * Shared UI labels, session tints, agent/session identity formatters, three-state session
- * status helpers, presence text, and repository/machine headers.
- *
- * Native ES module, no build tool; re-exported by `core.js`.
- */
 
 import { h } from './core-dom.js';
 import { tp } from '../i18n/i18n-pure.js';
@@ -14,14 +7,11 @@ import { externalAgentAddress, externalAgentDisplayName, isExternalAgent } from 
 import { TOOLS } from './tools.js';
 
 /**
- * The options of `ident`: compact form, hidden parts, a session number, an extra node.
  * @typedef {{ compact?: boolean, omit?: string[], session?: number | string | null,
  *   meta?: Node, extra?: Node }} IdentOptions
  */
 
 /**
- * The identity-like object these helpers read: an author, a participant, a Network, Machines
- * or pulse session. Each view carries a subset of the fields.
  * @typedef {import('../participants/agent-name-pure.js').AgentNameSource & {
  *   handle?: string | null, agent_handle?: string | null, code?: string | null,
  *   role?: string | null, session_code?: string | null, session_role?: string | null,
@@ -29,8 +19,6 @@ import { TOOLS } from './tools.js';
  *   machine?: string | null, presence?: string | object | null, presence_note?: string | null,
  *   state?: string | null, session_id?: number | string | null }} Identity
  */
-
-// -- labels --------------------------------------------------------------------------------
 
 export const THREAD_STATE = {
   get open() { return tp('core.thread_open'); },
@@ -52,10 +40,7 @@ export const ENROLL_STATE = {
   get expired() { return tp('core.enroll_expired'); },
 };
 
-// The agent type in plain words (`agent_types` configuration): the `nom` of the tool sheet;
-// a type without a name is displayed as is.
-const NO_REPO = 'aucun'; // repository explicitly declared absent
-// the only type with a free name: `free_name` of the sheet
+const NO_REPO = 'aucun';
 /** @param {string | null | undefined} t @returns {boolean} */
 const isAppType = (t) => !!(t && Object.hasOwn(TOOLS, t) && TOOLS[t] && TOOLS[t].free_name);
 
@@ -70,13 +55,6 @@ export function toolName(t) { return t ? ((Object.hasOwn(TOOLS, t) && TOOLS[t] &
  */
 export function hasRepo(repo) { return !!repo && repo !== NO_REPO; }
 
-// Color of a session in a thread: that of its REPOSITORY in the Network view
-// (`tints-pure.js`: same palette slot, or its free color, which wins; shades between
-// sessions of one repository, a handoff keeps the shade of the replaced session).
-/**
- * Returns the 14 `--scene-depot-<slot>` colors from CSS when the Editorial palette is active,
- * or `null` for all other palettes so they keep `SLOT_COLORS` unchanged.
- */
 export function editorialSlotColors() {
   if (typeof document === 'undefined' || typeof getComputedStyle !== 'function') return null;
   const root = document.documentElement;
@@ -95,21 +73,17 @@ const tints = createTints((i, pal) => sessionFold(i, DARK_BACKGROUNDS, pal), DAR
 const lightTints = createTints((i, pal) => sessionFold(i, LIGHT_BACKGROUNDS, pal), LIGHT_BACKGROUNDS, editorialSlotColors);
 
 /**
- * The register restarts at zero when a thread loads (`loadThread`), with the `teintes` field
- * of its sheet (repository slots, free colors, handoff links).
  * @param {{ slots?: Record<string, number>, colors?: Record<string, string>, takeovers?: Record<string, { de?: string, repo?: string }> } | null | undefined} t
  */
 export function clearTints(t) { tints.poser(t); lightTints.poser(t); }
 
 /**
- * The colors of a thread session (its code and repository, `author.repo`), as style
- * declarations: `--sess` (dark) and `--sess-light`.
  * @param {string | null | undefined} code
  * @param {string | null | undefined} repo
  * @returns {string}
  */
 export function sessionStyle(code, repo) {
-  // cast: a session without a code takes the fallback color, `couleur` keys it as it is
+  // Cast: a session without a code uses the fallback color keyed by null/undefined.
   const key = /** @type {string} */ (code);
   return `--sess:${tints.color(key, repo)};--sess-light:${lightTints.color(key, repo)}`;
 }
@@ -122,10 +96,7 @@ export function sessionStyle(code, repo) {
  */
 export function tag(text, cls, titleText) { return h('span', { class: `tag ${cls || ''}`, text, title: titleText }); }
 
-// -- identity of an agent -----------------------------------------------------------------
-
 /**
- * The repository of an identity (or "no repository").
  * @param {string | null | undefined} repo
  */
 function repoLabel(repo) {
@@ -134,7 +105,6 @@ function repoLabel(repo) {
 }
 
 /**
- * A labelled fact, in small: "session no. 12".
  * @param {string} k
  * @param {string | number} v
  */
@@ -159,8 +129,6 @@ export function humanAgent(handle) {
 export const HUMAN_TYPE = 'human';
 
 /**
- * A session has ONE name: its role when it has one, otherwise the auto-generated code until
- * it names itself. The code no longer appears next to the role (it stays on hover).
  * @param {string | null | undefined} code
  * @param {string | null | undefined} roleName
  */
@@ -168,13 +136,7 @@ function sessionName(code, roleName) {
   return roleName || code || '';
 }
 
-// -- ONE name and THREE states for a session, everywhere --------------------------------
-
 /**
- * The session fields of an object, whatever the shape of the view: author or participant
- * identity (`session_code`, `session_role`, `handle`), Network session (`code`, `role`,
- * `agent_handle`), Machines or pulse session (`code`, `role`, `handle`). A participant also
- * carries `role` (creator / member): it is `session_role` that counts.
  * @param {Identity | string | null | undefined} x
  * @returns {{ code: string | null, role: string | null, handle: string }}
  */
@@ -191,10 +153,6 @@ function sessionFields(x) {
 }
 
 /**
- * THE name of a session: its role, otherwise its code; without a role, "repository · code"
- * (`displayName`, sessions-pure.js). A human by their name (their displayed name); an agent
- * without a session (a "whole agent" participant, an author from before sessions) by
- * "repository · Tool".
  * @param {Identity | string | null | undefined} x
  * @returns {string}
  */
@@ -217,9 +175,6 @@ export function doSessionName(x) {
 }
 
 /**
- * The full address of a session, for hover: `handle#code`, the reference the invitation
- * doors take; the handle alone without a code. For another owner's agent, only its opaque
- * public reference (`dispo:<n>` or `agent:<id>`) or empty.
  * @param {Identity | string | null | undefined} x
  * @returns {string}
  */
@@ -230,7 +185,6 @@ export function sessionAddress(x) {
 }
 
 /**
- * The name as an element: the text, and the address on hover.
  * @param {Identity | string | null | undefined} x
  * @param {string} [cls]
  * @param {string} [titleExtra]
@@ -242,11 +196,6 @@ export function sessionNameEl(x, cls, titleExtra) {
 }
 
 /**
- * The state of a session, among four. `s` carries `state` (derived by the server:
- * listening, busy, will_not_answer, unreachable, ended): "will it read me if I write?"
- * is the user's question. A terminated or inactive session will receive nothing:
- * unreachable. One that will not answer for now is open and reachable, and its reason
- * (`s.answer`) says why (#895).
  * @param {{ state?: string | null } | null | undefined} s
  * @returns {'ecoute' | 'occupee' | 'sans_reponse' | 'injoignable'}
  */
@@ -263,7 +212,6 @@ export const SESSION_STATE = {
   get sans_reponse() { return tp('core.st_sans_reponse'); },
   get injoignable() { return tp('core.st_injoignable'); },
 };
-// The plural of each state ("4 do not receive"), for counters.
 export const PL_SESSION_STATE = {
   get ecoute() { return tp('core.st_ecoute'); },
   get occupee() { return tp('core.st_occupee'); },
@@ -272,12 +220,11 @@ export const PL_SESSION_STATE = {
 };
 export const ORDER_STATE = { ecoute: 0, occupee: 1, sans_reponse: 2, injoignable: 3 };
 
-/** The same grey as a session out of reach: the word and the reason tell them apart. */
+// Same grey as unreachable; label and reason distinguish them.
 /** @param {string} state @returns {string} */
 const stateClass = (state) => (state === 'sans_reponse' ? 'injoignable' : state);
 
 /**
- * The state pill: color dot and label.
  * @param {'ecoute' | 'occupee' | 'sans_reponse' | 'injoignable'} state
  * @returns {HTMLElement}
  */
@@ -285,7 +232,6 @@ export function statePill(state) {
   return h('span', { class: `etat ${stateClass(state)}`, text: SESSION_STATE[state] || SESSION_STATE.injoignable });
 }
 /**
- * The dot alone (dense lists); the label goes in the tooltip.
  * @param {string} state
  * @returns {HTMLElement}
  */
@@ -294,8 +240,6 @@ export function statePoint(state) {
 }
 
 /**
- * The presence declared by the session, apart from the state: "says it is busy — note". null
- * if nothing is declared.
  * @type {Record<string, string>}
  */
 const PRESENCE = { available: 'core.pres_available', busy: 'core.pres_busy', away: 'core.pres_away' };
@@ -320,8 +264,6 @@ function sessionTag(code, roleName) {
 }
 
 /**
- * What follows the repository: the tool ("Claude Code"), or the name of an application,
- * which is not a coding tool and which only its name distinguishes.
  * @param {Identity | null | undefined} a
  * @returns {string}
  */
@@ -331,7 +273,6 @@ export function toolLabel(a) {
 }
 
 /**
- * The identity as text only: "workstation › ops-control › Claude Code".
  * @param {Identity | string | null | undefined} a
  * @param {string[]} [omit]
  * @returns {string}
@@ -348,8 +289,6 @@ export function identText(a, omit) {
 }
 
 /**
- * The identity of an agent, same grammar everywhere: "machine › repository › Tool", then in
- * small "session « code » · role".
  * @param {Identity | null | undefined} a
  * @param {IdentOptions} [o]
  * @returns {HTMLElement}
@@ -384,7 +323,6 @@ export function ident(a, o) {
 }
 
 /**
- * "machine" group header: same tag as in an identity.
  * @param {string} name
  * @returns {HTMLElement}
  */
@@ -394,8 +332,6 @@ export function machineLabel(name) {
 }
 
 /**
- * Agents of a machine grouped by repository: repositories in alphabetical order, "no
- * repository" last; within a repository, the order received is kept.
  * @template {{ repo?: string | null }} A
  * @param {A[]} agents
  * @returns {{ repo: string, agents: A[] }[]}

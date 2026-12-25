@@ -1,9 +1,4 @@
 // @ts-check
-/*
- * Odea — menu-pure.js:
- * DOM-free menu item normalization, keyboard navigation state machine, and floating menu
- * placement geometry for the shared menu module (`menu.js`).
- */
 
 export const MENU_ITEM_SELECTOR = [
   '[role="menuitem"]:not([disabled]):not([hidden])',
@@ -12,7 +7,6 @@ export const MENU_ITEM_SELECTOR = [
 ].join(', ');
 
 /**
- * Normalizes declarative menu items, turning `'-'` into `{ separator: true }`.
  * @typedef {{
  *   separator?: boolean,
  *   label?: string,
@@ -55,7 +49,6 @@ export function normalizeMenuItems(items) {
 }
 
 /**
- * Computes the next active item index with wrap-around navigation.
  * @param {number} currentIndex
  * @param {number} count
  * @param {number} delta
@@ -68,7 +61,6 @@ export function nextMenuIndex(currentIndex, count, delta) {
 }
 
 /**
- * Pure keyboard decision for an open menu.
  * @param {{ key: string, ctrlKey?: boolean, metaKey?: boolean, altKey?: boolean }} ev
  * @param {{
  *   orientation?: 'vertical' | 'horizontal' | 'both',
@@ -139,7 +131,6 @@ export function menuKeyDecision(ev, opts = {}) {
 }
 
 /**
- * Computes fixed-position coordinates for a floating portal menu anchored to a trigger rect.
  * @param {{ left: number, right: number, top: number, bottom: number }} anchorRect
  * @param {{ width?: number, height?: number }} menuSize
  * @param {{ width: number, height: number }} viewport

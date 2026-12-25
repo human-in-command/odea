@@ -1,15 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — the user's interface, poll-pure.js:
- * unified registry for periodic network polls, ready for SSE (/api/v3/ui/events).
- *
- * When SSE is disconnected (default), every registered poller runs at its base interval.
- * Calling `setSseConnected(true)` dynamically reschedules active pollers according to their
- * SSE policy (`'slow'` safety net, `'pause'`, or `'keep'`), and `setSseConnected(false)`
- * restores base cadences immediately.
- *
- * Pure logic (no DOM, no global timers required), tested by `node --test tests/front/poll.test.mjs`.
- */
 
 // @ts-check
 
@@ -63,10 +52,7 @@ import { fastBeatViewIds } from '../shell/screens-pure.js';
 
 export const DEFAULT_SSE_FACTOR = 6;
 
-/**
- * Views whose state reaches the page by no SSE event (a machine coming back): they keep the
- * base beat even while the event stream is connected, instead of the slowed safety net.
- */
+// Views whose state arrives via no SSE event (e.g. a returning machine) keep the base cadence.
 const FAST_BEAT_VIEWS = fastBeatViewIds();
 
 /**
@@ -78,20 +64,12 @@ export function viewNeedsFastBeat(view) {
 }
 
 /**
- * Computes the effective interval (in ms) for a poller entry, or `null` when paused.
- * - `sseConnected === false`: always returns `entry.intervalMs`.
- * - `sseConnected === true`:
- *   - `sse: 'pause'` -> `null`
- *   - `sse: 'keep'`  -> `entry.intervalMs`
- *   - `sse: 'slow'` (default) -> `entry.sseIntervalMs` if positive, else
- *     `Math.round(entry.intervalMs * (entry.sseFactor || defaultFactor))`
  * @param {PollEntry|null|undefined} entry
  * @param {boolean} sseConnected
  * @param {number} [defaultFactor]
  * @returns {number|null}
  */
 export function effectiveInterval(entry, sseConnected, defaultFactor = DEFAULT_SSE_FACTOR) {
-  // An absent interval is 0: it is not a poller that runs.
   const base = entry?.intervalMs ?? 0;
   if (!entry || !(base > 0)) return null;
   if (!sseConnected) return base;
@@ -106,7 +84,6 @@ export function effectiveInterval(entry, sseConnected, defaultFactor = DEFAULT_S
 }
 
 /**
- * A poller entry, not yet scheduled: its name, its callback and the options it was registered with.
  * @param {string} name
  * @param {() => void} fn
  * @param {PollRegisterOptions} opts
@@ -129,7 +106,6 @@ function newPollEntry(name, fn, opts) {
 }
 
 /**
- * Creates a polling registry with injectable timer and visibility/resumption hooks.
  * @param {PollDeps} [deps]
  * @returns {PollRegistry}
  */
@@ -169,7 +145,6 @@ export function createPollRegistry(deps = {}) {
   }
 
   /**
-   * Registers (or replaces) a named periodic poller. Returns an `unregister()` function.
    * @param {string} name
    * @param {() => void} fn
    * @param {PollRegisterOptions} [opts]
@@ -190,7 +165,6 @@ export function createPollRegistry(deps = {}) {
   }
 
   /**
-   * Stops and removes a named poller.
    * @param {string} name
    * @returns {boolean}
    */
@@ -203,8 +177,6 @@ export function createPollRegistry(deps = {}) {
   }
 
   /**
-   * Switches SSE connection state and reschedules all active pollers whose effective
-   * interval changed.
    * @param {boolean} connected
    * @returns {boolean}
    */
@@ -227,7 +199,6 @@ export function createPollRegistry(deps = {}) {
   }
 
   /**
-   * Returns a diagnostic snapshot of registered pollers.
    * @returns {PollSnapshot[]}
    */
   function list() {
@@ -241,7 +212,6 @@ export function createPollRegistry(deps = {}) {
   }
 
   /**
-   * Stops and removes every registered poller.
    * @returns {void}
    */
   function clearAll() {

@@ -1,10 +1,4 @@
-/*
- * Odea v2 — the user's interface, theme.js: switching theme, dark palettes and 3D style. In
- * the ⋯ menu: Appearance (Dark, Light, System), Palette (Sidereal, Emerald, Hologram, Forge)
- * and 3D scene (Sidereal, Hologram, Forge), applied on the gesture, stored in the browser
- * (theme-pure.js). Any change emits `odea:theme` (messages.js redraws Mermaid;
- * network-scene.js switches palette and 3D scene live).
- */
+
 import { tp } from '../i18n/i18n-pure.js';
 import { h } from '../core/core.js';
 import {
@@ -53,8 +47,7 @@ function apply() {
   root.dataset.sol = floor;
   const panel = getComputedStyle(root).getPropertyValue('--panel').trim();
   if (panel) for (const meta of document.querySelectorAll('meta[name="theme-color"]'))
-    meta.setAttribute('content', panel);  // all of them: the chosen theme and palette take
-                                            // precedence over the system
+    meta.setAttribute('content', panel); // Update all tags so the chosen theme overrides the system.
   for (const g of groups) {
     for (const b of htmlAll(g, '[data-theme-choice]')) {
       const on = b.dataset.themeChoice === choice;
@@ -82,7 +75,6 @@ function apply() {
   }
 }
 
-/** The appearance choice (Dark, Light, System), applied and stored. */
 /** @param {unknown} c */
 function chooseTheme(c) {
   choice = normalizeChoice(c);
@@ -90,10 +82,6 @@ function chooseTheme(c) {
   apply();
 }
 
-/**
- * The palette choice: switches to dark if the active theme was light and the palette is
- * dark-only, keeps the active theme for dual-mode palettes, stores and emits `odea:theme`.
- */
 /** @param {unknown} p */
 function choosePalette(p) {
   colorPalette = normalizePalette(p);
@@ -105,7 +93,6 @@ function choosePalette(p) {
   apply();
 }
 
-/** The 3D style choice of the Network view (`g`, `i`, `j`), applied live. */
 /** @param {unknown} s */
 function chooseStyle3d(s) {
   style3d = normalizeStyle3d(s);
@@ -113,7 +100,6 @@ function chooseStyle3d(s) {
   apply();
 }
 
-/** The ground reference choice of the Network view (`points`, `orbites`, `grille`, `aucun`). */
 /** @param {unknown} s */
 function chooseFloor(s) {
   floor = normalizeFloor(s);
@@ -169,10 +155,6 @@ function updateLabelsTheme() {
   }
 }
 
-/**
- * The "Appearance / Palette / 3D scene" group of the ⋯ menu: the menu stays open to see each
- * change. Left and right arrows move the choice within each row of radio buttons.
- */
 export function themeGroup() {
   const g = h('div', { class: 'menu-theme', role: 'group', 'aria-label': t('menu.appearance') },
     h('span', { class: 'menu-theme-t', dataset: { i18nTheme: 'appearance' }, text: t('menu.appearance') }),
