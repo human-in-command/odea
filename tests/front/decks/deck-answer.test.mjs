@@ -343,6 +343,20 @@ test('no outline up to 5 panels, and an untitled diagram is named', () => {
   assert.equal(isUntitledDiagram({ type: 'text', content: '## Flow\n```mermaid\nx\n```' }), false);
 });
 
+test('"Your answers" of a read-only deck does not count the choices made in its own thread', async () => {
+  const restore = installFakeDom();
+  try {
+    const { answersLabelOf } = await import('../../../web/js/decks/decks-screen-answer.js');
+    const state = {
+      doc: { id: 5, is_origin: false, origin_thread_id: 7, access_mode: 'read' },
+      blocks: [panel(1, 'kept')],
+    };
+    assert.match(answersLabelOf({ state, brs: { read: () => '', readDocument: () => '' }, docId: 5 }), /· 0$/);
+  } finally {
+    restore();
+  }
+});
+
 test('the column lists the answers, keeps the field across rereads, sends, then says the answer left', async () => {
   const restore = installFakeDom();
   try {
