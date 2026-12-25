@@ -54,12 +54,12 @@ export function later(tard, id) {
 /** Below this (px), a press that moves remains a tap. */
 export const CLICK_THRESHOLD = 10;
 /** Beyond this (px), a clear swipe counts as a gesture. */
-export const GESTURE_THRESHOLD = 80;
+export const GESTURE_THRESHOLD = 104;
 
 /**
  * The gesture of a finger, from its final displacement (`dx`, `dy`) and the largest gap
- * reached (`parcouru`): `clic` if it never exceeded the tap threshold, `tard` (to the left),
- * otherwise `rien`. A finger that slid then came back is not a click:
+ * reached (`traveled`): `clic` if it never exceeded the tap threshold, `tard` (to the left),
+ * `reco` (to the right), otherwise `rien`. A finger that slid then came back is not a click:
  * an option never leaves from a swipe.
  * @param {number} dx
  * @param {number} dy
@@ -70,6 +70,7 @@ export function classifyGesture(dx, dy, traveled) {
   const far = Math.max(traveled || 0, Math.hypot(dx, dy));
   if (far < CLICK_THRESHOLD) return 'clic';
   if (dx <= -GESTURE_THRESHOLD && ax > ay) return 'tard';
+  if (dx >= GESTURE_THRESHOLD && ax > ay) return 'reco';
   return 'rien';
 }
 

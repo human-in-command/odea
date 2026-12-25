@@ -4,14 +4,16 @@
 
 #view-pourtoi:has(> .pt-frise) { max-width: none; padding: 0; }
 .pt-frise { --list-left: 28px; --list-w: 416px; --card-left: 506px; --card-w: 700px; --zone: 660px; --axis: 350px; --answers-w: 326px;
-  --stage-top: 56px; --card-bottom: 660px; --tab-w: 302px; --text-margin: 28px; position: relative; display: block; padding-top: calc(var(--zone) + 40px); }
-.pt-fr-row, .pt-fr-chip, .pt-os, .pt-os-tint, .pt-frise .pt-oc { --project: var(--tint-dark, var(--muted)); }
-[data-theme="clair"] :is(.pt-fr-row, .pt-fr-chip, .pt-os, .pt-os-tint, .pt-frise .pt-oc) { --project: var(--tint-light, var(--muted)); }
+  --stage-top: 56px; --card-bottom: 660px; --tab-w: 302px; --text-margin: 28px; --swipe-lit: color-mix(in srgb, var(--text) 13%, var(--panel));
+  position: relative; display: block; padding-top: calc(var(--zone) + 40px); }
+[data-theme="clair"] .pt-frise { --swipe-lit: var(--panel-2); }
+.pt-fr-row, .pt-fr-chip, .pt-os, .pt-os-tint, .pt-frise .pt-oc, .pt-fr-undo-bar { --project: var(--tint-dark, var(--muted)); }
+[data-theme="clair"] :is(.pt-fr-row, .pt-fr-chip, .pt-os, .pt-os-tint, .pt-frise .pt-oc, .pt-fr-undo-bar) { --project: var(--tint-light, var(--muted)); }
 @media (min-width: 1280px) {
 .pt-frise > .pt-main { position: static; max-width: none; margin: 0; padding: 0 40px; }
 .pt-frise > .pt-bottom { max-width: 1200px; margin-inline: auto; padding: 0 40px; }
 }
-.pt-frise .pt-hero .pt-ctx, .pt-frise .pt-stamp,
+.pt-frise .pt-hero .pt-ctx, .pt-frise .pt-stamp, .pt-frise .pt-card[data-vers] .pt-stamp.tard,
 .pt-frise .pt-oc .pt-qauthor, .pt-frise .pt-oc .pt-qaddr { display: none; }
 .pt-frise .pt-stack, .pt-frise .pt-scene { position: static; display: contents; }
 .pt-frise .pt-stack[hidden] { display: none; }
@@ -73,7 +75,8 @@
 .pt-fr-loupe .pt-fr-meta:empty { display: none; }
 
 /* -- the shape ---------------------------------------------------------------- */
-.pt-os { position: absolute; left: 0; top: 0; pointer-events: none; }
+.pt-os { position: absolute; z-index: 1; left: 0; top: 0; pointer-events: none; }
+.pt-os.swipe { transition: none; }
 .pt-os[hidden] { display: none; }
 .pt-os svg { display: block; overflow: visible; }
 .pt-os { --ba: var(--panel); --lu: color-mix(in srgb, var(--panel-2) 97%, var(--text));
@@ -92,7 +95,7 @@
 
 /* -- the card: the title across it, then the text on the left and the answers --
    `:root #app` outranks the palette rules that square corners and gild the recommended key. */
-:root #app #view-pourtoi .pt-layout.pt-frise .pt-oc { position: absolute; z-index: 1; left: var(--card-left); width: var(--card-w);
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-oc { position: absolute; z-index: 2; left: var(--card-left); width: var(--card-w);
   top: var(--axis); max-width: none; min-height: 0; translate: 0 -50%; box-sizing: border-box; display: block; margin: 0;
   padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; animation: none; }
 .pt-frise .pt-card::before, .pt-frise .pt-card::after { display: none; }
@@ -379,11 +382,51 @@
   .pt-layout.pt-frise .pt-remind-menu .btn { min-height: 44px; }
   .pt-frise.pt-keyboard .pt-oc > :is(.pt-actions, .pt-autos) { display: none; }
 
-  .pt-frise .pt-card[data-vers$="tard"] .pt-stamp.tard, .pt-frise .pt-card.sent .pt-stamp.ok { display: block; }
+  .pt-frise .pt-card.sent .pt-stamp.ok { display: block; }
+  .pt-swipe-later { position: absolute; z-index: 0; left: calc(var(--card-left) + var(--card-w) + var(--swipe-x, 0px));
+    width: calc(-1 * var(--swipe-x, 0px)); top: calc(var(--card-bottom) - var(--card-h, 300px) + 54px); height: calc(var(--card-h, 300px) - 54px);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+    pointer-events: none; opacity: 0; overflow: hidden; }
+  .pt-swipe-later[data-show="1"] { opacity: 1; }
+  .pt-swipe-later-t { max-width: min-content; text-align: center; font: 400 18px/1.12 var(--serif); color: var(--muted);
+    transition: transform .12s ease, color .12s ease; }
+  .pt-swipe-later[data-vers="tard"] .pt-swipe-later-t { color: var(--text-strong); transform: scale(1.1); }
+  .pt-swipe-later-bar { width: 48px; height: 2px; border-radius: 2px; overflow: hidden;
+    background: color-mix(in srgb, var(--text) 16%, transparent); }
+  .pt-swipe-later-bar i { display: block; height: 100%; width: calc(var(--swipe-p, 0) * 100%); background: var(--or-mot); }
+  .pt-frise .pt-card[data-vers*="droite"] > :not(.pt-oc-side),
+  .pt-frise .pt-card[data-vers*="droite"] .pt-oc-side > :not(.pt-copts),
+  .pt-frise .pt-card[data-vers*="droite"] .pt-copt:not(.reco) { opacity: .35; }
+  :root #app #view-pourtoi .pt-layout.pt-frise .pt-card[data-vers*="droite"] .pt-copt.reco {
+    border-radius: 0;
+    background: linear-gradient(90deg, var(--or-2, var(--warn)) calc(var(--swipe-p, 0) * 100%), var(--line) 0) 0 100% / 100% 2px no-repeat,
+      linear-gradient(90deg, var(--swipe-lit) calc(var(--swipe-p, 0) * 100%), transparent 0); }
+  :root #app #view-pourtoi .pt-layout.pt-frise .pt-card[data-vers="droite"] .pt-copt.reco .pt-k.pt-k.pt-k {
+    position: relative; font-size: 0; color: transparent; -webkit-text-fill-color: transparent; }
+  :root #app #view-pourtoi .pt-layout.pt-frise .pt-card[data-vers="droite"] .pt-copt.reco .pt-k.pt-k.pt-k::after {
+    content: '✓'; position: absolute; left: 0; top: 4px; font-size: 16px; line-height: 1; font-weight: 700;
+    background: var(--or-mot); -webkit-background-clip: text; background-clip: text;
+    color: transparent; -webkit-text-fill-color: transparent; }
+  .pt-fr-list > .pt-fr-row.pt-fr-undo { grid-template-columns: 56px 24px minmax(0, 1fr) auto; opacity: 1; touch-action: auto; cursor: default; }
   /* a request of the system has a tab too: its heading stands in it */
   :root #app #view-pourtoi .pt-layout.pt-frise .pt-fr-shown.pt-oc { overflow-y: auto; margin: 0; padding: 0 var(--text-margin) 16px; }
   .pt-frise .pt-fr-shown.pt-oc::before { content: ''; display: block; height: 62px; }
   .pt-frise .pt-fr-shown.pt-oc > .section-title:first-child { box-sizing: border-box; height: 54px; max-width: calc(var(--tab-w) - 36px); margin: -62px 0 8px; align-items: center; }
+}
+.pt-fr-undo-text { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.pt-fr-undo-text .pt-fr-who { flex: 0 1 auto; min-width: 0; font-size: 14px; }
+.pt-fr-undo-mark { flex: none; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+.pt-fr-undo-btn { flex: none; min-height: 44px; padding: 0 8px 0 12px; font-size: 13px; font-weight: 600; color: var(--text-strong); cursor: pointer; }
+.pt-fr-undo-bar { position: fixed; z-index: 25; left: 12px; right: 12px; bottom: calc(76px + env(safe-area-inset-bottom));
+  display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 8px 0 14px;
+  border: 1px solid var(--ligne-forte); border-radius: var(--da-radius, 12px);
+  background: var(--panel-2); box-shadow: 0 12px 28px rgba(var(--shadow-rgb), .45); }
+.pt-fr-undo-bar .pt-fr-mark { align-self: center; }
+.pt-fr-undo-bar .pt-fr-mark::before { display: none; }
+.pt-fr-undo-bar .pt-fr-mark i { box-shadow: none; }
+.pt-fr-undo-bar .pt-fr-undo-text { flex: 1 1 0; }
+@media (min-width: 641px) {
+  .pt-fr-undo-bar { left: 50%; right: auto; transform: translateX(-50%); bottom: 18px; min-width: 300px; max-width: 480px; }
 }
 
 /* a small phone shows the detail of an answer once it is touched, before it is sent */

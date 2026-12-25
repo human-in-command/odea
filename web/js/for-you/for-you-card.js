@@ -17,11 +17,12 @@ import {
   initials, stackOrder, later, bringBackLate, following, questionTitle, optionButtonState,
 } from './for-you-pure.js';
 import {
-  PHONE, ptState, readLater, writeLater, forYouCorner, doIcon, shortAge, authorSmall,
+  PHONE, ptState, ptSave, readLater, writeLater, forYouCorner, doIcon, shortAge, authorSmall,
   doQuestionAuthor, questionAuthor, goalOf, threadBut,
 } from './for-you-shared.js';
 import { sendLabel } from './for-you-send-pure.js';
 import { armSwipe } from './for-you-swipe.js';
+import { canSwipeRight } from './for-you-swipe-pure.js';
 import { departureLine, holdButton } from './auto-answers.js';
 import { deckCard } from './for-you-deck.js';
 import { deckEntries, deckSignature } from './for-you-deck-pure.js';
@@ -67,7 +68,7 @@ export function drawCard(zone) {
 
   if (here) {
     const card = action === 'garder' ? beforeAbove : 'deck' in here ? deckCard(here) : decisionCard(here, zone);
-    if (action !== 'garder' && 'deck' in here) armSwipe(card, () => putLater(zone));
+    if (action !== 'garder' && 'deck' in here) armSwipe(card, { onLeft: () => putLater(zone) });
     card.dataset.sig = sig;
     if (action === 'entrer') {
       card.classList.add('entree');
@@ -132,8 +133,15 @@ function nothingElse() {
 function push(direction, zone) {
   const rid = ptState.current;
   if (rid == null) return;
+  if (direction === 'tard') {
+    const openForm = $('.pt-card.above .pt-free .pt-q', zone);
+    if (openForm) ptSave(rid, openForm);
+  }
   const next = ptState.callbacks.followingRow?.(rid);
-  if (direction === 'tard') writeLater(later(readLater(), rid));
+  if (direction === 'tard') {
+    writeLater(later(readLater(), rid));
+    ptState.callbacks.offerLaterUndo?.(rid);
+  }
   if (next) {
     ptState.callbacks.leaveFor(next);
     return;
@@ -417,7 +425,16 @@ function decisionCard(q, zone) {
   // label of a single choice.
   if (ptState.multi.has(rid) || checkedList(form).length > 1) putMulti(true);
   else redraw();
-  armSwipe(card, () => putLater(zone));
+  const hasRecommended = q.recommended != null && q.recommended >= 0 && q.recommended < options.length;
+  armSwipe(card, {
+    onLeft: () => putLater(zone),
+    onRight: () => {
+      if (!hasRecommended || card.classList.contains('multi') || q.recommended == null) return;
+      putDown({ o: [q.recommended] }, false);
+      window.dispatchEvent?.(new Event('pt-card-grew'));
+    },
+    canRight: () => canSwipeRight({ hasRecommended, isMulti: card.classList.contains('multi') }),
+  });
   return card;
 }
 

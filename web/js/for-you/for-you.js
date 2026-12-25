@@ -49,7 +49,7 @@ import { PROGRESS_CHECK, ptQuestion } from './for-you-questions.js';
 import { ptThreadsReplies } from './for-you-threads.js';
 import { createHeldPaint } from './for-you-paint-pure.js';
 import { afterCard, drawCard } from './for-you-card.js';
-import { followPile, travelPile, followingRow, leaveFor, forgetFrieze, mountFrieze, refreshFrieze, wholeTitle } from './for-you-frieze.js';
+import { followPile, travelPile, followingRow, leaveFor, offerLaterUndo, forgetFrieze, mountFrieze, refreshFrieze, wholeTitle } from './for-you-frieze.js';
 import { FRIEZE_QUERY } from './for-you-frieze-pure.js';
 import { deckEntries, plainDecks } from './for-you-deck-pure.js';
 import {
@@ -464,6 +464,7 @@ Object.assign(ptState.callbacks, {
   travelPile,
   followingRow,
   leaveFor,
+  offerLaterUndo,
   redraw: () => renderForYou(false),
 });
 

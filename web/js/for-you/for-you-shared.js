@@ -47,6 +47,7 @@ export const PHONE = window.matchMedia('(max-width: 640px)');
  * @property {(after: () => void) => void} travelPile
  * @property {typeof import('./for-you-frieze.js').followingRow} followingRow
  * @property {typeof import('./for-you-frieze.js').leaveFor} leaveFor
+ * @property {(rid: number) => void} [offerLaterUndo]
  */
 
 export const ptState = {

@@ -19,7 +19,7 @@ import { deckEntries, plainDecks } from './for-you-deck-pure.js';
 import { pastCard } from './for-you-past-card.js';
 import { drawCard } from './for-you-card.js';
 import { dressCard, fitCard, warmImages } from './for-you-card-dress.js';
-import { rowNode } from './for-you-rows.js';
+import { rowNode, createLaterUndo } from './for-you-rows.js';
 import { drawShape, measureShape, shapeNode } from './for-you-shape.js';
 import { centres, ROW_PX } from './for-you-motion-pure.js';
 import { dragRows, halt, leaving, paintStack, paintWheel, play, position, running, stackedRows, wheelCard, wheelList } from './for-you-motion.js';
@@ -40,23 +40,13 @@ const NEAR_ROWS = 8;
 const KEYBOARD_LEAST = 150;
 
 const view = {
-  history: NO_HISTORY,
-  rows: /** @type {Row[]} */ ([]),
-  selected: /** @type {string | null} */ (null),
-  project: /** @type {string | null} */ (null),
-  list: /** @type {HTMLElement | null} */ (null),
-  head: /** @type {HTMLElement | null} */ (null),
-  shape: shapeNode(),
-  sizes: /** @type {import('./for-you-shape-pure.js').ShapeLayout | null} */ (null),
-  reading: false,
-  again: false,
-  epoch: 0,
-  stale: false,  // a read came in during a motion
-  moving: false, // the question is being changed: the pile does not speak twice
-  drawn: '',     // the rows as last painted
-  waitingSig: '', // the waiting set the history was last read for
-  failed: /** @type {Parameters<typeof errorBox>[0] | null} */ (null), // the last read of the history
-  leaving: false,
+  history: NO_HISTORY, rows: /** @type {Row[]} */ ([]),
+  selected: /** @type {string | null} */ (null), project: /** @type {string | null} */ (null),
+  list: /** @type {HTMLElement | null} */ (null), head: /** @type {HTMLElement | null} */ (null),
+  shape: shapeNode(), sizes: /** @type {import('./for-you-shape-pure.js').ShapeLayout | null} */ (null),
+  reading: false, again: false, epoch: 0, stale: false, moving: false,
+  drawn: '', waitingSig: '', leaving: false,
+  failed: /** @type {Parameters<typeof errorBox>[0] | null} */ (null),
 };
 
 const geometry = () => view.sizes || measure();
@@ -125,20 +115,30 @@ export function wholeTitle(usual, decisions) {
 
 /** The filter changed, or the session ended: nothing read before stays, on screen either. */
 export function forgetFrieze() {
-  for (const node of document.querySelectorAll('#view-pourtoi :is(.pt-fr-list, .pt-fr-head-bar, .pt-os, .pt-fr-past, .pt-fr-perm, .pt-fr-failed)')) node.remove();
-  view.epoch++;
-  view.history = NO_HISTORY;
-  view.rows = [];
-  view.selected = null;
-  view.project = null;
-  view.head = null;
-  view.drawn = '';
-  view.waitingSig = '';
-  view.failed = null;
-  view.list = null;
-  view.leaving = false;
+  laterUndo.clear();
+  for (const node of document.querySelectorAll('#view-pourtoi :is(.pt-fr-list, .pt-fr-head-bar, .pt-os, .pt-fr-past, .pt-fr-perm, .pt-fr-failed, .pt-fr-undo-bar)')) node.remove();
+  view.epoch++; view.history = NO_HISTORY; view.rows = [];
+  view.selected = null; view.project = null; view.head = null;
+  view.drawn = ''; view.waitingSig = ''; view.failed = null; view.list = null; view.leaving = false;
   permissions.reset();
 }
+
+const laterUndo = createLaterUndo({
+  geometry,
+  list: () => view.list,
+  openCard,
+  findRow: (rid) => view.rows.find((r) => r.rid === rid) || buildRows().find((r) => r.rid === rid),
+  restore(row) {
+    if (row.rid == null) return;
+    writeLater(bringBackLate(readLater(), row.rid));
+    view.rows = shownRows();
+    if (view.rows.some((r) => r.key === row.key)) { openRow(row.key); return; }
+    const zone = $('#view-pourtoi .pt-stack');
+    if (zone) { ptState.current = row.rid; drawCard(zone); showSelected(); }
+  },
+});
+
+export const offerLaterUndo = (/** @type {number} */ rid) => laterUndo.offer(rid);
 
 // -- rows -----------------------------------------------------------------------------
 
@@ -198,6 +198,7 @@ function placeRows() {
   const tabTop = g.bottom - (card ? Number(view.shape.dataset.height) || 0 : end?.offsetHeight || 0);
   const mids = centres(view.rows);
   paintStack(list, view.rows, end ? [...mids, (mids.at(-1) || 0) + ROW_PX] : mids, { at: end ? view.rows.length : selectedIndex(), tabTop, g }, drawRow);
+  laterUndo.paint();
 }
 /** The next page is read while the chosen row is near an end. */
 function nearEnds() {
@@ -205,31 +206,20 @@ function nearEnds() {
   if (view.rows.length - at < NEAR_ROWS) read('older');
   if (at < NEAR_ROWS) read('newer');
 }
-
-/**
- * Changes what is chosen, and moves there from where the list stands.
- * @param {() => void} change
- */
-function travel(change) {
-  const before = centres(view.rows);
-  const from = position() ?? resting(before);
-  const chosen = view.selected;
+function travel(/** @type {() => void} */ change) {
+  const before = centres(view.rows), from = position() ?? resting(before), chosen = view.selected;
   halt();
   const stacked = geometry().stacked;
   const was = { height: Number(view.shape.dataset.height) || 0, rows: stacked && view.list ? stackedRows(view.list) : null };
   const ghost = stacked ? null : leaving(openCard(), view.shape);
   view.moving = true;
   try { change(); } finally { view.moving = false; }
-  const list = view.list;
-  const layout = list && list.parentElement;
+  const list = view.list, layout = list && list.parentElement;
   if (!list || !layout || view.selected === chosen) { paint(); return; }
   if (!stacked) paint(from);
   const middles = centres(view.rows);
   play({ layout, list, rows: view.rows, middles, from, to: Math.max(0, selectedIndex()), g: geometry(), card: openCard(),
-    shape: view.shape, ghost, was, done: () => {
-      if (view.stale) { view.stale = false; update(); } else paint();
-      nearEnds();
-    } });
+    shape: view.shape, ghost, was, done: () => { if (view.stale) { view.stale = false; update(); } else paint(); nearEnds(); } });
 }
 
 /** With nothing chosen, or its row gone: the row opened on arrival. */
@@ -288,12 +278,8 @@ export function leaveFor(key, wait = 0) {
 }
 
 const permissions = permissionPane({
-  open: () => view.rows[selectedIndex()],
-  nextFrom: (key) => (view.selected === key ? nextKey(view.rows, key) : null),
-  leave: leaveFor,
-  update,
-  show: showSelected,
-  resized: drawOpen,
+  open: () => view.rows[selectedIndex()], nextFrom: (key) => (view.selected === key ? nextKey(view.rows, key) : null),
+  leave: leaveFor, update, show: showSelected, resized: drawOpen,
 });
 
 /** The filter by project, under the title. */
@@ -375,9 +361,11 @@ function unshow(/** @type {HTMLElement} */ node) {
 }
 
 /** The host of the open row: the card, a settled one, or the block of a system request. */
-const openCard = () => $('#view-pourtoi .pt-main > .pt-fr-past')
-  || $('#view-pourtoi .pt-main > .pt-fr-perm')
-  || $('#view-pourtoi .pt-fr-shown') || $('#view-pourtoi .pt-stack:not([hidden]) .pt-card.above');
+function openCard() {
+  return $('#view-pourtoi .pt-main > .pt-fr-past')
+    || $('#view-pourtoi .pt-main > .pt-fr-perm')
+    || $('#view-pourtoi .pt-fr-shown') || $('#view-pourtoi .pt-stack:not([hidden]) .pt-card.above');
+}
 
 /** Sizes the open card on the middle line and draws the shape around it and its row. */
 function drawOpen() {
@@ -390,6 +378,7 @@ function drawOpen() {
   // a block of the system has no heading to make a tab of
   if (card && row) drawShape(view.shape, g, fitCard(card, g), row.color || null);
   if (g.stacked) placeRows();
+  else laterUndo.paint();
 }
 
 /** @param {HTMLElement | null} host @param {Row | undefined} row */
@@ -409,6 +398,7 @@ function outsideFilter(host, row) {
 export function openRow(key) {
   const row = view.rows.find((r) => r.key === key);
   if (!row || row.kind === 'head') return;
+  if (key !== view.selected) laterUndo.consumeOpening(true);
   if (row.kind === 'system' && row.urgent && !sectionOf(row)) ptState.callbacks.redraw?.();
   const section = row.kind === 'system' ? sectionOf(row) : null;
   // the blocks kept above the card are only reached, not opened
@@ -447,6 +437,7 @@ function goToSystem(row) {
 
 /** What the top card of the pile now says is chosen. */
 function followTop() {
+  laterUndo.consumeOpening(false);
   const rid = ptState.current;
   const row = view.rows.find((r) => r.rid === rid);
   const chosen = view.rows[selectedIndex()];
