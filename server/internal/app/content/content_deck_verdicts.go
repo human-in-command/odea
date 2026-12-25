@@ -18,7 +18,7 @@ type BlockVerdictInput struct {
 	BlockID int64
 	Status  *string
 	Version int
-	Round *int
+	Round   *int
 }
 
 type SetBlockStatusInput struct {
