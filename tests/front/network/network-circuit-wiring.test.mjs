@@ -128,7 +128,7 @@ test('the human of a Circuit is the orb and ring of City', () => {
   assert.equal(CIRCUIT.humain, CITY.humain);
 });
 
-test('a gold track of the human lightens while a message travels it, and not at rest', async () => {
+test('a gold track of the human lightens when its thread is set forward by a hover, and not at rest', async () => {
   const { circuitTracks } = await load('network/network-circuit-tracks.js');
   const hex = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16));
   class Rgb {
@@ -152,9 +152,9 @@ test('a gold track of the human lightens while a message travels it, and not at 
     return meshes.map((m) => m.material.uniforms.uC.value.getHexString());
   };
   const [rest] = tracks(0, 0);
-  const [carried] = tracks(1, 0);
+  const [hovered] = tracks(1, 0);
   assert.equal(rest, 'ffb830', 'at rest the human track keeps the rest gold');
-  assert.ok(hex(`#${carried}`).reduce((s, c) => s + c, 0) > hex(`#${rest}`).reduce((s, c) => s + c, 0), `carried ${carried} is lighter than ${rest}`);
+  assert.ok(hex(`#${hovered}`).reduce((s, c) => s + c, 0) > hex(`#${rest}`).reduce((s, c) => s + c, 0), `hovered ${hovered} is lighter than ${rest}`);
 });
 
 test('two fingers slide what is looked at, as they zoom', () => {
