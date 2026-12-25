@@ -68,6 +68,11 @@ func (s *Service) ForYouHistory(ctx context.Context, in ForYouHistoryPageInput) 
 		if err != nil {
 			return out, fmt.Errorf("read history entries: %w", err)
 		}
+		for i := range entries {
+			if entries[i].Kind == apiv3.ForYouHistoryKindPermission {
+				entries[i].Summary = domain.PermissionHistorySummary(entries[i].Summary)
+			}
+		}
 		entries, err = filterHistoryEntriesByThreads(ctx, entries, in.Visible)
 		if err != nil {
 			return out, err

@@ -97,3 +97,18 @@ func ProjectAlertHistoryOutcome(resolution string) apiv3.ForYouHistoryOutcome {
 		return apiv3.ForYouHistoryOutcomeKept
 	}
 }
+
+const PermissionReasonSessionEnded = "session_ended"
+
+func PermissionHistorySummary(reason string) string {
+	switch reason {
+	case string(apiv3.PermissionRequestStateAnsweredElsewhere),
+		string(apiv3.PermissionRequestStateWithdrawn),
+		string(apiv3.PermissionRequestStateCancelled),
+		string(apiv3.PermissionRequestStateExpired),
+		PermissionReasonSessionEnded:
+		return ""
+	default:
+		return reason
+	}
+}

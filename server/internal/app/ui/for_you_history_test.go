@@ -10,6 +10,7 @@ import (
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	uiports "odea/server/internal/ports/ui"
+	"odea/shared/apiv3"
 )
 
 // historyRepo holds questions 1..newest, each in the thread of the same id.
@@ -208,5 +209,31 @@ func TestForYouHistoryEntriesFilteredBySpaceOnFirstPageOnly(t *testing.T) {
 	}
 	if len(older.Entries) != 0 {
 		t.Fatalf("older page entries = %+v, want none", older.Entries)
+	}
+}
+
+func TestForYouHistoryHidesLifecycleSlugsFromPermissionSummaries(t *testing.T) {
+	const reason = "Read the build log of the release job"
+	entries := []uiports.UIForYouHistoryEntryRow{
+		{ID: 1, Kind: apiv3.ForYouHistoryKindPermission, Summary: "answered_elsewhere"},
+		{ID: 2, Kind: apiv3.ForYouHistoryKindPermission, Summary: "withdrawn"},
+		{ID: 3, Kind: apiv3.ForYouHistoryKindPermission, Summary: "cancelled"},
+		{ID: 4, Kind: apiv3.ForYouHistoryKindPermission, Summary: "expired"},
+		{ID: 5, Kind: apiv3.ForYouHistoryKindPermission, Summary: "session_ended"},
+		{ID: 6, Kind: apiv3.ForYouHistoryKindPermission, Summary: reason},
+		{ID: 7, Kind: apiv3.ForYouHistoryKindLaunchConsent, Summary: "expired"},
+	}
+	_, page, err := historyRead(&historyRepo{newest: 1, entries: entries}, ForYouHistoryPageInput{Limit: 10})
+	if err != nil {
+		t.Fatalf("ForYouHistory: %v", err)
+	}
+	want := []string{"", "", "", "", "", reason, "expired"}
+	if len(page.Entries) != len(want) {
+		t.Fatalf("entries = %+v, want %d entries", page.Entries, len(want))
+	}
+	for i, e := range page.Entries {
+		if e.Summary != want[i] {
+			t.Errorf("entry %d summary = %q, want %q", e.ID, e.Summary, want[i])
+		}
 	}
 }
