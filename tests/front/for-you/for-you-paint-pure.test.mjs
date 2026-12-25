@@ -58,7 +58,7 @@ test('a read on a free screen is drawn at once, with no timer', () => {
   assert.equal(s.paint.pending(), false);
 });
 
-test('the reported case: a read during the press of Send is drawn once the press is over', () => {
+test('a read during the press of Send (400 ms after the release) waits, then is drawn once, with no new read', () => {
   const clock = fakeClock();
   const s = screen({ clock, pressUntil: 400 });
   clock.advance(120);
@@ -105,7 +105,7 @@ test('a live message and the answer of the server together: the card is drawn on
   assert.equal(s.state.painted.length, 1);
 });
 
-test('the held paint waits for a write in the screen too, not only for a press', () => {
+test('a paint held by a write in the screen (a field with focus) waits for it too, not only for a press', () => {
   const clock = fakeClock();
   let writing = true;
   const painted = [];
@@ -124,7 +124,7 @@ test('the held paint waits for a write in the screen too, not only for a press',
   assert.equal(painted.length, 1);
 });
 
-test('cancel drops a held paint: the view is left or redrawn whole', () => {
+test('cancel drops a held paint: the whole screen is redrawn from the data, or the view is left', () => {
   const clock = fakeClock();
   const s = screen({ clock, pressUntil: 400 });
   s.paint.request();
