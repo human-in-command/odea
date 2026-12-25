@@ -180,6 +180,7 @@ const MODULES = [
   'for-you/for-you-motion-pure.js',
   'for-you/for-you-motion.js',
   'for-you/for-you-ops.js',
+  'for-you/for-you-paint-pure.js',
   'for-you/for-you-past-card.js',
   'for-you/for-you-post.js',
   'for-you/for-you-pure.js',
