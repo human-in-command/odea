@@ -114,7 +114,7 @@ func (g *Operations) block(a A, text *string) (Output, error) {
 		t = "ok block #" + strconv.FormatInt(r.ID, 10) + " restored (v" + strconv.Itoa(r.Version) + ")"
 	}
 	docID := strconv.FormatInt(r.DocumentID, 10)
-	return Output{Text: appendWarnings(t+" · thread "+thread, warningLines(nil, thread, docID, r.Warnings)), Raw: raw}, nil
+	return Output{Text: appendWarnings(t+" · thread "+thread, g.shownLines(thread, docID, r.Warnings)), Raw: raw}, nil
 }
 
 func (g *Operations) blockAdd(a A, text *string) (Output, error) {
@@ -170,7 +170,7 @@ func (g *Operations) blockAdd(a A, text *string) (Output, error) {
 	}
 	line := "ok " + what + " #" + strconv.FormatInt(bID, 10) + " v" + strconv.Itoa(bVer) + " · deck #" +
 		strconv.FormatInt(bDocID, 10) + " · position " + strconv.Itoa(bPos) + " · thread " + thread
-	return Output{Text: appendWarnings(line, warningLines(nil, thread, strconv.FormatInt(bDocID, 10), r.Warnings)), Raw: raw}, nil
+	return Output{Text: appendWarnings(line, g.shownLines(thread, strconv.FormatInt(bDocID, 10), r.Warnings)), Raw: raw}, nil
 }
 
 // checkBlockAddOptions: the options a section does not take.
@@ -312,7 +312,7 @@ func (g *Operations) fileSection(a A, thread, doc string, body *blockAddRequest)
 	text := "ok section #" + strconv.FormatInt(bID, 10) + " v" + strconv.Itoa(bVer) + " · file #" +
 		pID + " " + pName + " · " + readableSize(size) + " · deck #" +
 		strconv.FormatInt(bDocID, 10) + " · position " + strconv.Itoa(bPos) + " · thread " + thread
-	return Output{Text: appendWarnings(text, warningLines(nil, thread, strconv.FormatInt(bDocID, 10), r.Warnings)),
+	return Output{Text: appendWarnings(text, g.shownLines(thread, strconv.FormatInt(bDocID, 10), r.Warnings)),
 		Raw: struct {
 			Piece   any `json:"piece"`
 			Section any `json:"section"`
@@ -377,7 +377,7 @@ func (g *Operations) blockFile(a A, choices []docChoice) (Output, error) {
 		}
 		t += ")"
 	}
-	t = appendWarnings(t, warningLines(nil, thread, bDocID, o.Warnings))
+	t = appendWarnings(t, g.shownLines(thread, bDocID, o.Warnings))
 	return Output{Text: t, Raw: raw}, nil
 }
 

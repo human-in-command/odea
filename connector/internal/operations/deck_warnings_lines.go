@@ -2,6 +2,7 @@ package operations
 
 import (
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -105,6 +106,25 @@ func panelTitled(b *apiv3.BlockResponse) bool {
 var panelHeading = regexp.MustCompile(`^\s{0,3}#{1,6}\s+\S`)
 
 // appendWarnings adds the warning lines under what the human will see, if any.
+func (g *Operations) shownLines(thread, docID string, warnings []apiv3.DeckWarning) []string {
+	lines := warningLines(nil, thread, docID, warnings)
+	if slices.ContainsFunc(warnings, func(w apiv3.DeckWarning) bool { return w.Code == apiv3.DeckWarningNextVersionInDraft }) {
+		return lines
+	}
+	var d apiv3.DeckResponse
+	if _, err := g.getTyped("/api/v3/threads/"+thread+"/decks/"+docID, &d); err != nil {
+		return lines
+	}
+	return append(lines, seenNowLines(&d)...)
+}
+
+func seenNowLines(d *apiv3.DeckResponse) []string {
+	if d.State != apiv3.DeckStateReady || d.Audience == apiv3.DocumentAudienceAgents {
+		return nil
+	}
+	return []string{"  the human sees this change now"}
+}
+
 func appendWarnings(out string, lines []string) string {
 	if len(lines) == 0 {
 		return out

@@ -112,7 +112,7 @@ func TestDeckWarningNextVersionInDraftCases(t *testing.T) {
 	}{
 		{"a change after an answer leaves the version in draft", Deck{State: "draft", Round: 2, ReviewedAt: answered, Audience: "human"}, 1},
 		{"a first draft is not answered", Deck{State: "draft", Round: 1, ReviewedAt: answered, Audience: "human"}, 0},
-		{"a draft with no answer is not shown", Deck{State: "draft", Round: 2, Audience: "human"}, 0},
+		{"a version opened while the reader has the last one, not yet answered", Deck{State: "draft", Round: 2, Audience: "human"}, 1},
 		{"a delivered version is not in draft", Deck{State: "ready", Round: 2, ReviewedAt: answered, Audience: "human"}, 0},
 		{"a reviewed version is not in draft", Deck{State: "reviewed", Round: 2, ReviewedAt: answered, Audience: "human"}, 0},
 		{"a deck for agents never shows it", Deck{State: "draft", Round: 2, ReviewedAt: answered, Audience: "agents"}, 0},

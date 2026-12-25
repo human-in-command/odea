@@ -264,7 +264,7 @@ func (g *Operations) seenWith(line, thread, docID string, full bool, warnings []
 		limit = 0
 	}
 	out := line + "\n" + attached(panelSummary(&d, thread, limit))
-	return appendWarnings(out, warningLines(&d, thread, docID, warnings))
+	return appendWarnings(out, append(warningLines(&d, thread, docID, warnings), seenNowLines(&d)...))
 }
 
 // panelSummary: what the human will see of a deck, panel by panel: what each

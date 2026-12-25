@@ -97,6 +97,9 @@ func TestBlockAddSectionFile(t *testing.T) {
 		}),
 		call: v3fake.Call(t, func(method, path string, body any) (any, error) {
 			*calls = append(*calls, seenCall{method, path, body})
+			if method == "GET" {
+				return nil, nil
+			}
 			return renderedOne, nil
 		}),
 	}
@@ -112,7 +115,7 @@ func TestBlockAddSectionFile(t *testing.T) {
 	if want := "/api/v3/threads/88/attachments?name=avant.png"; (*sends)[0].path != want {
 		t.Errorf("dépôt : %s", (*sends)[0].path)
 	}
-	if len(*calls) != 1 {
+	if len(*calls) != 2 || (*calls)[1].method != "GET" {
 		t.Fatalf("appels : %+v", *calls)
 	}
 	v := (*calls)[0]

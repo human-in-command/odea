@@ -45,16 +45,28 @@ func TestBlockCommandsSayTheNextVersionWarning(t *testing.T) {
 			}
 		})
 		t.Run(c.name+" without it", func(t *testing.T) {
-			g, _ := fakeOperations(edited(nil), nil)
+			g := &Operations{call: deliveredDeck(t, edited(nil), apiv3.DeckStateReady)}
 			out, err := g.block(c.a, c.text)
 			if err != nil {
 				t.Fatal(err)
+			}
+			if !strings.Contains(out.Text, "the human sees this change now") {
+				t.Errorf("a delivered deck shows the change at once: %q", out.Text)
 			}
 			if strings.Contains(out.Text, "once all your changes are in") {
 				t.Errorf("no warning expected: %q", out.Text)
 			}
 		})
 	}
+}
+
+func deliveredDeck(t *testing.T, written any, state apiv3.DeckState) func(string, string, any) (any, error) {
+	return v3fake.Call(t, func(method, _ string, _ any) (any, error) {
+		if method != "GET" {
+			return written, nil
+		}
+		return apiv3.DeckDetailResponse{DeckResponse: apiv3.DeckResponse{ID: 10, State: state, Audience: apiv3.DocumentAudienceHuman}}, nil
+	})
 }
 
 func TestBlockAddSaysTheNextVersionWarning(t *testing.T) {

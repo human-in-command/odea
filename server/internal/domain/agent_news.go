@@ -53,6 +53,7 @@ var agentNews = []AgentNews{
 	{32, "A reply to one file of a message now says which (newer connector): \"reply to #12 · image 2/5 \"11-scene.png\" (#84)\", read it with odea file <thread> 84. Rank and total count the files of that message still there."},
 	{33, "The handoff note model has a new heading, \"Last actions and their results\": the last things you did with their exact results, and what was under way. See odea help handoff-note."},
 	{34, "A deck's question is no longer shown to the human: give each decision panel a title that asks its question (--title, a heading at the head of its text, or --caption for a file alone). See odea help doc."},
+	{35, "Decks: once the human has a delivered version in hand (opened, answered or remarked), any change opens the next one as a draft they do not see until odea doc ready; the answer of the write says which (newer connector). An answer to an earlier version still arrives, and names its version."},
 }
 
 func AgentNewsCatalog() []AgentNews {

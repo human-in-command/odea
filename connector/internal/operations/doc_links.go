@@ -209,7 +209,7 @@ func (g *Operations) docStateAction(act string, rest []string) (Output, error) {
 			done = "restored"
 		}
 		out := "ok doc #" + deckID + "." + pos + " " + done + " (v" + strconv.Itoa(r.Version) + ") · thread " + thread
-		return Output{Text: appendWarnings(out, warningLines(nil, thread, deckID, r.Warnings)), Raw: raw}, nil
+		return Output{Text: appendWarnings(out, g.shownLines(thread, deckID, r.Warnings)), Raw: raw}, nil
 	}
 
 	var r apiv3.DeckResponse
