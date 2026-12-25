@@ -1,10 +1,3 @@
-/*
- * Odea v2 — participant-picker-chips.js: the "Selected" chips of the participant picker
- * modal (see participant-picker.js), their detailed lines, and the two 409 requests a
- * refused launch opens (repository approval, exhausted subscription).
- *
- * Native ES module, no build tool; wired by participant-picker-catalog.js.
- */
 
 /** @typedef {import('./participant-picker-pure.js').Line} Line */
 /** @typedef {import('./participant-picker-pure.js').LaunchBody} LaunchBody */
@@ -48,8 +41,6 @@ function chip(ctx, l) {
 }
 
 /**
- * After the launch of a line sent from its own request: the line leaves, and the window
- * closes with the last one.
  * @param {PickerContext} ctx @param {Line} l
  */
 function launched(ctx, l) {
@@ -58,7 +49,6 @@ function launched(ctx, l) {
   if (!ctx.lines.length) ctx.close();
 }
 
-/** The buttons and the status of a request. */
 function requestParts(/** @type {string} */ yesLabel) {
   const yes = /** @type {HTMLButtonElement} */ (h('button', { class: 'btn primary small', type: 'button', text: yesLabel }));
   const no = /** @type {HTMLButtonElement} */ (h('button', { class: 'btn small', type: 'button', text: tp('cp.cancel') }));
@@ -67,7 +57,6 @@ function requestParts(/** @type {string} */ yesLabel) {
 }
 
 /**
- * The approval given: records it, then launches again.
  * @param {PickerContext} ctx @param {Line} l @param {ReturnType<typeof requestParts>} parts
  */
 async function approveAndLaunch(ctx, l, { yes, no, state }) {
@@ -132,7 +121,6 @@ function approvalRequest(ctx, l) {
 }
 
 /**
- * Resends the launch of an exhausted subscription with confirm_exhausted.
  * @param {PickerContext} ctx @param {Line} l @param {ReturnType<typeof requestParts>} parts
  */
 async function launchExhausted(ctx, l, { yes, no, state }) {
@@ -158,8 +146,7 @@ async function launchExhausted(ctx, l, { yes, no, state }) {
   launched(ctx, l);
 }
 
-// A launch refused with 409 account_exhausted: the server's `why`, and a
-// "Launch anyway" button that resends the same body with confirm_exhausted.
+// 409 account_exhausted: offers launching anyway with confirm_exhausted.
 /** @param {PickerContext} ctx @param {Line} l */
 function exhaustedRequest(ctx, l) {
   const parts = requestParts(tp('cp.exhausted_launch'));
@@ -184,9 +171,7 @@ function exhaustedRequest(ctx, l) {
   return el;
 }
 
-/** The line of an agent launched at its post: its role in the thread and its model. */
-// An agent at its post: its name only. A role and a model belong to a session being
-// launched; the request to add an agent carries neither, so none is offered here.
+// An agent at its post: name only. Roles and models belong to launched sessions, not add-agent requests.
 function postLine(/** @type {Line} */ l) {
   const box = /** @type {HTMLElement} */ (h('div', { class: 'fp-line poste' },
     h('div', { class: 'fp-line-t', text: agentName(l.c || { agent_type: null }) || l.ref })));
@@ -194,7 +179,6 @@ function postLine(/** @type {Line} */ l) {
   return box;
 }
 
-/** The sentence of a new session, its error and its requests. */
 function newSessionLine(/** @type {PickerContext} */ ctx, /** @type {Line} */ l) {
   const error = h('div', { class: 'ppl-err cp-error', role: 'alert', hidden: !l.error, text: l.error || '' });
   return h('div', { class: 'fp-line nouvelle' },

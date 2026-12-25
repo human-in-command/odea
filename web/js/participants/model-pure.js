@@ -1,32 +1,12 @@
-// The session level / model pill, pure logic (neither DOM nor network:
-// tests/front/participants/model-pill.test.mjs).
-//
-// ONE writing rule, wherever the human reads the tier/model of a session:
-//   - when the Odea cognitive level is known (basic / standard / advanced / expert / max),
-//     the pill shows the translated level label ("Avancé" / "Advanced"), and keeps the
-//     raw model identifier + reasoning effort on hover;
-//   - when no level is resolved, fallback to the short label of the model, then the effort
-//     if known ("Sonnet 5.5 · medium"), or the model alone (never "tool default").
-
-/**
- * The short label of a model. `m`: an identifier ("claude-sonnet-5-5", "account:…/GLM-5.3")
- * or a catalogue entry `{id, libelle}`, whose declared `libelle` wins. Claude: "Sonnet 5.5"
- * (a suffix that is not a date is kept: "Opus 5.5 Fast"); the other families read their brand
- * on the last segment ("GPT-6 Luna", "Grok 4.7", "Mistral Large 4.0", "GLM-5.3 Flash", the
- * free models stripped of their "-free" suffix); otherwise the last segment as served.
- * '' if unknown.
- */
 // @ts-check
 
 /**
- * A catalogue model entry: its declared label wins over the identifier.
  * @typedef {object} CatalogModel
  * @property {string} id
  * @property {string} [libelle]
  */
 
 /**
- * A resolved Odea cognitive level.
  * @typedef {object} LevelInfo
  * @property {number} rank
  * @property {string} key
@@ -34,7 +14,6 @@
  */
 
 /**
- * The model pill as data.
  * @typedef {object} ModelPill
  * @property {string} modele
  * @property {string|null} effort
@@ -46,8 +25,7 @@
 import { tp } from '../i18n/i18n-pure.js';
 
 /**
- * The identifier of a model without its effort level: the connector sometimes returns
- * `claude-sonnet-5-5-medium` for the same session as `claude-sonnet-5-5`.
+ * Strips effort suffix: the connector may return `claude-sonnet-5-5-medium` for `claude-sonnet-5-5`.
  * @param {string | null | undefined} model
  * @returns {string}
  */
@@ -74,10 +52,6 @@ const LEVEL_KEY_TO_RANK = {
   'no-one-else': 50, no_one_else: 50, 'no one else': 50,
 };
 
-/**
- * Resolves an Odea cognitive level reference (slug, numeric rank, or `{rank|key|role}`
- * object) into `{rank, key, label}` localized in the active UI language, or null.
- */
 /**
  * @typedef {number|string|{rank?: number, key?: string, role?: string|null, level?: unknown,
  *   requested_level?: unknown}|null|undefined} LevelRef
@@ -160,10 +134,6 @@ export function briefLabel(m) {
 }
 
 /**
- * The effort level of a session, as served by the views (`{level, source}` or plain string);
- * null if unknown.
- */
-/**
  * @param {string|{level?: string, niveau?: string, source?: string}|null|undefined} e
  * @returns {string|null}
  */
@@ -178,13 +148,7 @@ export function effortLevel(e) {
 }
 
 /**
- * The pill, as data: `{modele, effort, niveau, texte, titre}`, or null when neither a model
- * nor a cognitive level is known (nothing is shown). When `level` resolves to an Odea tier,
- * `texte` is the translated tier label ("Avancé" / "Advanced") and `titre` carries the raw
- * model identifier + reasoning effort on hover; otherwise `texte` falls back to
- * "Sonnet 5.5 · medium" or "Sonnet 5.5".
- */
-/**
+ * Tier label when known (raw model + effort in tooltip), else short model + effort; never "tool default".
  * @param {string|CatalogModel|null|undefined} model
  * @param {string|{level?: string, niveau?: string, source?: string}|null|undefined} [effort]
  * @param {Parameters<typeof sessionLevelInfo>[0]} [level]

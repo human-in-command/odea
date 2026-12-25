@@ -1,24 +1,14 @@
 // @ts-check
-/*
- * Odea v2 — documents-thread-pure.js: the Documents card of a thread, the system lines that deposit
- * or file a document, and the status of a document in the thread. Pure: no DOM, no network.
- */
 
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { isNew, isNote, lineNature, lineState, listFromDeck, presentLines, recordOf, sign } from './documents-names-pure.js';
 
 /**
- * The index of the thread's lines by deck, by document, and by title.
  * @typedef {{ byDeck: Map<number, import('./documents-names-pure.js').DocLine>, byDoc: Map<number, import('./documents-names-pure.js').DocLine>,
  *   byTitle: Map<unknown, import('./documents-names-pure.js').DocLine>, complet: boolean }} ThreadIndex
  */
 
 /**
- * The Documents card of the rail: the documents of the thread (already sorted by
- * `fusionner`), its `recents` most recent shown and how many remain hidden behind "+ N
- * others". `total` (the whole count returned by the API) wins over the list length when the
- * source is truncated (more than 200 documents: the displayed count is then a minimum,
- * `tronque` says so).
  * @param {import('./documents-names-pure.js').DocLine[] | null | undefined} lines
  * @param {{ recents?: number, total?: number | null }} [opts]
  */
@@ -33,12 +23,8 @@ export function documentsCard(lines, { recents: recentOnes = 5, total = null } =
   };
 }
 
+// `attachments` param ignored (rendered in card footer); kept for legacy callers.
 /**
- * The single list of the thread's documents: Markdown and review decks (dated by their last
- * modification), most recent first. At equal date, the greater id; at equal id, the document
- * before the deck. Attachments no longer go in (they have their own line at the bottom of
- * the card); `pieces` is still accepted and ignored, until all former callers have moved
- * over.
  * @param {Array<import('./documents-names-pure.js').DocLine | null | undefined> | null | undefined} documents
  * @param {unknown} attachments
  * @param {Array<import('./documents-names-pure.js').DocLine | null | undefined> | null | undefined} decks
@@ -47,8 +33,7 @@ export function documentsCard(lines, { recents: recentOnes = 5, total = null } =
 export function merge(documents, attachments, decks) {
   /** @type {import('./documents-names-pure.js').DocLine[]} */
   const lines = [];
-  // Once `nature` is there, GET …/travail is the only list. Before the deployment, Markdown
-  // and decks stay side by side.
+  // Once decks carry nature, GET .../decks is the unified list; older servers send both.
   if (!listFromDeck(decks)) {
     for (const d of presentLines(documents)) {
       /** @type {import('./documents-names-pure.js').DocLine} */
@@ -56,7 +41,6 @@ export function merge(documents, attachments, decks) {
         author: d.author, created_at: d.created_at,
         archived_at: d.archived_at || null, archived_by: d.archived_by || null,
         pinned_at: d.pinned_at || null, pinned_by: d.pinned_by || null };
-      // The remark count comes from the server.
       if (Number.isInteger(d.remarks)) line.remarks = d.remarks;
       if (typeof d.version === 'number' && Number.isInteger(d.version) && d.version > 1) line.version_max = d.version;
       if (Array.isArray(d.preview_attachment_ids)) line.preview_attachment_ids = d.preview_attachment_ids;
@@ -76,10 +60,8 @@ export function merge(documents, attachments, decks) {
     if (d.nature === 'read' || d.nature === 'decide') line.nature = d.nature;
     if (Number.isInteger(d.to_review)) line.to_review = d.to_review;
     if (typeof d.version_max === 'number' && Number.isInteger(d.version_max) && d.version_max > 1) line.version_max = d.version_max;
-    // For whom, and where the thread's human stands.
     if (d.audience) line.audience = d.audience;
     if (d.human_state) line.human_state = d.human_state;
-    // The remark count comes from the server.
     if (Number.isInteger(d.remarks)) line.remarks = d.remarks;
     if (Array.isArray(d.preview_attachment_ids)) line.preview_attachment_ids = d.preview_attachment_ids;
     if (typeof d.excerpt === 'string' && d.excerpt) line.excerpt = d.excerpt;
@@ -97,8 +79,6 @@ export function merge(documents, attachments, decks) {
 }
 
 /**
- * Links a `read` deck to the old number (`documents[].deck_id`), so that `regarde_doc`
- * remarks still count on its line.
  * @param {Array<import('./documents-names-pure.js').DocLine | null | undefined> | null | undefined} lines
  * @param {Array<import('./documents-names-pure.js').DocLine | null | undefined> | null | undefined} documents
  */
@@ -115,9 +95,6 @@ export function linkOldOnes(lines, documents) {
 }
 
 /**
- * The remark summary of each line, by key: the count is carried by the line (`remarks`,
- * computed in SQL by the server: the rule `bilanRemarques` applied when rereading the
- * thread). Absent (older server): 0.
  * @param {import('./documents-names-pure.js').DocLine[] | null | undefined} lines
  * @returns {Map<string, { total: number }>}
  */
@@ -128,8 +105,6 @@ export function remarkSummaries(lines) {
 }
 
 /**
- * The system line of a Markdown document deposit (neither the opening of a deck, nor a
- * deletion, nor files added to a deck, nor an archiving).
  * @param {import('./documents-names-pure.js').DocLine | null | undefined} m
  * @returns {boolean}
  */
@@ -140,8 +115,6 @@ export function isDepositLine(m) {
 }
 
 /**
- * The silent line of an archiving or restoring: `event_data.archive_action` is `archive` or
- * `restore`. It is not a deposit, even when it carries a title.
  * @param {import('./documents-names-pure.js').DocLine | null | undefined} m
  * @returns {boolean}
  */
@@ -153,8 +126,6 @@ export function isArchiveLine(m) {
 }
 
 /**
- * The silent line of a pinning or unpinning: `event_data.pin_action` is `pin` or
- * `unpin`.
  * @param {import('./documents-names-pure.js').DocLine | null | undefined} m
  * @returns {boolean}
  */
@@ -166,10 +137,6 @@ export function isPinLine(m) {
 }
 
 /**
- * The number of the document this line deposits: the one it carries if present; otherwise
- * the document with the same title deposited at the same instant (same transaction,
- * `db/documents.create`), otherwise the last with the same title deposited before the line;
- * null if nothing matches (deleted document).
  * @param {import('./documents-names-pure.js').DocLine | null | undefined} m
  * @param {import('./documents-names-pure.js').DocLine[] | null | undefined} docList
  * @returns {unknown}
@@ -187,8 +154,6 @@ export function depositDocument(m, docList) {
 }
 
 /**
- * The sign of a system line that opens a document. `nature` wins; a deck or added files are
- * to decide; a Markdown deposit is to read.
  * @param {import('./documents-names-pure.js').DocLine | null | undefined} m
  * @returns {string}
  */
@@ -199,14 +164,8 @@ export function threadLineSign(m) {
   return tp('msg.to_read');
 }
 
+// Answered decks await nothing until redelivered; pinned stay visible even when filed.
 /**
- * The card lines in four groups: `epingles` (live and pinned at the top of the thread,
- * sorted by pin date, never swept by "File all" even once read or filed), `pourToi` (for the
- * human, neither filed nor pinned: to read and to decide), `notes` (between agents, neither
- * filed nor pinned), `ranges` (filed by them or automatically, and those archived for
- * everyone); `nouveaux`: the never opened of `pourToi`. A deck whose answer left waits for
- * nothing from the human: it is in none of the groups until the author delivers again, and
- * stays listed in all the thread's documents.
  * @param {import('./documents-names-pure.js').DocLine[] | null | undefined} lines
  */
 export function classifyCard(lines) {
@@ -236,8 +195,6 @@ export function classifyCard(lines) {
 const STATE_WORDS = { new: 'docs.state_nouveau', open: 'docs.state_ouvert', modified: 'docs.state_modifie' };
 
 /**
- * The state word of a "For you" line, at the start of its count line: "new", "opened",
- * "modified"; nothing for one to decide (its sign says so) nor without a known state.
  * @param {import('./documents-names-pure.js').DocLine | null | undefined} l
  * @returns {string}
  */
@@ -249,8 +206,6 @@ export function stateWord(l) {
 }
 
 /**
- * How a line left the list: "archived for everyone", "read", "filed unopened", "decided",
- * "filed automatically", "filed".
  * @param {import('./documents-names-pure.js').DocLine | null | undefined} l
  * @returns {string}
  */
@@ -264,7 +219,6 @@ export function filedWord(l) {
 }
 
 /**
- * The date of a filed one: the archive, or the filing (automatically: none).
  * @param {import('./documents-names-pure.js').DocLine | null | undefined} l
  * @returns {string | null}
  */
@@ -275,22 +229,18 @@ export function dateRange(l) {
 }
 
 /**
- * "2 new"; empty at 0.
  * @param {number} n
  * @returns {string}
  */
 export function newOnesLabel(n) { return n ? tn('docs.new_count', n) : ''; }
 
 /**
- * The line under the card: the images and files exchanged in the thread, which open the grid
- * of the layer. No longer at the bottom of the card.
  * @param {number} n
  * @returns {string}
  */
 export function attachmentsLabel(n) { return tp('docs.card_files', { n }); }
 
 /**
- * The feedback of a filing, with "Cancel" beside it: "« title » filed", "3 documents filed".
  * @param {unknown[] | null | undefined} titles
  * @returns {string}
  */
@@ -301,7 +251,6 @@ export function filingFeedback(titles) {
 }
 
 /**
- * The tooltip of the ✓ of a line: what the author will know.
  * @param {import('./documents-names-pure.js').DocLine | null | undefined} l
  * @returns {string}
  */
@@ -315,7 +264,6 @@ export function fileAwayHelp(l) {
 }
 
 /**
- * The fingerprint of the card: the state of each line in addition to `signature`.
  * @param {import('./documents-names-pure.js').DocLine[] | null | undefined} lines
  * @returns {string}
  */
@@ -329,7 +277,6 @@ export function cardSignature(lines) {
 }
 
 /**
- * What is expected of the human on the page: `trancher`, `note` or `pour_toi`.
  * @param {import('./documents-names-pure.js').DocLine | null | undefined} doc
  * @returns {'trancher' | 'note' | 'pour_toi'}
  */
@@ -340,8 +287,6 @@ export function pageCategory(doc) {
 }
 
 /**
- * The banner of a filed document, at the top of its page; "Put back in my list" is the
- * button beside it. `quand` is already the readable time (when).
  * @param {import('./documents-names-pure.js').DocLine | null | undefined} e
  * @param {unknown} whenAt
  * @returns {string}
@@ -356,10 +301,6 @@ export function filedBannerLabel(e, whenAt) {
 }
 
 /**
- * "Next ›": the next one of "For me" after document `cle` (`${thread_id}:${id}`). `avant`:
- * the list known before the action, to keep order once the document is out; `apres`: the
- * fresh list. The first of `apres` that followed it in `avant`, otherwise the first other;
- * null if the list is empty.
  * @template {{ thread_id?: unknown, id?: unknown }} T
  * @param {T[] | null | undefined} before
  * @param {T[] | null | undefined} after
@@ -383,9 +324,6 @@ export function nextInList(before, after, key) {
 }
 
 /**
- * Indexes the current documents/decks of a thread (the list `lignes` produced by
- * `documents.js`) so that the thread pills know whether a document is still to be handled or
- * already decided / filed / archived.
  * @param {import('./documents-names-pure.js').DocLine[] | null | undefined} lines
  * @returns {ThreadIndex}
  */
@@ -411,11 +349,6 @@ export function indexThreadDocuments(lines) {
 }
 
 /**
- * Current status of the document targeted by a `document` system line of the thread, from
- * the index produced by `indexThreadDocuments`. Returns `{ settled: false }` if the document
- * still awaits the human, `{ settled: true, label, classe }` if it is already decided /
- * filed / read / archived / agent note (or deleted), or `null` if the index is not loaded
- * yet. Pure.
  * @param {import('./documents-names-pure.js').DocLine | null | undefined} m
  * @param {ThreadIndex | null | undefined} index
  */
@@ -435,7 +368,6 @@ export function threadLineDocumentStatus(m, index) {
 }
 
 /**
- * The status of a listed document: what `threadLineDocumentStatus` says of its line.
  * @param {import('./documents-names-pure.js').DocLine} l
  */
 function documentStatusOf(l) {
@@ -448,8 +380,7 @@ function documentStatusOf(l) {
     return { settled: true, label: tp('docs.state_range'), classe: 'range', nature: natureKind };
   }
   if (isNote(l)) return { settled: true, label: tp('docs.state_note'), classe: 'note', nature: natureKind };
-  // A deck opened and still empty (0 blocks) does not yet await action from the human: it
-  // stays a discreet pill as long as nothing is deposited.
+  // Empty decks (0 blocks) stay discreet until blocks are deposited.
   if (l.genre === 'travail' && !l.blocks) {
     return { settled: true, empty: true, label: tp('docs.st_empty'), classe: 'range', nature: natureKind };
   }

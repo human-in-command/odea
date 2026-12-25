@@ -1,16 +1,5 @@
-/*
- * Odea v2 — the user's interface, secret-pure.js:
- * a secret entrusted to the agents of a thread (the user's choice): what sending refuses
- * before leaving, and the state shown under the message ("delivered to N sessions, erased",
- * "waiting for delivery"). The interface never displays the secret: the server returns it
- * nowhere.
- *
- * Pure logic (neither DOM nor network; imports only the translation, `tp` / `tn` of
- * i18n-pure.js): unit tests in tests/front/messages/secret-delivery.test.mjs. The bounds are those of the
- * server (domain/secrets.py; test_secrets.py checks it).
- */
-
 // @ts-check
+// Never expose or copy the secret; server never returns it.
 
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { formatInteger } from '../core/formats-pure.js';
@@ -24,7 +13,7 @@ import { readableName } from '../events/events-pure.js';
  * @property {number} [recus]
  * @property {string} [state]
  * @property {string} [etat]
- * @property {string|null} [reason] (the server sends null when there is no reason)
+ * @property {string|null} [reason]
  * @property {string} [raison]
  *
  * @typedef {object} HumanSecretItem
@@ -45,7 +34,6 @@ export const NOTE_MAX = 200;
 const sessions = (n) => tn('secret.n_sessions', n);
 
 /**
- * The refusal to show before sending, or null. Never copies the secret.
  * @param {string|null|undefined} secret
  * @param {string|null|undefined} note
  * @returns {string|null}
@@ -61,7 +49,6 @@ export function refusalBeforeSend(secret, note) {
 }
 
 /**
- * The state of a secret (`secret` block of a message), on one line; null without a block.
  * @param {SecretBlock|null|undefined} s
  * @returns {string|null}
  */
@@ -83,13 +70,8 @@ export function secretState(s) {
   return tp('secret.erased', { livre: delivered });
 }
 
+// Mask via CSS text field outside <form> with manager-ignore attrs so browsers do not offer to save.
 /**
- * The attributes of the secret field. By default the browser must not offer to save it: a
- * text field (never `password`), masked in CSS (`-webkit-text-security`), outside any
- * `form`, with the exclusions of common managers (LastPass, 1Password, Bitwarden, Dashlane
- * via `data-form-type`). `autoriser` (the key button) restores password behavior for this
- * send. `hidingCss` false (browser without `-webkit-text-security`): the field stays
- * `password`, the secret is never displayed in clear.
  * @param {boolean} allow
  * @param {boolean} [hidingCss]
  * @returns {Record<string, string>}
@@ -103,8 +85,6 @@ export function fieldAttributes(allow, hidingCss = true) {
 }
 
 /**
- * The thread text of a secret without the leading emoji of old messages: the interface
- * replaces it with a line padlock.
  * @param {string|null|undefined} text
  * @returns {string}
  */
@@ -113,8 +93,6 @@ export function withoutLockEmoji(text) {
 }
 
 /**
- * Filters a thread's agent-to-human secrets list to keep only those still available
- * (unconsumed, not destroyed, and not expired relative to `nowMs`). Pure.
  * @param {unknown} items
  * @param {number} [nowMs]
  * @returns {HumanSecretItem[]}
@@ -135,8 +113,6 @@ export function activeHumanSecrets(items, nowMs = Date.now()) {
 }
 
 /**
- * Formats the remaining TTL of an ephemeral secret ("expires in 14 min" / "expire dans 14 min").
- * Returns an empty string if already expired or if `expiresAt` is missing/invalid. Pure.
  * @param {string|null|undefined} expiresAt
  * @param {number} [nowMs]
  * @returns {string}
@@ -155,7 +131,6 @@ export function remainingTtlLabel(expiresAt, nowMs = Date.now()) {
 }
 
 /**
- * Human-readable author display name for an agent-to-human secret card. Pure.
  * @param {HumanSecretItem|null|undefined} item
  * @returns {string}
  */
@@ -168,7 +143,6 @@ export function secretAuthorLabel(item) {
 }
 
 /**
- * Stable fingerprint of the active secrets list to avoid DOM churn on poll ticks. Pure.
  * @param {unknown} items
  * @param {number} [nowMs]
  * @returns {string}
@@ -185,7 +159,6 @@ export function humanSecretsSignature(items, nowMs = Date.now()) {
 }
 
 /**
- * Fixed-length masked placeholder shown before the user explicitly reveals the secret value.
  * @returns {string}
  */
 export function maskedSecretDisplay() {

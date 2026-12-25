@@ -1,12 +1,5 @@
 // @ts-check
-/*
- * Odea v2 — reactions-catalog-pure.js: emoji palettes, categorized emoji
- * catalogue, and i18n label/category key maps extracted from reactions-pure.js.
- *
- * Pure static data, zero imports (neither DOM nor network).
- */
 
-/** The historical palette of twelve, aligned with `domain/reactions.py`. */
 /** @type {Array<[string, string]>} */
 export const SET = [['👍', 'D’accord'], ['❤️', 'J’adore'], ['🎉', 'Bien joué'], ['👏', 'Bravo'],
   ['🙏', 'Merci'], ['✅', 'Validé'],
@@ -14,10 +7,6 @@ export const SET = [['👍', 'D’accord'], ['❤️', 'J’adore'], ['🎉', 'B
   ['😕', 'Pas convaincu'], ['👎', 'Pas d’accord']];
 export const LABELS = Object.fromEntries(SET);
 
-/**
- * The enriched quick palette shown on clicking "React" (with 😘, 😂, 🔥, 🤯, 💡 right at
- * hand, followed by the "+" button that opens the full emoji picker).
- */
 /** @type {Array<[string, string]>} */
 export const QUICK_SET = [
   ['👍', 'D’accord'], ['❤️', 'J’adore'], ['😘', 'Bisou'], ['😂', 'Mort de rire'], ['🔥', 'Canon'], ['🎉', 'Bien joué'],
@@ -25,10 +14,6 @@ export const QUICK_SET = [
   ['👀', 'Je regarde'], ['🤔', 'À réfléchir'], ['😅', 'Oups'], ['⚠️', 'Attention'], ['😕', 'Pas convaincu'], ['👎', 'Pas d’accord'],
 ];
 
-/**
- * Extended catalogue by categories (shared by message reactions AND the `😊` picker of the
- * chat writing area), with French quick-search keywords.
- */
 /** @type {Array<{ id: string, titre: string, items: Array<[string, string, string]> }>} */
 export const CATEGORIES_EMOJIS = [
   {

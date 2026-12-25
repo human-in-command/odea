@@ -1,14 +1,3 @@
-/*
- * Odea v2 — participant-picker-submit.js: the submission of the participant
- * picker modal (see participant-picker.js).
- *
- * Owns the materialization of the embedded spawn draft into a line, the
- * thread creation ("Créer et lancer") and the append into an existing
- * thread ("Lancer dans ce fil" / "Ajouter").
- *
- * Native ES module, no build tool; wired by participant-picker.js through a
- * shared context object.
- */
 
 /** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
 /** @typedef {import('./participant-picker-pure.js').Line} Line */
@@ -18,12 +7,10 @@
 /** @typedef {Error & { status?: number, body?: { error?: string, why?: string } | null }} ApiFailure */
 
 /**
- * A new session refused at creation: its line, ready to be shown again with its error.
  * @typedef {Partial<Line> & { approval: Approval | null, exhausted: string | null, error: string }} RefusedLine
  */
 
 /**
- * What `createSubmit` adds to the context.
  * @typedef {object} SubmitApi
  * @property {() => void} materializeDraftIfNeed
  * @property {() => Promise<void>} create
@@ -63,7 +50,6 @@ function materializeDraftIfNeed(ctx) {
 }
 
 /**
- * The text of a refused launch: what the interface knows to say, else the server's `why`.
  * @param {ApiFailure} err @param {LaunchBody} body
  * @param {boolean} approveHere the line offers to approve and launch again
  * @returns {string}
@@ -73,8 +59,6 @@ function refusalText(err, body, approveHere) {
 }
 
 /**
- * The body of the new thread: subject, goal, and the chosen lines of a personal thread (a
- * team thread has none).
  * @param {PickerContext} ctx @param {string} subject @param {number | null} team
  */
 function threadRequest(ctx, subject, team) {
@@ -94,7 +78,6 @@ function threadRequest(ctx, subject, team) {
 }
 
 /**
- * Launches the new sessions of a thread just created; the refused ones come back.
  * @param {number} threadId
  * @param {import('./participant-picker-pure.js').LaunchRequest['launches']} launches
  * @returns {Promise<RefusedLine[]>}
@@ -121,7 +104,6 @@ async function launchInNewThread(threadId, launches) {
 }
 
 /**
- * The thread to create, or null when the window cannot create it yet (said on screen).
  * @param {PickerContext} ctx
  * @returns {{ team: number | null, subject: string } | null}
  */
@@ -183,8 +165,6 @@ async function create(ctx) {
 }
 
 /**
- * Adds the chosen people and agents to the thread; returns the number refused, or null when
- * the session has expired.
  * @param {PickerContext} ctx
  * @param {{ line: number, ref: string }[]} entries
  * @returns {Promise<number | null>}
@@ -208,8 +188,6 @@ async function addParticipants(ctx, entries) {
 }
 
 /**
- * Launches the new sessions of the thread; returns the numbers refused and waiting for an
- * approval, or null when the session has expired.
  * @param {PickerContext} ctx
  * @param {{ line: number, body: LaunchBody }[]} launches
  * @returns {Promise<{ refusal: number, toApprove: number } | null>}
@@ -240,7 +218,6 @@ async function append(ctx) {
   const step = ctx.why();
   if (step) { status.textContent = step; return; }
   materializeDraftIfNeed(ctx);
-  // All targets now live in `lines`.
   /** @type {{ line: number, ref: string }[]} */
   const entryList = [];
   /** @type {{ line: number, body: LaunchBody }[]} */

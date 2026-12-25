@@ -1,41 +1,26 @@
 // @ts-check
-/*
- * Odea v2 — the user's interface, model-selection-pure.js:
- * pure logic of model arbitration at spawn: the canonical cognitive 5-tier scale (Basic /
- * Standard / Advanced / Expert / Max), read the same way at spawn and from the outside,
- * resolution base key ↔ catalogue identifier, quota reset deadlines and selection of the
- * recommended tool + model.
- *
- * No DOM, no network request: tested directly under node --test; imports the translation
- * (`tp`, i18n-pure.js) and the effort level (`effortLevel`, model-pure.js).
- */
 
 /** @typedef {import('../../../tests/front/types/api.generated.js').OrchestrationModelSelectionViewJSON} SelectionView */
 /** @typedef {import('../../../tests/front/types/api.generated.js').OrchestrationModelSelectionLevelEntryJSON} LevelEntry */
 
 /**
- * A level as the tier badge reads it: an explicit level, a rank or a role.
  * @typedef {number | string | { rank?: number | string, role?: string } | null | undefined} TierRef
  */
 
 /**
- * The fields of a session its tier is read from.
  * @typedef {{ model?: string | null, effort?: string | null, level?: TierRef, rank?: number,
  *   requested_level?: TierRef }} TierSession
  */
 
 /**
- * An entry of a model catalogue.
  * @typedef {string | { id?: string, default?: boolean } | Record<string, unknown>} CatalogEntry
  */
 
 /**
- * A quota window of an account.
  * @typedef {{ window?: string, utilization?: number | null, resets_at?: string | null }} QuotaWindow
  */
 
 /**
- * One account of the arbitration banner (`modelSelectionAccountSummary`).
  * @typedef {object} AccountSummary
  * @property {string} provider
  * @property {string} libelle
@@ -62,15 +47,8 @@ export const MODEL_SELECTION_ROLES = [
   { rang: 50, get libelle() { return tp('tier.50.label'); }, get aide() { return tp('tier.50.help'); } },
 ];
 
-// -- the cognitive 5-tier scale ------------------------------------------------------------
-//
-// The same five ranks as MODEL_SELECTION_ROLES, read from the outside: a pure cognitive
-// scale, never code-specific. Both the current backend role keys (small-hands / agent /
-// coordinator / expert / no-one-else) and the clean pre-1.0 keys (basic / standard /
-// advanced / expert / max) resolve to these ranks, so the backend rename lands without
-// touching the interface.
-
-/** The canonical cognitive tiers, by increasing rank (10, 20, 30, 40, 50). */
+// Both legacy role keys (small-hands..no-one-else) and pre-1.0 tier keys (basic..max)
+// resolve here so backend renames need no UI change.
 export const COGNITIVE_TIERS = [
   { rank: 10, key: 'basic', get label() { return tp('tier.10.label'); }, get help() { return tp('tier.10.help'); } },
   { rank: 20, key: 'standard', get label() { return tp('tier.20.label'); }, get help() { return tp('tier.20.help'); }, defaut: true },
@@ -79,25 +57,17 @@ export const COGNITIVE_TIERS = [
   { rank: 50, key: 'max', get label() { return tp('tier.50.label'); }, get help() { return tp('tier.50.help'); } },
 ];
 
-// Level keys of both vocabularies → cognitive rank. Numeric ranks ('10'…'50') resolve too.
 /** @type {Record<string, number>} */
 const TIER_KEY_ALIASES = {
-  // current backend role keys
   'small-hands': 10, 'small_hands': 10, 'small hands': 10, helper: 10,
   'petite-main': 10, 'petite main': 10, 'petite_main': 10,
   agent: 20,
   coordinator: 30, coordinateur: 30,
   expert: 40,
   'no-one-else': 50, 'no_one_else': 50, 'no one else': 50,
-  // clean pre-1.0 keys
   basic: 10, standard: 20, advanced: 30, max: 50,
 };
 
-/**
- * Resolves a level reference to a cognitive rank (10/20/30/40/50), or null. Accepts a
- * numeric rank, a level key of either vocabulary (current backend or clean pre-1.0,
- * any of `-`, `_` or space as separator), or a `{rank}` / `{role}` level object.
- */
 /** @param {TierRef} v @returns {number | null} */
 export function cognitiveTierRank(v) {
   if (v == null) return null;
@@ -112,13 +82,11 @@ export function cognitiveTierRank(v) {
   return TIER_KEY_ALIASES[s] || null;
 }
 
-/** The cognitive tier of a rank (its entry of COGNITIVE_TIERS), or null. */
 /** @param {number} rank */
 export function cognitiveTierOfRank(rank) {
   return COGNITIVE_TIERS.find((t) => t.rank === rank) || null;
 }
 
-/** The hover tooltip of a session's tier: the exact model, then its effort ("… · high"). */
 /** @param {string} model @param {string | null | undefined} effort */
 function cognitiveTierTooltip(model, effort) {
   const id = typeof model === 'string' ? model.trim() : '';
@@ -127,15 +95,6 @@ function cognitiveTierTooltip(model, effort) {
   return tier ? `${id} · ${tier}` : id;
 }
 
-/**
- * The cognitive tier a session runs at: `{rank, key, label, tooltip}` or null when nothing
- * says it. `session`: a participant or session view (`level`, `rank`, `model`, `effort`).
- * `modelSelection`: the view of GET /api/v3/ui/model-selection (its `levels` map the
- * session's model to the rank that arbitrates it), nullable.
- * Resolution order: the explicit level first (object or key of either vocabulary), then the
- * model matched against the arbitration levels (exact identifier, then base key). The
- * tooltip always says the exact model + reasoning effort when the view carries them.
- */
 /**
  * @param {TierSession | null | undefined} session
  * @param {SelectionView | null | undefined} modelSelection
@@ -184,10 +143,6 @@ const TOOL_OF_PROVIDER = {
 
 const RE_EFFORT = /-(?:low|medium|high|xhigh|max|fast|thinking)$/i;
 
-/**
- * Normalizes a model identifier into its lowercase base key, without account prefix or
- * effort suffix (mirror of `cle_base_modele`).
- */
 /** @param {string | null | undefined} id @returns {string} */
 export function modelBaseKey(id) {
   let s = String(id || '').trim();
@@ -203,13 +158,7 @@ export function modelBaseKey(id) {
 
 const DESCENDING_EFFORT_ORDER = ['xhigh', 'high', 'medium', 'low'];
 
-/**
- * Matching base key ↔ catalogue id: looks for the exact id in `catalogue`, else an exact
- * match after an account prefix (`account:zai-…/GLM-5.4`), else an effort variant:
- *  - if `cle` carries an explicit effort (`gemini-4-neon-xhigh`) missing from the catalogue,
- *    falls back by decreasing effort (`high` → `medium` → `low`);
- *  - otherwise (`gemini-4-neon`), prefers `default`, then `-medium`, then the first.
- */
+// Missing explicit effort steps down (xhigh -> high -> medium -> low); otherwise prefers default then -medium.
 /** @param {string | null | undefined} key @param {unknown} catalogue @returns {string} */
 export function resolveModelInCatalog(key, catalogue) {
   const m = String(key || '').trim();
@@ -248,10 +197,6 @@ export function resolveModelInCatalog(key, catalogue) {
   return (median || variants[0]).id;
 }
 
-/**
- * Formats a future ISO deadline as a compact duration ("45 min", "3 h", "2 j 4 h", "6 j").
- * Returns null if missing, unreadable or past.
- */
 /** @param {string | null | undefined} iso */
 export function shortDueDate(iso, nowMs = Date.now()) {
   if (!iso) return null;
@@ -270,10 +215,6 @@ export function shortDueDate(iso, nowMs = Date.now()) {
   return (j < 3 && rh > 0) ? `${j}\u00a0${tp('time.days_suffix')}\u00a0${rh}\u00a0h` : `${j}\u00a0${tp('time.days_suffix')}`;
 }
 
-/**
- * The most telling reset of an account among its windows: first the most used window (≥ 50%)
- * with a future deadline, else the nearest future deadline.
- */
 /** @param {QuotaWindow[] | null | undefined} windows */
 export function nextDelivery(windows, nowMs = Date.now()) {
   if (!Array.isArray(windows) || !windows.length) return null;
@@ -296,17 +237,12 @@ export function nextDelivery(windows, nowMs = Date.now()) {
   return futures[0];
 }
 
-/** The displayed name of a level served by the model selection (by rank). */
 /** @param {{ rank?: number, role?: string } | null | undefined} level */
 export function modelSelectionRoleName(level) {
   const known = MODEL_SELECTION_ROLES.find((r) => r.rang === Number(level && level.rank));
   return known ? known.libelle : (level && level.role) || '';
 }
 
-/**
- * Builds the 5 role cards (small hand / agent / coordinator / expert / no one else) from the response of
- * `GET /v3/ui/model-selection` and the spawn offers.
- */
 /**
  * @param {SelectionView | null | undefined} view
  * @param {{ tool?: string, machine?: string, models?: unknown }[]} [offers]
@@ -335,18 +271,14 @@ export function modelSelectionRoleCards(view, offers = [], machineName = '') {
       slug,
       entree: entry,
       sature: saturated,
-      // The displayed target: the model resolved in this machine's offer
-      // catalogue, and never a model the user does not have — without an
-      // offer the card is greyed and names none (#1039).
+      // Never show a model the user lacks: without an offer, grey the card and name none (#1039).
       cible: { ...target, model: offer ? (modelId || target.model || '') : '' },
       outil: tool,
       modeleId: modelId,
-      // The reasoning effort the target serves the level with ('' = the tool's default).
       effort: target.effort || '',
-      // The reserved level is never replaced: at the wall, it cannot be picked.
+      // Reserved tier (rank 50) never falls back when saturated.
       disponible: available,
-      // The server's explanation names its model: kept only when this machine
-      // can actually run the level.
+      // Hide server explanation (which names its model) when this machine cannot run the level.
       explication: available ? (entry.explanation || '') : '',
     };
   });
@@ -363,7 +295,6 @@ const BANNER_SCOPE_KEYS = {
   sonnet: 'machines.scope_sonnet',
 };
 
-/** Compact display label of a quota scope in the model picker account banner. */
 /** @param {string | null | undefined} scope */
 export function modelSelectionScopeLabel(scope) {
   const sc = String(scope || '').trim().toLowerCase();
@@ -401,12 +332,6 @@ function formatScopeState(sc) {
   return `${label} ${Math.round(sc.remplissage)}\u00a0%`;
 }
 
-/**
- * Sorted summary of the accounts (filling + next reset) for the arbitration banner: the
- * least full first, those without a reading next, manual-only ones last.
- * When a multi-scope account is only partially saturated, `sature` stays false and
- * `detail_scopes` carries the per-scope breakdown (saturated scopes first).
- */
 /** @param {SelectionView | null | undefined} view */
 export function modelSelectionAccountSummary(view, nowMs = Date.now()) {
   const accounts = (view && Array.isArray(view.tool_accounts)) ? view.tool_accounts : [];
@@ -432,12 +357,7 @@ export function modelSelectionAccountSummary(view, nowMs = Date.now()) {
       || (a.remplissage ?? 101) - (b.remplissage ?? 101));
 }
 
-/**
- * The account chips of the launch modal's compact banner: modelSelectionAccountSummary,
- * deduplicated and trimmed. Case-insensitive provider+label duplicates collapse, and the
- * chips that carry no readable signal (no filling, neither saturated nor partially) drop
- * out: unmeasured accounts stay visible on /subscriptions, not in the spawn flow.
- */
+// Drops unmeasured accounts: they stay on /subscriptions, not in the spawn flow.
 /** @param {SelectionView | null | undefined} view */
 export function compactLaunchAccountSummary(view, nowMs = Date.now()) {
   const byKey = new Map();
@@ -455,10 +375,6 @@ export function compactLaunchAccountSummary(view, nowMs = Date.now()) {
   return [...byKey.values()];
 }
 
-/**
- * The compact chip parts of one account of the launch banner: short display name, value
- * text, tooltip and reset delay — the DOM chip itself stays in the participant picker.
- */
 /** @param {AccountSummary} cp */
 export function launchAccountChip(cp) {
   const name = String(cp.libelle || cp.provider).trim().split(/\s+/)[0];

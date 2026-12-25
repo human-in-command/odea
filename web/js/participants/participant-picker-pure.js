@@ -1,12 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — participant-picker-pure.js: the objects of the participant picker modal
- * (launch draft, chosen line, launch offer) and the calculations made on them: the request
- * built from the chosen lines, the options of the model selector and the server's
- * "subscription exhausted" refusal.
- *
- * Pure logic: neither DOM nor network.
- */
 
 import { tp } from '../i18n/i18n-pure.js';
 import { chosenModelLabel, regroupModelsByBase } from '../machines/machines-pure.js';
@@ -17,15 +9,12 @@ import { launchRefusalText } from './spawn-refusal-pure.js';
 /** @typedef {ServedOffer['repository_details'] extends (infer R)[] | null ? R : never} ServedRepo */
 
 /**
- * A launch offer as the picker reads it: what the launch routes send. The picker used to read
- * `agora_model`, `model_descriptions`, `roots` and the `to_approve`, `source` and `missing` of a
- * repository, which those routes never send: it reads them no more (#2086).
+ * Drops legacy fields never sent by launch routes (#2086).
  * @typedef {Omit<ServedOffer, 'repository_details'> & { deprecated?: boolean,
  *   repository_details: ServedRepo[] | null }} LaunchOffer
  */
 
 /**
- * A folder picked in the remote browser.
  * @typedef {object} PickedFolder
  * @property {string} path
  * @property {boolean} [to_approve]
@@ -33,12 +22,10 @@ import { launchRefusalText } from './spawn-refusal-pure.js';
  */
 
 /**
- * The repository approval a launch refusal asks for.
  * @typedef {NonNullable<ReturnType<typeof import('../machines/machines-pure.js').approvalRequested>>} Approval
  */
 
 /**
- * The launch being configured in the "Spawn" door.
  * @typedef {object} Draft
  * @property {number} id
  * @property {string} machine
@@ -56,8 +43,6 @@ import { launchRefusalText } from './spawn-refusal-pure.js';
  */
 
 /**
- * A chosen line (a "Selected" chip): an existing session or person, an agent to launch at
- * its post, or a new session.
  * @typedef {object} Line
  * @property {number} id
  * @property {'existante' | 'poste' | 'nouvelle'} state
@@ -82,7 +67,6 @@ import { launchRefusalText } from './spawn-refusal-pure.js';
  */
 
 /**
- * What a candidate card keeps of the server row it was built from.
  * @typedef {object} CandidateRow
  * @property {string | null} [agent_type]
  * @property {string} [name]
@@ -95,7 +79,6 @@ import { launchRefusalText } from './spawn-refusal-pure.js';
  */
 
 /**
- * The body of `POST /api/v3/ui/threads/{thread_id}/launch`.
  * @typedef {Record<string, unknown> & { machine: string, tool: string, repository?: string,
  *   folder?: string, role: string, brief: string | null }} LaunchBody
  */
@@ -108,7 +91,6 @@ import { launchRefusalText } from './spawn-refusal-pure.js';
  */
 
 /**
- * A model family of the selector, with its effort variants (`regroupModelsByBase`).
  * @typedef {object} ModelGroup
  * @property {string} base
  * @property {string} libelle
@@ -119,14 +101,9 @@ import { launchRefusalText } from './spawn-refusal-pure.js';
  * @property {{ niveau: string, id: string }[]} efforts
  */
 
-/** Accent-insensitive, case-insensitive fold used by the picker searches. */
 export const fold = (/** @type {unknown} */ v) => String(v || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 /**
- * The spawn or handoff refused because the targeted subscription is exhausted or
- * paused for quota (409 `account_exhausted`): `{why}` to offer launching anyway
- * with `confirm_exhausted: true`; null for any other refusal. `err`: the error
- * of `api()` (`status`, `body`).
  * @param {{ status?: number, body?: { error?: string, why?: unknown } | null } | null | undefined} err
  * @returns {{ why: string } | null}
  */
@@ -136,10 +113,8 @@ export function exhaustedRefusal(err) {
   return { why: launchRefusalText(err) || (typeof b.why === 'string' ? b.why : '') };
 }
 
+// Agents added at their post carry no role or model (those belong to launched sessions, not threads).
 /**
- * The request the chosen lines make: the people and agents to add and the new sessions to
- * launch. A role belongs to the session being launched, not to the thread: an agent added at
- * its post carries neither a role nor a model, and the server does not read them there.
  * @param {Line[]} list
  * @param {{ launchBody: (l: Line) => LaunchBody, autoRole: (l: Line) => string }} deps
  * @returns {LaunchRequest}
@@ -170,7 +145,6 @@ export function launchRequest(list, { launchBody, autoRole }) {
 }
 
 /**
- * One option of the model selector.
  * @typedef {object} ModelOption
  * @property {string} id '' for the default of the tool.
  * @property {string} libelle
@@ -180,8 +154,6 @@ export function launchRequest(list, { launchBody, autoRole }) {
  */
 
 /**
- * The options of the model selector for a search: the default of the tool (without a
- * search), then one line per model family, fourteen at most; `reste` counts the others.
  * @param {Partial<LaunchOffer>} offer
  * @param {{ id: string }[]} catalog `modelCatalog` of the offer.
  * @param {string} query

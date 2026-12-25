@@ -1,10 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — attachments-carrier-pure.js: the agents' line of a carrier message
- * ("1 attachment: …") read and grouped: what the human sees instead ("image", "file"),
- * the merge of consecutive carrier messages, and the grouping of a folder's files.
- * Pure: no DOM, no network — testable by node alone.
- */
 
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { formatSize, parisParts } from '../core/formats-pure.js';
@@ -14,13 +8,8 @@ import { GENERIC, rendered } from './attachments-types-pure.js';
 /** @typedef {import('./attachments-types-pure.js').Attachment} Attachment */
 /** @typedef {import('../../../tests/front/types/api.generated.js').MessagingMessageItemResponse} ServerMessage */
 /** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3MessagePageFile} PageFile */
+/** @typedef {Partial<PageFile> & Partial<Attachment> & { message_id?: number | null }} FileEntry */
 /**
- * A file as a message carries it, whichever of its fields: an entry of `files` or the older
- * `attachment`.
- * @typedef {Partial<PageFile> & Partial<Attachment> & { message_id?: number | null }} FileEntry
- */
-/**
- * A message of a thread as these rules read it: the server's, plus what the screen adds.
  * @typedef {Partial<Omit<ServerMessage, 'attachment' | 'author'>> & {
  *   attachment?: Attachment & { display?: string },
  *   author?: (Partial<NonNullable<ServerMessage['author']>> & { type?: string }) | null,
@@ -33,21 +22,12 @@ import { GENERIC, rendered } from './attachments-types-pure.js';
 
 export const SEEN_FILES = 6;
 
-// -- the agents' line of a carrier message
-// ----------------------------------------------------
-
-// "1 pièce jointe : <name> ([archive ZIP, ]<size>, <type>) — `odea piece <thread>
-// <attachment>`" (legacy FR) or "1 attachment: <name> (<size>, <type>)[ — `odea piece T P`]" (EN).
+// Legacy FR/EN agent carrier line; CARRIER_CUT handles 200-char excerpt truncation.
 const CARRIER = /^(?:1 pièce jointe :|1 attachment:) (.+) \((?:(?:archive ZIP|ZIP archive), )?([^()]+?), ([^,()\s]+)\) — `odea piece (\d+) (\d+)`$/;
 const CARRIER_EN = /^1 attachment:\s+(.+?)\s+\((?:ZIP archive, )?([^()]+?),\s*([^,()\s]+)\)(?:\s+—\s+`(?:odea|agora) (?:piece|attachment) (\d+) (\d+)`)?$/;
-// The same, cut by the limit of an excerpt (For You, 200 characters).
 const CARRIER_CUT = /^(?:1 pièce jointe :|1 attachment:)\s+(.+?)\s+\((?:(?:archive ZIP|ZIP archive), )?([^()]+?),\s*([^,()\s]+)\)(?:\s+— .*)?$/;
 
-/**
- * The agents' line as read: `{name, size, type, thread, attachment}`, or null if the text is
- * not this line.
- * @param {string | null | undefined} text
- */
+/** @param {string | null | undefined} text */
 export function readCarrier(text) {
   const s = String(text || '').trim();
   const m = CARRIER.exec(s);
@@ -57,20 +37,13 @@ export function readCarrier(text) {
   return null;
 }
 
-/**
- * Spatial line added under the announcement of a PNG sketch for agents
- * (`domain/sketch.py`), hidden on the interface side.
- * @param {string | null | undefined} line
- */
+// Agent-only spatial line under PNG sketches, hidden from human UI.
+/** @param {string | null | undefined} line */
 export function isAgentSketchLine(line) {
   return /^  \[croquis\] /.test(String(line || ''));
 }
 
-/**
- * The text of a carrier message without the agents' line: empty when it is the whole message
- * (name, size and "Download" are already on the attachment); text added around it stays.
- * @param {string | null | undefined} text
- */
+/** @param {string | null | undefined} text */
 export function noCarrierText(text) {
   return String(text || '')
     .split('\n')
@@ -79,27 +52,14 @@ export function noCarrierText(text) {
     .trim();
 }
 
-// -- an attachment on one line in the thread
-// ------------------------------------------------
-//
-// The user wanted a message to be clickable to open it, and nothing more otherwise. By
-// default an attachment fits on one line ("1 image: capture.png"); `affichage: "grand"`
-// (server v67, on the message or the attachment) keeps the former preview.
-
-/**
- * `grand` or `ligne`; absent, null or unknown (older message, server without v67): `ligne`.
- * @param {ThreadMessage | null | undefined} m
- */
+// Default to inline for older messages/servers without display field.
+/** @param {ThreadMessage | null | undefined} m */
 export function displayOf(m) {
   const a = (m && m.display) || (m && m.attachment && m.attachment.display);
   return a === 'large' ? 'large' : 'inline';
 }
 
-/**
- * The kind of an attachment for its line: image, pdf, archive (ZIP, Office), video, audio or
- * fichier (generic, or a type unknown to the interface).
- * @param {{ type?: string } | null | undefined} attachment
- */
+/** @param {{ type?: string } | null | undefined} attachment */
 export function lineKind(attachment) {
   return rendered(attachment) || 'fichier';
 }
@@ -112,29 +72,20 @@ export function lineHead(attachments) {
   return tn(`pieces.word_${g}`, l.length);
 }
 
-/** "1 image : capture.png", "3 images : a.png, b.png, c.png". @param {{ name?: string, type?: string }[] | null | undefined} attachments */
+/** Line label. @param {{ name?: string, type?: string }[] | null | undefined} attachments */
 export function lineLabel(attachments) {
   return `${lineHead(attachments)} : ${(attachments || []).map((p) => p.name).join(', ')}`;
 }
 
-/**
- * A message that only carries an attachment shown on a line: no text around it (the agents'
- * line does not count), no reply, summary, viewed document, measure, request or secret; live
- * attachment, neither hidden nor erased. Only it can be grouped with its neighbors.
- * @param {ThreadMessage | null | undefined} m
- */
+/** @param {ThreadMessage | null | undefined} m */
 export function singleAttachment(m) {
   return !!m && m.kind === 'message' && !!m.attachment && !m.attachment.archived && !m.deleted && !m.hidden
     && !m.secret && !m.reply_to && !m.summary && !m.viewed_doc && !m.request
     && !(m.evidence && m.evidence.length) && displayOf(m) === 'inline' && !noCarrierText(m.content);
 }
 
-/**
- * A legacy carrier message with no text of its own whose attachment(s) already belong to a
- * deck block (`in_deck` or `deck_id`): hidden in the thread view to avoid duplicate bubbles
- * alongside the deck's file-addition pill.
- * @param {ThreadMessage | null | undefined} m
- */
+// Hide textless carrier bubbles already in a deck to avoid duplicating its pill.
+/** @param {ThreadMessage | null | undefined} m */
 export function isDeckCarrierBubble(m) {
   if (!m || m.kind !== 'message') return false;
   if (m.deleted || m.hidden || m.secret || m.reply_to || m.summary || m.viewed_doc
@@ -147,17 +98,12 @@ export function isDeckCarrierBubble(m) {
   return !noCarrierText(m.content);
 }
 
-/** The gap beyond which two attachments of the same author are no longer grouped. */
 export const GROUP_GAP_MS = 10 * 60 * 1000;
 
-/** Window within which a human carrier message merges into the following text message. */
 export const CARRIER_MERGE_WINDOW_MS = 90 * 1000;
 
-/**
- * The files of `m`, each keeping the message that holds it through a merge: a reply to one
- * of them answers that message.
- * @param {ThreadMessage} m
- */
+// Keep source message_id across merges so replies target the originating message.
+/** @param {ThreadMessage} m */
 export function filesHeldBy(m) {
   return messageFiles(m).map((f) => ({ message_id: m.id, ...f }));
 }
@@ -168,11 +114,7 @@ function authorKey(m) {
   return `${(a && a.handle) || ''}#${(a && (a.session_code || a.session_id)) || ''}`;
 }
 
-/**
- * Normalizes a file entry from either `m.files` (`{id, name, content_type, size_bytes, archived}`)
- * or legacy `m.attachment` (`{id, name, type, size, archived}`).
- * @param {FileEntry | null | undefined} f
- */
+/** @param {FileEntry | null | undefined} f */
 export function normalizeMessageFile(f) {
   if (!f || f.id == null) return null;
   return {
@@ -187,11 +129,7 @@ export function normalizeMessageFile(f) {
   };
 }
 
-/**
- * Returns the normalized list of files carried by `m` (from `_mergedFiles`, `m.files`,
- * `m.attachments`, or `m.attachment`), deduplicated by attachment ID.
- * @param {ThreadMessage | null | undefined} m
- */
+/** @param {ThreadMessage | null | undefined} m */
 export function messageFiles(m) {
   if (!m) return [];
   /** @type {FileEntry[]} */
@@ -212,17 +150,13 @@ export function messageFiles(m) {
   return out;
 }
 
-/** Whether `m` was authored by a human participant. @param {ThreadMessage | null | undefined} m */
+/** Human author. @param {ThreadMessage | null | undefined} m */
 export function isHumanAuthor(m) {
   const t = m && m.author && (m.author.agent_type || m.author.type);
   return t === 'human' || t === 'operator';
 }
 
-/**
- * Whether `m` is a carrier message (either flagged `carrier: true` by the server,
- * or a legacy attachment-only message with no human text of its own).
- * @param {ThreadMessage | null | undefined} m
- */
+/** @param {ThreadMessage | null | undefined} m */
 export function isCarrierMessage(m) {
   if (!m || m.kind !== 'message') return false;
   if (m.deleted || m.hidden || m.secret || m.reply_to || m.summary || m.viewed_doc
@@ -234,8 +168,6 @@ export function isCarrierMessage(m) {
 }
 
 /**
- * Whether a non-deck human carrier message can be merged into `nextMsg` (a text message
- * from the same author posted within `windowMs`, 90 seconds by default).
  * @param {ThreadMessage | null | undefined} carrier
  * @param {ThreadMessage | null | undefined} nextMsg
  * @param {number} [windowMs]
@@ -258,12 +190,6 @@ export function canMergeCarrierIntoText(carrier, nextMsg, windowMs = CARRIER_MER
 }
 
 /**
- * Render-time grouping pass over visible thread messages:
- * - If one or more consecutive non-deck human carrier messages are followed within
- *   `windowMs` (90 s) by a text message from the same author, attaches their files onto
- *   a shallow clone of that text message (`_mergedFiles`) so it renders as one bubble.
- * - Otherwise keeps the carrier message as-is so the renderer displays it as a compact
- *   1-line centered system capsule instead of a full chat bubble.
  * @param {ThreadMessage[] | null | undefined} items
  * @param {number} [windowMs]
  */
@@ -307,18 +233,12 @@ export function groupHumanCarriers(items, windowMs = CARRIER_MERGE_WINDOW_MS) {
   return out;
 }
 
-/**
- * Whether `m` should render as a compact 1-line centered file capsule (standalone carrier
- * message that was not merged into a following text message).
- * @param {ThreadMessage | null | undefined} m
- */
+/** @param {ThreadMessage | null | undefined} m */
 export function isStandaloneCarrier(m) {
   return isCarrierMessage(m) && !isDeckCarrierBubble(m);
 }
 
 /**
- * Does `b` follow `a` on the same line: two lone attachments, same author (same session),
- * `b` after `a` by less than GROUP_GAP_MS.
  * @param {ThreadMessage} a
  * @param {ThreadMessage} b
  */
@@ -328,23 +248,13 @@ export function continuationOf(a, b) {
   return gap >= 0 && gap <= GROUP_GAP_MS;
 }
 
-/**
- * The preference read (GET /api/v3/ui/me/display): `ligne` or `grand`; null if the response
- * does not say.
- * @param {{ display?: unknown } | null | undefined} r
- */
+/** @param {{ display?: unknown } | null | undefined} r */
 export function readDisplay(r) {
   const a = r && r.display;
   return a === 'inline' || a === 'large' ? a : null;
 }
 
-/**
- * "Image : maquette.png (277 Ko)", "Vidéo : clip.mp4 (3,2 Mo)", "Audio : voix.mp3 (491 Ko)",
- * "Texte : notes.md (27 Ko)", "Fichier : devis.zip (2 Ko)": the agents' line said to the
- * human (a message preview); null if the text does not start with it. A command cut by the
- * limit of an excerpt does not prevent reading the name.
- * @param {string | null | undefined} text
- */
+/** @param {string | null | undefined} text */
 export function carrierSummary(text) {
   const m = CARRIER_CUT.exec(String(text || '').trim().split('\n')[0]);
   if (!m) return null;
@@ -353,24 +263,13 @@ export function carrierSummary(text) {
   return tp('pieces.carrier_summary', { genre: kind, nom: m[1], taille: m[2] });
 }
 
-// -- waiting in a thread's composer -------------------------------------------------------
-
-/**
- * The attachments waiting in the composer of a thread, for the life of the page: one list per
- * thread, shared by identity. A composer rebuilt (the human goes to another thread and comes
- * back, the sheet redraws) finds what was waiting, like the text draft — which, it, goes
- * further and survives a reload in storage; a File does not go there, and a capture is
- * bulky, so the wait stops at the page.
- * @template [T=import('../../../tests/front/types/api.js').PendingFile]
- */
+// Kept in memory per thread (not storage) because File objects cannot serialize.
+/** @template [T=import('../../../tests/front/types/api.js').PendingFile] */
 export function pendingAttachments() {
   /** @type {Map<number | string, T[]>} */
   const perThread = new Map();
   return {
-    /**
-     * The waiting list of `tid`, created empty: the array itself, so that every composer of
-     * the thread (add, withdraw, send) mutates the same list.
-     */
+    // Mutate the shared per-thread array in place across rebuilt composers.
     /** @param {number | string} tid */
     of(tid) {
       let waiting = perThread.get(tid);

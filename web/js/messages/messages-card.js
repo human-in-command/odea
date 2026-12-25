@@ -1,11 +1,3 @@
-/*
- * Odea v2 — messages-card.js:
- * Message bubble rendering (`messageEl`), headers, read-only question options,
- * reply excerpts, linked-document pills, delivery receipts, flippable summary cards, inline
- * file grids, standalone carrier capsules, and command evidence blocks.
- *
- * Native ES module, no build tool; wired by messages.js.
- */
 
 import { doSessionName, h, HUMAN_TYPE, identText, sessionAddress,
   sessionStyle, tag, when } from '../core/core.js';
@@ -33,17 +25,12 @@ import { questionOptionTexts, matchReplyOptions, isPureChoiceReply, pillDoc, evi
 /** @typedef {import('../events/events-shared-pure.js').ThreadLine} ThreadLine */
 
 /**
- * A message as the card reads it: a thread line of the page, plus the two local fields the
- * card reads that the contract does not declare (`viewed_doc`, `viewed_doc_title`), and the
- * `_local` marks of a message not yet sent. Read exactly as before.
  * @typedef {ThreadLine & {
  *   viewed_doc?: number, viewed_doc_title?: string, _local?: boolean, _localState?: string
  * }} CardMessage
  */
 
 /**
- * A file a message carries, normalized by `messageFiles` (attachments-carrier-pure.js): its
- * `size` and `type` are the attachment helpers' names, whatever the page file sends.
  * @typedef {ReturnType<typeof import('../attachments/attachments-carrier-pure.js').messageFiles>[number]} CarriedFile
  */
 
@@ -53,8 +40,6 @@ import { questionOptionTexts, matchReplyOptions, isPureChoiceReply, pillDoc, evi
 /** @typedef {ReturnType<typeof import('./summary-flip-pure.js').createSummaryFlipStore>} SummaryFlipStore */
 
 /**
- * What the card renderer needs from `messages.js`: the messages of the page, the summary flip
- * store, the markdown engine, the lazy renderers, the event pills and the message actions.
  * @typedef {{
  *   getMsgsById: () => Map<number, CardMessage>,
  *   summaryFlipStore: SummaryFlipStore,
@@ -67,7 +52,6 @@ import { questionOptionTexts, matchReplyOptions, isPureChoiceReply, pillDoc, evi
  */
 
 /**
- * The card renderer bound to one page: `deps` plus the `messageEl` it re-renders with.
  * @typedef {CardDeps & {
  *   messageEl: (m: CardMessage, byId?: Map<number, CardMessage> | null, group?: CardMessage[] | null,
  *     withdrawal?: WithdrawalView | null) => HTMLElement
@@ -75,7 +59,6 @@ import { questionOptionTexts, matchReplyOptions, isPureChoiceReply, pillDoc, evi
  */
 
 /**
- * The withdrawal of a card (`qui`: who withdrew it, `raison`: why), shown on the retreat line.
  * @typedef {{ depliee?: boolean, qui?: string | null, raison?: string | null } | null | undefined} WithdrawalView
  */
 
@@ -93,7 +76,6 @@ function titleExternal(e) {
 }
 
 /**
- * Is the request withdrawn by its author? The server's `removed_at` field.
  * @param {CardMessage} m
  */
 export function withdrawnOf(m) {
@@ -101,7 +83,6 @@ export function withdrawnOf(m) {
 }
 
 /**
- * The discreet acknowledgement of a user message (pending, delivered, busy, read).
  * @param {import('../../../tests/front/types/api.generated.js').Apiv3MessageDelivery | null | undefined} d
  */
 export function deliveryEl(d) {
@@ -114,7 +95,6 @@ export function deliveryEl(d) {
 }
 
 /**
- * The head of a message: its author, its addressee, its tags and its time.
  * @param {CardMessage} m
  * @param {HTMLElement | null} [deleteBtn]
  */
@@ -142,12 +122,10 @@ function msgHead(m, deleteBtn) {
 }
 
 /**
- * The line quoting the message a reply answers.
  * @param {CardMessage} m
  * @param {Map<number, CardMessage>} byId
  */
 function replyLine(m, byId) {
-  // reply_to is optional in the response type; the caller renders this line only when it is set.
   const parentId = /** @type {number} */ (m.reply_to);
   const file = m.reply_to_file ? replyFileEl(m.thread_id, parentId, m.reply_to_file) : null;
   const t = byId.get(parentId);
@@ -159,12 +137,11 @@ function replyLine(m, byId) {
 }
 
 /**
- * Opens the Focus reading sheet of a summary card.
  * @param {CardContext} ctx
  * @param {CardMessage} m
  * @param {string} bodyText
  * @param {HTMLElement} triggerEl
- * @param {HTMLElement | null} flipEl the card the sheet quotes from
+ * @param {HTMLElement | null} flipEl
  */
 function openFlipFocus(ctx, m, bodyText, triggerEl, flipEl) {
   const a = m.author;
@@ -196,13 +173,10 @@ function openFlipFocus(ctx, m, bodyText, triggerEl, flipEl) {
 }
 
 /**
- * The state of a summary card: whether it shows its full text, and its two faces once built.
  * @typedef {{ expanded: boolean, flipEl: HTMLElement | null, fullWrap: HTMLElement | null }} FlipState
  */
 
 /**
- * The expanded face of a summary card: a sticky bar with the summary, Focus and collapse
- * buttons, then the full text.
  * @param {CardContext} ctx
  * @param {CardMessage} m
  * @param {string} bodyText
@@ -246,7 +220,6 @@ function fullFaceWrap(ctx, m, bodyText, summaryText, flip, collapse) {
 }
 
 /**
- * Collapses a summary card back to its summary, keeping the reader's place on screen.
  * @param {HTMLElement} flipEl
  * @param {HTMLButtonElement} summaryToggleBtn
  * @param {(next: boolean) => void} setExpandedState
@@ -272,13 +245,11 @@ function collapseWithScroll(flipEl, summaryToggleBtn, setExpandedState) {
 }
 
 /**
- * A long message with a summary: the summary card flips to the full text on click, and back.
  * @param {CardContext} ctx
  * @param {CardMessage} m
  * @param {string} bodyText
  */
 function summaryFlipEl(ctx, m, bodyText) {
-  // Only eligible cards are flipped, and eligibility requires a summary string (summary-flip-pure).
   const summaryText = /** @type {string} */ (m.summary).trim();
   /** @type {FlipState} */
   const flip = { expanded: ctx.summaryFlipStore.isExpanded(m.id), flipEl: null, fullWrap: null };
@@ -311,7 +282,6 @@ function summaryFlipEl(ctx, m, bodyText) {
 
   /** @param {boolean} next */
   function setExpandedState(next) {
-    // flip.flipEl is null until the card is built; this handler runs only after that.
     const flipEl = /** @type {HTMLElement} */ (flip.flipEl);
     if (flip.expanded === next) return;
     flip.expanded = ctx.summaryFlipStore.setExpanded(m.id, next);
@@ -325,7 +295,6 @@ function summaryFlipEl(ctx, m, bodyText) {
   function fullWrapOf() {
     if (!flip.fullWrap) {
       flip.fullWrap = fullFaceWrap(ctx, m, bodyText, summaryText, flip, () => {
-        // flip.flipEl is set once the card is built; the full face is created only after that.
         collapseWithScroll(/** @type {HTMLElement} */ (flip.flipEl), summaryToggleBtn, setExpandedState);
       });
     }
@@ -338,12 +307,11 @@ function summaryFlipEl(ctx, m, bodyText) {
   }, flip.expanded ? fullWrapOf() : summaryFace);
   flip.flipEl = flipEl;
 
-  // Only the collapsed summary card opens on click; the expanded body is NEVER a click trap.
+  // Only collapsed summary cards flip on click; expanded body is never a click trap.
   flipEl.addEventListener('click', (/** @type {Event} */ ev) => {
     if (flip.expanded) return;
     const selection = typeof window !== 'undefined' && typeof window.getSelection === 'function' ? window.getSelection() : null;
     if (selection && selection.toString().trim()) return;
-    // event.target is EventTarget; closest() exists on Element only.
     if (ev.target && /** @type {Element} */ (ev.target).closest && /** @type {Element} */ (ev.target).closest('.msg-focus-btn')) return;
     setExpandedState(true);
   });
@@ -358,13 +326,10 @@ function summaryFlipEl(ctx, m, bodyText) {
 }
 
 /**
- * The pure answer of a reply: a discreet line with the option it picked, and its full text
- * on demand.
  * @param {CardMessage} m
  * @param {Map<number, CardMessage>} byId
  */
 function pureChoiceEl(m, byId) {
-  // reply_to is optional in the response type; isPureChoiceReply checked it before this call.
   const parent = byId.get(/** @type {number} */ (m.reply_to));
   const optTexts = questionOptionTexts(parent) || [];
   const { matched } = matchReplyOptions(m.content, optTexts);
@@ -392,8 +357,6 @@ function pureChoiceEl(m, byId) {
 }
 
 /**
- * The attributes that tie a card to its message: `mid`, or `localId` for a message not yet
- * sent, and `lentAgent` for the bare name of an agent author.
  * @param {CardMessage} m
  * @param {boolean} human
  * @returns {Record<string, string>}
@@ -411,7 +374,6 @@ function cardDataAttrs(m, human) {
 }
 
 /**
- * The body of a card with files or a summary: the text (or its summary card) and the files.
  * @param {CardContext} ctx
  * @param {CardMessage} m
  * @param {CarriedFile[]} carriedFiles
@@ -420,7 +382,6 @@ function cardDataAttrs(m, human) {
  */
 function cardBodyEl(ctx, m, carriedFiles, bodyText, flipEligible) {
   if (m.secret) return secretEl(m);
-  // bodyText is typed nullable; the flip is eligible on that text (isSummaryFlipEligible), which the boolean does not carry.
   if (flipEligible) return summaryFlipEl(ctx, m, /** @type {string} */ (bodyText));
   if (m.attachment || carriedFiles.length) {
     return bodyText ? h('div', { class: 'msg-body' }, ctx.renderText(bodyText)) : null;
@@ -429,7 +390,6 @@ function cardBodyEl(ctx, m, carriedFiles, bodyText, flipEligible) {
 }
 
 /**
- * The deleted placeholder of a message.
  * @param {CardMessage} m
  * @param {{ cls: string, style: string | null | undefined, av: HTMLElement | null }} parts
  */
@@ -440,11 +400,10 @@ function deletedEl(m, parts) {
 }
 
 /**
- * Builds one message card: its head, its body, its questions, its receipts and its controls.
  * @param {CardContext} ctx
  * @param {CardMessage} m
  * @param {Map<number, CardMessage> | null} [byId]
- * @param {CardMessage[] | null} [group] the messages merged into this line, when several
+ * @param {CardMessage[] | null} [group]
  * @param {WithdrawalView} [withdrawal]
  * @returns {HTMLElement}
  */
@@ -515,8 +474,6 @@ function messageEl(ctx, m, byId, group, withdrawal) {
 }
 
 /**
- * Builds the message card renderer (`messageEl`, `msgHead`, `replyLine`) bound to a
- * `messages.js` instance.
  * @param {CardDeps} deps
  */
 export function createMessageCardRenderer(deps) {

@@ -1,34 +1,13 @@
 // @ts-check
-/*
- * Odea v2 — attachments-pure.js: the attachments of a thread. What the interface checks before
- * sending (type announced by the browser, size), the name of a pasted capture, the readable
- * size, the rendering of an attachment and its routes. The server remains the judge: it
- * reads the type from the content (domain/attachments.py). The ZIP archive, which an Office file
- * also is; Odea never opens it. No imports, neither DOM nor network: testable by node alone
- * (tests/front/attachments/attachment-validation-and-rendering.test.mjs).
- *
- * The line of the carrier message intended for agents ("1 attachment: … — `odea piece F
- * P`", domain/attachments.texte_porteur) is read here, so as not to show it to the human; the
- * screen says "image" or "file".
- *
- * Any file can be attached. What the server does not recognize from the content becomes a
- * generic file (`application/octet-stream`): a "file" card, always downloaded, without
- * preview.
- */
 
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { formatSize, parisParts } from '../core/formats-pure.js';
 import { GENERIC, TYPES } from './attachments-types-pure.js';
 
 /** @typedef {import('./attachments-types-pure.js').Attachment} Attachment */
-/** @typedef {number | string} Id a thread or attachment number, as a route takes it */
+/** @typedef {number | string} Id */
+/** @typedef {{ name?: string, type?: string, size?: number } | null | undefined} LocalFile */
 /**
- * The file the browser hands over, as far as these rules read it.
- * @typedef {{ name?: string, type?: string, size?: number } | null | undefined} LocalFile
- */
-/**
- * What the server reads from an attachment (`GET …/preview`): every answer of the route,
- * each field present according to the kind.
  * @typedef {Partial<import('../../../tests/front/types/api.generated.js').ContentAttachmentPreviewImageResponse>
  *   & Partial<import('../../../tests/front/types/api.generated.js').ContentAttachmentPreviewPDFResponse>
  *   & Partial<import('../../../tests/front/types/api.generated.js').ContentAttachmentPreviewZipResponse>
@@ -37,31 +16,21 @@ import { GENERIC, TYPES } from './attachments-types-pure.js';
 /** @typedef {import('../../../tests/front/types/api.generated.js').ContentAttachmentPreviewZip} Zip */
 /** @typedef {import('../../../tests/front/types/api.generated.js').ContentAttachmentPreviewZipEntry} ZipEntry */
 /**
- * A file of an archive list arranged for the eye.
  * @typedef {{ name: string, size: number, encrypted: boolean, suspect: boolean }} TreeFile
  * @typedef {{ name: string, files: TreeFile[] }} TreeGroup
  */
 
-/**
- * An Office file is a ZIP archive: it is attached as an archive, under its name
- * (domain/attachments.EXTENSIONS_OFFICE).
- */
+// Office files are ZIP archives; attached as archive under their own name.
 const OFFICE = ['docx', 'docm', 'dotx', 'dotm', 'xlsx', 'xlsm', 'xlsb', 'xltx', 'xltm', 'pptx', 'pptm',
   'potx', 'potm', 'ppsx', 'ppsm', 'odt', 'ods', 'odp', 'odg'];
-/**
- * The types a browser announces for a ZIP archive or an Office file (the server decides from
- * the content).
- */
+// Browser MIME is advisory; server decides type from content.
 const ZIP_ADVERTISED = new Set(['application/zip', 'application/x-zip-compressed',
   'application/x-zip']);
 const OFFICE_ADVERTISED = /^application\/vnd\.(openxmlformats-officedocument\.|oasis\.opendocument\.|ms-(word|excel|powerpoint)\.[a-z.]*macroenabled\.)/i;
 /** @param {string} type */
 function advertisedArchive(type) { return ZIP_ADVERTISED.has(type) || OFFICE_ADVERTISED.test(type); }
-/**
- * The `accept` attribute of the file selector: empty, any file is offered.
- */
 export const ACCEPT = '';
-/** The cap of an attachment (pieces.taille_max of odea.yaml, 100 MB). */
+// Server attachment max size (100 MB).
 export const SIZE_MAX = 100 * 1024 * 1024;
 /** @type {Record<string, string | undefined>} */
 const SHORT_KEY = {
@@ -75,33 +44,23 @@ const SHORT_KEY = {
 const SHORT = { 'image/png': 'PNG', 'image/jpeg': 'JPEG', 'image/gif': 'GIF',
   'image/webp': 'WebP', 'application/pdf': 'PDF' };
 
-/** The type in a short word ("vidéo MP4", "PDF"), as is if unknown. @param {string} type */
+/** Short label. @param {string} type */
 export function brief(type) {
   const key = SHORT_KEY[type];
   if (key) return tp(key);
   return SHORT[type] || type;
 }
 
-/**
- * The announcements and extensions of a video the server recognizes (QuickTime `qt` is an
- * MP4; an .mkv is not).
- */
+// QuickTime qt is MP4; .mkv is not recognized by the server.
 const VIDEO_ADVERTISED = new Set(['video/mp4', 'video/webm', 'video/quicktime']);
 const EXT_VIDEO = /\.(mp4|m4v|mov|webm)$/i;
 
-/**
- * The announcements and extensions of an audio the server recognizes. The announcement
- * promises nothing: an ADTS .aac is not re-read by the server, it remains a generic file.
- */
+// Browser MIME is advisory; ADTS .aac is not re-read by the server and stays generic.
 const AUDIO_ADVERTISED = new Set(['audio/mpeg', 'audio/mp3', 'audio/wav', 'audio/x-wav',
   'audio/wave', 'audio/mp4', 'audio/x-m4a', 'audio/aac', 'audio/ogg', 'application/ogg',
   'audio/flac', 'audio/x-flac']);
 const EXT_AUDIO = /\.(mp3|wav|m4a|m4b|oga|ogg|opus|flac)$/i;
 
-/**
- * The announcements and extensions of a text the server recognizes from its bytes (UTF-8
- * without control characters).
- */
 const TEXT_ADVERTISED = new Set(['text/plain', 'text/markdown', 'text/html', 'text/css',
   'text/javascript', 'application/javascript', 'application/json', 'application/x-sh',
   'application/xml', 'text/x-diff', 'text/x-python']);
@@ -109,17 +68,13 @@ const EXT_TEXT = new RegExp('\\.(md|markdown|txt|text|log|patch|diff|csv|tsv|jso
   + '|ini|cfg|conf|js|mjs|cjs|ts|py|pyw|sh|bash|zsh|go|rs|java|rb|php|c|h|cpp|hpp|cs|swift|kt'
   + '|sql|css|scss|html?|xml|svg|vue|svelte|env|gitignore|dockerfile|makefile|lock)$', 'i');
 
-/**
- * A `.md` (or `.markdown`): the name chooses a RENDERING (the safe engine of messages),
- * never a type: the server read it from the bytes, and the fallback rendering (escaped text)
- * is just as safe.
- * @param {string | null | undefined} name
- */
+// Name picks rendering (Markdown vs escaped pre), never type; server checks bytes.
+/** @param {string | null | undefined} name */
 export function isMarkdown(name) {
   return /\.(md|markdown)$/i.test(name || '');
 }
 
-/** 240 Ko, 1,5 Mo, 512 o (FR) or 240 KB, 1.5 MB, 512 B (EN), base 1024. @param {number} n */
+/** Readable size. @param {number} n */
 export function readableSize(n) {
   return formatSize(n);
 }
@@ -128,11 +83,8 @@ export function addHelp() {
   return tp('pieces.add_help', { max: readableSize(SIZE_MAX) });
 }
 
-/**
- * null if the file can leave, otherwise the reason and what to do. Any type leaves (the
- * server reads it from the content); only emptiness and the cap are said before sending.
- * @param {LocalFile} f
- */
+// Any type sends (server checks bytes); only emptiness and size cap reject client-side.
+/** @param {LocalFile} f */
 export function refusalBeforeSend(f) {
   const name = (f && f.name) || tp('pieces.this_file');
   if (!f || !f.size) return tp('pieces.err_empty', { nom: name });
@@ -145,10 +97,8 @@ export function refusalBeforeSend(f) {
 /** @param {number | string | undefined} n */
 function two(n) { return String(n).padStart(2, '0'); }
 
+// Clipboard pastes arrive as "image.png"; Paris timestamp avoids collisions.
 /**
- * The name of a pasted capture: the clipboard one is often called "image.png" (or nothing),
- * so it becomes capture-YYYY-MM-DD-HHMMSS.<ext>, in Paris time; a pasted file with a real
- * name keeps it.
  * @param {LocalFile} f
  * @param {Date} date
  */
@@ -161,24 +111,14 @@ export function pasteName(f, date) {
     `${two(shares.hour)}${shares.minute}${shares.second}.${ext}`;
 }
 
-/**
- * Does the attachment have a preview to request from the server? Never a generic file, nor
- * audio nor text (the server derives nothing from them, they play or read in the thread).
- * Video does have one (its dimensions and server thumbnail frame the thumbnail and player).
- * @param {{ type?: string } | null | undefined} attachment
- */
+// No server preview for generic, audio, or text; video needs one for dimensions/thumbnail.
+/** @param {{ type?: string } | null | undefined} attachment */
 export function hasPreview(attachment) {
   return !!attachment && !!attachment.type && !!TYPES[attachment.type] && !attachment.type.startsWith('audio/')
     && attachment.type !== 'text/plain';
 }
 
-/**
- * What a file pending sending shows: 'image' (thumbnail), 'pdf', 'archive' (ZIP or Office,
- * by the announced type or, failing that, the extension), 'video' (MP4 or WebM) and 'audio'
- * (MP3, M4A…), likewise: the server decides from the bytes; or 'fichier' (type unknown to
- * the browser: the server will decide).
- * @param {LocalFile} f
- */
+/** @param {LocalFile} f */
 export function fileKind(f) {
   const type = (f && f.type) || '';
   if (type === 'application/pdf') return 'pdf';
@@ -199,38 +139,32 @@ export function fileKind(f) {
   return 'fichier';
 }
 
-/**
- * Does an announcement (or an extension without announcement) say a video the server
- * recognizes? An .mkv announced `video/x-matroska` is not one.
- * @param {string} type
- */
+/** @param {string} type */
 function advertisedVideo(type) {
   return VIDEO_ADVERTISED.has(type);
 }
 
-/** Same for audio (an `audio/…` announcement of the browser). @param {string} type */
+/** Audio MIME. @param {string} type */
 function advertisedAudio(type) {
   return AUDIO_ADVERTISED.has(type);
 }
 
-/** Same for text (a `text/…` or json announcement of the browser). @param {string} type */
+/** Text MIME. @param {string} type */
 function advertisedText(type) {
   return TEXT_ADVERTISED.has(type);
 }
 
-/** "rapport.pdf · 2 Ko · PDF". @param {{ name: string, size: number, type: string }} attachment */
+/** Label. @param {{ name: string, size: number, type: string }} attachment */
 export function label(attachment) {
   return `${attachment.name} · ${readableSize(attachment.size)} · ${brief(attachment.type)}`;
 }
 
-/** The line of an archived attachment in its message. @param {{ name?: string } | null | undefined} attachment */
+/** Archived label. @param {{ name?: string } | null | undefined} attachment */
 export function archivedLabel(attachment) {
   return attachment && attachment.name ? tp('pieces.archived_named', { nom: attachment.name }) : tp('pieces.archived');
 }
 
 /**
- * `display`: `inline` or `large`, for this send; absent, the sender's default
- * (or an older server).
  * @param {Id} tid
  * @param {string} name
  * @param {string | null} [displayMode]
@@ -245,10 +179,8 @@ export function attachmentPath(tid, id) {
   return `/api/v3/threads/${tid}/attachments/${id}`;
 }
 
+// Signed URL token because <video>/<audio> tags cannot send X-Odea-Interface.
 /**
- * The read token of a media attachment (the interface requests it, the `<video>` or
- * `<audio>` tag carries it in its URL, since it cannot carry the `X-Odea-Interface`
- * header).
  * @param {Id} tid
  * @param {Id} id
  */
@@ -256,15 +188,12 @@ export function tokenPath(tid, id) {
   return `/api/v3/threads/${tid}/attachments/${id}/token`;
 }
 
-// -- previews: what the server reads from an attachment, and its thumbnails ----------------
-
 /** @param {Id} tid @param {Id} id */
 export function previewPath(tid, id) {
   return `/api/v3/threads/${tid}/attachments/${id}/preview`;
 }
 
 /**
- * The thumbnail `size` (s, m, l); `page`: that of a PDF (1 by default).
  * @param {Id} tid
  * @param {Id} id
  * @param {string} size
@@ -274,11 +203,7 @@ export function thumbnailPath(tid, id, size, page = 1) {
   return `/api/v3/threads/${tid}/attachments/${id}/thumbnail?size=${size}${page > 1 ? `&page=${page}` : ''}`;
 }
 
-/**
- * The preview shows: ready, with what its kind needs. Otherwise (a server without previews,
- * "unavailable", an Office file): the former sheet.
- * @param {Preview | null | undefined} a
- */
+/** @param {Preview | null | undefined} a */
 export function showablePreview(a) {
   if (!a || a.state !== 'ready') return false;
   if (a.pdf) return a.pdf.pages > 0;
@@ -286,16 +211,12 @@ export function showablePreview(a) {
   return !!a.image;
 }
 
-/** "1 page", "6 pages". @param {number} n */
+/** Pages label. @param {number} n */
 export function pagesLabel(n) {
   return tn('pieces.pages', n);
 }
 
-/**
- * The files of an archive (folders do not count); truncated list: the announced number of
- * entries.
- * @param {Partial<Zip> | null | undefined} zip
- */
+/** @param {Partial<Zip> | null | undefined} zip */
 export function fileCount(zip) {
   if (!zip) return 0;
   const l = zip.list || [];
@@ -303,7 +224,6 @@ export function fileCount(zip) {
 }
 
 /**
- * "14 fichiers · 312 Ko": the archive in one line (the size is that of the archive).
  * @param {Partial<Zip> | null | undefined} zip
  * @param {number} [size]
  */
@@ -316,12 +236,7 @@ export function zipSummary(zip, size) {
   return [account, t].filter(Boolean).join(' · ');
 }
 
-/**
- * The list of an archive arranged for the eye: a group per first-level folder (`{ name:
- * 'salon/', files, n }`), root files after (`{ name, size, encrypted, suspect }`), in
- * archive order. The path of a filed file is said from its folder.
- * @param {Partial<ZipEntry>[] | null | undefined} list
- */
+/** @param {Partial<ZipEntry>[] | null | undefined} list */
 export function zipTree(list) {
   /** @type {Map<string, TreeGroup>} */
   const groups = new Map();
@@ -348,18 +263,17 @@ export function zipTree(list) {
   return { folders: out, root };
 }
 
-/** "8 fichiers", "1 fichier", "vide". @param {number} n */
+/** Files label. @param {number} n */
 export function filesLabel(n) {
   return n ? tn('pieces.files', n) : tp('pieces.empty');
 }
 
-/** What an archive line flags: encrypted, suspicious path. @param {TreeFile} f */
+/** Marks. @param {TreeFile} f */
 export function entryMarks(f) {
   return [f.encrypted ? tp('pieces.encrypted') : null, f.suspect ? tp('pieces.suspicious_path') : null].filter(Boolean);
 }
 
 /**
- * Canonical attachment display name (`name` with legacy `nom` fallback).
  * @param {{ name?: string, nom?: string } | null | undefined} attachment
  * @returns {string}
  */
@@ -368,7 +282,6 @@ export function attachmentName(attachment) {
 }
 
 /**
- * Canonical attachment byte size (`size` with legacy `size_bytes` / `taille` fallback).
  * @param {{ size?: number, size_bytes?: number, taille?: number } | null | undefined} attachment
  * @returns {number}
  */
@@ -378,15 +291,12 @@ export function attachmentSize(attachment) {
 }
 
 /**
- * Canonical attachment author (`author` with legacy `auteur` fallback).
  * @param {{ author?: unknown, auteur?: unknown } | null | undefined} attachment
  * @returns {unknown}
  */
 export function attachmentAuthor(attachment) {
   return (attachment && (attachment.author || attachment.auteur)) || null;
 }
-
-/** How many files of a folder show before "… N others". */
 
 export {
   SEEN_FILES, readCarrier, isAgentSketchLine, noCarrierText, displayOf, lineKind, lineHead, lineLabel, singleAttachment, isDeckCarrierBubble, GROUP_GAP_MS, CARRIER_MERGE_WINDOW_MS, normalizeMessageFile, messageFiles, filesHeldBy, isHumanAuthor, isCarrierMessage, canMergeCarrierIntoText, groupHumanCarriers, isStandaloneCarrier, continuationOf, readDisplay, carrierSummary, pendingAttachments,

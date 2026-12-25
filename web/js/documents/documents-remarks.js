@@ -1,12 +1,3 @@
-/*
- * Odea v2 — documents-remarks.js:
- * Document layer reading utilities: wide-block horizontal scroll affordance
- * (`setAffordanceScroll`), permanent deposit deletion confirmation (`suppression`),
- * Markdown download (`downloadMarkdown`), document remark composer (`composeRemark`),
- * and document remarks thread loader/refresher (`loadRemarks`, `refreshRemarks`).
- *
- * Native ES module, no build tool; leaf module re-exported by documents.js.
- */
 
 import { $, $$, afterAction, api, clear, errorBox, h } from '../core/core.js';
 import { missedTick } from '../core/core-pure.js';
@@ -18,17 +9,13 @@ import { tn, tp } from '../i18n/i18n-pure.js';
 import { adjustScale, hiddenParam, messageEl, renderMermaid } from '../messages/messages.js';
 
 /**
- * The document a remark is written under: its id, its thread and its date.
  * @typedef {{ id: number, thread_id: number, created_at?: string, title?: string, content?: string | null }} RemarkDoc
  */
 /**
- * A remark card: the document it belongs to is kept on the element.
  * @typedef {HTMLElement & { __doc: RemarkDoc, dataset: DOMStringMap }} RemarkCard
  */
 
 /**
- * Sets (or replays) horizontal scroll fade affordances on wide blocks of `container`
- * (tables, Mermaid diagrams, formulas, code blocks).
  * @param {HTMLElement | null | undefined} container
  */
 export function setAffordanceScroll(container) {
@@ -61,8 +48,6 @@ export function setAffordanceScroll(container) {
 }
 
 /**
- * Delete a deposit (document or attachment): button + confirmation panel calling
- * `DELETE` and invoking `after()` on success.
  * @param {number | string} tid
  * @param {import('./documents-names-pure.js').DocLine} l
  * @param {() => void} after
@@ -103,7 +88,6 @@ export function suppression(tid, l, after, { texte: text = false } = {}) {
 }
 
 /**
- * Saves the Markdown content of the document as UTF-8 via Blob download.
  * @param {RemarkDoc} d
  */
 export function downloadMarkdown(d) {
@@ -123,7 +107,7 @@ function foldedRemark() { try { return localStorage.getItem(FOLD_REM) === '1'; }
  * @param {boolean} v
  */
 function keepFold(v) {
-  try { if (v) localStorage.setItem(FOLD_REM, '1'); else localStorage.removeItem(FOLD_REM); } catch (e) { /* in memory */ }
+  try { if (v) localStorage.setItem(FOLD_REM, '1'); else localStorage.removeItem(FOLD_REM); } catch (e) {}
 }
 
 const REM_STORE = 'odea.rem.';
@@ -136,11 +120,10 @@ function remarkDraft(did) { try { return localStorage.getItem(REM_STORE + did) |
  * @param {string} v
  */
 function keepRemark(did, v) {
-  try { if (v) localStorage.setItem(REM_STORE + did, v); else localStorage.removeItem(REM_STORE + did); } catch (e) { /* in memory */ }
+  try { if (v) localStorage.setItem(REM_STORE + did, v); else localStorage.removeItem(REM_STORE + did); } catch (e) {}
 }
 
 /**
- * Foldable remark composer placed under a document in the thread layer.
  * @param {RemarkDoc} d
  */
 export function composeRemark(d) {
@@ -202,8 +185,6 @@ export function composeRemark(d) {
 }
 
 /**
- * Fetches thread messages referencing this document (`viewed_doc == d.id`) and replies to
- * them, paginating backwards up to 10 pages of 200.
  * @param {RemarkDoc} d
  * @param {import('../core/core-pure.js').ReadOptions} [opts]
  */
@@ -218,7 +199,7 @@ async function documentRemarks(d, opts) {
     read.push(...items);
     if (!items.length || !page.has_more) break;
     const oldMore = items.reduce((a, b) => (Number(a.id) < Number(b.id) ? a : b));
-    // Both dates are compared only when both are strings, as the comparison of other values was never meant.
+    // Compare created_at only when both are strings.
     if (typeof oldMore.created_at === 'string' && typeof d.created_at === 'string' && oldMore.created_at < d.created_at) break;
     before = Number(oldMore.id);
   }
@@ -236,7 +217,6 @@ async function documentRemarks(d, opts) {
 }
 
 /**
- * Places (or replaces) the list of remarks in its card by fingerprint.
  * @param {RemarkCard} card
  * @param {import('../core/core-pure.js').ReadOptions} [opts]
  */
@@ -262,9 +242,8 @@ export async function loadRemarks(card, opts) {
         + (r.items.length > count ? ` · ${tn('docs.new_replies', r.items.length - count)}` : '') : '' })),
     r.items.length
       ? h('div', { class: 'messages doc-rem-liste' }, r.items.map((m) => messageEl(
-        // The remarks are thread messages: the server sends them in the card shape that messageEl renders.
+        // Remarks are thread messages returned in CardMessage shape.
         /** @type {import('../messages/messages-card.js').CardMessage} */ (m),
-        // The same reason as for the items: the map holds the thread messages in the card shape.
         /** @type {Map<number, import('../messages/messages-card.js').CardMessage>} */ (r.byId))))
       : h('div', { class: 'faint doc-rem-empty', text: tp('docs.no_remarks_yet') }));
   setAffordanceScroll(card);

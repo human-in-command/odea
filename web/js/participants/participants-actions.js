@@ -1,10 +1,3 @@
-/*
- * Odea v2 — participants-actions.js:
- * Participant add/spawn dialog wiring, inline confirmation strips (remove, end, handoff,
- * rename, leave, orphan-end proposal), and live pulse listening state updates.
- *
- * Native ES module, no build tool; leaf module re-exported by `participants.js`.
- */
 
 /** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
 /** @typedef {import('./participants.js').ThreadView} ThreadView */
@@ -37,8 +30,6 @@ import { t as tr } from '../i18n/i18n.js';
 
 export { openNewThread };
 
-// -- spawn: the thread offer -----------------------------------------------------------
-
 /** @type {Map<number, { at: number, data: OffersData }>} by thread */
 const cacheLaunch = new Map();
 
@@ -54,9 +45,7 @@ export async function readLaunch(tid, force) {
 }
 
 /**
- * The "add..." window of one of your threads (it inherits the repository and machine of the
- * thread sessions). In a team thread, "People" also offers the people of the team and the
- * agents they lend to it (`dispo:<n>`, never a machine), read by `teamCandidates`.
+ * In a team thread, includes team members and lent agents (`dispo:<n>`, never a machine).
  * @param {ThreadView} t
  * @param {string | null} [initialDoor] the door the window opens on (`lancer`, or none)
  */
@@ -85,15 +74,12 @@ function openAdd(t, initialDoor = null) {
   }).open();
 }
 
-/** The single "+ Add" button of the participants card: it opens the window above. */
 /** @param {ThreadView} t */
 export function addButton(t) {
   return h('button', { class: 'ppl-add-btn ppl-manage ppl-launch-live', type: 'button',
     text: tr('threads.add'), title: tp('ppl.launch_or_invite'),
     onclick: () => openAdd(t, 'lancer') });
 }
-
-// -- confirmation strips ---------------------------------------------------------------
 
 /** @type {{ tid: number, el: Strip } | null} */
 let threadStrip = null;
@@ -127,11 +113,7 @@ export function setStrip(tid, el) {
   el.focusGeste();
 }
 
-/**
- * After "Close the thread": the sessions of the thread that no longer have any open thread
- * (reread from the server, after closing) are proposed for ending, in the participants card;
- * nothing checked beforehand, nothing leaves without the human's box.
- */
+// Proposes ending sessions left with no open thread after closing; nothing is pre-checked or ended without confirmation.
 /** @param {ThreadView} t */
 export async function orphelinesEndPropose(t) {
   let r;
@@ -141,10 +123,7 @@ export async function orphelinesEndPropose(t) {
   setStrip(t.id, orphelinesStrip(orphelines, { fermer: closeStrip, apres: () => { forgetSessions(); } }));
 }
 
-/**
- * The actions of a participant (agent), read when the menu opens: the effect of "end" comes
- * from GET /api/v3/ui/sessions, not from the thread view.
- */
+// Reads session actions from GET /api/v3/ui/sessions (not the thread view).
 /** @param {ThreadView} t @param {Participant} p */
 export async function participantActions(t, p) {
   const after = () => { forgetSessions(); };
@@ -185,9 +164,7 @@ export async function participantActions(t, p) {
   };
 }
 
-/**
- * The "Leave this thread?" strip: a reason field and its counter. Offered, not required.
- */
+// Reason field is offered but optional when leaving a thread.
 /** @param {ThreadView} t */
 export function leaveStrip(t) {
   const field = h('input', { type: 'text', class: 'gs-field', maxlength: CAUSE_MAX,
@@ -214,8 +191,6 @@ export function leaveStrip(t) {
   field.addEventListener('keydown', (/** @type {KeyboardEvent} */ ev) => { if (ev.key === 'Enter' && !go.disabled) go.click(); });
   return el;
 }
-
-// -- participant listening -------------------------------------------------------------
 
 /** @typedef {{ asked: Set<string>, agents: Map<string, Listening> }} ListeningRead agents by handle */
 /** @type {import('./listening-pure.js').ThreadListening<ListeningRead> | null} */
@@ -252,10 +227,7 @@ function listeningLine(handle, sessionId) {
       (answer ? `\n${answer}` : '') + (blocking ? `\n${blocking}` : '') };
 }
 
-/**
- * Sets or replaces the listening marks of the participants card, in place: the card is not
- * rebuilt, the open fold stays open, only the dot and the last line of the hover move.
- */
+// Updates listening marks in place so the open fold and card DOM stay intact.
 export function updateMarksListening() {
   const card = $('.thread-people');
   const read = listeningFor(listening, threadId);

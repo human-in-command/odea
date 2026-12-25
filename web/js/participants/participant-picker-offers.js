@@ -1,8 +1,3 @@
-/*
- * Odea v2 — participant-picker-offers.js: loading and applying launch offers,
- * candidates, quotas, arbitration and team scopes for the participant picker.
- * Native ES module, no build tool; wired through the shared context object.
- */
 
 /** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
 /** @typedef {import('./participant-picker.js').PickerContext} PickerContext */

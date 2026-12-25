@@ -1,14 +1,3 @@
-/*
- * Odea v2 — the user's interface, reactions.js:
- * reacting to a message with an emoji. When hovering a message, a button in its header opens
- * the palette of twelve (label under the hovered emoji); on phones, a long press on the
- * message; on the keyboard, "React…" in the message ⋯ menu (messages.js). The set reactions
- * show as pills under the message (emoji + number; one's own in periwinkle); a click sets or
- * removes, hovering says who reacted. Nothing is written in the thread; the author agent is
- * warned by Odea when it is set.
- *
- * Pure logic: reactions-pure.js. Native ES module, no build tool.
- */
 
 import { api, copyNotice, clear, copyText, errorBox, h } from '../core/core.js';
 import { bindMenu } from '../core/menu.js';
@@ -18,15 +7,12 @@ import { awaitingDelivery } from '../events/events-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
 
 /**
- * A message as the reactions read it: its id, its thread, its pills and its author.
  * @typedef {import('./reactions-pure.js').ReactableMessage & {
  *   id: number, thread_id: number, reactions?: import('./reactions-pure.js').ReactionPill[] | null, content?: string
  * }} Msg
  */
 
 /**
- * The open palette: its element, the header button it hangs from, its veil, its message, and the
- * menu controller.
  * @typedef {{
  *   pal: HTMLElement, ancre: HTMLElement | null, voile: HTMLElement | null, msg: HTMLElement | null,
  *   portal: boolean, ctrl: ReturnType<typeof bindMenu>
@@ -37,14 +23,12 @@ const NS_SVG = 'http://www.w3.org/2000/svg';
 const LONG_PRESS_MS = 450;
 
 /**
- * The "react" icon: a face and a "+", line style.
  * @returns {SVGSVGElement}
  */
 function reactIcon() {
   const svg = document.createElementNS(NS_SVG, 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('aria-hidden', 'true');
-  // An array of [tag, attrs] literals infers as a union of arrays; the tuple type is asserted.
   for (const [tag, attrs] of /** @type {Array<[string, Record<string, string>]>} */ ([
     ['circle', { cx: '11', cy: '12.5', r: '7.5' }],
     ['path', { d: 'M8.3 14.6c1.4 1.5 4 1.5 5.4 0' }],
@@ -63,10 +47,7 @@ function reactIcon() {
  */
 const elMessage = (mid) => document.querySelector(`.messages .msg[data-mid="${mid}"]`);
 
-// -- the pills -------------------------------------------------------------------------
-
 /**
- * One pill: its tooltip on hover or focus, and the click that sets or removes it.
  * @param {Msg} m
  * @param {import('./reactions-pure.js').ReactionPill} p
  * @returns {HTMLElement}
@@ -93,7 +74,6 @@ function pillEl(m, p) {
   return el;
 }
 
-/** The pill row of a message (empty: nothing is shown). */
 /**
  * @param {Msg} m
  * @returns {HTMLElement}
@@ -112,7 +92,6 @@ export function reactionsRow(m) {
   return rx;
 }
 
-/** The "react" button of the message header, always visible. */
 /**
  * @param {Msg} m
  * @returns {HTMLElement | null}
@@ -123,7 +102,7 @@ export function reactButton(m) {
     'aria-label': tp('rx.react_msg'), 'aria-haspopup': 'true', 'aria-expanded': 'false' },
   reactIcon());
   b.addEventListener('click', (/** @type {Event} */ ev) => { ev.stopPropagation();
-    // On touch, the wide phone palette (like the long press).
+    // Use full-width phone palette on touch devices.
     const tel = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
     const el = b.closest('.msg');
     if (tel && el) openPhone(m, el); else openPalette(m, b);
@@ -131,7 +110,6 @@ export function reactButton(m) {
   return h('span', { class: 'rx-palette-wrap' }, b);
 }
 
-/** Replaces the row of message `mid` after a change. */
 /**
  * @param {Msg} m
  */
@@ -142,13 +120,10 @@ function redraw(m) {
   }
 }
 
-// -- the action -----------------------------------------------------------------------
-
 /** @type {Set<string>} */
 const inProgress = new Set();
 
 /**
- * Sets or removes the reaction `emoji` on `m`, then redraws its row.
  * @param {Msg} m
  * @param {string} emoji
  */
@@ -173,13 +148,10 @@ async function react(m, emoji) {
   }
 }
 
-// -- the palette ----------------------------------------------------------------------
-
 /** @type {OpenPalette | null} */
 let open = null;
 
 /**
- * Closes the open palette and gives the focus back to its header button when asked.
  * @param {boolean} [restoreFocus]
  */
 function closePalette(restoreFocus = false) {
@@ -198,8 +170,6 @@ function closePalette(restoreFocus = false) {
 }
 
 /**
- * Full emoji panel by categories with quick search, reused in the message reaction palette
- * AND in the `😊` button of the chat composer (`composer.js`).
  * @param {{ onChoice?: (emoji: string, label: string) => void, dejaPoses?: string[] }} [opts]
  */
 export function emojisPickerEl({ onChoice, dejaPoses: alreadySet = [] } = {}) {
@@ -258,8 +228,6 @@ export function emojisPickerEl({ onChoice, dejaPoses: alreadySet = [] } = {}) {
 }
 
 /**
- * The palette of a message: the quick set, the "+" that opens the full panel, and on phones
- * the copy and quote buttons are appended by the caller.
  * @param {Msg} m
  * @param {boolean} tel
  * @param {(() => void) | undefined} [onResize]
@@ -316,7 +284,6 @@ function paletteEl(m, tel, onResize) {
 }
 
 /**
- * Places the palette next to its target, in the viewport.
  * @param {HTMLElement} palette
  * @param {HTMLElement} target
  * @param {string} align
@@ -338,24 +305,16 @@ function positionPalette(palette, target, align) {
   palette.dataset.placement = pos.placement;
 }
 
-/**
- * Opens the palette of message `m`, anchored to `anchor` (the header button, or "+" of the pills).
- * `anchor` absent: falls back to the header button (from the ⋯ menu).
- * Mounted on `document.body` with fixed positioning so it is never clipped by the scrolling
- * message container.
- */
+// Mount on document.body with fixed positioning so the scrolling thread container never clips it.
 /**
  * @param {Msg} m
  * @param {HTMLElement} [anchor]
  */
 export function openPalette(m, anchor) {
-  // closest() returns Element | null; the message is used as an HTMLElement.
   const el = /** @type {HTMLElement | null} */ ((anchor && anchor.closest('.msg')) || elMessage(m.id));
   if (!el) return;
-  // querySelector returns Element; offsetParent is an HTMLElement property.
   const target = /** @type {HTMLElement | null} */ (anchor || el.querySelector(':scope > .msg-head .rx-add'));
-  // Without hover (phones), the header button is hidden: the palette opens as on a long
-  // press (fallback of the ⋯ menu).
+  // Without hover (touch screens), fall back to the full-width phone sheet.
   if (!target || !target.offsetParent) { openPhone(m, el); return; }
   if (open && open.ancre === target) { closePalette(); return; }
   closePalette();
@@ -393,16 +352,10 @@ export function openPalette(m, anchor) {
   ctrl.open({ trigger: target, focus: true });
 }
 
-// The text copied by "Copy the text", per displayed message (set by longPress; messages.js
-// computes it, without cyclic import).
+// WeakMap avoids cyclic import with messages.js while letting longPress copy computed text.
 /** @type {WeakMap<Element, string>} */
 const aCopy = new WeakMap();
 
-/**
- * On phones: the message raised above an overlay, the palette above.
- * Under the emojis, "Copy the text": the long press, a native selection gesture, opens the
- * palette here, so copying goes through it.
- */
 /**
  * @param {Msg} m
  * @param {HTMLElement} el
@@ -425,8 +378,7 @@ function openPhone(m, el) {
       copyNotice(ok);
     });
     palette.appendChild(b);
-    // "Reply quoting": the selection made in this message (the long press sets it), else the
-    // whole message; thread.js prepares the reply (event, without cyclic import).
+    // Dispatch event to thread.js instead of importing it (cycle guard).
     const s = getSelection();
     const chosen = s && !s.isCollapsed && s.rangeCount
       && el.contains(s.getRangeAt(0).commonAncestorContainer) ? s.toString() : '';
@@ -460,10 +412,6 @@ function openPhone(m, el) {
 }
 
 /**
- * A long press (finger only) on a message opens the palette; `texte`: what its "Copy the
- * text" copies.
- */
-/**
  * @param {HTMLElement} el
  * @param {Msg} m
  * @param {string} [text]
@@ -475,11 +423,10 @@ export function longPress(el, m, text) {
   let timer = null;
   /** @type {number[] | null} */
   let departure = null;
-  let swallow = false;   // the click following the lifted finger does not close the palette
+  let swallow = false; // Swallow click after long-press lift so it does not close the palette.
   const cancel = () => { clearTimeout(timer); timer = null; };
   el.addEventListener('pointerdown', (ev) => {
     swallow = false;
-    // ev.target is EventTarget; closest() exists on Element only.
     if (ev.pointerType !== 'touch' || /** @type {Element} */ (ev.target).closest('a, button, input, textarea, .rx-palette')) return;
     departure = [ev.clientX, ev.clientY];
     cancel();
@@ -498,12 +445,6 @@ export function longPress(el, m, text) {
   el.addEventListener('contextmenu', (ev) => { if (open && open.msg === el) ev.preventDefault(); });
 }
 
-// -- at the thread heartbeat ------------------------------------------------------------
-
-/**
- * `carte`: the pills of the whole thread (`reactions` at the top of a page, id -> pills).
- * Redraws only the rows that change; `byId` keeps the messages up to date.
- */
 /**
  * @param {HTMLElement} box
  * @param {Record<number, import('./reactions-pure.js').ReactionPill[] | undefined>} card
@@ -513,9 +454,7 @@ export function followReactions(box, card, byId) {
   /** @type {Map<number, string>} */
   const displayed = new Map();
   for (const rx of box.querySelectorAll('.msg[data-mid] > .rx')) {
-    // querySelectorAll gives Element; dataset is an HTMLElement property.
     const row = /** @type {HTMLElement} */ (rx);
-    // parentElement is typed nullable; a reaction row always sits inside its message, so null is dropped.
     displayed.set(Number(/** @type {HTMLElement} */ (row.parentElement).dataset.mid), row.dataset.sig || '');
   }
   for (const id of toRedraw(displayed, card)) {
@@ -525,10 +464,8 @@ export function followReactions(box, card, byId) {
     if (open && open.msg && Number(open.msg.dataset.mid) === id) continue;
     redraw(m);
   }
-  // A system pill has no reaction row; the ⏳ line takes its "delivered ✅" tag when the
-  // session reacts to it.
+  // System waiting_turn pills show a delivered tag once the target session reacts.
   for (const el of box.querySelectorAll('.msg-sys.evt-waiting_turn[data-mid], .msg-sys.evt-attente_tour[data-mid]')) {
-    // querySelectorAll gives Element; dataset is an HTMLElement property.
     const id = Number(/** @type {HTMLElement} */ (el).dataset.mid);
     const m = byId.get(id);
     const text = el.querySelector('.msg-sys-x');

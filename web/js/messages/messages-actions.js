@@ -1,11 +1,3 @@
-/*
- * Odea v2 — messages-actions.js:
- * Per-message menus (`menuPoints`), permanent erasure dialog (`eraseWindow`), message
- * hiding/unhiding, legacy delete confirmation, withdrawn-question reduced cards, and
- * quick-reply controls.
- *
- * Native ES module, no build tool; wired by messages.js.
- */
 
 import { $$, api, clear, copyNotice, copyText, errorBox, h, when } from '../core/core.js';
 import { openDialog } from '../core/dialog.js';
@@ -20,22 +12,16 @@ import { openPalette } from './reactions.js';
 import { canReact } from './reactions-pure.js';
 
 /**
- * A message as the actions read it: a thread line of the page (the contract's shape, see
- * `ThreadLine`), plus the local fields of a message not yet sent.
  * @typedef {import('../events/events-shared-pure.js').ThreadLine & {
  *   _local?: boolean, _localState?: string, viewed_doc?: number, removal_reason?: string
  * }} Msg
  */
 
 /**
- * A line of a `menuPoints` menu: `libelle` its label, `titre` its tip, `agir` its action;
- * `danger` puts it at the bottom, after a line.
  * @typedef {{ libelle: string, titre?: string, agir: () => unknown, danger?: boolean }} MenuItem
  */
 
 /**
- * What the actions use from the message list (`messages.js`): the messages of the page, and
- * how a message, its reply line and its elements are drawn.
  * @typedef {{
  *   getMsgsById: () => Map<number, Msg>,
  *   authorName: (author: unknown) => string,
@@ -49,8 +35,6 @@ import { canReact } from './reactions-pure.js';
  */
 
 /**
- * The state the actions share, per page: the threads whose hidden messages are shown, the
- * messages hidden here, the viewer's participation and open threads.
  * @typedef {{
  *   deps: ActionsDeps, seenHidden: Set<number>, hereHidden: Set<number>,
  *   participationList: Map<number, boolean>, openThreads: Map<number, boolean>
@@ -76,12 +60,10 @@ function setQuestionHidden(id, yes) {
   try {
     if (yes) l.push(id);
     localStorage.setItem(HIDDEN_Q, JSON.stringify(l));
-  } catch (e) { /* in memory */ }
+  } catch (e) {}
 }
 
 /**
- * The text copied by "Copy the text": the Markdown source, without the agents line of an
- * attachment; '' for a secret.
  * @param {Msg} m
  * @returns {string}
  */
@@ -90,8 +72,6 @@ export function messageText(m) {
 }
 
 /**
- * A discreet `...` menu: `items` { libelle, titre, agir, danger }; the `danger` actions go at
- * the bottom, after a line. Shared with the file grid (documents-screen.js).
  * @param {MenuItem[]} items
  * @param {string} tagLabel
  * @returns {HTMLElement}
@@ -117,9 +97,6 @@ export function menuPoints(items, tagLabel) {
 }
 
 /**
- * The "Erase permanently..." window (message, attachment, document): says it is irreversible
- * and reserved for secrets; the reason is mandatory, the button stays inactive without it.
- * `apres(response)` once erased.
  * @param {{ genre: string, nom: string, chemin: string, apres: (out: unknown) => void, rangeable: boolean }} options
  */
 export function eraseWindow({ genre: kind, nom: name, chemin: filePath, apres: after, rangeable: fileable }) {
@@ -165,7 +142,6 @@ export function eraseWindow({ genre: kind, nom: name, chemin: filePath, apres: a
 }
 
 /**
- * Builds per-instance message visibility, quick-reply, withdrawal, delete, and menu helpers.
  * @param {ActionsDeps} deps
  */
 export function createMessageActions(deps) {
@@ -213,7 +189,6 @@ function viewHidden(A, tid) { return A.seenHidden.has(tid); }
 function hiddenParam(A, tid) { return A.seenHidden.has(tid) ? '&hidden=true' : ''; }
 
 /**
- * Shows or hides the hidden messages of a thread.
  * @param {ActionsState} A
  * @param {number} tid
  */
@@ -275,7 +250,6 @@ function quickReplyButton(A, m) {
 }
 
 /**
- * The line that stands for a withdrawn question the viewer has hidden.
  * @param {ActionsState} A
  * @param {Msg} m
  * @returns {HTMLElement}
@@ -294,7 +268,6 @@ function hiddenQuestionLine(A, m) {
 }
 
 /**
- * The zone under a withdrawn question: who withdrew it, when, why, and the two links.
  * @param {ActionsState} A
  * @param {Msg} m
  * @param {{ qui?: string | null, raison?: string | null } | null | undefined} withdrawal
@@ -331,7 +304,6 @@ function withdrawalZoneEl(A, m, withdrawal) {
 }
 
 /**
- * The reduced card of a withdrawn question.
  * @param {ActionsState} A
  * @param {Msg} m
  * @param {Map<number, Msg>} byId
@@ -347,7 +319,6 @@ function retreatCardEl(A, m, byId, withdrawal, { cls, style, av }) {
 }
 
 /**
- * The legacy delete control of a question: a button that opens a confirmation with a reason.
  * @param {ActionsState} A
  * @param {Msg} m
  * @returns {{ bouton: HTMLElement, panneau: HTMLElement }}
@@ -370,10 +341,7 @@ function deleteControl(A, m) {
     btnOk.disabled = true;
     try {
       const q = cause.value.trim() ? `?reason=${encodeURIComponent(cause.value.trim())}` : '';
-      // The DELETE route is the hide route (HandleDeleteOrHideMessage): it answers a partial
-      // hidden-response, which deleteControl shows on its own, while hide() merges it into the
-      // message. The generated type describes the partial answer, not the message stored here:
-      // left untyped until that route's answer is settled.
+      // DELETE shares the hide route and returns a partial hidden-response, not a full message; left untyped.
       const out = await api('DELETE', `/api/v3/threads/${m.thread_id}/messages/${m.id}${q}`);
       const msgsById = A.deps.getMsgsById();
       msgsById.set(out.id, out);
@@ -390,7 +358,6 @@ function deleteControl(A, m) {
 }
 
 /**
- * Redraws every place a message is shown, with its current state.
  * @param {ActionsState} A
  * @param {Msg} m
  */
@@ -399,19 +366,15 @@ function replaceMessage(A, m) {
   msgsById.set(m.id, m);
   for (const old of document.querySelectorAll(`[data-mid="${m.id}"]`)) {
     if (!old.isConnected || !old.closest('.messages')) continue;
-    // closest() returns Element | null; the line is used as an HTMLElement (dataset, replaceWith).
     const line = /** @type {HTMLElement | null} */ (old.closest('[data-groupe]'));
     if (line) {
-      // dataset values are typed string | undefined; the matched line always carries data-groupe.
       const next = /** @type {string} */ (line.dataset.groupe).split(',').map((id) => msgsById.get(Number(id))).filter(Boolean);
-      // filter(Boolean) does not narrow away undefined from msgsById.get, so the list is asserted to Msg[].
       line.replaceWith(...A.deps.renderElementsOf(/** @type {Msg[]} */ (next), msgsById));
     } else old.replaceWith(A.deps.renderMessageEl(m, msgsById));
   }
 }
 
 /**
- * Shows a refusal under the message it concerns (not for an expired session).
  * @param {Msg} m
  * @param {{ status?: number }} e
  */
@@ -424,7 +387,6 @@ function sayRefusal(m, e) {
 }
 
 /**
- * Hides a message for this viewer (or restores it).
  * @param {ActionsState} A
  * @param {Msg} m
  * @param {boolean} yes
@@ -441,13 +403,12 @@ async function hide(A, m, yes) {
 }
 
 /**
- * The name of whoever hid a message.
  * @param {ActionsState} A
  * @param {Msg} m
  * @returns {string}
  */
 function hider(A, m) {
-  // m.author is either a handle record or a plain name, as the message carries it; both forms are read below.
+  // m.author can be a handle record or a plain string.
   const author = /** @type {{ handle?: string } | string | null | undefined} */ (m.author);
   const authorHandle = author && typeof author === 'object'
     ? author.handle
@@ -456,7 +417,6 @@ function hider(A, m) {
 }
 
 /**
- * The line that stands for a hidden message, with its restore when it was hidden here.
  * @param {ActionsState} A
  * @param {Msg} m
  * @returns {HTMLElement}
@@ -473,7 +433,6 @@ function hiddenLine(A, m) {
 }
 
 /**
- * The head of the shown hidden messages of a thread.
  * @param {ActionsState} A
  * @param {Msg} m
  * @returns {HTMLElement}
@@ -486,7 +445,6 @@ function hiddenHead(A, m) {
 }
 
 /**
- * The `...` menu of a message: reply, react, copy, hide, erase, as far as they apply.
  * @param {ActionsState} A
  * @param {Msg} m
  * @param {boolean} human
@@ -516,7 +474,6 @@ function menuMessage(A, m, human) {
   if (m.author && A.participationList.get(m.thread_id) !== false) {
     items.push({ libelle: tp('msg.erase_dots'), danger: true, titre: tp('msg.erase_tip'),
       agir: () => eraseWindow({ genre: 'message', nom: '', chemin: erasePath(m.thread_id, 'message', m.id), rangeable: human && !m.hidden,
-        // eraseWindow types the server output as unknown; it is spread into a message, so it is asserted to an object.
         apres: (out) => replaceMessage(A, { ...m, ...(/** @type {object} */ (out)), thread_id: m.thread_id }) }) });
   }
   return items.length ? menuPoints(items, tp('msg.actions_on_message')) : null;

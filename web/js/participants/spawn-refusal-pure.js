@@ -1,17 +1,9 @@
 // @ts-check
 
-/*
- * Odea v2 — spawn-refusal-pure.js: pure rendering of the launch refusals and
- * failures a thread shows (spawn_refused, enriched launch_failed). The reason
- * of an owner's tool decision, or of a launch with no usable model, arrives as
- * a code with the tool and the machine as data (#971); the sentence is written here, in the interface's language.
- * Any other reason is shown as received.
- *
- * Pure logic (neither DOM nor network).
- */
+// Tool-decision and missing-model refusals arrive as reason codes with tool/machine data (#971)
+// so sentences render in the UI language; unknown reasons pass through as received.
 
 /**
- * The data of a refused or failed launch shown in a thread.
  * @typedef {object} RefusalData
  * @property {string} [state]
  * @property {string} [role]
@@ -51,7 +43,6 @@ export function formatSpawnRefusalHeadline(d) {
   return headline;
 }
 
-/** The exhausted-subscription sentence (#912, #1039): label/tool as data, remedy included. */
 /** @param {RefusalData} d */
 function exhaustedFailureText(d) {
   const main = tp('ev.account_exhausted', { label: String(d.label || d.provider || '').trim(), outil: String(d.tool || '').trim() });
@@ -62,7 +53,6 @@ function exhaustedFailureText(d) {
   return main;
 }
 
-/** The cause of a failure, then what to do when Odea knows it. */
 /** @param {RefusalData} d */
 export function failureReason(d) {
   const reason = String(d.reason || '').trim();
@@ -70,9 +60,7 @@ export function failureReason(d) {
     const what = tp('ev.sign_in_again', { outil: d.tool || '', suite: d.machine ? tp('ev.on_machine', { machine: d.machine }) : '' });
     return reason ? `${reason}. ${what}` : what;
   }
-  // A known launch refusal: the sentence comes from the code, with its facts
-  // as data and the remedy in the interface language (#1039); the raw reason
-  // stays only for a code the interface does not know.
+  // Known codes render in the UI language with remedy (#1039); unknown codes pass through raw.
   const code = String(d.reason_code || '').trim();
   if (code === 'tool_to_confirm' || code === 'tool_excluded' || code === 'no_usable_model') {
     return tp(`ev.${code}`, { outil: d.tool || '', machine: d.machine || '' });
@@ -87,13 +75,7 @@ export function failureReason(d) {
   return reason;
 }
 
-/**
- * The interface-language sentence (with remedy) of a synchronous launch
- * refusal, from its code and structured details; null when the code is not
- * one the interface translates (#1039). `err`: the `api()` error
- * (`{status, body}`); `body`: what was sent (`machine`, `tool`, `repository`);
- * `approveHere`: a button next to the sentence approves the project and launches again.
- */
+// Synchronous launch refusal sentence in the UI language, or null if unknown (#1039).
 /**
  * @param {{ body?: object | null } | null | undefined} err
  * @param {object | null} [body]
@@ -127,10 +109,7 @@ export function launchRefusalText(err, body, approveHere) {
   return null;
 }
 
-/**
- * #1007: the refusals a launch chain collected before its start or its final failure,
- * rendered as a list ("grok a refusé : quota exhausted"), or '' when there are none.
- */
+// #1007: formats prior refusals collected along a launch chain.
 /** @param {{ refusals?: unknown } | null | undefined} d */
 export function chainRefusalList(d) {
   const refusals = /** @type {NonNullable<RefusalData['refusals']>} */ (d && Array.isArray(d.refusals) ? d.refusals : []);

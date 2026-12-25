@@ -1,14 +1,3 @@
-/*
- * Odea v2 — participant-picker-models.js: the launch lines of the participant picker
- * modal (see participant-picker.js).
- *
- * Owns the quota and arbitration reads (cached at module level), the chosen
- * lines of the modal ("Selected" chips data), the embedded spawn draft and the
- * request value built from the lines.
- *
- * Native ES module, no build tool; wired by participant-picker.js through a
- * shared context object.
- */
 
 /** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
 /** @typedef {import('./participant-picker-pure.js').Draft} Draft */
@@ -21,12 +10,10 @@
 /** @typedef {Reply<'GET /api/v3/ui/model-selection'>} Arbitration */
 
 /**
- * The draft of the "Spawn" door or a line of a new session: what a launch is made from.
  * @typedef {Draft | Line} LaunchSpec
  */
 
 /**
- * What `createModels` adds to the context.
  * @typedef {object} ModelsApi
  * @property {(l: { machine: string, tool: string }) => LaunchOffer | null} offerOf
  * @property {(tool: string) => boolean} deprecatedTool
@@ -62,7 +49,6 @@ let cacheQuotas = { lu: 0, comptes: [], unread: [] };
 /** @type {{ lu: number, vue: Arbitration | null }} */
 let arbitrationCache = { lu: 0, vue: null };
 
-/** The last quotas read, reused as the first paint of a new window. */
 export function cachedQuotas() {
   return cacheQuotas.comptes;
 }
@@ -71,7 +57,6 @@ export function cachedQuotasUnread() {
   return cacheQuotas.unread;
 }
 
-/** The last arbitration view read, reused as the first paint of a new window. */
 export function cachedArbitration() {
   return arbitrationCache.vue;
 }
@@ -149,7 +134,7 @@ function createLineEdits(ctx) {
 
   /** @type {ModelsApi['setLine']} */
   function setLine(line) {
-    const l = /** @type {Line} */ (line); // numbered just below
+    const l = /** @type {Line} */ (line);
     l.id = ++lineNumber;
     l.error = l.error || null;
     l.approval = l.approval || null;
@@ -180,8 +165,6 @@ function createLineEdits(ctx) {
     ctx.paintAll();
   }
 
-  // A launch refused with 409 account_exhausted: the line keeps the server's
-  // `why` and offers to launch anyway with confirm_exhausted: true.
   /** @type {ModelsApi['markExhausted']} */
   function markExhausted(id, why) {
     const l = lines.find((x) => x.id === id);

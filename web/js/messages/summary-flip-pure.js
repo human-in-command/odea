@@ -1,29 +1,12 @@
-/*
- * Odea v2 — the user's interface, summary-flip-pure.js:
- * Pure eligibility rules, session-scoped expand state store, keyboard helpers, and
- * scroll-restoration guard for long agent messages with a summary (Hybrid A + C:
- * inline accordion with sticky bar + Focus reading sheet): from 2,500 characters on
- * desktop (900 px wide or more), from 1,500 below.
- *
- * DOM-free ES module tested directly with `node --test`.
- */
-
 // @ts-check
 
-/** Fold threshold under the desktop breakpoint, in characters. */
 export const SUMMARY_FLIP_THRESHOLD = 1500;
-/** Fold threshold from the desktop breakpoint, in characters (GH #406): a wide screen shows
- *  a message in full where a narrow one folds it behind a click. */
+// Wide screens show more inline before folding (GH #406); matches odea.css 900px breakpoint.
 export const SUMMARY_FLIP_DESKTOP_THRESHOLD = 2500;
-/** Width of the window, in CSS pixels, from which the desktop threshold applies: the
- *  desktop breakpoint of `odea.css` (`@media (min-width: 900px)`). */
 export const SUMMARY_FLIP_DESKTOP_MIN_WIDTH = 900;
 export const SUMMARY_FLIP_STORAGE_KEY = 'odea.summaryFlipExpanded';
 export const SUMMARY_FLIP_MAX_STORED = 500;
 
-/**
- * Type contracts for the summary-flip helpers.
- */
 /**
  * @typedef {object} FlipRecipient
  * @property {string} [agent_type]
@@ -73,7 +56,6 @@ export const SUMMARY_FLIP_MAX_STORED = 500;
  */
 
 /**
- * Counts Unicode code points (matches Go's utf8.RuneCountInString).
  * @param {unknown} text
  * @returns {number}
  */
@@ -82,9 +64,8 @@ export function charLength(text) {
   return Array.from(text).length;
 }
 
+// Messages addressed to the viewer are never collapsed.
 /**
- * Returns true if the message is explicitly addressed to the current viewer (human).
- * Cards addressed to the viewer are never collapsed into a summary card.
  * @param {FlipMessage | null | undefined} msg
  * @param {FlipViewer | null | undefined} viewer
  * @returns {boolean}
@@ -127,9 +108,6 @@ export function isAddressedToViewer(msg, viewer) {
 }
 
 /**
- * The fold threshold for a window `width` CSS pixels wide (GH #406): 2,500 characters from
- * the desktop breakpoint of `odea.css`, 1,500 below. A width that is not a number (no
- * window to measure) takes the lower one.
  * @param {number | undefined} width
  * @returns {number}
  */
@@ -140,13 +118,6 @@ export function summaryFlipThreshold(width) {
 }
 
 /**
- * Reports whether a message should be rendered as a flippable summary card:
- * - normal agent message (`kind === 'message'`, author is not human)
- * - not deleted, hidden, withdrawn, secret, local, or carrying request/question metadata
- * - not addressed to the viewer
- * - carries a non-empty `summary`
- * - visible text length strictly exceeds the threshold: `opts.threshold` when given, else
- *   the one of `opts.width`, the width of the window in CSS pixels (`summaryFlipThreshold`)
  * @param {FlipMessage | null | undefined} msg
  * @param {FlipEligibilityOpts} [opts]
  * @returns {boolean}
@@ -168,7 +139,6 @@ export function isSummaryFlipEligible(msg, opts = {}) {
 }
 
 /**
- * Reports whether a keyboard event key should trigger opening a collapsed summary card.
  * @param {unknown} key
  * @returns {boolean}
  */
@@ -177,8 +147,6 @@ export function shouldFlipOnKey(key) {
 }
 
 /**
- * Reports whether collapsing an expanded summary accordion should smoothly scroll the
- * message back into view (when the message top has scrolled above its scroll container).
  * @param {unknown} cardTop
  * @param {unknown} containerTop
  * @returns {boolean}
@@ -190,8 +158,6 @@ export function shouldCollapseRestoreScroll(cardTop, containerTop) {
 }
 
 /**
- * Creates a session-scoped store tracking which message IDs are currently flipped to full text.
- * Uses `storage` (e.g. `sessionStorage`) when available, with a silent in-memory fallback.
  * @param {FlipStorage | null} storage
  * @param {string} key
  * @returns {SummaryFlipStore}
@@ -211,7 +177,6 @@ export function createSummaryFlipStore(storage = null, key = SUMMARY_FLIP_STORAG
         }
       }
     } catch {
-      // Ignore corrupt storage; keep in-memory state.
     }
   }
 
@@ -224,7 +189,6 @@ export function createSummaryFlipStore(storage = null, key = SUMMARY_FLIP_STORAG
         : list;
       storage.setItem(key, JSON.stringify(bounded));
     } catch {
-      // Ignore quota / privacy errors; in-memory state remains authoritative for this tab.
     }
   }
 
@@ -248,7 +212,7 @@ export function createSummaryFlipStore(storage = null, key = SUMMARY_FLIP_STORAG
       if (k == null) return false;
       const next = !!value;
       if (next) {
-        expanded.delete(k); // refresh insertion order for LRU bounding
+        expanded.delete(k); // Refresh insertion order for LRU bounding.
         expanded.add(k);
       } else {
         expanded.delete(k);

@@ -49,9 +49,7 @@ export function readKind(v) {
   return n > 1 ? 'assemblage' : 'document';
 }
 
-/**
- * Both names are masculine: the French agreements ("archivé", "tranché", "lu") do not change.
- */
+// Both nouns are masculine, so French agreement rules match.
 export const WORDS = {
   document: {
     get noun() { return tp('docs.kind_document'); }, get Noun() { return tp('docs.w_doc_Nom'); },
@@ -107,9 +105,7 @@ export function documentSign(natureKind, toReview, seen, kind) {
   const name = (kind === 'document' || kind === 'assemblage') ? kind : natureKind === 'decide' ? 'assemblage' : 'document';
   const said = tp(`docs.kind_${name}`);
   if (natureKind !== 'decide' && !seen?.answered) {
-    // Opening no longer files; "read" once the human has filed it (`state` of GET
-    // /api/v3/ui/documents, `human_state` of a read document). An older server, without a
-    // state: the visit, as before.
+    // Opening no longer files; "read" requires explicit filing (or seen_at on older servers).
     const humanState = seen && recordOf(seen.human_state);
     const state = seen && (seen.state || (humanState && humanState.state));
     const seenAndFiled = state ? state === 'filed' : !!(seen && seen.seen_at);
@@ -118,8 +114,7 @@ export function documentSign(natureKind, toReview, seen, kind) {
     }
     return { label: tp('docs.sign_lire'), classe: 'lire', aide: tp('docs.sign_lire_tip', { nom: said }) };
   }
-  // The answer left: nothing is awaited from the human until the author delivers again. A
-  // filed line says so only when the server records an answer.
+  // Answered deck awaits nothing until redelivered; filed decks show sent only if answered.
   const human = seen && recordOf(seen.human_state);
   const filed = !!seen && (seen.state || (human && human.state)) === 'filed';
   const sent = !!seen && (!!seen.answered || (seen.deck_state === 'reviewed' && !filed));
@@ -143,8 +138,8 @@ const WHATS_NEW = [
   ['replies', 'docs.new_replies'],
 ];
 
+// Empty string means no changes; drives the "modified" badge.
 /**
- * An empty string means no change: the "modified" sign depends on it.
  * @param {unknown} n
  * @returns {string}
  */
@@ -185,8 +180,8 @@ export function lineHelp(line) { return `${line.title} — ${lineSignOf(line).ai
  */
 export function signClass(line) { return lineSignOf(line).classe; }
 
+// Older servers omit nature; genre only exists on card lines.
 /**
- * An API document without `nature` (older server) is not a reading: `genre` only exists on a card line.
  * @param {DocLine | null | undefined} x
  * @returns {boolean}
  */
@@ -203,8 +198,8 @@ export function finishedLabel() { return tp('docs.done_btn'); }
 /** @returns {string} */
 export function doneHelp() { return tp('docs.done_tip'); }
 
+// Top-level state wins over thread-human human_state.
 /**
- * Their own list wins over `human_state`, the thread's human, which agents read.
  * @param {DocLine | null | undefined} l
  * @returns {{ state: string, comment: string | null, filed_at: string | null } | null}
  */
@@ -244,8 +239,8 @@ export function openingRef(documentId, deckId) {
   return null;
 }
 
+// Older servers send both lists until decks carry nature.
 /**
- * An older server still sends the double list (Markdown and decks) until the decks carry `nature`.
  * @param {Array<DocLine | null | undefined> | null | undefined} decks
  * @returns {boolean}
  */

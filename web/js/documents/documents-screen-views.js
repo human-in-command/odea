@@ -1,11 +1,3 @@
-/*
- * Odea v2 — the user's interface, documents-screen-views.js: detail views mounted inside
- * the thread document layer managed by documents-screen.js — Markdown document reading
- * (with remarks, pin/archive controls and read-only reopen banner) and the grid of files
- * exchanged in the thread.
- *
- * Native ES module, no build tool; imported lazily through documents-screen.js.
- */
 
 import { tp } from '../i18n/i18n-pure.js';
 import { $, api, clear, errorBox, h, navigate, doSessionName, when } from '../core/core.js';
@@ -36,8 +28,6 @@ import { readableSize } from '../attachments/attachments-pure.js';
  * @typedef {{ ctx: ViewsCtx, tid: number, id: number, actionError: HTMLElement }} MarkdownView
  */
 /**
- * The layer of a thread's document, as documents-screen.js keeps it. The views set `archivees`
- * (the archived-files filter) and read `fil` (the thread) on it.
  * @typedef {object} DocLayer
  * @property {number} tid
  * @property {string} ref
@@ -57,8 +47,6 @@ import { readableSize } from '../attachments/attachments-pure.js';
  * @property {boolean} [archivees]
  */
 /**
- * What the views need from documents-screen.js: its layer, the read of the thread, whether the
- * human takes part in it, the input check of the discreet poll, the reopen banner and the entry point.
  * @typedef {object} ViewsCtx
  * @property {() => DocLayer | null} getLayer
  * @property {(tid: number) => Promise<ThreadRead>} readThread
@@ -68,11 +56,7 @@ import { readableSize } from '../attachments/attachments-pure.js';
  * @property {(tid: number, ref: string) => void} openDocumentsScreen
  */
 
-// -- a Markdown document: reading, remarks on the right --------------------------------------
-
 /**
- * Mounts the Markdown document `id` of the layer: its reading, its remarks, its archive and pin
- * controls. A document of a review deck navigates to the deck's layer instead.
  * @param {ViewsCtx} ctx
  * @param {number} id
  */
@@ -94,16 +78,14 @@ export async function mountMarkdown(ctx, id) {
   const activeAfterFetch = ctx.getLayer();
   if (!activeAfterFetch || activeAfterFetch.tid !== tid || activeAfterFetch.ref !== `d${id}`) return;
   rememberRefs(d && d.refs, d && d.content ? [d.content] : []);
-  // The old number opens the document through `deck_id`.
-  // Without that field (server not deployed yet), Markdown reading stays.
+  // Redirect legacy doc IDs with deck_id to their deck view when server provides it.
   const ref = openingRef(id, d.deck_id);
   if (ref && ref !== `d${id}`) {
     navigate(layerPath(tid, ref), true);
     return;
   }
   paintMarkdown({ ctx, tid, id, actionError: h('div', { class: 'doc-archive-err', role: 'alert' }) }, d);
-  // The discreet poll of the former page: only the list of remarks.
-  // The reread carries a poll timeout: beyond it, a missed tick.
+  // Slow poll of remarks only; delayMs marks timeouts as missed ticks.
   activeAfterFetch.minuteur = registerPoll('doc-remarks', () => {
     if (ctx.getLayer() && !ctx.activeInput()) {
       const card = $('.layer-doc .doc-remarks');
@@ -117,7 +99,6 @@ export async function mountMarkdown(ctx, id) {
 }
 
 /**
- * Paints the reading of a Markdown document in its layer: the text, the remarks, the controls.
  * @param {MarkdownView} md
  * @param {DocumentDetail} doc
  */
@@ -130,8 +111,7 @@ function paintMarkdown(md, doc) {
   clear(layer.outils);
   layer.titreDoc.textContent = doc.title;
   layer.fin.appendChild(h('span', { class: 'doc-sign lire', text: tp('msg.to_read') }));
-  // No more "Delete": the document is archived (⋯, "I'm done"); "Erase permanently…"
-  // for a secret sits at the bottom of ⋯.
+  // Docs are archived via "I'm done"; permanent secret erasure lives at bottom of menu.
   const mdBody = h('div', { class: 'msg-body doc-body' }, renderText(doc.content));
   const left = h('div', { class: 'doc-reading-g' },
     h('p', { class: 'doc-reading-meta', text: tp('de.posted_meta', { qui: doSessionName(doc.author), quand: when(doc.created_at), tid: doc.thread_id }) }),
@@ -174,13 +154,12 @@ function paintMarkdown(md, doc) {
         onclick: () => archiveAction(md, doc, 'archive') }));
     }
     if (archivable || human) live.outils.append(menuArchiver(md, doc, archivable, human));
-    // The remark field follows the thread composer; an archived document no longer receives writes.
+    // Remarks follow thread composer rules; archived docs are read-only.
     if (archivable && human) right.appendChild(composeRemark(doc));
   });
 }
 
 /**
- * Pins or unpins the Markdown document, then repaints it; a refusal is shown in the error line.
  * @param {MarkdownView} md
  * @param {DocumentDetail} doc
  * @param {string} action
@@ -199,7 +178,6 @@ async function pinAction(md, doc, action) {
 }
 
 /**
- * Archives or restores the Markdown document, then repaints it; a refusal is shown in the error line.
  * @param {MarkdownView} md
  * @param {DocumentDetail} doc
  * @param {string} action
@@ -218,7 +196,6 @@ async function archiveAction(md, doc, action) {
 }
 
 /**
- * The "…" menu of a Markdown document: finish, archive, and erase when a human takes part.
  * @param {MarkdownView} md
  * @param {DocumentDetail} doc
  * @param {boolean} archivable
@@ -249,7 +226,6 @@ function menuArchiver(md, doc, archivable, human) {
 }
 
 /**
- * The banner "Archived by X, on … — Restore".
  * @param {DocumentDetail | null | undefined} d
  * @param {() => void} restore
  */
@@ -263,11 +239,7 @@ function archiveBanner(d, restore) {
     b);
 }
 
-// -- the files exchanged in the thread: a plain grid ------------------------------------------
-
 /**
- * The grid also reads archived attachments (`?archived=true`), hidden by default behind
- * "Archived · N". `back`: { texte, annuler }, the return line that follows an action.
  * @param {ViewsCtx} ctx
  * @param {{ texte?: string, annuler?: () => void } | null} [back]
  */
@@ -293,13 +265,12 @@ export async function mountFiles(ctx, back) {
   const layer = ctx.getLayer();
   if (!layer || layer.tid !== tid || layer.ref !== 'files') return;
   const all = (attachments && attachments.items) || [];
-  // A server older than this feature ignores `archived`: everything is alive.
-  // Archive, restore, erase: the human taking part in the thread.
+  // Older servers ignore ?archived=true; only expose batch actions if archived_at exists.
   const batch = all.some(carriesAttachmentArchive) ? { humain: ctx.threadHuman(thread) } : null;
   const { vivantes: aliveOnes, archivees: archivedOnes } = partitionAttachments(all);
   if (!archivedOnes.length) layer.archivees = false;
   const shown = layer.archivees ? archivedOnes : aliveOnes;
-  // The thread's images become the viewer's sequence.
+  // Register visible thread images for the viewer sequence.
   recordImages(tid, shown.map((p) => ({ ...p, auteur: p.author })));
   const total = Math.max(aliveOnes.length, ((attachments && attachments.total) || 0) - archivedOnes.length);
   const account = h('p', { class: 'fich-account faint', role: 'status',
@@ -319,10 +290,6 @@ export async function mountFiles(ctx, back) {
 }
 
 /**
- * The card of a file: thumbnail for an image (click opens the thread viewer), inline player
- * for video/audio, escaped text or inline reader for supported formats, icon otherwise;
- * name, size, author, time, "Download". With `batch`, the ⋯ menu archives/restores and
- * offers "Erase permanently…".
  * @param {ViewsCtx} ctx
  * @param {number} tid
  * @param {FileLine} p
@@ -390,8 +357,6 @@ function fileCard(ctx, tid, p, batch) {
 }
 
 /**
- * The ⋯ menu of a file: Archive (a thread file; that of a review deck is archived with its
- * block), then "Erase permanently…".
  * @param {ViewsCtx} ctx
  * @param {number} tid
  * @param {FileLine} p
@@ -400,6 +365,7 @@ function fileCard(ctx, tid, p, batch) {
  */
 function fileMenu(ctx, tid, p, archivee, status) {
   /** @type {Parameters<typeof menuPoints>[0]} */ const items = [];
+  // Deck files are archived via their block, not individually.
   const archivable = !archivee && p.message_id !== null && p.message_id !== undefined;
   if (archivable) {
     items.push({ libelle: tp('de.archive'), titre: tp('de.archive_file_tip'),
@@ -412,8 +378,6 @@ function fileMenu(ctx, tid, p, archivee, status) {
 }
 
 /**
- * Archive or restore an attachment, then reread the grid; archiving leaves its return line
- * with "Cancel".
  * @param {ViewsCtx} ctx
  * @param {number} tid
  * @param {FileLine} p

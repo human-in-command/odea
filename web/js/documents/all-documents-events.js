@@ -1,14 +1,4 @@
-/*
- * Odea v2 — all-documents-events.js: the keyboard and the touch of the Documents view (the
- * clicks stay in all-documents.js). Keyboard: j/k move the cursor, x checks, e files, Enter
- * opens. On a phone, a swipe left files a line, a long press checks it, vertical scrolling
- * stays with the browser.
- *
- * The view's operations come in `ops`, built by all-documents.js: this module never imports
- * that file back.
- *
- * Native ES module, no build tool; wired by all-documents.js.
- */
+// Receives ops from all-documents.js instead of importing it back (cycle guard).
 
 import { fileable, moveItem, nextAfter, shortcut, swiped } from './all-documents-pure.js';
 
@@ -28,7 +18,6 @@ import { fileable, moveItem, nextAfter, shortcut, swiped } from './all-documents
 const LONG_PRESS_MS = 500;
 
 /**
- * The view is the displayed screen (`.view.on`, app.js), outside the locked screen.
  * @param {View} v
  */
 function active(v) {
@@ -36,7 +25,6 @@ function active(v) {
 }
 
 /**
- * The keyboard of the view.
  * @param {View} v
  * @param {EventOps} ops
  * @param {KeyboardEvent} ev
@@ -72,7 +60,6 @@ function onKeyDown(v, ops, ev) {
 }
 
 /**
- * A touch on a line starts the long-press timer, which checks it when the finger stays still.
  * @param {View} v
  * @param {EventOps} ops
  * @param {TouchEvent} ev
@@ -92,7 +79,6 @@ function onTouchStart(v, ops, ev) {
 }
 
 /**
- * A move of the finger shows the swipe of the line, when it is mostly horizontal.
  * @param {View} v
  * @param {TouchEvent} ev
  */
@@ -108,7 +94,6 @@ function onTouchMove(v, ev) {
 }
 
 /**
- * The end of a touch: a long press has checked the line already; a swipe left files it.
  * @param {View} v
  * @param {EventOps} ops
  * @param {Event} ev
@@ -128,7 +113,6 @@ function onRelease(v, ops, ev) {
 }
 
 /**
- * Connects the keyboard and the touches of the view.
  * @param {View} v
  * @param {EventOps} ops
  */

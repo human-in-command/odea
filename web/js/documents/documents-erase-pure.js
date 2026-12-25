@@ -1,15 +1,10 @@
 // @ts-check
-/*
- * Odea v2 — documents-erase-pure.js: hiding, archiving and erasing a document, a file or a message:
- * the routes, the wording of the windows and the refusals. Pure: no DOM, no network.
- */
 
 import { tp } from '../i18n/i18n-pure.js';
 import { recordOf } from './documents-names-pure.js';
 
+// Deck files have no carrier message and archive via their block instead of deleting.
 /**
- * A file deposited in a deck has no carrier message and cannot be deleted (its block is
- * archived); a document or an attachment of the thread can.
  * @param {import('./documents-names-pure.js').DocLine | null | undefined} line
  * @returns {boolean}
  */
@@ -18,14 +13,12 @@ export function deletable(line) {
 }
 
 /**
- * The button text: "Delete the document" / "Delete the image" / "Delete the file".
  * @param {import('./documents-names-pure.js').DocLine} line
  * @returns {string}
  */
 export function deleteLabel(line) { return tp('docs.delete_thing', { quoi: tp(NAMES[String(line.genre)] || 'docs.w_file_le') }); }
 
 /**
- * The confirmation question: the action is irreversible (content and file erased).
  * @param {import('./documents-names-pure.js').DocLine} line
  * @returns {string}
  */
@@ -41,21 +34,18 @@ const NAMES = { texte: 'docs.w_doc_le', image: 'docs.w_img_le', pdf: 'docs.w_fil
 const CE = { texte: 'docs.w_doc_ce', image: 'docs.w_img_ce', pdf: 'docs.w_file_ce', zip: 'docs.w_file_ce' };
 
 /**
- * Does the server carry hiding on this message?
  * @param {unknown} m
  * @returns {boolean}
  */
 export function carriesHide(m) { return !!m && typeof m === 'object' && 'hidden' in m; }
 
 /**
- * Does the server carry archiving on this attachment of the list?
  * @param {unknown} p
  * @returns {boolean}
  */
 export function carriesAttachmentArchive(p) { return !!p && typeof p === 'object' && 'archived_at' in p; }
 
 /**
- * The body of a real deletion.
  * @param {unknown} kind
  * @param {unknown} cause
  */
@@ -64,8 +54,6 @@ export function eraseBody(kind, cause) {
 }
 
 /**
- * The name of who hid: the author by their name if they hid their own, otherwise the
- * readable part of the handle (`emma@odea` → `emma`).
  * @param {unknown} par
  * @param {string | null | undefined} [authorHandle]
  * @param {string | null | undefined} [authorName]
@@ -89,7 +77,6 @@ export function hiderName(par, authorHandle, authorName) {
 }
 
 /**
- * "Message hidden by X · date"; `quand` is already the readable time.
  * @param {unknown} who
  * @param {unknown} whenAt
  * @returns {string}
@@ -99,7 +86,6 @@ export function hiddenLabel(who, whenAt) {
 }
 
 /**
- * The attachments of the list, live and archived.
  * @template {{ archived_at?: unknown }} T
  * @param {T[] | null | undefined} items
  */
@@ -113,14 +99,12 @@ export function partitionAttachments(items) {
 }
 
 /**
- * The filter of the file grid: "Archived · N".
  * @param {number} n
  * @returns {string}
  */
 export function archivedOnesLabel(n) { return tp('docs.archived_n', { n }); }
 
 /**
- * An archived attachment of the grid: "Archived by X · date".
  * @param {unknown} par
  * @param {unknown} whenAt
  * @returns {string}
@@ -130,16 +114,11 @@ export function archivedAttachmentLabel(par, whenAt) {
 }
 
 /**
- * The visible feedback after archiving: "« name » archived".
  * @param {unknown} name
  * @returns {string}
  */
 export function archiveReturn(name) { return tp('docs.piece_archived_ret', { nom: name || tp('docs.file_noun') }); }
 
-/**
- * The reason of an erasure: mandatory, 500 characters at most. Returns the text to send, or
- * null while it is missing.
- */
 export const CAUSE_MAX = 500;
 
 /**
@@ -154,10 +133,8 @@ export function erasureCause(text) {
 /** @type {Record<string, string>} */
 const WHAT_TO_ERASE = { message: 'docs.w_msg_ce', piece: 'docs.w_file_ce', document: 'docs.w_doc_ce' };
 
+// Agent messages cannot be hidden from the UI; remind human when hide/archive is available.
 /**
- * The title and text of the "Erase permanently…" window. `rangeable`: the human can also
- * hide or archive it, and the notice reminds them (an agent's message cannot be hidden from
- * the interface).
  * @param {string} kind
  * @param {unknown} name
  * @param {boolean} fileable

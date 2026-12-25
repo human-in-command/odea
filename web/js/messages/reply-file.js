@@ -1,10 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — reply-file.js: the file a reply answers, under its reply line: a small picture that
- * opens full screen, or the name of a file that downloads.
- *
- * Native ES module, no build tool.
- */
 
 import { h } from '../core/core.js';
 import { tp } from '../i18n/i18n-pure.js';
@@ -13,10 +7,9 @@ import { replyFileView } from './reply-file-pure.js';
 
 /**
  * @param {number} tid
- * @param {number} parentId the replied message
+ * @param {number} parentId
  * @param {import('./reply-file-pure.js').ReplyFile} f
- * @param {{ answerable?: boolean }} [viewer] `answerable: false` where no composer of the thread
- *   is on screen to take the answer
+ * @param {{ answerable?: boolean }} [viewer]
  */
 export function replyFileEl(tid, parentId, f, viewer) {
   const { record, image, labelKey } = replyFileView(f, parentId);
@@ -27,7 +20,7 @@ export function replyFileEl(tid, parentId, f, viewer) {
     h('span', { class: 'reply-file-n', text: tp(labelKey, { rank: f.rank, total: f.total }) }),
     h('span', { class: 'reply-file-name', text: f.name }));
   button.addEventListener('click', (/** @type {Event} */ ev) => {
-    // A card under it opens its thread on click.
+    // Prevent click from bubbling to a parent card that opens the thread.
     ev.stopPropagation();
     if (image) enlargeImage(tid, record, viewer);
     else download(tid, record, status);

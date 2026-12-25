@@ -1,18 +1,8 @@
-/*
- * Odea v2 — participant-picker-catalog.js: the three door summaries and the
- * sentence/footer painting of the picker (see participant-picker.js), which wire the
- * candidate cards (participant-picker-cards.js) and the "Selected" chips
- * (participant-picker-chips.js) to the shared context.
- *
- * Native ES module, no build tool; wired by participant-picker.js through a
- * shared context object.
- */
 
 /** @typedef {import('./participant-picker.js').PickerContext} PickerContext */
 /** @typedef {import('./participant-picker-pure.js').Line} Line */
 
 /**
- * What `createCatalog` adds to the context.
  * @typedef {object} CatalogApi
  * @property {() => import('./participant-picker-cards.js').Card[]} rawCards
  * @property {typeof avatar} avatar
@@ -32,7 +22,6 @@ import { avatar, buildCatalogZones, rawCards, updateCards } from './participant-
 import { paintChipsAndDetailed } from './participant-picker-chips.js';
 
 /**
- * The summary of the "Spawn" door.
  * @param {PickerContext} ctx @param {boolean} inLoading @param {boolean} launched
  */
 function paintLaunchDoor(ctx, inLoading, launched) {
@@ -48,7 +37,6 @@ function paintLaunchDoor(ctx, inLoading, launched) {
   );
 }
 
-/** The summaries of the "Open sessions" and "People" doors. */
 function paintPeopleDoors(/** @type {PickerContext} */ ctx) {
   const { doorS, doorP, inTeam } = ctx;
   const g = cardsGuest(rawCards(ctx));
@@ -94,7 +82,6 @@ function updateCarries(ctx) {
 }
 
 /**
- * The footer of a team thread, which has no participant to choose.
  * @param {PickerContext} ctx
  */
 function paintTeamFooter(ctx) {
@@ -113,7 +100,6 @@ function paintTeamFooter(ctx) {
 }
 
 /**
- * The label and the state of the main button.
  * @param {PickerContext} ctx @param {Line[]} effective @param {number} nbLaunch
  */
 function paintMainButton(ctx, effective, nbLaunch) {

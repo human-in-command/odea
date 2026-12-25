@@ -1,16 +1,9 @@
-/*
- * Odea v2 — participant-picker-launch-ui.js: DOM renderers for the launch
- * configurator tab (place bar, machines, tools grid, effort pills, model
- * description, launch note, arbitration roles and accounts).
- * Native ES module, no build tool; wired through the shared context object.
- */
 
 /** @typedef {ReturnType<typeof modelSelectionRoleCards>[number] & { effort?: string, explication?: string }} LevelCard */
 /** @typedef {import('./participant-picker.js').PickerContext} PickerContext */
 /** @typedef {import('./participant-picker-pure.js').LaunchOffer} LaunchOffer */
 
 /**
- * A repository of the index of the offers (`repoIndex`).
  * @typedef {object} IndexedRepo
  * @property {string} nom
  * @property {string | null} chemin

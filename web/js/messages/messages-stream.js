@@ -1,10 +1,3 @@
-/*
- * Odea v2 — messages-stream.js:
- * Paginated message loading (`loadMessages`), incremental slice mounting (`mountLeRest`),
- * page grouping (`elementsOf`, `rendersOf`), and live message append/reconciliation (`addMessage`).
- *
- * Native ES module, no build tool; wired by messages.js.
- */
 
 import { api, errorBox, h, HUMAN_TYPE } from '../core/core.js';
 import { anchorStep } from '../core/anchor-pure.js';
@@ -23,14 +16,10 @@ import { chronological, topAfterAppend } from '../threads/one-to-one-thread-pure
 /** @typedef {import('../events/events-pure.js').DocState} DocState */
 
 /**
- * A withdrawal shown on a card: who withdrew it and why.
  * @typedef {{ qui?: string | null, raison?: string | null } | null | undefined} StreamWithdrawal
  */
 
 /**
- * What the stream reads and draws with: the loaded messages, the reference store, the hidden
- * messages parameter, the document state of a pill, and the element builders of the card and
- * event renderers.
  * @typedef {{
  *   getMsgsById: () => Map<number, CardMessage>,
  *   rememberMessagePageRefs: (page: unknown) => void,
@@ -45,8 +34,6 @@ import { chronological, topAfterAppend } from '../threads/one-to-one-thread-pure
  */
 
 /**
- * The following slices of a page, above the first: whoever reads the end stays there,
- * whoever scrolled up does not move. Thread left (box disconnected), we stop.
  * @param {HTMLElement} box
  * @param {Comment} mark
  * @param {() => number} remainder
@@ -62,7 +49,7 @@ function mountLeRest(box, mark, remainder, take, deps) {
     const beforeValue = win ? win.scrollHeight : 0;
     mark.after(...take(SLICE));
     if (win) {
-      // __stuck is a flag the scroll code sets on the window object; TypeScript does not declare it.
+      // __stuck is set by the scroll handler on .thread-stream.
       win.scrollTop = /** @type {{ __stuck?: boolean }} */ (win).__stuck ? win.scrollHeight
         : topAfterAppend(top, beforeValue, win.scrollHeight);
     }
@@ -73,8 +60,6 @@ function mountLeRest(box, mark, remainder, take, deps) {
 }
 
 /**
- * One group of the page as a render function, in page order: the withdrawn request, the
- * message, or the event pill.
  * @param {ThreadGroup} g
  * @param {Map<number, CardMessage>} byId
  * @param {Map<number, StreamWithdrawal>} values
@@ -84,12 +69,10 @@ function mountLeRest(box, mark, remainder, take, deps) {
 function renderOf(g, byId, values, deps) {
   return () => {
     if (g.rendering && g.rendering.demande) {
-      // A rendering's demande is a thread line; the card renderer takes the card shape.
       return deps.messageEl(/** @type {CardMessage} */ (g.rendering.demande), byId, null,
         { qui: g.rendering.quiRetire, raison: g.rendering.raison });
     }
     if (!g.rendering && g.m.kind === 'request' && g.m.removed_at && values.has(g.m.id)) {
-      // g.m is a thread line; the kind check does not narrow it to the card shape messageEl takes.
       return deps.messageEl(/** @type {CardMessage} */ (g.m), byId, null, values.get(g.m.id));
     }
     if (g.rendering) return deps.pillEl(g);
@@ -97,15 +80,12 @@ function renderOf(g, byId, values, deps) {
     const target = fresh && g.m._mergedFiles
       ? { ...fresh, _mergedFiles: g.m._mergedFiles, _mergedCarrierIds: g.m._mergedCarrierIds }
       : (fresh || g.m);
-    // The target is a thread line or a copy of one; messageEl takes the card shape.
     return deps.messageEl(/** @type {CardMessage} */ (target), byId, g.members.length > 1 ? g.members : null);
   };
 }
 
+// Return thunks that re-read byId on slice mount so heartbeat updates are picked up.
 /**
- * The grouping of `elementsOf` without the rendering: one function per element, called when
- * its slice mounts; it then rereads the message in `byId`, which the heartbeat may have
- * refreshed in between.
  * @param {ThreadLine[] | null | undefined} items
  * @param {Map<number, CardMessage>} byId
  * @param {StreamDeps} deps
@@ -116,8 +96,6 @@ function rendersOf(items, byId, deps) {
   const visible = groupHumanCarriers(filtered);
   /** @type {ThreadGroup[]} */
   const groups = [];
-  // The lines of the page are server messages: their partial type comes from the page's payload,
-  // not from missing data, so they are typed as ThreadLine for mergeEvents.
   for (const g of mergeEvents(/** @type {ThreadLine[]} */ (visible))) {
     const last = groups[groups.length - 1];
     if (last && !last.rendering && !g.rendering && !isStandaloneCarrier(last.m) && !isStandaloneCarrier(g.m)
@@ -132,15 +110,13 @@ function rendersOf(items, byId, deps) {
 }
 
 /**
- * The messages of the thread, at the top of the box, oldest to newest. `anchor` (targeted
- * by `/threads/<N>#m<id>`, first load only) loads pages up to it.
  * @param {StreamDeps} deps
  * @param {{ id: number, last_message_id?: number | null }} t
  * @param {HTMLElement} box
  * @param {number | null} before
  * @param {number | null} anchor
  * @param {() => boolean} [isStale]
- * @param {boolean} [integer] when true, the first slice is taken whole (`EVERYTHING`)
+ * @param {boolean} [integer]
  * @returns {Promise<boolean | void>}
  */
 async function loadMessages(deps, t, box, before, anchor, isStale, integer) {
@@ -186,9 +162,7 @@ async function loadMessages(deps, t, box, before, anchor, isStale, integer) {
   }
   if (abandoned()) return false;
   const msgsById = deps.getMsgsById();
-  // chronological() is typed to return object[]; its items are the thread lines of the pages.
   const items = /** @type {ThreadLine[]} */ (chronological(pages));
-  // id is optional in the response type; msgsById is keyed by number, and CardMessage is the map's value type.
   items.forEach((m) => msgsById.set(/** @type {number} */ (m.id), /** @type {CardMessage} */ (m)));
   const frag = document.createDocumentFragment();
   const oldMore = items[0];
@@ -203,7 +177,6 @@ async function loadMessages(deps, t, box, before, anchor, isStale, integer) {
   const take = (setting) => {
     const r = slice(remainder, (i) => renders[i](), () => performance.now(), setting);
     remainder = r.debut;
-    // MountSlice.elements is typed unknown[]; the callers take Node[].
     return /** @type {Node[]} */ (r.elements);
   };
   const firstOnes = take(integer || anchor ? EVERYTHING : SLICE);
@@ -224,7 +197,6 @@ async function loadMessages(deps, t, box, before, anchor, isStale, integer) {
 }
 
 /**
- * The element of a message that joins the last merged line of the box, if it continues it.
  * @param {StreamDeps} deps
  * @param {HTMLElement} box
  * @param {CardMessage} m
@@ -232,12 +204,10 @@ async function loadMessages(deps, t, box, before, anchor, isStale, integer) {
  * @returns {HTMLElement | null}
  */
 function continuationEl(deps, box, m, msgsById) {
-  // lastElementChild is typed Element; dataset is read, which only HTMLElement has.
   const last = /** @type {HTMLElement | null} */ (box.lastElementChild);
   const ids = last && last.matches('.msg') && last.dataset.mid
     ? (last.dataset.groupe || last.dataset.mid).split(',').map(Number) : null;
   const next = ids && ids.every((id) => msgsById.has(id))
-    // every() above checked that each id is in msgsById; the callback does not carry that narrowing.
     ? ids.map((id) => /** @type {CardMessage} */ (msgsById.get(id))) : null;
   if (next && last && continuationOf(next[next.length - 1], m)) {
     const el = deps.messageEl(next[0], msgsById, [...next, m]);
@@ -248,7 +218,6 @@ function continuationEl(deps, box, m, msgsById) {
 }
 
 /**
- * The file-capsule merge of a message into the carrier line above it, if it continues it.
  * @param {StreamDeps} deps
  * @param {HTMLElement} box
  * @param {CardMessage} m
@@ -256,7 +225,6 @@ function continuationEl(deps, box, m, msgsById) {
  * @returns {HTMLElement | null}
  */
 function carrierMergeEl(deps, box, m, msgsById) {
-  // lastElementChild is typed Element; dataset is read, which only HTMLElement has.
   const last = /** @type {HTMLElement | null} */ (box.lastElementChild);
   if (!(last && last.classList && last.classList.contains('msg-file-capsule') && last.dataset.mid)) return null;
   const prevMsg = msgsById.get(Number(last.dataset.mid));
@@ -271,10 +239,8 @@ function carrierMergeEl(deps, box, m, msgsById) {
   return el;
 }
 
+// Insert before in-flight local-first bubbles (data-local-id) and higher server IDs.
 /**
- * Adds the new message `m` at the bottom of `box` (the thread heartbeat), always BEFORE
- * any local-first bubbles still in flight (`data-local-id`) and before any already
- * reconciled server message of a higher id.
  * @param {StreamDeps} deps
  * @param {HTMLElement} box
  * @param {CardMessage} m
@@ -293,7 +259,6 @@ function addMessage(deps, box, m) {
   let largeMoreNext = null;
   if (m && typeof m.id === 'number') {
     for (const candidate of box.querySelectorAll(':scope > .msg[data-mid], :scope > .msg-sys[data-mid]')) {
-      // querySelectorAll gives Element; dataset is an HTMLElement property.
       if (Number(/** @type {HTMLElement} */ (candidate).dataset.mid) > m.id) { largeMoreNext = candidate; break; }
     }
   }
@@ -321,8 +286,6 @@ function addMessage(deps, box, m) {
 }
 
 /**
- * Builds the thread-stream loader, grouping renderer, and live append helpers bound to a
- * `messages.js` instance.
  * @param {StreamDeps} deps
  */
 export function createMessageStream(deps) {
@@ -337,7 +300,6 @@ export function createMessageStream(deps) {
 }
 
 /**
- * A human reply `m` to an open question card in `box` replaces that card by its answered form.
  * @param {HTMLElement} box
  * @param {CardMessage} m
  * @param {Map<number, CardMessage>} msgsById

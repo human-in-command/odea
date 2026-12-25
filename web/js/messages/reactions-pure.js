@@ -1,16 +1,3 @@
-/*
- * Odea v2 — the user's interface, reactions-pure.js:
- * emoji reactions on a message. The palette, the "who reacted" text, the gesture of a click
- * on a pill, what can receive a reaction, the path of the action and the pills to redraw at
- * the thread heartbeat.
- *
- * The server returns, per message, its pills: `{emoji, libelle, count, mine, who: [{nom,
- * moi}]}` (domain/reactions.py), in palette order.
- *
- * Pure logic, no imports (neither DOM nor network): unit tests in
- * tests/front/messages/reactions-palette-and-pills.test.mjs. Rendering: reactions.js.
- */
-
 // @ts-check
 
 import { tp } from '../i18n/i18n-pure.js';
@@ -21,16 +8,13 @@ import {
 export { SET, LABELS, QUICK_SET, CATEGORIES_EMOJIS, ALL_LABELS };
 
 /**
- * Type contracts for emoji reactions.
- */
-/**
  * @typedef {object} ReactionPill
  * @property {string} emoji
  * @property {string} [libelle]
  * @property {string} [label]
  * @property {number} count
  * @property {boolean} mine
- * @property {Array<{name: string, me?: boolean}> | null} [who] the contract sends null when nobody reacted
+ * @property {Array<{name: string, me?: boolean}> | null} [who]
  *
  * @typedef {object} ReactableMessage
  * @property {boolean} [_local]
@@ -56,7 +40,7 @@ export { SET, LABELS, QUICK_SET, CATEGORIES_EMOJIS, ALL_LABELS };
  * @property {number} height
  */
 
-/** Label of an emoji in the active language.
+/**
  * @param {string} emoji
  * @param {string | null | undefined} fallbackFold
  * @returns {string}
@@ -68,11 +52,6 @@ export function emojiLabel(emoji, fallbackFold) {
   return fallbackFold || fr || emoji;
 }
 
-
-/**
- * Checks on the client side that a string is a single Unicode emoji (to also allow pasting
- * or typing any emoji of the system keyboard in the picker's search bar).
- */
 /**
  * @param {unknown} s
  * @returns {boolean}
@@ -99,10 +78,8 @@ function normalizeEmojiSearch(s) {
     .trim();
 }
 
+// Offer any pasted single Unicode emoji directly even if outside the catalog.
 /**
- * Filters emoji categories by French keyword (or returns all categories if the query is
- * empty). If the user pastes or types any Unicode emoji directly (even outside the
- * catalogue), it is offered first so that one can react with 100% of Unicode! Pure.
  * @param {string | null | undefined} query
  * @returns {FilteredEmojiCategory[]}
  */
@@ -116,7 +93,6 @@ export function filterEmojis(query) {
   const translateCategory = (cat, items) => ({
     id: cat.id,
     titre: CATEGORY_KEYS[cat.id] ? tp(CATEGORY_KEYS[cat.id]) : cat.titre,
-    // The array literal would infer string[]; a category item is an [emoji, label, keys] tuple.
     items: items.map(([e, lib, keys]) => /** @type {[string, string, string]} */ ([e, emojiLabel(e, lib), keys])),
   });
   if (!raw) return CATEGORIES_EMOJIS.map((c) => translateCategory(c, c.items));
@@ -137,7 +113,6 @@ export function filterEmojis(query) {
     out.unshift({
       id: 'direct',
       titre: tp('rx.cat_direct'),
-      // The array literal would infer string[]; a category item is an [emoji, label, keys] tuple.
       items: [/** @type {[string, string, string]} */ ([raw, emojiLabel(raw, raw), ''])],
     });
   }
@@ -145,8 +120,6 @@ export function filterEmojis(query) {
 }
 
 /**
- * Inserts `ajout` into `texte` at the selection `[debut, fin]` and returns `{ valeur,
- * curseur }`. Pure.
  * @param {string} text
  * @param {number} start
  * @param {number} end
@@ -163,7 +136,6 @@ export function insertAtCursor(text, start, end, addition) {
 }
 
 /**
- * Who reacted, readable: "You" for oneself, in order of setting.
  * @param {ReactionPill | null | undefined} p
  * @returns {string}
  */
@@ -174,7 +146,6 @@ export function whoText(p) {
 }
 
 /**
- * The tooltip of a pill: who, the label, what a click does.
  * @param {ReactionPill} p
  * @returns {{ qui: string, libelle: string, aide: string }}
  */
@@ -184,7 +155,6 @@ export function bubble(p) {
 }
 
 /**
- * The accessible name of a pill (screen reader, `aria-label`).
  * @param {ReactionPill} p
  * @returns {string}
  */
@@ -194,7 +164,6 @@ export function tagLabel(p) {
 }
 
 /**
- * A click on `emoji`: "remove" if one set it, else "set".
  * @param {ReactionPill[] | null | undefined} pills
  * @param {string} emoji
  * @returns {'retirer' | 'poser'}
@@ -205,7 +174,6 @@ export function action(pills, emoji) {
 }
 
 /**
- * The emojis one set oneself (marked in the palette).
  * @param {ReactionPill[] | null | undefined} pills
  * @returns {string[]}
  */
@@ -213,10 +181,6 @@ export function setOnes(pills) {
   return (pills || []).filter((p) => p.mine).map((p) => p.emoji);
 }
 
-/**
- * A message that receives a reaction: from an author (not an Odea line nor a local-first
- * send not yet persisted), of a known thread, neither erased nor hidden.
- */
 /**
  * @param {ReactableMessage | null | undefined} m
  * @returns {boolean}
@@ -227,7 +191,6 @@ export function canReact(m) {
 }
 
 /**
- * The route of the action: PUT sets, DELETE removes.
  * @param {string | number} tid
  * @param {string | number} mid
  * @param {string} emoji
@@ -238,7 +201,6 @@ export function reactionPath(tid, mid, emoji) {
 }
 
 /**
- * The fingerprint of a message's pills: what, if it changes, is redrawn.
  * @param {ReactionPill[] | null | undefined} pills
  * @returns {string}
  */
@@ -248,9 +210,6 @@ export function fingerprint(pills) {
 }
 
 /**
- * At the thread heartbeat: `affiches` (id -> signature of the messages on screen), `carte`
- * (id -> pills, the whole thread, returned by the server). Returns the ids, increasing,
- * whose pills change (absent from the map: empty).
  * @param {Map<number, string>} displayed
  * @param {Record<number, ReactionPill[] | undefined> | null | undefined} card
  * @returns {number[]}
@@ -264,10 +223,6 @@ export function toRedraw(displayed, card) {
 }
 
 /**
- * Computes fixed viewport coordinates (`top`, `left`, `placement`) for the emoji
- * reaction palette popover anchored to a trigger button. Places the popover below
- * the trigger when space permits, flips it above when near the bottom viewport
- * edge, and clamps both axes inside the viewport with `padding`. Pure.
  * @param {PaletteRect} anchorRect
  * @param {PaletteSize} paletteSize
  * @param {PaletteSize} viewport

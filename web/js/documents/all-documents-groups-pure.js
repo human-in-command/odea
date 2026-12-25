@@ -1,9 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — all-documents-groups-pure.js: the lines, grouping and labels of the
- * Documents-of-all-threads view: the sign and author of a card, grouping by thread / date /
- * author with copied-version merging, the line's meta and tooltip. Pure: no DOM, no network.
- */
 
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { applyFilters, holdsWords } from '../core/filter-bar-pure.js';
@@ -12,7 +7,7 @@ import { readKind, documentSign, whatsNewLabel, attachedThreadsBadge, attachedTh
 import { API_VIEWS, countOf, docExcerpt, docPreviewAttachmentIds, fileable, integer, isAgentNote, isDraftDocument, isReading, modified, presentItems, text, viewState } from './all-documents-basics-pure.js';
 import { dayLabel, day, inPeriod, whenAt } from './all-documents-dates-pure.js';
 
-// The view's pure modules are re-exported from here, as before the split.
+// Re-export split pure modules for existing callers.
 export * from './all-documents-dates-pure.js';
 export * from './all-documents-keys-pure.js';
 export * from './all-documents-batch-pure.js';
@@ -23,14 +18,11 @@ export { fileable } from './all-documents-basics-pure.js';
 /** @typedef {import('../core/filter-bar-pure.js').FilterDimension} FilterDimension */
 /** @typedef {ReturnType<typeof line>} LineView */
 /**
- * A group of the list: its key, its title and sub-title, the thread it stands for, its sort
- * key for the date and turn groupings, and its items.
  * @typedef {{ cle: string, titre: string, sous: string, filId: number | null, jour?: string,
  *   rang?: number, items: DocItem[] }} GroupView
  */
 
 /**
- * The sign of a line: its label, its class and its tooltip.
  * @param {DocItem | null | undefined} item
  * @param {string | null | undefined} [kind]
  * @returns {{ label: string, classe: string, aide: string }}
@@ -56,7 +48,6 @@ export function lineSign(item, kind) {
 }
 
 /**
- * The author as read: the agent; the role of its session goes in the tooltip.
  * @param {DocItem | null | undefined} item
  */
 export function authorOf(item) {
@@ -64,7 +55,6 @@ export function authorOf(item) {
 }
 
 /**
- * The version number of a copy, when it has several (more than one).
  * @param {DocItem | null | undefined} item
  * @returns {number | null}
  */
@@ -74,14 +64,12 @@ function versionOf(item) {
 }
 
 /**
- * An item of GET /api/v3/ui/documents, grouped into what the line shows.
  * @param {DocItem | null | undefined} item
  * @param {Date} now
  */
 export function line(item, now) {
   const n = (item && item.news) || {};
-  // The gap since the visit: for a modified document. Never opened, everything in it counts
-  // as new ("1 bloc ajouté"): the "new" sign is enough.
+  // Modified diff applies only after first visit; unseen docs use the "new" badge.
   const state = item && item.state;
   const whatsNew = !state || state === 'modified' ? whatsNewLabel(n) : '';
   const kind = itemKind(item);
@@ -99,7 +87,7 @@ export function line(item, now) {
     classe: sg.classe,
     aide: sg.aide,
     lecture: isReading(item && item.nature),
-    // The dot and bold: never opened, for the human (not a note).
+    // Bold/dot only for unseen human docs (excludes agent notes and answered decks).
     nouveau: !!item && item.state === 'new' && item.audience !== 'agents' && !item.archived_at && !item.answered,
     modifie: modified(n),
     nouveautes: whatsNew,
@@ -121,8 +109,6 @@ export function line(item, now) {
 }
 
 /**
- * The meta of a line of the view: author, thread (except when grouped by thread: it is on
- * the group line), activity date.
  * @param {LineView} l
  * @param {string | null | undefined} group
  */
@@ -135,7 +121,6 @@ export function lineMeta(l, group) {
 }
 
 /**
- * The tooltip: title, sign, author and role, dates.
  * @param {LineView} l
  */
 export function lineHelp(l) {
@@ -144,12 +129,7 @@ export function lineHelp(l) {
   return [`${l.titre} — ${l.aide}`, who, dates].filter(Boolean).join(' · ');
 }
 
-// -- filtering and grouping
-// --------------------------------------------------------------------
-
 /**
- * The items that pass what is set (period, search, filters of the bar), drafts left out, and
- * the notes of agents too outside their chip.
  * @param {Array<DocItem | null | undefined> | null | undefined} items
  * @param {ViewInput | null | undefined} e
  * @param {Date} [now]
@@ -161,17 +141,14 @@ export function filterBy(items, e, now = new Date()) {
     && (x.vue === 'notes' || !isAgentNote(i))
     && inPeriod(i.activity_at, x.periode, now)
     && holdsWords([i.title, i.thread_subject, i.author, docExcerpt(i)].join(' '), x.query));
-  // applyFilters types its rows as object[]; it returns the very rows it was given.
+  // applyFilters types rows as object[] and returns the same items.
   return /** @type {DocItem[]} */ (applyFilters(shown, documentDims(shown), x.filters));
 }
 
-// Grouping without losing historical copies ("Mail X, v1" .. "Mail X, v15") under the most
-// recent one, with its previous versions unfoldable in one click.
+// Group historical copies ("Mail X, v1".."v15") under the latest one.
 const RE_VERSION_COPY = /^(.*?)(?:\s*[,—–·(-]+\s*|\s+)v(\d+)\)?\s*$/i;
 
 /**
- * The title without its version suffix, lowercased, for a copied document; null when the title
- * has no version suffix or the rest is too short.
  * @param {unknown} title
  * @returns {string | null}
  */
@@ -183,10 +160,6 @@ export function titleSeriesKey(title) {
 }
 
 /**
- * Groups, within a list of items (of one group or thread), the numbered copies of the same
- * thread (`thread_id` + same `titleSeriesKey`): returns `[{ principal, precedents }]` in
- * order of first encounter, without losing any older document (they remain accessible under
- * `precedents`).
  * @param {Array<DocItem | null | undefined> | null | undefined} items
  */
 export function regroupCopiedVersions(items) {
@@ -212,7 +185,6 @@ export function regroupCopiedVersions(items) {
 }
 
 /**
- * The state of a thread on the group line.
  * @param {unknown} state
  */
 export function threadStateLabel(state) {
@@ -221,14 +193,9 @@ export function threadStateLabel(state) {
   return state ? String(state) : '';
 }
 
-/** The turns, in the order of the groups of "By turn": waiting for you, then the agent, then nothing. */
 export const TURN_ORDER = ['human', 'agent', 'none'];
 
 /**
- * The groups of the list, in order: by thread (the most recently active first: the server's
- * order), by date (the day of the last activity, most recent first), by author
- * (alphabetical). Each group: `{cle, titre, sous, filId, items}`; items keep the order
- * received (activity).
  * @param {Array<DocItem | null | undefined> | null | undefined} items
  * @param {string} [group]
  * @param {Date} [now]
@@ -238,7 +205,6 @@ export function groupUp(items, group = 'fil', now = new Date()) {
   /** @type {Map<string, GroupView>} */
   const g = new Map();
   /**
-   * Adds an item to the group of `key`, made from `newItem` when first met.
    * @param {string} key
    * @param {() => Omit<GroupView, 'items'>} newItem
    * @param {DocItem} i
@@ -276,8 +242,8 @@ export function groupUp(items, group = 'fil', now = new Date()) {
   return out;
 }
 
+// Key drives in-place DOM reuse so unchanged rows keep their nodes.
 /**
- * What a line shows and what makes it redraw (an in-place update only redoes what changed).
  * @param {LineView} l
  * @param {string | null | undefined} group
  * @param {unknown} checked
@@ -289,7 +255,6 @@ export function lineSignature(l, group, checked, cursor) {
 }
 
 /**
- * The sentence of an empty list: according to the chip, and whether filters are set.
  * @param {string | null | undefined} view
  * @param {unknown} filter
  * @returns {string}
@@ -307,7 +272,6 @@ export function emptyLabel(view, filter) {
 }
 
 /**
- * The cursor of the next page, or null if the list is over.
  * @param {{ has_more?: unknown, next_cursor?: unknown } | null | undefined} page
  * @returns {string | null}
  */
@@ -317,8 +281,6 @@ export function nextCursor(page) {
 }
 
 /**
- * To decide, or more than one block (`blocks`): a review deck; otherwise a document. A server
- * without `blocks`: the nature alone.
  * @param {DocItem | null | undefined} item
  */
 function itemKind(item) {
@@ -327,8 +289,6 @@ function itemKind(item) {
 }
 
 /**
- * The sign from before: without `toReview`, the old one; `seen` (the item) carries `seen_at`
- * and `news`, hence "lu".
  * @param {unknown} natureKind
  * @param {unknown} toReview
  * @param {DocItem | null | undefined} seen
@@ -348,7 +308,6 @@ const HOW = {
 };
 
 /**
- * "12" under the chip; nothing if the server does not count.
  * @param {Record<string, unknown> | null | undefined} accounts
  * @param {string} view
  * @returns {string}
@@ -358,10 +317,7 @@ export function viewCount(accounts, view) {
   return Number.isInteger(n) ? String(n) : '';
 }
 
-// -- the row, its dates and its filters, read from the basics
-
 export const NO_AUTHOR = 'Auteur inconnu';
-/** Content-type sub-filter options for the Documents view. */
 export const CONTENT_TYPES = [
   { cle: '', key: 'docs.ct_all' },
   { cle: 'images', key: 'docs.ct_images' },
@@ -369,7 +325,6 @@ export const CONTENT_TYPES = [
   { cle: 'files', key: 'docs.ct_files' },
 ];
 /**
- * Returns true if a document list item matches the selected content-type sub-filter.
  * @param {DocItem | null | undefined} item
  * @param {string | null | undefined} contentType
  * @returns {boolean}
@@ -387,7 +342,6 @@ export function matchesContentType(item, contentType) {
   return true;
 }
 /**
- * The round of a deck sent back for a later round, or null for the first round.
  * @param {DocItem | null | undefined} item
  * @returns {number | null}
  */
@@ -396,7 +350,6 @@ export function docRound(item) {
   return typeof r === 'number' && Number.isInteger(r) && r > 1 ? r : null;
 }
 /**
- * Progress of a `to_decide` document: `{ decided, total, pct }` or null when not applicable.
  * @param {DocItem | null | undefined} item
  */
 export function docProgress(item) {
@@ -411,7 +364,6 @@ export function docProgress(item) {
   return { decided: clamped, total, pct: Math.round((clamped / total) * 100) };
 }
 /**
- * The kinds of content of a document: images, text, files (several at once).
  * @param {DocItem | null | undefined} item
  * @returns {string[]}
  */
@@ -419,15 +371,12 @@ export function contentKinds(item) {
   return CONTENT_TYPES.map((c) => c.cle).filter((k) => k && matchesContentType(item, k));
 }
 /**
- * What the filter bar filters on, for a list of documents.
  * @param {Array<DocItem | null | undefined> | null | undefined} items
  * @returns {FilterDimension[]}
  */
 export function documentDims(items) {
   const subjects = new Map(presentItems(items).map((i) => /** @type {[number | null, string]} */ ([integer(i.thread_id), text(i.thread_subject)])));
-  // The bar compares the values of a dimension as they come, and the filters saved for the
-  // view hold thread ids as numbers: the value stays a number, which the dimension typedef
-  // (`string`) does not name, hence the cast through `unknown`.
+  // Saved view filters hold numeric thread IDs, hence the cast through unknown.
   const threadDim = /** @type {unknown} */ ({ key: 'thread', label: tp('dt.flt_thread'),
     of: (/** @type {DocItem | null | undefined} */ i) => integer(i && i.thread_id),
     name: (/** @type {number | null} */ id) => `#${id} ${subjects.get(id) || ''}`.trim() });
@@ -443,7 +392,6 @@ export function documentDims(items) {
   ];
 }
 /**
- * The screen already in place: /fils/<thread_id>/doc/t<id>.
  * @param {DocItem | null | undefined} item
  * @returns {string | null}
  */

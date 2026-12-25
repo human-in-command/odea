@@ -1,14 +1,8 @@
-/*
- * Odea v2 — participant-picker-dom.js: DOM builders for the participant picker
- * modal (header, place bar/projects block, modal shell, launch stream panel).
- * Native ES module, no build tool; wired through the shared context object.
- */
 
 /** @typedef {import('./participant-picker.js').PickerContext} PickerContext */
 /** @typedef {import('./participant-picker.js').PickerOptions} PickerOptions */
 
 /**
- * The head of the window. The fields of a new thread are null when adding to one.
  * @typedef {object} HeaderDom
  * @property {HTMLElement} title
  * @property {HTMLElement} underTitle
@@ -24,7 +18,6 @@
  */
 
 /**
- * The place bar and the projects block of the "Spawn" door.
  * @typedef {object} PlaceDom
  * @property {HTMLElement} barPlace
  * @property {HTMLInputElement} reposQ
@@ -34,7 +27,6 @@
  */
 
 /**
- * The frame of the window: doors, body, chips, first message and footer.
  * @typedef {object} ShellDom
  * @property {HTMLButtonElement} doorL
  * @property {HTMLButtonElement} doorS
@@ -60,7 +52,6 @@
  */
 
 /**
- * What `buildLaunchPanel` adds to the context.
  * @typedef {object} LaunchPanelDom
  * @property {HTMLElement} manualValue
  * @property {HTMLDetailsElement} manualOverride
@@ -212,9 +203,7 @@ export function buildModalShell(created, headEl) {
  */
 export function buildLaunchPanel(ctx, created, inTeam) {
   const { barPlace, projectsBlock } = ctx;
-  // Manual tool + model choice: folded behind its summary when arbitration levels lead the
-  // flow (createLaunch opens/closes it as the view arrives); the summary carries the active
-  // choice. Without levels, the `.no-levels` class hides the summary and it stands open.
+  // Folded behind its summary when arbitration levels lead; .no-levels keeps it open.
   const manualValue = h('span', { class: 'fp-manual-val' });
   const manualOverride = h('details', { class: 'fp-manual-override', open: true },
     h('summary', null, h('span', { class: 'fp-manual-lbl', text: tp('cp.manual_override') }), manualValue),

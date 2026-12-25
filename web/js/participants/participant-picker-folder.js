@@ -1,8 +1,3 @@
-/*
- * Odea v2 — participant-picker-folder.js: the remote folder browser ("Other folder…")
- * inside the participant picker modal (see participant-picker.js).
- * Native ES module, no build tool; wired through the shared context object.
- */
 
 /** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
 /** @typedef {import('./participant-picker.js').PickerContext} PickerContext */
@@ -10,15 +5,12 @@
 /** @typedef {Error & { status?: number, body?: { why?: string } | null }} ApiFailure */
 
 /**
- * A folder of the machine as browsed (`POST /api/v3/ui/machines/browse`). The generated type
- * leaves the fields the machine sends as they are: typed here as the screen reads them.
  * @typedef {Omit<Reply<'POST /api/v3/ui/machines/browse'>, 'path' | 'parent' | 'entries' | 'repository' | 'to_approve' | 'truncated'>
  *   & { path?: string | null, parent?: string | null, repository?: boolean, to_approve?: boolean,
  *   truncated?: boolean, entries: { name: string, path: string, repository?: boolean, to_approve?: boolean }[] }} FolderView
  */
 
 /**
- * What `createFolderBrowser` adds to the context.
  * @typedef {object} FolderApi
  * @property {() => void} openNav
  * @property {(filePath: string | null | undefined, reread?: boolean) => Promise<void>} navigateFolder

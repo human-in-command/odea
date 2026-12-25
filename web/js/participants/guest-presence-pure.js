@@ -1,10 +1,6 @@
-// The presence of a gateway guest, in words, in place of the details of a session (no
-// tokens: it declares none). Without DOM.
-
 // @ts-check
 
 /**
- * A guest gateway row: its name, its code state, its permission mode and its presence.
  * @typedef {object} GuestGateway
  * @property {string | null} [name]
  * @property {string | null} [state]
@@ -13,8 +9,6 @@
  */
 
 /**
- * A normalized presence (`presenceOf`): the state in the thread spelling, the seconds.
- * Without a state it stays the raw served presence, both spellings optional.
  * @typedef {object} GuestPresence
  * @property {string | null} [etat]
  * @property {number | null} [depuis_s]
@@ -27,14 +21,12 @@
  */
 
 /**
- * The line `presenceLine` hands the interface.
  * @typedef {object} GuestPresenceLine
  * @property {string} etat
  * @property {string} texte
  */
 
 /**
- * A thread participant row, as far as `isGatewayParticipant` reads it.
  * @typedef {object} GuestParticipant
  * @property {string | null} [agent_type]
  * @property {string | null} [machine]
@@ -71,11 +63,7 @@ const isOnDemandPermission = (raw) => {
   return p === 'read_ask' || p === 'write_only';
 };
 
-/**
- * {etat, texte}: factual presence line for a guest gateway.
- * Uses calm "Last call X ago" phrasing instead of alarmist "silent" wording when a gateway
- * has not polled recently or operates on demand.
- */
+// Uses calm "Last call X ago" phrasing instead of alarmist "silent" when inactive or on demand.
 /** @param {GuestGateway|null|undefined} i @returns {GuestPresenceLine} */
 export function presenceLine(i) {
   const p = presenceOf(i);
@@ -85,8 +73,6 @@ export function presenceLine(i) {
   else if (p.etat === 'actif') chunkList.push(tp('presence.actif'));
   else if (p.etat === 'vu' || p.etat === 'muet') chunkList.push(tp('presence.last_call', { duree: duration(p.depuis_s) }));
   else chunkList.push(tp('presence.jamais'));
-  // Only report a polling cadence when the gateway is actively polling (every < 90 s)
-  // and is not an on-demand permission mode.
   const onDemand = isOnDemandPermission(i && i.permissions);
   const activelyPolling = p.etat === 'ecoute' || p.etat === 'actif';
   if (!onDemand && activelyPolling && p.rythme_s != null && p.rythme_s >= 5 && p.rythme_s < 90) {
@@ -96,11 +82,7 @@ export function presenceLine(i) {
   return { etat: p.etat || 'jamais', texte: chunkList.join(' · ') };
 }
 
-/**
- * Returns true when a thread participant row is a technical guest-gateway agent
- * (already represented in `thread.guests`), so the sidebar never renders a raw
- * `guest-<hex>` duplicate card alongside the named guest entry.
- */
+// Exclude technical guest-gateway rows (already in thread.guests) so the sidebar never duplicates them as guest-<hex>.
 /** @param {GuestParticipant|null|undefined} p @returns {boolean} */
 export function isGatewayParticipant(p) {
   if (!p) return false;
@@ -111,12 +93,7 @@ export function isGatewayParticipant(p) {
   return handle.endsWith('@gateway');
 }
 
-/**
- * Fingerprint of the effective rendering of a thread's guests (`nom`, gateway `etat`,
- * `p.etat` pill and `p.texte` text). Changes as soon as the guest goes from `muet` to
- * `actif`/`ecoute`, their `lu_jusqu` cursor advances or the displayed minute turns, but
- * stays stable between two 5 s ticks when nothing visible changed.
- */
+// Fingerprint of visible guest rendering: stays stable across 5 s ticks when nothing visible changed.
 /** @param {GuestGateway[]|null|undefined} guests @returns {string} */
 export function guestsSig(guests) {
   const l = Array.isArray(guests) ? guests : [];

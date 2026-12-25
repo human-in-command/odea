@@ -1,12 +1,3 @@
-/*
- * Odea v2 — document-card.js: shared unified document card and preview renderer used by
- * both the global Documents tab (all-documents.js) and the thread Documents layer
- * (documents-screen.js).
- *
- * Renders a consistent, readable card with a large lead thumbnail (or document icon),
- * multi-image thumbnail strip, 2-line clamped text excerpt, version/round/draft/status
- * badges, progress bar, metadata line, and view-specific leading/trailing actions.
- */
 
 import { tp } from '../i18n/i18n-pure.js';
 import { svgIcon } from '../core/core.js';
@@ -57,7 +48,6 @@ const ICON_PATHS = {
 const MAX_STRIP_THUMBS = 4;
 
 /**
- * Creates an element with its attributes and children; a null child is skipped.
  * @param {string} tag
  * @param {Record<string, unknown> | null | undefined} attrs
  * @param {...unknown} children
@@ -67,7 +57,6 @@ function el(tag, attrs, ...children) {
   const node = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {
     if (v == null || v === false) continue;
-    // className and textContent convert their value to text anyway: String() makes it explicit.
     if (k === 'class') node.className = String(v);
     else if (k === 'text') node.textContent = String(v);
     else if (v === true) node.setAttribute(k, '');
@@ -81,7 +70,6 @@ function el(tag, attrs, ...children) {
 }
 
 /**
- * The icon of a card, from the closed list of its paths.
  * @param {keyof typeof ICON_PATHS} kind
  * @param {number} [size]
  */
@@ -90,8 +78,6 @@ export function cardIcon(kind, size = 16) {
 }
 
 /**
- * Builds the lead visual for a document card: a readable thumbnail when the document
- * carries preview images, or a clean document/deck icon otherwise.
  * @param {number | string | null} threadId
  * @param {number[]} previewIds
  * @param {boolean} isSingleDoc
@@ -113,7 +99,6 @@ function buildLeadVisual(threadId, previewIds, isSingleDoc) {
 }
 
 /**
- * Builds a thumbnail strip for multi-image documents (images after the lead thumbnail).
  * @param {number | string | null} threadId
  * @param {number[]} previewIds
  * @returns {HTMLElement | null}
@@ -138,7 +123,6 @@ function buildThumbStrip(threadId, previewIds) {
 }
 
 /**
- * Builds a compact progress indicator for `to_decide` documents.
  * @param {CardProgress | null} progress
  * @returns {HTMLElement | null}
  */
@@ -146,46 +130,13 @@ function buildProgress(progress) {
   if (!progress) return null;
   const label = tp('docs.progress_decided', { n: progress.decided, m: progress.total });
   const fill = el('span', { class: 'docs-r-prog-fill' });
-  fill.style.width = `${progress.pct}%`;   // the CSP refuses a style attribute
+  fill.style.width = `${progress.pct}%`; // CSP forbids inline style attributes.
   return el('span', { class: 'docs-r-prog', title: label },
     el('span', { class: 'docs-r-prog-track' }, fill),
     el('span', { class: 'docs-r-prog-label', text: label }));
 }
 
 /**
- * Renders a unified document card shared by the global Documents tab and the thread
- * Documents layer.
- *
- * Options:
- * - id: numeric document ID (optional, sets `data-id`)
- * - threadId: numeric thread ID (used for thumbnail loading)
- * - title: document title
- * - tooltip: title attribute on the main link/button
- * - href: URL for anchor navigation (global view); omit to render a button with `onOpen`
- * - onOpen: click handler when rendered as a button (thread view)
- * - isNew: highlights the card as unread/new
- * - showDot: renders the unread dot slot (defaults to true)
- * - newAriaLabel: accessible label for the unread dot
- * - isSingleDoc: true for single-file/reading document icon styling
- * - checked: checked state (global view)
- * - cursor: keyboard cursor state (global view)
- * - pinned: pinned state (thread view)
- * - filed: filed/muted state (thread view)
- * - underCopy: nested previous-version styling (global view)
- * - versionMax: integer > 1 for `vN` badge
- * - round: integer > 1 for `Version N` badge (replaces the compact `vN` badge)
- * - draft: boolean for draft badge
- * - signLabel: primary status badge text
- * - signClass: primary status badge CSS modifier
- * - extraBadges: optional array of `{ label, cls, title? }`
- * - excerpt: plain-text 2-line preview
- * - previewIds: array of image attachment IDs
- * - metaParts: array of metadata strings joined with ` · `
- * - whatsNew: optional highlighted change summary appended to metadata
- * - timestamp: optional trailing timestamp text
- * - progress: `{ decided, total, pct }` or null
- * - leading: optional leading DOM node (e.g. checkbox wrapper)
- * - actions: optional array of trailing action DOM nodes
  * @param {CardOptions | null} [opts]
  * @returns {HTMLElement}
  */

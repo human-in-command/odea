@@ -1,13 +1,3 @@
-/*
- * Odea v2 — the user's interface, attachments.js:
- * the attachments of a thread: carrier message rendering (`attachmentEl`), compact inline
- * thread lines (`lineEl`), and unified public entry point re-exporting media/icon/cache
- * helpers (`attachments-media.js`), preview cards (`attachments-cards.js`), and composer
- * upload / display preference / drop-zone helpers (`attachments-composer.js`).
- * Pure rules: attachments-pure.js.
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
 
 import { tp } from '../i18n/i18n-pure.js';
 import { clear, h } from '../core/core.js';
@@ -26,7 +16,6 @@ import { readPreference, displayGroup, attachmentsZone, filesAttach,
 /** @typedef {import('./attachments-types-pure.js').Attachment} Attachment */
 /** @typedef {import('./attachments-carrier-pure.js').ThreadMessage} ThreadMessage */
 /**
- * A message of a thread and the attachment it carries, as the thread renders them.
  * @typedef {ThreadMessage & { id: number, thread_id: number }} CardMessage
  * @typedef {CardMessage & { attachment: NonNullable<CardMessage['attachment']> }} LineMessage
  */
@@ -39,15 +28,11 @@ export {
 };
 
 /**
- * The attachment of a carrier message: the image as a preview (a click enlarges it), the
- * pdf, the archive and the generic file as cards, the video as a thumbnail with a play
- * button; "Download" for all. null without an attachment.
  * @param {CardMessage} m
  * @returns {HTMLElement | null}
  */
 export function attachmentEl(m) {
   const p = m.attachment;
-  // Archived, it fits on one line (the file grid of the thread shows it under "Archived").
   if (p && p.archived) {
     return h('div', { class: 'attachment-archived', role: 'note', title: tp('pieces.archived_tip') },
       icon('archive', '14'), h('span', { text: archivedLabel(p) }));
@@ -72,7 +57,7 @@ export function attachmentEl(m) {
     return h('div', { class: 'piece piece-video' }, zoneVideo(m.thread_id, p), footer, status);
   }
   if (kind === 'audio') {
-    // The native bar fits in the card, without a thumbnail first (nothing starts by itself).
+    // Native bar fits in the card without thumbnail; nothing auto-plays.
     return h('div', { class: 'piece piece-audio' }, audioReader(m.thread_id, p), footer, status);
   }
   if (kind !== 'image' && readingInfo) {
@@ -91,18 +76,15 @@ export function attachmentEl(m) {
     return h('div', { class: `piece piece-pdf piece-${kind}` }, icEl, footer, status);
   }
   if (kind === 'texte') {
-    // Text is read in the card, escaped: the name only decides the rendering (Markdown for a
-    // .md).
+    // Text is read escaped; filename only picks Markdown vs plain pre.
     const zone = h('div', { class: 'piece-texte' });
     textReader(m.thread_id, p).then((el) => clear(zone).appendChild(el));
     return h('div', { class: 'piece attachment-text-host' }, zone, footer, status);
   }
-  // The viewer moves from one thread image to the next.
+  // Register thread images so the viewer steps across them.
   recordImages(m.thread_id, [{ ...p, message_id: m.id, auteur: m.author, created_at: m.created_at }]);
   return h('div', { class: 'piece piece-image' }, imageFrame(m.thread_id, p), footer, status);
 }
-
-// -- one line in the thread ----------------------------------------------------------------
 
 /** @type {Record<string, string>} */
 const LINE_ICON = { image: 'image', pdf: 'pdf', archive: 'archive', fichier: 'fichier',
@@ -119,10 +101,6 @@ const OPEN = {
 };
 
 /**
- * Opens the attachment of message `m`: an image in the viewer (with "Download"), a PDF page
- * by page (without a preview: downloaded), an archive unfolds its list into `hote` (a second
- * click folds it), a video unfolds its player there, audio likewise, another file is
- * downloaded.
  * @param {LineMessage} m
  * @param {Element} status
  * @param {HTMLElement} hostName
@@ -137,8 +115,6 @@ function openAttachment(m, status, hostName, button) {
   if (kind === 'image') {
     enlargeImage(tid, p, { telecharger: (/** @type {Attachment} */ x) => download(tid, x, status) });
   } else if (kind === 'video' || kind === 'audio' || readingInfo || kind === 'archive' || kind === 'texte') {
-    // A player, video, audio, archive or text card unfolds right in place under the line; a
-    // second click folds it (and `⤢ Agrandir` opens the full-screen modal if wanted).
     const opened = !hostName.hidden && hostName.dataset.piece === String(p.id);
     const line = hostName.parentElement;
     for (const b of line ? line.querySelectorAll('[aria-expanded]') : []) b.setAttribute('aria-expanded', 'false');
@@ -151,7 +127,7 @@ function openAttachment(m, status, hostName, button) {
       } else if (kind === 'audio') {
         hostName.appendChild(audioReader(tid, p));
       } else if (readingInfo) {
-        // `readingInfo` is the reader detected for this same attachment, so the card exists.
+        // readingInfo already matched this attachment, so inlineReaderCard returns a node.
         hostName.appendChild(/** @type {HTMLElement} */ (inlineReaderCard(tid, { ...p, auteur: m.author, created_at: m.created_at }, {
           telecharger: dl,
         })));
@@ -172,15 +148,12 @@ function openAttachment(m, status, hostName, button) {
 }
 
 /**
- * The reduced thumbnail of a video in an "Inline" line: the same server preview (size `s`),
- * put in place of the kind icon when it arrives; the icon stays without a thumbnail (tool
- * missing, older server), and the click on the button carrying it unfolds the player
- * (`openAttachment`).
  * @param {number} tid
  * @param {Pick<Attachment, 'id'>} p
  */
 function thumbnailMini(tid, p) {
   const ic = icon('video', '15');
+  // Keep kind icon when server thumbnail is unavailable.
   thumbnail(tid, p.id, 's').then((url) => {
     ic.replaceWith(h('img', { class: 'pl-thumb-img', alt: '', src: url }));
   }, () => {});
@@ -188,9 +161,6 @@ function thumbnailMini(tid, p) {
 }
 
 /**
- * The unfolding of a line of several videos: a grid of clickable thumbnails, each opening
- * its player in place; "Close" stops and folds. The thumbnails are the same server ones as
- * in the line (size `s`, the cache goes through).
  * @param {number} tid
  * @param {LineMessage[]} ms
  * @param {HTMLElement} hostName
@@ -222,13 +192,7 @@ function videosGrid(tid, ms, hostName, button) {
   return grid;
 }
 
-/**
- * The attachments of consecutive messages (`ms`, one or more; rules: attachments-pure.js
- * `regrouper`), on one short line: the kind icon, "1 image: capture.png", its size and
- * "Download"; grouped ("3 images: a.png, b.png, c.png"), each name opens alone. An archived
- * attachment keeps its former line.
- * @param {LineMessage[]} ms
- */
+/** @param {LineMessage[]} ms */
 export function lineEl(ms) {
   const m0 = ms[0];
   if (ms.length === 1 && m0.attachment && m0.attachment.archived) return attachmentEl(m0);
@@ -236,7 +200,7 @@ export function lineEl(ms) {
   const attachments = ms.map((m) => m.attachment);
   const kinds = new Set(attachments.map(lineKind));
   const kind = kinds.size === 1 ? [...kinds][0] : 'fichier';
-  // The viewer moves from one thread image to the next.
+  // Register thread images so the viewer steps across them.
   const images = ms.filter((m) => lineKind(m.attachment) === 'image')
     .map((m) => ({ ...m.attachment, message_id: m.id, auteur: m.author, created_at: m.created_at }));
   if (images.length) recordImages(tid, images);
@@ -258,8 +222,6 @@ export function lineEl(ms) {
     const dl = h('button', { class: 'pl-dl', type: 'button', title: tp('pieces.download_file', { nom: p.name }), 'aria-label': tp('pieces.download_file', { nom: p.name }) },
       icon('telecharger', '14'));
     dl.addEventListener('click', (/** @type {Event} */ ev) => { ev.stopPropagation(); download(tid, p, status); });
-    // A lone video shows its server thumbnail in reduced format in the line: the button
-    // click unfolds the player, as before; without a thumbnail, the kind icon stays.
     const alone = kind === 'video';
     body = [wire(h('button', { class: 'pl-b', type: 'button', title: `${OPEN[kind]} — ${p.name}` },
       alone ? thumbnailMini(tid, p) : icon(LINE_ICON[kind], '15'), head,
@@ -272,9 +234,7 @@ export function lineEl(ms) {
       names.appendChild(wire(h('button', { class: 'pl-name-b', type: 'button', text: m.attachment.name,
         title: `${OPEN[lineKind(m.attachment)]} — ${m.attachment.name} · ${readableSize(m.attachment.size)}` }), m));
     });
-    // A line of several videos keeps its names, but its head unfolds a grid of thumbnails,
-    // since the assistant often sends several videos at once. A name keeps its own action:
-    // its player, directly.
+    // Group head opens a thumbnail grid when multiple videos arrive together; names still play individually.
     if (ms.length > 1 && kind === 'video' && kinds.size === 1) {
       const bHead = h('button', { class: 'pl-b pl-head-b', type: 'button',
         title: tp('pieces.msg_videos_tip'), 'aria-expanded': 'false' },

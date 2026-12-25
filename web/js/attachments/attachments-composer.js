@@ -1,11 +1,4 @@
-/*
- * Odea v2 — the user's interface, attachments-composer.js:
- * default attachment display preference ("Inline" / "Large" in the ⋯ menu and composer),
- * thread composer pending attachment queue/upload (`attachmentsZone`), and page-level
- * drag-and-drop overlay (`filesAttach`, `forbidOpeningFile`, `wireRepo`).
- *
- * Imports `attachments-media.js`; never imports `attachments.js` or `attachments-cards.js`.
- */
+// Never imports attachments.js or attachments-cards.js (cycle guard).
 
 import { tp } from '../i18n/i18n-pure.js';
 import { api, clear, sendFile, errorBox, h } from '../core/core.js';
@@ -14,19 +7,17 @@ import { ACCEPT, addHelp, depositPath, fileKind, readDisplay, pasteName,
   refusalBeforeSend, readableSize } from './attachments-pure.js';
 import { icon, readDataUrl } from './attachments-media.js';
 
-// -- the human's default display (server v67) ----------------------------------------------
-
 /** @typedef {import('../../../tests/front/types/api.js').PendingFile} PendingFile */
 /** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3MessageDisplay} Display */
 /** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
 
 const DISPLAY_PATH = '/api/v3/ui/me/display';
 const DISPLAY_CHOICE = [['inline', 'pieces.disp_inline'], ['large', 'pieces.disp_large']];
-/** @type {Promise<Display | null> | null} the read */
+/** @type {Promise<Display | null> | null} */
 let preference = null;
-/** @type {Display | null} its value once come; null: server without v67 (or not read yet) */
+/** @type {Display | null} */
 let knownPref = null;
-/** @type {Set<(value: Display | null) => void>} the group of the ⋯ menu */
+/** @type {Set<(value: Display | null) => void>} */
 const subscribers = new Set();
 
 /** @param {Display | null} v */
@@ -35,10 +26,7 @@ function setPreference(v) {
   for (const f of subscribers) f(v);
 }
 
-/**
- * The human's preference, read once; null if the server does not know it (404 of a server
- * without v67). A missing network or a session not yet open (401) will be retried.
- */
+// Retry on network error or 401 before session opens; 404 (older server) stays cached.
 export function readPreference() {
   if (!preference) {
     const reply = /** @type {Promise<Reply<'GET /api/v3/ui/me/display'>>} */ (api('GET', DISPLAY_PATH));
@@ -54,8 +42,6 @@ export function readPreference() {
 }
 
 /**
- * An "Inline / Large" segment: `choose(v)` on click, left and right arrows for the
- * neighbor; `menu`: its buttons are entries of the ⋯ menu. Returns `{ el, mark(v) }`.
  * @param {(value: Display) => void} choose
  * @param {string} tagLabel
  * @param {boolean} [menu]
@@ -72,10 +58,10 @@ function displaySegment(choose, tagLabel, menu) {
     }
   };
   el.addEventListener('click', (/** @type {Event & { target: Element }} */ ev) => {
-    const b = /** @type {HTMLElement | null} the selector matches the buttons above */ (ev.target.closest('[data-affichage]'));
+    const b = /** @type {HTMLElement | null} */ (ev.target.closest('[data-affichage]'));
     if (!b) return;
     ev.stopPropagation();
-    choose(/** @type {Display} set from DISPLAY_CHOICE */ (b.dataset.affichage));
+    choose(/** @type {Display} */ (b.dataset.affichage));
   });
   el.addEventListener('keydown', (/** @type {KeyboardEvent} */ ev) => {
     if (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight') return;
@@ -90,12 +76,6 @@ function displaySegment(choose, tagLabel, menu) {
   return { el, mark };
 }
 
-/**
- * The "Attachments in the thread" group of the ⋯ menu, under Appearance: "Inline" or
- * "Large", the default of the attachments the human sends. Hidden while the server does not
- * answer (and for good without v67). The choice leaves right away; a refusal restores the
- * old one.
- */
 export function displayGroup() {
   const seg = displaySegment(async (v) => {
     const before = knownPref;
@@ -117,17 +97,13 @@ export function displayGroup() {
     if (v) seg.mark(v);
     g.hidden = !v;
   });
-  // Set before the session opens: the read is retried at navigation.
+  // Retry once navigation occurs if preference was read before session opened.
   addEventListener('odea:navigation', () => { if (g.hidden) readPreference(); });
   readPreference();
   return g;
 }
 
-// -- in a thread's composer ----------------------------------------------------------------
-
 /**
- * The row of one waiting file: thumbnail or kind, name, size, "annotate" for an image when
- * the composer can, and remove.
  * @param {PendingFile} x
  * @param {((entry: PendingFile) => void) | undefined} onEditImage
  * @param {() => void} onWithdraw
@@ -157,7 +133,6 @@ function pendingRow(x, onEditImage, onWithdraw) {
 }
 
 /**
- * Paste (text area) and drag and drop (the whole composer).
  * @param {HTMLElement} textZone
  * @param {HTMLElement} repoZone
  * @param {(files: File[], paste: boolean) => void} append
@@ -165,7 +140,7 @@ function pendingRow(x, onEditImage, onWithdraw) {
 function wireComposerDrop(textZone, repoZone, append) {
   textZone.addEventListener('paste', (ev) => {
     const files = [...((ev.clipboardData && ev.clipboardData.files) || [])];
-    if (!files.length) return; // text: the ordinary paste
+    if (!files.length) return;
     ev.preventDefault();
     append(files, true);
   });
@@ -175,7 +150,7 @@ function wireComposerDrop(textZone, repoZone, append) {
     repoZone.classList.add('depot');
   });
   repoZone.addEventListener('dragleave', (ev) => {
-    // `relatedTarget` of a drag event is the node entered, or null outside the window.
+    // relatedTarget is null when leaving the window.
     if (!repoZone.contains(/** @type {Node | null} */ (ev.relatedTarget))) repoZone.classList.remove('depot');
   });
   repoZone.addEventListener('drop', (ev) => {
@@ -188,7 +163,6 @@ function wireComposerDrop(textZone, repoZone, append) {
 }
 
 /**
- * What `attachmentsZone` hands its composer.
  * @typedef {object} AttachmentsZone
  * @property {HTMLElement} list
  * @property {HTMLInputElement} input
@@ -201,28 +175,20 @@ function wireComposerDrop(textZone, repoZone, append) {
  */
 
 /**
- * The pending attachments of a composer: an "Attach" button (native selector: on mobile,
- * photo, camera or files), pasting a capture into the text area, dropping a file dragged
- * onto the composer. Each attachment shows (thumbnail or PDF, name, size) and can be removed
- * before sending. `send(tid)` deposits them one by one, in order; at the first refusal,
- * it stops and keeps those not sent.
- * @param {Element} status where the refusals and the progress show
+ * @param {Element} status
  * @param {(() => void) | null} onChange
  * @param {{ pending?: PendingFile[], onEditImage?: (entry: PendingFile) => void }} [opts]
  * @returns {AttachmentsZone}
  */
 export function attachmentsZone(status, onChange, opts) {
-  // The waiting list comes from the caller (thread.js: one per thread, kept for the life of
-  // the page), so that a rebuilt composer finds it; a zone without one keeps its own.
+  // Caller (thread.js) may pass per-thread pending array so rebuilt composers keep drafts.
   const inWaiting = (opts && opts.pending) || [];
   const list = h('div', { class: 'cmp-attachments', hidden: true });
   const input = h('input', { type: 'file', accept: ACCEPT, multiple: true, hidden: true });
-  // "Add a file…", no longer "Attach…", which read like "Join the thread" on the same page.
+  // Label is "Add a file…", not "Attach…", which read like "Join the thread".
   const button = h('button', { class: 'btn cmp-joindre', type: 'button', text: tr('threads.attach'),
     title: tp('pieces.add_help_full', { aide: addHelp() }) });
   button.addEventListener('click', () => input.click());
-  // The display of this send, taken from the human's default; shown with the pending files,
-  // if the server knows it (v67).
   /** @type {Display | null} */
   let choice = null;
   const seg = displaySegment((v) => { choice = v; seg.mark(v); }, tp('pieces.in_thread_once'));
@@ -299,8 +265,7 @@ export function attachmentsZone(status, onChange, opts) {
     return true;
   };
 
-  // A list that arrives already filled (a composer rebuilt on a thread with pending
-  // attachments) shows right away, like after a paste.
+  // Redraw immediately when a rebuilt composer mounts with already-pending files.
   redraw();
   /** @param {HTMLElement} textZone @param {HTMLElement} repoZone */
   const wire = (textZone, repoZone) => wireComposerDrop(textZone, repoZone, append);
@@ -308,21 +273,11 @@ export function attachmentsZone(status, onChange, opts) {
     count: () => inWaiting.length };
 }
 
-// -- the enlarged drop zone ----------------------------------------------------------------
-
-/**
- * Does the drag carry files? Dragging text or an element of the page is not a drop, it stays
- * free.
- * @param {DragEvent} ev
- */
+/** @param {DragEvent} ev */
 export const filesAttach = (ev) =>
   [...((ev.dataTransfer && ev.dataTransfer.types) || [])].includes('Files');
 
-/**
- * Nowhere in the application does a file dropped by mistake open the browser on it: dragover
- * and drop neutralized at window level, once at startup (app.js). Drop zones take the
- * gesture before it and warn, to say their effect; the rest is silent.
- */
+// Neutralize accidental file drops at window level; drop zones call preventDefault first.
 export function forbidOpeningFile() {
   const guard = (/** @type {DragEvent} */ ev) => { if (filesAttach(ev)) ev.preventDefault(); };
   window.addEventListener('dragover', guard);
@@ -330,14 +285,7 @@ export function forbidOpeningFile() {
 }
 
 /**
- * Wires an enlarged drop zone (on the model of the block column of a document): `host`
- * (document for a whole page) receives dragover / dragleave / drop; the overlay shows when
- * hovering with a file, disappears on leaving the host or the window, on drop, on Escape or
- * when the drag is cancelled (dragend). `accept()` returns the drop context or null (right
- * to write, sheet under a layer…); `describe(ctx)` dresses the overlay when it shows;
- * `deposit(ctx, files)` takes the dropped files. A drop already taken below (a thread
- * composer, the block column) does not count: `defaultPrevented` says it.
- * @template C the drop context, `true` without `accept`
+ * @template C
  * @param {{
  *   host?: Document | HTMLElement,
  *   veil: HTMLElement,
@@ -352,7 +300,7 @@ export function wireRepo({ host = document, veil, accept, describe, deposit }) {
   function show() {
     if (shows) return;
     shows = true;
-    // a detached overlay (set at module load, outside the page) mounts here
+    // Mount detached veil on first hover.
     if (!veil.isConnected && document.body) document.body.appendChild(veil);
     veil.hidden = false;
     document.addEventListener('keydown', onEscape, true);
@@ -363,7 +311,7 @@ export function wireRepo({ host = document, veil, accept, describe, deposit }) {
     veil.hidden = true;
     document.removeEventListener('keydown', onEscape, true);
   }
-  /** @type {HTMLElement} a Document dispatches the same drag events as an element */
+  /** @type {HTMLElement} */
   const zone = /** @type {HTMLElement} */ (host);
   zone.addEventListener('dragover', (ev) => {
     if (!filesAttach(ev)) return;
@@ -379,7 +327,7 @@ export function wireRepo({ host = document, veil, accept, describe, deposit }) {
   });
   zone.addEventListener('drop', (ev) => {
     hide();
-    if (ev.defaultPrevented) return; // taken below: the thread composer got it
+    if (ev.defaultPrevented) return; // Already handled by an inner drop zone (e.g. composer).
     const files = [...((ev.dataTransfer && ev.dataTransfer.files) || [])];
     if (!files.length) return;
     const ctx = accept ? accept(ev) : true;
@@ -387,6 +335,6 @@ export function wireRepo({ host = document, veil, accept, describe, deposit }) {
     ev.preventDefault();
     deposit(ctx, files);
   });
-  // a drag started from the page, cancelled (Escape) or dropped nowhere
+  // Drag started inside page and cancelled or dropped outside.
   zone.addEventListener('dragend', hide);
 }

@@ -1,15 +1,8 @@
-/*
- * Odea v2 — participant-picker-cards.js: the "Open sessions" and "People" catalogues of
- * the participant picker modal (see participant-picker.js): raw cards, avatars and groups.
- *
- * Native ES module, no build tool; wired by participant-picker-catalog.js.
- */
 
 /** @typedef {import('./participant-picker-pure.js').CandidateRow} CandidateRow */
 /** @typedef {import('./participant-picker.js').PickerContext} PickerContext */
 
 /**
- * A candidate card of the two catalogues.
  * @typedef {object} Card
  * @property {CandidateRow} c
  * @property {string} ref
@@ -28,7 +21,6 @@
 /** @typedef {{ vivantes: Card[], sans: Card[], pretes: Card[], humains: Card[] }} CardGroups */
 
 /**
- * What an avatar is drawn from: a card, or the chip of a chosen line.
  * @typedef {{ init?: string, title?: string, human?: boolean, session_id?: number | null }} Avatar
  */
 
@@ -52,7 +44,6 @@ const underOf = (c) => {
 };
 
 /**
- * The cards of the candidates last read, before any filter or grouping.
  * @param {PickerContext} ctx
  * @returns {Card[]}
  */
@@ -191,7 +182,6 @@ export function updateCards(ctx) {
     peopleZone.appendChild(h('div', { class: 'fp-empty', text: ctx.pendingWait }));
     return;
   }
-  // The grouping keeps the cards themselves: their own fields survive it.
   const allOnes = /** @type {CardGroups} */ (cardsGuest(rawCards(ctx)));
   paintSessions(ctx, /** @type {CardGroups} */ (filterCards(allOnes, ctx.filter)));
 
@@ -211,7 +201,6 @@ export function updateCards(ctx) {
 }
 
 /**
- * Builds the filter field and the two zones, and puts them on the context.
  * @param {PickerContext} ctx
  */
 export function buildCatalogZones(ctx) {

@@ -1,25 +1,3 @@
-/*
- * Odea v2 — the user's interface, documents-screen.js: the single layer of a thread's
- * document (instead of the former full-screen view with filters). Opening a document
- * (Markdown, review deck) or the exchanged files replaces the center, the rail and, on
- * desktop, the list of threads: the layer takes the full width under the menu. On a phone it
- * is already full screen.
- *
- * At the top, a breadcrumb "← <thread> › <document>": the arrow (and Escape outside input,
- * and the browser's Back button) leads back to the thread, at its position. The thread stays
- * mounted underneath, inert: nothing moves, nothing reloads. No cross, no layer underneath.
- *
- * The address carries the state (documents-screen-pure.js, tested): /threads/<id>/doc/t5 (review
- * deck), /threads/<id>/doc/d73 (Markdown), /threads/<id>/files (the grid of exchanged files).
- * The server serves the page for any screen path: direct reload works, with no route to add.
- * `openDocumentsScreen` keeps its name: IT is what navigates, all opening paths go through
- * it (rail card, system lines of the thread, pill of a message).
- *
- * Markdown reading and the exchanged files grid live in documents-screen-views.js; review
- * decks mount decks/decks-screen.js directly in this layer.
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
 
 import { tp } from '../i18n/i18n-pure.js';
 import { $, api, clear, errorBox, h, HUMAN_TYPE, navigate, when, timeDateWhen } from '../core/core.js';
@@ -53,8 +31,8 @@ import { mountMarkdown, mountFiles } from './documents-screen-views.js';
  * @typedef {{ tid: number, view: DocsView, remount: () => void }} DocsCardCtx
  */
 
-/** @type {DocLayer | null} */ let layer = null;        // { tid, ref, racine, corps, titreDoc, fin, outils, work, minuteur, avant }
-/** @type {Promise<ThreadRead> | null} */ let promiseThread = null; // the read of the thread of the open layer (title, state, participants)
+/** @type {DocLayer | null} */ let layer = null;
+/** @type {Promise<ThreadRead> | null} */ let promiseThread = null;
 
 /** @param {unknown} v @returns {string | undefined} */
 function textOf(v) { return typeof v === 'string' ? v : undefined; }
@@ -63,10 +41,8 @@ function numberOf(v) { return typeof v === 'number' ? v : undefined; }
 /** @param {unknown} v @returns {number | null} */
 function versionOf(v) { return Number.isInteger(v) && typeof v === 'number' && v > 1 ? v : null; }
 
+// Null on failure so reading still renders.
 /**
- * The thread of the layer, read once: breadcrumb title, state and participants (the input of
- * a remark follows the same condition as the thread composer). null if the read fails:
- * reading stays.
  * @param {number} tid
  * @returns {Promise<ThreadRead>}
  */
@@ -76,7 +52,6 @@ function readThread(tid) {
 }
 
 /**
- * Does the human take part in the thread (same rule as the thread sheet)?
  * @param {ThreadRead | undefined} t
  */
 function threadHuman(t) {
@@ -85,21 +60,20 @@ function threadHuman(t) {
   return (t.participants || []).some((p) => p.agent_type === HUMAN_TYPE);
 }
 
-/** An input has focus in the layer: the discreet poll steps aside. */
+// Discreet poll steps aside while focus is in an input inside the layer.
 function activeInput() {
   const a = document.activeElement;
   return !!(layer && a && layer.racine.contains(a) && a.matches('input, textarea, select'));
 }
 
 /**
- * Closed/archived read-only banner with optional one-click reopen for Markdown documents.
  * @param {NonNullable<ThreadRead>} t
  * @param {number} tid
  * @param {HTMLElement} actionError
  * @param {(t: NonNullable<ThreadRead>) => void} onReopened
  */
 function renderReopenBanner(t, tid, actionError, onReopened) {
-  // A copy: the generated thread type is an interface, which the record type of threadBannerState does not take; the banner reads only the state.
+  // Shallow copy turns generated interface into record for threadBannerState.
   const tb = threadBannerState({ ...t });
   if (!tb) return null;
   const reopenBtn = tb.canReopen
@@ -136,24 +110,11 @@ function renderReopenBanner(t, tid, actionError, onReopened) {
   openDocumentsScreen,
 };
 
-// -- the entry point -------------------------------------------------------------------------
-
-/**
- * Opens the layer of document `ref` ('t<n>' deck, 'd<n>' Markdown, 'files' the grid) of
- * thread `tid`: the address is set, the router (app.js) responds by mounting the layer. A
- * single path, from the rail as from the thread's system lines or the pill of a message.
- */
 export function openDocumentsScreen(/** @type {number} */ tid, /** @type {string} */ ref) {
   if (!validRef(ref)) return;
   navigate(layerPath(tid, ref));
 }
 
-/**
- * What the address asks for: `request` { tid, ref } mounts the layer (or changes it), null
- * (or a request without a reference: the thread without a layer) unmounts it. Called by the
- * router at each navigation, going and Back alike. Nothing if the requested layer is already
- * open.
- */
 export function updateLayerDocument(/** @type {{ tid?: number, ref?: unknown } | null | undefined} */ request) {
   const d = request && request.ref ? { tid: Number(request.tid), ref: String(request.ref) } : null;
   if (layer && (!d || d.tid !== layer.tid || d.ref !== layer.ref)) unmount();
@@ -173,14 +134,10 @@ function returnToLayer() {
   if (c.work) { c.revealing = true; reshowLayer(c, c.seen, () => layer === c, () => { unmount(); mount({ tid: c.tid, ref: c.ref }); }); }
 }
 
-// -- mounting --------------------------------------------------------------------------------
-
 function mount(/** @type {{ tid: number, ref: string }} */ { tid, ref }) {
   const layout = $('#threads-layout');
   if (!layout) return;
   const main = $('#thread-main');
-  // The breadcrumb: "← <thread> › <document>". The arrow leads back to the thread: no cross,
-  // no layer underneath.
   const threadTitle = h('span', { class: 'breadcrumb-thread-t', text: tp('de.thread_n', { tid }) });
   const back = h('button', { class: 'breadcrumb-thread', type: 'button', title: tp('de.back_thread') },
     h('span', { class: 'breadcrumb-arrow', 'aria-hidden': 'true', text: '←' }), threadTitle);
@@ -190,8 +147,6 @@ function mount(/** @type {{ tid: number, ref: string }} */ { tid, ref }) {
       : ref === 'docs' ? tp('de.thread_docs')
       : ref[0] === 't' ? tp('common.loading') : tp('docs.w_doc_Nom') });
   const end = h('div', { class: 'breadcrumb-end' });
-  // "Show", the filters and the "…" menu of a review deck are placed here, at the right
-  // of the same bar. Empty for the rest.
   const tools = h('div', { class: 'breadcrumb-tools' });
   const body = h('div', { class: 'layer-body' });
   const root = h('div', { class: 'layer-doc', role: 'region',
@@ -203,9 +158,7 @@ function mount(/** @type {{ tid: number, ref: string }} */ { tid, ref }) {
     body);
   layer = { tid, ref, racine: root, corps: body, body, titreDoc: docTitle, fin: end, outils: tools, work: null, minuteur: null,
     avant: document.activeElement, parked: false, seen: null };
-  // The thread stays mounted underneath, inert, in its column: it waits for the return, its
-  // scroll position is its own, the 5 s poll keeps it up to date. The thread list is masked
-  // with it: it keeps its place in the grid, hence its position, and comes back on unmount.
+  // Keep mounted #thread-main and .thread-side inert underneath so scroll and 5 s poll survive.
   if (main) { main.inert = true; main.setAttribute('aria-hidden', 'true'); }
   const side = $('.thread-side', layout);
   if (side) { side.inert = true; side.setAttribute('aria-hidden', 'true'); }
@@ -213,8 +166,7 @@ function mount(/** @type {{ tid: number, ref: string }} */ { tid, ref }) {
   layout.appendChild(root);
   document.addEventListener('keydown', keyStroke);
   back.focus({ preventScroll: true });
-  // The thread title: the sheet underneath already has it, the API confirms it (and carries
-  // the state for the input of a remark).
+  // Seed breadcrumb from existing DOM title while thread fetch confirms it.
   const alreadyLa = $('.thread-title', main);
   if (alreadyLa && alreadyLa.textContent) threadTitle.textContent = alreadyLa.textContent;
   readThread(tid).then((t) => {
@@ -232,7 +184,6 @@ function mount(/** @type {{ tid: number, ref: string }} */ { tid, ref }) {
 }
 
 /**
- * Whether a line of the thread shows under the chosen state filter and content type.
  * @param {DocLine} l
  * @param {string} flt
  * @param {string} contentType
@@ -251,7 +202,6 @@ function matchesDocFilter(l, flt, contentType) {
 }
 
 /**
- * The state label and class of a card, from its group and its state.
  * @param {DocLine} l
  * @param {string} group
  * @param {{ decide: boolean, fresh: unknown, newItem: boolean }} st
@@ -268,7 +218,6 @@ function cardSign(l, group, st) {
 }
 
 /**
- * The buttons of a card: detach (an attached document), pin, and file (the pending group).
  * @param {DocsCardCtx} ctx
  * @param {DocLine} l
  * @param {string} group
@@ -323,7 +272,6 @@ function cardActions(ctx, l, group, st) {
 }
 
 /**
- * One card of the thread: its state, its badges and its buttons.
  * @param {DocsCardCtx} ctx
  * @param {DocLine} l
  * @param {string} group
@@ -405,8 +353,6 @@ function docCard(ctx, l, group) {
 }
 
 /**
- * The content of the thread under the filters: the notes, the drafts or the archived lines,
- * or else the three sections (pinned, pending, filed).
  * @param {DocsCardCtx} ctx
  * @param {DocLine[]} allDocs
  * @param {string} activeFilter
@@ -533,42 +479,33 @@ function unmount() {
   if (side) { side.inert = false; side.removeAttribute('aria-hidden'); }
   const main = $('#thread-main');
   if (main) { main.inert = false; main.removeAttribute('aria-hidden'); }
-  // Focus returns to what had it (the card line, the system line); the element survived
-  // under the layer.
-  // The element focused before the layer opened: a page control, an HTML element in practice.
+  // Restore focus to the element that opened the layer.
   const avant = /** @type {HTMLElement | null} */ (c.avant);
   if (avant && avant.isConnected && !avant.inert && typeof avant.focus === 'function') {
     avant.focus({ preventScroll: true });
   }
 }
 
-// -- Escape: the breadcrumb arrow, on the keyboard --------------------------------------------
-
 function keyStroke(/** @type {KeyboardEvent} */ ev) {
-  if (!layer || ev.defaultPrevented) return; // the viewer has already taken the key
+  // Respect viewer/video modal, active deck key handler, and text inputs before closing.
+  if (!layer || ev.defaultPrevented) return;
   if (!layerKeysLive(layer.parked, layer.revealing)) return;
   if (document.documentElement.classList.contains('video-open')) return;
-  if (layer.work && layer.work.onKey(ev)) return; // the block screen decides
+  if (layer.work && layer.work.onKey(ev)) return;
   if (ev.key !== 'Escape') return;
   const input = ev.target instanceof Element && ev.target.closest('input, textarea, select');
-  if (input && layer.racine.contains(input)) return; // Escape in an input leaves it
+  if (input && layer.racine.contains(input)) return;
   ev.preventDefault();
   navigate(threadPath(layer.tid));
 }
-
-// -- a review deck: the block screen, without its header --------------------------------------
 
 function mountWorkLayer(/** @type {number} */ docId) {
   if (!layer) return; const { tid } = layer;
   const hostName = h('div', { class: 'layer-work' });
   clear(layer.corps).append(hostName);
-  // The block screen (decks/decks-screen.js): no second title. "Show", the filters and the
-  // "…" menu go into the breadcrumb. Its "back" leads to the thread; the question of unkept
-  // drafts remains its own. The sign follows `nature`, as well as what remains to see,
-  // updated by the screen after each decision, or "read" once the visit is recorded.
   readThread(tid).then((thread) => {
     if (!layer || layer.ref !== `t${docId}`) return;
-    // The screen reads the state and the participants of the thread; its record type takes no nullable participants list.
+    // Narrow cast for mountWork's non-nullable participants signature.
     layer.work = mountWork(hostName, { tid, docId, thread: /** @type {{ state?: string, participants?: unknown[] } | null} */ (thread),
       withoutBack: true, barre: layer.outils, retour: () => (history.length > 1 ? history.back() : navigate(threadPath(tid))),
       onThread: (nextThread) => {
@@ -582,7 +519,7 @@ function mountWorkLayer(/** @type {number} */ docId) {
         const rec = recordOf(d);
         if (rec && rec.title) layer.titreDoc.textContent = String(rec.title);
         layer.racine.setAttribute('aria-label', tp('de.kind_of_thread', { nom: m.Noun }));
-        // Single progress counter lives in the answer of the deck screen; keep header minimal.
+        // Progress counter lives in the deck screen; keep header minimal.
         const np = documentProposals(d);
         clear(layer.fin).append(...[
           np ? h('span', { class: 'doc-sign prop', text: proposalsLabel(np), title: tp('de.props_tip') }) : null]
@@ -591,8 +528,7 @@ function mountWorkLayer(/** @type {number} */ docId) {
   });
 }
 
-// Resizing changes the width of the wide blocks of the reading: a single listener, set once,
-// replayed on the open layer.
+// Recompute horizontal scroll fade affordances on resize.
 addEventListener('resize', () => {
   if (!layer) return;
   const zone = $('.doc-reading-g', layer.racine);
